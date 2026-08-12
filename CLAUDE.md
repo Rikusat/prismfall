@@ -89,14 +89,29 @@
 
 ## 6. 現在地（Status）
 
-- 設計: **v0.7**（Q-A〜F 全決着 + ④コンセプトアート取り込み完了）。①〜④の全アートが正典化済み。
+- 設計: **v0.7.1**（Q-A〜F 全決着 + ④コンセプトアート + **⑤ GM_SPINNER モデルシート**取り込み完了）。①〜④の全アートが正典化済み。
 - ロースター確定: **6機体**（クラス制・全機3枠）/ **6ステージ** / **モンスター 標準8 + ボス4** / **アイテム6** / **ハザード5** / レア**5段**（Mythic追加）/ 表層stat = SPEED・ATTACK・DEFENSE・**CONTROL**。
 - レア色（③準拠）: Common=**白/シルバー** / Rare=**シアン** / Epic=**紫** / Legendary=**金・オレンジ** / Mythic=**マゼンタ/ピンク**。
 - ボスは**段階的objective**（120/240/360/450s に B-01→B-04 が順次解禁。`MON_APEX_OVERLORD` 2,000P が終盤の焦点）。
 - 次フェーズ: **P1 = Blender アセット生成**（`docs/05` 参照）。UE 未着手でも Blender は着手可。
-- **P1 最初の1タスク**: blenderMCP ハンドシェイク検証（Cube1個）→ A-1 ブレード GN ツリー確立 → 36形状バッチ量産。
+- **P1-1 ✅ 完了**（2026-08-12）: MCP ハンドシェイク検証済み（`PF_HANDSHAKE_CUBE` 生成）。次は **P1-2 = A-1 ブレード GN ツリー確立** → 36形状バッチ量産。
 - **P1 スコープ上限**: モンスター素体は**8体のみ**（`docs/00` §5d.3）、ステージは**01/02 の2つのみ**、ハザードは **SPIKE と LASER_GRID の2つのみ**。アイテムは新規作成なし（A-3 流用）。
-- ⚠️ **blenderMCP は現状 Claude Code から未接続**（MCP 未登録 / `uvx` が PATH に無い / port 9876 未 LISTEN）。Blender 5.1 本体とアドオンは導入済み。P1-1 の前に接続復旧が必要。
+- 🔴 **スケールは実メートル**（v0.7.1 確定・`docs/00` §5b-1 / `docs/05` A-1）。機体 Ø1.35m・ソケット半径 0.375m・ブレード L=0.15/0.225/0.30/0.40m・T=0.02/0.04/0.06m。**旧 60/90/120/160 は単位不明の廃止値**。混在させない。
+
+### 6b. Blender 接続構成（**実測 / 2026-08-12 検証済み**）
+
+| 項目 | 実測値 |
+|------|--------|
+| 使用するのは | **Blender 5.1 公式 MCP 拡張** `bl_ext.user_default.mcp`（Blender Lab 製・同梱） |
+| Blender | 5.1.2 / `C:\Program Files\Blender Foundation\Blender 5.1\blender.exe` |
+| リスナ | `127.0.0.1:9876`（blender.exe 自身が bind） |
+| プロトコル | **null 終端 JSON** `{"type":"execute","code":...,"strict_json":true}\0` |
+| 経路 | **`tools/bmcp.py`**（`uv run --no-project python tools/bmcp.py <script.py>`） |
+| uvx | ✅ PATH 解決済み。**日本語ユーザ名パス問題は発生しない**（実証済み） |
+
+- **Blender 側スクリプトは `result` に JSON 化可能な dict を代入する**こと（公式拡張の仕様。しないと戻り値が空）。
+- ❌ **ahujasid/blender-mcp（`uvx blender-mcp`）は使わない**。公式拡張とポート 9876 が競合し、プロトコルも非互換。MCP 登録は削除済み。`scripts\addons\blender-mcp-main\` は**無効のまま残置**（巻き戻し用）。
+- 📌 公式ブリッジ MCP サーバへの一本化は **P1 完了後の整備タスク**（`KICKOFF.md` 【7】）。それまでは `tools/bmcp.py` 経由で進める。
 
 ## 7. 決定済み事項（**未決なし** / v0.7 時点で全件 Ric 確認済み）
 

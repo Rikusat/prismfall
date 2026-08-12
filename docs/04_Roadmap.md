@@ -61,17 +61,19 @@ Blender (GN パラメトリック)
 
 ## 2. Blender MCP アセット生成フェーズ（詳細設計）
 
-> Ric は PolySerf で blenderMCP 接続実績あり（port 9876 / `uvx blender-mcp` / Windows パス注意）。ここを再利用する。
+> **v0.7.1 で実測に更新。** PolySerf 由来の `uvx blender-mcp`（ahujasid 版）の想定は**破棄**した。
+> 使うのは Blender 5.1 **公式** MCP 拡張。正典は CLAUDE.md §6b / `docs/05` §0。
 
-### 2.1 接続セットアップ（前提確認）
+### 2.1 接続セットアップ（**2026-08-12 実測 / 検証済み**）
 
 | 項目 | 内容 |
 |------|------|
-| MCP サーバ | `uvx blender-mcp`（port 9876） |
-| Blender アドオン | blender-mcp アドオン有効化 |
-| 接続元 | Claude Desktop / Claude Code |
-| 既知の罠 | Windows 日本語ユーザ名パス問題（PolySerf で対処済み）、ポート占有 |
-| 検証 | 接続後、単純プリミティブ生成でハンドシェイク確認（1タスク） |
+| 使うもの | **Blender 5.1 公式 MCP 拡張** `bl_ext.user_default.mcp`（Blender 同梱） |
+| リスナ | `127.0.0.1:9876`（blender.exe 自身が bind）/ **null 終端 JSON** |
+| 経路 | **`tools/bmcp.py`**（`uv run --no-project python tools/bmcp.py <script.py>`） |
+| 前提 | Blender 起動中 + Preferences > Add-ons の "MCP" 有効 |
+| 既知の罠 | ❌ ahujasid 版とポート競合（登録削除済み）。✅ **日本語ユーザ名パスは無問題**（実証済み・この線を疑わない） |
+| 検証 | ✅ **完了**（`PF_HANDSHAKE_CUBE` / 2026-08-12） |
 
 ### 2.2 パラメトリック生成対象（Geometry Nodes 主導）
 

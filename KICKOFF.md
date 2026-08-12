@@ -40,26 +40,20 @@ concept/ の画像4枚も確認してください（concept_04_catalog_monsters 
 
 ---
 
-## 【1】P1 開始：blenderMCP ハンドシェイク検証
+## 【1】P1 開始：blenderMCP ハンドシェイク検証 — ✅ **完了（2026-08-12）**
 
-> ⚠️ **前提（未達）**: blenderMCP は現状 Claude Code から**未接続**。以下を先に済ませること。
-> 1. `winget install --id=astral-sh.uv -e` → 新シェルで `uvx --version` 確認（現在 `uvx` が PATH に無い）
-> 2. `claude mcp add blender -e BLENDER_PORT=9876 -- cmd /c uvx blender-mcp`
-> 3. Blender 5.1 起動 → blender-mcp アドオン有効化 → サイドパネルで **Connect**（port 9876）
-> 4. Claude Code を再起動（MCP ツール再読込）
+> **結論**: 使うのは **Blender 5.1 公式 MCP 拡張**（`bl_ext.user_default.mcp`・Blender 同梱）。
+> ahujasid/blender-mcp（`uvx blender-mcp`）は**使わない**（ポート 9876 競合＋プロトコル非互換）。MCP 登録は削除済み。
+> 経路は **`tools/bmcp.py`**。詳細は CLAUDE.md §6b。
 >
-> ※ blender-mcp は Blender 3.x/4.x 想定。**Blender 5.1 での動作は要検証**。失敗時は日本語パスより先にバージョン互換を疑う。
-
-```
-P1 に着手します。docs/05_BlenderAssetSpec.md を読んでください。
-
-最初のタスクは「blenderMCP の接続確認」だけです。
-- blenderMCP に接続し、単純な Cube を1つ生成してください
-- 生成できたら、接続構成（ポート・アドオン状態）を報告してください
-- Cube 以外は何も作らないでください
-
-接続が失敗したら、原因の切り分け手順を提示してください（過去に Windows 日本語ユーザ名のパス問題がありました）。
-```
+> **毎セッションの前提**: Blender を起動し、Preferences > Add-ons の **"MCP" が有効**であること（:9876 で listen）。
+>
+> 疎通確認（1行）:
+> ```
+> uv run --no-project python tools/bmcp.py -c "import bpy; result={'ver': bpy.app.version_string}"
+> ```
+> 失敗したら: ① Blender 起動中か ② MCP アドオン有効か ③ `Get-NetTCPConnection -LocalPort 9876` が LISTEN か。
+> **日本語ユーザ名パスは原因ではない**（実証済み・この線を疑って時間を溶かさないこと）。
 
 ---
 
@@ -154,6 +148,31 @@ concept/ に新しいアートを追加しました（ファイル名: ○○）
 - 影響する docs/02_SystemSpec.md と data/asset_manifest.json も同期してください
 - バージョンを上げ、SUPERSEDES 表に上書き関係を記録してください
 ```
+
+---
+
+## 【7】P1 完了後の整備タスク：公式ブリッジ MCP への一本化
+
+> **P1 の途中では着手しない**（P1-2 以降のアセット生成を優先）。P1 の DoD を満たしてから実施する。
+
+```
+P1 が完了したので、Blender 連携を整備します。
+
+現状: tools/bmcp.py が Blender 公式 MCP 拡張(:9876, null 終端 JSON)へ直接
+Python を送っている。動くが、Claude Code のネイティブ MCP ツールにはなっていない。
+
+やること:
+1. https://www.blender.org/lab/mcp-server/ から公式ブリッジ MCP サーバの
+   配布形態と正式な MCP クライアント設定を確認（Blender 同梱ではない）
+2. `claude mcp add` で登録し、`claude mcp list` が ✔ Connected になることを確認
+3. ネイティブ MCP ツール経由で疎通確認（Cube 1個）
+4. 通ったら CLAUDE.md §6b を更新し、tools/bmcp.py の役割（廃止 or フォールバック）を決める
+
+移行できない場合は tools/bmcp.py を正式な経路として据え、理由を §6b に記録してください。
+```
+
+**なぜ後回しか**: 経路は既に実証済みで P1 の進行を1ミリも妨げない。GN 構築はどのみち Python 記述なので、
+ネイティブ MCP ツールでも `bmcp.py` でも作るものは変わらない。**動いている経路を作業途中で差し替えない。**
 
 ---
 

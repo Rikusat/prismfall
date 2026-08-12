@@ -4,7 +4,9 @@
 > 前提: `PRISMFALL_DesignDecisions.md`（P0 ロック）を継承。
 > 原則: **数値は §9 チューニング定数表に隔離**（ロジックと分離、後から触れる）。本文の値は初期値・要調整。
 > **v0.7 すり合わせ**: レア5段(Mythic)・6機体クラス制（全機3枠）・6ステージ・**モンスター 標準8+ボス4（段階的objective）**・アイテム6・ハザード5 を反映。表層stat は SPEED/ATTACK/DEFENSE/**CONTROL**（ArtDirection §6）。クラッシュ数式§2 は内部で維持。
-> Document version: v0.5 → **v0.7 同期**
+> **v0.7.1 追記**: ⑤ GM_SPINNER モデルシート反映 — **§1c 移動モデル（反重力浮遊）を新設**、`DT_Machines`/`DT_Blades` を**実メートル**に再定義（ArtDirection §5b-1）。
+> Document version: v0.5 → v0.7 → **v0.7.1 同期**
+> 🔴 **単位は全て実メートル**（1 unit = 1 m）。旧 `length`=120 / `thickness`=0.4 等の無単位値は**全廃**（§8.2）。
 
 ---
 
@@ -82,6 +84,47 @@ ContactDmg = base_dmg × TipSpeed          # オーラ接触の継続HP削り
 
 ---
 
+## 1c. 移動モデル — 反重力浮遊（**v0.7.1 新設 / ArtDirection §5b-1.3**）
+
+⑤モデルシートで **推進方式 = 反重力浮遊** が確定した。**機体は地面を転がらない。**
+反重力フィールドで一定高度を保ち、慣性を持って滑走する。
+
+### 1c.1 モデルの選択
+
+**採用: 高度拘束つき平面インパルス移動**（＝ホバー）。接地摩擦・車輪・転倒は**扱わない**。
+
+```
+入力          : 移動スティック → 水平方向の目標ベクトル dir (|dir| ≤ 1)
+加速          : a = thrust × dir                      # thrust は機体固有(DT_Machines)
+抗力          : v -= v × hover_drag × dt              # 空気/フィールド抵抗。摩擦ではない
+速度上限      : |v| ≤ move_speed_max × (1 + speed_stat 補正)
+高度          : z → hover_height に PD 制御で追従      # 地形の起伏・段差を自動で吸収
+向き          : 進行方向へ bank_angle まで傾ける（見た目のみ。判定は水平円柱）
+```
+
+- **回転（RPMn）は移動に寄与しない。** RPMn は戦闘の勢い（§1・§2）、浮遊が移動。**役割を分離する**ことで R-1（回転＝戦闘の核）を保ったまま、移動を素直に操作できる。
+- **ブースト（SHIFT ダッシュ）**: Energy を消費して `thrust` と速度上限を一時的に引き上げる。アニメ状態3（ArtDirection §5b-1.8）に対応。
+
+### 1c.2 浮遊が設計に効く点
+
+| 影響 | 内容 |
+|------|------|
+| **地形** | 段差・瓦礫・階段を**乗り越え判定なしで通過**。`hover_height` 以下の起伏は無視される |
+| **ステージ設計** | §5c の「高低差」「狭通路」は**登坂ではなく視線と幅**の戦術になる。障害物は「越えられない高さ」で作る |
+| **ネットコード** | 接地判定・複雑な物理接触がない → **サーバ権威での再現が容易**（R-3 / 競技的公平性に有利） |
+| **クラッシュ** | 衝突は**水平面内の円柱同士**で解決すればよい（§2）。高さ方向の判定を持ち込まない |
+| **ノックバック** | 摩擦で止まらないため、`hover_drag` が減速の唯一の手段。ノックバックが**よく滑る**＝クラッシュの手応えが出る |
+
+- ⚠ **`hover_height` を超える段差は完全な壁**として扱う。ステージのコリジョンは「越えられる/越えられない」の二値になり、曖昧な引っかかりが消える（オープンサーバでの事故が減る）。
+
+### 1c.3 決着（**v0.7.1 / Ric 確定済み**）
+
+1. ✅ **回転方向の自由制御 → 採用**。切替コストと `ClashPower` への寄与は **§2.3** に確定。
+2. ✅ **ブレード展開 → リーチ判定にも反映**（サーバ権威）。FSM とリスク設計は **§7.1** に確定。
+3. `hover_height` は §9 の *要調整* 枠。ステージのコリジョン設計と一体で詰める（実装は止めない）。
+
+---
+
 ## 2. クラッシュ解決（PvP の核 / 読み合い）
 
 2 機のオーラ or ブレードが重なった瞬間に判定。**弾を撃たず、回転体をぶつける。**
@@ -89,7 +132,7 @@ ContactDmg = base_dmg × TipSpeed          # オーラ接触の継続HP削り
 ### 2.1 クラッシュ威力
 
 ```
-ClashPower = RPMn × Mass × AngleFactor × EdgeSharpness
+ClashPower = RPMn × Mass × AngleFactor × EdgeSharpness × SpinRelative
 ```
 
 | 因子 | 由来 | 範囲（初期） |
@@ -98,6 +141,7 @@ ClashPower = RPMn × Mass × AngleFactor × EdgeSharpness
 | `Mass` | 機体固有（`GM_COREDRILL`/`GM_RINGBLADE` 重 / `GM_TRIEDGE` 軽） | 0.8–1.4 |
 | `AngleFactor` | **攻撃が当たった相対角** | 下表 |
 | `EdgeSharpness` | 接触ブレードの鋭さ（形状由来） | 0.8–1.2 |
+| **`SpinRelative`** | **両者の回転方向の関係**（v0.7.1・§2.3） | **0.85 / 1.25** |
 
 **AngleFactor（攻撃側視点 / 立ち回りの肝）**
 
@@ -123,6 +167,30 @@ ClashPower = RPMn × Mass × AngleFactor × EdgeSharpness
 
 - **正面同士（Δ≈0）**: 両者が `baseline_chip` を食らう → 睨み合いは消耗。長引かせない。
 - **一撃キル条件**: 敗者 `HP` が 0 に到達 → シャッター（§6 破砕演出）。近接撃破 or 隣接シャッター時のみ**ブレード奪取可**（§1b.1）。
+
+### 2.3 回転方向 `spin_dir`（**v0.7.1 確定 / ArtDirection §5b-1.5 ・ ⑤ NOTES ①**）
+
+プレイヤーは回転方向 `spin_dir ∈ {CW, CCW}` を任意に切替できる。**AngleFactor と並ぶ第2の読み合い軸。**
+
+```
+SpinRelative = spin_relative_opposite (1.25)  … 互いに逆回転（接触面の相対速度が加算）
+             = spin_relative_same     (0.85)  … 互いに同方向（相対速度が相殺）
+```
+
+**切替コスト**（意図: 反転は「事前の仕込み」であってリアルタイム最適化ではない）
+
+| 定数 | 値 | 効果 |
+|------|----|------|
+| `spin_flip_energy` | **20** | Energy 消費 |
+| `spin_flip_rpm_loss` | **0.30** | RPMn を 30% 失う（回転を止めて逆回しする物理的代償） |
+| `spin_flip_cooldown` | **2.0 s** | 連打で最適化できない |
+
+- **成立する読み合い**: 相手の回転方向を見て「突っ込む向き」を選ぶ。逆回転で突っ込めば火力 1.25 倍だが、相手も反転で 0.85 に落とせる ── ただし反転には 2.0 秒と RPMn 30% が要る。**先に読んで仕込んだ側が報われる。**
+- 🔴 **R-3（可視化）必須要件**: 回転方向は**機体の見た目だけで必ず判別できること**。
+  - 実装手段: **トレイルの巻き方向** + **ブレードの傾き**（`spin_dir` でソケットのロール角を反転）。
+  - HUD 表示に頼らない。**遠距離・乱戦・観戦視点でも読めること**が条件。
+  - Blender 側の含意: **ブレードは左右非対称のロール角を付けられる形状にしておく**（A-1 の GN は左右対称だが、UE の Socket 側でロールを反転して見せる）。
+- 判定はサーバ権威（`spin_dir` はレプリケート必須の状態量）。
 
 ---
 
@@ -303,6 +371,26 @@ SPAWNING
   ALIVE(HP→0) ─▶ DYING(SHATTER) ─▶ SPAWNING     ※死因は HP=0（案A・§0/§1）。RPMn=0 は死ではない
 ```
 
+**ブレード展開サブFSM（v0.7.1 追加 / ⑤ アニメ状態4）** ── `ALIVE` と直交する並行状態
+
+```
+RETRACTED ─(展開入力)▶ DEPLOYING ─(deploy_transition_sec)▶ DEPLOYED
+DEPLOYED  ─(収納入力)▶ RETRACTING ─(retract_transition_sec)▶ RETRACTED
+   ※ DEPLOYING / RETRACTING 中は入力で引き返せない（瞬間切替の禁止＝読み合いの維持）
+   ※ DYING に入ったら状態に関わらず即 RETRACTED 扱い（全ブレードドロップ / NOTES ③）
+```
+
+| 状態 | リーチ | リスク |
+|------|-------|-------|
+| `RETRACTED` | ×1.0 | — |
+| `DEPLOYING` / `RETRACTING` | 補間 | **遷移中も被弾面積・旋回ペナルティは適用**（逃げ得を作らない） |
+| `DEPLOYED` | **×`blade_deploy_reach_mult` = 1.25** | 被弾面積 ×`deploy_hitbox_mult`・旋回 ×`deploy_turn_penalty` |
+
+- 🔴 **リーチ延長は当たり判定に反映する**（演出のみにしない）。**理由**: 見えているのに当たらない／当たらないはずが当たる、はどちらも R-3（強さの可視化）に反する。**判定はサーバ権威**で解く（クライアントの見た目を信用しない）。
+- 展開中のリーチ = `socket_radius + length_m × blade_deploy_reach_mult`。**判定形状は水平面の円柱**（§1c.2）なので半径を差し替えるだけで済む。
+- **リスクとリターンの釣り合い**: 火力とリーチが伸びる代わりに、当たりやすく・曲がれなくなる。**踏み込むか否かの決断**になり、常時展開が最適解にならない。
+- 遷移時間は「反応はできるが猶予は短い」帯を狙う（初期値 §9）。
+
 ### 7.2 ブレード FSM
 （§4.2 参照）`INTACT→CHIPPED→CRACKED→SHATTERED`（+ 逆方向リペア 1 段）。ドロップ後: `DROPPED→(PICKED | DECAYED)`。
 
@@ -345,28 +433,38 @@ Blender の**形状**と UE の**性能**を、命名規約で結ぶ（`asset_ma
 
 | フィールド | 型 | 例 |
 |-----------|----|----|
-| machine_id | string | `GM_SPINNER` |
-| class | enum | ASSAULT/ASSASSIN/DEFENDER/ALL_ROUNDER/ARTILLERY/DESTROYER |
-| rpm_max | int | 6000 |
-| cruise_ratio | float | 0.50 |
-| mass | float | 1.4 |
-| torque | float | 0.7 |
-| control | float | 0.8 |（v0.5: 高RPM時の安定性・Energy運用効率）
-| base_radius | float | 1.0 |
-| energy_max | float | 100 |
-| slot_base | int | 3 |（全機体3枠 + Tierボーナス）
+| フィールド | 型 | `GM_SPINNER` の確定値 | 備考 |
+|-----------|----|--------------------|------|
+| machine_id | string | `GM_SPINNER` | |
+| class | enum | `ASSAULT` | ASSAULT/ASSASSIN/DEFENDER/ALL_ROUNDER/ARTILLERY/DESTROYER |
+| rpm_max | int | **1200** | v0.7.1・⑤準拠。**機体ごとの値**。RPMn は正規化されるためバランス影響なし（ArtDirection §5b-1.6） |
+| cruise_ratio | float | 0.50 | |
+| mass | float | **1.0** | 正規化係数（0.8–1.4）。**SPINNER = 1.0 を基準**とする |
+| **mass_kg** | float | **420** | **v0.7.1 追加**。物理質量。`mass` 1.0 ⇔ 420 kg。演出/物理用でバランス式には入れない |
+| torque | float | 0.7 | |
+| control | float | 0.8 | v0.5: 高RPM時の安定性・Energy運用効率 |
+| base_radius | float | **0.675** | **v0.7.1: 実メートル**。素の機体半径（Ø1.35 m ÷ 2 / ArtDirection §5b-1.2） |
+| **socket_radius** | float | **0.375** | **v0.7.1 追加**。ブレード装着半径・120°等角3枠 |
+| **height_m** | float | **0.35** | **v0.7.1 追加**。機体高 |
+| energy_max | float | 100 | ⑤の「エネルギー容量 100」と一致 |
+| slot_base | int | 3 | 全機体3枠 + Tierボーナス |
+| **thrust** | float | *要調整* | **v0.7.1 追加**（§1c 浮遊移動） |
+| **move_speed_max** | float | *要調整* | **v0.7.1 追加**（§1c） |
+| **hover_height** | float | *要 Ric 判断* | **v0.7.1 追加**（§1c.3-3。候補 0.10–0.30 m） |
+| **core_output_kw** | int | **4800** | **v0.7.1 追加**。フレーバー / コア発光 VFX 強度の根拠。バランス非関与 |
 
 **6 機体**（ArtDirection §5b）: `GM_SPINNER`(ASSAULT) / `GM_TRIEDGE`(ASSASSIN) / `GM_RINGBLADE`(DEFENDER) / `GM_XGEAR`(ALL_ROUNDER) / `GM_STARBLADE`(ARTILLERY・ビーム主体) / `GM_COREDRILL`(DESTROYER)。
 ※ 旧 `DT_Cores`（GRINDER/SPINNER/DRIFTER 3種）は廃止・本表に置換。
+※ **寸法列（`base_radius`/`socket_radius`/`height_m`）が確定しているのは `GM_SPINNER` のみ**。他5機体は SPINNER 基準からの派生とするか要 Ric 判断（ArtDirection §14）。
 
 ### 8.2 `DT_Blades`（形状 × レアで性能確定）
 
 | フィールド | 型 | 例 |
 |-----------|----|----|
 | blade_key | string | `BLADE_L3_T2_F2` |（geometry_id, manifest と一致）
-| length | float | 120 |
-| thickness | float | 0.4 |
-| facets | int | 6 |
+| length_m | float | **0.30** |（**v0.7.1: 実メートル**。L1=0.15 / L2=0.225 / **L3=0.30** / L4=0.40 ・ArtDirection §5b-1.2）
+| thickness_m | float | **0.04** |（**v0.7.1: 実メートル**。T1=0.02 / **T2=0.04** / T3=0.06）
+| facets | int | 6 |（無次元・4/6/8。ベベル幅 = thickness_m / facets）
 | edge_sharpness | float | 1.1 |
 | durability_base | float | 60 |
 | rarity | enum | Common/Rare/Epic/Legendary/**Mythic** ※v0.5・5段(ArtDirection §5) |
@@ -375,6 +473,8 @@ Blender の**形状**と UE の**性能**を、命名規約で結ぶ（`asset_ma
 | display_name | string | 通常は空。ボスドロップの固有名ブレード（例 `オーバーロードブレード`）のみ設定（§5.2 / Q-E） |
 
 - **rarity と geometry は直交**: 同一形状に別レアを載せられる（`blade_key × rarity` でインスタンス化）。
+- ⚠ **旧 `length` / `thickness`（60/90/120/160 ・ 0.2/0.4/0.6）は単位未定義のため全廃**。`_m` サフィックス付きの実メートル列に置換した（v0.7.1）。**旧値と混在させないこと。**
+- `length_m` は**露出長**（ソケット位置 `socket_radius` から先端まで）。装着時の機体半径 = `socket_radius + length_m`。
 
 ### 8.3 `DT_Monsters`（v0.7・標準8 + ボス4）
 
@@ -434,8 +534,23 @@ Blender の**形状**と UE の**性能**を、命名規約で結ぶ（`asset_ma
 | **`hazard_spike_damage`** | CRYSTAL SPIKE 接触ダメージ | 60 |
 | **`hazard_storm_dps`** | ENERGY STORM 継続ダメージ | 40 |
 | **`hazard_laser_interval`** | LASER GRID の発射間隔（秒） | 3 |
+| **`hover_drag`** | 浮遊時の減速係数（摩擦ではない / v0.7.1 §1c） | *要調整* |
+| **`bank_angle_max`** | 進行方向へのバンク角上限（見た目のみ / v0.7.1） | *要調整* |
+| **`boost_thrust_mul`** | ブースト中の `thrust` 倍率（v0.7.1 §1c.1） | *要調整* |
+| **`hover_height`** | 浮遊高（v0.7.1 §1c / 機体高 0.35m に対し 0.10–0.30 が候補） | *要調整* |
+| **`spin_flip_energy`** | 回転方向切替の Energy コスト（**v0.7.1 確定** / §2.3） | **20** |
+| **`spin_flip_rpm_loss`** | 回転方向切替時に失う RPMn 割合（**v0.7.1 確定**） | **0.30** |
+| **`spin_flip_cooldown`** | 回転方向切替のクールダウン秒（**v0.7.1 確定**） | **2.0** |
+| **`spin_relative_opposite`** | 逆回転同士の `ClashPower` 倍率（**v0.7.1 確定** / §2.1・§2.3） | **1.25** |
+| **`spin_relative_same`** | 同方向同士の `ClashPower` 倍率（**v0.7.1 確定**） | **0.85** |
+| **`blade_deploy_reach_mult`** | ブレード展開中のリーチ倍率（**v0.7.1 確定** / §7.1） | **1.25** |
+| **`deploy_turn_penalty`** | 展開中の旋回速度倍率（**v0.7.1** / 1.0 未満で鈍化） | *要調整* |
+| **`deploy_hitbox_mult`** | 展開中の被弾面積倍率（**v0.7.1** / 1.0 超で拡大） | *要調整* |
+| **`deploy_transition_sec`** | `DEPLOYING` の所要秒（この間は引き返せない） | *要調整* |
+| **`retract_transition_sec`** | `RETRACTING` の所要秒 | *要調整* |
 
 > **運用**: 数値調整はこの表のみで行う。式の構造（§1〜6）は R-1 を侵さない限り凍結。プレイテストで動くのは値だけ。
+> ⚠ **太字＝ Ric 確定値**（v0.7.1）。*要調整* は初期値をプレイテストで詰める枠で、実装を止めない。
 
 ---
 
