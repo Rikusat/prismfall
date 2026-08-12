@@ -4,7 +4,31 @@
 > ここに書かれていないことは「引き継がれていない」とみなす。
 > ゲート未達で次段階へ進まない。通過判定は証拠付き。
 >
-> Last updated: **2026-08-13** / 設計 **v0.8.8** / フェーズ **P1（Blender アセット生成）**
+> Last updated: **2026-08-13** / 設計 **v0.8.8** / フェーズ **P1（Blender アセット生成）— ⏸ 一時中断中**
+
+---
+
+## ⏸ 開発一時中断（2026-08-13〜）
+
+**ゲーム本体（P1 Blender アセット生成）の開発を一時中断しています。**
+
+| 項目 | 内容 |
+|------|------|
+| **中断日** | **2026-08-13** |
+| **理由** | **Kling でゲームプレイ動画を制作し、コンセプト検証とビジュアルイメージの確立を先に行う**ため |
+| **中断時点** | P1 の **A-1 / A-2 / A-3 / A-4 / A-5 / A-6 が完了**（すべて検証パス・コミット済み） |
+| **残り** | **A-7 ステージ01/02** → **A-8 ハザード2種** → **manifest 最終確認** → 🚪 Ric 承認ゲート |
+| **再開時の着手点** | **A-7 ステップ1: 共通モジュール（床タイル/柱/配管/瓦礫/遮蔽ブロック）の構築**（→ §6） |
+
+**中断前に決着済みなので、再開時に再検討しないこと**:
+- ✅ **A-7 のスコープ** = 「**共通モジュール + 組み立て済み2ステージ**」で確定（Ric / 2026-08-13）。
+  「モジュールのみ」と読める旧記述は `docs/05` A-7 で解消済み。
+- ✅ **ステージのポリゴン予算** = `docs/05` **§8.3** に確定記載（床200 / 柱1,000 / 配管・フェンス500 /
+  瓦礫300 / 遮蔽800 / **全体150,000＝配置後の合計**）。
+- ✅ **ステージの形状根拠** = `docs/05` **A-7.1**（画像から寸法を導出しない / `provisional` 扱い）。
+- ✅ **A-2 の5機体は `provisional` のまま P1 を閉じてよい**（モデルシート受領は P1 の条件ではない）。
+
+> **動画制作フェーズで参照するアセットは §7 にまとめてある。**
 
 ---
 
@@ -53,8 +77,8 @@
 | A-5 | ワープ 3 variant | ✅ | `assets/warp/*.glb` 3件 | 全10項目パス |
 | A-6 | モンスター 8体 | ✅ | `assets/monsters/*.glb` 7件 + `ORB`=`CRYS_S` 流用 | 全13項目パス |
 | A-4 | 破砕プリセット 4種 | ✅ | `assets/fracture/*.glb` 4件 | 全7項目パス |
-| **A-7** | **ステージ 01/02** | ⬜ **次の着手点** | — | — |
-| A-8 | ハザード 2種 | ⬜ | — | — |
+| **A-7** | **ステージ 01/02** | ⏸ **中断中・再開時はここから**（§6） | — | — |
+| A-8 | ハザード 2種 | ⏸ | — | — |
 | A-9 | SENTINEL 2種 | ❌ **P1 対象外** | 枠のみ `assets/sentinels/` | — |
 
 **P1 スコープ上限（広げないこと）**: モンスターは8体のみ / ステージは **01/02 の2つのみ** /
@@ -170,11 +194,65 @@ tools/bmcp.py                                                                ←
 | 3 | 🚪 **P1 最終承認ゲート**: `concept/ref/` の質感基準を満たすか Ric 判定 | ✅ P1 完了時に必要 |
 | 4 | I-1（破砕ベイク vs Chaos）の決着 | ❌ UE 着手後でよい |
 
+### 5b. 🔧 未完了の宿題（中断時点で残っているもの）
+
+いずれも**開発再開のブロッカーではない**が、放置すると再発事故の芽になる。
+
+| # | 内容 | 状態 | 対処 |
+|---|------|------|------|
+| 1 | **`Downloads\prismfall_v06_workspace` のリネームが未完** | ❌ `Access denied` | 下記手順。**暫定で `_DO_NOT_USE_README.md` を設置済み** |
+| 2 | **禁止版 `blender-mcp.exe` が2プロセス常駐** | ⚠️ 実害なし（現時点） | 下記参照 |
+| 3 | **`concept\prismfall.code-workspace` の作り直しが必要** | ❌ 未着手 | 相対パスで**残骸フォルダを含んでいる**。本体を指すよう作り直す |
+
+**1. リネーム手順**（2026-08-13 に実行して `Access denied`。ロックしていたのは
+**Claude Code セッションの cwd** と **VS Code が開いていたワークスペース**の2つ）:
+
+```powershell
+# VS Code を閉じ、Claude Code を本体ディレクトリで起動し直してから実行
+Rename-Item "C:\Users\佐藤　陸\Downloads\prismfall_v06_workspace" -NewName "_OBSOLETE_v06_DO_NOT_USE"
+```
+
+**2. `blender-mcp.exe` の常駐**: 出所は本リポジトリではなく **Claude Desktop の拡張**
+（`AppData\Roaming\Claude\Claude Extensions\ant.dir.gh.blender.blender-mcp\`）。
+2026-08-13 時点では **ポート 9876 を `blender.exe`（公式拡張）が保持しており実害なし**。
+ただし **Blender を再起動するとこちらが先に 9876 を掴む可能性がある**。
+止めると Claude Desktop の Blender 連携に影響するため、**Ric 判断待ちで未対処**。
+確認コマンドは §2 参照（期待値 `blender`）。
+
 ---
 
-## 6. 次の着手点
+## 6. 再開時の着手点（⏸ 中断中 / 動画フェーズが終わったらここから）
 
-> **A-7 ステージモジュール（`STAGE_CRYSTAL_FACTORY` / `STAGE_SHATTERED_PLAINS` の2つのみ）**
+> **A-7 ステップ1: 共通モジュールの構築** → 🚪 Ric 承認 → **ステップ2: 2ステージ組み立て**
+> 対象ステージは `STAGE_CRYSTAL_FACTORY` / `STAGE_SHATTERED_PLAINS` の**2つのみ**（03〜06 は作らない）。
+
+**成果物**（Ric 確定 / 2026-08-13）:
+
+```
+assets/stages/
+├─ MOD_floor_tile.glb            200 tris     ┐
+├─ MOD_pillar.glb              1,000 tris     │ ステップ1
+├─ MOD_pipe.glb                  500 tris     │（作って見せる → 承認ゲート）
+├─ MOD_rubble.glb                300 tris     │
+├─ MOD_cover_block.glb           800 tris     ┘
+├─ STAGE_CRYSTAL_FACTORY.glb   ≦150,000 tris  ┐ ステップ2
+└─ STAGE_SHATTERED_PLAINS.glb  ≦150,000 tris  ┘（承認後に組み立て）
+```
+
+**実装の型**（既存ビルダーに揃える。逸脱しないこと）:
+- `tools/stage_kit.py`（ビルダー＝単一真実源） → `tools/export_stage.py` → `tools/check_stage_glb.py`
+- **冪等パターン**: `PF_STAGE_PREVIEW` コレクションを使い、**名前で旧オブジェクトを削除してから再生成**
+  （`gn_crystal.py` / `gm_machine.py` / `mon_monster.py` が全部この形）
+- **`id(f)` でのマテリアル判定は禁止**（§4-1）。マテリアルごとの tris 分布を検査する（§4-2）
+
+**検査項目**（`docs/05` A-7.2）: `passable_width`（≧1.559 m）/ `budget_per_module` /
+`budget_total`（配置後 ≦150,000）/ `has_cover` / `origin_at_floor` / `no_material_beyond_masters`
+⚠ **A-4.3 の教訓**: 工場と荒野で一律に成り立つ指標かを先に確かめてから合否に使う。
+
+その後: **A-8 ハザード 2種** → manifest 全登録確認 → 🚪 Ric 承認ゲート → **P1 完了**。
+
+<details>
+<summary>（参考）A-7 の設計方針</summary>
 
 - **キットバッシュ方針**: 共通モジュール（床タイル/柱/配管/破片・瓦礫/フェンス/遮蔽ブロック）を作り、
   **組み合わせでステージ差を出す**。個別モデリングは避ける。
@@ -185,11 +263,78 @@ tools/bmcp.py                                                                ←
   **モジュール単体は軽く保ち、密度は配置数で作る。** 超過は**書き出し前に検知**する。
 - Blender は**環境素体のみ**。ライティング/反射/屈折/重力ギミックは UE。
 
-その後: **A-8 ハザード 2種** → manifest 全登録確認 → 🚪 Ric 承認ゲート → **P1 完了**。
+</details>
 
 ---
 
-## 7. セッション終了時にやること
+## 7. 🎬 動画制作フェーズで参照するもの（2026-08-13〜）
+
+**Kling でのゲームプレイ動画制作**にあたり、既存アセットはビジュアル参照として使える。
+**すべて `.glb`（glTF 2.0・1 unit = 1 m）** で、`assets/` 配下にコミット済み。
+
+### キービジュアルに直結するもの（優先度順）
+
+| 用途 | パス | 件数 | 備考 |
+|------|------|------|------|
+| **プレイヤー機体** | `assets/machines/GM_SPINNER.glb` | 1 | **唯一モデルシート実測で確定した機体**（全幅1.35m / 高さ0.35m）。主役はこれ |
+| **装着による見た目変化** | `assets/blades/*.glb` | **36** | `BLADE_L{1-4}_T{1-3}_F{1-3}`。L=長さ 0.20/0.30/0.40/0.55 m |
+| **Point Monster** | `assets/monsters/*.glb` | **7** | 下表。`MON_ENERGY_ORB` のみ `CRYS_S` を流用（専用 glb なし） |
+| **破砕演出（R-7）** | `assets/fracture/*.glb` | **4** | **t=0 で元形状に組み上がる**破片群。飛散は動画側で表現 |
+
+### その他のアセット
+
+| 種別 | パス | 件数 |
+|------|------|------|
+| 機体（他5種・寸法 `provisional`） | `assets/machines/GM_{TRIEDGE,RINGBLADE,XGEAR,STARBLADE,COREDRILL}.glb` | 5 |
+| クリスタル（成長リソース） | `assets/crystals/CRYS_{S,M,L}.glb` | 3 |
+| ワープゲート | `assets/warp/WARP_gate_{bi,one,rand}.glb` | 3 |
+| ステージ | — | **0（未作成・A-7 で作る）** |
+| SENTINEL | — | **0（P1 対象外）** |
+
+**モンスター7体**: `MON_CRYSTAL_SPIDER` / `MON_CORE_MINION` / `MON_BLINK_WASP` /
+`MON_SHIELD_CRAB` / `MON_SHARD_GOLEM` / `MON_CRYSTAL_BEHEMOTH` / `MON_APEX_OVERLORD`
+（ポイント序列 = **最大差し渡し**の序列になっている＝ R-3。動画でも大きさで強さが伝わる）
+
+**破砕4種**: `FRAC_blade_{lo,hi}` / `FRAC_crystal_{lo,hi}`（`lo`=遠景・軽量 / `hi`=キル演出）
+
+### レビューシート（絵作り資料 / png）
+
+```
+assets/machines/GM_SPINNER_review.png          ← 機体の実寸レビュー
+assets/machines/GM_SPINNER_preview_persp.png   ← パース
+assets/machines/GM_SPINNER_preview_top.png     ← 真上
+assets/machines/GM_ROSTER_review.png           ← 6機体そろい踏み
+assets/monsters/MON_review.png                 ← モンスター8体の大きさ比較
+assets/fracture/FRAC_review.png                ← 破砕プリセット
+assets/crystals/CRYS_review.png                ← 機体と並べた実スケール比較
+assets/warp/WARP_review.png                    ← ワープゲート3種
+assets/gn_trees/GN_Blade_Parametric_preview_persp.png
+assets/gn_trees/GN_Blade_Parametric_preview_top.png
+assets/gn_trees/GN_Blade_shoulder_review.png
+```
+
+### 🔴 動画を作るときに外さないこと
+
+**アセットは「形」しか持っていない。** 色・質感・発光・屈折は**すべて未適用**（UE 側の担当）。
+動画で見た目を作るときは `docs/00_ArtDirection.md` に従うこと:
+
+- **配色は紫主導**（環境＝深いバイオレット+黒）。シアンは Common/エネルギー系、**金は Legendary 専用**。
+- **レア色**: Common=白/シルバー / Rare=シアン / Epic=紫 / Legendary=金・オレンジ / **Mythic=マゼンタ/ピンク**。
+- **視点は斜め見下ろし約65°**・回転トレイル付き。
+- **世界観は人工アリーナ**（クリスタル・コロシアム）。神秘的な「崩壊宇宙」ではない。
+- **R-7**: **破壊の瞬間を最も美しく**。破砕演出に一番の予算を割く。
+- **R-1**: **回転が戦いの核**。動画でも回転が主役に見えること。
+- 質感の目標イメージは `concept/ref/ref_fracture.jpg`（破砕）/ `concept/ref/ref_crystal.jpg`（クリスタル）。
+- UI を映すなら `concept/concept_02_ui_trigear_ruins.png` の HUD レイアウトと
+  モード表記 `"FREE FALL - OPEN WORLD ARENA"`（`docs/00` §2）。
+
+> ⚠️ **動画で決めたことは自動的には仕様にならない。** アートが**システム的主張**（XP・課金・勝敗条件）
+> を含む場合、docs 側（R-2 / R-6）が優先する（**R-8**）。動画で新しい設定が生まれたら、
+> `docs/06_IntakeConvention.md` の手順で `concept/` に置き、正式に取り込むこと。
+
+---
+
+## 8. セッション終了時にやること
 
 1. **この HANDOFF.md を更新**（現状 / 判断記録 / 既知問題 / 次の着手点）。
 2. コミット（1タスク＝1コミット）。**`main` を origin に push する**（先行を溜めない）。
