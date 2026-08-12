@@ -2,7 +2,7 @@
   "_meta": {
     "project": "PRISMFALL",
     "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-    "version": "0.8.6",
+    "version": "0.8.7",
     "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
     "scale_reference": {
       "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -701,31 +701,98 @@
     "_bugfix_note": "⚠ ここで bmesh のマテリアル付与バグを発見した。id(f) で新旧の面を判定していたが、BMFace の Python ラッパは GC されると id が再利用されるため material_index が付かない面が出る。**A-2 機体も汚染されていた**(BLADE_CRYSTAL が全体の54%を占めていた → 修正後36 tris)。面の個数で境界を取る方式に修正し、検査もマテリアルごとの tris を数える形に強化した。docs/05 A-5.5"
   },
   "fracture": {
-    "_ref_image": "image1",
+    "_ref_image": "concept/ref/ref_fracture.jpg",
     "_naming": "FRAC_{source}_{density}",
-    "_note": "Niagaraメッシュパーティクル用の破片群。放射状三角破断(image1)。I-1: Blenderベイク vs UE動的破砕は未決、両パス比較用。",
+    "_note": "Niagaraメッシュパーティクル用の破片群。放射状三角破断(ref_fracture.jpg)。",
     "library": [
       {
         "key": "FRAC_blade_lo",
         "source": "blade",
-        "density": "lo(遠景/軽量)"
+        "density": "lo(遠景/軽量)",
+        "source_asset": "BLADE_L3_T2_F2",
+        "pieces": 8,
+        "total_tris": 320,
+        "max_tris_per_piece": 58,
+        "bytes": 20364,
+        "glb": "assets/fracture/FRAC_blade_lo.glb"
       },
       {
         "key": "FRAC_blade_hi",
         "source": "blade",
-        "density": "hi(キル演出)"
+        "density": "hi(キル演出)",
+        "source_asset": "BLADE_L3_T2_F2",
+        "pieces": 26,
+        "total_tris": 578,
+        "max_tris_per_piece": 49,
+        "bytes": 43796,
+        "glb": "assets/fracture/FRAC_blade_hi.glb"
       },
       {
         "key": "FRAC_crystal_lo",
         "source": "crystal",
-        "density": "lo"
+        "density": "lo(遠景/軽量)",
+        "source_asset": "CRYS_M",
+        "pieces": 16,
+        "total_tris": 686,
+        "max_tris_per_piece": 60,
+        "bytes": 59892,
+        "glb": "assets/fracture/FRAC_crystal_lo.glb"
       },
       {
         "key": "FRAC_crystal_hi",
         "source": "crystal",
-        "density": "hi"
+        "density": "hi(キル演出)",
+        "source_asset": "CRYS_M",
+        "pieces": 48,
+        "total_tris": 1928,
+        "max_tris_per_piece": 60,
+        "bytes": 160172,
+        "glb": "assets/fracture/FRAC_crystal_hi.glb"
       }
-    ]
+    ],
+    "_builder": "tools/frac_preset.py ← **単一真実源**。.glb は生成物",
+    "_status": "✅ v0.8.7 完了(2026-08-13)。assets/fracture/*.glb 4件・全7項目パス",
+    "_method": "**衝撃点を通る平面での再帰二分割**。Voronoi セル分割は『塊』になり参照画像の薄片にならないので採らなかった。衝撃点を共有する平面で切ると放射状のくさびになる。元メッシュを切り分けるだけなので**破片群は元の bbox を厳密に再現する**(= t=0 で元の形に組み上がる。飛散は UE のアニメーション)。全面を三角化。",
+    "_source_note": "元形状は**書き出し済みの glb を読み戻して**使う(ビルダー内で作り直すと出荷物とズレる)",
+    "_ue_note": "縁のネオン発光は UE。Blender は稜線が立つ形を作るだけ(CLAUDE.md §5)",
+    "_budget": {
+      "max_tris_per_piece": 60,
+      "reason": "Niagara メッシュパーティクルとして数百個描画されるので1個の重さが直接効く",
+      "over_budget_policy": "減数化する。lo は『遠景/軽量』なので簡略化されるのはむしろ正しい(LOD と同じ)"
+    },
+    "_check_note": "⚠ 当初『破片が薄片であること』を絶対値で検査したが**検査の側が誤り**だった。薄さは破砕の質ではなく元形状の性質(BLADE 0.100=板 / CRYS_M 0.700=塊)。薄さは情報として出すに留め、合否は no_degenerate_slivers(退化破片が無いこと)だけを見る。docs/05 A-4.3",
+    "_export": {
+      "dir": "assets/fracture/",
+      "count": 4,
+      "format": "glTF2.0 binary (GLB)",
+      "total_bytes": 284224,
+      "layout": "1ファイルに全破片を別ノードとして格納。破片は元の位置のまま",
+      "exporter": "tools/export_frac.py",
+      "validator": "tools/check_frac_glb.py (ファイル直読み・Blender不要・こちらが正)"
+    },
+    "_i1": {
+      "status": "**未決のまま**。両パス比較用のプリセットとして A(ベイク)を用意した。決着は P0/P3 の実測後",
+      "load_estimate_40players": {
+        "worst_case_25pct_simultaneous": {
+          "machines": 10,
+          "blades": 50,
+          "pieces": 1300,
+          "tris": 28860
+        },
+        "note": "Niagara が破片より多く撒くことを見込んで x2-3 でも最悪 8万 tris 程度。描画コストとしては小さい",
+        "draw_calls": "エミッタ単位でバッチされるので破片数では増えない。メッシュ種別4種 -> 4-8 ドローコール"
+      },
+      "A_blender_bake": {
+        "pros": "見た目を完全に制御できる(R-7 の最優先に直結) / CPU ほぼゼロ / 容量 284KB / 完全にクライアント演出で同期不要",
+        "cons": "破片数が固定で打撃ごとの変化がない / 破片同士・地形との相互作用が無い"
+      },
+      "B_ue_chaos": {
+        "needs": "Geometry Collection アセットの事前オーサリングが**どのみち必要**(手間は消えない)",
+        "pros": "毎回違う壊れ方 / 破片が積み重なる・転がる",
+        "cons": "最悪 剛体1300個が同時に物理演算 = CPU 圧迫 / solver 任せで狙った絵になりにくい / クライアント間で結果が発散"
+      },
+      "current_view": "30-40人という同時数と、R-7 が『見た目の作り込み』を最優先する価値階層を踏まえると **A が有利**。B の利点(毎回違う壊れ方・物理的相互作用)は、乱戦で1300個が飛ぶ状況では誰も観測できない。ただし**ボス撃破など見せ場が1体だけの場面**では B の説得力が効く可能性がある"
+    }
   },
   "machines": {
     "_naming": "GM_{NAME}",
