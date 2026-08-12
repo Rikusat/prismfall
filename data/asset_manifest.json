@@ -2,7 +2,7 @@
   "_meta": {
     "project": "PRISMFALL",
     "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-    "version": "0.8.8",
+    "version": "0.8.9",
     "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
     "scale_reference": {
       "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -599,6 +599,56 @@
   "stages": {
     "_naming": "STAGE_{NAME}",
     "_note": "v0.5: 6ステージ。モジュラー構築。ギミック4類型=資源争奪/地形戦術/物理変化/エリア収縮。",
+    "_module_naming": "MOD_{name}",
+    "_builder": "tools/stage_kit.py (単一真実源) -> tools/export_stage.py -> tools/check_stage_glb.py",
+    "_blend": "assets/stages/STAGE_KIT.blend",
+    "_review": "assets/stages/MOD_review.png",
+    "_status": "A-7 ステップ1 完了(v0.8.9): 共通モジュール5種。ステップ2(2ステージ組み立て)は Ric 承認後。",
+    "_dims_status": "provisional",
+    "_dims_source": "ステージのモデルシートは存在しない。確定済みアセットの実測値から導出(docs/05 A-7.1)。モデルシート受領時は実測で上書きする。",
+    "_origin_rule": "MOD_floor_tile のみ**上面 z=0**(歩行面が世界の基準)。他4種は**底面 z=0**(床の上に立つ)。一律ではないので検査も分ける。",
+    "_tile_pitch_m": 2.0,
+    "_hover_independence": "hover_height は未決(docs/02 §9・候補 0.10-0.30m)。MOD_rubble は最大高 0.08 < 下限、MOD_cover_block は 1.10 > 上限。どちらに決まっても通過可否の結論が変わらないよう候補レンジの外側に置いてある。",
+    "_layer_usage": "docs/09 の3層構造での使い分け: 外周=cover_block 多め / 中間=pillar・pipe で射線を切る / 中核=floor_tile のみ(開けている)。高低差は floor_tile を別の z に敷いて作る(段差モジュールは新設しない)。",
+    "modules": [
+      {
+        "key": "MOD_floor_tile",
+        "size_m": [2.0, 0.2, 2.0],
+        "tris": 84,
+        "budget": 200,
+        "role": "床。2.0m角スラブ。1タイル幅=2.0m > スイープ円1.5588m。継ぎ目なく敷ける=ワープを置ける平坦面"
+      },
+      {
+        "key": "MOD_pillar",
+        "size_m": [0.866, 3.0, 1.0],
+        "tris": 116,
+        "budget": 1000,
+        "role": "柱。高さ3.0m=ワープ枠と同じ帯。中間層で射線を切る"
+      },
+      {
+        "key": "MOD_pipe",
+        "size_m": [4.0, 1.525, 0.65],
+        "tris": 192,
+        "budget": 500,
+        "role": "配管。長さ4.0m(タイル2枚)・芯高1.20m=CRYS_L と同じ帯。中間層の視線を切る"
+      },
+      {
+        "key": "MOD_rubble",
+        "size_m": [1.19, 0.08, 1.336],
+        "tris": 56,
+        "budget": 300,
+        "role": "瓦礫。最大高0.08m。必ず通過できる装飾(遮蔽の役目は持たない)"
+      },
+      {
+        "key": "MOD_cover_block",
+        "size_m": [1.696, 1.1, 0.88],
+        "tris": 84,
+        "budget": 800,
+        "role": "遮蔽。高さ1.10m=機体高0.35の3.1倍。必ず壁でビーム射線を切る。CRYS_L 1.20 より低く landmark 序列を壊さない"
+      }
+    ],
+    "_module_total_tris": 532,
+    "_stage_budget_tris": 150000,
     "library": [
       {
         "key": "STAGE_CRYSTAL_FACTORY",

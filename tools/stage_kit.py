@@ -1,0 +1,389 @@
+"""
+PRISMFALL A-7 ステップ1 — ステージ共通モジュール ビルダー（Blender 内で実行）
+
+  uv run --no-project python tools/bmcp.py tools/stage_kit.py
+
+仕様: docs/05_BlenderAssetSpec.md A-7 / A-7.1 / A-7.2、予算 §8.3
+配置設計: docs/09_LevelDesign.md（3層構造・ワープ配置・巡回者ルート）
+出力対象: MOD_floor_tile / MOD_pillar / MOD_pipe / MOD_rubble / MOD_cover_block
+
+■ 役割分担（CLAUDE.md §5）
+  Blender は**環境素体のみ**。ライティング/反射/屈折/重力ギミックは UE。
+  マテリアルは**スロット名だけ**（既存マスターマテリアルから選び、新規追加しない）。
+
+■ 寸法の根拠（docs/05 A-7.1 / §7 較正ルール）
+  ステージのモデルシートは存在しない。**画像から寸法を導出しない**（v0.7.1 の失敗の再来を避ける）。
+  すべて**確定済みアセットの実測値との関係**から導く。使う確定値は次の6つ:
+
+      機体 全幅(先端間)      1.35 m      （⑤モデルシート実測 / GM_SPINNER）
+      機体 高さ              0.35 m      （同上）
+      機体 スイープ円 直径   1.559 m     （GM_SPINNER。当たり判定で通れる幅）
+      最悪スイープ円 直径    2.1476 m    （GM_COREDRILL + L4。docs/05 A-5.1）
+      ワープ 枠の全高        2.9-3.0 m   （docs/05 A-5.1）
+      CRYS_S/M/L 設置面      0.30/0.60/1.20 m （docs/05 A-3.1）
+
+■ 🔴 未決パラメータに依存させない（前提と独立 / docs/05 §7）
+  `hover_height` は **未決**（docs/02 §9「要 Ric 判断」・候補 **0.10-0.30 m**）。
+  docs/02 §1c.2 は「**hover_height を超える段差は完全な壁**」と定めているので、
+  瓦礫や遮蔽の「通れる/通れない」はこの未決値に左右されうる。
+  そこで**候補レンジの外側に置いて、どの値に決まっても結論が変わらない**ようにした:
+
+      MOD_rubble      最大高 0.08 m  <  候補下限 0.10  → **必ず通過できる**
+      MOD_cover_block 高さ   1.10 m  >  候補上限 0.30  → **必ず壁**
+
+  これで hover_height の決着を待たずに形状を確定できる。
+
+■ 原点の規約（**モジュールで意味が違う。一律にしない** / A-4.3 の教訓）
+  MOD_floor_tile は「**上面** が z=0」= 歩行面が世界の基準。厚みは下方向 z∈[-0.20, 0]。
+  他の4種は「**底面** が z=0」= 床の上に立つ（A-3 クリスタルと同じ規約）。
+  → ワープの開口下端 z=-0.05（docs/05 A-5.1）が歩行面のすぐ下に来て、地面レベル通過が成立する。
+
+■ docs/09 が形状に効いた点
+  - 床タイルは**継ぎ目なく敷ける**こと（ワープは平坦面にしか置けない / §2.2）。
+    ピッチ 2.0 m ちょうどで、上面に段差を作らない（面取りは溝として見せる程度に留める）。
+  - 中間層は「配管・柱が林立して射線が細かく切れる」（§5）→ pillar / pipe が射線を切る高さを持つ。
+  - 中核は「開けている・遮蔽ほぼ無し」（§1）→ 中核は床タイルだけで構成できる。
+  - 高低差（§6 SHATTERED_PLAINS）は**床タイルを別の z に敷いて**作る。段差モジュールは新設しない
+    （予算表 §8.3 は5種で確定しているため。ステップ2で配置により表現する）。
+"""
+
+import math
+
+import bmesh
+import bpy
+from mathutils import Euler, Matrix
+
+# --- マテリアル -------------------------------------------------------------- #
+# 既存マスターマテリアルから3枠。**新規追加しない**（検査 no_material_beyond_masters）。
+# ステージは「ネオン構造物に囲まれた人工アリーナ」（docs/00 §10）なので GLOW_LINE を持つ。
+MATERIALS = ["METAL_BODY", "METAL_SUB", "GLOW_LINE"]
+M_BODY, M_SUB, M_LINE = range(3)
+
+# --- 確定値（他アセットからの引用。ここでは変更しない） ---------------------- #
+MACHINE_WIDTH = 1.35        # 機体 全幅（先端間）
+MACHINE_HEIGHT = 0.35       # 機体 高さ
+SWEEP_SPINNER = 1.5588      # GM_SPINNER スイープ円 直径 = 通れる最小幅の基準
+SWEEP_WORST = 2.1476        # GM_COREDRILL + L4
+WARP_FRAME_H = 3.00         # ワープ枠 全高
+CRYS_L = 1.20               # CRYS_L 設置面
+HOVER_CANDIDATE = (0.10, 0.30)   # **未決**。この外側に逃がす
+
+# --- モジュール寸法（上の確定値から導出） ------------------------------------ #
+TILE = 2.00                 # 床タイル1辺。1タイル幅の通路 = 2.00 > 1.5588（余裕 28.3%）
+TILE_THICK = 0.20           # スラブ厚。上面 z=0、下面 z=-0.20
+PILLAR_H = WARP_FRAME_H     # 柱の高さ 3.00 m = ワープ枠と同じ「見上げる」帯
+PILLAR_R = 0.40             # 六角柱の外接半径（全幅 0.80 m）
+PIPE_LEN = TILE * 2         # 配管長 4.00 m = タイル2枚ぶん（グリッドに乗る）
+PIPE_R = 0.25
+PIPE_Z = CRYS_L             # 配管の芯高 1.20 m = CRYS_L と同じ帯（中間層の視線の高さ）
+RUBBLE_SPAN = 1.20          # 瓦礫の差し渡し
+RUBBLE_H = 0.08             # < 0.10（hover 候補下限）= 必ず通過できる
+COVER_W, COVER_D = 1.60, 0.80
+COVER_H = 1.10              # > 0.30（hover 候補上限）= 必ず壁。機体高 0.35 の 3.1 倍
+
+# --- 予算（docs/05 §8.3・Ric 確定） ------------------------------------------ #
+BUDGET = {
+    "MOD_floor_tile": 200,
+    "MOD_pillar": 1000,
+    "MOD_pipe": 500,
+    "MOD_rubble": 300,
+    "MOD_cover_block": 800,
+}
+
+PREVIEW_COLLECTION = "PF_STAGE_PREVIEW"
+
+
+# --- bmesh ヘルパ（warp_gate.py / gm_machine.py と同じ型） -------------------- #
+
+def _tag(bm, mat, fn):
+    """fn() が作った面だけに material_index を付ける。
+
+    ⚠ **`id(f)` で新旧を判定してはいけない。** BMFace の Python ラッパは GC されると
+    `id` が再利用され、新しい面が古い `id` と衝突して material_index が付かないまま残る
+    （A-2 / A-5 で実際に事故った。docs/05 A-5.5）。
+    bmesh は面を末尾に追加するので、**個数で境界を取る**のが正しい。
+    """
+    bm.faces.ensure_lookup_table()
+    n = len(bm.faces)
+    fn()
+    bm.faces.ensure_lookup_table()
+    for i in range(n, len(bm.faces)):
+        bm.faces[i].material_index = mat
+
+
+def box(bm, mat, pos, size, rot=(0.0, 0.0, 0.0)):
+    m = (Matrix.Translation(pos)
+         @ Euler(rot, "XYZ").to_matrix().to_4x4()
+         @ Matrix.Diagonal((size[0], size[1], size[2], 1.0)))
+    _tag(bm, mat, lambda: bmesh.ops.create_cube(bm, size=1.0, matrix=m))
+
+
+def cyl(bm, mat, pos, radius, depth, seg=12, rot=(0.0, 0.0, 0.0)):
+    m = (Matrix.Translation(pos) @ Euler(rot, "XYZ").to_matrix().to_4x4())
+    _tag(bm, mat, lambda: bmesh.ops.create_cone(
+        bm, cap_ends=True, cap_tris=False, segments=seg,
+        radius1=radius, radius2=radius, depth=depth, matrix=m))
+
+
+def prism(bm, mat, pos, radius, depth, sides=6, rot=(0.0, 0.0, 0.0)):
+    cyl(bm, mat, pos, radius, depth, seg=sides, rot=rot)
+
+
+def shard(bm, mat, pos, radius, height, rot=(0.0, 0.0, 0.0), sides=3):
+    """低ポリの角錐。瓦礫の破片・発光チップに使う（sides=3 で 4 面）。"""
+    m = (Matrix.Translation(pos) @ Euler(rot, "XYZ").to_matrix().to_4x4())
+    _tag(bm, mat, lambda: bmesh.ops.create_cone(
+        bm, cap_ends=True, cap_tris=False, segments=sides,
+        radius1=radius, radius2=0.0, depth=height, matrix=m))
+
+
+# --- 各モジュール ------------------------------------------------------------ #
+
+def build_floor_tile(bm):
+    """2.0 m 角のスラブ。**上面 z=0**。継ぎ目なく敷ける（ワープを置ける平坦面）。
+
+    上面には段差を作らない。パネル線は GLOW_LINE の細板を**上面と面一より僅かに下**に
+    埋めて表現する（出っ張らせると敷き詰めた時に段差になる）。
+    """
+    h = TILE * 0.5
+    # 本体スラブ z ∈ [-0.20, 0]
+    box(bm, M_BODY, (0, 0, -TILE_THICK * 0.5), (TILE, TILE, TILE_THICK))
+    # 縁の見切り（METAL_SUB）。上面より 0.01 下げて敷き詰め時の段差を避ける
+    rim_w, rim_t = 0.10, 0.03
+    for sx, sy, w, d in (
+        (0, h - rim_w * 0.5, TILE, rim_w),
+        (0, -(h - rim_w * 0.5), TILE, rim_w),
+        (h - rim_w * 0.5, 0, rim_w, TILE - rim_w * 2),
+        (-(h - rim_w * 0.5), 0, rim_w, TILE - rim_w * 2),
+    ):
+        box(bm, M_SUB, (sx, sy, -0.01 - rim_t * 0.5), (w, d, rim_t))
+    # パネル線（GLOW_LINE）。十字に走らせる。上面より僅かに下
+    lw, lt = 0.05, 0.02
+    box(bm, M_LINE, (0, 0, -0.005 - lt * 0.5), (TILE - rim_w * 2, lw, lt))
+    box(bm, M_LINE, (0, 0, -0.005 - lt * 0.5), (lw, TILE - rim_w * 2, lt))
+
+
+def build_pillar(bm):
+    """六角柱 3.00 m。**底面 z=0**。中間層で射線を切る構造物（docs/09 §5）。"""
+    body_h = PILLAR_H - 0.30          # 上下のフランジぶんを引く
+    prism(bm, M_BODY, (0, 0, 0.15 + body_h * 0.5), PILLAR_R, body_h, sides=6)
+    # 上下フランジ（METAL_SUB）
+    prism(bm, M_SUB, (0, 0, 0.075), PILLAR_R * 1.25, 0.15, sides=6)
+    prism(bm, M_SUB, (0, 0, PILLAR_H - 0.075), PILLAR_R * 1.25, 0.15, sides=6)
+    # 中間のリング（構造感）
+    prism(bm, M_SUB, (0, 0, PILLAR_H * 0.55), PILLAR_R * 1.12, 0.12, sides=6)
+    # 発光溝（GLOW_LINE）: 六角の3面に縦のライン
+    for i in range(3):
+        a = math.pi * 2 * i / 3 + math.pi / 6
+        box(bm, M_LINE,
+            (math.cos(a) * PILLAR_R * 0.99, math.sin(a) * PILLAR_R * 0.99, PILLAR_H * 0.5),
+            (0.06, 0.06, body_h * 0.8), rot=(0, 0, a))
+
+
+def build_pipe(bm):
+    """水平配管 4.00 m を芯高 1.20 m に通し、支柱2本で接地。**底面 z=0**。
+
+    芯高 1.20 m は機体高 0.35 の上を通し、CRYS_L と同じ帯に置く（中間層の視線の高さ）。
+    """
+    # 本管（X 方向に伸ばす → Y 軸まわりに 90°）
+    cyl(bm, M_BODY, (0, 0, PIPE_Z), PIPE_R, PIPE_LEN, seg=12, rot=(0, math.pi * 0.5, 0))
+    # 継手フランジ 2枚
+    for x in (-PIPE_LEN * 0.28, PIPE_LEN * 0.28):
+        cyl(bm, M_SUB, (x, 0, PIPE_Z), PIPE_R * 1.3, 0.10, seg=12, rot=(0, math.pi * 0.5, 0))
+    # 支柱2本（接地）
+    leg_h = PIPE_Z - PIPE_R
+    for x in (-PIPE_LEN * 0.35, PIPE_LEN * 0.35):
+        box(bm, M_SUB, (x, 0, leg_h * 0.5), (0.14, 0.14, leg_h))
+        box(bm, M_SUB, (x, 0, 0.03), (0.34, 0.34, 0.06))          # 接地プレート
+    # 発光ライン（管の上面に沿う）
+    box(bm, M_LINE, (0, 0, PIPE_Z + PIPE_R * 0.98), (PIPE_LEN * 0.9, 0.05, 0.02))
+
+
+def build_rubble(bm):
+    """散乱した瓦礫。**底面 z=0 / 最大高 0.08 m**。
+
+    hover_height 候補下限 0.10 を下回るので、**未決値がどう決まっても必ず通過できる**。
+    遮蔽の役目は MOD_cover_block が持つ。ここは「壊れた場所」を語る装飾。
+    """
+    # 低い破片を放射状に散らす（決定論: 角度と係数を式で出す。乱数は使わない）
+    n = 11
+    for i in range(n):
+        a = math.pi * 2 * i / n
+        r = RUBBLE_SPAN * 0.5 * (0.30 + 0.70 * ((i * 7) % n) / (n - 1))
+        hgt = RUBBLE_H * (0.45 + 0.55 * ((i * 5) % n) / (n - 1))
+        rad = 0.10 + 0.06 * ((i * 3) % n) / (n - 1)
+        shard(bm, M_BODY if i % 3 else M_SUB,
+              (math.cos(a) * r, math.sin(a) * r, hgt * 0.5),
+              rad, hgt, rot=(0, 0, a), sides=3)
+    # 発光チップ（割れたクリスタル片）
+    for i in range(3):
+        a = math.pi * 2 * i / 3 + 0.4
+        shard(bm, M_LINE, (math.cos(a) * 0.22, math.sin(a) * 0.22, 0.02),
+              0.045, 0.04, rot=(0, 0, a), sides=3)
+
+
+def build_cover_block(bm):
+    """遮蔽ブロック 1.60 x 0.80 x **1.10 m**。**底面 z=0**。
+
+    高さ 1.10 は hover_height 候補上限 0.30 を大きく超える = **必ず壁**。
+    機体高 0.35 の 3.1 倍なので機体が隠れ、ビームの射線を切る（docs/00 §12b）。
+    CRYS_M 0.60 より高く CRYS_L 1.20 より低い = クリスタルが landmark として勝つ序列を壊さない。
+    """
+    box(bm, M_BODY, (0, 0, COVER_H * 0.5), (COVER_W, COVER_D, COVER_H))
+    # 基部と天板（METAL_SUB）
+    box(bm, M_SUB, (0, 0, 0.06), (COVER_W * 1.06, COVER_D * 1.10, 0.12))
+    box(bm, M_SUB, (0, 0, COVER_H - 0.05), (COVER_W * 1.03, COVER_D * 1.06, 0.10))
+    # 側面のリブ
+    for sx in (-COVER_W * 0.30, COVER_W * 0.30):
+        box(bm, M_SUB, (sx, 0, COVER_H * 0.55), (0.10, COVER_D * 1.03, COVER_H * 0.7))
+    # 発光ライン（水平・両面）
+    for sy in (-COVER_D * 0.51, COVER_D * 0.51):
+        box(bm, M_LINE, (0, sy, COVER_H * 0.72), (COVER_W * 0.72, 0.03, 0.05))
+
+
+BUILDERS = {
+    "MOD_floor_tile": build_floor_tile,
+    "MOD_pillar": build_pillar,
+    "MOD_pipe": build_pipe,
+    "MOD_rubble": build_rubble,
+    "MOD_cover_block": build_cover_block,
+}
+
+NOTE = {
+    "MOD_floor_tile": "2.0m角スラブ。上面z=0。継ぎ目なく敷ける=ワープを置ける平坦面",
+    "MOD_pillar": "六角柱3.0m。ワープ枠と同じ帯。中間層で射線を切る",
+    "MOD_pipe": "水平配管4.0m/芯高1.20m。中間層の視線を切る",
+    "MOD_rubble": "低い瓦礫。最大高0.08m<hover下限0.10 = 必ず通過できる装飾",
+    "MOD_cover_block": "遮蔽1.60x0.80x1.10m。>hover上限0.30 = 必ず壁。機体高の3.1倍",
+}
+
+
+# --- 組み立て --------------------------------------------------------------- #
+
+def _materials():
+    return [bpy.data.materials.get(n) or bpy.data.materials.new(n) for n in MATERIALS]
+
+
+def _collection():
+    c = bpy.data.collections.get(PREVIEW_COLLECTION)
+    if c is None:
+        c = bpy.data.collections.new(PREVIEW_COLLECTION)
+        bpy.context.scene.collection.children.link(c)
+    return c
+
+
+def build(key, location=(0, 0, 0)):
+    old = bpy.data.objects.get(key)
+    if old:
+        bpy.data.objects.remove(old, do_unlink=True)
+    for me in list(bpy.data.meshes):
+        if (me.name == key or me.name.startswith(key + ".")) and me.users == 0:
+            bpy.data.meshes.remove(me)
+
+    bm = bmesh.new()
+    BUILDERS[key](bm)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
+    mesh = bpy.data.meshes.new(key)
+    mesh.name = key
+    bm.to_mesh(mesh)
+    bm.free()
+    for m in _materials():
+        mesh.materials.append(m)
+    for p in mesh.polygons:
+        p.use_smooth = False
+
+    obj = bpy.data.objects.new(key, mesh)
+    obj.name = key
+    obj.location = location
+    _collection().objects.link(obj)
+    obj["note"] = NOTE[key]
+    obj["dims_status"] = "provisional"
+    obj["source"] = "derived from confirmed asset dims (docs/05 A-7.1); no modelsheet exists"
+    return obj
+
+
+def measure(obj):
+    me = obj.data
+    xs = [v.co.x for v in me.vertices]
+    ys = [v.co.y for v in me.vertices]
+    zs = [v.co.z for v in me.vertices]
+    per_mat = {}
+    for p in me.polygons:
+        name = me.materials[p.material_index].name if me.materials else "?"
+        per_mat[name] = per_mat.get(name, 0) + max(0, len(p.vertices) - 2)
+    return dict(
+        tris=sum(max(0, len(p.vertices) - 2) for p in me.polygons),
+        verts=len(me.vertices),
+        size=[round(max(xs) - min(xs), 4), round(max(ys) - min(ys), 4), round(max(zs) - min(zs), 4)],
+        z=[round(min(zs), 4), round(max(zs), 4)],
+        mats=[m.name if m else None for m in me.materials],
+        per_mat={k: per_mat.get(k, 0) for k in MATERIALS},
+    )
+
+
+# --------------------------------------------------------------------------- #
+
+KEYS = ["MOD_floor_tile", "MOD_pillar", "MOD_pipe", "MOD_rubble", "MOD_cover_block"]
+
+report = {}
+x = 0.0
+for key in KEYS:
+    obj = build(key, location=(x, 0, 0))
+    x += 3.5
+    m = measure(obj)
+
+    # --- 検査 ---------------------------------------------------------------
+    # ⚠ A-4.3 の教訓: **一律でない指標を全モジュールの合否に使わない。**
+    #    原点の規約は floor_tile だけ「上面 z=0」、他は「底面 z=0」。
+    #    通過可否・遮蔽は該当するモジュールにだけ課す。
+    checks = {
+        "within_budget": m["tris"] <= BUDGET[key],
+        "materials_3_in_order": m["mats"] == MATERIALS,
+        "all_slots_have_faces": all(v > 0 for v in m["per_mat"].values()),
+    }
+    if key == "MOD_floor_tile":
+        checks["walking_surface_at_z0"] = abs(m["z"][1]) < 1e-6
+        checks["tile_pitch_clears_sweep"] = TILE > SWEEP_SPINNER
+        checks["slab_thickness_0.20"] = abs(m["size"][2] - TILE_THICK) < 1e-6
+        checks["square_footprint"] = abs(m["size"][0] - m["size"][1]) < 1e-6
+    else:
+        checks["base_at_z0"] = abs(m["z"][0]) < 1e-6
+    if key == "MOD_rubble":
+        # hover_height がどの候補値に決まっても通過できる
+        checks["passable_under_any_hover"] = m["size"][2] < HOVER_CANDIDATE[0]
+    if key == "MOD_cover_block":
+        # どの候補値でも壁であり、かつ機体が隠れる
+        checks["wall_under_any_hover"] = m["size"][2] > HOVER_CANDIDATE[1]
+        checks["hides_machine"] = m["size"][2] > MACHINE_HEIGHT
+        checks["below_crystal_landmark"] = m["size"][2] < CRYS_L
+    if key in ("MOD_pillar", "MOD_pipe"):
+        # 中間層で射線を切る（機体高より十分高い位置に構造がある）
+        checks["blocks_line_of_sight"] = m["z"][1] > MACHINE_HEIGHT * 2
+
+    report[key] = {
+        "note": NOTE[key],
+        "bbox": m["size"], "z_range": m["z"],
+        "tris": m["tris"], "budget": BUDGET[key], "verts": m["verts"],
+        "tris_per_material": m["per_mat"],
+        "checks": checks,
+    }
+
+result = {
+    "built": KEYS,
+    "materials": MATERIALS,
+    "anchors_used": {
+        "machine_width_m": MACHINE_WIDTH,
+        "machine_height_m": MACHINE_HEIGHT,
+        "sweep_spinner_m": SWEEP_SPINNER,
+        "sweep_worst_m": SWEEP_WORST,
+        "warp_frame_height_m": WARP_FRAME_H,
+        "crys_l_m": CRYS_L,
+    },
+    "hover_height_undecided_range": list(HOVER_CANDIDATE),
+    "tile_pitch_m": TILE,
+    "total_tris": sum(r["tris"] for r in report.values()),
+    "modules": report,
+    "all_pass": all(all(r["checks"].values()) for r in report.values()),
+}
