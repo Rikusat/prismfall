@@ -26,6 +26,9 @@
 | 03 | `docs/03_DesignDecisions.md` | P0 決定・価値優先階層 | 判断に迷ったら |
 | 04 | `docs/04_Roadmap.md` | フェーズ別ロードマップ・リスク | 着手計画 |
 | 05 | `docs/05_BlenderAssetSpec.md` | **P1 実行仕様**（blenderMCP でアセット生成） | Blender 作業時 |
+| 06 | `docs/06_IntakeConvention.md` | 追加デザイン案の設置ルール（どこに何を置くか） | 資料追加時 |
+| 07 | `docs/07_Decisions_v06.md` | **Q-A〜Q-F の確定回答**（機体6/命名/マッチ/モンスター/ブレード/事務） | 迷ったら |
+| — | `KICKOFF.md` | 動き出しプロンプト集 | 着手時 |
 | — | `data/asset_manifest.json` | **単一真実源**（geometry ↔ DataTable キー） | アセット/実装 |
 | — | `concept/` | コンセプトアート + 参照画像（視覚正典の元） | 見た目確認 |
 
@@ -52,6 +55,7 @@
 - **R-5** アートは常にガラス・光・幾何（紫主導）
 - **R-6** 成長は上限（対数ソフトキャップ）
 - **R-7** 破壊の瞬間を最も美しく（VFX 予算優先）
+- **R-8**（v0.6）アートが正典なのは**視覚・ロースターのみ**。システム/経済（XP・課金・勝敗条件）は docs が優先し、R-2/R-6 を侵す絵の主張は採用しない。
 
 ---
 
@@ -61,10 +65,10 @@
 
 ```
 ブレード : BLADE_L{len}_T{thick}_F{facet}   (例 BLADE_L3_T2_F2)
-コア     : CORE_{ARCHETYPE}                  (例 CORE_DRIFTER, form=tri)
+マシン   : GM_{NAME}                          (例 GM_TRIEDGE)  ※旧 CORE_* は廃止
 クリスタル: CRYS_{size}                       (例 CRYS_M)
-モンスター: MON_{type}                        (例 MON_GOLEM)
-ステージ : STAGE_{name}                       (例 STAGE_INDUSTRIAL_RUINS)
+モンスター: MON_{TYPE}                        (例 MON_CRYSTAL_LORD)
+ステージ : STAGE_{NAME}                       (例 STAGE_CRYSTAL_FACTORY)
 ワープ   : WARP_gate_{variant}                (例 WARP_gate_bi)
 破砕     : FRAC_{source}_{density}            (例 FRAC_blade_hi)
 ```
@@ -72,6 +76,7 @@
 ## 5. 役割分担（厳守）
 
 - **Blender = 形（geometry）だけ**作る。マテリアル・屈折・発光・破砕挙動は持ち込まない。
+- **P1 出力先は `assets/{種別}/`**（blades/machines/crystals/monsters/stages/warp/fracture）。
 - **UE = 質感と挙動**。ガラス屈折/発光/Niagara破砕/ネットコード。
 - **性能はデータ駆動**（UE DataTable）。ロジックにハードコードしない。
 
@@ -79,7 +84,9 @@
 
 ## 6. 現在地（Status）
 
-- 設計: **v0.4 で凍結レベル**（コンセプトアート①②反映済み）。
+- 設計: **v0.6**（Q-A〜F 全決着）。CC 提起の矛盾は解消済み。
+- ⚠️ **④のアート（12種モンスター/XP/アイテム/ハザード）は未取り込み**。画像受領後 v0.7 で対応。それまで③ベースで進めてよい。
+- ロースター確定: **6機体**（クラス制）/ **6ステージ** / **6モンスター** / レア**5段**（Mythic追加）/ 表層stat = SPEED・ATTACK・DEFENSE・**CONTROL**。
 - 次フェーズ: **P1 = Blender アセット生成**（`docs/05` 参照）。UE 未着手でも Blender は着手可。
 - **P1 最初の1タスク**: blenderMCP ハンドシェイク検証（Cube1個）→ A-1 ブレード GN ツリー確立 → 36形状バッチ量産。
 - blenderMCP: `uvx blender-mcp`（port 9876）。Windows 日本語パス注意（PolySerf 実績流用）。
@@ -88,9 +95,13 @@
 
 - **Q-1**: HP=回転インテグリティ（案A）を working default で確定。案B（完全在来型）にするなら要指示。
 - **Q-5**: +N 強化は**インマッチ限定**（R-2 死守）で確定。恒久 RPG 強化にするなら競技モード分離が前提。
+- **Q-6**: Mythic の入手は「ボス撃破 or Mythic保持者からの奪取のみ」で確定。
+- **Q-A〜F は `docs/07_Decisions_v06.md` で全決着**。要点: 6機体`GM_*`/全機3枠 ・ 時限マッチ540s+シームレス参加 ・ **XPはマッチ内限定**(アカウント恒久強化は却下=R-2) ・ モンスター6種(BOSS=`MON_CRYSTAL_LORD`) ・ ブレードは36形状のみ(固有名はデータで表現)。
 
 ## 8. 作業規律
 
 - **1セッション1タスク**。バックアップ→実装→検証→Ric確認 のゲートを踏む。
 - 前タスクの成果物は原則触らない。変更は承認ゲート経由。
 - 迷ったら §2 価値階層と `docs/00_ArtDirection.md`（正典）に従う。
+- **矛盾を見つけたら勝手に解釈せず止まって報告する。**
+- 資料追加のルールは `docs/06_IntakeConvention.md`。`inbox/` の未確定案を実装根拠にしない。

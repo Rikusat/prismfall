@@ -222,13 +222,13 @@ prismfall/
 │  ├─ PRISMFALL_GameDesign.md      # 世界観・設計（本設計書）
 │  ├─ PRISMFALL_Roadmap.md         # 本ファイル
 │  └─ asset_manifest.json          # Blender↔UE 単一真実源
-├─ blender/
-│  ├─ blades/ cores/ crystals/ monsters/ warp/ fracture/
+├─ assets/                         # ★P1 出力先(v0.6確定)
+│  ├─ blades/ machines/ crystals/ monsters/ stages/ warp/ fracture/
 │  └─ gn_trees/                    # Geometry Nodes 定義
 ├─ unreal/
 │  ├─ Content/Materials/M_Glass_Prism/
-│  ├─ Content/Blueprints/          # Core, Blade, Monster, Warp
-│  ├─ Content/Data/DT_Blades       # 形状→性能マップ
+│  ├─ Content/Blueprints/          # Machine, Blade, Monster, Warp
+│  ├─ Content/Data/DT_Blades, DT_Machines  # 形状→性能マップ
 │  └─ Source/                      # サーバ権威ロジック
 └─ steam/                          # SteamWorks 統合
 ```

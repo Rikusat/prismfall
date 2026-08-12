@@ -10,7 +10,7 @@
 ```
 このリポジトリは PRISMFALL というゲームの設計一式です。
 まず CLAUDE.md を読み、次に docs/00_ArtDirection.md（正典）→ docs/02_SystemSpec.md の順で読んでください。
-concept/ の画像3枚も確認してください（③concept_catalog_v3 が最新・最優先）。
+concept/ の画像も確認してください（concept_03_catalog… が最新・最優先。ref/ は質感参考）。
 
 読み終えたら、実装作業には入らず、以下だけを報告してください:
 1. このプロジェクトの現在地（どのフェーズで、次に何をすべきか）
@@ -21,6 +21,21 @@ concept/ の画像3枚も確認してください（③concept_catalog_v3 が最
 ```
 
 **なぜ最初にこれか**: いきなり実装させると設計を読まずに走る。まず全体を頭に入れさせ、**矛盾を洗わせる**のが最も事故が少ないです。
+
+---
+
+## 【0.5】v0.6 を再設置した直後（差分確認）
+
+```
+設計を v0.6 に更新しました。docs/07_Decisions_v06.md を読んでください。
+先に挙げてもらった Q-A〜Q-F はすべて回答済みです。
+
+確認だけお願いします（実装はまだ）:
+- 以前指摘した矛盾（CORE_*/GM_* の命名、スロット枠数、レア段数、ボス名、出力先パス）が解消されているか
+- まだ残っている矛盾があれば指摘してください
+
+問題なければ P1-1（Cube ハンドシェイク）に進みます。
+```
 
 ---
 
@@ -50,7 +65,7 @@ Length(L1-L4) / Thickness(T1-T3) / Facets(F1-F3) の3パラメータで
 
 制約:
 - Blender は「形」だけ作ります。マテリアル・発光・屈折は作らないでください（UE側）
-- 薄いガラス板が破砕映えする形状にしてください（concept/ref_fracture.jpg 参照）
+- 薄いガラス板が破砕映えする形状にしてください（concept/ref/ref_fracture.jpg 参照）
 - 命名規約は CLAUDE.md §4 厳守
 
 まずツリーを1つ作り、代表3形状（BLADE_L1_T1_F1 / BLADE_L3_T2_F2 / BLADE_L4_T3_F3）を
@@ -63,7 +78,7 @@ Length(L1-L4) / Thickness(T1-T3) / Facets(F1-F3) の3パラメータで
 
 ```
 GN ツリーを承認します。data/asset_manifest.json の blades.library にある
-36形状すべてをバッチ生成し、glTF で assets/blades/ に書き出してください。
+36形状すべてをバッチ生成し、glTF で assets/blades/ に書き出してください（出力先は assets/{種別}/ 固定）。
 
 - エクスポート設定は docs/05_BlenderAssetSpec.md §3 に従ってください
 - ファイル名 = オブジェクト名 = manifest キー を完全一致させてください
@@ -77,10 +92,11 @@ GN ツリーを承認します。data/asset_manifest.json の blades.library に
 ```
 docs/05_BlenderAssetSpec.md の A-2 に進みます。
 6機体（GM_SPINNER / GM_TRIEDGE / GM_RINGBLADE / GM_XGEAR / GM_STARBLADE / GM_COREDRILL）を作ります。
+※ 機体数・命名・枠数は docs/07_Decisions_v06.md で確定済み（6機体・GM_*・全機3枠）。
 
 - 中央ハブは共通モジュールにして、機体差は外周輪郭とハブ装飾で出してください
 - ブレードソケットは全機体3枠・120°等角・原点基準（UE Socket 用に規則性厳守）
-- concept/concept_catalog_v3_machines_stages.png のシルエットに合わせてください
+- concept/concept_03_catalog_machines_stages.png のシルエットに合わせてください
 
 まず GM_SPINNER 1機だけ作って見せてください。承認後に残り5機です。
 ```

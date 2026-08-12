@@ -3,8 +3,8 @@
 > 対象: ゲームロジックを**数式・状態機械・データスキーマ**として確定する。UE 実装（P2〜）の設計図。
 > 前提: `PRISMFALL_DesignDecisions.md`（P0 ロック）を継承。
 > 原則: **数値は §9 チューニング定数表に隔離**（ロジックと分離、後から触れる）。本文の値は初期値・要調整。
-> **v0.2 すり合わせ**: レア(§8.2)・モンスター(§5) はコンセプトアートに同期済み。ステータス表層(ATTACK/SPEED/DEFENSE/ENERGY)・HP併存は `ArtDirection §6/§7` を正典として参照（クラッシュ数式§2 は内部で維持）。
-> Document version: v0.1 → v0.2 部分同期
+> **v0.5 すり合わせ**: レア5段(Mythic)・6機体クラス制・6ステージ・6モンスターを反映。表層stat は SPEED/ATTACK/DEFENSE/**CONTROL**（ArtDirection §6）。クラッシュ数式§2 は内部で維持。
+> Document version: → **v0.5 同期**
 
 ---
 
@@ -186,25 +186,27 @@ Durability_base = thickness × k_thick
 
 ## 5. モンスター & Objective（2 層 / D-4）
 
-> **v0.4 改定（ArtDirection §9）**: 第2アートの `5P/15P/50P/100P(BOSS)` を採用（値はチューニング定数）。**モンスターはポイント + エネルギーをドロップ。ボスは強力ブレード確定。**
+> **v0.5 改定（ArtDirection §5d）**: 6種ロースターに拡張。ポイント 5/10/15/30/100/300 を初期値採用。**ポイント + エネルギーをドロップ。ボスは Mythic/Legendary 確定。**
 
-### 5.1 マイナー層（3 階梯）
+### 5.1 通常モンスター（5 種）
 
-| 種別 | ポイント | HP | ドロップ | リスポーン |
-|------|---------|----|---------|-----------|
-| MON_SHARDLING | 5P | 極低 | 少量 S + エネルギー | 短 |
-| MON_SHARDBEAST | 15P | 低 | 中 S + エネルギー | 短 |
-| MON_GOLEM（エリート） | 50P | 中 | 大 S + エネルギー + 時限バフ（ATK↑ / DEF↑ / Energy回復↑ から1種） | 中 |
+| monster_id | 名称 | ポイント | HP | ドロップ |
+|-----------|------|---------|----|---------|
+| MON_ENERGY_ORB | エネルギーオーブ | 5P | 極低 | エネルギー主体 |
+| MON_CRYSTAL_SPIDER | クリスタルスパイダー | 10P | 低 | 少量 S + エネルギー |
+| MON_CORE_MINION | コアミニオン | 15P | 低 | 少量 S + エネルギー（群れで出現） |
+| MON_SHARD_GOLEM | シャードゴーレム | 30P | 中 | 中 S + 時限バフ |
+| MON_ELITE_GUARDIAN | エリートガーディアン | 100P | 高 | 大 S + 強バフ + 高レアドロップ |
 
 - バフは**時間制限付き持ち込み**（LOL のバフ）。狩る/横取りの読み合いを作る。
 
-### 5.2 メジャー層：プリズムコア（BOSS / objective / 100P）
+### 5.2 ボス：CRYSTAL LORD（objective / 300P）
 
 | 属性 | 値（初期） |
 |------|-----------|
 | マップ配置 | 少数（1〜2 箇所） |
 | 可視化 | 位置・湧き時刻を**全員に公開**（争奪戦を誘発） |
-| 撃破報酬 | **強力ブレード確定ドロップ**（Epic/Legendary）+ 撃破者に強力な時限マップバフ |
+| 撃破報酬 | **Mythic/Legendary 確定ドロップ** + 撃破者に強力な時限マップバフ |
 | リスポーン | 長（例 90s） |
 
 - FFA なので**撃破者個人**への強バフ。周囲は横取り/背後キルを狙う → 戦況の焦点が生まれる。
@@ -282,19 +284,23 @@ DORMANT ─(湧き時刻)▶ ACTIVE ─(撃破)▶ DEFEATED ─(リスポーン�
 
 Blender の**形状**と UE の**性能**を、命名規約で結ぶ（`asset_manifest.json` が geometry 側、以下が性能側）。
 
-### 8.1 `DT_Cores`（コアアーキタイプ）
+### 8.1 `DT_Machines`（ギアマシン / v0.5・6機体クラス制）
 
 | フィールド | 型 | 例 |
 |-----------|----|----|
-| core_id | string | `CORE_GRINDER` |
+| machine_id | string | `GM_SPINNER` |
+| class | enum | ASSAULT/ASSASSIN/DEFENDER/ALL_ROUNDER/ARTILLERY/DESTROYER |
 | rpm_max | int | 6000 |
 | cruise_ratio | float | 0.50 |
 | mass | float | 1.4 |
 | torque | float | 0.7 |
+| control | float | 0.8 |（v0.5: 高RPM時の安定性・Energy運用効率）
 | base_radius | float | 1.0 |
 | energy_max | float | 100 |
+| slot_base | int | 3 |（全機体3枠 + Tierボーナス）
 
-初期 3 種: `CORE_GRINDER`（高Mass/低RPM）, `CORE_SPINNER`（高RPM/低Mass）, `CORE_DRIFTER`（高Torque/中庸）。
+**6 機体**（ArtDirection §5b）: `GM_SPINNER`(ASSAULT) / `GM_TRIEDGE`(ASSASSIN) / `GM_RINGBLADE`(DEFENDER) / `GM_XGEAR`(ALL_ROUNDER) / `GM_STARBLADE`(ARTILLERY・ビーム主体) / `GM_COREDRILL`(DESTROYER)。
+※ 旧 `DT_Cores`（GRINDER/SPINNER/DRIFTER 3種）は廃止・本表に置換。
 
 ### 8.2 `DT_Blades`（形状 × レアで性能確定）
 
@@ -306,9 +312,9 @@ Blender の**形状**と UE の**性能**を、命名規約で結ぶ（`asset_ma
 | facets | int | 6 |
 | edge_sharpness | float | 1.1 |
 | durability_base | float | 60 |
-| rarity | enum | Common/Rare/Epic/Legendary ※v0.2改定(ArtDirection §5) |
-| effect_id | string | `EF_BLINK`(Legendary) / `EF_COUNTER`(Epic) / `EF_PULL`(Rare) |
-| tint | color | Common #7CF9FF(シアン) / Rare 青 / Epic 紫 / Legendary 金 |
+| rarity | enum | Common/Rare/Epic/Legendary/**Mythic** ※v0.5・5段(ArtDirection §5) |
+| effect_id | string | `EF_MYTHIC_*`(Mythic) / `EF_BLINK`(Legendary) / `EF_COUNTER`(Epic) / `EF_PULL`(Rare) |
+| tint | color | Common 白〜シアン / Rare 青 / Epic 紫 / Legendary 金 / Mythic マゼンタ |
 
 - **rarity と geometry は直交**: 同一形状に別レアを載せられる（`blade_key × rarity` でインスタンス化）。
 
