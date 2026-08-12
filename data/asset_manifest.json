@@ -558,7 +558,13 @@
           "BLADE_CRYSTAL"
         ],
         "note": "v0.8.1 再計算。socket_radius = 全幅/√3 − L3(0.40)。実測基準体。",
-        "dims_status": "measured"
+        "dims_status": "measured",
+        "builder": "tools/gm_machine.py  ← **単一真実源**。.blend / .glb は生成物",
+        "glb": "assets/machines/GM_SPINNER.glb",
+        "blend": "assets/machines/GM_SPINNER.blend",
+        "status": "v0.8.1 構築済み・装着実測で全幅1.3510m(SPEC 1.35と+1mm)・軸整合もglTF内で検証済み・**Ric承認ゲート待ち**",
+        "tris": 1596,
+        "sockets": "SOCKET_BLADE_01..03 を glTF の空ノードとして同梱。r=0.38 / 0,120,240度 / +Y が外向き"
       },
       {
         "key": "GM_TRIEDGE",
@@ -678,6 +684,8 @@
     ],
     "_socket_rule": "外周に等角配置(3ソケット・120°・半径0.375m)、原点基準。UE Socket として使用。",
     "_dims_note": "v0.8.1: socket_radius = 全幅(先端間)/√3 − L3(0.40)。**旧式 直径/2 − L3 は 2R と √3R の取り違えによる誤りで廃止**(docs/00 §5b-1.2d)。当たり判定はスイープ円(2·R_tip)を使い、全幅(√3·R_tip)ではない。実測確定は GM_SPINNER のみ。P1 で作るのは GM_SPINNER 1機のみ。",
-    "_material_slot_note": "全機体で5スロット共通(METAL_BODY/METAL_SUB/GLOW_CORE/GLOW_LINE/BLADE_CRYSTAL)。Blenderはスロット名だけ切る。中身はUEマスターマテリアル(docs/00 §5b-1.7)。"
+    "_material_slot_note": "全機体で5スロット共通(METAL_BODY/METAL_SUB/GLOW_CORE/GLOW_LINE/BLADE_CRYSTAL)。Blenderはスロット名だけ切る。中身はUEマスターマテリアル(docs/00 §5b-1.7)。",
+    "_hub_note": "中央ハブは build_hub() として共通モジュール化済み(tools/gm_machine.py)。残り5機体は RIMS に外周輪郭の関数を足すだけで派生できる。",
+    "_axis_note": "機体とブレードは同じY-up変換を通るため相対姿勢は保たれる(tools/check_machine_glb.py で検証済み)。残る未知はUE内でのワールド全体の向きのみ → docs/04 P0 で実測。"
   }
 }
