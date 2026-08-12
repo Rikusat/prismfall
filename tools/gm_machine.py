@@ -81,11 +81,19 @@ def resolve(key):
 # --- bmesh ヘルパ ---------------------------------------------------------- #
 
 def _tag(bm, mat, fn):
-    before = set(map(id, bm.faces))
+    """fn() が作った面だけに material_index を付ける。
+
+    ⚠ **`id(f)` で新旧を判定してはいけない。** BMFace の Python ラッパは
+    GC されると `id` が再利用されるため、新しい面が古い `id` と衝突して
+    material_index が付かないまま残る（A-5 で実際に事故った）。
+    bmesh は面を末尾に追加するので、**個数で境界を取る**のが正しい。
+    """
+    bm.faces.ensure_lookup_table()
+    n = len(bm.faces)
     fn()
-    for f in bm.faces:
-        if id(f) not in before:
-            f.material_index = mat
+    bm.faces.ensure_lookup_table()
+    for i in range(n, len(bm.faces)):
+        bm.faces[i].material_index = mat
 
 
 def cyl(bm, mat, r, depth, z=0.0, seg=48, r_top=None):

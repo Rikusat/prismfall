@@ -73,12 +73,17 @@ for key, (width, height, sr, dims) in SPEC.items():
     mats = [m.get("name") for m in g.get("materials", [])]
 
     lo = hi = None
+    per_mat = {}
     for mesh in g.get("meshes", []):
         for prim in mesh.get("primitives", []):
             acc = g["accessors"][prim["attributes"]["POSITION"]]
             lo = acc["min"] if lo is None else [min(a, b) for a, b in zip(lo, acc["min"])]
             hi = acc["max"] if hi is None else [max(a, b) for a, b in zip(hi, acc["max"])]
+            if "indices" in prim:
+                t = g["accessors"][prim["indices"]]["count"] // 3
+                per_mat[prim.get("material")] = per_mat.get(prim.get("material"), 0) + t
     size = [hi[i] - lo[i] for i in range(3)]          # glTF は Y-up -> Y が機体高
+    total_tris = sum(per_mat.values())
 
     extras = by_name.get(key, {}).get("extras", {}) or {}
     r_tip = sr + L3
@@ -104,6 +109,15 @@ for key, (width, height, sr, dims) in SPEC.items():
     checks = {
         "gltf2": version == 2,
         "materials_5": mats == MATERIALS,
+        # ★ 5スロットすべてに実際の面があること。スロット名だけ揃っていても
+        #   面が付いていない事故がある（A-5 で id() ベースの面判定バグを踏んだ）
+        "every_material_has_faces": all(per_mat.get(i, 0) > 0 for i in range(len(MATERIALS))),
+        # ★ 分布まで見る。BLADE_CRYSTAL は結晶パッド3個、GLOW_CORE はコア結晶だけなので
+        #   どちらも全体の 10% を超えることはない。**超えたらマテリアルの誤配**。
+        #   絶対数ではなく割合で見るのは、remove_doubles による面数の揺れを許容するため。
+        #   （id() ベースの面判定バグ時は BLADE_CRYSTAL が 54% を占めていた）
+        "blade_crystal_share_ok": per_mat.get(4, 0) <= 0.10 * max(1, total_tris),
+        "glow_core_share_ok": per_mat.get(2, 0) <= 0.10 * max(1, total_tris),
         "height": abs(size[1] - height) < 1e-4,
         "sockets_3": sum(1 for n in nodes if (n.get("name") or "").startswith(key + "_SOCKET_")) == 3,
         "axes_outward": axes_ok,
@@ -115,12 +129,16 @@ for key, (width, height, sr, dims) in SPEC.items():
     if bad:
         failures.append((key, bad))
     rows.append((key, dims, width, measured_width, size[1], sr, 2 * r_tip,
-                 os.path.getsize(path), "OK" if not bad else ",".join(bad)))
+                 os.path.getsize(path), "OK" if not bad else ",".join(bad),
+                 [per_mat.get(i, 0) for i in range(len(MATERIALS))]))
 
 print("%-14s %-12s %7s %9s %7s %8s %9s %8s  %s" % (
     "machine", "dims", "SPEC幅", "実測全幅", "高さ", "socket", "スイープ", "bytes", "result"))
 for r in rows:
-    print("%-14s %-12s %7.2f %9.4f %7.4f %8.4f %9.4f %8d  %s" % r)
+    print("%-14s %-12s %7.2f %9.4f %7.4f %8.4f %9.4f %8d  %s" % r[:9])
+print("\ntris/material  ※順は %s" % MATERIALS)
+for r in rows:
+    print("  %-14s %s" % (r[0], r[9]))
 
 print("\ntotal bytes : %d" % sum(r[7] for r in rows))
 print("checked     : %d / 6" % len(rows))

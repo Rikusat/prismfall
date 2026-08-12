@@ -2,7 +2,7 @@
   "_meta": {
     "project": "PRISMFALL",
     "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-    "version": "0.8.3",
+    "version": "0.8.4",
     "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
     "scale_reference": {
       "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -34,7 +34,8 @@
       "stage_module": "別途(機体予算とは分離)",
       "_blade_freeze_reason": "最大3枚×全機体で常時視界に入り、破砕時に大量の破片パーティクルへ変わる(R-7)。1枚あたりのtrisが破片生成コストに直結するため同時数が減っても増やさない。密度は形状ではなくマテリアルとエッジ発光で出す。"
     },
-    "shard_players": "30-40人(v0.8.2 設計目標 / docs/04 §3)。**アートの 99 PLAYERS 表記は変更しない**(R-8: アートは視覚正典、実人数は運用パラメータ)。99 は将来の目標値。"
+    "shard_players": "30-40人(v0.8.2 設計目標 / docs/04 §3)。**アートの 99 PLAYERS 表記は変更しない**(R-8: アートは視覚正典、実人数は運用パラメータ)。99 は将来の目標値。",
+    "master_materials": "METAL_BODY / METAL_SUB / GLOW_CORE / GLOW_LINE / BLADE_CRYSTAL (機体・⑤モデルシート由来) + CRYSTAL_NODE (v0.8.3 フィールドのクリスタル) + WARP_SURFACE (v0.8.4 ワープの渦面)。Blender はスロット名だけ切る。中身は UE のマスターマテリアル。"
   },
   "blades": {
     "_gn_tree": "GN_Blade_Parametric",
@@ -402,7 +403,8 @@
         "name": "ENERGY CRYSTAL",
         "effect": "instant_points",
         "value": 5,
-        "geometry": "CRYS_S 流用"
+        "geometry": "CRYS_S 流用（新規作成なし）",
+        "visual_separation": "**UE 側でティント/VFX を変えて CRYS_S と区別する**(Ric判断 v0.8.4)。拾得アイテムとフィールドノードは『触れて得る』点で視覚言語を共通にしてよいが、完全同一だと『今拾えるのか』が読めないため、**発光の強さか色相で差をつける**。Blender では何もしない(geometry は CRYS_S のまま)。実装は UE 着手時"
       },
       {
         "key": "ITEM_SPEED_ORB",
@@ -533,21 +535,64 @@
   "warp": {
     "_gn_tree": "GN_Warp_Gate",
     "_naming": "WARP_gate_{variant}",
-    "_note": "屈折渦はUE側。Blenderは枠+穴の素体のみ。",
+    "_note": "屈折渦はUE側(WARP_SURFACE の面に載せる)。Blenderは枠+穴の素体のみ。",
     "library": [
       {
         "key": "WARP_gate_bi",
-        "variant": "双方向"
+        "variant": "双方向",
+        "tris": 2852,
+        "bytes": 138656,
+        "glb": "assets/warp/WARP_gate_bi.glb",
+        "silhouette": "同径の枠を ±Y 対称に3枚並べた樽状ケージ + 支柱。±Y から見た姿が完全に同一 = どちらからでも入れる"
       },
       {
         "key": "WARP_gate_one",
-        "variant": "一方通行(矢印ジオメトリで識別)"
+        "variant": "一方通行(矢印ジオメトリで識別)",
+        "tris": 2496,
+        "bytes": 120444,
+        "glb": "assets/warp/WARP_gate_one.glb",
+        "silhouette": "入口(−Y)側にだけ漏斗 + 出口(+Y)側にだけ矢印。強い非対称で入口/出口が形だけで判別できる"
       },
       {
         "key": "WARP_gate_rand",
-        "variant": "ランダム"
+        "variant": "ランダム",
+        "tris": 2240,
+        "bytes": 111444,
+        "glb": "assets/warp/WARP_gate_rand.glb",
+        "silhouette": "枠が壊れた不規則な弧 + 乱れたスパイク。滑らかな同心リングを作らない = 行き先不定"
       }
-    ]
+    ],
+    "_builder": "tools/warp_gate.py ← **単一真実源**。.blend / .glb は生成物",
+    "_blend": "assets/warp/WARP_gates.blend",
+    "_status": "✅ v0.8.4 完了(2026-08-13)。assets/warp/*.glb 3件・全10項目検証パス",
+    "_materials": [
+      "METAL_BODY",
+      "METAL_SUB",
+      "GLOW_LINE",
+      "WARP_SURFACE"
+    ],
+    "_axis_rule": "枠の軸は Y(機体は ±Y 方向に通過)。原点は開口中心の真下・地面レベル",
+    "_opening": {
+      "inner_diameter_m": 2.7,
+      "derivation": "**確定値からの導出**（設計判断ではない）。機体は回転するので必要なのは全幅ではなくスイープ円。最大 = GM_COREDRILL(socket 0.5238) + L4(0.55) → R_tip 1.0738 → スイープ 2.1476m。余裕25% → 2.685 → 2.70m に丸めた",
+      "worst_case_sweep_m": 2.1476,
+      "worst_case_source": "GM_COREDRILL + L4",
+      "margin_pct": 25.7,
+      "radial_clearance_m": 0.276,
+      "opening_bottom_z_m": -0.05,
+      "note": "開口下端が地中に入るので、機体は地面レベルでそのまま通過できる"
+    },
+    "_variant_rule": "R-3: **シルエットで区別する**。表面のマークだけだと遠距離・乱戦で読めないため、輪郭そのものを変えている",
+    "_export": {
+      "dir": "assets/warp/",
+      "count": 3,
+      "format": "glTF2.0 binary (GLB)",
+      "total_bytes": 370544,
+      "budget_tris": 8000,
+      "exporter": "tools/export_warp.py",
+      "validator": "tools/check_warp_glb.py (ファイル直読み・Blender不要・こちらが正)"
+    },
+    "_bugfix_note": "⚠ ここで bmesh のマテリアル付与バグを発見した。id(f) で新旧の面を判定していたが、BMFace の Python ラッパは GC されると id が再利用されるため material_index が付かない面が出る。**A-2 機体も汚染されていた**(BLADE_CRYSTAL が全体の54%を占めていた → 修正後36 tris)。面の個数で境界を取る方式に修正し、検査もマテリアルごとの tris を数える形に強化した。docs/05 A-5.5"
   },
   "fracture": {
     "_ref_image": "image1",
