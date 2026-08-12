@@ -10,7 +10,10 @@
 - Stack: **Blender（アセット/MCP）× Unreal Engine 5（実装）× Steam（配信）**
 - 触感: ベイブレード的回転ブロール × agar.io 的成長 × MOBA(LOL)的ビルド深度
 - 世界観: ガラス/クリスタル/ワープ + 人工アリーナ〜工業廃墟（紫主導・金=Legendary）
-- 5本柱: FREE FALL / GEAR COMBAT / COLLECT & UPGRADE / STRATEGY & SKILL / RANK & REWARD
+- 5本柱（v0.7 確定 / 詳細は `docs/00` §1b）:
+  **FREE FALL**(自由参加型オープンワールド) / **GEAR COMBAT**(回転ギアで戦う) / **COLLECT & UPGRADE**(集めて強化) / **STEAL & CUSTOMIZE**(奪ってカスタム) / **RANK & REWARD**(ランキングと報酬)
+  ※ KILL STREAK は STEAL & CUSTOMIZE の下位機構。旧 STRATEGY & SKILL は廃止（クラス制と地形戦術が継承）。
+- HUD のモード表記: `"FREE FALL - OPEN WORLD ARENA"`（表示文字列。マッチは 540 秒の時限制＝`docs/00` §12d）
 
 体制: **Ric = Director/最終承認** ｜ Claude(設計) = Design Director/Architect ｜ Claude Code = 実装。
 
@@ -95,11 +98,13 @@
 - **P1 スコープ上限**: モンスター素体は**8体のみ**（`docs/00` §5d.3）、ステージは**01/02 の2つのみ**、ハザードは **SPIKE と LASER_GRID の2つのみ**。アイテムは新規作成なし（A-3 流用）。
 - ⚠️ **blenderMCP は現状 Claude Code から未接続**（MCP 未登録 / `uvx` が PATH に無い / port 9876 未 LISTEN）。Blender 5.1 本体とアドオンは導入済み。P1-1 の前に接続復旧が必要。
 
-## 7. 未決（Ric 確認待ち・進めてよいが方針変更は要指示）
+## 7. 決定済み事項（**未決なし** / v0.7 時点で全件 Ric 確認済み）
 
-- **Q-1**: HP=回転インテグリティ（案A）を working default で確定。案B（完全在来型）にするなら要指示。
-- **Q-5**: +N 強化は**インマッチ限定**（R-2 死守）で確定。恒久 RPG 強化にするなら競技モード分離が前提。
-- **Q-6**: Mythic の入手は「ボス撃破 or Mythic保持者からの奪取のみ」で確定。
+- **✅ Q-1**: 生命は **HP=回転インテグリティ（案A）**。HP0 でシャッター死。RPM は戦闘モディファイア。
+- **✅ Q-5**: +N 強化は**インマッチ限定**（マッチ終了でリセット / R-2 死守）。アカウント恒久強化は不採用。
+- **✅ Q-6**: Mythic の入手は「**ボス撃破 or Mythic 保持者からの奪取のみ**」。
+- **✅ 5本柱・HUD モード表記**: v0.7 で確定（§0 / `docs/00` §1b）。
+- 方針を変える場合のみ Ric 指示が必要。**それまでは上記を確定値として実装してよい。**
 - **Q-A〜F は `docs/07_Decisions_v06.md` で全決着**。要点: 6機体`GM_*`/全機3枠 ・ 時限マッチ540s+シームレス参加 ・ **XPはマッチ内限定**(アカウント恒久強化は却下=R-2) ・ ブレードは36形状のみ(固有名はデータで表現)。
   - ※ Q-D（モンスター）のみ **v0.7 で上書き**: ④昇格により **標準8 + ボス4** に拡張、`MON_ELITE_GUARDIAN`/`MON_CRYSTAL_LORD` は廃止。
 
