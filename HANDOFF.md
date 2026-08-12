@@ -278,6 +278,17 @@ Rename-Item "C:\Users\佐藤　陸\Downloads\prismfall_v06_workspace" -NewName "
   **縁が遠景に見え、その中に結晶都市が広がる**構造。
 - **更新先**: `docs/10` **§2.1 に追記**。
 
+### 6.35 🔴 動画は参照資料・追跡対象外（v0.9.1 / 対応済み）
+
+- 置き場所 `concept/modelsheet/{種別}/model_video/`。**git は追跡しない**（`.gitignore` 済み）。
+  **削除もしない**＝ディスクに残し、必要時のみ手元で参照する。
+- **索引 `model_video/README.md` だけを追跡**。各動画が何の資料かを1行ずつ記録する。
+  **索引に無い動画は「存在しない」ものとして扱う。**
+- 理由: 動画はバイナリで差分が効かず、リポジトリを不必要に重くする（現状2本で約 46 MB）。
+- 規約は `docs/06_IntakeConvention.md` **§1b**。
+- ⚠️ `.gitignore` はディレクトリごと除外すると中の README を再包含できない（git の仕様）。
+  `model_video/*` ＋ `!.../README.md` の形にすること。
+
 ### 6.4 その後
 
 A-8（ハザード2種 `HAZ_CRYSTAL_SPIKE` / `HAZ_LASER_GRID`）→ manifest 最終確認 →

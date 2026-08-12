@@ -2,3 +2,13 @@ __pycache__/
 *.pyc
 *.blend1
 
+# 参照用の動画は**リポジトリに載せない**（v0.9.1 / Ric 方針）
+# 理由: バイナリで差分が効かず、リポジトリを不必要に重くする。
+#       動画は参照資料であって成果物ではない。**ファイルは手元に残す**（削除しない）。
+# 索引は concept/modelsheet/*/model_video/README.md（これは追跡する）。
+# ⚠ ディレクトリごと除外すると中の README.md を再包含できない（git の仕様）。
+#   「中身を除外して README だけ戻す」書き方にすること。
+concept/modelsheet/**/model_video/*
+concept/modelsheet/model_video/*
+!concept/modelsheet/**/model_video/README.md
+!concept/modelsheet/model_video/README.md
