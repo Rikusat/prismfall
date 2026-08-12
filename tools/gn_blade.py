@@ -28,8 +28,8 @@ TREE_NAME = "GN_Blade_Parametric"
 MAT_NAME = "BLADE_CRYSTAL"          # スロット名のみ(中身は UE / CLAUDE.md §5)
 PREVIEW_COLLECTION = "PF_BLADE_PREVIEW"
 
-# docs/00 §5b-1.2 の確定値
-L = {"L1": 0.15, "L2": 0.225, "L3": 0.30, "L4": 0.40}
+# docs/00 §5b-1.2 の確定値（v0.8.1 再較正: 全幅 = √3·R_tip であって 2·R_tip ではない）
+L = {"L1": 0.20, "L2": 0.30, "L3": 0.40, "L4": 0.55}
 T = {"T1": 0.02, "T2": 0.04, "T3": 0.06}
 F = {"F1": 4, "F2": 6, "F3": 8}
 

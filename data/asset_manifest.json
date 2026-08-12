@@ -2,16 +2,19 @@
   "_meta": {
     "project": "PRISMFALL",
     "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-    "version": "0.8",
-    "units": "1 unit = 1m。**全パラメータは実メートル**(v0.7.1確定)。旧 L=60/90/120/160 / T=0.2/0.4/0.6 は単位未定義のため全廃。較正の導出は docs/00_ArtDirection.md §5b-1.2。",
+    "version": "0.8.1",
+    "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
     "scale_reference": {
-      "source": "concept/modelsheet/GM_SPINNER_modelsheet.png (⑤モデルシート)",
-      "machine_diameter_m": 1.35,
+      "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
       "machine_height_m": 0.35,
-      "socket_radius_m": 0.375,
+      "socket_radius_m": 0.38,
       "socket_count": 3,
       "socket_angle_deg": 120,
-      "note": "GM_SPINNER が全プロジェクトの実寸基準。L3 装着時の全幅 2*(0.375+0.30)=1.35m が SPEC と一致する点で較正した。他5機体は v0.7.1 で SPINNER 基準の派生として確定(machines._dims_note / dims_status=provisional)。"
+      "note": "GM_SPINNER が全プロジェクトの実寸基準。socket_radius=0.38 はハブ実測(0.325-0.37)から、L3=0.40 は先端位置の実測から**別々に**決めた。検算 √3×(0.38+0.40)=1.351m が SPEC 1.35 と +1mm で一致 = 独立した検証(循環していない)。他5機体は同式で導出した provisional 値。",
+      "overall_width_m": 1.35,
+      "r_tip_m": 0.7794,
+      "sweep_diameter_m": 1.5588,
+      "terminology": "**「直径」は使わない**。全幅(先端間)=√3·R_tip は見た目の寸法(モデルシートSPEC値)。スイープ円直径=2·R_tip は当たり判定/オーラ半径が使う値(docs/02 §1c.2)。両者は別物・混同禁止。"
     },
     "export_format": "gltf2.0",
     "canon": "視覚正典 = concept/ のアート ①concept_01_star_arena ②concept_02_ui_trigear_ruins ③concept_03_catalog_machines_stages(6機体/6ステージ) ④concept_04_catalog_monsters(標準8+ボス4/アイテム6/ハザード5) ⑤modelsheet/machines/GM_SPINNER(実寸基準) ⑥⑦modelsheet/sentinels/(巡回者2種・最新) + concept/ref/ref_fracture(破砕) + concept/ref/ref_crystal(クリスタル)。最新アート優先(⑦⑥>⑤>④>③>②>①)。詳細は docs/00_ArtDirection.md。",
@@ -24,13 +27,13 @@
     "_gn_tree": "GN_Blade_Parametric",
     "_gn_builder": "tools/gn_blade.py  ← **単一真実源**。.blend は生成物。ツリー変更はビルダー側で行い再実行して焼き直す(バイナリはdiff不可)",
     "_gn_blend": "assets/gn_trees/GN_Blade_Parametric.blend",
-    "_gn_status": "✅ v0.7.1b 完了(2026-08-12)。Ric承認済み。36形状を assets/blades/*.glb へ書き出し済み・全36件が全12項目の検証パス",
+    "_gn_status": "✅ v0.8.1 完了(2026-08-12)。再較正後の L 系列で 36形状を assets/blades/*.glb へ再書き出し済み・全36件が全12項目の検証パス",
     "_export": {
       "dir": "assets/blades/",
       "pattern": "BLADE_L{n}_T{n}_F{n}.glb",
       "count": 36,
       "format": "glTF2.0 binary (GLB) / GNベイク済 / Transform適用済",
-      "total_bytes": 240768,
+      "total_bytes": 240732,
       "total_tris": 4248,
       "axes": "glTFはY-up。幅=X / 厚み=Y / 長さ=-Z(根元z=0, 先端z=-Length)。**UE側の最終的な軸は未検証** → docs/04 P0 の Blender→UE 疎通で必ず確認",
       "exporter": "tools/export_blades.py",
@@ -47,22 +50,29 @@
     },
     "_gn_invariants": "bbox = (W_root, L, T) 厳密一致 / 原点=根元y=0 / +Y外向き / マテリアルスロットは BLADE_CRYSTAL 1枠のみ / 36形状の枠組み不変。ビルダー実行時に自動検査される",
     "_drop_form_note": "モデルシートのブレードは両端が尖った菱形=ドロップ品の姿。GN が作るのは装着形態(根元は平キャップ=ソケット接続面)。落ちているブレードの見た目は UE 側でミラーインスタンスを足して菱形にする想定(新規geometry不要)。要Ric判断・P2以降(docs/05 A-1.2)",
-    "_units_note": "v0.7.1: L/T は**実メートル**。旧値(L=60/90/120/160, T=0.2/0.4/0.6)は単位未定義のため全廃。混在禁止。",
+    "_units_note": "v0.8.1: L/T は実メートル。L=0.20/0.30/0.40/0.55。旧値(60/90/120/160) および v0.7.1 の誤較正値(0.15/0.225/0.30/0.40) はどちらも廃止。混在禁止。",
     "_params": {
       "L": {
-        "L1": 0.15,
-        "L2": 0.225,
-        "L3": 0.3,
-        "L4": 0.4,
+        "L1": 0.2,
+        "L2": 0.3,
+        "L3": 0.4,
+        "L4": 0.55,
         "unit": "m",
-        "meaning": "length(reach) = 露出長。ソケット(半径0.375m)から先端まで",
-        "legacy_unitless": "60/90/120/160 (廃止・比率は保存: 旧値/400)",
-        "calibration": "L3=0.30m が基準。装着時の機体全幅 2*(0.375+0.30)=1.35m = モデルシートSPECと一致",
-        "equipped_diameter_m": {
-          "L1": 1.05,
-          "L2": 1.2,
-          "L3": 1.35,
-          "L4": 1.55
+        "meaning": "length(reach) = 露出長。ソケット(半径0.38m)から先端まで",
+        "legacy_unitless": "60/90/120/160 (廃止)。v0.7.1 の 0.15/0.225/0.30/0.40 も**誤較正のため廃止**",
+        "calibration": "L3=0.40 が基準。全幅(先端間) √3×(0.38+0.40)=1.351m = モデルシートSPEC 1.35m と一致",
+        "l4_note": "0.533 からの丸め。端数を後続計算に持ち込まないため。L1-L3 は 0.10 刻み、L4 だけ 0.15 跳ねる",
+        "equipped_overall_width_m": {
+          "L1": 1.0046,
+          "L2": 1.1778,
+          "L3": 1.351,
+          "L4": 1.6108
+        },
+        "equipped_sweep_diameter_m": {
+          "L1": 1.16,
+          "L2": 1.36,
+          "L3": 1.56,
+          "L4": 1.86
         }
       },
       "T": {
@@ -85,8 +95,8 @@
       "W_root": {
         "rule": "0.45 * L",
         "unit": "m",
-        "meaning": "根元幅。長さ:幅 ≈ 2.2:1 を全4サイズで維持。Ø0.75mハブに3枚が干渉せず収まる",
-        "status": "v0.7.1 新規定義"
+        "meaning": "根元幅。長さ:幅 ≈ 2.2:1 を全4サイズで維持。ソケットリング(半径0.38m・円周2.39m)に3枚が干渉せず収まる",
+        "status": "v0.7.1 定義 / v0.8.1 でも比率は不変(0.45*L)"
       },
       "origin_rule": "ブレードの原点は根元(ソケット接続面)、+Y が外向き。UE で socket_radius に置くだけで生えるようにする"
     },
@@ -304,7 +314,12 @@
         "move_speed": "高速",
         "attack": "高",
         "durability": "中",
-        "attacks": ["斬撃ラッシュ", "突進斬り", "エネルギー投射", "結晶展開"],
+        "attacks": [
+          "斬撃ラッシュ",
+          "突進斬り",
+          "エネルギー投射",
+          "結晶展開"
+        ],
         "weak_point": "コア(露出時)",
         "drop_rarity": "Epic以上。低確率で Mythic",
         "p1": false,
@@ -320,7 +335,12 @@
         "move_speed": "中速",
         "attack": "極高",
         "durability": "高",
-        "attacks": ["ハンマー振り上げ", "跳躍叩きつけ(粉砕)", "衝撃波拡散", "破砕フィールド生成"],
+        "attacks": [
+          "ハンマー振り上げ",
+          "跳躍叩きつけ(粉砕)",
+          "衝撃波拡散",
+          "破砕フィールド生成"
+        ],
         "weak_point": "コア(露出時)",
         "drop_rarity": "Epic以上",
         "locomotion": "脚部は浮遊(重力削脚)。地形を問わず追跡する",
@@ -524,10 +544,11 @@
         "silhouette": "円盤ギア+左右対称ブレード。バランス万能",
         "modelsheet": "concept/modelsheet/GM_SPINNER_modelsheet.png",
         "dims_m": {
-          "diameter": 1.35,
+          "overall_width": 1.35,
           "height": 0.35,
-          "socket_radius": 0.375,
-          "hub_diameter": 0.75
+          "socket_radius": 0.38,
+          "r_tip": 0.78,
+          "sweep_diameter": 1.56
         },
         "material_slots": [
           "METAL_BODY",
@@ -536,7 +557,7 @@
           "GLOW_LINE",
           "BLADE_CRYSTAL"
         ],
-        "note": "v0.7.1: 実寸確定済み。全プロジェクトのスケール基準。マテリアルはスロット名のみ(中身はUE)",
+        "note": "v0.8.1 再計算。socket_radius = 全幅/√3 − L3(0.40)。実測基準体。",
         "dims_status": "measured"
       },
       {
@@ -546,10 +567,11 @@
         "slot_base": 3,
         "silhouette": "三角トライギア(concept②)。高機動・鋭利",
         "dims_m": {
-          "diameter": 1.15,
+          "overall_width": 1.15,
           "height": 0.3,
-          "socket_radius": 0.275,
-          "hub_diameter": 0.55
+          "socket_radius": 0.264,
+          "r_tip": 0.664,
+          "sweep_diameter": 1.328
         },
         "dims_status": "provisional",
         "material_slots": [
@@ -559,7 +581,7 @@
           "GLOW_LINE",
           "BLADE_CRYSTAL"
         ],
-        "note": "v0.7.1 暫定寸法(SPINNER基準の派生)。モデルシート受領時に実測で上書きすること。"
+        "note": "v0.8.1 再計算。socket_radius = 全幅/√3 − L3(0.40)。暫定。モデルシート受領時に実測で上書きすること。"
       },
       {
         "key": "GM_RINGBLADE",
@@ -568,10 +590,11 @@
         "slot_base": 3,
         "silhouette": "リング型・厚い外周。防御特化",
         "dims_m": {
-          "diameter": 1.55,
+          "overall_width": 1.55,
           "height": 0.4,
-          "socket_radius": 0.475,
-          "hub_diameter": 0.95
+          "socket_radius": 0.495,
+          "r_tip": 0.895,
+          "sweep_diameter": 1.79
         },
         "dims_status": "provisional",
         "material_slots": [
@@ -581,7 +604,7 @@
           "GLOW_LINE",
           "BLADE_CRYSTAL"
         ],
-        "note": "v0.7.1 暫定寸法(SPINNER基準の派生)。モデルシート受領時に実測で上書きすること。"
+        "note": "v0.8.1 再計算。socket_radius = 全幅/√3 − L3(0.40)。暫定。モデルシート受領時に実測で上書きすること。"
       },
       {
         "key": "GM_XGEAR",
@@ -590,10 +613,11 @@
         "slot_base": 3,
         "silhouette": "X字4方向。攻守バランス",
         "dims_m": {
-          "diameter": 1.35,
+          "overall_width": 1.35,
           "height": 0.35,
-          "socket_radius": 0.375,
-          "hub_diameter": 0.75
+          "socket_radius": 0.38,
+          "r_tip": 0.78,
+          "sweep_diameter": 1.56
         },
         "dims_status": "provisional",
         "material_slots": [
@@ -603,7 +627,7 @@
           "GLOW_LINE",
           "BLADE_CRYSTAL"
         ],
-        "note": "v0.7.1 暫定寸法(SPINNER基準の派生)。モデルシート受領時に実測で上書きすること。"
+        "note": "v0.8.1 再計算。socket_radius = 全幅/√3 − L3(0.40)。暫定。モデルシート受領時に実測で上書きすること。"
       },
       {
         "key": "GM_STARBLADE",
@@ -612,10 +636,11 @@
         "slot_base": 3,
         "silhouette": "星型多点。広範囲・ビーム主体",
         "dims_m": {
-          "diameter": 1.45,
+          "overall_width": 1.45,
           "height": 0.32,
-          "socket_radius": 0.425,
-          "hub_diameter": 0.85
+          "socket_radius": 0.437,
+          "r_tip": 0.837,
+          "sweep_diameter": 1.674
         },
         "dims_status": "provisional",
         "material_slots": [
@@ -625,7 +650,7 @@
           "GLOW_LINE",
           "BLADE_CRYSTAL"
         ],
-        "note": "v0.7.1 暫定寸法(SPINNER基準の派生)。モデルシート受領時に実測で上書きすること。"
+        "note": "v0.8.1 再計算。socket_radius = 全幅/√3 − L3(0.40)。暫定。モデルシート受領時に実測で上書きすること。"
       },
       {
         "key": "GM_COREDRILL",
@@ -634,10 +659,11 @@
         "slot_base": 3,
         "silhouette": "中央ドリル突起+重厚。金/オレンジ。重量級",
         "dims_m": {
-          "diameter": 1.6,
+          "overall_width": 1.6,
           "height": 0.45,
-          "socket_radius": 0.5,
-          "hub_diameter": 1.0
+          "socket_radius": 0.524,
+          "r_tip": 0.924,
+          "sweep_diameter": 1.848
         },
         "dims_status": "provisional",
         "material_slots": [
@@ -647,11 +673,11 @@
           "GLOW_LINE",
           "BLADE_CRYSTAL"
         ],
-        "note": "v0.7.1 暫定寸法(SPINNER基準の派生)。モデルシート受領時に実測で上書きすること。"
+        "note": "v0.8.1 再計算。socket_radius = 全幅/√3 − L3(0.40)。暫定。モデルシート受領時に実測で上書きすること。"
       }
     ],
     "_socket_rule": "外周に等角配置(3ソケット・120°・半径0.375m)、原点基準。UE Socket として使用。",
-    "_dims_note": "v0.7.1: socket_radius = diameter/2 - L3(0.30m)。全機ともL3装着時にSPEC直径になる。実測確定は GM_SPINNER のみ(dims_status=measured)、他5機は provisional。P1 で作るのは GM_SPINNER 1機のみ(Ric承認)。docs/00 §5b-1.1b",
+    "_dims_note": "v0.8.1: socket_radius = 全幅(先端間)/√3 − L3(0.40)。**旧式 直径/2 − L3 は 2R と √3R の取り違えによる誤りで廃止**(docs/00 §5b-1.2d)。当たり判定はスイープ円(2·R_tip)を使い、全幅(√3·R_tip)ではない。実測確定は GM_SPINNER のみ。P1 で作るのは GM_SPINNER 1機のみ。",
     "_material_slot_note": "全機体で5スロット共通(METAL_BODY/METAL_SUB/GLOW_CORE/GLOW_LINE/BLADE_CRYSTAL)。Blenderはスロット名だけ切る。中身はUEマスターマテリアル(docs/00 §5b-1.7)。"
   }
 }

@@ -21,7 +21,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INDIR = os.path.join(REPO, "assets", "blades")
 
-L = {"L1": 0.15, "L2": 0.225, "L3": 0.30, "L4": 0.40}
+L = {"L1": 0.20, "L2": 0.30, "L3": 0.40, "L4": 0.55}   # v0.8.1 再較正
 T = {"T1": 0.02, "T2": 0.04, "T3": 0.06}
 FA = {"F1": 4, "F2": 6, "F3": 8}
 W_ROOT_RATIO = 0.45
