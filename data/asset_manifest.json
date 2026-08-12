@@ -2,7 +2,7 @@
   "_meta": {
     "project": "PRISMFALL",
     "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-    "version": "0.8.2",
+    "version": "0.8.3",
     "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
     "scale_reference": {
       "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -160,21 +160,52 @@
     "_gn_tree": "GN_Crystal_Cluster",
     "_naming": "CRYS_{size}",
     "_ref_image": "concept/ref/ref_crystal.jpg",
-    "_reuse_note": "ITEM_ENERGY_CRYSTAL(v0.7) は CRYS_S の geometry を流用する。専用アセットは作らない。",
+    "_reuse_note": "ITEM_ENERGY_CRYSTAL(v0.7) は CRYS_S の geometry をそのまま流用する。専用アセットは作らない。⚠ 見た目が同一になるため、区別が要る場合は UE のティント/VFX で分ける(geometryは増やさない)",
     "library": [
       {
         "key": "CRYS_S",
-        "role": "少量ポイント"
+        "footprint_m": 0.3,
+        "height_m": 0.21,
+        "tris": 750,
+        "bytes": 49076,
+        "glb": "assets/crystals/CRYS_S.glb",
+        "role": "少量ポイント。**ITEM_ENERGY_CRYSTAL と兼用**。機体高0.35mより低い拾得サイズ"
       },
       {
         "key": "CRYS_M",
-        "role": "中量ポイント"
+        "footprint_m": 0.6,
+        "height_m": 0.42,
+        "tris": 880,
+        "bytes": 57344,
+        "glb": "assets/crystals/CRYS_M.glb",
+        "role": "中量ポイント。機体より高く、近づく判断が要る"
       },
       {
         "key": "CRYS_L",
-        "role": "大量ポイント/密集地帯"
+        "footprint_m": 1.2,
+        "height_m": 0.829,
+        "tris": 1010,
+        "bytes": 65616,
+        "glb": "assets/crystals/CRYS_L.glb",
+        "role": "大量ポイント/密集地帯。機体全幅1.35mに匹敵する landmark"
       }
-    ]
+    ],
+    "_gn_builder": "tools/gn_crystal.py ← **単一真実源**。.blend / .glb は生成物",
+    "_gn_blend": "assets/gn_trees/GN_Crystal_Cluster.blend",
+    "_status": "✅ v0.8.3 完了(2026-08-12)。assets/crystals/*.glb 3件・全10項目検証パス",
+    "_material_slot": "CRYSTAL_NODE 1枠のみ(名前だけ。中身はUE)。**マスターマテリアル集合への追加**(機体の5種とは別)",
+    "_origin_rule": "原点は**底面 z=0**。地面配置が座標そのままで済む",
+    "_scale_basis": "**画像からの実測ではなく設計判断**。ref_crystal.jpg に寸法線が無く、concept_01 は65°パースで 同奥行きの機体×クリスタルのペアを特定できないため導出を断念した(docs/05 A-3.1)。機体高0.35m / hover_height候補0.10-0.30m / 機体全幅1.35m との関係から決めている。⚠ 寸法入りの資料が出たら実測で上書きすること",
+    "_export": {
+      "dir": "assets/crystals/",
+      "count": 3,
+      "format": "glTF2.0 binary (GLB)",
+      "total_bytes": 172036,
+      "budget_tris": 1500,
+      "exporter": "tools/export_crystal.py",
+      "validator": "tools/check_crystal_glb.py (ファイル直読み・Blender不要・こちらが正)"
+    },
+    "_impl_notes": "① Density は面積あたりの値なので Density/Size^2 を渡して本数を Size に依存させない(そうしないと形状が Size に線形でなくなり正規化が破綻) ② 点は上半球のみに撒く(全方位だと下向き結晶が床に埋まり『ウニ』になる) ③ Seed は候補走査で縦横比0.70に最も近いものを自動選択(手で選ぶと根拠のない値が固定される)"
   },
   "monsters": {
     "_naming": "MON_{TYPE}",
