@@ -71,6 +71,8 @@
 マシン   : GM_{NAME}                          (例 GM_TRIEDGE)  ※旧 CORE_* は廃止
 クリスタル: CRYS_{size}                       (例 CRYS_M)  ※S/M/L のみ
 モンスター: MON_{TYPE}                        (例 MON_SHARD_GOLEM / MON_APEX_OVERLORD)
+巡回者   : SEN_{NAME}                         (例 SEN_EXECRATOR)       ※v0.8 追加
+                                              ※MON_ とは役割が逆＝獲物ではなく執行者
 ステージ : STAGE_{NAME}                       (例 STAGE_CRYSTAL_FACTORY)
 アイテム : ITEM_{NAME}                        (例 ITEM_SPEED_ORB)      ※v0.7 追加
 ハザード : HAZ_{NAME}                         (例 HAZ_CRYSTAL_SPIKE)   ※v0.7 追加
@@ -89,7 +91,8 @@
 
 ## 6. 現在地（Status）
 
-- 設計: **v0.7.1**（Q-A〜F 全決着 + ④コンセプトアート + **⑤ GM_SPINNER モデルシート**取り込み完了）。①〜④の全アートが正典化済み。
+- 設計: **v0.8**（Q-A〜F 全決着 + ④コンセプトアート + ⑤ GM_SPINNER モデルシート + **⑥⑦ SENTINEL モデルシート**取り込み完了）。①〜⑦の全アートが正典化済み。
+- **v0.8 = SENTINEL（巡回者）**: 失速したプレイヤーを狩る**第2の死の経路**。`SEN_EXECRATOR` / `SEN_CRUSHER_WARDEN` の2種。**新しい柱ではなく** FREE FALL と GEAR COMBAT を強化する機構（`docs/00` §5g / `docs/02` §2b）。**5本柱は v0.7 のまま**。
 - ロースター確定: **6機体**（クラス制・全機3枠）/ **6ステージ** / **モンスター 標準8 + ボス4** / **アイテム6** / **ハザード5** / レア**5段**（Mythic追加）/ 表層stat = SPEED・ATTACK・DEFENSE・**CONTROL**。
 - レア色（③準拠）: Common=**白/シルバー** / Rare=**シアン** / Epic=**紫** / Legendary=**金・オレンジ** / Mythic=**マゼンタ/ピンク**。
 - ボスは**段階的objective**（120/240/360/450s に B-01→B-04 が順次解禁。`MON_APEX_OVERLORD` 2,000P が終盤の焦点）。
@@ -116,6 +119,10 @@
 ## 7. 決定済み事項（**未決なし** / v0.7 時点で全件 Ric 確認済み）
 
 - **✅ Q-1**: 生命は **HP=回転インテグリティ（案A）**。HP0 でシャッター死。RPM は戦闘モディファイア。
+  - **v0.8 改訂（案A は維持・破棄していない）**: **死因は常に HP=0。これは不変。**
+    `RPMn` は**依然として直接の生命ではない**（RPMn=0 でも即死しない）。
+    **ただし失速は執行者（SENTINEL）を呼び、その攻撃は HP を消滅させる**（間接経路が増えただけ）。
+    併せて `Cruise_eff = Cruise × (0.4 + 0.6 × HPn)` を導入し、**HP =「速度を維持する能力」**と定義（`docs/02` §1.2b・§2b）。
 - **✅ Q-5**: +N 強化は**インマッチ限定**（マッチ終了でリセット / R-2 死守）。アカウント恒久強化は不採用。
 - **✅ Q-6**: Mythic の入手は「**ボス撃破 or Mythic 保持者からの奪取のみ**」。
 - **✅ 5本柱・HUD モード表記**: v0.7 で確定（§0 / `docs/00` §1b）。

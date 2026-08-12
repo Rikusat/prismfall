@@ -2,7 +2,7 @@
   "_meta": {
     "project": "PRISMFALL",
     "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-    "version": "0.7.1",
+    "version": "0.8",
     "units": "1 unit = 1m。**全パラメータは実メートル**(v0.7.1確定)。旧 L=60/90/120/160 / T=0.2/0.4/0.6 は単位未定義のため全廃。較正の導出は docs/00_ArtDirection.md §5b-1.2。",
     "scale_reference": {
       "source": "concept/modelsheet/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -14,10 +14,10 @@
       "note": "GM_SPINNER が全プロジェクトの実寸基準。L3 装着時の全幅 2*(0.375+0.30)=1.35m が SPEC と一致する点で較正した。他5機体は v0.7.1 で SPINNER 基準の派生として確定(machines._dims_note / dims_status=provisional)。"
     },
     "export_format": "gltf2.0",
-    "canon": "視覚正典 = concept/ のアート ①concept_01_star_arena ②concept_02_ui_trigear_ruins ③concept_03_catalog_machines_stages(6機体/6ステージ) ④concept_04_catalog_monsters(標準8+ボス4/アイテム6/ハザード5・最新) + concept/ref/ref_fracture(破砕) + concept/ref/ref_crystal(クリスタル)。最新アート優先(④>③>②>①)。詳細は docs/00_ArtDirection.md。",
+    "canon": "視覚正典 = concept/ のアート ①concept_01_star_arena ②concept_02_ui_trigear_ruins ③concept_03_catalog_machines_stages(6機体/6ステージ) ④concept_04_catalog_monsters(標準8+ボス4/アイテム6/ハザード5) ⑤modelsheet/machines/GM_SPINNER(実寸基準) ⑥⑦modelsheet/sentinels/(巡回者2種・最新) + concept/ref/ref_fracture(破砕) + concept/ref/ref_crystal(クリスタル)。最新アート優先(⑦⑥>⑤>④>③>②>①)。詳細は docs/00_ArtDirection.md。",
     "notes": "rarity/tint/effect/+N/material はここに書かない(UEのDT側)。ここは純粋にgeometry。rarityは5段(Common/Rare/Epic/Legendary/Mythic)。ブレードスロットは全機体3枠+Tierボーナス0〜2=最大5。",
-    "output_root": "assets/{種別}/  (v0.6確定: blades/machines/crystals/monsters/stages/warp/fracture/gn_trees)",
-    "p1_scope": "P1で作るのは: blades36 / machines6 / crystals3 / monsters8(12種中) / warp3 / fracture4 / stages 01と02のみ / hazards 2(SPIKE,LASER_GRID)。items は新規作成なし(A-3流用+UE VFX)。",
+    "output_root": "assets/{種別}/  (v0.6確定: blades/machines/crystals/monsters/stages/warp/fracture/gn_trees。v0.8追加: sentinels)",
+    "p1_scope": "P1で作るのは: blades36(✅完了) / machines6 / crystals3 / monsters8(12種中) / warp3 / fracture4 / stages 01と02のみ / hazards 2(SPIKE,LASER_GRID)。items は新規作成なし(A-3流用+UE VFX)。**sentinels は P1 対象外**(v0.8/docs/05 A-9)。",
     "canon_scope": "アート正典は「視覚・ロースター」に限定。システム/経済は docs が優先(R-2/R-6)。docs/07_Decisions_v06.md 参照。"
   },
   "blades": {
@@ -284,6 +284,50 @@
       }
     ],
     "_unique_blade_note": "ボスの固有名ブレードは geometry を新規作成しない。36形状 + Mythic ティント + 固有 effect_id + 固有 display_name で表現(07_Decisions_v06.md Q-E)。"
+  },
+  "sentinels": {
+    "_naming": "SEN_{NAME}",
+    "_note": "v0.8(⑥⑦準拠): 巡回者2種。MON_* とは役割が逆＝獲物ではなく執行者。points を持たず、スコア源ではなく圧力源。失速(RPMn<0.35が3秒)したプレイヤーを狩る『第2の死』。詳細は docs/00 §5g / docs/02 §2b。",
+    "_p1_note": "**P1 では作らない**(docs/05 A-9 に記録のみ)。P1 は A-1 ブレード(完了) → A-2 GM_SPINNER の順。スコープを広げないこと。",
+    "_output_dir": "assets/sentinels/",
+    "_modelsheets": "concept/modelsheet/sentinels/",
+    "_scale_note": "機体は Ø1.35m/高さ0.35m。巡回者は 2.3〜2.8m = プレイヤーの6〜8倍の全高。見上げる大きさ＝威圧感を素体段階で担保する。",
+    "_mesh_split_note": "コア(弱点)は独立パーツに分ける(露出時に発光/可視性を UE で切り替えるため)。WARDEN のハンマーも別オブジェクト(振り上げ/叩きつけで独立して動く)。",
+    "library": [
+      {
+        "key": "SEN_EXECRATOR",
+        "name": "EXECRATOR",
+        "archetype": "EXECRATOR",
+        "role": "単体高速追跡・失速者を狩る執行者",
+        "height_m": 2.3,
+        "mass_kg": 180,
+        "move_speed": "高速",
+        "attack": "高",
+        "durability": "中",
+        "attacks": ["斬撃ラッシュ", "突進斬り", "エネルギー投射", "結晶展開"],
+        "weak_point": "コア(露出時)",
+        "drop_rarity": "Epic以上。低確率で Mythic",
+        "p1": false,
+        "modelsheet": "concept/modelsheet/sentinels/SEN_EXECRATOR_modelsheet.png"
+      },
+      {
+        "key": "SEN_CRUSHER_WARDEN",
+        "name": "CRUSHER WARDEN",
+        "archetype": "WARDEN",
+        "role": "範囲制圧・エリアに居座るのを罰する",
+        "height_m": 2.8,
+        "mass_kg": 620,
+        "move_speed": "中速",
+        "attack": "極高",
+        "durability": "高",
+        "attacks": ["ハンマー振り上げ", "跳躍叩きつけ(粉砕)", "衝撃波拡散", "破砕フィールド生成"],
+        "weak_point": "コア(露出時)",
+        "drop_rarity": "Epic以上",
+        "locomotion": "脚部は浮遊(重力削脚)。地形を問わず追跡する",
+        "p1": false,
+        "modelsheet": "concept/modelsheet/sentinels/SEN_CRUSHER_WARDEN_modelsheet.png"
+      }
+    ]
   },
   "items": {
     "_naming": "ITEM_{NAME}",
