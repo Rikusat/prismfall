@@ -102,21 +102,27 @@ for key in KEYS:
             hx = (info["hi"][0] - info["lo"][0]) * 0.5
             hz = (info["hi"][2] - info["lo"][2]) * 0.5
             c, s = abs(math.cos(ang)), abs(math.sin(ang))
-            obstacles.append((x, z, hx * c + hz * s, hx * s + hz * c))
+            cid = (node.get("extras") or {}).get("cluster", -1)
+            obstacles.append((x, z, hx * c + hz * s, hx * s + hz * c, cid))
         elif name in WARPS:
             gates.append((name, x, z))
 
-    # 1. 最狭通路幅
-    narrowest = None
+    # 1. レーン幅 = **異なるクラスタ**に属する障害物どうしの最小距離。
+    #    クラスタ内部のすき間は意図的に狭いので合否に混ぜない（docs/09 §5.1 / A-4.3 の教訓）。
+    narrowest, intra_min = None, None
     for i in range(len(obstacles)):
-        xi, zi, hxi, hzi = obstacles[i]
+        xi, zi, hxi, hzi, ci = obstacles[i]
         for j in range(i + 1, len(obstacles)):
-            xj, zj, hxj, hzj = obstacles[j]
+            xj, zj, hxj, hzj, cj = obstacles[j]
             dx = max(0.0, abs(xi - xj) - (hxi + hxj))
             dz = max(0.0, abs(zi - zj) - (hzi + hzj))
             d = math.hypot(dx, dz)
-            if narrowest is None or d < narrowest:
+            if ci >= 0 and ci == cj:
+                if intra_min is None or d < intra_min:
+                    intra_min = d
+            elif narrowest is None or d < narrowest:
                 narrowest = d
+    clusters = len({o[4] for o in obstacles if o[4] >= 0})
 
     # 2. 段差量（隣接タイルの高さ差）
     steps = []
@@ -151,7 +157,8 @@ for key in KEYS:
         "gltf2": version == 2,
         "materials_within_masters": all(m in MATERIALS for m in mats),
         "has_floor": len(floor) > 0,
-        "clears_worst_sweep": narrowest is not None and narrowest >= SWEEP_WORST,
+        "lane_clears_worst_sweep": narrowest is not None and narrowest >= SWEEP_WORST,
+        "uses_clusters": clusters > 0,
         "all_steps_traversable": max_step < HOVER_HEIGHT,
         "within_stage_budget": total_tris <= STAGE_BUDGET,
         "all_warps_flat": flat_all and len(gates) > 0,
@@ -165,6 +172,7 @@ for key in KEYS:
         "key": key, "tris": total_tris, "tiles": len(floor),
         "nodes": sum(counts.values()), "narrowest": narrowest,
         "max_step": max_step, "levels": levels, "gates": gate_rows,
+        "intra": intra_min, "clusters": clusters,
         "counts": counts, "mats": mats, "checks": checks,
         "bytes": os.path.getsize(path),
     })
@@ -176,7 +184,8 @@ for r in rows:
     print(f"  nodes / tiles      : {r['nodes']} / {r['tiles']}")
     print(f"  total tris         : {r['tris']:,} / {STAGE_BUDGET:,}"
           f"   ({r['tris'] * 100 // STAGE_BUDGET}% of budget)")
-    print(f"  narrowest corridor : {r['narrowest']:.4f} m   (need >= {SWEEP_WORST} = COREDRILL sweep)")
+    print(f"  lane width         : {r['narrowest']:.4f} m   (need >= {SWEEP_WORST} = COREDRILL sweep)")
+    print(f"  clusters           : {r['clusters']}   intra-cluster min {r['intra']:.4f} m (dense by design)")
     print(f"  max adjacent step  : {r['max_step']:.4f} m   (need < {HOVER_HEIGHT} = hover_height)")
     print(f"  floor levels       : {len(r['levels'])}  span {max(r['levels']) - min(r['levels']):.3f} m")
     print(f"  materials          : {r['mats']}")

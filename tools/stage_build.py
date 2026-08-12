@@ -49,7 +49,9 @@ SEED = 20260813
 # --- 確定値（他アセットからの引用） ----------------------------------------- #
 HOVER_HEIGHT = 0.15          # docs/02 §1c.4（Ric 確定）
 SWEEP_WORST = 2.1476         # GM_COREDRILL + L4（docs/05 A-5.1）= 通路の最低要件
-MIN_GAP = 2.40               # 障害物どうしの最小すき間。SWEEP_WORST に 11.7% の余裕
+MIN_GAP = 2.40               # **クラスタ間**の最小すき間 = レーン幅。SWEEP_WORST に 11.7% の余裕
+INTRA_GAP = 0.30             # クラスタ**内部**。密でよい（通り抜けられなくてよい / docs/09 §5.1）
+CLUSTER_N = (3, 5)           # 1クラスタあたりの障害物数
 TILE = 2.00                  # 床タイルのピッチ
 RAMP_STEP = 0.125            # ランプ1タイルあたりの上げ幅（< HOVER_HEIGHT）
 STAGE_BUDGET = 150000        # docs/05 §8.3
@@ -120,6 +122,8 @@ class Stage:
         self.placed = []         # 配置物 dict
         self.obstacles = []      # (x, y, hx, hy, blocks)
         self.rejected = []       # 置けなかったもの。**黙って落とさない**（silent cap 禁止）
+        self.clusters = []       # 塊の記録（docs/09 §5.1）
+        self.cluster_seq = 0
 
         name = "PF_" + key
         old = bpy.data.collections.get(name)
@@ -145,15 +149,23 @@ class Stage:
         c, s = abs(math.cos(rz)), abs(math.sin(rz))
         return hx * c + hy * s, hx * s + hy * c
 
-    def _gap_to_placed(self, x, y, hx, hy):
-        best = 1e9
-        for (ox, oy, ohx, ohy, _b) in self.obstacles:
+    def _gap_to_placed(self, x, y, hx, hy, cid):
+        """(他クラスタとの最小すき間, 同一クラスタ内の最小すき間) を返す。
+
+        クラスタ内は密でよく、クラスタ間だけがレーン幅を決める（docs/09 §5.1）。
+        """
+        inter, intra = 1e9, 1e9
+        for (ox, oy, ohx, ohy, _b, ocid) in self.obstacles:
             dx = max(0.0, abs(x - ox) - (hx + ohx))
             dy = max(0.0, abs(y - oy) - (hy + ohy))
-            best = min(best, math.hypot(dx, dy))
-        return best
+            g = math.hypot(dx, dy)
+            if cid is not None and ocid == cid:
+                intra = min(intra, g)
+            else:
+                inter = min(inter, g)
+        return inter, intra
 
-    def try_place(self, key, x, y, rz=0.0, blocks=True, clearance=MIN_GAP, required=False):
+    def try_place(self, key, x, y, rz=0.0, blocks=True, clearance=MIN_GAP, required=False, cluster=None):
         """すき間が足りなければ**置かない**。これで最狭通路幅を設計段階で保証する。
 
         `required=True` のものが落ちたら **result に必ず出す**。
@@ -166,13 +178,36 @@ class Stage:
                                   "reason": "no floor", "required": required})
             return None
         hx, hy = self._rot_half(key, rz)
-        gap = self._gap_to_placed(x, y, hx, hy)
-        if gap < clearance:
+        inter, intra = self._gap_to_placed(x, y, hx, hy, cluster)
+        if inter < clearance or intra < INTRA_GAP:
             self.rejected.append({"key": key, "at": [round(x, 2), round(y, 2)],
-                                  "reason": f"gap {gap:.3f} < {clearance}", "required": required})
+                                  "reason": f"inter {inter:.2f}<{clearance} or intra {intra:.2f}<{INTRA_GAP}",
+                                  "required": required})
             return None
-        self.obstacles.append((x, y, hx, hy, blocks))
-        return self._spawn(key, (x, y, z), rz)
+        self.obstacles.append((x, y, hx, hy, blocks, cluster))
+        obj = self._spawn(key, (x, y, z), rz)
+        # クラスタ ID を glTF extras に載せる。検査側が「レーン幅(クラスタ間)」と
+        # 「クラスタ内部の詰まり」を区別できるようにするため（docs/09 §5.1）。
+        obj["cluster"] = -1 if cluster is None else cluster
+        obj["blocks"] = bool(blocks)
+        return obj
+
+    def place_cluster(self, cx, cy, keys, spread=1.5):
+        """障害物を1つの塊として置く（docs/09 §5.1）。塊の中は密、塊どうしはレーンで隔てる。"""
+        cid = self.cluster_seq
+        self.cluster_seq += 1
+        placed = 0
+        phase = self.rng.uniform(0, math.pi * 2)
+        for i, key in enumerate(keys):
+            a = phase + math.pi * 2 * i / max(1, len(keys))
+            r = spread * (0.55 + 0.45 * self.rng.random())
+            x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+            rot = math.atan2(y - cy, x - cx) + math.pi * 0.5
+            if self.try_place(key, x, y, rot, cluster=cid):
+                placed += 1
+        if placed:
+            self.clusters.append({"at": [round(cx, 2), round(cy, 2)], "n": placed})
+        return placed
 
     # -- 床 ------------------------------------------------------------------
     def lay_tile(self, ix, iy, z):
@@ -187,15 +222,20 @@ class Stage:
     # -- 計測（報告項目 1/2/3/4） -------------------------------------------
     def measure(self):
         blocking = [o for o in self.obstacles if o[4]]
-        narrowest, pair = None, None
+        # レーン幅 = **異なるクラスタ**に属する障害物どうしの最小距離。
+        # クラスタ内部のすき間は意図的に狭いので合否に混ぜない（docs/09 §5.1 / A-4.3 の教訓）。
+        narrowest, pair, intra_min = None, None, None
         for i in range(len(blocking)):
-            xi, yi, hxi, hyi, _ = blocking[i]
+            xi, yi, hxi, hyi, _, ci = blocking[i]
             for j in range(i + 1, len(blocking)):
-                xj, yj, hxj, hyj, _ = blocking[j]
+                xj, yj, hxj, hyj, _, cj = blocking[j]
                 dx = max(0.0, abs(xi - xj) - (hxi + hxj))
                 dy = max(0.0, abs(yi - yj) - (hyi + hyj))
                 g = math.hypot(dx, dy)
-                if narrowest is None or g < narrowest:
+                if ci is not None and ci == cj:
+                    if intra_min is None or g < intra_min:
+                        intra_min = g
+                elif narrowest is None or g < narrowest:
                     narrowest, pair = g, (i, j)
 
         # 隣り合うタイル間の段差（歩行面の高さ差）を全部見る
@@ -210,9 +250,12 @@ class Stage:
         tiers = sorted(set(round(z, 4) for z in self.floor.values()))
         tris = sum(p["tris"] for p in self.placed)
         return {
-            "narrowest_gap_m": None if narrowest is None else round(narrowest, 4),
+            "lane_width_m": None if narrowest is None else round(narrowest, 4),
+            "intra_cluster_min_m": None if intra_min is None else round(intra_min, 4),
+            "clusters": len(self.clusters),
+            "longest_sight_line_m": round(self.longest_sight_line(), 2),
             "narrowest_pair": pair,
-            "clears_worst_sweep": (narrowest is not None and narrowest >= SWEEP_WORST),
+            "lane_clears_worst_sweep": (narrowest is not None and narrowest >= SWEEP_WORST),
             "max_adjacent_step_m": round(max_step, 4),
             "all_steps_traversable": max_step < HOVER_HEIGHT,
             "distinct_floor_levels": tiers,
@@ -222,6 +265,54 @@ class Stage:
             "total_tris": tris,
             "within_stage_budget": tris <= STAGE_BUDGET,
         }
+
+    def longest_sight_line(self, step=0.5, angles=18, offsets=41):
+        """障害物に遮られない**直線の最長長さ**を実測する（docs/09 §5.1）。
+
+        長い直線はビームの射線になり ARTILLERY が一方的に強くなる。
+        レーンを曲げられているかを、主張ではなく数字で確かめるための指標。
+        アリーナ全体を覆う平行線束を各方位で走査し、床がある区間のうち
+        障害物に当たらずに連続した最長区間を返す。
+        """
+        blocking = [o for o in self.obstacles if o[4]]
+        if not blocking or not self.floor:
+            return 0.0
+        # 粗いグリッドに入れて走査を軽くする
+        cell = 4.0
+        grid = {}
+        for (x, y, hx, hy, _b, _c) in blocking:
+            for gx in range(int((x - hx) // cell), int((x + hx) // cell) + 1):
+                for gy in range(int((y - hy) // cell), int((y + hy) // cell) + 1):
+                    grid.setdefault((gx, gy), []).append((x, y, hx, hy))
+        xs = [ix * TILE for (ix, _iy) in self.floor]
+        ys = [iy * TILE for (_ix, iy) in self.floor]
+        R = max(max(map(abs, xs)), max(map(abs, ys))) + TILE
+
+        def blocked(px, py):
+            for (ox, oy, ohx, ohy) in grid.get((int(px // cell), int(py // cell)), ()):
+                if abs(px - ox) <= ohx and abs(py - oy) <= ohy:
+                    return True
+            return False
+
+        longest = 0.0
+        for ai in range(angles):
+            a = math.pi * ai / angles
+            ca, sa = math.cos(a), math.sin(a)
+            for oi in range(offsets):
+                off = -R + 2 * R * oi / (offsets - 1)
+                run = 0.0
+                t = -R
+                while t <= R:
+                    px = ca * t - sa * off
+                    py = sa * t + ca * off
+                    if self.floor_z(px, py) is None or blocked(px, py):
+                        run = 0.0
+                    else:
+                        run += step
+                        if run > longest:
+                            longest = run
+                    t += step
+        return longest
 
     def warp_flatness(self, radius=1.8):
         """ワープ設置面が平坦か。開口の足元まわりのタイルが同一 z かを実測する。"""
@@ -285,34 +376,26 @@ def build_factory(src):
     for key, x, y, rz in warps:
         st.try_place(key, x, y, rz, blocks=False, clearance=3.2, required=True)
 
-    # 中間層: 柱と配管で射線を細かく切る（docs/09 §5「配管・柱が林立」）
-    # 4.6m 格子を半ピッチずらして2周させ、密度を上げる。MIN_GAP が通路幅を守る。
-    lat = 4.6
-    m = int(FACT_MID_R / lat) + 2
-    for off in (0.0, lat * 0.5):
-        for ix in range(-m, m + 1):
-            for iy in range(-m, m + 1):
-                x, y = ix * lat + off, iy * lat + off
-                r = math.hypot(x, y)
-                if not (FACT_CORE_R + 1.5 <= r <= FACT_MID_R):
-                    continue
-                jx = st.rng.uniform(-0.6, 0.6)
-                jy = st.rng.uniform(-0.6, 0.6)
-                if (ix + iy) % 2 == 0:
-                    st.try_place("MOD_pillar", x + jx, y + jy, st.rng.uniform(0, math.pi))
-                else:
-                    st.try_place("MOD_pipe", x + jx, y + jy,
-                                 math.atan2(y, x) + math.pi * 0.5)  # 接線方向に走らせる
+    # 中間層: 柱と配管の**クラスタ**で射線を切る（docs/09 §5.1）
+    # 塊の中は密（通り抜け不可）、塊どうしは 2.40m 以上のレーンで隔てる。
+    # 🔴 リングごとに方位を半ピッチずらす = レーンが放射状に一直線に通らない。
+    for ring_i, (r_c, count) in enumerate(((13.5, 7), (17.5, 9), (20.5, 8))):
+        for i in range(count):
+            a = math.pi * 2 * (i + 0.5 * (ring_i % 2)) / count + 0.21 * ring_i
+            cx, cy = r_c * math.cos(a), r_c * math.sin(a)
+            n = st.rng.randint(*CLUSTER_N)
+            keys = ["MOD_pillar" if (i + k) % 3 else "MOD_pipe" for k in range(n)]
+            st.place_cluster(cx, cy, keys, spread=1.7)
 
-    # 外周: 遮蔽が多い（弱い機体が隠れて回復できる / R-6）
-    ring = 4.4
-    for i in range(64):
-        a = math.pi * 2 * i / 64
-        for r in (FACT_MID_R + 2.5, FACT_MID_R + 6.0, FACT_R - 1.6):
-            x = r * math.cos(a) + st.rng.uniform(-1.2, 1.2)
-            y = r * math.sin(a) + st.rng.uniform(-1.2, 1.2)
-            if math.hypot(x, y) <= FACT_R - 1.0:
-                st.try_place("MOD_cover_block", x, y, a + math.pi * 0.5)
+    # 外周: 遮蔽が多い（弱い機体が隠れて回復できる / R-6）。ここもクラスタで置く。
+    for ring_i, (r_c, count) in enumerate(((FACT_MID_R + 3.0, 10),
+                                           (FACT_MID_R + 6.5, 12),
+                                           (FACT_R - 2.0, 11))):
+        for i in range(count):
+            a = math.pi * 2 * (i + 0.5 * (ring_i % 2)) / count + 0.17 * ring_i
+            cx, cy = r_c * math.cos(a), r_c * math.sin(a)
+            n = st.rng.randint(*CLUSTER_N)
+            st.place_cluster(cx, cy, ["MOD_cover_block"] * n, spread=1.5)
 
     # 瓦礫（通過できる装飾）: 全層に散らす。通路幅の判定には関与しない
     for i in range(70):
@@ -382,18 +465,21 @@ def build_plains(src):
     for key, x, y, rz in warps:
         st.try_place(key, x, y, rz, blocks=False, clearance=3.2, required=True)
 
-    # 中段: CRYS_L を林立させて landmark 兼遮蔽に（既存 glb 流用・新規 geometry なし）
-    for i in range(26):
-        a = math.pi * 2 * i / 26 + 0.13
-        r = st.rng.uniform(PL_MID_R[0] + 1.6, PL_MID_R[1] - 1.6)
-        st.try_place("CRYS_L", r * math.cos(a), r * math.sin(a), st.rng.uniform(0, math.pi * 2))
+    # 中段: CRYS_L の**群生**を landmark 兼遮蔽に（既存 glb 流用・新規 geometry なし）
+    # 荒野なので「林立」= まさに塊。均等に散らすと射線が切れない（docs/09 §5.1）。
+    for ring_i, (r_c, count) in enumerate(((PL_MID_R[0] + 1.9, 8), (PL_MID_R[1] - 1.9, 7))):
+        for i in range(count):
+            a = math.pi * 2 * (i + 0.5 * (ring_i % 2)) / count + 0.19 * ring_i
+            n = st.rng.randint(*CLUSTER_N)
+            st.place_cluster(r_c * math.cos(a), r_c * math.sin(a), ["CRYS_L"] * n, spread=1.35)
 
     # 高台（外周相当）: 遮蔽が多い
-    for i in range(40):
-        a = math.pi * 2 * i / 40
-        for r in (PL_OUT_R[0] + 1.8, PL_OUT_R[1] - 1.8):
-            st.try_place("MOD_cover_block", r * math.cos(a) + st.rng.uniform(-0.9, 0.9),
-                         r * math.sin(a) + st.rng.uniform(-0.9, 0.9), a + math.pi * 0.5)
+    for ring_i, (r_c, count) in enumerate(((PL_OUT_R[0] + 1.9, 11), (PL_OUT_R[1] - 1.9, 12))):
+        for i in range(count):
+            a = math.pi * 2 * (i + 0.5 * (ring_i % 2)) / count + 0.15 * ring_i
+            n = st.rng.randint(*CLUSTER_N)
+            st.place_cluster(r_c * math.cos(a), r_c * math.sin(a),
+                             ["MOD_cover_block"] * n, spread=1.5)
 
     # 低地（中核）は開けている: 遮蔽を置かない。瓦礫だけ散らす
     for i in range(60):
@@ -438,7 +524,7 @@ result = {
     },
     "stages": stages,
     "all_pass": all(
-        s["clears_worst_sweep"] and s["all_steps_traversable"]
+        s["lane_clears_worst_sweep"] and s["all_steps_traversable"]
         and s["within_stage_budget"] and s["all_warps_flat"] and s["no_required_loss"]
         for s in stages.values()
     ),
