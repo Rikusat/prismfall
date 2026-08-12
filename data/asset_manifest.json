@@ -24,13 +24,24 @@
     "_gn_tree": "GN_Blade_Parametric",
     "_gn_builder": "tools/gn_blade.py  ← **単一真実源**。.blend は生成物。ツリー変更はビルダー側で行い再実行して焼き直す(バイナリはdiff不可)",
     "_gn_blend": "assets/gn_trees/GN_Blade_Parametric.blend",
-    "_gn_status": "v0.7.1b 肩パラメータ追加済み・全36形状の寸法検証パス(失敗0)・肩スイープでのbbox不変も12/12パス・**Ric承認ゲート待ち**。承認後に36形状をglTFバッチ書き出し",
+    "_gn_status": "✅ v0.7.1b 完了(2026-08-12)。Ric承認済み。36形状を assets/blades/*.glb へ書き出し済み・全36件が全12項目の検証パス",
+    "_export": {
+      "dir": "assets/blades/",
+      "pattern": "BLADE_L{n}_T{n}_F{n}.glb",
+      "count": 36,
+      "format": "glTF2.0 binary (GLB) / GNベイク済 / Transform適用済",
+      "total_bytes": 240768,
+      "total_tris": 4248,
+      "axes": "glTFはY-up。幅=X / 厚み=Y / 長さ=-Z(根元z=0, 先端z=-Length)。**UE側の最終的な軸は未検証** → docs/04 P0 の Blender→UE 疎通で必ず確認",
+      "exporter": "tools/export_blades.py",
+      "validators": "tools/check_glb.py (ファイル直読み・Blender不要・こちらが正) / tools/verify_blades.py (Blenderへ読み戻し)"
+    },
     "_gn_inputs": {
       "Length": "L1-L4 [m]",
       "Thickness": "T1-T3 [m]",
       "Facets": "F1-F3 [count]",
       "Shoulder Pos": "0.35 (0=肩なし。Segments刻み=0.1にスナップされ実効0.4)",
-      "Shoulder Width": "1.0 (肩での幅倍率・下限1.0)",
+      "Shoulder Width": "1.30 (肩での幅倍率・根元は肩の77% = モデルシートの菱形準拠・下限1.0)",
       "Taper Exp": "0.75 (36形状で共通)",
       "Segments": "10 (36形状で共通)"
     },
