@@ -3,15 +3,15 @@
 > 対象: ゲームロジックを**数式・状態機械・データスキーマ**として確定する。UE 実装（P2〜）の設計図。
 > 前提: `PRISMFALL_DesignDecisions.md`（P0 ロック）を継承。
 > 原則: **数値は §9 チューニング定数表に隔離**（ロジックと分離、後から触れる）。本文の値は初期値・要調整。
-> **v0.5 すり合わせ**: レア5段(Mythic)・6機体クラス制・6ステージ・6モンスターを反映。表層stat は SPEED/ATTACK/DEFENSE/**CONTROL**（ArtDirection §6）。クラッシュ数式§2 は内部で維持。
-> Document version: → **v0.5 同期**
+> **v0.7 すり合わせ**: レア5段(Mythic)・6機体クラス制（全機3枠）・6ステージ・**モンスター 標準8+ボス4（段階的objective）**・アイテム6・ハザード5 を反映。表層stat は SPEED/ATTACK/DEFENSE/**CONTROL**（ArtDirection §6）。クラッシュ数式§2 は内部で維持。
+> Document version: v0.5 → **v0.7 同期**
 
 ---
 
 ## 0. 用語と正規化
 
 - `RPMn` = 現在 RPM / 最大 RPM（0.0〜1.0 に正規化）。**以降の式は RPMn を使う**（コア間で公平に比較するため）。
-- `RPMn = 0` → **死**（回転停止 = 存在消滅、設計書 §2.1）。
+- **`HP = 0` → 死**（ギア崩壊＝回転停止＝シャッター死 / v0.3 案A・§1）。`RPMn` は**戦闘モディファイア**であって生命ではない（RPMn=0 でも即死しない）。
 - スコア `S` = 累積吸収クリスタル量（成長の母数）。
 - すべての判定は**サーバ権威**。クライアント値は表示専用。
 
@@ -95,7 +95,7 @@ ClashPower = RPMn × Mass × AngleFactor × EdgeSharpness
 | 因子 | 由来 | 範囲（初期） |
 |------|------|-------------|
 | `RPMn` | 現在回転（スピンアップで跳ねる） | 0.0–1.0 |
-| `Mass` | コア固有（GRINDER 重 / SPINNER 軽） | 0.8–1.4 |
+| `Mass` | 機体固有（`GM_COREDRILL`/`GM_RINGBLADE` 重 / `GM_TRIEDGE` 軽） | 0.8–1.4 |
 | `AngleFactor` | **攻撃が当たった相対角** | 下表 |
 | `EdgeSharpness` | 接触ブレードの鋭さ（形状由来） | 0.8–1.2 |
 
@@ -130,7 +130,7 @@ ClashPower = RPMn × Mass × AngleFactor × EdgeSharpness
 
 ### 3.1 ティア表（初期値・要調整）
 
-> **v0.4 改定**: ブレードスロットの基数は**コア/機体フォーム固有**（トライギア=3 / スター型=6 等、ロードアウトで決定）。Tier 成長は主に **サイズ・ステータス・ブレード強化容量** を伸ばし、スロットは高Tierで **+0〜2 のボーナス枠**に留める（大量増加はしない）。下表の「スロットボーナス」はコア基数への加算。
+> **v0.5 改定**: ブレードスロットの基数は**全機体3枠で共通**（ArtDirection §5b。フォームは輪郭差であって枠数差ではない）。Tier 成長は主に **サイズ・ステータス・ブレード強化容量** を伸ばし、スロットは高Tierで **+0〜2 のボーナス枠**に留める。下表の「スロットボーナス」は基数3への加算 → **最大5枠**。
 
 | Tier | 到達 S（累積） | Radius係数 | Mass加算 | スロットボーナス |
 |------|---------------|-----------|---------|-----------------|
@@ -152,9 +152,9 @@ ClashPower = RPMn × Mass × AngleFactor × EdgeSharpness
 
 ### 4.1 装着
 
-- スロット数 = **コアフォーム基数 + Tierボーナス**（§3.1・v0.4）。空きスロットに拾ったブレードを装着。
+- スロット数 = **3（全機体共通）+ Tierボーナス0〜2 = 最大5**（§3.1・v0.5）。空きスロットに拾ったブレードを装着。
 - 各ブレードは **形状（geometry_id）× レア（rarity）× 強化レベル(+N)** の組。形状は当たり判定/リーチ/鋭さ、レアは色と特殊効果、+N はステータス強化。
-- **+N 強化（v0.4・COLLECT & UPGRADE）**: マッチ中にクリスタル/重複ブレードで装着中 BLADE/CORE の +N を上げる。**マッチ終了でリセット**（R-2 公平性、ArtDirection §12c）。恒久 power 化はしない。
+- **+N 強化（v0.4・COLLECT & UPGRADE）**: マッチ中にクリスタル/重複ブレードで装着中 BLADE/MACHINE の +N を上げる。**マッチ終了でリセット**（R-2 公平性、ArtDirection §12c）。恒久 power 化はしない。
 
 ### 4.2 耐久 FSM（4 状態）
 
@@ -186,30 +186,82 @@ Durability_base = thickness × k_thick
 
 ## 5. モンスター & Objective（2 層 / D-4）
 
-> **v0.5 改定（ArtDirection §5d）**: 6種ロースターに拡張。ポイント 5/10/15/30/100/300 を初期値採用。**ポイント + エネルギーをドロップ。ボスは Mythic/Legendary 確定。**
+> **v0.7 改定（ArtDirection §5d・④準拠）**: **標準8種 + ボス4種**に拡張。旧 `MON_ELITE_GUARDIAN` / `MON_CRYSTAL_LORD` は**ボス4体系に吸収して廃止**。**ポイント + エネルギー + 固有ドロップ。ボスは固有名ブレード確定（Mythic/Legendary）。**
 
-### 5.1 通常モンスター（5 種）
+### 5.1 標準モンスター（8 種）
 
-| monster_id | 名称 | ポイント | HP | ドロップ |
-|-----------|------|---------|----|---------|
-| MON_ENERGY_ORB | エネルギーオーブ | 5P | 極低 | エネルギー主体 |
-| MON_CRYSTAL_SPIDER | クリスタルスパイダー | 10P | 低 | 少量 S + エネルギー |
-| MON_CORE_MINION | コアミニオン | 15P | 低 | 少量 S + エネルギー（群れで出現） |
-| MON_SHARD_GOLEM | シャードゴーレム | 30P | 中 | 中 S + 時限バフ |
-| MON_ELITE_GUARDIAN | エリートガーディアン | 100P | 高 | 大 S + 強バフ + 高レアドロップ |
+| monster_id | 名称 | ポイント | HP | 挙動（AI） | ドロップ |
+|-----------|------|---------|----|-----------|---------|
+| MON_ENERGY_ORB | エネルギーオーブ | 5P | 極低 | 一定時間で**分裂し増殖** | エネルギー粒子 |
+| MON_CRYSTAL_SPIDER | クリスタルスパイダー | 10P | 低 | 近接プレイヤーを**追尾** | クリスタルの欠片 |
+| MON_CORE_MINION | コアミニオン | 15P | 低 | **突進して自爆**（群れで出現） | コアモジュール |
+| MON_BLINK_WASP | ブリンクワスプ | 20P | 低 | **高速移動で奇襲** | ワスプの羽根 |
+| MON_DEFENSE_DRONE | ディフェンスドローン | 25P | 中 | **レーザーを継続発射**（遠隔） | ドローンチップ |
+| MON_SHARD_GOLEM | シャードゴーレム | 30P | 中 | 地面を叩き**範囲ダメージ** | シャードコア + 時限バフ |
+| MON_SHIELD_CRAB | シールドクラブ | 35P | 中 | **シールド展開で正面耐性↑** | シールドプレート |
+| MON_PLASMA_HOUND | プラズマハウンド | 40P | 高 | **ロックオンで連続噛みつき** | プラズマジェム |
 
 - バフは**時間制限付き持ち込み**（LOL のバフ）。狩る/横取りの読み合いを作る。
+- **AI 挙動の設計意図**: 8種が異なる対処を要求する。特に `MON_SHIELD_CRAB` は**正面耐性が高く側面/背面が弱い** → クラッシュの `AngleFactor`（§2.1）を PvE で学習させる導線。`MON_DEFENSE_DRONE` は遠隔ビーム（§1b）の PvE 版で、遮蔽の価値を教える。
+- **`MON_ENERGY_ORB` の分裂は上限必須**: 放置で無限増殖すると Actor 数が破綻する（Roadmap §3 / K-1）。`orb_split_max` で総数を制限する。
 
-### 5.2 ボス：CRYSTAL LORD（objective / 300P）
+### 5.2 ボス（4 種・**段階的 objective**）
+
+| monster_id | 名称 | ポイント | 挙動 | ドロップ |
+|-----------|------|---------|------|---------|
+| MON_CRYSTAL_BEHEMOTH | B-01 クリスタルベヒモス | 500P | 重撃（範囲）+ クリスタル召喚 | ベヒモスブレード |
+| MON_VOID_SENTINEL | B-02 ヴォイドセンチネル | 800P | ワープ移動 + 広範囲ビーム | センチネルコアブレード |
+| MON_NEO_TYRANT | B-03 ネオタイラント | 1,200P | 追尾ミサイル + 近接コンボ | タイラントブレード |
+| MON_APEX_OVERLORD | B-04 エイペックスオーバーロード | 2,000P | 全フィールド攻撃 + 時間停止 | オーバーロードブレード |
+
+**段階的スポーン（540秒マッチと接続 / ArtDirection §5d.2）**
+
+```
+t=120s  B-01 CRYSTAL BEHEMOTH  解禁
+t=240s  B-02 VOID SENTINEL     解禁
+t=360s  B-03 NEO-TYRANT        解禁
+t=450s  B-04 APEX OVERLORD     解禁（終盤の焦点・2,000P で順位が動く）
+```
 
 | 属性 | 値（初期） |
 |------|-----------|
-| マップ配置 | 少数（1〜2 箇所） |
-| 可視化 | 位置・湧き時刻を**全員に公開**（争奪戦を誘発） |
-| 撃破報酬 | **Mythic/Legendary 確定ドロップ** + 撃破者に強力な時限マップバフ |
-| リスポーン | 長（例 90s） |
+| マップ配置 | 各ボス 1 箇所（同時に複数体は湧かせない） |
+| 可視化 | 位置・湧き時刻を**全員に公開**（R-3 / 争奪戦を誘発） |
+| 撃破報酬 | **固有名ブレード確定ドロップ** + 撃破者に強力な時限マップバフ |
+| リスポーン | 原則**マッチ内1回**（`APEX OVERLORD` は湧いたら再湧きなし） |
 
 - FFA なので**撃破者個人**への強バフ。周囲は横取り/背後キルを狙う → 戦況の焦点が生まれる。
+- **逆転構造（R-6）**: 終盤 2,000P は「先行者の勝ち逃げ」を防ぐ。同時に撃破者は**バウンティ対象**（§6.1）になり、取っただけでは勝てない。
+- **固有名ブレードは geometry を新規作成しない**: 36形状 + Mythic ティント + 固有 `effect_id` + 固有表示名で表現（`07_Decisions_v06.md` Q-E）。
+
+### 5.3 ポイントアイテム（拾得物 / ArtDirection §5e）
+
+モンスタードロップとは別に、フィールドに直接湧く拾得物レイヤー。
+
+| item_id | 効果 | 持続 |
+|--------|------|------|
+| ITEM_ENERGY_CRYSTAL | 即時ポイント獲得（5P） | 即時 |
+| ITEM_SPEED_ORB | 移動速度 UP | 15s |
+| ITEM_ATTACK_CORE | 攻撃力 UP | 20s |
+| ITEM_SHIELD_MATRIX | シールド付与 | 30s |
+| ITEM_XP_UNIT | 獲得 XP UP（**マッチ内 XP のみ** / R-2・R-8） | 30s |
+| ITEM_RANDOM_BUFF | ランダム強化 | 可変 |
+
+- 効果は `DT_Buffs`（§8.4）に id → パラメータで定義。**ロジックにハードコードしない**。
+- バフ効果中は**視認可能なオーラ/アイコンを出す**（R-3・隠しバフ禁止）。
+
+### 5.4 環境ハザード（ArtDirection §5f）
+
+| hazard_id | 効果 |
+|----------|------|
+| HAZ_CRYSTAL_SPIKE | 接触でダメージ |
+| HAZ_ENERGY_STORM | エリア内で継続ダメージ（ABYSS GATE の外周収縮の実体） |
+| HAZ_GRAVITY_WELL | 吸引エリアに引き寄せ（実装コスト高・後回し） |
+| HAZ_LASER_GRID | 一定間隔でレーザー攻撃 |
+| HAZ_WARP_GATE | ランダム移動（既存 `WARP_gate_*` の再掲。新規アセットではない） |
+
+- ハザード判定は**すべてサーバ権威**。クライアントの当たり判定を信用しない。
+- ダメージ・間隔は §9 チューニング定数。
 
 ---
 
@@ -248,7 +300,7 @@ SPAWNING
         ├─ SPINUP      （アクティブ中：火力/クラッシュ↑、Energy消費）
         ├─ CLASHING    （接触判定解決中：極短、ノックバック適用）
         └─ STUNNED     （大敗北時の短硬直：任意、初期は無しでも可）
-  ALIVE(RPMn→0) ─▶ DYING(SHATTER) ─▶ SPAWNING
+  ALIVE(HP→0) ─▶ DYING(SHATTER) ─▶ SPAWNING     ※死因は HP=0（案A・§0/§1）。RPMn=0 は死ではない
 ```
 
 ### 7.2 ブレード FSM
@@ -272,11 +324,16 @@ SPAWNING
 - **マッチ終了**: タイマー0でリーダーボード確定 → RANK & REWARD 配布 → 次マッチ。
 - 生存が長い/大きいほどマッチ終了時ランクが上=報酬↑。「生き延びた時間」の価値は残る。
 
-### 7.4 Objective FSM
+### 7.4 Objective FSM（v0.7・段階的ボス）
 
 ```
-DORMANT ─(湧き時刻)▶ ACTIVE ─(撃破)▶ DEFEATED ─(リスポーンタイマ)▶ DORMANT
+LOCKED ─(マッチ経過が boss_spawn_bNN に到達)▶ DORMANT
+DORMANT ─(湧き)▶ ACTIVE ─(撃破)▶ DEFEATED
+   ※ B-01〜B-03 はリスポーンタイマで DORMANT へ戻せる（任意）
+   ※ B-04 APEX OVERLORD は DEFEATED で終端（マッチ内再湧きなし）
 ```
+
+- `LOCKED` 状態でも**湧き予定時刻は全員に可視化**する（R-3・争奪の準備を許す）。
 
 ---
 
@@ -314,23 +371,34 @@ Blender の**形状**と UE の**性能**を、命名規約で結ぶ（`asset_ma
 | durability_base | float | 60 |
 | rarity | enum | Common/Rare/Epic/Legendary/**Mythic** ※v0.5・5段(ArtDirection §5) |
 | effect_id | string | `EF_MYTHIC_*`(Mythic) / `EF_BLINK`(Legendary) / `EF_COUNTER`(Epic) / `EF_PULL`(Rare) |
-| tint | color | Common 白〜シアン / Rare 青 / Epic 紫 / Legendary 金 / Mythic マゼンタ |
+| tint | color | **Common 白/シルバー / Rare シアン / Epic 紫 / Legendary 金-オレンジ / Mythic マゼンタ-ピンク**（v0.7・③準拠 / ArtDirection §5・§11） |
+| display_name | string | 通常は空。ボスドロップの固有名ブレード（例 `オーバーロードブレード`）のみ設定（§5.2 / Q-E） |
 
 - **rarity と geometry は直交**: 同一形状に別レアを載せられる（`blade_key × rarity` でインスタンス化）。
 
-### 8.3 `DT_Monsters`
+### 8.3 `DT_Monsters`（v0.7・標準8 + ボス4）
 
 | フィールド | 型 | 例 |
 |-----------|----|----|
-| monster_id | string | `MON_GOLEM` |
+| monster_id | string | `MON_SHARD_GOLEM` |
 | hp | int | 300 |
-| score_reward | int | 40 |
-| buff_id | string | `BUFF_RPM_UP` |
+| score_reward | int | 30 |
+| ai_behavior | enum | CHASE / SUICIDE / SPLIT / BLINK / RANGED / AOE / GUARD / LOCKON |
+| drop_id | string | `DROP_SHARD_CORE` |
+| buff_id | string | `BUFF_RPM_UP`（無しなら空） |
 | respawn_sec | int | 30 |
 | is_objective | bool | false |
+| spawn_at_sec | int | ボスのみ。マッチ開始からの解禁秒（`MON_APEX_OVERLORD`=450） |
 
 ### 8.4 `DT_Effects` / `DT_Buffs`
-特殊効果（EF_BLINK, EF_COUNTER…）とバフ（BUFF_RPM_UP…）を id → パラメータで定義。効果はロジックからハードコードせず**データ駆動**（追加が承認ゲートだけで済むように）。
+特殊効果（EF_BLINK, EF_COUNTER, EF_MYTHIC_*…）とバフ（BUFF_RPM_UP…）を id → パラメータで定義。**§5.3 のアイテム効果（SPEED/ATTACK/SHIELD/XP/RANDOM）もここに載せる**。効果はロジックからハードコードせず**データ駆動**（追加が承認ゲートだけで済むように）。
+
+### 8.5 `DT_Items` / `DT_Hazards`（v0.7 追加）
+
+| DT | 主フィールド |
+|----|-------------|
+| `DT_Items` | `item_id` / `buff_id`（→ DT_Buffs） / `duration_sec` / `instant_points` / `geometry_id`（A-3 流用） |
+| `DT_Hazards` | `hazard_id` / `damage` or `dps` / `interval_sec` / `radius` / `geometry_id`（無しなら UE VFX/ボリューム） |
 
 ---
 
@@ -354,7 +422,18 @@ Blender の**形状**と UE の**性能**を、命名規約で結ぶ（`asset_ma
 | `match_length_sec` | マッチ長（v0.3・アート 08:45 準拠） | 540 |
 | `death_score_loss` | 死亡時 S 喪失割合 | 0.40 |
 | `blade_decay_sec` | 散布ブレードの消滅時間 | 15 |
-| `objective_respawn` | プリズムコア(BOSS)湧き | 90 |
+| **`boss_spawn_b01`〜`b04`** | 各ボスの解禁秒（マッチ開始から / v0.7） | 120 / 240 / 360 / 450 |
+| **`boss_points_b01`〜`b04`** | ボス撃破ポイント（v0.7・④準拠） | 500 / 800 / 1200 / 2000 |
+| **`boss_respawn_b01`〜`b03`** | B-01〜03 のリスポーン（B-04 は再湧きなし） | 90 |
+| **`orb_split_max`** | `MON_ENERGY_ORB` の分裂による同時存在上限（Actor 数保護 / K-1） | 12 |
+| **`item_speed_sec`** | SPEED ORB 持続 | 15 |
+| **`item_attack_sec`** | ATTACK CORE 持続 | 20 |
+| **`item_shield_sec`** | SHIELD MATRIX 持続 | 30 |
+| **`item_xp_sec`** | XP UNIT 持続（マッチ内 XP のみ） | 30 |
+| **`item_crystal_points`** | ENERGY CRYSTAL の即時ポイント | 5 |
+| **`hazard_spike_damage`** | CRYSTAL SPIKE 接触ダメージ | 60 |
+| **`hazard_storm_dps`** | ENERGY STORM 継続ダメージ | 40 |
+| **`hazard_laser_interval`** | LASER GRID の発射間隔（秒） | 3 |
 
 > **運用**: 数値調整はこの表のみで行う。式の構造（§1〜6）は R-1 を侵さない限り凍結。プレイテストで動くのは値だけ。
 
@@ -364,10 +443,10 @@ Blender の**形状**と UE の**性能**を、命名規約で結ぶ（`asset_ma
 
 紙が固まった今、UE が触れるようになったら以下の順が安全（オフライン先行 / D-5）:
 
-1. `DT_Cores` + マシン FSM + RPM モデル（§1, §7.1）→ **回転操作感の検証（R-1）**
+1. `DT_Machines` + マシン FSM + RPM モデル（§1, §7.1）→ **回転操作感の検証（R-1）**
 2. クラッシュ解決（§2）+ ブレード FSM（§4.2）
 3. 成長ティア（§3）+ 奪取（§4.3）
-4. モンスター/objective（§5）
+4. モンスター（§5.1）→ アイテム/ハザード（§5.3/§5.4）→ **段階的ボス objective（§5.2・§7.4）**
 5. キルストリーク/破砕演出（§6）
 6. → ここまでオフラインで完成 → **P5 ネットコードを上に載せる**
 

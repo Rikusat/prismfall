@@ -10,7 +10,7 @@
 ```
 このリポジトリは PRISMFALL というゲームの設計一式です。
 まず CLAUDE.md を読み、次に docs/00_ArtDirection.md（正典）→ docs/02_SystemSpec.md の順で読んでください。
-concept/ の画像も確認してください（concept_03_catalog… が最新・最優先。ref/ は質感参考）。
+concept/ の画像4枚も確認してください（concept_04_catalog_monsters が最新・最優先。ref/ は質感参考）。
 
 読み終えたら、実装作業には入らず、以下だけを報告してください:
 1. このプロジェクトの現在地（どのフェーズで、次に何をすべきか）
@@ -24,11 +24,10 @@ concept/ の画像も確認してください（concept_03_catalog… が最新�
 
 ---
 
-## 【0.5】v0.6 を再設置した直後（差分確認）
+## 【0.5】設計を再設置した直後（差分確認）
 
 ```
-設計を v0.6 に更新しました。docs/07_Decisions_v06.md を読んでください。
-先に挙げてもらった Q-A〜Q-F はすべて回答済みです。
+設計を更新しました。docs/07_Decisions_v06.md を読んでください。
 
 確認だけお願いします（実装はまだ）:
 - 以前指摘した矛盾（CORE_*/GM_* の命名、スロット枠数、レア段数、ボス名、出力先パス）が解消されているか
@@ -37,9 +36,19 @@ concept/ の画像も確認してください（concept_03_catalog… が最新�
 問題なければ P1-1（Cube ハンドシェイク）に進みます。
 ```
 
+> ✅ **v0.7 時点で上記5点はすべて解消済み**（`docs/00_ArtDirection.md` §13 SUPERSEDES 参照）。
+
 ---
 
 ## 【1】P1 開始：blenderMCP ハンドシェイク検証
+
+> ⚠️ **前提（未達）**: blenderMCP は現状 Claude Code から**未接続**。以下を先に済ませること。
+> 1. `winget install --id=astral-sh.uv -e` → 新シェルで `uvx --version` 確認（現在 `uvx` が PATH に無い）
+> 2. `claude mcp add blender -e BLENDER_PORT=9876 -- cmd /c uvx blender-mcp`
+> 3. Blender 5.1 起動 → blender-mcp アドオン有効化 → サイドパネルで **Connect**（port 9876）
+> 4. Claude Code を再起動（MCP ツール再読込）
+>
+> ※ blender-mcp は Blender 3.x/4.x 想定。**Blender 5.1 での動作は要検証**。失敗時は日本語パスより先にバージョン互換を疑う。
 
 ```
 P1 に着手します。docs/05_BlenderAssetSpec.md を読んでください。
@@ -99,6 +108,23 @@ docs/05_BlenderAssetSpec.md の A-2 に進みます。
 - concept/concept_03_catalog_machines_stages.png のシルエットに合わせてください
 
 まず GM_SPINNER 1機だけ作って見せてください。承認後に残り5機です。
+```
+
+---
+
+## 【4.5】A-6 モンスター素体（**8体のみ**）
+
+```
+docs/05_BlenderAssetSpec.md の A-6 に進みます。
+ロースターは12種ですが、P1 で作るのは p1:true の8体だけです（data/asset_manifest.json 参照）:
+MON_ENERGY_ORB / MON_CRYSTAL_SPIDER / MON_CORE_MINION / MON_BLINK_WASP /
+MON_SHARD_GOLEM / MON_SHIELD_CRAB / MON_CRYSTAL_BEHEMOTH / MON_APEX_OVERLORD
+
+- concept/concept_04_catalog_monsters.png のシルエットに合わせてください
+- ボスは MON_CRYSTAL_BEHEMOTH を基準形にし、B-02/B-03 は P2 以降の派生に回します
+- 残り4体（DEFENSE_DRONE / PLASMA_HOUND / VOID_SENTINEL / NEO_TYRANT）は作らないでください
+
+まず MON_CRYSTAL_SPIDER 1体だけ作って見せてください。承認後に残り7体です。
 ```
 
 ---

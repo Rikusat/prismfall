@@ -22,13 +22,16 @@
 
 ## 1. 命名規約（＝ SystemSpec の DataTable と結ぶ単一真実源）
 
-**形状 ID は DataTable の `blade_key` / `core_id` 等と完全一致させる。** ここがズレると全部崩れる（removed_api.json 方式の思想）。
+**形状 ID は DataTable の `blade_key` / `machine_id` / `monster_id` 等と完全一致させる。** ここがズレると全部崩れる（removed_api.json 方式の思想）。
 
 ```
 ブレード : BLADE_L{len}_T{thick}_F{facet}      例) BLADE_L3_T2_F2
 マシン   : GM_{NAME}                           例) GM_TRIEDGE  ※旧 CORE_* は廃止
-クリスタル: CRYS_{size}_{shape}                  例) CRYS_M_cluster
-モンスター: MON_{type}                           例) MON_GOLEM
+クリスタル: CRYS_{size}                          例) CRYS_M      ※S/M/L のみ
+モンスター: MON_{TYPE}                           例) MON_SHARD_GOLEM
+ステージ : STAGE_{NAME}                          例) STAGE_CRYSTAL_FACTORY
+アイテム : ITEM_{NAME}                           例) ITEM_SPEED_ORB      ※v0.7 追加
+ハザード : HAZ_{NAME}                            例) HAZ_CRYSTAL_SPIKE   ※v0.7 追加
 ワープ   : WARP_gate_{variant}                   例) WARP_gate_bi
 破砕     : FRAC_{source}_{density}               例) FRAC_blade_hi
 ```
@@ -109,16 +112,38 @@ GN: Ring（トーラス的枠）+ 内側の平面ディスク（穴）
 - **屈折する渦の見た目は UE**（スクリーンスペース屈折）。Blender は**枠 + 穴の素体のみ**。
 - 一方通行/双方向は見た目差分（矢印的ジオメトリ等）で識別可能に。
 
-### A-6. モンスター素体
+### A-6. モンスター素体（**v0.7: 標準8 + ボス4 / P1 は8体のみ**）
 
-| monster_id | 素体方針 |
-|-----------|---------|
-| MON_ENERGY_ORB | 発光オーブ（5P・最小・浮遊） |
-| MON_CRYSTAL_SPIDER | 蜘蛛型・多脚の小型（10P・機敏） |
-| MON_CORE_MINION | 小型人型クリスタル兵（15P・群れ） |
-| MON_SHARD_GOLEM | A-3 骨格の中型ゴーレム（30P・弱点コア可視） |
-| MON_ELITE_GUARDIAN | 重装エリート（100P・威圧感） |
-| MON_CRYSTAL_LORD | **BOSS**。大型・荘厳・image2 の密集を最大化。一目で「特別」と分かるシルエット（300P） |
+正式ロースターは ArtDirection §5d（標準8 + ボス4 = 12体）。**P1 で作るのは以下の8体に限定**する（§5d.3・スコープ管理）。
+
+| monster_id | 素体方針 | P1 |
+|-----------|---------|----|
+| MON_ENERGY_ORB | 発光オーブ（5P・最小・浮遊）。A-3 単体クリスタルの流用で最安 | ✅ |
+| MON_CRYSTAL_SPIDER | 蜘蛛型・多脚の小型（10P・機敏）＝**多脚型の基準** | ✅ |
+| MON_CORE_MINION | 小型人型クリスタル兵（15P・群れ）＝**小型人型の基準** | ✅ |
+| MON_BLINK_WASP | 飛行小型・薄い羽（20P・高速）＝**飛行型の基準** | ✅ |
+| MON_SHARD_GOLEM | A-3 骨格の中型ゴーレム（30P・弱点コア可視）＝**中型の基準** | ✅ |
+| MON_SHIELD_CRAB | 甲殻・展開する装甲板（35P）＝**装甲/甲殻型の基準** | ✅ |
+| MON_CRYSTAL_BEHEMOTH | **BOSS B-01**。大型・荘厳・ref_crystal の密集を最大化＝**ボス素体の基準** | ✅ |
+| MON_APEX_OVERLORD | **BOSS B-04**。最終ボス。終盤の焦点なので見た目の格が要る | ✅ |
+| MON_DEFENSE_DRONE | 浮遊砲台（25P）。既存シルエットの派生で作れる | P2+ |
+| MON_PLASMA_HOUND | 四足獣型（40P）。SPIDER/CRAB の派生で作れる | P2+ |
+| MON_VOID_SENTINEL | **BOSS B-02**。B-01 のキットバッシュ派生 | P2+ |
+| MON_NEO_TYRANT | **BOSS B-03**。B-01 のキットバッシュ派生 | P2+ |
+
+- **ボスは B-01 を基準形にして B-02/B-03 を派生**させる方針（個別フルモデリングは避ける）。B-04 のみ別格の造形を与える。
+
+### A-8. ハザード素体（**v0.7 追加**）
+
+| hazard_id | Blender で作るか |
+|----------|-----------------|
+| `HAZ_CRYSTAL_SPIKE` | ✅ 作る。棘状クリスタル（A-3 派生・接触判定用の明快な形状） |
+| `HAZ_LASER_GRID` | ✅ 作る。発射装置の筐体のみ（レーザー本体は UE VFX） |
+| `HAZ_ENERGY_STORM` | ❌ 作らない。**UE の VFX / ボリューム**（geometry ではない） |
+| `HAZ_GRAVITY_WELL` | ❌ 作らない。**UE の VFX / 物理ボリューム** |
+| `HAZ_WARP_GATE` | ❌ 新規作成しない。**A-5 の `WARP_gate_*` を流用** |
+
+> **アイテム（ITEM_*・ArtDirection §5e）は新規アセットを作らない。** `ITEM_ENERGY_CRYSTAL` は A-3 の単体クリスタルを流用し、その他のバフオーブは **UE 側で発光プリミティブ + VFX** として作る（役割分担: Blender は形のみ）。
 
 ### A-7. ステージモジュール（**v0.5: 6ステージ**）
 
@@ -171,14 +196,17 @@ GN: Ring（トーラス的枠）+ 内側の平面ディスク（穴）
 ## 5. P1 完了の定義（Definition of Done）
 
 - [ ] MCP ハンドシェイク検証済み（Cube 1個）
-- [ ] A-1 GN ツリー確定 → 36 形状バッチ書き出し
-- [ ] A-2 コア 3 種（ソケット規則配置）
-- [ ] A-3 クリスタル S/M/L
-- [ ] A-5 ワープ素体 3 variant
-- [ ] A-6 モンスター 3 種素体
-- [ ] A-4 破砕プリセット lo/hi
+- [ ] A-1 GN ツリー確定 → **36 形状**バッチ書き出し
+- [ ] A-2 ギアマシン **6 機体**（共通ハブ + 3ソケット120°等角）
+- [ ] A-3 クリスタル **S/M/L**
+- [ ] A-5 ワープ素体 **3 variant**
+- [ ] A-6 モンスター **8 体素体**（§A-6 の P1=✅ の8体。残り4体は P2+）
+- [ ] A-4 破砕プリセット **lo/hi**（blade / crystal）
+- [ ] A-7 ステージモジュール（**01/02 の2ステージ分のみ**）
+- [ ] A-8 ハザード素体 **2 種**（`HAZ_CRYSTAL_SPIKE` / `HAZ_LASER_GRID`）
 - [ ] 全アセットが `asset_manifest.json` に登録（キーが DataTable と一致）
-- [ ] 🚪 承認ゲート: image1/2 の質感基準を満たすか Ric 判定
+- [ ] 出力先が `assets/{種別}/` に揃っている（v0.6 確定）
+- [ ] 🚪 承認ゲート: `concept/ref/` の質感基準を満たすか Ric 判定
 
 ---
 

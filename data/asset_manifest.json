@@ -2,12 +2,13 @@
   "_meta": {
     "project": "PRISMFALL",
     "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-    "version": "0.6",
+    "version": "0.7",
     "units": "1 unit = 1m",
     "export_format": "gltf2.0",
-    "canon": "視覚正典 = concept/ のアート ①スター型+アリーナ ②トライギア+工業廃墟 ③GEAR MACHINE CATALOG(6機体/6ステージ/6モンスター・最新) + ref_fracture(破砕) + ref_crystal(クリスタル)。最新アート優先。詳細は docs/00_ArtDirection.md。",
-    "notes": "rarity/tint/effect/+N/material はここに書かない(UEのDT側)。ここは純粋にgeometry。rarityは5段(Common/Rare/Epic/Legendary/Mythic)。ブレードスロットは全機体3枠+Tierボーナス。",
-    "output_root": "assets/{種別}/  (v0.6確定: blades/machines/crystals/monsters/stages/warp/fracture)",
+    "canon": "視覚正典 = concept/ のアート ①concept_01_star_arena ②concept_02_ui_trigear_ruins ③concept_03_catalog_machines_stages(6機体/6ステージ) ④concept_04_catalog_monsters(標準8+ボス4/アイテム6/ハザード5・最新) + concept/ref/ref_fracture(破砕) + concept/ref/ref_crystal(クリスタル)。最新アート優先(④>③>②>①)。詳細は docs/00_ArtDirection.md。",
+    "notes": "rarity/tint/effect/+N/material はここに書かない(UEのDT側)。ここは純粋にgeometry。rarityは5段(Common/Rare/Epic/Legendary/Mythic)。ブレードスロットは全機体3枠+Tierボーナス0〜2=最大5。",
+    "output_root": "assets/{種別}/  (v0.6確定: blades/machines/crystals/monsters/stages/warp/fracture/gn_trees)",
+    "p1_scope": "P1で作るのは: blades36 / machines6 / crystals3 / monsters8(12種中) / warp3 / fracture4 / stages 01と02のみ / hazards 2(SPIKE,LASER_GRID)。items は新規作成なし(A-3流用+UE VFX)。",
     "canon_scope": "アート正典は「視覚・ロースター」に限定。システム/経済は docs が優先(R-2/R-6)。docs/07_Decisions_v06.md 参照。"
   },
   "blades": {
@@ -79,7 +80,8 @@
   "crystals": {
     "_gn_tree": "GN_Crystal_Cluster",
     "_naming": "CRYS_{size}",
-    "_ref_image": "image2",
+    "_ref_image": "concept/ref/ref_crystal.jpg",
+    "_reuse_note": "ITEM_ENERGY_CRYSTAL(v0.7) は CRYS_S の geometry を流用する。専用アセットは作らない。",
     "library": [
       {
         "key": "CRYS_S",
@@ -97,52 +99,228 @@
   },
   "monsters": {
     "_naming": "MON_{TYPE}",
-    "_note": "v0.5: 6種。ポイント+エネルギードロップ。ボスはMythic/Legendary確定。",
+    "_note": "v0.7(④準拠): 標準8 + ボス4 = 12種。旧 MON_ELITE_GUARDIAN / MON_CRYSTAL_LORD は4ボス体系に吸収して廃止。ポイント値・spawn_at_sec は SystemSpec §9 のチューニング定数。",
+    "_p1_note": "P1 で素体を作るのは p1:true の8体のみ。残り4体は P2+(既存シルエットの派生/キットバッシュで作れる)。",
     "library": [
       {
         "key": "MON_ENERGY_ORB",
         "name": "ENERGY ORB",
         "points": 5,
-        "drops": "energy",
-        "is_objective": false
+        "ai": "SPLIT",
+        "drops": "energy_particle",
+        "is_objective": false,
+        "p1": true,
+        "note": "浮遊球。A-3 単体クリスタル流用。分裂は orb_split_max で上限管理"
       },
       {
         "key": "MON_CRYSTAL_SPIDER",
         "name": "CRYSTAL SPIDER",
         "points": 10,
-        "drops": "points+energy",
+        "ai": "CHASE",
+        "drops": "crystal_shard",
         "is_objective": false,
-        "note": "蜘蛛型・機敏"
+        "p1": true,
+        "note": "多脚型の基準シルエット"
       },
       {
         "key": "MON_CORE_MINION",
         "name": "CORE MINION",
         "points": 15,
-        "drops": "points+energy",
+        "ai": "SUICIDE",
+        "drops": "core_module",
         "is_objective": false,
-        "note": "群れで出現"
+        "p1": true,
+        "note": "小型人型の基準。群れで出現"
+      },
+      {
+        "key": "MON_BLINK_WASP",
+        "name": "BLINK WASP",
+        "points": 20,
+        "ai": "BLINK",
+        "drops": "wasp_wing",
+        "is_objective": false,
+        "p1": true,
+        "note": "飛行型の基準"
+      },
+      {
+        "key": "MON_DEFENSE_DRONE",
+        "name": "DEFENSE DRONE",
+        "points": 25,
+        "ai": "RANGED",
+        "drops": "drone_chip",
+        "is_objective": false,
+        "p1": false,
+        "note": "遠隔レーザー。ビームレイヤーのPvE版"
       },
       {
         "key": "MON_SHARD_GOLEM",
         "name": "SHARD GOLEM",
         "points": 30,
-        "drops": "points+energy+buff",
-        "is_objective": false
+        "ai": "AOE",
+        "drops": "shard_core+buff",
+        "is_objective": false,
+        "p1": true,
+        "note": "中型の基準。弱点コア可視"
       },
       {
-        "key": "MON_ELITE_GUARDIAN",
-        "name": "ELITE GUARDIAN",
-        "points": 100,
-        "drops": "points+strong_buff+high_rarity",
-        "is_objective": false
+        "key": "MON_SHIELD_CRAB",
+        "name": "SHIELD CRAB",
+        "points": 35,
+        "ai": "GUARD",
+        "drops": "shield_plate",
+        "is_objective": false,
+        "p1": true,
+        "note": "装甲/甲殻型の基準。正面耐性↑=AngleFactor の教材"
       },
       {
-        "key": "MON_CRYSTAL_LORD",
-        "name": "BOSS: CRYSTAL LORD",
-        "points": 300,
-        "drops": "mythic_or_legendary+map_buff",
+        "key": "MON_PLASMA_HOUND",
+        "name": "PLASMA HOUND",
+        "points": 40,
+        "ai": "LOCKON",
+        "drops": "plasma_gem",
+        "is_objective": false,
+        "p1": false,
+        "note": "四足獣型。SPIDER/CRAB の派生で作れる"
+      },
+      {
+        "key": "MON_CRYSTAL_BEHEMOTH",
+        "name": "BOSS B-01: CRYSTAL BEHEMOTH",
+        "points": 500,
+        "ai": "AOE+SUMMON",
+        "drops": "unique_blade:ベヒモスブレード+map_buff",
         "is_objective": true,
-        "note": "Mythic主要入手経路"
+        "spawn_at_sec": 120,
+        "p1": true,
+        "note": "ボス素体の基準。B-02/B-03 の派生元"
+      },
+      {
+        "key": "MON_VOID_SENTINEL",
+        "name": "BOSS B-02: VOID SENTINEL",
+        "points": 800,
+        "ai": "BLINK+RANGED",
+        "drops": "unique_blade:センチネルコアブレード+map_buff",
+        "is_objective": true,
+        "spawn_at_sec": 240,
+        "p1": false,
+        "note": "B-01 のキットバッシュ派生"
+      },
+      {
+        "key": "MON_NEO_TYRANT",
+        "name": "BOSS B-03: NEO-TYRANT",
+        "points": 1200,
+        "ai": "HOMING+MELEE_COMBO",
+        "drops": "unique_blade:タイラントブレード+map_buff",
+        "is_objective": true,
+        "spawn_at_sec": 360,
+        "p1": false,
+        "note": "B-01 のキットバッシュ派生"
+      },
+      {
+        "key": "MON_APEX_OVERLORD",
+        "name": "BOSS B-04: APEX OVERLORD",
+        "points": 2000,
+        "ai": "FIELDWIDE+TIMESTOP",
+        "drops": "unique_blade:オーバーロードブレード+map_buff",
+        "is_objective": true,
+        "spawn_at_sec": 450,
+        "p1": true,
+        "note": "最終ボス。マッチ内再湧きなし。終盤の焦点。Mythic 排出率最高"
+      }
+    ],
+    "_unique_blade_note": "ボスの固有名ブレードは geometry を新規作成しない。36形状 + Mythic ティント + 固有 effect_id + 固有 display_name で表現(07_Decisions_v06.md Q-E)。"
+  },
+  "items": {
+    "_naming": "ITEM_{NAME}",
+    "_note": "v0.7(④準拠): フィールド拾得物6種。**Blender で新規アセットは作らない** — ENERGY_CRYSTAL は A-3 単体クリスタル流用、その他は UE の発光プリミティブ+VFX。効果は UE DT_Items/DT_Buffs 側。",
+    "library": [
+      {
+        "key": "ITEM_ENERGY_CRYSTAL",
+        "name": "ENERGY CRYSTAL",
+        "effect": "instant_points",
+        "value": 5,
+        "geometry": "CRYS_S 流用"
+      },
+      {
+        "key": "ITEM_SPEED_ORB",
+        "name": "SPEED ORB",
+        "effect": "speed_up",
+        "duration_sec": 15,
+        "geometry": "UE VFX"
+      },
+      {
+        "key": "ITEM_ATTACK_CORE",
+        "name": "ATTACK CORE",
+        "effect": "attack_up",
+        "duration_sec": 20,
+        "geometry": "UE VFX"
+      },
+      {
+        "key": "ITEM_SHIELD_MATRIX",
+        "name": "SHIELD MATRIX",
+        "effect": "shield",
+        "duration_sec": 30,
+        "geometry": "UE VFX"
+      },
+      {
+        "key": "ITEM_XP_UNIT",
+        "name": "XP UNIT",
+        "effect": "xp_gain_up",
+        "duration_sec": 30,
+        "geometry": "UE VFX",
+        "note": "マッチ内XPのみ。アカウント恒久強化には接続しない(R-2/R-8)"
+      },
+      {
+        "key": "ITEM_RANDOM_BUFF",
+        "name": "RANDOM BUFF",
+        "effect": "random",
+        "duration_sec": null,
+        "geometry": "UE VFX"
+      }
+    ]
+  },
+  "hazards": {
+    "_naming": "HAZ_{NAME}",
+    "_note": "v0.7(④準拠): 環境ハザード5種。判定はサーバ権威。ダメージ/間隔は SystemSpec §9。",
+    "library": [
+      {
+        "key": "HAZ_CRYSTAL_SPIKE",
+        "name": "CRYSTAL SPIKE",
+        "effect": "接触ダメージ",
+        "blender": true,
+        "p1": true,
+        "note": "棘状クリスタル(A-3派生)。当たり判定が読める明快な形状"
+      },
+      {
+        "key": "HAZ_LASER_GRID",
+        "name": "LASER GRID",
+        "effect": "一定間隔でレーザー攻撃",
+        "blender": true,
+        "p1": true,
+        "note": "発射装置の筐体のみ。レーザー本体は UE VFX"
+      },
+      {
+        "key": "HAZ_ENERGY_STORM",
+        "name": "ENERGY STORM",
+        "effect": "エリア内継続ダメージ",
+        "blender": false,
+        "p1": false,
+        "note": "UE VFX/ボリューム。ABYSS_GATE 外周収縮の実体"
+      },
+      {
+        "key": "HAZ_GRAVITY_WELL",
+        "name": "GRAVITY WELL",
+        "effect": "吸引エリアに引き寄せ",
+        "blender": false,
+        "p1": false,
+        "note": "UE 物理ボリューム。実装コスト高・後回し"
+      },
+      {
+        "key": "HAZ_WARP_GATE",
+        "name": "WARP GATE",
+        "effect": "ランダム移動",
+        "blender": false,
+        "p1": false,
+        "note": "新規作成しない。既存 WARP_gate_* (A-5) の再掲"
       }
     ]
   },

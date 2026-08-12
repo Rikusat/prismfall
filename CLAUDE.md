@@ -20,7 +20,7 @@
 
 | # | ファイル | 中身 | いつ読む |
 |---|---------|------|---------|
-| 00 | `docs/00_ArtDirection.md` | **視覚・UI・世界観の第一正典（最新 v0.4）**。矛盾時はこれが最優先 | 常に最初 |
+| 00 | `docs/00_ArtDirection.md` | **視覚・UI・世界観の第一正典（最新 v0.7）**。矛盾時はこれが最優先 | 常に最初 |
 | 01 | `docs/01_GameDesign.md` | 世界観・コアループ・各システムの設計思想 | 設計理解 |
 | 02 | `docs/02_SystemSpec.md` | **数式・FSM・データスキーマ・チューニング定数**（実装の設計図） | 実装前 |
 | 03 | `docs/03_DesignDecisions.md` | P0 決定・価値優先階層 | 判断に迷ったら |
@@ -66,9 +66,11 @@
 ```
 ブレード : BLADE_L{len}_T{thick}_F{facet}   (例 BLADE_L3_T2_F2)
 マシン   : GM_{NAME}                          (例 GM_TRIEDGE)  ※旧 CORE_* は廃止
-クリスタル: CRYS_{size}                       (例 CRYS_M)
-モンスター: MON_{TYPE}                        (例 MON_CRYSTAL_LORD)
+クリスタル: CRYS_{size}                       (例 CRYS_M)  ※S/M/L のみ
+モンスター: MON_{TYPE}                        (例 MON_SHARD_GOLEM / MON_APEX_OVERLORD)
 ステージ : STAGE_{NAME}                       (例 STAGE_CRYSTAL_FACTORY)
+アイテム : ITEM_{NAME}                        (例 ITEM_SPEED_ORB)      ※v0.7 追加
+ハザード : HAZ_{NAME}                         (例 HAZ_CRYSTAL_SPIKE)   ※v0.7 追加
 ワープ   : WARP_gate_{variant}                (例 WARP_gate_bi)
 破砕     : FRAC_{source}_{density}            (例 FRAC_blade_hi)
 ```
@@ -84,19 +86,22 @@
 
 ## 6. 現在地（Status）
 
-- 設計: **v0.6**（Q-A〜F 全決着）。CC 提起の矛盾は解消済み。
-- ⚠️ **④のアート（12種モンスター/XP/アイテム/ハザード）は未取り込み**。画像受領後 v0.7 で対応。それまで③ベースで進めてよい。
-- ロースター確定: **6機体**（クラス制）/ **6ステージ** / **6モンスター** / レア**5段**（Mythic追加）/ 表層stat = SPEED・ATTACK・DEFENSE・**CONTROL**。
+- 設計: **v0.7**（Q-A〜F 全決着 + ④コンセプトアート取り込み完了）。①〜④の全アートが正典化済み。
+- ロースター確定: **6機体**（クラス制・全機3枠）/ **6ステージ** / **モンスター 標準8 + ボス4** / **アイテム6** / **ハザード5** / レア**5段**（Mythic追加）/ 表層stat = SPEED・ATTACK・DEFENSE・**CONTROL**。
+- レア色（③準拠）: Common=**白/シルバー** / Rare=**シアン** / Epic=**紫** / Legendary=**金・オレンジ** / Mythic=**マゼンタ/ピンク**。
+- ボスは**段階的objective**（120/240/360/450s に B-01→B-04 が順次解禁。`MON_APEX_OVERLORD` 2,000P が終盤の焦点）。
 - 次フェーズ: **P1 = Blender アセット生成**（`docs/05` 参照）。UE 未着手でも Blender は着手可。
 - **P1 最初の1タスク**: blenderMCP ハンドシェイク検証（Cube1個）→ A-1 ブレード GN ツリー確立 → 36形状バッチ量産。
-- blenderMCP: `uvx blender-mcp`（port 9876）。Windows 日本語パス注意（PolySerf 実績流用）。
+- **P1 スコープ上限**: モンスター素体は**8体のみ**（`docs/00` §5d.3）、ステージは**01/02 の2つのみ**、ハザードは **SPIKE と LASER_GRID の2つのみ**。アイテムは新規作成なし（A-3 流用）。
+- ⚠️ **blenderMCP は現状 Claude Code から未接続**（MCP 未登録 / `uvx` が PATH に無い / port 9876 未 LISTEN）。Blender 5.1 本体とアドオンは導入済み。P1-1 の前に接続復旧が必要。
 
 ## 7. 未決（Ric 確認待ち・進めてよいが方針変更は要指示）
 
 - **Q-1**: HP=回転インテグリティ（案A）を working default で確定。案B（完全在来型）にするなら要指示。
 - **Q-5**: +N 強化は**インマッチ限定**（R-2 死守）で確定。恒久 RPG 強化にするなら競技モード分離が前提。
 - **Q-6**: Mythic の入手は「ボス撃破 or Mythic保持者からの奪取のみ」で確定。
-- **Q-A〜F は `docs/07_Decisions_v06.md` で全決着**。要点: 6機体`GM_*`/全機3枠 ・ 時限マッチ540s+シームレス参加 ・ **XPはマッチ内限定**(アカウント恒久強化は却下=R-2) ・ モンスター6種(BOSS=`MON_CRYSTAL_LORD`) ・ ブレードは36形状のみ(固有名はデータで表現)。
+- **Q-A〜F は `docs/07_Decisions_v06.md` で全決着**。要点: 6機体`GM_*`/全機3枠 ・ 時限マッチ540s+シームレス参加 ・ **XPはマッチ内限定**(アカウント恒久強化は却下=R-2) ・ ブレードは36形状のみ(固有名はデータで表現)。
+  - ※ Q-D（モンスター）のみ **v0.7 で上書き**: ④昇格により **標準8 + ボス4** に拡張、`MON_ELITE_GUARDIAN`/`MON_CRYSTAL_LORD` は廃止。
 
 ## 8. 作業規律
 
