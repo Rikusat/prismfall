@@ -1,0 +1,101 @@
+{
+  "_meta": {
+    "project": "PRISMFALL",
+    "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
+    "version": "0.4",
+    "units": "1 unit = 1m",
+    "export_format": "gltf2.0",
+    "canon": "視覚正典 = コンセプトアート①スター型+人工アリーナ ②トライギア+工業廃墟(concept/) + image1(破砕) + image2(クリスタル群)。詳細は docs/00_ArtDirection.md。配色は紫主導+シアン+金(Legendary)。",
+    "notes": "rarity/tint/effect/+N/material はここに書かない(UEのDT側)。ここは純粋にgeometry。rarityは4段(Common/Rare/Epic/Legendary)。ブレードスロット数=コアフォーム固有(tri=3/star=6等)。"
+  },
+
+  "blades": {
+    "_gn_tree": "GN_Blade_Parametric",
+    "_params": {
+      "L": { "L1": 60, "L2": 90, "L3": 120, "L4": 160, "meaning": "length(reach)" },
+      "T": { "T1": 0.2, "T2": 0.4, "T3": 0.6, "meaning": "thickness(durability)" },
+      "F": { "F1": 4, "F2": 6, "F3": 8, "meaning": "facets(edge_sharpness/輝き)" }
+    },
+    "_naming": "BLADE_L{n}_T{n}_F{n}",
+    "_count": 36,
+    "_batch": true,
+    "library": [
+      "BLADE_L1_T1_F1","BLADE_L1_T1_F2","BLADE_L1_T1_F3",
+      "BLADE_L1_T2_F1","BLADE_L1_T2_F2","BLADE_L1_T2_F3",
+      "BLADE_L1_T3_F1","BLADE_L1_T3_F2","BLADE_L1_T3_F3",
+      "BLADE_L2_T1_F1","BLADE_L2_T1_F2","BLADE_L2_T1_F3",
+      "BLADE_L2_T2_F1","BLADE_L2_T2_F2","BLADE_L2_T2_F3",
+      "BLADE_L2_T3_F1","BLADE_L2_T3_F2","BLADE_L2_T3_F3",
+      "BLADE_L3_T1_F1","BLADE_L3_T1_F2","BLADE_L3_T1_F3",
+      "BLADE_L3_T2_F1","BLADE_L3_T2_F2","BLADE_L3_T2_F3",
+      "BLADE_L3_T3_F1","BLADE_L3_T3_F2","BLADE_L3_T3_F3",
+      "BLADE_L4_T1_F1","BLADE_L4_T1_F2","BLADE_L4_T1_F3",
+      "BLADE_L4_T2_F1","BLADE_L4_T2_F2","BLADE_L4_T2_F3",
+      "BLADE_L4_T3_F1","BLADE_L4_T3_F2","BLADE_L4_T3_F3"
+    ]
+  },
+
+  "cores": {
+    "_naming": "CORE_{ARCHETYPE}",
+    "_note": "v0.4: スロット基数=コアフォーム固有。フォームは複数(トライギア=3枚刃三角/スター型=6枚刃 等)。アート①=スター型, アート②=トライギア。",
+    "library": [
+      { "key": "CORE_GRINDER", "form": "star",  "silhouette": "重厚・太い円盤・低外周", "slot_base": 6 },
+      { "key": "CORE_SPINNER", "form": "star",  "silhouette": "薄型・鋭い・高外周",   "slot_base": 6 },
+      { "key": "CORE_DRIFTER", "form": "tri",   "silhouette": "三角・トライギア(アート②)", "slot_base": 3 }
+    ],
+    "_socket_rule": "外周に等角配置、原点基準。UE Socket として使用。スロット基数=フォーム固有 + Tierボーナス+0〜2(SystemSpec §3)。"
+  },
+
+  "crystals": {
+    "_gn_tree": "GN_Crystal_Cluster",
+    "_naming": "CRYS_{size}",
+    "_ref_image": "image2",
+    "library": [
+      { "key": "CRYS_S", "role": "少量ポイント" },
+      { "key": "CRYS_M", "role": "中量ポイント" },
+      { "key": "CRYS_L", "role": "大量ポイント/密集地帯" }
+    ]
+  },
+
+  "monsters": {
+    "_naming": "MON_{type}",
+    "library": [
+      { "key": "MON_SHARDLING",  "tier": "minor", "points": 5,   "drops": "points+energy", "is_objective": false },
+      { "key": "MON_SHARDBEAST", "tier": "minor", "points": 15,  "drops": "points+energy", "is_objective": false },
+      { "key": "MON_GOLEM",      "tier": "minor", "points": 50,  "drops": "points+energy+buff", "is_objective": false, "note": "弱点コアが見える構造" },
+      { "key": "MON_PRISMCORE",  "tier": "boss",  "points": 100, "drops": "strong_blade+map_buff", "is_objective": true,  "note": "BOSS。一目で特別と分かる大型シルエット" }
+    ]
+  },
+
+  "stages": {
+    "_naming": "STAGE_{name}",
+    "_note": "v0.4: 複数マップ。モジュラー構築(A-3〜A-6 の組合せ)。地形(高低差/障害物/遮蔽)が戦術に効く。",
+    "library": [
+      { "key": "STAGE_CRYSTAL_ARENA", "ref": "concept①", "feature": "人工円形闘技場+中央スパイア。見通し良好・中央objective争奪" },
+      { "key": "STAGE_INDUSTRIAL_RUINS", "ref": "concept②", "feature": "工業廃墟・高低差・障害物・遮蔽。ビーム射線切り/待ち伏せ/地形取り" }
+    ]
+  },
+
+  "warp": {
+    "_gn_tree": "GN_Warp_Gate",
+    "_naming": "WARP_gate_{variant}",
+    "_note": "屈折渦はUE側。Blenderは枠+穴の素体のみ。",
+    "library": [
+      { "key": "WARP_gate_bi",   "variant": "双方向" },
+      { "key": "WARP_gate_one",  "variant": "一方通行(矢印ジオメトリで識別)" },
+      { "key": "WARP_gate_rand", "variant": "ランダム" }
+    ]
+  },
+
+  "fracture": {
+    "_ref_image": "image1",
+    "_naming": "FRAC_{source}_{density}",
+    "_note": "Niagaraメッシュパーティクル用の破片群。放射状三角破断(image1)。I-1: Blenderベイク vs UE動的破砕は未決、両パス比較用。",
+    "library": [
+      { "key": "FRAC_blade_lo",   "source": "blade",   "density": "lo(遠景/軽量)" },
+      { "key": "FRAC_blade_hi",   "source": "blade",   "density": "hi(キル演出)" },
+      { "key": "FRAC_crystal_lo", "source": "crystal", "density": "lo" },
+      { "key": "FRAC_crystal_hi", "source": "crystal", "density": "hi" }
+    ]
+  }
+}
