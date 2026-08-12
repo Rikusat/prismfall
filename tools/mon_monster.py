@@ -39,8 +39,16 @@ PREVIEW_COLLECTION = "PF_MONSTER_PREVIEW"
 SPEC = {
     "MON_CRYSTAL_SPIDER":   dict(points=10,  height=0.55, span=1.00, budget=2000, kind="小型"),
     "MON_CORE_MINION":      dict(points=15,  height=0.90, span=0.62, budget=2000, kind="小型"),
+    "MON_BLINK_WASP":       dict(points=20,  height=0.70, span=1.10, budget=2000, kind="小型"),
+    "MON_SHIELD_CRAB":      dict(points=35,  height=1.15, span=1.60, budget=5000, kind="中型"),
+    "MON_SHARD_GOLEM":      dict(points=30,  height=1.60, span=1.15, budget=5000, kind="中型"),
     "MON_CRYSTAL_BEHEMOTH": dict(points=500, height=3.60, span=2.60, budget=15000, kind="ボス"),
+    "MON_APEX_OVERLORD":    dict(points=2000, height=5.20, span=3.80, budget=15000, kind="ボス"),
 }
+# MON_ENERGY_ORB は **CRYS_S の geometry をそのまま流用**する（新規ゼロ）。
+# 専用の .glb は作らない。DT_Monsters.geometry_id = CRYS_S で参照する。
+# → 「拾得物 CRYS_S」「敵 ORB」「アイテム ITEM_ENERGY_CRYSTAL」が同一 geometry になるが、
+#   区別は **UE のティント/VFX** で行う（docs/05 A-3.4 / A-6.5）。
 
 
 # --- bmesh ヘルパ ---------------------------------------------------------- #
@@ -251,10 +259,147 @@ def build_behemoth(bm, p):
                            small=12, hero=3, seed=50 + side, up=(side * 0.6, 0, 1))
 
 
+def wing(bm, mat, base, direction, length, chord, thickness):
+    """薄い羽。飛行型の識別子。低ポリの平板（結晶質の翼）。"""
+    d = Vector(direction).normalized()
+    m = (_dir_matrix(base, d) @ Matrix.Translation((0.0, 0.0, length * 0.5))
+         @ Matrix.Diagonal((chord, thickness, length, 1.0)))
+    _tag(bm, mat, lambda: bmesh.ops.create_cone(
+        bm, cap_ends=True, cap_tris=False, segments=4,
+        radius1=0.62, radius2=0.16, depth=1.0, matrix=m))
+
+
+def build_wasp(bm, p):
+    """飛行型の基準（20P / 全高 0.70 m / 翼幅 1.10 m）。SPIDER の胴を流用して羽を足す。
+
+    ⚠ **原点は他アセットと同じく底面 z=0**（浮遊高さはメッシュに焼かない）。
+    「Blender は形、UE は挙動」（CLAUDE.md §5）に従い、浮遊高さは
+    UE の spawn パラメータで持つ。ここで焼くと配置規約が飛行型だけ例外になる。
+    """
+    h, span = p["height"], p["span"]
+    thorax_z = h * 0.60
+    tr, tsc = h * 0.24, (0.95, 1.45, 0.80)
+    torso(bm, (0, 0, thorax_z), tr, tsc, subdiv=1, plates=5)          # 胸部（SPIDER の胴と同型）
+    poly_blob(bm, M_BODY, (0, tr * 1.45, thorax_z - h * 0.04), h * 0.17,
+              (0.85, 1.5, 0.78), subdiv=1)                            # 腹部
+    # 4枚の羽（上下2対）— 飛行型の識別子
+    for side in (-1, 1):
+        for k, (lift, ln) in enumerate(((0.55, 0.52), (0.22, 0.40))):
+            wing(bm, M_CRYS, (side * tr * 0.85, -h * 0.02 + k * h * 0.10, thorax_z + h * 0.10),
+                 (side * 0.92, 0.22, lift), span * ln, h * 0.30, h * 0.020)
+    # 短い6脚（畳んでいる = 地に降りない生き物）
+    for side in (-1, 1):
+        for fy in (0.45, 0.05, -0.35):
+            limb(bm, M_SUB, (side * tr * 0.75, fy * tr, thorax_z - h * 0.06),
+                 (side * 0.55, fy * 0.5, -0.85), h * 0.24, h * 0.030,
+                 joints=2, taper=0.66, bend=0.55)
+    core(bm, 0.0, thorax_z, -tr * tsc[1], h * 0.105)
+    crystal_cluster_on(bm, (0, tr * 0.2, thorax_z + tr * 0.55), S=h * 0.60,
+                       small=12, hero=3, seed=61, up=(0, 0.2, 1))
+
+
+def build_golem(bm, p):
+    """中型の基準（30P / 高さ 1.60 m）。MINION を中型化し、**弱点コアを大きく可視化**する。
+
+    manifest の仕様「弱点コア可視」を満たすため、コア半径を MINION より相対的に大きくし、
+    胸を前へ突き出してコアが遮られないようにする。
+    """
+    h = p["height"]
+    hip, chest, head = h * 0.40, h * 0.64, h * 0.86
+    tr, tsc = h * 0.21, (1.20, 0.82, 1.15)
+    torso(bm, (0, 0, chest), tr, tsc, subdiv=2, plates=8)
+    poly_blob(bm, M_BODY, (0, 0, hip), h * 0.17, (1.15, 0.9, 0.9), subdiv=1)
+    poly_blob(bm, M_SUB, (0, 0, head), h * 0.085, (0.95, 0.95, 1.05), subdiv=1)
+    for side in (-1, 1):
+        limb(bm, M_BODY, (side * h * 0.105, 0, hip - h * 0.02), (side * 0.20, 0, -1.0),
+             h * 0.40, h * 0.058, joints=2, taper=0.80, bend=0.14)
+    for side in (-1, 1):
+        limb(bm, M_BODY, (side * h * 0.20, 0, chest + h * 0.05), (side * 0.72, 0.20, -0.66),
+             h * 0.46, h * 0.050, joints=3, taper=0.76, bend=0.28)
+    # ★ 弱点コア: MINION(h*0.105) より相対的に大きい h*0.125。中型の「教材」役
+    core(bm, 0.0, chest, -tr * tsc[1], h * 0.125)
+    crystal_cluster_on(bm, (0, h * 0.08, chest + h * 0.12), S=h * 0.66,
+                       small=18, hero=4, seed=71, up=(0, 0.5, 0.9))
+    for side in (-1, 1):
+        crystal_cluster_on(bm, (side * h * 0.17, 0, chest + h * 0.08), S=h * 0.34,
+                           small=8, hero=2, seed=75 + side, up=(side * 0.7, 0, 0.8))
+
+
+def build_crab(bm, p):
+    """装甲/甲殻型の基準（35P / 高さ 1.15 m / 幅 1.60 m）。SPIDER に甲殻を被せる。
+
+    ⚠ **甲殻は正面からコアを隠す。** これは仕様として成立する（R-3 と両立する）:
+      「正面耐性↑ = AngleFactor の教材」（manifest）を形で表しているため。
+      **弱点は消えていない — 側面と上面からは露出している。**
+      「正面はダメ、回り込め」という情報がシルエットだけで読めるのが狙い。
+    """
+    h, span = p["height"], p["span"]
+    body_z = h * 0.46
+    br = h * 0.30
+    tsc = (1.55, 1.30, 0.72)
+    torso(bm, (0, 0, body_z), br, tsc, subdiv=1, plates=6)
+    # 甲殻: 上と正面を覆う大きなドーム。側面と後方は開いている
+    poly_blob(bm, M_SUB, (0, -br * 0.30, body_z + h * 0.10), br * 1.28,
+              (1.30, 1.15, 0.62), subdiv=2)
+    # 正面のシールド板（さらに正面を厚くする）
+    for k, sx in enumerate((-0.55, 0.0, 0.55)):
+        prism(bm, M_SUB, (sx * br * 1.5, -br * 1.42, body_z + h * 0.04), (0, -1, 0.18),
+              br * 0.42, br * 0.30, br * 0.34, sides=6)
+    # 6脚（横に広く張る）
+    for side in (-1, 1):
+        for fy in (0.55, 0.05, -0.50):
+            limb(bm, M_SUB, (side * br * 1.35, fy * br * 1.2, body_z - h * 0.02),
+                 (side * 0.95, fy * 0.35, -0.42), span * 0.36, h * 0.042,
+                 joints=3, taper=0.70, bend=0.42)
+    # ★ 弱点コア: **側面**に露出（正面は甲殻で覆われている）
+    #   ⚠ 甲殻の横幅（br*1.28*1.30 ≒ br*1.66）より**外側**に出すこと。
+    #     内側に置くと殻に隠れて側面からも見えず、R-3 を満たさない（実際にそうなっていた）。
+    for side in (-1, 1):
+        core(bm, side * br * 1.92, body_z - h * 0.01, 0.0, h * 0.095, housing=True)
+    crystal_cluster_on(bm, (0, br * 0.35, body_z + br * 0.75), S=h * 0.58,
+                       small=14, hero=3, seed=81, up=(0, 0.35, 1))
+
+
+def build_apex(bm, p):
+    """最終ボス B-04（2000P / 高さ 5.20 m）。BEHEMOTH の別格化。
+
+    BEHEMOTH 3.60 m を **1.44 倍**超える。腕を4本に増やし、結晶を最も厚く盛る。
+    終盤の焦点なので「格が違う」ことがシルエットだけで分かること。
+    """
+    h, span = p["height"], p["span"]
+    hip, chest, crown = h * 0.44, h * 0.68, h * 0.90
+    tr, tsc = h * 0.20, (1.55, 1.0, 1.20)
+    torso(bm, (0, 0, chest), tr, tsc, subdiv=2, plates=12)
+    poly_blob(bm, M_BODY, (0, 0, hip), h * 0.175, (1.40, 1.05, 0.92), subdiv=2)
+    poly_blob(bm, M_SUB, (0, 0, crown), h * 0.105, (1.15, 1.0, 1.0), subdiv=2)
+    for side in (-1, 1):
+        limb(bm, M_BODY, (side * h * 0.115, 0, hip - h * 0.03), (side * 0.24, 0, -1.0),
+             h * 0.44, h * 0.072, joints=3, taper=0.82, bend=0.15)
+    # ★ 腕4本（上下2対）= BEHEMOTH との決定的な差
+    for side in (-1, 1):
+        for k, (zz, dz, ln) in enumerate(((0.09, -0.55, 0.58), (-0.02, -0.30, 0.46))):
+            limb(bm, M_BODY, (side * h * 0.27, 0, chest + h * zz),
+                 (side * 0.78, 0.12, dz), span * ln, h * (0.062 - k * 0.012),
+                 joints=4, taper=0.80, bend=0.22)
+    core(bm, 0.0, chest - h * 0.01, -tr * tsc[1], h * 0.125)
+    crystal_cluster_on(bm, (0, h * 0.06, crown), S=h * 0.62, small=26, hero=7, seed=91, up=(0, 0.15, 1))
+    crystal_cluster_on(bm, (0, h * 0.11, chest + h * 0.07), S=h * 0.50,
+                       small=22, hero=5, seed=92, up=(0, 0.55, 0.85))
+    for side in (-1, 1):
+        crystal_cluster_on(bm, (side * h * 0.21, 0, chest + h * 0.11), S=h * 0.40,
+                           small=14, hero=4, seed=95 + side, up=(side * 0.65, 0, 0.9))
+        crystal_cluster_on(bm, (side * h * 0.14, 0, hip + h * 0.05), S=h * 0.28,
+                           small=8, hero=2, seed=97 + side, up=(side * 0.7, 0, 0.5))
+
+
 BUILDERS = {
     "MON_CRYSTAL_SPIDER": build_spider,
     "MON_CORE_MINION": build_minion,
+    "MON_BLINK_WASP": build_wasp,
+    "MON_SHIELD_CRAB": build_crab,
+    "MON_SHARD_GOLEM": build_golem,
     "MON_CRYSTAL_BEHEMOTH": build_behemoth,
+    "MON_APEX_OVERLORD": build_apex,
 }
 
 
@@ -335,8 +480,13 @@ def measure(obj):
 
 # --------------------------------------------------------------------------- #
 
-KEYS = ["MON_CRYSTAL_SPIDER", "MON_CORE_MINION", "MON_CRYSTAL_BEHEMOTH"]
-XPOS = {"MON_CRYSTAL_SPIDER": 0.0, "MON_CORE_MINION": 1.9, "MON_CRYSTAL_BEHEMOTH": 4.6}
+#  P1 の8体のうち MON_ENERGY_ORB は CRYS_S 流用（ここでは作らない）。
+KEYS = ["MON_CRYSTAL_SPIDER", "MON_CORE_MINION", "MON_BLINK_WASP",
+        "MON_SHIELD_CRAB", "MON_SHARD_GOLEM", "MON_CRYSTAL_BEHEMOTH", "MON_APEX_OVERLORD"]
+#  ポイント順に左から並べる（サイズ序列 = ポイント序列 の検証がしやすい）
+XPOS = {"MON_CRYSTAL_SPIDER": 0.0, "MON_CORE_MINION": 1.5, "MON_BLINK_WASP": 3.0,
+        "MON_SHARD_GOLEM": 4.7, "MON_SHIELD_CRAB": 6.6, "MON_CRYSTAL_BEHEMOTH": 9.2,
+        "MON_APEX_OVERLORD": 13.4}
 
 report = {}
 for key in KEYS:
@@ -360,6 +510,18 @@ for key in KEYS:
         },
     }
 
+# --- ★ R-3 の全体検査: 「強さは可視化」= サイズ序列とポイント序列が一致すること
+#
+#   ⚠ 比較に使うのは **高さではなく最大差し渡し（bbox の最大辺）**。
+#      飛行型は翼で横に広く、甲殻型は横に広い。高さだけで測ると
+#      WASP(20P) < MINION(15P)、CRAB(35P) < GOLEM(30P) と序列が逆転して見えるが、
+#      **画面上の「存在感」は最大差し渡しで決まる**ので、そちらが正しい指標。
+ORB_EXTENT = 0.30      # MON_ENERGY_ORB は CRYS_S 流用（設置面 0.30 m）
+order = [("MON_ENERGY_ORB", 5, ORB_EXTENT)]
+order += [(k, report[k]["points"], max(report[k]["measured"])) for k in KEYS]
+order.sort(key=lambda t: t[1])
+monotonic = all(order[i][2] <= order[i + 1][2] + 1e-6 for i in range(len(order) - 1))
+
 result = {
     "built": KEYS,
     "materials": MATERIALS,
@@ -368,5 +530,10 @@ result = {
         "SEN_EXECRATOR_m": 2.30, "SEN_CRUSHER_WARDEN_m": 2.80,
     },
     "monsters": report,
-    "all_pass": all(all(r["checks"].values()) for r in report.values()),
+    "r3_size_order": {
+        "metric": "max bbox extent (not height)",
+        "rows": [{"key": k, "points": p, "extent": round(e, 3)} for k, p, e in order],
+        "monotonic_with_points": monotonic,
+    },
+    "all_pass": all(all(r["checks"].values()) for r in report.values()) and monotonic,
 }

@@ -2,7 +2,7 @@
   "_meta": {
     "project": "PRISMFALL",
     "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-    "version": "0.8.5",
+    "version": "0.8.6",
     "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
     "scale_reference": {
       "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -223,9 +223,12 @@
         "p1": true,
         "note": "浮遊球。A-3 単体クリスタル流用。分裂は orb_split_max で上限管理",
         "height_m": 0.21,
-        "scale_note": "CRYS_S 流用（新規ゼロ）",
+        "scale_note": "CRYS_S 流用（新規 geometry ゼロ）。専用 glb を作らない",
         "dims_status": "provisional",
-        "built": false
+        "built": true,
+        "max_extent_m": 0.3,
+        "glb": null,
+        "geometry_id": "CRYS_S"
       },
       {
         "key": "MON_CRYSTAL_SPIDER",
@@ -242,7 +245,8 @@
         "built": true,
         "tris": 998,
         "glb": "assets/monsters/MON_CRYSTAL_SPIDER.glb",
-        "role_in_roster": "基準形（残り5体はここから派生）"
+        "role_in_roster": "基準形（残り5体はここから派生）",
+        "max_extent_m": 0.877
       },
       {
         "key": "MON_CORE_MINION",
@@ -259,7 +263,8 @@
         "built": true,
         "tris": 726,
         "glb": "assets/monsters/MON_CORE_MINION.glb",
-        "role_in_roster": "基準形（残り5体はここから派生）"
+        "role_in_roster": "基準形（残り5体はここから派生）",
+        "max_extent_m": 0.9
       },
       {
         "key": "MON_BLINK_WASP",
@@ -271,9 +276,12 @@
         "p1": true,
         "note": "飛行型の基準",
         "height_m": 0.7,
-        "scale_note": "飛行型の基準（P2 実装時に確定）",
+        "scale_note": "飛行型の基準。SPIDER の胴+羽4枚。原点は底面 z=0",
         "dims_status": "provisional",
-        "built": false
+        "built": true,
+        "max_extent_m": 1.59,
+        "tris": 774,
+        "glb": "assets/monsters/MON_BLINK_WASP.glb"
       },
       {
         "key": "MON_DEFENSE_DRONE",
@@ -299,9 +307,12 @@
         "p1": true,
         "note": "中型の基準。弱点コア可視",
         "height_m": 1.6,
-        "scale_note": "中型の基準。標準最大。EXECRATOR 2.30 を超えない",
+        "scale_note": "中型の基準。MINION の中型化。弱点コアを相対的に大きく",
         "dims_status": "provisional",
-        "built": false
+        "built": true,
+        "max_extent_m": 1.6,
+        "tris": 1072,
+        "glb": "assets/monsters/MON_SHARD_GOLEM.glb"
       },
       {
         "key": "MON_SHIELD_CRAB",
@@ -313,9 +324,12 @@
         "p1": true,
         "note": "装甲/甲殻型の基準。正面耐性↑=AngleFactor の教材",
         "height_m": 1.15,
-        "scale_note": "装甲/甲殻型の基準。横に広い(幅1.60m)",
+        "scale_note": "装甲/甲殻型の基準。甲殻が正面を守り、コアは側面外側に露出",
         "dims_status": "provisional",
-        "built": false
+        "built": true,
+        "max_extent_m": 2.141,
+        "tris": 1234,
+        "glb": "assets/monsters/MON_SHIELD_CRAB.glb"
       },
       {
         "key": "MON_PLASMA_HOUND",
@@ -342,12 +356,13 @@
         "p1": true,
         "note": "ボス素体の基準。B-02/B-03 の派生元",
         "height_m": 3.6,
-        "scale_note": "ボス素体の基準。SENTINEL を超える=見上げる存在",
+        "scale_note": "ボス素体の基準。B-02/B-03 の派生元",
         "dims_status": "provisional",
         "built": true,
         "tris": 1626,
         "glb": "assets/monsters/MON_CRYSTAL_BEHEMOTH.glb",
-        "role_in_roster": "基準形（残り5体はここから派生）"
+        "role_in_roster": "基準形（残り5体はここから派生）",
+        "max_extent_m": 3.6
       },
       {
         "key": "MON_VOID_SENTINEL",
@@ -390,15 +405,18 @@
         "p1": true,
         "note": "最終ボス。マッチ内再湧きなし。終盤の焦点。Mythic 排出率最高",
         "height_m": 5.2,
-        "scale_note": "最終ボス。終盤の焦点",
+        "scale_note": "最終ボス。BEHEMOTH の別格化(腕4本)。SENTINEL を大きく超える",
         "dims_status": "provisional",
-        "built": false
+        "built": true,
+        "max_extent_m": 5.2,
+        "tris": 2220,
+        "glb": "assets/monsters/MON_APEX_OVERLORD.glb"
       }
     ],
     "_unique_blade_note": "ボスの固有名ブレードは geometry を新規作成しない。36形状 + Mythic ティント + 固有 effect_id + 固有 display_name で表現(07_Decisions_v06.md Q-E)。",
     "_builder": "tools/mon_monster.py ← **単一真実源**。.blend / .glb は生成物",
-    "_blend": "assets/monsters/MON_ref3.blend",
-    "_status": "v0.8.5: **基準形3体のみ完了**(SPIDER / MINION / BEHEMOTH)。assets/monsters/*.glb 3件・全13項目検証パス・Ric 承認ゲート待ち。残り5体は承認後にこの3体の派生で作る",
+    "_blend": "assets/monsters/MON_all.blend",
+    "_status": "✅ v0.8.6 P1 の8体すべて完了(2026-08-13)。assets/monsters/*.glb 7件(MON_ENERGY_ORB は CRYS_S 流用のため専用ファイル無し)。全13項目パス + R-3 サイズ序列検査パス",
     "_materials": [
       "METAL_BODY",
       "METAL_SUB",
@@ -422,7 +440,11 @@
       "exporter": "tools/export_monster.py",
       "validator": "tools/check_monster_glb.py (ファイル直読み・Blender不要・こちらが正)"
     },
-    "_check_note": "検査に**設計意図そのもの**を入れてある: has_weak_core(弱点コアが独立パーツ) / has_crystal_growth(CRYSTAL_NODE が全体の8%超) / core_not_dominant(誤配検知) / size_band(標準は機体〜EXECRATOR、ボスは WARDEN 超)"
+    "_check_note": "検査に**設計意図そのもの**を入れてある: has_weak_core(弱点コアが独立パーツ) / has_crystal_growth(CRYSTAL_NODE が全体の8%超) / core_not_dominant(誤配検知) / size_band(標準は機体〜EXECRATOR、ボスは WARDEN 超)",
+    "_r3_size_order": "**サイズ序列 = ポイント序列**を機械検査している(check_monster_glb.py の monotonic)。⚠ 指標は**高さではなく最大差し渡し**。高さで測ると WASP(20P)<MINION(15P)、CRAB(35P)<GOLEM(30P) と逆転して見えるが、画面上の存在感は最大差し渡しで決まる(飛行型は翼で、甲殻型は横に広い)。最大差し渡しでは 0.300→5.200m まで完全に単調",
+    "_wasp_origin_note": "飛行型 MON_BLINK_WASP も**原点は底面 z=0**(他アセットと同じ)。浮遊高さはメッシュに焼かず UE の spawn パラメータで持つ。焼くと配置規約が飛行型だけ例外になる(CLAUDE.md §5)",
+    "_crab_r3_note": "MON_SHIELD_CRAB の甲殻は正面から弱点コアを守るが、**コアは甲殻の横幅より外に張り出しており 正面からも見える**。R-3 は『情報の可視性』であって『到達可能性』ではないので両立する。『正面はダメ、回り込め』がシルエットで読める = AngleFactor の教材(docs/05 A-6.5)",
+    "_orb_share_note": "MON_ENERGY_ORB / ITEM_ENERGY_CRYSTAL / CRYS_S の**3者が同一 geometry**になる。敵だけ挙動が違うので、UE で**敵性を示す色相+明滅**を必ず付けること。形が同じまま挙動だけ違うのは可視化(R-3)の観点で最も危険なパターン"
   },
   "sentinels": {
     "_naming": "SEN_{NAME}",
@@ -488,7 +510,7 @@
         "effect": "instant_points",
         "value": 5,
         "geometry": "CRYS_S 流用（新規作成なし）",
-        "visual_separation": "**UE 側でティント/VFX を変えて CRYS_S と区別する**(Ric判断 v0.8.4)。拾得アイテムとフィールドノードは『触れて得る』点で視覚言語を共通にしてよいが、完全同一だと『今拾えるのか』が読めないため、**発光の強さか色相で差をつける**。Blender では何もしない(geometry は CRYS_S のまま)。実装は UE 着手時"
+        "visual_separation": "**UE 側でティント/VFX を変えて区別する**(Ric判断 v0.8.4 / v0.8.6 で ORB を追加)。CRYS_S / ITEM_ENERGY_CRYSTAL / MON_ENERGY_ORB の**3者が同一 geometry**。拾得ノードとアイテムは穏やかな発光、**敵 ORB は敵性を示す色相+明滅**。形が同じまま挙動だけ違うのは可視化(R-3)の観点で最も危険なパターンなので必須。Blender では何もしない"
       },
       {
         "key": "ITEM_SPEED_ORB",

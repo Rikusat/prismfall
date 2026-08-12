@@ -22,12 +22,18 @@ INDIR = os.path.join(REPO, "assets", "monsters")
 MATERIALS = ["METAL_BODY", "METAL_SUB", "GLOW_CORE", "GLOW_LINE", "CRYSTAL_NODE"]
 M_CORE, M_CRYS = 2, 4
 
-# key: (目標全高[m], tris 予算, 種別)
+# key: (目標全高[m], tris 予算, 種別, ポイント値)
+# MON_ENERGY_ORB は CRYS_S 流用のため専用 glb を持たない（DT_Monsters.geometry_id = CRYS_S）
 SPEC = {
-    "MON_CRYSTAL_SPIDER":   (0.55, 2000, "小型"),
-    "MON_CORE_MINION":      (0.90, 2000, "小型"),
-    "MON_CRYSTAL_BEHEMOTH": (3.60, 15000, "ボス"),
+    "MON_CRYSTAL_SPIDER":   (0.55, 2000, "小型", 10),
+    "MON_CORE_MINION":      (0.90, 2000, "小型", 15),
+    "MON_BLINK_WASP":       (0.70, 2000, "小型", 20),
+    "MON_SHARD_GOLEM":      (1.60, 5000, "中型", 30),
+    "MON_SHIELD_CRAB":      (1.15, 5000, "中型", 35),
+    "MON_CRYSTAL_BEHEMOTH": (3.60, 15000, "ボス", 500),
+    "MON_APEX_OVERLORD":    (5.20, 15000, "ボス", 2000),
 }
+ORB = ("MON_ENERGY_ORB", 5, 0.30)   # CRYS_S 流用（設置面 0.30 m）
 # 参考: 機体 0.35 m / SEN_EXECRATOR 2.30 m / SEN_CRUSHER_WARDEN 2.80 m
 MACHINE_H, EXECRATOR_H, WARDEN_H = 0.35, 2.30, 2.80
 
@@ -42,7 +48,8 @@ def read_glb_json(path):
 
 
 rows, failures = [], []
-for key, (height, budget, kind) in SPEC.items():
+extents = [ORB]
+for key, (height, budget, kind, points) in SPEC.items():
     path = os.path.join(INDIR, key + ".glb")
     if not os.path.exists(path):
         failures.append((key, "file missing"))
@@ -87,6 +94,7 @@ for key, (height, budget, kind) in SPEC.items():
     bad = [k for k, v in checks.items() if not v]
     if bad:
         failures.append((key, bad))
+    extents.append((key, points, max(size)))
     rows.append((key, kind, tall, size, tris, [per.get(i, 0) for i in range(5)],
                  os.path.getsize(path), "OK" if not bad else ",".join(bad)))
 
@@ -98,6 +106,20 @@ for k, kind, tall, s, t, per, b, res in rows:
     print("%-22s %-5s %7.3f (%5.2f,%5.2f,%5.2f) %6d %-26s %8d  %s"
           % (k, kind, tall, s[0], s[1], s[2], t, str(per), b, res))
 print("\n  ※ tris/material の順は %s" % MATERIALS)
+
+# --- ★ R-3 の全体検査: サイズ序列とポイント序列が一致するか
+#   比較は **高さではなく最大差し渡し**。飛行型は翼で、甲殻型は横に広いので、
+#   高さだけで測ると WASP(20P)<MINION(15P)、CRAB(35P)<GOLEM(30P) と逆転して見える。
+#   画面上の「存在感」は最大差し渡しで決まるため、そちらが正しい指標。
+extents.sort(key=lambda t: t[1])
+mono = all(extents[i][2] <= extents[i + 1][2] + 1e-6 for i in range(len(extents) - 1))
+print("\n=== R-3 サイズ序列 = ポイント序列（指標: 最大差し渡し） ===")
+print("%-24s %6s %14s" % ("monster", "P", "最大差し渡し"))
+for k, p, e in extents:
+    print("%-24s %6d %12.3f m%s" % (k, p, e, "   ← CRYS_S 流用" if k == ORB[0] else ""))
+print("monotonic: %s" % mono)
+
 print("\ntotal bytes : %d" % sum(r[6] for r in rows))
-print("\nALL OK" if not failures else "\nFAILED: %s" % failures)
-sys.exit(1 if failures else 0)
+print("\nALL OK" if not failures and mono else "\nFAILED: %s%s"
+      % (failures, "" if mono else " + size order not monotonic"))
+sys.exit(1 if (failures or not mono) else 0)
