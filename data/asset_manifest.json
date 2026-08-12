@@ -554,14 +554,14 @@
         "name": "SPINNER",
         "class": "ASSAULT",
         "slot_base": 3,
-        "silhouette": "円盤ギア+左右対称ブレード。バランス万能",
+        "silhouette": "3回対称。円盤ギア+三角フレーム。バランス万能の基準形",
         "modelsheet": "concept/modelsheet/GM_SPINNER_modelsheet.png",
         "dims_m": {
           "overall_width": 1.35,
           "height": 0.35,
-          "socket_radius": 0.38,
-          "r_tip": 0.78,
-          "sweep_diameter": 1.56
+          "socket_radius": 0.3794,
+          "r_tip": 0.7794,
+          "sweep_diameter": 1.5588
         },
         "material_slots": [
           "METAL_BODY",
@@ -570,21 +570,26 @@
           "GLOW_LINE",
           "BLADE_CRYSTAL"
         ],
-        "note": "v0.8.1 再計算。socket_radius = 全幅/√3 − L3(0.40)。実測基準体。",
-        "dims_status": "measured",
-        "builder": "tools/gm_machine.py  ← **単一真実源**。.blend / .glb は生成物",
+        "note": "実測基準体。モデルシート準拠。",
+        "dims_status": "confirmed",
+        "builder": "tools/gm_machine.py (SPEC['GM_SPINNER']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する",
         "glb": "assets/machines/GM_SPINNER.glb",
         "blend": "assets/machines/GM_SPINNER.blend",
         "status": "v0.8.2 構築済み(三角フレーム追加)・全幅1.3510m(SPEC 1.35と+1mm)・軸整合もglTF内で検証済み・2,236tris(上限8000/目標4000-5000内)・**Ric承認ゲート待ち**",
         "tris": 2236,
-        "sockets": "SOCKET_BLADE_01..03 を glTF の空ノードとして同梱。r=0.38 / 0,120,240度 / +Y が外向き"
+        "sockets": "SOCKET_BLADE_01..03 を glTF の空ノードとして同梱。r=0.38 / 0,120,240度 / +Y が外向き",
+        "outline": {
+          "lobes": 3,
+          "sharpness": 1.0,
+          "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
+        }
       },
       {
         "key": "GM_TRIEDGE",
         "name": "TRI-EDGE",
         "class": "ASSASSIN",
         "slot_base": 3,
-        "silhouette": "三角トライギア(concept②)。高機動・鋭利",
+        "silhouette": "3回対称・尖鋭(sharp 2.6)。最小・薄い。当たり判定が小さい",
         "dims_m": {
           "overall_width": 1.15,
           "height": 0.3,
@@ -600,20 +605,28 @@
           "GLOW_LINE",
           "BLADE_CRYSTAL"
         ],
-        "note": "v0.8.1 再計算。socket_radius = 全幅/√3 − L3(0.40)。暫定。モデルシート受領時に実測で上書きすること。"
+        "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
+        "outline": {
+          "lobes": 3,
+          "sharpness": 2.6,
+          "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
+        },
+        "tris": 2236,
+        "glb": "assets/machines/GM_TRIEDGE.glb",
+        "builder": "tools/gm_machine.py (SPEC['GM_TRIEDGE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
       },
       {
         "key": "GM_RINGBLADE",
         "name": "RING BLADE",
         "class": "DEFENDER",
         "slot_base": 3,
-        "silhouette": "リング型・厚い外周。防御特化",
+        "silhouette": "真円(lobes=0)の連続リング。二重リングで厚い外周",
         "dims_m": {
           "overall_width": 1.55,
           "height": 0.4,
-          "socket_radius": 0.495,
-          "r_tip": 0.895,
-          "sweep_diameter": 1.79
+          "socket_radius": 0.4949,
+          "r_tip": 0.8949,
+          "sweep_diameter": 1.7898
         },
         "dims_status": "provisional",
         "material_slots": [
@@ -623,20 +636,28 @@
           "GLOW_LINE",
           "BLADE_CRYSTAL"
         ],
-        "note": "v0.8.1 再計算。socket_radius = 全幅/√3 − L3(0.40)。暫定。モデルシート受領時に実測で上書きすること。"
+        "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
+        "outline": {
+          "lobes": 0,
+          "sharpness": 1.0,
+          "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
+        },
+        "tris": 2740,
+        "glb": "assets/machines/GM_RINGBLADE.glb",
+        "builder": "tools/gm_machine.py (SPEC['GM_RINGBLADE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
       },
       {
         "key": "GM_XGEAR",
         "name": "X-GEAR",
         "class": "ALL_ROUNDER",
         "slot_base": 3,
-        "silhouette": "X字4方向。攻守バランス",
+        "silhouette": "4回対称のX字。**ソケット3枠と対称数が一致しないためボスで支持**",
         "dims_m": {
           "overall_width": 1.35,
           "height": 0.35,
-          "socket_radius": 0.38,
-          "r_tip": 0.78,
-          "sweep_diameter": 1.56
+          "socket_radius": 0.3794,
+          "r_tip": 0.7794,
+          "sweep_diameter": 1.5588
         },
         "dims_status": "provisional",
         "material_slots": [
@@ -646,20 +667,28 @@
           "GLOW_LINE",
           "BLADE_CRYSTAL"
         ],
-        "note": "v0.8.1 再計算。socket_radius = 全幅/√3 − L3(0.40)。暫定。モデルシート受領時に実測で上書きすること。"
+        "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
+        "outline": {
+          "lobes": 4,
+          "sharpness": 1.6,
+          "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
+        },
+        "tris": 2712,
+        "glb": "assets/machines/GM_XGEAR.glb",
+        "builder": "tools/gm_machine.py (SPEC['GM_XGEAR']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
       },
       {
         "key": "GM_STARBLADE",
         "name": "STAR BLADE",
         "class": "ARTILLERY",
         "slot_base": 3,
-        "silhouette": "星型多点。広範囲・ビーム主体",
+        "silhouette": "6回対称の星型。6は3の倍数なのでソケットは全て頂点に乗る",
         "dims_m": {
           "overall_width": 1.45,
           "height": 0.32,
-          "socket_radius": 0.437,
-          "r_tip": 0.837,
-          "sweep_diameter": 1.674
+          "socket_radius": 0.4372,
+          "r_tip": 0.8372,
+          "sweep_diameter": 1.6744
         },
         "dims_status": "provisional",
         "material_slots": [
@@ -669,20 +698,28 @@
           "GLOW_LINE",
           "BLADE_CRYSTAL"
         ],
-        "note": "v0.8.1 再計算。socket_radius = 全幅/√3 − L3(0.40)。暫定。モデルシート受領時に実測で上書きすること。"
+        "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
+        "outline": {
+          "lobes": 6,
+          "sharpness": 1.9,
+          "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
+        },
+        "tris": 2812,
+        "glb": "assets/machines/GM_STARBLADE.glb",
+        "builder": "tools/gm_machine.py (SPEC['GM_STARBLADE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
       },
       {
         "key": "GM_COREDRILL",
         "name": "CORE DRILL",
         "class": "DESTROYER",
         "slot_base": 3,
-        "silhouette": "中央ドリル突起+重厚。金/オレンジ。重量級",
+        "silhouette": "3回対称・鈍重(sharp 0.55)+中央ドリル突起。最大・最重量",
         "dims_m": {
           "overall_width": 1.6,
           "height": 0.45,
-          "socket_radius": 0.524,
-          "r_tip": 0.924,
-          "sweep_diameter": 1.848
+          "socket_radius": 0.5238,
+          "r_tip": 0.9238,
+          "sweep_diameter": 1.8476
         },
         "dims_status": "provisional",
         "material_slots": [
@@ -692,7 +729,15 @@
           "GLOW_LINE",
           "BLADE_CRYSTAL"
         ],
-        "note": "v0.8.1 再計算。socket_radius = 全幅/√3 − L3(0.40)。暫定。モデルシート受領時に実測で上書きすること。"
+        "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
+        "outline": {
+          "lobes": 3,
+          "sharpness": 0.55,
+          "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
+        },
+        "tris": 2480,
+        "glb": "assets/machines/GM_COREDRILL.glb",
+        "builder": "tools/gm_machine.py (SPEC['GM_COREDRILL']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
       }
     ],
     "_socket_rule": "外周に等角配置(3ソケット・120°・半径0.375m)、原点基準。UE Socket として使用。",
@@ -700,6 +745,10 @@
     "_material_slot_note": "全機体で5スロット共通(METAL_BODY/METAL_SUB/GLOW_CORE/GLOW_LINE/BLADE_CRYSTAL)。Blenderはスロット名だけ切る。中身はUEマスターマテリアル(docs/00 §5b-1.7)。",
     "_hub_note": "中央ハブは build_hub() として共通モジュール化済み(tools/gm_machine.py)。残り5機体は RIMS に外周輪郭の関数を足すだけで派生できる。",
     "_axis_note": "機体とブレードは同じY-up変換を通るため相対姿勢は保たれる(tools/check_machine_glb.py で検証済み)。残る未知はUE内でのワールド全体の向きのみ → docs/04 P0 で実測。",
-    "_silhouette_note": "三角シルエットは lobed_prism() で外周輪郭そのものを r(θ)=r_mid+amp*cos(3θ) にして作る。ソケット同士を直線で結ぶと辺の中点半径が r_vertex/2 になりハブに埋まる。またフレームは歯車より低いZに置くこと(上から歯車を隠さないため)。docs/05 A-2.1"
+    "_silhouette_note": "三角シルエットは lobed_prism() で外周輪郭そのものを r(θ)=r_mid+amp*cos(3θ) にして作る。ソケット同士を直線で結ぶと辺の中点半径が r_vertex/2 になりハブに埋まる。またフレームは歯車より低いZに置くこと(上から歯車を隠さないため)。docs/05 A-2.1",
+    "_status": "✅ v0.8.2 6機体すべて構築・書き出し済み(assets/machines/*.glb)。全6件が検証パス(幅/高さ/ソケット/軸/extras)。GM_SPINNER のみ Ric 承認済み",
+    "_outline_note": "外周輪郭は lobed_prism() の一般形1本で全機体を書く。lobes=0:真円 / 3:三角 / 4:X字 / 6:星型。sharpness>1で尖鋭、<1で鈍重。**対称数を変えるだけで機体差が出る**",
+    "_socket_symmetry_note": "ソケットは全機3枠120°等角で不変。輪郭の対称数とは独立。lobes%%3!=0 かつ lobes!=0 の機体(GM_XGEARのみ)はソケットが輪郭の谷に落ちるため build_mount(boss=True)で支持する。装着面 r=socket_radius は全枠で不変なので寸法・当たり判定には影響しない",
+    "_provisional_note": "dims_status=provisional の5機体はモデルシート未受領。glTF extras にも dims_status/source を書き出しているので、ファイル単体で流通しても確定値と誤読されない"
   }
 }
