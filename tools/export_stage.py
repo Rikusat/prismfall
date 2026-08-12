@@ -57,12 +57,49 @@ for key in KEYS:
     obj.location = keep
     out.append({"key": key, "bytes": os.path.getsize(path)})
 
+# --- ステップ2: 組み立て済みステージ ---------------------------------------- #
+# コレクション PF_<STAGE_KEY> の中身をまとめて1ファイルに書き出す。
+# インスタンスはメッシュを共有しているので、glTF 側でも1メッシュを多数ノードが
+# 参照する形になり、ファイルは配置数ほどには太らない。
+STAGES = ["STAGE_CRYSTAL_FACTORY", "STAGE_SHATTERED_PLAINS"]
+stage_out = []
+
+for key in STAGES:
+    coll = bpy.data.collections.get("PF_" + key)
+    if coll is None or not coll.objects:
+        stage_out.append({"key": key, "error": "collection missing - run tools/stage_build.py first"})
+        continue
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    objs = [o for o in coll.objects if o.type == "MESH"]
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+
+    path = os.path.join(OUTDIR, key + ".glb")
+    bpy.ops.export_scene.gltf(
+        filepath=path,
+        export_format="GLB",
+        use_selection=True,
+        export_apply=True,
+        export_materials="EXPORT",
+        export_extras=True,
+        export_yup=True,
+        export_cameras=False,
+        export_lights=False,
+        export_animations=False,
+    )
+    for o in objs:
+        o.select_set(False)
+    stage_out.append({"key": key, "nodes": len(objs), "bytes": os.path.getsize(path)})
+
 bpy.ops.wm.save_as_mainfile(filepath=BLEND, copy=True)
 
 result = {
     "outdir": OUTDIR,
-    "exported": out,
+    "modules": out,
+    "stages": stage_out,
     "blend": BLEND,
     "blend_bytes": os.path.getsize(BLEND) if os.path.exists(BLEND) else 0,
-    "total_bytes": sum(o.get("bytes", 0) for o in out),
+    "total_bytes": sum(o.get("bytes", 0) for o in out + stage_out),
 }

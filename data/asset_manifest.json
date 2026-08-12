@@ -2,7 +2,7 @@
   "_meta": {
     "project": "PRISMFALL",
     "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-    "version": "0.8.9",
+    "version": "0.9.0",
     "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
     "scale_reference": {
       "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -603,7 +603,43 @@
     "_builder": "tools/stage_kit.py (単一真実源) -> tools/export_stage.py -> tools/check_stage_glb.py",
     "_blend": "assets/stages/STAGE_KIT.blend",
     "_review": "assets/stages/MOD_review.png",
-    "_status": "A-7 ステップ1 完了(v0.8.9): 共通モジュール5種。ステップ2(2ステージ組み立て)は Ric 承認後。",
+    "_status": "A-7 完了(v0.9.0): ステップ1=共通モジュール5種(Ric承認済) + ステップ2=組み立て済み2ステージ。",
+    "_assembled_builder": "tools/stage_build.py -> tools/export_stage.py -> tools/check_stage_assembled.py / レビュー tools/render_stage_layout.py",
+    "_assembled_seed": 20260813,
+    "_assembled_note": "組み立ては配置のみ。新規 geometry なし。全インスタンスが既存 .glb のメッシュを共有する。",
+    "assembled": [
+      {
+        "key": "STAGE_CRYSTAL_FACTORY",
+        "file": "assets/stages/STAGE_CRYSTAL_FACTORY.glb",
+        "nodes": 847,
+        "tiles": 709,
+        "tris": 87844,
+        "budget": 150000,
+        "arena_radius_m": 30.0,
+        "flat": true,
+        "narrowest_corridor_m": 2.4954,
+        "max_adjacent_step_m": 0.0,
+        "layers": "CORE r<10 開けた円形広場(遮蔽0) / MID 10-21 柱11+配管8で射線を切る / OUTER 21-30 遮蔽42",
+        "warps": "bi x3 / one x2(入口=外周・出口=中核) / rand x2。全ゲート足元が同一 z"
+      },
+      {
+        "key": "STAGE_SHATTERED_PLAINS",
+        "file": "assets/stages/STAGE_SHATTERED_PLAINS.glb",
+        "nodes": 1102,
+        "tiles": 1003,
+        "tris": 125514,
+        "budget": 150000,
+        "arena_radius_m": 54.0,
+        "flat": false,
+        "narrowest_corridor_m": 2.454,
+        "max_adjacent_step_m": 0.125,
+        "elevation_span_m": 2.0,
+        "tiers": "低地 z=0.0 (r<10・中核) / 中段 z=1.0 (r 26-32) / 高台 z=2.0 (r 48-54)",
+        "ramps": "遷移帯1に3本・遷移帯2に2本。幅8.0m固定。1タイルあたり 0.125m 上げる(<hover 0.15)。ランプ以外の遷移帯は床を張らない=谷",
+        "layers": "CORE=低地(遮蔽0) / MID=中段 CRYS_L x23 が landmark 兼遮蔽 / OUTER=高台 遮蔽40",
+        "warps": "bi x2(中段の平坦部) / one x2(入口=高台・出口=低地) / rand x1。全ゲート足元が同一 z"
+      }
+    ],
     "_dims_status": "provisional",
     "_dims_source": "ステージのモデルシートは存在しない。確定済みアセットの実測値から導出(docs/05 A-7.1)。モデルシート受領時は実測で上書きする。",
     "_origin_rule": "MOD_floor_tile のみ**上面 z=0**(歩行面が世界の基準)。他4種は**底面 z=0**(床の上に立つ)。一律ではないので検査も分ける。",
