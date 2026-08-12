@@ -2,7 +2,7 @@
   "_meta": {
     "project": "PRISMFALL",
     "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-    "version": "0.8.1",
+    "version": "0.8.2",
     "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
     "scale_reference": {
       "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -21,7 +21,20 @@
     "notes": "rarity/tint/effect/+N/material はここに書かない(UEのDT側)。ここは純粋にgeometry。rarityは5段(Common/Rare/Epic/Legendary/Mythic)。ブレードスロットは全機体3枠+Tierボーナス0〜2=最大5。",
     "output_root": "assets/{種別}/  (v0.6確定: blades/machines/crystals/monsters/stages/warp/fracture/gn_trees。v0.8追加: sentinels)",
     "p1_scope": "P1で作るのは: blades36(✅完了) / machines6 / crystals3 / monsters8(12種中) / warp3 / fracture4 / stages 01と02のみ / hazards 2(SPIKE,LASER_GRID)。items は新規作成なし(A-3流用+UE VFX)。**sentinels は P1 対象外**(v0.8/docs/05 A-9)。",
-    "canon_scope": "アート正典は「視覚・ロースター」に限定。システム/経済は docs が優先(R-2/R-6)。docs/07_Decisions_v06.md 参照。"
+    "canon_scope": "アート正典は「視覚・ロースター」に限定。システム/経済は docs が優先(R-2/R-6)。docs/07_Decisions_v06.md 参照。",
+    "poly_budget": {
+      "_note": "v0.8.2 制定。同時接続を30-40人に改定したことによる再配分(docs/04 §3)。素体(Blender出力時点)のtris上限。**上限であって目標ではない**。原則は不変=素体は軽く密度はUEのNanite/マテリアルで作る。詳細 docs/05 §8",
+      "machine_GM": 8000,
+      "blade_BLADE": "78-158 (現行のまま据え置き)",
+      "sentinel_SEN": 12000,
+      "monster_small": 2000,
+      "monster_mid": 5000,
+      "monster_boss": 15000,
+      "crystal_CRYS": 1500,
+      "stage_module": "別途(機体予算とは分離)",
+      "_blade_freeze_reason": "最大3枚×全機体で常時視界に入り、破砕時に大量の破片パーティクルへ変わる(R-7)。1枚あたりのtrisが破片生成コストに直結するため同時数が減っても増やさない。密度は形状ではなくマテリアルとエッジ発光で出す。"
+    },
+    "shard_players": "30-40人(v0.8.2 設計目標 / docs/04 §3)。**アートの 99 PLAYERS 表記は変更しない**(R-8: アートは視覚正典、実人数は運用パラメータ)。99 は将来の目標値。"
   },
   "blades": {
     "_gn_tree": "GN_Blade_Parametric",
@@ -562,8 +575,8 @@
         "builder": "tools/gm_machine.py  ← **単一真実源**。.blend / .glb は生成物",
         "glb": "assets/machines/GM_SPINNER.glb",
         "blend": "assets/machines/GM_SPINNER.blend",
-        "status": "v0.8.1 構築済み・装着実測で全幅1.3510m(SPEC 1.35と+1mm)・軸整合もglTF内で検証済み・**Ric承認ゲート待ち**",
-        "tris": 1596,
+        "status": "v0.8.2 構築済み(三角フレーム追加)・全幅1.3510m(SPEC 1.35と+1mm)・軸整合もglTF内で検証済み・2,236tris(上限8000/目標4000-5000内)・**Ric承認ゲート待ち**",
+        "tris": 2236,
         "sockets": "SOCKET_BLADE_01..03 を glTF の空ノードとして同梱。r=0.38 / 0,120,240度 / +Y が外向き"
       },
       {
@@ -686,6 +699,7 @@
     "_dims_note": "v0.8.1: socket_radius = 全幅(先端間)/√3 − L3(0.40)。**旧式 直径/2 − L3 は 2R と √3R の取り違えによる誤りで廃止**(docs/00 §5b-1.2d)。当たり判定はスイープ円(2·R_tip)を使い、全幅(√3·R_tip)ではない。実測確定は GM_SPINNER のみ。P1 で作るのは GM_SPINNER 1機のみ。",
     "_material_slot_note": "全機体で5スロット共通(METAL_BODY/METAL_SUB/GLOW_CORE/GLOW_LINE/BLADE_CRYSTAL)。Blenderはスロット名だけ切る。中身はUEマスターマテリアル(docs/00 §5b-1.7)。",
     "_hub_note": "中央ハブは build_hub() として共通モジュール化済み(tools/gm_machine.py)。残り5機体は RIMS に外周輪郭の関数を足すだけで派生できる。",
-    "_axis_note": "機体とブレードは同じY-up変換を通るため相対姿勢は保たれる(tools/check_machine_glb.py で検証済み)。残る未知はUE内でのワールド全体の向きのみ → docs/04 P0 で実測。"
+    "_axis_note": "機体とブレードは同じY-up変換を通るため相対姿勢は保たれる(tools/check_machine_glb.py で検証済み)。残る未知はUE内でのワールド全体の向きのみ → docs/04 P0 で実測。",
+    "_silhouette_note": "三角シルエットは lobed_prism() で外周輪郭そのものを r(θ)=r_mid+amp*cos(3θ) にして作る。ソケット同士を直線で結ぶと辺の中点半径が r_vertex/2 になりハブに埋まる。またフレームは歯車より低いZに置くこと(上から歯車を隠さないため)。docs/05 A-2.1"
   }
 }
