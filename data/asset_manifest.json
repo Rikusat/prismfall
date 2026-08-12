@@ -24,14 +24,18 @@
     "_gn_tree": "GN_Blade_Parametric",
     "_gn_builder": "tools/gn_blade.py  ← **単一真実源**。.blend は生成物。ツリー変更はビルダー側で行い再実行して焼き直す(バイナリはdiff不可)",
     "_gn_blend": "assets/gn_trees/GN_Blade_Parametric.blend",
-    "_gn_status": "v0.7.1 構築済み・全36形状の寸法検証パス(失敗0)・**Ric承認ゲート待ち**。承認後に36形状をglTFバッチ書き出し",
+    "_gn_status": "v0.7.1b 肩パラメータ追加済み・全36形状の寸法検証パス(失敗0)・肩スイープでのbbox不変も12/12パス・**Ric承認ゲート待ち**。承認後に36形状をglTFバッチ書き出し",
     "_gn_inputs": {
       "Length": "L1-L4 [m]",
       "Thickness": "T1-T3 [m]",
       "Facets": "F1-F3 [count]",
+      "Shoulder Pos": "0.35 (0=肩なし。Segments刻み=0.1にスナップされ実効0.4)",
+      "Shoulder Width": "1.0 (肩での幅倍率・下限1.0)",
       "Taper Exp": "0.75 (36形状で共通)",
-      "Segments": "8 (36形状で共通)"
+      "Segments": "10 (36形状で共通)"
     },
+    "_gn_invariants": "bbox = (W_root, L, T) 厳密一致 / 原点=根元y=0 / +Y外向き / マテリアルスロットは BLADE_CRYSTAL 1枠のみ / 36形状の枠組み不変。ビルダー実行時に自動検査される",
+    "_drop_form_note": "モデルシートのブレードは両端が尖った菱形=ドロップ品の姿。GN が作るのは装着形態(根元は平キャップ=ソケット接続面)。落ちているブレードの見た目は UE 側でミラーインスタンスを足して菱形にする想定(新規geometry不要)。要Ric判断・P2以降(docs/05 A-1.2)",
     "_units_note": "v0.7.1: L/T は**実メートル**。旧値(L=60/90/120/160, T=0.2/0.4/0.6)は単位未定義のため全廃。混在禁止。",
     "_params": {
       "L": {
