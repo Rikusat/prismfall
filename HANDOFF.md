@@ -76,7 +76,21 @@
   プロトコルも非互換。MCP 登録は削除済み。`scripts\addons\blender-mcp-main\` は**無効のまま残置**（巻き戻し用）。
 - 🔴 **Blender 側スクリプトは `result` に JSON 化可能な dict を代入すること**（公式拡張の仕様。しないと戻り値が空）。
 - 📌 公式ブリッジ MCP サーバへの一本化は **P1 完了後の整備タスク**（`KICKOFF.md` 【7】）。それまでは `tools/bmcp.py` 経由。
-- ✅ uvx は PATH 解決済み。**日本語ユーザ名パス問題は発生しない**（実証済み）。
+- ✅ **日本語ユーザ名パス問題は発生しない**（実証済み）。
+- ⚠️ **`uv` は Claude Code のツールシェルの PATH に載っていない**（2026-08-13 実測）。対話シェルでは通るが、
+  Bash/PowerShell ツールから呼ぶときは**絶対パスを使う**:
+  ```powershell
+  & "$env:USERPROFILE\.local\bin\uv.exe" run --no-project python tools/bmcp.py <script.py>
+  ```
+- ⚠️ **`blender-mcp.exe` が2プロセス常駐している**（`AppData\Roaming\Claude\Claude Extensions\ant.dir.gh.blender.blender-mcp\`）。
+  これは **Claude Desktop の拡張**が起動している禁止版（ahujasid）。
+  2026-08-13 時点では **ポート 9876 は blender.exe（公式拡張）が保持しており実害なし**だが、
+  **Blender を再起動するとこちらが先に 9876 を掴む可能性がある**（潜在的な競合）。
+  `tools/bmcp.py` が想定外の応答を返したら**まずポート所有者を疑う**:
+  ```powershell
+  Get-NetTCPConnection -LocalPort 9876 -State Listen | ForEach-Object { (Get-Process -Id $_.OwningProcess).Name }
+  # 期待値: blender  （blender-mcp なら競合＝Claude Desktop 拡張を止める）
+  ```
 
 ### コマンド（テスト・検証の実行手順）
 
