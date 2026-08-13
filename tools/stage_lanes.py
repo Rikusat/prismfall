@@ -16,9 +16,14 @@ PRISMFALL A-7 ステップ2 — レーングラフ（HANDOFF §6.1）
   t=0→1 で 31° ねじれるので**接線方向が連続的に変わり、レーンに沿った長い直線が取れない**。
   符号を交互にすることで**レーン間の隙間も直線化しない**。
 
-■ 連絡レーン（リング方向）— 🔴 途切れさせる
-  全周がつながる環状レーンを作らない（環状レーンが 90 m 直線の主因だった）。
-  各リング半径で円弧セグメントを 3 本だけ・各 60° 幅・120° 間隔。隣のリングとは 60° ずらす。
+■ 連絡レーン（リング方向）— 🔴 途切れさせる / v0.9.3 で方位の決め方を改訂
+  全周がつながる環状レーンを作らない（環状レーンが 90 m 直線の主因だった）ので、
+  弧は 6 本だけ置く。
+  🔴 **端点を固定角度で書かない。螺旋がそのリングを横切る方位から算出する。**
+     旧仕様（r=29 に [0-60][120-180][240-300] 等の固定角）では、螺旋の交差方位
+     （SWIRL から一意に決まる）と噛み合わず、6本中2本がどの螺旋にも触れない
+     **孤立した島**になった。実測: レーンが**島5つ**に割れ、**258 m² が到達不能**。
+     → 弧は「隣接する2本の螺旋を結ぶ」形で定義し、全弧が必ず橋渡しになるようにした。
 
 ■ 距離判定について（§6.2「解析的に計算する」）
   レーンをラスタ化して数えるのではなく、**点と線分の最短距離を厳密に**計算する。
@@ -39,11 +44,21 @@ LANE_W = 2.40          # レーン幅。SWEEP_WORST 2.1476 に 11.7% の余裕
 MARGIN = 0.35          # レーン側の安全余裕。判定グリッド対角 0.354 以上を取る
 GRID = 0.25            # 占有グリッド。0.5 では粗すぎて実効幅が 2.40 を割る（Ric 指摘）
 
-# 連絡レーン: (半径, [(開始角°, 終了角°), ...])
-#   MID と OUTER で 60° ずらす＝周方向にも放射方向にも通しの直線を作らない
-ARC_RINGS = [
-    (29.0, [(0, 60), (120, 180), (240, 300)]),      # MID 連絡
-    (46.0, [(60, 120), (180, 240), (300, 360)]),    # OUTER 連絡（ずらす）
+# 連絡レーン（v0.9.3 改訂 / Ric 承認 2026-08-13）
+#   🔴 旧仕様は「固定角度で置く」だった（r=29 に [0-60][120-180][240-300] 等）。
+#      しかし螺旋がそのリングを横切る方位は SWIRL から一意に決まるため**噛み合わず**、
+#      6本中2本がどの螺旋にも触れない**孤立した島**になった（実測: 島5つ / 到達不能 258 m²）。
+#      → 弧は固定角度をやめ、**螺旋の交差点どうしを結ぶ**ように定義し直す。
+#   ARC_LINKS = (半径, 始点となる主レーン, 終点となる主レーン)
+#      端点の方位は `spiral_theta_at()` で**算出**する。角度をハードコードしない＝
+#      SWIRL や半径を変えても弧が自動で追随する（噛み合わせが壊れない）。
+ARC_LINKS = [
+    (29.0, 0, 1),   # 隣接どうしを結ぶ
+    (29.0, 2, 3),
+    (46.0, 0, 1),
+    (46.0, 2, 3),
+    (29.0, 1, 2),   # 横移動を成立させる橋渡し（残りの隙間を埋める）
+    (46.0, 3, 0),   # 0° をまたぐ
 ]
 
 SAGITTA_MAX = 0.004    # 折れ線近似の許容ふくらみ(m)。GRID/MARGIN に対し桁違いに小さくする
@@ -75,13 +90,28 @@ def spiral_points(index, n=None):
     return pts
 
 
-def arc_points(radius, a0_deg, a1_deg, n=None):
-    """連絡レーン（円弧セグメント）の中心線。"""
-    a0, a1 = math.radians(a0_deg), math.radians(a1_deg)
+def spiral_theta_at(index, radius):
+    """主レーン index が半径 radius を横切る方位[rad]。**弧の端点はここから算出する。**
+
+    r(t) = R_CORE + (R_OUTER - R_CORE)*t を t について解いて th(t) に入れるだけ。
+    角度を書き下さないので、SWIRL や半径を変えても弧が自動で追随する。
+    """
+    t = (radius - R_CORE) / (R_OUTER - R_CORE)
+    t = 0.0 if t < 0.0 else (1.0 if t > 1.0 else t)
+    sign = 1.0 if index % 2 == 0 else -1.0
+    return index * (2.0 * math.pi / N_SPIRAL) + sign * SWIRL * t
+
+
+def arc_points(radius, a0, a1, n=None):
+    """連絡レーン（円弧セグメント）の中心線。a0/a1 は rad。
+
+    a0 → a1 は**前方向（反時計回り）**に回る。0° をまたぐ弧もこれで自然に繋がる。
+    """
+    da = (a1 - a0) % (2.0 * math.pi)
     if n is None:
-        n = _seg_count(abs(a1 - a0) * radius, radius)
-    return [(radius * math.cos(a0 + (a1 - a0) * i / n),
-             radius * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
+        n = _seg_count(da * radius, radius)
+    return [(radius * math.cos(a0 + da * i / n),
+             radius * math.sin(a0 + da * i / n)) for i in range(n + 1)]
 
 
 def lane_polylines():
@@ -89,10 +119,12 @@ def lane_polylines():
     out = []
     for i in range(N_SPIRAL):
         out.append({"name": "spiral%d" % i, "kind": "spiral", "pts": spiral_points(i)})
-    for radius, spans in ARC_RINGS:
-        for (a0, a1) in spans:
-            out.append({"name": "arc%.0f_%03d-%03d" % (radius, a0, a1), "kind": "arc",
-                        "pts": arc_points(radius, a0, a1)})
+    for radius, ia, ib in ARC_LINKS:
+        a0, a1 = spiral_theta_at(ia, radius), spiral_theta_at(ib, radius)
+        out.append({"name": "arc%.0f_s%d-s%d" % (radius, ia, ib), "kind": "arc",
+                    "links": (ia, ib), "radius": radius,
+                    "span_deg": round(math.degrees((a1 - a0) % (2.0 * math.pi)), 2),
+                    "pts": arc_points(radius, a0, a1)})
     return out
 
 
@@ -273,26 +305,31 @@ def measure_lane_width(field=None, samples=400):
 
 
 def lane_junctions(field=None):
-    """弧と螺旋が実際につながっているか（孤立した弧を作っていないか）を実測する。
+    """各連絡弧が**2本の螺旋を実際に橋渡しできているか**を実測する。
 
-    中心線どうしの最短距離が LANE_W 以下なら、その2本は同じ空間として溶けている。
+    セルが溶けあう条件は「中心線の距離 <= 2*keep_out」（両側の保護帯が重なる）。
+    v0.9.3 改訂前は最寄り1本しか見ておらず、**橋渡しになっていない弧**（片側だけに
+    触れるスパー / どちらにも触れない孤立）を見逃した。両端それぞれで測る。
     """
     field = field or lane_field()
     pls = field.polylines
+    spirals = {p["name"]: p for p in pls if p["kind"] == "spiral"}
+    touch = 2.0 * field.keep_out
     out = []
-    for i, a in enumerate(pls):
+    for a in pls:
         if a["kind"] != "arc":
             continue
-        best = None
-        for j, b in enumerate(pls):
-            if b["kind"] != "spiral":
-                continue
-            d = min(LaneField._pt_seg(p[0], p[1], q0[0], q0[1], q1[0], q1[1])
-                    for p in a["pts"][::4] for q0, q1 in zip(b["pts"][::8], b["pts"][8::8]))
-            if best is None or d < best[1]:
-                best = (b["name"], d)
-        out.append({"arc": a["name"], "nearest_spiral": best[0],
-                    "gap_m": round(best[1], 3), "merged": best[1] <= LANE_W})
+        gaps = {}
+        for nm, b in spirals.items():
+            gaps[nm] = min(LaneField._pt_seg(p[0], p[1], q0[0], q0[1], q1[0], q1[1])
+                           for p in a["pts"][::2] for q0, q1 in zip(b["pts"], b["pts"][1:]))
+        ia, ib = a["links"]
+        ga, gb = gaps["spiral%d" % ia], gaps["spiral%d" % ib]
+        out.append({"arc": a["name"], "span_deg": a["span_deg"],
+                    "len_m": round(math.radians(a["span_deg"]) * a["radius"], 2),
+                    "gap_a_m": round(ga, 3), "gap_b_m": round(gb, 3),
+                    "bridges": bool(ga <= touch and gb <= touch),
+                    "touching": sorted(n for n, g in gaps.items() if g <= touch)})
     return out
 
 
@@ -307,8 +344,8 @@ def to_svg(path, field=None, arena_r=R_OUTER):
 
     parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="%.0f" height="%.0f" '
              'viewBox="0 0 %.0f %.0f"><rect width="100%%" height="100%%" fill="#0b0d14"/>' % (size, size, size, size)]
-    for r, col in ((arena_r, "#3a4258"), (46.0, "#232a3a"), (34.0, "#232a3a"),
-                   (29.0, "#232a3a"), (24.0, "#232a3a"), (R_CORE, "#6b4ea8")):
+    rings = sorted(set(r for r, _a, _b in ARC_LINKS))
+    for r, col in [(arena_r, "#3a4258"), (R_CORE, "#6b4ea8")] + [(r, "#232a3a") for r in rings]:
         cx, cy = px(0, 0)
         parts.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="%s" stroke-width="1"/>'
                      % (cx, cy, r * S, col))
@@ -322,7 +359,7 @@ def to_svg(path, field=None, arena_r=R_OUTER):
     parts.append('<text x="%.0f" y="%.0f" fill="#8fa0c0" font-family="monospace" font-size="13">'
                  'PRISMFALL lane graph — spirals x%d (swirl %.2frad, alternating) + arcs x%d / '
                  'lane %.2fm + margin %.2fm</text>'
-                 % (pad, size - 6, N_SPIRAL, SWIRL, sum(len(s[1]) for s in ARC_RINGS), LANE_W, MARGIN))
+                 % (pad, size - 6, N_SPIRAL, SWIRL, len(ARC_LINKS), LANE_W, MARGIN))
     parts.append("</svg>")
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("".join(parts))
