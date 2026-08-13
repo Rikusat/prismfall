@@ -110,7 +110,7 @@
 ```
 敗者ブレード耐久ダメ = k_dur × Δ × (1 / BladeThickness)
 勝者ブレード耐久ダメ = k_dur_attacker × Δ × (1 / BladeThickness)   ← 新規
-   ただし k_dur_attacker < k_dur（初期値: k_dur の 0.35 倍）
+   ただし k_dur_attacker < k_dur（初期値: k_dur の 0.35 倍 → v0.9.8 追裁定で 0.50 に改訂）
 ```
 
 ### 設計意図
@@ -219,7 +219,7 @@ Guardian が処刑しても、**報酬はプレイヤーが受け取る**。
 | 定数 | 意味 | 初期値 |
 |------|------|--------|
 | `pvp_damage_floor` | プレイヤー攻撃による HP 下限 | 0.10 |
-| `k_dur_attacker` | 勝者側ブレード耐久ダメ係数（`k_dur` 比） | 0.35 |
+| `k_dur_attacker` | 勝者側ブレード耐久ダメ係数（`k_dur` 比） | 0.35 → **0.50**（v0.9.8） |
 | `stall_recovery_rate` | Guardian 非接近時の HP 自然回復 | 0.02/s |
 | `dome_slope_deg` | ドームの傾斜角 | **3.0〜4.3**（v0.9.2 訂正 / 実装値 **4.00**） |
 
