@@ -12,3 +12,6 @@ concept/modelsheet/**/model_video/*
 concept/modelsheet/model_video/*
 !concept/modelsheet/**/model_video/README.md
 !concept/modelsheet/model_video/README.md
+
+# プレビュー用一時シーン（数百MB・出荷物ではない / docs/13）
+assets/preview/*.blend

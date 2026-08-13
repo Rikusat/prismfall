@@ -24,20 +24,27 @@ AI_DIR = os.path.join(REPO, "assets", "ai_models")
 # ============================ JOBS（検品ごとに編集） ============================ #
 JOBS = [
     dict(
-        input="ChatGPT_Image_2026814_00_59_41_Crystal_encrusted_robotic_creature_with_purple_acc_Prism_31_c6f872ae.glb",
-        key="MON_CRUSHER_TITAN",
-        target=("height", 3.60),      # 500P ボス帯 = 旧 BEHEMOTH 帯 3.6 m を継承（Ric 裁定 v1.1）
-        # 🔴 Tripo 生成は前方が +X（レンダで目視確定）。-90° で規約の前方 -Y に合わせる
-        rot_z_deg=-90.0,
-        confirmed=True,
+        input="ChatGPT_Image_2026814_01_07_22_Crystal_like_robotic_figure_with_purple_accents_Prism_31_b68a09e9.glb",
+        key="MON_CRYSTAL_BEHEMOTH",
+        target=("height", 2.40),      # 100P エリート帯 2.4 m（Ric 裁定 v1.1 / 配置指示で明示）
+        rot_z_deg=-90.0,              # Tripo 前方 +X → 規約 -Y
+        confirmed=True,               # 系譜: 01_07_22 = MON_CRYSTAL_BEHEMOTH_src.png（敏捷型・発光する眼）
     ),
     dict(
-        input="ChatGPT_Image_2026813_02_16_24_Glowing_purple_crystalline_object_with_sharp_edges_Prism_31_ab85545f.glb",
-        key="MON_PRISM_SENTRY",
-        target=("max_extent", 2.14),  # 35P 帯 = SHIELD_CRAB と同一帯 2.14 m（最大差し渡し）
-        rot_z_deg=-90.0,              # 🔴 Tripo 前方 +X → 規約 -Y（レンダで目視確定）
-        confirmed=True,               # 対応 ID は Ric 命名済み。Shaded の質感判定は別途（docs/13）
-        note="Shaded 生成（意図せず）。UE 採否は Ric 判定待ち — 検品と登録は実施する",
+        input="ChatGPT_Image_2026814_01_32_44_Rocky_robot_with_glowing_blue_and_purple_crystals_Prism_31_4cb290cd.glb",
+        key="MON_SHARD_GOLEM",        # 🟡 提案: 岩塊ゴーレム型 = 保留中の SHARD_GOLEM(30P) 復帰候補
+        target=("height", 1.60),      # 旧 GOLEM 帯 1.6 m（提案）
+        rot_z_deg=-90.0,
+        confirmed=False,              # 🔴 ロースター対応は Ric 確認待ち（v1.1 の10種に枠なし）
+        note="提案 = SHARD_GOLEM 復帰（保留解除は Ric 判断）。確認まで ai_processed へ出さない",
+    ),
+    dict(
+        input="ChatGPT_Image_2026814_01_42_02_Mechanical_spider_with_purple_crystalline_features_Prism_31_a1345fe5.glb",
+        key="MON_CRYSTAL_SPIDER",     # 🟡 提案: メカニカルスパイダー = SPIDER(10P)。案B の成果物と推定
+        target=("max_extent", 0.877), # SPIDER 帯（脚幅の最大差し渡し）
+        rot_z_deg=-90.0,
+        confirmed=False,              # 🔴 元画像が high_quality に未配置。Ric 確認待ち
+        note="提案 = MON_CRYSTAL_SPIDER（docs/14 §1.1 案B の生成物と推定）。元画像の配置も依頼",
     ),
 ]
 # ============================================================================== #
@@ -149,17 +156,18 @@ for job in JOBS:
         "single_mesh_no_anim": len(mesh_objs) >= 1 and not any(o.animation_data for o in imported),
     }
 
+    # 🔴 Transform を**頂点へ焼き込む**（他の全アセットと同じ「メッシュ実寸 = 最終寸法」規約に揃える。
+    #    焼かないとノード変換として残り、独立検査（accessor 実寸）と UE 側の期待からズレる。
+    #    これは docs/13 の許可範囲 = Transform 補正の確定であり、メッシュ編集ではない）
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    for o in mesh_objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = mesh_objs[0]
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
     exported = None
     if job["confirmed"] and all(checks.values()):
-        # 🔴 Transform を**頂点へ焼き込む**（他の全アセットと同じ「メッシュ実寸 = 最終寸法」規約に揃える。
-        #    焼かないとノード変換として残り、独立検査（accessor 実寸）と UE 側の期待からズレる。
-        #    これは docs/13 の許可範囲 = Transform 補正の確定であり、メッシュ編集ではない）
-        for o in bpy.context.selected_objects:
-            o.select_set(False)
-        for o in mesh_objs:
-            o.select_set(True)
-        bpy.context.view_layer.objects.active = mesh_objs[0]
-        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         outdir = os.path.join(REPO, "assets", "ai_processed")
         os.makedirs(outdir, exist_ok=True)
         out = os.path.join(outdir, job["key"] + "_ai.glb")
@@ -180,13 +188,14 @@ for job in JOBS:
                     "bytes": os.path.getsize(out)}
         for o in imported:
             o.select_set(False)
-        # レビュー用に残す: 検品後の姿を別コレクション名で保持（次ジョブで消えないように）
-        keep = bpy.data.collections.get("PF_AI_" + job["key"]) or bpy.data.collections.new("PF_AI_" + job["key"])
-        if keep.name not in [c.name for c in bpy.context.scene.collection.children]:
-            bpy.context.scene.collection.children.link(keep)
-        for o in list(coll.objects):
-            coll.objects.unlink(o)
-            keep.objects.link(o)
+
+    # レビュー/プレビュー配置用に残す（未確定ジョブも残す。次ジョブの掃除で消えないように）
+    keep = bpy.data.collections.get("PF_AI_" + job["key"]) or bpy.data.collections.new("PF_AI_" + job["key"])
+    if keep.name not in [c.name for c in bpy.context.scene.collection.children]:
+        bpy.context.scene.collection.children.link(keep)
+    for o in list(coll.objects):
+        coll.objects.unlink(o)
+        keep.objects.link(o)
 
     results.append({
         "key": job["key"], "input": job["input"], "note": job.get("note"),
