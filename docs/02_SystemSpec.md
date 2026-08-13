@@ -497,6 +497,7 @@ durability_base = 60（全ブレード一律 / v0.9.7・§2.2）
 | MON_CRYSTAL_SPIDER | クリスタルスパイダー | 10P | 低 | 近接プレイヤーを**追尾** | クリスタルの欠片 |
 | MON_CORE_MINION | コアミニオン | 15P | 低 | **突進して自爆**（群れで出現） | コアモジュール |
 | MON_BLINK_WASP | ブリンクワスプ | 20P | 低 | **高速移動で奇襲** | ワスプの羽根 |
+| MON_CRYSTAL_HARVESTER | クリスタルハーベスター | 25P | 低 | **逃走**（Neutral・Evasive。近づくと逃げる / v0.9.9 追加） | クリスタルブレード（レア）+ クリスタルフィン |
 | MON_DEFENSE_DRONE | ディフェンスドローン | 25P | 中 | **レーザーを継続発射**（遠隔） | ドローンチップ |
 | MON_SHARD_GOLEM | シャードゴーレム | 30P | 中 | 地面を叩き**範囲ダメージ** | シャードコア + 時限バフ |
 | MON_SHIELD_CRAB | シールドクラブ | 35P | 中 | **シールド展開で正面耐性↑** | シールドプレート |
@@ -766,7 +767,7 @@ Blender の**形状**と UE の**性能**を、命名規約で結ぶ（`asset_ma
 | monster_id | string | `MON_SHARD_GOLEM` |
 | hp | int | 300 |
 | score_reward | int | 30 |
-| ai_behavior | enum | CHASE / SUICIDE / SPLIT / BLINK / RANGED / AOE / GUARD / LOCKON |
+| ai_behavior | enum | CHASE / SUICIDE / SPLIT / BLINK / **EVASIVE**(v0.9.9) / RANGED / AOE / GUARD / LOCKON |
 | drop_id | string | `DROP_SHARD_CORE` |
 | buff_id | string | `BUFF_RPM_UP`（無しなら空） |
 | respawn_sec | int | 30 |

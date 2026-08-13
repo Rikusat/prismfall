@@ -40,6 +40,9 @@ SPEC = {
     "MON_CRYSTAL_SPIDER":   dict(points=10,  height=0.55, span=1.00, budget=2000, kind="小型"),
     "MON_CORE_MINION":      dict(points=15,  height=0.90, span=0.62, budget=2000, kind="小型"),
     "MON_BLINK_WASP":       dict(points=20,  height=0.70, span=1.10, budget=2000, kind="小型"),
+    # 🔴 v0.9.9 追加: 第6の型「放射結晶体」。本作初の**逃げる敵**（Neutral・Evasive）。
+    #    予算 1,500（Ric 指定）。逃げる性質をシルエットで読ませる（build_harvester 参照）。
+    "MON_CRYSTAL_HARVESTER": dict(points=25, height=1.20, span=1.20, budget=1500, kind="小型"),
     "MON_SHIELD_CRAB":      dict(points=35,  height=1.15, span=1.60, budget=5000, kind="中型"),
     "MON_SHARD_GOLEM":      dict(points=30,  height=1.60, span=1.15, budget=5000, kind="中型"),
     "MON_CRYSTAL_BEHEMOTH": dict(points=500, height=3.60, span=2.60, budget=15000, kind="ボス"),
@@ -283,10 +286,14 @@ def build_wasp(bm, p):
     poly_blob(bm, M_BODY, (0, tr * 1.45, thorax_z - h * 0.04), h * 0.17,
               (0.85, 1.5, 0.78), subdiv=1)                            # 腹部
     # 4枚の羽（上下2対）— 飛行型の識別子
+    # 🔴 v0.9.9 是正: 旧値 (0.52, 0.40) では実測差し渡しが **1.59 m** になり、
+    #    設計 span 1.10 を **+45% 逸脱**していた（当時の検査は高さしか見ておらず素通り）。
+    #    これが HARVESTER(25P) の序列窓を潰したため、仕様値へ是正（Ric 裁定 2026-08-13）。
+    #    翼長を縮め、実測差し渡し ≈ 1.10 に合わせる。`extent_matches_record` 検査で再発を防ぐ。
     for side in (-1, 1):
-        for k, (lift, ln) in enumerate(((0.55, 0.52), (0.22, 0.40))):
+        for k, (lift, ln) in enumerate(((0.55, 0.20), (0.22, 0.15))):
             wing(bm, M_CRYS, (side * tr * 0.85, -h * 0.02 + k * h * 0.10, thorax_z + h * 0.10),
-                 (side * 0.92, 0.22, lift), span * ln, h * 0.30, h * 0.020)
+                 (side * 0.92, 0.22, lift), span * ln, h * 0.24, h * 0.020)
     # 短い6脚（畳んでいる = 地に降りない生き物）
     for side in (-1, 1):
         for fy in (0.45, 0.05, -0.35):
@@ -392,10 +399,67 @@ def build_apex(bm, p):
                            small=8, hero=2, seed=97 + side, up=(side * 0.7, 0, 0.5))
 
 
+def build_harvester(bm, p):
+    """第6の型「放射結晶体」（25P / 全高 1.2 m / 予算 1,500）。本作初の**逃げる敵**。
+
+    🔴 R-3: **逃げる性質がシルエットで読める**こと（Ric 指示 2026-08-13）:
+      1. 結晶を**後方(+Y)へ彗星の尾のように流す** → 移動方向が形で分かる
+      2. **弱点コアは尾側(+Y)に露出** → 「追う→追いつく→背後を取る」の報酬構造と造形が一致
+      3. 前方(-Y)は**短い結晶の殻** → 正面からは通りにくい印象（判定は DT 側・視覚言語として）
+
+    ⚠ **軸の規約**: このプロジェクトは **-Y が前方**（core() の規約 / 既存7体すべて同じ）。
+      よって「後方偏在」= **結晶重心の Y が正**。裁定の例示「重心 Y < −0.05」は
+      前方=-Y の規約では **Y > +0.05** に対応する（意図=後方偏在が正典。軸符号は規約に従う）。
+      検査 `crystal_rear_bias` はこの向きで判定する。
+    """
+    h = p["height"]
+    bz = h * 0.46
+    br = h * 0.155
+    # 胴体: 前後にやや伸びた結晶質の核（装甲板なし = 生き物ではなく「結晶の群れ」感）
+    torso(bm, (0, 0, bz), br, (1.00, 1.30, 0.92), subdiv=1, plates=0)
+    # 前方の殻: 短く密な結晶で覆う（hero なし = 前は「刺さらない」印象）
+    crystal_cluster_on(bm, (0, -br * 0.70, bz), S=h * 0.26,
+                       small=10, hero=0, seed=131, up=(0, -1.0, 0.30))
+    # クレスト: 頂部の結晶（後傾）。全高 1.2 の背丈をここで作る =
+    # 尾を水平に寝かせても height 正規化で全体が膨らまないようにする
+    crystal_cluster_on(bm, (0, br * 0.45, bz + br * 0.85), S=h * 0.50,
+                       small=6, hero=2, seed=134, up=(0, 0.50, 0.87), spread=1.3)
+    # 尾: 後方(+Y)へほぼ水平に流す（彗星の尾）。spread で後方に**絞る**
+    # （絞らないと半球いっぱいに散って横幅が出る = 彗星ではなくウニに見える）
+    crystal_cluster_on(bm, (0, br * 0.55, bz + h * 0.02), S=h * 0.46,
+                       small=8, hero=3, seed=132, up=(0, 0.88, 0.30), spread=1.7)
+    crystal_cluster_on(bm, (0, br * 1.05, bz + h * 0.04), S=h * 0.34,
+                       small=6, hero=2, seed=133, up=(0, 0.96, 0.16), spread=1.7)
+    # 下面の推進スパイク（前下がり = 進行方向の補強。小さく安い）
+    for side in (-1, 1):
+        for fy in (0.2, -0.3):
+            prism(bm, M_SUB, (side * br * 0.55, fy * br, bz - br * 0.75),
+                  (side * 0.25, -0.35, -0.9), h * 0.035, 0.0, h * 0.16, sides=4)
+    # ★ 弱点コア: **尾側(+Y)・尾の付け根の下**に露出。尾は上後方へ流れるので
+    #   後方から見ると尾の下にコアが見える = 追いついた者が背後から撃てる。
+    #   （core() は -Y 前面用に符号が固定されているため、ここで +Y 向きに展開する）
+    r = h * 0.095
+    cz = bz - h * 0.05
+    surf_y = br * 1.30                       # 胴体後面
+    cy = surf_y - r * 0.45                   # 後面から半分突き出す（core() の鏡像）
+    for i in range(8):                       # 暗いハウジング = 発光のコントラスト
+        a = 2.0 * math.pi * i / 8
+        pp = (r * 1.5 * math.cos(a), surf_y - r * 0.25, cz + r * 1.5 * math.sin(a))
+        prism(bm, M_SUB, pp, (math.cos(a), 0.55, math.sin(a)),
+              r * 0.34, r * 0.22, r * 0.62, sides=4)
+    poly_blob(bm, M_CORE, (0.0, cy + r * 0.90, cz), r, (1.0, 1.12, 0.85), subdiv=1)
+    for i in range(8):                       # 発光リング
+        a = 2.0 * math.pi * i / 8
+        pp = (r * 1.18 * math.cos(a), cy + r * 0.10, cz + r * 1.18 * math.sin(a))
+        prism(bm, M_LINE, pp, (math.cos(a), 0.2, math.sin(a)),
+              r * 0.15, r * 0.09, r * 0.40, sides=4)
+
+
 BUILDERS = {
     "MON_CRYSTAL_SPIDER": build_spider,
     "MON_CORE_MINION": build_minion,
     "MON_BLINK_WASP": build_wasp,
+    "MON_CRYSTAL_HARVESTER": build_harvester,
     "MON_SHIELD_CRAB": build_crab,
     "MON_SHARD_GOLEM": build_golem,
     "MON_CRYSTAL_BEHEMOTH": build_behemoth,
@@ -467,26 +531,33 @@ def measure(obj):
     ys = [v.co.y for v in me.vertices]
     zs = [v.co.z for v in me.vertices]
     per = {}
+    csum, cn = Vector((0.0, 0.0, 0.0)), 0
     for poly in me.polygons:
         t = max(0, len(poly.vertices) - 2)
         per[poly.material_index] = per.get(poly.material_index, 0) + t
+        # 結晶（CRYSTAL_NODE）の重心 = 頂点平均。後方偏在（Evasive の造形意図）の検査に使う
+        if poly.material_index == M_CRYS:
+            for vi in poly.vertices:
+                csum += me.vertices[vi].co
+                cn += 1
     return dict(
         tris=sum(per.values()), verts=len(me.vertices),
         size=[round(max(xs) - min(xs), 4), round(max(ys) - min(ys), 4), round(max(zs) - min(zs), 4)],
         z=[round(min(zs), 4), round(max(zs), 4)],
         per_material=[per.get(i, 0) for i in range(len(MATERIALS))],
+        crystal_centroid=[round(c, 4) for c in (csum / cn)] if cn else None,
     )
 
 
 # --------------------------------------------------------------------------- #
 
-#  P1 の8体のうち MON_ENERGY_ORB は CRYS_S 流用（ここでは作らない）。
-KEYS = ["MON_CRYSTAL_SPIDER", "MON_CORE_MINION", "MON_BLINK_WASP",
+#  P1 で作る素体は8体（+ MON_ENERGY_ORB は CRYS_S 流用でここでは作らない）。
+KEYS = ["MON_CRYSTAL_SPIDER", "MON_CORE_MINION", "MON_BLINK_WASP", "MON_CRYSTAL_HARVESTER",
         "MON_SHIELD_CRAB", "MON_SHARD_GOLEM", "MON_CRYSTAL_BEHEMOTH", "MON_APEX_OVERLORD"]
 #  ポイント順に左から並べる（サイズ序列 = ポイント序列 の検証がしやすい）
 XPOS = {"MON_CRYSTAL_SPIDER": 0.0, "MON_CORE_MINION": 1.5, "MON_BLINK_WASP": 3.0,
-        "MON_SHARD_GOLEM": 4.7, "MON_SHIELD_CRAB": 6.6, "MON_CRYSTAL_BEHEMOTH": 9.2,
-        "MON_APEX_OVERLORD": 13.4}
+        "MON_CRYSTAL_HARVESTER": 4.4, "MON_SHARD_GOLEM": 5.9, "MON_SHIELD_CRAB": 8.0,
+        "MON_CRYSTAL_BEHEMOTH": 10.8, "MON_APEX_OVERLORD": 15.0}
 
 report = {}
 for key in KEYS:
@@ -497,6 +568,7 @@ for key in KEYS:
         "target_height": p["height"], "measured": m["size"], "z": m["z"],
         "tris": m["tris"], "verts": m["verts"],
         "per_material": m["per_material"],
+        "crystal_centroid": m["crystal_centroid"],
         "checks": {
             "height_exact": abs(m["size"][2] - p["height"]) < 1e-3,
             "base_at_z0": abs(m["z"][0]) < 1e-5,
@@ -509,6 +581,11 @@ for key in KEYS:
             "has_crystal_growth": m["per_material"][4] > 0.10 * max(1, m["tris"]),
         },
     }
+    # 🔴 Evasive（逃げる敵）の造形意図検査: 結晶の重心が**後方(+Y)** に偏っていること。
+    #    「後方偏在」が正典（Ric 裁定 2026-08-13）。-Y が前方の規約なので Y > +0.05 が合格。
+    if key == "MON_CRYSTAL_HARVESTER":
+        report[key]["checks"]["crystal_rear_bias"] = (
+            m["crystal_centroid"] is not None and m["crystal_centroid"][1] > 0.05)
 
 # --- ★ R-3 の全体検査: 「強さは可視化」= サイズ序列とポイント序列が一致すること
 #

@@ -1,1099 +1,1146 @@
 {
-  "_meta": {
-    "project": "PRISMFALL",
-    "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-    "version": "0.9.0",
-    "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
-    "scale_reference": {
-      "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
-      "machine_height_m": 0.35,
-      "socket_radius_m": 0.38,
-      "socket_count": 3,
-      "socket_angle_deg": 120,
-      "note": "GM_SPINNER が全プロジェクトの実寸基準。socket_radius=0.38 はハブ実測(0.325-0.37)から、L3=0.40 は先端位置の実測から**別々に**決めた。検算 √3×(0.38+0.40)=1.351m が SPEC 1.35 と +1mm で一致 = 独立した検証(循環していない)。他5機体は同式で導出した provisional 値。",
-      "overall_width_m": 1.35,
-      "r_tip_m": 0.7794,
-      "sweep_diameter_m": 1.5588,
-      "terminology": "**「直径」は使わない**。全幅(先端間)=√3·R_tip は見た目の寸法(モデルシートSPEC値)。スイープ円直径=2·R_tip は当たり判定/オーラ半径が使う値(docs/02 §1c.2)。両者は別物・混同禁止。"
-    },
-    "export_format": "gltf2.0",
-    "canon": "視覚正典 = concept/ のアート ①concept_01_star_arena ②concept_02_ui_trigear_ruins ③concept_03_catalog_machines_stages(6機体/6ステージ) ④concept_04_catalog_monsters(標準8+ボス4/アイテム6/ハザード5) ⑤modelsheet/machines/GM_SPINNER(実寸基準) ⑥⑦modelsheet/sentinels/(巡回者2種・最新) + concept/ref/ref_fracture(破砕) + concept/ref/ref_crystal(クリスタル)。最新アート優先(⑦⑥>⑤>④>③>②>①)。詳細は docs/00_ArtDirection.md。",
-    "notes": "rarity/tint/effect/+N/material はここに書かない(UEのDT側)。ここは純粋にgeometry。rarityは5段(Common/Rare/Epic/Legendary/Mythic)。ブレードスロットは全機体3枠+Tierボーナス0〜2=最大5。",
-    "output_root": "assets/{種別}/  (v0.6確定: blades/machines/crystals/monsters/stages/warp/fracture/gn_trees。v0.8追加: sentinels)",
-    "p1_scope": "P1で作るのは: blades36(✅完了) / machines6 / crystals3 / monsters8(12種中) / warp3 / fracture4 / stages 01と02のみ / hazards 2(SPIKE,LASER_GRID)。items は新規作成なし(A-3流用+UE VFX)。**sentinels は P1 対象外**(v0.8/docs/05 A-9)。",
-    "canon_scope": "アート正典は「視覚・ロースター」に限定。システム/経済は docs が優先(R-2/R-6)。docs/07_Decisions_v06.md 参照。",
-    "poly_budget": {
-      "_note": "v0.8.2 制定。同時接続を30-40人に改定したことによる再配分(docs/04 §3)。素体(Blender出力時点)のtris上限。**上限であって目標ではない**。原則は不変=素体は軽く密度はUEのNanite/マテリアルで作る。詳細 docs/05 §8",
-      "machine_GM": 8000,
-      "blade_BLADE": "78-158 (現行のまま据え置き)",
-      "sentinel_SEN": 12000,
-      "monster_small": 2000,
-      "monster_mid": 5000,
-      "monster_boss": 15000,
-      "crystal_CRYS": 1500,
-      "stage_module": "別途(機体予算とは分離)",
-      "_blade_freeze_reason": "最大3枚×全機体で常時視界に入り、破砕時に大量の破片パーティクルへ変わる(R-7)。1枚あたりのtrisが破片生成コストに直結するため同時数が減っても増やさない。密度は形状ではなくマテリアルとエッジ発光で出す。"
-    },
-    "shard_players": "30-40人(v0.8.2 設計目標 / docs/04 §3)。**アートの 99 PLAYERS 表記は変更しない**(R-8: アートは視覚正典、実人数は運用パラメータ)。99 は将来の目標値。",
-    "master_materials": "METAL_BODY / METAL_SUB / GLOW_CORE / GLOW_LINE / BLADE_CRYSTAL (機体・⑤モデルシート由来) + CRYSTAL_NODE (v0.8.3 フィールドのクリスタル) + WARP_SURFACE (v0.8.4 ワープの渦面)。Blender はスロット名だけ切る。中身は UE のマスターマテリアル。"
+ "_meta": {
+  "project": "PRISMFALL",
+  "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
+  "version": "0.9.9",
+  "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
+  "scale_reference": {
+   "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
+   "machine_height_m": 0.35,
+   "socket_radius_m": 0.38,
+   "socket_count": 3,
+   "socket_angle_deg": 120,
+   "note": "GM_SPINNER が全プロジェクトの実寸基準。socket_radius=0.38 はハブ実測(0.325-0.37)から、L3=0.40 は先端位置の実測から**別々に**決めた。検算 √3×(0.38+0.40)=1.351m が SPEC 1.35 と +1mm で一致 = 独立した検証(循環していない)。他5機体は同式で導出した provisional 値。",
+   "overall_width_m": 1.35,
+   "r_tip_m": 0.7794,
+   "sweep_diameter_m": 1.5588,
+   "terminology": "**「直径」は使わない**。全幅(先端間)=√3·R_tip は見た目の寸法(モデルシートSPEC値)。スイープ円直径=2·R_tip は当たり判定/オーラ半径が使う値(docs/02 §1c.2)。両者は別物・混同禁止。"
   },
-  "blades": {
-    "_gn_tree": "GN_Blade_Parametric",
-    "_gn_builder": "tools/gn_blade.py  ← **単一真実源**。.blend は生成物。ツリー変更はビルダー側で行い再実行して焼き直す(バイナリはdiff不可)",
-    "_gn_blend": "assets/gn_trees/GN_Blade_Parametric.blend",
-    "_gn_status": "✅ v0.8.1 完了(2026-08-12)。再較正後の L 系列で 36形状を assets/blades/*.glb へ再書き出し済み・全36件が全12項目の検証パス",
-    "_export": {
-      "dir": "assets/blades/",
-      "pattern": "BLADE_L{n}_T{n}_F{n}.glb",
-      "count": 36,
-      "format": "glTF2.0 binary (GLB) / GNベイク済 / Transform適用済",
-      "total_bytes": 240732,
-      "total_tris": 4248,
-      "axes": "glTFはY-up。幅=X / 厚み=Y / 長さ=-Z(根元z=0, 先端z=-Length)。**UE側の最終的な軸は未検証** → docs/04 P0 の Blender→UE 疎通で必ず確認",
-      "exporter": "tools/export_blades.py",
-      "validators": "tools/check_glb.py (ファイル直読み・Blender不要・こちらが正) / tools/verify_blades.py (Blenderへ読み戻し)"
-    },
-    "_gn_inputs": {
-      "Length": "L1-L4 [m]",
-      "Thickness": "T1-T3 [m]",
-      "Facets": "F1-F3 [count]",
-      "Shoulder Pos": "0.35 (0=肩なし。Segments刻み=0.1にスナップされ実効0.4)",
-      "Shoulder Width": "1.30 (肩での幅倍率・根元は肩の77% = モデルシートの菱形準拠・下限1.0)",
-      "Taper Exp": "0.75 (36形状で共通)",
-      "Segments": "10 (36形状で共通)"
-    },
-    "_gn_invariants": "bbox = (W_root, L, T) 厳密一致 / 原点=根元y=0 / +Y外向き / マテリアルスロットは BLADE_CRYSTAL 1枠のみ / 36形状の枠組み不変。ビルダー実行時に自動検査される",
-    "_drop_form_note": "モデルシートのブレードは両端が尖った菱形=ドロップ品の姿。GN が作るのは装着形態(根元は平キャップ=ソケット接続面)。落ちているブレードの見た目は UE 側でミラーインスタンスを足して菱形にする想定(新規geometry不要)。要Ric判断・P2以降(docs/05 A-1.2)",
-    "_units_note": "v0.8.1: L/T は実メートル。L=0.20/0.30/0.40/0.55。旧値(60/90/120/160) および v0.7.1 の誤較正値(0.15/0.225/0.30/0.40) はどちらも廃止。混在禁止。",
-    "_params": {
-      "L": {
-        "L1": 0.2,
-        "L2": 0.3,
-        "L3": 0.4,
-        "L4": 0.55,
-        "unit": "m",
-        "meaning": "length(reach) = 露出長。ソケット(半径0.38m)から先端まで",
-        "legacy_unitless": "60/90/120/160 (廃止)。v0.7.1 の 0.15/0.225/0.30/0.40 も**誤較正のため廃止**",
-        "calibration": "L3=0.40 が基準。全幅(先端間) √3×(0.38+0.40)=1.351m = モデルシートSPEC 1.35m と一致",
-        "l4_note": "0.533 からの丸め。端数を後続計算に持ち込まないため。L1-L3 は 0.10 刻み、L4 だけ 0.15 跳ねる",
-        "equipped_overall_width_m": {
-          "L1": 1.0046,
-          "L2": 1.1778,
-          "L3": 1.351,
-          "L4": 1.6108
-        },
-        "equipped_sweep_diameter_m": {
-          "L1": 1.16,
-          "L2": 1.36,
-          "L3": 1.56,
-          "L4": 1.86
-        }
-      },
-      "T": {
-        "T1": 0.02,
-        "T2": 0.04,
-        "T3": 0.06,
-        "unit": "m",
-        "meaning": "thickness(durability_base)。Solidify のZ方向厚み",
-        "legacy_unitless": "0.2/0.4/0.6 (廃止・比率は保存: 旧値/10)",
-        "calibration": "機体高0.35mに対し 5.7% / 11% / 17%。L と別スケールなのは、同じ/400だと0.5mmの箔になり成立しないため"
-      },
-      "F": {
-        "F1": 4,
-        "F2": 6,
-        "F3": 8,
-        "unit": "count(無次元)",
-        "meaning": "facets(edge_sharpness/輝き)",
-        "bevel_rule": "ベベル幅 = T / F。最小フィーチャ T1/F3 = 2.5mm(下限。これ以上細かくしない)"
-      },
-      "W_root": {
-        "rule": "0.45 * L",
-        "unit": "m",
-        "meaning": "根元幅。長さ:幅 ≈ 2.2:1 を全4サイズで維持。ソケットリング(半径0.38m・円周2.39m)に3枚が干渉せず収まる",
-        "status": "v0.7.1 定義 / v0.8.1 でも比率は不変(0.45*L)"
-      },
-      "origin_rule": "ブレードの原点は根元(ソケット接続面)、+Y が外向き。UE で socket_radius に置くだけで生えるようにする"
-    },
-    "_naming": "BLADE_L{n}_T{n}_F{n}",
-    "_count": 36,
-    "_batch": true,
-    "library": [
-      "BLADE_L1_T1_F1",
-      "BLADE_L1_T1_F2",
-      "BLADE_L1_T1_F3",
-      "BLADE_L1_T2_F1",
-      "BLADE_L1_T2_F2",
-      "BLADE_L1_T2_F3",
-      "BLADE_L1_T3_F1",
-      "BLADE_L1_T3_F2",
-      "BLADE_L1_T3_F3",
-      "BLADE_L2_T1_F1",
-      "BLADE_L2_T1_F2",
-      "BLADE_L2_T1_F3",
-      "BLADE_L2_T2_F1",
-      "BLADE_L2_T2_F2",
-      "BLADE_L2_T2_F3",
-      "BLADE_L2_T3_F1",
-      "BLADE_L2_T3_F2",
-      "BLADE_L2_T3_F3",
-      "BLADE_L3_T1_F1",
-      "BLADE_L3_T1_F2",
-      "BLADE_L3_T1_F3",
-      "BLADE_L3_T2_F1",
-      "BLADE_L3_T2_F2",
-      "BLADE_L3_T2_F3",
-      "BLADE_L3_T3_F1",
-      "BLADE_L3_T3_F2",
-      "BLADE_L3_T3_F3",
-      "BLADE_L4_T1_F1",
-      "BLADE_L4_T1_F2",
-      "BLADE_L4_T1_F3",
-      "BLADE_L4_T2_F1",
-      "BLADE_L4_T2_F2",
-      "BLADE_L4_T2_F3",
-      "BLADE_L4_T3_F1",
-      "BLADE_L4_T3_F2",
-      "BLADE_L4_T3_F3"
-    ],
-    "_rarity_note": "rarity は geometry と直交(5段: Common/Rare/Epic/Legendary/Mythic)。色/効果はUE DT_Blades側。"
+  "export_format": "gltf2.0",
+  "canon": "視覚正典 = concept/ のアート ①concept_01_star_arena ②concept_02_ui_trigear_ruins ③concept_03_catalog_machines_stages(6機体/6ステージ) ④concept_04_catalog_monsters(標準8+ボス4/アイテム6/ハザード5) ⑤modelsheet/machines/GM_SPINNER(実寸基準) ⑥⑦modelsheet/sentinels/(巡回者2種・最新) + concept/ref/ref_fracture(破砕) + concept/ref/ref_crystal(クリスタル)。最新アート優先(⑦⑥>⑤>④>③>②>①)。詳細は docs/00_ArtDirection.md。",
+  "notes": "rarity/tint/effect/+N/material はここに書かない(UEのDT側)。ここは純粋にgeometry。rarityは5段(Common/Rare/Epic/Legendary/Mythic)。ブレードスロットは全機体3枠+Tierボーナス0〜2=最大5。",
+  "output_root": "assets/{種別}/  (v0.6確定: blades/machines/crystals/monsters/stages/warp/fracture/gn_trees。v0.8追加: sentinels)",
+  "p1_scope": "P1で作るのは: blades36(✅完了) / machines6 / crystals3 / monsters8(12種中) / warp3 / fracture4 / stages 01と02のみ / hazards 2(SPIKE,LASER_GRID)。items は新規作成なし(A-3流用+UE VFX)。**sentinels は P1 対象外**(v0.8/docs/05 A-9)。",
+  "canon_scope": "アート正典は「視覚・ロースター」に限定。システム/経済は docs が優先(R-2/R-6)。docs/07_Decisions_v06.md 参照。",
+  "poly_budget": {
+   "_note": "v0.8.2 制定。同時接続を30-40人に改定したことによる再配分(docs/04 §3)。素体(Blender出力時点)のtris上限。**上限であって目標ではない**。原則は不変=素体は軽く密度はUEのNanite/マテリアルで作る。詳細 docs/05 §8",
+   "machine_GM": 8000,
+   "blade_BLADE": "78-158 (現行のまま据え置き)",
+   "sentinel_SEN": 12000,
+   "monster_small": 2000,
+   "monster_mid": 5000,
+   "monster_boss": 15000,
+   "crystal_CRYS": 1500,
+   "stage_module": "別途(機体予算とは分離)",
+   "_blade_freeze_reason": "最大3枚×全機体で常時視界に入り、破砕時に大量の破片パーティクルへ変わる(R-7)。1枚あたりのtrisが破片生成コストに直結するため同時数が減っても増やさない。密度は形状ではなくマテリアルとエッジ発光で出す。"
   },
-  "crystals": {
-    "_gn_tree": "GN_Crystal_Cluster",
-    "_naming": "CRYS_{size}",
-    "_ref_image": "concept/ref/ref_crystal.jpg",
-    "_reuse_note": "ITEM_ENERGY_CRYSTAL(v0.7) は CRYS_S の geometry をそのまま流用する。専用アセットは作らない。⚠ 見た目が同一になるため、区別が要る場合は UE のティント/VFX で分ける(geometryは増やさない)",
-    "library": [
-      {
-        "key": "CRYS_S",
-        "footprint_m": 0.3,
-        "height_m": 0.21,
-        "tris": 750,
-        "bytes": 49076,
-        "glb": "assets/crystals/CRYS_S.glb",
-        "role": "少量ポイント。**ITEM_ENERGY_CRYSTAL と兼用**。機体高0.35mより低い拾得サイズ"
-      },
-      {
-        "key": "CRYS_M",
-        "footprint_m": 0.6,
-        "height_m": 0.42,
-        "tris": 880,
-        "bytes": 57344,
-        "glb": "assets/crystals/CRYS_M.glb",
-        "role": "中量ポイント。機体より高く、近づく判断が要る"
-      },
-      {
-        "key": "CRYS_L",
-        "footprint_m": 1.2,
-        "height_m": 0.829,
-        "tris": 1010,
-        "bytes": 65616,
-        "glb": "assets/crystals/CRYS_L.glb",
-        "role": "大量ポイント/密集地帯。機体全幅1.35mに匹敵する landmark"
-      }
-    ],
-    "_gn_builder": "tools/gn_crystal.py ← **単一真実源**。.blend / .glb は生成物",
-    "_gn_blend": "assets/gn_trees/GN_Crystal_Cluster.blend",
-    "_status": "✅ v0.8.3 完了(2026-08-12)。assets/crystals/*.glb 3件・全10項目検証パス",
-    "_material_slot": "CRYSTAL_NODE 1枠のみ(名前だけ。中身はUE)。**マスターマテリアル集合への追加**(機体の5種とは別)",
-    "_origin_rule": "原点は**底面 z=0**。地面配置が座標そのままで済む",
-    "_scale_basis": "**画像からの実測ではなく設計判断**。ref_crystal.jpg に寸法線が無く、concept_01 は65°パースで 同奥行きの機体×クリスタルのペアを特定できないため導出を断念した(docs/05 A-3.1)。機体高0.35m / hover_height候補0.10-0.30m / 機体全幅1.35m との関係から決めている。⚠ 寸法入りの資料が出たら実測で上書きすること",
-    "_export": {
-      "dir": "assets/crystals/",
-      "count": 3,
-      "format": "glTF2.0 binary (GLB)",
-      "total_bytes": 172036,
-      "budget_tris": 1500,
-      "exporter": "tools/export_crystal.py",
-      "validator": "tools/check_crystal_glb.py (ファイル直読み・Blender不要・こちらが正)"
-    },
-    "_impl_notes": "① Density は面積あたりの値なので Density/Size^2 を渡して本数を Size に依存させない(そうしないと形状が Size に線形でなくなり正規化が破綻) ② 点は上半球のみに撒く(全方位だと下向き結晶が床に埋まり『ウニ』になる) ③ Seed は候補走査で縦横比0.70に最も近いものを自動選択(手で選ぶと根拠のない値が固定される)"
+  "shard_players": "30-40人(v0.8.2 設計目標 / docs/04 §3)。**アートの 99 PLAYERS 表記は変更しない**(R-8: アートは視覚正典、実人数は運用パラメータ)。99 は将来の目標値。",
+  "master_materials": "METAL_BODY / METAL_SUB / GLOW_CORE / GLOW_LINE / BLADE_CRYSTAL (機体・⑤モデルシート由来) + CRYSTAL_NODE (v0.8.3 フィールドのクリスタル) + WARP_SURFACE (v0.8.4 ワープの渦面)。Blender はスロット名だけ切る。中身は UE のマスターマテリアル。"
+ },
+ "blades": {
+  "_gn_tree": "GN_Blade_Parametric",
+  "_gn_builder": "tools/gn_blade.py  ← **単一真実源**。.blend は生成物。ツリー変更はビルダー側で行い再実行して焼き直す(バイナリはdiff不可)",
+  "_gn_blend": "assets/gn_trees/GN_Blade_Parametric.blend",
+  "_gn_status": "✅ v0.8.1 完了(2026-08-12)。再較正後の L 系列で 36形状を assets/blades/*.glb へ再書き出し済み・全36件が全12項目の検証パス",
+  "_export": {
+   "dir": "assets/blades/",
+   "pattern": "BLADE_L{n}_T{n}_F{n}.glb",
+   "count": 36,
+   "format": "glTF2.0 binary (GLB) / GNベイク済 / Transform適用済",
+   "total_bytes": 240732,
+   "total_tris": 4248,
+   "axes": "glTFはY-up。幅=X / 厚み=Y / 長さ=-Z(根元z=0, 先端z=-Length)。**UE側の最終的な軸は未検証** → docs/04 P0 の Blender→UE 疎通で必ず確認",
+   "exporter": "tools/export_blades.py",
+   "validators": "tools/check_glb.py (ファイル直読み・Blender不要・こちらが正) / tools/verify_blades.py (Blenderへ読み戻し)"
   },
-  "monsters": {
-    "_naming": "MON_{TYPE}",
-    "_note": "v0.7(④準拠): 標準8 + ボス4 = 12種。旧 MON_ELITE_GUARDIAN / MON_CRYSTAL_LORD は4ボス体系に吸収して廃止。ポイント値・spawn_at_sec は SystemSpec §9 のチューニング定数。",
-    "_p1_note": "P1 で素体を作るのは p1:true の8体のみ。残り4体は P2+(既存シルエットの派生/キットバッシュで作れる)。",
-    "library": [
-      {
-        "key": "MON_ENERGY_ORB",
-        "name": "ENERGY ORB",
-        "points": 5,
-        "ai": "SPLIT",
-        "drops": "energy_particle",
-        "is_objective": false,
-        "p1": true,
-        "note": "浮遊球。A-3 単体クリスタル流用。分裂は orb_split_max で上限管理",
-        "height_m": 0.21,
-        "scale_note": "CRYS_S 流用（新規 geometry ゼロ）。専用 glb を作らない",
-        "dims_status": "provisional",
-        "built": true,
-        "max_extent_m": 0.3,
-        "glb": null,
-        "geometry_id": "CRYS_S"
-      },
-      {
-        "key": "MON_CRYSTAL_SPIDER",
-        "name": "CRYSTAL SPIDER",
-        "points": 10,
-        "ai": "CHASE",
-        "drops": "crystal_shard",
-        "is_objective": false,
-        "p1": true,
-        "note": "多脚型の基準シルエット",
-        "height_m": 0.55,
-        "scale_note": "多脚型の基準。低く這う。8脚+前面コア",
-        "dims_status": "provisional",
-        "built": true,
-        "tris": 998,
-        "glb": "assets/monsters/MON_CRYSTAL_SPIDER.glb",
-        "role_in_roster": "基準形（残り5体はここから派生）",
-        "max_extent_m": 0.877
-      },
-      {
-        "key": "MON_CORE_MINION",
-        "name": "CORE MINION",
-        "points": 15,
-        "ai": "SUICIDE",
-        "drops": "core_module",
-        "is_objective": false,
-        "p1": true,
-        "note": "小型人型の基準。群れで出現",
-        "height_m": 0.9,
-        "scale_note": "小型人型の基準。群れる。胸コア",
-        "dims_status": "provisional",
-        "built": true,
-        "tris": 726,
-        "glb": "assets/monsters/MON_CORE_MINION.glb",
-        "role_in_roster": "基準形（残り5体はここから派生）",
-        "max_extent_m": 0.9
-      },
-      {
-        "key": "MON_BLINK_WASP",
-        "name": "BLINK WASP",
-        "points": 20,
-        "ai": "BLINK",
-        "drops": "wasp_wing",
-        "is_objective": false,
-        "p1": true,
-        "note": "飛行型の基準",
-        "height_m": 0.7,
-        "scale_note": "飛行型の基準。SPIDER の胴+羽4枚。原点は底面 z=0",
-        "dims_status": "provisional",
-        "built": true,
-        "max_extent_m": 1.59,
-        "tris": 774,
-        "glb": "assets/monsters/MON_BLINK_WASP.glb"
-      },
-      {
-        "key": "MON_DEFENSE_DRONE",
-        "name": "DEFENSE DRONE",
-        "points": 25,
-        "ai": "RANGED",
-        "drops": "drone_chip",
-        "is_objective": false,
-        "p1": false,
-        "note": "遠隔レーザー。ビームレイヤーのPvE版",
-        "height_m": 1.0,
-        "scale_note": "浮遊砲台（P2+）",
-        "dims_status": "provisional",
-        "built": false
-      },
-      {
-        "key": "MON_SHARD_GOLEM",
-        "name": "SHARD GOLEM",
-        "points": 30,
-        "ai": "AOE",
-        "drops": "shard_core+buff",
-        "is_objective": false,
-        "p1": true,
-        "note": "中型の基準。弱点コア可視",
-        "height_m": 1.6,
-        "scale_note": "中型の基準。MINION の中型化。弱点コアを相対的に大きく",
-        "dims_status": "provisional",
-        "built": true,
-        "max_extent_m": 1.6,
-        "tris": 1072,
-        "glb": "assets/monsters/MON_SHARD_GOLEM.glb"
-      },
-      {
-        "key": "MON_SHIELD_CRAB",
-        "name": "SHIELD CRAB",
-        "points": 35,
-        "ai": "GUARD",
-        "drops": "shield_plate",
-        "is_objective": false,
-        "p1": true,
-        "note": "装甲/甲殻型の基準。正面耐性↑=AngleFactor の教材",
-        "height_m": 1.15,
-        "scale_note": "装甲/甲殻型の基準。甲殻が正面を守り、コアは側面外側に露出",
-        "dims_status": "provisional",
-        "built": true,
-        "max_extent_m": 2.141,
-        "tris": 1234,
-        "glb": "assets/monsters/MON_SHIELD_CRAB.glb"
-      },
-      {
-        "key": "MON_PLASMA_HOUND",
-        "name": "PLASMA HOUND",
-        "points": 40,
-        "ai": "LOCKON",
-        "drops": "plasma_gem",
-        "is_objective": false,
-        "p1": false,
-        "note": "四足獣型。SPIDER/CRAB の派生で作れる",
-        "height_m": 1.35,
-        "scale_note": "四足獣型（P2+）",
-        "dims_status": "provisional",
-        "built": false
-      },
-      {
-        "key": "MON_CRYSTAL_BEHEMOTH",
-        "name": "BOSS B-01: CRYSTAL BEHEMOTH",
-        "points": 500,
-        "ai": "AOE+SUMMON",
-        "drops": "unique_blade:ベヒモスブレード+map_buff",
-        "is_objective": true,
-        "spawn_at_sec": 120,
-        "p1": true,
-        "note": "ボス素体の基準。B-02/B-03 の派生元",
-        "height_m": 3.6,
-        "scale_note": "ボス素体の基準。B-02/B-03 の派生元",
-        "dims_status": "provisional",
-        "built": true,
-        "tris": 1626,
-        "glb": "assets/monsters/MON_CRYSTAL_BEHEMOTH.glb",
-        "role_in_roster": "基準形（残り5体はここから派生）",
-        "max_extent_m": 3.6
-      },
-      {
-        "key": "MON_VOID_SENTINEL",
-        "name": "BOSS B-02: VOID SENTINEL",
-        "points": 800,
-        "ai": "BLINK+RANGED",
-        "drops": "unique_blade:センチネルコアブレード+map_buff",
-        "is_objective": true,
-        "spawn_at_sec": 240,
-        "p1": false,
-        "note": "B-01 のキットバッシュ派生",
-        "height_m": 4.0,
-        "scale_note": "B-01 のキットバッシュ派生（P2+）",
-        "dims_status": "provisional",
-        "built": false
-      },
-      {
-        "key": "MON_NEO_TYRANT",
-        "name": "BOSS B-03: NEO-TYRANT",
-        "points": 1200,
-        "ai": "HOMING+MELEE_COMBO",
-        "drops": "unique_blade:タイラントブレード+map_buff",
-        "is_objective": true,
-        "spawn_at_sec": 360,
-        "p1": false,
-        "note": "B-01 のキットバッシュ派生",
-        "height_m": 4.5,
-        "scale_note": "B-01 のキットバッシュ派生（P2+）",
-        "dims_status": "provisional",
-        "built": false
-      },
-      {
-        "key": "MON_APEX_OVERLORD",
-        "name": "BOSS B-04: APEX OVERLORD",
-        "points": 2000,
-        "ai": "FIELDWIDE+TIMESTOP",
-        "drops": "unique_blade:オーバーロードブレード+map_buff",
-        "is_objective": true,
-        "spawn_at_sec": 450,
-        "p1": true,
-        "note": "最終ボス。マッチ内再湧きなし。終盤の焦点。Mythic 排出率最高",
-        "height_m": 5.2,
-        "scale_note": "最終ボス。BEHEMOTH の別格化(腕4本)。SENTINEL を大きく超える",
-        "dims_status": "provisional",
-        "built": true,
-        "max_extent_m": 5.2,
-        "tris": 2220,
-        "glb": "assets/monsters/MON_APEX_OVERLORD.glb"
-      }
-    ],
-    "_unique_blade_note": "ボスの固有名ブレードは geometry を新規作成しない。36形状 + Mythic ティント + 固有 effect_id + 固有 display_name で表現(07_Decisions_v06.md Q-E)。",
-    "_builder": "tools/mon_monster.py ← **単一真実源**。.blend / .glb は生成物",
-    "_blend": "assets/monsters/MON_all.blend",
-    "_status": "✅ v0.8.6 P1 の8体すべて完了(2026-08-13)。assets/monsters/*.glb 7件(MON_ENERGY_ORB は CRYS_S 流用のため専用ファイル無し)。全13項目パス + R-3 サイズ序列検査パス",
-    "_materials": [
-      "METAL_BODY",
-      "METAL_SUB",
-      "GLOW_CORE",
-      "GLOW_LINE",
-      "CRYSTAL_NODE"
-    ],
-    "_modules": {
-      "torso()": "胴体。多面体をつぶした結晶質の塊(装甲板の枚数で性格を変える)",
-      "limb()": "関節つきの脚/腕。テーパー角柱の連鎖。**脚も腕も同じ関数**(bend と方向で差)",
-      "crystal_cluster_on()": "**A-3 と同じ比率**で体表から結晶を生やす(母数球0.20S / small 0.110S×0.32S / hero 0.070S×0.78S)。『同じ世界の結晶』に見えることを数値レベルで保証する",
-      "core()": "弱点コア。GLOW_CORE の独立パーツ(R-3)。**胴体の前面Yを渡すこと**(中心だと埋まって見えない)"
-    },
-    "_scale_basis": "**設計判断**(モンスターに寸法入り資料がないため / docs/05 A-6.1)。帯: 機体0.35m < 標準モンスター < SEN_EXECRATOR 8.00m (v0.9.1 上方修正)。**ボスは帯を超えてよい**。サイズの序列とポイント値の序列を一致させている(R-3: 強さは可視化)。⚠ 全て provisional。glTF extras に dims_status を刻んである",
-    "_export": {
-      "dir": "assets/monsters/",
-      "count_done": 3,
-      "format": "glTF2.0 binary (GLB)",
-      "total_bytes": 208212,
-      "budget_tris": "小型2,000 / 中型5,000 / ボス15,000 (docs/05 §8)",
-      "exporter": "tools/export_monster.py",
-      "validator": "tools/check_monster_glb.py (ファイル直読み・Blender不要・こちらが正)"
-    },
-    "_check_note": "検査に**設計意図そのもの**を入れてある: has_weak_core(弱点コアが独立パーツ) / has_crystal_growth(CRYSTAL_NODE が全体の8%超) / core_not_dominant(誤配検知) / size_band(標準は機体〜EXECRATOR、ボスは WARDEN 超)",
-    "_r3_size_order": "**サイズ序列 = ポイント序列**を機械検査している(check_monster_glb.py の monotonic)。⚠ 指標は**高さではなく最大差し渡し**。高さで測ると WASP(20P)<MINION(15P)、CRAB(35P)<GOLEM(30P) と逆転して見えるが、画面上の存在感は最大差し渡しで決まる(飛行型は翼で、甲殻型は横に広い)。最大差し渡しでは 0.300→5.200m まで完全に単調",
-    "_wasp_origin_note": "飛行型 MON_BLINK_WASP も**原点は底面 z=0**(他アセットと同じ)。浮遊高さはメッシュに焼かず UE の spawn パラメータで持つ。焼くと配置規約が飛行型だけ例外になる(CLAUDE.md §5)",
-    "_crab_r3_note": "MON_SHIELD_CRAB の甲殻は正面から弱点コアを守るが、**コアは甲殻の横幅より外に張り出しており 正面からも見える**。R-3 は『情報の可視性』であって『到達可能性』ではないので両立する。『正面はダメ、回り込め』がシルエットで読める = AngleFactor の教材(docs/05 A-6.5)",
-    "_orb_share_note": "MON_ENERGY_ORB / ITEM_ENERGY_CRYSTAL / CRYS_S の**3者が同一 geometry**になる。敵だけ挙動が違うので、UE で**敵性を示す色相+明滅**を必ず付けること。形が同じまま挙動だけ違うのは可視化(R-3)の観点で最も危険なパターン"
+  "_gn_inputs": {
+   "Length": "L1-L4 [m]",
+   "Thickness": "T1-T3 [m]",
+   "Facets": "F1-F3 [count]",
+   "Shoulder Pos": "0.35 (0=肩なし。Segments刻み=0.1にスナップされ実効0.4)",
+   "Shoulder Width": "1.30 (肩での幅倍率・根元は肩の77% = モデルシートの菱形準拠・下限1.0)",
+   "Taper Exp": "0.75 (36形状で共通)",
+   "Segments": "10 (36形状で共通)"
   },
-  "sentinels": {
-    "_naming": "SEN_{NAME}",
-    "_note": "v0.8(⑥⑦準拠): 巡回者2種。MON_* とは役割が逆＝獲物ではなく執行者。points を持たず、スコア源ではなく圧力源。失速(RPMn<0.35が3秒)したプレイヤーを狩る『第2の死』。詳細は docs/00 §5g / docs/02 §2b。",
-    "_p1_note": "**P1 では作らない**(docs/05 A-9 に記録のみ)。P1 は A-1 ブレード(完了) → A-2 GM_SPINNER の順。スコープを広げないこと。",
-    "_output_dir": "assets/sentinels/",
-    "_modelsheets": "concept/modelsheet/sentinels/",
-    "_scale_note": "機体は全幅1.35m/高さ0.35m。Guardian は **8.0〜12.0m** = 機体全幅の6〜9倍(v0.9.1 上方修正・Ric)。見上げる大きさ＝威圧感を素体段階で担保する。初期案 2.3/2.8m(⑥⑦) と 4.3m(新シート) は不採用だが記録として残す。Bipedal 表記も不採用で脚部は浮遊(接地しない)を維持。",
-    "_mesh_split_note": "コア(弱点)は独立パーツに分ける(露出時に発光/可視性を UE で切り替えるため)。WARDEN のハンマーも別オブジェクト(振り上げ/叩きつけで独立して動く)。",
-    "library": [
-      {
-        "key": "SEN_EXECRATOR",
-        "name": "EXECRATOR",
-        "archetype": "EXECRATOR",
-        "role": "単体高速追跡・失速者を狩る執行者",
-        "height_m": 2.3,
-        "mass_kg": 180,
-        "move_speed": "高速",
-        "attack": "高",
-        "durability": "中",
-        "attacks": [
-          "斬撃ラッシュ",
-          "突進斬り",
-          "エネルギー投射",
-          "結晶展開"
-        ],
-        "weak_point": "コア(露出時)",
-        "drop_rarity": "Epic以上。低確率で Mythic",
-        "p1": false,
-        "modelsheet": "concept/modelsheet/sentinels/SEN_EXECRATOR_modelsheet.png"
-      },
-      {
-        "key": "SEN_CRUSHER_WARDEN",
-        "name": "CRUSHER WARDEN",
-        "archetype": "WARDEN",
-        "role": "範囲制圧・エリアに居座るのを罰する",
-        "height_m": 2.8,
-        "mass_kg": 620,
-        "move_speed": "中速",
-        "attack": "極高",
-        "durability": "高",
-        "attacks": [
-          "ハンマー振り上げ",
-          "跳躍叩きつけ(粉砕)",
-          "衝撃波拡散",
-          "破砕フィールド生成"
-        ],
-        "weak_point": "コア(露出時)",
-        "drop_rarity": "Epic以上",
-        "locomotion": "脚部は浮遊(重力削脚)。地形を問わず追跡する",
-        "p1": false,
-        "modelsheet": "concept/modelsheet/sentinels/SEN_CRUSHER_WARDEN_modelsheet.png"
-      }
-    ]
-  },
-  "items": {
-    "_naming": "ITEM_{NAME}",
-    "_note": "v0.7(④準拠): フィールド拾得物6種。**Blender で新規アセットは作らない** — ENERGY_CRYSTAL は A-3 単体クリスタル流用、その他は UE の発光プリミティブ+VFX。効果は UE DT_Items/DT_Buffs 側。",
-    "library": [
-      {
-        "key": "ITEM_ENERGY_CRYSTAL",
-        "name": "ENERGY CRYSTAL",
-        "effect": "instant_points",
-        "value": 5,
-        "geometry": "CRYS_S 流用（新規作成なし）",
-        "visual_separation": "**UE 側でティント/VFX を変えて区別する**(Ric判断 v0.8.4 / v0.8.6 で ORB を追加)。CRYS_S / ITEM_ENERGY_CRYSTAL / MON_ENERGY_ORB の**3者が同一 geometry**。拾得ノードとアイテムは穏やかな発光、**敵 ORB は敵性を示す色相+明滅**。形が同じまま挙動だけ違うのは可視化(R-3)の観点で最も危険なパターンなので必須。Blender では何もしない"
-      },
-      {
-        "key": "ITEM_SPEED_ORB",
-        "name": "SPEED ORB",
-        "effect": "speed_up",
-        "duration_sec": 15,
-        "geometry": "UE VFX"
-      },
-      {
-        "key": "ITEM_ATTACK_CORE",
-        "name": "ATTACK CORE",
-        "effect": "attack_up",
-        "duration_sec": 20,
-        "geometry": "UE VFX"
-      },
-      {
-        "key": "ITEM_SHIELD_MATRIX",
-        "name": "SHIELD MATRIX",
-        "effect": "shield",
-        "duration_sec": 30,
-        "geometry": "UE VFX"
-      },
-      {
-        "key": "ITEM_XP_UNIT",
-        "name": "XP UNIT",
-        "effect": "xp_gain_up",
-        "duration_sec": 30,
-        "geometry": "UE VFX",
-        "note": "マッチ内XPのみ。アカウント恒久強化には接続しない(R-2/R-8)"
-      },
-      {
-        "key": "ITEM_RANDOM_BUFF",
-        "name": "RANDOM BUFF",
-        "effect": "random",
-        "duration_sec": null,
-        "geometry": "UE VFX"
-      }
-    ]
-  },
-  "hazards": {
-    "_naming": "HAZ_{NAME}",
-    "_note": "v0.7(④準拠): 環境ハザード5種。判定はサーバ権威。ダメージ/間隔は SystemSpec §9。",
-    "library": [
-      {
-        "key": "HAZ_CRYSTAL_SPIKE",
-        "name": "CRYSTAL SPIKE",
-        "effect": "接触ダメージ",
-        "blender": true,
-        "p1": true,
-        "note": "棘状クリスタル(A-3派生)。当たり判定が読める明快な形状"
-      },
-      {
-        "key": "HAZ_LASER_GRID",
-        "name": "LASER GRID",
-        "effect": "一定間隔でレーザー攻撃",
-        "blender": true,
-        "p1": true,
-        "note": "発射装置の筐体のみ。レーザー本体は UE VFX"
-      },
-      {
-        "key": "HAZ_ENERGY_STORM",
-        "name": "ENERGY STORM",
-        "effect": "エリア内継続ダメージ",
-        "blender": false,
-        "p1": false,
-        "note": "UE VFX/ボリューム。ABYSS_GATE 外周収縮の実体"
-      },
-      {
-        "key": "HAZ_GRAVITY_WELL",
-        "name": "GRAVITY WELL",
-        "effect": "吸引エリアに引き寄せ",
-        "blender": false,
-        "p1": false,
-        "note": "UE 物理ボリューム。実装コスト高・後回し"
-      },
-      {
-        "key": "HAZ_WARP_GATE",
-        "name": "WARP GATE",
-        "effect": "ランダム移動",
-        "blender": false,
-        "p1": false,
-        "note": "新規作成しない。既存 WARP_gate_* (A-5) の再掲"
-      }
-    ]
-  },
-  "stages": {
-    "_naming": "STAGE_{NAME}",
-    "_note": "v0.5: 6ステージ。モジュラー構築。ギミック4類型=資源争奪/地形戦術/物理変化/エリア収縮。",
-    "_module_naming": "MOD_{name}",
-    "_builder": "tools/stage_kit.py (単一真実源) -> tools/export_stage.py -> tools/check_stage_glb.py",
-    "_blend": "assets/stages/STAGE_KIT.blend",
-    "_review": "assets/stages/MOD_review.png",
-    "_status": "A-7 完了(v0.9.0): ステップ1=共通モジュール5種(Ric承認済) + ステップ2=組み立て済み2ステージ。",
-    "_assembled_builder": "tools/stage_build.py -> tools/export_stage.py -> tools/check_stage_assembled.py / レビュー tools/render_stage_layout.py",
-    "_assembled_seed": 20260813,
-    "_assembled_note": "組み立ては配置のみ。新規 geometry なし。全インスタンスが既存 .glb のメッシュを共有する。",
-    "assembled": [
-      {
-        "key": "STAGE_CRYSTAL_FACTORY",
-        "file": "assets/stages/STAGE_CRYSTAL_FACTORY.glb",
-        "nodes": 847,
-        "tiles": 709,
-        "tris": 87844,
-        "budget": 150000,
-        "arena_radius_m": 30.0,
-        "flat": true,
-        "narrowest_corridor_m": 2.4954,
-        "max_adjacent_step_m": 0.0,
-        "layers": "CORE r<10 開けた円形広場(遮蔽0) / MID 10-21 柱11+配管8で射線を切る / OUTER 21-30 遮蔽42",
-        "warps": "bi x3 / one x2(入口=外周・出口=中核) / rand x2。全ゲート足元が同一 z"
-      },
-      {
-        "key": "STAGE_SHATTERED_PLAINS",
-        "file": "assets/stages/STAGE_SHATTERED_PLAINS.glb",
-        "nodes": 1102,
-        "tiles": 1003,
-        "tris": 125514,
-        "budget": 150000,
-        "arena_radius_m": 54.0,
-        "flat": false,
-        "narrowest_corridor_m": 2.454,
-        "max_adjacent_step_m": 0.125,
-        "elevation_span_m": 2.0,
-        "tiers": "低地 z=0.0 (r<10・中核) / 中段 z=1.0 (r 26-32) / 高台 z=2.0 (r 48-54)",
-        "ramps": "遷移帯1に3本・遷移帯2に2本。幅8.0m固定。1タイルあたり 0.125m 上げる(<hover 0.15)。ランプ以外の遷移帯は床を張らない=谷",
-        "layers": "CORE=低地(遮蔽0) / MID=中段 CRYS_L x23 が landmark 兼遮蔽 / OUTER=高台 遮蔽40",
-        "warps": "bi x2(中段の平坦部) / one x2(入口=高台・出口=低地) / rand x1。全ゲート足元が同一 z"
-      }
-    ],
-    "_dims_status": "provisional",
-    "_dims_source": "ステージのモデルシートは存在しない。確定済みアセットの実測値から導出(docs/05 A-7.1)。モデルシート受領時は実測で上書きする。",
-    "_origin_rule": "MOD_floor_tile のみ**上面 z=0**(歩行面が世界の基準)。他4種は**底面 z=0**(床の上に立つ)。一律ではないので検査も分ける。",
-    "_tile_pitch_m": 2.0,
-    "_hover_independence": "hover_height は未決(docs/02 §9・候補 0.10-0.30m)。MOD_rubble は最大高 0.08 < 下限、MOD_cover_block は 1.10 > 上限。どちらに決まっても通過可否の結論が変わらないよう候補レンジの外側に置いてある。",
-    "_layer_usage": "docs/09 の3層構造での使い分け: 外周=cover_block 多め / 中間=pillar・pipe で射線を切る / 中核=floor_tile のみ(開けている)。高低差は floor_tile を別の z に敷いて作る(段差モジュールは新設しない)。",
-    "modules": [
-      {
-        "key": "MOD_floor_tile",
-        "size_m": [2.0, 0.2, 2.0],
-        "tris": 84,
-        "budget": 200,
-        "role": "床。2.0m角スラブ。1タイル幅=2.0m > スイープ円1.5588m。継ぎ目なく敷ける=ワープを置ける平坦面"
-      },
-      {
-        "key": "MOD_pillar",
-        "size_m": [0.866, 3.0, 1.0],
-        "tris": 116,
-        "budget": 1000,
-        "role": "柱。高さ3.0m=ワープ枠と同じ帯。中間層で射線を切る"
-      },
-      {
-        "key": "MOD_pipe",
-        "size_m": [4.0, 1.525, 0.65],
-        "tris": 192,
-        "budget": 500,
-        "role": "配管。長さ4.0m(タイル2枚)・芯高1.20m=CRYS_L と同じ帯。中間層の視線を切る"
-      },
-      {
-        "key": "MOD_rubble",
-        "size_m": [1.19, 0.08, 1.336],
-        "tris": 56,
-        "budget": 300,
-        "role": "瓦礫。最大高0.08m。必ず通過できる装飾(遮蔽の役目は持たない)"
-      },
-      {
-        "key": "MOD_dome_shell",
-        "size_m": [120.0, 26.71, 120.0],
-        "tris": 2688,
-        "budget": 8000,
-        "aperture_diameter_m": 36.0,
-        "aperture_ratio": 0.3,
-        "normals": "inward (内側から見る内壁シェル)",
-        "role": "ドーム天蓋の内壁。docs/10 I-2「壁がない・ドーム内壁が境界」を成立させる唯一の構造物。ステージごとに一様スケールして使う。⚠ 一様スケールだと高さが連動するため FACTORY(直径60m)では天蓋13.4m=Guardian 12.0m の1.1倍にしかならない。ステップ2で非一様スケールか別サイズ書き出しかを要判断"
-      },
-      {
-        "key": "MOD_cover_block",
-        "size_m": [1.696, 1.1, 0.88],
-        "tris": 84,
-        "budget": 800,
-        "role": "遮蔽。高さ1.10m=機体高0.35の3.1倍。必ず壁でビーム射線を切る。CRYS_L 1.20 より低く landmark 序列を壊さない"
-      }
-    ],
-    "_module_total_tris": 3220,
-    "_stage_budget_tris": 150000,
-    "library": [
-      {
-        "key": "STAGE_CRYSTAL_FACTORY",
-        "name": "CRYSTAL FACTORY",
-        "gimmick": "工場内エネルギーコア争奪",
-        "impl_cost": "low"
-      },
-      {
-        "key": "STAGE_SHATTERED_PLAINS",
-        "name": "SHATTERED PLAINS",
-        "gimmick": "巨大クリスタル荒野・高低差",
-        "impl_cost": "low"
-      },
-      {
-        "key": "STAGE_NEON_CITY_RUINS",
-        "name": "NEON CITY RUINS",
-        "gimmick": "崩壊都市・狭通路/障害物(射線切り)",
-        "impl_cost": "mid"
-      },
-      {
-        "key": "STAGE_ENERGY_CORE",
-        "name": "ENERGY CORE",
-        "gimmick": "中央コア争奪でポイント増加",
-        "impl_cost": "mid"
-      },
-      {
-        "key": "STAGE_GRAVITY_LAB",
-        "name": "GRAVITY LAB",
-        "gimmick": "重力変化+ランダムワープ",
-        "impl_cost": "high(後回し推奨)"
-      },
-      {
-        "key": "STAGE_ABYSS_GATE",
-        "name": "ABYSS GATE",
-        "gimmick": "外周=危険エリア/中央ゲート起動=勝利の鍵",
-        "impl_cost": "high"
-      }
-    ]
-  },
-  "warp": {
-    "_gn_tree": "GN_Warp_Gate",
-    "_naming": "WARP_gate_{variant}",
-    "_note": "屈折渦はUE側(WARP_SURFACE の面に載せる)。Blenderは枠+穴の素体のみ。",
-    "library": [
-      {
-        "key": "WARP_gate_bi",
-        "variant": "双方向",
-        "tris": 2852,
-        "bytes": 138656,
-        "glb": "assets/warp/WARP_gate_bi.glb",
-        "silhouette": "同径の枠を ±Y 対称に3枚並べた樽状ケージ + 支柱。±Y から見た姿が完全に同一 = どちらからでも入れる"
-      },
-      {
-        "key": "WARP_gate_one",
-        "variant": "一方通行(矢印ジオメトリで識別)",
-        "tris": 2496,
-        "bytes": 120444,
-        "glb": "assets/warp/WARP_gate_one.glb",
-        "silhouette": "入口(−Y)側にだけ漏斗 + 出口(+Y)側にだけ矢印。強い非対称で入口/出口が形だけで判別できる"
-      },
-      {
-        "key": "WARP_gate_rand",
-        "variant": "ランダム",
-        "tris": 2240,
-        "bytes": 111444,
-        "glb": "assets/warp/WARP_gate_rand.glb",
-        "silhouette": "枠が壊れた不規則な弧 + 乱れたスパイク。滑らかな同心リングを作らない = 行き先不定"
-      }
-    ],
-    "_builder": "tools/warp_gate.py ← **単一真実源**。.blend / .glb は生成物",
-    "_blend": "assets/warp/WARP_gates.blend",
-    "_status": "✅ v0.8.4 完了(2026-08-13)。assets/warp/*.glb 3件・全10項目検証パス",
-    "_materials": [
-      "METAL_BODY",
-      "METAL_SUB",
-      "GLOW_LINE",
-      "WARP_SURFACE"
-    ],
-    "_axis_rule": "枠の軸は Y(機体は ±Y 方向に通過)。原点は開口中心の真下・地面レベル",
-    "_opening": {
-      "inner_diameter_m": 2.7,
-      "derivation": "**確定値からの導出**（設計判断ではない）。機体は回転するので必要なのは全幅ではなくスイープ円。最大 = GM_COREDRILL(socket 0.5238) + L4(0.55) → R_tip 1.0738 → スイープ 2.1476m。余裕25% → 2.685 → 2.70m に丸めた",
-      "worst_case_sweep_m": 2.1476,
-      "worst_case_source": "GM_COREDRILL + L4",
-      "margin_pct": 25.7,
-      "radial_clearance_m": 0.276,
-      "opening_bottom_z_m": -0.05,
-      "note": "開口下端が地中に入るので、機体は地面レベルでそのまま通過できる"
+  "_gn_invariants": "bbox = (W_root, L, T) 厳密一致 / 原点=根元y=0 / +Y外向き / マテリアルスロットは BLADE_CRYSTAL 1枠のみ / 36形状の枠組み不変。ビルダー実行時に自動検査される",
+  "_drop_form_note": "モデルシートのブレードは両端が尖った菱形=ドロップ品の姿。GN が作るのは装着形態(根元は平キャップ=ソケット接続面)。落ちているブレードの見た目は UE 側でミラーインスタンスを足して菱形にする想定(新規geometry不要)。要Ric判断・P2以降(docs/05 A-1.2)",
+  "_units_note": "v0.8.1: L/T は実メートル。L=0.20/0.30/0.40/0.55。旧値(60/90/120/160) および v0.7.1 の誤較正値(0.15/0.225/0.30/0.40) はどちらも廃止。混在禁止。",
+  "_params": {
+   "L": {
+    "L1": 0.2,
+    "L2": 0.3,
+    "L3": 0.4,
+    "L4": 0.55,
+    "unit": "m",
+    "meaning": "length(reach) = 露出長。ソケット(半径0.38m)から先端まで",
+    "legacy_unitless": "60/90/120/160 (廃止)。v0.7.1 の 0.15/0.225/0.30/0.40 も**誤較正のため廃止**",
+    "calibration": "L3=0.40 が基準。全幅(先端間) √3×(0.38+0.40)=1.351m = モデルシートSPEC 1.35m と一致",
+    "l4_note": "0.533 からの丸め。端数を後続計算に持ち込まないため。L1-L3 は 0.10 刻み、L4 だけ 0.15 跳ねる",
+    "equipped_overall_width_m": {
+     "L1": 1.0046,
+     "L2": 1.1778,
+     "L3": 1.351,
+     "L4": 1.6108
     },
-    "_variant_rule": "R-3: **シルエットで区別する**。表面のマークだけだと遠距離・乱戦で読めないため、輪郭そのものを変えている",
-    "_export": {
-      "dir": "assets/warp/",
-      "count": 3,
-      "format": "glTF2.0 binary (GLB)",
-      "total_bytes": 370544,
-      "budget_tris": 8000,
-      "exporter": "tools/export_warp.py",
-      "validator": "tools/check_warp_glb.py (ファイル直読み・Blender不要・こちらが正)"
-    },
-    "_bugfix_note": "⚠ ここで bmesh のマテリアル付与バグを発見した。id(f) で新旧の面を判定していたが、BMFace の Python ラッパは GC されると id が再利用されるため material_index が付かない面が出る。**A-2 機体も汚染されていた**(BLADE_CRYSTAL が全体の54%を占めていた → 修正後36 tris)。面の個数で境界を取る方式に修正し、検査もマテリアルごとの tris を数える形に強化した。docs/05 A-5.5"
-  },
-  "fracture": {
-    "_ref_image": "concept/ref/ref_fracture.jpg",
-    "_naming": "FRAC_{source}_{density}",
-    "_note": "Niagaraメッシュパーティクル用の破片群。放射状三角破断(ref_fracture.jpg)。",
-    "library": [
-      {
-        "key": "FRAC_blade_lo",
-        "source": "blade",
-        "density": "lo(遠景/軽量)",
-        "source_asset": "BLADE_L3_T2_F2",
-        "pieces": 8,
-        "total_tris": 320,
-        "max_tris_per_piece": 58,
-        "bytes": 20364,
-        "glb": "assets/fracture/FRAC_blade_lo.glb"
-      },
-      {
-        "key": "FRAC_blade_hi",
-        "source": "blade",
-        "density": "hi(キル演出)",
-        "source_asset": "BLADE_L3_T2_F2",
-        "pieces": 26,
-        "total_tris": 578,
-        "max_tris_per_piece": 49,
-        "bytes": 43796,
-        "glb": "assets/fracture/FRAC_blade_hi.glb"
-      },
-      {
-        "key": "FRAC_crystal_lo",
-        "source": "crystal",
-        "density": "lo(遠景/軽量)",
-        "source_asset": "CRYS_M",
-        "pieces": 16,
-        "total_tris": 686,
-        "max_tris_per_piece": 60,
-        "bytes": 59892,
-        "glb": "assets/fracture/FRAC_crystal_lo.glb"
-      },
-      {
-        "key": "FRAC_crystal_hi",
-        "source": "crystal",
-        "density": "hi(キル演出)",
-        "source_asset": "CRYS_M",
-        "pieces": 48,
-        "total_tris": 1928,
-        "max_tris_per_piece": 60,
-        "bytes": 160172,
-        "glb": "assets/fracture/FRAC_crystal_hi.glb"
-      }
-    ],
-    "_builder": "tools/frac_preset.py ← **単一真実源**。.glb は生成物",
-    "_status": "✅ v0.8.7 完了(2026-08-13)。assets/fracture/*.glb 4件・全7項目パス",
-    "_method": "**衝撃点を通る平面での再帰二分割**。Voronoi セル分割は『塊』になり参照画像の薄片にならないので採らなかった。衝撃点を共有する平面で切ると放射状のくさびになる。元メッシュを切り分けるだけなので**破片群は元の bbox を厳密に再現する**(= t=0 で元の形に組み上がる。飛散は UE のアニメーション)。全面を三角化。",
-    "_source_note": "元形状は**書き出し済みの glb を読み戻して**使う(ビルダー内で作り直すと出荷物とズレる)",
-    "_ue_note": "縁のネオン発光は UE。Blender は稜線が立つ形を作るだけ(CLAUDE.md §5)",
-    "_budget": {
-      "max_tris_per_piece": 60,
-      "reason": "Niagara メッシュパーティクルとして数百個描画されるので1個の重さが直接効く",
-      "over_budget_policy": "減数化する。lo は『遠景/軽量』なので簡略化されるのはむしろ正しい(LOD と同じ)"
-    },
-    "_check_note": "⚠ 当初『破片が薄片であること』を絶対値で検査したが**検査の側が誤り**だった。薄さは破砕の質ではなく元形状の性質(BLADE 0.100=板 / CRYS_M 0.700=塊)。薄さは情報として出すに留め、合否は no_degenerate_slivers(退化破片が無いこと)だけを見る。docs/05 A-4.3",
-    "_export": {
-      "dir": "assets/fracture/",
-      "count": 4,
-      "format": "glTF2.0 binary (GLB)",
-      "total_bytes": 284224,
-      "layout": "1ファイルに全破片を別ノードとして格納。破片は元の位置のまま",
-      "exporter": "tools/export_frac.py",
-      "validator": "tools/check_frac_glb.py (ファイル直読み・Blender不要・こちらが正)"
-    },
-    "_i1": {
-      "status": "**未決のまま**。両パス比較用のプリセットとして A(ベイク)を用意した。決着は P0/P3 の実測後",
-      "load_estimate_40players": {
-        "worst_case_25pct_simultaneous": {
-          "machines": 10,
-          "blades": 50,
-          "pieces": 1300,
-          "tris": 28860
-        },
-        "note": "Niagara が破片より多く撒くことを見込んで x2-3 でも最悪 8万 tris 程度。描画コストとしては小さい",
-        "draw_calls": "エミッタ単位でバッチされるので破片数では増えない。メッシュ種別4種 -> 4-8 ドローコール"
-      },
-      "A_blender_bake": {
-        "pros": "見た目を完全に制御できる(R-7 の最優先に直結) / CPU ほぼゼロ / 容量 284KB / 完全にクライアント演出で同期不要",
-        "cons": "破片数が固定で打撃ごとの変化がない / 破片同士・地形との相互作用が無い"
-      },
-      "B_ue_chaos": {
-        "needs": "Geometry Collection アセットの事前オーサリングが**どのみち必要**(手間は消えない)",
-        "pros": "毎回違う壊れ方 / 破片が積み重なる・転がる",
-        "cons": "最悪 剛体1300個が同時に物理演算 = CPU 圧迫 / solver 任せで狙った絵になりにくい / クライアント間で結果が発散"
-      },
-      "current_view": "30-40人という同時数と、R-7 が『見た目の作り込み』を最優先する価値階層を踏まえると **A が有利**。B の利点(毎回違う壊れ方・物理的相互作用)は、乱戦で1300個が飛ぶ状況では誰も観測できない。ただし**ボス撃破など見せ場が1体だけの場面**では B の説得力が効く可能性がある"
+    "equipped_sweep_diameter_m": {
+     "L1": 1.16,
+     "L2": 1.36,
+     "L3": 1.56,
+     "L4": 1.86
     }
+   },
+   "T": {
+    "T1": 0.02,
+    "T2": 0.04,
+    "T3": 0.06,
+    "unit": "m",
+    "meaning": "thickness(durability_base)。Solidify のZ方向厚み",
+    "legacy_unitless": "0.2/0.4/0.6 (廃止・比率は保存: 旧値/10)",
+    "calibration": "機体高0.35mに対し 5.7% / 11% / 17%。L と別スケールなのは、同じ/400だと0.5mmの箔になり成立しないため"
+   },
+   "F": {
+    "F1": 4,
+    "F2": 6,
+    "F3": 8,
+    "unit": "count(無次元)",
+    "meaning": "facets(edge_sharpness/輝き)",
+    "bevel_rule": "ベベル幅 = T / F。最小フィーチャ T1/F3 = 2.5mm(下限。これ以上細かくしない)"
+   },
+   "W_root": {
+    "rule": "0.45 * L",
+    "unit": "m",
+    "meaning": "根元幅。長さ:幅 ≈ 2.2:1 を全4サイズで維持。ソケットリング(半径0.38m・円周2.39m)に3枚が干渉せず収まる",
+    "status": "v0.7.1 定義 / v0.8.1 でも比率は不変(0.45*L)"
+   },
+   "origin_rule": "ブレードの原点は根元(ソケット接続面)、+Y が外向き。UE で socket_radius に置くだけで生えるようにする"
   },
-  "machines": {
-    "_naming": "GM_{NAME}",
-    "_note": "v0.5: 6機体クラス制。スロット基数=3(全機体共通)+Tierボーナス。中央ハブ共通+外周ソケット等角配置。",
-    "library": [
-      {
-        "key": "GM_SPINNER",
-        "name": "SPINNER",
-        "class": "ASSAULT",
-        "slot_base": 3,
-        "silhouette": "3回対称。円盤ギア+三角フレーム。バランス万能の基準形",
-        "modelsheet": "concept/modelsheet/GM_SPINNER_modelsheet.png",
-        "dims_m": {
-          "overall_width": 1.35,
-          "height": 0.35,
-          "socket_radius": 0.3794,
-          "r_tip": 0.7794,
-          "sweep_diameter": 1.5588
-        },
-        "material_slots": [
-          "METAL_BODY",
-          "METAL_SUB",
-          "GLOW_CORE",
-          "GLOW_LINE",
-          "BLADE_CRYSTAL"
-        ],
-        "note": "実測基準体。モデルシート準拠。",
-        "dims_status": "confirmed",
-        "builder": "tools/gm_machine.py (SPEC['GM_SPINNER']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する",
-        "glb": "assets/machines/GM_SPINNER.glb",
-        "blend": "assets/machines/GM_SPINNER.blend",
-        "status": "v0.8.2 構築済み(三角フレーム追加)・全幅1.3510m(SPEC 1.35と+1mm)・軸整合もglTF内で検証済み・2,236tris(上限8000/目標4000-5000内)・**Ric承認ゲート待ち**",
-        "tris": 2236,
-        "sockets": "SOCKET_BLADE_01..03 を glTF の空ノードとして同梱。r=0.38 / 0,120,240度 / +Y が外向き",
-        "outline": {
-          "lobes": 3,
-          "sharpness": 1.0,
-          "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
-        }
-      },
-      {
-        "key": "GM_TRIEDGE",
-        "name": "TRI-EDGE",
-        "class": "ASSASSIN",
-        "slot_base": 3,
-        "silhouette": "3回対称・尖鋭(sharp 2.6)。最小・薄い。当たり判定が小さい",
-        "dims_m": {
-          "overall_width": 1.15,
-          "height": 0.3,
-          "socket_radius": 0.264,
-          "r_tip": 0.664,
-          "sweep_diameter": 1.328
-        },
-        "dims_status": "provisional",
-        "material_slots": [
-          "METAL_BODY",
-          "METAL_SUB",
-          "GLOW_CORE",
-          "GLOW_LINE",
-          "BLADE_CRYSTAL"
-        ],
-        "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
-        "outline": {
-          "lobes": 3,
-          "sharpness": 2.6,
-          "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
-        },
-        "tris": 2236,
-        "glb": "assets/machines/GM_TRIEDGE.glb",
-        "builder": "tools/gm_machine.py (SPEC['GM_TRIEDGE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
-      },
-      {
-        "key": "GM_RINGBLADE",
-        "name": "RING BLADE",
-        "class": "DEFENDER",
-        "slot_base": 3,
-        "silhouette": "真円(lobes=0)の連続リング。二重リングで厚い外周",
-        "dims_m": {
-          "overall_width": 1.55,
-          "height": 0.4,
-          "socket_radius": 0.4949,
-          "r_tip": 0.8949,
-          "sweep_diameter": 1.7898
-        },
-        "dims_status": "provisional",
-        "material_slots": [
-          "METAL_BODY",
-          "METAL_SUB",
-          "GLOW_CORE",
-          "GLOW_LINE",
-          "BLADE_CRYSTAL"
-        ],
-        "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
-        "outline": {
-          "lobes": 0,
-          "sharpness": 1.0,
-          "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
-        },
-        "tris": 2740,
-        "glb": "assets/machines/GM_RINGBLADE.glb",
-        "builder": "tools/gm_machine.py (SPEC['GM_RINGBLADE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
-      },
-      {
-        "key": "GM_CROSSGEAR",
-        "name": "CROSS GEAR",
-        "class": "ALL_ROUNDER",
-        "slot_base": 3,
-        "silhouette": "4回対称のX字。**ソケット3枠と対称数が一致しないためボスで支持**",
-        "dims_m": {
-          "overall_width": 1.35,
-          "height": 0.35,
-          "socket_radius": 0.3794,
-          "r_tip": 0.7794,
-          "sweep_diameter": 1.5588
-        },
-        "dims_status": "provisional",
-        "material_slots": [
-          "METAL_BODY",
-          "METAL_SUB",
-          "GLOW_CORE",
-          "GLOW_LINE",
-          "BLADE_CRYSTAL"
-        ],
-        "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
-        "outline": {
-          "lobes": 4,
-          "sharpness": 1.6,
-          "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
-        },
-        "tris": 2712,
-        "glb": "assets/machines/GM_CROSSGEAR.glb",
-        "builder": "tools/gm_machine.py (SPEC['GM_CROSSGEAR']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
-      },
-      {
-        "key": "GM_STARBLADE",
-        "name": "STAR BLADE",
-        "class": "ARTILLERY",
-        "slot_base": 3,
-        "silhouette": "6回対称の星型。6は3の倍数なのでソケットは全て頂点に乗る",
-        "dims_m": {
-          "overall_width": 1.45,
-          "height": 0.32,
-          "socket_radius": 0.4372,
-          "r_tip": 0.8372,
-          "sweep_diameter": 1.6744
-        },
-        "dims_status": "provisional",
-        "material_slots": [
-          "METAL_BODY",
-          "METAL_SUB",
-          "GLOW_CORE",
-          "GLOW_LINE",
-          "BLADE_CRYSTAL"
-        ],
-        "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
-        "outline": {
-          "lobes": 6,
-          "sharpness": 1.9,
-          "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
-        },
-        "tris": 2812,
-        "glb": "assets/machines/GM_STARBLADE.glb",
-        "builder": "tools/gm_machine.py (SPEC['GM_STARBLADE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
-      },
-      {
-        "key": "GM_COREDRILL",
-        "name": "CORE DRILL",
-        "class": "DESTROYER",
-        "slot_base": 3,
-        "silhouette": "3回対称・鈍重(sharp 0.55)+中央ドリル突起。最大・最重量",
-        "dims_m": {
-          "overall_width": 1.6,
-          "height": 0.45,
-          "socket_radius": 0.5238,
-          "r_tip": 0.9238,
-          "sweep_diameter": 1.8476
-        },
-        "dims_status": "provisional",
-        "material_slots": [
-          "METAL_BODY",
-          "METAL_SUB",
-          "GLOW_CORE",
-          "GLOW_LINE",
-          "BLADE_CRYSTAL"
-        ],
-        "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
-        "outline": {
-          "lobes": 3,
-          "sharpness": 0.55,
-          "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
-        },
-        "tris": 2480,
-        "glb": "assets/machines/GM_COREDRILL.glb",
-        "builder": "tools/gm_machine.py (SPEC['GM_COREDRILL']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
-      }
+  "_naming": "BLADE_L{n}_T{n}_F{n}",
+  "_count": 36,
+  "_batch": true,
+  "library": [
+   "BLADE_L1_T1_F1",
+   "BLADE_L1_T1_F2",
+   "BLADE_L1_T1_F3",
+   "BLADE_L1_T2_F1",
+   "BLADE_L1_T2_F2",
+   "BLADE_L1_T2_F3",
+   "BLADE_L1_T3_F1",
+   "BLADE_L1_T3_F2",
+   "BLADE_L1_T3_F3",
+   "BLADE_L2_T1_F1",
+   "BLADE_L2_T1_F2",
+   "BLADE_L2_T1_F3",
+   "BLADE_L2_T2_F1",
+   "BLADE_L2_T2_F2",
+   "BLADE_L2_T2_F3",
+   "BLADE_L2_T3_F1",
+   "BLADE_L2_T3_F2",
+   "BLADE_L2_T3_F3",
+   "BLADE_L3_T1_F1",
+   "BLADE_L3_T1_F2",
+   "BLADE_L3_T1_F3",
+   "BLADE_L3_T2_F1",
+   "BLADE_L3_T2_F2",
+   "BLADE_L3_T2_F3",
+   "BLADE_L3_T3_F1",
+   "BLADE_L3_T3_F2",
+   "BLADE_L3_T3_F3",
+   "BLADE_L4_T1_F1",
+   "BLADE_L4_T1_F2",
+   "BLADE_L4_T1_F3",
+   "BLADE_L4_T2_F1",
+   "BLADE_L4_T2_F2",
+   "BLADE_L4_T2_F3",
+   "BLADE_L4_T3_F1",
+   "BLADE_L4_T3_F2",
+   "BLADE_L4_T3_F3"
+  ],
+  "_rarity_note": "rarity は geometry と直交(5段: Common/Rare/Epic/Legendary/Mythic)。色/効果はUE DT_Blades側。"
+ },
+ "crystals": {
+  "_gn_tree": "GN_Crystal_Cluster",
+  "_naming": "CRYS_{size}",
+  "_ref_image": "concept/ref/ref_crystal.jpg",
+  "_reuse_note": "ITEM_ENERGY_CRYSTAL(v0.7) は CRYS_S の geometry をそのまま流用する。専用アセットは作らない。⚠ 見た目が同一になるため、区別が要る場合は UE のティント/VFX で分ける(geometryは増やさない)",
+  "library": [
+   {
+    "key": "CRYS_S",
+    "footprint_m": 0.3,
+    "height_m": 0.21,
+    "tris": 750,
+    "bytes": 49076,
+    "glb": "assets/crystals/CRYS_S.glb",
+    "role": "少量ポイント。**ITEM_ENERGY_CRYSTAL と兼用**。機体高0.35mより低い拾得サイズ"
+   },
+   {
+    "key": "CRYS_M",
+    "footprint_m": 0.6,
+    "height_m": 0.42,
+    "tris": 880,
+    "bytes": 57344,
+    "glb": "assets/crystals/CRYS_M.glb",
+    "role": "中量ポイント。機体より高く、近づく判断が要る"
+   },
+   {
+    "key": "CRYS_L",
+    "footprint_m": 1.2,
+    "height_m": 0.829,
+    "tris": 1010,
+    "bytes": 65616,
+    "glb": "assets/crystals/CRYS_L.glb",
+    "role": "大量ポイント/密集地帯。機体全幅1.35mに匹敵する landmark"
+   }
+  ],
+  "_gn_builder": "tools/gn_crystal.py ← **単一真実源**。.blend / .glb は生成物",
+  "_gn_blend": "assets/gn_trees/GN_Crystal_Cluster.blend",
+  "_status": "✅ v0.8.3 完了(2026-08-12)。assets/crystals/*.glb 3件・全10項目検証パス",
+  "_material_slot": "CRYSTAL_NODE 1枠のみ(名前だけ。中身はUE)。**マスターマテリアル集合への追加**(機体の5種とは別)",
+  "_origin_rule": "原点は**底面 z=0**。地面配置が座標そのままで済む",
+  "_scale_basis": "**画像からの実測ではなく設計判断**。ref_crystal.jpg に寸法線が無く、concept_01 は65°パースで 同奥行きの機体×クリスタルのペアを特定できないため導出を断念した(docs/05 A-3.1)。機体高0.35m / hover_height候補0.10-0.30m / 機体全幅1.35m との関係から決めている。⚠ 寸法入りの資料が出たら実測で上書きすること",
+  "_export": {
+   "dir": "assets/crystals/",
+   "count": 3,
+   "format": "glTF2.0 binary (GLB)",
+   "total_bytes": 172036,
+   "budget_tris": 1500,
+   "exporter": "tools/export_crystal.py",
+   "validator": "tools/check_crystal_glb.py (ファイル直読み・Blender不要・こちらが正)"
+  },
+  "_impl_notes": "① Density は面積あたりの値なので Density/Size^2 を渡して本数を Size に依存させない(そうしないと形状が Size に線形でなくなり正規化が破綻) ② 点は上半球のみに撒く(全方位だと下向き結晶が床に埋まり『ウニ』になる) ③ Seed は候補走査で縦横比0.70に最も近いものを自動選択(手で選ぶと根拠のない値が固定される)"
+ },
+ "monsters": {
+  "_naming": "MON_{TYPE}",
+  "_note": "v0.7(④準拠): 標準8 + ボス4 = 12種。旧 MON_ELITE_GUARDIAN / MON_CRYSTAL_LORD は4ボス体系に吸収して廃止。ポイント値・spawn_at_sec は SystemSpec §9 のチューニング定数。",
+  "_p1_note": "P1 で素体を作るのは p1:true の8体のみ。残り4体は P2+(既存シルエットの派生/キットバッシュで作れる)。 v0.9.9: MON_CRYSTAL_HARVESTER を追加（標準9種目・素体8体目。ORB は CRYS_S 流用のため実作成数は8のまま）。",
+  "library": [
+   {
+    "key": "MON_ENERGY_ORB",
+    "name": "ENERGY ORB",
+    "points": 5,
+    "ai": "SPLIT",
+    "drops": "energy_particle",
+    "is_objective": false,
+    "p1": true,
+    "note": "浮遊球。A-3 単体クリスタル流用。分裂は orb_split_max で上限管理",
+    "height_m": 0.21,
+    "scale_note": "CRYS_S 流用（新規 geometry ゼロ）。専用 glb を作らない",
+    "dims_status": "provisional",
+    "built": true,
+    "max_extent_m": 0.3,
+    "glb": null,
+    "geometry_id": "CRYS_S"
+   },
+   {
+    "key": "MON_CRYSTAL_SPIDER",
+    "name": "CRYSTAL SPIDER",
+    "points": 10,
+    "ai": "CHASE",
+    "drops": "crystal_shard",
+    "is_objective": false,
+    "p1": true,
+    "note": "多脚型の基準シルエット",
+    "height_m": 0.55,
+    "scale_note": "多脚型の基準。低く這う。8脚+前面コア",
+    "dims_status": "provisional",
+    "built": true,
+    "tris": 998,
+    "glb": "assets/monsters/MON_CRYSTAL_SPIDER.glb",
+    "role_in_roster": "基準形（残り5体はここから派生）",
+    "max_extent_m": 0.877
+   },
+   {
+    "key": "MON_CORE_MINION",
+    "name": "CORE MINION",
+    "points": 15,
+    "ai": "SUICIDE",
+    "drops": "core_module",
+    "is_objective": false,
+    "p1": true,
+    "note": "小型人型の基準。群れで出現",
+    "height_m": 0.9,
+    "scale_note": "小型人型の基準。群れる。胸コア",
+    "dims_status": "provisional",
+    "built": true,
+    "tris": 726,
+    "glb": "assets/monsters/MON_CORE_MINION.glb",
+    "role_in_roster": "基準形（残り5体はここから派生）",
+    "max_extent_m": 0.9
+   },
+   {
+    "key": "MON_BLINK_WASP",
+    "name": "BLINK WASP",
+    "points": 20,
+    "ai": "BLINK",
+    "drops": "wasp_wing",
+    "is_objective": false,
+    "p1": true,
+    "note": "飛行型の基準",
+    "height_m": 0.7,
+    "scale_note": "飛行型の基準。SPIDER の胴+羽4枚。原点は底面 z=0",
+    "dims_status": "provisional",
+    "built": true,
+    "max_extent_m": 1.015,
+    "tris": 774,
+    "glb": "assets/monsters/MON_BLINK_WASP.glb",
+    "correction_v099": "翼を設計 span 1.10 へ是正。旧実装は実測 1.59（+45% 逸脱）で、高さしか検査していなかったため素通りしていた。extent_matches_record 検査（±10%）で再発防止"
+   },
+   {
+    "key": "MON_CRYSTAL_HARVESTER",
+    "name": "CRYSTAL HARVESTER",
+    "points": 25,
+    "ai": "EVASIVE",
+    "behavior": "Neutral / Evasive（逃げる敵。追いかける必要がある）",
+    "drops": "crystal_blade(rare)+crystal_fin(common)+energy_points",
+    "is_objective": false,
+    "p1": true,
+    "note": "第6の型「放射結晶体」（v0.9.9 追加 / Ric 承認）。本作初の逃げる敵。結晶を後方(+Y)へ彗星の尾のように流し、弱点コアは尾側に露出（「追う→追いつく→背後を取る」の報酬構造と造形が一致 / R-3）",
+    "height_m": 1.2,
+    "weight_kg": 380,
+    "scale_note": "全高/幅 1.2 m（モデルシート準拠）。25P は BLINK_WASP 20 と SHIELD_CRAB 35 の間",
+    "weak_core": "Dark Violet Core（尾側=後方に露出・独立パーツ）",
+    "modelsheet": "concept/modelsheet/monsters/MON_CRYSTAL_HARVESTER_modelsheet.png",
+    "dims_status": "provisional",
+    "built": true,
+    "tris": 626,
+    "glb": "assets/monsters/MON_CRYSTAL_HARVESTER.glb",
+    "max_extent_m": 1.269,
+    "crystal_rear_bias_m": 0.116
+   },
+   {
+    "key": "MON_DEFENSE_DRONE",
+    "name": "DEFENSE DRONE",
+    "points": 25,
+    "ai": "RANGED",
+    "drops": "drone_chip",
+    "is_objective": false,
+    "p1": false,
+    "note": "遠隔レーザー。ビームレイヤーのPvE版",
+    "height_m": 1.0,
+    "scale_note": "浮遊砲台（P2+）",
+    "dims_status": "provisional",
+    "built": false
+   },
+   {
+    "key": "MON_SHARD_GOLEM",
+    "name": "SHARD GOLEM",
+    "points": 30,
+    "ai": "AOE",
+    "drops": "shard_core+buff",
+    "is_objective": false,
+    "p1": true,
+    "note": "中型の基準。弱点コア可視",
+    "height_m": 1.6,
+    "scale_note": "中型の基準。MINION の中型化。弱点コアを相対的に大きく",
+    "dims_status": "provisional",
+    "built": true,
+    "max_extent_m": 1.6,
+    "tris": 1072,
+    "glb": "assets/monsters/MON_SHARD_GOLEM.glb"
+   },
+   {
+    "key": "MON_SHIELD_CRAB",
+    "name": "SHIELD CRAB",
+    "points": 35,
+    "ai": "GUARD",
+    "drops": "shield_plate",
+    "is_objective": false,
+    "p1": true,
+    "note": "装甲/甲殻型の基準。正面耐性↑=AngleFactor の教材",
+    "height_m": 1.15,
+    "scale_note": "装甲/甲殻型の基準。甲殻が正面を守り、コアは側面外側に露出",
+    "dims_status": "provisional",
+    "built": true,
+    "max_extent_m": 2.141,
+    "tris": 1234,
+    "glb": "assets/monsters/MON_SHIELD_CRAB.glb"
+   },
+   {
+    "key": "MON_PLASMA_HOUND",
+    "name": "PLASMA HOUND",
+    "points": 40,
+    "ai": "LOCKON",
+    "drops": "plasma_gem",
+    "is_objective": false,
+    "p1": false,
+    "note": "四足獣型。SPIDER/CRAB の派生で作れる",
+    "height_m": 1.35,
+    "scale_note": "四足獣型（P2+）",
+    "dims_status": "provisional",
+    "built": false
+   },
+   {
+    "key": "MON_CRYSTAL_BEHEMOTH",
+    "name": "BOSS B-01: CRYSTAL BEHEMOTH",
+    "points": 500,
+    "ai": "AOE+SUMMON",
+    "drops": "unique_blade:ベヒモスブレード+map_buff",
+    "is_objective": true,
+    "spawn_at_sec": 120,
+    "p1": true,
+    "note": "ボス素体の基準。B-02/B-03 の派生元",
+    "height_m": 3.6,
+    "scale_note": "ボス素体の基準。B-02/B-03 の派生元",
+    "dims_status": "provisional",
+    "built": true,
+    "tris": 1626,
+    "glb": "assets/monsters/MON_CRYSTAL_BEHEMOTH.glb",
+    "role_in_roster": "基準形（残り5体はここから派生）",
+    "max_extent_m": 3.6
+   },
+   {
+    "key": "MON_VOID_SENTINEL",
+    "name": "BOSS B-02: VOID SENTINEL",
+    "points": 800,
+    "ai": "BLINK+RANGED",
+    "drops": "unique_blade:センチネルコアブレード+map_buff",
+    "is_objective": true,
+    "spawn_at_sec": 240,
+    "p1": false,
+    "note": "B-01 のキットバッシュ派生",
+    "height_m": 4.0,
+    "scale_note": "B-01 のキットバッシュ派生（P2+）",
+    "dims_status": "provisional",
+    "built": false
+   },
+   {
+    "key": "MON_NEO_TYRANT",
+    "name": "BOSS B-03: NEO-TYRANT",
+    "points": 1200,
+    "ai": "HOMING+MELEE_COMBO",
+    "drops": "unique_blade:タイラントブレード+map_buff",
+    "is_objective": true,
+    "spawn_at_sec": 360,
+    "p1": false,
+    "note": "B-01 のキットバッシュ派生",
+    "height_m": 4.5,
+    "scale_note": "B-01 のキットバッシュ派生（P2+）",
+    "dims_status": "provisional",
+    "built": false
+   },
+   {
+    "key": "MON_APEX_OVERLORD",
+    "name": "BOSS B-04: APEX OVERLORD",
+    "points": 2000,
+    "ai": "FIELDWIDE+TIMESTOP",
+    "drops": "unique_blade:オーバーロードブレード+map_buff",
+    "is_objective": true,
+    "spawn_at_sec": 450,
+    "p1": true,
+    "note": "最終ボス。マッチ内再湧きなし。終盤の焦点。Mythic 排出率最高",
+    "height_m": 5.2,
+    "scale_note": "最終ボス。BEHEMOTH の別格化(腕4本)。SENTINEL を大きく超える",
+    "dims_status": "provisional",
+    "built": true,
+    "max_extent_m": 5.2,
+    "tris": 2220,
+    "glb": "assets/monsters/MON_APEX_OVERLORD.glb"
+   }
+  ],
+  "_unique_blade_note": "ボスの固有名ブレードは geometry を新規作成しない。36形状 + Mythic ティント + 固有 effect_id + 固有 display_name で表現(07_Decisions_v06.md Q-E)。",
+  "_builder": "tools/mon_monster.py ← **単一真実源**。.blend / .glb は生成物",
+  "_blend": "assets/monsters/MON_all.blend",
+  "_status": "✅ v0.8.6 P1 の8体すべて完了(2026-08-13)。assets/monsters/*.glb 7件(MON_ENERGY_ORB は CRYS_S 流用のため専用ファイル無し)。全13項目パス + R-3 サイズ序列検査パス",
+  "_materials": [
+   "METAL_BODY",
+   "METAL_SUB",
+   "GLOW_CORE",
+   "GLOW_LINE",
+   "CRYSTAL_NODE"
+  ],
+  "_modules": {
+   "torso()": "胴体。多面体をつぶした結晶質の塊(装甲板の枚数で性格を変える)",
+   "limb()": "関節つきの脚/腕。テーパー角柱の連鎖。**脚も腕も同じ関数**(bend と方向で差)",
+   "crystal_cluster_on()": "**A-3 と同じ比率**で体表から結晶を生やす(母数球0.20S / small 0.110S×0.32S / hero 0.070S×0.78S)。『同じ世界の結晶』に見えることを数値レベルで保証する",
+   "core()": "弱点コア。GLOW_CORE の独立パーツ(R-3)。**胴体の前面Yを渡すこと**(中心だと埋まって見えない)"
+  },
+  "_scale_basis": "**設計判断**(モンスターに寸法入り資料がないため / docs/05 A-6.1)。帯: 機体0.35m < 標準モンスター < SEN_EXECRATOR 8.00m (v0.9.1 上方修正)。**ボスは帯を超えてよい**。サイズの序列とポイント値の序列を一致させている(R-3: 強さは可視化)。⚠ 全て provisional。glTF extras に dims_status を刻んである",
+  "_export": {
+   "dir": "assets/monsters/",
+   "count_done": 3,
+   "format": "glTF2.0 binary (GLB)",
+   "total_bytes": 208212,
+   "budget_tris": "小型2,000 / 中型5,000 / ボス15,000 (docs/05 §8)",
+   "exporter": "tools/export_monster.py",
+   "validator": "tools/check_monster_glb.py (ファイル直読み・Blender不要・こちらが正)"
+  },
+  "_check_note": "検査に**設計意図そのもの**を入れてある: has_weak_core(弱点コアが独立パーツ) / has_crystal_growth(CRYSTAL_NODE が全体の8%超) / core_not_dominant(誤配検知) / size_band(標準は機体〜EXECRATOR、ボスは WARDEN 超)",
+  "_r3_size_order": "**サイズ序列 = ポイント序列**を機械検査している(check_monster_glb.py の monotonic)。⚠ 指標は**高さではなく最大差し渡し**。高さで測ると WASP(20P)<MINION(15P)、CRAB(35P)<GOLEM(30P) と逆転して見えるが、画面上の存在感は最大差し渡しで決まる(飛行型は翼で、甲殻型は横に広い)。最大差し渡しでは 0.300→5.200m まで完全に単調",
+  "_wasp_origin_note": "飛行型 MON_BLINK_WASP も**原点は底面 z=0**(他アセットと同じ)。浮遊高さはメッシュに焼かず UE の spawn パラメータで持つ。焼くと配置規約が飛行型だけ例外になる(CLAUDE.md §5)",
+  "_crab_r3_note": "MON_SHIELD_CRAB の甲殻は正面から弱点コアを守るが、**コアは甲殻の横幅より外に張り出しており 正面からも見える**。R-3 は『情報の可視性』であって『到達可能性』ではないので両立する。『正面はダメ、回り込め』がシルエットで読める = AngleFactor の教材(docs/05 A-6.5)",
+  "_orb_share_note": "MON_ENERGY_ORB / ITEM_ENERGY_CRYSTAL / CRYS_S の**3者が同一 geometry**になる。敵だけ挙動が違うので、UE で**敵性を示す色相+明滅**を必ず付けること。形が同じまま挙動だけ違うのは可視化(R-3)の観点で最も危険なパターン"
+ },
+ "sentinels": {
+  "_naming": "SEN_{NAME}",
+  "_note": "v0.8(⑥⑦準拠): 巡回者2種。MON_* とは役割が逆＝獲物ではなく執行者。points を持たず、スコア源ではなく圧力源。失速(RPMn<0.35が3秒)したプレイヤーを狩る『第2の死』。詳細は docs/00 §5g / docs/02 §2b。",
+  "_p1_note": "**P1 では作らない**(docs/05 A-9 に記録のみ)。P1 は A-1 ブレード(完了) → A-2 GM_SPINNER の順。スコープを広げないこと。",
+  "_output_dir": "assets/sentinels/",
+  "_modelsheets": "concept/modelsheet/sentinels/",
+  "_scale_note": "機体は全幅1.35m/高さ0.35m。Guardian は **8.0〜12.0m** = 機体全幅の6〜9倍(v0.9.1 上方修正・Ric)。見上げる大きさ＝威圧感を素体段階で担保する。初期案 2.3/2.8m(⑥⑦) と 4.3m(新シート) は不採用だが記録として残す。Bipedal 表記も不採用で脚部は浮遊(接地しない)を維持。",
+  "_mesh_split_note": "コア(弱点)は独立パーツに分ける(露出時に発光/可視性を UE で切り替えるため)。WARDEN のハンマーも別オブジェクト(振り上げ/叩きつけで独立して動く)。",
+  "library": [
+   {
+    "key": "SEN_EXECRATOR",
+    "name": "EXECRATOR",
+    "archetype": "EXECRATOR",
+    "role": "単体高速追跡・失速者を狩る執行者",
+    "height_m": 2.3,
+    "mass_kg": 180,
+    "move_speed": "高速",
+    "attack": "高",
+    "durability": "中",
+    "attacks": [
+     "斬撃ラッシュ",
+     "突進斬り",
+     "エネルギー投射",
+     "結晶展開"
     ],
-    "_socket_rule": "外周に等角配置(3ソケット・120°・半径0.375m)、原点基準。UE Socket として使用。",
-    "_dims_note": "v0.8.1: socket_radius = 全幅(先端間)/√3 − L3(0.40)。**旧式 直径/2 − L3 は 2R と √3R の取り違えによる誤りで廃止**(docs/00 §5b-1.2d)。当たり判定はスイープ円(2·R_tip)を使い、全幅(√3·R_tip)ではない。実測確定は GM_SPINNER のみ。P1 で作るのは GM_SPINNER 1機のみ。",
-    "_material_slot_note": "全機体で5スロット共通(METAL_BODY/METAL_SUB/GLOW_CORE/GLOW_LINE/BLADE_CRYSTAL)。Blenderはスロット名だけ切る。中身はUEマスターマテリアル(docs/00 §5b-1.7)。",
-    "_hub_note": "中央ハブは build_hub() として共通モジュール化済み(tools/gm_machine.py)。残り5機体は RIMS に外周輪郭の関数を足すだけで派生できる。",
-    "_axis_note": "機体とブレードは同じY-up変換を通るため相対姿勢は保たれる(tools/check_machine_glb.py で検証済み)。残る未知はUE内でのワールド全体の向きのみ → docs/04 P0 で実測。",
-    "_silhouette_note": "三角シルエットは lobed_prism() で外周輪郭そのものを r(θ)=r_mid+amp*cos(3θ) にして作る。ソケット同士を直線で結ぶと辺の中点半径が r_vertex/2 になりハブに埋まる。またフレームは歯車より低いZに置くこと(上から歯車を隠さないため)。docs/05 A-2.1",
-    "_status": "✅ v0.8.2 6機体すべて構築・書き出し済み(assets/machines/*.glb)。全6件が検証パス(幅/高さ/ソケット/軸/extras)。GM_SPINNER のみ Ric 承認済み",
-    "_outline_note": "外周輪郭は lobed_prism() の一般形1本で全機体を書く。lobes=0:真円 / 3:三角 / 4:X字 / 6:星型。sharpness>1で尖鋭、<1で鈍重。**対称数を変えるだけで機体差が出る**",
-    "_socket_symmetry_note": "ソケットは全機3枠120°等角で不変。輪郭の対称数とは独立。lobes%%3!=0 かつ lobes!=0 の機体(GM_CROSSGEARのみ)はソケットが輪郭の谷に落ちるため build_mount(boss=True)で支持する。装着面 r=socket_radius は全枠で不変なので寸法・当たり判定には影響しない",
-    "_provisional_note": "dims_status=provisional の5機体はモデルシート未受領。glTF extras にも dims_status/source を書き出しているので、ファイル単体で流通しても確定値と誤読されない"
+    "weak_point": "コア(露出時)",
+    "drop_rarity": "Epic以上。低確率で Mythic",
+    "p1": false,
+    "modelsheet": "concept/modelsheet/sentinels/SEN_EXECRATOR_modelsheet.png"
+   },
+   {
+    "key": "SEN_CRUSHER_WARDEN",
+    "name": "CRUSHER WARDEN",
+    "archetype": "WARDEN",
+    "role": "範囲制圧・エリアに居座るのを罰する",
+    "height_m": 2.8,
+    "mass_kg": 620,
+    "move_speed": "中速",
+    "attack": "極高",
+    "durability": "高",
+    "attacks": [
+     "ハンマー振り上げ",
+     "跳躍叩きつけ(粉砕)",
+     "衝撃波拡散",
+     "破砕フィールド生成"
+    ],
+    "weak_point": "コア(露出時)",
+    "drop_rarity": "Epic以上",
+    "locomotion": "脚部は浮遊(重力削脚)。地形を問わず追跡する",
+    "p1": false,
+    "modelsheet": "concept/modelsheet/sentinels/SEN_CRUSHER_WARDEN_modelsheet.png"
+   }
+  ]
+ },
+ "items": {
+  "_naming": "ITEM_{NAME}",
+  "_note": "v0.7(④準拠): フィールド拾得物6種。**Blender で新規アセットは作らない** — ENERGY_CRYSTAL は A-3 単体クリスタル流用、その他は UE の発光プリミティブ+VFX。効果は UE DT_Items/DT_Buffs 側。",
+  "library": [
+   {
+    "key": "ITEM_ENERGY_CRYSTAL",
+    "name": "ENERGY CRYSTAL",
+    "effect": "instant_points",
+    "value": 5,
+    "geometry": "CRYS_S 流用（新規作成なし）",
+    "visual_separation": "**UE 側でティント/VFX を変えて区別する**(Ric判断 v0.8.4 / v0.8.6 で ORB を追加)。CRYS_S / ITEM_ENERGY_CRYSTAL / MON_ENERGY_ORB の**3者が同一 geometry**。拾得ノードとアイテムは穏やかな発光、**敵 ORB は敵性を示す色相+明滅**。形が同じまま挙動だけ違うのは可視化(R-3)の観点で最も危険なパターンなので必須。Blender では何もしない"
+   },
+   {
+    "key": "ITEM_SPEED_ORB",
+    "name": "SPEED ORB",
+    "effect": "speed_up",
+    "duration_sec": 15,
+    "geometry": "UE VFX"
+   },
+   {
+    "key": "ITEM_ATTACK_CORE",
+    "name": "ATTACK CORE",
+    "effect": "attack_up",
+    "duration_sec": 20,
+    "geometry": "UE VFX"
+   },
+   {
+    "key": "ITEM_SHIELD_MATRIX",
+    "name": "SHIELD MATRIX",
+    "effect": "shield",
+    "duration_sec": 30,
+    "geometry": "UE VFX"
+   },
+   {
+    "key": "ITEM_XP_UNIT",
+    "name": "XP UNIT",
+    "effect": "xp_gain_up",
+    "duration_sec": 30,
+    "geometry": "UE VFX",
+    "note": "マッチ内XPのみ。アカウント恒久強化には接続しない(R-2/R-8)"
+   },
+   {
+    "key": "ITEM_RANDOM_BUFF",
+    "name": "RANDOM BUFF",
+    "effect": "random",
+    "duration_sec": null,
+    "geometry": "UE VFX"
+   }
+  ]
+ },
+ "hazards": {
+  "_naming": "HAZ_{NAME}",
+  "_note": "v0.7(④準拠): 環境ハザード5種。判定はサーバ権威。ダメージ/間隔は SystemSpec §9。",
+  "library": [
+   {
+    "key": "HAZ_CRYSTAL_SPIKE",
+    "name": "CRYSTAL SPIKE",
+    "effect": "接触ダメージ",
+    "blender": true,
+    "p1": true,
+    "note": "棘状クリスタル(A-3派生)。当たり判定が読める明快な形状"
+   },
+   {
+    "key": "HAZ_LASER_GRID",
+    "name": "LASER GRID",
+    "effect": "一定間隔でレーザー攻撃",
+    "blender": true,
+    "p1": true,
+    "note": "発射装置の筐体のみ。レーザー本体は UE VFX"
+   },
+   {
+    "key": "HAZ_ENERGY_STORM",
+    "name": "ENERGY STORM",
+    "effect": "エリア内継続ダメージ",
+    "blender": false,
+    "p1": false,
+    "note": "UE VFX/ボリューム。ABYSS_GATE 外周収縮の実体"
+   },
+   {
+    "key": "HAZ_GRAVITY_WELL",
+    "name": "GRAVITY WELL",
+    "effect": "吸引エリアに引き寄せ",
+    "blender": false,
+    "p1": false,
+    "note": "UE 物理ボリューム。実装コスト高・後回し"
+   },
+   {
+    "key": "HAZ_WARP_GATE",
+    "name": "WARP GATE",
+    "effect": "ランダム移動",
+    "blender": false,
+    "p1": false,
+    "note": "新規作成しない。既存 WARP_gate_* (A-5) の再掲"
+   }
+  ]
+ },
+ "stages": {
+  "_naming": "STAGE_{NAME}",
+  "_note": "v0.5: 6ステージ。モジュラー構築。ギミック4類型=資源争奪/地形戦術/物理変化/エリア収縮。",
+  "_module_naming": "MOD_{name}",
+  "_builder": "tools/stage_kit.py (単一真実源) -> tools/export_stage.py -> tools/check_stage_glb.py",
+  "_blend": "assets/stages/STAGE_KIT.blend",
+  "_review": "assets/stages/MOD_review.png",
+  "_status": "A-7 完了(v0.9.0): ステップ1=共通モジュール5種(Ric承認済) + ステップ2=組み立て済み2ステージ。",
+  "_assembled_builder": "tools/stage_build.py -> tools/export_stage.py -> tools/check_stage_assembled.py / レビュー tools/render_stage_layout.py",
+  "_assembled_seed": 20260813,
+  "_assembled_note": "組み立ては配置のみ。新規 geometry なし。全インスタンスが既存 .glb のメッシュを共有する。",
+  "assembled": [
+   {
+    "key": "STAGE_CRYSTAL_FACTORY",
+    "file": "assets/stages/STAGE_CRYSTAL_FACTORY.glb",
+    "nodes": 847,
+    "tiles": 709,
+    "tris": 87844,
+    "budget": 150000,
+    "arena_radius_m": 30.0,
+    "flat": true,
+    "narrowest_corridor_m": 2.4954,
+    "max_adjacent_step_m": 0.0,
+    "layers": "CORE r<10 開けた円形広場(遮蔽0) / MID 10-21 柱11+配管8で射線を切る / OUTER 21-30 遮蔽42",
+    "warps": "bi x3 / one x2(入口=外周・出口=中核) / rand x2。全ゲート足元が同一 z"
+   },
+   {
+    "key": "STAGE_SHATTERED_PLAINS",
+    "file": "assets/stages/STAGE_SHATTERED_PLAINS.glb",
+    "nodes": 1102,
+    "tiles": 1003,
+    "tris": 125514,
+    "budget": 150000,
+    "arena_radius_m": 54.0,
+    "flat": false,
+    "narrowest_corridor_m": 2.454,
+    "max_adjacent_step_m": 0.125,
+    "elevation_span_m": 2.0,
+    "tiers": "低地 z=0.0 (r<10・中核) / 中段 z=1.0 (r 26-32) / 高台 z=2.0 (r 48-54)",
+    "ramps": "遷移帯1に3本・遷移帯2に2本。幅8.0m固定。1タイルあたり 0.125m 上げる(<hover 0.15)。ランプ以外の遷移帯は床を張らない=谷",
+    "layers": "CORE=低地(遮蔽0) / MID=中段 CRYS_L x23 が landmark 兼遮蔽 / OUTER=高台 遮蔽40",
+    "warps": "bi x2(中段の平坦部) / one x2(入口=高台・出口=低地) / rand x1。全ゲート足元が同一 z"
+   }
+  ],
+  "_dims_status": "provisional",
+  "_dims_source": "ステージのモデルシートは存在しない。確定済みアセットの実測値から導出(docs/05 A-7.1)。モデルシート受領時は実測で上書きする。",
+  "_origin_rule": "MOD_floor_tile のみ**上面 z=0**(歩行面が世界の基準)。他4種は**底面 z=0**(床の上に立つ)。一律ではないので検査も分ける。",
+  "_tile_pitch_m": 2.0,
+  "_hover_independence": "hover_height は未決(docs/02 §9・候補 0.10-0.30m)。MOD_rubble は最大高 0.08 < 下限、MOD_cover_block は 1.10 > 上限。どちらに決まっても通過可否の結論が変わらないよう候補レンジの外側に置いてある。",
+  "_layer_usage": "docs/09 の3層構造での使い分け: 外周=cover_block 多め / 中間=pillar・pipe で射線を切る / 中核=floor_tile のみ(開けている)。高低差は floor_tile を別の z に敷いて作る(段差モジュールは新設しない)。",
+  "modules": [
+   {
+    "key": "MOD_floor_tile",
+    "size_m": [
+     2.0,
+     0.2,
+     2.0
+    ],
+    "tris": 84,
+    "budget": 200,
+    "role": "床。2.0m角スラブ。1タイル幅=2.0m > スイープ円1.5588m。継ぎ目なく敷ける=ワープを置ける平坦面"
+   },
+   {
+    "key": "MOD_pillar",
+    "size_m": [
+     0.866,
+     3.0,
+     1.0
+    ],
+    "tris": 116,
+    "budget": 1000,
+    "role": "柱。高さ3.0m=ワープ枠と同じ帯。中間層で射線を切る"
+   },
+   {
+    "key": "MOD_pipe",
+    "size_m": [
+     4.0,
+     1.525,
+     0.65
+    ],
+    "tris": 192,
+    "budget": 500,
+    "role": "配管。長さ4.0m(タイル2枚)・芯高1.20m=CRYS_L と同じ帯。中間層の視線を切る"
+   },
+   {
+    "key": "MOD_rubble",
+    "size_m": [
+     1.19,
+     0.08,
+     1.336
+    ],
+    "tris": 56,
+    "budget": 300,
+    "role": "瓦礫。最大高0.08m。必ず通過できる装飾(遮蔽の役目は持たない)"
+   },
+   {
+    "key": "MOD_dome_shell",
+    "size_m": [
+     120.0,
+     26.71,
+     120.0
+    ],
+    "tris": 2688,
+    "budget": 8000,
+    "aperture_diameter_m": 36.0,
+    "aperture_ratio": 0.3,
+    "normals": "inward (内側から見る内壁シェル)",
+    "role": "ドーム天蓋の内壁。docs/10 I-2「壁がない・ドーム内壁が境界」を成立させる唯一の構造物。ステージごとに一様スケールして使う。⚠ 一様スケールだと高さが連動するため FACTORY(直径60m)では天蓋13.4m=Guardian 12.0m の1.1倍にしかならない。ステップ2で非一様スケールか別サイズ書き出しかを要判断"
+   },
+   {
+    "key": "MOD_cover_block",
+    "size_m": [
+     1.696,
+     1.1,
+     0.88
+    ],
+    "tris": 84,
+    "budget": 800,
+    "role": "遮蔽。高さ1.10m=機体高0.35の3.1倍。必ず壁でビーム射線を切る。CRYS_L 1.20 より低く landmark 序列を壊さない"
+   }
+  ],
+  "_module_total_tris": 3220,
+  "_stage_budget_tris": 150000,
+  "library": [
+   {
+    "key": "STAGE_CRYSTAL_FACTORY",
+    "name": "CRYSTAL FACTORY",
+    "gimmick": "工場内エネルギーコア争奪",
+    "impl_cost": "low"
+   },
+   {
+    "key": "STAGE_SHATTERED_PLAINS",
+    "name": "SHATTERED PLAINS",
+    "gimmick": "巨大クリスタル荒野・高低差",
+    "impl_cost": "low"
+   },
+   {
+    "key": "STAGE_NEON_CITY_RUINS",
+    "name": "NEON CITY RUINS",
+    "gimmick": "崩壊都市・狭通路/障害物(射線切り)",
+    "impl_cost": "mid"
+   },
+   {
+    "key": "STAGE_ENERGY_CORE",
+    "name": "ENERGY CORE",
+    "gimmick": "中央コア争奪でポイント増加",
+    "impl_cost": "mid"
+   },
+   {
+    "key": "STAGE_GRAVITY_LAB",
+    "name": "GRAVITY LAB",
+    "gimmick": "重力変化+ランダムワープ",
+    "impl_cost": "high(後回し推奨)"
+   },
+   {
+    "key": "STAGE_ABYSS_GATE",
+    "name": "ABYSS GATE",
+    "gimmick": "外周=危険エリア/中央ゲート起動=勝利の鍵",
+    "impl_cost": "high"
+   }
+  ]
+ },
+ "warp": {
+  "_gn_tree": "GN_Warp_Gate",
+  "_naming": "WARP_gate_{variant}",
+  "_note": "屈折渦はUE側(WARP_SURFACE の面に載せる)。Blenderは枠+穴の素体のみ。",
+  "library": [
+   {
+    "key": "WARP_gate_bi",
+    "variant": "双方向",
+    "tris": 2852,
+    "bytes": 138656,
+    "glb": "assets/warp/WARP_gate_bi.glb",
+    "silhouette": "同径の枠を ±Y 対称に3枚並べた樽状ケージ + 支柱。±Y から見た姿が完全に同一 = どちらからでも入れる"
+   },
+   {
+    "key": "WARP_gate_one",
+    "variant": "一方通行(矢印ジオメトリで識別)",
+    "tris": 2496,
+    "bytes": 120444,
+    "glb": "assets/warp/WARP_gate_one.glb",
+    "silhouette": "入口(−Y)側にだけ漏斗 + 出口(+Y)側にだけ矢印。強い非対称で入口/出口が形だけで判別できる"
+   },
+   {
+    "key": "WARP_gate_rand",
+    "variant": "ランダム",
+    "tris": 2240,
+    "bytes": 111444,
+    "glb": "assets/warp/WARP_gate_rand.glb",
+    "silhouette": "枠が壊れた不規則な弧 + 乱れたスパイク。滑らかな同心リングを作らない = 行き先不定"
+   }
+  ],
+  "_builder": "tools/warp_gate.py ← **単一真実源**。.blend / .glb は生成物",
+  "_blend": "assets/warp/WARP_gates.blend",
+  "_status": "✅ v0.8.4 完了(2026-08-13)。assets/warp/*.glb 3件・全10項目検証パス",
+  "_materials": [
+   "METAL_BODY",
+   "METAL_SUB",
+   "GLOW_LINE",
+   "WARP_SURFACE"
+  ],
+  "_axis_rule": "枠の軸は Y(機体は ±Y 方向に通過)。原点は開口中心の真下・地面レベル",
+  "_opening": {
+   "inner_diameter_m": 2.7,
+   "derivation": "**確定値からの導出**（設計判断ではない）。機体は回転するので必要なのは全幅ではなくスイープ円。最大 = GM_COREDRILL(socket 0.5238) + L4(0.55) → R_tip 1.0738 → スイープ 2.1476m。余裕25% → 2.685 → 2.70m に丸めた",
+   "worst_case_sweep_m": 2.1476,
+   "worst_case_source": "GM_COREDRILL + L4",
+   "margin_pct": 25.7,
+   "radial_clearance_m": 0.276,
+   "opening_bottom_z_m": -0.05,
+   "note": "開口下端が地中に入るので、機体は地面レベルでそのまま通過できる"
+  },
+  "_variant_rule": "R-3: **シルエットで区別する**。表面のマークだけだと遠距離・乱戦で読めないため、輪郭そのものを変えている",
+  "_export": {
+   "dir": "assets/warp/",
+   "count": 3,
+   "format": "glTF2.0 binary (GLB)",
+   "total_bytes": 370544,
+   "budget_tris": 8000,
+   "exporter": "tools/export_warp.py",
+   "validator": "tools/check_warp_glb.py (ファイル直読み・Blender不要・こちらが正)"
+  },
+  "_bugfix_note": "⚠ ここで bmesh のマテリアル付与バグを発見した。id(f) で新旧の面を判定していたが、BMFace の Python ラッパは GC されると id が再利用されるため material_index が付かない面が出る。**A-2 機体も汚染されていた**(BLADE_CRYSTAL が全体の54%を占めていた → 修正後36 tris)。面の個数で境界を取る方式に修正し、検査もマテリアルごとの tris を数える形に強化した。docs/05 A-5.5"
+ },
+ "fracture": {
+  "_ref_image": "concept/ref/ref_fracture.jpg",
+  "_naming": "FRAC_{source}_{density}",
+  "_note": "Niagaraメッシュパーティクル用の破片群。放射状三角破断(ref_fracture.jpg)。",
+  "library": [
+   {
+    "key": "FRAC_blade_lo",
+    "source": "blade",
+    "density": "lo(遠景/軽量)",
+    "source_asset": "BLADE_L3_T2_F2",
+    "pieces": 8,
+    "total_tris": 320,
+    "max_tris_per_piece": 58,
+    "bytes": 20364,
+    "glb": "assets/fracture/FRAC_blade_lo.glb"
+   },
+   {
+    "key": "FRAC_blade_hi",
+    "source": "blade",
+    "density": "hi(キル演出)",
+    "source_asset": "BLADE_L3_T2_F2",
+    "pieces": 26,
+    "total_tris": 578,
+    "max_tris_per_piece": 49,
+    "bytes": 43796,
+    "glb": "assets/fracture/FRAC_blade_hi.glb"
+   },
+   {
+    "key": "FRAC_crystal_lo",
+    "source": "crystal",
+    "density": "lo(遠景/軽量)",
+    "source_asset": "CRYS_M",
+    "pieces": 16,
+    "total_tris": 686,
+    "max_tris_per_piece": 60,
+    "bytes": 59892,
+    "glb": "assets/fracture/FRAC_crystal_lo.glb"
+   },
+   {
+    "key": "FRAC_crystal_hi",
+    "source": "crystal",
+    "density": "hi(キル演出)",
+    "source_asset": "CRYS_M",
+    "pieces": 48,
+    "total_tris": 1928,
+    "max_tris_per_piece": 60,
+    "bytes": 160172,
+    "glb": "assets/fracture/FRAC_crystal_hi.glb"
+   }
+  ],
+  "_builder": "tools/frac_preset.py ← **単一真実源**。.glb は生成物",
+  "_status": "✅ v0.8.7 完了(2026-08-13)。assets/fracture/*.glb 4件・全7項目パス",
+  "_method": "**衝撃点を通る平面での再帰二分割**。Voronoi セル分割は『塊』になり参照画像の薄片にならないので採らなかった。衝撃点を共有する平面で切ると放射状のくさびになる。元メッシュを切り分けるだけなので**破片群は元の bbox を厳密に再現する**(= t=0 で元の形に組み上がる。飛散は UE のアニメーション)。全面を三角化。",
+  "_source_note": "元形状は**書き出し済みの glb を読み戻して**使う(ビルダー内で作り直すと出荷物とズレる)",
+  "_ue_note": "縁のネオン発光は UE。Blender は稜線が立つ形を作るだけ(CLAUDE.md §5)",
+  "_budget": {
+   "max_tris_per_piece": 60,
+   "reason": "Niagara メッシュパーティクルとして数百個描画されるので1個の重さが直接効く",
+   "over_budget_policy": "減数化する。lo は『遠景/軽量』なので簡略化されるのはむしろ正しい(LOD と同じ)"
+  },
+  "_check_note": "⚠ 当初『破片が薄片であること』を絶対値で検査したが**検査の側が誤り**だった。薄さは破砕の質ではなく元形状の性質(BLADE 0.100=板 / CRYS_M 0.700=塊)。薄さは情報として出すに留め、合否は no_degenerate_slivers(退化破片が無いこと)だけを見る。docs/05 A-4.3",
+  "_export": {
+   "dir": "assets/fracture/",
+   "count": 4,
+   "format": "glTF2.0 binary (GLB)",
+   "total_bytes": 284224,
+   "layout": "1ファイルに全破片を別ノードとして格納。破片は元の位置のまま",
+   "exporter": "tools/export_frac.py",
+   "validator": "tools/check_frac_glb.py (ファイル直読み・Blender不要・こちらが正)"
+  },
+  "_i1": {
+   "status": "**未決のまま**。両パス比較用のプリセットとして A(ベイク)を用意した。決着は P0/P3 の実測後",
+   "load_estimate_40players": {
+    "worst_case_25pct_simultaneous": {
+     "machines": 10,
+     "blades": 50,
+     "pieces": 1300,
+     "tris": 28860
+    },
+    "note": "Niagara が破片より多く撒くことを見込んで x2-3 でも最悪 8万 tris 程度。描画コストとしては小さい",
+    "draw_calls": "エミッタ単位でバッチされるので破片数では増えない。メッシュ種別4種 -> 4-8 ドローコール"
+   },
+   "A_blender_bake": {
+    "pros": "見た目を完全に制御できる(R-7 の最優先に直結) / CPU ほぼゼロ / 容量 284KB / 完全にクライアント演出で同期不要",
+    "cons": "破片数が固定で打撃ごとの変化がない / 破片同士・地形との相互作用が無い"
+   },
+   "B_ue_chaos": {
+    "needs": "Geometry Collection アセットの事前オーサリングが**どのみち必要**(手間は消えない)",
+    "pros": "毎回違う壊れ方 / 破片が積み重なる・転がる",
+    "cons": "最悪 剛体1300個が同時に物理演算 = CPU 圧迫 / solver 任せで狙った絵になりにくい / クライアント間で結果が発散"
+   },
+   "current_view": "30-40人という同時数と、R-7 が『見た目の作り込み』を最優先する価値階層を踏まえると **A が有利**。B の利点(毎回違う壊れ方・物理的相互作用)は、乱戦で1300個が飛ぶ状況では誰も観測できない。ただし**ボス撃破など見せ場が1体だけの場面**では B の説得力が効く可能性がある"
   }
+ },
+ "machines": {
+  "_naming": "GM_{NAME}",
+  "_note": "v0.5: 6機体クラス制。スロット基数=3(全機体共通)+Tierボーナス。中央ハブ共通+外周ソケット等角配置。",
+  "library": [
+   {
+    "key": "GM_SPINNER",
+    "name": "SPINNER",
+    "class": "ASSAULT",
+    "slot_base": 3,
+    "silhouette": "3回対称。円盤ギア+三角フレーム。バランス万能の基準形",
+    "modelsheet": "concept/modelsheet/GM_SPINNER_modelsheet.png",
+    "dims_m": {
+     "overall_width": 1.35,
+     "height": 0.35,
+     "socket_radius": 0.3794,
+     "r_tip": 0.7794,
+     "sweep_diameter": 1.5588
+    },
+    "material_slots": [
+     "METAL_BODY",
+     "METAL_SUB",
+     "GLOW_CORE",
+     "GLOW_LINE",
+     "BLADE_CRYSTAL"
+    ],
+    "note": "実測基準体。モデルシート準拠。",
+    "dims_status": "confirmed",
+    "builder": "tools/gm_machine.py (SPEC['GM_SPINNER']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する",
+    "glb": "assets/machines/GM_SPINNER.glb",
+    "blend": "assets/machines/GM_SPINNER.blend",
+    "status": "v0.8.2 構築済み(三角フレーム追加)・全幅1.3510m(SPEC 1.35と+1mm)・軸整合もglTF内で検証済み・2,236tris(上限8000/目標4000-5000内)・**Ric承認ゲート待ち**",
+    "tris": 2236,
+    "sockets": "SOCKET_BLADE_01..03 を glTF の空ノードとして同梱。r=0.38 / 0,120,240度 / +Y が外向き",
+    "outline": {
+     "lobes": 3,
+     "sharpness": 1.0,
+     "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
+    }
+   },
+   {
+    "key": "GM_TRIEDGE",
+    "name": "TRI-EDGE",
+    "class": "ASSASSIN",
+    "slot_base": 3,
+    "silhouette": "3回対称・尖鋭(sharp 2.6)。最小・薄い。当たり判定が小さい",
+    "dims_m": {
+     "overall_width": 1.15,
+     "height": 0.3,
+     "socket_radius": 0.264,
+     "r_tip": 0.664,
+     "sweep_diameter": 1.328
+    },
+    "dims_status": "provisional",
+    "material_slots": [
+     "METAL_BODY",
+     "METAL_SUB",
+     "GLOW_CORE",
+     "GLOW_LINE",
+     "BLADE_CRYSTAL"
+    ],
+    "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
+    "outline": {
+     "lobes": 3,
+     "sharpness": 2.6,
+     "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
+    },
+    "tris": 2236,
+    "glb": "assets/machines/GM_TRIEDGE.glb",
+    "builder": "tools/gm_machine.py (SPEC['GM_TRIEDGE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
+   },
+   {
+    "key": "GM_RINGBLADE",
+    "name": "RING BLADE",
+    "class": "DEFENDER",
+    "slot_base": 3,
+    "silhouette": "真円(lobes=0)の連続リング。二重リングで厚い外周",
+    "dims_m": {
+     "overall_width": 1.55,
+     "height": 0.4,
+     "socket_radius": 0.4949,
+     "r_tip": 0.8949,
+     "sweep_diameter": 1.7898
+    },
+    "dims_status": "provisional",
+    "material_slots": [
+     "METAL_BODY",
+     "METAL_SUB",
+     "GLOW_CORE",
+     "GLOW_LINE",
+     "BLADE_CRYSTAL"
+    ],
+    "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
+    "outline": {
+     "lobes": 0,
+     "sharpness": 1.0,
+     "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
+    },
+    "tris": 2740,
+    "glb": "assets/machines/GM_RINGBLADE.glb",
+    "builder": "tools/gm_machine.py (SPEC['GM_RINGBLADE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
+   },
+   {
+    "key": "GM_CROSSGEAR",
+    "name": "CROSS GEAR",
+    "class": "ALL_ROUNDER",
+    "slot_base": 3,
+    "silhouette": "4回対称のX字。**ソケット3枠と対称数が一致しないためボスで支持**",
+    "dims_m": {
+     "overall_width": 1.35,
+     "height": 0.35,
+     "socket_radius": 0.3794,
+     "r_tip": 0.7794,
+     "sweep_diameter": 1.5588
+    },
+    "dims_status": "provisional",
+    "material_slots": [
+     "METAL_BODY",
+     "METAL_SUB",
+     "GLOW_CORE",
+     "GLOW_LINE",
+     "BLADE_CRYSTAL"
+    ],
+    "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
+    "outline": {
+     "lobes": 4,
+     "sharpness": 1.6,
+     "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
+    },
+    "tris": 2712,
+    "glb": "assets/machines/GM_CROSSGEAR.glb",
+    "builder": "tools/gm_machine.py (SPEC['GM_CROSSGEAR']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
+   },
+   {
+    "key": "GM_STARBLADE",
+    "name": "STAR BLADE",
+    "class": "ARTILLERY",
+    "slot_base": 3,
+    "silhouette": "6回対称の星型。6は3の倍数なのでソケットは全て頂点に乗る",
+    "dims_m": {
+     "overall_width": 1.45,
+     "height": 0.32,
+     "socket_radius": 0.4372,
+     "r_tip": 0.8372,
+     "sweep_diameter": 1.6744
+    },
+    "dims_status": "provisional",
+    "material_slots": [
+     "METAL_BODY",
+     "METAL_SUB",
+     "GLOW_CORE",
+     "GLOW_LINE",
+     "BLADE_CRYSTAL"
+    ],
+    "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
+    "outline": {
+     "lobes": 6,
+     "sharpness": 1.9,
+     "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
+    },
+    "tris": 2812,
+    "glb": "assets/machines/GM_STARBLADE.glb",
+    "builder": "tools/gm_machine.py (SPEC['GM_STARBLADE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
+   },
+   {
+    "key": "GM_COREDRILL",
+    "name": "CORE DRILL",
+    "class": "DESTROYER",
+    "slot_base": 3,
+    "silhouette": "3回対称・鈍重(sharp 0.55)+中央ドリル突起。最大・最重量",
+    "dims_m": {
+     "overall_width": 1.6,
+     "height": 0.45,
+     "socket_radius": 0.5238,
+     "r_tip": 0.9238,
+     "sweep_diameter": 1.8476
+    },
+    "dims_status": "provisional",
+    "material_slots": [
+     "METAL_BODY",
+     "METAL_SUB",
+     "GLOW_CORE",
+     "GLOW_LINE",
+     "BLADE_CRYSTAL"
+    ],
+    "note": "**暫定寸法**。モデルシート未受領。受領時に実測で上書きすること。暫定である旨は manifest / Blenderカスタムプロパティ / glTF extras の3か所に刻んである",
+    "outline": {
+     "lobes": 3,
+     "sharpness": 0.55,
+     "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
+    },
+    "tris": 2480,
+    "glb": "assets/machines/GM_COREDRILL.glb",
+    "builder": "tools/gm_machine.py (SPEC['GM_COREDRILL']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
+   }
+  ],
+  "_socket_rule": "外周に等角配置(3ソケット・120°・半径0.375m)、原点基準。UE Socket として使用。",
+  "_dims_note": "v0.8.1: socket_radius = 全幅(先端間)/√3 − L3(0.40)。**旧式 直径/2 − L3 は 2R と √3R の取り違えによる誤りで廃止**(docs/00 §5b-1.2d)。当たり判定はスイープ円(2·R_tip)を使い、全幅(√3·R_tip)ではない。実測確定は GM_SPINNER のみ。P1 で作るのは GM_SPINNER 1機のみ。",
+  "_material_slot_note": "全機体で5スロット共通(METAL_BODY/METAL_SUB/GLOW_CORE/GLOW_LINE/BLADE_CRYSTAL)。Blenderはスロット名だけ切る。中身はUEマスターマテリアル(docs/00 §5b-1.7)。",
+  "_hub_note": "中央ハブは build_hub() として共通モジュール化済み(tools/gm_machine.py)。残り5機体は RIMS に外周輪郭の関数を足すだけで派生できる。",
+  "_axis_note": "機体とブレードは同じY-up変換を通るため相対姿勢は保たれる(tools/check_machine_glb.py で検証済み)。残る未知はUE内でのワールド全体の向きのみ → docs/04 P0 で実測。",
+  "_silhouette_note": "三角シルエットは lobed_prism() で外周輪郭そのものを r(θ)=r_mid+amp*cos(3θ) にして作る。ソケット同士を直線で結ぶと辺の中点半径が r_vertex/2 になりハブに埋まる。またフレームは歯車より低いZに置くこと(上から歯車を隠さないため)。docs/05 A-2.1",
+  "_status": "✅ v0.8.2 6機体すべて構築・書き出し済み(assets/machines/*.glb)。全6件が検証パス(幅/高さ/ソケット/軸/extras)。GM_SPINNER のみ Ric 承認済み",
+  "_outline_note": "外周輪郭は lobed_prism() の一般形1本で全機体を書く。lobes=0:真円 / 3:三角 / 4:X字 / 6:星型。sharpness>1で尖鋭、<1で鈍重。**対称数を変えるだけで機体差が出る**",
+  "_socket_symmetry_note": "ソケットは全機3枠120°等角で不変。輪郭の対称数とは独立。lobes%%3!=0 かつ lobes!=0 の機体(GM_CROSSGEARのみ)はソケットが輪郭の谷に落ちるため build_mount(boss=True)で支持する。装着面 r=socket_radius は全枠で不変なので寸法・当たり判定には影響しない",
+  "_provisional_note": "dims_status=provisional の5機体はモデルシート未受領。glTF extras にも dims_status/source を書き出しているので、ファイル単体で流通しても確定値と誤読されない"
+ }
 }

@@ -22,40 +22,79 @@ INDIR = os.path.join(REPO, "assets", "monsters")
 MATERIALS = ["METAL_BODY", "METAL_SUB", "GLOW_CORE", "GLOW_LINE", "CRYSTAL_NODE"]
 M_CORE, M_CRYS = 2, 4
 
-# key: (目標全高[m], tris 予算, 種別, ポイント値)
 # MON_ENERGY_ORB は CRYS_S 流用のため専用 glb を持たない（DT_Monsters.geometry_id = CRYS_S）
+# `extent` = 最大差し渡しの基準値（R-3 の正典値）。**±10% を超えて逸脱したら落とす**。
+#   🔴 v0.9.9 で追加した検査。WASP が設計 span 1.10 に対し実測 1.59（+45%）で出荷されており、
+#   高さしか見ていなかった検査を素通りして 25P の序列窓を潰していた（黙って膨らむ事故の再発防止）。
+# `evasive` = 逃げる敵（Neutral・Evasive）。結晶の後方偏在をシルエット検査する（HARVESTER のみ）。
 SPEC = {
-    "MON_CRYSTAL_SPIDER":   (0.55, 2000, "小型", 10),
-    "MON_CORE_MINION":      (0.90, 2000, "小型", 15),
-    "MON_BLINK_WASP":       (0.70, 2000, "小型", 20),
-    "MON_SHARD_GOLEM":      (1.60, 5000, "中型", 30),
-    "MON_SHIELD_CRAB":      (1.15, 5000, "中型", 35),
-    "MON_CRYSTAL_BEHEMOTH": (3.60, 15000, "ボス", 500),
-    "MON_APEX_OVERLORD":    (5.20, 15000, "ボス", 2000),
+    "MON_CRYSTAL_SPIDER":    dict(height=0.55, budget=2000,  kind="小型", points=10,  extent=0.877),
+    "MON_CORE_MINION":       dict(height=0.90, budget=2000,  kind="小型", points=15,  extent=0.90),
+    "MON_BLINK_WASP":        dict(height=0.70, budget=2000,  kind="小型", points=20,  extent=1.10),
+    "MON_CRYSTAL_HARVESTER": dict(height=1.20, budget=1500,  kind="小型", points=25,  extent=1.20,
+                                  evasive=True),
+    "MON_SHARD_GOLEM":       dict(height=1.60, budget=5000,  kind="中型", points=30,  extent=1.60),
+    "MON_SHIELD_CRAB":       dict(height=1.15, budget=5000,  kind="中型", points=35,  extent=2.14),
+    "MON_CRYSTAL_BEHEMOTH":  dict(height=3.60, budget=15000, kind="ボス", points=500, extent=3.60),
+    "MON_APEX_OVERLORD":     dict(height=5.20, budget=15000, kind="ボス", points=2000, extent=5.20),
 }
+EXTENT_TOL = 0.10               # 基準値からの許容逸脱（±10%）
 ORB = ("MON_ENERGY_ORB", 5, 0.30)   # CRYS_S 流用（設置面 0.30 m）
 # 参考: 機体 0.35 m / SEN_EXECRATOR 2.30 m / SEN_CRUSHER_WARDEN 2.80 m
 MACHINE_H, EXECRATOR_H, WARDEN_H = 0.35, 2.30, 2.80
 
 
-def read_glb_json(path):
+def read_glb(path):
+    """JSON チャンクに加えて BIN チャンクも返す（結晶重心の独立再計算に使う）。"""
     with open(path, "rb") as fh:
         magic, version, _ = struct.unpack("<III", fh.read(12))
         assert magic == 0x46546C67, "not a GLB"
         length, ctype = struct.unpack("<II", fh.read(8))
         assert ctype == 0x4E4F534A, "first chunk is not JSON"
-        return json.loads(fh.read(length).decode("utf-8")), version
+        gjson = json.loads(fh.read(length).decode("utf-8"))
+        blob = b""
+        head = fh.read(8)
+        if len(head) == 8:
+            length, ctype = struct.unpack("<II", head)
+            if ctype == 0x004E4942:
+                blob = fh.read(length)
+        return gjson, version, blob
+
+
+def crystal_centroid_rear(g, blob, mat_index):
+    """CRYSTAL_NODE の頂点平均（重心）を BIN から独立に読み、**後方偏在量 [m]** を返す。
+
+    Blender(x,y,z) -> glTF(x,z,-y) なので **Blender の後方 +Y は glTF の -Z**。
+    後方偏在量 = -(glTF Z の平均)。正なら結晶が後方に偏っている。
+    """
+    sx = sz = n = 0.0
+    for mesh in g.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            if prim.get("material") != mat_index:
+                continue
+            acc = g["accessors"][prim["attributes"]["POSITION"]]
+            assert acc["componentType"] == 5126 and acc["type"] == "VEC3"
+            bv = g["bufferViews"][acc["bufferView"]]
+            off = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+            stride = bv.get("byteStride", 12)
+            for i in range(acc["count"]):
+                x, _y, z = struct.unpack_from("<fff", blob, off + i * stride)
+                sx += x
+                sz += z
+                n += 1
+    return (-sz / n) if n else None
 
 
 rows, failures = [], []
 extents = [ORB]
-for key, (height, budget, kind, points) in SPEC.items():
+for key, sp in SPEC.items():
+    height, budget, kind, points = sp["height"], sp["budget"], sp["kind"], sp["points"]
     path = os.path.join(INDIR, key + ".glb")
     if not os.path.exists(path):
         failures.append((key, "file missing"))
         continue
 
-    g, version = read_glb_json(path)
+    g, version, blob = read_glb(path)
     mats = [m.get("name") for m in g.get("materials", [])]
     meshes = [m.get("name") for m in g.get("meshes", [])]
     extras = (g["nodes"][0].get("extras") or {}) if g.get("nodes") else {}
@@ -88,15 +127,26 @@ for key, (height, budget, kind, points) in SPEC.items():
         "has_crystal_growth": per.get(M_CRYS, 0) > 0.08 * max(1, tris),
         # ★ スケール帯: 標準は機体より大きく SENTINEL より小さい。ボスは超えてよい
         "size_band": (MACHINE_H < tall < EXECRATOR_H) if kind != "ボス" else (tall > WARDEN_H),
+        # ★ 差し渡しが基準値から黙って膨らんでいないか（v0.9.9 / WASP +45% 事故の再発防止）
+        "extent_matches_record": abs(max(size) - sp["extent"]) <= EXTENT_TOL * sp["extent"],
         "extras_marks_provisional": extras.get("dims_status") == "provisional",
         "no_animations": "animations" not in g,
     }
+    # ★ Evasive（逃げる敵）の造形意図: 結晶の重心が後方に偏っていること（R-3 / v0.9.9）。
+    #   Blender の後方 +Y = glTF の -Z。頂点平均を BIN から独立に再計算する。
+    rear = None
+    if sp.get("evasive"):
+        rear = crystal_centroid_rear(g, blob, MATERIALS.index("CRYSTAL_NODE"))
+        checks["crystal_rear_bias"] = rear is not None and rear > 0.05
     bad = [k for k, v in checks.items() if not v]
     if bad:
         failures.append((key, bad))
     extents.append((key, points, max(size)))
+    res = ("OK" if not bad else ",".join(bad))
+    if rear is not None:
+        res += "  rear_bias=%.3fm" % rear
     rows.append((key, kind, tall, size, tris, [per.get(i, 0) for i in range(5)],
-                 os.path.getsize(path), "OK" if not bad else ",".join(bad)))
+                 os.path.getsize(path), res))
 
 print("スケール基準: 機体 %.2f m / SEN_EXECRATOR %.2f m / SEN_CRUSHER_WARDEN %.2f m\n"
       % (MACHINE_H, EXECRATOR_H, WARDEN_H))
