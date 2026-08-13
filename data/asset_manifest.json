@@ -238,7 +238,9 @@
     "glb": null,
     "geometry_id": "CRYS_S",
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": null,
+    "source_image_note": "裁定 2026-08-14: 3D 化しない（CRYS_S 流用・新規ゼロの確定を維持。切り出しは破棄）"
    },
    {
     "key": "MON_CRYSTAL_SPIDER",
@@ -258,7 +260,8 @@
     "role_in_roster": "基準形（残り5体はここから派生）",
     "max_extent_m": 0.877,
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/MON_CRYSTAL_SPIDER_src.png"
    },
    {
     "key": "MON_CORE_MINION",
@@ -278,7 +281,8 @@
     "role_in_roster": "基準形（残り5体はここから派生）",
     "max_extent_m": 0.9,
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/MON_CORE_MINION_src.png"
    },
    {
     "key": "MON_BLINK_WASP",
@@ -298,7 +302,8 @@
     "glb": "assets/monsters/MON_BLINK_WASP.glb",
     "correction_v099": "翼を設計 span 1.10 へ是正。旧実装は実測 1.59（+45% 逸脱）で、高さしか検査していなかったため素通りしていた。extent_matches_record 検査（±10%）で再発防止",
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/MON_BLINK_WASP_src.png"
    },
    {
     "key": "MON_CRYSTAL_HARVESTER",
@@ -322,7 +327,8 @@
     "max_extent_m": 1.269,
     "crystal_rear_bias_m": 0.135,
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/MON_CRYSTAL_HARVESTER_src.png"
    },
    {
     "key": "MON_DEFENSE_DRONE",
@@ -338,7 +344,8 @@
     "dims_status": "provisional",
     "built": false,
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/MON_DEFENSE_DRONE_src.png"
    },
    {
     "key": "MON_SHARD_GOLEM",
@@ -357,7 +364,8 @@
     "tris": 1072,
     "glb": "assets/monsters/MON_SHARD_GOLEM.glb",
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/MON_SHARD_GOLEM_src.png"
    },
    {
     "key": "MON_SHIELD_CRAB",
@@ -376,7 +384,8 @@
     "tris": 1234,
     "glb": "assets/monsters/MON_SHIELD_CRAB.glb",
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/MON_SHIELD_CRAB_src.png"
    },
    {
     "key": "MON_PLASMA_HOUND",
@@ -392,7 +401,8 @@
     "dims_status": "provisional",
     "built": false,
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/MON_PLASMA_HOUND_src.png"
    },
    {
     "key": "MON_CRYSTAL_BEHEMOTH",
@@ -413,7 +423,9 @@
     "role_in_roster": "基準形（残り5体はここから派生）",
     "max_extent_m": 3.6,
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/MON_CRYSTAL_BEHEMOTH_src.png",
+    "source_image_note": "裁定 2026-08-14: 視覚ソースは ③ concept_03 の ELITE GUARDIAN (100P) の絵（v0.7 統合で BEHEMOTH 系へ吸収された経緯・重装/威圧の絵は 500P の格に合う）。④ B-01 版は source_images/unmatched/ に保管"
    },
    {
     "key": "MON_VOID_SENTINEL",
@@ -430,7 +442,8 @@
     "dims_status": "provisional",
     "built": false,
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/MON_VOID_SENTINEL_src.png"
    },
    {
     "key": "MON_NEO_TYRANT",
@@ -447,7 +460,8 @@
     "dims_status": "provisional",
     "built": false,
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/MON_NEO_TYRANT_src.png"
    },
    {
     "key": "MON_APEX_OVERLORD",
@@ -467,7 +481,9 @@
     "tris": 2220,
     "glb": "assets/monsters/MON_APEX_OVERLORD.glb",
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/MON_APEX_OVERLORD_src.png",
+    "source_image_note": "裁定 2026-08-14: 視覚ソースは ③ concept_03 の BOSS: CRYSTAL LORD (300P) の絵（最上位ボスの視覚は CRYSTAL LORD が正）。④ B-04 版は source_images/unmatched/ に保管"
    }
   ],
   "_unique_blade_note": "ボスの固有名ブレードは geometry を新規作成しない。36形状 + Mythic ティント + 固有 effect_id + 固有 display_name で表現(07_Decisions_v06.md Q-E)。",
@@ -533,7 +549,8 @@
     "p1": false,
     "modelsheet": "concept/modelsheet/sentinels/SEN_EXECRATOR_modelsheet.png",
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/SEN_EXECRATOR_src.png"
    },
    {
     "key": "SEN_CRUSHER_WARDEN",
@@ -557,7 +574,8 @@
     "p1": false,
     "modelsheet": "concept/modelsheet/sentinels/SEN_CRUSHER_WARDEN_modelsheet.png",
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/SEN_CRUSHER_WARDEN_src.png"
    }
   ]
  },
@@ -1100,7 +1118,9 @@
      "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
     },
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/GM_SPINNER_src.png",
+    "source_image_note": "モデルシート MAIN VIEW 版。文字回避のため左・下刃先が部分的に切れる。クリーンな代替 = GM_SPINNER_src_catalog.png"
    },
    {
     "key": "GM_TRIEDGE",
@@ -1133,7 +1153,8 @@
     "glb": "assets/machines/GM_TRIEDGE.glb",
     "builder": "tools/gm_machine.py (SPEC['GM_TRIEDGE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する",
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/GM_TRIEDGE_src.png"
    },
    {
     "key": "GM_RINGBLADE",
@@ -1166,7 +1187,8 @@
     "glb": "assets/machines/GM_RINGBLADE.glb",
     "builder": "tools/gm_machine.py (SPEC['GM_RINGBLADE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する",
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/GM_RINGBLADE_src.png"
    },
    {
     "key": "GM_CROSSGEAR",
@@ -1199,7 +1221,8 @@
     "glb": "assets/machines/GM_CROSSGEAR.glb",
     "builder": "tools/gm_machine.py (SPEC['GM_CROSSGEAR']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する",
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/GM_CROSSGEAR_src.png"
    },
    {
     "key": "GM_STARBLADE",
@@ -1232,7 +1255,8 @@
     "glb": "assets/machines/GM_STARBLADE.glb",
     "builder": "tools/gm_machine.py (SPEC['GM_STARBLADE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する",
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/GM_STARBLADE_src.png"
    },
    {
     "key": "GM_COREDRILL",
@@ -1265,7 +1289,8 @@
     "glb": "assets/machines/GM_COREDRILL.glb",
     "builder": "tools/gm_machine.py (SPEC['GM_COREDRILL']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する",
     "source": "procedural",
-    "fallback": null
+    "fallback": null,
+    "source_image": "assets/source_images/GM_COREDRILL_src.png"
    }
   ],
   "_socket_rule": "外周に等角配置(3ソケット・120°・半径0.375m)、原点基準。UE Socket として使用。",
