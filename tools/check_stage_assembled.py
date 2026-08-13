@@ -49,7 +49,11 @@ MATERIALS = ["METAL_BODY", "METAL_SUB", "GLOW_LINE", "CRYSTAL_NODE", "WARP_SURFA
 
 HOVER_HEIGHT = 0.15
 SWEEP_WORST = 2.1476
-MIN_GAP = 2.40               # レーンの要件幅（SWEEP_WORST に 11.7% の余裕）
+MIN_GAP = 2.40               # レーンの要件幅 = 🔴 TIER0 基準（A-3(b) 裁定で従来どおり維持）
+# 🔴 A-3(b)（Ric 裁定 2026-08-14）: 進化した機体は主レーンしか通れない = 仕様（docs/09）。
+#    主レーン（螺旋4本）だけは最大進化でも必ず通れることを機械的に担保する。
+#    基準 3.36 = EVO_03 スイープ円 ≈ 3.06 m（全幅 1.96 + L4 ブレード 0.55×2）+ 余裕 0.30。
+EVOLVED_MAIN_LANE = 3.36
 TILE = 2.00
 ARENA_R = 50.0
 STAGE_BUDGET = 250000        # docs/05 §8.3（v0.9.2 改訂。旧 150,000 は直径 60 m 時代の値）
@@ -256,6 +260,7 @@ def lane_clear_width(st, grid, field, step=None):
         return (int(round(px / TILE)), int(round(py / TILE))) in floor
 
     worst, ws, skipped = None, [], 0
+    per_lane = {}                      # レーン別の最小幅（A-3(b) の主レーン検査に使う）
     for pl in field.polylines:
         pts = pl["pts"]
         for i in range(0, len(pts) - 1, max(1, (len(pts) - 1) // 120)):
@@ -286,6 +291,9 @@ def lane_clear_width(st, grid, field, step=None):
                 w += d
                 why.append({"side": sgn, "stop": stop, "d": round(d, 3)})
             ws.append(w)
+            nm = pl["name"]
+            if nm not in per_lane or w < per_lane[nm]:
+                per_lane[nm] = w
             if worst is None or w < worst[0]:
                 worst = (w, pl["name"], (round(cx, 2), round(cy, 2)), why)
     return {"min_m": round(min(ws), 4) if ws else None,
@@ -293,7 +301,8 @@ def lane_clear_width(st, grid, field, step=None):
             "samples": len(ws), "worst_lane": worst[1] if worst else None,
             "worst_at": worst[2] if worst else None,
             "worst_why": worst[3] if worst else None,
-            "skipped_edge_samples": skipped}
+            "skipped_edge_samples": skipped,
+            "per_lane_min": {k: round(v, 4) for k, v in sorted(per_lane.items())}}
 
 
 # --- 参考値: 門の正対（合否ではない） ---------------------------------------- #
@@ -366,6 +375,10 @@ for key in KEYS:
         "1_lane_connectivity": conn["core_to_outer"],
         "2_sight_line_le_75": sight <= SIGHT_LINE_MAX,
         "3_lane_min_width_ge_2.40": width["min_m"] is not None and width["min_m"] >= MIN_GAP,
+        # 🔴 A-3(b) 新設: 主レーン（螺旋4本）は最大進化（EVO_03 + L4）でも通れること
+        "main_lane_evolved_passable": all(
+            v >= EVOLVED_MAIN_LANE for k, v in width["per_lane_min"].items()
+            if k.startswith("spiral")),
         "lane_clears_worst_sweep": width["min_m"] is not None and width["min_m"] >= SWEEP_WORST,
         "all_steps_traversable": max_step < HOVER_HEIGHT,
         "within_stage_budget": st["tris"] <= STAGE_BUDGET,
@@ -400,6 +413,8 @@ for r in rows:
     print(f"  2 longest sight    : {r['sight']:.1f} m   (need <= {SIGHT_LINE_MAX})   at {r['sight_at']}")
     print(f"  3 lane min width   : {w['min_m']} m   (need >= {MIN_GAP}; sweep {SWEEP_WORST})"
           f"   mean {w['mean_m']}  samples {w['samples']}  edge-skipped {w['skipped_edge_samples']}")
+    spir = {k: v for k, v in w["per_lane_min"].items() if k.startswith("spiral")}
+    print(f"  main lanes (A-3b)  : need >= {EVOLVED_MAIN_LANE}  ->  {spir}")
     if w["min_m"] is not None and w["min_m"] < MIN_GAP:
         print(f"      worst on {w['worst_lane']} at {w['worst_at']}  why={w['worst_why']}")
     print(f"  max adjacent step  : {r['max_step']:.4f} m   (need < {HOVER_HEIGHT} = hover_height)")

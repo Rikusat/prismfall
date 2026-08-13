@@ -229,6 +229,7 @@ tools/bmcp.py                                                                ←
 | — | 🔴 **未決値は「候補レンジの外側」に逃がす** | v0.8.9 | **Ric 指示: 今後も未決値に触れる場面ではこの方式を優先する。** 手順は `docs/05` **§7.1** |
 | I-1 | 破砕: Blender ベイク vs UE Chaos | 保留 | **判断材料は `docs/05` A-4.4 に整理済み**。決着は UE 着手後（P0/P3 の実測後）でよい。現時点の所見は A（ベイク）有利 |
 | — | **P2 前レビュー裁定（11件）** | v0.9.7 | 「キル」=**執行アシスト**に全docs統一（`docs/02` §6.0）/ `combat_regen_delay` 5.0（被弾中は回復停止）/ ボス報酬=基礎0.40+寄与0.60（総取り廃止・`docs/09` §7.5）/ `MassNorm=mass/1.4` / `k_dur` 1.0→**30** + 厚み無次元化（20倍事故の修正）/ durability 60 一律（`k_thick` 廃止）/ SPINNER R=ノックバック無効 / SIEGE=射程40m・背面2.0 / クラッシュ実装原則（Chaos 不使用・カプセルスイープ / `docs/02` §2.0）/ 移動=FloatingPawnMovement 拡張+`slope_accel` / P0/P2 帯域実測に高頻度更新を必須化 |
+| — | 🔴 **A 群一括裁定（操作系/経済/判定/スケール/UEリポ）** | v1.4 | **A-1**: 操作系・カメラ確定（65°固定・上下角なし・**エイムは機体の向きと一体**・パッド主/KBM副 / `docs/02` §1c.5）**A-2**: `hp_max` 1000・Energy 経済6定数（spinup 12/s・regen 8/s 等。**Energy 一本の原則** = spinup 上限なし / §9 に設計意図つき）**A-3**: (a)進化は**当たり判定に反映**（判定半径 = R_tip×evolution_scale）(b)**レーンは拡幅しない** = 大型化は機動の代償（`docs/09` 検査二段: TIER0 2.40 + 主レーン `main_lane_evolved_passable` ≥3.36）(c)非回転体も**スイープ円維持**（M-13 解決）**A-4**: スケール階段 **案A**（1.55/1.76/1.96・赤も同段階同格・ランタイム1.0固定）**A-6**: UE = **別リポ xgear-ue + Git LFS**（§5c 手順・UE 5.7 インストール後）。B-10・Q-7 はクローズ。⚠ **main_lane 検査は FACTORY NG**（spiral3 3.25）— 拡幅は見積もり提出済み・Ric 判断待ち |
 | — | 🔴 **分岐進化: 赤系統 = 派生ライン** | v1.3 | 赤系統3種（03_57/04_25/04_31）は**青系統（初期個体）からの派生進化ライン**（敵機体ではない — 敵味方識別は UE ティント・モデルは全員共通）。`GM_EVO_R01〜03` として検品・登録（**命名は提案スキーム・Ric 確認待ち**）。manifest に `branch: main/red` 追加。**R-3 新視覚文法 = 色は強さでなく方向性**（青=主線/赤=派生。既存の赤=敵・金=Legendary との整理は UE ティント設計時）。スケールは主線と**同段階同格**（1.55/1.76/1.96）を提案。docs/12 **M-14〜16** 起票（分岐選択タイミング/系統性能差/再分岐・合流） |
 | — | 🔴 **機体 = 線形進化ライン（6機体クラス制を格下げ）** | v1.2 | **全員が同じ機体（TIER0）で開始し一本線で進化**（agar.io モチーフ / R-3 の根幹 = 見た目の進化 = 強さ）。`docs/00` §5b 全面改訂・旧6機体は**構想アーカイブ**（派生進化の素材候補・素体保持）。pending 3件を検品・正式化（時系列 = 進化順。**v1.2b で命名確定 = `GM_EVO_01〜03`**。🔴 EVO_02/03 は**回転体から離れた中間形態** = 進化は形態変化を含む（Ric 確定）→ 設計課題3件を docs/12 M-11〜13 に起票: トランジション演出 / ソケット継承 / **非回転体の当たり判定=スイープ円前提の再設計**）。`docs/08` は進化段階別キットへの**再構成タスクとして起票のみ**。`DT_Machines` に `evolution_tier`/`evolution_seq` 追加提案。🟡 提案中: 進化アセットは**全幅 1.35 基準に正規化**（成長は §3.1 Radius 係数 = ランタイム側）/ TIER0 = SPINNER プレースホルダの番号付け。**不変**: ブレード36形状・装着 / Point Enemy / Guardian / ステージ / コアループ |
 | — | 🔴 **ロースター改訂 v1.1 + AI GLB 2体検品** | v1.1 | Point Enemy **10種**に改訂（`docs/00` §5d.0）: `MON_PRISM_SENTRY`(35P)/`MON_CRUSHER_TITAN`(500P) 新設・BEHEMOTH **500→100P**・APEX 視覚**未確定**（金+王冠で新規生成予定）・GOLEM/DRONE/HOUND/VOID_SENTINEL/NEO_TYRANT は**保留**。旧 BEHEMOTH 素体(3.6m)は TITAN の fallback へ付け替え。**検品2体とも独立再計算 ALL OK**（TITAN 4.49×2.67×3.60 / SENTRY 2.14×0.64×1.72・約146万/149万 tris・**Tripo は前方+X → -90°補正**・Transform は頂点へ焼き込み）。⚠ SENTRY は **Shaded**（BaseColor に陰影焼き込み・ORM/Normal/Emissive 無し）— UE 採否は Ric 判定待ち。⚠ **両体とも Emissive チャネル無し**＝コア発光は UE 側で作る必要あり |
@@ -346,6 +347,26 @@ Rename-Item "C:\Users\佐藤　陸\Downloads\prismfall_v06_workspace" -NewName "
 確認コマンドは §2 参照（期待値 `blender`）。
 
 ### 5c. 🔴 P2 前設計レビュー（2026-08-13）— 未裁定の残件
+
+> 🔴 **2026-08-14 A 群裁定で大半が解決**: A-1 操作系（`docs/02` §1c.5）/ A-2 hp_max+Energy 経済（§9）/
+> A-3 判定モデル一括（§1c.6 + `docs/09` §5.1 + M-13 クローズ）/ A-4 スケール階段 案A /
+> A-6 UE 別リポ+LFS（下記手順）/ B-10 スロット規約失効（docs/13）/ Q-7 失効（docs/10 §4.6）。
+> **残**: 下表の 1(執行アシスト窓)・4(ストリーク no-op)・6(Q-8 と docs/08・09 の残り)・7(k_dur_attacker 比) と
+> §5c-9③(SENTRY 採否)・§5c-10①(02_04 四足獣)・B-6(EVO 命名追認)・B-8(03_39 武器型)・B-9(SENTRY 設置高追認)。
+> 🔴 **新規ブロッカー**: `main_lane_evolved_passable` が **FACTORY で NG**（spiral3 3.25 < 3.36。
+> PLAINS は全螺旋 PASS）。**拡幅は Ric の実施可否判断待ち**（見積もりは §3 判断記録の最新行参照）。
+> 🔴 **実行キュー（Blender 復帰待ち）**: A-4 の再 conform 6体（`ai_intake.py` に JOBS 設定済み・1コマンド）
+> → manifest 寸法更新 → UE 再インポート。
+
+#### A-6: UE リポジトリ初期化手順（**UE 5.7 インストール後に実行**）
+
+```
+1. xgear-ue リポジトリを新規作成（GitHub private）
+2. C:\UE\XGear で git init → .gitignore に必ず: Saved/ DerivedDataCache/ Intermediate/ Binaries/
+3. git lfs install → .gitattributes: *.uasset *.umap *.png *.jpg *.exr filter=lfs
+4. 初回コミット & push
+5. 本リポ（prismfall）は tools/ue/ と data/ のみ = 設計の単一真実源を維持
+```
 
 **裁定済み 11 件は v0.9.7 として反映済み**（§3 の判断記録参照）。以下は**裁定に含まれなかった指摘**。
 🔴 印は**レビュー所見では P2 着手前に裁定が要る**もの。
