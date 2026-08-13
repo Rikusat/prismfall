@@ -46,6 +46,7 @@ HOVER_LO, HOVER_HI = 0.10, 0.30   # **未決**の候補レンジ（docs/02 §9�
 
 BUDGET = {
     "MOD_floor_tile": 200,
+    "MOD_floor_tile_4m": 8000,
     "MOD_pillar": 1000,
     "MOD_pipe": 500,
     "MOD_rubble": 300,
@@ -53,6 +54,7 @@ BUDGET = {
     "MOD_dome_shell": 8000,
 }
 TILE = 2.00
+TILE4 = 4.00
 TILE_THICK = 0.20
 KEYS = list(BUDGET)
 EPS = 1e-4
@@ -133,13 +135,18 @@ for key in KEYS:
     }
 
     # --- 種別ごとの意図検査（一律にしない） --------------------------------
-    if key == "MOD_floor_tile":
+    if key == "MOD_floor_tile_4m":
+        checks["walking_surface_at_y0"] = abs(y_hi) < EPS
+        checks["tile_4m_square"] = abs(size[0] - TILE4) < EPS and abs(size[2] - TILE4) < EPS
+        # 🔴 単価が本体。2 m タイル(21.0 tris/m2)より一桁軽いこと
+        checks["cheap_per_area"] = (tris / (TILE4 * TILE4)) < 5.0
+    elif key == "MOD_floor_tile":
         checks["walking_surface_at_y0"] = abs(y_hi) < EPS       # 上面が z=0
         checks["thickness_below_surface"] = abs(y_lo + TILE_THICK) < EPS
         checks["tile_2m_square"] = abs(size[0] - TILE) < EPS and abs(size[2] - TILE) < EPS
         # 1タイル幅の通路が機体のスイープ円を通せる
         checks["pitch_clears_sweep"] = TILE > SWEEP_SPINNER
-    else:
+    elif key != "MOD_floor_tile_4m":
         checks["base_at_y0"] = abs(y_lo) < EPS                  # 底面が z=0
 
     if key == "MOD_rubble":

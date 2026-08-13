@@ -594,7 +594,7 @@ for builder in (build_factory, build_plains):
     m["terraces"] = st.terrace_report()
     m["bowl_levels"] = st.bowl_z
     m["all_terraces_flat"] = all(t.get("is_flat", True) for t in m["terraces"])
-    m["all_slopes_in_range"] = all(3.0 <= t["angle_deg"] <= 8.0 and t["traversable"]
+    m["all_slopes_in_range"] = all(3.0 <= t["angle_deg"] <= 4.3 and t["traversable"]
                                    for t in m["terraces"] if t["kind"] == "slope")
     # 🔴 silent cap 禁止: 落としたものを必ず出す。必須のものが落ちていたら不合格。
     req_lost = [r for r in st.rejected if r["required"]]

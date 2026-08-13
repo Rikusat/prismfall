@@ -78,6 +78,13 @@ PIPE_R = 0.25
 PIPE_Z = CRYS_L             # 配管の芯高 1.20 m = CRYS_L と同じ帯（中間層の視線の高さ）
 RUBBLE_SPAN = 1.20          # 瓦礫の差し渡し
 RUBBLE_H = 0.08             # < 0.10（hover 候補下限）= 必ず通過できる
+# --- MOD_floor_tile_4m（v0.9.2 追加 / 床の単価を下げる）---------------------- #
+# 🔴 「4 m にする」だけでは tris は減らない。**1枚を軽く作る**ことで初めて単価が下がる。
+#    MOD_floor_tile: 84 tris / 4 m2  = 21.0 tris/m2
+#    MOD_floor_tile_4m: 36 tris / 16 m2 = 2.25 tris/m2  （約 9 分の 1）
+#    外周・中間テラスに使う。**傾斜帯には使わない**（4 m ピッチだと同じ Δz で角度が半分に
+#    なり 3° を割る。docs/05 §8.3b）。
+TILE4 = 4.00
 # --- MOD_dome_shell（v0.9.1 追加 / docs/10 I-2）------------------------------ #
 # ドームは「壁がない・ドーム内壁が境界」を成立させる唯一の構造物。床タイルの流用では
 # 曲面の内壁が作れず、閉じた空間の圧迫感が出ない（Ric 判断 / 2026-08-13）。
@@ -98,6 +105,7 @@ BUDGET = {
     "MOD_pipe": 500,
     "MOD_rubble": 300,
     "MOD_cover_block": 800,
+    "MOD_floor_tile_4m": 8000,     # 上限は余裕を持たせるが**目標は 40 以下**（床の単価が全体を決める）
     "MOD_dome_shell": 8000,        # 単一で全体を覆う唯一の構造物。インスタンス数1（docs/05 §8.3）
 }
 
@@ -252,6 +260,23 @@ def build_cover_block(bm):
         box(bm, M_LINE, (0, sy, COVER_H * 0.72), (COVER_W * 0.72, 0.03, 0.05))
 
 
+def build_floor_tile_4m(bm):
+    """4.0 m 角の粗い床タイル。**上面 z=0**（`MOD_floor_tile` と同じ原点規約）。
+
+    🔴 **軽さが仕様**。床がステージ予算の 67% を占めていたのを下げるためのモジュールなので、
+    ディテールを載せない。密度は**枚数**ではなく細かい方のタイル（2 m）を使う帯で作る。
+        MOD_floor_tile    84 tris / 4 m2  = 21.00 tris/m2
+        MOD_floor_tile_4m 36 tris / 16 m2 =  2.25 tris/m2
+    ⚠ 傾斜帯には使わない（角度が半分になり 3° を割る）。
+    """
+    box(bm, M_BODY, (0, 0, -TILE_THICK * 0.5), (TILE4, TILE4, TILE_THICK))
+    # 縁の見切り1本と発光ライン1本だけ。上面より下げて敷き詰め時の段差を避ける
+    # ⚠ 上面(z=0)より**出さない**。中心 z と厚みの半分を足した値が 0 以下になること。
+    #    最初 -0.012/厚0.03（頂点 +0.003）で walking_surface_at_z0 が落ちた。
+    box(bm, M_SUB, (0, TILE4 * 0.5 - 0.10, -0.030), (TILE4, 0.20, 0.03))    # 頂点 -0.015
+    box(bm, M_LINE, (0, 0, -0.020), (TILE4 - 0.4, 0.08, 0.02))              # 頂点 -0.010
+
+
 def build_dome_shell(bm):
     """ドーム天蓋の**内壁のみ**。中央に大きな開口部を持つ扁平ドーム（docs/10 I-2 / Q-8）。
 
@@ -296,6 +321,7 @@ BUILDERS = {
     "MOD_pipe": build_pipe,
     "MOD_rubble": build_rubble,
     "MOD_cover_block": build_cover_block,
+    "MOD_floor_tile_4m": build_floor_tile_4m,
     "MOD_dome_shell": build_dome_shell,
 }
 
@@ -305,6 +331,7 @@ NOTE = {
     "MOD_pipe": "水平配管4.0m/芯高1.20m。中間層の視線を切る",
     "MOD_rubble": "低い瓦礫。最大高0.08m<hover下限0.10 = 必ず通過できる装飾",
     "MOD_cover_block": "遮蔽1.60x0.80x1.10m。>hover上限0.30 = 必ず壁。機体高の3.1倍",
+    "MOD_floor_tile_4m": "粗い床タイル4.0m角。上面z=0。36tris/16m2=2.25tris/m2。傾斜帯には使わない",
     "MOD_dome_shell": "ドーム天蓋の内壁のみ。底面直径120m/高さ28m/中央開口30%。法線は内向き",
 }
 
@@ -410,8 +437,8 @@ def measure(obj):
 
 # --------------------------------------------------------------------------- #
 
-KEYS = ["MOD_floor_tile", "MOD_pillar", "MOD_pipe", "MOD_rubble", "MOD_cover_block",
-        "MOD_dome_shell"]
+KEYS = ["MOD_floor_tile", "MOD_floor_tile_4m", "MOD_pillar", "MOD_pipe", "MOD_rubble",
+        "MOD_cover_block", "MOD_dome_shell"]
 
 report = {}
 x = 0.0
@@ -429,12 +456,18 @@ for key in KEYS:
         "materials_3_in_order": m["mats"] == MATERIALS,
         "all_slots_have_faces": all(v > 0 for v in m["per_mat"].values()),
     }
+    if key == "MOD_floor_tile_4m":
+        checks["walking_surface_at_z0"] = abs(m["z"][1]) < 1e-6
+        checks["tile_4m_square"] = (abs(m["size"][0] - TILE4) < 1e-6
+                                    and abs(m["size"][1] - TILE4) < 1e-6)
+        # 🔴 単価が本体。2 m タイル(21.0 tris/m2)より**一桁軽い**こと
+        checks["cheap_per_area"] = (m["tris"] / (TILE4 * TILE4)) < 5.0
     if key == "MOD_floor_tile":
         checks["walking_surface_at_z0"] = abs(m["z"][1]) < 1e-6
         checks["tile_pitch_clears_sweep"] = TILE > SWEEP_SPINNER
         checks["slab_thickness_0.20"] = abs(m["size"][2] - TILE_THICK) < 1e-6
         checks["square_footprint"] = abs(m["size"][0] - m["size"][1]) < 1e-6
-    else:
+    elif key != "MOD_floor_tile_4m":
         checks["base_at_z0"] = abs(m["z"][0]) < 1e-6
     if key == "MOD_rubble":
         # hover_height がどの候補値に決まっても通過できる
