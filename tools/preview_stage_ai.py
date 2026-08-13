@@ -56,13 +56,14 @@ for o in spinner:
     if o.parent not in spinner:
         o.location = (-2.4, 1.8, 0.15)
 
-# AI 5体: PF_AI_* コレクションから移す（無ければ ai_processed から読む）
+# AI 5体（対応表最終確定 2026-08-14）: PF_AI_* コレクションから移す（無ければ ai_processed から読む）
+# 🔴 35P の SENTRY と CRAB は**隣接配置**（検証⑤: SENTRY が 35P に見えるか、同点の CRAB と直接比較）
 PLACE = {
     "MON_CRUSHER_TITAN": (2.0, -2.0, 0.0),        # 500P ボス → 中核（z=0）
     "MON_CRYSTAL_BEHEMOTH": (20.0, 20.0, 0.7),    # 100P エリート → 中間（z=0.7）
     "MON_PRISM_SENTRY": (-26.0, 12.0, 0.7),       # 35P → 中間
-    "MON_SHARD_GOLEM": (-24.0, -18.0, 0.7),       # 30P 提案 → 中間
-    "MON_CRYSTAL_SPIDER": (32.0, -32.0, 1.26),    # 10P 提案 → 外周（z=1.26）
+    "MON_SHIELD_CRAB": (-21.5, 9.0, 0.7),         # 35P → 中間（SENTRY の隣・同点比較）
+    "MON_SHARD_GOLEM": (-24.0, -18.0, 0.7),       # 30P → 中間
 }
 for key, loc in PLACE.items():
     keep = bpy.data.collections.get("PF_AI_" + key)
@@ -120,13 +121,15 @@ def cam65(target, hdist, azim_deg):
     return (target[0] + hdist * math.sin(a), target[1] - hdist * math.cos(a), target[2] + z)
 
 # 1) 65° 見下ろし・中核クローズ（TITAN vs GM_SPINNER = R-3 の格の検証）
-shoot("65deg_core", cam65((0.0, -0.2, 0.0), 6.5, 10), (0.0, -0.2, 1.2), lens=40)
-# 2) 65° 見下ろし・広域（中核〜中間。BEHEMOTH / SENTRY / GOLEM が入る）
+shoot("65deg_core", cam65((0.0, -0.2, 0.0), 11.5, 12), (0.0, -0.2, 1.4), lens=38)
+# 2) 65° 見下ろし・広域（中核〜中間。5体すべてが入る）
 shoot("65deg_wide", cam65((0.0, 2.0, 0.4), 30.0, 0), (0.0, 2.0, 0.8), lens=35)
 # 3) 水平アングル（中核を横から。序列のシルエット比較）
-shoot("horizontal_core", (14.0, -16.0, 1.6), (0.0, 0.0, 1.6), lens=50)
-# 4) 65° 見下ろし・外周の SPIDER（小型が外周でどう見えるか）
-shoot("65deg_outer_spider", cam65((32.0, -32.0, 1.26), 4.0, -30), (32.0, -32.0, 1.6), lens=40)
+shoot("horizontal_core", (9.0, -9.5, 1.3), (-1.5, 1.0, 1.5), lens=45)
+# 4) 🔴 65° 見下ろし・35P ペア（SENTRY vs CRAB 同点比較 = 検証③⑤）
+shoot("65deg_35P_pair", cam65((-23.7, 10.5, 0.7), 6.5, 35), (-23.7, 10.5, 1.7), lens=42)
+# 5) 水平・35P ペア（造形密度の格の読み比べ）
+shoot("horizontal_35P_pair", (-23.0, 3.0, 1.9), (-23.8, 11.0, 1.9), lens=45)
 
 timing["total_s"] = round(time.time() - t0, 1)
 

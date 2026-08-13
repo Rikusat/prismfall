@@ -23,28 +23,21 @@ AI_DIR = os.path.join(REPO, "assets", "ai_models")
 
 # ============================ JOBS（検品ごとに編集） ============================ #
 JOBS = [
-    dict(
-        input="ChatGPT_Image_2026814_01_07_22_Crystal_like_robotic_figure_with_purple_accents_Prism_31_b68a09e9.glb",
-        key="MON_CRYSTAL_BEHEMOTH",
-        target=("height", 2.40),      # 100P エリート帯 2.4 m（Ric 裁定 v1.1 / 配置指示で明示）
-        rot_z_deg=-90.0,              # Tripo 前方 +X → 規約 -Y
-        confirmed=True,               # 系譜: 01_07_22 = MON_CRYSTAL_BEHEMOTH_src.png（敏捷型・発光する眼）
-    ),
+    # 🔴 対応表 最終確定（Ric 裁定 2026-08-14）。CC 案と異なった2件はこの2ジョブ:
     dict(
         input="ChatGPT_Image_2026814_01_32_44_Rocky_robot_with_glowing_blue_and_purple_crystals_Prism_31_4cb290cd.glb",
-        key="MON_SHARD_GOLEM",        # 🟡 提案: 岩塊ゴーレム型 = 保留中の SHARD_GOLEM(30P) 復帰候補
-        target=("height", 1.60),      # 旧 GOLEM 帯 1.6 m（提案）
+        key="MON_SHIELD_CRAB",        # dragon-warrior = SHIELD_CRAB（35P）。
+        # 翼状に見えるのは【大鎌状の腕】であり WASP ではない（Ric 確定）
+        target=("max_extent", 2.14),  # 35P 帯（SENTRY と同帯・同点例外）
         rot_z_deg=-90.0,
-        confirmed=False,              # 🔴 ロースター対応は Ric 確認待ち（v1.1 の10種に枠なし）
-        note="提案 = SHARD_GOLEM 復帰（保留解除は Ric 判断）。確認まで ai_processed へ出さない",
+        confirmed=True,
     ),
     dict(
         input="ChatGPT_Image_2026814_01_42_02_Mechanical_spider_with_purple_crystalline_features_Prism_31_a1345fe5.glb",
-        key="MON_CRYSTAL_SPIDER",     # 🟡 提案: メカニカルスパイダー = SPIDER(10P)。案B の成果物と推定
-        target=("max_extent", 0.877), # SPIDER 帯（脚幅の最大差し渡し）
+        key="MON_SHARD_GOLEM",        # crab-walker（多脚・低い姿勢）= SHARD_GOLEM 復帰（30P）
+        target=("max_extent", 1.60),  # 既存 GOLEM 帯 1.6 m
         rot_z_deg=-90.0,
-        confirmed=False,              # 🔴 元画像が high_quality に未配置。Ric 確認待ち
-        note="提案 = MON_CRYSTAL_SPIDER（docs/14 §1.1 案B の生成物と推定）。元画像の配置も依頼",
+        confirmed=True,               # 原点浮きは検品フローの Transform 補正（接地）で解消
     ),
 ]
 # ============================================================================== #

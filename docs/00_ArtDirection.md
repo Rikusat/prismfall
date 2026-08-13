@@ -416,17 +416,18 @@ A-2 着手前に発見できたため、機体側の手戻りはゼロ。
 | `MON_ENERGY_ORB` | 5 | `CRYS_S` 流用 | 変更なし |
 | `MON_CRYSTAL_SPIDER` | 10 | `docs/14` §1.1 で画像生成予定 | 変更なし |
 | `MON_CORE_MINION` | 15 | `docs/14` §1.2 で画像生成予定 | 変更なし |
-| `MON_BLINK_WASP` | 20 | 低解像度 src で試行予定 | 変更なし |
-| `MON_POINTENEMY_BASE` | 25 | 生成済み（旧 HARVESTER 枠。技術ID/素体は `MON_CRYSTAL_HARVESTER` を継続使用） | 変更なし |
-| `MON_SHIELD_CRAB` | 35 | src 切り出し済み | **35P 帯は2種並立** |
-| **`MON_PRISM_SENTRY`** | 35 | `high_quality/`（浮遊結晶体・放射スパイク・菱形コア） | 🔴 **新設**・GLB 検品済み |
-| `MON_CRYSTAL_BEHEMOTH` | **100** | `high_quality/`（敏捷型・発光する眼） | 🔴 **500P → 100P へ格変更** |
-| **`MON_CRUSHER_TITAN`** | **500** | `high_quality/`（重装・粉砕型） | 🔴 **新設・500P ボス**・GLB 検品済み |
+| `MON_BLINK_WASP` | 20 | 低解像度 src で試行予定（**残タスク**） | 変更なし |
+| `MON_CRYSTAL_HARVESTER` | 25 | **AI 版なし。P1 素体（彗星尾）が正 = fallback**。旧 `MON_POINTENEMY_BASE` 識別子は**廃止**（基準モデルは SENTRY が兼任） | 🔴 対応表確定 |
+| **`MON_SHARD_GOLEM`** | **30** | `high_quality/`（**crab-walker**・多脚・低い姿勢） | 🔴 **保留解除・AI 版検品済み** |
+| `MON_SHIELD_CRAB` | 35 | `high_quality/`（**dragon-warrior**・二足。翼状に見えるのは**大鎌状の腕**であり WASP ではない / Ric 確定） | 🔴 **AI 版検品済み**・35P 2種並立 |
+| **`MON_PRISM_SENTRY`** | 35 | `high_quality/`（浮遊結晶体・放射スパイク・菱形コア）。**視覚言語の基準モデルを兼任** | GLB 検品済み（Shaded・UE 採否保留） |
+| `MON_CRYSTAL_BEHEMOTH` | **100** | `high_quality/`（敏捷型・発光する眼） | GLB 検品済み |
+| **`MON_CRUSHER_TITAN`** | **500** | `high_quality/`（重装・粉砕型） | GLB 検品済み |
 | `MON_APEX_OVERLORD` | 2000 | 🔴 **未確定**（金アクセント+王冠で新規生成予定。旧 CRYSTAL LORD 画像は**格不足**と判定） | 保留 |
 
-- **v1.1 で外れた5種は保留（廃止ではない）**: `MON_SHARD_GOLEM` / `MON_DEFENSE_DRONE` /
-  `MON_PLASMA_HOUND` / `MON_VOID_SENTINEL` / `MON_NEO_TYRANT`。
-  敵種の追加は **P2 のプレイテスト後に判断**（2026-08-14 判断1-e と同方針）。素体・src は保持。
+- **保留中（廃止ではない）**: `MON_DEFENSE_DRONE` / `MON_PLASMA_HOUND` / `MON_VOID_SENTINEL` /
+  `MON_NEO_TYRANT`。敵種の追加は **P2 のプレイテスト後に判断**。素体・src は保持。
+  （⚠ `high_quality/` に四足獣型の新画像 02_04_50 あり = **PLASMA_HOUND 復帰候補**・裁定待ち）
 - ⚠ **未裁定**: ボスの**段階的 objective（120/240/360/450s の4段解禁・§5d.2）**は4ボス前提。
   v1.1 のボスは TITAN(500)/APEX(2000) の2体＋BEHEMOTH(100)のため、**解禁スケジュールの再設計が要る**（Ric 判断待ち）。
 - fallback: `MON_CRUSHER_TITAN` ← 旧 BEHEMOTH 素体（3.6 m・P1）。`MON_CRYSTAL_BEHEMOTH`(100P) は fallback **なし**。

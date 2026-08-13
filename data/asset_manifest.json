@@ -38,7 +38,8 @@
   "master_materials": "METAL_BODY / METAL_SUB / GLOW_CORE / GLOW_LINE / BLADE_CRYSTAL (機体・⑤モデルシート由来) + CRYSTAL_NODE (v0.8.3 フィールドのクリスタル) + WARP_SURFACE (v0.8.4 ワープの渦面)。Blender はスロット名だけ切る。中身は UE のマスターマテリアル。",
   "material_fix_v099": "2026-08-13: 旧 _tag（面の個数境界）の材質誤配を全量是正（docs/05 A-5.5b / HANDOFF 罠16）。A-2/A-5/A-6/A-7 を link_faces 方式で再エクスポート。形状・寸法は不変",
   "pipeline_v10": "2026-08-13 方針転換（docs/13）: AI Generated GLB → Blender 検品 → UE。AI 版は source=ai_generated + fallback=<procedural key> で登録。procedural は基準系・fallback として存続。tris_measured は実測記録のみ（予算超過でも reject しない）",
-  "roster_v11": "2026-08-14 Ric 裁定: Point Enemy 10種（docs/00 5d.0）。PRISM_SENTRY/CRUSHER_TITAN 新設・BEHEMOTH 100P・APEX 視覚未確定・5種保留"
+  "roster_v11": "2026-08-14 Ric 裁定: Point Enemy 10種（docs/00 5d.0）。PRISM_SENTRY/CRUSHER_TITAN 新設・BEHEMOTH 100P・APEX 視覚未確定・5種保留",
+  "mapping_final": "2026-08-14 対応表最終確定（Ric 裁定）: SENTRY=基準兼任(BASE廃止) / TITAN / BEHEMOTH / dragon-warrior=SHIELD_CRAB / crab-walker=SHARD_GOLEM(復帰)。HARVESTER 25P は AI 版なし=P1 素体が正。WASP は低解像度 src 試行が残タスク"
  },
  "blades": {
   "_gn_tree": "GN_Blade_Parametric",
@@ -329,9 +330,9 @@
     "crystal_rear_bias_m": 0.135,
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/high_quality/MON_POINTENEMY_BASE_src.png",
-    "roster_v11_id": "MON_POINTENEMY_BASE",
-    "source_image_note": "v1.1: ロースター表記は MON_POINTENEMY_BASE（技術ID/素体は HARVESTER を継続）。high_quality の元画像対応は推定・要 Ric 確認（対応表参照）"
+    "source_image": "assets/source_images/MON_CRYSTAL_HARVESTER_src.png",
+    "source_image_note": "対応表確定 2026-08-14: 25P 枠は AI 版なし。P1 プロシージャル素体（彗星尾・後方偏在）が正かつ fallback。旧 MON_POINTENEMY_BASE 識別子は廃止（SENTRY が基準モデルを兼任）",
+    "fallback_note": "AI 版が存在しないため P1 素体（assets/monsters/MON_CRYSTAL_HARVESTER.glb）がそのまま正"
    },
    {
     "key": "MON_DEFENSE_DRONE",
@@ -359,18 +360,26 @@
     "drops": "shard_core+buff",
     "is_objective": false,
     "p1": true,
-    "note": "中型の基準。弱点コア可視",
-    "height_m": 1.6,
+    "note": "中型の基準。弱点コア可視 🔴 対応表確定: crab-walker（多脚・低い姿勢）= SHARD_GOLEM 復帰（30P・保留解除）。原点浮きは Transform 補正で接地済み",
+    "height_m": 0.958,
     "scale_note": "中型の基準。MINION の中型化。弱点コアを相対的に大きく",
-    "dims_status": "provisional",
+    "dims_status": "ai_conformed",
     "built": true,
     "max_extent_m": 1.6,
     "tris": 1072,
-    "glb": "assets/monsters/MON_SHARD_GOLEM.glb",
-    "source": "procedural",
-    "fallback": null,
-    "source_image": "assets/source_images/MON_SHARD_GOLEM_src.png",
-    "roster_status": "v1.1_hold（保留・廃止ではない。P2 プレイテスト後に判断。素体/src は保持）"
+    "glb": "assets/ai_processed/MON_SHARD_GOLEM_ai.glb",
+    "source": "ai_generated",
+    "fallback": "MON_SHARD_GOLEM_p1",
+    "source_image": "assets/source_images/high_quality/MON_SHARD_GOLEM_src.png",
+    "fallback_note": "P1 プロシージャル素体（assets/monsters/MON_SHARD_GOLEM.glb・1.6m）を fallback とする",
+    "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_01_42_02_Mechanical_spider_with_purple_crystalline_features_Prism_31_a1345fe5.glb",
+    "tris_measured": 1471800,
+    "emission_type": "none",
+    "texture_maps": [
+     "BaseColor(4096)",
+     "ORM(4096)",
+     "NormalGL(4096)"
+    ]
    },
    {
     "key": "MON_SHIELD_CRAB",
@@ -380,17 +389,26 @@
     "drops": "shield_plate",
     "is_objective": false,
     "p1": true,
-    "note": "装甲/甲殻型の基準。正面耐性↑=AngleFactor の教材",
-    "height_m": 1.15,
+    "note": "装甲/甲殻型の基準。正面耐性↑=AngleFactor の教材 🔴 対応表確定: dragon-warrior = SHIELD_CRAB。翼状に見えるのは大鎌状の腕であり WASP ではない（Ric 確定）",
+    "height_m": 1.701,
     "scale_note": "装甲/甲殻型の基準。甲殻が正面を守り、コアは側面外側に露出",
-    "dims_status": "provisional",
+    "dims_status": "ai_conformed",
     "built": true,
-    "max_extent_m": 2.141,
+    "max_extent_m": 2.14,
     "tris": 1234,
-    "glb": "assets/monsters/MON_SHIELD_CRAB.glb",
-    "source": "procedural",
-    "fallback": null,
-    "source_image": "assets/source_images/MON_SHIELD_CRAB_src.png"
+    "glb": "assets/ai_processed/MON_SHIELD_CRAB_ai.glb",
+    "source": "ai_generated",
+    "fallback": "MON_SHIELD_CRAB_p1",
+    "source_image": "assets/source_images/high_quality/MON_SHIELD_CRAB_src.png",
+    "fallback_note": "P1 プロシージャル素体（assets/monsters/MON_SHIELD_CRAB.glb・2.141m）を fallback とする",
+    "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_01_32_44_Rocky_robot_with_glowing_blue_and_purple_crystals_Prism_31_4cb290cd.glb",
+    "tris_measured": 1498370,
+    "emission_type": "none",
+    "texture_maps": [
+     "BaseColor(4096)",
+     "ORM(4096)",
+     "NormalGL(4096)"
+    ]
    },
    {
     "key": "MON_PRISM_SENTRY",
@@ -413,7 +431,9 @@
      "BaseColor(4096, 陰影焼き込みあり=Shaded)"
     ],
     "shaded_warning": "Shaded 生成（意図せず）。BaseColor にハイライト・グロー焼き込み。ORM/Normal/Emissive 無し。UE 採否は Ric 判定待ち（docs/13）",
-    "dims_status": "ai_conformed"
+    "dims_status": "ai_conformed",
+    "role_note": "視覚言語の基準モデルを兼任（旧 MON_POINTENEMY_BASE。識別子は廃止・Ric 裁定 2026-08-14）",
+    "source_image_alt": "assets/source_images/high_quality/MON_PRISM_SENTRY_src_alt.png"
    },
    {
     "key": "MON_PLASMA_HOUND",

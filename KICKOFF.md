@@ -191,14 +191,18 @@ Python を送っている。動くが、Claude Code のネイティブ MCP ツ�
 完成した GLB は assets/ai_models/ へ配置し CC に一言
 
 ### そのまま使える（assets/source_images/ の src を Image to 3D へ）
-- [ ] 1. MON_APEX_OVERLORD_src.png（最優先・ボスで視覚言語の上限を検証）
-- [ ] 2. MON_CRYSTAL_BEHEMOTH_src.png
-- [ ] 3. MON_SHARD_GOLEM_src.png
-- [ ] 4. MON_SHIELD_CRAB_src.png
+
+⚠ 生成設定は **必ず PBR**（Shaded はマップ欠落を生む / docs/13 §7b）
+
+- [ ] 1. MON_APEX_OVERLORD_src.png（最優先・**画像自体が未確定** — 金アクセント+王冠で新規生成から）
+- [x] 2. MON_CRYSTAL_BEHEMOTH ✅ 検品済み（agile-glowing-eyes / 2026-08-14）
+- [x] 3. MON_SHARD_GOLEM ✅ 検品済み（crab-walker / 対応表確定）
+- [x] 4. MON_SHIELD_CRAB ✅ 検品済み（dragon-warrior / 対応表確定）
 - [ ] 5. MON_BLINK_WASP_src.png（低解像度のまま一度試す。
        翼の破綻が解像度由来か形状由来かの切り分け）
 - [ ] 6. SEN_EXECRATOR_src.png / SEN_CRUSHER_WARDEN_src.png
 - [ ] 7. 機体6種（P1版が fallback にあるため最後・クレジット切れ許容）
+- [x] （番外）MON_PRISM_SENTRY ✅ 検品済み（Shaded — UE 採否保留）/ MON_CRUSHER_TITAN ✅ 検品済み
 
 ### プロンプトで画像を作り直してから 3D 化（低解像度のため）
 - [ ] SPIDER → docs/14 §1.1 のプロンプトで高解像度画像を生成 → Image to 3D
