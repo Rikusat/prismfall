@@ -91,6 +91,12 @@ def move_spinner(x, y, z, face_deg):
     bpy.context.view_layer.update()
 
 
+# --- 機体進化ライン TIER1〜3（v1.2 / 中核北側に横並び・hover 0.15） ----------- #
+for i, key in enumerate(("GM_TIER1", "GM_TIER2", "GM_TIER3")):
+    objs = import_glb("assets/ai_processed/" + key + "_ai.glb")
+    for o in roots(objs):
+        o.location = (-5.8 + 2.2 * (i + 1), -3.0, HOVER)   # 中核西側（TITAN と被らない）
+
 # --- AI ロースター6体（docs/09: 小型=外周 / 中型=中間 / ボス=中核） ------------ #
 SENTRY_FLOAT = 0.35                   # 🔴 提案値: 浮遊体の設置高（機体 hover 0.15 の体格比スケール）
 PLACE = {
@@ -162,6 +168,11 @@ shoot("vs_golem", loc, tgt)
 move_spinner(30.0, -26.5, 1.26 + HOVER, 0.0)
 loc, tgt = game_cam((30.0, -26.5, 1.26 + HOVER), look_ahead=2.5, cam_dist=5.0, face_deg=0.0)
 shoot("vs_spider", loc, tgt)
+
+# 6) 🔴 機体進化ライン（TIER0=SPINNER と TIER1〜3 を同一フレームに / R-3「見た目の進化=強さ」検証）
+move_spinner(-5.8, -3.0, HOVER, 0.0)             # 列の左端 = TIER0
+loc, tgt = game_cam((-2.5, -3.0, HOVER), look_ahead=0.0, cam_dist=5.0, face_deg=180.0)
+shoot("evolution_line", loc, tgt, lens=40)
 
 timing["total_s"] = round(time.time() - t0, 1)
 blend = os.path.join(OUT, "GAMEVIEW.blend")

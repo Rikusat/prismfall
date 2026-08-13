@@ -22,11 +22,28 @@ REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
 AI_DIR = os.path.join(REPO, "assets", "ai_models")
 
 # ============================ JOBS（検品ごとに編集） ============================ #
+# 🔴 機体進化ライン（Ric 裁定 2026-08-14）: pending 3件を時系列順に GM_TIER1〜3 として正式化。
+#    寸法は【提案】= 全幅 1.35 m の基準サイズへ正規化（開始機体と同じ基準。
+#    サイズ成長は docs/02 §3.1 の Radius 係数 = ランタイム側が既定のため、アセットに焼かない）。
 JOBS = [
     dict(
-        input="ChatGPT_Image_2026814_02_39_22_Purple_crystal_spider_like_mechanical_object_Prism_31_2c336e11.glb",
-        key="MON_CRYSTAL_SPIDER",     # 02_39 spider 型 = SPIDER(10P)。検品が通れば正式採用（Ric 事前承認 2026-08-14）
-        target=("max_extent", 0.877), # SPIDER 帯（P1 素体の実測差し渡し）
+        input="pending/ChatGPT_Image_2026814_02_44_25_Futuristic_metallic_object_with_glowing_purple_acc_Prism_31_25dd7d94.glb",
+        key="GM_TIER1",
+        target=("max_extent", 1.35),
+        rot_z_deg=-90.0,
+        confirmed=True,
+    ),
+    dict(
+        input="pending/ChatGPT_Image_2026814_03_07_57_Futuristic_device_with_sharp_purple_energy_spikes_Prism_31_61b2121a.glb",
+        key="GM_TIER2",
+        target=("max_extent", 1.35),
+        rot_z_deg=-90.0,
+        confirmed=True,
+    ),
+    dict(
+        input="pending/ChatGPT_Image_2026814_03_14_44_Geometric_object_with_glowing_purple_accents_Prism_31_c504d0a4.glb",
+        key="GM_TIER3",
+        target=("max_extent", 1.35),
         rot_z_deg=-90.0,
         confirmed=True,
     ),

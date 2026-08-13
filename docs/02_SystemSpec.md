@@ -717,7 +717,9 @@ Blender の**形状**と UE の**性能**を、命名規約で結ぶ（`asset_ma
 | フィールド | 型 | `GM_SPINNER` の確定値 | 備考 |
 |-----------|----|--------------------|------|
 | machine_id | string | `GM_SPINNER` | |
-| class | enum | `ASSAULT` | ASSAULT/ASSASSIN/DEFENDER/ALL_ROUNDER/ARTILLERY/DESTROYER |
+| **evolution_tier** | int | **0** | 🔴 **v1.2 追加提案**（線形進化ライン / `docs/00` §5b）。0 = 開始機体（全員共通） |
+| **evolution_seq** | int | **0** | 🔴 同上。進化順（`ai_models` 投下の時系列）。将来の派生進化では tier 同値で seq 分岐 |
+| class | enum | `ASSAULT` | ⚠ v1.2: クラス制は**構想アーカイブ**（`docs/00` §5b-旧）。列は当面残置（派生進化の素材情報） |
 | rpm_max | int | **1200** | v0.7.1・⑤準拠。**機体ごとの値**。RPMn は正規化されるためバランス影響なし（ArtDirection §5b-1.6） |
 | cruise_ratio | float | 0.50 | |
 | mass | float | **1.0** | 正規化係数（0.8–1.4）。**SPINNER = 1.0 を基準**とする |

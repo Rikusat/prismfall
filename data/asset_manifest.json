@@ -2,7 +2,7 @@
  "_meta": {
   "project": "PRISMFALL",
   "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
   "scale_reference": {
    "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -1215,7 +1215,10 @@
     "source": "procedural",
     "fallback": null,
     "source_image": "assets/source_images/GM_SPINNER_src.png",
-    "source_image_note": "モデルシート MAIN VIEW 版。文字回避のため左・下刃先が部分的に切れる。クリーンな代替 = GM_SPINNER_src_catalog.png"
+    "source_image_note": "モデルシート MAIN VIEW 版。文字回避のため左・下刃先が部分的に切れる。クリーンな代替 = GM_SPINNER_src_catalog.png",
+    "evolution_tier": 0,
+    "evolution_seq": 0,
+    "role_note": "🔴 v1.2: 開始機体 TIER0 のプレースホルダ（全員共通の出発点 / R-3 の根幹）。AI 版が来るまで P1 素体を使用"
    },
    {
     "key": "GM_TRIEDGE",
@@ -1249,7 +1252,9 @@
     "builder": "tools/gm_machine.py (SPEC['GM_TRIEDGE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する",
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/GM_TRIEDGE_src.png"
+    "source_image": "assets/source_images/GM_TRIEDGE_src.png",
+    "status": "concept_archive",
+    "status_note": "v1.2（Ric 裁定 2026-08-14）: 6機体クラス制は構想段階の産物として格下げ。素体は保持し、将来の【派生進化】の素材候補とする（廃止ではない）"
    },
    {
     "key": "GM_RINGBLADE",
@@ -1283,7 +1288,9 @@
     "builder": "tools/gm_machine.py (SPEC['GM_RINGBLADE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する",
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/GM_RINGBLADE_src.png"
+    "source_image": "assets/source_images/GM_RINGBLADE_src.png",
+    "status": "concept_archive",
+    "status_note": "v1.2（Ric 裁定 2026-08-14）: 6機体クラス制は構想段階の産物として格下げ。素体は保持し、将来の【派生進化】の素材候補とする（廃止ではない）"
    },
    {
     "key": "GM_CROSSGEAR",
@@ -1317,7 +1324,9 @@
     "builder": "tools/gm_machine.py (SPEC['GM_CROSSGEAR']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する",
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/GM_CROSSGEAR_src.png"
+    "source_image": "assets/source_images/GM_CROSSGEAR_src.png",
+    "status": "concept_archive",
+    "status_note": "v1.2（Ric 裁定 2026-08-14）: 6機体クラス制は構想段階の産物として格下げ。素体は保持し、将来の【派生進化】の素材候補とする（廃止ではない）"
    },
    {
     "key": "GM_STARBLADE",
@@ -1351,7 +1360,9 @@
     "builder": "tools/gm_machine.py (SPEC['GM_STARBLADE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する",
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/GM_STARBLADE_src.png"
+    "source_image": "assets/source_images/GM_STARBLADE_src.png",
+    "status": "concept_archive",
+    "status_note": "v1.2（Ric 裁定 2026-08-14）: 6機体クラス制は構想段階の産物として格下げ。素体は保持し、将来の【派生進化】の素材候補とする（廃止ではない）"
    },
    {
     "key": "GM_COREDRILL",
@@ -1385,7 +1396,75 @@
     "builder": "tools/gm_machine.py (SPEC['GM_COREDRILL']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する",
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/GM_COREDRILL_src.png"
+    "source_image": "assets/source_images/GM_COREDRILL_src.png",
+    "status": "concept_archive",
+    "status_note": "v1.2（Ric 裁定 2026-08-14）: 6機体クラス制は構想段階の産物として格下げ。素体は保持し、将来の【派生進化】の素材候補とする（廃止ではない）"
+   },
+   {
+    "key": "GM_TIER1",
+    "name": "MACHINE EVOLUTION TIER 1",
+    "source": "ai_generated",
+    "fallback": null,
+    "evolution_tier": 1,
+    "evolution_seq": 1,
+    "note": "v1.2 機体進化ライン（一本線。pending の時系列 = 進化順）。合格機体として ai_models へ投下されたもの",
+    "glb": "assets/ai_processed/GM_TIER1_ai.glb",
+    "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_02_44_25_Futuristic_metallic_object_with_glowing_purple_acc_Prism_31_25dd7d94.glb",
+    "tris_measured": 1454218,
+    "max_extent_m": 1.35,
+    "height_m": 0.2154,
+    "emission_type": "none",
+    "texture_maps": [
+     "BaseColor(4096)",
+     "ORM(4096)",
+     "NormalGL(4096)"
+    ],
+    "dims_status": "ai_conformed",
+    "size_note": "🟡 提案値: 全幅 1.35 の基準サイズへ正規化（サイズ成長は docs/02 §3.1 の Radius 係数 = ランタイム側。アセットに二重スケールを焼かない）。Ric 確認待ち"
+   },
+   {
+    "key": "GM_TIER2",
+    "name": "MACHINE EVOLUTION TIER 2",
+    "source": "ai_generated",
+    "fallback": null,
+    "evolution_tier": 2,
+    "evolution_seq": 2,
+    "note": "v1.2 機体進化ライン（一本線。pending の時系列 = 進化順）。合格機体として ai_models へ投下されたもの",
+    "glb": "assets/ai_processed/GM_TIER2_ai.glb",
+    "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_03_07_57_Futuristic_device_with_sharp_purple_energy_spikes_Prism_31_61b2121a.glb",
+    "tris_measured": 1411262,
+    "max_extent_m": 1.35,
+    "height_m": 0.9452,
+    "emission_type": "none",
+    "texture_maps": [
+     "BaseColor(4096)",
+     "ORM(4096)",
+     "NormalGL(4096)"
+    ],
+    "dims_status": "ai_conformed",
+    "size_note": "🟡 提案値: 全幅 1.35 の基準サイズへ正規化（サイズ成長は docs/02 §3.1 の Radius 係数 = ランタイム側。アセットに二重スケールを焼かない）。Ric 確認待ち"
+   },
+   {
+    "key": "GM_TIER3",
+    "name": "MACHINE EVOLUTION TIER 3",
+    "source": "ai_generated",
+    "fallback": null,
+    "evolution_tier": 3,
+    "evolution_seq": 3,
+    "note": "v1.2 機体進化ライン（一本線。pending の時系列 = 進化順）。合格機体として ai_models へ投下されたもの",
+    "glb": "assets/ai_processed/GM_TIER3_ai.glb",
+    "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_03_14_44_Geometric_object_with_glowing_purple_accents_Prism_31_c504d0a4.glb",
+    "tris_measured": 1438960,
+    "max_extent_m": 1.35,
+    "height_m": 0.8314,
+    "emission_type": "none",
+    "texture_maps": [
+     "BaseColor(4096)",
+     "ORM(4096)",
+     "NormalGL(4096)"
+    ],
+    "dims_status": "ai_conformed",
+    "size_note": "🟡 提案値: 全幅 1.35 の基準サイズへ正規化（サイズ成長は docs/02 §3.1 の Radius 係数 = ランタイム側。アセットに二重スケールを焼かない）。Ric 確認待ち"
    }
   ],
   "_socket_rule": "外周に等角配置(3ソケット・120°・半径0.375m)、原点基準。UE Socket として使用。",
@@ -1397,6 +1476,7 @@
   "_status": "✅ v0.8.2 6機体すべて構築・書き出し済み(assets/machines/*.glb)。全6件が検証パス(幅/高さ/ソケット/軸/extras)。GM_SPINNER のみ Ric 承認済み",
   "_outline_note": "外周輪郭は lobed_prism() の一般形1本で全機体を書く。lobes=0:真円 / 3:三角 / 4:X字 / 6:星型。sharpness>1で尖鋭、<1で鈍重。**対称数を変えるだけで機体差が出る**",
   "_socket_symmetry_note": "ソケットは全機3枠120°等角で不変。輪郭の対称数とは独立。lobes%%3!=0 かつ lobes!=0 の機体(GM_CROSSGEARのみ)はソケットが輪郭の谷に落ちるため build_mount(boss=True)で支持する。装着面 r=socket_radius は全枠で不変なので寸法・当たり判定には影響しない",
-  "_provisional_note": "dims_status=provisional の5機体はモデルシート未受領。glTF extras にも dims_status/source を書き出しているので、ファイル単体で流通しても確定値と誤読されない"
+  "_provisional_note": "dims_status=provisional の5機体はモデルシート未受領。glTF extras にも dims_status/source を書き出しているので、ファイル単体で流通しても確定値と誤読されない",
+  "_evolution_note": "🔴 v1.2（Ric 裁定 2026-08-14）: 全プレイヤーは同じ機体（TIER0）で開始し、一本線で進化する（agar.io モチーフ / R-3 の根幹 = 見た目の進化 = 強さ）。6機体クラス制は構想アーカイブへ。ボス撃破特別機体などは獲得バフの位置づけ（恒久クラスではない）。ブレード36形状・装着は進化と独立の強化軸として不変"
  }
 }
