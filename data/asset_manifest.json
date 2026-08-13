@@ -35,7 +35,8 @@
    "_blade_freeze_reason": "最大3枚×全機体で常時視界に入り、破砕時に大量の破片パーティクルへ変わる(R-7)。1枚あたりのtrisが破片生成コストに直結するため同時数が減っても増やさない。密度は形状ではなくマテリアルとエッジ発光で出す。"
   },
   "shard_players": "30-40人(v0.8.2 設計目標 / docs/04 §3)。**アートの 99 PLAYERS 表記は変更しない**(R-8: アートは視覚正典、実人数は運用パラメータ)。99 は将来の目標値。",
-  "master_materials": "METAL_BODY / METAL_SUB / GLOW_CORE / GLOW_LINE / BLADE_CRYSTAL (機体・⑤モデルシート由来) + CRYSTAL_NODE (v0.8.3 フィールドのクリスタル) + WARP_SURFACE (v0.8.4 ワープの渦面)。Blender はスロット名だけ切る。中身は UE のマスターマテリアル。"
+  "master_materials": "METAL_BODY / METAL_SUB / GLOW_CORE / GLOW_LINE / BLADE_CRYSTAL (機体・⑤モデルシート由来) + CRYSTAL_NODE (v0.8.3 フィールドのクリスタル) + WARP_SURFACE (v0.8.4 ワープの渦面)。Blender はスロット名だけ切る。中身は UE のマスターマテリアル。",
+  "material_fix_v099": "2026-08-13: 旧 _tag（面の個数境界）の材質誤配を全量是正（docs/05 A-5.5b / HANDOFF 罠16）。A-2/A-5/A-6/A-7 を link_faces 方式で再エクスポート。形状・寸法は不変"
  },
  "blades": {
   "_gn_tree": "GN_Blade_Parametric",
@@ -304,7 +305,7 @@
     "tris": 626,
     "glb": "assets/monsters/MON_CRYSTAL_HARVESTER.glb",
     "max_extent_m": 1.269,
-    "crystal_rear_bias_m": 0.116
+    "crystal_rear_bias_m": 0.135
    },
    {
     "key": "MON_DEFENSE_DRONE",

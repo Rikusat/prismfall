@@ -86,14 +86,16 @@ def _tag(bm, mat, fn):
     ⚠ **`id(f)` で新旧を判定してはいけない。** BMFace の Python ラッパは
     GC されると `id` が再利用されるため、新しい面が古い `id` と衝突して
     material_index が付かないまま残る（A-5 で実際に事故った）。
-    bmesh は面を末尾に追加するので、**個数で境界を取る**のが正しい。
+    🔴 v0.9.9: 「個数で境界」も**不健全**と実測で確定（Blender 5.1 は 2回目以降の
+    create_* op で面シーケンスを入れ替える）。正典は **link_faces 方式**（docs/05 A-5.5b）。
     """
-    bm.faces.ensure_lookup_table()
-    n = len(bm.faces)
-    fn()
-    bm.faces.ensure_lookup_table()
-    for i in range(n, len(bm.faces)):
-        bm.faces[i].material_index = mat
+    ret = fn()
+    seen = set()
+    for v in ret["verts"]:
+        for f in v.link_faces:
+            if f not in seen:
+                f.material_index = mat
+                seen.add(f)
 
 
 def cyl(bm, mat, r, depth, z=0.0, seg=48, r_top=None):
