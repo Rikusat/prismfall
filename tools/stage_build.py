@@ -64,9 +64,26 @@ SWEEP_WORST = 2.1476         # GM_COREDRILL + L4（docs/05 A-5.1）= 通路の�
 MIN_GAP = 2.40               # **クラスタ間**の最小すき間 = レーン幅。SWEEP_WORST に 11.7% の余裕
 INTRA_GAP = 0.30             # クラスタ**内部**。密でよい（通り抜けられなくてよい / docs/09 §5.1）
 CLUSTER_N = (3, 5)           # 1クラスタあたりの障害物数
+
+# 🔴 **高さが hover_height 未満のモジュールは遮蔽にならない**（v0.9.6 / 実測で発覚）。
+#    `MOD_rubble` は**高さ 0.080 m** で hover_height 0.15 を下回る＝機体は浮いて素通りする。
+#    移動も止めないし、ビームの射線も切らない。**装飾であって遮蔽ではない。**
+#    旧実装は `try_place` の `blocks` 既定値が True だったため、瓦礫 147 個を
+#    「遮蔽」として数えており、`longest_sight_line` が **67.5 m と過少報告**されていた
+#    （出荷 glb からの独立再計算では **79.0 m**）。FACTORY は瓦礫ゼロなので一致し、
+#    **PLAINS だけがズレた**ことで発覚した。★ここを集合で持ち、置く側で書き忘れられないようにする。
+PASSABLE_MODULES = {"MOD_rubble"}
 TILE = 2.00                  # 床タイルのピッチ
 RAMP_STEP = 0.125            # ランプ1タイルあたりの上げ幅（< HOVER_HEIGHT）
 STAGE_BUDGET = 250000        # docs/05 §8.3（v0.9.2 改訂。旧 150,000 は直径 60 m 時代の値）
+
+# 🔴 最長見通しの合否基準（docs/09 §5.1 / §5.1a・**v0.9.6 で 48→75 に改訂**）。
+#    40 → 48 → 75 と3段階で改訂した。40 と 48 は**目標値の側が幾何を無視していた**（Ric 明言）:
+#      40 … 中核 28 ＋ 縁 6×2 = 40 ちょうど＝余裕ゼロの理論値
+#      48 … 中核を貫く線は**構造的に消せない**（案A・案B とも原理的に無効と実測で確定）
+#      75 … アリーナ直径 100 m の 75%。端から端は依然断てるのでビームは無制限にならない
+#    中核を潰して数値を作らない（docs/09 §1.1 の役割分化が優先）。
+SIGHT_LINE_MAX = 75.0
 
 # --- すり鉢ドームのアリーナ寸法（v0.9.2 / Ric 確定）------------------------- #
 # ドーム底面直径 120 m に両ステージを合わせる。有効プレイ領域は直径 100 m。
@@ -231,13 +248,19 @@ class Stage:
                 inter = min(inter, g)
         return inter, intra
 
-    def try_place(self, key, x, y, rz=0.0, blocks=True, clearance=MIN_GAP, required=False, cluster=None):
+    def try_place(self, key, x, y, rz=0.0, blocks=None, clearance=MIN_GAP, required=False, cluster=None):
         """すき間が足りなければ**置かない**。これで最狭通路幅を設計段階で保証する。
 
         `required=True` のものが落ちたら **result に必ず出す**。
         ワープのように「1個でも欠けたら設計が成立しない」ものを黙って捨てないため
         （実際に一方通行ゲートの入口が静かに落ちて、出口だけの片道が成立しない状態になった）。
         """
+        # 🔴 既定を **キーから解決**する（v0.9.6）。`blocks=None` のまま `bool(None)` を
+        #    通すと**全障害物が非遮蔽**になり、`_blocker_grid` が空 → 連結性・レーン幅・
+        #    被覆・見通しが**そろって「合格」になる**（見通しは 0.0 m と出る）。
+        #    silent cap ではなく **silent pass**＝より危険な壊れ方なので、ここで必ず潰す。
+        if blocks is None:
+            blocks = key not in PASSABLE_MODULES
         z = self.floor_z(x, y)
         if z is None:
             self.rejected.append({"key": key, "at": [round(x, 2), round(y, 2)],
@@ -258,6 +281,40 @@ class Stage:
         obj["cluster"] = -1 if cluster is None else cluster
         obj["blocks"] = bool(blocks)
         return obj
+
+    def place_decor(self, key, x, y, rz=0.0):
+        """🔴 **装飾**を置く（v0.9.6）。`self.obstacles` に登録しない。
+
+        `PASSABLE_MODULES` は高さが `hover_height` 未満で、移動も射線も止めない。
+        よって**クリアランスを消費させてはいけない**: 登録すると `_gap_to_placed` の
+        `inter` を押し上げ、**本物の遮蔽が置けなくなる場所を装飾が占拠する**。
+        実際これが PLAINS の外周充填の約半分を装飾で埋め、見通しを 79.0 m にしていた。
+        レーン上に乗ってもよい（素通りできるので通行を妨げない）。
+        """
+        if self.floor_z(x, y) is None:
+            return None
+        obj = self._spawn(key, (x, y, self.floor_z(x, y)), rz)
+        obj["cluster"] = -1
+        obj["blocks"] = False
+        return obj
+
+    def scatter_decor(self, key, bands, pitch=3.6, jitter=0.6):
+        """装飾を帯ごとに散らす。**遮蔽の配置が終わったあとに呼ぶ**（占拠しないので順序は自由だが、
+        意図を明示するため後段に置く）。bands: [(r0, r1, density)]"""
+        n = 0
+        for (r0, r1, dens) in bands:
+            step = pitch / max(1e-6, dens)
+            k = int(math.ceil(r1 / step)) + 2
+            for ix in range(-k, k + 1):
+                for iy in range(-k, k + 1):
+                    x = ix * step + (step * 0.5 if iy % 2 else 0.0) + self.rng.uniform(-jitter, jitter)
+                    y = iy * step * 0.866 + self.rng.uniform(-jitter, jitter)
+                    r = math.hypot(x, y)
+                    if not (r0 <= r < r1) or r > ARENA_R - 1.0:
+                        continue
+                    if self.place_decor(key, x, y, self.rng.uniform(0, math.pi * 2)):
+                        n += 1
+        return n
 
     def place_cluster(self, cx, cy, keys, spread=1.5):
         """障害物を1つの塊として置く（docs/09 §5.1）。塊の中は密、塊どうしはレーンで隔てる。"""
@@ -941,14 +998,20 @@ def build_plains(src):
     # 🔴 レーン以外を埋める（§6.2）。⚠ CRYS_L は 1,010 tris と重いので帯を絞る。
     field = SL.lane_field()
     st.rim_placed = _rim_wall(st, field)
+    # 🔴 v0.9.6: 充填リストから `MOD_rubble` を外した。瓦礫は高さ 0.080 m で
+    #    `hover_height` 0.15 未満＝**射線も移動も止めない装飾**なので、充填に混ぜると
+    #    その帯の実効遮蔽密度が半減する。実測: 混在時 79.0 m（目標 75 超過）。
+    #    見た目の「荒野らしさ」は下の `scatter_decor` で保つ（そちらは占拠しない）。
     st.fill_placed = _fill_offlane(st, field, [
         (20.0, 24.0, ["MOD_cover_block"], 1.05),
-        (24.0, 27.0, ["MOD_cover_block", "MOD_rubble"], 1.00),
+        (24.0, 27.0, ["MOD_cover_block"], 1.00),
         (27.0, 30.0, ["CRYS_L", "MOD_cover_block", "MOD_cover_block"], 1.00),
-        (30.0, 34.0, ["MOD_cover_block", "MOD_rubble"], 1.00),
+        (30.0, 34.0, ["MOD_cover_block"], 1.00),
         (34.0, 42.0, ["MOD_cover_block"], 1.00),
-        (42.0, ARENA_R, ["MOD_cover_block", "MOD_rubble"], 1.00),
+        (42.0, ARENA_R, ["MOD_cover_block"], 1.00),
     ])
+    # 荒野の見た目は装飾で作る（遮蔽としては数えない / クリアランスも消費しない）
+    st.decor_placed = st.scatter_decor("MOD_rubble", [(20.0, ARENA_R, 1.0)])
     st.place_dome()
     return st
 
@@ -965,16 +1028,23 @@ for builder in (build_factory, build_plains):
     m["lane_connectivity"] = st.lane_connectivity(field)
     m["lane_clear_width"] = st.lane_clear_width(field)
     m["check1_lane_connectivity"] = m["lane_connectivity"]["core_to_outer"]
-    m["check2_sight_line_ok"] = m["longest_sight_line_m"] <= 40.0
+    m["check2_sight_line_ok"] = m["longest_sight_line_m"] <= SIGHT_LINE_MAX
     m["check3_lane_min_width_ok"] = (m["lane_clear_width"]["min_m"] is not None
                                      and m["lane_clear_width"]["min_m"] >= MIN_GAP)
     m["lane_clears_worst_sweep"] = (m["lane_clear_width"]["min_m"] is not None
                                     and m["lane_clear_width"]["min_m"] >= SWEEP_WORST)
     m["floor_holes_filled"] = getattr(st, "holes_filled", None)
     m["rim_coverage"] = st.rim_coverage()
-    m["rim_gates"] = rim_gates(field)
+    # 🔴 `no_facing_gates` は**合否から外し、参考値として出力するだけ**（v0.9.6 / Ric 裁定）。
+    #    §6.1 のレーン仕様の範囲では**達成不能**と実測で確定したため（案A=半径ずらし・
+    #    案B=符号配列とも原理的に無効 / docs/05 A-7.2・docs/09 §5.1a）。
+    #    **達成できない検査を落ち続けさせない。** 値は監視のために出し続ける。
+    m["rim_gates_reference_only"] = rim_gates(field)
     m["obstacles_rim"] = getattr(st, "rim_placed", 0)
     m["obstacles_fill"] = getattr(st, "fill_placed", 0)
+    # 🔴 装飾は**遮蔽ではない**ので障害物と別に数える（混ぜると遮蔽密度を誤認する。
+    #    それが 79.0 m の原因だった）。予算は食うので数は必ず出す。
+    m["decor_passable"] = getattr(st, "decor_placed", 0)
     m["warp_footings"] = st.footings
     m["warps"] = st.warp_flatness()
     m["all_warps_flat"] = all(w["flat"] for w in m["warps"])
@@ -1007,8 +1077,10 @@ result = {
         "stage_budget": STAGE_BUDGET,
     },
     "stages": stages,
-    # 🔴 優先順位（§6.3）: 1 lane_connectivity > 2 longest_sight_line<=40 > 3 lane_min_width>=2.40
+    "sight_line_max": SIGHT_LINE_MAX,
+    # 🔴 優先順位（§6.3）: 1 lane_connectivity > 2 longest_sight_line<=75 > 3 lane_min_width>=2.40
     #    all_warps_flat は required_rejected と**同格の必須**（黙って落ちる欠陥を通さない）。
+    #    ⚠ `no_facing_gates` は**この式に入れない**（達成不能と確定 / 参考値のみ）。
     "all_pass": all(
         s["check1_lane_connectivity"] and s["check2_sight_line_ok"] and s["check3_lane_min_width_ok"]
         and s["all_steps_traversable"] and s["within_stage_budget"]
@@ -1018,11 +1090,14 @@ result = {
     ),
     "checks_in_priority_order": {
         k: {"1_lane_connectivity": v["check1_lane_connectivity"],
-            "2_sight_line_le_40": v["check2_sight_line_ok"],
+            "2_sight_line_le_75": v["check2_sight_line_ok"],
             "3_lane_min_width_ge_2.40": v["check3_lane_min_width_ok"],
             "warps_flat(required)": v["all_warps_flat"],
             "no_required_loss": v["no_required_loss"],
-            "budget": v["within_stage_budget"]}
+            "budget": v["within_stage_budget"],
+            "-- reference only --": {
+                "no_facing_gates": v["rim_gates_reference_only"]["no_facing_gates"],
+                "sight_line_m": v["longest_sight_line_m"]}}
         for k, v in stages.items()
     },
 }
