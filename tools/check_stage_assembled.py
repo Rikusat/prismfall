@@ -13,7 +13,7 @@ glTF は Y-up。Blender(x, y, z) -> glTF(x, z, -y) なので:
 報告項目（HANDOFF §6.3）:
   1. 最狭通路幅   … 遮蔽物どうしの AABB 最小距離 >= GM_COREDRILL スイープ 2.1476
   2. 段差量        … 隣り合う床タイルの高さ差 < hover_height 0.15
-  3. 合計 tris     … ノード単位で合算（インスタンスぶんを数える） <= 150,000
+  3. 合計 tris     … ノード単位で合算（インスタンスぶんを数える） <= 250,000
   4. ワープ平坦性  … 各ゲート足元の床タイルが同一高さか
 """
 
@@ -29,7 +29,7 @@ MATERIALS = ["METAL_BODY", "METAL_SUB", "GLOW_LINE", "CRYSTAL_NODE", "WARP_SURFA
 HOVER_HEIGHT = 0.15
 SWEEP_WORST = 2.1476
 TILE = 2.00
-STAGE_BUDGET = 150000
+STAGE_BUDGET = 250000        # docs/05 §8.3（v0.9.2 改訂。旧 150,000 は直径 60 m 時代の値）
 KEYS = ["STAGE_CRYSTAL_FACTORY", "STAGE_SHATTERED_PLAINS"]
 
 FLOOR = "MOD_floor_tile"
