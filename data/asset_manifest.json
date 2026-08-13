@@ -2,7 +2,7 @@
  "_meta": {
   "project": "PRISMFALL",
   "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
   "scale_reference": {
    "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -1231,7 +1231,8 @@
     "evolution_seq": 0,
     "role_note": "🔴 v1.2: 開始機体 TIER0 のプレースホルダ（全員共通の出発点 / R-3 の根幹）。AI 版が来るまで P1 素体を使用",
     "group": "machine_evolution",
-    "sequence": 0
+    "sequence": 0,
+    "branch": "main"
    },
    {
     "key": "GM_TRIEDGE",
@@ -1439,7 +1440,8 @@
     "shape_note": "金属質スターブレード型（回転体シルエット）",
     "basecolor_bake": "軽微（機械部は平坦・レンズ/結晶部に発光風グラデ）",
     "source_image": null,
-    "source_image_note": "元画像は high_quality/ 未着（着荷時に GM_EVO_XX_src.png で対応付け）"
+    "source_image_note": "元画像は high_quality/ 未着（着荷時に GM_EVO_XX_src.png で対応付け）",
+    "branch": "main"
    },
    {
     "key": "GM_EVO_02",
@@ -1467,7 +1469,8 @@
     "shape_note": "エネルギースパイク型（🔴 回転体シルエットから離れた中間形態）",
     "basecolor_bake": "軽〜中（スパイク部の発光グラデがやや強い）",
     "source_image": null,
-    "source_image_note": "元画像は high_quality/ 未着（着荷時に GM_EVO_XX_src.png で対応付け）"
+    "source_image_note": "元画像は high_quality/ 未着（着荷時に GM_EVO_XX_src.png で対応付け）",
+    "branch": "main"
    },
    {
     "key": "GM_EVO_03",
@@ -1495,7 +1498,89 @@
     "shape_note": "幾何学結晶型（🔴 同上・形態変化を含む進化）",
     "basecolor_bake": "軽微（EVO_01 同等）",
     "source_image": null,
-    "source_image_note": "元画像は high_quality/ 未着（着荷時に GM_EVO_XX_src.png で対応付け）"
+    "source_image_note": "元画像は high_quality/ 未着（着荷時に GM_EVO_XX_src.png で対応付け）",
+    "branch": "main"
+   },
+   {
+    "key": "GM_EVO_R01",
+    "name": "MACHINE EVOLUTION RED 01",
+    "group": "machine_evolution",
+    "branch": "red",
+    "sequence": 1,
+    "source": "ai_generated",
+    "fallback": null,
+    "note": "v1.3 派生進化・赤系統（時系列=進化順）。敵機体ではない — 敵味方識別は UE ティントの領分でありモデルは全プレイヤー共通。命名 GM_EVO_R{seq} は提案スキーム（Ric 確認待ち）",
+    "shape_note": "暗赤の幾何スパイク型",
+    "glb": "assets/ai_processed/GM_EVO_R01_ai.glb",
+    "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_03_57_56_Intricate_dark_red_geometric_design_with_spikes_Prism_31_1a9fa7eb.glb",
+    "tris_measured": 1461464,
+    "max_extent_m": 1.35,
+    "height_m": 1.0064,
+    "emission_type": "none",
+    "texture_maps": [
+     "BaseColor(4096)",
+     "ORM(4096)",
+     "NormalGL(4096)"
+    ],
+    "basecolor_bake": "軽〜中（黒赤アルベド・ファセットに赤の光沢ベイク）",
+    "dims_status": "ai_conformed",
+    "source_image": null,
+    "source_image_note": "元画像は high_quality/ 未着",
+    "size_note": "🟡 現出荷 1.35 正規化。推奨スケールは主線と同段階同格の 1.55/1.76/1.96 案（Ric 確認待ち・本文参照）"
+   },
+   {
+    "key": "GM_EVO_R02",
+    "name": "MACHINE EVOLUTION RED 02",
+    "group": "machine_evolution",
+    "branch": "red",
+    "sequence": 2,
+    "source": "ai_generated",
+    "fallback": null,
+    "note": "v1.3 派生進化・赤系統（時系列=進化順）。敵機体ではない — 敵味方識別は UE ティントの領分でありモデルは全プレイヤー共通。命名 GM_EVO_R{seq} は提案スキーム（Ric 確認待ち）",
+    "shape_note": "赤アクセントの金属型",
+    "glb": "assets/ai_processed/GM_EVO_R02_ai.glb",
+    "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_04_25_44_Intricate_metallic_design_with_sharp_red_accents_Prism_31_e9d72afc.glb",
+    "tris_measured": 1433180,
+    "max_extent_m": 1.35,
+    "height_m": 1.0383,
+    "emission_type": "none",
+    "texture_maps": [
+     "BaseColor(4096)",
+     "ORM(4096)",
+     "NormalGL(4096)"
+    ],
+    "basecolor_bake": "軽〜中（黒赤アルベド・ファセットに赤の光沢ベイク）",
+    "dims_status": "ai_conformed",
+    "source_image": null,
+    "source_image_note": "元画像は high_quality/ 未着",
+    "size_note": "🟡 現出荷 1.35 正規化。推奨スケールは主線と同段階同格の 1.55/1.76/1.96 案（Ric 確認待ち・本文参照）"
+   },
+   {
+    "key": "GM_EVO_R03",
+    "name": "MACHINE EVOLUTION RED 03",
+    "group": "machine_evolution",
+    "branch": "red",
+    "sequence": 3,
+    "source": "ai_generated",
+    "fallback": null,
+    "note": "v1.3 派生進化・赤系統（時系列=進化順）。敵機体ではない — 敵味方識別は UE ティントの領分でありモデルは全プレイヤー共通。命名 GM_EVO_R{seq} は提案スキーム（Ric 確認待ち）",
+    "shape_note": "黒赤スパイク・ジュエル型",
+    "glb": "assets/ai_processed/GM_EVO_R03_ai.glb",
+    "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_04_31_30_Black_and_red_spiky_emblem_with_a_jewel_Prism_31_d99fd219.glb",
+    "tris_measured": 1466679,
+    "max_extent_m": 1.35,
+    "height_m": 0.9963,
+    "emission_type": "none",
+    "texture_maps": [
+     "BaseColor(4096)",
+     "ORM(4096)",
+     "NormalGL(4096)"
+    ],
+    "basecolor_bake": "軽〜中（黒赤アルベド・ファセットに赤の光沢ベイク）",
+    "dims_status": "ai_conformed",
+    "source_image": null,
+    "source_image_note": "元画像は high_quality/ 未着",
+    "size_note": "🟡 現出荷 1.35 正規化。推奨スケールは主線と同段階同格の 1.55/1.76/1.96 案（Ric 確認待ち・本文参照）"
    }
   ],
   "_socket_rule": "外周に等角配置(3ソケット・120°・半径0.375m)、原点基準。UE Socket として使用。",
@@ -1508,6 +1593,6 @@
   "_outline_note": "外周輪郭は lobed_prism() の一般形1本で全機体を書く。lobes=0:真円 / 3:三角 / 4:X字 / 6:星型。sharpness>1で尖鋭、<1で鈍重。**対称数を変えるだけで機体差が出る**",
   "_socket_symmetry_note": "ソケットは全機3枠120°等角で不変。輪郭の対称数とは独立。lobes%%3!=0 かつ lobes!=0 の機体(GM_CROSSGEARのみ)はソケットが輪郭の谷に落ちるため build_mount(boss=True)で支持する。装着面 r=socket_radius は全枠で不変なので寸法・当たり判定には影響しない",
   "_provisional_note": "dims_status=provisional の5機体はモデルシート未受領。glTF extras にも dims_status/source を書き出しているので、ファイル単体で流通しても確定値と誤読されない",
-  "_evolution_note": "🔴 v1.2（Ric 裁定 2026-08-14）: 全プレイヤーは同じ機体（TIER0）で開始し、一本線で進化する（agar.io モチーフ / R-3 の根幹 = 見た目の進化 = 強さ）。6機体クラス制は構想アーカイブへ。ボス撃破特別機体などは獲得バフの位置づけ（恒久クラスではない）。ブレード36形状・装着は進化と独立の強化軸として不変 / v1.2b: 命名は GM_EVO_XX（02_44→01, 03_07→02, 03_14→03・時系列=進化順）。EVO_02/03 は回転体から離れた中間形態＝進化は同型の肥大ではなく形態変化を含む（設計事実）"
+  "_evolution_note": "🔴 v1.2（Ric 裁定 2026-08-14）: 全プレイヤーは同じ機体（TIER0）で開始し、一本線で進化する（agar.io モチーフ / R-3 の根幹 = 見た目の進化 = 強さ）。6機体クラス制は構想アーカイブへ。ボス撃破特別機体などは獲得バフの位置づけ（恒久クラスではない）。ブレード36形状・装着は進化と独立の強化軸として不変 / v1.2b: 命名は GM_EVO_XX（02_44→01, 03_07→02, 03_14→03・時系列=進化順）。EVO_02/03 は回転体から離れた中間形態＝進化は同型の肥大ではなく形態変化を含む（設計事実） / v1.3: 分岐進化を導入 — branch=main(青)/red(赤・初期個体から分岐)。色は強さではなく【方向性】を語る（R-3 の新視覚文法）。将来の別系統（緑/金等）は branch 文字を追加"
  }
 }

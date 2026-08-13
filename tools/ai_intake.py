@@ -22,12 +22,28 @@ REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
 AI_DIR = os.path.join(REPO, "assets", "ai_models")
 
 # ============================ JOBS（検品ごとに編集） ============================ #
+# 🔴 赤系統 = 青系統（初期個体）からの派生進化ライン（Ric 裁定 2026-08-14）。敵機体ではない。
+#    命名は提案スキーム GM_EVO_R{seq:02d}（暫定・Ric 確認待ち。branch 文字で拡張: R=red, G=green...）。
+#    寸法は主線と同じ 1.35 正規化（スケール階段は主線と併せて裁定待ち）。
 JOBS = [
     dict(
-        input="ChatGPT_Image_2026814_04_10_01_Mechanical_creature_with_crystal_like_features_Prism_31_2933b708.glb",
-        key="MON_APEX_OVERLORD",      # 2000P 最終ボス。金アクセント+王冠（計画どおりの絵・元画像着荷済み）
-        target=("height", 14.0),      # 🔴 APEX 帯 14.0 m（Ric 裁定 2026-08-14: Guardian 12 m を超える最上位。
-                                      #    docs/05 A-6.1「ボスは SENTINEL を超えてよい」と整合。旧 5.2 は P1 素体の provisional 値）
+        input="ChatGPT_Image_2026814_03_57_56_Intricate_dark_red_geometric_design_with_spikes_Prism_31_1a9fa7eb.glb",
+        key="GM_EVO_R01",
+        target=("max_extent", 1.35),
+        rot_z_deg=-90.0,
+        confirmed=True,
+    ),
+    dict(
+        input="ChatGPT_Image_2026814_04_25_44_Intricate_metallic_design_with_sharp_red_accents_Prism_31_e9d72afc.glb",
+        key="GM_EVO_R02",
+        target=("max_extent", 1.35),
+        rot_z_deg=-90.0,
+        confirmed=True,
+    ),
+    dict(
+        input="ChatGPT_Image_2026814_04_31_30_Black_and_red_spiky_emblem_with_a_jewel_Prism_31_d99fd219.glb",
+        key="GM_EVO_R03",
+        target=("max_extent", 1.35),
         rot_z_deg=-90.0,
         confirmed=True,
     ),
