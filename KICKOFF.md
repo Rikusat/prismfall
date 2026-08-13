@@ -182,3 +182,29 @@ Python を送っている。動くが、Claude Code のネイティブ MCP ツ�
 - **承認ゲートを飛ばさない**。「まず1つ作って見せて」→ 確認 → 「残りを量産」の順。
 - **矛盾を見つけたら止まれ**と伝えておく。勝手に解釈させない。
 - 迷ったら `docs/00_ArtDirection.md`（正典）と CLAUDE.md §2（価値階層）に従わせる。
+
+---
+
+## AI 3D生成 作業リスト（Ric のブラウザ作業）
+
+毎回の設定: Material Type = PBR / 1画像1個体 /
+完成した GLB は assets/ai_models/ へ配置し CC に一言
+
+### そのまま使える（assets/source_images/ の src を Image to 3D へ）
+- [ ] 1. MON_APEX_OVERLORD_src.png（最優先・ボスで視覚言語の上限を検証）
+- [ ] 2. MON_CRYSTAL_BEHEMOTH_src.png
+- [ ] 3. MON_SHARD_GOLEM_src.png
+- [ ] 4. MON_SHIELD_CRAB_src.png
+- [ ] 5. MON_BLINK_WASP_src.png（低解像度のまま一度試す。
+       翼の破綻が解像度由来か形状由来かの切り分け）
+- [ ] 6. SEN_EXECRATOR_src.png / SEN_CRUSHER_WARDEN_src.png
+- [ ] 7. 機体6種（P1版が fallback にあるため最後・クレジット切れ許容）
+
+### プロンプトで画像を作り直してから 3D 化（低解像度のため）
+- [ ] SPIDER → docs/14 §1.1 のプロンプトで高解像度画像を生成 → Image to 3D
+- [ ] MINION → docs/14 §1.2 で同上
+
+### 失敗時
+- 細部が溶ける → 元画像を大きく単純に（docs/14 §4.3）
+- 薄い部品の破綻 → thick を付けて再生成
+- 色ずれ → purple-blue をプロンプト前方へ
