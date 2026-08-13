@@ -50,6 +50,11 @@ REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
 if os.path.join(REPO, "tools") not in sys.path:
     sys.path.insert(0, os.path.join(REPO, "tools"))
 import stage_lanes as SL          # noqa: E402
+# 🔴 Blender は一度きりのプロセスなので `import` はモジュールキャッシュを返す。
+#    stage_lanes を編集しても**再読込しないと古いレーンで組み上がる**（実際に発生し、
+#    SWIRL と符号配列を変えたのに旧値の門方位が報告された）。毎回明示的に再読込する。
+import importlib                    # noqa: E402
+importlib.reload(SL)
 SRC_COLLECTION = "PF_STAGE_SRC"
 SEED = 20260813
 
@@ -800,7 +805,11 @@ def _fill_offlane(st, field, bands, pitch=1.55, jitter=0.22):
 #    spiral0/2 は内側寄り・外側寄りに分け、spiral1/3 は逆の組み合わせ。
 #    ねらいは「対向する門が同一円周上に並ばない」こと。レーン仕様(§6.1)は不変。
 GATE_R = {0: 15.0, 2: 19.0, 1: 19.0, 3: 15.0}
-GATE_HALF_DEPTH = 2.0        # 門として開けておく半径方向の幅（この外は壁で塞ぐ）
+# 🔴 A' 復旧（Ric 裁定 2026-08-13）: 門の壁を撤去し、帯全体でレーンを開ける。
+#    案A（門の半径ずらし）は **原理的に無効**であることが実測で確定したため（下記）。
+#    レーンを塞いで見通しを稼ぐのは連結性・通行性を犠牲にした達成なので採らない。
+#    ★この値を帯幅より大きくしておくと「レーン上は常に門」＝レーンを塞がない。
+GATE_HALF_DEPTH = 99.0
 
 
 def _rim_wall(st, field, r0=SL.R_CORE, r1=20.0, pitch=0.95):

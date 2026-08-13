@@ -37,8 +37,14 @@ import math
 # --- レーンの形（HANDOFF §6.1 の確定値） ----------------------------------- #
 R_CORE = 14.0          # 中核の縁。主レーンはここから始まる
 R_OUTER = 50.0         # 外周（= ARENA_R）
-SWIRL = 0.55           # rad ≈ 31.5°。t=0→1 でこれだけねじれる
+SWIRL = 0.75           # rad ≈ 43.0°（v0.9.5 で 0.55→0.75・Ric 許容上限）
 N_SPIRAL = 4           # 主レーン本数（90° 間隔）
+# SWIRL の符号配列（v0.9.5 / Ric 裁定 2026-08-13）。
+#   🔴 旧 (+,-,+,-) は「隣接で交互」だが、**対向ペア(0-2 / 1-3)が同符号**になるため
+#      交差方位の差が**どの半径でも厳密に 180°**になり、中核を貫く直線が両方の門を抜けた。
+#   (+,-,-,+) にすると対向ペアの符号が逆になり、方位差が 180° から 2s ぶん外れる
+#      （s = SWIRL * t * 180/pi、t=(r-R_CORE)/(R_OUTER-R_CORE)）。
+SWIRL_SIGNS = (+1.0, -1.0, -1.0, +1.0)
 
 LANE_W = 2.40          # レーン幅。SWEEP_WORST 2.1476 に 11.7% の余裕
 MARGIN = 0.35          # レーン側の安全余裕。判定グリッド対角 0.354 以上を取る
@@ -75,7 +81,7 @@ def _seg_count(length, radius):
 def spiral_points(index, n=None):
     """主レーン index (0..3) の中心線。符号は隣接で交互。"""
     th0 = index * (2.0 * math.pi / N_SPIRAL)
-    sign = 1.0 if index % 2 == 0 else -1.0
+    sign = SWIRL_SIGNS[index % len(SWIRL_SIGNS)]
     dr = R_OUTER - R_CORE
     # 弧長 ≈ ∫ sqrt(dr^2 + (r*SWIRL)^2) dt を粗く見積もって分割数を決める
     approx_len = math.hypot(dr, R_OUTER * SWIRL)
@@ -98,7 +104,7 @@ def spiral_theta_at(index, radius):
     """
     t = (radius - R_CORE) / (R_OUTER - R_CORE)
     t = 0.0 if t < 0.0 else (1.0 if t > 1.0 else t)
-    sign = 1.0 if index % 2 == 0 else -1.0
+    sign = SWIRL_SIGNS[index % len(SWIRL_SIGNS)]
     return index * (2.0 * math.pi / N_SPIRAL) + sign * SWIRL * t
 
 
