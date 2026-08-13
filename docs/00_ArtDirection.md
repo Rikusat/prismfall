@@ -449,7 +449,7 @@ A-2 着手前に発見できたため、機体側の手戻りはゼロ。
 | **`MON_PRISM_SENTRY`** | 35 | `high_quality/`（浮遊結晶体・放射スパイク・菱形コア）。**視覚言語の基準モデルを兼任** | GLB 検品済み（Shaded・UE 採否保留） |
 | `MON_CRYSTAL_BEHEMOTH` | **100** | `high_quality/`（敏捷型・発光する眼） | GLB 検品済み |
 | **`MON_CRUSHER_TITAN`** | **500** | `high_quality/`（重装・粉砕型） | GLB 検品済み |
-| `MON_APEX_OVERLORD` | 2000 | 🔴 **未確定**（金アクセント+王冠で新規生成予定。旧 CRYSTAL LORD 画像は**格不足**と判定） | 保留 |
+| `MON_APEX_OVERLORD` | 2000 | ✅ **確定**: `high_quality/` 04_10_01（**金アクセント+王冠クリスタル** = 計画どおり）。🔴 帯 = **全高 14.0 m**（Guardian 12 m を超える最上位・Ric 裁定 2026-08-14。`docs/05` A-6.1「ボスは SENTINEL を超えてよい」と整合。実測差し渡し 20.35 m） | 🔴 **AI 版検品済み** |
 
 - **保留中（廃止ではない）**: `MON_DEFENSE_DRONE` / `MON_PLASMA_HOUND` / `MON_VOID_SENTINEL` /
   `MON_NEO_TYRANT`。敵種の追加は **P2 のプレイテスト後に判断**。素体・src は保持。

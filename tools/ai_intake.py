@@ -22,28 +22,12 @@ REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
 AI_DIR = os.path.join(REPO, "assets", "ai_models")
 
 # ============================ JOBS（検品ごとに編集） ============================ #
-# 🔴 機体進化ライン（Ric 裁定 2026-08-14）: pending 3件を時系列順に GM_TIER1〜3 として正式化。
-#    寸法は【提案】= 全幅 1.35 m の基準サイズへ正規化（開始機体と同じ基準。
-#    サイズ成長は docs/02 §3.1 の Radius 係数 = ランタイム側が既定のため、アセットに焼かない）。
 JOBS = [
     dict(
-        input="pending/ChatGPT_Image_2026814_02_44_25_Futuristic_metallic_object_with_glowing_purple_acc_Prism_31_25dd7d94.glb",
-        key="GM_TIER1",
-        target=("max_extent", 1.35),
-        rot_z_deg=-90.0,
-        confirmed=True,
-    ),
-    dict(
-        input="pending/ChatGPT_Image_2026814_03_07_57_Futuristic_device_with_sharp_purple_energy_spikes_Prism_31_61b2121a.glb",
-        key="GM_TIER2",
-        target=("max_extent", 1.35),
-        rot_z_deg=-90.0,
-        confirmed=True,
-    ),
-    dict(
-        input="pending/ChatGPT_Image_2026814_03_14_44_Geometric_object_with_glowing_purple_accents_Prism_31_c504d0a4.glb",
-        key="GM_TIER3",
-        target=("max_extent", 1.35),
+        input="ChatGPT_Image_2026814_04_10_01_Mechanical_creature_with_crystal_like_features_Prism_31_2933b708.glb",
+        key="MON_APEX_OVERLORD",      # 2000P 最終ボス。金アクセント+王冠（計画どおりの絵・元画像着荷済み）
+        target=("height", 14.0),      # 🔴 APEX 帯 14.0 m（Ric 裁定 2026-08-14: Guardian 12 m を超える最上位。
+                                      #    docs/05 A-6.1「ボスは SENTINEL を超えてよい」と整合。旧 5.2 は P1 素体の provisional 値）
         rot_z_deg=-90.0,
         confirmed=True,
     ),

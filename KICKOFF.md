@@ -194,7 +194,7 @@ Python を送っている。動くが、Claude Code のネイティブ MCP ツ�
 
 ⚠ 生成設定は **必ず PBR**（Shaded はマップ欠落を生む / docs/13 §7b）
 
-- [ ] 1. MON_APEX_OVERLORD_src.png（最優先・**画像自体が未確定** — 金アクセント+王冠で新規生成から）
+- [x] 1. MON_APEX_OVERLORD ✅ 検品済み（04_10_01 金アクセント+王冠 / 帯 14.0m / 2026-08-14）
 - [x] 2. MON_CRYSTAL_BEHEMOTH ✅ 検品済み（agile-glowing-eyes / 2026-08-14）
 - [x] 3. MON_SHARD_GOLEM ✅ 検品済み（crab-walker / 対応表確定）
 - [x] 4. MON_SHIELD_CRAB ✅ 検品済み（dragon-warrior / 対応表確定）
