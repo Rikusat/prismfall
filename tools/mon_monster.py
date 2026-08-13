@@ -59,15 +59,20 @@ SPEC = {
 def _tag(bm, mat, fn):
     """fn() が作った面だけに material_index を付ける。
 
-    ⚠ **`id(f)` で新旧を判定してはいけない**（GC で id が再利用され誤配される）。
-    bmesh は面を末尾に追加するので個数で境界を取る。詳細は docs/05 A-5.5。
+    🔴 **v0.9.9 改訂**: 旧方式「面の個数で境界を取る」（docs/05 A-5.5）は **Blender 5.1 では不健全**。
+    bmesh は 2回目以降の create_* op で**面シーケンスを入れ替える**ことが実測で確認された
+    （末尾追加ではない）。個数境界だと既存タグを上書きし、材質が誤配される。
+    → **op の戻り値 `verts` から `link_faces` で直接たどる**。新規プリミティブの面は
+    新規頂点のみで構成されるため、これが厳密に「作った面」になる。
+    （⚠ `id(f)` の**保存**が禁止（GC で再利用）なのであって、生きた参照の即時使用は安全）
     """
-    bm.faces.ensure_lookup_table()
-    n = len(bm.faces)
-    fn()
-    bm.faces.ensure_lookup_table()
-    for i in range(n, len(bm.faces)):
-        bm.faces[i].material_index = mat
+    ret = fn()
+    seen = set()
+    for v in ret["verts"]:
+        for f in v.link_faces:
+            if f not in seen:
+                f.material_index = mat
+                seen.add(f)
 
 
 def _dir_matrix(pos, direction):
