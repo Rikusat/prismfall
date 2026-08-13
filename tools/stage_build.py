@@ -56,12 +56,33 @@ TILE = 2.00                  # 床タイルのピッチ
 RAMP_STEP = 0.125            # ランプ1タイルあたりの上げ幅（< HOVER_HEIGHT）
 STAGE_BUDGET = 150000        # docs/05 §8.3
 
+# --- すり鉢ドームのアリーナ寸法（v0.9.2 / Ric 確定）------------------------- #
+# ドーム底面直径 120 m に両ステージを合わせる。有効プレイ領域は直径 100 m。
+DOME_BASE_D = 120.0          # MOD_dome_shell の底面直径（スケール 1.0 で使う）
+ARENA_R = 50.0               # 有効プレイ領域の半径（直径 100 m）。外周とドーム内壁の間に余白
+#
+# 🔴 傾斜の上限はタイルピッチと hover_height で決まる（設計判断ではなく制約）:
+#     angle = atan(RAMP_STEP / TILE)。RAMP_STEP <= hover_height(0.15) でないと段が「壁」になる。
+#     TILE=2.0 のとき **最大 atan(0.15/2.0) = 4.29°**。docs/10 の 3〜8° の上側は到達できない。
+#     RAMP_STEP=0.14 → **4.00°**（hover 0.15 に 7% の余裕を残す）
+SLOPE_STEP = 0.14
+#
+# 半径の帯（すべて 3層構造 docs/09 §1 に対応）
+BOWL = [
+    ("CORE",   0.0,  14.0, "flat",  2),   # 中核: 低い・開けている（粗いタイルで可）
+    ("SLOPE1", 14.0, 24.0, "slope", 1),   # 傾斜帯（2 m タイル。角度を保つため粗くしない）
+    ("MID",    24.0, 34.0, "flat",  2),   # 中間: 主戦場（4 m タイルで粗く）
+    ("SLOPE2", 34.0, 42.0, "slope", 1),
+    ("OUTER",  42.0, ARENA_R, "flat", 2), # 外周: 高い・遮蔽多い
+]
+
 SRC = {
     "MOD_floor_tile": "stages/MOD_floor_tile.glb",
     "MOD_pillar": "stages/MOD_pillar.glb",
     "MOD_pipe": "stages/MOD_pipe.glb",
     "MOD_rubble": "stages/MOD_rubble.glb",
     "MOD_cover_block": "stages/MOD_cover_block.glb",
+    "MOD_dome_shell": "stages/MOD_dome_shell.glb",
     "CRYS_L": "crystals/CRYS_L.glb",
     "WARP_gate_bi": "warp/WARP_gate_bi.glb",
     "WARP_gate_one": "warp/WARP_gate_one.glb",
@@ -135,13 +156,16 @@ class Stage:
         bpy.context.scene.collection.children.link(self.coll)
 
     # -- 低レベル配置 --------------------------------------------------------
-    def _spawn(self, key, loc, rz=0.0):
+    def _spawn(self, key, loc, rz=0.0, scale=1.0):
         s = self.src[key]
         obj = bpy.data.objects.new(f"{self.key}_{key}_{len(self.placed):04d}", s["mesh"])
         obj.location = loc
         obj.rotation_euler = (0.0, 0.0, rz)
+        if scale != 1.0:
+            # 床タイルは**水平方向だけ**拡大する。厚み(Z)を拡大すると段差になる。
+            obj.scale = (scale, scale, 1.0)
         self.coll.objects.link(obj)
-        self.placed.append({"key": key, "loc": loc, "rz": rz, "tris": s["tris"]})
+        self.placed.append({"key": key, "loc": loc, "rz": rz, "tris": s["tris"], "scale": scale})
         return obj
 
     def _rot_half(self, key, rz):
@@ -215,6 +239,103 @@ class Stage:
             return
         self.floor[(ix, iy)] = z
         self._spawn("MOD_floor_tile", (ix * TILE, iy * TILE, z))
+
+    def lay_tile_coarse(self, ix, iy, z, band=None):
+        """2x2 の細セルを **1枚の 4 m タイル**で覆う（外周ほど粗くてよい / Ric 指示）。
+
+        高さの記録は**細グリッド(2 m)のまま**にして、`floor_z()` の解像度を落とさない。
+        タイル数だけが 1/4 になる ＝ 予算対策。⚠ 傾斜帯には使わない
+        （4 m ピッチだと同じ Δz でも角度が半分になり 3° を割る）。
+        """
+        if any((ix + dx, iy + dy) in self.floor for dx in (0, 1) for dy in (0, 1)):
+            return False
+        if band is not None:
+            # 🔴 帯の境界をまたぐ粗いタイルを置かない。またぐと隣の傾斜帯のセルまで
+            #    同じ z で塗ってしまい、**2段ぶん(0.28 m)の段差＝壁**ができる。
+            #    実際にこれで max_adjacent_step が 0.28 になり検査が落ちた。
+            r0, r1 = band
+            for dx in (0, 1):
+                for dy in (0, 1):
+                    rr = math.hypot((ix + dx) * TILE, (iy + dy) * TILE)
+                    if not (r0 <= rr < r1) or rr > ARENA_R:
+                        return False
+        for dx in (0, 1):
+            for dy in (0, 1):
+                self.floor[(ix + dx, iy + dy)] = z
+        self._spawn("MOD_floor_tile",
+                    ((ix + 0.5) * TILE, (iy + 0.5) * TILE, z), scale=2.0)
+        return True
+
+    def lay_bowl(self):
+        """すり鉢を敷く。**リングごとに平坦テラス + 短い傾斜帯**（Ric 確定 / docs/10 I-2）。
+
+        タイルを傾けない。傾斜帯は Δz = SLOPE_STEP ずつ上がる階段で、
+        1段が hover_height 未満なので**なめらかに通過できる**。
+        戻り値は各帯の実測（テラスの z / 傾斜角）。
+        """
+        n = int(ARENA_R / TILE) + 2
+        z_at = {}                      # 帯名 -> 代表 z
+        z = 0.0
+        for name, r0, r1, kind, coarse in BOWL:
+            z_at[name] = z
+            if kind == "slope":
+                z += SLOPE_STEP * round((r1 - r0) / TILE)
+        z = 0.0
+        for name, r0, r1, kind, coarse in BOWL:
+            step = 1 if coarse == 1 else 2
+            lo = -(n // step) * step - step
+            for ix in range(lo, n + step, step):
+                for iy in range(lo, n + step, step):
+                    if coarse == 1:
+                        x, y = ix * TILE, iy * TILE
+                    else:
+                        x, y = (ix + 0.5) * TILE, (iy + 0.5) * TILE
+                    r = math.hypot(x, y)
+                    if not (r0 <= r < r1) or r > ARENA_R:
+                        continue
+                    if kind == "slope":
+                        zz = z + SLOPE_STEP * round((r - r0) / TILE)
+                        self.lay_tile(ix, iy, round(zz, 4))
+                    elif coarse == 1:
+                        self.lay_tile(ix, iy, round(z, 4))
+                    else:
+                        # 粗いタイルで覆えないところ（帯の縁）は細かいタイルで埋める。
+                        # 埋めないと床に穴が空く。
+                        if not self.lay_tile_coarse(ix, iy, round(z, 4), band=(r0, r1)):
+                            for dx in (0, 1):
+                                for dy in (0, 1):
+                                    rr = math.hypot((ix + dx) * TILE, (iy + dy) * TILE)
+                                    if r0 <= rr < r1 and rr <= ARENA_R:
+                                        self.lay_tile(ix + dx, iy + dy, round(z, 4))
+            if kind == "slope":
+                z += SLOPE_STEP * round((r1 - r0) / TILE)
+        self.bowl_z = z_at
+        return z_at
+
+    def place_dome(self):
+        """天蓋を被せる。スケール 1.0（底面直径 120 m を素のまま使う / Ric 確定）。"""
+        obj = self._spawn("MOD_dome_shell", (0.0, 0.0, self.floor.get((0, 0), 0.0)))
+        self.obstacles.append((0.0, 0.0, 0.0, 0.0, False, None))  # 遮蔽ではない
+        return obj
+
+    def terrace_report(self):
+        """テラスの平坦性と傾斜角を**実測**する（報告項目）。"""
+        out = []
+        for name, r0, r1, kind, coarse in BOWL:
+            zs = [z for (ix, iy), z in self.floor.items()
+                  if r0 <= math.hypot(ix * TILE, iy * TILE) < r1]
+            if not zs:
+                continue
+            row = {"band": name, "r": [r0, r1], "kind": kind,
+                   "levels": sorted(set(round(v, 4) for v in zs)), "tiles": len(zs)}
+            if kind == "flat":
+                row["is_flat"] = len(row["levels"]) == 1
+            else:
+                row["step_m"] = SLOPE_STEP
+                row["angle_deg"] = round(math.degrees(math.atan2(SLOPE_STEP, TILE)), 3)
+                row["traversable"] = SLOPE_STEP < HOVER_HEIGHT
+            out.append(row)
+        return out
 
     def floor_z(self, x, y):
         return self.floor.get((int(round(x / TILE)), int(round(y / TILE))))
@@ -343,150 +464,117 @@ class Stage:
         return out
 
 
-# --- STAGE_CRYSTAL_FACTORY -------------------------------------------------- #
-# 人工構造物・中央 objective 型。全面フラット（高低差は工場の性格ではない）。
-FACT_R = 30.0            # アリーナ半径
-FACT_CORE_R = 10.0       # 中核（開けた円形広場）
-FACT_MID_R = 21.0        # 中間（配管・柱が林立）
+# --- 共通: すり鉢アリーナ ---------------------------------------------------- #
+# v0.9.2: 両ステージともドーム底面直径 120 m / 有効プレイ領域 直径 100 m に統一する。
+# 3層構造（docs/09 §1）は BOWL の帯にそのまま対応する:
+#     CORE=中核（低い・開けている） / MID=中間（主戦場） / OUTER=外周（高い・遮蔽多い）
 
-def build_factory(src):
-    st = Stage("STAGE_CRYSTAL_FACTORY", src)
-    n = int(FACT_R / TILE) + 1
+def _ring_clusters(st, r_c, count, keys_for, spread, phase=0.0, jitter=2.2):
+    """半径 r_c のリング上にクラスタを count 個置く。
 
-    # 床: 円形アリーナ（フラット z=0）
-    for ix in range(-n, n + 1):
-        for iy in range(-n, n + 1):
-            if math.hypot(ix * TILE, iy * TILE) <= FACT_R:
-                st.lay_tile(ix, iy, 0.0)
+    🔴 **半径にジッタを入れる**のが要点。きれいな同心リングにすると、
+    リングとリングの間に**周方向の直線レーン**が残り、そこが長い射線になる
+    （実測: 障害物を 203→253 に増やしても最長見通しが 77→80.5 m と下がらなかった。
+    増やす方向ではなく、**レーンの直線性を壊す**方向が正しい）。
+    方位のずらし（phase）だけでは放射方向の直線しか崩せない。
+    """
+    for i in range(count):
+        a = math.pi * 2 * (i + phase) / count
+        r = r_c + st.rng.uniform(-jitter, jitter)
+        cx, cy = r * math.cos(a), r * math.sin(a)
+        n = st.rng.randint(*CLUSTER_N)
+        st.place_cluster(cx, cy, keys_for(i, n), spread=spread)
 
-    # ワープを先に置く（周囲を空けたいので優先度が高い / docs/09 §5）
-    warps = []
-    for i in range(3):                      # bi x3: 外周 <-> 中間 の境界に
-        a = math.pi * 2 * i / 3 + 0.35
-        warps.append(("WARP_gate_bi", (FACT_MID_R - 1.0) * math.cos(a),
-                      (FACT_MID_R - 1.0) * math.sin(a), a + math.pi * 0.5))
-    # 一方通行: 入口=外周 / 出口=中核（docs/09 §2.1）。**2つで1本の片道**なので両方必須。
-    warps.append(("WARP_gate_one", (FACT_R - 4.0) * math.cos(-1.0),
-                  (FACT_R - 4.0) * math.sin(-1.0), -1.0))          # 入口（外周）
-    warps.append(("WARP_gate_one", 4.5 * math.cos(2.4), 4.5 * math.sin(2.4), 2.4))  # 出口（中核）
-    for i in range(2):                      # rand x2: 中間に散在
-        a = math.pi * 2 * i / 2 + 1.1
-        r = (FACT_CORE_R + FACT_MID_R) * 0.5
-        warps.append(("WARP_gate_rand", r * math.cos(a), r * math.sin(a), a))
-    for key, x, y, rz in warps:
-        st.try_place(key, x, y, rz, blocks=False, clearance=3.2, required=True)
 
-    # 中間層: 柱と配管の**クラスタ**で射線を切る（docs/09 §5.1）
-    # 塊の中は密（通り抜け不可）、塊どうしは 2.40m 以上のレーンで隔てる。
-    # 🔴 リングごとに方位を半ピッチずらす = レーンが放射状に一直線に通らない。
-    for ring_i, (r_c, count) in enumerate(((13.5, 7), (17.5, 9), (20.5, 8))):
-        for i in range(count):
-            a = math.pi * 2 * (i + 0.5 * (ring_i % 2)) / count + 0.21 * ring_i
-            cx, cy = r_c * math.cos(a), r_c * math.sin(a)
-            n = st.rng.randint(*CLUSTER_N)
-            keys = ["MOD_pillar" if (i + k) % 3 else "MOD_pipe" for k in range(n)]
-            st.place_cluster(cx, cy, keys, spread=1.7)
-
-    # 外周: 遮蔽が多い（弱い機体が隠れて回復できる / R-6）。ここもクラスタで置く。
-    for ring_i, (r_c, count) in enumerate(((FACT_MID_R + 3.0, 10),
-                                           (FACT_MID_R + 6.5, 12),
-                                           (FACT_R - 2.0, 11))):
-        for i in range(count):
-            a = math.pi * 2 * (i + 0.5 * (ring_i % 2)) / count + 0.17 * ring_i
-            cx, cy = r_c * math.cos(a), r_c * math.sin(a)
-            n = st.rng.randint(*CLUSTER_N)
-            st.place_cluster(cx, cy, ["MOD_cover_block"] * n, spread=1.5)
-
-    # 瓦礫（通過できる装飾）: 全層に散らす。通路幅の判定には関与しない
-    for i in range(70):
+def _scatter_rubble(st, n, r_lo, r_hi):
+    for i in range(n):
         a = st.rng.uniform(0, math.pi * 2)
-        r = st.rng.uniform(FACT_CORE_R * 0.35, FACT_R - 1.5)
+        r = st.rng.uniform(r_lo, r_hi)
         st.try_place("MOD_rubble", r * math.cos(a), r * math.sin(a),
                      st.rng.uniform(0, math.pi * 2), blocks=False, clearance=0.0)
+
+
+def build_factory(src):
+    """人工構造物・中央 objective 型。すり鉢の底が中核。"""
+    st = Stage("STAGE_CRYSTAL_FACTORY", src)
+    st.lay_bowl()
+
+    # ワープ（**平坦テラスの上だけ**。傾斜帯には置かない / docs/09 §2.2）
+    z = st.bowl_z
+    mid_r, out_r = 29.0, 46.0
+    warps = [("WARP_gate_bi", mid_r, a) for a in (0.35, 2.44, 4.54)]
+    warps += [("WARP_gate_one", out_r, -1.0), ("WARP_gate_one", 6.0, 2.4)]
+    warps += [("WARP_gate_rand", mid_r, 1.1), ("WARP_gate_rand", mid_r, 3.9)]
+    for key, r, a in warps:
+        st.try_place(key, r * math.cos(a), r * math.sin(a), a + math.pi * 0.5,
+                     blocks=False, clearance=3.2, required=True)
+
+    # 🔴 傾斜帯にも障害物を置く。ここを空けると中核を貫く長い直線が残る
+    #    （最初の実測で 91.5 m。CORE は開けたままにするので、その前後で切るしかない）。
+    for k, (r_c, cnt) in enumerate(((15.5, 9), (18.0, 11), (20.5, 12), (23.0, 13))):
+        _ring_clusters(st, r_c, cnt,
+                       lambda i, n: ["MOD_pillar"] * n,
+                       1.5, phase=0.5 * (k % 2) + 0.13 * k)
+
+    # 中間テラス: 柱と配管のクラスタで射線を切る
+    for k, (r_c, cnt) in enumerate(((25.0, 14), (27.5, 15), (30.0, 16), (32.5, 16))):
+        _ring_clusters(st, r_c, cnt,
+                       lambda i, n: ["MOD_pillar" if (i + q) % 3 else "MOD_pipe" for q in range(n)],
+                       1.7, phase=0.5 * (k % 2) + 0.11 * k)
+
+    for k, (r_c, cnt) in enumerate(((34.8, 17), (37.2, 18), (39.6, 19), (41.8, 19))):
+        _ring_clusters(st, r_c, cnt, lambda i, n: ["MOD_cover_block"] * n,
+                       1.5, phase=0.5 * (k % 2) + 0.07 * k)
+
+    # 外周テラス: 遮蔽が多い（R-6 の回復地帯）
+    for k, (r_c, cnt) in enumerate(((43.5, 20), (46.0, 21), (48.5, 20))):
+        _ring_clusters(st, r_c, cnt, lambda i, n: ["MOD_cover_block"] * n,
+                       1.5, phase=0.5 * (k % 2) + 0.09 * k)
+
+    _scatter_rubble(st, 45, 5.0, ARENA_R - 1.5)
+    st.place_dome()
     return st
 
 
-# --- STAGE_SHATTERED_PLAINS ------------------------------------------------- #
-# 自然地形・高低差が鍵。低地(中核) / 中段 / 高台(外周) の3段。
-PL_CORE_R = 10.0         # 低地 z=0.0（中核: ボス / objective）
-PL_BAND1 = (10.0, 26.0)  # 遷移帯1（ランプ以外は谷）
-PL_MID_R = (26.0, 32.0)  # 中段 z=1.0
-PL_BAND2 = (32.0, 48.0)  # 遷移帯2
-PL_OUT_R = (48.0, 54.0)  # 高台 z=2.0
-RAMPS_1 = [0.6, 2.7, 4.6]        # 遷移帯1 のランプ方位（3本）
-RAMPS_2 = [1.5, 4.3]             # 遷移帯2 のランプ方位（2本・より限られる）
-RAMP_HALF_W_M = 4.0              # ランプの半幅[m]。**角度ではなく実幅で固定する**
-#   角度固定にすると外側ほど扇状に広がり、「降りる経路が限られる」(docs/09 §6) が
-#   成立しない上にタイル数が爆発する。幅 8.0 m は COREDRILL スイープ 2.1476 の 3.7 倍。
-
-def _in_ramp(a, r, centers, half_m):
-    if r <= 0.01:
-        return False
-    for c in centers:
-        d = abs((a - c + math.pi) % (math.pi * 2) - math.pi)
-        if d * r <= half_m:          # 弧長[m] で判定
-            return True
-    return False
-
 def build_plains(src):
+    """自然地形。すり鉢は同じ。中間テラスの遮蔽を CRYS_L の群生が担う。"""
     st = Stage("STAGE_SHATTERED_PLAINS", src)
-    n = int(PL_OUT_R[1] / TILE) + 1
+    st.lay_bowl()
 
-    for ix in range(-n, n + 1):
-        for iy in range(-n, n + 1):
-            x, y = ix * TILE, iy * TILE
-            r, a = math.hypot(x, y), math.atan2(y, x)
-            if r <= PL_CORE_R:
-                st.lay_tile(ix, iy, 0.0)
-            elif PL_BAND1[0] < r <= PL_BAND1[1]:
-                # ランプの方位だけ床を張る。他は谷（＝降りる経路が限られる）
-                if _in_ramp(a, r, RAMPS_1, RAMP_HALF_W_M):
-                    step = int(round((r - PL_BAND1[0]) / TILE))
-                    st.lay_tile(ix, iy, min(1.0, step * RAMP_STEP))
-            elif PL_MID_R[0] < r <= PL_MID_R[1]:
-                st.lay_tile(ix, iy, 1.0)
-            elif PL_BAND2[0] < r <= PL_BAND2[1]:
-                if _in_ramp(a, r, RAMPS_2, RAMP_HALF_W_M):
-                    step = int(round((r - PL_BAND2[0]) / TILE))
-                    st.lay_tile(ix, iy, min(2.0, 1.0 + step * RAMP_STEP))
-            elif PL_OUT_R[0] < r <= PL_OUT_R[1]:
-                st.lay_tile(ix, iy, 2.0)
+    mid_r, out_r = 29.0, 46.0
+    warps = [("WARP_gate_bi", mid_r, 0.9), ("WARP_gate_bi", mid_r, 4.0)]
+    warps += [("WARP_gate_one", out_r, 3.1), ("WARP_gate_one", 6.5, 0.2)]
+    warps += [("WARP_gate_rand", mid_r, 2.5)]
+    for key, r, a in warps:
+        st.try_place(key, r * math.cos(a), r * math.sin(a), a + math.pi * 0.5,
+                     blocks=False, clearance=3.2, required=True)
 
-    # ワープ: **平坦面のみ**（ランプ・段差の上に置かない / docs/09 §2.2）
-    mid_r = (PL_MID_R[0] + PL_MID_R[1]) * 0.5
-    out_r = (PL_OUT_R[0] + PL_OUT_R[1]) * 0.5
-    warps = []
-    for i, a in enumerate((0.0, math.pi)):                 # bi x2: 中段の平坦部
-        aa = a + 0.9
-        warps.append(("WARP_gate_bi", mid_r * math.cos(aa), mid_r * math.sin(aa), aa))
-    warps.append(("WARP_gate_one", out_r * math.cos(3.1), out_r * math.sin(3.1), 3.1))   # 高台（入口）
-    warps.append(("WARP_gate_one", 5.0 * math.cos(0.2), 5.0 * math.sin(0.2), 0.2))       # 低地（出口）
-    warps.append(("WARP_gate_rand", mid_r * math.cos(2.5), mid_r * math.sin(2.5), 2.5))  # 中段
-    for key, x, y, rz in warps:
-        st.try_place(key, x, y, rz, blocks=False, clearance=3.2, required=True)
+    # 🔴 傾斜帯にも障害物（中核を貫く直線を切るため）
+    for k, (r_c, cnt) in enumerate(((16.5, 8), (20.0, 10), (22.5, 11))):
+        _ring_clusters(st, r_c, cnt, lambda i, n: ["MOD_cover_block"] * n,
+                       1.5, phase=0.5 * (k % 2) + 0.13 * k)
 
-    # 中段: CRYS_L の**群生**を landmark 兼遮蔽に（既存 glb 流用・新規 geometry なし）
-    # 荒野なので「林立」= まさに塊。均等に散らすと射線が切れない（docs/09 §5.1）。
-    for ring_i, (r_c, count) in enumerate(((PL_MID_R[0] + 1.9, 8), (PL_MID_R[1] - 1.9, 7))):
-        for i in range(count):
-            a = math.pi * 2 * (i + 0.5 * (ring_i % 2)) / count + 0.19 * ring_i
-            n = st.rng.randint(*CLUSTER_N)
-            st.place_cluster(r_c * math.cos(a), r_c * math.sin(a), ["CRYS_L"] * n, spread=1.35)
+    # 中間テラス: CRYS_L の群生（既存 glb 流用・新規 geometry なし）
+    # ⚠ CRYS_L は 1,010 tris と重い。群生を絞らないと 150,000 を超える
+    #    （最初の実測で 159,602 tris・43体）。塊の数を減らして密度で見せる。
+    for k, (r_c, cnt) in enumerate(((27.0, 6), (32.0, 7))):
+        _ring_clusters(st, r_c, cnt, lambda i, n: ["CRYS_L"] * n,
+                       1.35, phase=0.5 * (k % 2) + 0.13 * k)
+    for k, (r_c, cnt) in enumerate(((25.0, 12), (28.5, 13), (32.0, 13))):
+        _ring_clusters(st, r_c, cnt, lambda i, n: ["MOD_cover_block"] * n,
+                       1.5, phase=0.5 * (k % 2) + 0.17 * k)
 
-    # 高台（外周相当）: 遮蔽が多い
-    for ring_i, (r_c, count) in enumerate(((PL_OUT_R[0] + 1.9, 11), (PL_OUT_R[1] - 1.9, 12))):
-        for i in range(count):
-            a = math.pi * 2 * (i + 0.5 * (ring_i % 2)) / count + 0.15 * ring_i
-            n = st.rng.randint(*CLUSTER_N)
-            st.place_cluster(r_c * math.cos(a), r_c * math.sin(a),
-                             ["MOD_cover_block"] * n, spread=1.5)
+    for k, (r_c, cnt) in enumerate(((35.2, 15), (38.5, 16), (41.5, 16))):
+        _ring_clusters(st, r_c, cnt, lambda i, n: ["MOD_cover_block"] * n,
+                       1.5, phase=0.5 * (k % 2) + 0.07 * k)
 
-    # 低地（中核）は開けている: 遮蔽を置かない。瓦礫だけ散らす
-    for i in range(60):
-        a = st.rng.uniform(0, math.pi * 2)
-        r = st.rng.uniform(1.5, PL_OUT_R[1] - 2.0)
-        st.try_place("MOD_rubble", r * math.cos(a), r * math.sin(a),
-                     st.rng.uniform(0, math.pi * 2), blocks=False, clearance=0.0)
+    # 外周テラス（高台相当）: 遮蔽
+    for k, (r_c, cnt) in enumerate(((43.8, 17), (46.8, 18), (49.0, 16))):
+        _ring_clusters(st, r_c, cnt, lambda i, n: ["MOD_cover_block"] * n,
+                       1.5, phase=0.5 * (k % 2) + 0.1 * k)
+
+    _scatter_rubble(st, 35, 4.0, ARENA_R - 1.5)
+    st.place_dome()
     return st
 
 
@@ -503,6 +591,11 @@ for builder in (build_factory, build_plains):
     for p in st.placed:
         counts[p["key"]] = counts.get(p["key"], 0) + 1
     m["instances_by_key"] = counts
+    m["terraces"] = st.terrace_report()
+    m["bowl_levels"] = st.bowl_z
+    m["all_terraces_flat"] = all(t.get("is_flat", True) for t in m["terraces"])
+    m["all_slopes_in_range"] = all(3.0 <= t["angle_deg"] <= 8.0 and t["traversable"]
+                                   for t in m["terraces"] if t["kind"] == "slope")
     # 🔴 silent cap 禁止: 落としたものを必ず出す。必須のものが落ちていたら不合格。
     req_lost = [r for r in st.rejected if r["required"]]
     m["required_rejected"] = req_lost
@@ -526,6 +619,7 @@ result = {
     "all_pass": all(
         s["lane_clears_worst_sweep"] and s["all_steps_traversable"]
         and s["within_stage_budget"] and s["all_warps_flat"] and s["no_required_loss"]
+        and s["all_terraces_flat"] and s["all_slopes_in_range"]
         for s in stages.values()
     ),
 }
