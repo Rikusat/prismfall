@@ -786,31 +786,62 @@ def _fill_offlane(st, field, bands, pitch=1.55, jitter=0.22):
     return placed
 
 
-def _rim_pack(st, field, r0, r1, keys, pitch=1.02, gap=0.05):
-    """🔴 中核の縁（r=14〜20）を最優先で詰める（HANDOFF §6.7）。
+def _rim_wall(st, field, r0=SL.R_CORE, r1=20.0, pitch=0.95):
+    """🔴 中核の縁を「門つきの壁」にする（Ric 裁定 2026-08-13）。
 
-    中核内部は開けたまま（`docs/09` §1）。**中核を貫く直径 28 m の直線は残してよい**が、
-    そのまま外へ抜ける直線は断つ。28 m は目標 40 m の 70% なので、
-    **残り 12 m をこの帯でふさげば 40 m を割れる**。よって他の帯より密に詰める。
+    均一に詰めるのではなく、**主レーン4本が縁を横切る箇所だけを開口部（門）**にして、
+    それ以外を `MOD_pipe` の**接線配置**で実質的な壁にする。
+
+    なぜ点ではなく線か: `MOD_pillar` のような点状の物をいくら並べても AABB の面積被覆が
+    頭打ちで、縁は 42% までしか埋まらなかった（実測）。`MOD_pipe` は 4.0x0.65 で
+    **74 tris/m^2**（pillar は 133）と安く、1個で 4 m の壁になる。
+
+    ねらい: **中核から外へ抜ける線は門を通るしかない**状態にする。
+    門どうしが向かい合っていなければ、中核を貫いた線は反対側の壁で止まる。
+    門の方位は `SL.spiral_theta_at()` が算出する（角度は書かない）。
     """
     placed = 0
-    rings = int(math.ceil((r1 - r0) / pitch))
+    rings = max(1, int(round((r1 - r0) / pitch)))
     for k in range(rings):
         rr = r0 + (k + 0.5) * (r1 - r0) / rings
-        cnt = max(8, int(2 * math.pi * rr / pitch))
-        off = st.rng.uniform(0, math.pi * 2)
+        # 接線方向に並べる。1個の長さ 4.0 m ぶんの角度ステップ
+        seg = st.src["MOD_pipe"]["dims"][0]
+        dth = (seg + 0.10) / rr
+        cnt = max(6, int(2 * math.pi / dth))
         for i in range(cnt):
-            a = off + 2 * math.pi * i / cnt
+            a = i * 2 * math.pi / cnt
             x, y = rr * math.cos(a), rr * math.sin(a)
-            key = keys[st.rng.randrange(len(keys))]
-            rz = a + math.pi * 0.5
-            hx, hy = st._rot_half(key, rz)
-            need = _keep_back(field, hx, hy)
-            if field.dist(x, y, cap=need * 1.2) < need:
-                continue
-            if st.try_place(key, x, y, rz, clearance=gap):
+            rz = a + math.pi * 0.5                 # 長辺を接線方向へ
+            hx, hy = st._rot_half("MOD_pipe", rz)
+            if field.dist(x, y, cap=(field.keep_out + math.hypot(hx, hy)) * 1.2) < _keep_back(field, hx, hy):
+                continue                           # ここが門（レーンが通る）
+            if st.try_place("MOD_pipe", x, y, rz, clearance=0.05):
                 placed += 1
     return placed
+
+
+def rim_gates(field, r0=SL.R_CORE, r1=20.0):
+    """縁の門の方位を**算出**して返し、門どうしが向かい合っていないかを検査する。
+
+    向かい合う門が1組でもあると、中核を貫いた直線が両側の門を抜けてしまう。
+    判定: 帯の中央半径で、門の方位差が 180 度に近い（=直線が両方を通れる）組を探す。
+    """
+    rm = (r0 + r1) / 2.0
+    gates = [{"spiral": i, "deg": round(math.degrees(SL.spiral_theta_at(i, rm)) % 360.0, 2)}
+             for i in range(SL.N_SPIRAL)]
+    # 門の見込み角（幅 2*keep_out を半径 rm で見た角度）
+    half = math.degrees(math.atan2(field.keep_out, rm))
+    facing = []
+    for i in range(len(gates)):
+        for j in range(i + 1, len(gates)):
+            d = abs(gates[i]["deg"] - gates[j]["deg"]) % 360.0
+            d = min(d, 360.0 - d)
+            if abs(d - 180.0) <= 2 * half:
+                facing.append({"a": gates[i]["spiral"], "b": gates[j]["spiral"],
+                               "sep_deg": round(d, 2), "tol_deg": round(2 * half, 2)})
+    return {"gates": gates, "gate_half_angle_deg": round(half, 2),
+            "facing_pairs": facing, "no_facing_gates": not facing}
+
 
 
 def build_factory(src):
@@ -836,7 +867,7 @@ def build_factory(src):
 
     # 🔴 レーン以外を埋める（§6.2）。中核 r<=14 は「意図的な広場」なので触らない。
     field = SL.lane_field()
-    st.rim_placed = _rim_pack(st, field, SL.R_CORE, 20.0, ["MOD_pillar"])   # 縁を最優先で詰める
+    st.rim_placed = _rim_wall(st, field)       # 縁 = 門つきの壁（MOD_pipe 接線配置）
     st.fill_placed = _fill_offlane(st, field, [
         (20.0, 24.0, ["MOD_pillar"], 1.05),
         (24.0, 34.0, ["MOD_pillar", "MOD_pipe", "MOD_cover_block"], 1.00),
@@ -868,7 +899,7 @@ def build_plains(src):
 
     # 🔴 レーン以外を埋める（§6.2）。⚠ CRYS_L は 1,010 tris と重いので帯を絞る。
     field = SL.lane_field()
-    st.rim_placed = _rim_pack(st, field, SL.R_CORE, 20.0, ["MOD_cover_block"])
+    st.rim_placed = _rim_wall(st, field)
     st.fill_placed = _fill_offlane(st, field, [
         (20.0, 24.0, ["MOD_cover_block"], 1.05),
         (24.0, 27.0, ["MOD_cover_block", "MOD_rubble"], 1.00),
@@ -900,6 +931,7 @@ for builder in (build_factory, build_plains):
                                     and m["lane_clear_width"]["min_m"] >= SWEEP_WORST)
     m["floor_holes_filled"] = getattr(st, "holes_filled", None)
     m["rim_coverage"] = st.rim_coverage()
+    m["rim_gates"] = rim_gates(field)
     m["obstacles_rim"] = getattr(st, "rim_placed", 0)
     m["obstacles_fill"] = getattr(st, "fill_placed", 0)
     m["warp_footings"] = st.footings
