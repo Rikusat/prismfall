@@ -676,6 +676,16 @@
         "role": "瓦礫。最大高0.08m。必ず通過できる装飾(遮蔽の役目は持たない)"
       },
       {
+        "key": "MOD_dome_shell",
+        "size_m": [120.0, 26.71, 120.0],
+        "tris": 2688,
+        "budget": 8000,
+        "aperture_diameter_m": 36.0,
+        "aperture_ratio": 0.3,
+        "normals": "inward (内側から見る内壁シェル)",
+        "role": "ドーム天蓋の内壁。docs/10 I-2「壁がない・ドーム内壁が境界」を成立させる唯一の構造物。ステージごとに一様スケールして使う。⚠ 一様スケールだと高さが連動するため FACTORY(直径60m)では天蓋13.4m=Guardian 12.0m の1.1倍にしかならない。ステップ2で非一様スケールか別サイズ書き出しかを要判断"
+      },
+      {
         "key": "MOD_cover_block",
         "size_m": [1.696, 1.1, 0.88],
         "tris": 84,
@@ -683,7 +693,7 @@
         "role": "遮蔽。高さ1.10m=機体高0.35の3.1倍。必ず壁でビーム射線を切る。CRYS_L 1.20 より低く landmark 序列を壊さない"
       }
     ],
-    "_module_total_tris": 532,
+    "_module_total_tris": 3220,
     "_stage_budget_tris": 150000,
     "library": [
       {

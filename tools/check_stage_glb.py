@@ -28,6 +28,7 @@ glTF は Y-up。Blender(x, y, z) → glTF(x, z, −y) なので:
 """
 
 import json
+import math
 import os
 import struct
 
@@ -39,6 +40,8 @@ MATERIALS = ["METAL_BODY", "METAL_SUB", "GLOW_LINE"]
 MACHINE_HEIGHT = 0.35        # 機体 高さ（⑤モデルシート実測）
 SWEEP_SPINNER = 1.5588       # GM_SPINNER スイープ円 直径（通れる最小幅の基準）
 CRYS_L = 1.20                # CRYS_L 設置面（landmark の高さ）
+GUARDIAN_H = 12.0            # SEN_CRUSHER_WARDEN 全高（v0.9.1）
+DOME_APERTURE_RANGE = (0.25, 0.35)   # 中央開口の直径比（Q-8）
 HOVER_LO, HOVER_HI = 0.10, 0.30   # **未決**の候補レンジ（docs/02 §9）
 
 BUDGET = {
@@ -47,6 +50,7 @@ BUDGET = {
     "MOD_pipe": 500,
     "MOD_rubble": 300,
     "MOD_cover_block": 800,
+    "MOD_dome_shell": 8000,
 }
 TILE = 2.00
 TILE_THICK = 0.20
@@ -54,23 +58,49 @@ KEYS = list(BUDGET)
 EPS = 1e-4
 
 
-def read_glb_json(path):
+def read_glb(path):
+    """JSON チャンクとバイナリチャンクの両方を読む。
+
+    ドームの検査（開口比・法線の向き）は**頂点データそのもの**を見ないと確かめられない。
+    accessor の min/max だけでは中央の穴は見えない（bbox は穴があっても変わらない）。
+    """
     with open(path, "rb") as fh:
         magic, version, _ = struct.unpack("<III", fh.read(12))
         assert magic == 0x46546C67, "not a GLB"
         length, ctype = struct.unpack("<II", fh.read(8))
         assert ctype == 0x4E4F534A, "first chunk is not JSON"
-        return json.loads(fh.read(length).decode("utf-8")), version
+        js = json.loads(fh.read(length).decode("utf-8"))
+        blob = b""
+        head = fh.read(8)
+        if len(head) == 8:
+            blen, btype = struct.unpack("<II", head)
+            if btype == 0x004E4942:
+                blob = fh.read(blen)
+        return js, version, blob
+
+
+def read_vec3(g, blob, acc_idx):
+    """VEC3/float の accessor を (x, y, z) のリストとして取り出す。"""
+    acc = g["accessors"][acc_idx]
+    bv = g["bufferViews"][acc["bufferView"]]
+    base = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    stride = bv.get("byteStride") or 12
+    out = []
+    for i in range(acc["count"]):
+        off = base + i * stride
+        out.append(struct.unpack_from("<fff", blob, off))
+    return out
 
 
 rows, failures = [], []
+dome_info = None
 for key in KEYS:
     path = os.path.join(INDIR, key + ".glb")
     if not os.path.exists(path):
         failures.append((key, "file missing"))
         continue
 
-    g, version = read_glb_json(path)
+    g, version, blob = read_glb(path)
     mats = [m.get("name") for m in g.get("materials", [])]
     meshes = [m.get("name") for m in g.get("meshes", [])]
     extras = (g["nodes"][0].get("extras") or {}) if g.get("nodes") else {}
@@ -119,11 +149,36 @@ for key in KEYS:
         checks["wall_under_any_hover"] = height > HOVER_HI      # どの値でも壁
         checks["hides_machine"] = height > MACHINE_HEIGHT       # 機体が隠れる
         checks["below_crystal_landmark"] = height < CRYS_L      # landmark 序列を壊さない
+    if key == "MOD_dome_shell":
+        # glTF は Y-up。ドームの軸は Y、水平半径は hypot(x, z)。
+        pos, nor = [], []
+        for mesh in g.get("meshes", []):
+            for prim in mesh.get("primitives", []):
+                pos += read_vec3(g, blob, prim["attributes"]["POSITION"])
+                if "NORMAL" in prim["attributes"]:
+                    nor += read_vec3(g, blob, prim["attributes"]["NORMAL"])
+        radii = [math.hypot(p[0], p[2]) for p in pos]
+        r_out, r_in = max(radii), min(radii)
+        ratio = (r_in * 2) / (r_out * 2)
+        # 内部の代表点から見て法線が表を向いているか（内側から見える＝内向き）
+        inside = (0.0, height * 0.35, 0.0)
+        bad = 0
+        for p, n in zip(pos, nor):
+            d = sum(n[k] * (inside[k] - p[k]) for k in range(3))
+            if d < 0:
+                bad += 1
+        checks["dome_has_aperture"] = r_in > 1.0
+        checks["dome_aperture_ratio_in_range"] = DOME_APERTURE_RANGE[0] <= ratio <= DOME_APERTURE_RANGE[1]
+        checks["dome_normals_inward"] = (len(nor) > 0 and bad == 0)
+        checks["dome_apex_above_guardian"] = height > GUARDIAN_H * 1.5
+        dome_info = {"outer_d": round(r_out * 2, 3), "aperture_d": round(r_in * 2, 3),
+                     "ratio": round(ratio, 4), "normals_bad": bad, "verts": len(pos)}
     if key in ("MOD_pillar", "MOD_pipe"):
         # 中間層で射線を切る（機体の倍以上の高さに構造がある / docs/09 §5）
         checks["blocks_line_of_sight"] = y_hi > MACHINE_HEIGHT * 2
 
     rows.append({
+        "dome": dome_info,
         "key": key,
         "tris": tris,
         "budget": BUDGET[key],
@@ -159,8 +214,16 @@ for r in rows:
         "every_material_has_faces", "within_budget", "marked_provisional")]
     print(f"  {r['key']:<18}" + "  ".join(f"{k}={'OK' if r['checks'][k] else 'NG'}" for k in extra))
 
+d = next((r["dome"] for r in rows if r["dome"]), None)
+if d:
+    print()
+    print("dome_shell (binary-level check)")
+    print("  outer diameter : %.3f m" % d["outer_d"])
+    print("  aperture diam  : %.3f m  (ratio %.4f / need 0.25-0.35)" % (d["aperture_d"], d["ratio"]))
+    print("  normals inward : %d bad / %d verts" % (d["normals_bad"], d["verts"]))
+
 total = sum(r["tris"] for r in rows)
-print(f"\ntotal tris (5 modules) : {total}")
+print(f"\ntotal tris (6 modules) : {total}")
 print(f"stage budget (assembled): 150000  -> a stage can hold ~{150000 // max(1, total // len(rows))} module instances")
 
 if failures:

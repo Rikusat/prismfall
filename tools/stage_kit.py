@@ -51,7 +51,7 @@ import math
 
 import bmesh
 import bpy
-from mathutils import Euler, Matrix
+from mathutils import Euler, Matrix, Vector
 
 # --- マテリアル -------------------------------------------------------------- #
 # 既存マスターマテリアルから3枠。**新規追加しない**（検査 no_material_beyond_masters）。
@@ -78,6 +78,16 @@ PIPE_R = 0.25
 PIPE_Z = CRYS_L             # 配管の芯高 1.20 m = CRYS_L と同じ帯（中間層の視線の高さ）
 RUBBLE_SPAN = 1.20          # 瓦礫の差し渡し
 RUBBLE_H = 0.08             # < 0.10（hover 候補下限）= 必ず通過できる
+# --- MOD_dome_shell（v0.9.1 追加 / docs/10 I-2）------------------------------ #
+# ドームは「壁がない・ドーム内壁が境界」を成立させる唯一の構造物。床タイルの流用では
+# 曲面の内壁が作れず、閉じた空間の圧迫感が出ない（Ric 判断 / 2026-08-13）。
+DOME_R = 60.0                # 底面**半径**（底面直径 120 m）。ステージごとに一様スケールして使う
+DOME_H = 28.0                # 頂部の高さ。Guardian 12.0 m の 2.3 倍 ＝ 見上げる天蓋
+DOME_APERTURE_RATIO = 0.30   # 中央開口の**直径比**（Q-8 採用 / 目安 0.25〜0.35）
+DOME_SEG = 96                # 周方向の分割
+DOME_RINGS = 14              # 母線方向の分割
+DOME_RIB_EVERY = 8           # 何列ごとに発光リブにするか（**追加ジオメトリなし**・材質だけ変える）
+
 COVER_W, COVER_D = 1.60, 0.80
 COVER_H = 1.10              # > 0.30（hover 候補上限）= 必ず壁。機体高 0.35 の 3.1 倍
 
@@ -88,6 +98,7 @@ BUDGET = {
     "MOD_pipe": 500,
     "MOD_rubble": 300,
     "MOD_cover_block": 800,
+    "MOD_dome_shell": 8000,        # 単一で全体を覆う唯一の構造物。インスタンス数1（docs/05 §8.3）
 }
 
 PREVIEW_COLLECTION = "PF_STAGE_PREVIEW"
@@ -241,12 +252,51 @@ def build_cover_block(bm):
         box(bm, M_LINE, (0, sy, COVER_H * 0.72), (COVER_W * 0.72, 0.03, 0.05))
 
 
+def build_dome_shell(bm):
+    """ドーム天蓋の**内壁のみ**。中央に大きな開口部を持つ扁平ドーム（docs/10 I-2 / Q-8）。
+
+    - **内壁だけ**を張る（外側は不要）。**法線は内向き**＝内側から見える。
+    - 断面は扁平楕円体 ``z = H * sqrt(1 - (r/R)^2)``。r=R で z=0（底面リム）。
+    - 中央開口は ``r <= R * ratio/2`` を張らないことで作る。
+      **開口の縁が遠景に見え、中核に光が落ちる**構図（Q-8 の狙い）。
+    - 追加ジオメトリなしで3スロットを使う: 最下段リング=METAL_SUB（接地バンド）、
+      DOME_RIB_EVERY 列ごと=GLOW_LINE（発光リブ）、残り=METAL_BODY。
+    """
+    # 🔴 ratio は**直径比**。開口半径 = R * ratio（= 直径 2R*ratio）。
+    #    ここで 0.5 を掛けると半分になる（実際に比 0.15 で出荷しかけ、glb 側の検査が捕まえた）。
+    r_ap = DOME_R * DOME_APERTURE_RATIO             # 開口**半径**
+    grid = []
+    for j in range(DOME_RINGS + 1):
+        t = j / DOME_RINGS                          # 0=底面リム → 1=開口の縁
+        r = DOME_R + (r_ap - DOME_R) * t
+        z = DOME_H * math.sqrt(max(0.0, 1.0 - (r / DOME_R) ** 2))
+        row = [bm.verts.new((r * math.cos(2 * math.pi * i / DOME_SEG),
+                             r * math.sin(2 * math.pi * i / DOME_SEG), z))
+               for i in range(DOME_SEG)]
+        grid.append(row)
+    bm.verts.ensure_lookup_table()
+
+    made = []
+    for j in range(DOME_RINGS):
+        for i in range(DOME_SEG):
+            i2 = (i + 1) % DOME_SEG
+            f = bm.faces.new((grid[j][i], grid[j][i2], grid[j + 1][i2], grid[j + 1][i]))
+            f.material_index = (M_SUB if j == 0
+                                else M_LINE if i % DOME_RIB_EVERY == 0
+                                else M_BODY)
+            made.append(f)
+
+    # 🔴 法線の内向き化は **build() の recalc_face_normals の後**で行う（_orient_inward）。
+    #    ここで反転しても recalc に上書きされる。実際にそれで検査が落ちた。
+
+
 BUILDERS = {
     "MOD_floor_tile": build_floor_tile,
     "MOD_pillar": build_pillar,
     "MOD_pipe": build_pipe,
     "MOD_rubble": build_rubble,
     "MOD_cover_block": build_cover_block,
+    "MOD_dome_shell": build_dome_shell,
 }
 
 NOTE = {
@@ -255,6 +305,7 @@ NOTE = {
     "MOD_pipe": "水平配管4.0m/芯高1.20m。中間層の視線を切る",
     "MOD_rubble": "低い瓦礫。最大高0.08m<hover下限0.10 = 必ず通過できる装飾",
     "MOD_cover_block": "遮蔽1.60x0.80x1.10m。>hover上限0.30 = 必ず壁。機体高の3.1倍",
+    "MOD_dome_shell": "ドーム天蓋の内壁のみ。底面直径120m/高さ28m/中央開口30%。法線は内向き",
 }
 
 
@@ -279,11 +330,19 @@ def build(key, location=(0, 0, 0)):
     for me in list(bpy.data.meshes):
         if (me.name == key or me.name.startswith(key + ".")) and me.users == 0:
             bpy.data.meshes.remove(me)
+    # ⚠ stage_build.py が glb から読み戻したメッシュが同名で居座ると、新しいメッシュに
+    #    `.001` が付いて出荷物のメッシュ名がキーと一致しなくなる（検査 mesh_name_is_key が落ちた）。
+    #    使用中で消せないものは**名前だけ退避**して、キー名を空けておく。
+    stale = bpy.data.meshes.get(key)
+    if stale is not None:
+        stale.name = key + "_stale"
 
     bm = bmesh.new()
     BUILDERS[key](bm)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if key == "MOD_dome_shell":
+        _orient_inward(bm)          # ⚠ recalc の**後**でないと上書きされる
 
     mesh = bpy.data.meshes.new(key)
     mesh.name = key
@@ -302,6 +361,32 @@ def build(key, location=(0, 0, 0)):
     obj["dims_status"] = "provisional"
     obj["source"] = "derived from confirmed asset dims (docs/05 A-7.1); no modelsheet exists"
     return obj
+
+
+def _orient_inward(bm):
+    """開いたシェルの法線を**内向き**に揃える。
+
+    `recalc_face_normals` は閉じていない形状では向きが定まらない（外向きにされる）。
+    ドームは**内側から見る**ものなので、内部の代表点を基準に実測して必要なら反転する。
+    """
+    bm.normal_update()
+    inside = Vector((0.0, 0.0, DOME_H * 0.35))
+    faces = list(bm.faces)
+    outward = sum(1 for f in faces if f.normal.dot(inside - f.calc_center_median()) < 0)
+    if outward > len(faces) * 0.5:
+        bmesh.ops.reverse_faces(bm, faces=faces)
+        bm.normal_update()
+
+
+def _dome_normals_inward(obj):
+    """全ポリゴンの法線がドーム内部を向いているか実測する（ビルダー側の保証）。"""
+    me = obj.data
+    inside = Vector((0.0, 0.0, DOME_H * 0.35))
+    bad = 0
+    for p in me.polygons:
+        if p.normal.dot(inside - p.center) < 0:
+            bad += 1
+    return bad == 0
 
 
 def measure(obj):
@@ -325,13 +410,14 @@ def measure(obj):
 
 # --------------------------------------------------------------------------- #
 
-KEYS = ["MOD_floor_tile", "MOD_pillar", "MOD_pipe", "MOD_rubble", "MOD_cover_block"]
+KEYS = ["MOD_floor_tile", "MOD_pillar", "MOD_pipe", "MOD_rubble", "MOD_cover_block",
+        "MOD_dome_shell"]
 
 report = {}
 x = 0.0
 for key in KEYS:
     obj = build(key, location=(x, 0, 0))
-    x += 3.5
+    x += 3.5 if key != "MOD_dome_shell" else 0.0
     m = measure(obj)
 
     # --- 検査 ---------------------------------------------------------------
@@ -358,6 +444,12 @@ for key in KEYS:
         checks["wall_under_any_hover"] = m["size"][2] > HOVER_CANDIDATE[1]
         checks["hides_machine"] = m["size"][2] > MACHINE_HEIGHT
         checks["below_crystal_landmark"] = m["size"][2] < CRYS_L
+    if key == "MOD_dome_shell":
+        r_ap = DOME_R * DOME_APERTURE_RATIO * 0.5
+        checks["base_diameter_120m"] = abs(m["size"][0] - DOME_R * 2) < 1e-3
+        checks["aperture_ratio_in_range"] = 0.25 <= DOME_APERTURE_RATIO <= 0.35
+        checks["apex_above_guardian"] = m["z"][1] > 12.0 * 1.5     # Guardian 12.0m を見上げる
+        checks["normals_inward"] = _dome_normals_inward(obj)
     if key in ("MOD_pillar", "MOD_pipe"):
         # 中間層で射線を切る（機体高より十分高い位置に構造がある）
         checks["blocks_line_of_sight"] = m["z"][1] > MACHINE_HEIGHT * 2

@@ -23,7 +23,8 @@ import bpy
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
 OUTDIR = os.path.join(REPO, "assets", "stages")
 BLEND = os.path.join(OUTDIR, "STAGE_KIT.blend")
-KEYS = ["MOD_floor_tile", "MOD_pillar", "MOD_pipe", "MOD_rubble", "MOD_cover_block"]
+KEYS = ["MOD_floor_tile", "MOD_pillar", "MOD_pipe", "MOD_rubble", "MOD_cover_block",
+        "MOD_dome_shell"]
 
 os.makedirs(OUTDIR, exist_ok=True)
 out = []
