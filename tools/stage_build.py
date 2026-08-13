@@ -38,11 +38,18 @@ PRISMFALL A-7 ステップ2 — 2ステージの組み立て（Blender 内で実
 import math
 import os
 import random
+import sys
 
 import bpy
 from mathutils import Vector
 
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
+
+# レーンの形は tools/stage_lanes.py が**単一真実源**（bpy 非依存なので Blender 内でも読める）。
+# ここにレーンの角度・半径を書き写さない（書き写した瞬間に二重定義になる / HANDOFF §6.7-1）。
+if os.path.join(REPO, "tools") not in sys.path:
+    sys.path.insert(0, os.path.join(REPO, "tools"))
+import stage_lanes as SL          # noqa: E402
 SRC_COLLECTION = "PF_STAGE_SRC"
 SEED = 20260813
 
@@ -78,6 +85,7 @@ BOWL = [
 
 SRC = {
     "MOD_floor_tile": "stages/MOD_floor_tile.glb",
+    "MOD_floor_tile_4m": "stages/MOD_floor_tile_4m.glb",
     "MOD_pillar": "stages/MOD_pillar.glb",
     "MOD_pipe": "stages/MOD_pipe.glb",
     "MOD_rubble": "stages/MOD_rubble.glb",
@@ -145,6 +153,8 @@ class Stage:
         self.rejected = []       # 置けなかったもの。**黙って落とさない**（silent cap 禁止）
         self.clusters = []       # 塊の記録（docs/09 §5.1）
         self.cluster_seq = 0
+        self.footings = []       # ワープ足元に張ったタイルの記録
+        self._obidx = {}         # 障害物の空間ハッシュ（密充填で O(n^2) を避ける）
 
         name = "PF_" + key
         old = bpy.data.collections.get(name)
@@ -173,13 +183,40 @@ class Stage:
         c, s = abs(math.cos(rz)), abs(math.sin(rz))
         return hx * c + hy * s, hx * s + hy * c
 
-    def _gap_to_placed(self, x, y, hx, hy, cid):
+    # 障害物の空間ハッシュ。レーングラフ方式は**レーン外を密に詰める**ので個数が桁違いに増え
+    # （旧: 数百 → 新: 数千）、全数走査の O(n^2) では現実的な時間で終わらない。
+    _BUCKET = 4.0
+
+    def _bucket_add(self, i, x, y, hx, hy):
+        b = self._BUCKET
+        for gx in range(int(math.floor((x - hx) / b)), int(math.floor((x + hx) / b)) + 1):
+            for gy in range(int(math.floor((y - hy) / b)), int(math.floor((y + hy) / b)) + 1):
+                self._obidx.setdefault((gx, gy), []).append(i)
+
+    def _nearby(self, x, y, hx, hy, reach):
+        b = self._BUCKET
+        lo_x = int(math.floor((x - hx - reach) / b))
+        hi_x = int(math.floor((x + hx + reach) / b))
+        lo_y = int(math.floor((y - hy - reach) / b))
+        hi_y = int(math.floor((y + hy + reach) / b))
+        seen = set()
+        for gx in range(lo_x, hi_x + 1):
+            for gy in range(lo_y, hi_y + 1):
+                for i in self._obidx.get((gx, gy), ()):
+                    if i not in seen:
+                        seen.add(i)
+                        yield self.obstacles[i]
+
+    def _gap_to_placed(self, x, y, hx, hy, cid, reach=None):
         """(他クラスタとの最小すき間, 同一クラスタ内の最小すき間) を返す。
 
         クラスタ内は密でよく、クラスタ間だけがレーン幅を決める（docs/09 §5.1）。
+        ★近傍バケットだけを見る。`reach` より遠い障害物は最小値に影響しないので、
+          「見なかったこと」にはならない（打ち切りではなく**存在しないことの証明**）。
         """
         inter, intra = 1e9, 1e9
-        for (ox, oy, ohx, ohy, _b, ocid) in self.obstacles:
+        reach = MIN_GAP * 1.5 if reach is None else reach
+        for (ox, oy, ohx, ohy, _b, ocid) in self._nearby(x, y, hx, hy, reach):
             dx = max(0.0, abs(x - ox) - (hx + ohx))
             dy = max(0.0, abs(y - oy) - (hy + ohy))
             g = math.hypot(dx, dy)
@@ -208,6 +245,7 @@ class Stage:
                                   "reason": f"inter {inter:.2f}<{clearance} or intra {intra:.2f}<{INTRA_GAP}",
                                   "required": required})
             return None
+        self._bucket_add(len(self.obstacles), x, y, hx, hy)
         self.obstacles.append((x, y, hx, hy, blocks, cluster))
         obj = self._spawn(key, (x, y, z), rz)
         # クラスタ ID を glTF extras に載せる。検査側が「レーン幅(クラスタ間)」と
@@ -262,8 +300,10 @@ class Stage:
         for dx in (0, 1):
             for dy in (0, 1):
                 self.floor[(ix + dx, iy + dy)] = z
-        self._spawn("MOD_floor_tile",
-                    ((ix + 0.5) * TILE, (iy + 0.5) * TILE, z), scale=2.0)
+        # 🔴 専用の 4 m モジュールを使う。2 m タイルを scale=2 で伸ばすと**同じ面積に 84 tris**
+        #    かかり、床だけで予算の半分を食う（実測 1,202 枚 = 100,968 tris = 全体の 51%）。
+        #    MOD_floor_tile_4m は 086c12a で追加済みだったのに**配線されていなかった**。
+        self._spawn("MOD_floor_tile_4m", ((ix + 0.5) * TILE, (iy + 0.5) * TILE, z))
         return True
 
     def lay_bowl(self):
@@ -340,6 +380,38 @@ class Stage:
     def floor_z(self, x, y):
         return self.floor.get((int(round(x / TILE)), int(round(y / TILE))))
 
+    # -- ワープ設置面の保証（🔴 黙って落とさない / HANDOFF §6.7-4） -----------
+    def ensure_footing(self, cx, cy, radius=1.8):
+        """ゲート足元の床タイルを**必ず張る**。張れない理由があるなら**明示的に失敗させる**。
+
+        旧実装はここを保証しておらず、帯の縁で 1〜3 枚が欠けたまま出荷され
+        `all_warps_flat` が NG だった。欠けは「黙って落ちる」欠陥＝silent cap と同種なので、
+        `required_rejected` と同格に扱う（戻り値の理由を呼び出し側が拾って必須失敗にする）。
+        """
+        n = int(math.ceil(radius / TILE))
+        ix0, iy0 = int(round(cx / TILE)), int(round(cy / TILE))
+        cells, zs = [], set()
+        for ix in range(ix0 - n, ix0 + n + 1):
+            for iy in range(iy0 - n, iy0 + n + 1):
+                if math.hypot(ix * TILE - cx, iy * TILE - cy) > radius:
+                    continue
+                cells.append((ix, iy))
+                if (ix, iy) in self.floor:
+                    zs.add(round(self.floor[(ix, iy)], 4))
+        if not zs:
+            return "no floor at all under gate"
+        if len(zs) > 1:
+            # 傾斜帯やテラス境界にゲートを置いている＝設計側の誤り。埋めて誤魔化さない。
+            return "footing spans %d levels %s (gate must sit on one terrace)" % (len(zs), sorted(zs))
+        z = zs.pop()
+        added = 0
+        for c in cells:
+            if c not in self.floor:
+                self.lay_tile(c[0], c[1], z)
+                added += 1
+        self.footings.append({"at": [round(cx, 2), round(cy, 2)], "tiles_added": added, "z": z})
+        return None
+
     # -- 計測（報告項目 1/2/3/4） -------------------------------------------
     def measure(self):
         blocking = [o for o in self.obstacles if o[4]]
@@ -371,12 +443,14 @@ class Stage:
         tiers = sorted(set(round(z, 4) for z in self.floor.values()))
         tris = sum(p["tris"] for p in self.placed)
         return {
-            "lane_width_m": None if narrowest is None else round(narrowest, 4),
+            # ⚠ 旧定義（障害物どうしの最小距離）は**合否に使わない**。レーン外を密に詰める
+            #   新方式では INTRA_GAP を拾うだけで「通れるか」を表さないため、情報として残す。
+            "min_obstacle_gap_m": None if narrowest is None else round(narrowest, 4),
             "intra_cluster_min_m": None if intra_min is None else round(intra_min, 4),
             "clusters": len(self.clusters),
             "longest_sight_line_m": round(self.longest_sight_line(), 2),
+            "sight_worst": getattr(self, "sight_worst", None),   # (方位deg, 始点, 終点)
             "narrowest_pair": pair,
-            "lane_clears_worst_sweep": (narrowest is not None and narrowest >= SWEEP_WORST),
             "max_adjacent_step_m": round(max_step, 4),
             "all_steps_traversable": max_step < HOVER_HEIGHT,
             "distinct_floor_levels": tiers,
@@ -387,13 +461,15 @@ class Stage:
             "within_stage_budget": tris <= STAGE_BUDGET,
         }
 
-    def longest_sight_line(self, step=0.5, angles=18, offsets=41):
+    def longest_sight_line(self, step=0.5, angles=36, offsets=201):
         """障害物に遮られない**直線の最長長さ**を実測する（docs/09 §5.1）。
 
         長い直線はビームの射線になり ARTILLERY が一方的に強くなる。
         レーンを曲げられているかを、主張ではなく数字で確かめるための指標。
         アリーナ全体を覆う平行線束を各方位で走査し、床がある区間のうち
         障害物に当たらずに連続した最長区間を返す。
+        ★走査の粗さ自体が結果を作る: 旧既定(18方位/41本=2.5 m 間隔)では幅 3 m の通路を
+          またいで**通り越してしまう**。5°刻み・0.5 m 間隔まで細かくして取りこぼしを消す。
         """
         blocking = [o for o in self.obstacles if o[4]]
         if not blocking or not self.floor:
@@ -415,7 +491,7 @@ class Stage:
                     return True
             return False
 
-        longest = 0.0
+        longest, where = 0.0, None
         for ai in range(angles):
             a = math.pi * ai / angles
             ca, sa = math.cos(a), math.sin(a)
@@ -429,11 +505,118 @@ class Stage:
                     if self.floor_z(px, py) is None or blocked(px, py):
                         run = 0.0
                     else:
+                        if run == 0.0:
+                            sx, sy = px, py
                         run += step
                         if run > longest:
                             longest = run
+                            where = (round(math.degrees(a), 1), (round(sx, 1), round(sy, 1)),
+                                     (round(px, 1), round(py, 1)))
                     t += step
+        self.sight_worst = where
         return longest
+
+    # -- 検査3項目の再定義（HANDOFF §6.3・優先順位つき） ---------------------
+    def _blocker_grid(self, cell=4.0):
+        grid = {}
+        for (x, y, hx, hy, b, _c) in self.obstacles:
+            if not b:
+                continue
+            for gx in range(int((x - hx) // cell), int((x + hx) // cell) + 1):
+                for gy in range(int((y - hy) // cell), int((y + hy) // cell) + 1):
+                    grid.setdefault((gx, gy), []).append((x, y, hx, hy))
+        return grid, cell
+
+    def _is_blocked(self, px, py, grid=None, cell=4.0):
+        if grid is None:
+            grid, cell = self._blocker_grid()
+        for (ox, oy, ohx, ohy) in grid.get((int(px // cell), int(py // cell)), ()):
+            if abs(px - ox) <= ohx and abs(py - oy) <= ohy:
+                return True
+        return False
+
+    def lane_connectivity(self, field, grid=SL.GRID):
+        """🔴 優先1: 中核 ↔ 外周が**実際に通り抜けられるか**を、置いた障害物込みで見る。
+
+        レーン中心線の理屈ではなく、**床があって障害物に塞がれていないセル**の
+        4近傍連結で判定する（袋小路は I-2 違反であり見通しより重い）。
+        """
+        bg, cell = self._blocker_grid()
+        n = int(math.ceil(ARENA_R / grid))
+        free = set()
+        for ix in range(-n, n + 1):
+            x = (ix + 0.5) * grid
+            for iy in range(-n, n + 1):
+                y = (iy + 0.5) * grid
+                if math.hypot(x, y) > ARENA_R:
+                    continue
+                if self.floor_z(x, y) is None:
+                    continue
+                if self._is_blocked(x, y, bg, cell):
+                    continue
+                free.add((ix, iy))
+        rr = lambda c: math.hypot((c[0] + 0.5) * grid, (c[1] + 0.5) * grid)
+        starts = [c for c in free if rr(c) <= 6.0]                 # 中核の内側から出発
+        goals = set(c for c in free if rr(c) >= ARENA_R - 2.0)     # 外周に届くか
+        seen, stack = set(starts), list(starts)
+        while stack:
+            ix, iy = stack.pop()
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                c = (ix + dx, iy + dy)
+                if c in free and c not in seen:
+                    seen.add(c)
+                    stack.append(c)
+        reached = seen & goals
+        return {
+            "core_to_outer": bool(reached),
+            "free_cells": len(free),
+            "reachable_from_core": len(seen),
+            "goal_cells": len(goals),
+            "reached_goal_cells": len(reached),
+            "unreachable_free_cells": len(free) - len(seen),
+        }
+
+    def lane_clear_width(self, field, step=None):
+        """🔴 優先3: **設計したレーンの上で**実際に空いている幅を測る。
+
+        旧定義（障害物どうしの最小距離）は、レーン外を密に詰める新方式では
+        `INTRA_GAP` を拾ってしまい意味を成さない。**レーンが通れるか**が要件なので、
+        レーン中心線の法線方向に「床があり障害物に塞がれていない」帯を実測する。
+        """
+        step = step or (SL.GRID / 2.0)
+        bg, cell = self._blocker_grid()
+        worst, ws = None, []
+        for pl in field.polylines:
+            pts = pl["pts"]
+            for i in range(0, len(pts) - 1, max(1, (len(pts) - 1) // 120)):
+                (x0, y0), (x1, y1) = pts[i], pts[i + 1]
+                dx, dy = x1 - x0, y1 - y0
+                L = math.hypot(dx, dy)
+                if L <= 1e-9:
+                    continue
+                nx, ny = -dy / L, dx / L
+                cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+                if self.floor_z(cx, cy) is None:
+                    continue
+                w = 0.0
+                for sgn in (1.0, -1.0):
+                    d = 0.0
+                    while d < SL.LANE_W * 2.5:
+                        px, py = cx + nx * sgn * (d + step), cy + ny * sgn * (d + step)
+                        if self.floor_z(px, py) is None or self._is_blocked(px, py, bg, cell):
+                            break
+                        d += step
+                    w += d
+                ws.append(w)
+                if worst is None or w < worst[0]:
+                    worst = (w, pl["name"], (round(cx, 2), round(cy, 2)))
+        return {
+            "min_m": round(min(ws), 4) if ws else None,
+            "mean_m": round(sum(ws) / len(ws), 4) if ws else None,
+            "samples": len(ws),
+            "worst_lane": worst[1] if worst else None,
+            "worst_at": worst[2] if worst else None,
+        }
 
     def warp_flatness(self, radius=1.8):
         """ワープ設置面が平坦か。開口の足元まわりのタイルが同一 z かを実測する。"""
@@ -469,29 +652,94 @@ class Stage:
 # 3層構造（docs/09 §1）は BOWL の帯にそのまま対応する:
 #     CORE=中核（低い・開けている） / MID=中間（主戦場） / OUTER=外周（高い・遮蔽多い）
 
-def _ring_clusters(st, r_c, count, keys_for, spread, phase=0.0, jitter=2.2):
-    """半径 r_c のリング上にクラスタを count 個置く。
+def _keep_back(field, hx, hy):
+    """障害物をレーン中心線からどれだけ退かせるか。
 
-    🔴 **半径にジッタを入れる**のが要点。きれいな同心リングにすると、
-    リングとリングの間に**周方向の直線レーン**が残り、そこが長い射線になる
-    （実測: 障害物を 203→253 に増やしても最長見通しが 77→80.5 m と下がらなかった。
-    増やす方向ではなく、**レーンの直線性を壊す**方向が正しい）。
-    方位のずらし（phase）だけでは放射方向の直線しか崩せない。
+    厳密な安全側は「AABB の対角 hypot(hx,hy)」だが、細長くない物までそれで退けると
+    退きすぎる（実測: レーンが平均 7.0〜7.5 m と設計 3.10 m の 2 倍以上に広がり、
+    その余分な空きが長い直線を作った）。
+    角のはみ出し量 hypot-max が MARGIN 0.35 に収まるなら軸方向 max(hx,hy) で足り、
+    収まらない細長い物（MOD_pipe 4.0x0.65 等）だけ対角で退かせる。
+    ★退き量は仮定なので、実効幅は必ず `lane_clear_width` で実測して合否を取る。
     """
-    for i in range(count):
-        a = math.pi * 2 * (i + phase) / count
-        r = r_c + st.rng.uniform(-jitter, jitter)
-        cx, cy = r * math.cos(a), r * math.sin(a)
-        n = st.rng.randint(*CLUSTER_N)
-        st.place_cluster(cx, cy, keys_for(i, n), spread=spread)
+    m, d = max(hx, hy), math.hypot(hx, hy)
+    return field.keep_out + (d if (d - m) > SL.MARGIN else m)
 
 
-def _scatter_rubble(st, n, r_lo, r_hi):
-    for i in range(n):
-        a = st.rng.uniform(0, math.pi * 2)
-        r = st.rng.uniform(r_lo, r_hi)
-        st.try_place("MOD_rubble", r * math.cos(a), r * math.sin(a),
-                     st.rng.uniform(0, math.pi * 2), blocks=False, clearance=0.0)
+def _fill_offlane(st, field, bands, pitch=1.55, jitter=0.22):
+    """🔴 レーングラフ方式の充填（HANDOFF §6.2）。
+
+    **「隙間に置く」のではなく「レーン以外は原則ふさぐ」。**
+    旧 `_ring_clusters` は「クラスタを散らして隙間をレーンにする」方式で、
+    隙間の直線性を制御できず最長見通しが 90.5 m から下がらなかった。
+
+    ★ここが方式変更の肝: **レーン外は密に詰める**（`INTRA_GAP` 相当）。
+      レーン外にも `MIN_GAP` 2.40 を空けると、そこが**設計外の通路**になり
+      旧方式と同じ失敗（どこにでもレーンが空く）に戻る。
+      2.40 の通路は**設計したレーンの上にだけ**存在してよい。
+
+    レーンを侵さない保証は `field.dist()` で取る。障害物の**足元全体**が
+    レーン保護帯の外に出る位置しか採らない:
+        dist(x, y) >= keep_out + (その向きでの footprint 半径)
+    これで実効レーン幅は 2*keep_out = 3.10 m を下回らない（≧ 2.40 に余裕）。
+
+    bands: [(r0, r1, keys, weight)] — 帯ごとに置くモジュールを変える
+    """
+    placed = 0
+    for (r0, r1, keys, dens) in bands:
+        step = pitch / max(1e-6, dens)
+        # 🔴 y は step*0.866 刻みなので、x と同じ本数では **|y| が r1 に届かない**。
+        #    実際に |y| > 46 の帯が丸ごと無充填になり、そこが長い直線になった（実測 67 m）。
+        nx = int(math.ceil(r1 / step)) + 2
+        ny = int(math.ceil(r1 / (step * 0.866))) + 2
+        for ix in range(-nx, nx + 1):
+            for iy in range(-ny, ny + 1):
+                # 行ごとに半ピッチずらす（正方格子だと格子線そのものが直線に見える）
+                x = ix * step + (step * 0.5 if iy % 2 else 0.0)
+                y = iy * step * 0.866                      # 六方最密ふう
+                x += st.rng.uniform(-jitter, jitter)
+                y += st.rng.uniform(-jitter, jitter)
+                r = math.hypot(x, y)
+                if not (r0 <= r < r1) or r > ARENA_R - 1.0:
+                    continue
+                key = keys[st.rng.randrange(len(keys))]
+                rz = st.rng.uniform(0, math.pi * 2)
+                hx, hy = st._rot_half(key, rz)
+                need = _keep_back(field, hx, hy)
+                if field.dist(x, y, cap=need * 1.2) < need:
+                    continue                                # レーン（＋余裕）に掛かる
+                # レーン外は密に。クラスタ id は与えず「1個1クラスタ」にはしない＝
+                # 隣どうしが壁になってよい（それが狙い）。
+                if st.try_place(key, x, y, rz, clearance=0.18):
+                    placed += 1
+    return placed
+
+
+def _rim_pack(st, field, r0, r1, keys, pitch=1.15, gap=0.12):
+    """🔴 中核の縁（r=14〜20）を最優先で詰める（HANDOFF §6.7）。
+
+    中核内部は開けたまま（`docs/09` §1）。**中核を貫く直径 28 m の直線は残してよい**が、
+    そのまま外へ抜ける直線は断つ。28 m は目標 40 m の 70% なので、
+    **残り 12 m をこの帯でふさげば 40 m を割れる**。よって他の帯より密に詰める。
+    """
+    placed = 0
+    rings = int(math.ceil((r1 - r0) / pitch))
+    for k in range(rings):
+        rr = r0 + (k + 0.5) * (r1 - r0) / rings
+        cnt = max(8, int(2 * math.pi * rr / pitch))
+        off = st.rng.uniform(0, math.pi * 2)
+        for i in range(cnt):
+            a = off + 2 * math.pi * i / cnt
+            x, y = rr * math.cos(a), rr * math.sin(a)
+            key = keys[st.rng.randrange(len(keys))]
+            rz = a + math.pi * 0.5
+            hx, hy = st._rot_half(key, rz)
+            need = _keep_back(field, hx, hy)
+            if field.dist(x, y, cap=need * 1.2) < need:
+                continue
+            if st.try_place(key, x, y, rz, clearance=gap):
+                placed += 1
+    return placed
 
 
 def build_factory(src):
@@ -506,32 +754,23 @@ def build_factory(src):
     warps += [("WARP_gate_one", out_r, -1.0), ("WARP_gate_one", 6.0, 2.4)]
     warps += [("WARP_gate_rand", mid_r, 1.1), ("WARP_gate_rand", mid_r, 3.9)]
     for key, r, a in warps:
-        st.try_place(key, r * math.cos(a), r * math.sin(a), a + math.pi * 0.5,
-                     blocks=False, clearance=3.2, required=True)
+        wx, wy = r * math.cos(a), r * math.sin(a)
+        err = st.ensure_footing(wx, wy)          # 🔴 足元の床を必ず張る（張れないなら必須失敗）
+        if err:
+            st.rejected.append({"key": key, "at": [round(wx, 2), round(wy, 2)],
+                                "reason": "footing: " + err, "required": True})
+            continue
+        st.try_place(key, wx, wy, a + math.pi * 0.5, blocks=False, clearance=3.2, required=True)
 
-    # 🔴 傾斜帯にも障害物を置く。ここを空けると中核を貫く長い直線が残る
-    #    （最初の実測で 91.5 m。CORE は開けたままにするので、その前後で切るしかない）。
-    for k, (r_c, cnt) in enumerate(((15.5, 9), (18.0, 11), (20.5, 12), (23.0, 13))):
-        _ring_clusters(st, r_c, cnt,
-                       lambda i, n: ["MOD_pillar"] * n,
-                       1.5, phase=0.5 * (k % 2) + 0.13 * k)
-
-    # 中間テラス: 柱と配管のクラスタで射線を切る
-    for k, (r_c, cnt) in enumerate(((25.0, 14), (27.5, 15), (30.0, 16), (32.5, 16))):
-        _ring_clusters(st, r_c, cnt,
-                       lambda i, n: ["MOD_pillar" if (i + q) % 3 else "MOD_pipe" for q in range(n)],
-                       1.7, phase=0.5 * (k % 2) + 0.11 * k)
-
-    for k, (r_c, cnt) in enumerate(((34.8, 17), (37.2, 18), (39.6, 19), (41.8, 19))):
-        _ring_clusters(st, r_c, cnt, lambda i, n: ["MOD_cover_block"] * n,
-                       1.5, phase=0.5 * (k % 2) + 0.07 * k)
-
-    # 外周テラス: 遮蔽が多い（R-6 の回復地帯）
-    for k, (r_c, cnt) in enumerate(((43.5, 20), (46.0, 21), (48.5, 20))):
-        _ring_clusters(st, r_c, cnt, lambda i, n: ["MOD_cover_block"] * n,
-                       1.5, phase=0.5 * (k % 2) + 0.09 * k)
-
-    _scatter_rubble(st, 45, 5.0, ARENA_R - 1.5)
+    # 🔴 レーン以外を埋める（§6.2）。中核 r<=14 は「意図的な広場」なので触らない。
+    field = SL.lane_field()
+    st.rim_placed = _rim_pack(st, field, SL.R_CORE, 20.0, ["MOD_pillar"])   # 縁を最優先で詰める
+    st.fill_placed = _fill_offlane(st, field, [
+        (20.0, 24.0, ["MOD_pillar"], 1.05),
+        (24.0, 34.0, ["MOD_pillar", "MOD_pipe", "MOD_cover_block"], 1.00),
+        (34.0, 42.0, ["MOD_cover_block", "MOD_pillar"], 1.00),
+        (42.0, ARENA_R, ["MOD_cover_block"], 1.00),
+    ])
     st.place_dome()
     return st
 
@@ -546,34 +785,25 @@ def build_plains(src):
     warps += [("WARP_gate_one", out_r, 3.1), ("WARP_gate_one", 6.5, 0.2)]
     warps += [("WARP_gate_rand", mid_r, 2.5)]
     for key, r, a in warps:
-        st.try_place(key, r * math.cos(a), r * math.sin(a), a + math.pi * 0.5,
-                     blocks=False, clearance=3.2, required=True)
+        wx, wy = r * math.cos(a), r * math.sin(a)
+        err = st.ensure_footing(wx, wy)          # 🔴 足元の床を必ず張る（張れないなら必須失敗）
+        if err:
+            st.rejected.append({"key": key, "at": [round(wx, 2), round(wy, 2)],
+                                "reason": "footing: " + err, "required": True})
+            continue
+        st.try_place(key, wx, wy, a + math.pi * 0.5, blocks=False, clearance=3.2, required=True)
 
-    # 🔴 傾斜帯にも障害物（中核を貫く直線を切るため）
-    for k, (r_c, cnt) in enumerate(((16.5, 8), (20.0, 10), (22.5, 11))):
-        _ring_clusters(st, r_c, cnt, lambda i, n: ["MOD_cover_block"] * n,
-                       1.5, phase=0.5 * (k % 2) + 0.13 * k)
-
-    # 中間テラス: CRYS_L の群生（既存 glb 流用・新規 geometry なし）
-    # ⚠ CRYS_L は 1,010 tris と重い。群生を絞らないと 150,000 を超える
-    #    （最初の実測で 159,602 tris・43体）。塊の数を減らして密度で見せる。
-    for k, (r_c, cnt) in enumerate(((27.0, 6), (32.0, 7))):
-        _ring_clusters(st, r_c, cnt, lambda i, n: ["CRYS_L"] * n,
-                       1.35, phase=0.5 * (k % 2) + 0.13 * k)
-    for k, (r_c, cnt) in enumerate(((25.0, 12), (28.5, 13), (32.0, 13))):
-        _ring_clusters(st, r_c, cnt, lambda i, n: ["MOD_cover_block"] * n,
-                       1.5, phase=0.5 * (k % 2) + 0.17 * k)
-
-    for k, (r_c, cnt) in enumerate(((35.2, 15), (38.5, 16), (41.5, 16))):
-        _ring_clusters(st, r_c, cnt, lambda i, n: ["MOD_cover_block"] * n,
-                       1.5, phase=0.5 * (k % 2) + 0.07 * k)
-
-    # 外周テラス（高台相当）: 遮蔽
-    for k, (r_c, cnt) in enumerate(((43.8, 17), (46.8, 18), (49.0, 16))):
-        _ring_clusters(st, r_c, cnt, lambda i, n: ["MOD_cover_block"] * n,
-                       1.5, phase=0.5 * (k % 2) + 0.1 * k)
-
-    _scatter_rubble(st, 35, 4.0, ARENA_R - 1.5)
+    # 🔴 レーン以外を埋める（§6.2）。⚠ CRYS_L は 1,010 tris と重いので帯を絞る。
+    field = SL.lane_field()
+    st.rim_placed = _rim_pack(st, field, SL.R_CORE, 20.0, ["MOD_cover_block"])
+    st.fill_placed = _fill_offlane(st, field, [
+        (20.0, 24.0, ["MOD_cover_block"], 1.05),
+        (24.0, 27.0, ["MOD_cover_block", "MOD_rubble"], 1.00),
+        (27.0, 30.0, ["CRYS_L", "MOD_cover_block", "MOD_cover_block"], 1.00),
+        (30.0, 34.0, ["MOD_cover_block", "MOD_rubble"], 1.00),
+        (34.0, 42.0, ["MOD_cover_block"], 1.00),
+        (42.0, ARENA_R, ["MOD_cover_block", "MOD_rubble"], 1.00),
+    ])
     st.place_dome()
     return st
 
@@ -584,7 +814,20 @@ src = load_sources()
 stages = {}
 for builder in (build_factory, build_plains):
     st = builder(src)
+    field = SL.lane_field()
     m = st.measure()
+    # 🔴 検査3項目の再定義（HANDOFF §6.3・優先順位つき）
+    m["lane_connectivity"] = st.lane_connectivity(field)
+    m["lane_clear_width"] = st.lane_clear_width(field)
+    m["check1_lane_connectivity"] = m["lane_connectivity"]["core_to_outer"]
+    m["check2_sight_line_ok"] = m["longest_sight_line_m"] <= 40.0
+    m["check3_lane_min_width_ok"] = (m["lane_clear_width"]["min_m"] is not None
+                                     and m["lane_clear_width"]["min_m"] >= MIN_GAP)
+    m["lane_clears_worst_sweep"] = (m["lane_clear_width"]["min_m"] is not None
+                                    and m["lane_clear_width"]["min_m"] >= SWEEP_WORST)
+    m["obstacles_rim"] = getattr(st, "rim_placed", 0)
+    m["obstacles_fill"] = getattr(st, "fill_placed", 0)
+    m["warp_footings"] = st.footings
     m["warps"] = st.warp_flatness()
     m["all_warps_flat"] = all(w["flat"] for w in m["warps"])
     counts = {}
@@ -616,10 +859,22 @@ result = {
         "stage_budget": STAGE_BUDGET,
     },
     "stages": stages,
+    # 🔴 優先順位（§6.3）: 1 lane_connectivity > 2 longest_sight_line<=40 > 3 lane_min_width>=2.40
+    #    all_warps_flat は required_rejected と**同格の必須**（黙って落ちる欠陥を通さない）。
     "all_pass": all(
-        s["lane_clears_worst_sweep"] and s["all_steps_traversable"]
-        and s["within_stage_budget"] and s["all_warps_flat"] and s["no_required_loss"]
+        s["check1_lane_connectivity"] and s["check2_sight_line_ok"] and s["check3_lane_min_width_ok"]
+        and s["all_steps_traversable"] and s["within_stage_budget"]
+        and s["all_warps_flat"] and s["no_required_loss"]
         and s["all_terraces_flat"] and s["all_slopes_in_range"]
         for s in stages.values()
     ),
+    "checks_in_priority_order": {
+        k: {"1_lane_connectivity": v["check1_lane_connectivity"],
+            "2_sight_line_le_40": v["check2_sight_line_ok"],
+            "3_lane_min_width_ge_2.40": v["check3_lane_min_width_ok"],
+            "warps_flat(required)": v["all_warps_flat"],
+            "no_required_loss": v["no_required_loss"],
+            "budget": v["within_stage_budget"]}
+        for k, v in stages.items()
+    },
 }
