@@ -20,7 +20,7 @@ import os
 
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
 OUTDIR = os.path.join(REPO, "assets", "machines")
-KEYS = ["GM_SPINNER", "GM_TRIEDGE", "GM_RINGBLADE", "GM_XGEAR", "GM_STARBLADE", "GM_COREDRILL"]
+KEYS = ["GM_SPINNER", "GM_TRIEDGE", "GM_RINGBLADE", "GM_CROSSGEAR", "GM_STARBLADE", "GM_COREDRILL"]
 
 os.makedirs(OUTDIR, exist_ok=True)
 out = []

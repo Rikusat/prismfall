@@ -21,7 +21,7 @@ PRISMFALL A-2 — ギアマシン ビルダー（Blender 内で実行）
       r(θ) = r_edge + (r_vertex − r_edge) · ((cos(lobes·(θ−phase)) + 1) / 2) ^ sharpness
 
     lobes=0 → 真円（RINGBLADE） / 3 → 三角（SPINNER・TRIEDGE）
-    lobes=4 → X字（XGEAR）      / 6 → 星型（STARBLADE）
+    lobes=4 → X字（CROSSGEAR）      / 6 → 星型（STARBLADE）
     sharpness>1 で尖鋭、<1 で鈍重。**対称数を変えるだけで全機体に応用できる。**
 
 ■ 寸法のハードコード禁止 ──────────────────────────────────
@@ -59,7 +59,7 @@ SPEC = {
                          lobes=3, sharp=2.6,  edge=0.72, hub=0.74),
     "GM_RINGBLADE": dict(cls="DEFENDER",    width=1.55, height=0.40, dims="provisional",
                          lobes=0, sharp=1.0,  edge=1.00, hub=0.70),
-    "GM_XGEAR":     dict(cls="ALL_ROUNDER", width=1.35, height=0.35, dims="provisional",
+    "GM_CROSSGEAR":     dict(cls="ALL_ROUNDER", width=1.35, height=0.35, dims="provisional",
                          lobes=4, sharp=1.6,  edge=0.74, hub=0.72),
     "GM_STARBLADE": dict(cls="ARTILLERY",   width=1.45, height=0.32, dims="provisional",
                          lobes=6, sharp=1.9,  edge=0.76, hub=0.70),
@@ -203,7 +203,7 @@ def build_mount(p, boss=False):
     """6機体で流用する装着部。3枠120°等角・外端がちょうど socket_radius。
 
     boss=True で**ソケット直下に局所的な膨らみ**を足す。
-    輪郭の対称数が3の倍数でない機体（XGEAR の4回対称など）では、
+    輪郭の対称数が3の倍数でない機体（CROSSGEAR の4回対称など）では、
     ソケットが輪郭の谷に落ちて「宙に浮いた」ように見えるため、これで支える。
     """
     def run(bm):
@@ -303,7 +303,7 @@ RIMS = {
     "GM_SPINNER": rim_spinner,
     "GM_TRIEDGE": rim_triedge,
     "GM_RINGBLADE": rim_ringblade,
-    "GM_XGEAR": rim_xgear,
+    "GM_CROSSGEAR": rim_xgear,
     "GM_STARBLADE": rim_starblade,
     "GM_COREDRILL": rim_coredrill,
 }
@@ -396,7 +396,7 @@ def measure(objs):
 
 # --------------------------------------------------------------------------- #
 
-ONLY = None            # 例: "GM_XGEAR" にすると1機だけ
+ONLY = None            # 例: "GM_CROSSGEAR" にすると1機だけ
 KEYS = [ONLY] if ONLY else list(SPEC)
 SPACING = 2.0
 

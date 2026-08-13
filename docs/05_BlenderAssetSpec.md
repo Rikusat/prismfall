@@ -264,7 +264,7 @@ uv run --isolated --no-project --python 3.12 python tools/check_glb.py   # 検�
 | GM_SPINNER | ASSAULT | 円盤ギア + 左右対称ブレード。バランス万能・素直な輪郭 |
 | GM_TRIEDGE | ASSASSIN | 三角トライギア（concept②準拠）。鋭利・軽量感 |
 | GM_RINGBLADE | DEFENDER | リング型・厚い外周。重厚な受け |
-| GM_XGEAR | ALL_ROUNDER | X字4方向の張り出し。攻守バランス |
+| GM_CROSSGEAR | ALL_ROUNDER | X字4方向の張り出し。攻守バランス |
 | GM_STARBLADE | ARTILLERY | 星型多点。広範囲・砲台的な佇まい |
 | GM_COREDRILL | DESTROYER | 中央ドリル突起 + 重厚外周。金/オレンジ映え |
 
@@ -275,7 +275,7 @@ uv run --isolated --no-project --python 3.12 python tools/check_glb.py   # 検�
 | `GM_SPINNER` | ASSAULT | **1.35 m** | **0.35 m** | 0.3794 m | 1.559 m | 3 / 1.00 | 2,236 | 🔒 **confirmed**（⑤実測） |
 | `GM_TRIEDGE` | ASSASSIN | 1.15 m | 0.30 m | 0.2640 m | 1.328 m | 3 / 2.60（尖鋭） | 2,236 | provisional |
 | `GM_RINGBLADE` | DEFENDER | 1.55 m | 0.40 m | 0.4949 m | 1.790 m | **0**（真円） | 2,740 | provisional |
-| `GM_XGEAR` | ALL_ROUNDER | 1.35 m | 0.35 m | 0.3794 m | 1.559 m | **4** / 1.60 ⚠ | 2,712 | provisional |
+| `GM_CROSSGEAR` | ALL_ROUNDER | 1.35 m | 0.35 m | 0.3794 m | 1.559 m | **4** / 1.60 ⚠ | 2,712 | provisional |
 | `GM_STARBLADE` | ARTILLERY | 1.45 m | 0.32 m | 0.4372 m | 1.674 m | **6** / 1.90 | 2,812 | provisional |
 | `GM_COREDRILL` | DESTROYER | 1.60 m | 0.45 m | 0.5238 m | 1.848 m | 3 / 0.55（鈍重） | 2,480 | provisional |
 
@@ -336,7 +336,7 @@ r(θ) = r_edge + (r_vertex − r_edge) · ( (cos(lobes·(θ − phase)) + 1) / 2
 |---------|----|---------|
 | **0** | 真円（cos≡1 なので `r ≡ r_vertex`） | `GM_RINGBLADE`（連続リング） |
 | **3** | 三角 | `GM_SPINNER` / `GM_TRIEDGE` / `GM_COREDRILL` |
-| **4** | X字 | `GM_XGEAR` |
+| **4** | X字 | `GM_CROSSGEAR` |
 | **6** | 星型 | `GM_STARBLADE` |
 
 `sharpness` > 1 で尖鋭（TRIEDGE 2.6）、< 1 で鈍重（COREDRILL 0.55）。
@@ -352,7 +352,7 @@ r(θ) = r_edge + (r_vertex − r_edge) · ( (cos(lobes·(θ − phase)) + 1) / 2
 | SPINNER / TRIEDGE / COREDRILL | 3 | 全枠 = `socket_radius` | ✅ |
 | RINGBLADE | 0（真円） | 全枠 = `socket_radius` | ✅ |
 | STARBLADE | 6（=3×2） | 全枠 = `socket_radius` | ✅ |
-| **XGEAR** | **4** | **0.379 / 0.2915 / 0.2915** | ⚠️ **1枠だけ頂点、2枠は谷（差 88 mm）** |
+| **CROSSGEAR** | **4** | **0.379 / 0.2915 / 0.2915** | ⚠️ **1枠だけ頂点、2枠は谷（差 88 mm）** |
 
 - **対処**: `build_mount(boss=True)` で**ソケット直下に3回対称のボス**を足して支える。
   **装着面 `r = socket_radius` は全枠で不変**なので、寸法・当たり判定・ブレード装着には影響しない。
@@ -630,7 +630,7 @@ uv run --isolated --no-project --python 3.12 python tools/check_frac_glb.py
 | 最悪スイープ円 | 2.1476 m |
 | 余裕 | **25.7 %**（半径クリアランス 0.276 m） |
 | 開口下端 | **z = −0.05 m** → 地面レベルで通過できる（下端が地中に入る） |
-| 枠の全高 | 約 2.9–3.0 m。`SENTINEL` 2.3–2.8 m と同じ「見上げる」スケール |
+| 枠の全高 | 約 2.9–3.0 m。⚠ v0.9.1 で Guardian が 8.0–12.0 m に上方修正されたため、**もう同スケールではない**（ワープは機体基準の寸法として維持） |
 
 - **全6機体が最長ブレード（L4）を付けて回転したまま通過できる。** 検算は `tools/check_warp_glb.py`。
 - ⚠ A-3 クリスタルと違い、**ここは実測由来の値だけで閉じている**（画像を使っていない）。
@@ -732,8 +732,8 @@ A-3 クリスタルと同様、**モンスターに寸法入りの資料は存�
 | 参照（すべて確定値） | 高さ |
 |---------------------|------|
 | 機体 `GM_SPINNER` | **0.35 m**（全幅 1.35 m）— confirmed |
-| `SEN_EXECRATOR` | **2.30 m** — ⑥モデルシート確定 |
-| `SEN_CRUSHER_WARDEN` | **2.80 m** — ⑦モデルシート確定 |
+| `SEN_EXECRATOR` | **8.00 m** — v0.9.1 上方修正（旧 2.30 は初期案） |
+| `SEN_CRUSHER_WARDEN` | **12.00 m** — v0.9.1 上方修正（旧 2.80 / 4.30 は初期案） |
 
 **帯の定義**: 標準モンスターは **機体 < 標準 < `SEN_EXECRATOR`**。**ボスはこの帯を超えてよい**
 （巡回者は「執行者」であって獲物ではないので、格の上下が逆転してよいのはボスだけ）。
@@ -889,10 +889,12 @@ uv run --isolated --no-project --python 3.12 python tools/check_monster_glb.py
 
 | sentinel_id | 全高 | 素体方針 | P1 |
 |------------|------|---------|----|
-| `SEN_EXECRATOR` | **2.3 m** | 細身・鋭利・高速感。斬撃主体。**単体高速追跡型の基準** | ❌ |
-| `SEN_CRUSHER_WARDEN` | **2.8 m** | 重厚・大質量・ハンマー装備。**脚部は浮遊**（接地しない） | ❌ |
+| `SEN_EXECRATOR` | **8.0 m** | 細身・鋭利・高速感。斬撃主体。**単体高速追跡型の基準** | ❌ |
+| `SEN_CRUSHER_WARDEN` | **12.0 m** | 重厚・大質量・ハンマー装備。**脚部は浮遊**（接地しない） | ❌ |
 
-- **スケールが最重要**: 機体は全幅 1.35 m・高さ **0.35 m**。巡回者は **2.3〜2.8 m ＝ 機体の高さの 6〜8 倍**。
+- **スケールが最重要**: 機体は全幅 1.35 m・高さ **0.35 m**。Guardian は **8.0〜12.0 m ＝ 機体の全幅の 6〜9 倍**。
+  📌 **初期案（採用せず）**: ⑥⑦ 2.3 / 2.8 m、新シート 4.3 m。`docs/00` §5g.2 に経緯。
+  🔴 **`Bipedal` 表記は不採用。脚部は浮遊（接地しない）を維持**（接地させるとドームの傾斜面で破綻する / R-8）。
   **見上げる大きさ＝威圧感**を素体の段階で担保する（後から盛れない）。
 - **コア（弱点）は独立したパーツに分けて作る**。露出時に発光させる必要があり（`docs/00` §5g.5）、
   UE 側でマテリアル/可視性を切り替えるため**メッシュを分離しておく**こと。

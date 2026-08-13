@@ -30,7 +30,7 @@
 | 命名 | **`GM_{NAME}`** に一本化（`CORE_*` は全ドキュメントから除去） |
 | スロット | **全機体3枠統一** + Tierボーナス +0〜2（manifest の star=6/tri=3 は廃止） |
 
-**6機体**: `GM_SPINNER`(ASSAULT) / `GM_TRIEDGE`(ASSASSIN) / `GM_RINGBLADE`(DEFENDER) / `GM_XGEAR`(ALL_ROUNDER) / `GM_STARBLADE`(ARTILLERY) / `GM_COREDRILL`(DESTROYER)
+**6機体**: `GM_SPINNER`(ASSAULT) / `GM_TRIEDGE`(ASSASSIN) / `GM_RINGBLADE`(DEFENDER) / `GM_CROSSGEAR`(ALL_ROUNDER) / `GM_STARBLADE`(ARTILLERY) / `GM_COREDRILL`(DESTROYER)
 
 - 3枠統一の理由: バランス管理が単純になり、機体差を**ステータス配分とクラス特性**で出せる（枠数差は強弱が直結して調整困難）。
 - A-2 の作業量は6機体だが、**中央ハブを共通モジュール化**して外周輪郭のみ差し替える方針なので実質コストは6倍にならない。

@@ -35,7 +35,7 @@ SPEC = {
     "GM_SPINNER":   (1.35, 0.35, 0.3794, "confirmed"),
     "GM_TRIEDGE":   (1.15, 0.30, 0.2640, "provisional"),
     "GM_RINGBLADE": (1.55, 0.40, 0.4949, "provisional"),
-    "GM_XGEAR":     (1.35, 0.35, 0.3794, "provisional"),
+    "GM_CROSSGEAR":     (1.35, 0.35, 0.3794, "provisional"),
     "GM_STARBLADE": (1.45, 0.32, 0.4372, "provisional"),
     "GM_COREDRILL": (1.60, 0.45, 0.5238, "provisional"),
 }

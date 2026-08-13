@@ -649,7 +649,7 @@ Blender の**形状**と UE の**性能**を、命名規約で結ぶ（`asset_ma
 | **hover_height** | float | **0.15** | **v0.8.9 Ric 確定**（§1c.4）。旧「候補 0.10–0.30 m」は解消 |
 | **core_output_kw** | int | **4800** | **v0.7.1 追加**。フレーバー / コア発光 VFX 強度の根拠。バランス非関与 |
 
-**6 機体**（ArtDirection §5b）: `GM_SPINNER`(ASSAULT) / `GM_TRIEDGE`(ASSASSIN) / `GM_RINGBLADE`(DEFENDER) / `GM_XGEAR`(ALL_ROUNDER) / `GM_STARBLADE`(ARTILLERY・ビーム主体) / `GM_COREDRILL`(DESTROYER)。
+**6 機体**（ArtDirection §5b）: `GM_SPINNER`(ASSAULT) / `GM_TRIEDGE`(ASSASSIN) / `GM_RINGBLADE`(DEFENDER) / `GM_CROSSGEAR`(ALL_ROUNDER) / `GM_STARBLADE`(ARTILLERY・ビーム主体) / `GM_COREDRILL`(DESTROYER)。
 ※ 旧 `DT_Cores`（GRINDER/SPINNER/DRIFTER 3種）は廃止・本表に置換。
 ※ **寸法列（`base_radius`/`socket_radius`/`height_m`）が確定しているのは `GM_SPINNER` のみ**。他5機体は SPINNER 基準からの派生とするか要 Ric 判断（ArtDirection §14）。
 

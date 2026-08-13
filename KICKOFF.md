@@ -94,7 +94,7 @@ GN ツリーを承認します。data/asset_manifest.json の blades.library に
 
 ```
 docs/05_BlenderAssetSpec.md の A-2 に進みます。
-6機体（GM_SPINNER / GM_TRIEDGE / GM_RINGBLADE / GM_XGEAR / GM_STARBLADE / GM_COREDRILL）を作ります。
+6機体（GM_SPINNER / GM_TRIEDGE / GM_RINGBLADE / GM_CROSSGEAR / GM_STARBLADE / GM_COREDRILL）を作ります。
 ※ 機体数・命名・枠数は docs/07_Decisions_v06.md で確定済み（6機体・GM_*・全機3枠）。
 
 - 中央ハブは共通モジュールにして、機体差は外周輪郭とハブ装飾で出してください

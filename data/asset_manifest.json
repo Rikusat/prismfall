@@ -430,7 +430,7 @@
       "crystal_cluster_on()": "**A-3 と同じ比率**で体表から結晶を生やす(母数球0.20S / small 0.110S×0.32S / hero 0.070S×0.78S)。『同じ世界の結晶』に見えることを数値レベルで保証する",
       "core()": "弱点コア。GLOW_CORE の独立パーツ(R-3)。**胴体の前面Yを渡すこと**(中心だと埋まって見えない)"
     },
-    "_scale_basis": "**設計判断**(モンスターに寸法入り資料がないため / docs/05 A-6.1)。帯: 機体0.35m < 標準モンスター < SEN_EXECRATOR 2.30m。**ボスは帯を超えてよい**。サイズの序列とポイント値の序列を一致させている(R-3: 強さは可視化)。⚠ 全て provisional。glTF extras に dims_status を刻んである",
+    "_scale_basis": "**設計判断**(モンスターに寸法入り資料がないため / docs/05 A-6.1)。帯: 機体0.35m < 標準モンスター < SEN_EXECRATOR 8.00m (v0.9.1 上方修正)。**ボスは帯を超えてよい**。サイズの序列とポイント値の序列を一致させている(R-3: 強さは可視化)。⚠ 全て provisional。glTF extras に dims_status を刻んである",
     "_export": {
       "dir": "assets/monsters/",
       "count_done": 3,
@@ -452,7 +452,7 @@
     "_p1_note": "**P1 では作らない**(docs/05 A-9 に記録のみ)。P1 は A-1 ブレード(完了) → A-2 GM_SPINNER の順。スコープを広げないこと。",
     "_output_dir": "assets/sentinels/",
     "_modelsheets": "concept/modelsheet/sentinels/",
-    "_scale_note": "機体は Ø1.35m/高さ0.35m。巡回者は 2.3〜2.8m = プレイヤーの6〜8倍の全高。見上げる大きさ＝威圧感を素体段階で担保する。",
+    "_scale_note": "機体は全幅1.35m/高さ0.35m。Guardian は **8.0〜12.0m** = 機体全幅の6〜9倍(v0.9.1 上方修正・Ric)。見上げる大きさ＝威圧感を素体段階で担保する。初期案 2.3/2.8m(⑥⑦) と 4.3m(新シート) は不採用だが記録として残す。Bipedal 表記も不採用で脚部は浮遊(接地しない)を維持。",
     "_mesh_split_note": "コア(弱点)は独立パーツに分ける(露出時に発光/可視性を UE で切り替えるため)。WARDEN のハンマーも別オブジェクト(振り上げ/叩きつけで独立して動く)。",
     "library": [
       {
@@ -982,8 +982,8 @@
         "builder": "tools/gm_machine.py (SPEC['GM_RINGBLADE']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
       },
       {
-        "key": "GM_XGEAR",
-        "name": "X-GEAR",
+        "key": "GM_CROSSGEAR",
+        "name": "CROSS GEAR",
         "class": "ALL_ROUNDER",
         "slot_base": 3,
         "silhouette": "4回対称のX字。**ソケット3枠と対称数が一致しないためボスで支持**",
@@ -1009,8 +1009,8 @@
           "formula": "r(θ)=r_edge+(r_vertex-r_edge)*((cos(lobes*(θ-phase))+1)/2)^sharpness"
         },
         "tris": 2712,
-        "glb": "assets/machines/GM_XGEAR.glb",
-        "builder": "tools/gm_machine.py (SPEC['GM_XGEAR']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
+        "glb": "assets/machines/GM_CROSSGEAR.glb",
+        "builder": "tools/gm_machine.py (SPEC['GM_CROSSGEAR']) ← **単一真実源**。width/height を差し替えて再ビルドすれば輪郭ごと追従する"
       },
       {
         "key": "GM_STARBLADE",
@@ -1083,7 +1083,7 @@
     "_silhouette_note": "三角シルエットは lobed_prism() で外周輪郭そのものを r(θ)=r_mid+amp*cos(3θ) にして作る。ソケット同士を直線で結ぶと辺の中点半径が r_vertex/2 になりハブに埋まる。またフレームは歯車より低いZに置くこと(上から歯車を隠さないため)。docs/05 A-2.1",
     "_status": "✅ v0.8.2 6機体すべて構築・書き出し済み(assets/machines/*.glb)。全6件が検証パス(幅/高さ/ソケット/軸/extras)。GM_SPINNER のみ Ric 承認済み",
     "_outline_note": "外周輪郭は lobed_prism() の一般形1本で全機体を書く。lobes=0:真円 / 3:三角 / 4:X字 / 6:星型。sharpness>1で尖鋭、<1で鈍重。**対称数を変えるだけで機体差が出る**",
-    "_socket_symmetry_note": "ソケットは全機3枠120°等角で不変。輪郭の対称数とは独立。lobes%%3!=0 かつ lobes!=0 の機体(GM_XGEARのみ)はソケットが輪郭の谷に落ちるため build_mount(boss=True)で支持する。装着面 r=socket_radius は全枠で不変なので寸法・当たり判定には影響しない",
+    "_socket_symmetry_note": "ソケットは全機3枠120°等角で不変。輪郭の対称数とは独立。lobes%%3!=0 かつ lobes!=0 の機体(GM_CROSSGEARのみ)はソケットが輪郭の谷に落ちるため build_mount(boss=True)で支持する。装着面 r=socket_radius は全枠で不変なので寸法・当たり判定には影響しない",
     "_provisional_note": "dims_status=provisional の5機体はモデルシート未受領。glTF extras にも dims_status/source を書き出しているので、ファイル単体で流通しても確定値と誤読されない"
   }
 }

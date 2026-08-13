@@ -332,7 +332,7 @@ A-8（ハザード2種 `HAZ_CRYSTAL_SPIKE` / `HAZ_LASER_GRID`）→ manifest 最
 
 | 種別 | パス | 件数 |
 |------|------|------|
-| 機体（他5種・寸法 `provisional`） | `assets/machines/GM_{TRIEDGE,RINGBLADE,XGEAR,STARBLADE,COREDRILL}.glb` | 5 |
+| 機体（他5種・寸法 `provisional`） | `assets/machines/GM_{TRIEDGE,RINGBLADE,CROSSGEAR,STARBLADE,COREDRILL}.glb` | 5 |
 | クリスタル（成長リソース） | `assets/crystals/CRYS_{S,M,L}.glb` | 3 |
 | ワープゲート | `assets/warp/WARP_gate_{bi,one,rand}.glb` | 3 |
 | ステージ | — | **0（未作成・A-7 で作る）** |
