@@ -1218,7 +1218,9 @@
     "source_image_note": "モデルシート MAIN VIEW 版。文字回避のため左・下刃先が部分的に切れる。クリーンな代替 = GM_SPINNER_src_catalog.png",
     "evolution_tier": 0,
     "evolution_seq": 0,
-    "role_note": "🔴 v1.2: 開始機体 TIER0 のプレースホルダ（全員共通の出発点 / R-3 の根幹）。AI 版が来るまで P1 素体を使用"
+    "role_note": "🔴 v1.2: 開始機体 TIER0 のプレースホルダ（全員共通の出発点 / R-3 の根幹）。AI 版が来るまで P1 素体を使用",
+    "group": "machine_evolution",
+    "sequence": 0
    },
    {
     "key": "GM_TRIEDGE",
@@ -1401,14 +1403,14 @@
     "status_note": "v1.2（Ric 裁定 2026-08-14）: 6機体クラス制は構想段階の産物として格下げ。素体は保持し、将来の【派生進化】の素材候補とする（廃止ではない）"
    },
    {
-    "key": "GM_TIER1",
-    "name": "MACHINE EVOLUTION TIER 1",
+    "key": "GM_EVO_01",
+    "name": "MACHINE EVOLUTION 01",
     "source": "ai_generated",
     "fallback": null,
     "evolution_tier": 1,
     "evolution_seq": 1,
-    "note": "v1.2 機体進化ライン（一本線。pending の時系列 = 進化順）。合格機体として ai_models へ投下されたもの",
-    "glb": "assets/ai_processed/GM_TIER1_ai.glb",
+    "note": "v1.2b（pending 照合確定）: 進化機体の中間形態（Ric 確定）。機体に見えない造形も進化ラインの一段階として意図されたもの",
+    "glb": "assets/ai_processed/GM_EVO_01_ai.glb",
     "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_02_44_25_Futuristic_metallic_object_with_glowing_purple_acc_Prism_31_25dd7d94.glb",
     "tris_measured": 1454218,
     "max_extent_m": 1.35,
@@ -1420,17 +1422,23 @@
      "NormalGL(4096)"
     ],
     "dims_status": "ai_conformed",
-    "size_note": "🟡 提案値: 全幅 1.35 の基準サイズへ正規化（サイズ成長は docs/02 §3.1 の Radius 係数 = ランタイム側。アセットに二重スケールを焼かない）。Ric 確認待ち"
+    "size_note": "🟡 現出荷は全幅 1.35 正規化。単調増加スケール（1.55/1.76/1.96 案）は提案中・Ric 確定後に 1 コマンドで再出荷",
+    "group": "machine_evolution",
+    "sequence": 1,
+    "shape_note": "金属質スターブレード型（回転体シルエット）",
+    "basecolor_bake": "軽微（機械部は平坦・レンズ/結晶部に発光風グラデ）",
+    "source_image": null,
+    "source_image_note": "元画像は high_quality/ 未着（着荷時に GM_EVO_XX_src.png で対応付け）"
    },
    {
-    "key": "GM_TIER2",
-    "name": "MACHINE EVOLUTION TIER 2",
+    "key": "GM_EVO_02",
+    "name": "MACHINE EVOLUTION 02",
     "source": "ai_generated",
     "fallback": null,
     "evolution_tier": 2,
     "evolution_seq": 2,
-    "note": "v1.2 機体進化ライン（一本線。pending の時系列 = 進化順）。合格機体として ai_models へ投下されたもの",
-    "glb": "assets/ai_processed/GM_TIER2_ai.glb",
+    "note": "v1.2b（pending 照合確定）: 進化機体の中間形態（Ric 確定）。機体に見えない造形も進化ラインの一段階として意図されたもの",
+    "glb": "assets/ai_processed/GM_EVO_02_ai.glb",
     "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_03_07_57_Futuristic_device_with_sharp_purple_energy_spikes_Prism_31_61b2121a.glb",
     "tris_measured": 1411262,
     "max_extent_m": 1.35,
@@ -1442,17 +1450,23 @@
      "NormalGL(4096)"
     ],
     "dims_status": "ai_conformed",
-    "size_note": "🟡 提案値: 全幅 1.35 の基準サイズへ正規化（サイズ成長は docs/02 §3.1 の Radius 係数 = ランタイム側。アセットに二重スケールを焼かない）。Ric 確認待ち"
+    "size_note": "🟡 現出荷は全幅 1.35 正規化。単調増加スケール（1.55/1.76/1.96 案）は提案中・Ric 確定後に 1 コマンドで再出荷",
+    "group": "machine_evolution",
+    "sequence": 2,
+    "shape_note": "エネルギースパイク型（🔴 回転体シルエットから離れた中間形態）",
+    "basecolor_bake": "軽〜中（スパイク部の発光グラデがやや強い）",
+    "source_image": null,
+    "source_image_note": "元画像は high_quality/ 未着（着荷時に GM_EVO_XX_src.png で対応付け）"
    },
    {
-    "key": "GM_TIER3",
-    "name": "MACHINE EVOLUTION TIER 3",
+    "key": "GM_EVO_03",
+    "name": "MACHINE EVOLUTION 03",
     "source": "ai_generated",
     "fallback": null,
     "evolution_tier": 3,
     "evolution_seq": 3,
-    "note": "v1.2 機体進化ライン（一本線。pending の時系列 = 進化順）。合格機体として ai_models へ投下されたもの",
-    "glb": "assets/ai_processed/GM_TIER3_ai.glb",
+    "note": "v1.2b（pending 照合確定）: 進化機体の中間形態（Ric 確定）。機体に見えない造形も進化ラインの一段階として意図されたもの",
+    "glb": "assets/ai_processed/GM_EVO_03_ai.glb",
     "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_03_14_44_Geometric_object_with_glowing_purple_accents_Prism_31_c504d0a4.glb",
     "tris_measured": 1438960,
     "max_extent_m": 1.35,
@@ -1464,7 +1478,13 @@
      "NormalGL(4096)"
     ],
     "dims_status": "ai_conformed",
-    "size_note": "🟡 提案値: 全幅 1.35 の基準サイズへ正規化（サイズ成長は docs/02 §3.1 の Radius 係数 = ランタイム側。アセットに二重スケールを焼かない）。Ric 確認待ち"
+    "size_note": "🟡 現出荷は全幅 1.35 正規化。単調増加スケール（1.55/1.76/1.96 案）は提案中・Ric 確定後に 1 コマンドで再出荷",
+    "group": "machine_evolution",
+    "sequence": 3,
+    "shape_note": "幾何学結晶型（🔴 同上・形態変化を含む進化）",
+    "basecolor_bake": "軽微（EVO_01 同等）",
+    "source_image": null,
+    "source_image_note": "元画像は high_quality/ 未着（着荷時に GM_EVO_XX_src.png で対応付け）"
    }
   ],
   "_socket_rule": "外周に等角配置(3ソケット・120°・半径0.375m)、原点基準。UE Socket として使用。",
@@ -1477,6 +1497,6 @@
   "_outline_note": "外周輪郭は lobed_prism() の一般形1本で全機体を書く。lobes=0:真円 / 3:三角 / 4:X字 / 6:星型。sharpness>1で尖鋭、<1で鈍重。**対称数を変えるだけで機体差が出る**",
   "_socket_symmetry_note": "ソケットは全機3枠120°等角で不変。輪郭の対称数とは独立。lobes%%3!=0 かつ lobes!=0 の機体(GM_CROSSGEARのみ)はソケットが輪郭の谷に落ちるため build_mount(boss=True)で支持する。装着面 r=socket_radius は全枠で不変なので寸法・当たり判定には影響しない",
   "_provisional_note": "dims_status=provisional の5機体はモデルシート未受領。glTF extras にも dims_status/source を書き出しているので、ファイル単体で流通しても確定値と誤読されない",
-  "_evolution_note": "🔴 v1.2（Ric 裁定 2026-08-14）: 全プレイヤーは同じ機体（TIER0）で開始し、一本線で進化する（agar.io モチーフ / R-3 の根幹 = 見た目の進化 = 強さ）。6機体クラス制は構想アーカイブへ。ボス撃破特別機体などは獲得バフの位置づけ（恒久クラスではない）。ブレード36形状・装着は進化と独立の強化軸として不変"
+  "_evolution_note": "🔴 v1.2（Ric 裁定 2026-08-14）: 全プレイヤーは同じ機体（TIER0）で開始し、一本線で進化する（agar.io モチーフ / R-3 の根幹 = 見た目の進化 = 強さ）。6機体クラス制は構想アーカイブへ。ボス撃破特別機体などは獲得バフの位置づけ（恒久クラスではない）。ブレード36形状・装着は進化と独立の強化軸として不変 / v1.2b: 命名は GM_EVO_XX（02_44→01, 03_07→02, 03_14→03・時系列=進化順）。EVO_02/03 は回転体から離れた中間形態＝進化は同型の肥大ではなく形態変化を含む（設計事実）"
  }
 }

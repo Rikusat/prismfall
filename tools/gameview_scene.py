@@ -92,7 +92,7 @@ def move_spinner(x, y, z, face_deg):
 
 
 # --- 機体進化ライン TIER1〜3（v1.2 / 中核北側に横並び・hover 0.15） ----------- #
-for i, key in enumerate(("GM_TIER1", "GM_TIER2", "GM_TIER3")):
+for i, key in enumerate(("GM_EVO_01", "GM_EVO_02", "GM_EVO_03")):
     objs = import_glb("assets/ai_processed/" + key + "_ai.glb")
     for o in roots(objs):
         o.location = (-5.8 + 2.2 * (i + 1), -3.0, HOVER)   # 中核西側（TITAN と被らない）
