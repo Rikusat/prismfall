@@ -352,6 +352,62 @@ class Stage:
         self.bowl_z = z_at
         return z_at
 
+    def fill_floor_holes(self):
+        """🔴 lay_bowl が帯の境界に残す**床の穴**を後段で埋める（Ric 裁定 A・2026-08-13）。
+
+        `lay_bowl` 自体は触らない（テラス・傾斜・段差の検証をやり直さないため）。
+        穴は「レーン脇に床が無い＝実効レーン幅が足りない」および
+        「ゲート足元のタイル欠損＝all_warps_flat NG」として実測で現れていた。
+        ★埋めた枚数を必ず返す。0 なら穴は無い / 多いなら lay_bowl 側の欠陥が深い
+          （将来 B=根治 を判断するための材料 / docs/05 の【既知の欠陥】参照）。
+        """
+        n = int(ARENA_R / TILE) + 2
+        added = 0
+        for ix in range(-n, n + 1):
+            for iy in range(-n, n + 1):
+                if (ix, iy) in self.floor:
+                    continue
+                r = math.hypot(ix * TILE, iy * TILE)
+                if r > ARENA_R:
+                    continue
+                for name, r0, r1, kind, _coarse in BOWL:
+                    if r0 <= r < r1:
+                        z = self.bowl_z[name]
+                        if kind == "slope":
+                            z += SLOPE_STEP * round((r - r0) / TILE)
+                        self.lay_tile(ix, iy, round(z, 4))
+                        added += 1
+                        break
+        self.holes_filled = added
+        return added
+
+    def rim_coverage(self, r0=SL.R_CORE, r1=20.0):
+        """縁の帯の被覆率を実測する（目標 80% 以上 / Ric 指示）。
+
+        レーンは通すべき空きなので、**レーン以外の面積に対する**被覆率を出す。
+        """
+        field = SL.lane_field()
+        g = SL.GRID
+        n = int(math.ceil(r1 / g))
+        tot = lane = occ = 0
+        bg, cell = self._blocker_grid()
+        for ix in range(-n, n + 1):
+            x = (ix + 0.5) * g
+            for iy in range(-n, n + 1):
+                y = (iy + 0.5) * g
+                r = math.hypot(x, y)
+                if not (r0 <= r < r1):
+                    continue
+                tot += 1
+                if field.is_lane(x, y):
+                    lane += 1
+                elif self._is_blocked(x, y, bg, cell):
+                    occ += 1
+        fillable = tot - lane
+        return {"band": [r0, r1], "cells": tot, "lane_cells": lane,
+                "blocked_cells": occ, "fillable_cells": fillable,
+                "coverage_pct": round(100.0 * occ / max(1, fillable), 1)}
+
     def place_dome(self):
         """天蓋を被せる。スケール 1.0（底面直径 120 m を素のまま使う / Ric 確定）。"""
         obj = self._spawn("MOD_dome_shell", (0.0, 0.0, self.floor.get((0, 0), 0.0)))
@@ -730,7 +786,7 @@ def _fill_offlane(st, field, bands, pitch=1.55, jitter=0.22):
     return placed
 
 
-def _rim_pack(st, field, r0, r1, keys, pitch=1.15, gap=0.12):
+def _rim_pack(st, field, r0, r1, keys, pitch=1.02, gap=0.05):
     """🔴 中核の縁（r=14〜20）を最優先で詰める（HANDOFF §6.7）。
 
     中核内部は開けたまま（`docs/09` §1）。**中核を貫く直径 28 m の直線は残してよい**が、
@@ -761,6 +817,7 @@ def build_factory(src):
     """人工構造物・中央 objective 型。すり鉢の底が中核。"""
     st = Stage("STAGE_CRYSTAL_FACTORY", src)
     st.lay_bowl()
+    st.fill_floor_holes()      # 🔴 帯境界の穴を埋める（lay_bowl は非接触）
 
     # ワープ（**平坦テラスの上だけ**。傾斜帯には置かない / docs/09 §2.2）
     z = st.bowl_z
@@ -794,6 +851,7 @@ def build_plains(src):
     """自然地形。すり鉢は同じ。中間テラスの遮蔽を CRYS_L の群生が担う。"""
     st = Stage("STAGE_SHATTERED_PLAINS", src)
     st.lay_bowl()
+    st.fill_floor_holes()      # 🔴 帯境界の穴を埋める（lay_bowl は非接触）
 
     mid_r, out_r = 29.0, 46.0
     warps = [("WARP_gate_bi", mid_r, 0.9), ("WARP_gate_bi", mid_r, 4.0)]
@@ -840,6 +898,8 @@ for builder in (build_factory, build_plains):
                                      and m["lane_clear_width"]["min_m"] >= MIN_GAP)
     m["lane_clears_worst_sweep"] = (m["lane_clear_width"]["min_m"] is not None
                                     and m["lane_clear_width"]["min_m"] >= SWEEP_WORST)
+    m["floor_holes_filled"] = getattr(st, "holes_filled", None)
+    m["rim_coverage"] = st.rim_coverage()
     m["obstacles_rim"] = getattr(st, "rim_placed", 0)
     m["obstacles_fill"] = getattr(st, "fill_placed", 0)
     m["warp_footings"] = st.footings
