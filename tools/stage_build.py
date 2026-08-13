@@ -641,7 +641,7 @@ class Stage:
         """
         step = step or (SL.GRID / 2.0)
         bg, cell = self._blocker_grid()
-        worst, ws = None, []
+        worst, ws, skipped = None, [], 0
         for pl in field.polylines:
             pts = pl["pts"]
             for i in range(0, len(pts) - 1, max(1, (len(pts) - 1) // 120)):
@@ -653,6 +653,15 @@ class Stage:
                 nx, ny = -dy / L, dx / L
                 cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
                 if self.floor_z(cx, cy) is None:
+                    continue
+                # 🔴 外周の縁で測らない。レーンは r=ARENA_R で終端するので、そこでの法線は
+                #    半分がアリーナ外を向き、`no_floor` で必ず打ち切られる。実測でも最悪点は
+                #    両ステージとも r≈49.7 の終端で、内側は障害物が正しく退いていた
+                #    （レーン距離 2.262 ≧ keep_out 1.55）。
+                #    「通路が存在しない外側」を壁と数えるのは計測の誤りなので域から外す。
+                #    ★黙って除外しない: 何点外したかを skipped_edge として必ず出す。
+                if math.hypot(cx, cy) > ARENA_R - field.keep_out:
+                    skipped += 1
                     continue
                 w, why = 0.0, []
                 for sgn in (1.0, -1.0):
@@ -687,6 +696,7 @@ class Stage:
             "worst_lane": worst[1] if worst else None,
             "worst_at": worst[2] if worst else None,
             "worst_why": worst[3] if worst else None,
+            "skipped_edge_samples": skipped,
         }
 
     def warp_flatness(self, radius=1.8):
@@ -786,6 +796,13 @@ def _fill_offlane(st, field, bands, pitch=1.55, jitter=0.22):
     return placed
 
 
+# 🔴 案A（Ric 裁定 2026-08-13）: 対向ペアで門の半径をずらす。
+#    spiral0/2 は内側寄り・外側寄りに分け、spiral1/3 は逆の組み合わせ。
+#    ねらいは「対向する門が同一円周上に並ばない」こと。レーン仕様(§6.1)は不変。
+GATE_R = {0: 15.0, 2: 19.0, 1: 19.0, 3: 15.0}
+GATE_HALF_DEPTH = 2.0        # 門として開けておく半径方向の幅（この外は壁で塞ぐ）
+
+
 def _rim_wall(st, field, r0=SL.R_CORE, r1=20.0, pitch=0.95):
     """🔴 中核の縁を「門つきの壁」にする（Ric 裁定 2026-08-13）。
 
@@ -813,8 +830,19 @@ def _rim_wall(st, field, r0=SL.R_CORE, r1=20.0, pitch=0.95):
             x, y = rr * math.cos(a), rr * math.sin(a)
             rz = a + math.pi * 0.5                 # 長辺を接線方向へ
             hx, hy = st._rot_half("MOD_pipe", rz)
-            if field.dist(x, y, cap=(field.keep_out + math.hypot(hx, hy)) * 1.2) < _keep_back(field, hx, hy):
-                continue                           # ここが門（レーンが通る）
+            on_lane = field.dist(x, y, cap=(field.keep_out + math.hypot(hx, hy)) * 1.2) < _keep_back(field, hx, hy)
+            if on_lane:
+                # レーンが通る位置。案A では**その主レーンに割り当てた半径のときだけ**開ける。
+                near_i, near_d = None, 1e9
+                for i in range(SL.N_SPIRAL):
+                    th = SL.spiral_theta_at(i, rr)
+                    d = abs(((a - th + math.pi) % (2 * math.pi)) - math.pi) * rr
+                    if d < near_d:
+                        near_i, near_d = i, d
+                if near_i is not None and abs(rr - GATE_R[near_i]) <= GATE_HALF_DEPTH:
+                    continue                       # ここが門
+                # 門でない半径のレーン上 → 塞ぐ（＝案Aの「手前・奥は壁」）
+                # ⚠ ここでレーンを塞ぐので lane_connectivity が壊れうる。必ず検査する。
             if st.try_place("MOD_pipe", x, y, rz, clearance=0.05):
                 placed += 1
     return placed
@@ -826,16 +854,20 @@ def rim_gates(field, r0=SL.R_CORE, r1=20.0):
     向かい合う門が1組でもあると、中核を貫いた直線が両側の門を抜けてしまう。
     判定: 帯の中央半径で、門の方位差が 180 度に近い（=直線が両方を通れる）組を探す。
     """
-    rm = (r0 + r1) / 2.0
-    gates = [{"spiral": i, "deg": round(math.degrees(SL.spiral_theta_at(i, rm)) % 360.0, 2)}
+    # 案A: 門ごとに割り当てられた半径で方位を出す（同一円周に並ばないことを見る）
+    gates = [{"spiral": i, "r": GATE_R[i],
+              "deg": round(math.degrees(SL.spiral_theta_at(i, GATE_R[i])) % 360.0, 2)}
              for i in range(SL.N_SPIRAL)]
-    # 門の見込み角（幅 2*keep_out を半径 rm で見た角度）
+    rm = (r0 + r1) / 2.0
     half = math.degrees(math.atan2(field.keep_out, rm))
     facing = []
     for i in range(len(gates)):
         for j in range(i + 1, len(gates)):
             d = abs(gates[i]["deg"] - gates[j]["deg"]) % 360.0
             d = min(d, 360.0 - d)
+            # 半径が違えば同一円周に並ばない。中心を通る直線が両方の門を抜けられるのは
+            # 「方位差が 180 度に近い」ときで、半径差は直線の可否そのものは変えない
+            # （中心を通る直線はどの半径でも通る）。★ここが案Aの成否の分かれ目。
             if abs(d - 180.0) <= 2 * half:
                 facing.append({"a": gates[i]["spiral"], "b": gates[j]["spiral"],
                                "sep_deg": round(d, 2), "tol_deg": round(2 * half, 2)})
