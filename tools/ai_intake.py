@@ -23,21 +23,12 @@ AI_DIR = os.path.join(REPO, "assets", "ai_models")
 
 # ============================ JOBS（検品ごとに編集） ============================ #
 JOBS = [
-    # 🔴 対応表 最終確定（Ric 裁定 2026-08-14）。CC 案と異なった2件はこの2ジョブ:
     dict(
-        input="ChatGPT_Image_2026814_01_32_44_Rocky_robot_with_glowing_blue_and_purple_crystals_Prism_31_4cb290cd.glb",
-        key="MON_SHIELD_CRAB",        # dragon-warrior = SHIELD_CRAB（35P）。
-        # 翼状に見えるのは【大鎌状の腕】であり WASP ではない（Ric 確定）
-        target=("max_extent", 2.14),  # 35P 帯（SENTRY と同帯・同点例外）
+        input="ChatGPT_Image_2026814_02_39_22_Purple_crystal_spider_like_mechanical_object_Prism_31_2c336e11.glb",
+        key="MON_CRYSTAL_SPIDER",     # 02_39 spider 型 = SPIDER(10P)。検品が通れば正式採用（Ric 事前承認 2026-08-14）
+        target=("max_extent", 0.877), # SPIDER 帯（P1 素体の実測差し渡し）
         rot_z_deg=-90.0,
         confirmed=True,
-    ),
-    dict(
-        input="ChatGPT_Image_2026814_01_42_02_Mechanical_spider_with_purple_crystalline_features_Prism_31_a1345fe5.glb",
-        key="MON_SHARD_GOLEM",        # crab-walker（多脚・低い姿勢）= SHARD_GOLEM 復帰（30P）
-        target=("max_extent", 1.60),  # 既存 GOLEM 帯 1.6 m
-        rot_z_deg=-90.0,
-        confirmed=True,               # 原点浮きは検品フローの Transform 補正（接地）で解消
     ),
 ]
 # ============================================================================== #
