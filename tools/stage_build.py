@@ -598,24 +598,39 @@ class Stage:
                 cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
                 if self.floor_z(cx, cy) is None:
                     continue
-                w = 0.0
+                w, why = 0.0, []
                 for sgn in (1.0, -1.0):
                     d = 0.0
+                    stop = "limit"
                     while d < SL.LANE_W * 2.5:
                         px, py = cx + nx * sgn * (d + step), cy + ny * sgn * (d + step)
-                        if self.floor_z(px, py) is None or self._is_blocked(px, py, bg, cell):
+                        if self.floor_z(px, py) is None:
+                            stop = "no_floor"
+                            break
+                        if self._is_blocked(px, py, bg, cell):
+                            # ★原因特定: 誰が塞いだのか / その物はレーン中心線からどれだけ退いているか
+                            near = min(self._nearby(px, py, 0.0, 0.0, 3.0),
+                                       key=lambda o: math.hypot(o[0] - px, o[1] - py), default=None)
+                            stop = "blocked"
+                            if near:
+                                why.append({"by_at": [round(near[0], 2), round(near[1], 2)],
+                                            "half": [round(near[2], 2), round(near[3], 2)],
+                                            "lane_dist_of_obstacle": round(field.dist(near[0], near[1]), 3),
+                                            "side_d": round(d, 3)})
                             break
                         d += step
                     w += d
+                    why.append({"side": sgn, "stop": stop, "d": round(d, 3)})
                 ws.append(w)
                 if worst is None or w < worst[0]:
-                    worst = (w, pl["name"], (round(cx, 2), round(cy, 2)))
+                    worst = (w, pl["name"], (round(cx, 2), round(cy, 2)), why)
         return {
             "min_m": round(min(ws), 4) if ws else None,
             "mean_m": round(sum(ws) / len(ws), 4) if ws else None,
             "samples": len(ws),
             "worst_lane": worst[1] if worst else None,
             "worst_at": worst[2] if worst else None,
+            "worst_why": worst[3] if worst else None,
         }
 
     def warp_flatness(self, radius=1.8):
