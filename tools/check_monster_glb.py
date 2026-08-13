@@ -35,6 +35,9 @@ SPEC = {
                                   evasive=True),
     "MON_SHARD_GOLEM":       dict(height=1.60, budget=5000,  kind="中型", points=30,  extent=1.60),
     "MON_SHIELD_CRAB":       dict(height=1.15, budget=5000,  kind="中型", points=35,  extent=2.14),
+    # 🔴 v1.1（Ric 裁定 2026-08-14）: この glb（3.6m 素体）は **MON_CRUSHER_TITAN(500P) の fallback**。
+    #    ロースター上の MON_CRYSTAL_BEHEMOTH は 100P へ格変更され、素体未作成（fallback なし）。
+    #    本検査はファイル（P1 素体）に対するもので、TITAN の代役として points=500 のまま検査する。
     "MON_CRYSTAL_BEHEMOTH":  dict(height=3.60, budget=15000, kind="ボス", points=500, extent=3.60),
     "MON_APEX_OVERLORD":     dict(height=5.20, budget=15000, kind="ボス", points=2000, extent=5.20),
 }

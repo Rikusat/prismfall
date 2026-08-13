@@ -4,7 +4,7 @@
 > ここに書かれていないことは「引き継がれていない」とみなす。
 > ゲート未達で次段階へ進まない。通過判定は証拠付き。
 >
-> Last updated: **2026-08-13** / 設計 **v1.0** / フェーズ **✅ P1 完了 → 🔴 方針転換 v1.0（AI アセット）+ P2 待機**
+> Last updated: **2026-08-14** / 設計 **v1.1（ロースター改訂）** / フェーズ **AI アセット検品 進行中 + P2 待機（UE 環境待ち）**
 
 ---
 
@@ -217,6 +217,7 @@ tools/bmcp.py                                                                ←
 | — | 🔴 **未決値は「候補レンジの外側」に逃がす** | v0.8.9 | **Ric 指示: 今後も未決値に触れる場面ではこの方式を優先する。** 手順は `docs/05` **§7.1** |
 | I-1 | 破砕: Blender ベイク vs UE Chaos | 保留 | **判断材料は `docs/05` A-4.4 に整理済み**。決着は UE 着手後（P0/P3 の実測後）でよい。現時点の所見は A（ベイク）有利 |
 | — | **P2 前レビュー裁定（11件）** | v0.9.7 | 「キル」=**執行アシスト**に全docs統一（`docs/02` §6.0）/ `combat_regen_delay` 5.0（被弾中は回復停止）/ ボス報酬=基礎0.40+寄与0.60（総取り廃止・`docs/09` §7.5）/ `MassNorm=mass/1.4` / `k_dur` 1.0→**30** + 厚み無次元化（20倍事故の修正）/ durability 60 一律（`k_thick` 廃止）/ SPINNER R=ノックバック無効 / SIEGE=射程40m・背面2.0 / クラッシュ実装原則（Chaos 不使用・カプセルスイープ / `docs/02` §2.0）/ 移動=FloatingPawnMovement 拡張+`slope_accel` / P0/P2 帯域実測に高頻度更新を必須化 |
+| — | 🔴 **ロースター改訂 v1.1 + AI GLB 2体検品** | v1.1 | Point Enemy **10種**に改訂（`docs/00` §5d.0）: `MON_PRISM_SENTRY`(35P)/`MON_CRUSHER_TITAN`(500P) 新設・BEHEMOTH **500→100P**・APEX 視覚**未確定**（金+王冠で新規生成予定）・GOLEM/DRONE/HOUND/VOID_SENTINEL/NEO_TYRANT は**保留**。旧 BEHEMOTH 素体(3.6m)は TITAN の fallback へ付け替え。**検品2体とも独立再計算 ALL OK**（TITAN 4.49×2.67×3.60 / SENTRY 2.14×0.64×1.72・約146万/149万 tris・**Tripo は前方+X → -90°補正**・Transform は頂点へ焼き込み）。⚠ SENTRY は **Shaded**（BaseColor に陰影焼き込み・ORM/Normal/Emissive 無し）— UE 採否は Ric 判定待ち。⚠ **両体とも Emissive チャネル無し**＝コア発光は UE 側で作る必要あり |
 | — | **元画像の対応裁定（判断1/判断2）** | v1.0 | ①APEX の視覚 = **③ CRYSTAL LORD の絵** / BEHEMOTH = **③ ELITE GUARDIAN の絵**（④ B-01/B-04 版は `source_images/unmatched/` に保管・削除しない）②ORB は 3D 化しない（CRYS_S 流用維持・切り出し破棄）③HARVESTER _src は保管（AI 基準モデルが枠を使用中とのこと）④SPIDER/MINION = **docs/14 プロンプトで高解像度化（案B）** / WASP = **まず現物で 3D 化を試す（案A）**、破綻したら案B ⑤manifest に `source_image` 追加。⚠ SHARDLING/SPIKELING 等は①〜④のどこにも存在せず該当なし（unmatched/README に記録） |
 | — | 🔴 **方針転換 v1.0: AI 生成 GLB を正式アセットに** | v1.0 | 優先順位 = **AI GLB → Blender 検品 → UE**。プロシージャルは**基準系・fallback として存続**（破棄しない）。造形意図の検査は AI 版に適用せず、**dims / size_band(R-3) / スケール・原点・軸 / スロット命名は必ず適用**。検品は Transform のみ・NG は報告して停止。manifest に `source`/`fallback`/`tris_measured`（超過でも reject しない）。フォルダ = `ai_models`(原本無加工)/`ai_processed`(UE が読む)/`source_images`。命名 = `{既存ID}_ai.glb`（対応付けは Ric 確認後に確定）。正典 **docs/13** |
 | — | **A-8 の2つ目 = `HAZ_LASER_GRID` で確定** | v0.9.9 | 指示の `HAZ_ENERGY_FIELD` は docs に存在せず矛盾 → 停止・確認 → **docs の確定仕様どおり LASER_GRID**（3案から Ric 選択）。「境界の明瞭化」の意図は「発射塔の対配置 + 基部レールが縁を描く」に翻訳して適用 |
@@ -345,6 +346,7 @@ Rename-Item "C:\Users\佐藤　陸\Downloads\prismfall_v06_workspace" -NewName "
 | 5 | 🔴 **操作系・カメラ仕様が未定義**（RPM を管理する入力・エイム方式・カメラ追従）。P2 承認ゲート「回転操作が気持ちいいか」の判定対象そのもの（`docs/12` M-9 に起票済み） | 🔴 |
 | 6 | **未決 10 件が draft のまま P2 前提になっている**: Q-7（COREDRILL R 直接撃破例外）/ Q-8（天蓋開口）/ `docs/08` §9 の4件 / `docs/09` §9 の4件。`docs/08`・`09` の承認も未 | 🟠 |
 | 8 | ✅ **解決済み（2026-08-13 / Ric 裁定「全量是正」）** — 材質誤配（罠 §4-16）は 5ビルダー修正 + 全量再エクスポート + 全8検査スイート PASS で完了。経緯は §3 判断記録と docs/05 A-5.5b | — |
+| 9 | 🔴 **v1.1 の未裁定**: ①**size_band 提案の承認**（BEHEMOTH 100P ≈2.4m / TITAN 500P = 3.6m 帯継承・実測差し渡し 4.49 / 35P 2種同帯 2.14 ±10%）②**ボス段階解禁の再設計**（120/240/360/450s の4段は4ボス前提。v1.1 は TITAN/APEX の2ボス + BEHEMOTH 100P）③**SENTRY(Shaded) の UE 採否**（比較表提出済み）④high_quality **5枚目（01_32_44・岩塊ゴーレム型）の対応先** と **02_41_07=POINTENEMY_BASE の推定確認** ⑤**AI アセットのマテリアルスロット規約**（Tripo 生成名 `tripo_material_*` のまま。7マスターへの改名か AI 専用規約か）⑥保留5種の確認 | 🔴 |
 
 ---
 

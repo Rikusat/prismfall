@@ -113,6 +113,9 @@ for fn in files:
         "materials_named": all(bool(m) for m in mats),
     }
     # R-3: 対応するモンスターなら序列（size_band）を manifest の隣接実測値と照合
+    #   🔴 v1.1: **同点（同ポイント）の2種は同一帯の例外**（Ric 裁定 2026-08-14 / 35P の
+    #   SHIELD_CRAB と PRISM_SENTRY が並立）。異なるポイント間は従来どおり単調、
+    #   同点どうしは **互いの差し渡しが ±10% 以内**（同じ帯にいること）を要求する。
     if base in mon_lib:
         me = mon_lib[base]
         pts_me = me["points"]
@@ -121,8 +124,12 @@ for fn in files:
                         if e.get("max_extent_m") and e["key"] != base), key=lambda t: t[0])
         lo_b = max((x for p, x in neigh if p < pts_me), default=0.0)
         hi_b = min((x for p, x in neigh if p > pts_me), default=float("inf"))
+        ties = [x for p, x in neigh if p == pts_me]
         checks["size_band_r3"] = lo_b - 1e-6 <= ext <= hi_b + 1e-6
-        band = (round(lo_b, 3), None if hi_b == float("inf") else round(hi_b, 3))
+        if ties:
+            checks["same_point_same_band"] = all(abs(ext - t) <= 0.10 * t for t in ties)
+        band = (round(lo_b, 3), None if hi_b == float("inf") else round(hi_b, 3),
+                ["tie@%dP=%.3f" % (pts_me, t) for t in ties])
     else:
         band = None
 
@@ -136,7 +143,8 @@ for fn in files:
     print("   materials: %s%s" % (mats, "" if all(m in MASTERS for m in mats)
                                   else "   ⚠ マスター外の名あり（対応付けを検品で決める）"))
     if band:
-        print("   R-3 band : %s <= %.3f <= %s" % (band[0], max(size), band[1]))
+        print("   R-3 band : %s <= %.3f <= %s   %s" % (band[0], max(size), band[1],
+              " ".join(band[2]) if band[2] else ""))
 
 print("\nALL OK" if not failures else "\nFAILED: %s" % failures)
 sys.exit(1 if failures else 0)

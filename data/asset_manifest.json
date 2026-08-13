@@ -2,7 +2,7 @@
  "_meta": {
   "project": "PRISMFALL",
   "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
   "scale_reference": {
    "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -37,7 +37,8 @@
   "shard_players": "30-40人(v0.8.2 設計目標 / docs/04 §3)。**アートの 99 PLAYERS 表記は変更しない**(R-8: アートは視覚正典、実人数は運用パラメータ)。99 は将来の目標値。",
   "master_materials": "METAL_BODY / METAL_SUB / GLOW_CORE / GLOW_LINE / BLADE_CRYSTAL (機体・⑤モデルシート由来) + CRYSTAL_NODE (v0.8.3 フィールドのクリスタル) + WARP_SURFACE (v0.8.4 ワープの渦面)。Blender はスロット名だけ切る。中身は UE のマスターマテリアル。",
   "material_fix_v099": "2026-08-13: 旧 _tag（面の個数境界）の材質誤配を全量是正（docs/05 A-5.5b / HANDOFF 罠16）。A-2/A-5/A-6/A-7 を link_faces 方式で再エクスポート。形状・寸法は不変",
-  "pipeline_v10": "2026-08-13 方針転換（docs/13）: AI Generated GLB → Blender 検品 → UE。AI 版は source=ai_generated + fallback=<procedural key> で登録。procedural は基準系・fallback として存続。tris_measured は実測記録のみ（予算超過でも reject しない）"
+  "pipeline_v10": "2026-08-13 方針転換（docs/13）: AI Generated GLB → Blender 検品 → UE。AI 版は source=ai_generated + fallback=<procedural key> で登録。procedural は基準系・fallback として存続。tris_measured は実測記録のみ（予算超過でも reject しない）",
+  "roster_v11": "2026-08-14 Ric 裁定: Point Enemy 10種（docs/00 5d.0）。PRISM_SENTRY/CRUSHER_TITAN 新設・BEHEMOTH 100P・APEX 視覚未確定・5種保留"
  },
  "blades": {
   "_gn_tree": "GN_Blade_Parametric",
@@ -328,7 +329,9 @@
     "crystal_rear_bias_m": 0.135,
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/MON_CRYSTAL_HARVESTER_src.png"
+    "source_image": "assets/source_images/high_quality/MON_POINTENEMY_BASE_src.png",
+    "roster_v11_id": "MON_POINTENEMY_BASE",
+    "source_image_note": "v1.1: ロースター表記は MON_POINTENEMY_BASE（技術ID/素体は HARVESTER を継続）。high_quality の元画像対応は推定・要 Ric 確認（対応表参照）"
    },
    {
     "key": "MON_DEFENSE_DRONE",
@@ -345,7 +348,8 @@
     "built": false,
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/MON_DEFENSE_DRONE_src.png"
+    "source_image": "assets/source_images/MON_DEFENSE_DRONE_src.png",
+    "roster_status": "v1.1_hold（保留・廃止ではない。P2 プレイテスト後に判断。素体/src は保持）"
    },
    {
     "key": "MON_SHARD_GOLEM",
@@ -365,7 +369,8 @@
     "glb": "assets/monsters/MON_SHARD_GOLEM.glb",
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/MON_SHARD_GOLEM_src.png"
+    "source_image": "assets/source_images/MON_SHARD_GOLEM_src.png",
+    "roster_status": "v1.1_hold（保留・廃止ではない。P2 プレイテスト後に判断。素体/src は保持）"
    },
    {
     "key": "MON_SHIELD_CRAB",
@@ -388,6 +393,29 @@
     "source_image": "assets/source_images/MON_SHIELD_CRAB_src.png"
    },
    {
+    "key": "MON_PRISM_SENTRY",
+    "name": "PRISM SENTRY",
+    "points": 35,
+    "ai": "TBD",
+    "is_objective": false,
+    "p1": false,
+    "note": "v1.1 新設（Ric 裁定 2026-08-14）。浮遊結晶体・放射スパイク・菱形コア。35P 帯は SHIELD_CRAB と2種並立（同帯例外）",
+    "source": "ai_generated",
+    "fallback": null,
+    "glb": "assets/ai_processed/MON_PRISM_SENTRY_ai.glb",
+    "ai_source_file": "assets/ai_models/ChatGPT_Image_2026813_02_16_24_Glowing_purple_crystalline_object_with_sharp_edges_Prism_31_ab85545f.glb",
+    "source_image": "assets/source_images/high_quality/MON_PRISM_SENTRY_src.png",
+    "tris_measured": 1491098,
+    "max_extent_m": 2.14,
+    "height_m": 1.719,
+    "emission_type": "none",
+    "texture_maps": [
+     "BaseColor(4096, 陰影焼き込みあり=Shaded)"
+    ],
+    "shaded_warning": "Shaded 生成（意図せず）。BaseColor にハイライト・グロー焼き込み。ORM/Normal/Emissive 無し。UE 採否は Ric 判定待ち（docs/13）",
+    "dims_status": "ai_conformed"
+   },
+   {
     "key": "MON_PLASMA_HOUND",
     "name": "PLASMA HOUND",
     "points": 40,
@@ -402,18 +430,44 @@
     "built": false,
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/MON_PLASMA_HOUND_src.png"
+    "source_image": "assets/source_images/MON_PLASMA_HOUND_src.png",
+    "roster_status": "v1.1_hold（保留・廃止ではない。P2 プレイテスト後に判断。素体/src は保持）"
+   },
+   {
+    "key": "MON_CRUSHER_TITAN",
+    "name": "CRUSHER TITAN",
+    "points": 500,
+    "ai": "TBD",
+    "is_objective": true,
+    "p1": false,
+    "note": "v1.1 新設・500P ボス（Ric 裁定 2026-08-14）。重装・粉砕型。旧 BEHEMOTH 帯 3.6m を継承",
+    "source": "ai_generated",
+    "fallback": "MON_CRYSTAL_BEHEMOTH",
+    "fallback_note": "旧 BEHEMOTH 素体（P1 プロシージャル 3.6m / assets/monsters/MON_CRYSTAL_BEHEMOTH.glb）を fallback として付け替え（裁定 v1.1-6）",
+    "glb": "assets/ai_processed/MON_CRUSHER_TITAN_ai.glb",
+    "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_00_59_41_Crystal_encrusted_robotic_creature_with_purple_acc_Prism_31_c6f872ae.glb",
+    "source_image": "assets/source_images/high_quality/MON_CRUSHER_TITAN_src.png",
+    "tris_measured": 1461186,
+    "max_extent_m": 4.491,
+    "height_m": 3.6,
+    "emission_type": "none",
+    "texture_maps": [
+     "BaseColor(4096)",
+     "ORM(4096)",
+     "NormalGL(4096)"
+    ],
+    "dims_status": "ai_conformed"
    },
    {
     "key": "MON_CRYSTAL_BEHEMOTH",
     "name": "BOSS B-01: CRYSTAL BEHEMOTH",
-    "points": 500,
+    "points": 100,
     "ai": "AOE+SUMMON",
     "drops": "unique_blade:ベヒモスブレード+map_buff",
     "is_objective": true,
     "spawn_at_sec": 120,
     "p1": true,
-    "note": "ボス素体の基準。B-02/B-03 の派生元",
+    "note": "ボス素体の基準。B-02/B-03 の派生元 🔴 v1.1: 500P→100P へ格変更（敏捷型・発光する眼）。P1 素体(3.6m)は TITAN の fallback へ付け替え。100P の fallback は【なし】",
     "height_m": 3.6,
     "scale_note": "ボス素体の基準。B-02/B-03 の派生元",
     "dims_status": "provisional",
@@ -421,11 +475,13 @@
     "tris": 1626,
     "glb": "assets/monsters/MON_CRYSTAL_BEHEMOTH.glb",
     "role_in_roster": "基準形（残り5体はここから派生）",
-    "max_extent_m": 3.6,
+    "max_extent_m": null,
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/MON_CRYSTAL_BEHEMOTH_src.png",
-    "source_image_note": "裁定 2026-08-14: 視覚ソースは ③ concept_03 の ELITE GUARDIAN (100P) の絵（v0.7 統合で BEHEMOTH 系へ吸収された経緯・重装/威圧の絵は 500P の格に合う）。④ B-01 版は source_images/unmatched/ に保管"
+    "source_image": "assets/source_images/high_quality/MON_CRYSTAL_BEHEMOTH_src.png",
+    "source_image_note": "v1.1: 正参照を high_quality へ切替。旧 ELITE_GUARDIAN 由来の切り出しは再生成の種として source_images/ に現位置のまま保持",
+    "procedural_body_note": "assets/monsters/MON_CRYSTAL_BEHEMOTH.glb (3.6m/1626tris) は v1.1 以降 MON_CRUSHER_TITAN の fallback。100P BEHEMOTH の素体・GLB は未作成",
+    "band_extent_m_proposed": 2.4
    },
    {
     "key": "MON_VOID_SENTINEL",
@@ -443,7 +499,8 @@
     "built": false,
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/MON_VOID_SENTINEL_src.png"
+    "source_image": "assets/source_images/MON_VOID_SENTINEL_src.png",
+    "roster_status": "v1.1_hold（保留・廃止ではない。P2 プレイテスト後に判断。素体/src は保持）"
    },
    {
     "key": "MON_NEO_TYRANT",
@@ -461,7 +518,8 @@
     "built": false,
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/MON_NEO_TYRANT_src.png"
+    "source_image": "assets/source_images/MON_NEO_TYRANT_src.png",
+    "roster_status": "v1.1_hold（保留・廃止ではない。P2 プレイテスト後に判断。素体/src は保持）"
    },
    {
     "key": "MON_APEX_OVERLORD",
@@ -482,8 +540,8 @@
     "glb": "assets/monsters/MON_APEX_OVERLORD.glb",
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/MON_APEX_OVERLORD_src.png",
-    "source_image_note": "裁定 2026-08-14: 視覚ソースは ③ concept_03 の BOSS: CRYSTAL LORD (300P) の絵（最上位ボスの視覚は CRYSTAL LORD が正）。④ B-04 版は source_images/unmatched/ に保管"
+    "source_image": null,
+    "source_image_note": "🔴 v1.1: 未確定。金アクセント+王冠で新規生成予定。旧 CRYSTAL LORD 画像は格不足と判定（500P 級）。カタログ切り出しは再生成の種として保持"
    }
   ],
   "_unique_blade_note": "ボスの固有名ブレードは geometry を新規作成しない。36形状 + Mythic ティント + 固有 effect_id + 固有 display_name で表現(07_Decisions_v06.md Q-E)。",

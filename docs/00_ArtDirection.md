@@ -404,7 +404,34 @@ A-2 着手前に発見できたため、機体側の手戻りはゼロ。
 
 ---
 
-## 5d. モンスター ロースター（**v0.7 確定・標準8 + ボス4 / ④準拠**）
+## 5d. モンスター ロースター（🔴 **v1.1 改訂**。旧 v0.7 の表は経緯として下に残す）
+
+### 5d.0 🔴 確定ロースター v1.1（Point Enemy 10種 / Ric 裁定 2026-08-14）
+
+> **改訂理由**: AI 生成画像の造形の格を実測し、ゲーム内の格と一致させた。
+> 旧 APEX 候補画像（③ CRYSTAL LORD）は 500P 級と判定（Ric 裁定）。
+
+| 識別子 | P | 視覚ソース | 状態 |
+|--------|---|-----------|------|
+| `MON_ENERGY_ORB` | 5 | `CRYS_S` 流用 | 変更なし |
+| `MON_CRYSTAL_SPIDER` | 10 | `docs/14` §1.1 で画像生成予定 | 変更なし |
+| `MON_CORE_MINION` | 15 | `docs/14` §1.2 で画像生成予定 | 変更なし |
+| `MON_BLINK_WASP` | 20 | 低解像度 src で試行予定 | 変更なし |
+| `MON_POINTENEMY_BASE` | 25 | 生成済み（旧 HARVESTER 枠。技術ID/素体は `MON_CRYSTAL_HARVESTER` を継続使用） | 変更なし |
+| `MON_SHIELD_CRAB` | 35 | src 切り出し済み | **35P 帯は2種並立** |
+| **`MON_PRISM_SENTRY`** | 35 | `high_quality/`（浮遊結晶体・放射スパイク・菱形コア） | 🔴 **新設**・GLB 検品済み |
+| `MON_CRYSTAL_BEHEMOTH` | **100** | `high_quality/`（敏捷型・発光する眼） | 🔴 **500P → 100P へ格変更** |
+| **`MON_CRUSHER_TITAN`** | **500** | `high_quality/`（重装・粉砕型） | 🔴 **新設・500P ボス**・GLB 検品済み |
+| `MON_APEX_OVERLORD` | 2000 | 🔴 **未確定**（金アクセント+王冠で新規生成予定。旧 CRYSTAL LORD 画像は**格不足**と判定） | 保留 |
+
+- **v1.1 で外れた5種は保留（廃止ではない）**: `MON_SHARD_GOLEM` / `MON_DEFENSE_DRONE` /
+  `MON_PLASMA_HOUND` / `MON_VOID_SENTINEL` / `MON_NEO_TYRANT`。
+  敵種の追加は **P2 のプレイテスト後に判断**（2026-08-14 判断1-e と同方針）。素体・src は保持。
+- ⚠ **未裁定**: ボスの**段階的 objective（120/240/360/450s の4段解禁・§5d.2）**は4ボス前提。
+  v1.1 のボスは TITAN(500)/APEX(2000) の2体＋BEHEMOTH(100)のため、**解禁スケジュールの再設計が要る**（Ric 判断待ち）。
+- fallback: `MON_CRUSHER_TITAN` ← 旧 BEHEMOTH 素体（3.6 m・P1）。`MON_CRYSTAL_BEHEMOTH`(100P) は fallback **なし**。
+
+## 5d-旧. モンスター ロースター（v0.7 当時・標準8 + ボス4 / ④準拠。**経緯**）
 
 第4アート（MONSTER CATALOG）で **標準8種 + ボス4種**が確定。**v0.5 の6種ロースターを置換**する（R-8: ロースターはアートが勝つ）。
 ③にあった `MON_ELITE_GUARDIAN`(100P) / `MON_CRYSTAL_LORD`(300P) は、**④の4ボス体系に吸収して廃止**。
