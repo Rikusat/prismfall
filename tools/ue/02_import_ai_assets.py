@@ -5,16 +5,22 @@ P2 タスク2+3 — AI 資産の一括インポート + Nanite 有効化 + マ�
 前提: 01_build_master_material.py (v2) 実行済み / glTF Importer 有効 /
       🔴 Uniform Scale = 100（m→cm）でインポートされること（APEX 疎通時と同じ設定）。
 
-v2 (2026-08-14) — 初回実行の実測（MI が全て未割当・モデル真っ白）を受けた修正:
-  ① テクスチャ突合を「Color_/ORM_/NormalGL_ 前方一致」→ 大文字小文字無視の部分一致 +
-     別名（BaseColor/Albedo/Diffuse/Roughness/Metallic/Occlusion/Normal）対応に拡張。
-     突合に失敗した体は、フォルダ内の Texture2D 全名をログに出す（原因診断用）。
-  ② MI の親を毎回張り直す（01 v2 はマスターを削除→再作成するため、既存 MI の親は
-     外れている。v1 は新規作成時しか親を設定しなかった）。
-  ③ 割当の成否を set_material_instance_texture_parameter_value の戻り値で検証し、
-     「体名: 3テクスチャの成否」を体ごとにログ出力。
-  ④ ORM は sRGB オフ / NormalGL は Compression=Normalmap をスクリプト側で強制
-     （インポータ任せにしない。型がズレていると Sampler Type 不一致で再び白になる）。
+v3 (2026-08-14b) — 「v2 再実行後も白・割当ログが出ない」の実測を受けた修正:
+  ① 🔴 オーバーライド方式を変更: MEL の set_material_instance_texture_parameter_value を
+     やめ、MI の texture_parameter_values 配列を【直接セット】する。
+     配列エントリ自体がオーバーライド（= MI エディタのチェックボックス ON と同値）なので、
+     「値は入るがオーバーライドフラグが立たない」疑いを構造的に排除する。
+  ② 🔴 セット後に get_material_instance_texture_parameter_value で【読み戻し検証】し、
+     渡したテクスチャとパスが一致するかを体ごとにログ出力（自己申告でなく実測）。
+  ③ 🔴 開始/終了バナー（log_warning = 黄色）+ 実行ファイルパス（__file__）を出力。
+     「どのバージョンのどのファイルが実行されたか」を Output Log で機械的に確定できる。
+     ⚠ v2 の報告ループは無条件実行なので、v2 が走っていればログは必ず出るはず。
+       出ていない = 実行された 02 が v2 ではない（別コピー / Recent の旧エントリ）か、
+       Output Log の検索語ズレ（v2 の実フォーマットは「[体名] OK」で「OK: 体名」ではない）。
+  ④ 体ごとに処理開始行を即時ログ（クラッシュ位置の特定用）。MI の親のパスも実測出力。
+
+v2 からの継続分: 突合の部分一致+別名対応 / 親の毎回張り直し / ORM sRGB オフ・
+Normal Compression 強制 / 突合失敗時の Texture2D 全名出力。
 
 やること（対象 13 GLB = Point Enemy 7 + 機体進化 6）:
   ① assets/ai_processed/*.glb → /Game/XGear/AI/{Key}/ へ自動インポート
@@ -25,6 +31,13 @@ v2 (2026-08-14) — 初回実行の実測（MI が全て未割当・モデル真
 import os
 
 import unreal
+
+VER = "v3 (2026-08-14b)"
+try:
+    _self = __file__
+except NameError:
+    _self = "(不明 — コンソール直接実行)"
+unreal.log_warning(f"=== 02_import_ai_assets {VER} START === file={_self}")
 
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 SRC = os.path.join(REPO, "assets", "ai_processed")
@@ -57,6 +70,20 @@ def classify(name):
     return None
 
 
+def set_texture_overrides(mi, mapping):
+    """mapping = {パラメータ名: Texture2D}。texture_parameter_values 配列を直接書く。
+    配列エントリ自体がオーバーライドなので、フラグの立て忘れが構造的に起きない。"""
+    arr = []
+    for pname, tex in mapping.items():
+        info = unreal.MaterialParameterInfo()
+        info.set_editor_property("name", pname)
+        pv = unreal.TextureParameterValue()
+        pv.set_editor_property("parameter_info", info)
+        pv.set_editor_property("parameter_value", tex)
+        arr.append(pv)
+    mi.set_editor_property("texture_parameter_values", arr)
+
+
 at = unreal.AssetToolsHelpers.get_asset_tools()
 eal = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
@@ -65,6 +92,7 @@ assert mat, "M_XGear_Crystal がありません。先に 01 (v2) を実行して
 
 report = []
 for key in KEYS:
+    unreal.log(f"[{key}] 処理開始")
     glb = os.path.join(SRC, key + "_ai.glb")
     dst = f"{DST_ROOT}/{key}"
     row = {"key": key}
@@ -127,16 +155,24 @@ for key in KEYS:
             mi = at.create_asset(f"MI_XGear_{key}", dst, unreal.MaterialInstanceConstant,
                                  unreal.MaterialInstanceConstantFactoryNew())
         mel.set_material_instance_parent(mi, mat)
+        parent = mi.get_editor_property("parent")
+        row["parent"] = parent.get_path_name() if parent else "🔴 None"
 
-        # 割当 + 成否検証
+        # 割当（配列直接セット）→ 読み戻し検証
+        mapping = {PARAM[slot]: texs[slot][1] for slot in PARAM if texs[slot]}
+        set_texture_overrides(mi, mapping)
+        mel.update_material_instance(mi)
         assign = {}
         for slot, pname in PARAM.items():
-            if texs[slot]:
-                ok = mel.set_material_instance_texture_parameter_value(mi, pname, texs[slot][1])
-                assign[slot] = f"{texs[slot][0]} → {pname}: " + ("OK" if ok else "FAIL(パラメータ名不一致?)")
-            else:
+            if not texs[slot]:
                 assign[slot] = "未検出"
-        mel.update_material_instance(mi)
+                continue
+            got = mel.get_material_instance_texture_parameter_value(mi, pname)
+            if got and got.get_path_name() == texs[slot][1].get_path_name():
+                assign[slot] = f"{texs[slot][0]} → {pname}: OK(読み戻し一致)"
+            else:
+                assign[slot] = (f"{texs[slot][0]} → {pname}: 🔴 NG(読み戻し = "
+                                f"{got.get_path_name() if got else 'None'})")
         row["textures"] = assign
         if any(texs[s] is None for s in texs):
             row["texture2d_全名"] = all_tex_names   # 突合失敗の診断用
@@ -145,17 +181,19 @@ for key in KEYS:
             mesh.set_material(i, mi)
         eal.save_asset(meshes[0])
         eal.save_asset(mi_path)
-        row["result"] = "OK" if all(texs[s] for s in texs) else "OK(テクスチャ欠落あり・上記参照)"
+        good = all(texs[s] for s in texs) and all("OK" in v for v in assign.values())
+        row["result"] = "OK" if good else "OK(要確認 — 上記の NG/未検出 参照)"
     except Exception as e:  # noqa: BLE001  1体の失敗で全体を止めない（報告して続行）
         row["result"] = "ERROR: " + repr(e)
     report.append(row)
 
-unreal.log("=== 02_import_ai_assets 結果 ===")
+unreal.log_warning(f"=== 02_import_ai_assets {VER} 結果 ===")
 for r in report:
-    unreal.log(f"[{r['key']}] {r.get('result')}")
+    unreal.log(f"[{r['key']}] {r.get('result')}  parent={r.get('parent', '-')}")
     for slot, msg in r.get("textures", {}).items():
         unreal.log(f"    {slot}: {msg}")
     if "texture2d_全名" in r:
         unreal.log(f"    Texture2D 全名: {r['texture2d_全名']}")
-unreal.log("⚠ この出力を丸ごと CC へ貼り付けてください（FAIL / 未検出 行が特に重要）")
+unreal.log_warning(f"=== 02_import_ai_assets {VER} END ===")
+unreal.log("⚠ START〜END を丸ごと CC へ貼り付けてください（NG / 未検出 / ERROR 行が特に重要）")
 unreal.log("次: XGear_AssetGallery を開き直して白の解消を確認 → Nanite 可視化 / stat fps")
