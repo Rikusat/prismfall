@@ -49,6 +49,7 @@ void AXGearClashDummy::TakeVSDamage(float HpAmount)
 		return;
 	}
 	Health -= HpAmount;
+	UE_LOG(LogTemp, Log, TEXT("[DMG] 適用 dummy=%s dmg=%.0f Health 残 %.0f"), *GetName(), HpAmount, Health);
 	if (Health <= 0.f)
 	{
 		// 撃破 → クリスタル drop（縦切りの HP/Energy 回収経路）→ 15s 後に再出現

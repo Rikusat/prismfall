@@ -1,4 +1,17 @@
-# 縦切り V1 — 実行・計測手順（docs/15 / Ric 承認済み・build tag v5）
+# 縦切り V1 — 実行・計測手順（docs/15 / Ric 承認済み・build tag **v5.1**）
+
+## 🔴 v5.1（2026-08-16a）— クラッシュ計測不整合の修正。再ビルド後、まずこの検収から
+
+第1回の L-3=0 は**接触判定の境界バグ**（判定円の接触距離 = 物理ブロック停止距離 → 重ならない）。
+v5.1 = クエリ半径に接触マージン +0.15 m + 静止接触のオーバーラップ検知 + 5段の段階ログ。
+
+**検収条件（Ric 指定）**: ダミーに**1回ぶつかれば**、Output Log に
+1. `[CLASH] 接触検知 other=VS_DUMMY_... dist=... bVSMode=true`
+2. `CLASH ... P=... D=...`（算出）
+3. `[DMG] 適用 actor=... HP 1000 → ...`（**HUD の HP も減る**）
+4. `[LOOP] t=... event=CLASH n=1`
+が揃って出ること。起動時には `[VS] XGearPawn ACTIVE bVSMode=true map=...XGear_VSlice` を確認
+（**bVSMode=false ならその行を貼り付け** — ゲート不良の証拠になる）。
 
 ## 手順（git pull 後）
 

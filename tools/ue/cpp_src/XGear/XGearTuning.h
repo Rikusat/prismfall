@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v5 (2026-08-15f VSlice)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v5.1 (2026-08-16a VSlice)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -135,6 +135,10 @@ namespace XGearTuning
 	constexpr float KbSpeedScaleMps   = 4.0f;   // ノックバック速度 = KKb × ClashPower_win × これ
 	constexpr float KbWinnerRatio     = 0.4f;   // 勝者側の反動（「敗者に強く働く」§2.2）
 	constexpr float ClashPairCooldown = 0.6f;   // s 同一ペアの再判定間隔（毎 Tick 連打防止）
+	// 🔴 v5.1（縦切り不整合対応）: 接触判定の成立距離（円の接触 = r1+r2）と物理ブロックの停止距離が
+	// 同一のため、ブロックで止まると判定円が重ならず検知不能だった（UE は接触面に微小隙間も残す）。
+	// クエリ側の半径だけをこのマージン分膨らませて「触れたら判定」にする。当たり判定の意味は不変。
+	constexpr float ClashContactMarginM = 0.15f;
 	constexpr float VisualSpinRps     = 4.0f;   // 見た目回転の最大 rev/s（§2.0: 実回転 20rev/s は再現しない）
 	constexpr float AngleFrontCos     = 0.5f;   // 正面/側面/背面の境界（±60°）
 }

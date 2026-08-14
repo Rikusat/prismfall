@@ -137,6 +137,15 @@ void AXGearPawn::BeginPlay()
 	SpawnLocation = GetActorLocation();
 	// 縦切りモード判定: VS マップ以外（V-0/D-1/D-3）では従来どおりダメージ不適用
 	bVSMode = AXGearVSGameMode::Get(GetWorld()) != nullptr;
+	// 🔴 v5.1 検収点（Ric 要求2）: bVSMode の単体確認を起動時ログで（[WARDEN] ACTIVE と同形式）。
+	// BeginPlay 時点では未憑依のことがあるため Controller では絞らず、ワールドごとに1回だけ出す
+	static TWeakObjectPtr<UWorld> VSLoggedWorld;
+	if (VSLoggedWorld.Get() != GetWorld())
+	{
+		VSLoggedWorld = GetWorld();
+		UE_LOG(LogTemp, Warning, TEXT("[VS] XGearPawn ACTIVE bVSMode=%s map=%s"),
+		       bVSMode ? TEXT("true") : TEXT("false"), *GetWorld()->GetMapName());
+	}
 }
 
 float AXGearPawn::HPn() const
@@ -318,11 +327,17 @@ void AXGearPawn::TakeClashDamage(float HpAmount)
 {
 	if (!bVSMode || IsImmune())
 	{
+		UE_LOG(LogTemp, Log, TEXT("[DMG] 適用スキップ actor=%s (bVSMode=%s immune=%s)"),
+		       *GetName(), bVSMode ? TEXT("true") : TEXT("false"), IsImmune() ? TEXT("true") : TEXT("false"));
 		return;
 	}
+	const float Before = HP;
 	// pvp_damage_floor（I-5）: クラッシュだけでは HP 0 に到達しない。0 への経路は執行のみ
 	HP = FMath::Max(HpMax * PvpDamageFloor, HP - HpAmount);
 	CombatRegenTimer = CombatRegenDelaySec;
+	// 段階ログ④: 適用 + 読み戻し（検収条件: ダミー1接触で HP が実際に減る）
+	UE_LOG(LogTemp, Log, TEXT("[DMG] 適用 actor=%s dmg=%.0f HP %.0f → %.0f"),
+	       *GetName(), HpAmount, Before, HP);
 }
 
 void AXGearPawn::ExecuteKill(AActor* Executor)
@@ -528,21 +543,38 @@ void AXGearPawn::ResolveClashes()
 	}
 
 	const FVector Now = GetActorLocation();
-	const float RadiusCm = SweepRadiusM() * M2CM;
+	// 🔴 v5.1: クエリ半径にのみ接触マージンを足す。円の接触距離 = 物理ブロックの停止距離のため、
+	// 素の半径では「ぶつかって止まった」状態が永遠に検知されなかった（縦切り第1回 L-3=0 の原因）。
+	const float RadiusCm = (SweepRadiusM() + ClashContactMarginM) * M2CM;
 
-	TArray<FHitResult> Hits;
 	FCollisionObjectQueryParams ObjParams;
 	ObjParams.AddObjectTypesToQuery(ECC_Pawn);
 	ObjParams.AddObjectTypesToQuery(ECC_WorldDynamic);
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(XGearClash), false, this);
+
+	// 検知は二重: ①移動スイープ（すり抜け対策） ②現在位置オーバーラップ（静止・押し付け接触対策。
+	// ゼロ距離スイープは接触を返さないことがあるため、①だけでは「押し当てたまま」を取り逃がす）
+	TArray<FHitResult> Hits;
 	GetWorld()->SweepMultiByObjectType(Hits, PrevLocation, Now, FQuat::Identity, ObjParams,
 	                                   FCollisionShape::MakeCapsule(RadiusCm, RadiusCm), Params);
+	TArray<FOverlapResult> Overlaps;
+	GetWorld()->OverlapMultiByObjectType(Overlaps, Now, FQuat::Identity, ObjParams,
+	                                     FCollisionShape::MakeCapsule(RadiusCm, RadiusCm), Params);
+
+	TArray<AActor*> Candidates;
+	for (const FHitResult& Hit : Hits)
+	{
+		Candidates.AddUnique(Hit.GetActor());
+	}
+	for (const FOverlapResult& Ov : Overlaps)
+	{
+		Candidates.AddUnique(Ov.GetActor());
+	}
 
 	const float TimeNow = GetWorld()->GetTimeSeconds();
 	TSet<AActor*> Seen;
-	for (const FHitResult& Hit : Hits)
+	for (AActor* Other : Candidates)
 	{
-		AActor* Other = Hit.GetActor();
 		if (!Other || Seen.Contains(Other))
 		{
 			continue;
@@ -553,6 +585,13 @@ void AXGearPawn::ResolveClashes()
 		{
 			continue;
 		}
+
+		// 段階ログ①（Ric 要求1）: 接触検知。以降 ②bVSMode=起動時ログ ③算出=CLASH行
+		// ④適用=[DMG]行（HP 読み戻しつき） ⑤記録=[LOOP]行 と1段1行で追える
+		UE_LOG(LogTemp, Log, TEXT("[CLASH] 接触検知 other=%s dist=%.2fm bVSMode=%s"),
+		       *Other->GetName(),
+		       FVector::Dist2D(Other->GetActorLocation(), Now) / M2CM,
+		       bVSMode ? TEXT("true") : TEXT("false"));
 
 		if (AXGearPawn* OtherPawn = Cast<AXGearPawn>(Other))
 		{
