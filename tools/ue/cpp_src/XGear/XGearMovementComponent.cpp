@@ -1,0 +1,85 @@
+#include "XGearMovementComponent.h"
+
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/Pawn.h"
+#include "XGearTuning.h"
+
+using namespace XGearTuning;
+
+UXGearMovementComponent::UXGearMovementComponent()
+{
+	// FloatingPawnMovement 側の加速モデルは使わない（TickComponent を置換）が、
+	// 速度上限だけはエンジン側の飛行制限にも効くので合わせておく
+	MaxSpeed = MoveSpeedMaxMps * M2CM;
+}
+
+float UXGearMovementComponent::GroundZ() const
+{
+	if (!UpdatedComponent)
+	{
+		return 0.f;
+	}
+	const FVector From = UpdatedComponent->GetComponentLocation();
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(XGearHover), false, GetOwner());
+	if (GetWorld()->LineTraceSingleByChannel(Hit, From, From - FVector(0, 0, 10.f * M2CM),
+	                                         ECC_Visibility, Params))
+	{
+		return Hit.ImpactPoint.Z;
+	}
+	return 0.f;
+}
+
+void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType,
+                                            FActorComponentTickFunction* ThisTickFunction)
+{
+	// 🔴 UFloatingPawnMovement の加速モデル（Acceleration/Deceleration）は通さず、
+	//    docs/02 §1c.1 の式で置換する。基底の Tick は UPawnMovementComponent まで。
+	UPawnMovementComponent::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (!PawnOwner || !UpdatedComponent || ShouldSkipUpdate(DeltaTime))
+	{
+		return;
+	}
+
+	const FVector Input = ConsumeInputVector().GetClampedToMaxSize(1.f);
+	FVector V = Velocity;
+
+	// 加速: a = thrust × dir（§1c.1）
+	V += Input * (ThrustMps2 * M2CM) * DeltaTime;
+
+	// 抗力: v -= v × hover_drag × dt（摩擦ではない。水平成分のみ）
+	const float Drag = FMath::Clamp(HoverDrag * DeltaTime, 0.f, 1.f);
+	V.X *= (1.f - Drag);
+	V.Y *= (1.f - Drag);
+
+	// 速度上限（水平のみ。§1c.1）
+	FVector H(V.X, V.Y, 0.f);
+	const float MaxCms = MoveSpeedMaxMps * M2CM;
+	if (H.SizeSquared() > FMath::Square(MaxCms))
+	{
+		H = H.GetSafeNormal() * MaxCms;
+		V.X = H.X;
+		V.Y = H.Y;
+	}
+
+	// 高度: z → hover_height に PD 制御で追従（§1c.1。カプセル底面が地面+0.15m）
+	float HalfHeight = 0.f;
+	if (const UCapsuleComponent* Cap = Cast<UCapsuleComponent>(UpdatedComponent))
+	{
+		HalfHeight = Cap->GetScaledCapsuleHalfHeight();
+	}
+	const float TargetZ = GroundZ() + HoverHeightM * M2CM + HalfHeight;
+	const float ErrZ = TargetZ - UpdatedComponent->GetComponentLocation().Z;
+	V.Z += (HoverStiffness * ErrZ - HoverDamping * V.Z) * DeltaTime;
+
+	Velocity = V;
+
+	FHitResult Hit;
+	SafeMoveUpdatedComponent(Velocity * DeltaTime, UpdatedComponent->GetComponentQuat(), true, Hit);
+	if (Hit.IsValidBlockingHit())
+	{
+		SlideAlongSurface(Velocity * DeltaTime, 1.f - Hit.Time, Hit.Normal, Hit, true);
+		Velocity = FVector::VectorPlaneProject(Velocity, Hit.Normal);
+	}
+	UpdateComponentVelocity();
+}

@@ -1,0 +1,390 @@
+#include "XGearPawn.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "DrawDebugHelpers.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "UObject/ConstructorHelpers.h"
+#include "XGearClashDummy.h"
+#include "XGearMovementComponent.h"
+#include "XGearTuning.h"
+
+using namespace XGearTuning;
+
+AXGearPawn::AXGearPawn()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	Capsule = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule"));
+	Capsule->SetCollisionProfileName(TEXT("Pawn"));
+	SetRootComponent(Capsule);
+
+	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	Body->SetupAttachment(Capsule);
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // 判定はカプセルのみ（§2.0）
+
+	BladeMarker = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BladeMarker"));
+	BladeMarker->SetupAttachment(Body);
+	BladeMarker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cyl(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (Cyl.Succeeded())
+	{
+		Body->SetStaticMesh(Cyl.Object);
+	}
+	if (Cube.Succeeded())
+	{
+		BladeMarker->SetStaticMesh(Cube.Object);
+	}
+
+	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
+	SpringArm->SetupAttachment(Capsule);
+	SpringArm->TargetArmLength = 900.f;
+	// 🔴 65° 見下ろし固定・上下角はプレイヤー操作なし（docs/02 §1c.5）
+	SpringArm->SetRelativeRotation(FRotator(-65.f, 0.f, 0.f));
+	SpringArm->bUsePawnControlRotation = true;   // ヨーのみ
+	SpringArm->bInheritPitch = false;            // ピッチは -65 固定
+	SpringArm->bInheritRoll = false;
+	SpringArm->bDoCollisionTest = false;
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(SpringArm);
+
+	Movement = CreateDefaultSubobject<UXGearMovementComponent>(TEXT("Movement"));
+
+	bUseControllerRotationYaw = false;   // 機体の向き = 最後の移動方向（§1c.5）
+}
+
+void AXGearPawn::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+
+	const float RadiusCm = SweepRadiusM() * M2CM;
+	// ⚠ UE のカプセルは半高 ≥ 半径に自動クランプされる。判定の意味は水平円なので
+	//    平地では無影響（縦方向は §1c.2 どおり判定に持ち込まない）
+	Capsule->SetCapsuleSize(RadiusCm, RadiusCm);
+
+	// 見た目: スイープ円と同径の円盤 + 回転が読めるマーカー（§2.0 の表現側）
+	const float BodyHeightM = 0.35f;
+	Body->SetRelativeScale3D(FVector(SweepRadiusM() * 2.f, SweepRadiusM() * 2.f, BodyHeightM));
+	Body->SetRelativeLocation(FVector(0, 0, -RadiusCm + BodyHeightM * M2CM * 0.5f));
+	BladeMarker->SetRelativeLocation(FVector(45.f, 0.f, 60.f));
+	BladeMarker->SetRelativeScale3D(FVector(0.12f, 0.06f, 0.4f));
+}
+
+void AXGearPawn::BeginPlay()
+{
+	Super::BeginPlay();
+	Energy = EnergyMax;
+	RPMn = CruiseEff();
+	PrevLocation = GetActorLocation();
+}
+
+float AXGearPawn::CruiseEff() const
+{
+	// Cruise_eff = Cruise × (0.40 + 0.60 × HPn)  … docs/02 §1.2b
+	return Cruise * (CruiseHpFloor + CruiseHpSpan * FMath::Clamp(HPn, 0.f, 1.f));
+}
+
+FXGearClashParty AXGearPawn::MakeParty() const
+{
+	FXGearClashParty P;
+	P.RPMn = RPMn;
+	P.MassRel = MassRel;
+	P.EdgeSharpness = EdgeSharpness;
+	P.SpinDir = SpinDir;
+	P.Location = GetActorLocation();
+	P.Forward = GetActorForwardVector();
+	return P;
+}
+
+void AXGearPawn::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	SpinFlipTimer = FMath::Max(0.f, SpinFlipTimer - DeltaSeconds);
+	LastClashFlash = FMath::Max(0.f, LastClashFlash - DeltaSeconds);
+
+	PollInput(DeltaSeconds);
+	UpdateSpinAndEnergy(DeltaSeconds);
+	UpdateFacing(DeltaSeconds);
+	UpdateVisualSpin(DeltaSeconds);
+
+	if (!MoveInputWorld.IsNearlyZero())
+	{
+		AddMovementInput(MoveInputWorld);
+	}
+
+	ResolveClashes();
+	DrawDebug();
+
+	PrevLocation = GetActorLocation();
+}
+
+void AXGearPawn::SpendEnergy(float Amount)
+{
+	Energy = FMath::Max(0.f, Energy - Amount);
+	EnergyRegenTimer = EnergyRegenDelay;
+}
+
+void AXGearPawn::PollInput(float Dt)
+{
+	MoveInputWorld = FVector::ZeroVector;
+	bBraking = false;
+
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC)
+	{
+		return;   // 非操作機（2機目）は入力なしで巡航ドリフトのみ
+	}
+
+	// カメラヨー（マウス X）
+	float Dx = 0.f, Dy = 0.f;
+	PC->GetInputMouseDelta(Dx, Dy);
+	AddControllerYawInput(Dx * 1.5f);
+
+	// WASD（カメラ相対 / docs/02 §1c.5 KBM 副系）
+	const FRotator YawRot(0.f, GetControlRotation().Yaw, 0.f);
+	FVector In = FVector::ZeroVector;
+	if (PC->IsInputKeyDown(EKeys::W)) { In += FRotationMatrix(YawRot).GetUnitAxis(EAxis::X); }
+	if (PC->IsInputKeyDown(EKeys::S)) { In -= FRotationMatrix(YawRot).GetUnitAxis(EAxis::X); }
+	if (PC->IsInputKeyDown(EKeys::D)) { In += FRotationMatrix(YawRot).GetUnitAxis(EAxis::Y); }
+	if (PC->IsInputKeyDown(EKeys::A)) { In -= FRotationMatrix(YawRot).GetUnitAxis(EAxis::Y); }
+	MoveInputWorld = In.GetClampedToMaxSize(1.f);
+
+	bBraking = PC->IsInputKeyDown(EKeys::LeftControl);
+
+	// Space ダッシュ（押した瞬間のみ）
+	const bool bDash = PC->IsInputKeyDown(EKeys::SpaceBar);
+	if (bDash && !bPrevDash && Energy >= DashEnergyCost)
+	{
+		const FVector Dir = MoveInputWorld.IsNearlyZero() ? GetActorForwardVector() : MoveInputWorld.GetSafeNormal();
+		Movement->AddVelocityCms(Dir * DashImpulseMps * M2CM);
+		SpendEnergy(DashEnergyCost);
+	}
+	bPrevDash = bDash;
+
+	// Q 回転方向反転（docs/02 §2.3: Energy 20 / RPMn −0.30 / CD 2.0s）
+	const bool bFlip = PC->IsInputKeyDown(EKeys::Q);
+	if (bFlip && !bPrevFlip && SpinFlipTimer <= 0.f && Energy >= SpinFlipEnergy)
+	{
+		SpinDir *= -1;
+		RPMn = FMath::Max(0.f, RPMn - SpinFlipRpmLoss);
+		SpendEnergy(SpinFlipEnergy);
+		SpinFlipTimer = SpinFlipCooldown;
+	}
+	bPrevFlip = bFlip;
+}
+
+void AXGearPawn::UpdateSpinAndEnergy(float Dt)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	const bool bSpinup = PC && PC->IsInputKeyDown(EKeys::LeftShift) && Energy > 0.f;
+
+	if (bSpinup)
+	{
+		RPMn = FMath::Min(1.f, RPMn + SpinupRpmGain * Dt);
+		SpendEnergy(SpinupEnergyCost * Dt);
+	}
+	else if (bBraking)
+	{
+		RPMn = FMath::Max(0.f, RPMn - BrakeRpmLoss * Dt);
+	}
+	else
+	{
+		// RPMn は Cruise_eff へ微収束（docs/02 §1.2 / drift_rate 0.02/s）
+		RPMn = FMath::FInterpConstantTo(RPMn, CruiseEff(), Dt, DriftRate);
+	}
+
+	if (EnergyRegenTimer > 0.f)
+	{
+		EnergyRegenTimer -= Dt;
+	}
+	else
+	{
+		Energy = FMath::Min(EnergyMax, Energy + EnergyRegenRate * Dt);
+	}
+}
+
+void AXGearPawn::UpdateFacing(float Dt)
+{
+	if (MoveInputWorld.IsNearlyZero())
+	{
+		return;   // 静止中も照準（=向き）は保持される（§1c.5）
+	}
+	const float TargetYaw = MoveInputWorld.Rotation().Yaw;
+	const float Rate = TurnRateDeg * (bBraking ? BrakeTurnMult : 1.f);   // ブレーキ = 急旋回
+	const float NewYaw = FMath::FixedTurn(GetActorRotation().Yaw, TargetYaw, Rate * Dt);
+	SetActorRotation(FRotator(0.f, NewYaw, 0.f));
+}
+
+void AXGearPawn::UpdateVisualSpin(float Dt)
+{
+	// 🔴 §2.0: 実回転（20 rev/s）は再現しない。RPMn 比例の低速回転 = アニメーション表現のみ。
+	//    判定はこの回転を一切参照しない（分離の検証点）。
+	Body->AddLocalRotation(FRotator(0.f, SpinDir * RPMn * VisualSpinRps * 360.f * Dt, 0.f));
+}
+
+float AXGearPawn::AngleFactorOf(const FXGearClashParty& Attacker, const FXGearClashParty& Defender)
+{
+	// 「相手のどこに当てたか」（docs/02 §2.1）: 防御側の正面ベクトルと接触方位の内積で三分割
+	const FVector ToAttacker = (Attacker.Location - Defender.Location).GetSafeNormal2D();
+	const float Dot = FVector::DotProduct(Defender.Forward.GetSafeNormal2D(), ToAttacker);
+	if (Dot >= AngleFrontCos) { return AngleFront; }
+	if (Dot <= -AngleFrontCos) { return AngleBack; }
+	return AngleSide;
+}
+
+float AXGearPawn::PowerOf(const FXGearClashParty& Self, float AngleFactor, float SpinRelative)
+{
+	// ClashPower = RPMn × MassNorm × AngleFactor × EdgeSharpness × SpinRelative（§2.1）
+	return Self.RPMn * (Self.MassRel / MassNormDivisor) * AngleFactor * Self.EdgeSharpness * SpinRelative;
+}
+
+void AXGearPawn::ResolveClashes()
+{
+	const FVector Now = GetActorLocation();
+	const float RadiusCm = SweepRadiusM() * M2CM;
+
+	TArray<FHitResult> Hits;
+	FCollisionObjectQueryParams ObjParams;
+	ObjParams.AddObjectTypesToQuery(ECC_Pawn);
+	ObjParams.AddObjectTypesToQuery(ECC_WorldDynamic);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(XGearClash), false, this);
+	GetWorld()->SweepMultiByObjectType(Hits, PrevLocation, Now, FQuat::Identity, ObjParams,
+	                                   FCollisionShape::MakeCapsule(RadiusCm, RadiusCm), Params);
+
+	const float TimeNow = GetWorld()->GetTimeSeconds();
+	TSet<AActor*> Seen;
+	for (const FHitResult& Hit : Hits)
+	{
+		AActor* Other = Hit.GetActor();
+		if (!Other || Seen.Contains(Other))
+		{
+			continue;
+		}
+		Seen.Add(Other);
+
+		if (const float* Last = LastClashTime.Find(Other); Last && TimeNow - *Last < ClashPairCooldown)
+		{
+			continue;
+		}
+
+		if (AXGearPawn* OtherPawn = Cast<AXGearPawn>(Other))
+		{
+			// 二重解決の防止: UniqueID の小さい側だけが解く
+			if (GetUniqueID() > OtherPawn->GetUniqueID())
+			{
+				continue;
+			}
+			LastClashTime.Add(Other, TimeNow);
+			OtherPawn->LastClashTime.Add(this, TimeNow);
+			ResolveClashPair(Other, MakeParty(), OtherPawn->MakeParty());
+		}
+		else if (AXGearClashDummy* Dummy = Cast<AXGearClashDummy>(Other))
+		{
+			LastClashTime.Add(Other, TimeNow);
+			ResolveClashPair(Other, MakeParty(), Dummy->MakeParty());
+		}
+	}
+}
+
+void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, const FXGearClashParty& Theirs)
+{
+	const float SpinRel = (Mine.SpinDir == Theirs.SpinDir) ? SpinRelSame : SpinRelOpposite;
+	const float AfMine = AngleFactorOf(Mine, Theirs);
+	const float AfTheirs = AngleFactorOf(Theirs, Mine);
+	const float PMine = PowerOf(Mine, AfMine, SpinRel);
+	const float PTheirs = PowerOf(Theirs, AfTheirs, SpinRel);
+
+	const bool bIWin = PMine >= PTheirs;
+	const float PWin = bIWin ? PMine : PTheirs;
+	const float Delta = FMath::Abs(PMine - PTheirs);                  // Δ ∈ [0, 2.4]（§2.1）
+	const float WouldBeHpDmg = KHp * Delta + BaselineChip;            // 算出のみ・適用しない（スコープ外）
+	const float KbSpeedMps = KKb * PWin * KbSpeedScaleMps;
+
+	const FVector AwayFromWinner = bIWin
+		? (Theirs.Location - Mine.Location).GetSafeNormal2D()
+		: (Mine.Location - Theirs.Location).GetSafeNormal2D();
+
+	AXGearPawn* OtherPawn = Cast<AXGearPawn>(Other);
+	AXGearPawn* Loser = bIWin ? OtherPawn : this;
+	AXGearPawn* Winner = bIWin ? this : OtherPawn;
+	if (Loser)
+	{
+		Loser->ApplyClashLoss(Delta, AwayFromWinner, PWin);
+	}
+	if (Winner)
+	{
+		Winner->ApplyClashKnockback(-AwayFromWinner, KbSpeedMps * KbWinnerRatio);
+	}
+
+	const FString Text = FString::Printf(
+		TEXT("CLASH %s vs %s | P=%.3f / %.3f  D=%.3f (max %.2f) | AF=%.1f/%.1f SpinRel=%.2f | wouldbeHP=%.3f kb=%.1fm/s"),
+		*GetName(), *Other->GetName(), PMine, PTheirs, Delta, ClashPowerMax,
+		AfMine, AfTheirs, SpinRel, WouldBeHpDmg, KbSpeedMps);
+	UE_LOG(LogTemp, Log, TEXT("%s | mine(RPMn=%.2f mass=%.2f edge=%.2f spin=%+d) theirs(RPMn=%.2f mass=%.2f edge=%.2f spin=%+d)"),
+	       *Text, Mine.RPMn, Mine.MassRel, Mine.EdgeSharpness, Mine.SpinDir,
+	       Theirs.RPMn, Theirs.MassRel, Theirs.EdgeSharpness, Theirs.SpinDir);
+
+	NotifyClashResult(Text);
+	if (OtherPawn)
+	{
+		OtherPawn->NotifyClashResult(Text);
+	}
+}
+
+void AXGearPawn::ApplyClashLoss(float Delta, const FVector& KbDirection, float WinnerPower)
+{
+	// 敗者: RPMn ロス + ノックバック（§2.2）。HP ダメージは適用しない（スコープ外）
+	RPMn = FMath::Max(0.f, RPMn - KRpmLoss * Delta);
+	ApplyClashKnockback(KbDirection, KKb * WinnerPower * KbSpeedScaleMps);
+}
+
+void AXGearPawn::ApplyClashKnockback(const FVector& KbDirection, float SpeedMps)
+{
+	Movement->AddVelocityCms(KbDirection * SpeedMps * M2CM);
+}
+
+void AXGearPawn::NotifyClashResult(const FString& Text)
+{
+	LastClashText = Text;
+	LastClashFlash = 0.6f;
+}
+
+void AXGearPawn::DrawDebug() const
+{
+	const FVector Loc = GetActorLocation();
+	const float RadiusCm = SweepRadiusM() * M2CM;
+	const FVector Center(Loc.X, Loc.Y, Loc.Z - RadiusCm + 4.f);
+	const FColor Color = (LastClashFlash > 0.f) ? FColor::Red : FColor::Cyan;
+	DrawDebugCircle(GetWorld(), Center, RadiusCm, 48, Color, false, -1.f, 0, 2.f,
+	                FVector(1, 0, 0), FVector(0, 1, 0), false);
+	DrawDebugDirectionalArrow(GetWorld(), Center, Center + GetActorForwardVector() * RadiusCm,
+	                          40.f, FColor::Yellow, false, -1.f, 0, 3.f);
+
+	if (!Cast<APlayerController>(GetController()) || !GEngine)
+	{
+		return;
+	}
+	const float SpeedMps = GetVelocity().Size2D() / M2CM;
+	const int32 K = 1000;   // 表示キー（毎フレーム上書き）
+	GEngine->AddOnScreenDebugMessage(K + 0, 1.f, FColor::Green,
+		FString::Printf(TEXT("RPMn %.2f  Cruise_eff %.2f  (HPn %.2f)"), RPMn, CruiseEff(), HPn));
+	GEngine->AddOnScreenDebugMessage(K + 1, 1.f, FColor::Green,
+		FString::Printf(TEXT("Energy %.0f/%.0f  Speed %.1f m/s  SpinDir %s  FlipCD %.1f"),
+			Energy, EnergyMax, SpeedMps, SpinDir > 0 ? TEXT("CW") : TEXT("CCW"), SpinFlipTimer));
+	GEngine->AddOnScreenDebugMessage(K + 2, 1.f, FColor::Yellow,
+		FString::Printf(TEXT("SweepR %.2f m (R_tip %.2f x evo %.2f)"),
+			SweepRadiusM(), SocketRadiusM + BladeLengthM, EvolutionScale));
+	GEngine->AddOnScreenDebugMessage(K + 3, 1.f,
+		LastClashFlash > 0.f ? FColor::Red : FColor::White,
+		LastClashText.IsEmpty() ? TEXT("(no clash yet)") : LastClashText);
+	GEngine->AddOnScreenDebugMessage(K + 4, 1.f, FColor::Cyan,
+		TEXT("WASD move / Mouse yaw / Shift spinup / Ctrl brake / Space dash / Q spin-flip"));
+}

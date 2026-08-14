@@ -1,0 +1,63 @@
+// XGearTuning.h — チューニング定数（docs/02 §9 をコードから隔離 / D-1 スパイク）
+// 🔴 数値調整はこのファイルのみで行う。式の構造は docs/02 §1〜2 準拠で凍結（CLAUDE.md §2 / R-1）。
+// 「確定」= docs/02 §9 の Ric 確定値。「要調整/暫定」= スパイク用初期値（docs 側も *要調整* 扱い）。
+
+#pragma once
+
+#include "CoreMinimal.h"
+
+namespace XGearTuning
+{
+	// ---- 単位 -----------------------------------------------------------------
+	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
+	constexpr float M2CM = 100.f;
+
+	// ---- クラッシュ式 docs/02 §2.1 / §2.2（確定） -------------------------------
+	constexpr float MassNormDivisor   = 1.4f;   // MassNorm = mass / 1.4（最重量機基準）
+	constexpr float AngleFront        = 1.0f;   // 正面（ブレード対ブレード）
+	constexpr float AngleSide         = 1.3f;   // 側面
+	constexpr float AngleBack         = 1.6f;   // 背面
+	constexpr float SpinRelOpposite   = 1.25f;  // 互いに逆回転（§2.3）
+	constexpr float SpinRelSame       = 0.85f;  // 互いに同方向
+	constexpr float KHp               = 0.15f;  // Δ→HP ダメ係数（本スパイクでは算出・表示のみ）
+	constexpr float BaselineChip      = 0.03f;  // 正面同士の相互チップ
+	constexpr float KRpmLoss          = 0.10f;  // Δ→敗者 RPMn ロス
+	constexpr float KKb               = 1.0f;   // ノックバック係数
+	constexpr float ClashPowerMax     = 2.40f;  // 理論上限（値域検証用 / §2.1 B-1 裁定）
+
+	// ---- RPM / Energy 経済 docs/02 §1 / §9 A-2（確定） -------------------------
+	constexpr float HpMax             = 1000.f;
+	constexpr float EnergyMax         = 100.f;
+	constexpr float EnergyRegenRate   = 8.0f;   // /s
+	constexpr float EnergyRegenDelay  = 1.0f;   // s
+	constexpr float SpinupEnergyCost  = 12.0f;  // /s（押し続け）
+	constexpr float SpinupRpmGain     = 0.35f;  // /s
+	constexpr float BrakeRpmLoss      = 0.25f;  // /s
+	constexpr float DashEnergyCost    = 20.f;
+	constexpr float DriftRate         = 0.02f;  // /s（RPMn→Cruise_eff 収束）
+	constexpr float CruiseHpFloor     = 0.40f;  // §1.2b
+	constexpr float CruiseHpSpan      = 0.60f;
+
+	// ---- 回転方向切替 docs/02 §2.3（確定） -------------------------------------
+	constexpr float SpinFlipEnergy    = 20.f;
+	constexpr float SpinFlipRpmLoss   = 0.30f;
+	constexpr float SpinFlipCooldown  = 2.0f;   // s
+
+	// ---- 移動 docs/02 §1c（hover_height のみ確定・他は docs 側も要調整） ---------
+	constexpr float HoverHeightM      = 0.15f;  // 確定（v0.8.9 Ric）。段差の通過閾値でもある
+	constexpr float ThrustMps2        = 14.f;   // 暫定（DT_Machines.thrust 相当）
+	constexpr float MoveSpeedMaxMps   = 8.f;    // 暫定
+	constexpr float HoverDrag         = 1.4f;   // 暫定 /s — 🔴 検証項目「滑りすぎないか」の主対象
+	constexpr float HoverStiffness    = 25.f;   // 暫定 高度 PD の P
+	constexpr float HoverDamping      = 8.f;    // 暫定 高度 PD の D
+	constexpr float TurnRateDeg       = 240.f;  // 暫定 機首の追従速度（向き = 最後の移動方向 / §1c.5）
+	constexpr float BrakeTurnMult     = 2.0f;   // 暫定 ブレーキ中の急旋回（§1c.5「RPM 低下と引き換え」）
+	constexpr float DashImpulseMps    = 6.f;    // 暫定 ダッシュの瞬間加速
+
+	// ---- スパイク専用（docs 未定義・実装都合。本実装のみで使用） -----------------
+	constexpr float KbSpeedScaleMps   = 4.0f;   // ノックバック速度 = KKb × ClashPower_win × これ
+	constexpr float KbWinnerRatio     = 0.4f;   // 勝者側の反動（「敗者に強く働く」§2.2）
+	constexpr float ClashPairCooldown = 0.6f;   // s 同一ペアの再判定間隔（毎 Tick 連打防止）
+	constexpr float VisualSpinRps     = 4.0f;   // 見た目回転の最大 rev/s（§2.0: 実回転 20rev/s は再現しない）
+	constexpr float AngleFrontCos     = 0.5f;   // 正面/側面/背面の境界（±60°）
+}

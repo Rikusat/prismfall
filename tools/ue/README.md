@@ -31,6 +31,7 @@
 | 2. FPS 所感・Nanite 可視化 | 👁 **手動計測**（下記手順） | — |
 | 3. AI 資産 15 体の一括インポート + MI 割当 | 🔧 スクリプト（再実行可能・冪等） | `02_import_ai_assets.py` |
 | 4. 検証レベル XGear_AssetGallery | 🔧 スクリプト + 👁 スクショは手動 | `03_build_gallery.py` |
+| 5. **D-1 カプセルスイープ判定スパイク** | 🔨 **C++**（CC が書き Ric が配置+VS ビルド） | `cpp_src/`（手順 = `cpp_src/README_cpp_setup.md`） |
 
 ## 実行順と検収チェックリスト
 
