@@ -18,10 +18,12 @@ class XGEAR5_API AXGearV0GameMode : public AXGearGameMode
 	GENERATED_BODY()
 
 public:
-	virtual void BeginPlay() override;   // 起動時に「V-0 として起動した」ことをログで宣言（不具合1の検収点）
+	AXGearV0GameMode();                  // 🔴 v4.2: Tick の明示有効化（不具合5の根本原因）
+	virtual void BeginPlay() override;   // 起動時に「V-0 として起動した」ことをログで宣言 + 初期 Phase 適用
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
-	void ApplyPhase(int32 Phase);
-	int32 AppliedPhase = -1;   // 初回 Tick で必ず適用される
+	void ApplyPhase(int32 Phase, const TCHAR* Source);
+	int32 AppliedPhase = -1;
+	bool bHeartbeatLogged = false;       // Tick が生きている証拠を1回だけログ（機械判定用）
 };

@@ -53,7 +53,7 @@ eal = unreal.EditorAssetLibrary
 at = unreal.AssetToolsHelpers.get_asset_tools()
 mel = unreal.MaterialEditingLibrary
 
-unreal.log_warning("=== 04_build_v0_field v2 START ===")
+unreal.log_warning("=== 04_build_v0_field v3 START ===")
 
 # ---- 🔴 不具合1対応: PIE 設定を Standalone / 1人へ強制 ---------------------------
 # D-3 の「Play As Client / 2人」設定が残存していると、内部専用サーバが Server Default Map
@@ -210,12 +210,18 @@ def spawn_showcase(label, key, loc, patrol=False, radius_m=0.0, angle_deg=0.0):
 
 Z = 100.0   # カプセル半高（メッシュ底面はコンポーネント側で -100 して接地）
 
-# Phase 2: 4×4 検品グリッド（中心近傍・row-major）
+# Phase 2: 検品グリッド（列数4固定・行は体数に応じて拡張。間隔 20m 維持 = Ric 指定）
 sp = INSPECT_SPACING_M * M2CM
+n_keys = len(INSPECT_KEYS)
+rows = (n_keys + 3) // 4
+grid_n = 0
 for i, key in enumerate(INSPECT_KEYS):
     row, col = divmod(i, 4)
-    loc = ((col - 1.5) * sp, (row - 1.5) * sp, Z)
-    spawn_showcase(f"V0_GRID_{key}", key, loc)
+    loc = ((col - 1.5) * sp, (row - (rows - 1) / 2.0) * sp, Z)
+    if spawn_showcase(f"V0_GRID_{key}", key, loc):
+        grid_n += 1
+unreal.log(f"検品グリッド: {grid_n} 体 / {4}×{rows}（{INSPECT_SPACING_M:.0f}m 間隔・"
+           f"実寸 {3 * INSPECT_SPACING_M:.0f}×{(rows - 1) * INSPECT_SPACING_M:.0f} m）")
 
 # スケール参照体（グリッドと同一視界内の東側）
 for h, x_off in zip(REF_HEIGHTS_M, [-10.0, 10.0]):
@@ -231,14 +237,17 @@ for h, x_off in zip(REF_HEIGHTS_M, [-10.0, 10.0]):
 # Phase 3: 巡回リング（開始時は GameMode が Phase2 を適用して隠す）
 n_patrol = 0
 for radius_m, count in [RING_INNER, RING_OUTER]:
+    ring_n = 0
     for i in range(count):
         ang = 360.0 * i / count
         key = PATROL_CYCLE[n_patrol % len(PATROL_CYCLE)]
         loc = (math.cos(math.radians(ang)) * radius_m * M2CM,
                math.sin(math.radians(ang)) * radius_m * M2CM, Z)
-        spawn_showcase(f"V0_PATROL_{int(radius_m)}m_{i:02d}_{key}", key, loc,
-                       patrol=True, radius_m=radius_m, angle_deg=ang)
+        if spawn_showcase(f"V0_PATROL_{int(radius_m)}m_{i:02d}_{key}", key, loc,
+                          patrol=True, radius_m=radius_m, angle_deg=ang):
+            ring_n += 1
         n_patrol += 1
+    unreal.log(f"巡回リング {radius_m:.0f}m: {ring_n}/{count} 体 spawn")
 
 # ---- ⑤ GameMode / PlayerStart ---------------------------------------------------
 gm_cls = unreal.load_class(None, GM_CLASS)
