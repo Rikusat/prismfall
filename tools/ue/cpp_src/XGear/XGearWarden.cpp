@@ -158,8 +158,14 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		DrawDebugCylinder(GetWorld(), FVector(GetActorLocation().X, GetActorLocation().Y, 5.f),
 		                  FVector(GetActorLocation().X, GetActorLocation().Y, 50.f),
 		                  WardenAttackRangeM * M2CM, 32, FColor::Red, false, -1.f, 0, 6.f);
+		// B-3: 「ハンマーが見える」— windup 中は 12m 体全体が振りかぶる（リフト）→ 命中時に叩きつけ
+		const float Raise = WardenSlamLiftCm * FMath::Clamp(StateTimer / WardenWindupSec, 0.f, 1.f);
+		Mesh->SetRelativeLocation(FVector(0.f, 0.f, -600.f + Raise));
 		if (StateTimer >= WardenWindupSec)
 		{
+			Mesh->SetRelativeLocation(FVector(0.f, 0.f, -600.f));   // 叩きつけ（即座に落とす）
+			DrawDebugSphere(GetWorld(), GetActorLocation() + FVector(0, 0, 50.f),
+			                WardenAttackRangeM * M2CM, 24, FColor::Red, false, 0.5f, 0, 10.f);
 			AXGearPawn* T = Target.Get();
 			const bool bHit = T && T->IsVulnerable() && !T->IsImmune()
 				&& FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM < WardenAttackRangeM * 1.2f;

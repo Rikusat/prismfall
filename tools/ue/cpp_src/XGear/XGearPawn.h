@@ -172,6 +172,13 @@ private:
 
 	// ---- 縦切り V1 の状態（VS GameMode のマップでのみ有効化） ----
 	void UpdateVitals(float Dt);         // VULNERABLE FSM（§2b.1）+ HP 自然回復（§2b.4）
+	void UpdatePresentation(float Dt);   // B-1/B-2/B-3: 被弾フラッシュ・カメラ揺れ・危険色調（プレイヤーのみ）
+	void FinishRespawn();                // B-3: 執行確認時間の後に呼ばれる復帰処理
+	bool bDying = false;                 // B-3: 執行確認中（入力・判定・バイタル停止。カメラは破壊を見る）
+	float DyingTimer = 0.f;
+	float ShakeTimer = 0.f;              // B-2
+	float KbImmuneTimer = 0.f;           // A-3 予備ノブ（KnockbackImmunitySec=0 で無効）
+	bool bFadeActive = false;
 	bool bVSMode = false;                // BeginPlay で判定（V-0/D-1 マップでは従来挙動 = ダメージ不適用）
 	bool bVulnerable = false;
 	bool bChasedByWarden = false;

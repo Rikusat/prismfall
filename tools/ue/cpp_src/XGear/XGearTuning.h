@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v5.4 (2026-08-16d VSlice)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v5.5 (2026-08-16e VSlice)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -140,10 +140,28 @@ namespace XGearTuning
 	constexpr int32 VSChaserCount       = 2;       // 追尾機（XGearPawn + BotBrain 追跡モード）
 	constexpr float VSChaserCruise      = 0.85f;   // 追尾機の Cruise（プレイヤー既定 0.70 より高勢い）
 
+	// ---- 第3回対応（Ric 2026-08-16）----
+	// A-3 予備ノブ: 被ヒット後のノックバック免疫秒。🔴 既定 0 = 無効。
+	// A-1（cooldown 1.8s）導入後の再測でスタンロックが残存した場合のみ 0.5〜1.0 を設定する。
+	constexpr float KnockbackImmunitySec = 0.f;
+	// B-3 執行の体験化: 即時リスポーンをやめ、執行確認時間（カメラが自機の破壊を見る）を挟む。
+	constexpr float ExecutionConfirmSec  = 2.0f;   // 提案帯 1.5〜2.5 の中庸（CFG）
+	// B-1/B-2/B-3 演出の強度（最小実装・すべて要調整）
+	constexpr float DamageFlashAlpha     = 0.35f;  // 被弾の画面端赤フラッシュ強度
+	constexpr float DamageFlashSec       = 0.30f;
+	constexpr float DamageShakeSec       = 0.25f;  // 被ヒット時のカメラ揺れ（微小）
+	constexpr float DamageShakeAmpCm     = 12.f;
+	constexpr float VulnFadeAlpha        = 0.15f;  // VULNERABLE 中の危険色調（ビネット代替の常時フェード）
+	constexpr float ChasedPulseAlpha     = 0.12f;  // WARDEN 接近の脈動加算
+	constexpr float WardenSlamLiftCm     = 180.f;  // windup 中に 12m 体が振りかぶる見た目リフト
+
 	// ---- スパイク専用（docs 未定義・実装都合。本実装のみで使用） -----------------
 	constexpr float KbSpeedScaleMps   = 4.0f;   // ノックバック速度 = KKb × ClashPower_win × これ
 	constexpr float KbWinnerRatio     = 0.4f;   // 勝者側の反動（「敗者に強く働く」§2.2）
-	constexpr float ClashPairCooldown = 0.6f;   // s 同一ペアの再判定間隔（毎 Tick 連打防止）
+	// 🔴 A-1（Ric 最優先 2026-08-16 / 第3回 L-3=90 対応）: 同一ペアの再判定猶予。
+	// 旧 0.6s では t=24.3〜29.0 に 14 連発（0.4〜0.6s 間隔）が「1交戦」にならなかった。
+	// 提案帯 1.5〜2.0 の中庸 1.8 を初期値とする（CFG ノブ）。
+	constexpr float ClashPairCooldown = 1.8f;
 	// 🔴 v5.1（縦切り不整合対応）: 接触判定の成立距離（円の接触 = r1+r2）と物理ブロックの停止距離が
 	// 同一のため、ブロックで止まると判定円が重ならず検知不能だった（UE は接触面に微小隙間も残す）。
 	// クエリ側の半径だけをこのマージン分膨らませて「触れたら判定」にする。当たり判定の意味は不変。

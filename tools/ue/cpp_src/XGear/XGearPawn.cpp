@@ -1,6 +1,7 @@
 #include "XGearPawn.h"
 
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "CollisionQueryParams.h"        // FCollisionQueryParams / FCollisionObjectQueryParams（IWYU 明示）
 #include "CollisionShape.h"              // FCollisionShape（IWYU 明示）
 #include "Components/CapsuleComponent.h"
@@ -199,6 +200,31 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		return;
 	}
 
+	// B-3: 執行確認時間（カメラは自機の破壊を見る。入力・判定・バイタルは停止）
+	if (bDying)
+	{
+		DyingTimer -= DeltaSeconds;
+		SmoothedFrameMs = FMath::Lerp(SmoothedFrameMs, DeltaSeconds * 1000.f, 0.05f);
+		// 破壊表現（最小）: 前半は減速回転、40% 経過で機体消滅（破砕の代替）
+		const float T = 1.f - DyingTimer / ExecutionConfirmSec;
+		UpdateVisualSpin(DeltaSeconds, SpinDir, FMath::Max(0.f, 1.f - T * 2.f));
+		if (T > 0.4f && !Body->bHiddenInGame)
+		{
+			Body->SetHiddenInGame(true);
+			BladeMarker->SetHiddenInGame(true);
+		}
+		if (APlayerController* PC = Cast<APlayerController>(GetController()); PC && PC->PlayerCameraManager)
+		{
+			PC->PlayerCameraManager->SetManualCameraFade(0.25f + 0.35f * T, FLinearColor::Red, false);
+			bFadeActive = true;
+		}
+		if (DyingTimer <= 0.f)
+		{
+			FinishRespawn();
+		}
+		return;
+	}
+
 	SpinFlipTimer = FMath::Max(0.f, SpinFlipTimer - DeltaSeconds);
 	LastClashFlash = FMath::Max(0.f, LastClashFlash - DeltaSeconds);
 	SmoothedFrameMs = FMath::Lerp(SmoothedFrameMs, DeltaSeconds * 1000.f, 0.05f);
@@ -208,6 +234,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	if (bVSMode)
 	{
 		UpdateVitals(DeltaSeconds);      // 柱③: VULNERABLE FSM + 回復（§2b.1/§2b.4）
+		UpdatePresentation(DeltaSeconds); // B 系: 不快の伝達（プレイヤーのみ内部でガード）
 	}
 	UpdateFacing(DeltaSeconds);
 	DisplayRPMn = RPMn;                  // 権威側は表示 = 実値
@@ -330,7 +357,7 @@ void AXGearPawn::UpdateVitals(float Dt)
 
 void AXGearPawn::TakeClashDamage(float HpAmount)
 {
-	if (!bVSMode || IsImmune())
+	if (!bVSMode || IsImmune() || bDying)
 	{
 		UE_LOG(LogTemp, Log, TEXT("[DMG] 適用スキップ actor=%s (bVSMode=%s immune=%s)"),
 		       *GetName(), bVSMode ? TEXT("true") : TEXT("false"), IsImmune() ? TEXT("true") : TEXT("false"));
@@ -343,11 +370,24 @@ void AXGearPawn::TakeClashDamage(float HpAmount)
 	// 段階ログ④: 適用 + 読み戻し（検収条件: ダミー1接触で HP が実際に減る）
 	UE_LOG(LogTemp, Log, TEXT("[DMG] 適用 actor=%s dmg=%.0f HP %.0f → %.0f"),
 	       *GetName(), HpAmount, Before, HP);
+
+	// B-1/B-2: 被弾の伝達（プレイヤーのみ）: 画面端赤フラッシュ + 微小カメラ揺れ
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (PC->PlayerCameraManager)
+		{
+			PC->PlayerCameraManager->StartCameraFade(DamageFlashAlpha, 0.f, DamageFlashSec,
+			                                         FLinearColor::Red, false, false);
+		}
+		ShakeTimer = DamageShakeSec;
+	}
+	// A-3 予備ノブ: 被ヒット直後のノックバック免疫（既定 0 = 無効）
+	KbImmuneTimer = KnockbackImmunitySec;
 }
 
 void AXGearPawn::ExecuteKill(AActor* Executor)
 {
-	if (!bVSMode || IsImmune())
+	if (!bVSMode || IsImmune() || bDying)
 	{
 		return;
 	}
@@ -375,18 +415,86 @@ void AXGearPawn::ExecuteKill(AActor* Executor)
 	}
 
 	Score *= (1.f - DeathScoreLoss);     // death_score_loss 0.40（不変 / docs/15 §3）
-	HP = HpMax;
-	Energy = EnergyMax;
 	bVulnerable = false;
 	BelowThrTime = AboveThrTime = 0.f;
+
+	// B-3（最重要）: 即時リスポーンをやめ、執行確認時間へ（カメラは自機の破壊を見る）
+	bDying = true;
+	DyingTimer = ExecutionConfirmSec;
+	Movement->Velocity = FVector::ZeroVector;
+	ShakeTimer = DamageShakeSec * 3.f;   // 執行の一撃は大きく揺らす
+	NotifyClashResult(TEXT("EXECUTED"));
+	UE_LOG(LogTemp, Warning, TEXT("[VS] 執行確認時間 %.1fs（B-3） → respawn"), ExecutionConfirmSec);
+}
+
+void AXGearPawn::FinishRespawn()
+{
+	bDying = false;
+	HP = HpMax;
+	Energy = EnergyMax;
 	RPMn = CruiseEff();                  // §2b.4: Cruise_eff 以上で復帰（失速状態でスポーンさせない）
 	ImmunityTimer = SpawnImmunitySec;
 	Movement->Velocity = FVector::ZeroVector;
+	Body->SetHiddenInGame(false);
+	BladeMarker->SetHiddenInGame(false);
 	SetActorLocation(SpawnLocation, false, nullptr, ETeleportType::TeleportPhysics);
-	NotifyClashResult(TEXT("EXECUTED — respawn (immunity 5s)"));
-	if (GM)
+	if (APlayerController* PC = Cast<APlayerController>(GetController()); PC && PC->PlayerCameraManager)
+	{
+		// 復帰時はフェードを解いて明転（B-3 の締め）
+		PC->PlayerCameraManager->StopCameraFade();
+		PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, 0.6f, FLinearColor::Black, false, false);
+		bFadeActive = false;
+	}
+	NotifyClashResult(TEXT("RESPAWN (immunity 5s)"));
+	if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
 	{
 		GM->RecordEvent(TEXT("RESPAWN"));
+	}
+}
+
+void AXGearPawn::UpdatePresentation(float Dt)
+{
+	KbImmuneTimer = FMath::Max(0.f, KbImmuneTimer - Dt);
+
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC)
+	{
+		return;   // 追尾機（bot pawn）には演出を出さない
+	}
+
+	// B-2: 微小カメラ揺れ（アセット不要の自前実装 — SpringArm をランダムオフセット）
+	if (ShakeTimer > 0.f)
+	{
+		ShakeTimer -= Dt;
+		const float Amp = DamageShakeAmpCm * FMath::Clamp(ShakeTimer / DamageShakeSec, 0.f, 1.f);
+		SpringArm->SetRelativeLocation(FVector(FMath::FRandRange(-Amp, Amp),
+		                                       FMath::FRandRange(-Amp, Amp),
+		                                       FMath::FRandRange(-Amp, Amp) * 0.5f));
+	}
+	else
+	{
+		SpringArm->SetRelativeLocation(FVector::ZeroVector);
+	}
+
+	// B-3: VULNERABLE 中の危険色調 + WARDEN 接近の脈動（最小実装 = マニュアルフェード）
+	if (!PC->PlayerCameraManager)
+	{
+		return;
+	}
+	if (bVulnerable)
+	{
+		float A = VulnFadeAlpha;
+		if (bChasedByWarden)
+		{
+			A += ChasedPulseAlpha * (0.5f + 0.5f * FMath::Sin(GetWorld()->GetTimeSeconds() * 6.f));
+		}
+		PC->PlayerCameraManager->SetManualCameraFade(A, FLinearColor::Red, false);
+		bFadeActive = true;
+	}
+	else if (bFadeActive)
+	{
+		PC->PlayerCameraManager->StopCameraFade();
+		bFadeActive = false;
 	}
 }
 
@@ -710,6 +818,11 @@ void AXGearPawn::ApplyClashLoss(float Delta, const FVector& KbDirection, float W
 
 void AXGearPawn::ApplyClashKnockback(const FVector& KbDirection, float SpeedMps)
 {
+	// A-3 予備ノブ: 免疫中はノックバックを受けない（KnockbackImmunitySec=0 なら常に通す）
+	if (KbImmuneTimer > 0.f)
+	{
+		return;
+	}
 	Movement->AddVelocityCms(KbDirection * SpeedMps * M2CM);
 }
 
@@ -744,7 +857,13 @@ void AXGearPawn::DrawDebug() const
 	}
 	const float SpeedMps = GetVelocity().Size2D() / M2CM;
 	const int32 K = 1000;   // 表示キー（毎フレーム上書き）
-	GEngine->AddOnScreenDebugMessage(K + 0, 1.f, FColor::Green,
+	// B-1: HP 50% 以下は点滅強調（「削られている」が視界に入ること）
+	FColor HpColor = FColor::Green;
+	if (bVSMode && HPn() < 0.5f)
+	{
+		HpColor = FMath::Fmod(GetWorld()->GetTimeSeconds(), 0.5f) < 0.25f ? FColor::Red : FColor::Yellow;
+	}
+	GEngine->AddOnScreenDebugMessage(K + 0, 1.f, HpColor,
 		FString::Printf(TEXT("RPMn %.2f  Cruise_eff %.2f  HP %.0f/%.0f  Score %.0f"),
 			RPMn, CruiseEff(), HP, HpMax, Score));
 	GEngine->AddOnScreenDebugMessage(K + 1, 1.f, FColor::Green,
@@ -780,7 +899,8 @@ void AXGearPawn::DrawDebug() const
 		else if (bVulnerable)
 		{
 			GEngine->AddOnScreenDebugMessage(K + 7, 1.f, FColor::Red,
-				TEXT("!! VULNERABLE — 回転を上げろ（Shift）!!"));
+				bChasedByWarden ? TEXT("!!! WARDEN が来る — 回転を上げろ（Shift）!!!")
+				                : TEXT("!! VULNERABLE — 回転を上げろ（Shift）!!"));
 		}
 	}
 }
