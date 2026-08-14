@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v4.2 (2026-08-15d)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v5 (2026-08-15f VSlice)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -95,6 +95,41 @@ namespace XGearTuning
 		if (Key.Contains(TEXT("PRISM_SENTRY"))) { return V0SpeedSentryMps; }
 		return V0SpeedDefaultMps;
 	}
+
+	// ---- 縦切り V1（docs/15 / Ric 承認 2026-08-15）--------------------------------
+	// 「確定」= docs/02 §9 の確定値。「要調整」= docs 未定義の縦切り初期値。
+	constexpr float VSSessionSec        = 300.f;   // 5分セッション（docs/15 §1）
+	constexpr float VSSummaryIntervalSec = 60.f;   // 中間サマリ間隔
+	// 🔴 調整枠（裁定3 / Ric）: この1つの数字が縦切りの体験を最も強く左右する。
+	//    正解の指標 = L-6 逃走成功率 ≈50%（帯 40〜60%）。帯外なら面白さ判定より先にここを調整する。
+	constexpr float WardenChaseMps      = 10.f;
+	constexpr float WardenPatrolMps     = 4.f;     // 要調整
+	constexpr float WardenPatrolRadiusM = 60.f;    // 要調整（§2b.6 固定ルート = F-0 中心リング）
+	constexpr float WardenAggroRangeM   = 50.f;    // 要調整
+	constexpr float WardenDeaggroRangeM = 80.f;    // 要調整
+	constexpr float WardenAttackRangeM  = 7.f;     // 要調整（12m 体のハンマー到達）
+	constexpr float WardenDetectSec     = 1.0f;    // 要調整（DETECT の索敵ビーム表示時間 = R-3 テレグラフ）
+	constexpr float WardenWindupSec     = 1.2f;    // 確定（sentinel_attack_windup）
+	constexpr float WardenRecoverSec    = 2.0f;    // 要調整（攻撃後の隙。CORE_EXPOSED 反撃は縦切りスコープ外）
+	constexpr float SentinelAggroThreshold = 0.35f; // 確定
+	constexpr float SentinelTierBonus   = 0.05f;   // 確定（Tier0-1 は緩和方向 → 実効 0.30）
+	constexpr float SentinelGraceSec    = 3.0f;    // 確定
+	constexpr float SentinelDeaggroSec  = 2.0f;    // 確定
+	constexpr float SpawnImmunitySec    = 5.0f;    // 確定
+	constexpr float CombatRegenDelaySec = 5.0f;    // 確定（A-2）
+	constexpr float StallRecoveryRate   = 0.02f;   // 確定 /s（HPn。Guardian 非 aggro 時のみ）
+	constexpr float PvpDamageFloor      = 0.10f;   // 確定（I-5: クラッシュだけでは HP 0 に到達しない）
+	constexpr float CrystalHpGain       = 40.f;    // 確定
+	constexpr float CrystalRpmGain      = 0.05f;   // 確定
+	constexpr float CrystalEnergyGain   = 15.f;    // 要調整（§1.1 の Energy 回復量は docs 未定義）
+	constexpr float CrystalScore        = 5.f;     // 確定（item_crystal_points）
+	constexpr float CrystalRespawnSec   = 20.f;    // 要調整
+	constexpr float ShardEnergyGain     = 20.f;    // docs/15 §3（drop 読み替え・承認済み）
+	constexpr float ShardDecaySec       = 15.f;    // 確定（blade_decay_sec）
+	constexpr float DeathScoreLoss      = 0.40f;   // 確定
+	constexpr int32 SliceEvolutionStage = 1;       // EVO_01 = 1段 → シャード k = stage+1 = 2
+	constexpr float DummyHealth         = 200.f;   // 要調整（撃破でクリスタル drop）
+	constexpr float DummyRespawnSec     = 15.f;    // 要調整
 
 	// ---- スパイク専用（docs 未定義・実装都合。本実装のみで使用） -----------------
 	constexpr float KbSpeedScaleMps   = 4.0f;   // ノックバック速度 = KKb × ClashPower_win × これ

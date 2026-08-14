@@ -3,13 +3,14 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
+#include "XGearPickup.h"
 #include "XGearTuning.h"
 
 using namespace XGearTuning;
 
 AXGearClashDummy::AXGearClashDummy()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;   // 縦切り V1: 再出現タイマーに使用（V-0/D-1 では実質 no-op）
 
 	Capsule = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule"));
 	// Pawn のスイープ（ECC_Pawn / ECC_WorldDynamic 検索）に載るようダミーも Pawn 型にする
@@ -33,6 +34,47 @@ void AXGearClashDummy::OnConstruction(const FTransform& Transform)
 	Capsule->SetCapsuleSize(RadiusCm, RadiusCm);
 	Body->SetRelativeScale3D(FVector(SweepRadiusM * 2.f, SweepRadiusM * 2.f, 0.35f));
 	Body->SetRelativeLocation(FVector(0, 0, -RadiusCm + 17.5f));
+}
+
+void AXGearClashDummy::BeginPlay()
+{
+	Super::BeginPlay();
+	Health = DummyHealth;
+}
+
+void AXGearClashDummy::TakeVSDamage(float HpAmount)
+{
+	if (Health <= 0.f)
+	{
+		return;
+	}
+	Health -= HpAmount;
+	if (Health <= 0.f)
+	{
+		// 撃破 → クリスタル drop（縦切りの HP/Energy 回収経路）→ 15s 後に再出現
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		GetWorld()->SpawnActor<AXGearPickup>(AXGearPickup::StaticClass(),
+		                                     GetActorLocation(), FRotator::ZeroRotator, SP);
+		SetActorHiddenInGame(true);
+		SetActorEnableCollision(false);
+		RespawnTimer = DummyRespawnSec;
+	}
+}
+
+void AXGearClashDummy::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (RespawnTimer > 0.f)
+	{
+		RespawnTimer -= DeltaSeconds;
+		if (RespawnTimer <= 0.f)
+		{
+			Health = DummyHealth;
+			SetActorHiddenInGame(false);
+			SetActorEnableCollision(true);
+		}
+	}
 }
 
 FXGearClashParty AXGearClashDummy::MakeParty() const

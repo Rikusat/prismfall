@@ -67,9 +67,14 @@ public:
 	UPROPERTY(EditAnywhere, Category = "XGear|Spin", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float Cruise = 0.70f;
 
-	// スパイクでは HP を減らす攻撃がないため、§1.2b の HP→失速結合はこの擬似値で確認する
-	UPROPERTY(EditAnywhere, Category = "XGear|Spin", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float HPn = 1.0f;
+	// 縦切り V1 で実変数化（§1.1 / hp_max 1000）。§1.2b の HP→失速結合が実挙動として効く
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "XGear|State")
+	float HP = -1.f;   // BeginPlay で HpMax に初期化
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "XGear|State")
+	float Score = 0.f;
+
+	float HPn() const;
 
 	UPROPERTY(EditAnywhere, Category = "XGear|Spin")
 	int32 SpinDir = 1;
@@ -94,6 +99,15 @@ public:
 
 	// D-3: bot（XGearBotBrain）からの駆動。PlayerController が無い機体はこちらの入力で動く
 	void SetBotDrive(const FVector& MoveDirWorld, bool bInSpinup, bool bInBrake);
+
+	// ---- 縦切り V1（docs/15 / 柱②③④）----
+	bool IsVulnerable() const { return bVulnerable; }
+	bool IsImmune() const { return ImmunityTimer > 0.f; }
+	void SetChasedByWarden(bool bChased) { bChasedByWarden = bChased; }
+	void TakeClashDamage(float HpAmount);          // §2.2 適用（pvp_damage_floor で 0 には落ちない）
+	void ExecuteKill(AActor* Executor);            // WARDEN の執行（HP=0 → シャード散布 → respawn）
+	void GrantCrystal();                            // §9 crystal_*
+	void GrantShard();                              // docs/15 §3（drop 読み替え）
 
 	// D-3 v3: bot は物理押し合いをしない（Pawn 応答 = Overlap）。
 	// 完全同心カプセルの接触法線退化（NaN 源）と PlayerStart 封鎖を同時に断つ。
@@ -155,6 +169,18 @@ private:
 	FVector PrevLocation = FVector::ZeroVector;
 	FVector MoveInputWorld = FVector::ZeroVector;
 	float SmoothedFrameMs = 16.7f;       // HUD 表示用（V-0 健全性ゲート: 60fps 維持の実測）
+
+	// ---- 縦切り V1 の状態（VS GameMode のマップでのみ有効化） ----
+	void UpdateVitals(float Dt);         // VULNERABLE FSM（§2b.1）+ HP 自然回復（§2b.4）
+	bool bVSMode = false;                // BeginPlay で判定（V-0/D-1 マップでは従来挙動 = ダメージ不適用）
+	bool bVulnerable = false;
+	bool bChasedByWarden = false;
+	float BelowThrTime = 0.f;
+	float AboveThrTime = 0.f;
+	float VulnStartT = 0.f;
+	float CombatRegenTimer = 0.f;        // 被弾からの回復停止（A-2 combat_regen_delay）
+	float ImmunityTimer = 0.f;           // spawn_immunity_sec
+	FVector SpawnLocation = FVector::ZeroVector;
 	float EnergyRegenTimer = 0.f;
 	float SpinFlipTimer = 0.f;
 	bool bBraking = false;

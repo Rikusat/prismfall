@@ -39,8 +39,17 @@ public:
 
 	FXGearClashParty MakeParty() const;
 
+	// 縦切り V1（柱②の相手側）: 敗北クラッシュで削れ、撃破でクリスタルを drop して 15s 後に再出現
+	void TakeVSDamage(float HpAmount);
+	virtual void Tick(float DeltaSeconds) override;
+
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void BeginPlay() override;
+
+private:
+	float Health = 0.f;         // BeginPlay で DummyHealth に初期化
+	float RespawnTimer = 0.f;
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCapsuleComponent> Capsule;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;

@@ -1,0 +1,40 @@
+# 縦切り V1 — 実行・計測手順（docs/15 / Ric 承認済み・build tag v5）
+
+## 手順（git pull 後）
+
+1. **コピー**: `tools\ue\cpp_src\XGear\` の中身を `C:\UE\XGear5\Source\XGear5\XGear\` へ上書きコピー
+   （新規: XGearWarden / XGearPickup / XGearVSGameMode。更新: XGearPawn / XGearClashDummy / XGearTuning）。
+2. **ビルド**: エディタを閉じて Build.bat（D-1 と同じコマンド）。✅ `Build succeeded`。
+3. **02 再実行**（未実施なら）: SEN_CRUSHER_WARDEN を UE へインポート（冪等）。
+4. **06 実行**: Tools > Execute Python Script → `tools\ue\06_build_vslice.py`
+   （⚠ `M_XGear_Grid` が無い環境では 04 を先に1回実行）。
+   ✅ END バナー「正常終了・保存済み」。
+5. **PIE**（▶ / Standalone・1人 — 06 が自動設定）。
+   ✅ 検収: Output Log に `=== XGearVSGameMode ACTIVE ===` / HUD 最下行タグ = **v5 (2026-08-15f VSlice)**。
+
+## プレイ（5分セッション・自動計測）
+
+- 操作は D-1 と同じ（WASD / Shift スピンアップ / Ctrl ブレーキ / Space ダッシュ / Q 反転）。
+- ループ: ダミーにクラッシュ → HP が削れる（**クラッシュだけでは死なない** = pvp_damage_floor）→
+  Cruise_eff が下がる → RPMn < 0.30 が 3 秒で **VULNERABLE**（HUD 赤警告 + スイープ円オレンジ）→
+  WARDEN が索敵ビーム → 追跡 → **振り上げ 1.2 秒（赤シリンダ = 回避窓）** → 命中で執行 →
+  シャード散布 → 南のスポーンへ復帰（無敵 5 秒）。クリスタル（球）で HP/Energy/RPM 回復。
+- **300 秒経過で最終サマリが自動出力される** → `===== [LOOP] 最終サマリ` から但し書きまで**丸ごと CC へ**。
+  60 秒ごとの中間サマリ・各イベントの `[LOOP]` 行もそのまま残してよい（多いほど良い）。
+
+## 判定の運用（Ric 裁定の自動化）
+
+- **裁定1**: L-1（執行ループ）が 2〜4 回の帯外なら、最終サマリが**「面白さの判定は行わない。テンポ調整が先」**を
+  自動表示する。調整ノブ = ダミー数/配置密度（06 の CFG）・クリスタル数・DummyHealth。
+- **裁定3**: L-6（逃走成功率）が 40〜60% の帯外なら、**「WardenChaseMps を先に調整」**を自動表示する。
+  調整箇所 = `XGearTuning.h` の `WardenChaseMps`（🔴 調整枠。現 10 m/s）→ 再ビルドのみ（レベル再構築不要）。
+- **L-8**: 逃走に関する所見はすべて「**地形圧（slope_accel）不在に起因する可能性**」の但し書きつき —
+  最終サマリが但し書き行を自動出力する。
+- L-1 と L-6 が帯に入った状態で、Ric が「もう1回やりたいか」を判定する。
+
+## 縦切りでの既知の割り切り
+
+- CORE_EXPOSED 反撃・EXECRATOR・ビーム・PvP・ネット同期はスコープ外（docs/15 §2）。
+- WARDEN のハンマーモーションは予告表示（赤シリンダ）による簡易表現（造形アニメは本実装で）。
+- クリスタル/シャードはエンジン球（アセットスコープを 2 体に固定するため）。
+- ⚠ v5 で HP が実変数化されたため、README_cpp_setup の値域検証レシピ④（擬似 HPn 編集）は廃止。

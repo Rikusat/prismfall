@@ -1,0 +1,127 @@
+#include "XGearVSGameMode.h"
+
+#include "Engine/World.h"
+#include "XGearTuning.h"
+
+using namespace XGearTuning;
+
+extern int32 GXGearNaNResetCount;
+
+AXGearVSGameMode::AXGearVSGameMode()
+{
+	PrimaryActorTick.bCanEverTick = true;          // §4-17: GameModeBase は既定 Tick なし（不具合5の教訓）
+	PrimaryActorTick.bStartWithTickEnabled = true;
+}
+
+AXGearVSGameMode* AXGearVSGameMode::Get(UWorld* World)
+{
+	return World ? Cast<AXGearVSGameMode>(World->GetAuthGameMode()) : nullptr;
+}
+
+void AXGearVSGameMode::BeginPlay()
+{
+	Super::BeginPlay();
+	UE_LOG(LogTemp, Warning, TEXT("=== XGearVSGameMode ACTIVE === map=%s session=%.0fs"),
+	       *GetWorld()->GetMapName(), VSSessionSec);
+	NextSummaryT = VSSummaryIntervalSec;
+}
+
+float AXGearVSGameMode::SessionRemaining() const
+{
+	return FMath::Max(0.f, VSSessionSec - SessionT);
+}
+
+void AXGearVSGameMode::RecordEvent(const FString& Event)
+{
+	int32& N = Counts.FindOrAdd(Event);
+	++N;
+	UE_LOG(LogTemp, Log, TEXT("[LOOP] t=%.1f event=%s n=%d"), SessionT, *Event, N);
+}
+
+void AXGearVSGameMode::RecordVulnEnd(bool bExecuted, float DurationSec)
+{
+	const FString Event = bExecuted ? TEXT("EXECUTION") : TEXT("VULN_EXIT");
+	int32& N = Counts.FindOrAdd(Event);
+	++N;
+	(bExecuted ? ExecDurations : EscapeDurations).Add(DurationSec);
+	// 🔴 dur 必須（Ric 追加要求）: 成功率だけでなく分布を見る（L-7）
+	UE_LOG(LogTemp, Log, TEXT("[LOOP] t=%.1f event=%s n=%d dur=%.1f"), SessionT, *Event, N, DurationSec);
+}
+
+static FString DurListText(const TArray<float>& In)
+{
+	if (In.Num() == 0)
+	{
+		return TEXT("(なし)");
+	}
+	TArray<float> S = In;
+	S.Sort();
+	FString All;
+	for (float V : S)
+	{
+		All += FString::Printf(TEXT("%.1f "), V);
+	}
+	return FString::Printf(TEXT("中央値 %.1f / 最小 %.1f / 最大 %.1f | 全値: %s"),
+	                       S[S.Num() / 2], S[0], S.Last(), *All);
+}
+
+void AXGearVSGameMode::LogSummary(bool bFinal)
+{
+	const int32 Exec = Counts.FindRef(TEXT("EXECUTION"));
+	const int32 Escape = Counts.FindRef(TEXT("VULN_EXIT"));
+	const int32 Vuln = Counts.FindRef(TEXT("VULN_ENTER"));
+	const int32 Clash = Counts.FindRef(TEXT("CLASH"));
+	const float EscRate = (Exec + Escape) > 0 ? float(Escape) / float(Exec + Escape) : -1.f;
+
+	UE_LOG(LogTemp, Warning, TEXT("===== [LOOP] %sサマリ t=%.0fs ====="),
+	       bFinal ? TEXT("最終") : TEXT("中間"), SessionT);
+	UE_LOG(LogTemp, Warning, TEXT("L-1 執行ループ: %d 回（計画帯 2〜4 / 5分）"), Exec);
+	UE_LOG(LogTemp, Warning, TEXT("L-2 VULNERABLE 突入: %d 回（帯 4〜8）"), Vuln);
+	UE_LOG(LogTemp, Warning, TEXT("L-6 逃走成功率: %s（帯 40〜60%%） 逃走 %d / 執行 %d"),
+	       EscRate < 0 ? TEXT("N/A") : *FString::Printf(TEXT("%.0f%%"), EscRate * 100.f), Escape, Exec);
+	UE_LOG(LogTemp, Warning, TEXT("L-7 継続時間分布 [逃走] %s"), *DurListText(EscapeDurations));
+	UE_LOG(LogTemp, Warning, TEXT("L-7 継続時間分布 [執行] %s"), *DurListText(ExecDurations));
+	UE_LOG(LogTemp, Warning, TEXT("L-3 クラッシュ: %d 回（帯 15〜30） / クリスタル %d / シャード回収 %d"),
+	       Clash, Counts.FindRef(TEXT("CRYSTAL")), Counts.FindRef(TEXT("DROP_PICKUP")));
+	UE_LOG(LogTemp, Warning, TEXT("L-4 NaNResets: %d（0 が条件 — 積分運動によりゲート実効）"), GXGearNaNResetCount);
+
+	if (bFinal)
+	{
+		if (Exec < 2 || Exec > 4)
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("🔴 裁定1: L-1 が帯外（%d 回）→ 面白さの判定は行わない。テンポ調整（ダミー数/密度・回復量）を先に行い再測"), Exec);
+		}
+		if (EscRate >= 0.f && (EscRate < 0.40f || EscRate > 0.60f))
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("🔴 裁定3: L-6 が帯外（%.0f%%）→ 面白さ判定より先に WardenChaseMps（現 %.1f m/s）を調整"),
+			       EscRate * 100.f, WardenChaseMps);
+		}
+		// 🔴 L-8（Ric 追加要求）: 逃走系所見の恒常但し書き
+		UE_LOG(LogTemp, Warning,
+		       TEXT("⚠ L-8: 逃走に関する所見（L-2/L-6/L-7）はすべて「地形圧（slope_accel）の不在に起因する可能性がある」"
+		            "但し書きつきで記録すること（docs/15 §1.1 L-8 / F-0 は平地）"));
+		UE_LOG(LogTemp, Warning, TEXT("⚠ このサマリ全体（=====〜ここまで）を丸ごと CC へ貼り付けてください"));
+	}
+}
+
+void AXGearVSGameMode::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (bFinalized)
+	{
+		return;
+	}
+	SessionT += DeltaSeconds;
+	if (SessionT >= NextSummaryT && SessionT < VSSessionSec)
+	{
+		LogSummary(false);
+		NextSummaryT += VSSummaryIntervalSec;
+	}
+	if (SessionT >= VSSessionSec)
+	{
+		bFinalized = true;
+		LogSummary(true);
+	}
+}

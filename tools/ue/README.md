@@ -34,6 +34,7 @@
 | 5. **D-1 カプセルスイープ判定スパイク** ✅ 合格 | 🔨 **C++**（CC が書き Ric が配置+VS ビルド） | `cpp_src/`（手順 = `cpp_src/README_cpp_setup.md`） |
 | 6. **D-3 40体帯域実測** ✅ 合格 | 🔨 C++ + 👁 PIE 計測（実測値 = `docs/04` P0） | `cpp_src/`（手順 = `cpp_src/README_netspike.md`） |
 | 7. **V-0 検証平面 F-0 + 巡回検品** | 🔨 C++ v4 + 🔧 `04_build_v0_field.py`（ビルド→スクリプトの順） | 手順 = `cpp_src/README_v0.md` |
+| 8. **縦切り V1**（コアループ4本柱 + [LOOP] 計測） | 🔨 C++ v5 + 🔧 `06_build_vslice.py` | 手順 = `cpp_src/README_vslice.md` / 計画 = `docs/15` |
 
 ## 実行順と検収チェックリスト
 

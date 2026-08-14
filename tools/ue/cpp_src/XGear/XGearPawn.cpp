@@ -13,8 +13,10 @@
 #include "UObject/ConstructorHelpers.h"
 #include "XGearClashDummy.h"
 #include "XGearMovementComponent.h"
+#include "XGearPickup.h"
 #include "XGearShowcaseActor.h"
 #include "XGearTuning.h"
+#include "XGearVSGameMode.h"
 
 using namespace XGearTuning;
 
@@ -128,9 +130,18 @@ void AXGearPawn::BeginPlay()
 		UE_LOG(LogTemp, Warning, TEXT("=== %s === map=%s"), BuildTag, *GetWorld()->GetMapName());
 	}
 
+	HP = HpMax;
 	Energy = EnergyMax;
 	RPMn = CruiseEff();
 	PrevLocation = GetActorLocation();
+	SpawnLocation = GetActorLocation();
+	// 縦切りモード判定: VS マップ以外（V-0/D-1/D-3）では従来どおりダメージ不適用
+	bVSMode = AXGearVSGameMode::Get(GetWorld()) != nullptr;
+}
+
+float AXGearPawn::HPn() const
+{
+	return FMath::Clamp(HP / HpMax, 0.f, 1.f);
 }
 
 void AXGearPawn::ConfigureAsBot()
@@ -148,8 +159,8 @@ FVector AXGearPawn::ScatterResetLocation() const
 
 float AXGearPawn::CruiseEff() const
 {
-	// Cruise_eff = Cruise × (0.40 + 0.60 × HPn)  … docs/02 §1.2b
-	return Cruise * (CruiseHpFloor + CruiseHpSpan * FMath::Clamp(HPn, 0.f, 1.f));
+	// Cruise_eff = Cruise × (0.40 + 0.60 × HPn)  … docs/02 §1.2b（HP=速度を維持する能力）
+	return Cruise * (CruiseHpFloor + CruiseHpSpan * HPn());
 }
 
 FXGearClashParty AXGearPawn::MakeParty() const
@@ -181,6 +192,10 @@ void AXGearPawn::Tick(float DeltaSeconds)
 
 	PollInput(DeltaSeconds);
 	UpdateSpinAndEnergy(DeltaSeconds);
+	if (bVSMode)
+	{
+		UpdateVitals(DeltaSeconds);      // 柱③: VULNERABLE FSM + 回復（§2b.1/§2b.4）
+	}
 	UpdateFacing(DeltaSeconds);
 	DisplayRPMn = RPMn;                  // 権威側は表示 = 実値
 	UpdateVisualSpin(DeltaSeconds, SpinDir, DisplayRPMn);
@@ -253,6 +268,128 @@ void AXGearPawn::SetBotDrive(const FVector& MoveDirWorld, bool bInSpinup, bool b
 	BotMoveInput = MoveDirWorld.GetClampedToMaxSize(1.f);
 	bBotSpinup = bInSpinup;
 	bBotBrake = bInBrake;
+}
+
+// ---- 縦切り V1: バイタル / 執行 / 拾得（docs/15） --------------------------------
+
+void AXGearPawn::UpdateVitals(float Dt)
+{
+	ImmunityTimer = FMath::Max(0.f, ImmunityTimer - Dt);
+	CombatRegenTimer = FMath::Max(0.f, CombatRegenTimer - Dt);
+
+	// HP 自然回復（§2b.4: Guardian 非 aggro かつ被弾から combat_regen_delay 経過時のみ）
+	if (CombatRegenTimer <= 0.f && !bChasedByWarden)
+	{
+		HP = FMath::Min(HpMax, HP + StallRecoveryRate * HpMax * Dt);
+	}
+
+	// VULNERABLE FSM（§2b.1。EVO_01 = Tier1 → 閾値は緩和方向へ 0.35-0.05=0.30）
+	const float Threshold = SentinelAggroThreshold - SentinelTierBonus;
+	if (RPMn < Threshold)
+	{
+		BelowThrTime += Dt;
+		AboveThrTime = 0.f;
+		if (!bVulnerable && BelowThrTime >= SentinelGraceSec && !IsImmune())
+		{
+			bVulnerable = true;
+			VulnStartT = GetWorld()->GetTimeSeconds();
+			if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
+			{
+				GM->RecordEvent(TEXT("VULN_ENTER"));
+			}
+		}
+	}
+	else
+	{
+		AboveThrTime += Dt;
+		BelowThrTime = 0.f;
+		if (bVulnerable && AboveThrTime >= SentinelDeaggroSec)
+		{
+			bVulnerable = false;
+			if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
+			{
+				GM->RecordVulnEnd(false, GetWorld()->GetTimeSeconds() - VulnStartT);   // 逃走成功
+			}
+		}
+	}
+}
+
+void AXGearPawn::TakeClashDamage(float HpAmount)
+{
+	if (!bVSMode || IsImmune())
+	{
+		return;
+	}
+	// pvp_damage_floor（I-5）: クラッシュだけでは HP 0 に到達しない。0 への経路は執行のみ
+	HP = FMath::Max(HpMax * PvpDamageFloor, HP - HpAmount);
+	CombatRegenTimer = CombatRegenDelaySec;
+}
+
+void AXGearPawn::ExecuteKill(AActor* Executor)
+{
+	if (!bVSMode || IsImmune())
+	{
+		return;
+	}
+	AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld());
+	if (GM)
+	{
+		GM->RecordVulnEnd(true, GetWorld()->GetTimeSeconds() - VulnStartT);
+	}
+
+	// drop 読み替え（docs/15 §3 承認済み）: コア・シャード ×(進化段階+1) を散布
+	const int32 K = SliceEvolutionStage + 1;
+	for (int32 i = 0; i < K; ++i)
+	{
+		const float Ang = 2.f * PI * i / K;
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AXGearPickup* Shard = GetWorld()->SpawnActor<AXGearPickup>(
+			AXGearPickup::StaticClass(),
+			GetActorLocation() + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * 250.f,
+			FRotator::ZeroRotator, SP);
+		if (Shard)
+		{
+			Shard->bShard = true;
+		}
+	}
+
+	Score *= (1.f - DeathScoreLoss);     // death_score_loss 0.40（不変 / docs/15 §3）
+	HP = HpMax;
+	Energy = EnergyMax;
+	bVulnerable = false;
+	BelowThrTime = AboveThrTime = 0.f;
+	RPMn = CruiseEff();                  // §2b.4: Cruise_eff 以上で復帰（失速状態でスポーンさせない）
+	ImmunityTimer = SpawnImmunitySec;
+	Movement->Velocity = FVector::ZeroVector;
+	SetActorLocation(SpawnLocation, false, nullptr, ETeleportType::TeleportPhysics);
+	NotifyClashResult(TEXT("EXECUTED — respawn (immunity 5s)"));
+	if (GM)
+	{
+		GM->RecordEvent(TEXT("RESPAWN"));
+	}
+}
+
+void AXGearPawn::GrantCrystal()
+{
+	HP = FMath::Min(HpMax, HP + CrystalHpGain);
+	Energy = FMath::Min(EnergyMax, Energy + CrystalEnergyGain);
+	RPMn = FMath::Min(1.f, RPMn + CrystalRpmGain);
+	Score += CrystalScore;
+	if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
+	{
+		GM->RecordEvent(TEXT("CRYSTAL"));
+	}
+}
+
+void AXGearPawn::GrantShard()
+{
+	Energy = FMath::Min(EnergyMax, Energy + ShardEnergyGain);
+	Score += CrystalScore;
+	if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
+	{
+		GM->RecordEvent(TEXT("DROP_PICKUP"));
+	}
 }
 
 void AXGearPawn::SpendEnergy(float Amount)
@@ -474,6 +611,28 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 		Winner->ApplyClashKnockback(-AwayFromWinner, KbSpeedMps * KbWinnerRatio);
 	}
 
+	// 柱②（縦切り V1 のみ）: ClashPower の結果を適用する（D-1 では算出・表示のみだった）
+	if (bVSMode)
+	{
+		const float LoserDmg = WouldBeHpDmg * HpMax;              // §2.2: k_hp×Δ + baseline_chip
+		if (Loser)
+		{
+			Loser->TakeClashDamage(LoserDmg);
+		}
+		else if (AXGearClashDummy* LoserDummy = Cast<AXGearClashDummy>(Other); LoserDummy && bIWin)
+		{
+			LoserDummy->TakeVSDamage(LoserDmg);
+		}
+		if (Winner && Delta < 0.1f)
+		{
+			Winner->TakeClashDamage(BaselineChip * HpMax);        // 正面同士: 両者チップ（睨み合いは消耗）
+		}
+		if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
+		{
+			GM->RecordEvent(TEXT("CLASH"));
+		}
+	}
+
 	const FString Text = FString::Printf(
 		TEXT("CLASH %s vs %s | P=%.3f / %.3f  D=%.3f (max %.2f) | AF=%.1f/%.1f SpinRel=%.2f | wouldbeHP=%.3f kb=%.1fm/s"),
 		*GetName(), *Other->GetName(), PMine, PTheirs, Delta, ClashPowerMax,
@@ -518,7 +677,9 @@ void AXGearPawn::DrawDebug() const
 	const FVector Loc = GetActorLocation();
 	const float RadiusCm = SweepRadiusM() * M2CM;
 	const FVector Center(Loc.X, Loc.Y, Loc.Z - RadiusCm + 4.f);
-	const FColor Color = (LastClashFlash > 0.f) ? FColor::Red : FColor::Cyan;
+	// R-3: VULNERABLE は機体の視覚変化でも明示（スイープ円をオレンジ固定に / §2b.1）
+	const FColor Color = (LastClashFlash > 0.f) ? FColor::Red
+		: (bVulnerable ? FColor::Orange : FColor::Cyan);
 	DrawDebugCircle(GetWorld(), Center, RadiusCm, 48, Color, false, -1.f, 0, 2.f,
 	                FVector(1, 0, 0), FVector(0, 1, 0), false);
 	DrawDebugDirectionalArrow(GetWorld(), Center, Center + GetActorForwardVector() * RadiusCm,
@@ -531,7 +692,8 @@ void AXGearPawn::DrawDebug() const
 	const float SpeedMps = GetVelocity().Size2D() / M2CM;
 	const int32 K = 1000;   // 表示キー（毎フレーム上書き）
 	GEngine->AddOnScreenDebugMessage(K + 0, 1.f, FColor::Green,
-		FString::Printf(TEXT("RPMn %.2f  Cruise_eff %.2f  (HPn %.2f)"), RPMn, CruiseEff(), HPn));
+		FString::Printf(TEXT("RPMn %.2f  Cruise_eff %.2f  HP %.0f/%.0f  Score %.0f"),
+			RPMn, CruiseEff(), HP, HpMax, Score));
 	GEngine->AddOnScreenDebugMessage(K + 1, 1.f, FColor::Green,
 		FString::Printf(TEXT("Energy %.0f/%.0f  Speed %.1f m/s  SpinDir %s  FlipCD %.1f"),
 			Energy, EnergyMax, SpeedMps, SpinDir > 0 ? TEXT("CW") : TEXT("CCW"), SpinFlipTimer));
@@ -548,4 +710,24 @@ void AXGearPawn::DrawDebug() const
 		GXGearNaNResetCount > 0 ? FColor::Red : FColor::Silver,
 		FString::Printf(TEXT("%s | map=%s | NaNResets=%d | frame=%.1fms"),
 			BuildTag, *GetWorld()->GetMapName(), GXGearNaNResetCount, SmoothedFrameMs));
+
+	// 縦切り V1: セッション残時間 + 失速警告（R-3: VULNERABLE はプレイヤーに明示 = §2b.1）
+	if (bVSMode)
+	{
+		if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
+		{
+			GEngine->AddOnScreenDebugMessage(K + 6, 1.f, FColor::White,
+				FString::Printf(TEXT("SESSION %.0fs 残り"), GM->SessionRemaining()));
+		}
+		if (IsImmune())
+		{
+			GEngine->AddOnScreenDebugMessage(K + 7, 1.f, FColor::Blue,
+				FString::Printf(TEXT("IMMUNITY %.1fs"), ImmunityTimer));
+		}
+		else if (bVulnerable)
+		{
+			GEngine->AddOnScreenDebugMessage(K + 7, 1.f, FColor::Red,
+				TEXT("!! VULNERABLE — 回転を上げろ（Shift）!!"));
+		}
+	}
 }
