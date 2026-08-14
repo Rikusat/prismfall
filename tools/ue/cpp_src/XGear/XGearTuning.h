@@ -54,6 +54,12 @@ namespace XGearTuning
 	constexpr float BrakeTurnMult     = 2.0f;   // 暫定 ブレーキ中の急旋回（§1c.5「RPM 低下と引き換え」）
 	constexpr float DashImpulseMps    = 6.f;    // 暫定 ダッシュの瞬間加速
 
+	// ---- 数値安定化（D-3 NaN 事故対応 / 2026-08-14。docs 未定義・実装都合） ------
+	// ヒッチで dt が跳ねると陽的積分の高度 PD が発散し NaN → 機体消失が起きた（実測）。
+	constexpr float MaxSimDt          = 1.f / 30.f;  // 移動シミュレーションの dt 上限（超過分はスローモーション化）
+	constexpr float SpeedHardCapMps   = 25.f;   // 全速度の絶対上限（ノックバック多重加算・発散の最終防壁）
+	constexpr float HoverErrClampM    = 5.f;    // 高度誤差のクランプ（トレース失敗時の暴走防止）
+
 	// ---- スパイク専用（docs 未定義・実装都合。本実装のみで使用） -----------------
 	constexpr float KbSpeedScaleMps   = 4.0f;   // ノックバック速度 = KKb × ClashPower_win × これ
 	constexpr float KbWinnerRatio     = 0.4f;   // 勝者側の反動（「敗者に強く働く」§2.2）

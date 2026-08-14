@@ -44,10 +44,12 @@ AXGearPawn::AXGearPawn()
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	Body->SetupAttachment(Capsule);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // 判定はカプセルのみ（§2.0）
+	Body->SetCastShadow(false);          // D-3: 40体×動的影は GPU/メモリの無駄（計測ノイズ）
 
 	BladeMarker = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BladeMarker"));
 	BladeMarker->SetupAttachment(Body);
 	BladeMarker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BladeMarker->SetCastShadow(false);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cyl(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -170,6 +172,18 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	}
 
 	PrevLocation = GetActorLocation();
+}
+
+void AXGearPawn::FellOutOfWorld(const UDamageType& DmgType)
+{
+	// 既定実装は Destroy()（= NaN 事故時にアクタ数 57→17 まで減った経路）。
+	// 計測の分母を保つため、破棄せずアリーナ中央へ復帰させる。
+	UE_LOG(LogTemp, Warning, TEXT("XGearPawn: FellOutOfWorld → 復帰 actor=%s"), *GetName());
+	if (Movement)
+	{
+		Movement->Velocity = FVector::ZeroVector;
+	}
+	SetActorLocation(FVector(0.f, 0.f, 150.f), false, nullptr, ETeleportType::TeleportPhysics);
 }
 
 void AXGearPawn::TickSimulatedProxy(float Dt)

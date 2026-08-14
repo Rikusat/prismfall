@@ -41,6 +41,25 @@ void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType
 		return;
 	}
 
+	// 🔴 NaN 事故対応（2026-08-14 D-3 実測）: ヒッチで dt が跳ねると高度 PD が発散する。
+	// ①dt をクランプ ②位置/速度の NaN・逸脱は検知してリセット（発散の伝播を断つ）
+	DeltaTime = FMath::Min(DeltaTime, MaxSimDt);
+
+	const FVector Loc = UpdatedComponent->GetComponentLocation();
+	const bool bBadLoc = Loc.ContainsNaN()
+		|| FMath::Abs(Loc.Z) > 1000.f * M2CM
+		|| Loc.SizeSquared2D() > FMath::Square(2000.f * M2CM);
+	if (Velocity.ContainsNaN() || bBadLoc)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("XGearMovement: NaN/逸脱を検知しリセット actor=%s loc=%s vel=%s"),
+		       *PawnOwner->GetName(), *Loc.ToString(), *Velocity.ToString());
+		Velocity = FVector::ZeroVector;
+		UpdatedComponent->SetWorldLocation(FVector(0.f, 0.f, 150.f), false, nullptr,
+		                                   ETeleportType::TeleportPhysics);
+		return;
+	}
+
 	// D-3: クライアントの受信側（他者の機体）は dead reckoning のみ —
 	// 受信スナップ間を最後に受け取った速度で外挿する（位置スナップは ReplicatedMovement が上書き）。
 	// FloatingPawnMovement 系にはエンジン側の平滑化がないため、この最小補間を自前で持つ。
@@ -75,14 +94,20 @@ void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	}
 
 	// 高度: z → hover_height に PD 制御で追従（§1c.1。カプセル底面が地面+0.15m）
+	// 🔴 減衰は半陰的（÷(1+d·dt)）にする。陽的（−d·V·dt）は dt が大きいと符号反転して発散する
+	//    （D-3 の NaN 事故の根本原因）。誤差もクランプし、トレース失敗時の暴走を防ぐ。
 	float HalfHeight = 0.f;
 	if (const UCapsuleComponent* Cap = Cast<UCapsuleComponent>(UpdatedComponent))
 	{
 		HalfHeight = Cap->GetScaledCapsuleHalfHeight();
 	}
 	const float TargetZ = GroundZ() + HoverHeightM * M2CM + HalfHeight;
-	const float ErrZ = TargetZ - UpdatedComponent->GetComponentLocation().Z;
-	V.Z += (HoverStiffness * ErrZ - HoverDamping * V.Z) * DeltaTime;
+	const float ErrZ = FMath::Clamp(TargetZ - UpdatedComponent->GetComponentLocation().Z,
+	                                -HoverErrClampM * M2CM, HoverErrClampM * M2CM);
+	V.Z = (V.Z + HoverStiffness * ErrZ * DeltaTime) / (1.f + HoverDamping * DeltaTime);
+
+	// 絶対上限（ノックバック多重加算・想定外の発散の最終防壁）
+	V = V.GetClampedToMaxSize(SpeedHardCapMps * M2CM);
 
 	Velocity = V;
 

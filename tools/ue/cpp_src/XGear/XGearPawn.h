@@ -43,6 +43,8 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	// D-3 NaN 事故対応: 世界外落下は破棄せず復帰させる（40体が減ると計測自体が無効になる）
+	virtual void FellOutOfWorld(const UDamageType& DmgType) override;
 
 	// ---- 機体パラメータ（docs/02 §1c.6 / §2.1。エディタで値域検証用に編集可） ----
 	UPROPERTY(EditAnywhere, Category = "XGear|Body", meta = (ClampMin = "0.1"))
