@@ -25,6 +25,7 @@ KEYS = [
     "MON_CRYSTAL_SPIDER", "MON_SHARD_GOLEM", "MON_SHIELD_CRAB", "MON_PRISM_SENTRY",
     "MON_CRYSTAL_BEHEMOTH", "MON_CRUSHER_TITAN", "MON_APEX_OVERLORD",
     "GM_EVO_01", "GM_EVO_02", "GM_EVO_03", "GM_EVO_R01", "GM_EVO_R02", "GM_EVO_R03",
+    "SEN_CRUSHER_WARDEN",   # 2026-08-15 先行 conform（manifest 1.5.0 登録済み）
 ]
 
 eal = unreal.EditorAssetLibrary

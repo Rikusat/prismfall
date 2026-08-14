@@ -52,6 +52,8 @@ KEYS = [
     # 機体進化 6（TIER0=GM_SPINNER は P1 素体のためここに含めない）
     "GM_EVO_01", "GM_EVO_02", "GM_EVO_03",
     "GM_EVO_R01", "GM_EVO_R02", "GM_EVO_R03",
+    # 巡回者（2026-08-15 先行 conform / 全高 12.0 m = docs/00 §5g.2）
+    "SEN_CRUSHER_WARDEN",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}

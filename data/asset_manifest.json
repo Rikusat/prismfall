@@ -2,7 +2,7 @@
  "_meta": {
   "project": "PRISMFALL",
   "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
   "scale_reference": {
    "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -40,7 +40,8 @@
   "pipeline_v10": "2026-08-13 方針転換（docs/13）: AI Generated GLB → Blender 検品 → UE。AI 版は source=ai_generated + fallback=<procedural key> で登録。procedural は基準系・fallback として存続。tris_measured は実測記録のみ（予算超過でも reject しない）",
   "roster_v11": "2026-08-14 Ric 裁定: Point Enemy 10種（docs/00 5d.0）。PRISM_SENTRY/CRUSHER_TITAN 新設・BEHEMOTH 100P・APEX 視覚未確定・5種保留",
   "mapping_final": "2026-08-14 対応表最終確定（Ric 裁定）: SENTRY=基準兼任(BASE廃止) / TITAN / BEHEMOTH / dragon-warrior=SHIELD_CRAB / crab-walker=SHARD_GOLEM(復帰)。HARVESTER 25P は AI 版なし=P1 素体が正。WASP は低解像度 src 試行が残タスク",
-  "scale_ladder": "機体進化スケール階段（確定）: EVO_00 1.35 / 01 1.55 / 02 1.76 / 03 1.90（全幅・両系統共通）。判定半径 = R_tip × evolution_scale（A-3a）"
+  "scale_ladder": "機体進化スケール階段（確定）: EVO_00 1.35 / 01 1.55 / 02 1.76 / 03 1.90（全幅・両系統共通）。判定半径 = R_tip × evolution_scale（A-3a）",
+  "sen_warden_intake": "SEN_CRUSHER_WARDEN を AI 版で先行 conform（2026-08-15）。残り15 raw は縦切り手触り確認まで裁定保留（docs/13 §8c）"
  },
  "blades": {
   "_gn_tree": "GN_Blade_Parametric",
@@ -640,7 +641,7 @@
     "name": "EXECRATOR",
     "archetype": "EXECRATOR",
     "role": "単体高速追跡・失速者を狩る執行者",
-    "height_m": 2.3,
+    "height_m": 8.0,
     "mass_kg": 180,
     "move_speed": "高速",
     "attack": "高",
@@ -657,14 +658,15 @@
     "modelsheet": "concept/modelsheet/sentinels/SEN_EXECRATOR_modelsheet.png",
     "source": "procedural",
     "fallback": null,
-    "source_image": "assets/source_images/SEN_EXECRATOR_src.png"
+    "source_image": "assets/source_images/SEN_EXECRATOR_src.png",
+    "height_note": "docs/00 §5g.2 確定値（v0.9.1 上方修正）。旧 2.3 は初期案（不採用・_scale_note 参照）"
    },
    {
     "key": "SEN_CRUSHER_WARDEN",
     "name": "CRUSHER WARDEN",
     "archetype": "WARDEN",
     "role": "範囲制圧・エリアに居座るのを罰する",
-    "height_m": 2.8,
+    "height_m": 12.0,
     "mass_kg": 620,
     "move_speed": "中速",
     "attack": "極高",
@@ -680,9 +682,25 @@
     "locomotion": "脚部は浮遊(重力削脚)。地形を問わず追跡する",
     "p1": false,
     "modelsheet": "concept/modelsheet/sentinels/SEN_CRUSHER_WARDEN_modelsheet.png",
-    "source": "procedural",
+    "source": "ai_generated",
     "fallback": null,
-    "source_image": "assets/source_images/SEN_CRUSHER_WARDEN_src.png"
+    "source_image": "assets/source_images/high_quality/guradian/ChatGPT Image 2026年8月14日 22_28_08.png",
+    "height_note": "docs/00 §5g.2 確定値（v0.9.1 上方修正）。旧 2.8 は初期案（不採用）",
+    "dims_status": "ai_conformed",
+    "built": true,
+    "max_extent_m": 12.1107,
+    "glb": "assets/ai_processed/SEN_CRUSHER_WARDEN_ai.glb",
+    "fallback_note": "P1 素体なし（SEN_* は P1 スコープ外だったため）。fallback なしで運用",
+    "source_image_note": "✅ 2026-08-15 Ric 承認: guradian/22_28_08（ハンマー装備の重装甲人型）= SEN_CRUSHER_WARDEN",
+    "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_22_28_08_Fantasy_armored_character_wielding_a_large_hammer_Prism_31_ecd30981.glb",
+    "tris_measured": 1967054,
+    "emission_type": "none",
+    "texture_maps": [
+     "Color",
+     "ORM",
+     "NormalGL"
+    ],
+    "size_note": "✅ 先行 conform（Ric 裁定 2026-08-15）: 全高 12.0 m = docs/00 §5g.2 確定値で conform （Guardian 帯 8〜12 の上限側 = 範囲制圧・極高攻撃の重量級という役割区分と一致）。conform 実測 12.1107×6.6372×12.0001 m"
    }
   ]
  },

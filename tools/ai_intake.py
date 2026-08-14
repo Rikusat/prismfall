@@ -22,21 +22,13 @@ REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
 AI_DIR = os.path.join(REPO, "assets", "ai_models")
 
 # ============================ JOBS（検品ごとに編集） ============================ #
-# 🔴 A-4 確定（Ric 裁定 2026-08-14）: 進化スケール階段 = 案A。主線・赤系統とも同段階同格
-#    （1.55 / 1.76 / 1.96 = docs/02 §3.1 の Radius 係数をアセット実寸に吸収。ランタイム側 1.0 固定）。
+# 🔴 SEN_CRUSHER_WARDEN 先行 conform（Ric 裁定 2026-08-15 / guradian/22_28_08 = 推定承認済み）。
+#    設計寸法 = **全高 12.0 m**（docs/00 §5g.2 の確定値・v0.9.1 上方修正。Guardian 帯 8〜12 の上限側 =
+#    「範囲制圧・極高攻撃力」の重量級という §2b/§5g.2 の役割区分に一致。EXECRATOR=8.0 が高速軽量側）。
+# 過去の JOBS（EVO 6体 1.55/1.76/1.90 ほか）は git 履歴参照。
 JOBS = [
-    dict(input="ChatGPT_Image_2026814_02_44_25_Futuristic_metallic_object_with_glowing_purple_acc_Prism_31_25dd7d94.glb",
-         key="GM_EVO_01", target=("max_extent", 1.55), rot_z_deg=-90.0, confirmed=True),
-    dict(input="ChatGPT_Image_2026814_03_07_57_Futuristic_device_with_sharp_purple_energy_spikes_Prism_31_61b2121a.glb",
-         key="GM_EVO_02", target=("max_extent", 1.76), rot_z_deg=-90.0, confirmed=True),
-    dict(input="ChatGPT_Image_2026814_03_14_44_Geometric_object_with_glowing_purple_accents_Prism_31_c504d0a4.glb",
-         key="GM_EVO_03", target=("max_extent", 1.90), rot_z_deg=-90.0, confirmed=True),
-    dict(input="ChatGPT_Image_2026814_03_57_56_Intricate_dark_red_geometric_design_with_spikes_Prism_31_1a9fa7eb.glb",
-         key="GM_EVO_R01", target=("max_extent", 1.55), rot_z_deg=-90.0, confirmed=True),
-    dict(input="ChatGPT_Image_2026814_04_25_44_Intricate_metallic_design_with_sharp_red_accents_Prism_31_e9d72afc.glb",
-         key="GM_EVO_R02", target=("max_extent", 1.76), rot_z_deg=-90.0, confirmed=True),
-    dict(input="ChatGPT_Image_2026814_04_31_30_Black_and_red_spiky_emblem_with_a_jewel_Prism_31_d99fd219.glb",
-         key="GM_EVO_R03", target=("max_extent", 1.90), rot_z_deg=-90.0, confirmed=True),
+    dict(input="ChatGPT_Image_2026814_22_28_08_Fantasy_armored_character_wielding_a_large_hammer_Prism_31_ecd30981.glb",
+         key="SEN_CRUSHER_WARDEN", target=("height", 12.0), rot_z_deg=-90.0, confirmed=True),
 ]
 # ============================================================================== #
 
