@@ -1,10 +1,14 @@
 #include "XGearPawn.h"
 
 #include "Camera/CameraComponent.h"
+#include "CollisionQueryParams.h"        // FCollisionQueryParams / FCollisionObjectQueryParams（IWYU 明示）
+#include "CollisionShape.h"              // FCollisionShape（IWYU 明示）
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
+#include "Engine/HitResult.h"            // FHitResult（IWYU 明示）
+#include "Engine/OverlapResult.h"        // 🔴 v5.2: FOverlapResult の完全型（UE5.3+ は WorldCollision.h だと前方宣言のみ）
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"

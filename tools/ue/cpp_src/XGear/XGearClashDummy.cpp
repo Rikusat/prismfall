@@ -2,6 +2,7 @@
 
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"                // SpawnActor（IWYU 明示 — 他ヘッダ経由の偶然に依存しない）
 #include "UObject/ConstructorHelpers.h"
 #include "XGearPickup.h"
 #include "XGearTuning.h"
