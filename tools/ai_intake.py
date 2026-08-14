@@ -26,9 +26,12 @@ AI_DIR = os.path.join(REPO, "assets", "ai_models")
 #    設計寸法 = **全高 12.0 m**（docs/00 §5g.2 の確定値・v0.9.1 上方修正。Guardian 帯 8〜12 の上限側 =
 #    「範囲制圧・極高攻撃力」の重量級という §2b/§5g.2 の役割区分に一致。EXECRATOR=8.0 が高速軽量側）。
 # 過去の JOBS（EVO 6体 1.55/1.76/1.90 ほか）は git 履歴参照。
+# F-1 Guardian 2体（暫定裁定 P0-1 / docs/16 §3.1。寸法は暫定 = manifest に暫定フラグで登録）
 JOBS = [
-    dict(input="ChatGPT_Image_2026814_22_28_08_Fantasy_armored_character_wielding_a_large_hammer_Prism_31_ecd30981.glb",
-         key="SEN_CRUSHER_WARDEN", target=("height", 12.0), rot_z_deg=-90.0, confirmed=True),
+    dict(input="ChatGPT_Image_2026814_06_32_54_Armored_figure_holding_a_large_glowing_cube_Prism_31_d09952fe.glb",
+         key="SEN_CORE_KEEPER", target=("height", 10.0), rot_z_deg=-90.0, confirmed=True),
+    dict(input="ChatGPT_Image_2026814_02_04_50_Crystal_embedded_beast_with_glowing_features_Prism_31_c6491a82.glb",
+         key="SEN_SHARD_HOUND", target=("max_extent", 8.0), rot_z_deg=-90.0, confirmed=True),
 ]
 # ============================================================================== #
 
