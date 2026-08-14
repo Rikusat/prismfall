@@ -75,5 +75,6 @@ private:
 	float PatrolAngleRad = 0.f;
 	float StateTimer = 0.f;
 	float BaseZ = 0.f;
+	float DebugLogTimer = 0.f;   // 不具合12: 2秒ごとの距離デバッグ出力
 	TWeakObjectPtr<AXGearPawn> Target;
 };

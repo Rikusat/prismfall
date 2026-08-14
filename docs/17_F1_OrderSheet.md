@@ -18,8 +18,10 @@
 | RING_PLATFORM | 環状プラットフォーム遺構 | 直径 **20〜30 m** | 3 | 1 | "Circular elevated platform ruin on short pylons, sci-fi ancient arena structure, dark metal, broken edges, PBR"（参照 = STAGE_DOME_ref_a のリング） |
 | NEST_CORE | 巣コア（Guardian の帰還点） | 直径 **8〜14 m** | 3 | 3（**管轄別に1個ずつ**: 重厚/整然/獣性） | "Giant dormant energy core orb encased in crystalline cage, ancient guardian nest artifact, dark metal frame with translucent crystal shell, PBR"（参照 = 06_32 の抱持コア） |
 | DEBRIS_PILE | 瓦礫遮蔽（≥1.10 m 維持） | 高さ **2〜5 m** | 24 | 2 | "Pile of dark industrial rubble and broken machinery fragments with small purple crystal growth, dystopian battlefield debris, PBR" |
+| MEGA_SPIRE | 見上げる超構造物（垂直性の柱） | 高さ **60〜90 m** | 3 | 2 | "Impossibly tall crystalline mega-spire skyscraper ruin, hyper-civilization monument piercing dark sky, purple translucent crystal fused with black metal framework, PBR"（参照 = kling v0 遠景都市の尖塔群） |
+| NEST_PILLAR | 巣の垂直モノリス | 高さ **30〜45 m** | 3 | 1 | "Ancient monolithic pillar of layered dark metal and glowing crystal veins, guardian nest marker obelisk, dystopian sci-fi, PBR" |
 
-- 実点数 = `data/f1_slot_manifest.json` の counts（単一真実源・計 **135**）。**バリアント数だけ生成すれば足りる**
-  （同カテゴリ内は 08 が決定論で配り分ける。135 スロットを個別生成する必要はない = 合計 **18 モデル**）。
+- 実点数 = `data/f1_slot_manifest.json` の counts（単一真実源・計 **141**）。**バリアント数だけ生成すれば足りる**
+  （同カテゴリ内は 08 が決定論で配り分ける。141 スロットを個別生成する必要はない = 合計 **21 モデル**）。
 - 検品時の conform 目標は本表の寸法帯。四足・横長型は高さでなく**最大差し渡し**で conform（CLAUDE.md §6）。
 - ⚠ ポリ数は記録のみ（Nanite 前提）。リメッシュ・メッシュ編集は禁止（docs/13 §4）。

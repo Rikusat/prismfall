@@ -34,7 +34,11 @@ FIELD_M = 420.0
 WALL_H_M = 20.0
 JR_RADIUS = 70.0
 JR_CENTER_DIST = 120.0
-JR = [("A", 90.0, "SEN_CRUSHER_WARDEN"), ("B", 210.0, "SEN_CORE_KEEPER"), ("C", 330.0, "SEN_SHARD_HOUND")]
+JR = [("A", 90.0, "SEN_CRUSHER_WARDEN"), ("B", 210.0, "SEN_CORE_KEEPER"), ("C", 330.0, "SEN_VOID_LANCER")]
+# 不具合10: 空・光の第2周（docs/16 §2b。Basic 既定の青空+白雲はコンセプトと正反対）
+SKY = dict(sun_intensity=0.6, sun_color=(0.70, 0.60, 1.00), sun_pitch=-18.0, sun_yaw=40.0,
+           skylight_intensity=0.35, fog_density=0.035, fog_color=(0.20, 0.12, 0.40),
+           fog_height_falloff=0.28, exposure_ev=0.4, bloom=1.5)
 NEST_R, NEST_H, NEST_EDGE = 18.0, 2.0, 6.0
 RIM_H, RIM_W, GAP_HALF_DEG = 4.5, 9.0, 16.0
 RIM_JAG, RIM_VAR, SLAB_Q = 1.4, 0.35, 3.0
@@ -170,6 +174,16 @@ try:
     assert t_meshes, "地形 StaticMesh のインポートに失敗"
     terrain_mesh = eal.load_asset(t_meshes[0])
 
+    # 🔴 不具合11: glTF インポートの既定はコリジョンなし → 移動側の下方トレース（GroundZ）が
+    # 地形に当たらず、起伏部で機体がめり込んでいた。complex-as-simple で移動系と接地を統一する。
+    try:
+        bs = terrain_mesh.get_editor_property("body_setup")
+        bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        eal.save_loaded_asset(terrain_mesh)
+        unreal.log("✅ 地形コリジョン = complex-as-simple（不具合11 対応・移動トレースが地形に乗る）")
+    except Exception as e:  # noqa: BLE001
+        unreal.log_warning(f"🔴 地形コリジョン設定失敗: {e!r} — めり込み再発時はこの行を CC へ")
+
     # ---- マテリアル（地形 / 遺構 / ゾーン発光 ×4） --------------------------------
     def make_simple_mat(name, base_rgb, rough, metal=0.0, emis_rgb=None, emis_k=0.0):
         path = f"{MAT_DIR}/{name}"
@@ -205,6 +219,47 @@ try:
     ta.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
     ta.static_mesh_component.set_material(0, m_terrain)
 
+    # ---- 不具合10: 空・光の再設計（鉱石ディストピアの夜 = docs/16 §2b） ----------------
+    def try_props(obj, pairs, label):
+        for nm, v in pairs:
+            try:
+                obj.set_editor_property(nm, v)
+            except Exception as e:  # noqa: BLE001
+                unreal.log_warning(f"{label}.{nm} 設定不可: {e!r}")
+
+    for a in list(eas.get_all_level_actors()):
+        cls = a.get_class().get_name()
+        if cls == "VolumetricCloud":
+            eas.destroy_actor(a)      # 白雲はコンセプトと正反対 → 撤去
+        elif cls == "DirectionalLight":
+            c = a.get_editor_property("light_component")
+            try_props(c, [("intensity", SKY["sun_intensity"]),
+                          ("light_color", unreal.Color(int(SKY["sun_color"][0] * 255),
+                                                       int(SKY["sun_color"][1] * 255),
+                                                       int(SKY["sun_color"][2] * 255), 255))], "Sun")
+            a.set_actor_rotation(unreal.Rotator(SKY["sun_pitch"], SKY["sun_yaw"], 0), False)
+        elif cls == "SkyLight":
+            c = a.get_editor_property("light_component")
+            try_props(c, [("intensity", SKY["skylight_intensity"])], "SkyLight")
+        elif cls == "ExponentialHeightFog":
+            c = a.get_editor_property("component")
+            try_props(c, [("fog_density", SKY["fog_density"]),
+                          ("fog_height_falloff", SKY["fog_height_falloff"]),
+                          ("fog_inscattering_luminance",
+                           unreal.LinearColor(*SKY["fog_color"], 1.0))], "Fog")
+    ppv = eas.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    ppv.set_actor_label("F1_PPV")
+    ppv.set_editor_property("unbound", True)
+    s = ppv.settings
+    s.override_auto_exposure_method = True
+    s.auto_exposure_method = unreal.AutoExposureMethod.AEM_MANUAL
+    s.override_auto_exposure_bias = True
+    s.auto_exposure_bias = SKY["exposure_ev"]
+    s.override_bloom_intensity = True
+    s.bloom_intensity = SKY["bloom"]
+    ppv.settings = s
+    unreal.log("✅ 空・光を再設計（夜紫・白雲撤去・霧・固定露出・ブルーム）")
+
     PLANE = eal.load_asset("/Engine/BasicShapes/Plane")
     CUBE = eal.load_asset("/Engine/BasicShapes/Cube")
     CYL = eal.load_asset("/Engine/BasicShapes/Cylinder")
@@ -234,7 +289,7 @@ try:
         x, y = s["position"][0], s["position"][1]
         sc = s["scale"]
         gz = ground_m(x, y) * M2CM
-        mat = m_zone[z] if cat.startswith(("ORE", "NEST")) else m_ruin
+        mat = m_zone[z] if cat.startswith(("ORE", "NEST", "MEGA")) else m_ruin
         if cat in ("ORE_SPIRE_L",):
             spec = (CONE, (sc * 0.35, sc * 0.35, sc), gz)
         elif cat == "ORE_CLUSTER_M":
@@ -243,6 +298,10 @@ try:
             spec = (CONE, (sc * 0.6, sc * 0.6, sc), gz)
         elif cat == "RUIN_PYLON":
             spec = (CUBE, (sc * 0.14, sc * 0.14, sc), gz)
+        elif cat == "MEGA_SPIRE":
+            spec = (CONE, (sc * 0.30, sc * 0.30, sc), gz)     # 不具合10: 見上げる超構造物
+        elif cat == "NEST_PILLAR":
+            spec = (CYL, (sc * 0.18, sc * 0.18, sc), gz)      # 不具合10: 巣の垂直モノリス
         elif cat == "RUIN_ARCH":
             spec = (CUBE, (sc, 2.0, 2.5), gz + 8.0 * M2CM)   # 梁のみの簡易アーチ（遺構断片）
         elif cat == "RING_PLATFORM":
@@ -300,6 +359,8 @@ try:
                                        unreal.Vector((cx + GUARD_PATROL_R) * M2CM, cy * M2CM, gz + 615),
                                        unreal.Rotator(0, 0, 0))
         w.set_actor_label(f"F1_GUARDIAN_{z}_{key}")
+        # 不具合12 検収: C++ 側 [WARDEN] ACTIVE の nest=(x,y) とこの行の一致を突合する
+        unreal.log(f"[07] Guardian {z} {key} nest=({cx:.0f}, {cy:.0f})m jurisdiction={JR_RADIUS:.0f}m")
         w.get_editor_property("mesh").set_static_mesh(mesh)
         set_prop(w, ["patrol_center"], unreal.Vector(cx * M2CM, cy * M2CM, 0), key)
         set_prop(w, ["territorial", "b_territorial"], True, key)

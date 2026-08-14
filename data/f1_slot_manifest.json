@@ -13,9 +13,11 @@
    "RUIN_PYLON": 9,
    "RUIN_ARCH": 3,
    "RING_PLATFORM": 3,
+   "MEGA_SPIRE": 3,
+   "NEST_PILLAR": 3,
    "DEBRIS_PILE": 24
   },
-  "total": 135,
+  "total": 141,
   "zone_hues": {
    "A": "amber",
    "B": "cyan",
@@ -1910,6 +1912,108 @@
    "scale": 25.83,
    "zone": "C",
    "notes": "環状プラットフォーム遺構"
+  },
+  {
+   "slot_id": "F1_MEGA_SPIRE_000",
+   "category": "MEGA_SPIRE",
+   "position": [
+    0.0,
+    198.0,
+    0.0
+   ],
+   "rotation_yaw": 242.0,
+   "scale_band": [
+    60.0,
+    90.0
+   ],
+   "scale": 70.17,
+   "zone": "A",
+   "notes": "超構造物スパイア（管轄バックドロップ）"
+  },
+  {
+   "slot_id": "F1_MEGA_SPIRE_001",
+   "category": "MEGA_SPIRE",
+   "position": [
+    -171.5,
+    -99.0,
+    0.0
+   ],
+   "rotation_yaw": 163.6,
+   "scale_band": [
+    60.0,
+    90.0
+   ],
+   "scale": 70.71,
+   "zone": "B",
+   "notes": "超構造物スパイア（管轄バックドロップ）"
+  },
+  {
+   "slot_id": "F1_MEGA_SPIRE_002",
+   "category": "MEGA_SPIRE",
+   "position": [
+    171.5,
+    -99.0,
+    0.0
+   ],
+   "rotation_yaw": 183.1,
+   "scale_band": [
+    60.0,
+    90.0
+   ],
+   "scale": 79.19,
+   "zone": "C",
+   "notes": "超構造物スパイア（管轄バックドロップ）"
+  },
+  {
+   "slot_id": "F1_NEST_PILLAR_000",
+   "category": "NEST_PILLAR",
+   "position": [
+    -7.2,
+    123.5,
+    0.0
+   ],
+   "rotation_yaw": 359.5,
+   "scale_band": [
+    30.0,
+    45.0
+   ],
+   "scale": 39.42,
+   "zone": "A",
+   "notes": "巣の垂直モノリス（巣の存在感）"
+  },
+  {
+   "slot_id": "F1_NEST_PILLAR_001",
+   "category": "NEST_PILLAR",
+   "position": [
+    -111.8,
+    -61.6,
+    0.0
+   ],
+   "rotation_yaw": 61.2,
+   "scale_band": [
+    30.0,
+    45.0
+   ],
+   "scale": 39.97,
+   "zone": "B",
+   "notes": "巣の垂直モノリス（巣の存在感）"
+  },
+  {
+   "slot_id": "F1_NEST_PILLAR_002",
+   "category": "NEST_PILLAR",
+   "position": [
+    97.4,
+    -64.6,
+    0.0
+   ],
+   "rotation_yaw": 214.7,
+   "scale_band": [
+    30.0,
+    45.0
+   ],
+   "scale": 36.88,
+   "zone": "C",
+   "notes": "巣の垂直モノリス（巣の存在感）"
   },
   {
    "slot_id": "F1_DEBRIS_PILE_000",

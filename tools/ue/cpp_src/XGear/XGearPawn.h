@@ -104,6 +104,7 @@ public:
 	bool IsVulnerable() const { return bVulnerable; }
 	bool IsImmune() const { return ImmunityTimer > 0.f; }
 	bool IsDying() const { return bDying; }
+	bool IsInCombat() const { return CombatRegenTimer > 0.f; }   // F-1 計測（複合交戦中の被重撃）
 	// F-1 で複数 Guardian が同時に追うため、追跡者集合で管理（v6.0。単独 Warden の挙動は不変）
 	void SetChasedByWarden(AActor* Warden, bool bChased);
 	void TakeClashDamage(float HpAmount);          // §2.2 適用（pvp_damage_floor で 0 には落ちない）

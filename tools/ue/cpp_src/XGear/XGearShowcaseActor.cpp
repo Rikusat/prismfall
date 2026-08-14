@@ -61,10 +61,10 @@ void AXGearShowcaseActor::BeginPlay()
 	ElapsedSec = 0.f;
 	Health = HealthMax;
 
-	// 🔴 不具合1対応の番人: この Actor が居るのに GameMode が XGearV0GameMode でなければ
-	// 「V-0 として起動していない」（PIE 設定残存 / 別マップ Join 等）。ワールドごとに1回だけ警告。
+	// 🔴 不具合1対応の番人（v6.1 = 不具合9: **V-0 マップ限定**に修正 — F-1 では Showcase を
+	// ポイントエネミーとして使うため、マップ名で発火条件を絞る）
 	static TWeakObjectPtr<UWorld> CheckedWorld;
-	if (CheckedWorld.Get() != GetWorld())
+	if (CheckedWorld.Get() != GetWorld() && GetWorld()->GetMapName().Contains(TEXT("XGear_V0")))
 	{
 		CheckedWorld = GetWorld();
 		AGameModeBase* GM = GetWorld()->GetAuthGameMode();

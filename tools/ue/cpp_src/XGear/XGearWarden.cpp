@@ -5,6 +5,7 @@
 #include "DrawDebugHelpers.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "XGearF1GameMode.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
 #include "XGearVSGameMode.h"
@@ -42,9 +43,10 @@ void AXGearWarden::BeginPlay()
 	BaseZ = GetActorLocation().Z;
 	const FVector D = GetActorLocation() - PatrolCenter;
 	PatrolAngleRad = FMath::Atan2(D.Y, D.X);
+	// 🔴 不具合12 検収: 管轄中心の突合材料（07 のログと座標一致を確認する）
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[WARDEN] ACTIVE %s patrolR=%.0fm chase=%.1fm/s territorial=%s jurisdictionR=%.0fm"),
-	       *GetName(), PatrolR(), WardenChaseMps,
+	       TEXT("[WARDEN] ACTIVE %s nest=(%.0f, %.0f)m patrolR=%.0fm chase=%.1fm/s territorial=%s jurisdictionR=%.0fm"),
+	       *GetName(), PatrolCenter.X / M2CM, PatrolCenter.Y / M2CM, PatrolR(), WardenChaseMps,
 	       bTerritorial ? TEXT("true") : TEXT("false"), JurisdictionRadiusM);
 }
 
@@ -58,14 +60,12 @@ AXGearPawn* AXGearWarden::FindTarget() const
 	}
 	if (bTerritorial)
 	{
-		// F-1: 管轄内なら非失速者にも aggro（docs/16 §3.2。攻撃は重撃 — 執行は VULNERABLE のみ）
+		// F-1: 管轄内なら非失速者にも aggro（docs/16 §3.2。攻撃は重撃 — 執行は VULNERABLE のみ）。
+		// 🔴 不具合12 修正: 旧実装は「Warden との距離 ≤ AggroR」も要求していたため、巡回位相が
+		// 遠い側だと侵入に無反応だった（Warden_0/2 の症状）。管轄 = Guardian の縄張りなのだから
+		// **侵入判定は巣との距離のみ**で成立させる（Warden は歩いて向かう）。AggroR は非管轄用に残す。
 		const float DistNest = FVector::Dist2D(P->GetActorLocation(), PatrolCenter) / M2CM;
-		const float DistMe = FVector::Dist2D(P->GetActorLocation(), GetActorLocation()) / M2CM;
-		if (DistNest <= JurisdictionR() && DistMe <= AggroR())
-		{
-			return P;
-		}
-		return nullptr;
+		return DistNest <= JurisdictionR() ? P : nullptr;
 	}
 	return P->IsVulnerable() ? P : nullptr;
 }
@@ -136,6 +136,17 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	const float DistM = Player ? FVector::Dist2D(Player->GetActorLocation(), GetActorLocation()) / M2CM : 1e9f;
 	const float MyDistNest = FVector::Dist2D(GetActorLocation(), PatrolCenter) / M2CM;
 
+	// 不具合12: 2秒ごとの距離デバッグ（プレイヤー座標との突合を機械可能に）
+	DebugLogTimer += Dt;
+	if (DebugLogTimer >= 2.f && Player)
+	{
+		DebugLogTimer = 0.f;
+		const float PDistNest = FVector::Dist2D(Player->GetActorLocation(), PatrolCenter) / M2CM;
+		UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s dbg state=%d 自機→巣=%.0fm 自機→Warden=%.0fm 管轄内=%s"),
+		       *GetName(), static_cast<int32>(State), PDistNest, DistM,
+		       PDistNest <= JurisdictionR() ? TEXT("YES") : TEXT("no"));
+	}
+
 	switch (State)
 	{
 	case EWardenState::Patrol:
@@ -183,6 +194,21 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	case EWardenState::Chase:
 	{
 		AXGearPawn* T = Target.Get();
+		// 境界 deaggro（対象が管轄外へ）= 釣り出し指標としてカウント（不具合9 F-1 計測）
+		if (bTerritorial && T)
+		{
+			const float TDistNest = FVector::Dist2D(T->GetActorLocation(), PatrolCenter) / M2CM;
+			if (TDistNest > JurisdictionR())
+			{
+				UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s 境界 deaggro（対象が管轄外へ = 釣り出し成立）"), *GetName());
+				if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+				{
+					F1->NotifyBoundaryDeaggro();
+				}
+				SetState(EWardenState::Patrol);
+				break;
+			}
+		}
 		if (TargetLost(T, DistM))
 		{
 			SetState(EWardenState::Patrol);
@@ -229,13 +255,22 @@ void AXGearWarden::Tick(float DeltaSeconds)
 				// F-1: 非失速者への重撃（執行ではない。floor で必ず生存 = 死の経路は執行のみを維持）
 				UE_LOG(LogTemp, Warning, TEXT("[WARDEN] %s 重撃 %.0f（非失速 → 失速への圧）"),
 				       *GetName(), F1GuardHeavyHitHp);
+				const bool bInCombat = T->IsInCombat();   // 複合交戦中の被弾か（Ric 所見の中核指標）
 				T->TakeClashDamage(F1GuardHeavyHitHp);
 				const FVector Away = (T->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 				T->ApplyClashKnockback(Away, F1GuardHeavyKbMps);
+				if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+				{
+					F1->NotifyHeavy(true, bInCombat);
+				}
 			}
 			else
 			{
 				UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s ATTACK 空振り（回避成功）"), *GetName());
+				if (AXGearF1GameMode* F1 = bTerritorial ? AXGearF1GameMode::Get(GetWorld()) : nullptr)
+				{
+					F1->NotifyHeavy(false, false);
+				}
 			}
 			SetState(EWardenState::Recover);
 		}

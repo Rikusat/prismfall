@@ -20,7 +20,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	// [LOOP] イベント記録（種別 = CLASH/CRYSTAL/VULN_ENTER/VULN_EXIT/EXECUTION/RESPAWN/DROP_PICKUP）
-	void RecordEvent(const FString& Event);
+	virtual void RecordEvent(const FString& Event);   // v6.1: F-1 がゾーン帰属を重ねるため virtual
 	// VULN_EXIT / EXECUTION 用（dur = VULN_ENTER からの継続秒 — Ric 追加要求 L-7）
 	void RecordVulnEnd(bool bExecuted, float DurationSec);
 
@@ -35,7 +35,7 @@ protected:
 	virtual float SessionLimitSec() const;   // ≤0 = セッション無制限（最終サマリなし・中間サマリは継続）
 	virtual int32 ChaserCount() const;       // BeginPlay でスポーンする追尾機数
 
-	void LogSummary(bool bFinal);
+	virtual void LogSummary(bool bFinal);   // v6.1: F-1 は VSlice の L-1〜L-8 でなく F-1 指標を出す（ログ分離）
 
 private:
 

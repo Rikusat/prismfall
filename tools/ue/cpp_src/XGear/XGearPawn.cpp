@@ -338,7 +338,13 @@ void AXGearPawn::UpdateVitals(float Dt)
 	}
 
 	// VULNERABLE FSM（§2b.1。EVO_01 = Tier1 → 閾値は緩和方向へ 0.35-0.05=0.30）
-	const float Threshold = SentinelAggroThreshold - SentinelTierBonus;
+	// 🔴 a′ 導入（Ric 裁定 2026-08-16 / F-1 必須前提・テンポ課題 T-3 の先送り取り消し）:
+	// floor（HPn 0.10）到達中は Tier 緩和を外す（実効 0.35）。floor の Cruise_eff 0.322 が
+	// 0.30 を上回り「床で耐えれば構造的に失速不能」だった穴を、既存の grace・予告体系のまま塞ぐ。
+	// ⚠ VSlice にも同時に効く（docs/15 §8 T-3 に記録）。
+	const bool bAtFloor = HP <= HpMax * PvpDamageFloor + 1.f;
+	const float Threshold = bAtFloor ? SentinelAggroThreshold
+	                                 : (SentinelAggroThreshold - SentinelTierBonus);
 	if (RPMn < Threshold)
 	{
 		BelowThrTime += Dt;

@@ -32,6 +32,9 @@ CATS = {
     "RING_PLATFORM": (20.0, 30.0, "cyl_flat", "環状プラットフォーム遺構"),
     "NEST_CORE":     (8.0, 14.0,  "sphere",   "巣コア（発光体）"),
     "DEBRIS_PILE":   (2.0, 5.0,   "cube",     "瓦礫遮蔽（≥1.10m）"),
+    # 不具合10（垂直性）: 見上げる構造物
+    "MEGA_SPIRE":    (60.0, 90.0, "cone",     "超構造物スパイア（管轄バックドロップ）"),
+    "NEST_PILLAR":   (30.0, 45.0, "cyl_tall", "巣の垂直モノリス（巣の存在感）"),
 }
 
 
@@ -125,6 +128,16 @@ for k, ang in enumerate([150.0, 270.0, 30.0]):
 # RING_PLATFORM: 各管轄 内リング1（巡回帯の外側）
 for z, _ in JR:
     add("RING_PLATFORM", z, *ring_pos(z, GUARD_PATROL_R + 14, 200 + 80 * h01(z, "rp")))
+
+# MEGA_SPIRE: 各管轄1（マップ中心の反対側 = バックドロップ。入口と干渉しない）
+for z, _ in JR:
+    cx, cy = C[z]
+    to_map = math.degrees(math.atan2(-cy, -cx))
+    add("MEGA_SPIRE", z, *ring_pos(z, JR_RADIUS + 8, (to_map + 180) % 360))
+
+# NEST_PILLAR: 各管轄1（巣の縁 r=8。コアの隣で垂直の存在感）
+for z, _ in JR:
+    add("NEST_PILLAR", z, *ring_pos(z, 8.0, 140 + 80 * h01(z, "np")))
 
 # DEBRIS_PILE: 管轄 6×3 + 中立 6（遮蔽 — 巡回帯付近の読み合い用）
 for z, _ in JR:

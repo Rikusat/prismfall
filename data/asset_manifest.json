@@ -2,7 +2,7 @@
  "_meta": {
   "project": "PRISMFALL",
   "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
   "scale_reference": {
    "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -42,7 +42,7 @@
   "mapping_final": "2026-08-14 対応表最終確定（Ric 裁定）: SENTRY=基準兼任(BASE廃止) / TITAN / BEHEMOTH / dragon-warrior=SHIELD_CRAB / crab-walker=SHARD_GOLEM(復帰)。HARVESTER 25P は AI 版なし=P1 素体が正。WASP は低解像度 src 試行が残タスク",
   "scale_ladder": "機体進化スケール階段（確定）: EVO_00 1.35 / 01 1.55 / 02 1.76 / 03 1.90（全幅・両系統共通）。判定半径 = R_tip × evolution_scale（A-3a）",
   "sen_warden_intake": "SEN_CRUSHER_WARDEN を AI 版で先行 conform（2026-08-15）。残り15 raw は縦切り手触り確認まで裁定保留（docs/13 §8c）",
-  "f1_guardians": "F-1 用 Guardian 3体（WARDEN 確定 + KEEPER/HOUND 暫定）= docs/16 §3.1。EXECRATOR は raw 不在のため未着手のまま"
+  "f1_guardians": "F-1 Guardian 3体 = WARDEN(確定12.0) + CORE_KEEPER(暫定10.0・guradian/06_32 で裏付き) + VOID_LANCER(暫定9.0・guradian/04_32)。EXECRATOR 該当なし（raw 不在のまま）。旧 SHARD_HOUND は PE へ再整理（monsters 節・再conform 提案中）"
  },
  "blades": {
   "_gn_tree": "GN_Blade_Parametric",
@@ -593,6 +593,33 @@
     ],
     "basecolor_bake": "軽〜中（金属部は平坦。金コア部に局所的な光条ベイクあり）",
     "size_note": "🔴 APEX 帯 = 全高 14.0 m（Ric 裁定 2026-08-14: Guardian 12 m を超える最上位。docs/05 A-6.1「ボスは SENTINEL を超えてよい」と整合。⚠ 14.0 はこの裁定で新規確定 — 旧 5.2 は P1 素体の provisional 値）。実測差し渡し 20.35 m（蟹型の広い構え）"
+   },
+   {
+    "key": "MON_SHARD_HOUND",
+    "name": "SHARD HOUND",
+    "role": null,
+    "height_m": 3.8325,
+    "max_extent_m": 8.0,
+    "weak_point": "コア(露出時)",
+    "p1": false,
+    "dims_status": "ai_conformed_provisional_pending_reconform",
+    "provisional_note": "🚪 寸法 8.0m は PE として TITAN(4.49) 超え = R-3 逸脱。**再 conform 2.0m を提案**（GOLEM 1.6 と CRAB/SENTRY 2.14 の間 = 40P の序列位置）。裁定まで F-1 に配置しない",
+    "built": true,
+    "glb": "assets/ai_processed/MON_SHARD_HOUND_ai.glb",
+    "source": "ai_generated",
+    "fallback": null,
+    "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_02_04_50_Crystal_embedded_beast_with_glowing_features_Prism_31_c6491a82.glb",
+    "source_image": "assets/source_images/high_quality/point_enemy/ChatGPT Image 2026年8月14日 02_04_50.png",
+    "tris_measured": 1441712,
+    "emission_type": "none",
+    "texture_maps": [
+     "Color",
+     "ORM",
+     "NormalGL"
+    ],
+    "size_note": "暫定: KEEPER=全高10.0（Guardian 帯中央）/ HOUND=差し渡し8.0（四足獣は高さでなく差し渡しで序列 = CLAUDE.md §6。高さ≈3.83）",
+    "points": 40,
+    "note": "🚪 改名提案 MON_SHARD_HOUND（旧 SEN_SHARD_HOUND / B-7 の HOUND 40P 枠へ復帰・Ric 裁定 2026-08-16）"
    }
   ],
   "_unique_blade_note": "ボスの固有名ブレードは geometry を新規作成しない。36形状 + Mythic ティント + 固有 effect_id + 固有 display_name で表現(07_Decisions_v06.md Q-E)。",
@@ -733,33 +760,33 @@
     "size_note": "暫定: KEEPER=全高10.0（Guardian 帯中央）/ HOUND=差し渡し8.0（四足獣は高さでなく差し渡しで序列 = CLAUDE.md §6。高さ≈3.83）"
    },
    {
-    "key": "SEN_SHARD_HOUND",
-    "name": "SHARD HOUND",
-    "archetype": "HOUND",
-    "role": "F-1 管轄C: 高速・追跡型（四足獣）",
-    "height_m": 3.8325,
-    "max_extent_m": 8.0,
-    "move_speed": "高速",
-    "attack": "中",
+    "key": "SEN_VOID_LANCER",
+    "name": "VOID LANCER",
+    "archetype": "LANCER",
+    "role": "F-1 管轄C: 突進・串刺し（ハルバード重装ナイト）",
+    "height_m": 9.0,
+    "max_extent_m": 6.1231,
+    "move_speed": "中速（突進時 高速）",
+    "attack": "高",
     "durability": "中",
     "weak_point": "コア(露出時)",
     "p1": false,
     "dims_status": "ai_conformed_provisional",
-    "provisional_note": "🚪 暫定裁定 P0-1（F-1 タスク 2026-08-16）: キー名・寸法とも暫定。Ric レビューで確定/差し戻し",
+    "provisional_note": "🚪 暫定裁定（差し戻し再棚卸し 2026-08-16）: guradian/04_32_03 = トークン確定対応。EXECRATOR 非該当（正典シートと造形系統が別）→ 新規キー。キー名・寸法 9.0 は Ric レビュー対象",
     "built": true,
-    "glb": "assets/ai_processed/SEN_SHARD_HOUND_ai.glb",
+    "glb": "assets/ai_processed/SEN_VOID_LANCER_ai.glb",
     "source": "ai_generated",
     "fallback": null,
-    "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_02_04_50_Crystal_embedded_beast_with_glowing_features_Prism_31_c6491a82.glb",
-    "source_image": "assets/source_images/high_quality/point_enemy/ChatGPT Image 2026年8月14日 02_04_50.png",
-    "tris_measured": 1441712,
+    "ai_source_file": "assets/ai_models/ChatGPT_Image_2026815_04_32_03_Armored_figure_with_purple_accents_and_spear_Prism_31_320441b8.glb",
+    "source_image": "assets/source_images/high_quality/guradian/ChatGPT Image 2026年8月15日 04_32_03.png",
+    "tris_measured": 1864998,
     "emission_type": "none",
     "texture_maps": [
      "Color",
      "ORM",
      "NormalGL"
     ],
-    "size_note": "暫定: KEEPER=全高10.0（Guardian 帯中央）/ HOUND=差し渡し8.0（四足獣は高さでなく差し渡しで序列 = CLAUDE.md §6。高さ≈3.83）"
+    "size_note": "暫定: 全高 9.0（Guardian 帯内・12/10/9 の序列）"
    }
   ]
  },

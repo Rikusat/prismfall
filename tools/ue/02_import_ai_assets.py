@@ -55,7 +55,7 @@ KEYS = [
     # 巡回者（2026-08-15 先行 conform / 全高 12.0 m = docs/00 §5g.2）
     "SEN_CRUSHER_WARDEN",
     # F-1 Guardian 2体（2026-08-16 暫定 P0-1 / KEEPER 10.0h / HOUND 差し渡し 8.0）
-    "SEN_CORE_KEEPER", "SEN_SHARD_HOUND",
+    "SEN_CORE_KEEPER", "SEN_VOID_LANCER", "MON_SHARD_HOUND",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}
