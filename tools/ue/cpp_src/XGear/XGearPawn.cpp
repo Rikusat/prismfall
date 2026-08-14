@@ -310,6 +310,20 @@ void AXGearPawn::SetBotDrive(const FVector& MoveDirWorld, bool bInSpinup, bool b
 	bBotBrake = bInBrake;
 }
 
+void AXGearPawn::SetChasedByWarden(AActor* Warden, bool bChased)
+{
+	if (bChased)
+	{
+		ChasingWardens.Add(Warden);
+	}
+	else
+	{
+		ChasingWardens.Remove(Warden);
+	}
+	ChasingWardens.Remove(nullptr);
+	bChasedByWarden = ChasingWardens.Num() > 0;
+}
+
 // ---- 縦切り V1: バイタル / 執行 / 拾得（docs/15） --------------------------------
 
 void AXGearPawn::UpdateVitals(float Dt)
@@ -783,6 +797,10 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 		else if (AXGearClashDummy* LoserDummy = Cast<AXGearClashDummy>(Other); LoserDummy && bIWin)
 		{
 			LoserDummy->TakeVSDamage(LoserDmg);
+		}
+		else if (AXGearShowcaseActor* LoserEnemy = Cast<AXGearShowcaseActor>(Other); LoserEnemy && bIWin)
+		{
+			LoserEnemy->TakeVSDamage(LoserDmg);   // F-1 ポイントエネミー（bDestructible=false なら no-op）
 		}
 		if (Winner && Delta < 0.1f)
 		{

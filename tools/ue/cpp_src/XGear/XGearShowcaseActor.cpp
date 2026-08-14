@@ -3,7 +3,9 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Engine/World.h"
 #include "GameFramework/GameModeBase.h"
+#include "XGearPickup.h"
 #include "XGearTuning.h"
 #include "XGearV0GameMode.h"
 
@@ -57,6 +59,7 @@ void AXGearShowcaseActor::BeginPlay()
 	LabelBack->SetText(FText::FromString(ModelKey));
 	BaseZ = GetActorLocation().Z;
 	ElapsedSec = 0.f;
+	Health = HealthMax;
 
 	// 🔴 不具合1対応の番人: この Actor が居るのに GameMode が XGearV0GameMode でなければ
 	// 「V-0 として起動していない」（PIE 設定残存 / 別マップ Join 等）。ワールドごとに1回だけ警告。
@@ -87,9 +90,52 @@ FXGearClashParty AXGearShowcaseActor::MakeParty() const
 	return P;
 }
 
+void AXGearShowcaseActor::TakeVSDamage(float HpAmount)
+{
+	if (!bDestructible || Health <= 0.f)
+	{
+		return;
+	}
+	Health -= HpAmount;
+	UE_LOG(LogTemp, Log, TEXT("[DMG] 適用 enemy=%s(%s) dmg=%.0f Health 残 %.0f"),
+	       *GetName(), *ModelKey, HpAmount, Health);
+	if (Health <= 0.f)
+	{
+		// 撃破 → 価値勾配ぶんのクリスタル drop（docs/16 §3.2）→ 再出現
+		for (int32 i = 0; i < DropCrystals; ++i)
+		{
+			const float Ang = 2.f * PI * i / FMath::Max(1, DropCrystals);
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			GetWorld()->SpawnActor<AXGearPickup>(AXGearPickup::StaticClass(),
+				GetActorLocation() + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * 220.f,
+				FRotator::ZeroRotator, SP);
+		}
+		SetActorHiddenInGame(true);
+		SetActorEnableCollision(false);
+		RespawnTimer = F1EnemyRespawnSec;
+		SetActorTickEnabled(true);   // 静止型でも再出現タイマーは回す
+		UE_LOG(LogTemp, Log, TEXT("[F1] 撃破 %s → crystal x%d / respawn %.0fs"),
+		       *ModelKey, DropCrystals, F1EnemyRespawnSec);
+	}
+}
+
 void AXGearShowcaseActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	if (RespawnTimer > 0.f)
+	{
+		RespawnTimer -= DeltaSeconds;
+		if (RespawnTimer <= 0.f)
+		{
+			Health = HealthMax;
+			SetActorHiddenInGame(false);
+			SetActorEnableCollision(true);
+		}
+		return;
+	}
+
 	if (!bPatrol || PatrolRadiusM <= 0.f)
 	{
 		return;

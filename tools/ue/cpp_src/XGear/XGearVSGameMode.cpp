@@ -20,6 +20,16 @@ AXGearVSGameMode* AXGearVSGameMode::Get(UWorld* World)
 	return World ? Cast<AXGearVSGameMode>(World->GetAuthGameMode()) : nullptr;
 }
 
+float AXGearVSGameMode::SessionLimitSec() const
+{
+	return VSSessionSec;
+}
+
+int32 AXGearVSGameMode::ChaserCount() const
+{
+	return VSChaserCount;
+}
+
 void AXGearVSGameMode::BeginPlay()
 {
 	Super::BeginPlay();
@@ -31,7 +41,7 @@ void AXGearVSGameMode::BeginPlay()
 	// レベルスクリプト側でのコンポーネント付与は Python から不可能なためここで行う）
 	FActorSpawnParameters SP;
 	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-	for (int32 i = 0; i < VSChaserCount; ++i)
+	for (int32 i = 0; i < ChaserCount(); ++i)
 	{
 		const float Ang = PI * (0.25f + i);   // プレイヤー初期位置（南）から離れた方位に分散
 		const FVector Loc = FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * 45.f * M2CM
@@ -49,7 +59,7 @@ void AXGearVSGameMode::BeginPlay()
 		Brain->InitBot(i, 777, FVector::ZeroVector, 60.f);
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[VS] 追尾機 %d 体スポーン（Cruise %.2f / BotBrain 追跡モード）"),
-	       VSChaserCount, VSChaserCruise);
+	       ChaserCount(), VSChaserCruise);
 }
 
 float AXGearVSGameMode::SessionRemaining() const
@@ -144,12 +154,13 @@ void AXGearVSGameMode::Tick(float DeltaSeconds)
 		return;
 	}
 	SessionT += DeltaSeconds;
-	if (SessionT >= NextSummaryT && SessionT < VSSessionSec)
+	const float Limit = SessionLimitSec();
+	if (SessionT >= NextSummaryT && (Limit <= 0.f || SessionT < Limit))
 	{
 		LogSummary(false);
 		NextSummaryT += VSSummaryIntervalSec;
 	}
-	if (SessionT >= VSSessionSec)
+	if (Limit > 0.f && SessionT >= Limit)
 	{
 		bFinalized = true;
 		LogSummary(true);

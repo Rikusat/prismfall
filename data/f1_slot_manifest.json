@@ -1,0 +1,2323 @@
+{
+ "_meta": {
+  "version": "1.0.0",
+  "field": "F1",
+  "generated_by": "tools/f1_slots.py（決定論・md5）",
+  "design": "docs/16 §4",
+  "order_sheet": "docs/17_F1_OrderSheet.md",
+  "counts": {
+   "NEST_CORE": 3,
+   "ORE_SPIRE_L": 12,
+   "ORE_CLUSTER_M": 30,
+   "ORE_SHARD_S": 51,
+   "RUIN_PYLON": 9,
+   "RUIN_ARCH": 3,
+   "RING_PLATFORM": 3,
+   "DEBRIS_PILE": 24
+  },
+  "total": 135,
+  "zone_hues": {
+   "A": "amber",
+   "B": "cyan",
+   "C": "magenta",
+   "NEUTRAL": "purple"
+  }
+ },
+ "slots": [
+  {
+   "slot_id": "F1_NEST_CORE_000",
+   "category": "NEST_CORE",
+   "position": [
+    0.0,
+    120.0,
+    0.0
+   ],
+   "rotation_yaw": 279.4,
+   "scale_band": [
+    8.0,
+    14.0
+   ],
+   "scale": 13.6,
+   "zone": "A",
+   "notes": "巣コア = Guardian の帰還点・深度勾配の原点"
+  },
+  {
+   "slot_id": "F1_NEST_CORE_001",
+   "category": "NEST_CORE",
+   "position": [
+    -103.9,
+    -60.0,
+    0.0
+   ],
+   "rotation_yaw": 197.7,
+   "scale_band": [
+    8.0,
+    14.0
+   ],
+   "scale": 11.68,
+   "zone": "B",
+   "notes": "巣コア = Guardian の帰還点・深度勾配の原点"
+  },
+  {
+   "slot_id": "F1_NEST_CORE_002",
+   "category": "NEST_CORE",
+   "position": [
+    103.9,
+    -60.0,
+    0.0
+   ],
+   "rotation_yaw": 161.8,
+   "scale_band": [
+    8.0,
+    14.0
+   ],
+   "scale": 10.03,
+   "zone": "C",
+   "notes": "巣コア = Guardian の帰還点・深度勾配の原点"
+  },
+  {
+   "slot_id": "F1_ORE_SPIRE_L_000",
+   "category": "ORE_SPIRE_L",
+   "position": [
+    49.6,
+    70.4,
+    0.0
+   ],
+   "rotation_yaw": 341.9,
+   "scale_band": [
+    25.0,
+    45.0
+   ],
+   "scale": 28.64,
+   "zone": "A",
+   "notes": "管轄縁のランドマーク"
+  },
+  {
+   "slot_id": "F1_ORE_SPIRE_L_001",
+   "category": "ORE_SPIRE_L",
+   "position": [
+    55.6,
+    158.9,
+    0.0
+   ],
+   "rotation_yaw": 298.3,
+   "scale_band": [
+    25.0,
+    45.0
+   ],
+   "scale": 29.34,
+   "zone": "A",
+   "notes": "管轄縁のランドマーク"
+  },
+  {
+   "slot_id": "F1_ORE_SPIRE_L_002",
+   "category": "ORE_SPIRE_L",
+   "position": [
+    -28.7,
+    181.6,
+    0.0
+   ],
+   "rotation_yaw": 345.3,
+   "scale_band": [
+    25.0,
+    45.0
+   ],
+   "scale": 38.2,
+   "zone": "A",
+   "notes": "管轄縁のランドマーク"
+  },
+  {
+   "slot_id": "F1_ORE_SPIRE_L_003",
+   "category": "ORE_SPIRE_L",
+   "position": [
+    -66.6,
+    102.2,
+    0.0
+   ],
+   "rotation_yaw": 9.8,
+   "scale_band": [
+    25.0,
+    45.0
+   ],
+   "scale": 41.23,
+   "zone": "A",
+   "notes": "管轄縁のランドマーク"
+  },
+  {
+   "slot_id": "F1_ORE_SPIRE_L_004",
+   "category": "ORE_SPIRE_L",
+   "position": [
+    -85.6,
+    8.4,
+    0.0
+   ],
+   "rotation_yaw": 350.1,
+   "scale_band": [
+    25.0,
+    45.0
+   ],
+   "scale": 44.15,
+   "zone": "B",
+   "notes": "管轄縁のランドマーク"
+  },
+  {
+   "slot_id": "F1_ORE_SPIRE_L_005",
+   "category": "ORE_SPIRE_L",
+   "position": [
+    -165.4,
+    -31.3,
+    0.0
+   ],
+   "rotation_yaw": 2.6,
+   "scale_band": [
+    25.0,
+    45.0
+   ],
+   "scale": 29.25,
+   "zone": "B",
+   "notes": "管轄縁のランドマーク"
+  },
+  {
+   "slot_id": "F1_ORE_SPIRE_L_006",
+   "category": "ORE_SPIRE_L",
+   "position": [
+    -145.7,
+    -119.7,
+    0.0
+   ],
+   "rotation_yaw": 194.7,
+   "scale_band": [
+    25.0,
+    45.0
+   ],
+   "scale": 36.51,
+   "zone": "B",
+   "notes": "管轄縁のランドマーク"
+  },
+  {
+   "slot_id": "F1_ORE_SPIRE_L_007",
+   "category": "ORE_SPIRE_L",
+   "position": [
+    -51.9,
+    -112.0,
+    0.0
+   ],
+   "rotation_yaw": 316.6,
+   "scale_band": [
+    25.0,
+    45.0
+   ],
+   "scale": 36.38,
+   "zone": "B",
+   "notes": "管轄縁のランドマーク"
+  },
+  {
+   "slot_id": "F1_ORE_SPIRE_L_008",
+   "category": "ORE_SPIRE_L",
+   "position": [
+    33.8,
+    -78.8,
+    0.0
+   ],
+   "rotation_yaw": 272.6,
+   "scale_band": [
+    25.0,
+    45.0
+   ],
+   "scale": 37.62,
+   "zone": "C",
+   "notes": "管轄縁のランドマーク"
+  },
+  {
+   "slot_id": "F1_ORE_SPIRE_L_009",
+   "category": "ORE_SPIRE_L",
+   "position": [
+    110.3,
+    -132.5,
+    0.0
+   ],
+   "rotation_yaw": 12.3,
+   "scale_band": [
+    25.0,
+    45.0
+   ],
+   "scale": 35.97,
+   "zone": "C",
+   "notes": "管轄縁のランドマーク"
+  },
+  {
+   "slot_id": "F1_ORE_SPIRE_L_010",
+   "category": "ORE_SPIRE_L",
+   "position": [
+    174.2,
+    -66.1,
+    0.0
+   ],
+   "rotation_yaw": 159.3,
+   "scale_band": [
+    25.0,
+    45.0
+   ],
+   "scale": 26.54,
+   "zone": "C",
+   "notes": "管轄縁のランドマーク"
+  },
+  {
+   "slot_id": "F1_ORE_SPIRE_L_011",
+   "category": "ORE_SPIRE_L",
+   "position": [
+    121.5,
+    5.6,
+    0.0
+   ],
+   "rotation_yaw": 296.0,
+   "scale_band": [
+    25.0,
+    45.0
+   ],
+   "scale": 35.47,
+   "zone": "C",
+   "notes": "管轄縁のランドマーク"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_000",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    19.1,
+    143.4,
+    0.0
+   ],
+   "rotation_yaw": 213.1,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 11.81,
+   "zone": "A",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_001",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    13.0,
+    58.7,
+    0.0
+   ],
+   "rotation_yaw": 10.3,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 10.32,
+   "zone": "A",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_002",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    26.9,
+    125.4,
+    0.0
+   ],
+   "rotation_yaw": 310.2,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 10.71,
+   "zone": "A",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_003",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    -42.7,
+    120.9,
+    0.0
+   ],
+   "rotation_yaw": 119.1,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 6.94,
+   "zone": "A",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_004",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    1.3,
+    93.4,
+    0.0
+   ],
+   "rotation_yaw": 237.5,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 11.32,
+   "zone": "A",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_005",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    -35.5,
+    86.7,
+    0.0
+   ],
+   "rotation_yaw": 173.4,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 8.8,
+   "zone": "A",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_006",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    30.1,
+    145.5,
+    0.0
+   ],
+   "rotation_yaw": 274.0,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 7.3,
+   "zone": "A",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_007",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    -36.8,
+    76.7,
+    0.0
+   ],
+   "rotation_yaw": 10.3,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 8.38,
+   "zone": "A",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_008",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    -90.5,
+    -78.5,
+    0.0
+   ],
+   "rotation_yaw": 209.6,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 8.42,
+   "zone": "B",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_009",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    -68.8,
+    -104.9,
+    0.0
+   ],
+   "rotation_yaw": 272.3,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 9.45,
+   "zone": "B",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_010",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    -132.1,
+    -77.3,
+    0.0
+   ],
+   "rotation_yaw": 113.2,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 10.47,
+   "zone": "B",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_011",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    -149.9,
+    -29.5,
+    0.0
+   ],
+   "rotation_yaw": 298.6,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 10.62,
+   "zone": "B",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_012",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    -100.3,
+    -94.1,
+    0.0
+   ],
+   "rotation_yaw": 174.2,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 9.23,
+   "zone": "B",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_013",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    -68.2,
+    -20.0,
+    0.0
+   ],
+   "rotation_yaw": 93.8,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 9.48,
+   "zone": "B",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_014",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    -94.5,
+    -97.3,
+    0.0
+   ],
+   "rotation_yaw": 333.4,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 8.2,
+   "zone": "B",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_015",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    -126.2,
+    -14.5,
+    0.0
+   ],
+   "rotation_yaw": 111.3,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 6.99,
+   "zone": "B",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_016",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    131.7,
+    -76.7,
+    0.0
+   ],
+   "rotation_yaw": 145.1,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 8.52,
+   "zone": "C",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_017",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    89.1,
+    -13.7,
+    0.0
+   ],
+   "rotation_yaw": 250.8,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 7.05,
+   "zone": "C",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_018",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    140.4,
+    -56.0,
+    0.0
+   ],
+   "rotation_yaw": 139.2,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 10.56,
+   "zone": "C",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_019",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    162.7,
+    -32.6,
+    0.0
+   ],
+   "rotation_yaw": 307.3,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 7.62,
+   "zone": "C",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_020",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    94.2,
+    -30.1,
+    0.0
+   ],
+   "rotation_yaw": 178.2,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 11.54,
+   "zone": "C",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_021",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    53.5,
+    -60.4,
+    0.0
+   ],
+   "rotation_yaw": 25.1,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 9.53,
+   "zone": "C",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_022",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    118.5,
+    -81.0,
+    0.0
+   ],
+   "rotation_yaw": 183.7,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 9.78,
+   "zone": "C",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_023",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    68.9,
+    -8.5,
+    0.0
+   ],
+   "rotation_yaw": 14.8,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 7.3,
+   "zone": "C",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_024",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    84.1,
+    22.5,
+    0.0
+   ],
+   "rotation_yaw": 81.4,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 8.5,
+   "zone": "NEUTRAL",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_025",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    95.1,
+    95.1,
+    0.0
+   ],
+   "rotation_yaw": 81.1,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 11.07,
+   "zone": "NEUTRAL",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_026",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    -87.5,
+    87.5,
+    0.0
+   ],
+   "rotation_yaw": 104.8,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 6.06,
+   "zone": "NEUTRAL",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_027",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    -131.0,
+    35.1,
+    0.0
+   ],
+   "rotation_yaw": 62.3,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 7.43,
+   "zone": "NEUTRAL",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_028",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    -31.5,
+    -117.6,
+    0.0
+   ],
+   "rotation_yaw": 328.4,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 6.03,
+   "zone": "NEUTRAL",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_CLUSTER_M_029",
+   "category": "ORE_CLUSTER_M",
+   "position": [
+    36.1,
+    -134.7,
+    0.0
+   ],
+   "rotation_yaw": 310.2,
+   "scale_band": [
+    6.0,
+    12.0
+   ],
+   "scale": 11.85,
+   "zone": "NEUTRAL",
+   "notes": "鉱石クラスタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_000",
+   "category": "ORE_SHARD_S",
+   "position": [
+    14.7,
+    122.6,
+    0.0
+   ],
+   "rotation_yaw": 239.7,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 3.0,
+   "zone": "A",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_001",
+   "category": "ORE_SHARD_S",
+   "position": [
+    18.7,
+    105.4,
+    0.0
+   ],
+   "rotation_yaw": 187.0,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.31,
+   "zone": "A",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_002",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -23.5,
+    85.2,
+    0.0
+   ],
+   "rotation_yaw": 248.4,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.92,
+   "zone": "A",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_003",
+   "category": "ORE_SHARD_S",
+   "position": [
+    15.0,
+    117.6,
+    0.0
+   ],
+   "rotation_yaw": 247.6,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.12,
+   "zone": "A",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_004",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -23.1,
+    107.9,
+    0.0
+   ],
+   "rotation_yaw": 264.1,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.6,
+   "zone": "A",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_005",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -48.6,
+    76.4,
+    0.0
+   ],
+   "rotation_yaw": 237.1,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.34,
+   "zone": "A",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_006",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -6.4,
+    115.0,
+    0.0
+   ],
+   "rotation_yaw": 156.4,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.65,
+   "zone": "A",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_007",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -32.5,
+    103.9,
+    0.0
+   ],
+   "rotation_yaw": 95.5,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.52,
+   "zone": "A",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_008",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -47.6,
+    114.3,
+    0.0
+   ],
+   "rotation_yaw": 25.8,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.54,
+   "zone": "A",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_009",
+   "category": "ORE_SHARD_S",
+   "position": [
+    12.8,
+    124.4,
+    0.0
+   ],
+   "rotation_yaw": 353.5,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.85,
+   "zone": "A",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_010",
+   "category": "ORE_SHARD_S",
+   "position": [
+    17.3,
+    88.6,
+    0.0
+   ],
+   "rotation_yaw": 352.7,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.69,
+   "zone": "A",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_011",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -18.0,
+    73.5,
+    0.0
+   ],
+   "rotation_yaw": 351.4,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.33,
+   "zone": "A",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_012",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -106.0,
+    -53.5,
+    0.0
+   ],
+   "rotation_yaw": 149.1,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.84,
+   "zone": "B",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_013",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -109.8,
+    -28.0,
+    0.0
+   ],
+   "rotation_yaw": 263.6,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.11,
+   "zone": "B",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_014",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -103.5,
+    -16.8,
+    0.0
+   ],
+   "rotation_yaw": 201.3,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.59,
+   "zone": "B",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_015",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -104.3,
+    -53.2,
+    0.0
+   ],
+   "rotation_yaw": 5.3,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.82,
+   "zone": "B",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_016",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -97.8,
+    -95.0,
+    0.0
+   ],
+   "rotation_yaw": 129.8,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.37,
+   "zone": "B",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_017",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -120.4,
+    -109.2,
+    0.0
+   ],
+   "rotation_yaw": 107.7,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.52,
+   "zone": "B",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_018",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -112.8,
+    -64.7,
+    0.0
+   ],
+   "rotation_yaw": 310.5,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.11,
+   "zone": "B",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_019",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -71.7,
+    -50.3,
+    0.0
+   ],
+   "rotation_yaw": 319.9,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.83,
+   "zone": "B",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_020",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -47.0,
+    -38.0,
+    0.0
+   ],
+   "rotation_yaw": 130.3,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.91,
+   "zone": "B",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_021",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -113.0,
+    -58.4,
+    0.0
+   ],
+   "rotation_yaw": 72.3,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.94,
+   "zone": "B",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_022",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -135.8,
+    -45.0,
+    0.0
+   ],
+   "rotation_yaw": 248.8,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.54,
+   "zone": "B",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_023",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -153.0,
+    -21.3,
+    0.0
+   ],
+   "rotation_yaw": 317.3,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.52,
+   "zone": "B",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_024",
+   "category": "ORE_SHARD_S",
+   "position": [
+    119.5,
+    -57.2,
+    0.0
+   ],
+   "rotation_yaw": 107.2,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.44,
+   "zone": "C",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_025",
+   "category": "ORE_SHARD_S",
+   "position": [
+    124.8,
+    -45.2,
+    0.0
+   ],
+   "rotation_yaw": 163.1,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.98,
+   "zone": "C",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_026",
+   "category": "ORE_SHARD_S",
+   "position": [
+    43.2,
+    -53.4,
+    0.0
+   ],
+   "rotation_yaw": 41.0,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.65,
+   "zone": "C",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_027",
+   "category": "ORE_SHARD_S",
+   "position": [
+    97.4,
+    -74.0,
+    0.0
+   ],
+   "rotation_yaw": 134.1,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.75,
+   "zone": "C",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_028",
+   "category": "ORE_SHARD_S",
+   "position": [
+    133.8,
+    -74.9,
+    0.0
+   ],
+   "rotation_yaw": 250.9,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.97,
+   "zone": "C",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_029",
+   "category": "ORE_SHARD_S",
+   "position": [
+    72.5,
+    -20.5,
+    0.0
+   ],
+   "rotation_yaw": 353.5,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.85,
+   "zone": "C",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_030",
+   "category": "ORE_SHARD_S",
+   "position": [
+    97.5,
+    -66.6,
+    0.0
+   ],
+   "rotation_yaw": 310.7,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.6,
+   "zone": "C",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_031",
+   "category": "ORE_SHARD_S",
+   "position": [
+    77.9,
+    -77.1,
+    0.0
+   ],
+   "rotation_yaw": 109.4,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.39,
+   "zone": "C",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_032",
+   "category": "ORE_SHARD_S",
+   "position": [
+    161.6,
+    -71.2,
+    0.0
+   ],
+   "rotation_yaw": 113.7,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.97,
+   "zone": "C",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_033",
+   "category": "ORE_SHARD_S",
+   "position": [
+    110.8,
+    -60.5,
+    0.0
+   ],
+   "rotation_yaw": 66.7,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.75,
+   "zone": "C",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_034",
+   "category": "ORE_SHARD_S",
+   "position": [
+    123.3,
+    -64.9,
+    0.0
+   ],
+   "rotation_yaw": 263.3,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.06,
+   "zone": "C",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_035",
+   "category": "ORE_SHARD_S",
+   "position": [
+    80.4,
+    -114.3,
+    0.0
+   ],
+   "rotation_yaw": 240.7,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.88,
+   "zone": "C",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_036",
+   "category": "ORE_SHARD_S",
+   "position": [
+    43.6,
+    17.6,
+    0.0
+   ],
+   "rotation_yaw": 104.7,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.55,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_037",
+   "category": "ORE_SHARD_S",
+   "position": [
+    94.1,
+    70.9,
+    0.0
+   ],
+   "rotation_yaw": 140.7,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.87,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_038",
+   "category": "ORE_SHARD_S",
+   "position": [
+    96.9,
+    124.0,
+    0.0
+   ],
+   "rotation_yaw": 333.4,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.66,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_039",
+   "category": "ORE_SHARD_S",
+   "position": [
+    17.2,
+    40.5,
+    0.0
+   ],
+   "rotation_yaw": 287.9,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.66,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_040",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -5.1,
+    41.7,
+    0.0
+   ],
+   "rotation_yaw": 261.5,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.71,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_041",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -67.7,
+    89.9,
+    0.0
+   ],
+   "rotation_yaw": 195.0,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.94,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_042",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -129.5,
+    101.2,
+    0.0
+   ],
+   "rotation_yaw": 277.6,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.85,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_043",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -64.4,
+    27.3,
+    0.0
+   ],
+   "rotation_yaw": 126.0,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 1.5,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_044",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -117.7,
+    16.5,
+    0.0
+   ],
+   "rotation_yaw": 105.8,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.82,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_045",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -30.6,
+    -39.1,
+    0.0
+   ],
+   "rotation_yaw": 49.8,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.82,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_046",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -20.9,
+    -49.2,
+    0.0
+   ],
+   "rotation_yaw": 50.9,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.78,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_047",
+   "category": "ORE_SHARD_S",
+   "position": [
+    -12.0,
+    -85.3,
+    0.0
+   ],
+   "rotation_yaw": 218.1,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.06,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_048",
+   "category": "ORE_SHARD_S",
+   "position": [
+    5.9,
+    -48.0,
+    0.0
+   ],
+   "rotation_yaw": 347.0,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.89,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_049",
+   "category": "ORE_SHARD_S",
+   "position": [
+    54.8,
+    -135.6,
+    0.0
+   ],
+   "rotation_yaw": 268.5,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.85,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_ORE_SHARD_S_050",
+   "category": "ORE_SHARD_S",
+   "position": [
+    30.2,
+    -40.1,
+    0.0
+   ],
+   "rotation_yaw": 117.0,
+   "scale_band": [
+    1.5,
+    3.0
+   ],
+   "scale": 2.9,
+   "zone": "NEUTRAL",
+   "notes": "小鉱石スキャッタ"
+  },
+  {
+   "slot_id": "F1_RUIN_PYLON_000",
+   "category": "RUIN_PYLON",
+   "position": [
+    -42.4,
+    157.6,
+    0.0
+   ],
+   "rotation_yaw": 34.0,
+   "scale_band": [
+    30.0,
+    50.0
+   ],
+   "scale": 46.38,
+   "zone": "A",
+   "notes": "廃メガパイロン"
+  },
+  {
+   "slot_id": "F1_RUIN_PYLON_001",
+   "category": "RUIN_PYLON",
+   "position": [
+    33.1,
+    68.1,
+    0.0
+   ],
+   "rotation_yaw": 297.5,
+   "scale_band": [
+    30.0,
+    50.0
+   ],
+   "scale": 39.44,
+   "zone": "A",
+   "notes": "廃メガパイロン"
+  },
+  {
+   "slot_id": "F1_RUIN_PYLON_002",
+   "category": "RUIN_PYLON",
+   "position": [
+    -135.7,
+    -12.8,
+    0.0
+   ],
+   "rotation_yaw": 29.3,
+   "scale_band": [
+    30.0,
+    50.0
+   ],
+   "scale": 44.16,
+   "zone": "B",
+   "notes": "廃メガパイロン"
+  },
+  {
+   "slot_id": "F1_RUIN_PYLON_003",
+   "category": "RUIN_PYLON",
+   "position": [
+    -80.2,
+    -108.6,
+    0.0
+   ],
+   "rotation_yaw": 222.4,
+   "scale_band": [
+    30.0,
+    50.0
+   ],
+   "scale": 38.16,
+   "zone": "B",
+   "notes": "廃メガパイロン"
+  },
+  {
+   "slot_id": "F1_RUIN_PYLON_004",
+   "category": "RUIN_PYLON",
+   "position": [
+    55.4,
+    -41.2,
+    0.0
+   ],
+   "rotation_yaw": 276.9,
+   "scale_band": [
+    30.0,
+    50.0
+   ],
+   "scale": 42.29,
+   "zone": "C",
+   "notes": "廃メガパイロン"
+  },
+  {
+   "slot_id": "F1_RUIN_PYLON_005",
+   "category": "RUIN_PYLON",
+   "position": [
+    136.0,
+    -110.8,
+    0.0
+   ],
+   "rotation_yaw": 240.8,
+   "scale_band": [
+    30.0,
+    50.0
+   ],
+   "scale": 30.09,
+   "zone": "C",
+   "notes": "廃メガパイロン"
+  },
+  {
+   "slot_id": "F1_RUIN_PYLON_006",
+   "category": "RUIN_PYLON",
+   "position": [
+    142.9,
+    82.5,
+    0.0
+   ],
+   "rotation_yaw": 72.1,
+   "scale_band": [
+    30.0,
+    50.0
+   ],
+   "scale": 43.24,
+   "zone": "NEUTRAL",
+   "notes": "廃メガパイロン"
+  },
+  {
+   "slot_id": "F1_RUIN_PYLON_007",
+   "category": "RUIN_PYLON",
+   "position": [
+    -142.9,
+    82.5,
+    0.0
+   ],
+   "rotation_yaw": 178.0,
+   "scale_band": [
+    30.0,
+    50.0
+   ],
+   "scale": 32.61,
+   "zone": "NEUTRAL",
+   "notes": "廃メガパイロン"
+  },
+  {
+   "slot_id": "F1_RUIN_PYLON_008",
+   "category": "RUIN_PYLON",
+   "position": [
+    -0.0,
+    -165.0,
+    0.0
+   ],
+   "rotation_yaw": 9.3,
+   "scale_band": [
+    30.0,
+    50.0
+   ],
+   "scale": 43.83,
+   "zone": "NEUTRAL",
+   "notes": "廃メガパイロン"
+  },
+  {
+   "slot_id": "F1_RUIN_ARCH_000",
+   "category": "RUIN_ARCH",
+   "position": [
+    -103.9,
+    60.0,
+    0.0
+   ],
+   "rotation_yaw": 115.0,
+   "scale_band": [
+    20.0,
+    35.0
+   ],
+   "scale": 30.01,
+   "zone": "NEUTRAL",
+   "notes": "管轄間回廊の門"
+  },
+  {
+   "slot_id": "F1_RUIN_ARCH_001",
+   "category": "RUIN_ARCH",
+   "position": [
+    -0.0,
+    -120.0,
+    0.0
+   ],
+   "rotation_yaw": 176.1,
+   "scale_band": [
+    20.0,
+    35.0
+   ],
+   "scale": 30.07,
+   "zone": "NEUTRAL",
+   "notes": "管轄間回廊の門"
+  },
+  {
+   "slot_id": "F1_RUIN_ARCH_002",
+   "category": "RUIN_ARCH",
+   "position": [
+    103.9,
+    60.0,
+    0.0
+   ],
+   "rotation_yaw": 258.7,
+   "scale_band": [
+    20.0,
+    35.0
+   ],
+   "scale": 20.02,
+   "zone": "NEUTRAL",
+   "notes": "管轄間回廊の門"
+  },
+  {
+   "slot_id": "F1_RING_PLATFORM_000",
+   "category": "RING_PLATFORM",
+   "position": [
+    -36.8,
+    95.8,
+    0.0
+   ],
+   "rotation_yaw": 336.9,
+   "scale_band": [
+    20.0,
+    30.0
+   ],
+   "scale": 27.05,
+   "zone": "A",
+   "notes": "環状プラットフォーム遺構"
+  },
+  {
+   "slot_id": "F1_RING_PLATFORM_001",
+   "category": "RING_PLATFORM",
+   "position": [
+    -132.8,
+    -93.2,
+    0.0
+   ],
+   "rotation_yaw": 4.7,
+   "scale_band": [
+    20.0,
+    30.0
+   ],
+   "scale": 29.46,
+   "zone": "B",
+   "notes": "環状プラットフォーム遺構"
+  },
+  {
+   "slot_id": "F1_RING_PLATFORM_002",
+   "category": "RING_PLATFORM",
+   "position": [
+    109.5,
+    -103.6,
+    0.0
+   ],
+   "rotation_yaw": 124.8,
+   "scale_band": [
+    20.0,
+    30.0
+   ],
+   "scale": 25.83,
+   "zone": "C",
+   "notes": "環状プラットフォーム遺構"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_000",
+   "category": "DEBRIS_PILE",
+   "position": [
+    -25.7,
+    136.4,
+    0.0
+   ],
+   "rotation_yaw": 250.6,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 3.99,
+   "zone": "A",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_001",
+   "category": "DEBRIS_PILE",
+   "position": [
+    6.5,
+    86.1,
+    0.0
+   ],
+   "rotation_yaw": 73.2,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 2.59,
+   "zone": "A",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_002",
+   "category": "DEBRIS_PILE",
+   "position": [
+    -2.4,
+    95.0,
+    0.0
+   ],
+   "rotation_yaw": 287.0,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 4.53,
+   "zone": "A",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_003",
+   "category": "DEBRIS_PILE",
+   "position": [
+    41.0,
+    97.7,
+    0.0
+   ],
+   "rotation_yaw": 144.3,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 3.54,
+   "zone": "A",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_004",
+   "category": "DEBRIS_PILE",
+   "position": [
+    -28.4,
+    141.0,
+    0.0
+   ],
+   "rotation_yaw": 25.0,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 4.65,
+   "zone": "A",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_005",
+   "category": "DEBRIS_PILE",
+   "position": [
+    -24.6,
+    136.5,
+    0.0
+   ],
+   "rotation_yaw": 218.3,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 2.78,
+   "zone": "A",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_006",
+   "category": "DEBRIS_PILE",
+   "position": [
+    -121.7,
+    -26.8,
+    0.0
+   ],
+   "rotation_yaw": 165.8,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 2.88,
+   "zone": "B",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_007",
+   "category": "DEBRIS_PILE",
+   "position": [
+    -73.4,
+    -34.3,
+    0.0
+   ],
+   "rotation_yaw": 13.5,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 3.99,
+   "zone": "B",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_008",
+   "category": "DEBRIS_PILE",
+   "position": [
+    -118.3,
+    -27.7,
+    0.0
+   ],
+   "rotation_yaw": 163.7,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 3.52,
+   "zone": "B",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_009",
+   "category": "DEBRIS_PILE",
+   "position": [
+    -105.9,
+    -84.2,
+    0.0
+   ],
+   "rotation_yaw": 135.2,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 3.29,
+   "zone": "B",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_010",
+   "category": "DEBRIS_PILE",
+   "position": [
+    -108.5,
+    -102.1,
+    0.0
+   ],
+   "rotation_yaw": 72.9,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 3.66,
+   "zone": "B",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_011",
+   "category": "DEBRIS_PILE",
+   "position": [
+    -49.9,
+    -50.3,
+    0.0
+   ],
+   "rotation_yaw": 94.3,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 2.2,
+   "zone": "B",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_012",
+   "category": "DEBRIS_PILE",
+   "position": [
+    62.5,
+    -105.6,
+    0.0
+   ],
+   "rotation_yaw": 240.8,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 2.18,
+   "zone": "C",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_013",
+   "category": "DEBRIS_PILE",
+   "position": [
+    148.3,
+    -57.6,
+    0.0
+   ],
+   "rotation_yaw": 351.8,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 4.66,
+   "zone": "C",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_014",
+   "category": "DEBRIS_PILE",
+   "position": [
+    127.4,
+    -37.3,
+    0.0
+   ],
+   "rotation_yaw": 77.5,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 4.64,
+   "zone": "C",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_015",
+   "category": "DEBRIS_PILE",
+   "position": [
+    147.0,
+    -66.3,
+    0.0
+   ],
+   "rotation_yaw": 52.5,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 4.67,
+   "zone": "C",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_016",
+   "category": "DEBRIS_PILE",
+   "position": [
+    94.7,
+    -11.6,
+    0.0
+   ],
+   "rotation_yaw": 280.6,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 2.28,
+   "zone": "C",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_017",
+   "category": "DEBRIS_PILE",
+   "position": [
+    73.3,
+    -65.2,
+    0.0
+   ],
+   "rotation_yaw": 149.7,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 2.23,
+   "zone": "C",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_018",
+   "category": "DEBRIS_PILE",
+   "position": [
+    86.1,
+    40.1,
+    0.0
+   ],
+   "rotation_yaw": 202.3,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 4.94,
+   "zone": "NEUTRAL",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_019",
+   "category": "DEBRIS_PILE",
+   "position": [
+    8.3,
+    94.6,
+    0.0
+   ],
+   "rotation_yaw": 300.9,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 4.36,
+   "zone": "NEUTRAL",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_020",
+   "category": "DEBRIS_PILE",
+   "position": [
+    -77.8,
+    54.5,
+    0.0
+   ],
+   "rotation_yaw": 356.9,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 2.73,
+   "zone": "NEUTRAL",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_021",
+   "category": "DEBRIS_PILE",
+   "position": [
+    -86.1,
+    -40.1,
+    0.0
+   ],
+   "rotation_yaw": 44.3,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 2.32,
+   "zone": "NEUTRAL",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_022",
+   "category": "DEBRIS_PILE",
+   "position": [
+    -8.3,
+    -94.6,
+    0.0
+   ],
+   "rotation_yaw": 48.2,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 2.81,
+   "zone": "NEUTRAL",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  },
+  {
+   "slot_id": "F1_DEBRIS_PILE_023",
+   "category": "DEBRIS_PILE",
+   "position": [
+    77.8,
+    -54.5,
+    0.0
+   ],
+   "rotation_yaw": 351.6,
+   "scale_band": [
+    2.0,
+    5.0
+   ],
+   "scale": 4.06,
+   "zone": "NEUTRAL",
+   "notes": "瓦礫遮蔽（≥1.10m）"
+  }
+ ]
+}

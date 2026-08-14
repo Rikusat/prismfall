@@ -30,8 +30,14 @@ public:
 	// どのワールドからでも安全に取得（VS マップ以外では nullptr → 呼び出し側は no-op）
 	static AXGearVSGameMode* Get(UWorld* World);
 
-private:
+protected:
+	// v6.0: F-1 派生用の可変点（実装は cpp = XGearTuning 参照。VSlice の既定挙動は不変）
+	virtual float SessionLimitSec() const;   // ≤0 = セッション無制限（最終サマリなし・中間サマリは継続）
+	virtual int32 ChaserCount() const;       // BeginPlay でスポーンする追尾機数
+
 	void LogSummary(bool bFinal);
+
+private:
 
 	float SessionT = 0.f;
 	float NextSummaryT = 0.f;

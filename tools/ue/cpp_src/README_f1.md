@@ -1,0 +1,42 @@
+# F-1 ソロフィールド — Ric 実機確認手順（docs/16 / build tag **v6.0**）
+
+## 手順（git pull 後）
+
+1. **コピー**: `tools\ue\cpp_src\XGear\` → `C:\UE\XGear5\Source\XGear5\XGear\` 上書き
+   （新規: XGearF1GameMode。更新: XGearTuning / XGearWarden / XGearShowcaseActor / XGearPawn / XGearVSGameMode）。
+2. **ビルド**: Build.bat（✅ `Build succeeded` → HUD タグ **v6.0 (2026-08-16f F1)** が検収）。
+3. **02 再実行**（冪等）: `SEN_CORE_KEEPER` / `SEN_SHARD_HOUND` を UE へインポート
+   （ログの体ごと3行 OK を確認）。
+4. **07 実行**: Tools > Execute Python Script → `tools\ue\07_build_field.py`
+   → `/Game/XGear/Maps/XGear_F1` 生成・保存。✅ END「正常終了」+ **カウント検証が全 OK**
+   （slot 8カテゴリ / guardians 3/3。NG 行があれば貼り付け）。
+5. **PIE**（Standalone・1人 — 自動設定済み）。
+
+## 見るべき点（PIE チェックリスト）
+
+| # | 確認 | 期待 |
+|---|------|------|
+| 1 | 起動ログ | `XGearF1GameMode ACTIVE roamBots=6` / `[WARDEN] ACTIVE ×3（territorial=true jurisdictionR=70）` / `[VS] XGearPawn ACTIVE bVSMode=true` |
+| 2 | **ゾーン識別**（クオリティゲート） | 中立紫のハブから見回して、**琥珀金 / シアン / マゼンタ**の3方向が色で読めること（境界ポスト48本×3 + 鉱石プロキシ + 巣コアの発光） |
+| 3 | 管轄の圧 | 管轄に入る → Guardian が**非失速でも** DETECT（ビーム）→ 追跡 → **重撃 250 + 大ノックバック**（死なない = floor で生存）→ 削られて失速すると**執行** |
+| 4 | 境界ダンス | 追われながら境界ポストの外へ出る → Guardian が**追跡をやめ帰還**すること（釣り出しの土台） |
+| 5 | 価値勾配 | 巣に近いほどクリスタル・上位エネミー（TITAN は巣のそば）。撃破でクリスタル drop・45s 再出現 |
+| 6 | ソロ機体 | 中立を徘徊する AI 機体 6 体（クラッシュ可能） |
+| 7 | **frame** | HUD `frame=` ≤16.7ms（Guardian 3体 Nanite 込み。**2回目以降の PIE** で計測 = PSO 後） |
+| 8 | NaNResets | 0 のまま（Guardian 3体の操舵積分下 = ゲート実効） |
+
+**スクショ**: ①中立ハブから3管轄方向のパノラマ（ゾーン識別の証拠） ②任意管轄の巣付近
+（Guardian + コア + 勾配） ③HUD 込みの frame 値。→ CC へ。
+
+## スロット差し替え（発注後）
+
+- 発注 = **docs/17_F1_OrderSheet.md**（18 モデルで 135 スロットが埋まる）。
+- 届いたら raw → CC が conform → `assets/f1_final/` → `08_swap_f1_slots.py`
+  （**DRY_RUN=True で計画確認 → False で本実行**・冪等）。
+
+## 実装の構造（レビュー用）
+
+- 管轄 Guardian = `bTerritorial`（**既定 false = XGear_VSlice の挙動は完全不変**）。
+  執行は VULNERABLE のみ（§2b 不変）・重撃は floor で必ず生存 → **死の経路は執行のみを維持**（docs/16 §3.2）。
+- 全値 CFG: `XGearTuning.h` F1 節 + 各スクリプト冒頭（f1_terrain / f1_slots / 07 は同値ミラー）。
+- スロット SSOT = `data/f1_slot_manifest.json`（決定論生成・2回実行一致を検証済み）。

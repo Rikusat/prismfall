@@ -39,7 +39,22 @@ public:
 	virtual void BeginPlay() override;
 
 	UPROPERTY(EditAnywhere, Category = "XGear")
-	FVector PatrolCenter = FVector::ZeroVector;
+	FVector PatrolCenter = FVector::ZeroVector;   // = 巣（F-1 では管轄の中心）
+
+	// ---- F-1 管轄モード（docs/16 §3.2 / 既定 false = VSlice 挙動は完全不変） ----
+	// true: 管轄内の非失速者にも aggro し重撃（F1GuardHeavyHitHp）。執行は VULNERABLE のみ（§2b 不変）。
+	//       管轄（JurisdictionRadiusM）外へは出ない = 境界 deaggro → 巣へ帰還。
+	UPROPERTY(EditAnywhere, Category = "XGear|F1")
+	bool bTerritorial = false;
+
+	UPROPERTY(EditAnywhere, Category = "XGear|F1")
+	float JurisdictionRadiusM = 0.f;      // 0 = 無制限（VSlice）。F-1 は 70
+
+	UPROPERTY(EditAnywhere, Category = "XGear|F1")
+	float PatrolRadiusM = 0.f;            // 0 = XGearTuning::WardenPatrolRadiusM を使用
+
+	UPROPERTY(EditAnywhere, Category = "XGear|F1")
+	float AggroRangeM = 0.f;              // 0 = XGearTuning::WardenAggroRangeM を使用
 
 	UPROPERTY(VisibleAnywhere, Category = "XGear")
 	EWardenState State = EWardenState::Patrol;
@@ -48,7 +63,11 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;
 
 private:
-	AXGearPawn* FindTarget() const;      // VULNERABLE かつ免疫なしのプレイヤー機
+	AXGearPawn* FindTarget() const;      // VSlice: VULNERABLE のみ / F-1 territorial: 管轄内の全プレイヤー
+	bool TargetLost(AXGearPawn* T, float DistM) const;
+	float PatrolR() const;
+	float AggroR() const;
+	float JurisdictionR() const;
 	void SetState(EWardenState NewState);
 	void MoveTowards(const FVector& TargetLoc, float SpeedMps, float Dt);
 	void GuardAgainstNaN();

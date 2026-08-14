@@ -1,0 +1,431 @@
+"""
+07_build_field.py — F-1 ソロフィールド XGear_F1 の構築（docs/16 / UE エディタで実行・冪等）
+
+🔴 前提: cpp_src **v6.0** ビルド済み / 02 で SEN_CORE_KEEPER・SEN_SHARD_HOUND インポート済み /
+       tools/f1_slots.py 実行済み（data/f1_slot_manifest.json）/ STAGE_F1_TERRAIN.glb あり。
+
+やること: ①地形インポート ②ゾーン色相マテリアル（琥珀金/シアン/マゼンタ/紫） ③スロットプロキシ
+  （manifest 駆動・タグ = slot_id） ④境界マーカー ⑤Guardian 3体（管轄 CFG） ⑥ポイントエネミー
+  （価値勾配・破壊可能） ⑦クリスタル ⑧不可視壁/PlayerStart/GameMode → カウント検証 → 保存。
+接地は高さ関数の決定論ミラー（tools/f1_terrain.py と同式）— トレース API 不使用 = 実行時リスクなし。
+"""
+
+import json
+import math
+import os
+import traceback
+
+import unreal
+
+REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
+LEVEL = "/Game/XGear/Maps/XGear_F1"
+TEMPLATE = "/Engine/Maps/Templates/Template_Default"
+F1_DIR = "/Game/XGear/F1"
+MAT_DIR = "/Game/XGear/Materials"
+AI_ROOT = "/Game/XGear/AI"
+GM_CLASS = "/Script/XGear5.XGearF1GameMode"
+WARDEN_CLASS = "/Script/XGear5.XGearWarden"
+SHOWCASE_CLASS = "/Script/XGear5.XGearShowcaseActor"
+PICKUP_CLASS = "/Script/XGear5.XGearPickup"
+M2CM = 100.0
+
+# ---- CFG（XGearTuning.h F1 節 / tools/f1_terrain.py / docs/16 と同値を保つ） -------
+FIELD_M = 420.0
+WALL_H_M = 20.0
+JR_RADIUS = 70.0
+JR_CENTER_DIST = 120.0
+JR = [("A", 90.0, "SEN_CRUSHER_WARDEN"), ("B", 210.0, "SEN_CORE_KEEPER"), ("C", 330.0, "SEN_SHARD_HOUND")]
+NEST_R, NEST_H, NEST_EDGE = 18.0, 2.0, 6.0
+RIM_H, RIM_W, GAP_HALF_DEG = 4.5, 9.0, 16.0
+RIM_JAG, RIM_VAR, SLAB_Q = 1.4, 0.35, 3.0
+HUB_BOWL_D, HUB_BOWL_R = 0.6, 60.0
+EDGE_MTN_START, EDGE_MTN_H, EDGE_JAG = 30.0, 12.0, 3.0
+UNDULATE_H = 0.8
+GUARD_PATROL_R, GUARD_AGGRO_R = 30.0, 45.0
+BOUNDARY_POSTS = 48              # 管轄境界マーカー本数/管轄
+ZONE_HUE = {"A": (1.0, 0.55, 0.10), "B": (0.10, 0.80, 1.0),
+            "C": (1.0, 0.15, 0.70), "NEUTRAL": (0.45, 0.20, 0.95)}
+# ポイントエネミー（価値勾配 = docs/16 §3.2。tier: HP/drop/FakeRPMn）
+PE_TIER = {"MON_CRYSTAL_SPIDER": (150.0, 1, 0.5), "MON_SHARD_GOLEM": (250.0, 2, 0.6),
+           "MON_SHIELD_CRAB": (350.0, 3, 0.7), "MON_PRISM_SENTRY": (350.0, 3, 0.7),
+           "MON_CRYSTAL_BEHEMOTH": (500.0, 4, 0.8), "MON_CRUSHER_TITAN": (800.0, 6, 0.9)}
+PE_PLACEMENT = [  # (ring, key, count)  ring: nest/inner/outer
+    ("nest", "MON_CRUSHER_TITAN", 1),
+    ("inner", "MON_CRYSTAL_BEHEMOTH", 1), ("inner", "MON_SHIELD_CRAB", 1), ("inner", "MON_PRISM_SENTRY", 1),
+    ("outer", "MON_SHARD_GOLEM", 2), ("outer", "MON_CRYSTAL_SPIDER", 2),
+]
+PE_NEUTRAL = [("MON_CRYSTAL_SPIDER", 3)]
+CRY = {"nest": 6, "inner": 8, "outer": 8, "neutral": 10}   # クリスタル数（価値勾配）
+
+CENTERS = {z: (JR_CENTER_DIST * math.cos(math.radians(a)),
+               JR_CENTER_DIST * math.sin(math.radians(a))) for z, a, _ in JR}
+
+
+def smooth01(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def gap_mask(cx, cy, px, py):
+    to_map = math.degrees(math.atan2(-cy, -cx))
+    ang = math.degrees(math.atan2(py - cy, px - cx))
+    m = 1.0
+    for gap_dir in (to_map, to_map + 100.0):
+        d = abs((ang - gap_dir + 180.0) % 360.0 - 180.0)
+        m = min(m, smooth01((d - GAP_HALF_DEG) / 10.0))
+    return m
+
+
+def ground_m(px, py):
+    """tools/f1_terrain.py の height() と同式（決定論ミラー・m 単位）"""
+    u = UNDULATE_H * math.sin(px * 0.011 + 1.7) * math.sin(py * 0.013 + 0.4) \
+        + 0.5 * UNDULATE_H * math.sin((px + py) * 0.007 + 3.1)
+    h = math.floor(u * SLAB_Q) / SLAB_Q
+    r0 = math.hypot(px, py)
+    h -= HUB_BOWL_D * smooth01((HUB_BOWL_R - r0) / 25.0)
+    for zi, (cx, cy) in enumerate(CENTERS.values()):
+        d = math.hypot(px - cx, py - cy)
+        ang = math.atan2(py - cy, px - cx)
+        rim_gauss = math.exp(-((d - JR_RADIUS) / RIM_W) ** 2) * gap_mask(cx, cy, px, py)
+        rim_h = RIM_H * (1.0 + RIM_VAR * math.sin(ang * 5.0 + zi * 2.1))
+        h += rim_gauss * (rim_h + RIM_JAG * abs(math.sin(d * 0.9 + ang * 3.0)))
+        if d < NEST_R + NEST_EDGE:
+            h += NEST_H * smooth01((NEST_R + NEST_EDGE - d) / NEST_EDGE)
+        if d < JR_RADIUS:
+            h += 0.5 * math.sin(px * 0.05 + cy) * math.sin(py * 0.05 + cx) \
+                * smooth01((JR_RADIUS - d) / 15.0)
+    half = FIELD_M / 2.0
+    e = min(half - abs(px), half - abs(py))
+    if e < EDGE_MTN_START:
+        t = (EDGE_MTN_START - e) / EDGE_MTN_START
+        ridge = 0.7 + 0.3 * abs(math.sin(px * 0.09) * math.sin(py * 0.11))
+        h += t * t * (EDGE_MTN_H * ridge + EDGE_JAG * abs(math.sin((px - py) * 0.13)))
+    return h
+
+
+les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+eal = unreal.EditorAssetLibrary
+at = unreal.AssetToolsHelpers.get_asset_tools()
+mel = unreal.MaterialEditingLibrary
+
+unreal.log_warning("=== 07_build_field v1 START ===")
+
+if eal.does_asset_exist(LEVEL):
+    les.load_level(LEVEL)
+    removed = 0
+    for a in list(eas.get_all_level_actors()):
+        if a.get_actor_label().startswith("F1_"):
+            eas.destroy_actor(a)
+            removed += 1
+    unreal.log(f"既存レベルを再構築（F1_ アクタ {removed} 体を削除）")
+else:
+    assert les.new_level_from_template(LEVEL, TEMPLATE), "テンプレートからのレベル作成に失敗"
+    for a in list(eas.get_all_level_actors()):
+        if a.get_actor_label() == "Floor":
+            eas.destroy_actor(a)
+
+try:
+    ps = unreal.get_default_object(unreal.LevelEditorPlaySettings)
+    ps.set_editor_property("play_net_mode", unreal.PlayNetMode.PIE_STANDALONE)
+    ps.set_editor_property("play_number_of_clients", 1)
+except Exception as e:  # noqa: BLE001
+    unreal.log_warning(f"PIE 設定の自動変更に失敗: {e!r}")
+
+build_error = None
+report = {}
+try:
+    # ---- GameMode / PlayerStart（中立ハブ = 中央） --------------------------------
+    gm_cls = unreal.load_class(None, GM_CLASS)
+    assert gm_cls, f"{GM_CLASS} がロードできない — cpp_src v6.0 をビルドしてから実行"
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    ws = unreal.GameplayStatics.get_actor_of_class(world, unreal.WorldSettings)
+    ws.set_editor_property("default_game_mode", gm_cls)
+    starts = [a for a in eas.get_all_level_actors() if isinstance(a, unreal.PlayerStart)]
+    hub_z = ground_m(0, 0) * M2CM + 150
+    if starts:
+        starts[0].set_actor_location(unreal.Vector(0, 0, hub_z), False, False)
+        for extra in starts[1:]:
+            eas.destroy_actor(extra)
+    else:
+        eas.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(0, 0, hub_z), unreal.Rotator(0, 90, 0))
+    unreal.log("✅ GameMode = XGearF1GameMode / PlayerStart = 中立ハブ (0,0)")
+
+    # ---- 地形インポート ------------------------------------------------------------
+    terrain_glb = os.path.join(REPO, "assets", "stages", "STAGE_F1_TERRAIN.glb")
+    assert os.path.exists(terrain_glb), "STAGE_F1_TERRAIN.glb が無い — tools/f1_terrain.py を先に実行"
+    existing = eal.list_assets(F1_DIR, recursive=True) or []
+    t_meshes = [p for p in existing if eal.find_asset_data(p).asset_class_path.asset_name == "StaticMesh"
+                and "TERRAIN" in p.upper()]
+    if not t_meshes:
+        task = unreal.AssetImportTask()
+        task.filename = terrain_glb
+        task.destination_path = F1_DIR
+        task.automated = True
+        task.save = True
+        task.replace_existing = True
+        at.import_asset_tasks([task])
+        existing = eal.list_assets(F1_DIR, recursive=True) or []
+        t_meshes = [p for p in existing if eal.find_asset_data(p).asset_class_path.asset_name == "StaticMesh"]
+    assert t_meshes, "地形 StaticMesh のインポートに失敗"
+    terrain_mesh = eal.load_asset(t_meshes[0])
+
+    # ---- マテリアル（地形 / 遺構 / ゾーン発光 ×4） --------------------------------
+    def make_simple_mat(name, base_rgb, rough, metal=0.0, emis_rgb=None, emis_k=0.0):
+        path = f"{MAT_DIR}/{name}"
+        if eal.does_asset_exist(path):
+            return eal.load_asset(path)
+        m = at.create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+        c = mel.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -500, -200)
+        c.set_editor_property("constant", unreal.LinearColor(*base_rgb, 1.0))
+        mel.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+        r = mel.create_material_expression(m, unreal.MaterialExpressionConstant, -500, 0)
+        r.set_editor_property("r", rough)
+        mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+        mt = mel.create_material_expression(m, unreal.MaterialExpressionConstant, -500, 100)
+        mt.set_editor_property("r", metal)
+        mel.connect_material_property(mt, "", unreal.MaterialProperty.MP_METALLIC)
+        if emis_rgb:
+            e = mel.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -500, 250)
+            e.set_editor_property("constant", unreal.LinearColor(emis_rgb[0] * emis_k, emis_rgb[1] * emis_k,
+                                                                emis_rgb[2] * emis_k, 1.0))
+            mel.connect_material_property(e, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        mel.recompile_material(m)
+        eal.save_asset(path)
+        return m
+
+    m_terrain = make_simple_mat("M_F1_Terrain", (0.030, 0.028, 0.050), 0.35)   # 暗色・低ラフ = 鏡面平原
+    m_ruin = make_simple_mat("M_F1_Ruin", (0.08, 0.08, 0.10), 0.55, metal=0.7)
+    m_zone = {z: make_simple_mat(f"M_F1_Ore_{z}", (0.02, 0.02, 0.03), 0.3,
+                                 emis_rgb=ZONE_HUE[z], emis_k=5.0) for z in ZONE_HUE}
+
+    ta = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    ta.set_actor_label("F1_TERRAIN")
+    ta.static_mesh_component.set_static_mesh(terrain_mesh)
+    ta.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
+    ta.static_mesh_component.set_material(0, m_terrain)
+
+    PLANE = eal.load_asset("/Engine/BasicShapes/Plane")
+    CUBE = eal.load_asset("/Engine/BasicShapes/Cube")
+    CYL = eal.load_asset("/Engine/BasicShapes/Cylinder")
+    CONE = eal.load_asset("/Engine/BasicShapes/Cone")
+    SPHERE = eal.load_asset("/Engine/BasicShapes/Sphere")
+
+    def spawn_prim(label, mesh, loc, scale, mat=None, yaw=0.0, hidden=False, tags=None):
+        a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*loc), unreal.Rotator(0, yaw, 0))
+        a.set_actor_label(label)
+        a.static_mesh_component.set_static_mesh(mesh)
+        a.set_actor_scale3d(unreal.Vector(*scale))
+        a.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
+        if mat:
+            a.static_mesh_component.set_material(0, mat)
+        if hidden:
+            a.set_actor_hidden_in_game(True)
+        if tags:
+            a.set_editor_property("tags", [unreal.Name(t) for t in tags])
+        return a
+
+    # ---- スロットプロキシ（manifest 駆動） ----------------------------------------
+    with open(os.path.join(REPO, "data", "f1_slot_manifest.json"), encoding="utf-8") as f:
+        slot_manifest = json.load(f)
+    spawned = {}
+    for s in slot_manifest["slots"]:
+        cat, sid, z = s["category"], s["slot_id"], s["zone"]
+        x, y = s["position"][0], s["position"][1]
+        sc = s["scale"]
+        gz = ground_m(x, y) * M2CM
+        mat = m_zone[z] if cat.startswith(("ORE", "NEST")) else m_ruin
+        if cat in ("ORE_SPIRE_L",):
+            spec = (CONE, (sc * 0.35, sc * 0.35, sc), gz)
+        elif cat == "ORE_CLUSTER_M":
+            spec = (CONE, (sc * 0.55, sc * 0.55, sc * 0.8), gz)
+        elif cat == "ORE_SHARD_S":
+            spec = (CONE, (sc * 0.6, sc * 0.6, sc), gz)
+        elif cat == "RUIN_PYLON":
+            spec = (CUBE, (sc * 0.14, sc * 0.14, sc), gz)
+        elif cat == "RUIN_ARCH":
+            spec = (CUBE, (sc, 2.0, 2.5), gz + 8.0 * M2CM)   # 梁のみの簡易アーチ（遺構断片）
+        elif cat == "RING_PLATFORM":
+            spec = (CYL, (sc, sc, 0.8), gz)
+        elif cat == "NEST_CORE":
+            spec = (SPHERE, (sc, sc, sc), gz + (sc / 2.0 + 2.0) * M2CM)
+        else:  # DEBRIS_PILE
+            spec = (CUBE, (sc, sc * 0.8, sc * 0.7), gz)
+        mesh, scale, zpos = spec
+        spawn_prim(f"F1_SLOT_{sid}", mesh, (x * M2CM, y * M2CM, zpos), scale, mat=mat,
+                   yaw=s["rotation_yaw"], tags=["F1_SLOT", sid, cat, z])
+        spawned[cat] = spawned.get(cat, 0) + 1
+    report["slots"] = spawned
+
+    # ---- 管轄境界マーカー ----------------------------------------------------------
+    for z, a_deg, _key in JR:
+        cx, cy = CENTERS[z]
+        for k in range(BOUNDARY_POSTS):
+            ang = 2 * math.pi * k / BOUNDARY_POSTS
+            x, y = cx + JR_RADIUS * math.cos(ang), cy + JR_RADIUS * math.sin(ang)
+            gz = ground_m(x, y) * M2CM
+            spawn_prim(f"F1_BND_{z}_{k:02d}", CYL, (x * M2CM, y * M2CM, gz + 200),
+                       (0.25, 0.25, 4.0), mat=m_zone[z])
+    report["boundary_posts"] = BOUNDARY_POSTS * 3
+
+    # ---- Guardian 3体 --------------------------------------------------------------
+    warden_cls = unreal.load_class(None, WARDEN_CLASS)
+    assert warden_cls, f"{WARDEN_CLASS} がロードできない"
+
+    def find_mesh(key):
+        for p in eal.list_assets(f"{AI_ROOT}/{key}", recursive=True) or []:
+            if eal.find_asset_data(p).asset_class_path.asset_name == "StaticMesh":
+                return eal.load_asset(p)
+        return None
+
+    def set_prop(actor, names, value, label):
+        for nm in names:
+            try:
+                actor.set_editor_property(nm, value)
+                return True
+            except Exception:
+                continue
+        unreal.log_warning(f"{label}: {names[0]} 設定不可（🔴 CC へ報告）")
+        return False
+
+    n_guard = 0
+    for z, a_deg, key in JR:
+        cx, cy = CENTERS[z]
+        mesh = find_mesh(key)
+        if not mesh:
+            unreal.log_error(f"🔴 {key} が未インポート — 02 を先に実行（Guardian {z} をスキップ）")
+            continue
+        gz = ground_m(cx + GUARD_PATROL_R, cy) * M2CM
+        w = eas.spawn_actor_from_class(warden_cls,
+                                       unreal.Vector((cx + GUARD_PATROL_R) * M2CM, cy * M2CM, gz + 615),
+                                       unreal.Rotator(0, 0, 0))
+        w.set_actor_label(f"F1_GUARDIAN_{z}_{key}")
+        w.get_editor_property("mesh").set_static_mesh(mesh)
+        set_prop(w, ["patrol_center"], unreal.Vector(cx * M2CM, cy * M2CM, 0), key)
+        set_prop(w, ["territorial", "b_territorial"], True, key)
+        set_prop(w, ["jurisdiction_radius_m"], JR_RADIUS, key)
+        set_prop(w, ["patrol_radius_m"], GUARD_PATROL_R, key)
+        set_prop(w, ["aggro_range_m"], GUARD_AGGRO_R, key)
+        n_guard += 1
+    report["guardians"] = n_guard
+
+    # ---- ポイントエネミー（価値勾配・破壊可能） ------------------------------------
+    showcase_cls = unreal.load_class(None, SHOWCASE_CLASS)
+    assert showcase_cls, f"{SHOWCASE_CLASS} がロードできない"
+    import hashlib
+
+    def h01(s):
+        return int.from_bytes(hashlib.md5(s.encode()).digest()[:4], "little") / 0xFFFFFFFF
+
+    RING_R = {"nest": (6.0, 16.0), "inner": (20.0, 38.0), "outer": (44.0, 66.0)}
+    n_pe = 0
+    for z, a_deg, _k in JR:
+        cx, cy = CENTERS[z]
+        for ring, key, count in PE_PLACEMENT:
+            for i in range(count):
+                lo, hi = RING_R[ring]
+                r = lo + (hi - lo) * h01(f"{z}{ring}{key}{i}r")
+                ang = 2 * math.pi * h01(f"{z}{ring}{key}{i}a")
+                x, y = cx + r * math.cos(ang), cy + r * math.sin(ang)
+                mesh = find_mesh(key)
+                if not mesh:
+                    unreal.log_warning(f"SKIP PE {key}: 未インポート")
+                    continue
+                hp, drop, rpmn = PE_TIER[key]
+                gz = ground_m(x, y) * M2CM
+                e = eas.spawn_actor_from_class(showcase_cls, unreal.Vector(x * M2CM, y * M2CM, gz + 100),
+                                               unreal.Rotator(0, 360 * h01(f"{z}{key}{i}y"), 0))
+                e.set_actor_label(f"F1_PE_{z}_{ring}_{key}_{i}")
+                e.set_editor_property("model_key", key)
+                e.get_editor_property("mesh").set_static_mesh(mesh)
+                set_prop(e, ["destructible", "b_destructible"], True, key)
+                set_prop(e, ["health_max"], hp, key)
+                set_prop(e, ["drop_crystals"], drop, key)
+                set_prop(e, ["fake_rp_mn", "fake_rpmn"], rpmn, key)
+                n_pe += 1
+    for key, count in PE_NEUTRAL:
+        for i in range(count):
+            ang = 2 * math.pi * (i / count) + 0.8
+            x, y = 90.0 * math.cos(ang), 90.0 * math.sin(ang)
+            mesh = find_mesh(key)
+            if not mesh:
+                continue
+            hp, drop, rpmn = PE_TIER[key]
+            gz = ground_m(x, y) * M2CM
+            e = eas.spawn_actor_from_class(showcase_cls, unreal.Vector(x * M2CM, y * M2CM, gz + 100),
+                                           unreal.Rotator(0, 0, 0))
+            e.set_actor_label(f"F1_PE_N_{key}_{i}")
+            e.set_editor_property("model_key", key)
+            e.get_editor_property("mesh").set_static_mesh(mesh)
+            set_prop(e, ["destructible", "b_destructible"], True, key)
+            set_prop(e, ["health_max"], hp, key)
+            set_prop(e, ["drop_crystals"], drop, key)
+            n_pe += 1
+    report["point_enemies"] = n_pe
+
+    # ---- クリスタル（価値勾配） -----------------------------------------------------
+    pickup_cls = unreal.load_class(None, PICKUP_CLASS)
+    assert pickup_cls, f"{PICKUP_CLASS} がロードできない"
+    n_cry = 0
+    for z, a_deg, _k in JR:
+        cx, cy = CENTERS[z]
+        for ring, count in (("nest", CRY["nest"]), ("inner", CRY["inner"]), ("outer", CRY["outer"])):
+            lo, hi = RING_R[ring]
+            for i in range(count):
+                r = lo + (hi - lo) * h01(f"cry{z}{ring}{i}r")
+                ang = 2 * math.pi * h01(f"cry{z}{ring}{i}a")
+                x, y = cx + r * math.cos(ang), cy + r * math.sin(ang)
+                gz = ground_m(x, y) * M2CM
+                c = eas.spawn_actor_from_class(pickup_cls, unreal.Vector(x * M2CM, y * M2CM, gz + 90),
+                                               unreal.Rotator(0, 0, 0))
+                c.set_actor_label(f"F1_CRY_{z}_{ring}_{i}")
+                n_cry += 1
+    for i in range(CRY["neutral"]):
+        ang = 2 * math.pi * i / CRY["neutral"] + 0.4
+        r = 70 + 100 * h01(f"cryN{i}")
+        x, y = r * math.cos(ang), r * math.sin(ang)
+        if any(math.hypot(x - CENTERS[z][0], y - CENTERS[z][1]) < JR_RADIUS + 4 for z in CENTERS):
+            continue
+        gz = ground_m(x, y) * M2CM
+        c = eas.spawn_actor_from_class(pickup_cls, unreal.Vector(x * M2CM, y * M2CM, gz + 90),
+                                       unreal.Rotator(0, 0, 0))
+        c.set_actor_label(f"F1_CRY_N_{i}")
+        n_cry += 1
+    report["crystals"] = n_cry
+
+    # ---- 不可視壁 -------------------------------------------------------------------
+    half = FIELD_M / 2.0 * M2CM
+    wz = WALL_H_M / 2.0 * M2CM
+    for label, loc, scale in [
+        ("F1_Wall_N", (0,  half + 50, wz), (FIELD_M + 2, 1.0, WALL_H_M)),
+        ("F1_Wall_S", (0, -half - 50, wz), (FIELD_M + 2, 1.0, WALL_H_M)),
+        ("F1_Wall_E", ( half + 50, 0, wz), (1.0, FIELD_M + 2, WALL_H_M)),
+        ("F1_Wall_W", (-half - 50, 0, wz), (1.0, FIELD_M + 2, WALL_H_M)),
+    ]:
+        spawn_prim(label, CUBE, loc, scale, hidden=True)
+
+    # ---- カウント検証（機械判定 / Phase 6） ----------------------------------------
+    unreal.log_warning("=== 07 カウント検証 ===")
+    want = slot_manifest["_meta"]["counts"]
+    ok_all = True
+    for cat, w_n in want.items():
+        got = spawned.get(cat, 0)
+        ok = got == w_n
+        ok_all = ok_all and ok
+        unreal.log(f"slot {cat}: {got}/{w_n} {'OK' if ok else '🔴 NG'}")
+    unreal.log(f"guardians: {report['guardians']}/3 {'OK' if report['guardians'] == 3 else '🔴 NG'}")
+    unreal.log(f"point_enemies: {report['point_enemies']} / crystals: {report['crystals']} / "
+               f"boundary_posts: {report['boundary_posts']}")
+    if not ok_all or report["guardians"] != 3:
+        unreal.log_error("🔴 カウント不一致あり — 上の NG 行を CC へ")
+
+except Exception:  # noqa: BLE001
+    build_error = traceback.format_exc()
+    unreal.log_error("🔴 構築中に例外（保存は実行される）:\n" + build_error)
+finally:
+    les.save_current_level()
+    if build_error:
+        unreal.log_error("=== 07_build_field v1 END（🔴 例外あり — トレースバックを CC へ） ===")
+    else:
+        unreal.log_warning("=== 07_build_field v1 END（正常終了・保存済み） ===")
+        unreal.log("次: PIE → タグ v6.0 / XGearF1GameMode ACTIVE / [WARDEN] ACTIVE ×3 を確認 → 探索")

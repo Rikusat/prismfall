@@ -103,7 +103,9 @@ public:
 	// ---- 縦切り V1（docs/15 / 柱②③④）----
 	bool IsVulnerable() const { return bVulnerable; }
 	bool IsImmune() const { return ImmunityTimer > 0.f; }
-	void SetChasedByWarden(bool bChased) { bChasedByWarden = bChased; }
+	bool IsDying() const { return bDying; }
+	// F-1 で複数 Guardian が同時に追うため、追跡者集合で管理（v6.0。単独 Warden の挙動は不変）
+	void SetChasedByWarden(AActor* Warden, bool bChased);
 	void TakeClashDamage(float HpAmount);          // §2.2 適用（pvp_damage_floor で 0 には落ちない）
 	void ExecuteKill(AActor* Executor);            // WARDEN の執行（HP=0 → シャード散布 → respawn）
 	void GrantCrystal();                            // §9 crystal_*
@@ -182,6 +184,7 @@ private:
 	bool bVSMode = false;                // BeginPlay で判定（V-0/D-1 マップでは従来挙動 = ダメージ不適用）
 	bool bVulnerable = false;
 	bool bChasedByWarden = false;
+	TSet<TWeakObjectPtr<AActor>> ChasingWardens;
 	float BelowThrTime = 0.f;
 	float AboveThrTime = 0.f;
 	float VulnStartT = 0.f;

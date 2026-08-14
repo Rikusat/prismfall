@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v5.5 (2026-08-16e VSlice)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v6.0 (2026-08-16f F1)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -154,6 +154,26 @@ namespace XGearTuning
 	constexpr float VulnFadeAlpha        = 0.15f;  // VULNERABLE 中の危険色調（ビネット代替の常時フェード）
 	constexpr float ChasedPulseAlpha     = 0.12f;  // WARDEN 接近の脈動加算
 	constexpr float WardenSlamLiftCm     = 180.f;  // windup 中に 12m 体が振りかぶる見た目リフト
+
+	// ---- F-1 ソロフィールド（docs/16 / 2026-08-16 長時間自立タスク・暫定裁定は docs/16 §9） ----
+	// 幾何（docs/16 §1 = tools/f1_terrain.py / tools/f1_slots.py と同値を保つ）
+	constexpr float F1FieldSizeM       = 420.f;
+	constexpr float F1WallHeightM      = 20.f;
+	constexpr float F1JrRadiusM        = 70.f;   // 管轄半径 = Guardian の絶対リーシュ（境界 deaggro）
+	constexpr float F1JrCenterDistM    = 120.f;
+	constexpr float F1NestRadiusM      = 18.f;
+	constexpr float F1InnerRadiusM     = 40.f;
+	// 管轄 Guardian（bTerritorial / docs/16 §3.2。§2b の執行 = VULNERABLE のみは不変）
+	constexpr float F1GuardPatrolRM    = 30.f;   // 巣の周回半径
+	constexpr float F1GuardAggroRM     = 45.f;   // 非失速者にもこの距離で aggro（管轄内限定）
+	constexpr float F1GuardHeavyHitHp  = 250.f;  // 重撃（執行ではない・floor で必ず生存 → 失速への圧）
+	constexpr float F1GuardHeavyKbMps  = 9.f;    // 重撃ノックバック
+	constexpr float F1GuardHeavyCdSec  = 3.0f;   // 重撃後の隙（Recover に合流）
+	// ポイントエネミー（tier: HP / 撃破時クリスタル drop 数 / FakeRPMn）
+	constexpr float F1EnemyRespawnSec  = 45.f;
+	// 配置数（07 の CFG ミラー。価値テーブル = docs/16 §3.2）
+	constexpr int32 F1RoamBotCount     = 6;      // 中立を徘徊するソロモード機体（暫定解釈 = AI 機体群）
+	constexpr float F1RoamRadiusM      = 150.f;
 
 	// ---- スパイク専用（docs 未定義・実装都合。本実装のみで使用） -----------------
 	constexpr float KbSpeedScaleMps   = 4.0f;   // ノックバック速度 = KKb × ClashPower_win × これ

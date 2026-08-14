@@ -31,26 +31,58 @@ AXGearWarden::AXGearWarden()
 	Mesh->SetCastShadow(false);
 }
 
+// F-1 の per-instance 上書き（0 = VSlice 既定 = XGearTuning 定数）
+float AXGearWarden::PatrolR() const { return PatrolRadiusM > 0.f ? PatrolRadiusM : WardenPatrolRadiusM; }
+float AXGearWarden::AggroR() const { return AggroRangeM > 0.f ? AggroRangeM : WardenAggroRangeM; }
+float AXGearWarden::JurisdictionR() const { return JurisdictionRadiusM > 0.f ? JurisdictionRadiusM : 1e9f; }
+
 void AXGearWarden::BeginPlay()
 {
 	Super::BeginPlay();
 	BaseZ = GetActorLocation().Z;
-	// 現在位置から巡回リング上の最近角へ
 	const FVector D = GetActorLocation() - PatrolCenter;
 	PatrolAngleRad = FMath::Atan2(D.Y, D.X);
-	UE_LOG(LogTemp, Warning, TEXT("[WARDEN] ACTIVE patrolR=%.0fm chase=%.1fm/s（🔴調整枠・裁定3）"),
-	       WardenPatrolRadiusM, WardenChaseMps);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[WARDEN] ACTIVE %s patrolR=%.0fm chase=%.1fm/s territorial=%s jurisdictionR=%.0fm"),
+	       *GetName(), PatrolR(), WardenChaseMps,
+	       bTerritorial ? TEXT("true") : TEXT("false"), JurisdictionRadiusM);
 }
 
 AXGearPawn* AXGearWarden::FindTarget() const
 {
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
-	if (P && P->IsVulnerable() && !P->IsImmune())
+	if (!P || P->IsImmune() || P->IsDying())
 	{
-		return P;
+		return nullptr;
 	}
-	return nullptr;
+	if (bTerritorial)
+	{
+		// F-1: 管轄内なら非失速者にも aggro（docs/16 §3.2。攻撃は重撃 — 執行は VULNERABLE のみ）
+		const float DistNest = FVector::Dist2D(P->GetActorLocation(), PatrolCenter) / M2CM;
+		const float DistMe = FVector::Dist2D(P->GetActorLocation(), GetActorLocation()) / M2CM;
+		if (DistNest <= JurisdictionR() && DistMe <= AggroR())
+		{
+			return P;
+		}
+		return nullptr;
+	}
+	return P->IsVulnerable() ? P : nullptr;
+}
+
+bool AXGearWarden::TargetLost(AXGearPawn* T, float DistM) const
+{
+	if (!T || T->IsImmune() || T->IsDying())
+	{
+		return true;
+	}
+	if (bTerritorial)
+	{
+		// 境界 deaggro: 対象が管轄外へ出たら追わない（境界ダンス・釣り出しの土台）
+		const float DistNest = FVector::Dist2D(T->GetActorLocation(), PatrolCenter) / M2CM;
+		return DistNest > JurisdictionR() || DistM > WardenDeaggroRangeM;
+	}
+	return !T->IsVulnerable() || DistM > WardenDeaggroRangeM;
 }
 
 void AXGearWarden::SetState(EWardenState NewState)
@@ -62,7 +94,7 @@ void AXGearWarden::SetState(EWardenState NewState)
 	State = NewState;
 	StateTimer = 0.f;
 	static const TCHAR* Names[] = {TEXT("PATROL"), TEXT("DETECT"), TEXT("CHASE"), TEXT("ATTACK"), TEXT("RECOVER")};
-	UE_LOG(LogTemp, Log, TEXT("[WARDEN] state=%s"), Names[static_cast<int32>(NewState)]);
+	UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s state=%s"), *GetName(), Names[static_cast<int32>(NewState)]);
 }
 
 void AXGearWarden::MoveTowards(const FVector& TargetLoc, float SpeedMps, float Dt)
@@ -87,7 +119,7 @@ void AXGearWarden::GuardAgainstNaN()
 		++GXGearNaNResetCount;
 		UE_LOG(LogTemp, Warning, TEXT("[WARDEN] NaN/逸脱を検知しリセット loc=%s (累計 %d)"),
 		       *L.ToString(), GXGearNaNResetCount);
-		SetActorLocation(PatrolCenter + FVector(WardenPatrolRadiusM * M2CM, 0.f, BaseZ));
+		SetActorLocation(PatrolCenter + FVector(PatrolR() * M2CM, 0.f, BaseZ));
 		SetState(EWardenState::Patrol);
 	}
 }
@@ -98,24 +130,35 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	const float Dt = FMath::Min(DeltaSeconds, MaxSimDt);   // D-3 安定化パターン
 	StateTimer += Dt;
 
-	AXGearPawn* Vulnerable = FindTarget();
+	AXGearPawn* Candidate = FindTarget();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	AXGearPawn* Player = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
 	const float DistM = Player ? FVector::Dist2D(Player->GetActorLocation(), GetActorLocation()) / M2CM : 1e9f;
+	const float MyDistNest = FVector::Dist2D(GetActorLocation(), PatrolCenter) / M2CM;
 
 	switch (State)
 	{
 	case EWardenState::Patrol:
 	{
-		// 固定リング巡回（§2b.6 / 解析位置 = 積分なし）
-		PatrolAngleRad += (WardenPatrolMps / WardenPatrolRadiusM) * Dt;
-		const FVector P = PatrolCenter + FVector(FMath::Cos(PatrolAngleRad), FMath::Sin(PatrolAngleRad), 0.f)
-			* WardenPatrolRadiusM * M2CM;
-		SetActorLocation(FVector(P.X, P.Y, BaseZ));
-		SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(PatrolAngleRad) + 90.f, 0.f));
-		if (Vulnerable && DistM < WardenAggroRangeM)
+		if (MyDistNest > PatrolR() + 8.f)
 		{
-			Target = Vulnerable;
+			// リーシュ帰還: 巣へ歩いて戻る（解析リングへの瞬間スナップをしない）
+			MoveTowards(PatrolCenter, WardenChaseMps * 0.8f, Dt);
+			const FVector D = GetActorLocation() - PatrolCenter;
+			PatrolAngleRad = FMath::Atan2(D.Y, D.X);
+		}
+		else
+		{
+			// 固定リング巡回（§2b.6 / 解析位置 = 積分なし）
+			PatrolAngleRad += (WardenPatrolMps / PatrolR()) * Dt;
+			const FVector P = PatrolCenter + FVector(FMath::Cos(PatrolAngleRad), FMath::Sin(PatrolAngleRad), 0.f)
+				* PatrolR() * M2CM;
+			SetActorLocation(FVector(P.X, P.Y, BaseZ));
+			SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(PatrolAngleRad) + 90.f, 0.f));
+		}
+		if (Candidate && DistM < AggroR())
+		{
+			Target = Candidate;
 			SetState(EWardenState::Detect);
 		}
 		break;
@@ -123,7 +166,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	case EWardenState::Detect:
 	{
 		AXGearPawn* T = Target.Get();
-		if (!T || !T->IsVulnerable() || T->IsImmune() || DistM > WardenDeaggroRangeM)
+		if (TargetLost(T, DistM))
 		{
 			SetState(EWardenState::Patrol);
 			break;
@@ -140,12 +183,19 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	case EWardenState::Chase:
 	{
 		AXGearPawn* T = Target.Get();
-		if (!T || !T->IsVulnerable() || T->IsImmune() || DistM > WardenDeaggroRangeM)
+		if (TargetLost(T, DistM))
 		{
 			SetState(EWardenState::Patrol);
 			break;
 		}
-		MoveTowards(T->GetActorLocation(), WardenChaseMps, Dt);   // 🔴 調整枠の本体（裁定3）
+		// 🔴 自分自身のリーシュ: 管轄境界を越えてまで追わない（F-1）
+		if (bTerritorial && MyDistNest > JurisdictionR())
+		{
+			UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s 境界リーシュ → 帰還"), *GetName());
+			SetState(EWardenState::Patrol);
+			break;
+		}
+		MoveTowards(T->GetActorLocation(), WardenChaseMps, Dt);   // 🔴 調整枠の本体（裁定3・凍結）
 		if (FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM < WardenAttackRangeM)
 		{
 			SetState(EWardenState::Attack);
@@ -167,16 +217,25 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			DrawDebugSphere(GetWorld(), GetActorLocation() + FVector(0, 0, 50.f),
 			                WardenAttackRangeM * M2CM, 24, FColor::Red, false, 0.5f, 0, 10.f);
 			AXGearPawn* T = Target.Get();
-			const bool bHit = T && T->IsVulnerable() && !T->IsImmune()
+			const bool bInRange = T && !T->IsImmune() && !T->IsDying()
 				&& FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM < WardenAttackRangeM * 1.2f;
-			if (bHit)
+			if (bInRange && T->IsVulnerable())
 			{
-				UE_LOG(LogTemp, Warning, TEXT("[WARDEN] ATTACK 命中 → 執行"));
+				UE_LOG(LogTemp, Warning, TEXT("[WARDEN] %s ATTACK 命中 → 執行"), *GetName());
 				T->ExecuteKill(this);
+			}
+			else if (bInRange && bTerritorial)
+			{
+				// F-1: 非失速者への重撃（執行ではない。floor で必ず生存 = 死の経路は執行のみを維持）
+				UE_LOG(LogTemp, Warning, TEXT("[WARDEN] %s 重撃 %.0f（非失速 → 失速への圧）"),
+				       *GetName(), F1GuardHeavyHitHp);
+				T->TakeClashDamage(F1GuardHeavyHitHp);
+				const FVector Away = (T->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+				T->ApplyClashKnockback(Away, F1GuardHeavyKbMps);
 			}
 			else
 			{
-				UE_LOG(LogTemp, Log, TEXT("[WARDEN] ATTACK 空振り（回避成功）"));
+				UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s ATTACK 空振り（回避成功）"), *GetName());
 			}
 			SetState(EWardenState::Recover);
 		}
@@ -184,7 +243,9 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	}
 	case EWardenState::Recover:
 	{
-		if (StateTimer >= WardenRecoverSec)
+		const float RecoverSec = bTerritorial ? FMath::Max(WardenRecoverSec, F1GuardHeavyCdSec)
+		                                      : WardenRecoverSec;
+		if (StateTimer >= RecoverSec)
 		{
 			const FVector D = GetActorLocation() - PatrolCenter;
 			PatrolAngleRad = FMath::Atan2(D.Y, D.X);
@@ -194,10 +255,10 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	}
 	}
 
-	// プレイヤー側の回復条件（§2b.4「Guardian 非 aggro 時のみ」）へ状態を供給
+	// プレイヤー側の回復条件（§2b.4「Guardian 非 aggro 時のみ」）へ状態を供給（複数 Warden 対応 = 集合管理）
 	if (Player)
 	{
-		Player->SetChasedByWarden(State != EWardenState::Patrol && Target.Get() == Player);
+		Player->SetChasedByWarden(this, State != EWardenState::Patrol && Target.Get() == Player);
 	}
 
 	GuardAgainstNaN();

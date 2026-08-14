@@ -44,6 +44,18 @@ public:
 	UPROPERTY(EditAnywhere, Category = "XGear|Clash", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float FakeRPMn = 0.5f;
 
+	// ---- F-1 ポイントエネミー化（v6.0 / 既定 false = V-0 検品挙動は完全不変） ----
+	UPROPERTY(EditAnywhere, Category = "XGear|F1")
+	bool bDestructible = false;
+
+	UPROPERTY(EditAnywhere, Category = "XGear|F1", meta = (ClampMin = "1.0"))
+	float HealthMax = 200.f;
+
+	UPROPERTY(EditAnywhere, Category = "XGear|F1", meta = (ClampMin = "0"))
+	int32 DropCrystals = 2;              // 撃破時のクリスタル drop 数（価値勾配 = docs/16 §3.2）
+
+	void TakeVSDamage(float HpAmount);   // 敗北クラッシュで削れ、0 で drop → F1EnemyRespawnSec 後に再出現
+
 	FXGearClashParty MakeParty() const;
 
 	virtual void Tick(float DeltaSeconds) override;
@@ -60,4 +72,6 @@ private:
 	float SpeedMps = 0.f;      // BeginPlay で XGearTuning::V0PatrolSpeedMps(ModelKey) から確定（直値禁止）
 	float ElapsedSec = 0.f;
 	float BaseZ = 0.f;
+	float Health = 0.f;
+	float RespawnTimer = 0.f;
 };
