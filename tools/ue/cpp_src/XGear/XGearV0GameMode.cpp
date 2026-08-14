@@ -10,6 +10,15 @@ static FAutoConsoleVariableRef CVarXGearV0Phase(
 	TEXT("xgear.V0Phase"), GXGearV0Phase,
 	TEXT("V-0 phase: 2=inspection grid, 3=patrol rings (also toggled by P key)"));
 
+void AXGearV0GameMode::BeginPlay()
+{
+	Super::BeginPlay();
+	// 検収点: この行が Output Log に出ていなければ V-0 は起動していない
+	// （Showcase アクタ側の番人ログが実際の GameMode 名を出す）
+	UE_LOG(LogTemp, Warning, TEXT("=== XGearV0GameMode ACTIVE === map=%s netmode=%d"),
+	       *GetWorld()->GetMapName(), static_cast<int32>(GetWorld()->GetNetMode()));
+}
+
 void AXGearV0GameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);

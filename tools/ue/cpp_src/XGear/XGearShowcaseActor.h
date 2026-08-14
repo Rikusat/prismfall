@@ -53,6 +53,8 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCapsuleComponent> Capsule;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> Label;
+	// TextRender は裏から見ると鏡文字になる（不具合3）→ 逆向きの2枚目でどの方向からも読めるようにする
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> LabelBack;
 
 private:
 	float SpeedMps = 0.f;      // BeginPlay で XGearTuning::V0PatrolSpeedMps(ModelKey) から確定（直値禁止）

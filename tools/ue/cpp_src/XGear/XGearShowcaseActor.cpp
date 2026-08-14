@@ -3,7 +3,9 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "GameFramework/GameModeBase.h"
 #include "XGearTuning.h"
+#include "XGearV0GameMode.h"
 
 using namespace XGearTuning;
 
@@ -30,12 +32,21 @@ AXGearShowcaseActor::AXGearShowcaseActor()
 	Label->SetWorldSize(120.f);
 	Label->SetHorizontalAlignment(EHTA_Center);
 	Label->SetTextRenderColor(FColor::Cyan);
+
+	LabelBack = CreateDefaultSubobject<UTextRenderComponent>(TEXT("LabelBack"));
+	LabelBack->SetupAttachment(Capsule);
+	LabelBack->SetRelativeLocation(FVector(0.f, -148.f, -80.f));     // 2cm ずらして z-fight 回避
+	LabelBack->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));        // 北向き（反対面）
+	LabelBack->SetWorldSize(120.f);
+	LabelBack->SetHorizontalAlignment(EHTA_Center);
+	LabelBack->SetTextRenderColor(FColor::Cyan);
 }
 
 void AXGearShowcaseActor::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 	Label->SetText(FText::FromString(ModelKey));
+	LabelBack->SetText(FText::FromString(ModelKey));
 }
 
 void AXGearShowcaseActor::BeginPlay()
@@ -43,8 +54,25 @@ void AXGearShowcaseActor::BeginPlay()
 	Super::BeginPlay();
 	SpeedMps = V0PatrolSpeedMps(ModelKey);   // 速度は機体クラス別 CFG（XGearTuning / 直値禁止）
 	Label->SetText(FText::FromString(ModelKey));
+	LabelBack->SetText(FText::FromString(ModelKey));
 	BaseZ = GetActorLocation().Z;
 	ElapsedSec = 0.f;
+
+	// 🔴 不具合1対応の番人: この Actor が居るのに GameMode が XGearV0GameMode でなければ
+	// 「V-0 として起動していない」（PIE 設定残存 / 別マップ Join 等）。ワールドごとに1回だけ警告。
+	static TWeakObjectPtr<UWorld> CheckedWorld;
+	if (CheckedWorld.Get() != GetWorld())
+	{
+		CheckedWorld = GetWorld();
+		AGameModeBase* GM = GetWorld()->GetAuthGameMode();
+		if (!GM || !GM->IsA(AXGearV0GameMode::StaticClass()))
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("🔴 XGearV0: GameMode が XGearV0GameMode ではありません (actual=%s / map=%s)。")
+			       TEXT("PIE の Net Mode=Play Standalone / Players=1 を確認（README_v0 §PIE リセット）"),
+			       GM ? *GM->GetClass()->GetName() : TEXT("None"), *GetWorld()->GetMapName());
+		}
+	}
 }
 
 FXGearClashParty AXGearShowcaseActor::MakeParty() const

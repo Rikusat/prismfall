@@ -18,6 +18,7 @@ class XGEAR5_API AXGearV0GameMode : public AXGearGameMode
 	GENERATED_BODY()
 
 public:
+	virtual void BeginPlay() override;   // 起動時に「V-0 として起動した」ことをログで宣言（不具合1の検収点）
 	virtual void Tick(float DeltaSeconds) override;
 
 private:

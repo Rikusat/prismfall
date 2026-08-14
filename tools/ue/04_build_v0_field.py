@@ -53,7 +53,18 @@ eal = unreal.EditorAssetLibrary
 at = unreal.AssetToolsHelpers.get_asset_tools()
 mel = unreal.MaterialEditingLibrary
 
-unreal.log_warning("=== 04_build_v0_field v1 START ===")
+unreal.log_warning("=== 04_build_v0_field v2 START ===")
+
+# ---- 🔴 不具合1対応: PIE 設定を Standalone / 1人へ強制 ---------------------------
+# D-3 の「Play As Client / 2人」設定が残存していると、内部専用サーバが Server Default Map
+# （Lvl_ThirdPerson）で起動して V-0 に入れない（実測 2026-08-15）。ここで毎回リセットする。
+try:
+    ps = unreal.get_default_object(unreal.LevelEditorPlaySettings)
+    ps.set_editor_property("play_net_mode", unreal.PlayNetMode.PIE_STANDALONE)
+    ps.set_editor_property("play_number_of_clients", 1)
+    unreal.log("✅ PIE 設定を Standalone / 1人 に強制しました")
+except Exception as e:  # noqa: BLE001  プロパティ未公開の環境では手動で（README_v0 §PIE リセット）
+    unreal.log_warning(f"PIE 設定の自動変更に失敗: {e!r} → 手動で Net Mode=Play Standalone / Players=1 にすること")
 
 # ---- ① レベル（冪等: 既存なら V0_ アクタを削除して再構築） ----------------------
 if eal.does_asset_exist(LEVEL):

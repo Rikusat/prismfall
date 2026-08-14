@@ -3,6 +3,40 @@
 > 目的は (a) フィールドの成立確認 (b) AI モデルの実スケール検品 の2点のみ。
 > コアループ（回転→ClashPower→失速→Guardian 執行）は**含まれていない**（Ric の除外指定どおり）。
 
+## 🔴 v4.1（2026-08-15c）— シェイクダウン4件の修正。まずこの節から
+
+### PIE リセット手順（不具合1 / D-3 スパイク後は必須）
+
+D-3 の「Play As Client / 2人」が残ると、**内部専用サーバが Server Default Map（ThirdPerson）で
+起動して V-0 に入れない**（実測どおり。`xgear.V0Phase` が無反応なのも、消費者である
+XGearV0GameMode / Showcase アクタがそのマップに存在しないため — CVar は書き換わるが誰も読まない）。
+
+1. `04_build_v0_field.py`（v2）が実行時に **PIE を Standalone / 1人へ自動リセット**する。
+2. 保険の手動確認: Play ドロップダウン ⋮ → **Net Mode = Play Standalone** / **Number of Players = 1**。
+3. ✅ 起動検収（2つとも Output Log で確認）:
+   - `=== XGearV0GameMode ACTIVE === map=XGear_V0...` が出る（出なければ V-0 は起動していない）
+   - 出ない場合、Showcase アクタの番人が **実際の GameMode 名とマップ名をエラー表示**する
+     （`🔴 XGearV0: GameMode が XGearV0GameMode ではありません (actual=...)`）→ その行を CC へ。
+
+### スケールの数値判定（不具合2 /「測るべきものを測る」）
+
+- **`05_v0_scale_check.py`** を実行（エディタ・PIE 不要）→ 全キーの実バウンディングボックス (m) を
+  manifest（= docs/00 §5d.0 同期の単一真実源）と自動突合し、±10% 超の逸脱を一覧出力。
+- **ratio 列で原因が機械的に切り分く**: ≈1.00 = アセット正常（見え方は正典寸法どおり） /
+  ≈0.01 = Import Scale 100 未適用 / その他の一定倍率 = conform 漏れ。
+- 📌 事前情報: manifest の確定寸法は GOLEM 1.6 / CRAB・SENTRY 2.14 / BEHEMOTH 2.69 m —
+  「10m グリッドに対して 2〜3m 級に見える」は**正典どおりの可能性が高い**（APEX 20m との対比の錯覚）。
+  数値が出れば確定する。
+
+### ラベル（不具合3）
+
+裏向きの2枚目 TextRender を追加 — **どの方向からも鏡文字にならず読める**（ビルボードではなく両面化）。
+
+### frame 実測（不具合4）
+
+- **初回 PIE のシェーダーコンパイル中の値は無効**（frame=122.8ms はこれ）。**2回目以降の PIE** で
+  Phase 2 / Phase 3 の2点を計測すること（ゲート定義は docs/04 V-0 項）。
+
 ## 手順（git pull 後）
 
 1. **コピー**: `tools\ue\cpp_src\XGear\` の中身を `C:\UE\XGear5\Source\XGear5\XGear\` へ上書きコピー
@@ -14,10 +48,13 @@
    ⚠ エンジンのインストール先が違う場合はパスを直す（Epic Launcher の「オプション」で確認可）。
    従来どおり `.sln` から Development Editor でビルドしても同じ。
    ✅ 確認: 末尾 `Build succeeded` / 失敗時は赤い行を丸ごと CC へ。
-3. **レベル構築**: エディタ起動 → Tools > Execute Python Script... → `tools\ue\04_build_v0_field.py`
-   （再実行可能・冪等。🔴 ビルドより先に実行すると C++ クラスが無くて止まる）。
+3. **レベル構築**: エディタ起動 → Tools > Execute Python Script... → `tools\ue\04_build_v0_field.py`（v2）
+   （再実行可能・冪等。🔴 ビルドより先に実行すると C++ クラスが無くて止まる。
+   実行時に PIE 設定を Standalone / 1人へ自動リセットする）。
    → `/Game/XGear/Maps/XGear_V0` が開かれ保存される。
-4. **プレイ**: XGear_V0 を開いた状態で ▶（1人・Net Mode = Standalone でよい。V-0 はネット同期対象外）。
+4. **スケール数値突合**: `tools\ue\05_v0_scale_check.py` を実行 → START〜END を CC へ貼る（PIE 不要）。
+5. **プレイ**: XGear_V0 を開いた状態で ▶ → Output Log で `XGearV0GameMode ACTIVE` を確認
+   （出なければ §PIE リセット手順へ）。frame は**2回目以降の PIE** で計測。
 
 ## Phase 切替（キー1つ / コンソールどちらでも）
 
