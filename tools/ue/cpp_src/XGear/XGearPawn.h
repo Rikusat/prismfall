@@ -154,6 +154,7 @@ private:
 
 	FVector PrevLocation = FVector::ZeroVector;
 	FVector MoveInputWorld = FVector::ZeroVector;
+	float SmoothedFrameMs = 16.7f;       // HUD 表示用（V-0 健全性ゲート: 60fps 維持の実測）
 	float EnergyRegenTimer = 0.f;
 	float SpinFlipTimer = 0.f;
 	bool bBraking = false;

@@ -1,0 +1,61 @@
+// XGearShowcaseActor — V-0 検品/巡回の展示体（AI 生成モデルの実スケール検品用）
+//
+// 2つのモードを1クラスで持つ（配置は 04_build_v0_field.py が行い、切替は XGearV0GameMode）:
+//   bPatrol=false: Phase 2 整列検品（静止・足元にモデル ID 表示）
+//   bPatrol=true : Phase 3 巡回（円周ウェイポイント等速・決定論的。NavMesh/知覚/追尾なし）
+//
+// コリジョン: 機体同士は Ignore（Ric 指定）。プレイヤーとの Clash 判定のみ有効 —
+// スイープはオブジェクト型クエリ（ECC_Pawn）なので、応答が Ignore でも検出される。
+// 位置は解析的（角度 = 開始角 + 速度/半径 × 経過時間）に決めるため積分発散・NaN の余地がない。
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "XGearPawn.h"   // FXGearClashParty
+#include "XGearShowcaseActor.generated.h"
+
+class UCapsuleComponent;
+class UStaticMeshComponent;
+class UTextRenderComponent;
+
+UCLASS()
+class XGEAR5_API AXGearShowcaseActor : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AXGearShowcaseActor();
+
+	// 配置スクリプト（04_build_v0_field.py）が設定するプロパティ
+	UPROPERTY(EditAnywhere, Category = "XGear")
+	FString ModelKey;
+
+	UPROPERTY(EditAnywhere, Category = "XGear")
+	bool bPatrol = false;
+
+	UPROPERTY(EditAnywhere, Category = "XGear", meta = (EditCondition = "bPatrol"))
+	float PatrolRadiusM = 40.f;
+
+	UPROPERTY(EditAnywhere, Category = "XGear", meta = (EditCondition = "bPatrol"))
+	float PatrolStartAngleDeg = 0.f;
+
+	// クラッシュ式の相手側因子（V-0 は検品用の既定値。docs/02 §2.1）
+	UPROPERTY(EditAnywhere, Category = "XGear|Clash", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float FakeRPMn = 0.5f;
+
+	FXGearClashParty MakeParty() const;
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void BeginPlay() override;
+	virtual void OnConstruction(const FTransform& Transform) override;
+
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UCapsuleComponent> Capsule;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> Label;
+
+private:
+	float SpeedMps = 0.f;      // BeginPlay で XGearTuning::V0PatrolSpeedMps(ModelKey) から確定（直値禁止）
+	float ElapsedSec = 0.f;
+	float BaseZ = 0.f;
+};

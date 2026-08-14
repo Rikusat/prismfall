@@ -13,6 +13,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "XGearClashDummy.h"
 #include "XGearMovementComponent.h"
+#include "XGearShowcaseActor.h"
 #include "XGearTuning.h"
 
 using namespace XGearTuning;
@@ -176,6 +177,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 
 	SpinFlipTimer = FMath::Max(0.f, SpinFlipTimer - DeltaSeconds);
 	LastClashFlash = FMath::Max(0.f, LastClashFlash - DeltaSeconds);
+	SmoothedFrameMs = FMath::Lerp(SmoothedFrameMs, DeltaSeconds * 1000.f, 0.05f);
 
 	PollInput(DeltaSeconds);
 	UpdateSpinAndEnergy(DeltaSeconds);
@@ -433,6 +435,12 @@ void AXGearPawn::ResolveClashes()
 			LastClashTime.Add(Other, TimeNow);
 			ResolveClashPair(Other, MakeParty(), Dummy->MakeParty());
 		}
+		else if (AXGearShowcaseActor* Showcase = Cast<AXGearShowcaseActor>(Other))
+		{
+			// V-0: 巡回体とのプレイヤー Clash 判定のみ有効（Ric 指定。ダメージ適用なしは D-1 と同じ）
+			LastClashTime.Add(Other, TimeNow);
+			ResolveClashPair(Other, MakeParty(), Showcase->MakeParty());
+		}
 	}
 }
 
@@ -538,6 +546,6 @@ void AXGearPawn::DrawDebug() const
 	// D-3 切り分け用: 実行バイナリのタグ / 実際に走っているマップ / NaN リセット累計（増えたら異常）
 	GEngine->AddOnScreenDebugMessage(K + 5, 1.f,
 		GXGearNaNResetCount > 0 ? FColor::Red : FColor::Silver,
-		FString::Printf(TEXT("%s | map=%s | NaNResets=%d"),
-			BuildTag, *GetWorld()->GetMapName(), GXGearNaNResetCount));
+		FString::Printf(TEXT("%s | map=%s | NaNResets=%d | frame=%.1fms"),
+			BuildTag, *GetWorld()->GetMapName(), GXGearNaNResetCount, SmoothedFrameMs));
 }

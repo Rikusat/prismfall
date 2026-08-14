@@ -1,0 +1,79 @@
+#include "XGearShowcaseActor.h"
+
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "XGearTuning.h"
+
+using namespace XGearTuning;
+
+AXGearShowcaseActor::AXGearShowcaseActor()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	Capsule = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule"));
+	Capsule->SetCapsuleSize(100.f, 100.f);
+	Capsule->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Capsule->SetCollisionObjectType(ECC_Pawn);                       // プレイヤーのスイープに載る
+	Capsule->SetCollisionResponseToAllChannels(ECR_Ignore);          // 機体同士/物理押し合いは Ignore（Ric 指定）
+	SetRootComponent(Capsule);
+
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	Mesh->SetupAttachment(Capsule);
+	Mesh->SetRelativeLocation(FVector(0.f, 0.f, -100.f));            // モデル原点（底面）を接地させる
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	Label = CreateDefaultSubobject<UTextRenderComponent>(TEXT("Label"));
+	Label->SetupAttachment(Capsule);
+	Label->SetRelativeLocation(FVector(0.f, -150.f, -80.f));         // 足元・南向き
+	Label->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+	Label->SetWorldSize(120.f);
+	Label->SetHorizontalAlignment(EHTA_Center);
+	Label->SetTextRenderColor(FColor::Cyan);
+}
+
+void AXGearShowcaseActor::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	Label->SetText(FText::FromString(ModelKey));
+}
+
+void AXGearShowcaseActor::BeginPlay()
+{
+	Super::BeginPlay();
+	SpeedMps = V0PatrolSpeedMps(ModelKey);   // 速度は機体クラス別 CFG（XGearTuning / 直値禁止）
+	Label->SetText(FText::FromString(ModelKey));
+	BaseZ = GetActorLocation().Z;
+	ElapsedSec = 0.f;
+}
+
+FXGearClashParty AXGearShowcaseActor::MakeParty() const
+{
+	FXGearClashParty P;
+	P.RPMn = FakeRPMn;
+	P.MassRel = 1.f;
+	P.EdgeSharpness = 1.f;
+	P.SpinDir = 1;
+	P.Location = GetActorLocation();
+	P.Forward = GetActorForwardVector();
+	return P;
+}
+
+void AXGearShowcaseActor::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!bPatrol || PatrolRadiusM <= 0.f)
+	{
+		return;
+	}
+
+	// 円周ウェイポイント等速・決定論的: 角度 = 開始角 + (速度/半径)×経過時間。
+	// 位置を毎回解析的に求めるので積分誤差も NaN 経路もない（§4-17 の教訓の適用）。
+	ElapsedSec += DeltaSeconds;
+	const float AngleRad = FMath::DegreesToRadians(PatrolStartAngleDeg)
+		+ (SpeedMps / PatrolRadiusM) * ElapsedSec;
+	const float RCm = PatrolRadiusM * M2CM;
+	SetActorLocation(FVector(FMath::Cos(AngleRad) * RCm, FMath::Sin(AngleRad) * RCm, BaseZ));
+	// 向きは進行方向（接線）
+	SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(AngleRad) + 90.f, 0.f));
+}

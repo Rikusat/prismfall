@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v3 (2026-08-15a)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v4 (2026-08-15b)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -64,6 +64,37 @@ namespace XGearTuning
 	constexpr float MaxSimDt          = 1.f / 30.f;  // 移動シミュレーションの dt 上限（超過分はスローモーション化）
 	constexpr float SpeedHardCapMps   = 25.f;   // 全速度の絶対上限（ノックバック多重加算・発散の最終防壁）
 	constexpr float HoverErrClampM    = 5.f;    // 高度誤差のクランプ（トレース失敗時の暴走防止）
+
+	// ---- V-0 検証平面 F-0（Ric 指示 2026-08-15 / 直値禁止 = 全てここに集約） ------
+	// フィールド
+	constexpr float V0FieldSizeM      = 200.f;  // 200×200 平面
+	constexpr float V0GridStepM       = 10.f;   // グリッド線間隔（スケール可読性）
+	constexpr float V0WallHeightM     = 20.f;   // 外周の不可視壁
+	// Phase 2 整列検品
+	constexpr float V0InspectSpacingM = 20.f;   // 4×4 グリッド間隔
+	constexpr float V0RefGuardianMinM = 8.f;    // スケール参照体（Guardian 帯 8m）
+	constexpr float V0RefGuardianMaxM = 12.f;   // 同 12m
+	// Phase 3 巡回リング
+	constexpr float V0RingInnerM      = 40.f;   // 内周半径
+	constexpr int32 V0RingInnerCount  = 8;      // 内周体数
+	constexpr float V0RingOuterM      = 80.f;   // 外周半径
+	constexpr int32 V0RingOuterCount  = 12;     // 外周体数
+	// 巡回速度（機体クラス別 / m/s。R 系統は対応する EVO 同等）
+	constexpr float V0SpeedEvo01Mps   = 6.f;
+	constexpr float V0SpeedEvo02Mps   = 8.f;
+	constexpr float V0SpeedEvo03Mps   = 10.f;
+	constexpr float V0SpeedSentryMps  = 5.f;
+	constexpr float V0SpeedDefaultMps = 6.f;    // 上記以外（保険）
+
+	// ModelKey → 巡回速度。R01/02/03 は EVO 同等（Ric 指定）
+	inline float V0PatrolSpeedMps(const FString& Key)
+	{
+		if (Key.Contains(TEXT("EVO_01")) || Key.Contains(TEXT("EVO_R01"))) { return V0SpeedEvo01Mps; }
+		if (Key.Contains(TEXT("EVO_02")) || Key.Contains(TEXT("EVO_R02"))) { return V0SpeedEvo02Mps; }
+		if (Key.Contains(TEXT("EVO_03")) || Key.Contains(TEXT("EVO_R03"))) { return V0SpeedEvo03Mps; }
+		if (Key.Contains(TEXT("PRISM_SENTRY"))) { return V0SpeedSentryMps; }
+		return V0SpeedDefaultMps;
+	}
 
 	// ---- スパイク専用（docs 未定義・実装都合。本実装のみで使用） -----------------
 	constexpr float KbSpeedScaleMps   = 4.0f;   // ノックバック速度 = KKb × ClashPower_win × これ
