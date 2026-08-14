@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v5.2 (2026-08-16b VSlice)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v5.3 (2026-08-16c VSlice)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -130,6 +130,15 @@ namespace XGearTuning
 	constexpr int32 SliceEvolutionStage = 1;       // EVO_01 = 1段 → シャード k = stage+1 = 2
 	constexpr float DummyHealth         = 200.f;   // 要調整（撃破でクリスタル drop）
 	constexpr float DummyRespawnSec     = 15.f;    // 要調整
+
+	// ---- 第2回実測対応: プレイヤーを削る圧（Ric 要求 2026-08-16 / 数式・k_hp・floor は不変） ----
+	// 全て CFG ノブ。期待被ダメージの試算は README_vslice / docs/15 §5b 参照。
+	constexpr float VSDummyRpmnWeak     = 0.75f;   // 弱ダミー×3（旧 0.5 帯 → プレイヤー巡航と対等）
+	constexpr float VSDummyRpmnStrong   = 0.95f;   // 強ダミー×2（スピンアップ無しでは勝てない相手）
+	constexpr float VSDummyEdgeStrong   = 1.2f;    // 強ダミーの EdgeSharpness（§2.1 の上限値）
+	constexpr float VSDummyHealthStrong = 400.f;
+	constexpr int32 VSChaserCount       = 2;       // 追尾機（XGearPawn + BotBrain 追跡モード）
+	constexpr float VSChaserCruise      = 0.85f;   // 追尾機の Cruise（プレイヤー既定 0.70 より高勢い）
 
 	// ---- スパイク専用（docs 未定義・実装都合。本実装のみで使用） -----------------
 	constexpr float KbSpeedScaleMps   = 4.0f;   // ノックバック速度 = KKb × ClashPower_win × これ

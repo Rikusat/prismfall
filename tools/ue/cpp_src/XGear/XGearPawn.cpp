@@ -306,7 +306,8 @@ void AXGearPawn::UpdateVitals(float Dt)
 		{
 			bVulnerable = true;
 			VulnStartT = GetWorld()->GetTimeSeconds();
-			if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
+			// [LOOP] はプレイヤーの計測。追尾機（bot pawn）の失速は記録しない（L-2 汚染防止）
+			if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()); GM && IsPlayerControlled())
 			{
 				GM->RecordEvent(TEXT("VULN_ENTER"));
 			}
@@ -319,7 +320,7 @@ void AXGearPawn::UpdateVitals(float Dt)
 		if (bVulnerable && AboveThrTime >= SentinelDeaggroSec)
 		{
 			bVulnerable = false;
-			if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
+			if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()); GM && IsPlayerControlled())
 			{
 				GM->RecordVulnEnd(false, GetWorld()->GetTimeSeconds() - VulnStartT);   // 逃走成功
 			}
@@ -551,9 +552,10 @@ void AXGearPawn::ResolveClashes()
 	// 素の半径では「ぶつかって止まった」状態が永遠に検知されなかった（縦切り第1回 L-3=0 の原因）。
 	const float RadiusCm = (SweepRadiusM() + ClashContactMarginM) * M2CM;
 
+	// v5.3: WorldDynamic を除外（Pickup/WARDEN 本体が候補に混ざり [CLASH] 接触検知のノイズ源だった。
+	// クラッシュ対象は全て ECC_Pawn 型。Pickup の取得は Pickup 側のオーバーラップで独立に成立）
 	FCollisionObjectQueryParams ObjParams;
 	ObjParams.AddObjectTypesToQuery(ECC_Pawn);
-	ObjParams.AddObjectTypesToQuery(ECC_WorldDynamic);
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(XGearClash), false, this);
 
 	// 検知は二重: ①移動スイープ（すり抜け対策） ②現在位置オーバーラップ（静止・押し付け接触対策。
@@ -586,6 +588,14 @@ void AXGearPawn::ResolveClashes()
 		Seen.Add(Other);
 
 		if (const float* Last = LastClashTime.Find(Other); Last && TimeNow - *Last < ClashPairCooldown)
+		{
+			continue;
+		}
+
+		// v5.3: クラッシュ対象クラスのみログする（Pickup 等の非対象で接触検知が連発したノイズ対策）
+		const bool bClashable = Cast<AXGearPawn>(Other) || Cast<AXGearClashDummy>(Other)
+			|| Cast<AXGearShowcaseActor>(Other);
+		if (!bClashable)
 		{
 			continue;
 		}

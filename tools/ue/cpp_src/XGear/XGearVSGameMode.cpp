@@ -1,6 +1,8 @@
 #include "XGearVSGameMode.h"
 
 #include "Engine/World.h"
+#include "XGearBotBrain.h"
+#include "XGearPawn.h"
 #include "XGearTuning.h"
 
 using namespace XGearTuning;
@@ -24,6 +26,30 @@ void AXGearVSGameMode::BeginPlay()
 	UE_LOG(LogTemp, Warning, TEXT("=== XGearVSGameMode ACTIVE === map=%s session=%.0fs"),
 	       *GetWorld()->GetMapName(), VSSessionSec);
 	NextSummaryT = VSSummaryIntervalSec;
+
+	// v5.3（第2回対応・圧の設計）: 追尾機を C++ 側でスポーン（BotBrain 追跡モードの流用。
+	// レベルスクリプト側でのコンポーネント付与は Python から不可能なためここで行う）
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	for (int32 i = 0; i < VSChaserCount; ++i)
+	{
+		const float Ang = PI * (0.25f + i);   // プレイヤー初期位置（南）から離れた方位に分散
+		const FVector Loc = FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * 45.f * M2CM
+			+ FVector(0.f, 0.f, 120.f);
+		AXGearPawn* Chaser = GetWorld()->SpawnActor<AXGearPawn>(AXGearPawn::StaticClass(), Loc,
+		                                                        FRotator::ZeroRotator, SP);
+		if (!Chaser)
+		{
+			continue;
+		}
+		Chaser->Cruise = VSChaserCruise;      // プレイヤー既定 0.70 より高い勢いで居座る
+		UXGearBotBrain* Brain = NewObject<UXGearBotBrain>(Chaser, TEXT("ChaserBrain"));
+		Brain->bChasePlayer = true;
+		Brain->RegisterComponent();
+		Brain->InitBot(i, 777, FVector::ZeroVector, 60.f);
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[VS] 追尾機 %d 体スポーン（Cruise %.2f / BotBrain 追跡モード）"),
+	       VSChaserCount, VSChaserCruise);
 }
 
 float AXGearVSGameMode::SessionRemaining() const

@@ -33,7 +33,7 @@ les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 eal = unreal.EditorAssetLibrary
 
-unreal.log_warning("=== 06_build_vslice v1 START ===")
+unreal.log_warning("=== 06_build_vslice v2 START ===")
 
 # レベル（冪等: VS_ アクタを消して再構築）
 if eal.does_asset_exist(LEVEL):
@@ -121,23 +121,39 @@ try:
     w.get_editor_property("mesh").set_static_mesh(warden_mesh)
     unreal.log("✅ SEN_CRUSHER_WARDEN 配置（巡回 60m リング）")
 
-    # 柱②の相手: クラッシュダミー 5（FakeRPMn は既定 0.5。プロパティ名の揺れで落とさない）
+    # 柱②の相手: v2（第2回対応・Ric 要求）= 弱ダミー3（RPMn 0.75）+ 強ダミー2（0.95・HP400・Edge1.2）。
+    # 追尾機2体は C++（XGearVSGameMode.BeginPlay）がスポーンする（Python からコンポーネント付与不可のため）。
+    # 値は XGearTuning.h の VSDummy* / VSChaser* と同値を保つこと（CFG ノブの單一真実源は Tuning 側）。
     dummy_cls = unreal.load_class(None, DUMMY_CLASS)
     assert dummy_cls, f"{DUMMY_CLASS} がロードできない"
-    for i in range(DUMMY_COUNT):
-        ang = 2 * math.pi * i / DUMMY_COUNT + 0.3
+
+    def set_dummy_prop(actor, names, value, label):
+        for n in names:
+            try:
+                actor.set_editor_property(n, value)
+                return True
+            except Exception:
+                continue
+        unreal.log_warning(f"{label}: {names[0]} 設定不可 → 既定値のまま（🔴 この行が出たら CC へ報告）")
+        return False
+
+    DUMMIES = [
+        ("VS_DUMMY_W0", 0.75, 200.0, 1.0),   # 弱×3 = VSDummyRpmnWeak
+        ("VS_DUMMY_W1", 0.75, 200.0, 1.0),
+        ("VS_DUMMY_W2", 0.75, 200.0, 1.0),
+        ("VS_DUMMY_S0", 0.95, 400.0, 1.2),   # 強×2 = VSDummyRpmnStrong/HealthStrong/EdgeStrong
+        ("VS_DUMMY_S1", 0.95, 400.0, 1.2),
+    ]
+    for i, (label, rpmn, hp, edge) in enumerate(DUMMIES):
+        ang = 2 * math.pi * i / len(DUMMIES) + 0.3
         loc = unreal.Vector(math.cos(ang) * DUMMY_RING_M * M2CM,
                             math.sin(ang) * DUMMY_RING_M * M2CM, 100)
         d = eas.spawn_actor_from_class(dummy_cls, loc, unreal.Rotator(0, 0, 0))
-        d.set_actor_label(f"VS_DUMMY_{i}")
-        try:
-            d.set_editor_property("fake_rp_mn", 0.4 + 0.1 * i)
-        except Exception:
-            try:
-                d.set_editor_property("fake_rpmn", 0.4 + 0.1 * i)
-            except Exception:
-                unreal.log_warning(f"VS_DUMMY_{i}: FakeRPMn 設定不可 → 既定 0.5 のまま（計測に支障なし）")
-    unreal.log(f"✅ クラッシュダミー {DUMMY_COUNT} 体（リング {DUMMY_RING_M:.0f}m）")
+        d.set_actor_label(label)
+        set_dummy_prop(d, ["fake_rp_mn", "fake_rpmn"], rpmn, label)
+        set_dummy_prop(d, ["health_max"], hp, label)
+        set_dummy_prop(d, ["edge_sharpness"], edge, label)
+    unreal.log(f"✅ ダミー {len(DUMMIES)} 体（弱3 RPMn0.75 / 強2 RPMn0.95 HP400 Edge1.2・リング {DUMMY_RING_M:.0f}m）")
 
     # クリスタル 12（決定論スキャッタ: リング 15/25/35/45m × 3方位）
     pickup_cls = unreal.load_class(None, PICKUP_CLASS)

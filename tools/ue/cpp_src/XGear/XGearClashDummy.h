@@ -37,6 +37,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "XGear", meta = (ClampMin = "0.1"))
 	float SweepRadiusM = 0.78f;
 
+	// 縦切り: 撃破に必要な累積被ダメ（強ダミーは 06 スクリプトが 400 に設定）
+	UPROPERTY(EditAnywhere, Category = "XGear", meta = (ClampMin = "1.0"))
+	float HealthMax = 200.f;
+
 	FXGearClashParty MakeParty() const;
 
 	// 縦切り V1（柱②の相手側）: 敗北クラッシュで削れ、撃破でクリスタルを drop して 15s 後に再出現

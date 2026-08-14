@@ -40,7 +40,7 @@ void AXGearClashDummy::OnConstruction(const FTransform& Transform)
 void AXGearClashDummy::BeginPlay()
 {
 	Super::BeginPlay();
-	Health = DummyHealth;
+	Health = HealthMax;
 }
 
 void AXGearClashDummy::TakeVSDamage(float HpAmount)
@@ -72,7 +72,7 @@ void AXGearClashDummy::Tick(float DeltaSeconds)
 		RespawnTimer -= DeltaSeconds;
 		if (RespawnTimer <= 0.f)
 		{
-			Health = DummyHealth;
+			Health = HealthMax;
 			SetActorHiddenInGame(false);
 			SetActorEnableCollision(true);
 		}

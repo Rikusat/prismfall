@@ -1,5 +1,7 @@
 #include "XGearBotBrain.h"
 
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
@@ -72,9 +74,21 @@ void UXGearBotBrain::TickComponent(float DeltaTime, ELevelTick TickType,
 		P->Energy = EnergyMax;   // 計測専用チート（Energy 枯渇で churn が止まるのを防ぐ）
 	}
 
+	// 追尾モード: 目標 = プレイヤー機（居なければ徘徊にフォールバック）
+	if (bChasePlayer)
+	{
+		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			if (APawn* PlayerPawn = PC->GetPawn())
+			{
+				Target = PlayerPawn->GetActorLocation();
+			}
+		}
+	}
+
 	FVector To = Target - P->GetActorLocation();
 	To.Z = 0.f;
-	if (To.SizeSquared() < FMath::Square(1.5f * M2CM))
+	if (!bChasePlayer && To.SizeSquared() < FMath::Square(1.5f * M2CM))
 	{
 		PickNextTarget();
 		To = Target - P->GetActorLocation();

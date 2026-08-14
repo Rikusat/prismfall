@@ -30,6 +30,11 @@ public:
 
 	void InitBot(int32 BotIndex, int32 Seed, const FVector& InCenter, float RadiusM);
 
+	// 縦切り V1 追尾モード（Ric 要求 2026-08-16 / BotBrain 流用）:
+	// 徘徊目標の代わりにプレイヤー機を目標にする。回転アクション（スピン/ブレーキ）は通常どおり。
+	UPROPERTY(EditAnywhere, Category = "XGear")
+	bool bChasePlayer = false;
+
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
 	                           FActorComponentTickFunction* ThisTickFunction) override;
 
