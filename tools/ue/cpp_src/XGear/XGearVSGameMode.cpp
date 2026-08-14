@@ -128,6 +128,10 @@ void AXGearVSGameMode::LogSummary(bool bFinal)
 		UE_LOG(LogTemp, Warning,
 		       TEXT("⚠ L-8: 逃走に関する所見（L-2/L-6/L-7）はすべて「地形圧（slope_accel）の不在に起因する可能性がある」"
 		            "但し書きつきで記録すること（docs/15 §1.1 L-8 / F-0 は平地）"));
+		// 🔴 蟲毒原理（CLAUDE.md §2.0 / Ric 2026-08-16）: 主観判定の質の区分
+		UE_LOG(LogTemp, Warning,
+		       TEXT("🧪 主観判定（帯内の場合のみ）: 「もう1回」の質はどちらか — a)楽しかったから / "
+		            "b)悔しい・怖かった・次はやれるから。蟲毒原理が求めるのは b（docs/15 §1.3）"));
 		UE_LOG(LogTemp, Warning, TEXT("⚠ このサマリ全体（=====〜ここまで）を丸ごと CC へ貼り付けてください"));
 	}
 }
