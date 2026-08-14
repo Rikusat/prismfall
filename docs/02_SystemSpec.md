@@ -883,7 +883,7 @@ Blender の**形状**と UE の**性能**を、命名規約で結ぶ（`asset_ma
 | **`hazard_spike_damage`** | CRYSTAL SPIKE 接触ダメージ | 60 |
 | **`hazard_storm_dps`** | ENERGY STORM 継続ダメージ | 40 |
 | **`hazard_laser_interval`** | LASER GRID の発射間隔（秒） | 3 |
-| **`hover_drag`** | 浮遊時の減速係数（摩擦ではない / v0.7.1 §1c） | *要調整* |
+| **`hover_drag`** | 浮遊時の減速係数（摩擦ではない / v0.7.1 §1c）。🔴 **D-1 実測（2026-08-14・初期値 1.4/s）: 「気持ちいいが止まりにくい」= 仕様どおりだが、操作不能感との境界が再調整候補**（Ric 注記） | *要調整*（初期値 1.4/s） |
 | **`bank_angle_max`** | 進行方向へのバンク角上限（見た目のみ / v0.7.1） | *要調整* |
 | **`boost_thrust_mul`** | ブースト中の `thrust` 倍率（v0.7.1 §1c.1） | *要調整* |
 | **`hover_height`** | 浮遊高（§1c / 機体高 0.35m の 0.43 倍）。**段差の通過閾値でもある** | **0.15 確定**（v0.8.9 Ric） |
