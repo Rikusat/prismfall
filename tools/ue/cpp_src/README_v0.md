@@ -67,10 +67,13 @@ XGearV0GameMode / Showcase アクタがそのマップに存在しないため �
    ⚠ エンジンのインストール先が違う場合はパスを直す（Epic Launcher の「オプション」で確認可）。
    従来どおり `.sln` から Development Editor でビルドしても同じ。
    ✅ 確認: 末尾 `Build succeeded` / 失敗時は赤い行を丸ごと CC へ。
-3. **レベル構築**: エディタ起動 → Tools > Execute Python Script... → `tools\ue\04_build_v0_field.py`（v2）
+3. **レベル構築**: エディタ起動 → Tools > Execute Python Script... → `tools\ue\04_build_v0_field.py`（**v4**）
    （再実行可能・冪等。🔴 ビルドより先に実行すると C++ クラスが無くて止まる。
    実行時に PIE 設定を Standalone / 1人へ自動リセットする）。
    → `/Game/XGear/Maps/XGear_V0` が開かれ保存される。
+   ✅ v4 の検収: END バナーが「**正常終了・保存済み**」であること（🔴 例外ありの場合も**保存は実行される**が、
+   トレースバック全文を CC へ）。GameMode/PlayerStart は構築の先頭で設定されるため、後段で落ちても失われない。
+   リング spawn ログは **40m と 80m の2行**が必ず出る（40m の行が無ければ異常）。
 4. **スケール数値突合**: `tools\ue\05_v0_scale_check.py` を実行 → START〜END を CC へ貼る（PIE 不要）。
 5. **プレイ**: XGear_V0 を開いた状態で ▶ → Output Log で `XGearV0GameMode ACTIVE` を確認
    （出なければ §PIE リセット手順へ）。frame は**2回目以降の PIE** で計測。
