@@ -23,7 +23,8 @@ P1 の 42 アセットは**破棄せず**「寸法・検査・命名の基準系
 
 | 項目 | 値 |
 |------|-----|
-| プロジェクト | **`C:\UE\XGear`**（ThirdPerson C++・英数字パス・日本語パス問題なし） |
+| プロジェクト | **`C:\UE\XGear5`**（🔴 2026-08-14 訂正: 旧記録 `C:\UE\XGear` は誤り）/ **UE 5.7.4**（ThirdPerson C++・英数字パス・日本語パス問題なし） |
+| スクリプト初回実行 | ✅ 01〜03 完走（2026-08-14）・`XGear_AssetGallery` に16アクタ配置。🔴 **v1 はマテリアル2欠陥で全モデル白**（①マスターの3テクスチャパラメータに既定テクスチャ無し → DefaultTexture 代用で Sampler Type 不一致 = SM6 エラー2行・コンパイル不能 ②MI へのテクスチャ割当が前方一致頼みで黙って未割当）。**01/02 を v2 に修正済み → 再実行手順は `tools/ue/README.md` 冒頭**（01→02 のみ・MI 手動削除不要・03 再実行不要） |
 | インポータ | **glTF Importer プラグイン有効**。`MON_APEX_OVERLORD_ai.glb` 疎通済み |
 | インポート実測 | テクスチャ3枚（NormalGL / Color 4096² / ORM）・**Emissive テクスチャ無し**。マテリアルは BaseColor/Metallic/Roughness/Normal 自動接続・**エミッシブ未接続**（発光は BaseColor 焼き込み = docs/13 §7b どおり） |
 | スケール | **Import Uniform Scale 100 で 14m 相当**（m→cm）・色は正常表示 |
@@ -40,12 +41,12 @@ P1 の 42 アセットは**破棄せず**「寸法・検査・命名の基準系
 | 2 | **40体 replication 帯域実測** | **高頻度更新（移動 + RPMn）を含めて**実測。RPMn 同期は「変化時のみ + クライアント補間」方針で帯域が成立するかを測る（v0.9.7 D-3 裁定 / `docs/04` §3・P0） |
 | 3 | **カプセルスイープ方式のクラッシュ判定プロトタイプ** | Chaos 剛体に任せず、サーバ側カプセルスイープ + `ClashPower` 数式解決（v0.9.7 D-1 裁定 / `docs/02` §2.0 = **P2 実装仕様の第一項**） |
 
-### 🔴 P2 着手前の Ric 確認事項
+### ✅ P2 着手前の Ric 確認事項（全件決着 2026-08-14）
 
 | # | 内容 |
 |---|------|
-| 1 | **UE5 のバージョン選定**（5.4 系推奨だが **Ric の環境で確定**する） |
-| 2 | **プロジェクト名・リポジトリ構成**（本リポジトリに `ue/` を切るか、別リポジトリにするか） |
+| 1 | ✅ **UE 5.7.4 で確定**（実測・上の環境表参照） |
+| 2 | ✅ **別リポジトリ `xgear-ue` + Git LFS**（A-6 裁定・手順は §5c 直下） |
 
 > ✅ **材質誤配欠陥は全量是正済み（2026-08-13 / Ric 裁定「全量是正」）**: 旧 `_tag`（面の個数境界）が
 > Blender 5.1 で不健全（op が面順序を入れ替える）だったため、A-6 21〜31% / A-2 15〜26% /
@@ -374,7 +375,7 @@ Rename-Item "C:\Users\佐藤　陸\Downloads\prismfall_v06_workspace" -NewName "
 
 ```
 1. xgear-ue リポジトリを新規作成（GitHub private）
-2. C:\UE\XGear で git init → .gitignore に必ず: Saved/ DerivedDataCache/ Intermediate/ Binaries/
+2. C:\UE\XGear5 で git init → .gitignore に必ず: Saved/ DerivedDataCache/ Intermediate/ Binaries/
 3. git lfs install → .gitattributes: *.uasset *.umap *.png *.jpg *.exr filter=lfs
 4. 初回コミット & push
 5. 本リポ（prismfall）は tools/ue/ と data/ のみ = 設計の単一真実源を維持
