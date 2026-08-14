@@ -348,15 +348,27 @@ Rename-Item "C:\Users\佐藤　陸\Downloads\prismfall_v06_workspace" -NewName "
 
 ### 5c. 🔴 P2 前設計レビュー（2026-08-13）— 未裁定の残件
 
-> 🔴 **2026-08-14 A 群裁定で大半が解決**: A-1 操作系（`docs/02` §1c.5）/ A-2 hp_max+Energy 経済（§9）/
-> A-3 判定モデル一括（§1c.6 + `docs/09` §5.1 + M-13 クローズ）/ A-4 スケール階段 案A /
-> A-6 UE 別リポ+LFS（下記手順）/ B-10 スロット規約失効（docs/13）/ Q-7 失効（docs/10 §4.6）。
-> **残**: 下表の 1(執行アシスト窓)・4(ストリーク no-op)・6(Q-8 と docs/08・09 の残り)・7(k_dur_attacker 比) と
-> §5c-9③(SENTRY 採否)・§5c-10①(02_04 四足獣)・B-6(EVO 命名追認)・B-8(03_39 武器型)・B-9(SENTRY 設置高追認)。
-> 🔴 **新規ブロッカー**: `main_lane_evolved_passable` が **FACTORY で NG**（spiral3 3.25 < 3.36。
-> PLAINS は全螺旋 PASS）。**拡幅は Ric の実施可否判断待ち**（見積もりは §3 判断記録の最新行参照）。
-> 🔴 **実行キュー（Blender 復帰待ち）**: A-4 の再 conform 6体（`ai_intake.py` に JOBS 設定済み・1コマンド）
-> → manifest 寸法更新 → UE 再インポート。
+> ✅ **A 群は全決着（2026-08-14）**: A-1 操作系（`docs/02` §1c.5）/ A-2 hp_max+Energy 経済（§9）/
+> A-3 判定モデル一括（§1c.6 + `docs/09` §5.1 + M-13 クローズ）/ **A-4+案B スケール階段 =
+> 1.55/1.76/**1.90**（再 conform 済み・`main_lane_evolved_passable` 基準 3.07 で両ステージ ALL PASS）** /
+> A-6 UE 別リポ+LFS（下記手順・UE 5.7 後）/ B-10 スロット規約失効 / Q-7 失効。
+>
+> 🔴 **裁定待ちは B 群のみ**:
+> | # | 項目 | 時期 |
+> |---|------|------|
+> | B-1 | 執行アシスト窓の起点（8.0s vs 執行レイテンシ → `VULNERABLE` 遷移起点案） | P3 前 |
+> | B-2 | ボス段階解禁の再設計（TITAN/APEX 2ボス + BEHEMOTH 100P 体系へ） | P3 前 |
+> | B-3 | `k_dur_attacker` 0.50 の非対称（実測 2.0 倍 vs 根拠 1.5 倍 → 1.5 なら ≈0.65） | P3 前 |
+> | B-4 | ストリークバフ「RPMn上限+N%」no-op（`Cruise +N%` 読み替え案） | P6 前 |
+> | B-5' | Q-8（天蓋開口）+ docs/08 §9 残 3件 + docs/09 §9 の4件 | 各実装時 |
+> | B-6 | EVO 命名スキーム追認（`GM_EVO_R01` 形式・暫定適用中） | 任意 |
+> | B-7 | 02_04 四足獣の枠（HARVESTER 25P vs **HOUND 40P 復帰=CC私見**） | 任意 |
+> | B-8 | 03_39 武器型 GLB（ヒーロー/Mythic ブレード枠 = Q-E A-1b 候補） | 任意 |
+> | B-9 | SENTRY 設置高 0.35 m の追認 | 任意 |
+> | A-5 | SENTRY（Shaded）の UE 採否 — **Gallery の Lumen スクショ受領後に判定** | UE Gallery 後 |
+>
+> 作業残（裁定不要）: WASP 案A試行 / MINION 案B 生成 / 進化・GOLEM ほか元画像の high_quality 未着分 /
+> UE スクリプト初回実行（Ric・UE 5.7 後）。
 
 #### A-6: UE リポジトリ初期化手順（**UE 5.7 インストール後に実行**）
 

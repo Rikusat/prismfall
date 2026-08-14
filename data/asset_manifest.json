@@ -2,7 +2,7 @@
  "_meta": {
   "project": "PRISMFALL",
   "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
   "scale_reference": {
    "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -39,7 +39,8 @@
   "material_fix_v099": "2026-08-13: 旧 _tag（面の個数境界）の材質誤配を全量是正（docs/05 A-5.5b / HANDOFF 罠16）。A-2/A-5/A-6/A-7 を link_faces 方式で再エクスポート。形状・寸法は不変",
   "pipeline_v10": "2026-08-13 方針転換（docs/13）: AI Generated GLB → Blender 検品 → UE。AI 版は source=ai_generated + fallback=<procedural key> で登録。procedural は基準系・fallback として存続。tris_measured は実測記録のみ（予算超過でも reject しない）",
   "roster_v11": "2026-08-14 Ric 裁定: Point Enemy 10種（docs/00 5d.0）。PRISM_SENTRY/CRUSHER_TITAN 新設・BEHEMOTH 100P・APEX 視覚未確定・5種保留",
-  "mapping_final": "2026-08-14 対応表最終確定（Ric 裁定）: SENTRY=基準兼任(BASE廃止) / TITAN / BEHEMOTH / dragon-warrior=SHIELD_CRAB / crab-walker=SHARD_GOLEM(復帰)。HARVESTER 25P は AI 版なし=P1 素体が正。WASP は低解像度 src 試行が残タスク"
+  "mapping_final": "2026-08-14 対応表最終確定（Ric 裁定）: SENTRY=基準兼任(BASE廃止) / TITAN / BEHEMOTH / dragon-warrior=SHIELD_CRAB / crab-walker=SHARD_GOLEM(復帰)。HARVESTER 25P は AI 版なし=P1 素体が正。WASP は低解像度 src 試行が残タスク",
+  "scale_ladder": "機体進化スケール階段（確定）: EVO_00 1.35 / 01 1.55 / 02 1.76 / 03 1.90（全幅・両系統共通）。判定半径 = R_tip × evolution_scale（A-3a）"
  },
  "blades": {
   "_gn_tree": "GN_Blade_Parametric",
@@ -1425,8 +1426,8 @@
     "glb": "assets/ai_processed/GM_EVO_01_ai.glb",
     "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_02_44_25_Futuristic_metallic_object_with_glowing_purple_acc_Prism_31_25dd7d94.glb",
     "tris_measured": 1454218,
-    "max_extent_m": 1.35,
-    "height_m": 0.2154,
+    "max_extent_m": 1.55,
+    "height_m": 0.2473,
     "emission_type": "none",
     "texture_maps": [
      "BaseColor(4096)",
@@ -1434,7 +1435,7 @@
      "NormalGL(4096)"
     ],
     "dims_status": "ai_conformed",
-    "size_note": "🟡 現出荷は全幅 1.35 正規化。単調増加スケール（1.55/1.76/1.96 案）は提案中・Ric 確定後に 1 コマンドで再出荷",
+    "size_note": "✅ A-4 確定（案A + 案B 微調整 / Ric 裁定 2026-08-14）: 階段 1.55/1.76/1.90。EVO_03/R03 は 1.96→1.90（主レーン 3.10 m を最大進化スイープ円 2.97 + 余裕 0.10 で通行可能に）。赤系統は同段階同格・ランタイム側スケール 1.0 固定",
     "group": "machine_evolution",
     "sequence": 1,
     "shape_note": "金属質スターブレード型（回転体シルエット）",
@@ -1454,8 +1455,8 @@
     "glb": "assets/ai_processed/GM_EVO_02_ai.glb",
     "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_03_07_57_Futuristic_device_with_sharp_purple_energy_spikes_Prism_31_61b2121a.glb",
     "tris_measured": 1411262,
-    "max_extent_m": 1.35,
-    "height_m": 0.9452,
+    "max_extent_m": 1.76,
+    "height_m": 1.2322,
     "emission_type": "none",
     "texture_maps": [
      "BaseColor(4096)",
@@ -1463,7 +1464,7 @@
      "NormalGL(4096)"
     ],
     "dims_status": "ai_conformed",
-    "size_note": "🟡 現出荷は全幅 1.35 正規化。単調増加スケール（1.55/1.76/1.96 案）は提案中・Ric 確定後に 1 コマンドで再出荷",
+    "size_note": "✅ A-4 確定（案A + 案B 微調整 / Ric 裁定 2026-08-14）: 階段 1.55/1.76/1.90。EVO_03/R03 は 1.96→1.90（主レーン 3.10 m を最大進化スイープ円 2.97 + 余裕 0.10 で通行可能に）。赤系統は同段階同格・ランタイム側スケール 1.0 固定",
     "group": "machine_evolution",
     "sequence": 2,
     "shape_note": "エネルギースパイク型（🔴 回転体シルエットから離れた中間形態）",
@@ -1483,8 +1484,8 @@
     "glb": "assets/ai_processed/GM_EVO_03_ai.glb",
     "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_03_14_44_Geometric_object_with_glowing_purple_accents_Prism_31_c504d0a4.glb",
     "tris_measured": 1438960,
-    "max_extent_m": 1.35,
-    "height_m": 0.8314,
+    "max_extent_m": 1.9,
+    "height_m": 1.1702,
     "emission_type": "none",
     "texture_maps": [
      "BaseColor(4096)",
@@ -1492,7 +1493,7 @@
      "NormalGL(4096)"
     ],
     "dims_status": "ai_conformed",
-    "size_note": "🟡 現出荷は全幅 1.35 正規化。単調増加スケール（1.55/1.76/1.96 案）は提案中・Ric 確定後に 1 コマンドで再出荷",
+    "size_note": "✅ A-4 確定（案A + 案B 微調整 / Ric 裁定 2026-08-14）: 階段 1.55/1.76/1.90。EVO_03/R03 は 1.96→1.90（主レーン 3.10 m を最大進化スイープ円 2.97 + 余裕 0.10 で通行可能に）。赤系統は同段階同格・ランタイム側スケール 1.0 固定",
     "group": "machine_evolution",
     "sequence": 3,
     "shape_note": "幾何学結晶型（🔴 同上・形態変化を含む進化）",
@@ -1514,8 +1515,8 @@
     "glb": "assets/ai_processed/GM_EVO_R01_ai.glb",
     "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_03_57_56_Intricate_dark_red_geometric_design_with_spikes_Prism_31_1a9fa7eb.glb",
     "tris_measured": 1461464,
-    "max_extent_m": 1.35,
-    "height_m": 1.0064,
+    "max_extent_m": 1.55,
+    "height_m": 1.1555,
     "emission_type": "none",
     "texture_maps": [
      "BaseColor(4096)",
@@ -1526,7 +1527,7 @@
     "dims_status": "ai_conformed",
     "source_image": null,
     "source_image_note": "元画像は high_quality/ 未着",
-    "size_note": "🟡 現出荷 1.35 正規化。推奨スケールは主線と同段階同格の 1.55/1.76/1.96 案（Ric 確認待ち・本文参照）"
+    "size_note": "✅ A-4 確定（案A + 案B 微調整 / Ric 裁定 2026-08-14）: 階段 1.55/1.76/1.90。EVO_03/R03 は 1.96→1.90（主レーン 3.10 m を最大進化スイープ円 2.97 + 余裕 0.10 で通行可能に）。赤系統は同段階同格・ランタイム側スケール 1.0 固定"
    },
    {
     "key": "GM_EVO_R02",
@@ -1541,8 +1542,8 @@
     "glb": "assets/ai_processed/GM_EVO_R02_ai.glb",
     "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_04_25_44_Intricate_metallic_design_with_sharp_red_accents_Prism_31_e9d72afc.glb",
     "tris_measured": 1433180,
-    "max_extent_m": 1.35,
-    "height_m": 1.0383,
+    "max_extent_m": 1.76,
+    "height_m": 1.3537,
     "emission_type": "none",
     "texture_maps": [
      "BaseColor(4096)",
@@ -1553,7 +1554,7 @@
     "dims_status": "ai_conformed",
     "source_image": null,
     "source_image_note": "元画像は high_quality/ 未着",
-    "size_note": "🟡 現出荷 1.35 正規化。推奨スケールは主線と同段階同格の 1.55/1.76/1.96 案（Ric 確認待ち・本文参照）"
+    "size_note": "✅ A-4 確定（案A + 案B 微調整 / Ric 裁定 2026-08-14）: 階段 1.55/1.76/1.90。EVO_03/R03 は 1.96→1.90（主レーン 3.10 m を最大進化スイープ円 2.97 + 余裕 0.10 で通行可能に）。赤系統は同段階同格・ランタイム側スケール 1.0 固定"
    },
    {
     "key": "GM_EVO_R03",
@@ -1568,8 +1569,8 @@
     "glb": "assets/ai_processed/GM_EVO_R03_ai.glb",
     "ai_source_file": "assets/ai_models/ChatGPT_Image_2026814_04_31_30_Black_and_red_spiky_emblem_with_a_jewel_Prism_31_d99fd219.glb",
     "tris_measured": 1466679,
-    "max_extent_m": 1.35,
-    "height_m": 0.9963,
+    "max_extent_m": 1.9,
+    "height_m": 1.4022,
     "emission_type": "none",
     "texture_maps": [
      "BaseColor(4096)",
@@ -1580,7 +1581,7 @@
     "dims_status": "ai_conformed",
     "source_image": null,
     "source_image_note": "元画像は high_quality/ 未着",
-    "size_note": "🟡 現出荷 1.35 正規化。推奨スケールは主線と同段階同格の 1.55/1.76/1.96 案（Ric 確認待ち・本文参照）"
+    "size_note": "✅ A-4 確定（案A + 案B 微調整 / Ric 裁定 2026-08-14）: 階段 1.55/1.76/1.90。EVO_03/R03 は 1.96→1.90（主レーン 3.10 m を最大進化スイープ円 2.97 + 余裕 0.10 で通行可能に）。赤系統は同段階同格・ランタイム側スケール 1.0 固定"
    }
   ],
   "_socket_rule": "外周に等角配置(3ソケット・120°・半径0.375m)、原点基準。UE Socket として使用。",

@@ -30,13 +30,13 @@ JOBS = [
     dict(input="ChatGPT_Image_2026814_03_07_57_Futuristic_device_with_sharp_purple_energy_spikes_Prism_31_61b2121a.glb",
          key="GM_EVO_02", target=("max_extent", 1.76), rot_z_deg=-90.0, confirmed=True),
     dict(input="ChatGPT_Image_2026814_03_14_44_Geometric_object_with_glowing_purple_accents_Prism_31_c504d0a4.glb",
-         key="GM_EVO_03", target=("max_extent", 1.96), rot_z_deg=-90.0, confirmed=True),
+         key="GM_EVO_03", target=("max_extent", 1.90), rot_z_deg=-90.0, confirmed=True),
     dict(input="ChatGPT_Image_2026814_03_57_56_Intricate_dark_red_geometric_design_with_spikes_Prism_31_1a9fa7eb.glb",
          key="GM_EVO_R01", target=("max_extent", 1.55), rot_z_deg=-90.0, confirmed=True),
     dict(input="ChatGPT_Image_2026814_04_25_44_Intricate_metallic_design_with_sharp_red_accents_Prism_31_e9d72afc.glb",
          key="GM_EVO_R02", target=("max_extent", 1.76), rot_z_deg=-90.0, confirmed=True),
     dict(input="ChatGPT_Image_2026814_04_31_30_Black_and_red_spiky_emblem_with_a_jewel_Prism_31_d99fd219.glb",
-         key="GM_EVO_R03", target=("max_extent", 1.96), rot_z_deg=-90.0, confirmed=True),
+         key="GM_EVO_R03", target=("max_extent", 1.90), rot_z_deg=-90.0, confirmed=True),
 ]
 # ============================================================================== #
 
