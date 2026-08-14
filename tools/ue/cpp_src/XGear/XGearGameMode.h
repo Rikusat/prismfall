@@ -14,4 +14,9 @@ class XGEAR5_API AXGearGameMode : public AGameModeBase
 
 public:
 	AXGearGameMode();
+
+	// D-3 v3: 既定実装は PlayerStart が塞がっているとスポーン失敗して観戦状態になる
+	// （実測: "SpawnActor failed because of collision"）。必ずスポーンさせ、位置は自動調整に任せる。
+	virtual APawn* SpawnDefaultPawnAtTransform_Implementation(AController* NewPlayer,
+	                                                          const FTransform& SpawnTransform) override;
 };

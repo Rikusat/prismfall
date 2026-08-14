@@ -17,6 +17,9 @@
 
 using namespace XGearTuning;
 
+// NaN/世界外リセットの累計（診断用 — プレイヤー HUD に常時表示。増え続けるなら根本原因が残っている証拠）
+int32 GXGearNaNResetCount = 0;
+
 // D-3 計測スイッチ（再ビルドなしで A/B 切替。README_netspike.md 参照）
 static int32 GXGearRpmSyncMode = 1;   // 1=変化時のみ+量子化（本命） / 0=毎Tick float（対照群）
 static FAutoConsoleVariableRef CVarXGearRpmSyncMode(
@@ -115,9 +118,31 @@ void AXGearPawn::OnConstruction(const FTransform& Transform)
 void AXGearPawn::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// 🔴 起動ログ1行のバージョンタグ（Ric 指定 / 実行バイナリの確認用。プロセスにつき1回）
+	static bool bTagLogged = false;
+	if (!bTagLogged)
+	{
+		bTagLogged = true;
+		UE_LOG(LogTemp, Warning, TEXT("=== %s === map=%s"), BuildTag, *GetWorld()->GetMapName());
+	}
+
 	Energy = EnergyMax;
 	RPMn = CruiseEff();
 	PrevLocation = GetActorLocation();
+}
+
+void AXGearPawn::ConfigureAsBot()
+{
+	Capsule->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+}
+
+FVector AXGearPawn::ScatterResetLocation() const
+{
+	// 個体ごとに決定的に異なる位置（同一点に重ねると同心カプセルの接触法線が退化して NaN を再生産する）
+	const float Ang = (GetUniqueID() % 64) * (2.f * PI / 64.f);
+	const float R = (6.f + (GetUniqueID() % 7)) * M2CM;   // 6〜12 m のリング
+	return FVector(FMath::Cos(Ang) * R, FMath::Sin(Ang) * R, 150.f);
 }
 
 float AXGearPawn::CruiseEff() const
@@ -156,7 +181,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	UpdateSpinAndEnergy(DeltaSeconds);
 	UpdateFacing(DeltaSeconds);
 	DisplayRPMn = RPMn;                  // 権威側は表示 = 実値
-	UpdateVisualSpin(DeltaSeconds);
+	UpdateVisualSpin(DeltaSeconds, SpinDir, DisplayRPMn);
 
 	if (!MoveInputWorld.IsNearlyZero())
 	{
@@ -177,20 +202,22 @@ void AXGearPawn::Tick(float DeltaSeconds)
 void AXGearPawn::FellOutOfWorld(const UDamageType& DmgType)
 {
 	// 既定実装は Destroy()（= NaN 事故時にアクタ数 57→17 まで減った経路）。
-	// 計測の分母を保つため、破棄せずアリーナ中央へ復帰させる。
-	UE_LOG(LogTemp, Warning, TEXT("XGearPawn: FellOutOfWorld → 復帰 actor=%s"), *GetName());
+	// 計測の分母を保つため、破棄せず分散リングへ復帰させる。
+	++GXGearNaNResetCount;
+	UE_LOG(LogTemp, Warning, TEXT("XGearPawn: FellOutOfWorld → 復帰 actor=%s (累計 %d)"),
+	       *GetName(), GXGearNaNResetCount);
 	if (Movement)
 	{
 		Movement->Velocity = FVector::ZeroVector;
 	}
-	SetActorLocation(FVector(0.f, 0.f, 150.f), false, nullptr, ETeleportType::TeleportPhysics);
+	SetActorLocation(ScatterResetLocation(), false, nullptr, ETeleportType::TeleportPhysics);
 }
 
 void AXGearPawn::TickSimulatedProxy(float Dt)
 {
 	// RPMn は「変化時のみ受信 + クライアント補間」（D-3 裁定）。表示にしか使わない
 	DisplayRPMn = FMath::FInterpTo(DisplayRPMn, TargetRPMn, Dt, GXGearRpmInterpSpeed);
-	Body->AddLocalRotation(FRotator(0.f, SpinDirRep * DisplayRPMn * VisualSpinRps * 360.f * Dt, 0.f));
+	UpdateVisualSpin(Dt, SpinDirRep, DisplayRPMn);
 }
 
 void AXGearPawn::UpdateNetSync()
@@ -326,11 +353,14 @@ void AXGearPawn::UpdateFacing(float Dt)
 	SetActorRotation(FRotator(0.f, NewYaw, 0.f));
 }
 
-void AXGearPawn::UpdateVisualSpin(float Dt)
+void AXGearPawn::UpdateVisualSpin(float Dt, int32 Dir, float Rpm)
 {
 	// 🔴 §2.0: 実回転（20 rev/s）は再現しない。RPMn 比例の低速回転 = アニメーション表現のみ。
 	//    判定はこの回転を一切参照しない（分離の検証点）。
-	Body->AddLocalRotation(FRotator(0.f, SpinDir * RPMn * VisualSpinRps * 360.f * Dt, 0.f));
+	// v3: AddLocalRotation（四元数乗算の毎 Tick 累積）をやめ、絶対角で設定する。
+	//     数分×40体で数十万回の乗算を重ねる構造は Transform 劣化の温床（時間差 NaN の候補経路）。
+	VisualYawDeg = FMath::Fmod(VisualYawDeg + Dir * Rpm * VisualSpinRps * 360.f * Dt, 360.f);
+	Body->SetRelativeRotation(FRotator(0.f, VisualYawDeg, 0.f));
 }
 
 float AXGearPawn::AngleFactorOf(const FXGearClashParty& Attacker, const FXGearClashParty& Defender)
@@ -505,4 +535,9 @@ void AXGearPawn::DrawDebug() const
 		LastClashText.IsEmpty() ? TEXT("(no clash yet)") : LastClashText);
 	GEngine->AddOnScreenDebugMessage(K + 4, 1.f, FColor::Cyan,
 		TEXT("WASD move / Mouse yaw / Shift spinup / Ctrl brake / Space dash / Q spin-flip"));
+	// D-3 切り分け用: 実行バイナリのタグ / 実際に走っているマップ / NaN リセット累計（増えたら異常）
+	GEngine->AddOnScreenDebugMessage(K + 5, 1.f,
+		GXGearNaNResetCount > 0 ? FColor::Red : FColor::Silver,
+		FString::Printf(TEXT("%s | map=%s | NaNResets=%d"),
+			BuildTag, *GetWorld()->GetMapName(), GXGearNaNResetCount));
 }

@@ -50,6 +50,44 @@
 - ✅ 確認ポイント2: `NaN/逸脱を検知` / `FellOutOfWorld → 復帰` の**警告行が出ないこと**
   （出る場合は回数と actor 名を CC へ — ガードは効いているが根本原因が別にある証拠になる）。
 
+## 3c. 🔴 v3（2026-08-15 時間差 NaN 再発対応）— 必ずこの節の設定をしてから再測定
+
+再発の観察（数分後に発症 / 実行マップが Lvl_ThirdPerson / クライアント Pawn スポーン失敗）から、
+複合原因と判断して4系統を修正した:
+
+1. **リセットの重ね置き（v2 の欠陥）**: NaN/落下復帰が全機を同一点 (0,0,150) に置いていた。
+   **完全同心のカプセル同士は接触法線が定義できず NaN を再生産**する（発症後に「噴出」する説明）。
+   → 個体ごとに 6〜12 m のリングへ分散復帰。
+2. **bot の物理押し合いを廃止**（Pawn 応答 = Overlap）: 貫入デペネの NaN 源と
+   「bot の山が PlayerStart を塞ぐ」問題を同時に断つ。クラッシュ検出（オブジェクト型クエリ）は不変。
+3. **見た目回転を絶対角管理に変更**: AddLocalRotation の四元数乗算を数十万回累積する構造を排除
+   （時間差劣化の候補経路 A-4 の根絶）。微小速度のフラッシュも追加（A-1 の遮断）。
+4. **プレイヤースポーンの AlwaysSpawn 化**: PlayerStart が塞がっていても必ず湧く（位置は自動調整）。
+
+### 🔴 C: マップが Lvl_ThirdPerson で走る問題（設定手順）
+
+- 原因の本命: Net Mode が **Play As Client** になっていた場合、内部の専用サーバが
+  **Project Settings の Server Default Map**（既定 = Lvl_ThirdPerson）で起動し、Join 先がそちらになる。
+- 対処（全部やる）:
+  1. Play ドロップダウン ⋮ → **Net Mode = Play As Listen Server**（Play As Client にしない）
+  2. Project Settings > **Maps & Modes**: Editor Startup Map / **Game Default Map** /
+     （Advanced 内）**Server Default Map** を**すべて `XGear_NetSpike`** に変更
+  3. ✅ 検収: 実行中の HUD 最下行 `map=` が **XGear_NetSpike** であることを毎回確認
+     （UEDPIE_ プレフィクスは PIE の正常な付加）
+
+### 🔴 B: PlayerStart の配置
+
+- `XGear_NetSpike` レベルに **PlayerStart を bot リングの外**（例 X=0, Y=−2000, Z=100 = 南 20 m）に置く。
+- 2人目のスポーンは GameMode 側で AlwaysSpawn 化済み（v3）。それでも重なった場合は自動でずれて湧く。
+
+### 🔴 D: 実行バイナリの確認（毎回）
+
+- 起動ログに1行: `=== XGear cpp v3 (2026-08-15a) === map=...`（Output Log で "XGear cpp" を検索）
+- HUD 最下行にも同じタグ + `NaNResets=N` を常時表示。**このタグが v3 でなければ古いバイナリ**。
+- ✅ 検収（v3 の妥当性チェック・従来の2点に追加）: **`NaNResets=0` のまま5分**経過すること。
+  0 でない場合はその数値と Output Log の `NaN/逸脱を検知` 行（actor 名・座標つき）を CC へ —
+  ガードで計測は継続できるが、残存する根本原因の特定材料になる。
+
 ### メモリ・負荷対策（GTX 1660 SUPER / エディタ + PIE 2窓の推奨設定）
 
 1. Editor Preferences > Play > **New Window Size = 640×360**（両窓とも小さく。帯域測定に解像度は無関係）

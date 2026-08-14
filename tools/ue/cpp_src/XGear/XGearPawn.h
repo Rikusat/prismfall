@@ -95,6 +95,14 @@ public:
 	// D-3: bot（XGearBotBrain）からの駆動。PlayerController が無い機体はこちらの入力で動く
 	void SetBotDrive(const FVector& MoveDirWorld, bool bInSpinup, bool bInBrake);
 
+	// D-3 v3: bot は物理押し合いをしない（Pawn 応答 = Overlap）。
+	// 完全同心カプセルの接触法線退化（NaN 源）と PlayerStart 封鎖を同時に断つ。
+	// クラッシュのスイープはオブジェクト型クエリなので検出には影響しない。
+	void ConfigureAsBot();
+
+	// NaN/世界外リセットの分散先（全機を同一点に重ねない — v2 の実装欠陥だった）
+	FVector ScatterResetLocation() const;
+
 protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCapsuleComponent> Capsule;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
@@ -136,7 +144,9 @@ private:
 
 	void PollInput(float Dt);            // キーポーリング（Enhanced Input のアセット設定を不要にする）
 	void UpdateSpinAndEnergy(float Dt);  // §1.2 / §9 A-2
-	void UpdateVisualSpin(float Dt);     // §2.0: 見た目だけの回転
+	// §2.0: 見た目だけの回転。絶対角（Fmod 360°）で管理し、四元数乗算の累積劣化を構造的に排除（v3）
+	void UpdateVisualSpin(float Dt, int32 Dir, float Rpm);
+	float VisualYawDeg = 0.f;
 	void UpdateFacing(float Dt);         // 向き = 最後の移動方向（§1c.5）
 	void ResolveClashes();               // §2.0/§2.1: スイープ→数式解決
 	void ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, const FXGearClashParty& Theirs);

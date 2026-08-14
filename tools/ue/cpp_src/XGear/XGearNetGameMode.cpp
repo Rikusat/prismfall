@@ -50,6 +50,7 @@ void AXGearNetGameMode::BeginPlay()
 		{
 			continue;
 		}
+		Bot->ConfigureAsBot();   // v3: bot 同士の物理押し合いを廃止（NaN 源 + PlayerStart 封鎖の遮断）
 		UXGearBotBrain* Brain = NewObject<UXGearBotBrain>(Bot, TEXT("BotBrain"));
 		Brain->RegisterComponent();
 		Brain->InitBot(i, GXGearBotSeed, Center, GXGearBotArenaRadiusM);

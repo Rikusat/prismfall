@@ -2,6 +2,7 @@
 
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Pawn.h"
+#include "XGearPawn.h"
 #include "XGearTuning.h"
 
 using namespace XGearTuning;
@@ -51,12 +52,19 @@ void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType
 		|| Loc.SizeSquared2D() > FMath::Square(2000.f * M2CM);
 	if (Velocity.ContainsNaN() || bBadLoc)
 	{
+		extern int32 GXGearNaNResetCount;
+		++GXGearNaNResetCount;
 		UE_LOG(LogTemp, Warning,
-		       TEXT("XGearMovement: NaN/逸脱を検知しリセット actor=%s loc=%s vel=%s"),
-		       *PawnOwner->GetName(), *Loc.ToString(), *Velocity.ToString());
+		       TEXT("XGearMovement: NaN/逸脱を検知しリセット actor=%s loc=%s vel=%s (累計 %d)"),
+		       *PawnOwner->GetName(), *Loc.ToString(), *Velocity.ToString(), GXGearNaNResetCount);
 		Velocity = FVector::ZeroVector;
-		UpdatedComponent->SetWorldLocation(FVector(0.f, 0.f, 150.f), false, nullptr,
-		                                   ETeleportType::TeleportPhysics);
+		// v3: 復帰先は分散リング（同一点に重ねると同心カプセルの接触法線が退化し NaN を再生産する）
+		FVector ResetLoc(0.f, 0.f, 150.f);
+		if (const AXGearPawn* GearPawn = Cast<AXGearPawn>(PawnOwner))
+		{
+			ResetLoc = GearPawn->ScatterResetLocation();
+		}
+		UpdatedComponent->SetWorldLocation(ResetLoc, false, nullptr, ETeleportType::TeleportPhysics);
 		return;
 	}
 
@@ -108,6 +116,12 @@ void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType
 
 	// 絶対上限（ノックバック多重加算・想定外の発散の最終防壁）
 	V = V.GetClampedToMaxSize(SpeedHardCapMps * M2CM);
+
+	// 非正規化数フラッシュ: 指数減衰で 1e-38 級まで縮んだ速度を明示的に 0 にする（v3・仮説 A-1 の遮断）
+	if (V.SizeSquared() < 1e-6f)
+	{
+		V = FVector::ZeroVector;
+	}
 
 	Velocity = V;
 
