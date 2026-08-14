@@ -1,0 +1,48 @@
+// XGearBotBrain — D-3 帯域実測用の徘徊 bot（サーバ側のみに付くコンポーネント）
+//
+// 設計 §2 からの実装変更（理由つき）: AAIController 派生ではなく UActorComponent にした。
+// AIController は AIModule への依存を Build.cs に足す手作業が増える（= Ric のビルド失敗リスク）。
+// 徘徊 + RPM 揺らしに AI 機能は不要なので、依存ゼロのコンポーネントで同じ挙動を実現する。
+//
+// 挙動:
+//  ・アリーナ半径内のランダム地点へ移動 → 到着で次の地点（等速ではなくランダム = 記録条件「ランダム」）
+//  ・通常モード: 1〜3 秒ごとに スピンアップ/ブレーキ/なし をランダム選択（RPMn を揺らす）
+//  ・最悪ケース（xgear.BotWorstCase 1）: 全員が常時スピンアップ⇄ブレーキを交互（≈0.7s 周期）。
+//    Energy は毎 Tick 満タンに戻す【合成条件】— 経済を無視して RPMn 変化頻度を最大に保つための
+//    計測専用チートであり、ゲーム挙動の仕様ではない（報告にもその旨を明記すること）
+//  ・乱数はシード固定（xgear.BotSeed + 個体 index）= 同一挙動で同期方式 A/B を比較できる
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "XGearBotBrain.generated.h"
+
+class AXGearPawn;
+
+UCLASS()
+class XGEAR5_API UXGearBotBrain : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UXGearBotBrain();
+
+	void InitBot(int32 BotIndex, int32 Seed, const FVector& InCenter, float RadiusM);
+
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
+	                           FActorComponentTickFunction* ThisTickFunction) override;
+
+private:
+	FRandomStream Rand;
+	FVector Center = FVector::ZeroVector;
+	float RadiusCm = 1500.f;
+	FVector Target = FVector::ZeroVector;
+
+	float ActionTimer = 0.f;
+	bool bSpin = false;
+	bool bBrake = false;
+
+	void PickNextTarget();
+	void PickNextAction(bool bWorstCase);
+};

@@ -42,6 +42,7 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	// ---- 機体パラメータ（docs/02 §1c.6 / §2.1。エディタで値域検証用に編集可） ----
 	UPROPERTY(EditAnywhere, Category = "XGear|Body", meta = (ClampMin = "0.1"))
@@ -89,6 +90,9 @@ public:
 	void ApplyClashKnockback(const FVector& KbDirection, float SpeedMps);
 	void NotifyClashResult(const FString& Text);   // 画面表示用（両当事者へ配る）
 
+	// D-3: bot（XGearBotBrain）からの駆動。PlayerController が無い機体はこちらの入力で動く
+	void SetBotDrive(const FVector& MoveDirWorld, bool bInSpinup, bool bInBrake);
+
 protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCapsuleComponent> Capsule;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
@@ -100,6 +104,34 @@ protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
 
 private:
+	// ---- D-3: replication（40体帯域実測 / docs/04 P0 スパイク） ----
+	// RPMn 同期は「変化時のみ + クライアント補間」が基本方針（v0.9.7 D-3 裁定）。
+	// mode1（本命）: uint8 量子化（1/127 ≈ 0.008 — R-3 の可視差より十分細かい）。
+	//   比較レプリケーションは値が変わった時だけ送る = 量子化で変化頻度そのものを落とす。
+	// mode0（対照群）: 生 float を毎 Tick 書く（連続同期の帯域を測る基準）。
+	// 切替 = コンソール変数 xgear.RpmSyncMode（再ビルド不要）。
+	UPROPERTY(ReplicatedUsing = OnRep_RPMnQ)
+	uint8 RPMnQ = 0;
+
+	UPROPERTY(Replicated)
+	int8 SpinDirRep = 1;                 // §2.3: spin_dir はレプリケート必須の状態量
+
+	UPROPERTY(ReplicatedUsing = OnRep_RPMnCont)
+	float RPMnCont = 0.f;
+
+	UFUNCTION() void OnRep_RPMnQ();
+	UFUNCTION() void OnRep_RPMnCont();
+
+	void UpdateNetSync();                // サーバ側: 同期フィールドへの書き出し + NetHz 反映
+	void TickSimulatedProxy(float Dt);   // クライアント側: RPMn 補間 + 見た目回転のみ
+
+	float TargetRPMn = 0.f;              // OnRep で受けた目標値
+	float DisplayRPMn = 0.f;             // 表示用の補間値（判定には使わない = §2.0 の分離）
+
+	FVector BotMoveInput = FVector::ZeroVector;
+	bool bBotSpinup = false;
+	bool bBotBrake = false;
+
 	void PollInput(float Dt);            // キーポーリング（Enhanced Input のアセット設定を不要にする）
 	void UpdateSpinAndEnergy(float Dt);  // §1.2 / §9 A-2
 	void UpdateVisualSpin(float Dt);     // §2.0: 見た目だけの回転

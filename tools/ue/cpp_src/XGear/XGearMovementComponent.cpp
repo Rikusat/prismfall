@@ -41,6 +41,18 @@ void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType
 		return;
 	}
 
+	// D-3: クライアントの受信側（他者の機体）は dead reckoning のみ —
+	// 受信スナップ間を最後に受け取った速度で外挿する（位置スナップは ReplicatedMovement が上書き）。
+	// FloatingPawnMovement 系にはエンジン側の平滑化がないため、この最小補間を自前で持つ。
+	if (PawnOwner->GetLocalRole() == ROLE_SimulatedProxy)
+	{
+		Velocity = PawnOwner->GetReplicatedMovement().LinearVelocity;
+		FHitResult ProxyHit;
+		SafeMoveUpdatedComponent(Velocity * DeltaTime, UpdatedComponent->GetComponentQuat(), true, ProxyHit);
+		UpdateComponentVelocity();
+		return;
+	}
+
 	const FVector Input = ConsumeInputVector().GetClampedToMaxSize(1.f);
 	FVector V = Velocity;
 

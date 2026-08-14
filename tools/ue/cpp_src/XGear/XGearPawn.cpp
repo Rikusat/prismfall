@@ -8,12 +8,30 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "HAL/IConsoleManager.h"
+#include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 #include "XGearClashDummy.h"
 #include "XGearMovementComponent.h"
 #include "XGearTuning.h"
 
 using namespace XGearTuning;
+
+// D-3 計測スイッチ（再ビルドなしで A/B 切替。README_netspike.md 参照）
+static int32 GXGearRpmSyncMode = 1;   // 1=変化時のみ+量子化（本命） / 0=毎Tick float（対照群）
+static FAutoConsoleVariableRef CVarXGearRpmSyncMode(
+	TEXT("xgear.RpmSyncMode"), GXGearRpmSyncMode,
+	TEXT("RPMn sync: 1=on-change quantized (D-3 ruling), 0=continuous float (control group)"));
+
+static float GXGearNetHz = 30.f;
+static FAutoConsoleVariableRef CVarXGearNetHz(
+	TEXT("xgear.NetHz"), GXGearNetHz,
+	TEXT("NetUpdateFrequency for XGearPawn (default 30)"));
+
+static float GXGearRpmInterpSpeed = 4.f;
+static FAutoConsoleVariableRef CVarXGearRpmInterpSpeed(
+	TEXT("xgear.RpmInterpSpeed"), GXGearRpmInterpSpeed,
+	TEXT("Client-side RPMn display interpolation speed"));
 
 AXGearPawn::AXGearPawn()
 {
@@ -58,6 +76,21 @@ AXGearPawn::AXGearPawn()
 	Movement = CreateDefaultSubobject<UXGearMovementComponent>(TEXT("Movement"));
 
 	bUseControllerRotationYaw = false;   // 機体の向き = 最後の移動方向（§1c.5）
+
+	// D-3: 40体帯域実測（docs/04 P0）。判定・状態はサーバ権威のまま同期のみ載せる
+	bReplicates = true;
+	SetReplicatingMovement(true);
+}
+
+void AXGearPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	// 「変化時のみ送信」はエンジンの比較レプリケーションが行う（値が変わった時だけ送られる）。
+	// 帯域を削るのは uint8 量子化（変化頻度そのものを落とす）。Push Model は NetCore 依存を
+	// Build.cs に足す手作業が増えるため本スパイクでは使わない（比較コストは 3 プロパティ×40体で無視できる量）
+	DOREPLIFETIME(AXGearPawn, RPMnQ);
+	DOREPLIFETIME(AXGearPawn, SpinDirRep);
+	DOREPLIFETIME(AXGearPawn, RPMnCont);
 }
 
 void AXGearPawn::OnConstruction(const FTransform& Transform)
@@ -107,12 +140,20 @@ void AXGearPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	// クライアントの受信側（他者の機体）: 補間と見た目だけ。判定は一切走らせない（§0 サーバ権威）
+	if (GetLocalRole() == ROLE_SimulatedProxy)
+	{
+		TickSimulatedProxy(DeltaSeconds);
+		return;
+	}
+
 	SpinFlipTimer = FMath::Max(0.f, SpinFlipTimer - DeltaSeconds);
 	LastClashFlash = FMath::Max(0.f, LastClashFlash - DeltaSeconds);
 
 	PollInput(DeltaSeconds);
 	UpdateSpinAndEnergy(DeltaSeconds);
 	UpdateFacing(DeltaSeconds);
+	DisplayRPMn = RPMn;                  // 権威側は表示 = 実値
 	UpdateVisualSpin(DeltaSeconds);
 
 	if (!MoveInputWorld.IsNearlyZero())
@@ -123,7 +164,52 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	ResolveClashes();
 	DrawDebug();
 
+	if (HasAuthority() && GetNetMode() != NM_Standalone)
+	{
+		UpdateNetSync();
+	}
+
 	PrevLocation = GetActorLocation();
+}
+
+void AXGearPawn::TickSimulatedProxy(float Dt)
+{
+	// RPMn は「変化時のみ受信 + クライアント補間」（D-3 裁定）。表示にしか使わない
+	DisplayRPMn = FMath::FInterpTo(DisplayRPMn, TargetRPMn, Dt, GXGearRpmInterpSpeed);
+	Body->AddLocalRotation(FRotator(0.f, SpinDirRep * DisplayRPMn * VisualSpinRps * 360.f * Dt, 0.f));
+}
+
+void AXGearPawn::UpdateNetSync()
+{
+	SetNetUpdateFrequency(GXGearNetHz);
+
+	if (GXGearRpmSyncMode == 1)
+	{
+		// 量子化（1/127）: 値が粗くなる分、比較レプリケーションの「変化」自体が減る = 変化時のみ送信
+		RPMnQ = static_cast<uint8>(FMath::RoundToInt(FMath::Clamp(RPMn, 0.f, 1.f) * 127.f));
+		SpinDirRep = static_cast<int8>(SpinDir);
+	}
+	else
+	{
+		RPMnCont = RPMn;   // 毎 Tick 書く = ほぼ毎更新で送られる（対照群）
+	}
+}
+
+void AXGearPawn::OnRep_RPMnQ()
+{
+	TargetRPMn = RPMnQ / 127.f;
+}
+
+void AXGearPawn::OnRep_RPMnCont()
+{
+	TargetRPMn = RPMnCont;
+}
+
+void AXGearPawn::SetBotDrive(const FVector& MoveDirWorld, bool bInSpinup, bool bInBrake)
+{
+	BotMoveInput = MoveDirWorld.GetClampedToMaxSize(1.f);
+	bBotSpinup = bInSpinup;
+	bBotBrake = bInBrake;
 }
 
 void AXGearPawn::SpendEnergy(float Amount)
@@ -140,7 +226,10 @@ void AXGearPawn::PollInput(float Dt)
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC)
 	{
-		return;   // 非操作機（2機目）は入力なしで巡航ドリフトのみ
+		// bot（XGearBotBrain 駆動）: SetBotDrive の値を採用
+		MoveInputWorld = BotMoveInput;
+		bBraking = bBotBrake;
+		return;
 	}
 
 	// カメラヨー（マウス X）
@@ -184,7 +273,7 @@ void AXGearPawn::PollInput(float Dt)
 void AXGearPawn::UpdateSpinAndEnergy(float Dt)
 {
 	APlayerController* PC = Cast<APlayerController>(GetController());
-	const bool bSpinup = PC && PC->IsInputKeyDown(EKeys::LeftShift) && Energy > 0.f;
+	const bool bSpinup = ((PC && PC->IsInputKeyDown(EKeys::LeftShift)) || (!PC && bBotSpinup)) && Energy > 0.f;
 
 	if (bSpinup)
 	{
@@ -248,6 +337,13 @@ float AXGearPawn::PowerOf(const FXGearClashParty& Self, float AngleFactor, float
 
 void AXGearPawn::ResolveClashes()
 {
+	// D-3: クラッシュ解決はサーバ権威 + プレイヤー機のみ（bot 間の解決は計測ノイズになるため
+	// スパイクでは実行しない — 設計 §5 スコープ外）
+	if (!HasAuthority() || !Cast<APlayerController>(GetController()))
+	{
+		return;
+	}
+
 	const FVector Now = GetActorLocation();
 	const float RadiusCm = SweepRadiusM() * M2CM;
 
@@ -277,8 +373,10 @@ void AXGearPawn::ResolveClashes()
 
 		if (AXGearPawn* OtherPawn = Cast<AXGearPawn>(Other))
 		{
-			// 二重解決の防止: UniqueID の小さい側だけが解く
-			if (GetUniqueID() > OtherPawn->GetUniqueID())
+			// 二重解決の防止: 相手も解決主体（プレイヤー機）の場合のみ、UniqueID の小さい側が解く
+			const bool bOtherResolves = OtherPawn->HasAuthority()
+				&& Cast<APlayerController>(OtherPawn->GetController()) != nullptr;
+			if (bOtherResolves && GetUniqueID() > OtherPawn->GetUniqueID())
 			{
 				continue;
 			}
@@ -359,6 +457,12 @@ void AXGearPawn::NotifyClashResult(const FString& Text)
 
 void AXGearPawn::DrawDebug() const
 {
+	// bot 40体で毎フレーム DrawDebug すると計測ノイズになるため、描画はプレイヤー機のみ
+	if (!Cast<APlayerController>(GetController()))
+	{
+		return;
+	}
+
 	const FVector Loc = GetActorLocation();
 	const float RadiusCm = SweepRadiusM() * M2CM;
 	const FVector Center(Loc.X, Loc.Y, Loc.Z - RadiusCm + 4.f);
