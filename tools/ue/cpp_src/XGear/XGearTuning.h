@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v6.2 (2026-08-17a)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v7.0 (2026-08-17b Handling+MobAI)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -186,6 +186,162 @@ namespace XGearTuning
 	// 配置数（07 の CFG ミラー。価値テーブル = docs/16 §3.2）
 	constexpr int32 F1RoamBotCount     = 6;      // 中立を徘徊するソロモード機体（暫定解釈 = AI 機体群）
 	constexpr float F1RoamRadiusM      = 150.f;
+
+	// ================= docs/18 HANDLING 節（v7.0 / bHandlingV2 で隔離） =================
+	// 🔴 docs/02 §9 と衝突した3件は既存が正（[F]揺らぎ 報告済み）:
+	//   Spinup 消費 = 12/s（docs/18 案 6/s は不採用）/ Dash = 20（案 25 不採用）/
+	//   Energy 回復 = 既存 8/s + delay 1.0（案の停止8/巡航4 は不採用）。
+	constexpr float HND_Gamma = 0.80f;
+	constexpr float HND_ACoast = 2.0f;
+	constexpr float HND_ABrake = 6.0f;
+	constexpr float HND_RevRatio = 0.35f;
+	constexpr float HND_KRelax = 0.25f;          // /s 通常時 RPMn → Cruise_eff 緩和
+	constexpr float HND_BrakeChargeMul = 1.5f;
+	constexpr bool  HND_bBrakeChargeCoupling = true;
+	constexpr float HND_KV = 0.50f;
+	constexpr float HND_KGrip = 8.0f;            // /s 横速度の消滅率（docs/18 §3.2 グリップ）
+	constexpr float HND_DriftGripMul = 0.35f;
+	constexpr float HND_DriftScrub = 3.0f;       // m/s^2 横スクラブ減速
+	constexpr float HND_DriftBoost = 1.5f;       // m/s
+	constexpr float HND_DriftBoostHold = 0.8f;
+	constexpr bool  HND_bDriftBoost = true;
+	constexpr float HND_GyroBias = 0.15f;
+	constexpr float HND_DashDv = 6.0f;
+	constexpr float HND_DashDur = 0.30f;
+	constexpr float HND_DashCap = 1.35f;
+	constexpr float HND_DashCD = 2.0f;
+	constexpr float HND_DashRpm = 0.05f;
+	constexpr float HND_BurstRpm = 0.30f;
+	constexpr float HND_BurstCap = 1.30f;
+	constexpr float HND_BurstTau = 0.25f;
+	constexpr float HND_BurstSweep = 1.20f;
+	constexpr float HND_BurstCD = 1.5f;
+	constexpr float HND_BurstYaw = 12.f;         // deg（−spinDir 方向）
+	constexpr float HND_BurstYawDur = 0.15f;
+	constexpr float HND_BurstSpeedLoss = 0.08f;
+	constexpr float HND_BurstAFMin = 1.3f;
+	constexpr float HND_BurstEnergy = 20.f;
+	constexpr float HND_FlipRpmMul = 0.60f;
+	constexpr float HND_FlipRpmDur = 0.4f;
+	constexpr float HND_WallMuT = 0.85f;
+	constexpr float HND_WallMinBounce = 1.0f;    // m/s
+	constexpr float HND_WallKwr = 0.20f;
+	constexpr float HND_WallKwrBulk = 0.12f;
+	constexpr bool  HND_bWallChip = false;
+	constexpr bool  HND_bWallGrind = true;
+	constexpr float HND_GrindAngle = 25.f;       // deg
+	constexpr float HND_GrindAccel = 1.5f;       // m/s^2
+	constexpr float HND_GrindCap = 1.10f;        // ×v_max
+	constexpr float HND_GrindRpmDrain = 0.03f;
+	constexpr float HND_GrindBrake = 2.5f;
+	constexpr float HND_GrindBrakeRpm = 0.06f;
+	constexpr float HND_HitStop = 0.06f;
+	constexpr float HND_YawLoser = 14.f;
+	constexpr float HND_YawWinner = 4.f;
+	constexpr float HND_YawChip = 8.f;
+	constexpr float HND_SpeedLossWin = 0.05f;
+	constexpr float HND_SpeedLossLose = 0.15f;
+	// カメラ（docs/18 §8）
+	constexpr float CAM_ArmLenM = 6.5f;
+	constexpr float CAM_ArmEvo = 0.25f;
+	constexpr float CAM_HeightM = 2.4f;
+	constexpr float CAM_Pitch = -14.f;
+	constexpr float CAM_LagPos = 0.12f;
+	constexpr float CAM_LagRot = 0.20f;
+	constexpr float CAM_FovMin = 85.f;
+	constexpr float CAM_FovMax = 100.f;
+	constexpr float CAM_FovDash = 8.f;
+	constexpr float CAM_LookMax = 60.f;
+	constexpr float CAM_RecenterDelay = 0.8f;
+	constexpr float CAM_RecenterRate = 240.f;
+	constexpr float CAM_VulnArmMul = 0.85f;
+	constexpr float CAM_ProbeR = 0.3f;
+	constexpr float CAM_DriftBlend = 0.40f;      // ドリフト中の速度方向ブレンド
+
+	// クラス表（docs/18 §7。SPINNER=ASSAULT 基準。写像は暫定裁定 = EVO→ASSAULT / R→RUSH）
+	enum class EHndClass : uint8 { Assault = 0, Rush, Bulk, Agile, Phantom };
+	struct FHndClassSpec { float VMax, AAcc, Omega0Deg, KCharge, EN, Mass, Edge; };
+	inline const FHndClassSpec HndClass[5] = {
+		{8.0f, 3.0f, 180.f, 0.35f, 0.35f, 1.00f, 1.00f},   // ASSAULT
+		{10.0f, 2.4f, 120.f, 0.28f, 0.45f, 0.85f, 0.90f},  // RUSH
+		{6.5f, 2.0f, 140.f, 0.25f, 0.22f, 1.35f, 1.15f},   // BULK
+		{7.5f, 4.0f, 220.f, 0.45f, 0.35f, 0.85f, 0.90f},   // AGILE
+		{8.5f, 3.5f, 170.f, 0.40f, 0.40f, 0.75f, 0.85f},   // PHANTOM
+	};
+	// 進化倍率（docs/18 §7 / evo 1..3 → index 0..2）
+	inline const float EvoVmax[3] = {1.00f, 1.06f, 1.12f};
+	inline const float EvoMass[3] = {1.00f, 1.25f, 1.55f};
+	inline const float EvoOmega[3] = {1.00f, 0.92f, 0.85f};
+	inline const float EvoHp[3] = {1.0f, 1.3f, 1.7f};
+
+	// ================= docs/19 MOB / AGENT 節（v7.0 / bMobAI） ==========================
+	constexpr float MOB_ConeDeg = 120.f;
+	constexpr float MOB_AllAroundMul = 0.5f;
+	constexpr float MOB_AlertSec = 0.4f;
+	constexpr float MOB_ThreatDecay = 0.03f;     // /s
+	constexpr float MOB_LoseTargetSec = 8.f;
+	constexpr float MOB_ReturnSpeedMul = 1.5f;
+	constexpr float MOB_VulnThreatMul = 1.5f;
+	constexpr float MOB_RpmShockLight = 0.10f;
+	constexpr float MOB_RpmShockMid = 0.18f;
+	constexpr float MOB_RpmShockHeavy = 0.25f;
+	constexpr float MOB_WanderWaitMin = 2.f;
+	constexpr float MOB_WanderWaitMax = 6.f;
+	// 個体表（docs/19 §5。挙動と HP は本表が正・寸法/ポイントは manifest）
+	// Shape: 0=circle(半径=RangeM) 1=cone(角度=ShapeParam・長さ=RangeM) 2=line(長さ=RangeM・幅2m)
+	//        3=ring(内=RangeM→外=ShapeParam)
+	struct FMobAttack
+	{
+		const TCHAR* Name;
+		float Windup, ActiveSec, RangeM, Dmg, KbMps, RpmShock, CD;
+		uint8 Shape;
+		float ShapeParam;
+	};
+	struct FMobSpec
+	{
+		const TCHAR* Key;
+		float AggroR, LeashR, WanderR, VMove, Hp, FrontalMul, RearMul, SocialR, Respawn;
+		int32 NumAttacks;
+		FMobAttack A[2];
+	};
+	inline const FMobSpec MobSpecs[] = {
+		{TEXT("MON_CRYSTAL_SPIDER"), 14, 30, 10, 7.0f, 120, 1.0f, 1.0f, 12, 20, 1,
+		 {{TEXT("Lunge"), 0.6f, 0.2f, 3.f, 25, 1.5f, MOB_RpmShockLight, 2.0f, 2, 0}}},
+		{TEXT("MON_SHARD_GOLEM"), 12, 25, 8, 3.5f, 400, 1.0f, 1.4f, 0, 40, 1,
+		 {{TEXT("Slam"), 1.2f, 0.2f, 3.f, 70, 3.5f, MOB_RpmShockHeavy, 3.5f, 0, 0}}},
+		{TEXT("MON_SHIELD_CRAB"), 12, 25, 8, 4.5f, 320, 0.3f, 1.5f, 8, 40, 2,
+		 {{TEXT("Claw"), 0.8f, 0.2f, 2.5f, 45, 2.5f, MOB_RpmShockMid, 2.5f, 1, 90},
+		  {TEXT("Charge"), 1.0f, 0.3f, 8.f, 60, 4.0f, MOB_RpmShockHeavy, 6.0f, 2, 0}}},
+		{TEXT("MON_PRISM_SENTRY"), 25, 0, 0, 0.f, 500, 1.0f, 1.0f, 0, 90, 1,
+		 {{TEXT("Laser"), 1.5f, 0.3f, 25.f, 80, 2.0f, MOB_RpmShockMid, 4.0f, 2, 0}}},   // 側面×1.3 は cpp 特例
+		{TEXT("MON_SHARD_HOUND"), 18, 35, 12, 8.5f, 180, 1.0f, 1.0f, 20, 30, 1,
+		 {{TEXT("Bite"), 0.5f, 0.2f, 2.f, 30, 2.0f, MOB_RpmShockLight, 1.5f, 1, 60}}},
+		{TEXT("MON_CRYSTAL_BEHEMOTH"), 16, 40, 10, 5.5f, 900, 1.0f, 1.3f, 0, 120, 2,
+		 {{TEXT("Rush"), 1.0f, 0.3f, 12.f, 90, 5.0f, MOB_RpmShockHeavy, 5.0f, 2, 0},
+		  {TEXT("Stomp"), 1.3f, 0.2f, 5.f, 110, 4.0f, MOB_RpmShockHeavy, 6.0f, 0, 0}}},
+		{TEXT("MON_CRUSHER_TITAN"), 20, 45, 10, 4.0f, 1800, 1.0f, 1.2f, 0, 180, 2,
+		 {{TEXT("Slam"), 1.5f, 0.2f, 6.f, 150, 6.0f, MOB_RpmShockHeavy, 5.0f, 0, 0},
+		  {TEXT("Shockwave"), 2.0f, 0.3f, 6.f, 100, 5.0f, MOB_RpmShockHeavy, 10.0f, 3, 14}}},
+	};
+	constexpr float MOB_SentrySideMul = 1.3f;   // SENTRY 弱点 = 側面
+	constexpr float MOB_SentryTrackDeg = 45.f;  // Laser 追尾 °/s
+	constexpr float MOB_LineWidthM = 2.f;
+	constexpr float MOB_HoundFlankDeg = 90.f;   // パック側面回り込み（±）
+
+	// 徘徊機体（docs/19 §7）
+	constexpr float AGENT_HuntR = 40.f;
+	constexpr float AGENT_HuntRpmMin = 0.6f;
+	constexpr float AGENT_HuntHpMargin = 0.2f;
+	constexpr float AGENT_FleeHpn = 0.35f;
+	constexpr float AGENT_BurstRange = 3.0f;
+	constexpr float AGENT_ApproachAngle = 60.f;
+	constexpr float AGENT_VulnHuntMul = 2.0f;
+	// 性格（F-1 の 6 体 = 2猛/2中/2臆病。{aggression, greed, caution}）
+	inline const float AgentPersona[6][3] = {
+		{0.9f, 0.3f, 0.2f}, {0.8f, 0.4f, 0.3f},
+		{0.5f, 0.6f, 0.5f}, {0.5f, 0.5f, 0.5f},
+		{0.2f, 0.8f, 0.8f}, {0.15f, 0.9f, 0.9f},
+	};
 
 	// ---- スパイク専用（docs 未定義・実装都合。本実装のみで使用） -----------------
 	constexpr float KbSpeedScaleMps   = 4.0f;   // ノックバック速度 = KKb × ClashPower_win × これ

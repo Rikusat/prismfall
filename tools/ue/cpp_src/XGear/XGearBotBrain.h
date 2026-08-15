@@ -35,6 +35,28 @@ public:
 	UPROPERTY(EditAnywhere, Category = "XGear")
 	bool bChasePlayer = false;
 
+	// ---- docs/19 §7 徘徊機体エージェント（v7.0 / bAgentMode = COLLECT/HUNT/FLEE + 性格） ----
+	UPROPERTY(EditAnywhere, Category = "XGear|Agent")
+	bool bAgentMode = false;
+
+	UPROPERTY(EditAnywhere, Category = "XGear|Agent")
+	float Aggression = 0.5f;
+
+	UPROPERTY(EditAnywhere, Category = "XGear|Agent")
+	float Greed = 0.5f;
+
+	UPROPERTY(EditAnywhere, Category = "XGear|Agent")
+	float Caution = 0.5f;
+
+	int32 GetAgentState() const { return AgentState; }   // 0=COLLECT 1=HUNT 2=FLEE（F1 サマリ用）
+
+private:
+	void TickAgent(class AXGearPawn* P, float Dt);
+	int32 AgentState = 0;        // 0=COLLECT 1=HUNT 2=FLEE
+	float DecideT = 0.f;
+
+public:
+
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
 	                           FActorComponentTickFunction* ThisTickFunction) override;
 

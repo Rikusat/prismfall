@@ -1,6 +1,7 @@
 #include "XGearF1GameMode.h"
 
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "XGearBotBrain.h"
 #include "XGearPawn.h"
@@ -9,6 +10,10 @@
 using namespace XGearTuning;
 
 extern int32 GXGearNaNResetCount;
+extern int32 GXGearHndBurstCount;
+extern int32 GXGearHndDashCount;
+extern int32 GXGearHndBounceCount;
+extern float GXGearHndGrindSec;
 
 AXGearF1GameMode* AXGearF1GameMode::Get(UWorld* World)
 {
@@ -37,9 +42,16 @@ void AXGearF1GameMode::BeginPlay()
 			continue;
 		}
 		UXGearBotBrain* Brain = NewObject<UXGearBotBrain>(Bot, TEXT("RoamBrain"));
-		Brain->bChasePlayer = false;   // 徘徊のみ（追尾圧は Guardian の役割）
+		Brain->bChasePlayer = false;   // 追尾圧は Guardian の役割（HUNT は §7 の条件付き接近のみ）
+		// v7.0: docs/19 §7 エージェント化（COLLECT/HUNT/FLEE + 性格 2猛/2中/2臆病）
+		Brain->bAgentMode = true;
+		Brain->Aggression = AgentPersona[i % 6][0];
+		Brain->Greed = AgentPersona[i % 6][1];
+		Brain->Caution = AgentPersona[i % 6][2];
 		Brain->RegisterComponent();
 		Brain->InitBot(i, 4242, FVector::ZeroVector, F1RoamRadiusM);
+		UE_LOG(LogTemp, Log, TEXT("[MOB] agent#%d persona 猛=%.2f 欲=%.2f 臆=%.2f"),
+		       i, Brain->Aggression, Brain->Greed, Brain->Caution);
 	}
 }
 
@@ -114,6 +126,10 @@ void AXGearF1GameMode::RecordEvent(const FString& Event)
 	{
 		ZoneCrystal.FindOrAdd(CurrentZone()) += 1;
 	}
+	else if (Event == TEXT("MOB_KILL"))
+	{
+		++MobKills;
+	}
 }
 
 void AXGearF1GameMode::LogSummary(bool /*bFinal*/)
@@ -142,6 +158,23 @@ void AXGearF1GameMode::LogSummary(bool /*bFinal*/)
 	       ZoneCrystal.FindRef(TEXT("A")), ZoneCrystal.FindRef(TEXT("B")),
 	       ZoneCrystal.FindRef(TEXT("C")), ZoneCrystal.FindRef(TEXT("N")));
 	UE_LOG(LogTemp, Warning, TEXT("F1-6 NaNResets: %d（0 が条件）"), GXGearNaNResetCount);
+	// v7.0: ハンドリング/AI の要約（Task D — [HND]/[MOB] の集計行）
+	int32 AgCollect = 0, AgHunt = 0, AgFlee = 0;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		if (const UXGearBotBrain* Br = It->FindComponentByClass<UXGearBotBrain>())
+		{
+			if (Br->bAgentMode)
+			{
+				const int32 S = Br->GetAgentState();
+				(S == 1 ? AgHunt : (S == 2 ? AgFlee : AgCollect))++;
+			}
+		}
+	}
+	UE_LOG(LogTemp, Warning, TEXT("F1-7 [HND] burst=%d dash=%d 壁反発=%d 研ぎ=%.0fs（プレイヤー+機体合算）"),
+	       GXGearHndBurstCount, GXGearHndDashCount, GXGearHndBounceCount, GXGearHndGrindSec);
+	UE_LOG(LogTemp, Warning, TEXT("F1-8 [MOB] PE撃破=%d | 機体状態 COLLECT=%d HUNT=%d FLEE=%d"),
+	       MobKills, AgCollect, AgHunt, AgFlee);
 	// 参考帯（暫定 / docs/16 §8b — 貼り付け1回で判定できるよう帯をサマリに同梱）
 	UE_LOG(LogTemp, Warning,
 	       TEXT("参考帯: F1-1 侵入≥3/5分 | F1-2 中立:管轄 ≈ 40:60 | F1-3 回避 40〜70%% かつ")

@@ -146,6 +146,15 @@ void AXGearVSGameMode::LogSummary(bool bFinal)
 	}
 }
 
+void AXGearVSGameMode::OnSmokeEnd()
+{
+	if (!bFinalized)
+	{
+		bFinalized = true;
+		LogSummary(true);
+	}
+}
+
 void AXGearVSGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);

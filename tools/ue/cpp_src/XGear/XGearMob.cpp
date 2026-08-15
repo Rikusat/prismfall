@@ -1,0 +1,523 @@
+#include "XGearMob.h"
+
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "DrawDebugHelpers.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "XGearF1GameMode.h"
+#include "XGearPawn.h"
+#include "XGearPickup.h"
+#include "XGearTuning.h"
+
+using namespace XGearTuning;
+
+// bMobAI フラグ（v7 隔離方針）: 0 で FSM を止め静的 PE に退化（VSlice/V0 には Mob を置かないので通常触らない）
+static int32 GXGearMobAI = 1;
+static FAutoConsoleVariableRef CVarXGearMobAI(
+	TEXT("xgear.MobAI"), GXGearMobAI,
+	TEXT("1 = docs/19 mob FSM active (default), 0 = static point-enemy fallback"));
+
+AXGearMob::AXGearMob()
+{
+	PrimaryActorTick.bCanEverTick = true;
+}
+
+void AXGearMob::BeginPlay()
+{
+	Super::BeginPlay();
+	for (const FMobSpec& S : MobSpecs)
+	{
+		if (ModelKey == S.Key)
+		{
+			Spec = &S;
+			break;
+		}
+	}
+	if (!Spec)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[MOB] %s: MobSpecs に個体値なし（docs/19 §5）→ 静的 PE として動作"),
+		       *ModelKey);
+		return;
+	}
+	MobHealth = Spec->Hp;
+	HealthMax = Spec->Hp;   // Showcase 側表示との整合
+	SpawnLoc = GetActorLocation();
+	WanderTarget = SpawnLoc;
+	SetMobState(EMobState::Idle);
+	UE_LOG(LogTemp, Log, TEXT("[MOB] %s ACTIVE aggro=%.0fm leash=%.0fm hp=%.0f pack=%d"),
+	       *ModelKey, Spec->AggroR, Spec->LeashR, Spec->Hp, PackIndex);
+}
+
+void AXGearMob::SetMobState(EMobState S)
+{
+	if (MobState == S)
+	{
+		return;
+	}
+	static const TCHAR* N[] = {TEXT("IDLE"), TEXT("WANDER"), TEXT("ALERT"), TEXT("CHASE"),
+	                           TEXT("WINDUP"), TEXT("ACTIVE"), TEXT("RECOVER"), TEXT("RETURN"), TEXT("DEAD")};
+	UE_LOG(LogTemp, Log, TEXT("[MOB] %s %s→%s"), *ModelKey,
+	       N[static_cast<int32>(MobState)], N[static_cast<int32>(S)]);
+	MobState = S;
+	StateT = 0.f;
+}
+
+float AXGearMob::GroundZ(float X, float Y) const
+{
+	FHitResult Hit;
+	FCollisionQueryParams P(SCENE_QUERY_STAT(MobGround), false, this);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, FVector(X, Y, GetActorLocation().Z + 800.f),
+	                                         FVector(X, Y, GetActorLocation().Z - 3000.f),
+	                                         ECC_Visibility, P))
+	{
+		return Hit.ImpactPoint.Z;
+	}
+	return GetActorLocation().Z - 100.f;
+}
+
+void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt)
+{
+	FVector D = To - GetActorLocation();
+	D.Z = 0.f;
+	if (D.SizeSquared() < 1.f)
+	{
+		return;
+	}
+	const FVector Step = D.GetSafeNormal() * MoveMps * M2CM * FMath::Min(Dt, MaxSimDt);
+	FVector NewLoc = GetActorLocation() + Step;
+	NewLoc.Z = GroundZ(NewLoc.X, NewLoc.Y) + 100.f;
+	SetActorLocation(NewLoc);
+	SetActorRotation(FRotator(0.f, D.Rotation().Yaw, 0.f));
+}
+
+void AXGearMob::AddHate(AXGearPawn* From, float Amount)
+{
+	if (!From)
+	{
+		return;
+	}
+	Hate.FindOrAdd(From) += Amount;
+}
+
+AXGearPawn* AXGearMob::TopHate() const
+{
+	AXGearPawn* Best = nullptr;
+	float BestV = 0.f;
+	for (const auto& KV : Hate)
+	{
+		AXGearPawn* P = Cast<AXGearPawn>(KV.Key.Get());
+		if (!P || P->IsDying() || P->IsImmune())
+		{
+			continue;
+		}
+		float V = KV.Value * (P->IsVulnerable() ? MOB_VulnThreatMul : 1.f);   // 失速者優先（蟲毒）
+		if (V > BestV)
+		{
+			BestV = V;
+			Best = P;
+		}
+	}
+	return Best;
+}
+
+void AXGearMob::SocialCall(AXGearPawn* Target)
+{
+	if (!Spec || Spec->SocialR <= 0.f)
+	{
+		return;
+	}
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		if (*It == this || It->ModelKey != ModelKey || It->MobState == EMobState::Dead)
+		{
+			continue;
+		}
+		if (FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) / M2CM <= Spec->SocialR)
+		{
+			It->AddHate(Target, 10.f);
+			UE_LOG(LogTemp, Log, TEXT("[MOB] %s 社会 aggro → %s が加勢"), *ModelKey, *It->GetName());
+		}
+	}
+}
+
+void AXGearMob::TakeMobDamage(float HpAmount, const FVector& AttackerLoc)
+{
+	if (!Spec)
+	{
+		TakeVSDamage(HpAmount);   // 個体値なしは Showcase 挙動
+		return;
+	}
+	if (MobState == EMobState::Dead || MobState == EMobState::Return)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[MOB] %s 被弾無効（%s）"), *ModelKey,
+		       MobState == EMobState::Return ? TEXT("RETURN 無敵") : TEXT("DEAD"));
+		return;
+	}
+	// 部位倍率（§4）: 正面/背面。SENTRY は側面弱点の特例
+	const FVector ToAtk = (AttackerLoc - GetActorLocation()).GetSafeNormal2D();
+	const float Dot = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(), ToAtk);
+	float Mul = 1.f;
+	const TCHAR* Part = TEXT("側面");
+	if (Dot >= 0.5f)
+	{
+		Mul = Spec->FrontalMul;
+		Part = TEXT("正面");
+	}
+	else if (Dot <= -0.5f)
+	{
+		Mul = Spec->RearMul;
+		Part = TEXT("背面");
+	}
+	else if (ModelKey == TEXT("MON_PRISM_SENTRY"))
+	{
+		Mul = MOB_SentrySideMul;
+	}
+	const float Applied = HpAmount * Mul;
+	MobHealth -= Applied;
+	UE_LOG(LogTemp, Log, TEXT("[MOB][DMG] %s %s×%.2f dmg=%.0f 残=%.0f"),
+	       *ModelKey, Part, Mul, Applied, MobHealth);
+	// 被弾 aggro（距離不問）
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		if (FVector::Dist2D(It->GetActorLocation(), AttackerLoc) < 200.f)
+		{
+			AddHate(*It, Applied);
+			if (MobState == EMobState::Idle || MobState == EMobState::Wander)
+			{
+				SetMobState(EMobState::Alert);
+				SocialCall(*It);
+			}
+			break;
+		}
+	}
+	if (MobHealth <= 0.f)
+	{
+		DieMob();
+	}
+}
+
+void AXGearMob::DieMob()
+{
+	SetMobState(EMobState::Dead);
+	for (int32 i = 0; i < DropCrystals; ++i)
+	{
+		const float Ang = 2.f * PI * i / FMath::Max(1, DropCrystals);
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		GetWorld()->SpawnActor<AXGearPickup>(AXGearPickup::StaticClass(),
+			GetActorLocation() + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * 220.f,
+			FRotator::ZeroRotator, SP);
+	}
+	SetActorHiddenInGame(true);
+	SetActorEnableCollision(false);
+	Hate.Empty();
+	UE_LOG(LogTemp, Warning, TEXT("[MOB] %s 撃破 → crystal x%d / respawn %.0fs"),
+	       *ModelKey, DropCrystals, Spec->Respawn);
+	if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+	{
+		F1->RecordEvent(TEXT("MOB_KILL"));
+	}
+}
+
+void AXGearMob::DrawTelegraph(const FMobAttack& A, float Alpha) const
+{
+	// 赤デカール表現（判定範囲そのもの / R-3）— 既存流儀の Debug 形状
+	const FVector Base(GetActorLocation().X, GetActorLocation().Y,
+	                   GroundZ(GetActorLocation().X, GetActorLocation().Y) + 12.f);
+	const FColor Col = FColor(255, FMath::Clamp(int32(120 * (1.f - Alpha)), 0, 120), 0);
+	const float Thick = 4.f + 8.f * Alpha;
+	switch (A.Shape)
+	{
+	case 0:
+		DrawDebugCircle(GetWorld(), Base, A.RangeM * M2CM, 40, Col, false, -1.f, 0, Thick,
+		                FVector(1, 0, 0), FVector(0, 1, 0), false);
+		break;
+	case 1:
+	{
+		const FVector F = AimDir.GetSafeNormal2D();
+		DrawDebugLine(GetWorld(), Base, Base + F.RotateAngleAxis(A.ShapeParam * 0.5f, FVector::UpVector) * A.RangeM * M2CM, Col, false, -1.f, 0, Thick);
+		DrawDebugLine(GetWorld(), Base, Base + F.RotateAngleAxis(-A.ShapeParam * 0.5f, FVector::UpVector) * A.RangeM * M2CM, Col, false, -1.f, 0, Thick);
+		DrawDebugLine(GetWorld(), Base + F.RotateAngleAxis(A.ShapeParam * 0.5f, FVector::UpVector) * A.RangeM * M2CM,
+		              Base + F.RotateAngleAxis(-A.ShapeParam * 0.5f, FVector::UpVector) * A.RangeM * M2CM, Col, false, -1.f, 0, Thick);
+		break;
+	}
+	case 2:
+	{
+		const FVector F = AimDir.GetSafeNormal2D();
+		const FVector S = FVector::CrossProduct(FVector::UpVector, F) * MOB_LineWidthM * 0.5f * M2CM;
+		DrawDebugLine(GetWorld(), Base + S, Base + S + F * A.RangeM * M2CM, Col, false, -1.f, 0, Thick);
+		DrawDebugLine(GetWorld(), Base - S, Base - S + F * A.RangeM * M2CM, Col, false, -1.f, 0, Thick);
+		break;
+	}
+	case 3:
+		DrawDebugCircle(GetWorld(), Base, A.RangeM * M2CM, 40, Col, false, -1.f, 0, Thick,
+		                FVector(1, 0, 0), FVector(0, 1, 0), false);
+		DrawDebugCircle(GetWorld(), Base, A.ShapeParam * M2CM, 48, Col, false, -1.f, 0, Thick,
+		                FVector(1, 0, 0), FVector(0, 1, 0), false);
+		break;
+	default:
+		break;
+	}
+}
+
+bool AXGearMob::ShapeHit(const FMobAttack& A, const FVector& TargetLoc) const
+{
+	const FVector To = TargetLoc - GetActorLocation();
+	const float DistM = To.Size2D() / M2CM;
+	const FVector Dir = To.GetSafeNormal2D();
+	switch (A.Shape)
+	{
+	case 0:
+		return DistM <= A.RangeM;
+	case 1:
+		return DistM <= A.RangeM
+			&& FVector::DotProduct(AimDir.GetSafeNormal2D(), Dir)
+			>= FMath::Cos(FMath::DegreesToRadians(A.ShapeParam * 0.5f));
+	case 2:
+	{
+		const FVector F = AimDir.GetSafeNormal2D();
+		const float Along = FVector::DotProduct(To, F) / M2CM;
+		const float Side = FMath::Abs(FVector::DotProduct(To, FVector::CrossProduct(FVector::UpVector, F))) / M2CM;
+		return Along >= 0.f && Along <= A.RangeM && Side <= MOB_LineWidthM * 0.5f;
+	}
+	case 3:
+		return DistM >= A.RangeM && DistM <= A.ShapeParam;
+	default:
+		return false;
+	}
+}
+
+void AXGearMob::DoActiveHit(const FMobAttack& A)
+{
+	AXGearPawn* T = TopHate();
+	bool bHit = false;
+	if (T && ShapeHit(A, T->GetActorLocation()))
+	{
+		bHit = true;
+		T->TakeClashDamage(A.Dmg);
+		T->ApplyRpmShock(A.RpmShock);
+		T->ApplyClashKnockback((T->GetActorLocation() - GetActorLocation()).GetSafeNormal2D(), A.KbMps);
+	}
+	UE_LOG(LogTemp, Log, TEXT("[MOB] %s %s ACTIVE → %s"), *ModelKey, A.Name,
+	       bHit ? TEXT("命中") : TEXT("空振り（回避成立）"));
+}
+
+void AXGearMob::Tick(float DeltaSeconds)
+{
+	// Showcase の巡回/respawn Tick はスキップ（Mob は自前 FSM）— AActor::Tick のみ通す
+	AActor::Tick(DeltaSeconds);
+	if (!Spec || !GXGearMobAI)
+	{
+		return;
+	}
+	const float Dt = FMath::Min(DeltaSeconds, MaxSimDt);
+	StateT += Dt;
+	for (int32 i = 0; i < Spec->NumAttacks; ++i)
+	{
+		AttackCDT[i] = FMath::Max(0.f, AttackCDT[i] - Dt);
+	}
+	// ヘイト減衰（3%/s）
+	for (auto& KV : Hate)
+	{
+		KV.Value *= (1.f - MOB_ThreatDecay * Dt);
+	}
+
+	const float DistSpawnM = FVector::Dist2D(GetActorLocation(), SpawnLoc) / M2CM;
+
+	switch (MobState)
+	{
+	case EMobState::Dead:
+		if (StateT >= Spec->Respawn)
+		{
+			MobHealth = Spec->Hp;
+			SetActorLocation(SpawnLoc);
+			SetActorHiddenInGame(false);
+			SetActorEnableCollision(true);
+			SetMobState(EMobState::Idle);
+		}
+		return;
+	case EMobState::Return:
+		MoveGround(SpawnLoc, Spec->VMove * MOB_ReturnSpeedMul, Dt);
+		if (DistSpawnM < 2.f)
+		{
+			MobHealth = Spec->Hp;   // 帰着で全快（TERA 準拠）
+			UE_LOG(LogTemp, Log, TEXT("[MOB] %s 帰着 → HP 全快"), *ModelKey);
+			SetMobState(EMobState::Idle);
+		}
+		return;
+	case EMobState::Idle:
+	case EMobState::Wander:
+	{
+		// 近接 aggro（前方 120° 円錐 = aggro_r / 全周 = ×0.5）
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			AXGearPawn* P = *It;
+			if (P->IsDying() || P->IsImmune())
+			{
+				continue;
+			}
+			const FVector To = P->GetActorLocation() - GetActorLocation();
+			const float DistM = To.Size2D() / M2CM;
+			const float Dot = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(),
+			                                      To.GetSafeNormal2D());
+			const bool bCone = Dot >= FMath::Cos(FMath::DegreesToRadians(MOB_ConeDeg * 0.5f));
+			const float R = Spec->AggroR * (bCone ? 1.f : MOB_AllAroundMul);
+			if (DistM <= R)
+			{
+				AddHate(P, 5.f);
+				UE_LOG(LogTemp, Log, TEXT("[MOB] %s aggro 発火 dist=%.1fm（%s） → %s"),
+				       *ModelKey, DistM, bCone ? TEXT("前方円錐") : TEXT("全周"), *P->GetName());
+				SocialCall(P);
+				SetMobState(EMobState::Alert);
+				break;
+			}
+		}
+		if (MobState == EMobState::Alert)
+		{
+			break;
+		}
+		// 徘徊（SENTRY: v=0 は不動）
+		if (Spec->VMove > 0.f)
+		{
+			if (MobState == EMobState::Idle)
+			{
+				WanderWait -= Dt;
+				if (WanderWait <= 0.f)
+				{
+					const float Ang = FMath::FRandRange(0.f, 2.f * PI);
+					const float R = FMath::FRandRange(0.f, Spec->WanderR) * M2CM;
+					WanderTarget = SpawnLoc + FVector(FMath::Cos(Ang) * R, FMath::Sin(Ang) * R, 0.f);
+					SetMobState(EMobState::Wander);
+				}
+			}
+			else
+			{
+				MoveGround(WanderTarget, Spec->VMove * 0.5f, Dt);
+				if (FVector::Dist2D(GetActorLocation(), WanderTarget) < 150.f)
+				{
+					WanderWait = FMath::FRandRange(MOB_WanderWaitMin, MOB_WanderWaitMax);
+					SetMobState(EMobState::Idle);
+				}
+			}
+		}
+		break;
+	}
+	case EMobState::Alert:
+		if (AXGearPawn* T = TopHate())
+		{
+			const FVector D = T->GetActorLocation() - GetActorLocation();
+			SetActorRotation(FRotator(0.f, D.Rotation().Yaw, 0.f));   // 向き直り 0.4s
+		}
+		if (StateT >= MOB_AlertSec)
+		{
+			SetMobState(EMobState::Chase);
+			LoseT = 0.f;
+		}
+		break;
+	case EMobState::Chase:
+	{
+		AXGearPawn* T = TopHate();
+		if (!T)
+		{
+			LoseT += Dt;
+			if (LoseT >= MOB_LoseTargetSec)
+			{
+				Hate.Empty();
+				SetMobState(EMobState::Return);
+			}
+			break;
+		}
+		LoseT = 0.f;
+		// リーシュ（SENTRY leash 0 = 不動のためチェイス自体しない）
+		if (Spec->LeashR > 0.f && DistSpawnM > Spec->LeashR)
+		{
+			UE_LOG(LogTemp, Log, TEXT("[MOB] %s リーシュ逸脱 → RETURN（無敵）"), *ModelKey);
+			Hate.Empty();
+			SetMobState(EMobState::Return);
+			break;
+		}
+		FVector Goal = T->GetActorLocation();
+		// HOUND パック: 1/2 番は ±90° 側面へ回り込み（§5.1）
+		if (ModelKey == TEXT("MON_SHARD_HOUND") && PackIndex > 0)
+		{
+			const FVector Away = (GetActorLocation() - Goal).GetSafeNormal2D();
+			const float Side = (PackIndex == 1) ? MOB_HoundFlankDeg : -MOB_HoundFlankDeg;
+			Goal += Away.RotateAngleAxis(Side, FVector::UpVector) * 3.f * M2CM;
+		}
+		if (Spec->VMove > 0.f)
+		{
+			MoveGround(Goal, Spec->VMove, Dt);
+		}
+		else
+		{
+			const FVector D = T->GetActorLocation() - GetActorLocation();
+			SetActorRotation(FRotator(0.f, D.Rotation().Yaw, 0.f));
+		}
+		// 攻撃選択（射程内 + CD）
+		const float DistM = FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM;
+		for (int32 i = 0; i < Spec->NumAttacks; ++i)
+		{
+			if (AttackCDT[i] <= 0.f && DistM <= Spec->A[i].RangeM * (Spec->A[i].Shape == 3 ? 1.6f : 1.05f))
+			{
+				AttackIdx = i;
+				AimDir = (T->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+				UE_LOG(LogTemp, Log, TEXT("[MOB] %s WINDUP %s（%.1fs / 回避窓）"),
+				       *ModelKey, Spec->A[i].Name, Spec->A[i].Windup);
+				SetMobState(EMobState::Windup);
+				break;
+			}
+		}
+		break;
+	}
+	case EMobState::Windup:
+	{
+		const FMobAttack& A = Spec->A[AttackIdx];
+		// SENTRY: WINDUP 中 45°/s で追尾（読める回転）
+		if (ModelKey == TEXT("MON_PRISM_SENTRY"))
+		{
+			if (AXGearPawn* T = TopHate())
+			{
+				const FVector Want = (T->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+				const float WantYaw = Want.Rotation().Yaw;
+				const float NowYaw = AimDir.Rotation().Yaw;
+				const float NewYaw = FMath::FixedTurn(NowYaw, WantYaw, MOB_SentryTrackDeg * Dt);
+				AimDir = FRotator(0.f, NewYaw, 0.f).Vector();
+			}
+		}
+		SetActorRotation(FRotator(0.f, AimDir.Rotation().Yaw, 0.f));
+		DrawTelegraph(A, StateT / A.Windup);
+		if (StateT >= A.Windup)
+		{
+			SetMobState(EMobState::Active);
+		}
+		break;
+	}
+	case EMobState::Active:
+	{
+		const FMobAttack& A = Spec->A[AttackIdx];
+		DrawTelegraph(A, 1.f);
+		if (StateT >= A.ActiveSec * 0.5f && AttackCDT[AttackIdx] <= 0.f)
+		{
+			DoActiveHit(A);
+			AttackCDT[AttackIdx] = A.CD;
+		}
+		if (StateT >= A.ActiveSec)
+		{
+			SetMobState(EMobState::Recover);
+		}
+		break;
+	}
+	case EMobState::Recover:
+	{
+		// 反撃窓（§2）— 1.2s 固定は仕様帯 0.8〜2.0 の中庸
+		if (StateT >= 1.2f)
+		{
+			SetMobState(EMobState::Chase);
+		}
+		break;
+	}
+	}
+}

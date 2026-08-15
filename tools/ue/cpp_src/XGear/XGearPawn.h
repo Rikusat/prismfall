@@ -30,6 +30,7 @@ struct FXGearClashParty
 	int32 SpinDir = 1;        // +1 CW / -1 CCW
 	FVector Location = FVector::ZeroVector;
 	FVector Forward = FVector::ForwardVector;
+	bool bBursting = false;   // docs/18 §4.2: Burst 中の接触は AF 下限 1.3
 };
 
 UCLASS()
@@ -86,8 +87,8 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "XGear|State")
 	float Energy = 100.f;
 
-	// 判定半径（m）= R_tip × evolution_scale（docs/02 §1c.6）
-	float SweepRadiusM() const { return (SocketRadiusM + BladeLengthM) * EvolutionScale; }
+	// 判定半径（m）= R_tip × evolution_scale（docs/02 §1c.6）。Burst 中 ×1.2（BULK ×1.4）は cpp 側
+	float SweepRadiusM() const;
 	float CruiseEff() const;
 
 	FXGearClashParty MakeParty() const;
@@ -99,6 +100,38 @@ public:
 
 	// D-3: bot（XGearBotBrain）からの駆動。PlayerController が無い機体はこちらの入力で動く
 	void SetBotDrive(const FVector& MoveDirWorld, bool bInSpinup, bool bInBrake);
+
+	// ---- docs/18 ハンドリング v2（v7.0 / bHandlingV2。VSlice/V0 は既定 off） ----
+	UPROPERTY(EditAnywhere, Category = "XGear|Handling")
+	bool bHandlingV2 = false;
+
+	UPROPERTY(EditAnywhere, Category = "XGear|Handling", meta = (ClampMin = "0", ClampMax = "4"))
+	int32 HndClassIdx = 0;      // 0=ASSAULT 1=RUSH 2=BULK 3=AGILE 4=PHANTOM（暫定写像: EVO=ASSAULT / R=RUSH）
+
+	UPROPERTY(EditAnywhere, Category = "XGear|Handling", meta = (ClampMin = "1", ClampMax = "3"))
+	int32 EvoStage = 1;
+
+	// クラス×進化の実効値（docs/18 §7）
+	float VMaxEff() const;
+	float Omega0Eff() const;
+	float AAccEff() const;
+	float KChargeEff() const;
+	float ENEff() const;        // 壁反発係数
+	float MassEff() const;
+	float EdgeEff() const;
+	float EffRpm() const;       // Flip 損失（0.4s ×0.60・AGILE 免除）込みの実効 RPMn
+	bool IsBursting() const { return BurstT > 0.f; }
+	bool TryBurst();            // Spin Burst（AI 徘徊機体も使用 = docs/19 §7）
+	void ApplyRpmShock(float Amount);   // docs/19 §2: 被弾の RPMn ショック（失速へ押す）
+	void AddRpm(float Delta);           // 壁研ぎ等のドレイン（Movement から）
+	void OnWallBounce(float VnMps);     // Movement からの反発通知（RPMn 損失 + 揺れ + [HND]）
+	// ハンドリング入力（Movement v2 が読む）
+	float HndThrottle = 0.f;
+	float HndSteer = 0.f;
+	bool bHndBrake = false;
+	bool bHndDrifting = false;
+	bool bHndGrinding = false;          // Movement が書く（HUD 用）
+	float DashBoostT = 0.f;             // Dash インパルス残時間（Movement が消費）
 
 	// ---- 縦切り V1（docs/15 / 柱②③④）----
 	bool IsVulnerable() const { return bVulnerable; }
@@ -159,6 +192,26 @@ private:
 	bool bBotSpinup = false;
 	bool bBotBrake = false;
 
+	// ---- v7.0 Handling v2 の内部状態 ----
+	void PollInputV2(APlayerController* PC, float Dt);   // 車両相対（W/S/A/D + LMB/E/Space/Q/Shift/RMB）
+	void UpdateCameraV2(float Dt);
+	void AutoPilot(float Dt);                            // A-3 無人スモーク/ベンチ用スクリプト入力
+	float DashCDT = 0.f;
+	float BurstT = 0.f;         // Burst 効果窓（SweepR ×1.2 / AF 下限）
+	float BurstCDT = 0.f;
+	float BurstYawT = 0.f;      // 反動回頭の残時間
+	float FlipRpmT = 0.f;
+	float DriftHoldT = 0.f;
+	float LookYawOffset = 0.f;  // 自由視点（±60°・0.8s 後に自動復帰）
+	float LookIdleT = 0.f;
+	bool bRearView = false;
+	float CamFov = 85.f;
+	float APt = 0.f;            // オートパイロット経過
+	int32 APhase = -1;
+	float BenchT0 = -1.f;       // [BENCH] 加速計測
+	float BenchBurstPeak = 0.f;
+	bool bHndResolved = false;  // v2 自動判定の遅延解決（未憑依対策）
+
 	void PollInput(float Dt);            // キーポーリング（Enhanced Input のアセット設定を不要にする）
 	void UpdateSpinAndEnergy(float Dt);  // §1.2 / §9 A-2
 	// §2.0: 見た目だけの回転。絶対角（Fmod 360°）で管理し、四元数乗算の累積劣化を構造的に排除（v3）
@@ -200,6 +253,7 @@ private:
 	bool bBraking = false;
 	bool bPrevDash = false;
 	bool bPrevFlip = false;
+	bool bPrevBurst = false;
 
 	// 同一ペアの連続判定を抑止（毎 Tick 接触し続けるため）
 	TMap<TWeakObjectPtr<AActor>, float> LastClashTime;

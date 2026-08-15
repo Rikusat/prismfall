@@ -37,6 +37,9 @@ protected:
 
 	virtual void LogSummary(bool bFinal);   // v6.1: F-1 は VSlice の L-1〜L-8 でなく F-1 指標を出す（ログ分離）
 
+	// v7.0 A-3: スモーク終了時に最終サマリを必ず出す（セッション無制限の F-1 でも成績が残る）
+	virtual void OnSmokeEnd() override;
+
 private:
 
 	float SessionT = 0.f;

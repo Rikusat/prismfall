@@ -13,10 +13,12 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "GameFramework/WorldSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 #include "XGearClashDummy.h"
+#include "XGearMob.h"
 #include "XGearMovementComponent.h"
 #include "XGearPickup.h"
 #include "XGearShowcaseActor.h"
@@ -27,6 +29,12 @@ using namespace XGearTuning;
 
 // NaN/世界外リセットの累計（診断用 — プレイヤー HUD に常時表示。増え続けるなら根本原因が残っている証拠）
 int32 GXGearNaNResetCount = 0;
+
+// v7.0 [HND] サマリ用の累計（F1GameMode が extern で読む。プレイヤー + 徘徊機体の合算）
+int32 GXGearHndBurstCount = 0;
+int32 GXGearHndDashCount = 0;
+int32 GXGearHndBounceCount = 0;
+float GXGearHndGrindSec = 0.f;
 
 // D-3 計測スイッチ（再ビルドなしで A/B 切替。README_netspike.md 参照）
 static int32 GXGearRpmSyncMode = 1;   // 1=変化時のみ+量子化（本命） / 0=毎Tick float（対照群）
@@ -43,6 +51,23 @@ static float GXGearRpmInterpSpeed = 4.f;
 static FAutoConsoleVariableRef CVarXGearRpmInterpSpeed(
 	TEXT("xgear.RpmInterpSpeed"), GXGearRpmInterpSpeed,
 	TEXT("Client-side RPMn display interpolation speed"));
+
+// v7.0: ハンドリング v2 / 無人スモーク（A-3）
+static int32 GXGearHandlingV2 = -1;   // -1=auto（F1 のみ on） 0=off 1=on
+static FAutoConsoleVariableRef CVarXGearHandlingV2(
+	TEXT("xgear.HandlingV2"), GXGearHandlingV2,
+	TEXT("docs/18 handling: -1=auto(F1 only), 0=off, 1=on"));
+static int32 GXGearAutoPilot = 0;
+static FAutoConsoleVariableRef CVarXGearAutoPilot(
+	TEXT("xgear.AutoPilot"), GXGearAutoPilot,
+	TEXT("1 = scripted input bot on player pawn (unattended smoke/bench)"));
+static int32 GXGearHndBench = 0;
+static FAutoConsoleVariableRef CVarXGearHndBench(
+	TEXT("xgear.HndBench"), GXGearHndBench,
+	TEXT("1 = [BENCH] measurement mode for docs/18 s10 (use on XGear_Handling)"));
+
+// ヒットストップ（docs/18 §6）: グローバル微小 dilation を実時間で復元
+static double GXGearHitStopUntilReal = 0.0;
 
 AXGearPawn::AXGearPawn()
 {
@@ -142,6 +167,8 @@ void AXGearPawn::BeginPlay()
 	SpawnLocation = GetActorLocation();
 	// 縦切りモード判定: VS マップ以外（V-0/D-1/D-3）では従来どおりダメージ不適用
 	bVSMode = AXGearVSGameMode::Get(GetWorld()) != nullptr;
+	// v7.0: ハンドリング v2 の解決は Tick 側で行う（BeginPlay 時点は未憑依のため。
+	// -1=auto: F-1/Handling マップのプレイヤー機のみ。VSlice/V0 は既定 off = 不可侵）
 	// 🔴 v5.1 検収点（Ric 要求2）: bVSMode の単体確認を起動時ログで（[WARDEN] ACTIVE と同形式）。
 	// BeginPlay 時点では未憑依のことがあるため Controller では絞らず、ワールドごとに1回だけ出す
 	static TWeakObjectPtr<UWorld> VSLoggedWorld;
@@ -156,6 +183,87 @@ void AXGearPawn::BeginPlay()
 float AXGearPawn::HPn() const
 {
 	return FMath::Clamp(HP / HpMax, 0.f, 1.f);
+}
+
+// ---- docs/18 §7: クラス×進化の実効値 ------------------------------------------
+float AXGearPawn::VMaxEff() const
+{
+	return HndClass[HndClassIdx].VMax * EvoVmax[FMath::Clamp(EvoStage, 1, 3) - 1];
+}
+float AXGearPawn::Omega0Eff() const
+{
+	return HndClass[HndClassIdx].Omega0Deg * EvoOmega[FMath::Clamp(EvoStage, 1, 3) - 1];
+}
+float AXGearPawn::AAccEff() const { return HndClass[HndClassIdx].AAcc; }
+float AXGearPawn::KChargeEff() const { return HndClass[HndClassIdx].KCharge; }
+float AXGearPawn::ENEff() const { return HndClass[HndClassIdx].EN; }
+float AXGearPawn::MassEff() const
+{
+	return HndClass[HndClassIdx].Mass * EvoMass[FMath::Clamp(EvoStage, 1, 3) - 1];
+}
+float AXGearPawn::EdgeEff() const { return HndClass[HndClassIdx].Edge; }
+
+float AXGearPawn::EffRpm() const
+{
+	// Flip 中 0.4s は RPMn ×0.60（AGILE のみ免除 = §4.3 signature）
+	const bool bAgile = HndClassIdx == static_cast<int32>(EHndClass::Agile);
+	return (FlipRpmT > 0.f && !bAgile) ? RPMn * HND_FlipRpmMul : RPMn;
+}
+
+bool AXGearPawn::TryBurst()
+{
+	// Spin Burst（docs/18 §4.2。ASSAULT signature: +0.35 / CD 1.2）
+	// bHandlingV2 は要求しない: 徘徊機体（legacy 移動）も §7 で使用する（効果は RPM/スイープのみで互換）
+	const bool bAssault = HndClassIdx == static_cast<int32>(EHndClass::Assault);
+	const float CD = bAssault ? 1.2f : HND_BurstCD;
+	if (BurstCDT > 0.f || Energy < HND_BurstEnergy || bDying)
+	{
+		return false;
+	}
+	SpendEnergy(HND_BurstEnergy);
+	++GXGearHndBurstCount;
+	BurstCDT = CD;
+	BurstT = HND_BurstTau * 2.4f;          // 効果窓 ≈ 0.6s（体感値 = docs/18）
+	RPMn = FMath::Min(RPMn + (bAssault ? 0.35f : HND_BurstRpm), HND_BurstCap);
+	BurstYawT = HND_BurstYawDur;           // 反動: 逆回転側へ回頭（Tick で消費）
+	Movement->Velocity *= (1.f - HND_BurstSpeedLoss);
+	ShakeTimer = FMath::Max(ShakeTimer, 0.15f);
+	if (GXGearHndBench)
+	{
+		BenchBurstPeak = RPMn;
+	}
+	UE_LOG(LogTemp, Log, TEXT("[HND] Burst 発動 RPMn=%.2f (cap %.2f) CD=%.1f 反動Δψ=%.0f°"),
+	       RPMn, HND_BurstCap, CD, HND_BurstYaw);
+	return true;
+}
+
+void AXGearPawn::ApplyRpmShock(float Amount)
+{
+	if (!bVSMode || IsImmune() || bDying)
+	{
+		return;
+	}
+	RPMn = FMath::Max(0.f, RPMn - Amount);
+	UE_LOG(LogTemp, Log, TEXT("[MOB] RPMn ショック -%.2f → %.2f（失速への圧）"), Amount, RPMn);
+}
+
+void AXGearPawn::AddRpm(float Delta)
+{
+	RPMn = FMath::Clamp(RPMn + Delta, 0.f, HND_BurstCap);
+}
+
+void AXGearPawn::OnWallBounce(float VnMps)
+{
+	const bool bBulk = HndClassIdx == static_cast<int32>(EHndClass::Bulk);
+	const float Kwr = bBulk ? HND_WallKwrBulk : HND_WallKwr;
+	++GXGearHndBounceCount;
+	AddRpm(-Kwr * VnMps / VMaxEff());
+	ShakeTimer = FMath::Max(ShakeTimer, FMath::Clamp(VnMps / VMaxEff(), 0.1f, 0.5f));
+	UE_LOG(LogTemp, Log, TEXT("[HND] 壁反発 v_n=%.1fm/s e_n=%.2f RPMn→%.2f"), VnMps, ENEff(), RPMn);
+	if (GXGearHndBench)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[BENCH] bounce_vn=%.2f"), VnMps);
+	}
 }
 
 void AXGearPawn::ConfigureAsBot()
@@ -177,15 +285,27 @@ float AXGearPawn::CruiseEff() const
 	return Cruise * (CruiseHpFloor + CruiseHpSpan * HPn());
 }
 
+float AXGearPawn::SweepRadiusM() const
+{
+	float R = (SocketRadiusM + BladeLengthM) * EvolutionScale;
+	if (BurstT > 0.f)
+	{
+		// docs/18 §4.2: Burst 中 ×1.20（BULK signature: ×1.4）
+		R *= (HndClassIdx == static_cast<int32>(EHndClass::Bulk)) ? 1.4f : HND_BurstSweep;
+	}
+	return R;
+}
+
 FXGearClashParty AXGearPawn::MakeParty() const
 {
 	FXGearClashParty P;
-	P.RPMn = RPMn;
-	P.MassRel = MassRel;
-	P.EdgeSharpness = EdgeSharpness;
+	P.RPMn = bHandlingV2 ? EffRpm() : RPMn;              // v2: overdrive/Flip 損失込み（式は不変）
+	P.MassRel = bHandlingV2 ? MassEff() : MassRel;
+	P.EdgeSharpness = bHandlingV2 ? EdgeEff() : EdgeSharpness;
 	P.SpinDir = SpinDir;
 	P.Location = GetActorLocation();
 	P.Forward = GetActorForwardVector();
+	P.bBursting = IsBursting();
 	return P;
 }
 
@@ -246,6 +366,43 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	SpinFlipTimer = FMath::Max(0.f, SpinFlipTimer - DeltaSeconds);
 	LastClashFlash = FMath::Max(0.f, LastClashFlash - DeltaSeconds);
 	SmoothedFrameMs = FMath::Lerp(SmoothedFrameMs, DeltaSeconds * 1000.f, 0.05f);
+	// v7.0: アクションタイマー（legacy の徘徊機体も Burst を使うため共通部で減算）
+	DashCDT = FMath::Max(0.f, DashCDT - DeltaSeconds);
+	BurstCDT = FMath::Max(0.f, BurstCDT - DeltaSeconds);
+	BurstT = FMath::Max(0.f, BurstT - DeltaSeconds);
+	FlipRpmT = FMath::Max(0.f, FlipRpmT - DeltaSeconds);
+	if (bHndGrinding)
+	{
+		GXGearHndGrindSec += DeltaSeconds;   // [HND] サマリ（研ぎ滞在秒の合算）
+	}
+
+	// v7.0: ヒットストップの実時間復元（docs/18 §6）
+	if (GXGearHitStopUntilReal > 0.0 && GetWorld()->GetRealTimeSeconds() >= GXGearHitStopUntilReal)
+	{
+		GXGearHitStopUntilReal = 0.0;
+		GetWorld()->GetWorldSettings()->SetTimeDilation(1.0f);
+	}
+
+	// v7.0: HandlingV2 の遅延自動解決（未憑依対策）
+	if (!bHndResolved)
+	{
+		APlayerController* PCr = Cast<APlayerController>(GetController());
+		if (PCr || GetWorld()->GetTimeSeconds() > 2.f)
+		{
+			bHndResolved = true;
+			if (!bHandlingV2 && PCr)
+			{
+				const bool bF1Map = GetWorld()->GetMapName().Contains(TEXT("XGear_F1"))
+					|| GetWorld()->GetMapName().Contains(TEXT("XGear_Handling"));
+				bHandlingV2 = (GXGearHandlingV2 == 1) || (GXGearHandlingV2 < 0 && bF1Map);
+			}
+			if (bHandlingV2)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[HND] HandlingV2 ACTIVE class=%d evo=%d vmax=%.1f w0=%.0f deg/s map=%s"),
+				       HndClassIdx, EvoStage, VMaxEff(), Omega0Eff(), *GetWorld()->GetMapName());
+			}
+		}
+	}
 
 	PollInput(DeltaSeconds);
 	UpdateSpinAndEnergy(DeltaSeconds);
@@ -254,11 +411,25 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		UpdateVitals(DeltaSeconds);      // 柱③: VULNERABLE FSM + 回復（§2b.1/§2b.4）
 		UpdatePresentation(DeltaSeconds); // B 系: 不快の伝達（プレイヤーのみ内部でガード）
 	}
-	UpdateFacing(DeltaSeconds);
+	if (bHandlingV2)
+	{
+		// 車両相対: 機首はヨーレート積分（Movement v2 が回す）。反動回頭のみここで消費
+		if (BurstYawT > 0.f)
+		{
+			BurstYawT -= DeltaSeconds;
+			AddActorWorldRotation(FRotator(0.f,
+				-SpinDir * HND_BurstYaw * (DeltaSeconds / HND_BurstYawDur), 0.f));
+		}
+		UpdateCameraV2(DeltaSeconds);
+	}
+	else
+	{
+		UpdateFacing(DeltaSeconds);
+	}
 	DisplayRPMn = RPMn;                  // 権威側は表示 = 実値
 	UpdateVisualSpin(DeltaSeconds, SpinDir, DisplayRPMn);
 
-	if (!MoveInputWorld.IsNearlyZero())
+	if (!bHandlingV2 && !MoveInputWorld.IsNearlyZero())
 	{
 		AddMovementInput(MoveInputWorld);
 	}
@@ -326,6 +497,228 @@ void AXGearPawn::SetBotDrive(const FVector& MoveDirWorld, bool bInSpinup, bool b
 	BotMoveInput = MoveDirWorld.GetClampedToMaxSize(1.f);
 	bBotSpinup = bInSpinup;
 	bBotBrake = bInBrake;
+}
+
+// ---- v7.0 docs/18: 車両相対入力（§8 操作系） ------------------------------------
+void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
+{
+	HndThrottle = (PC->IsInputKeyDown(EKeys::W) ? 1.f : 0.f)
+		+ (PC->IsInputKeyDown(EKeys::S) ? -1.f : 0.f);
+	HndSteer = (PC->IsInputKeyDown(EKeys::D) ? 1.f : 0.f)
+		- (PC->IsInputKeyDown(EKeys::A) ? 1.f : 0.f);
+	bHndBrake = PC->IsInputKeyDown(EKeys::LeftControl);
+	bBraking = bHndBrake;
+	bBotSpinup = PC->IsInputKeyDown(EKeys::LeftShift);   // v2 のチャージフラグ（bot は v2 経路に来ない）
+
+	// ドリフト（§3.2）: brake + steer + |v| > 0.5 v_max。解放 ≥0.8s でミニブースト
+	const float Sp = GetVelocity().Size2D() / M2CM;
+	const bool bWasDrift = bHndDrifting;
+	bHndDrifting = bHndBrake && FMath::Abs(HndSteer) > 0.1f && Sp > 0.5f * VMaxEff();
+	if (bHndDrifting)
+	{
+		DriftHoldT += Dt;
+	}
+	else
+	{
+		if (bWasDrift && HND_bDriftBoost && DriftHoldT >= HND_DriftBoostHold)
+		{
+			const float Mul = (HndClassIdx == static_cast<int32>(EHndClass::Agile)) ? 1.5f : 1.f;
+			Movement->AddVelocityCms(GetActorForwardVector() * HND_DriftBoost * Mul * M2CM);
+			UE_LOG(LogTemp, Log, TEXT("[HND] ドリフトブースト +%.1fm/s（保持 %.1fs）"),
+			       HND_DriftBoost * Mul, DriftHoldT);
+		}
+		DriftHoldT = 0.f;
+	}
+
+	// Dash（§4.1。コストは既存 20 が正 — docs/18 案 25 不採用）
+	const bool bDash = PC->IsInputKeyDown(EKeys::SpaceBar);
+	if (bDash && !bPrevDash && DashCDT <= 0.f && Energy >= DashEnergyCost && !bDying)
+	{
+		SpendEnergy(DashEnergyCost);
+		++GXGearHndDashCount;
+		DashCDT = HND_DashCD;
+		DashBoostT = HND_DashDur;
+		AddRpm(-HND_DashRpm);
+		UE_LOG(LogTemp, Log, TEXT("[HND] Dash（Δv %.1f/%.2fs CD %.1f） v=%.1fm/s"),
+		       HND_DashDv, HND_DashDur, HND_DashCD, Sp);
+		if (GXGearHndBench)
+		{
+			UE_LOG(LogTemp, Log, TEXT("[BENCH] dash_v0=%.2f"), Sp);
+		}
+	}
+	bPrevDash = bDash;
+
+	// Spin Burst（LMB or E / §4.2）
+	const bool bB = PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->IsInputKeyDown(EKeys::E);
+	if (bB && !bPrevBurst)
+	{
+		TryBurst();
+	}
+	bPrevBurst = bB;
+
+	// Spin Flip（Q / §4.3 = 既存コスト + フリップ損失窓）
+	const bool bFlip = PC->IsInputKeyDown(EKeys::Q);
+	if (bFlip && !bPrevFlip && SpinFlipTimer <= 0.f && Energy >= SpinFlipEnergy)
+	{
+		SpinDir *= -1;
+		RPMn = FMath::Max(0.f, RPMn - SpinFlipRpmLoss);
+		SpendEnergy(SpinFlipEnergy);
+		SpinFlipTimer = SpinFlipCooldown;
+		FlipRpmT = HND_FlipRpmDur;
+		UE_LOG(LogTemp, Log, TEXT("[HND] Flip → spinDir=%+d（%.1fs は RPMn ×%.2f%s）"),
+		       SpinDir, HND_FlipRpmDur, HND_FlipRpmMul,
+		       HndClassIdx == static_cast<int32>(EHndClass::Agile) ? TEXT("・AGILE 免除") : TEXT(""));
+	}
+	bPrevFlip = bFlip;
+
+	// 自由視点（±60°・0.8s 無操作で 240°/s 復帰）+ RMB 後方視点
+	float Dx = 0.f, Dy = 0.f;
+	PC->GetInputMouseDelta(Dx, Dy);
+	if (FMath::Abs(Dx) > 0.05f)
+	{
+		LookYawOffset = FMath::Clamp(LookYawOffset + Dx * 1.2f, -CAM_LookMax, CAM_LookMax);
+		LookIdleT = 0.f;
+	}
+	else
+	{
+		LookIdleT += Dt;
+		if (LookIdleT > CAM_RecenterDelay)
+		{
+			LookYawOffset = FMath::FInterpConstantTo(LookYawOffset, 0.f, Dt, CAM_RecenterRate);
+		}
+	}
+	bRearView = PC->IsInputKeyDown(EKeys::RightMouseButton);
+}
+
+void AXGearPawn::UpdateCameraV2(float Dt)
+{
+	const int32 E = FMath::Clamp(EvoStage, 1, 3);
+	float ArmM = CAM_ArmLenM * (1.f + CAM_ArmEvo * (E - 1));
+	if (bVulnerable)
+	{
+		ArmM *= CAM_VulnArmMul;   // 圧迫感（既存ビネットと結線 = docs/18 §8）
+	}
+	SpringArm->TargetArmLength = ArmM * M2CM;
+	SpringArm->SocketOffset = FVector(0.f, 0.f, CAM_HeightM * M2CM);
+	SpringArm->bUsePawnControlRotation = false;
+	SpringArm->bEnableCameraLag = true;
+	SpringArm->CameraLagSpeed = 1.f / CAM_LagPos;
+	SpringArm->bEnableCameraRotationLag = true;
+	SpringArm->CameraRotationLagSpeed = 1.f / CAM_LagRot;
+	SpringArm->bDoCollisionTest = true;
+	SpringArm->ProbeSize = CAM_ProbeR * M2CM;
+
+	float BaseYaw = GetActorRotation().Yaw;
+	const FVector V = GetVelocity();
+	if (bHndDrifting && V.SizeSquared2D() > 1.f)
+	{
+		const float VelYaw = V.GetSafeNormal2D().Rotation().Yaw;
+		BaseYaw = FMath::RInterpTo(FRotator(0, BaseYaw, 0), FRotator(0, VelYaw, 0), 1.f,
+		                           CAM_DriftBlend).Yaw;
+	}
+	const float Yaw = BaseYaw + LookYawOffset + (bRearView ? 180.f : 0.f);
+	const float Pitch = CAM_Pitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
+	SpringArm->SetWorldRotation(FRotator(Pitch, Yaw, 0.f));
+
+	const float Sp = V.Size2D() / M2CM;
+	float Target = FMath::Lerp(CAM_FovMin, CAM_FovMax, FMath::Clamp(Sp / VMaxEff(), 0.f, 1.f));
+	if (DashBoostT > 0.f)
+	{
+		Target += CAM_FovDash;
+	}
+	CamFov = FMath::FInterpTo(CamFov, Target, Dt, 6.f);
+	Camera->SetFieldOfView(CamFov);
+	Camera->SetRelativeRotation(FRotator(0.f, 0.f, IsBursting() ? 2.f * SpinDir : 0.f));   // Burst ロール ±2°
+}
+
+// ---- v7.0 A-3: 無人スモーク/ベンチ用スクリプト入力 --------------------------------
+void AXGearPawn::AutoPilot(float Dt)
+{
+	if (!bHandlingV2)
+	{
+		bHandlingV2 = true;
+		UE_LOG(LogTemp, Warning, TEXT("[HND] AutoPilot が HandlingV2 を有効化"));
+	}
+	APt += Dt;
+	const float T = FMath::Fmod(APt, 32.f);
+	const float Sp = GetVelocity().Size2D() / M2CM;
+	HndThrottle = 1.f;
+	HndSteer = 0.f;
+	bHndBrake = false;
+	bBotSpinup = false;
+	bHndDrifting = false;
+
+	if (T < 6.f)
+	{
+		// 直進: 0→v_max 計測
+		if (GXGearHndBench)
+		{
+			if (BenchT0 < -1.5f)
+			{
+			}
+			else if (BenchT0 < 0.f && Sp < 0.3f)
+			{
+				BenchT0 = APt;
+			}
+			else if (BenchT0 >= 0.f && Sp >= 0.99f * VMaxEff())
+			{
+				UE_LOG(LogTemp, Log, TEXT("[BENCH] accel_time=%.2f expect=%.2f vmax=%.2f"),
+				       APt - BenchT0, VMaxEff() / AAccEff(), VMaxEff());
+				BenchT0 = -2.f;   // 計測済み
+			}
+		}
+	}
+	else if (T < 9.f)
+	{
+		HndSteer = 1.f;   // 定常旋回（半径 = v/ω）
+		if (GXGearHndBench && T > 8.5f)
+		{
+			const float OmegaRad = FMath::DegreesToRadians(
+				Omega0Eff() * (1.f - HND_KV * FMath::Min(Sp / VMaxEff(), 1.f)));
+			UE_LOG(LogTemp, Log, TEXT("[BENCH] turn_v=%.2f omega=%.1fdeg/s radius=%.2f"),
+			       Sp, FMath::RadiansToDegrees(OmegaRad), OmegaRad > 0.01f ? Sp / OmegaRad : -1.f);
+		}
+	}
+	else if (T < 10.f)
+	{
+		if (DashCDT <= 0.f && Energy >= DashEnergyCost)
+		{
+			SpendEnergy(DashEnergyCost);
+			++GXGearHndDashCount;
+			DashCDT = HND_DashCD;
+			DashBoostT = HND_DashDur;
+			AddRpm(-HND_DashRpm);
+			UE_LOG(LogTemp, Log, TEXT("[HND] AutoPilot Dash v0=%.1f"), Sp);
+			if (GXGearHndBench)
+			{
+				UE_LOG(LogTemp, Log, TEXT("[BENCH] dash_v0=%.2f"), Sp);
+			}
+		}
+	}
+	else if (T < 13.f)
+	{
+		bBotSpinup = true;   // チャージ
+	}
+	else if (T < 14.f)
+	{
+		TryBurst();
+	}
+	else if (T < 18.f)
+	{
+		HndSteer = -0.6f;
+	}
+	else if (T < 22.f)
+	{
+		bHndBrake = true;
+		HndSteer = 1.f;
+		bHndDrifting = Sp > 0.5f * VMaxEff();
+		if (bHndDrifting)
+		{
+			DriftHoldT += Dt;
+		}
+	}
+	// 22〜32: 直進（壁コースでは壁反発/研ぎが [BENCH] bounce/grind 行を出す。
+	// dash_v1 は Movement 側がブースト終了フレームで 1 回だけ出す = ここでは出さない）
 }
 
 void AXGearPawn::SetChasedByWarden(AActor* Warden, bool bChased)
@@ -593,6 +986,18 @@ void AXGearPawn::PollInput(float Dt)
 		return;
 	}
 
+	// v7.0: 無人スモーク/ベンチ（A-3）— スクリプト入力がプレイヤー入力を置換
+	if (GXGearAutoPilot)
+	{
+		AutoPilot(Dt);
+		return;
+	}
+	if (bHandlingV2)
+	{
+		PollInputV2(PC, Dt);
+		return;
+	}
+
 	// カメラヨー（マウス X）
 	float Dx = 0.f, Dy = 0.f;
 	PC->GetInputMouseDelta(Dx, Dy);
@@ -633,12 +1038,54 @@ void AXGearPawn::PollInput(float Dt)
 
 void AXGearPawn::UpdateSpinAndEnergy(float Dt)
 {
+	if (bHandlingV2)
+	{
+		// ---- docs/18 §2.2 / §4 の v2 モデル（タイマー減算は Tick 共通部） ----
+		const bool bCharge = bBotSpinup && Energy > 0.f;   // v2: PollInputV2/AutoPilot が Shift をここへ書く
+		if (bCharge)
+		{
+			float K = KChargeEff();
+			if (bHndBrake && HND_bBrakeChargeCoupling)
+			{
+				K *= HND_BrakeChargeMul;                   // エアライド「ブレーキ=チャージ」
+			}
+			// 1.0 へ充填（overdrive >1.0 は充填で下げない）
+			RPMn = FMath::Min(RPMn + K * Dt, FMath::Max(1.0f, RPMn));
+			SpendEnergy(SpinupEnergyCost * Dt);            // 🔴 既存 12/s が正（docs/18 案 6/s は不採用）
+		}
+		else
+		{
+			// 通常: Cruise_eff へ k_relax 0.25/s（v2 の緩和。legacy の drift_rate 0.02 とは別系）
+			RPMn = FMath::FInterpConstantTo(RPMn, FMath::Min(CruiseEff(), 1.0f), Dt, HND_KRelax);
+		}
+		// overdrive（>1.0 の Burst 分）は τ=0.25s で指数減衰
+		if (RPMn > 1.0f)
+		{
+			RPMn = 1.0f + (RPMn - 1.0f) * FMath::Exp(-Dt / HND_BurstTau);
+			if (GXGearHndBench && BenchBurstPeak > 0.f && RPMn <= 1.05f)
+			{
+				UE_LOG(LogTemp, Log, TEXT("[BENCH] burst_peak=%.2f settle_rpm=%.2f"), BenchBurstPeak, RPMn);
+				BenchBurstPeak = 0.f;
+			}
+		}
+		if (EnergyRegenTimer > 0.f)
+		{
+			EnergyRegenTimer -= Dt;
+		}
+		else
+		{
+			Energy = FMath::Min(EnergyMax, Energy + EnergyRegenRate * Dt);
+		}
+		return;
+	}
+
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	const bool bSpinup = ((PC && PC->IsInputKeyDown(EKeys::LeftShift)) || (!PC && bBotSpinup)) && Energy > 0.f;
 
 	if (bSpinup)
 	{
-		RPMn = FMath::Min(1.f, RPMn + SpinupRpmGain * Dt);
+		// overdrive（Burst 由来 >1.0）はスピンアップで下げない（v2 と同流儀）
+		RPMn = FMath::Min(RPMn + SpinupRpmGain * Dt, FMath::Max(1.f, RPMn));
 		SpendEnergy(SpinupEnergyCost * Dt);
 	}
 	else if (bBraking)
@@ -649,6 +1096,11 @@ void AXGearPawn::UpdateSpinAndEnergy(float Dt)
 	{
 		// RPMn は Cruise_eff へ微収束（docs/02 §1.2 / drift_rate 0.02/s）
 		RPMn = FMath::FInterpConstantTo(RPMn, CruiseEff(), Dt, DriftRate);
+	}
+	// v7.0: Burst 過回転は legacy でも τ=0.25s 減衰（drift_rate 任せだと 1.3→1.0 に 30s 残る）
+	if (RPMn > 1.0f)
+	{
+		RPMn = 1.0f + (RPMn - 1.0f) * FMath::Exp(-Dt / HND_BurstTau);
 	}
 
 	if (EnergyRegenTimer > 0.f)
@@ -798,8 +1250,17 @@ void AXGearPawn::ResolveClashes()
 void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, const FXGearClashParty& Theirs)
 {
 	const float SpinRel = (Mine.SpinDir == Theirs.SpinDir) ? SpinRelSame : SpinRelOpposite;
-	const float AfMine = AngleFactorOf(Mine, Theirs);
-	const float AfTheirs = AngleFactorOf(Theirs, Mine);
+	float AfMine = AngleFactorOf(Mine, Theirs);
+	float AfTheirs = AngleFactorOf(Theirs, Mine);
+	// docs/18 §4.2: Burst 中の接触は AF 下限 1.3（数式自体は不変・入力の下駄のみ）
+	if (Mine.bBursting)
+	{
+		AfMine = FMath::Max(AfMine, HND_BurstAFMin);
+	}
+	if (Theirs.bBursting)
+	{
+		AfTheirs = FMath::Max(AfTheirs, HND_BurstAFMin);
+	}
 	const float PMine = PowerOf(Mine, AfMine, SpinRel);
 	const float PTheirs = PowerOf(Theirs, AfTheirs, SpinRel);
 
@@ -825,6 +1286,33 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 		Winner->ApplyClashKnockback(-AwayFromWinner, KbSpeedMps * KbWinnerRatio);
 	}
 
+	// docs/18 §6: クラッシュ反動（v2 機体のみ / ヒットストップ + 回頭 + 速度損失）
+	if (bHandlingV2 || (OtherPawn && OtherPawn->bHandlingV2))
+	{
+		GetWorld()->GetWorldSettings()->SetTimeDilation(0.05f);
+		GXGearHitStopUntilReal = GetWorld()->GetRealTimeSeconds() + HND_HitStop;
+		auto Recoil = [](AXGearPawn* P, float Deg, float SpeedMul, const FVector& AwayDir)
+		{
+			if (!P || !P->bHandlingV2)
+			{
+				return;
+			}
+			const float Sign = FMath::Sign(FVector::CrossProduct(P->GetActorForwardVector(), AwayDir).Z);
+			P->AddActorWorldRotation(FRotator(0.f, Deg * (Sign == 0.f ? 1.f : Sign), 0.f));
+			P->Movement->Velocity *= SpeedMul;
+		};
+		if (Delta < 0.1f)
+		{
+			Recoil(this, HND_YawChip, 1.f - HND_SpeedLossWin, AwayFromWinner);
+			Recoil(OtherPawn, HND_YawChip, 1.f - HND_SpeedLossWin, -AwayFromWinner);
+		}
+		else
+		{
+			Recoil(Winner, HND_YawWinner, 1.f - HND_SpeedLossWin, -AwayFromWinner);
+			Recoil(Loser, HND_YawLoser, 1.f - HND_SpeedLossLose, AwayFromWinner);
+		}
+	}
+
 	// 柱②（縦切り V1 のみ）: ClashPower の結果を適用する（D-1 では算出・表示のみだった）
 	if (bVSMode)
 	{
@@ -836,6 +1324,10 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 		else if (AXGearClashDummy* LoserDummy = Cast<AXGearClashDummy>(Other); LoserDummy && bIWin)
 		{
 			LoserDummy->TakeVSDamage(LoserDmg);
+		}
+		else if (AXGearMob* LoserMob = Cast<AXGearMob>(Other); LoserMob && bIWin)
+		{
+			LoserMob->TakeMobDamage(LoserDmg, GetActorLocation());   // docs/19 §4 部位倍率つき
 		}
 		else if (AXGearShowcaseActor* LoserEnemy = Cast<AXGearShowcaseActor>(Other); LoserEnemy && bIWin)
 		{

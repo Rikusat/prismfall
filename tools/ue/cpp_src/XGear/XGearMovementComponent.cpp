@@ -7,6 +7,11 @@
 
 using namespace XGearTuning;
 
+static int32 GXGearHndBenchMv = 0;
+static FAutoConsoleVariableRef CVarXGearHndBenchMv(
+	TEXT("xgear.HndBenchMv"), GXGearHndBenchMv,
+	TEXT("internal: movement-side [BENCH] logging (set together with xgear.HndBench)"));
+
 UXGearMovementComponent::UXGearMovementComponent()
 {
 	// FloatingPawnMovement 側の加速モデルは使わない（TickComponent を置換）が、
@@ -80,6 +85,13 @@ void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType
 		return;
 	}
 
+	// docs/18 v2（bHandlingV2）: 車両相対の縦横力学へ分岐（VSlice/V0 は従来経路のまま）
+	if (AXGearPawn* GearPawn = Cast<AXGearPawn>(PawnOwner); GearPawn && GearPawn->bHandlingV2)
+	{
+		TickHandlingV2(GearPawn, DeltaTime);
+		return;
+	}
+
 	const FVector Input = ConsumeInputVector().GetClampedToMaxSize(1.f);
 	FVector V = Velocity;
 
@@ -101,18 +113,7 @@ void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType
 		V.Y = H.Y;
 	}
 
-	// 高度: z → hover_height に PD 制御で追従（§1c.1。カプセル底面が地面+0.15m）
-	// 🔴 減衰は半陰的（÷(1+d·dt)）にする。陽的（−d·V·dt）は dt が大きいと符号反転して発散する
-	//    （D-3 の NaN 事故の根本原因）。誤差もクランプし、トレース失敗時の暴走を防ぐ。
-	float HalfHeight = 0.f;
-	if (const UCapsuleComponent* Cap = Cast<UCapsuleComponent>(UpdatedComponent))
-	{
-		HalfHeight = Cap->GetScaledCapsuleHalfHeight();
-	}
-	const float TargetZ = GroundZ() + HoverHeightM * M2CM + HalfHeight;
-	const float ErrZ = FMath::Clamp(TargetZ - UpdatedComponent->GetComponentLocation().Z,
-	                                -HoverErrClampM * M2CM, HoverErrClampM * M2CM);
-	V.Z = (V.Z + HoverStiffness * ErrZ * DeltaTime) / (1.f + HoverDamping * DeltaTime);
+	ApplyHoverZ(DeltaTime, V);
 
 	// 絶対上限（ノックバック多重加算・想定外の発散の最終防壁）
 	V = V.GetClampedToMaxSize(SpeedHardCapMps * M2CM);
@@ -130,6 +131,165 @@ void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	if (Hit.IsValidBlockingHit())
 	{
 		SlideAlongSurface(Velocity * DeltaTime, 1.f - Hit.Time, Hit.Normal, Hit, true);
+		Velocity = FVector::VectorPlaneProject(Velocity, Hit.Normal);
+	}
+	UpdateComponentVelocity();
+}
+
+void UXGearMovementComponent::ApplyHoverZ(float Dt, FVector& V)
+{
+	// 高度 PD（v1/v2 共有）: 半陰的減衰 + 誤差クランプ（D-3 NaN 事故対応の確定形）
+	float HalfHeight = 0.f;
+	if (const UCapsuleComponent* Cap = Cast<UCapsuleComponent>(UpdatedComponent))
+	{
+		HalfHeight = Cap->GetScaledCapsuleHalfHeight();
+	}
+	const float TargetZ = GroundZ() + HoverHeightM * M2CM + HalfHeight;
+	const float ErrZ = FMath::Clamp(TargetZ - UpdatedComponent->GetComponentLocation().Z,
+	                                -HoverErrClampM * M2CM, HoverErrClampM * M2CM);
+	V.Z = (V.Z + HoverStiffness * ErrZ * Dt) / (1.f + HoverDamping * Dt);
+}
+
+void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
+{
+	// ---- docs/18 §2〜3・§5: 車両相対の縦横力学 ------------------------------------
+	const float VMax = P->VMaxEff() * M2CM;
+	FVector V = Velocity;
+	FVector H(V.X, V.Y, 0.f);
+	const float Sp = H.Size();
+
+	// §3.1 ヨー: ω = s·ω0·(1 − k_v·min(|v|/vmax,1))、§3.3 ジャイロ偏向 ±15%
+	float Omega = P->HndSteer * P->Omega0Eff() * (1.f - HND_KV * FMath::Min(Sp / VMax, 1.f));
+	if (FMath::Abs(P->HndSteer) > 0.05f)
+	{
+		const float Gyro = (FMath::Sign(P->HndSteer) == P->SpinDir) ? (1.f + HND_GyroBias)
+		                                                            : (1.f - HND_GyroBias);
+		Omega *= Gyro;
+	}
+	P->AddActorWorldRotation(FRotator(0.f, Omega * Dt, 0.f));
+	const FVector Head = P->GetActorForwardVector().GetSafeNormal2D();
+
+	// §2.1 目標速度 v_tgt = t·vmax·g(RPMn)（後退は 0.35 倍）
+	const float G = FMath::Pow(FMath::Clamp(P->EffRpm(), 0.f, HND_BurstCap), HND_Gamma);
+	const float T = P->HndThrottle;
+	const float VTgt = (T >= 0.f ? T : T * HND_RevRatio) * VMax * G;
+	// 速度追従（加速 a_acc / 惰行 2.0 / ブレーキ 6.0）
+	const float Fwd = FVector::DotProduct(H, Head) / M2CM;               // m/s（前後符号つき）
+	const float TgtMps = VTgt / M2CM;
+	float A = HND_ACoast;
+	if (P->bHndBrake)
+	{
+		A = HND_ABrake;
+	}
+	else if (FMath::Abs(TgtMps) > FMath::Abs(Fwd) && FMath::Abs(T) > 0.05f)
+	{
+		A = P->AAccEff();
+	}
+	const float NewFwd = FMath::FInterpConstantTo(Fwd, TgtMps, Dt, A);
+
+	// §3.2 グリップ: 縦（機首方向）= 目標追従 / 横 = k_grip /s で独立減衰。
+	// 旋回の減速は「横成分の消滅」として現れる（射影を全速度にすると slip 角ぶん毎フレーム
+	// 指数減速してしまう — 初回実装の欠陥。縦横分解が docs/18 §3.2 の意図）。
+	float KGrip = HND_KGrip;
+	if (P->bHndDrifting)
+	{
+		KGrip *= HND_DriftGripMul;
+	}
+	FVector Lat = H - Head * (Fwd * M2CM);   // 横成分（cm/s）
+	Lat *= (1.f - FMath::Clamp(KGrip * Dt, 0.f, 1.f));
+	if (P->bHndDrifting)
+	{
+		// ドリフト: 横は残る（×0.35 減衰）が接地スクラブで總量が削れる（§3.2）
+		const float LatSp = Lat.Size();
+		if (LatSp > 1.f)
+		{
+			Lat = Lat.GetSafeNormal() * FMath::Max(0.f, LatSp - HND_DriftScrub * M2CM * Dt);
+		}
+	}
+	H = Head * (NewFwd * M2CM) + Lat;        // 後退は NewFwd の符号がそのまま逆走になる
+
+	// §4.1 Dash インパルス（0.30s で +6 m/s・上限 vmax×1.35）
+	const bool bDashing = P->DashBoostT > 0.f;
+	if (bDashing)
+	{
+		P->DashBoostT -= Dt;
+		H += Head * (HND_DashDv / HND_DashDur) * M2CM * Dt;
+		if (GXGearHndBenchMv && P->DashBoostT <= 0.f)
+		{
+			UE_LOG(LogTemp, Log, TEXT("[BENCH] dash_v1=%.2f"), H.Size() / M2CM);
+		}
+	}
+	const float Cap = VMax * (bDashing ? HND_DashCap
+	                          : (P->bHndGrinding ? HND_GrindCap : 1.0f));
+	if (H.SizeSquared() > FMath::Square(Cap))
+	{
+		H = H.GetSafeNormal() * Cap;
+	}
+	V.X = H.X;
+	V.Y = H.Y;
+
+	ApplyHoverZ(Dt, V);
+	V = V.GetClampedToMaxSize(SpeedHardCapMps * M2CM);
+	Velocity = V;
+
+	// 移動 + 壁（§5）
+	FHitResult Hit;
+	SafeMoveUpdatedComponent(Velocity * Dt, UpdatedComponent->GetComponentQuat(), true, Hit);
+	P->bHndGrinding = false;
+	if (Hit.IsValidBlockingHit() && FMath::Abs(Hit.Normal.Z) < 0.5f)
+	{
+		const FVector N = FVector(Hit.Normal.X, Hit.Normal.Y, 0.f).GetSafeNormal();
+		const float VnCms = -FVector::DotProduct(FVector(Velocity.X, Velocity.Y, 0.f), N);
+		const FVector Vt = FVector::VectorPlaneProject(FVector(Velocity.X, Velocity.Y, 0.f), N);
+		const float SpeedH = FVector(Velocity.X, Velocity.Y, 0.f).Size();
+		// 入射角（壁面から測る）: sin(入射) = v_n / |v|
+		const float IncDeg = SpeedH > 1.f
+			? FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(VnCms / SpeedH, 0.f, 1.f))) : 90.f;
+		if (HND_bWallGrind && IncDeg < HND_GrindAngle && Vt.Size() > 1.f)
+		{
+			// §5.2 壁研ぎ: 接触点の刃の接線速度と進行方向の一致で加速/制動
+			// 刃表面速度 v_surf ∝ −spinDir·(ẑ×n̂) → 同方向判定 = −spinDir·dot(ẑ×n̂, v̂_t) > 0
+			const FVector ZxN = FVector::CrossProduct(FVector::UpVector, N);
+			const float Same = -P->SpinDir * FVector::DotProduct(ZxN, Vt.GetSafeNormal());
+			FVector NewH;
+			if (Same > 0.f)
+			{
+				NewH = Vt + Vt.GetSafeNormal() * HND_GrindAccel * M2CM * Dt;
+				P->AddRpm(-HND_GrindRpmDrain * Dt);
+				P->bHndGrinding = true;
+			}
+			else
+			{
+				NewH = Vt - Vt.GetSafeNormal() * FMath::Min(HND_GrindBrake * M2CM * Dt, Vt.Size());
+				P->AddRpm(-HND_GrindBrakeRpm * Dt);
+			}
+			Velocity.X = NewH.X;
+			Velocity.Y = NewH.Y;
+			SlideAlongSurface(Velocity * Dt, 1.f - Hit.Time, Hit.Normal, Hit, true);
+			if (GXGearHndBenchMv)
+			{
+				UE_LOG(LogTemp, Log, TEXT("[BENCH] grind same=%d v=%.2f"), Same > 0.f ? 1 : 0,
+				       Velocity.Size2D() / M2CM);
+			}
+		}
+		else
+		{
+			// §5.1 反発: v' = μ_t v_t − e_n v_n n̂（最小反発 1.0 m/s）
+			const float VnOut = FMath::Max(P->ENEff() * VnCms, HND_WallMinBounce * M2CM);
+			const FVector NewH = Vt * HND_WallMuT + N * VnOut;
+			Velocity.X = NewH.X;
+			Velocity.Y = NewH.Y;
+			P->OnWallBounce(VnCms / M2CM);
+			if (GXGearHndBenchMv)
+			{
+				UE_LOG(LogTemp, Log, TEXT("[BENCH] bounce_in=%.2f bounce_out=%.2f e_expect=%.2f"),
+				       VnCms / M2CM, VnOut / M2CM, P->ENEff());
+			}
+		}
+	}
+	else if (Hit.IsValidBlockingHit())
+	{
+		SlideAlongSurface(Velocity * Dt, 1.f - Hit.Time, Hit.Normal, Hit, true);
 		Velocity = FVector::VectorPlaneProject(Velocity, Hit.Normal);
 	}
 	UpdateComponentVelocity();

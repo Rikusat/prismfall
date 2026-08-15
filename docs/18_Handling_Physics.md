@@ -1,0 +1,267 @@
+# docs/18 機体ハンドリング・物理モデル(Handling & Physics)v1.0
+
+起案: 設計ディレクター(Fable 5)/ 承認: Ric / 実装: CC
+状態: **設計確定・実装待ち**。本書の全定数は XGearTuning.h `HANDLING` 節に CFG 化(直値ゼロ)。
+docs 優先原則: 本書が docs/02 §9 の既存定数と衝突する場合、**既存定数が正**(CC は [F]揺らぎ で報告)。
+ただし §0.3 に列挙した項目は「設計ディレクター上書き」として本書が優先する。
+
+---
+
+## 0. 位置づけ
+
+### 0.1 参照
+- **カービィのエアライド シティトライアル**(参照動画 v9mMxRglIF8・TAS)
+  継承する要素: ①自走感(常時前進圧)②チャージ→解放ブーストのリズム ③クイックスピン(攻撃=回転)④機体差の極端さ ⑤壁反発の質感 ⑥アイテム収集による成長 ⑦最終決戦への収束
+  継承しない要素: 空中滑空(Glide)、コピー能力、パワーアップ9種の細分(X-GEAR は RPMn/HP/Energy/evo に集約)
+- **既存 X-GEAR 資産**: D-1 Pawn(WASD/Shift spinup/Ctrl brake/Space dash/Q spin-flip)、RPMn / Cruise_eff / Energy / SweepR / evo、ClashPower(docs/02 §2.2・不変)、VULNERABLE FSM(§2b.1・不変)、a′(floor 中 実効閾値 0.35)
+
+### 0.2 接続点(既存設計との結線・不変)
+| 既存 | 本書での扱い |
+|---|---|
+| RPMn ∈ [0,1] | 上限を **1.30 まで overdrive 可**(§4.2 Spin Burst 時のみ)。通常上限 1.0 は不変 |
+| Cruise_eff = 0.70×(0.4+0.6·HPn) | 不変。**通常時 RPMn の緩和目標値**として使用(§2.2) |
+| ClashPower P(RPMn, mass, edge, AF, SpinRel) | **不変**。overdrive RPMn をそのまま入力する(新数式なし) |
+| VULNERABLE 閾値 0.30 / a′ 0.35 | 不変 |
+| kb(ノックバック m/s) | 不変。§6 で **回頭反動**を追加するのみ |
+| SweepR = R_tip × evo | 不変。Burst 中のみ ×1.20 |
+
+### 0.3 設計ディレクター上書き(本書が優先)
+- 操作系を **車両相対(vehicle-relative)+ TPS 追従カメラ**に変更(§8)。マウス yaw 直接操舵は廃止(自由視点として残置)
+- 「攻撃 = スピン」を **Spin Burst** として新設(§4.2)
+- 壁反発・壁研ぎ(§5)、クラッシュ回頭反動(§6)を新設
+
+---
+
+## 1. 状態変数(1機体)
+
+| 記号 | 意味 | 範囲 |
+|---|---|---|
+| ψ | 機首方位(heading) | rad |
+| **v** | 水平速度ベクトル | m/s |
+| RPMn | 正規化回転数 | 0〜1.30 |
+| spinDir | 回転方向 | +1(CW) / −1(CCW) |
+| Energy | 燃料 | 0〜100 |
+| HP / HPn | 体力 | 既存 |
+| evo | 進化段階 | 1/2/3 |
+| t | スロットル入力 | −1〜1 |
+| s | ステア入力 | −1〜1 |
+| flags | braking / drifting / dashing / bursting / grinding / flipping | bool |
+
+---
+
+## 2. 縦力学(前後)
+
+### 2.1 目標速度
+```
+v_tgt = t · v_max · g(RPMn)
+g(r)  = clamp(r, 0, 1.30)^γ        γ = 0.80  (低RPMでも「動ける」が伸びない)
+```
+- 後退: t<0 → v_max_rev = 0.35·v_max
+- 速度追従: |v| → v_tgt へ、加速時 a_acc、惰行(t=0)時 a_coast=2.0、ブレーキ(Ctrl)時 a_brake=6.0 で線形
+
+### 2.2 RPMn の緩和と充填(エアライド「チャージ」結合)
+```
+通常:        RPMn → Cruise_eff  へ  k_relax = 0.25 /s で緩和
+Shift 保持:  RPMn → 1.00        へ  k_charge(クラス値)で上昇、Energy −6/s
+Ctrl+Shift:  k_charge × 1.5   ← エアライドの「ブレーキ=チャージ」を再現(CFG bBrakeChargeCoupling=true)
+```
+設計意図: 「減速して溜め、解放して伸びる」リズムを操作に埋め込む。減速中に無防備(失速リスク)になるのは蟲毒原則2(不快の設計)と整合。
+
+### 2.3 Energy
+| 事象 | 値(CFG) |
+|---|---|
+| 回復(停止/惰行) | +8 /s |
+| 回復(巡航) | +4 /s |
+| Spinup 消費 | −6 /s |
+| Dash | −25 |
+| Spin Burst | −20 |
+| Blink(PHANTOM) | −40 |
+※ 既存 Energy 定数が docs/02 §9 にあればそちらが正。
+
+---
+
+## 3. 横力学(旋回・グリップ・ドリフト)
+
+### 3.1 ヨーレート
+```
+ω = s · ω0 · (1 − k_v · min(|v|/v_max, 1))        k_v = 0.50
+```
+ASSAULT: ω0=180°/s → v_max で 90°/s(速いほど曲がらない=アンダーステア)
+
+### 3.2 グリップとドリフト
+- 速度方向 dir(v) は heading ψ に **k_grip /s** で追従(ASSAULT 8.0)。差が「滑り」
+- **ドリフト**: Ctrl(brake)+ steer かつ |v|>0.5·v_max → k_grip × 0.35、横スクラブ減速 3.0 m/s²
+- ドリフト解放 ≥0.8s 保持で **ミニブースト +1.5 m/s**(CFG bDriftBoost=true)
+
+### 3.3 ジャイロ偏向(ギア固有)
+回転方向に沿う旋回は **+15%**、逆らう旋回は **−15%**(sign(s)·spinDir で判定)。
+→ Q(spin-flip)が「旋回ツール」になる。回転方向を読み合う蟲毒的余地。
+
+---
+
+## 4. 能動アクション
+
+### 4.1 Dash(Space)
+| 項目 | 値 |
+|---|---|
+| インパルス | heading 方向 +6.0 m/s を 0.30s で付与(上限 v_max×1.35) |
+| Energy | −25 |
+| CD | 2.0 s |
+| RPMn | −0.05(刃の空気抵抗) |
+| カメラ | FOV +8(0.3s イージング) |
+
+### 4.2 Spin Burst(攻撃 / LMB or E)— **エアライド「クイックスピン」継承・新設**
+| 項目 | 値 |
+|---|---|
+| RPMn | **即時 +0.30(上限 1.30)** → τ=0.25s で基底へ指数減衰(体感 0.6s) |
+| SweepR | ×1.20(Burst 中) |
+| Energy | −20 |
+| CD | 1.5 s |
+| ダメージ | **既存 ClashPower をそのまま使用**(overdrive RPMn が入力されるだけ)。対モンスターも同式。Burst 中の接触は AF 下限 1.3 |
+| **反動(反作用トルク)** | 機首 Δψ = −spinDir × 12° を 0.15s で(逆回転側へ回頭)、速度 −8% |
+| 演出 | 二重光輪、カメラロール ±2°、ヒットストップ 60ms |
+設計意図: 「攻撃すると自分も振られる」= 反動が位置取りを崩す。連打は Energy と CD と反動で自然に制限。
+
+### 4.3 Spin Flip(Q)
+既存 FlipCD を維持。追加: フリップ中 0.4s は RPMn ×0.60(角運動量の損失)。**AGILE のみ損失なし**(§7 signature)。
+
+---
+
+## 5. 壁反発・壁研ぎ
+
+### 5.1 反発
+接触法線 n、法線速度 v_n = −(v·n)>0 のとき
+```
+v' = μ_t · v_t  −  e_n · v_n · n̂        μ_t = 0.85,  e_n = クラス値(0.22〜0.45)
+最小反発速度 1.0 m/s
+RPMn 損失 ΔR = k_wr · (v_n / v_max)      k_wr = 0.20(BULK 0.12)
+HP 損失: 既定 0(CFG bWallChip=false・入れるなら 2%×(v_n/v_max))
+カメラ揺れ 振幅 ∝ v_n
+```
+
+### 5.2 壁研ぎ(Wall Grind)— **ギア固有・新設**
+条件: 壁接触(距離 < SweepR+0.1m)・入射角 <25°・接触点での刃の接線速度が進行方向と**同方向**(spinDir × 壁側 sign)
+- 同方向: **前方推力 +1.5 m/s²**(上限 v_max×1.10)、RPMn −0.03/s、火花演出
+- 逆方向: 制動 −2.5 m/s²、RPMn −0.06/s
+設計意図: 「どちらの回転で、どちら側の壁を擦るか」が速度差になる。読める人が得をする(蟲毒原則1)。CFG bWallGrind=true。
+
+---
+
+## 6. クラッシュ反動(既存 kb に追加)
+- ヒットストップ 60ms(双方)
+- **回頭反動**: 敗者 Δψ = 14°、勝者 Δψ = 4°(接触側から離れる向き)。相互チップ時 8°/8°
+- 勝者は速度 −5%、敗者は既存 RPMn ロス + 速度 −15%
+- カメラキック 0.3(敗者)
+
+---
+
+## 7. クラス表(エアライド継承・提案)
+
+| クラス | v_max | a_acc | ω0(°/s) | k_charge(/s) | e_n | mass | edge | Signature(固有の動き) |
+|---|---|---|---|---|---|---|---|---|
+| **ASSAULT**(SPINNER 系) | 8.0 | 3.0 | 180 | 0.35 | 0.35 | 1.00 | 1.00 | Spin Burst 強化(+0.35 / CD 1.2) |
+| **RUSH** | 10.0 | 2.4 | 120 | 0.28 | 0.45 | 0.85 | 0.90 | Afterburner: Dash 2連(CD 共有)、反動 Δψ ×2 |
+| **BULK** | 6.5 | 2.0 | 140 | 0.25 | 0.22 | 1.35 | 1.15 | Slam: Burst 中 SweepR ×1.4・kb ×1.5・自速 −25% |
+| **AGILE** | 7.5 | 4.0 | 220 | 0.45 | 0.35 | 0.85 | 0.90 | Counter-flip: Q に RPMn 損失なし、ドリフトブースト ×1.5 |
+| **PHANTOM** | 8.5 | 3.5 | 170 | 0.40 | 0.40 | 0.75 | 0.85 | Blink: Dash に 0.15s 無敵(Energy −40) |
+
+- v_max はエアライド TAS の体感比(Slick/Formula ≈ 1.25×、Bulk ≈ 0.8×)を X-GEAR 基準 8 m/s に写像
+- **ロースター写像は CC が docs で解決**: GM_EVO_01/02/03 = ASSAULT の進化段階(docs/00 §5b)、GM_EVO_R01-03 の系統は docs 優先で確定。SPINNER モデルシート(クラス: ASSAULT・直径 1.35m・420kg・1200rpm)を ASSAULT 基準とする
+- 進化倍率(agar.io: 大きいほど強く鈍い): v_max ×(1.00/1.06/1.12)、mass ×(1.00/1.25/1.55)、ω0 ×(1.00/0.92/0.85)、HP ×(1.0/1.3/1.7)、SweepR × evo(既存)
+
+---
+
+## 8. カメラ(TPS・マリオカート型)— Ric 所見「レースゲーム視点」の実装
+
+| 項目 | 値 |
+|---|---|
+| SpringArm 長 | 6.5 m × (1 + 0.25·(evo−1)) |
+| ソケット高 | 2.4 m |
+| ピッチ | −14° |
+| 追従ラグ | 位置 0.12s / 回転 0.20s |
+| 追従対象 | **heading(車両相対)**。ドリフト中は速度方向へ 40% ブレンド |
+| FOV | 85 → 100(|v|/v_max 線形)、Dash +8、Burst ロール ±2° |
+| マウス | 自由視点オフセット ±60°、入力停止 0.8s 後に 240°/s で自動復帰。RMB 保持 = 後方視点(MK の振り返り) |
+| 後退時 | カメラ反転しない。ピッチ +4° |
+| VULNERABLE | 既存ビネット + SpringArm −15%(圧迫感=不快設計) |
+| 壁プローブ | 半径 0.3 m |
+
+**操作系(車両相対)**: W スロットル / S ブレーキ・後退 / A・D ステア / Shift spinup / Ctrl ブレーキ(+チャージ結合)/ Space Dash / **LMB or E: Spin Burst** / Q spin-flip / RMB 後方視点。ゲームパッド: LS ステア・RT スロットル・LT ブレーキ・A Dash・X Burst・B Flip・LB spinup・RS 視点。
+
+---
+
+## 9. HUD 追加
+速度計(m/s)、RPM リング(overdrive 領域を別色)、Energy、HP(既存)、ドリフト/研ぎインジケータ、Burst CD リング。既存 build tag / NaNResets / frame は維持。
+
+---
+
+## 10. 検証計画(UE 手数最小)
+- ベンチマップ **XGear_Handling**: F-0 平面 + 直線壁コース(200m)+ 90° コーナー + 円柱群 + 20m 半径サークル
+- **自走テスト**(人間不要): スクリプト入力をボットに与え `[HND]` ログ/CSV 出力 → CC が本書の値と突合
+  1. 0→v_max 到達時間(期待: v_max/a_acc)
+  2. v_max 旋回半径(期待: v/ω)
+  3. 壁反発 e_n 実測(入射/反射法線速度比)
+  4. 壁研ぎ Δv(同方向 vs 逆方向)
+  5. Burst RPMn ピークと減衰 τ
+  6. Dash Δv と CD
+  7. NaNResets = 0(積分経路)
+- Ric の役割は**手触りのみ**(数値検証は CC 完結)
+
+---
+
+## 11. 定数一覧(CFG キー・提案名)
+```
+HND_Gamma=0.80  HND_ACoast=2.0  HND_ABrake=6.0  HND_RevRatio=0.35
+HND_KRelax=0.25  HND_BrakeChargeMul=1.5  HND_bBrakeChargeCoupling=true
+HND_KV=0.50  HND_KGrip=8.0  HND_DriftGripMul=0.35  HND_DriftScrub=3.0
+HND_DriftBoost=1.5  HND_DriftBoostHold=0.8  HND_bDriftBoost=true  HND_GyroBias=0.15
+HND_DashDv=6.0  HND_DashDur=0.30  HND_DashCap=1.35  HND_DashCD=2.0  HND_DashRpm=0.05
+HND_BurstRpm=0.30  HND_BurstCap=1.30  HND_BurstTau=0.25  HND_BurstSweep=1.20
+HND_BurstCD=1.5  HND_BurstYaw=12  HND_BurstYawDur=0.15  HND_BurstSpeedLoss=0.08
+HND_BurstAFMin=1.3  HND_FlipRpmMul=0.60  HND_FlipRpmDur=0.4
+HND_WallMuT=0.85  HND_WallMinBounce=1.0  HND_WallKwr=0.20  HND_bWallChip=false
+HND_bWallGrind=true  HND_GrindAngle=25  HND_GrindAccel=1.5  HND_GrindCap=1.10
+HND_GrindRpmDrain=0.03  HND_GrindBrake=2.5  HND_GrindBrakeRpm=0.06
+HND_HitStop=0.06  HND_YawLoser=14  HND_YawWinner=4  HND_YawChip=8
+HND_SpeedLossWin=0.05  HND_SpeedLossLose=0.15
+CAM_ArmLen=6.5  CAM_ArmEvo=0.25  CAM_Height=2.4  CAM_Pitch=-14  CAM_LagPos=0.12  CAM_LagRot=0.20
+CAM_FovMin=85  CAM_FovMax=100  CAM_FovDash=8  CAM_LookMax=60  CAM_RecenterDelay=0.8
+CAM_RecenterRate=240  CAM_VulnArmMul=0.85  CAM_ProbeR=0.3
+CLASS_* (v_max / a_acc / omega0 / k_charge / e_n / mass / edge) × 5 クラス
+EVO_* (vmax / mass / omega / hp) × 3 段
+```
+
+---
+
+## 12. 実装との差分（v7.0 / 2026-08-15 実装完了時点 — CC 記入）
+
+実装 = `tools/ue/cpp_src/XGear/`（`XGearPawn.cpp` PollInputV2/UpdateSpinAndEnergy/UpdateCameraV2、
+`XGearMovementComponent.cpp` TickHandlingV2）。フラグ `bHandlingV2`（cvar `xgear.HandlingV2`、
+既定 -1 = XGear_F1 / XGear_Handling でのみ自動 ON。VSlice/V0 は OFF のまま＝既存挙動不変）。
+
+### 12a. docs 優先原則による確定（§0.3 の上書き指定はすべて docs/18 どおり実装）
+| 項目 | docs/18 案 | 実装 | 理由 |
+|---|---|---|---|
+| Spinup コスト | 6/s | **12/s（既存）** | docs/02 §9 が正（§0.3 対象外・[F]揺らぎ 報告済み） |
+| Dash コスト | 25 | **20（既存）** | 同上 |
+| Energy 回復 | idle 8 / cruise 4 | **8/s + 遅延 1.0s（既存）** | 同上 |
+
+### 12b. 実装上の解釈（式の意図は不変・表現を確定させたもの）
+- **§3.2 グリップ = 縦横分解**: 「速度方向が機首へ寄る」を、横成分の独立減衰（k_grip/s）+
+  縦成分の目標追従で実装。速度全体を機首へ射影する素朴実装は slip 角ぶん毎フレーム指数減速する
+  （実装初回に作り込み → 机上トレースで検出・修正済み）。ドリフト中は横残存 ×0.35 + スクラブ 3.0 m/s²。
+- **Burst 効果窓** = τ×2.4 ≈ 0.6s（SweepR ×1.2 / AF 下限 1.3 の適用窓）。RPMn の過回転減衰は τ=0.25 の指数。
+- **過回転の保護**: チャージは >1.0 を下げない（min(RPMn+K·dt, max(1.0, RPMn))）。
+  legacy 経路（AI 徘徊機体）にも同じ τ=0.25 減衰を追加（drift_rate 任せだと 1.3→1.0 に 30 秒残る欠陥）。
+- **ヒットストップ** = global time dilation 0.05 を実時間スタンプで 0.06s 後に復元
+  （`GXGearHitStopUntilReal`。dilation 中は game dt が縮むため実時間で測るのが要点）。
+- **反動回頭**は即時加算（14/4/8°）。Burst 反動 Δψ=12° のみ 0.15s かけて回す（BurstYawT）。
+- **AutoPilot（A-3 無人ベンチ）**: 32s ループ（直進→旋回→Dash→チャージ→Burst→逆旋回→ドリフト→直進）。
+  `xgear.AutoPilot 1` で人力入力を置換。[BENCH] 行は §10 の各計測に対応
+  （accel_time / turn radius / dash_v0→v1 / burst_peak→settle / bounce_in→out / grind）。
+  判定は `tools/xgear_bench_check.py`（8 チェック・出来すぎ値 0 件は不合格扱い）。
+
+### 12c. 未実装（今回スコープ外 — 次回以降）
+- ゲームパッド入力（§8 は KBM のみ実装。Enhanced Input 移行は P2 後半）
+- 坂・slope_accel との結合（F-1 地形は §10 ベンチに含めず。docs/15 L-8 の但し書き継続）
+- クラス選択 UI（HndClassIdx は cvar/エディタ指定のみ。ロースター写像は docs/20 §7-4 暫定裁定のまま）

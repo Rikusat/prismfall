@@ -45,4 +45,5 @@ private:
 	int32 HeavyHitInCombat = 0;
 	int32 HeavyMiss = 0;
 	int32 BoundaryDeaggro = 0;
+	int32 MobKills = 0;          // v7.0 [MOB]: PE 撃破数（RecordEvent MOB_KILL の F-1 側集計）
 };

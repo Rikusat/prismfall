@@ -52,3 +52,34 @@
 - P0-3: APEX は F-1 非配置（ボス=段階的 objective の正典を守りイベント枠温存）
 - P1-1: フィールド 420m / 管轄 70m×3 / 中心距離 120m（8 m/s 導出・docs/16 §1）
 - P1-2: ゾーン色相 = 琥珀金/シアン/マゼンタ/紫（レア5色体系から接続）
+
+## v7（設計実装 v7 = docs/18・19 / 2026-08-15）
+
+- **A（最優先・完了）**: `tools/xgear_ready.py`（pull→フラットコピー→Build→ヘッドレス02/07/09→起動 or 無人スモーク）
+  / `tools/xgear_log.py`（タグ・GameMode・NaN・[SMOKE]・F1 サマリブロック・[HND]/[MOB]/[BENCH] 抽出）
+  / A-3 = GameMode 基底の `xgear.SmokeSec`（実秒計時→最終サマリ→RequestExit）+ `xgear.AutoPilot`。
+- **B（完了）**: bHandlingV2（車両相対 WSAD/Ctrl/Shift・縦横分解グリップ・ドリフト+ブースト・ジャイロ偏向
+  ±15%・Dash/Spin Burst/Flip・壁反発/壁研ぎ・クラッシュ反動+ヒットストップ・TPS カメラ §8・5クラス×進化
+  倍率・XGear_Handling ベンチ + AutoPilot + `xgear_bench_check.py` 8 判定）。
+- **C（完了）**: bMobAI（AXGearMob: 共通 FSM・前方 120° 円錐 aggro・hate 減衰 3%/s + VULN ×1.5・社会 aggro・
+  テレグラフ 4 形状・部位倍率 + SENTRY 側面特例・リーシュ RETURN 無敵全快・7 個体値・HOUND パック側面
+  （未配置=裁定待ち）・SENTRY 不動 45°/s 追尾）+ 徘徊機体エージェント（COLLECT/HUNT/FLEE・性格 6 体）。
+- **D（完了）**: 07 v2 = PE→AXGearMob・巣 20〜50m 帯へ濃縮・初回体験導線（SPIDER3+クリスタル4 の点線）・
+  F1 サマリへ F1-7 [HND] / F1-8 [MOB] 追加。
+- **E（完了）**: docs/18 §12・docs/19 §10（実装差分）・docs/20 §5/§6 更新・HANDOFF 検収キュー v7 追記。
+
+### v7 暫定裁定（最終報告に一覧化）
+- A-0: ビルド時の残存 UE プロセスは CC 判断で kill 可（レベル/アセットは全て再生成可能）
+- V7-1: ロースター写像 = EVO→ASSAULT / R→RUSH（docs/20 §7-4 第一候補。§6-4 で追認待ち）
+- V7-2: Spinup 12/s・Dash 20・Energy 回復 8/s+1.0s は既存値優先（docs/18 §0.3 対象外 → [F]揺らぎ）
+- V7-3: TryBurst の bHandlingV2 ゲート撤廃（docs/19 §7 が徘徊機体の Burst を要求。VSlice への影響 =
+  ダミー/追尾機は TryBurst を呼ばないため無し）
+- V7-4: legacy 経路にも Burst 過回転の τ=0.25 減衰を追加（1.3 が 30s 残る欠陥の是正 — 式の変更ではない）
+- V7-5: RECOVER 窓 1.2s 固定（仕様帯 0.8〜2.0 の中庸。CFG 化は検収後）
+- V7-6: HOUND は F-1 非配置のまま実装のみ完了（再 conform 裁定待ちの不可侵を維持）
+
+### v7 [F] 記録
+- [F]揺らぎ: docs/18 §2.2 の Spinup 6/s・Dash 25・Energy idle8/cruise4 は docs/02 §9 と矛盾 → 既存値で実装
+  （§12a 表）。docs/18 の該当行は Ric 裁定まで未修正のまま。
+- [F]検証: docs/19 §5 の HOUND 個体値は manifest 寸法（4.0m 現物）と独立に「2.0m 級」の挙動数値 —
+  再 conform 後もこの表は変更不要（挙動と寸法の分離を確認済み）。

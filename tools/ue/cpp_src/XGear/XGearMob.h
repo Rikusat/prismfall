@@ -1,0 +1,66 @@
+// XGearMob — docs/19 モンスター AI（v7.0 / bMobAI 系。ShowcaseActor 拡張 = 検品/差し替え互換）
+//
+// 共通 FSM: IDLE→WANDER→ALERT(0.4s)→CHASE→ATTACK(WINDUP→ACTIVE→RECOVER)→…→RETURN→IDLE / DEAD
+// TERA トレース: テレグラフ(赤デカール=Debug形状)・近接/被弾/社会 aggro・リーシュ帰還(無敵+全快)。
+// 個体値は XGearTuning::MobSpecs（ModelKey で解決）。寸法/ポイントは manifest が正。
+// HOUND: パック側面回り込み（PackIndex 1/2 が ±90°）。SENTRY: 不動・回転追尾レーザー。
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "XGearShowcaseActor.h"
+#include "XGearTuning.h"   // FMobSpec/FMobAttack（docs/19 §5 個体表）
+#include "XGearMob.generated.h"
+
+class AXGearPawn;
+
+UENUM()
+enum class EMobState : uint8
+{
+	Idle, Wander, Alert, Chase, Windup, Active, Recover, Return, Dead,
+};
+
+UCLASS()
+class XGEAR5_API AXGearMob : public AXGearShowcaseActor
+{
+	GENERATED_BODY()
+
+public:
+	AXGearMob();
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	// HOUND パック（07 が同パックに同値を振る。0 = 正面役 / 1,2 = 側面回り込み）
+	UPROPERTY(EditAnywhere, Category = "XGear|Mob")
+	int32 PackIndex = 0;
+
+	UPROPERTY(VisibleAnywhere, Category = "XGear|Mob")
+	EMobState MobState = EMobState::Idle;
+
+	// 被ダメ（部位倍率つき。pawn の ResolveClashPair から呼ばれる）
+	void TakeMobDamage(float HpAmount, const FVector& AttackerLoc);
+	void AddHate(AXGearPawn* From, float Amount);
+
+private:
+	const XGearTuning::FMobSpec* Spec = nullptr;
+	FVector SpawnLoc = FVector::ZeroVector;
+	FVector WanderTarget = FVector::ZeroVector;
+	float StateT = 0.f;
+	float WanderWait = 0.f;
+	float LoseT = 0.f;
+	int32 AttackIdx = 0;
+	float AttackCDT[2] = {0.f, 0.f};
+	FVector AimDir = FVector::ForwardVector;   // ACTIVE 判定方向（SENTRY は WINDUP 中に追尾回転）
+	float MobHealth = 0.f;
+	TMap<TWeakObjectPtr<AXGearPawn>, float> Hate;
+
+	void SetMobState(EMobState S);
+	AXGearPawn* TopHate() const;
+	void MoveGround(const FVector& To, float MoveMps, float Dt);
+	float GroundZ(float X, float Y) const;
+	void DrawTelegraph(const XGearTuning::FMobAttack& A, float Alpha) const;
+	bool ShapeHit(const XGearTuning::FMobAttack& A, const FVector& TargetLoc) const;
+	void DoActiveHit(const XGearTuning::FMobAttack& A);
+	void SocialCall(AXGearPawn* Target);
+	void DieMob();
+};

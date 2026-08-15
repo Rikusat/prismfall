@@ -8,6 +8,11 @@
   （manifest 駆動・タグ = slot_id） ④境界マーカー ⑤Guardian 3体（管轄 CFG） ⑥ポイントエネミー
   （価値勾配・破壊可能） ⑦クリスタル ⑧不可視壁/PlayerStart/GameMode → カウント検証 → 保存。
 接地は高さ関数の決定論ミラー（tools/f1_terrain.py と同式）— トレース API 不使用 = 実行時リスクなし。
+
+v2（v7.0 / docs/19）: ⑥ の PE を XGearMob（FSM AI）でスポーン（cpp v7.0 必須）。
+  配置帯を巣中心 20〜50m に濃縮（docs/16 価値勾配 + v7 Task D）。
+  ハブ→ゾーン A の初回体験導線（SPIDER 3 + クリスタル 4 のパンくず）を追加。
+  MON_SHARD_HOUND は再 conform 裁定待ちのため配置しない（裁定後にここへ pack 配置を足す）。
 """
 
 import json
@@ -26,6 +31,7 @@ AI_ROOT = "/Game/XGear/AI"
 GM_CLASS = "/Script/XGear5.XGearF1GameMode"
 WARDEN_CLASS = "/Script/XGear5.XGearWarden"
 SHOWCASE_CLASS = "/Script/XGear5.XGearShowcaseActor"
+MOB_CLASS = "/Script/XGear5.XGearMob"          # v2: PE は FSM AI（docs/19）
 PICKUP_CLASS = "/Script/XGear5.XGearPickup"
 M2CM = 100.0
 
@@ -113,7 +119,7 @@ eal = unreal.EditorAssetLibrary
 at = unreal.AssetToolsHelpers.get_asset_tools()
 mel = unreal.MaterialEditingLibrary
 
-unreal.log_warning("=== 07_build_field v1 START ===")
+unreal.log_warning("=== 07_build_field v2 START ===")
 
 if eal.does_asset_exist(LEVEL):
     les.load_level(LEVEL)
@@ -370,15 +376,16 @@ try:
         n_guard += 1
     report["guardians"] = n_guard
 
-    # ---- ポイントエネミー（価値勾配・破壊可能） ------------------------------------
-    showcase_cls = unreal.load_class(None, SHOWCASE_CLASS)
-    assert showcase_cls, f"{SHOWCASE_CLASS} がロードできない"
+    # ---- ポイントエネミー（価値勾配・破壊可能 / v2 = XGearMob AI） -------------------
+    showcase_cls = unreal.load_class(None, MOB_CLASS)
+    assert showcase_cls, f"{MOB_CLASS} がロードできない — cpp_src v7.0 をビルドしてから実行"
     import hashlib
 
     def h01(s):
         return int.from_bytes(hashlib.md5(s.encode()).digest()[:4], "little") / 0xFFFFFFFF
 
-    RING_R = {"nest": (6.0, 16.0), "inner": (20.0, 38.0), "outer": (44.0, 66.0)}
+    # v2: 20〜50m 帯へ濃縮（inner+outer が帯内。nest は巣直近の高価値）— docs/16 §3.2 + v7 Task D
+    RING_R = {"nest": (6.0, 16.0), "inner": (20.0, 34.0), "outer": (36.0, 50.0)}
     n_pe = 0
     for z, a_deg, _k in JR:
         cx, cy = CENTERS[z]
@@ -424,6 +431,27 @@ try:
             n_pe += 1
     report["point_enemies"] = n_pe
 
+    # ---- 初回体験導線（v2 / docs/16 §4: スポーンから A 管轄へ視認可能な価値の点線） -----
+    n_bc = 0
+    bc_dir = math.radians(90.0)                    # ゾーン A の方位（+Y）
+    for j, r in enumerate((25.0, 40.0, 55.0)):     # A 境界 = ハブから 50m → 手前〜跨ぎ
+        x, y = r * math.cos(bc_dir) + 6.0 * (j % 2 - 0.5) * 2, r * math.sin(bc_dir)
+        mesh = find_mesh("MON_CRYSTAL_SPIDER")
+        if not mesh:
+            break
+        hp, drop, rpmn = PE_TIER["MON_CRYSTAL_SPIDER"]
+        gz = ground_m(x, y) * M2CM
+        e = eas.spawn_actor_from_class(showcase_cls, unreal.Vector(x * M2CM, y * M2CM, gz + 100),
+                                       unreal.Rotator(0, 270, 0))
+        e.set_actor_label(f"F1_PE_BC_SPIDER_{j}")
+        e.set_editor_property("model_key", "MON_CRYSTAL_SPIDER")
+        e.get_editor_property("mesh").set_static_mesh(mesh)
+        set_prop(e, ["destructible", "b_destructible"], True, "BC_SPIDER")
+        set_prop(e, ["health_max"], hp, "BC_SPIDER")
+        set_prop(e, ["drop_crystals"], drop, "BC_SPIDER")
+        n_bc += 1
+    report["breadcrumb_pe"] = n_bc
+
     # ---- クリスタル（価値勾配） -----------------------------------------------------
     pickup_cls = unreal.load_class(None, PICKUP_CLASS)
     assert pickup_cls, f"{PICKUP_CLASS} がロードできない"
@@ -452,6 +480,14 @@ try:
                                        unreal.Rotator(0, 0, 0))
         c.set_actor_label(f"F1_CRY_N_{i}")
         n_cry += 1
+    # 初回体験導線のクリスタル（v2: PE パンくずの間を埋める点線 — スポーン正面 +Y）
+    for j, r in enumerate((15.0, 30.0, 45.0, 58.0)):
+        x, y = 3.0 * (j % 2 - 0.5) * 2, r
+        gz = ground_m(x, y) * M2CM
+        c = eas.spawn_actor_from_class(pickup_cls, unreal.Vector(x * M2CM, y * M2CM, gz + 90),
+                                       unreal.Rotator(0, 0, 0))
+        c.set_actor_label(f"F1_CRY_BC_{j}")
+        n_cry += 1
     report["crystals"] = n_cry
 
     # ---- 不可視壁 -------------------------------------------------------------------
@@ -475,8 +511,8 @@ try:
         ok_all = ok_all and ok
         unreal.log(f"slot {cat}: {got}/{w_n} {'OK' if ok else '🔴 NG'}")
     unreal.log(f"guardians: {report['guardians']}/3 {'OK' if report['guardians'] == 3 else '🔴 NG'}")
-    unreal.log(f"point_enemies: {report['point_enemies']} / crystals: {report['crystals']} / "
-               f"boundary_posts: {report['boundary_posts']}")
+    unreal.log(f"point_enemies: {report['point_enemies']}（+導線 {report.get('breadcrumb_pe', 0)}） / "
+               f"crystals: {report['crystals']} / boundary_posts: {report['boundary_posts']}")
     if not ok_all or report["guardians"] != 3:
         unreal.log_error("🔴 カウント不一致あり — 上の NG 行を CC へ")
 
@@ -486,7 +522,7 @@ except Exception:  # noqa: BLE001
 finally:
     les.save_current_level()
     if build_error:
-        unreal.log_error("=== 07_build_field v1 END（🔴 例外あり — トレースバックを CC へ） ===")
+        unreal.log_error("=== 07_build_field v2 END（🔴 例外あり — トレースバックを CC へ） ===")
     else:
-        unreal.log_warning("=== 07_build_field v1 END（正常終了・保存済み） ===")
-        unreal.log("次: PIE → タグ v6.0 / XGearF1GameMode ACTIVE / [WARDEN] ACTIVE ×3 を確認 → 探索")
+        unreal.log_warning("=== 07_build_field v2 END（正常終了・保存済み） ===")
+        unreal.log("次: PIE → タグ v7.0 / XGearF1GameMode ACTIVE / [WARDEN] ACTIVE ×3 を確認 → 探索")
