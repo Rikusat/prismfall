@@ -41,6 +41,12 @@ public:
 	void TakeMobDamage(float HpAmount, const FVector& AttackerLoc);
 	void AddHate(AXGearPawn* From, float Amount);
 
+	// v8 HUD（docs/21 G-6 ネームプレートの HP バー用）
+	float MobHpFrac() const
+	{
+		return (Spec && Spec->Hp > 0.f) ? FMath::Clamp(MobHealth / Spec->Hp, 0.f, 1.f) : 1.f;
+	}
+
 private:
 	const XGearTuning::FMobSpec* Spec = nullptr;
 	FVector SpawnLoc = FVector::ZeroVector;

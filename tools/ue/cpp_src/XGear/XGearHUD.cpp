@@ -1,0 +1,169 @@
+#include "XGearHUD.h"
+
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "XGearGameMode.h"
+#include "XGearMob.h"
+#include "XGearPawn.h"
+#include "XGearTuning.h"
+#include "XGearVSGameMode.h"
+#include "XGearWarden.h"
+
+using namespace XGearTuning;
+
+void AXGearHUD::DrawBar(float X, float Y, float W, float H, float Frac,
+                        const FColor& Fill, const FColor& Back)
+{
+	DrawRect(FLinearColor(Back), X, Y, W, H);
+	DrawRect(FLinearColor(Fill), X + 1, Y + 1, (W - 2) * FMath::Clamp(Frac, 0.f, 1.f), H - 2);
+}
+
+void AXGearHUD::DrawPlate(const FVector& WorldPos, const FString& Name, const FColor& Color,
+                          float HpFrac)
+{
+	const FVector S = Project(WorldPos);
+	if (S.Z <= 0.f)   // 背面
+	{
+		return;
+	}
+	UFont* Font = GEngine->GetSmallFont();
+	float TW = 0.f, TH = 0.f;
+	GetTextSize(Name, TW, TH, Font);
+	const float X = S.X - TW * 0.5f;
+	const float Y = S.Y - TH;
+	// ピル背景（動画のネームプレート = 暗色角丸。角丸は省略 = 矩形で近似）
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), X - 6, Y - 3, TW + 12, TH + 5);
+	DrawText(Name, FLinearColor(Color), X, Y, Font);
+	if (HpFrac >= 0.f)
+	{
+		DrawBar(X - 6, Y + TH + 3, TW + 12, 4.f, HpFrac, Color, FColor(20, 20, 20, 180));
+	}
+}
+
+void AXGearHUD::DrawMinimalPlayerHud()
+{
+	AXGearPawn* P = Cast<AXGearPawn>(GetOwningPawn());
+	if (!P || !Canvas)
+	{
+		return;
+	}
+	UFont* Font = GEngine->GetSmallFont();
+	const float H = Canvas->SizeY;
+
+	// 左下: HP / Energy / RPMn の極小バー3本（数字なし = docs/21 §3h）
+	const float BX = 24.f, BW = 170.f, BH = 7.f;
+	float BY = H - 70.f;
+	DrawBar(BX, BY, BW, BH, P->HPn(),
+	        P->HPn() < 0.35f ? FColor(255, 60, 40) : FColor(90, 230, 120), FColor(15, 15, 20, 200));
+	BY += BH + 4;
+	DrawBar(BX, BY, BW, BH, P->Energy / EnergyMax, FColor(80, 210, 255), FColor(15, 15, 20, 200));
+	BY += BH + 4;
+	const float Rpm = FMath::Clamp(P->RPMn, 0.f, HND_BurstCap) / HND_BurstCap;
+	DrawBar(BX, BY, BW, BH, Rpm,
+	        P->RPMn > 1.0f ? FColor(255, 210, 80) : FColor(120, 140, 255), FColor(15, 15, 20, 200));
+	if (P->bHndCharging)
+	{
+		DrawText(TEXT(">> BOOST"), FLinearColor(FColor(80, 210, 255)), BX + BW + 10, BY - 4, Font);
+	}
+
+	// 上中央: SESSION 残（小さく）
+	if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
+	{
+		const float Rem = GM->SessionRemaining();
+		const FString T = Rem < 0.f ? FString(TEXT("∞"))
+		                            : FString::Printf(TEXT("%d:%02d"), int32(Rem) / 60, int32(Rem) % 60);
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(T, TW, TH, Font);
+		DrawText(T, FLinearColor(FColor(220, 220, 235)), (Canvas->SizeX - TW) * 0.5f, 14.f, Font);
+	}
+
+	// 中央下: R-3 の警告（VULNERABLE / WARDEN 接近 / 免疫）— 極小 HUD でも死守
+	FString Warn;
+	FColor WC = FColor::Red;
+	if (P->IsImmune())
+	{
+		Warn = TEXT("IMMUNITY");
+		WC = FColor(120, 170, 255);
+	}
+	else if (P->IsVulnerable())
+	{
+		Warn = P->IsChasedByAnyWarden() ? TEXT("!!! WARDEN が来る — 回転を上げろ (Shift) !!!")
+		                                : TEXT("!! VULNERABLE — 回転を上げろ (Shift) !!");
+		const float Pulse = 0.6f + 0.4f * FMath::Sin(GetWorld()->GetTimeSeconds() * 8.f);
+		WC = FColor(255, uint8(60 * Pulse), 40);
+	}
+	if (!Warn.IsEmpty())
+	{
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Warn, TW, TH, Font);
+		DrawText(Warn, FLinearColor(WC), (Canvas->SizeX - TW) * 0.5f, H - 120.f, Font);
+	}
+
+	// 右下: build tag（検収の生命線 — 極小 HUD でも常時 / D-3 の教訓）
+	const FString Tag = FString(BuildTag);
+	float TW = 0.f, TH = 0.f;
+	GetTextSize(Tag, TW, TH, Font);
+	DrawText(Tag, FLinearColor(FColor(120, 120, 130)), Canvas->SizeX - TW - 10.f, H - 22.f, Font);
+}
+
+void AXGearHUD::DrawHUD()
+{
+	Super::DrawHUD();
+	if (!AXGearGameMode::VisualV8Enabled(GetWorld()))
+	{
+		return;   // VSlice/V0: 何も描かない（既存の AddOnScreenDebugMessage HUD が従来どおり）
+	}
+	// F1 = デバッグ HUD トグル（G-8。コンソール xgear.DebugHud でも切替可）
+	if (PlayerOwner && PlayerOwner->WasInputKeyJustPressed(EKeys::F1))
+	{
+		AXGearGameMode::ToggleDebugHud();
+		UE_LOG(LogTemp, Log, TEXT("[HUD] debug HUD %s（F1）"),
+		       AXGearGameMode::DebugHudEnabled() ? TEXT("ON") : TEXT("OFF"));
+	}
+	if (AXGearGameMode::DebugHudEnabled())
+	{
+		return;   // デバッグ HUD 中は従来表示（Pawn::DrawDebug）に全面を譲る
+	}
+
+	APawn* Own = GetOwningPawn();
+	const FVector Eye = Own ? Own->GetActorLocation() : FVector::ZeroVector;
+
+	// --- ネームプレート（docs/21 G-6: 種別色分け） ---
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		if (It->MobState == EMobState::Dead
+			|| FVector::Dist2D(It->GetActorLocation(), Eye) / M2CM > VIS_NameplateRangeM)
+		{
+			continue;
+		}
+		FString Name = It->ModelKey;
+		Name.RemoveFromStart(TEXT("MON_"));
+		DrawPlate(It->GetActorLocation() + FVector(0, 0, 320.f), Name,
+		          FColor(255, 160, 60), It->MobHpFrac());   // PE = 橙
+	}
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearPawn* A = *It;
+		if (A == Own || A->IsDying()
+			|| FVector::Dist2D(A->GetActorLocation(), Eye) / M2CM > VIS_NameplateRangeM)
+		{
+			continue;
+		}
+		DrawPlate(A->GetActorLocation() + FVector(0, 0, 180.f), TEXT("ENEMY X-GEAR"),
+		          FColor(255, 70, 60), A->HPn());            // 敵機 = 赤（動画準拠の表記）
+	}
+	for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+	{
+		if (FVector::Dist2D(It->GetActorLocation(), Eye) / M2CM > VIS_NameplateRangeM * 1.6f)
+		{
+			continue;
+		}
+		DrawPlate(It->GetActorLocation() + FVector(0, 0, 1350.f), TEXT("GUARDIAN"),
+		          FColor(190, 110, 255), -1.f);              // Guardian = 紫・HP バー無し（不滅の圧）
+	}
+
+	DrawMinimalPlayerHud();
+}

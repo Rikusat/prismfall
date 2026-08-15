@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "XGearF1GameMode.h"
+#include "XGearGameMode.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
 #include "XGearVSGameMode.h"
@@ -255,12 +256,16 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		if (StateTimer >= WardenWindupSec)
 		{
 			Mesh->SetRelativeLocation(FVector(0.f, 0.f, -600.f));   // 叩きつけ（即座に落とす）
-			// 衝撃球は二重リング + 長め表示（旧 0.5s は「絵が出ない」疑い → ExecSlamRingSec）
-			DrawDebugSphere(GetWorld(), GetActorLocation() + FVector(0, 0, 50.f),
-			                WardenAttackRangeM * M2CM, 24, FColor::Red, false, ExecSlamRingSec, 0, 10.f);
-			DrawDebugSphere(GetWorld(), GetActorLocation() + FVector(0, 0, 50.f),
-			                WardenAttackRangeM * M2CM * 0.55f, 20, FColor::Orange, false,
-			                ExecSlamRingSec, 0, 8.f);
+			// 衝撃球（デバッグ球）は v8 極小モードでは出さない — 役割は結晶片バースト（G-4）が引き継ぐ。
+			// windup の赤リング（回避の要 = R-3）は ATTACK 中に常時描画のまま不変
+			if (!AXGearGameMode::VisualV8Enabled(GetWorld()) || AXGearGameMode::DebugHudEnabled())
+			{
+				DrawDebugSphere(GetWorld(), GetActorLocation() + FVector(0, 0, 50.f),
+				                WardenAttackRangeM * M2CM, 24, FColor::Red, false, ExecSlamRingSec, 0, 10.f);
+				DrawDebugSphere(GetWorld(), GetActorLocation() + FVector(0, 0, 50.f),
+				                WardenAttackRangeM * M2CM * 0.55f, 20, FColor::Orange, false,
+				                ExecSlamRingSec, 0, 8.f);
+			}
 			UE_LOG(LogTemp, Warning, TEXT("[B3] 要素②発火: 叩きつけ + 衝撃球（半径 %.0fm / 表示 %.1fs）"),
 			       WardenAttackRangeM, ExecSlamRingSec);
 			AXGearPawn* T = Target.Get();

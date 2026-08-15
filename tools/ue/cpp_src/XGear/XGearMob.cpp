@@ -11,6 +11,7 @@
 #include "XGearPawn.h"
 #include "XGearPickup.h"
 #include "XGearTuning.h"
+#include "XGearVfx.h"
 
 using namespace XGearTuning;
 
@@ -202,6 +203,17 @@ void AXGearMob::TakeMobDamage(float HpAmount, const FVector& AttackerLoc)
 void AXGearMob::DieMob()
 {
 	SetMobState(EMobState::Dead);
+	// v8 G-4/G-5: PE 撃破も結晶片の雲 + キルカメラ（動画の「敵の死を見る」を F-1 の主戦闘へ写像）
+	const float SizeK = FMath::Clamp(Capsule ? Capsule->GetScaledCapsuleRadius() / 100.f : 1.f, 0.6f, 3.f);
+	AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(),
+	                             FLinearColor(1.8f, 0.7f, 0.15f), SizeK);   // PE = 橙（ネームプレートと同色）
+	if (APlayerController* PC0 = GetWorld()->GetFirstPlayerController())
+	{
+		if (AXGearPawn* Viewer = Cast<AXGearPawn>(PC0->GetPawn()))
+		{
+			Viewer->StartKillCam(GetActorLocation());
+		}
+	}
 	for (int32 i = 0; i < DropCrystals; ++i)
 	{
 		const float Ang = 2.f * PI * i / FMath::Max(1, DropCrystals);

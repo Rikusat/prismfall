@@ -130,6 +130,8 @@ def main():
     ap.add_argument("--skip-pull", action="store_true")
     ap.add_argument("--skip-build", action="store_true")
     ap.add_argument("--skip-content", action="store_true")
+    ap.add_argument("--content", default="",
+                    help="実行するコンテンツスクリプトの部分一致フィルタ（例 '07' / '07,09'。空 = 全部）")
     ap.add_argument("--no-launch", action="store_true")
     ap.add_argument("--kill", action="store_true", help="残存 UE プロセスを強制終了（CC 自走用）")
     ap.add_argument("--smoke", action="store_true", help="無人スモーク（-nullrhi -unattended・自動終了）")
@@ -139,6 +141,8 @@ def main():
     ap.add_argument("--shots", default=LOOKDEV_SHOTS, help="スクショ秒（セミコロン区切り）")
     ap.add_argument("--force-attack", type=float, default=LOOKDEV_FORCE_ATTACK,
                     help="Guardian 執行演出の強制発火秒（0=無効）")
+    ap.add_argument("--hold-at", default="",
+                    help="配置検品ホールド '実秒;x_m;y_m;yaw_deg;hold秒'（xgear.HoldAt へ）")
     ap.add_argument("--windowed", action="store_true", help="lookdev を可視ウィンドウで（既定 offscreen）")
     ap.add_argument("--map", default=DEFAULT_MAP)
     a = ap.parse_args()
@@ -205,7 +209,10 @@ def main():
     else:
         import shutil as _sh
         os.makedirs(STAGE_DIR, exist_ok=True)
-        for i, s in enumerate(CONTENT_SCRIPTS):
+        wanted = [w.strip() for w in a.content.split(",") if w.strip()]
+        scripts = [s for s in CONTENT_SCRIPTS
+                   if not wanted or any(w in s for w in wanted)]
+        for i, s in enumerate(scripts):
             sub_no = f"5{'abc'[i]}/6"
             staged = os.path.join(STAGE_DIR, s)
             _sh.copy2(os.path.join(REPO, "tools", "ue", s), staged)
@@ -220,7 +227,7 @@ def main():
             if rc != 0 or bad or not done:
                 fail_with_log(sub_no, f"content {s}", out)
             print(f"[READY {sub_no}] OK  {s} ({dur:.0f}s)", flush=True)
-        step(5, f"content {'+'.join(CONTENT_SCRIPTS)}", True,
+        step(5, f"content {'+'.join(scripts) if scripts else '(フィルタ該当なし)'}", True,
              "/ " + " ".join(f"{t}={d:.0f}s" for t, d in _DURATIONS if t.endswith(".py")))
 
     # [6] 起動
@@ -237,6 +244,8 @@ def main():
                      f"xgear.ShotSec {a.shots}")
         if a.force_attack > 0:
             exec_cmds += f", xgear.ForceAttackSec {a.force_attack}"
+        if a.hold_at:
+            exec_cmds += f", xgear.HoldAt {a.hold_at}"
         vis = ["-windowed", "-ResX=1280", "-ResY=720"] if a.windowed else ["-RenderOffscreen"]
         print(f"[READY 6/6] 開始 lookdev（実 RHI / shots={a.shots} / forceAttack={a.force_attack}s"
               f" / smoke {LOOKDEV_SMOKE_SEC}s / 上限 {LOOKDEV_SMOKE_SEC + 480}s）", flush=True)

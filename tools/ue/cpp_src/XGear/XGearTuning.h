@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v7.1 (2026-08-16 明度/Shiftブースト/一撃死/終了処理)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v8.0 (2026-08-16 動画準拠: 鏡面/軌跡/破砕/killcam/HUD)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -256,11 +256,11 @@ namespace XGearTuning
 	constexpr float HND_YawChip = 8.f;
 	constexpr float HND_SpeedLossWin = 0.05f;
 	constexpr float HND_SpeedLossLose = 0.15f;
-	// カメラ（docs/18 §8）
-	constexpr float CAM_ArmLenM = 6.5f;
+	// カメラ（docs/18 §8。v8: 動画準拠に微調整 = docs/21 §3a G-10 — 機体を画面下 1/3・地平線を見せる）
+	constexpr float CAM_ArmLenM = 7.0f;   // v8: 6.5 → 7.0
 	constexpr float CAM_ArmEvo = 0.25f;
-	constexpr float CAM_HeightM = 2.4f;
-	constexpr float CAM_Pitch = -14.f;
+	constexpr float CAM_HeightM = 2.1f;   // v8: 2.4 → 2.1（低め後方）
+	constexpr float CAM_Pitch = -11.f;    // v8: −14 → −11（浅く = 世界が映る）
 	constexpr float CAM_LagPos = 0.12f;
 	constexpr float CAM_LagRot = 0.20f;
 	constexpr float CAM_FovMin = 85.f;
@@ -357,6 +357,34 @@ namespace XGearTuning
 		{0.5f, 0.6f, 0.5f}, {0.5f, 0.5f, 0.5f},
 		{0.2f, 0.8f, 0.8f}, {0.15f, 0.9f, 0.9f},
 	};
+
+	// ================= docs/21 v8 VISUAL 節（動画準拠ルック / xgear.VisualV8 で隔離） ========
+	// 完成形リファレンス動画（assets/reference/target/）の解析 = docs/21。全て CFG・VSlice/V0 不変。
+	// 機体アンダーグロー（§2c-5: 「暗いのに読める」= 床反射 + 下面光の二重化）
+	constexpr float VIS_UnderGlowIntensity = 4000.f;  // lm（PointLight・影なし）
+	constexpr float VIS_UnderGlowRadiusM   = 7.f;
+	// 速度光軌跡（G-7: 自機青 / 敵赤・エミッシブ実メッシュ = 鏡面床に映る）
+	constexpr float VIS_TrailSegSec        = 0.06f;   // セグメント発生間隔
+	constexpr int32 VIS_TrailMax           = 36;      // リングバッファ長（≈2.2s ぶん）
+	constexpr float VIS_TrailWidthM        = 0.16f;
+	constexpr float VIS_TrailLifeSec       = 1.4f;    // フェード寿命
+	constexpr float VIS_TrailZOffsetM      = 0.06f;   // 床上オフセット（Z ファイト回避）
+	constexpr float VIS_TrailMinSpeedMps   = 2.0f;    // これ未満では軌跡を出さない
+	constexpr float VIS_TrailGlowK         = 8.f;     // エミッシブ強度係数
+	// 執行 = 結晶片の雲（G-4 / docs/21 §3e の3段: コア閃 → 破片放射 → 滞留）
+	constexpr int32 VIS_ShardCount         = 42;
+	constexpr float VIS_ShardLifeSec       = 2.0f;
+	constexpr float VIS_ShardSpeedMps      = 9.f;     // 初速（急減速して滞留）
+	constexpr float VIS_ShardDrag          = 2.2f;    // /s
+	constexpr float VIS_ShardGravityMps2   = 3.5f;    // 弱重力（結晶片はゆっくり沈む）
+	constexpr float VIS_ShardGlowK         = 20.f;
+	constexpr float VIS_ShardFlashLm       = 40000.f; // コア閃の点光源（急減衰）
+	// キルカメラ（G-5: 執行/撃破の瞬間へ視線を寄せる。移動は奪わない = 動画 9〜11.5s の文法）
+	constexpr float VIS_KillCamSec         = 2.0f;    // 動画帯 1.5〜2.5 の中庸（CFG）
+	constexpr float VIS_KillCamRangeM      = 80.f;
+	constexpr float VIS_KillCamTurnDeg     = 200.f;   // 視線旋回速度（FixedTurn = NaN 罠 §4-17 回避）
+	// ネームプレート（G-6）/ 極小 HUD（G-8）
+	constexpr float VIS_NameplateRangeM    = 70.f;
 
 	// ---- スパイク専用（docs 未定義・実装都合。本実装のみで使用） -----------------
 	constexpr float KbSpeedScaleMps   = 4.0f;   // ノックバック速度 = KKb × ClashPower_win × これ

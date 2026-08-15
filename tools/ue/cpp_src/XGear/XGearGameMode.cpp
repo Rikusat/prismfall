@@ -7,6 +7,7 @@
 #include "HAL/PlatformTime.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"                // FScreenshotRequest（不具合14 自動スクリーンショット）
+#include "XGearHUD.h"
 #include "XGearPawn.h"
 
 // A-3 無人スモーク: >0 で N 実秒後に自動終了（-game -nullrhi -unattended 用）
@@ -23,9 +24,48 @@ static FAutoConsoleVariableRef CVarXGearShotSec(
 	TEXT("xgear.ShotSec"), GXGearShotSec,
 	TEXT("semicolon-separated real seconds to auto-screenshot (lookdev self-verify; needs real RHI)"));
 
+// v8（docs/21）: 動画準拠ビジュアルのマスターゲート + デバッグ HUD トグル
+static int32 GXGearVisualV8 = -1;
+static FAutoConsoleVariableRef CVarXGearVisualV8(
+	TEXT("xgear.VisualV8"), GXGearVisualV8,
+	TEXT("target-video look: -1=auto(F1/Handling only), 0=off, 1=on (docs/21)"));
+static int32 GXGearDebugHud = 0;
+static FAutoConsoleVariableRef CVarXGearDebugHud(
+	TEXT("xgear.DebugHud"), GXGearDebugHud,
+	TEXT("1 = legacy debug HUD while VisualV8 (also F1 key toggle)"));
+
+bool AXGearGameMode::VisualV8Enabled(const UWorld* World)
+{
+	if (GXGearVisualV8 == 0)
+	{
+		return false;
+	}
+	if (GXGearVisualV8 == 1)
+	{
+		return true;
+	}
+	if (!World)
+	{
+		return false;
+	}
+	const FString Map = World->GetMapName();
+	return Map.Contains(TEXT("XGear_F1")) || Map.Contains(TEXT("XGear_Handling"));
+}
+
+bool AXGearGameMode::DebugHudEnabled()
+{
+	return GXGearDebugHud != 0;
+}
+
+void AXGearGameMode::ToggleDebugHud()
+{
+	GXGearDebugHud = GXGearDebugHud ? 0 : 1;
+}
+
 AXGearGameMode::AXGearGameMode()
 {
 	DefaultPawnClass = AXGearPawn::StaticClass();
+	HUDClass = AXGearHUD::StaticClass();   // v8 G-6/G-8（VisualV8 off のマップでは何も描かない = 不変）
 	// §4-17 の教訓: GameModeBase は既定で Tick しない。スモーク計時のため基底で有効化する
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = true;

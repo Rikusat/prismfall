@@ -20,6 +20,13 @@ static FAutoConsoleVariableRef CVarXGearForceAttackSec(
 	TEXT("xgear.ForceAttackSec"), GXGearForceAttackSec,
 	TEXT(">0 = at session t, hold player near a territorial guardian and force its attack (lookdev rig)"));
 
+// lookdev 汎用ホールド: "実秒;x_m;y_m;yaw_deg;hold秒" — 指定地点へテレポートして向きを固定
+//（RING_ARCH 等の配置検品を無人スクショで行うための治具。実プレイでは使わない）
+static FString GXGearHoldAt;
+static FAutoConsoleVariableRef CVarXGearHoldAt(
+	TEXT("xgear.HoldAt"), GXGearHoldAt,
+	TEXT("lookdev rig: 'realSec;x_m;y_m;yawDeg;holdSec' teleport+face for placement screenshots"));
+
 extern int32 GXGearNaNResetCount;
 extern int32 GXGearHndBurstCount;
 extern int32 GXGearHndDashCount;
@@ -102,6 +109,29 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	if (bSessionEnded)
 	{
 		return;   // 終了画面中はゾーン集計を止める（表示中のサマリと数字がズレないように）
+	}
+
+	// ---- lookdev 汎用ホールド（配置検品用スクショ治具） ----
+	if (!GXGearHoldAt.IsEmpty() && !bHoldAtDone)
+	{
+		if (HoldAtStartReal < 0.0)
+		{
+			HoldAtStartReal = FPlatformTime::Seconds();
+		}
+		TArray<FString> Pt;
+		GXGearHoldAt.Replace(TEXT("\""), TEXT("")).ParseIntoArray(Pt, TEXT(";"), true);
+		if (Pt.Num() >= 4 && FPlatformTime::Seconds() - HoldAtStartReal >= FCString::Atof(*Pt[0]))
+		{
+			bHoldAtDone = true;
+			APlayerController* HPC = GetWorld()->GetFirstPlayerController();
+			if (AXGearPawn* HP = HPC ? Cast<AXGearPawn>(HPC->GetPawn()) : nullptr)
+			{
+				const float Hold = Pt.Num() >= 5 ? FCString::Atof(*Pt[4]) : 8.f;
+				HP->SetActorRotation(FRotator(0.f, FCString::Atof(*Pt[3]), 0.f));
+				HP->DebugHoldAt(FVector(FCString::Atof(*Pt[1]) * M2CM,
+				                        FCString::Atof(*Pt[2]) * M2CM, 300.f), Hold);
+			}
+		}
 	}
 
 	// ---- 不具合14 検証治具: 指定秒で Guardian の一連の攻撃演出を強制発火（1回だけ） ----

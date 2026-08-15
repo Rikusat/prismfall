@@ -5,6 +5,7 @@
 #include "Components/TextRenderComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/GameModeBase.h"
+#include "XGearGameMode.h"
 #include "XGearPickup.h"
 #include "XGearTuning.h"
 #include "XGearV0GameMode.h"
@@ -57,6 +58,13 @@ void AXGearShowcaseActor::BeginPlay()
 	SpeedMps = V0PatrolSpeedMps(ModelKey);   // 速度は機体クラス別 CFG（XGearTuning / 直値禁止）
 	Label->SetText(FText::FromString(ModelKey));
 	LabelBack->SetText(FText::FromString(ModelKey));
+	// v8（docs/21 G-6/G-8）: 動画準拠モードでは頭上の検品ラベルを消す（役割は HUD ネームプレートへ。
+	// V-0 検品マップは VisualV8 off なので従来どおり表示）
+	if (AXGearGameMode::VisualV8Enabled(GetWorld()))
+	{
+		Label->SetHiddenInGame(true);
+		LabelBack->SetHiddenInGame(true);
+	}
 	BaseZ = GetActorLocation().Z;
 	ElapsedSec = 0.f;
 	Health = HealthMax;

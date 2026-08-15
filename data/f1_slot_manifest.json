@@ -1,6 +1,6 @@
 {
  "_meta": {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "field": "F1",
   "generated_by": "tools/f1_slots.py（決定論・md5）",
   "design": "docs/16 §4",
@@ -15,9 +15,12 @@
    "RING_PLATFORM": 3,
    "MEGA_SPIRE": 3,
    "NEST_PILLAR": 3,
+   "RING_ARCH": 6,
+   "TIER_PLATFORM": 6,
+   "CRYSTAL_SPIRE_TALL": 8,
    "DEBRIS_PILE": 24
   },
-  "total": 141,
+  "total": 161,
   "zone_hues": {
    "A": "amber",
    "B": "cyan",
@@ -2014,6 +2017,346 @@
    "scale": 36.88,
    "zone": "C",
    "notes": "巣の垂直モノリス（巣の存在感）"
+  },
+  {
+   "slot_id": "F1_RING_ARCH_000",
+   "category": "RING_ARCH",
+   "position": [
+    0.0,
+    32.0,
+    0.0
+   ],
+   "rotation_yaw": 90.0,
+   "scale_band": [
+    26.0,
+    42.0
+   ],
+   "scale": 36.88,
+   "zone": "NEUTRAL",
+   "notes": "回廊門 A 方位 1/2"
+  },
+  {
+   "slot_id": "F1_RING_ARCH_001",
+   "category": "RING_ARCH",
+   "position": [
+    0.0,
+    48.0,
+    0.0
+   ],
+   "rotation_yaw": 90.0,
+   "scale_band": [
+    26.0,
+    42.0
+   ],
+   "scale": 41.5,
+   "zone": "NEUTRAL",
+   "notes": "回廊門 A 方位 2/2"
+  },
+  {
+   "slot_id": "F1_RING_ARCH_002",
+   "category": "RING_ARCH",
+   "position": [
+    -27.7,
+    -16.0,
+    0.0
+   ],
+   "rotation_yaw": 210.0,
+   "scale_band": [
+    26.0,
+    42.0
+   ],
+   "scale": 32.56,
+   "zone": "NEUTRAL",
+   "notes": "回廊門 B 方位 1/2"
+  },
+  {
+   "slot_id": "F1_RING_ARCH_003",
+   "category": "RING_ARCH",
+   "position": [
+    -41.6,
+    -24.0,
+    0.0
+   ],
+   "rotation_yaw": 210.0,
+   "scale_band": [
+    26.0,
+    42.0
+   ],
+   "scale": 35.36,
+   "zone": "NEUTRAL",
+   "notes": "回廊門 B 方位 2/2"
+  },
+  {
+   "slot_id": "F1_RING_ARCH_004",
+   "category": "RING_ARCH",
+   "position": [
+    27.7,
+    -16.0,
+    0.0
+   ],
+   "rotation_yaw": 330.0,
+   "scale_band": [
+    26.0,
+    42.0
+   ],
+   "scale": 33.19,
+   "zone": "NEUTRAL",
+   "notes": "回廊門 C 方位 1/2"
+  },
+  {
+   "slot_id": "F1_RING_ARCH_005",
+   "category": "RING_ARCH",
+   "position": [
+    41.6,
+    -24.0,
+    0.0
+   ],
+   "rotation_yaw": 330.0,
+   "scale_band": [
+    26.0,
+    42.0
+   ],
+   "scale": 31.46,
+   "zone": "NEUTRAL",
+   "notes": "回廊門 C 方位 2/2"
+  },
+  {
+   "slot_id": "F1_TIER_PLATFORM_000",
+   "category": "TIER_PLATFORM",
+   "position": [
+    -86.2,
+    110.3,
+    0.0
+   ],
+   "rotation_yaw": 279.7,
+   "scale_band": [
+    16.0,
+    26.0
+   ],
+   "scale": 17.85,
+   "zone": "NEUTRAL",
+   "notes": "多層高架/段状タワー（回廊の並走構造）"
+  },
+  {
+   "slot_id": "F1_TIER_PLATFORM_001",
+   "category": "TIER_PLATFORM",
+   "position": [
+    -138.6,
+    19.5,
+    0.0
+   ],
+   "rotation_yaw": 51.7,
+   "scale_band": [
+    16.0,
+    26.0
+   ],
+   "scale": 17.26,
+   "zone": "NEUTRAL",
+   "notes": "多層高架/段状タワー（回廊の並走構造）"
+  },
+  {
+   "slot_id": "F1_TIER_PLATFORM_002",
+   "category": "TIER_PLATFORM",
+   "position": [
+    -52.4,
+    -129.8,
+    0.0
+   ],
+   "rotation_yaw": 94.3,
+   "scale_band": [
+    16.0,
+    26.0
+   ],
+   "scale": 20.4,
+   "zone": "NEUTRAL",
+   "notes": "多層高架/段状タワー（回廊の並走構造）"
+  },
+  {
+   "slot_id": "F1_TIER_PLATFORM_003",
+   "category": "TIER_PLATFORM",
+   "position": [
+    52.4,
+    -129.8,
+    0.0
+   ],
+   "rotation_yaw": 10.1,
+   "scale_band": [
+    16.0,
+    26.0
+   ],
+   "scale": 17.07,
+   "zone": "NEUTRAL",
+   "notes": "多層高架/段状タワー（回廊の並走構造）"
+  },
+  {
+   "slot_id": "F1_TIER_PLATFORM_004",
+   "category": "TIER_PLATFORM",
+   "position": [
+    138.6,
+    19.5,
+    0.0
+   ],
+   "rotation_yaw": 328.3,
+   "scale_band": [
+    16.0,
+    26.0
+   ],
+   "scale": 20.82,
+   "zone": "NEUTRAL",
+   "notes": "多層高架/段状タワー（回廊の並走構造）"
+  },
+  {
+   "slot_id": "F1_TIER_PLATFORM_005",
+   "category": "TIER_PLATFORM",
+   "position": [
+    86.2,
+    110.3,
+    0.0
+   ],
+   "rotation_yaw": 195.5,
+   "scale_band": [
+    16.0,
+    26.0
+   ],
+   "scale": 18.65,
+   "zone": "NEUTRAL",
+   "notes": "多層高架/段状タワー（回廊の並走構造）"
+  },
+  {
+   "slot_id": "F1_CRYSTAL_SPIRE_TALL_000",
+   "category": "CRYSTAL_SPIRE_TALL",
+   "position": [
+    161.4,
+    34.3,
+    0.0
+   ],
+   "rotation_yaw": 213.2,
+   "scale_band": [
+    45.0,
+    70.0
+   ],
+   "scale": 58.44,
+   "zone": "NEUTRAL",
+   "notes": "細長結晶尖塔（地平線密度 = 動画のスカイライン）"
+  },
+  {
+   "slot_id": "F1_CRYSTAL_SPIRE_TALL_001",
+   "category": "CRYSTAL_SPIRE_TALL",
+   "position": [
+    89.9,
+    138.4,
+    0.0
+   ],
+   "rotation_yaw": 318.8,
+   "scale_band": [
+    45.0,
+    70.0
+   ],
+   "scale": 48.82,
+   "zone": "NEUTRAL",
+   "notes": "細長結晶尖塔（地平線密度 = 動画のスカイライン）"
+  },
+  {
+   "slot_id": "F1_CRYSTAL_SPIRE_TALL_002",
+   "category": "CRYSTAL_SPIRE_TALL",
+   "position": [
+    -138.4,
+    89.9,
+    0.0
+   ],
+   "rotation_yaw": 333.5,
+   "scale_band": [
+    45.0,
+    70.0
+   ],
+   "scale": 54.93,
+   "zone": "NEUTRAL",
+   "notes": "細長結晶尖塔（地平線密度 = 動画のスカイライン）"
+  },
+  {
+   "slot_id": "F1_CRYSTAL_SPIRE_TALL_003",
+   "category": "CRYSTAL_SPIRE_TALL",
+   "position": [
+    -89.9,
+    -138.4,
+    0.0
+   ],
+   "rotation_yaw": 85.3,
+   "scale_band": [
+    45.0,
+    70.0
+   ],
+   "scale": 49.46,
+   "zone": "NEUTRAL",
+   "notes": "細長結晶尖塔（地平線密度 = 動画のスカイライン）"
+  },
+  {
+   "slot_id": "F1_CRYSTAL_SPIRE_TALL_004",
+   "category": "CRYSTAL_SPIRE_TALL",
+   "position": [
+    34.3,
+    -161.4,
+    0.0
+   ],
+   "rotation_yaw": 24.8,
+   "scale_band": [
+    45.0,
+    70.0
+   ],
+   "scale": 56.27,
+   "zone": "NEUTRAL",
+   "notes": "細長結晶尖塔（地平線密度 = 動画のスカイライン）"
+  },
+  {
+   "slot_id": "F1_CRYSTAL_SPIRE_TALL_005",
+   "category": "CRYSTAL_SPIRE_TALL",
+   "position": [
+    54.0,
+    184.3,
+    0.0
+   ],
+   "rotation_yaw": 244.6,
+   "scale_band": [
+    45.0,
+    70.0
+   ],
+   "scale": 68.22,
+   "zone": "A",
+   "notes": "細長結晶尖塔（地平線密度 = 動画のスカイライン）"
+  },
+  {
+   "slot_id": "F1_CRYSTAL_SPIRE_TALL_006",
+   "category": "CRYSTAL_SPIRE_TALL",
+   "position": [
+    -186.6,
+    -45.4,
+    0.0
+   ],
+   "rotation_yaw": 197.6,
+   "scale_band": [
+    45.0,
+    70.0
+   ],
+   "scale": 64.57,
+   "zone": "B",
+   "notes": "細長結晶尖塔（地平線密度 = 動画のスカイライン）"
+  },
+  {
+   "slot_id": "F1_CRYSTAL_SPIRE_TALL_007",
+   "category": "CRYSTAL_SPIRE_TALL",
+   "position": [
+    132.7,
+    -138.9,
+    0.0
+   ],
+   "rotation_yaw": 196.8,
+   "scale_band": [
+    45.0,
+    70.0
+   ],
+   "scale": 62.78,
+   "zone": "C",
+   "notes": "細長結晶尖塔（地平線密度 = 動画のスカイライン）"
   },
   {
    "slot_id": "F1_DEBRIS_PILE_000",

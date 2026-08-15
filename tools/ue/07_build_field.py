@@ -222,7 +222,37 @@ try:
         eal.save_asset(path)
         return m
 
-    m_terrain = make_simple_mat("M_F1_Terrain", (0.030, 0.028, 0.050), 0.35)   # 暗色・低ラフ = 鏡面平原
+    # v8（docs/21 G-1）: 黒鏡面床。動画の「結晶・アーチ・機体軌跡が映り込む」の土台。
+    # ⚠ make_simple_mat は名前で冪等 = パラメータ変更が既存アセットに効かないため、改版は新名で行う
+    #（旧 M_F1_Terrain は残置 = 参照切れなし。roughness 0.35 → 0.08 / Lumen 反射でエミッシブが映る）
+    m_terrain = make_simple_mat("M_F1_TerrainMirror", (0.018, 0.017, 0.032), 0.08)
+    # v8: GlowColor パラメータ付きエミッシブ材（C++ の軌跡/破砕/コア閃が MID で色を差す）
+    # 🔴 ISM（InstancedStaticMesh）で使うため used_with_instanced_static_meshes=True が必須。
+    #    無いと「Default Material will be used」で灰色化する（2026-08-16 lookdev 実測）。
+    glow_path = f"{MAT_DIR}/M_XG_Glow"
+    if eal.does_asset_exist(glow_path):
+        gm = eal.load_asset(glow_path)
+        if not gm.get_editor_property("used_with_instanced_static_meshes"):
+            gm.set_editor_property("used_with_instanced_static_meshes", True)
+            mel.recompile_material(gm)
+            eal.save_asset(glow_path)
+            unreal.log_warning("M_XG_Glow に ISM 使用フラグを追付与（灰色化バグの修正）")
+    else:
+        gm = at.create_asset("M_XG_Glow", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+        gm.set_editor_property("used_with_instanced_static_meshes", True)
+        gb = mel.create_material_expression(gm, unreal.MaterialExpressionConstant3Vector, -500, -200)
+        gb.set_editor_property("constant", unreal.LinearColor(0.01, 0.01, 0.012, 1.0))
+        mel.connect_material_property(gb, "", unreal.MaterialProperty.MP_BASE_COLOR)
+        gr = mel.create_material_expression(gm, unreal.MaterialExpressionConstant, -500, 0)
+        gr.set_editor_property("r", 0.4)
+        mel.connect_material_property(gr, "", unreal.MaterialProperty.MP_ROUGHNESS)
+        gv = mel.create_material_expression(gm, unreal.MaterialExpressionVectorParameter, -500, 250)
+        gv.set_editor_property("parameter_name", "GlowColor")
+        gv.set_editor_property("default_value", unreal.LinearColor(2.0, 2.0, 2.5, 1.0))
+        mel.connect_material_property(gv, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        mel.recompile_material(gm)
+        eal.save_asset(glow_path)
+        unreal.log("✅ M_XG_Glow（GlowColor パラメータ材 = v8 軌跡/破砕の共有材）を作成")
     m_ruin = make_simple_mat("M_F1_Ruin", (0.08, 0.08, 0.10), 0.55, metal=0.7)
     m_zone = {z: make_simple_mat(f"M_F1_Ore_{z}", (0.02, 0.02, 0.03), 0.3,
                                  emis_rgb=ZONE_HUE[z], emis_k=5.0) for z in ZONE_HUE}
@@ -294,8 +324,9 @@ try:
     CONE = eal.load_asset("/Engine/BasicShapes/Cone")
     SPHERE = eal.load_asset("/Engine/BasicShapes/Sphere")
 
-    def spawn_prim(label, mesh, loc, scale, mat=None, yaw=0.0, hidden=False, tags=None):
-        a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*loc), unreal.Rotator(0, yaw, 0))
+    def spawn_prim(label, mesh, loc, scale, mat=None, yaw=0.0, hidden=False, tags=None, rot=None):
+        r = unreal.Rotator(*rot) if rot else unreal.Rotator(0, yaw, 0)
+        a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*loc), r)
         a.set_actor_label(label)
         a.static_mesh_component.set_static_mesh(mesh)
         a.set_actor_scale3d(unreal.Vector(*scale))
@@ -317,7 +348,7 @@ try:
         x, y = s["position"][0], s["position"][1]
         sc = s["scale"]
         gz = ground_m(x, y) * M2CM
-        mat = m_zone[z] if cat.startswith(("ORE", "NEST", "MEGA")) else m_ruin
+        mat = m_zone[z] if cat.startswith(("ORE", "NEST", "MEGA", "CRYSTAL")) else m_ruin
         if cat in ("ORE_SPIRE_L",):
             spec = (CONE, (sc * 0.35, sc * 0.35, sc), gz)
         elif cat == "ORE_CLUSTER_M":
@@ -336,6 +367,55 @@ try:
             spec = (CYL, (sc, sc, 0.8), gz)
         elif cat == "NEST_CORE":
             spec = (SPHERE, (sc, sc, sc), gz + (sc / 2.0 + 2.0) * M2CM)
+        elif cat == "RING_ARCH":
+            # v8（docs/21 G-9）: 縦円環をセグメント分割で近似（動画の巨大トーラス門）。
+            # 下側 80° は開ける（通行可能な門 — 判定は各セグメントの単純コリジョンのまま）
+            ring_r = sc / 2.0
+            yaw_rad = math.radians(s["rotation_yaw"])
+            perp = (math.cos(yaw_rad + math.pi / 2.0), math.sin(yaw_rad + math.pi / 2.0))
+            n_seg = 12
+            seg_len = 2.0 * math.pi * ring_r / 16.0
+            for si in range(n_seg):
+                t_deg = -50.0 + (280.0 * si / (n_seg - 1))     # -50°〜230°（下 80° 開口）
+                t = math.radians(t_deg)
+                px = x + ring_r * math.cos(t) * perp[0]
+                py = y + ring_r * math.cos(t) * perp[1]
+                pz = gz + (ring_r * math.sin(t) + ring_r * 0.15) * M2CM
+                # 1/3 を紫発光セグメントに（夜間で門が読める + 床反射に環が映る = 動画の内周発光の近似）
+                seg_mat = m_zone["NEUTRAL"] if si % 3 == 0 else m_ruin
+                spawn_prim(f"F1_SLOT_{sid}_seg{si:02d}", CUBE,
+                           (px * M2CM, py * M2CM, pz),
+                           (seg_len, 1.4, 2.0), mat=seg_mat,
+                           rot=(t_deg, s["rotation_yaw"] + 90.0, 0.0),
+                           tags=["F1_SLOT", sid, cat, z])
+            # 内周の結晶の歯（動画: トーラス内周に紫結晶）= 発光アクセント 6 点
+            for si in range(6):
+                t = math.radians(-30.0 + 260.0 * si / 5.0)
+                px = x + (ring_r * 0.86) * math.cos(t) * perp[0]
+                py = y + (ring_r * 0.86) * math.cos(t) * perp[1]
+                pz = gz + ((ring_r * 0.86) * math.sin(t) + ring_r * 0.15) * M2CM
+                spawn_prim(f"F1_SLOT_{sid}_gem{si}", CONE,
+                           (px * M2CM, py * M2CM, pz), (1.2, 1.2, 2.2), mat=m_zone["NEUTRAL"],
+                           rot=(math.degrees(t) + 180.0, s["rotation_yaw"] + 90.0, 0.0),
+                           tags=["F1_SLOT", sid, cat, z])
+            spawned[cat] = spawned.get(cat, 0) + 1
+            continue
+        elif cat == "TIER_PLATFORM":
+            # v8: 多層高架（3 段の円盤スタック + 縁の発光リング代わりの小結晶）
+            for ti in range(3):
+                rr = sc * (1.0 - 0.22 * ti)
+                spawn_prim(f"F1_SLOT_{sid}_t{ti}", CYL,
+                           (x * M2CM, y * M2CM, gz + (2.5 + 5.5 * ti) * M2CM),
+                           (rr, rr, 0.9), mat=m_ruin, yaw=s["rotation_yaw"],
+                           tags=["F1_SLOT", sid, cat, z])
+            spawn_prim(f"F1_SLOT_{sid}_gem", CONE,
+                       (x * M2CM, y * M2CM, gz + 15.5 * M2CM),
+                       (2.0, 2.0, 5.0), mat=m_zone[z if z in ZONE_HUE else "NEUTRAL"],
+                       tags=["F1_SLOT", sid, cat, z])
+            spawned[cat] = spawned.get(cat, 0) + 1
+            continue
+        elif cat == "CRYSTAL_SPIRE_TALL":
+            spec = (CONE, (sc * 0.12, sc * 0.12, sc), gz)    # 細長 = 動画のスカイライン言語
         else:  # DEBRIS_PILE
             spec = (CUBE, (sc, sc * 0.8, sc * 0.7), gz)
         mesh, scale, zpos = spec

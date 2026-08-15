@@ -21,8 +21,19 @@
 | MEGA_SPIRE | 見上げる超構造物（垂直性の柱） | 高さ **60〜90 m** | 3 | 2 | "Impossibly tall crystalline mega-spire skyscraper ruin, hyper-civilization monument piercing dark sky, purple translucent crystal fused with black metal framework, PBR"（参照 = kling v0 遠景都市の尖塔群） |
 | NEST_PILLAR | 巣の垂直モノリス | 高さ **30〜45 m** | 3 | 1 | "Ancient monolithic pillar of layered dark metal and glowing crystal veins, guardian nest marker obelisk, dystopian sci-fi, PBR" |
 
-- 実点数 = `data/f1_slot_manifest.json` の counts（単一真実源・計 **141**）。**バリアント数だけ生成すれば足りる**
-  （同カテゴリ内は 08 が決定論で配り分ける。141 スロットを個別生成する必要はない = 合計 **21 モデル**）。
+- 実点数 = `data/f1_slot_manifest.json` の counts（単一真実源・**v8 で計 161**）。**バリアント数だけ生成すれば足りる**
+  （同カテゴリ内は 08 が決定論で配り分ける。スロットを個別生成する必要はない = 旧 21 + v8 追補 5 = **26 モデル**）。
+
+### §1b v8 追補（docs/21 動画準拠 — 2026-08-16。プロキシ配置済み・発注は Ric 判断）
+
+| category | 用途 | 目標寸法 | スロット数 | 推奨バリアント | スタイル指示 |
+|----------|------|----------|-----------|---------------|-------------|
+| RING_ARCH | 環状アーチ門（動画の巨大トーラス・回廊に連続配置） | 直径 **26〜42 m**（下部開口 = くぐれる） | 6 | 2 | "Colossal broken ring gate structure, giant vertical torus arch of dark metal with purple crystal teeth lining the inner rim, sci-fi ancient portal ruin, standing on dark mirror plain, PBR, dark background"（参照 = target 動画 t=0〜5s の環状門） |
+| TIER_PLATFORM | 多層高架 / 段状タワー（回廊の並走構造） | 直径 **16〜26 m**・3〜4 層 | 6 | 2 | "Multi-tiered circular platform tower, stacked dark metal discs with glowing purple rim lights, dystopian elevated structure ruin, PBR"（参照 = target 動画 t=4〜8s 左右の多層構造） |
+| CRYSTAL_SPIRE_TALL | 細長結晶尖塔（地平線密度 = スカイライン） | 高さ **45〜70 m**・細身 | 8 | 2 | "Extremely tall slender purple crystal needle spire, thin faceted glassy shard tower, dystopian mineral skyline element, PBR, dark background"（参照 = target 動画の地平線の針群） |
+
+- 🔴 順序の推奨: RING_ARCH → TIER_PLATFORM → CRYSTAL_SPIRE_TALL（動画の印象への寄与が大きい順）。
+- 8 刃機体（GM 系 9 キーの再生成 = 案A）は**別枠の裁定**（docs/21 §6）— 本追補には含めない。
 
 ## §2 発注ブロック（21 件 / 🔴 上から順にコピペで生成できる形式 — 並行整備 2-2）
 

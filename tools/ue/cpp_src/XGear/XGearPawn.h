@@ -152,6 +152,11 @@ public:
 	bool IsImmune() const { return ImmunityTimer > 0.f; }
 	bool IsDying() const { return bDying; }
 	bool IsInCombat() const { return CombatRegenTimer > 0.f; }   // F-1 計測（複合交戦中の被重撃）
+	bool IsChasedByAnyWarden() const { return bChasedByWarden; } // v8 HUD（R-3 警告の引き継ぎ）
+
+	// ---- v8 動画準拠ビジュアル（docs/21 / VisualV8 ゲート・VSlice/V0 不変） ----
+	// キルカメラ（G-5）: 移動は奪わず視線だけ寄せる（動画 9〜11.5s の文法）。Loc = 死の位置
+	void StartKillCam(const FVector& Loc);
 	// F-1 で複数 Guardian が同時に追うため、追跡者集合で管理（v6.0。単独 Warden の挙動は不変）
 	void SetChasedByWarden(AActor* Warden, bool bChased);
 	void TakeClashDamage(float HpAmount);          // §2.2 適用（pvp_damage_floor で 0 には落ちない）
@@ -248,6 +253,16 @@ private:
 	float DyingTimer = 0.f;
 	float DebugHoldTimer = 0.f;          // DebugHoldAt の残時間（>0 の間は入力無視）
 	void ApplyLookOverrides();           // 不具合14: xgear.ExposureEV / xgear.Gamma をカメラ PP に適用
+
+	// ---- v8 ビジュアルの内部状態（docs/21） ----
+	void SetupVisualV8();                // 初回 Tick で解決（憑依後に陣営色が決まる）
+	UPROPERTY() TObjectPtr<class UPointLightComponent> UnderGlow;   // §2c-5 アンダーグロー
+	UPROPERTY() TObjectPtr<class UXGearTrailComponent> Trail;       // G-7 光軌跡
+	bool bVisualResolved = false;
+	float KillCamT = 0.f;                // G-5: >0 の間、視線を KillCamLoc へ寄せる
+	FVector KillCamLoc = FVector::ZeroVector;
+	float CamYawSmooth = 0.f;            // キルカメラの視線ヨー（FixedTurn で NaN 罠を回避）
+	bool bCamYawInit = false;
 	float ShakeTimer = 0.f;              // B-2
 	float KbImmuneTimer = 0.f;           // A-3 予備ノブ（KnockbackImmunitySec=0 で無効）
 	float GlobalHitTimer = 0.f;          // 挟撃 cooldown 案A（GlobalHitCooldownSec=0 で無効）

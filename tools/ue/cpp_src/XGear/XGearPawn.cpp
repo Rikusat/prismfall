@@ -5,6 +5,7 @@
 #include "CollisionQueryParams.h"        // FCollisionQueryParams / FCollisionObjectQueryParams（IWYU 明示）
 #include "CollisionShape.h"              // FCollisionShape（IWYU 明示）
 #include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
@@ -19,11 +20,13 @@
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 #include "XGearClashDummy.h"
+#include "XGearGameMode.h"
 #include "XGearMob.h"
 #include "XGearMovementComponent.h"
 #include "XGearPickup.h"
 #include "XGearShowcaseActor.h"
 #include "XGearTuning.h"
+#include "XGearVfx.h"
 #include "XGearVSGameMode.h"
 
 using namespace XGearTuning;
@@ -382,6 +385,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	DebugHoldTimer = FMath::Max(0.f, DebugHoldTimer - DeltaSeconds);
 	SmoothedFrameMs = FMath::Lerp(SmoothedFrameMs, DeltaSeconds * 1000.f, 0.05f);
 	ApplyLookOverrides();   // 不具合14: 明度ノブ（プレイヤーのみ・内部でガード）
+	SetupVisualV8();        // v8: アンダーグロー/軌跡（初回のみ・VisualV8 ゲート内）
 	// v7.0: アクションタイマー（legacy の徘徊機体も Burst を使うため共通部で減算）
 	DashCDT = FMath::Max(0.f, DashCDT - DeltaSeconds);
 	BurstCDT = FMath::Max(0.f, BurstCDT - DeltaSeconds);
@@ -632,6 +636,24 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 		BaseYaw = FMath::RInterpTo(FRotator(0, BaseYaw, 0), FRotator(0, VelYaw, 0), 1.f,
 		                           CAM_DriftBlend).Yaw;
 	}
+	// v8 G-5 キルカメラ: 視線ヨーだけを死の位置へ寄せて戻す（移動は不変。FixedTurn = NaN 罠 §4-17 回避）
+	if (!bCamYawInit)
+	{
+		bCamYawInit = true;
+		CamYawSmooth = BaseYaw;
+	}
+	float DesiredYaw = BaseYaw;
+	if (KillCamT > 0.f)
+	{
+		KillCamT -= Dt;
+		const FVector To = KillCamLoc - GetActorLocation();
+		if (To.SizeSquared2D() > 1.f)
+		{
+			DesiredYaw = To.GetSafeNormal2D().Rotation().Yaw;
+		}
+	}
+	CamYawSmooth = FMath::FixedTurn(CamYawSmooth, DesiredYaw, VIS_KillCamTurnDeg * Dt);
+	BaseYaw = CamYawSmooth;
 	const float Yaw = BaseYaw + LookYawOffset + (bRearView ? 180.f : 0.f);
 	const float Pitch = CAM_Pitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
 	SpringArm->SetWorldRotation(FRotator(Pitch, Yaw, 0.f));
@@ -895,6 +917,29 @@ void AXGearPawn::ExecuteKill(AActor* Executor)
 	ShakeTimer = DamageShakeSec * 3.f;   // 執行の一撃は大きく揺らす
 	NotifyClashResult(TEXT("EXECUTED"));
 	UE_LOG(LogTemp, Warning, TEXT("[B3] 執行確認開始 %.1fs（要素③④はこの後に段階ログで発火）"), ExecutionConfirmSec);
+
+	// v8 G-4: 結晶片の雲（docs/21 §3e の3段。色 = 被執行者の陣営色）。
+	// 設計変更2 の前提 (a) の実体 — 発火は [B3] 要素⑥として機械証明する
+	const bool bPlayer = Cast<APlayerController>(GetController()) != nullptr;
+	const FLinearColor ShardCol = bPlayer ? FLinearColor(0.25f, 0.55f, 2.0f)
+	                                      : FLinearColor(2.0f, 0.28f, 0.22f);
+	if (AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(), ShardCol,
+	                                 FMath::Max(1.f, EvolutionScale)))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[B3] 要素⑥発火: 結晶片バースト（%d 片 / %.1fs 滞留）"),
+		       VIS_ShardCount, VIS_ShardLifeSec);
+	}
+	// v8 G-5: 他者（bot 機体）が執行されたらプレイヤーへキルカメラ（動画 9〜11.5s「敵の死を見る」）
+	if (!bPlayer)
+	{
+		if (APlayerController* PC0 = GetWorld()->GetFirstPlayerController())
+		{
+			if (AXGearPawn* Viewer = Cast<AXGearPawn>(PC0->GetPawn()))
+			{
+				Viewer->StartKillCam(GetActorLocation());
+			}
+		}
+	}
 }
 
 void AXGearPawn::FinishRespawn()
@@ -1005,6 +1050,57 @@ void AXGearPawn::SpendEnergy(float Amount)
 {
 	Energy = FMath::Max(0.f, Energy - Amount);
 	EnergyRegenTimer = EnergyRegenDelay;
+}
+
+void AXGearPawn::SetupVisualV8()
+{
+	// 初回 Tick で解決（BeginPlay 時点では未憑依で陣営が判定できない）。VisualV8 off なら何もしない
+	if (bVisualResolved || !AXGearGameMode::VisualV8Enabled(GetWorld()))
+	{
+		return;
+	}
+	// 憑依が確定するまで待つ（bot は Controller なしのまま 2s 経過で確定 = bHndResolved と同じ流儀）
+	const bool bPlayer = Cast<APlayerController>(GetController()) != nullptr;
+	if (!bPlayer && GetWorld()->GetTimeSeconds() <= 2.f)
+	{
+		return;
+	}
+	bVisualResolved = true;
+	const FLinearColor Faction = bPlayer ? FLinearColor(0.25f, 0.55f, 2.0f)    // 自機 = 青
+	                                     : FLinearColor(2.0f, 0.28f, 0.22f);   // 敵機 = 赤（docs/21 §2c-8）
+	// §2c-5 アンダーグロー: 「暗いのに読める」の主装置（床反射とセットで輪郭を裏打ちする）
+	UnderGlow = NewObject<UPointLightComponent>(this, TEXT("UnderGlow"));
+	UnderGlow->SetupAttachment(RootComponent);
+	UnderGlow->RegisterComponent();
+	UnderGlow->SetRelativeLocation(FVector(0.f, 0.f, -20.f));
+	UnderGlow->SetIntensity(VIS_UnderGlowIntensity);
+	UnderGlow->SetAttenuationRadius(VIS_UnderGlowRadiusM * M2CM);
+	UnderGlow->SetLightColor(Faction.ToFColor(true));
+	UnderGlow->SetCastShadows(false);
+	UnderGlow->SetSourceRadius(40.f);
+	// G-7 光軌跡（エミッシブ実メッシュ = 鏡面床に映る）
+	Trail = NewObject<UXGearTrailComponent>(this, TEXT("Trail"));
+	Trail->RegisterComponent();
+	Trail->SetTrailColor(Faction);
+	UE_LOG(LogTemp, Log, TEXT("[VIS] v8 有効化 %s（%s / underglow+trail）"), *GetName(),
+	       bPlayer ? TEXT("player=blue") : TEXT("agent=red"));
+}
+
+void AXGearPawn::StartKillCam(const FVector& Loc)
+{
+	// G-5: 自機が生きて操作中のときだけ。移動は奪わない（視線だけ寄せる = 動画 9〜11.5s）
+	if (!AXGearGameMode::VisualV8Enabled(GetWorld()) || bDying
+		|| !Cast<APlayerController>(GetController()))
+	{
+		return;
+	}
+	if (FVector::Dist2D(Loc, GetActorLocation()) / M2CM > VIS_KillCamRangeM)
+	{
+		return;
+	}
+	KillCamLoc = Loc;
+	KillCamT = VIS_KillCamSec;
+	UE_LOG(LogTemp, Log, TEXT("[VIS] killcam %.1fs → (%.0f, %.0f)"), VIS_KillCamSec, Loc.X, Loc.Y);
 }
 
 void AXGearPawn::DebugHoldAt(const FVector& Loc, float Sec)
@@ -1497,6 +1593,12 @@ void AXGearPawn::DrawDebug() const
 	                          40.f, FColor::Yellow, false, -1.f, 0, 3.f);
 
 	if (!Cast<APlayerController>(GetController()) || !GEngine)
+	{
+		return;
+	}
+	// v8 G-8: VisualV8 中の既定は極小 HUD（XGearHUD）に譲る。F1 / xgear.DebugHud 1 で従来表示へ復帰。
+	// 世界内デバッグ（スイープ円・向き矢印）は R-3 の可読性装置なので上で描画済み = 残す。
+	if (AXGearGameMode::VisualV8Enabled(GetWorld()) && !AXGearGameMode::DebugHudEnabled())
 	{
 		return;
 	}

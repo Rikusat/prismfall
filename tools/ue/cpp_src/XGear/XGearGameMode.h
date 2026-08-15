@@ -27,6 +27,14 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
+	// v8（docs/21）: 動画準拠ビジュアルのマスターゲート。
+	//   xgear.VisualV8 = -1(既定: XGear_F1 / XGear_Handling のみ ON) / 0 = OFF / 1 = ON。
+	//   VSlice/V0 は auto で OFF = 挙動・見た目とも不変の保証。
+	static bool VisualV8Enabled(const UWorld* World);
+	// v8 G-8: デバッグ HUD トグル（VisualV8 中の既定 = 極小 HUD。F1 キー / xgear.DebugHud 1 で復帰）
+	static bool DebugHudEnabled();
+	static void ToggleDebugHud();
+
 	// D-3 v3: 既定実装は PlayerStart が塞がっているとスポーン失敗して観戦状態になる
 	// （実測: "SpawnActor failed because of collision"）。必ずスポーンさせ、位置は自動調整に任せる。
 	virtual APawn* SpawnDefaultPawnAtTransform_Implementation(AController* NewPlayer,

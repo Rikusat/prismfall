@@ -52,4 +52,6 @@ private:
 	bool bForceAttackDone = false;   // xgear.ForceAttackSec（不具合14 検証治具）の発火済みフラグ
 	double ForceStartReal = -1.0;    // 同上・実秒計時（xgear.ShotSec と同じ時計に揃える —
 	                                 // セッション秒はロードヒッチで実秒から遅れ、撮影が噛み合わない実測）
+	bool bHoldAtDone = false;        // xgear.HoldAt（配置検品ホールド）の発火済みフラグ
+	double HoldAtStartReal = -1.0;
 };
