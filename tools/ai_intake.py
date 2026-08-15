@@ -33,6 +33,11 @@ JOBS = [
     dict(input="ChatGPT_Image_2026815_04_32_03_Armored_figure_with_purple_accents_and_spear_Prism_31_320441b8.glb",
          key="SEN_VOID_LANCER", target=("height", 9.0), rot_z_deg=-90.0, confirmed=True),
 ]
+# 🚪 準備済み（Ric 裁定待ち・実行禁止 = 並行整備タスクの不可侵事項）:
+# MON_SHARD_HOUND の再 conform 2.0m（docs/16 §3.1 R1-2 の提案）。裁定が出たら↑の JOBS を
+# 下の1行に差し替えて `uv run --no-project python tools/bmcp.py tools/ai_intake.py --timeout 480`:
+# JOBS = [dict(input="ChatGPT_Image_2026814_02_04_50_Crystal_embedded_beast_with_glowing_features_Prism_31_c6491a82.glb",
+#              key="MON_SHARD_HOUND", target=("max_extent", 2.0), rot_z_deg=-90.0, confirmed=True)]
 # ============================================================================== #
 
 COLL = "PF_AI_INTAKE"

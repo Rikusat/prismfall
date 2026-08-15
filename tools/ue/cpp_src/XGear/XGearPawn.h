@@ -181,7 +181,10 @@ private:
 	float DyingTimer = 0.f;
 	float ShakeTimer = 0.f;              // B-2
 	float KbImmuneTimer = 0.f;           // A-3 予備ノブ（KnockbackImmunitySec=0 で無効）
+	float GlobalHitTimer = 0.f;          // 挟撃 cooldown 案A（GlobalHitCooldownSec=0 で無効）
 	bool bFadeActive = false;
+	bool bExecHidden = false;            // B-3 v2: 消滅演出の発火済みフラグ（段階ログ用）
+	float ExecCamLogTimer = 0.f;         // B-3 v2: カメラ注視の保証ログ（0.5s ごと）
 	bool bVSMode = false;                // BeginPlay で判定（V-0/D-1 マップでは従来挙動 = ダメージ不適用）
 	bool bVulnerable = false;
 	bool bChasedByWarden = false;

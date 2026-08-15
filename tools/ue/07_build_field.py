@@ -1,7 +1,7 @@
 """
 07_build_field.py — F-1 ソロフィールド XGear_F1 の構築（docs/16 / UE エディタで実行・冪等）
 
-🔴 前提: cpp_src **v6.0** ビルド済み / 02 で SEN_CORE_KEEPER・SEN_SHARD_HOUND インポート済み /
+🔴 前提: cpp_src **v6.1 以降** ビルド済み / 02 で SEN_CORE_KEEPER・SEN_VOID_LANCER インポート済み /
        tools/f1_slots.py 実行済み（data/f1_slot_manifest.json）/ STAGE_F1_TERRAIN.glb あり。
 
 やること: ①地形インポート ②ゾーン色相マテリアル（琥珀金/シアン/マゼンタ/紫） ③スロットプロキシ

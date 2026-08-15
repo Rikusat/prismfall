@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v6.1 (2026-08-16g F1)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v6.2 (2026-08-17a)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -144,6 +144,18 @@ namespace XGearTuning
 	// A-3 予備ノブ: 被ヒット後のノックバック免疫秒。🔴 既定 0 = 無効。
 	// A-1（cooldown 1.8s）導入後の再測でスタンロックが残存した場合のみ 0.5〜1.0 を設定する。
 	constexpr float KnockbackImmunitySec = 0.f;
+
+	// ---- 挟撃 cooldown（並行整備 1-2 / 2026-08-17。比較評価 = docs/15 §5c）--------
+	// 推奨案 = 被弾側グローバル cooldown（案A）: 直前被弾から GlobalHitCooldownSec 内の
+	// 後続ダメージを GlobalHitDamageMult 倍に減衰（0 = 無効化ではなく半減を推奨 — 脅威は残す）。
+	// KnockbackImmunitySec（案B）は移動ロック専用ノブとして併存（役割が別）。
+	// 🔴 既定 0 = 現状維持（第5回測定で 1.0 の有効化を提案 — docs/15 §5c）。
+	constexpr float GlobalHitCooldownSec = 0.f;    // 提案帯 0.8〜1.2（有効化時 1.0）
+	constexpr float GlobalHitDamageMult  = 0.5f;   // cooldown 内の後続ダメージ倍率（半減）
+
+	// ---- B-3 執行演出 v2（並行整備 1-1 / 段階ログ付き再実装） ----------------------
+	constexpr float ExecSinkM            = 0.6f;   // 執行確認中に機体が沈み込む深さ（破壊の重さ）
+	constexpr float ExecSlamRingSec      = 1.2f;   // 叩きつけ衝撃球の表示秒（旧 0.5 は短すぎて見えない疑い）
 	// B-3 執行の体験化: 即時リスポーンをやめ、執行確認時間（カメラが自機の破壊を見る）を挟む。
 	constexpr float ExecutionConfirmSec  = 2.0f;   // 提案帯 1.5〜2.5 の中庸（CFG）
 	// B-1/B-2/B-3 演出の強度（最小実装・すべて要調整）

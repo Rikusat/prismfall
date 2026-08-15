@@ -17,9 +17,9 @@
 
 1. **コピー**: `tools\ue\cpp_src\XGear\` → `C:\UE\XGear5\Source\XGear5\XGear\` 上書き
    （新規: XGearF1GameMode。更新: XGearTuning / XGearWarden / XGearShowcaseActor / XGearPawn / XGearVSGameMode）。
-2. **ビルド**: Build.bat（✅ `Build succeeded` → HUD タグ **v6.0 (2026-08-16f F1)** が検収）。
-3. **02 再実行**（冪等）: `SEN_CORE_KEEPER` / `SEN_SHARD_HOUND` を UE へインポート
-   （ログの体ごと3行 OK を確認）。
+2. **ビルド**: Build.bat（✅ `Build succeeded` → HUD タグ **v6.2 (2026-08-17a)** が検収）。
+3. **02 再実行**（冪等）: `SEN_CORE_KEEPER` / `SEN_VOID_LANCER` を UE へインポート
+   （ログの体ごと3行 OK を確認。MON_SHARD_HOUND も取り込まれるが F-1 では未配置 = 再 conform 裁定待ち）。
 4. **07 実行**: Tools > Execute Python Script → `tools\ue\07_build_field.py`
    → `/Game/XGear/Maps/XGear_F1` 生成・保存。✅ END「正常終了」+ **カウント検証が全 OK**
    （slot 8カテゴリ / guardians 3/3。NG 行があれば貼り付け）。
@@ -41,9 +41,19 @@
 **スクショ**: ①中立ハブから3管轄方向のパノラマ（ゾーン識別の証拠） ②任意管轄の巣付近
 （Guardian + コア + 勾配） ③HUD 込みの frame 値。→ CC へ。
 
+## 報告テンプレ（貼り付け1回で判定できる形 / 並行整備 2-3）
+
+```
+【F-1 実測報告】ビルドタグ: v6.x / プレイ時間: 約 N 分
+1) 最終の [F1] 中間サマリを丸ごと（F1-1〜F1-6 + 参考帯の行まで）
+2) 検収チェック8点の ○×（NG は該当ログ行を添付）
+3) スクショ3枚（パノラマ / 巣 / HUD frame）
+4) 体感メモ: 管轄の圧・境界ダンスの手応え・ゾーン色の読みやすさ（自由記述）
+```
+
 ## スロット差し替え（発注後）
 
-- 発注 = **docs/17_F1_OrderSheet.md**（18 モデルで 135 スロットが埋まる）。
+- 発注 = **docs/17_F1_OrderSheet.md**（21 モデルで 141 スロットが埋まる）。
 - 届いたら raw → CC が conform → `assets/f1_final/` → `08_swap_f1_slots.py`
   （**DRY_RUN=True で計画確認 → False で本実行**・冪等）。
 

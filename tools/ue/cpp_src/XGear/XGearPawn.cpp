@@ -200,23 +200,41 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		return;
 	}
 
-	// B-3: 執行確認時間（カメラは自機の破壊を見る。入力・判定・バイタルは停止）
+	// B-3 v2: 執行確認時間（カメラは自機の破壊を見る。入力・判定・バイタルは停止）
+	// 並行整備 1-1: 各演出要素に段階ログ（「時間だけ入って絵が出ない」の再発防止 = 発火の機械証明）
 	if (bDying)
 	{
 		DyingTimer -= DeltaSeconds;
 		SmoothedFrameMs = FMath::Lerp(SmoothedFrameMs, DeltaSeconds * 1000.f, 0.05f);
-		// 破壊表現（最小）: 前半は減速回転、40% 経過で機体消滅（破砕の代替）
 		const float T = 1.f - DyingTimer / ExecutionConfirmSec;
+		// 要素③ 自機減速→沈み込み → 消滅
 		UpdateVisualSpin(DeltaSeconds, SpinDir, FMath::Max(0.f, 1.f - T * 2.f));
-		if (T > 0.4f && !Body->bHiddenInGame)
+		Body->SetRelativeLocation(FVector(0.f, 0.f,
+			-SweepRadiusM() * M2CM + 0.35f * M2CM * 0.5f - ExecSinkM * M2CM * T));
+		if (T > 0.4f && !bExecHidden)
 		{
+			bExecHidden = true;
 			Body->SetHiddenInGame(true);
 			BladeMarker->SetHiddenInGame(true);
+			UE_LOG(LogTemp, Warning, TEXT("[B3] 要素③発火: 自機消滅（減速→沈下→非表示） t=%.2f/%.1fs"),
+			       T * ExecutionConfirmSec, ExecutionConfirmSec);
 		}
+		// 要素④ 赤フェード（毎 Tick 手動維持。ダメージ用 StartCameraFade は bDying 中は封止済み）
 		if (APlayerController* PC = Cast<APlayerController>(GetController()); PC && PC->PlayerCameraManager)
 		{
 			PC->PlayerCameraManager->SetManualCameraFade(0.25f + 0.35f * T, FLinearColor::Red, false);
 			bFadeActive = true;
+			// カメラ注視の保証ログ（0.5s ごと・位置と注視対象の距離）
+			ExecCamLogTimer -= DeltaSeconds;
+			if (ExecCamLogTimer <= 0.f)
+			{
+				ExecCamLogTimer = 0.5f;
+				const FVector CamLoc = PC->PlayerCameraManager->GetCameraLocation();
+				UE_LOG(LogTemp, Log, TEXT("[B3] cam=(%.0f,%.0f,%.0f) → 自機=(%.0f,%.0f,%.0f) 距離=%.1fm（注視保証）"),
+				       CamLoc.X, CamLoc.Y, CamLoc.Z,
+				       GetActorLocation().X, GetActorLocation().Y, GetActorLocation().Z,
+				       FVector::Dist(CamLoc, GetActorLocation()) / M2CM);
+			}
 		}
 		if (DyingTimer <= 0.f)
 		{
@@ -383,13 +401,23 @@ void AXGearPawn::TakeClashDamage(float HpAmount)
 		       *GetName(), bVSMode ? TEXT("true") : TEXT("false"), IsImmune() ? TEXT("true") : TEXT("false"));
 		return;
 	}
+	// 挟撃 cooldown 案A（並行整備 1-2 / 既定 0 = 無効）: 直前被弾から窓内の後続ダメージを減衰
+	float Applied = HpAmount;
+	if (GlobalHitCooldownSec > 0.f && GlobalHitTimer > 0.f)
+	{
+		Applied *= GlobalHitDamageMult;
+		UE_LOG(LogTemp, Log, TEXT("[DMG] 挟撃減衰 ×%.2f（グローバル cooldown 残 %.2fs）"),
+		       GlobalHitDamageMult, GlobalHitTimer);
+	}
+	GlobalHitTimer = GlobalHitCooldownSec;
+
 	const float Before = HP;
 	// pvp_damage_floor（I-5）: クラッシュだけでは HP 0 に到達しない。0 への経路は執行のみ
-	HP = FMath::Max(HpMax * PvpDamageFloor, HP - HpAmount);
+	HP = FMath::Max(HpMax * PvpDamageFloor, HP - Applied);
 	CombatRegenTimer = CombatRegenDelaySec;
 	// 段階ログ④: 適用 + 読み戻し（検収条件: ダミー1接触で HP が実際に減る）
 	UE_LOG(LogTemp, Log, TEXT("[DMG] 適用 actor=%s dmg=%.0f HP %.0f → %.0f"),
-	       *GetName(), HpAmount, Before, HP);
+	       *GetName(), Applied, Before, HP);
 
 	// B-1/B-2: 被弾の伝達（プレイヤーのみ）: 画面端赤フラッシュ + 微小カメラ揺れ
 	if (APlayerController* PC = Cast<APlayerController>(GetController()))
@@ -440,16 +468,20 @@ void AXGearPawn::ExecuteKill(AActor* Executor)
 
 	// B-3（最重要）: 即時リスポーンをやめ、執行確認時間へ（カメラは自機の破壊を見る）
 	bDying = true;
+	bExecHidden = false;
+	ExecCamLogTimer = 0.f;
 	DyingTimer = ExecutionConfirmSec;
 	Movement->Velocity = FVector::ZeroVector;
 	ShakeTimer = DamageShakeSec * 3.f;   // 執行の一撃は大きく揺らす
 	NotifyClashResult(TEXT("EXECUTED"));
-	UE_LOG(LogTemp, Warning, TEXT("[VS] 執行確認時間 %.1fs（B-3） → respawn"), ExecutionConfirmSec);
+	UE_LOG(LogTemp, Warning, TEXT("[B3] 執行確認開始 %.1fs（要素③④はこの後に段階ログで発火）"), ExecutionConfirmSec);
 }
 
 void AXGearPawn::FinishRespawn()
 {
+	UE_LOG(LogTemp, Warning, TEXT("[B3] 要素⑤発火: 黒フェード → respawn（明転 0.6s）"));
 	bDying = false;
+	Body->SetRelativeLocation(FVector(0.f, 0.f, -SweepRadiusM() * M2CM + 0.35f * M2CM * 0.5f));
 	HP = HpMax;
 	Energy = EnergyMax;
 	RPMn = CruiseEff();                  // §2b.4: Cruise_eff 以上で復帰（失速状態でスポーンさせない）
@@ -475,6 +507,7 @@ void AXGearPawn::FinishRespawn()
 void AXGearPawn::UpdatePresentation(float Dt)
 {
 	KbImmuneTimer = FMath::Max(0.f, KbImmuneTimer - Dt);
+	GlobalHitTimer = FMath::Max(0.f, GlobalHitTimer - Dt);
 
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC)

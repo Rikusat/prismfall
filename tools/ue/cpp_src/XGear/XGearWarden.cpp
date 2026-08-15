@@ -234,14 +234,25 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		DrawDebugCylinder(GetWorld(), FVector(GetActorLocation().X, GetActorLocation().Y, 5.f),
 		                  FVector(GetActorLocation().X, GetActorLocation().Y, 50.f),
 		                  WardenAttackRangeM * M2CM, 32, FColor::Red, false, -1.f, 0, 6.f);
-		// B-3: 「ハンマーが見える」— windup 中は 12m 体全体が振りかぶる（リフト）→ 命中時に叩きつけ
+		// B-3 v2: 「ハンマーが見える」— windup 中は 12m 体全体が振りかぶる（リフト）→ 命中時に叩きつけ
 		const float Raise = WardenSlamLiftCm * FMath::Clamp(StateTimer / WardenWindupSec, 0.f, 1.f);
 		Mesh->SetRelativeLocation(FVector(0.f, 0.f, -600.f + Raise));
+		if (StateTimer < 0.05f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[B3] 要素①発火: 振りかぶり開始（リフト %.0fcm / windup %.1fs）"),
+			       WardenSlamLiftCm, WardenWindupSec);
+		}
 		if (StateTimer >= WardenWindupSec)
 		{
 			Mesh->SetRelativeLocation(FVector(0.f, 0.f, -600.f));   // 叩きつけ（即座に落とす）
+			// 衝撃球は二重リング + 長め表示（旧 0.5s は「絵が出ない」疑い → ExecSlamRingSec）
 			DrawDebugSphere(GetWorld(), GetActorLocation() + FVector(0, 0, 50.f),
-			                WardenAttackRangeM * M2CM, 24, FColor::Red, false, 0.5f, 0, 10.f);
+			                WardenAttackRangeM * M2CM, 24, FColor::Red, false, ExecSlamRingSec, 0, 10.f);
+			DrawDebugSphere(GetWorld(), GetActorLocation() + FVector(0, 0, 50.f),
+			                WardenAttackRangeM * M2CM * 0.55f, 20, FColor::Orange, false,
+			                ExecSlamRingSec, 0, 8.f);
+			UE_LOG(LogTemp, Warning, TEXT("[B3] 要素②発火: 叩きつけ + 衝撃球（半径 %.0fm / 表示 %.1fs）"),
+			       WardenAttackRangeM, ExecSlamRingSec);
 			AXGearPawn* T = Target.Get();
 			const bool bInRange = T && !T->IsImmune() && !T->IsDying()
 				&& FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM < WardenAttackRangeM * 1.2f;

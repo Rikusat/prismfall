@@ -210,6 +210,9 @@
 - ❌ **ahujasid/blender-mcp（`uvx blender-mcp`）は使わない**。公式拡張とポート 9876 が競合し、プロトコルも非互換。MCP 登録は削除済み。`scripts\addons\blender-mcp-main\` は**無効のまま残置**（巻き戻し用）。
 - 📌 公式ブリッジ MCP サーバへの一本化は **P1 完了後の整備タスク**（`KICKOFF.md` 【7】）。それまでは `tools/bmcp.py` 経由で進める。
 
+> ▶ 🔴 **P2 以降の現在地は `HANDOFF.md` が唯一の真実源**（縦切り V1 / F-1 ソロフィールド /
+> build tag v6.x 系の進行は本節の固定記述より HANDOFF・`PROGRESS_F1.md`・`docs/15〜17` を優先して読む）。
+
 ## 7. 決定済み事項（**未決なし** / v0.7 時点で全件 Ric 確認済み）
 
 - **✅ Q-1**: 生命は **HP=回転インテグリティ（案A）**。HP0 でシャッター死。RPM は戦闘モディファイア。

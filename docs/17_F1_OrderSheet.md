@@ -23,5 +23,73 @@
 
 - 実点数 = `data/f1_slot_manifest.json` の counts（単一真実源・計 **141**）。**バリアント数だけ生成すれば足りる**
   （同カテゴリ内は 08 が決定論で配り分ける。141 スロットを個別生成する必要はない = 合計 **21 モデル**）。
+
+## §2 発注ブロック（21 件 / 🔴 上から順にコピペで生成できる形式 — 並行整備 2-2）
+
+> 各ブロック = 画像生成1回 → Tripo Image-to-3D（**PBR 必須**）1回。ファイル名は raw のまま
+> `assets/ai_models/` へ（対応キーは CC が conform 時に付ける）。プロンプトは英語・そのまま貼る。
+
+**01 ORE_SPIRE_L_01**（目標: 高さ 25〜45m の主役尖塔）
+`Colossal jagged purple crystal spire cluster, single dominant spike with smaller shards at base, glassy translucent ore, dark rocky root, sci-fi dystopian mineral planet, PBR materials, dark background, game asset`
+
+**02 ORE_SPIRE_L_02**（曲がり・非対称バリアント）
+`Massive leaning purple crystal spire, asymmetric jagged formation, translucent glassy facets with internal fractures, dark stone base, dystopian ore planet, PBR, dark background`
+
+**03 ORE_SPIRE_L_03**（双子塔バリアント）
+`Twin purple crystal mega-spires fused at the base, glassy ore towers, sharp faceted tips, dark rocky foundation, sci-fi mineral wasteland, PBR, dark background`
+
+**04 ORE_CLUSTER_M_01**（放射クラスタ）
+`Cluster of oversized purple quartz crystals radiating from cracked dark ground rock, translucent glassy facets, ore-covered dystopian planet, PBR, game prop`
+
+**05 ORE_CLUSTER_M_02**（低い岩混じり）
+`Low wide formation of purple crystals growing through broken dark boulders, mixed rock and glassy ore, dystopian mineral field, PBR`
+
+**06 ORE_CLUSTER_M_03**（鋭い斜め生え）
+`Diagonal spray of sharp purple crystal blades erupting from dark slab, aggressive angular ore growth, sci-fi dystopia, PBR`
+
+**07 ORE_SHARD_S_01**
+`Small sharp purple crystal shard formation on dark stone, glassy ore fragments, PBR, small game prop`
+
+**08 ORE_SHARD_S_02**（割れ欠けバリアント）
+`Broken purple crystal stump with scattered glassy fragments, small ore debris, dark rock, PBR, game prop`
+
+**09 RUIN_PYLON_01**（直立・頂部崩落）
+`Ruined colossal sci-fi truss pylon tower, broken collapsed top, dark weathered metal with faint conduit seams, hyper-civilization megastructure remains, dystopian, PBR`
+
+**10 RUIN_PYLON_02**（傾き・座屈）
+`Buckled leaning mega pylon ruin, twisted dark metal truss, ancient hyper-technology tower remains, dystopian battlefield, PBR`
+
+**11 RUIN_PYLON_03**（結晶浸食バリアント）
+`Ancient metal truss tower ruin partially overgrown with purple crystal veins, ore corrosion consuming hyper-civilization structure, PBR`
+
+**12 RUIN_ARCH_01**
+`Massive broken sci-fi archway bridge fragment, span structure with snapped ends, ancient hyper-technology ruin, dark metal and stone, PBR`
+
+**13 RING_PLATFORM_01**
+`Circular elevated platform ruin on short pylons, sci-fi ancient arena structure, dark metal deck with broken edges, PBR`
+
+**14 NEST_CORE_A**（管轄A: 重厚・粉砕者の巣）
+`Giant dormant energy core orb encased in brutal heavy metal cage, massive riveted dark armor plates, ancient guardian nest artifact, translucent crystal shell glimpses, PBR`
+
+**15 NEST_CORE_B**（管轄B: 整然・守護者の巣）
+`Giant dormant energy core orb in precise geometric crystalline cage, orderly lattice frame of dark metal, ancient sentinel nest artifact, PBR`
+
+**16 NEST_CORE_C**（管轄C: 尖鋭・槍騎士の巣）
+`Giant dormant energy core orb pierced by lance-like crystal spikes, aggressive angular cage, ancient guardian nest artifact, dark metal, PBR`
+
+**17 DEBRIS_PILE_01**
+`Pile of dark industrial rubble and broken machinery fragments with small purple crystal growth, dystopian battlefield debris, PBR, game prop`
+
+**18 DEBRIS_PILE_02**（大型スラブ瓦礫）
+`Heap of collapsed concrete-like dark slabs and bent metal beams, sparse purple crystal shards, ruin debris pile, PBR`
+
+**19 MEGA_SPIRE_01**（結晶主体）
+`Impossibly tall crystalline mega-spire monument, hyper-civilization skyscraper ruin piercing dark sky, purple translucent crystal fused with black metal framework, PBR`（参照 = kling v0 遠景都市）
+
+**20 MEGA_SPIRE_02**（遺構主体）
+`Colossal ruined arcology tower, dark metal super-structure with crystal-invaded floors, broken crown, dystopian hyper-civilization landmark, PBR`
+
+**21 NEST_PILLAR_01**
+`Ancient monolithic pillar of layered dark metal and glowing crystal veins, guardian nest marker obelisk, dystopian sci-fi, PBR`
 - 検品時の conform 目標は本表の寸法帯。四足・横長型は高さでなく**最大差し渡し**で conform（CLAUDE.md §6）。
 - ⚠ ポリ数は記録のみ（Nanite 前提）。リメッシュ・メッシュ編集は禁止（docs/13 §4）。
