@@ -116,8 +116,9 @@ def main():
         for s in CONTENT_SCRIPTS:
             staged = os.path.join(stage_dir, s)
             _sh.copy2(os.path.join(REPO, "tools", "ue", s), staged)
+            # 初回インポート（8K テクスチャ×13体）は低メモリ機で 20 分超 → 60 分まで許容
             r = run([ED_CMD, UPROJECT, f"-ExecutePythonScript={staged}",
-                     "-stdout", "-unattended", "-nosplash"], timeout=1200)
+                     "-stdout", "-unattended", "-nosplash"], timeout=3600)
             out = r.stdout or ""
             bad = ("LogPython: Error" in out) or ("例外あり" in out)
             done = ("END（正常終了" in out) or ("正常終了" in out) or s.startswith("02")
@@ -139,8 +140,9 @@ def main():
             exec_cmds = "xgear.HandlingV2 1, xgear.HndBench 1, xgear.HndBenchMv 1, " + exec_cmds
         cmd = [ED, UPROJECT, a.map, "-game", "-nullrhi", "-unattended", "-nosplash",
                "-log", f"-ExecCmds={exec_cmds}"]
+        # 初回 -game 起動は重量 Nanite 資産のロードで数分かかる → 余裕 8 分
         r = subprocess.run(cmd, capture_output=True, text=True,
-                           timeout=a.smoke_sec + 240, encoding="utf-8", errors="replace")
+                           timeout=a.smoke_sec + 480, encoding="utf-8", errors="replace")
         step(6, f"無人スモーク {a.smoke_sec}s 完了（ログ = Saved/Logs/XGear5.log → tools/xgear_log.py で判定）",
              True)
     else:

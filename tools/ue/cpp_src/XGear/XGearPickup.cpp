@@ -73,7 +73,8 @@ void AXGearPickup::NotifyActorBeginOverlap(AActor* OtherActor)
 {
 	Super::NotifyActorBeginOverlap(OtherActor);
 	AXGearPawn* P = Cast<AXGearPawn>(OtherActor);
-	if (!P || !P->IsPlayerControlled())
+	// v7.0: 徘徊機体（bCanPickup）も拾える = docs/19 §7 COLLECT。VSlice 追尾機は既定 false で不変
+	if (!P || (!P->IsPlayerControlled() && !P->bCanPickup))
 	{
 		return;
 	}

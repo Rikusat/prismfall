@@ -8,6 +8,8 @@
 import re
 import sys
 
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # cp932 コンソールで絵文字が落ちる対策
+
 LOG = sys.argv[1] if len(sys.argv) > 1 else r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 
 # docs/18 定数（XGearTuning.h と同値 / チェック側の帯）
@@ -19,7 +21,11 @@ VMAX_ASSAULT = 8.0     # HndClass[0].VMax（ベンチ既定機体）
 text = open(LOG, encoding="utf-8", errors="replace").read()
 
 def grab(pat):
-    return [tuple(float(x) for x in m) for m in re.findall(pat, text)]
+    out = []
+    for m in re.findall(pat, text):
+        # findall はグループ1個だと str を返す（イテレートすると1文字ずつ float() に入り事故る）
+        out.append((float(m),) if isinstance(m, str) else tuple(float(x) for x in m))
+    return out
 
 accel = grab(r"\[BENCH\] accel_time=([\d.]+) expect=([\d.]+) vmax=([\d.]+)")
 turn = grab(r"\[BENCH\] turn_v=([\d.]+) omega=([\d.]+)deg/s radius=([-\d.]+)")

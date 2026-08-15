@@ -7,6 +7,8 @@
 import re
 import sys
 
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # cp932 コンソールで絵文字が落ちる対策
+
 LOG = sys.argv[1] if len(sys.argv) > 1 else r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 
 text = open(LOG, encoding="utf-8", errors="replace").read()

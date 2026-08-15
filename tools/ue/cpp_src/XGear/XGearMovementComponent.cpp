@@ -235,6 +235,7 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	// 移動 + 壁（§5）
 	FHitResult Hit;
 	SafeMoveUpdatedComponent(Velocity * Dt, UpdatedComponent->GetComponentQuat(), true, Hit);
+	const bool bWasGrinding = P->bHndGrinding;   // [BENCH] grind は突入時のみログ（毎 Tick は 37k 行の実測スパム）
 	P->bHndGrinding = false;
 	if (Hit.IsValidBlockingHit() && FMath::Abs(Hit.Normal.Z) < 0.5f)
 	{
@@ -262,11 +263,12 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 			{
 				NewH = Vt - Vt.GetSafeNormal() * FMath::Min(HND_GrindBrake * M2CM * Dt, Vt.Size());
 				P->AddRpm(-HND_GrindBrakeRpm * Dt);
+				P->bHndGrinding = true;   // 「研ぎ接触中」= 両分岐（ログ抑制・研ぎ秒集計を一貫させる）
 			}
 			Velocity.X = NewH.X;
 			Velocity.Y = NewH.Y;
 			SlideAlongSurface(Velocity * Dt, 1.f - Hit.Time, Hit.Normal, Hit, true);
-			if (GXGearHndBenchMv)
+			if (GXGearHndBenchMv && !bWasGrinding)
 			{
 				UE_LOG(LogTemp, Log, TEXT("[BENCH] grind same=%d v=%.2f"), Same > 0.f ? 1 : 0,
 				       Velocity.Size2D() / M2CM);

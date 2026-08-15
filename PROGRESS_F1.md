@@ -83,3 +83,21 @@
   （§12a 表）。docs/18 の該当行は Ric 裁定まで未修正のまま。
 - [F]検証: docs/19 §5 の HOUND 個体値は manifest 寸法（4.0m 現物）と独立に「2.0m 級」の挙動数値 —
   再 conform 後もこの表は変更不要（挙動と寸法の分離を確認済み）。
+
+### v7 自己検証結果（2026-08-15 / CC 無人実測 — Ric 操作ゼロ）
+- **F-1 90s スモーク**: SMOKE start/end ✅ / NaNResets **0** / Mob FSM 全遷移実動
+  （CRAB Claw 命中・BEHEMOTH Stomp 命中・SENTRY Laser WINDUP・TITAN Shockwave・RPMn ショック適用）/
+  Guardian DETECT→CHASE・境界 deaggro 実測 / エージェント 6 体 persona 分化（COLLECT/FLEE）・
+  **crystal 取得 11 個/90s**（bCanPickup 修正後）/ F1-7 [HND] burst=3 dash=3 壁反発=18。
+- **XGear_Handling 100s ベンチ**: `xgear_bench_check.py` **8/8 ALL PASS** —
+  accel 1.90s vs 理論 2.00s（式 v/a の実測一致）/ turn R=v/ω 帯内 / dash Δv 6.24（期待 6.0）/
+  burst peak 1.30→settle 1.05（τ=0.25 減衰）/ bounce 45 件全て e_n 帯内 / grind 31 件 / NaN 0 / 完走。
+- **修正イテレーション（実測起点）**: スモーク武装は Tick 遅延化（-ExecCmds が BeginPlay より後）/
+  Pickup の IsPlayerControlled ゲート → bCanPickup（COLLECT 成立・VSlice 不変）/
+  accel 計測は g(RPMn) 込みの実効目標基準 / grind ログ 37k 行 → 遷移時のみ（31 件）/
+  cp932 コンソールの絵文字落ち対策（判定 2 スクリプト）。
+- 追加暫定裁定:
+  - V7-7: エージェントのクリスタル取得は**経済のみ**（F1-5 ゾーン計測はプレイヤー取得のみ計上 —
+    帰属がプレイヤー位置基準のため。ログは [MOB] agent crystal 行で可視）
+  - V7-8: 無人スモークの F1-2/F1-3 等の帯判定は**参考値**（AutoPilot は回避も採集もしない —
+    帯の正式判定は Ric 実走で行う）

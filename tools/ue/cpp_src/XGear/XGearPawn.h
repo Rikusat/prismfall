@@ -101,6 +101,11 @@ public:
 	// D-3: bot（XGearBotBrain）からの駆動。PlayerController が無い機体はこちらの入力で動く
 	void SetBotDrive(const FVector& MoveDirWorld, bool bInSpinup, bool bInBrake);
 
+	// v7.0 docs/19 §7: 徘徊機体はクリスタルを拾える（COLLECT の実体）。
+	// 既定 false = VSlice の追尾機/ダミーは拾わない（既存挙動の不可侵を保つ）
+	UPROPERTY(EditAnywhere, Category = "XGear|Agent")
+	bool bCanPickup = false;
+
 	// ---- docs/18 ハンドリング v2（v7.0 / bHandlingV2。VSlice/V0 は既定 off） ----
 	UPROPERTY(EditAnywhere, Category = "XGear|Handling")
 	bool bHandlingV2 = false;

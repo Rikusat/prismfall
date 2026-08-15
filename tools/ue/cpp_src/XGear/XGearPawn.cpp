@@ -650,9 +650,11 @@ void AXGearPawn::AutoPilot(float Dt)
 
 	if (T < 6.f)
 	{
-		// 直進: 0→v_max 計測
+		// 直進: 0→実効最高速の計測。v_tgt = vmax·g(RPMn)（docs/18 §2.1）なので、
+		// 0.99·vmax は巡航 RPMn（g≈0.75）では構造的に届かない — 実効目標を基準にする
 		if (GXGearHndBench)
 		{
+			const float VG = VMaxEff() * FMath::Pow(FMath::Clamp(EffRpm(), 0.f, HND_BurstCap), HND_Gamma);
 			if (BenchT0 < -1.5f)
 			{
 			}
@@ -660,10 +662,10 @@ void AXGearPawn::AutoPilot(float Dt)
 			{
 				BenchT0 = APt;
 			}
-			else if (BenchT0 >= 0.f && Sp >= 0.99f * VMaxEff())
+			else if (BenchT0 >= 0.f && VG > 1.f && Sp >= 0.95f * VG)
 			{
 				UE_LOG(LogTemp, Log, TEXT("[BENCH] accel_time=%.2f expect=%.2f vmax=%.2f"),
-				       APt - BenchT0, VMaxEff() / AAccEff(), VMaxEff());
+				       APt - BenchT0, VG / AAccEff(), VG);
 				BenchT0 = -2.f;   // 計測済み
 			}
 		}
@@ -950,9 +952,17 @@ void AXGearPawn::GrantCrystal()
 	Energy = FMath::Min(EnergyMax, Energy + CrystalEnergyGain);
 	RPMn = FMath::Min(1.f, RPMn + CrystalRpmGain);
 	Score += CrystalScore;
-	if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
+	if (IsPlayerControlled())
 	{
-		GM->RecordEvent(TEXT("CRYSTAL"));
+		// F1-5 のゾーン帰属はプレイヤー位置基準のため、計測イベントはプレイヤー取得のみ
+		if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
+		{
+			GM->RecordEvent(TEXT("CRYSTAL"));
+		}
+	}
+	else
+	{
+		UE_LOG(LogTemp, Log, TEXT("[MOB] agent %s crystal 取得（経済のみ・F1-5 非計上）"), *GetName());
 	}
 }
 
