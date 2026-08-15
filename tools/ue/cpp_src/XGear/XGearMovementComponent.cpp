@@ -186,6 +186,11 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	else if (FMath::Abs(TgtMps) > FMath::Abs(Fwd) && FMath::Abs(T) > 0.05f)
 	{
 		A = P->AAccEff();
+		// v8.1 設計変更4-4: ブースト中は低速からでも急加速（0 → 最高速級 ≈ HND_BoostRampSec）
+		if (P->bHndCharging)
+		{
+			A = FMath::Max(A, P->VMaxEff() * HND_ChargeSpeedCap / HND_BoostRampSec);
+		}
 	}
 	const float NewFwd = FMath::FInterpConstantTo(Fwd, TgtMps, Dt, A);
 

@@ -21,6 +21,13 @@ static FAutoConsoleVariableRef CVarXGearMobAI(
 	TEXT("xgear.MobAI"), GXGearMobAI,
 	TEXT("1 = docs/19 mob FSM active (default), 0 = static point-enemy fallback"));
 
+// 🔴 v8.1 設計変更3（Ric 裁定「PE は体当たりで狩る対象」）: 0 = PE は攻撃しない（既定）。
+// docs/19 §2/§5 の攻撃仕様は凍結・保存 — 1 で旧挙動へ即復帰（テレグラフは Guardian 専用に存続）
+static int32 GXGearPEAttack = 0;
+static FAutoConsoleVariableRef CVarXGearPEAttack(
+	TEXT("xgear.PEAttack"), GXGearPEAttack,
+	TEXT("0 = PEs never attack (v8.1 ruling: pure prey), 1 = legacy docs/19 attack FSM"));
+
 AXGearMob::AXGearMob()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -45,11 +52,13 @@ void AXGearMob::BeginPlay()
 	}
 	MobHealth = Spec->Hp;
 	HealthMax = Spec->Hp;   // Showcase 側表示との整合
+	MobMassRel = Spec->Mass;          // v8.1 設計変更3: 体当たりの手応え（ClashPower の相手側因子）
+	MobEdgeSharpness = Spec->Edge;
 	SpawnLoc = GetActorLocation();
 	WanderTarget = SpawnLoc;
 	SetMobState(EMobState::Idle);
-	UE_LOG(LogTemp, Log, TEXT("[MOB] %s ACTIVE aggro=%.0fm leash=%.0fm hp=%.0f pack=%d"),
-	       *ModelKey, Spec->AggroR, Spec->LeashR, Spec->Hp, PackIndex);
+	UE_LOG(LogTemp, Log, TEXT("[MOB] %s ACTIVE aggro=%.0fm leash=%.0fm hp=%.0f mass=%.2f edge=%.2f pack=%d peAttack=%d"),
+	       *ModelKey, Spec->AggroR, Spec->LeashR, Spec->Hp, Spec->Mass, Spec->Edge, PackIndex, GXGearPEAttack);
 }
 
 void AXGearMob::SetMobState(EMobState S)
@@ -79,7 +88,7 @@ float AXGearMob::GroundZ(float X, float Y) const
 	return GetActorLocation().Z - 100.f;
 }
 
-void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt)
+void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt, float StopDistM)
 {
 	FVector D = To - GetActorLocation();
 	D.Z = 0.f;
@@ -87,11 +96,22 @@ void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt)
 	{
 		return;
 	}
-	const FVector Step = D.GetSafeNormal() * MoveMps * M2CM * FMath::Min(Dt, MaxSimDt);
-	FVector NewLoc = GetActorLocation() + Step;
+	// 🔴 不具合17 修正②: 向きはレート制限（旧 = 毎 Tick 瞬時スナップ。目標を跨いだ瞬間に
+	// ±180° 反転が毎フレーム続き「謎の高速回転」に見えていた）
+	const float WantYaw = D.Rotation().Yaw;
+	SetActorRotation(FRotator(0.f, FMath::FixedTurn(GetActorRotation().Yaw, WantYaw,
+	                                                MOB_TurnDeg * Dt), 0.f));
+	const float DistM = D.Size() / M2CM;
+	if (DistM <= StopDistM)
+	{
+		return;   // 🔴 不具合17 修正①: 接触維持距離で停止（押し込み続けない = 振動の根を断つ）
+	}
+	// 修正③: 到達を跨がない（残距離クランプ = オーバーシュート振動の根絶）
+	const float StepCm = FMath::Min(MoveMps * M2CM * FMath::Min(Dt, MaxSimDt),
+	                                (DistM - StopDistM) * M2CM);
+	FVector NewLoc = GetActorLocation() + D.GetSafeNormal() * StepCm;
 	NewLoc.Z = GroundZ(NewLoc.X, NewLoc.Y) + 100.f;
 	SetActorLocation(NewLoc);
-	SetActorRotation(FRotator(0.f, D.Rotation().Yaw, 0.f));
 }
 
 void AXGearMob::AddHate(AXGearPawn* From, float Amount)
@@ -421,7 +441,9 @@ void AXGearMob::Tick(float DeltaSeconds)
 		if (AXGearPawn* T = TopHate())
 		{
 			const FVector D = T->GetActorLocation() - GetActorLocation();
-			SetActorRotation(FRotator(0.f, D.Rotation().Yaw, 0.f));   // 向き直り 0.4s
+			// 不具合17: 向き直りもレート制限（瞬時スナップ禁止）
+			SetActorRotation(FRotator(0.f, FMath::FixedTurn(GetActorRotation().Yaw,
+			                                                D.Rotation().Yaw, MOB_TurnDeg * Dt), 0.f));
 		}
 		if (StateT >= MOB_AlertSec)
 		{
@@ -461,25 +483,33 @@ void AXGearMob::Tick(float DeltaSeconds)
 		}
 		if (Spec->VMove > 0.f)
 		{
-			MoveGround(Goal, Spec->VMove, Dt);
+			// 不具合17 修正①: 接触維持距離 = 自カプセル半径（体当たりの的として密着を保ちつつ
+			// 目標点を跨がない。プレイヤーのスイープ円が確実に届く距離 = 狩りやすさは不変）
+			const float StopM = Capsule ? Capsule->GetScaledCapsuleRadius() / M2CM : 1.f;
+			MoveGround(Goal, Spec->VMove, Dt, StopM);
 		}
 		else
 		{
 			const FVector D = T->GetActorLocation() - GetActorLocation();
-			SetActorRotation(FRotator(0.f, D.Rotation().Yaw, 0.f));
+			SetActorRotation(FRotator(0.f, FMath::FixedTurn(GetActorRotation().Yaw,
+			                                                D.Rotation().Yaw, MOB_TurnDeg * Dt), 0.f));
 		}
-		// 攻撃選択（射程内 + CD）
-		const float DistM = FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM;
-		for (int32 i = 0; i < Spec->NumAttacks; ++i)
+		// 攻撃選択（射程内 + CD）— 🔴 v8.1 設計変更3（Ric 裁定）: PE は攻撃しない（既定）。
+		// 仕様・実装は凍結保存 = xgear.PEAttack 1 で旧挙動（WINDUP→ACTIVE→RECOVER）へ復帰可能
+		if (GXGearPEAttack)
 		{
-			if (AttackCDT[i] <= 0.f && DistM <= Spec->A[i].RangeM * (Spec->A[i].Shape == 3 ? 1.6f : 1.05f))
+			const float DistM = FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM;
+			for (int32 i = 0; i < Spec->NumAttacks; ++i)
 			{
-				AttackIdx = i;
-				AimDir = (T->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
-				UE_LOG(LogTemp, Log, TEXT("[MOB] %s WINDUP %s（%.1fs / 回避窓）"),
-				       *ModelKey, Spec->A[i].Name, Spec->A[i].Windup);
-				SetMobState(EMobState::Windup);
-				break;
+				if (AttackCDT[i] <= 0.f && DistM <= Spec->A[i].RangeM * (Spec->A[i].Shape == 3 ? 1.6f : 1.05f))
+				{
+					AttackIdx = i;
+					AimDir = (T->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+					UE_LOG(LogTemp, Log, TEXT("[MOB] %s WINDUP %s（%.1fs / 回避窓）"),
+					       *ModelKey, Spec->A[i].Name, Spec->A[i].Windup);
+					SetMobState(EMobState::Windup);
+					break;
+				}
 			}
 		}
 		break;

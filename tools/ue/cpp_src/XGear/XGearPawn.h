@@ -157,6 +157,9 @@ public:
 	// ---- v8 動画準拠ビジュアル（docs/21 / VisualV8 ゲート・VSlice/V0 不変） ----
 	// キルカメラ（G-5）: 移動は奪わず視線だけ寄せる（動画 9〜11.5s の文法）。Loc = 死の位置
 	void StartKillCam(const FVector& Loc);
+
+	// v8.1 設計変更5: R = ロックオン（既定ソフト = カメラバイアスのみ / xgear.HardLock 1 = 機首追尾）
+	AActor* GetLockTarget() const { return LockTarget.Get(); }
 	// F-1 で複数 Guardian が同時に追うため、追跡者集合で管理（v6.0。単独 Warden の挙動は不変）
 	void SetChasedByWarden(AActor* Warden, bool bChased);
 	void TakeClashDamage(float HpAmount);          // §2.2 適用（pvp_damage_floor で 0 には落ちない）
@@ -261,8 +264,15 @@ private:
 	bool bVisualResolved = false;
 	float KillCamT = 0.f;                // G-5: >0 の間、視線を KillCamLoc へ寄せる
 	FVector KillCamLoc = FVector::ZeroVector;
-	float CamYawSmooth = 0.f;            // キルカメラの視線ヨー（FixedTurn で NaN 罠を回避）
+	float CamYawSmooth = 0.f;            // キルカメラ/ロックの視線ヨー（FixedTurn で NaN 罠を回避）
 	bool bCamYawInit = false;
+
+	// ---- v8.1（100点回の所見反映） ----
+	bool bBoostToggle = false;           // 設計変更4-4: Shift = トグルブースト
+	bool bPrevShift = false;
+	bool bPrevLockKey = false;           // 設計変更5: R = ロックオン
+	TWeakObjectPtr<AActor> LockTarget;
+	void UpdateLockOn(APlayerController* PC);   // 取得/解除/喪失 + hardlock 操舵
 	float ShakeTimer = 0.f;              // B-2
 	float KbImmuneTimer = 0.f;           // A-3 予備ノブ（KnockbackImmunitySec=0 で無効）
 	float GlobalHitTimer = 0.f;          // 挟撃 cooldown 案A（GlobalHitCooldownSec=0 で無効）

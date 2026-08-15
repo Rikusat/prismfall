@@ -44,6 +44,13 @@ public:
 	UPROPERTY(EditAnywhere, Category = "XGear|Clash", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float FakeRPMn = 0.5f;
 
+	// v8.1 設計変更3: 体当たり狩りの手応え（Mob が MobSpecs から設定。既定 1.0 = V-0 挙動不変）
+	UPROPERTY(EditAnywhere, Category = "XGear|Clash", meta = (ClampMin = "0.8", ClampMax = "1.4"))
+	float MobMassRel = 1.0f;
+
+	UPROPERTY(EditAnywhere, Category = "XGear|Clash", meta = (ClampMin = "0.8", ClampMax = "1.2"))
+	float MobEdgeSharpness = 1.0f;
+
 	// ---- F-1 ポイントエネミー化（v6.0 / 既定 false = V-0 検品挙動は完全不変） ----
 	UPROPERTY(EditAnywhere, Category = "XGear|F1")
 	bool bDestructible = false;

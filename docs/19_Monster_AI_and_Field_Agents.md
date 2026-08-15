@@ -53,6 +53,17 @@ IDLE ──(wander timer)──▶ WANDER ──(帰着)──▶ IDLE
 ---
 
 ## 2. 攻撃テレグラフ標準(TERA トレース)
+
+> 🔴 **v8.1 凍結（Ric 裁定 2026-08-16 / 設計変更3 = 狩りの純化）**: **PE は攻撃しない。**
+> 本節と §3・§5 の攻撃仕様（テレグラフ・WINDUP/ACTIVE/RECOVER・攻撃列）は **PE については
+> 凍結・保存**（削除しない。`xgear.PEAttack 1` で即復帰）。**テレグラフの実装と思想は
+> Guardian 専用として存続**（windup 赤リング = 回避の要）。
+> PE の FSM は IDLE/WANDER/ALERT/CHASE(接近のみ・接触維持距離で停止)/RETURN —
+> 「逃げる・向かってくる・群れる」**体当たりで狩る対象**。狩りの手応え = 既存 ClashPower:
+> プレイヤーの RPMn・速度 vs **PE の mass・edge**（§5 新列）で D と反動が決まり、
+> 「強い PE ほどぶつかると重い（kb で自分が跳ね返され低速化）」は数式の帰結として成立
+> （Ric 指示「相手の強度によって反動を受ける」= docs/02 §2.2 の既存挙動。数式変更なし）。
+
 | フェーズ | 内容 |
 |---|---|
 | WINDUP | 0.6〜1.5s。**足元に赤デカール(形状=判定範囲)**、モーション溜め。回避窓 |
@@ -81,7 +92,22 @@ kb       = 個体値(m/s)
 
 ## 5. 個体別パラメータ(挙動のみ・寸法/ポイントは docs 優先)
 
-| キー | 役割 | aggro_r | leash_r | v_move | HP | 攻撃(windup / 形状 / dmg / kb / RPMshock / CD) | 弱点 | social | respawn |
+> 🔴 v8.1: 「攻撃」列は凍結（§2 の但し書き）。**新列 = 体当たり狩りの手応え（mass / edge）**:
+>
+> | キー | 役割の手応え | mass | edge |
+> |---|---|---|---|
+> | MON_CRYSTAL_SPIDER | 脆い小物 = 弾き飛ばせる | 0.85 | 0.90 |
+> | MON_SHARD_GOLEM | 重い壁 = 正面からは自分が跳ねる | 1.35 | 1.00 |
+> | MON_SHIELD_CRAB | 前殻 = 硬くて痛い(側背面を取れ) | 1.20 | 1.15 |
+> | MON_PRISM_SENTRY | 据え物 = 重いが鈍い | 1.30 | 0.80 |
+> | MON_SHARD_HOUND | すばしこい獲物 | 0.85 | 0.95 |
+> | MON_CRYSTAL_BEHEMOTH | 大物 = 突っ込むと大反動 | 1.40 | 1.10 |
+> | MON_CRUSHER_TITAN | 巣主 = 最重最硬(高 RPMn でしか割に合わない) | 1.40 | 1.20 |
+>
+> 値域 = docs/02 §2.1 の MassRel 0.8〜1.4 / EdgeSharpness 0.8〜1.2 に収めた。FakeRPMn（回転の脅威度）
+> は 07 の tier 表のまま。**弱点倍率（§4）と社会 aggro・リーシュ・群れ行動は不変** = 位置取り教育は残る。
+
+| キー | 役割 | aggro_r | leash_r | v_move | HP | 攻撃(windup / 形状 / dmg / kb / RPMshock / CD)【凍結】 | 弱点 | social | respawn |
 |---|---|---|---|---|---|---|---|---|---|
 | MON_CRYSTAL_SPIDER | 群れ・雑魚 | 14 | 30 | 7.0 | 120 | Lunge: 0.6 / line 3m / 25 / 1.5 / light / 2.0 | 全周 ×1.0 | 12 | 20 |
 | MON_SHARD_GOLEM | 鈍重タンク | 12 | 25 | 3.5 | 400 | Slam: 1.2 / circle 3m / 70 / 3.5 / heavy / 3.5 | 背面 ×1.4 | 0 | 40 |

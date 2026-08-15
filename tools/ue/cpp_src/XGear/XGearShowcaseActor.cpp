@@ -90,8 +90,8 @@ FXGearClashParty AXGearShowcaseActor::MakeParty() const
 {
 	FXGearClashParty P;
 	P.RPMn = FakeRPMn;
-	P.MassRel = 1.f;
-	P.EdgeSharpness = 1.f;
+	P.MassRel = MobMassRel;             // v8.1: 個体の重さ（既定 1.0 = 旧挙動）
+	P.EdgeSharpness = MobEdgeSharpness; // v8.1: 個体の鋭さ（同上）
 	P.SpinDir = 1;
 	P.Location = GetActorLocation();
 	P.Forward = GetActorForwardVector();

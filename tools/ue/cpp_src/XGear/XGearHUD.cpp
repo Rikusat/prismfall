@@ -130,8 +130,14 @@ void AXGearHUD::DrawHUD()
 
 	APawn* Own = GetOwningPawn();
 	const FVector Eye = Own ? Own->GetActorLocation() : FVector::ZeroVector;
+	AXGearPawn* OwnGear = Cast<AXGearPawn>(Own);
+	AActor* Lock = OwnGear ? OwnGear->GetLockTarget() : nullptr;
 
-	// --- ネームプレート（docs/21 G-6: 種別色分け） ---
+	// --- ネームプレート（docs/21 G-6: 種別色分け。v8.1: ロック対象は ▶名前◀ で強調） ---
+	auto PlateName = [&](AActor* A, const FString& Name)
+	{
+		return (A == Lock) ? FString::Printf(TEXT("▶ %s ◀"), *Name) : Name;
+	};
 	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
 	{
 		if (It->MobState == EMobState::Dead
@@ -141,7 +147,7 @@ void AXGearHUD::DrawHUD()
 		}
 		FString Name = It->ModelKey;
 		Name.RemoveFromStart(TEXT("MON_"));
-		DrawPlate(It->GetActorLocation() + FVector(0, 0, 320.f), Name,
+		DrawPlate(It->GetActorLocation() + FVector(0, 0, 320.f), PlateName(*It, Name),
 		          FColor(255, 160, 60), It->MobHpFrac());   // PE = 橙
 	}
 	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
@@ -152,7 +158,7 @@ void AXGearHUD::DrawHUD()
 		{
 			continue;
 		}
-		DrawPlate(A->GetActorLocation() + FVector(0, 0, 180.f), TEXT("ENEMY X-GEAR"),
+		DrawPlate(A->GetActorLocation() + FVector(0, 0, 180.f), PlateName(A, TEXT("ENEMY X-GEAR")),
 		          FColor(255, 70, 60), A->HPn());            // 敵機 = 赤（動画準拠の表記）
 	}
 	for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
@@ -161,8 +167,27 @@ void AXGearHUD::DrawHUD()
 		{
 			continue;
 		}
-		DrawPlate(It->GetActorLocation() + FVector(0, 0, 1350.f), TEXT("GUARDIAN"),
+		DrawPlate(It->GetActorLocation() + FVector(0, 0, 1350.f), PlateName(*It, TEXT("GUARDIAN")),
 		          FColor(190, 110, 255), -1.f);              // Guardian = 紫・HP バー無し（不滅の圧）
+	}
+
+	// v8.1 設計変更5: ロック対象が画面外のとき、画面端に方向インジケータ
+	if (Lock && Canvas)
+	{
+		const FVector S = Project(Lock->GetActorLocation() + FVector(0, 0, 200.f));
+		const bool bOff = S.Z <= 0.f || S.X < 0 || S.X > Canvas->SizeX || S.Y < 0 || S.Y > Canvas->SizeY;
+		if (bOff && OwnGear)
+		{
+			const FVector To = Lock->GetActorLocation() - OwnGear->GetActorLocation();
+			const float DYaw = FMath::FindDeltaAngleDegrees(
+				OwnGear->GetActorRotation().Yaw, To.GetSafeNormal2D().Rotation().Yaw);
+			UFont* F = GEngine->GetSmallFont();
+			const FString Ind = DYaw >= 0 ? TEXT("LOCK ▶") : TEXT("◀ LOCK");
+			float TW = 0.f, TH = 0.f;
+			GetTextSize(Ind, TW, TH, F);
+			DrawText(Ind, FLinearColor(FColor(255, 200, 80)),
+			         DYaw >= 0 ? Canvas->SizeX - TW - 8.f : 8.f, Canvas->SizeY * 0.45f, F);
+		}
 	}
 
 	DrawMinimalPlayerHud();

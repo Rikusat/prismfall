@@ -9,6 +9,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
+#include "EngineUtils.h"                 // TActorIterator（v8.1 ロックオン取得）
 #include "Engine/HitResult.h"            // FHitResult（IWYU 明示）
 #include "Engine/OverlapResult.h"        // 🔴 v5.2: FOverlapResult の完全型（UE5.3+ は WorldCollision.h だと前方宣言のみ）
 #include "Engine/Scene.h"                // FPostProcessSettings / EAutoExposureMethod（不具合14 明度ノブ）
@@ -28,6 +29,7 @@
 #include "XGearTuning.h"
 #include "XGearVfx.h"
 #include "XGearVSGameMode.h"
+#include "XGearWarden.h"
 
 using namespace XGearTuning;
 
@@ -82,6 +84,14 @@ static float GXGearGamma = 0.f;
 static FAutoConsoleVariableRef CVarXGearGamma(
 	TEXT("xgear.Gamma"), GXGearGamma,
 	TEXT("brightness knob: uniform ColorGamma override on player camera (0 = off, >1 = brighter mids)"));
+
+// v8.1 設計変更5: R = ロックオン。既定 = ソフト（対象マーク + HUD 強調 + カメラ緩バイアス。
+// 機首は自動旋回しない = 位置取りの読み合い（側背面・回転方向）を自動化しない = 蟲毒原則1 保護）。
+// xgear.HardLock 1 = カメラ + 機首の完全追尾（比較検証用・既定 OFF・Ric 最終裁定待ち）
+static int32 GXGearHardLock = 0;
+static FAutoConsoleVariableRef CVarXGearHardLock(
+	TEXT("xgear.HardLock"), GXGearHardLock,
+	TEXT("R lock-on stage2: 1 = camera+nose full tracking (default 0 = soft lock only)"));
 
 // ヒットストップ（docs/18 §6）: グローバル微小 dilation を実時間で復元
 static double GXGearHitStopUntilReal = 0.0;
@@ -447,7 +457,11 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		UpdateFacing(DeltaSeconds);
 	}
 	DisplayRPMn = RPMn;                  // 権威側は表示 = 実値
-	UpdateVisualSpin(DeltaSeconds, SpinDir, DisplayRPMn);
+	// v8.1 設計変更4-2: 見た目回転を速度にも連動（アイドル 30% + 速度比例 70%。内部 RPMn・判定は不変。
+	// 「回転 = 速度 = 攻撃力」が視覚で読める = R-3 / docs/18 §2.0 の分離は保ったまま表示だけ変える）
+	const float SpinSpF = VIS_SpinIdleMul + VIS_SpinSpeedMul
+		* FMath::Clamp(GetVelocity().Size2D() / (VMaxEff() * M2CM), 0.f, 1.f);
+	UpdateVisualSpin(DeltaSeconds, SpinDir, DisplayRPMn * SpinSpF);
 
 	if (!bHandlingV2 && !MoveInputWorld.IsNearlyZero())
 	{
@@ -483,7 +497,10 @@ void AXGearPawn::TickSimulatedProxy(float Dt)
 {
 	// RPMn は「変化時のみ受信 + クライアント補間」（D-3 裁定）。表示にしか使わない
 	DisplayRPMn = FMath::FInterpTo(DisplayRPMn, TargetRPMn, Dt, GXGearRpmInterpSpeed);
-	UpdateVisualSpin(Dt, SpinDirRep, DisplayRPMn);
+	// v8.1 4-2: proxy 側も速度連動（レプリケート済み速度から）
+	const float SpF = VIS_SpinIdleMul + VIS_SpinSpeedMul
+		* FMath::Clamp(GetVelocity().Size2D() / (VMaxEff() * M2CM), 0.f, 1.f);
+	UpdateVisualSpin(Dt, SpinDirRep, DisplayRPMn * SpF);
 }
 
 void AXGearPawn::UpdateNetSync()
@@ -526,14 +543,39 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		+ (PC->IsInputKeyDown(EKeys::S) ? -1.f : 0.f);
 	HndSteer = (PC->IsInputKeyDown(EKeys::D) ? 1.f : 0.f)
 		- (PC->IsInputKeyDown(EKeys::A) ? 1.f : 0.f);
-	bHndBrake = PC->IsInputKeyDown(EKeys::LeftControl);
+	// v8.1 設計変更4-3: 役割分担 = Ctrl は「テクニカル」（ドリフト・急旋回の係数キー）/
+	// B は「純ブレーキ」（スロットルを殺して a_brake で停止まで。慣性 = 制動距離は速度に比例）
+	const bool bCtrl = PC->IsInputKeyDown(EKeys::LeftControl);
+	const bool bFullBrake = PC->IsInputKeyDown(EKeys::B);
+	bHndBrake = bCtrl || bFullBrake;
+	if (bFullBrake)
+	{
+		HndThrottle = 0.f;   // B はスロットルより強い（踏めば止まる）
+	}
 	bBraking = bHndBrake;
-	bBotSpinup = PC->IsInputKeyDown(EKeys::LeftShift);   // v2 のチャージフラグ（bot は v2 経路に来ない）
 
-	// ドリフト（§3.2）: brake + steer + |v| > 0.5 v_max。解放 ≥0.8s でミニブースト
+	// v8.1 設計変更4-4: Shift = トグルブースト（長押し → 切替式。Energy 枯渇 or 再押下で解除）
+	const bool bShift = PC->IsInputKeyDown(EKeys::LeftShift);
+	if (bShift && !bPrevShift)
+	{
+		bBoostToggle = !bBoostToggle;
+		UE_LOG(LogTemp, Log, TEXT("[HND] boost %s（Shift トグル / Energy %.0f）"),
+		       bBoostToggle ? TEXT("ON") : TEXT("OFF"), Energy);
+	}
+	bPrevShift = bShift;
+	if (Energy <= 0.f)
+	{
+		bBoostToggle = false;   // 枯渇で自然解除（regen 後は再度 Shift）
+	}
+	bBotSpinup = bBoostToggle;   // v2 のチャージフラグ（bot/AutoPilot は直接書く = 従来どおり保持型）
+
+	// v8.1 設計変更5: R = ロックオン（ソフト既定 / xgear.HardLock で機首追尾）
+	UpdateLockOn(PC);
+
+	// ドリフト（§3.2）: **Ctrl** + steer + |v| > 0.5 v_max。解放 ≥0.8s でミニブースト（B では発動しない）
 	const float Sp = GetVelocity().Size2D() / M2CM;
 	const bool bWasDrift = bHndDrifting;
-	bHndDrifting = bHndBrake && FMath::Abs(HndSteer) > 0.1f && Sp > 0.5f * VMaxEff();
+	bHndDrifting = bCtrl && FMath::Abs(HndSteer) > 0.1f && Sp > 0.5f * VMaxEff();
 	if (bHndDrifting)
 	{
 		DriftHoldT += Dt;
@@ -650,6 +692,19 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 		if (To.SizeSquared2D() > 1.f)
 		{
 			DesiredYaw = To.GetSafeNormal2D().Rotation().Yaw;
+		}
+	}
+	else if (AActor* LT = LockTarget.Get())
+	{
+		// v8.1 設計変更5 ソフトロック: カメラだけ対象方向へ緩くバイアス（上限 ±LOCK_CamBiasDeg。
+		// 機首は回さない）。hardlock（xgear.HardLock 1）はカメラも完全追尾
+		const FVector To = LT->GetActorLocation() - GetActorLocation();
+		if (To.SizeSquared2D() > 1.f)
+		{
+			const float TgtYaw = To.GetSafeNormal2D().Rotation().Yaw;
+			const float DYaw = FMath::FindDeltaAngleDegrees(BaseYaw, TgtYaw);
+			DesiredYaw = GXGearHardLock ? TgtYaw
+			           : BaseYaw + FMath::Clamp(DYaw, -LOCK_CamBiasDeg, LOCK_CamBiasDeg);
 		}
 	}
 	CamYawSmooth = FMath::FixedTurn(CamYawSmooth, DesiredYaw, VIS_KillCamTurnDeg * Dt);
@@ -1082,8 +1137,113 @@ void AXGearPawn::SetupVisualV8()
 	Trail = NewObject<UXGearTrailComponent>(this, TEXT("Trail"));
 	Trail->RegisterComponent();
 	Trail->SetTrailColor(Faction);
-	UE_LOG(LogTemp, Log, TEXT("[VIS] v8 有効化 %s（%s / underglow+trail）"), *GetName(),
-	       bPlayer ? TEXT("player=blue") : TEXT("agent=red"));
+
+	// v8.1 G-15（前倒し）: X-GEAR 3D モデルを機体に適用（02 インポート済みアセットを soft-load。
+	// 見つからないマップでは基本形状のまま = 挙動不変。判定はカプセル/スイープ円のまま = §2.0 分離）
+	const TCHAR* MeshPath = bPlayer
+		? TEXT("/Game/XGear/AI/GM_EVO_01/GM_EVO_01_ai/StaticMeshes/GM_EVO_01_ai.GM_EVO_01_ai")
+		: TEXT("/Game/XGear/AI/GM_EVO_R01/GM_EVO_R01_ai/StaticMeshes/GM_EVO_R01_ai.GM_EVO_R01_ai");
+	UStaticMesh* GearMesh = LoadObject<UStaticMesh>(nullptr, MeshPath);
+	if (!GearMesh && !bPlayer)
+	{
+		GearMesh = LoadObject<UStaticMesh>(nullptr,
+			TEXT("/Game/XGear/AI/GM_EVO_01/GM_EVO_01_ai/StaticMeshes/GM_EVO_01_ai.GM_EVO_01_ai"));
+	}
+	if (GearMesh)
+	{
+		Body->SetStaticMesh(GearMesh);
+		Body->SetWorldScale3D(FVector(1.f));   // conform 済み = 実寸（全幅 1.35m 基準）
+		// glb は原点 = 中心・-Y 前方規約（docs/05 §6）。接地は既存のホバー系に任せ、
+		// 視覚回転（UpdateVisualSpin = Body の相対ヨー）はそのまま機体全体が回る = ギアらしさ
+		Body->SetRelativeLocation(FVector(0.f, 0.f,
+			-Capsule->GetScaledCapsuleHalfHeight() + 12.f));
+		BladeMarker->SetHiddenInGame(true);
+	}
+	UE_LOG(LogTemp, Log, TEXT("[VIS] v8 有効化 %s（%s / underglow+trail%s）"), *GetName(),
+	       bPlayer ? TEXT("player=blue") : TEXT("agent=red"),
+	       GearMesh ? TEXT("+GM mesh") : TEXT(""));
+}
+
+void AXGearPawn::UpdateLockOn(APlayerController* PC)
+{
+	const bool bLockKey = PC->IsInputKeyDown(EKeys::R);
+	if (bLockKey && !bPrevLockKey)
+	{
+		if (LockTarget.IsValid())
+		{
+			UE_LOG(LogTemp, Log, TEXT("[LOCK] 解除（R 再押下）"));
+			LockTarget = nullptr;
+		}
+		else
+		{
+			// 取得: 前方 ±75° / LOCK_RangeM 内の最寄り（Mob → 敵機体 → Guardian の順で同距離帯を評価）
+			AActor* Best = nullptr;
+			float BestD = LOCK_RangeM;
+			auto Consider = [&](AActor* A, float PriorityBonusM)
+			{
+				const FVector To = A->GetActorLocation() - GetActorLocation();
+				const float D = To.Size2D() / M2CM;
+				const float Dot = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(),
+				                                      To.GetSafeNormal2D());
+				if (D < BestD + PriorityBonusM && Dot > 0.26f)   // cos75°
+				{
+					BestD = D - PriorityBonusM;
+					Best = A;
+				}
+			};
+			for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+			{
+				if (It->MobState != EMobState::Dead)
+				{
+					Consider(*It, 5.f);   // 主獲物 = PE を少し優先
+				}
+			}
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+			{
+				if (*It != this && !It->IsDying())
+				{
+					Consider(*It, 0.f);
+				}
+			}
+			for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+			{
+				Consider(*It, 0.f);
+			}
+			LockTarget = Best;
+			UE_LOG(LogTemp, Log, TEXT("[LOCK] %s（R / dist %.0fm / hard=%d）"),
+			       Best ? *Best->GetName() : TEXT("対象なし"), Best ? BestD : 0.f, GXGearHardLock);
+		}
+	}
+	bPrevLockKey = bLockKey;
+
+	// 喪失条件: 死亡/非表示/距離
+	if (AActor* T = LockTarget.Get())
+	{
+		bool bDrop = FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM > LOCK_BreakM
+			|| T->IsHidden();
+		if (const AXGearMob* M = Cast<AXGearMob>(T))
+		{
+			bDrop |= (M->MobState == EMobState::Dead);
+		}
+		if (const AXGearPawn* P2 = Cast<AXGearPawn>(T))
+		{
+			bDrop |= P2->IsDying();
+		}
+		if (bDrop)
+		{
+			UE_LOG(LogTemp, Log, TEXT("[LOCK] 喪失（距離/死亡）"));
+			LockTarget = nullptr;
+		}
+	}
+
+	// 第2段（xgear.HardLock）: 機首の完全追尾 = ステア注入（プレイヤーの左右入力より優先）
+	if (GXGearHardLock && LockTarget.IsValid())
+	{
+		const FVector To = LockTarget.Get()->GetActorLocation() - GetActorLocation();
+		const float DYaw = FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw,
+		                                                To.GetSafeNormal2D().Rotation().Yaw);
+		HndSteer = FMath::Clamp(DYaw / LOCK_HardSteerDiv, -1.f, 1.f);
+	}
 }
 
 void AXGearPawn::StartKillCam(const FVector& Loc)
@@ -1625,7 +1785,7 @@ void AXGearPawn::DrawDebug() const
 		LastClashText.IsEmpty() ? TEXT("(no clash yet)") : LastClashText);
 	GEngine->AddOnScreenDebugMessage(K + 4, 1.f, FColor::Cyan,
 		bHandlingV2
-			? TEXT("WASD 走行 / Shift ブースト(持続) / Ctrl ブレーキ+A/D ドリフト / Space ダッシュ / LMB・E バースト / Q 逆回転 / F2 コンソール")
+			? TEXT("WASD 走行 / Shift ブースト(トグル) / B ブレーキ / Ctrl+A/D ドリフト / R ロックオン / Space ダッシュ / LMB・E バースト / Q 逆回転 / F1 HUD / F2 コンソール")
 			: TEXT("WASD move / Mouse yaw / Shift spinup / Ctrl brake / Space dash / Q spin-flip / F2 console"));
 	// D-3 切り分け用: 実行バイナリのタグ / 実際に走っているマップ / NaN リセット累計（増えたら異常）
 	GEngine->AddOnScreenDebugMessage(K + 5, 1.f,

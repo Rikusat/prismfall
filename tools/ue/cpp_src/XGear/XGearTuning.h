@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v8.0 (2026-08-16 動画準拠: 鏡面/軌跡/破砕/killcam/HUD)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v8.1 (2026-08-16 100点回反映: PE純化/トグルB/ロック/回転修正)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -274,14 +274,16 @@ namespace XGearTuning
 	constexpr float CAM_DriftBlend = 0.40f;      // ドリフト中の速度方向ブレンド
 
 	// クラス表（docs/18 §7。SPINNER=ASSAULT 基準。写像は暫定裁定 = EVO→ASSAULT / R→RUSH）
+	// 🔴 v8.1 設計変更4-1（Ric 所見）: v_max を一律 +25%（ASSAULT 8.0→10.0。クラス相対比は維持）。
+	//    体感調整枠 — docs/18 §7 の旧値へ戻すには ×0.8。§10 ベンチ期待値は実測 v_max から導出 = 自動追従。
 	enum class EHndClass : uint8 { Assault = 0, Rush, Bulk, Agile, Phantom };
 	struct FHndClassSpec { float VMax, AAcc, Omega0Deg, KCharge, EN, Mass, Edge; };
 	inline const FHndClassSpec HndClass[5] = {
-		{8.0f, 3.0f, 180.f, 0.35f, 0.35f, 1.00f, 1.00f},   // ASSAULT
-		{10.0f, 2.4f, 120.f, 0.28f, 0.45f, 0.85f, 0.90f},  // RUSH
-		{6.5f, 2.0f, 140.f, 0.25f, 0.22f, 1.35f, 1.15f},   // BULK
-		{7.5f, 4.0f, 220.f, 0.45f, 0.35f, 0.85f, 0.90f},   // AGILE
-		{8.5f, 3.5f, 170.f, 0.40f, 0.40f, 0.75f, 0.85f},   // PHANTOM
+		{10.0f, 3.0f, 180.f, 0.35f, 0.35f, 1.00f, 1.00f},   // ASSAULT（8.0→10.0）
+		{12.5f, 2.4f, 120.f, 0.28f, 0.45f, 0.85f, 0.90f},   // RUSH（10.0→12.5）
+		{8.125f, 2.0f, 140.f, 0.25f, 0.22f, 1.35f, 1.15f},  // BULK（6.5→8.125）
+		{9.375f, 4.0f, 220.f, 0.45f, 0.35f, 0.85f, 0.90f},  // AGILE（7.5→9.375）
+		{10.625f, 3.5f, 170.f, 0.40f, 0.40f, 0.75f, 0.85f}, // PHANTOM（8.5→10.625）
 	};
 	// 進化倍率（docs/18 §7 / evo 1..3 → index 0..2）
 	inline const float EvoVmax[3] = {1.00f, 1.06f, 1.12f};
@@ -312,29 +314,34 @@ namespace XGearTuning
 		uint8 Shape;
 		float ShapeParam;
 	};
+	// 🔴 v8.1 設計変更3（Ric 裁定）: PE は攻撃しない = 「体当たりで狩る対象」へ純化。
+	//   A[]（攻撃仕様）は**凍結・保存**（xgear.PEAttack 1 で旧挙動へ復帰可能。テレグラフ実装は
+	//   Guardian 専用として存続）。狩りの力学 = 既存 ClashPower — Mass/Edge が個体の「手応え」:
+	//   強い PE ほど重く（kb 反動が大きく = 自分が跳ね返される）鋭い（削られる）。数式は不変。
 	struct FMobSpec
 	{
 		const TCHAR* Key;
 		float AggroR, LeashR, WanderR, VMove, Hp, FrontalMul, RearMul, SocialR, Respawn;
+		float Mass, Edge;   // v8.1: 体当たり狩りの手応え（docs/02 §2.1 の MassRel/EdgeSharpness）
 		int32 NumAttacks;
 		FMobAttack A[2];
 	};
 	inline const FMobSpec MobSpecs[] = {
-		{TEXT("MON_CRYSTAL_SPIDER"), 14, 30, 10, 7.0f, 120, 1.0f, 1.0f, 12, 20, 1,
+		{TEXT("MON_CRYSTAL_SPIDER"), 14, 30, 10, 7.0f, 120, 1.0f, 1.0f, 12, 20, 0.85f, 0.90f, 1,
 		 {{TEXT("Lunge"), 0.6f, 0.2f, 3.f, 25, 1.5f, MOB_RpmShockLight, 2.0f, 2, 0}}},
-		{TEXT("MON_SHARD_GOLEM"), 12, 25, 8, 3.5f, 400, 1.0f, 1.4f, 0, 40, 1,
+		{TEXT("MON_SHARD_GOLEM"), 12, 25, 8, 3.5f, 400, 1.0f, 1.4f, 0, 40, 1.35f, 1.00f, 1,
 		 {{TEXT("Slam"), 1.2f, 0.2f, 3.f, 70, 3.5f, MOB_RpmShockHeavy, 3.5f, 0, 0}}},
-		{TEXT("MON_SHIELD_CRAB"), 12, 25, 8, 4.5f, 320, 0.3f, 1.5f, 8, 40, 2,
+		{TEXT("MON_SHIELD_CRAB"), 12, 25, 8, 4.5f, 320, 0.3f, 1.5f, 8, 40, 1.20f, 1.15f, 2,
 		 {{TEXT("Claw"), 0.8f, 0.2f, 2.5f, 45, 2.5f, MOB_RpmShockMid, 2.5f, 1, 90},
 		  {TEXT("Charge"), 1.0f, 0.3f, 8.f, 60, 4.0f, MOB_RpmShockHeavy, 6.0f, 2, 0}}},
-		{TEXT("MON_PRISM_SENTRY"), 25, 0, 0, 0.f, 500, 1.0f, 1.0f, 0, 90, 1,
+		{TEXT("MON_PRISM_SENTRY"), 25, 0, 0, 0.f, 500, 1.0f, 1.0f, 0, 90, 1.30f, 0.80f, 1,
 		 {{TEXT("Laser"), 1.5f, 0.3f, 25.f, 80, 2.0f, MOB_RpmShockMid, 4.0f, 2, 0}}},   // 側面×1.3 は cpp 特例
-		{TEXT("MON_SHARD_HOUND"), 18, 35, 12, 8.5f, 180, 1.0f, 1.0f, 20, 30, 1,
+		{TEXT("MON_SHARD_HOUND"), 18, 35, 12, 8.5f, 180, 1.0f, 1.0f, 20, 30, 0.85f, 0.95f, 1,
 		 {{TEXT("Bite"), 0.5f, 0.2f, 2.f, 30, 2.0f, MOB_RpmShockLight, 1.5f, 1, 60}}},
-		{TEXT("MON_CRYSTAL_BEHEMOTH"), 16, 40, 10, 5.5f, 900, 1.0f, 1.3f, 0, 120, 2,
+		{TEXT("MON_CRYSTAL_BEHEMOTH"), 16, 40, 10, 5.5f, 900, 1.0f, 1.3f, 0, 120, 1.40f, 1.10f, 2,
 		 {{TEXT("Rush"), 1.0f, 0.3f, 12.f, 90, 5.0f, MOB_RpmShockHeavy, 5.0f, 2, 0},
 		  {TEXT("Stomp"), 1.3f, 0.2f, 5.f, 110, 4.0f, MOB_RpmShockHeavy, 6.0f, 0, 0}}},
-		{TEXT("MON_CRUSHER_TITAN"), 20, 45, 10, 4.0f, 1800, 1.0f, 1.2f, 0, 180, 2,
+		{TEXT("MON_CRUSHER_TITAN"), 20, 45, 10, 4.0f, 1800, 1.0f, 1.2f, 0, 180, 1.40f, 1.20f, 2,
 		 {{TEXT("Slam"), 1.5f, 0.2f, 6.f, 150, 6.0f, MOB_RpmShockHeavy, 5.0f, 0, 0},
 		  {TEXT("Shockwave"), 2.0f, 0.3f, 6.f, 100, 5.0f, MOB_RpmShockHeavy, 10.0f, 3, 14}}},
 	};
@@ -385,6 +392,21 @@ namespace XGearTuning
 	constexpr float VIS_KillCamTurnDeg     = 200.f;   // 視線旋回速度（FixedTurn = NaN 罠 §4-17 回避）
 	// ネームプレート（G-6）/ 極小 HUD（G-8）
 	constexpr float VIS_NameplateRangeM    = 70.f;
+
+	// ================= v8.1（Ric 検収 100 点回の所見反映 / 2026-08-16） ====================
+	// 設計変更4-2: 見た目回転の速度連動（内部 RPMn・判定は不変 = §2.0 の分離を保ったまま
+	// 「回転 = 速度 = 攻撃力」が視覚で読める。アイドル 30% + 速度比例 70%）
+	constexpr float VIS_SpinIdleMul    = 0.30f;
+	constexpr float VIS_SpinSpeedMul   = 0.70f;
+	// 設計変更4-4: Shift = トグルブースト。ON 中は低速からでも急加速（0→最高速級 ≈ RampSec）
+	constexpr float HND_BoostRampSec   = 1.2f;   // 立ち上がり（CFG・体感調整枠）
+	// 設計変更5: R = ロックオン二段（既定 = ソフト / xgear.HardLock 1 = カメラ+機首の完全追尾）
+	constexpr float LOCK_RangeM        = 70.f;   // 取得距離
+	constexpr float LOCK_BreakM        = 90.f;   // 喪失距離
+	constexpr float LOCK_CamBiasDeg    = 22.f;   // ソフトロックのカメラバイアス上限（機首は回さない）
+	constexpr float LOCK_HardSteerDiv  = 40.f;   // ハードロック: Δyaw がこの角度でフルステア
+	// 不具合17: Mob の向き変更レート上限（瞬時スナップが接触距離で ±180° 振動 = 謎の高速回転の正体）
+	constexpr float MOB_TurnDeg        = 220.f;  // °/s（読める向き直り = TERA 流儀）
 
 	// ---- スパイク専用（docs 未定義・実装都合。本実装のみで使用） -----------------
 	constexpr float KbSpeedScaleMps   = 4.0f;   // ノックバック速度 = KKb × ClashPower_win × これ

@@ -254,8 +254,10 @@ try:
         eal.save_asset(glow_path)
         unreal.log("✅ M_XG_Glow（GlowColor パラメータ材 = v8 軌跡/破砕の共有材）を作成")
     m_ruin = make_simple_mat("M_F1_Ruin", (0.08, 0.08, 0.10), 0.55, metal=0.7)
-    m_zone = {z: make_simple_mat(f"M_F1_Ore_{z}", (0.02, 0.02, 0.03), 0.3,
-                                 emis_rgb=ZONE_HUE[z], emis_k=5.0) for z in ZONE_HUE}
+    # v8.1（Ric 追加要望）: 発光の光量を下げる（5.0 → 2.8 ≈ −44%。眩しさを取り「読める」は維持 —
+    # lookdev before/after で実見）。⚠ make_simple_mat は名前で冪等のため改版は新名 Ore2 で行う
+    m_zone = {z: make_simple_mat(f"M_F1_Ore2_{z}", (0.02, 0.02, 0.03), 0.3,
+                                 emis_rgb=ZONE_HUE[z], emis_k=2.8) for z in ZONE_HUE}
 
     ta = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
     ta.set_actor_label("F1_TERRAIN")
