@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v7.0 (2026-08-17b Handling+MobAI)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v7.1 (2026-08-16 明度/Shiftブースト/一撃死/終了処理)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -175,12 +175,18 @@ namespace XGearTuning
 	constexpr float F1JrCenterDistM    = 120.f;
 	constexpr float F1NestRadiusM      = 18.f;
 	constexpr float F1InnerRadiusM     = 40.f;
-	// 管轄 Guardian（bTerritorial / docs/16 §3.2。§2b の執行 = VULNERABLE のみは不変）
+	// 管轄 Guardian（bTerritorial / docs/16 §3.2）
 	constexpr float F1GuardPatrolRM    = 30.f;   // 巣の周回半径
 	constexpr float F1GuardAggroRM     = 45.f;   // 非失速者にもこの距離で aggro（管轄内限定）
-	constexpr float F1GuardHeavyHitHp  = 250.f;  // 重撃（執行ではない・floor で必ず生存 → 失速への圧）
-	constexpr float F1GuardHeavyKbMps  = 9.f;    // 重撃ノックバック
-	constexpr float F1GuardHeavyCdSec  = 3.0f;   // 重撃後の隙（Recover に合流）
+	// 🔴 設計変更2（Ric 所見 2026-08-16）: 重撃は既定で一撃執行（cvar xgear.GuardianOneShot 1）。
+	//    回避3重（windup 1.2s 予告 / 隙 3.0s / 管轄外へ出れば追跡終了）が §2b.2 の即死許容条件。
+	//    OFF 時（cvar 0）は従来の 250 ダメージ + floor 生存に戻る（下2定数はその fallback 値として維持）。
+	constexpr float F1GuardHeavyHitHp  = 250.f;  // OneShot=0 時の重撃（floor で必ず生存 → 失速への圧）
+	constexpr float F1GuardHeavyKbMps  = 9.f;    // 重撃ノックバック（OneShot=0 時のみ）
+	constexpr float F1GuardHeavyCdSec  = 3.0f;   // 重撃後の隙（Recover に合流。OneShot でも不変 = 回避報酬）
+	// 不具合16: F-1 セッションを実時間で締める（HUD の SESSION 表示と実挙動を一致させる）。
+	// 終了時 = サマリ画面 → Enter 再スタート / Esc 終了。旧 v6〜v7.0 の「無制限」は中間サマリ運用の名残。
+	constexpr float F1SessionSec       = 300.f;
 	// ポイントエネミー（tier: HP / 撃破時クリスタル drop 数 / FakeRPMn）
 	constexpr float F1EnemyRespawnSec  = 45.f;
 	// 配置数（07 の CFG ミラー。価値テーブル = docs/16 §3.2）
@@ -197,7 +203,16 @@ namespace XGearTuning
 	constexpr float HND_RevRatio = 0.35f;
 	constexpr float HND_KRelax = 0.25f;          // /s 通常時 RPMn → Cruise_eff 緩和
 	constexpr float HND_BrakeChargeMul = 1.5f;
-	constexpr bool  HND_bBrakeChargeCoupling = true;
+	// 🔴 設計変更1（Ric 所見 2026-08-16 / docs/18 §2.2 v7.1 改訂）: Shift = 持続ブースト。
+	//    「減速して溜め、解放して伸びる」エアライド原典は不採用（RPMn=速度+攻撃力 の X-GEAR では
+	//    減速チャージが設計と不整合）。Ctrl+Shift の高速チャージ結合は既定 false へ。
+	constexpr bool  HND_bBrakeChargeCoupling = false;
+	// Shift 保持中の高速状態（体感調整枠）: 目標速度と速度上限を ×この値まで許容。
+	// RPMn→1.0 充填が g(RPMn) 経由で速度に乗る従来経路に加え、保持中は v_max を超えて「明確に速い」。
+	constexpr float HND_ChargeSpeedCap = 1.15f;  // 提案帯 1.10〜1.25（Dash 1.35 より下 = 序列維持）
+	// 持続時間の体感調整枠: Energy 消費 = SpinupEnergyCost × これ。既定 1.0 = docs/02 §9 の 12/s 維持
+	// （満タンから約 8.3s 持続 + regen 8/s で回転率が決まる）。短すぎる場合のみ下げる（[F] 報告のこと）。
+	constexpr float HND_ChargeDrainMul = 1.0f;
 	constexpr float HND_KV = 0.50f;
 	constexpr float HND_KGrip = 8.0f;            // /s 横速度の消滅率（docs/18 §3.2 グリップ）
 	constexpr float HND_DriftGripMul = 0.35f;

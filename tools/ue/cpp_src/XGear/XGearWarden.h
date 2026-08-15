@@ -62,6 +62,10 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCapsuleComponent> Capsule;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;
 
+	// 不具合14 の検証治具（xgear.ForceAttackSec / F1GameMode から）: 対象を掴んで即 ATTACK に入る。
+	// windup→叩きつけ→執行の一連を決定論的に発火させ、スクリーンショットで演出の視認性を確かめる。
+	void DebugForceAttack(AXGearPawn* T);
+
 private:
 	AXGearPawn* FindTarget() const;      // VSlice: VULNERABLE のみ / F-1 territorial: 管轄内の全プレイヤー
 	bool TargetLost(AXGearPawn* T, float DistM) const;

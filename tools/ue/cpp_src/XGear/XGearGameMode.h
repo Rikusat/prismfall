@@ -5,6 +5,10 @@
 //   xgear.SmokeSec N（>0）で N 実秒後に [SMOKE] end を出してプロセスを終了する。
 //   -game -nullrhi -unattended と組み合わせ、CC が Ric なしで自己検証するための仕組み。
 //   実時間で数える（ヒットストップの time dilation に影響されない）。
+// v7.1（不具合14）:
+//   - xgear.ShotSec "8;20;35" … 実 RHI の無人ランで指定秒に自動スクリーンショット
+//     （Saved/Screenshots/XGearAuto/）。CC が画像を実見して明度・演出の視認性を判定する経路。
+//   - F2 = ゲーム内コンソール（-game でも開ける。JIS キーボードに ` が無い問題の回避）。
 
 #pragma once
 
@@ -35,4 +39,10 @@ protected:
 private:
 	double SmokeStartReal = -1.0;
 	bool bSmokeDone = false;
+
+	// 不具合14: 自動スクリーンショット（xgear.ShotSec）。スモークと同じく初見 Tick で武装
+	double ShotStartReal = -1.0;
+	TArray<float> ShotTimes;
+	int32 NextShotIdx = 0;
+	int32 ShotCount = 0;
 };

@@ -136,7 +136,16 @@ public:
 	bool bHndBrake = false;
 	bool bHndDrifting = false;
 	bool bHndGrinding = false;          // Movement が書く（HUD 用）
+	bool bHndCharging = false;          // 設計変更1: Shift ブースト中（UpdateSpinAndEnergy が書く。
+	                                    // Movement v2 が読み、目標速度と上限を ×HND_ChargeSpeedCap）
 	float DashBoostT = 0.f;             // Dash インパルス残時間（Movement が消費）
+
+	// 不具合16: セッション終了後の入力凍結（GameMode が立てる。演出・描画は生かしたまま操作だけ止める）
+	bool bSessionFrozen = false;
+
+	// UE 実光学の自己検証用（不具合14 / xgear.ForceAttackSec）: 指定位置に Sec 秒ホールド
+	// （テレポート + 速度ゼロ + 入力無視）。Guardian の windup→執行を確実にフレームへ収めるための治具。
+	void DebugHoldAt(const FVector& Loc, float Sec);
 
 	// ---- 縦切り V1（docs/15 / 柱②③④）----
 	bool IsVulnerable() const { return bVulnerable; }
@@ -237,6 +246,8 @@ private:
 	void FinishRespawn();                // B-3: 執行確認時間の後に呼ばれる復帰処理
 	bool bDying = false;                 // B-3: 執行確認中（入力・判定・バイタル停止。カメラは破壊を見る）
 	float DyingTimer = 0.f;
+	float DebugHoldTimer = 0.f;          // DebugHoldAt の残時間（>0 の間は入力無視）
+	void ApplyLookOverrides();           // 不具合14: xgear.ExposureEV / xgear.Gamma をカメラ PP に適用
 	float ShakeTimer = 0.f;              // B-2
 	float KbImmuneTimer = 0.f;           // A-3 予備ノブ（KnockbackImmunitySec=0 で無効）
 	float GlobalHitTimer = 0.f;          // 挟撃 cooldown 案A（GlobalHitCooldownSec=0 で無効）

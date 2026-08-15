@@ -109,7 +109,7 @@ AXGearPawn* AXGearMob::TopHate() const
 	for (const auto& KV : Hate)
 	{
 		AXGearPawn* P = Cast<AXGearPawn>(KV.Key.Get());
-		if (!P || P->IsDying() || P->IsImmune())
+		if (!P || P->IsDying() || P->IsImmune() || P->bSessionFrozen)   // 凍結中は無視（不具合16 終了画面）
 		{
 			continue;
 		}
@@ -355,7 +355,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 		{
 			AXGearPawn* P = *It;
-			if (P->IsDying() || P->IsImmune())
+			if (P->IsDying() || P->IsImmune() || P->bSessionFrozen)   // 凍結中は無視（不具合16）
 			{
 				continue;
 			}

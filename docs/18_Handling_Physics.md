@@ -59,13 +59,24 @@ g(r)  = clamp(r, 0, 1.30)^γ        γ = 0.80  (低RPMでも「動ける」が�
 - 後退: t<0 → v_max_rev = 0.35·v_max
 - 速度追従: |v| → v_tgt へ、加速時 a_acc、惰行(t=0)時 a_coast=2.0、ブレーキ(Ctrl)時 a_brake=6.0 で線形
 
-### 2.2 RPMn の緩和と充填(エアライド「チャージ」結合)
+### 2.2 RPMn の緩和と充填 — 🔴 **v7.1 改訂: Shift = 持続ブースト**(Ric 所見 2026-08-16・設計ディレクター裁定で採用)
 ```
 通常:        RPMn → Cruise_eff  へ  k_relax = 0.25 /s で緩和
-Shift 保持:  RPMn → 1.00        へ  k_charge(クラス値)で上昇、Energy −6/s
-Ctrl+Shift:  k_charge × 1.5   ← エアライドの「ブレーキ=チャージ」を再現(CFG bBrakeChargeCoupling=true)
+Shift 保持:  RPMn → 1.00        へ  k_charge(クラス値)で上昇、Energy −12/s(docs/02 §9 既存値)
+             かつ保持中は 前進目標速度と速度上限を ×ChargeSpeedCap(1.15・体感調整枠)
+             → RPMn 上昇が g(RPMn) 経由で速度に乗り、押している限り高速状態が持続する。
+               上限は Energy 枯渇で自然に来る(満タンから約 8.3s。持続の体感調整 = HND_ChargeDrainMul)
+Ctrl+Shift:  k_charge × 1.5 は CFG bBrakeChargeCoupling = false(既定 OFF へ変更)
 ```
-設計意図: 「減速して溜め、解放して伸びる」リズムを操作に埋め込む。減速中に無防備(失速リスク)になるのは蟲毒原則2(不快の設計)と整合。
+**改訂理由(原典エアライドとの差異)**: 原典の「ブレーキ = チャージ、解放で伸びる」は
+*溜め→解放* の 2 拍リズムだが、X-GEAR では **RPMn = 速度であり攻撃力**(§0.2 / R-1)。
+減速しながら溜める操作は「速く走りたい・強く当てたい」という同一の欲求と拍が食い違い、
+実走(第1回 v7 実走)で Ric 所見「**Shift でずっとスピードブースト状態の方が UX として良い**」が出た。
+よって充填は**保持型ブースト**(押す = 速い・強い、離す = 緩和)へ一本化する。
+- 「溜めのリズム」の役割は Spin Burst(§4.2 の瞬間 overdrive)と Energy 経済が既に担っている。
+- 蟲毒原則2 との整合: 無防備の対価は「ブースト中の Energy 枯渇 → 失速リスク」として残る
+  (減速中の無防備から、**使い切った後の無防備**へ移動しただけで、不快の設計は消えていない)。
+- 旧「減速チャージ」に戻す場合は CFG 2 つ(bBrakeChargeCoupling=true / ChargeSpeedCap=1.0)で復元可能。
 
 ### 2.3 Energy
 | 事象 | 値(CFG) |
@@ -212,7 +223,8 @@ HP 損失: 既定 0(CFG bWallChip=false・入れるなら 2%×(v_n/v_max))
 ## 11. 定数一覧(CFG キー・提案名)
 ```
 HND_Gamma=0.80  HND_ACoast=2.0  HND_ABrake=6.0  HND_RevRatio=0.35
-HND_KRelax=0.25  HND_BrakeChargeMul=1.5  HND_bBrakeChargeCoupling=true
+HND_KRelax=0.25  HND_BrakeChargeMul=1.5  HND_bBrakeChargeCoupling=false  ← v7.1(§2.2 改訂)
+HND_ChargeSpeedCap=1.15(体感調整枠)  HND_ChargeDrainMul=1.0(持続時間の体感調整枠)  ← v7.1 新設
 HND_KV=0.50  HND_KGrip=8.0  HND_DriftGripMul=0.35  HND_DriftScrub=3.0
 HND_DriftBoost=1.5  HND_DriftBoostHold=0.8  HND_bDriftBoost=true  HND_GyroBias=0.15
 HND_DashDv=6.0  HND_DashDur=0.30  HND_DashCap=1.35  HND_DashCD=2.0  HND_DashRpm=0.05
@@ -265,3 +277,10 @@ EVO_* (vmax / mass / omega / hp) × 3 段
 - ゲームパッド入力（§8 は KBM のみ実装。Enhanced Input 移行は P2 後半）
 - 坂・slope_accel との結合（F-1 地形は §10 ベンチに含めず。docs/15 L-8 の但し書き継続）
 - クラス選択 UI（HndClassIdx は cvar/エディタ指定のみ。ロースター写像は docs/20 §7-4 暫定裁定のまま）
+
+### 12d. v7.1 差分（2026-08-16 / Ric 実走 第1回の所見反映 — CC 記入）
+- **§2.2 を「Shift = 持続ブースト」へ改訂**（本文参照）。実装 = `UpdateSpinAndEnergy`（bHndCharging）+
+  `TickHandlingV2`（前進目標・上限 ×HND_ChargeSpeedCap 1.15）。`bBrakeChargeCoupling` 既定 false。
+  Energy レートは docs/02 §9 の 12/s を維持（持続 ≈8.3s。短すぎる場合は `HND_ChargeDrainMul` で調整 → [F] 報告）。
+- HUD: ブースト中は Energy 行に `>> BOOST` 表示。操作説明行を v2 の実キーへ更新（F2 = コンソール）。
+- 明度ノブ（不具合14）: `xgear.ExposureEV` / `xgear.Gamma`（カメラ PP を上書き・-ExecCmds / F2 から）。

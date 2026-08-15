@@ -3,11 +3,22 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
 #include "XGearBotBrain.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
+#include "XGearWarden.h"
 
 using namespace XGearTuning;
+
+// 不具合14 の検証治具: >0 = セッション t 秒で「プレイヤーを管轄 Guardian の懐へホールド →
+// DebugForceAttack」を1回発火。windup→叩きつけ→執行（B-3）を決定論的にフレームへ収め、
+// xgear.ShotSec のスクリーンショットで CC が演出の視認性を実見する。実プレイでは使わない。
+static float GXGearForceAttackSec = 0.f;
+static FAutoConsoleVariableRef CVarXGearForceAttackSec(
+	TEXT("xgear.ForceAttackSec"), GXGearForceAttackSec,
+	TEXT(">0 = at session t, hold player near a territorial guardian and force its attack (lookdev rig)"));
 
 extern int32 GXGearNaNResetCount;
 extern int32 GXGearHndBurstCount;
@@ -20,12 +31,19 @@ AXGearF1GameMode* AXGearF1GameMode::Get(UWorld* World)
 	return World ? Cast<AXGearF1GameMode>(World->GetAuthGameMode()) : nullptr;
 }
 
+float AXGearF1GameMode::SessionLimitSec() const
+{
+	// 不具合16: v7.0 までの 0（無制限）は「HUD は 300s カウントダウン → 0 で何も起きない」を
+	// 生んでいた。表示と実挙動を一致させ、終了画面（サマリ → Enter/Esc）へつなぐ。
+	return F1SessionSec;
+}
+
 void AXGearF1GameMode::BeginPlay()
 {
 	Super::BeginPlay();   // VS の ACTIVE バナー + 追尾機 0 体（ChaserCount override）
 
-	UE_LOG(LogTemp, Warning, TEXT("=== XGearF1GameMode ACTIVE === roamBots=%d（セッション無制限 / F-1 計測系）"),
-	       F1RoamBotCount);
+	UE_LOG(LogTemp, Warning, TEXT("=== XGearF1GameMode ACTIVE === roamBots=%d session=%.0fs（v7.1: 終了画面あり / F-1 計測系）"),
+	       F1RoamBotCount, F1SessionSec);
 
 	// ソロモード機体（暫定解釈 = フィールド生息の AI 機体群 / docs 矛盾時は [F]揺らぎ 報告済み）
 	FActorSpawnParameters SP;
@@ -80,7 +98,48 @@ FString AXGearF1GameMode::CurrentZone() const
 
 void AXGearF1GameMode::Tick(float DeltaSeconds)
 {
-	Super::Tick(DeltaSeconds);   // SessionT 積算 + 60s 中間サマリ（LogSummary は本クラス版）
+	Super::Tick(DeltaSeconds);   // SessionT 積算 + 60s 中間サマリ + 終了画面（不具合16）
+	if (bSessionEnded)
+	{
+		return;   // 終了画面中はゾーン集計を止める（表示中のサマリと数字がズレないように）
+	}
+
+	// ---- 不具合14 検証治具: 指定秒で Guardian の一連の攻撃演出を強制発火（1回だけ） ----
+	// 🔴 実秒計時（xgear.ShotSec / SmokeSec と同じ時計）。セッション秒はロードヒッチで
+	// 実秒から 10s 級に遅れ、スクショと噛み合わなかった（2026-08-16 lookdev 実測）。
+	if (GXGearForceAttackSec > 0.f && ForceStartReal < 0.0)
+	{
+		ForceStartReal = FPlatformTime::Seconds();
+	}
+	if (GXGearForceAttackSec > 0.f && !bForceAttackDone
+		&& FPlatformTime::Seconds() - ForceStartReal >= GXGearForceAttackSec)
+	{
+		bForceAttackDone = true;
+		APlayerController* FPC = GetWorld()->GetFirstPlayerController();
+		AXGearPawn* FP = FPC ? Cast<AXGearPawn>(FPC->GetPawn()) : nullptr;
+		AXGearWarden* FW = nullptr;
+		for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+		{
+			if (It->bTerritorial)
+			{
+				FW = *It;
+				break;
+			}
+		}
+		if (FP && FW)
+		{
+			// Guardian の 5m 手前（攻撃範囲 7m 内）にホールド。windup + 執行確認まで動かさない
+			const FVector Loc = FW->GetActorLocation() + FW->GetActorForwardVector().GetSafeNormal2D()
+				* 5.f * M2CM + FVector(0.f, 0.f, 100.f);
+			FP->DebugHoldAt(Loc, WardenWindupSec + 4.f);
+			FW->DebugForceAttack(FP);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error, TEXT("[SHOT] ForceAttack 失敗（player=%s warden=%s）"),
+			       FP ? TEXT("ok") : TEXT("なし"), FW ? TEXT("ok") : TEXT("なし"));
+		}
+	}
 
 	const FString Z = CurrentZone();
 	ZoneTimeSec.FindOrAdd(Z) += DeltaSeconds;
@@ -96,7 +155,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	}
 }
 
-void AXGearF1GameMode::NotifyHeavy(bool bHit, bool bTargetInCombat)
+void AXGearF1GameMode::NotifyHeavy(bool bHit, bool bTargetInCombat, bool bOneShotKill)
 {
 	if (bHit)
 	{
@@ -105,13 +164,18 @@ void AXGearF1GameMode::NotifyHeavy(bool bHit, bool bTargetInCombat)
 		{
 			++HeavyHitInCombat;
 		}
+		if (bOneShotKill)
+		{
+			++OneShotKills;   // v7.1 設計変更2: 回避成立率（F1-3）の分母は共通のまま内訳を持つ
+		}
 	}
 	else
 	{
 		++HeavyMiss;
 	}
-	UE_LOG(LogTemp, Log, TEXT("[F1] heavy %s inCombat=%s (hit=%d miss=%d)"),
-	       bHit ? TEXT("HIT") : TEXT("MISS"), bTargetInCombat ? TEXT("yes") : TEXT("no"), HeavyHit, HeavyMiss);
+	UE_LOG(LogTemp, Log, TEXT("[F1] heavy %s inCombat=%s oneShot=%s (hit=%d miss=%d oneshot=%d)"),
+	       bHit ? TEXT("HIT") : TEXT("MISS"), bTargetInCombat ? TEXT("yes") : TEXT("no"),
+	       bOneShotKill ? TEXT("yes") : TEXT("no"), HeavyHit, HeavyMiss, OneShotKills);
 }
 
 void AXGearF1GameMode::NotifyBoundaryDeaggro()
@@ -150,8 +214,8 @@ void AXGearF1GameMode::LogSummary(bool /*bFinal*/)
 	       TA, TB, TC, TN,
 	       (TN + TJr) > 0 ? TN / (TN + TJr) * 100.f : 0.f,
 	       (TN + TJr) > 0 ? TJr / (TN + TJr) * 100.f : 0.f);
-	UE_LOG(LogTemp, Warning, TEXT("F1-3 重撃: 命中 %d / 空振り %d（回避成立率 %s）| 命中のうち複合交戦中 %d（🧪 中核指標）"),
-	       HeavyHit, HeavyMiss,
+	UE_LOG(LogTemp, Warning, TEXT("F1-3 重撃: 命中 %d（うち一撃執行 %d）/ 空振り %d（回避成立率 %s）| 命中のうち複合交戦中 %d（🧪 中核指標）"),
+	       HeavyHit, OneShotKills, HeavyMiss,
 	       Att > 0 ? *FString::Printf(TEXT("%.0f%%"), 100.f * HeavyMiss / Att) : TEXT("N/A"),
 	       HeavyHitInCombat);
 	UE_LOG(LogTemp, Warning, TEXT("F1-4 境界 deaggro: %d 回（釣り出し指標）"), BoundaryDeaggro);
@@ -181,4 +245,18 @@ void AXGearF1GameMode::LogSummary(bool /*bFinal*/)
 	       TEXT("参考帯: F1-1 侵入≥3/5分 | F1-2 中立:管轄 ≈ 40:60 | F1-3 回避 40〜70%% かつ")
 	       TEXT("「命中のうち複合交戦中」比率 ≥50%%（🧪 中核 = 単独では避けられ、交戦中に刺さる） | F1-4 ≥1"));
 	UE_LOG(LogTemp, Warning, TEXT("⚠ このサマリを丸ごと CC へ（[LOOP]/[F1]/[WARDEN]/[B3] 生イベント行も添付歓迎）"));
+}
+
+void AXGearF1GameMode::AppendScreenSummary(TArray<FString>& Out) const
+{
+	// 終了画面（不具合16）: F-1 指標の要約。ログの中間/最終サマリと同じ数字を短く出す
+	Out.Add(FString::Printf(TEXT("管轄侵入 A=%d B=%d C=%d / 境界deaggro（釣り出し）%d"),
+	                        ZoneEnter.FindRef(TEXT("A")), ZoneEnter.FindRef(TEXT("B")),
+	                        ZoneEnter.FindRef(TEXT("C")), BoundaryDeaggro));
+	Out.Add(FString::Printf(TEXT("重撃: 命中 %d（一撃執行 %d）/ 空振り %d"),
+	                        HeavyHit, OneShotKills, HeavyMiss));
+	Out.Add(FString::Printf(TEXT("クリスタル %d（A=%d B=%d C=%d 中立=%d）/ PE撃破 %d"),
+	                        CountOf(TEXT("CRYSTAL")),
+	                        ZoneCrystal.FindRef(TEXT("A")), ZoneCrystal.FindRef(TEXT("B")),
+	                        ZoneCrystal.FindRef(TEXT("C")), ZoneCrystal.FindRef(TEXT("N")), MobKills));
 }

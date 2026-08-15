@@ -1,9 +1,12 @@
 #include "XGearGameMode.h"
 
 #include "Engine/World.h"
+#include "GameFramework/InputSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"                // FScreenshotRequest（不具合14 自動スクリーンショット）
 #include "XGearPawn.h"
 
 // A-3 無人スモーク: >0 で N 実秒後に自動終了（-game -nullrhi -unattended 用）
@@ -11,6 +14,14 @@ static float GXGearSmokeSec = 0.f;
 static FAutoConsoleVariableRef CVarXGearSmokeSec(
 	TEXT("xgear.SmokeSec"), GXGearSmokeSec,
 	TEXT(">0 = unattended smoke: log [SMOKE] end and quit after N real seconds (A-3)"));
+
+// 不具合14: 実レンダリングの無人ラン中に指定秒でスクリーンショットを撮る（CC の実光学自己検証）。
+// 値は "8;20;35" のようにセミコロン区切りの実秒（-ExecCmds はカンマで分割されるため , は使えない）。
+// 保存先 = <Project>/Saved/Screenshots/XGearAuto/。-nullrhi では絵が出ないので実 RHI で使うこと。
+FString GXGearShotSec;
+static FAutoConsoleVariableRef CVarXGearShotSec(
+	TEXT("xgear.ShotSec"), GXGearShotSec,
+	TEXT("semicolon-separated real seconds to auto-screenshot (lookdev self-verify; needs real RHI)"));
 
 AXGearGameMode::AXGearGameMode()
 {
@@ -25,11 +36,49 @@ void AXGearGameMode::BeginPlay()
 	Super::BeginPlay();
 	// 武装は Tick 側（遅延）: -game では -ExecCmds が BeginPlay より後に評価されるため、
 	// ここで GXGearSmokeSec を読むと 0 のまま武装されない（2026-08-15 実測 = スモークが終了せず）。
+
+	// 不具合14: F2 でゲーム内コンソール（-game でも明るさ等の cvar を触れるように。
+	// JIS キーボードは既定キー ` が物理的に無い）。非 Shipping ビルドのみ有効な機能で、
+	// InputSettings の CDO に足すだけ — 保存はしないので恒久設定は汚さない。
+	if (UInputSettings* IS = UInputSettings::GetInputSettings())
+	{
+		IS->ConsoleKeys.AddUnique(EKeys::F2);
+	}
 }
 
 void AXGearGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	// ---- 不具合14: 自動スクリーンショット（実 RHI の無人ラン用） ----
+	if (!GXGearShotSec.IsEmpty())
+	{
+		if (ShotStartReal < 0.0)
+		{
+			ShotStartReal = FPlatformTime::Seconds();
+			TArray<FString> Parts;
+			const FString Clean = GXGearShotSec.Replace(TEXT("\""), TEXT("")).Replace(TEXT("'"), TEXT(""));
+			Clean.ParseIntoArray(Parts, TEXT(";"), true);
+			for (const FString& P : Parts)
+			{
+				ShotTimes.Add(FCString::Atof(*P));
+			}
+			ShotTimes.Sort();
+			UE_LOG(LogTemp, Warning, TEXT("[SHOT] armed %d 枚 (%s) → Saved/Screenshots/XGearAuto/"),
+			       ShotTimes.Num(), *GXGearShotSec);
+		}
+		const double El = FPlatformTime::Seconds() - ShotStartReal;
+		while (NextShotIdx < ShotTimes.Num() && El >= ShotTimes[NextShotIdx])
+		{
+			const FString File = FPaths::ProjectSavedDir()
+				/ FString::Printf(TEXT("Screenshots/XGearAuto/shot_%02d_t%04.1f.png"),
+				                  ShotCount++, ShotTimes[NextShotIdx]);
+			FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/true, /*bAddFilenameSuffix=*/false);
+			UE_LOG(LogTemp, Warning, TEXT("[SHOT] t=%.1fs → %s"), ShotTimes[NextShotIdx], *File);
+			++NextShotIdx;
+		}
+	}
+
 	if (GXGearSmokeSec <= 0.f || bSmokeDone)
 	{
 		return;

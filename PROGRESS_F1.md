@@ -101,3 +101,60 @@
     帰属がプレイヤー位置基準のため。ログは [MOB] agent crystal 行で可視）
   - V7-8: 無人スモークの F1-2/F1-3 等の帯判定は**参考値**（AutoPilot は回避も採集もしない —
     帯の正式判定は Ric 実走で行う）
+
+## v7.1（Ric 実走 第1回の報告対応 / 2026-08-16。cpp build tag = v7.1）
+
+優先順位（Ric 指定）: 不具合14 > 設計変更1 > 不具合13 > 設計変更2（a 前提）> 不具合16。全件実装。
+
+- **不具合14（明度）**: 07 `SKY` v3 = UE 実光学再設計。真因 = 手動露出が物理カメラ基準（≈EV10 = 昼光測光）
+  のまま sun 0.6 lux → 約9段アンダー。対処 = `apply_physical_camera_exposure=False`（EV0 基準）+
+  sun 3.5 lux / SkyLight 1.2（recapture）/ fog 0.020 / EV 1.0。プロパティ名が版で違う場合は
+  EV 10.5 で自動代替（自己修復）。ノブ = `xgear.ExposureEV` / `xgear.Gamma` + **F2 ゲーム内コンソール**
+  （JIS キーボードに ` が無い問題の回避）。
+  **自己検証手段の確立** = `xgear_ready.py --lookdev`: 実 RHI 無人ラン + `xgear.ShotSec`（指定秒の
+  自動スクショ → Saved/Screenshots/XGearAuto/）+ `xgear.ForceAttackSec`（Guardian の windup→執行を
+  強制発火）→ **CC が画像を実見して判定**（docs/16 §2b-2。Blender シム代用は禁止と正典化）。
+- **設計変更1（Shift = 持続ブースト / 採用）**: docs/18 §2.2 v7.1 改訂（改訂理由 = 原典エアライドとの
+  差異を明記）。実装 = bHndCharging + 前進目標/上限 ×`HND_ChargeSpeedCap` 1.15（体感調整枠）。
+  `bBrakeChargeCoupling` 既定 false。Energy 12/s 維持（持続 ≈8.3s / `HND_ChargeDrainMul` = 調整枠）。
+  HUD に `>> BOOST`。
+- **不具合13（xgear_ready 5/6 無応答に見える）**: v7.1 で 02/07/09 を 5a/5b/5c に細分化・
+  各開始/終了/所要秒表示・30s ハートビート（経過秒 + 上限 + ログ直近行）・異常終了時の Error/Fatal
+  自動抽出（stdout + Saved/Logs）・タイムアウト明示。Build（4/6）にも同じ機構を適用。
+- **設計変更2（Guardian 重撃 = 一撃執行 / 採用・条件付き）**: `xgear.GuardianOneShot` 既定 1。
+  条件 a〜e を実装: (a) B-3 演出の視認 = lookdev スクショで CC 事前検証 + **最終検収は Ric**
+  (b) windup 赤デカール = Ric 確認済み (c) 適用は Guardian 重撃のみ = PE/CLASH/floor 不変
+  (d) CFG 切替可・cvar 0 で旧 250 ダメージへ即戻し (e) docs/02 §2b.2 に「回避手段が複数 + 予告視認可なら
+  即死許容」を明文化。非失速の一撃執行は EXECUTION（dur なし）として計上 = L-7 分布を汚さない。
+  F1-3 に「うち一撃執行」内訳を追加。
+- **不具合16（SESSION 0s 後に画面が残る）**: 真因 = `SessionRemaining()` が F-1 の無制限設定を無視して
+  `VSSessionSec` 直参照 → 300s からの**偽カウントダウン**が 0 で止まっていた。v7.1 = F-1 セッションを
+  実際に `F1SessionSec` 300s とし（表示と挙動の一致）、終了時 = 入力凍結 + 画面サマリ（SCORE +
+  モード別指標）+ **Enter = 再スタート / Esc = 終了**。無人ラン中はキー入力が来ないだけで
+  SmokeSec が必ずプロセスを閉じる。無制限モードの HUD は「SESSION 無制限」表示に修正。
+- 暫定裁定:
+  - V7.1-1: `HND_ChargeSpeedCap` 1.15 は CC 提案の初期値（Dash 1.35 より下 = 上限の序列維持）。体感調整枠。
+  - V7.1-2: F-1 セッション 300s は「HUD が既に 300s を約束していた」ことに合わせた CC 裁定
+    （docs/16 R2-3）。無制限に戻す場合は F1SessionSec ≤ 0。検証早回しノブ = `xgear.SessionSec`。
+  - V7.1-3: 一撃執行の計上 = HeavyHit にも EXECUTION にも入る（回避成立率の分母は共通のまま内訳表示）。
+- **v7.1 自己検証結果（2026-08-16 / CC 実光学実測 — Ric 操作ゼロ）**:
+  - **lookdev 第1回（F-1 実 RHI 45s）**: 明度 v3 = 地形・尖塔・敵の輪郭が読める / 紫ディストピア維持
+    / HUD 可読（スクショ 7 枚実見）。**自然プレイで一撃執行チェーン 2 回完走**（管轄侵入 → DETECT
+    ビーム → CHASE → windup ①（リング実写）→ 叩きつけ ② → 一撃執行 → B-3 ③④⑤ → respawn）。
+    F1-3 内訳「命中 2（うち一撃執行 2）/ 空振り 1」・NaN 0。
+  - **lookdev 第2回（ForceAttack 実秒化後）**: windup 赤リング + 振りかぶり / 叩きつけ二重衝撃球 +
+    画面全体の赤フェード / 消滅（沈下）+ 深い赤 / respawn 明転を**各瞬間のスクショで確証**
+    → 証跡 4 枚を `assets/preview/F1/lookdev_v71/` に保存（**設計変更2 の前提 (a) の CC 側検証**。
+    最終検収 = Ric 実走）。
+  - **終了画面（xgear.SessionSec 18 で早回し）**: [SESSION] end 発火・入力凍結・SESSION END
+    サマリ + [Enter]/[Esc] 行の表示をスクショ 4 枚で確認・40s スモーク完走・NaN 0。
+  - **XGear_Handling ベンチ回帰**: チャージブースト導入後も `xgear_bench_check.py` **8/8 ALL PASS**
+    （accel 1.90s / turn R 0.63m / dash Δv 6.26 / burst 1.30→1.05 / bounce 45 帯外 0 / grind 20 /
+    NaN 0 / 完走。AutoPilot の各計測区間は Shift 非保持のためブーストは干渉しない — 実測で確認）。
+- 罠（v7.1 実測・2件）:
+  - 🔴 **Bash（MSYS）から `--map /Game/...` を渡すとパス変換で `C:/Program Files/Git/Game/...` に化け、
+    マップロード失敗 → 7 秒即終了**。ready の UE 引数付き実行は PowerShell から行う。2回誤診した。
+  - ⚠ UE の終了処理最後（Game engine shut down 後の静的破棄）に AV クラッシュが出ることがある
+    （ゲームプレイ・計測データには無影響 = 完了後）。完走判定はプロセス exit code でなく
+    ログマーカー（[SMOKE] end / 正常終了）で行う。Ric の -game 終了時にクラッシュレポータが
+    出た場合はこれ（実害なし・頻度をウォッチ）。

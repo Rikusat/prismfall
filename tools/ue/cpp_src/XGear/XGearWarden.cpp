@@ -14,6 +14,16 @@ using namespace XGearTuning;
 
 extern int32 GXGearNaNResetCount;
 
+// 🔴 設計変更2（Ric 所見 2026-08-16 / 蟲毒原理: 管轄は「入ると死ぬ場所」）:
+// 1 = 管轄 Guardian の重撃は一撃執行（既定）。0 = 従来の 250 ダメージ + floor 生存へ戻す。
+// 即死許容の条件（docs/02 §2b.2 v7.1）= 回避手段が複数（windup 1.2s 予告 / 隙 3.0s / 管轄外へ逃走）
+// かつ予告が視認可能であること。理不尽と判明したら xgear.GuardianOneShot 0 で即時に戻せる。
+// 適用は Guardian 重撃のみ — PE（Mob）の攻撃・機体同士の CLASH は不変（pvp_damage_floor 維持）。
+static int32 GXGearGuardianOneShot = 1;
+static FAutoConsoleVariableRef CVarXGearGuardianOneShot(
+	TEXT("xgear.GuardianOneShot"), GXGearGuardianOneShot,
+	TEXT("1 = territorial guardian heavy hit executes outright (default), 0 = legacy 250 dmg + floor"));
+
 AXGearWarden::AXGearWarden()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -54,7 +64,7 @@ AXGearPawn* AXGearWarden::FindTarget() const
 {
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
-	if (!P || P->IsImmune() || P->IsDying())
+	if (!P || P->IsImmune() || P->IsDying() || P->bSessionFrozen)   // 凍結中は狙わない（不具合16 終了画面）
 	{
 		return nullptr;
 	}
@@ -72,7 +82,7 @@ AXGearPawn* AXGearWarden::FindTarget() const
 
 bool AXGearWarden::TargetLost(AXGearPawn* T, float DistM) const
 {
-	if (!T || T->IsImmune() || T->IsDying())
+	if (!T || T->IsImmune() || T->IsDying() || T->bSessionFrozen)
 	{
 		return true;
 	}
@@ -263,16 +273,32 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			}
 			else if (bInRange && bTerritorial)
 			{
-				// F-1: 非失速者への重撃（執行ではない。floor で必ず生存 = 死の経路は執行のみを維持）
-				UE_LOG(LogTemp, Warning, TEXT("[WARDEN] %s 重撃 %.0f（非失速 → 失速への圧）"),
-				       *GetName(), F1GuardHeavyHitHp);
 				const bool bInCombat = T->IsInCombat();   // 複合交戦中の被弾か（Ric 所見の中核指標）
-				T->TakeClashDamage(F1GuardHeavyHitHp);
-				const FVector Away = (T->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
-				T->ApplyClashKnockback(Away, F1GuardHeavyKbMps);
-				if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+				if (GXGearGuardianOneShot)
 				{
-					F1->NotifyHeavy(true, bInCombat);
+					// 設計変更2: 重撃 = 一撃執行（管轄 = 死地）。死の経路が「Guardian の執行のみ」で
+					// あることは不変 — 執行の条件が VULNERABLE から「重撃被弾」へ広がっただけ。
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[WARDEN] %s 重撃 → 一撃執行（GuardianOneShot / 回避3重: windup%.1fs・隙%.1fs・境界deaggro）"),
+					       *GetName(), WardenWindupSec, FMath::Max(WardenRecoverSec, F1GuardHeavyCdSec));
+					if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+					{
+						F1->NotifyHeavy(true, bInCombat, /*bOneShotKill=*/true);
+					}
+					T->ExecuteKill(this);
+				}
+				else
+				{
+					// fallback（cvar 0）: 従来の重撃 250 + floor 生存（失速への圧）
+					UE_LOG(LogTemp, Warning, TEXT("[WARDEN] %s 重撃 %.0f（非失速 → 失速への圧）"),
+					       *GetName(), F1GuardHeavyHitHp);
+					T->TakeClashDamage(F1GuardHeavyHitHp);
+					const FVector Away = (T->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+					T->ApplyClashKnockback(Away, F1GuardHeavyKbMps);
+					if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+					{
+						F1->NotifyHeavy(true, bInCombat);
+					}
 				}
 			}
 			else
@@ -308,4 +334,16 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	}
 
 	GuardAgainstNaN();
+}
+
+void AXGearWarden::DebugForceAttack(AXGearPawn* T)
+{
+	if (!T)
+	{
+		return;
+	}
+	Target = T;
+	SetState(EWardenState::Attack);
+	UE_LOG(LogTemp, Warning, TEXT("[SHOT] %s DebugForceAttack → ATTACK（windup %.1fs から一連の演出を発火）"),
+	       *GetName(), WardenWindupSec);
 }

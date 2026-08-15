@@ -57,7 +57,8 @@
 ## 5. 運用(Ops)
 | 層 | 内容 | 状態 |
 |---|---|---|
-| 検証パイプライン(1コマンド ready / CC がログ自読) | `tools/xgear_ready.py` / `xgear_log.py`（v7.0 実装） | ✅ |
+| 検証パイプライン(1コマンド ready / CC がログ自読) | `tools/xgear_ready.py` / `xgear_log.py`（v7.0 実装。**v7.1: 進捗ハートビート + 所要秒 + Error 自動抽出 = 不具合13 対応**） | ✅ |
+| **視覚の自己検証(UE 実光学)** | `xgear_ready.py --lookdev` = 実 RHI 無人ラン + `xgear.ShotSec` 自動スクショ + `xgear.ForceAttackSec`（B-3 強制発火）→ CC が画像実見。**Blender シム代用は禁止**（docs/16 §2b-2 / 不具合14 の教訓） | ✅ v7.1 |
 | 自動テスト(自走ベンチ・CSV 突合) | AutoPilot + XGear_Handling + `xgear_bench_check.py`（docs/18 §12b）。docs/19 §8 の個体別ベンチのみ未実装（§10b） | ✅/🔶 |
 | 計測系(VS: L-1〜L-8 / F1: F1-1〜F1-6) | docs/15 / 16。v7 で F1-7 [HND] / F1-8 [MOB] を追加 | ✅ |
 | PIE 設定リセット・エディタ設定の罠 | README_v0 / docs/04。v7 追加: Source はフラット配置（サブフォルダは UHT 二重ヘッダで全滅） | ✅ |
@@ -71,7 +72,8 @@
 4. **機体ロースター写像の追認**: v7 実装は §7-4 第一候補(EVO=ASSAULT / R=RUSH)を暫定裁定として使用中(docs/18 §12c)。承認 or 差し替え指示
 5. HOUND 2.0m 再 conform(保留中 — **v7 の Mob FSM/パック実装は完了済み**。裁定後は再 conform 実行 + 07_build_field の PE 表へ 3 体パック追記のみ)
 6. LANCER 9.0 / KEEPER 10.0 のキー名・寸法追認
-7. 🆕 **v7 実装群の検収**: ハンドリング v2 の体感(§8 操作系 / カメラ §8) / Mob AI の手触り(テレグラフが読めるか) / RECOVER 窓 1.2s 固定の CFG 化要否(docs/19 §10a)
+7. 🆕 **v7 実装群の検収**: ハンドリング v2 の体感(§8 操作系 / カメラ §8) / Mob AI の手触り(テレグラフが読めるか ✅ 第1回実走で肯定所見 = docs/16 §8c) / RECOVER 窓 1.2s 固定の CFG 化要否(docs/19 §10a)
+8. 🆕 **v7.1 実装群の検収**(Ric 実走 第1回対応): 明度 v3 が「遊べる暗さ」か / Shift 持続ブーストの気持ちよさ(ChargeSpeedCap 1.15 の当否) / **Guardian 一撃死の理不尽チェック**(B-3 演出の最終検収を兼ねる。戻すなら `xgear.GuardianOneShot 0`) / セッション 300s + 終了画面
 
 ## 7. 設計ディレクターの提案(裁定の叩き台)
 - 1: **12分・時間切れスコア制 + 最終3分「収束フェーズ」**(フィールド外周から Guardian 管轄が拡張し中立地帯が消える = エアライドのスタジアム/APEX のリング縮小の蟲毒版)。「最後の1体」制はソロ・小人数で成立しにくい

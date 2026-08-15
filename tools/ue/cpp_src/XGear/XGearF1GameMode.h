@@ -23,16 +23,18 @@ public:
 
 	static AXGearF1GameMode* Get(UWorld* World);
 
-	// Warden からの計測フック（不具合9 / F-1 指標）
-	void NotifyHeavy(bool bHit, bool bTargetInCombat);
+	// Warden からの計測フック（不具合9 / F-1 指標。v7.1: 一撃執行も「命中」として計上 + 専用カウンタ）
+	void NotifyHeavy(bool bHit, bool bTargetInCombat, bool bOneShotKill = false);
 	void NotifyBoundaryDeaggro();
 
 	virtual void RecordEvent(const FString& Event) override;   // CRYSTAL にゾーン帰属を重ねる
 
 protected:
-	virtual float SessionLimitSec() const override { return 0.f; }   // 無制限（中間サマリのみ）
+	// 不具合16: HUD の SESSION 表示と実挙動を一致させる（300s で終了画面へ）。旧 v6〜v7.0 は無制限だった
+	virtual float SessionLimitSec() const override;
 	virtual int32 ChaserCount() const override { return 0; }
 	virtual void LogSummary(bool bFinal) override;                   // F-1 専用サマリ
+	virtual void AppendScreenSummary(TArray<FString>& Out) const override;   // 終了画面（不具合16）
 
 private:
 	FString CurrentZone() const;         // "A"/"B"/"C"/"N"（プレイヤー位置から分類）
@@ -44,6 +46,10 @@ private:
 	int32 HeavyHit = 0;
 	int32 HeavyHitInCombat = 0;
 	int32 HeavyMiss = 0;
+	int32 OneShotKills = 0;      // v7.1 設計変更2: 重撃一撃執行の回数（F1-3 に併記）
 	int32 BoundaryDeaggro = 0;
 	int32 MobKills = 0;          // v7.0 [MOB]: PE 撃破数（RecordEvent MOB_KILL の F-1 側集計）
+	bool bForceAttackDone = false;   // xgear.ForceAttackSec（不具合14 検証治具）の発火済みフラグ
+	double ForceStartReal = -1.0;    // 同上・実秒計時（xgear.ShotSec と同じ時計に揃える —
+	                                 // セッション秒はロードヒッチで実秒から遅れ、撮影が噛み合わない実測）
 };

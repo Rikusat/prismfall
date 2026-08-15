@@ -1,6 +1,9 @@
 #include "XGearVSGameMode.h"
 
+#include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "XGearBotBrain.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
@@ -8,6 +11,12 @@
 using namespace XGearTuning;
 
 extern int32 GXGearNaNResetCount;
+
+// 不具合16 の検証ノブ: >0 = セッション制限秒を上書き（終了画面を待たずに出す）。0 = モード既定
+static float GXGearSessionSecOverride = 0.f;
+static FAutoConsoleVariableRef CVarXGearSessionSec(
+	TEXT("xgear.SessionSec"), GXGearSessionSecOverride,
+	TEXT(">0 = override session limit seconds (end-screen verification knob; 0 = mode default)"));
 
 AXGearVSGameMode::AXGearVSGameMode()
 {
@@ -64,7 +73,9 @@ void AXGearVSGameMode::BeginPlay()
 
 float AXGearVSGameMode::SessionRemaining() const
 {
-	return FMath::Max(0.f, VSSessionSec - SessionT);
+	// 不具合16: 制限は SessionLimitSec()（派生の実効値）から取る。無制限 = -1（HUD は「無制限」表示）
+	const float Limit = GXGearSessionSecOverride > 0.f ? GXGearSessionSecOverride : SessionLimitSec();
+	return Limit <= 0.f ? -1.f : FMath::Max(0.f, Limit - SessionT);
 }
 
 void AXGearVSGameMode::RecordEvent(const FString& Event)
@@ -160,10 +171,14 @@ void AXGearVSGameMode::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (bFinalized)
 	{
+		if (bSessionEnded)
+		{
+			TickSessionEnd(DeltaSeconds);   // 不具合16: サマリ表示 + Enter/Esc 待ち
+		}
 		return;
 	}
 	SessionT += DeltaSeconds;
-	const float Limit = SessionLimitSec();
+	const float Limit = GXGearSessionSecOverride > 0.f ? GXGearSessionSecOverride : SessionLimitSec();
 	if (SessionT >= NextSummaryT && (Limit <= 0.f || SessionT < Limit))
 	{
 		LogSummary(false);
@@ -173,5 +188,63 @@ void AXGearVSGameMode::Tick(float DeltaSeconds)
 	{
 		bFinalized = true;
 		LogSummary(true);
+		// 不具合16: SESSION 0s の放置をやめ、終了画面へ。無人ラン（xgear.SmokeSec）はキー入力が
+		// 来ないだけで害はなく、SmokeSec の実秒計時が必ずプロセスを閉じる（基底 Tick は動き続ける）
+		EnterSessionEnd();
+	}
+}
+
+void AXGearVSGameMode::AppendScreenSummary(TArray<FString>& Out) const
+{
+	Out.Add(FString::Printf(TEXT("執行された: %d 回 / 逃走成功: %d 回 / VULNERABLE 突入: %d 回"),
+	                        CountOf(TEXT("EXECUTION")), CountOf(TEXT("VULN_EXIT")), CountOf(TEXT("VULN_ENTER"))));
+	Out.Add(FString::Printf(TEXT("クラッシュ: %d 回 / クリスタル: %d / シャード回収: %d"),
+	                        CountOf(TEXT("CLASH")), CountOf(TEXT("CRYSTAL")), CountOf(TEXT("DROP_PICKUP"))));
+}
+
+void AXGearVSGameMode::EnterSessionEnd()
+{
+	bSessionEnded = true;
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr)
+	{
+		P->bSessionFrozen = true;   // 入力だけ止める（世界は生かす = 背景で徘徊が続く画になる）
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[SESSION] end → 終了画面（Enter=再スタート / Esc=終了）"));
+}
+
+void AXGearVSGameMode::TickSessionEnd(float /*Dt*/)
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC)
+	{
+		return;
+	}
+	if (GEngine)
+	{
+		AXGearPawn* P = Cast<AXGearPawn>(PC->GetPawn());
+		TArray<FString> Lines;
+		Lines.Add(TEXT("================ SESSION END ================"));
+		if (P)
+		{
+			Lines.Add(FString::Printf(TEXT("SCORE %.0f"), P->Score));
+		}
+		AppendScreenSummary(Lines);
+		Lines.Add(TEXT("[Enter] もう1回   /   [Esc] 終了"));
+		for (int32 i = 0; i < Lines.Num(); ++i)
+		{
+			GEngine->AddOnScreenDebugMessage(3000 + i, 1.f, i == 0 ? FColor::Yellow : FColor::White, Lines[i]);
+		}
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::Enter))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[SESSION] restart（Enter）"));
+		// PIE ではパッケージ名に UEDPIE 接頭辞が付くため剥がしてから開き直す（-game では素通り）
+		UGameplayStatics::OpenLevel(this, FName(*UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName())));
+	}
+	else if (PC->WasInputKeyJustPressed(EKeys::Escape))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[SESSION] quit（Esc）"));
+		PC->ConsoleCommand(TEXT("quit"));
 	}
 }

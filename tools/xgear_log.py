@@ -83,6 +83,18 @@ print("\n--- [WARDEN] 直近 ---")
 for l in grab("[WARDEN]", 10):
     print(" ", l)
 
+shots = grab("[SHOT]")
+if shots:
+    print("\n--- [SHOT] 自動スクリーンショット（lookdev / 不具合14） ---")
+    for l in shots:
+        print(" ", l)
+
+sess = grab("[SESSION]")
+if sess:
+    print("\n--- [SESSION] 終了処理（不具合16） ---")
+    for l in sess:
+        print(" ", l)
+
 csv = grab("[BENCH]")
 if csv:
     print("\n--- [BENCH] ハンドリング自走計測（docs/18 §10 突合は xgear_bench_check.py） ---")

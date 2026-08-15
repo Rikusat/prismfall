@@ -1,12 +1,21 @@
-# xgear_ready.py — 1コマンド検証パイプライン（タスクA-1 / v7）
+# xgear_ready.py — 1コマンド検証パイプライン（タスクA-1 / v7.1）
 #
-# 使い方（Ric）:  uv run --isolated --no-project --python 3.12 python tools/xgear_ready.py
-#   → pull → コピー → ビルド → コンテンツ(02/07) → XGear_F1 を -game 起動（遊ぶだけ）
+# 使い方（Ric）:  py -3 tools/xgear_ready.py
+#   → pull → コピー → ビルド → コンテンツ(02/07/09) → XGear_F1 を -game 起動（遊ぶだけ）
 # 使い方（CC 無人スモーク / A-3）: 同上 + --kill --smoke [--smoke-sec 90]
+# 使い方（CC 実光学ルックデブ / 不具合14）: --kill --lookdev
+#   → 実 RHI で自動走行 + 指定秒スクリーンショット（+ Guardian 執行演出の強制発火）→ CC が画像を実見
 # オプション: --skip-pull --skip-build --skip-content --no-launch --kill --map <path>
+#             --lookdev [--shots "8;15;24.6"] [--force-attack 24] [--windowed]
+#
+# v7.1（不具合13 対応）:
+#  - ビルドと 02/07/09 は個別ステップ表示（開始・終了・所要秒・タイムアウト上限を明示）
+#  - 実行中は 30 秒ごとにハートビート（UE の再ビルド/シェーダー処理は数分沈黙する = ハングではない）
+#  - 異常終了時はログから Error/Fatal を自動抽出して表示
 # 各段の成否を1行ログ。冪等（再実行安全）。
 
 import argparse
+import glob
 import os
 import subprocess
 import sys
@@ -24,18 +33,96 @@ ED_CMD = os.path.join(ENGINE, "Binaries", "Win64", "UnrealEditor-Cmd.exe")
 ED = os.path.join(ENGINE, "Binaries", "Win64", "UnrealEditor.exe")
 DEFAULT_MAP = "/Game/XGear/Maps/XGear_F1"
 CONTENT_SCRIPTS = ["02_import_ai_assets.py", "07_build_field.py", "09_build_handling.py"]   # 冪等
+UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
+SHOT_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
+STAGE_DIR = r"C:\UE\XGear5\Saved\cc_content"
+HEARTBEAT_SEC = 30
+
+# 不具合14 ルックデブ既定値: ForceAttack(24s) → windup 24〜25.2 → 叩きつけ 25.2 → 執行確認 25.2〜27.2
+LOOKDEV_SMOKE_SEC = 45
+LOOKDEV_SHOTS = "8;15;24.6;25.5;26.5;30;40"
+LOOKDEV_FORCE_ATTACK = 24.0
+
+_DURATIONS = []   # (label, sec) — 最後に一覧を出す
 
 
 def step(n, name, ok, extra=""):
     print(f"[READY {n}/6] {'OK ' if ok else 'FAIL'} {name} {extra}".rstrip(), flush=True)
     if not ok:
-        sys.exit(n)
+        sys.exit(int(str(n)[0]))
 
 
 def run(cmd, timeout=None, cwd=None):
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=cwd,
                        encoding="utf-8", errors="replace")
     return r
+
+
+def extract_errors(text, limit=20):
+    """UE 出力から Error/Fatal 級の行を抽出（不具合13: 異常終了時の自動抽出）"""
+    keys = ("LogPython: Error", "Fatal error", "Fatal:", ": Error:", "Assertion failed",
+            "例外", "🔴", "error C", "error LNK", "ERROR:")
+    hits = [l.strip() for l in text.splitlines() if any(k in l for k in keys)]
+    return hits[:limit]
+
+
+def _tail_line(path):
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - 4096))
+            lines = [l for l in f.read().decode("utf-8", errors="replace").splitlines() if l.strip()]
+        return lines[-1][-100:] if lines else "(出力なし)"
+    except OSError:
+        return "(読取不可)"
+
+
+def run_streamed(cmd, timeout, tag, step_no, cwd=None):
+    """不具合13: 長時間プロセスをハートビート付きで実行。戻り = (rc, 全出力, 所要秒)。
+    UE の再ビルド/シェーダーコンパイルは数分無出力になるため、経過秒と直近行を定期表示して
+    「ハングに見える沈黙」を潰す。タイムアウト超過は kill して FAIL 扱い。"""
+    t0 = time.time()
+    cap = os.path.join(STAGE_DIR, f"ready_{tag.replace('.', '_')}.out.log")
+    os.makedirs(STAGE_DIR, exist_ok=True)
+    with open(cap, "w", encoding="utf-8", errors="replace") as f:
+        p = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, cwd=cwd)
+        next_beat = HEARTBEAT_SEC
+        while True:
+            rc = p.poll()
+            el = time.time() - t0
+            if rc is not None:
+                break
+            if el >= timeout:
+                p.kill()
+                print(f"[READY {step_no}] TIMEOUT {tag} {int(el)}s（上限 {timeout}s）→ 強制終了", flush=True)
+                rc = -9
+                p.wait()
+                break
+            if el >= next_beat:
+                next_beat += HEARTBEAT_SEC
+                print(f"[READY {step_no}] … {tag} 実行中 {int(el)}s / 上限 {timeout}s"
+                      f"（沈黙してもハングではない。直近: {_tail_line(cap)}）", flush=True)
+            time.sleep(1)
+    with open(cap, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    dur = time.time() - t0
+    _DURATIONS.append((tag, dur))
+    return rc, text, dur
+
+
+def fail_with_log(step_no, tag, text):
+    errs = extract_errors(text)
+    print(f"[READY {step_no}] ---- {tag} の Error/Fatal 抽出（最大20行） ----", flush=True)
+    for l in (errs or text.splitlines()[-30:]):
+        print("  " + l, flush=True)
+    if not errs and os.path.exists(UE_LOG):
+        with open(UE_LOG, encoding="utf-8", errors="replace") as f:
+            errs2 = extract_errors(f.read())
+        if errs2:
+            print(f"[READY {step_no}] ---- {UE_LOG} からの抽出 ----", flush=True)
+            for l in errs2:
+                print("  " + l, flush=True)
+    step(step_no, tag, False)
 
 
 def main():
@@ -47,6 +134,12 @@ def main():
     ap.add_argument("--kill", action="store_true", help="残存 UE プロセスを強制終了（CC 自走用）")
     ap.add_argument("--smoke", action="store_true", help="無人スモーク（-nullrhi -unattended・自動終了）")
     ap.add_argument("--smoke-sec", type=int, default=90)
+    ap.add_argument("--lookdev", action="store_true",
+                    help="実 RHI の無人ラン + 自動スクリーンショット（不具合14: CC が明度・演出を実見）")
+    ap.add_argument("--shots", default=LOOKDEV_SHOTS, help="スクショ秒（セミコロン区切り）")
+    ap.add_argument("--force-attack", type=float, default=LOOKDEV_FORCE_ATTACK,
+                    help="Guardian 執行演出の強制発火秒（0=無効）")
+    ap.add_argument("--windowed", action="store_true", help="lookdev を可視ウィンドウで（既定 offscreen）")
     ap.add_argument("--map", default=DEFAULT_MAP)
     a = ap.parse_args()
 
@@ -91,19 +184,19 @@ def main():
     step(3, "cpp_src → Source コピー", True,
          f"{len(src_files)} files" + (f" / stale 削除 {stale}" if stale else ""))
 
-    # [4] ビルド
+    # [4] ビルド（不具合13: ハートビート + 所要秒。初回や UHT 変更時は数分〜十数分沈黙する）
     if a.skip_build:
         step(4, "Build（スキップ）", True)
     else:
-        r = run([BUILD_BAT, "XGear5Editor", "Win64", "Development",
-                 f"-project={UPROJECT}", "-waitmutex"], timeout=1800)
-        ok = r.returncode == 0
-        tail = "\n".join((r.stdout or "").splitlines()[-25:])
-        if not ok:
-            print(tail, flush=True)
-        step(4, "Build.bat XGear5Editor", ok)
+        print("[READY 4/6] 開始 Build.bat XGear5Editor（上限 1800s / 30s ごとに生存表示）", flush=True)
+        rc, text, dur = run_streamed(
+            [BUILD_BAT, "XGear5Editor", "Win64", "Development", f"-project={UPROJECT}", "-waitmutex"],
+            timeout=1800, tag="Build", step_no="4/6")
+        if rc != 0:
+            fail_with_log("4/6", "Build.bat XGear5Editor", text)
+        step(4, "Build.bat XGear5Editor", True, f"({dur:.0f}s)")
 
-    # [5] コンテンツ（ヘッドレスエディタで 02/07/09 を冪等実行）
+    # [5] コンテンツ（ヘッドレスエディタで 02/07/09 を1本ずつ実行 — 不具合13: 細分化 5a/5b/5c）
     # 🔴 リポジトリパスはユーザー名に全角スペースを含み、-ExecutePythonScript が
     #    そこで分断されて SyntaxError → exit 0 の silent pass になる（2026-08-15 実測）。
     #    スペース無しパスへコピーして実行し、ログの Error/完了マーカーを機械判定する。
@@ -111,44 +204,71 @@ def main():
         step(5, "コンテンツ（スキップ）", True)
     else:
         import shutil as _sh
-        stage_dir = r"C:\UE\XGear5\Saved\cc_content"
-        os.makedirs(stage_dir, exist_ok=True)
-        for s in CONTENT_SCRIPTS:
-            staged = os.path.join(stage_dir, s)
+        os.makedirs(STAGE_DIR, exist_ok=True)
+        for i, s in enumerate(CONTENT_SCRIPTS):
+            sub_no = f"5{'abc'[i]}/6"
+            staged = os.path.join(STAGE_DIR, s)
             _sh.copy2(os.path.join(REPO, "tools", "ue", s), staged)
             # 初回インポート（8K テクスチャ×13体）は低メモリ機で 20 分超 → 60 分まで許容
-            r = run([ED_CMD, UPROJECT, f"-ExecutePythonScript={staged}",
-                     "-stdout", "-unattended", "-nosplash"], timeout=3600)
-            out = r.stdout or ""
+            note = "（初回は UE 再ビルド/シェーダーで数分〜数十分沈黙します）" if i == 0 else ""
+            print(f"[READY {sub_no}] 開始 {s}（上限 3600s / 30s ごとに生存表示）{note}", flush=True)
+            rc, out, dur = run_streamed(
+                [ED_CMD, UPROJECT, f"-ExecutePythonScript={staged}", "-stdout", "-unattended", "-nosplash"],
+                timeout=3600, tag=s, step_no=sub_no)
             bad = ("LogPython: Error" in out) or ("例外あり" in out)
             done = ("END（正常終了" in out) or ("正常終了" in out) or s.startswith("02")
-            ok = r.returncode == 0 and not bad and done
-            if not ok:
-                err_lines = [l for l in out.splitlines()
-                             if "LogPython: Error" in l or "例外" in l or "🔴" in l][:20]
-                print("\n".join(err_lines or out.splitlines()[-30:]), flush=True)
-                step(5, f"content {s}", False)
-        step(5, f"content {'+'.join(CONTENT_SCRIPTS)}", True)
+            if rc != 0 or bad or not done:
+                fail_with_log(sub_no, f"content {s}", out)
+            print(f"[READY {sub_no}] OK  {s} ({dur:.0f}s)", flush=True)
+        step(5, f"content {'+'.join(CONTENT_SCRIPTS)}", True,
+             "/ " + " ".join(f"{t}={d:.0f}s" for t, d in _DURATIONS if t.endswith(".py")))
 
     # [6] 起動
     if a.no_launch:
         step(6, "起動（スキップ）", True)
         return
-    if a.smoke:
+    if a.lookdev:
+        # 不具合14: 実 RHI の無人ラン + 自動スクショ + （既定で）Guardian 執行演出の強制発火。
+        # 古いスクショは判定を汚すため先に消す。
+        os.makedirs(SHOT_DIR, exist_ok=True)
+        for old in glob.glob(os.path.join(SHOT_DIR, "*.png")):
+            os.remove(old)
+        exec_cmds = (f"xgear.AutoPilot 1, xgear.SmokeSec {LOOKDEV_SMOKE_SEC}, "
+                     f"xgear.ShotSec {a.shots}")
+        if a.force_attack > 0:
+            exec_cmds += f", xgear.ForceAttackSec {a.force_attack}"
+        vis = ["-windowed", "-ResX=1280", "-ResY=720"] if a.windowed else ["-RenderOffscreen"]
+        print(f"[READY 6/6] 開始 lookdev（実 RHI / shots={a.shots} / forceAttack={a.force_attack}s"
+              f" / smoke {LOOKDEV_SMOKE_SEC}s / 上限 {LOOKDEV_SMOKE_SEC + 480}s）", flush=True)
+        rc, text, dur = run_streamed(
+            [ED, UPROJECT, a.map, "-game", *vis, "-unattended", "-nosplash", "-log",
+             f"-ExecCmds={exec_cmds}"],
+            timeout=LOOKDEV_SMOKE_SEC + 480, tag="lookdev", step_no="6/6")
+        shots = sorted(glob.glob(os.path.join(SHOT_DIR, "*.png")))
+        if not shots:
+            fail_with_log("6/6", "lookdev（スクショ 0 枚 — RHI/ShotSec を確認）", text)
+        step(6, f"lookdev 完了 ({dur:.0f}s) スクショ {len(shots)} 枚", True)
+        for p in shots:
+            print("  [SHOT] " + p, flush=True)
+    elif a.smoke:
         exec_cmds = f"xgear.AutoPilot 1, xgear.SmokeSec {a.smoke_sec}"
         if "Handling" in a.map:   # ベンチマップは [BENCH] 計測系も点火（docs/18 §10）
             exec_cmds = "xgear.HandlingV2 1, xgear.HndBench 1, xgear.HndBenchMv 1, " + exec_cmds
-        cmd = [ED, UPROJECT, a.map, "-game", "-nullrhi", "-unattended", "-nosplash",
-               "-log", f"-ExecCmds={exec_cmds}"]
         # 初回 -game 起動は重量 Nanite 資産のロードで数分かかる → 余裕 8 分
-        r = subprocess.run(cmd, capture_output=True, text=True,
-                           timeout=a.smoke_sec + 480, encoding="utf-8", errors="replace")
-        step(6, f"無人スモーク {a.smoke_sec}s 完了（ログ = Saved/Logs/XGear5.log → tools/xgear_log.py で判定）",
-             True)
+        print(f"[READY 6/6] 開始 無人スモーク {a.smoke_sec}s（上限 {a.smoke_sec + 480}s）", flush=True)
+        rc, text, dur = run_streamed(
+            [ED, UPROJECT, a.map, "-game", "-nullrhi", "-unattended", "-nosplash", "-log",
+             f"-ExecCmds={exec_cmds}"],
+            timeout=a.smoke_sec + 480, tag="smoke", step_no="6/6")
+        step(6, f"無人スモーク {a.smoke_sec}s 完了 ({dur:.0f}s)"
+                f"（ログ = Saved/Logs/XGear5.log → tools/xgear_log.py で判定）", True)
     else:
         subprocess.Popen([ED, UPROJECT, a.map, "-game", "-windowed",
                           "-ResX=1600", "-ResY=900", "-log"])
-        step(6, f"XGear_F1 起動（-game 1600x900）。遊んで体感をどうぞ — ログは CC が自読します", True)
+        step(6, "XGear_F1 起動（-game 1600x900）。遊んで体感をどうぞ — ログは CC が自読します", True)
+
+    if _DURATIONS:
+        print("[READY] 所要秒: " + " / ".join(f"{t}={d:.0f}s" for t, d in _DURATIONS), flush=True)
 
 
 if __name__ == "__main__":

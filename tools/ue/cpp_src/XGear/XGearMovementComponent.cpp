@@ -172,7 +172,9 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	// §2.1 目標速度 v_tgt = t·vmax·g(RPMn)（後退は 0.35 倍）
 	const float G = FMath::Pow(FMath::Clamp(P->EffRpm(), 0.f, HND_BurstCap), HND_Gamma);
 	const float T = P->HndThrottle;
-	const float VTgt = (T >= 0.f ? T : T * HND_RevRatio) * VMax * G;
+	// §2.2 v7.1（設計変更1）: Shift 保持中は前進目標を ×ChargeSpeedCap（持続ブースト。後退には乗せない）
+	const float ChargeMul = (P->bHndCharging && T > 0.f) ? HND_ChargeSpeedCap : 1.f;
+	const float VTgt = (T >= 0.f ? T * ChargeMul : T * HND_RevRatio) * VMax * G;
 	// 速度追従（加速 a_acc / 惰行 2.0 / ブレーキ 6.0）
 	const float Fwd = FVector::DotProduct(H, Head) / M2CM;               // m/s（前後符号つき）
 	const float TgtMps = VTgt / M2CM;
@@ -219,8 +221,12 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 			UE_LOG(LogTemp, Log, TEXT("[BENCH] dash_v1=%.2f"), H.Size() / M2CM);
 		}
 	}
-	const float Cap = VMax * (bDashing ? HND_DashCap
-	                          : (P->bHndGrinding ? HND_GrindCap : 1.0f));
+	float CapMul = bDashing ? HND_DashCap : (P->bHndGrinding ? HND_GrindCap : 1.0f);
+	if (P->bHndCharging)
+	{
+		CapMul = FMath::Max(CapMul, HND_ChargeSpeedCap);   // §2.2 v7.1: ブースト中は上限も引き上げ
+	}
+	const float Cap = VMax * CapMul;
 	if (H.SizeSquared() > FMath::Square(Cap))
 	{
 		H = H.GetSafeNormal() * Cap;

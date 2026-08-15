@@ -10,6 +10,7 @@
 #include "Engine/Engine.h"
 #include "Engine/HitResult.h"            // FHitResult（IWYU 明示）
 #include "Engine/OverlapResult.h"        // 🔴 v5.2: FOverlapResult の完全型（UE5.3+ は WorldCollision.h だと前方宣言のみ）
+#include "Engine/Scene.h"                // FPostProcessSettings / EAutoExposureMethod（不具合14 明度ノブ）
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -65,6 +66,19 @@ static int32 GXGearHndBench = 0;
 static FAutoConsoleVariableRef CVarXGearHndBench(
 	TEXT("xgear.HndBench"), GXGearHndBench,
 	TEXT("1 = [BENCH] measurement mode for docs/18 s10 (use on XGear_Handling)"));
+
+// 不具合14: 明度の暫定ノブ（-ExecCmds / F2 コンソールから再ビルドなしで調整可）
+//  xgear.ExposureEV … -100(既定) = 無効。それ以外 = カメラ PP の手動露出バイアスを上書き
+//                     （物理カメラ露出は切る = EV0 基準。レベルの F1_PPV より優先される）
+//  xgear.Gamma      … 0(既定) = 無効。>0 = ColorGamma を一様に上書き（>1 で中間調が明るくなる）
+static float GXGearExposureEV = -100.f;
+static FAutoConsoleVariableRef CVarXGearExposureEV(
+	TEXT("xgear.ExposureEV"), GXGearExposureEV,
+	TEXT("brightness knob: manual exposure bias override on player camera (-100 = off)"));
+static float GXGearGamma = 0.f;
+static FAutoConsoleVariableRef CVarXGearGamma(
+	TEXT("xgear.Gamma"), GXGearGamma,
+	TEXT("brightness knob: uniform ColorGamma override on player camera (0 = off, >1 = brighter mids)"));
 
 // ヒットストップ（docs/18 §6）: グローバル微小 dilation を実時間で復元
 static double GXGearHitStopUntilReal = 0.0;
@@ -365,7 +379,9 @@ void AXGearPawn::Tick(float DeltaSeconds)
 
 	SpinFlipTimer = FMath::Max(0.f, SpinFlipTimer - DeltaSeconds);
 	LastClashFlash = FMath::Max(0.f, LastClashFlash - DeltaSeconds);
+	DebugHoldTimer = FMath::Max(0.f, DebugHoldTimer - DeltaSeconds);
 	SmoothedFrameMs = FMath::Lerp(SmoothedFrameMs, DeltaSeconds * 1000.f, 0.05f);
+	ApplyLookOverrides();   // 不具合14: 明度ノブ（プレイヤーのみ・内部でガード）
 	// v7.0: アクションタイマー（legacy の徘徊機体も Burst を使うため共通部で減算）
 	DashCDT = FMath::Max(0.f, DashCDT - DeltaSeconds);
 	BurstCDT = FMath::Max(0.f, BurstCDT - DeltaSeconds);
@@ -837,7 +853,16 @@ void AXGearPawn::ExecuteKill(AActor* Executor)
 	AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld());
 	if (GM)
 	{
-		GM->RecordVulnEnd(true, GetWorld()->GetTimeSeconds() - VulnStartT);
+		if (bVulnerable)
+		{
+			GM->RecordVulnEnd(true, GetWorld()->GetTimeSeconds() - VulnStartT);
+		}
+		else
+		{
+			// 設計変更2（GuardianOneShot）: 非失速の一撃執行。VULNERABLE 継続秒の分布（L-7）を
+			// 汚さないよう dur なしの EXECUTION として計上する
+			GM->RecordEvent(TEXT("EXECUTION"));
+		}
 	}
 
 	// drop 読み替え（docs/15 §3 承認済み）: コア・シャード ×(進化段階+1) を散布
@@ -982,10 +1007,65 @@ void AXGearPawn::SpendEnergy(float Amount)
 	EnergyRegenTimer = EnergyRegenDelay;
 }
 
+void AXGearPawn::DebugHoldAt(const FVector& Loc, float Sec)
+{
+	// 不具合14 の検証治具（xgear.ForceAttackSec 専用）: 実プレイ経路では呼ばれない
+	DebugHoldTimer = Sec;
+	Movement->Velocity = FVector::ZeroVector;
+	SetActorLocation(Loc, false, nullptr, ETeleportType::TeleportPhysics);
+	UE_LOG(LogTemp, Warning, TEXT("[SHOT] DebugHoldAt (%.0f, %.0f, %.0f) %.1fs（執行演出の撮影用ホールド）"),
+	       Loc.X, Loc.Y, Loc.Z, Sec);
+}
+
+void AXGearPawn::ApplyLookOverrides()
+{
+	// 不具合14: 明度の暫定ノブ。カメラ PP はレベルの F1_PPV より優先ブレンドされるため、
+	// -ExecCmds / F2 コンソールから再ビルド・再配置なしで露出とガンマを動かせる。
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !Camera)
+	{
+		return;
+	}
+	const bool bEv = GXGearExposureEV > -99.f;
+	const bool bGamma = GXGearGamma > 0.f;
+	if (!bEv && !bGamma)
+	{
+		Camera->PostProcessBlendWeight = 0.f;   // ノブ未使用 = レベル側 PPV に完全に委ねる
+		return;
+	}
+	FPostProcessSettings& S = Camera->PostProcessSettings;
+	Camera->PostProcessBlendWeight = 1.f;
+	S.bOverride_AutoExposureMethod = bEv;
+	S.bOverride_AutoExposureBias = bEv;
+	S.bOverride_AutoExposureApplyPhysicalCameraExposure = bEv;
+	if (bEv)
+	{
+		S.AutoExposureMethod = AEM_Manual;
+		S.AutoExposureApplyPhysicalCameraExposure = false;   // EV0 基準（物理カメラの ~EV10 を切る）
+		S.AutoExposureBias = GXGearExposureEV;
+	}
+	S.bOverride_ColorGamma = bGamma;
+	if (bGamma)
+	{
+		S.ColorGamma = FVector4(GXGearGamma, GXGearGamma, GXGearGamma, 1.f);
+	}
+}
+
 void AXGearPawn::PollInput(float Dt)
 {
 	MoveInputWorld = FVector::ZeroVector;
 	bBraking = false;
+
+	// 不具合16 / 不具合14: セッション終了後・検証ホールド中は全入力を止める（凍結）
+	if (bSessionFrozen || DebugHoldTimer > 0.f)
+	{
+		HndThrottle = 0.f;
+		HndSteer = 0.f;
+		bHndBrake = false;
+		bHndDrifting = false;
+		bBotSpinup = false;
+		return;
+	}
 
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC)
@@ -1050,18 +1130,22 @@ void AXGearPawn::UpdateSpinAndEnergy(float Dt)
 {
 	if (bHandlingV2)
 	{
-		// ---- docs/18 §2.2 / §4 の v2 モデル（タイマー減算は Tick 共通部） ----
+		// ---- docs/18 §2.2 v7.1（設計変更1）/ §4 の v2 モデル（タイマー減算は Tick 共通部） ----
+		// Shift = 持続ブースト: 保持中は RPMn→1.0 充填が g(RPMn) で速度に乗り、さらに Movement v2 が
+		// 目標速度と上限を ×HND_ChargeSpeedCap（bHndCharging 経由）。上限は Energy 枯渇で自然に来る。
 		const bool bCharge = bBotSpinup && Energy > 0.f;   // v2: PollInputV2/AutoPilot が Shift をここへ書く
+		bHndCharging = bCharge;
 		if (bCharge)
 		{
 			float K = KChargeEff();
 			if (bHndBrake && HND_bBrakeChargeCoupling)
 			{
-				K *= HND_BrakeChargeMul;                   // エアライド「ブレーキ=チャージ」
+				K *= HND_BrakeChargeMul;                   // 既定 false（減速チャージは X-GEAR と不整合）
 			}
 			// 1.0 へ充填（overdrive >1.0 は充填で下げない）
 			RPMn = FMath::Min(RPMn + K * Dt, FMath::Max(1.0f, RPMn));
-			SpendEnergy(SpinupEnergyCost * Dt);            // 🔴 既存 12/s が正（docs/18 案 6/s は不採用）
+			// 🔴 レートは docs/02 §9 の 12/s が正（docs/18 案 6/s は不採用）。DrainMul は持続時間の体感調整枠
+			SpendEnergy(SpinupEnergyCost * HND_ChargeDrainMul * Dt);
 		}
 		else
 		{
@@ -1090,7 +1174,9 @@ void AXGearPawn::UpdateSpinAndEnergy(float Dt)
 	}
 
 	APlayerController* PC = Cast<APlayerController>(GetController());
-	const bool bSpinup = ((PC && PC->IsInputKeyDown(EKeys::LeftShift)) || (!PC && bBotSpinup)) && Energy > 0.f;
+	const bool bSpinup = ((PC && PC->IsInputKeyDown(EKeys::LeftShift)) || (!PC && bBotSpinup))
+		&& Energy > 0.f && !bSessionFrozen && DebugHoldTimer <= 0.f;
+	bHndCharging = false;   // 持続ブーストは v2 経路のみ（legacy = V-0/VSlice の挙動不変）
 
 	if (bSpinup)
 	{
@@ -1425,9 +1511,10 @@ void AXGearPawn::DrawDebug() const
 	GEngine->AddOnScreenDebugMessage(K + 0, 1.f, HpColor,
 		FString::Printf(TEXT("RPMn %.2f  Cruise_eff %.2f  HP %.0f/%.0f  Score %.0f"),
 			RPMn, CruiseEff(), HP, HpMax, Score));
-	GEngine->AddOnScreenDebugMessage(K + 1, 1.f, FColor::Green,
-		FString::Printf(TEXT("Energy %.0f/%.0f  Speed %.1f m/s  SpinDir %s  FlipCD %.1f"),
-			Energy, EnergyMax, SpeedMps, SpinDir > 0 ? TEXT("CW") : TEXT("CCW"), SpinFlipTimer));
+	GEngine->AddOnScreenDebugMessage(K + 1, 1.f, bHndCharging ? FColor::Cyan : FColor::Green,
+		FString::Printf(TEXT("Energy %.0f/%.0f  Speed %.1f m/s  SpinDir %s  FlipCD %.1f%s"),
+			Energy, EnergyMax, SpeedMps, SpinDir > 0 ? TEXT("CW") : TEXT("CCW"), SpinFlipTimer,
+			bHndCharging ? TEXT("  >> BOOST") : TEXT("")));
 	GEngine->AddOnScreenDebugMessage(K + 2, 1.f, FColor::Yellow,
 		FString::Printf(TEXT("SweepR %.2f m (R_tip %.2f x evo %.2f)"),
 			SweepRadiusM(), SocketRadiusM + BladeLengthM, EvolutionScale));
@@ -1435,7 +1522,9 @@ void AXGearPawn::DrawDebug() const
 		LastClashFlash > 0.f ? FColor::Red : FColor::White,
 		LastClashText.IsEmpty() ? TEXT("(no clash yet)") : LastClashText);
 	GEngine->AddOnScreenDebugMessage(K + 4, 1.f, FColor::Cyan,
-		TEXT("WASD move / Mouse yaw / Shift spinup / Ctrl brake / Space dash / Q spin-flip"));
+		bHandlingV2
+			? TEXT("WASD 走行 / Shift ブースト(持続) / Ctrl ブレーキ+A/D ドリフト / Space ダッシュ / LMB・E バースト / Q 逆回転 / F2 コンソール")
+			: TEXT("WASD move / Mouse yaw / Shift spinup / Ctrl brake / Space dash / Q spin-flip / F2 console"));
 	// D-3 切り分け用: 実行バイナリのタグ / 実際に走っているマップ / NaN リセット累計（増えたら異常）
 	GEngine->AddOnScreenDebugMessage(K + 5, 1.f,
 		GXGearNaNResetCount > 0 ? FColor::Red : FColor::Silver,
@@ -1447,8 +1536,11 @@ void AXGearPawn::DrawDebug() const
 	{
 		if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
 		{
+			// 不具合16: 無制限モード（残り <0）で偽のカウントダウンを出さない
+			const float Rem = GM->SessionRemaining();
 			GEngine->AddOnScreenDebugMessage(K + 6, 1.f, FColor::White,
-				FString::Printf(TEXT("SESSION %.0fs 残り"), GM->SessionRemaining()));
+				Rem < 0.f ? FString(TEXT("SESSION 無制限"))
+				          : FString::Printf(TEXT("SESSION %.0fs 残り"), Rem));
 		}
 		if (IsImmune())
 		{

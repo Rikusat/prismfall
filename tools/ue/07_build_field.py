@@ -41,10 +41,18 @@ WALL_H_M = 20.0
 JR_RADIUS = 70.0
 JR_CENTER_DIST = 120.0
 JR = [("A", 90.0, "SEN_CRUSHER_WARDEN"), ("B", 210.0, "SEN_CORE_KEEPER"), ("C", 330.0, "SEN_VOID_LANCER")]
-# 不具合10: 空・光の第2周（docs/16 §2b。Basic 既定の青空+白雲はコンセプトと正反対）
-SKY = dict(sun_intensity=0.6, sun_color=(0.70, 0.60, 1.00), sun_pitch=-18.0, sun_yaw=40.0,
-           skylight_intensity=0.35, fog_density=0.035, fog_color=(0.20, 0.12, 0.40),
-           fog_height_falloff=0.28, exposure_ev=0.4, bloom=1.5)
+# 不具合14: 空・光の第3周 = UE 実光学で再設計（docs/16 §2b v3）。
+# 旧 v2（sun 0.6 lux + 手動露出 EV 0.4）は物理カメラ既定（≈EV10 = 昼光の測光）と組み合わさり
+# 約9段アンダー → 画面全体がほぼ黒（Ric 実走 2026-08-16 =「暗すぎて遊べない」）。
+# v3 の要点: ①手動露出の基準を EV0 へ（apply_physical_camera_exposure=False）
+#           ②太陽 3.5 lux（薄明帯）+ SkyLight 1.2 で輪郭を出す ③霧を 0.020 へ（murk 軽減）
+# ディストピアの暗さは「低彩度・紫主導・低い太陽・シルエット霧」で保つ（明度でなく色と構図で暗くする）。
+# 検証 = xgear_ready.py --lookdev（実 RHI スクショを CC が実見）。ノブ = xgear.ExposureEV / xgear.Gamma。
+SKY = dict(sun_intensity=3.5, sun_color=(0.78, 0.70, 1.00), sun_pitch=-18.0, sun_yaw=40.0,
+           skylight_intensity=1.2, fog_density=0.020, fog_color=(0.22, 0.14, 0.45),
+           fog_height_falloff=0.22, exposure_ev=1.0, bloom=1.5,
+           # apply_physical=False が設定不能だった場合の自己修復値（物理カメラ ≈EV10 を打ち消す）
+           exposure_ev_physical_fallback=10.5)
 NEST_R, NEST_H, NEST_EDGE = 18.0, 2.0, 6.0
 RIM_H, RIM_W, GAP_HALF_DEG = 4.5, 9.0, 16.0
 RIM_JAG, RIM_VAR, SLAB_Q = 1.4, 0.35, 3.0
@@ -247,6 +255,10 @@ try:
         elif cls == "SkyLight":
             c = a.get_editor_property("light_component")
             try_props(c, [("intensity", SKY["skylight_intensity"])], "SkyLight")
+            try:
+                c.recapture_sky()   # 不具合14: 太陽を動かした後の空を取り直す（旧キャプチャ = 真昼の残骸対策）
+            except Exception as e:  # noqa: BLE001
+                unreal.log_warning(f"SkyLight recapture 不可: {e!r}")
         elif cls == "ExponentialHeightFog":
             c = a.get_editor_property("component")
             try_props(c, [("fog_density", SKY["fog_density"]),
@@ -260,11 +272,21 @@ try:
     s.override_auto_exposure_method = True
     s.auto_exposure_method = unreal.AutoExposureMethod.AEM_MANUAL
     s.override_auto_exposure_bias = True
-    s.auto_exposure_bias = SKY["exposure_ev"]
     s.override_bloom_intensity = True
     s.bloom_intensity = SKY["bloom"]
+    # 🔴 不具合14 の核: 手動露出の基準を物理カメラ（≈EV10 = 昼光測光）から EV0 へ切り替える。
+    # ここが効かないと 3.5 lux の薄明シーンは何段バイアスしても実質真っ黒のまま。
+    ev = SKY["exposure_ev"]
+    try:
+        s.override_auto_exposure_apply_physical_camera_exposure = True
+        s.auto_exposure_apply_physical_camera_exposure = False
+    except Exception as e:  # noqa: BLE001 — プロパティ名が版で違う場合は EV 側で打ち消す（自己修復）
+        ev = SKY["exposure_ev_physical_fallback"]
+        unreal.log_warning(f"apply_physical_camera_exposure 設定不可（{e!r}）→ EV {ev} で代替")
+    s.auto_exposure_bias = ev
     ppv.settings = s
-    unreal.log("✅ 空・光を再設計（夜紫・白雲撤去・霧・固定露出・ブルーム）")
+    unreal.log(f"✅ 空・光 v3（UE 実光学再設計）: sun {SKY['sun_intensity']}lux / sky {SKY['skylight_intensity']}"
+               f" / fog {SKY['fog_density']} / EV {ev}（EV0 基準）/ bloom {SKY['bloom']}")
 
     PLANE = eal.load_asset("/Engine/BasicShapes/Plane")
     CUBE = eal.load_asset("/Engine/BasicShapes/Cube")

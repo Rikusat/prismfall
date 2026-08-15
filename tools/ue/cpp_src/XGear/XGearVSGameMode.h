@@ -25,7 +25,10 @@ public:
 	void RecordVulnEnd(bool bExecuted, float DurationSec);
 
 	float SessionTime() const { return SessionT; }
+	// 不具合16: 無制限モードでは -1 を返す（旧実装は VSSessionSec 直参照で、F-1 無制限でも
+	// 300s からの偽カウントダウンを HUD に出し「SESSION 0s で何も起きない」を生んでいた）
 	float SessionRemaining() const;
+	bool IsSessionEnded() const { return bSessionEnded; }
 
 	// どのワールドからでも安全に取得（VS マップ以外では nullptr → 呼び出し側は no-op）
 	static AXGearVSGameMode* Get(UWorld* World);
@@ -37,10 +40,19 @@ protected:
 
 	virtual void LogSummary(bool bFinal);   // v6.1: F-1 は VSlice の L-1〜L-8 でなく F-1 指標を出す（ログ分離）
 
+	// 不具合16: 終了画面に出す成績行（派生が自分の指標で上書き。ログの LogSummary とは別系 = 画面用に短く）
+	virtual void AppendScreenSummary(TArray<FString>& Out) const;
+
 	// v7.0 A-3: スモーク終了時に最終サマリを必ず出す（セッション無制限の F-1 でも成績が残る）
 	virtual void OnSmokeEnd() override;
 
+	int32 CountOf(const FString& Event) const { return Counts.FindRef(Event); }   // 派生の画面サマリ用
+
+	bool bSessionEnded = false;      // 不具合16: 終了画面表示中（派生の Tick が集計を止める判定に使う）
+
 private:
+	void EnterSessionEnd();          // 凍結 + 終了画面へ
+	void TickSessionEnd(float Dt);   // 終了画面の描画 + Enter/Esc 待ち
 
 	float SessionT = 0.f;
 	float NextSummaryT = 0.f;
