@@ -53,4 +53,7 @@ private:
 	TArray<float> ShotTimes;
 	int32 NextShotIdx = 0;
 	int32 ShotCount = 0;
+	// v9: [PERF] 平均フレーム時間（60fps 検証 = field.glb 1.84M tris の実測報告）
+	double FrameAccumSec = 0.0;
+	int64 FrameCount = 0;
 };

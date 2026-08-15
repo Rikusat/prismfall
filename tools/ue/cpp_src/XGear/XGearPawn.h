@@ -160,6 +160,13 @@ public:
 
 	// v8.1 設計変更5: R = ロックオン（既定ソフト = カメラバイアスのみ / xgear.HardLock 1 = 機首追尾）
 	AActor* GetLockTarget() const { return LockTarget.Get(); }
+
+	// ---- v9 ----
+	// タスク5【V9-3】: スケール変更（判定も比例 = EvolutionScale。capsule/SweepR を再構成）
+	void ApplyGearScale(float NewScale);
+	// タスク5: 機体モデルの差し替え（ロースター巡回。spawn 前指定 or 実行中の即時差し替え）
+	void SetGearModel(const FString& Key);
+	FString GearModelKey;               // 空 = SetupVisualV8 の既定（player=EVO_01 / agent=R01）
 	// F-1 で複数 Guardian が同時に追うため、追跡者集合で管理（v6.0。単独 Warden の挙動は不変）
 	void SetChasedByWarden(AActor* Warden, bool bChased);
 	void TakeClashDamage(float HpAmount);          // §2.2 適用（pvp_damage_floor で 0 には落ちない）
@@ -273,6 +280,14 @@ private:
 	bool bPrevLockKey = false;           // 設計変更5: R = ロックオン
 	TWeakObjectPtr<AActor> LockTarget;
 	void UpdateLockOn(APlayerController* PC);   // 取得/解除/喪失 + hardlock 操舵
+
+	// ---- v9 の内部状態 ----
+	void ApplyGearMesh(const FString& Key, bool bWarnIfMissing);   // メッシュ soft-load + 取り付け
+	float CamZoomMul = 1.f;              // タスク1: 寄り（ブースト/ロック）の平滑倍率
+	float CamRollSmooth = 0.f;           // タスク1: ドリフトバンク
+	float CamShakePhase = 0.f;           // タスク1: 微振動位相（決定論・乱数不使用）
+	float PrevSpMps = 0.f;               // タスク1: 加速度由来の振幅
+	bool bPrevViewReset = false;         // タスク6 案Y: V = 視点即時リセット
 	float ShakeTimer = 0.f;              // B-2
 	float KbImmuneTimer = 0.f;           // A-3 予備ノブ（KnockbackImmunitySec=0 で無効）
 	float GlobalHitTimer = 0.f;          // 挟撃 cooldown 案A（GlobalHitCooldownSec=0 で無効）

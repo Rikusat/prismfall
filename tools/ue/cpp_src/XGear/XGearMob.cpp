@@ -75,7 +75,7 @@ void AXGearMob::SetMobState(EMobState S)
 	StateT = 0.f;
 }
 
-float AXGearMob::GroundZ(float X, float Y) const
+float AXGearMob::GroundZ(float X, float Y, FVector* OutNormal) const
 {
 	FHitResult Hit;
 	FCollisionQueryParams P(SCENE_QUERY_STAT(MobGround), false, this);
@@ -83,7 +83,15 @@ float AXGearMob::GroundZ(float X, float Y) const
 	                                         FVector(X, Y, GetActorLocation().Z - 3000.f),
 	                                         ECC_Visibility, P))
 	{
+		if (OutNormal)
+		{
+			*OutNormal = Hit.ImpactNormal;
+		}
 		return Hit.ImpactPoint.Z;
+	}
+	if (OutNormal)
+	{
+		*OutNormal = FVector::UpVector;
 	}
 	return GetActorLocation().Z - 100.f;
 }
@@ -99,19 +107,28 @@ void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt, float Sto
 	// 🔴 不具合17 修正②: 向きはレート制限（旧 = 毎 Tick 瞬時スナップ。目標を跨いだ瞬間に
 	// ±180° 反転が毎フレーム続き「謎の高速回転」に見えていた）
 	const float WantYaw = D.Rotation().Yaw;
-	SetActorRotation(FRotator(0.f, FMath::FixedTurn(GetActorRotation().Yaw, WantYaw,
-	                                                MOB_TurnDeg * Dt), 0.f));
+	const float NewYaw = FMath::FixedTurn(GetActorRotation().Yaw, WantYaw, MOB_TurnDeg * Dt);
 	const float DistM = D.Size() / M2CM;
+	FVector GroundN = FVector::UpVector;
 	if (DistM <= StopDistM)
 	{
-		return;   // 🔴 不具合17 修正①: 接触維持距離で停止（押し込み続けない = 振動の根を断つ）
+		// 🔴 不具合17 修正①: 接触維持距離で停止（押し込み続けない）。向きと傾斜姿勢だけ更新
+		GroundZ(GetActorLocation().X, GetActorLocation().Y, &GroundN);
 	}
-	// 修正③: 到達を跨がない（残距離クランプ = オーバーシュート振動の根絶）
-	const float StepCm = FMath::Min(MoveMps * M2CM * FMath::Min(Dt, MaxSimDt),
-	                                (DistM - StopDistM) * M2CM);
-	FVector NewLoc = GetActorLocation() + D.GetSafeNormal() * StepCm;
-	NewLoc.Z = GroundZ(NewLoc.X, NewLoc.Y) + 100.f;
-	SetActorLocation(NewLoc);
+	else
+	{
+		// 修正③: 到達を跨がない（残距離クランプ = オーバーシュート振動の根絶）
+		const float StepCm = FMath::Min(MoveMps * M2CM * FMath::Min(Dt, MaxSimDt),
+		                                (DistM - StopDistM) * M2CM);
+		FVector NewLoc = GetActorLocation() + D.GetSafeNormal() * StepCm;
+		NewLoc.Z = GroundZ(NewLoc.X, NewLoc.Y, &GroundN) + 100.f;
+		SetActorLocation(NewLoc);
+	}
+	// v9 タスク4: 接地姿勢 = 傾斜に沿う（法線 Z + 進行ヨー。slerp = 同値でも NaN 安全 / §4-17）
+	const FVector Fwd = FRotator(0.f, NewYaw, 0.f).Vector();
+	const FRotator TargetRot = FRotationMatrix::MakeFromZX(GroundN, Fwd).Rotator();
+	const float Alpha = FMath::Clamp(GND_SlopeAlignRate * Dt, 0.f, 1.f);
+	SetActorRotation(FQuat::Slerp(GetActorRotation().Quaternion(), TargetRot.Quaternion(), Alpha));
 }
 
 void AXGearMob::AddHate(AXGearPawn* From, float Amount)

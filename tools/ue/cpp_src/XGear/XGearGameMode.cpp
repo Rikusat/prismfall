@@ -129,11 +129,20 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 		UE_LOG(LogTemp, Warning, TEXT("[SMOKE] start sec=%.0f map=%s（実秒計時 / 終了時に自動 exit）"),
 		       GXGearSmokeSec, *GetWorld()->GetMapName());
 	}
+	FrameAccumSec += DeltaSeconds;
+	++FrameCount;
 	if (FPlatformTime::Seconds() - SmokeStartReal >= GXGearSmokeSec)
 	{
 		bSmokeDone = true;
 		OnSmokeEnd();   // VS/F1: 最終サマリを吐いてから落ちる
 		extern int32 GXGearNaNResetCount;
+		if (FrameCount > 0)
+		{
+			const double AvgMs = FrameAccumSec / FrameCount * 1000.0;
+			UE_LOG(LogTemp, Warning, TEXT("[PERF] avg frame %.1fms（%.0f fps 相当 / %lld フレーム）%s"),
+			       AvgMs, 1000.0 / FMath::Max(AvgMs, 0.01), FrameCount,
+			       AvgMs <= 16.7 ? TEXT("✅ 60fps") : TEXT("⚠ 60fps 未達 — Nanite 化を検討"));
+		}
 		UE_LOG(LogTemp, Warning, TEXT("[SMOKE] NaNResets: %d（0 が条件）"), GXGearNaNResetCount);
 		UE_LOG(LogTemp, Warning, TEXT("[SMOKE] end t=%.0fs map=%s — RequestExit"),
 		       GXGearSmokeSec, *GetWorld()->GetMapName());

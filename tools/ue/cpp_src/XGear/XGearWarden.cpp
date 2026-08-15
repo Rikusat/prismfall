@@ -9,6 +9,7 @@
 #include "XGearGameMode.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
+#include "XGearVfx.h"
 #include "XGearVSGameMode.h"
 
 using namespace XGearTuning;
@@ -108,17 +109,45 @@ void AXGearWarden::SetState(EWardenState NewState)
 	UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s state=%s"), *GetName(), Names[static_cast<int32>(NewState)]);
 }
 
+float AXGearWarden::GroundZCm(float XCm, float YCm) const
+{
+	FHitResult Hit;
+	FCollisionQueryParams P(SCENE_QUERY_STAT(WardenGround), false, this);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, FVector(XCm, YCm, GetActorLocation().Z + 3000.f),
+	                                         FVector(XCm, YCm, GetActorLocation().Z - 6000.f),
+	                                         ECC_Visibility, P))
+	{
+		return Hit.ImpactPoint.Z;
+	}
+	return BaseZ - 600.f;   // 未ヒット: スポーン基準へ（カプセル半高 600 を差し戻す）
+}
+
 void AXGearWarden::MoveTowards(const FVector& TargetLoc, float SpeedMps, float Dt)
 {
 	FVector Dir = TargetLoc - GetActorLocation();
 	Dir.Z = 0.f;
 	const FVector Step = Dir.GetSafeNormal() * SpeedMps * M2CM * Dt;   // 操舵の積分（NaN ゲート対象）
 	FVector NewLoc = GetActorLocation() + Step;
-	NewLoc.Z = BaseZ;
+	// v9 タスク4: 接地（地形追従）+ 歩行の上下動（docs/21 §6b-2 = 歩いて見える最小表現）
+	WalkPhase += (Step.Size2D() / M2CM) / GND_GuardStrideM * PI;
+	const float Bob = GND_GuardBobM * M2CM * FMath::Abs(FMath::Sin(WalkPhase));
+	NewLoc.Z = GroundZCm(NewLoc.X, NewLoc.Y) + 600.f + Bob;   // カプセル半高 600
 	SetActorLocation(NewLoc);
 	if (!Dir.IsNearlyZero())
 	{
-		SetActorRotation(FRotator(0.f, Dir.Rotation().Yaw, 0.f));
+		// 重心の揺れ（ロール）= 歩行感。ヨーは従来どおり進行方向
+		SetActorRotation(FRotator(0.f, Dir.Rotation().Yaw,
+		                          GND_GuardSwayDeg * FMath::Sin(WalkPhase)));
+	}
+	// 足の接地（位相が π を跨ぐたび）に衝撃輪 = 重量感の可視化
+	const int32 StepCount = int32(WalkPhase / PI);
+	if (StepCount != LastStepCount)
+	{
+		LastStepCount = StepCount;
+		const FVector Foot(NewLoc.X, NewLoc.Y, NewLoc.Z - 600.f + 8.f);
+		DrawDebugCircle(GetWorld(), Foot, GND_GuardFootRingM * M2CM, 28,
+		                FColor(150, 90, 255), false, 0.35f, 0, 5.f,
+		                FVector(1, 0, 0), FVector(0, 1, 0), false);
 	}
 }
 
@@ -171,12 +200,23 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		}
 		else
 		{
-			// 固定リング巡回（§2b.6 / 解析位置 = 積分なし）
+			// 固定リング巡回（§2b.6 / 角度は解析・高さは接地 = v9 タスク4）
 			PatrolAngleRad += (WardenPatrolMps / PatrolR()) * Dt;
 			const FVector P = PatrolCenter + FVector(FMath::Cos(PatrolAngleRad), FMath::Sin(PatrolAngleRad), 0.f)
 				* PatrolR() * M2CM;
-			SetActorLocation(FVector(P.X, P.Y, BaseZ));
-			SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(PatrolAngleRad) + 90.f, 0.f));
+			WalkPhase += (WardenPatrolMps * Dt) / GND_GuardStrideM * PI;
+			const float Bob = GND_GuardBobM * M2CM * FMath::Abs(FMath::Sin(WalkPhase));
+			SetActorLocation(FVector(P.X, P.Y, GroundZCm(P.X, P.Y) + 600.f + Bob));
+			SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(PatrolAngleRad) + 90.f,
+			                          GND_GuardSwayDeg * FMath::Sin(WalkPhase)));
+			const int32 StepCount = int32(WalkPhase / PI);
+			if (StepCount != LastStepCount)
+			{
+				LastStepCount = StepCount;
+				DrawDebugCircle(GetWorld(), FVector(P.X, P.Y, GroundZCm(P.X, P.Y) + 8.f),
+				                GND_GuardFootRingM * M2CM, 28, FColor(150, 90, 255), false, 0.35f, 0, 5.f,
+				                FVector(1, 0, 0), FVector(0, 1, 0), false);
+			}
 		}
 		if (Candidate && DistM < AggroR())
 		{
@@ -235,16 +275,27 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		MoveTowards(T->GetActorLocation(), WardenChaseMps, Dt);   // 🔴 調整枠の本体（裁定3・凍結）
 		if (FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM < WardenAttackRangeM)
 		{
+			PreparePredict(T);   // v9 タスク2: 予測着弾点を確定してから windup へ
 			SetState(EWardenState::Attack);
 		}
 		break;
 	}
 	case EWardenState::Attack:
 	{
-		// windup 1.2s = 回避窓（§2b.2）。打撃範囲を予告表示（R-3: 段階的に強めるの最終段）
-		DrawDebugCylinder(GetWorld(), FVector(GetActorLocation().X, GetActorLocation().Y, 5.f),
-		                  FVector(GetActorLocation().X, GetActorLocation().Y, 50.f),
+		// windup 1.2s = 回避窓（§2b.2）。v9 タスク2: 予告リングは**予測着弾点**に表示 —
+		// 「このまま走るとあそこに落ちる」が視認でき、減速・切り返しで裏切れる（読める予測の原則）
+		const float RingZ = GroundZCm(PredictLoc.X, PredictLoc.Y);
+		DrawDebugCylinder(GetWorld(), FVector(PredictLoc.X, PredictLoc.Y, RingZ + 5.f),
+		                  FVector(PredictLoc.X, PredictLoc.Y, RingZ + 50.f),
 		                  WardenAttackRangeM * M2CM, 32, FColor::Red, false, -1.f, 0, 6.f);
+		// 機体は着弾点を向いて振りかぶる（どこを狙っているかが姿勢でも読める）
+		{
+			const FVector ToP = PredictLoc - GetActorLocation();
+			if (!ToP.IsNearlyZero())
+			{
+				SetActorRotation(FRotator(0.f, ToP.GetSafeNormal2D().Rotation().Yaw, 0.f));
+			}
+		}
 		// B-3 v2: 「ハンマーが見える」— windup 中は 12m 体全体が振りかぶる（リフト）→ 命中時に叩きつけ
 		const float Raise = WardenSlamLiftCm * FMath::Clamp(StateTimer / WardenWindupSec, 0.f, 1.f);
 		Mesh->SetRelativeLocation(FVector(0.f, 0.f, -600.f + Raise));
@@ -268,9 +319,15 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			}
 			UE_LOG(LogTemp, Warning, TEXT("[B3] 要素②発火: 叩きつけ + 衝撃球（半径 %.0fm / 表示 %.1fs）"),
 			       WardenAttackRangeM, ExecSlamRingSec);
+			// v9 タスク2+参照動画: 着弾点に紫の地面噴出（docs/21 §6b-2 のハンマー叩きつけの画）
+			AXGearShardBurst::SpawnBurst(GetWorld(),
+				FVector(PredictLoc.X, PredictLoc.Y, GroundZCm(PredictLoc.X, PredictLoc.Y) + 40.f),
+				FLinearColor(0.9f, 0.35f, 2.2f), 1.3f);
 			AXGearPawn* T = Target.Get();
+			// v9: 命中判定 = **予測着弾点**基準（リングが示す範囲そのもの = 見た目と判定の一致）。
+			// 直進を続ければ当たり、変針・減速で裏切れる（§2b.2 の回避可能性の v9 形）
 			const bool bInRange = T && !T->IsImmune() && !T->IsDying()
-				&& FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM < WardenAttackRangeM * 1.2f;
+				&& FVector::Dist2D(T->GetActorLocation(), PredictLoc) / M2CM < WardenAttackRangeM;
 			if (bInRange && T->IsVulnerable())
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[WARDEN] %s ATTACK 命中 → 執行"), *GetName());
@@ -341,6 +398,24 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	GuardAgainstNaN();
 }
 
+void AXGearWarden::PreparePredict(AXGearPawn* T)
+{
+	// docs/19 原則「予測は読める予測でなければならない」: 対象の現在速度 × PredictSec の偏差撃ち。
+	// 速度が NaN/異常なら現在位置（旧挙動）へフォールバック（D-3 安定化パターン）
+	PredictLoc = T ? T->GetActorLocation() : GetActorLocation();
+	if (T && WardenPredictSec > 0.f)
+	{
+		const FVector V = T->GetVelocity();
+		if (!V.ContainsNaN() && V.Size2D() < SpeedHardCapMps * M2CM * 2.f)
+		{
+			PredictLoc += FVector(V.X, V.Y, 0.f) * WardenPredictSec;
+		}
+	}
+	UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s 予測着弾 (%.0f, %.0f)m（PredictSec %.1f / 対象速度 %.1fm/s）"),
+	       *GetName(), PredictLoc.X / M2CM, PredictLoc.Y / M2CM, WardenPredictSec,
+	       T ? T->GetVelocity().Size2D() / M2CM : 0.f);
+}
+
 void AXGearWarden::DebugForceAttack(AXGearPawn* T)
 {
 	if (!T)
@@ -348,6 +423,7 @@ void AXGearWarden::DebugForceAttack(AXGearPawn* T)
 		return;
 	}
 	Target = T;
+	PreparePredict(T);
 	SetState(EWardenState::Attack);
 	UE_LOG(LogTemp, Warning, TEXT("[SHOT] %s DebugForceAttack → ATTACK（windup %.1fs から一連の演出を発火）"),
 	       *GetName(), WardenWindupSec);

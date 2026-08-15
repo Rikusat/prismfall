@@ -38,6 +38,29 @@ AXGearF1GameMode* AXGearF1GameMode::Get(UWorld* World)
 	return World ? Cast<AXGearF1GameMode>(World->GetAuthGameMode()) : nullptr;
 }
 
+FString AXGearF1GameMode::NextGearKey()
+{
+	static const TCHAR* Roster[] = {TEXT("GM_EVO_01"), TEXT("GM_EVO_R01"), TEXT("GM_EVO_02"),
+	                                TEXT("GM_EVO_R02"), TEXT("GM_EVO_03"), TEXT("GM_EVO_R03")};
+	const FString K = Roster[RosterIdx % 6];
+	++RosterIdx;
+	return K;
+}
+
+APawn* AXGearF1GameMode::SpawnDefaultPawnAtTransform_Implementation(AController* NewPlayer,
+                                                                    const FTransform& SpawnTransform)
+{
+	APawn* P = Super::SpawnDefaultPawnAtTransform_Implementation(NewPlayer, SpawnTransform);
+	if (AXGearPawn* G = Cast<AXGearPawn>(P))
+	{
+		G->ApplyGearScale(V9GearScale);        // 【V9-3】×1.5（判定も比例）
+		G->GearModelKey = NextGearKey();       // ロースター初号機（SetupVisualV8 が適用）
+		UE_LOG(LogTemp, Log, TEXT("[V9] player spawn scale=%.2f model=%s"),
+		       V9GearScale, *G->GearModelKey);
+	}
+	return P;
+}
+
 float AXGearF1GameMode::SessionLimitSec() const
 {
 	// 不具合16: v7.0 までの 0（無制限）は「HUD は 300s カウントダウン → 0 で何も起きない」を
@@ -67,6 +90,7 @@ void AXGearF1GameMode::BeginPlay()
 			continue;
 		}
 		Bot->bCanPickup = true;        // COLLECT の実体（docs/19 §7）— VSlice 追尾機は false のまま
+		Bot->ApplyGearScale(V9GearScale);   // v9: 敵機体も ×1.5（動画の同型シルエット）
 		UXGearBotBrain* Brain = NewObject<UXGearBotBrain>(Bot, TEXT("RoamBrain"));
 		Brain->bChasePlayer = false;   // 追尾圧は Guardian の役割（HUNT は §7 の条件付き接近のみ）
 		// v7.0: docs/19 §7 エージェント化（COLLECT/HUNT/FLEE + 性格 2猛/2中/2臆病）

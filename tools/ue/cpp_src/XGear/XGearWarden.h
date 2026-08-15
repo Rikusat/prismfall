@@ -75,10 +75,17 @@ private:
 	void SetState(EWardenState NewState);
 	void MoveTowards(const FVector& TargetLoc, float SpeedMps, float Dt);
 	void GuardAgainstNaN();
+	// v9 タスク2: ATTACK 突入時に予測着弾点を確定（docs/19 原則「予測は読める予測」）
+	void PreparePredict(AXGearPawn* T);
+	// v9 タスク4: 接地（地形追従）。戻り = 地面 z（cm）。未ヒットは現在 z を返す
+	float GroundZCm(float XCm, float YCm) const;
 
 	float PatrolAngleRad = 0.f;
 	float StateTimer = 0.f;
-	float BaseZ = 0.f;
-	float DebugLogTimer = 0.f;   // 不具合12: 2秒ごとの距離デバッグ出力
+	float BaseZ = 0.f;               // スポーン時の基準（トレース失敗時のフォールバック）
+	float DebugLogTimer = 0.f;       // 不具合12: 2秒ごとの距離デバッグ出力
+	FVector PredictLoc = FVector::ZeroVector;   // v9: windup デカール = ここに表示・命中判定もここ基準
+	float WalkPhase = 0.f;           // v9: 歩行 bob/sway の位相（移動距離で進む）
+	int32 LastStepCount = 0;         // 足音（衝撃輪）の発火検知
 	TWeakObjectPtr<AXGearPawn> Target;
 };

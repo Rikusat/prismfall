@@ -21,6 +21,14 @@ import subprocess
 import sys
 import time
 
+# cp932 コンソールで UE ログ中の絵文字を印字すると UnicodeEncodeError で ready 自身が落ちる（v9 実測）
+# → エンコーディングは維持しつつ、非対応文字だけ置換する
+try:
+    sys.stdout.reconfigure(errors="replace")
+    sys.stderr.reconfigure(errors="replace")
+except Exception:  # noqa: BLE001
+    pass
+
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
 UPROJECT = r"C:\UE\XGear5\XGear5.uproject"
 SRC = os.path.join(REPO, "tools", "ue", "cpp_src", "XGear")

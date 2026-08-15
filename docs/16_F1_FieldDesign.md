@@ -149,9 +149,11 @@
 ## 5. 実装マップ（CFG の在処）
 
 - C++: `XGearTuning.h` **F1 節**（寸法・管轄幾何・価値テーブル・Guardian 管轄パラメータ・重撃）
-- レベル: `tools/ue/07_build_field.py`（冪等・try/finally 保存・カウント検証の段階ログつき）
-- ゲームモード: `AXGearF1GameMode`（VS 派生: セッション上限なし・追尾機 0・[LOOP] 計測は継続）
-- 地形: Blender 生成 `assets/stages/STAGE_F1_TERRAIN.glb`（決定論・ビルダー = `tools/f1_terrain.py`）
+- レベル: `tools/ue/07_build_field.py` **v3**（冪等・try/finally 保存・カウント検証の段階ログつき）
+- ゲームモード: `AXGearF1GameMode`（VS 派生: セッション 300s + 終了画面・[LOOP] 計測は継続）
+- 地形: 🔴 **v9 = `assets/field/field.glb`（円形多重リングアリーナ・420m =【V9-1】）が単一真実源**。
+  配置設計 = **docs/23**。接地はエディタ内ライントレース。
+  旧 Blender 地形（STAGE_F1_TERRAIN / f1_terrain.py）は v9 で削除（撤去一覧 = docs/23 §3）。
 
 ## 7. 品質自己審査（Phase 6 / クオリティゲート5項目）
 

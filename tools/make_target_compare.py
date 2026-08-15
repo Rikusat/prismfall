@@ -22,6 +22,11 @@ PAIRS = [
     ("sec_15.png", "cur_guardian.png", "cmp_04_guardian.png", "Guardian 見上げ vs 現行"),
     ("sec_02.png", "cur_nameplate.png", "cmp_05_nameplate.png", "敵ネームプレート vs 現行"),
 ]
+# v9（第2動画 = tgt2 ディレクトリを第2引数で渡す）: カメラ臨場感・Guardian 歩行/叩きつけの突合
+PAIRS_V2 = [
+    ("h_006.png", "cur_v9_chase.png", "cmp_06_v9_camera.png", "低カメラ+振りかぶり vs 現行 v9"),
+    ("h_010.png", "cur_v9_slam.png", "cmp_07_v9_slam.png", "叩きつけ地面噴出 vs 現行 v9 予測着弾"),
+]
 
 
 def main():

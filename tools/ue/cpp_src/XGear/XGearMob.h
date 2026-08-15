@@ -64,7 +64,7 @@ private:
 	AXGearPawn* TopHate() const;
 	// v8.1 不具合17: StopDistM = 接触維持距離（この距離で停止・向きだけ追従。0 = 従来）
 	void MoveGround(const FVector& To, float MoveMps, float Dt, float StopDistM = 0.f);
-	float GroundZ(float X, float Y) const;
+	float GroundZ(float X, float Y, FVector* OutNormal = nullptr) const;
 	void DrawTelegraph(const XGearTuning::FMobAttack& A, float Alpha) const;
 	bool ShapeHit(const XGearTuning::FMobAttack& A, const FVector& TargetLoc) const;
 	void DoActiveHit(const XGearTuning::FMobAttack& A);

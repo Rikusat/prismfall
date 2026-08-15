@@ -47,6 +47,9 @@ smoke_e = [l for l in lines if "[SMOKE] end" in l]
 if smoke_s or smoke_e:
     print(f"SMOKE      : start={len(smoke_s)} end={len(smoke_e)} "
           f"{'✅ 完走' if smoke_e else '🔴 end なし（クラッシュ/ハング疑い — ログ末尾を確認）'}")
+perf = [l for l in lines if "[PERF]" in l]
+if perf:
+    print("PERF       : " + perf[-1].split("LogTemp:")[-1].replace("Warning:", "").strip())
 
 print("\n--- [F1] 最終サマリ ---")
 # F1-1..F1-8 の本文行は「[F1]」を含まない → ヘッダ行からブロックで切り出す（v7 修正）

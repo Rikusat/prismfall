@@ -23,6 +23,13 @@ public:
 
 	static AXGearF1GameMode* Get(UWorld* World);
 
+	// v9 タスク5: リスポーンごとの機体ローテーション（GM 系 6 キー巡回。
+	// 解釈 = テスト効率 + 将来の機体選択の前段 — Ric の意図が特定機体固定なら [F]揺らぎ で確認）
+	FString NextGearKey();
+	// v9: スポーン時に ×1.5（V9-3）+ ロースター初号機を適用
+	virtual APawn* SpawnDefaultPawnAtTransform_Implementation(AController* NewPlayer,
+	                                                          const FTransform& SpawnTransform) override;
+
 	// Warden からの計測フック（不具合9 / F-1 指標。v7.1: 一撃執行も「命中」として計上 + 専用カウンタ）
 	void NotifyHeavy(bool bHit, bool bTargetInCombat, bool bOneShotKill = false);
 	void NotifyBoundaryDeaggro();
@@ -49,6 +56,7 @@ private:
 	int32 OneShotKills = 0;      // v7.1 設計変更2: 重撃一撃執行の回数（F1-3 に併記）
 	int32 BoundaryDeaggro = 0;
 	int32 MobKills = 0;          // v7.0 [MOB]: PE 撃破数（RecordEvent MOB_KILL の F-1 側集計）
+	int32 RosterIdx = 0;             // v9 タスク5: 機体ローテーションの巡回位置
 	bool bForceAttackDone = false;   // xgear.ForceAttackSec（不具合14 検証治具）の発火済みフラグ
 	double ForceStartReal = -1.0;    // 同上・実秒計時（xgear.ShotSec と同じ時計に揃える —
 	                                 // セッション秒はロードヒッチで実秒から遅れ、撮影が噛み合わない実測）

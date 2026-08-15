@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v8.1 (2026-08-16 100点回反映: PE純化/トグルB/ロック/回転修正)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v9.0 (2026-08-16 field.glb/×1.5/接地/カメラv2/予測/視点UX)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -407,6 +407,34 @@ namespace XGearTuning
 	constexpr float LOCK_HardSteerDiv  = 40.f;   // ハードロック: Δyaw がこの角度でフルステア
 	// 不具合17: Mob の向き変更レート上限（瞬時スナップが接触距離で ±180° 振動 = 謎の高速回転の正体）
 	constexpr float MOB_TurnDeg        = 220.f;  // °/s（読める向き直り = TERA 流儀）
+
+	// ================= v9（フィールド刷新回 / docs/23・docs/21 §6b） ====================
+	// タスク5:【暫定裁定 V9-3】機体スケール ×1.5（判定も比例 = EvolutionScale。R-3「見た目=判定」維持）
+	constexpr float V9GearScale        = 1.5f;
+	// タスク4: 接地移動（PE/Guardian。プレイヤーのホバーは docs/02 §1c のまま不変）
+	constexpr float GND_SlopeAlignRate = 6.f;    // /s 傾斜姿勢の追従
+	constexpr float GND_GuardBobM      = 0.45f;  // Guardian 歩行の上下動（12m 体・ストライド毎）
+	constexpr float GND_GuardStrideM   = 7.0f;   // 一歩の距離（bob 位相の基準）
+	constexpr float GND_GuardSwayDeg   = 2.5f;   // 重心の左右揺れ（ロール）
+	constexpr float GND_GuardFootRingM = 4.0f;   // 接地衝撃デカール半径（読める重量感）
+	// タスク1: カメラ v2（docs/21 §6b-1 = 低く・近く・揺れる。全て CFG）
+	constexpr float CAM_V9ArmLenM      = 5.2f;   // 7.0 → 5.2（動画準拠の近さ）
+	constexpr float CAM_V9HeightM      = 1.6f;   // 2.1 → 1.6
+	constexpr float CAM_V9Pitch        = -8.f;   // −11 → −8
+	constexpr float CAM_DriftBankDeg   = 4.f;    // ドリフト中のカメラバンク（横 G の可視化）
+	constexpr float CAM_DriftLagMul    = 0.65f;  // ドリフト中の視線追従を遅らせる倍率（横滑りが見える）
+	constexpr float CAM_ShakeSpeedAmpCm = 1.6f;  // 速度連動 微振動の最大振幅（既定控えめ・0 で無効）
+	constexpr float CAM_ShakeAccelAmpCm = 2.5f;  // 加速度（ブースト立ち上がり等）由来の振幅
+	constexpr float CAM_ShakeHz        = 11.f;
+	constexpr float CAM_BoostArmMul    = 0.86f;  // ブースト中の寄り（アーム短縮）
+	constexpr float CAM_LockArmMul     = 0.92f;  // ロック対象接近時の寄り
+	constexpr float CAM_ZoomRate       = 3.5f;   // 寄り/戻りの補間 /s
+	// タスク2: Guardian 軌道予測（docs/19 原則「予測は読める予測でなければならない」）
+	constexpr float WardenPredictSec   = 0.9f;   // 偏差撃ちの先読み秒（0 = 旧挙動 = 現在位置打ち）
+	// タスク6: 視点切り替えブースト（2案・個別 CFG。Ric 実走で選定）
+	constexpr bool  HND_bViewBoostX    = true;   // 案X: 後方視点(RMB)中のブースト点火で +Δv
+	constexpr float HND_ViewBoostDv    = 3.0f;   // 案X のボーナス（m/s・前方）
+	constexpr bool  HND_bViewResetY    = true;   // 案Y: V キー = 視点即時リセット（コンボ運用）
 
 	// ---- スパイク専用（docs 未定義・実装都合。本実装のみで使用） -----------------
 	constexpr float KbSpeedScaleMps   = 4.0f;   // ノックバック速度 = KKb × ClashPower_win × これ

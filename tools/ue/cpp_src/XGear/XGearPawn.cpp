@@ -21,6 +21,7 @@
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 #include "XGearClashDummy.h"
+#include "XGearF1GameMode.h"
 #include "XGearGameMode.h"
 #include "XGearMob.h"
 #include "XGearMovementComponent.h"
@@ -71,6 +72,13 @@ static int32 GXGearHndBench = 0;
 static FAutoConsoleVariableRef CVarXGearHndBench(
 	TEXT("xgear.HndBench"), GXGearHndBench,
 	TEXT("1 = [BENCH] measurement mode for docs/18 s10 (use on XGear_Handling)"));
+
+// v9 タスク2: 予測攻撃の命中率実測用 AutoPilot モード（0=通常32sループ / 1=直進 / 2=ランダム変針）
+// 直進 = 予測に「当たるべき」対象 / 変針 = 「裏切れるべき」対象。F1-3 命中/空振り比で判定する
+static int32 GXGearAPMode = 0;
+static FAutoConsoleVariableRef CVarXGearAPMode(
+	TEXT("xgear.APMode"), GXGearAPMode,
+	TEXT("autopilot: 0=default loop, 1=straight runner, 2=random-turn runner (predict hit-rate test)"));
 
 // 不具合14: 明度の暫定ノブ（-ExecCmds / F2 コンソールから再ビルドなしで調整可）
 //  xgear.ExposureEV … -100(既定) = 無効。それ以外 = カメラ PP の手動露出バイアスを上書き
@@ -561,8 +569,26 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		bBoostToggle = !bBoostToggle;
 		UE_LOG(LogTemp, Log, TEXT("[HND] boost %s（Shift トグル / Energy %.0f）"),
 		       bBoostToggle ? TEXT("ON") : TEXT("OFF"), Energy);
+		// v9 タスク6 案X: 後方視点(RMB)中の点火は瞬間加速ボーナス（エアライドのチャージ解放の変奏。
+		// 「後ろを確認してから撃ち出す」= 視点操作がテクニックになる）
+		if (bBoostToggle && bRearView && HND_bViewBoostX)
+		{
+			Movement->AddVelocityCms(GetActorForwardVector() * HND_ViewBoostDv * M2CM);
+			UE_LOG(LogTemp, Log, TEXT("[HND] 視点ブースト X 発動（後方視点点火 +%.1fm/s）"), HND_ViewBoostDv);
+		}
 	}
 	bPrevShift = bShift;
+
+	// v9 タスク6 案Y: V = 視点即時リセット（ドリフト + リセット + ブーストのコンボ運用）
+	const bool bVKey = PC->IsInputKeyDown(EKeys::V);
+	if (bVKey && !bPrevViewReset && HND_bViewResetY)
+	{
+		LookYawOffset = 0.f;
+		bRearView = false;
+		CamYawSmooth = GetActorRotation().Yaw;   // 視線を機首へ瞬時スナップ
+		UE_LOG(LogTemp, Log, TEXT("[HND] 視点リセット Y（V）"));
+	}
+	bPrevViewReset = bVKey;
 	if (Energy <= 0.f)
 	{
 		bBoostToggle = false;   // 枯渇で自然解除（regen 後は再度 Shift）
@@ -655,13 +681,30 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 void AXGearPawn::UpdateCameraV2(float Dt)
 {
 	const int32 E = FMath::Clamp(EvoStage, 1, 3);
-	float ArmM = CAM_ArmLenM * (1.f + CAM_ArmEvo * (E - 1));
+	// v9 タスク1（docs/21 §6b-1）: 低く・近く。ベース値は CAM_V9*（旧 CAM_* は VSlice 用に温存）。
+	// ×1.5 機体（V9-3）+ アーム 5.2m 固定 = 機体が画面幅 1/4〜1/3 を占める動画の画角
+	float ArmM = CAM_V9ArmLenM * (1.f + CAM_ArmEvo * (E - 1));
 	if (bVulnerable)
 	{
 		ArmM *= CAM_VulnArmMul;   // 圧迫感（既存ビネットと結線 = docs/18 §8）
 	}
+	// 寄り（ブースト / ロック対象接近）: 平滑ズーム
+	float ZoomTgt = 1.f;
+	if (bHndCharging)
+	{
+		ZoomTgt *= CAM_BoostArmMul;
+	}
+	if (AActor* LT0 = LockTarget.Get())
+	{
+		if (FVector::Dist2D(LT0->GetActorLocation(), GetActorLocation()) / M2CM < 25.f)
+		{
+			ZoomTgt *= CAM_LockArmMul;
+		}
+	}
+	CamZoomMul = FMath::FInterpTo(CamZoomMul, ZoomTgt, Dt, CAM_ZoomRate);
+	ArmM *= CamZoomMul;
 	SpringArm->TargetArmLength = ArmM * M2CM;
-	SpringArm->SocketOffset = FVector(0.f, 0.f, CAM_HeightM * M2CM);
+	SpringArm->SocketOffset = FVector(0.f, 0.f, CAM_V9HeightM * M2CM);
 	SpringArm->bUsePawnControlRotation = false;
 	SpringArm->bEnableCameraLag = true;
 	SpringArm->CameraLagSpeed = 1.f / CAM_LagPos;
@@ -707,11 +750,32 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 			           : BaseYaw + FMath::Clamp(DYaw, -LOCK_CamBiasDeg, LOCK_CamBiasDeg);
 		}
 	}
-	CamYawSmooth = FMath::FixedTurn(CamYawSmooth, DesiredYaw, VIS_KillCamTurnDeg * Dt);
+	// v9: ドリフト中は視線追従を遅らせ横 G を見せる（docs/21 §6b-1）
+	const float TurnRate = VIS_KillCamTurnDeg * (bHndDrifting ? CAM_DriftLagMul : 1.f);
+	CamYawSmooth = FMath::FixedTurn(CamYawSmooth, DesiredYaw, TurnRate * Dt);
 	BaseYaw = CamYawSmooth;
 	const float Yaw = BaseYaw + LookYawOffset + (bRearView ? 180.f : 0.f);
-	const float Pitch = CAM_Pitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
-	SpringArm->SetWorldRotation(FRotator(Pitch, Yaw, 0.f));
+	const float Pitch = CAM_V9Pitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
+	// v9: ドリフトバンク（ステア方向へ傾く = 横 G の可視化。非ドリフト時は 0 へ戻る）
+	const float RollTgt = bHndDrifting ? -HndSteer * CAM_DriftBankDeg : 0.f;
+	CamRollSmooth = FMath::FInterpTo(CamRollSmooth, RollTgt, Dt, 5.f);
+	SpringArm->SetWorldRotation(FRotator(Pitch, Yaw, CamRollSmooth));
+
+	// v9: 速度・加速度連動の微振動（決定論・乱数不使用。既定控えめ = CAM_Shake* 0 で無効）
+	const float SpNow = V.Size2D() / M2CM;
+	if (ShakeTimer <= 0.f)   // 被弾シェイク（UpdatePresentation）優先 — 競合させない
+	{
+		CamShakePhase += Dt * CAM_ShakeHz * 2.f * PI;
+		const float SpK = FMath::Square(FMath::Clamp(SpNow / VMaxEff(), 0.f, 1.f));
+		const float AccK = FMath::Clamp(FMath::Abs(SpNow - PrevSpMps) / FMath::Max(Dt, 1e-4f)
+		                                / FMath::Max(AAccEff() * 2.f, 1.f), 0.f, 1.f);
+		const float Amp = CAM_ShakeSpeedAmpCm * SpK + CAM_ShakeAccelAmpCm * AccK;
+		SpringArm->SetRelativeLocation(FVector(
+			Amp * 0.6f * FMath::Sin(CamShakePhase),
+			Amp * 0.8f * FMath::Sin(CamShakePhase * 1.31f + 1.7f),
+			Amp * 0.5f * FMath::Sin(CamShakePhase * 0.77f + 0.4f)));
+	}
+	PrevSpMps = SpNow;
 
 	const float Sp = V.Size2D() / M2CM;
 	float Target = FMath::Lerp(CAM_FovMin, CAM_FovMax, FMath::Clamp(Sp / VMaxEff(), 0.f, 1.f));
@@ -733,6 +797,30 @@ void AXGearPawn::AutoPilot(float Dt)
 		UE_LOG(LogTemp, Warning, TEXT("[HND] AutoPilot が HandlingV2 を有効化"));
 	}
 	APt += Dt;
+	// v9 タスク2: 命中率実測モード（1=直進 / 2=変針）。座標・時間から決定論に操舵（乱数不使用）
+	if (GXGearAPMode == 1 || GXGearAPMode == 2)
+	{
+		HndThrottle = 1.f;
+		bHndBrake = false;
+		bBotSpinup = false;
+		bHndDrifting = false;
+		HndSteer = 0.f;
+		if (GXGearAPMode == 2)
+		{
+			// 0.7s ごとに −1/0/+1 を切替（sin 由来の決定論。予測 0.9s を跨ぐ変針周期）
+			const int32 Slot = int32(APt / 0.7f);
+			const float H = FMath::Sin(Slot * 12.9898f) * 43758.5453f;
+			HndSteer = float(int32(FMath::Abs(H - FMath::FloorToFloat(H)) * 3.f) - 1);
+		}
+		// 外周へ出すぎたら中心へ向け直す（管轄を横切り続ける = Guardian と会い続ける）
+		if (GetActorLocation().Size2D() / M2CM > 185.f)
+		{
+			const float ToC = (-GetActorLocation()).GetSafeNormal2D().Rotation().Yaw;
+			const float DY = FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, ToC);
+			HndSteer = FMath::Clamp(DY / 40.f, -1.f, 1.f);
+		}
+		return;
+	}
 	const float T = FMath::Fmod(APt, 32.f);
 	const float Sp = GetVelocity().Size2D() / M2CM;
 	HndThrottle = 1.f;
@@ -1022,6 +1110,14 @@ void AXGearPawn::FinishRespawn()
 	{
 		GM->RecordEvent(TEXT("RESPAWN"));
 	}
+	// v9 タスク5: リスポーンごとに機体ローテーション（GM 系 6 キー巡回 — テスト効率 + 機体選択の前段）
+	if (Cast<APlayerController>(GetController()))
+	{
+		if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+		{
+			SetGearModel(F1->NextGearKey());
+		}
+	}
 }
 
 void AXGearPawn::UpdatePresentation(float Dt)
@@ -1138,30 +1234,75 @@ void AXGearPawn::SetupVisualV8()
 	Trail->RegisterComponent();
 	Trail->SetTrailColor(Faction);
 
-	// v8.1 G-15（前倒し）: X-GEAR 3D モデルを機体に適用（02 インポート済みアセットを soft-load。
-	// 見つからないマップでは基本形状のまま = 挙動不変。判定はカプセル/スイープ円のまま = §2.0 分離）
-	const TCHAR* MeshPath = bPlayer
-		? TEXT("/Game/XGear/AI/GM_EVO_01/GM_EVO_01_ai/StaticMeshes/GM_EVO_01_ai.GM_EVO_01_ai")
-		: TEXT("/Game/XGear/AI/GM_EVO_R01/GM_EVO_R01_ai/StaticMeshes/GM_EVO_R01_ai.GM_EVO_R01_ai");
-	UStaticMesh* GearMesh = LoadObject<UStaticMesh>(nullptr, MeshPath);
-	if (!GearMesh && !bPlayer)
+	// v8.1 G-15 → v9 ロースター対応: GearModelKey（GameMode が spawn 時に指定）優先。
+	// 未指定は既定（player=EVO_01 / agent=R01・fallback あり）
+	FString Key = GearModelKey;
+	if (Key.IsEmpty())
 	{
-		GearMesh = LoadObject<UStaticMesh>(nullptr,
-			TEXT("/Game/XGear/AI/GM_EVO_01/GM_EVO_01_ai/StaticMeshes/GM_EVO_01_ai.GM_EVO_01_ai"));
+		Key = bPlayer ? TEXT("GM_EVO_01") : TEXT("GM_EVO_R01");
 	}
-	if (GearMesh)
+	ApplyGearMesh(Key, /*bWarnIfMissing=*/false);
+	if (!Body->GetStaticMesh() || Body->GetStaticMesh()->GetName().Contains(TEXT("Cylinder")))
 	{
-		Body->SetStaticMesh(GearMesh);
-		Body->SetWorldScale3D(FVector(1.f));   // conform 済み = 実寸（全幅 1.35m 基準）
-		// glb は原点 = 中心・-Y 前方規約（docs/05 §6）。接地は既存のホバー系に任せ、
-		// 視覚回転（UpdateVisualSpin = Body の相対ヨー）はそのまま機体全体が回る = ギアらしさ
-		Body->SetRelativeLocation(FVector(0.f, 0.f,
-			-Capsule->GetScaledCapsuleHalfHeight() + 12.f));
-		BladeMarker->SetHiddenInGame(true);
+		if (!bPlayer)
+		{
+			ApplyGearMesh(TEXT("GM_EVO_01"), false);   // agent fallback
+		}
 	}
-	UE_LOG(LogTemp, Log, TEXT("[VIS] v8 有効化 %s（%s / underglow+trail%s）"), *GetName(),
-	       bPlayer ? TEXT("player=blue") : TEXT("agent=red"),
-	       GearMesh ? TEXT("+GM mesh") : TEXT(""));
+	UE_LOG(LogTemp, Log, TEXT("[VIS] v8 有効化 %s（%s / underglow+trail / model=%s / scale=%.2f）"),
+	       *GetName(), bPlayer ? TEXT("player=blue") : TEXT("agent=red"), *Key, EvolutionScale);
+}
+
+void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
+{
+	const FString Path = FString::Printf(
+		TEXT("/Game/XGear/AI/%s/%s_ai/StaticMeshes/%s_ai.%s_ai"), *Key, *Key, *Key, *Key);
+	UStaticMesh* GearMesh = LoadObject<UStaticMesh>(nullptr, *Path);
+	if (!GearMesh)
+	{
+		if (bWarnIfMissing)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[VIS] gear model %s が未インポート — 現行メッシュを維持"), *Key);
+		}
+		return;
+	}
+	Body->SetStaticMesh(GearMesh);
+	// conform 済み実寸（全幅 1.35m 基準）× 機体スケール（V9-3: 見た目 = 判定 = EvolutionScale）
+	Body->SetWorldScale3D(FVector(EvolutionScale));
+	Body->SetRelativeLocation(FVector(0.f, 0.f, -Capsule->GetScaledCapsuleHalfHeight() + 12.f));
+	Body->SetRelativeRotation(FRotator(0.f, VisualYawDeg, 0.f));
+	BladeMarker->SetHiddenInGame(true);
+}
+
+void AXGearPawn::SetGearModel(const FString& Key)
+{
+	GearModelKey = Key;
+	if (bVisualResolved)
+	{
+		ApplyGearMesh(Key, /*bWarnIfMissing=*/true);
+		UE_LOG(LogTemp, Log, TEXT("[VIS] gear model → %s（ロースター巡回）"), *Key);
+	}
+}
+
+void AXGearPawn::ApplyGearScale(float NewScale)
+{
+	// 【暫定裁定 V9-3】判定も比例（R-3「見た目 = 判定」を維持）: EvolutionScale が SweepR/capsule に
+	// そのまま乗る。ClashPower 数式（docs/02 §2.1）に半径項は無く、D-1 カプセルスイープは
+	// 半径が変わるだけ = 実装原則不変。影響評価は PROGRESS v9 参照。
+	EvolutionScale = NewScale;
+	const float RadiusCm = SweepRadiusM() * M2CM;
+	Capsule->SetCapsuleSize(RadiusCm, RadiusCm);
+	if (Body->GetStaticMesh() && !Body->GetStaticMesh()->GetName().Contains(TEXT("Cylinder")))
+	{
+		Body->SetWorldScale3D(FVector(EvolutionScale));
+		Body->SetRelativeLocation(FVector(0.f, 0.f, -RadiusCm + 12.f));
+	}
+	else
+	{
+		// 基本形状（マップにモデル未インポート時）: 円盤の見た目もスイープ円へ追従
+		Body->SetRelativeScale3D(FVector(SweepRadiusM() * 2.f, SweepRadiusM() * 2.f, 0.35f));
+		Body->SetRelativeLocation(FVector(0.f, 0.f, -RadiusCm + 0.35f * M2CM * 0.5f));
+	}
 }
 
 void AXGearPawn::UpdateLockOn(APlayerController* PC)
