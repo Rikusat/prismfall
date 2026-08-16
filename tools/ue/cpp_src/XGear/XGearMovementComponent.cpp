@@ -137,6 +137,39 @@ void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	UpdateComponentVelocity();
 }
 
+float UXGearMovementComponent::GroundZSloped(const FVector& V) const
+{
+	// F-2 登坂（docs/25 §6e 実測で確立）: 中心点の接地だけだと登坂中にカプセル前端が
+	// 斜面へ食い込み、スライド上昇と PD 押し下げが膠着する（3s で数 cm のジッタ = 塔プローブ）。
+	// 進行方向 (R + HND_SlopeProbeM) 先の地面も見て高い方を採用。持ち上げ量は
+	// プローブ距離 × tan35° でクランプ = 走行可能勾配の定義。平地では恒等（VSlice/V0 不変）。
+	const float G = GroundZ();
+	const FVector H(V.X, V.Y, 0.f);
+	if (HND_SlopeProbeM <= 0.f || !UpdatedComponent
+	    || H.SizeSquared() < FMath::Square(0.5f * M2CM))
+	{
+		return G;   // 停止中は中心のみ（その場旋回で壁面を拾わない）
+	}
+	float R = 0.f;
+	if (const UCapsuleComponent* Cap = Cast<UCapsuleComponent>(UpdatedComponent))
+	{
+		R = Cap->GetScaledCapsuleRadius();
+	}
+	const float Ahead = R + HND_SlopeProbeM * M2CM;
+	const FVector From = UpdatedComponent->GetComponentLocation() + H.GetSafeNormal() * Ahead;
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(XGearHoverF), false, GetOwner());
+	// 開始高さ +3m: 現在地より少し上から下ろす（螺旋の上巻き ≥8m は拾わない）
+	if (GetWorld()->LineTraceSingleByChannel(
+			Hit, From + FVector(0, 0, 3.f * M2CM),
+			From - FVector(0, 0, MoveGroundTraceM * M2CM), ECC_Visibility, Params))
+	{
+		const float MaxRise = Ahead * HND_SlopeMaxTan;
+		return FMath::Max(G, FMath::Min(Hit.ImpactPoint.Z, G + MaxRise));
+	}
+	return G;
+}
+
 void UXGearMovementComponent::ApplyHoverZ(float Dt, FVector& V)
 {
 	// 高度 PD（v1/v2 共有）: 半陰的減衰 + 誤差クランプ（D-3 NaN 事故対応の確定形）
@@ -145,7 +178,7 @@ void UXGearMovementComponent::ApplyHoverZ(float Dt, FVector& V)
 	{
 		HalfHeight = Cap->GetScaledCapsuleHalfHeight();
 	}
-	const float TargetZ = GroundZ() + HoverHeightM * M2CM + HalfHeight;
+	const float TargetZ = GroundZSloped(V) + HoverHeightM * M2CM + HalfHeight;
 	const float ErrZ = FMath::Clamp(TargetZ - UpdatedComponent->GetComponentLocation().Z,
 	                                -HoverErrClampM * M2CM, HoverErrClampM * M2CM);
 	V.Z = (V.Z + HoverStiffness * ErrZ * Dt) / (1.f + HoverDamping * Dt);

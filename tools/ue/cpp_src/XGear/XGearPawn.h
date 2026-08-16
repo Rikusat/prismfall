@@ -228,6 +228,7 @@ private:
 	void PollInputV2(APlayerController* PC, float Dt);   // 車両相対（W/S/A/D + LMB/E/Space/Q/Shift/RMB）
 	void UpdateCameraV2(float Dt);
 	void AutoPilot(float Dt);                            // A-3 無人スモーク/ベンチ用スクリプト入力
+	void TowerBotPilot(float Dt);                        // F-2 塔登坂実証（docs/25 §6e / APMode 3）
 	float DashCDT = 0.f;
 	float BurstT = 0.f;         // Burst 効果窓（SweepR ×1.2 / AF 下限）
 	float BurstCDT = 0.f;
@@ -242,6 +243,12 @@ private:
 	int32 APhase = -1;
 	float BenchT0 = -1.f;       // [BENCH] 加速計測
 	float BenchBurstPeak = 0.f;
+	// ---- F-2 塔登坂ボット（docs/25 §6e。XG_TWRWP マーカー列を追従） ----
+	TArray<FVector> TwrPath;
+	int32 TwrIdx = -1;          // -1 = 未収集
+	bool bTwrDone = false;
+	float TwrLogT = 0.f;
+	FVector TwrLastP = FVector::ZeroVector;
 	bool bHndResolved = false;  // v2 自動判定の遅延解決（未憑依対策）
 
 	void PollInput(float Dt);            // キーポーリング（Enhanced Input のアセット設定を不要にする）

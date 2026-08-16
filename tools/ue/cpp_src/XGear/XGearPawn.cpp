@@ -500,7 +500,8 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			if (!bHandlingV2 && PCr)
 			{
 				const bool bF1Map = GetWorld()->GetMapName().Contains(TEXT("XGear_F1"))
-					|| GetWorld()->GetMapName().Contains(TEXT("XGear_Handling"));
+					|| GetWorld()->GetMapName().Contains(TEXT("XGear_Handling"))
+					|| GetWorld()->GetMapName().Contains(TEXT("XGear_F2"));
 				bHandlingV2 = (GXGearHandlingV2 == 1) || (GXGearHandlingV2 < 0 && bF1Map);
 			}
 			if (bHandlingV2)
@@ -869,6 +870,123 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	Camera->SetRelativeRotation(FRotator(0.f, 0.f, IsBursting() ? 2.f * SpinDir : 0.f));   // Burst ロール ±2°
 }
 
+// ---- F-2 塔登坂ボット（docs/25 §6e）: XG_TWRWP タグ + "I_<番号>" タグのマーカー列を追従 ----
+void AXGearPawn::TowerBotPilot(float Dt)
+{
+	if (TwrIdx < 0)
+	{
+		TArray<TPair<int32, FVector>> Pts;
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			if (!It->ActorHasTag(FName(TEXT("XG_TWRWP"))))
+			{
+				continue;
+			}
+			for (const FName& Tag : It->Tags)
+			{
+				const FString S = Tag.ToString();
+				if (S.StartsWith(TEXT("I_")))
+				{
+					Pts.Emplace(FCString::Atoi(*S.Mid(2)), It->GetActorLocation());
+				}
+			}
+		}
+		Pts.Sort([](const TPair<int32, FVector>& A, const TPair<int32, FVector>& B)
+		         { return A.Key < B.Key; });
+		TwrPath.Reset();
+		for (const TPair<int32, FVector>& P : Pts)
+		{
+			TwrPath.Add(P.Value);
+		}
+		TwrIdx = 0;
+		TwrLastP = GetActorLocation();
+		UE_LOG(LogTemp, Warning, TEXT("[TOWERBOT] 経路 %d 点で追従開始"), TwrPath.Num());
+		if (TwrPath.Num() == 0)
+		{
+			bTwrDone = true;   // マーカー無しマップ: 何もしない（ログのみ）
+		}
+	}
+	HndThrottle = 1.f;
+	HndSteer = 0.f;
+	bHndBrake = false;
+	bBotSpinup = true;    // RPM 維持（g(RPMn) 低下で登坂中に失速しないため）
+	bHndDrifting = false;
+	if (bTwrDone || !TwrPath.IsValidIndex(TwrIdx))
+	{
+		HndThrottle = 0.f;
+		return;
+	}
+	const FVector P = GetActorLocation();
+	FVector T = TwrPath[TwrIdx];
+	// 落下検知（第4ラン実測: 上部の巻きで外縁から落ち、頭上の WP を狙い続けて膠着）:
+	// 目標が 12m 以上頭上 = レーン外へ落ちた → 現在高度以下で最寄りの WP から再登坂
+	if (T.Z - P.Z > 12.f * M2CM)
+	{
+		int32 Best = INDEX_NONE;
+		float Bd = 1e18f;
+		for (int32 i = 0; i < TwrPath.Num(); ++i)
+		{
+			if (TwrPath[i].Z - P.Z > 6.f * M2CM)
+			{
+				continue;
+			}
+			const float D = FVector::DistSquared(TwrPath[i], P);
+			if (D < Bd)
+			{
+				Bd = D;
+				Best = i;
+			}
+		}
+		if (Best != INDEX_NONE && Best < TwrIdx)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[TOWERBOT] 落下検知 z=%.1fm → wp %d から再登坂"),
+			       P.Z / M2CM, Best);
+			TwrIdx = Best;
+			T = TwrPath[TwrIdx];
+		}
+	}
+	// 到達 = 水平 4.5m 未満 かつ 高低差 5m 未満（螺旋は上下に重なるため 2D 距離だけでは誤到達する。
+	// 4.5m = 第5ラン実測: マーカーがレーン中心から僅かに外れても隣接 WP へ進めるマージン）
+	if (FVector::Dist2D(P, T) / M2CM < 4.5f && FMath::Abs(P.Z - T.Z) / M2CM < 5.f)
+	{
+		++TwrIdx;
+		if (TwrIdx % 10 == 0)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[TOWERBOT] wp %d/%d z=%.1fm"),
+			       TwrIdx, TwrPath.Num(), P.Z / M2CM);
+		}
+		if (TwrIdx >= TwrPath.Num())
+		{
+			bTwrDone = true;
+			UE_LOG(LogTemp, Warning, TEXT("[TOWERBOT] TOP reached z=%.1fm — 登坂 %s"),
+			       P.Z / M2CM, P.Z / M2CM > 60.f ? TEXT("OK") : TEXT("NG(高度不足)"));
+			return;
+		}
+	}
+	const float DY = FMath::FindDeltaAngleDegrees(
+		GetActorRotation().Yaw, (TwrPath[TwrIdx] - P).GetSafeNormal2D().Rotation().Yaw);
+	HndSteer = FMath::Clamp(DY / 30.f, -1.f, 1.f);
+	// 速度ガバナ（第4ラン実測: 全速は上部の細い巻き r≈10〜12m で外縁へ膨らみ落下する）:
+	// 螺旋区間（橋以降）は 0.55、舵角が大きい間は 0.35。進入路は従来どおり
+	const bool bOnSpiral = TwrIdx > 8;
+	HndThrottle = bOnSpiral ? (FMath::Abs(DY) > 25.f ? 0.35f : 0.55f)
+	                        : (FMath::Abs(DY) > 35.f ? 0.4f : 1.f);
+	// スタック検出: 3 秒で移動 1m 未満なら報告（段差・不連続の機械判定 = docs/25 §6c）
+	TwrLogT += Dt;
+	if (TwrLogT > 3.f)
+	{
+		const float Moved = FVector::Dist(P, TwrLastP) / M2CM;
+		if (Moved < 1.f)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[TOWERBOT] STUCK wp %d/%d 手前 z=%.1fm（3s で %.2fm）— 接続スロープ要検討"),
+			       TwrIdx, TwrPath.Num(), P.Z / M2CM, Moved);
+		}
+		TwrLastP = P;
+		TwrLogT = 0.f;
+	}
+}
+
 // ---- v7.0 A-3: 無人スモーク/ベンチ用スクリプト入力 --------------------------------
 void AXGearPawn::AutoPilot(float Dt)
 {
@@ -878,6 +996,12 @@ void AXGearPawn::AutoPilot(float Dt)
 		UE_LOG(LogTemp, Warning, TEXT("[HND] AutoPilot が HandlingV2 を有効化"));
 	}
 	APt += Dt;
+	// F-2 タスク3: 塔登坂実証（docs/25 §6e。マップに焼かれた XG_TWRWP マーカー列を追従）
+	if (GXGearAPMode == 3)
+	{
+		TowerBotPilot(Dt);
+		return;
+	}
 	// v9 タスク2: 命中率実測モード（1=直進 / 2=変針）。座標・時間から決定論に操舵（乱数不使用）
 	if (GXGearAPMode == 1 || GXGearAPMode == 2)
 	{

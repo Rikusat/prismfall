@@ -41,6 +41,8 @@ ED_CMD = os.path.join(ENGINE, "Binaries", "Win64", "UnrealEditor-Cmd.exe")
 ED = os.path.join(ENGINE, "Binaries", "Win64", "UnrealEditor.exe")
 DEFAULT_MAP = "/Game/XGear/Maps/XGear_F1"
 CONTENT_SCRIPTS = ["02_import_ai_assets.py", "07_build_field.py", "09_build_handling.py"]   # 冪等
+F2_MAP = "/Game/XGear/Maps/XGear_F2"
+F2_CONTENT = ["10_build_f2.py"]   # F-2 サーキット（docs/25。テストベッド + 塔登坂実証）
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 SHOT_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
 STAGE_DIR = r"C:\UE\XGear5\Saved\cc_content"
@@ -157,7 +159,13 @@ def main():
                     help="lookdev の実行秒（既定 45）")
     ap.add_argument("--windowed", action="store_true", help="lookdev を可視ウィンドウで（既定 offscreen）")
     ap.add_argument("--map", default=DEFAULT_MAP)
+    ap.add_argument("--field", default="f1", choices=["f1", "f2"],
+                    help="f2 = XGear_F2（docs/25 サーキット。コンテンツ = 10_build_f2）")
+    ap.add_argument("--tower-bot", action="store_true",
+                    help="lookdev/smoke に xgear.APMode 3（塔登坂ボット = docs/25 §6e）を点火")
     a = ap.parse_args()
+    if a.field == "f2" and a.map == DEFAULT_MAP:
+        a.map = F2_MAP
 
     # [1] git pull
     if a.skip_pull:
@@ -222,7 +230,8 @@ def main():
         import shutil as _sh
         os.makedirs(STAGE_DIR, exist_ok=True)
         wanted = [w.strip() for w in a.content.split(",") if w.strip()]
-        scripts = [s for s in CONTENT_SCRIPTS
+        base_scripts = F2_CONTENT if a.field == "f2" else CONTENT_SCRIPTS
+        scripts = [s for s in base_scripts
                    if not wanted or any(w in s for w in wanted)]
         for i, s in enumerate(scripts):
             sub_no = f"5{'abc'[i]}/6"
@@ -254,6 +263,8 @@ def main():
             os.remove(old)
         exec_cmds = (f"xgear.AutoPilot 1, xgear.SmokeSec {a.lookdev_sec}, "
                      f"xgear.ShotSec {a.shots}")
+        if a.tower_bot:
+            exec_cmds += ", xgear.APMode 3"
         if a.force_attack > 0:
             exec_cmds += f", xgear.ForceAttackSec {a.force_attack}"
         if a.hold_at:
@@ -275,6 +286,8 @@ def main():
             print("  [SHOT] " + p, flush=True)
     elif a.smoke:
         exec_cmds = f"xgear.AutoPilot 1, xgear.SmokeSec {a.smoke_sec}"
+        if a.tower_bot:
+            exec_cmds += ", xgear.APMode 3"
         if "Handling" in a.map:   # ベンチマップは [BENCH] 計測系も点火（docs/18 §10）
             exec_cmds = "xgear.HandlingV2 1, xgear.HndBench 1, xgear.HndBenchMv 1, " + exec_cmds
         # 初回 -game 起動は重量 Nanite 資産のロードで数分かかる → 余裕 8 分

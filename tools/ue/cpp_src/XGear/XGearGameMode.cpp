@@ -49,7 +49,8 @@ bool AXGearGameMode::VisualV8Enabled(const UWorld* World)
 		return false;
 	}
 	const FString Map = World->GetMapName();
-	return Map.Contains(TEXT("XGear_F1")) || Map.Contains(TEXT("XGear_Handling"));
+	return Map.Contains(TEXT("XGear_F1")) || Map.Contains(TEXT("XGear_Handling"))
+		|| Map.Contains(TEXT("XGear_F2"));   // F-2 サーキット（docs/25）
 }
 
 bool AXGearGameMode::DebugHudEnabled()

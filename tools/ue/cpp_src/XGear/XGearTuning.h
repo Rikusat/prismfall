@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v9.2 (2026-08-16 操作切り分け/スポーンリング/機体ライト/PRISM)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v9.2-f2 (2026-08-16 F-2受入: XGear_F2/塔登坂ボットAPMode3)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -441,6 +441,11 @@ namespace XGearTuning
 	constexpr float SpawnGroundTraceM  = 300.f;  // スポーン時の接地トレース長（上下）
 	constexpr float SpawnSafetySec     = 1.0f;   // 地形下落下の検知→上面復帰の監視窓
 	constexpr float MoveGroundTraceM   = 50.f;   // 移動ホバーの下方トレース（10m → 50m: 段差 ±13m 地形対応）
+	// F-2 登坂（docs/25 §6）: ホバー PD の前方プローブ。中心トレースのみだと坂で
+	// カプセル前端が斜面に食い込み「スライド上昇 vs PD 押し下げ」が膠着する（塔プローブ実測）。
+	// 前方 (R+この距離) の地面を見て高い方を採用。平地では恒等 = VSlice/V0 挙動不変。
+	constexpr float HND_SlopeProbeM    = 0.5f;   // 前方プローブの追加距離（capsule 半径に加算）
+	constexpr float HND_SlopeMaxTan    = 0.70f;  // 走行可能勾配 tan35°。これ超の持ち上げは壁扱い
 	// 設計変更6: 機微性 = 「初速から速い」への転換（docs/18 §2-3 v9.1 改訂 = エアライド原点回帰）
 	constexpr float HND_GBase          = 0.80f;  // 速度ベース底上げ: v_tgt = t·vmax·(GBase + (1−GBase)·r^γ)
 	                                             // → 移動はいつでも機敏・RPMn は攻撃力/Clash 優位の軸へ

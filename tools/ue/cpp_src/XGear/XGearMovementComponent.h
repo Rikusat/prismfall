@@ -24,6 +24,7 @@ public:
 
 private:
 	float GroundZ() const;   // 真下の地面 Z（cm）。未ヒット時は 0
+	float GroundZSloped(const FVector& V) const;   // + 進行方向の前方プローブ（F-2 登坂 docs/25 §6e）
 	void TickHandlingV2(class AXGearPawn* P, float Dt);   // docs/18 v2 力学（縦横・ドリフト・壁）
 	void ApplyHoverZ(float Dt, FVector& V);               // 高度 PD（v1/v2 共有）
 };

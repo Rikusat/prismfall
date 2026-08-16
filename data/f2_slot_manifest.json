@@ -1,0 +1,209 @@
+{
+  "_meta": {
+    "version": "3.0.0",
+    "field": "F-2 circuit",
+    "canon": "docs/25_F2_Circuit_Spec.md",
+    "layout": "案B' ループ+弦（外周 ~800m + 弦 25m ×2 / 本線 40m / サイト 450m）",
+    "counts": {
+      "TRACK_SURFACE": 1,
+      "SCENERY_EDGE": 10,
+      "LANDMARK_GATE": 3,
+      "TWR_SPIRAL": 3,
+      "JURISDICTION": 3,
+      "SPAWN_RING": 1
+    },
+    "note": "position 未確定スロットは position_note のみ（走行面 glb 到着後に数値化）"
+  },
+  "slots": [
+    {
+      "slot_id": "TRK_01",
+      "category": "TRACK_SURFACE",
+      "asset": "TRK_CIRCUIT_01",
+      "position": [
+        0,
+        0
+      ],
+      "rotation_yaw": 0,
+      "scale_note": "S = 450 / raw長辺",
+      "pending_asset": true,
+      "accept": "check_field_flat PASS（tilt>2° ≤3% / >5° ≤0.5% / z-RMS ≤0.15m）"
+    },
+    {
+      "slot_id": "SCN_00",
+      "category": "SCENERY_EDGE",
+      "asset": "SCN_EDGE_01",
+      "position_note": "外周リング外側 r≈235m 方位 0°（走路確定後に接線合わせ）",
+      "rotation_yaw": 90.0,
+      "scale_note": "S = 80 / raw幅",
+      "pending_asset": true
+    },
+    {
+      "slot_id": "SCN_01",
+      "category": "SCENERY_EDGE",
+      "asset": "SCN_EDGE_01",
+      "position_note": "外周リング外側 r≈235m 方位 36°（走路確定後に接線合わせ）",
+      "rotation_yaw": 126.0,
+      "scale_note": "S = 80 / raw幅",
+      "pending_asset": true
+    },
+    {
+      "slot_id": "SCN_02",
+      "category": "SCENERY_EDGE",
+      "asset": "SCN_EDGE_01",
+      "position_note": "外周リング外側 r≈235m 方位 72°（走路確定後に接線合わせ）",
+      "rotation_yaw": 162.0,
+      "scale_note": "S = 80 / raw幅",
+      "pending_asset": true
+    },
+    {
+      "slot_id": "SCN_03",
+      "category": "SCENERY_EDGE",
+      "asset": "SCN_EDGE_01",
+      "position_note": "外周リング外側 r≈235m 方位 108°（走路確定後に接線合わせ）",
+      "rotation_yaw": 198.0,
+      "scale_note": "S = 80 / raw幅",
+      "pending_asset": true
+    },
+    {
+      "slot_id": "SCN_04",
+      "category": "SCENERY_EDGE",
+      "asset": "SCN_EDGE_01",
+      "position_note": "外周リング外側 r≈235m 方位 144°（走路確定後に接線合わせ）",
+      "rotation_yaw": 234.0,
+      "scale_note": "S = 80 / raw幅",
+      "pending_asset": true
+    },
+    {
+      "slot_id": "SCN_05",
+      "category": "SCENERY_EDGE",
+      "asset": "SCN_EDGE_01",
+      "position_note": "外周リング外側 r≈235m 方位 180°（走路確定後に接線合わせ）",
+      "rotation_yaw": 270.0,
+      "scale_note": "S = 80 / raw幅",
+      "pending_asset": true
+    },
+    {
+      "slot_id": "SCN_06",
+      "category": "SCENERY_EDGE",
+      "asset": "SCN_EDGE_01",
+      "position_note": "外周リング外側 r≈235m 方位 216°（走路確定後に接線合わせ）",
+      "rotation_yaw": 306.0,
+      "scale_note": "S = 80 / raw幅",
+      "pending_asset": true
+    },
+    {
+      "slot_id": "SCN_07",
+      "category": "SCENERY_EDGE",
+      "asset": "SCN_EDGE_01",
+      "position_note": "外周リング外側 r≈235m 方位 252°（走路確定後に接線合わせ）",
+      "rotation_yaw": 342.0,
+      "scale_note": "S = 80 / raw幅",
+      "pending_asset": true
+    },
+    {
+      "slot_id": "SCN_08",
+      "category": "SCENERY_EDGE",
+      "asset": "SCN_EDGE_01",
+      "position_note": "外周リング外側 r≈235m 方位 288°（走路確定後に接線合わせ）",
+      "rotation_yaw": 378.0,
+      "scale_note": "S = 80 / raw幅",
+      "pending_asset": true
+    },
+    {
+      "slot_id": "SCN_09",
+      "category": "SCENERY_EDGE",
+      "asset": "SCN_EDGE_01",
+      "position_note": "外周リング外側 r≈235m 方位 324°（走路確定後に接線合わせ）",
+      "rotation_yaw": 414.0,
+      "scale_note": "S = 80 / raw幅",
+      "pending_asset": true
+    },
+    {
+      "slot_id": "LND_00",
+      "category": "LANDMARK_GATE",
+      "asset": "LND_GATE_01",
+      "position_note": "弦W入口",
+      "scale_note": "S = 60 / raw高（開口 ≥40m・ヘッドルーム ≥12m）",
+      "pending_asset": true
+    },
+    {
+      "slot_id": "LND_01",
+      "category": "LANDMARK_GATE",
+      "asset": "LND_GATE_01",
+      "position_note": "弦E入口",
+      "scale_note": "S = 60 / raw高（開口 ≥40m・ヘッドルーム ≥12m）",
+      "pending_asset": true
+    },
+    {
+      "slot_id": "LND_02",
+      "category": "LANDMARK_GATE",
+      "asset": "LND_GATE_01",
+      "position_note": "北直線",
+      "scale_note": "S = 60 / raw高（開口 ≥40m・ヘッドルーム ≥12m）",
+      "pending_asset": true
+    },
+    {
+      "slot_id": "TWR_A",
+      "category": "TWR_SPIRAL",
+      "asset": "TWR_SPIRAL_01",
+      "position_note": "北直線中腹・外縁側プラザ（EXECRATOR 管轄の縁）",
+      "scale": 100.0,
+      "enabled_v1": false,
+      "pending_asset": false,
+      "ramp": "F2_RAMP_ENTRY（別メッシュ・自動生成）",
+      "accept": "[TOWERBOT] TOP reached（docs/25 §6e）"
+    },
+    {
+      "slot_id": "TWR_B",
+      "category": "TWR_SPIRAL",
+      "asset": "TWR_SPIRAL_01",
+      "position_note": "VOID_LANCER 管轄セクター中央（高価値の門番）",
+      "scale": 100.0,
+      "enabled_v1": true,
+      "pending_asset": false,
+      "ramp": "F2_RAMP_ENTRY（別メッシュ・自動生成）",
+      "accept": "[TOWERBOT] TOP reached（docs/25 §6e）"
+    },
+    {
+      "slot_id": "TWR_C",
+      "category": "TWR_SPIRAL",
+      "asset": "TWR_SPIRAL_01",
+      "position_note": "中央交差点そば（全ルートの焦点）",
+      "scale": 100.0,
+      "enabled_v1": false,
+      "pending_asset": false,
+      "ramp": "F2_RAMP_ENTRY（別メッシュ・自動生成）",
+      "accept": "[TOWERBOT] TOP reached（docs/25 §6e）"
+    },
+    {
+      "slot_id": "JR_A",
+      "category": "JURISDICTION",
+      "asset": "SEN_EXECRATOR",
+      "position_note": "北直線の中央（最速区間 120m）",
+      "radius_m": 70.0,
+      "pending_asset": false
+    },
+    {
+      "slot_id": "JR_B",
+      "category": "JURISDICTION",
+      "asset": "SEN_CRUSHER_WARDEN",
+      "position_note": "中央交差点（弦×弦）",
+      "radius_m": 70.0,
+      "pending_asset": false
+    },
+    {
+      "slot_id": "JR_C",
+      "category": "JURISDICTION",
+      "asset": "SEN_VOID_LANCER",
+      "position_note": "塔 T-B セクター",
+      "radius_m": 70.0,
+      "pending_asset": false
+    },
+    {
+      "slot_id": "SPAWN_01",
+      "category": "SPAWN_RING",
+      "position_note": "外周南セクター（非管轄）r=候補 12 方位・XG_DECK 空き検査は現行 C++",
+      "pending_asset": false
+    }
+  ]
+}
