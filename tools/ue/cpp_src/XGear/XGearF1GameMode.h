@@ -23,9 +23,10 @@ public:
 
 	static AXGearF1GameMode* Get(UWorld* World);
 
-	// v9 タスク5: リスポーンごとの機体ローテーション（GM 系 6 キー巡回。
-	// 解釈 = テスト効率 + 将来の機体選択の前段 — Ric の意図が特定機体固定なら [F]揺らぎ で確認）
+	// v9 タスク5: リスポーンごとの機体ローテーション（v9.2: GM_PRISM_01 を先頭に 7 キー巡回）
 	FString NextGearKey();
+	// v9.2 不具合18-2: 中立リングのオブジェクト非干渉スポーン点（複数候補から空き判定で選択）
+	FVector PickSpawnPoint();
 	// v9: スポーン時に ×1.5（V9-3）+ ロースター初号機を適用
 	virtual APawn* SpawnDefaultPawnAtTransform_Implementation(AController* NewPlayer,
 	                                                          const FTransform& SpawnTransform) override;

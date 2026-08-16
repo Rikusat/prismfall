@@ -106,29 +106,30 @@ try:
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 
     # ---- アセットインポート（field / cry1。冪等 = 既存があれば再利用） ----------------
-    def import_glb(src_path, want_token):
-        existing = [p for p in (eal.list_assets(F1_DIR, recursive=True) or [])
+    def import_glb(src_path, want_token, dest=F1_DIR, nanite_off=True):
+        existing = [p for p in (eal.list_assets(dest, recursive=True) or [])
                     if eal.find_asset_data(p).asset_class_path.asset_name == "StaticMesh"
                     and want_token in p.upper()]
         if not existing:
             assert os.path.exists(src_path), f"{src_path} が無い"
             task = unreal.AssetImportTask()
             task.filename = src_path
-            task.destination_path = F1_DIR
+            task.destination_path = dest
             task.automated = True
             task.save = True
             task.replace_existing = True
             at.import_asset_tasks([task])
-            existing = [p for p in (eal.list_assets(F1_DIR, recursive=True) or [])
+            existing = [p for p in (eal.list_assets(dest, recursive=True) or [])
                         if eal.find_asset_data(p).asset_class_path.asset_name == "StaticMesh"
                         and want_token in p.upper()]
         assert existing, f"{want_token} StaticMesh のインポートに失敗"
         m = eal.load_asset(existing[0])
         # 🔴 罠（v9 実測）: UE5.7 は高ポリ glb を **自動で Nanite 化**し、complex トレースが
-        # 一切当たらなくなる（配置・接地・移動 GroundZ 全滅）。完全コリジョン優先で無効化する。
+        # 一切当たらなくなる（配置・接地・移動 GroundZ 全滅）。トレース対象は無効化する
+        #（機体メッシュ等トレース非対象は nanite_off=False で Nanite のまま = 描画効率優先）。
         try:
             ns = m.get_editor_property("nanite_settings")
-            if ns.get_editor_property("enabled"):
+            if nanite_off and ns.get_editor_property("enabled"):
                 ns.set_editor_property("enabled", False)
                 unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) \
                     .set_nanite_settings(m, ns, True)
@@ -160,6 +161,14 @@ try:
 
     field_mesh = import_glb(os.path.join(REPO, "assets", "field", "field.glb"), "FIELD")
     cry_mesh = import_glb(os.path.join(REPO, "assets", "crystals", "ai3d", "cry1.glb"), "CRY")
+    # v9.2 新機体 GM_PRISM_01（【暫定裁定】発光設計の基準機。Pawn の soft-load 規約パスへ。
+    # トレース非対象 = Nanite 維持で描画効率優先。conform 係数は C++ GearMeshScaleMul）
+    prism_glb = os.path.join(REPO, "assets", "ai_processed", "GM_PRISM_01_ai.glb")
+    if os.path.exists(prism_glb):
+        import_glb(prism_glb, "GM_PRISM_01", dest=f"{AI_ROOT}/GM_PRISM_01", nanite_off=False)
+        unreal.log("✅ GM_PRISM_01 インポート（ロースター先頭・機体ライト基準機）")
+    else:
+        unreal.log_warning("GM_PRISM_01_ai.glb 不在 — ロースターは既存 6 機で回る（fallback）")
 
     # ---- 接地ライントレース（先に定義 = デッキ整地プローブでも使う） -------------------
     # ⚠ HitResult の Python アクセサは版差がある（get_editor_property が通らない実測）→ 多段フォールバック
@@ -196,6 +205,8 @@ try:
     fa.static_mesh_component.set_static_mesh(field_mesh)
     fa.set_actor_scale3d(unreal.Vector(FIELD_SCALE, FIELD_SCALE, FIELD_SCALE))
     fa.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
+    # v9.2 不具合18-2: デッキ面の明示タグ（SnapToGroundTop はこのタグの面にのみスナップ）
+    fa.set_editor_property("tags", [unreal.Name("XG_DECK")])
     unreal.log(f"✅ field.glb 配置 scale={FIELD_SCALE:.1f}（デッキ円 {FIELD_M:.0f}m / デッキ面 z≈0 / "
                f"tris≈1.84M・Nanite 無し = 完全コリジョン優先）")
 

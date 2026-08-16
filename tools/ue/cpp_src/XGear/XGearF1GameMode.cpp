@@ -48,17 +48,77 @@ AXGearF1GameMode* AXGearF1GameMode::Get(UWorld* World)
 
 FString AXGearF1GameMode::NextGearKey()
 {
-	static const TCHAR* Roster[] = {TEXT("GM_EVO_01"), TEXT("GM_EVO_R01"), TEXT("GM_EVO_02"),
+	// v9.2: 新機体 GM_PRISM_01（【暫定裁定】発光設計の基準機）を先頭に。既存 6 機は後続維持
+	static const TCHAR* Roster[] = {TEXT("GM_PRISM_01"),
+	                                TEXT("GM_EVO_01"), TEXT("GM_EVO_R01"), TEXT("GM_EVO_02"),
 	                                TEXT("GM_EVO_R02"), TEXT("GM_EVO_03"), TEXT("GM_EVO_R03")};
-	const FString K = Roster[RosterIdx % 6];
+	const FString K = Roster[RosterIdx % 7];
 	++RosterIdx;
 	return K;
+}
+
+FVector AXGearF1GameMode::PickSpawnPoint()
+{
+	// v9.2 不具合18-2: 中立リング r=90 の候補 12 方位から「デッキ面ヒット + 周囲 4 点もデッキ」
+	//（= 大型オブジェクト非干渉・平場）を満たす最初の点を選ぶ。全滅時は南 (0,-90)
+	static const float Az[12] = {270, 300, 240, 330, 210, 0, 180, 30, 150, 60, 120, 90};
+	FCollisionQueryParams P(SCENE_QUERY_STAT(F1SpawnPick), false);
+	auto DeckZ = [&](float Xcm, float Ycm, float* OutZ) -> bool
+	{
+		FCollisionQueryParams Q = P;
+		const FVector From(Xcm, Ycm, SpawnGroundTraceM * M2CM);
+		const FVector To = From - FVector(0, 0, 2.f * SpawnGroundTraceM * M2CM);
+		for (int32 It = 0; It < 6; ++It)
+		{
+			FHitResult Hit;
+			if (!GetWorld()->LineTraceSingleByChannel(Hit, From, To, ECC_Visibility, Q))
+			{
+				return false;
+			}
+			AActor* HA = Hit.GetActor();
+			if (HA && HA->ActorHasTag(FName(TEXT("XG_DECK"))))
+			{
+				*OutZ = Hit.ImpactPoint.Z;
+				return true;
+			}
+			if (!HA)
+			{
+				return false;
+			}
+			Q.AddIgnoredActor(HA);
+		}
+		return false;
+	};
+	for (float A : Az)
+	{
+		const float X = 90.f * FMath::Cos(FMath::DegreesToRadians(A)) * M2CM;
+		const float Y = 90.f * FMath::Sin(FMath::DegreesToRadians(A)) * M2CM;
+		float Z = 0.f;
+		bool bOK = DeckZ(X, Y, &Z);
+		for (int32 k = 0; bOK && k < 4; ++k)   // 周囲 ±4m の 4 点もデッキ = 平場・非干渉
+		{
+			const float Ox = (k % 2 ? 4.f : -4.f) * M2CM * (k < 2 ? 1.f : 0.f);
+			const float Oy = (k % 2 ? 4.f : -4.f) * M2CM * (k >= 2 ? 1.f : 0.f);
+			float Z2 = 0.f;
+			bOK = DeckZ(X + Ox, Y + Oy, &Z2) && FMath::Abs(Z2 - Z) < 250.f;
+		}
+		if (bOK)
+		{
+			UE_LOG(LogTemp, Log, TEXT("[SPAWN] リング候補採用 方位 %.0f°（r=90m / デッキ+平場）"), A);
+			return FVector(X, Y, Z + 200.f);
+		}
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[SPAWN] リング候補全滅 → 南 (0,-90) フォールバック"));
+	return FVector(0.f, -90.f * M2CM, 500.f);
 }
 
 APawn* AXGearF1GameMode::SpawnDefaultPawnAtTransform_Implementation(AController* NewPlayer,
                                                                     const FTransform& SpawnTransform)
 {
-	APawn* P = Super::SpawnDefaultPawnAtTransform_Implementation(NewPlayer, SpawnTransform);
+	// v9.2: PlayerStart の位置に依存せず、非干渉スポーンリングから開始
+	FTransform T = SpawnTransform;
+	T.SetLocation(PickSpawnPoint());
+	APawn* P = Super::SpawnDefaultPawnAtTransform_Implementation(NewPlayer, T);
 	if (AXGearPawn* G = Cast<AXGearPawn>(P))
 	{
 		G->ApplyGearScale(V9GearScale);        // 【V9-3】×1.5（判定も比例）
@@ -83,9 +143,7 @@ void AXGearF1GameMode::BeginPlay()
 	UE_LOG(LogTemp, Warning, TEXT("=== XGearF1GameMode ACTIVE === roamBots=%d session=%.0fs（v7.1: 終了画面あり / F-1 計測系）"),
 	       F1RoamBotCount, F1SessionSec);
 
-	// v9.1: 床サイリウム粒（路面マーカー。VisualV8 ゲートはアクタ内）
-	GetWorld()->SpawnActor<AXGearGroundDots>(AXGearGroundDots::StaticClass(),
-	                                         FVector::ZeroVector, FRotator::ZeroRotator);
+	// （v9.2: 床サイリウムは撤去 — 発光は機体側へ = 機体ライト方針・docs/16）
 
 	// ソロモード機体（暫定解釈 = フィールド生息の AI 機体群 / docs 矛盾時は [F]揺らぎ 報告済み）
 	FActorSpawnParameters SP;

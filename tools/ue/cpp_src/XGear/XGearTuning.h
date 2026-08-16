@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v9.1 (2026-08-16 スポーン修正/機微性/跳ね返り/床可読性)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v9.2 (2026-08-16 操作切り分け/スポーンリング/機体ライト/PRISM)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -451,11 +451,7 @@ namespace XGearTuning
 	constexpr float HND_ObjBounceEn    = 0.60f;  // 結晶/構造物の反発（壁 e_n 0.22〜0.45 より弾む・CFG 帯 0.55〜0.65）
 	constexpr float HND_ObjBounceRpmMul = 0.40f; // RPMn 損失を軽微に（×0.4）
 	constexpr float HND_ObjHitStop     = 0.03f;  // 短ヒットストップ
-	// 床サイリウム粒（路面マーカー = 高速感の基準点。決定論・ISM・ゾーン色）
-	constexpr int32 VIS_DotsPerRing    = 36;     // リングごとの粒数（10° 間隔）
-	constexpr float VIS_DotRingStepM   = 15.f;   // リング間隔
-	constexpr float VIS_DotSizeM       = 0.14f;
-	constexpr float VIS_DotGlowK       = 2.2f;   // v8.1 光量基準に馴染む弱発光
+	// （v9.2: 床サイリウム定数は撤去 — 機体ライト方針へ転換 = docs/16。VIS_Mob/Guard/PrismLight 参照）
 	// ゾーン色（07 ZONE_HUE のミラー / A=琥珀金 B=シアン C=マゼンタ N=紫）
 	inline const FLinearColor ZoneHue[4] = {
 		{1.0f, 0.55f, 0.10f}, {0.10f, 0.80f, 1.0f}, {1.0f, 0.15f, 0.70f}, {0.45f, 0.20f, 0.95f}};
@@ -463,9 +459,26 @@ namespace XGearTuning
 	// 不具合19: 機体メッシュのインポート軸差をキー別に吸収（実測スクショで確定する。既定 0）
 	inline float GearMeshPitchDeg(const FString& Key)
 	{
-		// 10 連リスポーンの無人スクショ（xgear.RespawnTest）で全 6 機の水平を実測し、
-		// 反りが出たキーへ補正値を入れる（v9.1 検収リグ）。現時点は全キー 0 で計測待ち。
+		// v9.2 拡張リグ（走行後スクショ）で確定した補正値をここへ（計測 = PROGRESS v9.2）
 		return 0.f;
+	}
+
+	// ================= v9.2（操作性ロールバック二段 + 没入アングル + 機体ライト） ==========
+	// 没入カメラ（Ric 所見「俯瞰で没入感がない」→ 動画1 再解析の静的アングル。演出は既定 OFF）
+	constexpr float CAM_V92ArmLenM     = 4.6f;   // 5.2 → 4.6（さらに近く）
+	constexpr float CAM_V92HeightM     = 1.35f;  // 1.6 → 1.35（さらに低く）
+	constexpr float CAM_V92Pitch       = -7.f;   // −8 → −7（見上げ気味の水平感）
+	// 機体ライト（サイリウム撤去 → 光源を動かす転換 = docs/16。全て影なし・半径 CFG）
+	constexpr float VIS_MobLightLm     = 2600.f; // PE = 橙
+	constexpr float VIS_MobLightRadM   = 9.f;
+	constexpr float VIS_GuardLightLm   = 9000.f; // Guardian = 紫
+	constexpr float VIS_GuardLightRadM = 18.f;
+	constexpr float VIS_PrismLightLm   = 6500.f; // 新機体 GM_PRISM_01 = 発光設計の基準機（紫白）
+	// 新機体 conform（Transform のみ = docs/13 検品規律）: raw 全幅 0.978m → GM 帯 1.35m
+	inline float GearMeshScaleMul(const FString& Key)
+	{
+		if (Key == TEXT("GM_PRISM_01")) { return 1.35f / 0.978f; }   // ≈1.380（実測 conform）
+		return 1.f;
 	}
 
 	// ---- スパイク専用（docs 未定義・実装都合。本実装のみで使用） -----------------

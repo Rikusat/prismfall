@@ -135,79 +135,7 @@ void AXGearShardBurst::Tick(float DeltaSeconds)
 	}
 }
 
-// ---------------------------------------------------------------- AXGearGroundDots
-AXGearGroundDots::AXGearGroundDots()
-{
-	PrimaryActorTick.bCanEverTick = false;
-	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
-}
-
-void AXGearGroundDots::BeginPlay()
-{
-	Super::BeginPlay();
-	if (!AXGearGameMode::VisualV8Enabled(GetWorld()))
-	{
-		return;
-	}
-	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	if (!Sphere)
-	{
-		return;
-	}
-	// 巣中心（Tuning F1 節の数理ミラー: 方位 90/210/330・距離 120m）
-	const float NestAng[3] = {90.f, 210.f, 330.f};
-	FVector2D Nest[3];
-	for (int32 i = 0; i < 3; ++i)
-	{
-		Nest[i] = FVector2D(F1JrCenterDistM * FMath::Cos(FMath::DegreesToRadians(NestAng[i])),
-		                    F1JrCenterDistM * FMath::Sin(FMath::DegreesToRadians(NestAng[i]))) * M2CM;
-	}
-	for (int32 z = 0; z < 4; ++z)
-	{
-		UInstancedStaticMeshComponent* L = NewObject<UInstancedStaticMeshComponent>(this);
-		L->SetupAttachment(RootComponent);
-		L->RegisterComponent();
-		L->SetStaticMesh(Sphere);
-		L->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		L->SetCastShadow(false);
-		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, ZoneHue[z], VIS_DotGlowK))
-		{
-			L->SetMaterial(0, Mid);
-		}
-		DotLayers.Add(L);
-	}
-	int32 Placed = 0;
-	FCollisionQueryParams P(SCENE_QUERY_STAT(GroundDots), false, this);
-	for (float R = VIS_DotRingStepM; R < 200.f; R += VIS_DotRingStepM)
-	{
-		for (int32 k = 0; k < VIS_DotsPerRing; ++k)
-		{
-			const float A = 2.f * PI * k / VIS_DotsPerRing + R * 0.017f;   // リングごとに位相ずらし
-			const FVector2D XY(R * M2CM * FMath::Cos(A), R * M2CM * FMath::Sin(A));
-			int32 Zone = 3;
-			for (int32 i = 0; i < 3; ++i)
-			{
-				if (FVector2D::Distance(XY, Nest[i]) / M2CM <= F1JrRadiusM)
-				{
-					Zone = i;
-					break;
-				}
-			}
-			FHitResult Hit;
-			if (!GetWorld()->LineTraceSingleByChannel(Hit, FVector(XY.X, XY.Y, 15000.f),
-			                                          FVector(XY.X, XY.Y, -15000.f), ECC_Visibility, P))
-			{
-				continue;
-			}
-			const float S = VIS_DotSizeM;
-			DotLayers[Zone]->AddInstance(FTransform(FRotator::ZeroRotator,
-				Hit.ImpactPoint + FVector(0, 0, 4.f), FVector(S, S, S * 0.35f)), true);
-			++Placed;
-		}
-	}
-	UE_LOG(LogTemp, Log, TEXT("[VIS] GroundDots %d 粒（リング %d 間隔 / ゾーン色 4 層 / 路面マーカー）"),
-	       Placed, int32(VIS_DotRingStepM));
-}
+// （v9.2: AXGearGroundDots 撤去 — 機体ライト方針へ転換 = docs/16）
 
 // ---------------------------------------------------------------- UXGearTrailComponent
 UXGearTrailComponent::UXGearTrailComponent()
@@ -253,6 +181,22 @@ void UXGearTrailComponent::SetTrailColor(const FLinearColor& Color)
 	}
 }
 
+void UXGearTrailComponent::ResetTrail()
+{
+	// v9.2: テレポート/リスポーン/降下開始時に呼ぶ — 既存セグメントを即時失効させ、基準点を現在地へ
+	if (!bReady)
+	{
+		return;
+	}
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	for (double& T : BornAt)
+	{
+		T = Now - VIS_TrailLifeSec;   // 次 Tick でスケール 0（フェード済み扱い）
+	}
+	LastP = GetOwner()->GetActorLocation();
+	AccT = 0.f;
+}
+
 void UXGearTrailComponent::TickComponent(float DeltaTime, ELevelTick TickType,
                                          FActorComponentTickFunction* ThisTickFunction)
 {
@@ -288,6 +232,15 @@ void UXGearTrailComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	AccT = 0.f;
 	const FVector P = GetOwner()->GetActorLocation();
 	const FVector D = P - LastP;
+	// v9.2: 縦移動が目立つ区間（スポーン降下・段差落下・テレポート痕）はセグメントを張らない —
+	// 落下しながら前進すると高度違いのセグメントが積まれ「機体上の垂直光柱」に見えた（実測）。
+	// 閾値 = 縦が横の 0.6 倍超（約 31° 超の落下）または微小ジッタ超の縦のみ移動。
+	// 通常走行の坂（実装傾斜 ≤8° = 縦 0.14 倍）は影響しない
+	if (FMath::Abs(D.Z) > FMath::Max(D.Size2D() * 0.6f, 25.f))
+	{
+		LastP = P;
+		return;
+	}
 	if (D.Size2D() / M2CM < VIS_TrailMinSpeedMps * VIS_TrailSegSec)
 	{
 		LastP = P;

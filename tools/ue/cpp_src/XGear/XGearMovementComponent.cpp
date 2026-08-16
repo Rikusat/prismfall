@@ -160,10 +160,12 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	const float Sp = H.Size();
 
 	// §3.1 ヨー: ω = s·ω0·(1 − k_v·min(|v|/vmax,1))、§3.3 ジャイロ偏向 ±15%
-	// v9.1 設計変更6: 低速時の旋回ボーナス（停止付近 ×(1+0.6) = その場に近い旋回 = 機微性）
+	// v9.1 設計変更6: 低速旋回ボーナス。v9.2: preset 0（v8.1 相当）では無効
+	extern bool XGearUseV91Handling();
+	const bool bV91 = XGearUseV91Handling();
 	const float SpFrac = FMath::Min(Sp / VMax, 1.f);
 	float Omega = P->HndSteer * P->Omega0Eff() * (1.f - HND_KV * SpFrac)
-		* (1.f + HND_LowSpdTurnBonus * (1.f - SpFrac));
+		* (1.f + (bV91 ? HND_LowSpdTurnBonus : 0.f) * (1.f - SpFrac));
 	if (FMath::Abs(P->HndSteer) > 0.05f)
 	{
 		const float Gyro = (FMath::Sign(P->HndSteer) == P->SpinDir) ? (1.f + HND_GyroBias)
@@ -175,9 +177,9 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 
 	// §2.1 目標速度 v_tgt = t·vmax·g(RPMn)（後退は 0.35 倍）
 	// v9.1 設計変更6（Ric 指示 = 初速から速い）: g をベース底上げ形へ —
-	// g = GBase + (1−GBase)·r^γ（移動はいつでも機敏・RPMn は攻撃力/Clash 優位の軸に寄る。
-	// RPMn の分布自体は不変 = ClashPower / D-1 実測域への影響なし）
-	const float G = HND_GBase + (1.f - HND_GBase)
+	// g = GBase + (1−GBase)·r^γ。v9.2: preset 0（v8.1 相当）では GBase=0 = 旧式に一致
+	const float GB = bV91 ? HND_GBase : 0.f;
+	const float G = GB + (1.f - GB)
 		* FMath::Pow(FMath::Clamp(P->EffRpm(), 0.f, HND_BurstCap), HND_Gamma);
 	const float T = P->HndThrottle;
 	// §2.2 v7.1（設計変更1）: Shift 保持中は前進目標を ×ChargeSpeedCap（持続ブースト。後退には乗せない）

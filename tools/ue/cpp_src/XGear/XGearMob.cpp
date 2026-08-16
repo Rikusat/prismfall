@@ -1,6 +1,7 @@
 #include "XGearMob.h"
 
 #include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/World.h"
@@ -54,6 +55,18 @@ void AXGearMob::BeginPlay()
 	HealthMax = Spec->Hp;   // Showcase 側表示との整合
 	MobMassRel = Spec->Mass;          // v8.1 設計変更3: 体当たりの手応え（ClashPower の相手側因子）
 	MobEdgeSharpness = Spec->Edge;
+	// v9.2 機体ライト: PE = 橙（暗いステージ×発光する個体 = 敵の位置が光で読める / docs/16）
+	if (AXGearGameMode::VisualV8Enabled(GetWorld()))
+	{
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this, TEXT("MobGlow"));
+		L->SetupAttachment(RootComponent);
+		L->RegisterComponent();
+		L->SetRelativeLocation(FVector(0, 0, 60.f));
+		L->SetIntensity(VIS_MobLightLm);
+		L->SetAttenuationRadius(VIS_MobLightRadM * M2CM);
+		L->SetLightColor(FColor(255, 150, 50));
+		L->SetCastShadows(false);
+	}
 	SpawnLoc = GetActorLocation();
 	WanderTarget = SpawnLoc;
 	SetMobState(EMobState::Idle);

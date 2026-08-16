@@ -93,6 +93,23 @@ static FAutoConsoleVariableRef CVarXGearGamma(
 	TEXT("xgear.Gamma"), GXGearGamma,
 	TEXT("brightness knob: uniform ColorGamma override on player camera (0 = off, >1 = brighter mids)"));
 
+// v9.2 操作性ロールバック二段（Ric 所見「機微感が増して操作性悪化」の切り分け = docs/18 §12g）:
+//  第1段 xgear.CamV2   : 0(既定) = カメラ演出 OFF（v8.1 の固定的挙動 + v9.2 没入アングル）
+//                        1 = v9 演出（ドリフト遅延/バンク・微振動・動的寄り）
+//  第2段 xgear.HandlingPreset: 1(既定) = v9.1 機微性 / 0 = v8.1 相当（GBase/加速/旋回ブースト無効）
+// 既定出荷 = カメラ v8.1 的 + ハンドリング v9.1 → Ric の実走一言で犯人確定 → 既定を最終化する
+static int32 GXGearCamV2 = 0;
+static FAutoConsoleVariableRef CVarXGearCamV2(
+	TEXT("xgear.CamV2"), GXGearCamV2,
+	TEXT("camera dynamics: 0=static (v8.1-like, default), 1=v9 drift-lag/bank/shake/zoom"));
+static int32 GXGearHandlingPreset = 1;
+static FAutoConsoleVariableRef CVarXGearHandlingPreset(
+	TEXT("xgear.HandlingPreset"), GXGearHandlingPreset,
+	TEXT("1=v9.1 agility (default), 0=v8.1 numbers (GBase off / accel x1 / turn x1)"));
+
+bool XGearUseV91Handling() { return GXGearHandlingPreset != 0; }
+bool XGearUseCamV2() { return GXGearCamV2 != 0; }
+
 // v8.1 設計変更5: R = ロックオン。既定 = ソフト（対象マーク + HUD 強調 + カメラ緩バイアス。
 // 機首は自動旋回しない = 位置取りの読み合い（側背面・回転方向）を自動化しない = 蟲毒原則1 保護）。
 // xgear.HardLock 1 = カメラ + 機首の完全追尾（比較検証用・既定 OFF・Ric 最終裁定待ち）
@@ -227,14 +244,16 @@ float AXGearPawn::VMaxEff() const
 }
 float AXGearPawn::Omega0Eff() const
 {
-	// v9.1 設計変更6: ω0 ×1.25（機微性。低速ボーナスは Movement §3.1 側）
+	// v9.1 設計変更6: ω0 ×1.25（機微性）。v9.2: preset 0 で v8.1 相当
+	extern bool XGearUseV91Handling();
 	return HndClass[HndClassIdx].Omega0Deg * EvoOmega[FMath::Clamp(EvoStage, 1, 3) - 1]
-		* HND_V91OmegaMul;
+		* (XGearUseV91Handling() ? HND_V91OmegaMul : 1.f);
 }
 float AXGearPawn::AAccEff() const
 {
-	// v9.1 設計変更6: 一律 ×2.7（0→巡航 ≈1s = 初速から速い。クラス比は維持）
-	return HndClass[HndClassIdx].AAcc * HND_V91AccelMul;
+	// v9.1 設計変更6: ×2.7（初速から速い）。v9.2: xgear.HandlingPreset 0 で v8.1 相当へ戻る
+	extern bool XGearUseV91Handling();
+	return HndClass[HndClassIdx].AAcc * (XGearUseV91Handling() ? HND_V91AccelMul : 1.f);
 }
 float AXGearPawn::KChargeEff() const { return HndClass[HndClassIdx].KCharge; }
 float AXGearPawn::ENEff() const { return HndClass[HndClassIdx].EN; }
@@ -730,31 +749,36 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 
 void AXGearPawn::UpdateCameraV2(float Dt)
 {
+	extern bool XGearUseCamV2();
+	const bool bDyn = XGearUseCamV2();   // v9.2 第1段: 既定 OFF = 静的カメラ（v8.1 の挙動思想）
 	const int32 E = FMath::Clamp(EvoStage, 1, 3);
-	// v9 タスク1（docs/21 §6b-1）: 低く・近く。ベース値は CAM_V9*（旧 CAM_* は VSlice 用に温存）。
-	// ×1.5 機体（V9-3）+ アーム 5.2m 固定 = 機体が画面幅 1/4〜1/3 を占める動画の画角
-	float ArmM = CAM_V9ArmLenM * (1.f + CAM_ArmEvo * (E - 1));
+	// v9.2 没入アングル（Ric「俯瞰で没入感がない」→ 動画1 再解析: 低く・近く・機体は画面下 1/3。
+	// 「アングルは低く固定的に・余計な動きはしない」= ロールバックと両立する静的変更）
+	float ArmM = CAM_V92ArmLenM * (1.f + CAM_ArmEvo * (E - 1));
 	if (bVulnerable)
 	{
 		ArmM *= CAM_VulnArmMul;   // 圧迫感（既存ビネットと結線 = docs/18 §8）
 	}
-	// 寄り（ブースト / ロック対象接近）: 平滑ズーム
+	// 寄り（ブースト / ロック接近）は v9 演出 = CamV2 でのみ
 	float ZoomTgt = 1.f;
-	if (bHndCharging)
+	if (bDyn)
 	{
-		ZoomTgt *= CAM_BoostArmMul;
-	}
-	if (AActor* LT0 = LockTarget.Get())
-	{
-		if (FVector::Dist2D(LT0->GetActorLocation(), GetActorLocation()) / M2CM < 25.f)
+		if (bHndCharging)
 		{
-			ZoomTgt *= CAM_LockArmMul;
+			ZoomTgt *= CAM_BoostArmMul;
+		}
+		if (AActor* LT0 = LockTarget.Get())
+		{
+			if (FVector::Dist2D(LT0->GetActorLocation(), GetActorLocation()) / M2CM < 25.f)
+			{
+				ZoomTgt *= CAM_LockArmMul;
+			}
 		}
 	}
 	CamZoomMul = FMath::FInterpTo(CamZoomMul, ZoomTgt, Dt, CAM_ZoomRate);
 	ArmM *= CamZoomMul;
 	SpringArm->TargetArmLength = ArmM * M2CM;
-	SpringArm->SocketOffset = FVector(0.f, 0.f, CAM_V9HeightM * M2CM);
+	SpringArm->SocketOffset = FVector(0.f, 0.f, CAM_V92HeightM * M2CM);
 	SpringArm->bUsePawnControlRotation = false;
 	SpringArm->bEnableCameraLag = true;
 	SpringArm->CameraLagSpeed = 1.f / CAM_LagPos;
@@ -800,30 +824,37 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 			           : BaseYaw + FMath::Clamp(DYaw, -LOCK_CamBiasDeg, LOCK_CamBiasDeg);
 		}
 	}
-	// v9: ドリフト中は視線追従を遅らせ横 G を見せる（docs/21 §6b-1）
-	const float TurnRate = VIS_KillCamTurnDeg * (bHndDrifting ? CAM_DriftLagMul : 1.f);
+	// ドリフト視線遅延（v9 演出）は CamV2 でのみ。既定 = 一定レート = 固定的挙動
+	const float TurnRate = VIS_KillCamTurnDeg * ((bDyn && bHndDrifting) ? CAM_DriftLagMul : 1.f);
 	CamYawSmooth = FMath::FixedTurn(CamYawSmooth, DesiredYaw, TurnRate * Dt);
 	BaseYaw = CamYawSmooth;
 	const float Yaw = BaseYaw + LookYawOffset + (bRearView ? 180.f : 0.f);
-	const float Pitch = CAM_V9Pitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
-	// v9: ドリフトバンク（ステア方向へ傾く = 横 G の可視化。非ドリフト時は 0 へ戻る）
-	const float RollTgt = bHndDrifting ? -HndSteer * CAM_DriftBankDeg : 0.f;
+	const float Pitch = CAM_V92Pitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
+	// ドリフトバンクも CamV2 でのみ
+	const float RollTgt = (bDyn && bHndDrifting) ? -HndSteer * CAM_DriftBankDeg : 0.f;
 	CamRollSmooth = FMath::FInterpTo(CamRollSmooth, RollTgt, Dt, 5.f);
 	SpringArm->SetWorldRotation(FRotator(Pitch, Yaw, CamRollSmooth));
 
-	// v9: 速度・加速度連動の微振動（決定論・乱数不使用。既定控えめ = CAM_Shake* 0 で無効）
+	// 微振動（v9 演出）も CamV2 でのみ。OFF 時は SpringArm オフセットを確実にゼロへ
 	const float SpNow = V.Size2D() / M2CM;
 	if (ShakeTimer <= 0.f)   // 被弾シェイク（UpdatePresentation）優先 — 競合させない
 	{
-		CamShakePhase += Dt * CAM_ShakeHz * 2.f * PI;
-		const float SpK = FMath::Square(FMath::Clamp(SpNow / VMaxEff(), 0.f, 1.f));
-		const float AccK = FMath::Clamp(FMath::Abs(SpNow - PrevSpMps) / FMath::Max(Dt, 1e-4f)
-		                                / FMath::Max(AAccEff() * 2.f, 1.f), 0.f, 1.f);
-		const float Amp = CAM_ShakeSpeedAmpCm * SpK + CAM_ShakeAccelAmpCm * AccK;
-		SpringArm->SetRelativeLocation(FVector(
-			Amp * 0.6f * FMath::Sin(CamShakePhase),
-			Amp * 0.8f * FMath::Sin(CamShakePhase * 1.31f + 1.7f),
-			Amp * 0.5f * FMath::Sin(CamShakePhase * 0.77f + 0.4f)));
+		if (bDyn)
+		{
+			CamShakePhase += Dt * CAM_ShakeHz * 2.f * PI;
+			const float SpK = FMath::Square(FMath::Clamp(SpNow / VMaxEff(), 0.f, 1.f));
+			const float AccK = FMath::Clamp(FMath::Abs(SpNow - PrevSpMps) / FMath::Max(Dt, 1e-4f)
+			                                / FMath::Max(AAccEff() * 2.f, 1.f), 0.f, 1.f);
+			const float Amp = CAM_ShakeSpeedAmpCm * SpK + CAM_ShakeAccelAmpCm * AccK;
+			SpringArm->SetRelativeLocation(FVector(
+				Amp * 0.6f * FMath::Sin(CamShakePhase),
+				Amp * 0.8f * FMath::Sin(CamShakePhase * 1.31f + 1.7f),
+				Amp * 0.5f * FMath::Sin(CamShakePhase * 0.77f + 0.4f)));
+		}
+		else
+		{
+			SpringArm->SetRelativeLocation(FVector::ZeroVector);
+		}
 	}
 	PrevSpMps = SpNow;
 
@@ -1147,8 +1178,14 @@ void AXGearPawn::FinishRespawn()
 	Movement->Velocity = FVector::ZeroVector;
 	Body->SetHiddenInGame(false);
 	BladeMarker->SetHiddenInGame(false);
-	SetActorLocation(SpawnLocation, false, nullptr, ETeleportType::TeleportPhysics);
-	SnapToGroundTop(TEXT("respawn"));   // v9.1 不具合18: リスポーンも接地確定 + セーフティ
+	// v9.2 不具合18-2: リスポーンも非干渉スポーンリングから（F-1 以外は従来の SpawnLocation）
+	FVector RespawnLoc = SpawnLocation;
+	if (AXGearF1GameMode* F1r = AXGearF1GameMode::Get(GetWorld()))
+	{
+		RespawnLoc = F1r->PickSpawnPoint();
+	}
+	SetActorLocation(RespawnLoc, false, nullptr, ETeleportType::TeleportPhysics);
+	SnapToGroundTop(TEXT("respawn"));   // v9.1 不具合18: 接地確定 + セーフティ（v9.2 デッキ限定）
 	if (APlayerController* PC = Cast<APlayerController>(GetController()); PC && PC->PlayerCameraManager)
 	{
 		// 復帰時はフェードを解いて明転（B-3 の締め）
@@ -1292,7 +1329,7 @@ void AXGearPawn::SetupVisualV8()
 	{
 		Key = bPlayer ? TEXT("GM_EVO_01") : TEXT("GM_EVO_R01");
 	}
-	ApplyGearMesh(Key, /*bWarnIfMissing=*/false);
+	SetGearModel(Key);   // v9.2: メッシュ + 機体ライト（PRISM 特例）を一括適用
 	if (!Body->GetStaticMesh() || Body->GetStaticMesh()->GetName().Contains(TEXT("Cylinder")))
 	{
 		if (!bPlayer)
@@ -1318,8 +1355,9 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 		return;
 	}
 	Body->SetStaticMesh(GearMesh);
-	// conform 済み実寸（全幅 1.35m 基準）× 機体スケール（V9-3: 見た目 = 判定 = EvolutionScale）
-	Body->SetWorldScale3D(FVector(EvolutionScale));
+	// conform 済み実寸（全幅 1.35m 基準）× 機体スケール（V9-3）× キー別 conform 係数
+	//（v9.2: GM_PRISM_01 は raw 0.978m → Transform のみで 1.35m へ = docs/13 検品規律）
+	Body->SetWorldScale3D(FVector(EvolutionScale * GearMeshScaleMul(Key)));
 	Body->SetRelativeLocation(FVector(0.f, 0.f, -Capsule->GetScaledCapsuleHalfHeight() + 12.f));
 	MeshPitchFix = GearMeshPitchDeg(Key);   // v9.1 不具合19: キー別インポート軸差の吸収
 	Body->SetRelativeRotation(FRotator(MeshPitchFix, VisualYawDeg, 0.f));
@@ -1332,6 +1370,22 @@ void AXGearPawn::SetGearModel(const FString& Key)
 	if (bVisualResolved)
 	{
 		ApplyGearMesh(Key, /*bWarnIfMissing=*/true);
+		// v9.2 機体ライト: PRISM = 発光設計の基準機（紫白・強め）。他は陣営色を維持
+		if (UnderGlow)
+		{
+			if (Key == TEXT("GM_PRISM_01"))
+			{
+				UnderGlow->SetIntensity(VIS_PrismLightLm);
+				UnderGlow->SetLightColor(FColor(190, 150, 255));
+			}
+			else
+			{
+				UnderGlow->SetIntensity(VIS_UnderGlowIntensity);
+				const bool bPl = Cast<APlayerController>(GetController()) != nullptr;
+				UnderGlow->SetLightColor(bPl ? FLinearColor(0.25f, 0.55f, 2.0f).ToFColor(true)
+				                             : FLinearColor(2.0f, 0.28f, 0.22f).ToFColor(true));
+			}
+		}
 		UE_LOG(LogTemp, Log, TEXT("[VIS] gear model → %s（ロースター巡回）"), *Key);
 	}
 }
@@ -1458,30 +1512,49 @@ void AXGearPawn::StartKillCam(const FVector& Loc)
 
 void AXGearPawn::SnapToGroundTop(const TCHAR* Reason)
 {
-	// v9.1 不具合18: 上空 300m からの下方トレースで「最上面」を取り、そこへ接地させる。
-	// 地形下（デッキ裏・水路下・基部の空洞）に入り込んだ状態も、この 1 手で必ず上面へ復帰する
+	// v9.1 不具合18: 上空からの下方トレースで上面へ接地。
+	// v9.2 不具合18-2: **XG_DECK タグの床面のみ**にスナップ（結晶・ポスト等の静的オブジェクト上面は
+	// 無視リストへ入れて掘り進む = 「中央の結晶の上に乗る」を構造的に排除）
 	const FVector XY = GetActorLocation();
-	FHitResult Hit;
 	FCollisionQueryParams P(SCENE_QUERY_STAT(XGearSpawnSnap), false, this);
 	const FVector From(XY.X, XY.Y, SpawnGroundTraceM * M2CM);
-	if (GetWorld()->LineTraceSingleByChannel(Hit, From, From - FVector(0, 0, 2.f * SpawnGroundTraceM * M2CM),
-	                                         ECC_Visibility, P))
+	const FVector To = From - FVector(0, 0, 2.f * SpawnGroundTraceM * M2CM);
+	for (int32 It = 0; It < 8; ++It)
 	{
+		FHitResult Hit;
+		if (!GetWorld()->LineTraceSingleByChannel(Hit, From, To, ECC_Visibility, P))
+		{
+			break;
+		}
+		AActor* HitActor = Hit.GetActor();
+		const bool bDeck = HitActor && HitActor->ActorHasTag(FName(TEXT("XG_DECK")));
+		if (!bDeck)
+		{
+			if (!HitActor)
+			{
+				break;
+			}
+			P.AddIgnoredActor(HitActor);   // オブジェクト上面 → 除外して下の床を探す
+			continue;
+		}
 		const float TopZ = Hit.ImpactPoint.Z;
 		const float WantZ = TopZ + Capsule->GetScaledCapsuleHalfHeight() + HoverHeightM * M2CM;
 		const bool bWasUnder = GetActorLocation().Z < TopZ - 50.f;
 		SetActorLocation(FVector(XY.X, XY.Y, WantZ), false, nullptr, ETeleportType::TeleportPhysics);
 		Movement->Velocity = FVector::ZeroVector;
 		SpawnSafetyT = SpawnSafetySec;
-		UE_LOG(LogTemp, Warning, TEXT("[SPAWN] %s snap z=%.0fcm（%s / 地上=OK%s）"),
-		       Reason, WantZ, *GetName(), bWasUnder ? TEXT("・地形下から復帰") : TEXT(""));
+		if (Trail)
+		{
+			Trail->ResetTrail();   // v9.2: テレポート痕の縦積み柱を根絶
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[SPAWN] %s snap z=%.0fcm（%s / 地上=OK・デッキ=OK%s%s）"),
+		       Reason, WantZ, *GetName(), bWasUnder ? TEXT("・地形下から復帰") : TEXT(""),
+		       It > 0 ? TEXT("・オブジェクト上面を除外") : TEXT(""));
+		return;
 	}
-	else
-	{
-		SpawnSafetyT = SpawnSafetySec;
-		UE_LOG(LogTemp, Error, TEXT("[SPAWN] %s snap 失敗（トレース未ヒット %s）— 地上=NG"),
-		       Reason, *GetName());
-	}
+	SpawnSafetyT = SpawnSafetySec;
+	UE_LOG(LogTemp, Error, TEXT("[SPAWN] %s snap 失敗（デッキ面が見つからない %s）— 地上=NG"),
+	       Reason, *GetName());
 }
 
 void AXGearPawn::DebugHoldAt(const FVector& Loc, float Sec)

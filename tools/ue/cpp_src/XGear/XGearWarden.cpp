@@ -1,6 +1,7 @@
 #include "XGearWarden.h"
 
 #include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/World.h"
@@ -60,6 +61,19 @@ void AXGearWarden::BeginPlay()
 	       TEXT("[WARDEN] ACTIVE %s nest=(%.0f, %.0f)m patrolR=%.0fm chase=%.1fm/s territorial=%s jurisdictionR=%.0fm"),
 	       *GetName(), PatrolCenter.X / M2CM, PatrolCenter.Y / M2CM, PatrolR(), WardenChaseMps,
 	       bTerritorial ? TEXT("true") : TEXT("false"), JurisdictionRadiusM);
+
+	// v9.2 機体ライト: Guardian = 紫（存在が遠距離から光で読める = 管轄の圧の可視化）
+	if (AXGearGameMode::VisualV8Enabled(GetWorld()))
+	{
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this, TEXT("GuardGlow"));
+		L->SetupAttachment(RootComponent);
+		L->RegisterComponent();
+		L->SetRelativeLocation(FVector(0, 0, 200.f));
+		L->SetIntensity(VIS_GuardLightLm);
+		L->SetAttenuationRadius(VIS_GuardLightRadM * M2CM);
+		L->SetLightColor(FColor(170, 100, 255));
+		L->SetCastShadows(false);
+	}
 }
 
 AXGearPawn* AXGearWarden::FindTarget() const
