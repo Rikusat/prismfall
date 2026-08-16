@@ -176,3 +176,17 @@ SEN_CRUSHER_WARDEN（先行 conform 済み・§8b の次段）の2つのみ**。
 - **命名規約・manifest 単一真実源**
 - **「検査 NG は黙って直さず報告する」規律**
 - **UE 側の役割**（Lumen / Nanite / 最終マテリアル）
+
+
+## §9 軸検査の強化（v10.1 不具合22 の再発防止 / 2026-08-17）
+
+機体 glb の **up 軸の個体差**（y-up 正規 vs z-up 出力）が「前傾・直立」表示異常の根本原因だった
+（実測: GM_EVO_R01/R02/R03/EVO_02 = 本体が glTF y に立つ = z-up 出力）。以後の検品に追加:
+
+1. **bbox 高さ比検査**: `py -3 tools/check_tower_glb.py` 系の bounds 読みで
+   **glTF y-extent / max(x,z) ≤ 0.35** を機体系の必須条件にする（薄板 = 正規の寝姿勢）。
+   超過 = z-up 疑い → conform 時に `GearMeshRotFix`（XGearTuning）へ回転補正を登録（Transform のみ）。
+2. **正面・水平の自動レンダを検品成果物に含める**: `py -3 tools/render_glb_topview.py <glb> <out>`
+   の top/side 2 枚を `assets/preview/` へ保存し、目視で寝姿勢を確認してから受け入れる。
+3. ランタイム検知: `[GEAR] <key> bounds=(x,y,z)m` ログが Z 大 + 補正なしを 🔴 で警告する
+   （機械検収 = リグで新機体を回すだけで検出される）。

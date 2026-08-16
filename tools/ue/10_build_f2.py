@@ -94,8 +94,9 @@ CRY_LANDMARKS = [  # (sid, x, y, 全高m, zone)
     ("NEU_NE", 80.0, 45.0, 14.0, "NEUTRAL"),
     ("NEU_SW", -45.0, -80.0, 14.0, "NEUTRAL"),
 ]
-SKY = dict(sun_intensity=2.4, sun_color=(0.78, 0.70, 1.00), sun_pitch=-18.0, sun_yaw=40.0,
-           skylight_intensity=0.8, fog_density=0.011, fog_color=(0.10, 0.06, 0.24),
+# v10.1: 周辺視認性（sun 2.4→2.7 / skylight 0.8→1.15。EV0 基準は不変）
+SKY = dict(sun_intensity=2.7, sun_color=(0.78, 0.70, 1.00), sun_pitch=-18.0, sun_yaw=40.0,
+           skylight_intensity=1.15, fog_density=0.011, fog_color=(0.10, 0.06, 0.24),
            fog_height_falloff=0.22, exposure_ev=1.0, bloom=1.5,
            exposure_ev_physical_fallback=10.5)
 PURPLE = (0.55, 0.20, 1.00)
@@ -255,6 +256,135 @@ try:
 
     # v10 タスク5: 脱・全面鏡面（docs/16 役割表: 走路 = 反射は残すが金属鏡は卒業）
     # ⚠ make_simple_mat は名前冪等（既知罠）→ パラメータ変更は新アセット名で
+    # ---- v10.1 設計変更8: 機体/個体の内部発光マスター材（彩度キー = slot 分離不可への解） -----
+    # 全 AI glb は 1 マテリアル（実測）→ slot 分離は不可能。代替 = テクスチャ由来マスク:
+    # 結晶/ジェム = 高彩度・金属 = 低彩度 → 彩度をキーに emissive を分離（メッシュ・テクスチャ無加工）。
+    # ランタイムの強さは xgear.GearEmissiveMul（既定 3.0 = オーバー目 / Ric 指示）
+    core_path = f"{MAT_DIR}/M_XG_GearCore"
+    if not eal.does_asset_exist(core_path):
+        cm = at.create_asset("M_XG_GearCore", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+        tb = mel.create_material_expression(cm, unreal.MaterialExpressionTextureSampleParameter2D, -900, -300)
+        tb.set_editor_property("parameter_name", "BaseTex")
+        mel.connect_material_property(tb, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+        to = mel.create_material_expression(cm, unreal.MaterialExpressionTextureSampleParameter2D, -900, 0)
+        to.set_editor_property("parameter_name", "ORMTex")
+        try:
+            to.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        except Exception:  # noqa: BLE001
+            pass
+        mel.connect_material_property(to, "G", unreal.MaterialProperty.MP_ROUGHNESS)
+        mel.connect_material_property(to, "B", unreal.MaterialProperty.MP_METALLIC)
+        tn = mel.create_material_expression(cm, unreal.MaterialExpressionTextureSampleParameter2D, -900, 300)
+        tn.set_editor_property("parameter_name", "NormalTex")
+        try:
+            tn.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+        except Exception:  # noqa: BLE001
+            pass
+        mel.connect_material_property(tn, "RGB", unreal.MaterialProperty.MP_NORMAL)
+        mr = mel.create_material_expression(cm, unreal.MaterialExpressionComponentMask, -650, -420)
+        mr.set_editor_property("r", True)
+        mr.set_editor_property("g", False)
+        mr.set_editor_property("b", False)
+        mr.set_editor_property("a", False)
+        mel.connect_material_expressions(tb, "RGB", mr, "")
+        mg = mel.create_material_expression(cm, unreal.MaterialExpressionComponentMask, -650, -360)
+        mg.set_editor_property("r", False)
+        mg.set_editor_property("g", True)
+        mg.set_editor_property("b", False)
+        mg.set_editor_property("a", False)
+        mel.connect_material_expressions(tb, "RGB", mg, "")
+        mb = mel.create_material_expression(cm, unreal.MaterialExpressionComponentMask, -650, -300)
+        mb.set_editor_property("r", False)
+        mb.set_editor_property("g", False)
+        mb.set_editor_property("b", True)
+        mb.set_editor_property("a", False)
+        mel.connect_material_expressions(tb, "RGB", mb, "")
+        mx1 = mel.create_material_expression(cm, unreal.MaterialExpressionMax, -520, -400)
+        mel.connect_material_expressions(mr, "", mx1, "A")
+        mel.connect_material_expressions(mg, "", mx1, "B")
+        mx2 = mel.create_material_expression(cm, unreal.MaterialExpressionMax, -440, -380)
+        mel.connect_material_expressions(mx1, "", mx2, "A")
+        mel.connect_material_expressions(mb, "", mx2, "B")
+        mn1 = mel.create_material_expression(cm, unreal.MaterialExpressionMin, -520, -300)
+        mel.connect_material_expressions(mr, "", mn1, "A")
+        mel.connect_material_expressions(mg, "", mn1, "B")
+        mn2 = mel.create_material_expression(cm, unreal.MaterialExpressionMin, -440, -280)
+        mel.connect_material_expressions(mn1, "", mn2, "A")
+        mel.connect_material_expressions(mb, "", mn2, "B")
+        sub = mel.create_material_expression(cm, unreal.MaterialExpressionSubtract, -360, -340)
+        mel.connect_material_expressions(mx2, "", sub, "A")
+        mel.connect_material_expressions(mn2, "", sub, "B")
+        th = mel.create_material_expression(cm, unreal.MaterialExpressionSubtract, -290, -340)
+        th.set_editor_property("const_b", 0.18)
+        mel.connect_material_expressions(sub, "", th, "A")
+        gain = mel.create_material_expression(cm, unreal.MaterialExpressionMultiply, -220, -340)
+        gain.set_editor_property("const_b", 4.0)
+        mel.connect_material_expressions(th, "", gain, "A")
+        clp = mel.create_material_expression(cm, unreal.MaterialExpressionClamp, -150, -340)
+        mel.connect_material_expressions(gain, "", clp, "")
+        em1 = mel.create_material_expression(cm, unreal.MaterialExpressionMultiply, -80, -400)
+        mel.connect_material_expressions(tb, "RGB", em1, "A")
+        mel.connect_material_expressions(clp, "", em1, "B")
+        emul = mel.create_material_expression(cm, unreal.MaterialExpressionScalarParameter, -150, -480)
+        emul.set_editor_property("parameter_name", "GearEmissiveMul")
+        emul.set_editor_property("default_value", 3.0)
+        em2 = mel.create_material_expression(cm, unreal.MaterialExpressionMultiply, -10, -420)
+        mel.connect_material_expressions(em1, "", em2, "A")
+        mel.connect_material_expressions(emul, "", em2, "B")
+        mel.connect_material_property(em2, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        mel.recompile_material(cm)
+        eal.save_asset(core_path)
+        unreal.log_warning("[10] M_XG_GearCore 作成（彩度キー emissive = 設計変更8）")
+    core_mat = eal.load_asset(core_path)
+
+    # AI 配下の全 StaticMesh（機体/PE/Guardian）へ MIC を張り替え（色言語 = 各自ライトで維持）
+    n_core = 0
+    for mp in (eal.list_assets(AI_ROOT, recursive=True) or []):
+        ad = eal.find_asset_data(mp)
+        if ad.asset_class_path.asset_name != "StaticMesh":
+            continue
+        mesh2 = eal.load_asset(mp)
+        folder = mp.rsplit("/", 2)[0]
+        base = orm = nrm = None
+        for tp2 in (eal.list_assets(folder, recursive=True) or []):
+            td = eal.find_asset_data(tp2)
+            if td.asset_class_path.asset_name != "Texture2D":
+                continue
+            nm = tp2.rsplit("/", 1)[-1].lower()
+            if "color" in nm and base is None:
+                base = eal.load_asset(tp2)
+            elif "orm" in nm and orm is None:
+                orm = eal.load_asset(tp2)
+            elif "normal" in nm and nrm is None:
+                nrm = eal.load_asset(tp2)
+        if not base:
+            continue
+        key_name = mp.rsplit("/", 1)[-1].split(".")[0]
+        mi_path = f"{MAT_DIR}/MI_GearCore_{key_name}"
+        if eal.does_asset_exist(mi_path):
+            mi = eal.load_asset(mi_path)
+        else:
+            mi = at.create_asset(f"MI_GearCore_{key_name}", MAT_DIR,
+                                 unreal.MaterialInstanceConstant,
+                                 unreal.MaterialInstanceConstantFactoryNew())
+            mi.set_editor_property("parent", core_mat)
+            mel.set_material_instance_texture_parameter_value(mi, "BaseTex", base)
+            if orm:
+                mel.set_material_instance_texture_parameter_value(mi, "ORMTex", orm)
+            if nrm:
+                mel.set_material_instance_texture_parameter_value(mi, "NormalTex", nrm)
+            eal.save_loaded_asset(mi)
+        sm_arr = mesh2.get_editor_property("static_materials")
+        if sm_arr:
+            m0 = sm_arr[0]
+            if m0.get_editor_property("material_interface") != mi:
+                m0.set_editor_property("material_interface", mi)
+                sm_arr[0] = m0
+                mesh2.set_editor_property("static_materials", sm_arr)
+                eal.save_loaded_asset(mesh2)
+            n_core += 1
+    unreal.log_warning(f"[10] 内部発光 MIC 張り替え {n_core} メッシュ（AI 配下・彩度キー）")
+
     m_track = make_simple_mat("M_F2_TrackV10", (0.010, 0.009, 0.016), 0.30, metal=0.45)
     m_net = make_simple_mat("M_F2_NetV10", (0.018, 0.015, 0.028), 0.55, metal=0.15)
     m_ramp = make_simple_mat("M_F2_Ramp", (0.02, 0.02, 0.03), 0.3, emis_rgb=PURPLE, emis_k=1.2)

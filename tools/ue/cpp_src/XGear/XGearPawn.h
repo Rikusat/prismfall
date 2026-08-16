@@ -133,6 +133,8 @@ public:
 	void OnWallBounce(float VnMps, bool bObject = false);
 	// v9.1 不具合18: スポーン/リスポーンの接地確定（上空から最初の上面へスナップ）+ 1s セーフティ
 	void SnapToGroundTop(const TCHAR* Reason);
+	// v10.1: Guardian 足音等の微カメラ振動（外部から。被弾シェイクの仕組みを間借り）
+	void TriggerImpactShake(float Sec);
 	// ハンドリング入力（Movement v2 が読む）
 	float HndThrottle = 0.f;
 	float HndSteer = 0.f;
@@ -313,7 +315,7 @@ private:
 	// ---- v9 の内部状態 ----
 	void ApplyGearMesh(const FString& Key, bool bWarnIfMissing);   // メッシュ soft-load + 取り付け
 	float SpawnSafetyT = 0.f;            // v9.1 不具合18: 地形下落下の監視窓
-	float MeshPitchFix = 0.f;            // v9.1 不具合19: キー別インポート軸差の吸収（Tuning 表）
+	FQuat MeshRotFixQuat = FQuat::Identity;   // 不具合22: キー別軸差の吸収（Yaw∘Fix で合成）
 	float CamZoomMul = 1.f;              // タスク1: 寄り（ブースト/ロック）の平滑倍率
 	float CamRollSmooth = 0.f;           // タスク1: ドリフトバンク
 	float CamShakePhase = 0.f;           // タスク1: 微振動位相（決定論・乱数不使用）

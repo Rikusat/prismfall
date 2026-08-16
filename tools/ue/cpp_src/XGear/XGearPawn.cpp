@@ -118,6 +118,12 @@ static FAutoConsoleVariableRef CVarXGearHeadlight(
 	TEXT("1 = machine headlights on (player strong / enemies+PE weak). rig compares collisions on/off"));
 bool XGearHeadlightOn() { return GXGearHeadlight != 0; }
 
+// v10.1 設計変更8: 内部発光の強さ（MID の GearEmissiveMul。既定 3.0 = オーバー目に = Ric 指示）
+static float GXGearGearEmissiveMul = 3.0f;
+static FAutoConsoleVariableRef CVarXGearGearEmissiveMul(
+	TEXT("xgear.GearEmissiveMul"), GXGearGearEmissiveMul,
+	TEXT("gear core/crystal emissive multiplier (design change 8, default 3.0 = intentionally hot)"));
+
 // v8.1 設計変更5: R = ロックオン。既定 = ソフト（対象マーク + HUD 強調 + カメラ緩バイアス。
 // 機首は自動旋回しない = 位置取りの読み合い（側背面・回転方向）を自動化しない = 蟲毒原則1 保護）。
 // xgear.HardLock 1 = カメラ + 機首の完全追尾（比較検証用・既定 OFF・Ric 最終裁定待ち）
@@ -928,6 +934,11 @@ float AXGearPawn::BotNoiseThrottle(float BaseThr) const
 	return FMath::Clamp(BaseThr * (0.6f + 0.4f * Frac), 0.f, 1.f);
 }
 
+void AXGearPawn::TriggerImpactShake(float Sec)
+{
+	ShakeTimer = FMath::Max(ShakeTimer, Sec);   // v10.1: Guardian 足音等の微振動（被弾シェイクを間借り）
+}
+
 // ---- F-2 塔登坂ボット（docs/25 §6e）: XG_TWRWP タグ + "I_<番号>" タグのマーカー列を追従 ----
 void AXGearPawn::TowerBotPilot(float Dt)
 {
@@ -1633,7 +1644,7 @@ void AXGearPawn::SetupVisualV8()
 	UnderGlow = NewObject<UPointLightComponent>(this, TEXT("UnderGlow"));
 	UnderGlow->SetupAttachment(RootComponent);
 	UnderGlow->RegisterComponent();
-	UnderGlow->SetRelativeLocation(FVector(0.f, 0.f, -20.f));
+	UnderGlow->SetRelativeLocation(FVector(0.f, 0.f, 25.f));   // v10.1: コア中心（光の出所 = ジェム）
 	UnderGlow->SetIntensity(VIS_UnderGlowIntensity);
 	UnderGlow->SetAttenuationRadius(VIS_UnderGlowRadiusM * M2CM);
 	UnderGlow->SetLightColor(Faction.ToFColor(true));
@@ -1704,8 +1715,25 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 	//（v9.2: GM_PRISM_01 は raw 0.978m → Transform のみで 1.35m へ = docs/13 検品規律）
 	Body->SetWorldScale3D(FVector(EvolutionScale * GearMeshScaleMul(Key)));
 	Body->SetRelativeLocation(FVector(0.f, 0.f, -Capsule->GetScaledCapsuleHalfHeight() + 12.f));
-	MeshPitchFix = GearMeshPitchDeg(Key);   // v9.1 不具合19: キー別インポート軸差の吸収
-	Body->SetRelativeRotation(FRotator(MeshPitchFix, VisualYawDeg, 0.f));
+	// 不具合22（v10.1）: キー別軸差の吸収。スピンとの合成は Yaw∘Fix の Quat 順（単一 Rotator に
+	// 混ぜるとピッチ軸がスピンに連れ回る）。[GEAR] ログ = 機械検収（Z 大 = 立ち姿勢の検知）
+	MeshRotFixQuat = GearMeshRotFix(Key).Quaternion();
+	Body->SetRelativeRotation(
+		(FRotator(0.f, VisualYawDeg, 0.f).Quaternion() * MeshRotFixQuat).Rotator());
+	const FVector Ext = GearMesh->GetBounds().BoxExtent;
+	UE_LOG(LogTemp, Log, TEXT("[GEAR] %s bounds=(%.2f, %.2f, %.2f)m fix=%s %s"),
+	       *Key, Ext.X / M2CM * 2.f, Ext.Y / M2CM * 2.f, Ext.Z / M2CM * 2.f,
+	       *GearMeshRotFix(Key).ToCompactString(),
+	       (Ext.Z > FMath::Max(Ext.X, Ext.Y) * 0.6f && GearMeshRotFix(Key).IsNearlyZero())
+	           ? TEXT("🔴 立ち姿勢の疑い（補正なし）") : TEXT("OK"));
+	// v10.1 設計変更8: 内部発光 = MID（10_build が張り替えた M_XG_GearCore 系のみ実効。
+	// 旧マテリアルではパラメータ無し = 無害な no-op）
+	if (UMaterialInterface* M0 = Body->GetMaterial(0))
+	{
+		UMaterialInstanceDynamic* GearMid = UMaterialInstanceDynamic::Create(M0, this);
+		GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"), GXGearGearEmissiveMul);
+		Body->SetMaterial(0, GearMid);
+	}
 	BladeMarker->SetHiddenInGame(true);
 }
 
@@ -2144,9 +2172,9 @@ void AXGearPawn::UpdateVisualSpin(float Dt, int32 Dir, float Rpm)
 	// v3: AddLocalRotation（四元数乗算の毎 Tick 累積）をやめ、絶対角で設定する。
 	//     数分×40体で数十万回の乗算を重ねる構造は Transform 劣化の温床（時間差 NaN の候補経路）。
 	VisualYawDeg = FMath::Fmod(VisualYawDeg + Dir * Rpm * VisualSpinRps * 360.f * Dt, 360.f);
-	// v9.1 不具合19: キー別のピッチ吸収を毎 Tick 維持（毎フレーム 0 に戻す旧実装が正だが、
-	// メッシュ軸差があるキーは MeshPitchFix で水平化 — 値は RespawnTest スクショ実測で確定）
-	Body->SetRelativeRotation(FRotator(MeshPitchFix, VisualYawDeg, 0.f));
+	// 不具合22（v10.1）: 軸差吸収は Quat 合成（Yaw∘Fix）。z-up 出力機も水平にスピンする
+	Body->SetRelativeRotation(
+		(FRotator(0.f, VisualYawDeg, 0.f).Quaternion() * MeshRotFixQuat).Rotator());
 }
 
 float AXGearPawn::AngleFactorOf(const FXGearClashParty& Attacker, const FXGearClashParty& Defender)

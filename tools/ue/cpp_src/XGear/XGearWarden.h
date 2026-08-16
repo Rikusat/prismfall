@@ -103,4 +103,5 @@ private:
 	FVector ChargeDir = FVector::ForwardVector;
 	float ChargeDistM = 0.f;
 	float RecoverOverrideSec = 0.f;  // 0 = 既定（薙ぎは 2.0 等の技別の隙）
+	float CurSpeedMps = 0.f;         // v10.1 歩行: 加減速カーブの現在速度
 };

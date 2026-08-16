@@ -223,27 +223,55 @@ float AXGearWarden::GroundZCm(float XCm, float YCm) const
 
 void AXGearWarden::MoveTowards(const FVector& TargetLoc, float SpeedMps, float Dt)
 {
+	// v10.1: 硬直ホバーの卒業（参照 = target_play 6〜15s の歩容）。
+	// ①旋回はレート制限 + 方向差が大きい間は「体を回してから進む」 ②加減速カーブ（スナップ禁止）
+	// ③bob + ロール + 重心の左右移動 ④footfall = 砂塵 VFX + 近距離の微カメラ振動（製品表現）
 	FVector Dir = TargetLoc - GetActorLocation();
 	Dir.Z = 0.f;
-	const FVector Step = Dir.GetSafeNormal() * SpeedMps * M2CM * Dt;   // 操舵の積分（NaN ゲート対象）
-	FVector NewLoc = GetActorLocation() + Step;
-	// v9 タスク4: 接地（地形追従）+ 歩行の上下動（docs/21 §6b-2 = 歩いて見える最小表現）
-	WalkPhase += (Step.Size2D() / M2CM) / GND_GuardStrideM * PI;
-	const float Bob = GND_GuardBobM * M2CM * FMath::Abs(FMath::Sin(WalkPhase));
-	NewLoc.Z = GroundZCm(NewLoc.X, NewLoc.Y) + 600.f + Bob;   // カプセル半高 600
-	SetActorLocation(NewLoc);
+	float WantSpeed = SpeedMps;
 	if (!Dir.IsNearlyZero())
 	{
-		// 重心の揺れ（ロール）= 歩行感。ヨーは従来どおり進行方向
-		SetActorRotation(FRotator(0.f, Dir.Rotation().Yaw,
-		                          GND_GuardSwayDeg * FMath::Sin(WalkPhase)));
+		const float WantYaw = Dir.Rotation().Yaw;
+		const float CurYaw = GetActorRotation().Yaw;
+		const float DYaw = FMath::Abs(FMath::FindDeltaAngleDegrees(CurYaw, WantYaw));
+		if (DYaw > GND_GuardTurnFirstDeg)
+		{
+			WantSpeed = SpeedMps * 0.15f;   // 体を回してから進む
+		}
+		const float NewYaw = FMath::FixedTurn(CurYaw, WantYaw, GND_GuardTurnDeg * Dt);
+		SetActorRotation(FRotator(0.f, NewYaw, GND_GuardSwayDeg * FMath::Sin(WalkPhase)));
 	}
-	// 足の接地（位相が π を跨ぐたび）に衝撃輪 = 重量感の可視化。
-	// v10 タスク3: デバッグ円のため F1 トグル内のみ（重量感は bob/揺れが製品表現として担う）
+	CurSpeedMps = FMath::FInterpConstantTo(CurSpeedMps, WantSpeed, Dt, GND_GuardAccel);
+	// 進行は「体の向き」へ（Dir 直進ではない = 旋回遅延が画になる）
+	const FVector Fwd = FRotator(0.f, GetActorRotation().Yaw, 0.f).Vector();
+	const FVector Step = Fwd * CurSpeedMps * M2CM * Dt;
+	FVector NewLoc = GetActorLocation() + Step;
+	WalkPhase += (Step.Size2D() / M2CM) / GND_GuardStrideM * PI;
+	const float Bob = GND_GuardBobM * M2CM * FMath::Abs(FMath::Sin(WalkPhase));
+	// 重心の左右移動（footfall のリズム = 歩行の説得力）
+	const FVector Side = FRotator(0.f, GetActorRotation().Yaw + 90.f, 0.f).Vector();
+	NewLoc += Side * GND_GuardShiftM * M2CM * FMath::Sin(WalkPhase) * FMath::Min(CurSpeedMps / 3.f, 1.f);
+	NewLoc.Z = GroundZCm(NewLoc.X, NewLoc.Y) + 600.f + Bob;   // カプセル半高 600
+	SetActorLocation(NewLoc);
 	const int32 StepCount = int32(WalkPhase / PI);
 	if (StepCount != LastStepCount)
 	{
 		LastStepCount = StepCount;
+		// footfall（製品表現）: 近距離のみ砂塵 + 微振動。デバッグ円は F1 トグル内
+		APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		AXGearPawn* Player = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+		const float PDistM = Player
+			? FVector::Dist2D(Player->GetActorLocation(), GetActorLocation()) / M2CM : 1e9f;
+		if (PDistM < GRD_StepFxM)
+		{
+			AXGearShardBurst::SpawnBurst(GetWorld(),
+				FVector(NewLoc.X, NewLoc.Y, NewLoc.Z - 560.f),
+				FLinearColor(0.35f, 0.18f, 0.65f), 0.4f);
+		}
+		if (Player && PDistM < GRD_StepShakeM)
+		{
+			Player->TriggerImpactShake(0.10f);
+		}
 		if (AXGearGameMode::DebugHudEnabled())
 		{
 			const FVector Foot(NewLoc.X, NewLoc.Y, NewLoc.Z - 600.f + 8.f);

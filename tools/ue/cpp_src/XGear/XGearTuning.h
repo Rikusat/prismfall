@@ -368,8 +368,9 @@ namespace XGearTuning
 	// ================= docs/21 v8 VISUAL 節（動画準拠ルック / xgear.VisualV8 で隔離） ========
 	// 完成形リファレンス動画（assets/reference/target/）の解析 = docs/21。全て CFG・VSlice/V0 不変。
 	// 機体アンダーグロー（§2c-5: 「暗いのに読める」= 床反射 + 下面光の二重化）
-	constexpr float VIS_UnderGlowIntensity = 4000.f;  // lm（PointLight・影なし）
-	constexpr float VIS_UnderGlowRadiusM   = 7.f;
+	// v10.1 設計変更8: 外付け灯は「周囲を照らす」機能に絞る（発光の主役 = emissive 内部放射）
+	constexpr float VIS_UnderGlowIntensity = 2000.f;  // 4000 → 2000（照らしすぎの是正）
+	constexpr float VIS_UnderGlowRadiusM   = 5.f;     // 7 → 5
 	// 速度光軌跡（G-7: 自機青 / 敵赤・エミッシブ実メッシュ = 鏡面床に映る）
 	constexpr float VIS_TrailSegSec        = 0.06f;   // セグメント発生間隔
 	constexpr int32 VIS_TrailMax           = 36;      // リングバッファ長（≈2.2s ぶん）
@@ -461,11 +462,22 @@ namespace XGearTuning
 	inline const FLinearColor ZoneHue[4] = {
 		{1.0f, 0.55f, 0.10f}, {0.10f, 0.80f, 1.0f}, {1.0f, 0.15f, 0.70f}, {0.45f, 0.20f, 0.95f}};
 
-	// 不具合19: 機体メッシュのインポート軸差をキー別に吸収（実測スクショで確定する。既定 0）
-	inline float GearMeshPitchDeg(const FString& Key)
+	// 不具合22（v10.1 最終解決）: メッシュ軸差のキー別吸収（回転 Transform のみ = 検品規律内）。
+	// 🔴 根本原因 = glb の up 軸の個体差（オフライン実測 / PROGRESS v10.1）:
+	//   y-up 正規（機体が y 薄板）= GM_PRISM_01 0.15 / GM_EVO_01 0.25 → 補正 0
+	//   z-up 出力（本体が glTF y に立つ）= R01 1.16 / R02 1.35 / R03 1.40 / EVO_02 1.23 / EVO_03 1.17
+	//   → UE 取込で前傾・直立に見える → pitch −90 で水平化（符号はリグ実測で確定）
+	// スピンとの合成は Quat 順序（Yaw∘Fix）で行う — 単一 FRotator に混ぜると
+	// ピッチ軸がスピンと一緒に回る（v10.1 で修正した合成バグ）
+	inline FRotator GearMeshRotFix(const FString& Key)
 	{
-		// v9.2 拡張リグ（走行後スクショ）で確定した補正値をここへ（計測 = PROGRESS v9.2）
-		return 0.f;
+		// EVO_03 は bounds ほぼ立方（1.90×1.15×1.17）= 軸が曖昧 → 補正対象外（Ric 実走で個別確認）
+		if (Key.Contains(TEXT("EVO_R01")) || Key.Contains(TEXT("EVO_R02"))
+		    || Key.Contains(TEXT("EVO_R03")) || Key.Contains(TEXT("EVO_02")))
+		{
+			return FRotator(-90.f, 0.f, 0.f);
+		}
+		return FRotator::ZeroRotator;
 	}
 
 	// ================= v9.2（操作性ロールバック二段 + 没入アングル + 機体ライト） ==========
@@ -482,10 +494,10 @@ namespace XGearTuning
 	constexpr float CAM_V10ScreenLift  = 8.5f;   // カメラ相対ピッチ（deg）= 下 15% 相当（10 は沈みすぎ・実見調整）
 
 	// ---- v10 タスク2: 前照灯（光量で進行方向を示す。HUD 矢印は使わない = Ric 指示）
-	constexpr float HL_RangeM      = 80.f;   // 到達 50〜100m 帯の中庸
+	constexpr float HL_RangeM      = 100.f;  // v10.1: 80 → 100（Ric「光量まだ上げて」= +50% 起点）
 	constexpr float HL_InnerDeg    = 14.f;
 	constexpr float HL_OuterDeg    = 28.f;
-	constexpr float HL_Lm          = 40000.f;  // 自機
+	constexpr float HL_Lm          = 60000.f;  // 自機（v10.1: 40000 → 60000 = +50%）
 	constexpr float HL_BotMul      = 0.35f;    // 敵機 = 弱灯（相手の進行方向が読める = 偏差の材料）
 	constexpr float HL_MobMul      = 0.20f;    // PE = さらに弱く
 	constexpr float HL_MobRangeM   = 30.f;
@@ -516,12 +528,20 @@ namespace XGearTuning
 	constexpr float GRD_SweepFanDeg    = 120.f;
 	constexpr float GRD_SweepRangeM    = 11.f;
 	constexpr float GRD_SweepRecoverSec = 2.0f;
+	// ---- v10.1: Guardian プロシージャル歩行（硬直ホバーの卒業。参照 = target_play 6〜15s） ----
+	constexpr float GND_GuardAccel     = 5.0f;   // m/s²（停止→移動の加減速カーブ = スナップ禁止）
+	constexpr float GND_GuardTurnDeg   = 140.f;  // 旋回レート（°/s。即時スナップの置換）
+	constexpr float GND_GuardTurnFirstDeg = 35.f; // これ超の方向差は「体を回してから進む」（速度 ×0.15）
+	constexpr float GND_GuardShiftM    = 0.35f;  // 重心の左右移動（footfall リズム）
+	constexpr float GRD_StepFxM        = 60.f;   // 足音の砂塵 VFX を出すプレイヤー距離
+	constexpr float GRD_StepShakeM     = 40.f;   // 微カメラ振動のプレイヤー距離
+	constexpr float VIS_GearEmissiveMulDefault = 3.0f;  // 設計変更8: 内部発光の既定（オーバー目 = Ric 指示）
 	// 機体ライト（サイリウム撤去 → 光源を動かす転換 = docs/16。全て影なし・半径 CFG）
-	constexpr float VIS_MobLightLm     = 2600.f; // PE = 橙
-	constexpr float VIS_MobLightRadM   = 9.f;
-	constexpr float VIS_GuardLightLm   = 9000.f; // Guardian = 紫
+	constexpr float VIS_MobLightLm     = 1500.f; // PE = 橙（v10.1: 2600 → 1500 = 内部発光へ移行）
+	constexpr float VIS_MobLightRadM   = 6.f;    // 9 → 6
+	constexpr float VIS_GuardLightLm   = 6000.f; // Guardian = 紫（9000 → 6000）
 	constexpr float VIS_GuardLightRadM = 18.f;
-	constexpr float VIS_PrismLightLm   = 6500.f; // 新機体 GM_PRISM_01 = 発光設計の基準機（紫白）
+	constexpr float VIS_PrismLightLm   = 3800.f; // PRISM 基準機（v10.1: 6500 → 3800 = MID 発光が主役）
 	// 新機体 conform（Transform のみ = docs/13 検品規律）: raw 全幅 0.978m → GM 帯 1.35m
 	inline float GearMeshScaleMul(const FString& Key)
 	{
