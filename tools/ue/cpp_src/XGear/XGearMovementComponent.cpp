@@ -28,7 +28,8 @@ float UXGearMovementComponent::GroundZ() const
 	const FVector From = UpdatedComponent->GetComponentLocation();
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(XGearHover), false, GetOwner());
-	if (GetWorld()->LineTraceSingleByChannel(Hit, From, From - FVector(0, 0, 10.f * M2CM),
+	// v9.1 不具合18: 10m → 50m（field.glb の段差 ±13m + スポーン高度から一発で地面を掴む）
+	if (GetWorld()->LineTraceSingleByChannel(Hit, From, From - FVector(0, 0, MoveGroundTraceM * M2CM),
 	                                         ECC_Visibility, Params))
 	{
 		return Hit.ImpactPoint.Z;
@@ -159,7 +160,10 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	const float Sp = H.Size();
 
 	// §3.1 ヨー: ω = s·ω0·(1 − k_v·min(|v|/vmax,1))、§3.3 ジャイロ偏向 ±15%
-	float Omega = P->HndSteer * P->Omega0Eff() * (1.f - HND_KV * FMath::Min(Sp / VMax, 1.f));
+	// v9.1 設計変更6: 低速時の旋回ボーナス（停止付近 ×(1+0.6) = その場に近い旋回 = 機微性）
+	const float SpFrac = FMath::Min(Sp / VMax, 1.f);
+	float Omega = P->HndSteer * P->Omega0Eff() * (1.f - HND_KV * SpFrac)
+		* (1.f + HND_LowSpdTurnBonus * (1.f - SpFrac));
 	if (FMath::Abs(P->HndSteer) > 0.05f)
 	{
 		const float Gyro = (FMath::Sign(P->HndSteer) == P->SpinDir) ? (1.f + HND_GyroBias)
@@ -170,7 +174,11 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	const FVector Head = P->GetActorForwardVector().GetSafeNormal2D();
 
 	// §2.1 目標速度 v_tgt = t·vmax·g(RPMn)（後退は 0.35 倍）
-	const float G = FMath::Pow(FMath::Clamp(P->EffRpm(), 0.f, HND_BurstCap), HND_Gamma);
+	// v9.1 設計変更6（Ric 指示 = 初速から速い）: g をベース底上げ形へ —
+	// g = GBase + (1−GBase)·r^γ（移動はいつでも機敏・RPMn は攻撃力/Clash 優位の軸に寄る。
+	// RPMn の分布自体は不変 = ClashPower / D-1 実測域への影響なし）
+	const float G = HND_GBase + (1.f - HND_GBase)
+		* FMath::Pow(FMath::Clamp(P->EffRpm(), 0.f, HND_BurstCap), HND_Gamma);
 	const float T = P->HndThrottle;
 	// §2.2 v7.1（設計変更1）: Shift 保持中は前進目標を ×ChargeSpeedCap（持続ブースト。後退には乗せない）
 	const float ChargeMul = (P->bHndCharging && T > 0.f) ? HND_ChargeSpeedCap : 1.f;
@@ -288,15 +296,19 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 		else
 		{
 			// §5.1 反発: v' = μ_t v_t − e_n v_n n̂（最小反発 1.0 m/s）
-			const float VnOut = FMath::Max(P->ENEff() * VnCms, HND_WallMinBounce * M2CM);
+			// v9.1 設計変更7: 境界壁（XG_WALL タグ）以外 = オブジェクト/地形は強反発 0.60 +
+			// RPMn 損失軽微 = 「ぶつかっても止まらない」エアライド感（検収 = [HND] obj反発 ログ実測）
+			const bool bIsWall = Hit.GetActor() && Hit.GetActor()->ActorHasTag(FName(TEXT("XG_WALL")));
+			const float En = bIsWall ? P->ENEff() : HND_ObjBounceEn;
+			const float VnOut = FMath::Max(En * VnCms, HND_WallMinBounce * M2CM);
 			const FVector NewH = Vt * HND_WallMuT + N * VnOut;
 			Velocity.X = NewH.X;
 			Velocity.Y = NewH.Y;
-			P->OnWallBounce(VnCms / M2CM);
+			P->OnWallBounce(VnCms / M2CM, !bIsWall);
 			if (GXGearHndBenchMv)
 			{
 				UE_LOG(LogTemp, Log, TEXT("[BENCH] bounce_in=%.2f bounce_out=%.2f e_expect=%.2f"),
-				       VnCms / M2CM, VnOut / M2CM, P->ENEff());
+				       VnCms / M2CM, VnOut / M2CM, En);
 			}
 		}
 	}

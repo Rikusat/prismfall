@@ -45,9 +45,12 @@ FIELD_SCALE = FIELD_M / FIELD_GLB_RAW_M            # ≈ 545.5（アクタ unifo
 CRY_GLB_RAW_H_M = 0.73                             # cry1.glb の raw 高さ（実測）
 CRY_GLB_LO_Z_M = -0.365                            # 同 中心→底
 EMBED_M = 0.15                                     # グラウンディング: 設置物の埋め込み（docs/23 §5-1）
-# 空・光 v3（v7.1 不具合14 の確定値 — 変更しない）
-SKY = dict(sun_intensity=3.5, sun_color=(0.78, 0.70, 1.00), sun_pitch=-18.0, sun_yaw=40.0,
-           skylight_intensity=1.2, fog_density=0.020, fog_color=(0.22, 0.14, 0.45),
+# 空・光 v4（v9.1 床可読性 = Ric 録画 + 設計ディレクター映像所見: プレイ視点で床が薄紫一色に白飛び）
+# 白味の主因 = 霧のインスキャッタ加算（薄紫）+ 太陽/空の面照度。→ 霧を暗く薄く・光を絞り、
+# 「暗い床 + 光の粒（GroundDots）+ 反射」の三層で v8 検収時の画へ戻す（before/after = lookdev）。
+# EV1.0 / bloom / EV0 基準（v7.1 不具合14 の骨格）は不変。
+SKY = dict(sun_intensity=2.4, sun_color=(0.78, 0.70, 1.00), sun_pitch=-18.0, sun_yaw=40.0,
+           skylight_intensity=0.8, fog_density=0.011, fog_color=(0.10, 0.06, 0.24),
            fog_height_falloff=0.22, exposure_ev=1.0, bloom=1.5,
            exposure_ev_physical_fallback=10.5)
 GUARD_PATROL_R, GUARD_AGGRO_R = 30.0, 45.0
@@ -579,7 +582,8 @@ try:
         ("F1_Wall_E", ( half + 50, 0, wz), (1.0, FIELD_M + 2, WALL_H_M)),
         ("F1_Wall_W", (-half - 50, 0, wz), (1.0, FIELD_M + 2, WALL_H_M)),
     ]:
-        spawn_prim(label, CUBE, loc, scale, hidden=True)
+        # v9.1 設計変更7: XG_WALL タグ = 境界壁だけクラス e_n（それ以外 = オブジェクト強反発 0.60）
+        spawn_prim(label, CUBE, loc, scale, hidden=True, tags=["XG_WALL"])
 
     # ---- カウント検証（機械判定） ---------------------------------------------------
     unreal.log_warning("=== 07 カウント検証 ===")

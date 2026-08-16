@@ -129,7 +129,10 @@ public:
 	bool TryBurst();            // Spin Burst（AI 徘徊機体も使用 = docs/19 §7）
 	void ApplyRpmShock(float Amount);   // docs/19 §2: 被弾の RPMn ショック（失速へ押す）
 	void AddRpm(float Delta);           // 壁研ぎ等のドレイン（Movement から）
-	void OnWallBounce(float VnMps);     // Movement からの反発通知（RPMn 損失 + 揺れ + [HND]）
+	// v9.1 設計変更7: bObject = 境界壁以外（結晶/構造物/地形）— RPMn 損失軽微 + 短ヒットストップ + 火花
+	void OnWallBounce(float VnMps, bool bObject = false);
+	// v9.1 不具合18: スポーン/リスポーンの接地確定（上空から最初の上面へスナップ）+ 1s セーフティ
+	void SnapToGroundTop(const TCHAR* Reason);
 	// ハンドリング入力（Movement v2 が読む）
 	float HndThrottle = 0.f;
 	float HndSteer = 0.f;
@@ -283,6 +286,8 @@ private:
 
 	// ---- v9 の内部状態 ----
 	void ApplyGearMesh(const FString& Key, bool bWarnIfMissing);   // メッシュ soft-load + 取り付け
+	float SpawnSafetyT = 0.f;            // v9.1 不具合18: 地形下落下の監視窓
+	float MeshPitchFix = 0.f;            // v9.1 不具合19: キー別インポート軸差の吸収（Tuning 表）
 	float CamZoomMul = 1.f;              // タスク1: 寄り（ブースト/ロック）の平滑倍率
 	float CamRollSmooth = 0.f;           // タスク1: ドリフトバンク
 	float CamShakePhase = 0.f;           // タスク1: 微振動位相（決定論・乱数不使用）

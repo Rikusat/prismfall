@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v9.0 (2026-08-16 field.glb/×1.5/接地/カメラv2/予測/視点UX)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v9.1 (2026-08-16 スポーン修正/機微性/跳ね返り/床可読性)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -435,6 +435,38 @@ namespace XGearTuning
 	constexpr bool  HND_bViewBoostX    = true;   // 案X: 後方視点(RMB)中のブースト点火で +Δv
 	constexpr float HND_ViewBoostDv    = 3.0f;   // 案X のボーナス（m/s・前方）
 	constexpr bool  HND_bViewResetY    = true;   // 案Y: V キー = 視点即時リセット（コンボ運用）
+
+	// ================= v9.1（Ric 実走所見 = 録画あり / 2026-08-16） ======================
+	// 不具合18: スポーンの接地確定 + 直後セーフティ
+	constexpr float SpawnGroundTraceM  = 300.f;  // スポーン時の接地トレース長（上下）
+	constexpr float SpawnSafetySec     = 1.0f;   // 地形下落下の検知→上面復帰の監視窓
+	constexpr float MoveGroundTraceM   = 50.f;   // 移動ホバーの下方トレース（10m → 50m: 段差 ±13m 地形対応）
+	// 設計変更6: 機微性 = 「初速から速い」への転換（docs/18 §2-3 v9.1 改訂 = エアライド原点回帰）
+	constexpr float HND_GBase          = 0.80f;  // 速度ベース底上げ: v_tgt = t·vmax·(GBase + (1−GBase)·r^γ)
+	                                             // → 移動はいつでも機敏・RPMn は攻撃力/Clash 優位の軸へ
+	constexpr float HND_V91AccelMul    = 2.7f;   // a_acc 一律増（ASSAULT 3.0→8.1 = 0→巡航 ≈1s）
+	constexpr float HND_V91OmegaMul    = 1.25f;  // ω0 引き上げ（ASSAULT 180→225°/s）
+	constexpr float HND_LowSpdTurnBonus = 0.60f; // 低速時の旋回ボーナス（停止付近 ×1.6 = その場旋回）
+	// 設計変更7: オブジェクト衝突の跳ね返り（エアライド感 = ぶつかっても止まらない）
+	constexpr float HND_ObjBounceEn    = 0.60f;  // 結晶/構造物の反発（壁 e_n 0.22〜0.45 より弾む・CFG 帯 0.55〜0.65）
+	constexpr float HND_ObjBounceRpmMul = 0.40f; // RPMn 損失を軽微に（×0.4）
+	constexpr float HND_ObjHitStop     = 0.03f;  // 短ヒットストップ
+	// 床サイリウム粒（路面マーカー = 高速感の基準点。決定論・ISM・ゾーン色）
+	constexpr int32 VIS_DotsPerRing    = 36;     // リングごとの粒数（10° 間隔）
+	constexpr float VIS_DotRingStepM   = 15.f;   // リング間隔
+	constexpr float VIS_DotSizeM       = 0.14f;
+	constexpr float VIS_DotGlowK       = 2.2f;   // v8.1 光量基準に馴染む弱発光
+	// ゾーン色（07 ZONE_HUE のミラー / A=琥珀金 B=シアン C=マゼンタ N=紫）
+	inline const FLinearColor ZoneHue[4] = {
+		{1.0f, 0.55f, 0.10f}, {0.10f, 0.80f, 1.0f}, {1.0f, 0.15f, 0.70f}, {0.45f, 0.20f, 0.95f}};
+
+	// 不具合19: 機体メッシュのインポート軸差をキー別に吸収（実測スクショで確定する。既定 0）
+	inline float GearMeshPitchDeg(const FString& Key)
+	{
+		// 10 連リスポーンの無人スクショ（xgear.RespawnTest）で全 6 機の水平を実測し、
+		// 反りが出たキーへ補正値を入れる（v9.1 検収リグ）。現時点は全キー 0 で計測待ち。
+		return 0.f;
+	}
 
 	// ---- スパイク専用（docs 未定義・実装都合。本実装のみで使用） -----------------
 	constexpr float KbSpeedScaleMps   = 4.0f;   // ノックバック速度 = KKb × ClashPower_win × これ

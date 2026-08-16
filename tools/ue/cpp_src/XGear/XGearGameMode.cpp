@@ -158,6 +158,12 @@ APawn* AXGearGameMode::SpawnDefaultPawnAtTransform_Implementation(AController* N
 	SpawnInfo.Instigator = GetInstigator();
 	SpawnInfo.ObjectFlags |= RF_Transient;
 	SpawnInfo.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-	return GetWorld()->SpawnActor<APawn>(GetDefaultPawnClassForController(NewPlayer),
-	                                     SpawnTransform, SpawnInfo);
+	APawn* P = GetWorld()->SpawnActor<APawn>(GetDefaultPawnClassForController(NewPlayer),
+	                                         SpawnTransform, SpawnInfo);
+	// v9.1 不具合18: PlayerStart の Z が地形とズレていても、スポーン時の接地トレースで必ず地上へ
+	if (AXGearPawn* G = Cast<AXGearPawn>(P))
+	{
+		G->SnapToGroundTop(TEXT("spawn"));
+	}
+	return P;
 }

@@ -227,9 +227,15 @@ float AXGearPawn::VMaxEff() const
 }
 float AXGearPawn::Omega0Eff() const
 {
-	return HndClass[HndClassIdx].Omega0Deg * EvoOmega[FMath::Clamp(EvoStage, 1, 3) - 1];
+	// v9.1 設計変更6: ω0 ×1.25（機微性。低速ボーナスは Movement §3.1 側）
+	return HndClass[HndClassIdx].Omega0Deg * EvoOmega[FMath::Clamp(EvoStage, 1, 3) - 1]
+		* HND_V91OmegaMul;
 }
-float AXGearPawn::AAccEff() const { return HndClass[HndClassIdx].AAcc; }
+float AXGearPawn::AAccEff() const
+{
+	// v9.1 設計変更6: 一律 ×2.7（0→巡航 ≈1s = 初速から速い。クラス比は維持）
+	return HndClass[HndClassIdx].AAcc * HND_V91AccelMul;
+}
 float AXGearPawn::KChargeEff() const { return HndClass[HndClassIdx].KCharge; }
 float AXGearPawn::ENEff() const { return HndClass[HndClassIdx].EN; }
 float AXGearPawn::MassEff() const
@@ -287,14 +293,41 @@ void AXGearPawn::AddRpm(float Delta)
 	RPMn = FMath::Clamp(RPMn + Delta, 0.f, HND_BurstCap);
 }
 
-void AXGearPawn::OnWallBounce(float VnMps)
+void AXGearPawn::OnWallBounce(float VnMps, bool bObject)
 {
 	const bool bBulk = HndClassIdx == static_cast<int32>(EHndClass::Bulk);
-	const float Kwr = bBulk ? HND_WallKwrBulk : HND_WallKwr;
+	float Kwr = bBulk ? HND_WallKwrBulk : HND_WallKwr;
+	if (bObject)
+	{
+		Kwr *= HND_ObjBounceRpmMul;   // v9.1 設計変更7: 弾んでも「止まらない」= 損失軽微
+	}
 	++GXGearHndBounceCount;
 	AddRpm(-Kwr * VnMps / VMaxEff());
-	ShakeTimer = FMath::Max(ShakeTimer, FMath::Clamp(VnMps / VMaxEff(), 0.1f, 0.5f));
-	UE_LOG(LogTemp, Log, TEXT("[HND] 壁反発 v_n=%.1fm/s e_n=%.2f RPMn→%.2f"), VnMps, ENEff(), RPMn);
+	ShakeTimer = FMath::Max(ShakeTimer, FMath::Clamp(VnMps / VMaxEff() * (bObject ? 0.5f : 1.f),
+	                                                 0.08f, 0.5f));
+	if (bObject)
+	{
+		// 短ヒットストップ + 火花（エアライドの「ぶつかる楽しさ」の最小表現）
+		if (VnMps > 2.f && GetWorld())
+		{
+			GetWorld()->GetWorldSettings()->SetTimeDilation(0.05f);
+			GXGearHitStopUntilReal = GetWorld()->GetRealTimeSeconds() + HND_ObjHitStop;
+			for (int32 i = 0; i < 6; ++i)
+			{
+				const FVector Dir = FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f),
+				                            FMath::FRandRange(0.2f, 1.f)).GetSafeNormal();
+				DrawDebugLine(GetWorld(), GetActorLocation(),
+				              GetActorLocation() + Dir * FMath::FRandRange(60.f, 160.f),
+				              FColor(255, 230, 140), false, 0.18f, 0, 3.f);
+			}
+		}
+		UE_LOG(LogTemp, Log, TEXT("[HND] obj反発 v_n=%.1fm/s e_n=%.2f RPMn→%.2f"),
+		       VnMps, HND_ObjBounceEn, RPMn);
+	}
+	else
+	{
+		UE_LOG(LogTemp, Log, TEXT("[HND] 壁反発 v_n=%.1fm/s e_n=%.2f RPMn→%.2f"), VnMps, ENEff(), RPMn);
+	}
 	if (GXGearHndBench)
 	{
 		UE_LOG(LogTemp, Log, TEXT("[BENCH] bounce_vn=%.2f"), VnMps);
@@ -404,6 +437,23 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	SmoothedFrameMs = FMath::Lerp(SmoothedFrameMs, DeltaSeconds * 1000.f, 0.05f);
 	ApplyLookOverrides();   // 不具合14: 明度ノブ（プレイヤーのみ・内部でガード）
 	SetupVisualV8();        // v8: アンダーグロー/軌跡（初回のみ・VisualV8 ゲート内）
+
+	// v9.1 不具合18: スポーン直後セーフティ — 地形下への潜り込みを検知したら上面へ復帰
+	if (SpawnSafetyT > 0.f)
+	{
+		SpawnSafetyT -= DeltaSeconds;
+		FHitResult SHit;
+		FCollisionQueryParams SP(SCENE_QUERY_STAT(XGearSpawnSafety), false, this);
+		const FVector SFrom(GetActorLocation().X, GetActorLocation().Y, SpawnGroundTraceM * M2CM);
+		if (GetWorld()->LineTraceSingleByChannel(SHit, SFrom,
+			SFrom - FVector(0, 0, 2.f * SpawnGroundTraceM * M2CM), ECC_Visibility, SP)
+			&& GetActorLocation().Z < SHit.ImpactPoint.Z - 100.f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[SPAWN] セーフティ発動: 地形下を検知 → 上面へ復帰（%s）"),
+			       *GetName());
+			SnapToGroundTop(TEXT("safety"));
+		}
+	}
 	// v7.0: アクションタイマー（legacy の徘徊機体も Burst を使うため共通部で減算）
 	DashCDT = FMath::Max(0.f, DashCDT - DeltaSeconds);
 	BurstCDT = FMath::Max(0.f, BurstCDT - DeltaSeconds);
@@ -1098,6 +1148,7 @@ void AXGearPawn::FinishRespawn()
 	Body->SetHiddenInGame(false);
 	BladeMarker->SetHiddenInGame(false);
 	SetActorLocation(SpawnLocation, false, nullptr, ETeleportType::TeleportPhysics);
+	SnapToGroundTop(TEXT("respawn"));   // v9.1 不具合18: リスポーンも接地確定 + セーフティ
 	if (APlayerController* PC = Cast<APlayerController>(GetController()); PC && PC->PlayerCameraManager)
 	{
 		// 復帰時はフェードを解いて明転（B-3 の締め）
@@ -1270,7 +1321,8 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 	// conform 済み実寸（全幅 1.35m 基準）× 機体スケール（V9-3: 見た目 = 判定 = EvolutionScale）
 	Body->SetWorldScale3D(FVector(EvolutionScale));
 	Body->SetRelativeLocation(FVector(0.f, 0.f, -Capsule->GetScaledCapsuleHalfHeight() + 12.f));
-	Body->SetRelativeRotation(FRotator(0.f, VisualYawDeg, 0.f));
+	MeshPitchFix = GearMeshPitchDeg(Key);   // v9.1 不具合19: キー別インポート軸差の吸収
+	Body->SetRelativeRotation(FRotator(MeshPitchFix, VisualYawDeg, 0.f));
 	BladeMarker->SetHiddenInGame(true);
 }
 
@@ -1402,6 +1454,34 @@ void AXGearPawn::StartKillCam(const FVector& Loc)
 	KillCamLoc = Loc;
 	KillCamT = VIS_KillCamSec;
 	UE_LOG(LogTemp, Log, TEXT("[VIS] killcam %.1fs → (%.0f, %.0f)"), VIS_KillCamSec, Loc.X, Loc.Y);
+}
+
+void AXGearPawn::SnapToGroundTop(const TCHAR* Reason)
+{
+	// v9.1 不具合18: 上空 300m からの下方トレースで「最上面」を取り、そこへ接地させる。
+	// 地形下（デッキ裏・水路下・基部の空洞）に入り込んだ状態も、この 1 手で必ず上面へ復帰する
+	const FVector XY = GetActorLocation();
+	FHitResult Hit;
+	FCollisionQueryParams P(SCENE_QUERY_STAT(XGearSpawnSnap), false, this);
+	const FVector From(XY.X, XY.Y, SpawnGroundTraceM * M2CM);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, From, From - FVector(0, 0, 2.f * SpawnGroundTraceM * M2CM),
+	                                         ECC_Visibility, P))
+	{
+		const float TopZ = Hit.ImpactPoint.Z;
+		const float WantZ = TopZ + Capsule->GetScaledCapsuleHalfHeight() + HoverHeightM * M2CM;
+		const bool bWasUnder = GetActorLocation().Z < TopZ - 50.f;
+		SetActorLocation(FVector(XY.X, XY.Y, WantZ), false, nullptr, ETeleportType::TeleportPhysics);
+		Movement->Velocity = FVector::ZeroVector;
+		SpawnSafetyT = SpawnSafetySec;
+		UE_LOG(LogTemp, Warning, TEXT("[SPAWN] %s snap z=%.0fcm（%s / 地上=OK%s）"),
+		       Reason, WantZ, *GetName(), bWasUnder ? TEXT("・地形下から復帰") : TEXT(""));
+	}
+	else
+	{
+		SpawnSafetyT = SpawnSafetySec;
+		UE_LOG(LogTemp, Error, TEXT("[SPAWN] %s snap 失敗（トレース未ヒット %s）— 地上=NG"),
+		       Reason, *GetName());
+	}
 }
 
 void AXGearPawn::DebugHoldAt(const FVector& Loc, float Sec)
@@ -1625,7 +1705,9 @@ void AXGearPawn::UpdateVisualSpin(float Dt, int32 Dir, float Rpm)
 	// v3: AddLocalRotation（四元数乗算の毎 Tick 累積）をやめ、絶対角で設定する。
 	//     数分×40体で数十万回の乗算を重ねる構造は Transform 劣化の温床（時間差 NaN の候補経路）。
 	VisualYawDeg = FMath::Fmod(VisualYawDeg + Dir * Rpm * VisualSpinRps * 360.f * Dt, 360.f);
-	Body->SetRelativeRotation(FRotator(0.f, VisualYawDeg, 0.f));
+	// v9.1 不具合19: キー別のピッチ吸収を毎 Tick 維持（毎フレーム 0 に戻す旧実装が正だが、
+	// メッシュ軸差があるキーは MeshPitchFix で水平化 — 値は RespawnTest スクショ実測で確定）
+	Body->SetRelativeRotation(FRotator(MeshPitchFix, VisualYawDeg, 0.f));
 }
 
 float AXGearPawn::AngleFactorOf(const FXGearClashParty& Attacker, const FXGearClashParty& Defender)

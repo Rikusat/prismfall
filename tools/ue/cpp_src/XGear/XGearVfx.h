@@ -71,5 +71,20 @@ private:
 	bool bReady = false;
 };
 
+// v9.1 改善（Ric 指示）: 床のサイリウム粒 = 路面マーカー（エアライドの高速感の基準点）。
+// 決定論リング配置・ゾーン色 4 層 ISM・接地トレース・弱発光（v8.1 光量基準）。VisualV8 ゲート。
+UCLASS()
+class XGEAR5_API AXGearGroundDots : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AXGearGroundDots();
+	virtual void BeginPlay() override;
+
+private:
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> DotLayers;   // ⚠ Layers は AActor 既存名
+};
+
 // 共有ヘルパ（Vfx 内部 + Pawn の underglow が使う）
 UMaterialInstanceDynamic* XGearMakeGlowMid(UObject* Outer, const FLinearColor& Color, float GlowK);

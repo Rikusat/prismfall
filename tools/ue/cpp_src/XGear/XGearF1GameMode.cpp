@@ -8,6 +8,7 @@
 #include "XGearBotBrain.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
+#include "XGearVfx.h"
 #include "XGearWarden.h"
 
 using namespace XGearTuning;
@@ -26,6 +27,13 @@ static FString GXGearHoldAt;
 static FAutoConsoleVariableRef CVarXGearHoldAt(
 	TEXT("xgear.HoldAt"), GXGearHoldAt,
 	TEXT("lookdev rig: 'realSec;x_m;y_m;yawDeg;holdSec' teleport+face for placement screenshots"));
+
+// v9.1 検収リグ: >0 = N 回連続で強制執行→リスポーンを繰り返す（不具合18/19 の無人検収。
+// [SPAWN] snap ログ ×N と各機体のスクショ（xgear.ShotSec 併用）で 10/10 地上・水平を機械判定）
+static int32 GXGearRespawnTest = 0;
+static FAutoConsoleVariableRef CVarXGearRespawnTest(
+	TEXT("xgear.RespawnTest"), GXGearRespawnTest,
+	TEXT(">0 = kill+respawn the player N times (spawn-Z / mesh-tilt acceptance rig)"));
 
 extern int32 GXGearNaNResetCount;
 extern int32 GXGearHndBurstCount;
@@ -74,6 +82,10 @@ void AXGearF1GameMode::BeginPlay()
 
 	UE_LOG(LogTemp, Warning, TEXT("=== XGearF1GameMode ACTIVE === roamBots=%d session=%.0fs（v7.1: 終了画面あり / F-1 計測系）"),
 	       F1RoamBotCount, F1SessionSec);
+
+	// v9.1: 床サイリウム粒（路面マーカー。VisualV8 ゲートはアクタ内）
+	GetWorld()->SpawnActor<AXGearGroundDots>(AXGearGroundDots::StaticClass(),
+	                                         FVector::ZeroVector, FRotator::ZeroRotator);
 
 	// ソロモード機体（暫定解釈 = フィールド生息の AI 機体群 / docs 矛盾時は [F]揺らぎ 報告済み）
 	FActorSpawnParameters SP;
@@ -154,6 +166,34 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 				HP->SetActorRotation(FRotator(0.f, FCString::Atof(*Pt[3]), 0.f));
 				HP->DebugHoldAt(FVector(FCString::Atof(*Pt[1]) * M2CM,
 				                        FCString::Atof(*Pt[2]) * M2CM, 300.f), Hold);
+			}
+		}
+	}
+
+	// ---- v9.1 検収リグ: N 回連続 執行→リスポーン（不具合18/19。4.5s 間隔 = B-3 2s + 余白） ----
+	if (GXGearRespawnTest > 0 && RespawnTestDone < GXGearRespawnTest)
+	{
+		RespawnTestT += DeltaSeconds;
+		if (RespawnTestT >= 4.5f && SessionTime() > 5.f)
+		{
+			RespawnTestT = 0.f;
+			APlayerController* RPC = GetWorld()->GetFirstPlayerController();
+			if (AXGearPawn* RP = RPC ? Cast<AXGearPawn>(RPC->GetPawn()) : nullptr)
+			{
+				// 免疫/死亡中はカウントせず待つ（v9.1 初回リグは空振りを数えて 7/10 になった — 実測修正）
+				if (!RP->IsDying() && !RP->IsImmune())
+				{
+					++RespawnTestDone;
+					UE_LOG(LogTemp, Warning, TEXT("[RESPAWNTEST] %d/%d 強制執行 → リスポーン検証"),
+					       RespawnTestDone, GXGearRespawnTest);
+					RP->ExecuteKill(nullptr);
+					if (RespawnTestDone >= GXGearRespawnTest)
+					{
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[RESPAWNTEST] 完了 — [SPAWN] snap の『地上=OK』%d 件を確認せよ"),
+						       GXGearRespawnTest + 1);
+					}
+				}
 			}
 		}
 	}

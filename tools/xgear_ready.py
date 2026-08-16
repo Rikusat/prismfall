@@ -151,6 +151,10 @@ def main():
                     help="Guardian 執行演出の強制発火秒（0=無効）")
     ap.add_argument("--hold-at", default="",
                     help="配置検品ホールド '実秒;x_m;y_m;yaw_deg;hold秒'（xgear.HoldAt へ）")
+    ap.add_argument("--respawn-test", type=int, default=0,
+                    help=">0 = N 回連続リスポーン検収リグ（xgear.RespawnTest へ）")
+    ap.add_argument("--lookdev-sec", type=int, default=LOOKDEV_SMOKE_SEC,
+                    help="lookdev の実行秒（既定 45）")
     ap.add_argument("--windowed", action="store_true", help="lookdev を可視ウィンドウで（既定 offscreen）")
     ap.add_argument("--map", default=DEFAULT_MAP)
     a = ap.parse_args()
@@ -248,19 +252,21 @@ def main():
         os.makedirs(SHOT_DIR, exist_ok=True)
         for old in glob.glob(os.path.join(SHOT_DIR, "*.png")):
             os.remove(old)
-        exec_cmds = (f"xgear.AutoPilot 1, xgear.SmokeSec {LOOKDEV_SMOKE_SEC}, "
+        exec_cmds = (f"xgear.AutoPilot 1, xgear.SmokeSec {a.lookdev_sec}, "
                      f"xgear.ShotSec {a.shots}")
         if a.force_attack > 0:
             exec_cmds += f", xgear.ForceAttackSec {a.force_attack}"
         if a.hold_at:
             exec_cmds += f", xgear.HoldAt {a.hold_at}"
+        if a.respawn_test > 0:
+            exec_cmds += f", xgear.RespawnTest {a.respawn_test}"
         vis = ["-windowed", "-ResX=1280", "-ResY=720"] if a.windowed else ["-RenderOffscreen"]
         print(f"[READY 6/6] 開始 lookdev（実 RHI / shots={a.shots} / forceAttack={a.force_attack}s"
-              f" / smoke {LOOKDEV_SMOKE_SEC}s / 上限 {LOOKDEV_SMOKE_SEC + 480}s）", flush=True)
+              f" / smoke {a.lookdev_sec}s / 上限 {a.lookdev_sec + 480}s）", flush=True)
         rc, text, dur = run_streamed(
             [ED, UPROJECT, a.map, "-game", *vis, "-unattended", "-nosplash", "-log",
              f"-ExecCmds={exec_cmds}"],
-            timeout=LOOKDEV_SMOKE_SEC + 480, tag="lookdev", step_no="6/6")
+            timeout=a.lookdev_sec + 480, tag="lookdev", step_no="6/6")
         shots = sorted(glob.glob(os.path.join(SHOT_DIR, "*.png")))
         if not shots:
             fail_with_log("6/6", "lookdev（スクショ 0 枚 — RHI/ShotSec を確認）", text)
