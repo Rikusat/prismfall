@@ -1,14 +1,14 @@
 """
-10_build_f2.py — F-2 サーキット XGear_F2 の構築 v3 =「第1段」（docs/25 §8 / UE エディタで実行・冪等）
+10_build_f2.py — F-2 サーキット XGear_F2 の構築 v4 =「第2段」（docs/25 / UE エディタで実行・冪等）
 
-第1段: **走行面 = Text-to-3D 候補（環境変数 XG_F2_TRACK = B / C / PLANE）** + 塔 TWR_SPIRAL_01
-（T-B 1基・適応配置）+ ラップマーカー。第2段（次タスク）= F-1 確定資産の移設。
-
-自己検証（v3 / 全て実トレース基準・仮定を置かない）:
-  - 水平化回転は **±両符号を実際に置いて外周 z 分散が小さい方を採用**（UE 左手系の符号罠対策）
-  - 道面 z は配置後に放射測定（road_z）。ラップ線 = 各 θ の「リム外縁 − 25m」（円形/三角形 両対応）
-  - 塔は内部 8 候補から平場を選ぶ適応配置。glb→UE 写像は 4 通り投票（従来どおり）
-裁定反映: §6-13【案a 確定】= 塔経路は開空レーン終端（z≈58 価値帯）まで。スロープ2基のみ。
+v4（F-2 仕上げ / 不具合20・21 + 第2段前倒し）:
+  ① 走行面 = **プロシージャル既定**（角丸正方形ループ + 弦2本 = 完全幾何保証・不具合20 根治。
+     Ric 検収「プロシージャル走行面の方向性は確定」）。glb 候補は XG_F2_TRACK=B/C で温存
+  ② 塔螺旋 = **不可視スムーズコリジョンリボン**（二層方式の局所適用 = 不具合21。
+     見た目原本・当たりは移動平均で平滑化した帯。実測: 原本レーンは 35° 超 2 区間 + 0.86m 段差）
+  ③ 第2段: SCN_EDGE_01 ×16 / LND_GATE_01 ×3（MI 紫補正）/ 管轄 nest3 + Guardian3 / PE /
+     cry1 ランドマーク / クリスタル（塔の価値帯含む）/ ゾーンライト
+走行検証 = 二種ボット（docs/25 §8d）: a 理想ライン（APMode 4）+ b 乱数変針（xgear.BotNoise 1）。
 """
 
 import math
@@ -20,7 +20,6 @@ import unreal
 
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 sys.path.insert(0, os.path.join(REPO, "tools"))
-import check_field_flat as flat                           # noqa: E402
 import check_tower_glb as twr                             # noqa: E402
 
 LEVEL = "/Game/XGear/Maps/XGear_F2"
@@ -29,27 +28,78 @@ F2_DIR = "/Game/XGear/F2"
 MAT_DIR = "/Game/XGear/Materials"
 AI_ROOT = "/Game/XGear/AI"
 GM_CLASS = "/Script/XGear5.XGearF1GameMode"
+WARDEN_CLASS = "/Script/XGear5.XGearWarden"
+MOB_CLASS = "/Script/XGear5.XGearMob"
+PICKUP_CLASS = "/Script/XGear5.XGearPickup"
 M2CM = 100.0
 
-TRACK_CAND = os.environ.get("XG_F2_TRACK", "C").upper()   # B / C / PLANE
+TRACK_CAND = os.environ.get("XG_F2_TRACK", "PROC").upper()   # PROC（既定）/ B / C
 TRACK_GLBS = {
     "B": ("A_vast_futuristic_race_circuit_floor_plate_for_a_v_Prism_31_46542021.glb", "46542021"),
     "C": ("A_vast_futuristic_race_circuit_floor_plate_for_a_v_Prism_31_a5032942_lowpoly_off.glb",
           "A5032942"),
 }
-TRACK_S = 450.0                                           # docs/25 §7①
-LAP_N = 24
-LAP_RIM_IN_M = 25.0                                       # ラップ線 = リム外縁からの内側オフセット
+# ---- プロシージャルループ（docs/25 §3b 案B' 準拠 / 完全幾何保証） ----------------------
+LOOP_A = 120.0        # 角丸正方形の内接半径（直線中心の距離）
+LOOP_RC = 55.0        # 角の半径（§2: 攻めどころ帯）
+LOOP_W = 40.0         # 本線幅（§3a）
+CHORD_W = 25.0        # 弦幅（§3a）
+NET_Z_M = -0.8        # 走路外の地面（段差 0.8m = 前方プローブで復帰可能 = 落ちても戻れる）
+LAP_N_PROC = 28
 TWR_GLB = os.path.join(REPO, "assets", "ai_processed", "TWR_SPIRAL_01_ai.glb")
-TWR_S = 100.0                                             # 【暫定裁定 F2-1】
-TWR_LANE_TOP_Z = 58.0                                     # 案a: 価値帯 = 開空レーン終端
-PLANE_M = 700.0
-NET_Z_M = -25.0
+TWR_S = 100.0
+TWR_POS_M = (220.0, 0.0)      # 【暫定裁定】T-B = 東ストレート外のプラザ（走路と非干渉・降りて登る蟲毒）
+TWR_LANE_TOP_Z = 58.0         # 案a: 価値帯 = 開空レーン終端
+SCN_GLB = os.path.join(REPO, "assets", "ai_processed", "SCN_EDGE_01_ai.glb")
+SCN_S = 80.0
+SCN_N = 16
+SCN_R = 175.0                 # 外縁配列半径（走路縁 140 + クリアランス > 12.7 = §4b）
+GATE_GLB = os.path.join(REPO, "assets", "ai_processed", "LND_GATE_01_ai.glb")
+GATES = [  # (label, x, y, yaw, S)  §4c 案イ: 弦入口 S85 ×2 + 北直線 S134 大門
+    ("F2_GATE_CHORD_N", 0.0, 85.0, 90.0, 85.0),
+    ("F2_GATE_CHORD_E", 85.0, 0.0, 0.0, 85.0),
+    ("F2_GATE_NORTH", -45.0, 120.0, 0.0, 134.0),
+]
+JR = [  # (zone, nest x, nest y, key)  §5（EXECRATOR は raw 不在 → CORE_KEEPER 代替 =【暫定裁定】）
+    ("A", 0.0, 120.0, "SEN_CORE_KEEPER"),      # 北直線
+    ("B", 0.0, 0.0, "SEN_CRUSHER_WARDEN"),     # 中央交差点
+    ("C", 205.0, 25.0, "SEN_VOID_LANCER"),     # 塔プラザ北西（巡回円 r30 が入口ランプに重ならない位置。
+                                               #  管轄 70 はプラザ全域を覆う = リスク維持）
+]
+JR_RADIUS, GUARD_PATROL_R, GUARD_AGGRO_R = 70.0, 30.0, 45.0
+ZONE_HUE = {"A": (1.0, 0.55, 0.10), "B": (0.10, 0.80, 1.0),
+            "C": (1.0, 0.15, 0.70), "NEUTRAL": (0.45, 0.20, 0.95)}
+PE_TIER = {"MON_CRYSTAL_SPIDER": (150.0, 1, 0.5), "MON_SHARD_GOLEM": (250.0, 2, 0.6),
+           "MON_SHIELD_CRAB": (350.0, 3, 0.7), "MON_PRISM_SENTRY": (350.0, 3, 0.7),
+           "MON_CRYSTAL_BEHEMOTH": (500.0, 4, 0.8), "MON_CRUSHER_TITAN": (800.0, 6, 0.9)}
+PE_PLACEMENT = [  # (label, key, x, y)  走路を塞がない配置（プラザ + 内部ヴォイド）
+    ("F2_PE_TWR_TITAN", "MON_CRUSHER_TITAN", 245.0, 25.0),
+    ("F2_PE_TWR_CRAB", "MON_SHIELD_CRAB", 240.0, -30.0),
+    ("F2_PE_TWR_SENTRY", "MON_PRISM_SENTRY", 200.0, 40.0),
+    ("F2_PE_TWR_GOLEM0", "MON_SHARD_GOLEM", 195.0, -45.0),
+    ("F2_PE_TWR_GOLEM1", "MON_SHARD_GOLEM", 258.0, 55.0),
+    ("F2_PE_V_NE0", "MON_CRYSTAL_SPIDER", 62.0, 62.0),
+    ("F2_PE_V_NE1", "MON_CRYSTAL_SPIDER", 45.0, 78.0),
+    ("F2_PE_V_SW0", "MON_CRYSTAL_SPIDER", -62.0, -62.0),
+    ("F2_PE_V_SW1", "MON_CRYSTAL_SPIDER", -78.0, -45.0),
+    ("F2_PE_V_C", "MON_CRYSTAL_BEHEMOTH", -60.0, 60.0),
+]
+CRY_GLB = os.path.join(REPO, "assets", "crystals", "ai3d", "cry1.glb")
+CRY_RAW_H, CRY_LO_Z = 0.73, -0.365
+CRY_LANDMARKS = [  # (sid, x, y, 全高m, zone)
+    ("HUB_W", -220.0, 0.0, 28.0, "NEUTRAL"),
+    ("NEST_A", 35.0, 150.0, 18.0, "A"),
+    ("NEST_B", 30.0, -30.0, 18.0, "B"),
+    ("NEST_C", 250.0, 45.0, 18.0, "C"),
+    ("NEU_NE", 80.0, 45.0, 14.0, "NEUTRAL"),
+    ("NEU_SW", -45.0, -80.0, 14.0, "NEUTRAL"),
+]
 SKY = dict(sun_intensity=2.4, sun_color=(0.78, 0.70, 1.00), sun_pitch=-18.0, sun_yaw=40.0,
            skylight_intensity=0.8, fog_density=0.011, fog_color=(0.10, 0.06, 0.24),
            fog_height_falloff=0.22, exposure_ev=1.0, bloom=1.5,
            exposure_ev_physical_fallback=10.5)
 PURPLE = (0.55, 0.20, 1.00)
+MAGENTA = (0.75, 0.18, 0.95)
 
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -57,7 +107,7 @@ eal = unreal.EditorAssetLibrary
 at = unreal.AssetToolsHelpers.get_asset_tools()
 mel = unreal.MaterialEditingLibrary
 
-unreal.log_warning(f"=== 10_build_f2 v3 START（第1段 / 走行面候補 = {TRACK_CAND}） ===")
+unreal.log_warning(f"=== 10_build_f2 v4 START（第2段 / 走行面 = {TRACK_CAND}） ===")
 
 if eal.does_asset_exist(LEVEL):
     les.load_level(LEVEL)
@@ -77,6 +127,19 @@ build_error = None
 report = {}
 try:
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+
+    def glb_bounds(path):
+        """glb の accessor min/max から bbox（ヘッダのみ・軽量）"""
+        g, _b = twr.read_glb(path)
+        lo = [1e9] * 3
+        hi = [-1e9] * 3
+        for mesh in g.get("meshes", []):
+            for prim in mesh.get("primitives", []):
+                acc = g["accessors"][prim["attributes"]["POSITION"]]
+                for k in range(3):
+                    lo[k] = min(lo[k], acc["min"][k])
+                    hi[k] = max(hi[k], acc["max"][k])
+        return lo, hi
 
     def import_glb(src_path, want_token, dest=F2_DIR, nanite_off=True):
         existing = [p for p in (eal.list_assets(dest, recursive=True) or [])
@@ -98,7 +161,8 @@ try:
         m = eal.load_asset(existing[0])
         try:
             ns = m.get_editor_property("nanite_settings")
-            if nanite_off and ns.get_editor_property("enabled"):
+            en = ns.get_editor_property("enabled")
+            if nanite_off and en:
                 ns.set_editor_property("enabled", False)
                 unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) \
                     .set_nanite_settings(m, ns, True)
@@ -125,12 +189,19 @@ try:
         return m
 
     twr_mesh = import_glb(TWR_GLB, "TWR_SPIRAL")
+    scn_mesh = import_glb(SCN_GLB, "SCN_EDGE", nanite_off=False) if os.path.exists(SCN_GLB) else None
+    gate_mesh = import_glb(GATE_GLB, "LND_GATE", nanite_off=False) if os.path.exists(GATE_GLB) else None
+    cry_mesh = None
+    for p in (eal.list_assets("/Game/XGear/F1", recursive=True) or []):
+        if eal.find_asset_data(p).asset_class_path.asset_name == "StaticMesh" and "CRY" in p.upper():
+            cry_mesh = eal.load_asset(p)
+            break
+    if cry_mesh is None and os.path.exists(CRY_GLB):
+        cry_mesh = import_glb(CRY_GLB, "CRY")
     track_mesh = None
-    track_glb_path = None
     if TRACK_CAND in TRACK_GLBS:
         fn, token = TRACK_GLBS[TRACK_CAND]
-        track_glb_path = os.path.join(REPO, "assets", "ai_models", fn)
-        track_mesh = import_glb(track_glb_path, token)
+        track_mesh = import_glb(os.path.join(REPO, "assets", "ai_models", fn), token)
     prism_glb = os.path.join(REPO, "assets", "ai_processed", "GM_PRISM_01_ai.glb")
     if os.path.exists(prism_glb) and not eal.does_asset_exist(f"{AI_ROOT}/GM_PRISM_01"):
         import_glb(prism_glb, "GM_PRISM_01", dest=f"{AI_ROOT}/GM_PRISM_01", nanite_off=False)
@@ -182,8 +253,13 @@ try:
         mel.recompile_material(gmat)
         eal.save_asset(glow_path)
 
-    m_net = make_simple_mat("M_F2_TrackTest", (0.008, 0.008, 0.011), 0.10, metal=0.6)
+    m_track = make_simple_mat("M_F2_TrackProc", (0.006, 0.006, 0.010), 0.08, metal=0.65)
+    m_net = make_simple_mat("M_F2_Net", (0.015, 0.012, 0.024), 0.35, metal=0.2)
     m_ramp = make_simple_mat("M_F2_Ramp", (0.02, 0.02, 0.03), 0.3, emis_rgb=PURPLE, emis_k=1.2)
+    m_edge = make_simple_mat("M_F2_EdgeLine", (0.02, 0.01, 0.04), 0.3,
+                             emis_rgb=PURPLE, emis_k=2.2)
+    m_zone = {z: make_simple_mat(f"M_F1_Ore2_{z}", (0.02, 0.02, 0.03), 0.3,
+                                 emis_rgb=ZONE_HUE[z], emis_k=2.8) for z in ZONE_HUE}
     CUBE = eal.load_asset("/Engine/BasicShapes/Cube")
 
     def spawn_prim(label, mesh, loc, scale, mat=None, hidden=False, tags=None, rot=None):
@@ -202,6 +278,80 @@ try:
         if tags:
             a.set_editor_property("tags", [unreal.Name(t) for t in tags])
         return a
+
+    # ---- ①走行面: プロシージャル角丸正方形ループ + 弦2本（不具合20 根治） ---------------
+    lap_pts_static = []
+    if TRACK_CAND == "PROC":
+        n_seg = 0
+        # 直線 4 本（N/E/S/W。中心 z: 上面 = 0）
+        L_st = 2 * (LOOP_A - LOOP_RC)
+        for label, cx, cy, yaw in (("N", 0, LOOP_A, 0), ("S", 0, -LOOP_A, 0),
+                                   ("E", LOOP_A, 0, 90), ("W", -LOOP_A, 0, 90)):
+            spawn_prim(f"F2_TRK_ST_{label}", CUBE, (cx * M2CM, cy * M2CM, -0.30 * M2CM),
+                       (L_st * 1.02, LOOP_W, 0.6) if yaw == 0 else (LOOP_W, L_st * 1.02, 0.6),
+                       mat=m_track, tags=["XG_DECK"])
+            n_seg += 1
+        # 角アーク 4 つ（各 90° を 6 分割）
+        cc = LOOP_A - LOOP_RC
+        for qi, (sx, sy, th0) in enumerate(((1, 1, 0.0), (-1, 1, 90.0),
+                                            (-1, -1, 180.0), (1, -1, 270.0))):
+            for k in range(6):
+                a0 = math.radians(th0 + k * 15.0 + 7.5)
+                px = sx * cc + LOOP_RC * math.cos(a0)
+                py = sy * cc + LOOP_RC * math.sin(a0)
+                seg_len = 2 * LOOP_RC * math.sin(math.radians(7.5)) * 1.35 + 4.0
+                yaw = math.degrees(a0) + 90.0
+                spawn_prim(f"F2_TRK_C{qi}_{k}", CUBE, (px * M2CM, py * M2CM, -0.30 * M2CM),
+                           (seg_len, LOOP_W, 0.6), mat=m_track, tags=["XG_DECK"],
+                           rot=(0, yaw, 0))
+                n_seg += 1
+        # 弦 2 本（N-S / E-W・幅 25）
+        spawn_prim("F2_TRK_CHORD_NS", CUBE, (0, 0, -0.31 * M2CM),
+                   (CHORD_W, 2 * LOOP_A * 0.98, 0.6), mat=m_track, tags=["XG_DECK"])
+        spawn_prim("F2_TRK_CHORD_EW", CUBE, (0, 0, -0.32 * M2CM),
+                   (2 * LOOP_A * 0.98, CHORD_W, 0.6), mat=m_track, tags=["XG_DECK"])
+        n_seg += 2
+        # エッジライン（発光ガイド = 読める曲率 §2。内外 2 本ずつは過剰 → 外縁のみ）
+        for label, cx, cy, yaw in (("N", 0, LOOP_A + LOOP_W / 2 - 0.6, 0),
+                                   ("S", 0, -(LOOP_A + LOOP_W / 2 - 0.6), 0),
+                                   ("E", LOOP_A + LOOP_W / 2 - 0.6, 0, 90),
+                                   ("W", -(LOOP_A + LOOP_W / 2 - 0.6), 0, 90)):
+            spawn_prim(f"F2_TRK_EDGE_{label}", CUBE, (cx * M2CM, cy * M2CM, 0.06 * M2CM),
+                       (L_st, 0.5, 0.12) if yaw == 0 else (0.5, L_st, 0.12), mat=m_edge)
+        report["track_segments"] = n_seg
+        unreal.log(f"✅ 走行面 = プロシージャル（角丸正方形 a={LOOP_A:.0f} Rc={LOOP_RC:.0f} "
+                   f"幅{LOOP_W:.0f} + 弦{CHORD_W:.0f}×2 = 周回 ~865m・完全幾何 = 不具合20 根治）")
+        # ラップ線 = 経路の解析パラメータ化（スキャン不要・欠測ゼロ）
+        per = 4 * L_st + 2 * math.pi * LOOP_RC
+        step = per / LAP_N_PROC
+        # 経路: 北直線西端から時計回りに距離 s → 座標
+        segs = []   # (長さ, 種別, データ)
+        segs.append((L_st, "st", (-(LOOP_A - LOOP_RC), LOOP_A, 1, 0)))       # N: 西→東
+        segs.append((math.pi / 2 * LOOP_RC, "arc", (cc, cc, 90.0, -1)))       # NE 角: 90°→0°
+        segs.append((L_st, "st", (LOOP_A, LOOP_A - LOOP_RC, 0, -1)))          # E: 北→南
+        segs.append((math.pi / 2 * LOOP_RC, "arc", (cc, -cc, 0.0, -1)))       # SE 角
+        segs.append((L_st, "st", (LOOP_A - LOOP_RC, -LOOP_A, -1, 0)))         # S: 東→西
+        segs.append((math.pi / 2 * LOOP_RC, "arc", (-cc, -cc, 270.0, -1)))    # SW 角
+        segs.append((L_st, "st", (-LOOP_A, -(LOOP_A - LOOP_RC), 0, 1)))       # W: 南→北
+        segs.append((math.pi / 2 * LOOP_RC, "arc", (-cc, cc, 180.0, -1)))     # NW 角
+        s_acc = 0.0
+        for i in range(LAP_N_PROC):
+            s = i * step
+            t = s
+            for ln, kind, d in segs:
+                if t <= ln:
+                    if kind == "st":
+                        x0, y0, dx, dy = d
+                        lap_pts_static.append((x0 + dx * t, y0 + dy * t))
+                    else:
+                        ax, ay, a0deg, sgn = d
+                        adeg = a0deg + sgn * math.degrees(t / LOOP_RC)
+                        lap_pts_static.append((ax + LOOP_RC * math.cos(math.radians(adeg)),
+                                               ay + LOOP_RC * math.sin(math.radians(adeg))))
+                    break
+                t -= ln
+        report["track"] = "PROC"
+    road_z = 0.0
 
     # ---- 空・光 / GameMode / 壁 / ネット ---------------------------------------------
     def try_props(obj, pairs, label):
@@ -257,17 +407,18 @@ try:
     ppv.settings = s
 
     gm_cls = unreal.load_class(None, GM_CLASS)
-    assert gm_cls, f"{GM_CLASS} がロードできない — cpp_src F-2 v2 をビルドしてから実行"
+    assert gm_cls, f"{GM_CLASS} がロードできない — cpp_src v9.2-f2b をビルドしてから実行"
     ws = unreal.GameplayStatics.get_actor_of_class(world, unreal.WorldSettings)
     ws.set_editor_property("default_game_mode", gm_cls)
     starts = [a for a in eas.get_all_level_actors() if isinstance(a, unreal.PlayerStart)]
     if starts:
-        starts[0].set_actor_location(unreal.Vector(0, -200 * M2CM, 300), False, False)
+        starts[0].set_actor_location(unreal.Vector(0, -90 * M2CM, 300), False, False)
         for extra in starts[1:]:
             eas.destroy_actor(extra)
     else:
-        eas.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(0, -200 * M2CM, 300),
+        eas.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(0, -90 * M2CM, 300),
                                    unreal.Rotator(0, 90, 0))
+    PLANE_M = 760.0
     half = PLANE_M / 2.0 * M2CM
     for label, loc, scale in [
         ("F2_Wall_N", (0,  half, 2000), (PLANE_M + 2, 1.0, 40.0)),
@@ -276,11 +427,10 @@ try:
         ("F2_Wall_W", (-half, 0, 2000), (1.0, PLANE_M + 2, 40.0)),
     ]:
         spawn_prim(label, CUBE, loc, scale, hidden=True, tags=["XG_WALL"])
-    net_z = NET_Z_M if track_mesh else 0.0
-    spawn_prim("F2_TRACK_NET", CUBE, (0, 0, (net_z - 0.3) * M2CM), (PLANE_M, PLANE_M, 0.6),
+    spawn_prim("F2_TRACK_NET", CUBE, (0, 0, (NET_Z_M - 0.3) * M2CM), (PLANE_M, PLANE_M, 0.6),
                mat=m_net, tags=["XG_DECK"])
 
-    # ---- トレースユーティリティ ------------------------------------------------------
+    # ---- トレース/リロード ------------------------------------------------------------
     def _hit_z(hit):
         try:
             return float(hit.get_editor_property("impact_point").z)
@@ -315,129 +465,86 @@ try:
         les.load_level(LEVEL)
         world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 
-    def scan_spread(n_th=8, r_lo=100.0, r_hi=250.0, dr=15.0):
-        """外周帯の最上面 z サンプル。返り値 = (サンプル list, IQR)"""
-        zs = []
-        for k in range(n_th):
-            th = 2 * math.pi * k / n_th
-            r = r_lo
-            while r <= r_hi:
-                z = trace_z(r * math.cos(th), r * math.sin(th))
-                if z is not None and z > net_z + 2.0:      # ネットは除外
-                    zs.append(z)
-                r += dr
-        if len(zs) < 8:
-            return zs, 1e9
-        s2 = sorted(zs)
-        return zs, s2[3 * len(s2) // 4] - s2[len(s2) // 4]
-
-    # ---- ①走行面（回転符号 ± を実測で選ぶ） ------------------------------------------
-    track_actor = None
-    road_z = 0.0
-    if track_mesh:
-        sc = flat.score(track_glb_path, S=TRACK_S, stride_tri=2, quiet=True)
-        n = sc["n_dom"]
-        n_ue = unreal.Vector(n[0], n[2], n[1]).normal()
-        axis = unreal.Vector.cross(n_ue, unreal.Vector(0, 0, 1))
-        ang = math.degrees(math.acos(max(-1.0, min(1.0, n_ue.z))))
-        cands = []
-        if axis.length() < 1e-6 or ang < 0.5:
-            cands = [unreal.Rotator(0, 0, 0)]
-        else:
-            an = axis.normal()
-            for sgn in (1.0, -1.0):
-                s2 = math.sin(math.radians(sgn * ang) / 2)
-                q = unreal.Quat(an.x * s2, an.y * s2, an.z * s2,
-                                math.cos(math.radians(sgn * ang) / 2))
-                cands.append(q.rotator())
-        track_actor = eas.spawn_actor_from_class(unreal.StaticMeshActor,
-                                                 unreal.Vector(0, 0, 0), cands[0])
-        track_actor.set_actor_label("F2_TRACK_CAND_" + TRACK_CAND)
-        track_actor.static_mesh_component.set_static_mesh(track_mesh)
-        track_actor.set_actor_scale3d(unreal.Vector(TRACK_S, TRACK_S, TRACK_S))
-        track_actor.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
-        track_actor.set_editor_property("tags", [unreal.Name("XG_DECK")])
-        best_rot, best_iqr = cands[0], None
-        for ri, rot in enumerate(cands):
-            track_actor.set_actor_rotation(rot, False)
-            reload_level()
-            track_actor = next(a for a in eas.get_all_level_actors()
-                               if a.get_actor_label() == "F2_TRACK_CAND_" + TRACK_CAND)
-            _zs, iqr = scan_spread()
-            unreal.log_warning(f"[10] 回転候補{ri}（符号 {'+' if ri == 0 else '-'}）: "
-                               f"外周 z IQR = {iqr:.1f}m（小さいほど水平）")
-            if best_iqr is None or iqr < best_iqr:
-                best_rot, best_iqr = rot, iqr
-        track_actor.set_actor_rotation(best_rot, False)
-        reload_level()
-        track_actor = next(a for a in eas.get_all_level_actors()
-                           if a.get_actor_label() == "F2_TRACK_CAND_" + TRACK_CAND)
-        zs, _ = scan_spread(n_th=12)
-        zs.sort()
-        road_z = zs[len(zs) // 2] if zs else 0.0
-        unreal.log(f"✅ 走行面 = 候補{TRACK_CAND} S={TRACK_S:.0f} 水平化 {sc['tilt_deg']:.1f}° "
-                   f"(IQR {best_iqr:.1f}m) 道面 z 中央 = {road_z:.1f}m"
-                   f"（機械: >2° {sc['a2']:.0f}%% z-RMS {sc['zrms']:.2f}m → 第二段実走で判定）")
-        report["track"] = TRACK_CAND
-    else:
-        road_z = 0.0
-        unreal.log("✅ 走行面 = 保険プロシージャル平面（TRACK_CAND=PLANE）")
-        reload_level()
-
-    # ---- ②塔 T-B 適応配置（road_z 近傍の平場を内部から探す） --------------------------
-    twr_pos = None
-    for cx, cy in ((60, 0), (0, 110), (0, -110), (110, 0), (-110, 0),
-                   (75, 75), (-75, 75), (75, -75), (-75, -75)):
-        z0 = trace_z(cx, cy)
-        if z0 is None or z0 < net_z + 2.0 or z0 > road_z + 8.0:
-            continue
-        ok = True
-        for ox, oy in ((30, 0), (-30, 0), (0, 30), (0, -30)):
-            z1 = trace_z(cx + ox, cy + oy)
-            if z1 is None or abs(z1 - z0) > 8.0:
-                ok = False
-                break
-        if ok:
-            twr_pos = (float(cx), float(cy), z0)
-            break
-    if twr_pos is None:
-        twr_pos = (0.0, 420.0, net_z)      # 全滅時: 走路外のネット上（隔離・ログで報告）
-        unreal.log_warning("[10] 🔴 塔の内部平場が見つからず → 走路外 (0,420) へ隔離配置")
+    # ---- ②塔 T-B（東プラザ）+ 螺旋の不可視スムーズリボン（不具合21） -------------------
+    dish_z = NET_Z_M
     wps_local, meta = twr.waypoints_for_build(TWR_GLB, TWR_S)
     n_tongue = 4 if len(wps_local) > 8 else 1
-    dish_z = twr_pos[2]
     tw = eas.spawn_actor_from_class(
         unreal.StaticMeshActor,
-        unreal.Vector(twr_pos[0] * M2CM, twr_pos[1] * M2CM,
+        unreal.Vector(TWR_POS_M[0] * M2CM, TWR_POS_M[1] * M2CM,
                       (dish_z - meta["lo_h"] * TWR_S) * M2CM),
         unreal.Rotator(0, 0, 0))
     tw.set_actor_label("F2_TWR_SPIRAL_01")
     tw.static_mesh_component.set_static_mesh(twr_mesh)
     tw.set_actor_scale3d(unreal.Vector(TWR_S, TWR_S, TWR_S))
     tw.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
-    unreal.log(f"✅ TWR_SPIRAL_01 = T-B ({twr_pos[0]:.0f}, {twr_pos[1]:.0f}) 接地 z={dish_z:.1f}m "
-               f"（案a: 価値帯 = z≈{TWR_LANE_TOP_Z:.0f}m）")
+    unreal.log(f"✅ TWR_SPIRAL_01 = T-B ({TWR_POS_M[0]:.0f}, {TWR_POS_M[1]:.0f}) プラザ z={dish_z:.1f}m")
     reload_level()
 
-    # ---- 写像投票 → スロープ2基 + 塔マーカー（z ≤ 58） --------------------------------
-    TWX, TWY = twr_pos[0], twr_pos[1]
+    # 写像投票（実トレース）
     MAPPINGS = {"+x+y": (1, 1), "+x-y": (1, -1), "-x+y": (-1, 1), "-x-y": (-1, -1)}
     sample = [w for w in wps_local if 12.0 < w[0] <= TWR_LANE_TOP_Z][::4][:20]
     votes = {}
     for name, (sx, sy) in MAPPINGS.items():
-        nvote = 0
+        nv = 0
         for z, xp, yp in sample:
-            hz = bracket_trace_z(TWX + sx * xp, TWY + sy * yp, dish_z + z)
+            hz = bracket_trace_z(TWR_POS_M[0] + sx * xp, TWR_POS_M[1] + sy * yp, dish_z + z)
             if hz is not None and abs(hz - (dish_z + z)) < 4.0:
-                nvote += 1
-        votes[name] = nvote
+                nv += 1
+        votes[name] = nv
     best = max(votes, key=votes.get)
     unreal.log_warning(f"[10] 写像投票 {votes} → 採用 {best}")
     SX, SY = MAPPINGS[best]
 
     def to_world(xp, yp):
-        return TWX + SX * xp, TWY + SY * yp
+        return TWR_POS_M[0] + SX * xp, TWR_POS_M[1] + SY * yp
 
+    # 螺旋リボン: 本螺旋チェイン全点 → z を移動平均（窓5）で平滑化 → 不可視スラブ列
+    # 実測（docs/25 §8e）: 原本レーンは >35° が 2 区間・単区間段差 0.86m = 人間入力では停止する
+    chains = twr.strand_chains(twr.analyze(TWR_GLB), TWR_S)
+    main_ch = max(chains, key=lambda c: c[-1][0] - c[0][0])
+    main_ch = [c for c in main_ch if c[0] <= TWR_LANE_TOP_Z + 2.0]
+    zs = [c[0] for c in main_ch]
+    zs_s = []
+    for i in range(len(zs)):
+        w0 = max(0, i - 2)
+        w1 = min(len(zs), i + 3)
+        zs_s.append(sum(zs[w0:w1]) / (w1 - w0))
+    n_rib = 0
+    rib_max_pitch = 0.0
+    RIB_W = 8.0     # 幅 8m（蛇行ノイズの振れ幅を吸収。5.5 では横落ちが実測で発生）
+    for i in range(len(main_ch) - 1):
+        za, xa, ya = zs_s[i], *to_world(main_ch[i][1], main_ch[i][2])
+        zb, xb, yb = zs_s[i + 1], *to_world(main_ch[i + 1][1], main_ch[i + 1][2])
+        run = math.hypot(xb - xa, yb - ya)
+        if run < 0.3:
+            continue
+        pitchd = math.degrees(math.atan2(zb - za, run))
+        yawd = math.degrees(math.atan2(yb - ya, xb - xa))
+        rib_max_pitch = max(rib_max_pitch, abs(pitchd))
+        seg_l = math.hypot(run, zb - za)
+        spawn_prim(f"F2_RIB_{n_rib:03d}", CUBE,
+                   ((xa + xb) * 0.5 * M2CM, (ya + yb) * 0.5 * M2CM,
+                    (dish_z + (za + zb) * 0.5 + 0.35 - 0.125) * M2CM),
+                   (seg_l * 1.3, RIB_W, 0.25), mat=None, hidden=True,
+                   rot=(pitchd, yawd, 0))
+        # 不可視エッジレール（横落ち防止の手すり = 実プレイヤーの登坂も安定させる）。
+        # ⚠ 最初の 4 分節はレールなし = 橋からの側面進入口（レールが入口を塞いだ実測への対策）
+        if i >= 4:
+            pdx, pdy = -(yb - ya) / run, (xb - xa) / run
+            for sgn in (1.0, -1.0):
+                spawn_prim(f"F2_RIBRAIL_{n_rib:03d}_{'L' if sgn > 0 else 'R'}", CUBE,
+                           ((((xa + xb) * 0.5) + sgn * pdx * RIB_W * 0.5) * M2CM,
+                            (((ya + yb) * 0.5) + sgn * pdy * RIB_W * 0.5) * M2CM,
+                            (dish_z + (za + zb) * 0.5 + 0.35 + 0.35) * M2CM),
+                           (seg_l * 1.3, 0.3, 0.7), mat=None, hidden=True,
+                           rot=(pitchd, yawd, 0))
+        n_rib += 1
+    report["ribbon"] = n_rib
+    unreal.log_warning(f"[10] 螺旋スムーズリボン {n_rib} 分節 幅{RIB_W:.0f}m + エッジレール"
+                       f"（移動平均窓5・最大勾配 {rib_max_pitch:.1f}° ≤35 / 不可視二層）")
+
+    # 進入スロープ 2 基 + 塔マーカー（従来どおり・リボン上を通る）
     s_start_l = wps_local[n_tongue]
     tongue = min(wps_local[:n_tongue],
                  key=lambda w: math.hypot(w[1] - s_start_l[1], w[2] - s_start_l[2]))
@@ -447,24 +554,39 @@ try:
     odx, ody = twx - ccx, twy - ccy
     olen = math.hypot(odx, ody) or 1.0
     odx, ody = odx / olen, ody / olen
-    ramp_len = 9.0
-    pitch = math.degrees(math.atan2(tz, ramp_len))
+    pitch = math.degrees(math.atan2(tz, 9.0))
     spawn_prim("F2_RAMP_ENTRY", CUBE,
-               ((twx + odx * ramp_len * 0.5) * M2CM, (twy + ody * ramp_len * 0.5) * M2CM,
+               ((twx + odx * 4.5) * M2CM, (twy + ody * 4.5) * M2CM,
                 (dish_z + tz * 0.5 - 0.15) * M2CM),
-               (ramp_len * 1.15, 6.0, 0.3), mat=m_ramp,
+               (9.0 * 1.15, 10.0, 0.3), mat=m_ramp,
                rot=(-pitch, math.degrees(math.atan2(ody, odx)), 0))
     tex, tey = twx, twy
     ssx, ssy = to_world(s_start_l[1], s_start_l[2])
     b_run = math.hypot(ssx - tex, ssy - tey)
     b_rise = s_start_l[0] - tz
     b_pitch = math.degrees(math.atan2(b_rise, b_run))
+    b_yaw = math.degrees(math.atan2(ssy - tey, ssx - tex))
+    b_len = math.hypot(b_run, b_rise)
+    # 橋は 10m 幅 + 不可視サイドレール（実測: 蛇行で橋の途中から滑落 → 橋下で立ち往生した）
     spawn_prim("F2_RAMP_TERRACE", CUBE,
                ((tex + ssx) * 0.5 * M2CM, (tey + ssy) * 0.5 * M2CM,
                 (dish_z + (tz + s_start_l[0]) * 0.5 - 0.15) * M2CM),
-               (math.hypot(b_run, b_rise) * 1.08, 6.0, 0.3), mat=m_ramp,
-               rot=(b_pitch, math.degrees(math.atan2(ssy - tey, ssx - tex)), 0))
-    approach = [(0.0, twx + odx * 25.0, twy + ody * 25.0, True),
+               (b_len * 1.08, 10.0, 0.3), mat=m_ramp, rot=(b_pitch, b_yaw, 0))
+    # レールは橋の 25%〜100% 区間のみ（全長だとランプ→橋の合流点に横棒として垂れて塞ぐ実測）
+    bpx, bpy = -(ssy - tey) / (b_run or 1.0), (ssx - tex) / (b_run or 1.0)
+    rc_t = 0.625
+    for sgn in (1.0, -1.0):
+        spawn_prim(f"F2_RAMP_RAIL_{'L' if sgn > 0 else 'R'}", CUBE,
+                   ((tex + (ssx - tex) * rc_t + sgn * bpx * 5.0) * M2CM,
+                    (tey + (ssy - tey) * rc_t + sgn * bpy * 5.0) * M2CM,
+                    (dish_z + tz + b_rise * rc_t + 0.45) * M2CM),
+                   (b_len * 0.75, 0.3, 0.9), mat=None, hidden=True,
+                   rot=(b_pitch, b_yaw, 0))
+    # 進入路: スポーン（弦上）→ 塔基部を南から迂回 → 舌部（直進ボットが基部 footprint を
+    # 貫通してスタックした実測への対策 = 迂回 WP 2 点を前置）
+    approach = [(0.0, 150.0, -55.0, True),
+                (0.0, TWR_POS_M[0] + 30.0, -70.0, True),
+                (0.0, twx + odx * 25.0, twy + ody * 25.0, True),
                 (tz * 0.4, twx + odx * 8.0, twy + ody * 8.0, False)]
     tongue_wps = [(tz, tex, tey, False)]
     bridge_wps = [(tz + b_rise * k / 7.0, tex + (ssx - tex) * k / 7.0,
@@ -472,14 +594,13 @@ try:
     spiral_wps = [(z, *to_world(xp, yp), True) for z, xp, yp in wps_local[n_tongue:-1]
                   if z <= TWR_LANE_TOP_Z]
     all_wps = approach + tongue_wps + bridge_wps + spiral_wps
-    baked = refined = 0
+    baked = 0
     for i, (z, wx, wy, do_refine) in enumerate(all_wps):
         zz = dish_z + z
         if do_refine:
             hz = bracket_trace_z(wx, wy, zz)
             if hz is not None:
                 zz = hz
-                refined += 1
         tp = eas.spawn_actor_from_class(unreal.TargetPoint,
                                         unreal.Vector(wx * M2CM, wy * M2CM, (zz + 1.0) * M2CM),
                                         unreal.Rotator(0, 0, 0))
@@ -488,91 +609,242 @@ try:
         baked += 1
     report["twrwp"] = baked
 
-    # ---- ラップマーカー: 各 θ で「滑らかな帯」を探索（v3.1 / C 実走で確立） ------------
-    # リム−25m の幾何オフセットは実レーンを外れうる（C = レーン外は粗い充填地形で膠着した実測）。
-    # → r プロファイルを 3m 刻みで走査し、局所 z 変動 < 1.2m が 15m 以上連続する帯（= 走行レーン）
-    #   のうち最も外側のものの中心を採る。見つからない θ はリム−25m にフォールバック（ログ）。
-    lap_pts = []
-    for k in range(LAP_N):
-        th = 2 * math.pi * k / LAP_N
-        prof = []
-        r = 60.0
-        while r <= 256.0:
-            z = trace_z(r * math.cos(th), r * math.sin(th))
-            prof.append((r, z))
-            r += 3.0
-        # 有効サンプル（道面高さ帯）だけで粗さ = 隣接差
-        bands = []
-        cur = []
-        for i in range(1, len(prof) - 1):
-            r0, z0 = prof[i]
-            ok = (z0 is not None and abs(z0 - road_z) <= 14.0
-                  and prof[i - 1][1] is not None and prof[i + 1][1] is not None
-                  and abs(z0 - prof[i - 1][1]) < 1.2 and abs(prof[i + 1][1] - z0) < 1.2)
-            if ok:
-                cur.append((r0, z0))
-            else:
-                if len(cur) >= 5:
-                    bands.append(cur)
-                cur = []
-        if len(cur) >= 5:
-            bands.append(cur)
-        if bands:
-            band = bands[-1]                    # 最も外側の滑らか帯 = 周回レーン
-            lr, lz = band[len(band) // 2]
-            lap_pts.append((lr, lr * math.cos(th), lr * math.sin(th), lz))
-        else:
-            rim_r = None
-            r = 256.0
-            while r >= 60.0:
-                z = trace_z(r * math.cos(th), r * math.sin(th))
-                if z is not None and abs(z - road_z) <= 14.0:
-                    rim_r = r
-                    break
-                r -= 4.0
-            if rim_r is None:
-                unreal.log_warning(f"[10] 🔴 ラップ測定: θ={math.degrees(th):.0f}° で道面なし")
-                continue
-            lr = max(40.0, rim_r - LAP_RIM_IN_M)
-            z = trace_z(lr * math.cos(th), lr * math.sin(th))
-            unreal.log_warning(f"[10] ラップ θ={math.degrees(th):.0f}°: 滑らか帯なし → リム−25m")
-            lap_pts.append((lr, lr * math.cos(th), lr * math.sin(th),
-                            z if z is not None else road_z))
-    for i, (lr, x, y, z) in enumerate(lap_pts):
+    # ---- ラップマーカー（PROC = 解析座標そのまま / glb = 従来スキャンは温存不要のため省略）---
+    for i, (x, y) in enumerate(lap_pts_static):
         tp = eas.spawn_actor_from_class(unreal.TargetPoint,
-                                        unreal.Vector(x * M2CM, y * M2CM, (z + 1.0) * M2CM),
+                                        unreal.Vector(x * M2CM, y * M2CM, 1.0 * M2CM),
                                         unreal.Rotator(0, 0, 0))
         tp.set_actor_label(f"F2_LAPWP_{i:03d}")
         tp.set_editor_property("tags", [unreal.Name("XG_LAPWP"), unreal.Name(f"I_{i}")])
-    report["lapwp"] = len(lap_pts)
-    if lap_pts:
-        rs = sorted(p[0] for p in lap_pts)
-        unreal.log_warning(f"[10] ラップマーカー {len(lap_pts)}/{LAP_N} 点 "
-                           f"r={rs[0]:.0f}〜{rs[-1]:.0f}m（中央 {rs[len(rs) // 2]:.0f}） "
-                           f"road_z={road_z:.1f}m"
-                           + ("" if len(lap_pts) >= LAP_N - 1 else " — 🔴 欠測多数・CC へ"))
+    report["lapwp"] = len(lap_pts_static)
 
-    # ---- 塔アクセントライト ----------------------------------------------------------
-    for i, hz_m in enumerate((20.0, 45.0, 62.0)):
-        li = eas.spawn_actor_from_class(
-            unreal.PointLight,
-            unreal.Vector(ccx * M2CM, ccy * M2CM, (dish_z + hz_m) * M2CM), unreal.Rotator(0, 0, 0))
-        li.set_actor_label(f"F2_TWR_LIGHT_{i}")
+    # ---- ③第2段: SCN 外縁配列 --------------------------------------------------------
+    n_scn = 0
+    if scn_mesh:
+        for i in range(SCN_N):
+            ang = 2 * math.pi * i / SCN_N + math.pi / SCN_N
+            # 塔方位（東 0°）±30° は欠番 = 塔プラザへの回廊（SCN 柵が塔を塞いだ実測への対策。
+            # 開口はゲート的に読める = 景観の門戸）
+            adeg = (math.degrees(ang) + 180.0) % 360.0 - 180.0
+            if abs(adeg) < 30.0:
+                continue
+            x, y = SCN_R * math.cos(ang), SCN_R * math.sin(ang)
+            yaw = math.degrees(ang) + 180.0 + (4.0 if i % 2 == 0 else -4.0)  # 前面を走路へ・決定論の揺らぎ
+            a = eas.spawn_actor_from_class(unreal.StaticMeshActor,
+                                           unreal.Vector(x * M2CM, y * M2CM, NET_Z_M * M2CM),
+                                           unreal.Rotator(roll=0, pitch=0, yaw=yaw))
+            a.set_actor_label(f"F2_SCN_{i:02d}")
+            a.static_mesh_component.set_static_mesh(scn_mesh)
+            a.set_actor_scale3d(unreal.Vector(SCN_S, SCN_S, SCN_S))
+            a.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
+            n_scn += 1
+    report["scn"] = n_scn
+
+    # ---- ③第2段: GATE ×3（MI 紫マゼンタ補正 = メッシュ無加工） ------------------------
+    n_gate = 0
+    gate_mi = None
+    if gate_mesh:
+        glo, ghi = glb_bounds(GATE_GLB)
+        gate_bottom = glo[1]          # glTF y-min → UE z-min
+        # 元マテリアル → MIC 子を作って baseColorFactor を紫マゼンタへ（§4c / §7z-4）
+        try:
+            src_mat = None
+            for p in (eal.list_assets(F2_DIR, recursive=True) or []):
+                ad = eal.find_asset_data(p)
+                if ad.asset_class_path.asset_name in ("Material", "MaterialInstanceConstant") \
+                        and "LND_GATE" in p.upper():
+                    src_mat = eal.load_asset(p)
+                    break
+            if src_mat:
+                mi_path = f"{MAT_DIR}/MI_F2_Gate_Magenta"
+                if eal.does_asset_exist(mi_path):
+                    gate_mi = eal.load_asset(mi_path)
+                else:
+                    gate_mi = at.create_asset("MI_F2_Gate_Magenta", MAT_DIR,
+                                              unreal.MaterialInstanceConstant,
+                                              unreal.MaterialInstanceConstantFactoryNew())
+                    gate_mi.set_editor_property("parent", src_mat)
+                    ok_p = False
+                    for pname in ("baseColorFactor", "Base Color Factor", "BaseColor",
+                                  "base_color_factor", "Color"):
+                        try:
+                            mel.set_material_instance_vector_parameter_value(
+                                gate_mi, pname, unreal.LinearColor(*MAGENTA, 1.0))
+                            ok_p = True
+                            unreal.log(f"✅ GATE MI 紫補正 param='{pname}'")
+                            break
+                        except Exception:  # noqa: BLE001
+                            continue
+                    if not ok_p:
+                        unreal.log_warning("[10] GATE MI: baseColor パラメータ名が一致せず — "
+                                           "紫ライトのみで表現（実見で判定）")
+                    eal.save_loaded_asset(gate_mi)
+        except Exception as e:  # noqa: BLE001
+            unreal.log_warning(f"[10] GATE MI 作成失敗: {e!r} — 紫ライトのみ")
+        for label, gx, gy, gyaw, gS in GATES:
+            a = eas.spawn_actor_from_class(
+                unreal.StaticMeshActor,
+                unreal.Vector(gx * M2CM, gy * M2CM, (road_z - gate_bottom * gS) * M2CM),
+                unreal.Rotator(roll=0, pitch=0, yaw=gyaw))
+            a.set_actor_label(label)
+            a.static_mesh_component.set_static_mesh(gate_mesh)
+            a.set_actor_scale3d(unreal.Vector(gS, gS, gS))
+            a.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
+            if gate_mi:
+                a.static_mesh_component.set_material(0, gate_mi)
+            li = eas.spawn_actor_from_class(unreal.PointLight,
+                                            unreal.Vector(gx * M2CM, gy * M2CM,
+                                                          (road_z + 0.35 * gS) * M2CM),
+                                            unreal.Rotator(0, 0, 0))
+            li.set_actor_label(label + "_light")
+            lc = li.get_editor_property("point_light_component")
+            try_props(lc, [("intensity", 12000.0),
+                           ("light_color", unreal.Color(int(MAGENTA[0] * 255), int(MAGENTA[1] * 255),
+                                                        int(MAGENTA[2] * 255), 255)),
+                           ("attenuation_radius", 4500.0), ("cast_shadows", False)], label)
+            n_gate += 1
+    report["gates"] = n_gate
+
+    # ---- ③第2段: 管轄 nest + Guardian ×3 --------------------------------------------
+    def find_mesh(key):
+        for p in (eal.list_assets(AI_ROOT, recursive=True) or []):
+            if eal.find_asset_data(p).asset_class_path.asset_name == "StaticMesh" \
+                    and key.upper() in p.upper():
+                return eal.load_asset(p)
+        return None
+
+    def set_prop(actor, names, value, label):
+        for nm in names:
+            try:
+                actor.set_editor_property(nm, value)
+                return True
+            except Exception:  # noqa: BLE001
+                continue
+        unreal.log_warning(f"{label}: {names[0]} 設定不可（🔴 CC へ報告）")
+        return False
+
+    warden_cls = unreal.load_class(None, WARDEN_CLASS)
+    n_guard = 0
+    for z, nx, ny, key in JR:
+        mesh = find_mesh(key)
+        if not mesh:
+            unreal.log_warning(f"🔴 {key} 未インポート（02 実行済みプロジェクトが前提）— Guardian {z} スキップ")
+            continue
+        gz = trace_z(nx + GUARD_PATROL_R, ny)
+        gz = gz if gz is not None else road_z
+        w = eas.spawn_actor_from_class(
+            warden_cls, unreal.Vector((nx + GUARD_PATROL_R) * M2CM, ny * M2CM, (gz + 6.15) * M2CM),
+            unreal.Rotator(0, 0, 0))
+        w.set_actor_label(f"F2_GUARDIAN_{z}_{key}")
+        w.get_editor_property("mesh").set_static_mesh(mesh)
+        set_prop(w, ["patrol_center"], unreal.Vector(nx * M2CM, ny * M2CM, 0), key)
+        set_prop(w, ["territorial", "b_territorial"], True, key)
+        set_prop(w, ["jurisdiction_radius_m"], JR_RADIUS, key)
+        set_prop(w, ["patrol_radius_m"], GUARD_PATROL_R, key)
+        set_prop(w, ["aggro_range_m"], GUARD_AGGRO_R, key)
+        hue = ZONE_HUE[z]
+        li = eas.spawn_actor_from_class(unreal.PointLight,
+                                        unreal.Vector(nx * M2CM, ny * M2CM, (road_z + 8) * M2CM),
+                                        unreal.Rotator(0, 0, 0))
+        li.set_actor_label(f"F2_ZONE_{z}_light")
         lc = li.get_editor_property("point_light_component")
-        try_props(lc, [("intensity", 9000.0),
-                       ("light_color", unreal.Color(int(PURPLE[0] * 255), int(PURPLE[1] * 255),
-                                                    int(PURPLE[2] * 255), 255)),
-                       ("attenuation_radius", 3000.0), ("cast_shadows", False)], f"TWRL{i}")
+        try_props(lc, [("intensity", 12000.0),
+                       ("light_color", unreal.Color(int(hue[0] * 255), int(hue[1] * 255),
+                                                    int(hue[2] * 255), 255)),
+                       ("attenuation_radius", 3500.0), ("cast_shadows", False)], z)
+        n_guard += 1
+    report["guardians"] = n_guard
+
+    # ---- ③第2段: PE + cry1 + クリスタル ----------------------------------------------
+    mob_cls = unreal.load_class(None, MOB_CLASS)
+    n_pe = 0
+    for label, key, px, py in PE_PLACEMENT:
+        mesh = find_mesh(key)
+        if not mesh:
+            continue
+        hp, drop, rpmn = PE_TIER[key]
+        gz = trace_z(px, py)
+        gz = gz if gz is not None else NET_Z_M
+        e = eas.spawn_actor_from_class(mob_cls, unreal.Vector(px * M2CM, py * M2CM, (gz + 1.0) * M2CM),
+                                       unreal.Rotator(0, (px * 7 + py * 13) % 360, 0))
+        e.set_actor_label(label)
+        e.set_editor_property("model_key", key)
+        e.get_editor_property("mesh").set_static_mesh(mesh)
+        set_prop(e, ["destructible", "b_destructible"], True, key)
+        set_prop(e, ["health_max"], hp, key)
+        set_prop(e, ["drop_crystals"], drop, key)
+        set_prop(e, ["fake_rp_mn", "fake_rpmn"], rpmn, key)
+        n_pe += 1
+    report["point_enemies"] = n_pe
+
+    n_cry = 0
+    if cry_mesh:
+        for sid, cx2, cy2, h_m, zone in CRY_LANDMARKS:
+            k = h_m / CRY_RAW_H
+            gz = trace_z(cx2, cy2)
+            gz = gz if gz is not None else NET_Z_M
+            az = gz - 0.15 - CRY_LO_Z * k
+            a = eas.spawn_actor_from_class(unreal.StaticMeshActor,
+                                           unreal.Vector(cx2 * M2CM, cy2 * M2CM, az * M2CM),
+                                           unreal.Rotator(0, (cx2 * 11 + cy2 * 3) % 360, 0))
+            a.set_actor_label(f"F2_SLOT_{sid}")
+            a.static_mesh_component.set_static_mesh(cry_mesh)
+            a.set_actor_scale3d(unreal.Vector(k, k, k))
+            a.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
+            a.set_editor_property("tags", [unreal.Name("F2_SLOT"), unreal.Name(sid)])
+            hue = ZONE_HUE.get(zone, ZONE_HUE["NEUTRAL"])
+            li = eas.spawn_actor_from_class(unreal.PointLight,
+                                            unreal.Vector(cx2 * M2CM, cy2 * M2CM, (gz + 6) * M2CM),
+                                            unreal.Rotator(0, 0, 0))
+            li.set_actor_label(f"F2_SLOT_{sid}_light")
+            lc = li.get_editor_property("point_light_component")
+            try_props(lc, [("intensity", 12000.0),
+                           ("light_color", unreal.Color(int(hue[0] * 255), int(hue[1] * 255),
+                                                        int(hue[2] * 255), 255)),
+                           ("attenuation_radius", 3500.0), ("cast_shadows", False)], sid)
+            n_cry += 1
+    report["cry_landmarks"] = n_cry
+
+    pickup_cls = unreal.load_class(None, PICKUP_CLASS)
+    n_pick = 0
+    for i, (x, y) in enumerate(lap_pts_static):
+        if i % 2:
+            continue
+        off = 8.0 if (i // 2) % 2 == 0 else -8.0
+        ln = math.hypot(x, y) or 1.0
+        px, py = x + off * x / ln, y + off * y / ln
+        c = eas.spawn_actor_from_class(pickup_cls, unreal.Vector(px * M2CM, py * M2CM, 0.9 * M2CM),
+                                       unreal.Rotator(0, 0, 0))
+        c.set_actor_label(f"F2_CRY_LOOP_{i:02d}")
+        n_pick += 1
+    for j, k in enumerate((-40.0, 0.0, 40.0)):
+        c = eas.spawn_actor_from_class(pickup_cls, unreal.Vector(k * M2CM, 0.9 * M2CM, 0.9 * M2CM),
+                                       unreal.Rotator(0, 0, 0))
+        c.set_actor_label(f"F2_CRY_CHORD_{j}")
+        n_pick += 1
+    # 塔の価値帯（案a: 開空レーン終端 z≈58）に高価値クリスタル 3
+    for j, (z, wx, wy, _rf) in enumerate(spiral_wps[-3:]):
+        c = eas.spawn_actor_from_class(pickup_cls,
+                                       unreal.Vector(wx * M2CM, wy * M2CM,
+                                                     (dish_z + z + 1.2) * M2CM),
+                                       unreal.Rotator(0, 0, 0))
+        c.set_actor_label(f"F2_CRY_TWRTOP_{j}")
+        n_pick += 1
+    report["crystals"] = n_pick
 
     # ---- カウント検証 ---------------------------------------------------------------
-    unreal.log_warning("=== 10 カウント検証 ===")
-    ok_wp = report["twrwp"] == len(all_wps)
-    ok_lap = report["lapwp"] >= LAP_N - 1
-    unreal.log(f"twrwp: {report['twrwp']}/{len(all_wps)} {'OK' if ok_wp else '🔴 NG'} / "
-               f"lapwp: {report['lapwp']}/{LAP_N} {'OK' if ok_lap else '🔴 NG'} / "
-               f"track={TRACK_CAND} road_z={road_z:.1f}m")
-    if not (ok_wp and ok_lap):
-        unreal.log_error("🔴 マーカー数不一致 — CC へ")
+    unreal.log_warning("=== 10 カウント検証（v4 / manifest 3.2 と同値） ===")
+    want = dict(track_segments=30, lapwp=LAP_N_PROC, scn=14, gates=3, guardians=3,
+                point_enemies=10, cry_landmarks=6)   # scn 16 − 塔回廊欠番 2 = 14
+    ok_all = True
+    for k2, wv in want.items():
+        got = report.get(k2, 0)
+        ok = got == wv
+        ok_all = ok_all and ok
+        unreal.log(f"{k2}: {got}/{wv} {'OK' if ok else '🔴 NG'}")
+    unreal.log(f"twrwp: {report['twrwp']} / ribbon: {report['ribbon']} / crystals: {report['crystals']}")
+    if not ok_all:
+        unreal.log_error("🔴 カウント不一致あり — 上の NG 行を CC へ")
 
 except Exception:  # noqa: BLE001
     build_error = traceback.format_exc()
@@ -580,7 +852,7 @@ except Exception:  # noqa: BLE001
 finally:
     les.save_current_level()
     if build_error:
-        unreal.log_error("=== 10_build_f2 v3 END（🔴 例外あり — トレースバックを CC へ） ===")
+        unreal.log_error("=== 10_build_f2 v4 END（🔴 例外あり — トレースバックを CC へ） ===")
     else:
-        unreal.log_warning("=== 10_build_f2 v3 END（正常終了・保存済み） ===")
-        unreal.log("次: ready --field f2 --skip-content --lookdev --lap-bot --spawn-ring <ラップ中央r>")
+        unreal.log_warning("=== 10_build_f2 v4 END（正常終了・保存済み） ===")
+        unreal.log("次: ready --field f2 --lookdev --lap-bot --bot-noise で二種検証（docs/25 §8d）")

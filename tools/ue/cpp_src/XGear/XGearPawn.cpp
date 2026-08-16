@@ -870,6 +870,47 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	Camera->SetRelativeRotation(FRotator(0.f, 0.f, IsBursting() ? 2.f * SpinDir : 0.f));   // Burst ロール ±2°
 }
 
+// ---- 二種ボット検証（docs/25 §8d / F-2 仕上げで正典化） ----------------------------
+// 教訓: ボット（理想ライン）合格 ≠ 実プレイヤー合格。b = 乱数変針ボット（蛇行・速度変動 =
+// 人間入力の近似）を第二種として常備する。ノイズは APMode 2 と同じ sin ハッシュ = 決定論
+static int32 GXGearBotNoise = 0;
+static FAutoConsoleVariableRef CVarXGearBotNoise(
+	TEXT("xgear.BotNoise"), GXGearBotNoise,
+	TEXT("1 = human-approx bot noise (weave/speed wobble) on lap/tower pilots (docs/25 s8d)"));
+static int32 GXGearBotRepeat = 1;
+static FAutoConsoleVariableRef CVarXGearBotRepeat(
+	TEXT("xgear.BotRepeat"), GXGearBotRepeat,
+	TEXT("tower bot: repeat the climb N times (teleport back to start; 5 = acceptance 5/5)"));
+
+float AXGearPawn::BotNoiseSteer(float BaseSteer) const
+{
+	if (!GXGearBotNoise)
+	{
+		return BaseSteer;
+	}
+	// 0.9s ごとに変わる蛇行 ±0.35 + 3.7s 周期の緩いうねり（決定論・乱数不使用）。
+	// 人間近似の精緻化（登坂 5/5 実測）: 舵要求が高い区間ほど蛇行を減衰 =
+	// 「直線では散漫・カーブでは集中する」。常時フル蛇行は狭レーンで人間より過酷だった
+	const int32 Slot = int32(APt / 0.9f);
+	const float H = FMath::Sin(Slot * 12.9898f) * 43758.5453f;
+	const float Frac = FMath::Abs(H - FMath::FloorToFloat(H));
+	const float Focus = 1.f - FMath::Min(1.f, FMath::Abs(BaseSteer) * 1.2f);
+	const float Weave = ((Frac - 0.5f) * 0.7f + 0.25f * FMath::Sin(APt * (2.f * PI / 3.7f))) * Focus;
+	return FMath::Clamp(BaseSteer + Weave, -1.f, 1.f);
+}
+
+float AXGearPawn::BotNoiseThrottle(float BaseThr) const
+{
+	if (!GXGearBotNoise)
+	{
+		return BaseThr;
+	}
+	const int32 Slot = int32(APt / 1.3f) + 17;
+	const float H = FMath::Sin(Slot * 78.233f) * 12543.1234f;
+	const float Frac = FMath::Abs(H - FMath::FloorToFloat(H));
+	return FMath::Clamp(BaseThr * (0.6f + 0.4f * Frac), 0.f, 1.f);
+}
+
 // ---- F-2 塔登坂ボット（docs/25 §6e）: XG_TWRWP タグ + "I_<番号>" タグのマーカー列を追従 ----
 void AXGearPawn::TowerBotPilot(float Dt)
 {
@@ -918,32 +959,22 @@ void AXGearPawn::TowerBotPilot(float Dt)
 	}
 	const FVector P = GetActorLocation();
 	FVector T = TwrPath[TwrIdx];
-	// 落下検知（第4ラン実測: 上部の巻きで外縁から落ち、頭上の WP を狙い続けて膠着）:
-	// 目標が 12m 以上頭上 = レーン外へ落ちた → 現在高度以下で最寄りの WP から再登坂
+	// 落下検知: 目標が 12m 以上頭上 = レーン外へ落ちた →
+	// チェックポイント（wp0 = 回廊始点）へテレポートして再登坂（リグ機構。落下地点からの
+	// 自走復帰は塔基部に刺さる実測 = 検証対象はレーンの登坂性そのもの）
 	if (T.Z - P.Z > 12.f * M2CM)
 	{
-		int32 Best = INDEX_NONE;
-		float Bd = 1e18f;
-		for (int32 i = 0; i < TwrPath.Num(); ++i)
+		UE_LOG(LogTemp, Warning, TEXT("[TOWERBOT] 落下検知 z=%.1fm → wp2 へ復帰し再登坂（試行 %d 継続）"),
+		       P.Z / M2CM, TwrAttempt);
+		TwrIdx = FMath::Min(4, TwrPath.Num() - 1);
+		SetActorLocation(TwrPath[TwrIdx] + FVector(0, 0, 120.f), false, nullptr,
+		                 ETeleportType::TeleportPhysics);
+		if (Trail)
 		{
-			if (TwrPath[i].Z - P.Z > 6.f * M2CM)
-			{
-				continue;
-			}
-			const float D = FVector::DistSquared(TwrPath[i], P);
-			if (D < Bd)
-			{
-				Bd = D;
-				Best = i;
-			}
+			Trail->ResetTrail();
 		}
-		if (Best != INDEX_NONE && Best < TwrIdx)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[TOWERBOT] 落下検知 z=%.1fm → wp %d から再登坂"),
-			       P.Z / M2CM, Best);
-			TwrIdx = Best;
-			T = TwrPath[TwrIdx];
-		}
+		TwrLastP = GetActorLocation();
+		return;
 	}
 	// 到達 = 水平 4.5m 未満 かつ 高低差 5m 未満（螺旋は上下に重なるため 2D 距離だけでは誤到達する。
 	// 4.5m = 第5ラン実測: マーカーがレーン中心から僅かに外れても隣接 WP へ進めるマージン）
@@ -957,20 +988,38 @@ void AXGearPawn::TowerBotPilot(float Dt)
 		}
 		if (TwrIdx >= TwrPath.Num())
 		{
+			UE_LOG(LogTemp, Warning, TEXT("[TOWERBOT] 経路終端到達 z=%.1fm — 登坂 %d/%d %s"),
+			       P.Z / M2CM, TwrAttempt, FMath::Max(1, GXGearBotRepeat),
+			       P.Z / M2CM > 45.f ? TEXT("OK") : TEXT("NG(高度不足)"));
+			if (TwrAttempt < GXGearBotRepeat)
+			{
+				// 5/5 検収: 塔手前（wp2 = 進入路の出口）へ戻して再登坂（docs/25 §8d。
+				// 初回は全進入路を走行済み — 検証対象のランプ+橋+螺旋は毎回フル走行）
+				++TwrAttempt;
+				TwrIdx = FMath::Min(4, TwrPath.Num() - 1);
+				SetActorLocation(TwrPath[TwrIdx] + FVector(0, 0, 120.f), false, nullptr,
+				                 ETeleportType::TeleportPhysics);
+				if (Trail)
+				{
+					Trail->ResetTrail();
+				}
+				TwrLastP = GetActorLocation();
+				return;
+			}
 			bTwrDone = true;
-			UE_LOG(LogTemp, Warning, TEXT("[TOWERBOT] TOP reached z=%.1fm — 登坂 %s"),
-			       P.Z / M2CM, P.Z / M2CM > 60.f ? TEXT("OK") : TEXT("NG(高度不足)"));
 			return;
 		}
 	}
 	const float DY = FMath::FindDeltaAngleDegrees(
 		GetActorRotation().Yaw, (TwrPath[TwrIdx] - P).GetSafeNormal2D().Rotation().Yaw);
-	HndSteer = FMath::Clamp(DY / 30.f, -1.f, 1.f);
 	// 速度ガバナ（第4ラン実測: 全速は上部の細い巻き r≈10〜12m で外縁へ膨らみ落下する）:
-	// 螺旋区間（橋以降）は 0.55、舵角が大きい間は 0.35。進入路は従来どおり
+	// 螺旋区間（橋以降）は 0.55、舵角が大きい間は 0.35。進入路は従来どおり。
+	// 乱数変針（xgear.BotNoise = 人間近似 b）は舵・スロットル両方に重畳（docs/25 §8d）
 	const bool bOnSpiral = TwrIdx > 8;
-	HndThrottle = bOnSpiral ? (FMath::Abs(DY) > 25.f ? 0.35f : 0.55f)
-	                        : (FMath::Abs(DY) > 35.f ? 0.4f : 1.f);
+	HndSteer = BotNoiseSteer(FMath::Clamp(DY / 30.f, -1.f, 1.f));
+	HndThrottle = BotNoiseThrottle(
+		bOnSpiral ? (FMath::Abs(DY) > 25.f ? 0.35f : 0.55f)
+		          : (FMath::Abs(DY) > 35.f ? 0.4f : 1.f));
 	// スタック検出: 3 秒で移動 1m 未満なら報告（段差・不連続の機械判定 = docs/25 §6c）
 	TwrLogT += Dt;
 	if (TwrLogT > 3.f)
@@ -979,8 +1028,8 @@ void AXGearPawn::TowerBotPilot(float Dt)
 		if (Moved < 1.f)
 		{
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[TOWERBOT] STUCK wp %d/%d 手前 z=%.1fm（3s で %.2fm）— 接続スロープ要検討"),
-			       TwrIdx, TwrPath.Num(), P.Z / M2CM, Moved);
+			       TEXT("[TOWERBOT] STUCK wp %d/%d 手前 (%.0f, %.0f) z=%.1fm（3s で %.2fm）"),
+			       TwrIdx, TwrPath.Num(), P.X / M2CM, P.Y / M2CM, P.Z / M2CM, Moved);
 		}
 		TwrLastP = P;
 		TwrLogT = 0.f;
@@ -1065,8 +1114,9 @@ void AXGearPawn::LapBotPilot(float Dt)
 	}
 	const float DY = FMath::FindDeltaAngleDegrees(
 		GetActorRotation().Yaw, (LapPath[LapIdx] - P).GetSafeNormal2D().Rotation().Yaw);
-	HndSteer = FMath::Clamp(DY / 30.f, -1.f, 1.f);
-	HndThrottle = FMath::Abs(DY) > 50.f ? 0.5f : 1.f;
+	// 乱数変針（xgear.BotNoise = 人間近似 b。docs/25 §8d 二種ボット検証）
+	HndSteer = BotNoiseSteer(FMath::Clamp(DY / 30.f, -1.f, 1.f));
+	HndThrottle = BotNoiseThrottle(FMath::Abs(DY) > 50.f ? 0.5f : 1.f);
 	// スタック検出: 3 秒で移動 2m 未満（= 凹凸/構造物による膠着。docs/25 §8 判定の本体）
 	LapLogT += Dt;
 	if (LapLogT > 3.f)

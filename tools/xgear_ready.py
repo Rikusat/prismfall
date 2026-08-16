@@ -167,6 +167,12 @@ def main():
                     help="lookdev/smoke に xgear.APMode 4（ラップ実走 = docs/25 §8 第二段判定）を点火")
     ap.add_argument("--spawn-ring", type=float, default=0.0,
                     help=">0 = xgear.SpawnRingM（F-2 リング道上スポーン等）")
+    ap.add_argument("--bot-noise", action="store_true",
+                    help="xgear.BotNoise 1 = 乱数変針ボット（人間近似 b / docs/25 §8d 二種検証）")
+    ap.add_argument("--bot-repeat", type=int, default=0,
+                    help=">0 = xgear.BotRepeat（塔登坂を N 回繰り返す = 5/5 検収）")
+    ap.add_argument("--exec-extra", default="",
+                    help="ExecCmds へ追記する任意 CVar（例 'xgear.GuardianOneShot 0'。検証リグ用）")
     a = ap.parse_args()
     if a.field == "f2" and a.map == DEFAULT_MAP:
         a.map = F2_MAP
@@ -273,6 +279,12 @@ def main():
             exec_cmds += ", xgear.APMode 4"
         if a.spawn_ring > 0:
             exec_cmds += f", xgear.SpawnRingM {a.spawn_ring}"
+        if a.bot_noise:
+            exec_cmds += ", xgear.BotNoise 1"
+        if a.bot_repeat > 0:
+            exec_cmds += f", xgear.BotRepeat {a.bot_repeat}"
+        if a.exec_extra:
+            exec_cmds += f", {a.exec_extra}"
         if a.force_attack > 0:
             exec_cmds += f", xgear.ForceAttackSec {a.force_attack}"
         if a.hold_at:

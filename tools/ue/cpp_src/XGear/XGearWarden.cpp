@@ -27,6 +27,13 @@ static FAutoConsoleVariableRef CVarXGearGuardianOneShot(
 	TEXT("xgear.GuardianOneShot"), GXGearGuardianOneShot,
 	TEXT("1 = territorial guardian heavy hit executes outright (default), 0 = legacy 250 dmg + floor"));
 
+// 検証リグ専用（docs/25 §8d）: 1 = Guardian は索敵しない（巡回のみ）。
+// 走行幾何の検収を Guardian の妨害から分離するためのスイッチ。実プレイ既定は 0
+static int32 GXGearGuardianFreeze = 0;
+static FAutoConsoleVariableRef CVarXGearGuardianFreeze(
+	TEXT("xgear.GuardianFreeze"), GXGearGuardianFreeze,
+	TEXT("rig only: 1 = guardians patrol but never acquire targets (lane-geometry acceptance)"));
+
 AXGearWarden::AXGearWarden()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -78,6 +85,10 @@ void AXGearWarden::BeginPlay()
 
 AXGearPawn* AXGearWarden::FindTarget() const
 {
+	if (GXGearGuardianFreeze)
+	{
+		return nullptr;   // 検証リグ: 索敵停止（巡回・演出は生きたまま）
+	}
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
 	if (!P || P->IsImmune() || P->IsDying() || P->bSessionFrozen)   // 凍結中は狙わない（不具合16 終了画面）

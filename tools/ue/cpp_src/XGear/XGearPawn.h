@@ -259,6 +259,10 @@ private:
 	double LapT0 = 0.0;
 	float LapLogT = 0.f;
 	FVector LapLastP = FVector::ZeroVector;
+	// ---- 二種ボット検証（docs/25 §8d）: 乱数変針ノイズ + 登坂リピート ----
+	float BotNoiseSteer(float BaseSteer) const;   // 決定論の蛇行（人間近似 b）
+	float BotNoiseThrottle(float BaseThr) const;  // 決定論の速度変動
+	int32 TwrAttempt = 1;       // 登坂 N/5 実証（xgear.BotRepeat）
 	bool bHndResolved = false;  // v2 自動判定の遅延解決（未憑依対策）
 
 	void PollInput(float Dt);            // キーポーリング（Enhanced Input のアセット設定を不要にする）
