@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v9.2-f2b (2026-08-16 F-2仕上げ: 二種ボット/プロシージャル走行面)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v10.0 (2026-08-16 アングル最終化/前照灯/HUD規約/捕食/質感)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -473,6 +473,49 @@ namespace XGearTuning
 	constexpr float CAM_V92ArmLenM     = 4.6f;   // 5.2 → 4.6（さらに近く）
 	constexpr float CAM_V92HeightM     = 1.35f;  // 1.6 → 1.35（さらに低く）
 	constexpr float CAM_V92Pitch       = -7.f;   // −8 → −7（見上げ気味の水平感）
+	// ---- v10 タスク1: アングル最終化（Ric 実演動画 = 機体を画面下 1/6・視界 5/6・見下ろさない）
+	// ScreenLift = カメラ相対ピッチ +10° ≈「スクリーンスペースで機体を下 15% へ」の等価実装
+	//（UE 標準カメラにレンズシフトが無いため回転で代替。壁上端 ≈ 上 1/3・機体 ≈ 下 85% を実現）
+	constexpr float CAM_V10ArmLenM     = 3.2f;   // 指示帯 3.2〜3.8（実演比で機体が小さく = 近づける）
+	constexpr float CAM_V10HeightM     = 0.5f;   // 機体とほぼ同高（見下ろさない）
+	constexpr float CAM_V10Pitch       = -1.f;   // 指示帯 −2〜0
+	constexpr float CAM_V10ScreenLift  = 8.5f;   // カメラ相対ピッチ（deg）= 下 15% 相当（10 は沈みすぎ・実見調整）
+
+	// ---- v10 タスク2: 前照灯（光量で進行方向を示す。HUD 矢印は使わない = Ric 指示）
+	constexpr float HL_RangeM      = 80.f;   // 到達 50〜100m 帯の中庸
+	constexpr float HL_InnerDeg    = 14.f;
+	constexpr float HL_OuterDeg    = 28.f;
+	constexpr float HL_Lm          = 40000.f;  // 自機
+	constexpr float HL_BotMul      = 0.35f;    // 敵機 = 弱灯（相手の進行方向が読める = 偏差の材料）
+	constexpr float HL_MobMul      = 0.20f;    // PE = さらに弱く
+	constexpr float HL_MobRangeM   = 30.f;
+	constexpr float HL_PitchDeg    = -3.f;     // わずかに路面へ（走路が照る = 「光で走る」）
+	constexpr float HL_ZM          = 0.40f;    // 取付高
+	constexpr float VIS_LockBoostMul = 1.8f;   // タスク3: ロックオンの製品表現 = 対象ライト増光
+	constexpr float VIS_LightCullM   = 250.f;  // タスク6: 動的ライトの距離カリング（自機は除外）
+
+	// ---- v10 タスク4: Guardian 捕食機動（docs/24。凍結値 ChaseMps/windup/隙 は不変） -------
+	constexpr float GRD_GazeSec        = 1.5f;   // 凝視テレグラフ（設計ディレクター指定）
+	constexpr float GRD_SelectSec      = 0.5f;   // ターゲット再選定間隔
+	constexpr float GRD_SwitchHyst     = 0.8f;   // 現対象の 80% 未満の速度なら切替（20% 遅い）
+	constexpr float GRD_ProwlMul       = 0.7f;   // 徘徊の悠然（歩速 −30% = 緩急の「緩」）
+	constexpr float GRD_MoveCdSec      = 4.0f;   // 特殊機動の間合い（緩急の対比）
+	constexpr float GRD_LeapMinM       = 18.f;
+	constexpr float GRD_LeapMaxM       = 45.f;
+	constexpr float GRD_LeapCrouchSec  = 0.9f;   // 溜め屈み = 予告
+	constexpr float GRD_LeapAirSec     = 1.1f;   // 放物線滞空
+	constexpr float GRD_LeapImpactR    = 9.f;    // 着地衝撃（重撃扱い）
+	constexpr float GRD_ChargeMinM     = 40.f;   // 遠距離の答え
+	constexpr float GRD_ChargeMaxM     = 60.f;
+	constexpr float GRD_ChargeBraceSec = 0.8f;   // 溜め（後傾）= 予告
+	constexpr float GRD_ChargeMps      = 22.f;
+	constexpr float GRD_ChargeWidthM   = 4.f;
+	constexpr float GRD_ChargeLenM     = 55.f;
+	constexpr float GRD_SweepBehindSec = 0.6f;   // 背後 120° 外に居続けた時間
+	constexpr float GRD_SweepTurnSec   = 0.5f;   // 急旋回 = 予告
+	constexpr float GRD_SweepFanDeg    = 120.f;
+	constexpr float GRD_SweepRangeM    = 11.f;
+	constexpr float GRD_SweepRecoverSec = 2.0f;
 	// 機体ライト（サイリウム撤去 → 光源を動かす転換 = docs/16。全て影なし・半径 CFG）
 	constexpr float VIS_MobLightLm     = 2600.f; // PE = 橙
 	constexpr float VIS_MobLightRadM   = 9.f;

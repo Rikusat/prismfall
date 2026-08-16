@@ -291,6 +291,11 @@ private:
 	// ---- v8 ビジュアルの内部状態（docs/21） ----
 	void SetupVisualV8();                // 初回 Tick で解決（憑依後に陣営色が決まる）
 	UPROPERTY() TObjectPtr<class UPointLightComponent> UnderGlow;   // §2c-5 アンダーグロー
+	UPROPERTY() TObjectPtr<class USpotLightComponent> Headlight;    // v10 タスク2 前照灯（機首追従）
+	TWeakObjectPtr<class UPointLightComponent> LockBoostComp;       // v10 タスク3 ロック増光の対象
+	float LockBoostOrig = 0.f;
+	int32 LapAvoid = 0;                                             // [BOTVIS] 視認回避カウント
+	float LapAvoidCd = 0.f;
 	UPROPERTY() TObjectPtr<class UXGearTrailComponent> Trail;       // G-7 光軌跡
 	bool bVisualResolved = false;
 	float KillCamT = 0.f;                // G-5: >0 の間、視線を KillCamLoc へ寄せる

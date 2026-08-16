@@ -253,8 +253,10 @@ try:
         mel.recompile_material(gmat)
         eal.save_asset(glow_path)
 
-    m_track = make_simple_mat("M_F2_TrackProc", (0.006, 0.006, 0.010), 0.08, metal=0.65)
-    m_net = make_simple_mat("M_F2_Net", (0.015, 0.012, 0.024), 0.35, metal=0.2)
+    # v10 タスク5: 脱・全面鏡面（docs/16 役割表: 走路 = 反射は残すが金属鏡は卒業）
+    # ⚠ make_simple_mat は名前冪等（既知罠）→ パラメータ変更は新アセット名で
+    m_track = make_simple_mat("M_F2_TrackV10", (0.010, 0.009, 0.016), 0.30, metal=0.45)
+    m_net = make_simple_mat("M_F2_NetV10", (0.018, 0.015, 0.028), 0.55, metal=0.15)
     m_ramp = make_simple_mat("M_F2_Ramp", (0.02, 0.02, 0.03), 0.3, emis_rgb=PURPLE, emis_k=1.2)
     m_edge = make_simple_mat("M_F2_EdgeLine", (0.02, 0.01, 0.04), 0.3,
                              emis_rgb=PURPLE, emis_k=2.2)
@@ -604,6 +606,7 @@ try:
         tp = eas.spawn_actor_from_class(unreal.TargetPoint,
                                         unreal.Vector(wx * M2CM, wy * M2CM, (zz + 1.0) * M2CM),
                                         unreal.Rotator(0, 0, 0))
+        tp.set_actor_hidden_in_game(True)   # v10 タスク3: マーカーの矢印スプライトを非表示
         tp.set_actor_label(f"F2_TWRWP_{i:03d}")
         tp.set_editor_property("tags", [unreal.Name("XG_TWRWP"), unreal.Name(f"I_{i}")])
         baked += 1
@@ -614,6 +617,7 @@ try:
         tp = eas.spawn_actor_from_class(unreal.TargetPoint,
                                         unreal.Vector(x * M2CM, y * M2CM, 1.0 * M2CM),
                                         unreal.Rotator(0, 0, 0))
+        tp.set_actor_hidden_in_game(True)   # v10 タスク3
         tp.set_actor_label(f"F2_LAPWP_{i:03d}")
         tp.set_editor_property("tags", [unreal.Name("XG_LAPWP"), unreal.Name(f"I_{i}")])
     report["lapwp"] = len(lap_pts_static)
@@ -831,6 +835,35 @@ try:
         c.set_actor_label(f"F2_CRY_TWRTOP_{j}")
         n_pick += 1
     report["crystals"] = n_pick
+
+    # ---- v10 タスク6: 塔を Nanite 化（描画二層 = 見た目 Nanite / 当たりはリボン+ランプ+ネット。
+    #      マーカー・投票・リボンは実面で焼き付け済みのため、最後に切り替える） ---------------
+    try:
+        ns = twr_mesh.get_editor_property("nanite_settings")
+        if not ns.get_editor_property("enabled"):
+            ns.set_editor_property("enabled", True)
+            unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)                 .set_nanite_settings(twr_mesh, ns, True)
+            eal.save_loaded_asset(twr_mesh)
+            unreal.log_warning("[10] 塔 1.95M tris を Nanite 化（トレースは fallback + リボンで成立）")
+    except Exception as e:  # noqa: BLE001
+        unreal.log_warning(f"[10] 塔 Nanite 化失敗: {e!r}")
+
+    # ---- v10 タスク6: 配置ライトの距離カリング -----------------------------------------
+    n_cull = 0
+    for a in list(eas.get_all_level_actors()):
+        if not a.get_actor_label().startswith("F2_"):
+            continue
+        try:
+            lc = a.get_editor_property("point_light_component")
+        except Exception:  # noqa: BLE001
+            continue
+        try:
+            lc.set_editor_property("max_draw_distance", 35000.0)     # 350m
+            lc.set_editor_property("max_distance_fade_range", 6000.0)
+            n_cull += 1
+        except Exception:  # noqa: BLE001
+            pass
+    unreal.log_warning(f"[10] ライト距離カリング {n_cull} 灯（350m + fade 60m）")
 
     # ---- カウント検証 ---------------------------------------------------------------
     unreal.log_warning("=== 10 カウント検証（v4 / manifest 3.2 と同値） ===")

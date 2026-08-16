@@ -2,6 +2,7 @@
 
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/World.h"
@@ -66,6 +67,22 @@ void AXGearMob::BeginPlay()
 		L->SetAttenuationRadius(VIS_MobLightRadM * M2CM);
 		L->SetLightColor(FColor(255, 150, 50));
 		L->SetCastShadows(false);
+		L->SetMaxDrawDistance(VIS_LightCullM * M2CM);   // v10 タスク6: 距離カリング
+		L->SetMaxDistanceFadeRange(50.f * M2CM);
+		// v10 タスク2: PE の弱前照灯（進行方向が光で読める = 偏差の材料。橙 = 個体色）
+		USpotLightComponent* HL = NewObject<USpotLightComponent>(this, TEXT("MobHeadlight"));
+		HL->SetupAttachment(RootComponent);
+		HL->RegisterComponent();
+		HL->SetRelativeLocation(FVector(50.f, 0, 50.f));
+		HL->SetRelativeRotation(FRotator(HL_PitchDeg, 0, 0));
+		HL->SetIntensity(HL_Lm * HL_MobMul);
+		HL->SetAttenuationRadius(HL_MobRangeM * M2CM);
+		HL->SetInnerConeAngle(HL_InnerDeg);
+		HL->SetOuterConeAngle(HL_OuterDeg);
+		HL->SetLightColor(FColor(255, 170, 80));
+		HL->SetCastShadows(false);
+		HL->SetMaxDrawDistance(VIS_LightCullM * M2CM);
+		HL->SetMaxDistanceFadeRange(50.f * M2CM);
 	}
 	SpawnLoc = GetActorLocation();
 	WanderTarget = SpawnLoc;

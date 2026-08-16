@@ -26,6 +26,10 @@ enum class EWardenState : uint8
 	Chase,
 	Attack,
 	Recover,
+	Gaze,      // v10 捕食（docs/24 §2）: 対象切替時の凝視 1.5s
+	Leap,      // 跳躍急襲（屈み → 放物線 → 着地衝撃）
+	Charge,    // 突進（溜め → 直線 22m/s）
+	Sweep,     // 振り向き薙ぎ（背後を取られたら 180° + 扇 120°）
 };
 
 UCLASS()
@@ -88,4 +92,15 @@ private:
 	float WalkPhase = 0.f;           // v9: 歩行 bob/sway の位相（移動距離で進む）
 	int32 LastStepCount = 0;         // 足音（衝撃輪）の発火検知
 	TWeakObjectPtr<AXGearPawn> Target;
+	// ---- v10 捕食機動（docs/24。bTerritorial のみ = VSlice 不変） ----
+	AXGearPawn* FindSlowestInJurisdiction() const;   // 群れで最も遅い個体（§1）
+	void ApplyHeavyTo(AXGearPawn* T, const TCHAR* Why);  // 重撃適用（一撃執行/フォールバック共通）
+	float SelectT = 0.f;             // 再選定タイマ
+	float MoveCd = 0.f;              // 特殊機動クールダウン（緩急）
+	float BehindT = 0.f;             // 背後に取られている時間
+	FVector LeapFrom = FVector::ZeroVector;
+	FVector LeapTo = FVector::ZeroVector;
+	FVector ChargeDir = FVector::ForwardVector;
+	float ChargeDistM = 0.f;
+	float RecoverOverrideSec = 0.f;  // 0 = 既定（薙ぎは 2.0 等の技別の隙）
 };

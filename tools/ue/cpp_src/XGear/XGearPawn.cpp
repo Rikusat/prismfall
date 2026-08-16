@@ -6,6 +6,7 @@
 #include "CollisionShape.h"              // FCollisionShape（IWYU 明示）
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
@@ -109,6 +110,13 @@ static FAutoConsoleVariableRef CVarXGearHandlingPreset(
 
 bool XGearUseV91Handling() { return GXGearHandlingPreset != 0; }
 bool XGearUseCamV2() { return GXGearCamV2 != 0; }
+
+// v10 タスク2: 前照灯（1 = ON 既定。光量で進行方向を示す = HUD 矢印を使わない Ric 指示）
+static int32 GXGearHeadlight = 1;
+static FAutoConsoleVariableRef CVarXGearHeadlight(
+	TEXT("xgear.Headlight"), GXGearHeadlight,
+	TEXT("1 = machine headlights on (player strong / enemies+PE weak). rig compares collisions on/off"));
+bool XGearHeadlightOn() { return GXGearHeadlight != 0; }
 
 // v8.1 設計変更5: R = ロックオン。既定 = ソフト（対象マーク + HUD 強調 + カメラ緩バイアス。
 // 機首は自動旋回しない = 位置取りの読み合い（側背面・回転方向）を自動化しない = 蟲毒原則1 保護）。
@@ -546,6 +554,12 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		AddMovementInput(MoveInputWorld);
 	}
 
+	// v10: 前照灯の CVar 同期（xgear.Headlight 0/1 = ON/OFF 比較リグ）
+	if (Headlight && Headlight->IsVisible() != (GXGearHeadlight != 0))
+	{
+		Headlight->SetVisibility(GXGearHeadlight != 0);
+	}
+
 	ResolveClashes();
 	DrawDebug();
 
@@ -755,7 +769,8 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	const int32 E = FMath::Clamp(EvoStage, 1, 3);
 	// v9.2 没入アングル（Ric「俯瞰で没入感がない」→ 動画1 再解析: 低く・近く・機体は画面下 1/3。
 	// 「アングルは低く固定的に・余計な動きはしない」= ロールバックと両立する静的変更）
-	float ArmM = CAM_V92ArmLenM * (1.f + CAM_ArmEvo * (E - 1));
+	// v10 タスク1: 実演動画の構図（機体下 1/6・カメラ同高・ScreenLift +10° = 下15%相当）
+	float ArmM = CAM_V10ArmLenM * (1.f + CAM_ArmEvo * (E - 1));
 	if (bVulnerable)
 	{
 		ArmM *= CAM_VulnArmMul;   // 圧迫感（既存ビネットと結線 = docs/18 §8）
@@ -779,7 +794,7 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	CamZoomMul = FMath::FInterpTo(CamZoomMul, ZoomTgt, Dt, CAM_ZoomRate);
 	ArmM *= CamZoomMul;
 	SpringArm->TargetArmLength = ArmM * M2CM;
-	SpringArm->SocketOffset = FVector(0.f, 0.f, CAM_V92HeightM * M2CM);
+	SpringArm->SocketOffset = FVector(0.f, 0.f, CAM_V10HeightM * M2CM);
 	SpringArm->bUsePawnControlRotation = false;
 	SpringArm->bEnableCameraLag = true;
 	SpringArm->CameraLagSpeed = 1.f / CAM_LagPos;
@@ -830,7 +845,7 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	CamYawSmooth = FMath::FixedTurn(CamYawSmooth, DesiredYaw, TurnRate * Dt);
 	BaseYaw = CamYawSmooth;
 	const float Yaw = BaseYaw + LookYawOffset + (bRearView ? 180.f : 0.f);
-	const float Pitch = CAM_V92Pitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
+	const float Pitch = CAM_V10Pitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
 	// ドリフトバンクも CamV2 でのみ
 	const float RollTgt = (bDyn && bHndDrifting) ? -HndSteer * CAM_DriftBankDeg : 0.f;
 	CamRollSmooth = FMath::FInterpTo(CamRollSmooth, RollTgt, Dt, 5.f);
@@ -867,7 +882,9 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	}
 	CamFov = FMath::FInterpTo(CamFov, Target, Dt, 6.f);
 	Camera->SetFieldOfView(CamFov);
-	Camera->SetRelativeRotation(FRotator(0.f, 0.f, IsBursting() ? 2.f * SpinDir : 0.f));   // Burst ロール ±2°
+	// v10: ScreenLift = カメラ相対ピッチ（機体を画面下へ沈める。レンズシフトの等価）+ Burst ロール
+	Camera->SetRelativeRotation(
+		FRotator(CAM_V10ScreenLift, 0.f, IsBursting() ? 2.f * SpinDir : 0.f));
 }
 
 // ---- 二種ボット検証（docs/25 §8d / F-2 仕上げで正典化） ----------------------------
@@ -1106,10 +1123,13 @@ void AXGearPawn::LapBotPilot(float Dt)
 		{
 			++LapCount;
 			const double Now = FPlatformTime::Seconds();
-			UE_LOG(LogTemp, Warning, TEXT("[LAPBOT] lap %d 完走 %.1fs（スタック %d 回）"),
-			       LapCount, float(Now - LapT0), LapStuck);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[LAPBOT] lap %d 完走 %.1fs（スタック %d 回 / 視認回避 %d 回 / 前照灯 %s）"),
+			       LapCount, float(Now - LapT0), LapStuck, LapAvoid,
+			       XGearHeadlightOn() ? TEXT("ON") : TEXT("OFF"));
 			LapT0 = Now;
 			LapStuck = 0;
+			LapAvoid = 0;
 		}
 	}
 	const float DY = FMath::FindDeltaAngleDegrees(
@@ -1117,6 +1137,31 @@ void AXGearPawn::LapBotPilot(float Dt)
 	// 乱数変針（xgear.BotNoise = 人間近似 b。docs/25 §8d 二種ボット検証）
 	HndSteer = BotNoiseSteer(FMath::Clamp(DY / 30.f, -1.f, 1.f));
 	HndThrottle = BotNoiseThrottle(FMath::Abs(DY) > 50.f ? 0.5f : 1.f);
+	// v10 タスク2 検収リグ = ボットに「視覚」: 視認距離 = 前照灯 ON 60m / OFF 15m。
+	// 見えた障害物だけ回避 → 前照灯の効果が衝突数・回避数の差として計測できる
+	LapAvoidCd -= Dt;
+	{
+		const float VisM = XGearHeadlightOn() ? HL_RangeM * 0.75f : 15.f;
+		FHitResult VisHit;
+		FCollisionQueryParams VP(SCENE_QUERY_STAT(BotVis), false, this);
+		const FVector F = GetActorForwardVector().GetSafeNormal2D();
+		const FVector Eye = P + FVector(0, 0, 60.f);
+		if (GetWorld()->LineTraceSingleByChannel(VisHit, Eye, Eye + F * VisM * M2CM,
+		                                         ECC_Visibility, VP)
+		    && VisHit.GetActor()
+		    && !VisHit.GetActor()->ActorHasTag(FName(TEXT("XG_DECK"))))
+		{
+			const float Side =
+				FVector::DotProduct(GetActorRightVector(), VisHit.Normal) >= 0 ? 1.f : -1.f;
+			HndSteer = FMath::Clamp(HndSteer + Side * 0.7f, -1.f, 1.f);
+			HndThrottle *= 0.6f;
+			if (LapAvoidCd <= 0.f)
+			{
+				++LapAvoid;
+				LapAvoidCd = 2.f;
+			}
+		}
+	}
 	// スタック検出: 3 秒で移動 2m 未満（= 凹凸/構造物による膠着。docs/25 §8 判定の本体）
 	LapLogT += Dt;
 	if (LapLogT > 3.f)
@@ -1594,6 +1639,29 @@ void AXGearPawn::SetupVisualV8()
 	UnderGlow->SetLightColor(Faction.ToFColor(true));
 	UnderGlow->SetCastShadows(false);
 	UnderGlow->SetSourceRadius(40.f);
+	if (!bPlayer)
+	{
+		UnderGlow->SetMaxDrawDistance(VIS_LightCullM * M2CM);   // v10 タスク6: 距離カリング
+		UnderGlow->SetMaxDistanceFadeRange(50.f * M2CM);
+	}
+	// v10 タスク2: 前照灯（RootComponent = 進行方向へ追従。見た目回転のメッシュには付けない）。
+	// 自機 = 主灯 / 敵機（agent）= 弱灯（相手の進行方向が光で読める = 偏差の材料）
+	Headlight = NewObject<USpotLightComponent>(this, TEXT("Headlight"));
+	Headlight->SetupAttachment(RootComponent);
+	Headlight->RegisterComponent();
+	Headlight->SetRelativeLocation(FVector(60.f, 0.f, HL_ZM * M2CM));
+	Headlight->SetRelativeRotation(FRotator(HL_PitchDeg, 0.f, 0.f));
+	Headlight->SetIntensity(HL_Lm * (bPlayer ? 1.f : HL_BotMul));
+	Headlight->SetAttenuationRadius(HL_RangeM * M2CM);
+	Headlight->SetInnerConeAngle(HL_InnerDeg);
+	Headlight->SetOuterConeAngle(HL_OuterDeg);
+	Headlight->SetLightColor(FLinearColor(0.85f, 0.88f, 1.0f).ToFColor(true));  // 冷白（世界観）
+	Headlight->SetCastShadows(false);
+	if (!bPlayer)
+	{
+		Headlight->SetMaxDrawDistance(VIS_LightCullM * M2CM);
+		Headlight->SetMaxDistanceFadeRange(50.f * M2CM);
+	}
 	// G-7 光軌跡（エミッシブ実メッシュ = 鏡面床に映る）
 	Trail = NewObject<UXGearTrailComponent>(this, TEXT("Trail"));
 	Trail->RegisterComponent();
@@ -1757,6 +1825,27 @@ void AXGearPawn::UpdateLockOn(APlayerController* PC)
 		{
 			UE_LOG(LogTemp, Log, TEXT("[LOCK] 喪失（距離/死亡）"));
 			LockTarget = nullptr;
+		}
+	}
+
+	// v10 タスク3: ロックオンの製品表現 = 対象の機体ライト増光 ×VIS_LockBoostMul
+	//（水色リング・矢印の非搭載描画は廃止 → 「光の言語」で対象を示す = 機体ライト方針と同軸）
+	UPointLightComponent* WantComp = nullptr;
+	if (AActor* T2 = LockTarget.Get())
+	{
+		WantComp = T2->FindComponentByClass<UPointLightComponent>();
+	}
+	if (WantComp != LockBoostComp.Get())
+	{
+		if (UPointLightComponent* Old = LockBoostComp.Get())
+		{
+			Old->SetIntensity(LockBoostOrig);
+		}
+		LockBoostComp = WantComp;
+		if (WantComp)
+		{
+			LockBoostOrig = WantComp->Intensity;
+			WantComp->SetIntensity(LockBoostOrig * VIS_LockBoostMul);
 		}
 	}
 
@@ -2314,27 +2403,24 @@ void AXGearPawn::DrawDebug() const
 		return;
 	}
 
+	// 🔴 v10 タスク3（Ric 恒久規約）: ゲームに搭載しない HUD・線は既定で一切描かない。
+	// 旧「スイープ円・向き矢印は R-3 可読性装置として常時描画」は本規約で上書き —
+	// 進行方向 = 前照灯（タスク2）/ VULNERABLE = ビネット + HUD 警告が製品表現。
+	// デバッグ可視化は F1 トグル（xgear.DebugHud）内のみ
+	if (!GEngine || (AXGearGameMode::VisualV8Enabled(GetWorld())
+	                 && !AXGearGameMode::DebugHudEnabled()))
+	{
+		return;
+	}
 	const FVector Loc = GetActorLocation();
 	const float RadiusCm = SweepRadiusM() * M2CM;
 	const FVector Center(Loc.X, Loc.Y, Loc.Z - RadiusCm + 4.f);
-	// R-3: VULNERABLE は機体の視覚変化でも明示（スイープ円をオレンジ固定に / §2b.1）
 	const FColor Color = (LastClashFlash > 0.f) ? FColor::Red
 		: (bVulnerable ? FColor::Orange : FColor::Cyan);
 	DrawDebugCircle(GetWorld(), Center, RadiusCm, 48, Color, false, -1.f, 0, 2.f,
 	                FVector(1, 0, 0), FVector(0, 1, 0), false);
 	DrawDebugDirectionalArrow(GetWorld(), Center, Center + GetActorForwardVector() * RadiusCm,
 	                          40.f, FColor::Yellow, false, -1.f, 0, 3.f);
-
-	if (!Cast<APlayerController>(GetController()) || !GEngine)
-	{
-		return;
-	}
-	// v8 G-8: VisualV8 中の既定は極小 HUD（XGearHUD）に譲る。F1 / xgear.DebugHud 1 で従来表示へ復帰。
-	// 世界内デバッグ（スイープ円・向き矢印）は R-3 の可読性装置なので上で描画済み = 残す。
-	if (AXGearGameMode::VisualV8Enabled(GetWorld()) && !AXGearGameMode::DebugHudEnabled())
-	{
-		return;
-	}
 	const float SpeedMps = GetVelocity().Size2D() / M2CM;
 	const int32 K = 1000;   // 表示キー（毎フレーム上書き）
 	// B-1: HP 50% 以下は点滅強調（「削られている」が視界に入ること）

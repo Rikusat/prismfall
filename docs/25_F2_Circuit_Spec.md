@@ -424,3 +424,12 @@ LANDMARK_GATE ×3 / TWR_SPIRAL ×≤3（+ RAMP 従属） / JURISDICTION nest ×3
   CLAUDE.md §4 命名表への追記は Ric 承認後）
 - 走行面 = `TRK_CIRCUIT_01` / 景観 = `SCN_EDGE_01..` / 円環 = `LND_GATE_01`
 - conform 済み出力: `assets/ai_processed/{KEY}_ai.glb`（既存規約踏襲）
+
+## §8f 検収記録と保護裁定（2026-08-17 / v10）
+
+- **Ric 実走**:「素晴らしい。ステージ改善および段差を登れるようになった」—
+  **F-2 基盤（プロシージャル走路・景観・門・蟲毒の注入）は確定**。
+- 🔴 **保護裁定**:「螺旋登坂中に Guardian の攻撃を受けるのは仕様として良し」。
+  §6d「登坂中は丸見え」が実装で成立 — **以降、登坂中の被弾を軽減する調整をしない**
+  （検証リグでは `xgear.GuardianFreeze` で分離するが、製品挙動には触れない）。
+  Guardian の挙動深化は docs/24（捕食機動）へ。

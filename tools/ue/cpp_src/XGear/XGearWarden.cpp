@@ -4,6 +4,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
+#include "EngineUtils.h"                 // TActorIterator（v10 捕食: 最遅選定）
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "XGearF1GameMode.h"
@@ -107,6 +108,78 @@ AXGearPawn* AXGearWarden::FindTarget() const
 	return P->IsVulnerable() ? P : nullptr;
 }
 
+// ---- v10 捕食機動（docs/24）--------------------------------------------------------
+AXGearPawn* AXGearWarden::FindSlowestInJurisdiction() const
+{
+	// §1: 管轄内で最も遅い個体（プレイヤー + 徘徊機体）を狩る = 捕食者の文法。
+	// 「速さ = 安全」ではなく「相対的に遅い者が死ぬ」（蟲毒）
+	if (GXGearGuardianFreeze)
+	{
+		return nullptr;
+	}
+	AXGearPawn* Best = nullptr;
+	float BestV = 1e18f;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearPawn* P = *It;
+		if (!P || P->IsImmune() || P->IsDying() || P->bSessionFrozen)
+		{
+			continue;
+		}
+		if (FVector::Dist2D(P->GetActorLocation(), PatrolCenter) / M2CM > JurisdictionR())
+		{
+			continue;
+		}
+		const float V = P->GetVelocity().Size2D() / M2CM;
+		if (V < BestV)
+		{
+			BestV = V;
+			Best = P;
+		}
+	}
+	return Best;
+}
+
+void AXGearWarden::ApplyHeavyTo(AXGearPawn* T, const TCHAR* Why)
+{
+	// 重撃適用の共通化（ATTACK 叩きつけ / 跳躍着地 / 突進 / 薙ぎ）。条件系 a〜e・凍結値は不変
+	if (!T || T->IsImmune() || T->IsDying())
+	{
+		return;
+	}
+	const bool bInCombat = T->IsInCombat();
+	if (T->IsVulnerable())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[GRD] %s %s 命中 → 執行（VULNERABLE）"), *GetName(), Why);
+		T->ExecuteKill(this);
+		return;
+	}
+	if (!bTerritorial)
+	{
+		return;
+	}
+	if (GXGearGuardianOneShot)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[GRD] %s %s 命中 → 一撃執行"), *GetName(), Why);
+		if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+		{
+			F1->NotifyHeavy(true, bInCombat, /*bOneShotKill=*/true);
+		}
+		T->ExecuteKill(this);
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[GRD] %s %s 命中 → 重撃 %.0f"), *GetName(), Why, F1GuardHeavyHitHp);
+		T->TakeClashDamage(F1GuardHeavyHitHp);
+		T->ApplyClashKnockback((T->GetActorLocation() - GetActorLocation()).GetSafeNormal2D(),
+		                       F1GuardHeavyKbMps);
+		if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+		{
+			F1->NotifyHeavy(true, bInCombat);
+		}
+	}
+}
+
 bool AXGearWarden::TargetLost(AXGearPawn* T, float DistM) const
 {
 	if (!T || T->IsImmune() || T->IsDying() || T->bSessionFrozen)
@@ -130,7 +203,8 @@ void AXGearWarden::SetState(EWardenState NewState)
 	}
 	State = NewState;
 	StateTimer = 0.f;
-	static const TCHAR* Names[] = {TEXT("PATROL"), TEXT("DETECT"), TEXT("CHASE"), TEXT("ATTACK"), TEXT("RECOVER")};
+	static const TCHAR* Names[] = {TEXT("PATROL"), TEXT("DETECT"), TEXT("CHASE"), TEXT("ATTACK"),
+	                               TEXT("RECOVER"), TEXT("GAZE"), TEXT("LEAP"), TEXT("CHARGE"), TEXT("SWEEP")};
 	UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s state=%s"), *GetName(), Names[static_cast<int32>(NewState)]);
 }
 
@@ -164,15 +238,19 @@ void AXGearWarden::MoveTowards(const FVector& TargetLoc, float SpeedMps, float D
 		SetActorRotation(FRotator(0.f, Dir.Rotation().Yaw,
 		                          GND_GuardSwayDeg * FMath::Sin(WalkPhase)));
 	}
-	// 足の接地（位相が π を跨ぐたび）に衝撃輪 = 重量感の可視化
+	// 足の接地（位相が π を跨ぐたび）に衝撃輪 = 重量感の可視化。
+	// v10 タスク3: デバッグ円のため F1 トグル内のみ（重量感は bob/揺れが製品表現として担う）
 	const int32 StepCount = int32(WalkPhase / PI);
 	if (StepCount != LastStepCount)
 	{
 		LastStepCount = StepCount;
-		const FVector Foot(NewLoc.X, NewLoc.Y, NewLoc.Z - 600.f + 8.f);
-		DrawDebugCircle(GetWorld(), Foot, GND_GuardFootRingM * M2CM, 28,
-		                FColor(150, 90, 255), false, 0.35f, 0, 5.f,
-		                FVector(1, 0, 0), FVector(0, 1, 0), false);
+		if (AXGearGameMode::DebugHudEnabled())
+		{
+			const FVector Foot(NewLoc.X, NewLoc.Y, NewLoc.Z - 600.f + 8.f);
+			DrawDebugCircle(GetWorld(), Foot, GND_GuardFootRingM * M2CM, 28,
+			                FColor(150, 90, 255), false, 0.35f, 0, 5.f,
+			                FVector(1, 0, 0), FVector(0, 1, 0), false);
+		}
 	}
 }
 
@@ -212,6 +290,37 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		       PDistNest <= JurisdictionR() ? TEXT("YES") : TEXT("no"));
 	}
 
+	// ---- v10 捕食（docs/24 §1〜2 / bTerritorial のみ = VSlice 不変） ------------------
+	// 0.5s ごとに「管轄内で最も遅い個体」を再選定。切替はヒステリシス（現対象の 80% 未満）
+	// + 凝視 1.5s（狙われた側が分かる）。追跡系状態でのみ働く（技の最中は固定）
+	if (bTerritorial)
+	{
+		MoveCd -= Dt;
+		SelectT += Dt;
+		if (SelectT >= GRD_SelectSec
+		    && (State == EWardenState::Patrol || State == EWardenState::Detect
+		        || State == EWardenState::Chase || State == EWardenState::Gaze))
+		{
+			SelectT = 0.f;
+			AXGearPawn* Slow = FindSlowestInJurisdiction();
+			AXGearPawn* Cur = Target.Get();
+			if (Slow && Slow != Cur)
+			{
+				const float Vs = Slow->GetVelocity().Size2D() / M2CM;
+				const float Vc = Cur ? Cur->GetVelocity().Size2D() / M2CM : 1e9f;
+				if (!Cur || Vs < Vc * GRD_SwitchHyst)
+				{
+					Target = Slow;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[GRD] %s 選定 %s v=%.1fm/s（旧 %s v=%.1f）→ 凝視 %.1fs"),
+					       *GetName(), *Slow->GetName(), Vs,
+					       Cur ? *Cur->GetName() : TEXT("なし"), Cur ? Vc : 0.f, GRD_GazeSec);
+					SetState(EWardenState::Gaze);
+				}
+			}
+		}
+	}
+
 	switch (State)
 	{
 	case EWardenState::Patrol:
@@ -226,7 +335,8 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		else
 		{
 			// 固定リング巡回（§2b.6 / 角度は解析・高さは接地 = v9 タスク4）
-			PatrolAngleRad += (WardenPatrolMps / PatrolR()) * Dt;
+			// v10 捕食 d) 緩急: 徘徊は悠然（−30%）。急動作との対比が畏怖を作る
+			PatrolAngleRad += (WardenPatrolMps * (bTerritorial ? GRD_ProwlMul : 1.f) / PatrolR()) * Dt;
 			const FVector P = PatrolCenter + FVector(FMath::Cos(PatrolAngleRad), FMath::Sin(PatrolAngleRad), 0.f)
 				* PatrolR() * M2CM;
 			WalkPhase += (WardenPatrolMps * Dt) / GND_GuardStrideM * PI;
@@ -258,9 +368,13 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			SetState(EWardenState::Patrol);
 			break;
 		}
-		// R-3 テレグラフ: 索敵ビーム（§2b.2 DETECT）
-		DrawDebugLine(GetWorld(), GetActorLocation() + FVector(0, 0, 600.f),
-		              T->GetActorLocation(), FColor::Red, false, -1.f, 0, 8.f);
+		// 索敵の可視化: v10 タスク3 で赤ビーム線は F1 トグル内へ（製品表現 = 凝視 →
+		// Guardian が対象へ向き直る挙動そのもの + タスク4 の凝視テレグラフが引き継ぐ）
+		if (AXGearGameMode::DebugHudEnabled())
+		{
+			DrawDebugLine(GetWorld(), GetActorLocation() + FVector(0, 0, 600.f),
+			              T->GetActorLocation(), FColor::Red, false, -1.f, 0, 8.f);
+		}
 		if (StateTimer >= WardenDetectSec)
 		{
 			SetState(EWardenState::Chase);
@@ -298,6 +412,42 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			break;
 		}
 		MoveTowards(T->GetActorLocation(), WardenChaseMps, Dt);   // 🔴 調整枠の本体（裁定3・凍結）
+		// v10 捕食 c) 振り向き薙ぎ: 背後 120° 外に 0.6s 居られたら（territorial のみ）
+		if (bTerritorial)
+		{
+			const FVector To = (T->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+			const float CosA = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(), To);
+			BehindT = (CosA < FMath::Cos(FMath::DegreesToRadians(120.f))) ? BehindT + Dt : 0.f;
+			if (BehindT >= GRD_SweepBehindSec)
+			{
+				BehindT = 0.f;
+				MoveCd = GRD_MoveCdSec;
+				UE_LOG(LogTemp, Warning, TEXT("[GRD] %s 薙ぎ: 背後を取られた → 180° 旋回"), *GetName());
+				SetState(EWardenState::Sweep);
+				break;
+			}
+			// a/b) 中〜遠距離の答え（クールダウン明け）。近距離は既存の重撃 = 不変
+			const float TD = FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM;
+			if (MoveCd <= 0.f)
+			{
+				if (TD >= GRD_ChargeMinM && TD <= GRD_ChargeMaxM)
+				{
+					MoveCd = GRD_MoveCdSec;
+					UE_LOG(LogTemp, Warning, TEXT("[GRD] %s 突進: 溜め %.1fs（距離 %.0fm）"),
+					       *GetName(), GRD_ChargeBraceSec, TD);
+					SetState(EWardenState::Charge);
+					break;
+				}
+				if (TD >= GRD_LeapMinM && TD <= GRD_LeapMaxM)
+				{
+					MoveCd = GRD_MoveCdSec;
+					UE_LOG(LogTemp, Warning, TEXT("[GRD] %s 跳躍: 屈み %.1fs（距離 %.0fm）"),
+					       *GetName(), GRD_LeapCrouchSec, TD);
+					SetState(EWardenState::Leap);
+					break;
+				}
+			}
+		}
 		if (FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM < WardenAttackRangeM)
 		{
 			PreparePredict(T);   // v9 タスク2: 予測着弾点を確定してから windup へ
@@ -402,14 +552,189 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	}
 	case EWardenState::Recover:
 	{
-		const float RecoverSec = bTerritorial ? FMath::Max(WardenRecoverSec, F1GuardHeavyCdSec)
-		                                      : WardenRecoverSec;
+		float RecoverSec = bTerritorial ? FMath::Max(WardenRecoverSec, F1GuardHeavyCdSec)
+		                                : WardenRecoverSec;
+		if (RecoverOverrideSec > 0.f)
+		{
+			RecoverSec = RecoverOverrideSec;   // 技別の隙（薙ぎ 2.0 等 = docs/24 §3）
+		}
 		if (StateTimer >= RecoverSec)
 		{
+			RecoverOverrideSec = 0.f;
 			const FVector D = GetActorLocation() - PatrolCenter;
 			PatrolAngleRad = FMath::Atan2(D.Y, D.X);
 			SetState(EWardenState::Patrol);
 		}
+		break;
+	}
+	// ---- v10 捕食機動（docs/24 §2〜3 / bTerritorial のみ到達） ------------------------
+	case EWardenState::Gaze:
+	{
+		AXGearPawn* T = Target.Get();
+		if (TargetLost(T, DistM))
+		{
+			SetState(EWardenState::Patrol);
+			break;
+		}
+		// 凝視 = 静止して対象へ向き直る（狙われた側は正対で分かる = 畏怖 + 1.5s の回避猶予）
+		const FVector To = T->GetActorLocation() - GetActorLocation();
+		if (To.SizeSquared2D() > 1.f)
+		{
+			const float WantYaw = To.GetSafeNormal2D().Rotation().Yaw + 90.f;   // 体の正面補正（既存慣例）
+			SetActorRotation(FRotator(0.f, FMath::FixedTurn(GetActorRotation().Yaw, WantYaw, 220.f * Dt),
+			                          0.f));
+		}
+		if (StateTimer >= GRD_GazeSec)
+		{
+			UE_LOG(LogTemp, Log, TEXT("[GRD] %s 凝視完了 → 追跡"), *GetName());
+			SetState(EWardenState::Chase);
+		}
+		break;
+	}
+	case EWardenState::Leap:
+	{
+		AXGearPawn* T = Target.Get();
+		if (StateTimer < GRD_LeapCrouchSec)
+		{
+			// 屈み = 予告。対象へ向き続ける
+			if (T)
+			{
+				const FVector To = T->GetActorLocation() - GetActorLocation();
+				if (To.SizeSquared2D() > 1.f)
+				{
+					SetActorRotation(FRotator(0.f,
+						FMath::FixedTurn(GetActorRotation().Yaw,
+						                 To.GetSafeNormal2D().Rotation().Yaw + 90.f, 260.f * Dt), 0.f));
+				}
+				Mesh->SetRelativeLocation(FVector(0.f, 0.f, -600.f - 80.f * (StateTimer / GRD_LeapCrouchSec)));
+				// 着弾点の確定は屈み終端（直前の対象速度で偏差 = 読める予測）
+				PreparePredict(T);
+				LeapFrom = GetActorLocation();
+				LeapTo = FVector(PredictLoc.X, PredictLoc.Y, 0.f);
+				// 管轄内へクランプ（外へは跳ばない = 境界 deaggro の原則維持）
+				const FVector NestD = LeapTo - PatrolCenter;
+				if (NestD.Size2D() / M2CM > JurisdictionR())
+				{
+					LeapTo = PatrolCenter + NestD.GetSafeNormal2D() * JurisdictionR() * M2CM;
+				}
+			}
+			// 着弾点リング（製品テレグラフ = 予測リングと同系）
+			DrawDebugCylinder(GetWorld(),
+				FVector(LeapTo.X, LeapTo.Y, GroundZCm(LeapTo.X, LeapTo.Y) + 5.f),
+				FVector(LeapTo.X, LeapTo.Y, GroundZCm(LeapTo.X, LeapTo.Y) + 45.f),
+				GRD_LeapImpactR * M2CM, 32, FColor(255, 60, 40), false, -1.f, 0, 9.f);
+			break;
+		}
+		const float A = FMath::Clamp((StateTimer - GRD_LeapCrouchSec) / GRD_LeapAirSec, 0.f, 1.f);
+		const float Z0 = GroundZCm(LeapFrom.X, LeapFrom.Y) + 600.f;
+		const float Z1 = GroundZCm(LeapTo.X, LeapTo.Y) + 600.f;
+		const float DistLeapM = FVector::Dist2D(LeapFrom, LeapTo) / M2CM;
+		const float Peak = (DistLeapM * 0.35f + 8.f) * M2CM;
+		FVector Pos = FMath::Lerp(FVector(LeapFrom.X, LeapFrom.Y, 0.f), FVector(LeapTo.X, LeapTo.Y, 0.f), A);
+		Pos.Z = FMath::Lerp(Z0, Z1, A) + Peak * 4.f * A * (1.f - A);
+		SetActorLocation(Pos);
+		Mesh->SetRelativeLocation(FVector(0.f, 0.f, -600.f));
+		DrawDebugCylinder(GetWorld(),
+			FVector(LeapTo.X, LeapTo.Y, GroundZCm(LeapTo.X, LeapTo.Y) + 5.f),
+			FVector(LeapTo.X, LeapTo.Y, GroundZCm(LeapTo.X, LeapTo.Y) + 45.f),
+			GRD_LeapImpactR * M2CM, 32, FColor(255, 60, 40), false, -1.f, 0, 9.f);
+		if (A >= 1.f)
+		{
+			// 着地衝撃: 紫噴出 + 対象が半径内なら重撃（範囲は対象のみ = 既存重撃の規律）
+			AXGearShardBurst::SpawnBurst(GetWorld(),
+				FVector(LeapTo.X, LeapTo.Y, GroundZCm(LeapTo.X, LeapTo.Y) + 40.f),
+				FLinearColor(0.9f, 0.35f, 2.2f), 1.6f);
+			UE_LOG(LogTemp, Warning, TEXT("[GRD] %s 跳躍着地 (%.0f, %.0f)m"), *GetName(),
+			       LeapTo.X / M2CM, LeapTo.Y / M2CM);
+			if (T && FVector::Dist2D(T->GetActorLocation(), LeapTo) / M2CM < GRD_LeapImpactR)
+			{
+				ApplyHeavyTo(T, TEXT("跳躍急襲"));
+			}
+			SetState(EWardenState::Recover);
+		}
+		break;
+	}
+	case EWardenState::Charge:
+	{
+		AXGearPawn* T = Target.Get();
+		if (StateTimer < GRD_ChargeBraceSec)
+		{
+			// 溜め（後傾）= 予告。方向は溜め中に対象へ合わせ続け、発射時に固定
+			if (T)
+			{
+				const FVector To = T->GetActorLocation() - GetActorLocation();
+				if (To.SizeSquared2D() > 1.f)
+				{
+					ChargeDir = To.GetSafeNormal2D();
+					SetActorRotation(FRotator(0.f,
+						FMath::FixedTurn(GetActorRotation().Yaw, ChargeDir.Rotation().Yaw + 90.f,
+						                 260.f * Dt), 0.f));
+				}
+			}
+			Mesh->SetRelativeLocation(FVector(-60.f * (StateTimer / GRD_ChargeBraceSec), 0.f, -600.f));
+			ChargeDistM = 0.f;
+			break;
+		}
+		Mesh->SetRelativeLocation(FVector(0.f, 0.f, -600.f));
+		const float StepM = GRD_ChargeMps * Dt;
+		ChargeDistM += StepM;
+		const FVector NewLoc2 = GetActorLocation() + ChargeDir * StepM * M2CM;
+		SetActorLocation(FVector(NewLoc2.X, NewLoc2.Y, GroundZCm(NewLoc2.X, NewLoc2.Y) + 600.f));
+		if (T && !T->IsDying()
+		    && FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM
+		       < GRD_ChargeWidthM * 0.5f + 2.5f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[GRD] %s 突進 %.0fm 走破で捕捉"), *GetName(), ChargeDistM);
+			ApplyHeavyTo(T, TEXT("突進"));
+			SetState(EWardenState::Recover);
+			break;
+		}
+		if (ChargeDistM >= GRD_ChargeLenM
+		    || FVector::Dist2D(GetActorLocation(), PatrolCenter) / M2CM > JurisdictionR())
+		{
+			UE_LOG(LogTemp, Log, TEXT("[GRD] %s 突進 走り抜け（%.0fm）→ 隙"), *GetName(), ChargeDistM);
+			SetState(EWardenState::Recover);
+		}
+		break;
+	}
+	case EWardenState::Sweep:
+	{
+		AXGearPawn* T = Target.Get();
+		if (StateTimer < GRD_SweepTurnSec)
+		{
+			if (T)
+			{
+				const FVector To = T->GetActorLocation() - GetActorLocation();
+				if (To.SizeSquared2D() > 1.f)
+				{
+					SetActorRotation(FRotator(0.f,
+						FMath::FixedTurn(GetActorRotation().Yaw,
+						                 To.GetSafeNormal2D().Rotation().Yaw + 90.f, 420.f * Dt), 0.f));
+				}
+			}
+			break;
+		}
+		// 扇 120° × 半径 11m の一閃（対象のみ = 重撃規律）
+		if (T && !T->IsDying())
+		{
+			const FVector To = T->GetActorLocation() - GetActorLocation();
+			const float DistT = To.Size2D() / M2CM;
+			const FVector Fwd = FRotator(0.f, GetActorRotation().Yaw - 90.f, 0.f).Vector();
+			const float CosA = FVector::DotProduct(Fwd.GetSafeNormal2D(), To.GetSafeNormal2D());
+			if (DistT < GRD_SweepRangeM
+			    && CosA > FMath::Cos(FMath::DegreesToRadians(GRD_SweepFanDeg * 0.5f)))
+			{
+				ApplyHeavyTo(T, TEXT("振り向き薙ぎ"));
+			}
+			else
+			{
+				UE_LOG(LogTemp, Log, TEXT("[GRD] %s 薙ぎ 空振り（dist %.0fm）"), *GetName(), DistT);
+			}
+		}
+		AXGearShardBurst::SpawnBurst(GetWorld(),
+			GetActorLocation() + FVector(0, 0, -500.f), FLinearColor(0.9f, 0.35f, 2.2f), 1.2f);
+		RecoverOverrideSec = GRD_SweepRecoverSec;
+		SetState(EWardenState::Recover);
 		break;
 	}
 	}
