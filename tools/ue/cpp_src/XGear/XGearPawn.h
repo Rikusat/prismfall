@@ -229,6 +229,7 @@ private:
 	void UpdateCameraV2(float Dt);
 	void AutoPilot(float Dt);                            // A-3 無人スモーク/ベンチ用スクリプト入力
 	void TowerBotPilot(float Dt);                        // F-2 塔登坂実証（docs/25 §6e / APMode 3）
+	void LapBotPilot(float Dt);                          // F-2 ラップ実走（docs/25 §8 / APMode 4）
 	float DashCDT = 0.f;
 	float BurstT = 0.f;         // Burst 効果窓（SweepR ×1.2 / AF 下限）
 	float BurstCDT = 0.f;
@@ -249,6 +250,15 @@ private:
 	bool bTwrDone = false;
 	float TwrLogT = 0.f;
 	FVector TwrLastP = FVector::ZeroVector;
+	// ---- F-2 ラップボット（docs/25 §8。XG_LAPWP マーカー列を周回） ----
+	TArray<FVector> LapPath;
+	int32 LapIdx = -1;          // -1 = 未収集
+	int32 LapStartIdx = 0;
+	int32 LapCount = 0;
+	int32 LapStuck = 0;
+	double LapT0 = 0.0;
+	float LapLogT = 0.f;
+	FVector LapLastP = FVector::ZeroVector;
 	bool bHndResolved = false;  // v2 自動判定の遅延解決（未憑依対策）
 
 	void PollInput(float Dt);            // キーポーリング（Enhanced Input のアセット設定を不要にする）

@@ -35,6 +35,12 @@ static FAutoConsoleVariableRef CVarXGearRespawnTest(
 	TEXT("xgear.RespawnTest"), GXGearRespawnTest,
 	TEXT(">0 = kill+respawn the player N times (spawn-Z / mesh-tilt acceptance rig)"));
 
+// F-2: スポーンリング半径（m）。F-1=90（中立リング）/ F-2 サーキット=リング道上（ready が設定）
+static float GXGearSpawnRingM = 90.f;
+static FAutoConsoleVariableRef CVarXGearSpawnRingM(
+	TEXT("xgear.SpawnRingM"), GXGearSpawnRingM,
+	TEXT("spawn ring radius in meters (F-1 neutral ring 90 / F-2 circuit road radius)"));
+
 extern int32 GXGearNaNResetCount;
 extern int32 GXGearHndBurstCount;
 extern int32 GXGearHndDashCount;
@@ -89,10 +95,11 @@ FVector AXGearF1GameMode::PickSpawnPoint()
 		}
 		return false;
 	};
+	const float RingM = FMath::Max(10.f, GXGearSpawnRingM);
 	for (float A : Az)
 	{
-		const float X = 90.f * FMath::Cos(FMath::DegreesToRadians(A)) * M2CM;
-		const float Y = 90.f * FMath::Sin(FMath::DegreesToRadians(A)) * M2CM;
+		const float X = RingM * FMath::Cos(FMath::DegreesToRadians(A)) * M2CM;
+		const float Y = RingM * FMath::Sin(FMath::DegreesToRadians(A)) * M2CM;
 		float Z = 0.f;
 		bool bOK = DeckZ(X, Y, &Z);
 		for (int32 k = 0; bOK && k < 4; ++k)   // 周囲 ±4m の 4 点もデッキ = 平場・非干渉
@@ -104,12 +111,13 @@ FVector AXGearF1GameMode::PickSpawnPoint()
 		}
 		if (bOK)
 		{
-			UE_LOG(LogTemp, Log, TEXT("[SPAWN] リング候補採用 方位 %.0f°（r=90m / デッキ+平場）"), A);
+			UE_LOG(LogTemp, Log, TEXT("[SPAWN] リング候補採用 方位 %.0f°（r=%.0fm / デッキ+平場）"),
+			       A, RingM);
 			return FVector(X, Y, Z + 200.f);
 		}
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[SPAWN] リング候補全滅 → 南 (0,-90) フォールバック"));
-	return FVector(0.f, -90.f * M2CM, 500.f);
+	UE_LOG(LogTemp, Warning, TEXT("[SPAWN] リング候補全滅 → 南 (0,-%.0f) フォールバック"), RingM);
+	return FVector(0.f, -RingM * M2CM, 500.f);
 }
 
 APawn* AXGearF1GameMode::SpawnDefaultPawnAtTransform_Implementation(AController* NewPlayer,

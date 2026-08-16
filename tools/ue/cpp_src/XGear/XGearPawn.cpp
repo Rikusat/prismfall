@@ -987,6 +987,103 @@ void AXGearPawn::TowerBotPilot(float Dt)
 	}
 }
 
+// ---- F-2 ラップボット（docs/25 §8）: XG_LAPWP マーカー列を周回。走行面検品の第二段判定 ----
+void AXGearPawn::LapBotPilot(float Dt)
+{
+	if (LapIdx < 0)
+	{
+		TArray<TPair<int32, FVector>> Pts;
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			if (!It->ActorHasTag(FName(TEXT("XG_LAPWP"))))
+			{
+				continue;
+			}
+			for (const FName& Tag : It->Tags)
+			{
+				const FString S = Tag.ToString();
+				if (S.StartsWith(TEXT("I_")))
+				{
+					Pts.Emplace(FCString::Atoi(*S.Mid(2)), It->GetActorLocation());
+				}
+			}
+		}
+		Pts.Sort([](const TPair<int32, FVector>& A, const TPair<int32, FVector>& B)
+		         { return A.Key < B.Key; });
+		LapPath.Reset();
+		for (const TPair<int32, FVector>& P : Pts)
+		{
+			LapPath.Add(P.Value);
+		}
+		// 開始 = 現在地に最も近い WP（スポーンリングの方位に依存しない）
+		float Bd = 1e18f;
+		for (int32 i = 0; i < LapPath.Num(); ++i)
+		{
+			const float D = FVector::DistSquared2D(LapPath[i], GetActorLocation());
+			if (D < Bd)
+			{
+				Bd = D;
+				LapIdx = i;
+			}
+		}
+		LapStartIdx = LapIdx;
+		LapT0 = FPlatformTime::Seconds();
+		LapLastP = GetActorLocation();
+		UE_LOG(LogTemp, Warning, TEXT("[LAPBOT] 周回 %d 点で開始（start wp %d）"),
+		       LapPath.Num(), LapStartIdx);
+		if (LapPath.Num() < 3)
+		{
+			LapIdx = INDEX_NONE;
+			return;
+		}
+	}
+	HndThrottle = 1.f;
+	HndSteer = 0.f;
+	bHndBrake = false;
+	bBotSpinup = true;
+	bHndDrifting = false;
+	if (!LapPath.IsValidIndex(LapIdx))
+	{
+		HndThrottle = 0.f;
+		return;
+	}
+	const FVector P = GetActorLocation();
+	const FVector T = LapPath[LapIdx];
+	// 到達 = 水平 12m（周回 WP 間隔 ~50m。高低差は不問 = バンク/緩勾配を許容）
+	if (FVector::Dist2D(P, T) / M2CM < 12.f)
+	{
+		LapIdx = (LapIdx + 1) % LapPath.Num();
+		if (LapIdx == LapStartIdx)
+		{
+			++LapCount;
+			const double Now = FPlatformTime::Seconds();
+			UE_LOG(LogTemp, Warning, TEXT("[LAPBOT] lap %d 完走 %.1fs（スタック %d 回）"),
+			       LapCount, float(Now - LapT0), LapStuck);
+			LapT0 = Now;
+			LapStuck = 0;
+		}
+	}
+	const float DY = FMath::FindDeltaAngleDegrees(
+		GetActorRotation().Yaw, (LapPath[LapIdx] - P).GetSafeNormal2D().Rotation().Yaw);
+	HndSteer = FMath::Clamp(DY / 30.f, -1.f, 1.f);
+	HndThrottle = FMath::Abs(DY) > 50.f ? 0.5f : 1.f;
+	// スタック検出: 3 秒で移動 2m 未満（= 凹凸/構造物による膠着。docs/25 §8 判定の本体）
+	LapLogT += Dt;
+	if (LapLogT > 3.f)
+	{
+		const float Moved = FVector::Dist(P, LapLastP) / M2CM;
+		if (Moved < 2.f)
+		{
+			++LapStuck;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[LAPBOT] STUCK wp %d 手前 (%.0f, %.0f) z=%.1fm（3s で %.2fm）"),
+			       LapIdx, P.X / M2CM, P.Y / M2CM, P.Z / M2CM, Moved);
+		}
+		LapLastP = P;
+		LapLogT = 0.f;
+	}
+}
+
 // ---- v7.0 A-3: 無人スモーク/ベンチ用スクリプト入力 --------------------------------
 void AXGearPawn::AutoPilot(float Dt)
 {
@@ -1000,6 +1097,12 @@ void AXGearPawn::AutoPilot(float Dt)
 	if (GXGearAPMode == 3)
 	{
 		TowerBotPilot(Dt);
+		return;
+	}
+	// F-2 走行面検品: ラップ実走（docs/25 §8。XG_LAPWP マーカー列を周回・完走/スタックを機械判定）
+	if (GXGearAPMode == 4)
+	{
+		LapBotPilot(Dt);
 		return;
 	}
 	// v9 タスク2: 命中率実測モード（1=直進 / 2=変針）。座標・時間から決定論に操舵（乱数不使用）

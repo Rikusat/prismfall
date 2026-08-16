@@ -163,6 +163,10 @@ def main():
                     help="f2 = XGear_F2（docs/25 サーキット。コンテンツ = 10_build_f2）")
     ap.add_argument("--tower-bot", action="store_true",
                     help="lookdev/smoke に xgear.APMode 3（塔登坂ボット = docs/25 §6e）を点火")
+    ap.add_argument("--lap-bot", action="store_true",
+                    help="lookdev/smoke に xgear.APMode 4（ラップ実走 = docs/25 §8 第二段判定）を点火")
+    ap.add_argument("--spawn-ring", type=float, default=0.0,
+                    help=">0 = xgear.SpawnRingM（F-2 リング道上スポーン等）")
     a = ap.parse_args()
     if a.field == "f2" and a.map == DEFAULT_MAP:
         a.map = F2_MAP
@@ -265,6 +269,10 @@ def main():
                      f"xgear.ShotSec {a.shots}")
         if a.tower_bot:
             exec_cmds += ", xgear.APMode 3"
+        if a.lap_bot:
+            exec_cmds += ", xgear.APMode 4"
+        if a.spawn_ring > 0:
+            exec_cmds += f", xgear.SpawnRingM {a.spawn_ring}"
         if a.force_attack > 0:
             exec_cmds += f", xgear.ForceAttackSec {a.force_attack}"
         if a.hold_at:
@@ -288,6 +296,10 @@ def main():
         exec_cmds = f"xgear.AutoPilot 1, xgear.SmokeSec {a.smoke_sec}"
         if a.tower_bot:
             exec_cmds += ", xgear.APMode 3"
+        if a.lap_bot:
+            exec_cmds += ", xgear.APMode 4"
+        if a.spawn_ring > 0:
+            exec_cmds += f", xgear.SpawnRingM {a.spawn_ring}"
         if "Handling" in a.map:   # ベンチマップは [BENCH] 計測系も点火（docs/18 §10）
             exec_cmds = "xgear.HandlingV2 1, xgear.HndBench 1, xgear.HndBenchMv 1, " + exec_cmds
         # 初回 -game 起動は重量 Nanite 資産のロードで数分かかる → 余裕 8 分
