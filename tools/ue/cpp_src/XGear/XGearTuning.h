@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v10.2 (2026-08-17 軸conform正規化/発光マスク/段差視認性)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v10.3 (2026-08-17 発光経路の実機到達/[MAT]ログ/光量再調整)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -369,8 +369,11 @@ namespace XGearTuning
 	// 完成形リファレンス動画（assets/reference/target/）の解析 = docs/21。全て CFG・VSlice/V0 不変。
 	// 機体アンダーグロー（§2c-5: 「暗いのに読める」= 床反射 + 下面光の二重化）
 	// v10.1 設計変更8: 外付け灯は「周囲を照らす」機能に絞る（発光の主役 = emissive 内部放射）
-	constexpr float VIS_UnderGlowIntensity = 2000.f;  // 4000 → 2000（照らしすぎの是正）
-	constexpr float VIS_UnderGlowRadiusM   = 5.f;     // 7 → 5
+	// 🔴 v10.3: 走路アルベドを 5.5 倍にした（段差視認性）副作用で、アンダーグローの床反射が
+	// **自機を飲み込む巨大な光溜まり**になっていた（実測: 自機が画面から判別できない = Ric の
+	// 「マテリアル感が変化なし」の一因）。光源を絞り、発光の主役を機体本体の emissive に戻す
+	constexpr float VIS_UnderGlowIntensity = 500.f;   // 2000 → 500
+	constexpr float VIS_UnderGlowRadiusM   = 3.2f;    // 5 → 3.2（足元だけを縁取る）
 	// 速度光軌跡（G-7: 自機青 / 敵赤・エミッシブ実メッシュ = 鏡面床に映る）
 	constexpr float VIS_TrailSegSec        = 0.06f;   // セグメント発生間隔
 	constexpr int32 VIS_TrailMax           = 36;      // リングバッファ長（≈2.2s ぶん）
@@ -378,7 +381,7 @@ namespace XGearTuning
 	constexpr float VIS_TrailLifeSec       = 1.4f;    // フェード寿命
 	constexpr float VIS_TrailZOffsetM      = 0.06f;   // 床上オフセット（Z ファイト回避）
 	constexpr float VIS_TrailMinSpeedMps   = 2.0f;    // これ未満では軌跡を出さない
-	constexpr float VIS_TrailGlowK     = 4.4f;  // v10.2: 8.0 → 4.4（新アングルでは軌跡が機体を白飛びさせ、内部発光が読めなかった実測）     // エミッシブ強度係数
+	constexpr float VIS_TrailGlowK     = 2.2f;  // v10.2: 8.0 → 4.4（新アングルでは軌跡が機体を白飛びさせ、内部発光が読めなかった実測）     // エミッシブ強度係数
 	// 執行 = 結晶片の雲（G-4 / docs/21 §3e の3段: コア閃 → 破片放射 → 滞留）
 	constexpr int32 VIS_ShardCount         = 42;
 	constexpr float VIS_ShardLifeSec       = 2.0f;
@@ -527,13 +530,21 @@ namespace XGearTuning
 	constexpr float GND_GuardShiftM    = 0.35f;  // 重心の左右移動（footfall リズム）
 	constexpr float GRD_StepFxM        = 60.f;   // 足音の砂塵 VFX を出すプレイヤー距離
 	constexpr float GRD_StepShakeM     = 40.f;   // 微カメラ振動のプレイヤー距離
-	constexpr float VIS_GearEmissiveMulDefault = 5.0f;  // v10.2 Ric 暫定値（発光方式の改修後に再確認）
+	// v10.3: 機体の発光マスク MIC の在処（アセット側の材割当は UE5.7 で効かない実測 →
+	// **コンポーネント側で差す**。11_reimport_gears が MI_GearMask4_<mesh名> を作る）
+	// ⚠ UE5.7 の FString::Printf は checked format string（書式を変数で渡せない）→ 連結で組む
+	inline const TCHAR* GearMaskMICDir    = TEXT("/Game/XGear/Materials/");
+	inline const TCHAR* GearMaskMICPrefix = TEXT("MI_GearMask4_");
+	inline const TCHAR* GearMaskMICSuffix = TEXT("");   // 実ファイル名 = MI_GearMask4_<KEY>（実測）
+	// v10.3: **経路が実際に効くようになって初めて意味を持つ値**。A/B 実測（Mul 0 → 60 で自機域
+	// 輝度 ×1.99・60 は白飛び）から実用域の 12 を既定に置く。最終値は Ric 実走で裁定
+	constexpr float VIS_GearEmissiveMulDefault = 12.0f;
 	// 機体ライト（サイリウム撤去 → 光源を動かす転換 = docs/16。全て影なし・半径 CFG）
 	constexpr float VIS_MobLightLm     = 1500.f; // PE = 橙（v10.1: 2600 → 1500 = 内部発光へ移行）
 	constexpr float VIS_MobLightRadM   = 6.f;    // 9 → 6
 	constexpr float VIS_GuardLightLm   = 6000.f; // Guardian = 紫（9000 → 6000）
 	constexpr float VIS_GuardLightRadM = 18.f;
-	constexpr float VIS_PrismLightLm   = 3800.f; // PRISM 基準機（v10.1: 6500 → 3800 = MID 発光が主役）
+	constexpr float VIS_PrismLightLm   = 900.f;  // v10.3: 3800 → 900（同上） // PRISM 基準機（v10.1: 6500 → 3800 = MID 発光が主役）
 	// 新機体 conform（Transform のみ = docs/13 検品規律）: raw 全幅 0.978m → GM 帯 1.35m
 	inline float GearMeshScaleMul(const FString& Key)
 	{

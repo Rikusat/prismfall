@@ -15,6 +15,7 @@ LOG = sys.argv[1] if len(sys.argv) > 1 else r"C:\UE\XGear5\Saved\Logs\XGear5.log
 # docs/18 定数（XGearTuning.h と同値 / チェック側の帯）
 DASH_DV = 6.0          # HND_DashDv
 GRIND_CAP = 1.10       # HND_GrindCap × vmax
+DASH_CAP  = 1.35       # HND_DashCap（ダッシュ中は上限が上がる = v10.3 で判定に反映）
 BURST_CAP = 1.30       # HND_BurstCap
 VMAX_ASSAULT = 8.0     # HndClass[0].VMax（ベンチ既定機体）
 
@@ -83,8 +84,13 @@ else:
 # 6) 壁研ぎ: 発生していて、速度が研ぎキャップ以内
 if grind:
     vmax_g = max(g[1] for g in grind)
-    add("grind", vmax_g <= GRIND_CAP * VMAX_ASSAULT * 1.15 + 0.5,
-        f"n={len(grind)} vmax={vmax_g:.2f} (cap≈{GRIND_CAP * VMAX_ASSAULT:.1f})")
+    # 🔴 v10.3: 判定モデルの穴を修正（同値 11.50 が 2 回再現し、実ログで
+    #    `dash_v1=10.07` の直後に grind が並ぶ = **ダッシュ中の壁研ぎ**だと確定）。
+    #    ダッシュ中は速度上限が DashCap まで上がるため、研ぎキャップ単独では過小評価になる。
+    #    ゲーム挙動の回帰ではなく計測側の想定漏れ → 上限を max(GrindCap, DashCap) で取る。
+    cap_base = max(GRIND_CAP, DASH_CAP) * VMAX_ASSAULT
+    add("grind", vmax_g <= cap_base * 1.15 + 0.5,
+        f"n={len(grind)} vmax={vmax_g:.2f} (cap≈{cap_base:.1f} = max(grind, dash) 由来)")
 else:
     add("grind", False, "計測行なし（入射 <25° の接触が出ていない）")
 

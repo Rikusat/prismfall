@@ -15,6 +15,10 @@
 #include "Engine/OverlapResult.h"        // 🔴 v5.2: FOverlapResult の完全型（UE5.3+ は WorldCollision.h だと前方宣言のみ）
 #include "Engine/Scene.h"                // FPostProcessSettings / EAutoExposureMethod（不具合14 明度ノブ）
 #include "Engine/World.h"
+#include "Engine/Texture.h"
+#include "Materials/MaterialInstance.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/WorldSettings.h"
@@ -119,7 +123,7 @@ static FAutoConsoleVariableRef CVarXGearHeadlight(
 bool XGearHeadlightOn() { return GXGearHeadlight != 0; }
 
 // v10.1 設計変更8: 内部発光の強さ（MID の GearEmissiveMul。既定 3.0 = オーバー目に = Ric 指示）
-static float GXGearGearEmissiveMul = 5.0f;
+static float GXGearGearEmissiveMul = 12.0f;   // v10.3 既定（A/B 実測から実用域）
 static FAutoConsoleVariableRef CVarXGearGearEmissiveMul(
 	TEXT("xgear.GearEmissiveMul"), GXGearGearEmissiveMul,
 	TEXT("gear core/crystal emissive multiplier (design change 8, default 3.0 = intentionally hot)"));
@@ -1731,11 +1735,44 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 	                         : TEXT("🔴 立ち姿勢 = conform_gear_axis の再実行が必要"));
 	// v10.1 設計変更8: 内部発光 = MID（10_build が張り替えた M_XG_GearCore 系のみ実効。
 	// 旧マテリアルではパラメータ無し = 無害な no-op）
+	// 🔴 v10.3（乖離の真因 / [MAT] ログで確定）: 11_reimport_gears がアセットへ設定した材が
+	// 実行時に反映されず、glTF 由来の元材（tripo_material_… / 親 MI_Default_Opaque）のままだった。
+	// → **コンポーネント側で MIC をロードして差す**（アセット割当の成否に依存しない確実な経路）
+	const FString MicName = FString(GearMaskMICPrefix) + Key + GearMaskMICSuffix;
+	const FString MicPath = FString(GearMaskMICDir) + MicName + TEXT(".") + MicName;
+	UMaterialInterface* MaskMIC = LoadObject<UMaterialInterface>(nullptr, *MicPath);
+	if (MaskMIC)
+	{
+		Body->SetMaterial(0, MaskMIC);
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[MAT] 🔴 発光 MIC が見つからない: %s"), *MicPath);
+	}
 	if (UMaterialInterface* M0 = Body->GetMaterial(0))
 	{
 		UMaterialInstanceDynamic* GearMid = UMaterialInstanceDynamic::Create(M0, this);
 		GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"), GXGearGearEmissiveMul);
 		Body->SetMaterial(0, GearMid);
+		// 🔴 v10.3（Ric 差し戻し = CC 検証と実機の乖離）: 見た目の変更は**必ずランタイムログで
+		// 機械証明**する。実写スクショは CC 環境の証明にしかならない（docs/13 §11 に正典化）。
+		// 毎起動 1 行/機体: どの材が・どの親から・どのマスクで・どの強さで適用されたか
+		UMaterialInterface* Applied = Body->GetMaterial(0);
+		const UMaterialInstance* AppliedMI = Cast<UMaterialInstance>(Applied);
+		const UMaterialInterface* Parent = AppliedMI ? AppliedMI->Parent.Get() : nullptr;
+		const UMaterialInstance* ParentMI = Cast<UMaterialInstance>(Parent);
+		const UMaterialInterface* GrandParent = ParentMI ? ParentMI->Parent.Get() : nullptr;
+		const float MulRead = GearMid->K2_GetScalarParameterValue(TEXT("GearEmissiveMul"));
+		UTexture* MaskTex = GearMid->K2_GetTextureParameterValue(TEXT("EmissiveMask"));
+		const bool bDefaultMat = Parent && Parent->GetName().Contains(TEXT("Default"));
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[MAT] %s mat=%s parent=%s grand=%s GearEmissiveMul=%.2f mask=%s %s"),
+		       *Key, *Applied->GetName(),
+		       Parent ? *Parent->GetName() : TEXT("(なし)"),
+		       GrandParent ? *GrandParent->GetName() : TEXT("(なし)"),
+		       MulRead, MaskTex ? *MaskTex->GetName() : TEXT("🔴なし"),
+		       (bDefaultMat || !MaskTex) ? TEXT("🔴 発光経路が成立していない")
+		                                 : TEXT("OK（発光経路 = マスク材）"));
 	}
 	BladeMarker->SetHiddenInGame(true);
 }

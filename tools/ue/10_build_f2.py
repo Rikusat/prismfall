@@ -910,7 +910,7 @@ try:
                                             unreal.Rotator(0, 0, 0))
             li.set_actor_label(label + "_light")
             lc = li.get_editor_property("point_light_component")
-            try_props(lc, [("intensity", 12000.0),
+            try_props(lc, [("intensity", 4000.0),   # v10.3: 12000 → 4000（床アルベド 5.5 倍化で過剰照度）
                            ("light_color", unreal.Color(int(MAGENTA[0] * 255), int(MAGENTA[1] * 255),
                                                         int(MAGENTA[2] * 255), 255)),
                            ("attenuation_radius", 4500.0), ("cast_shadows", False)], label)
@@ -960,10 +960,10 @@ try:
                                         unreal.Rotator(0, 0, 0))
         li.set_actor_label(f"F2_ZONE_{z}_light")
         lc = li.get_editor_property("point_light_component")
-        try_props(lc, [("intensity", 12000.0),
+        try_props(lc, [("intensity", 4000.0),   # v10.3: 12000 → 4000（床アルベド 5.5 倍化で過剰照度）
                        ("light_color", unreal.Color(int(hue[0] * 255), int(hue[1] * 255),
                                                     int(hue[2] * 255), 255)),
-                       ("attenuation_radius", 3500.0), ("cast_shadows", False)], z)
+                       ("attenuation_radius", 2400.0), ("cast_shadows", False)], z)
         n_guard += 1
     report["guardians"] = n_guard
 
@@ -1010,10 +1010,10 @@ try:
                                             unreal.Rotator(0, 0, 0))
             li.set_actor_label(f"F2_SLOT_{sid}_light")
             lc = li.get_editor_property("point_light_component")
-            try_props(lc, [("intensity", 12000.0),
+            try_props(lc, [("intensity", 4000.0),   # v10.3: 12000 → 4000（床アルベド 5.5 倍化で過剰照度）
                            ("light_color", unreal.Color(int(hue[0] * 255), int(hue[1] * 255),
                                                         int(hue[2] * 255), 255)),
-                           ("attenuation_radius", 3500.0), ("cast_shadows", False)], sid)
+                           ("attenuation_radius", 2400.0), ("cast_shadows", False)], sid)
             n_cry += 1
     report["cry_landmarks"] = n_cry
 

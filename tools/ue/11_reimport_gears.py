@@ -235,14 +235,21 @@ try:
         if key in mask_tex:
             mel.set_material_instance_texture_parameter_value(mi, "EmissiveMask", mask_tex[key])
         eal.save_loaded_asset(mi)
+        # アセット側への割当も試みる（環境で効かないことがある = v10.3 実測）。
+        # 実効は **ランタイムのコンポーネント割当**（XGearPawn が MI_GearMask4_* をロード）が担う
         sm = mesh.get_editor_property("static_materials")
+        applied_asset = False
         if sm:
             m0 = sm[0]
             m0.set_editor_property("material_interface", mi)
             sm[0] = m0
             mesh.set_editor_property("static_materials", sm)
             eal.save_loaded_asset(mesh)
+            sm2 = mesh.get_editor_property("static_materials")
+            applied_asset = bool(sm2) and sm2[0].get_editor_property("material_interface") == mi
             n_mic += 1
+        unreal.log_warning(f"[11] {key} MIC={mi.get_name()} アセット割当="
+                           f"{'成功' if applied_asset else '🔴 効かず（ランタイム割当で担保）'}")
         b = mesh.get_bounds().box_extent
         unreal.log(f"[11] {key} 反映（bounds={b.x * 2 / 100:.2f}×{b.y * 2 / 100:.2f}×{b.z * 2 / 100:.2f}m"
                    f" / mask={'有' if key in mask_tex else '無'}）")
