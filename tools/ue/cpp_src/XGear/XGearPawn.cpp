@@ -119,7 +119,7 @@ static FAutoConsoleVariableRef CVarXGearHeadlight(
 bool XGearHeadlightOn() { return GXGearHeadlight != 0; }
 
 // v10.1 設計変更8: 内部発光の強さ（MID の GearEmissiveMul。既定 3.0 = オーバー目に = Ric 指示）
-static float GXGearGearEmissiveMul = 3.0f;
+static float GXGearGearEmissiveMul = 5.0f;
 static FAutoConsoleVariableRef CVarXGearGearEmissiveMul(
 	TEXT("xgear.GearEmissiveMul"), GXGearGearEmissiveMul,
 	TEXT("gear core/crystal emissive multiplier (design change 8, default 3.0 = intentionally hot)"));
@@ -1714,18 +1714,21 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 	// conform 済み実寸（全幅 1.35m 基準）× 機体スケール（V9-3）× キー別 conform 係数
 	//（v9.2: GM_PRISM_01 は raw 0.978m → Transform のみで 1.35m へ = docs/13 検品規律）
 	Body->SetWorldScale3D(FVector(EvolutionScale * GearMeshScaleMul(Key)));
-	Body->SetRelativeLocation(FVector(0.f, 0.f, -Capsule->GetScaledCapsuleHalfHeight() + 12.f));
+	// v10.2: 軸正規化により**原点 = 接地面中心**（全機共通）→ カプセル底 + 2cm に置けば全機が同じ
+	// 接地感になる（キー別のオフセット調整が要らない = conform 正規化の効能）
+	Body->SetRelativeLocation(FVector(0.f, 0.f, -Capsule->GetScaledCapsuleHalfHeight() + 2.f));
 	// 不具合22（v10.1）: キー別軸差の吸収。スピンとの合成は Yaw∘Fix の Quat 順（単一 Rotator に
 	// 混ぜるとピッチ軸がスピンに連れ回る）。[GEAR] ログ = 機械検収（Z 大 = 立ち姿勢の検知）
 	MeshRotFixQuat = GearMeshRotFix(Key).Quaternion();
 	Body->SetRelativeRotation(
 		(FRotator(0.f, VisualYawDeg, 0.f).Quaternion() * MeshRotFixQuat).Rotator());
 	const FVector Ext = GearMesh->GetBounds().BoxExtent;
-	UE_LOG(LogTemp, Log, TEXT("[GEAR] %s bounds=(%.2f, %.2f, %.2f)m fix=%s %s"),
-	       *Key, Ext.X / M2CM * 2.f, Ext.Y / M2CM * 2.f, Ext.Z / M2CM * 2.f,
-	       *GearMeshRotFix(Key).ToCompactString(),
-	       (Ext.Z > FMath::Max(Ext.X, Ext.Y) * 0.6f && GearMeshRotFix(Key).IsNearlyZero())
-	           ? TEXT("🔴 立ち姿勢の疑い（補正なし）") : TEXT("OK"));
+	// v10.2 機械検収: 軸正規化後は必ず「板」= 厚み比 < 0.5。超えたら conform 漏れとして 🔴
+	const float ThickRatio = Ext.Z / FMath::Max(FMath::Max(Ext.X, Ext.Y), 1.f);
+	UE_LOG(LogTemp, Log, TEXT("[GEAR] %s bounds=(%.2f, %.2f, %.2f)m 厚み比=%.2f %s"),
+	       *Key, Ext.X / M2CM * 2.f, Ext.Y / M2CM * 2.f, Ext.Z / M2CM * 2.f, ThickRatio,
+	       ThickRatio < 0.5f ? TEXT("OK（y-up 正規化済み）")
+	                         : TEXT("🔴 立ち姿勢 = conform_gear_axis の再実行が必要"));
 	// v10.1 設計変更8: 内部発光 = MID（10_build が張り替えた M_XG_GearCore 系のみ実効。
 	// 旧マテリアルではパラメータ無し = 無害な no-op）
 	if (UMaterialInterface* M0 = Body->GetMaterial(0))

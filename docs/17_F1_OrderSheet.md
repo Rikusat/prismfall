@@ -104,3 +104,44 @@
 `Ancient monolithic pillar of layered dark metal and glowing crystal veins, guardian nest marker obelisk, dystopian sci-fi, PBR`
 - 検品時の conform 目標は本表の寸法帯。四足・横長型は高さでなく**最大差し渡し**で conform（CLAUDE.md §6）。
 - ⚠ ポリ数は記録のみ（Nanite 前提）。リメッシュ・メッシュ編集は禁止（docs/13 §4）。
+
+---
+
+## §3 v10.2 追加の発注要件（2026-08-17）
+
+### 3a. 🔴 新規機体（GM_*）の必須項目 — マテリアル slot 分離
+
+以後の機体発注では**必ず**次を仕様に含める（これがあると発光マスク生成すら不要になり、
+docs/16 §8h の問題が**上流で消える**）:
+
+```
+Output the model with SEPARATE MATERIAL SLOTS:
+  slot 1 "core"    : the central gem / power core
+  slot 2 "crystal" : the blades and crystalline parts
+  slot 3 "metal"   : armor, frame, mechanical parts
+Do not merge them into a single material. Keep one UV set.
+```
+- 併せて **y-up・前方 +X・原点は接地面中心**を指定すると `conform_gear_axis` が恒等で通る
+  （指定が効かない生成器でも、こちらの conform で正規化されるので必須ではない）。
+
+### 3b. Guardian のリグ付き再生成（案2 確定 / 3D AI Studio「リギング & アニメーション」）
+
+**発注ブロック（コピペ用）**:
+```
+Rig this creature for game animation and export a rigged, animated GLB.
+Skeleton: a single root bone, a spine chain, and INDEPENDENT limbs
+  (four legs, each with hip / knee / ankle joints) plus a head and a tail if present.
+Skin weights: max 4 bone influences per vertex, normalized.
+Animation clips (loopable where noted):
+  1) idle            (loop, 2-3 s, subtle breathing / weight shift)
+  2) walk            (loop, 1.0-1.5 s per cycle, heavy quadruped gait)
+  3) run             (loop, 0.6-0.9 s per cycle)
+  4) attack_windup   (0.8-1.2 s, rear up and raise the forelimb / hammer)
+  5) attack_hit      (0.3-0.5 s, slam down)
+  6) turn_in_place   (loop or 1 s, pivot the body)
+Keep the bind pose Y-up, facing +X. Keep the original silhouette and materials.
+```
+- **出力形式**: GLB（スキン + アニメーション同梱）。テクスチャは埋め込み。
+- **寸法**: 全高 12.0m 相当（正規化出力なら conform でスケールを合わせる）。
+- **検品**: `py -3 tools/check_skeletal_glb.py <glb>`（docs/13 §10 の 7 項目）。
+- **最初の 1 体 = SEN_CRUSHER_WARDEN**（理由 = docs/24 §6.1）。

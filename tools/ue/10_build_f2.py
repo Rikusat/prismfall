@@ -260,27 +260,54 @@ try:
     # 全 AI glb は 1 マテリアル（実測）→ slot 分離は不可能。代替 = テクスチャ由来マスク:
     # 結晶/ジェム = 高彩度・金属 = 低彩度 → 彩度をキーに emissive を分離（メッシュ・テクスチャ無加工）。
     # ランタイムの強さは xgear.GearEmissiveMul（既定 3.0 = オーバー目 / Ric 指示）
-    core_path = f"{MAT_DIR}/M_XG_GearCore"
-    if not eal.does_asset_exist(core_path):
-        cm = at.create_asset("M_XG_GearCore", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    # v10.2 修正: 既定テクスチャ無し → Normal サンプラー不整合でコンパイル失敗していた（実測）
+    # → 実テクスチャを既定に入れた新名の材へ差し替え（名前冪等の罠回避）
+    proto_b = proto_o = proto_n = None
+    for _mp in (eal.list_assets(AI_ROOT, recursive=True) or []):
+        if eal.find_asset_data(_mp).asset_class_path.asset_name != "Texture2D":
+            continue
+        _nm = _mp.rsplit("/", 1)[-1].lower()
+        if "emask" in _nm:
+            continue
+        if "normal" in _nm and proto_n is None:      # 🔴 "NormalGL" は "orm" を含む（真因）
+            proto_n = eal.load_asset(_mp)
+        elif "orm" in _nm and proto_o is None:
+            proto_o = eal.load_asset(_mp)
+        elif "color" in _nm and proto_b is None:
+            proto_b = eal.load_asset(_mp)
+    core_path = f"{MAT_DIR}/M_XG_GearCore4"
+    if not eal.does_asset_exist(core_path) and proto_b is not None:
+        cm = at.create_asset("M_XG_GearCore4", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
         tb = mel.create_material_expression(cm, unreal.MaterialExpressionTextureSampleParameter2D, -900, -300)
         tb.set_editor_property("parameter_name", "BaseTex")
+        tb.set_editor_property("texture", proto_b)
         mel.connect_material_property(tb, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
         to = mel.create_material_expression(cm, unreal.MaterialExpressionTextureSampleParameter2D, -900, 0)
         to.set_editor_property("parameter_name", "ORMTex")
+        if proto_o is not None:
+            to.set_editor_property("texture", proto_o)
         try:
             to.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
         except Exception:  # noqa: BLE001
             pass
         mel.connect_material_property(to, "G", unreal.MaterialProperty.MP_ROUGHNESS)
         mel.connect_material_property(to, "B", unreal.MaterialProperty.MP_METALLIC)
+        # 法線は「設定 → 読み戻し検証 → 不一致なら非接続」（材の compile 失敗を構造的に防ぐ）
         tn = mel.create_material_expression(cm, unreal.MaterialExpressionTextureSampleParameter2D, -900, 300)
         tn.set_editor_property("parameter_name", "NormalTex")
+        ok_n = False
         try:
             tn.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
-        except Exception:  # noqa: BLE001
-            pass
-        mel.connect_material_property(tn, "RGB", unreal.MaterialProperty.MP_NORMAL)
+            if proto_n is not None:
+                tn.set_editor_property("texture", proto_n)
+            tn.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+            ok_n = "NORMAL" in str(tn.get_editor_property("sampler_type")).upper()
+        except Exception as ex:  # noqa: BLE001
+            unreal.log_warning(f"[10] NormalTex 設定不可: {ex!r}")
+        if ok_n:
+            mel.connect_material_property(tn, "RGB", unreal.MaterialProperty.MP_NORMAL)
+        else:
+            unreal.log_warning("[10] 🔴 法線サンプラー不整合 → 法線は非接続で退避")
         mr = mel.create_material_expression(cm, unreal.MaterialExpressionComponentMask, -650, -420)
         mr.set_editor_property("r", True)
         mr.set_editor_property("g", False)
@@ -335,7 +362,7 @@ try:
         mel.recompile_material(cm)
         eal.save_asset(core_path)
         unreal.log_warning("[10] M_XG_GearCore 作成（彩度キー emissive = 設計変更8）")
-    core_mat = eal.load_asset(core_path)
+    core_mat = eal.load_asset(core_path) if eal.does_asset_exist(core_path) else None
 
     # AI 配下の全 StaticMesh（機体/PE/Guardian）へ MIC を張り替え（色言語 = 各自ライトで維持）
     n_core = 0
@@ -343,6 +370,8 @@ try:
         ad = eal.find_asset_data(mp)
         if ad.asset_class_path.asset_name != "StaticMesh":
             continue
+        if "/GM_" in mp:
+            continue   # v10.2: 機体は 11_reimport_gears の発光マスク材が担当（案D）
         mesh2 = eal.load_asset(mp)
         folder = mp.rsplit("/", 2)[0]
         base = orm = nrm = None
@@ -351,20 +380,22 @@ try:
             if td.asset_class_path.asset_name != "Texture2D":
                 continue
             nm = tp2.rsplit("/", 1)[-1].lower()
-            if "color" in nm and base is None:
-                base = eal.load_asset(tp2)
+            if "normal" in nm and nrm is None:      # 🔴 "NormalGL" は "orm" を含む（真因）
+                nrm = eal.load_asset(tp2)
             elif "orm" in nm and orm is None:
                 orm = eal.load_asset(tp2)
-            elif "normal" in nm and nrm is None:
-                nrm = eal.load_asset(tp2)
+            elif "color" in nm and base is None:
+                base = eal.load_asset(tp2)
         if not base:
             continue
         key_name = mp.rsplit("/", 1)[-1].split(".")[0]
-        mi_path = f"{MAT_DIR}/MI_GearCore_{key_name}"
+        if core_mat is None:
+            continue
+        mi_path = f"{MAT_DIR}/MI_GearCore4_{key_name}"
         if eal.does_asset_exist(mi_path):
             mi = eal.load_asset(mi_path)
         else:
-            mi = at.create_asset(f"MI_GearCore_{key_name}", MAT_DIR,
+            mi = at.create_asset(f"MI_GearCore4_{key_name}", MAT_DIR,
                                  unreal.MaterialInstanceConstant,
                                  unreal.MaterialInstanceConstantFactoryNew())
             mi.set_editor_property("parent", core_mat)
@@ -385,8 +416,10 @@ try:
             n_core += 1
     unreal.log_warning(f"[10] 内部発光 MIC 張り替え {n_core} メッシュ（AI 配下・彩度キー）")
 
-    m_track = make_simple_mat("M_F2_TrackV10", (0.010, 0.009, 0.016), 0.30, metal=0.45)
-    m_net = make_simple_mat("M_F2_NetV10", (0.018, 0.015, 0.028), 0.55, metal=0.15)
+    # v10.2 段差視認性（原因 = アルベド 1% で光が返らない。実測: 静止時の床輝度 7.9/255）:
+    # 走路 = 反射を残したまま**光が返る**明度へ / 低床 = マットで質感差 → 境界が読める
+    m_track = make_simple_mat("M_F2_TrackV102", (0.055, 0.052, 0.075), 0.28, metal=0.45)
+    m_net = make_simple_mat("M_F2_NetV102", (0.030, 0.026, 0.044), 0.75, metal=0.08)
     m_ramp = make_simple_mat("M_F2_Ramp", (0.02, 0.02, 0.03), 0.3, emis_rgb=PURPLE, emis_k=1.2)
     m_edge = make_simple_mat("M_F2_EdgeLine", (0.02, 0.01, 0.04), 0.3,
                              emis_rgb=PURPLE, emis_k=2.2)
@@ -443,13 +476,58 @@ try:
         spawn_prim("F2_TRK_CHORD_EW", CUBE, (0, 0, -0.32 * M2CM),
                    (2 * LOOP_A * 0.98, CHORD_W, 0.6), mat=m_track, tags=["XG_DECK"])
         n_seg += 2
-        # エッジライン（発光ガイド = 読める曲率 §2。内外 2 本ずつは過剰 → 外縁のみ）
-        for label, cx, cy, yaw in (("N", 0, LOOP_A + LOOP_W / 2 - 0.6, 0),
-                                   ("S", 0, -(LOOP_A + LOOP_W / 2 - 0.6), 0),
-                                   ("E", LOOP_A + LOOP_W / 2 - 0.6, 0, 90),
-                                   ("W", -(LOOP_A + LOOP_W / 2 - 0.6), 0, 90)):
-            spawn_prim(f"F2_TRK_EDGE_{label}", CUBE, (cx * M2CM, cy * M2CM, 0.06 * M2CM),
-                       (L_st, 0.5, 0.12) if yaw == 0 else (0.5, L_st, 0.12), mat=m_edge)
+        # v10.2 エッジライン: **全周（直線 + 角アーク）の内外縁 + 弦の縁**を発光で示す。
+        # 旧実装は 4 直線の外縁のみ = 角と弦の段差が無標示だった（Ric「段差が見えません」の一因）
+        def loop_edge_points(off, n_arc=8):
+            """中心線から法線方向 off だけ外にずらした周回点列（角丸正方形）"""
+            cc = LOOP_A - LOOP_RC
+            a = LOOP_A + off
+            r = LOOP_RC + off
+            pts = []
+            pts.append((-cc, a))
+            pts.append((cc, a))
+            for k in range(1, n_arc + 1):     # NE 角 90°→0°
+                th = math.radians(90 - 90 * k / n_arc)
+                pts.append((cc + r * math.cos(th), cc + r * math.sin(th)))
+            pts.append((a, -cc))
+            for k in range(1, n_arc + 1):     # SE 角 0°→−90°
+                th = math.radians(-90 * k / n_arc)
+                pts.append((cc + r * math.cos(th), -cc + r * math.sin(th)))
+            pts.append((-cc, -a))
+            for k in range(1, n_arc + 1):     # SW 角 270°→180°
+                th = math.radians(270 - 90 * k / n_arc)
+                pts.append((-cc + r * math.cos(th), -cc + r * math.sin(th)))
+            pts.append((-a, cc))
+            for k in range(1, n_arc + 1):     # NW 角 180°→90°
+                th = math.radians(180 - 90 * k / n_arc)
+                pts.append((-cc + r * math.cos(th), cc + r * math.sin(th)))
+            return pts
+
+        n_edge = [0]   # モジュール直下スコープのため list で可変カウンタ（nonlocal 不可）
+
+        def emit_edge(pts, tag, close=True):
+            seq = pts + [pts[0]] if close else pts
+            for i in range(len(seq) - 1):
+                (x0, y0), (x1, y1) = seq[i], seq[i + 1]
+                d = math.hypot(x1 - x0, y1 - y0)
+                if d < 0.2:
+                    continue
+                spawn_prim(f"F2_TRK_EDGE_{tag}_{n_edge[0]:03d}", CUBE,
+                           ((x0 + x1) * 0.5 * M2CM, (y0 + y1) * 0.5 * M2CM, 0.06 * M2CM),
+                           (d * 1.02, 0.6, 0.12), mat=m_edge,
+                           rot=(0, math.degrees(math.atan2(y1 - y0, x1 - x0)), 0))
+                n_edge[0] += 1
+
+        emit_edge(loop_edge_points(LOOP_W / 2 - 0.5), "OUT")     # 外縁
+        emit_edge(loop_edge_points(-(LOOP_W / 2 - 0.5)), "IN")   # 内縁（内側も −0.8m の段差）
+        # 弦の縁（ループ内側の区間だけ = 走路上の二重線を避ける）
+        y_in = LOOP_A - LOOP_W / 2 - 1.0
+        for sx in (1, -1):
+            emit_edge([(sx * (CHORD_W / 2 - 0.5), -y_in), (sx * (CHORD_W / 2 - 0.5), y_in)],
+                      "CHNS", close=False)
+            emit_edge([(-y_in, sx * (CHORD_W / 2 - 0.5)), (y_in, sx * (CHORD_W / 2 - 0.5))],
+                      "CHEW", close=False)
+        unreal.log(f"✅ エッジライン {n_edge[0]} 本（全周内外 + 弦 = 段差の位置を光で示す / v10.2）")
         report["track_segments"] = n_seg
         unreal.log(f"✅ 走行面 = プロシージャル（角丸正方形 a={LOOP_A:.0f} Rc={LOOP_RC:.0f} "
                    f"幅{LOOP_W:.0f} + 弦{CHORD_W:.0f}×2 = 周回 ~865m・完全幾何 = 不具合20 根治）")

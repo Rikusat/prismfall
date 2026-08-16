@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from check_tower_glb import IDENT, accessor_floats, accessor_indices, mat_mul, node_matrix, read_glb, xform  # noqa: E402
 
 
-def collect_tris(g, blob):
+def collect_tris(g, blob, stride=1):
     tris = []
     bbox = [[1e9] * 3, [-1e9] * 3]
 
@@ -33,7 +33,7 @@ def collect_tris(g, blob):
                     idxs = accessor_indices(g, blob, prim["indices"])
                 else:
                     idxs = list(range(len(pos) // 3))
-                for t in range(len(idxs) // 3):
+                for t in range(0, len(idxs) // 3, stride):
                     p = []
                     for k in range(3):
                         i = idxs[t * 3 + k]
@@ -90,8 +90,9 @@ def main():
     glb = sys.argv[1]
     prefix = sys.argv[2]
     px = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else 1200
+    stride = int(sys.argv[sys.argv.index("--stride") + 1]) if "--stride" in sys.argv else 1
     g, blob = read_glb(glb)
-    tris, bbox = collect_tris(g, blob)
+    tris, bbox = collect_tris(g, blob, stride)
     W = [bbox[1][k] - bbox[0][k] for k in range(3)]
     print("%s tris=%d bbox=%.3f x %.3f x %.3f" % (os.path.basename(glb), len(tris), *W))
     os.makedirs(os.path.dirname(prefix) or ".", exist_ok=True)

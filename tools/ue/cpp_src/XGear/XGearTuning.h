@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v10.0 (2026-08-16 アングル最終化/前照灯/HUD規約/捕食/質感)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v10.2 (2026-08-17 軸conform正規化/発光マスク/段差視認性)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -378,7 +378,7 @@ namespace XGearTuning
 	constexpr float VIS_TrailLifeSec       = 1.4f;    // フェード寿命
 	constexpr float VIS_TrailZOffsetM      = 0.06f;   // 床上オフセット（Z ファイト回避）
 	constexpr float VIS_TrailMinSpeedMps   = 2.0f;    // これ未満では軌跡を出さない
-	constexpr float VIS_TrailGlowK         = 8.f;     // エミッシブ強度係数
+	constexpr float VIS_TrailGlowK     = 4.4f;  // v10.2: 8.0 → 4.4（新アングルでは軌跡が機体を白飛びさせ、内部発光が読めなかった実測）     // エミッシブ強度係数
 	// 執行 = 結晶片の雲（G-4 / docs/21 §3e の3段: コア閃 → 破片放射 → 滞留）
 	constexpr int32 VIS_ShardCount         = 42;
 	constexpr float VIS_ShardLifeSec       = 2.0f;
@@ -462,21 +462,12 @@ namespace XGearTuning
 	inline const FLinearColor ZoneHue[4] = {
 		{1.0f, 0.55f, 0.10f}, {0.10f, 0.80f, 1.0f}, {1.0f, 0.15f, 0.70f}, {0.45f, 0.20f, 0.95f}};
 
-	// 不具合22（v10.1 最終解決）: メッシュ軸差のキー別吸収（回転 Transform のみ = 検品規律内）。
-	// 🔴 根本原因 = glb の up 軸の個体差（オフライン実測 / PROGRESS v10.1）:
-	//   y-up 正規（機体が y 薄板）= GM_PRISM_01 0.15 / GM_EVO_01 0.25 → 補正 0
-	//   z-up 出力（本体が glTF y に立つ）= R01 1.16 / R02 1.35 / R03 1.40 / EVO_02 1.23 / EVO_03 1.17
-	//   → UE 取込で前傾・直立に見える → pitch −90 で水平化（符号はリグ実測で確定）
-	// スピンとの合成は Quat 順序（Yaw∘Fix）で行う — 単一 FRotator に混ぜると
-	// ピッチ軸がスピンと一緒に回る（v10.1 で修正した合成バグ）
-	inline FRotator GearMeshRotFix(const FString& Key)
+	// 🔴 不具合22（v10.2 根本解決 / Ric「設計から見直せ」）: キー別ランタイム補正は**撤去**。
+	// 軸は **conform 段階で正規化**する（tools/conform_gear_axis.py = PCA + 面法線 + 質量分布の
+	// 重み付き投票で盤面を推定し、y-up / 前方 +X / 原点 = 接地面中心へ剛体変換。docs/13 §9）。
+	// 本関数は互換のため恒等を返すだけ = 「補正が要るモデルは受け入れない」という設計上の宣言。
+	inline FRotator GearMeshRotFix(const FString& /*Key*/)
 	{
-		// EVO_03 は bounds ほぼ立方（1.90×1.15×1.17）= 軸が曖昧 → 補正対象外（Ric 実走で個別確認）
-		if (Key.Contains(TEXT("EVO_R01")) || Key.Contains(TEXT("EVO_R02"))
-		    || Key.Contains(TEXT("EVO_R03")) || Key.Contains(TEXT("EVO_02")))
-		{
-			return FRotator(-90.f, 0.f, 0.f);
-		}
 		return FRotator::ZeroRotator;
 	}
 
@@ -497,7 +488,8 @@ namespace XGearTuning
 	constexpr float HL_RangeM      = 100.f;  // v10.1: 80 → 100（Ric「光量まだ上げて」= +50% 起点）
 	constexpr float HL_InnerDeg    = 14.f;
 	constexpr float HL_OuterDeg    = 28.f;
-	constexpr float HL_Lm          = 60000.f;  // 自機（v10.1: 40000 → 60000 = +50%）
+	constexpr float HL_Lm          = 38000.f;  // v10.2: 走路アルベドが 5.5 倍になり実効照度は
+	                                           // 大幅増 → 近距離の白飛びを避けて戻す（到達 100m は維持）
 	constexpr float HL_BotMul      = 0.35f;    // 敵機 = 弱灯（相手の進行方向が読める = 偏差の材料）
 	constexpr float HL_MobMul      = 0.20f;    // PE = さらに弱く
 	constexpr float HL_MobRangeM   = 30.f;
@@ -535,7 +527,7 @@ namespace XGearTuning
 	constexpr float GND_GuardShiftM    = 0.35f;  // 重心の左右移動（footfall リズム）
 	constexpr float GRD_StepFxM        = 60.f;   // 足音の砂塵 VFX を出すプレイヤー距離
 	constexpr float GRD_StepShakeM     = 40.f;   // 微カメラ振動のプレイヤー距離
-	constexpr float VIS_GearEmissiveMulDefault = 3.0f;  // 設計変更8: 内部発光の既定（オーバー目 = Ric 指示）
+	constexpr float VIS_GearEmissiveMulDefault = 5.0f;  // v10.2 Ric 暫定値（発光方式の改修後に再確認）
 	// 機体ライト（サイリウム撤去 → 光源を動かす転換 = docs/16。全て影なし・半径 CFG）
 	constexpr float VIS_MobLightLm     = 1500.f; // PE = 橙（v10.1: 2600 → 1500 = 内部発光へ移行）
 	constexpr float VIS_MobLightRadM   = 6.f;    // 9 → 6
