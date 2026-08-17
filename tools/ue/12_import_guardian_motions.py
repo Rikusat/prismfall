@@ -239,16 +239,6 @@ def verify_mesh(key, dest, want_skel=None):
     return True, "skeleton=%s ボーン数=%s" % (skel.get_name(), nb if nb >= 0 else "取得不可")
 
 
-def skeleton_path_of(key, dest):
-    """SK_<KEY> が実際に指している Skeleton のパス（名前を決め打ちしない）"""
-    try:
-        m = eal.load_asset("%s/SK_%s" % (dest, key))
-        skel = m.get_editor_property("skeleton")
-        return skel.get_path_name().split(".")[0] if skel else None
-    except Exception:  # noqa: BLE001
-        return None
-
-
 def verify_anim(anim_p, key):
     """段2 の読み戻し検証 = 読める / skeleton が SKEL_<KEY> / 尺 > 0 / フレーム > 0"""
     if not eal.does_asset_exist(anim_p):
