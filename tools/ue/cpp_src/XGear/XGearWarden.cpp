@@ -183,6 +183,11 @@ void AXGearWarden::SetupSkeletal()
 	SkelMesh->RegisterComponent();
 	SkelMesh->SetSkeletalMesh(SK);
 	SkelMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// v11.1 実測: アニメが実際に回り始めた回で 18.7ms → 36.7ms（53→27fps）。AI 生成メッシュは
+	// 高密度で毎フレームのスキニングが重い。① 距離に応じて更新間隔を落とす（URO）
+	// ② 描画されていない間はポーズを更新しない — 見た目に影響しない範囲の定石を入れる
+	SkelMesh->bEnableUpdateRateOptimizations = true;   // UE5.7: setter は無くメンバー直指定
+	SkelMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	// conform: raw 全高 ≈1.0 → 12.0m 帯（docs/00 §5g.2）。原点は足元基準なのでカプセル底へ
 	const FVector Ext = SK->GetBounds().BoxExtent;
 	const float RawH = FMath::Max(Ext.Z * 2.f, 1.f);
@@ -193,8 +198,11 @@ void AXGearWarden::SetupSkeletal()
 	Mesh->SetVisibility(false);
 	bSkeletal = true;
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[ANIM] %s スケルタル化 OK（SK=%s / raw高 %.2fm → ×%.2f = %.1fm / 静的メッシュは非表示）"),
-	       *ModelKey, *SK->GetName(), RawH / M2CM, S, GuardHeightM);
+	       TEXT("[ANIM] %s スケルタル化 OK（SK=%s / skeleton=%s / raw高 %.2fm → ×%.2f = %.1fm / "
+	            "静的メッシュは非表示）"),
+	       *ModelKey, *SK->GetName(),
+	       SK->GetSkeleton() ? *SK->GetSkeleton()->GetName() : TEXT("🔴 なし"),
+	       RawH / M2CM, S, GuardHeightM);
 	PlayMotionForState(State);
 }
 
@@ -255,6 +263,23 @@ void AXGearWarden::PlayMotionForState(EWardenState S)
 		       *StateName, *AnimPath);
 		return;
 	}
+	// 🔴 不具合23（2026-08-17）: スケルトン未紐付けのクリップは PlayAnimation が**黙って何もしない**。
+	//    「再生した」と言えてしまう silent pass の温床なので、ここで拒否して理由をログに出す。
+	USkeleton* AnimSkel = Anim->GetSkeleton();
+	USkeletalMesh* SkAsset = SkelMesh->GetSkeletalMeshAsset();
+	USkeleton* MeshSkel = SkAsset ? SkAsset->GetSkeleton() : nullptr;
+	if (!AnimSkel || (MeshSkel && AnimSkel != MeshSkel))
+	{
+		UE_LOG(LogTemp, Error,
+		       TEXT("[ANIM] 🔴 %s state=%s: クリップのスケルトンが %s（メッシュ側 %s）— "
+		            "12 の二段インポートが通っていない。プロシージャルへ退避する"),
+		       *ModelKey, *StateName,
+		       AnimSkel ? *AnimSkel->GetName() : TEXT("なし(nullptr)"),
+		       MeshSkel ? *MeshSkel->GetName() : TEXT("なし"));
+		bMotionSuppress = false;      // プロシージャル演出を戻す（棒立ちにしない）
+		CurMotionId.Empty();
+		return;
+	}
 	float Rate = Best->Rate;
 	const float Dur = Anim->GetPlayLength();
 	if (Best->bFitStateSec)
@@ -266,10 +291,69 @@ void AXGearWarden::PlayMotionForState(EWardenState S)
 	SkelMesh->SetPlayRate(Rate);
 	bMotionSuppress = Best->bSuppressProcedural;
 	CurMotionId = Best->MotionId;
+	ProofT = 0.f;                    // 切替ごとに再生証明を測り直す
+	ProofPrev = FVector::ZeroVector;
+	ProofBone = NAME_None;
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[ANIM] %s state=%s motion=%s 尺%.2fs rate=%.2f loop=%d fit=%d 抑制=%d"),
 	       *ModelKey, *StateName, *Best->MotionId, Dur, Rate, Best->bLoop ? 1 : 0,
 	       Best->bFitStateSec ? 1 : 0, bMotionSuppress ? 1 : 0);
+}
+
+// v11.1（不具合23）: 「モーションが本当に動いているか」の機械証明。
+// 見た目の主張ではなく**ボーンの実移動量**をログに出す（docs/13 §11 = 実写スクショは証明にならない）。
+void AXGearWarden::ProveMotionTick(float Dt)
+{
+	if (!bSkeletal || !SkelMesh || CurMotionId.IsEmpty())
+	{
+		return;
+	}
+	if (!SkelMesh->WasRecentlyRendered(0.5f))
+	{
+		// 描画されていない間はポーズを更新しない設定なので、静止を「異常」と誤判定しない
+		ProofT = 0.f;
+		ProofBone = NAME_None;
+		return;
+	}
+	if (ProofBone.IsNone())
+	{
+		const int32 N = SkelMesh->GetNumBones();
+		for (int32 i = 0; i < N; ++i)
+		{
+			if (SkelMesh->GetBoneName(i).ToString().Contains(TEXT("Head")))
+			{
+				ProofBone = SkelMesh->GetBoneName(i);
+				break;
+			}
+		}
+		if (ProofBone.IsNone() && N > 0)
+		{
+			ProofBone = SkelMesh->GetBoneName(FMath::Min(N - 1, 8));
+		}
+		if (ProofBone.IsNone())
+		{
+			return;
+		}
+		ProofPrev = SkelMesh->GetSocketTransform(ProofBone, RTS_Component).GetLocation();
+	}
+	ProofT += Dt;
+	if (ProofT < ANIM_ProofSec)
+	{
+		return;
+	}
+	ProofT = 0.f;
+	const FVector Now = SkelMesh->GetSocketTransform(ProofBone, RTS_Component).GetLocation();
+	const float Mm = (Now - ProofPrev).Size() * 10.f;    // cm → mm（ローカル空間 = スケール非依存）
+	ProofPrev = Now;
+	ProofMaxMm = FMath::Max(ProofMaxMm, Mm);
+	if (ProofCount++ < ANIM_ProofLogs)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ANIM] 再生検証 %s motion=%s bone=%s Δ=%.1fmm/%.1fs 最大=%.1fmm %s"),
+		       *ModelKey, *CurMotionId, *ProofBone.ToString(), Mm, ANIM_ProofSec, ProofMaxMm,
+		       ProofMaxMm > ANIM_ProofMinMm ? TEXT("→ 実際に動いている")
+		                                    : TEXT("🔴 静止 = モーションが効いていない"));
+	}
 }
 
 AXGearPawn* AXGearWarden::FindTarget() const
@@ -492,6 +576,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	const float Dt = FMath::Min(DeltaSeconds, MaxSimDt);   // D-3 安定化パターン
 	StateTimer += Dt;
+	ProveMotionTick(Dt);          // v11.1: モーションが実際に動いているかの機械証明
 
 	AXGearPawn* Candidate = FindTarget();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();

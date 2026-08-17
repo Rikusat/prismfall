@@ -63,6 +63,17 @@ def main():
     print("[SKEL] %s (%.1f MB)" % (os.path.basename(path), os.path.getsize(path) / 1048576))
     verdicts = []
 
+    # 0 密度（v11.1 追加 = 判定ではなく必ず出す参考値。発注の目安 10 万三角形以下 / docs/17 §3c）
+    tri = vert = 0
+    for m in g.get("meshes", []):
+        for pr in m.get("primitives", []):
+            if "indices" in pr:
+                tri += g["accessors"][pr["indices"]]["count"] // 3
+            vert += g["accessors"][pr["attributes"]["POSITION"]]["count"]
+    print("  密度（参考）      三角形 %s / 頂点 %s%s"
+          % (format(tri, ","), format(vert, ","),
+             "  ⚠ 10 万三角形超（キャラ 1 体の常識的水準を大きく超える / docs/17 §3c）" if tri > 100000 else ""))
+
     # 1 skins / joints
     skins = g.get("skins", [])
     joints = skins[0].get("joints", []) if skins else []

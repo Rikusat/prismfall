@@ -146,6 +146,18 @@ Keep the bind pose Y-up, facing +X. Keep the original silhouette and materials.
 - **検品**: `py -3 tools/check_skeletal_glb.py <glb>`（docs/13 §10 の 7 項目）。
 - **最初の 1 体 = SEN_CRUSHER_WARDEN**（理由 = docs/24 §6.1）。
 
+### §3c 🔴 リグ付きモデルの**密度**要件（v11.1 追加 / 2026-08-17 実測）
+
+受領した `SEN_CRUSHER_WARDEN_rig.glb` は **1,967,054 三角形 / 1,020,104 頂点**（78MB）だった。
+スキンメッシュとしては桁違いに重く、**実測で 1 体あたり frame 18.7ms → 37.3ms（53→27fps）**。
+以後の発注では次を明記する:
+
+- **三角形数の目標: 10 万以下**（キャラクター 1 体として通常の水準。3D AI Studio の
+  ポリゴン数設定を「低め」にする / Smart Low-Poly を使う）。
+- 受領後の対処（CC 側で自動化済み）: **スケルタル Nanite を有効化**して読み戻し確認
+  （`12_import_guardian_motions.py` の `enable_nanite`）。それでも重い場合は LOD 生成を検討。
+- 検品ツールにも密度を出す（`check_skeletal_glb.py` に三角形数の表示 = 次回改修）。
+
 ## §4 Guardian モーションの発注順（v11 / 2026-08-17）
 
 受領済み = **look_around（索敵・12.5s・ループ可）**。以後は下の優先順で 1 本ずつ発注する。

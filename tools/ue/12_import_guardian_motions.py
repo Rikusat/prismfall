@@ -1,17 +1,38 @@
 """
-12_import_guardian_motions.py — v11: Guardian のスケルタル資産 + モーションの取り込み（冪等）
+12_import_guardian_motions.py — v11.1: Guardian のスケルタル資産 + モーションの**二段**取り込み
 
 **モーションを増やす手順（docs/24 §7）**:
   ① `assets/ai_processed/guardian_motions/<KEY>_<motion_id>.glb` を置く
   ② `data/guardian_motions.txt` に 1 行足す
   ③ `py -3 tools/xgear_ready.py --field f2` を実行 ← 本スクリプトが自動で走る
 
-やること:
-  ① base（<KEY>_look_around.glb など最初に見つかった 1 本）を取り込み、
-     SkeletalMesh を `SK_<KEY>`・Skeleton を `SKEL_<KEY>` に**正規名へ改名**
-  ② 各 glb の AnimSequence を `A_<KEY>_<motion_id>` へ改名（= C++ の命名規約）
-     別スケルトンで入った場合は base スケルトンへ寄せ、駄目なら 🔴 を出して停止しない
-  ③ `data/guardian_motions.txt` を Content/XGear/Data/ へ複製（C++ が実行時に読む単一真実源）
+🔴 **不具合23 の真因（2026-08-17 実測）**: v11 は 1 段で全 glb を既定パイプラインに投げ、
+   後から `rename_asset` で正規名へ寄せていた。Interchange は **ソースごとにサブフォルダ**
+   （`<dest>/<source>/SkeletalMeshes/...`）へ吐くため、
+   ① 2 回目の実行で「新規資産」が毎回生まれる（冪等でない）
+   ② `<KEY>_rig.glb` からも AnimSequence が生成され、それを改名した `A_<KEY>_rig` は
+      **スケルトン未紐付け**（`Skeleton == nullptr`）→ 保存時に AssetCheck Error → 5c FAIL
+   ③ パッケージを跨ぐ改名で AnimSequence ↔ Skeleton の紐付けが壊れる
+   → **UE の作法どおり二段に分離**する（下記）。
+
+**段1**: `<KEY>_rig.glb`（無ければ最初の glb）から **SkeletalMesh + Skeleton のみ**生成
+         （`animation_pipeline.import_animations = False`）。生成された Skeleton パスをログ。
+**段2**: 各モーション glb を **段1 の Skeleton を明示指定**して**アニメーションのみ**取り込み
+         （`common_skeletal_meshes_and_animations_properties.skeleton = SKEL_<KEY>`
+          + `import_only_animations = True`）。
+
+各段で**読み戻し検証**を行う（docs/13 §11: silent pass を作らない）。
+検証が落ちた資産は**残さず削除して作り直す**（壊れた AnimSequence が 1 つ残ると 5c が毎回落ちる）。
+
+🔴 **最深部（冷→温の 2 連続ランで確定）**: `rename_asset` はメモリ上の参照を直すが
+   **参照元のパッケージを保存しない**。インポート時に SkeletalMesh が保存された後で Skeleton を
+   改名すると、ディスク上の SK→Skeleton 参照が古いパスに残り、**次のセッションで
+   `SK.skeleton == None`** になる（= Ric ログの `Skeleton == nullptr`）。
+   → **改名の直後に参照元を保存し直す**（`persist()`）。温ラン（新セッション）で skip 通過を確認済み。
+
+冪等性: 既存資産が**検証を通れば skip**・**通らなければ削除して再取り込み**。
+        環境変数 `XG_MOTION_REIMPORT=1` で強制再取り込み。
+        受入は必ず**冷（--fresh-motions）→ 温（そのまま再実行）の 2 連続**で確認する（docs/13 §11.1）。
 """
 
 import os
@@ -24,109 +45,389 @@ REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
 SRC_DIR = os.path.join(REPO, "assets", "ai_processed", "guardian_motions")
 TABLE_SRC = os.path.join(REPO, "data", "guardian_motions.txt")
 AI_ROOT = "/Game/XGear/AI"
+UE_CONTENT = r"C:\UE\XGear5\Content"
 CONTENT_DATA = os.path.join(r"C:\UE\XGear5", "Content", "XGear", "Data")
+BASE_ID = "rig"          # <KEY>_rig.glb = 素体（モーションではない）
+FORCE = os.environ.get("XG_MOTION_REIMPORT", "") == "1"
 
 eal = unreal.EditorAssetLibrary
 at = unreal.AssetToolsHelpers.get_asset_tools()
+FAILS = []
 
-unreal.log_warning("=== 12_import_guardian_motions v1 START（v11 スケルタル + モーション） ===")
-err = None
+
+def log(s):
+    unreal.log_warning("[12] " + s)
+
+
+def fail(s):
+    FAILS.append(s)
+    unreal.log_error("[12] 🔴 " + s)
+
+
+def cls_of(path):
+    """読み込まずにクラス名を得る（壊れた資産は load すると例外になるため）"""
+    ad = eal.find_asset_data(path)
+    try:
+        return ad.asset_class_path.asset_name
+    except Exception:  # noqa: BLE001
+        return "?"
+
+
+def uasset_file(pkg):
+    """/Game/A/B → C:\\UE\\XGear5\\Content\\A\\B.uasset"""
+    return os.path.join(UE_CONTENT, pkg.replace("/Game/", "").replace("/", os.sep)) + ".uasset"
+
+
+def hard_delete(path, why):
+    """壊れた資産は delete_asset が load を伴って失敗することがある → ファイル削除まで面倒を見る"""
+    short = path.rsplit("/", 1)[-1]
+    try:
+        if eal.delete_asset(path):
+            log("削除 %s（%s）" % (short, why))
+            return True
+    except Exception as e:  # noqa: BLE001
+        log("delete_asset 不可 %s（%r）→ ファイル削除に切替" % (short, e))
+    f = uasset_file(path.split(".")[0])
+    if os.path.exists(f):
+        try:
+            os.remove(f)
+            log("ファイル削除 %s（%s）" % (os.path.basename(f), why))
+            return True
+        except OSError as e:
+            fail("削除できない: %s（%r）" % (f, e))
+    return False
+
+
+def make_pipeline(*, want_mesh, want_anim, skeleton=None, asset_name=None):
+    """Interchange の汎用パイプラインを目的別に構成（設定は全て読み戻して検証する）"""
+    p = unreal.InterchangeGenericAssetsPipeline()
+    csp = p.get_editor_property("common_skeletal_meshes_and_animations_properties")
+    mp = p.get_editor_property("mesh_pipeline")
+    ap = p.get_editor_property("animation_pipeline")
+    checks = []
+
+    def setp(obj, name, val):
+        try:
+            obj.set_editor_property(name, val)
+            got = obj.get_editor_property(name)
+            checks.append("%s=%s" % (name, got))
+            return got == val or (val is None and got is None)
+        except Exception as e:  # noqa: BLE001
+            checks.append("%s=🔴%r" % (name, e))
+            return False
+
+    setp(mp, "import_skeletal_meshes", want_mesh)
+    setp(mp, "import_static_meshes", False)
+    setp(ap, "import_animations", want_anim)
+    setp(ap, "import_bone_tracks", want_anim)
+    setp(csp, "import_only_animations", (want_anim and not want_mesh))
+    if skeleton is not None:
+        setp(csp, "skeleton", skeleton)
+    # サブフォルダを作らせない（v11 の改名地獄の元）+ 資産名を確定させる
+    for name, val in (("asset_type_sub_folders", False), ("scene_name_sub_folder", False),
+                      ("use_source_name_for_asset", asset_name is None)):
+        setp(p, name, val)
+    if asset_name:
+        setp(p, "asset_name", asset_name)
+    log("  パイプライン構成 " + " / ".join(checks))
+    return p
+
+
+def run_import(glb, dest, pipeline):
+    """インポートを実行し、**新規に現れた資産パス**を返す（before/after 差分）"""
+    before = set(eal.list_assets(dest, recursive=True) or [])
+    task = unreal.AssetImportTask()
+    task.filename = glb
+    task.destination_path = dest
+    task.automated = True
+    task.save = True
+    task.replace_existing = True
+    task.set_editor_property("options", pipeline)      # 🔴 実測: options に pipeline を渡せる
+    #                                                   （ImportAssetParameters.override_pipelines は
+    #                                                    Array[SoftObjectPath] で python 生成物を渡せない）
+    at.import_asset_tasks([task])
+    after = set(eal.list_assets(dest, recursive=True) or [])
+    new = sorted(after - before)
+    for n in new:
+        log("  生成 %-14s %s" % (cls_of(n), n))
+    return new
+
+
+def move_to(path, target):
+    """正規名へ寄せる（同段で作った資産のみ・段を跨いだ改名はしない）"""
+    if path.split(".")[0] == target:
+        return target
+    if eal.does_asset_exist(target):
+        hard_delete(target, "正規名に古い資産が残っていた")
+    if eal.rename_asset(path, target):
+        log("  改名 %s → %s" % (path.rsplit("/", 1)[-1], target.rsplit("/", 1)[-1]))
+        return target
+    fail("改名失敗 %s → %s" % (path, target))
+    return None
+
+
+def deps_of(pkg):
+    """パッケージの**ディスク上の**依存を asset registry から引く（改名の永続性検証に使う）"""
+    try:
+        ar = unreal.AssetRegistryHelpers.get_asset_registry()
+        opts = unreal.AssetRegistryDependencyOptions()
+        opts.set_editor_property("include_hard_package_references", True)
+        d = ar.get_dependencies(pkg, opts)
+        return [str(x) for x in (d or [])]
+    except Exception as e:  # noqa: BLE001
+        log("  依存の取得不可（%r）→ 参考値なし" % (e,))
+        return None
+
+
+def persist(paths, why):
+    """🔴 不具合23 の最深部（2026-08-17 実測）: `rename_asset` は**参照元を保存しない**。
+    改名後に参照元（SkeletalMesh）を保存しないと、**次のセッションで skeleton が None** になる
+    （インポート時に task.save で保存 → その後に Skeleton を改名 → ディスク上の参照が迷子）。
+    → 改名の後は必ず保存し、asset registry の依存で**ディスク上の紐付き**を確認する。
+    """
+    for p in paths:
+        try:
+            eal.save_asset(p, False)
+        except Exception as e:  # noqa: BLE001
+            fail("保存できない %s（%r）" % (p, e))
+    log("  保存 %d 件（%s）" % (len(paths), why))
+
+
+def enable_nanite(sk_path):
+    """🔴 v11.1: 素体は **197 万三角形 / 102 万頂点**（AI オートリグの実測）。
+    従来ラスタライズだと 1 体で ~18ms 食う（実測 18.7ms → 37.3ms）。UE5.7 の
+    **スケルタル Nanite** を有効化して読み戻しで確認する（F-2 の塔と同じ方針）。
+    """
+    try:
+        m = eal.load_asset(sk_path)
+        ns = m.get_editor_property("nanite_settings")
+        ns.set_editor_property("enabled", True)
+        m.set_editor_property("nanite_settings", ns)
+        eal.save_asset(sk_path, False)
+        got = eal.load_asset(sk_path).get_editor_property("nanite_settings").get_editor_property("enabled")
+        (log if got else fail)("  Nanite %s" % ("有効（読み戻し確認済み）" if got
+                                                else "🔴 有効にできず（従来ラスタライズのまま）"))
+        return bool(got)
+    except Exception as e:  # noqa: BLE001
+        log("  Nanite 設定不可（%r）→ 従来ラスタライズのまま" % (e,))
+        return False
+
+
+def verify_mesh(key, dest, want_skel=None):
+    """段1 の読み戻し検証 = SkeletalMesh が居る / Skeleton が非 None / ボーンがある
+
+    `want_skel` を渡した場合はそのパスと一致するかも見る（渡さない場合 = 既存資産の点検）。
+    Skeleton 名は Interchange 生成名のまま（改名しない = 上記の理由）なので**名前を決め打ちしない**。
+    """
+    sk_p = "%s/SK_%s" % (dest, key)
+    if not eal.does_asset_exist(sk_p):
+        return False, "SK が無い"
+    try:
+        m = eal.load_asset(sk_p)
+        skel = m.get_editor_property("skeleton")
+    except Exception as e:  # noqa: BLE001
+        return False, "SK を読めない（%r）" % (e,)
+    if skel is None:
+        return False, "SK.skeleton が None"
+    if want_skel and skel.get_path_name().split(".")[0] != want_skel.split(".")[0]:
+        return False, "SK.skeleton が %s（期待 %s）" % (skel.get_path_name(), want_skel)
+    nb = -1
+    try:
+        nb = len(skel.get_editor_property("bone_tree"))
+    except Exception:  # noqa: BLE001
+        pass
+    return True, "skeleton=%s ボーン数=%s" % (skel.get_name(), nb if nb >= 0 else "取得不可")
+
+
+def skeleton_path_of(key, dest):
+    """SK_<KEY> が実際に指している Skeleton のパス（名前を決め打ちしない）"""
+    try:
+        m = eal.load_asset("%s/SK_%s" % (dest, key))
+        skel = m.get_editor_property("skeleton")
+        return skel.get_path_name().split(".")[0] if skel else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def verify_anim(anim_p, key):
+    """段2 の読み戻し検証 = 読める / skeleton が SKEL_<KEY> / 尺 > 0 / フレーム > 0"""
+    if not eal.does_asset_exist(anim_p):
+        return False, "資産が無い"
+    try:
+        a = eal.load_asset(anim_p)
+    except Exception as e:  # noqa: BLE001
+        return False, "読めない（%s）" % (str(e).splitlines()[0][:110],)
+    skel = a.get_editor_property("skeleton")
+    if skel is None:
+        return False, "skeleton が None（= 不具合23 の症状）"
+    if skel.get_name() != "SKEL_%s" % key:
+        return False, "skeleton が %s（期待 SKEL_%s）" % (skel.get_name(), key)
+    try:
+        ln = unreal.AnimationLibrary.get_sequence_length(a)
+        nf = unreal.AnimationLibrary.get_num_frames(a)
+    except Exception as e:  # noqa: BLE001
+        return False, "尺/フレームを取得できない（%r）" % (e,)
+    if ln <= 0.0 or nf <= 1:
+        return False, "尺=%.2fs frames=%d（中身が無い）" % (ln, nf)
+    return True, "skeleton=%s 尺=%.2fs frames=%d" % (skel.get_name(), ln, nf)
+
+
+def stage1(key, base_glb, dest):
+    """段1: SkeletalMesh + Skeleton の生成（成否は読み戻しで判定）"""
+    ok, detail = verify_mesh(key, dest)
+    if ok and not FORCE:
+        log("段1 skip（既存が検証を通過: %s）" % detail)
+        return "%s/SKEL_%s" % (dest, key)
+    if not ok and eal.does_asset_exist("%s/SK_%s" % (dest, key)):
+        log("段1 既存が検証 NG（%s）→ 作り直す" % detail)
+        for p in ("%s/SK_%s" % (dest, key), "%s/SKEL_%s" % (dest, key),
+                  "%s/SK_%s_PhysicsAsset" % (dest, key)):
+            if eal.does_asset_exist(p):
+                hard_delete(p, "段1 検証 NG のため再生成")
+    log("段1 開始（素体 %s → SK_%s / SKEL_%s）" % (os.path.basename(base_glb), key, key))
+    new = run_import(base_glb, dest, make_pipeline(want_mesh=True, want_anim=False,
+                                                   asset_name="SK_%s" % key))
+    mesh_p = skel_p = None
+    junk = []
+    for n in new:
+        c = cls_of(n)
+        if c == "SkeletalMesh" and mesh_p is None:
+            mesh_p = n
+        elif c == "Skeleton" and skel_p is None:
+            skel_p = n
+        elif c == "AnimSequence":
+            junk.append(n)          # 素体からアニメが出たら捨てる（不具合23 の元凶）
+    for j in junk:
+        hard_delete(j, "段1 は mesh のみ = アニメは不要")
+    if mesh_p is None or skel_p is None:
+        fail("段1: SkeletalMesh/Skeleton が生成されなかった（mesh=%s skel=%s）" % (mesh_p, skel_p))
+        return None
+    mesh_t = move_to(mesh_p, "%s/SK_%s" % (dest, key))
+    skel_t = move_to(skel_p, "%s/SKEL_%s" % (dest, key))
+    # 🔴 不具合23 の最深部（2026-08-17 実測 / 冷→温の 2 連続ランで確定）:
+    #    SkeletalMesh はインポート時（task.save）に保存される。**その後**に Skeleton を改名すると、
+    #    メモリ上の参照は直るが**ディスク上の SK→Skeleton 参照が古いパスのまま**残り、
+    #    **次のセッションで `SK.skeleton == None`** になる（= Ric ログの `Skeleton == nullptr` の正体）。
+    #    → **改名の後に参照元を保存し直す**。これで温ラン（新セッション）の検証が通ることを実測。
+    persist([mesh_t, skel_t], "改名の永続化（これが無いと次セッションで skeleton が None）")
+    enable_nanite(mesh_t)
+    d = deps_of(mesh_t)
+    if d:   # ⚠ 参考値: asset registry の依存はセッション内で空を返すことがある（実測）→ ゲートにしない
+        log("  段1 依存（参考）: %s" % ", ".join(x.rsplit("/", 1)[-1] for x in d))
+    ok, detail = verify_mesh(key, dest, "%s/SKEL_%s" % (dest, key))
+    (log if ok else fail)("段1 検証 %s — %s" % ("OK" if ok else "NG", detail))
+    return "%s/SKEL_%s" % (dest, key) if ok else None
+
+
+def stage2(key, mid, glb, dest, skel_path):
+    """段2: 段1 のスケルトンを明示指定してアニメーションのみ取り込み"""
+    anim_p = "%s/A_%s_%s" % (dest, key, mid)
+    ok, detail = verify_anim(anim_p, key)
+    if ok and not FORCE:
+        log("段2 skip %s（既存が検証を通過: %s）" % (mid, detail))
+        return True
+    if eal.does_asset_exist(anim_p):
+        log("段2 既存が検証 NG %s（%s）→ 作り直す" % (mid, detail))
+        hard_delete(anim_p, "段2 検証 NG のため再生成")
+    skel = eal.load_asset(skel_path)
+    log("段2 開始 %s（skeleton 明示 = %s）" % (mid, skel_path))
+    new = run_import(glb, dest, make_pipeline(want_mesh=False, want_anim=True, skeleton=skel,
+                                             asset_name="A_%s_%s" % (key, mid)))
+    anim = None
+    for n in new:
+        c = cls_of(n)
+        if c == "AnimSequence" and anim is None:
+            anim = n
+        else:
+            # 段2 が欲しいのは AnimSequence だけ。素体の重複・材・テクスチャは全て副産物
+            #（素体側の材は段1 のフォルダに残っており SK_ が参照している = そちらは触らない）
+            hard_delete(n, "段2 の副産物（%s）" % c)
+    if anim is None:
+        fail("段2 %s: AnimSequence が生成されなかった" % mid)
+        return False
+    move_to(anim, anim_p)
+    persist([anim_p], "改名の永続化")
+    d = deps_of(anim_p)
+    if d:   # ⚠ 参考値（ゲートにしない）: 依存はセッション内で空を返すことがある = 実測
+        log("  段2 依存（参考）: %s" % ", ".join(x.rsplit("/", 1)[-1] for x in d))
+    ok, detail = verify_anim(anim_p, key)
+    (log if ok else fail)("段2 検証 %s %s — %s" % ("OK" if ok else "NG", mid, detail))
+    return ok
+
+
+def sweep_junk(dest, keep):
+    """canonical 以外の**スケルタル系**資産だけを掃除（v11 の残骸・重複素体を消す）
+
+    🔴 マテリアル/テクスチャは触らない。Interchange は `asset_name` 指定を無視して
+       `<dest>/<source>/{Materials,Textures}/…` に吐き、**改名した SK_ がそれを参照している**。
+       ここを消すと Guardian が既定マテリアルになる（= 検証は通るのに見た目が壊れる silent 事故）。
+    """
+    SWEEP_CLASSES = ("AnimSequence", "SkeletalMesh", "Skeleton")
+    for a in sorted(eal.list_assets(dest, recursive=True) or []):
+        base = a.split(".")[0]
+        if base in keep or base.endswith("_PhysicsAsset"):
+            continue
+        if cls_of(a) not in SWEEP_CLASSES:
+            continue
+        hard_delete(a, "canonical 外のスケルタル資産（v11 残骸 / 重複素体）")
+
+
+unreal.log_warning("=== 12_import_guardian_motions v2 START（v11.1 二段インポート / 不具合23） ===")
+err_txt = None
 try:
     if not os.path.isdir(SRC_DIR):
-        unreal.log_warning(f"[12] {SRC_DIR} が無い → スキップ（スケルタル未導入 = 現行のまま）")
+        log("%s が無い → スキップ（スケルタル未導入 = 現行のまま）" % SRC_DIR)
     else:
         files = sorted(f for f in os.listdir(SRC_DIR) if f.endswith(".glb"))
-        # <KEY>_<motion_id>.glb → key と motion_id に分解（key は SEN_ で始まる規約）
-        entries = []
+        by_key = {}
         for f in files:
             stem = f[:-4]
             if not stem.startswith("SEN_"):
-                unreal.log_warning(f"[12] 命名規約外のためスキップ: {f}（<KEY>_<motion_id>.glb）")
+                log("命名規約外のためスキップ: %s（<KEY>_<motion_id>.glb）" % f)
                 continue
             parts = stem.split("_")
-            key = "_".join(parts[:3])            # SEN_CRUSHER_WARDEN
-            motion_id = "_".join(parts[3:])      # look_around / rig
-            entries.append((key, motion_id, os.path.join(SRC_DIR, f)))
+            key, mid = "_".join(parts[:3]), "_".join(parts[3:])
+            by_key.setdefault(key, {})[mid] = os.path.join(SRC_DIR, f)
 
-        by_key = {}
-        for key, mid, path in entries:
-            by_key.setdefault(key, []).append((mid, path))
+        for key, motions in sorted(by_key.items()):
+            dest = "%s/%s/skel" % (AI_ROOT, key)
+            base_glb = motions.get(BASE_ID) or motions[sorted(motions)[0]]
+            log("=== %s（素体 = %s / モーション %d 本）==="
+                % (key, os.path.basename(base_glb),
+                   len([m for m in motions if m != BASE_ID])))
+            skel_path = stage1(key, base_glb, dest)
+            n_ok = 0
+            mids = [m for m in sorted(motions) if m != BASE_ID]
+            if skel_path:
+                for mid in mids:
+                    n_ok += 1 if stage2(key, mid, motions[mid], dest, skel_path) else 0
+            keep = {"%s/SK_%s" % (dest, key), "%s/SKEL_%s" % (dest, key)}
+            keep |= {"%s/A_%s_%s" % (dest, key, m) for m in mids}
+            sweep_junk(dest, keep)
+            log("%s: 段1 %s / モーション %d/%d 検証 OK"
+                % (key, "OK" if skel_path else "🔴 NG", n_ok, len(mids)))
 
-        for key, motions in by_key.items():
-            dest = f"{AI_ROOT}/{key}/skel"
-            n_anim = 0
-            for mid, path in motions:
-                before = set(eal.list_assets(dest, recursive=True) or [])
-                task = unreal.AssetImportTask()
-                task.filename = path
-                task.destination_path = dest
-                task.automated = True
-                task.save = True
-                task.replace_existing = True
-                at.import_asset_tasks([task])
-                after = set(eal.list_assets(dest, recursive=True) or [])
-                new_assets = sorted(after - before) or sorted(after)
-                # 正規名へ改名（SkeletalMesh / Skeleton / AnimSequence）
-                for ap in new_assets:
-                    ad = eal.find_asset_data(ap)
-                    cls = ad.asset_class_path.asset_name
-                    want = None
-                    if cls == "SkeletalMesh":
-                        want = f"SK_{key}"
-                    elif cls == "Skeleton":
-                        want = f"SKEL_{key}"
-                    elif cls == "AnimSequence":
-                        want = f"A_{key}_{mid}"
-                    if not want:
-                        continue
-                    cur = ap.rsplit("/", 1)[-1].split(".")[0]
-                    if cur == want:
-                        if cls == "AnimSequence":
-                            n_anim += 1
-                        continue
-                    target = f"{dest}/{want}"
-                    if eal.does_asset_exist(target):
-                        if cls == "AnimSequence":
-                            n_anim += 1
-                        continue      # 既に正規名がある（冪等）
-                    if eal.rename_asset(ap, target):
-                        unreal.log(f"[12] 改名 {cur} → {want}")
-                        if cls == "AnimSequence":
-                            n_anim += 1
-                    else:
-                        unreal.log_warning(f"[12] 🔴 改名失敗 {ap} → {target}")
-            # スケルトン整合の確認（別スケルトンで入った AnimSequence を base へ寄せる）
-            base_skel_path = f"{dest}/SKEL_{key}"
-            base_skel = eal.load_asset(base_skel_path) if eal.does_asset_exist(base_skel_path) else None
-            for ap in (eal.list_assets(dest, recursive=True) or []):
-                ad = eal.find_asset_data(ap)
-                if ad.asset_class_path.asset_name != "AnimSequence" or base_skel is None:
-                    continue
-                anim = eal.load_asset(ap)
-                sk = anim.get_editor_property("skeleton")
-                if sk != base_skel:
-                    try:
-                        anim.set_editor_property("skeleton", base_skel)
-                        eal.save_loaded_asset(anim)
-                        unreal.log_warning(f"[12] {ap.rsplit('/',1)[-1]}: スケルトンを {base_skel.get_name()} へ寄せた")
-                    except Exception as e:  # noqa: BLE001
-                        unreal.log_warning(f"[12] 🔴 スケルトン不一致（再生されない可能性）: "
-                                           f"{ap} — {e!r}")
-            unreal.log_warning(f"[12] {key}: SK/SKEL + AnimSequence {n_anim} 本を取り込み（{dest}）")
-
-    # ---- 定義表を Content へ複製（C++ が実行時に読む） --------------------------------
+    # ---- 定義表を Content へ複製（C++ が実行時に読む単一真実源） ----------------------
     os.makedirs(CONTENT_DATA, exist_ok=True)
     if os.path.exists(TABLE_SRC):
         shutil.copy2(TABLE_SRC, os.path.join(CONTENT_DATA, "guardian_motions.txt"))
         with open(TABLE_SRC, encoding="utf-8") as fh:
             rows = [l for l in fh if l.strip() and not l.strip().startswith("#")]
-        unreal.log_warning(f"[12] モーション定義表を複製（有効 {len(rows)} 行）→ "
-                           f"{os.path.join(CONTENT_DATA, 'guardian_motions.txt')}")
+        log("モーション定義表を複製（有効 %d 行）→ %s"
+            % (len(rows), os.path.join(CONTENT_DATA, "guardian_motions.txt")))
     else:
-        unreal.log_warning(f"[12] 🔴 定義表が無い: {TABLE_SRC}")
+        fail("定義表が無い: %s" % TABLE_SRC)
 
 except Exception:  # noqa: BLE001
-    err = traceback.format_exc()
-    unreal.log_error("🔴 12 で例外:\n" + err)
+    err_txt = traceback.format_exc()
+    # 🔴 不具合23 要求2: 多行を 1 メッセージで出すと 2 行目以降に "Error:" が付かず抽出漏れする。
+    #    → **1 行ずつ** log_error する（ready の extract_errors が全行拾えるように）
+    for line in err_txt.splitlines():
+        unreal.log_error("[12] 🔴 例外: " + line)
 finally:
-    unreal.log_warning("=== 12_import_guardian_motions END（%s） ===" % ("🔴 例外あり" if err else "正常終了"))
+    if FAILS or err_txt:
+        unreal.log_error("[12] 🔴 検証サマリ: %d 件の失敗 — %s" % (len(FAILS), " / ".join(FAILS[:5])))
+        unreal.log_warning("=== 12_import_guardian_motions END（🔴 失敗あり） ===")
+    else:
+        unreal.log_warning("[12] 検証サマリ: 全段 OK（段1 mesh+skeleton / 段2 animation）")
+        unreal.log_warning("=== 12_import_guardian_motions END（正常終了） ===")

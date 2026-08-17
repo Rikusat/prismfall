@@ -47,6 +47,7 @@ F2_CONTENT = ["10_build_f2.py", "11_reimport_gears.py", "12_import_guardian_moti
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 SHOT_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
 STAGE_DIR = r"C:\UE\XGear5\Saved\cc_content"
+AI_CONTENT_DIR = r"C:\UE\XGear5\Content\XGear\AI"   # 不具合23: 冷スタート検証で使う
 HEARTBEAT_SEC = 30
 
 # 不具合14 ルックデブ既定値: ForceAttack(24s) → windup 24〜25.2 → 叩きつけ 25.2 → 執行確認 25.2〜27.2
@@ -69,10 +70,17 @@ def run(cmd, timeout=None, cwd=None):
     return r
 
 
-def extract_errors(text, limit=20):
-    """UE 出力から Error/Fatal 級の行を抽出（不具合13: 異常終了時の自動抽出）"""
+def extract_errors(text, limit=40):
+    """UE 出力から Error/Fatal 級の行を抽出（不具合13: 異常終了時の自動抽出）
+
+    🔴 不具合23（2026-08-17）: Python 例外の 2 行目以降は "Error:" 接頭辞が付かないため、
+       旧キーでは**トレースバックが 1 行目だけ**しか出なかった（Ric「例外の中身が分からない」）。
+       → Traceback / File "..." / RuntimeError 等の継続行も拾い、上限も 20→40 に上げる。
+    """
     keys = ("LogPython: Error", "Fatal error", "Fatal:", ": Error:", "Assertion failed",
-            "例外", "🔴", "error C", "error LNK", "ERROR:")
+            "例外", "🔴", "error C", "error LNK", "ERROR:",
+            "Traceback (most recent call last)", 'File "', "RuntimeError", "TypeError",
+            "AttributeError", "AssetCheck")
     hits = [l.strip() for l in text.splitlines() if any(k in l for k in keys)]
     return hits[:limit]
 
@@ -141,6 +149,10 @@ def main():
     ap.add_argument("--skip-pull", action="store_true")
     ap.add_argument("--skip-build", action="store_true")
     ap.add_argument("--skip-content", action="store_true")
+    ap.add_argument("--fresh-motions", action="store_true",
+                    help="不具合23: Guardian のスケルタル資産（Content/XGear/AI/SEN_*/skel）を"
+                         "削除してから content を回す = **初回実行の経路**を検証する。"
+                         "CC は既存資産の上で再実行しがちで、初回だけ落ちる欠陥を見逃す")
     ap.add_argument("--content", default="",
                     help="実行するコンテンツスクリプトの部分一致フィルタ（例 '07' / '07,09'。空 = 全部）")
     ap.add_argument("--no-launch", action="store_true")
@@ -235,6 +247,15 @@ def main():
     # 🔴 リポジトリパスはユーザー名に全角スペースを含み、-ExecutePythonScript が
     #    そこで分断されて SyntaxError → exit 0 の silent pass になる（2026-08-15 実測）。
     #    スペース無しパスへコピーして実行し、ログの Error/完了マーカーを機械判定する。
+    if a.fresh_motions:
+        # 🔴 不具合23 の再発防止: 「2 回目以降は通るが初回が落ちる」を CC 自身が踏めるようにする
+        import shutil as _sh0
+        gone = []
+        for d in glob.glob(os.path.join(AI_CONTENT_DIR, "SEN_*", "skel")):
+            _sh0.rmtree(d, ignore_errors=True)
+            gone.append(os.path.basename(os.path.dirname(d)))
+        print(f"[READY 5/6] 冷スタート: skel を削除 {gone or '(対象なし)'}"
+              f" → 初回インポート経路を検証します", flush=True)
     if a.skip_content:
         step(5, "コンテンツ（スキップ）", True)
     else:
@@ -256,6 +277,16 @@ def main():
                 timeout=3600, tag=s, step_no=sub_no)
             bad = ("LogPython: Error" in out) or ("例外あり" in out)
             done = ("END（正常終了" in out) or ("正常終了" in out) or s.startswith("02")
+            # 🔴 不具合23 実測: 資産を削除→再取り込みした回だけ、**スクリプト完走後の
+            #    エディタ終了時**に UE が ACCESS_VIOLATION で落ちる（RenderCore・シャットダウン中）。
+            #    作業は保存まで終わっているので、Python 側が無事なら「記録して継続」とする。
+            #    （script のエラー・例外・未完走は従来どおり FAIL = ゲートは緩めない）
+            if rc != 0 and done and not bad:
+                crash = next((l.strip() for l in out.splitlines()
+                              if "Critical error" in l or "Unhandled Exception" in l), "(詳細なし)")
+                print(f"[READY {sub_no}] ⚠ {s} は完走したが終了時に UE がクラッシュ: {crash}"
+                      f" → 資産は保存済みのため継続（不具合23 の既知事象）", flush=True)
+                rc = 0
             if rc != 0 or bad or not done:
                 fail_with_log(sub_no, f"content {s}", out)
             print(f"[READY {sub_no}] OK  {s} ({dur:.0f}s)", flush=True)

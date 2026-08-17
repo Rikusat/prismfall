@@ -151,6 +151,54 @@
   - **XGear_Handling ベンチ回帰**: チャージブースト導入後も `xgear_bench_check.py` **8/8 ALL PASS**
     （accel 1.90s / turn R 0.63m / dash Δv 6.26 / burst 1.30→1.05 / bounce 45 帯外 0 / grind 20 /
     NaN 0 / 完走。AutoPilot の各計測区間は Shift 非保持のためブーストは干渉しない — 実測で確認）。
+## v11.1（不具合23 = インポートのスケルトン未紐付け / 冷スタート検証の制度化 / 2026-08-17。正典 = docs/24 §7.5・docs/13 §11.1）
+
+- **症状（Ric 実行）**: `--field f2` の 5c で FAIL。
+  `A_SEN_CRUSHER_WARDEN_rig.uasset: このアニメーション シーケンス アセットにスケルトンは存在していません`。
+- **真因は 3 層あった（すべて実測で確定）**:
+  1. Interchange は**ソースごとにサブフォルダ**（`<dest>/<source>/SkeletalMeshes/…`）へ吐く。
+     `pipeline.asset_name` / `asset_type_sub_folders` は**設定できても効かない**（実測）。
+     v11 は「差分を改名」方式だったため **2 回目も毎回新規資産が生まれ**、冪等でなかった。
+  2. **素体 `<KEY>_rig.glb` からも AnimSequence が生成**され、それを改名した `A_<KEY>_rig` が
+     **スケルトン未紐付け**のまま保存 → AssetCheck Error → 5c FAIL。
+  3. 🔴 **最深部 = `rename_asset` は参照元を保存しない**。SkeletalMesh はインポート時に保存済みで、
+     **その後**に Skeleton を改名するため**ディスク上の SK→Skeleton 参照が古いパスに残り**、
+     **次のセッションで `SK.skeleton == None`**（= Ric ログの `Skeleton == nullptr` の正体）。
+     → **改名の直後に参照元を保存し直す**（`persist()`）。
+     🔴 **この欠陥は同一セッション内の読み戻しでは絶対に検出できない**（ポインタが生きていて OK と出る）。
+- **対策 = 二段インポート**: 段1 = mesh + skeleton のみ（`animation_pipeline.import_animations=False`）/
+  段2 = **skeleton を明示指定**して animation のみ（`import_only_animations=True`）。
+  UE5.7 実測: `ImportAssetParameters.override_pipelines` は `Array[SoftObjectPath]` で Python 生成物を渡せない
+  → **`AssetImportTask.options` にパイプラインを渡す**。
+- **各段の読み戻し検証**（silent pass を作らない）:
+  段1 = `SK` が読める / `SK.skeleton` 非 None / 期待パス一致 / **ボーン数 41**、
+  段2 = `Anim` が読める / **skeleton == SKEL_<KEY>** / **尺 12.50s** / **frames 375**。
+  **検証 NG の資産は削除して作り直す**（自己修復）。実際にこの機構が「2 回目で None」を検出した。
+- **掃除の範囲を限定**: スケルタル系クラスのみ。段1 の材/テクスチャは `SK_` が参照しているので触らない
+  （初回の実装では消してしまい、**検証は通るのに Guardian が既定マテリアルになる**事故を自分で作った）。
+- **例外の可視化（要求2）**: トレースバックを **1 行ずつ `log_error`**。多行 1 メッセージだと
+  2 行目以降に `Error:` が付かず ready の抽出にも Ric の目にも届かない（「例外の中身が空」の正体）。
+  `extract_errors` も Traceback / File 行を拾うよう強化（上限 20→40）。
+- **冷スタート検証の制度化（要求「CC 検証限界」）**: `--fresh-motions` を新設
+  （`Content/XGear/AI/SEN_*/skel` を削除してから content）。**冷 → 温の 2 連続**を受入条件に。
+  🔴 v11 の CC 検証は**すべて `--skip-content`** で走っており、**初回経路を一度も通していなかった**。
+- **ランタイム側の防壁**: `Anim->GetSkeleton()` が null / メッシュ側と別なら**再生を拒否して 🔴 ログ +
+  プロシージャルへ退避**（`PlayAnimation` は黙って何もしないため、放置すると「再生した」と言えてしまう）。
+- **`[ANIM] 再生検証`（新設・恒久）**: 2 秒ごとに**ボーンの実移動量 (mm)** をログ。
+  「再生を要求した」ではなく「**実際に動いた**」を機械判定する（docs/13 §11 の系譜）。
+- **`LogAutomationTest: Condition failed` ×8 は本件と無関係（要求4）**: 出る位置は毎回
+  `objects as part of root set at end of initial load` の直後 = **エンジン初期化中**（12 の実行より 4 秒前）。
+  **正常終了した過去ラン（04:39）にも同数出ている**。エディタ起動時の定型で、PIE/ゲーム起動では 0 件。
+- ⚠ **既知事象**: 資産を削除→再取り込みした回だけ、**スクリプト完走後のエディタ終了時**に
+  ACCESS_VIOLATION（RenderCore・シャットダウン中）。保存は完了しているため ready は
+  「完走 + 終了時クラッシュ」を記録して継続する（Python エラー・未完走は従来どおり FAIL）。
+- 🔴 **v11 報告の訂正**: 「リグ付き Guardian が実機で動く」と書いたが、当時の `[ANIM]` ログは
+  **再生を要求したことしか示していなかった**（尺は資産から読めるので skeleton が null でも出る）。
+  Ric のランで `Skeleton == nullptr` が出ている以上、**あの回に実際に動いていた保証はない**。
+  今回から資産側（読み戻し + 冷温 2 連続）とランタイム側（ボーン移動量）の両方で測る。
+- 検証: **冷 rc=0（135s）→ 温 rc=0（43s・両段 skip 通過 = 新セッションでディスクから検証）** /
+  AssetCheck Error 0 / [ANIM] 再生検証（下記） / 乱数変針ラップ / NaN 0 / ベンチ 8/8。
+
 ## v11（Guardian スケルタル化 第1弾 = 索敵モーション + 拡張可能な再生機構 / 2026-08-17。正典 = docs/24 §7）
 
 - **検品（`check_skeletal_glb.py` 7 項目 / 3D AI Studio オートリグ v1.0）**: **5/7 PASS**。

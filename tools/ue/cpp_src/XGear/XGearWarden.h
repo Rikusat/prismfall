@@ -133,4 +133,11 @@ private:
 	bool bSkeletal = false;
 	bool bMotionSuppress = false;                // 再生中モーションがプロシージャル演出を抑制するか
 	FString CurMotionId;
+	// v11.1（不具合23）: 再生の機械証明 — ボーンの実移動量を定期ログ（見た目の主張をしない）
+	void ProveMotionTick(float Dt);
+	FName   ProofBone = NAME_None;
+	FVector ProofPrev = FVector::ZeroVector;
+	float   ProofT = 0.f;
+	float   ProofMaxMm = 0.f;
+	int32   ProofCount = 0;
 };

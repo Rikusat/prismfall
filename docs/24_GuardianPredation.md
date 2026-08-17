@@ -142,6 +142,7 @@
 
 | 種別 | 置き場所 / 名前 |
 |------|----------------|
+| **素体 glb** | `assets/ai_processed/guardian_motions/<KEY>_rig.glb` 🔴 **`rig` は motion_id ではない**（SkeletalMesh + Skeleton の元 = 段1 専用。定義表に書かない） |
 | モーション glb | `assets/ai_processed/guardian_motions/<KEY>_<motion_id>.glb`（例 `SEN_CRUSHER_WARDEN_look_around.glb`） |
 | SkeletalMesh | `/Game/XGear/AI/<KEY>/skel/SK_<KEY>` |
 | Skeleton | `/Game/XGear/AI/<KEY>/skel/SKEL_<KEY>` |
@@ -173,7 +174,7 @@
 - 検収 = `[ANIM] <KEY> state=Detect motion=look_around 尺12.50s rate=2.50 …` がログに出ること。
 
 
-### §7.3b 受領 glb の置き場（リポジトリ規約 / 2026-08-17）
+### 7.3b 受領 glb の置き場（リポジトリ規約 / 2026-08-17）
 
 **パイプラインが読むのは `assets/ai_processed/guardian_motions/<KEY>_<motion_id>.glb` のみ**。
 受領した生ファイル（`Animation_presetbipedlook_around_…glb` のような DL 名）は
@@ -181,7 +182,53 @@
 生 DL の置き場（`assets/ai_models/guardian_motion/`）は**バイト一致の重複**なので
 `.gitignore` 済み（1 モーション ≈ 80MB。今後 6 本増えるため二重管理しない）。
 
-### §7.4 v11 実測（機械証明 / docs/13 §11 準拠）
+### 7.5 🔴 取り込みは二段（不具合23 の真因と作法 / 2026-08-17 実測）
+
+**症状**: `ready --field f2` の 5c で FAIL。
+`A_SEN_CRUSHER_WARDEN_rig.uasset: このアニメーション シーケンス アセットにスケルトンは存在していません`。
+
+**真因（3 つが重なっていた）**:
+1. Interchange は **ソースごとにサブフォルダ**（`<dest>/<source>/SkeletalMeshes/...`）へ吐く。
+   v11 は「before/after の差分を正規名へ改名」していたため、**2 回目の実行でも毎回「新規資産」が生まれ**、
+   冪等でなかった。
+2. **素体 `<KEY>_rig.glb` からも AnimSequence が生成される**。それを `A_<KEY>_rig` に改名すると
+   中身の無いクリップが残り、**スケルトン未紐付け**のまま保存されて AssetCheck Error になる。
+3. 🔴 **最深部 = `rename_asset` は参照元を保存しない**（冷→温の 2 連続ランで確定）。
+   SkeletalMesh はインポート時（`task.save`）に保存され、**その後**に Skeleton を改名するため、
+   メモリ上の参照は直っても**ディスク上の SK→Skeleton 参照が古いパスに残る**。
+   結果、**次のセッションで `SK.skeleton == None`**（= Ric ログの `Skeleton == nullptr` の正体。
+   `load_asset` 自体が「指定された USkeleton が無効」で例外になる個体も出た）。
+   → **改名の直後に参照元を保存し直す**（`persist()`）。これで温ラン（新セッション）の検証が
+   skip 通過することを実測（34s）。**この検証は同一セッション内では絶対に検出できない**
+   （メモリ上のポインタが生きているため「OK」と出る = silent pass）。
+
+**作法（正典）**:
+| 段 | 何を作るか | パイプライン設定 | 読み戻し検証 |
+|----|-----------|-----------------|-------------|
+| 段1 | `SK_<KEY>` + `SKEL_<KEY>` | `mesh_pipeline.import_skeletal_meshes=True` / `animation_pipeline.import_animations=**False**` / `asset_name="SK_<KEY>"` | SK が読める・`SK.skeleton` 非 None・名前が `SKEL_<KEY>`・ボーン数 |
+| 段2 | `A_<KEY>_<motion_id>` | `common_skeletal_meshes_and_animations_properties.skeleton=**SKEL_<KEY>**` / `import_only_animations=True` / `mesh_pipeline.import_skeletal_meshes=False` | Anim が読める・`skeleton == SKEL_<KEY>`・尺 > 0・frames > 1 |
+
+- 素体ファイルは **`<KEY>_rig.glb`**（= `motion_id` として扱わない）。
+- 段2 で余分に mesh/skeleton が出たら**その場で削除**、canonical 以外は最後に掃除する。
+  ⚠ 実測: `import_skeletal_meshes=False` + `import_only_animations=True` にしても
+  **glTF では SkeletalMesh / PhysicsAsset / テクスチャが副産物として生成される**（AnimSequence 以外は全部捨てる）。
+- 🔴 掃除は**スケルタル系クラス（AnimSequence / SkeletalMesh / Skeleton）に限定**する。
+  段1 の材とテクスチャは `<dest>/<source>/{Materials,Textures}/` に残り、**改名した `SK_` が参照している** —
+  ここを消すと Guardian が既定マテリアルになる（**検証は通るのに見た目だけ壊れる** = 実際に 1 回やった）。
+- 実装の要点（UE5.7 実測）:
+  - `ImportAssetParameters.override_pipelines` は `Array[SoftObjectPath]` なので
+    **Python で作ったパイプラインは渡せない** → **`AssetImportTask.options` に渡す**（受け取れることを実測）。
+  - `pipeline.asset_name` / `asset_type_sub_folders` / `scene_name_sub_folder` は**設定できても効かない**
+    （生成先は `<dest>/<source>/SkeletalMeshes/…` のまま）。**生成後に改名 →（必ず）保存**で吸収する。
+  - `AssetRegistry.get_dependencies` は**保存直後のセッション内では空を返す**ことがある
+    → 依存は**参考値**に留め、ゲートは「温ラン（新セッション）での読み戻し検証」に置く。
+  - 資産を削除して再取り込みした回だけ、**スクリプト完走後のエディタ終了時**に
+    ACCESS_VIOLATION（RenderCore・シャットダウン中）が出る。保存は完了しているため
+    ready は「完走 + 終了時クラッシュ」を記録して継続する（Python エラー・未完走は FAIL のまま）。
+- ランタイム側も守る: `Anim->GetSkeleton()` が null / メッシュ側と別なら **PlayAnimation は黙って何もしない**
+  ので、C++ で拒否して 🔴 ログを出し、**プロシージャルへ退避**する（silent pass を作らない）。
+
+### 7.6 実測（機械証明 / docs/13 §11 準拠）
 
 | 項目 | 実測 |
 |------|------|

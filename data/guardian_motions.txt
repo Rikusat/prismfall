@@ -7,6 +7,8 @@
 #   motion_id | states | loop | rate | blend | priority | suppress | fit_state
 #
 #   motion_id : glb 名の接尾辞。assets/ai_processed/guardian_motions/<KEY>_<motion_id>.glb
+#               🔴 <KEY>_rig.glb は**素体**（SkeletalMesh + Skeleton の元）で、motion_id ではない。
+#               表に rig の行を書かないこと（docs/24 §7.5 = 不具合23 の再発防止）
 #               → UE では /Game/XGear/AI/<KEY>/skel/A_<KEY>_<motion_id>
 #   states    : 適用する FSM ステート（カンマ区切り）。* = 既定（他に該当が無いとき）
 #               有効値 = Patrol / Detect / Chase / Attack / Recover / Gaze / Leap / Charge / Sweep / *
