@@ -4,6 +4,8 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "HAL/IConsoleManager.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Components/PointLightComponent.h"
@@ -75,6 +77,7 @@ void AXGearWarden::BeginPlay()
 {
 	Super::BeginPlay();
 	SetupSkeletal();   // v11: 資産があればスケルタルへ（無ければ現行のまま）
+	LogRenderState(TEXT("起動時"));   // 不具合25: 全個体の描画状態を毎起動ログ（要求1）
 	BaseZ = GetActorLocation().Z;
 	const FVector D = GetActorLocation() - PatrolCenter;
 	PatrolAngleRad = FMath::Atan2(D.Y, D.X);
@@ -207,6 +210,70 @@ void AXGearWarden::SetupSkeletal()
 	const float S = (GuardHeightM * M2CM) / RawH;
 	SkelMesh->SetWorldScale3D(FVector(S));
 	SkelMesh->SetRelativeLocation(FVector(0.f, 0.f, -Capsule->GetScaledCapsuleHalfHeight()));
+
+	// 🔴 不具合25 の防壁: **描画できないスケルタルで稼働させない**。
+	//    ① 描画リソース（LOD）が無い ② bounds が異常 ③ スケルタル Nanite なのにエンジン側が
+	//    スキンド Nanite を許可していない（この組み合わせで**完全に透明**になる = 実測）
+	FString Reject;
+	if (const FSkeletalMeshRenderData* RD = SK->GetResourceForRendering())
+	{
+		if (RD->LODRenderData.Num() == 0)
+		{
+			Reject = TEXT("描画リソース（LOD）が空");
+		}
+	}
+	else
+	{
+		Reject = TEXT("描画リソースが無い（GetResourceForRendering = null）");
+	}
+	if (Reject.IsEmpty() && (RawH < 20.f || RawH > 20000.f))
+	{
+		Reject = FString::Printf(TEXT("bounds 異常（raw 高 %.2fm）"), RawH / M2CM);
+	}
+	if (Reject.IsEmpty() && SK->GetNaniteSettings().bEnabled)
+	{
+		static const IConsoleVariable* CVarSkinnedNanite =
+			IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.AllowSkinnedMeshes"));
+		const int32 Allow = CVarSkinnedNanite ? CVarSkinnedNanite->GetInt() : -1;
+		if (Allow == 0)
+		{
+			Reject = TEXT("スケルタル Nanite だが r.Nanite.AllowSkinnedMeshes=0（描画されない）");
+		}
+	}
+	if (!Reject.IsEmpty())
+	{
+		// 静的メッシュへ自動退避（見えない敵が稼働する状態を作らない）
+		SkelMesh->SetVisibility(false);
+		SkelMesh->SetHiddenInGame(true);
+		bSkeletal = false;
+		CurMotionId.Empty();
+		bMotionSuppress = false;
+		UE_LOG(LogTemp, Error,
+		       TEXT("[ANIM] 🔴 %s スケルタル退避: %s → **静的メッシュ + プロシージャルで稼働**"
+		            "（透明な Guardian を作らないため）"),
+		       *ModelKey, *Reject);
+		LogRenderState(TEXT("スケルタル退避後"));
+		return;
+	}
+
+	// 🔴 不具合25 の真因（Ric 実走ログ `Waiting for skinned assets to be ready 0/1
+	//    (SK_SEN_CRUSHER_WARDEN)` が証拠）: 巨大メッシュは**コンパイル中でも LoadObject が成功する**。
+	//    その状態で静的メッシュを隠すと **数分にわたり完全に透明**になる（= 見えない敵に殺される）。
+	//    → 準備できるまで静的メッシュを見せたまま待ち、Tick で入れ替える。
+	if (SK->IsCompiling())
+	{
+		PendingSkel = SK;
+		SkelWaitSec = 0.f;
+		SkelMesh->SetVisibility(false);
+		SkelMesh->SetHiddenInGame(true);
+		bSkeletal = false;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ANIM] %s スケルタルはまだコンパイル中 → **静的メッシュのまま待機**"
+		            "（透明な Guardian を作らない）"),
+		       *ModelKey);
+		LogRenderState(TEXT("スケルタル待機中"));
+		return;
+	}
 	Mesh->SetHiddenInGame(true);
 	Mesh->SetVisibility(false);
 	bSkeletal = true;
@@ -217,6 +284,99 @@ void AXGearWarden::SetupSkeletal()
 	       SK->GetSkeleton() ? *SK->GetSkeleton()->GetName() : TEXT("🔴 なし"),
 	       RawH / M2CM, S, GuardHeightM);
 	PlayMotionForState(State);
+	LogRenderState(TEXT("スケルタル化直後"));
+}
+
+// 🔴 不具合25（v12.1 / Ric 実走録画）: GUARDIAN のネームプレートだけが空中に出て、メッシュが無かった。
+//    「見えない敵に殺される」は §2b.2 の予告なき即死に該当し**理不尽**（蟲毒ではない）。
+//    → 起動時に**実際に描画される物**をログへ出し、機械判定できるようにする。
+// 不具合25: コンパイルが終わったら静的 → スケルタルへ入れ替える（透明な瞬間を作らない）
+void AXGearWarden::TrySwapToSkeletal()
+{
+	USkeletalMesh* SK = PendingSkel.Get();
+	if (!SK || !SkelMesh)
+	{
+		return;
+	}
+	SkelWaitSec += 0.25f;
+	if (SK->IsCompiling())
+	{
+		if (FMath::IsNearlyZero(FMath::Fmod(SkelWaitSec, 5.f), 0.13f))
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[ANIM] %s スケルタル待機 %.0fs（静的メッシュで稼働中 = 透明ではない）"),
+			       *ModelKey, SkelWaitSec);
+		}
+		return;
+	}
+	PendingSkel = nullptr;
+	SkelMesh->SetVisibility(true);
+	SkelMesh->SetHiddenInGame(false);
+	Mesh->SetHiddenInGame(true);
+	Mesh->SetVisibility(false);
+	bSkeletal = true;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[ANIM] %s スケルタル準備完了（待機 %.1fs）→ 入れ替え"), *ModelKey, SkelWaitSec);
+	PlayMotionForState(State);
+	LogRenderState(TEXT("スケルタル入れ替え後"));
+}
+
+void AXGearWarden::LogRenderState(const TCHAR* Why) const
+{
+	const UMeshComponent* Shown = nullptr;
+	FString MeshPath = TEXT("なし");
+	FString Kind = TEXT("none");
+	bool bNanite = false;
+	if (SkelMesh && SkelMesh->GetSkeletalMeshAsset() && SkelMesh->IsVisible())
+	{
+		Shown = SkelMesh;
+		Kind = TEXT("SkeletalMesh");
+		MeshPath = SkelMesh->GetSkeletalMeshAsset()->GetPathName();
+		bNanite = SkelMesh->GetSkeletalMeshAsset()->GetNaniteSettings().bEnabled;
+	}
+	else if (Mesh && Mesh->GetStaticMesh() && Mesh->IsVisible())
+	{
+		Shown = Mesh;
+		Kind = TEXT("StaticMesh");
+		MeshPath = Mesh->GetStaticMesh()->GetPathName();
+	}
+	const FVector L = GetActorLocation();
+	const float TopM = (VisibleTopZCm() - L.Z) / M2CM;
+	const FString Anim = CurMotionId.IsEmpty() ? FString(TEXT("none")) : CurMotionId;
+	if (!Shown)
+	{
+		// ここに来る = 透明。稼働させてはいけない状態
+		UE_LOG(LogTemp, Error,
+		       TEXT("[GRD] %s mesh=🔴なし visible=f bounds=%.1fm location=(%.0f, %.0f, %.0f)m anim=%s"
+		            " — **透明な Guardian**（%s）"),
+		       *ModelKey, TopM, L.X / M2CM, L.Y / M2CM, L.Z / M2CM, *Anim, Why);
+		return;
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[GRD] %s mesh=%s:%s visible=t bounds=%.1fm location=(%.0f, %.0f, %.0f)m anim=%s"
+	            " nanite=%s（%s）"),
+	       *ModelKey, *Kind, *MeshPath, TopM, L.X / M2CM, L.Y / M2CM, L.Z / M2CM, *Anim,
+	       bNanite ? TEXT("t") : TEXT("f"), Why);
+}
+
+// ネームプレート高: **実際に見えているメッシュの上端**を返す（bounds 異常時は設計値へ退避）
+float AXGearWarden::VisibleTopZCm() const
+{
+	const UMeshComponent* Shown =
+		(SkelMesh && SkelMesh->GetSkeletalMeshAsset() && SkelMesh->IsVisible())
+			? static_cast<const UMeshComponent*>(SkelMesh)
+			: ((Mesh && Mesh->GetStaticMesh() && Mesh->IsVisible())
+			       ? static_cast<const UMeshComponent*>(Mesh) : nullptr);
+	const float FallbackTop = GetActorLocation().Z + GuardHeightM * M2CM;
+	if (!Shown)
+	{
+		return FallbackTop;
+	}
+	const FBoxSphereBounds B = Shown->Bounds;
+	const float Top = B.Origin.Z + B.BoxExtent.Z;
+	const float HM = (Top - GetActorLocation().Z) / M2CM;
+	// 0.5m 未満 / 60m 超は異常（メッシュ未ロード・スケール事故）→ 設計値へ退避
+	return (HM > 0.5f && HM < 60.f) ? Top : FallbackTop;
 }
 
 float AXGearWarden::FrozenSecFor(EWardenState S) const
@@ -364,6 +524,8 @@ void AXGearWarden::UpdateMotionTick(float Dt)
 	MotionEvalT = 0.f;
 	PlayMotionForState(State);
 }
+
+// 不具合25: コンパイル待ちの入れ替えは bSkeletal でなくても回す必要がある（Tick から直接）
 
 // v11.2: 背後扇の判定（docs/24 §8）。前方は即 aggro・背後は振り返りを挟む非対称の土台。
 bool AXGearWarden::IsInRearSector(const AActor* A) const
@@ -678,6 +840,11 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	}
 	ProveMotionTick(Dt);          // v11.1: モーションが実際に動いているかの機械証明
 	UpdateMotionTick(Dt);         // v11.2: 速度連動（歩き↔走り）の再評価
+	if (PendingSkel.IsValid())
+	{
+		MotionEvalT = 0.f;
+		TrySwapToSkeletal();      // 不具合25: 準備できたら静的 → スケルタルへ
+	}
 
 	AXGearPawn* Candidate = FindTarget();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();

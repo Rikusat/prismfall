@@ -244,7 +244,17 @@ try:
     def make_simple_mat(name, base_rgb, rough, metal=0.0, emis_rgb=None, emis_k=0.0):
         path = f"{MAT_DIR}/{name}"
         if eal.does_asset_exist(path):
-            return eal.load_asset(path)
+            m0 = eal.load_asset(path)
+            # 🔴 不具合25: 既存材にも Nanite 使用フラグを立て直す（無いと実行時に既定材へ落ちる）。
+            #    「存在したら早期 return」は**既存の欠陥を温存する** = skip の罠と同型
+            try:
+                if not m0.get_editor_property("used_with_nanite"):
+                    m0.set_editor_property("used_with_nanite", True)
+                    eal.save_loaded_asset(m0)
+                    unreal.log_warning(f"[10] {name}: used_with_nanite を後付け（既定材落ち防止）")
+            except Exception as e:  # noqa: BLE001
+                unreal.log_warning(f"[10] {name}: used_with_nanite 設定不可 {e!r}")
+            return m0
         m = at.create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
         c = mel.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -500, -200)
         c.set_editor_property("constant", unreal.LinearColor(*base_rgb, 1.0))
@@ -255,6 +265,12 @@ try:
         mt = mel.create_material_expression(m, unreal.MaterialExpressionConstant, -500, 100)
         mt.set_editor_property("r", metal)
         mel.connect_material_property(mt, "", unreal.MaterialProperty.MP_METALLIC)
+        # 🔴 不具合25 の追加所見: Nanite メッシュに使う材は `used_with_nanite` が必要。
+        #    無いと実走ログに「Default Material will be used in game」が出て**既定材に落ちる**。
+        try:
+            m.set_editor_property("used_with_nanite", True)
+        except Exception as e:  # noqa: BLE001
+            unreal.log_warning(f"{name}: used_with_nanite 設定不可 {e!r}")
         if emis_rgb:
             e = mel.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -500, 250)
             e.set_editor_property("constant", unreal.LinearColor(emis_rgb[0] * emis_k, emis_rgb[1] * emis_k,

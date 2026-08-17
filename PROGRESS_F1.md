@@ -151,6 +151,55 @@
   - **XGear_Handling ベンチ回帰**: チャージブースト導入後も `xgear_bench_check.py` **8/8 ALL PASS**
     （accel 1.90s / turn R 0.63m / dash Δv 6.26 / burst 1.30→1.05 / bounce 45 帯外 0 / grind 20 /
     NaN 0 / 完走。AutoPilot の各計測区間は Shift 非保持のためブーストは干渉しない — 実測で確認）。
+## v12.1（不具合25「透明な Guardian」の根治 / 2026-08-18。正典 = docs/24 §9・docs/06 受入経路）
+
+### 録画解析（CC が自分で実施 = `assets/reference/bugs/v12_guardian_anomaly.mp4`）
+ffmpeg（`imageio_ffmpeg` 同梱・PATH には無い）で 1.5 秒間隔 + 明度補正フレームを抽出し実見。
+⚠ **尺の相違**: 所見は「約 115 秒・t≈103〜108s」だが**実ファイルは 30.7 秒**（1920x1080/30fps）。
+HUD の残時間から**セッション t≈290〜320s（圧縮期）**と特定した。
+
+| 所見 | 判定 | 根拠 |
+|------|------|------|
+| 所見1: ネームプレートだけ空中・メッシュ不在 | ✅ **一致** | t≈10.5s の最大補正拡大で確認（`bug_nameplate_zoom.png`） |
+| 所見1 の原因推定（アセット欠損 = SkipPackage） | 🔴 **相違** | 実走ログの SkipPackage は **KEEPER / LANCER**（スケルタル資産なし = 正常）。WARDEN の `SK_` は**ディスクに 254MB で実在** |
+| 所見2: 残る Guardian が静止 | 🔴 **相違** | 3 体すべて状態遷移していた（PATROL/GAZE/CHASE/LEAP/CHARGE/ATTACK/RECOVER）。「静止」に見えるのは**静的メッシュが変形しない**ため |
+
+### 真因（実走ログで確定）
+```
+LogSkinnedAsset: Display: Waiting for skinned assets to be ready 0/1 (SK_SEN_CRUSHER_WARDEN) ...
+[ANIM] SEN_CRUSHER_WARDEN スケルタル化 OK（… / 静的メッシュは非表示）
+```
+🔴 **254MB / 197 万三角形のスキンドメッシュは「コンパイル中」でも `LoadObject` が成功する。**
+v11 の実装はその戻り値だけを見て**即座に静的メッシュを隠していた**ため、コンパイルが終わるまで
+**完全に透明な Guardian が稼働**していた。CC の検証ランでは DDC が温まっていて再現しない
+（= **実走でしか出ない種類の欠陥**。CC 検証限界の新しい型として docs/24 §9 に記録）。
+
+### 防壁（透明で稼働させない）
+1. **コンパイル中は静的メッシュを見せたまま待ち、準備できてから入れ替える**（`TrySwapToSkeletal`）
+2. **描画リソース / bounds / スケルタル Nanite の三点検査** → 駄目なら静的へ自動退避（🔴 ログ）
+3. 🔴 **スケルタルメッシュの Nanite を撤回**（v11.1 で入れたが実測で効果ゼロ・透明化の要因）
+4. **`[GRD] <key> mesh=… visible=… bounds=…m location=… anim=… nanite=…` を毎起動・全個体**（要求1）
+5. ネームプレートを**実際に見えているメッシュの上端**へ（`VisibleTopZCm()`・異常時は 12m へ退避）（要求4）
+
+### 追加所見（要求5 / 設計ディレクター未指摘）
+- 🔴 **オーブの光の柱が至近距離で視界を塞ぐ**（録画 t≈20s / 24.6s で 2 本同時・画面中央を貫く）。
+  柱は「遠くへ知らせる」機能なので **`ORB_PillarNearM` 22m 以内では出さない**ようにした。
+- 🔴 **材が実行時に既定材へ落ちる警告**（`M_XG_GearMask4 missing bUsedWithNanite=True!
+  Default Material will be used in game`）→ 全材に `used_with_nanite` を付与。**警告 0 件に**。
+- 執行の赤フラッシュは t≈3.6〜5.0s に**1.4 秒かけて増大**（B-3 の執行確認演出）。
+  その直前フレームに**攻撃者が写っていない** = 「見えない敵に殺された」の裏付け（SCORE 49 → 29 = −40%）。
+- 弦の封鎖壁（マゼンタ）・機雷の橙グロー・HUD（フェーズ/SCORE/順位/EVO・ORB）は**録画で正常に機能**。
+
+### 🔴 教訓（同型の再発防止）
+**「skip = 何もしない」は既存資産の欠陥を温存する。**
+不具合24 と同型で、今回も **skip 経路で Nanite 無効化が走らず**、材の `used_with_nanite` も
+既存材には後付けされなかった。→ **skip でも「資産の状態を正す処理」は必ず通す**（読み戻し検証つき）。
+
+### 検証
+`[GRD]` 全 3 体 = `visible=t` / WARDEN は **`nanite=f`**（無効化を実機で確認）/
+材の既定落ち警告 **0 件** / 実見で 12m の Guardian が描画（`fixed_guardian_visible.png`）。
+発注仕様 = **docs/17 §3d に KEEPER（優先1）/ LANCER（優先2）** を三角形数 10 万以下の要件つきで追加。
+
 ## v12（進行・経済層の実装 = 8 分セッション / スコア / オーブ進化 / 機雷 / 2026-08-17。正典 = docs/26 §7a・§8）
 
 ### docs 登録（最初に実施）

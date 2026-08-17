@@ -193,6 +193,24 @@ def persist(paths, why):
     log("  保存 %d 件（%s）" % (len(paths), why))
 
 
+def disable_nanite(sk_path):
+    """🔴 不具合25: スケルタル Nanite は透明化するため**必ず切る**（読み戻しで確認）"""
+    try:
+        m = eal.load_asset(sk_path)
+        ns = m.get_editor_property("nanite_settings")
+        was = ns.get_editor_property("enabled")
+        ns.set_editor_property("enabled", False)
+        m.set_editor_property("nanite_settings", ns)
+        eal.save_asset(sk_path, False)
+        got = eal.load_asset(sk_path).get_editor_property("nanite_settings").get_editor_property("enabled")
+        (log if not got else fail)("  Nanite %s（不具合25: スケルタルは Nanite にしない）"
+                                  % ("無効を確認（旧値 %s）" % was if not got else "🔴 まだ有効"))
+        return not got
+    except Exception as e:  # noqa: BLE001
+        fail("Nanite を無効化できない（%r）" % (e,))
+        return False
+
+
 def enable_nanite(sk_path):
     """🔴 v11.1: 素体は **197 万三角形 / 102 万頂点**（AI オートリグの実測）。
     従来ラスタライズだと 1 体で ~18ms 食う（実測 18.7ms → 37.3ms）。UE5.7 の
@@ -267,6 +285,9 @@ def stage1(key, base_glb, dest):
     ok, detail = verify_mesh(key, dest)
     if ok and not FORCE:
         log("段1 skip（既存が検証を通過: %s）" % detail)
+        # 🔴 不具合25 の教訓: **skip 経路でも資産の状態は直す**（Nanite は透明化の原因）。
+        #    「skip = 何もしない」にすると、既存資産の欠陥が永久に残る
+        disable_nanite("%s/SK_%s" % (dest, key))
         return "%s/SKEL_%s" % (dest, key)
     if not ok and eal.does_asset_exist("%s/SK_%s" % (dest, key)):
         log("段1 既存が検証 NG（%s）→ 作り直す" % detail)
@@ -300,7 +321,11 @@ def stage1(key, base_glb, dest):
     #    **次のセッションで `SK.skeleton == None`** になる（= Ric ログの `Skeleton == nullptr` の正体）。
     #    → **改名の後に参照元を保存し直す**。これで温ラン（新セッション）の検証が通ることを実測。
     persist([mesh_t, skel_t], "改名の永続化（これが無いと次セッションで skeleton が None）")
-    enable_nanite(mesh_t)
+    # 🔴 不具合25（2026-08-18）: **スケルタルメッシュを Nanite にしない**。
+    #    v11.1 で「効果は出なかったが標準設定として」有効化したが、実走で **Guardian が完全に透明**
+    #    になった（ネームプレートだけ空中に残る）。スキンド Nanite はこの UE 構成では描画されない。
+    #    静的メッシュ（塔・景観）の Nanite は従来どおり有効（そちらは実測で描画されている）。
+    disable_nanite(mesh_t)
     d = deps_of(mesh_t)
     if d:   # ⚠ 参考値: asset registry の依存はセッション内で空を返すことがある（実測）→ ゲートにしない
         log("  段1 依存（参考）: %s" % ", ".join(x.rsplit("/", 1)[-1] for x in d))

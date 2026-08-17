@@ -195,7 +195,11 @@ void AXGearHUD::DrawHUD()
 		{
 			continue;
 		}
-		DrawPlate(It->GetActorLocation() + FVector(0, 0, 1350.f), PlateName(*It, TEXT("GUARDIAN")),
+		// 🔴 不具合25 要求4: 固定 13.5m ではなく**実際に見えているメッシュの上端**に置く。
+		//    メッシュが無い/bounds 異常なら設計値（12m）へ退避する = 空中に浮かない
+		const FVector PlateAt(It->GetActorLocation().X, It->GetActorLocation().Y,
+		                      It->VisibleTopZCm() + 150.f);
+		DrawPlate(PlateAt, PlateName(*It, TEXT("GUARDIAN")),
 		          FColor(190, 110, 255), -1.f);              // Guardian = 紫・HP バー無し（不滅の圧）
 	}
 

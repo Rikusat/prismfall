@@ -1,4 +1,30 @@
-# F-1 ソロフィールド — Ric 実機確認手順（docs/16 / build tag **v12**）
+# F-1 ソロフィールド — Ric 実機確認手順（docs/16 / build tag **v12.1**）
+
+## 🔴 v12.1（不具合25「透明な Guardian」の根治 2026-08-18）— 最新
+
+**`py -3 tools/xgear_ready.py --field f2` だけ**。v12 の遊び方（下の節）はそのままです。
+
+**まずログを 3 行**（起動時に Guardian 3 体分出ます）:
+```
+[GRD] SEN_CRUSHER_WARDEN mesh=SkeletalMesh:…SK_SEN_CRUSHER_WARDEN visible=t bounds=6.1m location=(30, 0, 6)m anim=look_around nanite=f
+[GRD] SEN_CORE_KEEPER   mesh=StaticMesh:…SEN_CORE_KEEPER_ai visible=t bounds=4.0m …
+[GRD] SEN_VOID_LANCER   mesh=StaticMesh:…SEN_VOID_LANCER_ai visible=t bounds=3.0m …
+```
+**3 体すべて `visible=t` なら「透明な Guardian」はいません。** 🔴 が出たらそれを教えてください。
+
+| 直したこと | 見どころ |
+|-----------|---------|
+| **透明 Guardian** | 巨大メッシュのコンパイル中は**静的メッシュのまま待つ**ようにしました（透明な瞬間を作らない）。待機中は `[ANIM] … スケルタルはまだコンパイル中` が出ます |
+| **ネームプレート** | 固定 13.5m ではなく**実際のメッシュ上端**に置きます（空中に浮かない） |
+| **光の柱** | オーブの柱が至近距離で視界を塞いでいたので **22m 以内では出さない**ようにしました。遠くからは見えます |
+| **材の既定落ち** | 実行時に「Default Material will be used」が出ていたのを解消（警告 0 件） |
+
+🔴 **まだ非対称です**: スケルタル（動いて変形する）のは **WARDEN 1 体だけ**。KEEPER / LANCER は
+静的メッシュなので**移動はするが変形しません**（Ric が「静止」と見たのはこれです）。
+残り 2 体のリグ発注文を **docs/17 §3d** に用意しました（優先1 = KEEPER）。
+⚠ その際 **三角形数 10 万以下**を必ず指定してください（WARDEN の 197 万が今回の透明化の遠因です）。
+
+---
 
 ## 🔴 v12（8 分セッション / スコア / オーブ進化 / 機雷 2026-08-17）— 最新
 

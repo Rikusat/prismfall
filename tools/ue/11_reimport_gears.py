@@ -133,8 +133,24 @@ try:
     pb, po, pn, pm = proto
 
     mask_mat_path = f"{MAT_DIR}/M_XG_GearMask4"      # 名前冪等の罠回避 = 新名で作り直す
+    # 🔴 不具合25: 既存のマスク材にも Nanite 使用フラグを後付けする（無いと実行時に既定材へ落ちる）
+    if eal.does_asset_exist(mask_mat_path):
+        try:
+            _m = eal.load_asset(mask_mat_path)
+            if not _m.get_editor_property("used_with_nanite"):
+                _m.set_editor_property("used_with_nanite", True)
+                eal.save_loaded_asset(_m)
+                unreal.log_warning("[11] マスク材に used_with_nanite を後付け（既定材落ち防止）")
+        except Exception as _e:  # noqa: BLE001
+            unreal.log_warning(f"[11] used_with_nanite 後付け不可: {_e!r}")
     if not eal.does_asset_exist(mask_mat_path):
         cm = at.create_asset("M_XG_GearMask4", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+        try:
+            # 🔴 不具合25 の追加所見: Nanite メッシュに使う材は used_with_nanite が必須。
+            #    無いと実走ログに「Default Material will be used in game」が出て既定材に落ちる
+            cm.set_editor_property("used_with_nanite", True)
+        except Exception as _e:  # noqa: BLE001
+            unreal.log_warning(f"used_with_nanite 設定不可: {_e!r}")
 
         def tex_param(name, y, tex, **kw):
             e = mel.create_material_expression(cm, unreal.MaterialExpressionTextureSampleParameter2D,

@@ -107,8 +107,20 @@ void AXGearOrb::Tick(float DeltaSeconds)
 	{
 		PillarTimer -= DeltaSeconds;
 		const float K = FMath::Clamp(PillarTimer / ORB_PillarSec, 0.f, 1.f);
-		Pillar->SetWorldScale3D(FVector(0.9f * K + 0.2f, 0.9f * K + 0.2f, ORB_PillarHM));
+		Pillar->SetWorldScale3D(FVector(0.55f * K + 0.15f, 0.55f * K + 0.15f, ORB_PillarHM));
 		Glow->SetIntensity(9000.f + 17000.f * K);
+		// 🔴 不具合25 の追加所見（Ric 録画 t≈20s / 24.6s）: 柱が至近距離で**視界を塞ぐ**。
+		//    柱は「遠くの誰かに知らせる」機能なので、近い者には不要 → 近距離では消す
+		bool bNear = false;
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			if (const APawn* P = PC->GetPawn())
+			{
+				bNear = FVector::Dist2D(P->GetActorLocation(), GetActorLocation())
+					< ORB_PillarNearM * M2CM;
+			}
+		}
+		Pillar->SetVisibility(!bNear);
 		if (PillarTimer <= 0.f)
 		{
 			Pillar->SetVisibility(false);

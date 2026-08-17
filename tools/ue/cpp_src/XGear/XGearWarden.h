@@ -104,6 +104,15 @@ public:
 	// v12: 管轄判定を外（GameMode のスコア倍率・経済配置）からも使う
 	float JurisdictionR() const;
 
+	// 🔴 不具合25（v12.1）: 「アクタは居るがメッシュが無い（= 透明な Guardian）」を
+	//    起動時に機械判定できるようにする。**透明で稼働させない**ための土台。
+	void LogRenderState(const TCHAR* Why) const;
+	// 🔴 不具合25 の真因: 254MB/2M 三角形のスキンドメッシュは**まだコンパイル中**でも
+	//    LoadObject は成功する。そこで静的メッシュを隠すと**その間ずっと透明**になる。
+	//    → 描画可能になるまで静的のまま待ち、準備できてから入れ替える。
+	void TrySwapToSkeletal();
+	float VisibleTopZCm() const;   // ネームプレート高の安全な算出（bounds 異常に耐える）
+
 private:
 	AXGearPawn* FindTarget() const;      // VSlice: VULNERABLE のみ / F-1 territorial: 管轄内の全プレイヤー
 	bool TargetLost(AXGearPawn* T, float DistM) const;
@@ -161,7 +170,9 @@ private:
 	//    `GetVelocity()` が常に 0 → 速度条件が成立しない。**自前で実測速度を積む**
 	FVector PrevLoc = FVector::ZeroVector;
 	float   MeasuredMps = 0.f;
-	EWardenState LoggedState = EWardenState::Patrol;   // [ANIM] を出した最後のステート
+	EWardenState LoggedState = EWardenState::Patrol;
+	TWeakObjectPtr<USkeletalMesh> PendingSkel;   // コンパイル待ちのスケルタル資産
+	float SkelWaitSec = 0.f;                     // 待機の累計（ログ用）   // [ANIM] を出した最後のステート
 	// v11.2: **モーション単位**で「実際に動いた」を 1 回ずつ証明する
 	//（切替が速い walk/run/turn は 2 秒間隔の定期ログでは証明が残らなかった = 実測）
 	TSet<FString> ProvenMotions;
