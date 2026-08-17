@@ -321,6 +321,33 @@ void AXGearWarden::TrySwapToSkeletal()
 	LogRenderState(TEXT("スケルタル入れ替え後"));
 }
 
+// 不具合26: 予告姿勢は「今表示しているメッシュ」に効かせる（静的/スケルタルのどちらでも）
+void AXGearWarden::SetBodyOffset(const FVector& Rel)
+{
+	const FVector Delta = Rel - FVector(0.f, 0.f, -600.f);   // 基準姿勢からのズレ = 予告の大きさ
+	if (bSkeletal && SkelMesh)
+	{
+		SkelMesh->SetRelativeLocation(Rel);
+	}
+	else if (Mesh)
+	{
+		Mesh->SetRelativeLocation(Rel);
+	}
+	// 予告が「どちらのメッシュに」「どれだけ」効いたかを機械証明する（不具合26 = 予告が出ていなかった）
+	if (!Delta.IsNearlyZero(1.f) && FMath::Abs(Delta.Size() - LastTellSize) > 15.f)
+	{
+		LastTellSize = Delta.Size();
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[GRD] %s 予告姿勢 %s へ適用（前後 %.0fcm / 上下 %.0fcm / state=%s）"),
+		       *ModelKey, (bSkeletal && SkelMesh) ? TEXT("スケルタル") : TEXT("静的メッシュ"),
+		       Delta.X, Delta.Z, WardenStateName(State));
+	}
+	else if (Delta.IsNearlyZero(1.f))
+	{
+		LastTellSize = 0.f;
+	}
+}
+
 void AXGearWarden::LogRenderState(const TCHAR* Why) const
 {
 	const UMeshComponent* Shown = nullptr;
@@ -341,19 +368,23 @@ void AXGearWarden::LogRenderState(const TCHAR* Why) const
 		MeshPath = Mesh->GetStaticMesh()->GetPathName();
 	}
 	const FVector L = GetActorLocation();
-	const float TopM = (VisibleTopZCm() - L.Z) / M2CM;
+	// 🔴 不具合26: 旧実装は「アクタ原点からの高さ」を出しており、12m の個体が **6.1m** と表示されて
+	//    設計値との乖離に見えた（実際はカプセル半高 6m の分だけ原点が持ち上がっているだけ）。
+	//    → **足元から頭頂までの全高**を出す（設計値 12.0m と直接比較できる）
+	const float FootZ = L.Z - Capsule->GetScaledCapsuleHalfHeight();
+	const float TopM = (VisibleTopZCm() - FootZ) / M2CM;
 	const FString Anim = CurMotionId.IsEmpty() ? FString(TEXT("none")) : CurMotionId;
 	if (!Shown)
 	{
 		// ここに来る = 透明。稼働させてはいけない状態
 		UE_LOG(LogTemp, Error,
-		       TEXT("[GRD] %s mesh=🔴なし visible=f bounds=%.1fm location=(%.0f, %.0f, %.0f)m anim=%s"
+		       TEXT("[GRD] %s mesh=🔴なし visible=f 全高=%.1fm location=(%.0f, %.0f, %.0f)m anim=%s"
 		            " — **透明な Guardian**（%s）"),
 		       *ModelKey, TopM, L.X / M2CM, L.Y / M2CM, L.Z / M2CM, *Anim, Why);
 		return;
 	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[GRD] %s mesh=%s:%s visible=t bounds=%.1fm location=(%.0f, %.0f, %.0f)m anim=%s"
+	       TEXT("[GRD] %s mesh=%s:%s visible=t 全高=%.1fm（設計 12.0m）location=(%.0f, %.0f, %.0f)m anim=%s"
 	            " nanite=%s（%s）"),
 	       *ModelKey, *Kind, *MeshPath, TopM, L.X / M2CM, L.Y / M2CM, L.Z / M2CM, *Anim,
 	       bNanite ? TEXT("t") : TEXT("f"), Why);
@@ -913,17 +944,29 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			const FVector P = PatrolCenter + FVector(FMath::Cos(PatrolAngleRad), FMath::Sin(PatrolAngleRad), 0.f)
 				* PatrolR() * M2CM;
 			WalkPhase += (WardenPatrolMps * Dt) / GND_GuardStrideM * PI;
-			const float Bob = GND_GuardBobM * M2CM * FMath::Abs(FMath::Sin(WalkPhase));
+			// 🔴 不具合26（v12.2）: ここだけ **ProcK（演出抑制）を通していなかった**。
+			//    スケルタルの歩行モーションが再生されている上に、プロシージャルの上下動と
+			//    左右ロールが重なり、**12m の巨体が跳ねながら傾く**という挙動になっていた。
+			//    Guardian は巡回に大半の時間を費やすので、これが「おかしい挙動」の本体。
+			//    MoveTowards 側（追跡時）は v11 で ProcK 済み = ここだけ取り残されていた。
+			const float PatrolProcK = bMotionSuppress ? 0.f : 1.f;
+			const float Bob = GND_GuardBobM * M2CM * FMath::Abs(FMath::Sin(WalkPhase)) * PatrolProcK;
 			SetActorLocation(FVector(P.X, P.Y, GroundZCm(P.X, P.Y) + 600.f + Bob));
 			SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(PatrolAngleRad) + 90.f,
-			                          GND_GuardSwayDeg * FMath::Sin(WalkPhase)));
+			                          GND_GuardSwayDeg * FMath::Sin(WalkPhase) * PatrolProcK));
 			const int32 StepCount = int32(WalkPhase / PI);
 			if (StepCount != LastStepCount)
 			{
 				LastStepCount = StepCount;
-				DrawDebugCircle(GetWorld(), FVector(P.X, P.Y, GroundZCm(P.X, P.Y) + 8.f),
-				                GND_GuardFootRingM * M2CM, 28, FColor(150, 90, 255), false, 0.35f, 0, 5.f,
-				                FVector(1, 0, 0), FVector(0, 1, 0), false);
+				// 🔴 不具合26: 足元リングは**デバッグ描画**（CLAUDE.md §8 = ゲーム非搭載の常時描画は禁止）。
+				//    トグル外で毎歩ゲームに出ていた（紫の輪が Guardian の足元で明滅する）→ F1 内へ。
+				//    製品側の足音表現は VFX（砂塵）+ 接地衝撃が担う。
+				if (AXGearGameMode::DebugHudEnabled())
+				{
+					DrawDebugCircle(GetWorld(), FVector(P.X, P.Y, GroundZCm(P.X, P.Y) + 8.f),
+					                GND_GuardFootRingM * M2CM, 28, FColor(150, 90, 255), false, 0.35f, 0,
+					                5.f, FVector(1, 0, 0), FVector(0, 1, 0), false);
+				}
 			}
 		}
 		if (Candidate && DistM < AggroR())
@@ -1089,7 +1132,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		}
 		// B-3 v2: 「ハンマーが見える」— windup 中は 12m 体全体が振りかぶる（リフト）→ 命中時に叩きつけ
 		const float Raise = WardenSlamLiftCm * FMath::Clamp(StateTimer / WardenWindupSec, 0.f, 1.f);
-		Mesh->SetRelativeLocation(FVector(0.f, 0.f, -600.f + Raise));
+		SetBodyOffset(FVector(0.f, 0.f, -600.f + Raise));
 		if (StateTimer < 0.05f)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[B3] 要素①発火: 振りかぶり開始（リフト %.0fcm / windup %.1fs）"),
@@ -1097,7 +1140,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		}
 		if (StateTimer >= WardenWindupSec)
 		{
-			Mesh->SetRelativeLocation(FVector(0.f, 0.f, -600.f));   // 叩きつけ（即座に落とす）
+			SetBodyOffset(FVector(0.f, 0.f, -600.f));   // 叩きつけ（即座に落とす）
 			// 衝撃球（デバッグ球）は v8 極小モードでは出さない — 役割は結晶片バースト（G-4）が引き継ぐ。
 			// windup の赤リング（回避の要 = R-3）は ATTACK 中に常時描画のまま不変
 			if (!AXGearGameMode::VisualV8Enabled(GetWorld()) || AXGearGameMode::DebugHudEnabled())
@@ -1222,7 +1265,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 						FMath::FixedTurn(GetActorRotation().Yaw,
 						                 To.GetSafeNormal2D().Rotation().Yaw + 90.f, 260.f * Dt), 0.f));
 				}
-				Mesh->SetRelativeLocation(FVector(0.f, 0.f, -600.f - 80.f * (StateTimer / GRD_LeapCrouchSec)));
+				SetBodyOffset(FVector(0.f, 0.f, -600.f - 80.f * (StateTimer / GRD_LeapCrouchSec)));
 				// 着弾点の確定は屈み終端（直前の対象速度で偏差 = 読める予測）
 				PreparePredict(T);
 				LeapFrom = GetActorLocation();
@@ -1249,7 +1292,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		FVector Pos = FMath::Lerp(FVector(LeapFrom.X, LeapFrom.Y, 0.f), FVector(LeapTo.X, LeapTo.Y, 0.f), A);
 		Pos.Z = FMath::Lerp(Z0, Z1, A) + Peak * 4.f * A * (1.f - A);
 		SetActorLocation(Pos);
-		Mesh->SetRelativeLocation(FVector(0.f, 0.f, -600.f));
+		SetBodyOffset(FVector(0.f, 0.f, -600.f));
 		DrawDebugCylinder(GetWorld(),
 			FVector(LeapTo.X, LeapTo.Y, GroundZCm(LeapTo.X, LeapTo.Y) + 5.f),
 			FVector(LeapTo.X, LeapTo.Y, GroundZCm(LeapTo.X, LeapTo.Y) + 45.f),
@@ -1287,11 +1330,11 @@ void AXGearWarden::Tick(float DeltaSeconds)
 						                 260.f * Dt), 0.f));
 				}
 			}
-			Mesh->SetRelativeLocation(FVector(-60.f * (StateTimer / GRD_ChargeBraceSec), 0.f, -600.f));
+			SetBodyOffset(FVector(-60.f * (StateTimer / GRD_ChargeBraceSec), 0.f, -600.f));
 			ChargeDistM = 0.f;
 			break;
 		}
-		Mesh->SetRelativeLocation(FVector(0.f, 0.f, -600.f));
+		SetBodyOffset(FVector(0.f, 0.f, -600.f));
 		const float StepM = GRD_ChargeMps * Dt;
 		ChargeDistM += StepM;
 		const FVector NewLoc2 = GetActorLocation() + ChargeDir * StepM * M2CM;

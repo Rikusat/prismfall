@@ -111,6 +111,10 @@ public:
 	//    LoadObject は成功する。そこで静的メッシュを隠すと**その間ずっと透明**になる。
 	//    → 描画可能になるまで静的のまま待ち、準備できてから入れ替える。
 	void TrySwapToSkeletal();
+	// 🔴 不具合26: 予告姿勢（振りかぶり・屈み・後傾）は**表示中のメッシュ**へ適用する。
+	//    旧実装は静的メッシュだけを動かしており、スケルタル化した個体は**予告が出なかった**
+	//    （= 予告なき即死。§2b.2 違反）。モーション clip が届いたら suppress 側が引き継ぐ。
+	void SetBodyOffset(const FVector& Rel);
 	float VisibleTopZCm() const;   // ネームプレート高の安全な算出（bounds 異常に耐える）
 
 private:
@@ -172,7 +176,8 @@ private:
 	float   MeasuredMps = 0.f;
 	EWardenState LoggedState = EWardenState::Patrol;
 	TWeakObjectPtr<USkeletalMesh> PendingSkel;   // コンパイル待ちのスケルタル資産
-	float SkelWaitSec = 0.f;                     // 待機の累計（ログ用）   // [ANIM] を出した最後のステート
+	float SkelWaitSec = 0.f;                     // 待機の累計（ログ用）
+	float LastTellSize = 0.f;                    // 予告姿勢のログ抑制（変化した時だけ出す）   // [ANIM] を出した最後のステート
 	// v11.2: **モーション単位**で「実際に動いた」を 1 回ずつ証明する
 	//（切替が速い walk/run/turn は 2 秒間隔の定期ログでは証明が残らなかった = 実測）
 	TSet<FString> ProvenMotions;
