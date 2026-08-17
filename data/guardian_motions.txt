@@ -4,7 +4,7 @@
 #    C++ にモーション名を直書きしない（ハードコード禁止 / Ric 指示）。
 #
 # 形式（| 区切り・# 行はコメント・空行可）:
-#   motion_id | states | loop | rate | blend | priority | suppress | fit_state
+#   motion_id | states | loop | rate | blend | priority | suppress | fit_state | speed_min | speed_max | speed_ref
 #
 #   motion_id : glb 名の接尾辞。assets/ai_processed/guardian_motions/<KEY>_<motion_id>.glb
 #               🔴 <KEY>_rig.glb は**素体**（SkeletalMesh + Skeleton の元）で、motion_id ではない。
@@ -32,9 +32,24 @@
 look_around | Detect      | 1 | 2.5 | 0.20 | 10 | 1 | 0
 look_around | *           | 1 | 0.5 | 0.30 |  1 | 1 | 0
 
+# ---- v11.2 第2弾（歩行・走行・振り返り / 2026-08-17 受領）------------------------------
+# 実測尺: walk 1.90s / run 1.03s / turn 3.10s（骨は 41 個すべて素体と一致）
+#
+# 【暫定裁定 V11.2-2】walk↔run は **速度条件**で切り替える（列 9〜11 を新設）。
+#   閾値の根拠 = 巡回 WardenPatrolMps 4.0 × GRD_ProwlMul 0.7 = **2.8m/s**（walk 帯の中央）/
+#   追跡 WardenChaseMps **10m/s**（run 帯）/ 突進 GRD_ChargeMps 22m/s（run 帯・レート上限で頭打ち）。
+#   重なり帯 5.2〜6.0m/s は**ヒステリシス**（再生中のモーションに +50 の下駄 → 境界でばたつかない）。
+#   speed_ref = その速度で rate=1.0 になる基準。足の滑りを抑えるため速度比でレートを動かす。
+#   🔴 凍結値（ChaseMps 10 等）には触っていない。走行モーション側を速度に合わせている。
+walk        | Patrol,Chase | 1 | 1.0 | 0.25 | 20 | 1 | 0 | 0.3 | 6.0 |  2.8
+run         | Chase,Charge | 1 | 1.0 | 0.20 | 30 | 1 | 0 | 5.2 |  -1 | 10.0
+#
+# 【暫定裁定 V11.2-1】turn = **背後知覚**の振り返り（docs/24 §8）。
+#   fit_state=1 で尺 3.10s → CFG `GRD_TurnSec` 2.0s に圧縮（rate 1.55）。
+#   この 2.0s は「まだ気づいていない」窓 = 背面攻撃のご褒美。**凍結値ではない**ので Ric が調整可。
+turn        | Turn         | 0 | 1.0 | 0.15 | 40 | 1 | 1 |  -1 |  -1 |   0
+
 # ---- 追加予定（glb が届いたら行を有効化するだけ。docs/17 §4 の発注順）------------------
-# walk       | Patrol,Chase | 1 | 1.0 | 0.25 | 20 | 1 | 0
-# run        | Charge       | 1 | 1.0 | 0.20 | 30 | 1 | 0
 # attack     | Attack       | 0 | 1.0 | 0.10 | 40 | 1 | 1   ← windup 1.2s に自動フィット
 # leap       | Leap         | 0 | 1.0 | 0.10 | 40 | 1 | 1
 # sweep      | Sweep        | 0 | 1.0 | 0.10 | 40 | 1 | 1

@@ -11,10 +11,11 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v11.1 (2026-08-17 不具合23 二段インポート/再生の機械証明)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v11.2 (2026-08-17 モーション4種/速度連動/背後知覚 Turn)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
-constexpr float ANIM_ProofSec   = 2.0f;    // 測定間隔
+constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
+                                           //  2 秒では証明が残らなかった実測）
 constexpr float ANIM_ProofMinMm = 1.0f;    // これ未満なら「静止 = 効いていない」
 constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚さない）
 
@@ -494,9 +495,16 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 
 	// ---- v10 タスク2: 前照灯（光量で進行方向を示す。HUD 矢印は使わない = Ric 指示）
 	constexpr float HL_RangeM      = 100.f;  // v10.1: 80 → 100（Ric「光量まだ上げて」= +50% 起点）
-	constexpr float HL_InnerDeg    = 14.f;
-	constexpr float HL_OuterDeg    = 28.f;
-	constexpr float HL_Lm          = 38000.f;  // v10.2: 走路アルベドが 5.5 倍になり実効照度は
+	// v11.2「海底の潜水艦」: コーン境界を締める（inner を outer に寄せると縁が立つ）
+	constexpr float HL_InnerDeg    = 11.f;   // v11.2: 14 → 11
+	constexpr float HL_OuterDeg    = 21.f;   // v11.2: 28 → 21（狭く・強く・境界を明確に）
+	constexpr float HL_VolScatter  = 3.2f;   // 光条の強さ（ボリュメトリックフォグへの散乱寄与）
+	constexpr float HL_VolScatterBot = 0.9f; // 敵機/PE の光条は控えめ（自機の光を主役にする）
+	// 🔴 v11.2 実測で決定（Ric「海底の潜水艦のような存在感」）:
+	//    38000 → 150000 では路面の光溜まりが計測に出ず（平均 6.05 → 5.61）、
+	//    **600000 で地面中央 6.05 → 35.61（×5.9）/ 境界コントラスト 1.06x → 6.9x**。
+	//    物理値の主張ではなく**この暗い世界（走路アルベド 0.055・手動露出 EV1.0）での較正値**。
+	constexpr float HL_Lm          = 600000.f;  // v10.2 の注記: 走路アルベドが 5.5 倍になり実効照度は
 	                                           // 大幅増 → 近距離の白飛びを避けて戻す（到達 100m は維持）
 	constexpr float HL_BotMul      = 0.35f;    // 敵機 = 弱灯（相手の進行方向が読める = 偏差の材料）
 	constexpr float HL_MobMul      = 0.20f;    // PE = さらに弱く
@@ -528,6 +536,13 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float GRD_SweepFanDeg    = 120.f;
 	constexpr float GRD_SweepRangeM    = 11.f;
 	constexpr float GRD_SweepRecoverSec = 2.0f;
+	// ---- v11.2 背後知覚（docs/24 §8 / Ric 指示「背後で機体を感知したときに振り返る」） ----
+	// 前方は即 aggro / 背後は **振り返りを挟む**（= 気づかれるまでの窓 = 背面を取る狡猾さへの報酬）。
+	// 🔴 いずれも凍結値ではない新設 CFG（【暫定裁定 V11.2-1】= Ric が数値で追い込める）
+	constexpr float GRD_RearHalfDeg = 60.f;   // 方位差がこれ超 = 背後扇（60° → 背後 120°）
+	constexpr float GRD_RearSenseM  = 18.f;   // 背後で気づく距離。これより遠い背後は**死角**
+	constexpr float GRD_TurnSec     = 2.0f;   // 振り返りの尺 = 背面攻撃の窓（turn 3.10s を fit で圧縮）
+	constexpr float ANIM_EvalSec    = 0.25f;  // 速度連動モーションの再評価間隔
 	// ---- v11 Guardian スケルタル化（命名規約は docs/24 §7。C++ はモーション名を持たない） ----
 	inline const TCHAR* SkelAssetDir = TEXT("/Game/XGear/AI/");
 	constexpr float GuardHeightM     = 12.0f;   // 個体の全高（docs/00 §5g.2 確定値）

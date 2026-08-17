@@ -31,6 +31,10 @@ struct FXGearMotionDef
 	int32 Priority = 0;
 	bool bSuppressProcedural = true;
 	bool bFitStateSec = false;
+	// v11.2: 速度連動（列 9〜11 は任意。無指定 = 速度条件なし / 速度比フィットなし）
+	float SpeedMin = -1.f;    // この速度未満では選ばれない（m/s）
+	float SpeedMax = -1.f;    // この速度超では選ばれない（m/s。-1 = 上限なし）
+	float SpeedRef = 0.f;     // > 0 なら 再生レート = 現在速度 ÷ SpeedRef（足の滑りを抑える）
 };
 
 UENUM()
@@ -45,6 +49,7 @@ enum class EWardenState : uint8
 	Leap,      // 跳躍急襲（屈み → 放物線 → 着地衝撃）
 	Charge,    // 突進（溜め → 直線 22m/s）
 	Sweep,     // 振り向き薙ぎ（背後を取られたら 180° + 扇 120°）
+	Turn,      // v11.2 背後知覚: 振り返り（**まだ気づいていない** = 背面攻撃の窓）
 };
 
 UCLASS()
@@ -129,6 +134,8 @@ private:
 	void SetupSkeletal();                        // 資産があればスケルタルへ差し替え
 	void LoadMotionTable();                      // data/guardian_motions.txt を読む（静的キャッシュ）
 	void PlayMotionForState(EWardenState S);     // ステート遷移時に呼ぶ
+	void UpdateMotionTick(float Dt);             // v11.2: 速度連動の再評価（歩き↔走り）
+	bool IsInRearSector(const AActor* A) const;  // v11.2: 背後扇の判定
 	float FrozenSecFor(EWardenState S) const;    // 凍結値（fit_state=1 のときの目標尺）
 	bool bSkeletal = false;
 	bool bMotionSuppress = false;                // 再生中モーションがプロシージャル演出を抑制するか
@@ -140,4 +147,15 @@ private:
 	float   ProofT = 0.f;
 	float   ProofMaxMm = 0.f;
 	int32   ProofCount = 0;
+	// v11.2: 速度連動の再評価タイマと現在レート（同一モーションなら再生し直さずレートだけ更新）
+	float   MotionEvalT = 0.f;
+	float   CurMotionRate = 0.f;
+	// 🔴 v11.2 実測: Guardian は SetActorLocation で動く（移動コンポーネント無し）ため
+	//    `GetVelocity()` が常に 0 → 速度条件が成立しない。**自前で実測速度を積む**
+	FVector PrevLoc = FVector::ZeroVector;
+	float   MeasuredMps = 0.f;
+	EWardenState LoggedState = EWardenState::Patrol;   // [ANIM] を出した最後のステート
+	// v11.2: **モーション単位**で「実際に動いた」を 1 回ずつ証明する
+	//（切替が速い walk/run/turn は 2 秒間隔の定期ログでは証明が残らなかった = 実測）
+	TSet<FString> ProvenMotions;
 };

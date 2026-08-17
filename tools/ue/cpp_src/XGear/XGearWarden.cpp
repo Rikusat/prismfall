@@ -110,6 +110,7 @@ static const TCHAR* WardenStateName(EWardenState S)
 	case EWardenState::Leap:    return TEXT("Leap");
 	case EWardenState::Charge:  return TEXT("Charge");
 	case EWardenState::Sweep:   return TEXT("Sweep");
+	case EWardenState::Turn:    return TEXT("Turn");
 	}
 	return TEXT("?");
 }
@@ -155,6 +156,10 @@ void AXGearWarden::LoadMotionTable()
 		D.Priority = FCString::Atoi(*C[5].TrimStartAndEnd());
 		D.bSuppressProcedural = FCString::Atoi(*C[6].TrimStartAndEnd()) != 0;
 		D.bFitStateSec = FCString::Atoi(*C[7].TrimStartAndEnd()) != 0;
+		// v11.2: 列 9〜11（speed_min | speed_max | speed_ref）は任意 = 旧 8 列の表もそのまま動く
+		if (C.Num() >= 9)  { D.SpeedMin = FCString::Atof(*C[8].TrimStartAndEnd()); }
+		if (C.Num() >= 10) { D.SpeedMax = FCString::Atof(*C[9].TrimStartAndEnd()); }
+		if (C.Num() >= 11) { D.SpeedRef = FCString::Atof(*C[10].TrimStartAndEnd()); }
 		GXGearMotionTable.Add(D);
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[ANIM] 定義表 %d 行を読み込み（%s）"),
@@ -219,6 +224,7 @@ float AXGearWarden::FrozenSecFor(EWardenState S) const
 	case EWardenState::Leap:    return GRD_LeapCrouchSec + GRD_LeapAirSec;
 	case EWardenState::Charge:  return GRD_ChargeBraceSec;
 	case EWardenState::Sweep:   return GRD_SweepTurnSec;
+	case EWardenState::Turn:    return GRD_TurnSec;     // v11.2（凍結値ではない新設 CFG）
 	default:                    return 0.f;
 	}
 }
@@ -230,7 +236,10 @@ void AXGearWarden::PlayMotionForState(EWardenState S)
 		return;
 	}
 	const FString StateName = WardenStateName(S);
+	// 実測速度を使う（GetVelocity() は 0 のまま = v11.2 実測）
+	const float SpeedMps = FMath::Max(MeasuredMps, GetVelocity().Size2D() / M2CM);
 	const FXGearMotionDef* Best = nullptr;
+	int32 BestScore = -1;
 	for (const FXGearMotionDef& D : GXGearMotionTable)
 	{
 		const bool bExact = D.States.ContainsByPredicate(
@@ -240,13 +249,18 @@ void AXGearWarden::PlayMotionForState(EWardenState S)
 		{
 			continue;
 		}
-		// 完全一致は既定（*）より常に優先。同種なら priority が大きい方
-		const int32 Score = (bExact ? 10000 : 0) + D.Priority;
-		const int32 BestScore = Best ? ((Best->States.ContainsByPredicate(
-			[&StateName](const FString& X) { return X.Equals(StateName, ESearchCase::IgnoreCase); })
-			? 10000 : 0) + Best->Priority) : -1;
+		// v11.2 速度条件（歩き↔走り）。範囲外は候補から外す
+		if ((D.SpeedMin >= 0.f && SpeedMps < D.SpeedMin) || (D.SpeedMax >= 0.f && SpeedMps > D.SpeedMax))
+		{
+			continue;
+		}
+		// 完全一致は既定（*）より常に優先。同種なら priority。
+		// + 再生中のモーションに下駄を履かせる = 閾値の重なり帯がそのままヒステリシスになる
+		const int32 Score = (bExact ? 10000 : 0) + D.Priority
+			+ (D.MotionId == CurMotionId ? 50 : 0);
 		if (Score > BestScore)
 		{
+			BestScore = Score;
 			Best = &D;
 		}
 	}
@@ -287,17 +301,75 @@ void AXGearWarden::PlayMotionForState(EWardenState S)
 		const float TargetSec = FrozenSecFor(S);
 		Rate = (TargetSec > 0.01f && Dur > 0.01f) ? (Dur / TargetSec) : Best->Rate;   // 凍結値へフィット
 	}
+	else if (Best->SpeedRef > 0.01f)
+	{
+		// v11.2: 速度比フィット（歩幅と地面速度を合わせる。基準速度で rate=1.0）
+		Rate = FMath::Clamp(SpeedMps / Best->SpeedRef, 0.35f, 2.5f) * Best->Rate;
+	}
+	if (Best->MotionId == CurMotionId)
+	{
+		// 同じモーションなら**再生し直さない**（速度で変わるのはレートだけ）
+		if (!FMath::IsNearlyEqual(Rate, CurMotionRate, 0.02f))
+		{
+			SkelMesh->SetPlayRate(Rate);
+			CurMotionRate = Rate;
+		}
+		// v11.2 計測の穴を塞ぐ: ここで return するとステートが変わっても [ANIM] が出ず、
+		// 「Chase に入ったのか」がログから判定できなかった（実測）→ 状態が変わった時は 1 行残す
+		if (S != LoggedState)
+		{
+			LoggedState = S;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[ANIM] %s state=%s motion=%s（継続）rate=%.2f v=%.1fm/s"),
+			       *ModelKey, *StateName, *Best->MotionId, Rate, SpeedMps);
+		}
+		return;
+	}
+	LoggedState = S;
 	SkelMesh->PlayAnimation(Anim, Best->bLoop);
 	SkelMesh->SetPlayRate(Rate);
 	bMotionSuppress = Best->bSuppressProcedural;
 	CurMotionId = Best->MotionId;
+	CurMotionRate = Rate;
 	ProofT = 0.f;                    // 切替ごとに再生証明を測り直す
 	ProofPrev = FVector::ZeroVector;
 	ProofBone = NAME_None;
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[ANIM] %s state=%s motion=%s 尺%.2fs rate=%.2f loop=%d fit=%d 抑制=%d"),
+	       TEXT("[ANIM] %s state=%s motion=%s 尺%.2fs rate=%.2f loop=%d fit=%d 抑制=%d v=%.1fm/s"),
 	       *ModelKey, *StateName, *Best->MotionId, Dur, Rate, Best->bLoop ? 1 : 0,
-	       Best->bFitStateSec ? 1 : 0, bMotionSuppress ? 1 : 0);
+	       Best->bFitStateSec ? 1 : 0, bMotionSuppress ? 1 : 0, SpeedMps);
+}
+
+// v11.2: 速度連動モーションの再評価（歩き↔走りをデータ駆動の速度条件で切り替える）。
+// 同一モーションならレートだけ更新するので、毎回呼んでも再生は途切れない。
+void AXGearWarden::UpdateMotionTick(float Dt)
+{
+	if (!bSkeletal || !SkelMesh)
+	{
+		return;
+	}
+	MotionEvalT += Dt;
+	if (MotionEvalT < ANIM_EvalSec)
+	{
+		return;
+	}
+	MotionEvalT = 0.f;
+	PlayMotionForState(State);
+}
+
+// v11.2: 背後扇の判定（docs/24 §8）。前方は即 aggro・背後は振り返りを挟む非対称の土台。
+bool AXGearWarden::IsInRearSector(const AActor* A) const
+{
+	if (!A)
+	{
+		return false;
+	}
+	const FVector D = A->GetActorLocation() - GetActorLocation();
+	const FVector F = GetActorForwardVector();
+	const float Bearing = FMath::RadiansToDegrees(FMath::Acos(
+		FMath::Clamp(FVector(F.X, F.Y, 0.f).GetSafeNormal() | FVector(D.X, D.Y, 0.f).GetSafeNormal(),
+		             -1.f, 1.f)));
+	return Bearing > GRD_RearHalfDeg;
 }
 
 // v11.1（不具合23）: 「モーションが本当に動いているか」の機械証明。
@@ -346,6 +418,14 @@ void AXGearWarden::ProveMotionTick(float Dt)
 	const float Mm = (Now - ProofPrev).Size() * 10.f;    // cm → mm（ローカル空間 = スケール非依存）
 	ProofPrev = Now;
 	ProofMaxMm = FMath::Max(ProofMaxMm, Mm);
+	// モーションごとに初回の合格を必ず 1 行残す（4 種すべてを機械判定できるように）
+	if (Mm > ANIM_ProofMinMm && !ProvenMotions.Contains(CurMotionId))
+	{
+		ProvenMotions.Add(CurMotionId);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ANIM] 再生検証 %s motion=%s bone=%s Δ=%.1fmm/%.1fs → 実際に動いている（初回）"),
+		       *ModelKey, *CurMotionId, *ProofBone.ToString(), Mm, ANIM_ProofSec);
+	}
 	if (ProofCount++ < ANIM_ProofLogs)
 	{
 		UE_LOG(LogTemp, Warning,
@@ -476,9 +556,11 @@ void AXGearWarden::SetState(EWardenState NewState)
 	State = NewState;
 	StateTimer = 0.f;
 	PlayMotionForState(NewState);   // v11: ステート遷移でモーションを切り替え（定義が無ければ無変化）
-	static const TCHAR* Names[] = {TEXT("PATROL"), TEXT("DETECT"), TEXT("CHASE"), TEXT("ATTACK"),
-	                               TEXT("RECOVER"), TEXT("GAZE"), TEXT("LEAP"), TEXT("CHARGE"), TEXT("SWEEP")};
-	UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s state=%s"), *GetName(), Names[static_cast<int32>(NewState)]);
+	// 🔴 v11.2 実測のクラッシュ: ここに**ステート名の固定配列（9 要素）**が重複定義されていて、
+	//    10 番目に Turn を足した瞬間に**範囲外読み → ACCESS_VIOLATION**（書式化中に落ちる）。
+	//    → 単一真実源 `WardenStateName()` に統一。以後ステートを足しても壊れない。
+	UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s state=%s"), *GetName(),
+	       *FString(WardenStateName(NewState)).ToUpper());   // 従来の大文字表記を維持
 }
 
 float AXGearWarden::GroundZCm(float XCm, float YCm) const
@@ -576,7 +658,18 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	const float Dt = FMath::Min(DeltaSeconds, MaxSimDt);   // D-3 安定化パターン
 	StateTimer += Dt;
+	// v11.2: 実測速度（GetVelocity() は SetActorLocation 移動では 0 のまま = 実測で確認）
+	{
+		const FVector NowLoc = GetActorLocation();
+		if (!PrevLoc.IsNearlyZero())
+		{
+			const float Inst = (Dt > 0.001f) ? (FVector::Dist2D(NowLoc, PrevLoc) / M2CM / Dt) : 0.f;
+			MeasuredMps = FMath::FInterpTo(MeasuredMps, Inst, Dt, 6.f);   // 平滑化（歩幅のばたつき防止）
+		}
+		PrevLoc = NowLoc;
+	}
 	ProveMotionTick(Dt);          // v11.1: モーションが実際に動いているかの機械証明
+	UpdateMotionTick(Dt);         // v11.2: 速度連動（歩き↔走り）の再評価
 
 	AXGearPawn* Candidate = FindTarget();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -660,7 +753,50 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		}
 		if (Candidate && DistM < AggroR())
 		{
-			Target = Candidate;
+			// v11.2 背後知覚（docs/24 §8）: **前方は即 aggro / 背後は振り返りを挟む**。
+			// 背後かつ RearSenseM より遠ければ**死角 = 気づかない**（背面を取る戦術層が生まれる）。
+			// bTerritorial 限定 = VSlice / V-0 の挙動は不変
+			const float CandM = FVector::Dist2D(Candidate->GetActorLocation(), GetActorLocation()) / M2CM;
+			if (bTerritorial && IsInRearSector(Candidate))
+			{
+				if (CandM <= GRD_RearSenseM)
+				{
+					Target = Candidate;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[GRD] %s 背後感知 %s（%.0fm / 背後扇 %.0f° 超）→ 振り返り %.1fs（この間は未感知）"),
+					       *GetName(), *Candidate->GetName(), CandM, GRD_RearHalfDeg, GRD_TurnSec);
+					SetState(EWardenState::Turn);
+				}
+				// 遠い背後は死角 = 何もしない（巡回を続ける）
+			}
+			else
+			{
+				Target = Candidate;
+				SetState(EWardenState::Detect);
+			}
+		}
+		break;
+	}
+	case EWardenState::Turn:
+	{
+		// v11.2: 振り返り。**まだ気づいていない扱い**（攻撃も追跡もしない = 背面攻撃の窓）
+		AXGearPawn* TT = Target.Get();
+		if (!TT || TT->IsDying())
+		{
+			SetState(EWardenState::Patrol);
+			break;
+		}
+		const FVector DT = TT->GetActorLocation() - GetActorLocation();
+		const float WantYaw = FMath::RadiansToDegrees(FMath::Atan2(DT.Y, DT.X));
+		const float TurnRate = FMath::Max(60.f, 180.f / FMath::Max(GRD_TurnSec, 0.2f));
+		SetActorRotation(FRotator(0.f,
+		                          FMath::FixedTurn(GetActorRotation().Yaw, WantYaw, TurnRate * Dt), 0.f));
+		if (StateTimer >= GRD_TurnSec)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GRD] %s 振り返り完了 → 感知（対象 %s / 残方位差 %.0f°）"),
+			       *GetName(), *TT->GetName(),
+			       FMath::Abs(FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, WantYaw)));
 			SetState(EWardenState::Detect);
 		}
 		break;

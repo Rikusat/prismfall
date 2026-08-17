@@ -166,6 +166,10 @@ def main():
                     help="Guardian 執行演出の強制発火秒（0=無効）")
     ap.add_argument("--hold-at", default="",
                     help="配置検品ホールド '実秒;x_m;y_m;yaw_deg;hold秒'（xgear.HoldAt へ）")
+    ap.add_argument("--chase-test", type=float, default=0.0,
+                    help="v11.2: この秒数で自機を Guardian の正面 45m に置く（run の再生証明用）")
+    ap.add_argument("--rear-test", type=float, default=0.0,
+                    help="v11.2: この秒数で自機を Guardian の真後ろ 12m に置く（背後知覚の検証治具）")
     ap.add_argument("--respawn-test", type=int, default=0,
                     help=">0 = N 回連続リスポーン検収リグ（xgear.RespawnTest へ）")
     ap.add_argument("--lookdev-sec", type=int, default=LOOKDEV_SMOKE_SEC,
@@ -313,6 +317,10 @@ def main():
             exec_cmds += f", xgear.SpawnRingM {a.spawn_ring}"
         if a.bot_noise:
             exec_cmds += ", xgear.BotNoise 1"
+        if a.rear_test > 0:
+            exec_cmds += f", xgear.RearTest {a.rear_test}"
+        if a.chase_test > 0:
+            exec_cmds += f", xgear.ChaseTest {a.chase_test}"
         if a.bot_repeat > 0:
             exec_cmds += f", xgear.BotRepeat {a.bot_repeat}"
         if a.exec_extra:

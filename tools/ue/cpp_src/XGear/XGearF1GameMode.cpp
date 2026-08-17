@@ -9,6 +9,8 @@
 #include "XGearPawn.h"
 #include "XGearTuning.h"
 #include "XGearVfx.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Engine/ExponentialHeightFog.h"
 #include "XGearWarden.h"
 
 using namespace XGearTuning;
@@ -23,6 +25,28 @@ static FAutoConsoleVariableRef CVarXGearForceAttackSec(
 
 // lookdev 汎用ホールド: "実秒;x_m;y_m;yaw_deg;hold秒" — 指定地点へテレポートして向きを固定
 //（RING_ARCH 等の配置検品を無人スクショで行うための治具。実プレイでは使わない）
+// v11.2: ボリュメトリックフォグ濃度の実機ノブ（光条の見え方 = 闇の深さと対）
+static float GXGearVolFog = -1.f;
+static FAutoConsoleVariableRef CVarXGearVolFog(
+	TEXT("xgear.VolFog"), GXGearVolFog,
+	TEXT("v11.2 ボリュメトリックフォグの extinction scale（負 = レベル既定のまま / 0 = 光条なし）"),
+	ECVF_Default);
+
+// v11.2: 走行モーション（run）の再生証明用。自機を Guardian の**正面 45m** に置いて固定する。
+// 前方は即 aggro なので Guardian が **10m/s で正面から走って寄ってくる = 画面内に居続ける**。
+static float GXGearChaseTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearChaseTest(
+	TEXT("xgear.ChaseTest"), GXGearChaseTest,
+	TEXT("v11.2 走行検証リグ: この秒数で自機を Guardian の正面 45m へ置いて固定（0 = 無効）"),
+	ECVF_Default);
+
+static float GXGearRearTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearRearTest(
+	TEXT("xgear.RearTest"), GXGearRearTest,
+	TEXT("v11.2 背後接近リグ: この秒数で自機を Guardian の**真後ろ 12m**へ置いて固定する"
+	     "（背後知覚 → 振り返り → 感知 の順をログで証明する治具。0 = 無効）"),
+	ECVF_Default);
+
 static FString GXGearHoldAt;
 static FAutoConsoleVariableRef CVarXGearHoldAt(
 	TEXT("xgear.HoldAt"), GXGearHoldAt,
@@ -233,6 +257,96 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 				HP->DebugHoldAt(FVector(FCString::Atof(*Pt[1]) * M2CM,
 				                        FCString::Atof(*Pt[2]) * M2CM, 300.f), Hold);
 			}
+		}
+	}
+
+	// ---- v11.2 フォグ濃度ノブ（値が変わった時だけレベルのフォグへ流す） ------------------
+	if (GXGearVolFog >= 0.f && !FMath::IsNearlyEqual(GXGearVolFog, AppliedVolFog, 0.01f))
+	{
+		AppliedVolFog = GXGearVolFog;
+		int32 NFog = 0;
+		for (TActorIterator<AExponentialHeightFog> It(GetWorld()); It; ++It)
+		{
+			if (UExponentialHeightFogComponent* FC = It->GetComponent())
+			{
+				FC->SetVolumetricFog(GXGearVolFog > 0.f);
+				FC->SetVolumetricFogExtinctionScale(GXGearVolFog);
+				++NFog;
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[LOOK] ボリュメトリックフォグ extinction=%.2f を %d 個へ適用"),
+		       GXGearVolFog, NFog);
+	}
+
+	// ---- v11.2 走行検証リグ（正面 45m に固定 → Guardian が走って寄ってくる） --------------
+	if (GXGearChaseTest > 0.f && !bChaseTestDone && SessionTime() >= GXGearChaseTest)
+	{
+		bChaseTestDone = true;
+		APlayerController* CPC = GetWorld()->GetFirstPlayerController();
+		AXGearPawn* CP = CPC ? Cast<AXGearPawn>(CPC->GetPawn()) : nullptr;
+		AXGearWarden* CW = nullptr;
+		float CBest = 1e18f;
+		for (TActorIterator<AXGearWarden> It(GetWorld()); It && CP; ++It)
+		{
+			const float D = FVector::Dist2D(It->GetActorLocation(), CP->GetActorLocation());
+			if (D < CBest)
+			{
+				CBest = D;
+				CW = *It;
+			}
+		}
+		if (CW && CP)
+		{
+			const FVector Front = CW->GetActorLocation() + CW->GetActorForwardVector() * (45.f * M2CM);
+			const FVector Look = CW->GetActorLocation() - Front;
+			CP->SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(Look.Y, Look.X)), 0.f));
+			CP->DebugHoldAt(FVector(Front.X, Front.Y, Front.Z), 14.f);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[CHASETEST] %s の正面 45m へ自機を配置（14s 固定）— 期待: 即 aggro → run で接近"),
+			       *CW->GetName());
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CHASETEST] 🔴 Guardian か自機が見つからない"));
+		}
+	}
+
+	// ---- v11.2 背後接近リグ（docs/24 §8 の検証治具） ------------------------------------
+	if (GXGearRearTest > 0.f && !bRearTestDone && SessionTime() >= GXGearRearTest)
+	{
+		bRearTestDone = true;
+		AXGearWarden* Near = nullptr;
+		float BestD = 1e18f;
+		APlayerController* RPC2 = GetWorld()->GetFirstPlayerController();
+		AXGearPawn* RP2 = RPC2 ? Cast<AXGearPawn>(RPC2->GetPawn()) : nullptr;
+		for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+		{
+			if (!RP2)
+			{
+				break;
+			}
+			const float D = FVector::Dist2D(It->GetActorLocation(), RP2->GetActorLocation());
+			if (D < BestD)
+			{
+				BestD = D;
+				Near = *It;
+			}
+		}
+		if (Near && RP2)
+		{
+			const FVector Behind = Near->GetActorLocation()
+				- Near->GetActorForwardVector() * (12.f * M2CM);
+			const FVector Look = Near->GetActorLocation() - Behind;
+			RP2->SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(Look.Y, Look.X)), 0.f));
+			RP2->DebugHoldAt(FVector(Behind.X, Behind.Y, Behind.Z), 8.f);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[REARTEST] %s の真後ろ 12m へ自機を配置（Guardian yaw=%.0f° / 8s 固定）"
+			            " — 期待順序: 背後感知 → 振り返り → 感知"),
+			       *Near->GetName(), Near->GetActorRotation().Yaw);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[REARTEST] 🔴 Guardian か自機が見つからない → リグ不成立"));
 		}
 	}
 

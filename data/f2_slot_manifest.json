@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "version": "3.2.0",
+    "version": "3.3.0",
     "field": "F-2 circuit",
     "canon": "docs/25_F2_Circuit_Spec.md",
     "layout": "案B' ループ+弦（外周 ~800m + 弦 25m ×2 / 本線 40m / サイト 450m）",
@@ -12,9 +12,11 @@
       "JURISDICTION": 3,
       "SPAWN_RING": 1,
       "CRY_LANDMARK": 6,
-      "PE": 10
+      "PE": 10,
+      "STATUE": 2
     },
-    "note": "第2段配置済み（10_build_f2 v4 のカウント検証と同値）。走行面 = プロシージャル恒久"
+    "note": "第2段配置済み（10_build_f2 v4 のカウント検証と同値）。走行面 = プロシージャル恒久",
+    "v11_2_note": "🔴 クリスタルランドマーク 6 基（HUB_W/NEST_A/NEST_B/NEST_C/NEU_NE/NEU_SW）は**このスロット manifest に無く** tools/ue/10_build_f2.py の CRY_LANDMARKS が真実源だった。v11.2 でそのうち 2 基を像へ差し替えたため、追跡できるよう本 manifest に STATUE カテゴリを新設した。残る 4 基は引き続き CRY_LANDMARKS 管理（cry1.glb）。"
   },
   "slots": [
     {
@@ -215,6 +217,34 @@
       "slot_id": "SPAWN_01",
       "category": "SPAWN_RING",
       "position_note": "r=90 既定（N-S/E-W 弦上に候補が乗る = CVar 変更不要）",
+      "pending_asset": false
+    },
+    {
+      "slot_id": "STA_NEST_A",
+      "category": "STATUE",
+      "asset": "LND_STATUE_PRAY_01",
+      "position": [
+        35,
+        150
+      ],
+      "rotation_yaw": 115.0,
+      "scale_note": "raw 全高 0.980m → 18.0m（scale 18.37）。原点は bbox 中心 = 接地 z は地面 +9.0m",
+      "replaces": "F2_SLOT_NEST_A（cry1・pitch 115° で逆さだった = 写真 yellow_crystal_alt）",
+      "note": "祈る人型像。世界観（鉱石ディストピア×超文明）に対して異質 = Ric の意図的な選択",
+      "pending_asset": false
+    },
+    {
+      "slot_id": "STA_NEST_B",
+      "category": "STATUE",
+      "asset": "LND_STATUE_BUST_01",
+      "position": [
+        30,
+        -30
+      ],
+      "rotation_yaw": 240.0,
+      "scale_note": "raw 全高 0.980m → 18.0m（scale 18.37）。原点は bbox 中心 = 接地 z は地面 +9.0m",
+      "replaces": "F2_SLOT_NEST_B（cry1・pitch 240° で逆さだった = 写真 blue_crystal_alt）",
+      "note": "十字架を背負う胸像。同上",
       "pending_asset": false
     }
   ]

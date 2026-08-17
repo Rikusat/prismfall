@@ -62,6 +62,9 @@ private:
 	double ForceStartReal = -1.0;    // 同上・実秒計時（xgear.ShotSec と同じ時計に揃える —
 	                                 // セッション秒はロードヒッチで実秒から遅れ、撮影が噛み合わない実測）
 	bool bHoldAtDone = false;        // xgear.HoldAt（配置検品ホールド）の発火済みフラグ
+	bool bRearTestDone = false;      // v11.2: xgear.RearTest（背後接近リグ）の発火済みフラグ
+	bool bChaseTestDone = false;     // v11.2: xgear.ChaseTest（走行検証リグ）の発火済みフラグ
+	float AppliedVolFog = -1.f;      // v11.2: xgear.VolFog の適用済み値（変化時だけ流す）
 	double HoldAtStartReal = -1.0;
 	int32 RespawnTestDone = 0;       // v9.1 検収リグ（xgear.RespawnTest）
 	float RespawnTestT = 0.f;

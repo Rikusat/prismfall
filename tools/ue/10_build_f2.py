@@ -86,6 +86,20 @@ PE_PLACEMENT = [  # (label, key, x, y)  走路を塞がない配置（プラザ 
 ]
 CRY_GLB = os.path.join(REPO, "assets", "crystals", "ai3d", "cry1.glb")
 CRY_RAW_H, CRY_LO_Z = 0.73, -0.365
+# v11.2 タスク2（Ric 指示）: 逆さになっていた 2 基を**像**へ差し替える。
+#   実測で特定 = NEST_A（ゾーンA 琥珀 = 写真 yellow_crystal_alt）/ NEST_B（ゾーンB シアン = 写真 blue_crystal_alt）。
+#   像は raw 全高 0.980m・原点は bbox 中心（底から 50%）→ 全高 18m ならスケール 18.37・
+#   接地 z = 地面 + 全高/2。世界観に対して異質（宗教的・有機的）= **Ric の意図的な選択**（docs/16 §8l）。
+#   🔴 対応は**照明色の実測**で確定（見た目/ゾーン名では取り違える）:
+#      NEST_A の光 = (R25 G140 B255) = **青** → 写真 blue_crystal_alt → 胸像
+#      NEST_B の光 = (R255 G204 B25) = **黄** → 写真 yellow_crystal_alt → 祈り像
+STATUE_GLB = {
+    "NEST_A": ("LND_STATUE_BUST_01", os.path.join(REPO, "assets", "ai_processed",
+                                                  "LND_STATUE_BUST_01.glb")),
+    "NEST_B": ("LND_STATUE_PRAY_01", os.path.join(REPO, "assets", "ai_processed",
+                                                  "LND_STATUE_PRAY_01.glb")),
+}
+STATUE_RAW_H = 0.980      # glb 実測（bbox Y）。原点は中心なので接地は +高さ/2
 CRY_LANDMARKS = [  # (sid, x, y, 全高m, zone)
     ("HUB_W", -220.0, 0.0, 28.0, "NEUTRAL"),
     ("NEST_A", 35.0, 150.0, 18.0, "A"),
@@ -98,7 +112,16 @@ CRY_LANDMARKS = [  # (sid, x, y, 全高m, zone)
 SKY = dict(sun_intensity=2.7, sun_color=(0.78, 0.70, 1.00), sun_pitch=-18.0, sun_yaw=40.0,
            skylight_intensity=1.15, fog_density=0.011, fog_color=(0.10, 0.06, 0.24),
            fog_height_falloff=0.22, exposure_ev=1.0, bloom=1.5,
-           exposure_ev_physical_fallback=10.5)
+           exposure_ev_physical_fallback=10.5,
+           # v11.2「海底の潜水艦」: 光条（light shaft）が見えるための土台。
+           # 環境の明るさは変えない（extinction は霧の“濃さ”で、太陽光量ではない）
+           # 🔴 v11.2 実測: ボリュメトリックフォグ ON は**遠景の輝度を 0.37 倍に食う**だけで、
+           #    追走カメラ（光の進行方向を背後から見る構図）では光条が立たなかった。
+           #    → **既定 OFF**。仕組みとノブ（xgear.VolFog）は残すので Ric が試せる。
+           vol_fog=False, vol_extinction=0.6, vol_distance=13000.0,   # cm = 130m（前照灯 100m を包む）
+           vol_scatter_dist=0.55,           # 前方散乱寄り = 光を覗き込むと光条が立つ
+           vol_albedo=(0.80, 0.76, 1.00),   # 紫寄りの白（世界観）
+           vol_near_fade=200.0)             # cm = 2m（自機の真上で霧が白飛びしない）
 PURPLE = (0.55, 0.20, 1.00)
 MAGENTA = (0.75, 0.18, 0.95)
 
@@ -199,6 +222,12 @@ try:
             break
     if cry_mesh is None and os.path.exists(CRY_GLB):
         cry_mesh = import_glb(CRY_GLB, "CRY")
+    statue_mesh = {}      # v11.2: 像（逆さクリスタルの差し替え先）
+    for _sid, (_tok, _gp) in STATUE_GLB.items():
+        if os.path.exists(_gp):
+            statue_mesh[_sid] = import_glb(_gp, _tok, nanite_off=False)
+        else:
+            unreal.log_warning(f"[10] 🔴 像 glb が無い: {_gp} → {_sid} はクリスタルのまま")
     track_mesh = None
     if TRACK_CAND in TRACK_GLBS:
         fn, token = TRACK_GLBS[TRACK_CAND]
@@ -578,9 +607,10 @@ try:
         elif cls == "DirectionalLight":
             c = a.get_editor_property("light_component")
             try_props(c, [("intensity", SKY["sun_intensity"]),
-                          ("light_color", unreal.Color(int(SKY["sun_color"][0] * 255),
-                                                       int(SKY["sun_color"][1] * 255),
-                                                       int(SKY["sun_color"][2] * 255), 255)),
+                          # 🔴 v11.2: unreal.Color の位置引数は (b, g, r, a) = R/B が入れ替わる
+                          ("light_color", unreal.Color(r=int(SKY["sun_color"][0] * 255),
+                                                       g=int(SKY["sun_color"][1] * 255),
+                                                       b=int(SKY["sun_color"][2] * 255), a=255)),
                           ("contact_shadow_length", 0.06)], "Sun")
             a.set_actor_rotation(unreal.Rotator(SKY["sun_pitch"], SKY["sun_yaw"], 0), False)
         elif cls == "SkyLight":
@@ -595,7 +625,19 @@ try:
             try_props(c, [("fog_density", SKY["fog_density"]),
                           ("fog_height_falloff", SKY["fog_height_falloff"]),
                           ("fog_inscattering_luminance",
-                           unreal.LinearColor(*SKY["fog_color"], 1.0))], "Fog")
+                           unreal.LinearColor(*SKY["fog_color"], 1.0)),
+                          # v11.2: 光条の土台（ライト側の VolumetricScatteringIntensity と対）
+                          # 🔴 実測（UE5.7）: プロパティ名は `enable_volumetric_fog`。
+                          #    `volumetric_fog` は存在せず silent に無視されていた
+                          ("enable_volumetric_fog", SKY["vol_fog"]),
+                          ("volumetric_fog_extinction_scale", SKY["vol_extinction"]),
+                          ("volumetric_fog_distance", SKY["vol_distance"]),
+                          ("volumetric_fog_scattering_distribution", SKY["vol_scatter_dist"]),
+                          ("volumetric_fog_albedo",
+                           unreal.Color(r=int(SKY["vol_albedo"][0] * 255),
+                                        g=int(SKY["vol_albedo"][1] * 255),
+                                        b=int(SKY["vol_albedo"][2] * 255), a=255)),
+                          ("volumetric_fog_near_fade_in_distance", SKY["vol_near_fade"])], "Fog")
     ppv = eas.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0),
                                      unreal.Rotator(0, 0, 0))
     ppv.set_actor_label("F2_PPV")
@@ -627,7 +669,8 @@ try:
             eas.destroy_actor(extra)
     else:
         eas.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(0, -90 * M2CM, 300),
-                                   unreal.Rotator(0, 90, 0))
+                                   # v11.2: 同じ取り違え（真上を向く PlayerStart）→ yaw に修正
+                                   unreal.Rotator(roll=0.0, pitch=0.0, yaw=90.0))
     PLANE_M = 760.0
     half = PLANE_M / 2.0 * M2CM
     for label, loc, scale in [
@@ -911,8 +954,8 @@ try:
             li.set_actor_label(label + "_light")
             lc = li.get_editor_property("point_light_component")
             try_props(lc, [("intensity", 4000.0),   # v10.3: 12000 → 4000（床アルベド 5.5 倍化で過剰照度）
-                           ("light_color", unreal.Color(int(MAGENTA[0] * 255), int(MAGENTA[1] * 255),
-                                                        int(MAGENTA[2] * 255), 255)),
+                           ("light_color", unreal.Color(r=int(MAGENTA[0] * 255), g=int(MAGENTA[1] * 255),
+                                        b=int(MAGENTA[2] * 255), a=255)),
                            ("attenuation_radius", 4500.0), ("cast_shadows", False)], label)
             n_gate += 1
     report["gates"] = n_gate
@@ -962,8 +1005,8 @@ try:
         li.set_actor_label(f"F2_ZONE_{z}_light")
         lc = li.get_editor_property("point_light_component")
         try_props(lc, [("intensity", 4000.0),   # v10.3: 12000 → 4000（床アルベド 5.5 倍化で過剰照度）
-                       ("light_color", unreal.Color(int(hue[0] * 255), int(hue[1] * 255),
-                                                    int(hue[2] * 255), 255)),
+                       ("light_color", unreal.Color(r=int(hue[0] * 255), g=int(hue[1] * 255),
+                                        b=int(hue[2] * 255), a=255)),
                        ("attenuation_radius", 2400.0), ("cast_shadows", False)], z)
         n_guard += 1
     report["guardians"] = n_guard
@@ -979,7 +1022,10 @@ try:
         gz = trace_z(px, py)
         gz = gz if gz is not None else NET_Z_M
         e = eas.spawn_actor_from_class(mob_cls, unreal.Vector(px * M2CM, py * M2CM, (gz + 1.0) * M2CM),
-                                       unreal.Rotator(0, (px * 7 + py * 13) % 360, 0))
+                                       # v11.2: 同じ取り違えで PE も pitch が振られていた（実行時に
+                                       # 向きを上書きするため目立たなかった）→ yaw に修正
+                                       unreal.Rotator(roll=0.0, pitch=0.0,
+                                                      yaw=(px * 7 + py * 13) % 360))
         e.set_actor_label(label)
         e.set_editor_property("model_key", key)
         e.get_editor_property("mesh").set_static_mesh(mesh)
@@ -991,18 +1037,34 @@ try:
     report["point_enemies"] = n_pe
 
     n_cry = 0
+    n_statue = 0
     if cry_mesh:
         for sid, cx2, cy2, h_m, zone in CRY_LANDMARKS:
-            k = h_m / CRY_RAW_H
+            # 🔴 v11.2 真因修正: `unreal.Rotator(0, yaw, 0)` は **yaw が pitch に入る**
+            #    （位置引数は roll, pitch, yaw）。6 基すべてが傾き、うち 3 基が逆さだった。
+            #    → キーワード指定に統一する（docs/16 §8l に罠として記録）
+            yaw_deg = (cx2 * 11 + cy2 * 3) % 360
+            rot = unreal.Rotator(roll=0.0, pitch=0.0, yaw=yaw_deg)
             gz = trace_z(cx2, cy2)
             gz = gz if gz is not None else NET_Z_M
-            az = gz - 0.15 - CRY_LO_Z * k
+            use_statue = sid in statue_mesh
+            if use_statue:
+                # 像: 原点が bbox 中心 → 接地は 地面 + 全高/2。大きさはクリスタルと同程度（同じ h_m）
+                k = h_m / STATUE_RAW_H
+                az = gz + h_m * 0.5
+            else:
+                k = h_m / CRY_RAW_H
+                az = gz - 0.15 - CRY_LO_Z * k
             a = eas.spawn_actor_from_class(unreal.StaticMeshActor,
-                                           unreal.Vector(cx2 * M2CM, cy2 * M2CM, az * M2CM),
-                                           unreal.Rotator(0, (cx2 * 11 + cy2 * 3) % 360, 0))
+                                           unreal.Vector(cx2 * M2CM, cy2 * M2CM, az * M2CM), rot)
             a.set_actor_label(f"F2_SLOT_{sid}")
-            a.static_mesh_component.set_static_mesh(cry_mesh)
+            a.static_mesh_component.set_static_mesh(statue_mesh[sid] if use_statue else cry_mesh)
             a.set_actor_scale3d(unreal.Vector(k, k, k))
+            if use_statue:
+                n_statue += 1
+                unreal.log_warning(
+                    f"[10] 差し替え {sid}: 逆さクリスタル → 像 {STATUE_GLB[sid][0]}"
+                    f"（全高 {h_m:.1f}m / scale {k:.2f} / 接地 z={az:.1f}m / yaw {yaw_deg:.0f}°）")
             a.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
             a.set_editor_property("tags", [unreal.Name("F2_SLOT"), unreal.Name(sid)])
             hue = ZONE_HUE.get(zone, ZONE_HUE["NEUTRAL"])
@@ -1012,11 +1074,12 @@ try:
             li.set_actor_label(f"F2_SLOT_{sid}_light")
             lc = li.get_editor_property("point_light_component")
             try_props(lc, [("intensity", 4000.0),   # v10.3: 12000 → 4000（床アルベド 5.5 倍化で過剰照度）
-                           ("light_color", unreal.Color(int(hue[0] * 255), int(hue[1] * 255),
-                                                        int(hue[2] * 255), 255)),
+                           ("light_color", unreal.Color(r=int(hue[0] * 255), g=int(hue[1] * 255),
+                                        b=int(hue[2] * 255), a=255)),
                            ("attenuation_radius", 2400.0), ("cast_shadows", False)], sid)
             n_cry += 1
     report["cry_landmarks"] = n_cry
+    report["statues"] = n_statue
 
     pickup_cls = unreal.load_class(None, PICKUP_CLASS)
     n_pick = 0

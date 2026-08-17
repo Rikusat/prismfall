@@ -116,6 +116,22 @@ bool XGearUseV91Handling() { return GXGearHandlingPreset != 0; }
 bool XGearUseCamV2() { return GXGearCamV2 != 0; }
 
 // v10 タスク2: 前照灯（1 = ON 既定。光量で進行方向を示す = HUD 矢印を使わない Ric 指示）
+// v11.2: Ric が実機で追い込むための前照灯ノブ（0 以下 = CFG 既定のまま）
+static float GXGearHlLm = 0.f;
+static FAutoConsoleVariableRef CVarXGearHlLm(
+	TEXT("xgear.HeadlightLm"), GXGearHlLm,
+	TEXT("v11.2 前照灯の光量[lm]（0 = CFG 既定 38000）"), ECVF_Default);
+static float GXGearHlCone = 0.f;
+static FAutoConsoleVariableRef CVarXGearHlCone(
+	TEXT("xgear.HeadlightCone"), GXGearHlCone,
+	TEXT("v11.2 前照灯の外コーン角[deg]（0 = CFG 既定 21。内コーンは外の 0.52 倍で追従）"),
+	ECVF_Default);
+static float GXGearHlVol = -1.f;
+static FAutoConsoleVariableRef CVarXGearHlVol(
+	TEXT("xgear.HeadlightVol"), GXGearHlVol,
+	TEXT("v11.2 前照灯の光条の強さ（ボリュメトリック散乱。負 = CFG 既定 3.2 / 0 = 光条なし）"),
+	ECVF_Default);
+
 static int32 GXGearHeadlight = 1;
 static FAutoConsoleVariableRef CVarXGearHeadlight(
 	TEXT("xgear.Headlight"), GXGearHeadlight,
@@ -564,6 +580,28 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		AddMovementInput(MoveInputWorld);
 	}
 
+	// v11.2: 前照灯の数値ノブを毎 Tick 反映（Ric が F2 コンソールで追い込める）
+	if (Headlight)
+	{
+		const bool bMe = IsPlayerControlled();
+		const float WantLm = (GXGearHlLm > 0.f ? GXGearHlLm : HL_Lm) * (bMe ? 1.f : HL_BotMul);
+		if (!FMath::IsNearlyEqual(Headlight->Intensity, WantLm, 1.f))
+		{
+			Headlight->SetIntensity(WantLm);
+		}
+		const float WantOuter = GXGearHlCone > 0.f ? GXGearHlCone : HL_OuterDeg;
+		if (!FMath::IsNearlyEqual(Headlight->OuterConeAngle, WantOuter, 0.1f))
+		{
+			Headlight->SetOuterConeAngle(WantOuter);
+			Headlight->SetInnerConeAngle(WantOuter * (HL_InnerDeg / HL_OuterDeg));
+		}
+		const float WantVol = GXGearHlVol >= 0.f ? GXGearHlVol
+			: (bMe ? HL_VolScatter : HL_VolScatterBot);
+		if (!FMath::IsNearlyEqual(Headlight->VolumetricScatteringIntensity, WantVol, 0.02f))
+		{
+			Headlight->SetVolumetricScatteringIntensity(WantVol);
+		}
+	}
 	// v10: 前照灯の CVar 同期（xgear.Headlight 0/1 = ON/OFF 比較リグ）
 	if (Headlight && Headlight->IsVisible() != (GXGearHeadlight != 0))
 	{
@@ -1672,6 +1710,17 @@ void AXGearPawn::SetupVisualV8()
 	Headlight->SetOuterConeAngle(HL_OuterDeg);
 	Headlight->SetLightColor(FLinearColor(0.85f, 0.88f, 1.0f).ToFColor(true));  // 冷白（世界観）
 	Headlight->SetCastShadows(false);
+	// v11.2「海底の潜水艦」①光条 = ボリュメトリックフォグへの散乱寄与（フォグ側は 10_build_f2 が有効化）
+	Headlight->SetVolumetricScatteringIntensity(bPlayer ? HL_VolScatter : HL_VolScatterBot);
+	if (bPlayer)
+	{
+		// 見た目の議論の前に「実際に当たっている値」をログで出す（docs/13 §11 の [MAT] と同じ思想）
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[HL] 前照灯 %.0flm / cone %.0f°-%.0f° / 到達 %.0fm / 光条 %.1f / pitch %.0f°"),
+		       Headlight->Intensity, Headlight->InnerConeAngle, Headlight->OuterConeAngle,
+		       Headlight->AttenuationRadius / M2CM, Headlight->VolumetricScatteringIntensity,
+		       HL_PitchDeg);
+	}
 	if (!bPlayer)
 	{
 		Headlight->SetMaxDrawDistance(VIS_LightCullM * M2CM);
