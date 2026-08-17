@@ -9,8 +9,18 @@
 #include "XGearPawn.h"
 #include "XGearTuning.h"
 #include "XGearVfx.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/SkyLight.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/StaticMeshActor.h"
+#include "Materials/MaterialInterface.h"
+#include "XGearMine.h"
+#include "XGearOrb.h"
 #include "XGearWarden.h"
 
 using namespace XGearTuning;
@@ -25,6 +35,25 @@ static FAutoConsoleVariableRef CVarXGearForceAttackSec(
 
 // lookdev 汎用ホールド: "実秒;x_m;y_m;yaw_deg;hold秒" — 指定地点へテレポートして向きを固定
 //（RING_ARCH 等の配置検品を無人スクショで行うための治具。実プレイでは使わない）
+// v12: 照明の実機ノブ（Ric が「明るすぎる/暗すぎる」を数値で言えるように）
+//   🔴 追加裁定（2026-08-17）で太陽の向きを是正した。以後の明るさ調整はこの 3 ノブで行う。
+static float GXGearSunPitch = -999.f;
+static FAutoConsoleVariableRef CVarXGearSunPitch(
+	TEXT("xgear.SunPitch"), GXGearSunPitch,
+	TEXT("v12 太陽の俯角[deg]（負 = 上から差す。-999 = レベル既定のまま）"), ECVF_Default);
+static float GXGearSunLux = -1.f;
+static FAutoConsoleVariableRef CVarXGearSunLux(
+	TEXT("xgear.SunLux"), GXGearSunLux,
+	TEXT("v12 太陽の強度（負 = レベル既定のまま / 0 = 消灯）"), ECVF_Default);
+static float GXGearSkyLight = -1.f;
+static FAutoConsoleVariableRef CVarXGearSkyLight(
+	TEXT("xgear.SkyLight"), GXGearSkyLight,
+	TEXT("v12 スカイライト強度（負 = レベル既定のまま / 0 = 環境光なし）"), ECVF_Default);
+static float GXGearExposureEV = -999.f;
+static FAutoConsoleVariableRef CVarXGearExposureEV(
+	TEXT("xgear.ExposureEV"), GXGearExposureEV,
+	TEXT("v12 手動露出の EV バイアス（-999 = レベル既定のまま。小さい = 暗い）"), ECVF_Default);
+
 // v11.2: ボリュメトリックフォグ濃度の実機ノブ（光条の見え方 = 闇の深さと対）
 static float GXGearVolFog = -1.f;
 static FAutoConsoleVariableRef CVarXGearVolFog(
@@ -163,9 +192,8 @@ APawn* AXGearF1GameMode::SpawnDefaultPawnAtTransform_Implementation(AController*
 
 float AXGearF1GameMode::SessionLimitSec() const
 {
-	// 不具合16: v7.0 までの 0（無制限）は「HUD は 300s カウントダウン → 0 で何も起きない」を
-	// 生んでいた。表示と実挙動を一致させ、終了画面（サマリ → Enter/Esc）へつなぐ。
-	return F1SessionSec;
+	// v12（docs/26 §7a Q2）: 8 分 = 収集 4:00 / 圧縮 2:00 / 収束 2:00。すべて CFG
+	return SES_TotalSec;
 }
 
 void AXGearF1GameMode::BeginPlay()
@@ -258,6 +286,55 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 				                        FCString::Atof(*Pt[2]) * M2CM, 300.f), Hold);
 			}
 		}
+	}
+
+	TickSessionV12(DeltaSeconds);   // v12: フェーズ / 弦封鎖 / 管轄拡大 / ラップ
+
+	// ---- v12 照明ノブ（太陽の向き・強度・露出。値が変わった時だけ流す） ------------------
+	if (GXGearSunPitch > -998.f && !FMath::IsNearlyEqual(GXGearSunPitch, AppliedSunPitch, 0.01f))
+	{
+		AppliedSunPitch = GXGearSunPitch;
+		for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+		{
+			const FRotator R = It->GetActorRotation();
+			It->SetActorRotation(FRotator(GXGearSunPitch, R.Yaw, R.Roll));
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[LOOK] 太陽の俯角 %.1f° を適用"), GXGearSunPitch);
+	}
+	if (GXGearSunLux >= 0.f && !FMath::IsNearlyEqual(GXGearSunLux, AppliedSunLux, 0.001f))
+	{
+		AppliedSunLux = GXGearSunLux;
+		for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+		{
+			if (UDirectionalLightComponent* DC =
+				Cast<UDirectionalLightComponent>(It->GetLightComponent()))
+			{
+				DC->SetIntensity(GXGearSunLux);
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[LOOK] 太陽の強度 %.2f を適用"), GXGearSunLux);
+	}
+	if (GXGearSkyLight >= 0.f && !FMath::IsNearlyEqual(GXGearSkyLight, AppliedSkyLight, 0.001f))
+	{
+		AppliedSkyLight = GXGearSkyLight;
+		for (TActorIterator<ASkyLight> It(GetWorld()); It; ++It)
+		{
+			if (USkyLightComponent* SC = It->GetLightComponent())
+			{
+				SC->SetIntensity(GXGearSkyLight);
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[LOOK] スカイライト %.2f を適用"), GXGearSkyLight);
+	}
+	if (GXGearExposureEV > -998.f && !FMath::IsNearlyEqual(GXGearExposureEV, AppliedEV, 0.01f))
+	{
+		AppliedEV = GXGearExposureEV;
+		for (TActorIterator<APostProcessVolume> It(GetWorld()); It; ++It)
+		{
+			It->Settings.bOverride_AutoExposureBias = true;
+			It->Settings.AutoExposureBias = GXGearExposureEV;
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[LOOK] 露出 EV %.2f を適用"), GXGearExposureEV);
 	}
 
 	// ---- v11.2 フォグ濃度ノブ（値が変わった時だけレベルのフォグへ流す） ------------------
@@ -523,6 +600,22 @@ void AXGearF1GameMode::LogSummary(bool /*bFinal*/)
 
 void AXGearF1GameMode::AppendScreenSummary(TArray<FString>& Out) const
 {
+	// v12: リザルト内訳（docs/26 §7a Q3 = スコアアタックの決着画面）
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (AXGearPawn* P = Cast<AXGearPawn>(PC->GetPawn()))
+		{
+			Out.Add(FString::Printf(TEXT("最終スコア %.0f（%d / %d 位）  EVO %d  オーブ通算 %d 個"),
+			                        P->Score, RankOf(P), RankTotal(), P->EvoStage, P->OrbTotal));
+			Out.Add(FString::Printf(
+				TEXT("内訳 PE %.0f / クリスタル %.0f / オーブ %.0f / 周回 %.0f（%d 周） / シャード %.0f"),
+				P->ScoreFromMob, P->ScoreFromCrystal, P->ScoreFromOrb, P->ScoreFromLap,
+				P->LapsDone(), P->ScoreFromShard));
+			Out.Add(FString::Printf(TEXT("執行による損失 %.0f  /  最終フェーズ %s（管轄 ×%.2f）"),
+			                        P->ScoreLost, *PhaseName(), XGearGetJurisdictionMul()));
+		}
+	}
+
 	// 終了画面（不具合16）: F-1 指標の要約。ログの中間/最終サマリと同じ数字を短く出す
 	Out.Add(FString::Printf(TEXT("管轄侵入 A=%d B=%d C=%d / 境界deaggro（釣り出し）%d"),
 	                        ZoneEnter.FindRef(TEXT("A")), ZoneEnter.FindRef(TEXT("B")),
@@ -533,4 +626,376 @@ void AXGearF1GameMode::AppendScreenSummary(TArray<FString>& Out) const
 	                        CountOf(TEXT("CRYSTAL")),
 	                        ZoneCrystal.FindRef(TEXT("A")), ZoneCrystal.FindRef(TEXT("B")),
 	                        ZoneCrystal.FindRef(TEXT("C")), ZoneCrystal.FindRef(TEXT("N")), MobKills));
+}
+
+// ===================== v12 進行・経済層の実装（docs/26 §7a）==============================
+
+FString AXGearF1GameMode::PhaseName() const
+{
+	switch (CurPhase)
+	{
+	case ESesPhase::Gather:   return TEXT("収集期");
+	case ESesPhase::Compress: return TEXT("圧縮期");
+	default:                  return TEXT("収束期");
+	}
+}
+
+bool AXGearF1GameMode::IsInAnyJurisdiction(const FVector& LocCm) const
+{
+	for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+	{
+		if (It->bTerritorial && FVector::Dist2D(LocCm, It->PatrolCenter) / M2CM <= It->JurisdictionR())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+int32 AXGearF1GameMode::RankTotal() const
+{
+	int32 N = 0;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		if (*It)
+		{
+			++N;   // 🔴 終了画面では全 Pawn が凍結されるため、凍結を除外すると順位が 1/1 になる
+		}
+	}
+	return FMath::Max(1, N);
+}
+
+int32 AXGearF1GameMode::RankOf(const AXGearPawn* P) const
+{
+	if (!P)
+	{
+		return 0;
+	}
+	int32 Rank = 1;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		if (*It && *It != P && It->Score > P->Score)
+		{
+			++Rank;
+		}
+	}
+	return Rank;
+}
+
+void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals)
+{
+	// docs/26 §3a「PE 撃破 = tier に比例」。tier の代理値 = drop 数（1〜6）
+	// 【暫定裁定 V12-1】撃破の帰属は **最大ヘイト保持者**（削った者が取る = 蟲毒の漁夫の利と整合）
+	if (!Killer || Killer->IsDying())
+	{
+		return;
+	}
+	Killer->AddScore(SCORE_MobPerDrop * FMath::Max(1, DropCrystals), TEXT("PE"));
+}
+
+void AXGearF1GameMode::SpawnChordWalls(int32 Idx, bool bBlocking)
+{
+	// Idx 0 = 南北の弦（x≈0 を Y 方向に走る）/ Idx 1 = 東西の弦（y≈0 を X 方向に走る）
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UMaterialInterface* WallMat = LoadObject<UMaterialInterface>(
+		nullptr, TEXT("/Game/XGear/Materials/M_XG_ChordWall.M_XG_ChordWall"));
+	for (int32 S = 0; S < 2; ++S)
+	{
+		const float Sign = (S == 0) ? 1.f : -1.f;
+		const FVector Loc = (Idx == 0)
+			? FVector(0.f, Sign * CHORD_GateAtM * M2CM, CHORD_WallHM * 0.5f * M2CM)
+			: FVector(Sign * CHORD_GateAtM * M2CM, 0.f, CHORD_WallHM * 0.5f * M2CM);
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AStaticMeshActor* W = GetWorld()->SpawnActor<AStaticMeshActor>(
+			AStaticMeshActor::StaticClass(), Loc, FRotator::ZeroRotator, SP);
+		if (!W)
+		{
+			continue;
+		}
+		UStaticMeshComponent* MC = W->GetStaticMeshComponent();
+		MC->SetMobility(EComponentMobility::Movable);
+		if (Cube)
+		{
+			MC->SetStaticMesh(Cube);
+		}
+		if (WallMat)
+		{
+			MC->SetMaterial(0, WallMat);
+		}
+		// 予告中は薄い板（当たらない）→ 封鎖時に厚く + ブロック
+		const float ThickM = bBlocking ? 1.6f : 0.5f;
+		const FVector Scale = (Idx == 0)
+			? FVector(CHORD_HalfWM * 2.f / 1.f, ThickM, CHORD_WallHM)
+			: FVector(ThickM, CHORD_HalfWM * 2.f / 1.f, CHORD_WallHM);
+		MC->SetWorldScale3D(Scale);
+		MC->SetCollisionEnabled(bBlocking ? ECollisionEnabled::QueryAndPhysics
+		                                  : ECollisionEnabled::NoCollision);
+		W->Tags.Add(FName(TEXT("XG_WALL")));
+		// 発光警告（30 秒前から光り、封鎖後は点灯し続ける）
+		UPointLightComponent* L = NewObject<UPointLightComponent>(W, TEXT("WarnLight"));
+		L->SetupAttachment(MC);
+		L->RegisterComponent();
+		L->SetRelativeLocation(FVector(0.f, 0.f, 0.6f));
+		L->SetIntensity(bBlocking ? 9000.f : 5000.f);
+		L->SetAttenuationRadius(30.f * M2CM);
+		L->SetLightColor(FLinearColor(1.0f, 0.12f, 0.30f).ToFColor(true));
+		L->SetCastShadows(false);
+		ChordWalls[Idx].Add(W);
+	}
+}
+
+void AXGearF1GameMode::CloseChord(int32 Idx)
+{
+	// 予告用の薄板を捨て、ブロックする壁へ置き換える
+	for (TWeakObjectPtr<AActor>& W : ChordWalls[Idx])
+	{
+		if (W.IsValid())
+		{
+			W->Destroy();
+		}
+	}
+	ChordWalls[Idx].Empty();
+	SpawnChordWalls(Idx, true);
+	bChordClosed[Idx] = true;
+
+	// 🔴 閉じ込め即死の禁止（Ric 指示）: 封鎖時に弦内に居た機体は外周側へ押し出す
+	int32 NPush = 0;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearPawn* P = *It;
+		if (!P || P->IsDying())
+		{
+			continue;
+		}
+		const FVector L = P->GetActorLocation();
+		const float Along = (Idx == 0) ? L.Y / M2CM : L.X / M2CM;
+		const float Across = (Idx == 0) ? L.X / M2CM : L.Y / M2CM;
+		if (FMath::Abs(Across) > CHORD_HalfWM || FMath::Abs(Along) > CHORD_GateAtM)
+		{
+			continue;   // 弦の外
+		}
+		const float Sign = (Along >= 0.f) ? 1.f : -1.f;
+		const FVector To = (Idx == 0)
+			? FVector(L.X, Sign * CHORD_PushToM * M2CM, L.Z)
+			: FVector(Sign * CHORD_PushToM * M2CM, L.Y, L.Z);
+		P->SetActorLocation(To, false, nullptr, ETeleportType::TeleportPhysics);
+		const FVector Dir = (Idx == 0) ? FVector(0.f, Sign, 0.f) : FVector(Sign, 0.f, 0.f);
+		P->ApplyClashKnockback(Dir, CHORD_PushMps);
+		++NPush;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SESSION] 押し出し %s（弦%d 内に居た → 外周 %.0fm へ / 閉じ込め即死は禁止）"),
+		       *P->GetName(), Idx + 1, CHORD_PushToM);
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[SESSION] 弦%d 封鎖（%s / 壁 %d 枚・押し出し %d 体）t=%.0fs"),
+	       Idx + 1, Idx == 0 ? TEXT("南北") : TEXT("東西"), ChordWalls[Idx].Num(), NPush,
+	       SessionTime());
+}
+
+// 🔴 実測: SpawnActor は **BeginPlay をその場で走らせる**ため、後から SpawnTag を代入しても
+//    ログには既定値が出る（v12 初回ランで JURBOUND が CHORD と記録された）。
+//    → SpawnActorDeferred で **タグを設定してから FinishSpawning** する。
+void AXGearF1GameMode::SpawnOrbAt(const FVector& Loc, const FString& Tag)
+{
+	const FTransform TF(FRotator::ZeroRotator, Loc);
+	if (AXGearOrb* O = GetWorld()->SpawnActorDeferred<AXGearOrb>(
+			AXGearOrb::StaticClass(), TF, nullptr, nullptr,
+			ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+	{
+		O->SpawnTag = Tag;
+		O->FinishSpawning(TF);
+	}
+}
+
+void AXGearF1GameMode::SpawnMineAt(const FVector& Loc, const FString& Tag)
+{
+	const FTransform TF(FRotator::ZeroRotator, Loc);
+	if (AXGearMine* M = GetWorld()->SpawnActorDeferred<AXGearMine>(
+			AXGearMine::StaticClass(), TF, nullptr, nullptr,
+			ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+	{
+		M->SpawnTag = Tag;
+		M->FinishSpawning(TF);
+	}
+}
+
+void AXGearF1GameMode::SpawnEconomy()
+{
+	bEconomySpawned = true;
+	int32 NOrb = 0, NMine = 0;
+	// ① 管轄内（中立には湧かない = 危険地帯へ行く動機の物理化 / docs/27 E-3）
+	for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+	{
+		if (!It->bTerritorial)
+		{
+			continue;
+		}
+		const FVector C = It->PatrolCenter;
+		for (int32 k = 0; k < 2; ++k)
+		{
+			const float Ang = (k == 0) ? 0.6f : 3.6f;
+			const FVector L(C.X + FMath::Cos(Ang) * ORB_JurInsetM * M2CM,
+			                C.Y + FMath::Sin(Ang) * ORB_JurInsetM * M2CM,
+			                C.Z + 2.2f * M2CM);
+			SpawnOrbAt(L, TEXT("JUR"));
+			++NOrb;
+		}
+		// 管轄境界の機雷（境界を跨ぐ瞬間が最も危ない = 蟲毒）
+		for (int32 k = 0; k < 3; ++k)
+		{
+			const float Ang = 1.0f + k * 2.1f;
+			const float R = It->JurisdictionR() * 0.98f;
+			SpawnMineAt(FVector(C.X + FMath::Cos(Ang) * R * M2CM,
+			                    C.Y + FMath::Sin(Ang) * R * M2CM, C.Z + 1.2f * M2CM),
+			            TEXT("JURBOUND"));
+			++NMine;
+		}
+	}
+	// ② 塔頂上（開空帯 60m 超 = 登坂コミットの対価）。塔の航路点タグから最高点を採る
+	FVector Top(0.f, 0.f, -1.f);
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->ActorHasTag(FName(TEXT("XG_TWRWP"))) && It->GetActorLocation().Z > Top.Z)
+		{
+			Top = It->GetActorLocation();
+		}
+	}
+	if (Top.Z > SCORE_TowerTopM * 0.5f * M2CM)
+	{
+		SpawnOrbAt(Top + FVector(0.f, 0.f, 2.4f * M2CM), TEXT("TOWER"));
+		++NOrb;
+	}
+	// ③ 弦の出入口付近の機雷（封鎖前の近道はうまいが危ない）
+	for (int32 i = 0; i < 2; ++i)
+	{
+		for (int32 s = 0; s < 2; ++s)
+		{
+			const float Sign = (s == 0) ? 1.f : -1.f;
+			const FVector L = (i == 0)
+				? FVector(0.f, Sign * (CHORD_GateAtM - 8.f) * M2CM, 1.2f * M2CM)
+				: FVector(Sign * (CHORD_GateAtM - 8.f) * M2CM, 0.f, 1.2f * M2CM);
+			SpawnMineAt(L, TEXT("CHORD"));
+			++NMine;
+		}
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[SESSION] 経済オブジェクト配置: オーブ %d 個（管轄+塔頂上）/ 機雷 %d 個（弦+管轄境界）"),
+	       NOrb, NMine);
+}
+
+void AXGearF1GameMode::TickLaps(float Dt)
+{
+	// ラップボーナス（docs/26 §3c の副次採用）: 原点まわりの角度を累積し 1 周ごとに加点
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearPawn* P = *It;
+		if (!P || P->IsDying())
+		{
+			continue;
+		}
+		const FVector L = P->GetActorLocation();
+		if (FVector(L.X, L.Y, 0.f).Size() / M2CM < 60.f)
+		{
+			continue;   // 中央付近は角度が暴れるので数えない
+		}
+		const float Ang = FMath::Atan2(L.Y, L.X);
+		float* Prev = LapAngle.Find(P);
+		if (!Prev)
+		{
+			LapAngle.Add(P, Ang);
+			P->LapAccum = 0.f;
+			continue;
+		}
+		float D = Ang - *Prev;
+		while (D > PI) { D -= 2.f * PI; }
+		while (D < -PI) { D += 2.f * PI; }
+		*Prev = Ang;
+		P->LapAccum += D;
+		if (FMath::Abs(P->LapAccum) >= 2.f * PI)
+		{
+			P->LapAccum = 0.f;
+			P->AddLap();          // Pawn 側でカウント + ラップボーナス（[SCORE] ログ込み）
+		}
+	}
+}
+
+void AXGearF1GameMode::TickSessionV12(float Dt)
+{
+	if (IsSessionEnded())
+	{
+		return;
+	}
+	const float T = SessionTime();
+
+	if (!bEconomySpawned && T > 1.5f)
+	{
+		SpawnEconomy();   // Warden の配置が済んでから（BeginPlay 直後は巣が未確定）
+	}
+
+	// ---- フェーズ遷移（[SESSION] で機械証明）----
+	const ESesPhase Want = (T < SES_GatherEndSec) ? ESesPhase::Gather
+		: (T < SES_CompressEndSec ? ESesPhase::Compress : ESesPhase::Converge);
+	if (Want != CurPhase)
+	{
+		CurPhase = Want;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SESSION] フェーズ → %s（t=%.0fs / 全 %.0fs）%s"),
+		       *PhaseName(), T, SES_TotalSec,
+		       CurPhase == ESesPhase::Converge ? TEXT("スコア ×2.0・管轄拡大 開始") : TEXT(""));
+	}
+
+	// ---- 弦の封鎖（予告 → 封鎖）----
+	const float CloseAt[2] = {SES_Chord1Sec, SES_Chord2Sec};
+	for (int32 i = 0; i < 2; ++i)
+	{
+		if (!bChordWarned[i] && T >= CloseAt[i] - SES_CloseWarnSec)
+		{
+			bChordWarned[i] = true;
+			SpawnChordWalls(i, false);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SESSION] 弦%d 封鎖予告（%.0fs 後 / 発光警告 %d 枚）t=%.0fs"),
+			       i + 1, SES_CloseWarnSec, ChordWalls[i].Num(), T);
+		}
+		if (!bChordClosed[i] && T >= CloseAt[i])
+		{
+			CloseChord(i);
+		}
+	}
+
+	// ---- 収束期: 管轄半径の線形拡大（中立地帯の消滅）----
+	const float K = FMath::Clamp((T - SES_ConvergeFrom) / FMath::Max(1.f, SES_ConvergeTo - SES_ConvergeFrom),
+	                             0.f, 1.f);
+	const float WantMul = FMath::Lerp(1.f, JUR_ConvergeMul, K);
+	XGearSetJurisdictionMul(WantMul);
+	if (WantMul > 1.001f)
+	{
+		JurMulNow = WantMul;
+		ConvergeLogT += Dt;
+		if (ConvergeLogT >= 10.f)
+		{
+			ConvergeLogT = 0.f;
+			float R0 = 0.f;
+			for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+			{
+				if (It->bTerritorial)
+				{
+					R0 = It->JurisdictionR();
+					break;
+				}
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GRD] 管轄拡大 ×%.2f（t=%.0fs / 実効半径 %.0fm）— 中立地帯が痩せる"),
+			       WantMul, T, R0);
+		}
+		// 収束期の中央オーブ（1 回だけ / 追加湧き = 逆転の火種）
+		if (!bCenterOrbSpawned && CurPhase == ESesPhase::Converge)
+		{
+			bCenterOrbSpawned = true;
+			SpawnOrbAt(FVector(0.f, 0.f, 2.4f * M2CM), TEXT("CENTER"));
+			UE_LOG(LogTemp, Warning, TEXT("[SESSION] 収束期: 中央にオーブを追加投下（餌を落とす）"));
+		}
+	}
+
+	TickLaps(Dt);
 }

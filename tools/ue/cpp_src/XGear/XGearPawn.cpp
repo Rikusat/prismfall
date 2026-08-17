@@ -1503,7 +1503,14 @@ void AXGearPawn::ExecuteKill(AActor* Executor)
 		}
 	}
 
-	Score *= (1.f - DeathScoreLoss);     // death_score_loss 0.40（不変 / docs/15 §3）
+	{
+		const float Before = Score;
+		Score *= (1.f - DeathScoreLoss);     // death_score_loss 0.40（不変 / docs/15 §3）
+		ScoreLost += (Before - Score);
+		UE_LOG(LogTemp, Warning, TEXT("[SCORE] %s 執行 −%.0f%%（%.0f → %.0f）"),
+		       *GetName(), DeathScoreLoss * 100.f, Before, Score);
+	}
+	ResetEvolution();                    // v12: evo 1 + オーブ進行度リセット（docs/26 §7a Q4）
 	bVulnerable = false;
 	BelowThrTime = AboveThrTime = 0.f;
 
@@ -1630,12 +1637,110 @@ void AXGearPawn::UpdatePresentation(float Dt)
 	}
 }
 
+// ===== v12 進行・経済層（docs/26 §7a）=====================================================
+// スコアの入口を 1 箇所に集約する。倍率（管轄内 ×1.5 / 収束期 ×2.0 / 塔頂上 ×2.0）はここだけで効く。
+void AXGearPawn::AddScore(float Base, const TCHAR* Why)
+{
+	if (Base <= 0.f)
+	{
+		return;
+	}
+	float Mul = 1.f;
+	FString Tag;
+	if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+	{
+		if (F1->IsConvergePhase())
+		{
+			Mul *= SCORE_ConvergeMul;
+			Tag += TEXT(" 収束×2.0");
+		}
+		if (F1->IsInAnyJurisdiction(GetActorLocation()))
+		{
+			Mul *= SCORE_JurMul;
+			Tag += TEXT(" 管轄×1.5");
+		}
+	}
+	if (GetActorLocation().Z / M2CM >= SCORE_TowerTopM)
+	{
+		Mul *= SCORE_TowerMul;
+		Tag += TEXT(" 塔頂上×2.0");
+	}
+	const float Gain = Base * Mul;
+	Score += Gain;
+	const FString W(Why);
+	if (W == TEXT("PE"))            { ScoreFromMob += Gain; }
+	else if (W == TEXT("CRYSTAL"))  { ScoreFromCrystal += Gain; }
+	else if (W == TEXT("ORB"))      { ScoreFromOrb += Gain; }
+	else if (W == TEXT("LAP"))      { ScoreFromLap += Gain; }
+	else if (W == TEXT("SHARD"))    { ScoreFromShard += Gain; }
+	UE_LOG(LogTemp, Warning, TEXT("[SCORE] %s %s +%.0f（素点 %.0f ×%.2f%s）→ 合計 %.0f"),
+	       *GetName(), Why, Gain, Base, Mul, *Tag, Score);
+}
+
+// v12: 進化の必要個数を実機で追い込めるノブ（0 以下 = CFG 既定 / 検証リグでも使う）
+static int32 GXGearOrbToEvo2 = 0;
+static FAutoConsoleVariableRef CVarXGearOrbToEvo2(
+	TEXT("xgear.OrbToEvo2"), GXGearOrbToEvo2,
+	TEXT("v12 evo1→2 に必要なオーブ数（0 = CFG 既定 3）"), ECVF_Default);
+static int32 GXGearOrbToEvo3 = 0;
+static FAutoConsoleVariableRef CVarXGearOrbToEvo3(
+	TEXT("xgear.OrbToEvo3"), GXGearOrbToEvo3,
+	TEXT("v12 evo2→3 に必要なオーブ数（0 = CFG 既定 5）"), ECVF_Default);
+
+// E-3 案X: オーブが進化の唯一の経路。evo1→2 に ORB_ToEvo2 個 / 2→3 に ORB_ToEvo3 個
+void AXGearPawn::GrantOrb()
+{
+	++OrbCount;
+	++OrbTotal;
+	AddScore(SCORE_OrbBonus, TEXT("ORB"));
+	const int32 N2 = GXGearOrbToEvo2 > 0 ? GXGearOrbToEvo2 : ORB_ToEvo2;
+	const int32 N3 = GXGearOrbToEvo3 > 0 ? GXGearOrbToEvo3 : ORB_ToEvo3;
+	const int32 Need = (EvoStage == 1) ? N2 : (EvoStage == 2 ? N3 : 0);
+	if (Need > 0 && OrbCount >= Need)
+	{
+		OrbCount = 0;
+		EvoStage = FMath::Clamp(EvoStage + 1, 1, 3);
+		ApplyGearScale(V9GearScale * (1.f + 0.18f * (EvoStage - 1)));   // 大きく・鈍く（agar.io）
+		HP = FMath::Min(HpMax, HP + 60.f);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ORB] %s 進化 → evo %d（v_max ×%.2f / mass ×%.2f / 判定 ×%.2f）"),
+		       *GetName(), EvoStage, EvoVmax[EvoStage - 1], EvoMass[EvoStage - 1], EvolutionScale);
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[ORB] %s 取得 %d/%d（evo %d のまま）"),
+		       *GetName(), OrbCount, Need, EvoStage);
+	}
+}
+
+void AXGearPawn::ResetEvolution()
+{
+	const int32 Was = EvoStage;
+	EvoStage = 1;
+	OrbCount = 0;
+	ApplyGearScale(V9GearScale);
+	if (Was != 1)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[ORB] %s 執行により evo %d → 1（オーブ進行度もリセット）"),
+		       *GetName(), Was);
+	}
+}
+
+void AXGearPawn::AddLap()
+{
+	++LapCount;
+	AddScore(SCORE_LapBonus, TEXT("LAP"));
+	UE_LOG(LogTemp, Warning, TEXT("[SCORE] %s 周回 %d 完了 → ラップボーナス"), *GetName(), LapCount);
+}
+
+int32 AXGearPawn::LapsDone() const { return LapCount; }
+
 void AXGearPawn::GrantCrystal()
 {
 	HP = FMath::Min(HpMax, HP + CrystalHpGain);
 	Energy = FMath::Min(EnergyMax, Energy + CrystalEnergyGain);
 	RPMn = FMath::Min(1.f, RPMn + CrystalRpmGain);
-	Score += CrystalScore;
+	AddScore(CrystalScore, TEXT("CRYSTAL"));      // v12: 倍率は AddScore が集約
 	if (IsPlayerControlled())
 	{
 		// F1-5 のゾーン帰属はプレイヤー位置基準のため、計測イベントはプレイヤー取得のみ
@@ -1653,7 +1758,7 @@ void AXGearPawn::GrantCrystal()
 void AXGearPawn::GrantShard()
 {
 	Energy = FMath::Min(EnergyMax, Energy + ShardEnergyGain);
-	Score += CrystalScore;
+	AddScore(CrystalScore, TEXT("SHARD"));        // v12: 漁夫の利にも倍率が乗る
 	if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
 	{
 		GM->RecordEvent(TEXT("DROP_PICKUP"));

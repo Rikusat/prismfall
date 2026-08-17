@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v11.2 (2026-08-17 モーション4種/速度連動/背後知覚 Turn)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v12 (2026-08-17 8分セッション/スコア/オーブ/機雷)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -536,6 +536,50 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float GRD_SweepFanDeg    = 120.f;
 	constexpr float GRD_SweepRangeM    = 11.f;
 	constexpr float GRD_SweepRecoverSec = 2.0f;
+	// ================= v12 進行・経済層（正典 = docs/26 §7a の裁定 / docs/27）==============
+	// 🔴 すべて CFG（Ric 裁定 Q2「全て CFG」）。凍結定数には触っていない。
+	// --- セッション構造（P-1 / Q1・Q2: S-1 の 8 分版）---
+	constexpr float SES_TotalSec      = 480.f;   // 8 分
+	constexpr float SES_GatherEndSec  = 240.f;   // 収集期 0:00〜4:00
+	constexpr float SES_CompressEndSec = 360.f;  // 圧縮期 4:00〜6:00 / 以降 収束期
+	constexpr float SES_Chord1Sec     = 240.f;   // 弦1（南北）封鎖 = 4:00
+	constexpr float SES_Chord2Sec     = 300.f;   // 弦2（東西）封鎖 = 5:00
+	constexpr float SES_CloseWarnSec  = 30.f;    // 封鎖予告（発光警告）の先行秒
+	constexpr float SES_ConvergeFrom  = 360.f;   // 管轄拡大の開始 = 6:00
+	constexpr float SES_ConvergeTo    = 480.f;   // 拡大の完了 = 8:00
+	constexpr float JUR_ConvergeMul   = 2.8f;    // 管轄半径の最終倍率（中立地帯の消滅）
+	// --- 弦の幾何（10_build_f2 の CHORD_W 25m / LOOP_A 120m と対応）---
+	constexpr float CHORD_HalfWM      = 12.5f;   // 弦の半幅
+	constexpr float CHORD_GateAtM     = 96.f;    // 封鎖壁の位置（中心からの距離）
+	constexpr float CHORD_WallHM      = 7.0f;    // 壁の高さ
+	constexpr float CHORD_PushToM     = 124.f;   // 押し出し先の半径（外周ループ側）
+	constexpr float CHORD_PushMps     = 14.f;    // 押し出しの初速
+	// --- スコア（P-2 / Q3・Q6）---
+	constexpr float SCORE_JurMul      = 1.5f;    // 管轄内で得た分（危険の対価）
+	constexpr float SCORE_ConvergeMul = 2.0f;    // 収束期の全獲得（Q6: これのみ先行）
+	constexpr float SCORE_MobPerDrop  = 12.f;    // PE 撃破 = drop 数（= tier）に比例
+	constexpr float SCORE_TowerTopM   = 60.f;    // この高度以上での獲得を「塔頂上」扱い
+	constexpr float SCORE_TowerMul    = 2.0f;    // 塔頂上の獲得倍率（35 秒の登坂コミットの対価）
+	constexpr float SCORE_LapBonus    = 25.f;    // ラップボーナス（副次 = docs/26 §3c）
+	constexpr float SCORE_OrbBonus    = 20.f;    // オーブはスコアも少し持つ（役割は進化）
+	// --- ENERGY_ORB（E-3・案X = 進化の唯一の経路）---
+	constexpr int32 ORB_ToEvo2        = 3;       // evo1 → 2 に必要な個数（N）
+	constexpr int32 ORB_ToEvo3        = 5;       // evo2 → 3 に必要な個数（M）
+	constexpr float ORB_RespawnSec    = 30.f;    // 取得後の再出現
+	constexpr float ORB_PillarSec     = 5.f;     // 出現時の光の柱（全体告知）
+	constexpr float ORB_PillarHM      = 90.f;    // 光の柱の高さ
+	constexpr float ORB_RadiusM       = 2.4f;    // 取得判定
+	constexpr float ORB_JurInsetM     = 22.f;    // 管轄中心からのオフセット（巣に重ねない）
+	// --- MINE_BURST（E-2）---
+	constexpr float MINE_BlastRM      = 13.f;    // 爆風半径
+	constexpr float MINE_Damage       = 34.f;    // ダメージ小（キル装置ではない）
+	constexpr float MINE_KnockMps     = 19.f;    // ノックバック大（態勢を崩す）
+	constexpr float MINE_RpmShock     = 0.24f;   // RPMn ショック（失速圧）
+	constexpr float MINE_SelfMul      = 0.55f;   // 起爆者自身が受ける比率（自爆リスク）
+	constexpr float MINE_RespawnSec   = 60.f;    // 長め = 機雷原の地形記憶が成立する
+	constexpr float MINE_RadiusM      = 1.8f;    // 接触判定
+	constexpr float MINE_ArmSec       = 1.2f;    // 再出現直後の非活性（湧き潰し防止）
+
 	// ---- v11.2 背後知覚（docs/24 §8 / Ric 指示「背後で機体を感知したときに振り返る」） ----
 	// 前方は即 aggro / 背後は **振り返りを挟む**（= 気づかれるまでの窓 = 背面を取る狡猾さへの報酬）。
 	// 🔴 いずれも凍結値ではない新設 CFG（【暫定裁定 V11.2-1】= Ric が数値で追い込める）

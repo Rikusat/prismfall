@@ -21,6 +21,11 @@ class UAnimSequence;
 class AXGearPawn;
 
 // v11: モーション定義（data/guardian_motions.txt の 1 行 = 1 定義。C++ には名前を持たない）
+// v12（docs/26 §7a Q1）: 収束期に管轄半径を線形拡大して中立地帯を消滅させる。
+// GameMode が毎 Tick 設定し、Warden の JurisdictionR() に乗る（既定 1.0 = 従来どおり）。
+XGEAR5_API void XGearSetJurisdictionMul(float M);
+XGEAR5_API float XGearGetJurisdictionMul();
+
 struct FXGearMotionDef
 {
 	FString MotionId;
@@ -96,12 +101,14 @@ public:
 	// windup→叩きつけ→執行の一連を決定論的に発火させ、スクリーンショットで演出の視認性を確かめる。
 	void DebugForceAttack(AXGearPawn* T);
 
+	// v12: 管轄判定を外（GameMode のスコア倍率・経済配置）からも使う
+	float JurisdictionR() const;
+
 private:
 	AXGearPawn* FindTarget() const;      // VSlice: VULNERABLE のみ / F-1 territorial: 管轄内の全プレイヤー
 	bool TargetLost(AXGearPawn* T, float DistM) const;
 	float PatrolR() const;
 	float AggroR() const;
-	float JurisdictionR() const;
 	void SetState(EWardenState NewState);
 	void MoveTowards(const FVector& TargetLoc, float SpeedMps, float Dt);
 	void GuardAgainstNaN();

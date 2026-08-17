@@ -109,8 +109,12 @@ CRY_LANDMARKS = [  # (sid, x, y, 全高m, zone)
     ("NEU_SW", -45.0, -80.0, 14.0, "NEUTRAL"),
 ]
 # v10.1: 周辺視認性（sun 2.4→2.7 / skylight 0.8→1.15。EV0 基準は不変）
-SKY = dict(sun_intensity=2.7, sun_color=(0.78, 0.70, 1.00), sun_pitch=-18.0, sun_yaw=40.0,
-           skylight_intensity=1.15, fog_density=0.011, fog_color=(0.10, 0.06, 0.24),
+# 🔴 v12 追加裁定（2026-08-17）: 太陽の向きの取り違えを是正した（roll/pitch/yaw の位置引数）。
+#    正しく上から差すと全体が 1.7〜5.8 倍明るくなるため、**暗いステージ×発光体が主役**の基調を
+#    保つよう sun / skylight / fog を再調整した（実測は docs/16 §8o）。
+#    走行面（= 遊ぶ場所）は v11.2 と同値（×1.00）、空と遠景だけが少し読めるようになる。
+SKY = dict(sun_intensity=0.25, sun_color=(0.78, 0.70, 1.00), sun_pitch=-18.0, sun_yaw=40.0,
+           skylight_intensity=0.20, fog_density=0.007, fog_color=(0.10, 0.06, 0.24),
            fog_height_falloff=0.22, exposure_ev=1.0, bloom=1.5,
            exposure_ev_physical_fallback=10.5,
            # v11.2「海底の潜水艦」: 光条（light shaft）が見えるための土台。
@@ -452,6 +456,11 @@ try:
     m_ramp = make_simple_mat("M_F2_Ramp", (0.02, 0.02, 0.03), 0.3, emis_rgb=PURPLE, emis_k=1.2)
     m_edge = make_simple_mat("M_F2_EdgeLine", (0.02, 0.01, 0.04), 0.3,
                              emis_rgb=PURPLE, emis_k=2.2)
+    # v12 進行・経済層のプロキシ材（参考画像が来たらメッシュ差し替えのみ = スロット方式）
+    make_simple_mat("M_XG_OrbGlow", (0.02, 0.05, 0.07), 0.25, emis_rgb=(0.30, 0.95, 1.00), emis_k=9.0)
+    make_simple_mat("M_XG_Pillar", (0.00, 0.00, 0.00), 0.9, emis_rgb=(0.35, 0.95, 1.00), emis_k=14.0)
+    make_simple_mat("M_XG_MineGlow", (0.05, 0.02, 0.01), 0.35, emis_rgb=(1.00, 0.35, 0.10), emis_k=6.0)
+    make_simple_mat("M_XG_ChordWall", (0.02, 0.02, 0.03), 0.5, emis_rgb=(1.00, 0.12, 0.30), emis_k=3.0)
     m_zone = {z: make_simple_mat(f"M_F1_Ore2_{z}", (0.02, 0.02, 0.03), 0.3,
                                  emis_rgb=ZONE_HUE[z], emis_k=2.8) for z in ZONE_HUE}
     CUBE = eal.load_asset("/Engine/BasicShapes/Cube")
@@ -612,7 +621,11 @@ try:
                                                        g=int(SKY["sun_color"][1] * 255),
                                                        b=int(SKY["sun_color"][2] * 255), a=255)),
                           ("contact_shadow_length", 0.06)], "Sun")
-            a.set_actor_rotation(unreal.Rotator(SKY["sun_pitch"], SKY["sun_yaw"], 0), False)
+            # 🔴 v12 追加裁定（2026-08-17）: ここも位置引数の取り違えで **roll に pitch・pitch に yaw**
+            #    が入っていた（sun_pitch -18° が効かず pitch +40° = 下から上を照らしていた）。
+            #    「バグで偶然できた光環境を仕様にしない」= Ric 裁定 → キーワード指定に是正。
+            a.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=SKY["sun_pitch"],
+                                                yaw=SKY["sun_yaw"]), False)
         elif cls == "SkyLight":
             c = a.get_editor_property("light_component")
             try_props(c, [("intensity", SKY["skylight_intensity"])], "SkyLight")

@@ -61,7 +61,15 @@ AXGearWarden::AXGearWarden()
 // F-1 の per-instance 上書き（0 = VSlice 既定 = XGearTuning 定数）
 float AXGearWarden::PatrolR() const { return PatrolRadiusM > 0.f ? PatrolRadiusM : WardenPatrolRadiusM; }
 float AXGearWarden::AggroR() const { return AggroRangeM > 0.f ? AggroRangeM : WardenAggroRangeM; }
-float AXGearWarden::JurisdictionR() const { return JurisdictionRadiusM > 0.f ? JurisdictionRadiusM : 1e9f; }
+// v12: 収束期の管轄拡大（docs/26 §7a Q1）。0 or 未設定は 1.0 = 従来どおり
+static float GXGearJurMul = 1.f;
+void XGearSetJurisdictionMul(float M) { GXGearJurMul = FMath::Max(1.f, M); }
+float XGearGetJurisdictionMul() { return GXGearJurMul; }
+
+float AXGearWarden::JurisdictionR() const
+{
+	return JurisdictionRadiusM > 0.f ? JurisdictionRadiusM * GXGearJurMul : 1e9f;
+}
 
 void AXGearWarden::BeginPlay()
 {

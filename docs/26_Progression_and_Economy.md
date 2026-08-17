@@ -191,6 +191,102 @@ F-2 がサーキットなので、周回数で競う。
 
 ---
 
+
+## §8 v12 実装の対応表（2026-08-17 / CFG 名つき）
+
+すべて `XGearTuning.h` の CFG。**凍結定数には触っていない**（`WardenChaseMps` 10 / windup 1.2 /
+隙 3.0 / 凝視 1.5 / 溜め 0.8 / `pvp_damage_floor` 0.10 / `death_score_loss` 0.40）。
+
+### セッション構造（P-1）
+| 内容 | CFG | 既定 |
+|------|-----|------|
+| 全体 | `SES_TotalSec` | 480s（8 分） |
+| 収集期の終わり | `SES_GatherEndSec` | 240s |
+| 圧縮期の終わり | `SES_CompressEndSec` | 360s |
+| 弦1（南北）封鎖 | `SES_Chord1Sec` | 240s |
+| 弦2（東西）封鎖 | `SES_Chord2Sec` | 300s |
+| 封鎖予告 | `SES_CloseWarnSec` | 30s（発光警告の薄板 → 封鎖で厚い壁 + 増光） |
+| 管轄拡大 | `SES_ConvergeFrom` / `SES_ConvergeTo` / `JUR_ConvergeMul` | 360s → 480s / ×2.8 |
+| 押し出し | `CHORD_PushToM` / `CHORD_PushMps` | 124m / 14m/s（**閉じ込め即死の禁止**） |
+
+- ログ: `[SESSION] フェーズ → …` / `[SESSION] 弦N 封鎖予告` / `[SESSION] 弦N 封鎖（… 押し出し N 体）` /
+  `[GRD] 管轄拡大 ×… 実効半径 …m`（10 秒ごと）。
+- 管轄拡大の実装 = `XGearSetJurisdictionMul()` が Warden の `JurisdictionR()` に乗る（既定 1.0 = 不変）。
+
+### スコア（P-2）
+| 内容 | CFG | 既定 |
+|------|-----|------|
+| 管轄内 | `SCORE_JurMul` | ×1.5 |
+| 収束期 | `SCORE_ConvergeMul` | ×2.0 |
+| 塔頂上（高度 60m 超） | `SCORE_TowerTopM` / `SCORE_TowerMul` | 60m / ×2.0 |
+| PE 撃破 | `SCORE_MobPerDrop` × drop 数（= tier 代理） | 12 |
+| ラップ | `SCORE_LapBonus` | 25 |
+| オーブ | `SCORE_OrbBonus` | 20 |
+| 執行の損失 | `DeathScoreLoss`（**既存・不変**） | −40% |
+
+- 入口は `AXGearPawn::AddScore(素点, 理由)` **1 箇所**。倍率はここだけで効く（二重計上を構造的に防ぐ）。
+- ログ: `[SCORE] <個体> <理由> +N（素点 M ×倍率 …）→ 合計 S` / 執行時は `[SCORE] … 執行 −40%`。
+- 【暫定裁定 V12-1】PE 撃破の帰属は**最大ヘイト保持者**（削った者が取る = 漁夫の利と整合）。
+- HUD（製品表示）: フェーズ名 / `SCORE` / 順位（AI 込み）/ `EVO n  ORB k/N`。残時間は既存の上中央。
+
+### ENERGY_ORB（E-3・案X = 進化の唯一の経路）
+| 内容 | CFG | 既定 |
+|------|-----|------|
+| evo1→2 / 2→3 | `ORB_ToEvo2` / `ORB_ToEvo3` | 3 個 / 5 個 |
+| 再出現 | `ORB_RespawnSec` | 30s |
+| 光の柱 | `ORB_PillarSec` / `ORB_PillarHM` | 5s / 90m |
+| 管轄内の配置 | `ORB_JurInsetM` | 巣から 22m（管轄 ×2 / 塔頂上 ×1 / 収束期に中央 ×1） |
+
+- **中立地帯には湧かない**（危険地帯へ行く動機の物理化）。
+- ログ: `[ORB] 出現告知 …（JUR/TOWER/CENTER）` / `[ORB] … 取得 k/N` / `[ORB] … 進化 → evo n` /
+  `[ORB] … 執行により evo n → 1`。
+
+### MINE_BURST（E-2）
+| 内容 | CFG | 既定 |
+|------|-----|------|
+| 爆風半径 / ダメージ | `MINE_BlastRM` / `MINE_Damage` | 13m / 34（**HP 下限 1 = 死の経路は執行のみ**） |
+| ノックバック / RPM ショック | `MINE_KnockMps` / `MINE_RpmShock` | 19m/s / 0.24 |
+| 自爆比率 | `MINE_SelfMul` | 0.55（距離減衰と乗算） |
+| 再出現 / 起爆猶予 | `MINE_RespawnSec` / `MINE_ArmSec` | 60s / 1.2s |
+
+- 対象は**機体のみ**（Guardian・PE は Pawn ではないので構造的に無効 = docs/27 E-2 の設計どおり）。
+- 配置: 弦の出入口 ×4 + 管轄境界 ×9。ログ: `[MINE] 設置 / 爆風 / 起爆 / 再出現`。
+
+### 見た目（プロキシ = スロット方式）
+参考画像2（星型機雷）・3（円環コア）は後日 Ric 生成。それまでエンジン球 + 専用発光材
+（`M_XG_OrbGlow` / `M_XG_MineGlow` / `M_XG_Pillar` / `M_XG_ChordWall`）で機構を先に成立させる。
+**メッシュ差し替えのみで本番資産に移行できる**（v11 の Guardian と同じ運用）。
+
+### §8b v12 の統合検証（8 分 1 試合を無人で通した実測 / 2026-08-17）
+
+`--field f2 --lookdev --lap-bot --bot-noise --lookdev-sec 500`（自機 = 乱数変針ボット / 徘徊機体 6）。
+
+| 検証項目 | 実測 |
+|---------|------|
+| フェーズ遷移 | `[SESSION] フェーズ → 圧縮期（t=240s）` / `→ 収束期（t=360s）スコア ×2.0・管轄拡大 開始` |
+| 弦封鎖 | 予告 `t=210s` → `弦1 封鎖（南北 / 壁 2 枚）t=240s` / 予告 `t=270s` → `弦2 封鎖（東西 / 押し出し 1 体）t=300s` |
+| **押し出し** | `[SESSION] 押し出し XGearPawn_4（弦2 内に居た → 外周 124m へ / 閉じ込め即死は禁止）` |
+| 管轄拡大 | 11 件のログで線形追跡（`×1.15 → 81m` … `×2.65 → 186m`。既定 70m から拡大） |
+| オーブ | 出現告知 9（管轄 6 + 塔頂上 1 + 収束期の中央 1 + 再出現 1）/ 取得 1 |
+| 機雷 | **起爆 9 / 爆風命中 21 体**（自爆・距離減衰つき） |
+| スコア | **102 件・うち 57 件が倍率つき**。最終行 = `CRYSTAL +15（素点 5 ×3.00 収束×2.0 管轄×1.5）→ 合計 395` |
+| 終了 | `[SESSION] end → 終了画面` に到達（8:00） |
+| 安定 | NaN 0 / `[PERF] 18.8ms（53fps / 26628 フレーム）` |
+
+⚠ **オーブ進化（evo 上がり）は 8 分ランでは発火せず**（ボットは管轄に入りにくく、取得 1 個 = 閾値 3 未満）
+→ 検証用に `xgear.OrbToEvo2` / `xgear.OrbToEvo3`（0 = CFG 既定）を新設し、
+**自機をオーブ上へ置くリグ**（`--hold-at "12;18;12;0;40"` + `xgear.OrbToEvo2 1`）で**別途実証済み**:
+```
+[SCORE] XGearPawn_0 ORB +30（素点 20 ×1.50 管轄×1.5）→ 合計 30
+[ORB]   XGearPawn_0 進化 → evo 2（v_max ×1.06 / mass ×1.25 / 判定 ×1.77）
+[ORB]   XGearPawn_0 が XGearOrb_2 を取得（JUR）→ respawn 30s
+```
+このノブは Ric が「進化が遠い/近い」を実機で追い込むのにも使える。
+
+**その他の実測**: 塔頂上オーブは `(199, 13, **61m**)` = 開空帯に配置（タグ TOWER）/
+機雷は JURBOUND・CHORD のタグで起爆（命中 1〜3 体）/ **ベンチ 8/8 ALL PASS** /
+冷ラン（4 モーション再取り込み）全段 OK → **温ランで 4/4 skip 通過**（冪等性）。
+
 ## §7a 🔴 Ric 裁定（2026-08-17 / 確定・実装済み or 実装中）
 
 | # | 問い | **裁定** | 備考 |

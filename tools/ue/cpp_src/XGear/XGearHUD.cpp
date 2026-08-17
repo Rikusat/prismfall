@@ -1,5 +1,7 @@
 #include "XGearHUD.h"
 
+#include "XGearF1GameMode.h"
+
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -78,6 +80,32 @@ void AXGearHUD::DrawMinimalPlayerHud()
 		float TW = 0.f, TH = 0.f;
 		GetTextSize(T, TW, TH, Font);
 		DrawText(T, FLinearColor(FColor(220, 220, 235)), (Canvas->SizeX - TW) * 0.5f, 14.f, Font);
+	}
+
+	// v12: 上中央の下に フェーズ / スコア / 順位（製品 HUD。docs/26 §7a Q3 のスコアアタック）
+	if (AXGearF1GameMode* F12 = AXGearF1GameMode::Get(GetWorld()))
+	{
+		const FString Ph = FString::Printf(TEXT("%s"), *F12->PhaseName());
+		float PW = 0.f, PH2 = 0.f;
+		GetTextSize(Ph, PW, PH2, Font);
+		DrawText(Ph, FLinearColor(F12->IsConvergePhase() ? FColor(255, 120, 90)
+		                                                : FColor(170, 175, 200)),
+		         (Canvas->SizeX - PW) * 0.5f, 34.f, Font);
+		const FString SR = FString::Printf(TEXT("SCORE %.0f    %d / %d 位"),
+		                                   P->Score, F12->RankOf(P), F12->RankTotal());
+		float SW = 0.f, SH = 0.f;
+		GetTextSize(SR, SW, SH, Font);
+		DrawText(SR, FLinearColor(FColor(235, 232, 245)), (Canvas->SizeX - SW) * 0.5f, 52.f, Font);
+		if (P->EvoStage > 1 || P->OrbCount > 0)
+		{
+			const int32 Need = (P->EvoStage == 1) ? ORB_ToEvo2 : (P->EvoStage == 2 ? ORB_ToEvo3 : 0);
+			const FString E = Need > 0
+				? FString::Printf(TEXT("EVO %d   ORB %d/%d"), P->EvoStage, P->OrbCount, Need)
+				: FString::Printf(TEXT("EVO %d   MAX"), P->EvoStage);
+			float EW = 0.f, EH = 0.f;
+			GetTextSize(E, EW, EH, Font);
+			DrawText(E, FLinearColor(FColor(120, 235, 255)), (Canvas->SizeX - EW) * 0.5f, 70.f, Font);
+		}
 	}
 
 	// 中央下: R-3 の警告（VULNERABLE / WARDEN 接近 / 免疫）— 極小 HUD でも死守

@@ -115,6 +115,18 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "XGear|Handling", meta = (ClampMin = "1", ClampMax = "3"))
 	int32 EvoStage = 1;
+	// v12（docs/26 §7a Q4 = 案X）: 進化はオーブ取得のみで進む。スコア閾値進化（G-1）は破棄。
+	int32 OrbCount = 0;          // 現ステージで集めたオーブ数
+	int32 OrbTotal = 0;          // 通算（リザルト内訳用）
+	float LapAccum = 0.f;        // v12: ラップ検知の角度累積（GameMode が更新）
+	void AddLap();               // v12: 1 周完了（カウント + ラップボーナス）
+	int32 LapsDone() const;
+	void GrantOrb();             // オーブ取得 → 進化判定
+	void ResetEvolution();       // 執行時: evo 1 + オーブ進行度リセット（既存の evo リセットを包含）
+	// v12 スコア（P-2）: 倍率（管轄内 ×1.5 / 収束期 ×2.0 / 塔頂上 ×2.0）は AddScore が集約する
+	void AddScore(float Base, const TCHAR* Why);
+	float ScoreFromMob = 0.f, ScoreFromCrystal = 0.f, ScoreFromOrb = 0.f,
+	      ScoreFromLap = 0.f, ScoreFromShard = 0.f, ScoreLost = 0.f;   // リザルト内訳
 
 	// クラス×進化の実効値（docs/18 §7）
 	float VMaxEff() const;

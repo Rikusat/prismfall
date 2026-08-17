@@ -298,6 +298,8 @@ void AXGearMob::DieMob()
 	if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
 	{
 		F1->RecordEvent(TEXT("MOB_KILL"));
+		// v12（docs/26 §3a）: PE 撃破のスコアを **最大ヘイト保持者**へ（削った者が取る）
+		F1->NotifyMobKill(TopHate(), DropCrystals);
 	}
 }
 

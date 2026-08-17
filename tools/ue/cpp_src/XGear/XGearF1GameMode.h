@@ -37,6 +37,16 @@ public:
 
 	virtual void RecordEvent(const FString& Event) override;   // CRYSTAL にゾーン帰属を重ねる
 
+	// ===== v12 進行・経済層（正典 = docs/26 §7a）=====
+	enum class ESesPhase : uint8 { Gather, Compress, Converge };
+	ESesPhase SesPhase() const { return CurPhase; }
+	bool IsConvergePhase() const { return CurPhase == ESesPhase::Converge; }
+	FString PhaseName() const;
+	bool IsInAnyJurisdiction(const FVector& LocCm) const;   // スコア ×1.5 の判定（管轄拡大にも追従）
+	int32 RankOf(const class AXGearPawn* P) const;           // 順位（AI 込み）
+	int32 RankTotal() const;
+	void NotifyMobKill(class AXGearPawn* Killer, int32 DropCrystals);   // PE 撃破のスコア
+
 protected:
 	// 不具合16: HUD の SESSION 表示と実挙動を一致させる（300s で終了画面へ）。旧 v6〜v7.0 は無制限だった
 	virtual float SessionLimitSec() const override;
@@ -65,7 +75,28 @@ private:
 	bool bRearTestDone = false;      // v11.2: xgear.RearTest（背後接近リグ）の発火済みフラグ
 	bool bChaseTestDone = false;     // v11.2: xgear.ChaseTest（走行検証リグ）の発火済みフラグ
 	float AppliedVolFog = -1.f;      // v11.2: xgear.VolFog の適用済み値（変化時だけ流す）
+	float AppliedSunPitch = -999.f;  // v12: xgear.SunPitch / SunLux / ExposureEV の適用済み値
+	float AppliedSunLux = -1.f;
+	float AppliedEV = -999.f;
+	float AppliedSkyLight = -1.f;
 	double HoldAtStartReal = -1.0;
 	int32 RespawnTestDone = 0;       // v9.1 検収リグ（xgear.RespawnTest）
 	float RespawnTestT = 0.f;
+	// ===== v12 セッション構造 =====
+	ESesPhase CurPhase = ESesPhase::Gather;
+	float JurMulNow = 1.f;
+	float ConvergeLogT = 0.f;
+	bool bChordWarned[2] = {false, false};
+	bool bChordClosed[2] = {false, false};
+	TArray<TWeakObjectPtr<AActor>> ChordWalls[2];
+	bool bEconomySpawned = false;
+	bool bCenterOrbSpawned = false;
+	TMap<TWeakObjectPtr<AXGearPawn>, float> LapAngle;   // ラップ検知（角度の累積）
+	void TickSessionV12(float Dt);
+	void SpawnChordWalls(int32 Idx, bool bBlocking);
+	void CloseChord(int32 Idx);
+	void SpawnEconomy();            // オーブ / 機雷の初期配置
+	void SpawnOrbAt(const FVector& Loc, const FString& Tag);
+	void SpawnMineAt(const FVector& Loc, const FString& Tag);
+	void TickLaps(float Dt);
 };
