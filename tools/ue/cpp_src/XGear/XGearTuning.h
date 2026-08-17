@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v10.3 (2026-08-17 発光経路の実機到達/[MAT]ログ/光量再調整)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v11 (2026-08-17 Guardian スケルタル化/データ駆動モーション/索敵)");
 
 	// ---- 単位 -----------------------------------------------------------------
 	// docs はすべて実メートル。UE は cm。境界はこの係数のみで越える。
@@ -523,6 +523,9 @@ namespace XGearTuning
 	constexpr float GRD_SweepFanDeg    = 120.f;
 	constexpr float GRD_SweepRangeM    = 11.f;
 	constexpr float GRD_SweepRecoverSec = 2.0f;
+	// ---- v11 Guardian スケルタル化（命名規約は docs/24 §7。C++ はモーション名を持たない） ----
+	inline const TCHAR* SkelAssetDir = TEXT("/Game/XGear/AI/");
+	constexpr float GuardHeightM     = 12.0f;   // 個体の全高（docs/00 §5g.2 確定値）
 	// ---- v10.1: Guardian プロシージャル歩行（硬直ホバーの卒業。参照 = target_play 6〜15s） ----
 	constexpr float GND_GuardAccel     = 5.0f;   // m/s²（停止→移動の加減速カーブ = スナップ禁止）
 	constexpr float GND_GuardTurnDeg   = 140.f;  // 旋回レート（°/s。即時スナップの置換）

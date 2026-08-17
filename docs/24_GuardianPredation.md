@@ -115,3 +115,83 @@
 - 捨てる = bob / ロール / 重心の左右移動（アニメが担う）。
 - **残す** = 接地トレース（`GroundZCm`）・旋回レート制限・加減速カーブ・捕食機動の判定と
   テレグラフ（**移動ロジックと当たり判定はアニメと独立** = 差し替えで挙動が壊れない構造）。
+
+---
+
+## §7 モーション再生機構（v11 第1弾 = 索敵モーション / 2026-08-17 実装）
+
+### 7.1 受領物の検品（`check_skeletal_glb.py` / 3D AI Studio オートリグ v1.0）
+
+| # | 項目 | 結果 |
+|---|------|------|
+| 1 | skins / joints | **PASS** skins=1・**joints 41** |
+| 2 | 階層 / **四肢の独立** | **PASS** 単一ルート・深さ 9・**独立肢 3**。`L/R_Thigh→Calf→Foot→ToeBase`・`L/R_Clavicle→Upperarm→Forearm→Hand` = **左右の脚と腕が別チェーン** → v10.1 Ric 指摘「四肢が独立しておらず不自然」を解消できる構成 |
+| 3 | スキンウェイト | **PASS** 最大影響 4・総和正常 |
+| 4 | クリップ | `preset:biped:look_around` **12.50s** ×1（※検品ツールの合格条件「2 本以上・尺 ≤6s」には掛かるが、**見渡し 1 本としては妥当**。第2弾以降で本数が増えるため基準は据え置き） |
+| 5 | バインドポーズ軸 | **PASS** y-up（高さ比 0.99） |
+| 6 | スケール | raw 全高 0.991 → **×12.1 で 12.0m**（docs/00 §5g.2） |
+| 7 | マテリアル slot | 1 slot（既知の制約 = docs/16 §8i で新規発注の必須項目化済み） |
+
+**conform 方針（提案 → 採用）**: **`conform_gear_axis.py` はスケルタルに適用しない**。
+理由 = あのツールは頂点へ剛体変換を焼くため、**スキン（joint の inverseBindMatrices）と整合が壊れる**。
+本件は**バインド軸が既に y-up・原点も足元**なので回転 conform は不要で、**スケールのみランタイムで
+合わせる**（`SetupSkeletal` が `12.0m ÷ 実バウンズ` を毎回計算 = 個体差に自動追従）。
+将来、軸が傾いた rig が来た場合は「インポート時の回転オプション」で吸収する（頂点は触らない）。
+
+### 7.2 命名規約（**C++ にモーション名を書かない**ための規約）
+
+| 種別 | 置き場所 / 名前 |
+|------|----------------|
+| モーション glb | `assets/ai_processed/guardian_motions/<KEY>_<motion_id>.glb`（例 `SEN_CRUSHER_WARDEN_look_around.glb`） |
+| SkeletalMesh | `/Game/XGear/AI/<KEY>/skel/SK_<KEY>` |
+| Skeleton | `/Game/XGear/AI/<KEY>/skel/SKEL_<KEY>` |
+| AnimSequence | `/Game/XGear/AI/<KEY>/skel/A_<KEY>_<motion_id>` |
+| 定義表 | `data/guardian_motions.txt`（→ Content/XGear/Data/ へ複製され、**C++ が実行時に読む**） |
+
+### 7.3 モーションを増やす手順（3 ステップ）
+
+1. `assets/ai_processed/guardian_motions/<KEY>_<motion_id>.glb` を置く
+2. `data/guardian_motions.txt` に **1 行足す**
+   `motion_id | states | loop | rate | blend | priority | suppress | fit_state`
+3. `py -3 tools/xgear_ready.py --field f2` を実行（`12_import_guardian_motions.py` が自動で取り込み・
+   正規名へ改名・スケルトン整合・定義表の複製まで行う）
+
+- `fit_state=1` にすると **再生レート = クリップ長 ÷ 凍結値**で自動フィットする
+  （windup 1.2 / 隙 3.0 / 凝視 1.5 / 溜め 0.8 = **凍結値は動かさない**。§6 の方針どおり）。
+- 定義が無いステートは**現行のプロシージャル挙動のまま**（段階移行の保証）。
+- `suppress=1` の再生中は bob / ロール / 重心移動を止める（**二重演出の防止**）。
+  **足音 VFX・接地衝撃は維持**（将来は AnimNotify へ付け替え = §6.3）。
+
+### 7.4 v11 の割当【暫定裁定】
+
+- **V11-1: `look_around` は DETECT（索敵）の本役**。凝視（Gaze 1.5s）には本役として使わない —
+  凝視は「対象を正対して構える」で、見渡しは「対象を探して目を逸らす」= **意味が逆**。
+  Gaze の正対はプロシージャルの向き直りが引き続き担当する。
+- **V11-2: `*`（既定）にも同モーションを低速（rate 0.5）で割当**。
+  理由 = スケルタル化直後は未定義ステートが**バインドポーズ（棒立ち）**になり、プロシージャル時代より
+  悪化する。低速の見渡しを「生きている待機」として代用し、走行/攻撃モーション到着時に該当行を置換する。
+- 検収 = `[ANIM] <KEY> state=Detect motion=look_around 尺12.50s rate=2.50 …` がログに出ること。
+
+
+### §7.3b 受領 glb の置き場（リポジトリ規約 / 2026-08-17）
+
+**パイプラインが読むのは `assets/ai_processed/guardian_motions/<KEY>_<motion_id>.glb` のみ**。
+受領した生ファイル（`Animation_presetbipedlook_around_…glb` のような DL 名）は
+**正規名でここへコピーする**（リネームのみ・中身は無加工 = sha256 一致を確認済み）。
+生 DL の置き場（`assets/ai_models/guardian_motion/`）は**バイト一致の重複**なので
+`.gitignore` 済み（1 モーション ≈ 80MB。今後 6 本増えるため二重管理しない）。
+
+### §7.4 v11 実測（機械証明 / docs/13 §11 準拠）
+
+| 項目 | 実測 |
+|------|------|
+| 取り込み | `[12] 改名 … → SK_SEN_CRUSHER_WARDEN / SKEL_… / A_…_look_around` ・`[12] モーション定義表を複製（有効 2 行）` |
+| スケルタル化 | `[ANIM] SEN_CRUSHER_WARDEN スケルタル化 OK（raw高 0.99m → ×12.11 = 12.0m / 静的メッシュは非表示）` |
+| フォールバック | `[ANIM] SEN_CORE_KEEPER: スケルタル資産なし → 静的メッシュ + プロシージャル継続`（VOID_LANCER も同様） |
+| ステート切替 | Detect = `motion=look_around 尺12.50s rate=2.50 loop=1 fit=0 抑制=1` / Patrol・Gaze・Chase・Charge・Recover・Attack・Leap = `rate=0.50`（既定 `*` 行） |
+| 捕食機動の非破壊 | **選定 8 件すべて最遅一致（8/8）** — 例 `選定 XGearPawn_2 v=2.3m/s（旧 XGearPawn_3 v=6.4）→ 凝視 1.5s`。凝視 → 跳躍 → 着地 → 重撃の連鎖も継続 |
+| 走行・安定 | 乱数変針ラップ 2 周完走（105.3s / 109.6s・スタック 0）/ NaN 0 / `[PERF] 18.7ms` |
+
+⚠ **計測側の教訓**: 検証スクリプトで `[GRD] 選定` を検索すると **0 件になる**（実ログは
+`[GRD] XGearWarden_0 選定 …` で**間にアクター名が入る**）。パターンを緩めて 8/8 を確認した。
+**「0 件」を「起きなかった」と読む前に、まず検索式を疑う**（docs/13 §11 の silent pass 系）。

@@ -1,6 +1,11 @@
 #include "XGearWarden.h"
 
+#include "Animation/AnimSequence.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
@@ -61,6 +66,7 @@ float AXGearWarden::JurisdictionR() const { return JurisdictionRadiusM > 0.f ? J
 void AXGearWarden::BeginPlay()
 {
 	Super::BeginPlay();
+	SetupSkeletal();   // v11: 資産があればスケルタルへ（無ければ現行のまま）
 	BaseZ = GetActorLocation().Z;
 	const FVector D = GetActorLocation() - PatrolCenter;
 	PatrolAngleRad = FMath::Atan2(D.Y, D.X);
@@ -82,6 +88,188 @@ void AXGearWarden::BeginPlay()
 		L->SetLightColor(FColor(170, 100, 255));
 		L->SetCastShadows(false);
 	}
+}
+
+// ---- v11 モーション再生（データ駆動 / docs/24 §7）------------------------------------
+// 🔴 設計: **C++ にモーション名を持たない**。定義は Content/XGear/Data/guardian_motions.txt が
+//    単一真実源で、ステート → モーションの割当も再生レートもそこで決まる。
+//    資産が無ければ何もしない = 現行のプロシージャル挙動のまま（段階移行できる構造）。
+static TArray<FXGearMotionDef> GXGearMotionTable;
+static bool GXGearMotionTableLoaded = false;
+
+static const TCHAR* WardenStateName(EWardenState S)
+{
+	switch (S)
+	{
+	case EWardenState::Patrol:  return TEXT("Patrol");
+	case EWardenState::Detect:  return TEXT("Detect");
+	case EWardenState::Chase:   return TEXT("Chase");
+	case EWardenState::Attack:  return TEXT("Attack");
+	case EWardenState::Recover: return TEXT("Recover");
+	case EWardenState::Gaze:    return TEXT("Gaze");
+	case EWardenState::Leap:    return TEXT("Leap");
+	case EWardenState::Charge:  return TEXT("Charge");
+	case EWardenState::Sweep:   return TEXT("Sweep");
+	}
+	return TEXT("?");
+}
+
+void AXGearWarden::LoadMotionTable()
+{
+	if (GXGearMotionTableLoaded)
+	{
+		return;
+	}
+	GXGearMotionTableLoaded = true;
+	const FString Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/guardian_motions.txt");
+	TArray<FString> Lines;
+	if (!FFileHelper::LoadFileToStringArray(Lines, *Path))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[ANIM] 定義表なし（%s）→ モーション無効・プロシージャル継続"), *Path);
+		return;
+	}
+	for (const FString& Raw : Lines)
+	{
+		FString L = Raw.TrimStartAndEnd();
+		if (L.IsEmpty() || L.StartsWith(TEXT("#")))
+		{
+			continue;
+		}
+		TArray<FString> C;
+		L.ParseIntoArray(C, TEXT("|"), false);
+		if (C.Num() < 8)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[ANIM] 🔴 定義行の列不足（8 列必要）: %s"), *L);
+			continue;
+		}
+		FXGearMotionDef D;
+		D.MotionId = C[0].TrimStartAndEnd();
+		C[1].TrimStartAndEnd().ParseIntoArray(D.States, TEXT(","), true);
+		for (FString& S : D.States)
+		{
+			S = S.TrimStartAndEnd();
+		}
+		D.bLoop = FCString::Atoi(*C[2].TrimStartAndEnd()) != 0;
+		D.Rate = FCString::Atof(*C[3].TrimStartAndEnd());
+		D.Blend = FCString::Atof(*C[4].TrimStartAndEnd());
+		D.Priority = FCString::Atoi(*C[5].TrimStartAndEnd());
+		D.bSuppressProcedural = FCString::Atoi(*C[6].TrimStartAndEnd()) != 0;
+		D.bFitStateSec = FCString::Atoi(*C[7].TrimStartAndEnd()) != 0;
+		GXGearMotionTable.Add(D);
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[ANIM] 定義表 %d 行を読み込み（%s）"),
+	       GXGearMotionTable.Num(), *Path);
+}
+
+void AXGearWarden::SetupSkeletal()
+{
+	LoadMotionTable();
+	if (ModelKey.IsEmpty())
+	{
+		return;   // 個体キー未設定 = 旧経路（静的メッシュ）のまま
+	}
+	// 命名規約（docs/24 §7）: /Game/XGear/AI/<KEY>/skel/SK_<KEY>
+	const FString SkelPath = FString(SkelAssetDir) + ModelKey + TEXT("/skel/SK_") + ModelKey
+		+ TEXT(".SK_") + ModelKey;
+	USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, *SkelPath);
+	if (!SK)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[ANIM] %s: スケルタル資産なし → 静的メッシュ + プロシージャル継続"),
+		       *ModelKey);
+		return;
+	}
+	SkelMesh = NewObject<USkeletalMeshComponent>(this, TEXT("SkelMesh"));
+	SkelMesh->SetupAttachment(Capsule);
+	SkelMesh->RegisterComponent();
+	SkelMesh->SetSkeletalMesh(SK);
+	SkelMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// conform: raw 全高 ≈1.0 → 12.0m 帯（docs/00 §5g.2）。原点は足元基準なのでカプセル底へ
+	const FVector Ext = SK->GetBounds().BoxExtent;
+	const float RawH = FMath::Max(Ext.Z * 2.f, 1.f);
+	const float S = (GuardHeightM * M2CM) / RawH;
+	SkelMesh->SetWorldScale3D(FVector(S));
+	SkelMesh->SetRelativeLocation(FVector(0.f, 0.f, -Capsule->GetScaledCapsuleHalfHeight()));
+	Mesh->SetHiddenInGame(true);
+	Mesh->SetVisibility(false);
+	bSkeletal = true;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[ANIM] %s スケルタル化 OK（SK=%s / raw高 %.2fm → ×%.2f = %.1fm / 静的メッシュは非表示）"),
+	       *ModelKey, *SK->GetName(), RawH / M2CM, S, GuardHeightM);
+	PlayMotionForState(State);
+}
+
+float AXGearWarden::FrozenSecFor(EWardenState S) const
+{
+	// 🔴 凍結値にモーションの尺を合わせる（逆はしない / docs/24 §6）
+	switch (S)
+	{
+	case EWardenState::Detect:  return WardenDetectSec;
+	case EWardenState::Attack:  return WardenWindupSec;
+	case EWardenState::Recover: return bTerritorial ? FMath::Max(WardenRecoverSec, F1GuardHeavyCdSec)
+	                                                : WardenRecoverSec;
+	case EWardenState::Gaze:    return GRD_GazeSec;
+	case EWardenState::Leap:    return GRD_LeapCrouchSec + GRD_LeapAirSec;
+	case EWardenState::Charge:  return GRD_ChargeBraceSec;
+	case EWardenState::Sweep:   return GRD_SweepTurnSec;
+	default:                    return 0.f;
+	}
+}
+
+void AXGearWarden::PlayMotionForState(EWardenState S)
+{
+	if (!bSkeletal || !SkelMesh)
+	{
+		return;
+	}
+	const FString StateName = WardenStateName(S);
+	const FXGearMotionDef* Best = nullptr;
+	for (const FXGearMotionDef& D : GXGearMotionTable)
+	{
+		const bool bExact = D.States.ContainsByPredicate(
+			[&StateName](const FString& X) { return X.Equals(StateName, ESearchCase::IgnoreCase); });
+		const bool bWild = D.States.Contains(TEXT("*"));
+		if (!bExact && !bWild)
+		{
+			continue;
+		}
+		// 完全一致は既定（*）より常に優先。同種なら priority が大きい方
+		const int32 Score = (bExact ? 10000 : 0) + D.Priority;
+		const int32 BestScore = Best ? ((Best->States.ContainsByPredicate(
+			[&StateName](const FString& X) { return X.Equals(StateName, ESearchCase::IgnoreCase); })
+			? 10000 : 0) + Best->Priority) : -1;
+		if (Score > BestScore)
+		{
+			Best = &D;
+		}
+	}
+	if (!Best)
+	{
+		return;   // 定義が無いステート = プロシージャルのまま（フォールバック）
+	}
+	const FString AnimPath = FString(SkelAssetDir) + ModelKey + TEXT("/skel/A_") + ModelKey
+		+ TEXT("_") + Best->MotionId + TEXT(".A_") + ModelKey + TEXT("_") + Best->MotionId;
+	UAnimSequence* Anim = LoadObject<UAnimSequence>(nullptr, *AnimPath);
+	if (!Anim)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[ANIM] 🔴 %s: クリップが無い（%s）→ この状態はプロシージャル"),
+		       *StateName, *AnimPath);
+		return;
+	}
+	float Rate = Best->Rate;
+	const float Dur = Anim->GetPlayLength();
+	if (Best->bFitStateSec)
+	{
+		const float TargetSec = FrozenSecFor(S);
+		Rate = (TargetSec > 0.01f && Dur > 0.01f) ? (Dur / TargetSec) : Best->Rate;   // 凍結値へフィット
+	}
+	SkelMesh->PlayAnimation(Anim, Best->bLoop);
+	SkelMesh->SetPlayRate(Rate);
+	bMotionSuppress = Best->bSuppressProcedural;
+	CurMotionId = Best->MotionId;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[ANIM] %s state=%s motion=%s 尺%.2fs rate=%.2f loop=%d fit=%d 抑制=%d"),
+	       *ModelKey, *StateName, *Best->MotionId, Dur, Rate, Best->bLoop ? 1 : 0,
+	       Best->bFitStateSec ? 1 : 0, bMotionSuppress ? 1 : 0);
 }
 
 AXGearPawn* AXGearWarden::FindTarget() const
@@ -203,6 +391,7 @@ void AXGearWarden::SetState(EWardenState NewState)
 	}
 	State = NewState;
 	StateTimer = 0.f;
+	PlayMotionForState(NewState);   // v11: ステート遷移でモーションを切り替え（定義が無ければ無変化）
 	static const TCHAR* Names[] = {TEXT("PATROL"), TEXT("DETECT"), TEXT("CHASE"), TEXT("ATTACK"),
 	                               TEXT("RECOVER"), TEXT("GAZE"), TEXT("LEAP"), TEXT("CHARGE"), TEXT("SWEEP")};
 	UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s state=%s"), *GetName(), Names[static_cast<int32>(NewState)]);
@@ -226,6 +415,8 @@ void AXGearWarden::MoveTowards(const FVector& TargetLoc, float SpeedMps, float D
 	// v10.1: 硬直ホバーの卒業（参照 = target_play 6〜15s の歩容）。
 	// ①旋回はレート制限 + 方向差が大きい間は「体を回してから進む」 ②加減速カーブ（スナップ禁止）
 	// ③bob + ロール + 重心の左右移動 ④footfall = 砂塵 VFX + 近距離の微カメラ振動（製品表現）
+	// v11: モーション再生中は二重演出を避ける（bob/ロール/重心移動を抑制。足音 VFX は維持）
+	const float ProcK = bMotionSuppress ? 0.f : 1.f;
 	FVector Dir = TargetLoc - GetActorLocation();
 	Dir.Z = 0.f;
 	float WantSpeed = SpeedMps;
@@ -239,7 +430,7 @@ void AXGearWarden::MoveTowards(const FVector& TargetLoc, float SpeedMps, float D
 			WantSpeed = SpeedMps * 0.15f;   // 体を回してから進む
 		}
 		const float NewYaw = FMath::FixedTurn(CurYaw, WantYaw, GND_GuardTurnDeg * Dt);
-		SetActorRotation(FRotator(0.f, NewYaw, GND_GuardSwayDeg * FMath::Sin(WalkPhase)));
+		SetActorRotation(FRotator(0.f, NewYaw, GND_GuardSwayDeg * FMath::Sin(WalkPhase) * ProcK));
 	}
 	CurSpeedMps = FMath::FInterpConstantTo(CurSpeedMps, WantSpeed, Dt, GND_GuardAccel);
 	// 進行は「体の向き」へ（Dir 直進ではない = 旋回遅延が画になる）
@@ -247,10 +438,11 @@ void AXGearWarden::MoveTowards(const FVector& TargetLoc, float SpeedMps, float D
 	const FVector Step = Fwd * CurSpeedMps * M2CM * Dt;
 	FVector NewLoc = GetActorLocation() + Step;
 	WalkPhase += (Step.Size2D() / M2CM) / GND_GuardStrideM * PI;
-	const float Bob = GND_GuardBobM * M2CM * FMath::Abs(FMath::Sin(WalkPhase));
+	const float Bob = GND_GuardBobM * M2CM * FMath::Abs(FMath::Sin(WalkPhase)) * ProcK;
 	// 重心の左右移動（footfall のリズム = 歩行の説得力）
 	const FVector Side = FRotator(0.f, GetActorRotation().Yaw + 90.f, 0.f).Vector();
-	NewLoc += Side * GND_GuardShiftM * M2CM * FMath::Sin(WalkPhase) * FMath::Min(CurSpeedMps / 3.f, 1.f);
+	NewLoc += Side * GND_GuardShiftM * M2CM * FMath::Sin(WalkPhase)
+		* FMath::Min(CurSpeedMps / 3.f, 1.f) * ProcK;
 	NewLoc.Z = GroundZCm(NewLoc.X, NewLoc.Y) + 600.f + Bob;   // カプセル半高 600
 	SetActorLocation(NewLoc);
 	const int32 StepCount = int32(WalkPhase / PI);

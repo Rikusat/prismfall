@@ -15,3 +15,8 @@ concept/modelsheet/model_video/*
 
 # プレビュー用一時シーン（数百MB・出荷物ではない / docs/13）
 assets/preview/*.blend
+
+# v11: Guardian モーションの生 DL 置き場。正規名コピー
+# assets/ai_processed/guardian_motions/ と **バイト一致**（sha256 照合済み 2026-08-17）
+# なので二重にコミットしない。パイプラインが読むのは ai_processed 側（docs/24 §7.2）。
+assets/ai_models/guardian_motion/

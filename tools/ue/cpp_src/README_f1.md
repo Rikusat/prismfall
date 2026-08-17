@@ -1,4 +1,35 @@
-# F-1 ソロフィールド — Ric 実機確認手順（docs/16 / build tag **v10.3**）
+# F-1 ソロフィールド — Ric 実機確認手順（docs/16 / build tag **v11**）
+
+## 🔴 v11（Guardian スケルタル化 第1弾 = 索敵モーション 2026-08-17）— 最新
+
+**`py -3 tools/xgear_ready.py --field f2` だけ**（モーションの取り込みも中で走ります）。
+
+**まずログを 1 行**:
+```
+[ANIM] SEN_CRUSHER_WARDEN スケルタル化 OK（SK=SK_SEN_CRUSHER_WARDEN / raw高 0.99m → ×12.11 = 12.0m / 静的メッシュは非表示）
+[ANIM] SEN_CRUSHER_WARDEN state=Detect motion=look_around 尺12.50s rate=2.50 loop=1 fit=0 抑制=1
+```
+`スケルタル化 OK` が出ていれば**リグ付きモデルが実機で動いています**。
+資産が無い個体（CORE_KEEPER / VOID_LANCER）は `スケルタル資産なし → 静的メッシュ + プロシージャル継続`
+と出るのが**正常**（段階移行）。
+
+| 見るべき点 | **答えてほしいこと** |
+|-----------|-----------|
+| **CRUSHER_WARDEN の動き** | 索敵中（DETECT）に**首と上体で見渡す**か。硬直ホバーから脱したか |
+| **待機の見え方** | 他ステートでは同じ見渡しを**低速 0.5 倍**で流しています（棒立ち回避の暫定 = 【暫定裁定 V11-2】）。**不自然なら「歩行モーションを先に発注」と言ってください** |
+| **大きさ・接地** | 12.0m 換算で足元が地面に付いているか（raw 0.99m を ×12.11 して合わせています） |
+| **捕食機動** | 最遅の相手を狙う / 凝視 1.5s / 跳躍 — v10 と同じに見えるか（CC 側は 8/8 で再実証済み） |
+
+**モーションを増やす手順**（Ric 作業 = 発注のみ / docs/17 §4 に優先順とコピペ文）:
+1. 受領 glb を `assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_<motion_id>.glb` へ置く
+2. `data/guardian_motions.txt` の該当行の `#` を外す（walk / attack / run / leap / sweep / recover は**行を用意済み**）
+3. `py -3 tools/xgear_ready.py --field f2`
+→ **C++ の変更もビルドも不要**（モーション名はコードに一切書かれていません）。
+
+CC 側の検証: `[ANIM]` 全ステートで切替確認 / 最遅優先 **8/8** / 乱数変針ラップ 2 周完走・スタック 0 /
+NaN 0 / ベンチ 8/8。証跡 = `assets/preview/F1/v11_guardian/`。⚠ 53fps（60fps は継続課題）。
+
+---
 
 ## 🔴 v10.3（発光が実機に届かなかった件の解消 2026-08-17）— 最新
 

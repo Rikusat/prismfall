@@ -16,7 +16,22 @@
 
 class UCapsuleComponent;
 class UStaticMeshComponent;
+class USkeletalMeshComponent;
+class UAnimSequence;
 class AXGearPawn;
+
+// v11: モーション定義（data/guardian_motions.txt の 1 行 = 1 定義。C++ には名前を持たない）
+struct FXGearMotionDef
+{
+	FString MotionId;
+	TArray<FString> States;   // "*" = 既定
+	bool bLoop = true;
+	float Rate = 1.f;
+	float Blend = 0.2f;
+	int32 Priority = 0;
+	bool bSuppressProcedural = true;
+	bool bFitStateSec = false;
+};
 
 UENUM()
 enum class EWardenState : uint8
@@ -65,6 +80,12 @@ public:
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCapsuleComponent> Capsule;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;
+	// v11: スケルタル化（存在すればこちらを使い、無ければ静的メッシュ + プロシージャルのまま）
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USkeletalMeshComponent> SkelMesh;
+
+	// 10_build_f2.py が設定する個体キー（例 SEN_CRUSHER_WARDEN）。スケルタル資産の在処に使う
+	UPROPERTY(EditAnywhere, Category = "XGear|F1")
+	FString ModelKey;
 
 	// 不具合14 の検証治具（xgear.ForceAttackSec / F1GameMode から）: 対象を掴んで即 ATTACK に入る。
 	// windup→叩きつけ→執行の一連を決定論的に発火させ、スクリーンショットで演出の視認性を確かめる。
@@ -104,4 +125,12 @@ private:
 	float ChargeDistM = 0.f;
 	float RecoverOverrideSec = 0.f;  // 0 = 既定（薙ぎは 2.0 等の技別の隙）
 	float CurSpeedMps = 0.f;         // v10.1 歩行: 加減速カーブの現在速度
+	// ---- v11 モーション再生（データ駆動 / docs/24 §7） ----
+	void SetupSkeletal();                        // 資産があればスケルタルへ差し替え
+	void LoadMotionTable();                      // data/guardian_motions.txt を読む（静的キャッシュ）
+	void PlayMotionForState(EWardenState S);     // ステート遷移時に呼ぶ
+	float FrozenSecFor(EWardenState S) const;    // 凍結値（fit_state=1 のときの目標尺）
+	bool bSkeletal = false;
+	bool bMotionSuppress = false;                // 再生中モーションがプロシージャル演出を抑制するか
+	FString CurMotionId;
 };

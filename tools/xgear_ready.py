@@ -42,7 +42,8 @@ ED = os.path.join(ENGINE, "Binaries", "Win64", "UnrealEditor.exe")
 DEFAULT_MAP = "/Game/XGear/Maps/XGear_F1"
 CONTENT_SCRIPTS = ["02_import_ai_assets.py", "07_build_field.py", "09_build_handling.py"]   # 冪等
 F2_MAP = "/Game/XGear/Maps/XGear_F2"
-F2_CONTENT = ["10_build_f2.py", "11_reimport_gears.py"]   # F-2（docs/25）+ v10.2 機体再取込
+F2_CONTENT = ["10_build_f2.py", "11_reimport_gears.py", "12_import_guardian_motions.py"]
+#            F-2（docs/25）+ v10.2 機体再取込 + v11 Guardian モーション
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 SHOT_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
 STAGE_DIR = r"C:\UE\XGear5\Saved\cc_content"

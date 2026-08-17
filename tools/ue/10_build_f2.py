@@ -949,6 +949,7 @@ try:
             unreal.Rotator(0, 0, 0))
         w.set_actor_label(f"F2_GUARDIAN_{z}_{key}")
         w.get_editor_property("mesh").set_static_mesh(mesh)
+        set_prop(w, ["model_key"], key, key)   # v11: スケルタル資産の在処（/Game/XGear/AI/<KEY>/skel）
         set_prop(w, ["patrol_center"], unreal.Vector(nx * M2CM, ny * M2CM, 0), key)
         set_prop(w, ["territorial", "b_territorial"], True, key)
         set_prop(w, ["jurisdiction_radius_m"], JR_RADIUS, key)

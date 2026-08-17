@@ -145,3 +145,28 @@ Keep the bind pose Y-up, facing +X. Keep the original silhouette and materials.
 - **寸法**: 全高 12.0m 相当（正規化出力なら conform でスケールを合わせる）。
 - **検品**: `py -3 tools/check_skeletal_glb.py <glb>`（docs/13 §10 の 7 項目）。
 - **最初の 1 体 = SEN_CRUSHER_WARDEN**（理由 = docs/24 §6.1）。
+
+## §4 Guardian モーションの発注順（v11 / 2026-08-17）
+
+受領済み = **look_around（索敵・12.5s・ループ可）**。以後は下の優先順で 1 本ずつ発注する。
+共通指定: **同じリグ（3D AI Studio オートリグ v1.0・二足歩行）で出力** / GLB /
+**バインドポーズは y-up・前方 +X・原点は足元** / スキン影響 ≤4。
+
+| 優先 | motion_id | 内容 | 尺の目安 | ループ | ルートモーション | 用途（FSM） |
+|------|-----------|------|---------|--------|----------------|-------------|
+| 1 | `walk` | 重量級の二足歩行。1 歩ずつ踏みしめる | **1.0〜1.5s / 1 周期** | **要ループ**（周期が繋がること） | **不要**（移動は C++ が担当。その場歩行で出力） | Patrol / Chase |
+| 2 | `attack` | 大ハンマーの**振りかぶり → 叩きつけ**。振りかぶりで一度止まる | 1.5〜2.5s（振りかぶり 1.2s 相当を含む） | 不要 | 不要 | Attack（**windup 1.2s へ自動フィット**） |
+| 3 | `run` | 突進用の走り。前傾・大股 | 0.6〜0.9s / 1 周期 | **要ループ** | 不要 | Charge |
+| 4 | `leap` | 踏み切り → 空中 → 着地の 3 相（1 本でも可） | 2.0〜2.5s | 不要 | 不要（放物線は C++） | Leap |
+| 5 | `sweep` | 背後への **180° 振り向き + 薙ぎ払い** | 1.0〜1.5s | 不要 | 不要 | Sweep |
+| 6 | `idle` | 待機。呼吸・重心の揺れ（現在は look_around を低速代用中） | 2〜3s | **要ループ** | 不要 | `*`（既定） |
+| 7 | `hit` | 被弾のけぞり | 0.4〜0.8s | 不要 | 不要 | （将来） |
+
+**3D AI Studio への指定文（コピペ用）**:
+```
+Same rig as the previous export (biped v1.0). Output GLB with the animation only-style clip:
+  <motion name/description>. Duration <x> s. <Loopable: yes/no — make the last pose match the first>.
+  IN-PLACE animation (no root translation). Keep bind pose Y-up, facing +X, origin at the feet.
+```
+- 受領後: `assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_<motion_id>.glb` に置き、
+  `data/guardian_motions.txt` の該当コメント行を有効化して `ready --field f2`（docs/24 §7.3）。
