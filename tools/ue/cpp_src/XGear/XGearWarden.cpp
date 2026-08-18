@@ -920,6 +920,9 @@ void AXGearWarden::Tick(float DeltaSeconds)
 					       TEXT("[GRD] %s 選定 %s v=%.1fm/s（旧 %s v=%.1f）→ 凝視 %.1fs"),
 					       *GetName(), *Slow->GetName(), Vs,
 					       Cur ? *Cur->GetName() : TEXT("なし"), Cur ? Vc : 0.f, GRD_GazeSec);
+					// v14 A-1: 捕食（管轄内の最遅を選ぶ = 土地の圧）は**消灯でも一切逃れられない**。
+					//   消灯は他者の目からは隠れるが、管轄の主の目からは隠れない。
+					Slow->NoteSpotted(TEXT("Guardian の捕食選定"));
 					SetState(EWardenState::Gaze);
 				}
 			}
@@ -976,14 +979,23 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			// 背後かつ RearSenseM より遠ければ**死角 = 気づかない**（背面を取る戦術層が生まれる）。
 			// bTerritorial 限定 = VSlice / V-0 の挙動は不変
 			const float CandM = FVector::Dist2D(Candidate->GetActorLocation(), GetActorLocation()) / M2CM;
+			// 【提案 V14-1】v14 A-1: **消灯中は背後知覚が縮む**（18m → 9.9m）。
+			//   管轄 aggro（土地の圧）は消灯でも一切変わらない = Ric 指示どおり不変。
+			//   縮むのは「背後で気づかれる距離」だけ = **忍び寄れる**（蟲毒 原則1 = 狡猾さへの報酬）。
+			const float RearSenseM = (Candidate->IsStealth())
+				? GRD_RearSenseM * STL_RearSenseMul : GRD_RearSenseM;
 			if (bTerritorial && IsInRearSector(Candidate))
 			{
-				if (CandM <= GRD_RearSenseM)
+				if (CandM <= RearSenseM)
 				{
 					Target = Candidate;
 					UE_LOG(LogTemp, Warning,
-					       TEXT("[GRD] %s 背後感知 %s（%.0fm / 背後扇 %.0f° 超）→ 振り返り %.1fs（この間は未感知）"),
-					       *GetName(), *Candidate->GetName(), CandM, GRD_RearHalfDeg, GRD_TurnSec);
+					       TEXT("[GRD] %s 背後感知 %s（%.0fm / 知覚 %.1fm%s / 背後扇 %.0f° 超）"
+					            TEXT("→ 振り返り %.1fs（この間は未感知）")),
+					       *GetName(), *Candidate->GetName(), CandM, RearSenseM,
+					       Candidate->IsStealth() ? TEXT(" ← 消灯で縮小") : TEXT(""),
+					       GRD_RearHalfDeg, GRD_TurnSec);
+					Candidate->NoteSpotted(TEXT("Guardian の背後知覚"));
 					SetState(EWardenState::Turn);
 				}
 				// 遠い背後は死角 = 何もしない（巡回を続ける）

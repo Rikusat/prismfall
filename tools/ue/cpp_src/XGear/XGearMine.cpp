@@ -63,6 +63,14 @@ void AXGearMine::SetMineActive(bool bActive)
 	Sphere->SetGenerateOverlapEvents(bActive);
 }
 
+void AXGearMine::SetEnvLightDim(float K)
+{
+	if (Glow)
+	{
+		Glow->SetVisibility(K > 0.02f);
+	}
+}
+
 void AXGearMine::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);

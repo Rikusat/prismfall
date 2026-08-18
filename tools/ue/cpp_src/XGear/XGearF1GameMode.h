@@ -94,6 +94,18 @@ private:
 	bool bCenterOrbSpawned = false;
 	TMap<TWeakObjectPtr<AXGearPawn>, float> LapAngle;   // ラップ検知（角度の累積）
 	void TickSessionV12(float Dt);
+	// ---- v14 C-1 停電（docs/27 §C-1 = 光の経済の純化）----
+	void TickBlackout(float Dt);
+	void ApplyBlackout(float K);     // K=0 消灯 / 1 通常（間の値は復帰の点滅）
+	int32 BlackoutIdx = 0;           // 次に発火する停電（0/1）
+	float BlackoutT = -1.f;          // 進行中の残り秒（<0 = 非発生）
+	float BlackoutRecT = 0.f;        // 復帰の点滅の残り
+	float AppliedBlkK = 1.f;         // 直近に適用した減光係数
+	int32 BlackoutCount = 0;         // 実施回数（検証用）
+	TMap<TObjectPtr<AActor>, float> BlkBaseLux;   // 停電前の素の強度（戻す時の真値）
+	float BlkSunLux = -1.f;
+	float BlkSkyLux = -1.f;
+	bool bUpsetTestDone = false;
 	void SpawnChordWalls(int32 Idx, bool bBlocking);
 	void CloseChord(int32 Idx);
 	void SpawnEconomy();            // オーブ / 機雷の初期配置

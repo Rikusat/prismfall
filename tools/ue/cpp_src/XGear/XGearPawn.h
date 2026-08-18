@@ -131,6 +131,31 @@ public:
 	bool TryTransferParasite(AXGearPawn* To);    // Clash 接触で相手へ移す（**接触即移転**）
 	float ParasiteSpeedMul() const;   // 寄生中 = PARA_SpeedMul（cpp 実装 = ヘッダは Tuning 非依存）
 	float ParasiteHateMul() const;
+	// ===== v14 A-1 消灯走行（docs/27 §A-1）=====
+	bool IsStealth() const { return StealthT > 0.f; }
+	bool TryStealth(const TCHAR* Why);   // 発動（CD・RPMn の条件を満たすときのみ）
+	void TickStealth(float Dt);          // 時限・発光の停止と復帰・解除フレア
+	float StealthSpeedMul() const;       // 消灯中 = STL_SpeedMul
+	void NoteSpotted(const TCHAR* By);   // 消灯中に見つかった（徘徊機体 HUNT / Guardian 凝視）
+	float StealthT = 0.f;        // 残り消灯時間
+	float StealthCd = 0.f;       // 再使用まで
+	float StealthFlareT = 0.f;   // 解除フレアの残り
+	int32 StealthUses = 0;       // 通算使用回数（リザルト/計測）
+	bool bStealthSpotted = false;   // この消灯中に見つかったか（[STEALTH] の被発見有無）
+	bool bStealthKeyPrev = false;   // 押下エッジ検出（押しっぱなしで再発動しない）
+	bool bStealthTestDone = false;  // 無人検証リグの一度きり発火
+	// v14: 機体エミッシブの MID。消灯で 0 に落とすため **メンバで保持**する
+	//   （従来は SetGearModel 内のローカルで、外から触れなかった）
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> GearMid = nullptr;
+	// ===== v14 D-2 下剋上（docs/27 §D-2）=====
+	//   Clash で相手を失速させた「帰属」を持つ。VULNERABLE への遷移は Clash から数秒遅れるため、
+	//   遷移した瞬間に窓内の加害者へ遡って加点する（= 執行アシストと同じ帰属の考え方）。
+	UPROPERTY() TObjectPtr<AXGearPawn> LastClashBy = nullptr;
+	float LastClashAt = -1e9f;   // その Clash の時刻（World 秒）
+	float LastClashRivalScore = 0.f;   // その時点の「相手（＝加害者）」のスコア
+	int32 UpsetCount = 0;        // 下剋上の成立回数（リザルト内訳）
+	float ScoreFromStall = 0.f, ScoreFromUpset = 0.f;
+	void AwardStallCredit();     // VULNERABLE 遷移時に、窓内の Clash 加害者へ帰属加点
 	int32 LapsDone() const;
 	void GrantOrb();             // オーブ取得 → 進化判定
 	void ResetEvolution();       // 執行時: evo 1 + オーブ進行度リセット（既存の evo リセットを包含）

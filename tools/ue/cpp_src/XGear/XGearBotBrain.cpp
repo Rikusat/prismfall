@@ -5,6 +5,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "XGearPawn.h"
+#include "XGearOrb.h"
 #include "XGearPickup.h"
 #include "XGearTuning.h"
 
@@ -52,11 +53,55 @@ void UXGearBotBrain::PickNextAction(bool bWorstCase)
 	ActionTimer = Rand.FRandRange(1.0f, 3.0f);
 }
 
+const TCHAR* UXGearBotBrain::ArchetypeName() const
+{
+	// v14: 性格を **archetype に畳んで固定**する。毎秒抽選では「同じ個体が毎秒別人」になり、
+	//      プレイヤーが相手を読めない = 狡猾さ（蟲毒 原則1）が機能しない。
+	if (Aggression >= AGENT_ArchAggro) { return TEXT("EXECUTOR"); }   // 条件が揃えば必ず襲う
+	if (Aggression <= AGENT_ArchTimid) { return TEXT("COLLECTOR"); }  // 襲わない・早く逃げる
+	return TEXT("STALKER");                                           // 失速者・格上のみ狙う
+}
+
+// v14 好敵手化: 「相手」はプレイヤーだけではない。徘徊機体どうしも獲物であり競争相手である。
+AXGearPawn* UXGearBotBrain::PickRival(AXGearPawn* Me, float& OutDistM) const
+{
+	AXGearPawn* Best = nullptr;
+	float BestW = 1e18f;
+	OutDistM = 1e9f;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearPawn* R = *It;
+		if (R == Me || R->IsDying() || R->IsImmune())
+		{
+			continue;
+		}
+		if (R->IsStealth())
+		{
+			continue;   // v14 A-1: **消灯中は見えない** → 狩りの候補から外れる
+		}
+		const float D = FVector::Dist2D(R->GetActorLocation(), Me->GetActorLocation()) / M2CM;
+		float W = D;
+		if (R->Score > Me->Score)
+		{
+			W *= AGENT_UpsetSeekMul;   // D-2 の対称: 徘徊機体も**格上を優先して狙う**
+		}
+		if (R->IsVulnerable())
+		{
+			W *= 0.5f;                 // 失速者には群がる（蟲毒）
+		}
+		if (W < BestW)
+		{
+			BestW = W;
+			Best = R;
+			OutDistM = D;
+		}
+	}
+	return Best;
+}
+
 void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 {
-	// docs/19 §7: COLLECT / HUNT / FLEE + 性格（aggression/greed/caution）
-	APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	AXGearPawn* Player = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	// docs/19 §7 + v14 好敵手化: COLLECT / HUNT / FLEE。性格は **archetype で決定論化**。
 	const FVector MyLoc = P->GetActorLocation();
 
 	// 管轄中心（F-1 幾何 = XGearTuning F1 節と同値）
@@ -75,28 +120,40 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		return false;
 	};
 
-	// 状態判定（1s ごと・性格反映）
+	if (!bArchLogged)
+	{
+		bArchLogged = true;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[MOB] agent %s = **%s**（aggression %.2f / greed %.2f / caution %.2f）"),
+		       *P->GetName(), ArchetypeName(), Aggression, Greed, Caution);
+	}
+
+	float RivalD = 1e9f;
+	AXGearPawn* Rival = PickRival(P, RivalD);
+
+	// 状態判定（1s ごと・**抽選をやめてしきい値で決める** = 外形から読める）
 	DecideT -= Dt;
 	if (DecideT <= 0.f)
 	{
 		DecideT = 1.f;
 		const int32 Prev = AgentState;
-		if (P->HPn() < FMath::Max(AGENT_FleeHpn, Caution * 0.5f) || P->IsVulnerable())
+		const FString Arch(ArchetypeName());
+		// 逃げ出す HP は caution が高いほど早い（臆病な個体は早く逃げる = 読める差）
+		const float FleeHpn = AGENT_FleeHpn + (Caution - 0.5f) * 0.20f;
+		if (P->HPn() < FleeHpn || P->IsVulnerable())
 		{
 			AgentState = 2;   // FLEE
 		}
-		else if (Player && !Player->IsDying() && !Player->IsImmune())
+		else if (Rival && RivalD < AGENT_HuntR && P->RPMn >= AGENT_HuntRpmMin
+		         && !InJurisdiction(Rival->GetActorLocation()))
 		{
-			const float DistM = FVector::Dist2D(Player->GetActorLocation(), MyLoc) / M2CM;
-			const bool bCanHunt = P->RPMn >= AGENT_HuntRpmMin && DistM < AGENT_HuntR
-				&& Player->HPn() < P->HPn() + AGENT_HuntHpMargin
-				&& !InJurisdiction(Player->GetActorLocation());   // 管轄内では追わない（自分が危ない）
-			float Prob = Aggression;
-			if (Player->IsVulnerable())
-			{
-				Prob = FMath::Min(1.f, Prob * AGENT_VulnHuntMul);   // 失速者に群がる（蟲毒）
-			}
-			AgentState = (bCanHunt && Rand.FRand() < Prob) ? 1 : 0;
+			const bool bWeaker = Rival->HPn() < P->HPn() + AGENT_HuntHpMargin;
+			const bool bJuicy = Rival->IsVulnerable() || Rival->Score > P->Score;
+			// EXECUTOR: 条件が揃えば**必ず**襲う / STALKER: 旨みがある時だけ / COLLECTOR: 襲わない
+			const bool bHunt = (Arch == TEXT("EXECUTOR")) ? bWeaker
+			                 : (Arch == TEXT("STALKER")) ? (bWeaker && bJuicy)
+			                 : false;
+			AgentState = bHunt ? 1 : 0;
 		}
 		else
 		{
@@ -105,32 +162,51 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		if (AgentState != Prev)
 		{
 			static const TCHAR* N[] = {TEXT("COLLECT"), TEXT("HUNT"), TEXT("FLEE")};
-			UE_LOG(LogTemp, Log, TEXT("[MOB] agent %s %s→%s"), *P->GetName(), N[Prev], N[AgentState]);
+			UE_LOG(LogTemp, Log, TEXT("[MOB] agent %s(%s) %s→%s"),
+			       *P->GetName(), ArchetypeName(), N[Prev], N[AgentState]);
 		}
 	}
 
 	// 目標決定
 	FVector Goal = MyLoc + P->GetActorForwardVector() * 500.f;
 	bool bCharge = false;
-	if (AgentState == 1 && Player)
+	// v14 E-1 参加: **寄生を担いだら押し付けに行く**（横インタラクションに AI が入る）
+	if (P->HasParasite() && Rival && RivalD < AGENT_ParaPushR && AgentState != 2)
 	{
+		Goal = Rival->GetActorLocation();
+		bCharge = P->RPMn < 0.9f;
+		if (!bParaPushLogged)
+		{
+			bParaPushLogged = true;
+			UE_LOG(LogTemp, Warning, TEXT("[PARA] agent %s(%s) が %s へ寄生を押し付けに向かう（%.0fm）"),
+			       *P->GetName(), ArchetypeName(), *Rival->GetName(), RivalD);
+		}
+	}
+	else if (AgentState == 1 && Rival)
+	{
+		bParaPushLogged = false;
 		// HUNT: 側面 ±60° から接近。射程 3m で Spin Burst
-		const FVector Away = (MyLoc - Player->GetActorLocation()).GetSafeNormal2D();
-		Goal = Player->GetActorLocation()
+		const FVector Away = (MyLoc - Rival->GetActorLocation()).GetSafeNormal2D();
+		Goal = Rival->GetActorLocation()
 			+ Away.RotateAngleAxis(AGENT_ApproachAngle, FVector::UpVector) * 150.f;
 		bCharge = P->RPMn < 0.9f;
-		if (FVector::Dist2D(Player->GetActorLocation(), MyLoc) / M2CM < AGENT_BurstRange)
+		if (RivalD < AGENT_BurstRange)
 		{
 			if (P->TryBurst())
 			{
-				UE_LOG(LogTemp, Log, TEXT("[MOB] agent %s HUNT Burst!"), *P->GetName());
+				UE_LOG(LogTemp, Log, TEXT("[MOB] agent %s(%s) HUNT Burst! → %s"),
+				       *P->GetName(), ArchetypeName(), *Rival->GetName());
 			}
 		}
 	}
 	else
 	{
-		// COLLECT / FLEE: 最寄りクリスタルへ（FLEE は管轄外優先）
+		bParaPushLogged = false;
+		// COLLECT / FLEE: 最寄りの獲物へ。
+		//  ・**オーブも獲物に含める**（v14: これまでプレイヤーの独占だった = 悔しさが生まれない）
+		//  ・FLEE は **管轄を逃げ込み先として選ぶ**（自分も危険だが、追手も入って来られない）
 		float Best = 1e18f;
+		bool bBestIsOrb = false;
 		for (TActorIterator<AXGearPickup> It(GetWorld()); It; ++It)
 		{
 			if (It->IsHidden())
@@ -138,15 +214,50 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 				continue;
 			}
 			float D = FVector::Dist2D(It->GetActorLocation(), MyLoc);
-			if (AgentState == 2 && InJurisdiction(It->GetActorLocation()))
+			const bool bJr = InJurisdiction(It->GetActorLocation());
+			if (AgentState == 2)
 			{
-				D *= 4.f;   // FLEE: 管轄内の獲物は避ける
+				D *= bJr ? AGENT_JrFleeBonus : 1.f;   // 逃走中は管轄を**選ぶ**（v14 で反転）
+			}
+			else if (bJr)
+			{
+				D *= (2.0f - Greed);   // 貪欲な個体ほど管轄の危険を軽く見る（読める差）
 			}
 			if (D < Best)
 			{
 				Best = D;
 				Goal = It->GetActorLocation();
+				bBestIsOrb = false;
 			}
+		}
+		for (TActorIterator<AXGearOrb> It(GetWorld()); It; ++It)
+		{
+			if (It->IsHidden() || !It->IsOrbActive())
+			{
+				continue;
+			}
+			const float DM = FVector::Dist2D(It->GetActorLocation(), MyLoc) / M2CM;
+			if (DM > AGENT_OrbSeekR)
+			{
+				continue;
+			}
+			float D = DM * M2CM / AGENT_GreedOrbMul;   // オーブは進化 = 割り引いて優先
+			if (AgentState == 2 && !InJurisdiction(It->GetActorLocation()))
+			{
+				D *= 1.6f;   // 逃走中はオーブより逃げ場を優先
+			}
+			if (D < Best)
+			{
+				Best = D;
+				Goal = It->GetActorLocation();
+				bBestIsOrb = true;
+			}
+		}
+		if (bBestIsOrb && !bOrbSeekLogged)
+		{
+			bOrbSeekLogged = true;
+			UE_LOG(LogTemp, Warning, TEXT("[ORB] agent %s(%s) がオーブを狙う（%.0fm / greed %.2f）"),
+			       *P->GetName(), ArchetypeName(), Best / M2CM * AGENT_GreedOrbMul, Greed);
 		}
 		bCharge = (AgentState == 2 && P->RPMn < 0.6f);   // FLEE 中は失速圏から抜ける
 	}

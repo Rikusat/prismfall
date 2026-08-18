@@ -80,6 +80,21 @@ void AXGearOrb::Announce()
 	       GetActorLocation().Z / M2CM, ORB_PillarSec);
 }
 
+// v14 C-1 停電: オーブの光柱と発光を落とす（K=0 で消灯 / 1 で通常）。
+//   オーブ自体は残る = 「取れる」ことは変わらない。**位置を教える光だけが消える**。
+void AXGearOrb::SetEnvLightDim(float K)
+{
+	EnvDimK = FMath::Clamp(K, 0.f, 1.f);
+	if (Pillar)
+	{
+		Pillar->SetHiddenInGame(EnvDimK <= 0.02f);
+	}
+	if (Glow)
+	{
+		Glow->SetVisibility(EnvDimK > 0.02f);
+	}
+}
+
 void AXGearOrb::SetOrbActive(bool bActive)
 {
 	Mesh->SetVisibility(bActive);

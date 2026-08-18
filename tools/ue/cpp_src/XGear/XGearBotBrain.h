@@ -52,8 +52,14 @@ public:
 
 private:
 	void TickAgent(class AXGearPawn* P, float Dt);
+	// v14 好敵手化: 性格を archetype に畳んで固定する（読める相手にするための決定論化）
+	const TCHAR* ArchetypeName() const;
+	class AXGearPawn* PickRival(class AXGearPawn* Me, float& OutDistM) const;
 	int32 AgentState = 0;        // 0=COLLECT 1=HUNT 2=FLEE
 	float DecideT = 0.f;
+	bool bArchLogged = false;
+	bool bParaPushLogged = false;
+	bool bOrbSeekLogged = false;
 
 public:
 

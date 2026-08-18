@@ -181,6 +181,18 @@ void UXGearTrailComponent::SetTrailColor(const FLinearColor& Color)
 	}
 }
 
+void UXGearTrailComponent::SetTrailHidden(bool bHidden)
+{
+	if (Ribbon && Ribbon->bHiddenInGame != bHidden)
+	{
+		Ribbon->SetHiddenInGame(bHidden);
+		if (bHidden)
+		{
+			ResetTrail();   // 復帰時に消灯前の軌跡が跨いで残らないようにする
+		}
+	}
+}
+
 void UXGearTrailComponent::ResetTrail()
 {
 	// v9.2: テレポート/リスポーン/降下開始時に呼ぶ — 既存セグメントを即時失効させ、基準点を現在地へ

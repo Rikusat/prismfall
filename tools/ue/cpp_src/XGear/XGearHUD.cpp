@@ -186,6 +186,12 @@ void AXGearHUD::DrawHUD()
 		{
 			continue;
 		}
+		if (A->IsStealth())
+		{
+			// v14 A-1: **消灯中はネームプレートも消える**。
+			//   光を切ったのに名札が浮いていたら消灯の意味が消える（= 情報が漏れる）
+			continue;
+		}
 		DrawPlate(A->GetActorLocation() + FVector(0, 0, 180.f), PlateName(A, TEXT("ENEMY X-GEAR")),
 		          FColor(255, 70, 60), A->HPn());            // 敵機 = 赤（動画準拠の表記）
 	}

@@ -16,6 +16,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
+#include "Components/LightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Materials/MaterialInterface.h"
@@ -65,6 +66,16 @@ static FAutoConsoleVariableRef CVarXGearVolFog(
 // v11.2: 走行モーション（run）の再生証明用。自機を Guardian の**正面 45m** に置いて固定する。
 // 前方は即 aggro なので Guardian が **10m/s で正面から走って寄ってくる = 画面内に居続ける**。
 // v13: 寄生の**移転**を決定論的に起こす治具（付着 → 接触 → 移転 の連鎖を無人で証明する）
+static float GXGearUpsetTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearUpsetTest(
+	TEXT("xgear.UpsetTest"), GXGearUpsetTest,
+	TEXT("v14 下剋上リグ: この秒数で最寄りの徘徊機体に大量スコアを与え、自機を隣接させて衝突させる"),
+	ECVF_Default);
+static float GXGearBlackoutTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearBlackoutTest(
+	TEXT("xgear.BlackoutTest"), GXGearBlackoutTest,
+	TEXT("v14 停電リグ: この秒数で停電を即時発火する（8 分待たずに検証するため / 0 = 無効）"),
+	ECVF_Default);
 static float GXGearParaTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearParaTest(
 	TEXT("xgear.ParaTest"), GXGearParaTest,
@@ -297,6 +308,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	}
 
 	TickSessionV12(DeltaSeconds);   // v12: フェーズ / 弦封鎖 / 管轄拡大 / ラップ
+	TickBlackout(DeltaSeconds);     // v14 C-1: 停電（フェーズ遷移の演出として統合）
 
 	// ---- v12 照明ノブ（太陽の向き・強度・露出。値が変わった時だけ流す） ------------------
 	if (GXGearSunPitch > -998.f && !FMath::IsNearlyEqual(GXGearSunPitch, AppliedSunPitch, 0.01f))
@@ -363,6 +375,52 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		       GXGearVolFog, NFog);
 	}
 
+	// ---- v14 下剋上リグ（格上を作って自機にぶつけさせる = D-2 の機械証明） -----------------
+	if (GXGearUpsetTest > 0.f && !bUpsetTestDone && SessionTime() >= GXGearUpsetTest)
+	{
+		bUpsetTestDone = true;
+		APlayerController* UPC = GetWorld()->GetFirstPlayerController();
+		AXGearPawn* UP = UPC ? Cast<AXGearPawn>(UPC->GetPawn()) : nullptr;
+		AXGearPawn* Rich = nullptr;
+		float BestD = 1e18f;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It && UP; ++It)
+		{
+			if (*It == UP || It->IsDying())
+			{
+				continue;
+			}
+			const float D = FVector::Dist2D(It->GetActorLocation(), UP->GetActorLocation());
+			if (D < BestD) { BestD = D; Rich = *It; }
+		}
+		if (UP && Rich)
+		{
+			// 「格上」を作る: 相手のスコアを自機より明確に高くする（下剋上の成立条件）
+			Rich->Score = UP->Score + 500.f;
+			// 相手の RPMn を削って、衝突後に失速（VULNERABLE）へ落ちやすくする
+			Rich->RPMn = FMath::Min(Rich->RPMn, 0.20f);
+			const FVector To = Rich->GetActorLocation()
+				+ (UP->GetActorLocation() - Rich->GetActorLocation()).GetSafeNormal2D() * 200.f;
+			UP->DebugHoldAt(FVector(To.X, To.Y, Rich->GetActorLocation().Z), 8.f);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SCORE] リグ: %s を格上に設定（スコア %.0f / 自機 %.0f）→ 2.0m 手前へ配置"),
+			       *Rich->GetName(), Rich->Score, UP->Score);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[SCORE] リグ: 対象なし（自機 %s / 相手 %s）"),
+			       UP ? TEXT("あり") : TEXT("なし"), Rich ? TEXT("あり") : TEXT("なし"));
+		}
+	}
+	// ---- v14 停電リグ（8 分待たずに [BLACKOUT] を発火させる） ------------------------------
+	if (GXGearBlackoutTest > 0.f && BlackoutT < 0.f && BlackoutRecT <= 0.f
+	    && BlackoutCount == 0 && SessionTime() >= GXGearBlackoutTest)
+	{
+		BlackoutT = BLK_DurSec;
+		++BlackoutCount;
+		UE_LOG(LogTemp, Warning, TEXT("[BLACKOUT] リグ発火 t=%.0fs（%.0fs 間）"),
+		       SessionTime(), BLK_DurSec);
+		ApplyBlackout(0.f);
+	}
 	// ---- v13 寄生移転リグ（自機に寄生 → 徘徊機体へ接触させる） --------------------------
 	if (GXGearParaTest > 0.f && !bParaTestDone && SessionTime() >= GXGearParaTest)
 	{
@@ -979,6 +1037,165 @@ void AXGearF1GameMode::TickLaps(float Dt)
 		{
 			P->LapAccum = 0.f;
 			P->AddLap();          // Pawn 側でカウント + ラップボーナス（[SCORE] ログ込み）
+		}
+	}
+}
+
+
+// ===== v14 C-1 停電（docs/27 §C-1）=====================================================
+// フィールドの光が 10 秒消え、**機体の光だけが残る**。誰がどこに居るかが機体光だけで読める世界。
+// 🔴 消さないもの: 機体の発光・前照灯・**封鎖壁**（見えない壁は理不尽 = 閉じ込め即死の禁止の精神）。
+// 🔴 発火はフェーズ遷移そのものではなく **+BLK_DelaySec**。壁が閉じるのを先に見せてから暗くする。
+void AXGearF1GameMode::ApplyBlackout(float K)
+{
+	K = FMath::Clamp(K, 0.f, 1.f);
+	if (FMath::IsNearlyEqual(K, AppliedBlkK, 0.005f))
+	{
+		return;
+	}
+	AppliedBlkK = K;
+	int32 NLight = 0, NMesh = 0, NOrb = 0, NMine = 0;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		AActor* A = *It;
+		if (!A->Tags.Contains(FName(TEXT("XG_ENVLIGHT"))))
+		{
+			continue;
+		}
+		if (ULightComponent* LC = A->FindComponentByClass<ULightComponent>())
+		{
+			if (BlkBaseLux.FindOrAdd(A, -1.f) < 0.f)
+			{
+				BlkBaseLux[A] = LC->Intensity;   // 初回に素の強度を控える（戻すときの真値）
+			}
+			LC->SetIntensity(BlkBaseLux[A] * K);
+			++NLight;
+		}
+		else
+		{
+			A->SetActorHiddenInGame(K <= 0.02f);   // 走路エッジライン等の発光メッシュ
+			++NMesh;
+		}
+	}
+	for (TActorIterator<AXGearOrb> It(GetWorld()); It; ++It)
+	{
+		It->SetEnvLightDim(K);
+		++NOrb;
+	}
+	for (TActorIterator<AXGearMine> It(GetWorld()); It; ++It)
+	{
+		It->SetEnvLightDim(K);
+		++NMine;
+	}
+	// 環境光（太陽・スカイライト）も落とす。フォグは残す = 機体光の光条が際立つ
+	for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+	{
+		if (UDirectionalLightComponent* DC = Cast<UDirectionalLightComponent>(It->GetLightComponent()))
+		{
+			if (BlkSunLux < 0.f) { BlkSunLux = DC->Intensity; }
+			DC->SetIntensity(BlkSunLux * K);
+		}
+	}
+	for (TActorIterator<ASkyLight> It(GetWorld()); It; ++It)
+	{
+		if (USkyLightComponent* SC = It->GetLightComponent())
+		{
+			if (BlkSkyLux < 0.f) { BlkSkyLux = SC->Intensity; }
+			SC->SetIntensity(BlkSkyLux * K);
+		}
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[BLACKOUT] 減光 ×%.2f を適用（環境ライト %d / 発光メッシュ %d / オーブ %d / 機雷 %d "
+	            TEXT("/ 太陽 %.2f→%.2f）— 機体光・前照灯・封鎖壁は対象外")),
+	       K, NLight, NMesh, NOrb, NMine, BlkSunLux, BlkSunLux * K);
+}
+
+void AXGearF1GameMode::TickBlackout(float Dt)
+{
+	const float T = SessionTime();
+	// 発火判定（フェーズ遷移 + 遅延）
+	const float At[2] = {BLK_At1Sec + BLK_DelaySec, BLK_At2Sec + BLK_DelaySec};
+	if (BlackoutIdx < 2 && BlackoutT < 0.f && BlackoutRecT <= 0.f && T >= At[BlackoutIdx])
+	{
+		BlackoutT = BLK_DurSec;
+		++BlackoutCount;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[BLACKOUT] 第%d回 開始 t=%.0fs（%s の開始 +%.0fs / %.0fs 間）"
+		            TEXT(" — 場の光が消える。残るのは機体の光だけ")),
+		       BlackoutIdx + 1, T, BlackoutIdx == 0 ? TEXT("圧縮期") : TEXT("収束期"),
+		       BLK_DelaySec, BLK_DurSec);
+		++BlackoutIdx;
+		ApplyBlackout(0.f);
+		return;
+	}
+	if (BlackoutT >= 0.f)
+	{
+		BlackoutT -= Dt;
+		if (BlackoutT <= 0.f)
+		{
+			BlackoutT = -1.f;
+			BlackoutRecT = BLK_RecoverSec;
+			UE_LOG(LogTemp, Warning, TEXT("[BLACKOUT] 復帰開始（%.1fs かけて点滅しながら戻る）"),
+			       BLK_RecoverSec);
+		}
+		return;
+	}
+	if (BlackoutRecT > 0.f)
+	{
+		BlackoutRecT = FMath::Max(0.f, BlackoutRecT - Dt);
+		const float U = 1.f - BlackoutRecT / BLK_RecoverSec;          // 0→1
+		// 点滅しながら戻る: 立ち上がりに矩形のちらつきを重ねる（蛍光灯の再点灯）
+		const float Flicker = (U < 0.75f && FMath::Fmod(U * 9.f, 1.f) < 0.45f) ? 0.f : 1.f;
+		ApplyBlackout(U * U * Flicker);
+		if (BlackoutRecT <= 0.f)
+		{
+			// 🔴 最終復帰は**許容差を跨がせない**。ApplyBlackout は差が 0.005 未満だと早期 return する
+			//    ため、点滅の最後が ×0.9989 だと **0.1% 暗いまま固定される**（読み戻しで実測して発覚）。
+			//    「ほぼ戻った」は戻っていない = silent cap。適用済み値を無効化して必ず 1.0 を流す。
+			AppliedBlkK = -1.f;
+			ApplyBlackout(1.f);
+			// 🔴 **読み戻し検証**: 「戻したつもり」を排除する。実際の強度の総和を、
+			//    停電前に控えた素の総和と突き合わせる（画素統計は構図と露出に汚染されるため、
+			//    復帰の可否はこちらを一次証拠とする / v14 で実際に画素が偽陽性を出した）
+			float SumNow = 0.f, SumBase = 0.f;
+			int32 NChk = 0, NHidden = 0;
+			for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+			{
+				if (!It->Tags.Contains(FName(TEXT("XG_ENVLIGHT"))))
+				{
+					continue;
+				}
+				if (ULightComponent* LC = It->FindComponentByClass<ULightComponent>())
+				{
+					if (const float* B = BlkBaseLux.Find(*It))
+					{
+						SumNow += LC->Intensity;
+						SumBase += *B;
+						++NChk;
+					}
+				}
+				else if (It->IsHidden())
+				{
+					++NHidden;
+				}
+			}
+			const float Ratio = (SumBase > 0.f) ? SumNow / SumBase : -1.f;
+			const bool bOk = (Ratio > 0.99f && Ratio < 1.01f) && NHidden == 0;
+			// ⚠ UE_LOG の verbosity はリテラルしか取れない（変数は C2816）→ 分岐で書く
+			if (bOk)
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[BLACKOUT] 復帰完了（通算 %d 回）— 読み戻し: 環境ライト %d 灯 ")
+				       TEXT("%.1f/%.1f lm = **×%.4f** / 未復帰の発光メッシュ %d 体 → OK"),
+				       BlackoutCount, NChk, SumNow, SumBase, Ratio, NHidden);
+			}
+			else
+			{
+				UE_LOG(LogTemp, Error,
+				       TEXT("[BLACKOUT] 🔴 復帰が不完全（通算 %d 回）— 環境ライト %d 灯 ")
+				       TEXT("%.1f/%.1f lm = ×%.4f / 未復帰の発光メッシュ %d 体"),
+				       BlackoutCount, NChk, SumNow, SumBase, Ratio, NHidden);
+			}
 		}
 	}
 }

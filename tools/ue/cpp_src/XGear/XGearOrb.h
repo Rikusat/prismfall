@@ -34,6 +34,10 @@ public:
 	FString SpawnTag = TEXT("JUR");     // JUR / TOWER / CENTER
 
 	void Announce();                    // 光の柱（出現告知）を出す
+	// v14: 徘徊機体もオーブを狙う（= 奪い合いが成立する）ため、活性を外から問える必要がある
+	bool IsOrbActive() const { return RespawnTimer <= 0.f; }
+	// v14 C-1 停電: 光柱・発光を落とす/戻す（機体の光だけが残る 10 秒）
+	void SetEnvLightDim(float K);
 
 protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USphereComponent> Sphere;
@@ -43,6 +47,7 @@ protected:
 
 private:
 	float RespawnTimer = 0.f;
+	float EnvDimK = 1.f;   // 停電の減光係数（1 = 通常）
 	float PillarTimer = 0.f;
 	float Spin = 0.f;
 	void SetOrbActive(bool bActive);

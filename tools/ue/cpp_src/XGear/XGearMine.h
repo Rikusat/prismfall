@@ -37,6 +37,13 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> Glow;
 
+public:
+	// v14 C-1 停電: 機雷の発光も場の光（K=0 で消灯 / 1 で通常）。
+	//   🔴 機雷は**暗い間も生きている** = 停電中は地形記憶だけが頼りになる（蟲毒的に正しい怖さ）
+	void SetEnvLightDim(float K);
+
+protected:
+
 private:
 	float RespawnTimer = 0.f;
 	float ArmTimer = 0.f;

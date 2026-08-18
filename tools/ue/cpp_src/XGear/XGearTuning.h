@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v13 (2026-08-18 E-1 寄生/60fps)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v14 (2026-08-18 A-1 消灯/D-2 下剋上/C-1 停電/好敵手化)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -364,6 +364,16 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float AGENT_BurstRange = 3.0f;
 	constexpr float AGENT_ApproachAngle = 60.f;
 	constexpr float AGENT_VulnHuntMul = 2.0f;
+	// ---- v14 好敵手化（docs/27 §3 欠落② / 目的は難度上げではなく **読める相手** にすること）----
+	//   🔴 従来は毎秒 Rand < aggression で HUNT を抽選していた = **同じ個体が毎秒別人**になる。
+	//      読めない相手には狡猾さが効かない（蟲毒 原則1 の前提が崩れる）。→ **しきい値で決定論化**。
+	constexpr float AGENT_ArchAggro  = 0.62f;  // これ以上 = 執行型（条件が揃えば必ず襲う）
+	constexpr float AGENT_ArchTimid  = 0.38f;  // これ以下 = 収集型（襲わない・早く逃げる）
+	constexpr float AGENT_OrbSeekR   = 55.f;   // オーブを取りに行く探索半径（プレイヤーと奪い合う）
+	constexpr float AGENT_GreedOrbMul = 1.6f;  // greed が高いほどオーブを優先（距離を割り引く）
+	constexpr float AGENT_JrFleeBonus = 0.35f; // FLEE 時に管轄を「逃げ込み先」として割り引く係数
+	constexpr float AGENT_ParaPushR  = 45.f;   // 寄生を押し付けに行く探索半径
+	constexpr float AGENT_UpsetSeekMul = 0.55f; // 自分より上位の相手は距離を割り引いて狙う（D-2 の対称）
 	// 性格（F-1 の 6 体 = 2猛/2中/2臆病。{aggression, greed, caution}）
 	inline const float AgentPersona[6][3] = {
 		{0.9f, 0.3f, 0.2f}, {0.8f, 0.4f, 0.3f},
@@ -584,6 +594,29 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float PARA_ExpireDmg  = 25.f;    // 消滅時の小ダメージ（HP 下限 1 は割らない）
 	constexpr float PARA_SwapCdSec  = 0.8f;    // 移転直後の再移転を禁じる（押し付け合いの無限ループ防止）
 	constexpr int32 PARA_FieldCount = 4;       // フィールドに湧かせる数
+
+	// --- A-1 消灯走行（STEALTH / docs/27 §A-1 = 光の経済に「意思」を入れる）---
+	//   🔴 これは隠れる技ではなく **取引**: 見られない代わりに**自分も見えない**（前照灯も落ちる）。
+	//   だから常用できない。使いどころを選ぶ = 狡猾さ（蟲毒 原則1）。
+	constexpr float STL_DurSec       = 4.0f;   // 持続（3〜5s の中央）
+	constexpr float STL_CdSec        = 18.f;   // CD（15〜20s の中央）= 1 試合で ~20 回が上限
+	constexpr float STL_SpeedMul     = 0.80f;  // 速度 −20%（暗いのに速いは成立させない）
+	constexpr float STL_FlareSec     = 0.50f;  // 解除時に一瞬強く光る秒数（乱用の代償）
+	constexpr float STL_FlareMul     = 4.0f;   // その倍率（周囲に「そこに居た」を教える）
+	constexpr float STL_RearSenseMul = 0.55f;  // 【提案 V14-1】消灯中の Guardian 背後知覚 18m → 9.9m
+	constexpr float STL_MinRpmn      = 0.15f;  // これ未満では発動不可（消灯は余力の技）
+
+	// --- D-2 下剋上ボーナス（docs/27 §D-2 = 順位の固定化を壊す）---
+	constexpr float SCORE_StallBase  = 30.f;   // Clash で相手を失速させた側の素点（執行アシストの位置づけ）
+	constexpr float SCORE_UpsetMul   = 3.0f;   // 相手が自分より上位だった場合の倍率（仕様 = 通常の 3 倍）
+	constexpr float SCORE_UpsetWinSec = 4.0f;  // Clash → VULNERABLE の帰属窓（これを超えたら自滅扱い）
+
+	// --- C-1 停電（docs/27 §C-1 = 光の経済の純化）---
+	constexpr float BLK_DurSec       = 10.f;   // 暗転の持続
+	constexpr float BLK_DelaySec     = 3.0f;   // フェーズ遷移から遅らせる秒（封鎖壁を先に見せる）
+	constexpr float BLK_RecoverSec   = 2.5f;   // 復帰の点滅にかける秒
+	constexpr float BLK_At1Sec       = 240.f;  // 圧縮期の開始（4:00）
+	constexpr float BLK_At2Sec       = 360.f;  // 収束期の開始（6:00）
 
 	// --- MINE_BURST（E-2）---
 	constexpr float MINE_BlastRM      = 13.f;    // 爆風半径

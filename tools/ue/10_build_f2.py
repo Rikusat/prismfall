@@ -1169,6 +1169,30 @@ try:
 
     # ---- カウント検証 ---------------------------------------------------------------
     unreal.log_warning("=== 10 カウント検証（v4 / manifest 3.2 と同値） ===")
+    # ---- v14 C-1 停電: 環境発光へ **一括タグ付け**（XG_ENVLIGHT）-------------------------
+    # 🔴 停電で消えるのは「場の光」だけ。**機体の光・前照灯・封鎖壁は消さない**
+    #    （見えない壁は理不尽 = docs/26「閉じ込め即死の禁止」の精神）。
+    # 個々の spawn 箇所にタグを撒くのではなく、**構築の最後に一度だけ**掃く = 撒き漏れが構造的に起きない。
+    n_env = 0
+    for a in (eas.get_all_level_actors() or []):
+        try:
+            lbl = a.get_actor_label()
+        except Exception:  # noqa: BLE001
+            continue
+        cls = a.get_class().get_name()
+        is_env_light = cls in ("PointLight", "SpotLight", "RectLight")
+        is_edge = lbl.startswith("F2_TRK_EDGE_")
+        if not (is_env_light or is_edge):
+            continue
+        tags = [str(x) for x in (a.get_editor_property("tags") or [])]
+        if "XG_ENVLIGHT" not in tags:
+            tags.append("XG_ENVLIGHT")
+            a.set_editor_property("tags", [unreal.Name(x) for x in tags])
+        n_env += 1
+    report["envlight"] = n_env
+    unreal.log_warning(f"[10] v14 停電対象に XG_ENVLIGHT を付与: {n_env} 体"
+                       "（環境ライト + 走路エッジライン / 封鎖壁と機体光は対象外）")
+
     want = dict(track_segments=30, lapwp=LAP_N_PROC, scn=14, gates=3, guardians=3,
                 point_enemies=10, cry_landmarks=6)   # scn 16 − 塔回廊欠番 2 = 14
     ok_all = True
@@ -1177,7 +1201,11 @@ try:
         ok = got == wv
         ok_all = ok_all and ok
         unreal.log(f"{k2}: {got}/{wv} {'OK' if ok else '🔴 NG'}")
-    unreal.log(f"twrwp: {report['twrwp']} / ribbon: {report['ribbon']} / crystals: {report['crystals']}")
+    unreal.log(f"twrwp: {report['twrwp']} / ribbon: {report['ribbon']} / crystals: {report['crystals']}"
+               f" / envlight: {report.get('envlight', 0)}")
+    if report.get("envlight", 0) < 50:
+        unreal.log_error(f"🔴 XG_ENVLIGHT が {report.get('envlight', 0)} 体しかない"
+                         "（エッジライン数百 + 環境ライト十数体が期待値）— 停電が効かない")
     if not ok_all:
         unreal.log_error("🔴 カウント不一致あり — 上の NG 行を CC へ")
 

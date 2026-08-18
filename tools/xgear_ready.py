@@ -168,6 +168,12 @@ def main():
                     help="配置検品ホールド '実秒;x_m;y_m;yaw_deg;hold秒'（xgear.HoldAt へ）")
     ap.add_argument("--para-test", type=float, default=0.0,
                     help="v13: この秒数で自機に寄生を付け、徘徊機体へ接触させる（移転の証明用）")
+    ap.add_argument("--stealth-test", type=float, default=0.0,
+                    help="v14 A-1: この実秒で自機の消灯走行を強制発動（[STEALTH] の機械証明）")
+    ap.add_argument("--upset-test", type=float, default=0.0,
+                    help="v14 D-2: この実秒で格上を作り自機と衝突させる（[SCORE] UPSET の機械証明）")
+    ap.add_argument("--blackout-test", type=float, default=0.0,
+                    help="v14 C-1: この実秒で停電を発火（8 分待たずに [BLACKOUT] を出す）")
     ap.add_argument("--chase-test", type=float, default=0.0,
                     help="v11.2: この秒数で自機を Guardian の正面 45m に置く（run の再生証明用）")
     ap.add_argument("--rear-test", type=float, default=0.0,
@@ -330,6 +336,12 @@ def main():
             exec_cmds += f", xgear.ChaseTest {a.chase_test}"
         if a.para_test > 0:
             exec_cmds += f", xgear.ParaTest {a.para_test}"
+        if a.stealth_test > 0:
+            exec_cmds += f", xgear.StealthTest {a.stealth_test}"
+        if a.upset_test > 0:
+            exec_cmds += f", xgear.UpsetTest {a.upset_test}"
+        if a.blackout_test > 0:
+            exec_cmds += f", xgear.BlackoutTest {a.blackout_test}"
         if a.bot_repeat > 0:
             exec_cmds += f", xgear.BotRepeat {a.bot_repeat}"
         if a.exec_extra:
@@ -369,6 +381,13 @@ def main():
             [ED, UPROJECT, a.map, "-game", "-nullrhi", "-unattended", "-nosplash", "-log",
              f"-ExecCmds={exec_cmds}"],
             timeout=a.smoke_sec + 480, tag="smoke", step_no="6/6")
+        # 🔴 silent pass 対策（v14 で実際に踏んだ）: プロセスが 0 で終わっても、
+        #    **要求した秒数を走っていなければ完走ではない**。実例 = マップパスが
+        #    Git Bash に変換されて（/Game/... → C:/Program Files/Git/Game/...）
+        #    「マップが無い」で 8 秒で終了したのに OK と表示された。
+        if dur < a.smoke_sec * 0.5:
+            fail_with_log("6/6", f"無人スモーク（要求 {a.smoke_sec}s に対し {dur:.0f}s で終了 "
+                                 f"= 完走していない。マップパス/起動引数を疑う）", text)
         step(6, f"無人スモーク {a.smoke_sec}s 完了 ({dur:.0f}s)"
                 f"（ログ = Saved/Logs/XGear5.log → tools/xgear_log.py で判定）", True)
     else:

@@ -61,6 +61,8 @@ public:
 	void SetTrailColor(const FLinearColor& Color);
 	// v9.2 不具合19-2 系: テレポート/リスポーン時に軌跡を切る（跨ぎセグメント = 縦積み柱の根絶）
 	void ResetTrail();
+	// v14 A-1 消灯: 軌跡も消える（UActorComponent なので内部の Ribbon を隠す）
+	void SetTrailHidden(bool bHidden);
 
 private:
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ribbon;

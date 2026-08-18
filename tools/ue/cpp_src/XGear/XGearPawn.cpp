@@ -132,6 +132,49 @@ static FAutoConsoleVariableRef CVarXGearHlVol(
 	TEXT("v11.2 前照灯の光条の強さ（ボリュメトリック散乱。負 = CFG 既定 3.2 / 0 = 光条なし）"),
 	ECVF_Default);
 
+// ===== v14 D-2 下剋上ボーナス（docs/27 §D-2「順位の固定化を壊す」）====================
+// 首位は常に格下から狙われる。逃げ切りを許さないための、番狂わせの常設装置。
+// 🔴 死の経路は執行のみ = 不変。ここで加点されるのは「失速させた」ことであって「殺した」ことではない。
+void AXGearPawn::AwardStallCredit()
+{
+	AXGearPawn* By = LastClashBy;
+	const float Age = GetWorld()->GetTimeSeconds() - LastClashAt;
+	if (!By || By == this || By->IsDying() || Age > SCORE_UpsetWinSec)
+	{
+		if (By && Age > SCORE_UpsetWinSec)
+		{
+			UE_LOG(LogTemp, Log,
+			       TEXT("[SCORE] %s の失速は自滅扱い（直近 Clash から %.1fs > 窓 %.1fs）"),
+			       *GetName(), Age, SCORE_UpsetWinSec);
+		}
+		LastClashBy = nullptr;
+		return;
+	}
+	// 下剋上の判定は **Clash 時点のスコア差**で行う（失速までの数秒で順位が入れ替わっても、
+	// 「格上に挑んだ」という行為の事実は変わらない = 行為への報酬という性格を保つ）
+	const bool bUpset = (Score > By->LastClashRivalScore);
+	By->AddScore(SCORE_StallBase, bUpset ? TEXT("UPSET") : TEXT("STALL"));
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[SCORE] %s%s が %s を失速させた（相手 %.0f vs 自分 %.0f / Clash から %.1fs）"),
+	       *By->GetName(), bUpset ? TEXT(" ⚡UPSET") : TEXT(""), *GetName(),
+	       Score, By->LastClashRivalScore, Age);
+	LastClashBy = nullptr;
+}
+
+// ===== v14 A-1 消灯走行（docs/27 §A-1）=====
+//   キーは CFG で差し替え可能（既定 C）。未使用キーから選定 = W/A/S/D・Shift・Ctrl・Space・
+//   Q・E・B・V・R・マウス左右 は既に使用済み（XGearPawn の入力読み取りを実測して確認）。
+static TAutoConsoleVariable<FString> CVarXGearStealthKey(
+	TEXT("xgear.StealthKey"), TEXT("C"),
+	TEXT("A-1 消灯走行のキー名（例 C / X / F）。リマップ用"));
+static int32 GXGearStealth = 1;
+static FAutoConsoleVariableRef CVarXGearStealth(
+	TEXT("xgear.Stealth"), GXGearStealth, TEXT("A-1 消灯走行の有効/無効（既定 1）"));
+static float GXGearStealthTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearStealthTest(
+	TEXT("xgear.StealthTest"), GXGearStealthTest,
+	TEXT("無人検証リグ: この実秒に自機の消灯を強制発動する（0 = 無効）"));
+
 static int32 GXGearHeadlight = 1;
 static FAutoConsoleVariableRef CVarXGearHeadlight(
 	TEXT("xgear.Headlight"), GXGearHeadlight,
@@ -276,7 +319,7 @@ float AXGearPawn::VMaxEff() const
 {
 	// v13 E-1: 寄生中は速度 −15%（凍結値ではなく CFG。失速へ押す圧であり即死ではない）
 	return HndClass[HndClassIdx].VMax * EvoVmax[FMath::Clamp(EvoStage, 1, 3) - 1]
-		* ParasiteSpeedMul();
+		* ParasiteSpeedMul() * StealthSpeedMul();
 }
 float AXGearPawn::Omega0Eff() const
 {
@@ -436,6 +479,14 @@ void AXGearPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	TickParasite(DeltaSeconds);   // v13 E-1: 寄生の時限・演出・消滅
+	TickStealth(DeltaSeconds);    // v14 A-1: 消灯走行の時限・発光停止・解除フレア
+	// v14 無人検証リグ: 実秒指定で消灯を強制発動（AutoPilot はキー入力を持たないため）
+	if (GXGearStealthTest > 0.f && !bStealthTestDone && IsPlayerControlled()
+	    && GetWorld()->GetTimeSeconds() >= GXGearStealthTest)
+	{
+		bStealthTestDone = true;
+		TryStealth(TEXT("リグ"));
+	}
 
 	// クライアントの受信側（他者の機体）: 補間と見た目だけ。判定は一切走らせない（§0 サーバ権威）
 	if (GetLocalRole() == ROLE_SimulatedProxy)
@@ -606,7 +657,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		}
 	}
 	// v10: 前照灯の CVar 同期（xgear.Headlight 0/1 = ON/OFF 比較リグ）
-	if (Headlight && Headlight->IsVisible() != (GXGearHeadlight != 0))
+	if (Headlight && !IsStealth() && Headlight->IsVisible() != (GXGearHeadlight != 0))
 	{
 		Headlight->SetVisibility(GXGearHeadlight != 0);
 	}
@@ -811,6 +862,21 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		}
 	}
 	bRearView = PC->IsInputKeyDown(EKeys::RightMouseButton);
+	// v14 A-1 消灯走行: CFG のキー名を解決して押下エッジで発動（既定 C / xgear.StealthKey）
+	{
+		const FString KeyName = CVarXGearStealthKey.GetValueOnGameThread();
+		const FKey StlKey(*KeyName);
+		const bool bDown = StlKey.IsValid() && PC->IsInputKeyDown(StlKey);
+		if (bDown && !bStealthKeyPrev)
+		{
+			if (!TryStealth(TEXT("キー")) && StealthCd > 0.f)
+			{
+				UE_LOG(LogTemp, Log, TEXT("[STEALTH] %s 消灯は CD 中（残り %.1fs）"),
+				       *GetName(), StealthCd);
+			}
+		}
+		bStealthKeyPrev = bDown;
+	}
 }
 
 void AXGearPawn::UpdateCameraV2(float Dt)
@@ -1406,6 +1472,7 @@ void AXGearPawn::UpdateVitals(float Dt)
 		{
 			bVulnerable = true;
 			VulnStartT = GetWorld()->GetTimeSeconds();
+			AwardStallCredit();   // v14 D-2: 直前の Clash 加害者へ「失速させた」帰属加点
 			// [LOOP] はプレイヤーの計測。追尾機（bot pawn）の失速は記録しない（L-2 汚染防止）
 			if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()); GM && IsPlayerControlled())
 			{
@@ -1650,6 +1717,13 @@ void AXGearPawn::AddScore(float Base, const TCHAR* Why)
 	}
 	float Mul = 1.f;
 	FString Tag;
+	// 【暫定裁定 V14-3】**下剋上は他の倍率と乗算せず、加算合成する**（Mul = 場所時間の積 + (3.0-1)）。
+	//   根拠1: 仕様の「通常の 3 倍」がフェーズに依らず額面どおり成立する
+	//          （乗算だと収集期 ×3 / 収束期 ×6 となり "3倍" の約束が崩れる）
+	//   根拠2: 係数の積み上げは指数的に暴れる。管轄×1.5・塔頂上×2.0・収束×2.0 と重なると
+	//          乗算では **×18**、加算では ×5 に収まる（暴発の上限が読める）
+	//   根拠3: 蟲毒 原則3（時間投下返報性）— 6 分の積み上げが終盤 1 回で無に帰すのは返報性の逆
+	const bool bUpset = (FString(Why) == TEXT("UPSET"));
 	if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
 	{
 		if (F1->IsConvergePhase())
@@ -1668,6 +1742,11 @@ void AXGearPawn::AddScore(float Base, const TCHAR* Why)
 		Mul *= SCORE_TowerMul;
 		Tag += TEXT(" 塔頂上×2.0");
 	}
+	if (bUpset)
+	{
+		Mul += (SCORE_UpsetMul - 1.f);       // ← 乗算ではなく加算（V14-3）
+		Tag += FString::Printf(TEXT(" 下剋上+%.1f"), SCORE_UpsetMul - 1.f);
+	}
 	const float Gain = Base * Mul;
 	Score += Gain;
 	const FString W(Why);
@@ -1676,6 +1755,8 @@ void AXGearPawn::AddScore(float Base, const TCHAR* Why)
 	else if (W == TEXT("ORB"))      { ScoreFromOrb += Gain; }
 	else if (W == TEXT("LAP"))      { ScoreFromLap += Gain; }
 	else if (W == TEXT("SHARD"))    { ScoreFromShard += Gain; }
+	else if (W == TEXT("STALL"))    { ScoreFromStall += Gain; }
+	else if (W == TEXT("UPSET"))    { ScoreFromUpset += Gain; ++UpsetCount; }
 	UE_LOG(LogTemp, Warning, TEXT("[SCORE] %s %s +%.0f（素点 %.0f ×%.2f%s）→ 合計 %.0f"),
 	       *GetName(), Why, Gain, Base, Mul, *Tag, Score);
 }
@@ -1831,6 +1912,93 @@ bool AXGearPawn::TryTransferParasite(AXGearPawn* To)
 	       TEXT("[PARA] 移転 %s → %s（残り %.1fs を引き継ぎ / 双方 %.1fs は再移転不可）"),
 	       *GetName(), *To->GetName(), To->ParasiteSec, PARA_SwapCdSec);
 	return true;
+}
+
+// ===== v14 A-1 消灯走行（docs/27 §A-1「光の経済」に初めてプレイヤーの意思を入れる）=======
+// 🔴 これは「隠れる技」ではなく **取引** である:
+//    見られない ⇔ **自分も見えない**（前照灯が落ちる）+ 速度 −20%。
+//    だから常用できない。どこで使うかを選ぶこと自体が狡猾さ（蟲毒 原則1）。
+float AXGearPawn::StealthSpeedMul() const
+{
+	return IsStealth() ? STL_SpeedMul : 1.f;
+}
+
+bool AXGearPawn::TryStealth(const TCHAR* Why)
+{
+	if (GXGearStealth == 0 || IsStealth() || StealthCd > 0.f || IsDying())
+	{
+		return false;
+	}
+	if (RPMn < STL_MinRpmn)
+	{
+		return false;   // 消灯は余力の技（止まりかけの機体は光を切れない）
+	}
+	StealthT = STL_DurSec;
+	StealthCd = STL_CdSec;
+	StealthFlareT = 0.f;
+	++StealthUses;
+	bStealthSpotted = false;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[STEALTH] %s 消灯（%s）%.1fs / 速度 ×%.2f / 前照灯も消灯 / CD %.0fs（通算 %d 回）"),
+	       *GetName(), Why, STL_DurSec, STL_SpeedMul, STL_CdSec, StealthUses);
+	return true;
+}
+
+void AXGearPawn::NoteSpotted(const TCHAR* By)
+{
+	if (!IsStealth() || bStealthSpotted)
+	{
+		return;
+	}
+	bStealthSpotted = true;
+	UE_LOG(LogTemp, Warning, TEXT("[STEALTH] %s は消灯中に見つかった（%s）"), *GetName(), By);
+}
+
+void AXGearPawn::TickStealth(float Dt)
+{
+	if (StealthCd > 0.f)
+	{
+		StealthCd = FMath::Max(0.f, StealthCd - Dt);
+	}
+	const bool bWas = IsStealth();
+	if (bWas)
+	{
+		StealthT -= Dt;
+		if (StealthT <= 0.f)
+		{
+			StealthT = 0.f;
+			StealthFlareT = STL_FlareSec;   // 解除の瞬間に一瞬強く光る（乱用の代償）
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[STEALTH] %s 点灯（解除フレア %.2fs ×%.1f / この消灯中の被発見 %s）"),
+			       *GetName(), STL_FlareSec, STL_FlareMul,
+			       bStealthSpotted ? TEXT("あり") : TEXT("なし"));
+		}
+	}
+	if (StealthFlareT > 0.f)
+	{
+		StealthFlareT = FMath::Max(0.f, StealthFlareT - Dt);
+	}
+	// 発光の実適用。**寄生光だけは消えない**（下記【暫定裁定 V14-2】）
+	const bool bNow = IsStealth();
+	const float FlareK = (StealthFlareT > 0.f) ? STL_FlareMul : 1.f;
+	if (UnderGlow && !HasParasite())
+	{
+		UnderGlow->SetIntensity(bNow ? 0.f : VIS_UnderGlowIntensity * FlareK);
+	}
+	if (Trail)
+	{
+		Trail->SetTrailHidden(bNow);
+	}
+	if (Headlight)
+	{
+		// ⚠ 既存の xgear.Headlight 同期と競合しないよう、消灯中は同期側を素通りさせる（下の Tick 参照）
+		Headlight->SetVisibility(!bNow && XGearHeadlightOn());
+	}
+	if (GearMid)
+	{
+		GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"),
+		                                 bNow ? 0.f : GXGearGearEmissiveMul * FlareK);
+	}
 }
 
 void AXGearPawn::AddLap()
@@ -2022,7 +2190,7 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 	}
 	if (UMaterialInterface* M0 = Body->GetMaterial(0))
 	{
-		UMaterialInstanceDynamic* GearMid = UMaterialInstanceDynamic::Create(M0, this);
+		GearMid = UMaterialInstanceDynamic::Create(M0, this);
 		GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"), GXGearGearEmissiveMul);
 		Body->SetMaterial(0, GearMid);
 		// 🔴 v10.3（Ric 差し戻し = CC 検証と実機の乖離）: 見た目の変更は**必ずランタイムログで
@@ -2638,6 +2806,14 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 	}
 	AXGearPawn* Loser = bIWin ? OtherPawn : this;
 	AXGearPawn* Winner = bIWin ? this : OtherPawn;
+	// v14 D-2: 失速の**帰属**を記録する。VULNERABLE への遷移は Clash から数秒遅れるので、
+	//   遷移した瞬間にこの窓（SCORE_UpsetWinSec）内の加害者へ遡って加点する。
+	if (Loser && Winner && Loser != Winner)
+	{
+		Loser->LastClashBy = Winner;
+		Loser->LastClashAt = GetWorld()->GetTimeSeconds();
+		Loser->LastClashRivalScore = Winner->Score;
+	}
 	if (Loser)
 	{
 		Loser->ApplyClashLoss(Delta, AwayFromWinner, PWin);
