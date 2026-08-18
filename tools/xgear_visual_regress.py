@@ -1,0 +1,133 @@
+"""xgear_visual_regress.py — **見た目の非回帰検証**（不具合27 の再発防止 / 常設）
+
+🔴 なぜ要るか（不具合27 の反省）:
+   v13 の検証は「性能・ベンチ・NaN」を見て全部 PASS だった。しかし**機体が初期プロキシ
+   （回転する平板）に退行していた**ことは検知できなかった。
+   **「動くこと」は検証していたが、「以前と同じ見た目であること」を検証していなかった。**
+
+   → 同一環境・同一構図の自動スクショを版間で比較すれば、回帰は検出できる。
+     （`docs/13` §11 の段階論: 実写は CC 環境の証明にしかならない → **同一環境での版間比較は回帰を検出できる**）
+
+使い方:
+  1) 基準を作る（見た目が正しいと確認できた版で）:
+       py -3 tools/xgear_ready.py --field f2 --lookdev --lookdev-sec 40 --shots "30" --hold-at "24;0;120;270;20"
+       py -3 tools/xgear_visual_regress.py --save-baseline "v11.2 100点評価時点"
+  2) 以降の版で比較する（同じ ready コマンドを打ってから）:
+       py -3 tools/xgear_visual_regress.py
+
+判定（画素統計。**構図固定が前提** = `--hold-at` を必ず付ける）:
+  ・平均輝度 / 発光画素率 / 上位0.2% 輝度 が基準から一定以上ズレたら 🔴
+  ・**同一構図なのに絵が変わった** = 何かが退行した、という読みになる
+
+⚠ 限界（正直に書く）:
+  ・構図が違えば無意味。`--hold-at` を必ず揃えること
+  ・「絵が変わった = 悪い」ではない。**意図した変更なら基準を更新する**のが正しい運用
+  ・画素統計は形状の入れ替わり（実メッシュ → 平板）を**必ずしも**捉えない。
+    形状の退行は `[GEAR]` の退行監査（ゲーム側）が一次証拠であり、本ツールは二重化である
+"""
+
+import glob
+import io
+import json
+import os
+import shutil
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+SHOT_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
+BASE_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearBaseline"
+META = os.path.join(BASE_DIR, "baseline.json")
+
+TOL_MEAN = 0.25      # 平均輝度の許容ズレ（比）
+TOL_BRIGHT = 0.35    # 発光画素率の許容ズレ（比）
+TOL_TOP = 0.20       # 上位0.2% 輝度の許容ズレ（比）
+
+
+def stats(path):
+    from PIL import Image
+    im = Image.open(path).convert("L")
+    px = sorted(im.getdata())
+    n = len(px)
+    top = px[int(n * 0.998):]
+    return {
+        "mean": sum(px) / n,
+        "p99": px[int(n * 0.99)],
+        "top02": sum(top) / max(1, len(top)),
+        "bright": sum(1 for v in px if v >= 200) / n * 100.0,
+    }
+
+
+def save_baseline(label):
+    shots = sorted(glob.glob(os.path.join(SHOT_DIR, "*.png")))
+    if not shots:
+        print("🔴 スクショが無い — 先に ready --lookdev --shots で撮ること")
+        return 1
+    os.makedirs(BASE_DIR, exist_ok=True)
+    for f in glob.glob(os.path.join(BASE_DIR, "*")):
+        os.remove(f)
+    meta = {"label": label, "shots": {}}
+    for s in shots:
+        b = os.path.basename(s)
+        shutil.copy2(s, os.path.join(BASE_DIR, b))
+        meta["shots"][b] = stats(s)
+    io.open(META, "w", encoding="utf-8").write(json.dumps(meta, ensure_ascii=False, indent=1))
+    print("[VIS-REG] 基準を保存: %d 枚 / ラベル「%s」" % (len(shots), label))
+    print("          %s" % BASE_DIR)
+    return 0
+
+
+def main():
+    if "--save-baseline" in sys.argv:
+        i = sys.argv.index("--save-baseline")
+        label = sys.argv[i + 1] if len(sys.argv) > i + 1 else "(ラベルなし)"
+        return save_baseline(label)
+
+    if not os.path.exists(META):
+        print("🔴 基準が無い — 見た目が正しいと確認できた版で --save-baseline を実行すること")
+        return 1
+    meta = json.loads(io.open(META, encoding="utf-8").read())
+    shots = sorted(glob.glob(os.path.join(SHOT_DIR, "*.png")))
+    if not shots:
+        print("🔴 比較対象のスクショが無い")
+        return 1
+
+    print("=" * 100)
+    print("[VIS-REG] 見た目の非回帰検証  基準 =「%s」（%d 枚）" % (meta["label"], len(meta["shots"])))
+    ng = []
+    compared = 0
+    for s in shots:
+        b = os.path.basename(s)
+        if b not in meta["shots"]:
+            print("   ⚠ %-22s 基準に同名が無い（--shots を基準と揃えること）" % b)
+            continue
+        compared += 1
+        cur, ref = stats(s), meta["shots"][b]
+
+        def ratio(k):
+            return cur[k] / max(0.01, ref[k])
+
+        rm, rb, rt = ratio("mean"), ratio("bright"), ratio("top02")
+        bad = (abs(rm - 1) > TOL_MEAN or abs(rb - 1) > TOL_BRIGHT or abs(rt - 1) > TOL_TOP)
+        print("   %s %-22s 平均 %.2fx / 発光画素 %.2fx / 上位0.2%% %.2fx"
+              % ("🔴" if bad else "✅", b, rm, rb, rt))
+        print("        現在 平均 %6.2f 発光 %5.2f%% 上位 %6.2f  ←→  基準 平均 %6.2f 発光 %5.2f%% 上位 %6.2f"
+              % (cur["mean"], cur["bright"], cur["top02"],
+                 ref["mean"], ref["bright"], ref["top02"]))
+        if bad:
+            ng.append(b)
+
+    print("=" * 100)
+    if compared == 0:
+        print("🔴 比較できた組が 0 — 構図（--hold-at）と --shots を基準と揃えること")
+        return 1
+    if ng:
+        print("[VIS-REG] 🔴 見た目が基準から外れた %d/%d 枚: %s" % (len(ng), compared, ", ".join(ng)))
+        print("   → **意図した変更なら基準を更新する**（--save-baseline）。")
+        print("     意図していないなら退行。まず `[GEAR]` の退行監査ログを見ること")
+        return 1
+    print("[VIS-REG] ✅ %d 枚すべて基準の範囲内（見た目の回帰なし）" % compared)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

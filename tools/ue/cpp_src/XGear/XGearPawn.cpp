@@ -168,6 +168,14 @@ void AXGearPawn::AwardStallCredit()
 static TAutoConsoleVariable<FString> CVarXGearStealthKey(
 	TEXT("xgear.StealthKey"), TEXT("C"),
 	TEXT("A-1 消灯走行のキー名（例 C / X / F）。リマップ用"));
+// 🔴 不具合27 の**陰性対照**: 退行を意図的に再現して「検出器が検出できるか」を検査する。
+//    検出器を作っただけでは「検出できること」の証明にならない（silent pass の親戚）。
+//    既定 0 = 通常挙動には一切影響しない。
+static int32 GXGearSimulateProxyRegression = 0;
+static FAutoConsoleVariableRef CVarXGearSimProxy(
+	TEXT("xgear.SimulateProxyRegression"), GXGearSimulateProxyRegression,
+	TEXT("1 = 機体メッシュの適用を止めて初期プロキシのままにする（退行検知の陰性対照。既定 0）"));
+
 static int32 GXGearStealth = 1;
 static FAutoConsoleVariableRef CVarXGearStealth(
 	TEXT("xgear.Stealth"), GXGearStealth, TEXT("A-1 消灯走行の有効/無効（既定 1）"));
@@ -481,6 +489,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	TickParasite(DeltaSeconds);   // v13 E-1: 寄生の時限・演出・消滅
 	TickStealth(DeltaSeconds);    // v14 A-1: 消灯走行の時限・発光停止・解除フレア
+	TickPendingGearMesh(DeltaSeconds);   // 不具合27: 準備できたメッシュへ入れ替える + 起動時 [GEAR]
 	// v14 無人検証リグ: 実秒指定で消灯を強制発動（AutoPilot はキー入力を持たないため）
 	if (GXGearStealthTest > 0.f && !bStealthTestDone && IsPlayerControlled()
 	    && GetWorld()->GetTimeSeconds() >= GXGearStealthTest)
@@ -2139,10 +2148,108 @@ void AXGearPawn::SetupVisualV8()
 	       *GetName(), bPlayer ? TEXT("player=blue") : TEXT("agent=red"), *Key, EvolutionScale);
 }
 
+bool AXGearPawn::IsProxyMesh() const
+{
+	// 既定プロキシ = コンストラクタで入れているエンジン基本形状（Cylinder / Cube）。
+	// 🔴 不具合27: これが実走で残っていたら「回転する平板」に見える = 退行そのもの。
+	const UStaticMesh* M = Body ? Body->GetStaticMesh() : nullptr;
+	if (!M)
+	{
+		return true;
+	}
+	const FString N = M->GetName();
+	return N.Contains(TEXT("Cylinder")) || N.Contains(TEXT("Cube")) || N.Contains(TEXT("Sphere"));
+}
+
+void AXGearPawn::LogGearState(const TCHAR* Why) const
+{
+	// 不具合27 要求1: Guardian の [GRD] と同じ**常設の描画状態ログ**をプレイヤー機・徘徊機体にも。
+	//   「動いているか」ではなく「**何が適用されているか**」を出す。
+	const UStaticMesh* M = Body ? Body->GetStaticMesh() : nullptr;
+	const UMaterialInterface* Mat = Body ? Body->GetMaterial(0) : nullptr;
+	const FBoxSphereBounds B = Body ? Body->Bounds : FBoxSphereBounds(ForceInit);
+	// 🔴 不具合26 の教訓（bounds の定義ミスが調査を丸ごと誤らせた）を踏まえ、**定義を明示する**。
+	//    機体は円盤なので「全高」では判別できない（実メッシュも厚み比 0.15 の板）。
+	//    出すべきは **差し渡し（W×D）と厚み（H）**、そして **足元基準の上端**。
+	const float WidM = B.BoxExtent.X * 2.f / M2CM;
+	const float DepM = B.BoxExtent.Y * 2.f / M2CM;
+	const float HgtM = B.BoxExtent.Z * 2.f / M2CM;
+	const float FootZ = GetActorLocation().Z
+		- (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 0.f);
+	const float TopM = (B.Origin.Z + B.BoxExtent.Z - FootZ) / M2CM;   // 足元 → 上端
+	const bool bProxy = IsProxyMesh();
+	const FString Key = GearModelKey.IsEmpty()
+		? FString(IsPlayerControlled() ? TEXT("(既定 EVO_01)") : TEXT("(既定 R01)")) : GearModelKey;
+	if (bProxy)
+	{
+		UE_LOG(LogTemp, Error,
+		       TEXT("[GEAR] 🔴 %s key=%s mesh=%s visible=%s 差し渡し=%.2f×%.2fm 厚み=%.2fm ")
+		       TEXT("上端=%.2fm(足元基準) mat=%s ← **初期プロキシのまま = 退行**（%s）"),
+		       *GetName(), *Key, M ? *M->GetName() : TEXT("なし"),
+		       (Body && Body->IsVisible()) ? TEXT("t") : TEXT("f"), WidM, DepM, HgtM, TopM,
+		       Mat ? *Mat->GetName() : TEXT("なし"), Why);
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[GEAR] %s key=%s mesh=%s visible=%s 差し渡し=%.2f×%.2fm 厚み=%.2fm ")
+		       TEXT("上端=%.2fm(足元基準) mat=%s（%s）"),
+		       *GetName(), *Key, M ? *M->GetName() : TEXT("なし"),
+		       (Body && Body->IsVisible()) ? TEXT("t") : TEXT("f"), WidM, DepM, HgtM, TopM,
+		       Mat ? *Mat->GetName() : TEXT("なし"), Why);
+	}
+}
+
+void AXGearPawn::TickPendingGearMesh(float Dt)
+{
+	// 不具合27 要求3: **準備できるまで待ち、できてから入れ替える**（Guardian の TrySwapToSkeletal と同思想）
+	if (PendingGearKey.IsEmpty())
+	{
+		// 起動時の状態ログを一度だけ出す（要求1 の常設ログ / 要求4 の退行検知を兼ねる）
+		if (!bGearStateLogged && bVisualResolved && GetWorld()->GetTimeSeconds() > 3.f)
+		{
+			bGearStateLogged = true;
+			LogGearState(TEXT("起動時"));
+		}
+		return;
+	}
+	PendingGearWaited += Dt;
+	PendingGearT -= Dt;
+	if (PendingGearT > 0.f)
+	{
+		return;
+	}
+	PendingGearT = 0.25f;   // 4Hz で再試行（コンパイル完了は数秒〜十数秒かかる）
+	const FString Key = PendingGearKey;
+	ApplyGearMesh(Key, false);
+	if (PendingGearKey.IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[GEAR] %s: %s の準備完了 → **入れ替えた**（待ち %.1fs）"),
+		       *GetName(), *Key, PendingGearWaited);
+		LogGearState(TEXT("入れ替え後"));
+		bGearStateLogged = true;
+	}
+	else if (PendingGearWaited > 30.f)
+	{
+		// 30 秒待っても来ないなら、待ちの問題ではなく資産の問題 = 黙らずに落とす
+		UE_LOG(LogTemp, Error,
+		       TEXT("[GEAR] 🔴 %s: %s が %.0fs 待っても準備できない — 資産側の異常を疑う"),
+		       *GetName(), *Key, PendingGearWaited);
+		PendingGearKey.Empty();
+		LogGearState(TEXT("待ち timeout"));
+		bGearStateLogged = true;
+	}
+}
+
 void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 {
 	const FString Path = FString::Printf(
 		TEXT("/Game/XGear/AI/%s/%s_ai/StaticMeshes/%s_ai.%s_ai"), *Key, *Key, *Key, *Key);
+	if (GXGearSimulateProxyRegression != 0)
+	{
+		return;   // 陰性対照: 退行状態を再現する（検出器が 🔴 を出せるかの検査用）
+	}
 	UStaticMesh* GearMesh = LoadObject<UStaticMesh>(nullptr, *Path);
 	if (!GearMesh)
 	{
@@ -2152,16 +2259,25 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 		}
 		return;
 	}
-	// 🔴 v13 横展開（不具合25 と同型の予防）: **戻り値が非 null でも描画できるとは限らない**。
-	//    巨大メッシュはコンパイル中でも LoadObject が成功し、差し替えると**自機が透明**になる。
-	//    → コンパイル中・描画資源なしなら**現行メッシュを維持**して 🔴 を出す（黙って消さない）。
+	// 🔴 不具合25 の予防（v13）と 不具合27 の根治（v15.1）を**両立**させる。
+	//    ・不具合25: 戻り値が非 null でも描画できるとは限らない（コンパイル中の LoadObject は成功する）
+	//      → コンパイル中のメッシュを**差し込まない**（差し込むと透明な機体になる）
+	//    ・不具合27: v13 のガードは**一度きりで諦めていた**ため、既定プロキシ（回転する平板）のまま
+	//      固定されていた。「厳しすぎる」のではなく「**待たなかった**」のが誤り。
+	//    → Guardian の TrySwapToSkeletal と同じ思想: **保留にして、準備できたら入れ替える**。
 	if (GearMesh->IsCompiling() || !GearMesh->GetRenderData())
 	{
-		UE_LOG(LogTemp, Error,
-		       TEXT("[VIS] 🔴 gear model %s は%s → **現行メッシュを維持**（透明な機体を作らない）"),
-		       *Key, GearMesh->IsCompiling() ? TEXT("コンパイル中") : TEXT("描画資源なし"));
+		if (PendingGearKey != Key)
+		{
+			PendingGearKey = Key;
+			PendingGearWaited = 0.f;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GEAR] %s は%s → **保留**（準備でき次第 入れ替える / 現行メッシュを維持）"),
+			       *Key, GearMesh->IsCompiling() ? TEXT("コンパイル中") : TEXT("描画資源なし"));
+		}
 		return;
 	}
+	PendingGearKey.Empty();
 	Body->SetStaticMesh(GearMesh);
 	// conform 済み実寸（全幅 1.35m 基準）× 機体スケール（V9-3）× キー別 conform 係数
 	//（v9.2: GM_PRISM_01 は raw 0.978m → Transform のみで 1.35m へ = docs/13 検品規律）

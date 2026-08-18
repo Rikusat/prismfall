@@ -231,6 +231,16 @@ public:
 	void ApplyGearScale(float NewScale);
 	// タスク5: 機体モデルの差し替え（ロースター巡回。spawn 前指定 or 実行中の即時差し替え）
 	void SetGearModel(const FString& Key);
+	// ===== 不具合27（v15.1）: メッシュ適用の「待って入れ替える」機構 =====
+	//   🔴 v13 のガードは**一度きり**で、コンパイル中なら諦めて既定プロキシ（回転する平板）のまま
+	//      残っていた。Guardian の TrySwapToSkeletal と同じく、**準備できるまで待って入れ替える**。
+	void TickPendingGearMesh(float Dt);
+	bool IsProxyMesh() const;            // 既定プロキシ（Cylinder/Cube）のままか
+	void LogGearState(const TCHAR* Why) const;   // [GEAR] 常設ログ（Guardian の [GRD] 横展開）
+	FString PendingGearKey;              // 空でなければ「まだ入れ替えられていない」
+	float PendingGearT = 0.f;            // 再試行の間引き
+	float PendingGearWaited = 0.f;       // 待ち始めてからの経過（長すぎたら 🔴）
+	bool bGearStateLogged = false;       // 起動時の [GEAR] 一度きり
 	FString GearModelKey;               // 空 = SetupVisualV8 の既定（player=EVO_01 / agent=R01）
 	// F-1 で複数 Guardian が同時に追うため、追跡者集合で管理（v6.0。単独 Warden の挙動は不変）
 	void SetChasedByWarden(AActor* Warden, bool bChased);

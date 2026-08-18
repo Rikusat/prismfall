@@ -172,6 +172,8 @@ def main():
                     help="v14 A-1: この実秒で自機の消灯走行を強制発動（[STEALTH] の機械証明）")
     ap.add_argument("--upset-test", type=float, default=0.0,
                     help="v14 D-2: この実秒で格上を作り自機と衝突させる（[SCORE] UPSET の機械証明）")
+    ap.add_argument("--sim-proxy-regression", action="store_true",
+                    help="不具合27 の陰性対照: 機体を初期プロキシのままにして退行検知を検査する")
     ap.add_argument("--blackout-test", type=float, default=0.0,
                     help="v14 C-1: この実秒で停電を発火（8 分待たずに [BLACKOUT] を出す）")
     ap.add_argument("--chase-test", type=float, default=0.0,
@@ -342,6 +344,8 @@ def main():
             exec_cmds += f", xgear.UpsetTest {a.upset_test}"
         if a.blackout_test > 0:
             exec_cmds += f", xgear.BlackoutTest {a.blackout_test}"
+        if a.sim_proxy_regression:
+            exec_cmds += ", xgear.SimulateProxyRegression 1"
         if a.bot_repeat > 0:
             exec_cmds += f", xgear.BotRepeat {a.bot_repeat}"
         if a.exec_extra:

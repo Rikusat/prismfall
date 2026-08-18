@@ -116,6 +116,7 @@ private:
 	float BlkScore0 = -1.f;               // 停電開始時の自機スコア
 	int32 BlkStealth0 = 0;                // 停電開始時の消灯回数
 	float PhaseScore0 = 0.f;              // 直前フェーズ開始時の自機スコア
+	bool bProxyAudited = false;           // 不具合27: 起動時の退行監査を一度だけ
 	TMap<TObjectPtr<AActor>, float> BlkBaseLux;   // 停電前の素の強度（戻す時の真値）
 	float BlkSunLux = -1.f;
 	float BlkSkyLux = -1.f;

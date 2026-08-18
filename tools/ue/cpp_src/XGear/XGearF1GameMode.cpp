@@ -309,6 +309,35 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 
 	TickSessionV12(DeltaSeconds);   // v12: フェーズ / 弦封鎖 / 管轄拡大 / ラップ
 	TickBlackout(DeltaSeconds);     // v14 C-1: 停電（フェーズ遷移の演出として統合）
+	// ---- 不具合27 要求4: **退行の常設検知**（「気づいたら戻っていた」を二度と起こさない）----
+	//   起動から一定秒後に全機体を走査し、初期プロキシのまま残っている個体が居たら 🔴 で落とす。
+	//   🔴 これは「動くこと」ではなく「**以前と同じ見た目であること**」の検査である。
+	if (!bProxyAudited && SessionTime() > 8.f)
+	{
+		bProxyAudited = true;
+		int32 NAll = 0, NProxy = 0;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			++NAll;
+			if (It->IsProxyMesh())
+			{
+				++NProxy;
+				It->LogGearState(TEXT("退行監査"));
+			}
+		}
+		if (NProxy > 0)
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("[GEAR] 🔴🔴 退行監査 NG: %d/%d 機が**初期プロキシ（回転する平板）のまま**")
+			       TEXT(" — 不具合27 の再発。上の [GEAR] 行を CC へ"),
+			       NProxy, NAll);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GEAR] 退行監査 OK: %d 機すべてが実メッシュ（初期プロキシ 0）"), NAll);
+		}
+	}
 
 	// ---- v12 照明ノブ（太陽の向き・強度・露出。値が変わった時だけ流す） ------------------
 	if (GXGearSunPitch > -998.f && !FMath::IsNearlyEqual(GXGearSunPitch, AppliedSunPitch, 0.01f))
