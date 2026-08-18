@@ -72,9 +72,42 @@ AXGearGameMode::AXGearGameMode()
 	PrimaryActorTick.bStartWithTickEnabled = true;
 }
 
+// v13: 描画品質の切替（0 = 軽量 = 既定 / 1 = 従来ルック）。実測は PROGRESS v13
+int32 GXGearHighQuality = 0;
+static FAutoConsoleVariableRef CVarXGearHighQuality(
+	TEXT("xgear.HighQuality"), GXGearHighQuality,
+	TEXT("v13 描画品質: 0 = VSM/Lumen off（既定・76fps）/ 1 = 従来ルック（54fps）"), ECVF_Default);
+
+
 void AXGearGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// 🔴 v13 タスク2（60fps）: 律速の実測 = **描画スレッド 19.8ms / GPU 18.0ms**（[PERF2]）。
+	//    影の縮小は無効（19.9 → 19.8ms）だったが、**VSM + Lumen を切ると 18.7 → 13.1ms（54 → 76fps）**。
+	//    この世界は「暗いステージ × 発光体が主役」で間接光の寄与が小さいため、
+	//    既定を軽い側に置き、従来ルックは `xgear.HighQuality 1` で戻せるようにする。
+	{
+		extern int32 GXGearHighQuality;
+		static const TCHAR* Off[] = {
+			TEXT("r.Shadow.Virtual.Enable 0"),
+			TEXT("r.Lumen.DiffuseIndirect.Allow 0"),
+			TEXT("r.Lumen.Reflections.Allow 0"),
+		};
+		if (GXGearHighQuality == 0)
+		{
+			for (const TCHAR* C : Off)
+			{
+				GEngine->Exec(GetWorld(), C);
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PERF] 軽量描画を適用（VSM/Lumen off）— 戻すなら xgear.HighQuality 1"));
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[PERF] 高品質描画（VSM/Lumen on）= xgear.HighQuality 1"));
+		}
+	}
 	// 武装は Tick 側（遅延）: -game では -ExecCmds が BeginPlay より後に評価されるため、
 	// ここで GXGearSmokeSec を読むと 0 のまま武装されない（2026-08-15 実測 = スモークが終了せず）。
 
@@ -132,6 +165,12 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 	}
 	FrameAccumSec += DeltaSeconds;
 	++FrameCount;
+	// 🔴 v13 タスク2: **CPU/GPU 律速の切り分け**（v11.1 で「推測で対策しない」と保留した実測）。
+	//    ゲームスレッド / 描画スレッド / GPU の 3 本を積んで、最後に平均を出す。
+	//    これが無いと「Nanite 化を検討」のような当て推量しか書けない。
+	PerfGameMs += FPlatformTime::ToMilliseconds(GGameThreadTime);
+	PerfRenderMs += FPlatformTime::ToMilliseconds(GRenderThreadTime);
+	PerfGpuMs += FPlatformTime::ToMilliseconds(GGPUFrameTime);
 	if (FPlatformTime::Seconds() - SmokeStartReal >= GXGearSmokeSec)
 	{
 		bSmokeDone = true;
@@ -142,7 +181,15 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 			const double AvgMs = FrameAccumSec / FrameCount * 1000.0;
 			UE_LOG(LogTemp, Warning, TEXT("[PERF] avg frame %.1fms（%.0f fps 相当 / %lld フレーム）%s"),
 			       AvgMs, 1000.0 / FMath::Max(AvgMs, 0.01), FrameCount,
-			       AvgMs <= 16.7 ? TEXT("✅ 60fps") : TEXT("⚠ 60fps 未達 — Nanite 化を検討"));
+			       AvgMs <= 16.7 ? TEXT("✅ 60fps") : TEXT("⚠ 60fps 未達"));
+			const double G = PerfGameMs / FrameCount, R = PerfRenderMs / FrameCount,
+			             U = PerfGpuMs / FrameCount;
+			const double MaxT = FMath::Max3(G, R, U);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PERF2] game %.1fms / render %.1fms / GPU %.1fms → **%s 律速**"
+			            "（目標 16.7ms）"),
+			       G, R, U,
+			       MaxT == U ? TEXT("GPU") : (MaxT == R ? TEXT("描画スレッド") : TEXT("ゲームスレッド")));
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[SMOKE] NaNResets: %d（0 が条件）"), GXGearNaNResetCount);
 		UE_LOG(LogTemp, Warning, TEXT("[SMOKE] end t=%.0fs map=%s — RequestExit"),

@@ -119,7 +119,18 @@ public:
 	int32 OrbCount = 0;          // 現ステージで集めたオーブ数
 	int32 OrbTotal = 0;          // 通算（リザルト内訳用）
 	float LapAccum = 0.f;        // v12: ラップ検知の角度累積（GameMode が更新）
+	float ParasiteSec = 0.f;     // v13: 残り寄生時間（>0 = 憑いている）
+	float ParasiteCd = 0.f;      // 移転クールダウン
+	int32 ParasiteCarried = 0;   // 通算で憑かれた回数（リザルト/計測）
+	UPROPERTY() TObjectPtr<class UPointLightComponent> ParasiteFx = nullptr;
 	void AddLap();               // v12: 1 周完了（カウント + ラップボーナス）
+	// ===== v13 E-1 寄生（docs/27 §E-1）=====
+	bool HasParasite() const { return ParasiteSec > 0.f; }
+	void AttachParasite(const TCHAR* Why);       // 付着（拾得 / 移転）
+	void TickParasite(float Dt);                 // 時限・効果・消滅
+	bool TryTransferParasite(AXGearPawn* To);    // Clash 接触で相手へ移す（**接触即移転**）
+	float ParasiteSpeedMul() const;   // 寄生中 = PARA_SpeedMul（cpp 実装 = ヘッダは Tuning 非依存）
+	float ParasiteHateMul() const;
 	int32 LapsDone() const;
 	void GrantOrb();             // オーブ取得 → 進化判定
 	void ResetEvolution();       // 執行時: evo 1 + オーブ進行度リセット（既存の evo リセットを包含）

@@ -21,6 +21,7 @@
 #include "Materials/MaterialInterface.h"
 #include "XGearMine.h"
 #include "XGearOrb.h"
+#include "XGearParasite.h"
 #include "XGearWarden.h"
 
 using namespace XGearTuning;
@@ -63,6 +64,13 @@ static FAutoConsoleVariableRef CVarXGearVolFog(
 
 // v11.2: 走行モーション（run）の再生証明用。自機を Guardian の**正面 45m** に置いて固定する。
 // 前方は即 aggro なので Guardian が **10m/s で正面から走って寄ってくる = 画面内に居続ける**。
+// v13: 寄生の**移転**を決定論的に起こす治具（付着 → 接触 → 移転 の連鎖を無人で証明する）
+static float GXGearParaTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearParaTest(
+	TEXT("xgear.ParaTest"), GXGearParaTest,
+	TEXT("v13 寄生移転リグ: この秒数で自機に寄生を付け、最寄りの徘徊機体の直前へ置く（0 = 無効）"),
+	ECVF_Default);
+
 static float GXGearChaseTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearChaseTest(
 	TEXT("xgear.ChaseTest"), GXGearChaseTest,
@@ -353,6 +361,43 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[LOOK] ボリュメトリックフォグ extinction=%.2f を %d 個へ適用"),
 		       GXGearVolFog, NFog);
+	}
+
+	// ---- v13 寄生移転リグ（自機に寄生 → 徘徊機体へ接触させる） --------------------------
+	if (GXGearParaTest > 0.f && !bParaTestDone && SessionTime() >= GXGearParaTest)
+	{
+		bParaTestDone = true;
+		APlayerController* PPC = GetWorld()->GetFirstPlayerController();
+		AXGearPawn* PP = PPC ? Cast<AXGearPawn>(PPC->GetPawn()) : nullptr;
+		AXGearPawn* Near = nullptr;
+		float BestD = 1e18f;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It && PP; ++It)
+		{
+			if (*It == PP || It->IsDying())
+			{
+				continue;
+			}
+			const float D = FVector::Dist2D(It->GetActorLocation(), PP->GetActorLocation());
+			if (D < BestD)
+			{
+				BestD = D;
+				Near = *It;
+			}
+		}
+		if (PP && Near)
+		{
+			PP->AttachParasite(TEXT("リグ"));
+			const FVector To = Near->GetActorLocation()
+				+ (PP->GetActorLocation() - Near->GetActorLocation()).GetSafeNormal2D() * 260.f;
+			PP->DebugHoldAt(FVector(To.X, To.Y, Near->GetActorLocation().Z), 6.f);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PARA] リグ: 自機に寄生を付け %s の 2.6m 手前へ配置（接触 → 移転を待つ）"),
+			       *Near->GetName());
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[PARA] 🔴 リグ不成立（対象の徘徊機体が見つからない）"));
+		}
 	}
 
 	// ---- v11.2 走行検証リグ（正面 45m に固定 → Guardian が走って寄ってくる） --------------
@@ -879,9 +924,27 @@ void AXGearF1GameMode::SpawnEconomy()
 			++NMine;
 		}
 	}
+	// ④ 寄生（E-1）: **外周ループ上**に置く = 走っていると拾ってしまう（避けるか担ぐかの選択）
+	int32 NPara = 0;
+	for (int32 i = 0; i < PARA_FieldCount; ++i)
+	{
+		const float Ang = (2.f * PI * i) / FMath::Max(1, PARA_FieldCount) + 0.4f;
+		const float R = 118.f;
+		const FTransform TF(FRotator::ZeroRotator,
+		                    FVector(FMath::Cos(Ang) * R * M2CM, FMath::Sin(Ang) * R * M2CM, 2.0f * M2CM));
+		if (AXGearParasite* PA = GetWorld()->SpawnActorDeferred<AXGearParasite>(
+				AXGearParasite::StaticClass(), TF, nullptr, nullptr,
+				ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			PA->SpawnTag = TEXT("LOOP");
+			PA->FinishSpawning(TF);
+			++NPara;
+		}
+	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[SESSION] 経済オブジェクト配置: オーブ %d 個（管轄+塔頂上）/ 機雷 %d 個（弦+管轄境界）"),
-	       NOrb, NMine);
+	       TEXT("[SESSION] 経済オブジェクト配置: オーブ %d 個（管轄+塔頂上）/ 機雷 %d 個（弦+管轄境界）"
+	            "/ 寄生 %d 個（外周ループ）"),
+	       NOrb, NMine, NPara);
 }
 
 void AXGearF1GameMode::TickLaps(float Dt)

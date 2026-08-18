@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v12.2 (2026-08-18 不具合26 巡回の二重揺れ/予告なし/常時デバッグ輪)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v13 (2026-08-18 E-1 寄生/60fps)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -571,6 +571,20 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float ORB_PillarNearM   = 22.f;    // これより近い観測者には柱を出さない（視界を塞がない）
 	constexpr float ORB_RadiusM       = 2.4f;    // 取得判定
 	constexpr float ORB_JurInsetM     = 22.f;    // 管轄中心からのオフセット（巣に重ねない）
+	// --- PARASITE（E-1 / docs/27 §E-1 = 呪いの経済）---
+	//   🔴 死の経路は執行のみ = 不変。寄生は**失速へ押す圧**であり、殺す装置ではない。
+	constexpr float PARA_PickupRM   = 2.6f;    // 拾得判定（轢く）
+	constexpr float PARA_DriftRM    = 6.0f;    // 湧き点まわりの徘徊半径
+	constexpr float PARA_DriftSpeed = 0.55f;   // 徘徊の角速度
+	constexpr float PARA_RespawnSec = 45.f;    // 拾われてからの再出現
+	constexpr float PARA_DurSec     = 25.f;    // 憑いている時間（20〜30s の中央）
+	constexpr float PARA_SpeedMul   = 0.85f;   // 速度 −15%
+	constexpr float PARA_EmissiveMul = 2.2f;   // **発光増加**（呪われた者ほど目立つ = 蟲毒の核）
+	constexpr float PARA_HateMul    = 1.30f;   // Guardian ヘイト +30%（弱った獲物の匂い）
+	constexpr float PARA_ExpireDmg  = 25.f;    // 消滅時の小ダメージ（HP 下限 1 は割らない）
+	constexpr float PARA_SwapCdSec  = 0.8f;    // 移転直後の再移転を禁じる（押し付け合いの無限ループ防止）
+	constexpr int32 PARA_FieldCount = 4;       // フィールドに湧かせる数
+
 	// --- MINE_BURST（E-2）---
 	constexpr float MINE_BlastRM      = 13.f;    // 爆風半径
 	constexpr float MINE_Damage       = 34.f;    // ダメージ小（キル装置ではない）

@@ -35,6 +35,10 @@ AXGearOrb::AXGearOrb()
 	Glow->SetAttenuationRadius(26.f * M2CM);
 	Glow->SetLightColor(FLinearColor(0.30f, 0.95f, 1.0f).ToFColor(true));
 	Glow->SetCastShadows(false);
+	// v13 施策A: 描画スレッド律速（実測 render 21.0ms）への対処 = **動的ライトの距離カリング**。
+	//   経済アクタが増えて常時ライトが 24 個増えていた（オーブ 7 + 機雷 13 + 寄生 4）。
+	Glow->SetMaxDrawDistance(VIS_LightCullM * M2CM);
+	Glow->SetMaxDistanceFadeRange(40.f * M2CM);
 }
 
 void AXGearOrb::BeginPlay()

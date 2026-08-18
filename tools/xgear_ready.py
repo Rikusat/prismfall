@@ -166,6 +166,8 @@ def main():
                     help="Guardian 執行演出の強制発火秒（0=無効）")
     ap.add_argument("--hold-at", default="",
                     help="配置検品ホールド '実秒;x_m;y_m;yaw_deg;hold秒'（xgear.HoldAt へ）")
+    ap.add_argument("--para-test", type=float, default=0.0,
+                    help="v13: この秒数で自機に寄生を付け、徘徊機体へ接触させる（移転の証明用）")
     ap.add_argument("--chase-test", type=float, default=0.0,
                     help="v11.2: この秒数で自機を Guardian の正面 45m に置く（run の再生証明用）")
     ap.add_argument("--rear-test", type=float, default=0.0,
@@ -222,6 +224,11 @@ def main():
     #     等のモジュールファイルとテンプレ残骸が同居しており、消すとプロジェクトが壊れる）
     import shutil
     src_files = {f for f in os.listdir(SRC) if f.endswith((".h", ".cpp"))}
+    # v13: XGear5.Build.cs もリポジトリ管理下に置いて同期する（モジュール依存の追加を
+    #      リポジトリ側で再現できるようにする = 以前は UE 側にしか無く再現性の穴だった）
+    _bcs = os.path.join(os.path.dirname(SRC), "XGear5.Build.cs")
+    if os.path.exists(_bcs):
+        shutil.copy2(_bcs, os.path.join(DST, "XGear5.Build.cs"))
     for f in sorted(src_files):
         shutil.copy2(os.path.join(SRC, f), os.path.join(DST, f))
     stale = [f for f in os.listdir(DST)
@@ -321,6 +328,8 @@ def main():
             exec_cmds += f", xgear.RearTest {a.rear_test}"
         if a.chase_test > 0:
             exec_cmds += f", xgear.ChaseTest {a.chase_test}"
+        if a.para_test > 0:
+            exec_cmds += f", xgear.ParaTest {a.para_test}"
         if a.bot_repeat > 0:
             exec_cmds += f", xgear.BotRepeat {a.bot_repeat}"
         if a.exec_extra:

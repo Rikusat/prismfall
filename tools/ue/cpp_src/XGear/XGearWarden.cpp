@@ -683,7 +683,8 @@ AXGearPawn* AXGearWarden::FindSlowestInJurisdiction() const
 		{
 			continue;
 		}
-		const float V = P->GetVelocity().Size2D() / M2CM;
+		// v13 E-1: 寄生されている個体は「弱った獲物の匂い」= 実効速度を下げて優先的に狙わせる
+		const float V = (P->GetVelocity().Size2D() / M2CM) / P->ParasiteHateMul();
 		if (V < BestV)
 		{
 			BestV = V;

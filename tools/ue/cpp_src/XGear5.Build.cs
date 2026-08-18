@@ -1,0 +1,53 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+using UnrealBuildTool;
+
+public class XGear5 : ModuleRules
+{
+	public XGear5(ReadOnlyTargetRules Target) : base(Target)
+	{
+		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+
+		PublicDependencyModuleNames.AddRange(new string[] {
+			"Core",
+			"CoreUObject",
+			"Engine",
+			"InputCore",
+			"EnhancedInput",
+			"AIModule",
+			"StateTreeModule",
+			"GameplayStateTreeModule",
+			"UMG",
+			"Slate",
+			"RenderCore",      // v13: GGameThreadTime / GRenderThreadTime（律速の切り分け）
+			"RHI"              // v13: GGPUFrameTime（GPU 律速の判定）
+		});
+
+		PrivateDependencyModuleNames.AddRange(new string[] { });
+
+		PublicIncludePaths.AddRange(new string[] {
+			"XGear5",
+			"XGear5/Variant_Platforming",
+			"XGear5/Variant_Platforming/Animation",
+			"XGear5/Variant_Combat",
+			"XGear5/Variant_Combat/AI",
+			"XGear5/Variant_Combat/Animation",
+			"XGear5/Variant_Combat/Gameplay",
+			"XGear5/Variant_Combat/Interfaces",
+			"XGear5/Variant_Combat/UI",
+			"XGear5/Variant_SideScrolling",
+			"XGear5/Variant_SideScrolling/AI",
+			"XGear5/Variant_SideScrolling/Gameplay",
+			"XGear5/Variant_SideScrolling/Interfaces",
+			"XGear5/Variant_SideScrolling/UI"
+		});
+
+		// Uncomment if you are using Slate UI
+		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
+
+		// Uncomment if you are using online features
+		// PrivateDependencyModuleNames.Add("OnlineSubsystem");
+
+		// To include OnlineSubsystemSteam, add it to the plugins section in your uproject file with the Enabled attribute set to true
+	}
+}

@@ -55,5 +55,6 @@ private:
 	int32 ShotCount = 0;
 	// v9: [PERF] 平均フレーム時間（60fps 検証 = field.glb 1.84M tris の実測報告）
 	double FrameAccumSec = 0.0;
+	double PerfGameMs = 0.0, PerfRenderMs = 0.0, PerfGpuMs = 0.0;   // v13: CPU/GPU 律速の切り分け
 	int64 FrameCount = 0;
 };

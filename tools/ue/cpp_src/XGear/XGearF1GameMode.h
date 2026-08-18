@@ -74,6 +74,7 @@ private:
 	bool bHoldAtDone = false;        // xgear.HoldAt（配置検品ホールド）の発火済みフラグ
 	bool bRearTestDone = false;      // v11.2: xgear.RearTest（背後接近リグ）の発火済みフラグ
 	bool bChaseTestDone = false;     // v11.2: xgear.ChaseTest（走行検証リグ）の発火済みフラグ
+	bool bParaTestDone = false;      // v13: xgear.ParaTest（寄生移転リグ）の発火済みフラグ
 	float AppliedVolFog = -1.f;      // v11.2: xgear.VolFog の適用済み値（変化時だけ流す）
 	float AppliedSunPitch = -999.f;  // v12: xgear.SunPitch / SunLux / ExposureEV の適用済み値
 	float AppliedSunLux = -1.f;

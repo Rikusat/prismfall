@@ -274,7 +274,9 @@ float AXGearPawn::HPn() const
 // ---- docs/18 §7: クラス×進化の実効値 ------------------------------------------
 float AXGearPawn::VMaxEff() const
 {
-	return HndClass[HndClassIdx].VMax * EvoVmax[FMath::Clamp(EvoStage, 1, 3) - 1];
+	// v13 E-1: 寄生中は速度 −15%（凍結値ではなく CFG。失速へ押す圧であり即死ではない）
+	return HndClass[HndClassIdx].VMax * EvoVmax[FMath::Clamp(EvoStage, 1, 3) - 1]
+		* ParasiteSpeedMul();
 }
 float AXGearPawn::Omega0Eff() const
 {
@@ -433,6 +435,7 @@ FXGearClashParty AXGearPawn::MakeParty() const
 void AXGearPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	TickParasite(DeltaSeconds);   // v13 E-1: 寄生の時限・演出・消滅
 
 	// クライアントの受信側（他者の機体）: 補間と見た目だけ。判定は一切走らせない（§0 サーバ権威）
 	if (GetLocalRole() == ROLE_SimulatedProxy)
@@ -1726,6 +1729,110 @@ void AXGearPawn::ResetEvolution()
 	}
 }
 
+// ===== v13 E-1 寄生（docs/27 §E-1「呪いの経済」）=========================================
+// 押し付け合える負債。拾うと遅く・**光って目立ち**・Guardian に狙われやすくなる。
+// 相手にぶつければ手放せる = 「運び屋」戦術（わざと拾って敵に押し付ける）が成立する。
+float AXGearPawn::ParasiteSpeedMul() const { return HasParasite() ? PARA_SpeedMul : 1.f; }
+float AXGearPawn::ParasiteHateMul() const { return HasParasite() ? PARA_HateMul : 1.f; }
+
+void AXGearPawn::AttachParasite(const TCHAR* Why)
+{
+	const bool bWasClean = !HasParasite();
+	ParasiteSec = PARA_DurSec;
+	++ParasiteCarried;
+	if (!ParasiteFx)
+	{
+		ParasiteFx = NewObject<UPointLightComponent>(this, TEXT("ParasiteFx"));
+		ParasiteFx->SetupAttachment(RootComponent);
+		ParasiteFx->RegisterComponent();
+		ParasiteFx->SetRelativeLocation(FVector(0.f, 0.f, 60.f));
+		ParasiteFx->SetAttenuationRadius(18.f * M2CM);
+		ParasiteFx->SetLightColor(FLinearColor(0.62f, 1.0f, 0.18f).ToFColor(true));
+		ParasiteFx->SetCastShadows(false);
+	}
+	ParasiteFx->SetVisibility(true);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PARA] %s に寄生（%s）%.0fs / 速度 ×%.2f / 発光 ×%.1f / ヘイト ×%.2f%s"),
+	       *GetName(), Why, PARA_DurSec, PARA_SpeedMul, PARA_EmissiveMul, PARA_HateMul,
+	       bWasClean ? TEXT("") : TEXT("（上書き）"));
+}
+
+void AXGearPawn::TickParasite(float Dt)
+{
+	if (ParasiteCd > 0.f)
+	{
+		ParasiteCd -= Dt;
+	}
+	if (!HasParasite())
+	{
+		if (ParasiteFx && ParasiteFx->IsVisible())
+		{
+			ParasiteFx->SetVisibility(false);
+		}
+		return;
+	}
+	ParasiteSec -= Dt;
+	// 呪われた者ほど目立つ = 明滅（周囲からも Guardian からも見つかる）
+	if (ParasiteFx)
+	{
+		const float K = 0.6f + 0.4f * FMath::Sin(GetWorld()->GetTimeSeconds() * 7.f);
+		ParasiteFx->SetIntensity(VIS_UnderGlowIntensity * PARA_EmissiveMul * K);
+	}
+	if (UnderGlow)
+	{
+		UnderGlow->SetIntensity(VIS_UnderGlowIntensity * PARA_EmissiveMul);
+	}
+	if (ParasiteSec <= 0.f)
+	{
+		ParasiteSec = 0.f;
+		// 🔴 消滅時の小ダメージ。**HP 下限 1**（死の経路は執行のみ = 不変）
+		const float Before = HP;
+		HP = FMath::Max(1.f, HP - PARA_ExpireDmg);
+		if (ParasiteFx)
+		{
+			ParasiteFx->SetVisibility(false);
+		}
+		if (UnderGlow)
+		{
+			UnderGlow->SetIntensity(VIS_UnderGlowIntensity);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[PARA] %s の寄生が消滅（小ダメージ HP %.0f→%.0f / 下限 1）"),
+		       *GetName(), Before, HP);
+	}
+}
+
+bool AXGearPawn::TryTransferParasite(AXGearPawn* To)
+{
+	// 【暫定裁定 V13-2】**接触即移転**（RPMn 優位などの条件は付けない）。
+	//   厳しい条件は横インタラクションを殺す = docs/27 の見解を採用し、まず実測する。
+	if (!HasParasite() || !To || To == this || To->IsDying() || To->IsImmune())
+	{
+		return false;
+	}
+	if (ParasiteCd > 0.f || To->ParasiteCd > 0.f || To->HasParasite())
+	{
+		return false;   // 直後の押し返し禁止（無限ループ防止）
+	}
+	const float Rest = ParasiteSec;
+	ParasiteSec = 0.f;
+	ParasiteCd = PARA_SwapCdSec;
+	if (ParasiteFx)
+	{
+		ParasiteFx->SetVisibility(false);
+	}
+	if (UnderGlow)
+	{
+		UnderGlow->SetIntensity(VIS_UnderGlowIntensity);
+	}
+	To->AttachParasite(TEXT("移転"));
+	To->ParasiteSec = FMath::Max(Rest, PARA_DurSec * 0.5f);   // 残り時間を引き継ぐ（最低半分）
+	To->ParasiteCd = PARA_SwapCdSec;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PARA] 移転 %s → %s（残り %.1fs を引き継ぎ / 双方 %.1fs は再移転不可）"),
+	       *GetName(), *To->GetName(), To->ParasiteSec, PARA_SwapCdSec);
+	return true;
+}
+
 void AXGearPawn::AddLap()
 {
 	++LapCount;
@@ -1866,6 +1973,16 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[VIS] gear model %s が未インポート — 現行メッシュを維持"), *Key);
 		}
+		return;
+	}
+	// 🔴 v13 横展開（不具合25 と同型の予防）: **戻り値が非 null でも描画できるとは限らない**。
+	//    巨大メッシュはコンパイル中でも LoadObject が成功し、差し替えると**自機が透明**になる。
+	//    → コンパイル中・描画資源なしなら**現行メッシュを維持**して 🔴 を出す（黙って消さない）。
+	if (GearMesh->IsCompiling() || !GearMesh->GetRenderData())
+	{
+		UE_LOG(LogTemp, Error,
+		       TEXT("[VIS] 🔴 gear model %s は%s → **現行メッシュを維持**（透明な機体を作らない）"),
+		       *Key, GearMesh->IsCompiling() ? TEXT("コンパイル中") : TEXT("描画資源なし"));
 		return;
 	}
 	Body->SetStaticMesh(GearMesh);
@@ -2511,6 +2628,14 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 		: (Mine.Location - Theirs.Location).GetSafeNormal2D();
 
 	AXGearPawn* OtherPawn = Cast<AXGearPawn>(Other);
+	// v13 E-1: **接触で寄生が移る**（勝敗に関係なく = 押し付けが戦術になる）
+	if (OtherPawn)
+	{
+		if (!TryTransferParasite(OtherPawn))
+		{
+			OtherPawn->TryTransferParasite(this);
+		}
+	}
 	AXGearPawn* Loser = bIWin ? OtherPawn : this;
 	AXGearPawn* Winner = bIWin ? this : OtherPawn;
 	if (Loser)

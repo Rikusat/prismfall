@@ -476,6 +476,7 @@ try:
     make_simple_mat("M_XG_OrbGlow", (0.02, 0.05, 0.07), 0.25, emis_rgb=(0.30, 0.95, 1.00), emis_k=9.0)
     make_simple_mat("M_XG_Pillar", (0.00, 0.00, 0.00), 0.9, emis_rgb=(0.35, 0.95, 1.00), emis_k=14.0)
     make_simple_mat("M_XG_MineGlow", (0.05, 0.02, 0.01), 0.35, emis_rgb=(1.00, 0.35, 0.10), emis_k=6.0)
+    make_simple_mat("M_XG_ParaGlow", (0.03, 0.05, 0.01), 0.3, emis_rgb=(0.62, 1.00, 0.18), emis_k=7.0)
     make_simple_mat("M_XG_ChordWall", (0.02, 0.02, 0.03), 0.5, emis_rgb=(1.00, 0.12, 0.30), emis_k=3.0)
     m_zone = {z: make_simple_mat(f"M_F1_Ore2_{z}", (0.02, 0.02, 0.03), 0.3,
                                  emis_rgb=ZONE_HUE[z], emis_k=2.8) for z in ZONE_HUE}
