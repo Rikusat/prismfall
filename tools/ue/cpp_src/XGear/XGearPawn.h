@@ -154,6 +154,18 @@ public:
 	float LastClashAt = -1e9f;   // その Clash の時刻（World 秒）
 	float LastClashRivalScore = 0.f;   // その時点の「相手（＝加害者）」のスコア
 	int32 UpsetCount = 0;        // 下剋上の成立回数（リザルト内訳）
+	// ===== v15 検収カウンタ（🔴 計測のみ = 挙動には一切影響しない） =====
+	//   目的: Ric が 8 分プレイ中に 7 項目を意識しなくて済むようにする。
+	//         「気づかなかったが起きていた」を終了画面とログで後から確認できる形にする。
+	int32 StallCredits = 0;      // 相手を失速させた回数（下剋上でない分も含む）
+	int32 ParasitePushed = 0;    // 寄生を相手へ移した回数
+	int32 StealthSpottedN = 0;   // 消灯中に見つかった回数
+	int32 ExecutedN = 0;         // 執行された回数
+	int32 ExecutedWhileVuln = 0; // うち失速中（残りは非失速の一撃執行）
+	float StealthSecTotal = 0.f; // 消灯していた総秒数
+	int32 BlkStealthUses = 0;    // 停電中に消灯した回数（C-1 × A-1 の相乗が起きたか）
+	float BlkScoreGain = 0.f;    // 停電中に得たスコア
+	int32 BlkClashes = 0;        // 停電中の交戦回数
 	float ScoreFromStall = 0.f, ScoreFromUpset = 0.f;
 	void AwardStallCredit();     // VULNERABLE 遷移時に、窓内の Clash 加害者へ帰属加点
 	int32 LapsDone() const;

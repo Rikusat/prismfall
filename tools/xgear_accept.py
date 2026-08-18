@@ -1,0 +1,179 @@
+"""xgear_accept.py — 実走ログから **検収レポート**を自動生成する（v15 タスク1-2 / 1-3）
+
+目的: Ric がログを読まずに「**何が起きた試合だったか**」を把握できるようにする。
+      さらに、機械判定できる項目は **CC が先に判定**し、Ric に残すのは「面白いか」だけにする。
+
+  py -3 tools/xgear_accept.py            # 最新の実走ログを自動選択
+  py -3 tools/xgear_accept.py <log>
+
+出力は 3 部:
+  ① 何が起きた試合か  — フェーズ別スコア推移 / 執行 / 順位
+  ② 検収項目の実績    — v13/v14 の 7 項目が実際に発生したか（発生していなければそう言う）
+  ③ **CC の先行判定** — 機械で判定できるものは合否を出す。
+                        🔴 「面白いか」だけは機械では測れないので Ric に残す
+
+🔴 **発生しなかったことを黙らない**。要素が出番ゼロだったなら「出番が無かった」と書く。
+   出番の無い要素について感想は訊けない（= 検収の質が落ちる）。
+"""
+
+import glob
+import io
+import os
+import re
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+LOGDIR = r"C:\UE\XGear5\Saved\Logs"
+
+
+def pick_log(argv):
+    if len(argv) > 1 and os.path.exists(argv[1]):
+        return argv[1]
+    best, best_mt = None, -1
+    for f in glob.glob(os.path.join(LOGDIR, "XGear5*.log")):
+        try:
+            head = io.open(f, encoding="utf-8", errors="replace").read(400000)
+        except OSError:
+            continue
+        if "XGearF1GameMode ACTIVE" not in head:
+            continue
+        mt = os.path.getmtime(f)
+        if mt > best_mt:
+            best, best_mt = f, mt
+    return best
+
+
+def strip(line, tag):
+    i = line.find(tag)
+    return line[i:].strip() if i >= 0 else line.strip()
+
+
+def main():
+    f = pick_log(sys.argv)
+    if not f:
+        print("🔴 F1/F2 の実走ログが見つからない（%s）" % LOGDIR)
+        return 1
+    L = io.open(f, encoding="utf-8", errors="replace").read().splitlines()
+    tag = next((x[x.find("XGear cpp"):][:60] for x in L if "XGear cpp v" in x), "(build tag なし)")
+    smoke = any("[SMOKE] start" in x for x in L)
+
+    print("=" * 96)
+    print("検収レポート  %s（%d 行）" % (os.path.basename(f), len(L)))
+    print("  %s / %s" % (tag, "無人スモーク（実機ではない）" if smoke else "**手動実走**"))
+
+    # ---------- ① 何が起きた試合か ----------
+    print("=" * 96)
+    print("① 何が起きた試合か")
+    phase = [strip(x, "[SESSION]") for x in L if "[SESSION] フェーズ" in x]
+    for p in phase:
+        print("   " + p[:120])
+    for p in [strip(x, "[ACCEPT]") for x in L if "[ACCEPT] フェーズ区切り" in x]:
+        print("   " + p[:120])
+    if not phase:
+        print("   ⚠ フェーズ遷移なし = 4:00 に到達していない（8 分走っていない試合）")
+    execs = [strip(x, "[SCORE]") for x in L if "[SCORE]" in x and "執行" in x]
+    print("   執行 %d 回" % len(execs))
+    for e in execs[-4:]:
+        print("      " + e[:110])
+
+    # ---------- ② 検収項目の実績 ----------
+    print("=" * 96)
+    print("② 検収項目の実績（ゲーム側が出した [ACCEPT] ブロック）")
+    acc = [strip(x, "[ACCEPT]") for x in L if "[ACCEPT]" in x and "フェーズ区切り" not in x]
+    # 🔴 ブロックは中間サマリでも出る（累積値）。**最後の 1 ブロックだけ**が試合の結果。
+    #    全部並べると「同じことが 3 回書いてある」ように見えて、かえって読めなくなる。
+    head = "──"
+    starts = [i for i, a in enumerate(acc) if head in a]
+    if starts:
+        acc = acc[starts[-1]:]
+    if acc:
+        for a in acc:
+            print("   " + a[:140])
+    else:
+        print("   ⚠ [ACCEPT] ブロックが無い（v15 より前のバイナリ / 終了画面まで到達していない）")
+
+    # ---------- ③ CC の先行判定 ----------
+    print("=" * 96)
+    print("③ CC の先行判定（機械で判定できるもの。🔴 「面白いか」は判定しない）")
+
+    def count(pat):
+        return len([x for x in L if pat in x])
+
+    checks = []
+    # A-1 消灯 — 発動と解除の対がログに出ているか
+    stl_on = count("[STEALTH]") and count("消灯（")
+    stl_off = count("点灯（解除フレア")
+    checks.append((
+        "A-1 消灯が機構として動いた",
+        stl_on > 0 and stl_off > 0,
+        "発動 %d / 解除 %d" % (stl_on, stl_off),
+        "自機が一度も C キーを押していない可能性 → 検収時に使ってもらう必要がある"))
+    # D-2 下剋上 — 「発動しうる状況」と「実際の発動」を分けて判定する
+    stall = count("を失速させた")
+    upset = count("⚡UPSET")
+    checks.append((
+        "D-2 が発動しうる状況（Clash で相手を失速させた）が起きた",
+        stall > 0,
+        "失速させた %d 回（うち下剋上 %d 回）" % (stall, upset),
+        "🔴 一度も起きていない = 下剋上の可否を Ric に訊いても答えられない"))
+    # C-1 停電 — 発火 + 復帰の読み戻しが OK か
+    blk = count("[BLACKOUT] リグ発火") + count("[BLACKOUT] 第")
+    blk_ok = count("未復帰の発光メッシュ 0 体 → OK")
+    checks.append((
+        "C-1 停電が発火し、環境光が完全復帰した",
+        blk > 0 and blk_ok > 0,
+        "発火 %d 回 / 復帰の読み戻し OK %d 回" % (blk, blk_ok),
+        "停電が起きていない（4:00 に到達していない）か、復帰が不完全"))
+    # 好敵手化 — archetype が 3 種に分離して存在するか
+    arch = set(re.findall(r"= \*\*(EXECUTOR|STALKER|COLLECTOR)\*\*", "\n".join(L)))
+    hunts = count("→HUNT")
+    checks.append((
+        "徘徊機体の archetype が分離して存在した",
+        len(arch) >= 2,
+        "検出 %s / HUNT 遷移 %d 回" % ("・".join(sorted(arch)) or "なし", hunts),
+        "性格が偏っている（同じ archetype しか湧いていない）"))
+    # E-1 寄生 — 付着と移転
+    para_on = count("に寄生（")
+    para_mv = count("[PARA] 移転")
+    checks.append((
+        "E-1 寄生が付着した",
+        para_on > 0,
+        "付着 %d 回 / 移転 %d 回" % (para_on, para_mv),
+        "寄生に一度も触れていない = 押し付け合いの可否を訊けない"))
+    # 性能
+    m = re.findall(r"\[PERF\] avg frame ([\d.]+)ms", "\n".join(L))
+    fps_ok = bool(m) and float(m[-1]) <= 16.7
+    checks.append((
+        "60fps を維持した",
+        fps_ok,
+        ("%.1fms" % float(m[-1])) if m else "計測なし",
+        "描画負荷が上がっている"))
+    # NaN
+    nan = re.findall(r"NaNResets[:=] ?(\d+)", "\n".join(L))
+    checks.append((
+        "NaN が出ていない",
+        bool(nan) and nan[-1] == "0",
+        "NaNResets=%s" % (nan[-1] if nan else "不明"),
+        "数値破綻が起きている"))
+
+    ng = 0
+    for name, ok, detail, why in checks:
+        print("   %s %-44s %s" % ("✅" if ok else "🔴", name, detail))
+        if not ok:
+            ng += 1
+            print("        → %s" % why)
+
+    print("=" * 96)
+    print("🔴 Ric に残る判断（機械では測れない）: **面白いか**。具体的には")
+    print("   ・消灯の「見えない代わりに自分も見えない」という取引は割に合うか")
+    print("   ・下剋上に狙われる/狙う緊張は気持ちいいか")
+    print("   ・停電 10 秒は怖いか（暗すぎて理不尽ではないか）")
+    print("   ・徘徊機体が「読める」と感じるか")
+    print("   ・そして **もう 1 回やりたいか**（a 面白かった / b 悔しい・次はこうする）")
+    if ng:
+        print("⚠ 先行判定で %d 件が未達 — 上の 🔴 は**検収の前に CC 側で潰すべきもの**" % ng)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

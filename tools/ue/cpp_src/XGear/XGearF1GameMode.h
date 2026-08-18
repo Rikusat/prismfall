@@ -102,6 +102,20 @@ private:
 	float BlackoutRecT = 0.f;        // 復帰の点滅の残り
 	float AppliedBlkK = 1.f;         // 直近に適用した減光係数
 	int32 BlackoutCount = 0;         // 実施回数（検証用）
+
+public:
+	// ===== v15 検収支援（🔴 計測のみ = 挙動には一切影響しない） =====
+	bool IsBlackout() const { return BlackoutT >= 0.f; }
+	// 徘徊機体が HUNT に入ったとき BotBrain から呼ばれる（archetype 別の遭遇回数）
+	void NoteAgentHunt(const TCHAR* Arch, bool bVsPlayer);
+	void AppendAcceptanceReport(TArray<FString>& Out) const;   // 終了画面 + ログの検収ブロック
+
+private:
+	TMap<FString, int32> HuntByArch;      // archetype → HUNT 回数
+	TMap<FString, int32> HuntVsPlayerByArch;
+	float BlkScore0 = -1.f;               // 停電開始時の自機スコア
+	int32 BlkStealth0 = 0;                // 停電開始時の消灯回数
+	float PhaseScore0 = 0.f;              // 直前フェーズ開始時の自機スコア
 	TMap<TObjectPtr<AActor>, float> BlkBaseLux;   // 停電前の素の強度（戻す時の真値）
 	float BlkSunLux = -1.f;
 	float BlkSkyLux = -1.f;

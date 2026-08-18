@@ -5,6 +5,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "XGearPawn.h"
+#include "XGearF1GameMode.h"
 #include "XGearOrb.h"
 #include "XGearPickup.h"
 #include "XGearTuning.h"
@@ -164,6 +165,14 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 			static const TCHAR* N[] = {TEXT("COLLECT"), TEXT("HUNT"), TEXT("FLEE")};
 			UE_LOG(LogTemp, Log, TEXT("[MOB] agent %s(%s) %s→%s"),
 			       *P->GetName(), ArchetypeName(), N[Prev], N[AgentState]);
+			// v15 検収（🔴 計測のみ = 判断には使わない）: archetype 別の狩り回数を GameMode へ
+			if (AgentState == 1)
+			{
+				if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+				{
+					F1->NoteAgentHunt(ArchetypeName(), Rival && Rival->IsPlayerControlled());
+				}
+			}
 		}
 	}
 

@@ -153,6 +153,7 @@ void AXGearPawn::AwardStallCredit()
 	// 下剋上の判定は **Clash 時点のスコア差**で行う（失速までの数秒で順位が入れ替わっても、
 	// 「格上に挑んだ」という行為の事実は変わらない = 行為への報酬という性格を保つ）
 	const bool bUpset = (Score > By->LastClashRivalScore);
+	++By->StallCredits;   // v15 検収カウンタ（計測のみ）
 	By->AddScore(SCORE_StallBase, bUpset ? TEXT("UPSET") : TEXT("STALL"));
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[SCORE] %s%s が %s を失速させた（相手 %.0f vs 自分 %.0f / Clash から %.1fs）"),
@@ -1574,6 +1575,11 @@ void AXGearPawn::ExecuteKill(AActor* Executor)
 	}
 
 	{
+		++ExecutedN;                         // v15 検収カウンタ（計測のみ）
+		if (bVulnerable)
+		{
+			++ExecutedWhileVuln;
+		}
 		const float Before = Score;
 		Score *= (1.f - DeathScoreLoss);     // death_score_loss 0.40（不変 / docs/15 §3）
 		ScoreLost += (Before - Score);
@@ -1905,6 +1911,7 @@ bool AXGearPawn::TryTransferParasite(AXGearPawn* To)
 	{
 		UnderGlow->SetIntensity(VIS_UnderGlowIntensity);
 	}
+	++ParasitePushed;   // v15 検収カウンタ（計測のみ）
 	To->AttachParasite(TEXT("移転"));
 	To->ParasiteSec = FMath::Max(Rest, PARA_DurSec * 0.5f);   // 残り時間を引き継ぐ（最低半分）
 	To->ParasiteCd = PARA_SwapCdSec;
@@ -1951,6 +1958,7 @@ void AXGearPawn::NoteSpotted(const TCHAR* By)
 		return;
 	}
 	bStealthSpotted = true;
+	++StealthSpottedN;   // v15 検収カウンタ（計測のみ）
 	UE_LOG(LogTemp, Warning, TEXT("[STEALTH] %s は消灯中に見つかった（%s）"), *GetName(), By);
 }
 
@@ -1963,6 +1971,7 @@ void AXGearPawn::TickStealth(float Dt)
 	const bool bWas = IsStealth();
 	if (bWas)
 	{
+		StealthSecTotal += Dt;   // v15 検収カウンタ（計測のみ）
 		StealthT -= Dt;
 		if (StealthT <= 0.f)
 		{
@@ -2796,6 +2805,14 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 		: (Mine.Location - Theirs.Location).GetSafeNormal2D();
 
 	AXGearPawn* OtherPawn = Cast<AXGearPawn>(Other);
+	// v15 検収カウンタ（計測のみ）: 停電中の交戦は「暗闇で戦えたか」の指標
+	if (IsPlayerControlled())
+	{
+		if (AXGearF1GameMode* BF1 = AXGearF1GameMode::Get(GetWorld()); BF1 && BF1->IsBlackout())
+		{
+			++BlkClashes;
+		}
+	}
 	// v13 E-1: **接触で寄生が移る**（勝敗に関係なく = 押し付けが戦術になる）
 	if (OtherPawn)
 	{

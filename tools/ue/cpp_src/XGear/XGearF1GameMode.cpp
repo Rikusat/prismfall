@@ -698,7 +698,64 @@ void AXGearF1GameMode::LogSummary(bool /*bFinal*/)
 	UE_LOG(LogTemp, Warning,
 	       TEXT("参考帯: F1-1 侵入≥3/5分 | F1-2 中立:管轄 ≈ 40:60 | F1-3 回避 40〜70%% かつ")
 	       TEXT("「命中のうち複合交戦中」比率 ≥50%%（🧪 中核 = 単独では避けられ、交戦中に刺さる） | F1-4 ≥1"));
+	// v15 タスク1-2: 検収ブロックをログにも出す（tools/xgear_log.py が拾って自動レポート化する）
+	{
+		TArray<FString> Acc;
+		AppendAcceptanceReport(Acc);
+		for (const FString& L : Acc)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[ACCEPT] %s"), *L);
+		}
+	}
 	UE_LOG(LogTemp, Warning, TEXT("⚠ このサマリを丸ごと CC へ（[LOOP]/[F1]/[WARDEN]/[B3] 生イベント行も添付歓迎）"));
+}
+
+void AXGearF1GameMode::NoteAgentHunt(const TCHAR* Arch, bool bVsPlayer)
+{
+	// v15 検収: 「どの性格の個体が、何回、自分を狙いに来たか」= archetype が実際に分離して
+	//   行動したかの機械証明。読める相手になっているかは最終的に Ric の体感だが、
+	//   **行動が分離しているか自体は数字で先に判定できる**（要求 1-3）。
+	HuntByArch.FindOrAdd(FString(Arch))++;
+	if (bVsPlayer)
+	{
+		HuntVsPlayerByArch.FindOrAdd(FString(Arch))++;
+	}
+}
+
+void AXGearF1GameMode::AppendAcceptanceReport(TArray<FString>& Out) const
+{
+	// 🔴 v15 タスク1: Ric が 8 分プレイ中に 7 項目を意識しなくて済むようにする。
+	//    プレイ中は「面白いか」だけを見てもらい、**実績は終わってから見せる**。
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P)
+	{
+		return;
+	}
+	Out.Add(TEXT("──────── 検収項目の実績（気づかなくても起きていたこと） ────────"));
+	Out.Add(FString::Printf(
+		TEXT("A-1 消灯: %d 回 / 計 %.1fs / 見つかった %d 回（%s）"),
+		P->StealthUses, P->StealthSecTotal, P->StealthSpottedN,
+		P->StealthUses == 0 ? TEXT("🔴 未使用 = C キー") : TEXT("使用あり")));
+	Out.Add(FString::Printf(
+		TEXT("D-2 下剋上: %d 回（失速させた %d 回中）/ 得点 %.0f（通常の失速 %.0f）"),
+		P->UpsetCount, P->StallCredits, P->ScoreFromUpset, P->ScoreFromStall));
+	Out.Add(FString::Printf(
+		TEXT("C-1 停電: %d 回 / 暗転中に スコア +%.0f・消灯 %d 回・交戦 %d 回"),
+		BlackoutCount, P->BlkScoreGain, P->BlkStealthUses, P->BlkClashes));
+	Out.Add(FString::Printf(
+		TEXT("E-1 寄生: 憑かれた %d 回 / 押し付けた %d 回"),
+		P->ParasiteCarried, P->ParasitePushed));
+	FString Arch;
+	for (const TPair<FString, int32>& Kv : HuntByArch)
+	{
+		Arch += FString::Printf(TEXT("%s %d回(自機 %d) "), *Kv.Key, Kv.Value,
+		                        HuntVsPlayerByArch.FindRef(Kv.Key));
+	}
+	Out.Add(FString::Printf(TEXT("徘徊機体の狩り: %s"),
+	                        Arch.IsEmpty() ? TEXT("（HUNT なし）") : *Arch));
+	Out.Add(FString::Printf(TEXT("執行された %d 回（失速中 %d / 非失速の一撃 %d）"),
+	                        P->ExecutedN, P->ExecutedWhileVuln, P->ExecutedN - P->ExecutedWhileVuln));
 }
 
 void AXGearF1GameMode::AppendScreenSummary(TArray<FString>& Out) const
@@ -729,6 +786,7 @@ void AXGearF1GameMode::AppendScreenSummary(TArray<FString>& Out) const
 	                        CountOf(TEXT("CRYSTAL")),
 	                        ZoneCrystal.FindRef(TEXT("A")), ZoneCrystal.FindRef(TEXT("B")),
 	                        ZoneCrystal.FindRef(TEXT("C")), ZoneCrystal.FindRef(TEXT("N")), MobKills));
+	AppendAcceptanceReport(Out);   // v15: 検収項目の実績を終了画面へ
 }
 
 // ===================== v12 進行・経済層の実装（docs/26 §7a）==============================
@@ -1125,6 +1183,15 @@ void AXGearF1GameMode::TickBlackout(float Dt)
 		       BlackoutIdx + 1, T, BlackoutIdx == 0 ? TEXT("圧縮期") : TEXT("収束期"),
 		       BLK_DelaySec, BLK_DurSec);
 		++BlackoutIdx;
+		// v15 検収: 停電中に自機が何をしたかを差分で拾う（計測のみ）
+		if (APlayerController* BPC = GetWorld()->GetFirstPlayerController())
+		{
+			if (AXGearPawn* BP = Cast<AXGearPawn>(BPC->GetPawn()))
+			{
+				BlkScore0 = BP->Score;
+				BlkStealth0 = BP->StealthUses;
+			}
+		}
 		ApplyBlackout(0.f);
 		return;
 	}
@@ -1135,6 +1202,17 @@ void AXGearF1GameMode::TickBlackout(float Dt)
 		{
 			BlackoutT = -1.f;
 			BlackoutRecT = BLK_RecoverSec;
+			if (APlayerController* BPC = GetWorld()->GetFirstPlayerController())
+			{
+				if (AXGearPawn* BP = Cast<AXGearPawn>(BPC->GetPawn()); BP && BlkScore0 >= 0.f)
+				{
+					BP->BlkScoreGain += FMath::Max(0.f, BP->Score - BlkScore0);
+					BP->BlkStealthUses += (BP->StealthUses - BlkStealth0);
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[BLACKOUT] 暗転中の自機: スコア +%.0f / 消灯 %d 回 / 交戦 %d 回"),
+					       BP->Score - BlkScore0, BP->StealthUses - BlkStealth0, BP->BlkClashes);
+				}
+			}
 			UE_LOG(LogTemp, Warning, TEXT("[BLACKOUT] 復帰開始（%.1fs かけて点滅しながら戻る）"),
 			       BLK_RecoverSec);
 		}
@@ -1218,11 +1296,23 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 		: (T < SES_CompressEndSec ? ESesPhase::Compress : ESesPhase::Converge);
 	if (Want != CurPhase)
 	{
+		const FString PrevName = PhaseName();
 		CurPhase = Want;
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[SESSION] フェーズ → %s（t=%.0fs / 全 %.0fs）%s"),
 		       *PhaseName(), T, SES_TotalSec,
 		       CurPhase == ESesPhase::Converge ? TEXT("スコア ×2.0・管轄拡大 開始") : TEXT(""));
+		// v15 検収（計測のみ）: フェーズ別のスコア推移。「どのフェーズで稼いだ試合か」を後から読む
+		if (APlayerController* SPC = GetWorld()->GetFirstPlayerController())
+		{
+			if (AXGearPawn* SP = Cast<AXGearPawn>(SPC->GetPawn()))
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[ACCEPT] フェーズ区切り %s 終了時 自機スコア %.0f（この区間 +%.0f / EVO %d）"),
+				       *PrevName, SP->Score, SP->Score - PhaseScore0, SP->EvoStage);
+				PhaseScore0 = SP->Score;
+			}
+		}
 	}
 
 	// ---- 弦の封鎖（予告 → 封鎖）----
