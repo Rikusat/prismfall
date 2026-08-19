@@ -42,7 +42,11 @@ ED = os.path.join(ENGINE, "Binaries", "Win64", "UnrealEditor.exe")
 DEFAULT_MAP = "/Game/XGear/Maps/XGear_F1"
 CONTENT_SCRIPTS = ["02_import_ai_assets.py", "07_build_field.py", "09_build_handling.py"]   # 冪等
 F2_MAP = "/Game/XGear/Maps/XGear_F2"
-F2_CONTENT = ["10_build_f2.py", "11_reimport_gears.py", "12_import_guardian_motions.py"]
+# 🔴 不具合30 の付随調査で判明: **02 が f2 の列に無かった**ため、`--field f2` では
+#    `KING_GATE_01`（v19 で KEYS に追加した王の扉）が**永久に取り込まれず、扉が出なかった**。
+#    02 は冪等（既存キーは skip）なので列に入れて構わない。
+F2_CONTENT = ["02_import_ai_assets.py", "10_build_f2.py", "11_reimport_gears.py",
+              "12_import_guardian_motions.py", "13_build_king_gate_mat.py"]
 #            F-2（docs/25）+ v10.2 機体再取込 + v11 Guardian モーション
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 SHOT_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
@@ -56,6 +60,21 @@ LOOKDEV_SHOTS = "8;15;24.6;25.5;26.5;30;40"
 LOOKDEV_FORCE_ATTACK = 24.0
 
 _DURATIONS = []   # (label, sec) — 最後に一覧を出す
+
+
+def sub_step_label(i, n, step=5, total=6):
+    """content の副ステップ番号（5a/6, 5b/6 …）を**本数から算出**する。
+
+    🔴 不具合30（2026-08-19）: ここは `'abc'[i]` という **3 文字のハードコード**で、
+       content スクリプトが 4 本になった瞬間に IndexError で ready 全体が落ちた。
+       **不具合26（SetState のステート名 9 要素固定配列に 10 番目を足して ACCESS_VIOLATION）
+       と完全に同型**。同型事故が横展開されていなかったので、ここで単一真実源にする。
+       → 本数に依存しない: a..z を超えたら a1, b1 … と桁を足す（何本でも壊れない）。
+    """
+    if n <= 1:
+        return f"{step}/{total}"
+    q, r = divmod(i, 26)
+    return f"{step}{chr(ord('a') + r)}{'' if q == 0 else q}/{total}"
 
 
 def step(n, name, ok, extra=""):
@@ -228,6 +247,20 @@ def main():
     else:
         step(2, "UE プロセスなし", True)
 
+    # 🔴 入口の自己検査を**毎回**回す（v25）。以前は「思い出したら回す」だったので、
+    #    不具合30（ready が落ちる）も BuildTag の陳腐化も**誰も走らせないまま**すり抜けた。
+    #    数秒で終わる（UE に触らない）。落ちたら**ビルドさせない** = 嘘の版で検収させない。
+    _sc = run([sys.executable, os.path.join(REPO, "tools", "test_ready_selfcheck.py")],
+              timeout=120, cwd=REPO)
+    if _sc.returncode != 0:
+        for _l in (_sc.stdout or "").splitlines():
+            print("  " + _l, flush=True)
+        step(3, "入口の自己検査（test_ready_selfcheck.py）", False)
+        sys.exit(2)
+    # 🔴 成功も 1 行出す。**黙って通る検査は「回っていない検査」と区別が付かない**
+    print("[READY 3/6] 入口の自己検査 OK（ラベル生成 / content 列 / 固定長 / BuildTag の陳腐化）",
+          flush=True)
+
     # [3] cpp_src → Source コピー（フラット同期。/MIR 禁止 — Source 直下には XGear5.Build.cs
     #     等のモジュールファイルとテンプレ残骸が同居しており、消すとプロジェクトが壊れる）
     import shutil
@@ -280,12 +313,26 @@ def main():
     else:
         import shutil as _sh
         os.makedirs(STAGE_DIR, exist_ok=True)
+        # 🔴 不具合28（2026-08-18）: Guardian のモーションは **UE へ入る手前で in-place 化**する。
+        #    AI 生成クリップは前進が Hip ボーンに焼き込まれており（walk 体高比 144.7% / run 282.6%）、
+        #    位置を C++ が動かす本作では二重前進 = 「動いて元の場所に戻る」になる（実測 17.6m の往復）。
+        #    リポジトリの原本（82MB×5）は触らず、Saved 配下へ conform 済みの複製を作って読ませる。
+        mconf = os.path.join(REPO, "tools", "conform_motion_inplace.py")
+        msrc = os.path.join(os.path.dirname(UPROJECT), "Saved", "motion_conform")
+        if os.path.exists(mconf):
+            _t0 = time.time()
+            r_m = run([sys.executable, mconf, "--out", msrc], timeout=900)
+            print(f"[READY 5/6] {'OK ' if r_m.returncode == 0 else '🔴 '}モーション in-place conform "
+                  f"({time.time() - _t0:.0f}s) → {msrc}", flush=True)
+            if r_m.returncode != 0:
+                fail_with_log("5/6", "motion conform", (r_m.stdout or "") + (r_m.stderr or ""))
+            os.environ["XG_MOTION_SRC"] = msrc
         wanted = [w.strip() for w in a.content.split(",") if w.strip()]
         base_scripts = F2_CONTENT if a.field == "f2" else CONTENT_SCRIPTS
         scripts = [s for s in base_scripts
                    if not wanted or any(w in s for w in wanted)]
         for i, s in enumerate(scripts):
-            sub_no = f"5{'abc'[i]}/6"
+            sub_no = sub_step_label(i, len(scripts))
             staged = os.path.join(STAGE_DIR, s)
             _sh.copy2(os.path.join(REPO, "tools", "ue", s), staged)
             # 初回インポート（8K テクスチャ×13体）は低メモリ機で 20 分超 → 60 分まで許容

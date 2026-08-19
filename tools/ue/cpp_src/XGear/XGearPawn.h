@@ -219,6 +219,13 @@ public:
 	bool IsInCombat() const { return CombatRegenTimer > 0.f; }   // F-1 計測（複合交戦中の被重撃）
 	bool IsChasedByAnyWarden() const { return bChasedByWarden; } // v8 HUD（R-3 警告の引き継ぎ）
 
+	// ---- v17 UI: 各アクションの状態を 0..1 で返す（1 = 使える / 小さいほど待ち） ----
+	// 「使えない状態が一目で分かること」（Ric 要求）のため、HUD 側では**計算せず読むだけ**にする。
+	float DashReadyFrac() const;
+	float BurstReadyFrac() const;
+	float StealthReadyFrac() const;
+	float StealthActiveFrac() const;   // 消灯の持続（>0 = 消灯中）
+
 	// ---- v8 動画準拠ビジュアル（docs/21 / VisualV8 ゲート・VSlice/V0 不変） ----
 	// キルカメラ（G-5）: 移動は奪わず視線だけ寄せる（動画 9〜11.5s の文法）。Loc = 死の位置
 	void StartKillCam(const FVector& Loc);

@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v14 (2026-08-18 A-1 消灯/D-2 下剋上/C-1 停電/好敵手化)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v25 (2026-08-20 コンセプト確定/オーブ経済/扉・目)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -109,7 +109,12 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// 🔴 調整枠（裁定3 / Ric）: この1つの数字が縦切りの体験を最も強く左右する。
 	//    正解の指標 = L-6 逃走成功率 ≈50%（帯 40〜60%）。帯外なら面白さ判定より先にここを調整する。
 	constexpr float WardenChaseMps      = 10.f;
-	constexpr float WardenPatrolMps     = 4.f;     // 要調整
+	// 🔴 v21.1（Ric 所見「歩くスピードが遅い。もっと徘徊させてほしい」）: 4.0 → **7.0**。
+	//    実効の巡回速度 = 7.0 × GRD_ProwlMul 0.7 = **4.9 m/s**（従来 2.8 の **1.75 倍**）。
+	//    ⚠ 速度を変えたら**歩調の較正を必ず再確認する**（v16 の教訓）。
+	//    walk 帯は 0.3〜18.0 / speed_ref 10.2 なので 4.9m/s は walk のまま（rate 0.48）= 帯の変更不要。
+	//    滑り率は [GRD追跡] の「滑り」で機械判定する。
+	constexpr float WardenPatrolMps     = 7.f;     // 要調整（Ric が数値で追い込める）
 	constexpr float WardenPatrolRadiusM = 60.f;    // 要調整（§2b.6 固定ルート = F-0 中心リング）
 	constexpr float WardenAggroRangeM   = 50.f;    // 要調整
 	constexpr float WardenDeaggroRangeM = 80.f;    // 要調整
@@ -332,6 +337,24 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		int32 NumAttacks;
 		FMobAttack A[2];
 	};
+	// 🔴 v25: **PE のスコアは大きさに比例**する（Ric 裁定「PE は大きさによってスコアが変わる」）。
+	//    差し渡し[m] は `docs/00` §5d のロースター実測値。**固定長の並行配列にしない**
+	//    （docs/13 §13 の規約）ので、キーで引く関数を単一真実源にする。
+	inline float MobSpanM(const FString& Key)
+	{
+		if (Key == TEXT("MON_CRYSTAL_SPIDER"))   { return 0.877f; }
+		if (Key == TEXT("MON_SHARD_GOLEM"))      { return 1.60f; }
+		if (Key == TEXT("MON_SHIELD_CRAB"))      { return 2.14f; }
+		if (Key == TEXT("MON_PRISM_SENTRY"))     { return 2.14f; }
+		if (Key == TEXT("MON_SHARD_HOUND"))      { return 2.00f; }
+		if (Key == TEXT("MON_CRYSTAL_BEHEMOTH")) { return 2.69f; }
+		if (Key == TEXT("MON_CRUSHER_TITAN"))    { return 4.49f; }
+		if (Key == TEXT("MON_APEX_OVERLORD"))    { return 20.35f; }
+		return 1.0f;
+	}
+	// 差し渡し 1m あたりの得点。TITAN(4.49m) が従来の 72 点相当になる係数（既存の体感を壊さない）
+	constexpr float SCORE_MobPerSpanM = 16.0f;
+
 	inline const FMobSpec MobSpecs[] = {
 		{TEXT("MON_CRYSTAL_SPIDER"), 14, 30, 10, 7.0f, 120, 1.0f, 1.0f, 12, 20, 0.85f, 0.90f, 1,
 		 {{TEXT("Lunge"), 0.6f, 0.2f, 3.f, 25, 1.5f, MOB_RpmShockLight, 2.0f, 2, 0}}},
@@ -573,6 +596,16 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float SCORE_LapBonus    = 25.f;    // ラップボーナス（副次 = docs/26 §3c）
 	constexpr float SCORE_OrbBonus    = 20.f;    // オーブはスコアも少し持つ（役割は進化）
 	// --- ENERGY_ORB（E-3・案X = 進化の唯一の経路）---
+	// 🔴 v25 コンセプト確定（Ric）: 「光る球体で機体を強化し、効率よく PE を倒してスコアを競う」
+	//    → **オーブ = 強さのみ / PE = スコア源**。因果は 強化 → 狩りの効率化 → スコア。
+	//    オーブは**目的ではなく手段**。
+	// 🔴 経済の再設計「ミイラ取りがミイラになる」: フィールドへの定期湧きを**廃止**し、
+	//    **執行が起きた地点にドロップ**する。執行の現場には Guardian が居る = 拾いに行くと自分も死ぬ。
+	constexpr int32 ORB_DropBase      = 2;      // 執行 1 件あたりの基本ドロップ数
+	constexpr int32 ORB_DropPerEvo    = 1;      // evo 段階ごとの上乗せ（大物ほど大きな餌 = 蟲毒）
+	constexpr float ORB_DropLifeSec   = 45.f;   // ドロップの寿命（永続だと戦場が散らかる）
+	constexpr float ORB_DropSpreadM   = 3.5f;   // 散らばり
+	constexpr int32 ORB_SeedCount     = 3;      // 🔴 供給の保険（開始時の最小配置）。実測後に調整
 	constexpr int32 ORB_ToEvo2        = 3;       // evo1 → 2 に必要な個数（N）
 	constexpr int32 ORB_ToEvo3        = 5;       // evo2 → 3 に必要な個数（M）
 	constexpr float ORB_RespawnSec    = 30.f;    // 取得後の再出現
@@ -634,7 +667,164 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float GRD_RearHalfDeg = 60.f;   // 方位差がこれ超 = 背後扇（60° → 背後 120°）
 	constexpr float GRD_RearSenseM  = 18.f;   // 背後で気づく距離。これより遠い背後は**死角**
 	constexpr float GRD_TurnSec     = 2.0f;   // 振り返りの尺 = 背面攻撃の窓（turn 3.10s を fit で圧縮）
+	// ================= v18 王（THE KING）第1段 — 触手・視線（正典 docs/30） =================
+	// 🔴 すべて新規 CFG。**既存の凍結値には一切触れていない**（docs/30 §5）。
+	// 設計の核: 触手は「新しい脅威」ではなく **管轄拡大（×2.8）の可視的な身体**。
+	//   収束期に不可視のパラメータが縮むだけだった圧に、**身体を与える**。
+	constexpr float KING_TendrilStartSec = 306.f; // 第1波（弦2 封鎖 300s の 6s 後 = 衝突点検の結果）
+	constexpr float KING_GazeStartSec    = 312.f; // 視線開始（さらに 6s 後 = 事象を重ねない）
+	// 🔴 v23 設計変更（Ric 実走「触手はただの柱で圧がなかった」）: **触手 → 「王の柱」**。
+	//    動かないものを触手と呼ばない。柱は**存在・配置・数**で圧をかける（docs/30 §18）。
+	//    予告は §2b.2 の要件なので短縮の根拠を計算で置く:
+	//      機体 v_max ≈ 10.8m/s（7.5 × dash 1.35）/ 反応 0.25s / 横 4m の回避 ≈ 0.8s → **最短 1.05s**。
+	//      さらに **12m 以内には生えない**ので、到達までに最低 12/10.8 = **1.11s** の余裕が別途ある。
+	//      → 予告 **1.2s**（Guardian の windup 1.2s = 本作で確立した回避窓と同値）。実効 2.3s。
+	constexpr float KING_RootSec      = 0.7f;   // 予告① 根の光（旧 1.0）
+	constexpr float KING_SwellSec     = 0.5f;   // 予告② 隆起（旧 0.6）→ 合計 **1.2s**
+	constexpr float KING_GrowSec      = 0.4f;   // 伸長
+	constexpr float KING_StandSec     = 12.0f;  // 直立（旧 6.0）= **同時に立つ本数を倍以上に**
+	constexpr float KING_RetractSec   = 0.8f;   // 退去
+	// 🔴 v24 受領アセットに合わせた**視覚定数のみ**の是正（圧の数値ではない）:
+	//    実測の縦横比は 2.360（発注 2.812）。**判定半径 3.2m は圧の数値なので動かさず**、
+	//    直径 6.4m に等倍で合わせた結果、全高は **15.1m** になる。
+	//    B案（全高 18m 固定）だと見た目の半径が 3.81m になり**判定 3.2m より太くなる** =
+	//    「見えているのに死なない」= 本作が禁じてきた見た目と判定の不一致。よって A 案。
+	constexpr float KING_TendrilHM    = 15.1f;  // 全高（受領アセットの実測比から確定）
+	constexpr float KING_PillarRootLm = 3000.f; // 根元の発光（王の顕現であることの表示）
+	constexpr float KING_PillarYawVar = 360.f;  // 変種 1 種を回転で散らす（決定論的）
+	constexpr float KING_PillarScaleVar = 0.10f;// スケールの散らし ±10%（決定論的）
+	constexpr float KING_TendrilRM    = 3.2f;   // 太さ（旧 2.2）= 柱として避けるに足る存在感
+	constexpr float KING_LethalFrac   = 0.5f;   // 伸長のこの割合を超えたら致死（見た目と一致）
+	constexpr float KING_NoSpawnM     = 12.f;   // 🔴 機体からこの距離以内には生えない（K-0.2）
+	constexpr float KING_LaneMinM     = 8.f;    // 🔴 通路保証（閉じ込め即死の禁止）
+	constexpr float KING_LaneHalfM    = 20.f;   // 本線の半幅
+	constexpr float KING_Density0     = 0.03f;  // 圧縮期の密度（旧 0.02）
+	constexpr float KING_Density1     = 0.14f;  // 480s の密度（旧 0.08）= **増え続ける実感**
+	constexpr float KING_SpawnTryHz   = 3.0f;   // 生成試行の頻度（旧 2.0）= 目標本数へ届かせる
+	constexpr float KING_GazeRM       = 30.f;   // 視線の円半径
+	constexpr float KING_GazeFollowMps = 18.f;  // 追尾速度（機体 v_max より遅い = 振り切れる）
+	constexpr float KING_GazeSwitchSec = 1.5f;  // 標的乗り換えのヒステリシス（誰が狙われたか分かる）
+	constexpr float KING_GazeBias     = 0.35f;  // 視線の下に触手が濃くなる割合
+	// 🔴 v18 実測の結論: 点在では盤面が変わらない（密度 ×4 でも可通行 99.9%）。
+	//    「壺が閉じる」は面積ではなく**走行線が脅かされるか**。一定確率で本線を横断する壁にする。
+	constexpr float KING_WallChance   = 0.70f;  // 壁として生える確率（旧 0.55）= 走行線を脅かす頻度
+	constexpr float KING_StandSecWall = 9.0f;   // 壁は少し長く立つ（読んで抜ける時間を作る）
+	constexpr int32 KING_MaxTendrils  = 96;     // 上限（壁で本数が増えるため引き上げ）
+	// ---- v20 天の扉（docs/30 §4.1 / 裁定 K-8 = **案B「割れて消える」確定**）----
+	// 🔴 フェーズ衝突の点検結果（v14/v18 と同種）: 240s 弦1 → 243s 停電 → 253s 復帰 の塊を避け、
+	//    扉は **237s に現れて**（停電がその影になる = docs/30 の物語を保つ）、
+	//    **停電が明けた 255s に割れる**。事象を 1 つずつ見せる。
+	// 🔴 v25（Ric 所見「扉の出現が確認できなかった。1 回目の消灯とともに出現させて」）:
+	//    237 → **243（停電1 と同時）**。v20 は「停電が扉の影」という物語だったが、
+	//    Ric の指示は逆で **「暗くなった、と思ったら空に何かがある」** という発見の順序。
+	//    暗転中なら扉の発光が際立つ = 合図として強い。前回気づかれなかったのは明るい時間帯に出たため。
+	constexpr float KING_GateAppearSec = 243.f;  // = BLK_At1Sec(240) + BLK_DelaySec(3.0)
+	constexpr float KING_GateSeamSec   = 255.f;  // 中央の縦シームが光り出す = 割れる予告
+	constexpr float KING_GateSeamDur   = 1.5f;   // 予告の尺（扉は無害なので §2b.2 の要件外。可読性のため）
+	constexpr float KING_GateBreakDur  = 1.2f;   // 破砕の尺
+	// ---- v25 王の目（docs/30 §4.2 / 扉が割れた奥に現れる）----
+	//    ⚠ 受領は **1 メッシュ（瞳の分離なし）** → 瞳を動かす代わりに**眼球ごと回して注視**する。
+	//       球体なので回転で視線を表現でき、発注仕様の意図（1 位を見る）は満たせる。
+	// 🔴 v25 実見: **発注寸法 45m では「眼」に見えなかった**（のっぺりした薄桃の球）。
+	//    真因は材でも向きでもなく **角径**。45m @ 325m = 視角 7.9° ≒ 画面幅の 9%（約 35px）。
+	//    受領テクスチャは**石肌に眼が多数散る**意匠で、眼 1 つは球面の 1/6 → 約 10px。
+	//    10px では mip で平均化されて消える = **見えないのは実装ではなく寸法の問題**。
+	//    → 120m（= 扉と同じ全高）へ。視角 20.9°・眼 1 つ約 30px で読める。
+	//    ⚠ docs/30 §6 の発注寸法 45m からの変更。Ric 確認事項（定数 1 つで戻せる）。
+	// 🔴 寸法の決め方を「絶対値」から**「見かけの大きさ」**へ変えた（v25 実見）。
+	//    規則: **目は、割れた扉と同じ角高で現れる**（＝扉は蓋で、その奥に同じ大きさの眼がいた）。
+	//    扉 140m@620m の角高 10.5° に合わせる → 目の距離 775m で span = 2·775·tan(5.25°) ≒ 150m。
+	//    ⚠ 発注（docs/30 §6 / docs/17 K-02）は 45m。定数 1 つで戻せる。Ric 確認事項。
+	constexpr float KING_EyeSpanM      = 150.f;  // 差し渡し（発注 45m / 扉と同じ角高になる値）
+	constexpr float KING_EyeOpenDur    = 2.0f;   // 開眼（スケールで開く）
+	constexpr float KING_EyeTurnDeg    = 45.f;   // 注視の旋回レート（°/s。ゆっくり見る = 畏怖）
+	constexpr float KING_EyeGlowLm     = 2.2e6f; // 瞳の発光（空の高所なので強め）
+	constexpr float KING_GateHeightM2  = 120.f;  // 実配置の全高（docs/30 §4.1c）
+	// 🔴 v25 実見の是正（**Ric の「扉が確認できなかった」の真因**）:
+	//    カメラは **pitch −1° 固定**（`SpringArm->bInheritPitch = false`）で、**プレイヤーは見上げられない**。
+	//    旧配置 180m@260m は仰角 **24.8〜42.7°** = **画角の完全に外**だった。
+	//    → 時刻を変えても（237→243）見えるようにはならない。**位置の問題**であって時刻の問題ではなかった。
+	//    新配置 140m@620m: 仰角 **7.4〜17.9°** = 画角内。角高 10.5°（画面高の約 1/4）。
+	//    下端 80m は塔頂上 60m（`SCORE_TowerTopM`）より上 = **地上の構造物に埋もれない**。
+	constexpr float KING_GateSkyZM     = 140.f;  // 天の高さ（旧 180 = 画角外だった）
+	constexpr float KING_GateDistM     = 620.f;  // 水平距離（旧 260。遠くへ引いて仰角を下げる）
+	// 🔴 v25 実見で判明: 扉も目も**太陽光頼り**だった。停電は太陽を 0 にするので、
+	//    「暗転と同時に出す」ようにした途端**扉が完全に見えなくなった**（実測 = 撮影で確認）。
+	//    → 天空の演出には**自前の光**を持たせる（docs/29「光=位置」。停電の対象外 = XG_ENVLIGHT を付けない）。
+	constexpr float KING_GateLightLm   = 5.0e6f; // 扉の面を手前から照らす灯（3 基）
+	constexpr float KING_GateLightOffM = 55.f;   // 面から手前（−X 側）へ離す距離
+	// 🔴 盤面に漏らさない保証は**到達半径ではなくライティングチャンネル**（ch2 専用）で取る。
+	//    初版の「180m なら地面に届かない」は誤り（最下段の灯は z=139m）。docs/13 §15 参照。
+	constexpr float KING_GateLightRM   = 180.f;  // 到達半径（扉の面を覆うに足る。漏れは ch で封じる）
+	constexpr float KING_EyeLightOffM  = 100.f;  // 🔴 目の灯は**球の中心では外面を照らせない**。手前へ出す
+	// ---- v21 M-3 取り込まれた者（docs/30 §15.2 / 裁定 K-9c）----
+	// 🔴 フェーズ衝突の点検（v14/v18/v20 と同種）: 収束期の開始 360s は**停電2（363〜373s）と重なる**。
+	//    暗転中に敵の変質を出しても見えない（= v14 の「閉じた壁が見えない」と同型）。
+	//    → **373s の復帰を待って 378s**。事象を 1 つずつ立てる。
+	constexpr float KING_ThrallSec      = 378.f;  // 取り込みが起きる時刻
+	constexpr float KING_ThrallScoreMul = 2.0f;   // 「怖いが美味い」= 取り込まれた個体は得点が高い
+	constexpr float KING_ThrallLightLm  = 2600.f; // 変質の印（紫の発光。新規アセット 0）
+	constexpr float KING_ThrallLightRM  = 16.f;
+	constexpr float KING_ThrallMps      = 6.0f;   // 自機へ向かう速さ（PE。攻撃はしない）
+	// ---- v20 M-2 脈打つ床（docs/30 §15.2 / 裁定 K-9b）----
+	// 管轄は不可視の円でしかなかった。**踏んだ瞬間に分かる**ようにし、収束期の ×2.8 を
+	// 「脈打つ光がじわじわ広がってくる」に変える。
+	constexpr float KING_PulseSec      = 4.0f;   // 呼吸の周期
+	constexpr float KING_PulseAmp      = 0.35f;  // 明滅の振幅（±35%）
+	constexpr float KING_PulseStartSec = 237.f;  // 扉の出現と同時に始まる（王が目を覚ます）
+
+	// ================= v17 ゲーム UI（docs/16 §9 / 参考画像 assets/reference/ui/） =================
+	// 🔴 **段階分けの境界**: ここは「意匠」の層。情報設計（何を出すか）は XGearHUD.cpp 側。
+	//    参考画像に寄せる調整はこのブロックだけを触れば済むようにしてある。
+	constexpr float UI_Margin        = 18.f;   // 画面端からの余白
+	constexpr float UI_PanelAlpha    = 0.62f;  // パネル背景の不透明度（参考画像 = 暗い半透明）
+	constexpr float UI_Chamfer       = 8.f;    // 角の面取り（参考画像の角ばった枠）
+	constexpr float UI_LineAlpha     = 0.55f;  // 枠線の不透明度
+	constexpr float UI_StatusW       = 248.f;  // 左上パネル幅
+	constexpr float UI_BarH          = 8.f;    // HP / EN バーの高さ
+	constexpr float UI_ValueW        = 86.f;   // 数値欄の幅（"1000 / 1000" が重ならない実測値）
+	constexpr int32 UI_BladeSegs     = 6;      // 「BLADES 6/6」の刃アイコン列 → RPM ゲージの段数
+	constexpr float UI_RadarR        = 92.f;   // レーダー半径（px）
+	constexpr float UI_RadarRangeM   = 260.f;  // レーダーが写す実距離（半径 m）
+	constexpr float UI_RankRows      = 3.f;    // 順位リストの上位表示数
+	constexpr float UI_ActionSize    = 54.f;   // アクションアイコンの一辺
+	constexpr float UI_ActionGap     = 8.f;
+	// 色（既存の色言語を維持: 自機=青 / 敵=赤 / PE=橙 / Guardian=紫）
+	constexpr uint8 UI_CyanR = 90,  UI_CyanG = 210, UI_CyanB = 255;   // 自機・枠・グロー
+	constexpr uint8 UI_AmberR = 255, UI_AmberG = 205, UI_AmberB = 70; // EN（参考画像の黄）
+	constexpr uint8 UI_WarnR = 255, UI_WarnG = 80,  UI_WarnB = 60;    // 危険・敵
+	// 🔴 F-2 走行面の幾何（レーダーの「コースの形」用）。
+	//    **単一真実源は `tools/ue/10_build_f2.py` の LOOP_A / LOOP_RC / LOOP_W（43〜46 行）**。
+	//    C++ 側は描画のための写しなので、あちらを変えたらここも変える（起動ログに出して突合可能にしてある）。
+	constexpr float F2_LoopA  = 120.f;   // 角丸正方形の内接半径（直線中心までの距離）
+	constexpr float F2_LoopRc = 55.f;    // 角の半径
+	constexpr float F2_LoopW  = 40.f;    // 本線幅
+	constexpr float F2_ChordHalf = 120.f; // 弦の半長（原点を通る N-S / E-W）
+
 	constexpr float ANIM_EvalSec    = 0.25f;  // 速度連動モーションの再評価間隔
+	// 不具合29: 速度比フィットのレート範囲。**下限は較正の上書きではなく保険**（0.35 は
+	// 巡回時の正解 0.27 を上書きして 27% の滑りを残していた = 実測）
+	constexpr float ANIM_RateMin    = 0.15f;
+	constexpr float ANIM_RateMax    = 2.50f;
+	// 接地足の world 速度がこれを超えたら「滑っている」（機体速度に対する比）
+	constexpr float ANIM_SkateWarnK = 0.25f;
+	// ---- 🔴 不具合28（v15.2）: 「動いて元の場所に戻る」を時系列で掴むための計測定数 ----
+	constexpr float GRD_TraceSec    = 1.0f;   // [GRD追跡] を出す間隔（Ric 要求 = 毎秒）
+	constexpr float GRD_MeshSnapM   = 1.0f;   // 山からこれ以上落ちたら「往復の折り返し」
+	constexpr float GRD_MeshFoldMinSec = 0.30f; // 折り返しの最短間隔（1 回の巻き戻りを多重計上しない）
+	// 移動クリップは in-place（その場歩き）でなければならない。1 ループの水平前進が体高の
+	// この割合を超えたら**前進が焼き込まれている** = 見た目が滑って戻る（不具合28 の真因）
+	constexpr float GRD_InPlaceMaxRatio = 0.08f;
+	// ---- 不具合28 要求3: 巡回 v2「管轄を見回る」（xgear.GuardianPatrolV2 / 既定 OFF = 裁定待ち） ----
+	constexpr float GRD_ProwlInnerK      = 0.35f;  // 目的地の内側（管轄半径に対する比）
+	// v21.1: 0.90 → **0.98**。管轄 70m に対し**縁（68.6m）まで到達**する見回りにする
+	//    （実測で巣距離 2〜58m 止まりだった = まだ余地があった）
+	constexpr float GRD_ProwlOuterK      = 0.98f;  // 外側 = 管轄の縁まで
+	constexpr float GRD_ProwlNestChance  = 0.25f;  // 巣へ戻る比率（「玉座に戻る」間 = territorial の読み）
+	constexpr float GRD_ProwlArriveM     = 6.0f;   // 到着とみなす距離（12m 体なので半身ぶん）
+	constexpr float GRD_ProwlPauseMinSec = 1.5f;   // 立ち止まって見渡す（緩急の「緩」）
+	constexpr float GRD_ProwlPauseMaxSec = 3.5f;
+	constexpr float GRD_ProwlLookDegPerSec = 22.f; // 見渡しの首振り速度（正対しない = 凝視と意味を分ける）
 	// ---- v11 Guardian スケルタル化（命名規約は docs/24 §7。C++ はモーション名を持たない） ----
 	inline const TCHAR* SkelAssetDir = TEXT("/Game/XGear/AI/");
 	constexpr float GuardHeightM     = 12.0f;   // 個体の全高（docs/00 §5g.2 確定値）

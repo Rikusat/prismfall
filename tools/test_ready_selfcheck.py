@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""test_ready_selfcheck.py — **ready 自身**の無人テスト（不具合30 の再発防止 / v21.1）
+
+🔴 なぜ要るか:
+   `xgear_ready.py` は**すべての実行の入口**である。ここが落ちると、ビルドも検証も
+   ルックデブも一切できない。実際に不具合30 では content が 4 本目に増えた瞬間に
+   `'abc'[i]` の IndexError で **ready 全体が停止**し、扉の検証まで巻き添えで止まった。
+
+   → **入口そのものを検証する。** UE を起動しないので数秒で終わる。
+
+検査（docs/13 §12 の 4 条件）:
+  ① 陰性対照: 壊れた実装（3 文字ハードコード）を与えると**落ちること**を確認する
+  ② 偽陽性なし: 実際の呼び出し形（enumerate の i と len）だけを試す
+  ③ 上限・下限: 1 本〜60 本（26 を跨ぐ桁上がりを含む）
+  ④ 感度: 本数を変えるとラベルが実際に変わること
+
+  py -3 tools/test_ready_selfcheck.py
+"""
+from __future__ import annotations
+
+import io
+import os
+import re
+import sys
+
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+READY = os.path.join(REPO, "tools", "xgear_ready.py")
+
+
+def load_ready_ns():
+    """main() より前（定数と関数群）だけを実行して名前空間を得る。UE には触れない。"""
+    src = io.open(READY, encoding="utf-8").read()
+    ns = {"__name__": "ready_under_test"}
+    exec(src[:src.index("def main(")], ns)   # noqa: S102
+    return ns, src
+
+
+def main():
+    ns, src = load_ready_ns()
+    fails = []
+
+    # ---- ① ラベル生成が本数に依存しないこと（不具合30 の本体）----
+    f = ns.get("sub_step_label")
+    if not callable(f):
+        print("🔴 sub_step_label が無い（ラベル生成が関数化されていない）")
+        return 1
+    seen_counts = (1, 2, 3, 4, 5, 26, 27, 52, 60)
+    for n in seen_counts:
+        labels = []
+        for i in range(n):
+            try:
+                labels.append(f(i, n))
+            except Exception as e:  # noqa: BLE001
+                fails.append(f"N={n} i={i} で例外: {e!r}")
+                break
+        else:
+            if len(set(labels)) != n:
+                fails.append(f"N={n}: ラベルが重複している（{n} 本に対し {len(set(labels))} 種）")
+    print(f"[READY-TEST] ラベル生成 1〜60 本: {'✅ 全て一意で例外なし' if not fails else '🔴'}")
+
+    # ---- ② content の列と実ファイルが一致すること（列に書いたのに無い = 実行時に落ちる）----
+    for key in ("CONTENT_SCRIPTS", "F2_CONTENT"):
+        for s in ns.get(key, []):
+            if not os.path.exists(os.path.join(REPO, "tools", "ue", s)):
+                fails.append(f"{key} の {s} が tools/ue に無い")
+    print(f"[READY-TEST] content の列 ↔ 実ファイル: "
+          f"{'✅ 一致' if not any('tools/ue に無い' in x for x in fails) else '🔴 欠落あり'}")
+
+    # ---- ③ 固定長ハードコードが復活していないこと（同型事故の再発検知）----
+    # 🔴 初版は正規表現で走査したが、**このファイル自身の説明文（`'abc'[i]` と書いた箇所）を
+    #    誤検出**した（docs/13 §12 ② 偽陽性を出さない、に自分で違反）。
+    #    → **AST で「実際のコード上の添字」だけ**を見る。文字列やコメントは対象外になる。
+    import ast
+    bad = []
+    for node in ast.walk(ast.parse(src)):
+        if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Constant)                 and isinstance(node.value.value, str):
+            bad.append(repr(node.value.value))
+    if bad:
+        fails.append(f"固定長文字列の index 参照が復活している: {bad}")
+    print(f"[READY-TEST] 固定長ハードコードの再発: {'✅ なし' if not bad else '🔴 ' + str(bad)}")
+
+    # ---- ④ 陰性対照: 壊れた実装は**落ちること**を確認（検査が異常を検出できる証明）----
+    def broken(i, n, step=5, total=6):
+        return f"{step}{'abc'[i]}/{total}"
+    try:
+        broken(3, 4)
+        print("[READY-TEST] 陰性対照: 🔴 壊れた実装が落ちない = テストが異常を検出できていない")
+        fails.append("陰性対照が機能していない")
+    except IndexError:
+        print("[READY-TEST] 陰性対照: ✅ 壊れた実装（'abc'[i]）は IndexError で落ちる "
+              "= 本テストは不具合30 を検出できる")
+
+    # ---- ⑤ BuildTag の陳腐化検知（🔴 v17 で一度直したのに v25 で**また止まっていた**）----
+    # 画面右下の build tag は「検収の生命線」= Ric が何を見ているかの唯一の手がかり。
+    # v17 で「v14 のまま」を直し「版を上げたら BuildTag も上げる」と手順に書いたが、
+    # **手順は守られなかった**（不具合30 と同型 = 記録は横展開の代わりにならない / docs/13 §13）。
+    # → 人の規律に頼るのをやめ、**機械が落とす**。PROGRESS_F1.md の最新 vNN と突き合わせる。
+    tun = io.open(os.path.join(REPO, "tools", "ue", "cpp_src", "XGear", "XGearTuning.h"),
+                  encoding="utf-8").read()
+    mt = re.search(r'BuildTag\s*=\s*TEXT\("XGear cpp v(\d+)', tun)
+    prog = io.open(os.path.join(REPO, "PROGRESS_F1.md"), encoding="utf-8").read()
+    vers = [int(x) for x in re.findall(r'^##\s*v(\d+)', prog, re.M)]
+    if not mt:
+        fails.append("XGearTuning.h の BuildTag が `XGear cpp vNN` 形式で読めない")
+    elif not vers:
+        fails.append("PROGRESS_F1.md に `## vNN` の節が無く、最新版を判定できない")
+    else:
+        tag_v, prog_v = int(mt.group(1)), max(vers)
+        print("[READY-TEST] BuildTag の陳腐化: %s"
+              % ("✅ v%d = PROGRESS 最新 v%d" % (tag_v, prog_v) if tag_v == prog_v
+                 else "🔴 v%d（PROGRESS の最新は v%d）" % (tag_v, prog_v)))
+        if tag_v != prog_v:
+            fails.append("BuildTag が v%d のまま（PROGRESS の最新は v%d）"
+                         " — 画面の build tag が嘘をつく" % (tag_v, prog_v))
+        # 陰性対照: 版を 1 つずらした文字列を与えれば必ず落ちること（検出力の証明）
+        probe = tun.replace("XGear cpp v%d" % tag_v, "XGear cpp v%d" % (tag_v - 1), 1)
+        pv = int(re.search(r'BuildTag\s*=\s*TEXT\("XGear cpp v(\d+)', probe).group(1))
+        if pv == prog_v:
+            fails.append("陰性対照が機能していない（版をずらしても一致してしまう）")
+        else:
+            print("[READY-TEST] 陰性対照(BuildTag): ✅ 版を 1 つずらすと不一致を検出する")
+
+    if fails:
+        print("\n🔴 FAIL:")
+        for x in fails:
+            print("  - " + x)
+        return 1
+    print("\n✅ ready 自己検査 ALL PASS（入口が壊れていない）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

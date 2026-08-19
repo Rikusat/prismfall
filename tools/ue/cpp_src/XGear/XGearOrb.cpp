@@ -109,6 +109,17 @@ void AXGearOrb::SetOrbActive(bool bActive)
 
 void AXGearOrb::Tick(float DeltaSeconds)
 {
+	// v25: 執行ドロップの寿命（拾われなければ消える）
+	if (LifeSec > 0.f)
+	{
+		LifeSec -= DeltaSeconds;
+		if (LifeSec <= 0.f)
+		{
+			UE_LOG(LogTemp, Log, TEXT("[ORB] ドロップ消滅 tag=%s（拾われなかった）"), *SpawnTag);
+			Destroy();
+			return;
+		}
+	}
 	Super::Tick(DeltaSeconds);
 	if (RespawnTimer > 0.f)
 	{
@@ -161,6 +172,15 @@ void AXGearOrb::NotifyActorBeginOverlap(AActor* OtherActor)
 		return;
 	}
 	P->GrantOrb();
+	// 🔴 v25: 執行ドロップ / 初期配置は **拾われたら消える**（復活しない）。
+	//    復活すると「オーブは執行のドロップのみ」が裏口から崩れる（実測で 30s 復活していた）。
+	if (bOneShot)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[ORB] %s が %s を取得（%s）→ **消滅**（復活しない）"),
+		       *P->GetName(), *GetName(), *SpawnTag);
+		Destroy();
+		return;
+	}
 	RespawnTimer = ORB_RespawnSec;
 	SetOrbActive(false);
 	UE_LOG(LogTemp, Warning, TEXT("[ORB] %s が %s を取得（%s）→ respawn %.0fs"),

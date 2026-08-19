@@ -91,16 +91,35 @@ void AXGearMob::BeginPlay()
 	       *ModelKey, Spec->AggroR, Spec->LeashR, Spec->Hp, Spec->Mass, Spec->Edge, PackIndex, GXGearPEAttack);
 }
 
+// ステート名の単一真実源（固定長配列を使わない = 不具合26/30 と同型の事故を構造的に防ぐ）
+static const TCHAR* MobStateName(EMobState S)
+{
+	switch (S)
+	{
+	case EMobState::Idle:    return TEXT("IDLE");
+	case EMobState::Wander:  return TEXT("WANDER");
+	case EMobState::Alert:   return TEXT("ALERT");
+	case EMobState::Chase:   return TEXT("CHASE");
+	case EMobState::Windup:  return TEXT("WINDUP");
+	case EMobState::Active:  return TEXT("ACTIVE");
+	case EMobState::Recover: return TEXT("RECOVER");
+	case EMobState::Return:  return TEXT("RETURN");
+	case EMobState::Dead:    return TEXT("DEAD");
+	}
+	return TEXT("?");
+}
+
 void AXGearMob::SetMobState(EMobState S)
 {
 	if (MobState == S)
 	{
 		return;
 	}
-	static const TCHAR* N[] = {TEXT("IDLE"), TEXT("WANDER"), TEXT("ALERT"), TEXT("CHASE"),
-	                           TEXT("WINDUP"), TEXT("ACTIVE"), TEXT("RECOVER"), TEXT("RETURN"), TEXT("DEAD")};
-	UE_LOG(LogTemp, Log, TEXT("[MOB] %s %s→%s"), *ModelKey,
-	       N[static_cast<int32>(MobState)], N[static_cast<int32>(S)]);
+	// 🔴 不具合30 の横展開（2026-08-19）: ここは **EMobState（9 値）を固定長配列で引いていた**。
+	//    不具合26 で Warden が同じ形で ACCESS_VIOLATION を起こし、Warden 側だけ直して
+	//    **Mob へ横展開していなかった**。10 番目のステートを足した瞬間に同じ事故が起きる。
+	//    → switch の単一真実源にする（case 漏れはコンパイラが警告する）。
+	UE_LOG(LogTemp, Log, TEXT("[MOB] %s %s→%s"), *ModelKey, MobStateName(MobState), MobStateName(S));
 	MobState = S;
 	StateT = 0.f;
 }
@@ -299,7 +318,8 @@ void AXGearMob::DieMob()
 	{
 		F1->RecordEvent(TEXT("MOB_KILL"));
 		// v12（docs/26 §3a）: PE 撃破のスコアを **最大ヘイト保持者**へ（削った者が取る）
-		F1->NotifyMobKill(TopHate(), DropCrystals);
+		// v21 M-3:「怖いが美味い」= 取り込まれた個体は得点が高い
+		F1->NotifyMobKill(TopHate(), DropCrystals, bThrall, ModelKey);
 	}
 }
 
@@ -386,6 +406,29 @@ void AXGearMob::DoActiveHit(const FMobAttack& A)
 	       bHit ? TEXT("命中") : TEXT("空振り（回避成立）"));
 }
 
+// ---- v21 M-3 取り込まれた者（docs/30 §15.2）----------------------------------------
+// 🔴 新規アセット 0。印は**紫の発光**（寄生 E-1 と同じ流儀 = 既存の色言語を使う）。
+void AXGearMob::MakeThrall()
+{
+	if (bThrall || MobState == EMobState::Dead)
+	{
+		return;
+	}
+	bThrall = true;
+	ThrallFx = NewObject<UPointLightComponent>(this, TEXT("ThrallFx"));
+	ThrallFx->SetupAttachment(GetRootComponent());
+	ThrallFx->RegisterComponent();
+	ThrallFx->SetRelativeLocation(FVector(0, 0, 160.f));
+	ThrallFx->SetIntensity(KING_ThrallLightLm);
+	ThrallFx->SetAttenuationRadius(KING_ThrallLightRM * M2CM);
+	ThrallFx->SetLightColor(FLinearColor(0.62f, 0.18f, 1.0f).ToFColor(true));
+	ThrallFx->SetCastShadows(false);
+	ThrallFx->SetMaxDrawDistance(VIS_LightCullM * M2CM);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[KING] 取り込み %s — 逃げず自機へ向かう（**攻撃はしない** = 設計変更3 維持 / "
+	            "得点 ×%.1f = 怖いが美味い）"), *ModelKey, KING_ThrallScoreMul);
+}
+
 void AXGearMob::Tick(float DeltaSeconds)
 {
 	// Showcase の巡回/respawn Tick はスキップ（Mob は自前 FSM）— AActor::Tick のみ通す
@@ -407,6 +450,27 @@ void AXGearMob::Tick(float DeltaSeconds)
 	}
 
 	const float DistSpawnM = FVector::Dist2D(GetActorLocation(), SpawnLoc) / M2CM;
+
+	// 🔴 v21 M-3: 取り込まれた個体は **FSM を通さない**。逃げも帰巣もせず、ただ自機へ向かう。
+	//    攻撃経路（Windup/Active）へ入らないので、**殺してこない**ことが構造的に保証される。
+	if (bThrall && MobState != EMobState::Dead)
+	{
+		APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		if (AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr)
+		{
+			if (!P->IsDying())
+			{
+				MoveGround(P->GetActorLocation(), KING_ThrallMps, Dt, 3.0f);
+			}
+		}
+		if (ThrallFx)
+		{
+			// 王の呼吸に同期して明滅（M-2 脈打つ床と同じ周期 = 同じ存在の一部に見える）
+			const float Ph = FMath::Sin(2.f * PI * GetWorld()->GetTimeSeconds() / KING_PulseSec);
+			ThrallFx->SetIntensity(KING_ThrallLightLm * (1.f + 0.3f * Ph));
+		}
+		return;
+	}
 
 	switch (MobState)
 	{

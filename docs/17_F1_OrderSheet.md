@@ -207,3 +207,122 @@ Same rig as the previous export (biped v1.0). Output GLB with the animation only
 ```
 - 受領後: `assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_<motion_id>.glb` に置き、
   `data/guardian_motions.txt` の該当コメント行を有効化して `ready --field f2`（docs/24 §7.3）。
+
+---
+
+## §5 王（THE KING）の顕現アセット — **docs/30 裁定後に発注**
+
+> 正典 = `docs/30_The_King.md`。**裁定 K-4（命名 `KING_` の新設）が通るまでキー名は暫定。**
+> 発注は **K-Step1（触手）→ K-Step2（目）→ K-Step3（扉）** の順（docs/30 §8 = 最小で恐怖が成立する順）。
+
+| キー | 静的/リグ | 三角形上限 | 目標寸法 | 備考 |
+|------|---------|----------|---------|------|
+| `KING_TENDRIL_01` / `_02` | **静的**（v1） | 各 15,000 | 全高 14m / 12m | 伸長・揺れは C++。**原点 = 根元（接地面中心）** |
+| ✅ **`KING_EYE_01`（受領済み 2026-08-20）** | 静的 | 実測 **1,947,496** | bbox **0.961×0.979×0.977（ほぼ球）** / 原点 **中心** ✅ | 🔴 **瞳の分離なし（1 メッシュ）**・意匠は**石肌に眼が多数散る**多眼球 → 「眼球ごと回す」へ読み替え（docs/30 §20.3・§21.3）。⚠ 実配置は **120m**（角径の実測 = docs/30 §21.2） |
+| `KING_PUPIL_01` | 静的 | 8,000 | 差し渡し 18m | C++ が 1位 の方へ向ける |
+| ✅ **`KING_GATE_01`（受領済み 2026-08-19）** | 静的 ×**1** | 実測 **1,957,465** | 全高 **120m** / 幅 78.6m / 厚み 37.0m | 🔴 **1 メッシュで届いた**（左右に分かれていない）→ 開閉方式は docs/30 **裁定 K-8**。再発注は §K-05（条件付き） |
+
+🔴 **静的で始める理由**: 不具合23（スケルトン未紐付け）・25（スキンド Nanite で透明）・
+28（前進の焼き込み）は**すべてリグ経路で起きた**。恐怖の成立に骨は要らない。
+
+### K-01 `KING_TENDRIL_01` / `_02`（触手 / 静的・2 変種）
+
+`Colossal writhing tentacle erupting from cracked ground, dark chitinous surface
+with violet crystalline growths along its length, tapered tip, wet organic
+texture, roots of glowing violet light spreading at its base, cosmic horror,
+vertical composition, PBR`
+
+- ⚠ **原点は根元（接地面中心）**。伸長を C++ の Z スケールで行うため、根元から先端へ
+  素直に伸びる形状にすること（途中で大きく曲がると伸長が破綻する）。
+- ⚠ `_02` は同仕様で「やや傾いた」変種（見た目の反復感を消すため）。
+
+### K-02 `KING_EYE_01` / `KING_PUPIL_01`（目 / 静的・2 パーツ）
+
+`Colossal alien eye behind a stone gate, glassy crystalline sclera with violet
+veins, deep black slit pupil with an inner glow, wet organic surface, unsettling,
+cosmic entity, hyper-detailed, PBR`
+
+- ⚠ **瞳（pupil）を独立メッシュとして出力**すること（追尾のため）。
+- ⚠ 眼球は正面向きの半球で可（背面は見えない = 予算を正面へ寄せる）。
+
+### K-03 `KING_GATE`（天の扉 / 静的）— ✅ **受領済み・発注不要**
+
+`Colossal ancient stone double door floating in a dark sky, carved with an
+intricate Tree of Life relief, weathered granite with glowing violet inlay in
+the carved grooves, monumental scale, symmetrical, cracked edges, cosmic horror
+gateway, hyper-detailed stone carving, PBR`
+
+- ⚠ **左右 1 枚ずつ生成**すること（開閉を C++ が行うため合体メッシュ不可）。
+- ⚠ 蝶番側の端面が平面であること（合わせ目が見えるとスケール感が壊れる）。
+- 参考画像 = Ric 提供の石扉（生命の樹）。`concept/` へ配置のこと。
+
+### K-04（v2 / リグ版の触手を発注する場合のみ）
+
+```
+Rig this tentacle for game animation and export a rigged, animated GLB.
+Skeleton: a single root bone at the base and a chain of 6-8 bones to the tip.
+Skin weights: max 4 bone influences per vertex, normalized.
+Animation clips:
+  1) emerge   (0.4 s, from fully retracted below ground to full height)
+  2) idle     (loop, 2-3 s, slow writhing)
+  3) retract  (0.8 s, sink back below ground)
+Keep the bind pose Y-up, base at the origin. **All clips must be in-place**
+(the base bone must not translate horizontally). Keep the original silhouette.
+```
+
+🔴 **最後の一文（in-place 指定）は不具合28 の再発防止。移動系クリップの発注文に必ず入れる。**
+受領後は `py -3 tools/conform_motion_inplace.py --check` と
+`py -3 tools/measure_gait.py` を通してから取り込むこと（前進の焼き込み / 歩調の較正）。
+
+
+### K-05（**条件付き**）`KING_GATE_L` / `_R` — 左右分割版の再発注
+
+> 🔴 **docs/30 裁定 K-8 で「案A（再発注）」が選ばれた場合のみ発注する。**
+> CC 推奨は **案D（再生成ゼロで両開き）** なので、既定では**発注しない**。
+
+**⚠ 発注時に必ず守ること（これを外すと使えないものが届く）**:
+
+1. 🔴 **「2 回生成して左右にする」は不可**。AI 生成は同じ意匠を 2 回再現できないため、
+   別々に生成した半分同士は**彫刻が一致せず、合わせると継ぎ目が破綻する**。
+2. 🔴 **1 回の生成で、左右 2 オブジェクトに分けて出力させる**こと。プロンプト末尾に以下を必ず付ける:
+
+```
+Output the door as TWO SEPARATE OBJECTS in the same file: "gate_left" and "gate_right",
+split exactly along the vertical centre seam. Both halves must share one continuous carving
+so that they align perfectly when closed. Do not merge them into a single mesh.
+Keep each half's origin at its own hinge edge (the outer vertical edge), not at its centre.
+```
+
+3. 原点の指定（上記 3 行目）は**回転で開かせるため**。中心原点だと C++ 側で毎回オフセット計算が要る。
+4. 意匠は受領済みの `KING_GATE_01`（生命の樹＋黄道十二宮＋中央の縦シーム）を**踏襲**すること。
+5. 受領後は `tools/check_gate_king_glb.py` で **[③ 左右分割] が ✅ になること**を確認してから conform する。
+
+### K-06 `KING_PILLAR_01`（王の柱 / 静的）— 🔴 **Ric が作成予定**
+
+> 正典 = `docs/30` §18（触手 → 柱への設計変更）。**動かないものを触手と呼ばない**という裁定に基づく。
+
+| 項目 | 値 |
+|------|-----|
+| 種別 | **静的メッシュ**（リグ不要。動きは足さない = 柱として設計する） |
+| 期待寸法 | **全高 18m / 直径 6.4m**（半径 3.2m）。conform は等倍のみ |
+| 三角形数 | **≤ 60,000**（Nanite 前提なら超過も受理 = docs/13 §4） |
+| 生成方式 | **Text-to-3D 推奨**。柱は形が単純で参照画像の制約が少なく、
+Image-to-3D より**寸法比を指定どおりに出しやすい**（扉は Image-to-3D で縦横比が 1.527 になった前例） |
+| 分離原則 | **適用しない**（扉と違い可動部が無い。1 メッシュでよい） |
+| 原点 | **根元（接地面中心）**。伸長を C++ の Z スケールで行うため |
+| バリアント | **2〜3 種**あると反復感が消える（`_01` `_02` `_03`） |
+
+```
+Colossal alien pillar erupting from the ground, dark obsidian-like stone shaft with
+violet crystalline veins running up its length, faceted irregular surface, ore-industrial
+dystopia crossed with a hyper-advanced civilisation, monolithic and unnatural, the
+appearance of something that does not belong to this world, glowing violet fissures near
+the base, vertical composition, PBR
+```
+
+- ⚠ **根元から先端へ素直に伸びる形**にすること（途中で大きく曲がると C++ の伸長が破綻する）。
+- ⚠ 上端は**割れた/尖った**形が望ましい（「生えてきたもの」に見える。切り揃えると人工物になる）。
+- 受領後: `tools/check_gate_king_glb.py` で寸法・分割・マテリアルを検品 →
+  `tools/conform_static_front.py` で conform（Transform のみ）→ manifest 登録 → スロット差し替え。
+- **アセット到着までは現行プロキシ（円柱）で数値調整を進める**。差し替えは
+  `XGearTendril.cpp` の `SetStaticMesh` 1 箇所（スロット方式）。

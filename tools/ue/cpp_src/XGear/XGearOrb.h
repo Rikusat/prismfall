@@ -31,7 +31,17 @@ public:
 
 	// 生成側（GameMode）が付ける区分。ログと配置意図の突合用
 	UPROPERTY(EditAnywhere, Category = "XGear")
-	FString SpawnTag = TEXT("JUR");     // JUR / TOWER / CENTER
+	FString SpawnTag = TEXT("JUR");     // JUR / TOWER / CENTER / **DROP**（v25: 執行ドロップ）
+
+	// 🔴 v25: 執行ドロップは**寿命**を持つ（永続だと戦場が散らかる）。0 = 無期限（従来の配置）
+	UPROPERTY(EditAnywhere, Category = "XGear")
+	float LifeSec = 0.f;
+
+	// 🔴 v25: **拾われたら消える**（復活しない）。旧来の定期湧きだけが respawn を持っていた。
+	//    実測で SEED/DROP も 30s で復活しており、「オーブは執行のドロップのみ」が
+	//    成立していなかった（= 定期供給が裏口から残っていた）。
+	UPROPERTY(EditAnywhere, Category = "XGear")
+	bool bOneShot = false;
 
 	void Announce();                    // 光の柱（出現告知）を出す
 	// v14: 徘徊機体もオーブを狙う（= 奪い合いが成立する）ため、活性を外から問える必要がある

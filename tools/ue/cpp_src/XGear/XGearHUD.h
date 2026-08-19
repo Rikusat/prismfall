@@ -1,14 +1,27 @@
-// XGearHUD — v8 動画準拠 UI（docs/21 G-6 ネームプレート / G-8 極小 HUD。xgear.VisualV8 ゲート）
+// XGearHUD — 製品 HUD（Canvas 直描画）
 //
-// 方針（docs/21 §3h）: 画面内 UI は「敵ネームプレート + HP バー」を主とし、自機情報は極小バー数本。
-// R-3 は死守 — VULNERABLE / WARDEN 接近の警告はこの HUD が引き継ぐ（Pawn のデバッグ文は F1 で復帰）。
-// UMG アセットを使わず Canvas 直描画（アセットパイプライン非依存 = 07 再実行との独立性）。
+// v8: 動画準拠の極小 HUD（ネームプレート + 最小バー / docs/21 G-6・G-8）
+// 🔴 v17: **ゲーム UI 実装**（参考画像 `assets/reference/ui/ffa_hud_mockup.JPG` / 正典 docs/16 §9）
+//   構成 = 左上 機体ステータス / 上中央 セッション / 右上 レーダー / 右下 順位 / 左下 アクション。
+//
+//   採用 = **Canvas 直描画（UMG ではない）**。根拠は docs/16 §9.1。要旨:
+//     ① アセット非依存 = 再インポートで消えない（不具合25/27 は「資産が実行時に落ちる」型の事故だった）
+//     ② 全てが cpp_src に載る = ready の 1 コマンドで再現でき、CC が無人ランで自己検証できる
+//     ③ 参考画像の意匠（暗い半透明 + 細い枠 + グロー）は矩形/線/文字で十分に出せる
+//
+//   **段階分け**: 情報設計（本ファイル）と意匠（XGearTuning.h の `UI_*` 定数）を分離してある。
+//   参考画像へ寄せる調整は `UI_*` だけを触れば済む。
+//
+// R-3 は死守 — VULNERABLE / WARDEN 接近の警告は本 HUD が引き継ぐ。
+// デバッグ HUD は従来どおり F1 トグル内（CLAUDE.md §8 恒久規約）。
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
 #include "XGearHUD.generated.h"
+
+class AXGearPawn;
 
 UCLASS()
 class XGEAR5_API AXGearHUD : public AHUD
@@ -19,10 +32,29 @@ public:
 	virtual void DrawHUD() override;
 
 private:
-	// 頭上ネームプレート（種別色分け = docs/21 G-6: 敵機=赤 / PE=橙 / Guardian=紫）
-	void DrawPlate(const FVector& WorldPos, const FString& Name, const FColor& Color,
-	               float HpFrac /* <0 = バー無し */);
+	// ---- 描画プリミティブ（意匠の最小単位） ----
+	void DrawPanel(float X, float Y, float W, float H, float Alpha = -1.f);
+	void DrawFrameLine(float X, float Y, float W, float H, const FColor& C, float A);
 	void DrawBar(float X, float Y, float W, float H, float Frac,
 	             const FColor& Fill, const FColor& Back);
-	void DrawMinimalPlayerHud();
+	void DrawRing(float CX, float CY, float R, const FColor& C, float A, int32 Seg = 40);
+	void DrawPlate(const FVector& WorldPos, const FString& Name, const FColor& Color,
+	               float HpFrac /* <0 = バー無し */);
+
+	// ---- 構成要素（参考画像の 5 ブロック） ----
+	void DrawStatusPanel(AXGearPawn* P);    // 左上: ロゴ / HP / EN / RPM（旧 BLADES 列の読み替え）
+	void DrawSessionBar(AXGearPawn* P);     // 上中央: スコア | 残時間 | 順位 + フェーズ + 予告
+	void DrawRadar(AXGearPawn* P);          // 右上: 地形・管轄・弦・オーブ（**敵は出さない** = Ric 裁定）
+	void DrawRanking(AXGearPawn* P);        // 右下: 上位3 + 自分（**Guardian を含めない** = Ric 裁定）
+	void DrawActionBar(AXGearPawn* P);      // 左下: Shift/Space/C/E/R/B と CD
+	void DrawWarnings(AXGearPawn* P);       // 中央下: VULNERABLE 等（R-3 の死守分）
+	void DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* Name,
+	                    float ReadyFrac, bool bActive, const FColor& Tint);
+
+	// レーダー座標変換（ワールド cm → レーダー内 px。自機の向きが常に上）
+	bool RadarProject(const FVector& WorldCm, const FVector& SelfCm, float SelfYaw,
+	                  float CX, float CY, float& OutX, float& OutY) const;
+
+	bool bUiLogged = false;   // 起動時に 1 度だけ [UI] 構成ログを出す（無人ランの突合用）
+	float UiLogT = 0.f;       // [UI検証] を毎秒 1 行出すためのタイマ
 };

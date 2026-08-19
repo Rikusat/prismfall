@@ -2,7 +2,7 @@
  "_meta": {
   "project": "PRISMFALL",
   "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-  "version": "1.7.0",
+  "version": "1.9.0",
   "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
   "scale_reference": {
    "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -1699,5 +1699,129 @@
   "_socket_symmetry_note": "ソケットは全機3枠120°等角で不変。輪郭の対称数とは独立。lobes%%3!=0 かつ lobes!=0 の機体(GM_CROSSGEARのみ)はソケットが輪郭の谷に落ちるため build_mount(boss=True)で支持する。装着面 r=socket_radius は全枠で不変なので寸法・当たり判定には影響しない",
   "_provisional_note": "dims_status=provisional の5機体はモデルシート未受領。glTF extras にも dims_status/source を書き出しているので、ファイル単体で流通しても確定値と誤読されない",
   "_evolution_note": "🔴 v1.2（Ric 裁定 2026-08-14）: 全プレイヤーは同じ機体（TIER0）で開始し、一本線で進化する（agar.io モチーフ / R-3 の根幹 = 見た目の進化 = 強さ）。6機体クラス制は構想アーカイブへ。ボス撃破特別機体などは獲得バフの位置づけ（恒久クラスではない）。ブレード36形状・装着は進化と独立の強化軸として不変 / v1.2b: 命名は GM_EVO_XX（02_44→01, 03_07→02, 03_14→03・時系列=進化順）。EVO_02/03 は回転体から離れた中間形態＝進化は同型の肥大ではなく形態変化を含む（設計事実） / v1.3: 分岐進化を導入 — branch=main(青)/red(赤・初期個体から分岐)。色は強さではなく【方向性】を語る（R-3 の新視覚文法）。将来の別系統（緑/金等）は branch 文字を追加"
+ },
+ "king": {
+  "_naming": "KING_{NAME}",
+  "_status": "🔴 docs/30 は未裁定（起案 v1.0）。本カテゴリは**受領済み資産の記録**であり、実装承認ではない。",
+  "_note": "王（THE KING）の顕現。MON_(獲物) / SEN_(執行者) / HAZ_(ハザード) のどれとも役割が違うため新設。正典 = docs/30_The_King.md。命名規約への追加は裁定 K-4。",
+  "_source_dir": "assets/ai_models/",
+  "_output_dir": "assets/ai_processed/",
+  "_conform_note": "Transform のみ（ルート回転 Y −90° = Tripo の前方 +X を規約の前方へ）。スケールは焼かず配置時に指定（F-2 景観資産と同じ）。BIN チャンクの sha256 一致で無改変を機械証明済み。",
+  "library": [
+   {
+    "key": "KING_GATE_01",
+    "name": "天の扉（生命の樹・黄道十二宮）",
+    "role": "docs/30 §4.1 = 王の顕現の合図。ゲームプレイに干渉しない純粋な演出",
+    "source": "ai_generated",
+    "raw_file": "assets/ai_models/gate_of_the_king.glb",
+    "processed_file": "assets/ai_processed/KING_GATE_01_ai.glb",
+    "gen_settings": "3D AI Studio / PBR / Mesh Ultra / Texture Max",
+    "tris": 1957465,
+    "raw_dims_m": {
+     "w": 0.642,
+     "h": 0.98,
+     "d": 0.302
+    },
+    "aspect_h_over_w": 1.527,
+    "conform": {
+     "rot_y_deg": -90.0,
+     "scale": "配置時に指定",
+     "origin": "bbox 中心"
+    },
+    "placement_scale_for_h120m": 122.45,
+    "target_dims_m": {
+     "w": 78.6,
+     "h": 120.0,
+     "d": 37.0,
+     "note": "等倍 ×122.45。設計の 60×120 は縦横比 2.000 を仮定していたが実測は 1.527 → **設計側を実測へ改訂**（非等倍は彫刻が歪むので禁止）"
+    },
+    "textures": {
+     "baseColor": "8192x8192",
+     "orm": "4096x4096",
+     "normal": "4096x4096(NormalGL)"
+    },
+    "material_spec": {
+     "metallic": 0.0,
+     "roughness": 0.9,
+     "normal": "NormalGL を使用（彫刻の深さ）",
+     "note": "Ric 指示『光沢は不要 = 艶消し黒石』。ORM の metallic/roughness は**採らず定数で駆動**する。roughness 許容 0.85〜0.95"
+    },
+    "trap": "🔴 ファイル名 'NormalGL' は部分文字列 'orm' を含む。'orm' の部分一致でテクスチャを割り当てると**法線が ORM スロットに入り材が compile 失敗 → Default Material へ落ちる**（docs/16 §8j = v10.3 で実際に起きた）。前方一致/完全一致で判定すること。",
+    "split": "🔴 1 メッシュ（左右に分離していない）。開閉方式は裁定 K-8。",
+    "ratified": false
+   },
+   {
+    "key": "KING_PILLAR_01",
+    "name": "王の柱",
+    "role": "docs/30 §18 = 管轄拡大の身体。存在・配置・数で圧をかける（動く顕現は M-4 で別途）",
+    "source": "ai_generated",
+    "raw_file": "assets/ai_models/king_pillar/KING_PILLAR_01.glb",
+    "processed_file": "assets/ai_processed/KING_PILLAR_01_ai.glb",
+    "tris": 1983217,
+    "raw_dims_m": {
+     "h": 0.9798,
+     "dia": 0.4152
+    },
+    "aspect_h_over_dia": 2.36,
+    "order_spec_aspect": 2.812,
+    "roundness_err_pct": 0.4,
+    "conform": {
+     "rot_y_deg": 0.0,
+     "origin": "根元（--origin-bottom で bbox 中心から +0.4898 平行移動）",
+     "note": "Transform のみ。BIN sha256 一致で無改変を機械証明"
+    },
+    "placement_scale": 15.41,
+    "target_dims_m": {
+     "h": 15.1,
+     "dia": 6.4,
+     "note": "🔴 直径を判定半径 3.2m×2 に合わせる A 案。全高 18m を優先する B 案だと見た目の半径 3.81m が判定 3.2m を上回り『見えているのに死なない』になる"
+    },
+    "textures": {
+     "baseColor": "Color_*",
+     "orm": "ORM_*",
+     "normal": "NormalGL_*"
+    },
+    "trap": "🔴 'NormalGL' は 'orm' を部分文字列に含む。02 の classify() が Normal→ORM 順で判定するため回避済み（docs/16 §8j）",
+    "variants": {
+     "received": 1,
+     "runtime": "位置ハッシュから決定論的に yaw 0〜360° / スケール ±10%"
+    },
+    "ratified": false
+   },
+   {
+    "key": "KING_EYE_01",
+    "name": "王の目（多眼の球）",
+    "role": "docs/30 §4.2 = 扉が割れた奥に現れ、常に 1 位を注視する。合図であって機構ではない（当たり判定なし）",
+    "source": "ai_generated",
+    "raw_file": "assets/ai_models/king_eye/king_eye.glb",
+    "processed_file": "未使用（回転体のため conform 不要 = 原本をそのまま取り込む）",
+    "tris": 1947496,
+    "raw_dims_m": {
+     "w": 0.961,
+     "h": 0.979,
+     "d": 0.977
+    },
+    "conform": {
+     "rot_y_deg": 0.0,
+     "scale": "配置時に指定",
+     "origin": "bbox 中心（🔴 回転体なので中心が正しい。柱と違い --origin-bottom は不要）"
+    },
+    "target_dims_m": {
+     "span": 150.0,
+     "note": "🔴 発注（docs/30 §6 / docs/17 K-02）は 45m。実見で「割れた扉と同じ角高（11.1°）で現れる」規則へ変更 = 距離 775m で 150m。docs/30 §21.5。Ric 確認事項"
+    },
+    "textures": {
+     "baseColor": "8192x8192",
+     "orm": "4096x4096",
+     "normal": "4096x4096(NormalGL)"
+    },
+    "findings": [
+     "🔴 発注は瞳を独立メッシュ（KING_PUPIL_01）にする設計だったが 1 メッシュで届いた → 「眼球ごと回して注視」へ読み替え（docs/30 §20.3）",
+     "🔴 Color の意匠は『ひび割れた石肌に眼が多数散る』多眼球。単一の虹彩が無いので注視の yaw 補正は不要（xgear.EyeYawFix 既定 0）",
+     "docs/30 §5 の『王は多くの目で見ている』という視線設計とむしろ整合する"
+    ],
+    "status": "受領済み 2026-08-20 / 実装済み（v25）"
+   }
+  ]
  }
 }

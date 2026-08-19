@@ -45,7 +45,44 @@ public:
 	bool IsInAnyJurisdiction(const FVector& LocCm) const;   // スコア ×1.5 の判定（管轄拡大にも追従）
 	int32 RankOf(const class AXGearPawn* P) const;           // 順位（AI 込み）
 	int32 RankTotal() const;
-	void NotifyMobKill(class AXGearPawn* Killer, int32 DropCrystals);   // PE 撃破のスコア
+	// v25: スコアは**大きさ**で決まるので PE のキーを受け取る（tier の代理値をやめた）
+	void NotifyMobKill(class AXGearPawn* Killer, int32 DropCrystals, bool bThrall = false,
+	                   const FString& MobKey = FString());   // PE 撃破のスコア
+
+	// ===== v17 UI（docs/16 §9）: HUD が読むための窓口。**HUD 側で状態を再計算しない** =====
+	// 🔴 Ric 裁定「Guardian をランキングに含めない」は**構造的に満たされている**:
+	//    順位は AXGearPawn の走査で作られ、Guardian は AXGearWarden（Pawn ではない）ので
+	//    そもそも母集団に入らない。将来 Guardian を Pawn 化するならここに除外を足すこと。
+	struct FRankRow
+	{
+		const class AXGearPawn* Pawn = nullptr;
+		int32 Rank = 0;
+		float Score = 0.f;
+		bool bSelf = false;
+	};
+	void GetRanking(TArray<FRankRow>& Out, const class AXGearPawn* Self) const;
+	bool ChordClosed(int32 Idx) const { return (Idx >= 0 && Idx < 2) ? bChordClosed[Idx] : false; }
+	// 次に起きるセッション事象（弦の封鎖 / 停電 / 収束期）を「名前と残り秒」で 1 つ返す。
+	// 時計まわりの予告（Ric 要求）はこれ 1 本で描く。false = 予告するものが無い
+	bool NextSessionEvent(FString& OutName, float& OutSec) const;
+	float JurMul() const { return JurMulNow; }
+
+	// ===== v18 王（THE KING）第1段（正典 docs/30）=====
+	// 🔴 触手は「新しい脅威」ではなく **管轄拡大の可視的な身体**。生成規則が設計そのものなので
+	//    GameMode 側（盤面を知っている側）に置く。触手アクタは自分の一生だけを持つ。
+	void TickKing(float Dt);
+	bool IsGazedBy(const class AXGearPawn* P) const;   // HUD: 自分が視線に狙われているか
+	FVector GazeLocation() const { return GazeLoc; }
+	bool IsGazeActive() const { return bGazeActive; }
+	const class AXGearPawn* GazeTargetPawn() const { return GazeTarget.Get(); }
+	int32 TendrilCount() const { return LiveTendrils; }
+	// 検証用: 現在の触手配置で「本線の最狭通路幅」を返す（8m を下回らないことの機械判定）
+	float MinLaneGapM() const { return LastMinGapM; }
+	void TickGateKing(float Dt);      // v20 扉 案B: 現れる → シームが光る → 割れて消える
+	void SpawnKingEye();              // v25 王の目を出す（扉の破砕から呼ぶ）
+	void TickEye(float Dt);           // v25 王の目: 扉が割れた奥に現れ、1 位を注視する
+	void TickPulse(float Dt);         // v20 M-2: 管轄の床が呼吸する
+	void TickThrall(float Dt);        // v21 M-3: 終盤に PE/徘徊機体が王に取り込まれる
 
 protected:
 	// 不具合16: HUD の SESSION 表示と実挙動を一致させる（300s で終了画面へ）。旧 v6〜v7.0 は無制限だった
@@ -92,6 +129,7 @@ private:
 	TArray<TWeakObjectPtr<AActor>> ChordWalls[2];
 	bool bEconomySpawned = false;
 	bool bCenterOrbSpawned = false;
+	int32 SeedOrbs = 0;   // v25: 供給の保険（開始時の最小配置数）
 	TMap<TWeakObjectPtr<AXGearPawn>, float> LapAngle;   // ラップ検知（角度の累積）
 	void TickSessionV12(float Dt);
 	// ---- v14 C-1 停電（docs/27 §C-1 = 光の経済の純化）----
@@ -121,10 +159,50 @@ private:
 	float BlkSunLux = -1.f;
 	float BlkSkyLux = -1.f;
 	bool bUpsetTestDone = false;
+	// ---- v18 王: 触手の生成と視線 ----
+	float KingSpawnT = 0.f;
+	int32 LiveTendrils = 0;
+	int32 KingSpawned = 0, KingRejectNear = 0, KingRejectLane = 0;
+	float LastMinGapM = 999.f;
+	float KingLogT = 0.f;
+	TWeakObjectPtr<class AXGearPawn> GazeTarget;
+	TWeakObjectPtr<class AXGearPawn> GazeCand;
+	float GazeCandT = 0.f;
+	FVector GazeLoc = FVector::ZeroVector;
+	bool bGazeActive = false;
+	bool bGazeLogged = false;
+	bool bGateTestDone = false;
+	TWeakObjectPtr<AActor> GateActor;
+	int32 GateStage = 0;        // 0 未出現 / 1 出現済 / 2 シーム発光 / 3 破砕中 / 4 消滅
+	// ---- v25 王の目（扉の破砕から出現し、1 位を注視する）----
+	TWeakObjectPtr<AActor> EyeActor;
+	TWeakObjectPtr<class UPointLightComponent> EyeGlow;
+	float EyeT = 0.f;
+	bool bEyeSpawned = false;
+	bool bEyeLogged = false;
+	float GateT = 0.f;
+	TArray<TWeakObjectPtr<class UPointLightComponent>> ZoneLights;
+	TArray<float> ZoneLightBase;
+	bool bPulseInit = false;
+	bool bThrallFired = false;
+	int32 ThrallCount = 0;
+	float ThrallLogT = 0.f;
+	TMap<TWeakObjectPtr<class AXGearMob>, FVector> ThrallPrevLoc;   // 移動方向の計測
+	// 走行面（角丸正方形）の中心線までの距離。通路保証の判定に使う
+	float LaneOffsetM(const FVector& LocCm) const;
+	// 候補位置での本線横断の最大自由幅（m）。KING_LaneMinM を下回る配置は棄却する
+	float LaneFreeGapM(const FVector& CandCm, const class AXGearTendril* Ignore) const;
+	bool TrySpawnTendril();
+
 	void SpawnChordWalls(int32 Idx, bool bBlocking);
 	void CloseChord(int32 Idx);
 	void SpawnEconomy();            // オーブ / 機雷の初期配置
-	void SpawnOrbAt(const FVector& Loc, const FString& Tag);
+	void SpawnOrbAt(const FVector& Loc, const FString& Tag, float LifeSec = 0.f);
+public:
+	// 🔴 v25「ミイラ取りがミイラになる」: 執行地点にオーブを落とす。
+	//    強化したければ**誰かが執行された現場**へ行くしかない = 漁夫の利に物理的な危険を伴わせる
+	void DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHAR* Why);
+private:
 	void SpawnMineAt(const FVector& Loc, const FString& Tag);
 	void TickLaps(float Dt);
 };

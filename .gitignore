@@ -26,3 +26,10 @@ assets/ai_models/guardian_motion/
 assets/ai_models/run/
 assets/ai_models/turn/
 assets/ai_models/altanate_object/
+
+# 🔴 実走録画によるバグ報告（assets/reference/bugs/README.md は「.gitignore 済み」と
+# 明記しているが、実際には規則が無く v12_guardian_anomaly.mp4（70MB）が**既にコミット済み**
+# だった（2026-08-19 発見）。50〜70MB の動画が積み上がるとリポジトリ（既に .git 3.4GB）を
+# 圧迫し、GitHub の 100MB 制限にも近づく。**以後の mp4 は追跡しない**。
+# ※ 既にコミット済みの v12 を履歴から消すかは Ric 裁定（履歴の書き換えは CC が独断でやらない）。
+assets/reference/bugs/*.mp4

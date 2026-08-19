@@ -97,6 +97,11 @@ static float GXGearGamma = 0.f;
 static FAutoConsoleVariableRef CVarXGearGamma(
 	TEXT("xgear.Gamma"), GXGearGamma,
 	TEXT("brightness knob: uniform ColorGamma override on player camera (0 = off, >1 = brighter mids)"));
+// v25 撮影リグ: 天空の演出（扉 z=180m / 目）を実見するためのカメラ仰角。既定 -999 = 無効。
+static float GXGearCamPitch = -999.f;
+static FAutoConsoleVariableRef CVarXGearCamPitch(
+	TEXT("xgear.CamPitch"), GXGearCamPitch,
+	TEXT("rig only: override camera pitch in degrees (-999 = design value). 天の扉/目の撮影用"));
 
 // v9.2 操作性ロールバック二段（Ric 所見「機微感が増して操作性悪化」の切り分け = docs/18 §12g）:
 //  第1段 xgear.CamV2   : 0(既定) = カメラ演出 OFF（v8.1 の固定的挙動 + v9.2 没入アングル）
@@ -350,6 +355,32 @@ float AXGearPawn::MassEff() const
 	return HndClass[HndClassIdx].Mass * EvoMass[FMath::Clamp(EvoStage, 1, 3) - 1];
 }
 float AXGearPawn::EdgeEff() const { return HndClass[HndClassIdx].Edge; }
+
+// ---- v17 UI: アクションの可用性（HUD は判断せず読むだけ）--------------------------------
+// 🔴 CD の割合は**定数側の尺**で割る。HUD にマジックナンバーを置かない
+//    （置くと定数を変えたとき UI だけ古い尺で嘘をつく = 表示と実挙動の乖離）。
+float AXGearPawn::DashReadyFrac() const
+{
+	return (DashCDT <= 0.f) ? 1.f
+	                        : FMath::Clamp(1.f - DashCDT / FMath::Max(HND_DashCD, 0.01f), 0.f, 1.f);
+}
+
+float AXGearPawn::BurstReadyFrac() const
+{
+	return (BurstCDT <= 0.f) ? 1.f
+	                         : FMath::Clamp(1.f - BurstCDT / FMath::Max(HND_BurstCD, 0.01f), 0.f, 1.f);
+}
+
+float AXGearPawn::StealthReadyFrac() const
+{
+	return (StealthCd <= 0.f) ? 1.f
+	                          : FMath::Clamp(1.f - StealthCd / FMath::Max(STL_CdSec, 0.01f), 0.f, 1.f);
+}
+
+float AXGearPawn::StealthActiveFrac() const
+{
+	return FMath::Clamp(StealthT / FMath::Max(STL_DurSec, 0.01f), 0.f, 1.f);
+}
 
 float AXGearPawn::EffRpm() const
 {
@@ -972,7 +1003,12 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	CamYawSmooth = FMath::FixedTurn(CamYawSmooth, DesiredYaw, TurnRate * Dt);
 	BaseYaw = CamYawSmooth;
 	const float Yaw = BaseYaw + LookYawOffset + (bRearView ? 180.f : 0.f);
-	const float Pitch = CAM_V10Pitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
+	// v25 撮影リグ: 天の扉（仰角 25〜43°）と目は**既定のほぼ水平カメラ（-1°）では画角外**。
+	//    「実見できなかった」を実装の不在と取り違えないために、撮影時だけ見上げる。
+	//    既定 -999 = 無効 = 実プレイ経路は完全に不変。
+	const float Pitch = (GXGearCamPitch > -900.f)
+		? GXGearCamPitch
+		: CAM_V10Pitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
 	// ドリフトバンクも CamV2 でのみ
 	const float RollTgt = (bDyn && bHndDrifting) ? -HndSteer * CAM_DriftBankDeg : 0.f;
 	CamRollSmooth = FMath::FInterpTo(CamRollSmooth, RollTgt, Dt, 5.f);
@@ -1550,6 +1586,14 @@ void AXGearPawn::ExecuteKill(AActor* Executor)
 	if (!bVSMode || IsImmune() || bDying)
 	{
 		return;
+	}
+	// 🔴 v25「ミイラ取りがミイラになる」: **執行が起きた地点にオーブが落ちる**。
+	//    Guardian の執行も王（柱）の執行も**この 1 箇所を通る**ので、経路を増やさずに済む。
+	//    大物ほど大きな餌（evo 段階に比例）= 蟲毒的。
+	if (AXGearF1GameMode* F1D = AXGearF1GameMode::Get(GetWorld()))
+	{
+		F1D->DropOrbsAt(GetActorLocation(), EvoStage,
+		                Executor ? *Executor->GetName() : TEXT("不明"));
 	}
 	AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld());
 	if (GM)
@@ -2561,6 +2605,12 @@ void AXGearPawn::DebugHoldAt(const FVector& Loc, float Sec)
 	DebugHoldTimer = Sec;
 	Movement->Velocity = FVector::ZeroVector;
 	SetActorLocation(Loc, false, nullptr, ETeleportType::TeleportPhysics);
+	// 🔴 v25: **カメラの向きまで固定する**。`SetActorRotation` は機体を回すだけで、
+	//    カメラ yaw（`CamYawSmooth`）は移動入力から決まるため、静止させると**スポーン時の
+	//    向きのまま残る**（= スポーン位置が巡回するので毎回違う絵になる）。
+	//    版間比較の構図ドリフトも、天の扉が写ったり写らなかったりしたのも、これが原因だった。
+	CamYawSmooth = GetActorRotation().Yaw;   // BaseYaw はカメラ更新側のローカル（毎フレーム再計算）
+	LookYawOffset = 0.f;
 	UE_LOG(LogTemp, Warning, TEXT("[SHOT] DebugHoldAt (%.0f, %.0f, %.0f) %.1fs（執行演出の撮影用ホールド）"),
 	       Loc.X, Loc.Y, Loc.Z, Sec);
 }

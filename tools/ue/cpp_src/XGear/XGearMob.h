@@ -39,6 +39,11 @@ public:
 
 	// 被ダメ（部位倍率つき。pawn の ResolveClashPair から呼ばれる）
 	void TakeMobDamage(float HpAmount, const FVector& AttackerLoc);
+	// ---- v21 M-3 取り込まれた者（docs/30 §15.2 / 裁定 K-9c）----
+	// 🔴 終盤、PE は王に取り込まれる。**逃げない・自機へ向かう・しかし攻撃はしない**
+	//    （設計変更3「PE 攻撃凍結」を維持。死の経路は執行のみ = K-0.1）。
+	void MakeThrall();
+	bool IsThrall() const { return bThrall; }
 	void AddHate(AXGearPawn* From, float Amount);
 
 	// v8 HUD（docs/21 G-6 ネームプレートの HP バー用）
@@ -58,6 +63,8 @@ private:
 	float AttackCDT[2] = {0.f, 0.f};
 	FVector AimDir = FVector::ForwardVector;   // ACTIVE 判定方向（SENTRY は WINDUP 中に追尾回転）
 	float MobHealth = 0.f;
+	bool bThrall = false;
+	UPROPERTY() TObjectPtr<class UPointLightComponent> ThrallFx = nullptr;
 	TMap<TWeakObjectPtr<AXGearPawn>, float> Hate;
 
 	void SetMobState(EMobState S);

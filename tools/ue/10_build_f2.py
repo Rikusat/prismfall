@@ -73,6 +73,20 @@ PE_TIER = {"MON_CRYSTAL_SPIDER": (150.0, 1, 0.5), "MON_SHARD_GOLEM": (250.0, 2, 
            "MON_SHIELD_CRAB": (350.0, 3, 0.7), "MON_PRISM_SENTRY": (350.0, 3, 0.7),
            "MON_CRYSTAL_BEHEMOTH": (500.0, 4, 0.8), "MON_CRUSHER_TITAN": (800.0, 6, 0.9)}
 PE_PLACEMENT = [  # (label, key, x, y)  走路を塞がない配置（プラザ + 内部ヴォイド）
+    # 🔴 v25（Ric 指示「PE の数を増やして。光る球体があった分、充填して」）:
+    #    オーブの定期湧き（管轄 2×3 + 塔頂上 + 収束中央 = 8 個）を廃止した分を PE で埋める。
+    #    スコアは**大きさに比例**するので（SCORE_MobPerSpanM）、大物ほど狩る価値が高い。
+    #    管轄内は高価値、という既存の勾配は維持する（塔プラザ = TITAN/BEHEMOTH 帯）。
+    ("F2_PE_TWR_BEHE1", "MON_CRYSTAL_BEHEMOTH", 225.0, 55.0),
+    ("F2_PE_TWR_CRAB1", "MON_SHIELD_CRAB", 215.0, -50.0),
+    ("F2_PE_JA_GOLEM", "MON_SHARD_GOLEM", 12.0, 138.0),
+    ("F2_PE_JA_SPIDER", "MON_CRYSTAL_SPIDER", -18.0, 132.0),
+    ("F2_PE_JB_SENTRY", "MON_PRISM_SENTRY", 18.0, -22.0),
+    ("F2_PE_JB_SPIDER", "MON_CRYSTAL_SPIDER", -25.0, 18.0),
+    ("F2_PE_V_SW0", "MON_CRYSTAL_SPIDER", -62.0, -62.0),
+    ("F2_PE_V_SE0", "MON_SHARD_GOLEM", 66.0, -58.0),
+    ("F2_PE_V_NW0", "MON_CRYSTAL_SPIDER", -66.0, 58.0),
+    ("F2_PE_V_N1", "MON_SHIELD_CRAB", 0.0, 70.0),
     ("F2_PE_TWR_TITAN", "MON_CRUSHER_TITAN", 245.0, 25.0),
     ("F2_PE_TWR_CRAB", "MON_SHIELD_CRAB", 240.0, -30.0),
     ("F2_PE_TWR_SENTRY", "MON_PRISM_SENTRY", 200.0, 40.0),

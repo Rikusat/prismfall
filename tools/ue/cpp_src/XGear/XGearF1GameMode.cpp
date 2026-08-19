@@ -18,11 +18,16 @@
 #include "Engine/SkyLight.h"
 #include "Components/LightComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Engine/PointLight.h"
+#include "AssetRegistry/IAssetRegistry.h"
+#include "Engine/Texture.h"
 #include "Engine/StaticMeshActor.h"
 #include "Materials/MaterialInterface.h"
 #include "XGearMine.h"
 #include "XGearOrb.h"
 #include "XGearParasite.h"
+#include "XGearMob.h"
+#include "XGearTendril.h"
 #include "XGearWarden.h"
 
 using namespace XGearTuning;
@@ -124,13 +129,61 @@ AXGearF1GameMode* AXGearF1GameMode::Get(UWorld* World)
 	return World ? Cast<AXGearF1GameMode>(World->GetAuthGameMode()) : nullptr;
 }
 
+// 🔴 v17 検収リグ: 機体を固定する（-1 = 従来どおり spawn ごとに巡回）。
+//    見た目の版間比較（xgear_visual_regress.py）は主要光源が同じでないと成立しない。
+int32 GXGearPinGearKey = -1;
+static FAutoConsoleVariableRef CVarXGearPinGearKey(
+	TEXT("xgear.PinGearKey"), GXGearPinGearKey,
+	TEXT("rig only: >=0 pins the player gear to Roster[n] (visual regression needs a fixed light source), -1 = rotate"));
+
+// v18 タスク4: 扉 案D の技術検証リグ（>0 の秒に 1 度だけプロキシ 2 枚を出す）
+// v18 検証リグ: 王を早く始める / 触手を濃くする（**実プレイの既定は不変**）。
+//    8 分待たずに検証でき、通路保証 8m を**限界まで追い込める**ようにするため。
+static float GXGearKingTestSec = 0.f;   // >0 = この秒から王を始める（触手/視線）
+static float GXGearKingDensity = 1.f;   // 触手の目標本数の倍率
+static FAutoConsoleVariableRef CVarXGearKingTestSec(
+	TEXT("xgear.KingTestSec"), GXGearKingTestSec,
+	TEXT("rig only: start the King at this session second (0 = design value)"));
+static FAutoConsoleVariableRef CVarXGearKingDensity(
+	TEXT("xgear.KingDensity"), GXGearKingDensity,
+	TEXT("rig only: multiply the tendril target count (stress the 8m lane guarantee)"));
+
+// v25: 注視の yaw 補正。受領テクスチャは**単一の虹彩ではなく眼が多数散る**意匠と判明したため
+//    正面の概念が無い（掃引 0/180 で見え方が変わらないことを実測）。既定 0 = 補正なし。
+static float GXGearEyeYawFix = 0.f;
+static FAutoConsoleVariableRef CVarXGearEyeYawFix(
+	TEXT("xgear.EyeYawFix"), GXGearEyeYawFix,
+	TEXT("目の注視 yaw 補正（度）。受領アセットの虹彩軸に合わせる。既定 180"));
+
+// v25: 目の灯の強さ倍率（露出で虹彩が飛んでいないかの切り分け用）。既定 1.0
+static float GXGearEyeLitMul = 1.f;
+static FAutoConsoleVariableRef CVarXGearEyeLitMul(
+	TEXT("xgear.EyeLitMul"), GXGearEyeLitMul,
+	TEXT("目の灯の倍率（1.0 = 設計値）。虹彩が白飛びしていないかの切り分け"));
+
+static float GXGearGateTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearGateTest(
+	TEXT("xgear.GateTest"), GXGearGateTest,
+	TEXT("rig only: spawn the two masked-half proxies at this session second (0 = off)"));
+
 FString AXGearF1GameMode::NextGearKey()
 {
 	// v9.2: 新機体 GM_PRISM_01（【暫定裁定】発光設計の基準機）を先頭に。既存 6 機は後続維持
 	static const TCHAR* Roster[] = {TEXT("GM_PRISM_01"),
 	                                TEXT("GM_EVO_01"), TEXT("GM_EVO_R01"), TEXT("GM_EVO_02"),
 	                                TEXT("GM_EVO_R02"), TEXT("GM_EVO_03"), TEXT("GM_EVO_R03")};
-	const FString K = Roster[RosterIdx % 7];
+	// 🔴 v17: 検収リグ用に**機体を固定できる**ようにする（xgear.PinGearKey / 既定 -1 = 従来の巡回）。
+	//    理由（実測 2026-08-19）: `xgear_visual_regress.py` は同一構図の版間比較で退行を見る道具だが、
+	//    機体が spawn ごとに変わると**主要光源の色と強さが変わる**ため、基準と現在で
+	//    平均輝度が 0.37 倍になり **🔴 が出続ける = 偽陽性**になっていた（基準は橙機、比較時は青白機）。
+	//    CLAUDE.md §6「落ち続ける検査を放置すると検査全体が信用されなくなる」に該当するので、
+	//    **検査が成立する条件（機体固定）を作れるようにする**。実プレイの既定挙動は変えない。
+	extern int32 GXGearPinGearKey;
+	if (GXGearPinGearKey >= 0)
+	{
+		return Roster[GXGearPinGearKey % UE_ARRAY_COUNT(Roster)];
+	}
+	const FString K = Roster[RosterIdx % UE_ARRAY_COUNT(Roster)];
 	++RosterIdx;
 	return K;
 }
@@ -264,7 +317,9 @@ FString AXGearF1GameMode::CurrentZone() const
 	}
 	static const TCHAR* Names[] = {TEXT("A"), TEXT("B"), TEXT("C")};
 	const float Angles[] = {90.f, 210.f, 330.f};   // XGearTuning F1 節 / f1_slots.py と同値
-	for (int32 i = 0; i < 3; ++i)
+	// 不具合30 の横展開: 本数を**配列から算出**する（ゾーンを足しても壊れない）
+	static_assert(UE_ARRAY_COUNT(Names) == UE_ARRAY_COUNT(Angles), "ゾーン名と角度の本数が一致しない");
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Names); ++i)
 	{
 		const FVector C(F1JrCenterDistM * FMath::Cos(FMath::DegreesToRadians(Angles[i])) * M2CM,
 		                F1JrCenterDistM * FMath::Sin(FMath::DegreesToRadians(Angles[i])) * M2CM, 0.f);
@@ -309,6 +364,11 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 
 	TickSessionV12(DeltaSeconds);   // v12: フェーズ / 弦封鎖 / 管轄拡大 / ラップ
 	TickBlackout(DeltaSeconds);     // v14 C-1: 停電（フェーズ遷移の演出として統合）
+	TickKing(DeltaSeconds);         // v18 王: 触手（管轄拡大の身体）+ 視線（常に 1 位を追う）
+	TickGateKing(DeltaSeconds);     // v20 王: 天の扉（案B = 割れて消える）
+	TickEye(DeltaSeconds);          // v25 王: 目（扉の奥に現れ 1 位を注視）
+	TickPulse(DeltaSeconds);        // v20 王: 管轄の床が呼吸する（M-2）
+	TickThrall(DeltaSeconds);       // v21 王: 終盤に PE/徘徊機体が取り込まれる（M-3）
 	// ---- 不具合27 要求4: **退行の常設検知**（「気づいたら戻っていた」を二度と起こさない）----
 	//   起動から一定秒後に全機体を走査し、初期プロキシのまま残っている個体が居たら 🔴 で落とす。
 	//   🔴 これは「動くこと」ではなく「**以前と同じ見た目であること**」の検査である。
@@ -872,7 +932,935 @@ int32 AXGearF1GameMode::RankOf(const AXGearPawn* P) const
 	return Rank;
 }
 
-void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals)
+// ================= v18 王（THE KING）第1段（正典 docs/30）==============================
+// 走行面（角丸正方形）の中心線までの距離 [m]。角丸長方形の符号付き距離の標準形。
+float AXGearF1GameMode::LaneOffsetM(const FVector& LocCm) const
+{
+	const float b = F2_LoopA - F2_LoopRc;
+	const float qx = FMath::Abs(LocCm.X / M2CM) - b;
+	const float qy = FMath::Abs(LocCm.Y / M2CM) - b;
+	const float outside = FVector2D(FMath::Max(qx, 0.f), FMath::Max(qy, 0.f)).Size();
+	const float inside = FMath::Min(FMath::Max(qx, qy), 0.f);
+	return FMath::Abs(outside + inside - F2_LoopRc);
+}
+
+// 🔴 通路保証（docs/30 §4.3 / docs/26「閉じ込め即死の禁止」の水平展開）
+//    候補地点で**本線を横断する断面**を 1m 刻みで走査し、致死状態の触手 + 候補で塞がれない
+//    最長の連続自由区間を返す。これが KING_LaneMinM(8m) を下回る配置は棄却する。
+float AXGearF1GameMode::LaneFreeGapM(const FVector& CandCm, const AXGearTendril* Ignore) const
+{
+	if (LaneOffsetM(CandCm) > KING_LaneHalfM + KING_TendrilRM)
+	{
+		return 999.f;   // 走路の外 = 通行を塞ぎようがない
+	}
+	// 断面の向き = 中心線からの法線（LaneOffset の勾配を数値微分）
+	const float H = 100.f;
+	const float Gx = LaneOffsetM(CandCm + FVector(H, 0, 0)) - LaneOffsetM(CandCm - FVector(H, 0, 0));
+	const float Gy = LaneOffsetM(CandCm + FVector(0, H, 0)) - LaneOffsetM(CandCm - FVector(0, H, 0));
+	FVector2D N(Gx, Gy);
+	if (N.IsNearlyZero())
+	{
+		N = FVector2D(1.f, 0.f);
+	}
+	N.Normalize();
+	TArray<FVector> Blockers;
+	for (TActorIterator<AXGearTendril> It(GetWorld()); It; ++It)
+	{
+		if (*It != Ignore && It->IsLethal())
+		{
+			Blockers.Add(It->GetActorLocation());
+		}
+	}
+	int32 Best = 0, Run = 0;
+	for (int32 i = -int32(KING_LaneHalfM); i <= int32(KING_LaneHalfM); ++i)
+	{
+		const FVector S = CandCm + FVector(N.X, N.Y, 0.f) * float(i) * M2CM;
+		// 🔴 走路の外は「通行できる」ではない。候補から ±20m 走査すると走路外まで数え、
+		//    自由幅を**過大評価**する（= 8m 保証が甘くなる）。走路外は塞がれている扱いにする。
+		bool bBlocked = (LaneOffsetM(S) > KING_LaneHalfM)
+			|| (FVector::Dist2D(S, CandCm) / M2CM <= KING_TendrilRM);   // 走路外 or 候補自身
+		for (const FVector& B : Blockers)
+		{
+			if (!bBlocked && FVector::Dist2D(S, B) / M2CM <= KING_TendrilRM)
+			{
+				bBlocked = true;
+			}
+		}
+		Run = bBlocked ? 0 : Run + 1;
+		Best = FMath::Max(Best, Run);
+	}
+	return float(Best);
+}
+
+// 🔴 「壺が閉じる」を数値にする（Ric 要求）: 本線（角丸正方形の帯）の**可通行面積**を実測する。
+//    弧長 S で中心線上の点と法線を返し、横断方向に走査して塞がれていないセルを数える。
+static void LoopPointAt(float S, FVector2D& P, FVector2D& N)
+{
+	using namespace XGearTuning;
+	const float b = F2_LoopA - F2_LoopRc;       // 直線半長
+	const float Ls = 2.f * b;                   // 直線 1 本の長さ
+	const float La = 0.5f * PI * F2_LoopRc;     // 角 1 つの弧長
+	const float Total = 4.f * (Ls + La);
+	S = FMath::Fmod(FMath::Fmod(S, Total) + Total, Total);
+	// 東直線 → 北東角 → 北直線 → 北西角 → 西直線 → 南西角 → 南直線 → 南東角
+	const float Cx[4] = { b,  -b, -b,  b };     // 角の中心（NE, NW, SW, SE）
+    const float Cy[4] = { b,   b, -b, -b };
+	for (int32 i = 0; i < 4; ++i)
+	{
+		// 直線部（i=0: 東 x=+A, y: -b→+b / 反時計回り）
+		if (S < Ls)
+		{
+			const float t = -b + S;
+			switch (i)
+			{
+			case 0: P = FVector2D(F2_LoopA, t);  N = FVector2D(1, 0);  break;
+			case 1: P = FVector2D(-t, F2_LoopA); N = FVector2D(0, 1);  break;
+			case 2: P = FVector2D(-F2_LoopA, -t); N = FVector2D(-1, 0); break;
+			default: P = FVector2D(t, -F2_LoopA); N = FVector2D(0, -1); break;
+			}
+			return;
+		}
+		S -= Ls;
+		if (S < La)
+		{
+			const float a0 = -PI * 0.5f + i * (PI * 0.5f) + PI * 0.5f;   // 各角の開始角
+			const float a = a0 + (S / La) * (PI * 0.5f);
+			P = FVector2D(Cx[i] + F2_LoopRc * FMath::Cos(a), Cy[i] + F2_LoopRc * FMath::Sin(a));
+			N = FVector2D(FMath::Cos(a), FMath::Sin(a));
+			return;
+		}
+		S -= La;
+	}
+	P = FVector2D(F2_LoopA, 0.f);
+	N = FVector2D(1.f, 0.f);
+}
+
+bool AXGearF1GameMode::TrySpawnTendril()
+{
+	// 生成位置 = **管轄拡大の帯**（境界から広がるぶん = 拡大の身体）
+	TArray<AXGearWarden*> Ws;
+	for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+	{
+		if (It->bTerritorial)
+		{
+			Ws.Add(*It);
+		}
+	}
+	if (Ws.Num() == 0)
+	{
+		return false;
+	}
+	AXGearWarden* W = Ws[FMath::RandHelper(Ws.Num())];
+	const float RBase = W->JurisdictionRadiusM;
+	const float RNow = W->JurisdictionR();
+	const bool bWide = (RNow > RBase * 1.02f);
+	const float RLo = bWide ? RBase : RBase * 0.94f;
+	const float RHi = bWide ? RNow : RBase * 1.06f;
+	FVector Cand;
+	if (bGazeActive && FMath::FRand() < KING_GazeBias && !GazeLoc.IsNearlyZero())
+	{
+		// 視線の下は触手が濃い（docs/30 §3.2 = **1 位の周囲が最も危険になる**）
+		const float A = FMath::FRandRange(0.f, 2.f * PI);
+		const float R = FMath::FRandRange(0.f, KING_GazeRM) * M2CM;
+		Cand = FVector(GazeLoc.X + R * FMath::Cos(A), GazeLoc.Y + R * FMath::Sin(A), 0.f);
+	}
+	else
+	{
+		const float A = FMath::FRandRange(0.f, 2.f * PI);
+		const float R = FMath::FRandRange(RLo, RHi) * M2CM;
+		Cand = FVector(W->PatrolCenter.X + R * FMath::Cos(A),
+		               W->PatrolCenter.Y + R * FMath::Sin(A), 0.f);
+	}
+
+	// 🔴 規則①: 機体から 12m 以内には生えない（K-0.2 = 足元から生えて即死しない）
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		if (*It && !It->IsDying()
+			&& FVector::Dist2D(It->GetActorLocation(), Cand) / M2CM < KING_NoSpawnM)
+		{
+			++KingRejectNear;
+			return false;
+		}
+	}
+	// 🔴 規則②: 通路幅 8m を保証（閉じ込め即死の禁止）
+	const float Gap = LaneFreeGapM(Cand, nullptr);
+	if (Gap < KING_LaneMinM)
+	{
+		++KingRejectLane;
+		return false;
+	}
+	FHitResult Hit;
+	FCollisionQueryParams QP(SCENE_QUERY_STAT(KingTendril), false);
+	const float GZ = GetWorld()->LineTraceSingleByChannel(
+		Hit, FVector(Cand.X, Cand.Y, 6000.f), FVector(Cand.X, Cand.Y, -6000.f), ECC_Visibility, QP)
+		? Hit.ImpactPoint.Z : 0.f;
+	// 🔴 v18 実測で判明した設計の穴（正直に記録）:
+	//    点在する触手では**盤面が変わらない**。実測 = 密度 ×4 でも可通行 **99.9%**。
+	//    幹 1 本が塞ぐのは π·2.2² ≈ 15m²、走行面は 34,623m² なので 16 本でも 0.7% にしかならない。
+	//    「壺が閉じる」は**面積ではなく走行線が脅かされるか**で決まる。
+	//    → 一定確率で **本線を横断する壁**として生やし、**通れる隙間を必ず 1 つ残す**。
+	//      docs/30 §4.3「格子＋通路保証」の実装形であり、8m 保証と両立する。
+	// 🔴 v23 実測の是正: 候補は管轄の帯（円）から選ぶので**大半が走路の外**に落ち、
+	//    壁になれる候補が少なかった（制約断面 1〜2/120 = 走行線がほとんど脅かされない）。
+	//    → **壁にするときは候補を本線の上へ寄せる**（弧長からコース中心線を直接引く）。
+	//    柱そのものは従来どおり管轄の帯にも生える（管轄拡大の身体という意味は維持）。
+	bool bWantWall = (FMath::FRand() < KING_WallChance);
+	if (bWantWall)
+	{
+		FVector2D LC, LN;
+		const float Perim2 = 4.f * (2.f * (F2_LoopA - F2_LoopRc)) + 2.f * PI * F2_LoopRc;
+		LoopPointAt(FMath::FRandRange(0.f, Perim2), LC, LN);
+		const FVector OnLoop(LC.X * M2CM, LC.Y * M2CM, 0.f);
+		// 管轄の圧である以上、どれかの管轄に属する位置に限る（無関係な場所には生えない）
+		bool bInJur = false;
+		for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+		{
+			if (It->bTerritorial
+				&& FVector::Dist2D(OnLoop, It->PatrolCenter) / M2CM <= It->JurisdictionR())
+			{
+				bInJur = true;
+				break;
+			}
+		}
+		if (bInJur)
+		{
+			Cand = OnLoop;
+		}
+		else
+		{
+			bWantWall = false;
+		}
+	}
+	if (bWantWall && LaneOffsetM(Cand) <= KING_LaneHalfM)
+	{
+		const float H2 = 100.f;
+		const float gx = LaneOffsetM(Cand + FVector(H2, 0, 0)) - LaneOffsetM(Cand - FVector(H2, 0, 0));
+		const float gy = LaneOffsetM(Cand + FVector(0, H2, 0)) - LaneOffsetM(Cand - FVector(0, H2, 0));
+		FVector2D Nw(gx, gy);
+		if (!Nw.IsNearlyZero())
+		{
+			Nw.Normalize();
+			const float GapC = FMath::FRandRange(-KING_LaneHalfM * 0.55f, KING_LaneHalfM * 0.55f);
+			const float GapH = KING_LaneMinM * 0.5f + KING_TendrilRM;   // 8m を必ず残す
+			int32 Made = 0;
+			for (float off = -KING_LaneHalfM; off <= KING_LaneHalfM; off += KING_TendrilRM * 1.7f)
+			{
+				if (FMath::Abs(off - GapC) < GapH)
+				{
+					continue;   // ここが「通れる隙間」
+				}
+				const FVector Pw = Cand + FVector(Nw.X, Nw.Y, 0.f) * off * M2CM;
+				bool bNear = false;
+				for (TActorIterator<AXGearPawn> It2(GetWorld()); It2; ++It2)
+				{
+					if (*It2 && !It2->IsDying()
+						&& FVector::Dist2D(It2->GetActorLocation(), Pw) / M2CM < KING_NoSpawnM)
+					{
+						bNear = true;
+						break;
+					}
+				}
+				if (bNear)
+				{
+					continue;   // 12m 規則は壁でも例外にしない
+				}
+				FHitResult H3;
+				FCollisionQueryParams Q3(SCENE_QUERY_STAT(KingWall), false);
+				const float Z3 = GetWorld()->LineTraceSingleByChannel(
+					H3, FVector(Pw.X, Pw.Y, 6000.f), FVector(Pw.X, Pw.Y, -6000.f), ECC_Visibility, Q3)
+					? H3.ImpactPoint.Z : 0.f;
+				const FTransform Xw(FVector(Pw.X, Pw.Y, Z3));
+				if (AXGearTendril* Tw = GetWorld()->SpawnActorDeferred<AXGearTendril>(
+						AXGearTendril::StaticClass(), Xw, nullptr, nullptr,
+						ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+				{
+					Tw->SpawnTag = TEXT("WALL");
+					Tw->FinishSpawning(Xw);
+					++KingSpawned;
+					++Made;
+				}
+			}
+			if (Made > 0)
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[KING] 壁 生成: 幹 %d 本を本線横断に並べ、隙間 %.0fm を 1 つ残した（走行線を脅かす）"),
+				       Made, GapH * 2.f);
+				return true;
+			}
+		}
+	}
+	const FTransform Xf(FVector(Cand.X, Cand.Y, GZ));
+	if (AXGearTendril* T = GetWorld()->SpawnActorDeferred<AXGearTendril>(
+			AXGearTendril::StaticClass(), Xf, nullptr, nullptr,
+			ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+	{
+		T->SpawnTag = W->ModelKey.IsEmpty() ? FString(TEXT("JUR")) : W->ModelKey;
+		T->FinishSpawning(Xf);
+		++KingSpawned;
+		LastMinGapM = FMath::Min(LastMinGapM, Gap);
+		return true;
+	}
+	return false;
+}
+
+void AXGearF1GameMode::TickKing(float Dt)
+{
+	const float Rem = SessionRemaining();
+	if (Rem < 0.f)
+	{
+		return;
+	}
+	const float T = SES_TotalSec - Rem;
+
+	// ---- 視線（docs/30 §4.2 / §3.2 の核）: **常に 1 位を追う** ----------------------
+	const float GazeAt = (GXGearKingTestSec > 0.f) ? GXGearKingTestSec + 6.f : KING_GazeStartSec;
+	const float TendAt = (GXGearKingTestSec > 0.f) ? GXGearKingTestSec : KING_TendrilStartSec;
+	if (T >= GazeAt)
+	{
+		if (!bGazeActive)
+		{
+			bGazeActive = true;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KING] 視線 開始（t=%.0fs）— 王は全員を等しく襲わない。**常に 1 位を襲う**"), T);
+		}
+		TArray<FRankRow> Rows;
+		GetRanking(Rows, nullptr);
+		AXGearPawn* Top = Rows.Num() > 0 ? const_cast<AXGearPawn*>(Rows[0].Pawn) : nullptr;
+		// ヒステリシス: 1 位で居続けた者だけが標的になる（順位のばたつきで視線が飛ばない）
+		if (Top != GazeCand.Get())
+		{
+			GazeCand = Top;
+			GazeCandT = 0.f;
+		}
+		else
+		{
+			GazeCandT += Dt;
+		}
+		if (Top && GazeCandT >= KING_GazeSwitchSec && Top != GazeTarget.Get())
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KING] 視線 乗り換え → %s（1 位 / スコア %.0f）旧 %s"),
+			       *Top->GetName(), Rows[0].Score,
+			       GazeTarget.IsValid() ? *GazeTarget->GetName() : TEXT("なし"));
+			GazeTarget = Top;
+		}
+		if (AXGearPawn* G = GazeTarget.Get())
+		{
+			if (GazeLoc.IsNearlyZero())
+			{
+				GazeLoc = G->GetActorLocation();
+			}
+			// 追尾は機体より遅い = **振り切れる**（回避可能性の担保）
+			const FVector To = G->GetActorLocation() - GazeLoc;
+			const float Step = KING_GazeFollowMps * M2CM * Dt;
+			GazeLoc += (To.Size2D() <= Step) ? FVector(To.X, To.Y, 0.f)
+			                                 : To.GetSafeNormal2D() * Step;
+			GazeLoc.Z = G->GetActorLocation().Z;
+			// 製品テレグラフ（Guardian の予測リングと同じ例外扱い = CLAUDE.md §8）
+			DrawDebugCircle(GetWorld(), GazeLoc + FVector(0, 0, 12.f), KING_GazeRM * M2CM, 40,
+			                FColor(255, 190, 60), false, -1.f, 0, 6.f,
+			                FVector(1, 0, 0), FVector(0, 1, 0), false);
+		}
+	}
+
+	// ---- 触手（docs/30 §4.3）----------------------------------------------------
+	if (T < TendAt)
+	{
+		return;
+	}
+	LiveTendrils = 0;
+	for (TActorIterator<AXGearTendril> It(GetWorld()); It; ++It)
+	{
+		++LiveTendrils;
+	}
+	const float Perim = 4.f * (2.f * (F2_LoopA - F2_LoopRc)) + 2.f * PI * F2_LoopRc;
+	const float AreaM2 = Perim * F2_LoopW;
+	const float K = FMath::Clamp((T - TendAt) / FMath::Max(SES_TotalSec - TendAt, 1.f), 0.f, 1.f);
+	const float Dens = FMath::Lerp(KING_Density0, KING_Density1, K);
+	const int32 Target = FMath::Min(int32(Dens * AreaM2 / 100.f * GXGearKingDensity), KING_MaxTendrils);
+
+	KingSpawnT += Dt;
+	if (KingSpawnT >= 1.f / KING_SpawnTryHz)
+	{
+		KingSpawnT = 0.f;
+		if (LiveTendrils < Target)
+		{
+			TrySpawnTendril();
+		}
+	}
+	KingLogT += Dt;
+	if (KingLogT >= 5.f)
+	{
+		KingLogT = 0.f;
+		// ---- 可通行面積の実測（Ric 要求「壺が閉じるを数値化」）----------------------
+		//    本線を弧長 120 分割 × 横断 41 点で走査し、致死触手に塞がれないセルを数える。
+		//    併せて**各断面の最狭通路**を出し、8m 保証が実際に守られているかを機械判定する。
+		TArray<FVector> Lethal;
+		for (TActorIterator<AXGearTendril> It(GetWorld()); It; ++It)
+		{
+			if (It->IsLethal())
+			{
+				Lethal.Add(It->GetActorLocation());
+			}
+		}
+		const int32 NS = 120, NL = 41;
+		int32 Free = 0, Total2 = 0, NarrowSec = 0, ForcedSec = 0, ConstrainedSec = 0;
+		float DetourSum = 0.f, MaxDetour = 0.f;
+		float WorstGap = 999.f;
+		for (int32 si = 0; si < NS; ++si)
+		{
+			FVector2D C, N;
+			LoopPointAt(Perim * si / NS, C, N);
+			int32 Run = 0, Best = 0, BestStart = 0, RunStart = 0;
+			for (int32 li = 0; li < NL; ++li)
+			{
+				const float off = -KING_LaneHalfM + li * (2.f * KING_LaneHalfM / (NL - 1));
+				const FVector S(( C.X + N.X * off) * M2CM, (C.Y + N.Y * off) * M2CM, 0.f);
+				bool bB = false;
+				for (const FVector& B : Lethal)
+				{
+					if (FVector::Dist2D(S, B) / M2CM <= KING_TendrilRM) { bB = true; break; }
+				}
+				++Total2;
+				if (!bB)
+				{
+					if (Run == 0) { RunStart = li; }
+					++Free;
+					++Run;
+					if (Run > Best) { Best = Run; BestStart = RunStart; }
+				}
+				else { Run = 0; }
+			}
+			const float GapM = Best * (2.f * KING_LaneHalfM / (NL - 1));
+			WorstGap = FMath::Min(WorstGap, GapM);
+			if (GapM < KING_LaneMinM) { ++NarrowSec; }
+			// 🔴 v23: 圧の主指標 = **迂回距離**（走行線＝中心線から、通れる隙間までの横ずれ）。
+			//    可通行面積は感度が無い（v18 の教訓）。「本線をそのまま走れるか」を測る。
+			const float GapCtr = -KING_LaneHalfM
+				+ (BestStart + (Best - 1) * 0.5f) * (2.f * KING_LaneHalfM / (NL - 1));
+			// 🔴 v23 実測の是正: 全断面で平均すると**柱の無い 118/120 に希釈されて 0.0m** になった
+			//    （v18「可通行面積が動かない」と同じ罠）。**制約を受けた断面だけ**で測る。
+			if (GapM < F2_LoopW - 2.f)      // その断面に柱がある
+			{
+				DetourSum += FMath::Abs(GapCtr);
+				++ConstrainedSec;
+				MaxDetour = FMath::Max(MaxDetour, FMath::Abs(GapCtr));
+			}
+			if (FMath::Abs(GapCtr) > 6.f) { ++ForcedSec; }
+		}
+		const float PassK = Total2 > 0 ? float(Free) / float(Total2) : 1.f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] t=%.0fs 柱 %d/%d 本（密度 %.3f/100m²）累計 %d / 棄却 近%d・通路%d / "
+		            "**最狭通路 %.1fm / 制約断面 %d/%d（%.0f%%）迂回 平均%.1fm 最大%.1fm** / "
+		            "8m 未満 %d / 可通行 %.1f%% / 管轄 ×%.2f / 視線 %s"),
+		       T, LiveTendrils, Target, Dens, KingSpawned, KingRejectNear, KingRejectLane,
+		       WorstGap, ConstrainedSec, NS, float(ConstrainedSec) / float(FMath::Max(NS, 1)) * 100.f,
+		       DetourSum / float(FMath::Max(ConstrainedSec, 1)), MaxDetour,
+		       NarrowSec, PassK * 100.f, JurMulNow,
+		       GazeTarget.IsValid() ? *GazeTarget->GetName() : TEXT("なし"));
+		LastMinGapM = WorstGap;
+	}
+}
+
+bool AXGearF1GameMode::IsGazedBy(const AXGearPawn* P) const
+{
+	return bGazeActive && P && GazeTarget.Get() == P;
+}
+
+// ---- v18 タスク4: 扉 案D の技術検証（`xgear.GateTest 1`）--------------------------------
+// 🔴 検証したいのは 1 点だけ: **同一メッシュを 2 インスタンス置き、マテリアルの位置マスクで
+//    左右を出し分けて、離せば両開きに見えるか**。メッシュは 1 頂点も触らない（docs/13 §4）。
+//    ここで動くことが確認できれば、扉本体（KING_GATE_01）に同じ手を当てるだけで済む。
+// ================= v20 天の扉（裁定 K-8 = 案B「割れて消える」）========================
+// 🔴 案D（左右マスク）は v19 の実見で不成立と判定（docs/30 §14）。案B はマスクを必要とせず、
+//    執行で実績のある `AXGearShardBurst` で「割れる」を作る。
+//    設定上も **「開く = 秩序」より「割れる = 侵犯」の方が王にふさわしい**。
+void AXGearF1GameMode::TickGateKing(float Dt)
+{
+	const float Rem = SessionRemaining();
+	if (Rem < 0.f)
+	{
+		return;
+	}
+	const float T = SES_TotalSec - Rem;
+	const float AppearAt = (GXGearKingTestSec > 0.f) ? GXGearKingTestSec : KING_GateAppearSec;
+	const float SeamAt = AppearAt + (KING_GateSeamSec - KING_GateAppearSec);
+
+	// ---- 段階1: 天に現れる（無音・当たり判定なし・移動に一切干渉しない）----
+	if (GateStage == 0 && T >= AppearAt)
+	{
+		UStaticMesh* Gate = nullptr;
+		TArray<FAssetData> Found;
+		if (IAssetRegistry* AR = IAssetRegistry::Get())
+		{
+			AR->GetAssetsByPath(FName(TEXT("/Game/XGear/AI/KING_GATE_01")), Found, true);
+		}
+		UMaterialInterface* MI = nullptr;
+		for (const FAssetData& A : Found)
+		{
+			if (!Gate && A.AssetClassPath.GetAssetName() == FName(TEXT("StaticMesh")))
+			{
+				Gate = Cast<UStaticMesh>(A.GetAsset());
+			}
+			if (!MI && A.AssetClassPath.GetAssetName() == FName(TEXT("MaterialInstanceConstant")))
+			{
+				MI = Cast<UMaterialInterface>(A.GetAsset());
+			}
+		}
+		GateStage = 4;   // 資産が無ければ以後何もしない（探し続けない）
+		if (!Gate)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KING] 扉: KING_GATE_01 が未インポート → 02_import_ai_assets.py。今回は出さない"));
+			return;
+		}
+		const FVector Loc(KING_GateDistM * M2CM, 0.f, KING_GateSkyZM * M2CM);
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AStaticMeshActor* A = GetWorld()->SpawnActor<AStaticMeshActor>(
+			AStaticMeshActor::StaticClass(), Loc, FRotator(0.f, -90.f, 0.f), SP);
+		// 🔴 conform（Y −90°）で彫刻面は規約の前方 −Y に載っている。中央広場（−X 側）へ
+		//    向けるには Yaw −90°。実測: Yaw 180 では**側面（薄い板）しか見えなかった**
+		if (!A)
+		{
+			return;
+		}
+		A->SetMobility(EComponentMobility::Movable);
+		UStaticMeshComponent* M = A->GetStaticMeshComponent();
+		M->SetStaticMesh(Gate);
+		// 実測 raw 全高 0.980 → 120m（docs/30 §4.1c の等倍 ×122.45）
+		M->SetWorldScale3D(FVector(KING_GateHeightM2 / 0.980f));
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // 移動に干渉しない（§4.1）
+		M->SetCastShadow(false);
+		if (MI)
+		{
+			M->SetMaterial(0, MI);   // 🔴 v10.3 の教訓: 材は**コンポーネント側**で差す
+		}
+		// 🔴 v25 実見の是正: 扉は**太陽光でしか見えていなかった**。停電と同時に出す設計にした
+		//    途端、太陽 0 の 10 秒間は**真っ暗で何も無いのと同じ**になる（撮影で確認）。
+		//    → 自前の灯を 3 基、面の手前に置く。XG_ENVLIGHT を付けない = 停電の減光対象外。
+		//
+		// 🔴 盤面を明るくしないことを**測定ではなく構造で**保証する（ライティングチャンネル）。
+		//    初版は「地上まで 180m あるので到達半径 180m なら届かない」と書いたが、**誤り**だった
+		//    （最下段の灯は z=139m にあり、半径 180m は地面に届く）。画素統計で確かめようとしたが
+		//    陽性対照（柱を 3 倍に増やす）でも指標が動かず、**検出力が無い検査**だと判った。
+		//    → 灯は **ch2 のみ**、扉は **ch0+ch2**。他の一切を照らせない = 演出のために公平性を売らない。
+		M->SetLightingChannels(true, false, true);
+		for (int32 i = 0; i < 3; ++i)
+		{
+			UPointLightComponent* GL = NewObject<UPointLightComponent>(
+				A, *FString::Printf(TEXT("GateLit%d"), i));
+			if (!GL)
+			{
+				continue;
+			}
+			GL->SetupAttachment(M);
+			GL->SetUsingAbsoluteLocation(true);   // 親のスケール（×122）を相対位置に掛けさせない
+			GL->RegisterComponent();
+			GL->SetWorldLocation(Loc + FVector(-KING_GateLightOffM * M2CM, 0.f,
+			                                   (float(i) - 1.f) * KING_GateHeightM2 * 0.34f * M2CM));
+			GL->SetIntensity(KING_GateLightLm);
+			GL->SetAttenuationRadius(KING_GateLightRM * M2CM);
+			GL->SetLightColor(FLinearColor(0.70f, 0.30f, 1.0f).ToFColor(true));
+			GL->SetCastShadows(false);
+			GL->SetLightingChannels(false, false, true);   // 🔴 扉だけを照らす（盤面に漏れない）
+		}
+		GateActor = A;
+		GateStage = 1;
+		GateT = 0.f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] 扉 出現: 天 z=%.0fm 全高 %.0fm mat=%s 自前の灯 3 基（%.0f lm / 半径 %.0fm）"
+		            "— 当たり判定なし・停電の減光対象外（暗転中でも見える）"),
+		       KING_GateSkyZM, KING_GateHeightM2, MI ? *MI->GetName() : TEXT("既定"),
+		       KING_GateLightLm, KING_GateLightRM);
+		return;
+	}
+	if (GateStage == 1 && T >= SeamAt)
+	{
+		GateStage = 2;
+		GateT = 0.f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] 扉 予告: 中央の縦シームが光る（%.1fs）— 割れる合図"), KING_GateSeamDur);
+	}
+	// ---- 段階2: シームが光る（可読性のための予告。扉は無害なので §2b.2 の要件外）----
+	if (GateStage == 2)
+	{
+		GateT += Dt;
+		if (AActor* A = GateActor.Get())
+		{
+			const float K = FMath::Clamp(GateT / KING_GateSeamDur, 0.f, 1.f);
+			const FVector C = A->GetActorLocation();
+			// 縦シームの光（製品テレグラフ = Guardian の予測リングと同じ例外扱い）
+			DrawDebugLine(GetWorld(), C - FVector(0, 0, KING_GateHeightM2 * 0.5f * M2CM),
+			              C + FVector(0, 0, KING_GateHeightM2 * 0.5f * M2CM),
+			              FColor(190, 80, 255), false, -1.f, 0, 6.f + 18.f * K);
+		}
+		if (GateT >= KING_GateSeamDur)
+		{
+			GateStage = 3;
+			GateT = 0.f;
+			// ---- 段階3: 割れる（AXGearShardBurst = 執行で実績のある破砕を流用）----
+			if (AActor* A = GateActor.Get())
+			{
+				const FVector C = A->GetActorLocation();
+				const float H = KING_GateHeightM2 * M2CM;
+				for (int32 i = 0; i < 9; ++i)
+				{
+					const FVector P = C + FVector(FMath::FRandRange(-0.2f, 0.2f) * H,
+					                              FMath::FRandRange(-0.35f, 0.35f) * H,
+					                              FMath::FRandRange(-0.45f, 0.45f) * H);
+					AXGearShardBurst::SpawnBurst(GetWorld(), P, FLinearColor(0.9f, 0.35f, 2.2f), 3.0f);
+				}
+				A->Destroy();
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KING] 🔴 扉 破砕（案B）— 石が割れ、奥の**目**が現れる。"
+			            "以後 t=%.0fs から視線が 1 位を追う"), KING_GazeStartSec);
+			GateStage = 4;
+			SpawnKingEye();
+		}
+	}
+}
+
+// ================= v21 M-3 取り込まれた者（裁定 K-9c）================================
+// 🔴 グローバルは 1 つだけ（徘徊機体側から読むため）。既定 OFF = 実プレイの序盤は不変。
+static bool GXGearThrallActive = false;
+XGEAR5_API bool XGearIsThrallActive() { return GXGearThrallActive; }
+// 陰性対照（docs/13 §12.1 ①）: 0 にすると取り込みが起きない。
+// 「接近率」が動かないことを示せば、指標が取り込みを測っていることの証明になる。
+static int32 GXGearKingThrall = 1;
+static FAutoConsoleVariableRef CVarXGearKingThrall(
+	TEXT("xgear.KingThrall"), GXGearKingThrall,
+	TEXT("1 = enable the thrall conversion (default), 0 = negative control (metric must stay ~50%)"));
+
+void AXGearF1GameMode::TickThrall(float Dt)
+{
+	const float Rem = SessionRemaining();
+	if (Rem < 0.f)
+	{
+		return;
+	}
+	const float T = SES_TotalSec - Rem;
+	const float At = (GXGearKingTestSec > 0.f) ? GXGearKingTestSec + 12.f : KING_ThrallSec;
+
+	if (GXGearKingThrall != 0 && !bThrallFired && T >= At)
+	{
+		bThrallFired = true;
+		GXGearThrallActive = true;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			if (It->MobState != EMobState::Dead)
+			{
+				It->MakeThrall();
+				++ThrallCount;
+			}
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] 🔴 取り込み 発動（t=%.0fs）: PE %d 体が変質 / 徘徊機体は FLEE を捨てて HUNT 固定。"
+		            "**逃げ回っていたものが逃げなくなる** = 狩る側と狩られる側が反転する"), T, ThrallCount);
+	}
+
+	// ---- 機械検証（docs/13 §12 の 4 条件）------------------------------------------
+	//  指標 = **PE のうち「自機へ近づいた」割合**。無作為なら ~50%、取り込み後は高くなる。
+	//  ③上下限: 50% 付近が下限（変化なし）/ **ちょうど 100% は出来すぎとして疑う**
+	//  ④感度: 取り込み前後で実際に動く（A/B は xgear.KingThrall 0 で取る）
+	ThrallLogT += Dt;
+	if (ThrallLogT < 5.f)
+	{
+		return;
+	}
+	ThrallLogT = 0.f;
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P)
+	{
+		return;   // ②偽陽性を出さない: 測れないときは報告しない
+	}
+	// 🔴 指標の是正（docs/13 §12 ④）: 初版は「自機との距離が縮んだか」で測ったが、
+	//    **自機の移動速度に汚染される**（自機が 20m/s で逃げれば、向かってきていても距離は開く）。
+	//    実測でも変質後に 0% や 40% が出た。→ **意図を測る**: 個体の移動方向が自機を向いているか。
+	int32 N = 0, Toward = 0, Thralls = 0;
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		AXGearMob* M = *It;
+		if (!M || M->MobState == EMobState::Dead)
+		{
+			continue;
+		}
+		if (M->IsThrall())
+		{
+			++Thralls;
+		}
+		const FVector Now = M->GetActorLocation();
+		if (const FVector* Prev = ThrallPrevLoc.Find(M))
+		{
+			const FVector Step = Now - *Prev;
+			if (Step.Size2D() > 30.f)   // 静止している個体は判定に入れない（②偽陽性を出さない）
+			{
+				++N;
+				const FVector To = P->GetActorLocation() - Now;
+				if (FVector::DotProduct(Step.GetSafeNormal2D(), To.GetSafeNormal2D()) > 0.5f)
+				{
+					++Toward;   // 進行方向が自機の方向と 60° 以内
+				}
+			}
+		}
+		ThrallPrevLoc.Add(M, Now);
+	}
+	if (N > 0)
+	{
+		const float K = float(Toward) / float(N) * 100.f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] 取り込み検証 t=%.0fs 変質 %d 体 / **自機を向いて移動 %.0f%%**（%d/%d）"
+		            " — 無作為なら ~30%%（60° 扇）/ 陰性対照 = xgear.KingThrall 0"),
+		       T, Thralls, K, Toward, N);
+	}
+}
+
+// ================= v25 王の目（docs/30 §4.2）=========================================
+// 🔴 扉が割れた**その奥**に現れる（段階設計: 扉 → 割れる → 目が覗く）。
+//    受領アセットは 1 メッシュ（瞳の分離なし）なので、**眼球ごと回して注視**する。
+void AXGearF1GameMode::SpawnKingEye()
+{
+	if (bEyeSpawned)
+	{
+		return;
+	}
+	bEyeSpawned = true;
+	UStaticMesh* EM = nullptr;
+	UMaterialInterface* EMat = nullptr;
+	TArray<FAssetData> Found;
+	if (IAssetRegistry* AR = IAssetRegistry::Get())
+	{
+		AR->GetAssetsByPath(FName(TEXT("/Game/XGear/AI/KING_EYE_01")), Found, true);
+	}
+	for (const FAssetData& A : Found)
+	{
+		if (!EM && A.AssetClassPath.GetAssetName() == FName(TEXT("StaticMesh")))
+		{
+			EM = Cast<UStaticMesh>(A.GetAsset());
+		}
+		if (!EMat && A.AssetClassPath.GetAssetName() == FName(TEXT("MaterialInstanceConstant")))
+		{
+			EMat = Cast<UMaterialInterface>(A.GetAsset());
+		}
+	}
+	if (!EM)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] 目: KING_EYE_01 が未インポート → 02_import_ai_assets.py。今回は出さない"));
+		return;
+	}
+	// 扉があった位置の**奥**（さらに遠く・高く）= 「隔たりの向こうから覗く」
+	const FVector Loc(KING_GateDistM * 1.25f * M2CM, 0.f, KING_GateSkyZM * 1.05f * M2CM);
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AStaticMeshActor* A = GetWorld()->SpawnActor<AStaticMeshActor>(
+		AStaticMeshActor::StaticClass(), Loc, FRotator(0.f, 180.f, 0.f), SP);
+	if (!A)
+	{
+		return;
+	}
+	A->SetMobility(EComponentMobility::Movable);
+	UStaticMeshComponent* M = A->GetStaticMeshComponent();
+	M->SetStaticMesh(EM);
+	M->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // 干渉しない（合図であって機構ではない）
+	M->SetCastShadow(false);
+	M->SetLightingChannels(true, false, true);   // ch2 = 目の灯だけが届く専用チャンネル（扉と同じ流儀）
+	if (EMat)
+	{
+		M->SetMaterial(0, EMat);   // v10.3 の教訓: 材はコンポーネント側で
+	}
+	if (UPointLightComponent* L = NewObject<UPointLightComponent>(A, TEXT("EyeGlow")))
+	{
+		L->SetupAttachment(M);
+		// 🔴 v25 実見の是正: 灯を**球の中心**に置いていたため外面が照らされず、
+		//    「鈍い灰色の球」に見えていた（撮影で確認）。手前に出して面を起こす。
+		//    絶対位置にするのは、注視の旋回（SetActorRotation）で灯まで回さないため。
+		L->SetUsingAbsoluteLocation(true);
+		L->RegisterComponent();
+		L->SetWorldLocation(Loc - FVector(KING_EyeLightOffM * M2CM, 0.f, 0.f));
+		L->SetIntensity(KING_EyeGlowLm * GXGearEyeLitMul);
+		L->SetAttenuationRadius(KING_EyeSpanM * 4.f * M2CM);
+		L->SetLightColor(FLinearColor(0.75f, 0.25f, 1.0f).ToFColor(true));
+		L->SetCastShadows(false);
+		L->SetLightingChannels(false, false, true);   // 🔴 目だけを照らす（盤面に漏れない）
+		EyeGlow = L;
+	}
+	EyeActor = A;
+	EyeT = 0.f;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[KING] 🔴 目 出現: 扉の奥 (%.0f,%.0f,%.0f)m 差し渡し %.0fm — 開眼 %.1fs "
+	            "mat=%s 灯 %.2e lm（×%.2f）"),
+	       Loc.X / M2CM, Loc.Y / M2CM, Loc.Z / M2CM, KING_EyeSpanM, KING_EyeOpenDur,
+	       EMat ? *EMat->GetName() : TEXT("🔴 既定（MI が見つからない）"),
+	       KING_EyeGlowLm * GXGearEyeLitMul, GXGearEyeLitMul);
+}
+
+void AXGearF1GameMode::TickEye(float Dt)
+{
+	AActor* A = EyeActor.Get();
+	if (!A)
+	{
+		return;
+	}
+	EyeT += Dt;
+	// 開眼 = スケールで開く（0 → 実寸）。raw 差し渡し 0.9787 → KING_EyeSpanM
+	const float K = FMath::Clamp(EyeT / KING_EyeOpenDur, 0.f, 1.f);
+	const float S = (KING_EyeSpanM / 0.9787f) * FMath::InterpEaseOut(0.05f, 1.f, K, 2.f);
+	A->GetRootComponent()->SetWorldScale3D(FVector(S));
+	// 🔴 注視 = **眼球ごと回す**（瞳が分離していないため）。視線の標的 = 1 位（K-2）
+	const AXGearPawn* G = GazeTarget.Get();
+	const FVector Look = G ? G->GetActorLocation() : FVector::ZeroVector;
+	const FVector To = Look - A->GetActorLocation();
+	if (To.SizeSquared() > 1.f)
+	{
+		// 🔴 `To.Rotation()` はメッシュの **+X** を標的へ向ける。虹彩がどの軸を向いているかは
+		//    受領アセット次第で、実測しないと判らない（v25 の実見では**のっぺりした裏面**が見えた）。
+		//    → 補正 yaw を CVar にして掃引で決める。docs/13 §4「向きは Transform で直す」の範囲。
+		FRotator Want = To.Rotation();
+		Want.Yaw += GXGearEyeYawFix;
+		A->SetActorRotation(FMath::RInterpConstantTo(A->GetActorRotation(), Want, Dt,
+		                                             KING_EyeTurnDeg));
+	}
+	if (UPointLightComponent* L = EyeGlow.Get())
+	{
+		// 王の呼吸（M-2 と同じ周期）で明滅 = 同じ存在の一部に見せる
+		const float Ph = FMath::Sin(2.f * PI * GetWorld()->GetTimeSeconds() / KING_PulseSec);
+		L->SetIntensity(KING_EyeGlowLm * K * (0.75f + 0.25f * Ph));
+	}
+	if (K >= 1.f && !bEyeLogged)
+	{
+		bEyeLogged = true;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] 目 開眼 完了 — 以後 1 位を注視し続ける（旋回 %.0f°/s = ゆっくり見る）"),
+		       KING_EyeTurnDeg);
+	}
+}
+
+// ================= v20 M-2 脈打つ床（裁定 K-9b）======================================
+// 🔴 管轄はこれまで**不可視の円**でしかなかった。管轄光を呼吸させ、**到達半径を実 JurisdictionR()
+//    に追従**させることで、収束期の ×2.8 が「脈打つ光がじわじわ広がってくる」になる。
+//    ⚠ 走行面マテリアルの頂点変位（設計の本命）は content 再ビルドを要するため v21 以降。
+//       本実装は**光による近似**であり、docs/30 §15.2 の代替であることを明記する。
+void AXGearF1GameMode::TickPulse(float Dt)
+{
+	const float Rem = SessionRemaining();
+	if (Rem < 0.f)
+	{
+		return;
+	}
+	const float T = SES_TotalSec - Rem;
+	const float StartAt = (GXGearKingTestSec > 0.f) ? GXGearKingTestSec : KING_PulseStartSec;
+	if (T < StartAt)
+	{
+		return;
+	}
+	if (!bPulseInit)
+	{
+		bPulseInit = true;
+		// 管轄中心の近くにある点光源 = 10_build_f2.py が置いた F2_ZONE_*_light
+		for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+		{
+			if (!It->bTerritorial)
+			{
+				continue;
+			}
+			UPointLightComponent* Best = nullptr;
+			float BestD = 1e9f;
+			for (TActorIterator<APointLight> Li(GetWorld()); Li; ++Li)
+			{
+				const float D = FVector::Dist2D(Li->GetActorLocation(), It->PatrolCenter) / M2CM;
+				if (D < BestD && D < 20.f)
+				{
+					BestD = D;
+					Best = Li->PointLightComponent;
+				}
+			}
+			if (Best)
+			{
+				ZoneLights.Add(Best);
+				ZoneLightBase.Add(Best->Intensity);
+			}
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] 脈動 開始: 管轄光 %d 基（周期 %.1fs / 振幅 ±%.0f%% / "
+		            "到達半径は実 JurisdictionR に追従）"),
+		       ZoneLights.Num(), KING_PulseSec, KING_PulseAmp * 100.f);
+	}
+	const float Ph = FMath::Sin(2.f * PI * T / KING_PulseSec);
+	int32 i = 0;
+	for (TWeakObjectPtr<UPointLightComponent>& L : ZoneLights)
+	{
+		if (UPointLightComponent* P = L.Get())
+		{
+			P->SetIntensity(ZoneLightBase[i] * (1.f + KING_PulseAmp * Ph));
+			// 🔴 到達半径を管轄に追従させる = 収束期の ×2.8 が**床の上で見える**
+			P->SetAttenuationRadius(FMath::Max(24.f, 70.f * JurMulNow) * M2CM);
+		}
+		++i;
+	}
+}
+
+// ---- v17 UI（docs/16 §9）: HUD が読むための窓口 ---------------------------------------
+void AXGearF1GameMode::GetRanking(TArray<FRankRow>& Out, const AXGearPawn* Self) const
+{
+	Out.Reset();
+	// 🔴 母集団は AXGearPawn のみ = **Guardian（AXGearWarden）は構造的に入らない**（Ric 裁定）
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		if (AXGearPawn* P = *It)
+		{
+			FRankRow R;
+			R.Pawn = P;
+			R.Score = P->Score;
+			R.bSelf = (P == Self);
+			Out.Add(R);
+		}
+	}
+	Out.Sort([](const FRankRow& A, const FRankRow& B) { return A.Score > B.Score; });
+	for (int32 i = 0; i < Out.Num(); ++i)
+	{
+		Out[i].Rank = i + 1;
+	}
+}
+
+bool AXGearF1GameMode::NextSessionEvent(FString& OutName, float& OutSec) const
+{
+	const float Rem = SessionRemaining();
+	if (Rem < 0.f)
+	{
+		return false;
+	}
+	const float T = SES_TotalSec - Rem;   // 経過秒
+	struct FEv { const TCHAR* Name; float At; };
+	const FEv Evs[] = {
+		{ TEXT("弦1 封鎖"), SES_Chord1Sec },
+		{ TEXT("弦2 封鎖"), SES_Chord2Sec },
+		{ TEXT("収束期"),   SES_ConvergeFrom },
+	};
+	float Best = 1e9f;
+	const TCHAR* BestName = nullptr;
+	for (const FEv& E : Evs)
+	{
+		const float D = E.At - T;
+		if (D > 0.f && D < Best)
+		{
+			Best = D;
+			BestName = E.Name;
+		}
+	}
+	if (!BestName || Best > SES_CloseWarnSec)
+	{
+		return false;   // 予告は 30s 前から（docs/26 §8 SES_CloseWarnSec）= 情報を出しすぎない
+	}
+	OutName = BestName;
+	OutSec = Best;
+	return true;
+}
+
+void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, bool bThrall,
+                                    const FString& MobKey)
 {
 	// docs/26 §3a「PE 撃破 = tier に比例」。tier の代理値 = drop 数（1〜6）
 	// 【暫定裁定 V12-1】撃破の帰属は **最大ヘイト保持者**（削った者が取る = 蟲毒の漁夫の利と整合）
@@ -880,7 +1868,15 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals)
 	{
 		return;
 	}
-	Killer->AddScore(SCORE_MobPerDrop * FMath::Max(1, DropCrystals), TEXT("PE"));
+	// v21 M-3: 取り込まれた個体は ×KING_ThrallScoreMul（怖いが美味い = 近づく理由を作る）
+	// 🔴 v25（Ric 裁定）: **PE は大きさによってスコアが変わる**。tier の代理値ではなく
+	//    **差し渡し[m] × SCORE_MobPerSpanM** で決める（「大きいほど高得点」が直感と一致する）。
+	//    強化 → 大物を狩れる → スコア、の因果がここで閉じる。
+	const float Span = MobSpanM(MobKey);
+	const float Pts = Span * SCORE_MobPerSpanM * (bThrall ? KING_ThrallScoreMul : 1.f);
+	UE_LOG(LogTemp, Log, TEXT("[SCORE] PE 撃破 %s 差し渡し %.2fm → %.0f 点%s"),
+	       *MobKey, Span, Pts, bThrall ? TEXT("（取込 ×2）") : TEXT(""));
+	Killer->AddScore(Pts, bThrall ? TEXT("PE(取込)") : TEXT("PE"));
 }
 
 void AXGearF1GameMode::SpawnChordWalls(int32 Idx, bool bBlocking)
@@ -986,7 +1982,7 @@ void AXGearF1GameMode::CloseChord(int32 Idx)
 // 🔴 実測: SpawnActor は **BeginPlay をその場で走らせる**ため、後から SpawnTag を代入しても
 //    ログには既定値が出る（v12 初回ランで JURBOUND が CHORD と記録された）。
 //    → SpawnActorDeferred で **タグを設定してから FinishSpawning** する。
-void AXGearF1GameMode::SpawnOrbAt(const FVector& Loc, const FString& Tag)
+void AXGearF1GameMode::SpawnOrbAt(const FVector& Loc, const FString& Tag, float LifeSec)
 {
 	const FTransform TF(FRotator::ZeroRotator, Loc);
 	if (AXGearOrb* O = GetWorld()->SpawnActorDeferred<AXGearOrb>(
@@ -994,6 +1990,9 @@ void AXGearF1GameMode::SpawnOrbAt(const FVector& Loc, const FString& Tag)
 			ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
 	{
 		O->SpawnTag = Tag;
+		O->LifeSec = LifeSec;
+		// v25: 定期湧きは廃止したので、残る全てのオーブは**一度きり**
+		O->bOneShot = (Tag == TEXT("DROP") || Tag == TEXT("SEED"));
 		O->FinishSpawning(TF);
 	}
 }
@@ -1008,6 +2007,25 @@ void AXGearF1GameMode::SpawnMineAt(const FVector& Loc, const FString& Tag)
 		M->SpawnTag = Tag;
 		M->FinishSpawning(TF);
 	}
+}
+
+// 🔴 v25 経済の再設計（Ric 指示）: オーブは**執行のドロップ**。定期湧きは廃止した。
+//    設計意図 = 「強化したければ誰かが執行された現場へ行くしかない。
+//    執行が起きた場所には Guardian が居る = 死体に近づくと自分も死ぬ」（docs/27 §2c の完成形）
+void AXGearF1GameMode::DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHAR* Why)
+{
+	const int32 N = ORB_DropBase + ORB_DropPerEvo * FMath::Max(0, EvoStage - 1);
+	for (int32 i = 0; i < N; ++i)
+	{
+		const float A = 2.f * PI * i / FMath::Max(N, 1);
+		const float R = ORB_DropSpreadM * M2CM * (i == 0 ? 0.f : 1.f);
+		SpawnOrbAt(FVector(Loc.X + R * FMath::Cos(A), Loc.Y + R * FMath::Sin(A),
+		                   Loc.Z + 2.4f * M2CM), TEXT("DROP"), ORB_DropLifeSec);
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[ORB] 🔴 執行ドロップ %d 個（%s / evo%d / 寿命 %.0fs）at (%.0f,%.0f)m "
+	            "— 拾いに行くと執行の現場へ入ることになる"),
+	       N, Why, EvoStage, ORB_DropLifeSec, Loc.X / M2CM, Loc.Y / M2CM);
 }
 
 void AXGearF1GameMode::SpawnEconomy()
@@ -1028,8 +2046,15 @@ void AXGearF1GameMode::SpawnEconomy()
 			const FVector L(C.X + FMath::Cos(Ang) * ORB_JurInsetM * M2CM,
 			                C.Y + FMath::Sin(Ang) * ORB_JurInsetM * M2CM,
 			                C.Z + 2.2f * M2CM);
-			SpawnOrbAt(L, TEXT("JUR"));
-			++NOrb;
+			// 🔴 v25: 管轄内の定期湧きは**廃止**（Ric「球体が多すぎてステージの雰囲気を崩す」）。
+			//    オーブは執行のドロップのみ = DropOrbsAt()。
+			//    ただし**開始時の最小配置だけ残す**（執行が起きるまで進化経路がゼロになるのを防ぐ保険）。
+			if (SeedOrbs < ORB_SeedCount)
+			{
+				++SeedOrbs;
+				SpawnOrbAt(L, TEXT("SEED"), 0.f);
+				++NOrb;   // 🔴 実際に置いた時だけ数える（置かないのに数えると検収ログが嘘をつく）
+			}
 		}
 		// 管轄境界の機雷（境界を跨ぐ瞬間が最も危ない = 蟲毒）
 		for (int32 k = 0; k < 3; ++k)
@@ -1053,8 +2078,7 @@ void AXGearF1GameMode::SpawnEconomy()
 	}
 	if (Top.Z > SCORE_TowerTopM * 0.5f * M2CM)
 	{
-		SpawnOrbAt(Top + FVector(0.f, 0.f, 2.4f * M2CM), TEXT("TOWER"));
-		++NOrb;
+		// v25: 塔頂上の定期湧きも廃止（同上）— 置かないので数えない
 	}
 	// ③ 弦の出入口付近の機雷（封鎖前の近道はうまいが危ない）
 	for (int32 i = 0; i < 2; ++i)
@@ -1087,7 +2111,8 @@ void AXGearF1GameMode::SpawnEconomy()
 		}
 	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[SESSION] 経済オブジェクト配置: オーブ %d 個（管轄+塔頂上）/ 機雷 %d 個（弦+管轄境界）"
+	       TEXT("[SESSION] 経済オブジェクト配置: オーブ %d 個（**開始時の最小配置のみ**"
+	            "／定期湧きは廃止・以後は執行のドロップ）/ 機雷 %d 個（弦+管轄境界）"
 	            "/ 寄生 %d 個（外周ループ）"),
 	       NOrb, NMine, NPara);
 }
@@ -1391,7 +2416,7 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 		if (!bCenterOrbSpawned && CurPhase == ESesPhase::Converge)
 		{
 			bCenterOrbSpawned = true;
-			SpawnOrbAt(FVector(0.f, 0.f, 2.4f * M2CM), TEXT("CENTER"));
+			// v25: 収束期の中央湧きも廃止（オーブは執行のドロップのみ）
 			UE_LOG(LogTemp, Warning, TEXT("[SESSION] 収束期: 中央にオーブを追加投下（餌を落とす）"));
 		}
 	}

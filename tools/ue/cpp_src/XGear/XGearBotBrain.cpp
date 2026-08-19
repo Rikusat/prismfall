@@ -5,6 +5,8 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "XGearPawn.h"
+
+XGEAR5_API bool XGearIsThrallActive();
 #include "XGearF1GameMode.h"
 #include "XGearOrb.h"
 #include "XGearPickup.h"
@@ -141,7 +143,13 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		const FString Arch(ArchetypeName());
 		// 逃げ出す HP は caution が高いほど早い（臆病な個体は早く逃げる = 読める差）
 		const float FleeHpn = AGENT_FleeHpn + (Caution - 0.5f) * 0.20f;
-		if (P->HPn() < FleeHpn || P->IsVulnerable())
+		// 🔴 v21 M-3: 王に取り込まれた徘徊機体は **archetype に関わらず FLEE を捨てる**。
+		//    「逃げ回っていたものが逃げなくなる」= 終盤に狩る側/狩られる側が反転する。
+		if (XGearIsThrallActive())
+		{
+			AgentState = 1;   // HUNT 固定
+		}
+		else if (P->HPn() < FleeHpn || P->IsVulnerable())
 		{
 			AgentState = 2;   // FLEE
 		}
@@ -162,9 +170,19 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		}
 		if (AgentState != Prev)
 		{
-			static const TCHAR* N[] = {TEXT("COLLECT"), TEXT("HUNT"), TEXT("FLEE")};
+			// 不具合30 の横展開: 固定長配列を index で引かない（要素を足したら壊れる形にしない）
+			auto AgentName = [](int32 V) -> const TCHAR*
+			{
+				switch (V)
+				{
+				case 0: return TEXT("COLLECT");
+				case 1: return TEXT("HUNT");
+				case 2: return TEXT("FLEE");
+				}
+				return TEXT("?");
+			};
 			UE_LOG(LogTemp, Log, TEXT("[MOB] agent %s(%s) %s→%s"),
-			       *P->GetName(), ArchetypeName(), N[Prev], N[AgentState]);
+			       *P->GetName(), ArchetypeName(), AgentName(Prev), AgentName(AgentState));
 			// v15 検収（🔴 計測のみ = 判断には使わない）: archetype 別の狩り回数を GameMode へ
 			if (AgentState == 1)
 			{

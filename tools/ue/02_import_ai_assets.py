@@ -56,6 +56,13 @@ KEYS = [
     "SEN_CRUSHER_WARDEN",
     # F-1 Guardian 2体（2026-08-16 暫定 P0-1 / KEEPER 10.0h / HOUND 差し渡し 8.0）
     "SEN_CORE_KEEPER", "SEN_VOID_LANCER", "MON_SHARD_HOUND",
+    # v19: 王の扉（docs/30 §4.1 / 裁定 K-8 = 案D）。**テクスチャ分類は classify() が
+    # Normal → ORM の順で判定するので "NormalGL" が ORM に誤配されない**（docs/16 §8j の罠）
+    "KING_GATE_01",
+    # v24: 王の柱（docs/30 §18 / docs/17 §K-06）
+    "KING_PILLAR_01",
+    # v25: 王の目（docs/30 §4.2）。**1 メッシュ = 瞳の分離なし** → 眼球ごと回して注視する
+    "KING_EYE_01",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}

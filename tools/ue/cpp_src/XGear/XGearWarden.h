@@ -119,10 +119,13 @@ public:
 
 private:
 	AXGearPawn* FindTarget() const;      // VSlice: VULNERABLE のみ / F-1 territorial: 管轄内の全プレイヤー
-	bool TargetLost(AXGearPawn* T, float DistM) const;
+	// 🔴 不具合28 要求1: 「なぜ追跡をやめたか」を**数値つきの文字列**で返す（nullptr = 喪失していない）。
+	//    真偽値だけでは「どの条件で切れたか」がログに残らず、往復の原因に届かなかった（3 度目の未解決）。
+	const TCHAR* TargetLostReason(AXGearPawn* T) const;
 	float PatrolR() const;
 	float AggroR() const;
-	void SetState(EWardenState NewState);
+	// 🔴 不具合28 要求1: 遷移には**必ず理由を添える**。理由なき遷移ログは往復の解析に使えない。
+	void SetState(EWardenState NewState, const TCHAR* Why);
 	void MoveTowards(const FVector& TargetLoc, float SpeedMps, float Dt);
 	void GuardAgainstNaN();
 	// v9 タスク2: ATTACK 突入時に予測着弾点を確定（docs/19 原則「予測は読める予測」）
@@ -150,6 +153,7 @@ private:
 	float ChargeDistM = 0.f;
 	float RecoverOverrideSec = 0.f;  // 0 = 既定（薙ぎは 2.0 等の技別の隙）
 	float CurSpeedMps = 0.f;         // v10.1 歩行: 加減速カーブの現在速度
+	FVector AppliedShift = FVector::ZeroVector;   // 不具合28: 重心移動は「差分で当てる」（累積させない）
 	// ---- v11 モーション再生（データ駆動 / docs/24 §7） ----
 	void SetupSkeletal();                        // 資産があればスケルタルへ差し替え
 	void LoadMotionTable();                      // data/guardian_motions.txt を読む（静的キャッシュ）
@@ -181,4 +185,40 @@ private:
 	// v11.2: **モーション単位**で「実際に動いた」を 1 回ずつ証明する
 	//（切替が速い walk/run/turn は 2 秒間隔の定期ログでは証明が残らなかった = 実測）
 	TSet<FString> ProvenMotions;
+
+	// ---- 🔴 不具合28（v15.2）: 「動いて元の場所に戻る」の時系列トラッキング ----------------
+	// 設計: 症状は**アクタ層（座標）とメッシュ層（ボーン）のどちらで起きているか**を分離して測る。
+	//   不具合25/26 は両方ともアクタ層だけを見て外した。往復は片方にしか現れないことがある。
+	void TrackRoundTrip(float Dt);       // 毎フレーム計測 + 毎秒 1 行 + 往復（スナップバック）検知
+	FString LastWhy;                     // 直近の遷移理由（毎秒ログに載せる）
+	FVector MoveGoal = FVector::ZeroVector;   // 移動目標点（c: 目標点の振動を測る）
+	float CmdSpeedMps = 0.f;             // 指令速度（実測速度と並べて出す）
+	float TraceT = 0.f;                  // 毎秒トレースのタイマ
+	float TraceSessionT = 0.f;           // 起動からの経過（往復の周期を読むための時間軸）
+	// メッシュ層: ボーンのアクタ相対オフセット（= 画面上のズレ。スケール込みの実メートル）
+	FName DriftBone = NAME_None;         // 腰（Hip/Pelvis）= 全身の並進を代表するボーン
+	FVector2D MeshOffPrev = FVector2D::ZeroVector;
+	FVector2D MeshRefOff = FVector2D::ZeroVector;   // 参照ポーズでの定常オフセット（差し引く）
+	float MeshOffMaxM = 0.f;             // 直近 1 秒の最大前進
+	float MeshOffMinM = 1e9f;            // 直近 1 秒の最小（定常オフセットとの区別）
+	float MeshSnapAmpM = 0.f;            // 最後に観測したスナップバックの振幅
+	float MeshSnapPeriodS = 0.f;         // スナップバック間隔 = 往復の周期
+	float MeshSnapT = 0.f;               // 前回スナップバックからの経過
+	float MeshPeakM = 0.f;               // 折り返し前に到達した山（= 往復の真の振幅）
+	// 🔴 不具合29: footskate の機械判定（接地足の world 速度 ≈ 0 が較正済みの条件）
+	TArray<FName> SkateFeet;
+	TArray<FVector> SkatePrev;
+	int32 LowLast = -1;
+	bool bSkateInit = false;
+	float SkateMps = 0.f;                // 接地足の world 水平速度（平滑化 / 負値 = 計測不能）
+	FVector SkateLocalPrev = FVector::ZeroVector;   // ポーズが実際に更新されたかの判定用
+	int32 MeshSnapCount = 0;             // 往復回数
+	bool bMeshOffInit = false;
+	// アクタ層: 巣距離の往復（b/c の切り分け用に 1 秒窓の最小/最大を出す）
+	float NestMinM = 1e9f, NestMaxM = -1e9f;
+	FVector GoalPrev = FVector::ZeroVector;
+	float GoalFlipDeg = 0.f;             // 目標点方位の 1 秒あたり最大変化（c: 振動の指標）
+	// 要求3 巡回 v2（xgear.GuardianPatrolV2）: 目的地つきの見回り
+	FVector PatrolGoal = FVector::ZeroVector;
+	float PatrolPauseT = 0.f;            // 立ち止まって見渡している残り秒
 };

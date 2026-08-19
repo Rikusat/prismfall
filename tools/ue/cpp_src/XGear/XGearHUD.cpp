@@ -7,14 +7,58 @@
 #include "Engine/Font.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "XGearGameMode.h"
 #include "XGearMob.h"
+#include "XGearOrb.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
 #include "XGearVSGameMode.h"
 #include "XGearWarden.h"
 
 using namespace XGearTuning;
+
+// 🔴 v17: 新 UI の在/不在を 1 スイッチで切り替える（v10 の極小 HUD へ即戻せる）。
+//    「戻せない変更をしない」= v9.2 の HandlingPreset・v8 の VisualV8 と同じ運用。
+static int32 GXGearHudV17 = 1;
+static FAutoConsoleVariableRef CVarXGearHudV17(
+	TEXT("xgear.HudV17"), GXGearHudV17,
+	TEXT("1 = v17 game UI (default), 0 = v10 minimal HUD"));
+
+// 🔴 レーダーに 1 位を映す例外は **docs/30（王の視線）に従属**する。
+//    docs/30 は未裁定なので**既定 OFF**。裁定 K-2 が通ったら 1 にする（Ric 指示どおり CFG で分離）。
+static int32 GXGearRadarRank1 = 0;
+static FAutoConsoleVariableRef CVarXGearRadarRank1(
+	TEXT("xgear.RadarRank1"), GXGearRadarRank1,
+	TEXT("1 = show the rank-1 player on radar (depends on docs/30 ruling K-2), 0 = off (default)"));
+
+static FColor CyanC(uint8 A = 255) { return FColor(UI_CyanR, UI_CyanG, UI_CyanB, A); }
+static FColor AmberC(uint8 A = 255) { return FColor(UI_AmberR, UI_AmberG, UI_AmberB, A); }
+static FColor WarnC(uint8 A = 255) { return FColor(UI_WarnR, UI_WarnG, UI_WarnB, A); }
+
+// ================= 描画プリミティブ =================================================
+void AXGearHUD::DrawPanel(float X, float Y, float W, float H, float Alpha)
+{
+	const float A = (Alpha < 0.f) ? UI_PanelAlpha : Alpha;
+	DrawRect(FLinearColor(0.02f, 0.03f, 0.05f, A), X, Y, W, H);
+	DrawFrameLine(X, Y, W, H, CyanC(), UI_LineAlpha);
+}
+
+void AXGearHUD::DrawFrameLine(float X, float Y, float W, float H, const FColor& C, float A)
+{
+	// 参考画像の「角ばった枠」= 四隅を面取りした細線。角丸ではなく**斜めに落とす**
+	const float K = UI_Chamfer;
+	FLinearColor L(C);
+	L.A = A;
+	DrawLine(X + K, Y, X + W - K, Y, L, 1.f);                 // 上
+	DrawLine(X + K, Y + H, X + W - K, Y + H, L, 1.f);         // 下
+	DrawLine(X, Y + K, X, Y + H - K, L, 1.f);                 // 左
+	DrawLine(X + W, Y + K, X + W, Y + H - K, L, 1.f);         // 右
+	DrawLine(X, Y + K, X + K, Y, L, 1.f);                     // 面取り 4 隅
+	DrawLine(X + W - K, Y, X + W, Y + K, L, 1.f);
+	DrawLine(X, Y + H - K, X + K, Y + H, L, 1.f);
+	DrawLine(X + W - K, Y + H, X + W, Y + H - K, L, 1.f);
+}
 
 void AXGearHUD::DrawBar(float X, float Y, float W, float H, float Frac,
                         const FColor& Fill, const FColor& Back)
@@ -23,11 +67,26 @@ void AXGearHUD::DrawBar(float X, float Y, float W, float H, float Frac,
 	DrawRect(FLinearColor(Fill), X + 1, Y + 1, (W - 2) * FMath::Clamp(Frac, 0.f, 1.f), H - 2);
 }
 
+void AXGearHUD::DrawRing(float CX, float CY, float R, const FColor& C, float A, int32 Seg)
+{
+	FLinearColor L(C);
+	L.A = A;
+	float PX = CX + R, PY = CY;
+	for (int32 i = 1; i <= Seg; ++i)
+	{
+		const float T = 2.f * PI * i / Seg;
+		const float NX = CX + R * FMath::Cos(T), NY = CY + R * FMath::Sin(T);
+		DrawLine(PX, PY, NX, NY, L, 1.f);
+		PX = NX;
+		PY = NY;
+	}
+}
+
 void AXGearHUD::DrawPlate(const FVector& WorldPos, const FString& Name, const FColor& Color,
                           float HpFrac)
 {
 	const FVector S = Project(WorldPos);
-	if (S.Z <= 0.f)   // 背面
+	if (S.Z <= 0.f)
 	{
 		return;
 	}
@@ -36,79 +95,451 @@ void AXGearHUD::DrawPlate(const FVector& WorldPos, const FString& Name, const FC
 	GetTextSize(Name, TW, TH, Font);
 	const float X = S.X - TW * 0.5f;
 	const float Y = S.Y - TH;
-	// ピル背景（動画のネームプレート = 暗色角丸。角丸は省略 = 矩形で近似）
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), X - 6, Y - 3, TW + 12, TH + 5);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), X - 8, Y - 3, TW + 16, TH + 5);
+	// 参考画像のネームプレートは左右が斜めに落ちている → 上下線 + 面取りで近似
+	DrawFrameLine(X - 8, Y - 3, TW + 16, TH + 5, Color, 0.45f);
 	DrawText(Name, FLinearColor(Color), X, Y, Font);
 	if (HpFrac >= 0.f)
 	{
-		DrawBar(X - 6, Y + TH + 3, TW + 12, 4.f, HpFrac, Color, FColor(20, 20, 20, 180));
+		DrawBar(X - 8, Y + TH + 3, TW + 16, 4.f, HpFrac, Color, FColor(20, 20, 20, 180));
 	}
 }
 
-void AXGearHUD::DrawMinimalPlayerHud()
+// ================= 左上: 機体ステータス =============================================
+void AXGearHUD::DrawStatusPanel(AXGearPawn* P)
 {
-	AXGearPawn* P = Cast<AXGearPawn>(GetOwningPawn());
-	if (!P || !Canvas)
+	UFont* F = GEngine->GetSmallFont();
+	const float X = UI_Margin, Y = UI_Margin;
+	const float W = UI_StatusW;
+	const float RowH = 16.f;
+	const float H = 26.f + RowH * 3.f + 22.f;
+	DrawPanel(X, Y, W, H);
+
+	// ヘッダ: ロゴ + X-GEAR（参考画像の 1 行目）
+	DrawRect(FLinearColor(CyanC(60)), X + 8, Y + 8, 10, 10);
+	DrawText(TEXT("X-GEAR"), FLinearColor(FColor(232, 240, 255)), X + 26, Y + 6, F);
+	if (P->EvoStage > 1)
+	{
+		const FString Ev = FString::Printf(TEXT("EVO %d"), P->EvoStage);
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Ev, TW, TH, F);
+		DrawText(Ev, FLinearColor(CyanC()), X + W - TW - 10, Y + 6, F);
+	}
+
+	float RY = Y + 26.f;
+	auto Row = [&](const TCHAR* Label, float Frac, const FColor& Fill, const FString& Val)
+	{
+		DrawText(Label, FLinearColor(FColor(150, 160, 180)), X + 8, RY - 1, F);
+		const float BX = X + 52.f, BW = W - 52.f - UI_ValueW;
+		DrawBar(BX, RY + 2, BW, UI_BarH, Frac, Fill, FColor(12, 14, 20, 210));
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Val, TW, TH, F);
+		DrawText(Val, FLinearColor(FColor(200, 210, 230)), X + W - TW - 8, RY - 1, F);
+		RY += RowH;
+	};
+	const float HpMaxV = FMath::Max(P->HP / FMath::Max(P->HPn(), 0.0001f), 1.f);
+	Row(TEXT("HP"), P->HPn(), P->HPn() < 0.35f ? WarnC() : CyanC(),
+	    FString::Printf(TEXT("%.0f / %.0f"), FMath::Max(P->HP, 0.f), HpMaxV));
+	Row(TEXT("EN"), P->Energy / EnergyMax, AmberC(),
+	    FString::Printf(TEXT("%.0f / %.0f"), P->Energy, EnergyMax));
+
+	// 🔴 参考画像の「BLADES 6/6」の読み替え = **RPM ゲージ**（CC 推奨 / docs/16 §9.2）。
+	//    刃アイコン列の意匠を保ったまま、点灯数が RPMn に連動する。
+	//    理由: ①R-1「回転が戦闘の核」②RPMn<0.35 が 3s 続くと VULNERABLE = **失速は死に直結**するので
+	//    常時可視であるべき ③EVO は 3 段しか変わらず情報量が低いのでヘッダのバッジへ回した。
+	const float RpmN = FMath::Clamp(P->RPMn / HND_BurstCap, 0.f, 1.f);
+	const int32 Lit = FMath::CeilToInt(RpmN * UI_BladeSegs);
+	DrawText(TEXT("RPM"), FLinearColor(FColor(150, 160, 180)), X + 8, RY - 1, F);
+	const float SegW = (W - 52.f - UI_ValueW - (UI_BladeSegs - 1) * 3.f) / UI_BladeSegs;
+	for (int32 i = 0; i < UI_BladeSegs; ++i)
+	{
+		const float SX = X + 52.f + i * (SegW + 3.f);
+		const bool bOn = (i < Lit);
+		const FColor C = P->RPMn > 1.0f ? AmberC() : CyanC();
+		DrawRect(FLinearColor(bOn ? C : FColor(30, 36, 48, 200)), SX, RY + 2, SegW, UI_BarH);
+	}
+	{
+		const FString V = FString::Printf(TEXT("%d / %d"), Lit, UI_BladeSegs);
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(V, TW, TH, F);
+		DrawText(V, FLinearColor(FColor(200, 210, 230)), X + W - TW - 8, RY - 1, F);
+	}
+	RY += RowH + 4.f;
+
+	// オーブ進行（「進化が近い」が読める = Ric 要求）。位置は CC 判断でステータス直下
+	const int32 Need = (P->EvoStage == 1) ? ORB_ToEvo2 : (P->EvoStage == 2 ? ORB_ToEvo3 : 0);
+	const FString Ob = Need > 0
+		? FString::Printf(TEXT("ORB  %d / %d   → EVO %d"), P->OrbCount, Need, P->EvoStage + 1)
+		: TEXT("ORB  MAX");
+	DrawText(Ob, FLinearColor(Need > 0 && P->OrbCount >= Need - 1 ? AmberC() : FColor(140, 200, 230)),
+	         X + 8, RY, F);
+	if (P->HasParasite())
+	{
+		DrawText(TEXT("PARASITE"), FLinearColor(FColor(190, 110, 255)), X + W - 62.f, RY, F);
+	}
+}
+
+// ================= 上中央: セッション ================================================
+void AXGearHUD::DrawSessionBar(AXGearPawn* P)
+{
+	UFont* F = GEngine->GetSmallFont();
+	AXGearVSGameMode* VS = AXGearVSGameMode::Get(GetWorld());
+	AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld());
+	const float CX = Canvas->SizeX * 0.5f;
+	const float W = 260.f, H = 30.f;
+	DrawPanel(CX - W * 0.5f, UI_Margin - 6.f, W, H);
+
+	const float Rem = VS ? VS->SessionRemaining() : -1.f;
+	const FString T = Rem < 0.f ? FString(TEXT("--:--"))
+	                            : FString::Printf(TEXT("%d:%02d"), int32(Rem) / 60, int32(Rem) % 60);
+	// 参考画像の「12 | 04:32 | 08」= FFA では **自分のスコア | 残時間 | 順位**
+	const FString SL = FString::Printf(TEXT("%.0f"), P->Score);
+	const FString SR = F1 ? FString::Printf(TEXT("%d/%d"), F1->RankOf(P), F1->RankTotal())
+	                      : FString(TEXT("-"));
+	float TW = 0.f, TH = 0.f;
+	GetTextSize(T, TW, TH, F);
+	DrawText(T, FLinearColor(FColor(240, 244, 255)), CX - TW * 0.5f, UI_Margin, F);
+	float LW = 0.f;
+	GetTextSize(SL, LW, TH, F);
+	DrawText(SL, FLinearColor(CyanC()), CX - 62.f - LW, UI_Margin, F);
+	DrawText(SR, FLinearColor(FColor(255, 150, 120)), CX + 62.f, UI_Margin, F);
+	FLinearColor Div(FColor(90, 110, 140, 160));
+	DrawLine(CX - 46.f, UI_Margin - 2.f, CX - 46.f, UI_Margin + 16.f, Div, 1.f);
+	DrawLine(CX + 46.f, UI_Margin - 2.f, CX + 46.f, UI_Margin + 16.f, Div, 1.f);
+
+	if (!F1)
 	{
 		return;
 	}
-	UFont* Font = GEngine->GetSmallFont();
-	const float H = Canvas->SizeY;
+	// フェーズ名（収集期 / 圧縮期 / 収束期）— docs/26 §1a
+	const FString Ph = F1->PhaseName();
+	float PW = 0.f;
+	GetTextSize(Ph, PW, TH, F);
+	DrawText(Ph, FLinearColor(F1->IsConvergePhase() ? FColor(255, 120, 90) : FColor(170, 180, 205)),
+	         CX - PW * 0.5f, UI_Margin + H, F);
 
-	// 左下: HP / Energy / RPMn の極小バー3本（数字なし = docs/21 §3h）
-	const float BX = 24.f, BW = 170.f, BH = 7.f;
-	float BY = H - 70.f;
-	DrawBar(BX, BY, BW, BH, P->HPn(),
-	        P->HPn() < 0.35f ? FColor(255, 60, 40) : FColor(90, 230, 120), FColor(15, 15, 20, 200));
-	BY += BH + 4;
-	DrawBar(BX, BY, BW, BH, P->Energy / EnergyMax, FColor(80, 210, 255), FColor(15, 15, 20, 200));
-	BY += BH + 4;
-	const float Rpm = FMath::Clamp(P->RPMn, 0.f, HND_BurstCap) / HND_BurstCap;
-	DrawBar(BX, BY, BW, BH, Rpm,
-	        P->RPMn > 1.0f ? FColor(255, 210, 80) : FColor(120, 140, 255), FColor(15, 15, 20, 200));
-	if (P->bHndCharging)
+	// 🔴 フェーズ内の重要イベントを時計まわりで予告（Ric 要求）。30s 前から（SES_CloseWarnSec）
+	FString EvName;
+	float EvSec = 0.f;
+	if (F1->NextSessionEvent(EvName, EvSec))
 	{
-		DrawText(TEXT(">> BOOST"), FLinearColor(FColor(80, 210, 255)), BX + BW + 10, BY - 4, Font);
+		const float Pulse = 0.55f + 0.45f * FMath::Sin(GetWorld()->GetTimeSeconds() * 6.f);
+		const FString E = FString::Printf(TEXT("%s まで %ds"), *EvName, FMath::CeilToInt(EvSec));
+		float EW = 0.f;
+		GetTextSize(E, EW, TH, F);
+		DrawText(E, FLinearColor(FColor(255, uint8(190 * Pulse), 60)), CX - EW * 0.5f,
+		         UI_Margin + H + 16.f, F);
 	}
-
-	// 上中央: SESSION 残（小さく）
-	if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
+	else if (F1->IsBlackout())
 	{
-		const float Rem = GM->SessionRemaining();
-		const FString T = Rem < 0.f ? FString(TEXT("∞"))
-		                            : FString::Printf(TEXT("%d:%02d"), int32(Rem) / 60, int32(Rem) % 60);
-		float TW = 0.f, TH = 0.f;
-		GetTextSize(T, TW, TH, Font);
-		DrawText(T, FLinearColor(FColor(220, 220, 235)), (Canvas->SizeX - TW) * 0.5f, 14.f, Font);
+		const FString E = TEXT("BLACKOUT");
+		float EW = 0.f;
+		GetTextSize(E, EW, TH, F);
+		DrawText(E, FLinearColor(FColor(120, 180, 255)), CX - EW * 0.5f, UI_Margin + H + 16.f, F);
 	}
+}
 
-	// v12: 上中央の下に フェーズ / スコア / 順位（製品 HUD。docs/26 §7a Q3 のスコアアタック）
-	if (AXGearF1GameMode* F12 = AXGearF1GameMode::Get(GetWorld()))
+// ================= 右上: レーダー ====================================================
+bool AXGearHUD::RadarProject(const FVector& WorldCm, const FVector& SelfCm, float SelfYaw,
+                             float CX, float CY, float& OutX, float& OutY) const
+{
+	const FVector D = (WorldCm - SelfCm) / M2CM;
+	const float S = FMath::Sin(FMath::DegreesToRadians(-SelfYaw));
+	const float C = FMath::Cos(FMath::DegreesToRadians(-SelfYaw));
+	const float RX = D.X * C - D.Y * S;      // 自機の向きが常に上（進行方向 = 画面上）
+	const float RY = D.X * S + D.Y * C;
+	const float K = UI_RadarR / UI_RadarRangeM;
+	OutX = CX + RY * K;
+	OutY = CY - RX * K;
+	return FMath::Square(OutX - CX) + FMath::Square(OutY - CY) <= FMath::Square(UI_RadarR - 2.f);
+}
+
+void AXGearHUD::DrawRadar(AXGearPawn* P)
+{
+	UFont* F = GEngine->GetSmallFont();
+	const float CX = Canvas->SizeX - UI_Margin - UI_RadarR;
+	const float CY = UI_Margin + UI_RadarR;
+	const FVector Self = P->GetActorLocation();
+	const float Yaw = P->GetActorRotation().Yaw;
+
+	// 円板の塗り（Canvas に円の塗り潰しが無いので走査線で描く。3px 刻み = 約 60 矩形/フレーム）
+	for (float dy = -UI_RadarR; dy <= UI_RadarR; dy += 3.f)
 	{
-		const FString Ph = FString::Printf(TEXT("%s"), *F12->PhaseName());
-		float PW = 0.f, PH2 = 0.f;
-		GetTextSize(Ph, PW, PH2, Font);
-		DrawText(Ph, FLinearColor(F12->IsConvergePhase() ? FColor(255, 120, 90)
-		                                                : FColor(170, 175, 200)),
-		         (Canvas->SizeX - PW) * 0.5f, 34.f, Font);
-		const FString SR = FString::Printf(TEXT("SCORE %.0f    %d / %d 位"),
-		                                   P->Score, F12->RankOf(P), F12->RankTotal());
-		float SW = 0.f, SH = 0.f;
-		GetTextSize(SR, SW, SH, Font);
-		DrawText(SR, FLinearColor(FColor(235, 232, 245)), (Canvas->SizeX - SW) * 0.5f, 52.f, Font);
-		if (P->EvoStage > 1 || P->OrbCount > 0)
+		const float hw = FMath::Sqrt(FMath::Max(UI_RadarR * UI_RadarR - dy * dy, 0.f));
+		DrawRect(FLinearColor(0.02f, 0.03f, 0.05f, UI_PanelAlpha), CX - hw, CY + dy, hw * 2.f, 3.f);
+	}
+	DrawRing(CX, CY, UI_RadarR, CyanC(), UI_LineAlpha);
+	DrawRing(CX, CY, UI_RadarR * 0.66f, CyanC(), 0.18f, 32);
+	DrawRing(CX, CY, UI_RadarR * 0.33f, CyanC(), 0.18f, 28);
+	DrawText(TEXT("N"), FLinearColor(FColor(210, 225, 245)), CX - 4.f, CY - UI_RadarR - 14.f, F);
+
+	auto Dot = [&](float X, float Y, float R, const FColor& C)
+	{
+		DrawRect(FLinearColor(C), X - R, Y - R, R * 2.f, R * 2.f);
+	};
+	float AX = 0.f, AY = 0.f, BX = 0.f, BY = 0.f;
+
+	// ---- 地形: コースの形（F-2 角丸正方形）。10_build_f2.py の LOOP_A/LOOP_RC と対の写し ----
+	{
+		FLinearColor L(FColor(120, 150, 190, 120));
+		const int32 N = 72;
+		bool bHavePrev = false;
+		for (int32 i = 0; i <= N; ++i)
 		{
-			const int32 Need = (P->EvoStage == 1) ? ORB_ToEvo2 : (P->EvoStage == 2 ? ORB_ToEvo3 : 0);
-			const FString E = Need > 0
-				? FString::Printf(TEXT("EVO %d   ORB %d/%d"), P->EvoStage, P->OrbCount, Need)
-				: FString::Printf(TEXT("EVO %d   MAX"), P->EvoStage);
-			float EW = 0.f, EH = 0.f;
-			GetTextSize(E, EW, EH, Font);
-			DrawText(E, FLinearColor(FColor(120, 235, 255)), (Canvas->SizeX - EW) * 0.5f, 70.f, Font);
+			const float T = 2.f * PI * i / N;
+			// 角丸正方形の輪郭（超楕円で近似 = 直線 + 角 R を 1 本の式で描く）
+			const float c = FMath::Cos(T), s = FMath::Sin(T);
+			const float n = 4.f;   // 指数が大きいほど角が立つ（LOOP_RC 55 / A 120 に見合う丸み）
+			const float K = FMath::Pow(FMath::Pow(FMath::Abs(c), n) + FMath::Pow(FMath::Abs(s), n),
+			                           1.f / n);
+			const FVector W(F2_LoopA * c / K * M2CM, F2_LoopA * s / K * M2CM, Self.Z);
+			const bool bIn = RadarProject(W, Self, Yaw, CX, CY, BX, BY);
+			if (bHavePrev && bIn)
+			{
+				DrawLine(AX, AY, BX, BY, L, 1.f);
+			}
+			AX = BX;
+			AY = BY;
+			bHavePrev = bIn;
 		}
 	}
+	// ---- 弦（封鎖状況が読めること）----
+	if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+	{
+		for (int32 c = 0; c < 2; ++c)
+		{
+			const bool bClosed = F1->ChordClosed(c);
+			FLinearColor L(bClosed ? FColor(255, 90, 70, 210) : FColor(120, 200, 255, 130));
+			const FVector A0 = (c == 0) ? FVector(0, -F2_ChordHalf * M2CM, Self.Z)
+			                            : FVector(-F2_ChordHalf * M2CM, 0, Self.Z);
+			const FVector A1 = (c == 0) ? FVector(0, F2_ChordHalf * M2CM, Self.Z)
+			                            : FVector(F2_ChordHalf * M2CM, 0, Self.Z);
+			const bool i0 = RadarProject(A0, Self, Yaw, CX, CY, AX, AY);
+			const bool i1 = RadarProject(A1, Self, Yaw, CX, CY, BX, BY);
+			if (i0 && i1)
+			{
+				DrawLine(AX, AY, BX, BY, L, bClosed ? 2.f : 1.f);
+			}
+		}
+	}
+	// ---- 管轄（収束期の拡大が見えること = docs/26 の ×2.8 が目で分かる）----
+	for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+	{
+		if (!It->bTerritorial)
+		{
+			continue;
+		}
+		const float R = It->JurisdictionR();
+		const int32 N = 28;
+		bool bHavePrev = false;
+		FLinearColor L(FColor(190, 110, 255, 150));   // Guardian の色言語 = 紫（**位置は出さない**）
+		for (int32 i = 0; i <= N; ++i)
+		{
+			const float T = 2.f * PI * i / N;
+			const FVector W(It->PatrolCenter.X + R * M2CM * FMath::Cos(T),
+			                It->PatrolCenter.Y + R * M2CM * FMath::Sin(T), Self.Z);
+			const bool bIn = RadarProject(W, Self, Yaw, CX, CY, BX, BY);
+			if (bHavePrev && bIn)
+			{
+				DrawLine(AX, AY, BX, BY, L, 1.f);
+			}
+			AX = BX;
+			AY = BY;
+			bHavePrev = bIn;
+		}
+	}
+	// ---- オーブ（光の柱と同じ告知機能。**アイテムは出す / 敵は出さない**）----
+	for (TActorIterator<AXGearOrb> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsOrbActive())
+		{
+			continue;
+		}
+		if (RadarProject(It->GetActorLocation(), Self, Yaw, CX, CY, BX, BY))
+		{
+			Dot(BX, BY, 2.5f, FColor(120, 245, 255, 230));
+		}
+	}
+	// ---- 例外的に映すもの（「呪いと標的の可視化」/ Ric 裁定）----
+	//   🔴 敵機・PE・Guardian は**出さない**。光で読む（消灯 A-1 を殺さないため）。
+	{
+		int32 Rank1 = 0;
+		TArray<AXGearF1GameMode::FRankRow> Rows;
+		if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+		{
+			F1->GetRanking(Rows, P);
+		}
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			AXGearPawn* A = *It;
+			if (!A || A == P || A->IsDying())
+			{
+				continue;
+			}
+			const bool bPara = A->HasParasite();
+			// 🔴 v18 判断（docs/16 §9.4 の CFG を実装で確定）: 1 位をレーダーに出すのは
+			//    **王の視線が発動している間だけ**。理由 = 視線が出た時点でその機体は
+			//    「世界の中」で既に光の輪に晒されている。**世界で見えているものを HUD で隠す方が不整合**。
+			//    視線の前は従来どおり出さない（消灯 A-1 の価値を守る）。
+			//    `xgear.RadarRank1 1` を立てれば視線に関係なく常時出す（検証用の上書き）。
+			AXGearF1GameMode* F1g = AXGearF1GameMode::Get(GetWorld());
+			const bool bGazeOn = F1g && F1g->IsGazeActive();
+			const bool bRank1 = ((GXGearRadarRank1 != 0 || bGazeOn) && Rows.Num() > 0
+			                     && Rows[0].Pawn == A);
+			if (!bPara && !bRank1)
+			{
+				continue;
+			}
+			if (RadarProject(A->GetActorLocation(), Self, Yaw, CX, CY, BX, BY))
+			{
+				Dot(BX, BY, 3.f, bPara ? FColor(200, 110, 255, 235) : FColor(255, 200, 80, 235));
+			}
+		}
+		(void)Rank1;
+	}
+	// ---- 自機（消灯中は自分の点も消える = 情報の対称性）----
+	if (!P->IsStealth())
+	{
+		FLinearColor S(CyanC());
+		DrawLine(CX, CY - 7.f, CX - 5.f, CY + 5.f, S, 2.f);
+		DrawLine(CX, CY - 7.f, CX + 5.f, CY + 5.f, S, 2.f);
+		DrawLine(CX - 5.f, CY + 5.f, CX + 5.f, CY + 5.f, S, 2.f);
+	}
+	else
+	{
+		DrawText(TEXT("DARK"), FLinearColor(FColor(90, 110, 140)), CX - 14.f, CY - 5.f, F);
+	}
+}
 
-	// 中央下: R-3 の警告（VULNERABLE / WARDEN 接近 / 免疫）— 極小 HUD でも死守
+// ================= 右下: 順位 ========================================================
+void AXGearHUD::DrawRanking(AXGearPawn* P)
+{
+	AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld());
+	if (!F1)
+	{
+		return;
+	}
+	UFont* F = GEngine->GetSmallFont();
+	TArray<AXGearF1GameMode::FRankRow> Rows;
+	F1->GetRanking(Rows, P);   // Guardian は母集団に居ない（構造的除外 / Ric 裁定）
+
+	const int32 Top = FMath::Min(int32(UI_RankRows), Rows.Num());
+	int32 SelfIdx = INDEX_NONE;
+	for (int32 i = 0; i < Rows.Num(); ++i)
+	{
+		if (Rows[i].bSelf)
+		{
+			SelfIdx = i;
+			break;
+		}
+	}
+	const bool bSelfOut = (SelfIdx != INDEX_NONE && SelfIdx >= Top);
+	const int32 N = Top + (bSelfOut ? 1 : 0);
+	const float RowH = 18.f, W = 210.f;
+	const float X = Canvas->SizeX - UI_Margin - W;
+	const float Y = Canvas->SizeY - UI_Margin - 28.f - RowH * N;
+	DrawPanel(X, Y, W, RowH * N + 8.f);
+
+	auto Row = [&](const AXGearF1GameMode::FRankRow& R, float RY)
+	{
+		const bool bAbove = (SelfIdx != INDEX_NONE && R.Rank < Rows[SelfIdx].Rank);
+		// 🔴 自分より上位 = 下剋上（D-2）の対象。**狙う側にも狙われる側にも読めるよう強調**
+		//    （蟲毒 原則2「不快は削除せず設計する」= 首位でいることの緊張を可視化）
+		if (R.bSelf)
+		{
+			DrawRect(FLinearColor(CyanC(38)), X + 2, RY - 2, W - 4, RowH);
+		}
+		else if (bAbove)
+		{
+			DrawRect(FLinearColor(FColor(255, 90, 60, 34)), X + 2, RY - 2, W - 4, RowH);
+		}
+		DrawText(FString::Printf(TEXT("%d"), R.Rank),
+		         FLinearColor(R.bSelf ? CyanC() : FColor(170, 180, 200)), X + 8, RY, F);
+		const FString Name = R.bSelf ? TEXT("X-GEAR")
+		                             : (bAbove ? TEXT("▲ RIVAL") : TEXT("RIVAL"));
+		DrawText(Name, FLinearColor(R.bSelf ? FColor(235, 245, 255)
+		                                    : (bAbove ? FColor(255, 150, 120) : FColor(180, 190, 210))),
+		         X + 28, RY, F);
+		const FString Sc = FString::Printf(TEXT("%.0f"), R.Score);
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Sc, TW, TH, F);
+		DrawText(Sc, FLinearColor(R.bSelf ? CyanC() : FColor(200, 208, 225)), X + W - TW - 8, RY, F);
+	};
+	float RY = Y + 6.f;
+	for (int32 i = 0; i < Top; ++i)
+	{
+		Row(Rows[i], RY);
+		RY += RowH;
+	}
+	if (bSelfOut)
+	{
+		FLinearColor L(FColor(90, 110, 140, 140));
+		DrawLine(X + 8, RY - 3, X + W - 8, RY - 3, L, 1.f);
+		Row(Rows[SelfIdx], RY);
+	}
+}
+
+// ================= 左下: アクション ==================================================
+void AXGearHUD::DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* Name,
+                               float ReadyFrac, bool bActive, const FColor& Tint)
+{
+	UFont* F = GEngine->GetSmallFont();
+	const float S = UI_ActionSize;
+	DrawRect(FLinearColor(0.02f, 0.03f, 0.05f, UI_PanelAlpha), X, Y, S, S);
+	DrawFrameLine(X, Y, S, S, bActive ? Tint : CyanC(), bActive ? 0.95f : UI_LineAlpha);
+	// CD は**下から満ちる**塗り（リング状より Canvas で安く、視認は同等）
+	if (ReadyFrac < 1.f)
+	{
+		DrawRect(FLinearColor(FColor(0, 0, 0, 165)), X + 1, Y + 1, S - 2, (S - 2) * (1.f - ReadyFrac));
+	}
+	if (bActive)
+	{
+		DrawRect(FLinearColor(FColor(Tint.R, Tint.G, Tint.B, 45)), X + 1, Y + 1, S - 2, S - 2);
+	}
+	const FColor TC = (ReadyFrac >= 1.f) ? FColor(225, 235, 250) : FColor(120, 130, 150);
+	DrawText(Key, FLinearColor(bActive ? Tint : TC), X + 5, Y + 4, F);
+	DrawText(Name, FLinearColor(TC), X + 5, Y + S - 14.f, F);
+}
+
+void AXGearHUD::DrawActionBar(AXGearPawn* P)
+{
+	const float S = UI_ActionSize, G = UI_ActionGap;
+	float X = UI_Margin;
+	const float Y = Canvas->SizeY - UI_Margin - S;
+	// 現行仕様への読み替え（参考画像の BOOST / DASH / SHIELD → 実装済みの 6 アクション）
+	DrawActionIcon(X, Y, TEXT("SHIFT"), TEXT("BOOST"),
+	               P->Energy > 1.f ? 1.f : 0.f, P->bHndCharging, CyanC());
+	X += S + G;
+	DrawActionIcon(X, Y, TEXT("SPACE"), TEXT("DASH"),
+	               P->DashReadyFrac(), P->DashBoostT > 0.f, CyanC());
+	X += S + G;
+	// 消灯は CD 18s と長い → **残りが読めること**が Ric 要求。数字も併記する
+	{
+		const float RF = P->StealthReadyFrac();
+		DrawActionIcon(X, Y, TEXT("C"), TEXT("DARK"), RF, P->IsStealth(), FColor(150, 120, 255));
+		if (RF < 1.f)
+		{
+			UFont* F = GEngine->GetSmallFont();
+			const FString R = FString::Printf(TEXT("%.0f"), (1.f - RF) * STL_CdSec);
+			float TW = 0.f, TH = 0.f;
+			GetTextSize(R, TW, TH, F);
+			DrawText(R, FLinearColor(FColor(200, 190, 255)), X + S * 0.5f - TW * 0.5f, Y + S * 0.5f - 6.f, F);
+		}
+	}
+	X += S + G;
+	DrawActionIcon(X, Y, TEXT("E"), TEXT("BURST"),
+	               P->BurstReadyFrac(), P->IsBursting(), AmberC());
+	X += S + G;
+	DrawActionIcon(X, Y, TEXT("R"), TEXT("LOCK"), 1.f, P->GetLockTarget() != nullptr,
+	               FColor(255, 200, 80));
+	X += S + G;
+	DrawActionIcon(X, Y, TEXT("B"), TEXT("BRAKE"), 1.f, P->bHndBrake, FColor(200, 210, 230));
+}
+
+// ================= 中央下: 警告（R-3 の死守分） ======================================
+void AXGearHUD::DrawWarnings(AXGearPawn* P)
+{
+	UFont* F = GEngine->GetSmallFont();
 	FString Warn;
 	FColor WC = FColor::Red;
 	if (P->IsImmune())
@@ -118,7 +549,7 @@ void AXGearHUD::DrawMinimalPlayerHud()
 	}
 	else if (P->IsVulnerable())
 	{
-		Warn = P->IsChasedByAnyWarden() ? TEXT("!!! WARDEN が来る — 回転を上げろ (Shift) !!!")
+		Warn = P->IsChasedByAnyWarden() ? TEXT("!!! GUARDIAN が来る — 回転を上げろ (Shift) !!!")
 		                                : TEXT("!! VULNERABLE — 回転を上げろ (Shift) !!");
 		const float Pulse = 0.6f + 0.4f * FMath::Sin(GetWorld()->GetTimeSeconds() * 8.f);
 		WC = FColor(255, uint8(60 * Pulse), 40);
@@ -126,17 +557,33 @@ void AXGearHUD::DrawMinimalPlayerHud()
 	if (!Warn.IsEmpty())
 	{
 		float TW = 0.f, TH = 0.f;
-		GetTextSize(Warn, TW, TH, Font);
-		DrawText(Warn, FLinearColor(WC), (Canvas->SizeX - TW) * 0.5f, H - 120.f, Font);
+		GetTextSize(Warn, TW, TH, F);
+		DrawText(Warn, FLinearColor(WC), (Canvas->SizeX - TW) * 0.5f, Canvas->SizeY - 132.f, F);
 	}
-
-	// 右下: build tag（検収の生命線 — 極小 HUD でも常時 / D-3 の教訓）
+	// 🔴 v18 王の視線（docs/30 §3.2 の核）: **狙われている本人にだけ**この文言を出す。
+	//    他者には「世界の中」の光の輪が見える（HUD で他人の状況を説明しない = docs/30 §9.8 の原則）。
+	//    首位でいる限り消えない = 「降りる」という選択肢を突きつける装置。
+	if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+	{
+		if (F1->IsGazedBy(P))
+		{
+			const float Pulse = 0.55f + 0.45f * FMath::Sin(GetWorld()->GetTimeSeconds() * 4.f);
+			const FString G = TEXT("◉ 王に見られている — 1 位である限り追われる");
+			float TW = 0.f, TH = 0.f;
+			GetTextSize(G, TW, TH, F);
+			DrawText(G, FLinearColor(FColor(255, uint8(200 * Pulse), 60)),
+			         (Canvas->SizeX - TW) * 0.5f, Canvas->SizeY - 150.f, F);
+		}
+	}
+	// build tag（検収の生命線 — D-3 の教訓により常時）
 	const FString Tag = FString(BuildTag);
 	float TW = 0.f, TH = 0.f;
-	GetTextSize(Tag, TW, TH, Font);
-	DrawText(Tag, FLinearColor(FColor(120, 120, 130)), Canvas->SizeX - TW - 10.f, H - 22.f, Font);
+	GetTextSize(Tag, TW, TH, F);
+	DrawText(Tag, FLinearColor(FColor(110, 115, 130)), Canvas->SizeX - TW - 10.f,
+	         Canvas->SizeY - 20.f, F);
 }
 
+// ================= エントリ ==========================================================
 void AXGearHUD::DrawHUD()
 {
 	Super::DrawHUD();
@@ -144,7 +591,6 @@ void AXGearHUD::DrawHUD()
 	{
 		return;   // VSlice/V0: 何も描かない（既存の AddOnScreenDebugMessage HUD が従来どおり）
 	}
-	// F1 = デバッグ HUD トグル（G-8。コンソール xgear.DebugHud でも切替可）
 	if (PlayerOwner && PlayerOwner->WasInputKeyJustPressed(EKeys::F1))
 	{
 		AXGearGameMode::ToggleDebugHud();
@@ -158,10 +604,10 @@ void AXGearHUD::DrawHUD()
 
 	APawn* Own = GetOwningPawn();
 	const FVector Eye = Own ? Own->GetActorLocation() : FVector::ZeroVector;
-	AXGearPawn* OwnGear = Cast<AXGearPawn>(Own);
-	AActor* Lock = OwnGear ? OwnGear->GetLockTarget() : nullptr;
+	AXGearPawn* P = Cast<AXGearPawn>(Own);
+	AActor* Lock = P ? P->GetLockTarget() : nullptr;
 
-	// --- ネームプレート（docs/21 G-6: 種別色分け。v8.1: ロック対象は ▶名前◀ で強調） ---
+	// --- ネームプレート（docs/21 G-6: 種別色分け / v8.1: ロック対象は ▶名前◀） ---
 	auto PlateName = [&](AActor* A, const FString& Name)
 	{
 		return (A == Lock) ? FString::Printf(TEXT("▶ %s ◀"), *Name) : Name;
@@ -188,12 +634,10 @@ void AXGearHUD::DrawHUD()
 		}
 		if (A->IsStealth())
 		{
-			// v14 A-1: **消灯中はネームプレートも消える**。
-			//   光を切ったのに名札が浮いていたら消灯の意味が消える（= 情報が漏れる）
-			continue;
+			continue;   // v14 A-1: 消灯中はネームプレートも消える（情報を漏らさない）
 		}
 		DrawPlate(A->GetActorLocation() + FVector(0, 0, 180.f), PlateName(A, TEXT("ENEMY X-GEAR")),
-		          FColor(255, 70, 60), A->HPn());            // 敵機 = 赤（動画準拠の表記）
+		          WarnC(), A->HPn());                        // 敵機 = 赤（参考画像の表記）
 	}
 	for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
 	{
@@ -201,8 +645,6 @@ void AXGearHUD::DrawHUD()
 		{
 			continue;
 		}
-		// 🔴 不具合25 要求4: 固定 13.5m ではなく**実際に見えているメッシュの上端**に置く。
-		//    メッシュが無い/bounds 異常なら設計値（12m）へ退避する = 空中に浮かない
 		const FVector PlateAt(It->GetActorLocation().X, It->GetActorLocation().Y,
 		                      It->VisibleTopZCm() + 150.f);
 		DrawPlate(PlateAt, PlateName(*It, TEXT("GUARDIAN")),
@@ -210,15 +652,15 @@ void AXGearHUD::DrawHUD()
 	}
 
 	// v8.1 設計変更5: ロック対象が画面外のとき、画面端に方向インジケータ
-	if (Lock && Canvas)
+	if (Lock && Canvas && P)
 	{
 		const FVector S = Project(Lock->GetActorLocation() + FVector(0, 0, 200.f));
 		const bool bOff = S.Z <= 0.f || S.X < 0 || S.X > Canvas->SizeX || S.Y < 0 || S.Y > Canvas->SizeY;
-		if (bOff && OwnGear)
+		if (bOff)
 		{
-			const FVector To = Lock->GetActorLocation() - OwnGear->GetActorLocation();
+			const FVector To = Lock->GetActorLocation() - P->GetActorLocation();
 			const float DYaw = FMath::FindDeltaAngleDegrees(
-				OwnGear->GetActorRotation().Yaw, To.GetSafeNormal2D().Rotation().Yaw);
+				P->GetActorRotation().Yaw, To.GetSafeNormal2D().Rotation().Yaw);
 			UFont* F = GEngine->GetSmallFont();
 			const FString Ind = DYaw >= 0 ? TEXT("LOCK ▶") : TEXT("◀ LOCK");
 			float TW = 0.f, TH = 0.f;
@@ -228,5 +670,71 @@ void AXGearHUD::DrawHUD()
 		}
 	}
 
-	DrawMinimalPlayerHud();
+	if (!P || !Canvas)
+	{
+		return;
+	}
+	if (!bUiLogged)
+	{
+		bUiLogged = true;
+		// 無人ランでの突合用（Ric 要求「ログと突合」）。構成と幾何の写しを 1 度だけ出す
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[UI] v17 %s / canvas %.0fx%.0f / radar R=%.0fpx 射程 %.0fm / "
+		            "コース写し LOOP_A=%.0f RC=%.0f（10_build_f2.py と一致すること）/ rank1レーダー=%d"),
+		       GXGearHudV17 ? TEXT("ON") : TEXT("OFF（v10 極小 HUD）"),
+		       float(Canvas->SizeX), float(Canvas->SizeY), UI_RadarR, UI_RadarRangeM,
+		       F2_LoopA, F2_LoopRc, GXGearRadarRank1);
+	}
+	if (GXGearHudV17 == 0)
+	{
+		// v10 極小 HUD へのフォールバック（戻せる変更）
+		DrawBar(24.f, Canvas->SizeY - 70.f, 170.f, 7.f, P->HPn(),
+		        P->HPn() < 0.35f ? WarnC() : FColor(90, 230, 120), FColor(15, 15, 20, 200));
+		DrawWarnings(P);
+		return;
+	}
+	DrawStatusPanel(P);
+	DrawSessionBar(P);
+	DrawRadar(P);
+	DrawRanking(P);
+	DrawActionBar(P);
+	DrawWarnings(P);
+
+	// 🔴 検証（Ric 要求「無人ランで全 UI 要素が正しい値を表示することをログと突合」）:
+	//    **HUD が実際に描いた値だけ**を毎秒 1 行出す。ログ側の独立な出所（[F1]/[SESSION]/[ORB] 等）と
+	//    突き合わせれば、UI が嘘をついていないことを機械判定できる。
+	//    ⚠ ここで再計算しないこと。再計算すると「HUD の表示」ではなく「別計算」を検証してしまう。
+	UiLogT += GetWorld()->GetDeltaSeconds();
+	if (UiLogT >= 1.f)
+	{
+		UiLogT = 0.f;
+		AXGearVSGameMode* VS = AXGearVSGameMode::Get(GetWorld());
+		AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld());
+		int32 NJur = 0, NOrb = 0, NExc = 0;
+		for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+		{
+			if (It->bTerritorial) { ++NJur; }
+		}
+		for (TActorIterator<AXGearOrb> It(GetWorld()); It; ++It)
+		{
+			if (It->IsOrbActive()) { ++NOrb; }
+		}
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			if (*It != P && It->HasParasite()) { ++NExc; }
+		}
+		const int32 Lit = FMath::CeilToInt(FMath::Clamp(P->RPMn / HND_BurstCap, 0.f, 1.f) * UI_BladeSegs);
+		FString Ev;
+		float EvS = 0.f;
+		const bool bEv = F1 && F1->NextSessionEvent(Ev, EvS);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[UI検証] 残%.0fs %s | SCORE %.0f %d/%d位 | HP %.0f EN %.0f RPM %d/%d ORB %d EVO %d | "
+		            "CD dash %.2f burst %.2f 消灯 %.2f(%.0fs) | レーダー 管轄%d オーブ%d 例外%d 敵0 | %s"),
+		       VS ? VS->SessionRemaining() : -1.f, F1 ? *F1->PhaseName() : TEXT("-"),
+		       P->Score, F1 ? F1->RankOf(P) : 0, F1 ? F1->RankTotal() : 0,
+		       FMath::Max(P->HP, 0.f), P->Energy, Lit, UI_BladeSegs, P->OrbCount, P->EvoStage,
+		       P->DashReadyFrac(), P->BurstReadyFrac(), P->StealthReadyFrac(),
+		       (1.f - P->StealthReadyFrac()) * STL_CdSec,
+		       NJur, NOrb, NExc, bEv ? *FString::Printf(TEXT("予告 %s %.0fs"), *Ev, EvS) : TEXT("予告なし"));
+	}
 }

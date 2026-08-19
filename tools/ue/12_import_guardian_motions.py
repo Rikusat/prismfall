@@ -42,13 +42,22 @@ import traceback
 import unreal
 
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
-SRC_DIR = os.path.join(REPO, "assets", "ai_processed", "guardian_motions")
+# 🔴 不具合28: 取り込み元は **conform 済みステージング**（tools/conform_motion_inplace.py --out）。
+#    リポジトリの原本（82MB×5）は触らず、UE へ入る手前で in-place 化する。
+#    XG_MOTION_SRC 未設定なら従来どおり原本を直接読む（= 焼き込みが残るので ready が必ず設定する）
+SRC_DIR = os.environ.get("XG_MOTION_SRC") or os.path.join(REPO, "assets", "ai_processed",
+                                                          "guardian_motions")
 TABLE_SRC = os.path.join(REPO, "data", "guardian_motions.txt")
 AI_ROOT = "/Game/XGear/AI"
 UE_CONTENT = r"C:\UE\XGear5\Content"
 CONTENT_DATA = os.path.join(r"C:\UE\XGear5", "Content", "XGear", "Data")
 BASE_ID = "rig"          # <KEY>_rig.glb = 素体（モーションではない）
 FORCE = os.environ.get("XG_MOTION_REIMPORT", "") == "1"
+# 🔴 不具合28 で必要になった**狭い**再取り込み: アニメだけ入れ直す。
+#    XG_MOTION_REIMPORT=1 は段1（SkeletalMesh/Skeleton）まで作り直すが、そこは不具合23 の
+#    「既存 SKEL_ を再利用して新規 Skeleton が生成されない → 段1 NG」という脆い経路を踏む（実測 2026-08-18）。
+#    モーション差し替えに段1 は不要なので、段2 だけを強制する口を分ける。
+FORCE_ANIM = os.environ.get("XG_MOTION_REIMPORT_ANIM", "") == "1"
 
 eal = unreal.EditorAssetLibrary
 at = unreal.AssetToolsHelpers.get_asset_tools()
@@ -257,8 +266,44 @@ def verify_mesh(key, dest, want_skel=None):
     return True, "skeleton=%s ボーン数=%s" % (skel.get_name(), nb if nb >= 0 else "取得不可")
 
 
+def enforce_root_lock(anim_p):
+    """🔴 不具合28（2026-08-18）の根治 — **移動はゲームが持つ。アニメの root は常にロックする**。
+
+    真因: AI 生成の移動クリップは前進が root ボーン（Hip）の並進トラックに焼き込まれている
+    （実測: walk = 体高比 144.7% / run = 282.6% / turn = 29.1% / look_around = 0.2%）。
+    PRISMFALL は位置を C++ が SetActorLocation で動かすので、これは**二重の前進**になる。
+    見た目だけがクリップ 1 周で 17.5m 前へ滑り、ループ先頭で戻る = 「動いて元の場所に戻る」。
+    アクタ座標は巡回リングを正しく回っているため、**座標のログでは永久に見つからない**
+    （不具合25/26 で 2 度取り逃がした理由）。
+
+    対処: `bForceRootLock`（+ RootMotionRootLock = RefPose）で root を参照ポーズに固定する。
+      - 資産（82MB×3）を書き換えないので**リポジトリに巨大 blob を積まない**
+      - 個体・クリップが増えても**インポートのたびに自動で効く**（属人的な手作業にしない）
+      - RefPose を選ぶ理由: クリップごとの腰高の差（run は他より 0.07 低い）を吸収し、
+        walk↔run の切替で**ポップしない**（AnimFirstFrame だと切替で腰が跳ねる）
+    ⚠ 副作用: クリップ由来の上下 bob も止まる。プロシージャル bob の再有効化は**しない**
+       （不具合26 = 二重演出で「跳ねながら傾く」になった経緯があるため）。
+    """
+    try:
+        a = eal.load_asset(anim_p)
+        a.set_editor_property("force_root_lock", True)
+        a.set_editor_property("root_motion_root_lock", unreal.RootMotionRootLock.REF_POSE)
+        eal.save_loaded_asset(a)
+        # 読み戻し（silent pass 防止 = 設定できたと言えてしまう経路を作らない）
+        b = eal.load_asset(anim_p)
+        got = bool(b.get_editor_property("force_root_lock"))
+        log("  root ロック %s: %s（%s）" % ("OK" if got else "🔴 NG",
+                                            anim_p.rsplit("/", 1)[-1],
+                                            "移動はゲームが持つ = アニメは前進しない"))
+        return got
+    except Exception as e:  # noqa: BLE001
+        fail("root ロックを設定できない（%s）: %r" % (anim_p, e))
+        return False
+
+
 def verify_anim(anim_p, key):
-    """段2 の読み戻し検証 = 読める / skeleton が SKEL_<KEY> / 尺 > 0 / フレーム > 0"""
+    """段2 の読み戻し検証 = 読める / skeleton が SKEL_<KEY> / 尺 > 0 / フレーム > 0
+    + 🔴 不具合28: root ロックが掛かっていること（掛かっていなければ NG = 直させる）"""
     if not eal.does_asset_exist(anim_p):
         return False, "資産が無い"
     try:
@@ -277,7 +322,12 @@ def verify_anim(anim_p, key):
         return False, "尺/フレームを取得できない（%r）" % (e,)
     if ln <= 0.0 or nf <= 1:
         return False, "尺=%.2fs frames=%d（中身が無い）" % (ln, nf)
-    return True, "skeleton=%s 尺=%.2fs frames=%d" % (skel.get_name(), ln, nf)
+    try:
+        rl = bool(a.get_editor_property("force_root_lock"))
+    except Exception:  # noqa: BLE001
+        rl = False
+    return True, "skeleton=%s 尺=%.2fs frames=%d rootロック=%s" % (
+        skel.get_name(), ln, nf, "ON" if rl else "🔴 OFF（不具合28）")
 
 
 def stage1(key, base_glb, dest):
@@ -338,8 +388,11 @@ def stage2(key, mid, glb, dest, skel_path):
     """段2: 段1 のスケルトンを明示指定してアニメーションのみ取り込み"""
     anim_p = "%s/A_%s_%s" % (dest, key, mid)
     ok, detail = verify_anim(anim_p, key)
-    if ok and not FORCE:
+    if ok and not FORCE and not FORCE_ANIM:
         log("段2 skip %s（既存が検証を通過: %s）" % (mid, detail))
+        # 🔴 不具合25 の教訓をここでも守る: **skip 経路でも資産の状態は直す**。
+        #    「skip = 何もしない」にすると、既存クリップの root ロック漏れが永久に残る（= 不具合28 の再発）
+        enforce_root_lock(anim_p)
         return True
     if eal.does_asset_exist(anim_p):
         log("段2 既存が検証 NG %s（%s）→ 作り直す" % (mid, detail))
@@ -361,6 +414,7 @@ def stage2(key, mid, glb, dest, skel_path):
         fail("段2 %s: AnimSequence が生成されなかった" % mid)
         return False
     move_to(anim, anim_p)
+    enforce_root_lock(anim_p)   # 🔴 不具合28: 取り込み直後に必ず root を固定する
     persist([anim_p], "改名の永続化")
     d = deps_of(anim_p)
     if d:   # ⚠ 参考値（ゲートにしない）: 依存はセッション内で空を返すことがある = 実測

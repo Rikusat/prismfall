@@ -42,6 +42,22 @@ static FAutoConsoleVariableRef CVarXGearGuardianFreeze(
 	TEXT("xgear.GuardianFreeze"), GXGearGuardianFreeze,
 	TEXT("rig only: 1 = guardians patrol but never acquire targets (lane-geometry acceptance)"));
 
+// 🔴 不具合28 要求3（Ric 見解「狭い円を規則的に回るのは支配者の振る舞いとして弱い」）:
+// 🔴 **Ric 検収で確定（2026-08-19 / v16）: 巡回 v2 を既定 ON**。
+// 「見回りの方が支配者らしい」= docs/24 §9.7 の提案を採用。
+// 1 = 管轄内を目的地つきで見回る（既定）/ 0 = 旧・半径 30m 固定リング（比較用に残す）。
+// 🔴 v19 §12.3 陰性対照: 歩調の較正をわざと狂わせ、`[GRD追跡] 滑り` が 🔴 を出すことを証明する。
+//    「異常を検出できること」を示さない検査は、合格に意味が無い（docs/13 §12.1 ①）。
+static float GXGearSimBadGait = 1.f;
+static FAutoConsoleVariableRef CVarXGearSimBadGait(
+	TEXT("xgear.SimulateBadGait"), GXGearSimBadGait,
+	TEXT("rig only: multiply the motion play rate to inject footskate (1 = off). Proves the skate check fires"));
+
+static int32 GXGearPatrolV2 = 1;
+static FAutoConsoleVariableRef CVarXGearPatrolV2(
+	TEXT("xgear.GuardianPatrolV2"), GXGearPatrolV2,
+	TEXT("1 = guardians prowl their jurisdiction with waypoints + pauses (default, ratified v16), 0 = legacy fixed ring"));
+
 AXGearWarden::AXGearWarden()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -503,7 +519,12 @@ void AXGearWarden::PlayMotionForState(EWardenState S)
 	else if (Best->SpeedRef > 0.01f)
 	{
 		// v11.2: 速度比フィット（歩幅と地面速度を合わせる。基準速度で rate=1.0）
-		Rate = FMath::Clamp(SpeedMps / Best->SpeedRef, 0.35f, 2.5f) * Best->Rate;
+		// 🔴 不具合29: 下限を 0.35 → ANIM_RateMin(0.15) へ。speed_ref を実測で正した結果、
+		//    巡回 2.8m/s の正しいレートは 2.8/10.2 = **0.27** で、旧下限 0.35 に張り付いて
+		//    **27% 足が余ったまま**になっていた。下限は「止まって見えない」ための保険であって、
+		//    較正を上書きする値ではない（下限が較正に勝つと、直したつもりの滑りが残る）。
+		Rate = FMath::Clamp(SpeedMps / Best->SpeedRef, ANIM_RateMin, ANIM_RateMax) * Best->Rate
+		       * GXGearSimBadGait;   // 陰性対照（既定 1.0 = 無影響）
 	}
 	if (Best->MotionId == CurMotionId)
 	{
@@ -734,22 +755,51 @@ void AXGearWarden::ApplyHeavyTo(AXGearPawn* T, const TCHAR* Why)
 	}
 }
 
-bool AXGearWarden::TargetLost(AXGearPawn* T, float DistM) const
+// 🔴 不具合28 要求1: 喪失理由を**使った数値ごと**返す。
+// 「なぜ CHASE をやめたか」がログに残らなければ往復の原因には届かない（Ric 指摘どおり）。
+const TCHAR* AXGearWarden::TargetLostReason(AXGearPawn* T) const
 {
-	if (!T || T->IsImmune() || T->IsDying() || T->bSessionFrozen)
-	{
-		return true;
-	}
+	static FString Buf;   // 1 フレーム内で使い切る前提のログ用バッファ
+	if (!T)                { return TEXT("対象なし"); }
+	if (T->IsImmune())     { return TEXT("対象が無敵中"); }
+	if (T->IsDying())      { return TEXT("対象が死亡中"); }
+	if (T->bSessionFrozen) { return TEXT("セッション凍結"); }
+	// 🔴 不具合28 で判明した第2の欠陥（要求2-d = 追跡の中断条件が過敏）:
+	//    旧実装は呼び出し側から **「自機との距離」** を受け取って deaggro 判定に使っていた。
+	//    しかし v10 の捕食（docs/24 §1）以降、対象は**徘徊機体でもありうる**。
+	//    実測（v15.2 [GRD追跡]）: 「渡された距離 214m > 80m / 実際の対象距離 41m」 —
+	//    自機が遠いだけで、目の前 41m に居る対象を毎回すぐ手放していた。
+	//    Ric 実走 38 分のログでは **凝視 868 回のうち完了はわずか 3 回**（1.5s のテレグラフが 1ms で消える）。
+	//    → 距離は**必ず対象そのものとの距離**を測る（VSlice では対象 = 自機なので挙動は不変）。
+	const float DistM = FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM;
 	if (bTerritorial)
 	{
 		// 境界 deaggro: 対象が管轄外へ出たら追わない（境界ダンス・釣り出しの土台）
 		const float DistNest = FVector::Dist2D(T->GetActorLocation(), PatrolCenter) / M2CM;
-		return DistNest > JurisdictionR() || DistM > WardenDeaggroRangeM;
+		if (DistNest > JurisdictionR())
+		{
+			Buf = FString::Printf(TEXT("対象が管轄外（対象→巣 %.0fm > %.0fm）"), DistNest, JurisdictionR());
+			return *Buf;
+		}
+		if (DistM > WardenDeaggroRangeM)
+		{
+			// 🔴 ここに渡ってくる DistM が「自機との距離」であることに注意（不具合28 の切り分け対象）。
+			//    対象が PE なら**対象との距離ではない** — 数値を出して初めて食い違いが見える。
+			Buf = FString::Printf(TEXT("deaggro（対象距離 %.0fm > %.0fm）"), DistM, WardenDeaggroRangeM);
+			return *Buf;
+		}
+		return nullptr;
 	}
-	return !T->IsVulnerable() || DistM > WardenDeaggroRangeM;
+	if (!T->IsVulnerable()) { return TEXT("対象が VULNERABLE でない"); }
+	if (DistM > WardenDeaggroRangeM)
+	{
+		Buf = FString::Printf(TEXT("deaggro（%.0fm > %.0fm）"), DistM, WardenDeaggroRangeM);
+		return *Buf;
+	}
+	return nullptr;
 }
 
-void AXGearWarden::SetState(EWardenState NewState)
+void AXGearWarden::SetState(EWardenState NewState, const TCHAR* Why)
 {
 	if (State == NewState)
 	{
@@ -757,12 +807,189 @@ void AXGearWarden::SetState(EWardenState NewState)
 	}
 	State = NewState;
 	StateTimer = 0.f;
+	LastWhy = Why ? Why : TEXT("—");
 	PlayMotionForState(NewState);   // v11: ステート遷移でモーションを切り替え（定義が無ければ無変化）
 	// 🔴 v11.2 実測のクラッシュ: ここに**ステート名の固定配列（9 要素）**が重複定義されていて、
 	//    10 番目に Turn を足した瞬間に**範囲外読み → ACCESS_VIOLATION**（書式化中に落ちる）。
 	//    → 単一真実源 `WardenStateName()` に統一。以後ステートを足しても壊れない。
-	UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s state=%s"), *GetName(),
-	       *FString(WardenStateName(NewState)).ToUpper());   // 従来の大文字表記を維持
+	UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s state=%s 理由=%s"), *GetName(),
+	       *FString(WardenStateName(NewState)).ToUpper(), *LastWhy);   // 従来の大文字表記を維持
+}
+
+// ---- 🔴 不具合28: 往復の時系列トラッキング（要求1）--------------------------------------
+// 症状「動いて元の場所に戻る」を**推測せずに**掴むための常設計測。
+// 二層に分けて測るのが要点:
+//   ① アクタ層 = SetActorLocation で動く座標（FSM・巡回・追跡が作る動き）
+//   ② メッシュ層 = ボーンのアクタ相対オフセット（アニメーションが作る見た目の動き）
+// 「アクタは巡回リングを回っているだけなのに、見た目は前へ滑って戻る」は ② にしか出ない。
+// 不具合25/26 の解析は ① だけを見ていたため、往復を 2 度取り逃がした。
+void AXGearWarden::TrackRoundTrip(float Dt)
+{
+	TraceSessionT += Dt;
+	TraceT += Dt;
+	MeshSnapT += Dt;
+
+	// ---- ② メッシュ層: 表示中のボーンがアクタ原点からどれだけズレているか（実メートル）----
+	// RTS_Actor = アクタ空間 = コンポーネントのスケール込み = **画面で見えるズレそのもの**
+	if (bSkeletal && SkelMesh && SkelMesh->GetNumBones() > 0)
+	{
+		if (DriftBone.IsNone())
+		{
+			// 腰（Hip/Pelvis）= 全身の並進を代表するボーン。無ければ根元から 3 本目で代用
+			const int32 N = SkelMesh->GetNumBones();
+			for (const TCHAR* Key : { TEXT("Hip"), TEXT("Pelvis"), TEXT("Root") })
+			{
+				for (int32 i = 0; i < N && DriftBone.IsNone(); ++i)
+				{
+					if (SkelMesh->GetBoneName(i).ToString().Contains(Key))
+					{
+						DriftBone = SkelMesh->GetBoneName(i);
+					}
+				}
+				if (!DriftBone.IsNone()) { break; }
+			}
+			if (DriftBone.IsNone()) { DriftBone = SkelMesh->GetBoneName(FMath::Min(N - 1, 2)); }
+			// 参照ポーズでの位置を基準にする（= 「あるべき場所からどれだけ滑ったか」を直接測る）。
+			// これが無いと「ボーンが原点から離れている」だけの定常オフセットを往復と誤読する。
+			MeshRefOff = FVector2D(SkelMesh->GetSocketTransform(DriftBone, RTS_Actor).GetLocation().X / M2CM,
+			                       SkelMesh->GetSocketTransform(DriftBone, RTS_Actor).GetLocation().Y / M2CM);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GRD追跡] %s メッシュ層の計測ボーン = %s（index %d / 全 %d 本 / 基準オフセット %.2fm）"),
+			       *ModelKey, *DriftBone.ToString(), SkelMesh->GetBoneIndex(DriftBone), N,
+			       MeshRefOff.Size());
+		}
+		const FVector B = SkelMesh->GetSocketTransform(DriftBone, RTS_Actor).GetLocation();
+		const FVector2D Off = FVector2D(B.X / M2CM, B.Y / M2CM) - MeshRefOff;
+		// 折り返し（fold）の判定は「1 フレームの跳び」ではなく**山からの落差**で見る。
+		// 実測: 巻き戻りは 1 フレームではなく 3 フレーム（≒33ms）に分かれて起きるため、
+		// フレーム差分だけだと振幅を 1/3（5.8m）に過小評価する（= 検出器自身の silent cap）。
+		if (bMeshOffInit)
+		{
+			const float Now = Off.Size();
+			MeshPeakM = FMath::Max(MeshPeakM, Now);
+			// 山から十分落ちた かつ 直近の報告から間が空いた = 1 回の折り返し
+			if (MeshPeakM - Now > GRD_MeshSnapM && MeshSnapT > GRD_MeshFoldMinSec)
+			{
+				MeshSnapAmpM = MeshPeakM;
+				MeshSnapPeriodS = MeshSnapT;
+				MeshSnapT = 0.f;
+				++MeshSnapCount;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[GRD] 🔴 往復検知（メッシュ層）%s motion=%s 振幅=%.1fm 周期=%.2fs 累計%d回 — "
+				            "アクタは巡回しているだけなのに**見た目が %.1fm 滑って戻った** "
+				            "= そのクリップに前進が焼き込まれている"),
+				       *ModelKey, *CurMotionId, MeshSnapAmpM, MeshSnapPeriodS, MeshSnapCount, MeshSnapAmpM);
+				MeshPeakM = Now;
+			}
+		}
+		MeshOffPrev = Off;
+		bMeshOffInit = true;
+		MeshOffMaxM = FMath::Max(MeshOffMaxM, Off.Size());
+		MeshOffMinM = FMath::Min(MeshOffMinM, Off.Size());
+
+		// ---- 🔴 不具合29: footskate の機械判定（Ric 要求「接地足の world 速度 ≈ 0」）------
+		// 歩調が正しく較正されていれば、**接地している足は地面に対して止まっている**。
+		// 滑り = 接地足の world 水平速度。機体速度に対する比で出す（速度に依らず読める）。
+		if (SkateFeet.Num() == 0)
+		{
+			const int32 N = SkelMesh->GetNumBones();
+			for (int32 i = 0; i < N; ++i)
+			{
+				const FString BN = SkelMesh->GetBoneName(i).ToString();
+				if (BN.Contains(TEXT("Foot")) || BN.Contains(TEXT("Toe")))
+				{
+					SkateFeet.Add(SkelMesh->GetBoneName(i));
+				}
+			}
+			SkatePrev.SetNum(SkateFeet.Num());
+			bSkateInit = false;
+		}
+		// 🔴 描画されていない間はポーズを更新しない設定（OnlyTickPoseWhenRendered）なので、
+		//    そのとき足は体と一緒に動く = **滑り 100% と誤検知する**（実測で踏んだ）。
+		//    計測できない状態を「異常」と報告しない — 偽陽性は silent pass と同じくらい検査を殺す。
+		if (!SkelMesh->WasRecentlyRendered(0.5f))
+		{
+			bSkateInit = false;
+			SkateMps = -1.f;             // 負値 = 計測不能（ログでは「—」）
+		}
+		else if (SkateFeet.Num() > 0)
+		{
+			int32 Low = 0;
+			float LowZ = BIG_NUMBER;
+			TArray<FVector> Now;
+			Now.Reserve(SkateFeet.Num());
+			for (int32 i = 0; i < SkateFeet.Num(); ++i)
+			{
+				const FVector W = SkelMesh->GetSocketLocation(SkateFeet[i]);
+				Now.Add(W);
+				if (W.Z < LowZ) { LowZ = W.Z; Low = i; }
+			}
+			// 🔴 URO（bEnableUpdateRateOptimizations）はポーズを数フレームに 1 回しか評価しない。
+			//    評価されなかったフレームは足が体と一緒に動くだけなので **滑り 100% と誤検知**する
+			//    （実測。WasRecentlyRendered だけでは防げなかった）。
+			//    → **コンポーネント空間で足が動いたフレームだけ**を採る = ポーズ更新の有無で判定。
+			const FVector LocalNow = SkelMesh->GetSocketTransform(SkateFeet[Low], RTS_Component).GetLocation();
+			const bool bPoseUpdated = !LocalNow.Equals(SkateLocalPrev, 0.01f);
+			SkateLocalPrev = LocalNow;
+			if (bSkateInit && bPoseUpdated && Dt > 0.001f && Dt < 0.2f && LowLast == Low)
+			{
+				// 接地足が同じフレーム間だけ測る（踏み替えの瞬間は物理的に滑って当然）
+				const float V = FVector::Dist2D(Now[Low], SkatePrev[Low]) / M2CM / Dt;
+				SkateMps = FMath::FInterpTo(FMath::Max(SkateMps, 0.f), V, Dt, 5.f);
+			}
+			SkatePrev = Now;
+			LowLast = Low;
+			bSkateInit = true;
+		}
+	}
+
+	// ---- ① アクタ層: 巣距離の 1 秒窓 min/max（b: 半径の不整合 / 往復の振幅）----
+	const float NestM = FVector::Dist2D(GetActorLocation(), PatrolCenter) / M2CM;
+	NestMinM = FMath::Min(NestMinM, NestM);
+	NestMaxM = FMath::Max(NestMaxM, NestM);
+	// ---- c: 移動目標点の振動（方位が毎フレーム跳ねていないか）----
+	if (!GoalPrev.IsNearlyZero() && !MoveGoal.IsNearlyZero())
+	{
+		const FVector A = GoalPrev - GetActorLocation();
+		const FVector B2 = MoveGoal - GetActorLocation();
+		if (A.SizeSquared2D() > 1.f && B2.SizeSquared2D() > 1.f)
+		{
+			GoalFlipDeg = FMath::Max(GoalFlipDeg,
+				FMath::Abs(FMath::FindDeltaAngleDegrees(A.Rotation().Yaw, B2.Rotation().Yaw)));
+		}
+	}
+	GoalPrev = MoveGoal;
+
+	if (TraceT < GRD_TraceSec)
+	{
+		return;
+	}
+	TraceT = 0.f;
+	AXGearPawn* T = Target.Get();
+	const FVector L = GetActorLocation();
+	const float TDistM = T ? FVector::Dist2D(T->GetActorLocation(), L) / M2CM : -1.f;
+	const float TNestM = T ? FVector::Dist2D(T->GetActorLocation(), PatrolCenter) / M2CM : -1.f;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[GRD追跡] %s t=%.0fs st=%s(%.1fs) 位置=(%.0f,%.0f)m 巣=%.0fm[%.0f〜%.0f] "
+	            "対象=%s(%.0fm 巣%.0fm) 目標=(%.0f,%.0f)m 速度=%.1f/%.1fm/s 目標振れ=%.0f° "
+	            "メッシュ=%.1f〜%.1fm[%s](往復%d回 振幅%.1fm 周期%.2fs) 滑り=%.1fm/s(%.0f%%)%s 理由=%s"),
+	       *GetName(), TraceSessionT, WardenStateName(State), StateTimer,
+	       L.X / M2CM, L.Y / M2CM, NestM, NestMinM, NestMaxM,
+	       T ? *T->GetName() : TEXT("なし"), TDistM, TNestM,
+	       MoveGoal.X / M2CM, MoveGoal.Y / M2CM, MeasuredMps, CmdSpeedMps, GoalFlipDeg,
+	       bSkeletal ? MeshOffMinM : 0.f, MeshOffMaxM,   // 静的メッシュ個体は計測対象外 = 0 で出す
+	       *CurMotionId, MeshSnapCount, MeshSnapAmpM, MeshSnapPeriodS,
+	       FMath::Max(SkateMps, 0.f),
+	       (SkateMps >= 0.f && MeasuredMps > 0.3f) ? SkateMps / MeasuredMps * 100.f : 0.f,
+	       (SkateMps < 0.f) ? TEXT("—")                                  // 非描画 = 計測不能
+	           : (bSkeletal && MeasuredMps > 1.0f && SkateMps > MeasuredMps * ANIM_SkateWarnK)
+	               ? TEXT("🔴") : TEXT("✅"),
+	       *LastWhy);
+	NestMinM = 1e9f;
+	NestMaxM = -1e9f;
+	GoalFlipDeg = 0.f;
+	MeshOffMaxM = 0.f;
+	MeshOffMinM = 1e9f;
 }
 
 float AXGearWarden::GroundZCm(float XCm, float YCm) const
@@ -785,6 +1012,8 @@ void AXGearWarden::MoveTowards(const FVector& TargetLoc, float SpeedMps, float D
 	// ③bob + ロール + 重心の左右移動 ④footfall = 砂塵 VFX + 近距離の微カメラ振動（製品表現）
 	// v11: モーション再生中は二重演出を避ける（bob/ロール/重心移動を抑制。足音 VFX は維持）
 	const float ProcK = bMotionSuppress ? 0.f : 1.f;
+	MoveGoal = TargetLoc;      // 不具合28 要求1/c: 移動目標点をログに出す（振動の検知）
+	CmdSpeedMps = SpeedMps;
 	FVector Dir = TargetLoc - GetActorLocation();
 	Dir.Z = 0.f;
 	float WantSpeed = SpeedMps;
@@ -808,9 +1037,19 @@ void AXGearWarden::MoveTowards(const FVector& TargetLoc, float SpeedMps, float D
 	WalkPhase += (Step.Size2D() / M2CM) / GND_GuardStrideM * PI;
 	const float Bob = GND_GuardBobM * M2CM * FMath::Abs(FMath::Sin(WalkPhase)) * ProcK;
 	// 重心の左右移動（footfall のリズム = 歩行の説得力）
+	// 🔴 不具合28 の副産物として実測で判明した潜在バグ（v10.1 以来）:
+	//    これは**位置に足し込む増分**として書かれていたため、前フレームのズレが既に
+	//    GetActorLocation() に含まれたまま毎フレーム再度足され、**累積**していた。
+	//    sin はフレーム間でほぼ変わらないので同じ向きに 0.35m/フレームずつ積み上がる
+	//    = 実測 15〜22m/s の横流れ（指令 2.8m/s に対して）。
+	//    プロシージャル演出が生きている個体だけで起きる（bMotionSuppress=false =
+	//    スケルタル資産の無い CORE_KEEPER / VOID_LANCER）→ **個体差の正体**でもある。
+	//    → **オフセットは差分で当てる**（今回の値を足し、前回の値を引く）。
 	const FVector Side = FRotator(0.f, GetActorRotation().Yaw + 90.f, 0.f).Vector();
-	NewLoc += Side * GND_GuardShiftM * M2CM * FMath::Sin(WalkPhase)
+	const FVector ShiftVec = Side * GND_GuardShiftM * M2CM * FMath::Sin(WalkPhase)
 		* FMath::Min(CurSpeedMps / 3.f, 1.f) * ProcK;
+	NewLoc += ShiftVec - AppliedShift;
+	AppliedShift = ShiftVec;
 	NewLoc.Z = GroundZCm(NewLoc.X, NewLoc.Y) + 600.f + Bob;   // カプセル半高 600
 	SetActorLocation(NewLoc);
 	const int32 StepCount = int32(WalkPhase / PI);
@@ -851,7 +1090,7 @@ void AXGearWarden::GuardAgainstNaN()
 		UE_LOG(LogTemp, Warning, TEXT("[WARDEN] NaN/逸脱を検知しリセット loc=%s (累計 %d)"),
 		       *L.ToString(), GXGearNaNResetCount);
 		SetActorLocation(PatrolCenter + FVector(PatrolR() * M2CM, 0.f, BaseZ));
-		SetState(EWardenState::Patrol);
+		SetState(EWardenState::Patrol, TEXT("NaN/逸脱リセット"));
 	}
 }
 
@@ -872,6 +1111,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	}
 	ProveMotionTick(Dt);          // v11.1: モーションが実際に動いているかの機械証明
 	UpdateMotionTick(Dt);         // v11.2: 速度連動（歩き↔走り）の再評価
+	TrackRoundTrip(Dt);           // 🔴 不具合28: 往復の時系列トラッキング（要求1）
 	if (PendingSkel.IsValid())
 	{
 		MotionEvalT = 0.f;
@@ -923,7 +1163,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 					// v14 A-1: 捕食（管轄内の最遅を選ぶ = 土地の圧）は**消灯でも一切逃れられない**。
 					//   消灯は他者の目からは隠れるが、管轄の主の目からは隠れない。
 					Slow->NoteSpotted(TEXT("Guardian の捕食選定"));
-					SetState(EWardenState::Gaze);
+					SetState(EWardenState::Gaze, TEXT("捕食選定: 管轄内の最遅へ切替"));
 				}
 			}
 		}
@@ -933,7 +1173,52 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	{
 	case EWardenState::Patrol:
 	{
-		if (MyDistNest > PatrolR() + 8.f)
+		// ---- 🔴 不具合28 要求3: 巡回 v2 =「管轄を見回る」（xgear.GuardianPatrolV2 / 既定 0 = 裁定待ち）----
+		// 現行 v1 の実測: 半径 30m の円を 2.8m/s = **67 秒で 1 周**。しかも位置は解析式の
+		// SetActorLocation = レール走行で、逸れも溜めも無い。管轄は 70m なのに巡回円の内側は
+		// 面積比 18%（(30/70)²）— **侵入者が入ってくる境界には一度も近づかない**。
+		// 12m の「絶対的・支配的存在」が定速の小円を回り続けるのは、支配者ではなく設備の振る舞い。
+		// v2 = 管轄内に目的地を取り、歩いて向かい、着いたら止まって見回す（緩急 = docs/24 d）。
+		//   ・移動は MoveTowards（旋回レート・加減速・足音）= 追跡と同じ運動 → 見た目の一貫性
+		//   ・停止中は速度 0 → モーション表の速度条件で walk が外れ **look_around に自動で落ちる**
+		//     （= 見回しの絵が「データ駆動のまま」手に入る。C++ にモーション名を持たない原則を維持）
+		if (GXGearPatrolV2 && bTerritorial)
+		{
+			if (PatrolPauseT > 0.f)
+			{
+				PatrolPauseT -= Dt;
+				CmdSpeedMps = 0.f;
+				CurSpeedMps = 0.f;
+				// 見回し: 体をゆっくり左右に振る（正対しない = 凝視との意味の衝突を避ける）
+				SetActorRotation(FRotator(0.f, GetActorRotation().Yaw
+					+ GRD_ProwlLookDegPerSec * FMath::Sin(PatrolPauseT * 2.f) * Dt, 0.f));
+			}
+			else
+			{
+				if (PatrolGoal.IsNearlyZero()
+				    || FVector::Dist2D(GetActorLocation(), PatrolGoal) / M2CM < GRD_ProwlArriveM)
+				{
+					PatrolPauseT = FMath::FRandRange(GRD_ProwlPauseMinSec, GRD_ProwlPauseMaxSec);
+					// 目的地 = 管轄の 0.35〜0.90 帯（= 境界まで見に行く）。1/4 は巣そのものへ戻る
+					const float A = FMath::FRandRange(0.f, 2.f * PI);
+					const float R = (FMath::FRand() < GRD_ProwlNestChance)
+						? 0.f : JurisdictionR() * FMath::FRandRange(GRD_ProwlInnerK, GRD_ProwlOuterK);
+					PatrolGoal = PatrolCenter + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * R * M2CM;
+					PatrolGoal.Z = GetActorLocation().Z;
+					UE_LOG(LogTemp, Log,
+					       TEXT("[GRD] %s 見回り: 次の目的地 (%.0f,%.0f)m（巣から %.0fm）— まず %.1fs 見渡す"),
+					       *GetName(), PatrolGoal.X / M2CM, PatrolGoal.Y / M2CM, R, PatrolPauseT);
+				}
+				else
+				{
+					MoveTowards(PatrolGoal, WardenPatrolMps * GRD_ProwlMul, Dt);
+				}
+			}
+			// 巡回角は v1 に戻れるよう追従させておく（cvar を 0 にした瞬間の飛びを防ぐ）
+			const FVector Dv = GetActorLocation() - PatrolCenter;
+			PatrolAngleRad = FMath::Atan2(Dv.Y, Dv.X);
+		}
+		else if (MyDistNest > PatrolR() + 8.f)
 		{
 			// リーシュ帰還: 巣へ歩いて戻る（解析リングへの瞬間スナップをしない）
 			MoveTowards(PatrolCenter, WardenChaseMps * 0.8f, Dt);
@@ -947,6 +1232,8 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			PatrolAngleRad += (WardenPatrolMps * (bTerritorial ? GRD_ProwlMul : 1.f) / PatrolR()) * Dt;
 			const FVector P = PatrolCenter + FVector(FMath::Cos(PatrolAngleRad), FMath::Sin(PatrolAngleRad), 0.f)
 				* PatrolR() * M2CM;
+			MoveGoal = P;                                                    // 不具合28 要求1
+			CmdSpeedMps = WardenPatrolMps * (bTerritorial ? GRD_ProwlMul : 1.f);
 			WalkPhase += (WardenPatrolMps * Dt) / GND_GuardStrideM * PI;
 			// 🔴 不具合26（v12.2）: ここだけ **ProcK（演出抑制）を通していなかった**。
 			//    スケルタルの歩行モーションが再生されている上に、プロシージャルの上下動と
@@ -996,14 +1283,14 @@ void AXGearWarden::Tick(float DeltaSeconds)
 					       Candidate->IsStealth() ? TEXT(" ← 消灯で縮小") : TEXT(""),
 					       GRD_RearHalfDeg, GRD_TurnSec);
 					Candidate->NoteSpotted(TEXT("Guardian の背後知覚"));
-					SetState(EWardenState::Turn);
+					SetState(EWardenState::Turn, TEXT("背後感知"));
 				}
 				// 遠い背後は死角 = 何もしない（巡回を続ける）
 			}
 			else
 			{
 				Target = Candidate;
-				SetState(EWardenState::Detect);
+				SetState(EWardenState::Detect, TEXT("前方aggro: 巡回中に管轄内で捕捉"));
 			}
 		}
 		break;
@@ -1014,7 +1301,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		AXGearPawn* TT = Target.Get();
 		if (!TT || TT->IsDying())
 		{
-			SetState(EWardenState::Patrol);
+			SetState(EWardenState::Patrol, TEXT("TURN中止: 対象消失"));
 			break;
 		}
 		const FVector DT = TT->GetActorLocation() - GetActorLocation();
@@ -1028,16 +1315,16 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			       TEXT("[GRD] %s 振り返り完了 → 感知（対象 %s / 残方位差 %.0f°）"),
 			       *GetName(), *TT->GetName(),
 			       FMath::Abs(FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, WantYaw)));
-			SetState(EWardenState::Detect);
+			SetState(EWardenState::Detect, TEXT("振り返り完了"));
 		}
 		break;
 	}
 	case EWardenState::Detect:
 	{
 		AXGearPawn* T = Target.Get();
-		if (TargetLost(T, DistM))
+		if (const TCHAR* LostWhy = TargetLostReason(T))
 		{
-			SetState(EWardenState::Patrol);
+			SetState(EWardenState::Patrol, LostWhy);
 			break;
 		}
 		// 索敵の可視化: v10 タスク3 で赤ビーム線は F1 トグル内へ（製品表現 = 凝視 →
@@ -1049,7 +1336,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		}
 		if (StateTimer >= WardenDetectSec)
 		{
-			SetState(EWardenState::Chase);
+			SetState(EWardenState::Chase, TEXT("DETECT完了"));
 		}
 		break;
 	}
@@ -1067,20 +1354,20 @@ void AXGearWarden::Tick(float DeltaSeconds)
 				{
 					F1->NotifyBoundaryDeaggro();
 				}
-				SetState(EWardenState::Patrol);
+				SetState(EWardenState::Patrol, TEXT("境界deaggro: 対象が管轄外へ"));
 				break;
 			}
 		}
-		if (TargetLost(T, DistM))
+		if (const TCHAR* LostWhy = TargetLostReason(T))
 		{
-			SetState(EWardenState::Patrol);
+			SetState(EWardenState::Patrol, LostWhy);
 			break;
 		}
 		// 🔴 自分自身のリーシュ: 管轄境界を越えてまで追わない（F-1）
 		if (bTerritorial && MyDistNest > JurisdictionR())
 		{
 			UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s 境界リーシュ → 帰還"), *GetName());
-			SetState(EWardenState::Patrol);
+			SetState(EWardenState::Patrol, TEXT("境界リーシュ: 自分が管轄外"));
 			break;
 		}
 		MoveTowards(T->GetActorLocation(), WardenChaseMps, Dt);   // 🔴 調整枠の本体（裁定3・凍結）
@@ -1095,7 +1382,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 				BehindT = 0.f;
 				MoveCd = GRD_MoveCdSec;
 				UE_LOG(LogTemp, Warning, TEXT("[GRD] %s 薙ぎ: 背後を取られた → 180° 旋回"), *GetName());
-				SetState(EWardenState::Sweep);
+				SetState(EWardenState::Sweep, TEXT("背後を取られた"));
 				break;
 			}
 			// a/b) 中〜遠距離の答え（クールダウン明け）。近距離は既存の重撃 = 不変
@@ -1107,7 +1394,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 					MoveCd = GRD_MoveCdSec;
 					UE_LOG(LogTemp, Warning, TEXT("[GRD] %s 突進: 溜め %.1fs（距離 %.0fm）"),
 					       *GetName(), GRD_ChargeBraceSec, TD);
-					SetState(EWardenState::Charge);
+					SetState(EWardenState::Charge, TEXT("中〜遠距離の答え(突進)"));
 					break;
 				}
 				if (TD >= GRD_LeapMinM && TD <= GRD_LeapMaxM)
@@ -1115,7 +1402,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 					MoveCd = GRD_MoveCdSec;
 					UE_LOG(LogTemp, Warning, TEXT("[GRD] %s 跳躍: 屈み %.1fs（距離 %.0fm）"),
 					       *GetName(), GRD_LeapCrouchSec, TD);
-					SetState(EWardenState::Leap);
+					SetState(EWardenState::Leap, TEXT("中距離の答え(跳躍)"));
 					break;
 				}
 			}
@@ -1123,7 +1410,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		if (FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM < WardenAttackRangeM)
 		{
 			PreparePredict(T);   // v9 タスク2: 予測着弾点を確定してから windup へ
-			SetState(EWardenState::Attack);
+			SetState(EWardenState::Attack, TEXT("攻撃間合いに到達"));
 		}
 		break;
 	}
@@ -1218,7 +1505,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 					F1->NotifyHeavy(false, false);
 				}
 			}
-			SetState(EWardenState::Recover);
+			SetState(EWardenState::Recover, TEXT("叩きつけ完了"));
 		}
 		break;
 	}
@@ -1235,7 +1522,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			RecoverOverrideSec = 0.f;
 			const FVector D = GetActorLocation() - PatrolCenter;
 			PatrolAngleRad = FMath::Atan2(D.Y, D.X);
-			SetState(EWardenState::Patrol);
+			SetState(EWardenState::Patrol, TEXT("隙明け"));
 		}
 		break;
 	}
@@ -1243,9 +1530,9 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	case EWardenState::Gaze:
 	{
 		AXGearPawn* T = Target.Get();
-		if (TargetLost(T, DistM))
+		if (const TCHAR* LostWhy = TargetLostReason(T))
 		{
-			SetState(EWardenState::Patrol);
+			SetState(EWardenState::Patrol, LostWhy);
 			break;
 		}
 		// 凝視 = 静止して対象へ向き直る（狙われた側は正対で分かる = 畏怖 + 1.5s の回避猶予）
@@ -1259,7 +1546,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		if (StateTimer >= GRD_GazeSec)
 		{
 			UE_LOG(LogTemp, Log, TEXT("[GRD] %s 凝視完了 → 追跡"), *GetName());
-			SetState(EWardenState::Chase);
+			SetState(EWardenState::Chase, TEXT("凝視完了"));
 		}
 		break;
 	}
@@ -1322,7 +1609,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			{
 				ApplyHeavyTo(T, TEXT("跳躍急襲"));
 			}
-			SetState(EWardenState::Recover);
+			SetState(EWardenState::Recover, TEXT("跳躍の着地"));
 		}
 		break;
 	}
@@ -1358,14 +1645,14 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[GRD] %s 突進 %.0fm 走破で捕捉"), *GetName(), ChargeDistM);
 			ApplyHeavyTo(T, TEXT("突進"));
-			SetState(EWardenState::Recover);
+			SetState(EWardenState::Recover, TEXT("突進の完走"));
 			break;
 		}
 		if (ChargeDistM >= GRD_ChargeLenM
 		    || FVector::Dist2D(GetActorLocation(), PatrolCenter) / M2CM > JurisdictionR())
 		{
 			UE_LOG(LogTemp, Log, TEXT("[GRD] %s 突進 走り抜け（%.0fm）→ 隙"), *GetName(), ChargeDistM);
-			SetState(EWardenState::Recover);
+			SetState(EWardenState::Recover, TEXT("突進の命中"));
 		}
 		break;
 	}
@@ -1406,7 +1693,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		AXGearShardBurst::SpawnBurst(GetWorld(),
 			GetActorLocation() + FVector(0, 0, -500.f), FLinearColor(0.9f, 0.35f, 2.2f), 1.2f);
 		RecoverOverrideSec = GRD_SweepRecoverSec;
-		SetState(EWardenState::Recover);
+		SetState(EWardenState::Recover, TEXT("薙ぎ完了"));
 		break;
 	}
 	}
@@ -1446,7 +1733,7 @@ void AXGearWarden::DebugForceAttack(AXGearPawn* T)
 	}
 	Target = T;
 	PreparePredict(T);
-	SetState(EWardenState::Attack);
+	SetState(EWardenState::Attack, TEXT("デバッグ強制発火"));
 	UE_LOG(LogTemp, Warning, TEXT("[SHOT] %s DebugForceAttack → ATTACK（windup %.1fs から一連の演出を発火）"),
 	       *GetName(), WardenWindupSec);
 }
