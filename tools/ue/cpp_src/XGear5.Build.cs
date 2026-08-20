@@ -20,7 +20,11 @@ public class XGear5 : ModuleRules
 			"UMG",
 			"Slate",
 			"RenderCore",      // v13: GGameThreadTime / GRenderThreadTime（律速の切り分け）
-			"RHI"              // v13: GGPUFrameTime（GPU 律速の判定）
+			"RHI",             // v13: GGPUFrameTime（GPU 律速の判定）
+			// v26 音（docs/29 / 裁定 S2）: USynthComponent による**手続き型合成**。
+			// 波形素材も .uasset も要らない = v26「バイナリは git に入れない」と両立する。
+			"AudioMixer",
+			"SignalProcessing"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });

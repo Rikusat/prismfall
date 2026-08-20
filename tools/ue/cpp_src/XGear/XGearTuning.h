@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v25 (2026-08-20 コンセプト確定/オーブ経済/扉・目)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v26 (2026-08-20 音の第1段 = Guardian 接近音)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -870,4 +870,20 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float ClashContactMarginM = 0.15f;
 	constexpr float VisualSpinRps     = 4.0f;   // 見た目回転の最大 rev/s（§2.0: 実回転 20rev/s は再現しない）
 	constexpr float AngleFrontCos     = 0.5f;   // 正面/側面/背面の境界（±60°）
+
+	// ---- v26 音（docs/29 / 裁定 S1〜S3 = 2026-08-20 Ric）--------------------------
+	// 🔴 S1「光 = 位置 / 音 = 状態」。定位は**弱く**（左右のみ・前後は付けない）= §4a。
+	//    半径は WardenAggroRangeM(50) 〜 WardenAttackRangeM(7) を**線形**で結ぶ（§4a）。
+	constexpr float AUD_PulseHzFar    = 0.8f;   // 管轄の縁での脈動レート[Hz]（遅い = まだ余裕がある）
+	constexpr float AUD_PulseHzNear   = 3.2f;   // 攻撃範囲での脈動レート[Hz]（速い = もう届く）
+	constexpr float AUD_ToneHzBase    = 52.f;   // 基音[Hz]（低い機械の駆動音。心音にしない）
+	constexpr float AUD_ToneHzGaze    = 96.f;   // 凝視で張り付く高さ[Hz]（§4c「一定の高さに張り付く」）
+	constexpr float AUD_StepToneHz    = 38.f;   // 足音の基音[Hz]（12m の質量 = 地面越しの低域）
+	constexpr float AUD_StepLevel     = 0.55f;  // 足音の音量
+	constexpr float AUD_StepAudibleM  = 45.f;   // 足音が届く距離[m]（脈動より広い = 存在の予告）
+	// 🔴 v26 実測: Target は頻繁に張り替わるので 1:1 追従だと**音が明滅して情報にならない**
+	//    （100s で 2 回・計 2 秒しか鳴らなかった）。狙われている「状態」を保持する。
+	constexpr float AUD_PulseHoldSec  = 2.5f;   // Target 喪失後に脈動を保つ秒数
+	constexpr float AUD_AttenRadiusM  = 60.f;   // 減衰半径[m]
+	constexpr float AUD_AttenFalloffM = 55.f;   // 減衰の立ち上がり[m]
 }

@@ -326,3 +326,38 @@ the base, vertical composition, PBR
   `tools/conform_static_front.py` で conform（Transform のみ）→ manifest 登録 → スロット差し替え。
 - **アセット到着までは現行プロキシ（円柱）で数値調整を進める**。差し替えは
   `XGearTendril.cpp` の `SetStaticMesh` 1 箇所（スロット方式）。
+
+---
+
+## §6 打ち上げ球（`docs/27` §8 / Ric 指示 2026-08-20）— 🔴 **Ric が作成予定**
+
+### F-01 `ORB_GLASS_01`（打ち上げ球 / 静的）
+
+| 項目 | 仕様 |
+|---|---|
+| **置き場** | 🔴 **`assets/ai_models/gear_orb/`**（v26 の規約で **git には入らない**。`tools/asset_ledger.py --update` を回すと台帳へ自動登録される — 走査は `assets/` 全体なので**新フォルダでも漏れない**） |
+| conform 後 | `assets/ai_processed/ORB_GLASS_01_ai.glb` |
+| 命名 | `ITEM_` でも `HAZ_` でもない新種。**`ORB_`** を提案（`CLAUDE.md` §4 の命名規約に追加 = 裁定要） |
+| 素体寸法 | 任意（**配置時にスケール指定**。`ORBL_DiaM` 提案 1.6m） |
+| 形 | 🔴 **ガラス型の球体**（Ric 明示）。多面カットのクリスタル球が世界観に合う（`docs/00` R-5 = ガラス・光・幾何） |
+| 内部 | **中心に発光コアが見えること**（準備 3.0s の段階的発光を*内側から*出すため。`docs/16` §8h「内部から光る」の系譜） |
+| マテリアル | 1 slot 可（実測どおり全 glb は 1 slot）。**BaseColor は無彩色〜淡色**にすること 🔴 |
+| テクスチャ | BaseColor / ORM / NormalGL（既存の 3 枚構成。⚠ `NormalGL` の `orm` 部分一致の罠 = `docs/16` §8j） |
+
+🔴 **BaseColor を無彩色にする理由**: 球の色は**機体カラーで動的に着色する**（`docs/27` §8.3
+「色が効果を教える」）。素体に色が焼かれていると**機体ごとの色分けが濁って学習が成立しない**。
+これは `GM_*` の彩度キー emissive（`docs/16` §8h）と同じ扱い — **色はランタイムで与える**。
+
+### 発注文（3D AI Studio / コピペ用）
+
+```
+A single hollow glass orb for a futuristic combat game. Faceted crystal sphere,
+transparent outer shell with visible internal geometry. A small glowing core
+suspended at the center. Colorless / neutral white glass — NO strong hue.
+Clean industrial-scifi design, sharp geometric facets, no organic shapes.
+Single object, centered at origin, no base or stand.
+PBR / Mesh Ultra / Texture Max.
+```
+
+⚠ **受領後の検品**: `tools/check_ai_glb.py` + `tools/conform_static_front.py`。
+到着までは**プロキシ**（球メッシュ + 発光マテリアル）で実装を進める（スロット方式）。

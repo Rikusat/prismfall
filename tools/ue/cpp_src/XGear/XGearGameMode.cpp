@@ -6,8 +6,11 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
+#include "Misc/CommandLine.h"             // v26: -nullrhi の判定（[PERF] の偽陽性是正）
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"                // FScreenshotRequest（不具合14 自動スクリーンショット）
+#include "XGearAudio.h"                  // v26 音（docs/29 §7 の検証行）
 #include "XGearHUD.h"
 #include "XGearPawn.h"
 
@@ -176,13 +179,20 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 	{
 		bSmokeDone = true;
 		OnSmokeEnd();   // VS/F1: 最終サマリを吐いてから落ちる
+		XGearAudio::LogVerification((float)GXGearSmokeSec);   // v26 音（docs/29 §7）
 		extern int32 GXGearNaNResetCount;
 		if (FrameCount > 0)
 		{
 			const double AvgMs = FrameAccumSec / FrameCount * 1000.0;
+			// 🔴 v26: **`-nullrhi` のランは何も描画していない**ので、frame 時間は性能の指標ではない。
+			//    それでも「✅ 60fps」と書いていた（実測 4.3ms = 233fps で合格判定 = 偽陽性）。
+			//    測れないときは**合否を出さない**（docs/13 §12.1 ②・v16 の「計測不能(—)」と同じ思想）。
+			//    合否を出さないのは後退ではない。**嘘の合格を出さないことが前進である。**
+			const bool bNoRHI = FParse::Param(FCommandLine::Get(), TEXT("nullrhi"));
 			UE_LOG(LogTemp, Warning, TEXT("[PERF] avg frame %.1fms（%.0f fps 相当 / %lld フレーム）%s"),
 			       AvgMs, 1000.0 / FMath::Max(AvgMs, 0.01), FrameCount,
-			       AvgMs <= 16.7 ? TEXT("✅ 60fps") : TEXT("⚠ 60fps 未達"));
+			       bNoRHI ? TEXT("— 判定なし（-nullrhi = 描画していない。性能は実 RHI ランでのみ判る）")
+			              : (AvgMs <= 16.7 ? TEXT("✅ 60fps") : TEXT("⚠ 60fps 未達")));
 			const double G = PerfGameMs / FrameCount, R = PerfRenderMs / FrameCount,
 			             U = PerfGpuMs / FrameCount;
 			const double MaxT = FMath::Max3(G, R, U);

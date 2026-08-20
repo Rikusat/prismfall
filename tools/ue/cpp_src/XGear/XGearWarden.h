@@ -141,6 +141,16 @@ private:
 	float WalkPhase = 0.f;           // v9: 歩行 bob/sway の位相（移動距離で進む）
 	int32 LastStepCount = 0;         // 足音（衝撃輪）の発火検知
 	TWeakObjectPtr<AXGearPawn> Target;
+	// ---- v26 音（docs/29 §4 / 裁定 S3 = Guardian から）----
+	// 🔴 鳴らすのは「**その Guardian が自分を Target にしたとき**」だけ（§4a）。
+	//    3 体が常時鳴らすと情報にならない = 音が「状態」を伝えなくなる（S1 の役割分担が崩れる）。
+	UPROPERTY(Transient)
+	TObjectPtr<class UXGearPulseSynth> Synth = nullptr;
+	bool bPulseOn = false;           // 脈動の開始/終了を 1 回だけログする辺検出
+	float PulseHoldT = 0.f;          // Target 喪失後の保持（明滅を防ぐヒステリシス）
+	bool bWindupWindow = false;      // 予告の静寂を**窓で**測る（立ち下がりでは観測できない）
+	bool bWindupAllowed = false;     // 窓の入口で Gate に問うた結果（通常 false = 静寂）
+	void UpdateAudio(float Dt);      // Tick から呼ぶ。**鳴らす/鳴らさないの判断はここ 1 箇所**
 	// ---- v10 捕食機動（docs/24。bTerritorial のみ = VSlice 不変） ----
 	AXGearPawn* FindSlowestInJurisdiction() const;   // 群れで最も遅い個体（§1）
 	void ApplyHeavyTo(AXGearPawn* T, const TCHAR* Why);  // 重撃適用（一撃執行/フォールバック共通）

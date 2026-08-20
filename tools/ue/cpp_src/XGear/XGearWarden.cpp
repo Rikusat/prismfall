@@ -14,6 +14,7 @@
 #include "EngineUtils.h"                 // TActorIterator（v10 捕食: 最遅選定）
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "XGearAudio.h"                 // v26 音（docs/29 §4 / 裁定 S3 = Guardian から）
 #include "XGearF1GameMode.h"
 #include "XGearGameMode.h"
 #include "XGearPawn.h"
@@ -95,6 +96,32 @@ void AXGearWarden::BeginPlay()
 	SetupSkeletal();   // v11: 資産があればスケルタルへ（無ければ現行のまま）
 	LogRenderState(TEXT("起動時"));   // 不具合25: 全個体の描画状態を毎起動ログ（要求1）
 	BaseZ = GetActorLocation().Z;
+
+	// ---- v26 音（docs/29 §4）: 手続き型シンセを 1 体につき 1 つ ----------------------
+	// 🔴 定位は**弱く**する（§1b / §4a「近いは伝え、どこは伝えない」）:
+	//    ・空間化は ON（左右は出る）だが `bSpatialize` の距離モデルは**線形**にし、
+	//    ・`bEnableOcclusion` で壁越しは低域だけ通す（隠れることに意味を持たせる = 地形の価値）
+	//    アッテネーションは**アセットを作らず**オーバーライドで持つ（v26 = バイナリを増やさない）。
+	Synth = NewObject<UXGearPulseSynth>(this, TEXT("WardenPulse"));
+	if (Synth)
+	{
+		Synth->SetupAttachment(RootComponent);
+		Synth->RegisterComponent();
+		Synth->bAllowSpatialization = true;
+		Synth->bOverrideAttenuation = true;
+		FSoundAttenuationSettings& At = Synth->AttenuationOverrides;
+		At.bAttenuate = true;
+		At.bSpatialize = true;
+		At.AttenuationShape = EAttenuationShape::Sphere;
+		At.DistanceAlgorithm = EAttenuationDistanceModel::Linear;   // §4a: 指数ではなく線形
+		At.AttenuationShapeExtents = FVector(AUD_AttenRadiusM * M2CM, 0.f, 0.f);
+		At.FalloffDistance = AUD_AttenFalloffM * M2CM;
+		At.bEnableOcclusion = true;                                 // 壁越しは減衰（隠れる価値）
+		At.OcclusionLowPassFilterFrequency = 350.f;                 // 低域だけ通す
+		At.OcclusionVolumeAttenuation = 0.55f;
+		Synth->SetPulse(0.f, AUD_PulseHzFar, AUD_ToneHzBase, false, /*bSilent=*/true);
+		Synth->Start();   // 常時走らせ、音量 0 で「無音」を表現する（発音/停止のプチプチを避ける）
+	}
 	const FVector D = GetActorLocation() - PatrolCenter;
 	PatrolAngleRad = FMath::Atan2(D.Y, D.X);
 	// 🔴 不具合12 検収: 管轄中心の突合材料（07 のログと座標一致を確認する）
@@ -816,6 +843,129 @@ void AXGearWarden::SetState(EWardenState NewState, const TCHAR* Why)
 	       *FString(WardenStateName(NewState)).ToUpper(), *LastWhy);   // 従来の大文字表記を維持
 }
 
+// ---- v26 音（docs/29 §4）: 脈動の駆動と、鳴らす/鳴らさないの判断 -------------------------
+// 🔴 判断をここ 1 箇所に閉じる。音を出す条件が散ると、
+//    「なぜ鳴った / なぜ鳴らなかった」が後から検証できなくなる（v25 の扉と同じ失敗をしない）。
+void AXGearWarden::UpdateAudio(float Dt)
+{
+	if (!Synth)
+	{
+		return;
+	}
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	AXGearPawn* Player = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+
+	// 🔴 §4a: **その Guardian が「自分」を Target にしたときだけ**鳴らす。
+	//    3 体が常時鳴らすと「狙われた」という状態が音から読めなくなる（S1 の役割分担が壊れる）。
+	bool bTargetIsPlayer = (Player != nullptr) && (Target.Get() == Player);
+
+	// 🔴 v26 実測の不具合①「2 体が同時に脈動」= 自作の検査（§7）が捕まえた。
+	//    Target は**複数の Guardian が同時に持てる**ので、条件を「自分を狙っている」だけにすると
+	//    重なる。音量も足し合わさり、距離が読めなくなる（= 音が状態を伝えなくなる）。
+	//    → **最も近い 1 体だけが鳴る**（同距離は名前順で決定論的に割る）。
+	if (bTargetIsPlayer)
+	{
+		const float MyD = FVector::Dist2D(Player->GetActorLocation(), GetActorLocation());
+		for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+		{
+			AXGearWarden* W = *It;
+			if (W == this || W->Target.Get() != Player)
+			{
+				continue;
+			}
+			const float OD = FVector::Dist2D(Player->GetActorLocation(), W->GetActorLocation());
+			if (OD < MyD || (OD == MyD && W->GetName() < GetName()))
+			{
+				bTargetIsPlayer = false;   // より近い個体に譲る
+				break;
+			}
+		}
+	}
+
+	// 🔴 v26 実測の不具合②「脈動が途切れすぎる」= 100s で **2 回・計 2 秒**しか鳴らなかった。
+	//    Target は頻繁に張り替わるので、それに 1:1 で追従させると**音が明滅して情報にならない**。
+	//    脈動は「狙われている」という**状態**の信号なので、**ヒステリシスを入れて保持する**
+	//    （§4b「距離 + 状態」/ 視線の 1.5s ヒステリシスと同じ思想）。
+	//    ⚠ 保持は**音を鳴らし続ける**方向にのみ効かせる（早く鳴らす方向には効かせない）。
+	if (bTargetIsPlayer)
+	{
+		PulseHoldT = AUD_PulseHoldSec;
+	}
+	else if (PulseHoldT > 0.f)
+	{
+		PulseHoldT = FMath::Max(0.f, PulseHoldT - Dt);
+		bTargetIsPlayer = (PulseHoldT > 0.f) && (Player != nullptr);
+	}
+	// 🔴 §4c の核: 振りかぶり = **音が止まる**。静寂そのものが予告である。
+	const bool bWindup = (State == EWardenState::Attack);
+	// 凝視 = 脈動をやめて**一定の高さに張り付く**（Gaze / Detect）
+	const bool bLock = (State == EWardenState::Gaze) || (State == EWardenState::Detect);
+
+	// ---- 予告の静寂の窓を**先に**決める（判断の順序をここで固定する）------------------
+	// 🔴 v26 実測で 2 度作り直した指標:
+	//   ① 初版 = 脈動の「立ち下がり」で数えた → **振りかぶり前に鳴っていないと観測できない**。
+	//      決定論リグでは Target 獲得と Attack が同時に入るので 5 ラン連続「判定不能」。
+	//   ② 2 版 = 窓で測るようにした → 陽性は通ったが、**陰性対照が発火しなかった**。
+	//      静寂を `!bWindup` で Gate の**上流**に置いていたため、`AudioForceLeak` が届かなかった
+	//      （= 抑止の経路が 2 本あり、検査は片方しか触れていなかった）。
+	//   → **抑止は Gate 1 本に集約する。** 窓の入口で 1 度だけ問い、結果を窓の間保持する。
+	//      これで陰性対照が「鳴ってしまう」を作れる = 検査が 🔴 を出せることを証明できる。
+	const bool bWindowNow = bWindup && (Player != nullptr) && (Target.Get() == Player);
+	if (bWindowNow && !bWindupWindow)
+	{
+		bWindupWindow = true;
+		// 通常は false（= 静寂）。`xgear.AudioForceLeak 1` のときだけ true が返り、
+		// Gate が EmittedWhileWindup を積むので **検証が 🔴 になる**。
+		bWindupAllowed = XGearAudio::Gate(EXGearSfx::GuardianPulse,
+		                                  /*bSelfEmittedWhileStealth=*/false,
+		                                  /*bWindupSilence=*/true);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[AUDIO] 予告の静寂 開始 = %s（windup %.1fs / 対象 %s）— この間の発音は 0 でなければならない%s"),
+		       *GetName(), WardenWindupSec, *Player->GetName(),
+		       bWindupAllowed ? TEXT(" 🔴 ForceLeak により**漏らしている**（陰性対照）") : TEXT(""));
+	}
+	else if (!bWindowNow && bWindupWindow)
+	{
+		bWindupWindow = false;
+		bWindupAllowed = false;
+		UE_LOG(LogTemp, Warning, TEXT("[AUDIO] 予告の静寂 終了 = %s"), *GetName());
+	}
+	const bool bSilenced = bWindup && !bWindupAllowed;
+
+	float Level = 0.f, Hz = AUD_PulseHzFar, Tone = AUD_ToneHzBase;
+	if (bTargetIsPlayer && !bSilenced)
+	{
+		const float D = FVector::Dist2D(Player->GetActorLocation(), GetActorLocation()) / M2CM;
+		Level = XGearAudio::LevelFromDistance(D, AggroR(), WardenAttackRangeM);
+		Hz = FMath::Lerp(AUD_PulseHzFar, AUD_PulseHzNear, Level);
+		Tone = bLock ? AUD_ToneHzGaze : AUD_ToneHzBase;
+	}
+	const bool bWant = (Level > 0.001f);
+	Synth->SetPulse(Level, Hz, Tone, bLock, /*bSilent=*/!bWant);
+
+	// ---- 辺検出でだけログと勘定を動かす（毎フレーム数えない）--------------------------
+	if (bWant && !bPulseOn)
+	{
+		// 消灯は**自機が出す音**の話なので Guardian の脈動は止めない（§4a / §7 注記）
+		if (XGearAudio::Gate(EXGearSfx::GuardianPulse,
+		                     /*bSelfEmittedWhileStealth=*/false, /*bWindupSilence=*/false))
+		{
+			bPulseOn = true;
+			XGearAudio::NotePulseActive(true);
+			UE_LOG(LogTemp, Warning, TEXT("[AUDIO] 脈動 開始 = %s → %s（Target のみ / 距離 %.0fm）"),
+			       *GetName(), *Player->GetName(),
+			       FVector::Dist2D(Player->GetActorLocation(), GetActorLocation()) / M2CM);
+		}
+	}
+	else if (!bWant && bPulseOn)
+	{
+		bPulseOn = false;
+		XGearAudio::NotePulseActive(false);
+		UE_LOG(LogTemp, Log, TEXT("[AUDIO] 脈動 終了 = %s（%s）"), *GetName(),
+		       bSilenced ? TEXT("振りかぶり = 静寂へ") : TEXT("Target 喪失/管轄外"));
+	}
+}
+
 // ---- 🔴 不具合28: 往復の時系列トラッキング（要求1）--------------------------------------
 // 症状「動いて元の場所に戻る」を**推測せずに**掴むための常設計測。
 // 二層に分けて測るのが要点:
@@ -1061,6 +1211,20 @@ void AXGearWarden::MoveTowards(const FVector& TargetLoc, float SpeedMps, float D
 		AXGearPawn* Player = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
 		const float PDistM = Player
 			? FVector::Dist2D(Player->GetActorLocation(), GetActorLocation()) / M2CM : 1e9f;
+		// v26 音: 足音（docs/29 §2b = 12m の質量・地面越しの低域・**歩幅と同期**）。
+		// 🔴 足音は Target 限定にしない — 「そこに居る」は狙われていなくても伝えてよい情報で、
+		//    §4c の「管轄内・非 Target = 微かな環境ノイズ」に当たる。脈動（狙われた）とは別の層。
+		// 🔴 消灯（A-1）では**止めない**: §4a「自分が消えても Guardian の圧は消えない」。
+		//    消灯で止めるのは**自機が出す音**であって、Guardian が出す音ではない（§7 の注記）。
+		if (Synth && PDistM < AUD_StepAudibleM
+		    && XGearAudio::Gate(EXGearSfx::GuardianStep,
+		                        /*bSelfEmittedWhileStealth=*/false,
+		                        /*bWindupSilence=*/State == EWardenState::Attack))
+		{
+			Synth->TriggerThump(
+				AUD_StepLevel * FMath::Clamp(1.f - PDistM / AUD_StepAudibleM, 0.f, 1.f),
+				AUD_StepToneHz);
+		}
 		if (PDistM < GRD_StepFxM)
 		{
 			AXGearShardBurst::SpawnBurst(GetWorld(),
@@ -1112,6 +1276,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	ProveMotionTick(Dt);          // v11.1: モーションが実際に動いているかの機械証明
 	UpdateMotionTick(Dt);         // v11.2: 速度連動（歩き↔走り）の再評価
 	TrackRoundTrip(Dt);           // 🔴 不具合28: 往復の時系列トラッキング（要求1）
+	UpdateAudio(Dt);              // v26 音: 脈動（docs/29 §4 / 裁定 S3）
 	if (PendingSkel.IsValid())
 	{
 		MotionEvalT = 0.f;
