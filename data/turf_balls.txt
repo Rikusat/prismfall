@@ -3,7 +3,9 @@
 # 列: orb_id | display | mesh | anchor | effects | range | arm | lifetime | fire_interval | targeting | hp | tint_source | stages
 # effects: SLOW(mul,sec)+BLIND(mul,sec)。🔴 sec はここが単一真実源・mul/range は stages が段階ごとに上書き
 # stages: `slow,blind,range_m,height_m,beam / …`（段階 1 から順。上限 = TURF_MaxStage(CFG)）
-# v29 改訂2（Ric「高度が高すぎる」）: 高度 6/14/24 → **3/6/10**。告知は光柱（細い立ち上がり）が補う
+# v30 改訂（Ric 差し戻し「位置がまだ高い」）: 高度 3/6/10 → **2/3.5/5**（初期値）。
+#   v29 改訂2（6/14/24 → 3/6/10）からさらに下げ。告知は光柱（細い立ち上がり）が引き続き補う。
+#   ⚠「高く見える」の正体が柱側でないかはプレイ視点の実写で確認（v30 検証 / OFF は xgear.TurfPillar 0）
 # 🔴 v28: 対象は gears only（PE は撃たない = 狩場を守る装置が獲物を撃ってはならない / Ric 裁定1）
-TURF_STD | 標準球 | TURF_01_std.glb | fixed | SLOW(0.70,3.0)+BLIND(0.4,3.0) | 20 | 3.0 | 15 | 2.0 | nearest | 0 | owner_gear | 0.70,0.40,20,3,1.0 / 0.62,0.40,26,6,1.4 / 0.55,0.40,32,10,1.8
+TURF_STD | 標準球 | TURF_01_std.glb | fixed | SLOW(0.70,3.0)+BLIND(0.4,3.0) | 20 | 3.0 | 15 | 2.0 | nearest | 0 | owner_gear | 0.70,0.40,20,2,1.0 / 0.62,0.40,26,3.5,1.4 / 0.55,0.40,32,5,1.8
 # TURF_HEAVY | 重球 | TURF_02.glb | fixed | SLOW(0.55,2.0) | 16 | 4.0 | 12 | 2.5 | nearest | 0 | owner_gear | 0.55,0.40,16,6,1.2   ← 追加例

@@ -30,6 +30,20 @@ static FAutoConsoleVariableRef CVarXGearPEAttack(
 	TEXT("xgear.PEAttack"), GXGearPEAttack,
 	TEXT("0 = PEs never attack (v8.1 ruling: pure prey), 1 = legacy docs/19 attack FSM"));
 
+// ---- v30 不具合32: 切り分けトグル ----
+// 取り込みの紫ライトだけを切る（挙動・得点 ×2.0 は不変 = 光の負荷だけを分離できる）
+static int32 GXGearThrallLight = 1;
+static FAutoConsoleVariableRef CVarXGearThrallLight(
+	TEXT("xgear.ThrallLight"), GXGearThrallLight,
+	TEXT("v30: 1=取り込みの印（既存機体灯の紫塗り替え・既定）/ 0=印なし"
+	     "（変質時に評価。挙動・得点は不変）"));
+// 🔴 診断専用: PE の描画だけを消す（AI・判定・スコアは不変）。描画コストの寄与を実測する治具で、
+//    実プレイでは使わない（スコア源が見えなくなる）
+static int32 GXGearPEHide = 0;
+static FAutoConsoleVariableRef CVarXGearPEHide(
+	TEXT("xgear.PEHide"), GXGearPEHide,
+	TEXT("v30 診断: 1=PE を非表示（描画コスト切り分け専用。AI・判定は不変 / 実プレイでは使わない）"));
+
 AXGearMob::AXGearMob()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -83,6 +97,8 @@ void AXGearMob::BeginPlay()
 		HL->SetCastShadows(false);
 		HL->SetMaxDrawDistance(VIS_LightCullM * M2CM);
 		HL->SetMaxDistanceFadeRange(50.f * M2CM);
+		MobGlow = L;         // v30: 取り込み時の紫塗り替え先（ライトは増やさない）
+		MobHeadlight = HL;
 	}
 	SpawnLoc = GetActorLocation();
 	WanderTarget = SpawnLoc;
@@ -416,24 +432,35 @@ void AXGearMob::MakeThrall()
 		return;
 	}
 	bThrall = true;
-	ThrallFx = NewObject<UPointLightComponent>(this, TEXT("ThrallFx"));
-	ThrallFx->SetupAttachment(GetRootComponent());
-	ThrallFx->RegisterComponent();
-	ThrallFx->SetRelativeLocation(FVector(0, 0, 160.f));
-	ThrallFx->SetIntensity(KING_ThrallLightLm);
-	ThrallFx->SetAttenuationRadius(KING_ThrallLightRM * M2CM);
-	ThrallFx->SetLightColor(FLinearColor(0.62f, 0.18f, 1.0f).ToFColor(true));
-	ThrallFx->SetCastShadows(false);
-	ThrallFx->SetMaxDrawDistance(VIS_LightCullM * M2CM);
+	// 🔴 v30 不具合32（二分探索 G5 = 実測 −1.8ms/20体）: 紫ライトを**追加しない**。
+	//    既存の機体ライト（橙）を紫へ**塗り替える** = ライトの数 ±0 で「変質の印」を出す。
+	//    色が変わる方が「同じ個体が変質した」を正しく伝える（新しい光が増えると別物に見える）。
+	//    旧 ThrallFx（+2600lm/16m ×20 体）は廃止。xgear.ThrallLight 0 = 塗り替えもしない（無印）。
+	if (GXGearThrallLight != 0)
+	{
+		const FColor Purple = FLinearColor(0.62f, 0.18f, 1.0f).ToFColor(true);
+		if (MobGlow)
+		{
+			MobGlow->SetLightColor(Purple);
+			MobGlow->SetIntensity(VIS_MobLightLm * 1.4f);   // 印としてわずかに強く（半径は不変）
+		}
+		if (MobHeadlight)
+		{
+			MobHeadlight->SetLightColor(Purple);
+		}
+	}
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[KING] 取り込み %s — 逃げず自機へ向かう（**攻撃はしない** = 設計変更3 維持 / "
-	            "得点 ×%.1f = 怖いが美味い）"), *ModelKey, KING_ThrallScoreMul);
+	            "得点 ×%.1f = 怖いが美味い / 印 = 機体灯の紫化・ライト増なし）"),
+	       *ModelKey, KING_ThrallScoreMul);
 }
 
 void AXGearMob::Tick(float DeltaSeconds)
 {
 	// Showcase の巡回/respawn Tick はスキップ（Mob は自前 FSM）— AActor::Tick のみ通す
 	AActor::Tick(DeltaSeconds);
+	// v30 切り分けトグル（同値なら早期 return する API なので毎フレームでも安価）
+	SetActorHiddenInGame(GXGearPEHide != 0);
 	if (!Spec || !GXGearMobAI)
 	{
 		return;
@@ -464,11 +491,12 @@ void AXGearMob::Tick(float DeltaSeconds)
 				MoveGround(P->GetActorLocation(), KING_ThrallMps, Dt, 3.0f);
 			}
 		}
-		if (ThrallFx)
+		if (MobGlow && GXGearThrallLight != 0)
 		{
-			// 王の呼吸に同期して明滅（M-2 脈打つ床と同じ周期 = 同じ存在の一部に見える）
+			// 王の呼吸に同期して明滅（M-2 脈打つ床と同じ周期 = 同じ存在の一部に見える）。
+			// v30: 塗り替えた既存灯で行う（SetIntensity は軽経路 = プロキシ再生成なし）
 			const float Ph = FMath::Sin(2.f * PI * GetWorld()->GetTimeSeconds() / KING_PulseSec);
-			ThrallFx->SetIntensity(KING_ThrallLightLm * (1.f + 0.3f * Ph));
+			MobGlow->SetIntensity(VIS_MobLightLm * 1.4f * (1.f + 0.3f * Ph));
 		}
 		return;
 	}

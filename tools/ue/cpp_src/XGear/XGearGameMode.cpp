@@ -158,6 +158,58 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 		}
 	}
 
+	// ---- v30 不具合32: [PERFW] 30s 窓の**常設**計測（実 RHI のみ / スモークに依存しない）------
+	//    ① 全ラン平均は起動ヒッチと後半の重さを混ぜる（v25 の「残差 16.6ms」が切り分け不能だった真因）
+	//       → 窓の時系列にすれば「どの時刻から重いか」が 1 ランで出る。
+	//    ② **Ric の手動実走にも出る** = 検収レポート（xgear_accept）が実走ログから実測を引ける。
+	//       v27〜v29 は実 RHI 計測ゼロのまま出荷され、退行に気づけなかった（不具合32 の構造対策）。
+	{
+		static const bool bNoRHIW = FParse::Param(FCommandLine::Get(), TEXT("nullrhi"));
+		if (!bNoRHIW)
+		{
+			if (PerfStartReal < 0.0)
+			{
+				PerfStartReal = FPlatformTime::Seconds();
+			}
+			const double ElW = FPlatformTime::Seconds() - PerfStartReal;
+			WinAccumSec += DeltaSeconds;
+			WinGameMs += FPlatformTime::ToMilliseconds(GGameThreadTime);
+			WinRenderMs += FPlatformTime::ToMilliseconds(GRenderThreadTime);
+			WinGpuMs += FPlatformTime::ToMilliseconds(GGPUFrameTime);
+			++WinCount;
+			// 🔴 ヒッチ計数: 平均は「たまの長い 1 フレーム」を隠す（v29 baseline は avg 12.7ms なのに
+			// Ric 体感は「とても重い」= 犯人が平均でない可能性）。>33ms = 体感カクつき / >100ms = 明白な引っかかり
+			if (DeltaSeconds > 0.100f)
+			{
+				++WinHitch100;
+			}
+			else if (DeltaSeconds > 0.0333f)
+			{
+				++WinHitch33;
+			}
+			if (ElW >= 60.0)
+			{
+				StdyAccumSec += DeltaSeconds;
+				++StdyCount;
+			}
+			if (WinAccumSec >= 30.0 && WinCount > 0)
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[PERFW] t=%.0fs frame %.1fms（%.0f fps）game %.1f / render %.1f / GPU %.1f"
+				            " / hitch>33ms %d / >100ms %d"),
+				       ElW, WinAccumSec / WinCount * 1000.0, WinCount / WinAccumSec,
+				       WinGameMs / WinCount, WinRenderMs / WinCount, WinGpuMs / WinCount,
+				       WinHitch33, WinHitch100);
+				TotalHitch33 += WinHitch33;
+				TotalHitch100 += WinHitch100;
+				WinAccumSec = 0.0;
+				WinGameMs = WinRenderMs = WinGpuMs = 0.0;
+				WinCount = 0;
+				WinHitch33 = WinHitch100 = 0;
+			}
+		}
+	}
+
 	if (GXGearSmokeSec <= 0.f || bSmokeDone)
 	{
 		return;
@@ -195,6 +247,18 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 			       AvgMs, 1000.0 / FMath::Max(AvgMs, 0.01), FrameCount,
 			       bNoRHI ? TEXT("— 判定なし（-nullrhi = 描画していない。性能は実 RHI ランでのみ判る）")
 			              : (AvgMs <= 16.7 ? TEXT("✅ 60fps") : TEXT("⚠ 60fps 未達")));
+			// v30: steady 平均（t>=60s = 起動ヒッチ除外）。**版間比較はこちらで行う**（窓を揃える
+			// 問題の構造的解消 = v25 の残差の教訓）。60fps 合否も steady が代表
+			if (!bNoRHI && StdyCount > 0)
+			{
+				const double StdyMs = StdyAccumSec / StdyCount * 1000.0;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[PERF] steady avg（t>=60s）%.1fms（%.0f fps 相当 / %lld フレーム）%s"
+				            " / hitch 累計 >33ms %d / >100ms %d"),
+				       StdyMs, 1000.0 / FMath::Max(StdyMs, 0.01), StdyCount,
+				       StdyMs <= 16.7 ? TEXT("✅ 60fps") : TEXT("⚠ 60fps 未達"),
+				       TotalHitch33 + WinHitch33, TotalHitch100 + WinHitch100);
+			}
 			const double G = PerfGameMs / FrameCount, R = PerfRenderMs / FrameCount,
 			             U = PerfGpuMs / FrameCount;
 			const double MaxT = FMath::Max3(G, R, U);

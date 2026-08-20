@@ -186,6 +186,15 @@ private:
 	TArray<TWeakObjectPtr<class UPointLightComponent>> ZoneLights;
 	TArray<float> ZoneLightBase;
 	bool bPulseInit = false;
+	// v30 不具合32: 個別 OFF トグルの状態（xgear.KingGateFx / xgear.KingPulse。応急 + 二分探索）
+	bool bKingFxHidden = false;
+	bool bPulseOff = false;
+	// v30 不具合32: 可通行走査の分割スイープ状態（-1 = 休止。柱が増える後半の 5 秒ごと
+	// >33ms ヒッチの根治 = 120 断面を 8 フレームへ分割）
+	int32 KingSweepIdx = -1;
+	TArray<FVector> KingSwLethal;
+	int32 KingSwFree = 0, KingSwTotal = 0, KingSwNarrow = 0, KingSwForced = 0, KingSwConstrained = 0;
+	float KingSwDetourSum = 0.f, KingSwMaxDetour = 0.f, KingSwWorstGap = 999.f;
 	bool bThrallFired = false;
 	int32 ThrallCount = 0;
 	float ThrallLogT = 0.f;

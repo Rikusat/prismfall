@@ -168,6 +168,25 @@ static FAutoConsoleVariableRef CVarXGearEyeLitMul(
 	TEXT("xgear.EyeLitMul"), GXGearEyeLitMul,
 	TEXT("目の灯の倍率（1.0 = 設計値）。虹彩が白飛びしていないかの切り分け"));
 
+// ---- v30 不具合32: 重い要素の個別 OFF（二分探索の計測スイッチ + Ric 応急用 / F2 コンソール）----
+// 🔴 全て既定 ON（1）= 出荷の見た目は不変。0 は「切り分け」と「修正版が出るまでの応急」の両用。
+static int32 GXGearExecFlash = 1;
+static FAutoConsoleVariableRef CVarXGearExecFlash(
+	TEXT("xgear.ExecFlash"), GXGearExecFlash,
+	TEXT("v30: 1=執行の閃光+白柱（既定）/ 0=OFF（応急。オーブのドロップ・スコアは不変）"));
+static int32 GXGearKingGateFx = 1;
+static FAutoConsoleVariableRef CVarXGearKingGateFx(
+	TEXT("xgear.KingGateFx"), GXGearKingGateFx,
+	TEXT("v30: 1=天の扉+目+灯（既定）/ 0=OFF（未出現なら出さない・出現済みは隠す。1 に戻せば再表示）"));
+static int32 GXGearKingPillars = 1;
+static FAutoConsoleVariableRef CVarXGearKingPillars(
+	TEXT("xgear.KingPillars"), GXGearKingPillars,
+	TEXT("v30: 1=王の柱（既定）/ 0=新規生成を停止（既存は寿命 <=12s で退去）"));
+static int32 GXGearKingPulse = 1;
+static FAutoConsoleVariableRef CVarXGearKingPulse(
+	TEXT("xgear.KingPulse"), GXGearKingPulse,
+	TEXT("v30: 1=管轄光の脈動+半径拡大（既定）/ 0=OFF（基準の強度・半径 24m へ戻す）"));
+
 static float GXGearGateTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearGateTest(
 	TEXT("xgear.GateTest"), GXGearGateTest,
@@ -1326,31 +1345,41 @@ void AXGearF1GameMode::TickKing(float Dt)
 	if (KingSpawnT >= 1.f / KING_SpawnTryHz)
 	{
 		KingSpawnT = 0.f;
-		if (LiveTendrils < Target)
+		// v30: xgear.KingPillars 0 = 新規生成を止める（既存は StandSec <=12s で自然退去）
+		if (GXGearKingPillars != 0 && LiveTendrils < Target)
 		{
 			TrySpawnTendril();
 		}
 	}
 	KingLogT += Dt;
-	if (KingLogT >= 5.f)
+	// ---- 可通行面積の実測（Ric 要求「壺が閉じるを数値化」）----------------------
+	//    本線を弧長 120 分割 × 横断 41 点で走査し、致死触手に塞がれないセルを数える。
+	//    併せて**各断面の最狭通路**を出し、8m 保証が実際に守られているかを機械判定する。
+	// 🔴 v30 不具合32: 120 断面 ×41 点 ×柱数（最大 ≈47 万距離判定）を 1 フレームでやると、
+	//    柱が増えた後半に**5 秒ごとの >33ms ヒッチ**になる（[PERFW] 実測 = 収束期の窓で
+	//    hitch33 6〜10/30s ≈ 5s 周期）。→ **15 断面/フレームの 8 フレーム分割スイープ**へ。
+	//    柱は動かないので分割による指標の意味変化なし（5s 周期の計測である事実も不変）。
+	if (KingLogT >= 5.f && KingSweepIdx < 0)
 	{
 		KingLogT = 0.f;
-		// ---- 可通行面積の実測（Ric 要求「壺が閉じるを数値化」）----------------------
-		//    本線を弧長 120 分割 × 横断 41 点で走査し、致死触手に塞がれないセルを数える。
-		//    併せて**各断面の最狭通路**を出し、8m 保証が実際に守られているかを機械判定する。
-		TArray<FVector> Lethal;
+		KingSweepIdx = 0;
+		KingSwLethal.Reset();
 		for (TActorIterator<AXGearTendril> It(GetWorld()); It; ++It)
 		{
 			if (It->IsLethal())
 			{
-				Lethal.Add(It->GetActorLocation());
+				KingSwLethal.Add(It->GetActorLocation());
 			}
 		}
+		KingSwFree = KingSwTotal = KingSwNarrow = KingSwForced = KingSwConstrained = 0;
+		KingSwDetourSum = KingSwMaxDetour = 0.f;
+		KingSwWorstGap = 999.f;
+	}
+	if (KingSweepIdx >= 0)
+	{
 		const int32 NS = 120, NL = 41;
-		int32 Free = 0, Total2 = 0, NarrowSec = 0, ForcedSec = 0, ConstrainedSec = 0;
-		float DetourSum = 0.f, MaxDetour = 0.f;
-		float WorstGap = 999.f;
-		for (int32 si = 0; si < NS; ++si)
+		const int32 SweepEnd = FMath::Min(KingSweepIdx + 15, NS);
+		for (int32 si = KingSweepIdx; si < SweepEnd; ++si)
 		{
 			FVector2D C, N;
 			LoopPointAt(Perim * si / NS, C, N);
@@ -1360,23 +1389,23 @@ void AXGearF1GameMode::TickKing(float Dt)
 				const float off = -KING_LaneHalfM + li * (2.f * KING_LaneHalfM / (NL - 1));
 				const FVector S(( C.X + N.X * off) * M2CM, (C.Y + N.Y * off) * M2CM, 0.f);
 				bool bB = false;
-				for (const FVector& B : Lethal)
+				for (const FVector& B : KingSwLethal)
 				{
 					if (FVector::Dist2D(S, B) / M2CM <= KING_TendrilRM) { bB = true; break; }
 				}
-				++Total2;
+				++KingSwTotal;
 				if (!bB)
 				{
 					if (Run == 0) { RunStart = li; }
-					++Free;
+					++KingSwFree;
 					++Run;
 					if (Run > Best) { Best = Run; BestStart = RunStart; }
 				}
 				else { Run = 0; }
 			}
 			const float GapM = Best * (2.f * KING_LaneHalfM / (NL - 1));
-			WorstGap = FMath::Min(WorstGap, GapM);
-			if (GapM < KING_LaneMinM) { ++NarrowSec; }
+			KingSwWorstGap = FMath::Min(KingSwWorstGap, GapM);
+			if (GapM < KING_LaneMinM) { ++KingSwNarrow; }
 			// 🔴 v23: 圧の主指標 = **迂回距離**（走行線＝中心線から、通れる隙間までの横ずれ）。
 			//    可通行面積は感度が無い（v18 の教訓）。「本線をそのまま走れるか」を測る。
 			const float GapCtr = -KING_LaneHalfM
@@ -1385,23 +1414,29 @@ void AXGearF1GameMode::TickKing(float Dt)
 			//    （v18「可通行面積が動かない」と同じ罠）。**制約を受けた断面だけ**で測る。
 			if (GapM < F2_LoopW - 2.f)      // その断面に柱がある
 			{
-				DetourSum += FMath::Abs(GapCtr);
-				++ConstrainedSec;
-				MaxDetour = FMath::Max(MaxDetour, FMath::Abs(GapCtr));
+				KingSwDetourSum += FMath::Abs(GapCtr);
+				++KingSwConstrained;
+				KingSwMaxDetour = FMath::Max(KingSwMaxDetour, FMath::Abs(GapCtr));
 			}
-			if (FMath::Abs(GapCtr) > 6.f) { ++ForcedSec; }
+			if (FMath::Abs(GapCtr) > 6.f) { ++KingSwForced; }
 		}
-		const float PassK = Total2 > 0 ? float(Free) / float(Total2) : 1.f;
-		UE_LOG(LogTemp, Warning,
-		       TEXT("[KING] t=%.0fs 柱 %d/%d 本（密度 %.3f/100m²）累計 %d / 棄却 近%d・通路%d / "
-		            "**最狭通路 %.1fm / 制約断面 %d/%d（%.0f%%）迂回 平均%.1fm 最大%.1fm** / "
-		            "8m 未満 %d / 可通行 %.1f%% / 管轄 ×%.2f / 視線 %s"),
-		       T, LiveTendrils, Target, Dens, KingSpawned, KingRejectNear, KingRejectLane,
-		       WorstGap, ConstrainedSec, NS, float(ConstrainedSec) / float(FMath::Max(NS, 1)) * 100.f,
-		       DetourSum / float(FMath::Max(ConstrainedSec, 1)), MaxDetour,
-		       NarrowSec, PassK * 100.f, JurMulNow,
-		       GazeTarget.IsValid() ? *GazeTarget->GetName() : TEXT("なし"));
-		LastMinGapM = WorstGap;
+		KingSweepIdx = SweepEnd;
+		if (KingSweepIdx >= NS)
+		{
+			KingSweepIdx = -1;
+			const float PassK = KingSwTotal > 0 ? float(KingSwFree) / float(KingSwTotal) : 1.f;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KING] t=%.0fs 柱 %d/%d 本（密度 %.3f/100m²）累計 %d / 棄却 近%d・通路%d / "
+			            "**最狭通路 %.1fm / 制約断面 %d/%d（%.0f%%）迂回 平均%.1fm 最大%.1fm** / "
+			            "8m 未満 %d / 可通行 %.1f%% / 管轄 ×%.2f / 視線 %s"),
+			       T, LiveTendrils, Target, Dens, KingSpawned, KingRejectNear, KingRejectLane,
+			       KingSwWorstGap, KingSwConstrained, NS,
+			       float(KingSwConstrained) / float(FMath::Max(NS, 1)) * 100.f,
+			       KingSwDetourSum / float(FMath::Max(KingSwConstrained, 1)), KingSwMaxDetour,
+			       KingSwNarrow, PassK * 100.f, JurMulNow,
+			       GazeTarget.IsValid() ? *GazeTarget->GetName() : TEXT("なし"));
+			LastMinGapM = KingSwWorstGap;
+		}
 	}
 }
 
@@ -1426,6 +1461,50 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 	if (Rem < 0.f)
 	{
 		return;
+	}
+	// ---- v30 不具合32: 扉+目+灯の個別 OFF（未出現なら出さない・出現済みは隠す/戻す）----
+	//    ライトはアクタの子コンポーネント（扉の灯 3 基 / EyeGlow）なので、アクタの hidden で
+	//    照明ごと消える。1 へ戻せばその場で再表示（Ric が体感の A/B を自分で取れる）。
+	if (GXGearKingGateFx == 0)
+	{
+		if (!bKingFxHidden)
+		{
+			bKingFxHidden = true;
+			for (AActor* KA : {GateActor.Get(), GateActorR.Get(), EyeActor.Get()})
+			{
+				if (KA)
+				{
+					KA->SetActorHiddenInGame(true);
+				}
+			}
+			if (UPointLightComponent* L = EyeGlow.Get())
+			{
+				L->SetVisibility(false);
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KING] 扉/目/灯 OFF（xgear.KingGateFx 0 — 1 で再表示。出現前なら出さない）"));
+		}
+		return;
+	}
+	if (bKingFxHidden)
+	{
+		bKingFxHidden = false;
+		for (AActor* KA : {GateActor.Get(), GateActorR.Get(), EyeActor.Get()})
+		{
+			if (KA)
+			{
+				KA->SetActorHiddenInGame(false);
+			}
+		}
+		if (UPointLightComponent* L = EyeGlow.Get())
+		{
+			L->SetVisibility(true);
+		}
+		if (AActor* AR2 = GateActorR.Get())
+		{
+			AR2->SetActorHiddenInGame(!bGateMasked);   // 退避（片開き）中の右半分は隠したまま
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[KING] 扉/目/灯 再表示（xgear.KingGateFx 1）"));
 	}
 	const float T = SES_TotalSec - Rem;
 	const float AppearAt = (GXGearKingTestSec > 0.f) ? GXGearKingTestSec : KING_GateAppearSec;
@@ -1810,7 +1889,8 @@ void AXGearF1GameMode::SpawnKingEye()
 		L->RegisterComponent();
 		L->SetWorldLocation(Loc - FVector(KING_EyeLightOffM * M2CM, 0.f, 0.f));
 		L->SetIntensity(KING_EyeGlowLm * GXGearEyeLitMul);
-		L->SetAttenuationRadius(KING_EyeSpanM * 4.f * M2CM);
+		// v30 不具合32: ×4（=1320m）→ 幾何で必要十分な 330m（ch2 = 目しか照らさないので見た目不変）
+		L->SetAttenuationRadius(KING_EyeLightRM * M2CM);
 		L->SetLightColor(FLinearColor(0.75f, 0.25f, 1.0f).ToFColor(true));
 		L->SetCastShadows(false);
 		L->SetLightingChannels(false, false, true);   // 🔴 目だけを照らす（盤面に漏れない）
@@ -1829,7 +1909,7 @@ void AXGearF1GameMode::SpawnKingEye()
 void AXGearF1GameMode::TickEye(float Dt)
 {
 	AActor* A = EyeActor.Get();
-	if (!A)
+	if (!A || bKingFxHidden)   // v30: OFF 中は注視・明滅の更新も止める（隠れた灯を毎フレーム触らない）
 	{
 		return;
 	}
@@ -1917,15 +1997,42 @@ void AXGearF1GameMode::TickPulse(float Dt)
 		            "到達半径は実 JurisdictionR に追従）"),
 		       ZoneLights.Num(), KING_PulseSec, KING_PulseAmp * 100.f);
 	}
+	// ---- v30 不具合32: 脈動+半径拡大の個別 OFF（基準の強度・半径 24m へ戻す）----
+	if (GXGearKingPulse == 0)
+	{
+		if (!bPulseOff)
+		{
+			bPulseOff = true;
+			int32 j = 0;
+			for (TWeakObjectPtr<UPointLightComponent>& L : ZoneLights)
+			{
+				if (UPointLightComponent* P = L.Get())
+				{
+					P->SetIntensity(ZoneLightBase[j]);
+					P->SetAttenuationRadius(24.f * M2CM);
+				}
+				++j;
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KING] 脈動 OFF（xgear.KingPulse 0 — 半径 24m/基準強度へ復帰。1 で再開）"));
+		}
+		return;
+	}
+	bPulseOff = false;
 	const float Ph = FMath::Sin(2.f * PI * T / KING_PulseSec);
+	// 🔴 到達半径を管轄に追従させる = 収束期の ×2.8 が**床の上で見える**。
+	// v30 不具合32: ①上限 KING_PulseRadCapM（旧 196m ×3 灯 = 面積 67 倍の GPU 消費）
+	// ②2m 刻みで量子化 — SetAttenuationRadius は**ライトプロキシ再生成**なので、収束期の
+	//   連続ランプ中に毎フレーム呼ぶと描画スレッドを毎フレーム churn していた（後半悪化の構造）
+	const float WantRM = FMath::Floor(
+		FMath::Min(FMath::Max(24.f, 70.f * JurMulNow), KING_PulseRadCapM) / 2.f) * 2.f;
 	int32 i = 0;
 	for (TWeakObjectPtr<UPointLightComponent>& L : ZoneLights)
 	{
 		if (UPointLightComponent* P = L.Get())
 		{
 			P->SetIntensity(ZoneLightBase[i] * (1.f + KING_PulseAmp * Ph));
-			// 🔴 到達半径を管轄に追従させる = 収束期の ×2.8 が**床の上で見える**
-			P->SetAttenuationRadius(FMath::Max(24.f, 70.f * JurMulNow) * M2CM);
+			P->SetAttenuationRadius(WantRM * M2CM);   // 量子化済み = 値が変わった時だけ実仕事
 		}
 		++i;
 	}
@@ -2161,6 +2268,8 @@ void AXGearF1GameMode::DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHA
 	// ---- v29 改訂4: 執行の閃光（Ric「フィールド全体へ場所を知らしめ、機体が群がることを誘導」）----
 	// 🔴 白 = デスボックスの言語（turf ball の**自機色・細い定常柱**とは 色/太さ/持続 で差別化 = docs/16）。
 	//    全員に等しく見える情報 = §2.1「世界の側を変える」に属し、計器は嘘をつかない。
+	// v30: xgear.ExecFlash 0 で閃光+白柱を出さない（不具合32 の切り分け/応急。経済は不変）
+	if (GXGearExecFlash != 0)
 	{
 		FActorSpawnParameters FSP;
 		FSP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

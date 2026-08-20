@@ -25,6 +25,13 @@ static FAutoConsoleVariableRef CVarXGearTurfLifeMul(
 	TEXT("xgear.TurfLifeMul"), GXGearTurfLifeMul,
 	TEXT("v28 リグ: 縄張り球の寿命倍率（既定 1.0 = 出荷値。検証連鎖の実証用）"), ECVF_Cheat);
 
+// v30 不具合32 + turf 高度検証: 光柱の個別 OFF。
+// 「高く見える」の正体が球の高度でなく**柱**でないかを、柱だけ消して切り分けられる（Ric 応急兼用）
+static int32 GXGearTurfPillar = 1;
+static FAutoConsoleVariableRef CVarXGearTurfPillar(
+	TEXT("xgear.TurfPillar"), GXGearTurfPillar,
+	TEXT("v30: 1=縄張りの光柱（既定）/ 0=OFF（球本体・効果・範囲は不変。高度検証と応急用）"));
+
 namespace XGearTurf
 {
 FTurfStats& Stats()
@@ -361,7 +368,7 @@ void AXGearTurfBall::ApplyStage(const TCHAR* Why)
 {
 	const FTurfStage& S = St();
 	Light->SetAttenuationRadius(S.RangeM * M2CM);   // 🔴 光の届く範囲 = 効果範囲（v18 規律）
-	// v29 改訂2: 光柱 = 段階で長く（14/22/34m）・太さは細いまま（告知は高さでなく柱が担う）
+	// v29 改訂2: 光柱 = 段階で長く（18/26/34m）・太さは細いまま（告知は高さでなく柱が担う）
 	const float PillarLenM = 10.f + 8.f * Stage;
 	Pillar->SetRelativeLocation(FVector(0.f, 0.f, PillarLenM * 0.5f * M2CM));
 	Pillar->SetRelativeScale3D(FVector(0.05f, 0.05f, PillarLenM / 1.2f));   // 親 1.2 倍を打ち消しつつ長さへ
@@ -657,6 +664,8 @@ void AXGearTurfBall::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	PhaseT += Dt;
+	// v30: 光柱の個別 OFF（SetVisibility は同値なら早期 return = 毎フレームでも安価）
+	Pillar->SetVisibility(GXGearTurfPillar != 0);
 	if (BeamT > 0.f)
 	{
 		BeamT -= Dt;

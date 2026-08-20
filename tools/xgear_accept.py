@@ -186,24 +186,63 @@ def main():
         "（10_build_f2 のカウント検証も併せて見ること）"))
     # 性能
     # 🔴 v26: **`-nullrhi` のランは描画していない**ので frame 時間は性能の指標ではない。
-    #    それでも 4.3ms → 「✅ 60fps を維持した」と出ていた（**偽陽性** = docs/13 §12.1 ②違反）。
-    #    v16 で歩調の滑り率に入れたのと同じ処置 — **測れないときは合否を出さず「計測不能」と言う**。
-    #    合否を出さないのは後退ではない。**嘘の合格を出さないことが前進である。**
-    nullrhi = "nullrhi" in "\n".join(L).lower()
-    m = re.findall(r"\[PERF\] avg frame ([\d.]+)ms", "\n".join(L))
+    # 🔴 v30 不具合32: 実 RHI の frame 実測を**必須項目**へ格上げ。v27〜v29 は実 RHI 計測ゼロの
+    #    まま出荷され、「積み上げで気づいたら重い」を許した。以後、実測が無い版は 🔴（— にしない。
+    #    「判定不能」は免罪符になっていた）。実走ログには [PERFW]（30s 窓・常設）が出るので、
+    #    手動実走でもここが埋まる。版の記録は `py -3 tools/xgear_perf.py --record`。
+    joined = "\n".join(L)
+    nullrhi = "nullrhi" in joined.lower()
+    m = re.findall(r"\[PERF\] avg frame ([\d.]+)ms", joined)
+    steady = re.findall(r"\[PERF\] steady avg（t>=\d+s）([\d.]+)ms", joined)
+    perfw = [(int(t), float(ms), float(g), float(r2), float(u)) for t, ms, g, r2, u in
+             re.findall(r"\[PERFW\] t=(\d+)s frame ([\d.]+)ms（[\d.]+ fps）"
+                        r"game ([\d.]+) / render ([\d.]+) / GPU ([\d.]+)", joined)]
     if nullrhi:
         checks.append((
-            "60fps を維持した",
-            None,
-            ("計測不能（-nullrhi = 描画していない）参考 %sms" % m[-1]) if m else "計測不能",
-            "実 RHI のラン（--lookdev / Ric 実走）でのみ判定できる"))
+            "実 RHI の frame 実測（60fps）",
+            False,
+            ("🔴 このログは -nullrhi = 計測不能（参考 %sms）" % m[-1]) if m else "🔴 計測不能（-nullrhi）",
+            "v30 規約: 版の検収には実 RHI の実測が必須。"
+            "`py -3 tools/xgear_perf.py --run --sec 500 --record` を 1 本回すこと"))
     else:
-        fps_ok = bool(m) and float(m[-1]) <= 16.7
-        checks.append((
-            "60fps を維持した",
-            fps_ok,
-            ("%.1fms" % float(m[-1])) if m else "計測なし",
-            "描画負荷が上がっている"))
+        # 代表値の優先順: steady（起動除外）> [PERFW] t>=60s 窓平均 > 全ラン平均
+        rep, src = None, ""
+        if steady:
+            rep, src = float(steady[-1]), "steady(t>=60s)"
+        elif perfw:
+            st = [ms for t, ms, *_ in perfw if t >= 60]
+            if st:
+                rep, src = sum(st) / len(st), "PERFW 窓平均(t>=60s)"
+        if rep is None and m:
+            rep, src = float(m[-1]), "全ラン平均（起動込み・参考）"
+        if rep is None:
+            checks.append((
+                "実 RHI の frame 実測（60fps）",
+                False,
+                "🔴 実測なし（[PERF]/[PERFW] がログに無い）",
+                "v30 規約: 実 RHI の実測が無い版は検収に出さない"
+                "（`py -3 tools/xgear_perf.py --run --sec 500 --record`）"))
+        else:
+            worst = max((ms for t, ms, *_ in perfw if t >= 60), default=rep)
+            checks.append((
+                "実 RHI の frame 実測（60fps）",
+                rep <= 16.7,
+                "%s %.1fms / 最重窓 %.1fms（窓 %d 本）" % (src, rep, worst, len(perfw)),
+                "描画負荷が上がっている → 二分探索は F2 で xgear.ExecFlash/KingGateFx/"
+                "KingPillars/KingPulse/TurfPillar/ThrallLight を個別 0 に"))
+    # 版ごとの推移（data/perf_history.json = xgear_perf.py --record が書く）
+    try:
+        import json as _json
+        hist = _json.load(io.open(os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "data", "perf_history.json"), encoding="utf-8"))
+        if hist:
+            tail = hist[-3:]
+            print("   （推移）" + " → ".join(
+                "%s %s %.1fms" % (e.get("build", "?"), e.get("label", ""),
+                                  e.get("steady_ms") or e.get("avg_ms") or -1) for e in tail))
+    except Exception:  # noqa: BLE001
+        pass
     # NaN
     nan = re.findall(r"NaNResets[:=] ?(\d+)", "\n".join(L))
     checks.append((

@@ -74,7 +74,10 @@ private:
 	FVector AimDir = FVector::ForwardVector;   // ACTIVE 判定方向（SENTRY は WINDUP 中に追尾回転）
 	float MobHealth = 0.f;
 	bool bThrall = false;
-	UPROPERTY() TObjectPtr<class UPointLightComponent> ThrallFx = nullptr;
+	// v30 不具合32: 旧 ThrallFx（追加ライト +2600lm/16m ×20 体 = 実測 −1.8ms）は廃止。
+	// 取り込みの印 = **既存機体灯の紫塗り替え**（ライトの数 ±0）。下の 2 つがその塗り替え先。
+	UPROPERTY() TObjectPtr<class UPointLightComponent> MobGlow = nullptr;
+	UPROPERTY() TObjectPtr<class USpotLightComponent> MobHeadlight = nullptr;
 	TMap<TWeakObjectPtr<AXGearPawn>, float> Hate;
 
 	void SetMobState(EMobState S);

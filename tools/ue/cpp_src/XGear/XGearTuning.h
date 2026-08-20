@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v29 (2026-08-20 turf ball / 乱切りアタックラン / 執行閃光 / 開扉)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v30 (2026-08-20 不具合32 性能 / turf 高度 2-3.5-5 / [PERFW] 常設)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -758,14 +758,24 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float KING_GateLightOffM = 55.f;   // 面から手前（−X 側）へ離す距離
 	// 🔴 盤面に漏らさない保証は**到達半径ではなくライティングチャンネル**（ch2 専用）で取る。
 	//    初版の「180m なら地面に届かない」は誤り（最下段の灯は z=139m）。docs/13 §15 参照。
-	constexpr float KING_GateLightRM   = 400.f;    // v27 K-11: 全高 ×2.26 に比例（ch2 隔離は不変 = 盤面に漏れない）  // 到達半径（扉の面を覆うに足る。漏れは ch で封じる）
+	// 🔴 v30 不具合32（二分探索 G2 = 扉+目+灯 −1.1ms）: 400 → **150**。
+	//    灯は ch2 で**扉と目しか照らせない**ので、最遠の被照射面より外の半径は
+	//    「何も照らさないのに全画素で評価される」純粋な無駄だった。
+	//    幾何: 灯は面の手前 55m・z=中心±92m / 扉パネル半高 135m・半幅 ≈88m
+	//    → 最遠コーナー ≈ √(55²+88²+43²) ≈ 112m。150m は余裕込み（見た目不変）
+	constexpr float KING_GateLightRM   = 150.f;    // v27 K-11 の 400 から v30 で適正化（ch2 隔離は不変）
 	constexpr float KING_EyeLightOffM  = 100.f;  // 🔴 目の灯は**球の中心では外面を照らせない**。手前へ出す
+	// v30 不具合32: 目の灯の到達半径。旧 = EyeSpanM×4 = **1320m**（全マップ級の評価コスト）。
+	// 幾何: 灯は目の手前 100m / 目の最遠面 ≈ 100 + 330/2 = 265m → 330m で余裕込み（ch2 なので見た目不変）
+	constexpr float KING_EyeLightRM    = 330.f;
 	// ---- v21 M-3 取り込まれた者（docs/30 §15.2 / 裁定 K-9c）----
 	// 🔴 フェーズ衝突の点検（v14/v18/v20 と同種）: 収束期の開始 360s は**停電2（363〜373s）と重なる**。
 	//    暗転中に敵の変質を出しても見えない（= v14 の「閉じた壁が見えない」と同型）。
 	//    → **373s の復帰を待って 378s**。事象を 1 つずつ立てる。
 	constexpr float KING_ThrallSec      = 378.f;  // 取り込みが起きる時刻
 	constexpr float KING_ThrallScoreMul = 2.0f;   // 「怖いが美味い」= 取り込まれた個体は得点が高い
+	// ⚠ v30 不具合32 で**不使用**（二分探索 G5 = 追加ライト ×20 体で −1.8ms が最大要因だった）。
+	//   印は既存機体灯の紫塗り替え（XGearMob::MakeThrall）へ。値は履歴として残す
 	constexpr float KING_ThrallLightLm  = 2600.f; // 変質の印（紫の発光。新規アセット 0）
 	constexpr float KING_ThrallLightRM  = 16.f;
 	constexpr float KING_ThrallMps      = 6.0f;   // 自機へ向かう速さ（PE。攻撃はしない）
@@ -775,6 +785,12 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float KING_PulseSec      = 4.0f;   // 呼吸の周期
 	constexpr float KING_PulseAmp      = 0.35f;  // 明滅の振幅（±35%）
 	constexpr float KING_PulseStartSec = 237.f;  // 扉の出現と同時に始まる（王が目を覚ます）
+	// 🔴 v30 不具合32: 管轄光の半径追従に**上限**を置く。旧 = 70×JurMulNow → 収束期 ×2.8 で
+	//    **196m ×3 灯**（24m 比で面積 67 倍）。しかも収束期は JurMulNow が毎フレーム動くので
+	//    SetAttenuationRadius がライトプロキシを毎フレーム再生成していた（描画スレッドの後半悪化 =
+	//    v25「後半 16.6 > 前半 14.1」の主因候補）。追従は 2m 刻みで量子化 + この上限で頭打ち。
+	//    「管轄が広がるのが床で見える」は 70→110m の伸びで引き続き成立する。
+	constexpr float KING_PulseRadCapM  = 110.f;
 
 	// ================= v17 ゲーム UI（docs/16 §9 / 参考画像 assets/reference/ui/） =================
 	// 🔴 **段階分けの境界**: ここは「意匠」の層。情報設計（何を出すか）は XGearHUD.cpp 側。
@@ -901,7 +917,8 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 
 	// ---- v27 打ち上げ球 TURF_BALL（docs/31 §1.2。直値ゼロ = 全て CFG）--------------------
 	// 🔴 接頭辞は TURF_（ORB_* は強化オーブが占有 = CLAUDE.md §4）。キーは xgear.TurfKey（既定 G）。
-	constexpr float TURF_HeightM         = 6.0f;   // 機体上空
+	constexpr float TURF_HeightM         = 2.0f;   // 機体上空（v30: 6.0→2.0 = registry 段階1 と同値。
+	                                               //  stages 列の無い旧形式行の互換 fallback）
 	constexpr float TURF_ArmSec          = 3.0f;   // Ric 目安 3 秒
 	constexpr float TURF_RangeM          = 20.0f;
 	constexpr float TURF_LifetimeSec     = 15.0f;  // ARMED 後
@@ -925,7 +942,11 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float KING_GateOpenSec   = 3.5f;   // 開扉の所要
 	// ---- v29 改訂4: 執行の閃光（「誰かが処刑された」が全員に伝わる）----
 	constexpr float EXEC_FlashLm       = 2.0e7f;
-	constexpr float EXEC_FlashRM       = 500.f;
+	// 🔴 v30 不具合32（二分探索 F1/F0 = 閃光 ≈+1.0ms）: 500 → **180m**。
+	//    500m はフィールド全域 = 閃光の 1.2s 間、全画素がこの光を評価していた。
+	//    「フィールド全体への告知」は**白柱（60m メッシュ発光 = どこからでも見える）**が担う。
+	//    閃光は執行現場の局所を焼く光へ（180m でも半場級）。語彙（白 = 死）は不変
+	constexpr float EXEC_FlashRM       = 180.f;
 	constexpr float EXEC_FlashSec      = 1.2f;
 	constexpr float EXEC_ColumnHM      = 60.f;   // 白・太・短時間（turf の自機色・細い定常柱と差別化）
 	constexpr float EXEC_ColumnSec     = 3.0f;

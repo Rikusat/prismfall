@@ -722,3 +722,29 @@ py -3 tools/asset_ledger.py --selftest  陰性対照 8 本
 - **「無ければスキップして続行」を書かない。** 資産の欠落は `SKIP` ではなく **🔴 + 中断**。
   `02_import_ai_assets.py` はこの規約に合わせて改修済み（`XG_ALLOW_MISSING_GLB=1` で明示的に無視）。
 - **`--skip-content` を付けたランは受入検証ではない**（v11.1 で正典化済み）。台帳突合も飛ぶ。
+
+---
+
+## §17 性能検収の常設規約（v30 不具合32 / 2026-08-20 制定）
+
+> 🔴 背景: v27〜v29 は**実 RHI の [PERF] を一度も計測しないまま出荷**され（全ラン -nullrhi）、
+> 積み上がった描画負荷に v29.1 検収の Ric 体感（「とても重い」）で初めて気づいた。
+> 「積み上げで気づいたら重い」を**構造で防ぐ**。
+
+1. **版の検収には実 RHI の frame 実測が必須**。`xgear_accept.py` は実測が無い版を 🔴 にする
+   （「判定不能（—）」は免罪符になっていたのでやめた。測っていないだけなら測る）。
+2. **標準リグ = `py -3 tools/xgear_perf.py --run --sec 500 --label vNN --record`**
+   （XGear_F2 / 1600x900 / RenderOffscreen / AutoPilot / 全セッション）。
+   結果は `data/perf_history.json` に版ごとに記録され、`--list` で推移が見える。
+3. **[PERFW]（30s 窓・実 RHI のみ・常設）**が全セッション形態で出る — 手動実走にも出るので、
+   Ric の実走ログがそのまま実測になる。窓には **hitch 計数（>33ms / >100ms）**を含む。
+   🔴 **平均は「たまの長い 1 フレーム」を隠す**（v30 実測: v29 の全ラン平均 12.7ms は 60fps 合格なのに
+   体感は「とても重い」）。合否は steady（t>=60s）+ 最重窓 + hitch の 3 点で見る。
+4. **比較は同一リグ同士でのみ行う**（解像度・マップ・窓が違う数字を並べない = v25 の残差の教訓）。
+5. 重い要素の**個別 OFF トグル**（F2 コンソール / 既定は全 ON）:
+   `xgear.ExecFlash` `xgear.KingGateFx` `xgear.KingPillars` `xgear.KingPulse`
+   `xgear.TurfPillar` `xgear.ThrallLight`（診断専用: `xgear.PEHide` `xgear.MobAI` `xgear.VisualV8`）。
+   応急（Ric が検証を続けるため）と二分探索（CC の寄与実測）の両用。
+6. 🔴 **フルセッション 1 本の数字で版を判定しない**（v30 実測: v29 同条件のフルが 12.7 ↔ 15.5ms =
+   ±1.4ms 級の run-to-run 分散。執行数・thrall・経路で毎回別の試合になる）。
+   **版間比較 = 固定構図リグ（HoldAt + KingTestSec の G 系）** / **フル = 60fps 予算の合否のみ**。

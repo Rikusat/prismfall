@@ -145,19 +145,29 @@ void AXGearTendril::ApplyVisual()
 		SetActorLocation(FVector(GetActorLocation().X, GetActorLocation().Y, BaseZ));
 	}
 	Glow->SetRelativeLocation(FVector(0, 0, 0));
+	// v30 不具合32（二分探索 G4 = 柱 −0.9ms の対処）: 灯の仕事は**予告**（§2b.2 の読み）。
+	// 立ち切った柱（Stand/Retract）は柱メッシュ自体の存在が情報なので、
+	// 根の灯は消し・Glow は絞る。予告 3 相（Root/Swell/Grow）の光は不変 = 読み合いを売らない。
+	const bool bTelling = (State == ETendrilState::Root || State == ETendrilState::Swell
+	                       || State == ETendrilState::Grow);
 	if (RootFx)
 	{
-		// 根元は伸長中ほど強く光る（「生えてきた」ことの表示）
-		RootFx->SetRelativeLocation(FVector(0, 0, 60.f));
-		RootFx->SetIntensity(KING_PillarRootLm * (0.4f + 0.6f * (1.f - Hf)));
-		RootFx->SetAttenuationRadius((KING_TendrilRM + 6.f) * M2CM);
+		RootFx->SetVisibility(bTelling);   // 同値なら早期 return（毎フレーム安全）
+		if (bTelling)
+		{
+			// 根元は伸長中ほど強く光る（「生えてきた」ことの表示）
+			RootFx->SetRelativeLocation(FVector(0, 0, 60.f));
+			RootFx->SetIntensity(KING_PillarRootLm * (0.4f + 0.6f * (1.f - Hf)));
+			RootFx->SetAttenuationRadius((KING_TendrilRM + 6.f) * M2CM);
+		}
 	}
 	// 予告中ほど強く光る = 「これから来る」を光で伝える（光=位置 / docs/29）
 	const float Tell = (State == ETendrilState::Root)
 		? FMath::Clamp(StateT / KING_RootSec, 0.f, 1.f)
 		: (State == ETendrilState::Swell ? 1.f : 0.55f);
 	Glow->SetIntensity(2200.f + 5200.f * Tell);
-	Glow->SetAttenuationRadius((10.f + 14.f * Tell) * M2CM);
+	// v30: Stand 中は 17.7m → 12m（本数が多い時間帯の主コスト。予告相の半径は従来式のまま）
+	Glow->SetAttenuationRadius((bTelling ? (10.f + 14.f * Tell) : 12.f) * M2CM);
 }
 
 void AXGearTendril::Tick(float DeltaSeconds)

@@ -57,4 +57,16 @@ private:
 	double FrameAccumSec = 0.0;
 	double PerfGameMs = 0.0, PerfRenderMs = 0.0, PerfGpuMs = 0.0;   // v13: CPU/GPU 律速の切り分け
 	int64 FrameCount = 0;
+	// v30 不具合32: [PERFW] 30s 窓の常設ログ（実 RHI のみ・スモーク非依存 = 手動実走にも出る）。
+	// 🔴 なぜ要るか: 全ラン平均は起動ヒッチと後半の重さを混ぜる（v25 の「残差 16.6ms」が
+	// 切り分け不能だった真因）。窓ごとの時系列にすれば「どのフェーズから重いか」が 1 ランで出る。
+	double PerfStartReal = -1.0;
+	double WinAccumSec = 0.0, WinGameMs = 0.0, WinRenderMs = 0.0, WinGpuMs = 0.0;
+	int64 WinCount = 0;
+	int32 WinHitch33 = 0, WinHitch100 = 0;       // 窓内ヒッチ（>33ms / >100ms）
+	int32 TotalHitch33 = 0, TotalHitch100 = 0;   // 累計（体感「カクつき」の実数）
+	// steady 平均 = t>=60s（起動ヒッチ・PSO/シェーダー温めを除外した「定常」の代表値。
+	// 版間比較は avg でなくこちらで行う = 窓を揃える問題の構造的解消）
+	double StdyAccumSec = 0.0;
+	int64 StdyCount = 0;
 };

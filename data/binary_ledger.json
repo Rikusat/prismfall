@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 89,
-  "total_bytes": 4866977104
+  "count": 95,
+  "total_bytes": 4874317239
  },
  "entries": {
   "assets/ai_models/A_colossal_freestanding_circular_gate_arch_monumen_Prism_31_b77be523.glb": {
@@ -736,6 +736,54 @@
    "tail_sha256": "474aafff7563f8d0ef735f2ad2c13fe5943b972378c6e3dbe9227e2603a507b4",
    "class": "build",
    "recover": "ai_studio"
+  },
+  "assets/preview/F1/v30_turf_alt/pillar_off/shot_00_t41.0.png": {
+   "bytes": 1238060,
+   "sha256": "97df5d241a52c5cb280b60ad22557abc840ec87e5348392eb72cfa6c83e3a0d3",
+   "head_sha256": "e28eeb8697213a73ede159406360b94007cbbcc29fe1e7a95362f72f45636008",
+   "tail_sha256": "a796556f06120583a1f131ffcb5b537b01044894c78587d25c5896bca0c0d3fe",
+   "class": "archive",
+   "recover": "unknown"
+  },
+  "assets/preview/F1/v30_turf_alt/pillar_off/shot_01_t62.0.png": {
+   "bytes": 1194034,
+   "sha256": "7e3e0126a49b5825e4bbd5add2277e3597181bef5e27ce00f0eff6d4dd53cf82",
+   "head_sha256": "d393fec2f00cf67dd2598e55ebec1030623f208210d465e18a538ae16803aa49",
+   "tail_sha256": "6e26d9a702767f06ed33a52e5a8c7f724daa2baa83ca5ad58791f98f333944ff",
+   "class": "archive",
+   "recover": "unknown"
+  },
+  "assets/preview/F1/v30_turf_alt/pillar_on/shot_00_t35.0.png": {
+   "bytes": 1212612,
+   "sha256": "0154ac4ef6fd4ba9549719e8e705de81e5dd3b7864adfff4c13ddf768ba2b89d",
+   "head_sha256": "ed23eb14c79c9fd1d06e944b391cc7d432fe110e88da0edd2b597c0d1ee69a24",
+   "tail_sha256": "d2beed23ae1127bbdd34fba7fc1de930dc31a36a48f2613afc248961c4074ea6",
+   "class": "archive",
+   "recover": "unknown"
+  },
+  "assets/preview/F1/v30_turf_alt/pillar_on/shot_01_t41.0.png": {
+   "bytes": 1241933,
+   "sha256": "ee59b76545c42f7c989f2f4924174b96c6b7263ec85f00cce85d4dde2c1eb372",
+   "head_sha256": "a1c4cbe9be0786274d2d7a6dea2373153e935697747711346f50520724af4e33",
+   "tail_sha256": "40fdd726e3fbe6461a16de45157e399387ddd2bab718af4c3bf4292b15bc2088",
+   "class": "archive",
+   "recover": "unknown"
+  },
+  "assets/preview/F1/v30_turf_alt/pillar_on/shot_02_t52.0.png": {
+   "bytes": 1247543,
+   "sha256": "0224f0556f903399e610489f0573dbd7923716aa00c996c59ff3f81ad237d17b",
+   "head_sha256": "eb4938f3cd4e8816023fa0b1b1c1a1ca1437f5b1a5bc10e82d220cc3652bba33",
+   "tail_sha256": "06d0ff71015b6765db82b298a96fb638f5481ab06c869f84ee06d302275a6ebd",
+   "class": "archive",
+   "recover": "unknown"
+  },
+  "assets/preview/F1/v30_turf_alt/pillar_on/shot_03_t62.0.png": {
+   "bytes": 1205953,
+   "sha256": "0c0de8f7151a84de3fa0dcffd7300bdef316c772fa3f92ee587adbae66cc6fd3",
+   "head_sha256": "4c4e642fa0f2d9d6f4a0a2b3aff344ad707faeb2080c98903e403e1391122e12",
+   "tail_sha256": "43205507f48f6516fda28032773e637acbfaa540d4b7d4e56c053c4d41962dcb",
+   "class": "archive",
+   "recover": "unknown"
   },
   "assets/reference/bugs/v12_guardian_anomaly.mp4": {
    "bytes": 69906471,
