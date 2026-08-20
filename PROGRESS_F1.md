@@ -2452,3 +2452,53 @@ v19 の残課題 2 点を解いた: **① 彫刻 = 実 MI からテクスチャ�
   Ric の完成版が別途あれば差し替えること
 - 執行閃光の**ピーク実見**はタイミング外（t48 = 白柱の尾のみ。発光値・ログでは機械確認済み）
 - 光柱の 100m/200m **固定構図**実見 → TURF_01 glb 到着時の lookdev（既定の受入 4 点）に統合
+
+---
+
+## v29.1（2026-08-20）— TURF_01（1号機）受け入れ
+
+### ① 受領と正規化
+
+Ric 生成・配置済み（`assets/ai_models/turf_ball/`）。ファイル名 `ORB_01_std.glb`（改名前の指示で
+配置）→ **`TURF_01_std.glb` へ正規化**（CLAUDE.md §4 の TURF_{NN}_{短名}）。台帳 --update（+2 件）。
+docs/31 §7 の発注ずみ例を **Ric 完成版**（territorial drone turret / antenna spikes / 無彩色厳守）へ更新。
+
+### ② 検品（①〜⑥）
+
+| 項目 | 実測 |
+|---|---|
+| 寸法 | raw 最大差し渡し **1.000m** / **原点 = 中心 ✅**（bbox 中心 0,0,0） |
+| tris | **1,441,654**（docs/31 §6 予算 60k 超過 — **記録のみ・reject しない** = docs/13 §3。Nanite ON） |
+| 構成 | 1 mesh / 1 node / 1 material（Tripo 標準） |
+| "orm" 罠 | NormalGL_… が該当 → **02 の classify（Normal 先判定）で安全** ✅ |
+
+### ③ conform = `--scale-diameter 1.2`（ツール拡張）
+
+`conform_static_front.py` に **`--scale-diameter`**（ルートノード scale のみ = Transform 限定）を追加。
+実測 1.000m → **×1.2 焼き**（+ rot Y−90）。**BIN sha256 一致 = メッシュ/テクスチャ無改変の機械証明** ✅。
+
+### ④ ランタイム = 内部コア方式の tint
+
+glb 機（registry mesh ≠ STD_PROXY）は**外殻の無彩色 PBR を差し替えず**、内側に自機色の発光コア
+（0.45m 球）を灯す = プロンプトの「colorless glowing core — **color is applied at runtime**」の
+文字どおりの実装。scale は conform 焼き済みなので ×1（STD_PROXY のみ従来 ×1.2）。
+
+### ⑤ 🔴 受け入れで踏んだ罠（実測 → 修正）
+
+**レジストリの mesh 実在検査が「フォルダ」を見ていた**: 検証パスを
+`/Game/XGear/AI/<KEY>/<KEY>_ai` にしていたが、**Interchange は 1 階層深く**
+`<KEY>/<KEY>_ai/StaticMeshes/<KEY>_ai` に作る。浅いパスはフォルダでありパッケージではない →
+`DoesPackageExist` 偽 → **正しく取り込めているのに 🔴 全体無効化**（= 検査が本体より先に嘘をついた）。
+→ 検証パスを実パッケージへ修正。**「厳しく落とす検査」自身の検証も要る**（selftest の教訓の変奏）。
+
+### ⑥ 受け入れ実測（lookdev 実 RHI）
+
+- `[TURF] レジストリ OK` / **`[TURF] glb 機 TURF_01_std（scale=conform 焼き済み 1.2m / tint=内部コア）`**
+- `territory 生成 … tint=(0.25,0.55,1.00)`（自機青）— **t21 実写 = 色つき球 + 細い光柱**（agent 赤 tint 側も確認）
+- 新高度 + 光柱の遠景: t62/t80（S3 の高い球）+ v29_pillar t55。証跡 = `assets/preview/F1/v29_turf01/`
+
+### ⑦ 🚪 未達（正直に）
+
+- **turf 柱 / 執行白柱 / 強化オーブ柱の 3 種同一フレーム実写**は構図が揃わず未達
+  （語彙は §2d-3 で定義済み・各単体の実写とログはあり）→ 固定構図 lookdev の継続課題
+- glb の Nanite ビルド初回 2.5GB 必要メモリ（02 実測）— 低メモリ機では 02 が長い（既知の性質）

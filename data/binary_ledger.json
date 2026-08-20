@@ -39,10 +39,11 @@
    "conform": "raw を 3D AI Studio から再取得 → conform を再実行（GM_* = tools/conform_gear_axis.py / それ以外 = tools/conform_static_front.py）。手順 = docs/13 §16.3",
    "ai_studio": "3D AI Studio で再生成（元画像 = assets/source_images/ は git に在る。発注文 = docs/17）。手順 = docs/13 §16.3",
    "irreplaceable": "🔴 再取得の当てが無い（Kling 生成物 / 実走録画）。Ric ローカル + 外部バックアップが唯一の保全。抽出フレームは git に在る（assets/reference/target/frames_*）",
-   "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3"
+   "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
+   "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 87,
-  "total_bytes": 4779367748
+  "count": 89,
+  "total_bytes": 4866977104
  },
  "entries": {
   "assets/ai_models/A_colossal_freestanding_circular_gate_arch_monumen_Prism_31_b77be523.glb": {
@@ -421,6 +422,14 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/turf_ball/TURF_01_std.glb": {
+   "bytes": 43804548,
+   "sha256": "c581ac1a1245331c9c773bd8aa317041beb95c96397386c75d7af6b9cabe8a8b",
+   "head_sha256": "43d13bb3a599caf87bc22694a1b921781d2db4f309c9932b61e67c95ac7f8bf2",
+   "tail_sha256": "5895287d390769165179834ad8eddc5494916f36e8473fd54a18342004a379f3",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/turn/Animation_presetbipedturn_Animated_Prism_bca15c01.glb": {
    "bytes": 82305676,
    "sha256": "3337ae19b453b64488edc004d1e12b68e2450c6ddd78637af49fc48075eec34b",
@@ -653,6 +662,14 @@
    "sha256": "2f1a339445c254a177530e74e21a2f744bc5d9c538b0ad762cf01b660ef776d6",
    "head_sha256": "dd4efb5be256bf34d3dc51f2bb11b1b90b75c5dd27bba8d0ead190cae07b49a4",
    "tail_sha256": "05981b5570c33c381c4e6e413268827a128d44c462b9af8265e6f8f5add6c6ae",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/TURF_01_std_ai.glb": {
+   "bytes": 43804808,
+   "sha256": "2b147b95f849806f73ddbef4dcc026d4f6c45179eda91ccd3cf2cdf484b11e0c",
+   "head_sha256": "31717162b9bd4c0ddb9e2237986edb416e1ad2eb12709c75cc82412cc8425710",
+   "tail_sha256": "5895287d390769165179834ad8eddc5494916f36e8473fd54a18342004a379f3",
    "class": "build",
    "recover": "conform"
   },

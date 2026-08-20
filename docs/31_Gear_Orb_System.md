@@ -264,14 +264,21 @@ Material: PBR(必須) / Texture: Ultra / Mesh: Standard
 Smart Low-Poly: OFF・Polygon Auto(球面+フレームの細部を保つ)
 ```
 
-**発注ずみ例(TURF_STD 用・そのまま使用可)**:
+**発注ずみ例 — ✅ TURF_01（1号機）生成・受領済み（Ric / 2026-08-20 完成版）**:
 ```
-A single faceted glass orb device for a sci-fi game — a small launched drone
-turret. Spherical glass core with a gear-toothed dark metal ring frame,
-colorless white glowing core (strictly no color tint — color is applied at
-runtime in the game engine), floating device, single object, centered, dark
-neutral background, no text or lettering anywhere, PBR materials, game-ready prop.
+A single territorial drone turret for a sci-fi game — a faceted glass orb
+device that guards its turf. Spherical glass core with a gear-toothed dark
+metal ring frame and small antenna spikes, colorless white glowing core
+(strictly no color tint — color is applied at runtime in the game engine),
+floating device, single object, centered, dark neutral background,
+no text or lettering anywhere, PBR materials, game-ready prop.
 ```
+受領実測（v29.1 検品）: raw 最大差し渡し **1.000m** / 原点 = 中心 ✅ / tris **1,441,654**
+（§6 予算 60k を超過 — **記録のみ・reject しない** = docs/13 §3。Nanite 前提）/
+1 mesh・1 material / NormalGL の "orm" 部分一致は 02 の Normal 先判定で安全。
+conform = `--scale-diameter 1.2`（**BIN sha256 一致 = 無改変の機械証明**）→ `TURF_01_std_ai.glb`。
+tint 実装 = **内部コア方式**（外殻の無彩色 PBR は保ち、内側に自機色の発光コア = プロンプトの
+「colorless glowing core — color is applied at runtime」の文字どおり）。
 
 ---
 

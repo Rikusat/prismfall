@@ -226,7 +226,10 @@ const TArray<FTurfDef>& Registry(bool& bOutValid)
 		if (D.Mesh != TEXT("STD_PROXY"))
 		{
 			const FString Stem = FPaths::GetBaseFilename(D.Mesh);
-			const FString Pkg = FString::Printf(TEXT("/Game/XGear/AI/%s/%s_ai"), *Stem, *Stem);
+			// v29.1 実測: Interchange は <KEY>/<KEY>_ai/StaticMeshes/<KEY>_ai に作る（1 階層深い）。
+			// 浅いパスは**フォルダ**であってパッケージではない → DoesPackageExist が偽で全体無効化していた
+			const FString Pkg = FString::Printf(
+				TEXT("/Game/XGear/AI/%s/%s_ai/StaticMeshes/%s_ai"), *Stem, *Stem, *Stem);
 			if (!FPackageName::DoesPackageExist(Pkg))
 			{
 				UE_LOG(LogTemp, Error,
@@ -313,11 +316,16 @@ AXGearTurfBall::AXGearTurfBall()
 	Pillar = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Pillar"));
 	Pillar->SetupAttachment(Root);
 	Pillar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Core = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Core"));
+	Core->SetupAttachment(Root);
+	Core->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Core->SetVisibility(false);   // glb 機でのみ点灯
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(
 		TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (Sphere.Succeeded())
 	{
 		Body->SetStaticMesh(Sphere.Object);
+		Core->SetStaticMesh(Sphere.Object);
 	}
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cyl(
 		TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
@@ -375,7 +383,39 @@ void AXGearTurfBall::Setup(AXGearPawn* InOwner, const FTurfDef& InDef)
 		}
 		Contributors.Add(InOwner->GetUniqueID());   // 所有者 = 貢献者 #0
 	}
-	if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 2.0f))
+	// ---- v29.1: glb 機（registry mesh != STD_PROXY）は実メッシュ + **内部コアが tint を担う** ----
+	// 🔴 外殻の材は差し替えない（無彩色 PBR = 発注規格 §6。ガラス越しに自機色のコアが光る =
+	//    「colorless glowing core — color is applied at runtime」の文字どおりの実装）。
+	bool bGlbMesh = false;
+	if (Def.Mesh != TEXT("STD_PROXY"))
+	{
+		const FString Stem = FPaths::GetBaseFilename(Def.Mesh);
+		const FString MeshPath = FString::Printf(
+			TEXT("/Game/XGear/AI/%s/%s_ai/StaticMeshes/%s_ai.%s_ai"), *Stem, *Stem, *Stem, *Stem);
+		if (UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, *MeshPath))
+		{
+			Body->SetStaticMesh(SM);
+			bGlbMesh = true;
+			UE_LOG(LogTemp, Warning, TEXT("[TURF] glb 機 %s（scale=conform 焼き済み 1.2m / tint=内部コア）"),
+			       *Stem);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("[TURF] 🔴 メッシュ実体のロード失敗: %s → STD_PROXY へ退避（02 を確認）"),
+			       *MeshPath);
+		}
+	}
+	if (bGlbMesh)
+	{
+		Core->SetVisibility(true);
+		Core->SetRelativeScale3D(FVector(0.45f));   // engine 球 1m → 0.45m コア（外殻の内側）
+		if (UMaterialInstanceDynamic* CMid = XGearMakeGlowMid(this, Tint, 3.2f))
+		{
+			Core->SetMaterial(0, CMid);             // 🔴 tint はコアだけ（外殻は無彩色のまま）
+		}
+	}
+	else if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 2.0f))
 	{
 		Body->SetMaterial(0, Mid);
 	}
@@ -387,7 +427,10 @@ void AXGearTurfBall::Setup(AXGearPawn* InOwner, const FTurfDef& InDef)
 	{
 		Pillar->SetMaterial(0, PMid);   // v29: 細い定常光柱 = 自機色（デスボックスの白閃光と区別）
 	}
-	Body->SetWorldScale3D(FVector(1.2f));
+	if (!bGlbMesh)
+	{
+		Body->SetWorldScale3D(FVector(1.2f));   // STD_PROXY のみ（glb は conform 焼き済み = ×1）
+	}
 	Light->SetLightColor(Tint.ToFColor(true));
 	Light->SetIntensity(800.f);
 	BaseZCm = GetActorLocation().Z;

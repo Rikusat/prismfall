@@ -150,4 +150,6 @@ private:
 	// v29 改訂2: 高度を下げた分の遠方告知 = **細い光柱**（段階で長く・強く）。
 	// 🔴 デスボックスの閃光（白・一瞬→太柱短時間）と混同しない差別化 = 自機色・細・定常（docs/16）
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Pillar;
+	// v29.1: glb 機では**内部コア**が tint を担う（外殻の PBR 無彩色は保つ = docs/31 §4/§6）
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Core;
 };

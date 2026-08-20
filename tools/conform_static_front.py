@@ -85,6 +85,10 @@ def main():
                     help="原点を bbox 中心から**底面中心（根元）**へ移す。"
                          "柱のように『地面から生える』ものは根元原点でないと伸長演出が成立しない。"
                          "ルートノードの translation を足すだけ = **Transform のみ**（docs/13 §4 準拠）")
+    ap.add_argument("--scale-diameter", type=float, default=0.0,
+                    help="v29.1: 最大差し渡しをこの値[m]へ**ルートノードの scale で**焼く"
+                         "（turf ball = 1.2。0 = 焼かない = 従来どおり配置時指定）。"
+                         "JSON の TRS のみ = メッシュ無改変（docs/13 §4 準拠）")
     ap.add_argument("--rot-y-deg", type=float, default=-90.0,
                     help="glTF Y 軸まわりの回転（既定 −90° = Tripo の +X 前方を規約の前方へ）")
     ap.add_argument("--out-dir", default=os.path.join(REPO, "assets", "ai_processed"))
@@ -105,6 +109,28 @@ def main():
         nd = js["nodes"][r]
         cur = nd.get("rotation", [0.0, 0.0, 0.0, 1.0])
         nd["rotation"] = [round(v, 8) for v in quat_mul(q, cur)]
+    # v29.1: 直径（最大差し渡し）を焼く（ルート scale のみ）
+    if a.scale_diameter > 0.0:
+        lo3 = [1e9] * 3
+        hi3 = [-1e9] * 3
+        for m in js.get("meshes", []):
+            for pr in m.get("primitives", []):
+                ai = pr.get("attributes", {}).get("POSITION")
+                if ai is not None and "min" in js["accessors"][ai]:
+                    for k in range(3):
+                        lo3[k] = min(lo3[k], js["accessors"][ai]["min"][k])
+                        hi3[k] = max(hi3[k], js["accessors"][ai]["max"][k])
+        ext = max(hi3[k] - lo3[k] for k in range(3))
+        if ext <= 0:
+            sys.exit("🔴 バウンズが取れずスケールを決められない")
+        s = a.scale_diameter / ext
+        for r in roots:
+            nd = js["nodes"][r]
+            cur = nd.get("scale", [1.0, 1.0, 1.0])
+            nd["scale"] = [round(cur[k] * s, 8) for k in range(3)]
+        print("   直径を焼く: 実測 %.4fm → %.2fm（scale ×%.4f / ルートノードのみ）"
+              % (ext, a.scale_diameter, s))
+
     # 原点を根元へ（並進のみ。メッシュは触らない）
     if a.origin_bottom:
         lo = None

@@ -63,6 +63,8 @@ KEYS = [
     "KING_PILLAR_01",
     # v25: 王の目（docs/30 §4.2）。**1 メッシュ = 瞳の分離なし** → 眼球ごと回して注視する
     "KING_EYE_01",
+    # v29.1: turf ball 1号機（docs/31 v2.1 §5 の 3 手 = glb → registry → ready）
+    "TURF_01_std",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}
