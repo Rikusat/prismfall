@@ -49,7 +49,15 @@ if smoke_s or smoke_e:
           f"{'✅ 完走' if smoke_e else '🔴 end なし（クラッシュ/ハング疑い — ログ末尾を確認）'}")
 perf = [l for l in lines if "[PERF]" in l]
 if perf:
-    print("PERF       : " + perf[-1].split("LogTemp:")[-1].replace("Warning:", "").strip())
+    _p = perf[-1].split("LogTemp:")[-1].replace("Warning:", "").strip()
+    # 🔴 v26: ゲーム側の [PERF] 行は末尾に「✅ 60fps」等の判定を**自分で書く**が、
+    #    `-nullrhi` のランでは描画していないのでその判定は意味を持たない（偽陽性）。
+    #    ここで打ち消す。**測れないときは合否を出さない**（docs/13 §12.1 ②）。
+    #    ⚠ 大元は XGearGameMode.cpp の [PERF] 文字列。cpp を触る回に併せて是正すること。
+    if "nullrhi" in text.lower():
+        _p = re.sub(r"[✅⚠🔴]\s*60fps[^\s]*", "", _p).strip()
+        _p += "  🔴 判定なし（-nullrhi = 描画していない。性能は実 RHI ランでのみ判る）"
+    print("PERF       : " + _p)
 
 print("\n--- [F1] 最終サマリ ---")
 # F1-1..F1-8 の本文行は「[F1]」を含まない → ヘッダ行からブロックで切り出す（v7 修正）

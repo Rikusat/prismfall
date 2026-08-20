@@ -140,14 +140,70 @@ def main():
         para_on > 0,
         "付着 %d 回 / 移転 %d 回" % (para_on, para_mv),
         "寄生に一度も触れていない = 押し付け合いの可否を訊けない"))
-    # 性能
-    m = re.findall(r"\[PERF\] avg frame ([\d.]+)ms", "\n".join(L))
-    fps_ok = bool(m) and float(m[-1]) <= 16.7
+
+    # ---- v25 の要素（v26 で追加）------------------------------------------------
+    # 🔴 なぜ後から足したか: v25 は content を一度も通さずに出荷され、10_build_f2 は
+    #    以後ずっと FAIL していた（不具合31）。**「出したはずのものが出ていない」を
+    #    検収レポートが黙っていた**のが本当の欠陥。実装した要素は必ずここに 1 行足す。
+    #    資産の欠落は「今回は出さない」という 1 行で静かに素通りする経路がある（下の未インポート）。
+    gate_in = count("[KING] 扉 出現")
+    gate_br = count("扉 破砕")
+    eye_in = count("目 出現")
+    eye_op = count("目 開眼 完了")
+    noimp = count("未インポート")
     checks.append((
-        "60fps を維持した",
-        fps_ok,
-        ("%.1fms" % float(m[-1])) if m else "計測なし",
-        "描画負荷が上がっている"))
+        "王の顕現（扉→破砕→目→開眼）が全段そろった",
+        gate_in > 0 and gate_br > 0 and eye_in > 0 and eye_op > 0 and noimp == 0,
+        "扉 %d / 破砕 %d / 目 %d / 開眼 %d / 未インポート %d" % (
+            gate_in, gate_br, eye_in, eye_op, noimp),
+        "🔴 未インポートが 1 以上なら 02_import_ai_assets.py を通していない"
+        "（KING_GATE_01 / KING_EYE_01）。0 なのに出ていないなら時刻か配置の問題"))
+    orb_drop = count("執行ドロップ")
+    orb_get = count("[ORB]") and len([x for x in L if "[ORB]" in x and "取得" in x])
+    orb_evo = len([x for x in L if "[ORB]" in x and "進化" in x])
+    checks.append((
+        "オーブ経済が回った（執行ドロップ → 取得 → 進化）",
+        orb_drop > 0 and orb_get > 0,
+        "執行ドロップ %d / 取得 %d / 進化 %d" % (orb_drop, orb_get, orb_evo),
+        "🔴 執行ドロップ 0 = 「強化には他者の死の現場へ行く」経済が成立していない"
+        "（docs/26 / CLAUDE.md §2.0c）"))
+    # PE: **配置の計画（10_build_f2 の表の行数）と、実際に ACTIVE になった数**を突合する。
+    #     期待値をここに書かない = 不具合31 と同じ固定長ハードコードを繰り返さない。
+    mob_active = count("[MOB]") and len([x for x in L if "[MOB]" in x and "ACTIVE" in x])
+    plan = None
+    try:
+        f2 = io.open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                  "tools", "ue", "10_build_f2.py"), encoding="utf-8").read()
+        blk = re.search(r"PE_PLACEMENT = \[(.*?)\n\]", f2, re.S)
+        plan = len(re.findall(r'^\s*\("F2_PE', blk.group(1), re.M)) if blk else None
+    except Exception:  # noqa: BLE001
+        plan = None
+    checks.append((
+        "PE が計画どおり ACTIVE になった",
+        plan is not None and mob_active == plan,
+        "ACTIVE %d / 計画 %s（10_build_f2 の PE_PLACEMENT 行数）" % (mob_active, plan),
+        "🔴 計画と実数が違う = 配置か生成のどこかで落ちている"
+        "（10_build_f2 のカウント検証も併せて見ること）"))
+    # 性能
+    # 🔴 v26: **`-nullrhi` のランは描画していない**ので frame 時間は性能の指標ではない。
+    #    それでも 4.3ms → 「✅ 60fps を維持した」と出ていた（**偽陽性** = docs/13 §12.1 ②違反）。
+    #    v16 で歩調の滑り率に入れたのと同じ処置 — **測れないときは合否を出さず「計測不能」と言う**。
+    #    合否を出さないのは後退ではない。**嘘の合格を出さないことが前進である。**
+    nullrhi = "nullrhi" in "\n".join(L).lower()
+    m = re.findall(r"\[PERF\] avg frame ([\d.]+)ms", "\n".join(L))
+    if nullrhi:
+        checks.append((
+            "60fps を維持した",
+            None,
+            ("計測不能（-nullrhi = 描画していない）参考 %sms" % m[-1]) if m else "計測不能",
+            "実 RHI のラン（--lookdev / Ric 実走）でのみ判定できる"))
+    else:
+        fps_ok = bool(m) and float(m[-1]) <= 16.7
+        checks.append((
+            "60fps を維持した",
+            fps_ok,
+            ("%.1fms" % float(m[-1])) if m else "計測なし",
+            "描画負荷が上がっている"))
     # NaN
     nan = re.findall(r"NaNResets[:=] ?(\d+)", "\n".join(L))
     checks.append((
@@ -158,8 +214,11 @@ def main():
 
     ng = 0
     for name, ok, detail, why in checks:
-        print("   %s %-44s %s" % ("✅" if ok else "🔴", name, detail))
-        if not ok:
+        # ok is None = **判定不能**（測れないものに合否を出さない / v26）
+        print("   %s %-44s %s" % ("—" if ok is None else ("✅" if ok else "🔴"), name, detail))
+        if ok is None:
+            print("        → %s" % why)
+        elif not ok:
             ng += 1
             print("        → %s" % why)
 
