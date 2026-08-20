@@ -2225,3 +2225,80 @@ Guardian 由来の音には常に `false` を渡す。**自機の発音は S3 �
 - 音色・音量の追い込みは未着手（`xgear.AudioGain` で一括調整可）。
 - S3 の第2〜4 段（自機の状態 → 環境 → UI）は未実装。
   🔴 第2段に入ると**消灯の検査が実効化する**（自機が発音主体になるため）。
+
+---
+
+## v27（2026-08-20）— ダッシュ再定義 / 扉 271m / ロックオン確定 / 打ち上げ球
+
+裁定確定（Ric 2026-08-20）: **K-10 カメラ上げない / K-11 扉 271m / K-12 620m 据置 /
+LockMode 3 通り（0 = PE ハード + 対機体ソフト = 既定）/ ORB_ 命名 / S2 USynthComponent 承認**。
+正典 = docs/18 §4.1b・§8b-2（差し込み原稿統合済み）/ docs/30 §22 / **docs/31（打ち上げ球）**。
+実装は Phase A（ダッシュ・扉・ロックオン）→ Phase B（GORB）。検証は本節に追記。
+
+### ① 実装可否チェック（指示 3 の a〜f / 実装前に実施・[F] は明記）
+
+| # | 問い | 回答 |
+|---|---|---|
+| **a** | 命名衝突 | **なし**（コード全域 grep: `GORB` / `GEAR_ORB` / `GORB_` = 0 件）。**[GORB] 採用**。識別子 = `AXGearGearOrb`（既存 `AXGearOrb` = 強化オーブと別）/ 定数 = `GORB_*`（🔴 `ORB_*` は Tuning で強化オーブが既に占有 = CLAUDE.md §4 に注記済み） |
+| **b** | BLIND の実装経路 | **接続可**。プレイヤー = `ApplyLookOverrides()`（既存の露出ノブと同じ PP 関所）に DOF を追加。ボット = 関所 2 つ: ① lapbot 視認 `(HeadlightOn ? HL_RangeM×0.75 : 15) × BlindMul()`（v10 の視認イベント指標をそのまま再利用 = docs/31 の表どおり）② BotBrain HUNT `RivalD < AGENT_HuntR × BlindMul()`。PE は近接 aggro 半径 `Spec->AggroR × GorbBlindMulNow()` |
+| **c** | スタック規則 vs 寄生 | **両立する（要リファクタ・実施済み）**。[F]: 寄生は `VMaxEff()` 内の独立乗算だった → **SLOW 族へ編入**し `DebuffSlowMul() = min(寄生0.85, 球0.70)`。docs/31 D-3 の「0.85×0.70=0.595 は禁止」はこの min 合成が意図。🔴 **消灯（−20%）は族に入れない** — 自己選択の対価でありデバフではない（従来どおり乗算）。この線引きは docs/31 が明示していないので [F] として記録 |
+| **d** | 消灯の参照 | **可**。`IsStealth()` は public。球の `PickTarget()` が直接参照（範囲内でも消灯中は skip + `StealthSkipped` 勘定 = 0 件主張の分母） |
+| **e** | PEClashCooldown の副作用 | **なし**。mob は `AXGearShowcaseActor` 派生で既存 clash 経路（`LastClashTime` ペア冷却）に乗っており、**関所は 1 行**（`Cast<AXGearMob>(Other) ? PEClashCooldown : ClashPairCooldown`）。ClashPower 数式・kb・RPM ショックは不変。⚠ 監視点 = ヒット頻度 ×3.6 で**攻撃側の RPM チップも比例して増える**（PE 狩りの自傷コストが上がる — 意図の範囲だが実走で見る） |
+| **f** | 効果パーサ | **手書きトークナイザ（~40 行）**。`+` 分割 → `NAME(a,b)`。🔴 未知名・書式不正・列不足・id 重複・mesh 不在 = **全体無効 + 毎起動 🔴**（1 行 skip は次の不具合27）。レジストリ読み込みは `guardian_motions.txt` と同型（`ProjectContentDir()/XGear/Data/gear_orbs.txt`・**ready が配る**）。陰性対照 = env `XG_GORB_REGISTRY` で差し替え |
+
+### ② 実装（Phase A = ダッシュ・扉・ロックオン / Phase B = GORB）
+
+**ダッシュ（docs/18 §4.1b）**: Δv 6→**8** / 0.30→**0.45s** / cap 1.35→**1.55** / CD 2→**10s** /
+Energy 20→**8**。予告→反応→脱出の計測 = `PreparePredict()` が対象へ `NotifyGuardianWindup()`
+（実経路もリグも同じ関所）→ 命中判定直後に **`[DASH] 判定`**（dash 使用/遅延/距離/半径/脱出・被弾）。
+CD 中の予告 = **`[DASH] CD 中に予告`**（使い所ミスの頻度）。リグ = `xgear.DashEscapeTest`（反応遅延
+0.10〜0.40s 決定論ハッシュ）+ **`xgear.ForceAttackLoop`（HoldAt しない強制攻撃**。既存 ForceAttackSec は
+位置固定 = 必中で脱出率が測れない）。
+
+**扉/目（docs/30 §22 = K-11/K-12）**: `KING_GateSkyZM` 140→**222.5**（下端 87m = 塔の直上）/
+`KING_GateHeightM2` 120→**271** / 灯半径 180→**400** / `KING_EyeSpanM` 150→**330**。manifest **1.9.1**。
+
+**ロックオン（docs/18 §8b-2）**: 選定 = **カメラ前方からの角距離最小**（円錐 40°・70m・PE 含む・
+旧 PE ボーナス廃止）+ **影の旧規則を並走ログ**（不一致の実例 = 新規則が効いている機械証明）。
+`xgear.LockMode` 0/1/2（旧 `xgear.HardLock` は**廃止**）。喪失 = 距離/死亡/**遮蔽 1.5s**・
+**自動再選定しない**。`PEClashCooldown 0.5s`。リグ = `xgear.LockTest`（N 秒ごと R 押下相当）。
+
+**GORB（docs/31）**: `XGearGearOrb.h/.cpp` 新規 + `data/gear_orbs.txt`（ORB_STD 1 行 + 追加例）。
+FSM 全段実装（ASCEND→ARMING 3s→ARMED 脈動→FIRING windup 0.4s→EXPIRE 破砕）。
+効果 = SLOW（最強1本・寄生と min 合成）+ BLIND（PP / 視認×mul）。**HP 前後読みで「殺さない」を毎照射証明**。
+D-2（消灯 skip）/ D-4（Guardian 構造的除外 = 列挙しない）/ 色 = 所有者ライト色注入 /
+範囲 = 光の減衰半径と同値（v18「見た目と判定を同じ値から出す」）。キー = G（`xgear.GorbKey`）。
+リグ = `xgear.GorbTest`（発射 + 的ホールド + **寄生同時付与 = D-3 を決定論で作る**）+ `GorbStealthTest`。
+
+### ③ 🔴 実装中に踏んだ罠 2 件（記録）
+
+1. **`--exec-extra` は lookdev 分岐にしか配線されておらず、smoke のリグ cvar が全部黙って無視されていた**。
+   DashEscapeTest を渡した 300s ランの [DASH] が全件 `dash=0 遅延=0.00` で発覚（= 自然攻撃だけが写っていた）。
+   silent pass の典型「渡したつもりのスイッチが効いていない」→ smoke 分岐にも配線。
+2. **パッチスクリプトが途中 assert で落ちると、メモリ上の編集がファイルに残らず「適用したつもり」になる**。
+   3a〜3d が消えたままビルドして未定義識別子で発覚。→ 分割再実行時は**セクション単位で保存**する構成に。
+
+### ④ 検証（機械証明・全ラン無人）
+
+| 項目 | 結果 |
+|---|---|
+| **扉/目 K-11（実見）** | `扉 出現 z=222m 全高 271m 灯半径 400m` → **既定カメラ実見 3 枚** = `assets/preview/F1/v27_king_scale/`。**塔の直上から扉が立ち上がり（物差し成立）、破砕後は 330m の目が空を占める**。v25 の「11° の点」から質的に転換 |
+| **ダッシュ較正** | `[DASH] 判定 16 / dash 使用 13 / **脱出 8 = 62%**`（帯 55〜80 内）。🔴 **刃の実測**: 遅延 **0.20s → 7.2m/7.0 🟢 ギリギリ脱出** / 0.30s → 5.7m 被弾 / 0.36s → 6.9m 惜敗 / 0.13s → 8.3m 🟢 = **「0.2s 遅れると間に合わない帯」（§A.2）が数値どおり実現。追加調整不要** |
+| CD の圧 | `[DASH] CD 中に予告` が量産される（CD 10s の「次が無い」が実働）— 使い所の読みが生まれている |
+| **ロックオン選定** | `[LOCK] 選定 <対象> 角距離 X° 距離 Ym mode=<hard/soft>` + **影の旧規則との不一致 実例 2+**（例: カメラ円錐内の Pawn_2 26m を選び、旧規則なら機首円錐の Mob_6 60m）= **カメラ基準が実働している機械証明** |
+| **LockMode 3 通り** | mode0 = **PE→hard / 機体・Guardian→soft**（分岐実働）/ mode1 = 全 hard / mode2 = 全 soft — 3 ラン全て観測 |
+| **PEClashCooldown** | 同一 Mob 連続ヒット間隔 **0.56s**（旧 1.8s では不可能）= 連続アタック成立 |
+| **GORB 正常系** | 発射→armed(+3.0s)→**照射 8 回/15s**（間隔 2.0 の帯内）→expire 破砕。**HP 変化 0 件**（毎照射 前後読み）。tint = 自機色 (0.51,0.30,1.00) |
+| **GORB D-2/D-3/D-4** | D-2: 消灯リグ後 = 的から外れ Mob のみ照射・skip 3 勘定 / D-3: `実効 0.70（乗算なら 0.595）✅ 最強1本` ×2 / D-4: Guardian は列挙しない（構造的） |
+| **GORB 陰性対照** | 壊レジストリ（未知 FROST + 列不足）→ **🔴 ×2 + 全体無効 + 発射不可 + 検証は「判定不能」**（✅ を主張しない） |
+| ベンチ | **8/8 ALL PASS**（ミラー更新後: dash Δv=9.61 期待 8± / cap≈12.4） |
+| NaN | 全ラン **0** |
+
+### ⑤ 🚪 未達・裁定待ち（正直に）
+
+- **docs/31 §10 の 3 件は Ric 裁定待ち**（既定値として実装済み・一言で変更可）:
+  **D-1 アンカー = 固定** / **D-2 消灯中はターゲットから外れる** / **キー = G**（`xgear.GorbKey`）
+- GORB のメッシュは **STD_PROXY**（engine 球 + 自機色 glow）。glb 到着後は registry の mesh 列を
+  差し替えるだけ（docs/31 §5 の 3 手）
+- ダッシュ・ロックオン・GORB の**体感**は Ric 実走の領分（機械証明したのは「設計どおり動く」まで）
+- 実 RHI の [PERF] は本版未計測（全ラン -nullrhi。次の lookdev 系ランで確認）

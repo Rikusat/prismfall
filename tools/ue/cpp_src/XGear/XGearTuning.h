@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v26 (2026-08-20 音の第1段 = Guardian 接近音)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v27 (2026-08-20 ダッシュ再定義/扉271m/ロックオン/打ち上げ球)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -44,7 +44,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float SpinupEnergyCost  = 12.0f;  // /s（押し続け）
 	constexpr float SpinupRpmGain     = 0.35f;  // /s
 	constexpr float BrakeRpmLoss      = 0.25f;  // /s
-	constexpr float DashEnergyCost    = 20.f;
+	constexpr float DashEnergyCost    = 8.f;   // v27 §4.1b: 20→8 🔴 縛る資源は CD 1 本（二重に縛ると「予告は見えたが手段が無い」= §2b.2 違反）
 	constexpr float DriftRate         = 0.02f;  // /s（RPMn→Cruise_eff 収束）
 	constexpr float CruiseHpFloor     = 0.40f;  // §1.2b
 	constexpr float CruiseHpSpan      = 0.60f;
@@ -232,10 +232,10 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float HND_DriftBoostHold = 0.8f;
 	constexpr bool  HND_bDriftBoost = true;
 	constexpr float HND_GyroBias = 0.15f;
-	constexpr float HND_DashDv = 6.0f;
-	constexpr float HND_DashDur = 0.30f;
-	constexpr float HND_DashCap = 1.35f;
-	constexpr float HND_DashCD = 2.0f;
+	constexpr float HND_DashDv = 8.0f;    // v27 §4.1b: 6.0→8.0（予告円から逃げ切る唯一の手段）
+	constexpr float HND_DashDur = 0.45f;  // v27 §4.1b: 0.30→0.45（windup 1.2s の中で効く長さ）
+	constexpr float HND_DashCap = 1.55f;  // v27 §4.1b: 1.35→1.55（到達 12.4m/s ≈ 必要 11.3 + 余裕）
+	constexpr float HND_DashCD = 10.0f;   // v27 §4.1b: 2.0→10.0 🔴 一発勝負（次の予告までに回復しない）
 	constexpr float HND_DashRpm = 0.05f;
 	constexpr float HND_BurstRpm = 0.30f;
 	constexpr float HND_BurstCap = 1.30f;
@@ -735,18 +735,18 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	//    規則: **目は、割れた扉と同じ角高で現れる**（＝扉は蓋で、その奥に同じ大きさの眼がいた）。
 	//    扉 140m@620m の角高 10.5° に合わせる → 目の距離 775m で span = 2·775·tan(5.25°) ≒ 150m。
 	//    ⚠ 発注（docs/30 §6 / docs/17 K-02）は 45m。定数 1 つで戻せる。Ric 確認事項。
-	constexpr float KING_EyeSpanM      = 150.f;  // 差し渡し（発注 45m / 扉と同じ角高になる値）
+	constexpr float KING_EyeSpanM      = 330.f;    // v27 K-11: 150→330（扉 ×2.26 に比例拡大 = docs/30 §22.3）  // 差し渡し（発注 45m / 扉と同じ角高になる値）
 	constexpr float KING_EyeOpenDur    = 2.0f;   // 開眼（スケールで開く）
 	constexpr float KING_EyeTurnDeg    = 45.f;   // 注視の旋回レート（°/s。ゆっくり見る = 畏怖）
 	constexpr float KING_EyeGlowLm     = 2.2e6f; // 瞳の発光（空の高所なので強め）
-	constexpr float KING_GateHeightM2  = 120.f;  // 実配置の全高（docs/30 §4.1c）
+	constexpr float KING_GateHeightM2  = 271.f;    // v27 K-11: 120→271（角高 22° ≈ 画面高の 40%。K-12 = 距離 620m 据置）  // 実配置の全高（docs/30 §4.1c）
 	// 🔴 v25 実見の是正（**Ric の「扉が確認できなかった」の真因**）:
 	//    カメラは **pitch −1° 固定**（`SpringArm->bInheritPitch = false`）で、**プレイヤーは見上げられない**。
 	//    旧配置 180m@260m は仰角 **24.8〜42.7°** = **画角の完全に外**だった。
 	//    → 時刻を変えても（237→243）見えるようにはならない。**位置の問題**であって時刻の問題ではなかった。
 	//    新配置 140m@620m: 仰角 **7.4〜17.9°** = 画角内。角高 10.5°（画面高の約 1/4）。
 	//    下端 80m は塔頂上 60m（`SCORE_TowerTopM`）より上 = **地上の構造物に埋もれない**。
-	constexpr float KING_GateSkyZM     = 140.f;  // 天の高さ（旧 180 = 画角外だった）
+	constexpr float KING_GateSkyZM     = 222.5f;   // v27 K-11: 中心 z = 87 + 271/2（下端 87m = 塔 83m の直上 = 物差し）  // 天の高さ（旧 180 = 画角外だった）
 	constexpr float KING_GateDistM     = 620.f;  // 水平距離（旧 260。遠くへ引いて仰角を下げる）
 	// 🔴 v25 実見で判明: 扉も目も**太陽光頼り**だった。停電は太陽を 0 にするので、
 	//    「暗転と同時に出す」ようにした途端**扉が完全に見えなくなった**（実測 = 撮影で確認）。
@@ -755,7 +755,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float KING_GateLightOffM = 55.f;   // 面から手前（−X 側）へ離す距離
 	// 🔴 盤面に漏らさない保証は**到達半径ではなくライティングチャンネル**（ch2 専用）で取る。
 	//    初版の「180m なら地面に届かない」は誤り（最下段の灯は z=139m）。docs/13 §15 参照。
-	constexpr float KING_GateLightRM   = 180.f;  // 到達半径（扉の面を覆うに足る。漏れは ch で封じる）
+	constexpr float KING_GateLightRM   = 400.f;    // v27 K-11: 全高 ×2.26 に比例（ch2 隔離は不変 = 盤面に漏れない）  // 到達半径（扉の面を覆うに足る。漏れは ch で封じる）
 	constexpr float KING_EyeLightOffM  = 100.f;  // 🔴 目の灯は**球の中心では外面を照らせない**。手前へ出す
 	// ---- v21 M-3 取り込まれた者（docs/30 §15.2 / 裁定 K-9c）----
 	// 🔴 フェーズ衝突の点検（v14/v18/v20 と同種）: 収束期の開始 360s は**停電2（363〜373s）と重なる**。
@@ -886,4 +886,25 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float AUD_PulseHoldSec  = 2.5f;   // Target 喪失後に脈動を保つ秒数
 	constexpr float AUD_AttenRadiusM  = 60.f;   // 減衰半径[m]
 	constexpr float AUD_AttenFalloffM = 55.f;   // 減衰の立ち上がり[m]
+
+	// ---- v27（docs/18 §4.1b・§8b-2 / Ric 裁定 2026-08-20）--------------------------
+	constexpr float DASH_ReactMinSec   = 0.10f;  // 較正リグ: 反応遅延の下限（決定論ハッシュで引く）
+	constexpr float DASH_ReactMaxSec   = 0.40f;  // 同 上限。0.2s 超が「間に合わない帯」= §A.2 の較正対象
+	constexpr float LOCK_ScreenConeDeg = 40.f;   // 画面中心からの取得円錐（§8b-2.1。カメラ前方基準）
+	constexpr float LOCK_OccludeSec    = 1.5f;   // 遮蔽がこの秒数続いたら喪失（§8b-2.4）
+	// 🔴 PE 専用の再判定間隔（§8b-2.2）。対人 ClashPairCooldown 1.8s は**不変**
+	//    （連打を許すと挟撃・ハメが再燃 = docs/15 と同根。対人の間合いは蟲毒の読み合いとして保護）
+	constexpr float PEClashCooldown    = 0.5f;
+
+	// ---- v27 打ち上げ球 GEAR_ORB（docs/31 §1.2。直値ゼロ = 全て CFG）--------------------
+	// 🔴 接頭辞は GORB_（ORB_* は強化オーブが占有 = CLAUDE.md §4）。キーは xgear.GorbKey（既定 G）。
+	constexpr float GORB_HeightM         = 6.0f;   // 機体上空
+	constexpr float GORB_ArmSec          = 3.0f;   // Ric 目安 3 秒
+	constexpr float GORB_RangeM          = 20.0f;
+	constexpr float GORB_LifetimeSec     = 15.0f;  // ARMED 後
+	constexpr float GORB_FireWindupSec   = 0.4f;
+	constexpr float GORB_FireIntervalSec = 2.0f;
+	constexpr float GORB_CDSec           = 20.0f;
+	constexpr float GORB_EnergyCost      = 20.f;
+	constexpr int32 GORB_MaxActive       = 1;      // 所有者あたり
 }

@@ -2,7 +2,7 @@
  "_meta": {
   "project": "PRISMFALL",
   "purpose": "単一真実源: Blenderジオメトリ形状 ↔ UE DataTableキーを結ぶ。キーはDT_*と完全一致させること。",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "units": "1 unit = 1m。全パラメータは実メートル。**v0.8.1 再較正**: 全幅(先端間)=√3·R_tip であって 2·R_tip ではない(3枚120°等角)。v0.7.1 の較正は 2R と √3R の取り違えで誤りだった。経緯は docs/00_ArtDirection.md §5b-1.2d、再発防止ルールは docs/05 §7。",
   "scale_reference": {
    "source": "concept/modelsheet/machines/GM_SPINNER_modelsheet.png (⑤モデルシート)",
@@ -1730,10 +1730,10 @@
     },
     "placement_scale_for_h120m": 122.45,
     "target_dims_m": {
-     "w": 78.6,
-     "h": 120.0,
-     "d": 37.0,
-     "note": "等倍 ×122.45。設計の 60×120 は縦横比 2.000 を仮定していたが実測は 1.527 → **設計側を実測へ改訂**（非等倍は彫刻が歪むので禁止）"
+     "w": 177.4,
+     "h": 271.0,
+     "d": 83.6,
+     "note": "v27 K-11（Ric 裁定 2026-08-20）: 120→271m。下端 z=87m = 塔 83m の直上（既知の巨大物を物差しにする = docs/30 §22.2）。旧 120m は §20 の実測改訂値"
     },
     "textures": {
      "baseColor": "8192x8192",
@@ -1748,7 +1748,9 @@
     },
     "trap": "🔴 ファイル名 'NormalGL' は部分文字列 'orm' を含む。'orm' の部分一致でテクスチャを割り当てると**法線が ORM スロットに入り材が compile 失敗 → Default Material へ落ちる**（docs/16 §8j = v10.3 で実際に起きた）。前方一致/完全一致で判定すること。",
     "split": "🔴 1 メッシュ（左右に分離していない）。開閉方式は裁定 K-8。",
-    "ratified": false
+    "ratified": false,
+    "placement_scale_for_h271m": 276.53,
+    "placement_note_v27": "placement_scale_for_h120m(122.45) は v25 の値・K-11 で置換"
    },
    {
     "key": "KING_PILLAR_01",
@@ -1820,7 +1822,8 @@
      "🔴 Color の意匠は『ひび割れた石肌に眼が多数散る』多眼球。単一の虹彩が無いので注視の yaw 補正は不要（xgear.EyeYawFix 既定 0）",
      "docs/30 §5 の『王は多くの目で見ている』という視線設計とむしろ整合する"
     ],
-    "status": "受領済み 2026-08-20 / 実装済み（v25）"
+    "status": "受領済み 2026-08-20 / 実装済み（v25）",
+    "v27_span_note": "差し渡し 150→330m（扉 ×2.26 に比例 = docs/30 §22.3 / KING_EyeSpanM）"
    }
   ]
  }

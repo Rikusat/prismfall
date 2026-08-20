@@ -302,6 +302,16 @@ def main():
     step(3, "cpp_src → Source コピー", True,
          f"{len(src_files)} files" + (f" / stale 削除 {stale}" if stale else ""))
 
+    # v27 GORB: レジストリ（data/gear_orbs.txt）を Content/XGear/Data へ配る（docs/31 §5）。
+    # guardian_motions.txt は 12 スクリプトが運ぶが、GORB は取り込みスクリプトを持たないので
+    # ready が運ぶ（= 「表に 1 行足して ready」で反映される）。
+    _gorb_src = os.path.join(REPO, "data", "gear_orbs.txt")
+    if os.path.exists(_gorb_src):
+        _gorb_dst = os.path.join(os.path.dirname(UPROJECT), "Content", "XGear", "Data")
+        os.makedirs(_gorb_dst, exist_ok=True)
+        shutil.copy2(_gorb_src, os.path.join(_gorb_dst, "gear_orbs.txt"))
+        print("[READY 3/6] OK  gear_orbs.txt → Content/XGear/Data（GORB レジストリ）", flush=True)
+
     # [4] ビルド（不具合13: ハートビート + 所要秒。初回や UHT 変更時は数分〜十数分沈黙する）
     if a.skip_build:
         step(4, "Build（スキップ）", True)
@@ -445,6 +455,11 @@ def main():
             exec_cmds += f", xgear.SpawnRingM {a.spawn_ring}"
         if "Handling" in a.map:   # ベンチマップは [BENCH] 計測系も点火（docs/18 §10）
             exec_cmds = "xgear.HandlingV2 1, xgear.HndBench 1, xgear.HndBenchMv 1, " + exec_cmds
+        # 🔴 v27: --exec-extra は lookdev 分岐にしか配線されておらず、smoke のリグ cvar が
+        #    **全部黙って無視されていた**（DashEscapeTest を渡したのに [DASH] dash=0 で発覚）。
+        #    silent pass の典型 = 「渡したつもりのスイッチが効いていない」。smoke でも通す。
+        if a.exec_extra:
+            exec_cmds += f", {a.exec_extra}"
         # 初回 -game 起動は重量 Nanite 資産のロードで数分かかる → 余裕 8 分
         print(f"[READY 6/6] 開始 無人スモーク {a.smoke_sec}s（上限 {a.smoke_sec + 480}s）", flush=True)
         rc, text, dur = run_streamed(

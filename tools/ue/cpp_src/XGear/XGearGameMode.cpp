@@ -11,6 +11,7 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"                // FScreenshotRequest（不具合14 自動スクリーンショット）
 #include "XGearAudio.h"                  // v26 音（docs/29 §7 の検証行）
+#include "XGearGearOrb.h"                // v27 打ち上げ球（docs/31 §8 の検証行）
 #include "XGearHUD.h"
 #include "XGearPawn.h"
 
@@ -180,6 +181,7 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 		bSmokeDone = true;
 		OnSmokeEnd();   // VS/F1: 最終サマリを吐いてから落ちる
 		XGearAudio::LogVerification((float)GXGearSmokeSec);   // v26 音（docs/29 §7）
+		XGearGorb::LogVerification((float)GXGearSmokeSec);   // v27 打ち上げ球（docs/31 §8）
 		extern int32 GXGearNaNResetCount;
 		if (FrameCount > 0)
 		{

@@ -13,9 +13,9 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # cp932 コンソ�
 LOG = sys.argv[1] if len(sys.argv) > 1 else r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 
 # docs/18 定数（XGearTuning.h と同値 / チェック側の帯）
-DASH_DV = 6.0          # HND_DashDv
+DASH_DV = 8.0          # v27 docs/18 §4.1b          # HND_DashDv
 GRIND_CAP = 1.10       # HND_GrindCap × vmax
-DASH_CAP  = 1.35       # HND_DashCap（ダッシュ中は上限が上がる = v10.3 で判定に反映）
+DASH_CAP  = 1.55       # v27 docs/18 §4.1b       # HND_DashCap（ダッシュ中は上限が上がる = v10.3 で判定に反映）
 BURST_CAP = 1.30       # HND_BurstCap
 VMAX_ASSAULT = 8.0     # HndClass[0].VMax（ベンチ既定機体）
 

@@ -153,7 +153,8 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		{
 			AgentState = 2;   // FLEE
 		}
-		else if (Rival && RivalD < AGENT_HuntR && P->RPMn >= AGENT_HuntRpmMin
+		// v27 GORB BLIND: 徘徊機体の目 = 視認距離 ×BlindMul（docs/31 §2 表）
+		else if (Rival && RivalD < AGENT_HuntR * P->BlindMul() && P->RPMn >= AGENT_HuntRpmMin
 		         && !InJurisdiction(Rival->GetActorLocation()))
 		{
 			const bool bWeaker = Rival->HPn() < P->HPn() + AGENT_HuntHpMargin;

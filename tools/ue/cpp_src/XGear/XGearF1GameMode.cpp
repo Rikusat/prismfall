@@ -35,6 +35,11 @@ using namespace XGearTuning;
 // 不具合14 の検証治具: >0 = セッション t 秒で「プレイヤーを管轄 Guardian の懐へホールド →
 // DebugForceAttack」を1回発火。windup→叩きつけ→執行（B-3）を決定論的にフレームへ収め、
 // xgear.ShotSec のスクリーンショットで CC が演出の視認性を実見する。実プレイでは使わない。
+// v27 §4.1b-5: 一定間隔で最寄り Guardian に強制攻撃（HoldAt なし = **脱出可能な**予告を量産して較正）
+static float GXGearForceAttackLoop = 0.f;
+static FAutoConsoleVariableRef CVarXGearForceAttackLoop(
+	TEXT("xgear.ForceAttackLoop"), GXGearForceAttackLoop,
+	TEXT("v27 較正リグ: この秒間隔で最寄り Guardian が player に強制攻撃（0=無効）"), ECVF_Cheat);
 static float GXGearForceAttackSec = 0.f;
 static FAutoConsoleVariableRef CVarXGearForceAttackSec(
 	TEXT("xgear.ForceAttackSec"), GXGearForceAttackSec,
@@ -681,6 +686,42 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		{
 			UE_LOG(LogTemp, Error, TEXT("[SHOT] ForceAttack 失敗（player=%s warden=%s）"),
 			       FP ? TEXT("ok") : TEXT("なし"), FW ? TEXT("ok") : TEXT("なし"));
+		}
+	}
+
+	// v27 較正リグ本体: HoldAt を**しない**（ForceAttackSec 版は位置固定 = 必中で、脱出率が測れない）
+	if (GXGearForceAttackLoop > 0.f)
+	{
+		static double NextForceLoopT = -1.0;
+		const double NowR = FPlatformTime::Seconds();
+		if (NextForceLoopT < 0.0)
+		{
+			NextForceLoopT = NowR + GXGearForceAttackLoop;
+		}
+		if (NowR >= NextForceLoopT)
+		{
+			NextForceLoopT = NowR + GXGearForceAttackLoop;
+			APlayerController* LPC = GetWorld()->GetFirstPlayerController();
+			AXGearPawn* LP = LPC ? Cast<AXGearPawn>(LPC->GetPawn()) : nullptr;
+			AXGearWarden* LW = nullptr;
+			float BestD = 1e9f;
+			for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+			{
+				if (!LP)
+				{
+					break;
+				}
+				const float D = FVector::Dist2D(It->GetActorLocation(), LP->GetActorLocation());
+				if (D < BestD)
+				{
+					BestD = D;
+					LW = *It;
+				}
+			}
+			if (LP && LW && !LP->IsDying())
+			{
+				LW->DebugForceAttack(LP);
+			}
 		}
 	}
 

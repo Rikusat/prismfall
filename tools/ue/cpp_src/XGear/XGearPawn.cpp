@@ -28,6 +28,7 @@
 #include "XGearClashDummy.h"
 #include "XGearF1GameMode.h"
 #include "XGearGameMode.h"
+#include "XGearGearOrb.h"   // v27 打ち上げ球（docs/31）
 #include "XGearMob.h"
 #include "XGearMovementComponent.h"
 #include "XGearPickup.h"
@@ -170,6 +171,19 @@ void AXGearPawn::AwardStallCredit()
 // ===== v14 A-1 消灯走行（docs/27 §A-1）=====
 //   キーは CFG で差し替え可能（既定 C）。未使用キーから選定 = W/A/S/D・Shift・Ctrl・Space・
 //   Q・E・B・V・R・マウス左右 は既に使用済み（XGearPawn の入力読み取りを実測して確認）。
+// v27 打ち上げ球（docs/31 §10: キー = G は Ric 裁定待ち → 既定値として実装・一言で変更可）
+static TAutoConsoleVariable<FString> CVarXGearGorbKey(
+	TEXT("xgear.GorbKey"), TEXT("G"),
+	TEXT("打ち上げ球の発射キー（docs/31 §1.2。リマップ可）"));
+static float GXGearGorbTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearGorbTest(
+	TEXT("xgear.GorbTest"), GXGearGorbTest,
+	TEXT("v27 リグ: この秒に発射 + 的を 10m にホールド（0=無効）"), ECVF_Cheat);
+static float GXGearGorbStealthTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearGorbStealthTest(
+	TEXT("xgear.GorbStealthTest"), GXGearGorbStealthTest,
+	TEXT("v27 リグ: この秒に的を消灯（D-2 検証。0=無効）"), ECVF_Cheat);
+
 static TAutoConsoleVariable<FString> CVarXGearStealthKey(
 	TEXT("xgear.StealthKey"), TEXT("C"),
 	TEXT("A-1 消灯走行のキー名（例 C / X / F）。リマップ用"));
@@ -203,11 +217,23 @@ static FAutoConsoleVariableRef CVarXGearGearEmissiveMul(
 
 // v8.1 設計変更5: R = ロックオン。既定 = ソフト（対象マーク + HUD 強調 + カメラ緩バイアス。
 // 機首は自動旋回しない = 位置取りの読み合い（側背面・回転方向）を自動化しない = 蟲毒原則1 保護）。
-// xgear.HardLock 1 = カメラ + 機首の完全追尾（比較検証用・既定 OFF・Ric 最終裁定待ち）
-static int32 GXGearHardLock = 0;
-static FAutoConsoleVariableRef CVarXGearHardLock(
-	TEXT("xgear.HardLock"), GXGearHardLock,
-	TEXT("R lock-on stage2: 1 = camera+nose full tracking (default 0 = soft lock only)"));
+// v27 docs/18 §8b-2.3: ロックオン 3 モード（旧 xgear.HardLock は廃止 = 死んだ cvar を残さない）
+static int32 GXGearLockMode = 0;
+static FAutoConsoleVariableRef CVarXGearLockMode(
+	TEXT("xgear.LockMode"), GXGearLockMode,
+	TEXT("0 = PE ハード + 対機体ソフト（既定・推奨） / 1 = 一律ハード / 2 = 一律ソフト"));
+
+// v27 §8b-2.5: ロックオン無人検証リグ。N 秒ごとに R 押下相当（未ロック時のみ取得）。既定 OFF
+static float GXGearLockTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearLockTest(
+	TEXT("xgear.LockTest"), GXGearLockTest,
+	TEXT("v27 リグ: この秒間隔で R 押下相当の取得を試みる（0=無効）"), ECVF_Cheat);
+
+// v27 docs/18 §4.1b-5: ダッシュ較正リグ（予告に反応遅延つきで自動ダッシュ。既定 OFF）
+static int32 GXGearDashEscapeTest = 0;
+static FAutoConsoleVariableRef CVarXGearDashEscapeTest(
+	TEXT("xgear.DashEscapeTest"), GXGearDashEscapeTest,
+	TEXT("1 = Guardian の予告に反応遅延（0.10〜0.40s 決定論）つきで自動ダッシュ（較正用）"), ECVF_Cheat);
 
 // ヒットストップ（docs/18 §6）: グローバル微小 dilation を実時間で復元
 static double GXGearHitStopUntilReal = 0.0;
@@ -333,7 +359,7 @@ float AXGearPawn::VMaxEff() const
 {
 	// v13 E-1: 寄生中は速度 −15%（凍結値ではなく CFG。失速へ押す圧であり即死ではない）
 	return HndClass[HndClassIdx].VMax * EvoVmax[FMath::Clamp(EvoStage, 1, 3) - 1]
-		* ParasiteSpeedMul() * StealthSpeedMul();
+		* DebuffSlowMul() * StealthSpeedMul();   // v27 D-3: 寄生は SLOW 族へ（min 合成・非乗算）。消灯は対価なので従来どおり乗算
 }
 float AXGearPawn::Omega0Eff() const
 {
@@ -517,6 +543,83 @@ FXGearClashParty AXGearPawn::MakeParty() const
 
 void AXGearPawn::Tick(float DeltaSeconds)
 {
+	// v27 ダッシュ較正リグ（docs/18 §4.1b-5）: 予告への反応（遅延つき）を無人で再現する
+	if (GXGearDashEscapeTest && !bWindupDashDone
+	    && GetWorld()->GetTimeSeconds() >= WindupReactAt)
+	{
+		bWindupDashDone = true;
+		const FVector Away = (GetActorLocation() - WindupFromCm).GetSafeNormal2D();
+		if (!Away.IsNearlyZero())
+		{
+			EscapeYaw = Away.Rotation().Yaw;
+			SetActorRotation(FRotator(0.f, EscapeYaw, 0.f));   // radial-out を向く
+		}
+		if (TriggerDash(TEXT("EscapeRig")))
+		{
+			// 🔴 初版の欠陥: 向きを 1 回セットしても **AutoPilot が次 tick で再操舵して戻す**
+			//    （実測 脱出 4/16 = ダッシュが任意方向へ吐かれていた）。窓の間は毎 tick 維持する。
+			EscapeSteerUntil = GetWorld()->GetTimeSeconds() + 1.2;
+		}
+	}
+	if (GXGearDashEscapeTest && GetWorld()->GetTimeSeconds() < EscapeSteerUntil)
+	{
+		SetActorRotation(FRotator(0.f, EscapeYaw, 0.f));   // リグ専用: 脱出方向を保持
+	}
+	// v27 LockTest リグ: UpdateLockOn は人間入力経路（PollInput）にあり **AutoPilot では呼ばれない**
+	// （実測 [LOCK] 0 件で発覚）。リグ有効時は Tick からも回す（二重呼びは辺検出で無害）。
+	if (GXGearLockTest > 0.f)
+	{
+		if (APlayerController* LPC = Cast<APlayerController>(GetController()))
+		{
+			UpdateLockOn(LPC);
+		}
+	}
+	// v27 GORB: CD 減算 + リグ（自機のみ）
+	GorbCdT = FMath::Max(0.f, GorbCdT - DeltaSeconds);
+	if (Cast<APlayerController>(GetController()))
+	{
+		const float SesT = float(GetWorld()->GetTimeSeconds());
+		static bool bGorbTestDone = false;
+		static bool bGorbStealthDone = false;
+		static TWeakObjectPtr<AXGearPawn> GorbHeldTarget;
+		if (GXGearGorbTest > 0.f && !bGorbTestDone && SesT >= GXGearGorbTest)
+		{
+			bGorbTestDone = true;
+			// 的 = 最寄りの徘徊機体を 10m 東にホールド（照射帯 + D-3 の同時付与を決定論で作る）
+			AXGearPawn* Near = nullptr;
+			float BestD = 1e9f;
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+			{
+				if (*It == this || It->IsDying())
+				{
+					continue;
+				}
+				const float D = FVector::Dist2D(It->GetActorLocation(), GetActorLocation());
+				if (D < BestD)
+				{
+					BestD = D;
+					Near = *It;
+				}
+			}
+			if (Near)
+			{
+				GorbHeldTarget = Near;
+				Near->DebugHoldAt(GetActorLocation() + FVector(10.f * M2CM, 0.f, 100.f), 18.f);
+				Near->AttachParasite(TEXT("GorbTest リグ（D-3 = 寄生×球の同時付与）"));
+			}
+			TryLaunchGorb(TEXT("GorbTest リグ"));
+		}
+		if (GXGearGorbStealthTest > 0.f && !bGorbStealthDone && SesT >= GXGearGorbStealthTest)
+		{
+			bGorbStealthDone = true;
+			if (AXGearPawn* HT = GorbHeldTarget.Get())
+			{
+				HT->StealthT = 8.f;   // D-2: 消灯した的は撃たれなくなる（実証）
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[GORB] リグ: 的 %s を消灯（D-2 = 以後の照射が止まるはず）"), *HT->GetName());
+			}
+		}
+	}
 	Super::Tick(DeltaSeconds);
 	TickParasite(DeltaSeconds);   // v13 E-1: 寄生の時限・演出・消滅
 	TickStealth(DeltaSeconds);    // v14 A-1: 消灯走行の時限・発光停止・解除フレア
@@ -853,6 +956,7 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		++GXGearHndDashCount;
 		DashCDT = HND_DashCD;
 		DashBoostT = HND_DashDur;
+		LastDashStartT = GetWorld()->GetTimeSeconds();   // v27 [DASH] 判定用
 		AddRpm(-HND_DashRpm);
 		UE_LOG(LogTemp, Log, TEXT("[HND] Dash（Δv %.1f/%.2fs CD %.1f） v=%.1fm/s"),
 		       HND_DashDv, HND_DashDur, HND_DashCD, Sp);
@@ -917,6 +1021,14 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 			}
 		}
 		bStealthKeyPrev = bDown;
+		// v27 打ち上げ球（docs/31。キー既定 G / xgear.GorbKey）
+		const FString GKeyName = CVarXGearGorbKey.GetValueOnGameThread();
+		const bool bGDown = PC->IsInputKeyDown(FKey(FName(*GKeyName)));
+		if (bGDown && !bGorbKeyPrev)
+		{
+			TryLaunchGorb(TEXT("キー入力"));
+		}
+		bGorbKeyPrev = bGDown;
 	}
 }
 
@@ -994,7 +1106,8 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 		{
 			const float TgtYaw = To.GetSafeNormal2D().Rotation().Yaw;
 			const float DYaw = FMath::FindDeltaAngleDegrees(BaseYaw, TgtYaw);
-			DesiredYaw = GXGearHardLock ? TgtYaw
+			// v27: hard は取得時に LockMode × 対象クラスで決まる（bLockHard = §8b-2.3）
+			DesiredYaw = bLockHard ? TgtYaw
 			           : BaseYaw + FMath::Clamp(DYaw, -LOCK_CamBiasDeg, LOCK_CamBiasDeg);
 		}
 	}
@@ -1309,7 +1422,8 @@ void AXGearPawn::LapBotPilot(float Dt)
 	// 見えた障害物だけ回避 → 前照灯の効果が衝突数・回避数の差として計測できる
 	LapAvoidCd -= Dt;
 	{
-		const float VisM = XGearHeadlightOn() ? HL_RangeM * 0.75f : 15.f;
+		const float VisM = (XGearHeadlightOn() ? HL_RangeM * 0.75f : 15.f)
+			* BlindMul();   // v27 GORB BLIND: 視認距離 ×mul（docs/31 §2 の表 = v10 視認イベントを再利用）
 		FHitResult VisHit;
 		FCollisionQueryParams VP(SCENE_QUERY_STAT(BotVis), false, this);
 		const FVector F = GetActorForwardVector().GetSafeNormal2D();
@@ -1441,6 +1555,7 @@ void AXGearPawn::AutoPilot(float Dt)
 			++GXGearHndDashCount;
 			DashCDT = HND_DashCD;
 			DashBoostT = HND_DashDur;
+			LastDashStartT = GetWorld()->GetTimeSeconds();   // v27 [DASH] 判定用
 			AddRpm(-HND_DashRpm);
 			UE_LOG(LogTemp, Log, TEXT("[HND] AutoPilot Dash v0=%.1f"), Sp);
 			if (GXGearHndBench)
@@ -2434,36 +2549,74 @@ void AXGearPawn::ApplyGearScale(float NewScale)
 
 void AXGearPawn::UpdateLockOn(APlayerController* PC)
 {
-	const bool bLockKey = PC->IsInputKeyDown(EKeys::R);
+	// v27 リグ: LockTest = 周期的な R 押下相当（**未ロック時の取得のみ**。解除は挙動を汚すのでしない）
+	bool bSynthetic = false;
+	if (GXGearLockTest > 0.f && !LockTarget.IsValid())
+	{
+		const double NowT = GetWorld()->GetTimeSeconds();
+		if (NowT >= NextLockTestT)
+		{
+			NextLockTestT = NowT + GXGearLockTest;
+			bSynthetic = true;
+		}
+	}
+	const bool bLockKey = PC->IsInputKeyDown(EKeys::R) || bSynthetic;
 	if (bLockKey && !bPrevLockKey)
 	{
 		if (LockTarget.IsValid())
 		{
 			UE_LOG(LogTemp, Log, TEXT("[LOCK] 解除（R 再押下）"));
 			LockTarget = nullptr;
+			bLockHard = false;
+			LockOccludeT = 0.f;
 		}
 		else
 		{
-			// 取得: 前方 ±75° / LOCK_RangeM 内の最寄り（Mob → 敵機体 → Guardian の順で同距離帯を評価）
-			AActor* Best = nullptr;
-			float BestD = LOCK_RangeM;
-			auto Consider = [&](AActor* A, float PriorityBonusM)
+			// v27 §8b-2.1: **画面中心（カメラ前方）から角距離が最小**の対象。PE を含む。
+			// 🔴 機首基準にしない — CAM_V10Pitch −1° + ScreenLift +8.5° で機首と画面は食い違う。
+			// 旧規則（距離最小 + PE −5m）は廃止。ただし**影の旧規則**を並走させ、不一致をログに出す
+			// = 新規則が実際に効いていることの機械証明（§8b-2.5）。
+			const FVector CamPos = Camera ? Camera->GetComponentLocation() : GetActorLocation();
+			const FVector CamDir = Camera ? Camera->GetComponentRotation().Vector()
+			                              : GetActorForwardVector();
+			AActor* Best = nullptr;          // 新規則: 角距離最小
+			float BestAng = LOCK_ScreenConeDeg;
+			float BestDist = 0.f;
+			AActor* OldBest = nullptr;       // 影の旧規則: 距離最小（PE −5m・前方 ±75°）
+			float OldBestD = LOCK_RangeM;
+			auto Consider = [&](AActor* A, float OldBonusM)
 			{
 				const FVector To = A->GetActorLocation() - GetActorLocation();
 				const float D = To.Size2D() / M2CM;
+				if (D > LOCK_RangeM)
+				{
+					return;
+				}
+				// 新規則: カメラ前方との 3D 角距離
+				const FVector ToCam = (A->GetActorLocation() - CamPos).GetSafeNormal();
+				const float Ang = FMath::RadiansToDegrees(
+					FMath::Acos(FMath::Clamp(FVector::DotProduct(CamDir.GetSafeNormal(), ToCam),
+					                         -1.f, 1.f)));
+				if (Ang < BestAng)
+				{
+					BestAng = Ang;
+					BestDist = D;
+					Best = A;
+				}
+				// 影の旧規則（v8.1）: 前方 ±75° / 距離 − ボーナス
 				const float Dot = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(),
 				                                      To.GetSafeNormal2D());
-				if (D < BestD + PriorityBonusM && Dot > 0.26f)   // cos75°
+				if (D < OldBestD + OldBonusM && Dot > 0.26f)
 				{
-					BestD = D - PriorityBonusM;
-					Best = A;
+					OldBestD = D - OldBonusM;
+					OldBest = A;
 				}
 			};
 			for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
 			{
 				if (It->MobState != EMobState::Dead)
 				{
-					Consider(*It, 5.f);   // 主獲物 = PE を少し優先
+					Consider(*It, 5.f);
 				}
 			}
 			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
@@ -2478,13 +2631,32 @@ void AXGearPawn::UpdateLockOn(APlayerController* PC)
 				Consider(*It, 0.f);
 			}
 			LockTarget = Best;
-			UE_LOG(LogTemp, Log, TEXT("[LOCK] %s（R / dist %.0fm / hard=%d）"),
-			       Best ? *Best->GetName() : TEXT("対象なし"), Best ? BestD : 0.f, GXGearHardLock);
+			LockOccludeT = 0.f;
+			// §8b-2.3: hard = 一律(1) or 分岐既定(0)で対象が PE のとき。2 = 一律ソフト
+			bLockHard = Best && (GXGearLockMode == 1
+			                     || (GXGearLockMode == 0 && Cast<AXGearMob>(Best) != nullptr));
+			if (Best)
+			{
+				UE_LOG(LogTemp, Log,
+				       TEXT("[LOCK] 選定 %s 角距離 %.1f° 距離 %.0fm mode=%s%s"),
+				       *Best->GetName(), BestAng, BestDist,
+				       bLockHard ? TEXT("hard") : TEXT("soft"),
+				       (OldBest && OldBest != Best)
+				           ? *FString::Printf(TEXT("｜🔎 旧規則なら %s（距離 %.0fm）= 規則差が実働"),
+				                              *OldBest->GetName(), OldBestD)
+				           : TEXT(""));
+			}
+			else
+			{
+				UE_LOG(LogTemp, Log, TEXT("[LOCK] 対象なし（円錐 %.0f° / %.0fm 内に候補なし）"),
+				       LOCK_ScreenConeDeg, LOCK_RangeM);
+			}
 		}
 	}
 	bPrevLockKey = bLockKey;
 
-	// 喪失条件: 死亡/非表示/距離
+	// 喪失条件（v27 §8b-2.4）: 死亡/非表示/距離/**遮蔽 N 秒**。
+	// 🔴 喪失後に自動で別対象へ再選定しない（勝手に吸い付くと意図しない突撃になる。再選定は R）
 	if (AActor* T = LockTarget.Get())
 	{
 		bool bDrop = FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM > LOCK_BreakM
@@ -2497,10 +2669,27 @@ void AXGearPawn::UpdateLockOn(APlayerController* PC)
 		{
 			bDrop |= P2->IsDying();
 		}
+		const TCHAR* Why = TEXT("距離/死亡");
+		if (!bDrop && Camera)
+		{
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearLockOcclude), false, this);
+			Q.AddIgnoredActor(T);
+			FHitResult Hit;
+			const bool bBlocked = GetWorld()->LineTraceSingleByChannel(
+				Hit, Camera->GetComponentLocation(), T->GetActorLocation(), ECC_Visibility, Q);
+			LockOccludeT = bBlocked ? LockOccludeT + GetWorld()->GetDeltaSeconds() : 0.f;
+			if (LockOccludeT >= LOCK_OccludeSec)
+			{
+				bDrop = true;
+				Why = TEXT("遮蔽");
+			}
+		}
 		if (bDrop)
 		{
-			UE_LOG(LogTemp, Log, TEXT("[LOCK] 喪失（距離/死亡）"));
+			UE_LOG(LogTemp, Log, TEXT("[LOCK] 喪失（%s）— 自動再選定はしない（§8b-2.4）"), Why);
 			LockTarget = nullptr;
+			bLockHard = false;
+			LockOccludeT = 0.f;
 		}
 	}
 
@@ -2526,7 +2715,7 @@ void AXGearPawn::UpdateLockOn(APlayerController* PC)
 	}
 
 	// 第2段（xgear.HardLock）: 機首の完全追尾 = ステア注入（プレイヤーの左右入力より優先）
-	if (GXGearHardLock && LockTarget.IsValid())
+	if (bLockHard && LockTarget.IsValid())
 	{
 		const FVector To = LockTarget.Get()->GetActorLocation() - GetActorLocation();
 		const float DYaw = FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw,
@@ -2626,13 +2815,22 @@ void AXGearPawn::ApplyLookOverrides()
 	}
 	const bool bEv = GXGearExposureEV > -99.f;
 	const bool bGamma = GXGearGamma > 0.f;
-	if (!bEv && !bGamma)
+	// v27 GORB BLIND（docs/31 §2: プレイヤー = ポストプロセス / ボット = 視認距離 ×mul）
+	const bool bBlind = GetWorld()->GetTimeSeconds() < GorbBlindUntil && GorbBlindMul < 1.f;
+	if (!bEv && !bGamma && !bBlind)
 	{
 		Camera->PostProcessBlendWeight = 0.f;   // ノブ未使用 = レベル側 PPV に完全に委ねる
 		return;
 	}
 	FPostProcessSettings& S = Camera->PostProcessSettings;
 	Camera->PostProcessBlendWeight = 1.f;
+	S.bOverride_DepthOfFieldFstop = bBlind;
+	S.bOverride_DepthOfFieldFocalDistance = bBlind;
+	if (bBlind)
+	{
+		S.DepthOfFieldFstop = FMath::Max(0.4f, 4.f * GorbBlindMul);   // 強い球ほど開く
+		S.DepthOfFieldFocalDistance = 50.f;                           // 0.5m 先を溶かす
+	}
 	S.bOverride_AutoExposureMethod = bEv;
 	S.bOverride_AutoExposureBias = bEv;
 	S.bOverride_AutoExposureApplyPhysicalCameraExposure = bEv;
@@ -2896,7 +3094,9 @@ void AXGearPawn::ResolveClashes()
 		}
 		Seen.Add(Other);
 
-		if (const float* Last = LastClashTime.Find(Other); Last && TimeNow - *Last < ClashPairCooldown)
+		// v27 §8b-2.2: PE は短い再判定間隔（連続アタックの成立条件）。対人 1.8s は不変。
+		const float PairCdLimit = Cast<AXGearMob>(Other) ? PEClashCooldown : ClashPairCooldown;
+		if (const float* Last = LastClashTime.Find(Other); Last && TimeNow - *Last < PairCdLimit)
 		{
 			continue;
 		}
@@ -3180,5 +3380,155 @@ void AXGearPawn::DrawDebug() const
 				bChasedByWarden ? TEXT("!!! WARDEN が来る — 回転を上げろ（Shift）!!!")
 				                : TEXT("!! VULNERABLE — 回転を上げろ（Shift）!!"));
 		}
+	}
+}
+
+// ===== v27 ダッシュ再定義（docs/18 §4.1b）==============================================
+void AXGearPawn::NotifyGuardianWindup(const FVector& PredictCm, float RadiusM, float WindupSec)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	WindupNoticeT = Now;
+	WindupFromCm = PredictCm;
+	if (DashCDT > 0.f)
+	{
+		// 🔴 使い所を間違えた頻度の計測（§4.1b-5）。予告は来たが、もう「どけない」
+		++DashCdBlockedOnWindup;
+		UE_LOG(LogTemp, Log, TEXT("[DASH] CD 中に予告を受けた（残 %.1fs / 累計 %d 回）%s"),
+		       DashCDT, DashCdBlockedOnWindup, *GetName());
+	}
+	if (GXGearDashEscapeTest)
+	{
+		// 反応遅延 = 決定論ハッシュ（BotNoise と同系 = 再現可能な乱数。Date/rand は使わない）
+		const float H = FMath::Frac(FMath::Sin(GetUniqueID() * 12.9898f
+		                                       + float(int32(Now * 7.0)) * 78.233f) * 43758.5453f);
+		WindupReactDelay = DASH_ReactMinSec + H * (DASH_ReactMaxSec - DASH_ReactMinSec);
+		WindupReactAt = Now + WindupReactDelay;
+		bWindupDashDone = false;
+	}
+}
+
+bool AXGearPawn::TriggerDash(const TCHAR* Why)
+{
+	if (bDying)
+	{
+		return false;
+	}
+	if (DashCDT > 0.f || Energy < DashEnergyCost)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[DASH] 発動不可(%s) CD=%.1fs E=%.0f %s"),
+		       Why, DashCDT, Energy, *GetName());
+		return false;
+	}
+	SpendEnergy(DashEnergyCost);
+	++GXGearHndDashCount;
+	DashCDT = HND_DashCD;
+	DashBoostT = HND_DashDur;
+	LastDashStartT = GetWorld()->GetTimeSeconds();
+	AddRpm(-HND_DashRpm);
+	UE_LOG(LogTemp, Log, TEXT("[DASH] 発動(%s) 遅延=%.2fs v=%.1fm/s %s"),
+	       Why, WindupReactDelay, GetVelocity().Size2D() / M2CM, *GetName());
+	return true;
+}
+
+// ===== v27 打ち上げ球 GEAR_ORB（docs/31）================================================
+void AXGearPawn::ApplyGorbSlow(float Mul, float Sec, const FString& Src)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	// D-3: 最強 1 本のみ。弱い球は上書きしない（強い方が生きている間は無視）
+	if (Now >= GorbSlowUntil || Mul < GorbSlowMul)
+	{
+		GorbSlowMul = Mul;
+		GorbSlowUntil = Now + Sec;
+	}
+	else if (FMath::IsNearlyEqual(Mul, GorbSlowMul))
+	{
+		GorbSlowUntil = FMath::Max(GorbSlowUntil, Now + Sec);   // 同強度は延長のみ
+	}
+	// D-3 の機械検証: 寄生と同時なら「min 合成（非乗算）」をその場で証明する
+	if (HasParasite())
+	{
+		++XGearGorb::Stats().D3StackChecks;
+		const float Eff = DebuffSlowMul();
+		const float WouldMultiply = PARA_SpeedMul * GorbSlowMul;
+		if (Eff < FMath::Min(PARA_SpeedMul, GorbSlowMul) - 0.001f)
+		{
+			++XGearGorb::Stats().D3StackViolations;
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[GORB] D-3 検証 %s: SLOW=%.2f 寄生=%.2f → 実効=%.2f（乗算なら %.3f）%s"),
+		       *GetName(), GorbSlowMul, PARA_SpeedMul, Eff, WouldMultiply,
+		       FMath::IsNearlyEqual(Eff, FMath::Min(PARA_SpeedMul, GorbSlowMul))
+		           ? TEXT("✅ 最強1本") : TEXT("🔴 規則外"));
+	}
+}
+
+void AXGearPawn::ApplyGorbBlind(float Mul, float Sec, const FString& Src)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	// 強度は最強の 1 本（min）・時間はリフレッシュ（docs/31 §2.1）
+	GorbBlindMul = (Now < GorbBlindUntil) ? FMath::Min(GorbBlindMul, Mul) : Mul;
+	GorbBlindUntil = FMath::Max(GorbBlindUntil, Now + Sec);
+}
+
+float AXGearPawn::DebuffSlowMul() const
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	float M = 1.f;
+	if (HasParasite())
+	{
+		M = FMath::Min(M, PARA_SpeedMul);
+	}
+	if (Now < GorbSlowUntil)
+	{
+		M = FMath::Min(M, GorbSlowMul);
+	}
+	return M;
+}
+
+float AXGearPawn::BlindMul() const
+{
+	return (GetWorld()->GetTimeSeconds() < GorbBlindUntil) ? GorbBlindMul : 1.f;
+}
+
+void AXGearPawn::TryLaunchGorb(const TCHAR* Why)
+{
+	if (bDying)
+	{
+		return;
+	}
+	bool bValid = false;
+	const TArray<FGorbDef>& Defs = XGearGorb::Registry(bValid);
+	if (!bValid || Defs.Num() == 0)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 発射不可: レジストリ無効（起動ログの 🔴 を直す）"));
+		return;
+	}
+	if (GorbCdT > 0.f)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[GORB] CD 中（残 %.1fs）%s"), GorbCdT, *GetName());
+		return;
+	}
+	if (Energy < GORB_EnergyCost)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[GORB] Energy 不足（%.0f/%.0f）"), Energy, GORB_EnergyCost);
+		return;
+	}
+	if (GorbActive >= GORB_MaxActive)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[GORB] MaxActive 到達（%d）"), GorbActive);
+		return;
+	}
+	const FGorbDef& D = Defs[0];   // 基本実装 = 全機 ORB_STD（per-gear 割当は docs/31 §9 将来枠）
+	SpendEnergy(GORB_EnergyCost);
+	GorbCdT = GORB_CDSec;
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AXGearGearOrb* Orb = GetWorld()->SpawnActor<AXGearGearOrb>(
+		AXGearGearOrb::StaticClass(),
+		GetActorLocation() + FVector(0.f, 0.f, 120.f), FRotator::ZeroRotator, SP);
+	if (Orb)
+	{
+		++GorbActive;
+		Orb->Setup(this, D);
 	}
 }

@@ -1627,6 +1627,18 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			// 直進を続ければ当たり、変針・減速で裏切れる（§2b.2 の回避可能性の v9 形）
 			const bool bInRange = T && !T->IsImmune() && !T->IsDying()
 				&& FVector::Dist2D(T->GetActorLocation(), PredictLoc) / M2CM < WardenAttackRangeM;
+			// v27 [DASH] 判定（docs/18 §4.1b-5）: 予告 → （ダッシュ）→ 円外/円内 を 1 行で機械判定。
+			// 成功率が 0% でも 100% でも不合格（読みが問われる帯に較正する）。
+			if (T)
+			{
+				const float HitDistM = FVector::Dist2D(T->GetActorLocation(), PredictLoc) / M2CM;
+				const bool bDashed = T->LastDashStartT >= T->WindupNoticeT
+					&& T->LastDashStartT <= GetWorld()->GetTimeSeconds();
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[DASH] 判定 対象=%s dash=%d 遅延=%.2fs 距離=%.1fm/半径=%.1fm → %s"),
+				       *T->GetName(), bDashed ? 1 : 0, T->WindupReactDelay, HitDistM,
+				       WardenAttackRangeM, bInRange ? TEXT("被弾") : TEXT("🟢 脱出"));
+			}
 			if (bInRange && T->IsVulnerable())
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[WARDEN] %s ATTACK 命中 → 執行"), *GetName());
@@ -1888,6 +1900,12 @@ void AXGearWarden::PreparePredict(AXGearPawn* T)
 	UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s 予測着弾 (%.0f, %.0f)m（PredictSec %.1f / 対象速度 %.1fm/s）"),
 	       *GetName(), PredictLoc.X / M2CM, PredictLoc.Y / M2CM, WardenPredictSec,
 	       T ? T->GetVelocity().Size2D() / M2CM : 0.f);
+	// v27 docs/18 §4.1b: 予告の発生を対象へ届ける（[DASH] 計測 + 較正リグの入力）。
+	// 実経路（Attack 突入）とリグ（DebugForceAttack）の両方がここを通る = 単一の関所。
+	if (T)
+	{
+		T->NotifyGuardianWindup(PredictLoc, WardenAttackRangeM, WardenWindupSec);
+	}
 }
 
 void AXGearWarden::DebugForceAttack(AXGearPawn* T)
