@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v27 (2026-08-20 ダッシュ再定義/扉271m/ロックオン/打ち上げ球)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v28 (2026-08-20 打ち上げ球 = 縄張りシステム)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -907,4 +907,6 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float GORB_CDSec           = 20.0f;
 	constexpr float GORB_EnergyCost      = 20.f;
 	constexpr int32 GORB_MaxActive       = 1;      // 所有者あたり
+	// v28 縄張り（docs/31 v2）: 段階上限。registry の stages が何段でもここで頭打ち（可変は将来枠）
+	constexpr int32 GORB_MaxStage        = 3;
 }

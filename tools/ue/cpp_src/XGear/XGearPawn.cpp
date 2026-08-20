@@ -574,49 +574,70 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			UpdateLockOn(LPC);
 		}
 	}
-	// v27 GORB: CD 減算 + リグ（自機のみ）
+	// v28 GORB: CD 減算 + 縄張りリグ（docs/31 v2 §8。そらし→吸収→段階→免疫 を 2 体で実証）
 	GorbCdT = FMath::Max(0.f, GorbCdT - DeltaSeconds);
 	if (Cast<APlayerController>(GetController()))
 	{
 		const float SesT = float(GetWorld()->GetTimeSeconds());
-		static bool bGorbTestDone = false;
-		static bool bGorbStealthDone = false;
-		static TWeakObjectPtr<AXGearPawn> GorbHeldTarget;
-		if (GXGearGorbTest > 0.f && !bGorbTestDone && SesT >= GXGearGorbTest)
+		static bool bT0Done = false;       // T0: 縄張り生成 + A(8m)/B(13m) ホールド + A に寄生
+		static bool bADone = false;        // T0+6: A が自球を差し出す（そらし → 吸収 → 段階2）
+		static bool bBDone = false;        // T0+19: B も差し出す（→ 段階3）※B の消灯検証の後
+		static TWeakObjectPtr<AXGearPawn> AgentA;
+		static TWeakObjectPtr<AXGearPawn> AgentB;
+		if (GXGearGorbTest > 0.f && !bT0Done && SesT >= GXGearGorbTest)
 		{
-			bGorbTestDone = true;
-			// 的 = 最寄りの徘徊機体を 10m 東にホールド（照射帯 + D-3 の同時付与を決定論で作る）
-			AXGearPawn* Near = nullptr;
-			float BestD = 1e9f;
+			bT0Done = true;
+			TArray<AXGearPawn*> Near;
 			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 			{
-				if (*It == this || It->IsDying())
+				if (*It != this && !It->IsDying())
 				{
-					continue;
-				}
-				const float D = FVector::Dist2D(It->GetActorLocation(), GetActorLocation());
-				if (D < BestD)
-				{
-					BestD = D;
-					Near = *It;
+					Near.Add(*It);
 				}
 			}
-			if (Near)
+			Near.Sort([this](const AXGearPawn& X, const AXGearPawn& Y)
 			{
-				GorbHeldTarget = Near;
-				Near->DebugHoldAt(GetActorLocation() + FVector(10.f * M2CM, 0.f, 100.f), 18.f);
-				Near->AttachParasite(TEXT("GorbTest リグ（D-3 = 寄生×球の同時付与）"));
+				return FVector::DistSquared2D(X.GetActorLocation(), GetActorLocation())
+					< FVector::DistSquared2D(Y.GetActorLocation(), GetActorLocation());
+			});
+			if (Near.Num() >= 1)
+			{
+				AgentA = Near[0];
+				Near[0]->DebugHoldAt(GetActorLocation() + FVector(8.f * M2CM, 0.f, 100.f), 40.f);
+				Near[0]->AttachParasite(TEXT("GorbTest リグ（D-3 = 寄生×球の同時付与）"));
 			}
-			TryLaunchGorb(TEXT("GorbTest リグ"));
+			if (Near.Num() >= 2)
+			{
+				AgentB = Near[1];
+				Near[1]->DebugHoldAt(GetActorLocation() + FVector(0.f, 13.f * M2CM, 100.f), 40.f);
+			}
+			TryLaunchGorb(TEXT("GorbTest リグ = 縄張り生成"));
 		}
-		if (GXGearGorbStealthTest > 0.f && !bGorbStealthDone && SesT >= GXGearGorbStealthTest)
+		if (bT0Done && !bADone && SesT >= GXGearGorbTest + 6.f)
 		{
-			bGorbStealthDone = true;
-			if (AXGearPawn* HT = GorbHeldTarget.Get())
+			bADone = true;
+			if (AXGearPawn* A = AgentA.Get())
 			{
-				HT->StealthT = 8.f;   // D-2: 消灯した的は撃たれなくなる（実証）
+				A->TryLaunchGorb(TEXT("リグ = A が通行料を差し出す（そらし）"));
+			}
+		}
+		if (bT0Done && !bBDone && SesT >= GXGearGorbTest + 19.f)
+		{
+			bBDone = true;
+			if (AXGearPawn* B = AgentB.Get())
+			{
+				B->TryLaunchGorb(TEXT("リグ = B も通行料を差し出す（段階3へ）"));
+			}
+		}
+		if (GXGearGorbStealthTest > 0.f && SesT >= GXGearGorbStealthTest
+		    && SesT < GXGearGorbStealthTest + DeltaSeconds * 2.f)
+		{
+			if (AXGearPawn* HB = AgentB.Get())
+			{
+				HB->StealthT = 6.f;   // D-2: 消灯した非貢献者は撃たれない（維持の確認）
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[GORB] リグ: 的 %s を消灯（D-2 = 以後の照射が止まるはず）"), *HT->GetName());
+				       TEXT("[GORB] リグ: 的 %s を消灯 6s（D-2 = 非貢献者でも照射が止まるはず）"),
+				       *HB->GetName());
 			}
 		}
 	}

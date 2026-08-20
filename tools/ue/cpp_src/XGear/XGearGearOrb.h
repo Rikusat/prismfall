@@ -1,16 +1,22 @@
-// XGearGearOrb.h — v27 打ち上げ球 GEAR_ORB（正典 = docs/31 / Ric 指示 2026-08-20）
+// XGearGearOrb.h — v28 打ち上げ球 = **縄張りシステム**（正典 = docs/31 v2 / Ric 裁定 2026-08-20）
 //
-// 🔴 命名（docs/31 §0.2）: 強化オーブ = ENERGY_ORB / [ORB] / AXGearOrb（既存・執行ドロップ）。
-//    打ち上げ球 = GEAR_ORB / **[GORB]** / AXGearGearOrb（本ファイル）。定数は GORB_*。
-//    衝突なしを実装前に確認済み（[GORB]・GEAR_ORB・GORB_ はコード全域で未使用だった）。
+// 🔴 v28 改訂（Ric 裁定 6 件）:
+//  1. **PE は攻撃対象から除外**（gears only）。球は PE 狩場の確保に使うもの —
+//     狩場を守る装置が獲物を撃ってはならない。D-4（Guardian 除外）は不変。
+//  2. **縄張りと通行料**: range 内の非貢献者の機体はレーザーを受ける。
+//     侵入者は**自球を打ち上げてそらせる**。
+//  3. **増長**: レーザーを吸収した球（decoy）は縄張り球に合体し**段階 +1**
+//     （威力・デバフ・範囲・高度が上昇）。
+//  4. **貢献者免疫**: 増長に携わった機体はその縄張り球のレーザーを受けない
+//     （🔴 **インスタンス単位**。寿命で消えて再打ち上げ = 白紙）。
+//  5. **高度 = 告知**: 段階に応じて上昇。遠くから縄張りの存在と格が読める。
+//  6. 意図 = スピード持ちの「ノーリスク乱入 → PE 横取り」の是正。
+//     デバフ → Guardian 執行 → ドロップ奪い合い（**創発**であり機械的な死刑ではない）。
 //
-// 設計の核（docs/31）:
-//  - FSM: LAUNCH → ASCEND → ARMING(3.0s) → ARMED ⇄ FIRING(windup 0.4s) → EXPIRE
-//  - 🔴 **HP ダメージを一切与えない**（死の経路 = 執行のみ）。効果はデバフのみ（SLOW/BLIND）
-//  - レジストリ = data/gear_orbs.txt（guardian_motions.txt 方式。**C++ に球名を書かない**）
-//  - 色 = 所有者の機体ライト色をランタイム注入（メッシュは無彩色 = 1 メッシュが全機体を兼ねる）
-//  - D-1 固定アンカー / D-2 消灯中はターゲット外 / キー=G — **3 件とも Ric 裁定待ち**（docs/31 §10。
-//    既定値として実装し、一言で変えられる形にしてある）
+// 不変: 死の経路 = 執行のみ（レーザーは HP を 1 も削らない）/ D-2 消灯はターゲット外
+// （= 対価を払わない唯一の侵入手段として**保護**）/ 貢献者同士の Clash に球は介入しない。
+//
+// 命名（docs/31 §0.2）: [GORB] / GORB_* / AXGearGearOrb（強化オーブ [ORB]/AXGearOrb と別物）。
 
 #pragma once
 
@@ -22,56 +28,69 @@ class AXGearPawn;
 class UStaticMeshComponent;
 class UPointLightComponent;
 
-// 効果プリミティブ（docs/31 §2）。新しい球 = 組合せ + パラメータ（データのみ）。
-// 新プリミティブの追加だけが C++ 変更（稀）。
 enum class EGorbPrim : uint8
 {
-	Slow,    // 速度低下（mul, sec）。スタック = 最強 1 本のみ（D-3）
-	Blind,   // 視界不良（mul, sec）。プレイヤー = PP / ボット = 視認距離 ×mul。時間はリフレッシュ
+	Slow,    // 速度低下。スタック = 最強 1 本のみ（D-3・寄生と min 合成）
+	Blind,   // 視界不良。プレイヤー = PP / ボット = 視認距離 ×mul
 };
 
 struct FGorbEffect
 {
 	EGorbPrim Prim = EGorbPrim::Slow;
-	float A = 1.f;      // SLOW: 速度倍率 / BLIND: 視認距離倍率
+	float A = 1.f;      // 段階が上書きする（stages 列）。sec はこちらが持つ
 	float Sec = 3.f;
+};
+
+// v28: 段階（docs/31 v2 §2）。registry の stages 列 = `slow,blind,range,height,beam / …`
+struct FGorbStage
+{
+	float SlowMul = 0.70f;
+	float BlindMul = 0.40f;
+	float RangeM = 20.f;
+	float HeightM = 6.f;
+	float BeamScale = 1.f;
 };
 
 struct FGorbDef
 {
-	FString Id;          // ORB_STD 等（重複 = 🔴）
+	FString Id;
 	FString Display;
 	FString Mesh;        // gear_orb/ 内のファイル名 or STD_PROXY
-	FString Anchor;      // fixed（基本実装）/ follow（将来枠 = スキーマのみ）
-	TArray<FGorbEffect> Effects;
-	float RangeM = 20.f;
+	FString Anchor;      // fixed（D-1 = Ric 裁定待ちの既定）/ follow（将来枠）
+	TArray<FGorbEffect> Effects;   // sec の単一真実源（mul は stages が上書き）
+	float RangeM = 20.f;           // stage1 の既定（stages 列が無い旧形式の互換）
 	float ArmSec = 3.f;
 	float LifeSec = 15.f;
 	float FireInterval = 2.f;
-	FString Targeting;   // nearest（基本実装）
-	float Hp = 0.f;      // 0 = 破壊不能（将来枠）
+	FString Targeting;   // nearest
+	float Hp = 0.f;
 	FString TintSource;  // owner_gear
+	TArray<FGorbStage> Stages;     // v28。最低 1 段（loader が保証）
 };
 
-// 検証の勘定（docs/31 §8）。音（XGearAudio）と同じ思想 = 判断した所で数え、デバイスに依存しない。
+// 検証の勘定（docs/31 v2 §8）。判断した所で数える = デバイス/描画に依存しない。
 struct FGorbStats
 {
 	int32 Launched = 0;
-	int32 Fired = 0;
-	int32 HpViolations = 0;      // 🔴 0 でなければ「殺さない」が破れている
-	int32 StealthSkipped = 0;    // D-2: 範囲内だが消灯中でスキップした回数（0 件主張の分母）
-	int32 D3StackChecks = 0;     // 寄生と同時付与を観測した回数
-	int32 D3StackViolations = 0; // 🔴 乗算になっていた回数（0 が条件）
+	int32 FiredAtGears = 0;      // 機体への照射
+	int32 Intrusions = 0;        // 侵入検知（非貢献者が range に入った edge）
+	int32 Diverts = 0;           // そらし（decoy を機体より優先した回数）
+	int32 Absorbs = 0;           // 吸収・合体（= 段階上昇の試行）
+	int32 MaxStageReached = 1;   // 到達した最大段階
+	int32 ImmuneSkips = 0;       // 貢献者を撃たなかった edge
+	int32 StealthSkipped = 0;    // D-2（消灯中の非貢献者を撃たなかった scan）
+	int32 PEInRangeScans = 0;    // 🔴 範囲内に PE がいた scan 数 = 「PE 非照射」の分母
+	int32 HpViolations = 0;      // 🔴 0 が条件（殺さない）
+	int32 D3StackChecks = 0;
+	int32 D3StackViolations = 0;
 	void Reset() { *this = FGorbStats(); }
 };
 
 namespace XGearGorb
 {
 	FGorbStats& Stats();
-	// レジストリ（単一真実源 = Content/XGear/Data/gear_orbs.txt。env XG_GORB_REGISTRY で差し替え =
-	// 陰性対照用）。bValid=false なら GORB は**うるさく**無効（silent pass にしない）。
 	const TArray<FGorbDef>& Registry(bool& bOutValid);
-	void LogVerification(float SessionSec);   // セッション終了時（GameMode から）
+	void LogVerification(float SessionSec);
 }
 
 UCLASS()
@@ -82,29 +101,48 @@ class XGEAR5_API AXGearGearOrb : public AActor
 public:
 	AXGearGearOrb();
 	virtual void Tick(float Dt) override;
-	virtual void BeginPlay() override;
 
-	// 所有者と定義を受け取って稼働開始（色 = 所有者の機体ライト色をここで注入）
 	void Setup(AXGearPawn* InOwner, const FGorbDef& InDef);
+
+	// v28 縄張り API
+	int32 CurStage() const { return Stage; }
+	float StageRangeM() const;
+	bool IsContributor(const AActor* A) const;
+	AXGearPawn* GetOwnerPawn() const { return OwnerPawn.Get(); }
+	bool IsConsumable() const;            // decoy として食べられる状態か
+	void NotifyConsumedInto(AXGearGearOrb* Territory);   // 合体で消滅（所有者の枠を解放）
 
 	enum class EPhase : uint8 { Ascend, Arming, Armed, Firing, Expire };
 
 private:
-	AActor* PickTarget() const;              // nearest。🔴 Guardian は**列挙すらしない**（D-4 = 構造的除外）
-	void Fire(AActor* T);                    // 効果適用（HP には一切触れない）+ ビーム演出
-	void SetGlow(float K);
+	struct FPick
+	{
+		AActor* Target = nullptr;
+		bool bDecoy = false;
+		int32 GearsInRange = 0;
+	};
+	FPick PickTarget();                   // v28: decoy 最優先 → 非貢献者の機体。PE は列挙しない
+	void Fire(AActor* T);
+	void ApplyStage(const TCHAR* Why);    // 段階の反映（範囲・高度目標・光量）+ ログ
+	const FGorbStage& St() const;
 
 	TWeakObjectPtr<AXGearPawn> OwnerPawn;
 	FGorbDef Def;
 	FLinearColor Tint = FLinearColor(0.7f, 0.3f, 1.f);
 	EPhase Phase = EPhase::Ascend;
+	int32 Stage = 1;
+	TSet<uint32> Contributors;            // 🔴 インスタンス単位（アクタと共に消える）
+	TSet<uint32> SeenInside;              // 侵入検知の edge 用
+	TSet<uint32> SeenImmune;              // 免疫スキップの edge 用
 	float PhaseT = 0.f;
 	float LifeT = 0.f;
+	float LifeSecEff = 15.f;              // LifeSec × xgear.GorbLifeMul（リグ専用ノブ）
 	float FireCdT = 0.f;
 	float ScanT = 0.f;
 	float BeamT = 0.f;
-	float TargetZCm = 0.f;
+	float BaseZCm = 0.f;                  // 打ち上げ地点の z（段階高度の基準）
 	TWeakObjectPtr<AActor> FireTarget;
+	bool bBeingConsumed = false;
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Beam;

@@ -1,10 +1,11 @@
-// XGearGearOrb.cpp — v27 打ち上げ球（正典 = docs/31）
+// XGearGearOrb.cpp — v28 縄張りシステム（正典 = docs/31 v2）
 #include "XGearGearOrb.h"
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
@@ -17,6 +18,13 @@
 
 using namespace XGearTuning;
 
+// リグ専用: 寿命倍率（検証連鎖 そらし→吸収→段階3→免疫 は ≈35s 必要で、出荷値 15s に収まらない。
+// 🔴 出荷値は変えない — 寿命の適正は Ric 調整枠 = docs/31 v2 §9）
+static float GXGearGorbLifeMul = 1.f;
+static FAutoConsoleVariableRef CVarXGearGorbLifeMul(
+	TEXT("xgear.GorbLifeMul"), GXGearGorbLifeMul,
+	TEXT("v28 リグ: 縄張り球の寿命倍率（既定 1.0 = 出荷値。検証連鎖の実証用）"), ECVF_Cheat);
+
 namespace XGearGorb
 {
 FGorbStats& Stats()
@@ -25,9 +33,6 @@ FGorbStats& Stats()
 	return S;
 }
 
-// ---- レジストリ（docs/31 §5。guardian_motions.txt と同方式）---------------------------
-// 🔴 起動時検証 = silent pass 封じ: パースエラー / id 重複 / mesh 不在は**全体を無効**にして
-//    毎回 🔴 を出す。「壊れた 1 行だけ黙って飛ばす」は次の不具合27 になる。
 static bool GParsed = false;
 static bool GValid = false;
 static TArray<FGorbDef> GDefs;
@@ -59,7 +64,6 @@ static bool ParseEffects(const FString& Src, TArray<FGorbEffect>& Out, FString& 
 		}
 		else
 		{
-			// 🔴 未知プリミティブは黙って既定にしない（docs/31 §5）
 			Err = FString::Printf(TEXT("未知のプリミティブ '%s'"), *Name);
 			return false;
 		}
@@ -81,6 +85,47 @@ static bool ParseEffects(const FString& Src, TArray<FGorbEffect>& Out, FString& 
 	return true;
 }
 
+// v28: stages 列 = `slow,blind,range,height,beam / slow,…`（docs/31 v2 §5）
+static bool ParseStages(const FString& Src, TArray<FGorbStage>& Out, FString& Err)
+{
+	TArray<FString> Rows;
+	Src.ParseIntoArray(Rows, TEXT("/"));
+	for (FString R : Rows)
+	{
+		R = R.TrimStartAndEnd();
+		if (R.IsEmpty())
+		{
+			continue;
+		}
+		TArray<FString> N;
+		R.ParseIntoArray(N, TEXT(","));
+		if (N.Num() != 5)
+		{
+			Err = FString::Printf(TEXT("段階は 5 値 slow,blind,range,height,beam（%d 値: '%s'）"),
+			                      N.Num(), *R);
+			return false;
+		}
+		FGorbStage S;
+		S.SlowMul = FCString::Atof(*N[0]);
+		S.BlindMul = FCString::Atof(*N[1]);
+		S.RangeM = FCString::Atof(*N[2]);
+		S.HeightM = FCString::Atof(*N[3]);
+		S.BeamScale = FCString::Atof(*N[4]);
+		if (S.SlowMul <= 0.f || S.SlowMul > 1.f || S.RangeM <= 0.f)
+		{
+			Err = FString::Printf(TEXT("値域外（slow=%.2f range=%.1f）: '%s'"), S.SlowMul, S.RangeM, *R);
+			return false;
+		}
+		Out.Add(S);
+	}
+	if (Out.Num() == 0)
+	{
+		Err = TEXT("段階が 0 個");
+		return false;
+	}
+	return true;
+}
+
 const TArray<FGorbDef>& Registry(bool& bOutValid)
 {
 	if (GParsed)
@@ -92,7 +137,6 @@ const TArray<FGorbDef>& Registry(bool& bOutValid)
 	GValid = false;
 	GDefs.Reset();
 
-	// env XG_GORB_REGISTRY = 陰性対照用の差し替え（空レジストリ / 壊した行のテスト）
 	FString Path = FPlatformMisc::GetEnvironmentVariable(TEXT("XG_GORB_REGISTRY"));
 	if (Path.IsEmpty())
 	{
@@ -101,8 +145,7 @@ const TArray<FGorbDef>& Registry(bool& bOutValid)
 	FString Text;
 	if (!FFileHelper::LoadFileToString(Text, *Path))
 	{
-		UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 レジストリが読めない: %s — GORB は無効"
-		       "（ready が data/gear_orbs.txt を Content/XGear/Data へ配る）"), *Path);
+		UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 レジストリが読めない: %s — GORB は無効"), *Path);
 		bOutValid = false;
 		return GDefs;
 	}
@@ -121,7 +164,7 @@ const TArray<FGorbDef>& Registry(bool& bOutValid)
 		Line.ParseIntoArray(C, TEXT("|"));
 		if (C.Num() < 12)
 		{
-			UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 列不足（%d/12）: %s"), C.Num(), *Line);
+			UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 列不足（%d/12+）: %s"), C.Num(), *Line);
 			bAnyError = true;
 			continue;
 		}
@@ -148,13 +191,38 @@ const TArray<FGorbDef>& Registry(bool& bOutValid)
 		D.Targeting = C[9];
 		D.Hp = FCString::Atof(*C[10]);
 		D.TintSource = C[11];
+		// v28: 13 列目 = stages。無い旧形式は effects/range/GORB_HeightM から 1 段を合成（互換）
+		if (C.Num() >= 13 && !C[12].IsEmpty())
+		{
+			if (!ParseStages(C[12], D.Stages, Err))
+			{
+				UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 stages パース失敗（%s）: %s"), *Err, *Line);
+				bAnyError = true;
+				continue;
+			}
+		}
+		else
+		{
+			FGorbStage S1;
+			for (const FGorbEffect& E : D.Effects)
+			{
+				(E.Prim == EGorbPrim::Slow ? S1.SlowMul : S1.BlindMul) = E.A;
+			}
+			S1.RangeM = D.RangeM;
+			S1.HeightM = GORB_HeightM;
+			D.Stages.Add(S1);
+		}
+		if (D.Stages.Num() > GORB_MaxStage)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[GORB] stages %d 段 > 上限 %d（CFG）— 上限で頭打ち"),
+			       D.Stages.Num(), GORB_MaxStage);
+		}
 		if (Ids.Contains(D.Id))
 		{
 			UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 orb_id 重複: %s"), *D.Id);
 			bAnyError = true;
 			continue;
 		}
-		// mesh 実在検査（STD_PROXY はプロキシ球なので免除）
 		if (D.Mesh != TEXT("STD_PROXY"))
 		{
 			const FString Stem = FPaths::GetBaseFilename(D.Mesh);
@@ -162,8 +230,7 @@ const TArray<FGorbDef>& Registry(bool& bOutValid)
 			if (!FPackageName::DoesPackageExist(Pkg))
 			{
 				UE_LOG(LogTemp, Error,
-				       TEXT("[GORB] 🔴 mesh 未取り込み: %s（%s）— glb を assets/ai_models/gear_orb/ に"
-				            "置いて ready（docs/31 §5 の 3 手）。SKIP しない = 全体を無効化"),
+				       TEXT("[GORB] 🔴 mesh 未取り込み: %s（%s）— SKIP しない = 全体を無効化"),
 				       *D.Mesh, *Pkg);
 				bAnyError = true;
 				continue;
@@ -173,21 +240,21 @@ const TArray<FGorbDef>& Registry(bool& bOutValid)
 		GDefs.Add(D);
 	}
 	GValid = !bAnyError && GDefs.Num() > 0;
-	// 起動ログ（docs/31 §5: 全 orb_id / mesh / effects を毎起動出力）
 	UE_LOG(LogTemp, Warning, TEXT("[GORB] レジストリ %s: %d 件（%s）"),
 	       GValid ? TEXT("OK") : TEXT("🔴 無効（上のエラーを直すまで GORB は出ない）"),
 	       GDefs.Num(), *Path);
 	for (const FGorbDef& D : GDefs)
 	{
-		FString Fx;
-		for (const FGorbEffect& E : D.Effects)
+		FString Stg;
+		for (int32 i = 0; i < D.Stages.Num(); ++i)
 		{
-			Fx += FString::Printf(TEXT("%s(%.2f,%.1fs) "),
-			                      E.Prim == EGorbPrim::Slow ? TEXT("SLOW") : TEXT("BLIND"), E.A, E.Sec);
+			const FGorbStage& S = D.Stages[i];
+			Stg += FString::Printf(TEXT("S%d(slow%.2f blind%.2f r%.0f h%.0f beam%.1f) "),
+			                       i + 1, S.SlowMul, S.BlindMul, S.RangeM, S.HeightM, S.BeamScale);
 		}
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[GORB]   %s | %s | mesh=%s | anchor=%s | %s| range=%.0fm arm=%.1fs life=%.0fs 間隔=%.1fs"),
-		       *D.Id, *D.Display, *D.Mesh, *D.Anchor, *Fx, D.RangeM, D.ArmSec, D.LifeSec, D.FireInterval);
+		       TEXT("[GORB]   %s | %s | mesh=%s | %s| arm=%.1fs life=%.0fs 間隔=%.1fs 対象=**gears only**"),
+		       *D.Id, *D.Display, *D.Mesh, *Stg, D.ArmSec, D.LifeSec, D.FireInterval);
 	}
 	bOutValid = GValid;
 	return GDefs;
@@ -202,17 +269,27 @@ void LogVerification(float SessionSec)
 		       TEXT("[GORB] 検証 t=%.0fs — 発射 0（出番なし。判定不能 = ✅ を主張しない）"), SessionSec);
 		return;
 	}
-	UE_LOG(LogTemp, Warning, TEXT("===== [GORB] v27 検証（docs/31 §8）t=%.0fs ====="), SessionSec);
-	UE_LOG(LogTemp, Warning, TEXT("[GORB] 発射 %d / 照射 %d / 消灯スキップ %d"),
-	       S.Launched, S.Fired, S.StealthSkipped);
-	UE_LOG(LogTemp, Warning, TEXT("[GORB] HP 変化 %d 件 %s"), S.HpViolations,
-	       S.HpViolations == 0 ? TEXT("✅ 殺さない（死の経路 = 執行のみ を厳守）")
-	                           : TEXT("🔴 デバフ砲台が HP を削っている — 即修正"));
+	UE_LOG(LogTemp, Warning, TEXT("===== [GORB] v28 検証（docs/31 v2 §8）t=%.0fs ====="), SessionSec);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[GORB] 発射 %d / 機体照射 %d / 侵入 %d / そらし %d / 吸収 %d / 最大段階 %d / 免疫スキップ %d"),
+	       S.Launched, S.FiredAtGears, S.Intrusions, S.Diverts, S.Absorbs, S.MaxStageReached,
+	       S.ImmuneSkips);
+	// 🔴 v28 の新・陰性対照: PE 非照射（v27 の「PE を撃つ」検証は設計変更で無効化）。
+	//    構造的に不可能（列挙しない）だが、**分母（範囲内に PE がいた scan）を出して**主張する。
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[GORB] PE 照射 0（構造的 = 列挙しない）/ 範囲内に PE がいた scan %d 回 %s"),
+	       S.PEInRangeScans,
+	       S.PEInRangeScans > 0 ? TEXT("✅ 分母あり = 「獲物を撃たない」が実証された")
+	                            : TEXT("— 判定不能: PE が範囲に入らなかった"));
+	UE_LOG(LogTemp, Warning, TEXT("[GORB] D-2 消灯スキップ %d / HP 変化 %d 件 %s"),
+	       S.StealthSkipped, S.HpViolations,
+	       S.HpViolations == 0 ? TEXT("✅ 殺さない（死の経路 = 執行のみ）")
+	                           : TEXT("🔴 レーザーが HP を削っている — 即修正"));
 	UE_LOG(LogTemp, Warning, TEXT("[GORB] D-3 スタック検査 %d 回 / 乗算違反 %d %s"),
 	       S.D3StackChecks, S.D3StackViolations,
 	       S.D3StackViolations == 0
-	           ? (S.D3StackChecks > 0 ? TEXT("✅ 最強 1 本のみ") : TEXT("— 判定不能: 同時付与の出番なし"))
-	           : TEXT("🔴 乗算スタックが起きている"));
+	           ? (S.D3StackChecks > 0 ? TEXT("✅ 最強 1 本のみ") : TEXT("— 判定不能: 同時付与なし"))
+	           : TEXT("🔴 乗算スタック"));
 	UE_LOG(LogTemp, Warning, TEXT("===== [GORB] END ====="));
 }
 }   // namespace XGearGorb
@@ -247,23 +324,48 @@ AXGearGearOrb::AXGearGearOrb()
 	}
 }
 
-void AXGearGearOrb::BeginPlay()
+const FGorbStage& AXGearGearOrb::St() const
 {
-	Super::BeginPlay();
+	const int32 Idx = FMath::Clamp(Stage - 1, 0, Def.Stages.Num() - 1);
+	return Def.Stages[Idx];
+}
+
+float AXGearGearOrb::StageRangeM() const
+{
+	return St().RangeM;
+}
+
+bool AXGearGearOrb::IsContributor(const AActor* A) const
+{
+	return A && Contributors.Contains(A->GetUniqueID());
+}
+
+bool AXGearGearOrb::IsConsumable() const
+{
+	return !bBeingConsumed && Phase != EPhase::Expire && IsValid(this);
+}
+
+void AXGearGearOrb::ApplyStage(const TCHAR* Why)
+{
+	const FGorbStage& S = St();
+	Light->SetAttenuationRadius(S.RangeM * M2CM);   // 🔴 光の届く範囲 = 効果範囲（v18 規律）
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[GORB] 段階 %d（%s）: SLOW %.2f / BLIND %.2f / 範囲 %.0fm / 高度 %.0fm / beam ×%.1f"),
+	       Stage, Why, S.SlowMul, S.BlindMul, S.RangeM, S.HeightM, S.BeamScale);
+	XGearGorb::Stats().MaxStageReached = FMath::Max(XGearGorb::Stats().MaxStageReached, Stage);
 }
 
 void AXGearGearOrb::Setup(AXGearPawn* InOwner, const FGorbDef& InDef)
 {
 	OwnerPawn = InOwner;
 	Def = InDef;
-	// 色 = 所有者の機体ライト色（docs/31 §4「1 つのメッシュが全機体の球を兼ねる」）。
-	// STD_PROXY は engine 球 = 無彩色。glb 版も無彩色出力が発注規格（§6）。
 	if (InOwner)
 	{
 		if (UPointLightComponent* PL = InOwner->FindComponentByClass<UPointLightComponent>())
 		{
 			Tint = PL->GetLightColor();
 		}
+		Contributors.Add(InOwner->GetUniqueID());   // 所有者 = 貢献者 #0
 	}
 	if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 2.0f))
 	{
@@ -273,28 +375,75 @@ void AXGearGearOrb::Setup(AXGearPawn* InOwner, const FGorbDef& InDef)
 	{
 		Beam->SetMaterial(0, BMid);
 	}
-	Body->SetWorldScale3D(FVector(1.2f));   // docs/31 §6: 直径 1.2m（engine 球 = 1m 基準）
+	Body->SetWorldScale3D(FVector(1.2f));
 	Light->SetLightColor(Tint.ToFColor(true));
-	Light->SetAttenuationRadius(Def.RangeM * M2CM);   // 🔴 光の届く範囲 = 効果範囲（見た目=判定 v18 規律）
 	Light->SetIntensity(800.f);
-	TargetZCm = GetActorLocation().Z + 6.0f * M2CM;   // GORB_HeightM 相当（Def 化は将来）
+	BaseZCm = GetActorLocation().Z;
+	Stage = 1;
+	LifeSecEff = Def.LifeSec * FMath::Max(0.1f, GXGearGorbLifeMul);
 	Phase = EPhase::Ascend;
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[GORB] launch %s by %s at (%.0f, %.0f)m tint=(%.2f,%.2f,%.2f) range=%.0fm"
-	            "（Guardian は対象外 = 列挙しない D-4 / 消灯中は撃たない D-2）"),
+	       TEXT("[GORB] territory 生成 %s by %s at (%.0f, %.0f)m tint=(%.2f,%.2f,%.2f)"
+	            "（gears only = PE を撃たない / Guardian 列挙せず D-4 / 消灯は撃たない D-2）%s"),
 	       *Def.Id, InOwner ? *InOwner->GetName() : TEXT("?"),
-	       GetActorLocation().X / M2CM, GetActorLocation().Y / M2CM,
-	       Tint.R, Tint.G, Tint.B, Def.RangeM);
+	       GetActorLocation().X / M2CM, GetActorLocation().Y / M2CM, Tint.R, Tint.G, Tint.B,
+	       GXGearGorbLifeMul != 1.f
+	           ? *FString::Printf(TEXT("〔リグ: 寿命 ×%.1f = %.0fs〕"), GXGearGorbLifeMul, LifeSecEff)
+	           : TEXT(""));
+	ApplyStage(TEXT("生成"));
 	++XGearGorb::Stats().Launched;
 }
 
-AActor* AXGearGearOrb::PickTarget() const
+void AXGearGearOrb::NotifyConsumedInto(AXGearGearOrb* Territory)
 {
-	// docs/31 §3: 敵のみ（所有者免疫）・PE 含む・**Guardian は列挙すらしない**（D-4 = 構造的除外。
-	// 王の代理がギアの道具で止まるのは格の崩壊）。選定 = nearest（基本実装）。
-	AActor* Best = nullptr;
-	float BestD = Def.RangeM;
+	// 合体で消滅（docs/31 v2: 差し出した球は消費される = CD・Energy・球の三重の代償）。
+	// 所有者の MaxActive 枠は解放（CD は通常どおり走り続ける）。
+	bBeingConsumed = true;
+	AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(), Tint, 0.9f);
+	if (AXGearPawn* O = OwnerPawn.Get())
+	{
+		O->GorbActive = FMath::Max(0, O->GorbActive - 1);
+	}
+	Destroy();
+}
+
+AXGearGearOrb::FPick AXGearGearOrb::PickTarget()
+{
+	// v28（docs/31 v2 §3）:
+	//  優先 1 = **そらし（decoy）**: range 内の「非貢献者が打ち上げた球」。
+	//  優先 2 = 非貢献者の機体（プレイヤー・徘徊）。消灯中は対象外（D-2）。
+	//  🔴 PE（AXGearMob）は**候補として列挙しない** — 狩場を守る装置が獲物を撃ってはならない
+	//     （v28 裁定1）。Guardian も従来どおり（D-4）。候補 iterator が無いことが構造的証明。
+	FPick Out;
 	const FVector Me = GetActorLocation();
+	const float R = St().RangeM;
+
+	// 優先 1: decoy
+	AXGearGearOrb* BestOrb = nullptr;
+	float BestOrbD = R;
+	for (TActorIterator<AXGearGearOrb> It(GetWorld()); It; ++It)
+	{
+		AXGearGearOrb* O = *It;
+		if (O == this || !O->IsConsumable())
+		{
+			continue;
+		}
+		AXGearPawn* OOwner = O->GetOwnerPawn();
+		if (!OOwner || IsContributor(OOwner))
+		{
+			continue;   // 貢献者の球は同盟 — 撃たない
+		}
+		const float D = FVector::Dist2D(O->GetActorLocation(), Me) / M2CM;
+		if (D <= R && (D < BestOrbD || !BestOrb))
+		{
+			BestOrbD = D;
+			BestOrb = O;
+		}
+	}
+
+	// 優先 2: 機体（＋侵入/免疫/D-2 の勘定）
+	AXGearPawn* BestPawn = nullptr;
+	float BestD = R;
 	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 	{
 		AXGearPawn* P = *It;
@@ -303,103 +452,150 @@ AActor* AXGearGearOrb::PickTarget() const
 			continue;
 		}
 		const float D = FVector::Dist2D(P->GetActorLocation(), Me) / M2CM;
-		if (D > Def.RangeM)
+		if (D > R)
 		{
+			SeenInside.Remove(P->GetUniqueID());
 			continue;
+		}
+		if (IsContributor(P))
+		{
+			if (!SeenImmune.Contains(P->GetUniqueID()))
+			{
+				SeenImmune.Add(P->GetUniqueID());
+				++XGearGorb::Stats().ImmuneSkips;
+				UE_LOG(LogTemp, Warning, TEXT("[GORB] 免疫スキップ %s（貢献者 = 通行料は支払い済み）"),
+				       *P->GetName());
+			}
+			continue;
+		}
+		if (!SeenInside.Contains(P->GetUniqueID()))
+		{
+			SeenInside.Add(P->GetUniqueID());
+			++XGearGorb::Stats().Intrusions;
+			UE_LOG(LogTemp, Warning, TEXT("[GORB] 侵入検知 %s（非貢献者 / 距離 %.0fm / 段階 %d）"),
+			       *P->GetName(), D, Stage);
 		}
 		if (P->IsStealth())
 		{
-			// D-2: 球は「光を見て」撃つ。消灯は球の索敵からも隠れる（→ 新しい狡猾さ）
-			++XGearGorb::Stats().StealthSkipped;
+			++XGearGorb::Stats().StealthSkipped;   // D-2 = 対価を払わない唯一の侵入手段（保護）
 			continue;
 		}
-		if (D < BestD || !Best)
+		++Out.GearsInRange;
+		if (D < BestD || !BestPawn)
 		{
 			BestD = D;
-			Best = P;
+			BestPawn = P;
 		}
 	}
+
+	// v28 陰性対照の分母: 範囲内に PE がいた scan（**候補にはしない** — 数えるだけ）
 	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
 	{
-		if (It->MobState == EMobState::Dead)
+		if (It->MobState != EMobState::Dead
+		    && FVector::Dist2D(It->GetActorLocation(), Me) / M2CM <= R)
 		{
-			continue;
-		}
-		const float D = FVector::Dist2D(It->GetActorLocation(), Me) / M2CM;
-		if (D <= Def.RangeM && (D < BestD || !Best))
-		{
-			BestD = D;
-			Best = *It;
+			++XGearGorb::Stats().PEInRangeScans;
+			break;   // scan 単位で 1
 		}
 	}
-	return Best;
+
+	if (BestOrb)
+	{
+		Out.Target = BestOrb;
+		Out.bDecoy = true;
+		if (Out.GearsInRange > 0)
+		{
+			++XGearGorb::Stats().Diverts;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GORB] そらし成立 = レーザーは %s（%s の球）へ — 機体 %d 体より優先"),
+			       *BestOrb->GetName(),
+			       BestOrb->GetOwnerPawn() ? *BestOrb->GetOwnerPawn()->GetName() : TEXT("?"),
+			       Out.GearsInRange);
+		}
+		return Out;
+	}
+	Out.Target = BestPawn;
+	return Out;
 }
 
 void AXGearGearOrb::Fire(AActor* T)
 {
-	// 🔴 HP には一切触れない。触れたら検証が 🔴 を出す（HP 前後読み）
-	float HpBefore = -1.f, HpAfter = -1.f;
-	FString Applied;
-	if (AXGearPawn* P = Cast<AXGearPawn>(T))
+	// ---- decoy 吸収 = 増長（v28 裁定 3・4）--------------------------------------------
+	if (AXGearGearOrb* Decoy = Cast<AXGearGearOrb>(T))
 	{
-		HpBefore = P->HP;
-		for (const FGorbEffect& E : Def.Effects)
+		if (!Decoy->IsConsumable())
 		{
-			if (E.Prim == EGorbPrim::Slow)
-			{
-				P->ApplyGorbSlow(E.A, E.Sec, Def.Id);
-				Applied += FString::Printf(TEXT("SLOW(%.2f,%.1fs) "), E.A, E.Sec);
-			}
-			else
-			{
-				P->ApplyGorbBlind(E.A, E.Sec, Def.Id);
-				Applied += FString::Printf(TEXT("BLIND(%.2f,%.1fs) "), E.A, E.Sec);
-			}
+			return;
 		}
-		HpAfter = P->HP;
+		AXGearPawn* Payer = Decoy->GetOwnerPawn();
+		const FVector A = GetActorLocation();
+		const FVector B = Decoy->GetActorLocation();
+		Beam->SetWorldLocation((A + B) * 0.5f);
+		Beam->SetWorldRotation(FRotationMatrix::MakeFromZ(B - A).Rotator());
+		Beam->SetWorldScale3D(FVector(0.12f * St().BeamScale, 0.12f * St().BeamScale,
+		                              FVector::Dist(A, B) / 100.f));
+		Beam->SetVisibility(true);
+		BeamT = 0.18f;
+		++XGearGorb::Stats().Absorbs;
+		const int32 MaxN = FMath::Min(Def.Stages.Num(), (int32)GORB_MaxStage);
+		if (Payer)
+		{
+			Contributors.Add(Payer->GetUniqueID());
+			SeenImmune.Remove(Payer->GetUniqueID());   // 免疫ログを改めて出せるように
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GORB] 貢献者登録 %s（球を差し出した = CD・Energy・球の三重の代償）"),
+			       *Payer->GetName());
+		}
+		if (Stage < MaxN)
+		{
+			++Stage;
+			UE_LOG(LogTemp, Warning, TEXT("[GORB] 吸収 → 合体 → **段階 %d へ増長**（%s の球を消費）"),
+			       Stage, Payer ? *Payer->GetName() : TEXT("?"));
+			ApplyStage(TEXT("吸収"));
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GORB] 吸収（段階上限 %d — 増長なし・通行料としては成立）"), Stage);
+		}
+		Decoy->NotifyConsumedInto(this);
+		return;
 	}
-	else if (AXGearMob* M = Cast<AXGearMob>(T))
+
+	// ---- 機体への照射 = デバフのみ（🔴 HP は 1 も削らない = 死の経路は執行のみ）--------
+	AXGearPawn* P = Cast<AXGearPawn>(T);
+	if (!P)
 	{
-		HpBefore = M->GorbHp();
-		for (const FGorbEffect& E : Def.Effects)
-		{
-			if (E.Prim == EGorbPrim::Slow)
-			{
-				M->ApplyGorbSlow(E.A, E.Sec);
-				Applied += FString::Printf(TEXT("SLOW(%.2f,%.1fs) "), E.A, E.Sec);
-			}
-			else
-			{
-				M->ApplyGorbBlind(E.A, E.Sec);
-				Applied += FString::Printf(TEXT("BLIND(%.2f,%.1fs) "), E.A, E.Sec);
-			}
-		}
-		HpAfter = M->GorbHp();
+		return;
 	}
-	if (HpBefore >= 0.f && !FMath::IsNearlyEqual(HpBefore, HpAfter))
+	const FGorbStage& S = St();
+	const float HpBefore = P->HP;
+	float SlowSec = 3.f, BlindSec = 3.f;
+	for (const FGorbEffect& E : Def.Effects)
+	{
+		(E.Prim == EGorbPrim::Slow ? SlowSec : BlindSec) = E.Sec;
+	}
+	P->ApplyGorbSlow(S.SlowMul, SlowSec, Def.Id);
+	P->ApplyGorbBlind(S.BlindMul, BlindSec, Def.Id);
+	const float HpAfter = P->HP;
+	if (!FMath::IsNearlyEqual(HpBefore, HpAfter))
 	{
 		++XGearGorb::Stats().HpViolations;
-		UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 HP が変化した %.1f → %.1f（殺さない原則の違反）"),
+		UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 HP が変化 %.1f → %.1f（殺さない原則の違反）"),
 		       HpBefore, HpAfter);
 	}
-	++XGearGorb::Stats().Fired;
-	UE_LOG(LogTemp, Warning, TEXT("[GORB] fire %s → %s %s（HP %.0f→%.0f = 不変）"),
-	       *Def.Id, *T->GetName(), *Applied, HpBefore, HpAfter);
-	// ビーム（0.18s だけ実体化。docs/31 §1「対象方向への増光 → ビーム」）
+	++XGearGorb::Stats().FiredAtGears;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[GORB] 照射 S%d → %s SLOW(%.2f,%.1fs) BLIND(%.2f,%.1fs)（HP %.0f→%.0f = 不変）"),
+	       Stage, *T->GetName(), S.SlowMul, SlowSec, S.BlindMul, BlindSec, HpBefore, HpAfter);
 	const FVector A = GetActorLocation();
 	const FVector B = T->GetActorLocation();
-	const FVector Mid = (A + B) * 0.5f;
-	const float Len = FVector::Dist(A, B);
-	Beam->SetWorldLocation(Mid);
+	Beam->SetWorldLocation((A + B) * 0.5f);
 	Beam->SetWorldRotation(FRotationMatrix::MakeFromZ(B - A).Rotator());
-	Beam->SetWorldScale3D(FVector(0.12f, 0.12f, Len / 100.f));   // engine cylinder = 100cm 高
+	Beam->SetWorldScale3D(FVector(0.12f * S.BeamScale, 0.12f * S.BeamScale,
+	                              FVector::Dist(A, B) / 100.f));
 	Beam->SetVisibility(true);
 	BeamT = 0.18f;
-}
-
-void AXGearGearOrb::SetGlow(float K)
-{
-	Light->SetIntensity(800.f * K);
 }
 
 void AXGearGearOrb::Tick(float Dt)
@@ -414,14 +610,21 @@ void AXGearGearOrb::Tick(float Dt)
 			Beam->SetVisibility(false);
 		}
 	}
+	// v28 裁定 5「高度 = 告知」: 段階の目標高度へ常時追従（吸収後の再上昇もここが担う）
+	if (Phase == EPhase::Arming || Phase == EPhase::Armed || Phase == EPhase::Firing)
+	{
+		FVector L = GetActorLocation();
+		L.Z = FMath::FInterpTo(L.Z, BaseZCm + St().HeightM * M2CM, Dt, 2.5f);
+		SetActorLocation(L);
+	}
 	switch (Phase)
 	{
 	case EPhase::Ascend:
 	{
 		FVector L = GetActorLocation();
-		L.Z = FMath::FInterpTo(L.Z, TargetZCm, Dt, 6.f);
+		L.Z = FMath::FInterpTo(L.Z, BaseZCm + St().HeightM * M2CM, Dt, 6.f);
 		SetActorLocation(L);
-		if (FMath::Abs(L.Z - TargetZCm) < 20.f)
+		if (FMath::Abs(L.Z - (BaseZCm + St().HeightM * M2CM)) < 20.f)
 		{
 			Phase = EPhase::Arming;
 			PhaseT = 0.f;
@@ -429,25 +632,24 @@ void AXGearGearOrb::Tick(float Dt)
 		break;
 	}
 	case EPhase::Arming:
-		// 弱い明滅 = まだ危険でない（docs/31 §1 可視表現）
-		SetGlow(0.5f + 0.3f * FMath::Sin(PhaseT * 4.f));
+		Light->SetIntensity(800.f * (0.5f + 0.3f * FMath::Sin(PhaseT * 4.f)));
 		if (PhaseT >= Def.ArmSec)
 		{
 			Phase = EPhase::Armed;
 			PhaseT = 0.f;
 			LifeT = 0.f;
-			UE_LOG(LogTemp, Warning, TEXT("[GORB] armed %s（+%.1fs）範囲 %.0fm 寿命 %.0fs"),
-			       *Def.Id, Def.ArmSec, Def.RangeM, Def.LifeSec);
+			UE_LOG(LogTemp, Warning, TEXT("[GORB] armed %s（+%.1fs）段階 %d 範囲 %.0fm 寿命 %.0fs"),
+			       *Def.Id, Def.ArmSec, Stage, St().RangeM, LifeSecEff);
 		}
 		break;
 	case EPhase::Armed:
 	{
-		// 強い脈動 = 危険の合図（範囲は光の減衰半径そのもの = 見た目と判定が同じ値）
-		SetGlow(1.6f + 0.8f * FMath::Sin(PhaseT * 9.f));
+		// 段階が上がるほど強い脈動（高度 + 光量 = 遠くから縄張りの格が読める）
+		Light->SetIntensity(800.f * St().BeamScale * (1.6f + 0.8f * FMath::Sin(PhaseT * 9.f)));
 		LifeT += Dt;
 		FireCdT -= Dt;
 		ScanT -= Dt;
-		if (LifeT >= Def.LifeSec)
+		if (LifeT >= LifeSecEff)
 		{
 			Phase = EPhase::Expire;
 			break;
@@ -455,9 +657,10 @@ void AXGearGearOrb::Tick(float Dt)
 		if (FireCdT <= 0.f && ScanT <= 0.f)
 		{
 			ScanT = 0.2f;
-			if (AActor* T = PickTarget())
+			const FPick Pick = PickTarget();
+			if (Pick.Target)
 			{
-				FireTarget = T;
+				FireTarget = Pick.Target;
 				Phase = EPhase::Firing;
 				PhaseT = 0.f;
 			}
@@ -466,20 +669,26 @@ void AXGearGearOrb::Tick(float Dt)
 	}
 	case EPhase::Firing:
 	{
-		// windup 0.4s: 対象方向へ増光。**範囲外へ出たらキャンセル**（空撃ちの理不尽を作らない §3）
-		SetGlow(2.2f + PhaseT * 6.f);
+		Light->SetIntensity(800.f * St().BeamScale * (2.2f + PhaseT * 6.f));
 		AActor* T = FireTarget.Get();
-		const bool bLost = !T
-			|| FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM > Def.RangeM
-			|| (Cast<AXGearPawn>(T) && Cast<AXGearPawn>(T)->IsStealth());
+		bool bLost = !T
+			|| FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM > St().RangeM;
+		if (AXGearPawn* TP = Cast<AXGearPawn>(T))
+		{
+			bLost |= TP->IsStealth() || IsContributor(TP);
+		}
+		if (AXGearGearOrb* TO = Cast<AXGearGearOrb>(T))
+		{
+			bLost |= !TO->IsConsumable();
+		}
 		if (bLost)
 		{
-			UE_LOG(LogTemp, Log, TEXT("[GORB] 照射キャンセル（範囲外/消灯）"));
+			UE_LOG(LogTemp, Log, TEXT("[GORB] 照射キャンセル（範囲外/消灯/免疫/消滅）"));
 			Phase = EPhase::Armed;
 			FireTarget = nullptr;
 			break;
 		}
-		if (PhaseT >= 0.4f)   // GORB_FireWindupSec
+		if (PhaseT >= GORB_FireWindupSec)
 		{
 			Fire(T);
 			FireCdT = Def.FireInterval;
@@ -489,9 +698,11 @@ void AXGearGearOrb::Tick(float Dt)
 		break;
 	}
 	case EPhase::Expire:
-		// ガラス破砕で消える（AXGearShardBurst 流用 = R-7 の言語で終わる）
+		// 🔴 貢献者リストはインスタンスと共に消える = 再打ち上げは白紙（通行料は縄張りごと）
 		AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(), Tint, 0.8f);
-		UE_LOG(LogTemp, Warning, TEXT("[GORB] expire %s（寿命 %.0fs）"), *Def.Id, Def.LifeSec);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[GORB] expire %s（寿命 %.0fs / 最終段階 %d / 貢献者 %d 名 → **白紙**）"),
+		       *Def.Id, LifeSecEff, Stage, Contributors.Num());
 		if (AXGearPawn* O = OwnerPawn.Get())
 		{
 			O->GorbActive = FMath::Max(0, O->GorbActive - 1);
