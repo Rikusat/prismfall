@@ -1,8 +1,0 @@
-# data/gear_orbs.txt — 打ち上げ球レジストリ（単一真実源 / 正典 = docs/31 v2 = 縄張りシステム）
-# 追加手順（3 手）: ① glb を assets/ai_models/gear_orb/ へ ② ここに 1 行 ③ ready
-# 列: orb_id | display | mesh | anchor | effects | range | arm | lifetime | fire_interval | targeting | hp | tint_source | stages
-# effects: SLOW(mul,sec)+BLIND(mul,sec)。🔴 sec はここが単一真実源・mul/range は stages が段階ごとに上書き
-# stages: `slow,blind,range_m,height_m,beam / …`（段階 1 から順。上限 = GORB_MaxStage(CFG)）
-# 🔴 v28: 対象は gears only（PE は撃たない = 狩場を守る装置が獲物を撃ってはならない / Ric 裁定1）
-ORB_STD | 標準球 | STD_PROXY | fixed | SLOW(0.70,3.0)+BLIND(0.4,3.0) | 20 | 3.0 | 15 | 2.0 | nearest | 0 | owner_gear | 0.70,0.40,20,6,1.0 / 0.62,0.40,26,14,1.4 / 0.55,0.40,32,24,1.8
-# ORB_HEAVY | 重球 | ORB_02.glb | fixed | SLOW(0.55,2.0) | 16 | 4.0 | 12 | 2.5 | nearest | 0 | owner_gear | 0.55,0.40,16,6,1.2   ← 追加例

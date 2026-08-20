@@ -14,6 +14,8 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Components/SkyLightComponent.h"
+#include "Engine/PointLight.h"   // v29 執行閃光
+#include "Materials/MaterialInstanceConstant.h"   // v29 開扉: 実 MI からテクスチャを読む
 #include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
 #include "Components/LightComponent.h"
@@ -1412,10 +1414,12 @@ bool AXGearF1GameMode::IsGazedBy(const AXGearPawn* P) const
 // 🔴 検証したいのは 1 点だけ: **同一メッシュを 2 インスタンス置き、マテリアルの位置マスクで
 //    左右を出し分けて、離せば両開きに見えるか**。メッシュは 1 頂点も触らない（docs/13 §4）。
 //    ここで動くことが確認できれば、扉本体（KING_GATE_01）に同じ手を当てるだけで済む。
-// ================= v20 天の扉（裁定 K-8 = 案B「割れて消える」）========================
-// 🔴 案D（左右マスク）は v19 の実見で不成立と判定（docs/30 §14）。案B はマスクを必要とせず、
-//    執行で実績のある `AXGearShardBurst` で「割れる」を作る。
-//    設定上も **「開く = 秩序」より「割れる = 侵犯」の方が王にふさわしい**。
+// ================= v29 天の扉 = **開扉**（Ric 裁定 2026-08-20 / docs/30 §23）================
+// 🔴 destroyed ではなく **opened**: 扉は残り続け、開口部から目が覗く =「王は扉の向こうに居る」。
+//    案D（1 メッシュ + 左右マスク ×2 インスタンス）を再採用。v19 の残課題 2 点の解:
+//    ① 彫刻が出ない → **実 MI からテクスチャパラメータを読んでマスク MID へ注入**（v10.3 の教訓 =
+//       コンポーネント側 SetMaterial は既に踏襲）② 中央隙間 → **常に少し開いている**（Ajar 3.5m ×2 =
+//       奥の目の光が漏れる）演出で吸収。マスク材が使えない場合は 🔴 を出して**片開きスライド**へ退避。
 void AXGearF1GameMode::TickGateKing(float Dt)
 {
 	const float Rem = SessionRemaining();
@@ -1506,7 +1510,79 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 			GL->SetCastShadows(false);
 			GL->SetLightingChannels(false, false, true);   // 🔴 扉だけを照らす（盤面に漏れない）
 		}
+		// ---- v29 開扉: 2 枚目（右半分）+ 左右マスク MID。テクスチャは実 MI から注入 ----
+		AStaticMeshActor* A2 = GetWorld()->SpawnActor<AStaticMeshActor>(
+			AStaticMeshActor::StaticClass(), Loc, FRotator(0.f, -90.f, 0.f), SP);
+		UMaterialInterface* MaskBase = LoadObject<UMaterialInterface>(
+			nullptr, TEXT("/Game/XGear/Materials/M_KingGateMask.M_KingGateMask"));
+		bool bMasked = false;
+		if (A2)
+		{
+			A2->SetMobility(EComponentMobility::Movable);
+			UStaticMeshComponent* M2 = A2->GetStaticMeshComponent();
+			M2->SetStaticMesh(Gate);
+			M2->SetWorldScale3D(FVector(KING_GateHeightM2 / 0.980f));
+			M2->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			M2->SetCastShadow(false);
+			M2->SetLightingChannels(true, false, true);
+			if (MaskBase)
+			{
+				UMaterialInstanceDynamic* MidL = UMaterialInstanceDynamic::Create(MaskBase, this);
+				UMaterialInstanceDynamic* MidR = UMaterialInstanceDynamic::Create(MaskBase, this);
+				UTexture* TexB = nullptr;
+				UTexture* TexN = nullptr;
+				if (UMaterialInstanceConstant* MIC = Cast<UMaterialInstanceConstant>(MI))
+				{
+					MIC->GetTextureParameterValue(
+						FHashedMaterialParameterInfo(TEXT("BaseColorTex")), TexB);
+					MIC->GetTextureParameterValue(
+						FHashedMaterialParameterInfo(TEXT("NormalTex")), TexN);
+				}
+				for (UMaterialInstanceDynamic* Mid : { MidL, MidR })
+				{
+					if (!Mid)
+					{
+						continue;
+					}
+					if (TexB)
+					{
+						Mid->SetTextureParameterValue(TEXT("BaseColorTex"), TexB);
+					}
+					if (TexN)
+					{
+						Mid->SetTextureParameterValue(TEXT("NormalTex"), TexN);
+					}
+					Mid->SetScalarParameterValue(TEXT("Roughness"), 0.90f);
+					Mid->SetScalarParameterValue(TEXT("Metallic"), 0.f);
+					Mid->SetScalarParameterValue(TEXT("MaskCenter"), 0.f);
+				}
+				if (MidL && MidR)
+				{
+					MidL->SetScalarParameterValue(TEXT("MaskDir"), -1.f);
+					MidR->SetScalarParameterValue(TEXT("MaskDir"), +1.f);
+					M->SetMaterial(0, MidL);
+					M2->SetMaterial(0, MidR);
+					bMasked = true;
+				}
+			}
+			if (!bMasked)
+			{
+				// 🔴 退避: マスク不成立 → 右半分は非表示・単扉の片開きスライド（開いたことは伝わる）
+				UE_LOG(LogTemp, Error,
+				       TEXT("[KING] 🔴 マスク材が使えない（M_KingGateMask/テクスチャ）→ 片開きスライドへ退避"));
+				A2->SetActorHiddenInGame(true);
+				if (MI)
+				{
+					M2->SetMaterial(0, MI);
+				}
+			}
+			// Ajar: 常に少し開いている（奥の目の光が漏れる）
+			A->SetActorLocation(Loc + FVector(0.f, -KING_GateAjarM * M2CM, 0.f));
+			A2->SetActorLocation(Loc + FVector(0.f, +KING_GateAjarM * M2CM, 0.f));
+		}
 		GateActor = A;
+		GateActorR = A2;
+		bGateMasked = bMasked;
 		GateStage = 1;
 		GateT = 0.f;
 		UE_LOG(LogTemp, Warning,
@@ -1521,7 +1597,7 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 		GateStage = 2;
 		GateT = 0.f;
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[KING] 扉 予告: 中央の縦シームが光る（%.1fs）— 割れる合図"), KING_GateSeamDur);
+		       TEXT("[KING] 扉 予告: 中央の縦シームが光る（%.1fs）— **開く合図**"), KING_GateSeamDur);
 	}
 	// ---- 段階2: シームが光る（可読性のための予告。扉は無害なので §2b.2 の要件外）----
 	if (GateStage == 2)
@@ -1540,25 +1616,37 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 		{
 			GateStage = 3;
 			GateT = 0.f;
-			// ---- 段階3: 割れる（AXGearShardBurst = 執行で実績のある破砕を流用）----
-			if (AActor* A = GateActor.Get())
-			{
-				const FVector C = A->GetActorLocation();
-				const float H = KING_GateHeightM2 * M2CM;
-				for (int32 i = 0; i < 9; ++i)
-				{
-					const FVector P = C + FVector(FMath::FRandRange(-0.2f, 0.2f) * H,
-					                              FMath::FRandRange(-0.35f, 0.35f) * H,
-					                              FMath::FRandRange(-0.45f, 0.45f) * H);
-					AXGearShardBurst::SpawnBurst(GetWorld(), P, FLinearColor(0.9f, 0.35f, 2.2f), 3.0f);
-				}
-				A->Destroy();
-			}
-			UE_LOG(LogTemp, Warning,
-			       TEXT("[KING] 🔴 扉 破砕（案B）— 石が割れ、奥の**目**が現れる。"
-			            "以後 t=%.0fs から視線が 1 位を追う"), KING_GazeStartSec);
-			GateStage = 4;
+			// ---- v29 段階3: **開扉**（割れない。目は開きながら奥に現れる）----
 			SpawnKingEye();
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KING] 🔴 扉 開扉開始（%.1fs / 片側 %.0fm%s）— 開口部から**目**が覗く。"
+			            "以後 t=%.0fs から視線が 1 位を追う"),
+			       KING_GateOpenSec, KING_GateOpenM,
+			       bGateMasked ? TEXT("") : TEXT("・退避 = 片開き"), KING_GazeStartSec);
+		}
+	}
+	// ---- v29 段階3: 開扉アニメ（destroyed ではなく opened = 扉は残り続ける）----
+	if (GateStage == 3)
+	{
+		GateT += Dt;
+		const float K = FMath::Clamp(GateT / KING_GateOpenSec, 0.f, 1.f);
+		const float Ease = 1.f - FMath::Square(1.f - K);   // ease-out（重い石扉の減速）
+		const float OffCm = (KING_GateAjarM + (KING_GateOpenM - KING_GateAjarM) * Ease) * M2CM;
+		const FVector Base(KING_GateDistM * M2CM, 0.f, KING_GateSkyZM * M2CM);
+		if (AActor* AL = GateActor.Get())
+		{
+			AL->SetActorLocation(Base + FVector(0.f, -OffCm, 0.f));
+		}
+		if (AActor* AR = GateActorR.Get())
+		{
+			AR->SetActorLocation(Base + FVector(0.f, +OffCm, 0.f));
+		}
+		if (K >= 1.f)
+		{
+			GateStage = 4;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KING] 扉 開扉完了（開口 %.0fm）— 扉は残り続け、**王は扉の向こうに居る**"),
+			       2.f * KING_GateOpenM);
 		}
 	}
 }
@@ -2055,7 +2143,9 @@ void AXGearF1GameMode::SpawnMineAt(const FVector& Loc, const FString& Tag)
 //    執行が起きた場所には Guardian が居る = 死体に近づくと自分も死ぬ」（docs/27 §2c の完成形）
 void AXGearF1GameMode::DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHAR* Why)
 {
-	const int32 N = ORB_DropBase + ORB_DropPerEvo * FMath::Max(0, EvoStage - 1);
+	// v29 改訂4: 40〜50% へ削減（evo 比例は維持・係数半減）。evo1=1 / evo2=1 / evo3=2（旧 2/3/4）
+	const int32 N = ORB_DropBase
+		+ FMath::FloorToInt(ORB_DropPerEvoF * FMath::Max(0, EvoStage - 1));
 	for (int32 i = 0; i < N; ++i)
 	{
 		const float A = 2.f * PI * i / FMath::Max(N, 1);
@@ -2067,6 +2157,51 @@ void AXGearF1GameMode::DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHA
 	       TEXT("[ORB] 🔴 執行ドロップ %d 個（%s / evo%d / 寿命 %.0fs）at (%.0f,%.0f)m "
 	            "— 拾いに行くと執行の現場へ入ることになる"),
 	       N, Why, EvoStage, ORB_DropLifeSec, Loc.X / M2CM, Loc.Y / M2CM);
+
+	// ---- v29 改訂4: 執行の閃光（Ric「フィールド全体へ場所を知らしめ、機体が群がることを誘導」）----
+	// 🔴 白 = デスボックスの言語（turf ball の**自機色・細い定常柱**とは 色/太さ/持続 で差別化 = docs/16）。
+	//    全員に等しく見える情報 = §2.1「世界の側を変える」に属し、計器は嘘をつかない。
+	{
+		FActorSpawnParameters FSP;
+		FSP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (APointLight* FL = GetWorld()->SpawnActor<APointLight>(
+			APointLight::StaticClass(), Loc + FVector(0, 0, 800.f), FRotator::ZeroRotator, FSP))
+		{
+			FL->SetMobility(EComponentMobility::Movable);
+			if (UPointLightComponent* PC2 = FL->PointLightComponent)
+			{
+				PC2->SetIntensity(EXEC_FlashLm);
+				PC2->SetAttenuationRadius(EXEC_FlashRM * M2CM);
+				PC2->SetLightColor(FColor(255, 244, 235));
+				PC2->SetCastShadows(false);
+			}
+			FL->SetLifeSpan(EXEC_FlashSec);
+		}
+		if (AStaticMeshActor* Col = GetWorld()->SpawnActor<AStaticMeshActor>(
+			AStaticMeshActor::StaticClass(), Loc + FVector(0, 0, EXEC_ColumnHM * 0.5f * M2CM),
+			FRotator::ZeroRotator, FSP))
+		{
+			Col->SetMobility(EComponentMobility::Movable);
+			UStaticMeshComponent* CM = Col->GetStaticMeshComponent();
+			if (UStaticMesh* Cyl = LoadObject<UStaticMesh>(
+				nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+			{
+				CM->SetStaticMesh(Cyl);
+			}
+			CM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			CM->SetWorldScale3D(FVector(1.8f, 1.8f, EXEC_ColumnHM));
+			if (UMaterialInstanceDynamic* WMid = XGearMakeGlowMid(
+				Col, FLinearColor(1.f, 0.96f, 0.92f), 3.2f))
+			{
+				CM->SetMaterial(0, WMid);
+			}
+			Col->SetLifeSpan(EXEC_ColumnSec);
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ORB] 執行閃光 at (%.0f,%.0f)m（%.1e lm / 半径 %.0fm %.1fs → 白柱 %.0fm %.1fs）"),
+		       Loc.X / M2CM, Loc.Y / M2CM, EXEC_FlashLm, EXEC_FlashRM, EXEC_FlashSec,
+		       EXEC_ColumnHM, EXEC_ColumnSec);
+	}
 }
 
 void AXGearF1GameMode::SpawnEconomy()

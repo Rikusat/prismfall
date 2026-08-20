@@ -1,5 +1,5 @@
-// XGearGearOrb.cpp — v28 縄張りシステム（正典 = docs/31 v2）
-#include "XGearGearOrb.h"
+// XGearTurfBall.cpp — v28 縄張りシステム（正典 = docs/31 v2）
+#include "XGearTurfBall.h"
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -20,24 +20,24 @@ using namespace XGearTuning;
 
 // リグ専用: 寿命倍率（検証連鎖 そらし→吸収→段階3→免疫 は ≈35s 必要で、出荷値 15s に収まらない。
 // 🔴 出荷値は変えない — 寿命の適正は Ric 調整枠 = docs/31 v2 §9）
-static float GXGearGorbLifeMul = 1.f;
-static FAutoConsoleVariableRef CVarXGearGorbLifeMul(
-	TEXT("xgear.GorbLifeMul"), GXGearGorbLifeMul,
+static float GXGearTurfLifeMul = 1.f;
+static FAutoConsoleVariableRef CVarXGearTurfLifeMul(
+	TEXT("xgear.TurfLifeMul"), GXGearTurfLifeMul,
 	TEXT("v28 リグ: 縄張り球の寿命倍率（既定 1.0 = 出荷値。検証連鎖の実証用）"), ECVF_Cheat);
 
-namespace XGearGorb
+namespace XGearTurf
 {
-FGorbStats& Stats()
+FTurfStats& Stats()
 {
-	static FGorbStats S;
+	static FTurfStats S;
 	return S;
 }
 
 static bool GParsed = false;
 static bool GValid = false;
-static TArray<FGorbDef> GDefs;
+static TArray<FTurfDef> GDefs;
 
-static bool ParseEffects(const FString& Src, TArray<FGorbEffect>& Out, FString& Err)
+static bool ParseEffects(const FString& Src, TArray<FTurfEffect>& Out, FString& Err)
 {
 	TArray<FString> Parts;
 	Src.ParseIntoArray(Parts, TEXT("+"));
@@ -53,14 +53,14 @@ static bool ParseEffects(const FString& Src, TArray<FGorbEffect>& Out, FString& 
 		const FString Name = P.Left(L).TrimStartAndEnd();
 		TArray<FString> Args;
 		P.Mid(L + 1, R - L - 1).ParseIntoArray(Args, TEXT(","));
-		FGorbEffect E;
+		FTurfEffect E;
 		if (Name == TEXT("SLOW"))
 		{
-			E.Prim = EGorbPrim::Slow;
+			E.Prim = ETurfPrim::Slow;
 		}
 		else if (Name == TEXT("BLIND"))
 		{
-			E.Prim = EGorbPrim::Blind;
+			E.Prim = ETurfPrim::Blind;
 		}
 		else
 		{
@@ -86,7 +86,7 @@ static bool ParseEffects(const FString& Src, TArray<FGorbEffect>& Out, FString& 
 }
 
 // v28: stages 列 = `slow,blind,range,height,beam / slow,…`（docs/31 v2 §5）
-static bool ParseStages(const FString& Src, TArray<FGorbStage>& Out, FString& Err)
+static bool ParseStages(const FString& Src, TArray<FTurfStage>& Out, FString& Err)
 {
 	TArray<FString> Rows;
 	Src.ParseIntoArray(Rows, TEXT("/"));
@@ -105,7 +105,7 @@ static bool ParseStages(const FString& Src, TArray<FGorbStage>& Out, FString& Er
 			                      N.Num(), *R);
 			return false;
 		}
-		FGorbStage S;
+		FTurfStage S;
 		S.SlowMul = FCString::Atof(*N[0]);
 		S.BlindMul = FCString::Atof(*N[1]);
 		S.RangeM = FCString::Atof(*N[2]);
@@ -126,7 +126,7 @@ static bool ParseStages(const FString& Src, TArray<FGorbStage>& Out, FString& Er
 	return true;
 }
 
-const TArray<FGorbDef>& Registry(bool& bOutValid)
+const TArray<FTurfDef>& Registry(bool& bOutValid)
 {
 	if (GParsed)
 	{
@@ -137,15 +137,15 @@ const TArray<FGorbDef>& Registry(bool& bOutValid)
 	GValid = false;
 	GDefs.Reset();
 
-	FString Path = FPlatformMisc::GetEnvironmentVariable(TEXT("XG_GORB_REGISTRY"));
+	FString Path = FPlatformMisc::GetEnvironmentVariable(TEXT("XG_TURF_REGISTRY"));
 	if (Path.IsEmpty())
 	{
-		Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/gear_orbs.txt");
+		Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/turf_balls.txt");
 	}
 	FString Text;
 	if (!FFileHelper::LoadFileToString(Text, *Path))
 	{
-		UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 レジストリが読めない: %s — GORB は無効"), *Path);
+		UE_LOG(LogTemp, Error, TEXT("[TURF] 🔴 レジストリが読めない: %s — TURF は無効"), *Path);
 		bOutValid = false;
 		return GDefs;
 	}
@@ -164,7 +164,7 @@ const TArray<FGorbDef>& Registry(bool& bOutValid)
 		Line.ParseIntoArray(C, TEXT("|"));
 		if (C.Num() < 12)
 		{
-			UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 列不足（%d/12+）: %s"), C.Num(), *Line);
+			UE_LOG(LogTemp, Error, TEXT("[TURF] 🔴 列不足（%d/12+）: %s"), C.Num(), *Line);
 			bAnyError = true;
 			continue;
 		}
@@ -172,7 +172,7 @@ const TArray<FGorbDef>& Registry(bool& bOutValid)
 		{
 			S = S.TrimStartAndEnd();
 		}
-		FGorbDef D;
+		FTurfDef D;
 		D.Id = C[0];
 		D.Display = C[1];
 		D.Mesh = C[2];
@@ -180,7 +180,7 @@ const TArray<FGorbDef>& Registry(bool& bOutValid)
 		FString Err;
 		if (!ParseEffects(C[4], D.Effects, Err))
 		{
-			UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 effects パース失敗（%s）: %s"), *Err, *Line);
+			UE_LOG(LogTemp, Error, TEXT("[TURF] 🔴 effects パース失敗（%s）: %s"), *Err, *Line);
 			bAnyError = true;
 			continue;
 		}
@@ -191,35 +191,35 @@ const TArray<FGorbDef>& Registry(bool& bOutValid)
 		D.Targeting = C[9];
 		D.Hp = FCString::Atof(*C[10]);
 		D.TintSource = C[11];
-		// v28: 13 列目 = stages。無い旧形式は effects/range/GORB_HeightM から 1 段を合成（互換）
+		// v28: 13 列目 = stages。無い旧形式は effects/range/TURF_HeightM から 1 段を合成（互換）
 		if (C.Num() >= 13 && !C[12].IsEmpty())
 		{
 			if (!ParseStages(C[12], D.Stages, Err))
 			{
-				UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 stages パース失敗（%s）: %s"), *Err, *Line);
+				UE_LOG(LogTemp, Error, TEXT("[TURF] 🔴 stages パース失敗（%s）: %s"), *Err, *Line);
 				bAnyError = true;
 				continue;
 			}
 		}
 		else
 		{
-			FGorbStage S1;
-			for (const FGorbEffect& E : D.Effects)
+			FTurfStage S1;
+			for (const FTurfEffect& E : D.Effects)
 			{
-				(E.Prim == EGorbPrim::Slow ? S1.SlowMul : S1.BlindMul) = E.A;
+				(E.Prim == ETurfPrim::Slow ? S1.SlowMul : S1.BlindMul) = E.A;
 			}
 			S1.RangeM = D.RangeM;
-			S1.HeightM = GORB_HeightM;
+			S1.HeightM = TURF_HeightM;
 			D.Stages.Add(S1);
 		}
-		if (D.Stages.Num() > GORB_MaxStage)
+		if (D.Stages.Num() > TURF_MaxStage)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[GORB] stages %d 段 > 上限 %d（CFG）— 上限で頭打ち"),
-			       D.Stages.Num(), GORB_MaxStage);
+			UE_LOG(LogTemp, Warning, TEXT("[TURF] stages %d 段 > 上限 %d（CFG）— 上限で頭打ち"),
+			       D.Stages.Num(), TURF_MaxStage);
 		}
 		if (Ids.Contains(D.Id))
 		{
-			UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 orb_id 重複: %s"), *D.Id);
+			UE_LOG(LogTemp, Error, TEXT("[TURF] 🔴 orb_id 重複: %s"), *D.Id);
 			bAnyError = true;
 			continue;
 		}
@@ -230,7 +230,7 @@ const TArray<FGorbDef>& Registry(bool& bOutValid)
 			if (!FPackageName::DoesPackageExist(Pkg))
 			{
 				UE_LOG(LogTemp, Error,
-				       TEXT("[GORB] 🔴 mesh 未取り込み: %s（%s）— SKIP しない = 全体を無効化"),
+				       TEXT("[TURF] 🔴 mesh 未取り込み: %s（%s）— SKIP しない = 全体を無効化"),
 				       *D.Mesh, *Pkg);
 				bAnyError = true;
 				continue;
@@ -240,20 +240,20 @@ const TArray<FGorbDef>& Registry(bool& bOutValid)
 		GDefs.Add(D);
 	}
 	GValid = !bAnyError && GDefs.Num() > 0;
-	UE_LOG(LogTemp, Warning, TEXT("[GORB] レジストリ %s: %d 件（%s）"),
-	       GValid ? TEXT("OK") : TEXT("🔴 無効（上のエラーを直すまで GORB は出ない）"),
+	UE_LOG(LogTemp, Warning, TEXT("[TURF] レジストリ %s: %d 件（%s）"),
+	       GValid ? TEXT("OK") : TEXT("🔴 無効（上のエラーを直すまで TURF は出ない）"),
 	       GDefs.Num(), *Path);
-	for (const FGorbDef& D : GDefs)
+	for (const FTurfDef& D : GDefs)
 	{
 		FString Stg;
 		for (int32 i = 0; i < D.Stages.Num(); ++i)
 		{
-			const FGorbStage& S = D.Stages[i];
+			const FTurfStage& S = D.Stages[i];
 			Stg += FString::Printf(TEXT("S%d(slow%.2f blind%.2f r%.0f h%.0f beam%.1f) "),
 			                       i + 1, S.SlowMul, S.BlindMul, S.RangeM, S.HeightM, S.BeamScale);
 		}
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[GORB]   %s | %s | mesh=%s | %s| arm=%.1fs life=%.0fs 間隔=%.1fs 対象=**gears only**"),
+		       TEXT("[TURF]   %s | %s | mesh=%s | %s| arm=%.1fs life=%.0fs 間隔=%.1fs 対象=**gears only**"),
 		       *D.Id, *D.Display, *D.Mesh, *Stg, D.ArmSec, D.LifeSec, D.FireInterval);
 	}
 	bOutValid = GValid;
@@ -262,40 +262,40 @@ const TArray<FGorbDef>& Registry(bool& bOutValid)
 
 void LogVerification(float SessionSec)
 {
-	const FGorbStats& S = Stats();
+	const FTurfStats& S = Stats();
 	if (S.Launched == 0)
 	{
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[GORB] 検証 t=%.0fs — 発射 0（出番なし。判定不能 = ✅ を主張しない）"), SessionSec);
+		       TEXT("[TURF] 検証 t=%.0fs — 発射 0（出番なし。判定不能 = ✅ を主張しない）"), SessionSec);
 		return;
 	}
-	UE_LOG(LogTemp, Warning, TEXT("===== [GORB] v28 検証（docs/31 v2 §8）t=%.0fs ====="), SessionSec);
+	UE_LOG(LogTemp, Warning, TEXT("===== [TURF] v28 検証（docs/31 v2 §8）t=%.0fs ====="), SessionSec);
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[GORB] 発射 %d / 機体照射 %d / 侵入 %d / そらし %d / 吸収 %d / 最大段階 %d / 免疫スキップ %d"),
+	       TEXT("[TURF] 発射 %d / 機体照射 %d / 侵入 %d / そらし %d / 吸収 %d / 最大段階 %d / 免疫スキップ %d"),
 	       S.Launched, S.FiredAtGears, S.Intrusions, S.Diverts, S.Absorbs, S.MaxStageReached,
 	       S.ImmuneSkips);
 	// 🔴 v28 の新・陰性対照: PE 非照射（v27 の「PE を撃つ」検証は設計変更で無効化）。
 	//    構造的に不可能（列挙しない）だが、**分母（範囲内に PE がいた scan）を出して**主張する。
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[GORB] PE 照射 0（構造的 = 列挙しない）/ 範囲内に PE がいた scan %d 回 %s"),
+	       TEXT("[TURF] PE 照射 0（構造的 = 列挙しない）/ 範囲内に PE がいた scan %d 回 %s"),
 	       S.PEInRangeScans,
 	       S.PEInRangeScans > 0 ? TEXT("✅ 分母あり = 「獲物を撃たない」が実証された")
 	                            : TEXT("— 判定不能: PE が範囲に入らなかった"));
-	UE_LOG(LogTemp, Warning, TEXT("[GORB] D-2 消灯スキップ %d / HP 変化 %d 件 %s"),
+	UE_LOG(LogTemp, Warning, TEXT("[TURF] D-2 消灯スキップ %d / HP 変化 %d 件 %s"),
 	       S.StealthSkipped, S.HpViolations,
 	       S.HpViolations == 0 ? TEXT("✅ 殺さない（死の経路 = 執行のみ）")
 	                           : TEXT("🔴 レーザーが HP を削っている — 即修正"));
-	UE_LOG(LogTemp, Warning, TEXT("[GORB] D-3 スタック検査 %d 回 / 乗算違反 %d %s"),
+	UE_LOG(LogTemp, Warning, TEXT("[TURF] D-3 スタック検査 %d 回 / 乗算違反 %d %s"),
 	       S.D3StackChecks, S.D3StackViolations,
 	       S.D3StackViolations == 0
 	           ? (S.D3StackChecks > 0 ? TEXT("✅ 最強 1 本のみ") : TEXT("— 判定不能: 同時付与なし"))
 	           : TEXT("🔴 乗算スタック"));
-	UE_LOG(LogTemp, Warning, TEXT("===== [GORB] END ====="));
+	UE_LOG(LogTemp, Warning, TEXT("===== [TURF] END ====="));
 }
-}   // namespace XGearGorb
+}   // namespace XGearTurf
 
 // =====================================================================================
-AXGearGearOrb::AXGearGearOrb()
+AXGearTurfBall::AXGearTurfBall()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -310,6 +310,9 @@ AXGearGearOrb::AXGearGearOrb()
 	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
 	Light->SetupAttachment(Root);
 	Light->SetCastShadows(false);
+	Pillar = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Pillar"));
+	Pillar->SetupAttachment(Root);
+	Pillar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(
 		TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (Sphere.Succeeded())
@@ -321,41 +324,46 @@ AXGearGearOrb::AXGearGearOrb()
 	if (Cyl.Succeeded())
 	{
 		Beam->SetStaticMesh(Cyl.Object);
+		Pillar->SetStaticMesh(Cyl.Object);
 	}
 }
 
-const FGorbStage& AXGearGearOrb::St() const
+const FTurfStage& AXGearTurfBall::St() const
 {
 	const int32 Idx = FMath::Clamp(Stage - 1, 0, Def.Stages.Num() - 1);
 	return Def.Stages[Idx];
 }
 
-float AXGearGearOrb::StageRangeM() const
+float AXGearTurfBall::StageRangeM() const
 {
 	return St().RangeM;
 }
 
-bool AXGearGearOrb::IsContributor(const AActor* A) const
+bool AXGearTurfBall::IsContributor(const AActor* A) const
 {
 	return A && Contributors.Contains(A->GetUniqueID());
 }
 
-bool AXGearGearOrb::IsConsumable() const
+bool AXGearTurfBall::IsConsumable() const
 {
 	return !bBeingConsumed && Phase != EPhase::Expire && IsValid(this);
 }
 
-void AXGearGearOrb::ApplyStage(const TCHAR* Why)
+void AXGearTurfBall::ApplyStage(const TCHAR* Why)
 {
-	const FGorbStage& S = St();
+	const FTurfStage& S = St();
 	Light->SetAttenuationRadius(S.RangeM * M2CM);   // 🔴 光の届く範囲 = 効果範囲（v18 規律）
+	// v29 改訂2: 光柱 = 段階で長く（14/22/34m）・太さは細いまま（告知は高さでなく柱が担う）
+	const float PillarLenM = 10.f + 8.f * Stage;
+	Pillar->SetRelativeLocation(FVector(0.f, 0.f, PillarLenM * 0.5f * M2CM));
+	Pillar->SetRelativeScale3D(FVector(0.05f, 0.05f, PillarLenM / 1.2f));   // 親 1.2 倍を打ち消しつつ長さへ
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[GORB] 段階 %d（%s）: SLOW %.2f / BLIND %.2f / 範囲 %.0fm / 高度 %.0fm / beam ×%.1f"),
+	       TEXT("[TURF] 段階 %d（%s）: SLOW %.2f / BLIND %.2f / 範囲 %.0fm / 高度 %.0fm / beam ×%.1f"),
 	       Stage, Why, S.SlowMul, S.BlindMul, S.RangeM, S.HeightM, S.BeamScale);
-	XGearGorb::Stats().MaxStageReached = FMath::Max(XGearGorb::Stats().MaxStageReached, Stage);
+	XGearTurf::Stats().MaxStageReached = FMath::Max(XGearTurf::Stats().MaxStageReached, Stage);
 }
 
-void AXGearGearOrb::Setup(AXGearPawn* InOwner, const FGorbDef& InDef)
+void AXGearTurfBall::Setup(AXGearPawn* InOwner, const FTurfDef& InDef)
 {
 	OwnerPawn = InOwner;
 	Def = InDef;
@@ -375,26 +383,30 @@ void AXGearGearOrb::Setup(AXGearPawn* InOwner, const FGorbDef& InDef)
 	{
 		Beam->SetMaterial(0, BMid);
 	}
+	if (UMaterialInstanceDynamic* PMid = XGearMakeGlowMid(this, Tint, 2.4f))
+	{
+		Pillar->SetMaterial(0, PMid);   // v29: 細い定常光柱 = 自機色（デスボックスの白閃光と区別）
+	}
 	Body->SetWorldScale3D(FVector(1.2f));
 	Light->SetLightColor(Tint.ToFColor(true));
 	Light->SetIntensity(800.f);
 	BaseZCm = GetActorLocation().Z;
 	Stage = 1;
-	LifeSecEff = Def.LifeSec * FMath::Max(0.1f, GXGearGorbLifeMul);
+	LifeSecEff = Def.LifeSec * FMath::Max(0.1f, GXGearTurfLifeMul);
 	Phase = EPhase::Ascend;
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[GORB] territory 生成 %s by %s at (%.0f, %.0f)m tint=(%.2f,%.2f,%.2f)"
+	       TEXT("[TURF] territory 生成 %s by %s at (%.0f, %.0f)m tint=(%.2f,%.2f,%.2f)"
 	            "（gears only = PE を撃たない / Guardian 列挙せず D-4 / 消灯は撃たない D-2）%s"),
 	       *Def.Id, InOwner ? *InOwner->GetName() : TEXT("?"),
 	       GetActorLocation().X / M2CM, GetActorLocation().Y / M2CM, Tint.R, Tint.G, Tint.B,
-	       GXGearGorbLifeMul != 1.f
-	           ? *FString::Printf(TEXT("〔リグ: 寿命 ×%.1f = %.0fs〕"), GXGearGorbLifeMul, LifeSecEff)
+	       GXGearTurfLifeMul != 1.f
+	           ? *FString::Printf(TEXT("〔リグ: 寿命 ×%.1f = %.0fs〕"), GXGearTurfLifeMul, LifeSecEff)
 	           : TEXT(""));
 	ApplyStage(TEXT("生成"));
-	++XGearGorb::Stats().Launched;
+	++XGearTurf::Stats().Launched;
 }
 
-void AXGearGearOrb::NotifyConsumedInto(AXGearGearOrb* Territory)
+void AXGearTurfBall::NotifyConsumedInto(AXGearTurfBall* Territory)
 {
 	// 合体で消滅（docs/31 v2: 差し出した球は消費される = CD・Energy・球の三重の代償）。
 	// 所有者の MaxActive 枠は解放（CD は通常どおり走り続ける）。
@@ -402,12 +414,12 @@ void AXGearGearOrb::NotifyConsumedInto(AXGearGearOrb* Territory)
 	AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(), Tint, 0.9f);
 	if (AXGearPawn* O = OwnerPawn.Get())
 	{
-		O->GorbActive = FMath::Max(0, O->GorbActive - 1);
+		O->TurfActive = FMath::Max(0, O->TurfActive - 1);
 	}
 	Destroy();
 }
 
-AXGearGearOrb::FPick AXGearGearOrb::PickTarget()
+AXGearTurfBall::FPick AXGearTurfBall::PickTarget()
 {
 	// v28（docs/31 v2 §3）:
 	//  優先 1 = **そらし（decoy）**: range 内の「非貢献者が打ち上げた球」。
@@ -419,11 +431,11 @@ AXGearGearOrb::FPick AXGearGearOrb::PickTarget()
 	const float R = St().RangeM;
 
 	// 優先 1: decoy
-	AXGearGearOrb* BestOrb = nullptr;
+	AXGearTurfBall* BestOrb = nullptr;
 	float BestOrbD = R;
-	for (TActorIterator<AXGearGearOrb> It(GetWorld()); It; ++It)
+	for (TActorIterator<AXGearTurfBall> It(GetWorld()); It; ++It)
 	{
-		AXGearGearOrb* O = *It;
+		AXGearTurfBall* O = *It;
 		if (O == this || !O->IsConsumable())
 		{
 			continue;
@@ -462,8 +474,8 @@ AXGearGearOrb::FPick AXGearGearOrb::PickTarget()
 			if (!SeenImmune.Contains(P->GetUniqueID()))
 			{
 				SeenImmune.Add(P->GetUniqueID());
-				++XGearGorb::Stats().ImmuneSkips;
-				UE_LOG(LogTemp, Warning, TEXT("[GORB] 免疫スキップ %s（貢献者 = 通行料は支払い済み）"),
+				++XGearTurf::Stats().ImmuneSkips;
+				UE_LOG(LogTemp, Warning, TEXT("[TURF] 免疫スキップ %s（貢献者 = 通行料は支払い済み）"),
 				       *P->GetName());
 			}
 			continue;
@@ -471,13 +483,13 @@ AXGearGearOrb::FPick AXGearGearOrb::PickTarget()
 		if (!SeenInside.Contains(P->GetUniqueID()))
 		{
 			SeenInside.Add(P->GetUniqueID());
-			++XGearGorb::Stats().Intrusions;
-			UE_LOG(LogTemp, Warning, TEXT("[GORB] 侵入検知 %s（非貢献者 / 距離 %.0fm / 段階 %d）"),
+			++XGearTurf::Stats().Intrusions;
+			UE_LOG(LogTemp, Warning, TEXT("[TURF] 侵入検知 %s（非貢献者 / 距離 %.0fm / 段階 %d）"),
 			       *P->GetName(), D, Stage);
 		}
 		if (P->IsStealth())
 		{
-			++XGearGorb::Stats().StealthSkipped;   // D-2 = 対価を払わない唯一の侵入手段（保護）
+			++XGearTurf::Stats().StealthSkipped;   // D-2 = 対価を払わない唯一の侵入手段（保護）
 			continue;
 		}
 		++Out.GearsInRange;
@@ -494,7 +506,7 @@ AXGearGearOrb::FPick AXGearGearOrb::PickTarget()
 		if (It->MobState != EMobState::Dead
 		    && FVector::Dist2D(It->GetActorLocation(), Me) / M2CM <= R)
 		{
-			++XGearGorb::Stats().PEInRangeScans;
+			++XGearTurf::Stats().PEInRangeScans;
 			break;   // scan 単位で 1
 		}
 	}
@@ -505,9 +517,9 @@ AXGearGearOrb::FPick AXGearGearOrb::PickTarget()
 		Out.bDecoy = true;
 		if (Out.GearsInRange > 0)
 		{
-			++XGearGorb::Stats().Diverts;
+			++XGearTurf::Stats().Diverts;
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[GORB] そらし成立 = レーザーは %s（%s の球）へ — 機体 %d 体より優先"),
+			       TEXT("[TURF] そらし成立 = レーザーは %s（%s の球）へ — 機体 %d 体より優先"),
 			       *BestOrb->GetName(),
 			       BestOrb->GetOwnerPawn() ? *BestOrb->GetOwnerPawn()->GetName() : TEXT("?"),
 			       Out.GearsInRange);
@@ -518,10 +530,10 @@ AXGearGearOrb::FPick AXGearGearOrb::PickTarget()
 	return Out;
 }
 
-void AXGearGearOrb::Fire(AActor* T)
+void AXGearTurfBall::Fire(AActor* T)
 {
 	// ---- decoy 吸収 = 増長（v28 裁定 3・4）--------------------------------------------
-	if (AXGearGearOrb* Decoy = Cast<AXGearGearOrb>(T))
+	if (AXGearTurfBall* Decoy = Cast<AXGearTurfBall>(T))
 	{
 		if (!Decoy->IsConsumable())
 		{
@@ -536,27 +548,27 @@ void AXGearGearOrb::Fire(AActor* T)
 		                              FVector::Dist(A, B) / 100.f));
 		Beam->SetVisibility(true);
 		BeamT = 0.18f;
-		++XGearGorb::Stats().Absorbs;
-		const int32 MaxN = FMath::Min(Def.Stages.Num(), (int32)GORB_MaxStage);
+		++XGearTurf::Stats().Absorbs;
+		const int32 MaxN = FMath::Min(Def.Stages.Num(), (int32)TURF_MaxStage);
 		if (Payer)
 		{
 			Contributors.Add(Payer->GetUniqueID());
 			SeenImmune.Remove(Payer->GetUniqueID());   // 免疫ログを改めて出せるように
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[GORB] 貢献者登録 %s（球を差し出した = CD・Energy・球の三重の代償）"),
+			       TEXT("[TURF] 貢献者登録 %s（球を差し出した = CD・Energy・球の三重の代償）"),
 			       *Payer->GetName());
 		}
 		if (Stage < MaxN)
 		{
 			++Stage;
-			UE_LOG(LogTemp, Warning, TEXT("[GORB] 吸収 → 合体 → **段階 %d へ増長**（%s の球を消費）"),
+			UE_LOG(LogTemp, Warning, TEXT("[TURF] 吸収 → 合体 → **段階 %d へ増長**（%s の球を消費）"),
 			       Stage, Payer ? *Payer->GetName() : TEXT("?"));
 			ApplyStage(TEXT("吸収"));
 		}
 		else
 		{
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[GORB] 吸収（段階上限 %d — 増長なし・通行料としては成立）"), Stage);
+			       TEXT("[TURF] 吸収（段階上限 %d — 増長なし・通行料としては成立）"), Stage);
 		}
 		Decoy->NotifyConsumedInto(this);
 		return;
@@ -568,25 +580,25 @@ void AXGearGearOrb::Fire(AActor* T)
 	{
 		return;
 	}
-	const FGorbStage& S = St();
+	const FTurfStage& S = St();
 	const float HpBefore = P->HP;
 	float SlowSec = 3.f, BlindSec = 3.f;
-	for (const FGorbEffect& E : Def.Effects)
+	for (const FTurfEffect& E : Def.Effects)
 	{
-		(E.Prim == EGorbPrim::Slow ? SlowSec : BlindSec) = E.Sec;
+		(E.Prim == ETurfPrim::Slow ? SlowSec : BlindSec) = E.Sec;
 	}
-	P->ApplyGorbSlow(S.SlowMul, SlowSec, Def.Id);
-	P->ApplyGorbBlind(S.BlindMul, BlindSec, Def.Id);
+	P->ApplyTurfSlow(S.SlowMul, SlowSec, Def.Id);
+	P->ApplyTurfBlind(S.BlindMul, BlindSec, Def.Id);
 	const float HpAfter = P->HP;
 	if (!FMath::IsNearlyEqual(HpBefore, HpAfter))
 	{
-		++XGearGorb::Stats().HpViolations;
-		UE_LOG(LogTemp, Error, TEXT("[GORB] 🔴 HP が変化 %.1f → %.1f（殺さない原則の違反）"),
+		++XGearTurf::Stats().HpViolations;
+		UE_LOG(LogTemp, Error, TEXT("[TURF] 🔴 HP が変化 %.1f → %.1f（殺さない原則の違反）"),
 		       HpBefore, HpAfter);
 	}
-	++XGearGorb::Stats().FiredAtGears;
+	++XGearTurf::Stats().FiredAtGears;
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[GORB] 照射 S%d → %s SLOW(%.2f,%.1fs) BLIND(%.2f,%.1fs)（HP %.0f→%.0f = 不変）"),
+	       TEXT("[TURF] 照射 S%d → %s SLOW(%.2f,%.1fs) BLIND(%.2f,%.1fs)（HP %.0f→%.0f = 不変）"),
 	       Stage, *T->GetName(), S.SlowMul, SlowSec, S.BlindMul, BlindSec, HpBefore, HpAfter);
 	const FVector A = GetActorLocation();
 	const FVector B = T->GetActorLocation();
@@ -598,7 +610,7 @@ void AXGearGearOrb::Fire(AActor* T)
 	BeamT = 0.18f;
 }
 
-void AXGearGearOrb::Tick(float Dt)
+void AXGearTurfBall::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	PhaseT += Dt;
@@ -638,7 +650,7 @@ void AXGearGearOrb::Tick(float Dt)
 			Phase = EPhase::Armed;
 			PhaseT = 0.f;
 			LifeT = 0.f;
-			UE_LOG(LogTemp, Warning, TEXT("[GORB] armed %s（+%.1fs）段階 %d 範囲 %.0fm 寿命 %.0fs"),
+			UE_LOG(LogTemp, Warning, TEXT("[TURF] armed %s（+%.1fs）段階 %d 範囲 %.0fm 寿命 %.0fs"),
 			       *Def.Id, Def.ArmSec, Stage, St().RangeM, LifeSecEff);
 		}
 		break;
@@ -677,18 +689,18 @@ void AXGearGearOrb::Tick(float Dt)
 		{
 			bLost |= TP->IsStealth() || IsContributor(TP);
 		}
-		if (AXGearGearOrb* TO = Cast<AXGearGearOrb>(T))
+		if (AXGearTurfBall* TO = Cast<AXGearTurfBall>(T))
 		{
 			bLost |= !TO->IsConsumable();
 		}
 		if (bLost)
 		{
-			UE_LOG(LogTemp, Log, TEXT("[GORB] 照射キャンセル（範囲外/消灯/免疫/消滅）"));
+			UE_LOG(LogTemp, Log, TEXT("[TURF] 照射キャンセル（範囲外/消灯/免疫/消滅）"));
 			Phase = EPhase::Armed;
 			FireTarget = nullptr;
 			break;
 		}
-		if (PhaseT >= GORB_FireWindupSec)
+		if (PhaseT >= TURF_FireWindupSec)
 		{
 			Fire(T);
 			FireCdT = Def.FireInterval;
@@ -701,11 +713,11 @@ void AXGearGearOrb::Tick(float Dt)
 		// 🔴 貢献者リストはインスタンスと共に消える = 再打ち上げは白紙（通行料は縄張りごと）
 		AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(), Tint, 0.8f);
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[GORB] expire %s（寿命 %.0fs / 最終段階 %d / 貢献者 %d 名 → **白紙**）"),
+		       TEXT("[TURF] expire %s（寿命 %.0fs / 最終段階 %d / 貢献者 %d 名 → **白紙**）"),
 		       *Def.Id, LifeSecEff, Stage, Contributors.Num());
 		if (AXGearPawn* O = OwnerPawn.Get())
 		{
-			O->GorbActive = FMath::Max(0, O->GorbActive - 1);
+			O->TurfActive = FMath::Max(0, O->TurfActive - 1);
 		}
 		Destroy();
 		break;

@@ -78,7 +78,7 @@ public:
 	int32 TendrilCount() const { return LiveTendrils; }
 	// 検証用: 現在の触手配置で「本線の最狭通路幅」を返す（8m を下回らないことの機械判定）
 	float MinLaneGapM() const { return LastMinGapM; }
-	void TickGateKing(float Dt);      // v20 扉 案B: 現れる → シームが光る → 割れて消える
+	void TickGateKing(float Dt);      // v29 開扉: 現れる(Ajar) → シーム → **開いて目が覗く**（残り続ける）
 	void SpawnKingEye();              // v25 王の目を出す（扉の破砕から呼ぶ）
 	void TickEye(float Dt);           // v25 王の目: 扉が割れた奥に現れ、1 位を注視する
 	void TickPulse(float Dt);         // v20 M-2: 管轄の床が呼吸する
@@ -172,8 +172,10 @@ private:
 	bool bGazeActive = false;
 	bool bGazeLogged = false;
 	bool bGateTestDone = false;
-	TWeakObjectPtr<AActor> GateActor;
-	int32 GateStage = 0;        // 0 未出現 / 1 出現済 / 2 シーム発光 / 3 破砕中 / 4 消滅
+	TWeakObjectPtr<AActor> GateActor;      // 左半分（マスク MaskDir −1）
+	TWeakObjectPtr<AActor> GateActorR;     // v29: 右半分（+1）。退避時は非表示
+	bool bGateMasked = false;              // v29: マスク成立か（不成立 = 片開き退避）
+	int32 GateStage = 0;        // 0 未出現 / 1 出現(Ajar) / 2 シーム / 3 開扉中 / 4 開扉完了（維持）
 	// ---- v25 王の目（扉の破砕から出現し、1 位を注視する）----
 	TWeakObjectPtr<AActor> EyeActor;
 	TWeakObjectPtr<class UPointLightComponent> EyeGlow;

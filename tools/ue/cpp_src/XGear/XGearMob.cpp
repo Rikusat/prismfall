@@ -147,7 +147,7 @@ float AXGearMob::GroundZ(float X, float Y, FVector* OutNormal) const
 
 void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt, float StopDistM)
 {
-	MoveMps *= GorbSpeedMulNow();   // v27 GORB SLOW（docs/31。数式・AI は不変 = 速度だけ落ちる）
+	MoveMps *= TurfSpeedMulNow();   // v27 TURF SLOW（docs/31。数式・AI は不変 = 速度だけ落ちる）
 	FVector D = To - GetActorLocation();
 	D.Z = 0.f;
 	if (D.SizeSquared() < 1.f)
@@ -511,7 +511,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 			                                      To.GetSafeNormal2D());
 			const bool bCone = Dot >= FMath::Cos(FMath::DegreesToRadians(MOB_ConeDeg * 0.5f));
 			const float R = Spec->AggroR * (bCone ? 1.f : MOB_AllAroundMul)
-				* GorbBlindMulNow();   // v27 GORB BLIND = 知覚が縮む（docs/31 §2 のボット用アナログ）
+				* TurfBlindMulNow();   // v27 TURF BLIND = 知覚が縮む（docs/31 §2 のボット用アナログ）
 			if (DistM <= R)
 			{
 				AddHate(P, 5.f);
@@ -680,29 +680,29 @@ void AXGearMob::Tick(float DeltaSeconds)
 }
 
 // ===== v27 打ち上げ球（docs/31）========================================================
-void AXGearMob::ApplyGorbSlow(float Mul, float Sec)
+void AXGearMob::ApplyTurfSlow(float Mul, float Sec)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (Now >= MobGorbSlowUntil || Mul < MobGorbSlowMul)
+	if (Now >= MobTurfSlowUntil || Mul < MobTurfSlowMul)
 	{
-		MobGorbSlowMul = Mul;
-		MobGorbSlowUntil = Now + Sec;
+		MobTurfSlowMul = Mul;
+		MobTurfSlowUntil = Now + Sec;
 	}
 }
 
-void AXGearMob::ApplyGorbBlind(float Mul, float Sec)
+void AXGearMob::ApplyTurfBlind(float Mul, float Sec)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	MobGorbBlindMul = (Now < MobGorbBlindUntil) ? FMath::Min(MobGorbBlindMul, Mul) : Mul;
-	MobGorbBlindUntil = FMath::Max(MobGorbBlindUntil, Now + Sec);
+	MobTurfBlindMul = (Now < MobTurfBlindUntil) ? FMath::Min(MobTurfBlindMul, Mul) : Mul;
+	MobTurfBlindUntil = FMath::Max(MobTurfBlindUntil, Now + Sec);
 }
 
-float AXGearMob::GorbSpeedMulNow() const
+float AXGearMob::TurfSpeedMulNow() const
 {
-	return (GetWorld()->GetTimeSeconds() < MobGorbSlowUntil) ? MobGorbSlowMul : 1.f;
+	return (GetWorld()->GetTimeSeconds() < MobTurfSlowUntil) ? MobTurfSlowMul : 1.f;
 }
 
-float AXGearMob::GorbBlindMulNow() const
+float AXGearMob::TurfBlindMulNow() const
 {
-	return (GetWorld()->GetTimeSeconds() < MobGorbBlindUntil) ? MobGorbBlindMul : 1.f;
+	return (GetWorld()->GetTimeSeconds() < MobTurfBlindUntil) ? MobTurfBlindMul : 1.f;
 }

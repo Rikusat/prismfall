@@ -154,28 +154,38 @@ public:
 	// ===== v27 ロックオン確定（docs/18 §8b-2）=====
 	bool   bLockHard = false;             // 取得時に LockMode と対象クラスから決まる
 	float  LockOccludeT = 0.f;            // 遮蔽の継続秒（LOCK_OccludeSec で喪失）
+	// ===== v29 改訂3: 乱切り = アタックラン（docs/18 §8b-3）=====
+	// ロック中の Burst = 機首吸着を解除し**対象を貫く直線ベクトルに乗る**（ARUN_Sec）。
+	// 通過してもロックは切れない → 旋回 → 再 Burst = **往復が乱切りになる**。
+	float  AttackRunT = 0.f;              // >0 = レール中
+	float  AttackRunYaw = 0.f;            // 貫通ベクトルの向き
+	int32  ARunPasses = 0;                // 通過回数（リグ計測）
+	double ARunLastPassT = 0.0;
+	float  ARunPrevDistM = -1.f;          // 通過検知（接近→離反の符号反転）
+	float  ARunOrbitAcc = 0.f;            // 🔴 周回検知: 通過なしで溜まる方位角の累積
+	float  ARunPrevBearing = 1e9f;
 	double NextLockTestT = 0.0;           // LockTest リグの次回発火時刻
 	double EscapeSteerUntil = 0.0;        // 脱出リグ: この時刻まで radial-out を向き続ける
 	float  EscapeYaw = 0.f;
 
-	// ===== v27 打ち上げ球 GEAR_ORB（docs/31）=====
+	// ===== v27 打ち上げ球 TURF_BALL（docs/31）=====
 	// SLOW は**最強 1 本のみ**（D-3）。寄生（PARA_SpeedMul 0.85）も同じ族として min 合成する
 	// — 乗算だと 0.85×0.70=0.595 = 実質停止で「手段のない状態」を作る（§2b.2 の精神に反する）。
 	// 🔴 消灯（STL_SpeedMul）は**対価**（自己選択）でありデバフではない → 族に入れず従来どおり乗算。
-	void ApplyGorbSlow(float Mul, float Sec, const FString& Src);
-	void ApplyGorbBlind(float Mul, float Sec, const FString& Src);
-	float DebuffSlowMul() const;    // min(寄生, GorbSlow)。VMaxEff が読む
+	void ApplyTurfSlow(float Mul, float Sec, const FString& Src);
+	void ApplyTurfBlind(float Mul, float Sec, const FString& Src);
+	float DebuffSlowMul() const;    // min(寄生, TurfSlow)。VMaxEff が読む
 	float BlindMul() const;         // 視認距離倍率（1 = 無効）。ボットの目が読む
-	float GorbSlowMul = 1.f;  double GorbSlowUntil = 0.0;
-	float GorbBlindMul = 1.f; double GorbBlindUntil = 0.0;
-	int32 GorbActive = 0;     float GorbCdT = 0.f;
-	void TryLaunchGorb(const TCHAR* Why);
+	float TurfSlowMul = 1.f;  double TurfSlowUntil = 0.0;
+	float TurfBlindMul = 1.f; double TurfBlindUntil = 0.0;
+	int32 TurfActive = 0;     float TurfCdT = 0.f;
+	void TryLaunchTurf(const TCHAR* Why);
 	float StealthCd = 0.f;       // 再使用まで
 	float StealthFlareT = 0.f;   // 解除フレアの残り
 	int32 StealthUses = 0;       // 通算使用回数（リザルト/計測）
 	bool bStealthSpotted = false;   // この消灯中に見つかったか（[STEALTH] の被発見有無）
 	bool bStealthKeyPrev = false;   // 押下エッジ検出（押しっぱなしで再発動しない）
-	bool bGorbKeyPrev = false;      // v27 GORB キーのエッジ検出
+	bool bTurfKeyPrev = false;      // v27 TURF キーのエッジ検出
 	bool bStealthTestDone = false;  // 無人検証リグの一度きり発火
 	// v14: 機体エミッシブの MID。消灯で 0 に落とすため **メンバで保持**する
 	//   （従来は SetGearModel 内のローカルで、外から触れなかった）

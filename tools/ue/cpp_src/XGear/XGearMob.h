@@ -48,13 +48,13 @@ public:
 
 	// ===== v27 打ち上げ球（docs/31 §2: PE も対象 = Ric 指示）=====
 	// SLOW = 移動速度 ×mul / BLIND = 知覚（近接 aggro 半径）×mul。HP には触れない。
-	void ApplyGorbSlow(float Mul, float Sec);
-	void ApplyGorbBlind(float Mul, float Sec);
-	float GorbSpeedMulNow() const;
-	float GorbHp() const { return MobHealth; }   // HP 不変の機械証明用（読み取りのみ）
-	float GorbBlindMulNow() const;
-	float MobGorbSlowMul = 1.f;  double MobGorbSlowUntil = 0.0;
-	float MobGorbBlindMul = 1.f; double MobGorbBlindUntil = 0.0;
+	void ApplyTurfSlow(float Mul, float Sec);
+	void ApplyTurfBlind(float Mul, float Sec);
+	float TurfSpeedMulNow() const;
+	float TurfHp() const { return MobHealth; }   // HP 不変の機械証明用（読み取りのみ）
+	float TurfBlindMulNow() const;
+	float MobTurfSlowMul = 1.f;  double MobTurfSlowUntil = 0.0;
+	float MobTurfBlindMul = 1.f; double MobTurfBlindUntil = 0.0;
 
 	// v8 HUD（docs/21 G-6 ネームプレートの HP バー用）
 	float MobHpFrac() const

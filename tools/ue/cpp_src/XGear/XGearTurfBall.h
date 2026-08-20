@@ -1,4 +1,4 @@
-// XGearGearOrb.h — v28 打ち上げ球 = **縄張りシステム**（正典 = docs/31 v2 / Ric 裁定 2026-08-20）
+// XGearTurfBall.h — v28 打ち上げ球 = **縄張りシステム**（正典 = docs/31 v2 / Ric 裁定 2026-08-20）
 //
 // 🔴 v28 改訂（Ric 裁定 6 件）:
 //  1. **PE は攻撃対象から除外**（gears only）。球は PE 狩場の確保に使うもの —
@@ -16,33 +16,33 @@
 // 不変: 死の経路 = 執行のみ（レーザーは HP を 1 も削らない）/ D-2 消灯はターゲット外
 // （= 対価を払わない唯一の侵入手段として**保護**）/ 貢献者同士の Clash に球は介入しない。
 //
-// 命名（docs/31 §0.2）: [GORB] / GORB_* / AXGearGearOrb（強化オーブ [ORB]/AXGearOrb と別物）。
+// 命名（docs/31 §0.2）: [TURF] / TURF_* / AXGearTurfBall（強化オーブ [ORB]/AXGearOrb と別物）。
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "XGearGearOrb.generated.h"
+#include "XGearTurfBall.generated.h"
 
 class AXGearPawn;
 class UStaticMeshComponent;
 class UPointLightComponent;
 
-enum class EGorbPrim : uint8
+enum class ETurfPrim : uint8
 {
 	Slow,    // 速度低下。スタック = 最強 1 本のみ（D-3・寄生と min 合成）
 	Blind,   // 視界不良。プレイヤー = PP / ボット = 視認距離 ×mul
 };
 
-struct FGorbEffect
+struct FTurfEffect
 {
-	EGorbPrim Prim = EGorbPrim::Slow;
+	ETurfPrim Prim = ETurfPrim::Slow;
 	float A = 1.f;      // 段階が上書きする（stages 列）。sec はこちらが持つ
 	float Sec = 3.f;
 };
 
 // v28: 段階（docs/31 v2 §2）。registry の stages 列 = `slow,blind,range,height,beam / …`
-struct FGorbStage
+struct FTurfStage
 {
 	float SlowMul = 0.70f;
 	float BlindMul = 0.40f;
@@ -51,13 +51,13 @@ struct FGorbStage
 	float BeamScale = 1.f;
 };
 
-struct FGorbDef
+struct FTurfDef
 {
 	FString Id;
 	FString Display;
-	FString Mesh;        // gear_orb/ 内のファイル名 or STD_PROXY
+	FString Mesh;        // turf_ball/ 内のファイル名 or STD_PROXY
 	FString Anchor;      // fixed（D-1 = Ric 裁定待ちの既定）/ follow（将来枠）
-	TArray<FGorbEffect> Effects;   // sec の単一真実源（mul は stages が上書き）
+	TArray<FTurfEffect> Effects;   // sec の単一真実源（mul は stages が上書き）
 	float RangeM = 20.f;           // stage1 の既定（stages 列が無い旧形式の互換）
 	float ArmSec = 3.f;
 	float LifeSec = 15.f;
@@ -65,11 +65,11 @@ struct FGorbDef
 	FString Targeting;   // nearest
 	float Hp = 0.f;
 	FString TintSource;  // owner_gear
-	TArray<FGorbStage> Stages;     // v28。最低 1 段（loader が保証）
+	TArray<FTurfStage> Stages;     // v28。最低 1 段（loader が保証）
 };
 
 // 検証の勘定（docs/31 v2 §8）。判断した所で数える = デバイス/描画に依存しない。
-struct FGorbStats
+struct FTurfStats
 {
 	int32 Launched = 0;
 	int32 FiredAtGears = 0;      // 機体への照射
@@ -83,26 +83,26 @@ struct FGorbStats
 	int32 HpViolations = 0;      // 🔴 0 が条件（殺さない）
 	int32 D3StackChecks = 0;
 	int32 D3StackViolations = 0;
-	void Reset() { *this = FGorbStats(); }
+	void Reset() { *this = FTurfStats(); }
 };
 
-namespace XGearGorb
+namespace XGearTurf
 {
-	FGorbStats& Stats();
-	const TArray<FGorbDef>& Registry(bool& bOutValid);
+	FTurfStats& Stats();
+	const TArray<FTurfDef>& Registry(bool& bOutValid);
 	void LogVerification(float SessionSec);
 }
 
 UCLASS()
-class XGEAR5_API AXGearGearOrb : public AActor
+class XGEAR5_API AXGearTurfBall : public AActor
 {
 	GENERATED_BODY()
 
 public:
-	AXGearGearOrb();
+	AXGearTurfBall();
 	virtual void Tick(float Dt) override;
 
-	void Setup(AXGearPawn* InOwner, const FGorbDef& InDef);
+	void Setup(AXGearPawn* InOwner, const FTurfDef& InDef);
 
 	// v28 縄張り API
 	int32 CurStage() const { return Stage; }
@@ -110,7 +110,7 @@ public:
 	bool IsContributor(const AActor* A) const;
 	AXGearPawn* GetOwnerPawn() const { return OwnerPawn.Get(); }
 	bool IsConsumable() const;            // decoy として食べられる状態か
-	void NotifyConsumedInto(AXGearGearOrb* Territory);   // 合体で消滅（所有者の枠を解放）
+	void NotifyConsumedInto(AXGearTurfBall* Territory);   // 合体で消滅（所有者の枠を解放）
 
 	enum class EPhase : uint8 { Ascend, Arming, Armed, Firing, Expire };
 
@@ -124,10 +124,10 @@ private:
 	FPick PickTarget();                   // v28: decoy 最優先 → 非貢献者の機体。PE は列挙しない
 	void Fire(AActor* T);
 	void ApplyStage(const TCHAR* Why);    // 段階の反映（範囲・高度目標・光量）+ ログ
-	const FGorbStage& St() const;
+	const FTurfStage& St() const;
 
 	TWeakObjectPtr<AXGearPawn> OwnerPawn;
-	FGorbDef Def;
+	FTurfDef Def;
 	FLinearColor Tint = FLinearColor(0.7f, 0.3f, 1.f);
 	EPhase Phase = EPhase::Ascend;
 	int32 Stage = 1;
@@ -136,7 +136,7 @@ private:
 	TSet<uint32> SeenImmune;              // 免疫スキップの edge 用
 	float PhaseT = 0.f;
 	float LifeT = 0.f;
-	float LifeSecEff = 15.f;              // LifeSec × xgear.GorbLifeMul（リグ専用ノブ）
+	float LifeSecEff = 15.f;              // LifeSec × xgear.TurfLifeMul（リグ専用ノブ）
 	float FireCdT = 0.f;
 	float ScanT = 0.f;
 	float BeamT = 0.f;
@@ -147,4 +147,7 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Beam;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> Light;
+	// v29 改訂2: 高度を下げた分の遠方告知 = **細い光柱**（段階で長く・強く）。
+	// 🔴 デスボックスの閃光（白・一瞬→太柱短時間）と混同しない差別化 = 自機色・細・定常（docs/16）
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Pillar;
 };

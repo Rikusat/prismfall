@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v28 (2026-08-20 打ち上げ球 = 縄張りシステム)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v29 (2026-08-20 turf ball / 乱切りアタックラン / 執行閃光 / 開扉)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -601,9 +601,12 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	//    オーブは**目的ではなく手段**。
 	// 🔴 経済の再設計「ミイラ取りがミイラになる」: フィールドへの定期湧きを**廃止**し、
 	//    **執行が起きた地点にドロップ**する。執行の現場には Guardian が居る = 拾いに行くと自分も死ぬ。
-	constexpr int32 ORB_DropBase      = 2;      // 執行 1 件あたりの基本ドロップ数
+	// v29 改訂4（Ric「デスボックスが多く飽和」）: 現行の 40〜50% へ。
+	// N = ORB_DropBase + floor(ORB_DropPerEvoF × (evo−1)) → evo1=1 / evo2=1 / evo3=2（旧 2/3/4 の 50%）
+	constexpr int32 ORB_DropBase      = 1;      // 執行 1 件あたりの基本ドロップ数（v29: 2→1）
+	constexpr float ORB_DropPerEvoF   = 0.5f;   // v29: evo 比例は維持しつつ係数半減
 	constexpr int32 ORB_DropPerEvo    = 1;      // evo 段階ごとの上乗せ（大物ほど大きな餌 = 蟲毒）
-	constexpr float ORB_DropLifeSec   = 45.f;   // ドロップの寿命（永続だと戦場が散らかる）
+	constexpr float ORB_DropLifeSec   = 35.f;   // v29 改訂4: 45→35（散らかり防止。🔴 フィールド対角 ≈30s を下回らない = 「着いた頃には無い」の理不尽を作らない）
 	constexpr float ORB_DropSpreadM   = 3.5f;   // 散らばり
 	constexpr int32 ORB_SeedCount     = 3;      // 🔴 供給の保険（開始時の最小配置）。実測後に調整
 	constexpr int32 ORB_ToEvo2        = 3;       // evo1 → 2 に必要な個数（N）
@@ -896,17 +899,34 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	//    （連打を許すと挟撃・ハメが再燃 = docs/15 と同根。対人の間合いは蟲毒の読み合いとして保護）
 	constexpr float PEClashCooldown    = 0.5f;
 
-	// ---- v27 打ち上げ球 GEAR_ORB（docs/31 §1.2。直値ゼロ = 全て CFG）--------------------
-	// 🔴 接頭辞は GORB_（ORB_* は強化オーブが占有 = CLAUDE.md §4）。キーは xgear.GorbKey（既定 G）。
-	constexpr float GORB_HeightM         = 6.0f;   // 機体上空
-	constexpr float GORB_ArmSec          = 3.0f;   // Ric 目安 3 秒
-	constexpr float GORB_RangeM          = 20.0f;
-	constexpr float GORB_LifetimeSec     = 15.0f;  // ARMED 後
-	constexpr float GORB_FireWindupSec   = 0.4f;
-	constexpr float GORB_FireIntervalSec = 2.0f;
-	constexpr float GORB_CDSec           = 20.0f;
-	constexpr float GORB_EnergyCost      = 20.f;
-	constexpr int32 GORB_MaxActive       = 1;      // 所有者あたり
+	// ---- v27 打ち上げ球 TURF_BALL（docs/31 §1.2。直値ゼロ = 全て CFG）--------------------
+	// 🔴 接頭辞は TURF_（ORB_* は強化オーブが占有 = CLAUDE.md §4）。キーは xgear.TurfKey（既定 G）。
+	constexpr float TURF_HeightM         = 6.0f;   // 機体上空
+	constexpr float TURF_ArmSec          = 3.0f;   // Ric 目安 3 秒
+	constexpr float TURF_RangeM          = 20.0f;
+	constexpr float TURF_LifetimeSec     = 15.0f;  // ARMED 後
+	constexpr float TURF_FireWindupSec   = 0.4f;
+	constexpr float TURF_FireIntervalSec = 2.0f;
+	constexpr float TURF_CDSec           = 20.0f;
+	constexpr float TURF_EnergyCost      = 20.f;
+	constexpr int32 TURF_MaxActive       = 1;      // 所有者あたり
 	// v28 縄張り（docs/31 v2）: 段階上限。registry の stages が何段でもここで頭打ち（可変は将来枠）
-	constexpr int32 GORB_MaxStage        = 3;
+	constexpr int32 TURF_MaxStage        = 3;
+	// ---- v29 改訂3: 乱切り = アタックラン（docs/18 §8b-3 / Ric「周回するのみ→攻撃に繋げたい」）----
+	constexpr float ARUN_Sec           = 0.75f;  // 直線レールの長さ（帯 0.6〜0.9）
+	constexpr float ARUN_MarginM       = 0.30f;  // ARun 中の接触マージン加算（すれ違い判定の保持相当）
+	constexpr float ARUN_MarginVelK    = 0.030f; // + 相対速度 × これ（m/s → m。トンネリング対策の上乗せ）
+	constexpr float ARUN_ReenterDeg    = 60.f;   // リグ: 再突入とみなす正対角
+	constexpr float ARUN_RigRangeM     = 14.f;   // リグ: この距離内で自動 Burst
+
+	// ---- v29 改訂5: 扉 = 開扉（destroyed ではなく opened / docs/30 §23）----
+	constexpr float KING_GateAjarM     = 3.5f;   // 常に少し開いている（奥の目の光が漏れる = v19 の中央隙間を演出で吸収）
+	constexpr float KING_GateOpenM     = 52.f;   // 開き切りの片側スライド量（幅 177m の 30%）
+	constexpr float KING_GateOpenSec   = 3.5f;   // 開扉の所要
+	// ---- v29 改訂4: 執行の閃光（「誰かが処刑された」が全員に伝わる）----
+	constexpr float EXEC_FlashLm       = 2.0e7f;
+	constexpr float EXEC_FlashRM       = 500.f;
+	constexpr float EXEC_FlashSec      = 1.2f;
+	constexpr float EXEC_ColumnHM      = 60.f;   // 白・太・短時間（turf の自機色・細い定常柱と差別化）
+	constexpr float EXEC_ColumnSec     = 3.0f;
 }

@@ -302,15 +302,15 @@ def main():
     step(3, "cpp_src → Source コピー", True,
          f"{len(src_files)} files" + (f" / stale 削除 {stale}" if stale else ""))
 
-    # v27 GORB: レジストリ（data/gear_orbs.txt）を Content/XGear/Data へ配る（docs/31 §5）。
-    # guardian_motions.txt は 12 スクリプトが運ぶが、GORB は取り込みスクリプトを持たないので
+    # v27 TURF: レジストリ（data/turf_balls.txt）を Content/XGear/Data へ配る（docs/31 §5）。
+    # guardian_motions.txt は 12 スクリプトが運ぶが、TURF は取り込みスクリプトを持たないので
     # ready が運ぶ（= 「表に 1 行足して ready」で反映される）。
-    _gorb_src = os.path.join(REPO, "data", "gear_orbs.txt")
+    _gorb_src = os.path.join(REPO, "data", "turf_balls.txt")
     if os.path.exists(_gorb_src):
         _gorb_dst = os.path.join(os.path.dirname(UPROJECT), "Content", "XGear", "Data")
         os.makedirs(_gorb_dst, exist_ok=True)
-        shutil.copy2(_gorb_src, os.path.join(_gorb_dst, "gear_orbs.txt"))
-        print("[READY 3/6] OK  gear_orbs.txt → Content/XGear/Data（GORB レジストリ）", flush=True)
+        shutil.copy2(_gorb_src, os.path.join(_gorb_dst, "turf_balls.txt"))
+        print("[READY 3/6] OK  turf_balls.txt → Content/XGear/Data（TURF レジストリ）", flush=True)
 
     # [4] ビルド（不具合13: ハートビート + 所要秒。初回や UHT 変更時は数分〜十数分沈黙する）
     if a.skip_build:

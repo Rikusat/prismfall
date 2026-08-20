@@ -1,4 +1,8 @@
-# docs/31 打ち上げ球システム(Gear Orb System)**v2.0 — 縄張りシステム**
+# docs/31 **turf ball（ターフボール）**システム v2.1 — 縄張り
+
+> 🔴 **v29 改名（Ric 検収 2026-08-20）: 正典名 = TURF_BALL（turf = 縄張り。機能がそのまま名前になった）**。
+> 旧称 GEAR_ORB / [GORB] / GORB_* / gear_orb/ は全て TURF 系へ改名済み（コード・ログ・レジストリ・資産経路）。
+> v28 以前の履歴（PROGRESS/HANDOFF）内の旧称は歴史として残す。
 
 > 🔴 **v2 改訂（Ric 裁定 2026-08-20 / 実装 = cpp v28）**: 打ち上げ球は**縄張り**である。
 > v1 の「範囲内の敵を撃つ砲台」から「**PE 狩場の確保と通行料の装置**」へ役割を確定した。
@@ -10,6 +14,14 @@
 「glb を置く → 定義に1行足す → 完了」で増やせる構造(guardian_motions.txt の実績方式)を最初から敷く。
 
 ---
+
+## 0a. v29 追補（Ric 検収 2026-08-20）
+
+| # | 内容 |
+|---|---|
+| 改名 | **turf ball（TURF_BALL）確定**（本書全文・コード・[TURF]・TURF_*・`data/turf_balls.txt`・`assets/ai_models/turf_ball/`） |
+| 高度 | 段階別 6/14/24 → **3/6/10m**（Ric「高すぎる」。走行クリアランス = 球底 S1 ≈2.4m）。**告知は細い光柱が補う**（段階で 18/26/34m・自機色・定常 = デスボックスの白閃光と差別化） |
+| 寿命調整枠 | v28 から継続（registry で即変更・リグ = `xgear.TurfLifeMul`） |
 
 ## 0b. 🔴 v2 裁定（Ric 2026-08-20 / 確定）
 
@@ -41,7 +53,7 @@
 
 ## 0d. v2 段階システム（実装 = cpp v28）
 
-registry 13 列目 `stages` = `slow,blind,range_m,height_m,beam / …`（段階 1 から順・上限 = `GORB_MaxStage` CFG = 3）。
+registry 13 列目 `stages` = `slow,blind,range_m,height_m,beam / …`（段階 1 から順・上限 = `TURF_MaxStage` CFG = 3）。
 
 | 段階 | SLOW | BLIND | 範囲 | 高度 | beam |
 |---|---|---|---|---|---|
@@ -60,11 +72,11 @@ registry 13 列目 `stages` = `slow,blind,range_m,height_m,beam / …`（段階 
   構造的に不可能（候補 iterator が無い）+ **分母**（範囲内に PE がいた scan 数）を出して主張する
 - 非貢献者は撃たれ、貢献者は撃たれない（A/B・同一ラン）
 - **そらし → 吸収 → 段階 +1 → 免疫**の一連を無人ボット 2 体で実証
-- 段階ごとの range/高度/SLOW が registry どおり（[GORB] 段階 ログと突合）
+- 段階ごとの range/高度/SLOW が registry どおり（[TURF] 段階 ログと突合）
 - 消灯中の非貢献者が撃たれない（D-2 維持）
 - 執行ドロップとの接続（創発）: 縄張りデバフ → Guardian 執行 → ドロップ、が 8 分ラン内で
   観測されるか。**起きなければ起きなかったと報告**
-- [GORB] ログ = territory 生成 / 侵入検知 / 照射 / そらし / 吸収・段階上昇 / 貢献者登録 /
+- [TURF] ログ = territory 生成 / 侵入検知 / 照射 / そらし / 吸収・段階上昇 / 貢献者登録 /
   免疫スキップ（全て機械判定可能）
 - ベンチ 8/8 / NaN 0 / 版間比較（PinGearKey）/ 性能
 
@@ -72,7 +84,7 @@ registry 13 列目 `stages` = `slow,blind,range_m,height_m,beam / …`（段階 
 
 - **貢献者の色が球に環として加わる**表現（同盟の可視化 = 光の言語）
 - **徘徊機体が通行料を払う AI**（archetype 別の判断 = COLLECTOR は払い、EXECUTOR は睨む等）
-- **段階上限の可変**（registry で 4 段以上を許す = GORB_MaxStage の CFG 化は済み）
+- **段階上限の可変**（registry で 4 段以上を許す = TURF_MaxStage の CFG 化は済み）
 
 ---
 
@@ -90,10 +102,10 @@ Ric は両方を「球体」と呼ぶため、docs・コード・ログで厳密
 | 日本語 | 正典名 | 機能 |
 |---|---|---|
 | 強化オーブ | ENERGY_ORB(既存) | 執行地点にドロップ。拾うと evo 進行 |
-| **打ち上げ球** | **GEAR_ORB(新規・ORB_ 系)** | 機体が打ち上げる設置型デバフ砲台 |
+| **打ち上げ球** | **TURF_BALL(新規・ORB_ 系)** | 機体が打ち上げる設置型デバフ砲台 |
 
 CC は実装前にコード識別子・ログタグの衝突がないことを確認すること
-(ログタグ: 強化オーブ=[ORB] 既存なら、打ち上げ球は **[GORB]** を提案)。
+(ログタグ: 強化オーブ=[ORB] 既存なら、打ち上げ球は **[TURF]** を提案)。
 
 ### 0.3 上位原則(不変)
 - **死の経路 = 執行のみ**。打ち上げ球は**一切 HP ダメージを与えない**(基本実装)。効果はデバフのみ
@@ -128,16 +140,16 @@ LAUNCH(打ち上げ) → ASCEND(上昇・所定高度へ) → ARMING(待機準�
 
 ### 1.2 初期値(全て CFG・直値ゼロ)
 ```
-GORB_Key           = G(提案・リマップ可)
-GORB_Height        = 6.0 m(機体上空)
-GORB_ArmSec        = 3.0
-GORB_RangeM        = 20.0
-GORB_LifetimeSec   = 15.0(ARMED 後)
-GORB_FireWindupSec = 0.4
-GORB_FireIntervalSec = 2.0
-GORB_CDSec         = 20.0
-GORB_EnergyCost    = 20
-GORB_MaxActive     = 1(所有者あたり)
+TURF_Key           = G(提案・リマップ可)
+TURF_Height        = 6.0 m(機体上空)
+TURF_ArmSec        = 3.0
+TURF_RangeM        = 20.0
+TURF_LifetimeSec   = 15.0(ARMED 後)
+TURF_FireWindupSec = 0.4
+TURF_FireIntervalSec = 2.0
+TURF_CDSec         = 20.0
+TURF_EnergyCost    = 20
+TURF_MaxActive     = 1(所有者あたり)
 ```
 
 ---
@@ -152,7 +164,7 @@ GORB_MaxActive     = 1(所有者あたり)
 | SLOW | 速度低下 | mul(0.70)/ sec(3.0) | そのまま効く |
 | BLIND | 視界不良 | strength / sec(3.0) | **視認距離 ×0.4**(前照灯検証 v10 の視認イベント指標を再利用して測定可能) |
 
-基本実装の球(ORB_STD)= **SLOW + BLIND(弱)**。Ric 指示「現実装では基本機能のみ」。
+基本実装の球(TURF_STD)= **SLOW + BLIND(弱)**。Ric 指示「現実装では基本機能のみ」。
 
 ### 2.1 スタック規則(設計判断 D-3)
 - SLOW は**最強の1本のみ適用**(乗算スタック禁止)。
@@ -192,24 +204,24 @@ Ric 指示: 機体カラーによって球を色分けし、ユーザーは色�
 
 ## 5. レジストリ(拡張性の核・その3)
 
-単一真実源: **data/gear_orbs.txt**(guardian_motions.txt と同方式・C++ に球名を書かない)
+単一真実源: **data/turf_balls.txt**(guardian_motions.txt と同方式・C++ に球名を書かない)
 
 ```
-# orb_id | display | mesh(gear_orb/ 内のファイル名 or STD_PROXY) | anchor | effects | range | arm | lifetime | fire_interval | targeting | hp | tint_source
-ORB_STD | 標準球 | STD_PROXY | fixed | SLOW(0.70,3.0)+BLIND(0.4,3.0) | 20 | 3.0 | 15 | 2.0 | nearest | 0 | owner_gear
-# ORB_HEAVY | 重球 | ORB_02.glb | fixed | SLOW(0.55,2.0) | 16 | 4.0 | 12 | 2.5 | nearest | 0 | owner_gear   ← 追加例(コメントアウト)
+# orb_id | display | mesh(turf_ball/ 内のファイル名 or STD_PROXY) | anchor | effects | range | arm | lifetime | fire_interval | targeting | hp | tint_source
+TURF_STD | 標準球 | STD_PROXY | fixed | SLOW(0.70,3.0)+BLIND(0.4,3.0) | 20 | 3.0 | 15 | 2.0 | nearest | 0 | owner_gear
+# TURF_HEAVY | 重球 | TURF_02.glb | fixed | SLOW(0.55,2.0) | 16 | 4.0 | 12 | 2.5 | nearest | 0 | owner_gear   ← 追加例(コメントアウト)
 ```
 
 **追加手順(3手・README 化すること)**:
-1. glb を `assets/ai_models/gear_orb/` に置く
-2. gear_orbs.txt に1行足す
+1. glb を `assets/ai_models/turf_ball/` に置く
+2. turf_balls.txt に1行足す
 3. ready を実行(検品 → conform → 取り込みが自動で走る)
 
 **起動時検証(silent pass 封じ・docs/13 §11 準拠)**:
 - registry の mesh が実在しない → 🔴 MISSING で中断(SKIP 禁止)
 - orb_id 重複 → 🔴
 - effects のパースエラー → 🔴(黙って既定値にしない)
-- [GORB] 起動ログ: 全 orb_id / mesh / effects を毎起動出力
+- [TURF] 起動ログ: 全 orb_id / mesh / effects を毎起動出力
 
 ---
 
@@ -217,8 +229,8 @@ ORB_STD | 標準球 | STD_PROXY | fixed | SLOW(0.70,3.0)+BLIND(0.4,3.0) | 20 | 3
 
 | 項目 | 規格 |
 |---|---|
-| 配置先 | assets/ai_models/gear_orb/ |
-| 命名 | ORB_<NN>_<短名>.glb(例: ORB_01_std.glb) |
+| 配置先 | assets/ai_models/turf_ball/ |
+| 命名 | TURF_<NN>_<短名>.glb(例: TURF_01_std.glb) |
 | 寸法 | **直径 1.2m** に conform(機体 1.35m よりわずかに小さい。20〜30m から視認可能) |
 | 原点 | 球の中心 |
 | 三角形数 | ≤ 60,000(小道具。Nanite は CC 判断) |
@@ -252,7 +264,7 @@ Material: PBR(必須) / Texture: Ultra / Mesh: Standard
 Smart Low-Poly: OFF・Polygon Auto(球面+フレームの細部を保つ)
 ```
 
-**発注ずみ例(ORB_STD 用・そのまま使用可)**:
+**発注ずみ例(TURF_STD 用・そのまま使用可)**:
 ```
 A single faceted glass orb device for a sci-fi game — a small launched drone
 turret. Spherical glass core with a gear-toothed dark metal ring frame,
@@ -265,7 +277,7 @@ neutral background, no text or lettering anywhere, PBR materials, game-ready pro
 
 ## 8. 検証要件(docs/13 §12 の4条件)
 
-- **[GORB] 段階ログ**: launch / arm / fire(対象・効果)/ hit / expire を機械判定できる粒度で
+- **[TURF] 段階ログ**: launch / arm / fire(対象・効果)/ hit / expire を機械判定できる粒度で
 - **陰性対照**: registry を空にして球が一切出ないこと・mesh を消して 🔴 が出ること
 - **上下限**: 範囲内に静止ボットを置いた N 秒間の照射回数が期待帯
   (下限 = 撃っている / 上限 = 撃ちすぎていない)に収まること
@@ -287,7 +299,7 @@ registry に以下の欄を**最初から持たせる**(基本実装では固定
 | hp | 0(破壊不能) | >0 で体当たり破壊可(ClashPower → AXGearShardBurst 破砕。PE 狩りの流儀と一貫) |
 | effects | SLOW / BLIND | 新プリミティブ(RPMn ショック・Energy ドレイン・レーダー妨害 等は**追加時に蟲毒整合を審査**) |
 | targeting | nearest | lowest_hp / fastest / 寄生持ち優先 等 |
-| 機体別の効力差 | なし(全機 ORB_STD) | registry の per-gear 割当(Ric 指示「機体によって効力が変わる」の実装先) |
+| 機体別の効力差 | なし(全機 TURF_STD) | registry の per-gear 割当(Ric 指示「機体によって効力が変わる」の実装先) |
 
 ---
 

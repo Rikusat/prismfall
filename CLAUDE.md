@@ -41,7 +41,7 @@
 | 28 | `docs/28_Boss_Design.md` | **ボス設計 `MON_APEX_OVERLORD`**（起案 v1.0・未裁定・未実装）。案 H「本体は倒せないが剥がせる」/ 裁定 B1〜B5 | ボスを触るとき |
 | 29 | `docs/29_Audio_Design.md` | **音の設計方針**（起案 v1.0・未裁定・未実装）。**光=位置 / 音=状態** / Guardian 接近音 / 裁定 S1〜S5 | 音を触るとき |
 | 30 | `docs/30_The_King.md` | 🔴 **王の設計**（起案 v1.0・未裁定・未実装）。この空間の主 / 顕現の段階設計 / 触手・目・扉 / APEX = 王の化身 / 裁定 K-1〜K-7 | 王・収束期・恐怖層を触るとき |
-| 31 | `docs/31_Gear_Orb_System.md` | 🔴 **打ち上げ球 = 縄張りシステムの正典**（**v2** / 2026-08-20 裁定: PE を撃たない・通行料・増長・貢献者免疫・高度=格）。ログ **[GORB]** / 定数 **GORB_** | 打ち上げ球・縄張りを触るとき |
+| 31 | `docs/31_Gear_Orb_System.md` | 🔴 **turf ball（縄張り）の正典**（**v2.1** / PE を撃たない・通行料・増長・免疫・高度 3/6/10 + 光柱 = 格）。ログ **[TURF]** / 定数 **TURF_** / 乱切りは docs/18 §8b-3 | turf ball・縄張りを触るとき |
 | — | **`HANDOFF.md`** | 🔴 **セッション引き継ぎの単一真実源**（本体パス/P1進捗/接続方式/罠/次の着手点） | **毎セッション開始時に必ず / 終了時に更新** |
 | — | `KICKOFF.md` | 動き出しプロンプト集 | 着手時 |
 | — | `data/asset_manifest.json` | **単一真実源**（geometry ↔ DataTable キー） | アセット/実装 |
@@ -165,9 +165,9 @@ v17 の UI 情報配置。
 アイテム : ITEM_{NAME}                        (例 ITEM_SPEED_ORB)      ※v0.7 追加
 ハザード : HAZ_{NAME}                         (例 HAZ_CRYSTAL_SPIKE)   ※v0.7 追加
 ワープ   : WARP_gate_{variant}                (例 WARP_gate_bi)
-打ち上げ球: ORB_{NN}_{短名}                      (例 ORB_01_std)      ※v27 追加（Ric 承認 2026-08-20）
-                                              ※GEAR_ORB 系 = docs/31。強化オーブ(ENERGY_ORB)とは別物。
-                                              ※Tuning 定数は GORB_*（ORB_* は強化オーブが既に占有）
+turf ball : TURF_{NN}_{短名}                    (例 TURF_01_std)     ※v29 改名（旧 ORB_/GEAR_ORB）
+                                              ※縄張り = docs/31 v2.1。強化オーブ(ENERGY_ORB)とは別物。
+                                              ※ログ [TURF] / Tuning 定数 TURF_*（ORB_* は強化オーブ占有）
 破砕     : FRAC_{source}_{density}            (例 FRAC_blade_hi)
 ```
 
