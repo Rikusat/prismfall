@@ -1,0 +1,764 @@
+{
+ "_meta": {
+  "version": "1.0.0",
+  "purpose": "git 追跡外バイナリの台帳。**在るべきもの**を機械が知っているための単一真実源。",
+  "policy": "docs/13 §16（バイナリは git に入れない）",
+  "generated_by": "py -3 tools/asset_ledger.py --update",
+  "hand_edit": "🔴 手で編集しない（生成物）。資産を足したら --update を回す",
+  "max_tracked_bytes": 5242880,
+  "ledger_min_bytes": 1048576,
+  "head_tail_bytes": 1048576,
+  "roots": [
+   {
+    "path": "assets/ai_processed",
+    "class": "build",
+    "recover": "conform"
+   },
+   {
+    "path": "assets/field",
+    "class": "build",
+    "recover": "ai_studio"
+   },
+   {
+    "path": "assets/crystals/ai3d",
+    "class": "build",
+    "recover": "ai_studio"
+   },
+   {
+    "path": "assets/ai_models",
+    "class": "archive",
+    "recover": "ai_studio"
+   },
+   {
+    "path": "assets/reference",
+    "class": "archive",
+    "recover": "irreplaceable"
+   }
+  ],
+  "recover_howto": {
+   "conform": "raw を 3D AI Studio から再取得 → conform を再実行（GM_* = tools/conform_gear_axis.py / それ以外 = tools/conform_static_front.py）。手順 = docs/13 §16.3",
+   "ai_studio": "3D AI Studio で再生成（元画像 = assets/source_images/ は git に在る。発注文 = docs/17）。手順 = docs/13 §16.3",
+   "irreplaceable": "🔴 再取得の当てが無い（Kling 生成物 / 実走録画）。Ric ローカル + 外部バックアップが唯一の保全。抽出フレームは git に在る（assets/reference/target/frames_*）",
+   "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3"
+  },
+  "count": 87,
+  "total_bytes": 4779367748
+ },
+ "entries": {
+  "assets/ai_models/A_colossal_freestanding_circular_gate_arch_monumen_Prism_31_b77be523.glb": {
+   "bytes": 42814936,
+   "sha256": "b5d5b73d50880f6874dbdcbcf5c571131db17a93be6ca02573c8571523a0ff22",
+   "head_sha256": "529d1be32bb0a2904c7869e25bb2b705d1ec48c90ec533c4b4e0e2fd500e3e37",
+   "tail_sha256": "50bc2c7a1caaf5ca4a4e8b631a9662460f86733e52a1f909ba5fca011a9fc4d9",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/A_single_background_scenery_wall_module_for_lining_Prism_31_5ff5b8f1.glb": {
+   "bytes": 44110124,
+   "sha256": "fcd2f4a3270cd026dc66b2f8b33a60ccd9abb9291527bc11243f803f0c64fe57",
+   "head_sha256": "92750482b3f9117d29c68da9615aa08fee450b12629d604c9b770e18b71dd1fe",
+   "tail_sha256": "84f143b3c9090dcee86605210f5cf132244f4be675c2687780425ad55149ff5c",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/A_vast_futuristic_race_circuit_floor_plate_for_a_v_Prism_31_46542021.glb": {
+   "bytes": 3291736,
+   "sha256": "154dcaadf810fb406036add1cc05b6d06ed930276fccb7432de8370462d32c2a",
+   "head_sha256": "4e61ed3367c4f5e3a053eb81fa82d42f258e7ba28e502e17dba8e789ec7bb59c",
+   "tail_sha256": "9c95d2e5888bb844fe8dbe1c0c4722eafd302b6413a60168c592dad41b2879fe",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/A_vast_futuristic_race_circuit_floor_plate_for_a_v_Prism_31_a5032942_lowpoly_off.glb": {
+   "bytes": 44684828,
+   "sha256": "2f1a339445c254a177530e74e21a2f744bc5d9c538b0ad762cf01b660ef776d6",
+   "head_sha256": "dd4efb5be256bf34d3dc51f2bb11b1b90b75c5dd27bba8d0ead190cae07b49a4",
+   "tail_sha256": "05981b5570c33c381c4e6e413268827a128d44c462b9af8265e6f8f5add6c6ae",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/A_vast_futuristic_race_circuit_floor_plate_for_a_v_Prism_31_a5f1f5a3.glb": {
+   "bytes": 3429872,
+   "sha256": "d86ff4e4baa3066cd0c3174ed6bc881b85d9f3d03d025039f18ddd94cde3241a",
+   "head_sha256": "839baf77a1cd4c0c339311a54cc38e30b9f16e3d98dd22d2d528d5b6a7833fb9",
+   "tail_sha256": "2f4d23b89f0172de464cc82a1392c43b8d710966df5b4f2d2eedac5943609a5d",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026813_02_16_24_Glowing_purple_crystalline_object_with_sharp_edges_Prism_31_ab85545f.glb": {
+   "bytes": 44073092,
+   "sha256": "28a3b3b360ad437bda7bf9635fa3c623bf1ea70687ce1405a8d53a1176563737",
+   "head_sha256": "c428e4961cbac4d0187547ee72710a99d233590d30685d55275cf4e17a2e4fea",
+   "tail_sha256": "5bef9773f2a57986c4c66efb64bcaed77031e0ec083c78a7dde2c5d56ab41d72",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_00_59_41_Crystal_encrusted_robotic_creature_with_purple_acc_Prism_31_c6f872ae.glb": {
+   "bytes": 44205448,
+   "sha256": "02d33d4e2a681732539a6c76a1574fc7838726d25e756850c720e5759beb4bc7",
+   "head_sha256": "bccd12b4e322ddc1db9cb12086ff633ce6931965f5d968feacd111f7b16d1ce8",
+   "tail_sha256": "99b17050a27a70f6b709e14f79bcb942be3b4c7fbdd0a77ac87c12ea35bfa2a4",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_01_07_22_Crystal_like_robotic_figure_with_purple_accents_Prism_31_b68a09e9.glb": {
+   "bytes": 45574980,
+   "sha256": "102269cf50d7e32c4e46a391550b5f58001bc894353797170b357c764cff39f7",
+   "head_sha256": "38147fe1aed32e9fa79f2137e08702ab582a15d5301b92f633f8652be4cc3e82",
+   "tail_sha256": "ba701277341ac9565c3a19b5c211c0d36c4795d97a9cad82ef00b7d70dff8114",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_01_32_44_Rocky_robot_with_glowing_blue_and_purple_crystals_Prism_31_4cb290cd.glb": {
+   "bytes": 45554264,
+   "sha256": "a166a4f5021e4765ac55db0cacece44b4bc249353441ffaf67778d2c86c90fc2",
+   "head_sha256": "1242f31d5da0d65b12e0b2b6cd951dd9f2f61d5865ffae02166e183f6c523427",
+   "tail_sha256": "1ddee3d7bfa20ca95e177168e150e8ec5223e246112038e9addbbec3f1cbb527",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_01_42_02_Mechanical_spider_with_purple_crystalline_features_Prism_31_a1345fe5.glb": {
+   "bytes": 44733860,
+   "sha256": "3639fc618677fb4f40c41c3fb737009d362fb7fc3b329b2fb583f98b6f8367e5",
+   "head_sha256": "65288dcbf36c90cebfd9b21fa0989a9d7321cfdf874bcfa4ba885236052c1aef",
+   "tail_sha256": "68bb6221949a4e3fa996f2b929cc535e37b4803e9fba8dd624c2a378c198a4e2",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_02_04_50_Crystal_embedded_beast_with_glowing_features_Prism_31_c6491a82.glb": {
+   "bytes": 44161708,
+   "sha256": "a7de7ee99d1eb9f8956af707cfcbfd0ce58b6df8a880507b97007905960fb052",
+   "head_sha256": "443dbe98ae7e03084a5e76892108b4c5e3cdbf8a5c4dc5b5697526e2c5c75fe9",
+   "tail_sha256": "12ba86b7e2a5c8b9b2c64df06ae39ffde3f4cc80b5e1510d501ffda19c5484bc",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_02_39_22_Purple_crystal_spider_like_mechanical_object_Prism_31_2c336e11.glb": {
+   "bytes": 45073292,
+   "sha256": "c6d7aeb61229d5cb0038c556176424fa7acf9f7bdea6206a48fcc669bec1a43e",
+   "head_sha256": "f4b3d7164be93a16cf1a7f6a17ec442ee65706a8084334215af428fe2c5d8908",
+   "tail_sha256": "a94bbc5a9284f01496be137c92753cfca2d1512902c563b23033af4c0913ca38",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_02_44_25_Futuristic_metallic_object_with_glowing_purple_acc_Prism_31_25dd7d94.glb": {
+   "bytes": 44655368,
+   "sha256": "6c2ce9638ca35f50a632fc06d7c74467d6a4ff4207f1ad22b5a9a15232dacca1",
+   "head_sha256": "f98f150060bdd1220bc2756f344439cf68b8a8a8cd2545c115ab41d0f2460bbe",
+   "tail_sha256": "32be6cda6e24139a399219d9a797f992cd2c497bb0ac9225615b02b06dc1ca6f",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_03_07_57_Futuristic_device_with_sharp_purple_energy_spikes_Prism_31_61b2121a.glb": {
+   "bytes": 43291204,
+   "sha256": "ce6f3378ddae4e0507dbfbffd93cfb7797a7762f7a0adf5325f82ff4d6bf7c03",
+   "head_sha256": "8f766ab8bf948bd2747e4b4312444da4310d76e5e9cf9cd5493de6716688f03e",
+   "tail_sha256": "419e03a59ecb8f7fc10823b862c9fd25cf66e151776f3085726be177802889d3",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_03_14_44_Geometric_object_with_glowing_purple_accents_Prism_31_c504d0a4.glb": {
+   "bytes": 44395632,
+   "sha256": "7ddc9f88d3ea260fcfbe48437e6c76f8d3f1783ad4b4a95615d19c75a47640e9",
+   "head_sha256": "74575535b273983cf3c91967d490199136ca2373acd0d3fa95e54de475fa7156",
+   "tail_sha256": "f7cff70a9b8944063412bd772668ece46bd6a6170102ae176cebb45749a4ec83",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_03_39_16_Futuristic_weapon_with_glowing_purple_details_Prism_31_c20f090b.glb": {
+   "bytes": 45635000,
+   "sha256": "f593796fffc583f364e822053cbb1ffb51a6f0d641fd9f5ff5cc1188f8f1cdfa",
+   "head_sha256": "bd472385083a24bd1c6d44b7fd69243c1fb48d3d867307daae41b84aa04a6ef4",
+   "tail_sha256": "749d4dc501eae22d235afe7dac7176b0c184ced0d0caeb0cc3f3217da85e8e86",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_03_57_56_Intricate_dark_red_geometric_design_with_spikes_Prism_31_1a9fa7eb.glb": {
+   "bytes": 45271956,
+   "sha256": "850c38cbd2c10a835e4f6ad4e4a27943a907c8e7262750bdc92af689e0b2b016",
+   "head_sha256": "623e48ab6cce3a3029de903e3cbf41700b5a2642b73034ad76b630ce1619ad85",
+   "tail_sha256": "7fb94732cf32b399b119d9d679da354671d607706209ed3314e51213ed98e66e",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_04_10_01_Mechanical_creature_with_crystal_like_features_Prism_31_2933b708.glb": {
+   "bytes": 45768048,
+   "sha256": "4d932031e51efa16af75c5545c5d2c6ac2e43f4bb96b2c7057f335f301888661",
+   "head_sha256": "2d6a6195a41ba4afa4d9affddfa37162161988dffe1cc3e9214f0a35e243d546",
+   "tail_sha256": "a8054d69db3a2bbe39186547cf3e375b45a45d4eec3fd5d6f5cc64e2687b19a5",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_04_25_44_Intricate_metallic_design_with_sharp_red_accents_Prism_31_e9d72afc.glb": {
+   "bytes": 44975188,
+   "sha256": "b9d5940866670f7840b3d3ee6b83f447391c2de144b213d5f311bade421757fd",
+   "head_sha256": "3aa2b841d266eec13309b9d08ba362e8269919eb8b4c1cad39f16c6d6db82a7d",
+   "tail_sha256": "eb219c49044f2df906b5f9b7fb3bd11027a3d0163fd19d1b8dbb4475d4660f0f",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_04_31_30_Black_and_red_spiky_emblem_with_a_jewel_Prism_31_d99fd219.glb": {
+   "bytes": 44939404,
+   "sha256": "a8f699af012b86a260950e3d58924448a1c8bcc2de48eed9ea1f9164e7de3db1",
+   "head_sha256": "05084ce059edc844d6b27bbeceb9b4c2cb8dba9ce5824f5fac124a8d94359e8a",
+   "tail_sha256": "e74bd0024a79c05b23b5ba1388de1b63e1ca087ed344567171259dfabe376c4e",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_04_41_37_Futuristic_triangular_device_with_glowing_blue_acc_Prism_31_f740edce.glb": {
+   "bytes": 57556928,
+   "sha256": "dc1abffadfa4333e59cedb948b2bbc5d6fa13cb77305c51664a5e7a527ba1c8c",
+   "head_sha256": "8a9bd9558b2dcc303335b6bb4bb85d93adfebfb9119b403925995dc67e99e730",
+   "tail_sha256": "9deb6b63bcb7901a53f7d61ab36736a4816d7b4048d016e30a48b548eab7f241",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_05_31_09_Futuristic_triangular_device_with_purple_energy_Prism_31_8503e2fd.glb": {
+   "bytes": 57644700,
+   "sha256": "3774e7d4347299d18f7e5affe37cc6295922f07b5aacb41425475c8cc4aa3fce",
+   "head_sha256": "597ba1e6c171ef8b305fe300ec6d0e181c0bcf94731b441dc8aeb8de2f05f75a",
+   "tail_sha256": "17a5bc43f69f7beb554fcad4ba086fda5d6eb6b8d20d2915746f061a00ced22a",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_06_32_54_Armored_figure_holding_a_large_glowing_cube_Prism_31_d09952fe.glb": {
+   "bytes": 62440340,
+   "sha256": "4e83900649a0efee5a031c4a8daf00bc45786e4fb373d6c8c3168fb18a1261f9",
+   "head_sha256": "b4eed70fb7ccc08d88cbb9f14ec1b8d432a4844f1fb5ad52677d1bae41e6f779",
+   "tail_sha256": "eafad33f668013a686b5104d58382c248f6e2045b36d525b41b2765f85da9644",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_15_11_30_Intricate_metallic_device_with_glowing_crystal_poi_Prism_31_a0acf333.glb": {
+   "bytes": 61506216,
+   "sha256": "8041831b23d5cea8475433730f7c428be282cb07837e93ac8c94229a1002181d",
+   "head_sha256": "28f5902609c55d74bc387255bb63111ea30dd63085cd5b97397ee08369f297ba",
+   "tail_sha256": "4dccd4ecb8071249260cc6343c40ab5e04be38ec3f368526e8e37eba914fd2ae",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_19_02_18_Metallic_circular_object_with_sharp_spikes_Prism_31_5aac26e8.glb": {
+   "bytes": 62679748,
+   "sha256": "448e7dbe00daff9ea31454196cec8a595a0c8bd911e418e6daf20a92a1f1349d",
+   "head_sha256": "b8c59ad294888a2b46a59971d1f120f620d72fd6a1acd76e5ad0dd37c494f6ed",
+   "tail_sha256": "285b23bef09ee16f782d4b2136bc376bb7b1f3e85920de37c9246d3bf1ec9814",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_19_06_54_Futuristic_device_with_purple_crystal_accents_Prism_31_d9ccf279.glb": {
+   "bytes": 60832204,
+   "sha256": "2504fa2d2f98d645dc04a8a78f6aa30270ecf9004115c375d60bc0dbdd8489a9",
+   "head_sha256": "412dffa0c33f95116d950134845dda555051c922f9b8f777d0e3c40cbccb48a7",
+   "tail_sha256": "a3154bcdf21a8a52c3fe3f7d22c5f5cff8ae8c28837ced4d4aa2a6072fad2a7a",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_19_28_13_Futuristic_robotic_insect_with_glowing_features_Prism_31_62eb9abe.glb": {
+   "bytes": 63657936,
+   "sha256": "4f1a5ead4c3f03821f269e7d7f48df21490bcdf5783b1febc1bfc02a81b00334",
+   "head_sha256": "c3746f76ad77f3f858690087979b813c419871657eee477b7acb2697114d2a4f",
+   "tail_sha256": "3e1c58bad6387e248e64c13680f4ef46959091bf5a77cb848f2fc98c5b68276d",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_19_39_53_Futuristic_triangular_object_with_glowing_edges_Prism_31_d7892772.glb": {
+   "bytes": 61606576,
+   "sha256": "b1cc4233c61f4aa46ca14fa030c97fe61071df1feee258ae083271a2c9f64c60",
+   "head_sha256": "f853cbf1d333c888de140b4f25cfe30273e6f3a090c564054d98ecad8e69d258",
+   "tail_sha256": "8709a1b48c8bb5274651b1135973eadd95123ee98bf7a346c875594f3568fbe4",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_20_02_03_Futuristic_metallic_object_with_glowing_purple_cry_Prism_31_4ed42905.glb": {
+   "bytes": 61756768,
+   "sha256": "bf643e12e9a39f0a51c0f1ae0c047050fc55e5f792125b6ecef07b1ab7f8d97b",
+   "head_sha256": "e74f67268ce7acde51637dc46ccac8ac5718f66002185778253fc82a6207ee54",
+   "tail_sha256": "77819c5e13c3918ced9a5ecbe0f823df634d7e0d18007149e0e972589cb6d1f5",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_22_03_30_Futuristic_crystalline_structure_with_glowing_edge_Prism_31_b6d50fc8.glb": {
+   "bytes": 61837492,
+   "sha256": "6b53093f1776b6f8b4ff058e83094d170cb987105145c29e08970beec3ba1a38",
+   "head_sha256": "f1a0a56080e12b0706f255d2d090857c3c0d93a4a70563340b9c6617feeaee30",
+   "tail_sha256": "5fef4fc710e5c96d20395f06addfd04848832fcd48ab130c54f9ccd3486ca276",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_22_19_26_Futuristic_star_shaped_object_with_glowing_crystal_Prism_31_3a3b8e56.glb": {
+   "bytes": 61515892,
+   "sha256": "458f1b41cf9ae5ae9ff8edb58a84d6cd835c64c4e77b8404b42421fc0683117f",
+   "head_sha256": "fe9fd93a222d87f837e4298fe95b81f0ef90a76b1e43e7a756108bd53651b533",
+   "tail_sha256": "7ed629aba5c97781f2f3769644e45a27704c31689bdf59bb14690dcb59bd6e48",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_22_28_08_Fantasy_armored_character_wielding_a_large_hammer_Prism_31_ecd30981.glb": {
+   "bytes": 61706620,
+   "sha256": "68621c00693536d90914246b637dff2b6ddaf8c3d964aa0562a1f7ee3fa73371",
+   "head_sha256": "2cfd8241b65515eb7c24fdf701dbc31f66597181e28af2820f8c296ec0b2f5e1",
+   "tail_sha256": "216044f6a90e1d8183ed678a1822ecb527f48611221fe3fb0f3763bf6a296cad",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_22_54_48_Futuristic_robotic_spider_with_crystal_like_featur_Prism_31_49833f6f.glb": {
+   "bytes": 62662608,
+   "sha256": "e9a8ba889a0182c357c3db581e7a2fae5aaf1778e52095a1746b96b244de7f28",
+   "head_sha256": "cdc5b5b495cb41832a52ae2dada352781b4b3b48966a1edb8583974ea54d93ac",
+   "tail_sha256": "1438d0a1bf60c38802ed20ea89641cf0cbef62b4985b5a12ec17ecdb86232424",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026814_23_49_02_Futuristic_device_with_purple_energy_and_spikes_Prism_31_cdbe1e19.glb": {
+   "bytes": 63823548,
+   "sha256": "4963add7e55b80e197414568d47b1b3d307ab58247bad1e0da87db8cd9f91e57",
+   "head_sha256": "d31b7037c526009bb4ab1d19f1d43b1ed189da5aa85212efaa13cc77145583ad",
+   "tail_sha256": "e4d2ea86e57199b81f22504d8bcdbc0db7876f738ca6e3b41733280487ebee83",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026815_00_02_54_Crystal_covered_creature_with_glowing_elements_Prism_31_b169c487.glb": {
+   "bytes": 61181168,
+   "sha256": "1547915b1940020c9db1de64cc256b30245ee4f82755a1ef372effd56f936b54",
+   "head_sha256": "01dd9981da8e530d93b51a419a77c233d5cf0b23dab0f96eea9989476b7370b8",
+   "tail_sha256": "0f274c56d6fadf18272f1f3b3104285db586800f53181beffed285995daf8c8e",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026815_04_32_03_Armored_figure_with_purple_accents_and_spear_Prism_31_320441b8.glb": {
+   "bytes": 60031344,
+   "sha256": "007eb10e2967643e5e4caeee113cb4799eb1ac96f66a3e2014bfac1d00c3dae3",
+   "head_sha256": "cc947cae45a40e4ec2f0f4f6b9d996e10ec67c462e42bc7cbf6dd53a6290ad36",
+   "tail_sha256": "a06f4c6918b0576a10a5775a2c2d82a04ebce44c8ef15e1ab69be74c83003806",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/ChatGPT_Image_2026816_12_56_42_Intricate_metal_design_with_glowing_purple_crystal_Prism_31_75c02205.glb": {
+   "bytes": 61416368,
+   "sha256": "82590668d72a0ae0a71ad117043087ab2269f863036da80bc89b0728b3243909",
+   "head_sha256": "bf9da53f0c9f87d68c3ba2387ed6d87f3fe7d43517522d388abdc6ba86663345",
+   "tail_sha256": "6ca05e85a4b5a12ad26c985e189323ee483c1794c33223c23bf194540d03b592",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/altanate_object/blue_crystal_alt/ChatGPT_Image_2026817_21_06_14_Sculptural_bust_of_a_person_making_faces_Prism_31_78d1aa5c.glb": {
+   "bytes": 63002580,
+   "sha256": "2769f07a256c3e839913f7336d161a835e09c3561ebb12fde03d0da9cc9bbe70",
+   "head_sha256": "ea3ae76a959bc83a86b228e963fab454bc3b38831ae605318be198c13e42b2ed",
+   "tail_sha256": "23c7d143ea696b87ca42e8b42a61d00310e04c13f3dbb83ad519f5629071a56d",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/altanate_object/yellow_crystal_alt/ChatGPT_Image_2026817_20_28_58_Black_and_white_statue_of_a_praying_figure_Prism_31_a83bf971.glb": {
+   "bytes": 60129896,
+   "sha256": "76a6ef48088649fa6840febe6fd11f7f7b00b4a99662770c8abc5895d1cf47f8",
+   "head_sha256": "7239383f186f0c2318547bc1c8cd5fce869f3ca77d6101a1edc5b60bc2fdf191",
+   "tail_sha256": "35a783e6dd7fc8daf8c6080990351ee844287a99aa741e5d2c5bdaa4b792d9ab",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/dashboard_image_Twisted_tower_with_glowing_purple_accents_Prism_31_8f04734c.glb": {
+   "bytes": 63296448,
+   "sha256": "77a39df20a408493af49e54bfe27588089d2c25015e39485371cd289b2f1e29b",
+   "head_sha256": "374da7ef457cabb96653adaaf2473126f610073ce156e8410277717aca0a3fb8",
+   "tail_sha256": "1ed5915fe5d5bd6633e88dc64503933b377531c37106d284049651b92b43aaf1",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/gate_of_the_king.glb": {
+   "bytes": 66487548,
+   "sha256": "ef6fffea4b00af34d803efcfed76b419caeb5c6ebc2e84a33ee9b8a6698bb341",
+   "head_sha256": "438e1fd327084a7365972fdc358d0a60387c20d48f5662ceb11e123a34d33cbb",
+   "tail_sha256": "173ef22dafaa79b2f9078c15b8ac321092215a348db1e9f158b6db056cfa424b",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian_motion/look_around/Animation_presetbipedlook_around_Animated_Prism_01126868.glb": {
+   "bytes": 82776916,
+   "sha256": "bf8aba47b6979b29121ae04e86bf6750f47010b82b9e34dd5ab1d60de8195d03",
+   "head_sha256": "d5a514f2129ea4c84195ca4899825ae028620cbbb454aeab264e5df93d69d529",
+   "tail_sha256": "693044d29e161ab0d2121b0414266555d03fe17d2813d02d1052ca4e93e0db3f",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian_motion/rig/Fantasy_armored_character_wielding_a_large_hammer_Rigged_Prism_95d224a9.glb": {
+   "bytes": 82121412,
+   "sha256": "52cc263a80141d187da7af68332244a43c0c7fe20a548b4caf84d99d7060a0a3",
+   "head_sha256": "9ceb111505b1d17ec626da8dafd871030e44c6200397e0c8ff938510c5e70573",
+   "tail_sha256": "43456d279e6e42958f92bd50e1030923a15a8241c43cefb009b030c7ed3eceb2",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian_motion/walk/Animation_presetbipedwalk_Animated_Prism_8151fee7.glb": {
+   "bytes": 82245360,
+   "sha256": "9348dd9c8b2f9db0d2bc516901507021933206aa97867082869abcfa1d423305",
+   "head_sha256": "26bb4e3e718377abc20e04e45888c974d743449849238528fbf854be57381189",
+   "tail_sha256": "1357f769f8c2732315fa589bf83caac8734fb0c24bcd02407fd00d0603a46dcb",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/king_eye/king_eye.glb": {
+   "bytes": 63145132,
+   "sha256": "8458bc47a666c188f66cb4f8b95c4040d3bdb5f6d453816199d5362e3b751330",
+   "head_sha256": "cd405f746c572f79b218f7e471cd51fa5b1786156716e0e383e064cea565d315",
+   "tail_sha256": "1c91de69870fd962cd2fc3d6721b07a93477b2cd73ba9fa5456f52b607d345b0",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/king_pillar/KING_PILLAR_01.glb": {
+   "bytes": 68173384,
+   "sha256": "f4d357a875abccf5d683c9fecc6c82638b4d75277d461ef0b161c892e1a70c00",
+   "head_sha256": "8e1d521b865394b7a358307958171052dfab1ae04c82882bdcaa731874ab514e",
+   "tail_sha256": "dfdc1c15ab9558177e7bf553c7f5881143f2c9351beb1ca4f5a57e332ba58171",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/run/Animation_presetbipedrun_Animated_Prism_573dcce7.glb": {
+   "bytes": 82201900,
+   "sha256": "ef7a6d3a365b6dd48d554212dc66686033fd1931da8f02498589afb692add55b",
+   "head_sha256": "29897fa3f13cfd70ebc4f4144338a70f7363fdb4a2da81923a9b6d80f4a38d4b",
+   "tail_sha256": "aefc91609d94e1a0ed226ec4c1ef403fd46f9d058e0de539ac8ba185151656a6",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/turn/Animation_presetbipedturn_Animated_Prism_bca15c01.glb": {
+   "bytes": 82305676,
+   "sha256": "3337ae19b453b64488edc004d1e12b68e2450c6ddd78637af49fc48075eec34b",
+   "head_sha256": "35ad71de19261f3c4de573981747978ed6c973749d22f0d55602439c7acc469b",
+   "tail_sha256": "4db15c8f70eb0806c985684894b3e92506a1eded41770dc158c68a0a3e611a92",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_processed/GM_EVO_01_ai.glb": {
+   "bytes": 44656360,
+   "sha256": "e3f920726a684d9eea9435463700124a01b14cf551d911f4ef07ec4dce43eb81",
+   "head_sha256": "120e8100ad1052a6c882a91600ef7cc1e37e609904567ff4649e0687accba93f",
+   "tail_sha256": "a285ef8f5092a1f2d9f96bf71bbecea967a46f32abb0b0bbd6d92eb2f2b22711",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_02_44_25_Futuristic_metallic_object_with_glowing_purple_acc_Prism_31_25dd7d94.glb"
+  },
+  "assets/ai_processed/GM_EVO_02_ai.glb": {
+   "bytes": 43291648,
+   "sha256": "64ed09fa614021650072ace508d1aee5cc2f84d62d1656a3df195d95e98ff2bd",
+   "head_sha256": "f0619cc86867d61598b8cc0b4b87a01946d042eaa28d495c3ffc1e4312dfad39",
+   "tail_sha256": "d7c75bfdf973ff7e8066931b05639f383f44908a8f8f7a79ba43e82cf03a13eb",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_03_07_57_Futuristic_device_with_sharp_purple_energy_spikes_Prism_31_61b2121a.glb"
+  },
+  "assets/ai_processed/GM_EVO_03_ai.glb": {
+   "bytes": 44395896,
+   "sha256": "28ef5074d7e91a3b71470248f741917d871a9616fffec1b902831d901ac01d6e",
+   "head_sha256": "c81a95ec404e4c0fb2ff10ae05ea0e45b74f379c696bee78d22e13881beff5f1",
+   "tail_sha256": "4f63514c311d0972e3939be82a5f787735c1bbb5d22d6df0f9be17c0c32bf8ef",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_03_14_44_Geometric_object_with_glowing_purple_accents_Prism_31_c504d0a4.glb"
+  },
+  "assets/ai_processed/GM_EVO_R01_ai.glb": {
+   "bytes": 45272396,
+   "sha256": "5cde94841274592c72d5e4eae787a1474e726cf08dc17c080d80385ed5a073a2",
+   "head_sha256": "9a9d6c01b25fc9685f4f2be397a84d2854432c2f2fc44687537c07034794f58e",
+   "tail_sha256": "245337f6fb77744b70a9461f3c287c617a826ac2454ed23867c466734a40bdf5",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_03_57_56_Intricate_dark_red_geometric_design_with_spikes_Prism_31_1a9fa7eb.glb"
+  },
+  "assets/ai_processed/GM_EVO_R02_ai.glb": {
+   "bytes": 44975420,
+   "sha256": "83c6ccf934d751aef36f948d334174c38637d4703f9d92bbf20a7c1874d23083",
+   "head_sha256": "b6533e6f5ac6440fa65f46c931a1b046b5d9180d990fcdc9de2a1110ea3e050c",
+   "tail_sha256": "b3d6d4991da47ab81e463d8c64c4b721ef7e9bee9982f3d702dbcbb2585686b4",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_04_25_44_Intricate_metallic_design_with_sharp_red_accents_Prism_31_e9d72afc.glb"
+  },
+  "assets/ai_processed/GM_EVO_R03_ai.glb": {
+   "bytes": 44939664,
+   "sha256": "b7e5a74ec9cf215581f5674e9555e0a56df1902df0688e46dd769deb5f2f5e17",
+   "head_sha256": "fc3718cf0ddb5367fcf60a0726da695f1863610b63c47e2074ecb9e91e1eebb7",
+   "tail_sha256": "c84ae72aae34ca56aaa531701e6cf8fac903e829af312c00eafd401e99c053f3",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_04_31_30_Black_and_red_spiky_emblem_with_a_jewel_Prism_31_d99fd219.glb"
+  },
+  "assets/ai_processed/GM_PRISM_01_ai.glb": {
+   "bytes": 61416568,
+   "sha256": "dfd04811d71bbbd41cffc2c36ef4af556a56a5dc6f946263a9a0fee2cc479536",
+   "head_sha256": "8f2e85ab0b277b622346d8f2f6ecc4534020c7ed9357ac81f805b5e90c20abc2",
+   "tail_sha256": "6ca05e85a4b5a12ad26c985e189323ee483c1794c33223c23bf194540d03b592",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/KING_EYE_01_ai.glb": {
+   "bytes": 63145368,
+   "sha256": "cb06c725b9a2e61670d7f3b6e76efcb148e77cd78a520ae742efd0ed91e6375c",
+   "head_sha256": "5e5bf1f3674032db3807b59fe35ad4eea3b6e107defaf3102a281986436033dc",
+   "tail_sha256": "1c91de69870fd962cd2fc3d6721b07a93477b2cd73ba9fa5456f52b607d345b0",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/KING_GATE_01_ai.glb": {
+   "bytes": 66487784,
+   "sha256": "81eea8d8f0852589853d7baabe70e71bd931b209e79cf4145693e0a364ef7a39",
+   "head_sha256": "8b90249bb14499a337140bf765cc47f8ae99086471dfb1470582060ff6abc6ad",
+   "tail_sha256": "173ef22dafaa79b2f9078c15b8ac321092215a348db1e9f158b6db056cfa424b",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/gate_of_the_king.glb"
+  },
+  "assets/ai_processed/KING_PILLAR_01_ai.glb": {
+   "bytes": 68173640,
+   "sha256": "1c7fc73a4f915a820ec75781030245ef56c064715250fb7f13af90c71e1ad864",
+   "head_sha256": "c133ddcc8474da2ca10fd68bf2cc3526635edfa6663a3a3df73360eeb5a7960d",
+   "tail_sha256": "dfdc1c15ab9558177e7bf553c7f5881143f2c9351beb1ca4f5a57e332ba58171",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/king_pillar/KING_PILLAR_01.glb"
+  },
+  "assets/ai_processed/LND_GATE_01_ai.glb": {
+   "bytes": 42814936,
+   "sha256": "b5d5b73d50880f6874dbdcbcf5c571131db17a93be6ca02573c8571523a0ff22",
+   "head_sha256": "529d1be32bb0a2904c7869e25bb2b705d1ec48c90ec533c4b4e0e2fd500e3e37",
+   "tail_sha256": "50bc2c7a1caaf5ca4a4e8b631a9662460f86733e52a1f909ba5fca011a9fc4d9",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/LND_STATUE_BUST_01.glb": {
+   "bytes": 63002580,
+   "sha256": "2769f07a256c3e839913f7336d161a835e09c3561ebb12fde03d0da9cc9bbe70",
+   "head_sha256": "ea3ae76a959bc83a86b228e963fab454bc3b38831ae605318be198c13e42b2ed",
+   "tail_sha256": "23c7d143ea696b87ca42e8b42a61d00310e04c13f3dbb83ad519f5629071a56d",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/LND_STATUE_PRAY_01.glb": {
+   "bytes": 60129896,
+   "sha256": "76a6ef48088649fa6840febe6fd11f7f7b00b4a99662770c8abc5895d1cf47f8",
+   "head_sha256": "7239383f186f0c2318547bc1c8cd5fce869f3ca77d6101a1edc5b60bc2fdf191",
+   "tail_sha256": "35a783e6dd7fc8daf8c6080990351ee844287a99aa741e5d2c5bdaa4b792d9ab",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/MON_APEX_OVERLORD_ai.glb": {
+   "bytes": 45768088,
+   "sha256": "db992f698cc535150fa7930357bfb9af7d36468c284f76e74b8881dfdb858d2f",
+   "head_sha256": "56bdd610d5958f859ae2438caa2f87a46e2485315062489c0e69749e6e91437b",
+   "tail_sha256": "cb2044305611a5d8717d51af4022f631fd1059510f697b0db9670486b667b5ae",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_04_10_01_Mechanical_creature_with_crystal_like_features_Prism_31_2933b708.glb"
+  },
+  "assets/ai_processed/MON_CRUSHER_TITAN_ai.glb": {
+   "bytes": 44205512,
+   "sha256": "e631cb87886d8b530f6788a1b6c8cb8a80e5ef94a4b530f34d26d0876e594de5",
+   "head_sha256": "ac942a7acc181e022aaf704ec8bdec173e45a42fb4ba2f5ee44eeb55b65ebbfd",
+   "tail_sha256": "bbda200c4ebb3449ccd3509571831432e4378cec259dd7adb95dab7b358c8790",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_00_59_41_Crystal_encrusted_robotic_creature_with_purple_acc_Prism_31_c6f872ae.glb"
+  },
+  "assets/ai_processed/MON_CRYSTAL_BEHEMOTH_ai.glb": {
+   "bytes": 45575016,
+   "sha256": "afe1b97bfad8ea1ba2cd2eb1c2e8481b554244c7fd5780c521f161505c04aea0",
+   "head_sha256": "84939590cdaf03a7f92a86c6fa287a039b7fe0820059ec6cbd2250c207940e93",
+   "tail_sha256": "d48d764ed44efe7e684fdd38e533b7d523eb824251e772ecb2714c61dbaaa035",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_01_07_22_Crystal_like_robotic_figure_with_purple_accents_Prism_31_b68a09e9.glb"
+  },
+  "assets/ai_processed/MON_CRYSTAL_SPIDER_ai.glb": {
+   "bytes": 45073340,
+   "sha256": "2254737335e596c1c6f1e945bf1b1df4d0f39f446b2e78d6fc6778f4389f21ec",
+   "head_sha256": "5c705d7558f8325959374a5d89c4bd95964780c8036557f48ad98a24b7054029",
+   "tail_sha256": "e57d8d7554ec8030d78a43dcf2153981fe8d706ca0adc4d3e3ba0b622022a136",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_02_39_22_Purple_crystal_spider_like_mechanical_object_Prism_31_2c336e11.glb"
+  },
+  "assets/ai_processed/MON_PRISM_SENTRY_ai.glb": {
+   "bytes": 44073660,
+   "sha256": "df33d304918b8937dfa4cd41b1f452f6acc1e64652ac2345a6f5f7f26519413c",
+   "head_sha256": "622be374b869591b76aabcf25f7498d95c1a1e8c19c545bd16b30675fde1c547",
+   "tail_sha256": "5bef9773f2a57986c4c66efb64bcaed77031e0ec083c78a7dde2c5d56ab41d72",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026813_02_16_24_Glowing_purple_crystalline_object_with_sharp_edges_Prism_31_ab85545f.glb"
+  },
+  "assets/ai_processed/MON_SHARD_GOLEM_ai.glb": {
+   "bytes": 44733920,
+   "sha256": "86a39bae8e8b3ebf07d5c5ff190bac078a34ec2e9bd245ae906512d8d7b29171",
+   "head_sha256": "a6ab07c15504710cfc1dd0dfef89a5b6be7dce80918198603f3e11adc82e5994",
+   "tail_sha256": "9e351f9f6c339eac3a2bf431a4c434e929b5a6f6d70fe8c69bd9825e82f34c30",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_01_42_02_Mechanical_spider_with_purple_crystalline_features_Prism_31_a1345fe5.glb"
+  },
+  "assets/ai_processed/MON_SHARD_HOUND_ai.glb": {
+   "bytes": 44161752,
+   "sha256": "f78f8cb53155abb27bd80e365955ff86cc0ab871a412a441c0fbcad3f9c07ce0",
+   "head_sha256": "3c79e9647b1db9c3e8a33e1e5bbc66fab27deba243c7babcdbf30776f673b933",
+   "tail_sha256": "eee928931105c8bc009a565fccf9c14d2740f706f08a3afc6683212d529fa2dc",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_02_04_50_Crystal_embedded_beast_with_glowing_features_Prism_31_c6491a82.glb"
+  },
+  "assets/ai_processed/MON_SHIELD_CRAB_ai.glb": {
+   "bytes": 45554424,
+   "sha256": "0c8bcf113f2783fc042b733b32c899ca46af6ef675cb2eec01de7fee85bf7bd5",
+   "head_sha256": "65419ffbb16b1e728624c2133fccd117466fbee7a0dd7f122c2a9a4f95fc4da4",
+   "tail_sha256": "688e52db13d0caab87242accfe83e01ebdcc06b84c0d395c77d5396f09110061",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_01_32_44_Rocky_robot_with_glowing_blue_and_purple_crystals_Prism_31_4cb290cd.glb"
+  },
+  "assets/ai_processed/SCN_EDGE_01_ai.glb": {
+   "bytes": 44110124,
+   "sha256": "fcd2f4a3270cd026dc66b2f8b33a60ccd9abb9291527bc11243f803f0c64fe57",
+   "head_sha256": "92750482b3f9117d29c68da9615aa08fee450b12629d604c9b770e18b71dd1fe",
+   "tail_sha256": "84f143b3c9090dcee86605210f5cf132244f4be675c2687780425ad55149ff5c",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/SEN_CORE_KEEPER_ai.glb": {
+   "bytes": 62462492,
+   "sha256": "dad7831753d6d030e0fe56fff8d78065a99b2b6d8fb3ad6b6c43766e3d2a1cae",
+   "head_sha256": "3c7cad49c1b2161ce2b4be630e19efe8c1eb6ff1b97b3a5f88bc44bd6efd5d45",
+   "tail_sha256": "ecab5af5b80b9b8d7b2b1e9e63f83ab1d9e5f720094a70f8554182bf0e11d069",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_06_32_54_Armored_figure_holding_a_large_glowing_cube_Prism_31_d09952fe.glb"
+  },
+  "assets/ai_processed/SEN_CRUSHER_WARDEN_ai.glb": {
+   "bytes": 61707408,
+   "sha256": "44f14b8c259598b7f9c574109d35ba7dbeeb27c92d5fb46ee4ac07a3b78500d6",
+   "head_sha256": "ce1ea88d5144d3b17d7974d764eb684dbdb98709f53874e45d9183347aec1ae5",
+   "tail_sha256": "2f5b9d952d6e7f47f67a136f18050f36a3400a3f6445e1e2dbee9aacd975a8ff",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026814_22_28_08_Fantasy_armored_character_wielding_a_large_hammer_Prism_31_ecd30981.glb"
+  },
+  "assets/ai_processed/SEN_VOID_LANCER_ai.glb": {
+   "bytes": 60153548,
+   "sha256": "d98df012a709d6d92af764e1cc91dc4308d4476fbf70bebff48e77a5d1d050ec",
+   "head_sha256": "916c957bb85b92cc8591d37f9bb0b7754da6d9b709cea3b557da3f341d14871f",
+   "tail_sha256": "9b95fcb880e15a5b4b51d409514815fe2a451b5ef1d08cf60f22fa720db2d940",
+   "class": "build",
+   "recover": "conform",
+   "from": "assets/ai_models/ChatGPT_Image_2026815_04_32_03_Armored_figure_with_purple_accents_and_spear_Prism_31_320441b8.glb"
+  },
+  "assets/ai_processed/TRK_CIRCUIT_01_ai.glb": {
+   "bytes": 44684828,
+   "sha256": "2f1a339445c254a177530e74e21a2f744bc5d9c538b0ad762cf01b660ef776d6",
+   "head_sha256": "dd4efb5be256bf34d3dc51f2bb11b1b90b75c5dd27bba8d0ead190cae07b49a4",
+   "tail_sha256": "05981b5570c33c381c4e6e413268827a128d44c462b9af8265e6f8f5add6c6ae",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/TWR_SPIRAL_01_ai.glb": {
+   "bytes": 63296448,
+   "sha256": "77a39df20a408493af49e54bfe27588089d2c25015e39485371cd289b2f1e29b",
+   "head_sha256": "374da7ef457cabb96653adaaf2473126f610073ce156e8410277717aca0a3fb8",
+   "tail_sha256": "1ed5915fe5d5bd6633e88dc64503933b377531c37106d284049651b92b43aaf1",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_look_around.glb": {
+   "bytes": 82776916,
+   "sha256": "bf8aba47b6979b29121ae04e86bf6750f47010b82b9e34dd5ab1d60de8195d03",
+   "head_sha256": "d5a514f2129ea4c84195ca4899825ae028620cbbb454aeab264e5df93d69d529",
+   "tail_sha256": "693044d29e161ab0d2121b0414266555d03fe17d2813d02d1052ca4e93e0db3f",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_rig.glb": {
+   "bytes": 82121412,
+   "sha256": "52cc263a80141d187da7af68332244a43c0c7fe20a548b4caf84d99d7060a0a3",
+   "head_sha256": "9ceb111505b1d17ec626da8dafd871030e44c6200397e0c8ff938510c5e70573",
+   "tail_sha256": "43456d279e6e42958f92bd50e1030923a15a8241c43cefb009b030c7ed3eceb2",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_run.glb": {
+   "bytes": 82201900,
+   "sha256": "ef7a6d3a365b6dd48d554212dc66686033fd1931da8f02498589afb692add55b",
+   "head_sha256": "29897fa3f13cfd70ebc4f4144338a70f7363fdb4a2da81923a9b6d80f4a38d4b",
+   "tail_sha256": "aefc91609d94e1a0ed226ec4c1ef403fd46f9d058e0de539ac8ba185151656a6",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_turn.glb": {
+   "bytes": 82305676,
+   "sha256": "3337ae19b453b64488edc004d1e12b68e2450c6ddd78637af49fc48075eec34b",
+   "head_sha256": "35ad71de19261f3c4de573981747978ed6c973749d22f0d55602439c7acc469b",
+   "tail_sha256": "4db15c8f70eb0806c985684894b3e92506a1eded41770dc158c68a0a3e611a92",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_walk.glb": {
+   "bytes": 82245360,
+   "sha256": "9348dd9c8b2f9db0d2bc516901507021933206aa97867082869abcfa1d423305",
+   "head_sha256": "26bb4e3e718377abc20e04e45888c974d743449849238528fbf854be57381189",
+   "tail_sha256": "1357f769f8c2732315fa589bf83caac8734fb0c24bcd02407fd00d0603a46dcb",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/crystals/ai3d/cry1.glb": {
+   "bytes": 61655448,
+   "sha256": "81000a2496da185edc194cef5b36ad7b13a621ea94e2edd4b356f06c30a30c4f",
+   "head_sha256": "cf2c74a4424911bddeebd33833684a206986f31f9a42ff672a28ea7527b7e725",
+   "tail_sha256": "621de6ac61cb27235f58df3178649836f3dd0312baccf3ac182e8c1bc9b08c14",
+   "class": "build",
+   "recover": "ai_studio"
+  },
+  "assets/field/field.glb": {
+   "bytes": 60179212,
+   "sha256": "4eddf3ae11b7c7906f685a880a39870e459674c0dd1462293da2687c486084f2",
+   "head_sha256": "599b03a996246af34eafeb9fc514fe18d29e9245831591db6e73ae002b858c12",
+   "tail_sha256": "474aafff7563f8d0ef735f2ad2c13fe5943b972378c6e3dbe9227e2603a507b4",
+   "class": "build",
+   "recover": "ai_studio"
+  },
+  "assets/reference/bugs/v12_guardian_anomaly.mp4": {
+   "bytes": 69906471,
+   "sha256": "9517b284368d12ce1f61aa5985153f4b2b11414144c35d2d74c74e03dd9d018f",
+   "head_sha256": "93e23dccd9dc927c00ba59e19a0ddcc3bb909ce582231a4bd9a20d918ababcea",
+   "tail_sha256": "d9829370c70a4ec9043a79cf8dc1e89cdb76d357013310cfbeea127b9424af4c",
+   "class": "archive",
+   "recover": "irreplaceable"
+  },
+  "assets/reference/bugs/v15_guardian_gait.mp4": {
+   "bytes": 50267875,
+   "sha256": "64df20f4fc0080a4d0ba0aa9ddd2b9471ad036e423bb2a95da3271867f4fb2d4",
+   "head_sha256": "3cd32ef5bb5a69687692865406a7cb004288ab3664ea16f381f781d422c45fc6",
+   "tail_sha256": "169abbf6a9c98470bf89d457a285620f3586589a467b5aa925cac9c175b26658",
+   "class": "archive",
+   "recover": "irreplaceable"
+  },
+  "assets/reference/target/kling_20260813_VIDEO_Real_third_855_0.mp4": {
+   "bytes": 38447700,
+   "sha256": "88b9ebcf53d8e66091735e47f6702c70de8abcf8ffb239bec213343dc7137428",
+   "head_sha256": "7663fcc590a9d5809005911f4ec3bedc8ec9c8d7989b33013bc16af3535f63a3",
+   "tail_sha256": "a66c7a5515f895e26a395903670287438366b579ae35f25f951232c81477666c",
+   "class": "archive",
+   "recover": "irreplaceable"
+  },
+  "assets/reference/target/kling_20260813_VIDEO_Third_pers_225_0.mp4": {
+   "bytes": 10166714,
+   "sha256": "909f6d84acaebe47ba69f5ca2b3e0ae7717949dcc94675764696f37ccb776f77",
+   "head_sha256": "d37b2f5a1a09b392f85786f1fb28dba85d9620eb8228177e9e40d59e7a44547a",
+   "tail_sha256": "c88540ea929cdb85f2a7d38b5d8ca047af62a45a92954b528e312e744de44639",
+   "class": "archive",
+   "recover": "irreplaceable"
+  },
+  "assets/reference/target/kling_20260813_target_play_01.mp4": {
+   "bytes": 38447700,
+   "sha256": "88b9ebcf53d8e66091735e47f6702c70de8abcf8ffb239bec213343dc7137428",
+   "head_sha256": "7663fcc590a9d5809005911f4ec3bedc8ec9c8d7989b33013bc16af3535f63a3",
+   "tail_sha256": "a66c7a5515f895e26a395903670287438366b579ae35f25f951232c81477666c",
+   "class": "archive",
+   "recover": "irreplaceable"
+  }
+ }
+}

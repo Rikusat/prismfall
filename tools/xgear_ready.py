@@ -261,6 +261,25 @@ def main():
     print("[READY 3/6] 入口の自己検査 OK（ラベル生成 / content 列 / 固定長 / BuildTag の陳腐化）",
           flush=True)
 
+    # 🔴 v26: バイナリ台帳の突合（Ric 裁定 2026-08-20 = バイナリは git に入れない / docs/13 §16）。
+    #    glb は git に無いので、**在ることを誰も保証しない**状態になった。
+    #    しかも 02_import は glb が無いと「MISSING」と言って続行する設計なので、
+    #    ここで止めないと**全機がプロキシのまま**の版が出来上がる（= 不具合27 と同じ絵）。
+    #    1.3 秒で終わる（bytes + 先頭/末尾 1MiB）。落ちたら**ビルドさせない**。
+    if not a.skip_content:
+        _lg = run([sys.executable, os.path.join(REPO, "tools", "asset_ledger.py"), "--check"],
+                  timeout=300, cwd=REPO)
+        for _l in (_lg.stdout or "").splitlines():
+            print("  " + _l, flush=True)
+        if _lg.returncode != 0:
+            # 🔴 ヒントは step() より**前**に出す。step() は ok=False で自分が sys.exit する
+            #    ので、後ろに書いた行は一度も表示されない（= 親切のつもりの死んだコード）。
+            print("  → 資産は git に入っていない（Ric 裁定 2026-08-20 / docs/13 §16）。"
+                  "復旧手順 = docs/13 §16.3", flush=True)
+            print("  → `git clean -x` 系は使わないこと（追跡外の 4.5 GB が消える / docs/13 §16.5）",
+                  flush=True)
+            step(3, "バイナリ台帳の突合（asset_ledger.py --check）", False)
+
     # [3] cpp_src → Source コピー（フラット同期。/MIR 禁止 — Source 直下には XGear5.Build.cs
     #     等のモジュールファイルとテンプレ残骸が同居しており、消すとプロジェクトが壊れる）
     import shutil

@@ -102,6 +102,7 @@ mat = eal.load_asset(MAT)
 assert mat, "M_XGear_Crystal がありません。先に 01 (v2) を実行してください"
 
 report = []
+missing = []          # v26: 🔴 欠落は「SKIP」ではない（下記参照）
 for key in KEYS:
     unreal.log(f"[{key}] 処理開始")
     glb = os.path.join(SRC, key + "_ai.glb")
@@ -109,7 +110,13 @@ for key in KEYS:
     row = {"key": key}
     try:
         if not os.path.exists(glb):
-            row["result"] = "SKIP (glb なし)"
+            # 🔴 v26: 以前はここで "SKIP (glb なし)" と言って**続行**していた。
+            #    v26 で glb を git 管理から外した（docs/13 §16）ので、これは
+            #    「新しい環境では全機が黙ってプロキシになる」経路になる = 不具合27 と同じ絵。
+            #    **黙って甘くなる検査は黙って落ちる検査より危険**（CLAUDE.md §6）。
+            row["result"] = "🔴 MISSING (glb なし)"
+            missing.append(key)
+            unreal.log_error(f"[02] 🔴 glb が無い: {glb} — docs/13 §16.3 の復旧手順へ")
             report.append(row)
             continue
         # ① インポート（冪等: 既存ならスキップ。作り直しは /Game/XGear/AI/{Key} を削除して再実行）
@@ -205,6 +212,18 @@ for r in report:
         unreal.log(f"    {slot}: {msg}")
     if "texture2d_全名" in r:
         unreal.log(f"    Texture2D 全名: {r['texture2d_全名']}")
+if missing:
+    # 🔴 v26: 欠落があるまま「END」と言わない。ここを素通りさせると
+    #    「ビルドは通ったが中身の無い版」で Ric に検収させることになる。
+    unreal.log_error(
+        f"[02] 🔴 glb 欠落 {len(missing)}/{len(KEYS)} 件: {', '.join(missing)}")
+    unreal.log_error(
+        "[02] 資産は git に入っていない（Ric 裁定 2026-08-20 / docs/13 §16）。"
+        "`py -3 tools/asset_ledger.py --check` で台帳と突合し、docs/13 §16.3 で復旧すること")
+    if os.environ.get("XG_ALLOW_MISSING_GLB") != "1":
+        raise SystemExit(
+            f"02_import_ai_assets: glb 欠落 {len(missing)} 件のため中断"
+            "（意図的に進めるなら XG_ALLOW_MISSING_GLB=1）")
 unreal.log_warning(f"=== 02_import_ai_assets {VER} END ===")
 unreal.log("⚠ START〜END を丸ごと CC へ貼り付けてください（NG / 未検出 / ERROR 行が特に重要）")
 unreal.log("次: XGear_AssetGallery を開き直して白の解消を確認 → Nanite 可視化 / stat fps")

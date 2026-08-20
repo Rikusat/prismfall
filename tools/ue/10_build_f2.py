@@ -1207,8 +1207,17 @@ try:
     unreal.log_warning(f"[10] v14 停電対象に XG_ENVLIGHT を付与: {n_env} 体"
                        "（環境ライト + 走路エッジライン / 封鎖壁と機体光は対象外）")
 
-    want = dict(track_segments=30, lapwp=LAP_N_PROC, scn=14, gates=3, guardians=3,
-                point_enemies=10, cry_landmarks=6)   # scn 16 − 塔回廊欠番 2 = 14
+    # 🔴 v26: 期待値は**表の行数から出す**。リテラルで持つと、表を増やしたときに
+    #    片方だけ更新されて検査が嘘になる。実際に v25 で `PE_PLACEMENT` を 10 → 20 へ
+    #    増やしたのに期待値が 10 のまま残り、**以後の 10_build_f2 は毎回 FAIL していた**
+    #    （v26 の冷ランで発覚 = `--skip-content` を付けたランでは踏めない経路）。
+    #    docs/13 §13「固定長ハードコードの同型事故」の適用。
+    #    ⚠ 同語反復ではない: 配置ループは `if not mesh: continue` で黙って飛ばすので、
+    #      「計画した数（表の行数）＝ 実際に置けた数」の突合は依然として意味を持つ。
+    want = dict(track_segments=30, lapwp=LAP_N_PROC, scn=14,
+                gates=len(GATES), guardians=3,
+                point_enemies=len(PE_PLACEMENT), cry_landmarks=len(CRY_LANDMARKS))
+    # scn 14 = 16 − 塔回廊欠番 2 ／ guardians 3 = 管轄数（nest は関数内で構成）
     ok_all = True
     for k2, wv in want.items():
         got = report.get(k2, 0)

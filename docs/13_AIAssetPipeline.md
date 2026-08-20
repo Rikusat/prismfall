@@ -534,3 +534,169 @@ v25 の最大の発見: 「天の扉」は **180m 上空・260m 先 = 仰角 24.
 
 さらに **§15.3（角径）**と**併せて**見ること — 画角内にあっても小さすぎれば読めない。
 **「画角に入るか」と「何 px で写るか」は別の検査であり、両方要る。**
+
+---
+
+# §16 🔴 **バイナリは git に入れない**（v26 / Ric 裁定 2026-08-20・恒久規約）
+
+## 16.0 裁定
+
+> **バイナリアセットを git 管理から外す。**
+> git が守るべきはコード・docs・manifest・スクリプト。
+> 生成物（raw glb）は 3D AI Studio で再取得可能であり、git のコストを払う対象ではない。
+
+**履歴は書き換えない**（v17 の裁定「履歴は残す」を継続）。以降のコミットで追跡から外すのみ。
+
+## 16.1 なぜ要ったか（実測）
+
+| 事実 | 実測値 |
+|---|---|
+| HEAD の追跡内容 | **4.45 GB**（うち **90% が glb / mp4**） |
+| 50MB 超の追跡 glb | 19 個超・最大 **78.94 MB**（GitHub ハードリミット 100MB が近い） |
+| 二重計上 | 原本 `ai_models` と conform 済み `ai_processed` が**両方**入っていた。conform は Transform のみ = **同じ内容が 2 回**（例 `KING_PILLAR_01` = 65.02 MB × 2・差分は 256 バイト） |
+| 直近の増加 | Guardian のモーション 1 本 **78.94 MB** × 5。KEEPER / LANCER に同じ 4 モーションを足すと **+600 MB** |
+| `.git` | loose **3.65 GiB** |
+
+🔴 **要点: 今後の増加は `ai_processed` 側に乗る**（モーションは raw と**バイト一致**の改名コピー）。
+**raw だけ外しても増加は止まらない** — だから両方外す。
+
+**Git LFS は採らない**: GitHub 無料枠は **1 GB** で現状（push 実績 1.92 GiB）に既に足りず、
+既存分を LFS へ移すには**履歴の書き換え**が要る（= 上の裁定に反する）。
+「git に入れない」で解ける問題に、月額と移行リスクを払う理由が無い。
+
+## 16.2 規約 — 何を入れて何を入れないか
+
+**① 1 ファイル 5 MiB 超は原則 git に入れない。**
+
+5 MiB は**空いている帯**に置いた値である（CLAUDE.md §7.1「未決値は候補レンジの外側へ」の適用）:
+
+    残す側の最大 = concept/concept_05_ui_dome_hud.png   2.56 MB
+    外す側の最小 = kling_..._Third_pers_225_0.mp4       9.70 MB
+                   ↑ この谷に 5 MiB を置いた ↑
+
+**どちらが多少増減しても判定が変わらない**位置なので、閾値の再議論が起きない。
+
+**② 判断は「拡張子」ではなく「再取得できるか × 大きさ」で決める。**
+
+| 対象 | 裁定 | 根拠 |
+|---|---|---|
+| `assets/ai_models/**`（raw glb 41 本 / 2017 MB） | **外す** | 3D AI Studio で再生成可能。**UE の取り込み経路に乗っていない**（conform の入力のみ。`10_build_f2.py` が読むのは `XG_F2_TRACK≠PROC` の時だけで既定は `PROC`） |
+| `assets/ai_processed/**/*.glb`（32 本 / 1716 MB） | **外す** | raw + 記録済み Transform から**スクリプトで再現可能**。かつ**今後の増加はここに乗る**（§16.1） |
+| `assets/ai_processed/emissive_masks/*.png`（7 枚 / 3.1 MB） | **残す** | 小さい・**UE が直接サンプルする**・glb が無いと再生成できない。**残す価値が費用を上回る唯一の派生物** |
+| `assets/ai_processed/*_ai_review.png` | 残す | 検品証跡・1 MB 未満 |
+| `assets/field/*.glb` / `assets/crystals/ai3d/*.glb` | **外す** | 置き場が違うだけで性質は raw と同じ（AI 生成 116 MB） |
+| `assets/reference/bugs/*.mp4` | **外す** | 既定どおり。`v12_guardian_anomaly.mp4` は**履歴に残す**裁定済み |
+| `assets/reference/target/kling_*.mp4`（3 本 / 83 MB） | **外す** | 🔴 ただし**抽出フレーム `frames_real_third/` `frames_ric_demo/`（27.9 MB PNG）は残す**。docs/21・25 が実際に引用しているのはフレームであって動画ではない（docs/25 §冒頭に明記）＝**設計正典は可読な形で git に在る** |
+| `assets/reference/target/ric_demo_angle_20260816.mp4`（3.65 MB） | 残す | 5 MiB 未満。CAM_V10「100 点」の根拠・Ric 自身の録画 |
+| `assets/preview/**.png/.jpg`（314 枚 / 278 MB） | **残す** | ① 直近の版は **0.5〜1.3 MB/版**（v8〜v10 の PNG 大量投下は過去の習慣で、現在の増加率ではない）② docs・HANDOFF が版ごとの証跡パスを直接引用している ③ **履歴を消さない以上、追跡解除しても `.git` は 1 バイトも減らない** → 得るものが無く、失うものが検証の traceability |
+| `assets/source_images/**`（59 枚 / 72 MB） | **残す** | 生成の**種**。glb はここから導出される。画像生成は非決定的なので**再取得不能**。1 枚 2.4 MB |
+| P1 プロシージャル（blades/machines/monsters/…） | 残す | 合計 30 MB・Blender スクリプトで再生成可能だが安い |
+
+**③ 強制は `.gitignore` ではなく検査で行う。**
+`.gitignore` はサイズを表現できない。**`tools/asset_ledger.py --check` が上限を機械的に見る**
+（`xgear_ready.py` が毎回回す）。
+
+## 16.3 台帳 — 外したものが「在るべき」ことを機械が知っている
+
+🔴 **なぜ台帳が要るか**: 「git に無い」＝「壊れても誰も気づかない」ではいけない。
+本プロジェクトの事故 23 / 25 / 27 は**すべて**「資産が実行時に期待どおりでない」型で、
+しかも `02_import_ai_assets.py` は glb が無いと **`SKIP (glb なし)` と言って続行**していた。
+このまま資産を git から外すと、**新しい環境では全機が黙ってプロキシで起動する**
+（= 不具合27 と同じ絵・原因だけが違う）。**黙って甘くなる検査は黙って落ちる検査より危険**。
+
+| | |
+|---|---|
+| 台帳 | **`data/binary_ledger.json`**（生成物・手編集しない）。87 件 / 4,558 MB |
+| ツール | **`tools/asset_ledger.py`** |
+| 記録内容 | `bytes` / `sha256` / `head_sha256`・`tail_sha256`（先頭・末尾 1 MiB）/ `class`（build・archive）/ `recover`（復旧系統）/ `from`（どの raw から作ったか = manifest の `ai_source_file` を自動 join） |
+| 走査範囲 | 🔴 **`assets/` 全体**（追跡外 かつ 1 MiB 以上）。**根を列挙する方式にしない** — 新しい種別（**音資産・柱の変種・KEEPER/LANCER のモーション**）を別フォルダに置いた瞬間に台帳から漏れるため。分類が当たらないものは `recover: "unknown"` として**必ず載せ、⚠ で分類の追加を促す**（黙って既定の復旧手順を当てない） |
+| 走査から外す | `*.blend` / `*.blend1`（プレビュー用一時シーン = 出荷物ではない・実測 2.6 GB）/ `__pycache__` / `*.pyc` / `*.tmp` |
+
+```
+py -3 tools/asset_ledger.py --update    台帳を作り直す（全 sha256 / 30 秒）
+py -3 tools/asset_ledger.py --check     突合（bytes + 先頭/末尾 1MiB / **1.3 秒**）
+py -3 tools/asset_ledger.py --check --deep   全 sha256 で突合
+py -3 tools/asset_ledger.py --selftest  陰性対照 8 本
+```
+
+**head+tail にした理由は速度だけではない**: glb は**先頭が JSON チャンク（conform が触るのはここ）**・
+後半が BIN チャンク（メッシュ本体）なので、**先頭と末尾を見れば conform 差分も切り詰めも捕まる**。
+
+**検査の 4 条件（§12.1）の充足**:
+
+| 条件 | 実装 |
+|---|---|
+| ① 陰性対照 | `--selftest` が **欠落 / 切り詰め / 1 バイト改変 / 追跡下の巨大バイナリ / 台帳未登録 / `--update` による欠落の握り潰し** を実際に作って 🔴 が出ることを確認（**8/8**） |
+| ② 偽陽性なし | 正常な作業ツリーで 0 件。selftest が事前・事後の正常系も見る |
+| ③ **上限と下限** | 欠落（下限）だけでなく **「git に 5 MiB 超が入った」（上限）** も見る。**下限だけの検査は異常を合格に変える**（v15.2 の教訓） |
+| ④ 感度 | 1 バイト変えれば head/tail ハッシュが動く（selftest ④ で実証） |
+
+🔴 **`--update` は既定で「項目が消えること」を拒否する。**
+資産を失ったあとに `--update` を回すと**欠落が台帳から消えて無かったことになる**
+（検査が自分で証拠を消す = 最悪の silent pass）。意図的な整理は `--allow-removals` で明示する。
+
+**さらに 2 方向の突合**（登録漏れ = silent pass の封じ込め）:
+- ディスクに 1 MiB 超の追跡外ファイルが在るのに台帳に無い → ⚠ 台帳未登録
+- `asset_manifest.json` が指す glb が **git にも台帳にも実体にも無い** → 🔴（manifest か資産のどちらかが嘘）
+
+## 16.4 新しい環境で動かすには（復旧手順）
+
+**前提: git だけでは動かない。これは仕様である。** `ready` は台帳が欠けていれば**ビルドさせない**。
+
+### (a) 通常（Ric のマシン / 資産がローカルに在る）
+そのまま `py -3 tools/xgear_ready.py --field f2`。台帳突合が 1.3 秒で通る。
+
+### (b) 資産をまるごと運ぶ（**推奨。最も速く確実**）
+`assets/` の追跡外ファイルを外部ストレージ経由でコピーし、`--check` が通ることを確認する。
+**巨大な履歴を引かずに clone する**なら:
+
+    git clone --depth 1 <url>            # HEAD だけ = 約 0.45 GB
+    git clone --filter=blob:none <url>   # 履歴のツリーは持つが blob は遅延取得
+
+（通常の `git clone` は**履歴の 3 GiB を全部引く**。§16.5）
+
+### (c) 資産を作り直す（外部ストレージも失った場合）
+
+| 種別 | 手順 |
+|---|---|
+| raw glb（`ai_models`） | **元画像は git に在る**（`assets/source_images/high_quality/`）→ 3D AI Studio で再生成（発注文 = docs/17 / 設定 = `PBR / Mesh Ultra / Texture Max`） |
+| conform 済み（`ai_processed`）機体・PE・Guardian | `tools/ai_intake.py` の `JOBS` を編集して Blender 経由で実行（`uv run --no-project python tools/bmcp.py tools/ai_intake.py`）。**target は `asset_manifest.json` の寸法**、`rot_z_deg=-90.0`（Tripo の前方 +X → 規約の前方）。GM_* は続けて `py -3 tools/conform_gear_axis.py`（軸正規化・in-place） |
+| conform 済み（KING_* / LND_* / TWR_* / SCN_* / TRK_*） | `py -3 tools/conform_static_front.py --src assets/ai_models/<raw> --key <KEY>`（ルート回転 Y −90° のみ・スケールは配置時） |
+| Guardian モーション | 3D AI Studio から再取得（raw と**バイト一致**）→ `assets/ai_processed/guardian_motions/<KEY>_<motion>.glb` へ改名。表 = `data/guardian_motions.txt`（docs/24 §7.2） |
+| `assets/reference/target/kling_*.mp4` | 🔴 **再取得の当てが無い**（§16.5） |
+
+🔴 **復旧の合否は「入力パラメータを当てること」ではなく「出力が manifest 寸法と一致すること」で見る。**
+
+    py -3 tools/check_ai_glb.py        # conform 済み glb を manifest 寸法と突合
+    py -3 tools/asset_ledger.py --update
+
+（`JOBS` の当時の値は git 履歴にしか無いが、**manifest の寸法から復元できることを実測で確認済み**:
+履歴に残る 10 件のうち **9 件が manifest 値と一致**。唯一の不一致 `MON_SHARD_HOUND 2.0` は
+**未裁定の提案がコメントアウトで残っていたもの**で、実体は manifest の 8.0 が正しかった
+= **突合が archaeology の誤読を捕まえた**。）
+
+## 16.5 🔴 正直に残るリスク（Ric へ）
+
+1. **`.git` は縮まない。** 履歴を書き換えない以上、既に入った 4 GB は永久に履歴に残る。
+   `git gc` の実測は **3.65 GiB → 3.13 GiB（−14% / 5分50秒）** にとどまった
+   （glb / mp4 は既に圧縮済みで delta も効かない）。
+   **本移行の効果は「これ以上増えないこと」に限られる** — 過去分は取り戻せない。
+   通常 clone は今後も約 3 GiB を引く（回避策 = §16.4(b)）。
+2. **`git clean -xdf` が 4.5 GB を消す。** 追跡外になったので、git の掃除コマンドの射程に入った。
+   **本リポジトリで `git clean -x` 系を使わないこと。**
+3. **`assets/reference/target/kling_*.mp4` だけは再取得の当てが無い。**
+   Kling 生成物であり、`source_images` のような種も無い。
+   抽出フレームは git に在るので設計正典は失われないが、**動画そのものは外部バックアップが唯一の保全**。
+   → **Ric の宿題: この 3 本（83 MB）と `v12_guardian_anomaly.mp4` を Drive 等へ退避する。**
+4. **3D AI Studio が過去の生成物を永久保持する保証は無い。** raw の「再取得可能」は
+   サービス側の保持ポリシーに依存する。種（`source_images`）は git に在るので**作り直しは常に可能**だが、
+   **同一の glb が戻る保証は無い**（生成は非決定的）。
+
+## 16.6 規約（恒久）
+
+- **1 ファイル 5 MiB を超えるものを git に追加しない。** 例外は Ric 裁定。
+- **資産を足したら `py -3 tools/asset_ledger.py --update` を回して台帳を更新し、コミットする。**
+  台帳の差分は**そのままレビュー可能**（パス・サイズ・ハッシュの行だけが動く）。
+- **「無ければスキップして続行」を書かない。** 資産の欠落は `SKIP` ではなく **🔴 + 中断**。
+  `02_import_ai_assets.py` はこの規約に合わせて改修済み（`XG_ALLOW_MISSING_GLB=1` で明示的に無視）。
+- **`--skip-content` を付けたランは受入検証ではない**（v11.1 で正典化済み）。台帳突合も飛ぶ。
