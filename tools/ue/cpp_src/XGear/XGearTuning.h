@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v30 (2026-08-20 不具合32 性能 / turf 高度 2-3.5-5 / [PERFW] 常設)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v31 (2026-08-21 展開前倒し / 遊撃 / 金PE・群れ反撃 / [EVENT] / 無圧時間率)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -572,14 +572,24 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// ================= v12 進行・経済層（正典 = docs/26 §7a の裁定 / docs/27）==============
 	// 🔴 すべて CFG（Ric 裁定 Q2「全て CFG」）。凍結定数には触っていない。
 	// --- セッション構造（P-1 / Q1・Q2: S-1 の 8 分版）---
-	constexpr float SES_TotalSec      = 480.f;   // 8 分
-	constexpr float SES_GatherEndSec  = 240.f;   // 収集期 0:00〜4:00
-	constexpr float SES_CompressEndSec = 360.f;  // 圧縮期 4:00〜6:00 / 以降 収束期
-	constexpr float SES_Chord1Sec     = 240.f;   // 弦1（南北）封鎖 = 4:00
-	constexpr float SES_Chord2Sec     = 300.f;   // 弦2（東西）封鎖 = 5:00
-	constexpr float SES_CloseWarnSec  = 30.f;    // 封鎖予告（発光警告）の先行秒
-	constexpr float SES_ConvergeFrom  = 360.f;   // 管轄拡大の開始 = 6:00
-	constexpr float SES_ConvergeTo    = 480.f;   // 拡大の完了 = 8:00
+	// 🔴 v31 前倒し（Ric 所見 2026-08-21「展開を早くしてほしい。ユーザーは自由時間があると
+	//    退屈な PE 狩りを行うのみ」= docs/26 §10）: **総枠 8 分は不変（Q2）**。
+	//    フェーズ再定義 = 収集 0〜2 分 / 圧縮 2〜5 分 / 収束 5〜8 分（中身の密度を倍にする）。
+	//    フェーズは「圧の種類が変わる」区切りであって「圧が始まる」区切りではない（開幕から壺の中）。
+	//    旧時間割は XGearTuning::V30 に保存（`xgear.V31 0` = v30 挙動 → 無圧時間率 A/B の対照群）。
+	constexpr float SES_TotalSec      = 480.f;   // 8 分（不変 = docs/26 Q2）
+	constexpr float SES_GatherEndSec  = 120.f;   // v31: 収集期 0:00〜2:00（旧 240）
+	constexpr float SES_CompressEndSec = 300.f;  // v31: 圧縮期 2:00〜5:00 / 以降 収束期（旧 360）
+	constexpr float SES_Chord1Sec     = 120.f;   // v31: 弦1（南北）封鎖 = 2:00 = 圧縮期の開始（旧 240）
+	constexpr float SES_Chord2Sec     = 210.f;   // v31: 弦2（東西）封鎖 = 3:30（旧 300）
+	constexpr float SES_CloseWarnSec  = 30.f;    // 封鎖予告（発光警告）の先行秒（弦1）
+	// 🔴 v31 フェーズ衝突の点検（v14/v18/v21 と同種）: 弦2 の予告 210−30=180s は**視線開始 180s と
+	//    同秒**に立ち上がる。「事象を 1 つずつ立てる」原則から弦2 のみ予告を 24s に短縮（予告 186s）。
+	//    弦の横断所要 ≈2.3s（25m ÷ 10.8m/s）に対し 24s は十分 = 理不尽は作らない。
+	constexpr float SES_CloseWarn2Sec = 24.f;    // v31 新設: 弦2 専用の予告先行秒
+	constexpr float SES_ConvergeFrom  = 246.f;   // v31: 管轄拡大の開始（旧 360）。タスク指定は「240s〜」帯
+	                                             //   — 取り込み 240s と同秒の立ち上がりを避け +6s（衝突点検）
+	constexpr float SES_ConvergeTo    = 480.f;   // 拡大の完了 = 8:00（勾配は緩く・開始は早く）
 	constexpr float JUR_ConvergeMul   = 2.8f;    // 管轄半径の最終倍率（中立地帯の消滅）
 	// --- 弦の幾何（10_build_f2 の CHORD_W 25m / LOOP_A 120m と対応）---
 	constexpr float CHORD_HalfWM      = 12.5f;   // 弦の半幅
@@ -648,11 +658,14 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float SCORE_UpsetWinSec = 4.0f;  // Clash → VULNERABLE の帰属窓（これを超えたら自滅扱い）
 
 	// --- C-1 停電（docs/27 §C-1 = 光の経済の純化）---
+	// 🔴 v31: 停電1 =「消灯1」として **60s** に前倒し（開幕 1 分で世界が暗転し、扉が現れる）。
+	//    フェーズ遷移との同期は廃止（旧「封鎖壁を先に見せる +3s」は弦と同期しなくなったため不要。
+	//    BLK_DelaySec は v30 挙動の実効値の中に畳んで保存）。
+	//    停電2 以降は**事件スケジューラ（EVT_）**が管理する（回数 = 消灯1 + 袋 2 = 計 3。上限 4）。
 	constexpr float BLK_DurSec       = 10.f;   // 暗転の持続
-	constexpr float BLK_DelaySec     = 3.0f;   // フェーズ遷移から遅らせる秒（封鎖壁を先に見せる）
 	constexpr float BLK_RecoverSec   = 2.5f;   // 復帰の点滅にかける秒
-	constexpr float BLK_At1Sec       = 240.f;  // 圧縮期の開始（4:00）
-	constexpr float BLK_At2Sec       = 360.f;  // 収束期の開始（6:00）
+	constexpr float BLK_At1Sec       = 60.f;   // v31: 消灯1 の実効時刻（扉の出現と同時 = v25 の発見の順序）
+	constexpr int32 BLK_MaxCount     = 4;      // v31: 総回数の上限（消灯1 + スケジューラ発火）
 
 	// --- MINE_BURST（E-2）---
 	constexpr float MINE_BlastRM      = 13.f;    // 爆風半径
@@ -674,8 +687,11 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// 🔴 すべて新規 CFG。**既存の凍結値には一切触れていない**（docs/30 §5）。
 	// 設計の核: 触手は「新しい脅威」ではなく **管轄拡大（×2.8）の可視的な身体**。
 	//   収束期に不可視のパラメータが縮むだけだった圧に、**身体を与える**。
-	constexpr float KING_TendrilStartSec = 306.f; // 第1波（弦2 封鎖 300s の 6s 後 = 衝突点検の結果）
-	constexpr float KING_GazeStartSec    = 312.f; // 視線開始（さらに 6s 後 = 事象を重ねない）
+	// 🔴 v31 前倒し: 柱 150s（旧 306 = 弦2 の 6s 後）/ 視線 180s（旧 312）。
+	//    新時系列では柱が弦2（210s）より先に立つ = 依存なし（柱は通路保証 KING_LaneMinM を自前で持つ）。
+	//    衝突点検: 150（柱）↔ 180（視線）↔ 186（弦2 予告）↔ 210（弦2 封鎖）は各 ≥24s/6s 離れる。
+	constexpr float KING_TendrilStartSec = 150.f; // v31: 第1波（旧 306）。密度は段階制 = Density0→Mid→1
+	constexpr float KING_GazeStartSec    = 180.f; // v31: 視線開始（旧 312）
 	// 🔴 v23 設計変更（Ric 実走「触手はただの柱で圧がなかった」）: **触手 → 「王の柱」**。
 	//    動かないものを触手と呼ばない。柱は**存在・配置・数**で圧をかける（docs/30 §18）。
 	//    予告は §2b.2 の要件なので短縮の根拠を計算で置く:
@@ -701,8 +717,12 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float KING_NoSpawnM     = 12.f;   // 🔴 機体からこの距離以内には生えない（K-0.2）
 	constexpr float KING_LaneMinM     = 8.f;    // 🔴 通路保証（閉じ込め即死の禁止）
 	constexpr float KING_LaneHalfM    = 20.f;   // 本線の半幅
-	constexpr float KING_Density0     = 0.03f;  // 圧縮期の密度（旧 0.02）
-	constexpr float KING_Density1     = 0.14f;  // 480s の密度（旧 0.08）= **増え続ける実感**
+	// 🔴 v31 段階制（Ric 指示「密度は段階制: 序盤薄く→終盤濃く」）: 開始が 150s へ早まった分、
+	//    単一 lerp では中盤が濃くなりすぎる。150→300s（収束期の開始）は薄く、300→480s で従来の
+	//    最終密度へ駆け上がる 2 段折れ線にする。
+	constexpr float KING_Density0     = 0.02f;  // v31: 150s の密度（序盤薄く。旧 0.03@306s）
+	constexpr float KING_DensityMid   = 0.05f;  // v31 新設: 収束期開始（300s）の密度
+	constexpr float KING_Density1     = 0.14f;  // 480s の密度 = **増え続ける実感**（不変）
 	constexpr float KING_SpawnTryHz   = 3.0f;   // 生成試行の頻度（旧 2.0）= 目標本数へ届かせる
 	constexpr float KING_GazeRM       = 30.f;   // 視線の円半径
 	constexpr float KING_GazeFollowMps = 18.f;  // 追尾速度（機体 v_max より遅い = 振り切れる）
@@ -721,8 +741,10 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	//    237 → **243（停電1 と同時）**。v20 は「停電が扉の影」という物語だったが、
 	//    Ric の指示は逆で **「暗くなった、と思ったら空に何かがある」** という発見の順序。
 	//    暗転中なら扉の発光が際立つ = 合図として強い。前回気づかれなかったのは明るい時間帯に出たため。
-	constexpr float KING_GateAppearSec = 243.f;  // = BLK_At1Sec(240) + BLK_DelaySec(3.0)
-	constexpr float KING_GateSeamSec   = 255.f;  // 中央の縦シームが光り出す = 割れる予告
+	// 🔴 v31: 消灯1 = 60s と同時に出現（v25「暗くなった、と思ったら空に何かがある」の発見の順序は不変）。
+	//    シームは出現 +12s（旧 243→255 と同じ相対構造 = 停電復帰の点滅の最中に光り出す）。
+	constexpr float KING_GateAppearSec = 60.f;   // v31: = BLK_At1Sec（消灯1 と同時。旧 243）
+	constexpr float KING_GateSeamSec   = 72.f;   // v31: 中央の縦シームが光り出す = 開く予告（旧 255）
 	constexpr float KING_GateSeamDur   = 1.5f;   // 予告の尺（扉は無害なので §2b.2 の要件外。可読性のため）
 	constexpr float KING_GateBreakDur  = 1.2f;   // 破砕の尺
 	// ---- v25 王の目（docs/30 §4.2 / 扉が割れた奥に現れる）----
@@ -769,10 +791,10 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// 幾何: 灯は目の手前 100m / 目の最遠面 ≈ 100 + 330/2 = 265m → 330m で余裕込み（ch2 なので見た目不変）
 	constexpr float KING_EyeLightRM    = 330.f;
 	// ---- v21 M-3 取り込まれた者（docs/30 §15.2 / 裁定 K-9c）----
-	// 🔴 フェーズ衝突の点検（v14/v18/v20 と同種）: 収束期の開始 360s は**停電2（363〜373s）と重なる**。
-	//    暗転中に敵の変質を出しても見えない（= v14 の「閉じた壁が見えない」と同型）。
-	//    → **373s の復帰を待って 378s**。事象を 1 つずつ立てる。
-	constexpr float KING_ThrallSec      = 378.f;  // 取り込みが起きる時刻
+	// 🔴 v31: 378 → **240s**（前倒し）。v21 の衝突（暗転中に変質が見えない）は**逆向きの保証**で守る:
+	//    時刻を停電に合わせるのではなく、**スケジューラ側が 255s まで停電を発火しない**
+	//    （EVT_BlackoutMinSec）。取り込み 240s の直後 15s は必ず明るい = 変質が見える。
+	constexpr float KING_ThrallSec      = 240.f;  // v31: 取り込みが起きる時刻（旧 378）
 	constexpr float KING_ThrallScoreMul = 2.0f;   // 「怖いが美味い」= 取り込まれた個体は得点が高い
 	// ⚠ v30 不具合32 で**不使用**（二分探索 G5 = 追加ライト ×20 体で −1.8ms が最大要因だった）。
 	//   印は既存機体灯の紫塗り替え（XGearMob::MakeThrall）へ。値は履歴として残す
@@ -784,13 +806,94 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// 「脈打つ光がじわじわ広がってくる」に変える。
 	constexpr float KING_PulseSec      = 4.0f;   // 呼吸の周期
 	constexpr float KING_PulseAmp      = 0.35f;  // 明滅の振幅（±35%）
-	constexpr float KING_PulseStartSec = 237.f;  // 扉の出現と同時に始まる（王が目を覚ます）
+	constexpr float KING_PulseStartSec = 54.f;   // v31: 扉（60s）の 6s 前に始まる（王が目を覚ます予兆。旧 237）
 	// 🔴 v30 不具合32: 管轄光の半径追従に**上限**を置く。旧 = 70×JurMulNow → 収束期 ×2.8 で
 	//    **196m ×3 灯**（24m 比で面積 67 倍）。しかも収束期は JurMulNow が毎フレーム動くので
 	//    SetAttenuationRadius がライトプロキシを毎フレーム再生成していた（描画スレッドの後半悪化 =
 	//    v25「後半 16.6 > 前半 14.1」の主因候補）。追従は 2m 刻みで量子化 + この上限で頭打ち。
 	//    「管轄が広がるのが床で見える」は 70→110m の伸びで引き続き成立する。
 	constexpr float KING_PulseRadCapM  = 110.f;
+
+	// ================= v31 展開の高速化と退屈の殺害（Ric 所見 2026-08-21 / docs/26 §10）========
+	// 【compliance】価値階層 2〜3（コア操作感・奪う快感）を強化する常時圧+割り込み事件の層。
+	//   1 位（公平性）を侵さない: 計器は嘘をつかず（§2.1）、事件は光柱で全員に等しく告知され、
+	//   死の経路は執行のみ（K-0.1）・PE は攻撃しない（設計変更3）は不変。
+	// --- タスク2: Guardian 遊撃（docs/27 C-2「Guardian の遠征」の採用）---
+	//   各 Guardian は周期的に管轄を離れ、外周走行線を巡回して帰還する。
+	//   中立地帯に「いつ来るか分からない」圧 / 空いた管轄 = 略奪のチャンス（リスクの反転も同時に生む）。
+	constexpr float GRD_SortiePeriodMinSec = 60.f;   // 遊撃の周期（帰還からの間隔）
+	constexpr float GRD_SortiePeriodMaxSec = 90.f;
+	constexpr float GRD_SortieRoamMinSec   = 20.f;   // 外周走行線を巡回する秒数
+	constexpr float GRD_SortieRoamMaxSec   = 30.f;
+	constexpr float GRD_SortieMps          = 7.0f;   // 巡回速度（prowl 4.9 と chase 10 の間）
+	constexpr float GRD_SortieBlinkSec     = 1.2f;   // 出発予告 = 管轄光の明滅（読める者は狩場を狙える）
+	constexpr float GRD_SortieAggroM       = 25.f;   // 遊撃中に失速者(VULNERABLE)へ気づく距離
+	constexpr float GRD_SortieChaseM       = 45.f;   // 遊撃チェイスのリーシュ（発見地点から）
+	constexpr float GRD_SortiePresenceM    = 40.f;   // 無圧時間率で「脅威」と数える近接距離
+	// 管轄半径 70 → 90（Ric 案の採用）。90 で「管轄に一切触れずに 1 周できる安全線」が
+	// 残る場合のみ 100 へ（起動時の被覆監査 [GRD] が機械判定し、必要時のみ自動で引き上げる）
+	constexpr float JUR_RadiusV31M         = 90.f;
+	constexpr float JUR_RadiusV31FallbackM = 100.f;
+	// --- タスク3: 群れの反撃形質（docs/19 社会 aggro の転用 / 攻撃はしない = 設計変更3 維持）---
+	//   PE を 1 体倒すと、同種の周囲個体が 20s だけ加速し撃破者へ収束する（体当たりの圧のみ）。
+	//   「狩れば狩るほど場が荒れる」— thrall と同じ FSM バイパス構造 = 攻撃経路に入らない機械保証。
+	constexpr float PACK_AvengeRM       = 40.f;   // 同種が反応する半径（social_r より広い = 死の匂い）
+	constexpr float PACK_AvengeSec      = 20.f;   // 加速 + 収束の持続
+	constexpr float PACK_AvengeSpeedMul = 1.45f;  // 速度倍率（SPIDER 7.0→10.2 = 巡航機を脅かす帯）
+	constexpr float PACK_AvengeStopM    = 2.5f;   // 収束の停止距離（押し込み続けない = 不具合17 の流儀）
+	// --- タスク3/4: 金の PE（スコア ×5・光柱つき告知・30s で解除。新規アセット 0 = 灯の塗り替え + 柱）---
+	constexpr float EVT_GoldScoreMul  = 5.f;
+	constexpr float EVT_GoldDurSec    = 30.f;
+	constexpr float EVT_GoldLightMul  = 2.2f;   // 機体灯の増光（thrall 紫化と同じ「塗り替え」流儀 = 灯 ±0）
+	constexpr float EVT_GoldPillarHM  = 60.f;   // 個体に追従する金の光柱（docs/16 §2d-3 の語彙に「金」を追加）
+	constexpr float EVT_GoldPillarR   = 0.9f;   // 柱の半径スケール（細め = turf の細柱と白柱の中間）
+	// --- タスク4: 割り込み事件スケジューラ（45〜60s に 1 回・決定論 seed・[EVENT] で機械証明）---
+	//   重みは「袋方式」= 袋に各種別を EVT_Cnt* 個入れ、決定論シャッフルで時刻に割り当てる。
+	//   確率ではなく個数で持つ = **全種の発火が構造的に保証**され、8 分無人ランの検収が安定する。
+	// 初回 45s（実測: 初回 90s だと 0〜90s が空白で前半無圧率 33% > 目標 30%）。
+	// 消灯+扉 60s とは 15s 離れる（guard 8s の外 = 衝突しない）
+	constexpr float EVT_FirstSec      = 45.f;
+	constexpr float EVT_GapMinSec     = 45.f;
+	constexpr float EVT_GapMaxSec     = 60.f;
+	constexpr float EVT_GuardSec      = 8.f;    // 固定時間割イベントの前後この秒数を避ける（衝突回避）
+	constexpr int32 EVT_CntGold       = 3;      // 金の PE 変異
+	constexpr int32 EVT_CntOrbRain    = 2;      // オーブ雨
+	constexpr int32 EVT_CntBlackout   = 2;      // 停電（消灯1 と合わせ計 3 / BLK_MaxCount 4 が上限）
+	constexpr int32 EVT_CntAllSortie  = 1;      // Guardian 同時遊撃（低確率枠 = 袋に 1 つ）
+	constexpr float EVT_BlackoutMinSec = 255.f; // 取り込み 240s の直後を暗転で隠さない（v21 の同型回避）
+	constexpr int32 EVT_OrbRainMin    = 3;      // オーブ雨の個数（中立地帯の 1 点に降る）
+	constexpr int32 EVT_OrbRainMax    = 5;
+	constexpr float EVT_PartRM        = 40.f;   // 参加判定半径（事件地点へ「接近した」機体を数える）
+	constexpr float EVT_PartWinSec    = 20.f;   // 参加の計測窓（発火からこの秒数）
+	constexpr float EVT_ReactRM       = 140.f;  // 徘徊機体が事件（金PE/執行閃光/オーブ雨）に反応する距離
+	constexpr float EVT_ReactSec      = 18.f;   // 反応（吸引）の持続
+	// --- タスク5: 無圧時間率（退屈の定量化。計測のみ = 挙動に影響しない）---
+	//   無圧 = 「脅威半径内でもなく・事件進行中でもなく・戦闘中でもない」。全機体（自機+徘徊）で集計。
+	constexpr float PRS_LogSec        = 30.f;   // [PRESSURE] 窓ログの周期
+	constexpr float PRS_ThrallNearM   = 30.f;   // 取り込み個体をこの距離で脅威と数える
+	constexpr float PRS_AvengeNearM   = 25.f;   // 群れ反撃個体をこの距離で脅威と数える
+	constexpr float PRS_FrontSec      = 240.f;  // 「前半」の境界（設計目標: 前半の無圧時間率 70%超→30%以下）
+
+	// ---- v31 A/B 用: v30 の時間割の保存（`xgear.V31 0` で有効 = 無圧時間率 A/B の対照群）----
+	// 🔴 これは「戻す」ためではなく**測る**ための保存。版間比較はビルドを跨ぐと計器（無圧時間率）が
+	//    無い側を測れないため、同一ビルド内に両時間割を持ち同じ計器で A/B を取る（docs/13 §17 の精神）。
+	namespace V30
+	{
+		constexpr float SES_GatherEndSec   = 240.f;
+		constexpr float SES_CompressEndSec = 360.f;
+		constexpr float SES_Chord1Sec      = 240.f;
+		constexpr float SES_Chord2Sec      = 300.f;
+		constexpr float SES_ConvergeFrom   = 360.f;
+		constexpr float BLK_At1Sec         = 243.f;   // 実効値（= 240 + 旧 BLK_DelaySec 3.0）
+		constexpr float BLK_At2Sec         = 363.f;   // 実効値（= 360 + 3.0）。v31 では不使用
+		constexpr float KING_TendrilStartSec = 306.f;
+		constexpr float KING_GazeStartSec  = 312.f;
+		constexpr float KING_GateAppearSec = 243.f;
+		constexpr float KING_GateSeamSec   = 255.f;
+		constexpr float KING_ThrallSec     = 378.f;
+		constexpr float KING_PulseStartSec = 237.f;
+		constexpr float KING_Density0      = 0.03f;   // 旧 = 単一 lerp（306s→480s）
+	}
 
 	// ================= v17 ゲーム UI（docs/16 §9 / 参考画像 assets/reference/ui/） =================
 	// 🔴 **段階分けの境界**: ここは「意匠」の層。情報設計（何を出すか）は XGearHUD.cpp 側。
@@ -819,6 +922,61 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float F2_LoopRc = 55.f;    // 角の半径
 	constexpr float F2_LoopW  = 40.f;    // 本線幅
 	constexpr float F2_ChordHalf = 120.f; // 弦の半長（原点を通る N-S / E-W）
+
+	// ---- v31: 走路中心線の弧長パラメトライズ（遊撃の巡回経路 + 管轄被覆監査で使う）----
+	// LaneOffsetM（GameMode の SDF）と同じ幾何の別表現。S=0 は東直線の南端 (A, -b)・反時計回り。
+	inline float XGLoopPerimM()
+	{
+		return 4.f * (2.f * (F2_LoopA - F2_LoopRc)) + 2.f * PI * F2_LoopRc;   // ≈865.6m
+	}
+	inline FVector2D XGLoopPointM(float SM)   // 弧長 SM[m] → 中心線上の点 [m]（周回/負値は正規化）
+	{
+		const float b = F2_LoopA - F2_LoopRc;        // 直線半長 65
+		const float SegL = 2.f * b;                  // 直線 1 本 130
+		const float ArcL = 0.5f * PI * F2_LoopRc;    // 角 1 つ ≈86.4
+		const float P = XGLoopPerimM();
+		float S = FMath::Fmod(SM, P);
+		if (S < 0.f)
+		{
+			S += P;
+		}
+		for (int32 Q = 0; Q < 4; ++Q)
+		{
+			if (S < SegL)
+			{
+				const float T = -b + S;
+				if (Q == 0) { return FVector2D(F2_LoopA, T); }    // 東直線（+y へ）
+				if (Q == 1) { return FVector2D(-T, F2_LoopA); }   // 北直線（−x へ）
+				if (Q == 2) { return FVector2D(-F2_LoopA, -T); }  // 西直線（−y へ）
+				return FVector2D(T, -F2_LoopA);                   // 南直線（+x へ）
+			}
+			S -= SegL;
+			if (S < ArcL)
+			{
+				const float Th = FMath::DegreesToRadians(Q * 90.f) + (S / ArcL) * 0.5f * PI;
+				const FVector2D C((Q == 0 || Q == 3) ? b : -b, (Q == 0 || Q == 1) ? b : -b);
+				return C + FVector2D(FMath::Cos(Th), FMath::Sin(Th)) * F2_LoopRc;
+			}
+			S -= ArcL;
+		}
+		return FVector2D(F2_LoopA, 0.f);   // 到達しない（数値誤差の保険）
+	}
+	inline float XGLoopNearestSM(const FVector2D& PtM)   // 点 [m] → 最寄りの弧長 S[m]（粗→細の 2 段）
+	{
+		const float P = XGLoopPerimM();
+		float BestS = 0.f, BestD = 1e18f;
+		for (float S = 0.f; S < P; S += 4.f)
+		{
+			const float D = FVector2D::DistSquared(XGLoopPointM(S), PtM);
+			if (D < BestD) { BestD = D; BestS = S; }
+		}
+		for (float S = BestS - 4.f; S <= BestS + 4.f; S += 0.5f)
+		{
+			const float D = FVector2D::DistSquared(XGLoopPointM(S), PtM);
+			if (D < BestD) { BestD = D; BestS = S; }
+		}
+		return BestS;
+	}
 
 	constexpr float ANIM_EvalSec    = 0.25f;  // 速度連動モーションの再評価間隔
 	// 不具合29: 速度比フィットのレート範囲。**下限は較正の上書きではなく保険**（0.35 は

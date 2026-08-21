@@ -46,6 +46,16 @@ public:
 	bool IsThrall() const { return bThrall; }
 	void AddHate(AXGearPawn* From, float Amount);
 
+	// ---- v31 タスク3: 群れの反撃形質（docs/19 社会 aggro の転用 / docs/26 §10）----
+	// 同種が撃破されると 20s だけ加速して撃破者へ収束する。thrall と同じ FSM バイパス構造 =
+	// 攻撃経路（Windup/Active）に入らないことが機械的に保証される（設計変更3 維持）。
+	void StartAvenge(AXGearPawn* Killer, const TCHAR* DeadKey);
+	bool IsAvenging() const;
+	AXGearPawn* AvengeTargetPawn() const { return AvengeTarget.Get(); }
+	// ---- v31 タスク3/4: 金の PE（材変え + 光 + 追従光柱。スコア ×EVT_GoldScoreMul）----
+	void MakeGold();
+	bool IsGold() const { return bGold; }
+
 	// ===== v27 打ち上げ球（docs/31 §2: PE も対象 = Ric 指示）=====
 	// SLOW = 移動速度 ×mul / BLIND = 知覚（近接 aggro 半径）×mul。HP には触れない。
 	void ApplyTurfSlow(float Mul, float Sec);
@@ -79,6 +89,14 @@ private:
 	UPROPERTY() TObjectPtr<class UPointLightComponent> MobGlow = nullptr;
 	UPROPERTY() TObjectPtr<class USpotLightComponent> MobHeadlight = nullptr;
 	TMap<TWeakObjectPtr<AXGearPawn>, float> Hate;
+	// ---- v31 タスク3: 群れの反撃 ----
+	double AvengeUntil = -1.0;
+	TWeakObjectPtr<AXGearPawn> AvengeTarget;
+	// ---- v31 タスク3/4: 金の PE ----
+	bool bGold = false;
+	double GoldUntil = -1.0;
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> GoldPillar = nullptr;   // 個体に追従する金の柱
+	void EndGold(bool bKilled);
 
 	void SetMobState(EMobState S);
 	AXGearPawn* TopHate() const;

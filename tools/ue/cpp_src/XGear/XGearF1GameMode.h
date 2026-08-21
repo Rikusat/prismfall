@@ -46,8 +46,9 @@ public:
 	int32 RankOf(const class AXGearPawn* P) const;           // 順位（AI 込み）
 	int32 RankTotal() const;
 	// v25: スコアは**大きさ**で決まるので PE のキーを受け取る（tier の代理値をやめた）
+	// v31: 金の PE（bGold）は ×EVT_GoldScoreMul（タスク3）
 	void NotifyMobKill(class AXGearPawn* Killer, int32 DropCrystals, bool bThrall = false,
-	                   const FString& MobKey = FString());   // PE 撃破のスコア
+	                   const FString& MobKey = FString(), bool bGold = false);   // PE 撃破のスコア
 
 	// ===== v17 UI（docs/16 §9）: HUD が読むための窓口。**HUD 側で状態を再計算しない** =====
 	// 🔴 Ric 裁定「Guardian をランキングに含めない」は**構造的に満たされている**:
@@ -83,6 +84,16 @@ public:
 	void TickEye(float Dt);           // v25 王の目: 扉が割れた奥に現れ、1 位を注視する
 	void TickPulse(float Dt);         // v20 M-2: 管轄の床が呼吸する
 	void TickThrall(float Dt);        // v21 M-3: 終盤に PE/徘徊機体が王に取り込まれる
+
+	// ===== v31 展開の高速化と退屈の殺害（docs/26 §10 / Ric 所見 2026-08-21）=====
+	// 割り込み事件スケジューラ（タスク4）。[EVENT] タグで 予定/発火/参加 を機械証明する。
+	// 種別は int32 で持つ（0=金PE / 1=オーブ雨 / 2=停電 / 3=同時遊撃）— 名前は EvtTypeName() が単一真実源
+	bool IsEventActive() const { return EvtActiveType >= 0; }
+	bool SortieAllowed() const;                 // Guardian 遊撃の許可（管轄拡大が始まるまで / タスク2）
+	bool GetAttract(FVector& OutLoc) const;     // 徘徊機体の事件吸引（金PE / 執行閃光 / オーブ雨）
+	void SetAttract(const FVector& Loc, const TCHAR* Why);
+	void NotifyGoldEnd(class AXGearMob* M, bool bKilled);   // 金の PE の終了（撃破 / 時間切れ）
+	void RequestBlackout(const TCHAR* Why);     // スケジューラ → 停電（BLK_MaxCount 上限つき）
 
 protected:
 	// 不具合16: HUD の SESSION 表示と実挙動を一致させる（300s で終了画面へ）。旧 v6〜v7.0 は無制限だった
@@ -185,6 +196,7 @@ private:
 	float GateT = 0.f;
 	TArray<TWeakObjectPtr<class UPointLightComponent>> ZoneLights;
 	TArray<float> ZoneLightBase;
+	TArray<TWeakObjectPtr<class AXGearWarden>> ZoneWardens;   // v31: 遊撃の出発明滅を管轄光に映す
 	bool bPulseInit = false;
 	// v30 不具合32: 個別 OFF トグルの状態（xgear.KingGateFx / xgear.KingPulse。応急 + 二分探索）
 	bool bKingFxHidden = false;
@@ -205,10 +217,54 @@ private:
 	float LaneFreeGapM(const FVector& CandCm, const class AXGearTendril* Ignore) const;
 	bool TrySpawnTendril();
 
+	// ---- v31 タスク4: 割り込み事件スケジューラ（決定論 seed / 袋方式 = 全種の発火を構造保証）----
+	struct FEvtSlot
+	{
+		float At = 0.f;
+		int32 Type = 0;      // 0=金PE / 1=オーブ雨 / 2=停電 / 3=同時遊撃
+		bool bFired = false;
+	};
+	TArray<FEvtSlot> EvtSlots;
+	bool bEvtScheduled = false;
+	void BuildEventSchedule();
+	void TickEvents(float Dt);
+	void FireEvent(int32 Type, int32 Idx);
+	int32 EvtActiveType = -1;            // 進行中の事件（-1 = なし）
+	int32 EvtActiveIdx = -1;
+	float EvtActiveUntil = -1.f;
+	FVector EvtActiveLoc = FVector::ZeroVector;
+	bool bEvtHasLoc = false;             // 位置を持つ事件（金PE / オーブ雨）のみ参加率を測る
+	TSet<TWeakObjectPtr<AXGearPawn>> EvtFarAtFire;   // 発火時に遠かった機体 = 参加の母集団
+	TSet<TWeakObjectPtr<AXGearPawn>> EvtArrived;     // 計測窓内に接近した機体
+	float EvtPartWinT = -1.f;
+	int32 EvtFiredCount = 0;
+	int32 EvtFiredByType[4] = {0, 0, 0, 0};
+	int32 EvtPartSum = 0, EvtPartEvents = 0, EvtZeroPart = 0;
+	bool bEvtSummaryLogged = false;      // 一度きり（🔴 関数 static は PIE 再起動を跨いで残る）
+	bool bPrsSummaryLogged = false;
+	TWeakObjectPtr<class AXGearMob> GoldMob;
+	FVector AttractLoc = FVector::ZeroVector;
+	float AttractUntil = -1.f;
+	// ---- v31 タスク5: 無圧時間率（🔴 計測のみ = 挙動には一切影響しない）----
+	void TickPressure(float Dt);
+	bool IsPressured(const AXGearPawn* P) const;
+	float PrsTotal[2] = {0.f, 0.f};      // [0]=前半 0〜240s / [1]=後半
+	float PrsPressed[2] = {0.f, 0.f};
+	float PrsWinTotal = 0.f, PrsWinPressed = 0.f, PrsLogT = 0.f;
+	// ---- v31 タスク2: 管轄被覆監査（起動時 1 回 / 安全線が残るなら半径を 100 へ自動昇格）----
+	bool bJurAudited = false;
+	void AuditJurCoverage();
+	// ---- v31: 停電の要求（スケジューラから）と一元的な開始 ----
+	bool bBlackoutReq = false;
+	FString BlackoutReqWhy;
+	void StartBlackout(const TCHAR* Why);
+	bool bTimetableLogged = false;       // v31 時間割 + 衝突監査の一度きりログ
+	bool bConvergeStarted = false;       // 管轄拡大 開始の一度きりログ
+
 	void SpawnChordWalls(int32 Idx, bool bBlocking);
 	void CloseChord(int32 Idx);
 	void SpawnEconomy();            // オーブ / 機雷の初期配置
-	void SpawnOrbAt(const FVector& Loc, const FString& Tag, float LifeSec = 0.f);
+	class AXGearOrb* SpawnOrbAt(const FVector& Loc, const FString& Tag, float LifeSec = 0.f);
 public:
 	// 🔴 v25「ミイラ取りがミイラになる」: 執行地点にオーブを落とす。
 	//    強化したければ**誰かが執行された現場**へ行くしかない = 漁夫の利に物理的な危険を伴わせる

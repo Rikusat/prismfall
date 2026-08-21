@@ -283,14 +283,32 @@ def main():
     # [3] cpp_src → Source コピー（フラット同期。/MIR 禁止 — Source 直下には XGear5.Build.cs
     #     等のモジュールファイルとテンプレ残骸が同居しており、消すとプロジェクトが壊れる）
     import shutil
+
+    # 🔴 v31 で実測した罠（不具合34）: copy2 は**ソース（リポジトリ）の mtime を保存**する。
+    #    git checkout の古い mtime が UE 側へ伝播すると、UBT が「オブジェクトの方が新しい」と
+    #    誤判定して**再コンパイルしない**。実害 = v30 の [PERFW] 計測器が今日のバイナリから
+    #    黙って消えていた（ソースには在るのに DLL の文字列走査で 0 件 = silent pass の実例）。
+    #    → **内容が変わったファイルだけ copyfile（mtime = 今）**。同一内容は触らない
+    #    （全ファイル毎回 mtime 更新だと毎回フルビルドになる — 6〜12s の差分ビルドを維持）。
+    def _sync(sp, dp):
+        try:
+            with open(sp, "rb") as fs, open(dp, "rb") as fd:
+                if fs.read() == fd.read():
+                    return False
+        except OSError:
+            pass
+        shutil.copyfile(sp, dp)   # mtime = 現在 → UBT が必ず再コンパイルする
+        return True
+
     src_files = {f for f in os.listdir(SRC) if f.endswith((".h", ".cpp"))}
     # v13: XGear5.Build.cs もリポジトリ管理下に置いて同期する（モジュール依存の追加を
     #      リポジトリ側で再現できるようにする = 以前は UE 側にしか無く再現性の穴だった）
     _bcs = os.path.join(os.path.dirname(SRC), "XGear5.Build.cs")
     if os.path.exists(_bcs):
-        shutil.copy2(_bcs, os.path.join(DST, "XGear5.Build.cs"))
+        _sync(_bcs, os.path.join(DST, "XGear5.Build.cs"))
+    n_changed = 0
     for f in sorted(src_files):
-        shutil.copy2(os.path.join(SRC, f), os.path.join(DST, f))
+        n_changed += 1 if _sync(os.path.join(SRC, f), os.path.join(DST, f)) else 0
     stale = [f for f in os.listdir(DST)
              if f.startswith("XGear") and f.endswith((".h", ".cpp"))
              and not f.startswith("XGear5") and f not in src_files]
@@ -300,7 +318,7 @@ def main():
     if os.path.isdir(sub):
         shutil.rmtree(sub)
     step(3, "cpp_src → Source コピー", True,
-         f"{len(src_files)} files" + (f" / stale 削除 {stale}" if stale else ""))
+         f"{len(src_files)} files（変更 {n_changed}）" + (f" / stale 削除 {stale}" if stale else ""))
 
     # v27 TURF: レジストリ（data/turf_balls.txt）を Content/XGear/Data へ配る（docs/31 §5）。
     # guardian_motions.txt は 12 スクリプトが運ぶが、TURF は取り込みスクリプトを持たないので

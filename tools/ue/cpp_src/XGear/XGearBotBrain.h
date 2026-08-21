@@ -60,6 +60,7 @@ private:
 	bool bArchLogged = false;
 	bool bParaPushLogged = false;
 	bool bOrbSeekLogged = false;
+	bool bEvtReactLogged = false;   // v31: 事件吸引の一度きりログ（吸引が切れたらリセット）
 
 public:
 

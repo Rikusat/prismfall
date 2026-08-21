@@ -25,6 +25,10 @@ class AXGearPawn;
 // GameMode が毎 Tick 設定し、Warden の JurisdictionR() に乗る（既定 1.0 = 従来どおり）。
 XGEAR5_API void XGearSetJurisdictionMul(float M);
 XGEAR5_API float XGearGetJurisdictionMul();
+// v31: マスタートグル（F1GameMode.cpp の xgear.V31）と実効管轄半径（90m / 被覆監査で 100 へ昇格可）
+XGEAR5_API bool XGearV31Enabled();
+XGEAR5_API void XGearSetJurV31R(float R);
+XGEAR5_API float XGearGetJurV31R();
 
 struct FXGearMotionDef
 {
@@ -55,6 +59,7 @@ enum class EWardenState : uint8
 	Charge,    // 突進（溜め → 直線 22m/s）
 	Sweep,     // 振り向き薙ぎ（背後を取られたら 180° + 扇 120°）
 	Turn,      // v11.2 背後知覚: 振り返り（**まだ気づいていない** = 背面攻撃の窓）
+	Sortie,    // v31 遊撃（docs/27 C-2）: 管轄を離れ外周走行線を巡回して帰還（中立地帯への圧）
 };
 
 UCLASS()
@@ -103,6 +108,12 @@ public:
 
 	// v12: 管轄判定を外（GameMode のスコア倍率・経済配置）からも使う
 	float JurisdictionR() const;
+
+	// ---- v31 タスク2: 遊撃（docs/27 C-2「Guardian の遠征」）----
+	bool ForceSortie();                     // スケジューラの同時遊撃（Patrol 中のみ受理・予告つき）
+	bool IsOnSortie() const { return State == EWardenState::Sortie; }
+	float SortieBlinkK() const;             // 出発予告の明滅係数（管轄光/自灯に掛ける。通常 1.0）
+	const AXGearPawn* CurrentTarget() const { return Target.Get(); }   // 無圧時間率の脅威判定用
 
 	// 🔴 不具合25（v12.1）: 「アクタは居るがメッシュが無い（= 透明な Guardian）」を
 	//    起動時に機械判定できるようにする。**透明で稼働させない**ための土台。
@@ -231,4 +242,17 @@ private:
 	// 要求3 巡回 v2（xgear.GuardianPatrolV2）: 目的地つきの見回り
 	FVector PatrolGoal = FVector::ZeroVector;
 	float PatrolPauseT = 0.f;            // 立ち止まって見渡している残り秒
+	// ---- v31 タスク2: 遊撃の内部状態 ----
+	FRandomStream SortieRand;            // 巣座標 seed = 決定論（3 基が同時に出ない自然なずれ）
+	float SortieNextT = -1.f;            // 次の出発までの残り秒（-1 = 未初期化）
+	float SortieBlinkT = 0.f;            // 出発予告（管轄光の明滅）の残り秒
+	float SortieDur = 25.f;              // 今回の巡回秒数（20〜30）
+	float SortieT = 0.f;                 // 巡回の経過
+	float SortieS = 0.f;                 // 走路中心線の弧長パラメータ [m]
+	int32 SortieDir = 1;                 // 周回方向（±1）
+	int32 SortiePhase = 0;               // 0 = 走路へ向かう / 1 = 走路を巡回
+	FVector SortieAnchor = FVector::ZeroVector;   // 遊撃チェイスのリーシュ中心（発見地点）
+	bool bSortieChase = false;           // 遊撃起点の追跡中（リーシュを巣ではなく anchor で取る）
+	float SortieForcePendingT = 0.f;     // 同時遊撃の保留窓（交戦中でも手が空き次第 12s 以内に出発）
+	UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> GuardGlow;   // v31: 明滅の適用先
 };

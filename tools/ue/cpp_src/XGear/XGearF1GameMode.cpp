@@ -192,6 +192,30 @@ static FAutoConsoleVariableRef CVarXGearGateTest(
 	TEXT("xgear.GateTest"), GXGearGateTest,
 	TEXT("rig only: spawn the two masked-half proxies at this session second (0 = off)"));
 
+// ================= v31 展開の高速化と退屈の殺害（docs/26 §10）=========================
+// 🔴 マスタートグル。0 = v30 の時間割・管轄 70m・事件/遊撃/金PE/群れ反撃 なし（対照群）。
+//    無圧時間率の A/B（タスク5）は同一ビルドでこれを切り替えて測る（計器は両群で同じ）。
+static int32 GXGearV31 = 1;
+static FAutoConsoleVariableRef CVarXGearV31(
+	TEXT("xgear.V31"), GXGearV31,
+	TEXT("v31: 1=前倒し時間割+事件+遊撃+金PE+群れ反撃（既定）/ 0=v30 挙動（無圧時間率 A/B の対照群）"));
+XGEAR5_API bool XGearV31Enabled() { return GXGearV31 != 0; }
+// 事件スケジューラだけを切る（時間割は v31 のまま。切り分け用）
+static int32 GXGearEvents = 1;
+static FAutoConsoleVariableRef CVarXGearEvents(
+	TEXT("xgear.Events"), GXGearEvents,
+	TEXT("v31: 1=割り込み事件スケジューラ（既定）/ 0=OFF（時間割・遊撃は V31 に従う）"));
+// 決定論 seed（スモークの再現性 = [EVENT] 検収の前提）。変えると事件の並びが変わる
+static int32 GXGearEventSeed = 20260821;
+static FAutoConsoleVariableRef CVarXGearEventSeed(
+	TEXT("xgear.EventSeed"), GXGearEventSeed,
+	TEXT("v31: 事件スケジューラの決定論 seed（既定 20260821）"));
+// v30/v31 の時間割スイッチ（v31 が既定。読み手が値を追える一箇所 = ここ）
+static float SesT(float V31Val, float V30Val)
+{
+	return GXGearV31 ? V31Val : V30Val;
+}
+
 FString AXGearF1GameMode::NextGearKey()
 {
 	// v9.2: 新機体 GM_PRISM_01（【暫定裁定】発光設計の基準機）を先頭に。既存 6 機は後続維持
@@ -389,12 +413,18 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	}
 
 	TickSessionV12(DeltaSeconds);   // v12: フェーズ / 弦封鎖 / 管轄拡大 / ラップ
-	TickBlackout(DeltaSeconds);     // v14 C-1: 停電（フェーズ遷移の演出として統合）
+	TickBlackout(DeltaSeconds);     // v14 C-1: 停電（v31: 消灯1 60s 固定 + スケジューラ要求）
 	TickKing(DeltaSeconds);         // v18 王: 触手（管轄拡大の身体）+ 視線（常に 1 位を追う）
-	TickGateKing(DeltaSeconds);     // v20 王: 天の扉（案B = 割れて消える）
+	TickGateKing(DeltaSeconds);     // v20 王: 天の扉（v31: 60s = 消灯1 と同時）
 	TickEye(DeltaSeconds);          // v25 王: 目（扉の奥に現れ 1 位を注視）
 	TickPulse(DeltaSeconds);        // v20 王: 管轄の床が呼吸する（M-2）
-	TickThrall(DeltaSeconds);       // v21 王: 終盤に PE/徘徊機体が取り込まれる（M-3）
+	TickThrall(DeltaSeconds);       // v21 王: 終盤に PE/徘徊機体が取り込まれる（M-3。v31: 240s）
+	TickEvents(DeltaSeconds);       // v31 タスク4: 割り込み事件スケジューラ（[EVENT]）
+	TickPressure(DeltaSeconds);     // v31 タスク5: 無圧時間率（計測のみ / [PRESSURE]）
+	if (!bJurAudited && SessionTime() > 3.f)
+	{
+		AuditJurCoverage();         // v31 タスク2: 管轄 90m の被覆監査（起動時 1 回 / [GRD]）
+	}
 	// ---- 不具合27 要求4: **退行の常設検知**（「気づいたら戻っていた」を二度と起こさない）----
 	//   起動から一定秒後に全機体を走査し、初期プロキシのまま残っている個体が居たら 🔴 で落とす。
 	//   🔴 これは「動くこと」ではなく「**以前と同じ見た目であること**」の検査である。
@@ -907,6 +937,15 @@ void AXGearF1GameMode::AppendAcceptanceReport(TArray<FString>& Out) const
 	                        Arch.IsEmpty() ? TEXT("（HUNT なし）") : *Arch));
 	Out.Add(FString::Printf(TEXT("執行された %d 回（失速中 %d / 非失速の一撃 %d）"),
 	                        P->ExecutedN, P->ExecutedWhileVuln, P->ExecutedN - P->ExecutedWhileVuln));
+	// v31: 事件と無圧時間率（docs/26 §10。目標 = 前半 ≤30%）
+	Out.Add(FString::Printf(
+		TEXT("v31 事件: 発火 %d 件（金 %d / 雨 %d / 停電 %d / 同時遊撃 %d）/ 誰も来ない事件 %d"),
+		EvtFiredCount, EvtFiredByType[0], EvtFiredByType[1], EvtFiredByType[2], EvtFiredByType[3],
+		EvtZeroPart));
+	const float F0 = PrsTotal[0] > 0.f ? 100.f * (1.f - PrsPressed[0] / PrsTotal[0]) : 0.f;
+	const float F1 = PrsTotal[1] > 0.f ? 100.f * (1.f - PrsPressed[1] / PrsTotal[1]) : 0.f;
+	Out.Add(FString::Printf(
+		TEXT("v31 無圧時間率: 前半 %.0f%%（目標 ≤30%%）/ 後半 %.0f%%"), F0, F1));
 }
 
 void AXGearF1GameMode::AppendScreenSummary(TArray<FString>& Out) const
@@ -1275,8 +1314,11 @@ void AXGearF1GameMode::TickKing(float Dt)
 	const float T = SES_TotalSec - Rem;
 
 	// ---- 視線（docs/30 §4.2 / §3.2 の核）: **常に 1 位を追う** ----------------------
-	const float GazeAt = (GXGearKingTestSec > 0.f) ? GXGearKingTestSec + 6.f : KING_GazeStartSec;
-	const float TendAt = (GXGearKingTestSec > 0.f) ? GXGearKingTestSec : KING_TendrilStartSec;
+	// v31: 柱 150s / 視線 180s（前倒し = docs/26 §10）。rig（KingTestSec）は従来どおり
+	const float GazeAt = (GXGearKingTestSec > 0.f)
+		? GXGearKingTestSec + 6.f : SesT(KING_GazeStartSec, V30::KING_GazeStartSec);
+	const float TendAt = (GXGearKingTestSec > 0.f)
+		? GXGearKingTestSec : SesT(KING_TendrilStartSec, V30::KING_TendrilStartSec);
 	if (T >= GazeAt)
 	{
 		if (!bGazeActive)
@@ -1337,8 +1379,28 @@ void AXGearF1GameMode::TickKing(float Dt)
 	}
 	const float Perim = 4.f * (2.f * (F2_LoopA - F2_LoopRc)) + 2.f * PI * F2_LoopRc;
 	const float AreaM2 = Perim * F2_LoopW;
-	const float K = FMath::Clamp((T - TendAt) / FMath::Max(SES_TotalSec - TendAt, 1.f), 0.f, 1.f);
-	const float Dens = FMath::Lerp(KING_Density0, KING_Density1, K);
+	// v31 段階制（Ric「密度は段階制: 序盤薄く→終盤濃く」）: 開始 150s の分、単一 lerp では中盤が
+	// 濃くなりすぎる → 150→300s は 0.02→0.05（薄い常時圧）、300→480s は 0.05→0.14（従来の終盤密度）
+	float Dens;
+	if (GXGearV31)
+	{
+		const float MidAt = FMath::Max(SES_CompressEndSec, TendAt + 1.f);   // rig で TendAt>300 でも安全
+		if (T < MidAt)
+		{
+			const float K1 = FMath::Clamp((T - TendAt) / FMath::Max(MidAt - TendAt, 1.f), 0.f, 1.f);
+			Dens = FMath::Lerp(KING_Density0, KING_DensityMid, K1);
+		}
+		else
+		{
+			const float K2 = FMath::Clamp((T - MidAt) / FMath::Max(SES_TotalSec - MidAt, 1.f), 0.f, 1.f);
+			Dens = FMath::Lerp(KING_DensityMid, KING_Density1, K2);
+		}
+	}
+	else
+	{
+		const float K = FMath::Clamp((T - TendAt) / FMath::Max(SES_TotalSec - TendAt, 1.f), 0.f, 1.f);
+		Dens = FMath::Lerp(V30::KING_Density0, KING_Density1, K);
+	}
 	const int32 Target = FMath::Min(int32(Dens * AreaM2 / 100.f * GXGearKingDensity), KING_MaxTendrils);
 
 	KingSpawnT += Dt;
@@ -1507,7 +1569,9 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 		UE_LOG(LogTemp, Warning, TEXT("[KING] 扉/目/灯 再表示（xgear.KingGateFx 1）"));
 	}
 	const float T = SES_TotalSec - Rem;
-	const float AppearAt = (GXGearKingTestSec > 0.f) ? GXGearKingTestSec : KING_GateAppearSec;
+	// v31: 出現 60s（消灯1 と同時）→ シーム +12s → 開扉（相対構造は v29 のまま）
+	const float AppearAt = (GXGearKingTestSec > 0.f)
+		? GXGearKingTestSec : SesT(KING_GateAppearSec, V30::KING_GateAppearSec);
 	const float SeamAt = AppearAt + (KING_GateSeamSec - KING_GateAppearSec);
 
 	// ---- 段階1: 天に現れる（無音・当たり判定なし・移動に一切干渉しない）----
@@ -1749,7 +1813,9 @@ void AXGearF1GameMode::TickThrall(float Dt)
 		return;
 	}
 	const float T = SES_TotalSec - Rem;
-	const float At = (GXGearKingTestSec > 0.f) ? GXGearKingTestSec + 12.f : KING_ThrallSec;
+	// v31: 240s（前倒し）。暗転で隠さない保証は EVT_BlackoutMinSec(255) がスケジューラ側で持つ
+	const float At = (GXGearKingTestSec > 0.f)
+		? GXGearKingTestSec + 12.f : SesT(KING_ThrallSec, V30::KING_ThrallSec);
 
 	if (GXGearKingThrall != 0 && !bThrallFired && T >= At)
 	{
@@ -1960,7 +2026,9 @@ void AXGearF1GameMode::TickPulse(float Dt)
 		return;
 	}
 	const float T = SES_TotalSec - Rem;
-	const float StartAt = (GXGearKingTestSec > 0.f) ? GXGearKingTestSec : KING_PulseStartSec;
+	// v31: 54s（扉 60s の 6s 前 = 王が目を覚ます予兆）
+	const float StartAt = (GXGearKingTestSec > 0.f)
+		? GXGearKingTestSec : SesT(KING_PulseStartSec, V30::KING_PulseStartSec);
 	if (T < StartAt)
 	{
 		return;
@@ -1990,6 +2058,7 @@ void AXGearF1GameMode::TickPulse(float Dt)
 			{
 				ZoneLights.Add(Best);
 				ZoneLightBase.Add(Best->Intensity);
+				ZoneWardens.Add(*It);   // v31: 遊撃の出発明滅（管轄光が一瞬明滅 = 読める予告）
 			}
 		}
 		UE_LOG(LogTemp, Warning,
@@ -2024,14 +2093,19 @@ void AXGearF1GameMode::TickPulse(float Dt)
 	// v30 不具合32: ①上限 KING_PulseRadCapM（旧 196m ×3 灯 = 面積 67 倍の GPU 消費）
 	// ②2m 刻みで量子化 — SetAttenuationRadius は**ライトプロキシ再生成**なので、収束期の
 	//   連続ランプ中に毎フレーム呼ぶと描画スレッドを毎フレーム churn していた（後半悪化の構造）
+	// v31: 基準半径は実効管轄（90m。v30 対照 = 70m）— 旧実装の 70 ハードコードを是正
+	const float BaseRM = GXGearV31 ? XGearGetJurV31R() : 70.f;
 	const float WantRM = FMath::Floor(
-		FMath::Min(FMath::Max(24.f, 70.f * JurMulNow), KING_PulseRadCapM) / 2.f) * 2.f;
+		FMath::Min(FMath::Max(24.f, BaseRM * JurMulNow), KING_PulseRadCapM) / 2.f) * 2.f;
 	int32 i = 0;
 	for (TWeakObjectPtr<UPointLightComponent>& L : ZoneLights)
 	{
 		if (UPointLightComponent* P = L.Get())
 		{
-			P->SetIntensity(ZoneLightBase[i] * (1.f + KING_PulseAmp * Ph));
+			// v31 タスク2: 遊撃の出発予告 = 管轄光の明滅（SortieBlinkK が 1.2s だけ 0.2↔2.0 を刻む）
+			const float BlinkK = (i < ZoneWardens.Num() && ZoneWardens[i].IsValid())
+				? ZoneWardens[i]->SortieBlinkK() : 1.f;
+			P->SetIntensity(ZoneLightBase[i] * (1.f + KING_PulseAmp * Ph) * BlinkK);
 			P->SetAttenuationRadius(WantRM * M2CM);   // 量子化済み = 値が変わった時だけ実仕事
 		}
 		++i;
@@ -2069,11 +2143,13 @@ bool AXGearF1GameMode::NextSessionEvent(FString& OutName, float& OutSec) const
 		return false;
 	}
 	const float T = SES_TotalSec - Rem;   // 経過秒
+	// 🔴 §2.1 計器を狂わせない: HUD の予告時計は**実際の発火時刻**（v31/v30 スイッチ込み）を読む
 	struct FEv { const TCHAR* Name; float At; };
 	const FEv Evs[] = {
-		{ TEXT("弦1 封鎖"), SES_Chord1Sec },
-		{ TEXT("弦2 封鎖"), SES_Chord2Sec },
-		{ TEXT("収束期"),   SES_ConvergeFrom },
+		{ TEXT("弦1 封鎖"), SesT(SES_Chord1Sec, V30::SES_Chord1Sec) },
+		{ TEXT("弦2 封鎖"), SesT(SES_Chord2Sec, V30::SES_Chord2Sec) },
+		{ TEXT("管轄拡大"), SesT(SES_ConvergeFrom, V30::SES_ConvergeFrom) },
+		{ TEXT("収束期"),   SesT(SES_CompressEndSec, V30::SES_ConvergeFrom) },
 	};
 	float Best = 1e9f;
 	const TCHAR* BestName = nullptr;
@@ -2096,7 +2172,7 @@ bool AXGearF1GameMode::NextSessionEvent(FString& OutName, float& OutSec) const
 }
 
 void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, bool bThrall,
-                                    const FString& MobKey)
+                                    const FString& MobKey, bool bGold)
 {
 	// docs/26 §3a「PE 撃破 = tier に比例」。tier の代理値 = drop 数（1〜6）
 	// 【暫定裁定 V12-1】撃破の帰属は **最大ヘイト保持者**（削った者が取る = 蟲毒の漁夫の利と整合）
@@ -2108,11 +2184,16 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, boo
 	// 🔴 v25（Ric 裁定）: **PE は大きさによってスコアが変わる**。tier の代理値ではなく
 	//    **差し渡し[m] × SCORE_MobPerSpanM** で決める（「大きいほど高得点」が直感と一致する）。
 	//    強化 → 大物を狩れる → スコア、の因果がここで閉じる。
+	// v31 タスク3: 金の PE は ×EVT_GoldScoreMul（強制的な交差点への対価）。
+	// 🔴 取り込み個体が金になった場合は**重ねない**（max）— ×10 の暴騰は序列を 1 撃で壊す
 	const float Span = MobSpanM(MobKey);
-	const float Pts = Span * SCORE_MobPerSpanM * (bThrall ? KING_ThrallScoreMul : 1.f);
-	UE_LOG(LogTemp, Log, TEXT("[SCORE] PE 撃破 %s 差し渡し %.2fm → %.0f 点%s"),
-	       *MobKey, Span, Pts, bThrall ? TEXT("（取込 ×2）") : TEXT(""));
-	Killer->AddScore(Pts, bThrall ? TEXT("PE(取込)") : TEXT("PE"));
+	const float RareMul = FMath::Max(bThrall ? KING_ThrallScoreMul : 1.f,
+	                                 bGold ? EVT_GoldScoreMul : 1.f);
+	const float Pts = Span * SCORE_MobPerSpanM * RareMul;
+	UE_LOG(LogTemp, Log, TEXT("[SCORE] PE 撃破 %s 差し渡し %.2fm → %.0f 点%s%s"),
+	       *MobKey, Span, Pts, bThrall ? TEXT("（取込 ×2）") : TEXT(""),
+	       bGold ? TEXT("（金 ×5）") : TEXT(""));
+	Killer->AddScore(Pts, bGold ? TEXT("PE(金)") : (bThrall ? TEXT("PE(取込)") : TEXT("PE")));
 }
 
 void AXGearF1GameMode::SpawnChordWalls(int32 Idx, bool bBlocking)
@@ -2218,7 +2299,7 @@ void AXGearF1GameMode::CloseChord(int32 Idx)
 // 🔴 実測: SpawnActor は **BeginPlay をその場で走らせる**ため、後から SpawnTag を代入しても
 //    ログには既定値が出る（v12 初回ランで JURBOUND が CHORD と記録された）。
 //    → SpawnActorDeferred で **タグを設定してから FinishSpawning** する。
-void AXGearF1GameMode::SpawnOrbAt(const FVector& Loc, const FString& Tag, float LifeSec)
+AXGearOrb* AXGearF1GameMode::SpawnOrbAt(const FVector& Loc, const FString& Tag, float LifeSec)
 {
 	const FTransform TF(FRotator::ZeroRotator, Loc);
 	if (AXGearOrb* O = GetWorld()->SpawnActorDeferred<AXGearOrb>(
@@ -2227,10 +2308,12 @@ void AXGearF1GameMode::SpawnOrbAt(const FVector& Loc, const FString& Tag, float 
 	{
 		O->SpawnTag = Tag;
 		O->LifeSec = LifeSec;
-		// v25: 定期湧きは廃止したので、残る全てのオーブは**一度きり**
-		O->bOneShot = (Tag == TEXT("DROP") || Tag == TEXT("SEED"));
+		// v25: 定期湧きは廃止したので、残る全てのオーブは**一度きり**（v31 RAIN = オーブ雨も同様）
+		O->bOneShot = (Tag == TEXT("DROP") || Tag == TEXT("SEED") || Tag == TEXT("RAIN"));
 		O->FinishSpawning(TF);
+		return O;
 	}
+	return nullptr;
 }
 
 void AXGearF1GameMode::SpawnMineAt(const FVector& Loc, const FString& Tag)
@@ -2264,6 +2347,8 @@ void AXGearF1GameMode::DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHA
 	       TEXT("[ORB] 🔴 執行ドロップ %d 個（%s / evo%d / 寿命 %.0fs）at (%.0f,%.0f)m "
 	            "— 拾いに行くと執行の現場へ入ることになる"),
 	       N, Why, EvoStage, ORB_DropLifeSec, Loc.X / M2CM, Loc.Y / M2CM);
+	// v31 タスク3: 執行閃光には COLLECT 偏重の徘徊機体も**必ず反応**する（腰を上げる）
+	SetAttract(Loc, TEXT("執行閃光"));
 
 	// ---- v29 改訂4: 執行の閃光（Ric「フィールド全体へ場所を知らしめ、機体が群がることを誘導」）----
 	// 🔴 白 = デスボックスの言語（turf ball の**自機色・細い定常柱**とは 色/太さ/持続 で差別化 = docs/16）。
@@ -2442,7 +2527,8 @@ void AXGearF1GameMode::TickLaps(float Dt)
 // ===== v14 C-1 停電（docs/27 §C-1）=====================================================
 // フィールドの光が 10 秒消え、**機体の光だけが残る**。誰がどこに居るかが機体光だけで読める世界。
 // 🔴 消さないもの: 機体の発光・前照灯・**封鎖壁**（見えない壁は理不尽 = 閉じ込め即死の禁止の精神）。
-// 🔴 発火はフェーズ遷移そのものではなく **+BLK_DelaySec**。壁が閉じるのを先に見せてから暗くする。
+// 🔴 v31: 消灯1 は 60s 固定（扉と同時）・停電2+ は事件スケジューラの要求制（255s 以降のみ =
+//    取り込み 240s を暗転で隠さない）。v30(対照) はフェーズ遷移 +3s の 2 回固定。
 void AXGearF1GameMode::ApplyBlackout(float K)
 {
 	K = FMath::Clamp(K, 0.f, 1.f);
@@ -2507,31 +2593,73 @@ void AXGearF1GameMode::ApplyBlackout(float K)
 	       K, NLight, NMesh, NOrb, NMine, BlkSunLux, BlkSunLux * K);
 }
 
+// v31: 開始を一元化（消灯1 = 固定 / 停電2+ = 事件スケジューラの要求）。ログ形式は従来踏襲
+void AXGearF1GameMode::StartBlackout(const TCHAR* Why)
+{
+	BlackoutT = BLK_DurSec;
+	++BlackoutCount;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[BLACKOUT] 第%d回 開始 t=%.0fs（%s / %.0fs 間）"
+	            TEXT(" — 場の光が消える。残るのは機体の光だけ")),
+	       BlackoutCount, SessionTime(), Why, BLK_DurSec);
+	// v15 検収: 停電中に自機が何をしたかを差分で拾う（計測のみ）
+	if (APlayerController* BPC = GetWorld()->GetFirstPlayerController())
+	{
+		if (AXGearPawn* BP = Cast<AXGearPawn>(BPC->GetPawn()))
+		{
+			BlkScore0 = BP->Score;
+			BlkStealth0 = BP->StealthUses;
+		}
+	}
+	ApplyBlackout(0.f);
+}
+
+void AXGearF1GameMode::RequestBlackout(const TCHAR* Why)
+{
+	if (BlackoutCount >= BLK_MaxCount)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[BLACKOUT] 要求棄却（%s）— 上限 %d 回に到達済み"),
+		       Why, BLK_MaxCount);
+		return;
+	}
+	bBlackoutReq = true;
+	BlackoutReqWhy = Why;
+}
+
 void AXGearF1GameMode::TickBlackout(float Dt)
 {
 	const float T = SessionTime();
-	// 発火判定（フェーズ遷移 + 遅延）
-	const float At[2] = {BLK_At1Sec + BLK_DelaySec, BLK_At2Sec + BLK_DelaySec};
-	if (BlackoutIdx < 2 && BlackoutT < 0.f && BlackoutRecT <= 0.f && T >= At[BlackoutIdx])
+	// 発火判定。v31 = 消灯1（60s 固定・扉と同時）+ スケジューラ要求（255s〜 / 上限 BLK_MaxCount）。
+	// v30(対照) = 従来の 2 回固定（フェーズ遷移 +3s の実効値 243/363）。
+	bool bWantStart = false;
+	FString StartWhy;
+	if (GXGearV31)
 	{
-		BlackoutT = BLK_DurSec;
-		++BlackoutCount;
-		UE_LOG(LogTemp, Warning,
-		       TEXT("[BLACKOUT] 第%d回 開始 t=%.0fs（%s の開始 +%.0fs / %.0fs 間）"
-		            TEXT(" — 場の光が消える。残るのは機体の光だけ")),
-		       BlackoutIdx + 1, T, BlackoutIdx == 0 ? TEXT("圧縮期") : TEXT("収束期"),
-		       BLK_DelaySec, BLK_DurSec);
-		++BlackoutIdx;
-		// v15 検収: 停電中に自機が何をしたかを差分で拾う（計測のみ）
-		if (APlayerController* BPC = GetWorld()->GetFirstPlayerController())
+		if (BlackoutCount == 0 && T >= BLK_At1Sec)
 		{
-			if (AXGearPawn* BP = Cast<AXGearPawn>(BPC->GetPawn()))
-			{
-				BlkScore0 = BP->Score;
-				BlkStealth0 = BP->StealthUses;
-			}
+			bWantStart = true;
+			StartWhy = TEXT("消灯1 = 開幕 1 分・扉の出現と同時");
 		}
-		ApplyBlackout(0.f);
+		else if (bBlackoutReq)
+		{
+			bWantStart = true;
+			StartWhy = BlackoutReqWhy;
+		}
+	}
+	else
+	{
+		const float At[2] = {V30::BLK_At1Sec, V30::BLK_At2Sec};
+		if (BlackoutIdx < 2 && T >= At[BlackoutIdx])
+		{
+			bWantStart = true;
+			StartWhy = (BlackoutIdx == 0) ? TEXT("圧縮期の開始 +3s") : TEXT("収束期の開始 +3s");
+		}
+	}
+	if (bWantStart && BlackoutT < 0.f && BlackoutRecT <= 0.f && BlackoutCount < BLK_MaxCount)
+	{
+		bBlackoutReq = false;
+		++BlackoutIdx;
+		StartBlackout(*StartWhy);
 		return;
 	}
 	if (BlackoutT >= 0.f)
@@ -2630,17 +2758,84 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 		SpawnEconomy();   // Warden の配置が済んでから（BeginPlay 直後は巣が未確定）
 	}
 
+	// ---- v31: 時間割の宣言 + 衝突監査（一度きり / [SESSION] で機械証明）----
+	// 🔴 フェーズ衝突の点検（v14/v18/v21 で 3 度前例）を**実行時の実効値**で機械判定する。
+	//    コメントの点検（設計時）だけでは、定数を 1 つ動かした版で監査が古くなる。
+	if (!bTimetableLogged && T > 2.f)
+	{
+		bTimetableLogged = true;
+		struct FTx { const TCHAR* Name; float At; };
+		// 消灯1 と扉は**設計上同時**（v25 の発見の順序）なので 1 事象として数える
+		const FTx Tx[] = {
+			{ TEXT("脈動"),     SesT(KING_PulseStartSec, V30::KING_PulseStartSec) },
+			{ TEXT("消灯1+扉"), SesT(BLK_At1Sec, V30::BLK_At1Sec) },
+			{ TEXT("シーム"),   SesT(KING_GateSeamSec, V30::KING_GateSeamSec) },
+			{ TEXT("弦1予告"),  SesT(SES_Chord1Sec - SES_CloseWarnSec, V30::SES_Chord1Sec - SES_CloseWarnSec) },
+			{ TEXT("弦1封鎖"),  SesT(SES_Chord1Sec, V30::SES_Chord1Sec) },
+			{ TEXT("柱"),       SesT(KING_TendrilStartSec, V30::KING_TendrilStartSec) },
+			{ TEXT("視線"),     SesT(KING_GazeStartSec, V30::KING_GazeStartSec) },
+			{ TEXT("弦2予告"),  SesT(SES_Chord2Sec - SES_CloseWarn2Sec, V30::SES_Chord2Sec - SES_CloseWarnSec) },
+			{ TEXT("弦2封鎖"),  SesT(SES_Chord2Sec, V30::SES_Chord2Sec) },
+			{ TEXT("取り込み"), SesT(KING_ThrallSec, V30::KING_ThrallSec) },
+			{ TEXT("管轄拡大"), SesT(SES_ConvergeFrom, V30::SES_ConvergeFrom) },
+			{ TEXT("収束期"),   SesT(SES_CompressEndSec, V30::SES_CompressEndSec) },
+		};
+		FString Line;
+		float MinGap = 1e9f;
+		const TCHAR* MinPair = TEXT("");
+		static FString MinPairBuf;
+		for (int32 i = 0; i < UE_ARRAY_COUNT(Tx); ++i)
+		{
+			Line += FString::Printf(TEXT("%s%s%.0f"), i ? TEXT(" / ") : TEXT(""), Tx[i].Name, Tx[i].At);
+			for (int32 j = i + 1; j < UE_ARRAY_COUNT(Tx); ++j)
+			{
+				const float G = FMath::Abs(Tx[j].At - Tx[i].At);
+				if (G < MinGap)
+				{
+					MinGap = G;
+					MinPairBuf = FString::Printf(TEXT("%s↔%s"), Tx[i].Name, Tx[j].Name);
+					MinPair = *MinPairBuf;
+				}
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[SESSION] %s 時間割: %s（総枠 %.0fs 不変）"),
+		       GXGearV31 ? TEXT("v31") : TEXT("v30(対照)"), *Line, SES_TotalSec);
+		// 合否は v31 のみ（v30 の弦1 240↔消灯 243 = 3s は「壁を見せてから暗くする」意図的ペアの歴史値）
+		if (!GXGearV31)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[SESSION] 衝突監査: 対照群(v30) = 監査対象外（歴史値）"));
+		}
+		else if (MinGap >= 5.f)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SESSION] 衝突監査 OK: 離散事象の最小間隔 %.1fs（%s / ≥5s = 事象を 1 つずつ立てる）"),
+			       MinGap, MinPair);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("[SESSION] 🔴 衝突監査 NG: %s が %.1fs しか離れていない（<5s）— 時間割を見直すこと"),
+			       MinPair, MinGap);
+		}
+	}
+
 	// ---- フェーズ遷移（[SESSION] で機械証明）----
-	const ESesPhase Want = (T < SES_GatherEndSec) ? ESesPhase::Gather
-		: (T < SES_CompressEndSec ? ESesPhase::Compress : ESesPhase::Converge);
+	// v31: 収集 0〜2 分 / 圧縮 2〜5 分 / 収束 5〜8 分（docs/26 §10。v30 = 4/2/2 分）
+	const ESesPhase Want = (T < SesT(SES_GatherEndSec, V30::SES_GatherEndSec)) ? ESesPhase::Gather
+		: (T < SesT(SES_CompressEndSec, V30::SES_CompressEndSec) ? ESesPhase::Compress
+		                                                         : ESesPhase::Converge);
 	if (Want != CurPhase)
 	{
 		const FString PrevName = PhaseName();
 		CurPhase = Want;
+		// v31: 管轄拡大はフェーズと切り離されて 246s から先行する（収束期 = スコア ×2.0 の区切り）
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[SESSION] フェーズ → %s（t=%.0fs / 全 %.0fs）%s"),
 		       *PhaseName(), T, SES_TotalSec,
-		       CurPhase == ESesPhase::Converge ? TEXT("スコア ×2.0・管轄拡大 開始") : TEXT(""));
+		       CurPhase == ESesPhase::Converge
+		           ? (GXGearV31 ? TEXT("スコア ×2.0（管轄拡大は 246s から進行中）")
+		                        : TEXT("スコア ×2.0・管轄拡大 開始"))
+		           : TEXT(""));
 		// v15 検収（計測のみ）: フェーズ別のスコア推移。「どのフェーズで稼いだ試合か」を後から読む
 		if (APlayerController* SPC = GetWorld()->GetFirstPlayerController())
 		{
@@ -2655,16 +2850,19 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 	}
 
 	// ---- 弦の封鎖（予告 → 封鎖）----
-	const float CloseAt[2] = {SES_Chord1Sec, SES_Chord2Sec};
+	// v31: 弦1 = 120s / 弦2 = 210s。弦2 の予告は 24s（視線 180s と同秒に立てない = 衝突監査）
+	const float CloseAt[2] = {SesT(SES_Chord1Sec, V30::SES_Chord1Sec),
+	                          SesT(SES_Chord2Sec, V30::SES_Chord2Sec)};
+	const float WarnLead[2] = {SES_CloseWarnSec, SesT(SES_CloseWarn2Sec, SES_CloseWarnSec)};
 	for (int32 i = 0; i < 2; ++i)
 	{
-		if (!bChordWarned[i] && T >= CloseAt[i] - SES_CloseWarnSec)
+		if (!bChordWarned[i] && T >= CloseAt[i] - WarnLead[i])
 		{
 			bChordWarned[i] = true;
 			SpawnChordWalls(i, false);
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[SESSION] 弦%d 封鎖予告（%.0fs 後 / 発光警告 %d 枚）t=%.0fs"),
-			       i + 1, SES_CloseWarnSec, ChordWalls[i].Num(), T);
+			       i + 1, WarnLead[i], ChordWalls[i].Num(), T);
 		}
 		if (!bChordClosed[i] && T >= CloseAt[i])
 		{
@@ -2672,8 +2870,17 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 		}
 	}
 
-	// ---- 収束期: 管轄半径の線形拡大（中立地帯の消滅）----
-	const float K = FMath::Clamp((T - SES_ConvergeFrom) / FMath::Max(1.f, SES_ConvergeTo - SES_ConvergeFrom),
+	// ---- 管轄半径の線形拡大（中立地帯の消滅）----
+	// v31: 開始 246s（収束期 300s から独立して先行 = 圧の勾配を長く緩く）。完了 480s・×2.8 は不変
+	const float CvFrom = SesT(SES_ConvergeFrom, V30::SES_ConvergeFrom);
+	if (!bConvergeStarted && T >= CvFrom)
+	{
+		bConvergeStarted = true;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SESSION] 管轄拡大 開始（t=%.0fs → %.0fs で ×%.1f）— 中立地帯が痩せ始める"),
+		       T, SES_ConvergeTo, JUR_ConvergeMul);
+	}
+	const float K = FMath::Clamp((T - CvFrom) / FMath::Max(1.f, SES_ConvergeTo - CvFrom),
 	                             0.f, 1.f);
 	const float WantMul = FMath::Lerp(1.f, JUR_ConvergeMul, K);
 	XGearSetJurisdictionMul(WantMul);
@@ -2707,4 +2914,610 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 	}
 
 	TickLaps(Dt);
+}
+
+// ================= v31 展開の高速化と退屈の殺害（docs/26 §10）=========================
+// タスク4: 割り込み事件スケジューラ。背景の常時圧（管轄・柱・視線）の上に、45〜60s に 1 回
+// 「事件」を割り込ませ、ユーザーが「次の行動を自分で決め続ける」状態を維持する。
+// 🔴 決定論: FRandomStream(xgear.EventSeed)。同じ seed → 同じ予定表 = スモークの検収が安定する。
+// 🔴 重み = 袋方式（EVT_Cnt* 個ずつ袋に入れて決定論シャッフル）: 確率ではなく個数で持つので
+//    「8 分で全種が必ず発火する」が構造的に保証される（検収ゲート = [EVENT] 全種発火）。
+
+static const TCHAR* EvtTypeName(int32 T)
+{
+	switch (T)
+	{
+	case 0: return TEXT("GOLD_PE");
+	case 1: return TEXT("ORB_RAIN");
+	case 2: return TEXT("BLACKOUT");
+	case 3: return TEXT("ALL_SORTIE");
+	}
+	return TEXT("?");
+}
+
+void AXGearF1GameMode::BuildEventSchedule()
+{
+	bEvtScheduled = true;
+	FRandomStream St(GXGearEventSeed);
+	// ① 時刻: EVT_FirstSec から U(45,60) 間隔で 8 スロット。総枠に収まらない場合は
+	//    間隔を等比圧縮（下限 45 は 90+7×45=405 < 462 なので必ず収まる）
+	const int32 NSlot = EVT_CntGold + EVT_CntOrbRain + EVT_CntBlackout + EVT_CntAllSortie;
+	TArray<float> Times;
+	float T = EVT_FirstSec;
+	for (int32 i = 0; i < NSlot; ++i)
+	{
+		Times.Add(T);
+		T += St.FRandRange(EVT_GapMinSec, EVT_GapMaxSec);
+	}
+	const float LastMax = SES_TotalSec - 18.f;   // 末尾の事件にも最低限の進行窓を残す
+	if (Times.Last() > LastMax)
+	{
+		const float Scale = (LastMax - EVT_FirstSec) / (Times.Last() - EVT_FirstSec);
+		for (float& Tv : Times)
+		{
+			Tv = EVT_FirstSec + (Tv - EVT_FirstSec) * Scale;
+		}
+	}
+	// ② 固定時間割との衝突回避: 前後 EVT_GuardSec を避けて後ろへずらす（決定論・前方パス）
+	const float Fixed[] = {
+		BLK_At1Sec, KING_GateSeamSec, SES_Chord1Sec - SES_CloseWarnSec, SES_Chord1Sec,
+		KING_TendrilStartSec, KING_GazeStartSec, SES_Chord2Sec - SES_CloseWarn2Sec, SES_Chord2Sec,
+		KING_ThrallSec, SES_ConvergeFrom, SES_CompressEndSec,
+	};
+	for (int32 i = 0; i < Times.Num(); ++i)
+	{
+		for (const float F : Fixed)
+		{
+			if (FMath::Abs(Times[i] - F) < EVT_GuardSec)
+			{
+				Times[i] = F + EVT_GuardSec;
+			}
+		}
+		if (i > 0 && Times[i] - Times[i - 1] < 30.f)
+		{
+			Times[i] = Times[i - 1] + 30.f;   // ずらした結果の団子も避ける
+		}
+	}
+	// ③ 種別の袋 + 決定論シャッフル
+	TArray<int32> Bag;
+	for (int32 i = 0; i < EVT_CntGold; ++i)      { Bag.Add(0); }
+	for (int32 i = 0; i < EVT_CntOrbRain; ++i)   { Bag.Add(1); }
+	for (int32 i = 0; i < EVT_CntBlackout; ++i)  { Bag.Add(2); }
+	for (int32 i = 0; i < EVT_CntAllSortie; ++i) { Bag.Add(3); }
+	for (int32 i = Bag.Num() - 1; i > 0; --i)
+	{
+		const int32 j = St.RandRange(0, i);
+		Bag.Swap(i, j);
+	}
+	// ④ 制約の修復（スワップ = 袋の中身は不変）:
+	//    停電は EVT_BlackoutMinSec 以降（取り込み 240s を暗転で隠さない = v21 の同型回避）。
+	//    同時遊撃は管轄拡大の 25s 前まで（収束が始まったら Guardian は持ち場を離れない）。
+	//    オーブ雨は収束期（300s）前まで — 初回 8 分ラン実測で収束期の雨が「誰も来ない事件」
+	//    になった（全機が生存優先 = 拾う余裕がない）。雨の役目は中盤の供給保険に限定する。
+	auto SlotOkFor = [&](int32 Type, float At)
+	{
+		if (Type == 1) { return At < SES_CompressEndSec; }
+		if (Type == 2) { return At >= EVT_BlackoutMinSec; }
+		if (Type == 3) { return At < SES_ConvergeFrom - 25.f; }
+		return true;
+	};
+	for (int32 i = 0; i < Bag.Num(); ++i)
+	{
+		if (SlotOkFor(Bag[i], Times[i]))
+		{
+			continue;
+		}
+		bool bFixed = false;
+		for (int32 j = 0; j < Bag.Num() && !bFixed; ++j)
+		{
+			if (j != i && SlotOkFor(Bag[i], Times[j]) && SlotOkFor(Bag[j], Times[i]))
+			{
+				Bag.Swap(i, j);
+				bFixed = true;
+			}
+		}
+		if (!bFixed)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[EVENT] 予定修復不可: %s@t=%.0f → GOLD_PE へ置換（袋の制約が窮屈）"),
+			       EvtTypeName(Bag[i]), Times[i]);
+			Bag[i] = 0;   // 金 PE はどの時刻でも有効 = 安全な退避先
+		}
+	}
+	// ⑤ 確定・宣言（[EVENT] 予定 = 機械検収の基準線）
+	FString Line;
+	for (int32 i = 0; i < NSlot; ++i)
+	{
+		FEvtSlot S;
+		S.At = Times[i];
+		S.Type = Bag[i];
+		EvtSlots.Add(S);
+		Line += FString::Printf(TEXT("%st%.0f %s"), i ? TEXT(" / ") : TEXT(""), S.At,
+		                        EvtTypeName(S.Type));
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[EVENT] 予定 %d 件（seed=%d / 間隔 %.0f〜%.0fs）: %s"),
+	       NSlot, GXGearEventSeed, EVT_GapMinSec, EVT_GapMaxSec, *Line);
+}
+
+void AXGearF1GameMode::SetAttract(const FVector& Loc, const TCHAR* Why)
+{
+	if (!GXGearV31)
+	{
+		return;
+	}
+	AttractLoc = Loc;
+	AttractUntil = GetWorld()->GetTimeSeconds() + EVT_ReactSec;
+	UE_LOG(LogTemp, Log, TEXT("[EVENT] 吸引 set（%s）at (%.0f,%.0f)m %.0fs"),
+	       Why, Loc.X / M2CM, Loc.Y / M2CM, EVT_ReactSec);
+}
+
+bool AXGearF1GameMode::GetAttract(FVector& OutLoc) const
+{
+	if (AttractUntil < 0.f || GetWorld()->GetTimeSeconds() > AttractUntil)
+	{
+		return false;
+	}
+	OutLoc = AttractLoc;
+	return true;
+}
+
+bool AXGearF1GameMode::SortieAllowed() const
+{
+	// 収束（管轄拡大）が始まったら Guardian は持ち場を離れない（壺が閉じる局面の主は不動）
+	if (!GXGearV31 || IsSessionEnded())
+	{
+		return false;
+	}
+	const float T = SessionTime();
+	return T > 20.f && T < SesT(SES_ConvergeFrom, V30::SES_ConvergeFrom);
+}
+
+void AXGearF1GameMode::NotifyGoldEnd(AXGearMob* M, bool bKilled)
+{
+	if (GoldMob.Get() == M)
+	{
+		GoldMob = nullptr;
+		if (EvtActiveType == 0)
+		{
+			EvtActiveUntil = FMath::Min(EvtActiveUntil, SessionTime());   // 窓を閉じる（参加集計は継続）
+		}
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[EVENT] 金の PE 終了（%s）"),
+	       bKilled ? TEXT("撃破 = ×5 が支払われた") : TEXT("30s 経過で解除"));
+}
+
+void AXGearF1GameMode::FireEvent(int32 Type, int32 Idx)
+{
+	const float T = SessionTime();
+	EvtActiveType = Type;
+	EvtActiveIdx = Idx;
+	bEvtHasLoc = false;
+	EvtPartWinT = -1.f;
+	++EvtFiredCount;
+	++EvtFiredByType[FMath::Clamp(Type, 0, 3)];
+	switch (Type)
+	{
+	case 0:   // 金の PE（タスク3）: 材変え + 光 + 光柱。スコア ×5。全員が同じ 1 体へ殺到する交差点
+	{
+		// 🔴 初回 8 分ラン実測: 取り込み（240s）以降は全 PE が thrall → 「候補 0 体 見送り」が
+		//    構造化していた。**取り込み個体も金になれる**（倍率は max = 重ねない）。
+		//    王に取り込まれた個体が金に輝く = 収束期の逆転装置（Q6 の枠内 = 係数は CFG）。
+		TArray<AXGearMob*> Cands;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			if (It->MobState != EMobState::Dead && !It->IsGold())
+			{
+				Cands.Add(*It);
+			}
+		}
+		if (Cands.Num() == 0)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[EVENT] 発火 GOLD_PE t=%.0fs — 候補 0 体 → 見送り"), T);
+			EvtActiveType = -1;
+			return;
+		}
+		Cands.Sort([](const AXGearMob& A, const AXGearMob& B) { return A.GetName() < B.GetName(); });
+		FRandomStream St(GXGearEventSeed + Idx * 7919);
+		AXGearMob* Pick = Cands[St.RandRange(0, Cands.Num() - 1)];
+		Pick->MakeGold();
+		GoldMob = Pick;
+		EvtActiveLoc = Pick->GetActorLocation();
+		bEvtHasLoc = true;
+		EvtActiveUntil = T + EVT_GoldDurSec;
+		SetAttract(EvtActiveLoc, TEXT("金の PE"));
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[EVENT] 発火 GOLD_PE t=%.0fs %s%s at (%.0f,%.0f)m（×%.0f / %.0fs / 光柱 %.0fm）"),
+		       T, *Pick->ModelKey, Pick->IsThrall() ? TEXT("（取り込み個体）") : TEXT(""),
+		       EvtActiveLoc.X / M2CM, EvtActiveLoc.Y / M2CM,
+		       EVT_GoldScoreMul, EVT_GoldDurSec, EVT_GoldPillarHM);
+		break;
+	}
+	case 1:   // オーブ雨（新規）: 中立地帯の 1 点に強化オーブ 3〜5 個 + 光柱告知。
+	          // 執行が起きない静かな試合でも進化経路が細りすぎない保険を兼ねる（供給の補助線）
+	{
+		FRandomStream St(GXGearEventSeed + Idx * 104729);
+		FVector Best = FVector::ZeroVector;
+		bool bFound = false;
+		for (int32 Try = 0; Try < 40 && !bFound; ++Try)
+		{
+			const FVector2D P2 = XGLoopPointM(St.FRand() * XGLoopPerimM());
+			const FVector Cand(P2.X * M2CM, P2.Y * M2CM, 2.4f * M2CM);
+			if (!IsInAnyJurisdiction(Cand))
+			{
+				Best = Cand;
+				bFound = true;
+			}
+		}
+		if (!bFound)
+		{
+			// 収束後半 = 全域が管轄。それでも降らせる（中立が消えた事実ごとログに残す）
+			const FVector2D P2 = XGLoopPointM(St.FRand() * XGLoopPerimM());
+			Best = FVector(P2.X * M2CM, P2.Y * M2CM, 2.4f * M2CM);
+		}
+		const int32 N = St.RandRange(EVT_OrbRainMin, EVT_OrbRainMax);
+		AXGearOrb* First = nullptr;
+		for (int32 i = 0; i < N; ++i)
+		{
+			const float A = 2.f * PI * i / FMath::Max(N, 1);
+			const float R = ORB_DropSpreadM * M2CM * (i == 0 ? 0.f : 1.f);
+			AXGearOrb* O = SpawnOrbAt(
+				FVector(Best.X + R * FMath::Cos(A), Best.Y + R * FMath::Sin(A), Best.Z),
+				TEXT("RAIN"), ORB_DropLifeSec);
+			if (!First)
+			{
+				First = O;
+			}
+		}
+		if (First)
+		{
+			First->Announce();   // 既存の光柱（90m / 5s）= 全域告知。柱は 1 本で足りる
+		}
+		EvtActiveLoc = Best;
+		bEvtHasLoc = true;
+		EvtActiveUntil = T + ORB_DropLifeSec;
+		SetAttract(Best, TEXT("オーブ雨"));
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[EVENT] 発火 ORB_RAIN t=%.0fs %d 個 at (%.0f,%.0f)m（%s / 寿命 %.0fs）"),
+		       T, N, Best.X / M2CM, Best.Y / M2CM,
+		       bFound ? TEXT("中立地帯") : TEXT("⚠ 中立が消えている → 管轄内へ投下"), ORB_DropLifeSec);
+		break;
+	}
+	case 2:   // 停電（既存の 10s。回数 2 → 3〜4 = タスク4）
+		EvtActiveUntil = T + BLK_DurSec;
+		RequestBlackout(TEXT("事件スケジューラ = 割り込み停電"));
+		UE_LOG(LogTemp, Warning, TEXT("[EVENT] 発火 BLACKOUT t=%.0fs（%.0fs）"), T, BLK_DurSec);
+		break;
+	case 3:   // Guardian 同時遊撃（タスク2 の全体版・低確率枠）: 全管轄が同時に空く = 大略奪の窓
+	{
+		int32 NGo = 0;
+		for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+		{
+			if (It->bTerritorial && It->ForceSortie())
+			{
+				++NGo;
+			}
+		}
+		EvtActiveUntil = T + GRD_SortieRoamMaxSec;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[EVENT] 発火 ALL_SORTIE t=%.0fs — Guardian %d 基が同時に管轄を離れる（全管轄が空く）"),
+		       T, NGo);
+		break;
+	}
+	default:
+		EvtActiveType = -1;
+		return;
+	}
+	// 参加率の母集団: 発火時に事件地点から遠かった機体（近くに居た者は「参加」ではなく在住）
+	if (bEvtHasLoc)
+	{
+		EvtFarAtFire.Reset();
+		EvtArrived.Reset();
+		EvtPartWinT = EVT_PartWinSec;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			if (!It->IsDying()
+			    && FVector::Dist2D(It->GetActorLocation(), EvtActiveLoc) / M2CM > EVT_PartRM)
+			{
+				EvtFarAtFire.Add(*It);
+			}
+		}
+	}
+}
+
+void AXGearF1GameMode::TickEvents(float Dt)
+{
+	if (!GXGearV31 || GXGearEvents == 0 || IsSessionEnded())
+	{
+		return;
+	}
+	const float T = SessionTime();
+	if (!bEvtScheduled && T > 2.f)
+	{
+		BuildEventSchedule();
+	}
+	// 発火（進行中の事件があっても予定は守る — 停電の重複だけは RequestBlackout 側が抑制）
+	for (int32 i = 0; i < EvtSlots.Num(); ++i)
+	{
+		if (!EvtSlots[i].bFired && T >= EvtSlots[i].At)
+		{
+			EvtSlots[i].bFired = true;
+			FireEvent(EvtSlots[i].Type, i);
+		}
+	}
+	// 金の PE は動く = 事件地点を追従（参加判定も個体へ吸着）
+	if (EvtActiveType == 0 && GoldMob.IsValid())
+	{
+		EvtActiveLoc = GoldMob->GetActorLocation();
+	}
+	// 参加の計測窓（位置を持つ事件のみ）: 発火時に遠かった機体が EVT_PartRM 内へ入ったら「参加」
+	if (EvtPartWinT > 0.f)
+	{
+		EvtPartWinT -= Dt;
+		for (const TWeakObjectPtr<AXGearPawn>& W : EvtFarAtFire)
+		{
+			AXGearPawn* P = W.Get();
+			if (P && !EvtArrived.Contains(W)
+			    && FVector::Dist2D(P->GetActorLocation(), EvtActiveLoc) / M2CM <= EVT_PartRM)
+			{
+				EvtArrived.Add(W);
+			}
+		}
+		if (EvtPartWinT <= 0.f)
+		{
+			const int32 NFar = EvtFarAtFire.Num();
+			const int32 NIn = EvtArrived.Num();
+			EvtPartSum += NIn;
+			++EvtPartEvents;
+			if (NIn == 0)
+			{
+				++EvtZeroPart;
+			}
+			// 🔴 「誰も来ない事件」の検出（Ric 要求）: 参加 0 は事件の設計不良のシグナル
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[EVENT] 参加 %s: 接近 %d/%d 機（%.0f%% / 窓 %.0fs 半径 %.0fm）%s"),
+			       EvtTypeName(EvtActiveType), NIn, NFar,
+			       NFar > 0 ? 100.f * NIn / NFar : 0.f, EVT_PartWinSec, EVT_PartRM,
+			       NIn == 0 ? TEXT("🔴 誰も来ない事件") : TEXT(""));
+		}
+	}
+	// 窓の終了
+	if (EvtActiveType >= 0 && T >= EvtActiveUntil)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[EVENT] 終了 %s t=%.0fs"), EvtTypeName(EvtActiveType), T);
+		EvtActiveType = -1;
+		EvtActiveIdx = -1;
+	}
+	// セッション末尾のサマリ（8 分無人ランの機械検収 = 全種発火 / 参加率 / 誰も来ない事件）
+	if (T >= SES_TotalSec - 1.5f && EvtFiredCount > 0 && !bEvtSummaryLogged)
+	{
+		bEvtSummaryLogged = true;
+		int32 NTypes = 0;
+		for (int32 i = 0; i < 4; ++i)
+		{
+			NTypes += (EvtFiredByType[i] > 0) ? 1 : 0;
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[EVENT] サマリ: 発火 %d/%d 件 / 種別 %d/4（GOLD %d / RAIN %d / BLACKOUT %d "
+		            "/ ALL_SORTIE %d）/ 参加計測 %d 件 平均接近 %.1f 機 / 誰も来ない事件 %d"),
+		       EvtFiredCount, EvtSlots.Num(), NTypes,
+		       EvtFiredByType[0], EvtFiredByType[1], EvtFiredByType[2], EvtFiredByType[3],
+		       EvtPartEvents, EvtPartEvents > 0 ? float(EvtPartSum) / EvtPartEvents : 0.f,
+		       EvtZeroPart);
+	}
+}
+
+// ---- タスク5: 無圧時間率（🔴 計測のみ = 挙動には一切影響しない）--------------------------
+// 無圧 = 「脅威半径内でもなく・事件進行中でもなく・戦闘中でもない」（v31 タスク指示の定義そのまま）。
+// 脅威 = 管轄内 / Guardian に狙われている / 遊撃 Guardian の近く / 取り込み個体の近く /
+//        群れ反撃の対象 or 近く / 視線に狙われている。戦闘中 = IsInCombat()。
+bool AXGearF1GameMode::IsPressured(const AXGearPawn* P) const
+{
+	if (!P || P->IsDying())
+	{
+		return false;
+	}
+	if (IsEventActive() || P->IsInCombat())
+	{
+		return true;
+	}
+	const FVector L = P->GetActorLocation();
+	if (IsInAnyJurisdiction(L))
+	{
+		return true;
+	}
+	if (bGazeActive && GazeTarget.Get() == P)
+	{
+		return true;
+	}
+	for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+	{
+		const AXGearWarden* W = *It;
+		if (W->State != EWardenState::Patrol && W->CurrentTarget() == P)
+		{
+			return true;
+		}
+		if (W->IsOnSortie()
+		    && FVector::Dist2D(W->GetActorLocation(), L) / M2CM <= GRD_SortiePresenceM)
+		{
+			return true;
+		}
+	}
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		const AXGearMob* M = *It;
+		if (M->MobState == EMobState::Dead)
+		{
+			continue;
+		}
+		const float D = FVector::Dist2D(M->GetActorLocation(), L) / M2CM;
+		if (M->IsThrall() && D <= PRS_ThrallNearM)
+		{
+			return true;
+		}
+		if (M->IsAvenging() && (M->AvengeTargetPawn() == P || D <= PRS_AvengeNearM))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void AXGearF1GameMode::TickPressure(float Dt)
+{
+	if (IsSessionEnded())
+	{
+		return;
+	}
+	const float T = SessionTime();
+	if (T < 1.f)
+	{
+		return;
+	}
+	int32 N = 0, NPress = 0;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		if (It->IsDying())
+		{
+			continue;
+		}
+		++N;
+		NPress += IsPressured(*It) ? 1 : 0;
+	}
+	if (N == 0)
+	{
+		return;
+	}
+	const float FracPressed = float(NPress) / float(N);
+	const int32 Half = (T < PRS_FrontSec) ? 0 : 1;
+	PrsTotal[Half] += Dt;
+	PrsPressed[Half] += Dt * FracPressed;
+	PrsWinTotal += Dt;
+	PrsWinPressed += Dt * FracPressed;
+	PrsLogT += Dt;
+	if (PrsLogT >= PRS_LogSec)
+	{
+		PrsLogT = 0.f;
+		const float WinFree = PrsWinTotal > 0.f ? 100.f * (1.f - PrsWinPressed / PrsWinTotal) : 0.f;
+		const float F0 = PrsTotal[0] > 0.f ? 100.f * (1.f - PrsPressed[0] / PrsTotal[0]) : 0.f;
+		const float F1 = PrsTotal[1] > 0.f ? 100.f * (1.f - PrsPressed[1] / PrsTotal[1]) : 0.f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRESSURE] t=%.0fs 窓%.0fs 無圧率 %.0f%%（累計 前半 %.0f%% / 後半 %.0f%% / 機体 %d）"),
+		       T, PRS_LogSec, WinFree, F0, F1, N);
+		PrsWinTotal = PrsWinPressed = 0.f;
+	}
+	// 終了間際に確定サマリ（A/B 比較の一次証拠。目標: 前半 ≤30%）
+	if (T >= SES_TotalSec - 1.5f && !bPrsSummaryLogged)
+	{
+		bPrsSummaryLogged = true;
+		const float F0 = PrsTotal[0] > 0.f ? 100.f * (1.f - PrsPressed[0] / PrsTotal[0]) : 0.f;
+		const float F1 = PrsTotal[1] > 0.f ? 100.f * (1.f - PrsPressed[1] / PrsTotal[1]) : 0.f;
+		const float FA = (PrsTotal[0] + PrsTotal[1]) > 0.f
+			? 100.f * (1.f - (PrsPressed[0] + PrsPressed[1]) / (PrsTotal[0] + PrsTotal[1])) : 0.f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRESSURE] サマリ（%s）: 無圧時間率 前半(0-%.0fs) **%.0f%%** / 後半 %.0f%% "
+		            "/ 全体 %.0f%%（設計目標: 前半 ≤30%% / v30 比較 = xgear.V31 0）"),
+		       GXGearV31 ? TEXT("v31") : TEXT("v30 対照"), PRS_FrontSec, F0, F1, FA);
+	}
+}
+
+// ---- タスク2: 管轄被覆監査（起動時 1 回）--------------------------------------------------
+// 🔴 「管轄に一切触れずに 1 周できる安全線が存在しない」ことを幾何で確認する（Ric 指示）。
+//    証明の形: 中心からの全方位レイ走査。ある方位で歩行可能半径帯 [0, 140m] が全て管轄に
+//    覆われていれば、中心を囲む任意の閉路（= 1 周）はその方位を必ず横切り、管轄に触れる。
+//    1 本でも完全被覆方位があれば安全線は存在しない（十分条件・厳密）。
+//    無ければ安全線が残りうる → 半径を 100m へ自動昇格して再監査（タスク指示どおり）。
+void AXGearF1GameMode::AuditJurCoverage()
+{
+	bJurAudited = true;
+	if (!GXGearV31 || !GetWorld()->GetMapName().Contains(TEXT("F2")))
+	{
+		return;
+	}
+	TArray<FVector2D> Nests;
+	for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+	{
+		if (It->bTerritorial)
+		{
+			Nests.Add(FVector2D(It->PatrolCenter.X / M2CM, It->PatrolCenter.Y / M2CM));
+		}
+	}
+	if (Nests.Num() == 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[GRD] 被覆監査: territorial Guardian 0 基 → 監査対象なし"));
+		return;
+	}
+	auto Audit = [&](float R, int32& OutFullAz, float& OutLaneCov) -> bool
+	{
+		const float RMax = F2_LoopA + F2_LoopW * 0.5f;   // 歩行可能の外縁 ≈140m
+		// 走路中心線の被覆率（タスク指示「走路の被覆率を実測」）
+		const float Perim = XGLoopPerimM();
+		int32 NCov = 0, NAll = 0;
+		for (float S = 0.f; S < Perim; S += 2.f)
+		{
+			const FVector2D Pt = XGLoopPointM(S);
+			++NAll;
+			for (const FVector2D& C : Nests)
+			{
+				if (FVector2D::Distance(Pt, C) <= R)
+				{
+					++NCov;
+					break;
+				}
+			}
+		}
+		OutLaneCov = NAll > 0 ? 100.f * NCov / NAll : 0.f;
+		// 全方位レイ走査（720 方位 × 2m 刻み）
+		OutFullAz = 0;
+		for (int32 i = 0; i < 720; ++i)
+		{
+			const float Th = 2.f * PI * i / 720.f;
+			const FVector2D Dir(FMath::Cos(Th), FMath::Sin(Th));
+			bool bFree = false;
+			for (float r = 2.f; r <= RMax && !bFree; r += 2.f)
+			{
+				const FVector2D Pt = Dir * r;
+				bool bIn = false;
+				for (const FVector2D& C : Nests)
+				{
+					if (FVector2D::Distance(Pt, C) <= R)
+					{
+						bIn = true;
+						break;
+					}
+				}
+				bFree = !bIn;
+			}
+			OutFullAz += bFree ? 0 : 1;
+		}
+		return OutFullAz > 0;
+	};
+	int32 FullAz = 0;
+	float LaneCov = 0.f;
+	float R = XGearGetJurV31R();
+	bool bSealed = Audit(R, FullAz, LaneCov);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[GRD] 被覆監査: 管轄 %d 基 r=%.0fm / 走路中心線の被覆率 %.0f%% / 完全被覆方位 %d/720"),
+	       Nests.Num(), R, LaneCov, FullAz);
+	if (!bSealed)
+	{
+		// 安全線が残りうる → 100m へ自動昇格して再監査（Ric 指示「存在するなら 100m まで上げる」）
+		XGearSetJurV31R(JUR_RadiusV31FallbackM);
+		R = XGearGetJurV31R();
+		bSealed = Audit(R, FullAz, LaneCov);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[GRD] 被覆監査: 90m では安全線が残りうる → **r=%.0fm へ自動昇格** / "
+		            "被覆率 %.0f%% / 完全被覆方位 %d/720"),
+		       R, LaneCov, FullAz);
+	}
+	if (bSealed)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[GRD] 被覆監査 判定: 管轄に一切触れずに 1 周できる安全線 = **存在しない** ✅"
+		            "（完全被覆方位を全ての周回経路が横切る）"));
+	}
+	else
+	{
+		UE_LOG(LogTemp, Error,
+		       TEXT("[GRD] 🔴 被覆監査 判定: r=%.0fm でも安全線が残りうる — Ric 裁定を要請"), R);
+	}
 }

@@ -107,10 +107,17 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 	// docs/19 §7 + v14 好敵手化: COLLECT / HUNT / FLEE。性格は **archetype で決定論化**。
 	const FVector MyLoc = P->GetActorLocation();
 
-	// 管轄中心（F-1 幾何 = XGearTuning F1 節と同値）
+	// 管轄判定。🔴 v31 是正: 旧実装は F-1 の解析幾何（120m×3方位・半径 70）を**ハードコード**して
+	// いたため、F-2 の実巣（(0,120)/(0,0)/(205,25)）と食い違い、拡大 ×2.8 にも追従していなかった
+	// （= ボットが誤った盤面認識で FLEE/COLLECT を決めていた）。実 Warden を単一真実源にする。
+	AXGearF1GameMode* F1GM = AXGearF1GameMode::Get(GetWorld());
 	auto InJurisdiction = [&](const FVector& Loc)
 	{
-		const float Angles[] = {90.f, 210.f, 330.f};
+		if (F1GM)
+		{
+			return F1GM->IsInAnyJurisdiction(Loc);
+		}
+		const float Angles[] = {90.f, 210.f, 330.f};   // F-1 解析幾何（GameMode 不在時の退避）
 		for (float A : Angles)
 		{
 			const FVector C(F1JrCenterDistM * FMath::Cos(FMath::DegreesToRadians(A)) * M2CM,
@@ -195,6 +202,17 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		}
 	}
 
+	// v31 タスク3: 事件吸引（金PE / 執行閃光 / オーブ雨）。COLLECT 偏重の archetype も**必ず反応**
+	// する（Ric「徘徊機体の腰を上げる」）。FLEE と至近戦闘（<25m の HUNT）だけは事件より命を優先。
+	FVector EvtLoc = FVector::ZeroVector;
+	const bool bAttract = F1GM && F1GM->GetAttract(EvtLoc)
+		&& FVector::Dist2D(EvtLoc, MyLoc) / M2CM <= EVT_ReactRM
+		&& AgentState != 2 && !(AgentState == 1 && RivalD < 25.f);
+	if (!bAttract)
+	{
+		bEvtReactLogged = false;
+	}
+
 	// 目標決定
 	FVector Goal = MyLoc + P->GetActorForwardVector() * 500.f;
 	bool bCharge = false;
@@ -208,6 +226,18 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 			bParaPushLogged = true;
 			UE_LOG(LogTemp, Warning, TEXT("[PARA] agent %s(%s) が %s へ寄生を押し付けに向かう（%.0fm）"),
 			       *P->GetName(), ArchetypeName(), *Rival->GetName(), RivalD);
+		}
+	}
+	else if (bAttract)
+	{
+		Goal = EvtLoc;
+		bCharge = P->RPMn < 0.9f;   // 事件は速い者勝ち（交差点に遅れて着く者は残飯を拾う）
+		if (!bEvtReactLogged)
+		{
+			bEvtReactLogged = true;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[EVENT] agent %s(%s) が事件へ反応（%.0fm 先へ向かう）"),
+			       *P->GetName(), ArchetypeName(), FVector::Dist2D(EvtLoc, MyLoc) / M2CM);
 		}
 	}
 	else if (AgentState == 1 && Rival)

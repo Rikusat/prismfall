@@ -15,6 +15,8 @@
 #include "XGearTuning.h"
 #include "XGearVfx.h"
 
+XGEAR5_API bool XGearV31Enabled();   // v31 マスタートグル（F1GameMode.cpp / BotBrain と同じ流儀）
+
 using namespace XGearTuning;
 
 // bMobAI フラグ（v7 隔離方針）: 0 で FSM を止め静的 PE に退化（VSlice/V0 には Mob を置かないので通常触らない）
@@ -306,6 +308,17 @@ void AXGearMob::TakeMobDamage(float HpAmount, const FVector& AttackerLoc)
 void AXGearMob::DieMob()
 {
 	SetMobState(EMobState::Dead);
+	// 🔴 v31 で発見した既存欠陥（不具合33）: 撃破者 = TopHate() を **Hate.Empty() の後**に
+	//    読んでいたため常に null → NotifyMobKill が早期 return し、**PE 撃破のスコアが
+	//    誰にも入っていなかった**（v25「PE = スコア源」が silent に不成立）。先に確定する。
+	AXGearPawn* Killer = TopHate();
+	const bool bWasGold = bGold;
+	if (bGold)
+	{
+		EndGold(/*bKilled=*/true);   // 柱・灯を戻し GameMode へ通知（×5 は NotifyMobKill 側）
+	}
+	AvengeUntil = -1.0;
+	AvengeTarget = nullptr;
 	// v8 G-4/G-5: PE 撃破も結晶片の雲 + キルカメラ（動画の「敵の死を見る」を F-1 の主戦闘へ写像）
 	const float SizeK = FMath::Clamp(Capsule ? Capsule->GetScaledCapsuleRadius() / 100.f : 1.f, 0.6f, 3.f);
 	AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(),
@@ -326,6 +339,28 @@ void AXGearMob::DieMob()
 			GetActorLocation() + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * 220.f,
 			FRotator::ZeroRotator, SP);
 	}
+	// ---- v31 タスク3: 群れの反撃（同種・PACK_AvengeRM 内 / docs/19 社会 aggro の転用）----
+	//    「狩れば狩るほど場が荒れる」。攻撃はしない（体当たりの圧のみ = 設計変更3 維持）
+	if (XGearV31Enabled() && Killer)
+	{
+		int32 NAvenge = 0;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			if (*It != this && It->ModelKey == ModelKey && It->MobState != EMobState::Dead
+			    && FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) / M2CM <= PACK_AvengeRM)
+			{
+				It->StartAvenge(Killer, *ModelKey);
+				++NAvenge;
+			}
+		}
+		if (NAvenge > 0)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[MOB] 群れ反撃 発動: %s の死に同種 %d 体が反応 → %s へ加速 ×%.2f 収束 %.0fs"
+			            "（攻撃はしない = 体当たりの圧のみ）"),
+			       *ModelKey, NAvenge, *Killer->GetName(), PACK_AvengeSpeedMul, PACK_AvengeSec);
+		}
+	}
 	SetActorHiddenInGame(true);
 	SetActorEnableCollision(false);
 	Hate.Empty();
@@ -335,8 +370,8 @@ void AXGearMob::DieMob()
 	{
 		F1->RecordEvent(TEXT("MOB_KILL"));
 		// v12（docs/26 §3a）: PE 撃破のスコアを **最大ヘイト保持者**へ（削った者が取る）
-		// v21 M-3:「怖いが美味い」= 取り込まれた個体は得点が高い
-		F1->NotifyMobKill(TopHate(), DropCrystals, bThrall, ModelKey);
+		// v21 M-3:「怖いが美味い」= 取り込まれた個体は得点が高い / v31: 金 = ×5
+		F1->NotifyMobKill(Killer, DropCrystals, bThrall, ModelKey, bWasGold);
 	}
 }
 
@@ -431,6 +466,10 @@ void AXGearMob::MakeThrall()
 	{
 		return;
 	}
+	if (bGold)
+	{
+		EndGold(false);   // v31: 取り込みが金を上書きする（王 > 事件。同時に 2 色は嘘になる）
+	}
 	bThrall = true;
 	// 🔴 v30 不具合32（二分探索 G5 = 実測 −1.8ms/20体）: 紫ライトを**追加しない**。
 	//    既存の機体ライト（橙）を紫へ**塗り替える** = ライトの数 ±0 で「変質の印」を出す。
@@ -453,6 +492,106 @@ void AXGearMob::MakeThrall()
 	       TEXT("[KING] 取り込み %s — 逃げず自機へ向かう（**攻撃はしない** = 設計変更3 維持 / "
 	            "得点 ×%.1f = 怖いが美味い / 印 = 機体灯の紫化・ライト増なし）"),
 	       *ModelKey, KING_ThrallScoreMul);
+}
+
+// ---- v31 タスク3: 群れの反撃形質（docs/19 社会 aggro の転用 / docs/26 §10）------------------
+// thrall と同じ **FSM バイパス**構造: 攻撃経路（Windup/Active）に入らないことが機械的に保証される。
+void AXGearMob::StartAvenge(AXGearPawn* Killer, const TCHAR* DeadKey)
+{
+	if (!Killer || MobState == EMobState::Dead || bThrall)
+	{
+		return;
+	}
+	AvengeUntil = GetWorld()->GetTimeSeconds() + PACK_AvengeSec;
+	AvengeTarget = Killer;
+	AddHate(Killer, 8.f);   // 反撃明けも記憶は残る（社会 aggro の流儀）
+	UE_LOG(LogTemp, Log, TEXT("[MOB] %s 群れ反撃: 同種 %s の死 → %s へ収束（×%.2f / %.0fs）"),
+	       *ModelKey, DeadKey, *Killer->GetName(), PACK_AvengeSpeedMul, PACK_AvengeSec);
+}
+
+bool AXGearMob::IsAvenging() const
+{
+	return AvengeUntil > 0.0 && GetWorld()->GetTimeSeconds() < AvengeUntil && AvengeTarget.IsValid();
+}
+
+// ---- v31 タスク3/4: 金の PE（docs/26 §10 / 新規アセット 0 = 灯の塗り替え + エンジン円柱）--------
+// 🔴 取り込み個体も金になれる（初回実測: 240s 以降は全 PE が thrall で候補が構造的に 0 だった）。
+//    倍率は重ねず max（NotifyMobKill 側）。金の間は灯が金 = 王の紫より事件が前に出る（30s だけ）。
+void AXGearMob::MakeGold()
+{
+	if (bGold || MobState == EMobState::Dead)
+	{
+		return;
+	}
+	bGold = true;
+	GoldUntil = GetWorld()->GetTimeSeconds() + EVT_GoldDurSec;
+	const FColor Gold = FLinearColor(1.0f, 0.78f, 0.18f).ToFColor(true);
+	if (MobGlow)
+	{
+		MobGlow->SetLightColor(Gold);
+		MobGlow->SetIntensity(VIS_MobLightLm * EVT_GoldLightMul);   // thrall 紫化と同じ塗り替え流儀
+	}
+	if (MobHeadlight)
+	{
+		MobHeadlight->SetLightColor(Gold);
+	}
+	// 個体に**追従**する金の光柱（光の語彙: turf=自機色細柱 / 執行=白柱 / オーブ=白柱 5s / **金=金柱 30s**）
+	if (UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr,
+	                                               TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+	{
+		UStaticMeshComponent* P = NewObject<UStaticMeshComponent>(this, TEXT("GoldPillar"));
+		P->SetupAttachment(RootComponent);
+		// 傾斜姿勢（slope align）で柱が傾かない・親スケールに歪まないよう回転/スケールは絶対
+		P->SetUsingAbsoluteRotation(true);
+		P->SetUsingAbsoluteScale(true);
+		P->RegisterComponent();
+		P->SetStaticMesh(Cyl);
+		P->SetRelativeLocation(FVector(0, 0, EVT_GoldPillarHM * 0.5f * M2CM));
+		P->SetWorldScale3D(FVector(EVT_GoldPillarR, EVT_GoldPillarR, EVT_GoldPillarHM));
+		P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		P->SetCastShadow(false);
+		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, FLinearColor(1.5f, 1.05f, 0.22f), 2.6f))
+		{
+			P->SetMaterial(0, Mid);
+		}
+		GoldPillar = P;
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[MOB] %s **金に変異**（×%.0f 点 / %.0fs / 追従柱 %.0fm）— 強制的な交差点"),
+	       *ModelKey, EVT_GoldScoreMul, EVT_GoldDurSec, EVT_GoldPillarHM);
+}
+
+void AXGearMob::EndGold(bool bKilled)
+{
+	if (!bGold)
+	{
+		return;
+	}
+	bGold = false;
+	GoldUntil = -1.0;
+	if (GoldPillar)
+	{
+		GoldPillar->DestroyComponent();
+		GoldPillar = nullptr;
+	}
+	// 復元先は現在の身分に従う: thrall = 紫（v30 の塗り替え値）/ 通常 = 橙（BeginPlay と同値）
+	const FColor Back = bThrall ? FLinearColor(0.62f, 0.18f, 1.0f).ToFColor(true)
+	                            : FColor(255, 150, 50);
+	if (MobGlow)
+	{
+		MobGlow->SetLightColor(Back);
+		MobGlow->SetIntensity(VIS_MobLightLm * (bThrall ? 1.4f : 1.f));
+	}
+	if (MobHeadlight)
+	{
+		MobHeadlight->SetLightColor(bThrall ? Back : FColor(255, 170, 80));
+	}
+	if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+	{
+		F1->NotifyGoldEnd(this, bKilled);
+	}
+	UE_LOG(LogTemp, Log, TEXT("[MOB] %s 金の変異 解除（%s）"), *ModelKey,
+	       bKilled ? TEXT("撃破") : TEXT("時間切れ"));
 }
 
 void AXGearMob::Tick(float DeltaSeconds)
@@ -479,6 +618,12 @@ void AXGearMob::Tick(float DeltaSeconds)
 
 	const float DistSpawnM = FVector::Dist2D(GetActorLocation(), SpawnLoc) / M2CM;
 
+	// v31: 金の変異の期限（30s で解除。撃破時は DieMob → EndGold(true)）
+	if (bGold && GetWorld()->GetTimeSeconds() >= GoldUntil)
+	{
+		EndGold(false);
+	}
+
 	// 🔴 v21 M-3: 取り込まれた個体は **FSM を通さない**。逃げも帰巣もせず、ただ自機へ向かう。
 	//    攻撃経路（Windup/Active）へ入らないので、**殺してこない**ことが構造的に保証される。
 	if (bThrall && MobState != EMobState::Dead)
@@ -499,6 +644,30 @@ void AXGearMob::Tick(float DeltaSeconds)
 			MobGlow->SetIntensity(VIS_MobLightLm * 1.4f * (1.f + 0.3f * Ph));
 		}
 		return;
+	}
+
+	// ---- v31 タスク3: 群れの反撃（thrall と同じ FSM バイパス = 攻撃経路に入らない機械保証）----
+	//    撃破者へ加速して収束するだけ（体当たりの圧のみ）。SENTRY は VMove 0 = その場で睨む
+	if (MobState != EMobState::Dead && IsAvenging())
+	{
+		AXGearPawn* AT = AvengeTarget.Get();
+		if (AT && !AT->IsDying() && !AT->bSessionFrozen)
+		{
+			MoveGround(AT->GetActorLocation(), Spec->VMove * PACK_AvengeSpeedMul, Dt,
+			           PACK_AvengeStopM);
+			return;
+		}
+	}
+	if (AvengeUntil > 0.0 && GetWorld()->GetTimeSeconds() >= AvengeUntil)
+	{
+		AvengeUntil = -1.0;
+		AvengeTarget = nullptr;
+		UE_LOG(LogTemp, Log, TEXT("[MOB] %s 群れ反撃 終了（%.0fs）→ 通常 FSM へ"), *ModelKey,
+		       PACK_AvengeSec);
+		if (Spec->WanderR > 0.f && DistSpawnM > Spec->WanderR + 5.f)
+		{
+			SetMobState(EMobState::Return);   // 遠出しすぎた個体は帰巣（RETURN 無敵 = 既存仕様）
+		}
 	}
 
 	switch (MobState)

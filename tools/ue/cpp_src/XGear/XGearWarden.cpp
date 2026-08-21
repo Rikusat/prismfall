@@ -85,9 +85,57 @@ static float GXGearJurMul = 1.f;
 void XGearSetJurisdictionMul(float M) { GXGearJurMul = FMath::Max(1.f, M); }
 float XGearGetJurisdictionMul() { return GXGearJurMul; }
 
+// v31 タスク2: 実効管轄半径（既定 90m）。被覆監査（F1GameMode）が安全線を検出した時のみ 100 へ。
+// 🔴 マップデータ（10_build_f2.py の JR_RADIUS=70）は変えない — ランタイム定数で上書きする。
+//    こうすると `xgear.V31 0` の対照群が**コンテンツ再実行なしで** 70m に戻る（A/B の前提）。
+static float GXGearJurV31R = XGearTuning::JUR_RadiusV31M;
+void XGearSetJurV31R(float R) { GXGearJurV31R = R; }
+float XGearGetJurV31R() { return GXGearJurV31R; }
+
 float AXGearWarden::JurisdictionR() const
 {
-	return JurisdictionRadiusM > 0.f ? JurisdictionRadiusM * GXGearJurMul : 1e9f;
+	if (JurisdictionRadiusM <= 0.f)
+	{
+		return 1e9f;   // VSlice = 無制限（従来どおり）
+	}
+	const float Base = XGearV31Enabled() ? GXGearJurV31R : JurisdictionRadiusM;
+	return Base * GXGearJurMul;
+}
+
+// ---- v31 タスク2: 遊撃（docs/27 C-2）------------------------------------------------------
+// 出発予告 = 管轄光の明滅（1.2s）。読める者は「管轄が空く」を先取りして狩場を狙える。
+float AXGearWarden::SortieBlinkK() const
+{
+	if (SortieBlinkT <= 0.f)
+	{
+		return 1.f;
+	}
+	// 矩形波 3 回（0.2 ↔ 2.2）— 正弦だと脈動（±35%）に埋もれる。矩形は「合図」として分離する
+	return (FMath::Fmod(SortieBlinkT * 5.f, 2.f) < 1.f) ? 0.2f : 2.2f;
+}
+
+bool AXGearWarden::ForceSortie()
+{
+	if (!bTerritorial || GXGearGuardianFreeze)
+	{
+		return false;
+	}
+	// 交戦中の個体は中断してまでは行かない — **保留窓 12s** を積み、手が空き次第（Patrol 復帰時）
+	// 出発する。初回実測（8 分ラン）で「同時遊撃 0 基」（全基交戦中）が出たための是正。
+	if (State != EWardenState::Patrol)
+	{
+		SortieForcePendingT = 12.f;
+		UE_LOG(LogTemp, Log, TEXT("[GRD] %s 同時遊撃 保留（交戦中 → 12s 以内に手が空けば出発）"),
+		       *GetName());
+		return false;
+	}
+	if (SortieBlinkT <= 0.f)
+	{
+		SortieBlinkT = GRD_SortieBlinkSec;
+		UE_LOG(LogTemp, Warning, TEXT("[GRD] %s 遊撃 予告（同時遊撃 = スケジューラ）: 管轄光が明滅 %.1fs"),
+		       *GetName(), GRD_SortieBlinkSec);
+	}
+	return true;
 }
 
 void AXGearWarden::BeginPlay()
@@ -125,10 +173,18 @@ void AXGearWarden::BeginPlay()
 	const FVector D = GetActorLocation() - PatrolCenter;
 	PatrolAngleRad = FMath::Atan2(D.Y, D.X);
 	// 🔴 不具合12 検収: 管轄中心の突合材料（07 のログと座標一致を確認する）
+	// v31: 実効半径（JurisdictionR = 90m ランタイム上書き）を併記 — マップ値との食い違いを見える化
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[WARDEN] ACTIVE %s nest=(%.0f, %.0f)m patrolR=%.0fm chase=%.1fm/s territorial=%s jurisdictionR=%.0fm"),
+	       TEXT("[WARDEN] ACTIVE %s nest=(%.0f, %.0f)m patrolR=%.0fm chase=%.1fm/s territorial=%s "
+	            "jurisdictionR=%.0fm（実効 %.0fm）"),
 	       *GetName(), PatrolCenter.X / M2CM, PatrolCenter.Y / M2CM, PatrolR(), WardenChaseMps,
-	       bTerritorial ? TEXT("true") : TEXT("false"), JurisdictionRadiusM);
+	       bTerritorial ? TEXT("true") : TEXT("false"), JurisdictionRadiusM,
+	       JurisdictionRadiusM > 0.f ? JurisdictionR() : 0.f);
+
+	// v31 タスク2: 遊撃の決定論 seed（巣座標 = 3 基が自然にずれる・スモークで再現する）
+	SortieRand.Initialize(int32(PatrolCenter.X / M2CM) * 73 + int32(PatrolCenter.Y / M2CM) * 131 + 7);
+	// 初回だけ 30〜60s（前半の空白を削る = 開幕から壺の中）。以後の周期は 60〜90s
+	SortieNextT = SortieRand.FRandRange(0.5f * GRD_SortiePeriodMinSec, GRD_SortiePeriodMinSec);
 
 	// v9.2 機体ライト: Guardian = 紫（存在が遠距離から光で読める = 管轄の圧の可視化）
 	if (AXGearGameMode::VisualV8Enabled(GetWorld()))
@@ -141,6 +197,7 @@ void AXGearWarden::BeginPlay()
 		L->SetAttenuationRadius(VIS_GuardLightRadM * M2CM);
 		L->SetLightColor(FColor(170, 100, 255));
 		L->SetCastShadows(false);
+		GuardGlow = L;   // v31: 出発予告の明滅先（SetIntensity = 軽経路）
 	}
 }
 
@@ -165,6 +222,7 @@ static const TCHAR* WardenStateName(EWardenState S)
 	case EWardenState::Charge:  return TEXT("Charge");
 	case EWardenState::Sweep:   return TEXT("Sweep");
 	case EWardenState::Turn:    return TEXT("Turn");
+	case EWardenState::Sortie:  return TEXT("Sortie");
 	}
 	return TEXT("?");
 }
@@ -801,6 +859,29 @@ const TCHAR* AXGearWarden::TargetLostReason(AXGearPawn* T) const
 	const float DistM = FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM;
 	if (bTerritorial)
 	{
+		// v31 遊撃チェイス: リーシュは発見地点（SortieAnchor）。執行対象（VULNERABLE）限定なので
+		// 失速から復帰したら手放す（遊撃は執行の純度を守る = 中立での重撃はしない）
+		if (bSortieChase)
+		{
+			const float DistAnchor = FVector::Dist2D(T->GetActorLocation(), SortieAnchor) / M2CM;
+			if (DistAnchor > GRD_SortieChaseM)
+			{
+				Buf = FString::Printf(TEXT("遊撃リーシュ外（対象→発見地点 %.0fm > %.0fm）"),
+				                      DistAnchor, GRD_SortieChaseM);
+				return *Buf;
+			}
+			if (!T->IsVulnerable())
+			{
+				return TEXT("遊撃対象が失速から復帰（執行対象のみ追う）");
+			}
+			if (DistM > WardenDeaggroRangeM)
+			{
+				Buf = FString::Printf(TEXT("遊撃deaggro（対象距離 %.0fm > %.0fm）"), DistM,
+				                      WardenDeaggroRangeM);
+				return *Buf;
+			}
+			return nullptr;
+		}
 		// 境界 deaggro: 対象が管轄外へ出たら追わない（境界ダンス・釣り出しの土台）
 		const float DistNest = FVector::Dist2D(T->GetActorLocation(), PatrolCenter) / M2CM;
 		if (DistNest > JurisdictionR())
@@ -835,6 +916,10 @@ void AXGearWarden::SetState(EWardenState NewState, const TCHAR* Why)
 	State = NewState;
 	StateTimer = 0.f;
 	LastWhy = Why ? Why : TEXT("—");
+	if (NewState == EWardenState::Patrol)
+	{
+		bSortieChase = false;   // v31: 遊撃チェイスのリーシュ切替を必ず戻す（Patrol = 平時）
+	}
 	PlayMotionForState(NewState);   // v11: ステート遷移でモーションを切り替え（定義が無ければ無変化）
 	// 🔴 v11.2 実測のクラッシュ: ここに**ステート名の固定配列（9 要素）**が重複定義されていて、
 	//    10 番目に Turn を足した瞬間に**範囲外読み → ACCESS_VIOLATION**（書式化中に落ちる）。
@@ -1277,6 +1362,43 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	UpdateMotionTick(Dt);         // v11.2: 速度連動（歩き↔走り）の再評価
 	TrackRoundTrip(Dt);           // 🔴 不具合28: 往復の時系列トラッキング（要求1）
 	UpdateAudio(Dt);              // v26 音: 脈動（docs/29 §4 / 裁定 S3）
+
+	// ---- v31 タスク2: 出発予告の明滅 → 出発（管轄光は GameMode TickPulse が同じ K を掛ける）----
+	SortieForcePendingT = FMath::Max(0.f, SortieForcePendingT - Dt);   // 同時遊撃の保留窓の減衰
+	if (SortieBlinkT > 0.f)
+	{
+		SortieBlinkT -= Dt;
+		if (GuardGlow)
+		{
+			GuardGlow->SetIntensity(VIS_GuardLightLm * SortieBlinkK());   // SetIntensity = 軽経路
+		}
+		if (SortieBlinkT <= 0.f)
+		{
+			if (GuardGlow)
+			{
+				GuardGlow->SetIntensity(VIS_GuardLightLm);
+			}
+			SortieNextT = SortieRand.FRandRange(GRD_SortiePeriodMinSec, GRD_SortiePeriodMaxSec);
+			// 予告が明けたら出発（Patrol に居る場合のみ。予告中に交戦へ移っていたら見送り）
+			if (State == EWardenState::Patrol && !GXGearGuardianFreeze)
+			{
+				SortieT = 0.f;
+				SortiePhase = 0;
+				SortieDur = SortieRand.FRandRange(GRD_SortieRoamMinSec, GRD_SortieRoamMaxSec);
+				SortieS = XGLoopNearestSM(FVector2D(GetActorLocation().X / M2CM,
+				                                    GetActorLocation().Y / M2CM));
+				SortieDir = (SortieRand.FRand() < 0.5f) ? 1 : -1;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[GRD] %s 遊撃 出発: 外周走行線へ（巡回 %.0fs / dir %+d）— 管轄が空く"),
+				       *GetName(), SortieDur, SortieDir);
+				SetState(EWardenState::Sortie, TEXT("遊撃 出発（予告明け）"));
+			}
+			else
+			{
+				UE_LOG(LogTemp, Log, TEXT("[GRD] %s 遊撃 見送り（予告中に交戦へ移行）"), *GetName());
+			}
+		}
+	}
 	if (PendingSkel.IsValid())
 	{
 		MotionEvalT = 0.f;
@@ -1307,7 +1429,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	{
 		MoveCd -= Dt;
 		SelectT += Dt;
-		if (SelectT >= GRD_SelectSec
+		if (SelectT >= GRD_SelectSec && !bSortieChase
 		    && (State == EWardenState::Patrol || State == EWardenState::Detect
 		        || State == EWardenState::Chase || State == EWardenState::Gaze))
 		{
@@ -1338,6 +1460,43 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	{
 	case EWardenState::Patrol:
 	{
+		// ---- v31 タスク2: 遊撃の周期（60〜90s）。予告（明滅 1.2s）→ 出発は Tick 冒頭で処理 ----
+		if (bTerritorial && SortieBlinkT <= 0.f && !GXGearGuardianFreeze)
+		{
+			AXGearF1GameMode* F1S = AXGearF1GameMode::Get(GetWorld());
+			if (F1S && F1S->SortieAllowed())
+			{
+				// 同時遊撃の保留（交戦から手が空いた直後に出発）
+				if (SortieForcePendingT > 0.f && !Candidate)
+				{
+					SortieForcePendingT = 0.f;
+					SortieBlinkT = GRD_SortieBlinkSec;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[GRD] %s 遊撃 予告（同時遊撃の保留分）: 管轄光が明滅 %.1fs"),
+					       *GetName(), GRD_SortieBlinkSec);
+				}
+				else if (SortieNextT > 0.f)
+				{
+					SortieNextT -= Dt;
+					if (SortieNextT <= 0.f)
+					{
+						if (!Candidate)
+						{
+							SortieNextT = SortieRand.FRandRange(GRD_SortiePeriodMinSec,
+							                                    GRD_SortiePeriodMaxSec);
+							SortieBlinkT = GRD_SortieBlinkSec;
+							UE_LOG(LogTemp, Warning,
+							       TEXT("[GRD] %s 遊撃 予告: 管轄光が明滅 %.1fs（読める者は空く管轄を狙える）"),
+							       *GetName(), GRD_SortieBlinkSec);
+						}
+						else
+						{
+							SortieNextT = 8.f;   // 侵入者が居る間は持ち場の仕事を優先して再判定
+						}
+					}
+				}
+			}
+		}
 		// ---- 🔴 不具合28 要求3: 巡回 v2 =「管轄を見回る」（xgear.GuardianPatrolV2 / 既定 0 = 裁定待ち）----
 		// 現行 v1 の実測: 半径 30m の円を 2.8m/s = **67 秒で 1 周**。しかも位置は解析式の
 		// SetActorLocation = レール走行で、逸れも溜めも無い。管轄は 70m なのに巡回円の内側は
@@ -1484,6 +1643,70 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		}
 		break;
 	}
+	case EWardenState::Sortie:
+	{
+		// ---- v31 タスク2: 外周走行線の巡回（docs/27 C-2「Guardian の遠征」）--------------
+		// 中立地帯に「いつ来るか分からない」圧を作る。管轄は空く = 略奪のチャンス（リスクの反転）。
+		AXGearF1GameMode* F1G = AXGearF1GameMode::Get(GetWorld());
+		if (!F1G || !F1G->SortieAllowed())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[GRD] %s 遊撃 中断 → 帰還（収束/終了）"), *GetName());
+			SetState(EWardenState::Patrol, TEXT("遊撃中断: 収束の管轄拡大が開始"));
+			break;
+		}
+		const FVector2D Here(GetActorLocation().X / M2CM, GetActorLocation().Y / M2CM);
+		if (SortiePhase == 0)
+		{
+			// 走路の最寄り点へ向かう（到着したら巡回へ）
+			const FVector2D P2 = XGLoopPointM(SortieS);
+			MoveTowards(FVector(P2.X * M2CM, P2.Y * M2CM, GetActorLocation().Z), GRD_SortieMps, Dt);
+			if (FVector2D::Distance(Here, P2) < 8.f)
+			{
+				SortiePhase = 1;
+				UE_LOG(LogTemp, Log, TEXT("[GRD] %s 遊撃 走路到達 → 巡回 %.0fs"), *GetName(), SortieDur);
+			}
+		}
+		else
+		{
+			SortieT += Dt;
+			SortieS += SortieDir * GRD_SortieMps * Dt;
+			// 少し先の点を追う = 角丸で滑らかに曲がる（MoveTowards が旋回レート/加減速を持つ）
+			const FVector2D P2 = XGLoopPointM(SortieS + SortieDir * 6.f);
+			MoveTowards(FVector(P2.X * M2CM, P2.Y * M2CM, GetActorLocation().Z), GRD_SortieMps, Dt);
+			if (SortieT >= SortieDur)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[GRD] %s 遊撃 帰還（巡回 %.0fs 完了 → 巣へ）"),
+				       *GetName(), SortieT);
+				SetState(EWardenState::Patrol, TEXT("遊撃終了: 帰還"));
+				break;
+			}
+		}
+		// 遊撃中の執行圧: **失速者(VULNERABLE)だけ**に気づく。中立での重撃はしない =
+		// 死の経路は執行のみ（K-0.1）のまま、失速の危険が中立地帯にも及ぶ（蟲毒 原則1）
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			AXGearPawn* SP = *It;
+			if (!SP || SP->IsDying() || SP->IsImmune() || SP->bSessionFrozen || !SP->IsVulnerable())
+			{
+				continue;
+			}
+			if (FVector::Dist2D(SP->GetActorLocation(), GetActorLocation()) / M2CM <= GRD_SortieAggroM)
+			{
+				Target = SP;
+				SortieAnchor = GetActorLocation();
+				bSortieChase = true;
+				SP->NoteSpotted(TEXT("遊撃 Guardian の執行圧"));
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[GRD] %s 遊撃中に失速者 %s を発見（%.0fm）→ 追跡（リーシュ %.0fm）"),
+				       *GetName(), *SP->GetName(),
+				       FVector::Dist2D(SP->GetActorLocation(), GetActorLocation()) / M2CM,
+				       GRD_SortieChaseM);
+				SetState(EWardenState::Detect, TEXT("遊撃中に失速者を発見"));
+				break;
+			}
+		}
+		break;
+	}
 	case EWardenState::Detect:
 	{
 		AXGearPawn* T = Target.Get();
@@ -1509,12 +1732,16 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	{
 		AXGearPawn* T = Target.Get();
 		// 境界 deaggro（対象が管轄外へ）= 釣り出し指標としてカウント（不具合9 F-1 計測）
+		// v31: 遊撃チェイスはリーシュを **発見地点（SortieAnchor）** で取る（巣は遠い）
 		if (bTerritorial && T)
 		{
-			const float TDistNest = FVector::Dist2D(T->GetActorLocation(), PatrolCenter) / M2CM;
-			if (TDistNest > JurisdictionR())
+			const FVector LeashC = bSortieChase ? SortieAnchor : PatrolCenter;
+			const float LeashRM = bSortieChase ? GRD_SortieChaseM : JurisdictionR();
+			const float TDistNest = FVector::Dist2D(T->GetActorLocation(), LeashC) / M2CM;
+			if (TDistNest > LeashRM)
 			{
-				UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s 境界 deaggro（対象が管轄外へ = 釣り出し成立）"), *GetName());
+				UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s 境界 deaggro（対象が%s外へ = 釣り出し成立）"),
+				       *GetName(), bSortieChase ? TEXT("遊撃リーシュ") : TEXT("管轄"));
 				if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
 				{
 					F1->NotifyBoundaryDeaggro();
@@ -1528,8 +1755,11 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			SetState(EWardenState::Patrol, LostWhy);
 			break;
 		}
-		// 🔴 自分自身のリーシュ: 管轄境界を越えてまで追わない（F-1）
-		if (bTerritorial && MyDistNest > JurisdictionR())
+		// 🔴 自分自身のリーシュ: 管轄境界を越えてまで追わない（F-1）。遊撃中は anchor 基準
+		if (bTerritorial
+		    && (bSortieChase
+		            ? FVector::Dist2D(GetActorLocation(), SortieAnchor) / M2CM > GRD_SortieChaseM
+		            : MyDistNest > JurisdictionR()))
 		{
 			UE_LOG(LogTemp, Log, TEXT("[WARDEN] %s 境界リーシュ → 帰還"), *GetName());
 			SetState(EWardenState::Patrol, TEXT("境界リーシュ: 自分が管轄外"));
