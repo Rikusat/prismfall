@@ -223,12 +223,31 @@ def main():
     if a.field == "f2" and a.map == DEFAULT_MAP:
         a.map = F2_MAP
 
-    # [1] git pull
+    # [1] git pull — 🔴 v32 恒久修正:「ローカルが正なのに古いリモートへ巻き戻す」事故の構造防止。
+    #     未 push のローカルコミット / 未コミットの変更がある状態で pull を回すと、
+    #     ローカルの新版が退避（auto-stash / merge）されたり、古いリモートの状態が
+    #     「最新」として検収される。ローカルが先行しているときは pull をスキップして警告のみ
+    #     （リモートへの同期は **push が済んでから** の ready が自然に行う）。
     if a.skip_pull:
         step(1, "git pull（スキップ）", True)
     else:
-        r = run(["git", "pull"], timeout=120, cwd=REPO)
-        step(1, "git pull", r.returncode == 0, (r.stdout or r.stderr).strip().splitlines()[-1] if (r.stdout or r.stderr) else "")
+        _dirty = run(["git", "status", "--porcelain"], timeout=30, cwd=REPO)
+        _ahead = run(["git", "rev-list", "--count", "@{u}..HEAD"], timeout=30, cwd=REPO)
+        try:
+            _n_ahead = int((_ahead.stdout or "").strip())
+        except ValueError:
+            _n_ahead = -1   # upstream 不明等 = 判定不能 → 安全側（pull しない）
+        if (_dirty.stdout or "").strip():
+            step(1, "git pull（スキップ = 未コミットの変更あり）", True,
+                 "⚠ ローカルの作業を pull で退避させない — コミットするか手動で pull すること")
+        elif _n_ahead != 0:
+            step(1, "git pull（スキップ = ローカルが正）", True,
+                 "⚠ 未 push コミット %s 件 — 古いリモートへ巻き戻さない（push 後の ready で同期）"
+                 % (_n_ahead if _n_ahead > 0 else "判定不能"))
+        else:
+            r = run(["git", "pull"], timeout=120, cwd=REPO)
+            step(1, "git pull", r.returncode == 0,
+                 (r.stdout or r.stderr).strip().splitlines()[-1] if (r.stdout or r.stderr) else "")
 
     # [2] UE プロセス確認
     r = run(["tasklist", "/FI", "IMAGENAME eq UnrealEditor.exe"])
