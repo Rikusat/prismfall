@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v32 (2026-08-22 追跡の経済 / スティール・賞金首・過食・リベンジ / PE光球是正)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v33 (2026-08-23 turf 完成と操作系 / docs/33)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -618,7 +618,9 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr int32 ORB_DropPerEvo    = 1;      // evo 段階ごとの上乗せ（大物ほど大きな餌 = 蟲毒）
 	constexpr float ORB_DropLifeSec   = 35.f;   // v29 改訂4: 45→35（散らかり防止。🔴 フィールド対角 ≈30s を下回らない = 「着いた頃には無い」の理不尽を作らない）
 	constexpr float ORB_DropSpreadM   = 3.5f;   // 散らばり
-	constexpr int32 ORB_SeedCount     = 3;      // 🔴 供給の保険（開始時の最小配置）。実測後に調整
+	constexpr int32 ORB_SeedCount     = 0;      // 🔴 v33 §4: SEED 全廃（Ric「デスボックスが開始時から
+	                                            //  存在する」→ 発生源 = 執行ドロップのみ + オーブ雨事件）。
+	                                            //  起動カウント 0 は検収ゲート。供給が枯れたら戻す（旧 3）
 	constexpr int32 ORB_ToEvo2        = 3;       // evo1 → 2 に必要な個数（N）
 	constexpr int32 ORB_ToEvo3        = 5;       // evo2 → 3 に必要な個数（M）
 	constexpr float ORB_RespawnSec    = 30.f;    // 取得後の再出現
@@ -858,6 +860,9 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float EVT_GuardSec      = 8.f;    // 固定時間割イベントの前後この秒数を避ける（衝突回避）
 	constexpr int32 EVT_CntGold       = 3;      // 金の PE 変異
 	constexpr int32 EVT_CntOrbRain    = 2;      // オーブ雨
+	// v33 §4（docs/33）: SEED 全廃後のオーブ雨の扱い = **既定 維持**（中盤の供給保険 + 演出）。
+	// 「発生源は執行のみ」を厳密適用するなら 0（Ric 一言枠 = docs/33 §10-2）
+	constexpr int32 EVT_OrbRainEnabled = 1;
 	constexpr int32 EVT_CntBlackout   = 2;      // 停電（消灯1 と合わせ計 3 / BLK_MaxCount 4 が上限）
 	constexpr int32 EVT_CntAllSortie  = 1;      // Guardian 同時遊撃（低確率枠 = 袋に 1 つ）
 	constexpr float EVT_BlackoutMinSec = 255.f; // 取り込み 240s の直後を暗転で隠さない（v21 の同型回避）
@@ -911,6 +916,9 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float FLARE_Mps        = 9.0f;   // デコイの直進速度（巡航機の帯）
 	constexpr float FLARE_Energy     = 25.f;
 	constexpr float FLARE_CdSec      = 12.f;
+	// v33 §3: フレアは**消灯中のみ**発射可（C → F 連携の必須化 = v32 実証の最強連携を唯一の使い方へ
+	// 昇格し、単独乱発を仕様として封じる）。解釈が違えば 0 で旧挙動（F 単独可）に戻る（Ric 一言枠）
+	constexpr int32 FLARE_NeedStealth = 1;
 
 	// ---- v31 A/B 用: v30 の時間割の保存（`xgear.V31 0` で有効 = 無圧時間率 A/B の対照群）----
 	// 🔴 これは「戻す」ためではなく**測る**ための保存。版間比較はビルドを跨ぐと計器（無圧時間率）が
@@ -1125,6 +1133,17 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr int32 TURF_MaxActive       = 1;      // 所有者あたり
 	// v28 縄張り（docs/31 v2）: 段階上限。registry の stages が何段でもここで頭打ち（可変は将来枠）
 	constexpr int32 TURF_MaxStage        = 3;
+	// ---- v33 §1c 不具合36: 見た目の 3 光源（コア / PointLight / 外殻自発光）を CFG 化 ----
+	// 診断 A/B は xgear.TurfCoreGlow / TurfLightI / TurfShellEmiss（-1 = この CFG 値を使う）。
+	// 🔴 外殻は M_XGear_Crystal 系 MI（EmissiveIntensity 初期 5.0 = PE 用の発光既定）が
+	//    そのまま乗っており、モデル表面が自分の発光で潰れる。判定確定後にここの既定を差し替える。
+	constexpr float TURF_CoreGlowK       = 3.2f;   // 内部コアの発光係数（v29.1 実装値）
+	constexpr float TURF_LightI          = 800.f;  // PointLight 強度（v29.1 実装値）
+	constexpr float TURF_ShellEmissK     = -1.f;   // 外殻 EmissiveIntensity 上書き（-1 = 資産のまま触らない）
+	// v33 §1 不具合36 実測: 出荷 uasset は 0.43m（glb の node scale 1.2 が取込で喪失 + ×0.5）で、
+	// 0.45m コアが外殻を呑み「ただの光る球体」になっていた。資産は触らず（検品規律 = Transform のみ補正）
+	// ランタイムで XY 最大差し渡しをこの規格へ正規化する。§1a ログが資産寸/ワールド寸を毎回検算。
+	constexpr float TURF_BodySpanM       = 1.2f;
 	// ---- v29 改訂3: 乱切り = アタックラン（docs/18 §8b-3 / Ric「周回するのみ→攻撃に繋げたい」）----
 	constexpr float ARUN_Sec           = 0.75f;  // 直線レールの長さ（帯 0.6〜0.9）
 	constexpr float ARUN_MarginM       = 0.30f;  // ARun 中の接触マージン加算（すれ違い判定の保持相当）

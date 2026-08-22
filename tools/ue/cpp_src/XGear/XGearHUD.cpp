@@ -532,8 +532,21 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 		}
 	}
 	X += S + G;
-	DrawActionIcon(X, Y, TEXT("E"), TEXT("BURST"),
+	// v33 §3 新配列: LMB=攻撃（唯一）/ E=turf 設置 / F=フレア（消灯中のみ点灯表示）
+	DrawActionIcon(X, Y, TEXT("LMB"), TEXT("ATK"),
 	               P->BurstReadyFrac(), P->IsBursting(), AmberC());
+	X += S + G;
+	DrawActionIcon(X, Y, TEXT("E"), TEXT("TURF"),
+	               P->TurfCdT <= 0.f ? 1.f : 1.f - P->TurfCdT / XGearTuning::TURF_CDSec,
+	               P->TurfActive > 0, FColor(120, 200, 255));
+	X += S + G;
+	// フレア: 消灯ゲート（v33 §3）— 消灯していない間は CD 満タンでも「撃てない」= 暗色で示す
+	{
+		const bool bGateOpen = XGearTuning::FLARE_NeedStealth == 0 || P->IsStealth();
+		const float RF = P->FlareCdT <= 0.f ? 1.f : 1.f - P->FlareCdT / XGearTuning::FLARE_CdSec;
+		DrawActionIcon(X, Y, TEXT("F"), TEXT("FLARE"), bGateOpen ? RF : 0.f,
+		               bGateOpen && RF >= 1.f, FColor(255, 120, 200));
+	}
 	X += S + G;
 	DrawActionIcon(X, Y, TEXT("R"), TEXT("LOCK"), 1.f, P->GetLockTarget() != nullptr,
 	               FColor(255, 200, 80));

@@ -112,6 +112,13 @@ static FAutoConsoleVariableRef CVarXGearHoldAt(
 	TEXT("xgear.HoldAt"), GXGearHoldAt,
 	TEXT("lookdev rig: 'realSec;x_m;y_m;yawDeg;holdSec' teleport+face for placement screenshots"));
 
+// v33 リグ: 徘徊機体数の上書き（-1 = CFG F1RoamBotCount。0 = 機体なしの孤立窓 —
+// v32 [F]-1 turf 空砲リグ / v33 §5 PE 照射証明が「常に機体が優先で埋まる」ため必要になった）
+static int32 GXGearRoamBots = -1;
+static FAutoConsoleVariableRef CVarXGearRoamBots(
+	TEXT("xgear.RoamBots"), GXGearRoamBots,
+	TEXT("リグ: 徘徊機体数の上書き（-1=CFG / 0=孤立窓）"), ECVF_Cheat);
+
 // v9.1 検収リグ: >0 = N 回連続で強制執行→リスポーンを繰り返す（不具合18/19 の無人検収。
 // [SPAWN] snap ログ ×N と各機体のスクショ（xgear.ShotSec 併用）で 10/10 地上・水平を機械判定）
 static int32 GXGearRespawnTest = 0;
@@ -341,6 +348,7 @@ void AXGearF1GameMode::BeginPlay()
 	// （v9.2: 床サイリウムは撤去 — 発光は機体側へ = 機体ライト方針・docs/16）
 
 	// ソロモード機体（暫定解釈 = フィールド生息の AI 機体群 / docs 矛盾時は [F]揺らぎ 報告済み）
+	// v33: xgear.RoamBots の孤立窓リグは Tick 側で適用（-ExecCmds は BeginPlay より後に走るため）
 	FActorSpawnParameters SP;
 	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	for (int32 i = 0; i < F1RoamBotCount; ++i)
@@ -425,6 +433,27 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		}
 	}
 
+	// v33 リグ: RoamBots 上書きは -ExecCmds の cvar 適用が BeginPlay より**後**のため、
+	// 初回 Tick で適用する（他リグが全て Tick 読みなのと同じ理由）。既定 -1 = 何もしない
+	if (!bRoamBotsApplied)
+	{
+		bRoamBotsApplied = true;
+		if (GXGearRoamBots >= 0)
+		{
+			int32 Removed = 0;
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+			{
+				if (!It->IsPlayerControlled() && Removed < F1RoamBotCount - GXGearRoamBots)
+				{
+					It->Destroy();
+					++Removed;
+				}
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[F1] リグ: RoamBots %d（%d 体を除去 — turf 空砲/PE 照射の孤立窓）"),
+			       GXGearRoamBots, Removed);
+		}
+	}
 	TickSessionV12(DeltaSeconds);   // v12: フェーズ / 弦封鎖 / 管轄拡大 / ラップ
 	TickBlackout(DeltaSeconds);     // v14 C-1: 停電（v31: 消灯1 60s 固定 + スケジューラ要求）
 	TickKing(DeltaSeconds);         // v18 王: 触手（管轄拡大の身体）+ 視線（常に 1 位を追う）
@@ -2502,11 +2531,15 @@ void AXGearF1GameMode::SpawnEconomy()
 			++NPara;
 		}
 	}
+	// v33 §4 検収ゲート: SEED 全廃 = 起動時オーブは 0 個でなければならない（発生源 = 執行ドロップ +
+	// オーブ雨事件のみ）。0 以外が出たらこのログが 🔴 で立つ = チェッカーが拾う
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[SESSION] 経済オブジェクト配置: オーブ %d 個（**開始時の最小配置のみ**"
-	            "／定期湧きは廃止・以後は執行のドロップ）/ 機雷 %d 個（弦+管轄境界）"
-	            "/ 寄生 %d 個（外周ループ）"),
-	       NOrb, NMine, NPara);
+	       TEXT("[SESSION] 経済オブジェクト配置: オーブ %d 個（%s）"
+	            "/ 機雷 %d 個（弦+管轄境界）/ 寄生 %d 個（外周ループ）"),
+	       NOrb,
+	       NOrb == 0 ? TEXT("✅ SEED 全廃 = v33 §4。発生源は執行ドロップ + オーブ雨のみ")
+	                 : TEXT("🔴 SEED が残っている — v33 §4 違反（ORB_SeedCount を確認）"),
+	       NMine, NPara);
 }
 
 void AXGearF1GameMode::TickLaps(float Dt)
@@ -3003,7 +3036,12 @@ void AXGearF1GameMode::BuildEventSchedule()
 	// ③ 種別の袋 + 決定論シャッフル
 	TArray<int32> Bag;
 	for (int32 i = 0; i < EVT_CntGold; ++i)      { Bag.Add(0); }
-	for (int32 i = 0; i < EVT_CntOrbRain; ++i)   { Bag.Add(1); }
+	// v33 §4: オーブ雨は既定=維持（SEED 全廃後の供給保険 + 「壺に餌」の演出価値）。
+	// Ric が「発生源は執行のみ」を厳密に望む場合は EVT_OrbRainEnabled=0 の一言で外れる
+	if (EVT_OrbRainEnabled != 0)
+	{
+		for (int32 i = 0; i < EVT_CntOrbRain; ++i)   { Bag.Add(1); }
+	}
 	for (int32 i = 0; i < EVT_CntBlackout; ++i)  { Bag.Add(2); }
 	for (int32 i = 0; i < EVT_CntAllSortie; ++i) { Bag.Add(3); }
 	for (int32 i = Bag.Num() - 1; i > 0; --i)

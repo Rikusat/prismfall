@@ -641,6 +641,16 @@ float AXGearMob::NearDimK() const
 
 void AXGearMob::UpdateMobLights()
 {
+	// v33 §7 棚卸し: 光球是正（v32 タスク0）は実写 A/B のみで、ランタイムログが無く
+	// 「実装されているか」を冷ランで機械判定できなかった → 起動一度だけ実在を宣言する
+	static bool bLoggedOnce = false;
+	if (!bLoggedOnce)
+	{
+		bLoggedOnce = true;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[VIS] PE 光球是正 v32: フェード %.0fm / 近接キャップ ×%.2f @%.0fm（A/B = xgear.MobLightNearCap）"),
+		       VIS_MobLightCullM, VIS_MobLightNearMul, VIS_MobLightNearM);
+	}
 	const float NearK = NearDimK();
 	if (MobGlow)
 	{
@@ -944,6 +954,10 @@ void AXGearMob::ApplyTurfSlow(float Mul, float Sec)
 	{
 		MobTurfSlowMul = Mul;
 		MobTurfSlowUntil = Now + Sec;
+		// v33 §5: 適用の実測ログ（TurfSpeedMulNow 読み戻し = MoveMps へ乗るのと同じ値）
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[TURF] PE %s に SLOW ×%.2f（%.1fs）→ 実効速度倍率 %.2f（HP 不変・v33 §5）"),
+		       *GetName(), Mul, Sec, TurfSpeedMulNow());
 	}
 }
 

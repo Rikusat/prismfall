@@ -137,11 +137,13 @@ for key in KEYS:
         assert meshes, "StaticMesh がインポートされていない"
         mesh = eal.load_asset(meshes[0])
 
-        # ② Nanite 有効化
+        # ② Nanite 有効化（v33: 変更があったときだけメッシュを dirty 扱いにする）
+        need_mesh_save = False
         ns = mesh.get_editor_property("nanite_settings")
         if not ns.get_editor_property("enabled"):
             ns.set_editor_property("enabled", True)
             mesh.set_editor_property("nanite_settings", ns)
+            need_mesh_save = True
         row["nanite"] = True
 
         # ③ テクスチャ突合（部分一致・別名対応）
@@ -197,9 +199,17 @@ for key in KEYS:
         if any(texs[s] is None for s in texs):
             row["texture2d_全名"] = all_tex_names   # 突合失敗の診断用
 
+        # 🔴 v33 不具合35 根本対処（破損 3 件の共通窓）: 旧実装は毎コンテンツ実行で全メッシュを
+        #    無条件 set_material + save していた（TURF_01=49MB 等）。エディタの強制終了・kill と
+        #    重なると部分書き込み = uasset 破損（KING_PILLAR_01 / MON_SHARD_HOUND ×2 と同型）。
+        #    割当が既に一致していれば**書かない** = 書き込み窓そのものを閉じる。
         for i in range(mesh.get_num_sections(0)):
-            mesh.set_material(i, mi)
-        eal.save_asset(meshes[0])
+            cur = mesh.get_material(i)
+            if not cur or cur.get_path_name() != mi.get_path_name():
+                mesh.set_material(i, mi)
+                need_mesh_save = True
+        if need_mesh_save:
+            eal.save_asset(meshes[0])
         eal.save_asset(mi_path)
         good = all(texs[s] for s in texs) and all("OK" in v for v in assign.values())
         row["result"] = "OK" if good else "OK(要確認 — 上記の NG/未検出 参照)"

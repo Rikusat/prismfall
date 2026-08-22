@@ -120,6 +120,7 @@ private:
 	double ForceStartReal = -1.0;    // 同上・実秒計時（xgear.ShotSec と同じ時計に揃える —
 	                                 // セッション秒はロードヒッチで実秒から遅れ、撮影が噛み合わない実測）
 	bool bHoldAtDone = false;        // xgear.HoldAt（配置検品ホールド）の発火済みフラグ
+	bool bRoamBotsApplied = false;   // v33: xgear.RoamBots の初回 Tick 適用済みフラグ
 	bool bRearTestDone = false;      // v11.2: xgear.RearTest（背後接近リグ）の発火済みフラグ
 	bool bChaseTestDone = false;     // v11.2: xgear.ChaseTest（走行検証リグ）の発火済みフラグ
 	bool bParaTestDone = false;      // v13: xgear.ParaTest（寄生移転リグ）の発火済みフラグ

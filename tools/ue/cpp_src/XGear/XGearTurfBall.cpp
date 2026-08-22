@@ -7,6 +7,8 @@
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
+#include "Materials/MaterialInstanceDynamic.h"   // v33 §1c 外殻 Emissive の同一材 MID 調整
+#include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
@@ -32,6 +34,22 @@ static int32 GXGearTurfPillar = 1;
 static FAutoConsoleVariableRef CVarXGearTurfPillar(
 	TEXT("xgear.TurfPillar"), GXGearTurfPillar,
 	TEXT("v30: 1=縄張りの光柱（既定）/ 0=OFF（球本体・効果・範囲は不変。高度検証と応急用）"));
+
+// v33 §1c 不具合36 診断: 見た目の 3 光源を個別に上書きして「ただの光る球」の犯人を切り分ける。
+// -1 = CFG 値（TURF_CoreGlowK / TURF_LightI / TURF_ShellEmissK）を使う。判定確定後は CFG 側を直す。
+static float GXGearTurfCoreGlow = -1.f;
+static FAutoConsoleVariableRef CVarXGearTurfCoreGlow(
+	TEXT("xgear.TurfCoreGlow"), GXGearTurfCoreGlow,
+	TEXT("v33 §1c: 内部コアの発光係数（-1=CFG 3.2。A/B 実写用）"), ECVF_Cheat);
+static float GXGearTurfLightI = -1.f;
+static FAutoConsoleVariableRef CVarXGearTurfLightI(
+	TEXT("xgear.TurfLightI"), GXGearTurfLightI,
+	TEXT("v33 §1c: PointLight 強度（-1=CFG 800。A/B 実写用）"), ECVF_Cheat);
+static float GXGearTurfShellEmiss = -1.f;
+static FAutoConsoleVariableRef CVarXGearTurfShellEmiss(
+	TEXT("xgear.TurfShellEmiss"), GXGearTurfShellEmiss,
+	TEXT("v33 §1c: 外殻 EmissiveIntensity 上書き（-1=CFG=資産のまま。同一材のパラメータ調整で差し替えではない）"),
+	ECVF_Cheat);
 
 namespace XGearTurf
 {
@@ -264,7 +282,8 @@ const TArray<FTurfDef>& Registry(bool& bOutValid)
 			                       i + 1, S.SlowMul, S.BlindMul, S.RangeM, S.HeightM, S.BeamScale);
 		}
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[TURF]   %s | %s | mesh=%s | %s| arm=%.1fs life=%.0fs 間隔=%.1fs 対象=**gears only**"),
+		       TEXT("[TURF]   %s | %s | mesh=%s | %s| arm=%.1fs life=%.0fs 間隔=%.1fs "
+		            "対象=gears+PE(SLOW のみ v33 §5)"),
 		       *D.Id, *D.Display, *D.Mesh, *Stg, D.ArmSec, D.LifeSec, D.FireInterval);
 	}
 	bOutValid = GValid;
@@ -285,13 +304,15 @@ void LogVerification(float SessionSec)
 	       TEXT("[TURF] 発射 %d / 機体照射 %d / 侵入 %d / そらし %d / 吸収 %d / 最大段階 %d / 免疫スキップ %d"),
 	       S.Launched, S.FiredAtGears, S.Intrusions, S.Diverts, S.Absorbs, S.MaxStageReached,
 	       S.ImmuneSkips);
-	// 🔴 v28 の新・陰性対照: PE 非照射（v27 の「PE を撃つ」検証は設計変更で無効化）。
-	//    構造的に不可能（列挙しない）だが、**分母（範囲内に PE がいた scan）を出して**主張する。
+	// 🔴 v33 §5 陽性対照（docs/33 = v28 の陰性対照を逆向きに書き換え）: PE 照射の実在。
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[TURF] PE 照射 0（構造的 = 列挙しない）/ 範囲内に PE がいた scan %d 回 %s"),
-	       S.PEInRangeScans,
-	       S.PEInRangeScans > 0 ? TEXT("✅ 分母あり = 「獲物を撃たない」が実証された")
-	                            : TEXT("— 判定不能: PE が範囲に入らなかった"));
+	       TEXT("[TURF] PE 照射 %d 回（SLOW のみ / HP 不変）/ 範囲内に PE がいた scan %d 回 %s"),
+	       S.FiredAtPE, S.PEInRangeScans,
+	       S.PEInRangeScans == 0
+	           ? TEXT("— 判定不能: PE が範囲に入らなかった")
+	           : (S.FiredAtPE > 0
+	                  ? TEXT("✅ 狩り効率装置が実働（v33 §5）")
+	                  : TEXT("⚠ PE は居たが照射 0（機体優先で埋まった可能性 — 分布を見る）")));
 	UE_LOG(LogTemp, Warning, TEXT("[TURF] D-2 消灯スキップ %d / HP 変化 %d 件 %s"),
 	       S.StealthSkipped, S.HpViolations,
 	       S.HpViolations == 0 ? TEXT("✅ 殺さない（死の経路 = 執行のみ）")
@@ -404,8 +425,16 @@ void AXGearTurfBall::Setup(AXGearPawn* InOwner, const FTurfDef& InDef)
 		{
 			Body->SetStaticMesh(SM);
 			bGlbMesh = true;
-			UE_LOG(LogTemp, Warning, TEXT("[TURF] glb 機 %s（scale=conform 焼き済み 1.2m / tint=内部コア）"),
-			       *Stem);
+			// v33 §1 不具合36: 「conform 焼き済み」を信じない — 出荷 uasset は 0.43m だった
+			// （node scale 1.2 が取込で喪失 + ×0.5）。XY 最大差し渡しを規格へ正規化する。
+			const FVector AssetSpan = SM->GetBounds().BoxExtent * 2.f / M2CM;
+			const float MaxXY = FMath::Max(AssetSpan.X, AssetSpan.Y);
+			if (MaxXY > 0.01f)
+			{
+				Body->SetWorldScale3D(FVector(TURF_BodySpanM / MaxXY));
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[TURF] glb 機 %s（差し渡し正規化 %.2fm 規格 / tint=内部コア）"),
+			       *Stem, TURF_BodySpanM);
 		}
 		else
 		{
@@ -414,13 +443,28 @@ void AXGearTurfBall::Setup(AXGearPawn* InOwner, const FTurfDef& InDef)
 			       *MeshPath);
 		}
 	}
+	// v33 §1c: 3 光源とも CFG + リグ CVar（-1 = CFG）。不具合36 の切り分けと恒久調整の両用
+	const float CoreGlowK = (GXGearTurfCoreGlow >= 0.f) ? GXGearTurfCoreGlow : TURF_CoreGlowK;
+	const float LightI = (GXGearTurfLightI >= 0.f) ? GXGearTurfLightI : TURF_LightI;
+	const float ShellK = (GXGearTurfShellEmiss >= 0.f) ? GXGearTurfShellEmiss : TURF_ShellEmissK;
 	if (bGlbMesh)
 	{
 		Core->SetVisibility(true);
 		Core->SetRelativeScale3D(FVector(0.45f));   // engine 球 1m → 0.45m コア（外殻の内側）
-		if (UMaterialInstanceDynamic* CMid = XGearMakeGlowMid(this, Tint, 3.2f))
+		if (UMaterialInstanceDynamic* CMid = XGearMakeGlowMid(this, Tint, CoreGlowK))
 		{
 			Core->SetMaterial(0, CMid);             // 🔴 tint はコアだけ（外殻は無彩色のまま）
+		}
+		if (ShellK >= 0.f)
+		{
+			// 外殻の材そのものは差し替えない（v29.1 規律）— 同一材の MID を作り
+			// EmissiveIntensity のみ調整（M_XGear_Crystal 系の PE 用発光既定 5.0 が乗っているため）
+			if (UMaterialInterface* M0 = Body->GetMaterial(0))
+			{
+				UMaterialInstanceDynamic* SMid = UMaterialInstanceDynamic::Create(M0, this);
+				SMid->SetScalarParameterValue(TEXT("EmissiveIntensity"), ShellK);
+				Body->SetMaterial(0, SMid);
+			}
 		}
 	}
 	else if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 2.0f))
@@ -440,14 +484,47 @@ void AXGearTurfBall::Setup(AXGearPawn* InOwner, const FTurfDef& InDef)
 		Body->SetWorldScale3D(FVector(1.2f));   // STD_PROXY のみ（glb は conform 焼き済み = ×1）
 	}
 	Light->SetLightColor(Tint.ToFColor(true));
-	Light->SetIntensity(800.f);
+	LightIEff = LightI;
+	// ---- v33 §2 不具合37: 発射時の「フレア様光体」の排除 ----
+	// 正体 = 上昇中から点いていた PointLight（地面の光パッチが動く = フレアと同じ絵）+ 光柱。
+	// 上昇中は消灯・柱も非表示（縄張り未成立 = 格の告知はまだ嘘）。到達時に点灯・柱掲揚。
+	// 発射の瞬間は §6 の「火花」（自機色シャード散布）が担う。
+	Light->SetIntensity(0.f);
+	Pillar->SetVisibility(false);
+	// 火花はカメラ至近で撒くと巨大ストリークになる（R6b 実写）→ 1m 上・小さめに
+	AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 100.f),
+	                             Tint, 0.40f);
+	// ---- v33 §1a 不具合36: メッシュ適用の機械検証（自己申告でなく読み戻し実測を毎回出す）----
+	//    mesh = 実際に刺さっている資産パス / visible / 差し渡し = 資産バウンズ実寸（conform の検算）
+	//    外殻 Emissive = いま画面に出る発光既定（M_XGear_Crystal 初期 5.0 が残っていないかの検出）
+	{
+		UStaticMesh* Applied = Body->GetStaticMesh();
+		FVector AssetM = FVector::ZeroVector;
+		FVector WorldM = FVector::ZeroVector;
+		if (Applied)
+		{
+			AssetM = Applied->GetBounds().BoxExtent * 2.f / M2CM;   // uasset 実寸（conform の検算）
+			WorldM = AssetM * Body->GetComponentScale().X;          // 画面に出る実寸（正規化後）
+		}
+		float ShellEmiss = -1.f;
+		if (UMaterialInterface* M0 = Body->GetMaterial(0))
+		{
+			M0->GetScalarParameterValue(FMaterialParameterInfo(TEXT("EmissiveIntensity")), ShellEmiss);
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[TURF] §1a 機械検証: mesh=%s / visible=%d / 資産寸=(%.2f, %.2f, %.2f)m / "
+		            "実寸=(%.2f, %.2f, %.2f)m / 外殻Emissive=%.2f / core=%.2f / light=%.0f%s"),
+		       Applied ? *Applied->GetPathName() : TEXT("(none)"), Body->IsVisible() ? 1 : 0,
+		       AssetM.X, AssetM.Y, AssetM.Z, WorldM.X, WorldM.Y, WorldM.Z,
+		       ShellEmiss, CoreGlowK, LightI, bGlbMesh ? TEXT("") : TEXT("（STD_PROXY）"));
+	}
 	BaseZCm = GetActorLocation().Z;
 	Stage = 1;
 	LifeSecEff = Def.LifeSec * FMath::Max(0.1f, GXGearTurfLifeMul);
 	Phase = EPhase::Ascend;
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[TURF] territory 生成 %s by %s at (%.0f, %.0f)m tint=(%.2f,%.2f,%.2f)"
-	            "（gears only = PE を撃たない / Guardian 列挙せず D-4 / 消灯は撃たない D-2）%s"),
+	            "（PE=SLOW のみ v33 §5 / Guardian 列挙せず D-4 / 消灯は撃たない D-2）%s"),
 	       *Def.Id, InOwner ? *InOwner->GetName() : TEXT("?"),
 	       GetActorLocation().X / M2CM, GetActorLocation().Y / M2CM, Tint.R, Tint.G, Tint.B,
 	       GXGearTurfLifeMul != 1.f
@@ -551,15 +628,30 @@ AXGearTurfBall::FPick AXGearTurfBall::PickTarget()
 		}
 	}
 
-	// v28 陰性対照の分母: 範囲内に PE がいた scan（**候補にはしない** — 数えるだけ）
+	// v33 §5（docs/33・Ric 裁定）: PE を候補に**復帰**（v28 裁定1 の再修正）。
+	// 縄張り = 撃退装置 → **狩り効率装置**へ転換: レーザーが獲物を鈍らせ（SLOW のみ）、
+	// 縄張り内の PE は狩りやすくなる。優先度は最下段（そらし > フレア > 機体 > PE）—
+	// 通行料の経済（撃退が本務）を侵さない範囲で獲物を柔らかくする。
+	// 分母カウントは v28 陰性対照 → v33 **陽性対照**の分母として続投。
+	AXGearMob* BestMob = nullptr;
+	float BestMobD = R;
 	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
 	{
-		if (It->MobState != EMobState::Dead
-		    && FVector::Dist2D(It->GetActorLocation(), Me) / M2CM <= R)
+		AXGearMob* M = *It;
+		if (M->MobState == EMobState::Dead)
 		{
-			++XGearTurf::Stats().PEInRangeScans;
-			break;   // scan 単位で 1
+			continue;
 		}
+		const float D = FVector::Dist2D(M->GetActorLocation(), Me) / M2CM;
+		if (D <= R && (D < BestMobD || !BestMob))
+		{
+			BestMobD = D;
+			BestMob = M;
+		}
+	}
+	if (BestMob)
+	{
+		++XGearTurf::Stats().PEInRangeScans;   // scan 単位で 1
 	}
 
 	// ---- v32 §6 フレア: 偽の光は**機体と同格の候補**（docs/32「turf ball のターゲティングを
@@ -601,7 +693,42 @@ AXGearTurfBall::FPick AXGearTurfBall::PickTarget()
 		return Out;
 	}
 	Out.Target = BestPawn;
+	if (!Out.Target && BestMob)
+	{
+		Out.Target = BestMob;   // v33 §5: 侵入機体が居ないときだけ獲物を柔らかくする（撃退が本務）
+	}
 	return Out;
+}
+
+void AXGearTurfBall::DrawBeamTo(const FVector& TargetLoc, float ThickK)
+{
+	BeamA = GetActorLocation();
+	BeamB = TargetLoc;
+	BeamThickK = ThickK;
+	BeamSpinT = 0.f;
+	BeamT = 0.18f;
+	Beam->SetVisibility(true);
+	UpdateBeamFx(0.f);
+}
+
+void AXGearTurfBall::UpdateBeamFx(float Dt)
+{
+	// v33 §6（docs/33）: 攻撃演出 = 段階別レーザー。S1 = 細い回転 / S2 = 太い回転（太さは
+	// registry BeamScale が既に段階差を持つ）/ S3 = 振り半径・回転数を上げた「火炎放射風の広がる照射」
+	// （+ 着弾側の火花は Fire 側）。実装は既存ビーム 1 本の**歳差** — 新規ライト・コンポーネントなし
+	// = v30 の教訓（灯を積まない）。[PERFW] 60fps ゲートは §9 で最悪ケース実測。
+	BeamSpinT += Dt;
+	const FVector Axis = (BeamB - BeamA).GetSafeNormal();
+	FVector P1, P2;
+	Axis.FindBestAxisVectors(P1, P2);
+	const float RadM = (Stage >= 3) ? 0.85f : 0.30f;
+	const float RotHz = (Stage >= 3) ? 9.f : 6.f;
+	const float W = 2.f * PI * RotHz * BeamSpinT;
+	const FVector B2 = BeamB + (P1 * FMath::Cos(W) + P2 * FMath::Sin(W)) * RadM * M2CM;
+	Beam->SetWorldLocation((BeamA + B2) * 0.5f);
+	Beam->SetWorldRotation(FRotationMatrix::MakeFromZ(B2 - BeamA).Rotator());
+	Beam->SetWorldScale3D(FVector(BeamThickK * St().BeamScale, BeamThickK * St().BeamScale,
+	                              FVector::Dist(BeamA, B2) / 100.f));
 }
 
 void AXGearTurfBall::Fire(AActor* T)
@@ -614,14 +741,7 @@ void AXGearTurfBall::Fire(AActor* T)
 			return;
 		}
 		AXGearPawn* Payer = Decoy->GetOwnerPawn();
-		const FVector A = GetActorLocation();
-		const FVector B = Decoy->GetActorLocation();
-		Beam->SetWorldLocation((A + B) * 0.5f);
-		Beam->SetWorldRotation(FRotationMatrix::MakeFromZ(B - A).Rotator());
-		Beam->SetWorldScale3D(FVector(0.12f * St().BeamScale, 0.12f * St().BeamScale,
-		                              FVector::Dist(A, B) / 100.f));
-		Beam->SetVisibility(true);
-		BeamT = 0.18f;
+		DrawBeamTo(Decoy->GetActorLocation(), 0.12f);
 		++XGearTurf::Stats().Absorbs;
 		const int32 MaxN = FMath::Min(Def.Stages.Num(), (int32)TURF_MaxStage);
 		if (Payer)
@@ -652,18 +772,46 @@ void AXGearTurfBall::Fire(AActor* T)
 	//      = 騙し成立そのもの（フレアは判定を持たない純粋な光。HP 不変の機械保証）--------
 	if (AXGearFlare* Fl = Cast<AXGearFlare>(T))
 	{
-		const FVector A = GetActorLocation();
-		const FVector B = Fl->GetActorLocation();
-		Beam->SetWorldLocation((A + B) * 0.5f);
-		Beam->SetWorldRotation(FRotationMatrix::MakeFromZ(B - A).Rotator());
-		Beam->SetWorldScale3D(FVector(0.10f * St().BeamScale, 0.10f * St().BeamScale,
-		                              FVector::Dist(A, B) / 100.f));
-		Beam->SetVisibility(true);
-		BeamT = 0.18f;
+		DrawBeamTo(Fl->GetActorLocation(), 0.10f);
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[FLARE] turf %s がフレア %s へ空砲（%s の偽の光 = 通行料の浪費 / 騙し成立）"),
 		       *GetName(), *Fl->GetName(),
 		       Fl->GetShooter() ? *Fl->GetShooter()->GetName() : TEXT("?"));
+		return;
+	}
+
+	// ---- v33 §5: PE への照射 = **SLOW のみ**（docs/33。BLIND は PE に視覚概念がなく無意味 /
+	//      🔴 HP は 1 も削らない = 体当たりで狩る流儀・死の経路は執行のみ、いずれも不変）----
+	if (AXGearMob* M = Cast<AXGearMob>(T))
+	{
+		const FTurfStage& SM = St();
+		float SlowSecM = 3.f;
+		for (const FTurfEffect& E : Def.Effects)
+		{
+			if (E.Prim == ETurfPrim::Slow)
+			{
+				SlowSecM = E.Sec;
+			}
+		}
+		const float MobHpBefore = M->TurfHp();
+		M->ApplyTurfSlow(SM.SlowMul, SlowSecM);
+		if (!FMath::IsNearlyEqual(MobHpBefore, M->TurfHp()))
+		{
+			++XGearTurf::Stats().HpViolations;
+			UE_LOG(LogTemp, Error, TEXT("[TURF] 🔴 PE の HP が変化 %.1f → %.1f（殺さない原則の違反）"),
+			       MobHpBefore, M->TurfHp());
+		}
+		++XGearTurf::Stats().FiredAtPE;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[TURF] 照射 S%d → PE %s SLOW(%.2f,%.1fs)（BLIND なし / HP %.0f→%.0f = 不変 / "
+		            "獲物を柔らかくする = 狩り効率装置）"),
+		       Stage, *M->GetName(), SM.SlowMul, SlowSecM, MobHpBefore, M->TurfHp());
+		DrawBeamTo(M->GetActorLocation(), 0.12f);
+		if (Stage >= 3)
+		{
+			// v33 §6: S3 = 火炎放射風（着弾側に自機色の火花散布。ライト非搭載 = 60fps を侵さない）
+			AXGearShardBurst::SpawnBurst(GetWorld(), M->GetActorLocation(), Tint, 0.45f);
+		}
 		return;
 	}
 
@@ -693,24 +841,24 @@ void AXGearTurfBall::Fire(AActor* T)
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[TURF] 照射 S%d → %s SLOW(%.2f,%.1fs) BLIND(%.2f,%.1fs)（HP %.0f→%.0f = 不変）"),
 	       Stage, *T->GetName(), S.SlowMul, SlowSec, S.BlindMul, BlindSec, HpBefore, HpAfter);
-	const FVector A = GetActorLocation();
-	const FVector B = T->GetActorLocation();
-	Beam->SetWorldLocation((A + B) * 0.5f);
-	Beam->SetWorldRotation(FRotationMatrix::MakeFromZ(B - A).Rotator());
-	Beam->SetWorldScale3D(FVector(0.12f * S.BeamScale, 0.12f * S.BeamScale,
-	                              FVector::Dist(A, B) / 100.f));
-	Beam->SetVisibility(true);
-	BeamT = 0.18f;
+	DrawBeamTo(T->GetActorLocation(), 0.12f);
+	if (Stage >= 3)
+	{
+		// v33 §6: S3 = 火炎放射風（着弾側に自機色の火花散布）
+		AXGearShardBurst::SpawnBurst(GetWorld(), T->GetActorLocation(), Tint, 0.45f);
+	}
 }
 
 void AXGearTurfBall::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	PhaseT += Dt;
-	// v30: 光柱の個別 OFF（SetVisibility は同値なら早期 return = 毎フレームでも安価）
-	Pillar->SetVisibility(GXGearTurfPillar != 0);
+	// v30: 光柱の個別 OFF + v33 §2: 上昇中は掲揚しない（縄張り未成立 = 格の告知はまだ嘘）。
+	// 可視の書き手はこの 1 行のみ（v32 の一元化規律）
+	Pillar->SetVisibility(GXGearTurfPillar != 0 && Phase != EPhase::Ascend);
 	if (BeamT > 0.f)
 	{
+		UpdateBeamFx(Dt);   // v33 §6: 回転レーザー（S1 細 / S2 太 / S3 火炎放射風）
 		BeamT -= Dt;
 		if (BeamT <= 0.f)
 		{
@@ -733,13 +881,13 @@ void AXGearTurfBall::Tick(float Dt)
 		SetActorLocation(L);
 		if (FMath::Abs(L.Z - (BaseZCm + St().HeightM * M2CM)) < 20.f)
 		{
-			Phase = EPhase::Arming;
+			Phase = EPhase::Arming;   // v33 §2: 到達 = ここから光の言語（柱の可視は Tick 冒頭が一元管理）
 			PhaseT = 0.f;
 		}
 		break;
 	}
 	case EPhase::Arming:
-		Light->SetIntensity(800.f * (0.5f + 0.3f * FMath::Sin(PhaseT * 4.f)));
+		Light->SetIntensity(LightIEff * (0.5f + 0.3f * FMath::Sin(PhaseT * 4.f)));
 		if (PhaseT >= Def.ArmSec)
 		{
 			Phase = EPhase::Armed;
@@ -752,7 +900,7 @@ void AXGearTurfBall::Tick(float Dt)
 	case EPhase::Armed:
 	{
 		// 段階が上がるほど強い脈動（高度 + 光量 = 遠くから縄張りの格が読める）
-		Light->SetIntensity(800.f * St().BeamScale * (1.6f + 0.8f * FMath::Sin(PhaseT * 9.f)));
+		Light->SetIntensity(LightIEff * St().BeamScale * (1.6f + 0.8f * FMath::Sin(PhaseT * 9.f)));
 		LifeT += Dt;
 		FireCdT -= Dt;
 		ScanT -= Dt;
@@ -776,13 +924,17 @@ void AXGearTurfBall::Tick(float Dt)
 	}
 	case EPhase::Firing:
 	{
-		Light->SetIntensity(800.f * St().BeamScale * (2.2f + PhaseT * 6.f));
+		Light->SetIntensity(LightIEff * St().BeamScale * (2.2f + PhaseT * 6.f));   // 予告 0.4s の増光（維持）
 		AActor* T = FireTarget.Get();
 		bool bLost = !T
 			|| FVector::Dist2D(T->GetActorLocation(), GetActorLocation()) / M2CM > St().RangeM;
 		if (AXGearPawn* TP = Cast<AXGearPawn>(T))
 		{
 			bLost |= TP->IsStealth() || IsContributor(TP);
+		}
+		if (AXGearMob* TM = Cast<AXGearMob>(T))
+		{
+			bLost |= TM->MobState == EMobState::Dead;   // v33 §5: 予告中に死んだ獲物は撃たない
 		}
 		if (AXGearTurfBall* TO = Cast<AXGearTurfBall>(T))
 		{

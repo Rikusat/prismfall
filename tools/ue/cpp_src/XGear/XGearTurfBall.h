@@ -79,7 +79,8 @@ struct FTurfStats
 	int32 MaxStageReached = 1;   // 到達した最大段階
 	int32 ImmuneSkips = 0;       // 貢献者を撃たなかった edge
 	int32 StealthSkipped = 0;    // D-2（消灯中の非貢献者を撃たなかった scan）
-	int32 PEInRangeScans = 0;    // 🔴 範囲内に PE がいた scan 数 = 「PE 非照射」の分母
+	int32 FiredAtPE = 0;         // v33 §5: PE への照射（SLOW のみ）— 陽性対照の分子
+	int32 PEInRangeScans = 0;    // 範囲内に PE がいた scan 数 = 分母（v28 陰性対照 → v33 陽性対照）
 	int32 HpViolations = 0;      // 🔴 0 が条件（殺さない）
 	int32 D3StackChecks = 0;
 	int32 D3StackViolations = 0;
@@ -137,6 +138,14 @@ private:
 	float PhaseT = 0.f;
 	float LifeT = 0.f;
 	float LifeSecEff = 15.f;              // LifeSec × xgear.TurfLifeMul（リグ専用ノブ）
+	float LightIEff = 800.f;              // v33 §1c: CFG/CVar 解決後の PointLight 強度（tick が参照）
+	// v33 §6: 回転レーザー（照射毎に軸を確定し、BeamT の間だけ端点を軸まわりに歳差させる）
+	FVector BeamA = FVector::ZeroVector;
+	FVector BeamB = FVector::ZeroVector;
+	float BeamThickK = 0.12f;
+	float BeamSpinT = 0.f;
+	void DrawBeamTo(const FVector& TargetLoc, float ThickK);
+	void UpdateBeamFx(float Dt);
 	float FireCdT = 0.f;
 	float ScanT = 0.f;
 	float BeamT = 0.f;

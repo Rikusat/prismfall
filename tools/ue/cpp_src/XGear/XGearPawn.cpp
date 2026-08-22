@@ -198,10 +198,11 @@ void AXGearPawn::AwardStallCredit()
 // ===== v14 A-1 消灯走行（docs/27 §A-1）=====
 //   キーは CFG で差し替え可能（既定 C）。未使用キーから選定 = W/A/S/D・Shift・Ctrl・Space・
 //   Q・E・B・V・R・マウス左右 は既に使用済み（XGearPawn の入力読み取りを実測して確認）。
-// v27 打ち上げ球（docs/31 §10: キー = G は Ric 裁定待ち → 既定値として実装・一言で変更可）
+// v33 §3（docs/33）: turf 発射は **G → E** へ移設（Ric 裁定）。G は未割当へ戻す。
+// E の旧役 Spin Burst は LMB へ一本化（LMB=攻撃 / E=設置 / C=消える / F=騙す）
 static TAutoConsoleVariable<FString> CVarXGearTurfKey(
-	TEXT("xgear.TurfKey"), TEXT("G"),
-	TEXT("打ち上げ球の発射キー（docs/31 §1.2。リマップ可）"));
+	TEXT("xgear.TurfKey"), TEXT("E"),
+	TEXT("打ち上げ球の発射キー（v33 §3 = E。リマップ可）"));
 static float GXGearTurfTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearTurfTest(
 	TEXT("xgear.TurfTest"), GXGearTurfTest,
@@ -370,6 +371,14 @@ void AXGearPawn::BeginPlay()
 	{
 		bTagLogged = true;
 		UE_LOG(LogTemp, Warning, TEXT("=== %s === map=%s"), BuildTag, *GetWorld()->GetMapName());
+		// v33 §3: 解決済みキー配列の宣言（冷ランで結線を機械判定するための実測1行）
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KEYS] LMB=攻撃(Burst/アタックラン 唯一) / %s=turf 発射 / %s=消灯 / "
+		            "%s=フレア(%s) / G=未割当（v33 §3）"),
+		       *CVarXGearTurfKey.GetValueOnGameThread(),
+		       *CVarXGearStealthKey.GetValueOnGameThread(),
+		       *CVarXGearFlareKey.GetValueOnGameThread(),
+		       FLARE_NeedStealth != 0 ? TEXT("消灯中のみ") : TEXT("単独可"));
 	}
 
 	HP = HpMax;
@@ -1171,8 +1180,9 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	}
 	bPrevDash = bDash;
 
-	// Spin Burst（LMB or E / §4.2）
-	const bool bB = PC->IsInputKeyDown(EKeys::LeftMouseButton) || PC->IsInputKeyDown(EKeys::E);
+	// Spin Burst（v33 §3: **LMB のみ** = 攻撃の一本化。E は turf 発射へ移設・G は未割当へ）
+	// Ric 所見「E のブーストがよく分からない」→ LMB=攻撃 / E=設置 / C=消える / F=騙す の役割明快化
+	const bool bB = PC->IsInputKeyDown(EKeys::LeftMouseButton);
 	if (bB && !bPrevBurst)
 	{
 		const bool bFired = TryBurst();
@@ -2448,6 +2458,14 @@ bool AXGearPawn::TryFlare(const TCHAR* Why)
 		{
 			UE_LOG(LogTemp, Log, TEXT("[FLARE] %s CD 中（残り %.1fs）"), *GetName(), FlareCdT);
 		}
+		return false;
+	}
+	// v33 §3: 消灯ゲート（C → F 連携の必須化）。CFG=1 が既定 / 0 で旧挙動（単独可）へ戻る
+	if (FLARE_NeedStealth != 0 && !IsStealth())
+	{
+		UE_LOG(LogTemp, Log,
+		       TEXT("[FLARE] %s 不発: 消灯中のみ発射可（C→F 連携 = v33 §3 / 戻すなら FLARE_NeedStealth=0）"),
+		       *GetName());
 		return false;
 	}
 	SpendEnergy(FLARE_Energy);
