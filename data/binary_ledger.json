@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 104,
-  "total_bytes": 4944389795
+  "count": 90,
+  "total_bytes": 4926993808
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -744,118 +744,6 @@
    "tail_sha256": "474aafff7563f8d0ef735f2ad2c13fe5943b972378c6e3dbe9227e2603a507b4",
    "class": "build",
    "recover": "ai_studio"
-  },
-  "assets/preview/F1/v33_turf_diag/A_shot_00_t10.0.png": {
-   "bytes": 1261174,
-   "sha256": "94b31ab367df03d0a436df221722641aa1f03e10e40d2f9525c021e24d7cc202",
-   "head_sha256": "f90fb40f22cc7c8634ad8104784df07b5a4fdd387f3b69a4527b8d9e18c71aaa",
-   "tail_sha256": "ea437a346c5c0860317bd3b3dc68835aaf026926a0a519bc477792a5162e47a4",
-   "class": "archive",
-   "recover": "unknown"
-  },
-  "assets/preview/F1/v33_turf_diag/A_shot_01_t14.5.png": {
-   "bytes": 1223957,
-   "sha256": "d49bce321956b8994eedac2c1923ccccf5a4ee8533afc66ee65fa4f253c0d729",
-   "head_sha256": "d8963ad2cf9c8ff544776ffd60da51e8257e4f3e06a376b745beacbf8d2d3ea2",
-   "tail_sha256": "2f5d788b5ff95b9003d1db780ab9d57d4d61e4a6d023b7e252cba136995aa460",
-   "class": "archive",
-   "recover": "unknown"
-  },
-  "assets/preview/F1/v33_turf_diag/A_shot_03_t20.0.png": {
-   "bytes": 1209301,
-   "sha256": "46fd9642d9cc445cdb278f93a499c1ad7d57edc35ec7f1b8d6ab49a7986d85b3",
-   "head_sha256": "c175605d89ef1e8a4c4988a64b96d81c72df3471da1113a17b88504b1906e6da",
-   "tail_sha256": "10959c75e8f7dcfe57ca22fa884d9815ff5e32679924e94e5aed963008c60e2b",
-   "class": "archive",
-   "recover": "unknown"
-  },
-  "assets/preview/F1/v33_turf_diag/A_shot_04_t25.0.png": {
-   "bytes": 1208313,
-   "sha256": "72b7f7901370851e27bc27f104073bc05d2ec9a7a4404516fcc2c298de87f0f0",
-   "head_sha256": "65c21392683707e6cdf90c400670c5b9ad4060d8daf5510a6ce97e70b5fb76ca",
-   "tail_sha256": "e39964343f20b7955c05f103677436f867c6a501161a386c55ddc31e314f6943",
-   "class": "archive",
-   "recover": "unknown"
-  },
-  "assets/preview/F1/v33_turf_diag/A_shot_05_t32.0.png": {
-   "bytes": 1208104,
-   "sha256": "12abe2fbe06ac90587a6caf3242ccc15b3dc558a85e49bee4f3cba34f838afee",
-   "head_sha256": "3f8dee196bbf2b96c89fee34174750222ccbe9c58b61567b87a0acad85fc3344",
-   "tail_sha256": "3821a5ff89ff0e1235e97469f5d705e6fce7a1940b0d566e1318a7514a529238",
-   "class": "archive",
-   "recover": "unknown"
-  },
-  "assets/preview/F1/v33_turf_diag/B_shot_00_t10.0.png": {
-   "bytes": 1251829,
-   "sha256": "2804e7622d9149efd2919b14b78e97a80b64322a2549324609230e45378cfae2",
-   "head_sha256": "56da600fc3320fccb6e0020125a644b1ea14bffea2a316807419ce288d192a8c",
-   "tail_sha256": "3fb02a835e05d8fbe8de0fcc1da8052358d22154ed5fd637ba0cd6a476d9c03d",
-   "class": "archive",
-   "recover": "unknown"
-  },
-  "assets/preview/F1/v33_turf_diag/B_shot_01_t14.5.png": {
-   "bytes": 1239059,
-   "sha256": "4837469cbffdf02576b66a660190b942c35a11c3236f50833dbf090999b561a5",
-   "head_sha256": "df6385ecb5fe7f357ecbad7e97d82e04b2dabb5cf3a0e9e6fd36a39deac8fccb",
-   "tail_sha256": "df559fb799b2bec555c37f2caf1550e57b1b1ab0ef3802277fbd0c7f3f2954fb",
-   "class": "archive",
-   "recover": "unknown"
-  },
-  "assets/preview/F1/v33_turf_diag/B_shot_03_t20.0.png": {
-   "bytes": 1221189,
-   "sha256": "2a8d4ff40f7509183ca487608ab4a21897b5b17168d84635ea5c00c381378613",
-   "head_sha256": "c651c0ae420ba529df599f8f8f75421e1ee217ac4da8d76577531d950bbbf2c8",
-   "tail_sha256": "ccf6f22c8d11b472472aad5365188aa08908682675fc93cfabea3e8034dd6a54",
-   "class": "archive",
-   "recover": "unknown"
-  },
-  "assets/preview/F1/v33_turf_diag/B_shot_04_t25.0.png": {
-   "bytes": 1249552,
-   "sha256": "701c49a6379727cc540f06755ef78f49c5032585163d5d1796c71c5ae5557b27",
-   "head_sha256": "00757ed7233daf3569da6d89f75b1ed632fc0174e8aa96b75af7cad85fefd713",
-   "tail_sha256": "39eaba20def3f48dc05e4fb417c223447a0fe50145d98e68236f40f3139f0a46",
-   "class": "archive",
-   "recover": "unknown"
-  },
-  "assets/preview/F1/v33_turf_diag/B_shot_05_t32.0.png": {
-   "bytes": 1214779,
-   "sha256": "24aa624c0f8a75e335984b1a1ef0c1b0b106b7bc99c7637ed066567b79085502",
-   "head_sha256": "2154405fa3e335f6cff9500a4548462d371d7b660f7f063dfd84b32ec19a3cbd",
-   "tail_sha256": "b18a28819e3a325d51847b734b8082f12493d439e9a8ec74845188bd5bfc9d58",
-   "class": "archive",
-   "recover": "unknown"
-  },
-  "assets/preview/F1/v33_turf_diag/C_shot_01_t09.1.png": {
-   "bytes": 1355257,
-   "sha256": "e5e3cfb1efd9674c761abc6e87e8b0288a11c906cce5035026454d6d25b84d32",
-   "head_sha256": "a2ab2734582f3c0a0018022ab013799e2664265e068b250d8db5c7c7e68a3c76",
-   "tail_sha256": "e080b116e30db4b01ca945d3dc9b9d9645c9ca4f0420486e9551700457d15ab0",
-   "class": "archive",
-   "recover": "unknown"
-  },
-  "assets/preview/F1/v33_turf_diag/C_shot_02_t10.0.png": {
-   "bytes": 1282613,
-   "sha256": "961a47e613d989c3ee5412cb00da3b0275a2b95575a9727e799adf8121b09c17",
-   "head_sha256": "1e1d1795cb0f72dfbd93d33c62ee8e0d8726524e32b50a2670e0b75f239e3bc6",
-   "tail_sha256": "dad82d2a9ded96d1d86c1a1c32e69afda20b81764ebaf848436fd3cefc1d87c1",
-   "class": "archive",
-   "recover": "unknown"
-  },
-  "assets/preview/F1/v33_turf_diag/C_shot_04_t16.0.png": {
-   "bytes": 1260117,
-   "sha256": "d796d89c7fb6c4d86388e15b90607bef8c78610ad85e4c57315c56bf4ee048a7",
-   "head_sha256": "0fb83c9ccaa806ec693a2a540ffc2b595e1da9e9d0b35911529c00b0c10b52dd",
-   "tail_sha256": "ea8234a47e82fb7a474d7f913c59fe81907116b6ac5d451a58547034de0e8cd8",
-   "class": "archive",
-   "recover": "unknown"
-  },
-  "assets/preview/F1/v33_turf_diag/C_shot_05_t30.0.png": {
-   "bytes": 1210743,
-   "sha256": "bfb7205749e417bbdc8dcdb083986a7da618703b979a697309ff7f79cd6e7275",
-   "head_sha256": "deaf9b041e4307c6a1541efcc2b06c9912ed0ff0bba13d44ec83362a185d9e98",
-   "tail_sha256": "e86be9e56c1a31c43a23c090a320f6d4c910c7a98a7181150accfddc6ba8618f",
-   "class": "archive",
-   "recover": "unknown"
   },
   "assets/reference/bugs/v12_guardian_anomaly.mp4": {
    "bytes": 69906471,
