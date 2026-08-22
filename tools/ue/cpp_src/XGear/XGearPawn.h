@@ -138,6 +138,11 @@ public:
 	float StealthSpeedMul() const;       // 消灯中 = STL_SpeedMul
 	void NoteSpotted(const TCHAR* By);   // 消灯中に見つかった（徘徊機体 HUNT / Guardian 凝視）
 	float StealthT = 0.f;        // 残り消灯時間
+	// ===== v32 §6 フレア（docs/32 / A-2 偽の光。消灯 → フレア =「自分は消え、偽者が走る」）=====
+	bool TryFlare(const TCHAR* Why);
+	float FlareCdT = 0.f;
+	bool bFlareKeyPrev = false;
+	int32 FlareUses = 0;         // 検収カウンタ
 
 	// ===== v27 ダッシュ再定義（docs/18 §4.1b）: 予告円からの脱出計測 + 無人較正リグ =====
 	// Guardian が windup に入ると PreparePredict がここへ予告を届ける。
@@ -197,6 +202,26 @@ public:
 	float LastClashAt = -1e9f;   // その Clash の時刻（World 秒）
 	float LastClashRivalScore = 0.f;   // その時点の「相手（＝加害者）」のスコア
 	int32 UpsetCount = 0;        // 下剋上の成立回数（リザルト内訳）
+	// ===== v32 追跡の経済（docs/32。全要素 HP を削らない = 死の経路は執行のみ）=====
+	// §2 スティール: 直近の**機体間** Clash の記録（Orb が「吸収中に横取りを受けた」を判定する材料。
+	//   Mob/機雷/押し出しの被弾では弾かれない = 「他機体の Clash を受けると」の字義どおり）
+	float LastPvpClashAt = -1e9f;
+	FVector LastPvpClashDir = FVector::ZeroVector;   // 自分が弾かれた方向（オーブも同方向へ弾く）
+	// §3 賞金首: 1位 60s 連続で成立（GameMode が管理）。金の発光は**消灯しても残る**（呪い族）
+	bool bBounty = false;
+	void SetBounty(bool bOn);
+	int32 BountyStalledN = 0;    // 賞金首を失速させた回数（リザルト/検収）
+	// §4 過食: evo3 でさらにオーブを取ると 10s 全 Guardian のヘイト対象
+	double GlutUntil = -1.0;
+	bool IsGlut() const;
+	int32 GlutN = 0;             // 過食に陥った回数（検収）
+	// §5 リベンジ: 失速の起点 Clash の相手を覚え、リスポーン後 REV_Sec マークする
+	UPROPERTY() TObjectPtr<AXGearPawn> LastStallerPawn = nullptr;   // この失速を作った相手（窓内）
+	float LastStallerAt = -1e9f;
+	TWeakObjectPtr<AXGearPawn> RevengeTarget;   // リスポーン後の仇（自分にしか見えないマーク）
+	float RevengeUntil = -1e9f;
+	int32 RevengeDoneN = 0;      // 復讐成立 ×N（リザルト行）
+	bool HasRevengeMarkOn(const AXGearPawn* P) const;
 	// ===== v15 検収カウンタ（🔴 計測のみ = 挙動には一切影響しない） =====
 	//   目的: Ric が 8 分プレイ中に 7 項目を意識しなくて済むようにする。
 	//         「気づかなかったが起きていた」を終了画面とログで後から確認できる形にする。
@@ -210,6 +235,7 @@ public:
 	float BlkScoreGain = 0.f;    // 停電中に得たスコア
 	int32 BlkClashes = 0;        // 停電中の交戦回数
 	float ScoreFromStall = 0.f, ScoreFromUpset = 0.f;
+	float ScoreFromRevenge = 0.f;   // v32 §5: 仇討ちボーナスの内訳
 	void AwardStallCredit();     // VULNERABLE 遷移時に、窓内の Clash 加害者へ帰属加点
 	int32 LapsDone() const;
 	void GrantOrb();             // オーブ取得 → 進化判定

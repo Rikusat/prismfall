@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v31 (2026-08-21 展開前倒し / 遊撃 / 金PE・群れ反撃 / [EVENT] / 無圧時間率)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v32 (2026-08-22 追跡の経済 / スティール・賞金首・過食・リベンジ / PE光球是正)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -873,6 +873,44 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float PRS_ThrallNearM   = 30.f;   // 取り込み個体をこの距離で脅威と数える
 	constexpr float PRS_AvengeNearM   = 25.f;   // 群れ反撃個体をこの距離で脅威と数える
 	constexpr float PRS_FrontSec      = 240.f;  // 「前半」の境界（設計目標: 前半の無圧時間率 70%超→30%以下）
+
+	// ================= v32 追跡の経済（正典 = docs/32 / Ric 5案一括採用 2026-08-22）==========
+	// 【compliance】階層 2〜3（読み合い・奪う快感）。全要素 **HP を 1 も削らない**（死の経路 = 執行のみ）。
+	//   §2b.2（狙われる状態は本人が認知できる）/ §2.1（騙してよいのは世界の側の光だけ）を不変で維持。
+	// --- タスク0: PE 光球の是正（v30 保留裁定「PE 灯フェード」の消化 / Ric スクショ所見）---
+	constexpr float VIS_MobLightCullM   = 120.f;  // PE 灯のカリング 250→120m（v30 保留裁定を採用）
+	// 近距離の強度上限: 橙ライトのブルーム飽和で本体より大きな光球に見える（近距離）への対処。
+	// ORB_PillarNearM（近い観測者には柱を出さない）と同じ「近い者に情報は不要」の流儀。
+	// 遠距離の視認（盤面情報 = PE 3.0ms の存在意義）は不変 — 絞るのは近距離だけ。
+	// lookdev A/B 較正（v32 実写 2 周）: ×0.30/20m では光暈がまだ本体を食っていた（実見）→
+	// ×0.12/26m（8m 地点で 実効 ×0.39）。Ric 切り分け = xgear.MobLightNearCap 0
+	constexpr float VIS_MobLightNearM   = 26.f;   // 観測者がこれより近いと強度を線形に絞る
+	constexpr float VIS_MobLightNearMul = 0.12f;  // 至近（0m）での強度係数（lookdev A/B で較正）
+	// --- §2 スティール（E-4 改: デスボックス現場の小競り合い）---
+	constexpr float STEAL_AbsorbSec      = 0.8f;   // 接触から確保までの吸収時間
+	constexpr float STEAL_HoldRM         = 4.2f;   // 吸収を維持できる距離（判定 2.4m + 機体半身）
+	constexpr float STEAL_EjectM         = 4.0f;   // 横取りの弾き距離（3〜5 の中央・衝突ベクトル方向）
+	// お手玉防止 =【暫定裁定 V32-1】弾かれるたび吸収時間を短縮（上限回数制より「収束する小競り合い」）
+	constexpr float STEAL_AbsorbDecaySec = 0.25f;
+	constexpr float STEAL_AbsorbMinSec   = 0.2f;
+	constexpr float STEAL_ClashWinSec    = 0.30f;  // 吸収者への Clash を「横取り」と認める新しさ窓
+	// --- §3 賞金首（D-2 拡張: 1位の椅子を熱くする）---
+	constexpr float BOUNTY_HoldSec   = 60.f;   // 1位を連続保持でこの秒数 → 成立
+	constexpr float BOUNTY_BonusMul  = 1.5f;   // 賞金首を失速させたら下剋上 ×3 に**さらに +50%**
+	constexpr float BOUNTY_GlowMul   = 2.0f;   // 金の発光の増分（消灯しても残る = 押し付けられた呪い族）
+	// --- §4 過食（E-5: 成長の頂点が最も危険）---
+	constexpr float GLUT_Sec         = 10.f;   // evo3 でさらにオーブを取ると過食
+	constexpr float GLUT_GlowMul     = 2.2f;   // 発光激化
+	constexpr float GLUT_SortieR     = 60.f;   // 遊撃中の Guardian が過食に反応する距離
+	// --- §5 リベンジマーク（新規: 悔しさを機械が覚えている）---
+	constexpr float REV_Sec          = 60.f;   // リスポーン後この秒数だけマーク
+	constexpr float REV_Bonus        = 40.f;   // 仇を失速させたボーナス（下剋上と**加算**）
+	constexpr float REV_RingRM       = 2.4f;   // 赤い細環の半径（製品テレグラフ = 視線リングと同じ例外）
+	// --- §6 フレア（A-2: 光の経済の偽通貨。王と計器は騙せない）---
+	constexpr float FLARE_Sec        = 5.0f;   // 直進して消滅（4〜6 の中央）
+	constexpr float FLARE_Mps        = 9.0f;   // デコイの直進速度（巡航機の帯）
+	constexpr float FLARE_Energy     = 25.f;
+	constexpr float FLARE_CdSec      = 12.f;
 
 	// ---- v31 A/B 用: v30 の時間割の保存（`xgear.V31 0` で有効 = 無圧時間率 A/B の対照群）----
 	// 🔴 これは「戻す」ためではなく**測る**ための保存。版間比較はビルドを跨ぐと計器（無圧時間率）が

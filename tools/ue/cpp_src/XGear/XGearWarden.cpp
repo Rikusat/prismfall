@@ -870,9 +870,9 @@ const TCHAR* AXGearWarden::TargetLostReason(AXGearPawn* T) const
 				                      DistAnchor, GRD_SortieChaseM);
 				return *Buf;
 			}
-			if (!T->IsVulnerable())
+			if (!T->IsVulnerable() && !T->IsGlut())
 			{
-				return TEXT("遊撃対象が失速から復帰（執行対象のみ追う）");
+				return TEXT("遊撃対象が失速/過食から復帰（執行圧の対象のみ追う）");
 			}
 			if (DistM > WardenDeaggroRangeM)
 			{
@@ -1434,23 +1434,53 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		        || State == EWardenState::Chase || State == EWardenState::Gaze))
 		{
 			SelectT = 0.f;
-			AXGearPawn* Slow = FindSlowestInJurisdiction();
-			AXGearPawn* Cur = Target.Get();
-			if (Slow && Slow != Cur)
+			// v32 §4 過食（docs/32）: 管轄内に過食（evo3 の暴食者）が居れば**最遅選定より優先**。
+			// 「全 Guardian のヘイト対象」= 光ではなく匂い = 消灯でも逃れられない（捕食選定と同格）
+			AXGearPawn* Glut = nullptr;
+			if (!GXGearGuardianFreeze)
 			{
-				const float Vs = Slow->GetVelocity().Size2D() / M2CM;
-				const float Vc = Cur ? Cur->GetVelocity().Size2D() / M2CM : 1e9f;
-				if (!Cur || Vs < Vc * GRD_SwitchHyst)
+				for (TActorIterator<AXGearPawn> Gi(GetWorld()); Gi; ++Gi)
 				{
-					Target = Slow;
-					UE_LOG(LogTemp, Warning,
-					       TEXT("[GRD] %s 選定 %s v=%.1fm/s（旧 %s v=%.1f）→ 凝視 %.1fs"),
-					       *GetName(), *Slow->GetName(), Vs,
-					       Cur ? *Cur->GetName() : TEXT("なし"), Cur ? Vc : 0.f, GRD_GazeSec);
-					// v14 A-1: 捕食（管轄内の最遅を選ぶ = 土地の圧）は**消灯でも一切逃れられない**。
-					//   消灯は他者の目からは隠れるが、管轄の主の目からは隠れない。
-					Slow->NoteSpotted(TEXT("Guardian の捕食選定"));
-					SetState(EWardenState::Gaze, TEXT("捕食選定: 管轄内の最遅へ切替"));
+					AXGearPawn* GP = *Gi;
+					if (GP && GP->IsGlut() && !GP->IsDying() && !GP->IsImmune()
+					    && !GP->bSessionFrozen
+					    && FVector::Dist2D(GP->GetActorLocation(), PatrolCenter) / M2CM
+					           <= JurisdictionR())
+					{
+						Glut = GP;
+						break;
+					}
+				}
+			}
+			if (Glut && Glut != Target.Get())
+			{
+				Target = Glut;
+				Glut->NoteSpotted(TEXT("Guardian が過食の匂いに気づいた"));
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[GLUT] %s が過食 %s に反応（管轄内 / 最遅選定より優先）→ 凝視"),
+				       *GetName(), *Glut->GetName());
+				SetState(EWardenState::Gaze, TEXT("過食の匂い: ヘイト対象へ切替"));
+			}
+			else if (!Glut)
+			{
+				AXGearPawn* Slow = FindSlowestInJurisdiction();
+				AXGearPawn* Cur = Target.Get();
+				if (Slow && Slow != Cur)
+				{
+					const float Vs = Slow->GetVelocity().Size2D() / M2CM;
+					const float Vc = Cur ? Cur->GetVelocity().Size2D() / M2CM : 1e9f;
+					if (!Cur || Vs < Vc * GRD_SwitchHyst)
+					{
+						Target = Slow;
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[GRD] %s 選定 %s v=%.1fm/s（旧 %s v=%.1f）→ 凝視 %.1fs"),
+						       *GetName(), *Slow->GetName(), Vs,
+						       Cur ? *Cur->GetName() : TEXT("なし"), Cur ? Vc : 0.f, GRD_GazeSec);
+						// v14 A-1: 捕食（管轄内の最遅を選ぶ = 土地の圧）は**消灯でも一切逃れられない**。
+						//   消灯は他者の目からは隠れるが、管轄の主の目からは隠れない。
+						Slow->NoteSpotted(TEXT("Guardian の捕食選定"));
+						SetState(EWardenState::Gaze, TEXT("捕食選定: 管轄内の最遅へ切替"));
+					}
 				}
 			}
 		}
@@ -1682,28 +1712,38 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			}
 		}
 		// 遊撃中の執行圧: **失速者(VULNERABLE)だけ**に気づく。中立での重撃はしない =
-		// 死の経路は執行のみ（K-0.1）のまま、失速の危険が中立地帯にも及ぶ（蟲毒 原則1）
+		// 死の経路は執行のみ（K-0.1）のまま、失速の危険が中立地帯にも及ぶ（蟲毒 原則1）。
+		// v32 §4: **過食（evo3 の暴食者）にも反応**する（docs/32「遊撃中の個体も反応」/ GLUT_SortieR）
 		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 		{
 			AXGearPawn* SP = *It;
-			if (!SP || SP->IsDying() || SP->IsImmune() || SP->bSessionFrozen || !SP->IsVulnerable())
+			if (!SP || SP->IsDying() || SP->IsImmune() || SP->bSessionFrozen)
 			{
 				continue;
 			}
-			if (FVector::Dist2D(SP->GetActorLocation(), GetActorLocation()) / M2CM <= GRD_SortieAggroM)
+			const float DM = FVector::Dist2D(SP->GetActorLocation(), GetActorLocation()) / M2CM;
+			const bool bVul = SP->IsVulnerable() && DM <= GRD_SortieAggroM;
+			const bool bGlt = SP->IsGlut() && DM <= GLUT_SortieR;
+			if (!bVul && !bGlt)
 			{
-				Target = SP;
-				SortieAnchor = GetActorLocation();
-				bSortieChase = true;
-				SP->NoteSpotted(TEXT("遊撃 Guardian の執行圧"));
-				UE_LOG(LogTemp, Warning,
-				       TEXT("[GRD] %s 遊撃中に失速者 %s を発見（%.0fm）→ 追跡（リーシュ %.0fm）"),
-				       *GetName(), *SP->GetName(),
-				       FVector::Dist2D(SP->GetActorLocation(), GetActorLocation()) / M2CM,
-				       GRD_SortieChaseM);
-				SetState(EWardenState::Detect, TEXT("遊撃中に失速者を発見"));
-				break;
+				continue;
 			}
+			Target = SP;
+			SortieAnchor = GetActorLocation();
+			bSortieChase = true;
+			SP->NoteSpotted(bVul ? TEXT("遊撃 Guardian の執行圧") : TEXT("遊撃 Guardian が過食に反応"));
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GRD] %s 遊撃中に%s %s を発見（%.0fm）→ 追跡（リーシュ %.0fm）"),
+			       *GetName(), bVul ? TEXT("失速者") : TEXT("過食"), *SP->GetName(), DM,
+			       GRD_SortieChaseM);
+			if (bGlt)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[GLUT] 遊撃 %s が過食 %s に反応（%.0fm）"),
+				       *GetName(), *SP->GetName(), DM);
+			}
+			SetState(EWardenState::Detect, bVul ? TEXT("遊撃中に失速者を発見")
+			                                    : TEXT("遊撃中に過食を発見"));
+			break;
 		}
 		break;
 	}

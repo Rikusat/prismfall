@@ -270,5 +270,21 @@
   "frames": 33442,
   "extra": "",
   "when": "2026-08-22 01:20"
+ },
+ {
+  "label": "v32_full",
+  "build": "v32",
+  "map": "XGear_F2",
+  "res": "1600x900",
+  "avg_ms": 15.4,
+  "steady_ms": 15.3,
+  "game_ms": 5.1,
+  "render_ms": 15.9,
+  "gpu_ms": 14.8,
+  "bottleneck": "描画スレッド",
+  "nan": 0,
+  "frames": 31657,
+  "extra": "",
+  "when": "2026-08-23 00:00"
  }
 ]

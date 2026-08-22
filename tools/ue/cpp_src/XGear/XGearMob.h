@@ -97,6 +97,10 @@ private:
 	double GoldUntil = -1.0;
 	UPROPERTY() TObjectPtr<class UStaticMeshComponent> GoldPillar = nullptr;   // 個体に追従する金の柱
 	void EndGold(bool bKilled);
+	// ---- v32 タスク0: PE 光球の是正（docs/32 §1）----
+	float MobGlowBaseLm() const;   // 現在の身分（通常/thrall/金）の基準強度
+	float NearDimK() const;        // 近距離の強度上限（観測者が近いほど絞る = 光暈が本体を食わない）
+	void UpdateMobLights();        // 毎 Tick の一元更新（thrall 脈動もここに統合）
 
 	void SetMobState(EMobState S);
 	AXGearPawn* TopHate() const;

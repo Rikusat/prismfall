@@ -11,6 +11,7 @@
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "UObject/ConstructorHelpers.h"
+#include "XGearFlare.h"   // v32 §6 フレア（偽の光に騙される側）
 #include "XGearMob.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
@@ -561,6 +562,29 @@ AXGearTurfBall::FPick AXGearTurfBall::PickTarget()
 		}
 	}
 
+	// ---- v32 §6 フレア: 偽の光は**機体と同格の候補**（docs/32「turf ball のターゲティングを
+	//      騙せる」）。最寄りの機体より近いフレアが居ればそちらを撃つ = 通行料の浪費 ----
+	for (TActorIterator<AXGearFlare> It(GetWorld()); It; ++It)
+	{
+		AXGearFlare* Fl = *It;
+		AXGearPawn* Shooter = Fl->GetShooter();
+		if (Shooter && (Shooter == OwnerPawn.Get() || IsContributor(Shooter)))
+		{
+			continue;   // 主・貢献者の偽者には騙されない（免疫の光は撃たない）
+		}
+		const float D = FVector::Dist2D(Fl->GetActorLocation(), Me) / M2CM;
+		if (D <= R && D < BestD)
+		{
+			BestD = D;
+			BestPawn = nullptr;
+			Out.Target = Fl;   // 機体より近い偽の光 → 的を差し替え
+		}
+	}
+	if (Out.Target && !BestPawn)
+	{
+		return Out;   // フレアが的（[FLARE] 空砲ログは Fire 側）
+	}
+
 	if (BestOrb)
 	{
 		Out.Target = BestOrb;
@@ -621,6 +645,25 @@ void AXGearTurfBall::Fire(AActor* T)
 			       TEXT("[TURF] 吸収（段階上限 %d — 増長なし・通行料としては成立）"), Stage);
 		}
 		Decoy->NotifyConsumedInto(this);
+		return;
+	}
+
+	// ---- v32 §6 フレア = 空砲（docs/32）: 偽の光へレーザーを浪費する。誰にも何も起きない
+	//      = 騙し成立そのもの（フレアは判定を持たない純粋な光。HP 不変の機械保証）--------
+	if (AXGearFlare* Fl = Cast<AXGearFlare>(T))
+	{
+		const FVector A = GetActorLocation();
+		const FVector B = Fl->GetActorLocation();
+		Beam->SetWorldLocation((A + B) * 0.5f);
+		Beam->SetWorldRotation(FRotationMatrix::MakeFromZ(B - A).Rotator());
+		Beam->SetWorldScale3D(FVector(0.10f * St().BeamScale, 0.10f * St().BeamScale,
+		                              FVector::Dist(A, B) / 100.f));
+		Beam->SetVisibility(true);
+		BeamT = 0.18f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FLARE] turf %s がフレア %s へ空砲（%s の偽の光 = 通行料の浪費 / 騙し成立）"),
+		       *GetName(), *Fl->GetName(),
+		       Fl->GetShooter() ? *Fl->GetShooter()->GetName() : TEXT("?"));
 		return;
 	}
 

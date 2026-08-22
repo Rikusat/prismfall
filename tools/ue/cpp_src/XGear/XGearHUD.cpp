@@ -384,7 +384,10 @@ void AXGearHUD::DrawRadar(AXGearPawn* P)
 			//    `xgear.RadarRank1 1` を立てれば視線に関係なく常時出す（検証用の上書き）。
 			AXGearF1GameMode* F1g = AXGearF1GameMode::Get(GetWorld());
 			const bool bGazeOn = F1g && F1g->IsGazeActive();
-			const bool bRank1 = ((GXGearRadarRank1 != 0 || bGazeOn) && Rows.Num() > 0
+			// v32 §3 賞金首: 成立中は視線と無関係に**全員のレーダー**へ（王の視線と同じ例外枠 =
+			//   世界の側で既に金の光に晒されている者を HUD で隠す方が不整合。§2.1 適合）
+			const bool bBountyOn = F1g && F1g->BountyPawn() == A;
+			const bool bRank1 = ((GXGearRadarRank1 != 0 || bGazeOn || bBountyOn) && Rows.Num() > 0
 			                     && Rows[0].Pawn == A);
 			if (!bPara && !bRank1)
 			{
@@ -392,7 +395,9 @@ void AXGearHUD::DrawRadar(AXGearPawn* P)
 			}
 			if (RadarProject(A->GetActorLocation(), Self, Yaw, CX, CY, BX, BY))
 			{
-				Dot(BX, BY, 3.f, bPara ? FColor(200, 110, 255, 235) : FColor(255, 200, 80, 235));
+				// 賞金首はひと回り大きい金ドット（= 標的の格）
+				Dot(BX, BY, bBountyOn ? 4.5f : 3.f,
+				    bPara ? FColor(200, 110, 255, 235) : FColor(255, 200, 80, 235));
 			}
 		}
 		(void)Rank1;

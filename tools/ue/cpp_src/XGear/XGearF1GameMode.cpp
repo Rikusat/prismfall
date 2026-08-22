@@ -216,6 +216,19 @@ static float SesT(float V31Val, float V30Val)
 	return GXGearV31 ? V31Val : V30Val;
 }
 
+// ================= v32 追跡の経済（docs/32）=========================================
+// マスタートグル（0 = v31 挙動へ即戻し。スティール/賞金首/過食/リベンジ/フレアを一括で切る）
+static int32 GXGearV32 = 1;
+static FAutoConsoleVariableRef CVarXGearV32(
+	TEXT("xgear.V32"), GXGearV32,
+	TEXT("v32: 1=追跡の経済（スティール/賞金首/過食/リベンジ）既定 / 0=v31 挙動"));
+XGEAR5_API bool XGearV32Enabled() { return GXGearV32 != 0; }
+// §2 スティールの無人リグ（A 吸収 → B 体当たり → 弾き → B 確保 の連鎖を決定論的に作る）
+static float GXGearStealTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearStealTest(
+	TEXT("xgear.StealTest"), GXGearStealTest,
+	TEXT("rig only: run the steal chain proof at this session second (0=off)"));
+
 FString AXGearF1GameMode::NextGearKey()
 {
 	// v9.2: 新機体 GM_PRISM_01（【暫定裁定】発光設計の基準機）を先頭に。既存 6 機は後続維持
@@ -421,6 +434,11 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickThrall(DeltaSeconds);       // v21 王: 終盤に PE/徘徊機体が取り込まれる（M-3。v31: 240s）
 	TickEvents(DeltaSeconds);       // v31 タスク4: 割り込み事件スケジューラ（[EVENT]）
 	TickPressure(DeltaSeconds);     // v31 タスク5: 無圧時間率（計測のみ / [PRESSURE]）
+	TickBounty(DeltaSeconds);       // v32 §3: 賞金首（1位 60s 連続 = 隠せない金）
+	TickRevengeRing();              // v32 §5: リベンジマーク（自分にしか見えない赤い細環）
+	TickStealTest(DeltaSeconds);    // v32 §2: スティール検証リグ（cvar>0 のときだけ動く）
+	TickWorstTest(DeltaSeconds);    // v32 §7-2: 最悪重なりリグ（[WORST] / cvar>0 のときだけ）
+	TickRevengeTest(DeltaSeconds);  // v32 §5: リベンジ連鎖リグ（[REVENGE] / cvar>0 のときだけ）
 	if (!bJurAudited && SessionTime() > 3.f)
 	{
 		AuditJurCoverage();         // v31 タスク2: 管轄 90m の被覆監査（起動時 1 回 / [GRD]）
@@ -946,6 +964,10 @@ void AXGearF1GameMode::AppendAcceptanceReport(TArray<FString>& Out) const
 	const float F1 = PrsTotal[1] > 0.f ? 100.f * (1.f - PrsPressed[1] / PrsTotal[1]) : 0.f;
 	Out.Add(FString::Printf(
 		TEXT("v31 無圧時間率: 前半 %.0f%%（目標 ≤30%%）/ 後半 %.0f%%"), F0, F1));
+	// v32: 追跡の経済（docs/32。「復讐成立 ×N」のリザルト行 = §5 仕様）
+	Out.Add(FString::Printf(
+		TEXT("v32 追跡: 復讐成立 ×%d（+%.0f）/ 賞金首を討った %d 回 / 過食に陥った %d 回"),
+		P->RevengeDoneN, P->ScoreFromRevenge, P->BountyStalledN, P->GlutN));
 }
 
 void AXGearF1GameMode::AppendScreenSummary(TArray<FString>& Out) const
@@ -3519,5 +3541,456 @@ void AXGearF1GameMode::AuditJurCoverage()
 	{
 		UE_LOG(LogTemp, Error,
 		       TEXT("[GRD] 🔴 被覆監査 判定: r=%.0fm でも安全線が残りうる — Ric 裁定を要請"), R);
+	}
+}
+
+// ================= v32 追跡の経済（docs/32）=========================================
+// §3 賞金首: 1位の椅子を「座り続けると熱くなる椅子」にする（順位固定化の第二の対策）。
+// 王の視線（地面のオレンジ円 = 位置の圧）と賞金首（機体の金 = 身分の圧）は描画チャンネルが
+// 別で競合しない — 王もプレイヤーも同じ 1 位を狙う多重圧は docs/32 の意図どおり。
+void AXGearF1GameMode::TickBounty(float Dt)
+{
+	if (!XGearV32Enabled() || IsSessionEnded())
+	{
+		if (AXGearPawn* Bp = BountyPawnW.Get())
+		{
+			Bp->SetBounty(false);
+			BountyPawnW = nullptr;
+		}
+		BountyCand = nullptr;
+		BountyHoldT = 0.f;
+		return;
+	}
+	TArray<FRankRow> Rows;
+	GetRanking(Rows, nullptr);
+	AXGearPawn* Top = Rows.Num() > 0 ? const_cast<AXGearPawn*>(Rows[0].Pawn) : nullptr;
+	// 成立中 → 陥落判定（失速 or 順位転落 or 執行）
+	if (AXGearPawn* Bp = BountyPawnW.Get())
+	{
+		const TCHAR* FallWhy = nullptr;
+		if (Bp->IsDying())            { FallWhy = TEXT("執行"); }
+		else if (Bp->IsVulnerable())  { FallWhy = TEXT("失速"); }
+		else if (Top != Bp)           { FallWhy = TEXT("順位転落"); }
+		if (FallWhy)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[BOUNTY] 陥落 %s（%s）— 金の発光が消える。再カウント開始"),
+			       *Bp->GetName(), FallWhy);
+			Bp->SetBounty(false);
+			BountyPawnW = nullptr;
+			BountyCand = nullptr;
+			BountyHoldT = 0.f;
+		}
+		return;
+	}
+	// 候補の連続保持カウント（失速中・死亡中は「座っていない」）
+	if (!Top || Top->IsVulnerable() || Top->IsDying())
+	{
+		BountyCand = nullptr;
+		BountyHoldT = 0.f;
+		return;
+	}
+	if (Top != BountyCand.Get())
+	{
+		BountyCand = Top;
+		BountyHoldT = 0.f;
+		return;
+	}
+	BountyHoldT += Dt;
+	if (BountyHoldT >= BOUNTY_HoldSec)
+	{
+		BountyPawnW = Top;
+		Top->SetBounty(true);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[BOUNTY] 🔴 成立 %s（1位を %.0fs 連続保持）— 全員のレーダーに映り、金の発光は"
+		            TEXT("**消灯でも隠せない**（押し付けられた呪い族）。失速報酬 = 下剋上 ×%.1f ×%.1f")),
+		       *Top->GetName(), BOUNTY_HoldSec, SCORE_UpsetMul, BOUNTY_BonusMul);
+	}
+}
+
+// §5 リベンジマーク: 自分にしか見えない赤い細環（製品テレグラフ = 視線リングと同じ例外扱い。
+// 将来 Niagara/デカール化）。表示はローカルプレイヤーの分だけ = 「自分にしか見えない」の実装形
+void AXGearF1GameMode::TickRevengeRing()
+{
+	if (!XGearV32Enabled())
+	{
+		return;
+	}
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* Me = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!Me)
+	{
+		return;
+	}
+	AXGearPawn* T = Me->RevengeTarget.Get();
+	if (!T || T->IsDying() || GetWorld()->GetTimeSeconds() > Me->RevengeUntil)
+	{
+		return;
+	}
+	DrawDebugCircle(GetWorld(), T->GetActorLocation() + FVector(0, 0, 22.f), REV_RingRM * M2CM,
+	                28, FColor(255, 40, 40), false, -1.f, 0, 3.f,
+	                FVector(1, 0, 0), FVector(0, 1, 0), false);
+}
+
+// §2 スティールの無人リグ: 「A 吸収中 → B 体当たり → 弾き → B 確保」を決定論的に作る。
+// 🔴 リグ設計の根拠（4 回の実測で確定）: ①0.8s の吸収窓は静止からの接近では間に合わない →
+//    吸収時間は xgear.StealAbsorbSec で広げて**機構**を証明する（製品値は不変）
+//    ②Clash 解決は D-3 以来**プレイヤー機のみ**で走る（ResolveClashes 冒頭）→ bot 同士は
+//    構造的に Clash しない。よって A = **プレイヤー（静止吸収）** / B = bot（突撃）とする。
+// 実行例: --exec-extra "xgear.AutoPilot 0, xgear.StealTest 10, xgear.StealAbsorbSec 3.0"
+void AXGearF1GameMode::TickStealTest(float Dt)
+{
+	if (GXGearStealTest <= 0.f)
+	{
+		return;
+	}
+	const float T = SessionTime();
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P)
+	{
+		return;
+	}
+	const FVector RigLoc(30.f * M2CM, -95.f * M2CM, 2.4f * M2CM);
+	if (!bStealTestDone && T >= GXGearStealTest)
+	{
+		bStealTestDone = true;
+		// A = プレイヤー: オーブへ重なる位置に置く（静止のまま吸収が始まる）
+		P->SetActorLocation(RigLoc + FVector(-1.2f * M2CM, 0.f, 150.f), false, nullptr,
+		                    ETeleportType::TeleportPhysics);
+		StealOrb = SpawnOrbAt(RigLoc, TEXT("DROP"), 0.f);
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride =
+			ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		StealB = GetWorld()->SpawnActor<AXGearPawn>(AXGearPawn::StaticClass(),
+			RigLoc + FVector(10.f * M2CM, 0.f, 150.f), FRotator::ZeroRotator, SP);
+		if (StealB.IsValid())
+		{
+			StealB->bCanPickup = true;
+			StealB->ApplyGearScale(V9GearScale);
+		}
+		StealTestPhase = 0;
+		StealTestT = 0.f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[STEAL] リグ開始 t=%.0fs（A=%s(プレイヤー・静止吸収) / B=%s(突撃) / orb=%s）"),
+		       T, *P->GetName(), StealB.IsValid() ? *StealB->GetName() : TEXT("×"),
+		       StealOrb.IsValid() ? *StealOrb->GetName() : TEXT("×"));
+		return;
+	}
+	if (StealTestPhase < 0 || StealTestPhase >= 3)
+	{
+		return;
+	}
+	StealTestT += Dt;
+	AXGearPawn* B = StealB.Get();
+	AXGearOrb* O = StealOrb.Get();
+	// 確保でオーブは消滅（bOneShot）→ フェーズ 2 で消えていれば連鎖成立
+	if (StealTestPhase == 2 && !O)
+	{
+		StealTestPhase = 3;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[STEAL] ✅ リグ: 連鎖成立（A 吸収 → B 体当たり → 弾き → B 確保）"));
+		if (B)
+		{
+			B->SetBotDrive(FVector::ZeroVector, false, true);
+		}
+		return;
+	}
+	if (!B || !O)
+	{
+		if (StealTestT > 5.f)
+		{
+			StealTestPhase = 3;
+			UE_LOG(LogTemp, Error, TEXT("[STEAL] 🔴 リグ中断（アクタ消失 phase=%d）"), StealTestPhase);
+		}
+		return;
+	}
+	switch (StealTestPhase)
+	{
+	case 0:   // プレイヤーの吸収開始を待つ（重なって置いたので即時のはず）
+		if (O->AbsorberPawn() == P)
+		{
+			StealTestPhase = 1;
+			StealTestT = 0.f;
+			UE_LOG(LogTemp, Warning, TEXT("[STEAL] リグ: A(プレイヤー) 吸収開始を確認 → B 突撃"));
+		}
+		else if (StealTestT > 3.f)
+		{
+			StealTestPhase = 3;
+			UE_LOG(LogTemp, Error, TEXT("[STEAL] 🔴 リグ: 吸収が始まらない（配置異常）"));
+		}
+		break;
+	case 1:   // B がプレイヤーへ体当たり（Clash 解決はプレイヤー機で走る = 構造的に成立）
+	{
+		FVector D = P->GetActorLocation() - B->GetActorLocation();
+		D.Z = 0.f;
+		B->SetBotDrive(D.GetSafeNormal(), true, false);
+		if (O->EjectCount() > 0)
+		{
+			StealTestPhase = 2;
+			StealTestT = 0.f;
+			// A を退場させ、B の確保を決定論にする（弾き直後は双方オーブ近傍に残り、
+			// 再吸収の競りになるため = リグは 1 本の連鎖だけを証明する）
+			P->SetActorLocation(RigLoc + FVector(-25.f * M2CM, 0.f, 150.f), false, nullptr,
+			                    ETeleportType::TeleportPhysics);
+			UE_LOG(LogTemp, Warning, TEXT("[STEAL] リグ: 弾きを確認 → A 退場 / B が確保に向かう"));
+		}
+		break;
+	}
+	case 2:   // B が確保へ
+	{
+		FVector D = O->GetActorLocation() - B->GetActorLocation();
+		D.Z = 0.f;
+		B->SetBotDrive(D.GetSafeNormal(), false, false);
+		break;
+	}
+	default:
+		break;
+	}
+	if (StealTestT > 20.f)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[STEAL] 🔴 リグ: フェーズ %d でタイムアウト（20s）"),
+		       StealTestPhase);
+		StealTestPhase = 3;
+	}
+}
+
+// ---- v32 §7-2: 相互作用マトリクスの最悪重なりリグ（docs/32）------------------------------
+// 「賞金首 × 過食 × 取り込み × 群れ反撃」を**同時に**プレイヤーへ強制し、24s 窓で
+//  ①生存（死ぬなら執行のみ）②HP が floor を割らない ③移動が奪われない を機械計測する。
+//  全部が一斉に来るのは意図どおり（docs/32 §4 点検事項）— 検証するのは**脱出可能性が残る**こと。
+static float GXGearWorstTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearWorstTest(
+	TEXT("xgear.WorstTest"), GXGearWorstTest,
+	TEXT("rig only: force bounty+glut+thrall+avenge on the player at this second (0=off)"));
+
+void AXGearF1GameMode::TickWorstTest(float Dt)
+{
+	if (GXGearWorstTest <= 0.f)
+	{
+		return;
+	}
+	const float T = SessionTime();
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P)
+	{
+		return;
+	}
+	if (!bWorstTestDone && T >= GXGearWorstTest)
+	{
+		bWorstTestDone = true;
+		WorstT = 0.f;
+		WorstHpMin = P->HP;
+		// 管轄 B（巣 0,0）の内側へ置く = 過食への Guardian 反応（[GLUT]）も同じ窓で機械証明する
+		P->SetActorLocation(FVector(0.f, 15.f * M2CM, 300.f), false, nullptr,
+		                    ETeleportType::TeleportPhysics);
+		// ① 賞金首 + ② 過食（rig 強制。過食は窓いっぱい持続させる = 最悪条件の固定）
+		P->SetBounty(true);
+		BountyPawnW = P;   // TickBounty の管理下に置く（陥落 = 失速/転落も本物と同じ経路で出る）
+		P->GlutUntil = GetWorld()->GetTimeSeconds() + 24.0;
+		// ③ 取り込み（全 PE）+ ④ 群れ反撃（60m 内の同種問わず全個体 → プレイヤーへ収束）
+		int32 NThrall = 0, NAvenge = 0;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			if (It->MobState == EMobState::Dead)
+			{
+				continue;
+			}
+			It->MakeThrall();
+			++NThrall;
+			if (FVector::Dist2D(It->GetActorLocation(), P->GetActorLocation()) / M2CM <= 60.f)
+			{
+				It->StartAvenge(P, TEXT("WORST_RIG"));
+				++NAvenge;
+			}
+		}
+		GXGearThrallActive = true;   // 徘徊機体も FLEE を捨てる（実際の取り込みと同じ全条件）
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[WORST] 🔴 最悪重なり 発火 t=%.0fs: 賞金首+過食(24s)+取り込み %d 体+群れ反撃 %d 体"
+		            TEXT(" — 24s 窓で脱出可能性を計測")),
+		       T, NThrall, NAvenge);
+		return;
+	}
+	if (WorstT < 0.f)
+	{
+		return;
+	}
+	WorstT += Dt;
+	// 計測（毎 Tick 累積 / 2s ごとに 1 行）
+	WorstHpMin = FMath::Min(WorstHpMin, P->HP);
+	const float Spd = P->GetVelocity().Size2D() / M2CM;
+	WorstSpeedSum += Spd;
+	++WorstSpeedN;
+	float NearM = 1e9f;
+	for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+	{
+		NearM = FMath::Min(NearM,
+		                   FVector::Dist2D(It->GetActorLocation(), P->GetActorLocation()) / M2CM);
+	}
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		if (It->MobState != EMobState::Dead)
+		{
+			NearM = FMath::Min(NearM,
+			                   FVector::Dist2D(It->GetActorLocation(), P->GetActorLocation()) / M2CM);
+		}
+	}
+	WorstNearMin = FMath::Min(WorstNearMin, NearM);
+	WorstLogT += Dt;
+	if (WorstLogT >= 2.f)
+	{
+		WorstLogT = 0.f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[WORST] t=+%.0fs HP %.0f / 速度 %.1fm/s / 最寄り脅威 %.1fm / dash %s"),
+		       WorstT, P->HP, Spd, NearM,
+		       P->LastDashStartT > 0 ? TEXT("使用実績あり") : TEXT("温存"));
+	}
+	if (WorstT >= 24.f)
+	{
+		WorstT = -1.f;
+		const float AvgSpd = WorstSpeedN > 0 ? WorstSpeedSum / WorstSpeedN : 0.f;
+		const float FloorHp = HpMax * PvpDamageFloor;
+		const bool bAlive = !P->IsDying();
+		const bool bFloorOk = WorstHpMin >= FloorHp - 0.5f;
+		const bool bMoveOk = AvgSpd >= 3.0f;   // 巡航 7.5 の 4 割 = 「移動が奪われていない」下限
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[WORST] 判定: 生存 %s / HP最低 %.0f（floor %.0f を%s）/ 平均速度 %.1fm/s（%s）"
+		            TEXT(" / 最小脅威距離 %.1fm → **脱出可能性 %s**")),
+		       bAlive ? TEXT("✅") : TEXT("執行された（死の経路は執行のみ = 仕様どおり）"),
+		       WorstHpMin, FloorHp, bFloorOk ? TEXT("割らない ✅") : TEXT("🔴 割った"),
+		       AvgSpd, bMoveOk ? TEXT("維持 ✅") : TEXT("🔴 阻害"),
+		       WorstNearMin,
+		       (bFloorOk && bMoveOk) ? TEXT("残る ✅") : TEXT("🔴 要再設計"));
+	}
+}
+
+// ---- v32 §5: リベンジ連鎖リグ（docs/32）--------------------------------------------------
+// 「B が私を失速させる → 執行 → 復帰マーク → 私が B を失速させる = 復讐成立」を
+// **実コード経路のまま**強制する（リグが直接書くのは RPMn だけ = 失速の引き金。
+// 帰属・記録・マーク・加点はすべて製品コードが行う）。bot 同士は Clash しないため
+// 相手役 B は必ずプレイヤーと組む。実行例: --exec-extra "xgear.AutoPilot 0, xgear.RevengeTest 8"
+static float GXGearRevengeTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearRevengeTest(
+	TEXT("xgear.RevengeTest"), GXGearRevengeTest,
+	TEXT("rig only: run the full revenge chain proof at this session second (0=off)"));
+
+void AXGearF1GameMode::TickRevengeTest(float Dt)
+{
+	if (GXGearRevengeTest <= 0.f)
+	{
+		return;
+	}
+	const float T = SessionTime();
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P)
+	{
+		return;
+	}
+	const FVector RigLoc(-30.f * M2CM, -95.f * M2CM, 2.4f * M2CM);
+	if (!bRevTestDone && T >= GXGearRevengeTest)
+	{
+		bRevTestDone = true;
+		P->SetActorLocation(RigLoc, false, nullptr, ETeleportType::TeleportPhysics);
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride =
+			ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		RevB = GetWorld()->SpawnActor<AXGearPawn>(AXGearPawn::StaticClass(),
+			RigLoc + FVector(9.f * M2CM, 0.f, 150.f), FRotator::ZeroRotator, SP);
+		if (RevB.IsValid())
+		{
+			RevB->ApplyGearScale(V9GearScale);
+		}
+		RevTestPhase = 0;
+		RevTestT = 0.f;
+		UE_LOG(LogTemp, Warning, TEXT("[REVENGE] リグ開始 t=%.0fs（B=%s が私を失速させるところから）"),
+		       T, RevB.IsValid() ? *RevB->GetName() : TEXT("×"));
+		return;
+	}
+	AXGearPawn* B = RevB.Get();
+	if (RevTestPhase < 0 || RevTestPhase >= 4 || !B)
+	{
+		return;
+	}
+	RevTestT += Dt;
+	switch (RevTestPhase)
+	{
+	case 0:   // B（高回転）が静止した私へ突撃 → 私が敗者 = LastClashBy に B が入る
+	{
+		FVector D = P->GetActorLocation() - B->GetActorLocation();
+		D.Z = 0.f;
+		B->SetBotDrive(D.GetSafeNormal(), true, false);
+		if (P->LastClashBy == B)
+		{
+			// 失速の引き金だけリグが引く（閾値割れ → VULNERABLE → AwardStallCredit は製品コード）
+			P->RPMn = 0.05f;
+			RevTestPhase = 1;
+			RevTestT = 0.f;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[REVENGE] リグ: B の Clash を確認 → RPMn を落として失速させる"));
+		}
+		break;
+	}
+	case 1:   // 失速帰属（AwardStallCredit）を待って執行。
+		// 🔴 初版の失敗: RPMn 強制が一回きり → 回復して VULNERABLE の grace 3.0s が伸び、
+		//    帰属窓 4.0s を超過 = 自滅扱いでマークが開かなかった（リグ実測）。**毎 tick 強制**する
+		if (P->IsVulnerable())
+		{
+			P->ExecuteKill(nullptr);   // LastStallerPawn（=B）が仇として記録される（製品コード）
+			RevTestPhase = 2;
+			RevTestT = 0.f;
+			UE_LOG(LogTemp, Warning, TEXT("[REVENGE] リグ: 執行 → 復帰後にマークが開くはず"));
+		}
+		else
+		{
+			P->RPMn = 0.05f;   // grace 3.0s を最短で満了させる（帰属窓 4.0s の内側に収める）
+		}
+		break;
+	case 2:   // 復帰待ち → 私（高回転）が B（低回転）を返り討ちにする配置
+		if (!P->IsDying() && P->RevengeTarget.Get() == B)
+		{
+			P->SetActorLocation(B->GetActorLocation() + FVector(-8.f * M2CM, 0.f, 150.f),
+			                    false, nullptr, ETeleportType::TeleportPhysics);
+			P->RPMn = 1.0f;    // 私が勝者になる条件（リグ = 引き金のみ）
+			B->RPMn = 0.45f;
+			B->SetBotDrive(FVector::ZeroVector, false, true);   // B は棒立ち（的）
+			RevTestPhase = 3;
+			RevTestT = 0.f;
+			UE_LOG(LogTemp, Warning, TEXT("[REVENGE] リグ: 復帰マーク確認 → 仇 B へ接近"));
+		}
+		else if (RevTestT > 12.f)
+		{
+			RevTestPhase = 4;
+			UE_LOG(LogTemp, Error, TEXT("[REVENGE] 🔴 リグ: 復帰マークが開かない（記録失敗）"));
+		}
+		break;
+	case 3:   // 私が B に体当たり → B 敗者 → B を失速させる → AwardStallCredit → 復讐成立
+	{
+		// プレイヤーは SetBotDrive で動かない（PC 制御）→ B を私へ歩かせて衝突させる
+		FVector D = P->GetActorLocation() - B->GetActorLocation();
+		D.Z = 0.f;
+		B->SetBotDrive(D.GetSafeNormal(), false, false);
+		if (B->LastClashBy == P)
+		{
+			B->RPMn = 0.05f;   // B の失速の引き金（帰属・復讐成立の判定は製品コード）
+			RevTestPhase = 4;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[REVENGE] リグ: 私の Clash を確認 → B を失速させる（成立ログを待つ）"));
+		}
+		else if (RevTestT > 15.f)
+		{
+			RevTestPhase = 4;
+			UE_LOG(LogTemp, Error, TEXT("[REVENGE] 🔴 リグ: 返り討ちの Clash が起きない"));
+		}
+		break;
+	}
+	default:
+		break;
+	}
+	if (RevTestT > 25.f && RevTestPhase < 4)
+	{
+		RevTestPhase = 4;
+		UE_LOG(LogTemp, Error, TEXT("[REVENGE] 🔴 リグ: フェーズ %d でタイムアウト"), RevTestPhase);
 	}
 }

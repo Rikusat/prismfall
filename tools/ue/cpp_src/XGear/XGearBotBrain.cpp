@@ -8,6 +8,7 @@
 
 XGEAR5_API bool XGearIsThrallActive();
 #include "XGearF1GameMode.h"
+#include "XGearFlare.h"   // v32 §6 フレア（偽の光に騙される側）
 #include "XGearOrb.h"
 #include "XGearPickup.h"
 #include "XGearTuning.h"
@@ -91,6 +92,16 @@ AXGearPawn* UXGearBotBrain::PickRival(AXGearPawn* Me, float& OutDistM) const
 		if (R->IsVulnerable())
 		{
 			W *= 0.5f;                 // 失速者には群がる（蟲毒）
+		}
+		// v32 §5【暫定裁定 V32-3】: 徘徊機体も仇を優先する（AI に殺されても悔しさは同じ、の対称 =
+		// AI も悔しがる）。/ §3: 賞金首は皆の的（+50% の対価）
+		if (Me->HasRevengeMarkOn(R))
+		{
+			W *= 0.55f;
+		}
+		if (R->bBounty)
+		{
+			W *= 0.65f;
 		}
 		if (W < BestW)
 		{
@@ -243,6 +254,41 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 	else if (AgentState == 1 && Rival)
 	{
 		bParaPushLogged = false;
+		// v32 §6 フレア: **偽の光が実機より近ければそちらを追う**（騙されるのは目 = 世界の側。
+		//   HUD・レーダー・王は騙されない = §2.1 / docs/30。自分の偽者には騙されない）
+		AXGearFlare* Fooled = nullptr;
+		float FooledD = RivalD;
+		for (TActorIterator<AXGearFlare> Fi(GetWorld()); Fi; ++Fi)
+		{
+			if (Fi->GetShooter() == P)
+			{
+				continue;
+			}
+			const float FD = FVector::Dist2D(Fi->GetActorLocation(), MyLoc) / M2CM;
+			if (FD < FooledD && FD < AGENT_HuntR * P->BlindMul())
+			{
+				FooledD = FD;
+				Fooled = *Fi;
+			}
+		}
+		if (Fooled)
+		{
+			Goal = Fooled->GetActorLocation();
+			bCharge = P->RPMn < 0.9f;
+			if (!bFlareFooledLogged)
+			{
+				bFlareFooledLogged = true;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[FLARE] agent %s(%s) が偽の光 %s を追う（%.0fm — 実機 %s %.0fm より近い）"),
+				       *P->GetName(), ArchetypeName(), *Fooled->GetName(), FooledD,
+				       *Rival->GetName(), RivalD);
+			}
+			FVector ToF = Goal - MyLoc;
+			ToF.Z = 0.f;
+			P->SetBotDrive(ToF.GetSafeNormal(), bCharge || bSpin, bBrake);
+			return;
+		}
+		bFlareFooledLogged = false;
 		// HUNT: 側面 ±60° から接近。射程 3m で Spin Burst
 		const FVector Away = (MyLoc - Rival->GetActorLocation()).GetSafeNormal2D();
 		Goal = Rival->GetActorLocation()
@@ -368,8 +414,36 @@ void UXGearBotBrain::TickComponent(float DeltaTime, ELevelTick TickType,
 			if (APawn* PlayerPawn = PC->GetPawn())
 			{
 				Target = PlayerPawn->GetActorLocation();
+				// v32 §6 フレア: 追尾ボットも**目で追う** — 偽の光が本物より近ければそちらへ
+				// （FlareTest リグの決定論証明にもこの経路を使う。自分の偽者には騙されない）
+				const float DP = FVector::Dist2D(PlayerPawn->GetActorLocation(),
+				                                 P->GetActorLocation());
+				for (TActorIterator<AXGearFlare> Fi(GetWorld()); Fi; ++Fi)
+				{
+					if (Fi->GetShooter() == P)
+					{
+						continue;
+					}
+					const float DF = FVector::Dist2D(Fi->GetActorLocation(), P->GetActorLocation());
+					if (DF < DP)
+					{
+						Target = Fi->GetActorLocation();
+						if (!bFlareFooledLogged)
+						{
+							bFlareFooledLogged = true;
+							UE_LOG(LogTemp, Warning,
+							       TEXT("[FLARE] 追尾機 %s が偽の光 %s へ逸れた（%.0fm < 本物 %.0fm）"),
+							       *P->GetName(), *Fi->GetName(), DF / M2CM, DP / M2CM);
+						}
+						break;
+					}
+				}
 			}
 		}
+	}
+	else
+	{
+		bFlareFooledLogged = false;
 	}
 
 	FVector To = Target - P->GetActorLocation();

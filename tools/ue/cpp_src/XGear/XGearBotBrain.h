@@ -61,6 +61,7 @@ private:
 	bool bParaPushLogged = false;
 	bool bOrbSeekLogged = false;
 	bool bEvtReactLogged = false;   // v31: 事件吸引の一度きりログ（吸引が切れたらリセット）
+	bool bFlareFooledLogged = false;   // v32 §6: 「偽の光を追った」の一度きりログ
 
 public:
 

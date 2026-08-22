@@ -39,6 +39,13 @@ static FAutoConsoleVariableRef CVarXGearThrallLight(
 	TEXT("xgear.ThrallLight"), GXGearThrallLight,
 	TEXT("v30: 1=取り込みの印（既存機体灯の紫塗り替え・既定）/ 0=印なし"
 	     "（変質時に評価。挙動・得点は不変）"));
+// v32 タスク0: 近距離の強度上限の A/B スイッチ（1 = 既定。0 = v31 挙動 = キャップなし。
+// lookdev の before/after と Ric の体感切り分けの両用）
+static int32 GXGearMobNearCap = 1;
+static FAutoConsoleVariableRef CVarXGearMobNearCap(
+	TEXT("xgear.MobLightNearCap"), GXGearMobNearCap,
+	TEXT("v32: 1=PE 灯の近距離強度上限（既定 / 光暈が本体を食わない）/ 0=v31 挙動（A/B 用）"));
+
 // 🔴 診断専用: PE の描画だけを消す（AI・判定・スコアは不変）。描画コストの寄与を実測する治具で、
 //    実プレイでは使わない（スコア源が見えなくなる）
 static int32 GXGearPEHide = 0;
@@ -83,7 +90,9 @@ void AXGearMob::BeginPlay()
 		L->SetAttenuationRadius(VIS_MobLightRadM * M2CM);
 		L->SetLightColor(FColor(255, 150, 50));
 		L->SetCastShadows(false);
-		L->SetMaxDrawDistance(VIS_LightCullM * M2CM);   // v10 タスク6: 距離カリング
+		// v32 タスク0: 灯フェード 250→120m（v30 保留裁定の消化 = docs/32 §1。遠距離の視認は
+		// 120m まで維持 = 盤面情報の役割は保つ。近距離の絞りは UpdateMobLights が担う）
+		L->SetMaxDrawDistance(VIS_MobLightCullM * M2CM);
 		L->SetMaxDistanceFadeRange(50.f * M2CM);
 		// v10 タスク2: PE の弱前照灯（進行方向が光で読める = 偏差の材料。橙 = 個体色）
 		USpotLightComponent* HL = NewObject<USpotLightComponent>(this, TEXT("MobHeadlight"));
@@ -97,7 +106,7 @@ void AXGearMob::BeginPlay()
 		HL->SetOuterConeAngle(HL_OuterDeg);
 		HL->SetLightColor(FColor(255, 170, 80));
 		HL->SetCastShadows(false);
-		HL->SetMaxDrawDistance(VIS_LightCullM * M2CM);
+		HL->SetMaxDrawDistance(VIS_MobLightCullM * M2CM);   // v32 タスク0: 前照灯も 120m へ
 		HL->SetMaxDistanceFadeRange(50.f * M2CM);
 		MobGlow = L;         // v30: 取り込み時の紫塗り替え先（ライトは増やさない）
 		MobHeadlight = HL;
@@ -480,8 +489,7 @@ void AXGearMob::MakeThrall()
 		const FColor Purple = FLinearColor(0.62f, 0.18f, 1.0f).ToFColor(true);
 		if (MobGlow)
 		{
-			MobGlow->SetLightColor(Purple);
-			MobGlow->SetIntensity(VIS_MobLightLm * 1.4f);   // 印としてわずかに強く（半径は不変）
+			MobGlow->SetLightColor(Purple);   // 強度は UpdateMobLights が一元管理（×1.4 + 近距離キャップ）
 		}
 		if (MobHeadlight)
 		{
@@ -528,8 +536,7 @@ void AXGearMob::MakeGold()
 	const FColor Gold = FLinearColor(1.0f, 0.78f, 0.18f).ToFColor(true);
 	if (MobGlow)
 	{
-		MobGlow->SetLightColor(Gold);
-		MobGlow->SetIntensity(VIS_MobLightLm * EVT_GoldLightMul);   // thrall 紫化と同じ塗り替え流儀
+		MobGlow->SetLightColor(Gold);   // 強度は UpdateMobLights（×EVT_GoldLightMul + 近距離キャップ）
 	}
 	if (MobHeadlight)
 	{
@@ -574,13 +581,13 @@ void AXGearMob::EndGold(bool bKilled)
 		GoldPillar->DestroyComponent();
 		GoldPillar = nullptr;
 	}
-	// 復元先は現在の身分に従う: thrall = 紫（v30 の塗り替え値）/ 通常 = 橙（BeginPlay と同値）
+	// 復元先は現在の身分に従う: thrall = 紫（v30 の塗り替え値）/ 通常 = 橙（BeginPlay と同値）。
+	// 強度は UpdateMobLights が一元管理
 	const FColor Back = bThrall ? FLinearColor(0.62f, 0.18f, 1.0f).ToFColor(true)
 	                            : FColor(255, 150, 50);
 	if (MobGlow)
 	{
 		MobGlow->SetLightColor(Back);
-		MobGlow->SetIntensity(VIS_MobLightLm * (bThrall ? 1.4f : 1.f));
 	}
 	if (MobHeadlight)
 	{
@@ -594,12 +601,71 @@ void AXGearMob::EndGold(bool bKilled)
 	       bKilled ? TEXT("撃破") : TEXT("時間切れ"));
 }
 
+// ---- v32 タスク0: PE 光球の是正（docs/32 §1）------------------------------------------
+// Ric スクショ所見: 橙ライトがブルーム飽和し、近距離で本体より大きな光球に見える。
+// 対処 = **近い観測者にだけ強度を絞る**（ORB_PillarNearM「近い者に柱は不要」と同じ流儀）。
+// 遠距離の視認（盤面情報）は不変。強度の書き込みをここへ一元化（thrall 脈動も統合 =
+// SetIntensity の書き手が散っていると近距離キャップが毎フレーム上書き合戦になるため）。
+float AXGearMob::MobGlowBaseLm() const
+{
+	if (bGold)
+	{
+		return VIS_MobLightLm * EVT_GoldLightMul;
+	}
+	if (bThrall && GXGearThrallLight != 0)
+	{
+		return VIS_MobLightLm * 1.4f;
+	}
+	return VIS_MobLightLm;
+}
+
+float AXGearMob::NearDimK() const
+{
+	if (GXGearMobNearCap == 0)
+	{
+		return 1.f;   // A/B: v31 挙動（キャップなし）
+	}
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const APawn* P = PC ? PC->GetPawn() : nullptr;
+	if (!P)
+	{
+		return 1.f;
+	}
+	const float D = FVector::Dist2D(P->GetActorLocation(), GetActorLocation()) / M2CM;
+	if (D >= VIS_MobLightNearM)
+	{
+		return 1.f;
+	}
+	return FMath::Lerp(VIS_MobLightNearMul, 1.f, D / VIS_MobLightNearM);
+}
+
+void AXGearMob::UpdateMobLights()
+{
+	const float NearK = NearDimK();
+	if (MobGlow)
+	{
+		float K = NearK;
+		if (bThrall && !bGold && GXGearThrallLight != 0)
+		{
+			// 王の呼吸に同期して明滅（M-2 と同周期 = 同じ存在の一部に見える。v21 から移設）
+			const float Ph = FMath::Sin(2.f * PI * GetWorld()->GetTimeSeconds() / KING_PulseSec);
+			K *= (1.f + 0.3f * Ph);
+		}
+		MobGlow->SetIntensity(MobGlowBaseLm() * K);   // SetIntensity = 軽経路（v30 実測）
+	}
+	if (MobHeadlight)
+	{
+		MobHeadlight->SetIntensity(HL_Lm * HL_MobMul * NearK);
+	}
+}
+
 void AXGearMob::Tick(float DeltaSeconds)
 {
 	// Showcase の巡回/respawn Tick はスキップ（Mob は自前 FSM）— AActor::Tick のみ通す
 	AActor::Tick(DeltaSeconds);
 	// v30 切り分けトグル（同値なら早期 return する API なので毎フレームでも安価）
 	SetActorHiddenInGame(GXGearPEHide != 0);
+	UpdateMobLights();   // v32 タスク0: 近距離の強度上限（毎 Tick 一元更新）
 	if (!Spec || !GXGearMobAI)
 	{
 		return;
@@ -636,13 +702,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 				MoveGround(P->GetActorLocation(), KING_ThrallMps, Dt, 3.0f);
 			}
 		}
-		if (MobGlow && GXGearThrallLight != 0)
-		{
-			// 王の呼吸に同期して明滅（M-2 脈打つ床と同じ周期 = 同じ存在の一部に見える）。
-			// v30: 塗り替えた既存灯で行う（SetIntensity は軽経路 = プロキシ再生成なし）
-			const float Ph = FMath::Sin(2.f * PI * GetWorld()->GetTimeSeconds() / KING_PulseSec);
-			MobGlow->SetIntensity(VIS_MobLightLm * 1.4f * (1.f + 0.3f * Ph));
-		}
+		// （v32: 取り込みの明滅は UpdateMobLights に統合 — 強度の書き手を一元化）
 		return;
 	}
 

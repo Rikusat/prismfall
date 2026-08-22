@@ -25,8 +25,10 @@
 #include "HAL/IConsoleManager.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
+#include "XGearBotBrain.h"   // v32 §6 フレア連携リグ（追尾機の配置）
 #include "XGearClashDummy.h"
 #include "XGearF1GameMode.h"
+#include "XGearFlare.h"   // v32 §6 フレア（偽の光）
 #include "XGearGameMode.h"
 #include "XGearTurfBall.h"   // v27 打ち上げ球（docs/31）
 #include "XGearMob.h"
@@ -39,6 +41,8 @@
 #include "XGearWarden.h"
 
 using namespace XGearTuning;
+
+XGEAR5_API bool XGearV32Enabled();   // v32 追跡の経済（F1GameMode.cpp の xgear.V32）
 
 // NaN/世界外リセットの累計（診断用 — プレイヤー HUD に常時表示。増え続けるなら根本原因が残っている証拠）
 int32 GXGearNaNResetCount = 0;
@@ -160,7 +164,30 @@ void AXGearPawn::AwardStallCredit()
 	// 「格上に挑んだ」という行為の事実は変わらない = 行為への報酬という性格を保つ）
 	const bool bUpset = (Score > By->LastClashRivalScore);
 	++By->StallCredits;   // v15 検収カウンタ（計測のみ）
-	By->AddScore(SCORE_StallBase, bUpset ? TEXT("UPSET") : TEXT("STALL"));
+	// v32 §5 リベンジ: この失速の起点 = 私の仇候補を記録（執行に至れば ExecuteKill が読む。
+	//   失速から回復すれば無効化される = 帰属はこの失速エピソード限り）
+	LastStallerPawn = By;
+	LastStallerAt = GetWorld()->GetTimeSeconds();
+	// v32 §5: By にとって私が「仇」なら復讐成立（下剋上とは**加算** = 別口の AddScore）
+	if (XGearV32Enabled() && By->RevengeTarget.Get() == this
+	    && GetWorld()->GetTimeSeconds() <= By->RevengeUntil)
+	{
+		++By->RevengeDoneN;
+		By->RevengeTarget = nullptr;
+		By->AddScore(REV_Bonus, TEXT("REVENGE"));
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[REVENGE] ⚡ 復讐成立 %s → %s（+%.0f / 通算 %d 回）— 機械が覚えていた悔しさの返済"),
+		       *By->GetName(), *GetName(), REV_Bonus, By->RevengeDoneN);
+	}
+	// v32 §3 賞金首: 賞金首を失速させたら下剋上 ×3 に**さらに ×1.5**（tag = UPSET_B）
+	const bool bB = XGearV32Enabled() && bBounty;
+	if (bB)
+	{
+		++By->BountyStalledN;
+		UE_LOG(LogTemp, Warning, TEXT("[BOUNTY] 賞金首 %s が %s に討たれた（失速）"),
+		       *GetName(), *By->GetName());
+	}
+	By->AddScore(SCORE_StallBase, bUpset ? (bB ? TEXT("UPSET_B") : TEXT("UPSET")) : TEXT("STALL"));
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[SCORE] %s%s が %s を失速させた（相手 %.0f vs 自分 %.0f / Clash から %.1fs）"),
 	       *By->GetName(), bUpset ? TEXT(" ⚡UPSET") : TEXT(""), *GetName(),
@@ -187,6 +214,16 @@ static FAutoConsoleVariableRef CVarXGearTurfStealthTest(
 static TAutoConsoleVariable<FString> CVarXGearStealthKey(
 	TEXT("xgear.StealthKey"), TEXT("C"),
 	TEXT("A-1 消灯走行のキー名（例 C / X / F）。リマップ用"));
+// v32 §6 フレア（docs/32。キーは未使用枠 F を既定に選定 — 使用済み = WASD/Shift/Ctrl/Space/
+// Q/E/B/V/R/C/G/マウス左右。裁定は一言で変更可）
+static TAutoConsoleVariable<FString> CVarXGearFlareKey(
+	TEXT("xgear.FlareKey"), TEXT("F"),
+	TEXT("v32 フレア（偽の光）の射出キー。リマップ用（既定 F = 未使用枠）"));
+// フレア連携リグ: この秒に自機を 消灯 → フレア の順で強制発火（「自分は消え、偽者が走る」の無人実証）
+static float GXGearFlareTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearFlareTest(
+	TEXT("xgear.FlareTest"), GXGearFlareTest,
+	TEXT("rig only: force stealth→flare at this session second (0=off)"), ECVF_Cheat);
 // 🔴 不具合27 の**陰性対照**: 退行を意図的に再現して「検出器が検出できるか」を検査する。
 //    検出器を作っただけでは「検出できること」の証明にならない（silent pass の親戚）。
 //    既定 0 = 通常挙動には一切影響しない。
@@ -756,6 +793,48 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		bStealthTestDone = true;
 		TryStealth(TEXT("リグ"));
 	}
+	// v32 §6 連携リグ: 消灯 → フレア（「自分は消え、偽者が走る」= 最強の欺瞞の無人実証）。
+	// 前方 35m に追尾機を置く — フレアは前方へ飛ぶ = 追尾機にとって**本物より近い偽者**になる
+	// （幾何で決定論。後方に置くと偽者の方が遠く、騙しが構造的に起きない）
+	if (GXGearFlareTest > 0.f && IsPlayerControlled()
+	    && GetWorld()->GetTimeSeconds() >= GXGearFlareTest)
+	{
+		GXGearFlareTest = 0.f;   // 一度きり
+		const FVector FwRig = GetActorForwardVector().GetSafeNormal2D();
+		FActorSpawnParameters RigSP;
+		RigSP.SpawnCollisionHandlingOverride =
+			ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		if (AXGearPawn* H = GetWorld()->SpawnActor<AXGearPawn>(
+				AXGearPawn::StaticClass(),
+				GetActorLocation() + FwRig * 35.f * M2CM + FVector(0.f, 0.f, 150.f),
+				FRotator::ZeroRotator, RigSP))
+		{
+			H->ApplyGearScale(V9GearScale);
+			UXGearBotBrain* Brain = NewObject<UXGearBotBrain>(H, TEXT("FlareRigBrain"));
+			Brain->bChasePlayer = true;
+			Brain->RegisterComponent();
+			Brain->InitBot(99, 777, FVector::ZeroVector, 100.f);
+			UE_LOG(LogTemp, Warning, TEXT("[FLARE] リグ: 追尾機 %s を前方 35m に配置（本物 = 自機を追う）"),
+			       *H->GetName());
+		}
+		TryStealth(TEXT("フレア連携リグ"));
+		TryFlare(TEXT("フレア連携リグ（消灯直後）"));
+		// turf 騙しの決定論証明: **所有者なし**の敵性フレアを自機の脇に置く（自分の偽者は
+		// 免疫スキップされるため、xgear.TurfTest の自球に撃たせるには他者の光が要る）
+		FActorSpawnParameters DecoySP;
+		DecoySP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AXGearFlare* Hostile = GetWorld()->SpawnActor<AXGearFlare>(
+				AXGearFlare::StaticClass(),
+				GetActorLocation() + GetActorForwardVector().GetSafeNormal2D() * 8.f * M2CM
+					+ FVector(0.f, 0.f, 30.f),   // 前方 8m = TurfTest の球の近傍（的 10m より近く = 優先される）
+				FRotator::ZeroRotator, DecoySP))
+		{
+			Hostile->Init(nullptr, FVector(0.f, 1.f, 0.f), FLinearColor(2.0f, 0.28f, 0.22f));
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FLARE] リグ: 所有者なしの敵性フレア %s を配置（turf の空砲を誘発）"),
+			       *Hostile->GetName());
+		}
+	}
 
 	// クライアントの受信側（他者の機体）: 補間と見た目だけ。判定は一切走らせない（§0 サーバ権威）
 	if (GetLocalRole() == ROLE_SimulatedProxy)
@@ -1171,6 +1250,14 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 			TryLaunchTurf(TEXT("キー入力"));
 		}
 		bTurfKeyPrev = bGDown;
+		// v32 §6 フレア（docs/32。キー既定 F = 未使用枠から選定 / xgear.FlareKey でリマップ可）
+		const FString FKeyName = CVarXGearFlareKey.GetValueOnGameThread();
+		const bool bFDown = PC->IsInputKeyDown(FKey(FName(*FKeyName)));
+		if (bFDown && !bFlareKeyPrev)
+		{
+			TryFlare(TEXT("キー"));
+		}
+		bFlareKeyPrev = bFDown;
 	}
 }
 
@@ -1790,6 +1877,9 @@ void AXGearPawn::UpdateVitals(float Dt)
 		if (bVulnerable && AboveThrTime >= SentinelDeaggroSec)
 		{
 			bVulnerable = false;
+			// v32 §5: 失速から生きて回復した = この失速の仇候補は無効（帰属はエピソード限り。
+			//   古い Clash が後の自滅執行の仇に化ける誤帰属をここで断つ）
+			LastStallerPawn = nullptr;
 			if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()); GM && IsPlayerControlled())
 			{
 				GM->RecordVulnEnd(false, GetWorld()->GetTimeSeconds() - VulnStartT);   // 逃走成功
@@ -1897,6 +1987,22 @@ void AXGearPawn::ExecuteKill(AActor* Executor)
 		       *GetName(), DeathScoreLoss * 100.f, Before, Score);
 	}
 	ResetEvolution();                    // v12: evo 1 + オーブ進行度リセット（docs/26 §7a Q4）
+	// v32 §5 リベンジ: 執行に至った失速の起点 Clash の相手を仇として保存（docs/32 §5）。
+	//   Guardian/王のみの執行（Clash 起点なし）は LastStallerPawn が空 = マークなし（仕様）。
+	//   マーク窓はリスポーン後に FinishRespawn が開く。
+	if (XGearV32Enabled() && LastStallerPawn && LastStallerPawn != this && !LastStallerPawn->IsDying())
+	{
+		RevengeTarget = LastStallerPawn;
+		RevengeUntil = -1e9f;   // まだ開かない
+		UE_LOG(LogTemp, Log, TEXT("[REVENGE] %s の仇を記録: %s（復帰後 %.0fs マーク）"),
+		       *GetName(), *LastStallerPawn->GetName(), REV_Sec);
+	}
+	else
+	{
+		RevengeTarget = nullptr;
+	}
+	LastStallerPawn = nullptr;
+	// v32 §3: 執行された賞金首の陥落は GameMode（TickBounty）が検知して解除する
 	bVulnerable = false;
 	BelowThrTime = AboveThrTime = 0.f;
 
@@ -1962,6 +2068,15 @@ void AXGearPawn::FinishRespawn()
 		bFadeActive = false;
 	}
 	NotifyClashResult(TEXT("RESPAWN (immunity 5s)"));
+	// v32 §5: 復帰と同時に仇のマーク窓を開く（表示 = TickRevengeRing がローカル分だけ描く =
+	//   「自分にしか見えない」の実装形。徘徊機体は PickRival の重み優遇で同じ悔しさを持つ）
+	if (XGearV32Enabled() && RevengeTarget.IsValid())
+	{
+		RevengeUntil = GetWorld()->GetTimeSeconds() + REV_Sec;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[REVENGE] %s 復帰 — 仇 %s を %.0fs マーク（赤い細環 / 本人にのみ可視）"),
+		       *GetName(), *RevengeTarget->GetName(), REV_Sec);
+	}
 	if (AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld()))
 	{
 		GM->RecordEvent(TEXT("RESPAWN"));
@@ -2040,6 +2155,7 @@ void AXGearPawn::AddScore(float Base, const TCHAR* Why)
 	//          乗算では **×18**、加算では ×5 に収まる（暴発の上限が読める）
 	//   根拠3: 蟲毒 原則3（時間投下返報性）— 6 分の積み上げが終盤 1 回で無に帰すのは返報性の逆
 	const bool bUpset = (FString(Why) == TEXT("UPSET"));
+	const bool bUpsetB = (FString(Why) == TEXT("UPSET_B"));   // v32 §3: 賞金首を討った下剋上
 	if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
 	{
 		if (F1->IsConvergePhase())
@@ -2063,6 +2179,13 @@ void AXGearPawn::AddScore(float Base, const TCHAR* Why)
 		Mul += (SCORE_UpsetMul - 1.f);       // ← 乗算ではなく加算（V14-3）
 		Tag += FString::Printf(TEXT(" 下剋上+%.1f"), SCORE_UpsetMul - 1.f);
 	}
+	else if (bUpsetB)
+	{
+		// v32 §3: 下剋上 ×3 に**さらに +50%**（BOUNTY_BonusMul。加算合成の流儀 V14-3 のまま）
+		Mul += (SCORE_UpsetMul * BOUNTY_BonusMul - 1.f);
+		Tag += FString::Printf(TEXT(" 下剋上+%.1f(賞金首×%.1f)"),
+		                       SCORE_UpsetMul * BOUNTY_BonusMul - 1.f, BOUNTY_BonusMul);
+	}
 	const float Gain = Base * Mul;
 	Score += Gain;
 	const FString W(Why);
@@ -2073,6 +2196,8 @@ void AXGearPawn::AddScore(float Base, const TCHAR* Why)
 	else if (W == TEXT("SHARD"))    { ScoreFromShard += Gain; }
 	else if (W == TEXT("STALL"))    { ScoreFromStall += Gain; }
 	else if (W == TEXT("UPSET"))    { ScoreFromUpset += Gain; ++UpsetCount; }
+	else if (W == TEXT("UPSET_B"))  { ScoreFromUpset += Gain; ++UpsetCount; }   // v32: 賞金首込み
+	else if (W == TEXT("REVENGE"))  { ScoreFromRevenge += Gain; }               // v32 §5
 	UE_LOG(LogTemp, Warning, TEXT("[SCORE] %s %s +%.0f（素点 %.0f ×%.2f%s）→ 合計 %.0f"),
 	       *GetName(), Why, Gain, Base, Mul, *Tag, Score);
 }
@@ -2108,8 +2233,47 @@ void AXGearPawn::GrantOrb()
 	}
 	else
 	{
+		// v32 §4 過食（docs/32）: **成長の頂点（evo3）でさらに食う**と 10s 全 Guardian のヘイト対象。
+		// スコア獲得は通常どおり（上の AddScore は素通し）= 罰は「狙われる」のみ / HP は削らない
+		if (XGearV32Enabled() && EvoStage >= 3 && Need == 0)
+		{
+			GlutUntil = GetWorld()->GetTimeSeconds() + GLUT_Sec;
+			++GlutN;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GLUT] 🔴 %s 過食（evo3 でさらに摂取 / %.0fs / 通算 %d 回）"
+			            TEXT(" — 肥え太った匂いに全 Guardian が気づく（遊撃中の個体も）")),
+			       *GetName(), GLUT_Sec, GlutN);
+		}
 		UE_LOG(LogTemp, Warning, TEXT("[ORB] %s 取得 %d/%d（evo %d のまま）"),
 		       *GetName(), OrbCount, Need, EvoStage);
+	}
+}
+
+// ===== v32 追跡の経済（docs/32）のヘルパ ===================================================
+bool AXGearPawn::IsGlut() const
+{
+	return XGearV32Enabled() && GlutUntil > 0.0 && GetWorld()->GetTimeSeconds() < GlutUntil;
+}
+
+bool AXGearPawn::HasRevengeMarkOn(const AXGearPawn* P) const
+{
+	return P && RevengeTarget.Get() == P && GetWorld()->GetTimeSeconds() <= RevengeUntil;
+}
+
+void AXGearPawn::SetBounty(bool bOn)
+{
+	if (bBounty == bOn)
+	{
+		return;
+	}
+	bBounty = bOn;
+	// 金の発光（機体発光が金色に増す）。強度は TickStealth の一元書き込みが
+	// BOUNTY_GlowMul を掛ける — ここでは色だけを塗り替える（thrall 紫化と同じ流儀）
+	if (UnderGlow)
+	{
+		const FLinearColor Faction = IsPlayerControlled() ? FLinearColor(0.25f, 0.55f, 2.0f)
+		                                                  : FLinearColor(2.0f, 0.28f, 0.22f);
+		UnderGlow->SetLightColor((bOn ? FLinearColor(1.0f, 0.78f, 0.18f) : Faction).ToFColor(true));
 	}
 }
 
@@ -2272,12 +2436,52 @@ void AXGearPawn::NoteSpotted(const TCHAR* By)
 	UE_LOG(LogTemp, Warning, TEXT("[STEALTH] %s は消灯中に見つかった（%s）"), *GetName(), By);
 }
 
+// ===== v32 §6 フレア（docs/32 / A-2 偽の光）================================================
+// 王の視線は騙せない（TickKing は順位 = GetRanking しか見ない。フレアを候補に入れる経路が
+// 構造的に存在しない = 「王は光ではなく順位を見る」の機械保証）。HUD/レーダーにも出さない（§2.1）。
+bool AXGearPawn::TryFlare(const TCHAR* Why)
+{
+	extern bool XGearV32Enabled();
+	if (!XGearV32Enabled() || bDying || FlareCdT > 0.f || Energy < FLARE_Energy)
+	{
+		if (FlareCdT > 0.f)
+		{
+			UE_LOG(LogTemp, Log, TEXT("[FLARE] %s CD 中（残り %.1fs）"), *GetName(), FlareCdT);
+		}
+		return false;
+	}
+	SpendEnergy(FLARE_Energy);
+	FlareCdT = FLARE_CdSec;
+	++FlareUses;
+	const bool bP = IsPlayerControlled();
+	const FLinearColor Col = bP ? FLinearColor(0.25f, 0.55f, 2.0f)
+	                            : FLinearColor(2.0f, 0.28f, 0.22f);
+	const FVector Fw = GetActorForwardVector().GetSafeNormal2D();
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AXGearFlare* F = GetWorld()->SpawnActor<AXGearFlare>(
+			AXGearFlare::StaticClass(),
+			GetActorLocation() + Fw * 3.f * M2CM + FVector(0.f, 0.f, 30.f),
+			FRotator::ZeroRotator, SP))
+	{
+		F->Init(this, Fw, Col);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FLARE] %s 射出（%s / E −%.0f / CD %.0fs / 直進 %.1fs @ %.1fm/s / 自機色%s）"
+		            TEXT(" — 騙されるのは目だけ（王と計器は騙せない）")),
+		       *GetName(), Why, FLARE_Energy, FLARE_CdSec, FLARE_Sec, FLARE_Mps,
+		       IsStealth() ? TEXT(" / **消灯中 = 自分は消え偽者が走る**") : TEXT(""));
+		return true;
+	}
+	return false;
+}
+
 void AXGearPawn::TickStealth(float Dt)
 {
 	if (StealthCd > 0.f)
 	{
 		StealthCd = FMath::Max(0.f, StealthCd - Dt);
 	}
+	FlareCdT = FMath::Max(0.f, FlareCdT - Dt);   // v32 §6（消灯と同じ時計番で減衰）
 	const bool bWas = IsStealth();
 	if (bWas)
 	{
@@ -2298,11 +2502,20 @@ void AXGearPawn::TickStealth(float Dt)
 		StealthFlareT = FMath::Max(0.f, StealthFlareT - Dt);
 	}
 	// 発光の実適用。**寄生光だけは消えない**（下記【暫定裁定 V14-2】）
+	// v32 §3: **賞金首の金も消えない**（押し付けられた呪い族 = docs/31 §2.1。docs/32 の
+	//   「賞金首は消灯しても金の発光が残る」の実装形 = 機体は闇に沈み、金の暈だけが走る）。
+	//【暫定裁定 V32-2】過食の激化光は消灯で**消える**（自分で食った = 自己選択の対価 = 族外。
+	//   Guardian のヘイトは光ではなく匂い = 消灯では逃れられない点は捕食選定と同じ扱い）
 	const bool bNow = IsStealth();
 	const float FlareK = (StealthFlareT > 0.f) ? STL_FlareMul : 1.f;
+	const bool bGoldRemains = XGearV32Enabled() && bBounty;
+	const float V32GlowMul = FMath::Max(bGoldRemains ? BOUNTY_GlowMul : 1.f,
+	                                    IsGlut() ? GLUT_GlowMul : 1.f);
 	if (UnderGlow && !HasParasite())
 	{
-		UnderGlow->SetIntensity(bNow ? 0.f : VIS_UnderGlowIntensity * FlareK);
+		UnderGlow->SetIntensity((bNow && !bGoldRemains)
+		                            ? 0.f
+		                            : VIS_UnderGlowIntensity * FlareK * V32GlowMul);
 	}
 	if (Trail)
 	{
@@ -3351,6 +3564,22 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 		Loser->LastClashBy = Winner;
 		Loser->LastClashAt = GetWorld()->GetTimeSeconds();
 		Loser->LastClashRivalScore = Winner->Score;
+	}
+	// v32 §2 スティール: 「吸収中に他機体の Clash を受けた」を Orb が読む記録（両者に付ける。
+	//   方向 = 各自が弾かれる向き = オーブも同じ向きへ飛ぶ = 衝突ベクトル方向の字義どおり）
+	if (OtherPawn)
+	{
+		const float PvpNow = GetWorld()->GetTimeSeconds();
+		FVector Away = (GetActorLocation() - OtherPawn->GetActorLocation()).GetSafeNormal2D();
+		if (Loser && Winner && Loser != Winner)
+		{
+			Away = (Loser == this) ? AwayFromWinner.GetSafeNormal2D()
+			                       : (-AwayFromWinner).GetSafeNormal2D();
+		}
+		this->LastPvpClashAt = PvpNow;
+		this->LastPvpClashDir = Away;
+		OtherPawn->LastPvpClashAt = PvpNow;
+		OtherPawn->LastPvpClashDir = -Away;
 	}
 	if (Loser)
 	{

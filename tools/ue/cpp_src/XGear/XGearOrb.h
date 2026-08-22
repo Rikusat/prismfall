@@ -49,10 +49,18 @@ public:
 	// v14 C-1 停電: 光柱・発光を落とす/戻す（機体の光だけが残る 10 秒）
 	void SetEnvLightDim(float K);
 
+	// ---- v32 §2 スティール（docs/32）: 拾いかけ状態 ----
+	// 接触即取得を廃し、吸収 0.8s（STEAL_AbsorbSec）を要する。吸収中に**他機体の Clash** を
+	// 受けると衝突ベクトル方向へ弾かれ、再び中立になる（デスボックス現場の小競り合い）。
+	bool IsAbsorbing() const { return Absorber.IsValid(); }
+	class AXGearPawn* AbsorberPawn() const;
+	int32 EjectCount() const { return EjectN; }
+
 protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USphereComponent> Sphere;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Pillar;   // 光の柱
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Thread;   // v32: 光の糸（吸収の可視化）
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> Glow;
 
 private:
@@ -61,4 +69,15 @@ private:
 	float PillarTimer = 0.f;
 	float Spin = 0.f;
 	void SetOrbActive(bool bActive);
+	// ---- v32 §2 スティール ----
+	TWeakObjectPtr<class AXGearPawn> Absorber;
+	float AbsorbT = 0.f;
+	float AbsorbStartWorldT = -1.f;
+	int32 EjectN = 0;              // 弾かれた回数（お手玉防止 = 吸収時間の短縮 =【暫定裁定 V32-1】）
+	float AbsorbNeedSec() const;
+	void StartAbsorb(class AXGearPawn* P);
+	void CancelAbsorb(const TCHAR* Why);
+	void FinishAbsorb();
+	void EjectFrom(class AXGearPawn* P);
+	void UpdateThread(class AXGearPawn* P);
 };

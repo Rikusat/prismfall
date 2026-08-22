@@ -147,14 +147,16 @@ def main():
     #    検収レポートが黙っていた**のが本当の欠陥。実装した要素は必ずここに 1 行足す。
     #    資産の欠落は「今回は出さない」という 1 行で静かに素通りする経路がある（下の未インポート）。
     gate_in = count("[KING] 扉 出現")
-    gate_br = count("扉 破砕")
+    # 🔴 v32 是正: v29 で「破砕（destroyed）」→「開扉（opened）」に設計変更済み（docs/30 §23.1）
+    #    なのに検出器が旧語「破砕」を探し続けて恒常 🔴 だった（検出器の陳腐化 = BuildTag 停滞と同型）。
+    gate_br = count("扉 開扉開始") + count("扉 破砕")   # 旧ログ互換で両方数える
     eye_in = count("目 出現")
     eye_op = count("目 開眼 完了")
     noimp = count("未インポート")
     checks.append((
-        "王の顕現（扉→破砕→目→開眼）が全段そろった",
+        "王の顕現（扉→開扉→目→開眼）が全段そろった",
         gate_in > 0 and gate_br > 0 and eye_in > 0 and eye_op > 0 and noimp == 0,
-        "扉 %d / 破砕 %d / 目 %d / 開眼 %d / 未インポート %d" % (
+        "扉 %d / 開扉 %d / 目 %d / 開眼 %d / 未インポート %d" % (
             gate_in, gate_br, eye_in, eye_op, noimp),
         "🔴 未インポートが 1 以上なら 02_import_ai_assets.py を通していない"
         "（KING_GATE_01 / KING_EYE_01）。0 なのに出ていないなら時刻か配置の問題"))

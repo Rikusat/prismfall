@@ -59,10 +59,14 @@ else:
     add("turn", False, "計測行なし")
 
 # 3) Dash: v1 − v0 ∈ [DV×0.4, DV×1.4]（減衰・キャップ込み）
+# 🔴 v32 是正: 「最後の 1 組」判定は、最後のダッシュが [SMOKE] 終了境界に噛むと
+#    v1 が終了凍結（速度 0 化）で汚染され偽 FAIL になる（実測 Δv=0.54 — 他 3 組は 9.6）。
+#    → **全組の中央値**で判定する（境界外れ値に頑健。ダッシュの能力を測る意図は不変）
 if dash0 and dash1:
-    dv = dash1[-1][0] - dash0[-1][0]
+    dvs = sorted(b[0] - a[0] for a, b in zip(dash0, dash1))
+    dv = dvs[len(dvs) // 2]
     add("dash", DASH_DV * 0.4 <= dv <= DASH_DV * 1.4,
-        f"Δv={dv:.2f} (期待 {DASH_DV:.0f}±)")
+        f"Δv中央値={dv:.2f}（{len(dvs)} 組 {dvs[0]:.2f}〜{dvs[-1]:.2f} / 期待 {DASH_DV:.0f}±）")
 else:
     add("dash", False, f"計測行なし v0={len(dash0)} v1={len(dash1)}")
 

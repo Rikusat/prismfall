@@ -260,6 +260,42 @@ private:
 	void StartBlackout(const TCHAR* Why);
 	bool bTimetableLogged = false;       // v31 時間割 + 衝突監査の一度きりログ
 	bool bConvergeStarted = false;       // 管轄拡大 開始の一度きりログ
+	// ---- v32 §2: スティール検証リグ（xgear.StealTest = 発火秒。無人で
+	//      「A 吸収中 → B 体当たり → 弾き → B 確保」の連鎖を決定論的に作る）----
+	bool bStealTestDone = false;
+	int32 StealTestPhase = -1;           // -1 休止 / 0 A→オーブ / 1 B 突撃 / 2 B→オーブ / 3 完了
+	float StealTestT = 0.f;
+	TWeakObjectPtr<AXGearPawn> StealA, StealB;
+	TWeakObjectPtr<class AXGearOrb> StealOrb;
+	bool bStealBPlaced = false;   // phase1 の正面衝突配置を一度だけ
+	// ---- v32 §5: リベンジ連鎖リグ（xgear.RevengeTest = 発火秒。実コード経路で
+	//      B が私を失速→執行→復帰マーク→私が B を失速 = 復讐成立 まで強制する）----
+	bool bRevTestDone = false;
+	int32 RevTestPhase = -1;
+	float RevTestT = 0.f;
+	TWeakObjectPtr<AXGearPawn> RevB;
+	void TickRevengeTest(float Dt);
+	void TickStealTest(float Dt);
+	// ---- v32 §3: 賞金首（1位 60s 連続 → 成立 / 陥落で解除・再カウント）----
+	void TickBounty(float Dt);
+	TWeakObjectPtr<AXGearPawn> BountyCand;    // いま 1 位を保持している候補
+	float BountyHoldT = 0.f;
+	TWeakObjectPtr<AXGearPawn> BountyPawnW;   // 成立中の賞金首（HUD レーダーが読む）
+public:
+	const AXGearPawn* BountyPawn() const { return BountyPawnW.Get(); }
+private:
+	// ---- v32 §5: リベンジマークの製品テレグラフ（自分にしか見えない赤い細環）----
+	void TickRevengeRing();
+	// ---- v32 §7-2: 相互作用マトリクスの最悪重なりリグ（賞金首×過食×取り込み×群れ反撃の同時）----
+	//      xgear.WorstTest = 発火秒。24s 窓で 生存/HP floor/移動維持 を機械計測（[WORST]）
+	bool bWorstTestDone = false;
+	float WorstT = -1.f;
+	float WorstLogT = 0.f;
+	float WorstHpMin = 1e9f;
+	float WorstSpeedSum = 0.f;
+	int32 WorstSpeedN = 0;
+	float WorstNearMin = 1e9f;
+	void TickWorstTest(float Dt);
 
 	void SpawnChordWalls(int32 Idx, bool bBlocking);
 	void CloseChord(int32 Idx);
