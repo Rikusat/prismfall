@@ -12,6 +12,7 @@
 #include "UnrealClient.h"                // FScreenshotRequest（不具合14 自動スクリーンショット）
 #include "XGearAudio.h"                  // v26 音（docs/29 §7 の検証行）
 #include "XGearTurfBall.h"                // v27 打ち上げ球（docs/31 §8 の検証行）
+#include "XGearBladeShot.h"               // v34 ブレードシュート（docs/34 §4 の検証行）
 #include "XGearHUD.h"
 #include "XGearPawn.h"
 
@@ -234,6 +235,7 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 		OnSmokeEnd();   // VS/F1: 最終サマリを吐いてから落ちる
 		XGearAudio::LogVerification((float)GXGearSmokeSec);   // v26 音（docs/29 §7）
 		XGearTurf::LogVerification((float)GXGearSmokeSec);   // v27 打ち上げ球（docs/31 §8）
+		XGearBlade::LogVerification((float)GXGearSmokeSec);   // v34 ブレードシュート（docs/34 §4）
 		extern int32 GXGearNaNResetCount;
 		if (FrameCount > 0)
 		{

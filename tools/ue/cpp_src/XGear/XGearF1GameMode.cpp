@@ -454,6 +454,27 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			       GXGearRoamBots, Removed);
 		}
 	}
+	// v34 §5 是正: 起動 0 ゲートを「実態」でも数える。v33 の [SESSION] 行は SEED 配置数のみで、
+	// 開始 6 秒の執行ドロップ（不具合38 = 捕食選定の即処刑）を見なかった。
+	// 「開始時のフィールドに箱がない」をスポーン保護明けの t=10 に実測で主張する
+	if (!bOrbCensusDone && SessionTime() >= 10.f)
+	{
+		bOrbCensusDone = true;
+		int32 NSeed = 0, NDrop = 0, NRain = 0, NElse = 0;
+		for (TActorIterator<AXGearOrb> It(GetWorld()); It; ++It)
+		{
+			if (It->SpawnTag == TEXT("SEED")) { ++NSeed; }
+			else if (It->SpawnTag == TEXT("DROP")) { ++NDrop; }
+			else if (It->SpawnTag == TEXT("RAIN")) { ++NRain; }
+			else { ++NElse; }
+		}
+		const int32 NAll = NSeed + NDrop + NRain + NElse;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SESSION] t=10 実態 census: オーブ %d 個（SEED %d / DROP %d / RAIN %d / 他 %d）%s"),
+		       NAll, NSeed, NDrop, NRain, NElse,
+		       NAll == 0 ? TEXT("✅ 開始時のフィールドは空（v34 §5 ゲート）")
+		                 : TEXT("🔴 開始時に箱がある — 不具合38 系の再発を疑う（上のログでソース特定）"));
+	}
 	TickSessionV12(DeltaSeconds);   // v12: フェーズ / 弦封鎖 / 管轄拡大 / ラップ
 	TickBlackout(DeltaSeconds);     // v14 C-1: 停電（v31: 消灯1 60s 固定 + スケジューラ要求）
 	TickKing(DeltaSeconds);         // v18 王: 触手（管轄拡大の身体）+ 視線（常に 1 位を追う）

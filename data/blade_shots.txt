@@ -1,0 +1,7 @@
+# blade_shots.txt — v34 ブレードシュート弾体レジストリ（正典 = docs/34 §1b）
+# 形式: id | 表示名 | mesh
+#   mesh = STD_PROXY（プロキシ = 細長光刃）か <KEY>.glb（assets/ai_models/blade_shot/ に置き、
+#   02 取込後にここを書き換える → コード変更なしで差し替わる。turf_balls.txt と同方式）
+# 統一規格: 全長 0.9m conform / 原点=重心 / 前方 +X / tris ≤30k / PBR / 無彩色（色はランタイム注入）
+# 🔴 検品は glb だけでなく**出荷 uasset の実測**まで（不具合36 の教訓 — [BLADE] 起動ログが検算する）
+BLADE_STD | 標準刃 | STD_PROXY

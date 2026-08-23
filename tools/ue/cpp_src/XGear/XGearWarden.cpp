@@ -785,6 +785,13 @@ AXGearPawn* AXGearWarden::FindSlowestInJurisdiction() const
 		{
 			continue;
 		}
+		// v34 §5 不具合38: スポーン後 GRD_PreyMinAgeSec 未満は候補から除外。
+		// 開始直後・リスポーン直後は全機ほぼ静止 =「最遅」選定が事実上のランダム処刑になっていた
+		// （読み合い成立前の処刑 = 理不尽側。失速 → VULNERABLE → 執行の本経路は不変）
+		if (P->SpawnAgeSec() < GRD_PreyMinAgeSec)
+		{
+			continue;
+		}
 		if (FVector::Dist2D(P->GetActorLocation(), PatrolCenter) / M2CM > JurisdictionR())
 		{
 			continue;

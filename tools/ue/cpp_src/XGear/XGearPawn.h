@@ -185,12 +185,17 @@ public:
 	float TurfBlindMul = 1.f; double TurfBlindUntil = 0.0;
 	int32 TurfActive = 0;     float TurfCdT = 0.f;
 	void TryLaunchTurf(const TCHAR* Why);
+	bool TryFireBlade(const TCHAR* Why);   // v34: ブレードシュート（docs/34。PE 専用・RPM 弾倉）
 	float StealthCd = 0.f;       // 再使用まで
 	float StealthFlareT = 0.f;   // 解除フレアの残り
 	int32 StealthUses = 0;       // 通算使用回数（リザルト/計測）
 	bool bStealthSpotted = false;   // この消灯中に見つかったか（[STEALTH] の被発見有無）
 	bool bStealthKeyPrev = false;   // 押下エッジ検出（押しっぱなしで再発動しない）
 	bool bTurfKeyPrev = false;      // v27 TURF キーのエッジ検出
+	float BladeFireT = 0.f;         // v34: 連射間隔の残り（押しっぱなし連射）
+	float BladeMuzzleCd = 0.f;      // v34: マズル火花の間引き（ShardBurst の灯規律 = v30）
+	float BladeRegenLockT = 0.f;    // v34 [F]: 連射中の受動回復停止窓（BLADE_RegenLockSec）
+	bool bBladeDryLogged = false;   // v34: 失速圏 空撃ちログのエッジ（押しっぱなしスパム防止）
 	bool bStealthTestDone = false;  // 無人検証リグの一度きり発火
 	// v14: 機体エミッシブの MID。消灯で 0 に落とすため **メンバで保持**する
 	//   （従来は SetGearModel 内のローカルで、外から触れなかった）
@@ -285,6 +290,11 @@ public:
 	bool IsVulnerable() const { return bVulnerable; }
 	bool IsImmune() const { return ImmunityTimer > 0.f; }
 	bool IsDying() const { return bDying; }
+	// v34 §5 不具合38: スポーン（初期/リスポーン）からの経過秒。捕食選定の年齢フィルタ用
+	float SpawnAgeSec() const
+	{
+		return GetWorld() ? static_cast<float>(GetWorld()->GetTimeSeconds() - SpawnAgeT0) : 1e9f;
+	}
 	bool IsInCombat() const { return CombatRegenTimer > 0.f; }   // F-1 計測（複合交戦中の被重撃）
 	bool IsChasedByAnyWarden() const { return bChasedByWarden; } // v8 HUD（R-3 警告の引き継ぎ）
 
@@ -482,6 +492,7 @@ private:
 	float VulnStartT = 0.f;
 	float CombatRegenTimer = 0.f;        // 被弾からの回復停止（A-2 combat_regen_delay）
 	float ImmunityTimer = 0.f;           // spawn_immunity_sec
+	double SpawnAgeT0 = 0.0;             // v34 §5: 初期スポーン/リスポーンの時刻（SpawnAgeSec の基準）
 	FVector SpawnLocation = FVector::ZeroVector;
 	float EnergyRegenTimer = 0.f;
 	float SpinFlipTimer = 0.f;

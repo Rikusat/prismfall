@@ -121,6 +121,7 @@ private:
 	                                 // セッション秒はロードヒッチで実秒から遅れ、撮影が噛み合わない実測）
 	bool bHoldAtDone = false;        // xgear.HoldAt（配置検品ホールド）の発火済みフラグ
 	bool bRoamBotsApplied = false;   // v33: xgear.RoamBots の初回 Tick 適用済みフラグ
+	bool bOrbCensusDone = false;     // v34 §5: t=10 実態 census（起動 0 ゲートの是正）発火済み
 	bool bRearTestDone = false;      // v11.2: xgear.RearTest（背後接近リグ）の発火済みフラグ
 	bool bChaseTestDone = false;     // v11.2: xgear.ChaseTest（走行検証リグ）の発火済みフラグ
 	bool bParaTestDone = false;      // v13: xgear.ParaTest（寄生移転リグ）の発火済みフラグ

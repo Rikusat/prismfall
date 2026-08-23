@@ -318,5 +318,37 @@
   "frames": 34754,
   "extra": "",
   "when": "2026-08-23 04:50"
+ },
+ {
+  "label": "v34_worst",
+  "build": "v34",
+  "map": "XGear_F2",
+  "res": "1600x900",
+  "avg_ms": 17.6,
+  "steady_ms": 17.9,
+  "game_ms": 8.5,
+  "render_ms": 17.7,
+  "gpu_ms": 16.7,
+  "bottleneck": "描画スレッド",
+  "nan": 0,
+  "frames": 28127,
+  "extra": "xgear.BladeTest 30, xgear.TurfTest 60, xgear.TurfLifeMul 20, xgear.KingTestSec 90",
+  "when": "2026-08-23 16:32"
+ },
+ {
+  "label": "v34_full",
+  "build": "v34",
+  "map": "XGear_F2",
+  "res": "1600x900",
+  "avg_ms": 14.0,
+  "steady_ms": 13.8,
+  "game_ms": 4.2,
+  "render_ms": 14.1,
+  "gpu_ms": 13.0,
+  "bottleneck": "描画スレッド",
+  "nan": 0,
+  "frames": 35621,
+  "extra": "",
+  "when": "2026-08-23 16:41"
  }
 ]

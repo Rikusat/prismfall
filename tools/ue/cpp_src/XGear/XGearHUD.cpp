@@ -143,26 +143,31 @@ void AXGearHUD::DrawStatusPanel(AXGearPawn* P)
 	Row(TEXT("EN"), P->Energy / EnergyMax, AmberC(),
 	    FString::Printf(TEXT("%.0f / %.0f"), P->Energy, EnergyMax));
 
-	// 🔴 参考画像の「BLADES 6/6」の読み替え = **RPM ゲージ**（CC 推奨 / docs/16 §9.2）。
-	//    刃アイコン列の意匠を保ったまま、点灯数が RPMn に連動する。
-	//    理由: ①R-1「回転が戦闘の核」②RPMn<0.35 が 3s 続くと VULNERABLE = **失速は死に直結**するので
-	//    常時可視であるべき ③EVO は 3 段しか変わらず情報量が低いのでヘッダのバッジへ回した。
+	// v34 §2（docs/34）: BLADES 残弾ゲージ = RPM ゲージと**一体化**（CC 整理案）。
+	// 弾倉は RPM そのもの（1 発 = BLADE_RpmCost）なので二重表示にせず、1 本のバーで
+	// 「回転 = 残弾」を読ませる。刃アイコン列の意匠（Ric 初期モックアップ）は従来どおり、
+	// 右の数値を**撃てる残弾数**へ（失速圏 0.35 までの余裕 ÷ 1 発コスト）。失速圏は赤。
 	const float RpmN = FMath::Clamp(P->RPMn / HND_BurstCap, 0.f, 1.f);
 	const int32 Lit = FMath::CeilToInt(RpmN * UI_BladeSegs);
-	DrawText(TEXT("RPM"), FLinearColor(FColor(150, 160, 180)), X + 8, RY - 1, F);
+	const int32 BladesLeft = FMath::Max(0,
+		FMath::FloorToInt((P->RPMn - SentinelAggroThreshold) / BLADE_RpmCost));
+	DrawText(TEXT("刃"), FLinearColor(FColor(150, 160, 180)), X + 8, RY - 1, F);
 	const float SegW = (W - 52.f - UI_ValueW - (UI_BladeSegs - 1) * 3.f) / UI_BladeSegs;
 	for (int32 i = 0; i < UI_BladeSegs; ++i)
 	{
 		const float SX = X + 52.f + i * (SegW + 3.f);
 		const bool bOn = (i < Lit);
-		const FColor C = P->RPMn > 1.0f ? AmberC() : CyanC();
+		const FColor C = P->RPMn <= SentinelAggroThreshold ? WarnC()
+		                 : (P->RPMn > 1.0f ? AmberC() : CyanC());
 		DrawRect(FLinearColor(bOn ? C : FColor(30, 36, 48, 200)), SX, RY + 2, SegW, UI_BarH);
 	}
 	{
-		const FString V = FString::Printf(TEXT("%d / %d"), Lit, UI_BladeSegs);
+		const FString V = BladesLeft > 0 ? FString::Printf(TEXT("残 %d 発"), BladesLeft)
+		                                 : TEXT("弾切れ");
 		float TW = 0.f, TH = 0.f;
 		GetTextSize(V, TW, TH, F);
-		DrawText(V, FLinearColor(FColor(200, 210, 230)), X + W - TW - 8, RY - 1, F);
+		DrawText(V, FLinearColor(BladesLeft > 0 ? FColor(200, 210, 230) : FColor(255, 120, 120)),
+		         X + W - TW - 8, RY - 1, F);
 	}
 	RY += RowH + 4.f;
 
@@ -511,17 +516,30 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	const float S = UI_ActionSize, G = UI_ActionGap;
 	float X = UI_Margin;
 	const float Y = Canvas->SizeY - UI_Margin - S;
-	// 現行仕様への読み替え（参考画像の BOOST / DASH / SHIELD → 実装済みの 6 アクション）
-	DrawActionIcon(X, Y, TEXT("SHIFT"), TEXT("BOOST"),
+	// v34 §6（docs/34）: 表記を **Ric が読める言葉**に統一（LMB 等の略語を廃止）。
+	// キー刻印（Shift/Space/C/E/F/R/B）は物理キーの名なので残し、**動作名を日本語**にする。
+	// Spin Burst は接触時自動（v34 §3）になったため専用アイコンは撤去（キーがない）。
+	DrawActionIcon(X, Y, TEXT("Shift"), TEXT("ブースト"),
 	               P->Energy > 1.f ? 1.f : 0.f, P->bHndCharging, CyanC());
 	X += S + G;
-	DrawActionIcon(X, Y, TEXT("SPACE"), TEXT("DASH"),
+	DrawActionIcon(X, Y, TEXT("Space"), TEXT("ダッシュ"),
 	               P->DashReadyFrac(), P->DashBoostT > 0.f, CyanC());
+	X += S + G;
+	// v34 §1: 左クリック = ブレードシュート（狩り）。Ready = 残弾あり / 失速圏は暗色
+	{
+		const bool bAmmo = P->RPMn > XGearTuning::SentinelAggroThreshold;
+		DrawActionIcon(X, Y, TEXT("左クリック"), TEXT("射撃"), bAmmo ? 1.f : 0.f,
+		               bAmmo && P->BladeFireT > 0.f, AmberC());
+	}
+	X += S + G;
+	DrawActionIcon(X, Y, TEXT("E"), TEXT("縄張り"),
+	               P->TurfCdT <= 0.f ? 1.f : 1.f - P->TurfCdT / XGearTuning::TURF_CDSec,
+	               P->TurfActive > 0, FColor(120, 200, 255));
 	X += S + G;
 	// 消灯は CD 18s と長い → **残りが読めること**が Ric 要求。数字も併記する
 	{
 		const float RF = P->StealthReadyFrac();
-		DrawActionIcon(X, Y, TEXT("C"), TEXT("DARK"), RF, P->IsStealth(), FColor(150, 120, 255));
+		DrawActionIcon(X, Y, TEXT("C"), TEXT("消灯"), RF, P->IsStealth(), FColor(150, 120, 255));
 		if (RF < 1.f)
 		{
 			UFont* F = GEngine->GetSmallFont();
@@ -532,26 +550,18 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 		}
 	}
 	X += S + G;
-	// v33 §3 新配列: LMB=攻撃（唯一）/ E=turf 設置 / F=フレア（消灯中のみ点灯表示）
-	DrawActionIcon(X, Y, TEXT("LMB"), TEXT("ATK"),
-	               P->BurstReadyFrac(), P->IsBursting(), AmberC());
-	X += S + G;
-	DrawActionIcon(X, Y, TEXT("E"), TEXT("TURF"),
-	               P->TurfCdT <= 0.f ? 1.f : 1.f - P->TurfCdT / XGearTuning::TURF_CDSec,
-	               P->TurfActive > 0, FColor(120, 200, 255));
-	X += S + G;
 	// フレア: 消灯ゲート（v33 §3）— 消灯していない間は CD 満タンでも「撃てない」= 暗色で示す
 	{
 		const bool bGateOpen = XGearTuning::FLARE_NeedStealth == 0 || P->IsStealth();
 		const float RF = P->FlareCdT <= 0.f ? 1.f : 1.f - P->FlareCdT / XGearTuning::FLARE_CdSec;
-		DrawActionIcon(X, Y, TEXT("F"), TEXT("FLARE"), bGateOpen ? RF : 0.f,
+		DrawActionIcon(X, Y, TEXT("F"), TEXT("フレア"), bGateOpen ? RF : 0.f,
 		               bGateOpen && RF >= 1.f, FColor(255, 120, 200));
 	}
 	X += S + G;
-	DrawActionIcon(X, Y, TEXT("R"), TEXT("LOCK"), 1.f, P->GetLockTarget() != nullptr,
+	DrawActionIcon(X, Y, TEXT("R"), TEXT("ロック"), 1.f, P->GetLockTarget() != nullptr,
 	               FColor(255, 200, 80));
 	X += S + G;
-	DrawActionIcon(X, Y, TEXT("B"), TEXT("BRAKE"), 1.f, P->bHndBrake, FColor(200, 210, 230));
+	DrawActionIcon(X, Y, TEXT("B"), TEXT("ブレーキ"), 1.f, P->bHndBrake, FColor(200, 210, 230));
 }
 
 // ================= 中央下: 警告（R-3 の死守分） ======================================
