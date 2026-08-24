@@ -146,3 +146,25 @@ v33 は SEED 全廃+起動0ゲートを報告済み → **ゲートと実態の�
 3. 消灯中の射出=可・発射光で位置が漏れる、で良いか
 4. 弾体 glb の生成タイミングは Ric 任意(§1b のプロンプト使用・
    プロキシで先に手応えを確認してからでも可)
+
+## 9. 不具合39(v34.2 追補・2026-08-24)— 実走クラッシュ「Pure virtual function call」の根治
+
+- 症状: 実走 t≈121s で無言凍結(CRT ダイアログがゲームスレッドを掴む・ログ/UECC/WER に
+  スタックなし)。真因 = ResolveBladeMesh の **raw static メッシュキャッシュ**。
+  刃メッシュへの UPROPERTY 参照は**弾の生存中(1.2s)しか存在しない**ため、弾ゼロの間に
+  エンジン定期 GC(既定 61.1s)が glb 資産ファミリを回収し、キャッシュ(bLoaded 短絡)が
+  解放済み UStaticMesh* を返して次射出の Init()(SetStaticMesh の仮想呼び出し)で落ちた。
+  §1b 第2段の glb 化で**初めて生まれた経路**(プロキシ Cone は ConstructorHelpers =
+  CDO 参照 = GC 対象外)。コールスタックは第2斉射リグの無人再現で機械取得
+  (Init ← TryFireBlade ← Tick。詳細 = REPORT_v34_2.txt)。
+- 🔴 **教訓(恒久規約)**: **raw static での UObject キャッシュ禁止**。フレームを跨いで
+  UObject を保持するなら、AddToRoot(プロセス寿命キャッシュ)/ UPROPERTY・TObjectPtr
+  (所有者の寿命)/ TWeakObjectPtr(失効を検知して再取得)のいずれかで GC と整合を取る。
+  併せて、検証リグには**「参照が消える空白 → 再使用」の経路を必ず入れる**
+  (v34.1 の全検証が通り抜けたのは、リグが連続射出のみで「GC 後の再射出」を含まなかった
+  ため。恒久ガード = BladeTest の第2斉射フェーズ。gc.ForceCollectGarbageEveryFrame 1 で
+  決定論化できる)。
+- 修正 = キャッシュ確定時に AddToRoot(対象 1 メッシュ・解除不要)。解決はプロセスに
+  1 回(bLoaded 短絡)で registry 差し替えは**次回起動から**効くため、プロセス内で旧メッシュが
+  置き換わる経路が存在せず、RemoveFromRoot は不要(ルートは常に高々 1 本)。
+  将来「複数刃・ホットスワップ」を入れる場合はそのタスクで RemoveFromRoot 対応を設計すること。

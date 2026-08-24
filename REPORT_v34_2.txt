@@ -1,0 +1,129 @@
+================================================================================
+REPORT v34.2 — 不具合39: 実走中の Pure virtual function call クラッシュ（根治）
+2026-08-24 / CC（Claude Code）/ cpp v34.2
+================================================================================
+
+■ 0. 結論（先に要点）
+
+  真因 = XGearBladeShot.cpp ResolveBladeMesh() の raw static メッシュキャッシュ。
+  弾ゼロの間にエンジン定期 GC が刃 glb メッシュを回収し、キャッシュ（bLoaded 短絡）が
+  解放済み UStaticMesh* を返し続け、次の射出の Init()（SetStaticMesh/GetBounds の
+  仮想呼び出し）で解放済み vtable に落ちる = Pure virtual function call。
+  v34.1 の glb 受け入れで初めて生まれた経路（プロキシ時代の Cone は CDO 参照 = GC 対象外）。
+
+  修正 = キャッシュ確定時に SM->AddToRoot()（プロセス寿命キャッシュとして GC ルート固定・
+  1 メッシュのみ）。再現リグ（第2斉射 = GC 跨ぎ）で 再現 → 修正 → 非再現 を機械証明。
+
+■ 1. クラッシュ情報の回収（指示 1）
+
+  - Ric セッション実体 = XGear5.log（22:47:2x 起動 / XGear_F2 -game -windowed 1600x900）。
+    **t≈120.6s（13:49:40.56 UTC）でログが無言のまま凍結**（シャットダウン痕跡なし・
+    Fatal 未記録）— CRT ダイアログがゲームスレッドを掴んだまま手動終了された形。
+    証跡 = scratchpad/ric_crash39.log に保全。
+  - Saved\Crashes = 新規なし（最新 08/22）/ %LOCALAPPDATA%\CrashReportClient = 更新なし /
+    Windows イベントログ（App 1000/1001・直近 2h）= 0 件 → **артефакトからのスタック取得は不能**。
+    → 方針転換: 無人再現でスタックを取る（unattended はダイアログが抑止され Fatal 経路で
+    コールスタックがログに残る）。
+
+■ 2. 発生箇所の特定（指示 2 = 再現によるコールスタック取得）
+
+  Ric ログの時系列解析:
+    - 刃の射出は人間の左クリックで断続（初射出 t≈77s / 最終ログ射出 t≈117.0s・
+      斉射 12 発 / 弾は t≈118.2s に全滅）
+    - 凍結 t≈120.6s = **射出ログなしの停止**。[BLADE] 射出ログは Init() 完了後に出る =
+      致命の 1 発はログに残らない → 「凍結 = 次の射出の Init() 内」と整合
+    - GC 周期（既定 61.1s・エンジン起動基準）の第 2 周期が凍結直前に走った位置。直前の
+      t=120 に弦1壁 ×2・寄生消滅・フェーズ切替のアロケーションがあり、解放済みメモリの
+      再利用（それまでの斉射は「解放済みだが未再利用」で偶然無事）まで説明が閉じる
+
+  再現リグ（v34.2 で恒久追加）: BladeTest 判定の 30s 後に**第2斉射**（弾ゼロ期間を挟んで
+  再射出 = 人間の断続射出の無人再現）。gc.ForceCollectGarbageEveryFrame 1 で決定論化。
+
+  再現ラン（修正前バイナリ・nullrhi・unattended）→ **予告した再現点で 2 秒後にクラッシュ**:
+
+    [BLADE] リグ: 第2斉射 開始（GC 跨ぎ = 不具合39 の再現点…）   ← 14:06:18
+    === Critical error: ===                                        ← 14:06:20
+    Fatal error: [WindowsPlatformMisc.cpp] [Line: 774]
+    Pure virtual function being called
+    [Callstack] VCRUNTIME140.dll                     （_purecall）
+    [Callstack] UnrealEditor-Engine.dll              （SetStaticMesh 内部の仮想呼び出し）
+    [Callstack] UnrealEditor-XGear5.dll!AXGearBladeShot::Init()    [XGearBladeShot.cpp:163]
+    [Callstack] UnrealEditor-XGear5.dll!AXGearPawn::TryFireBlade() [XGearPawn.cpp:4117]
+    [Callstack] UnrealEditor-XGear5.dll!AXGearPawn::Tick()         [XGearPawn.cpp:944]
+
+  = 発生箇所（クラス・関数）を機械特定: **AXGearBladeShot::Init() が受け取った
+  ResolveBladeMesh() のキャッシュ済みポインタ**（証跡 = scratchpad/repro39_crash.log）。
+
+■ 3. 真因の機構（なぜ v34.1 で生まれ、なぜ検証を通り抜けたか）
+
+  | 段 | 事実 |
+  |---|---|
+  | 参照構造 | 刃メッシュへの UPROPERTY 参照は**弾の生存中（1.2s）だけ**。弾ゼロ = 参照ゼロ |
+  | GC | エンジン定期 GC（gc.TimeBetweenPurgingPendingKillObjects 既定 61.1s）が資産ファミリ（メッシュ+テクスチャ+MI）を回収 |
+  | キャッシュ | ResolveBladeMesh の static Cached は raw ポインタ + bLoaded 短絡 = **回収を知る手段がない** |
+  | 発火 | GC 後の最初の射出 → Init() の SetStaticMesh/GetBounds → 解放済み vtable → pure call |
+  | v34（プロキシ）が無事だった理由 | Cone は ConstructorHelpers::FObjectFinder = CDO が参照 = GC 対象外 |
+  | v34.1 の全検証が通り抜けた理由 | リグは t=30〜46 に連続射出して以後撃たない = **「GC 後の再射出」がプロトコルに存在しなかった**（本質 = 検証リグの盲点。第2斉射リグで恒久的に塞いだ） |
+  | Ric が 2 分で踏んだ理由 | 人間は断続射出する。第 2 GC 周期 + t=120 のイベント群のメモリ再利用が重なった |
+
+■ 4. 修正（真因のコールスタックに基づく・指示 3）
+
+  ① 根治 = XGearBladeShot.cpp ResolveBladeMesh(): キャッシュ確定時に **SM->AddToRoot()**。
+     プロセス寿命キャッシュとして GC ルートへ固定（対象 1 メッシュ・解除不要。資産ファミリ
+     ごと保持されるため「purge 後の再ロードヒッチ」も同時に消える）。
+  ② 再現リグの恒久化 = BladeTest に第2斉射フェーズ（BPhase 5/6）を追加。
+     毎リグで「GC 跨ぎ後も射出・破棄が生存 = 不具合39 非再現」行が出る = 回帰ガード。
+  ③ 検証導線の穴も閉鎖 = xgear_ready.py の smoke 判定に **Critical error 検知**を追加。
+     （今回、クラッシュしたのに「86s ≥ 100s の半分」で完走ゲートだけ通過し OK 表示に
+     なっていた = silent pass の実例。完走秒数とクラッシュ検知を独立に判定する）
+  ④ BuildTag v34.2（HUD/起動ログで修正の載ったバイナリを実行時確認可能）。
+     DLL 文字列走査で v34.2 実在・旧タグ消滅を確認（不具合34 の mtime 罠対策の定石）。
+
+  確認1件（registry 差し替え時の RemoveFromRoot 経路）:
+     **不要 — 構造的にルートは常に高々 1 本**。ResolveBladeMesh はプロセスに 1 回だけ解決する
+     （static bLoaded の短絡。registry の読取も同じ 1 回に含まれる）ため、**プロセス内で
+     旧メッシュが新メッシュに置き換わる経路が存在しない**。差し替えは「blade_shots.txt を
+     書き換え → 次回起動」でのみ効き（ready 経由なら常に新プロセス）、旧ルートは残らない。
+     エディタ内 PIE 再入でも static が生き、同じ「ルート済み 1 本」を返すだけで増えない。
+     将来「複数刃 / プロセス内ホットスワップ」を設計する時は、そのタスクで
+     RemoveFromRoot（旧）+ AddToRoot（新）の対を入れること（docs/34 §9 に明記済み）。
+
+■ 5. 横展開（同型の残存の全量スイープ・指示「記録は横展開の代わりにならない」）
+
+  | パターン | 件数 | 判定 |
+  |---|---|---|
+  | raw static UObject ポインタ | **1 件のみ**（= 今回の真因。修正済み） | ✅ 残存なし |
+  | static TWeakObjectPtr | 5 件（ShowcaseActor/Pawn の検証リグ系） | ✅ 安全形（破棄で自動 null） |
+  | SetTimer / FTimerManager | 0 件 | ✅ 該当なし |
+  | 動的デリゲート（AddDynamic 等） | 0 件 | ✅ 該当なし |
+  | FTickableGameObject / FTSTicker / AsyncTask | 0 件 | ✅ 該当なし |
+  | SetLifeSpan | 3 件（執行閃光/柱・シャード） | ✅ エンジン管理（アクタ自身の寿命）で安全 |
+  | 毎回 LoadObject（キャッシュなし） | Vfx 発光材 / turf メッシュ / 機体メッシュ ほか | ✅ GC 回収後も再ロードで自己回復する安全形（= 刃だけが「キャッシュして再ロードしない」例外だった） |
+
+■ 6. 再現 → 修正 → 非再現の機械証明 + 長時間ソーク（指示 4）
+
+  | ラン | 条件 | 結果 |
+  |---|---|---|
+  | 再現（修正前） | nullrhi 100s / BladeTest 30 + 第2斉射 / gc.ForceCollectGarbageEveryFrame 1 | 🔴 第2斉射開始 2 秒後に Pure virtual（■2 のスタック）= **再現** |
+  | 非再現（修正後） | 同一コマンド | ✅ 完走。「第2斉射 終了（累計射出 38 / GC 跨ぎ後も射出・破棄が生存 = 不具合39 非再現）」+ ready の新 Critical 検知ゲートも通過 = **再現 → 修正 → 非再現の機械証明成立** |
+  | ソーク1 | 実 RHI 500s worst プロトコル + BladeTest（連射 + GC 跨ぎ第2斉射） | ✅ 完走 30,261 フレーム / 第2斉射 非再現（累計 41 発）/ **avg 16.3ms・steady 16.6ms・NaN 0** = v34.1 同値（修正コスト 0・v34_worst 17.6〜17.9 帯内）/ 台帳 v34_2_worst |
+  | ソーク2 | 同上 2 本目 | ✅ 完走 / 第2斉射 非再現（累計 36 発）/ avg 16.4ms・steady 16.6ms・NaN 0・Critical 0 |
+  | ソーク3 | nullrhi 480s + gc.ForceCollectGarbageEveryFrame 1 + BladeTest（敵対的 GC 常時） | ✅ 完走 [SMOKE] end t=480 / 第2斉射 非再現（累計 50 発）/ NaNResets 0（全周期）/ Critical 0（毎フレーム GC の敵対条件でも生存） |
+
+  = **ソーク 3/3 完走・クラッシュ 0・NaN 0・[PERFW] 帯内（v34_worst 17.6〜17.9 に対し 16.3〜16.4）**。
+
+  検証ゲート（指示の 6 点）:
+  | ゲート | 結果 |
+  |---|---|
+  | ソーク 3/3 完走 | ✅（上表） |
+  | ベンチ 8/8 | ✅ ALL PASS（accel 0.88s/理論 0.93s・dash Δv 中央 9.61・burst 1.30→1.05・bounce 148 件 帯外 0・NaN 0・完走） |
+  | NaN 0 | ✅（全ラン: ソーク 3 本 + ベンチ + 非再現ラン） |
+  | 実 RHI [PERFW] | ✅ steady 16.6ms（v34.1 の 16.4 と同値 = AddToRoot の実行時コスト 0） |
+  | 版間比較 | ✅ **1.00x / 1.00x / 1.00x**（v34 新基準・平均 42.84 vs 42.78 / 発光 2.19% 一致 / 上位 234.58 一致 = 見た目の回帰なし） |
+  | 冷ラン（規約10） | ✅ 完走（fresh-motions 冷スタート + Build + 全コンテンツ 5 本 = 02:26s/10:50s/11:19s/12:325s/13:30s + スモーク 90s。**BuildTag v34.2 起動行 / [GEAR] 退行監査 OK 7 機実メッシュ・プロキシ 0 / t=10 census オーブ 0 / NaN 0 / [SMOKE] end** / Critical 検知ゲート通過） |
+
+■ 7. Ric がやること
+
+  1. `py -3 tools/xgear_ready.py` の 1 コマンド（pull → v34.2 ビルド → 起動）
+  2. HUD 最下行が **v34.2** であることを確認（v34 のままなら旧バイナリ）
+  3. 実走でクラッシュ再発がないか（特に「しばらく撃たない → また撃つ」を意図的に）

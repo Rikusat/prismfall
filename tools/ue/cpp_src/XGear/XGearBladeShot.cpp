@@ -84,6 +84,13 @@ UStaticMesh* ResolveBladeMesh(bool& bOutGlb)
 			TEXT("/Game/XGear/AI/%s/%s_ai/StaticMeshes/%s_ai.%s_ai"), *Stem, *Stem, *Stem, *Stem);
 		if (UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, *MeshPath))
 		{
+			// 🔴 不具合39: このメッシュへの UPROPERTY 参照は弾の生存中（1.2s）しか存在しない。
+			// 弾ゼロの間にエンジン定期 GC（既定 61.1s）が資産ファミリごと回収し、raw static の
+			// Cached（bLoaded 短絡）は解放済み UObject を指し続ける → 次射出の Init()
+			// SetStaticMesh/GetBounds の仮想呼び出しで pure virtual call（実走 t≈121s で確認・
+			// 再現リグ = 第2斉射 + gc.ForceCollectGarbageEveryFrame 1 でスタック取得済み）。
+			// プロセス寿命キャッシュとして GC ルートへ固定する（対象 1 メッシュ・解除不要）。
+			SM->AddToRoot();
 			// 不具合36 の教訓: 「conform 済み」を信じず、出荷 uasset の実測を起動ログへ
 			const FVector Span = SM->GetBounds().BoxExtent * 2.f / M2CM;
 			const TCHAR* Ax = (Span.Y >= Span.X && Span.Y >= Span.Z)

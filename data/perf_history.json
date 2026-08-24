@@ -367,5 +367,21 @@
   "extra": "xgear.BladeTest 30, xgear.TurfTest 60, xgear.TurfLifeMul 20, xgear.KingTestSec 90",
   "when": "2026-08-24 22:23",
   "note": "中断ラン(17:44)と同一プロトコル(BladeTest30/TurfTest60/TurfLifeMul20/KingTestSec90)=worst 系。v34_worst 17.6 と比較する"
+ },
+ {
+  "label": "v34_2_worst",
+  "build": "v34.2",
+  "map": "XGear_F2",
+  "res": "1600x900",
+  "avg_ms": 16.3,
+  "steady_ms": 16.6,
+  "game_ms": 9.8,
+  "render_ms": 16.5,
+  "gpu_ms": 15.8,
+  "bottleneck": "描画スレッド",
+  "nan": 0,
+  "frames": 30261,
+  "extra": "xgear.BladeTest 30, xgear.TurfTest 60, xgear.TurfLifeMul 20, xgear.KingTestSec 90",
+  "when": "2026-08-24 23:20"
  }
 ]

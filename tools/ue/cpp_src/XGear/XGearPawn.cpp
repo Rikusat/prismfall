@@ -928,6 +928,32 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				           : TEXT("⚠ 拒否に到達せず（回復が勝った = 設計値の帯を報告）"));
 			}
 		}
+		// ---- 不具合39 再現リグ（v34.2）: 判定の 30s 後に**第2斉射** ----
+		// 弾ゼロの空白期間にエンジンの定期 GC（既定 61.1s）が挟まると、刃メッシュの静的
+		// キャッシュが回収済みを指す。人間の断続射出（Ric 実走 t≈120.6s のクラッシュ）を
+		// 無人で再現する恒久ガード。gc.ForceCollectGarbageEveryFrame 1 で決定論化できる。
+		if (BPhase == 4 && BSes >= BStartT + 41.f)
+		{
+			BPhase = 5;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[BLADE] リグ: 第2斉射 開始（GC 跨ぎ = 不具合39 の再現点。ここで落ちたら"
+			            "メッシュキャッシュが回収されている）"));
+		}
+		if (BPhase == 5)
+		{
+			if (BladeFireT <= 0.f && TryFireBlade(TEXT("リグ 第2斉射")))
+			{
+				BladeFireT = BLADE_FireSec;
+			}
+			if (BSes >= BStartT + 43.f)
+			{
+				BPhase = 6;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[BLADE] リグ: 第2斉射 終了（累計射出 %d / GC 跨ぎ後も射出・破棄が生存 = "
+				            "不具合39 非再現）"),
+				       XGearBlade::Stats().Fired);
+			}
+		}
 	}
 	Super::Tick(DeltaSeconds);
 	// v34: ブレード系タイマは Tick で一元減衰（PollInput 置きだと AutoPilot で凍る = v27 の罠）

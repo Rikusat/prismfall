@@ -511,6 +511,12 @@ def main():
             [ED, UPROJECT, a.map, "-game", "-nullrhi", "-unattended", "-nosplash", "-log",
              f"-ExecCmds={exec_cmds}"],
             timeout=a.smoke_sec + 480, tag="smoke", step_no="6/6")
+        # 🔴 silent pass 対策その2（不具合39 で実際に踏んだ）: クラッシュしてもプロセスは
+        #    「秒数ゲートを越えてから」死ぬことがある（86s/100s で Critical error を OK 判定した）。
+        #    完走秒数とクラッシュ検知は独立に見る。
+        if "=== Critical error:" in text:
+            fail_with_log("6/6", "無人スモーク（Critical error = クラッシュ検知。"
+                                 "ログ末尾のコールスタックを見よ）", text)
         # 🔴 silent pass 対策（v14 で実際に踏んだ）: プロセスが 0 で終わっても、
         #    **要求した秒数を走っていなければ完走ではない**。実例 = マップパスが
         #    Git Bash に変換されて（/Game/... → C:/Program Files/Git/Game/...）

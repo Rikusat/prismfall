@@ -2977,3 +2977,47 @@ glb 機（registry mesh ≠ STD_PROXY）は**外殻の無彩色 PBR を差し替
   Spin Burst で PE への射撃はしない。AI 側使用 = **CC 半日 1 セッション規模**（pawn 層で自己完結
   済みのため BotBrain から条件付きで呼ぶだけ）。ただし経済/蟲毒/性能の設計裁定 3 点が先
   （推奨 = 既定 OFF の cvar で実装し Ric 実走で裁定）。
+
+## v34.2（2026-08-24）— 不具合39: 実走中の Pure virtual function call（根治・詳細 = REPORT_v34_2.txt）
+
+### ① 回収と特定（推測禁止 → 再現でスタックを取った）
+
+- Ric 実走（v34.2 直前の v34.1 バイナリ・XGear_F2 実機）が **t≈120.6s で無言凍結**
+  （CRT ダイアログがゲームスレッドを掴む型 = ログ/UECC/WER にスタックなし）。
+- 時系列解析: 射出は断続（最終 t≈117.0・弾全滅 t≈118.2）/ 凍結 = 射出ログなしの停止 =
+  「次の射出の Init() 内」/ 定期 GC 第 2 周期 + t=120 の弦1壁・寄生消滅のメモリ再利用と整合。
+- **再現リグを新設**（BladeTest 判定 30s 後の**第2斉射** = GC 跨ぎ再射出の無人再現・恒久ガード）
+  + gc.ForceCollectGarbageEveryFrame 1 → **予告した再現点の 2 秒後に Pure virtual を再現**し
+  コールスタック取得: `AXGearBladeShot::Init() ← AXGearPawn::TryFireBlade() ← Tick()`。
+
+### ② 真因と修正
+
+- 真因 = ResolveBladeMesh() の **raw static メッシュキャッシュ**（bLoaded 短絡）。弾ゼロの間に
+  GC が刃 glb 資産ファミリを回収 → キャッシュが解放済み UStaticMesh* を返し続け →
+  次射出の SetStaticMesh/GetBounds で解放済み vtable = pure call。**v34.1 の glb 化で初めて
+  生まれた経路**（プロキシ Cone は CDO 参照 = GC 対象外）。全検証が通り抜けた理由 =
+  リグに「GC 後の再射出」が存在しなかった（この盲点自体を第2斉射リグで恒久閉鎖）。
+- 修正 = キャッシュ確定時に **SM->AddToRoot()**（プロセス寿命キャッシュとして GC ルート固定）。
+  同一コマンドで**非再現を機械証明**（「第2斉射 終了（累計射出 38 / …不具合39 非再現）」+
+  ready の新クラッシュ検知ゲートも通過）。BuildTag **v34.2**（DLL 文字列走査で実在確認）。
+
+### ③ 横展開（同型の全量スイープ = 記録で代えない）
+
+- raw static UObject ポインタ = **今回の 1 件のみ**（修正済み）/ static TWeakObjectPtr 5 件 =
+  安全形 / SetTimer・動的デリゲート・Tickable・AsyncTask = **0 件** / SetLifeSpan 3 件 =
+  エンジン管理で安全 / 毎回 LoadObject 系（Vfx 材・turf・機体）= 再ロード自己回復で安全
+  （= 刃だけが「キャッシュして再ロードしない」唯一の例外だった）。
+- 検証導線の穴 1 件も閉鎖: ready の smoke 判定が**完走秒数ゲートだけでクラッシュを OK 表示**
+  していた（86s/100s の Critical error を素通り = silent pass の実例）→ Critical error 検知を追加。
+
+### ④ ソーク（8 分級 ×3・連射リグ込み）+ ゲート
+
+- **3/3 完走・クラッシュ 0・NaN 0**: ①実 RHI 500s worst = 30,261 フレーム・avg 16.3/steady 16.6ms
+  （v34.1 同値 = 修正コスト 0・台帳 v34_2_worst）・第2斉射 非再現（41 発） ②同 2 本目 = avg 16.4・
+  非再現（36 発） ③敵対的 GC（毎フレーム強制）480s = [SMOKE] end 完走・非再現（50 発）。
+- ベンチ **8/8 ALL PASS** / 版間比較 **✅ 1.00x**（v34 新基準）/ 冷ラン（規約10）**✅ 完走**
+  （fresh-motions + Build + 全コンテンツ 5 本 + スモーク: BuildTag v34.2・[GEAR] 退行監査 OK・
+  census 0・NaN 0・[SMOKE] end = REPORT_v34_2 ■6）。**検証ゲート 6/6 全通過**。
+- 確認1件（registry 差し替え時の RemoveFromRoot）= **不要が結論**（解決はプロセスに 1 回の
+  static 短絡で旧メッシュが置き換わる経路が存在しない = ルートは常に高々 1 本。将来の
+  複数刃/ホットスワップ時の設計注意は docs/34 §9 に明記）。
