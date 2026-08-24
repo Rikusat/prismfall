@@ -235,6 +235,21 @@ static float GXGearSmtxTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearSmtxTest(
 	TEXT("xgear.SmtxTest"), GXGearSmtxTest,
 	TEXT("v35 リグ: この秒に発火（投擲/転倒 2.5s/境界 r6/自爆/回避帯を無人実証。0=無効）"), ECVF_Cheat);
+// v36 リグ（docs/37 §5）: 照準一致の格子テスト（画面四隅含む 9 点 + ネット 3 点）
+static float GXGearAimGridTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearAimGridTest(
+	TEXT("xgear.AimGridTest"), GXGearAimGridTest,
+	TEXT("v36 リグ: この秒に発火（クリック画面座標→着弾方向の一致を格子で機械検証。0=無効）"), ECVF_Cheat);
+// v36 リグ（docs/37 §5）: リーンの実測（上限角・中央復帰・R/T 競合遷移）
+static float GXGearLeanTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearLeanTest(
+	TEXT("xgear.LeanTest"), GXGearLeanTest,
+	TEXT("v36 リグ: この秒に発火（リーン上限角/復帰/R・T 競合を無人実測。0=無効）"), ECVF_Cheat);
+// v36 リグ（docs/37 §5）: PE 静穏の陰性対照（撃破後 40m 内の同種が加速しない）
+static float GXGearCalmTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearCalmTest(
+	TEXT("xgear.CalmTest"), GXGearCalmTest,
+	TEXT("v36 リグ: この秒に発火（捕獲後の同種 40m の収束形質不在を無人実証。0=無効）"), ECVF_Cheat);
 // v35 PE バウンスの検証カウンタ（docs/36 §4 = 貫通 0 の機械証明。分母 = 反発数）
 static int32 GXGearMobBounceN = 0;
 static int32 GXGearMobPenetrationN = 0;
@@ -896,6 +911,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		const float BSes = float(GetWorld()->GetTimeSeconds());
 		static TWeakObjectPtr<AXGearMob> BladeTgt;
 		static TWeakObjectPtr<AXGearPawn> KbTgt;
+		static TWeakObjectPtr<AXGearPawn> KbTgt2;   // v36: 遠距離の的（12m 境界 A/B）
 		static FVector BladePinLoc = FVector::ZeroVector;
 		static int32 BPhase = 0;   // 0=未発火 1=弾幕A(対PE無効) 2=弾幕B(対機体KB) 3=撃ち尽くし 4=判定済み
 		static float BStartT = 0.f;
@@ -963,18 +979,31 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				       AFired, AVoid0, PeHp0, PeHp1,
 				       FMath::IsNearlyEqual(PeHp0, PeHp1, 0.1f)
 				           ? TEXT("✅ 不変 = PE 無効") : TEXT("🔴 変動 = §1 違反"));
-				// KB 的 = 無脳の機体を前方 12m に生成（FlareTest と同型・Brain なし = ほぼ静止）
+				// v36（docs/37 §3・§5）: KB 的を**二的**（近接帯 10.5m / 遠距離 14.5m）に —
+				// 12m 境界の A/B（命中半径 1.2m のブレを跨がない配置。境界の精度は
+				// [SHOT] 命中行の**飛行距離実測**が担う = 配置精度と判定精度の分離）
 				FActorSpawnParameters RigSP;
 				RigSP.SpawnCollisionHandlingOverride =
 					ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 				const FVector Fw = GetActorForwardVector().GetSafeNormal2D();
+				const FVector Right = FVector::CrossProduct(FVector::UpVector, Fw).GetSafeNormal2D();
 				KbTgt = GetWorld()->SpawnActor<AXGearPawn>(
 					AXGearPawn::StaticClass(),
-					GetActorLocation() + Fw * 12.f * M2CM + FVector(0, 0, 150.f),
+					GetActorLocation() + Fw * 10.5f * M2CM - Right * 2.5f * M2CM
+						+ FVector(0, 0, 150.f),
+					FRotator::ZeroRotator, RigSP);
+				KbTgt2 = GetWorld()->SpawnActor<AXGearPawn>(
+					AXGearPawn::StaticClass(),
+					GetActorLocation() + Fw * 14.5f * M2CM + Right * 2.5f * M2CM
+						+ FVector(0, 0, 150.f),
 					FRotator::ZeroRotator, RigSP);
 				if (KbTgt.IsValid())
 				{
 					KbTgt->ApplyGearScale(V9GearScale);
+				}
+				if (KbTgt2.IsValid())
+				{
+					KbTgt2->ApplyGearScale(V9GearScale);
 				}
 				BFired = XGearBlade::Stats().Fired;
 				BHits0 = XGearBlade::Stats().GearHits;
@@ -982,25 +1011,39 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		}
 		if (BPhase == 2)
 		{
-			if (BladeFireT <= 0.f && KbTgt.IsValid())
+			if (BladeFireT <= 0.f)
 			{
-				const FVector Aim = (KbTgt->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
-				if (TryFireBlade(TEXT("リグB 対機体"), &Aim))
+				// 交互に撃つ（近接帯 → チップあり全力 KB / 遠距離 → 減衰 KB・チップなし）
+				AXGearPawn* Tgt = ((XGearBlade::Stats().Fired % 2) == 0)
+					? KbTgt.Get() : KbTgt2.Get();
+				if (!Tgt)
 				{
-					BladeFireT = BLADE_FireSec;
+					Tgt = KbTgt.IsValid() ? KbTgt.Get() : KbTgt2.Get();
+				}
+				if (Tgt)
+				{
+					const FVector Aim =
+						(Tgt->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+					if (TryFireBlade(TEXT("リグB 対機体"), &Aim))
+					{
+						BladeFireT = BLADE_FireSec;
+					}
 				}
 			}
-			if (BSes >= BStartT + 4.0f)
+			if (BSes >= BStartT + 4.6f)
 			{
 				BPhase = 3;
 				BFired = XGearBlade::Stats().Fired - BFired;
 				BHits0 = XGearBlade::Stats().GearHits - BHits0;
-				const float KbSpd = KbTgt.IsValid() ? KbTgt->GetVelocity().Size2D() / M2CM : -1.f;
-				const float KbHp = KbTgt.IsValid() ? KbTgt->HP : -1.f;
+				const float KbSpdA = KbTgt.IsValid() ? KbTgt->GetVelocity().Size2D() / M2CM : -1.f;
+				const float KbSpdB = KbTgt2.IsValid() ? KbTgt2->GetVelocity().Size2D() / M2CM : -1.f;
+				const float RpmA = KbTgt.IsValid() ? KbTgt->RPMn : -1.f;
+				const float RpmB = KbTgt2.IsValid() ? KbTgt2->RPMn : -1.f;
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[SHOT] リグ: 弾幕B 終了（射出 %d / 対機体 命中 %d / 的の速度 %.1fm/s = "
-				            "KB 実測 / 的 HP %.0f 不変検算）→ 撃ち尽くし導線へ"),
-				       BFired, BHits0, KbSpd, KbHp);
+				       TEXT("[SHOT] リグ: 弾幕B 終了（射出 %d / 命中 %d / 近接的(10.5m) 残速 %.1fm/s "
+				            "RPMn %.3f = チップ跡 / 遠的(14.5m) 残速 %.1fm/s RPMn %.3f = 不削・減衰 KB。"
+				            "帯別の実距離は [SHOT] 命中行）→ 撃ち尽くし導線へ"),
+				       BFired, BHits0, KbSpdA, RpmA, KbSpdB, RpmB);
 			}
 		}
 		if (BPhase == 3)
@@ -1277,6 +1320,336 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			       TEXT("[SMTX] リグ判定: 回避 %d/%d（0%% でも 100%% でもないこと = docs/35 §6 の帯）/ "
 			            "転倒尺の実測は [SMTX] FLIP 起床 行 / 湧き %d・拾得 %d は無人ラン集計"),
 			       EscOk, EscN, XGearSmtx::Stats().Spawned, XGearSmtx::Stats().Picked);
+		}
+	}
+	// ---- v36 AimGridTest（docs/37 §5: クリック画面座標 → 着弾方向の一致・四隅含む 9+3 点）----
+	if (GXGearAimGridTest > 0.f && Cast<APlayerController>(GetController()))
+	{
+		APlayerController* GPC = Cast<APlayerController>(GetController());
+		const float GSes = float(GetWorld()->GetTimeSeconds());
+		static int32 GPhase = 0;          // 0=待機 1=射撃 9 点 2=ネット 3 点 3=完了
+		static int32 GIdx = 0;
+		static float GNextT = 0.f;
+		static float GMaxErrDeg = 0.f;
+		static int32 GOk = 0, GN = 0;
+		static FVector GExpect = FVector::ForwardVector;
+		static bool GPending = false;
+		static const float GPts[9][2] = {{0.04f, 0.04f}, {0.5f, 0.04f}, {0.96f, 0.04f},
+		                                 {0.04f, 0.5f},  {0.5f, 0.5f}, {0.96f, 0.5f},
+		                                 {0.04f, 0.96f}, {0.5f, 0.96f}, {0.96f, 0.96f}};
+		if (GPhase == 0 && GSes >= GXGearAimGridTest)
+		{
+			GPhase = 1;
+			GIdx = 0;
+			GNextT = GSes;
+			DebugHoldAt(GetActorLocation(), 16.f);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[AIM] 格子テスト開始（射撃 9 点 = 四隅・辺中・中央 + ネット 3 点。"
+			            "製品照準パイプライン = TestCursorPx 注入 → デプロジェクト → 弾道）"));
+		}
+		if (GPending)
+		{
+			// 直前に発射した弾の**実弾道**を読む（発射の次 tick = 弾が実在する）
+			GPending = false;
+			float BestLife = 1e9f;
+			FVector Actual = FVector::ZeroVector;
+			if (GPhase == 1)
+			{
+				for (TActorIterator<AXGearBladeShot> It(GetWorld()); It; ++It)
+				{
+					if (It->GetLifeT() < BestLife)   // 最小 LifeT = 直前の 1 発
+					{
+						BestLife = It->GetLifeT();
+						Actual = It->GetVelDir();
+					}
+				}
+			}
+			else
+			{
+				for (TActorIterator<AXGearCaptureNet> It(GetWorld()); It; ++It)
+				{
+					if (It->GetLifeT() < BestLife)
+					{
+						BestLife = It->GetLifeT();
+						Actual = It->GetVelDir();
+					}
+				}
+			}
+			if (!Actual.IsNearlyZero())
+			{
+				const float Dot = FVector::DotProduct(GExpect, Actual);
+				const float ErrDeg = FMath::RadiansToDegrees(
+					FMath::Acos(FMath::Clamp(Dot, -1.f, 1.f)));
+				GMaxErrDeg = FMath::Max(GMaxErrDeg, ErrDeg);
+				++GN;
+				if (ErrDeg <= 2.f)
+				{
+					++GOk;
+				}
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[AIM] 格子 %d（%s）: 期待レイと実弾道の角度誤差 %.2f°%s"),
+				       GN, GPhase == 1 ? TEXT("射撃") : TEXT("ネット"), ErrDeg,
+				       ErrDeg <= 2.f ? TEXT(" ✅") : TEXT(" 🔴 >2°"));
+			}
+		}
+		if ((GPhase == 1 || GPhase == 2) && GSes >= GNextT && BladeFireT <= 0.f)
+		{
+			int32 VX = 0, VY = 0;
+			GPC->GetViewportSize(VX, VY);
+			if (VX > 0)
+			{
+				const int32 P9 = (GPhase == 1) ? GIdx : (GIdx * 4);   // ネットは 0/4/8 = 隅・中央・隅
+				TestCursorPx = FVector2D(GPts[P9][0] * VX, GPts[P9][1] * VY);
+				FVector WO, WD;
+				if (GPC->DeprojectScreenPositionToWorld(TestCursorPx.X, TestCursorPx.Y, WO, WD))
+				{
+					GExpect = WD.GetSafeNormal2D();
+				}
+				bool bFired = false;
+				if (GPhase == 1)
+				{
+					bFired = TryFireBlade(TEXT("リグ 格子"));   // 製品カーソル経路（注入座標を読む）
+					if (bFired)
+					{
+						BladeFireT = BLADE_FireSec;
+					}
+				}
+				else if (NetCdT <= 0.f)
+				{
+					TryLaunchNet(TEXT("リグ 格子"));   // DirOverride なし = 製品カーソル経路
+					bFired = true;
+				}
+				if (bFired)
+				{
+					GPending = true;
+					++GIdx;
+					GNextT = GSes + ((GPhase == 2) ? NET_CdSec + 0.2f : 0.4f);
+					if (GPhase == 1 && GIdx >= 9)
+					{
+						GPhase = 2;
+						GIdx = 0;
+					}
+					else if (GPhase == 2 && GIdx >= 3)
+					{
+						GPhase = 3;
+					}
+				}
+			}
+		}
+		else if (GPhase == 3)
+		{
+			GPhase = 4;
+			TestCursorPx = FVector2D(-1.f, -1.f);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[AIM] 格子テスト判定: %d/%d 点が誤差 ≤2° / 最大誤差 %.2f°（%s）"),
+			       GOk, GN, GMaxErrDeg,
+			       (GOk == GN && GN >= 11) ? TEXT("✅ 照準一致") : TEXT("🔴 要調査"));
+		}
+	}
+	// ---- v36 LeanTest（docs/37 §5: リーン上限角・中央復帰・R/T 競合の無人実測）----
+	if (GXGearLeanTest > 0.f && Cast<APlayerController>(GetController()))
+	{
+		APlayerController* LPC = Cast<APlayerController>(GetController());
+		const float LSes = float(GetWorld()->GetTimeSeconds());
+		static int32 LPhase = 0;
+		static float LT0 = 0.f;
+		static double LBackT0 = -1.0;
+		if (LPhase == 0 && LSes >= GXGearLeanTest)
+		{
+			LPhase = 1;
+			LT0 = LSes;
+			// 🔴 ホールド禁止: DebugHoldAt はホールド中の入力処理（PollInputV2 = リーン計算）ごと
+			// 止める（dbg 空白 = ホールド窓の完全一致で実測特定）。AutoPilot 0 なら無入力で静止する
+			UE_LOG(LogTemp, Warning, TEXT("[LEAN] リグ開始（右→左→上→下→復帰→R 競合→T 無効）"));
+		}
+		auto SetCur = [&](float U, float Vv)
+		{
+			int32 VX = 0, VY = 0;
+			LPC->GetViewportSize(VX, VY);
+			TestCursorPx = FVector2D(U * VX, Vv * VY);
+		};
+		if (LPhase >= 1 && LPhase <= 7)
+		{
+			const float El = LSes - LT0;
+			if (LPhase == 1)
+			{
+				SetCur(0.98f, 0.5f);
+				if (El >= 2.f)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[LEAN] 右端 2.0s: yaw %+.1f°（上限 %.0f°）%s"),
+					       LookYawOffset, CAM_LeanYawMaxDeg,
+					       FMath::Abs(LookYawOffset - CAM_LeanYawMaxDeg) < 3.f ? TEXT("✅") : TEXT("⚠"));
+					LPhase = 2;
+					LT0 = LSes;
+				}
+			}
+			else if (LPhase == 2)
+			{
+				SetCur(0.02f, 0.5f);
+				if (El >= 2.f)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[LEAN] 左端 2.0s: yaw %+.1f°（上限 −%.0f°）%s"),
+					       LookYawOffset, CAM_LeanYawMaxDeg,
+					       FMath::Abs(LookYawOffset + CAM_LeanYawMaxDeg) < 3.f ? TEXT("✅") : TEXT("⚠"));
+					LPhase = 3;
+					LT0 = LSes;
+				}
+			}
+			else if (LPhase == 3)
+			{
+				SetCur(0.5f, 0.02f);
+				if (El >= 2.f)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[LEAN] 上端 2.0s: pitch %+.1f°（上限 +%.0f°）%s"),
+					       LeanPitch, CAM_LeanPitchUpDeg,
+					       FMath::Abs(LeanPitch - CAM_LeanPitchUpDeg) < 3.f ? TEXT("✅") : TEXT("⚠"));
+					LPhase = 4;
+					LT0 = LSes;
+				}
+			}
+			else if (LPhase == 4)
+			{
+				SetCur(0.5f, 0.98f);
+				if (El >= 2.f)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[LEAN] 下端 2.0s: pitch %+.1f°（上限 −%.0f°）%s"),
+					       LeanPitch, CAM_LeanPitchDownDeg,
+					       FMath::Abs(LeanPitch + CAM_LeanPitchDownDeg) < 3.f ? TEXT("✅") : TEXT("⚠"));
+					LPhase = 5;
+					LT0 = LSes;
+					LBackT0 = LSes;
+				}
+			}
+			else if (LPhase == 5)
+			{
+				SetCur(0.5f, 0.5f);   // 中央帯 → 復帰
+				if (FMath::Abs(LookYawOffset) < 2.f && FMath::Abs(LeanPitch) < 2.f)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[LEAN] 中央復帰: %.2fs で |2°| 内 ✅"),
+					       LSes - float(LBackT0));
+					LPhase = 6;
+					LT0 = LSes;
+				}
+				else if (El > 4.f)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[LEAN] 🔴 中央復帰が 4s 超（yaw %.1f pitch %.1f）"),
+					       LookYawOffset, LeanPitch);
+					LPhase = 6;
+					LT0 = LSes;
+				}
+			}
+			else if (LPhase == 6)
+			{
+				// R 競合: ロック中はリーンよりロック追従が優先 = リーンは中央へ。
+				// 🔴 直接代入は UpdateLockOn（R 非押下 = 解除側）と tick 内で競合して消える
+				// （初走・再走の 🔴 で実測）→ **既存 LockTest リグ（R 押下相当の製品経路）を合成**
+				SetCur(0.98f, 0.5f);
+				GXGearLockTest = 1.f;   // 1s 周期の R 押下相当（v27 リグの流用 = 製品取得経路）
+				if (El >= 2.5f)
+				{
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[LEAN] R 競合 2.5s（カーソル右端 + LockTest ロック中）: yaw %+.1f°"
+					            "（ロック優先 = リーン 0 へ）%s"),
+					       LookYawOffset, FMath::Abs(LookYawOffset) < 3.f ? TEXT("✅") : TEXT("🔴"));
+					GXGearLockTest = 0.f;
+					LockTarget = nullptr;
+					LPhase = 7;
+					LT0 = LSes;
+				}
+			}
+			else if (LPhase == 7)
+			{
+				bRigRearView = true;
+				SetCur(0.98f, 0.02f);
+				if (El >= 2.f)
+				{
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[LEAN] T 競合 2.0s（後方視点 + カーソル隅）: yaw %+.1f° pitch %+.1f°"
+					            "（リーン無効 = 0 へ）%s"),
+					       LookYawOffset, LeanPitch,
+					       (FMath::Abs(LookYawOffset) < 3.f && FMath::Abs(LeanPitch) < 3.f)
+					           ? TEXT("✅") : TEXT("🔴"));
+					bRigRearView = false;
+					TestCursorPx = FVector2D(-1.f, -1.f);
+					LPhase = 8;
+				}
+			}
+		}
+	}
+	// ---- v36 CalmTest（docs/37 §5: 静穏の陰性対照 = 撃破後 40m 内の同種に収束形質がない）----
+	if (GXGearCalmTest > 0.f && Cast<APlayerController>(GetController()))
+	{
+		const float CSes = float(GetWorld()->GetTimeSeconds());
+		static int32 CPhase = 0;
+		static float CT0 = 0.f;
+		static FString CSpecies;
+		static FVector CDeathLoc = FVector::ZeroVector;
+		static TWeakObjectPtr<AXGearMob> CProbe;
+		static FVector CProbeP0 = FVector::ZeroVector;
+		if (CPhase == 0 && CSes >= GXGearCalmTest)
+		{
+			// 同種が 40m 内に残る組み合わせを選ぶ（陰性対照の分母を確保）
+			for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+			{
+				AXGearMob* M = *It;
+				if (M->MobState == EMobState::Dead || M->MobState == EMobState::Return)
+				{
+					continue;
+				}
+				for (TActorIterator<AXGearMob> It2(GetWorld()); It2; ++It2)
+				{
+					if (*It2 != M && It2->ModelKey == M->ModelKey
+					    && It2->MobState != EMobState::Dead
+					    && FVector::Dist2D(It2->GetActorLocation(), M->GetActorLocation()) / M2CM <= 40.f)
+					{
+						CPhase = 1;
+						CT0 = CSes;
+						CSpecies = M->ModelKey;
+						CDeathLoc = M->GetActorLocation();
+						CProbe = *It2;
+						CProbeP0 = It2->GetActorLocation();
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[MOB] 静穏検査開始: %s を捕獲 → 40m 内の同種 %s を 2.5s 観測"),
+						       *M->GetName(), *It2->GetName());
+						M->CaptureMob(this);   // リグ捕獲（死の副作用は本物と同一経路）
+						break;
+					}
+				}
+				if (CPhase == 1)
+				{
+					break;
+				}
+			}
+		}
+		if (CPhase == 1 && CSes >= CT0 + 2.5f)
+		{
+			CPhase = 2;
+			int32 NNear = 0, NAvenging = 0, NAggro = 0;
+			for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+			{
+				if (It->ModelKey == CSpecies && It->MobState != EMobState::Dead
+				    && FVector::Dist2D(It->GetActorLocation(), CDeathLoc) / M2CM <= 40.f)
+				{
+					++NNear;
+					if (It->IsAvenging())
+					{
+						++NAvenging;
+					}
+					if (It->MobState == EMobState::Alert || It->MobState == EMobState::Chase)
+					{
+						++NAggro;
+					}
+				}
+			}
+			const float ProbeMps = CProbe.IsValid()
+				? FVector::Dist2D(CProbe->GetActorLocation(), CProbeP0) / M2CM / 2.5f : -1.f;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[MOB] 静穏検査: 同種 40m 内 %d 体 / 収束(avenge) %d / Alert・Chase %d / "
+			            "観測個体の平均速度 %.2fm/s（calm 上限 %.1f）= %s"),
+			       NNear, NAvenging, NAggro, ProbeMps, MOB_CalmMoveMps * 1.5f,
+			       (NAvenging == 0 && NAggro == 0
+			        && (ProbeMps < 0.f || ProbeMps <= MOB_CalmMoveMps * 1.5f))
+			           ? TEXT("✅ 陰性 = 群れの反撃は不在") : TEXT("🔴 収束形質が残存"));
 		}
 	}
 	// ---- v35 AutoPilot のネット狩り（無人ランの経済計測 = docs/36 §7「経済の連続性」の分子）----
@@ -1814,25 +2187,61 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	}
 	bPrevFlip = bFlip;
 
-	// 自由視点（±60°・0.8s 無操作で 240°/s 復帰）+ RMB 後方視点
-	float Dx = 0.f, Dy = 0.f;
-	PC->GetInputMouseDelta(Dx, Dy);
-	if (FMath::Abs(Dx) > 0.05f)
+	// v36（docs/37 §2）: 自由視点（マウス Δ の首振り ±60°）→ **フリーカーソル + 視点リーン**へ
+	// 置換。基底 = v10 確定チェイスカム（不変）。リーンは LookYawOffset（既存チャネル）+
+	// LeanPitch のオフセット層。R ロック中は既存のロック追従（DesiredYaw）が優先 = リーンは
+	// 中央へ復帰 / T 後方視点中は無効（後方はリーンの外）。K-10 不変 = プレイヤー駆動。
+	if (!bCursorInit)
 	{
-		LookYawOffset = FMath::Clamp(LookYawOffset + Dx * 1.2f, -CAM_LookMax, CAM_LookMax);
-		LookIdleT = 0.f;
+		bCursorInit = true;
+		PC->bShowMouseCursor = true;   // フリーカーソル常時表示（製品 UI = F1 規約対象外）
+		FInputModeGameAndUI Mode;
+		Mode.SetHideCursorDuringCapture(false);
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
+		PC->SetInputMode(Mode);
+		UE_LOG(LogTemp, Warning, TEXT("[AIM] フリーカーソル ON（docs/37 §2 = 視点誘導&エイム）"));
 	}
-	else
+	bRearView = PC->IsInputKeyDown(EKeys::T) || bRigRearView;   // v35 移設のまま（T+Shift 存続）
 	{
-		LookIdleT += Dt;
-		if (LookIdleT > CAM_RecenterDelay)
+		float MX = 0.f, MY = 0.f;
+		int32 VX = 0, VY = 0;
+		PC->GetViewportSize(VX, VY);
+		float YawTgt = 0.f, PitchTgt = 0.f;
+		if (GetAimScreenPos(PC, MX, MY) && VX > 0 && VY > 0 && !bRearView && !LockTarget.IsValid())
 		{
-			LookYawOffset = FMath::FInterpConstantTo(LookYawOffset, 0.f, Dt, CAM_RecenterRate);
+			const float U = (MX / VX - 0.5f) * 2.f;
+			const float Vv = (0.5f - MY / VY) * 2.f;
+			auto Zone = [](float A)
+			{
+				const float M = FMath::Max(0.f, FMath::Abs(A) - CAM_LeanDeadzone)
+					/ (1.f - CAM_LeanDeadzone);
+				return FMath::Sign(A) * FMath::Min(M, 1.f);
+			};
+			YawTgt = Zone(U) * CAM_LeanYawMaxDeg;
+			const float ZV = Zone(Vv);
+			PitchTgt = (ZV > 0.f) ? ZV * CAM_LeanPitchUpDeg : ZV * CAM_LeanPitchDownDeg;
+		}
+		const bool bIn = FMath::Abs(YawTgt) > FMath::Abs(LookYawOffset)
+			|| FMath::Abs(PitchTgt) > FMath::Abs(LeanPitch);
+		const float Spd = bIn ? CAM_LeanInSpeed : CAM_LeanBackSpeed;
+		LookYawOffset = FMath::FInterpTo(LookYawOffset, YawTgt, Dt, Spd);
+		LeanPitch = FMath::FInterpTo(LeanPitch, PitchTgt, Dt, Spd);
+		// リグ計器（LeanTest 中のみ 0.5s ごと）: 経路の実測（どこで 0 になるかの切り分け）
+		static double GLeanDbgT = 0.0;
+		if (GXGearLeanTest > 0.f && GetWorld()->GetTimeSeconds() > GLeanDbgT + 0.5)
+		{
+			GLeanDbgT = GetWorld()->GetTimeSeconds();
+			float DMX = 0.f, DMY = 0.f;
+			const bool bPos = GetAimScreenPos(PC, DMX, DMY);
+			int32 DVX = 0, DVY = 0;
+			PC->GetViewportSize(DVX, DVY);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[LEAN] dbg pos=%d (%.0f,%.0f) vp=(%d,%d) tgt=(%.1f,%.1f) 適用=(%.1f,%.1f) "
+			            "rear=%d lock=%d dt=%.3f"),
+			       bPos ? 1 : 0, DMX, DMY, DVX, DVY, YawTgt, PitchTgt,
+			       LookYawOffset, LeanPitch, bRearView ? 1 : 0, LockTarget.IsValid() ? 1 : 0, Dt);
 		}
 	}
-	// v35: 後方視点は **T** へ移設（RMB = 電磁ネットに割当。視点ブースト X は bRearView 参照の
-	// ままなので T+Shift のコンボとして存続 = [F] 報告済み・docs/18 v35 追補）
-	bRearView = PC->IsInputKeyDown(EKeys::T);
 	// v14 A-1 消灯走行: CFG のキー名を解決して押下エッジで発動（既定 C / xgear.StealthKey）
 	{
 		const FString KeyName = CVarXGearStealthKey.GetValueOnGameThread();
@@ -1953,9 +2362,10 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	// v25 撮影リグ: 天の扉（仰角 25〜43°）と目は**既定のほぼ水平カメラ（-1°）では画角外**。
 	//    「実見できなかった」を実装の不在と取り違えないために、撮影時だけ見上げる。
 	//    既定 -999 = 無効 = 実プレイ経路は完全に不変。
+	// v36: リーンのピッチ・オフセット層（docs/37 §2。基底 CAM_V10Pitch は不変のまま加算）
 	const float Pitch = (GXGearCamPitch > -900.f)
 		? GXGearCamPitch
-		: CAM_V10Pitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
+		: CAM_V10Pitch + LeanPitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
 	// ドリフトバンクも CamV2 でのみ
 	const float RollTgt = (bDyn && bHndDrifting) ? -HndSteer * CAM_DriftBankDeg : 0.f;
 	CamRollSmooth = FMath::FInterpTo(CamRollSmooth, RollTgt, Dt, 5.f);
@@ -4585,10 +4995,11 @@ bool AXGearPawn::TryFireBlade(const TCHAR* Why, const FVector* DirOverride)
 	}
 	else if (APlayerController* PCA = Cast<APlayerController>(GetController()))
 	{
-		int32 VX = 0, VY = 0;
-		PCA->GetViewportSize(VX, VY);
+		// v36（docs/37 §2）: 画面中央固定 → **カーソル位置**のワールドレイへ（フリーカーソル照準）
+		float MX = 0.f, MY = 0.f;
 		FVector WOrig, WDir;
-		if (VX > 0 && PCA->DeprojectScreenPositionToWorld(VX * 0.5f, VY * 0.5f, WOrig, WDir))
+		if (GetAimScreenPos(PCA, MX, MY)
+		    && PCA->DeprojectScreenPositionToWorld(MX, MY, WOrig, WDir))
 		{
 			const FVector Flat = WDir.GetSafeNormal2D();
 			if (!Flat.IsNearlyZero())
@@ -4642,15 +5053,16 @@ void AXGearPawn::TryLaunchNet(const TCHAR* Why, const FVector* DirOverride)
 	}
 	else if (APlayerController* PCA = Cast<APlayerController>(GetController()))
 	{
-		int32 VX = 0, VY = 0;
-		PCA->GetViewportSize(VX, VY);
+		// v36（docs/37 §2）: ネットも**カーソル位置**のワールドレイへ（全武器のカーソルレイ化）
+		float MX = 0.f, MY = 0.f;
 		FVector WOrig, WDir;
-		if (VX > 0 && PCA->DeprojectScreenPositionToWorld(VX * 0.5f, VY * 0.5f, WOrig, WDir))
+		if (GetAimScreenPos(PCA, MX, MY)
+		    && PCA->DeprojectScreenPositionToWorld(MX, MY, WOrig, WDir))
 		{
 			const FVector Flat = WDir.GetSafeNormal2D();
 			if (!Flat.IsNearlyZero())
 			{
-				Dir = Flat;   // 自由なアングル = カーソル狙い（docs/36 §2）
+				Dir = Flat;
 			}
 		}
 	}
@@ -4677,11 +5089,13 @@ float AXGearPawn::NetSizeM() const
 }
 
 // ---- v35 押し出す銃の被弾側（docs/36 §1）------------------------------------------------
-float AXGearPawn::ApplyShotKnockback(const FVector& RayDir)
+float AXGearPawn::ApplyShotKnockback(const FVector& RayDir, float Mul)
 {
-	// 射線方向へのインパルス（撃たれてきた方向の反対へ飛ぶ）。HP・RPM には一切触れない
-	Movement->AddVelocityCms(RayDir.GetSafeNormal2D() * SHOT_KnockbackMps * M2CM);
-	return SHOT_KnockbackMps;
+	// 射線方向へのインパルス（撃たれてきた方向の反対へ飛ぶ）。HP には一切触れない。
+	// v36: Mul = 距離減衰（docs/37 §3）。RPM チップは呼び出し側（近接帯のみ）が別途適用する
+	const float Kb = SHOT_KnockbackMps * FMath::Clamp(Mul, 0.f, 1.f);
+	Movement->AddVelocityCms(RayDir.GetSafeNormal2D() * Kb * M2CM);
+	return Kb;
 }
 
 FLinearColor AXGearPawn::GetTintColor() const
@@ -4697,6 +5111,29 @@ FLinearColor AXGearPawn::GetTintColor() const
 float AXGearPawn::BladeCostNow() const
 {
 	return BLADE_RpmCost / XGearEvoCombat::Row(EvoStage).MagMult;
+}
+
+// ---- v36 フリーカーソル照準（docs/37 §2）--------------------------------------------------
+bool AXGearPawn::GetAimScreenPos(APlayerController* PC, float& OutX, float& OutY) const
+{
+	if (TestCursorPx.X >= 0.f)
+	{
+		OutX = TestCursorPx.X;   // リグ注入（製品パイプラインのデプロジェクト以降を検証）
+		OutY = TestCursorPx.Y;
+		return true;
+	}
+	if (PC && PC->GetMousePosition(OutX, OutY))
+	{
+		return true;
+	}
+	int32 VX = 0, VY = 0;
+	if (PC)
+	{
+		PC->GetViewportSize(VX, VY);
+	}
+	OutX = VX * 0.5f;   // フォールバック = 中央（無人 RenderOffscreen でカーソルが無い環境）
+	OutY = VY * 0.5f;
+	return VX > 0;
 }
 
 void AXGearPawn::PlayFeedbackThump(float Level, float ToneHz, const TCHAR* Tag)

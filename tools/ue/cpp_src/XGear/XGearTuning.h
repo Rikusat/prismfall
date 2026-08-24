@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v35 (2026-08-25 捕獲ネット/押し出す銃/セムテックス = docs/35・36)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v36 (2026-08-25 カーソル照準/PE 静穏化/近接化/網 = docs/37)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -404,6 +404,32 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// ---- v35 PE 物理（docs/36 §4 = バウンス化・貫通 0）---------------------------------------
 	constexpr float MOB_BounceEN     = 0.60f; // 反発係数（壁バウンス e_n 0.60 と同系 = 理不尽にしない）
 	constexpr float MOB_BounceMinMps = 1.5f;  // 最低分離速度（張り付き防止）
+
+	// ---- v36 フリーカーソル照準・視点リーン（docs/37 §2。基底 = v10 チェイスカム不変）--------
+	constexpr float CAM_LeanYawMaxDeg   = 35.f;  // カーソル左右端でのヨー・オフセット上限
+	constexpr float CAM_LeanPitchUpDeg  = 18.f;  // 上リーン（天空の扉 271m/目 330m を見上げる駆動）
+	constexpr float CAM_LeanPitchDownDeg = 8.f;  // 下リーン
+	constexpr float CAM_LeanDeadzone    = 0.15f; // 中央帯（この範囲では中央復帰）
+	constexpr float CAM_LeanInSpeed     = 6.f;   // リーン追従の補間速度
+	constexpr float CAM_LeanBackSpeed   = 4.f;   // 中央復帰の補間速度
+
+	// ---- v36 ブレード近接化（docs/37 §3 = ナイフファイトの武器）------------------------------
+	constexpr float SHOT_MeleeRM        = 12.f;  // 近接帯: この飛行距離以下は全力
+	constexpr float SHOT_MeleeFalloffEndM = 40.f; // 減衰の終端（この距離で最小倍率へ）
+	constexpr float SHOT_MeleeKbMinMul  = 0.3f;  // 遠距離の KB 最小倍率（遠距離狙撃の否定）
+	constexpr float SHOT_MeleeRpmChip   = 0.03f; // 近接命中の RPM チップ小（Clash が削る前例に連なる。
+	                                             // 死の経路 = 執行のみは不変 = RPM は生命ではない）
+	constexpr int32 SHOT_MeleeChipOn    = 1;     // 既定 ON（Ric 確認事項 §7-1。0 = ノックバックのみ）
+
+	// ---- v36 PE 静穏化（docs/37 §4 = フィールドに滞在する生き物）-----------------------------
+	constexpr float MOB_CalmWanderRM    = 6.f;   // 滞在+微動の徘徊半径
+	constexpr float MOB_CalmMoveMps     = 0.6f;  // 微動速度（turf SLOW でさらに鈍る = 捕獲補助）
+
+	// ---- v36 網の UE 実装（docs/37 §1b = サイズ=見た目=判定の三一致）--------------------------
+	constexpr float NET_DeploySec       = 0.15f; // 展開（プロング方位から網が張る）
+	constexpr float NET_WrapSec         = 0.25f; // 包む（PE を目掛けて収縮）
+	constexpr int32 NET_StripN          = 8;     // 網の骨（エッジビーム相当のエミッシブ・ワイヤ本数）
+	constexpr float NET_AnchorRM        = 0.25f; // 規約アンカー半径（glb ソケット非依存 = 個体差に頑健）
 
 	inline const FMobSpec MobSpecs[] = {
 		{TEXT("MON_CRYSTAL_SPIDER"), 14, 30, 10, 7.0f, 120, 1.0f, 1.0f, 12, 20, 0.85f, 0.90f, 1,

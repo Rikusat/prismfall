@@ -122,11 +122,16 @@ void LogVerification(float SessionSec)
 	}
 	UE_LOG(LogTemp, Warning, TEXT("===== [SHOT] v35 検証（docs/36 §7）t=%.0fs ====="), SessionSec);
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[SHOT] 射出 %d / 対機体 命中 %d（KB 平均 %.2fm/s・射線 cos 平均 %.3f）/ "
-	            "PE 着弾 %d（全て無効 = 弾消滅のみ）/ 失速圏拒否 %d / RPM 消費 %.3f（設計 %.3f = %s）"),
-	       S.Fired, S.GearHits,
+	       TEXT("[SHOT] 射出 %d / 対機体 命中 %d（近接帯 %d・KB 平均 %.2fm/s・射線 cos 平均 %.3f）/ "
+	            "チップ合計 %.3f（設計 %.3f = %s）/ PE 着弾 %d（全て無効）/ 失速圏拒否 %d / "
+	            "RPM 消費 %.3f（設計 %.3f = %s）"),
+	       S.Fired, S.GearHits, S.MeleeHits,
 	       S.GearHits > 0 ? S.KbSumMps / S.GearHits : 0.f,
 	       S.GearHits > 0 ? S.KbDirDotSum / S.GearHits : 0.f,
+	       S.ChipSum, S.MeleeHits * (SHOT_MeleeChipOn != 0 ? SHOT_MeleeRpmChip : 0.f),
+	       FMath::IsNearlyEqual(S.ChipSum,
+	                            S.MeleeHits * (SHOT_MeleeChipOn != 0 ? SHOT_MeleeRpmChip : 0.f),
+	                            0.001f) ? TEXT("✅") : TEXT("🔴"),
 	       S.PEVoidHits, S.DryRefusals, S.RpmSpent, S.RpmCostExpected,
 	       FMath::IsNearlyEqual(S.RpmSpent, S.RpmCostExpected, 0.001f)
 	           ? TEXT("✅ 一致") : TEXT("🔴 不一致"));
@@ -249,19 +254,43 @@ void AXGearBladeShot::Tick(float Dt)
 		if (D <= SHOT_GearHitRM)
 		{
 			const FVector Ray = Vel.GetSafeNormal2D();   // 射線方向 = 撃たれてきた方向の反対へ飛ぶ
+			// v36（docs/37 §3）: 近接の有効打 — 飛行距離 ≤12m は全力 + RPM チップ小 /
+			// 遠方は減衰（12→40m で 1.0→0.3 線形・最小 ×0.3）= 遠距離狙撃の否定
+			const float FlightM = LifeT * BLADE_Mps;
+			const bool bMelee = FlightM <= SHOT_MeleeRM;
+			const float KbMul = bMelee ? 1.f
+				: FMath::Max(SHOT_MeleeKbMinMul,
+				             1.f - (FlightM - SHOT_MeleeRM)
+				                 / (SHOT_MeleeFalloffEndM - SHOT_MeleeRM)
+				                 * (1.f - SHOT_MeleeKbMinMul));
 			const float HpBefore = P->HP;
 			const float RpmBefore = P->RPMn;
-			const float KbApplied = P->ApplyShotKnockback(Ray);
+			const float KbApplied = P->ApplyShotKnockback(Ray, KbMul);
+			float Chip = 0.f;
+			if (bMelee && SHOT_MeleeChipOn != 0)
+			{
+				// チップ小（Clash が RPM を削る前例に連なる。死の経路 = 執行のみは不変）
+				Chip = SHOT_MeleeRpmChip;
+				P->RPMn = FMath::Max(0.f, P->RPMn - Chip);
+			}
 			FBladeStats& S = XGearBlade::Stats();
 			++S.GearHits;
+			if (bMelee)
+			{
+				++S.MeleeHits;
+				S.ChipSum += Chip;
+			}
 			S.KbSumMps += KbApplied;
-			S.KbDirDotSum += 1.f;   // 適用方向 = Ray そのもの（実測は [SHOT] 命中行の速度読み戻し）
+			S.KbDirDotSum += 1.f;
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[SHOT] 命中 → %s（KB %.1fm/s 射線方向 / HP %.0f→%.0f RPMn %.2f→%.2f = "
-			            "**不削の検算** / by %s）"),
-			       *P->GetName(), KbApplied, HpBefore, P->HP, RpmBefore, P->RPMn,
+			       TEXT("[SHOT] 命中 → %s（飛行 %.1fm %s / KB %.1fm/s ×%.2f / HP %.0f→%.0f 不変 / "
+			            "RPMn %.3f→%.3f%s / by %s）"),
+			       *P->GetName(), FlightM,
+			       bMelee ? TEXT("**近接帯**") : TEXT("遠距離"),
+			       KbApplied, KbMul, HpBefore, P->HP, RpmBefore, P->RPMn,
+			       bMelee && Chip > 0.f ? TEXT("（チップ小 = 設計どおり）") : TEXT("（不削）"),
 			       Shooter.IsValid() ? *Shooter->GetName() : TEXT("?"));
-			AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(), Tint, 0.30f);
+			AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(), Tint, bMelee ? 0.40f : 0.26f);
 			Destroy();
 			return;
 		}

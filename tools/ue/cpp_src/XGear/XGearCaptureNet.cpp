@@ -173,6 +173,28 @@ void AXGearCaptureNet::Init(AXGearPawn* InShooter, const FVector& Dir, const FLi
 void AXGearCaptureNet::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	// ---- v36（docs/37 §1b）: 展開 → 包む（判定はサイズで確定済み・実行は包み終わり）----
+	if (Phase == 1)
+	{
+		PhaseT += Dt;
+		UpdateNetStrips(0.f);
+		if (PhaseT >= NET_DeploySec)
+		{
+			Phase = 2;
+			PhaseT = 0.f;
+		}
+		return;
+	}
+	if (Phase == 2)
+	{
+		PhaseT += Dt;
+		UpdateNetStrips(FMath::Clamp(PhaseT / NET_WrapSec, 0.f, 1.f));
+		if (PhaseT >= NET_WrapSec)
+		{
+			ResolveDeploy();
+		}
+		return;
+	}
 	LifeT += Dt;
 	if (LifeT >= NET_RangeM / NET_Mps)
 	{
@@ -181,11 +203,13 @@ void AXGearCaptureNet::Tick(float Dt)
 		Destroy();
 		return;
 	}
+	// 飛行中は高速スピン = 剛体感（docs/37 §1a「回転の有無で状態を語る」。展開で停止）
+	Body->AddLocalRotation(FRotator(0.f, 720.f * Dt, 0.f));
 	const FVector A = GetActorLocation();
 	const FVector B = A + Vel * Dt;
 	SetActorLocation(B);
 
-	// ---- 捕獲判定: **PE のみ**（docs/36 §2 = 機体・Guardian・王・turf には無効）----
+	// ---- 接触検知: **PE のみ**（docs/36 §2 = 機体・Guardian・王・turf には無効）----
 	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
 	{
 		AXGearMob* M = *It;
@@ -202,46 +226,7 @@ void AXGearCaptureNet::Tick(float Dt)
 		const float CapR = M->GetSimpleCollisionRadius() / M2CM;
 		if (D <= NET_HitRM + CapR)
 		{
-			const float SpanM = M->GameplaySpanM();
-			if (NetSizeM + 0.001f >= SpanM)
-			{
-				// 捕獲成立: 包む → 吸収 → スコア（帰属 = 射手へ**直接** = 不具合33 型の帰属切れなし）
-				++XGearNet::Stats().Captures;
-				const float Pts = SpanM * SCORE_MobPerSpanM;   // 表示用の素点（倍率は GameMode 側）
-				UE_LOG(LogTemp, Warning,
-				       TEXT("[NET] 捕獲 成立 → %s（差し渡し %.2fm ≤ ネット %.2fm / by %s / 素点 %.0f）"),
-				       *M->GetName(), SpanM, NetSizeM,
-				       Shooter.IsValid() ? *Shooter->GetName() : TEXT("?"), Pts);
-				// 演出: ネット展開（自機色の環）+ 吸収の流れ（R-7 但し書き = 軽量・視界阻害なし）
-				AXGearShardBurst::SpawnBurst(GetWorld(), M->GetActorLocation(), Tint, 0.55f);
-				if (Shooter.IsValid())
-				{
-					AXGearShardBurst::SpawnBurst(
-						GetWorld(),
-						(M->GetActorLocation() + Shooter->GetActorLocation()) * 0.5f, Tint, 0.30f);
-				}
-				if (Shooter.IsValid())
-				{
-					Shooter->PlayFeedbackThump(0.55f, 850.f, TEXT("捕獲成立"));
-				}
-				M->CaptureMob(Shooter.Get());
-				Destroy();
-				return;
-			}
-			// サイズ不足: 弾かれる（PE は逃げない・ペナルティなし = docs/36 §2）
-			++XGearNet::Stats().SizeRefusals;
-			UE_LOG(LogTemp, Warning,
-			       TEXT("[NET] サイズ不足 → %s（差し渡し %.2fm > ネット %.2fm）ネットが弾かれた"
-			            "（PE は逃げない・ペナルティなし）"),
-			       *M->GetName(), SpanM, NetSizeM);
-			AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(),
-			                             FLinearColor(0.9f, 0.9f, 1.0f), 0.22f);
-			if (Shooter.IsValid())
-			{
-				// docs/36 §2 の字義「弾かれる演出+専用音」（高い短音 = 成立 850Hz と聞き分く）
-				Shooter->PlayFeedbackThump(0.45f, 1500.f, TEXT("ネット弾かれ（サイズ不足）"));
-			}
-			Destroy();
+			StartDeploy(M);
 			return;
 		}
 	}
@@ -270,4 +255,116 @@ void AXGearCaptureNet::Tick(float Dt)
 			++XGearNet::Stats().PassThroughGuard;
 		}
 	}
+}
+
+// ---- v36（docs/37 §1b）: 網の展開シーケンス ------------------------------------------------
+void AXGearCaptureNet::StartDeploy(AXGearMob* Target)
+{
+	Phase = 1;
+	PhaseT = 0.f;
+	DeployTarget = Target;
+	Vel = FVector::ZeroVector;   // その場で展開（スピン停止 = 状態遷移を回転で語る）
+	DeployFw = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+	if (DeployFw.IsNearlyZero())
+	{
+		DeployFw = GetActorForwardVector().GetSafeNormal2D();
+	}
+	const float SpanM = Target->GameplaySpanM();
+	bWillCapture = NetSizeM + 0.001f >= SpanM;
+	// 網の骨 = エミッシブ・ワイヤ（v30 灯規律 = 新規ライト禁止・エミッシブのみ。
+	// Niagara 案は uasset バイナリ増（docs/13 §16）を伴うため既存文法で代替 = [F] 報告）
+	UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	for (int32 i = 0; i < NET_StripN && Cyl; ++i)
+	{
+		UStaticMeshComponent* S = NewObject<UStaticMeshComponent>(this);
+		S->SetupAttachment(RootComponent);
+		S->SetUsingAbsoluteLocation(true);
+		S->SetUsingAbsoluteRotation(true);
+		S->SetUsingAbsoluteScale(true);
+		S->RegisterComponent();
+		S->SetStaticMesh(Cyl);
+		S->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		S->SetCastShadow(false);
+		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 2.6f))
+		{
+			S->SetMaterial(0, Mid);
+		}
+		Strips.Add(S);
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[NET] 展開 %.2fm 網（対象 %s 差し渡し %.2fm → %s / 骨 %d 本・アンカー = 規約位置 "
+	            "r%.2fm 4 方位 = glb ソケット非依存）"),
+	       NetSizeM, *Target->GetName(), SpanM,
+	       bWillCapture ? TEXT("包む") : TEXT("弾かれる見込み"), NET_StripN, NET_AnchorRM);
+	UpdateNetStrips(0.f);
+}
+
+void AXGearCaptureNet::UpdateNetStrips(float WrapK)
+{
+	// サイズ = 見た目 = 判定の三一致（R-3）: 傘の縁の直径 = NetSizeM そのもの
+	const FVector C = GetActorLocation();
+	const FVector E1 = FVector::CrossProduct(FVector::UpVector, DeployFw).GetSafeNormal();
+	const FVector E2 = FVector::UpVector;
+	const float OpenK = (Phase == 1) ? FMath::Clamp(PhaseT / NET_DeploySec, 0.f, 1.f) : 1.f;
+	const float RimR = OpenK * NetSizeM * 0.5f * M2CM;
+	const FVector RimC = C + DeployFw * 0.6f * M2CM;
+	const FVector TgtC = DeployTarget.IsValid() ? DeployTarget->GetActorLocation() : RimC;
+	for (int32 i = 0; i < Strips.Num(); ++i)
+	{
+		const float Th = 2.f * PI * i / FMath::Max(1, Strips.Num());
+		const FVector Perp = E1 * FMath::Cos(Th) + E2 * FMath::Sin(Th);
+		const FVector Anchor = C + Perp * NET_AnchorRM * M2CM;   // 規約アンカー（中心から r の方位）
+		FVector Rim = RimC + Perp * RimR;
+		Rim = FMath::Lerp(Rim, TgtC, WrapK);   // 包む = 縁が対象へ収縮
+		const FVector Mid = (Anchor + Rim) * 0.5f;
+		const FVector Span = Rim - Anchor;
+		const float LenCm = FMath::Max(Span.Size(), 1.f);
+		Strips[i]->SetWorldLocation(Mid);
+		Strips[i]->SetWorldRotation(FRotationMatrix::MakeFromZ(Span.GetSafeNormal()).Rotator());
+		Strips[i]->SetWorldScale3D(FVector(0.04f, 0.04f, LenCm / 100.f));
+	}
+}
+
+void AXGearCaptureNet::ResolveDeploy()
+{
+	AXGearMob* M = DeployTarget.Get();
+	if (!M || M->MobState == EMobState::Dead)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[NET] 包み中に対象消失 → 霧散（判定なし）"));
+		Destroy();
+		return;
+	}
+	const float SpanM = M->GameplaySpanM();
+	if (bWillCapture)
+	{
+		// 捕獲成立: 吸収（帰属 = 射手へ**直接** = 不具合33 型の帰属切れなし）
+		++XGearNet::Stats().Captures;
+		const float Pts = SpanM * SCORE_MobPerSpanM;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[NET] 捕獲 成立 → %s（差し渡し %.2fm ≤ ネット %.2fm / by %s / 素点 %.0f）"),
+		       *M->GetName(), SpanM, NetSizeM,
+		       Shooter.IsValid() ? *Shooter->GetName() : TEXT("?"), Pts);
+		AXGearShardBurst::SpawnBurst(GetWorld(), M->GetActorLocation(), Tint, 0.55f);
+		if (Shooter.IsValid())
+		{
+			AXGearShardBurst::SpawnBurst(
+				GetWorld(), (M->GetActorLocation() + Shooter->GetActorLocation()) * 0.5f, Tint, 0.30f);
+			Shooter->PlayFeedbackThump(0.55f, 850.f, TEXT("捕獲成立"));
+		}
+		M->CaptureMob(Shooter.Get());
+		Destroy();
+		return;
+	}
+	// サイズ不足: 網が裂けて霧散（docs/37 §1b の専用演出 + 専用音。PE は逃げない）
+	++XGearNet::Stats().SizeRefusals;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[NET] サイズ不足 → %s（差し渡し %.2fm > ネット %.2fm）網が裂けて霧散"
+	            "（PE は逃げない・ペナルティなし）"),
+	       *M->GetName(), SpanM, NetSizeM);
+	AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(), FLinearColor(0.9f, 0.9f, 1.0f), 0.30f);
+	if (Shooter.IsValid())
+	{
+		Shooter->PlayFeedbackThump(0.45f, 1500.f, TEXT("ネット弾かれ（サイズ不足）"));
+	}
+	Destroy();
 }

@@ -25,6 +25,15 @@ static FAutoConsoleVariableRef CVarXGearMobAI(
 	TEXT("xgear.MobAI"), GXGearMobAI,
 	TEXT("1 = docs/19 mob FSM active (default), 0 = static point-enemy fallback"));
 
+// v36（docs/37 §4）: PE 静穏化 —「フィールドに滞在する生き物」。1 = 静穏（既定）:
+// aggro/追跡と群れの反撃を持たず、滞在+微動（wander 6m・0.6m/s）のみ。
+// 維持 = 金 PE / バウンス物理 / turf SLOW / 取り込まれた者（王の演出 = xgear.KingThrall が別 CFG）。
+// 0 = v35 以前の挙動へ完全復帰（戻せる変更）。
+static int32 GXGearPECalm = 1;
+static FAutoConsoleVariableRef CVarXGearPECalm(
+	TEXT("xgear.PECalm"), GXGearPECalm,
+	TEXT("v36 docs/37 §4: 1=PE 静穏化（既定・滞在+微動） / 0=旧挙動（aggro+群れの反撃）"), ECVF_Cheat);
+
 // 🔴 v8.1 設計変更3（Ric 裁定「PE は体当たりで狩る対象」）: 0 = PE は攻撃しない（既定）。
 // docs/19 §2/§5 の攻撃仕様は凍結・保存 — 1 で旧挙動へ即復帰（テレグラフは Guardian 専用に存続）
 static int32 GXGearPEAttack = 0;
@@ -126,8 +135,9 @@ void AXGearMob::BeginPlay()
 	SpawnLoc = GetActorLocation();
 	WanderTarget = SpawnLoc;
 	SetMobState(EMobState::Idle);
-	UE_LOG(LogTemp, Log, TEXT("[MOB] %s ACTIVE aggro=%.0fm leash=%.0fm hp=%.0f mass=%.2f edge=%.2f pack=%d peAttack=%d"),
-	       *ModelKey, Spec->AggroR, Spec->LeashR, Spec->Hp, Spec->Mass, Spec->Edge, PackIndex, GXGearPEAttack);
+	UE_LOG(LogTemp, Log, TEXT("[MOB] %s ACTIVE aggro=%.0fm leash=%.0fm hp=%.0f mass=%.2f edge=%.2f pack=%d peAttack=%d calm=%d"),
+	       *ModelKey, Spec->AggroR, Spec->LeashR, Spec->Hp, Spec->Mass, Spec->Edge, PackIndex,
+	       GXGearPEAttack, GXGearPECalm);
 }
 
 // ステート名の単一真実源（固定長配列を使わない = 不具合26/30 と同型の事故を構造的に防ぐ）
@@ -364,7 +374,8 @@ void AXGearMob::DieMob()
 	}
 	// ---- v31 タスク3: 群れの反撃（同種・PACK_AvengeRM 内 / docs/19 社会 aggro の転用）----
 	//    「狩れば狩るほど場が荒れる」。攻撃はしない（体当たりの圧のみ = 設計変更3 維持）
-	if (XGearV31Enabled() && Killer)
+	// v36（docs/37 §4）: 静穏化 = 群れの反撃を撤廃（陰性対照 = 撃破後 40m 内の同種が加速しない）
+	if (XGearV31Enabled() && Killer && !GXGearPECalm)
 	{
 		int32 NAvenge = 0;
 		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
@@ -823,51 +834,58 @@ void AXGearMob::Tick(float DeltaSeconds)
 	case EMobState::Wander:
 	{
 		// 近接 aggro（前方 120° 円錐 = aggro_r / 全周 = ×0.5）
-		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		// v36（docs/37 §4）: 静穏化 = aggro/追跡を持たない（脅威ではなくフィールドの獲物）。
+		// 取り込まれた者（王の演出）は TickThrall 別系のまま = 維持
+		if (!GXGearPECalm)
 		{
-			AXGearPawn* P = *It;
-			if (P->IsDying() || P->IsImmune() || P->bSessionFrozen)   // 凍結中は無視（不具合16）
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 			{
-				continue;
+				AXGearPawn* P = *It;
+				if (P->IsDying() || P->IsImmune() || P->bSessionFrozen)   // 凍結中は無視（不具合16）
+				{
+					continue;
+				}
+				const FVector To = P->GetActorLocation() - GetActorLocation();
+				const float DistM = To.Size2D() / M2CM;
+				const float Dot = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(),
+				                                      To.GetSafeNormal2D());
+				const bool bCone = Dot >= FMath::Cos(FMath::DegreesToRadians(MOB_ConeDeg * 0.5f));
+				const float R = Spec->AggroR * (bCone ? 1.f : MOB_AllAroundMul)
+					* TurfBlindMulNow();   // v27 TURF BLIND = 知覚が縮む
+				if (DistM <= R)
+				{
+					AddHate(P, 5.f);
+					UE_LOG(LogTemp, Log, TEXT("[MOB] %s aggro 発火 dist=%.1fm（%s） → %s"),
+					       *ModelKey, DistM, bCone ? TEXT("前方円錐") : TEXT("全周"), *P->GetName());
+					SocialCall(P);
+					SetMobState(EMobState::Alert);
+					break;
+				}
 			}
-			const FVector To = P->GetActorLocation() - GetActorLocation();
-			const float DistM = To.Size2D() / M2CM;
-			const float Dot = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(),
-			                                      To.GetSafeNormal2D());
-			const bool bCone = Dot >= FMath::Cos(FMath::DegreesToRadians(MOB_ConeDeg * 0.5f));
-			const float R = Spec->AggroR * (bCone ? 1.f : MOB_AllAroundMul)
-				* TurfBlindMulNow();   // v27 TURF BLIND = 知覚が縮む（docs/31 §2 のボット用アナログ）
-			if (DistM <= R)
+			if (MobState == EMobState::Alert)
 			{
-				AddHate(P, 5.f);
-				UE_LOG(LogTemp, Log, TEXT("[MOB] %s aggro 発火 dist=%.1fm（%s） → %s"),
-				       *ModelKey, DistM, bCone ? TEXT("前方円錐") : TEXT("全周"), *P->GetName());
-				SocialCall(P);
-				SetMobState(EMobState::Alert);
 				break;
 			}
 		}
-		if (MobState == EMobState::Alert)
-		{
-			break;
-		}
-		// 徘徊（SENTRY: v=0 は不動）
+		// 徘徊（SENTRY: v=0 は不動）。静穏時 = 滞在+微動（wander 6m・0.6m/s = turf SLOW でさらに鈍る）
 		if (Spec->VMove > 0.f)
 		{
+			const float WanderREff = GXGearPECalm ? MOB_CalmWanderRM : Spec->WanderR;
+			const float WanderVEff = GXGearPECalm ? MOB_CalmMoveMps : Spec->VMove * 0.5f;
 			if (MobState == EMobState::Idle)
 			{
 				WanderWait -= Dt;
 				if (WanderWait <= 0.f)
 				{
 					const float Ang = FMath::FRandRange(0.f, 2.f * PI);
-					const float R = FMath::FRandRange(0.f, Spec->WanderR) * M2CM;
+					const float R = FMath::FRandRange(0.f, WanderREff) * M2CM;
 					WanderTarget = SpawnLoc + FVector(FMath::Cos(Ang) * R, FMath::Sin(Ang) * R, 0.f);
 					SetMobState(EMobState::Wander);
 				}
 			}
 			else
 			{
-				MoveGround(WanderTarget, Spec->VMove * 0.5f, Dt);
+				MoveGround(WanderTarget, WanderVEff, Dt);
 				if (FVector::Dist2D(GetActorLocation(), WanderTarget) < 150.f)
 				{
 					WanderWait = FMath::FRandRange(MOB_WanderWaitMin, MOB_WanderWaitMax);

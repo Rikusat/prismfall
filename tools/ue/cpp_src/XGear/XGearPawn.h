@@ -210,8 +210,17 @@ public:
 	// docs/29 S1 遵守 = 非空間化・自分の状態のみ。手続き第1段 = Warden シンセと同源）
 	void PlayFeedbackThump(float Level, float ToneHz, const TCHAR* Tag);
 	UPROPERTY() TObjectPtr<class UXGearPulseSynth> FeedbackSynth = nullptr;
+	// ===== v36 フリーカーソル照準・視点リーン（docs/37 §2）=====
+	// 照準の画面座標: リグは TestCursorPx を注入して**製品照準パイプライン**を検証する
+	// （デプロジェクト → 方向決定 → 弾道。実カーソル取得は実走で Ric が確認）
+	bool GetAimScreenPos(class APlayerController* PC, float& OutX, float& OutY) const;
+	FVector2D TestCursorPx = FVector2D(-1.f, -1.f);   // リグ専用（<0 = 実カーソル）
+	float LeanPitch = 0.f;                            // リーンのピッチ・オフセット層
+	bool bCursorInit = false;                         // フリーカーソルの一度きり初期化
+	bool bRigRearView = false;                        // リグ専用: T 押下の代替（競合遷移の無人実測）
 	// ===== v35 押し出す銃の被弾側（docs/36 §1。適用した m/s を返す = 実測ログ用）=====
-	float ApplyShotKnockback(const FVector& RayDir);
+	// v36（docs/37 §3）: Mul = 距離減衰（≤12m 全力 ×1.0 / 遠方 最小 ×0.3）
+	float ApplyShotKnockback(const FVector& RayDir, float Mul = 1.f);
 	FLinearColor GetTintColor() const;    // 自機色（機体ライトと同源 = 光の言語）
 	float StealthCd = 0.f;       // 再使用まで
 	float StealthFlareT = 0.f;   // 解除フレアの残り

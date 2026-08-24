@@ -399,5 +399,21 @@
   "frames": 31690,
   "extra": "",
   "when": "2026-08-25 01:53"
+ },
+ {
+  "label": "v36_worst",
+  "build": "v36",
+  "map": "XGear_F2",
+  "res": "1600x900",
+  "avg_ms": 16.4,
+  "steady_ms": 16.9,
+  "game_ms": 4.8,
+  "render_ms": 16.5,
+  "gpu_ms": 15.4,
+  "bottleneck": "描画スレッド",
+  "nan": 0,
+  "frames": 30337,
+  "extra": "xgear.BladeTest 30, xgear.TurfTest 60, xgear.TurfLifeMul 20, xgear.KingTestSec 90",
+  "when": "2026-08-25 04:46"
  }
 ]

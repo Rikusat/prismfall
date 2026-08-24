@@ -15,6 +15,8 @@ struct FBladeStats
 {
 	int32 Fired = 0;
 	int32 GearHits = 0;          // 対機体 命中（ノックバック適用）
+	int32 MeleeHits = 0;         // v36: 近接帯（≤12m）の命中 = 全力 KB + チップ小
+	float ChipSum = 0.f;         // v36: 適用チップ合計（設計 = MeleeHits × SHOT_MeleeRpmChip の検算）
 	int32 PEVoidHits = 0;        // PE 着弾（弾消滅・効果なし = 陰性対照）
 	int32 DryRefusals = 0;       // 失速圏（RPMn<0.35）の射出拒否
 	int32 PassThroughGuard = 0;  // 陰性対照: Guardian を素通りした edge 数
@@ -43,6 +45,8 @@ public:
 	// Dir = 射出方向（カーソル照準 = 射手が解決して渡す。v35 で誘導パラメータは廃止）
 	void Init(AXGearPawn* InShooter, const FVector& Dir, const FLinearColor& InTint);
 	virtual void Tick(float Dt) override;
+	FVector GetVelDir() const { return Vel.GetSafeNormal2D(); }   // v36 格子テストの実測用
+	float GetLifeT() const { return LifeT; }
 
 private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;

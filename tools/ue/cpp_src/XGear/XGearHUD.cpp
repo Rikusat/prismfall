@@ -810,8 +810,18 @@ void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 void AXGearHUD::DrawCrosshair(AXGearPawn* P)
 {
 	using namespace XGearTuning;
-	// v35 §1: カーソル照準（画面中央のレイ = 弾の飛ぶ先）。診断描画ではなく製品の照星
-	const float CX = Canvas->SizeX * 0.5f, CY = Canvas->SizeY * 0.5f;
+	// v36（docs/37 §2）: 中央固定を廃止 — **カーソル位置**のレティクル（フリーカーソル照準の照星。
+	// OS カーソルと二重に見えるのは意匠（照準の意味づけ = ゲーム側の輪が「武器の口径」を語る））
+	float CX = Canvas->SizeX * 0.5f, CY = Canvas->SizeY * 0.5f;
+	if (APlayerController* PC = Cast<APlayerController>(P->GetController()))
+	{
+		float MX = 0.f, MY = 0.f;
+		if (P->GetAimScreenPos(PC, MX, MY))
+		{
+			CX = MX;
+			CY = MY;
+		}
+	}
 	const bool bAmmo = P->RPMn > SentinelAggroThreshold;
 	const FLinearColor C(bAmmo ? FColor(225, 235, 250) : FColor(255, 110, 100));
 	DrawLine(CX - 9.f, CY, CX - 3.f, CY, C, 1.5f);

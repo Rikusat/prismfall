@@ -43,14 +43,26 @@ public:
 	// Dir = 射出方向 / NetSizeM = このネットの捕獲上限（evo 連動 = 射手が渡す）
 	void Init(AXGearPawn* InShooter, const FVector& Dir, const FLinearColor& InTint, float InNetSizeM);
 	virtual void Tick(float Dt) override;
+	FVector GetVelDir() const { return Vel.GetSafeNormal2D(); }   // v36 格子テストの実測用
+	float GetLifeT() const { return LifeT; }
 
 private:
+	// v36（docs/37 §1b）: 網の展開シーケンス（射出スピン → 展開 0.15s → 包む 0.25s → 吸収/霧散）
+	void StartDeploy(class AXGearMob* Target);
+	void UpdateNetStrips(float WrapK);   // ワイヤ傘の端点更新（サイズ = 見た目 = 判定の三一致）
+	void ResolveDeploy();                // 包み終わり = 捕獲 or 弾かれの実行
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Strips;   // 網の骨（エミッシブ・ワイヤ）
 	TWeakObjectPtr<AXGearPawn> Shooter;
+	TWeakObjectPtr<class AXGearMob> DeployTarget;
 	FLinearColor Tint = FLinearColor::White;
 	FVector Vel = FVector::ZeroVector;
+	FVector DeployFw = FVector::ForwardVector;
 	float NetSizeM = 0.f;
 	float LifeT = 0.f;
+	int32 Phase = 0;              // 0=飛行（スピン） 1=展開 2=包む
+	float PhaseT = 0.f;
+	bool bWillCapture = false;    // 判定はサイズで確定済み・実行は包み終わりに
 	float MinPeDistM = 1e9f;      // 計器: PE への最接近（外れ弾の分布 = 刃の MinHomDist と同法）
 	FString MinPeName;
 	TSet<uint32> PassedGears;
