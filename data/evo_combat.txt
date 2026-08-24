@@ -1,0 +1,9 @@
+# evo_combat.txt — v35 上位機体スケーリング（正典 = docs/36 §5。単一真実源）
+# 形式: evo | mag_mult | auto_fire | net_size_m | item_slot
+#   mag_mult  = 弾倉倍率（evo2 = +40% / evo3 = +80%。RPM 単価を 1/mult に）
+#   auto_fire = 1 なら押しっぱなし自動連射（evo3 のみ）
+#   net_size_m = 捕獲ネットの上限[m]（evo3 の「無制限」= ロースター最大 TITAN 4.49 を覆う 4.5）
+#   item_slot = 「アイテム獲得による強化」の将来枠（docs/36 §5 = 列だけ用意・実装しない）
+1 | 1.00 | 0 | 2.2 | -
+2 | 1.40 | 0 | 3.2 | -
+3 | 1.80 | 1 | 4.5 | -

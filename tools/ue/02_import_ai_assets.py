@@ -67,6 +67,9 @@ KEYS = [
     "TURF_01_std",
     # v34.1: ブレード弾体 1号刃（docs/34 §1b。検品 = tris 3,270 / 原点=重心 / 無彩色 p90 彩度 0.144）
     "BLADE_01_std",
+    # v35: セムテックス（docs/35。検品 = REPORT_v34_1 ■7 = tris 29,918 受理・無彩色 p90 0.036。
+    # 寸法はランタイム正規化 SMTX_BodySpanM が担う = 資産無加工の verbatim 複製を processed へ）
+    "SEMTEX_01_std",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}

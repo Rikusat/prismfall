@@ -12,7 +12,9 @@
 #include "UnrealClient.h"                // FScreenshotRequest（不具合14 自動スクリーンショット）
 #include "XGearAudio.h"                  // v26 音（docs/29 §7 の検証行）
 #include "XGearTurfBall.h"                // v27 打ち上げ球（docs/31 §8 の検証行）
-#include "XGearBladeShot.h"               // v34 ブレードシュート（docs/34 §4 の検証行）
+#include "XGearBladeShot.h"               // v35 押し出す銃（docs/36 §7 の検証行）
+#include "XGearCaptureNet.h"              // v35 電磁ネット（docs/36 §7 の検証行）
+#include "XGearSemtex.h"                  // v35 セムテックス（docs/35 §6 の検証行）
 #include "XGearHUD.h"
 #include "XGearPawn.h"
 
@@ -235,7 +237,10 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 		OnSmokeEnd();   // VS/F1: 最終サマリを吐いてから落ちる
 		XGearAudio::LogVerification((float)GXGearSmokeSec);   // v26 音（docs/29 §7）
 		XGearTurf::LogVerification((float)GXGearSmokeSec);   // v27 打ち上げ球（docs/31 §8）
-		XGearBlade::LogVerification((float)GXGearSmokeSec);   // v34 ブレードシュート（docs/34 §4）
+		XGearBlade::LogVerification((float)GXGearSmokeSec);   // v35 押し出す銃（docs/36 §7）
+		XGearNet::LogVerification((float)GXGearSmokeSec);     // v35 電磁ネット（docs/36 §7）
+		XGearSmtx::LogVerification((float)GXGearSmokeSec);    // v35 セムテックス（docs/35 §6）
+		AXGearPawn::LogBounceVerification();                  // v35 PE バウンス = 貫通 0（docs/36 §4）
 		extern int32 GXGearNaNResetCount;
 		if (FrameCount > 0)
 		{

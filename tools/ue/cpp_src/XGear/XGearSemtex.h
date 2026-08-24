@@ -1,0 +1,73 @@
+// XGearSemtex.h — v35 セムテックス（正典 = docs/35。拾得式ボムと転倒 = 番狂わせの動詞）
+// 湧き（明滅・無彩色）→ 拾得 → G 長押し照準（放物線 15〜40m）→ 投擲（投擲者色）→
+// 着地と同時に爆発 → 半径内の**機体のみ**転倒 FLIP 2.5s（HP は 1 も削らない = 場所が殺す文法）。
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "XGearSemtex.generated.h"
+
+class UStaticMeshComponent;
+class UPointLightComponent;
+class AXGearPawn;
+
+// docs/35 §6: [SMTX] 検証の勘定
+struct FSmtxStats
+{
+	int32 Spawned = 0;
+	int32 Picked = 0;
+	int32 Thrown = 0;
+	int32 Exploded = 0;
+	int32 Flips = 0;          // 転倒させた機体数（自爆含む）
+	int32 SelfFlips = 0;      // 自爆（公平則の実証）
+	int32 EmptyThrows = 0;    // 保持 0 の G（陰性対照 = 投擲できない）
+	void Reset() { *this = FSmtxStats(); }
+};
+
+namespace XGearSmtx
+{
+	FSmtxStats& Stats();
+	void LogVerification(float SessionSec);
+	UStaticMesh* ResolveSmtxMesh();   // SEMTEX_01_std uasset（無ければ球プロキシ）。AddToRoot 規約
+	FVector& LastBlastCenter();       // リグの境界判定は**実爆心**からの距離で測る（計器の独立）
+}
+
+// フィールドの拾得物（明滅 = 拾えるもの / docs/16 §2d-3 の第三リズム・無彩色）
+UCLASS()
+class AXGearSemtexPickup : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AXGearSemtexPickup();
+	virtual void Tick(float Dt) override;
+	FSimpleDelegate OnSemtexPicked;   // GameMode が再湧き 50s を予約する（docs/35 §1）
+
+private:
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> Blink;
+	float T = 0.f;
+};
+
+// 投擲後の弾体（放物線・投擲者色の光 = 誰が・どこへ、が読める / docs/35 §2 可読性）
+UCLASS()
+class AXGearSemtexProj : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AXGearSemtexProj();
+	void Init(AXGearPawn* InThrower, const FVector& Dir2D, float RangeM);
+	virtual void Tick(float Dt) override;
+
+private:
+	void Explode();
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
+	TWeakObjectPtr<AXGearPawn> Thrower;
+	FLinearColor Tint = FLinearColor::White;
+	FVector Vel = FVector::ZeroVector;
+	float FlightRemain = 0.f;     // 予測残り秒（着地マーカーの発火に使う）
+	float FlightT = 0.f;          // 実測滞空（爆発時に予測と突合 = 計器）
+	bool bMarkerOut = false;
+	float GroundZCm = 0.f;
+};

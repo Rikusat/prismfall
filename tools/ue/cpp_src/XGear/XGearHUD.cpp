@@ -143,33 +143,9 @@ void AXGearHUD::DrawStatusPanel(AXGearPawn* P)
 	Row(TEXT("EN"), P->Energy / EnergyMax, AmberC(),
 	    FString::Printf(TEXT("%.0f / %.0f"), P->Energy, EnergyMax));
 
-	// v34 §2（docs/34）: BLADES 残弾ゲージ = RPM ゲージと**一体化**（CC 整理案）。
-	// 弾倉は RPM そのもの（1 発 = BLADE_RpmCost）なので二重表示にせず、1 本のバーで
-	// 「回転 = 残弾」を読ませる。刃アイコン列の意匠（Ric 初期モックアップ）は従来どおり、
-	// 右の数値を**撃てる残弾数**へ（失速圏 0.35 までの余裕 ÷ 1 発コスト）。失速圏は赤。
-	const float RpmN = FMath::Clamp(P->RPMn / HND_BurstCap, 0.f, 1.f);
-	const int32 Lit = FMath::CeilToInt(RpmN * UI_BladeSegs);
-	const int32 BladesLeft = FMath::Max(0,
-		FMath::FloorToInt((P->RPMn - SentinelAggroThreshold) / BLADE_RpmCost));
-	DrawText(TEXT("刃"), FLinearColor(FColor(150, 160, 180)), X + 8, RY - 1, F);
-	const float SegW = (W - 52.f - UI_ValueW - (UI_BladeSegs - 1) * 3.f) / UI_BladeSegs;
-	for (int32 i = 0; i < UI_BladeSegs; ++i)
-	{
-		const float SX = X + 52.f + i * (SegW + 3.f);
-		const bool bOn = (i < Lit);
-		const FColor C = P->RPMn <= SentinelAggroThreshold ? WarnC()
-		                 : (P->RPMn > 1.0f ? AmberC() : CyanC());
-		DrawRect(FLinearColor(bOn ? C : FColor(30, 36, 48, 200)), SX, RY + 2, SegW, UI_BarH);
-	}
-	{
-		const FString V = BladesLeft > 0 ? FString::Printf(TEXT("残 %d 発"), BladesLeft)
-		                                 : TEXT("弾切れ");
-		float TW = 0.f, TH = 0.f;
-		GetTextSize(V, TW, TH, F);
-		DrawText(V, FLinearColor(BladesLeft > 0 ? FColor(200, 210, 230) : FColor(255, 120, 120)),
-		         X + W - TW - 8, RY - 1, F);
-	}
-	RY += RowH + 4.f;
+	// v35 §3（docs/36）: 旧 BLADES 刃アイコン列は**スピードメーター型ゲージへ置換**
+	//（DrawShotGauge = Ric 指定の円弧計器。RPM の真実のみを表示 = §2.1）。行スタックからは撤去。
+	RY += 4.f;
 
 	// オーブ進行（「進化が近い」が読める = Ric 要求）。位置は CC 判断でステータス直下
 	const int32 Need = (P->EvoStage == 1) ? ORB_ToEvo2 : (P->EvoStage == 2 ? ORB_ToEvo3 : 0);
@@ -525,12 +501,21 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	DrawActionIcon(X, Y, TEXT("Space"), TEXT("ダッシュ"),
 	               P->DashReadyFrac(), P->DashBoostT > 0.f, CyanC());
 	X += S + G;
-	// v34 §1: 左クリック = ブレードシュート（狩り）。Ready = 残弾あり / 失速圏は暗色
+	// v35 §1（docs/36）: 左クリック = 押し出す銃（カーソル照準・対機体）。Ready = 残弾あり
 	{
 		const bool bAmmo = P->RPMn > XGearTuning::SentinelAggroThreshold;
 		DrawActionIcon(X, Y, TEXT("左クリック"), TEXT("射撃"), bAmmo ? 1.f : 0.f,
 		               bAmmo && P->BladeFireT > 0.f, AmberC());
 	}
+	X += S + G;
+	// v35 §2（docs/36）: 右クリック = 電磁ネット（狩り = 収入の動詞。CD のみ）
+	DrawActionIcon(X, Y, TEXT("右クリック"), TEXT("ネット"),
+	               P->NetCdT <= 0.f ? 1.f : 1.f - P->NetCdT / XGearTuning::NET_CdSec,
+	               P->NetCdT > 0.f, FColor(120, 255, 190));
+	X += S + G;
+	// v35 docs/35: G = セムテックス（保持中のみ点灯 = 「光で満杯表示」）
+	DrawActionIcon(X, Y, TEXT("G"), TEXT("ボム"),
+	               P->bSemtexHeld ? 1.f : 0.f, P->SemtexChargeT > 0.f, FColor(235, 235, 235));
 	X += S + G;
 	DrawActionIcon(X, Y, TEXT("E"), TEXT("縄張り"),
 	               P->TurfCdT <= 0.f ? 1.f : 1.f - P->TurfCdT / XGearTuning::TURF_CDSec,
@@ -727,6 +712,8 @@ void AXGearHUD::DrawHUD()
 	DrawRanking(P);
 	DrawActionBar(P);
 	DrawWarnings(P);
+	DrawShotGauge(P);    // v35 §3（docs/36）: スピードメーター型 射撃ゲージ
+	DrawCrosshair(P);    // v35 §1: カーソル照準の照星（画面中央 = 弾の飛ぶ先の真実）
 
 	// 🔴 検証（Ric 要求「無人ランで全 UI 要素が正しい値を表示することをログと突合」）:
 	//    **HUD が実際に描いた値だけ**を毎秒 1 行出す。ログ側の独立な出所（[F1]/[SESSION]/[ORB] 等）と
@@ -751,18 +738,84 @@ void AXGearHUD::DrawHUD()
 		{
 			if (*It != P && It->HasParasite()) { ++NExc; }
 		}
-		const int32 Lit = FMath::CeilToInt(FMath::Clamp(P->RPMn / HND_BurstCap, 0.f, 1.f) * UI_BladeSegs);
 		FString Ev;
 		float EvS = 0.f;
 		const bool bEv = F1 && F1->NextSessionEvent(Ev, EvS);
+		// v35 §3: ゲージが描いた値そのもの（残弾・状態色）を出す = RPM 実値との一致検査の材料
+		const int32 GaugeLeft = FMath::Max(0, FMath::FloorToInt(
+			(P->RPMn - SentinelAggroThreshold) / P->BladeCostNow()));
+		const TCHAR* GaugeState = (P->RPMn <= SentinelAggroThreshold + 0.10f)
+			? TEXT("赤") : (P->BladeRegenLockT <= 0.f ? TEXT("青") : TEXT("加熱"));
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[UI検証] 残%.0fs %s | SCORE %.0f %d/%d位 | HP %.0f EN %.0f RPM %d/%d ORB %d EVO %d | "
-		            "CD dash %.2f burst %.2f 消灯 %.2f(%.0fs) | レーダー 管轄%d オーブ%d 例外%d 敵0 | %s"),
+		       TEXT("[UI検証] 残%.0fs %s | SCORE %.0f %d/%d位 | HP %.0f EN %.0f RPMn %.3f ゲージ残弾 %d(%s) "
+		            "ORB %d EVO %d | CD dash %.2f burst %.2f 消灯 %.2f(%.0fs) ネット %.2f | SMTX %d FLIP %.1f | "
+		            "レーダー 管轄%d オーブ%d 例外%d 敵0 | %s"),
 		       VS ? VS->SessionRemaining() : -1.f, F1 ? *F1->PhaseName() : TEXT("-"),
 		       P->Score, F1 ? F1->RankOf(P) : 0, F1 ? F1->RankTotal() : 0,
-		       FMath::Max(P->HP, 0.f), P->Energy, Lit, UI_BladeSegs, P->OrbCount, P->EvoStage,
+		       FMath::Max(P->HP, 0.f), P->Energy, P->RPMn, GaugeLeft, GaugeState,
+		       P->OrbCount, P->EvoStage,
 		       P->DashReadyFrac(), P->BurstReadyFrac(), P->StealthReadyFrac(),
-		       (1.f - P->StealthReadyFrac()) * STL_CdSec,
+		       (1.f - P->StealthReadyFrac()) * STL_CdSec, P->NetCdT,
+		       P->bSemtexHeld ? 1 : 0, P->FlipT,
 		       NJur, NOrb, NExc, bEv ? *FString::Printf(TEXT("予告 %s %.0fs"), *Ev, EvS) : TEXT("予告なし"));
 	}
+}
+
+// ---- v35 §3（docs/36）: スピードメーター型 射撃ゲージ --------------------------------------
+// 針 = 使用量（連射で進む）。高域 = 赤（失速圏接近の警告と連動）/ 冷却中 = 青へ戻る。
+// §2.1 遵守: 表示は RPM の真実のみ（ゲージ残弾 = (RPMn−0.35) ÷ 現 evo 単価 の床値）。
+static int32 GXGearGaugePos = 0;   // 0=画面中央下部 / 1=右下（実写比較 → Ric 裁定）
+static FAutoConsoleVariableRef CVarXGearGaugePos(
+	TEXT("xgear.GaugePos"), GXGearGaugePos,
+	TEXT("v35 §3 射撃ゲージの配置: 0=中央下部（既定候補）/ 1=右下"), ECVF_Cheat);
+
+void AXGearHUD::DrawShotGauge(AXGearPawn* P)
+{
+	using namespace XGearTuning;
+	const float CX = (GXGearGaugePos == 1) ? Canvas->SizeX - 150.f : Canvas->SizeX * 0.5f;
+	const float CY = (GXGearGaugePos == 1) ? Canvas->SizeY - 150.f : Canvas->SizeY - 96.f;
+	const float R = 44.f;
+	const float AmmoFrac = FMath::Clamp((P->RPMn - SentinelAggroThreshold)
+	                                    / (HND_BurstCap - SentinelAggroThreshold), 0.f, 1.f);
+	const float Heat = 1.f - AmmoFrac;                             // 針 = 使用量（連射で進む）
+	const bool bRed = P->RPMn <= SentinelAggroThreshold + 0.10f;   // 高域 = 失速圏接近
+	const bool bCooling = P->BladeRegenLockT <= 0.f && !bRed;      // 撃っていない = 冷却 = 青
+	const FColor Face = bRed ? FColor(255, 90, 80)
+	                         : (bCooling ? FColor(90, 170, 255) : FColor(255, 190, 90));
+	// 目盛り弧（左 210° → 右 −30° = 240° スイープ = スピードメーターの文法）
+	const float A0 = 210.f, Sweep = 240.f;
+	const int32 NTick = 24;
+	for (int32 i = 0; i <= NTick; ++i)
+	{
+		const float Ang = FMath::DegreesToRadians(A0 - Sweep * i / NTick);
+		const FVector2D Dir(FMath::Cos(Ang), -FMath::Sin(Ang));
+		const bool bZoneRed = (float(i) / NTick) > 0.78f;   // 高域の赤ゾーン（過熱の予告）
+		const float L = (i % 4 == 0) ? 9.f : 5.f;
+		DrawLine(CX + Dir.X * (R - L), CY + Dir.Y * (R - L), CX + Dir.X * R, CY + Dir.Y * R,
+		         FLinearColor(bZoneRed ? FColor(255, 100, 90) : FColor(120, 135, 160)), 2.f);
+	}
+	const float NAng = FMath::DegreesToRadians(A0 - Sweep * Heat);
+	const FVector2D ND(FMath::Cos(NAng), -FMath::Sin(NAng));
+	DrawLine(CX, CY, CX + ND.X * (R - 6.f), CY + ND.Y * (R - 6.f), FLinearColor(Face), 3.f);
+	DrawRect(FLinearColor(Face), CX - 2.f, CY - 2.f, 4.f, 4.f);
+	UFont* F = GEngine->GetSmallFont();
+	const int32 Left = FMath::Max(0, FMath::FloorToInt(
+		(P->RPMn - SentinelAggroThreshold) / P->BladeCostNow()));
+	const FString V = bRed ? TEXT("過熱") : FString::Printf(TEXT("%d"), Left);
+	float TW = 0.f, TH = 0.f;
+	GetTextSize(V, TW, TH, F);
+	DrawText(V, FLinearColor(Face), CX - TW * 0.5f, CY + 12.f, F);
+}
+
+void AXGearHUD::DrawCrosshair(AXGearPawn* P)
+{
+	using namespace XGearTuning;
+	// v35 §1: カーソル照準（画面中央のレイ = 弾の飛ぶ先）。診断描画ではなく製品の照星
+	const float CX = Canvas->SizeX * 0.5f, CY = Canvas->SizeY * 0.5f;
+	const bool bAmmo = P->RPMn > SentinelAggroThreshold;
+	const FLinearColor C(bAmmo ? FColor(225, 235, 250) : FColor(255, 110, 100));
+	DrawLine(CX - 9.f, CY, CX - 3.f, CY, C, 1.5f);
+	DrawLine(CX + 3.f, CY, CX + 9.f, CY, C, 1.5f);
+	DrawLine(CX, CY - 9.f, CX, CY - 3.f, C, 1.5f);
+	DrawLine(CX, CY + 3.f, CX, CY + 9.f, C, 1.5f);
 }

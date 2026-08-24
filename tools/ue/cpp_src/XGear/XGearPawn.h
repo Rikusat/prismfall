@@ -185,7 +185,34 @@ public:
 	float TurfBlindMul = 1.f; double TurfBlindUntil = 0.0;
 	int32 TurfActive = 0;     float TurfCdT = 0.f;
 	void TryLaunchTurf(const TCHAR* Why);
-	bool TryFireBlade(const TCHAR* Why);   // v34: ブレードシュート（docs/34。PE 専用・RPM 弾倉）
+	// v34: ブレードシュート → v35: 押し出す銃（docs/36 §1。DirOverride = リグ/AutoPilot の決定論照準）
+	bool TryFireBlade(const TCHAR* Why, const FVector* DirOverride = nullptr);
+	// ===== v35 電磁ネット（docs/36 §2 = 狩り・収入の動詞）=====
+	void TryLaunchNet(const TCHAR* Why, const FVector* DirOverride = nullptr);
+	float NetSizeM() const;               // evo 連動（data/evo_combat.txt が単一真実源）
+	float NetCdT = 0.f;
+	bool bPrevNetKey = false;
+	// ===== v35 セムテックス（docs/35）=====
+	bool bSemtexHeld = false;
+	float SemtexChargeT = 0.f;            // G 長押しの累積（15→40m の飛距離調整）
+	bool bPrevGKey = false;
+	// ===== v35 転倒 FLIP（docs/35 §2 = 第三の行動阻害。HP は削らない）=====
+	void StartFlip(const TCHAR* Why);
+	bool IsFlipped() const { return FlipT > 0.f; }
+	float FlipT = 0.f;
+	int32 FlipCount = 0;                  // 検収カウンタ
+	double FlipStartAt = 0.0;             // 転倒 2.5s の実測一致（docs/35 §6 上下限）
+	// v35 PE バウンス検証（docs/36 §4 = 貫通 0 の機械証明・分母 = バウンス数）
+	static void LogBounceVerification();
+	// v35 §5: 現在の evo での弾単価（弾倉倍率込み。HUD ゲージと [UI検証] が読む）
+	float BladeCostNow() const;
+	// v35【暫定裁定 V35-2】: 自分の行動のフィードバック音（docs/36 §2「弾かれ専用音」等。
+	// docs/29 S1 遵守 = 非空間化・自分の状態のみ。手続き第1段 = Warden シンセと同源）
+	void PlayFeedbackThump(float Level, float ToneHz, const TCHAR* Tag);
+	UPROPERTY() TObjectPtr<class UXGearPulseSynth> FeedbackSynth = nullptr;
+	// ===== v35 押し出す銃の被弾側（docs/36 §1。適用した m/s を返す = 実測ログ用）=====
+	float ApplyShotKnockback(const FVector& RayDir);
+	FLinearColor GetTintColor() const;    // 自機色（機体ライトと同源 = 光の言語）
 	float StealthCd = 0.f;       // 再使用まで
 	float StealthFlareT = 0.f;   // 解除フレアの残り
 	int32 StealthUses = 0;       // 通算使用回数（リザルト/計測）

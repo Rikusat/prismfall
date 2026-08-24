@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v34.2 (2026-08-24 不具合39 = 刃メッシュ GC 回収の根治)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v35 (2026-08-25 捕獲ネット/押し出す銃/セムテックス = docs/35・36)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -340,7 +340,24 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// 🔴 v25: **PE のスコアは大きさに比例**する（Ric 裁定「PE は大きさによってスコアが変わる」）。
 	//    差し渡し[m] は `docs/00` §5d のロースター実測値。**固定長の並行配列にしない**
 	//    （docs/13 §13 の規約）ので、キーで引く関数を単一真実源にする。
+	// 🔴 v35（docs/36 §4）: 寸法表を再定義 — 最小個体を機体同格 1.35m 級へ（Ric 所見「小さすぎて
+	//    狙いづらい」）。ネットサイズ帯（evo1 ≤2.2 / evo2 ≤3.2 / evo3 ≤4.5）と整合する配置。
+	//    **MobSpanM = ゲームプレイ寸法の単一真実源**（スコア・捕獲判定・実寸スケール）。
+	//    実寸スケール = MobSpanM / MobAssetSpanM を BeginPlay で焼く（v9 機体 ×1.5 と同型）。
 	inline float MobSpanM(const FString& Key)
+	{
+		if (Key == TEXT("MON_CRYSTAL_SPIDER"))   { return 1.35f; }   // v35: 0.877 → 1.35
+		if (Key == TEXT("MON_SHARD_GOLEM"))      { return 1.80f; }   // v35: 1.60 → 1.80
+		if (Key == TEXT("MON_SHIELD_CRAB"))      { return 2.60f; }   // v35: 2.14 → 2.60（evo2 帯）
+		if (Key == TEXT("MON_PRISM_SENTRY"))     { return 2.60f; }   // v35: 2.14 → 2.60（evo2 帯）
+		if (Key == TEXT("MON_SHARD_HOUND"))      { return 2.00f; }
+		if (Key == TEXT("MON_CRYSTAL_BEHEMOTH")) { return 3.00f; }   // v35: 2.69 → 3.00（evo2 帯）
+		if (Key == TEXT("MON_CRUSHER_TITAN"))    { return 4.49f; }   // evo3 のみ捕獲可
+		if (Key == TEXT("MON_APEX_OVERLORD"))    { return 20.35f; }  // ボス = 構造的に捕獲不能
+		return 1.0f;
+	}
+	// 資産寸（conform 済み glb の実測値 = docs/00 ロースター）。視覚スケールの分母にのみ使う
+	inline float MobAssetSpanM(const FString& Key)
 	{
 		if (Key == TEXT("MON_CRYSTAL_SPIDER"))   { return 0.877f; }
 		if (Key == TEXT("MON_SHARD_GOLEM"))      { return 1.60f; }
@@ -354,6 +371,39 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	}
 	// 差し渡し 1m あたりの得点。TITAN(4.49m) が従来の 72 点相当になる係数（既存の体感を壊さない）
 	constexpr float SCORE_MobPerSpanM = 16.0f;
+
+	// ---- v35 捕獲ネット NET_ / 射撃再定義 SHOT_（docs/36）------------------------------------
+	constexpr float NET_Mps        = 40.f;    // ネット弾速
+	constexpr float NET_RangeM     = 28.f;    // 射程（寿命 = Range/Mps = 0.7s）
+	constexpr float NET_CdSec      = 1.8f;    // CD のみ・弾数なし（収入の動詞は枯らさない）
+	constexpr float NET_HitRM      = 1.0f;    // ネット中心と PE の接触判定の足し込み[m]
+	constexpr float NET_SizeEvo1M  = 2.2f;    // §2 evo 連動サイズ（evo_combat.txt が上書き可能）
+	constexpr float NET_SizeEvo2M  = 3.2f;
+	constexpr float NET_SizeEvo3M  = 4.5f;    // 「無制限」= ロースター最大 TITAN 4.49 を覆う上限
+	constexpr float NET_AbsorbSec  = 0.55f;   // 包む → 吸収の演出秒（R-7 但し書き = 軽量）
+	constexpr float NET_ProxyLenM  = 0.5f;    // プロキシ/glb conform の全長規格（docs/36 §2）
+	constexpr float SHOT_KnockbackMps = 7.5f; // 対機体ノックバックのインパルス（射線方向）
+	constexpr float SHOT_GearHitRM    = 1.2f; // 対機体の命中判定半径[m]（旧 素通り分母と同帯）
+	// v35 §6 二車線成長（既定 OFF = 現行「オーブが進化の唯一の経路」。Ric の一言で切替）
+	constexpr float CAP_EvoLaneSpanNeedM = 24.f;   // 車線A: 捕獲差し渡しの累積[m]が evo+1 に必要な量
+
+	// ---- v35 セムテックス SMTX_（docs/35）-----------------------------------------------------
+	constexpr int32 SMTX_MaxField    = 2;     // 同時湧き数
+	constexpr float SMTX_RespawnSec  = 50.f;  // 拾得からの再湧き
+	constexpr float SMTX_ThrowMinM   = 15.f;  // G 長押しの飛距離帯
+	constexpr float SMTX_ThrowMaxM   = 40.f;
+	constexpr float SMTX_ChargeSec   = 1.2f;  // 長押し 0→max の到達秒
+	constexpr float SMTX_RadiusM     = 6.f;   // 爆発半径（着地と同時・信管なし）
+	constexpr float SMTX_FlipSec     = 2.5f;  // 転倒 = 操作不能 → 自動起床
+	constexpr float SMTX_LandMarkSec = 0.3f;  // 着地点の光マーカー（予告 = §2b.2 可読性）
+	constexpr float SMTX_PickupRM    = 1.6f;  // 拾得の接触半径
+	constexpr float SMTX_BlinkHz     = 1.6f;  // 明滅 = 拾えるもの（docs/16 §2d-3 の第三リズム）
+	constexpr float SMTX_BodySpanM   = 0.6f;  // 弾体の見た目差し渡し【暫定裁定 V35-1: docs/35 に
+	                                          // 寸法規格なし → 機体より小さく読める帯で仮置き】
+
+	// ---- v35 PE 物理（docs/36 §4 = バウンス化・貫通 0）---------------------------------------
+	constexpr float MOB_BounceEN     = 0.60f; // 反発係数（壁バウンス e_n 0.60 と同系 = 理不尽にしない）
+	constexpr float MOB_BounceMinMps = 1.5f;  // 最低分離速度（張り付き防止）
 
 	inline const FMobSpec MobSpecs[] = {
 		{TEXT("MON_CRYSTAL_SPIDER"), 14, 30, 10, 7.0f, 120, 1.0f, 1.0f, 12, 20, 0.85f, 0.90f, 1,

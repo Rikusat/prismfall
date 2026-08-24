@@ -1,0 +1,7 @@
+# capture_nets.txt — v35 電磁ネット弾体レジストリ（正典 = docs/36 §2）
+# 形式: id | 表示名 | mesh
+#   mesh = STD_PROXY（プロキシ = 球エミッタ 0.5m）か <KEY>.glb（assets/ai_models/capture_net/ に置き、
+#   02 取込後にここを書き換える → コード変更なしで差し替わる。blade_shots.txt と同方式）
+# 統一規格: 全長 0.5m conform / tris ≤20,000 / PBR / 無彩色発光（色はランタイム注入）
+# 🔴 検品は glb だけでなく**出荷 uasset の実測**まで（不具合36 の教訓 — [NET] 起動ログが検算する）
+NET_STD | 標準エミッタ | STD_PROXY

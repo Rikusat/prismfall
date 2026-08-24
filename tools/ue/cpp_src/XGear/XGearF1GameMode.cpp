@@ -28,7 +28,9 @@
 #include "XGearMine.h"
 #include "XGearOrb.h"
 #include "XGearParasite.h"
+#include "XGearCaptureNet.h"
 #include "XGearMob.h"
+#include "XGearSemtex.h"
 #include "XGearTendril.h"
 #include "XGearWarden.h"
 
@@ -376,6 +378,53 @@ void AXGearF1GameMode::BeginPlay()
 		UE_LOG(LogTemp, Log, TEXT("[MOB] agent#%d persona 猛=%.2f 欲=%.2f 臆=%.2f"),
 		       i, Brain->Aggression, Brain->Greed, Brain->Caution);
 	}
+
+	// ---- v35 セムテックス（docs/35 §1）: 候補スポット群から決定論選択・同時 SMTX_MaxField ----
+	// スポット = 中立リング r=80m の 6 方位（管轄中心と重ならない位相 +30°）。乱数を使わない
+	SmtxSpots.Empty();
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const float Ang = FMath::DegreesToRadians(30.f + 60.f * i);
+		SmtxSpots.Add(FVector(80.f * FMath::Cos(Ang) * M2CM, 80.f * FMath::Sin(Ang) * M2CM, 0.f));
+	}
+	for (int32 i = 0; i < SMTX_MaxField; ++i)
+	{
+		SpawnSemtexPickup();
+	}
+}
+
+void AXGearF1GameMode::SpawnSemtexPickup()
+{
+	if (SmtxSpots.Num() == 0)
+	{
+		return;
+	}
+	const FVector Spot = SmtxSpots[SmtxSpotIdx++ % SmtxSpots.Num()];
+	// 地面へ吸着（地面に転がる = turf ball との差別化 docs/35 §4: 場所・高さ・光のリズム）
+	FHitResult Hit;
+	FVector Loc = Spot + FVector(0, 0, 100.f * M2CM);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Loc, Loc - FVector(0, 0, 300.f * M2CM),
+	                                         ECC_WorldStatic))
+	{
+		Loc = Hit.Location + FVector(0, 0, SMTX_BodySpanM * 0.5f * M2CM);
+	}
+	else
+	{
+		Loc = Spot + FVector(0, 0, SMTX_BodySpanM * 0.5f * M2CM);
+	}
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AXGearSemtexPickup* S = GetWorld()->SpawnActor<AXGearSemtexPickup>(
+			AXGearSemtexPickup::StaticClass(), Loc, FRotator::ZeroRotator, SP))
+	{
+		++XGearSmtx::Stats().Spawned;
+		S->OnSemtexPicked.BindLambda([this]()
+		{
+			SmtxRespawnAt.Add(GetWorld()->GetTimeSeconds() + SMTX_RespawnSec);
+		});
+		UE_LOG(LogTemp, Warning, TEXT("[SMTX] 湧き (%.0f, %.0f)（明滅・無彩色 = 拾えるもの）"),
+		       Loc.X / M2CM, Loc.Y / M2CM);
+	}
 }
 
 FString AXGearF1GameMode::CurrentZone() const
@@ -408,6 +457,16 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	if (bSessionEnded)
 	{
 		return;   // 終了画面中はゾーン集計を止める（表示中のサマリと数字がズレないように）
+	}
+
+	// v35 セムテックス再湧き（拾得から SMTX_RespawnSec / docs/35 §1）
+	for (int32 i = SmtxRespawnAt.Num() - 1; i >= 0; --i)
+	{
+		if (GetWorld()->GetTimeSeconds() >= SmtxRespawnAt[i])
+		{
+			SmtxRespawnAt.RemoveAt(i);
+			SpawnSemtexPickup();
+		}
 	}
 
 	// ---- lookdev 汎用ホールド（配置検品用スクショ治具） ----
@@ -2244,7 +2303,7 @@ bool AXGearF1GameMode::NextSessionEvent(FString& OutName, float& OutSec) const
 }
 
 void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, bool bThrall,
-                                    const FString& MobKey, bool bGold)
+                                    const FString& MobKey, bool bGold, bool bCapture)
 {
 	// docs/26 §3a「PE 撃破 = tier に比例」。tier の代理値 = drop 数（1〜6）
 	// 【暫定裁定 V12-1】撃破の帰属は **最大ヘイト保持者**（削った者が取る = 蟲毒の漁夫の利と整合）
@@ -2262,10 +2321,16 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, boo
 	const float RareMul = FMath::Max(bThrall ? KING_ThrallScoreMul : 1.f,
 	                                 bGold ? EVT_GoldScoreMul : 1.f);
 	const float Pts = Span * SCORE_MobPerSpanM * RareMul;
-	UE_LOG(LogTemp, Log, TEXT("[SCORE] PE 撃破 %s 差し渡し %.2fm → %.0f 点%s%s"),
+	// v35（docs/36 §4）: 入手経路 = 捕獲（式・係数は v25 を継承 = 経済の連続性の分子）
+	UE_LOG(LogTemp, Log, TEXT("[SCORE] PE %s %s 差し渡し %.2fm → %.0f 点%s%s"),
+	       bCapture ? TEXT("捕獲") : TEXT("撃破"),
 	       *MobKey, Span, Pts, bThrall ? TEXT("（取込 ×2）") : TEXT(""),
 	       bGold ? TEXT("（金 ×5）") : TEXT(""));
 	Killer->AddScore(Pts, bGold ? TEXT("PE(金)") : (bThrall ? TEXT("PE(取込)") : TEXT("PE")));
+	if (bCapture)
+	{
+		XGearNet::Stats().ScoreSum += Pts;   // 経済の連続性（docs/36 §7）の集計
+	}
 }
 
 void AXGearF1GameMode::SpawnChordWalls(int32 Idx, bool bBlocking)

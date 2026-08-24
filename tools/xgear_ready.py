@@ -350,12 +350,14 @@ def main():
         print("[READY 3/6] OK  turf_balls.txt → Content/XGear/Data（TURF レジストリ）", flush=True)
 
     # v34 BLADE: 弾体レジストリ（data/blade_shots.txt）も同方式で配る（docs/34 §1b）
-    _blade_src = os.path.join(REPO, "data", "blade_shots.txt")
-    if os.path.exists(_blade_src):
-        _blade_dst = os.path.join(os.path.dirname(UPROJECT), "Content", "XGear", "Data")
-        os.makedirs(_blade_dst, exist_ok=True)
-        shutil.copy2(_blade_src, os.path.join(_blade_dst, "blade_shots.txt"))
-        print("[READY 3/6] OK  blade_shots.txt → Content/XGear/Data（BLADE レジストリ）", flush=True)
+    # v35: capture_nets.txt（電磁ネット = docs/36 §2）/ evo_combat.txt（スケーリング = §5）も同方式
+    for _reg in ("blade_shots.txt", "capture_nets.txt", "evo_combat.txt"):
+        _reg_src = os.path.join(REPO, "data", _reg)
+        if os.path.exists(_reg_src):
+            _reg_dst = os.path.join(os.path.dirname(UPROJECT), "Content", "XGear", "Data")
+            os.makedirs(_reg_dst, exist_ok=True)
+            shutil.copy2(_reg_src, os.path.join(_reg_dst, _reg))
+            print(f"[READY 3/6] OK  {_reg} → Content/XGear/Data（v35 レジストリ）", flush=True)
 
     # [4] ビルド（不具合13: ハートビート + 所要秒。初回や UHT 変更時は数分〜十数分沈黙する）
     if a.skip_build:

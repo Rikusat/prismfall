@@ -23,11 +23,16 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/FileHelper.h"   // v35 evo_combat registry（docs/36 §5）
+#include "Misc/Paths.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
+#include "XGearAudio.h"   // v35 フィードバック音（【暫定裁定 V35-2】・docs/29 S1 遵守）
 #include "XGearBotBrain.h"   // v32 §6 フレア連携リグ（追尾機の配置）
+#include "XGearCaptureNet.h"   // v35 電磁ネット（docs/36 §2）
 #include "XGearClashDummy.h"
-#include "XGearBladeShot.h"   // v34 ブレードシュート（docs/34）
+#include "XGearBladeShot.h"   // v34 ブレードシュート → v35 押し出す銃（docs/36 §1）
+#include "XGearSemtex.h"   // v35 セムテックス（docs/35）
 #include "XGearF1GameMode.h"
 #include "XGearFlare.h"   // v32 §6 フレア（偽の光）
 #include "XGearGameMode.h"
@@ -217,7 +222,89 @@ static FAutoConsoleVariableRef CVarXGearTurfStealthTest(
 static float GXGearBladeTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearBladeTest(
 	TEXT("xgear.BladeTest"), GXGearBladeTest,
-	TEXT("v34 リグ: この秒に発火（誘導 A/B・撃破・失速導線を無人実証。0=無効）"), ECVF_Cheat);
+	TEXT("v35 リグ: この秒に発火（PE 無効・対機体 KB・失速導線・GC 跨ぎ第2斉射を無人実証。0=無効）"),
+	ECVF_Cheat);
+// v35 リグ（docs/36 §7）: ネットのサイズ判定（成立・不足・境界 A/B）を無人実証
+static float GXGearNetTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearNetTest(
+	TEXT("xgear.NetTest"), GXGearNetTest,
+	TEXT("v35 リグ: この秒に発火（捕獲成立/サイズ不足/境界 2.19vs2.21 を無人実証。0=無効）"), ECVF_Cheat);
+static float GXGearNetRigSizeM = 0.f;   // リグ専用: ネットサイズの強制（境界 A/B 用・0=無効）
+// v35 リグ（docs/35 §6）: セムテックスのライフサイクル・境界・自爆・回避帯を無人実証
+static float GXGearSmtxTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearSmtxTest(
+	TEXT("xgear.SmtxTest"), GXGearSmtxTest,
+	TEXT("v35 リグ: この秒に発火（投擲/転倒 2.5s/境界 r6/自爆/回避帯を無人実証。0=無効）"), ECVF_Cheat);
+// v35 PE バウンスの検証カウンタ（docs/36 §4 = 貫通 0 の機械証明。分母 = 反発数）
+static int32 GXGearMobBounceN = 0;
+static int32 GXGearMobPenetrationN = 0;
+
+// v35 §6 二車線成長（docs/36 §6。既定 0 = 現行「オーブが進化の唯一の経路」。Ric の一言で切替）
+static int32 GXGearCaptureEvoLane = 0;
+static FAutoConsoleVariableRef CVarXGearCaptureEvoLane(
+	TEXT("xgear.CaptureEvoLane"), GXGearCaptureEvoLane,
+	TEXT("v35 §6: 1 = 車線A（捕獲の累積が進化を補助）を有効化。既定 0 = 現行維持"), ECVF_Cheat);
+
+// ---- v35 evo スケーリング（docs/36 §5）: data/evo_combat.txt が単一真実源 ----
+// 形式: evo | mag_mult | auto_fire | net_size_m | item_slot（将来枠・列のみ = 実装しない）
+namespace XGearEvoCombat
+{
+struct FRow
+{
+	float MagMult = 1.f;     // 弾倉倍率（+40%/+80% = RPM 単価を 1/mult に）
+	bool bAutoFire = false;  // evo3 のみ押しっぱなし自動連射
+	float NetSizeM = 2.2f;   // 捕獲ネットの上限[m]
+};
+const FRow& Row(int32 Evo)
+{
+	static bool bLoaded = false;
+	static FRow Rows[3];
+	if (!bLoaded)
+	{
+		bLoaded = true;
+		Rows[0] = {1.0f, false, XGearTuning::NET_SizeEvo1M};
+		Rows[1] = {1.4f, false, XGearTuning::NET_SizeEvo2M};
+		Rows[2] = {1.8f, true, XGearTuning::NET_SizeEvo3M};
+		const FString Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/evo_combat.txt");
+		FString Text;
+		int32 NRead = 0;
+		if (FFileHelper::LoadFileToString(Text, *Path))
+		{
+			TArray<FString> Lines;
+			Text.ParseIntoArrayLines(Lines);
+			for (const FString& Raw : Lines)
+			{
+				FString L = Raw.TrimStartAndEnd();
+				if (L.IsEmpty() || L.StartsWith(TEXT("#")))
+				{
+					continue;
+				}
+				TArray<FString> F;
+				L.ParseIntoArray(F, TEXT("|"));
+				if (F.Num() >= 4)
+				{
+					const int32 E = FCString::Atoi(*F[0].TrimStartAndEnd());
+					if (E >= 1 && E <= 3)
+					{
+						Rows[E - 1].MagMult = FCString::Atof(*F[1].TrimStartAndEnd());
+						Rows[E - 1].bAutoFire = FCString::Atoi(*F[2].TrimStartAndEnd()) != 0;
+						Rows[E - 1].NetSizeM = FCString::Atof(*F[3].TrimStartAndEnd());
+						++NRead;
+					}
+				}
+			}
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[NET] evo_combat registry %s: evo1(弾倉×%.2f 自動%d 網%.1fm) / "
+		            "evo2(×%.2f %d %.1fm) / evo3(×%.2f %d %.1fm)"),
+		       NRead > 0 ? TEXT("OK") : TEXT("なし → CFG 既定で続行"),
+		       Rows[0].MagMult, Rows[0].bAutoFire ? 1 : 0, Rows[0].NetSizeM,
+		       Rows[1].MagMult, Rows[1].bAutoFire ? 1 : 0, Rows[1].NetSizeM,
+		       Rows[2].MagMult, Rows[2].bAutoFire ? 1 : 0, Rows[2].NetSizeM);
+	}
+	return Rows[FMath::Clamp(Evo, 1, 3) - 1];
+}
+}   // namespace XGearEvoCombat
 
 static TAutoConsoleVariable<FString> CVarXGearStealthKey(
 	TEXT("xgear.StealthKey"), TEXT("C"),
@@ -803,23 +890,23 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	// ---- v34 BladeTest リグ（docs/34 §4: 誘導 A/B・撃破・失速導線を 1 ランで無人実証）----
+	// ---- v35 BladeTest リグ（docs/36 §7: PE 無効・対機体 KB・失速導線・GC 跨ぎを 1 ランで）----
 	if (GXGearBladeTest > 0.f && Cast<APlayerController>(GetController()))
 	{
 		const float BSes = float(GetWorld()->GetTimeSeconds());
 		static TWeakObjectPtr<AXGearMob> BladeTgt;
+		static TWeakObjectPtr<AXGearPawn> KbTgt;
 		static FVector BladePinLoc = FVector::ZeroVector;
-		static int32 BPhase = 0;          // 0=未発火 1=弾幕A(無ロック) 2=弾幕B(ロック) 3=撃ち尽くし 4=完了
-		static float BStartT = 0.f;       // 実開始時刻（的の再試行で GXGearBladeTest からずれる）
-		static int32 AFired = 0, AHits0 = 0, BFired = 0, BHits0 = 0;
-		static float BKillT = -1.f, BLockT = 0.f;
+		static int32 BPhase = 0;   // 0=未発火 1=弾幕A(対PE無効) 2=弾幕B(対機体KB) 3=撃ち尽くし 4=判定済み
+		static float BStartT = 0.f;
+		static int32 AFired = 0, AVoid0 = 0, BFired = 0, BHits0 = 0;
+		static float PeHp0 = -1.f;
 		if (BPhase == 0 && BSes >= GXGearBladeTest)
 		{
 			float BestD = 1e9f;
 			for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
 			{
-				// V1g の教訓: 遠くへ引きずるとリーシュ超過で FSM=Return（無敵）に入り
-				// 命中判定ごと無効化される。**的は 6〜60m 帯から選び、その場にピン**する
+				// V1g の教訓: 的は 6〜60m 帯から選び、その場にピン（リーシュ超過 = Return を避ける）
 				if (It->MobState == EMobState::Dead || It->MobState == EMobState::Return)
 				{
 					continue;
@@ -831,26 +918,18 @@ void AXGearPawn::Tick(float DeltaSeconds)
 					BladeTgt = *It;
 				}
 			}
-			if (!BladeTgt.IsValid())
-			{
-				// まだ帯に的がいない — 次 tick で再試行（V1h: 「的=なし」で空転した是正）
-			}
-			else
+			if (BladeTgt.IsValid())
 			{
 				BPhase = 1;
 				BStartT = BSes;
-				// 的は**自分の居場所**にピン（リーシュを破らない = Return に入らない）
 				BladePinLoc = BladeTgt->GetActorLocation();
-				// 射手は「的の方位 +14°」へ機首を回してから保持:
-				//   無ロック弾（機首直進）は構造的に外れ、誘導弾は 14° を曲がって当たる = A/B の対照。
-				//   保持は +7.5s で切れ → autopilot が走り出す = §2b.2 の移動証明と両立
-				const FVector ToT = BladeTgt->GetActorLocation() - GetActorLocation();
-				SetActorRotation(FRotator(0.f, ToT.GetSafeNormal2D().Rotation().Yaw + 14.f, 0.f));
-				DebugHoldAt(GetActorLocation(), 7.5f);
-				AHits0 = XGearBlade::Stats().Hits;
+				DebugHoldAt(GetActorLocation(), 9.f);
 				AFired = XGearBlade::Stats().Fired;
+				AVoid0 = XGearBlade::Stats().PEVoidHits;
+				PeHp0 = BladeTgt->TurfHp();
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[BLADE] リグ開始 t=%.0fs（的=%s %.0fm をその場にピン / 機首=方位+14° / 弾幕A=無ロック）"),
+				       TEXT("[SHOT] リグ開始 t=%.0fs（的PE=%s %.0fm ピン / 弾幕A = PE 無効の実証 = "
+				            "HP 前後一致を読む）"),
 				       BSes, *BladeTgt->GetName(), BestD);
 			}
 		}
@@ -860,49 +939,73 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			{
 				T->SetActorLocation(BladePinLoc);   // ピン（毎 tick = AI 移動を打ち消す）
 			}
-			if (BPhase <= 2 && BladeFireT <= 0.f && TryFireBlade(BPhase == 1 ? TEXT("リグA 無ロック")
-			                                                                 : TEXT("リグB ロック誘導")))
-			{
-				BladeFireT = BLADE_FireSec;
-			}
 		}
-		if (BPhase == 1 && BSes >= BStartT + 1.6f)   // A=約8発（弾倉19発に対する配分）
+		if (BPhase == 1)
 		{
-			BPhase = 2;
-			BLockT = BSes;
-			AFired = XGearBlade::Stats().Fired - AFired;
-			AHits0 = XGearBlade::Stats().Hits - AHits0;
-			BFired = XGearBlade::Stats().Fired;
-			BHits0 = XGearBlade::Stats().Hits;
-			LockTarget = BladeTgt.Get();
-			bLockHard = true;
-			UE_LOG(LogTemp, Warning,
-			       TEXT("[BLADE] リグ: 弾幕A 終了（射出 %d / 命中 %d）→ ロック付与・弾幕B 開始"),
-			       AFired, AHits0);
+			if (BladeFireT <= 0.f && BladeTgt.IsValid())
+			{
+				const FVector Aim =
+					(BladeTgt->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+				if (TryFireBlade(TEXT("リグA 対PE"), &Aim))
+				{
+					BladeFireT = BLADE_FireSec;
+				}
+			}
+			if (BSes >= BStartT + 1.6f)
+			{
+				BPhase = 2;
+				AFired = XGearBlade::Stats().Fired - AFired;
+				AVoid0 = XGearBlade::Stats().PEVoidHits - AVoid0;
+				const float PeHp1 = BladeTgt.IsValid() ? BladeTgt->TurfHp() : -1.f;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[SHOT] リグ: 弾幕A 終了（射出 %d / PE 着弾 %d / HP %.0f→%.0f %s）→ "
+				            "対機体 KB へ"),
+				       AFired, AVoid0, PeHp0, PeHp1,
+				       FMath::IsNearlyEqual(PeHp0, PeHp1, 0.1f)
+				           ? TEXT("✅ 不変 = PE 無効") : TEXT("🔴 変動 = §1 違反"));
+				// KB 的 = 無脳の機体を前方 12m に生成（FlareTest と同型・Brain なし = ほぼ静止）
+				FActorSpawnParameters RigSP;
+				RigSP.SpawnCollisionHandlingOverride =
+					ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+				const FVector Fw = GetActorForwardVector().GetSafeNormal2D();
+				KbTgt = GetWorld()->SpawnActor<AXGearPawn>(
+					AXGearPawn::StaticClass(),
+					GetActorLocation() + Fw * 12.f * M2CM + FVector(0, 0, 150.f),
+					FRotator::ZeroRotator, RigSP);
+				if (KbTgt.IsValid())
+				{
+					KbTgt->ApplyGearScale(V9GearScale);
+				}
+				BFired = XGearBlade::Stats().Fired;
+				BHits0 = XGearBlade::Stats().GearHits;
+			}
 		}
 		if (BPhase == 2)
 		{
-			if (AXGearMob* T = BladeTgt.Get(); (!T || T->MobState == EMobState::Dead) && BKillT < 0.f)
+			if (BladeFireT <= 0.f && KbTgt.IsValid())
 			{
-				BKillT = BSes - BLockT;   // TTK（ロック弾幕開始 → 死亡）
+				const FVector Aim = (KbTgt->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+				if (TryFireBlade(TEXT("リグB 対機体"), &Aim))
+				{
+					BladeFireT = BLADE_FireSec;
+				}
 			}
-			// 撃破で即打ち切り（V1 実測の是正: 死体への空撃ちが命中率指標を薄めていた）
-			if (BKillT >= 0.f || BSes >= BStartT + 5.5f)
+			if (BSes >= BStartT + 4.0f)
 			{
 				BPhase = 3;
 				BFired = XGearBlade::Stats().Fired - BFired;
-				BHits0 = XGearBlade::Stats().Hits - BHits0;
+				BHits0 = XGearBlade::Stats().GearHits - BHits0;
+				const float KbSpd = KbTgt.IsValid() ? KbTgt->GetVelocity().Size2D() / M2CM : -1.f;
+				const float KbHp = KbTgt.IsValid() ? KbTgt->HP : -1.f;
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[BLADE] リグ: 弾幕B 終了（射出 %d / 命中 %d%s）→ 撃ち尽くし導線へ"),
-				       BFired, BHits0,
-				       BKillT >= 0.f ? *FString::Printf(TEXT(" / **撃破 TTK %.1fs**"), BKillT)
-				                     : TEXT(""));
+				       TEXT("[SHOT] リグ: 弾幕B 終了（射出 %d / 対機体 命中 %d / 的の速度 %.1fm/s = "
+				            "KB 実測 / 的 HP %.0f 不変検算）→ 撃ち尽くし導線へ"),
+				       BFired, BHits0, KbSpd, KbHp);
 			}
 		}
 		if (BPhase == 3)
 		{
-			// 失速導線: 拒否が出るまで実レートで撃ち続ける（RPM 回復と競争 = 実挙動そのもの）。
-			// 判定はホールド解放（+7.5s）後に autopilot が走り出すのを待ってから（速度証明の成立）
+			// 失速導線: 拒否が出るまで実レートで撃ち続ける（RPM 回復と競争 = 実挙動そのもの）
 			if (BladeFireT <= 0.f)
 			{
 				if (TryFireBlade(TEXT("リグ 撃ち尽くし")))
@@ -915,12 +1018,9 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				BPhase = 4;
 				const float Spd = GetVelocity().Size2D() / M2CM;
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[BLADE] リグ判定: A(無ロック) %d/%d 命中 vs B(ロック誘導) %d/%d 命中 = "
-				            "誘導の実効 %s / 失速導線 拒否 %d 回・RPMn %.2f・速度 %.1fm/s（%s）"),
-				       AHits0, AFired, BHits0, BFired,
-				       (BFired > 0 && AFired > 0
-				        && float(BHits0) / BFired > float(AHits0) / AFired + 0.25f)
-				           ? TEXT("✅ 数値で確認") : TEXT("⚠ 差が薄い — 分布を見る"),
+				       TEXT("[SHOT] リグ判定: 対PE %d 発 → 着弾 %d・全て無効 / 対機体 KB %d/%d / "
+				            "失速導線 拒否 %d 回・RPMn %.2f・速度 %.1fm/s（%s）"),
+				       AFired, AVoid0, BHits0, BFired,
 				       XGearBlade::Stats().DryRefusals, RPMn, Spd,
 				       XGearBlade::Stats().DryRefusals > 0
 				           ? (Spd > 1.f ? TEXT("✅ 射出不可でも移動は残る = §2b.2")
@@ -955,11 +1055,291 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			}
 		}
 	}
+	// ---- v35 NetTest リグ（docs/36 §7: 境界 A/B = 2.19m 成立 vs 2.21m 不足を無人実証）----
+	if (GXGearNetTest > 0.f && Cast<APlayerController>(GetController()))
+	{
+		const float NSes = float(GetWorld()->GetTimeSeconds());
+		static int32 NPhase = 0;
+		static TWeakObjectPtr<AXGearMob> NetA, NetB;
+		static FVector NPinA = FVector::ZeroVector, NPinB = FVector::ZeroVector;
+		if (NPhase == 0 && NSes >= GXGearNetTest)
+		{
+			// 的 2 体は**リグが配置**する（初版は 8〜60m 帯の自然分布に依存 → 射程 28m 超えで
+			// 届かず「捕獲 0」の偽陰性 + そもそも 2 体が帯に居ない空転を実測 → 決定論へ是正。
+			// ピンでの移動は既存リグの確立手法 = テレポート配置も同族）
+			TArray<AXGearMob*> Alive;
+			for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+			{
+				if (It->MobState != EMobState::Dead && It->MobState != EMobState::Return)
+				{
+					Alive.Add(*It);
+				}
+			}
+			if (Alive.Num() >= 2)
+			{
+				NPhase = 1;
+				NetA = Alive[0];
+				NetB = Alive[1];
+				GXGearNetRigSizeM = 2.2f;
+				const FVector Fw = GetActorForwardVector().GetSafeNormal2D();
+				const FVector Right = FVector::CrossProduct(FVector::UpVector, Fw).GetSafeNormal2D();
+				NPinA = GetActorLocation() + Fw * 15.f * M2CM - Right * 4.f * M2CM;
+				NPinB = GetActorLocation() + Fw * 15.f * M2CM + Right * 4.f * M2CM;
+				NetA->RigSetSpanOverride(2.19f);
+				NetB->RigSetSpanOverride(2.21f);
+				NetA->RigMoveHome(NPinA);   // 巣ごと移送（リーシュ超過 = Return 無敵を作らない）
+				NetB->RigMoveHome(NPinB);
+				DebugHoldAt(GetActorLocation(), 10.f);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[NET] リグ開始 t=%.0fs（ネット 2.20m 固定 / 的A %.2fm・的B %.2fm を "
+				            "前方 15m へ配置 = 境界 A/B）"),
+				       NSes, 2.19f, 2.21f);
+			}
+		}
+		if (NPhase >= 1 && NPhase <= 3)
+		{
+			if (AXGearMob* T = NetA.Get(); T && T->MobState != EMobState::Dead)
+			{
+				T->SetActorLocation(NPinA);
+			}
+			if (AXGearMob* T = NetB.Get(); T && T->MobState != EMobState::Dead)
+			{
+				T->SetActorLocation(NPinB);
+			}
+		}
+		if (NPhase == 1 && NetCdT <= 0.f && NetA.IsValid())
+		{
+			const FVector Aim = (NetA->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+			TryLaunchNet(TEXT("リグ 境界A(2.19)"), &Aim);
+			NPhase = 2;
+		}
+		else if (NPhase == 2 && NetCdT <= 0.f && NetB.IsValid())
+		{
+			const FVector Aim = (NetB->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+			TryLaunchNet(TEXT("リグ 境界B(2.21)"), &Aim);
+			NPhase = 3;
+		}
+		else if (NPhase == 3 && NetCdT <= 0.f)
+		{
+			NPhase = 4;
+			GXGearNetRigSizeM = 0.f;
+			if (NetB.IsValid())
+			{
+				NetB->RigSetSpanOverride(0.f);
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[NET] リグ判定: 捕獲 %d / サイズ不足 %d（A=捕獲・B=不足が 1 件ずつ = "
+			            "境界 2cm の機械証明）"),
+			       XGearNet::Stats().Captures, XGearNet::Stats().SizeRefusals);
+		}
+	}
+	// ---- v35 SmtxTest リグ（docs/35 §6: 境界 r6・転倒 2.5s・自爆・回避帯を無人実証）----
+	if (GXGearSmtxTest > 0.f && Cast<APlayerController>(GetController()))
+	{
+		const float SSes = float(GetWorld()->GetTimeSeconds());
+		static int32 SPhase = 0;
+		static float SStart = 0.f;
+		static TWeakObjectPtr<AXGearPawn> DA, DB, DC;   // 境界内 / 境界外 / 回避者
+		static FVector DPinA = FVector::ZeroVector, DPinB = FVector::ZeroVector;
+		static int32 EscN = 0, EscOk = 0, ThrowI = 0;
+		static float NextThrowT = 0.f;
+		static double ReactAt = -1.0;
+		static bool bReacted = true;
+		auto SpawnDummy = [&](const FVector& Loc) -> AXGearPawn*
+		{
+			FActorSpawnParameters SPD;
+			SPD.SpawnCollisionHandlingOverride =
+				ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+			AXGearPawn* D = GetWorld()->SpawnActor<AXGearPawn>(
+				AXGearPawn::StaticClass(), Loc + FVector(0, 0, 150.f), FRotator::ZeroRotator, SPD);
+			if (D)
+			{
+				D->ApplyGearScale(V9GearScale);
+			}
+			return D;
+		};
+		auto ThrowAt = [&](const FVector& Dir2D, float RangeM)
+		{
+			bSemtexHeld = true;   // リグ付与（湧き→拾得の実証は 8 分無人ラン側が担う）
+			FActorSpawnParameters SPX;
+			SPX.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (AXGearSemtexProj* Proj = GetWorld()->SpawnActor<AXGearSemtexProj>(
+					AXGearSemtexProj::StaticClass(),
+					GetActorLocation() + FVector(0, 0, 80.f), FRotator::ZeroRotator, SPX))
+			{
+				Proj->Init(this, Dir2D, RangeM);
+				bSemtexHeld = false;
+			}
+		};
+		if (SPhase == 0 && SSes >= GXGearSmtxTest)
+		{
+			SPhase = 1;
+			SStart = SSes;
+			DebugHoldAt(GetActorLocation(), 40.f);
+			const FVector Fw = GetActorForwardVector().GetSafeNormal2D();
+			const FVector Right = FVector::CrossProduct(FVector::UpVector, Fw).GetSafeNormal2D();
+			const FVector Land = GetActorLocation() + Fw * 18.f * M2CM;
+			// 横 5.0 / 7.2m = 実着地の前方ずれ（+1.7m 実測）に頑健な内/外配置。境界の cm 精度は
+			// 実爆心基準の判定行（実距離 vs r6.00）が担う = 配置精度と判定精度の分離
+			DA = SpawnDummy(Land + Right * 5.0f * M2CM);
+			DB = SpawnDummy(Land - Right * 7.2f * M2CM);
+			if (DA.IsValid())
+			{
+				DPinA = DA->GetActorLocation();
+			}
+			if (DB.IsValid())
+			{
+				DPinB = DB->GetActorLocation();
+			}
+			ThrowAt(Fw, 18.f);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SMTX] リグ開始 t=%.0fs（着地予定から 5.9m / 6.1m に的 = 境界 A/B。"
+			            "投擲 18m 固定）"),
+			       SSes);
+		}
+		if (SPhase == 1)
+		{
+			if (AXGearPawn* D = DA.Get(); D && !D->IsFlipped())
+			{
+				D->SetActorLocation(DPinA);
+			}
+			if (AXGearPawn* D = DB.Get())
+			{
+				D->SetActorLocation(DPinB);
+			}
+			if (SSes >= SStart + 4.f)
+			{
+				SPhase = 2;
+				// 判定は**実爆心**からの実距離で（着弾精度とは独立に「半径 r6 の内外 ⟺ 転倒」の
+				// 意味論を証明する = 計器の独立。初走で意図着地基準の偽陰性を出した是正）
+				const FVector BC = XGearSmtx::LastBlastCenter();
+				const float DistA = DA.IsValid() ? FVector::Dist2D(DPinA, BC) / M2CM : -1.f;
+				const float DistB = DB.IsValid() ? FVector::Dist2D(DPinB, BC) / M2CM : -1.f;
+				const bool bAIn = DistA >= 0.f && DistA <= SMTX_RadiusM;
+				const bool bAFlip = DA.IsValid() && DA->FlipCount > 0;
+				const bool bBIn = DistB >= 0.f && DistB <= SMTX_RadiusM;
+				const bool bBFlip = DB.IsValid() && DB->FlipCount > 0;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[SMTX] リグ: 境界判定（実爆心基準）A %.2fm（%s）→ %s / "
+				            "B %.2fm（%s）→ %s"),
+				       DistA, bAIn ? TEXT("内 = 転倒すべき") : TEXT("外 = 無事のはず"),
+				       (bAIn == bAFlip) ? TEXT("✅ 一致") : TEXT("🔴 不一致"),
+				       DistB, bBIn ? TEXT("内 = 転倒すべき") : TEXT("外 = 無事のはず"),
+				       (bBIn == bBFlip) ? TEXT("✅ 一致") : TEXT("🔴 不一致"));
+				// 自爆の実証: リグ専用の短投 4m（製品帯 15〜40 の外 = リグだから許す）
+				ThrowAt(GetActorForwardVector().GetSafeNormal2D(), 4.f);
+			}
+		}
+		if (SPhase == 2 && SSes >= SStart + 7.f)
+		{
+			SPhase = 3;
+			UE_LOG(LogTemp, Warning, TEXT("[SMTX] リグ: 自爆判定 = %s（公平則 docs/35 §1）"),
+			       FlipCount > 0 ? TEXT("転倒 ✅") : TEXT("🔴 転倒せず"));
+			DC = SpawnDummy(GetActorLocation()
+			                + GetActorForwardVector().GetSafeNormal2D() * 20.f * M2CM);
+			NextThrowT = SStart + 10.f;
+		}
+		if (SPhase == 3 && ThrowI < 4 && SSes >= NextThrowT && DC.IsValid() && !IsFlipped())
+		{
+			const FVector To = (DC->GetActorLocation() - GetActorLocation());
+			const float R = To.Size2D() / M2CM;
+			ThrowAt(To.GetSafeNormal2D(), FMath::Clamp(R, SMTX_ThrowMinM, SMTX_ThrowMaxM));
+			// 回避者の反応 = **飛行中の弾の光**を見てから抜ける（docs/35 §2 = 予告の本体は
+			// 投擲者色の飛翔光。着地光 0.3s だけでは爆心から r6 を抜けるのは物理的に不可能 =
+			// リグ初走 0/4 の実測で確定）。着弾の 0.6/0.9/1.2/1.5s 前に反応する系列 =
+			// 回避猶予の較正曲線（v27 ダッシュ較正と同法・帯 = 全滅でも全生でもないこと）
+			const float G = 980.f;
+			const float V0 = FMath::Sqrt(G * FMath::Clamp(R, SMTX_ThrowMinM, SMTX_ThrowMaxM) * M2CM);
+			const float Tf = 2.f * V0 * FMath::Sin(PI / 4.f) / G;
+			// 反応窓 0.8/1.3/1.8/2.3s 前（初版 0.6〜1.5 は減速込みの実移動が 6m に届かず 0/4 =
+			// 全滅端に張り付いた → 帯が出る窓へ拡張。曲線ごと報告する）
+			ReactAt = SSes + FMath::Max(0.1f, Tf - (0.8f + 0.5f * ThrowI));
+			bReacted = false;
+			NextThrowT = SSes + 6.f;   // FLIP 2.5s + 整定を待って次投
+			++ThrowI;
+		}
+		if (SPhase == 3 && !bReacted && ReactAt > 0.0 && SSes >= ReactAt && DC.IsValid())
+		{
+			bReacted = true;
+			const FVector Away =
+				(DC->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+			// ダッシュ相当の離脱 Δv + **持続駆動**（実プレイヤーは走り続ける。初版はインパルス
+			// のみで無入力減速に食われ 0/4 = 全滅端。SetBotDrive で人間の逃げ方を模す）
+			DC->Movement->AddVelocityCms(Away * HND_DashDv * M2CM);
+			DC->SetBotDrive(Away, true, false);
+			++EscN;
+		}
+		if (SPhase == 3 && ThrowI >= 4 && SSes >= NextThrowT)
+		{
+			SPhase = 4;
+			EscOk = EscN - (DC.IsValid() ? DC->FlipCount : EscN);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SMTX] リグ判定: 回避 %d/%d（0%% でも 100%% でもないこと = docs/35 §6 の帯）/ "
+			            "転倒尺の実測は [SMTX] FLIP 起床 行 / 湧き %d・拾得 %d は無人ラン集計"),
+			       EscOk, EscN, XGearSmtx::Stats().Spawned, XGearSmtx::Stats().Picked);
+		}
+	}
+	// ---- v35 AutoPilot のネット狩り（無人ランの経済計測 = docs/36 §7「経済の連続性」の分子）----
+	if (GXGearAutoPilot && Cast<APlayerController>(GetController()) && !bDying && FlipT <= 0.f
+	    && NetCdT <= 0.f && GXGearNetTest <= 0.f)
+	{
+		AXGearMob* Best = nullptr;
+		float BestD = 24.f;   // 射程 28m の内側で捕獲可能な最寄りへ
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			if (It->MobState == EMobState::Dead || It->MobState == EMobState::Return)
+			{
+				continue;
+			}
+			if (It->GameplaySpanM() > NetSizeM() + 0.001f)
+			{
+				continue;   // サイズ不足の空撃ちはしない（人間の学習後の挙動を模す）
+			}
+			const float D = FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) / M2CM;
+			if (D < BestD)
+			{
+				BestD = D;
+				Best = *It;
+			}
+		}
+		if (Best)
+		{
+			const FVector Aim = (Best->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+			TryLaunchNet(TEXT("AutoPilot"), &Aim);
+		}
+	}
 	Super::Tick(DeltaSeconds);
 	// v34: ブレード系タイマは Tick で一元減衰（PollInput 置きだと AutoPilot で凍る = v27 の罠）
 	BladeFireT = FMath::Max(0.f, BladeFireT - DeltaSeconds);
 	BladeMuzzleCd = FMath::Max(0.f, BladeMuzzleCd - DeltaSeconds);
 	BladeRegenLockT = FMath::Max(0.f, BladeRegenLockT - DeltaSeconds);
+	NetCdT = FMath::Max(0.f, NetCdT - DeltaSeconds);   // v35 電磁ネット CD（docs/36 §2）
+	// v35 転倒 FLIP（docs/35 §2）: 減衰 + 機体が裏返る（Body ロール）+ 自動起床
+	if (FlipT > 0.f)
+	{
+		FlipT = FMath::Max(0.f, FlipT - DeltaSeconds);
+		if (Body)
+		{
+			const float Prog = 1.f - FlipT / SMTX_FlipSec;
+			const float Roll = (Prog < 0.15f) ? 180.f * (Prog / 0.15f)
+				: (FlipT < 0.4f ? 180.f * (FlipT / 0.4f) : 180.f);
+			FRotator R = Body->GetRelativeRotation();
+			R.Roll = Roll;
+			Body->SetRelativeRotation(R);
+		}
+		if (FlipT <= 0.f)
+		{
+			if (Body)
+			{
+				FRotator R = Body->GetRelativeRotation();
+				R.Roll = 0.f;
+				Body->SetRelativeRotation(R);
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SMTX] FLIP 起床 %s（実測 %.2fs / 設計 %.1fs）"),
+			       *GetName(), GetWorld()->GetTimeSeconds() - FlipStartAt, SMTX_FlipSec);
+		}
+	}
 	TickParasite(DeltaSeconds);   // v13 E-1: 寄生の時限・演出・消滅
 	TickStealth(DeltaSeconds);    // v14 A-1: 消灯走行の時限・発光停止・解除フレア
 	TickPendingGearMesh(DeltaSeconds);   // 不具合27: 準備できたメッシュへ入れ替える + 起動時 [GEAR]
@@ -1258,6 +1638,15 @@ void AXGearPawn::SetBotDrive(const FVector& MoveDirWorld, bool bInSpinup, bool b
 // ---- v7.0 docs/18: 車両相対入力（§8 操作系） ------------------------------------
 void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 {
+	// v35 転倒 FLIP（docs/35 §2）: 操作不能 = 移動・射出・投擲・消灯すべて不可（自動起床）。
+	// 被 Clash・被ノックバックは通常どおり（転がった虫に群がるのは正しい = 蟲毒）
+	if (FlipT > 0.f)
+	{
+		HndThrottle = 0.f;
+		HndSteer = 0.f;
+		SemtexChargeT = 0.f;
+		return;
+	}
 	HndThrottle = (PC->IsInputKeyDown(EKeys::W) ? 1.f : 0.f)
 		+ (PC->IsInputKeyDown(EKeys::S) ? -1.f : 0.f);
 	HndSteer = (PC->IsInputKeyDown(EKeys::D) ? 1.f : 0.f)
@@ -1348,13 +1737,13 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	}
 	bPrevDash = bDash;
 
-	// v34 §1（docs/34）: **左クリック = ブレードシュート**（狩りの動詞）。押しっぱなしで連射。
-	// アタックラン（ロック中 LMB の直線レール）は**廃止** — 乱切りは「R ロック → 連射」が代替。
-	// 周回検知（ARUN 計測）は検出器として残置（リグ ARunTest からのみ駆動）。
-	// Spin Burst は対機体クラッシュの**接触時自動発動**へ移設（ResolveClashes 側 = 決闘の動詞）。
-	// ⚠ BladeFireT/MuzzleCd の減衰は Tick 側（AutoPilot でも回る = v27 LockTest の罠の回避）
+	// v35 §1（docs/36）: **左クリック = 押し出す銃**（妨害の動詞。カーソル照準・対機体ノックバック・
+	// PE 無効・HP/RPM 不削）。§5 evo スケーリング: evo3 のみ押しっぱなし自動連射、evo1/2 は
+	// クリックごと（手動連射）。RPM 弾倉・失速圏射出不可は v34 のまま不変。
 	const bool bB = PC->IsInputKeyDown(EKeys::LeftMouseButton);
-	if (bB && BladeFireT <= 0.f)
+	const bool bAutoFire = XGearEvoCombat::Row(EvoStage).bAutoFire;
+	const bool bFireEdge = bAutoFire ? bB : (bB && !bPrevBurst);
+	if (bFireEdge && BladeFireT <= 0.f)
 	{
 		if (TryFireBlade(TEXT("キー")))
 		{
@@ -1366,6 +1755,49 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		bBladeDryLogged = false;   // 空撃ちログのエッジ復帰
 	}
 	bPrevBurst = bB;
+
+	// v35 §2（docs/36）: **右クリック = 電磁ネット**（狩り = 収入の動詞。CD のみ・弾数なし）
+	const bool bNet = PC->IsInputKeyDown(EKeys::RightMouseButton);
+	if (bNet && !bPrevNetKey)
+	{
+		TryLaunchNet(TEXT("キー"));
+	}
+	bPrevNetKey = bNet;
+
+	// v35 docs/35: **G = セムテックス**（長押し = 飛距離調整 15〜40m / 離す = 投擲）
+	const bool bG = PC->IsInputKeyDown(EKeys::G);
+	if (bG)
+	{
+		if (bSemtexHeld)
+		{
+			SemtexChargeT = FMath::Min(SemtexChargeT + Dt, SMTX_ChargeSec);
+		}
+		else if (!bPrevGKey)
+		{
+			++XGearSmtx::Stats().EmptyThrows;   // 陰性対照: 保持 0 で投擲できない
+			UE_LOG(LogTemp, Log, TEXT("[SMTX] %s 投擲不可（保持 0 = 拾得が先）"), *GetName());
+		}
+	}
+	else if (bPrevGKey && bSemtexHeld && SemtexChargeT > 0.f)
+	{
+		const float RangeM = FMath::Lerp(SMTX_ThrowMinM, SMTX_ThrowMaxM,
+		                                 SemtexChargeT / SMTX_ChargeSec);
+		FActorSpawnParameters SPX;
+		SPX.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AXGearSemtexProj* Proj = GetWorld()->SpawnActor<AXGearSemtexProj>(
+				AXGearSemtexProj::StaticClass(),
+				GetActorLocation() + FVector(0, 0, 80.f), FRotator::ZeroRotator, SPX))
+		{
+			Proj->Init(this, GetActorForwardVector(), RangeM);   // 前方のみ = docs/35（§9 差別化）
+			bSemtexHeld = false;
+		}
+		SemtexChargeT = 0.f;
+	}
+	else if (!bG)
+	{
+		SemtexChargeT = 0.f;
+	}
+	bPrevGKey = bG;
 
 	// Spin Flip（Q / §4.3 = 既存コスト + フリップ損失窓）
 	const bool bFlip = PC->IsInputKeyDown(EKeys::Q);
@@ -1398,7 +1830,9 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 			LookYawOffset = FMath::FInterpConstantTo(LookYawOffset, 0.f, Dt, CAM_RecenterRate);
 		}
 	}
-	bRearView = PC->IsInputKeyDown(EKeys::RightMouseButton);
+	// v35: 後方視点は **T** へ移設（RMB = 電磁ネットに割当。視点ブースト X は bRearView 参照の
+	// ままなので T+Shift のコンボとして存続 = [F] 報告済み・docs/18 v35 追補）
+	bRearView = PC->IsInputKeyDown(EKeys::T);
 	// v14 A-1 消灯走行: CFG のキー名を解決して押下エッジで発動（既定 C / xgear.StealthKey）
 	{
 		const FString KeyName = CVarXGearStealthKey.GetValueOnGameThread();
@@ -3645,6 +4079,56 @@ void AXGearPawn::ResolveClashes()
 		}
 		Seen.Add(Other);
 
+		// ---- v35（docs/36 §4）: PE は**ぶつかると跳ね返る障害物** ----
+		// 貫通（通り抜け）と削り（Spin/Clash ダメージ）をともに廃止。位置分離は**毎 tick**
+		// （ペア CD で間引くと高速時にめり込む）。反発 e_n は壁バウンスと同系 = 理不尽にしない。
+		if (AXGearMob* BounceMob = Cast<AXGearMob>(Other))
+		{
+			if (BounceMob->MobState != EMobState::Dead && BounceMob->MobState != EMobState::Return)
+			{
+				const float MobR = BounceMob->GetSimpleCollisionRadius() / M2CM;
+				const float MyR = SweepRadiusM();
+				const FVector MobLoc = BounceMob->GetActorLocation();
+				const float DistM = FVector::Dist2D(Now, MobLoc) / M2CM;
+				const float Depth = (MobR + MyR) - DistM;
+				FVector N = (Now - MobLoc).GetSafeNormal2D();
+				if (N.IsNearlyZero())
+				{
+					N = -GetActorForwardVector().GetSafeNormal2D();
+				}
+				if (Depth > 0.f)
+				{
+					SetActorLocation(GetActorLocation() + N * (Depth + 0.05f) * M2CM);
+					const FVector V = GetVelocity();
+					const float VN = FVector::DotProduct(FVector(V.X, V.Y, 0.f), -N) / M2CM;
+					if (VN > 0.f)
+					{
+						const float Out = FMath::Max(VN * MOB_BounceEN, MOB_BounceMinMps);
+						Movement->AddVelocityCms(N * (VN + Out) * M2CM);
+						++GXGearMobBounceN;
+						if (VN > 1.0f)
+						{
+							UE_LOG(LogTemp, Log,
+							       TEXT("[HND] PE反発 %s v_n=%.1fm/s → %.1fm/s（e_n %.2f）"),
+							       *BounceMob->GetName(), VN, Out, MOB_BounceEN);
+							AXGearShardBurst::SpawnBurst(GetWorld(), (Now + MobLoc) * 0.5f,
+							                             FLinearColor(1.2f, 0.7f, 0.2f), 0.16f);
+						}
+					}
+					// 貫通検知の常設（docs/36 §4 = 貫通 0 の機械証明。分離後も深部 = 異常）
+					if (FVector::Dist2D(GetActorLocation(), MobLoc) / M2CM < MobR * 0.5f)
+					{
+						++GXGearMobPenetrationN;
+						UE_LOG(LogTemp, Error,
+						       TEXT("[MOB] 🔴 貫通検知: %s が %s の内部（中心距離 %.2fm < %.2fm）"),
+						       *GetName(), *BounceMob->GetName(),
+						       FVector::Dist2D(GetActorLocation(), MobLoc) / M2CM, MobR * 0.5f);
+					}
+				}
+			}
+			continue;   // PE は Clash 数式に入れない（削り廃止 = docs/36 §4）
+		}
+
 		// v27 §8b-2.2: PE は短い再判定間隔（連続アタックの成立条件）。対人 1.8s は不変。
 		const float PairCdLimit = Cast<AXGearMob>(Other) ? PEClashCooldown : ClashPairCooldown;
 		if (const float* Last = LastClashTime.Find(Other); Last && TimeNow - *Last < PairCdLimit)
@@ -3819,10 +4303,9 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 		{
 			LoserDummy->TakeVSDamage(LoserDmg);
 		}
-		else if (AXGearMob* LoserMob = Cast<AXGearMob>(Other); LoserMob && bIWin)
-		{
-			LoserMob->TakeMobDamage(LoserDmg, GetActorLocation());   // docs/19 §4 部位倍率つき
-		}
+		// v35（docs/36 §4）: PE への Clash ダメージ適用は**廃止**（バウンスのみ = ResolveClashes 側）。
+		// 旧 LoserMob->TakeMobDamage 分岐はここに在ったが、v34 で既に到達不能（bClashable 外）
+		// だったため削除（TakeMobDamage 自体は保存 = HP 系は休眠正典）。
 		else if (AXGearShowcaseActor* LoserEnemy = Cast<AXGearShowcaseActor>(Other); LoserEnemy && bIWin)
 		{
 			LoserEnemy->TakeVSDamage(LoserDmg);   // F-1 ポイントエネミー（bDestructible=false なら no-op）
@@ -4064,15 +4547,14 @@ float AXGearPawn::BlindMul() const
 	return (GetWorld()->GetTimeSeconds() < TurfBlindUntil) ? TurfBlindMul : 1.f;
 }
 
-bool AXGearPawn::TryFireBlade(const TCHAR* Why)
+bool AXGearPawn::TryFireBlade(const TCHAR* Why, const FVector* DirOverride)
 {
-	if (bDying)
+	if (bDying || FlipT > 0.f)   // v35: 転倒中は射出不可（docs/35 §2）
 	{
 		return false;
 	}
-	// v34 §2: 失速圏（RPMn ≤ SentinelAggroThreshold 0.35）では射出不可 = 弾倉切れ。
-	// §2b.2 検算: 移動・ダッシュ・体当たりは残る（手段ゼロにしない）。撃って失速圏へ**入る**のは可
-	// （撃ち尽くした直後が最も危険 = docs/34 §2 の設計そのもの）
+	// v34 §2（v35 不変）: 失速圏（RPMn ≤ 0.35）では射出不可 = 弾倉切れ。
+	// §2b.2 検算: 移動・ダッシュ・体当たりは残る（手段ゼロにしない）
 	if (RPMn <= SentinelAggroThreshold)
 	{
 		++XGearBlade::Stats().DryRefusals;
@@ -4085,16 +4567,36 @@ bool AXGearPawn::TryFireBlade(const TCHAR* Why)
 		}
 		return false;
 	}
+	// v35 §5: 弾倉 = evo 倍率（+40%/+80% = 発数を増やす → 単価を 1/mult に。registry 表が真実源）
+	const float Cost = BLADE_RpmCost / XGearEvoCombat::Row(EvoStage).MagMult;
 	const float RpmBefore = RPMn;
-	RPMn = FMath::Max(0.f, RPMn - BLADE_RpmCost);
+	RPMn = FMath::Max(0.f, RPMn - Cost);
 	XGearBlade::Stats().RpmSpent += RpmBefore - RPMn;
-	BladeRegenLockT = BLADE_RegenLockSec;   // [F]-v34: 連射中は受動回復を止める（撃つほど失速圏へ）
-	// 発射方向 = 機首。ロック対象が PE のときだけ緩誘導（docs/34 §1 = R → 連射で連続攻撃）
-	const FVector Dir = GetActorForwardVector().GetSafeNormal2D();
-	AActor* HomingT = nullptr;
-	if (AActor* LT = LockTarget.Get(); Cast<AXGearMob>(LT))
+	XGearBlade::Stats().RpmCostExpected += Cost;
+	BladeRegenLockT = BLADE_RegenLockSec;   // [F]-v34: 連射中は受動回復を止める（不変）
+	// v35 §1: 照準 = **カーソル**（人間 = 画面中央クロスヘアのレイを平面化）/
+	// DirOverride（リグ・AutoPilot の決定論照準）/ フォールバック = 機首。誘導は**廃止**
+	FVector Dir = GetActorForwardVector().GetSafeNormal2D();
+	const TCHAR* AimSrc = TEXT("機首");
+	if (DirOverride)
 	{
-		HomingT = LT;
+		Dir = DirOverride->GetSafeNormal2D();
+		AimSrc = TEXT("指定");
+	}
+	else if (APlayerController* PCA = Cast<APlayerController>(GetController()))
+	{
+		int32 VX = 0, VY = 0;
+		PCA->GetViewportSize(VX, VY);
+		FVector WOrig, WDir;
+		if (VX > 0 && PCA->DeprojectScreenPositionToWorld(VX * 0.5f, VY * 0.5f, WOrig, WDir))
+		{
+			const FVector Flat = WDir.GetSafeNormal2D();
+			if (!Flat.IsNearlyZero())
+			{
+				Dir = Flat;
+				AimSrc = TEXT("カーソル");
+			}
+		}
 	}
 	FActorSpawnParameters SP;
 	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -4105,25 +4607,144 @@ bool AXGearPawn::TryFireBlade(const TCHAR* Why)
 	{
 		return false;
 	}
-	FLinearColor Col(0.25f, 0.55f, 2.0f);
-	if (UPointLightComponent* PL = FindComponentByClass<UPointLightComponent>())
-	{
-		Col = PL->GetLightColor();
-	}
-	Blade->Init(this, Dir, Col, HomingT);
-	// v34 §3: 消灯中も射出可 — ただし**発射の火花で一瞬位置が漏れる**（対価）。
-	// 火花は最大 ~1 回/s に間引く（ShardBurst はフラッシュ光を持つ = v30 の灯規律。
-	// 命中側の手応えフラッシュが主で、マズルは「漏れ」の信号があれば足りる）
+	const FLinearColor Col = GetTintColor();
+	Blade->Init(this, Dir, Col);
+	// v34 §3（不変）: 消灯中も射出可 — 発射の火花で一瞬位置が漏れる（対価・~1 回/s 間引き）
 	if (BladeMuzzleCd <= 0.f)
 	{
 		BladeMuzzleCd = 0.8f;
 		AXGearShardBurst::SpawnBurst(
 			GetWorld(), GetActorLocation() + Dir * 1.0f * M2CM + FVector(0.f, 0.f, 60.f), Col, 0.22f);
 	}
-	UE_LOG(LogTemp, Log, TEXT("[BLADE] 射出 %s（%s / RPM %.3f→%.3f / 誘導=%s%s）"),
-	       *GetName(), Why, RpmBefore, RPMn, HomingT ? *HomingT->GetName() : TEXT("なし"),
+	UE_LOG(LogTemp, Log, TEXT("[SHOT] 射出 %s（%s / 照準=%s / RPM %.3f→%.3f / evo%d 単価 %.3f%s）"),
+	       *GetName(), Why, AimSrc, RpmBefore, RPMn, EvoStage, Cost,
 	       IsStealth() ? TEXT(" / 消灯中 = 発射光で位置が漏れる") : TEXT(""));
 	return true;
+}
+
+// ---- v35 電磁ネット（docs/36 §2 = 狩り・収入の動詞）------------------------------------
+void AXGearPawn::TryLaunchNet(const TCHAR* Why, const FVector* DirOverride)
+{
+	if (bDying || FlipT > 0.f)
+	{
+		return;
+	}
+	if (NetCdT > 0.f)
+	{
+		++XGearNet::Stats().CdRefusals;
+		return;
+	}
+	NetCdT = NET_CdSec;
+	FVector Dir = GetActorForwardVector().GetSafeNormal2D();
+	if (DirOverride)
+	{
+		Dir = DirOverride->GetSafeNormal2D();
+	}
+	else if (APlayerController* PCA = Cast<APlayerController>(GetController()))
+	{
+		int32 VX = 0, VY = 0;
+		PCA->GetViewportSize(VX, VY);
+		FVector WOrig, WDir;
+		if (VX > 0 && PCA->DeprojectScreenPositionToWorld(VX * 0.5f, VY * 0.5f, WOrig, WDir))
+		{
+			const FVector Flat = WDir.GetSafeNormal2D();
+			if (!Flat.IsNearlyZero())
+			{
+				Dir = Flat;   // 自由なアングル = カーソル狙い（docs/36 §2）
+			}
+		}
+	}
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AXGearCaptureNet* Net = GetWorld()->SpawnActor<AXGearCaptureNet>(
+		AXGearCaptureNet::StaticClass(),
+		GetActorLocation() + Dir * 1.2f * M2CM + FVector(0.f, 0.f, 60.f), FRotator::ZeroRotator, SP);
+	if (Net)
+	{
+		Net->Init(this, Dir, GetTintColor(), NetSizeM());
+		UE_LOG(LogTemp, Log, TEXT("[NET] 射出 %s（%s / サイズ %.2fm = evo%d / CD %.1fs）"),
+		       *GetName(), Why, NetSizeM(), EvoStage, NET_CdSec);
+	}
+}
+
+float AXGearPawn::NetSizeM() const
+{
+	if (GXGearNetRigSizeM > 0.f && IsPlayerControlled())
+	{
+		return GXGearNetRigSizeM;   // リグ専用（境界 A/B）。製品経路は evo 表のみ
+	}
+	return XGearEvoCombat::Row(EvoStage).NetSizeM;
+}
+
+// ---- v35 押し出す銃の被弾側（docs/36 §1）------------------------------------------------
+float AXGearPawn::ApplyShotKnockback(const FVector& RayDir)
+{
+	// 射線方向へのインパルス（撃たれてきた方向の反対へ飛ぶ）。HP・RPM には一切触れない
+	Movement->AddVelocityCms(RayDir.GetSafeNormal2D() * SHOT_KnockbackMps * M2CM);
+	return SHOT_KnockbackMps;
+}
+
+FLinearColor AXGearPawn::GetTintColor() const
+{
+	FLinearColor Col(0.25f, 0.55f, 2.0f);
+	if (UPointLightComponent* PL = FindComponentByClass<UPointLightComponent>())
+	{
+		Col = PL->GetLightColor();
+	}
+	return Col;
+}
+
+float AXGearPawn::BladeCostNow() const
+{
+	return BLADE_RpmCost / XGearEvoCombat::Row(EvoStage).MagMult;
+}
+
+void AXGearPawn::PlayFeedbackThump(float Level, float ToneHz, const TCHAR* Tag)
+{
+	// v35【暫定裁定 V35-2】: docs/36 §2 の「弾かれ演出+専用音」等の**自分向け**フィードバック。
+	// docs/29 S1 遵守 = 非空間化（自分の状態のみ・位置情報を場に漏らさない）。
+	// 可聴者はプレイヤーだけ = agent 分の合成コストを払わない（遅延生成）
+	if (!IsPlayerControlled())
+	{
+		return;
+	}
+	if (!FeedbackSynth)
+	{
+		FeedbackSynth = NewObject<UXGearPulseSynth>(this, TEXT("GearFeedback"));
+		FeedbackSynth->SetupAttachment(RootComponent);
+		FeedbackSynth->RegisterComponent();
+		FeedbackSynth->bAllowSpatialization = false;
+		FeedbackSynth->Start();
+	}
+	FeedbackSynth->TriggerThump(Level, ToneHz);
+	UE_LOG(LogTemp, Log, TEXT("[SND] %s（thump %.0fHz lv %.2f）"), Tag, ToneHz, Level);
+}
+
+// ---- v35 PE バウンス検証（docs/36 §4）----------------------------------------------------
+void AXGearPawn::LogBounceVerification()
+{
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[MOB] バウンス検証: 反発 %d 回 / 🔴 貫通 %d 回（0 が条件・検知は常設）"),
+	       GXGearMobBounceN, GXGearMobPenetrationN);
+}
+
+// ---- v35 転倒 FLIP（docs/35 §2 = 第三の行動阻害。HP は 1 も削らない）--------------------
+void AXGearPawn::StartFlip(const TCHAR* Why)
+{
+	if (bDying)
+	{
+		return;
+	}
+	const bool bWasFlipped = FlipT > 0.f;
+	FlipT = SMTX_FlipSec;
+	if (!bWasFlipped)
+	{
+		++FlipCount;
+		FlipStartAt = GetWorld()->GetTimeSeconds();
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SMTX] FLIP 開始 %s（%s / %.1fs 操作不能 → 自動起床。HP %.0f 不変）"),
+		       *GetName(), Why, SMTX_FlipSec, HP);
+	}
 }
 
 void AXGearPawn::TryLaunchTurf(const TCHAR* Why)

@@ -39,6 +39,16 @@ public:
 
 	// 被ダメ（部位倍率つき。pawn の ResolveClashPair から呼ばれる）
 	void TakeMobDamage(float HpAmount, const FVector& AttackerLoc);
+	// ---- v35（docs/36 §2・§4）: 捕獲 = 収入の動詞 / 寸法 = MobSpanM が単一真実源 ----
+	// 捕獲の帰属は**捕獲者へ直接**（hate 遡及が不要 = 不具合33 型の帰属切れが構造的に消える）
+	void CaptureMob(AXGearPawn* Capturer);
+	// ゲームプレイ寸法[m]（捕獲判定・スコアの分子。リグの境界 A/B 用オーバーライド対応）
+	float GameplaySpanM() const;
+	// リグ専用: 境界 A/B（2.19 vs 2.21 級）のために寸法を強制する（0 = 無効・製品挙動不変）
+	void RigSetSpanOverride(float SpanM);
+	// リグ専用: **巣ごと**移送（SpawnLoc も移す = リーシュ超過 → Return（無敵）を作らない。
+	// V1g の教訓の API 化 — R-B4 で teleport のみの的が Return に入り素通りした実測から）
+	void RigMoveHome(const FVector& LocCm);
 	// ---- v21 M-3 取り込まれた者（docs/30 §15.2 / 裁定 K-9c）----
 	// 🔴 終盤、PE は王に取り込まれる。**逃げない・自機へ向かう・しかし攻撃はしない**
 	//    （設計変更3「PE 攻撃凍結」を維持。死の経路は執行のみ = K-0.1）。
@@ -112,4 +122,7 @@ private:
 	void DoActiveHit(const XGearTuning::FMobAttack& A);
 	void SocialCall(AXGearPawn* Target);
 	void DieMob();
+	// v35: 捕獲の直接帰属（DieMob が TopHate より優先して読む）/ リグの寸法強制（0 = 無効）
+	TWeakObjectPtr<AXGearPawn> CaptureBy;
+	float RigSpanOverrideM = 0.f;
 };

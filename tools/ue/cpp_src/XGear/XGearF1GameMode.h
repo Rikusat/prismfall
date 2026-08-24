@@ -48,7 +48,14 @@ public:
 	// v25: スコアは**大きさ**で決まるので PE のキーを受け取る（tier の代理値をやめた）
 	// v31: 金の PE（bGold）は ×EVT_GoldScoreMul（タスク3）
 	void NotifyMobKill(class AXGearPawn* Killer, int32 DropCrystals, bool bThrall = false,
-	                   const FString& MobKey = FString(), bool bGold = false);   // PE 撃破のスコア
+	                   const FString& MobKey = FString(), bool bGold = false,
+	                   bool bCapture = false);   // v35: 捕獲が正（docs/36 §4 = スコア経路の置換）
+
+	// ===== v35 セムテックス湧き（docs/35 §1 = 同時 2・拾得から 50s 再湧き・決定論スポット）=====
+	void SpawnSemtexPickup();
+	TArray<FVector> SmtxSpots;
+	int32 SmtxSpotIdx = 0;
+	TArray<double> SmtxRespawnAt;
 
 	// ===== v17 UI（docs/16 §9）: HUD が読むための窓口。**HUD 側で状態を再計算しない** =====
 	// 🔴 Ric 裁定「Guardian をランキングに含めない」は**構造的に満たされている**:

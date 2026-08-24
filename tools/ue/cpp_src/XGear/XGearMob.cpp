@@ -111,6 +111,18 @@ void AXGearMob::BeginPlay()
 		MobGlow = L;         // v30: 取り込み時の紫塗り替え先（ライトは増やさない）
 		MobHeadlight = HL;
 	}
+	// v35（docs/36 §4）: 寸法再定義 — ゲームプレイ寸法 MobSpanM を実寸へ焼く（最小 1.35m 級 =
+	// 「小さすぎて狙いづらい」への回答。資産は無加工 = 一様スケールのみ・v9 機体 ×1.5 と同型）
+	{
+		const float Want = MobSpanM(ModelKey);
+		const float Asset = MobAssetSpanM(ModelKey);
+		if (Asset > 0.01f && FMath::Abs(Want / Asset - 1.f) > 0.01f)
+		{
+			SetActorScale3D(FVector(Want / Asset));
+			UE_LOG(LogTemp, Log, TEXT("[MOB] %s 寸法 v35: 資産 %.2fm → 実寸 %.2fm（×%.2f）"),
+			       *ModelKey, Asset, Want, Want / Asset);
+		}
+	}
 	SpawnLoc = GetActorLocation();
 	WanderTarget = SpawnLoc;
 	SetMobState(EMobState::Idle);
@@ -320,7 +332,9 @@ void AXGearMob::DieMob()
 	// 🔴 v31 で発見した既存欠陥（不具合33）: 撃破者 = TopHate() を **Hate.Empty() の後**に
 	//    読んでいたため常に null → NotifyMobKill が早期 return し、**PE 撃破のスコアが
 	//    誰にも入っていなかった**（v25「PE = スコア源」が silent に不成立）。先に確定する。
-	AXGearPawn* Killer = TopHate();
+	// v35（docs/36 §4）: 捕獲は**捕獲者へ直接帰属**（CaptureBy 優先。hate 遡及を使わない =
+	//    不具合33 型の帰属切れが構造的に起きない）
+	AXGearPawn* Killer = CaptureBy.IsValid() ? CaptureBy.Get() : TopHate();
 	const bool bWasGold = bGold;
 	if (bGold)
 	{
@@ -373,14 +387,58 @@ void AXGearMob::DieMob()
 	SetActorHiddenInGame(true);
 	SetActorEnableCollision(false);
 	Hate.Empty();
-	UE_LOG(LogTemp, Warning, TEXT("[MOB] %s 撃破 → crystal x%d / respawn %.0fs"),
-	       *ModelKey, DropCrystals, Spec->Respawn);
+	UE_LOG(LogTemp, Warning, TEXT("[MOB] %s %s → crystal x%d / respawn %.0fs"),
+	       *ModelKey, CaptureBy.IsValid() ? TEXT("捕獲（ネット）") : TEXT("撃破"),
+	       DropCrystals, Spec->Respawn);
 	if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
 	{
-		F1->RecordEvent(TEXT("MOB_KILL"));
-		// v12（docs/26 §3a）: PE 撃破のスコアを **最大ヘイト保持者**へ（削った者が取る）
+		F1->RecordEvent(TEXT("MOB_KILL"));   // v35: 捕獲も同イベント名（版間の経済指標の連続性）
+		// v12（docs/26 §3a）: PE のスコアを帰属先へ（v35 = 捕獲者直接 / 旧 = 最大ヘイト保持者）
 		// v21 M-3:「怖いが美味い」= 取り込まれた個体は得点が高い / v31: 金 = ×5
-		F1->NotifyMobKill(Killer, DropCrystals, bThrall, ModelKey, bWasGold);
+		F1->NotifyMobKill(Killer, DropCrystals, bThrall, ModelKey, bWasGold, CaptureBy.IsValid());
+	}
+	CaptureBy = nullptr;
+}
+
+// ---- v35（docs/36 §2・§4）--------------------------------------------------------------
+void AXGearMob::CaptureMob(AXGearPawn* Capturer)
+{
+	if (MobState == EMobState::Dead || MobState == EMobState::Return)
+	{
+		return;
+	}
+	CaptureBy = Capturer;
+	DieMob();   // 死の副作用（結晶ドロップ・群れの反撃・respawn 予約・[LOOP]）は撃破と等価
+}
+
+float AXGearMob::GameplaySpanM() const
+{
+	return (RigSpanOverrideM > 0.f) ? RigSpanOverrideM : MobSpanM(ModelKey);
+}
+
+void AXGearMob::RigMoveHome(const FVector& LocCm)
+{
+	SpawnLoc = LocCm;
+	WanderTarget = LocCm;
+	SetActorLocation(LocCm);
+	if (MobState == EMobState::Return)
+	{
+		SetMobState(EMobState::Idle);   // 既に Return に落ちていた個体も的に戻す
+	}
+}
+
+void AXGearMob::RigSetSpanOverride(float SpanM)
+{
+	RigSpanOverrideM = SpanM;
+	if (SpanM > 0.f)
+	{
+		const float Asset = MobAssetSpanM(ModelKey);
+		if (Asset > 0.01f)
+		{
+			SetActorScale3D(FVector(SpanM / Asset));   // 見た目も一致させる（検査は絵と揃える）
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[MOB] リグ: %s の寸法を %.2fm に強制（境界 A/B 用）"),
+		       *ModelKey, SpanM);
 	}
 }
 
