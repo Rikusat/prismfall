@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 90,
-  "total_bytes": 4926993808
+  "count": 93,
+  "total_bytes": 4934596188
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -366,6 +366,14 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/blade_shot/BLADE_01_std.glb": {
+   "bytes": 2331992,
+   "sha256": "a8106792606f1e728744ff194d25d9fdbf7ca1ef80164184e64fa4d18b7b1d36",
+   "head_sha256": "3f6c128e19134d5b2c9f7d2bbee3912631a41ce9feafd8cecec191984318d1e5",
+   "tail_sha256": "da72dcaa93f8a15eafdc008620881502ece68f0077fe65f2f6eebb6111601844",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/dashboard_image_Twisted_tower_with_glowing_purple_accents_Prism_31_8f04734c.glb": {
    "bytes": 63296448,
    "sha256": "77a39df20a408493af49e54bfe27588089d2c25015e39485371cd289b2f1e29b",
@@ -430,6 +438,14 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/semtex/SEMTEX_01_std.glb": {
+   "bytes": 2938248,
+   "sha256": "614b38cc4c952a1ea8e17c9d8c9a42e820a4bd4d4a5391eaf2e330c1fc8f002d",
+   "head_sha256": "5d0e45c9866972941fb5e62f4fefe18d866a5c67bdaf6f625f2209bfdb69b1ce",
+   "tail_sha256": "c05976f414f401a816b824aaaac39c5b9e8782c01e4815e9df146a03323e5c5c",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/turf_ball/TURF_01_std.glb": {
    "bytes": 43804548,
    "sha256": "c581ac1a1245331c9c773bd8aa317041beb95c96397386c75d7af6b9cabe8a8b",
@@ -445,6 +461,14 @@
    "tail_sha256": "4db15c8f70eb0806c985684894b3e92506a1eded41770dc158c68a0a3e611a92",
    "class": "archive",
    "recover": "ai_studio"
+  },
+  "assets/ai_processed/BLADE_01_std_ai.glb": {
+   "bytes": 2332140,
+   "sha256": "995a499b9df865b1e73aef4c061369d1c05ae5752af58fcfb2d0ad6292383f42",
+   "head_sha256": "8ab0de6f738a6443cf1b7c98227bdb5c32c280bb171f00bc82a3b1826a7db203",
+   "tail_sha256": "da72dcaa93f8a15eafdc008620881502ece68f0077fe65f2f6eebb6111601844",
+   "class": "build",
+   "recover": "conform"
   },
   "assets/ai_processed/GM_EVO_01_ai.glb": {
    "bytes": 44656360,

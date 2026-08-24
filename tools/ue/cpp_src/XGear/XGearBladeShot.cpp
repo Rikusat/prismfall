@@ -16,6 +16,14 @@
 
 using namespace XGearTuning;
 
+// v34.1 glb 受け入れの実写 A/B: 自機色 tint の与え方。
+// 0 = グロー材へ置換（既定 = プロキシと同方式。シルエット + 自機色が最強・55m/s の視認優先）
+// 1 = 取込マテリアル（M_XGear_Crystal 系 MI）のまま = 結晶の質感は残るが自機色は乗らない
+static int32 GXGearBladeTintMode = 0;
+static FAutoConsoleVariableRef CVarXGearBladeTintMode(
+	TEXT("xgear.BladeTintMode"), GXGearBladeTintMode,
+	TEXT("v34.1 実写 A/B: 0=自機色グロー置換（既定）/ 1=取込マテリアルのまま"), ECVF_Cheat);
+
 namespace XGearBlade
 {
 FBladeStats& Stats()
@@ -78,10 +86,12 @@ UStaticMesh* ResolveBladeMesh(bool& bOutGlb)
 		{
 			// 不具合36 の教訓: 「conform 済み」を信じず、出荷 uasset の実測を起動ログへ
 			const FVector Span = SM->GetBounds().BoxExtent * 2.f / M2CM;
+			const TCHAR* Ax = (Span.Y >= Span.X && Span.Y >= Span.Z)
+				? TEXT("Y") : ((Span.Z >= Span.X && Span.Z >= Span.Y) ? TEXT("Z") : TEXT("X"));
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[BLADE] glb 刃 %s（%s）uasset 実測 資産寸=(%.2f, %.2f, %.2f)m → "
-			            "最長軸を %.2fm 規格へランタイム正規化"),
-			       *Id, *Stem, Span.X, Span.Y, Span.Z, BLADE_LenM);
+			       TEXT("[BLADE] glb 刃 %s（%s）uasset 実測 資産寸=(%.2f, %.2f, %.2f)m / 長軸=%s → "
+			            "%.2fm 規格へ正規化 + 長軸を飛行軸へ回転補正（取込の軸・倍率は信じない）"),
+			       *Id, *Stem, Span.X, Span.Y, Span.Z, Ax, BLADE_LenM);
 			Cached = SM;
 			bCachedGlb = true;
 			bOutGlb = true;
@@ -123,8 +133,12 @@ void LogVerification(float SessionSec)
 AXGearBladeShot::AXGearBladeShot()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	// v34.1: Root と Body を分離 — アクタ回転 = 飛行方向（MakeFromZ）、Body 相対回転 =
+	// メッシュ軸補正（glb の長軸がどの軸に取込まれても飛行軸へ合わせられる）
+	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
-	SetRootComponent(Body);
+	Body->SetupAttachment(Root);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetCastShadow(false);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cone(TEXT("/Engine/BasicShapes/Cone.Cone"));
@@ -150,18 +164,35 @@ void AXGearBladeShot::Init(AXGearPawn* InShooter, const FVector& Dir, const FLin
 		const float MaxAxis = FMath::Max3(Span.X, Span.Y, Span.Z);
 		if (MaxAxis > 0.01f)
 		{
-			Body->SetWorldScale3D(FVector(BLADE_LenM / MaxAxis));
+			Body->SetRelativeScale3D(FVector(BLADE_LenM / MaxAxis));
 		}
+		// v34.1 uasset 実測の教訓: 取込で長軸が +X に来る保証がない（BLADE_01 実測 = ×4.8 膨張 +
+		// 長軸が +Y へ入替）。長軸を検出し、ローカル回転で actor +Z（= MakeFromZ が飛行方向へ
+		// 向ける軸）に合わせる — どの軸に取込まれても刃が進行方向を向く
+		FVector LongAxis = FVector::XAxisVector;
+		if (Span.Y >= Span.X && Span.Y >= Span.Z)
+		{
+			LongAxis = FVector::YAxisVector;
+		}
+		else if (Span.Z >= Span.X && Span.Z >= Span.Y)
+		{
+			LongAxis = FVector::ZAxisVector;
+		}
+		Body->SetRelativeRotation(FQuat::FindBetweenNormals(LongAxis, FVector::ZAxisVector));
 	}
 	else
 	{
 		// プロキシ: エンジン Cone(1m) → 細長 0.9m 刃（先端が進行方向 = MakeFromZ で Z を Vel へ）
-		Body->SetWorldScale3D(FVector(0.10f, 0.10f, BLADE_LenM));
+		Body->SetRelativeScale3D(FVector(0.10f, 0.10f, BLADE_LenM));
 	}
-	if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 2.2f))
+	if (GXGearBladeTintMode == 0)
 	{
-		Body->SetMaterial(0, Mid);   // 自機色 tint = 発注規格「色はランタイム注入」の文字どおり
+		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 2.2f))
+		{
+			Body->SetMaterial(0, Mid);   // 自機色 tint = 発注規格「色はランタイム注入」の文字どおり
+		}
 	}
+	// mode 1 = 取込マテリアルのまま（実写 A/B 用。自機色は乗らない = 判定材料）
 	SetActorRotation(FRotationMatrix::MakeFromZ(Vel).Rotator());
 	++XGearBlade::Stats().Fired;
 }

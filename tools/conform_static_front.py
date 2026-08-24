@@ -104,13 +104,53 @@ def main():
             if c in roots:
                 roots.remove(c)
     th = math.radians(a.rot_y_deg)
+    # ---- v34.1: node "matrix" 個体への対応（BLADE_01 受け入れで実測した Tripo 出力）----
+    # Tripo は一様 scale を node の matrix に焼いて出すことがある（BLADE_01 = ×4.8208 /
+    # SEMTEX_01 = ×0.3443）。glTF 仕様は matrix と TRS の併記を許さないため、TRS を書き足さず
+    # **matrix を合成で置換**する。⚠ accessor の min/max はメッシュローカル寸法（matrix 抜き）
+    # なので、それだけ見ると「1.0m の資産」に見える罠 — 実寸 = local × matrix で決める。
+    mat_roots = [r for r in roots if js["nodes"][r].get("matrix")]
+    trs_roots = [r for r in roots if r not in mat_roots]
+    if mat_roots:
+        if a.origin_bottom:
+            sys.exit("🔴 matrix ノードへの --origin-bottom は未対応（必要になったら拡張する）")
+        lo3 = [1e9] * 3
+        hi3 = [-1e9] * 3
+        for m in js.get("meshes", []):
+            for pr in m.get("primitives", []):
+                ai = pr.get("attributes", {}).get("POSITION")
+                if ai is not None and "min" in js["accessors"][ai]:
+                    for k in range(3):
+                        lo3[k] = min(lo3[k], js["accessors"][ai]["min"][k])
+                        hi3[k] = max(hi3[k], js["accessors"][ai]["max"][k])
+        local_ext = [hi3[k] - lo3[k] for k in range(3)]
+        if max(local_ext) <= 0:
+            sys.exit("🔴 バウンズが取れずスケールを決められない")
+        for r in mat_roots:
+            M = js["nodes"][r]["matrix"]
+            diag = (M[0], M[5], M[10])
+            off = [M[i] for i in (1, 2, 4, 6, 8, 9)] + list(M[12:15])
+            if max(abs(v) for v in off) > 1e-6 or max(diag) - min(diag) > 1e-4:
+                sys.exit("🔴 matrix が一様スケール+ゼロ並進以外 — 分解規則が未定義なので停止")
+            s_m = diag[0]
+            world = [e * s_m for e in local_ext]
+            amp = s_m if a.scale_diameter <= 0.0 else a.scale_diameter / max(local_ext)
+            c, s = math.cos(th), math.sin(th)
+            js["nodes"][r]["matrix"] = [round(v, 8) for v in
+                                        [amp * c, 0.0, -amp * s, 0.0,
+                                         0.0, amp, 0.0, 0.0,
+                                         amp * s, 0.0, amp * c, 0.0,
+                                         0.0, 0.0, 0.0, 1.0]]
+            print("   matrix 合成: 実寸(%.3f, %.3f, %.3f)m（local×%.4f）→ "
+                  "最大差し渡し %.3fm + Y %+.0f°（matrix 置換 / メッシュ無改変）"
+                  % (world[0], world[1], world[2], s_m, max(local_ext) * amp, a.rot_y_deg))
     q = [0.0, math.sin(th / 2.0), 0.0, math.cos(th / 2.0)]
-    for r in roots:
+    for r in trs_roots:
         nd = js["nodes"][r]
         cur = nd.get("rotation", [0.0, 0.0, 0.0, 1.0])
         nd["rotation"] = [round(v, 8) for v in quat_mul(q, cur)]
     # v29.1: 直径（最大差し渡し）を焼く（ルート scale のみ）
-    if a.scale_diameter > 0.0:
+    if a.scale_diameter > 0.0 and trs_roots:
         lo3 = [1e9] * 3
         hi3 = [-1e9] * 3
         for m in js.get("meshes", []):
@@ -124,7 +164,7 @@ def main():
         if ext <= 0:
             sys.exit("🔴 バウンズが取れずスケールを決められない")
         s = a.scale_diameter / ext
-        for r in roots:
+        for r in trs_roots:
             nd = js["nodes"][r]
             cur = nd.get("scale", [1.0, 1.0, 1.0])
             nd["scale"] = [round(cur[k] * s, 8) for k in range(3)]
@@ -142,7 +182,7 @@ def main():
                     lo = v if lo is None else min(lo, v)
         if lo is None:
             sys.exit("🔴 POSITION の min が無く底面を決められない")
-        for r in roots:
+        for r in trs_roots:
             nd = js["nodes"][r]
             t = nd.get("translation", [0.0, 0.0, 0.0])
             nd["translation"] = [t[0], round(t[1] - lo, 8), t[2]]

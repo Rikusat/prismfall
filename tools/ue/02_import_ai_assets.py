@@ -65,6 +65,8 @@ KEYS = [
     "KING_EYE_01",
     # v29.1: turf ball 1号機（docs/31 v2.1 §5 の 3 手 = glb → registry → ready）
     "TURF_01_std",
+    # v34.1: ブレード弾体 1号刃（docs/34 §1b。検品 = tris 3,270 / 原点=重心 / 無彩色 p90 彩度 0.144）
+    "BLADE_01_std",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}
