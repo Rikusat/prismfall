@@ -285,6 +285,7 @@ private:
 	TWeakObjectPtr<AXGearPawn> RevB;
 	void TickRevengeTest(float Dt);
 	void TickStealTest(float Dt);
+	void TickCaptureLevTest(float Dt);   // v38 §4: 捕獲浮上の連鎖リグ（[CAPLEV]）
 	// ---- v32 §3: 賞金首（1位 60s 連続 → 成立 / 陥落で解除・再カウント）----
 	void TickBounty(float Dt);
 	TWeakObjectPtr<AXGearPawn> BountyCand;    // いま 1 位を保持している候補

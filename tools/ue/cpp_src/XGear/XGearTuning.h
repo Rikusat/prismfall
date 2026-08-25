@@ -372,6 +372,14 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// 差し渡し 1m あたりの得点。TITAN(4.49m) が従来の 72 点相当になる係数（既存の体感を壊さない）
 	constexpr float SCORE_MobPerSpanM = 16.0f;
 
+	// ---- v38 §4 捕獲の浮上輸送（docs/38 §4）: 獲っても上がるまでは自分のものではない ----
+	constexpr float CAP_RiseMps      = 3.0f;    // 基準上昇速度（span=Ref のとき）
+	constexpr float CAP_RiseMinMps   = 1.2f;    // 大物の下限（重いほど遅い = 守る時間が長い）
+	constexpr float CAP_RiseRefSpanM = 1.35f;   // 速度基準の差し渡し（これで CAP_RiseMps）
+	constexpr float CAP_ScoreLineM   = 25.0f;   // この高度で捕獲者へ得点確定 + 専用演出
+	constexpr float CAP_FallMps      = 22.0f;   // 撃墜後の落下速度（接地で中立 Idle へ）
+	constexpr float SHOT_LevitateHitRM = 2.0f;  // 浮上中 PE の撃墜判定半径（collision 無効中の固定値）
+
 	// ---- v35 捕獲ネット NET_ / 射撃再定義 SHOT_（docs/36）------------------------------------
 	constexpr float NET_Mps        = 40.f;    // ネット弾速
 	constexpr float NET_RangeM     = 28.f;    // 射程（寿命 = Range/Mps = 0.7s）
@@ -717,8 +725,23 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float ORB_PillarSec     = 5.f;     // 出現時の光の柱（全体告知）
 	constexpr float ORB_PillarHM      = 90.f;    // 光の柱の高さ
 	constexpr float ORB_PillarNearM   = 22.f;    // これより近い観測者には柱を出さない（視界を塞がない）
-	constexpr float ORB_RadiusM       = 2.4f;    // 取得判定
+	constexpr float ORB_RadiusM       = 2.4f;    // 取得判定（v38: 吸着半径 = 近づくだけで回収）
 	constexpr float ORB_JurInsetM     = 22.f;    // 管轄中心からのオフセット（巣に重ねない）
+	// --- v38 §3 残骸粒（巨大光球の完全撤廃 = docs/38 §3）: 現行オーブを小型化 + 吸着取得 ---
+	//   執行時に **evo 比例の小さな粒**（残骸）が散る。取得は近づくだけ（吸着 → 自機へ吸い寄せ）。
+	//   スティール（v32）は粒では廃止（掃除機の競争へ移行）。総価値 = 旧オーブ数 = 経済の連続性。
+	constexpr float DEBRIS_RadiusM    = 0.18f;   // 🔴 粒の見た目（旧 2.4m 球 → 0.18m = >13× 縮小）
+	constexpr float DEBRIS_PickupRM   = 3.0f;    // 吸着半径（この中に入ると自機へ吸い寄せられる）
+	constexpr float DEBRIS_CollectRM  = 0.7f;    // 回収距離（吸い寄せてここまで来たら取得）
+	constexpr float DEBRIS_HomeMps    = 16.0f;   // 吸い寄せ速度（吸着感。速すぎると読めない）
+	constexpr float DEBRIS_GlowK      = 2.2f;    // 粒のエミッシブ（低く小さく = 世界観保護・点光は付けない）
+	constexpr int32 DEBRIS_CountEvo1  = 6;       // evo1 の粒数（docs/38 §3 = 6/10/16）
+	constexpr int32 DEBRIS_CountEvo2  = 10;
+	constexpr int32 DEBRIS_CountEvo3  = 16;
+	inline int32 DebrisCountForEvo(int32 Evo)
+	{
+		return (Evo <= 1) ? DEBRIS_CountEvo1 : (Evo == 2 ? DEBRIS_CountEvo2 : DEBRIS_CountEvo3);
+	}
 	// --- PARASITE（E-1 / docs/27 §E-1 = 呪いの経済）---
 	//   🔴 死の経路は執行のみ = 不変。寄生は**失速へ押す圧**であり、殺す装置ではない。
 	constexpr float PARA_PickupRM   = 2.6f;    // 拾得判定（轢く）

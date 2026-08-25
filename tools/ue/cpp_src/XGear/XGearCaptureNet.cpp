@@ -179,7 +179,8 @@ void LogVerification(float SessionSec)
 	}
 	UE_LOG(LogTemp, Warning, TEXT("===== [NET] v35 検証（docs/36 §7）t=%.0fs ====="), SessionSec);
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[NET] 射出 %d / 捕獲 %d / サイズ不足 %d / CD 拒否 %d / 捕獲スコア合計 %.0f"),
+	       TEXT("[NET] 射出 %d / 捕獲=浮上開始 %d / サイズ不足 %d / CD 拒否 %d / "
+	            "潜在得点合計 %.0f（v38 §4: 実得点は 25m 到達で確定 = [NET] 浮上完了行）"),
 	       S.Fired, S.Captures, S.SizeRefusals, S.CdRefusals, S.ScoreSum);
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[NET] 陰性対照: 機体 素通り %d / Guardian 素通り %d（ネットは PE 専用 = "
@@ -460,21 +461,23 @@ void AXGearCaptureNet::ResolveDeploy()
 	const float SpanM = M->GameplaySpanM();
 	if (bWillCapture)
 	{
-		// 捕獲成立: 吸収（帰属 = 射手へ**直接** = 不具合33 型の帰属切れなし）
+		// 🔴 v38 §4: 捕獲成立 = **その場で得点しない**。網に包まれ**浮上開始**（25m 到達で得点確定）。
+		//   得点は DieMob → NotifyMobKill が捕獲者へ直接帰属（不具合33 型の切れなし）。
+		//   Pts は「上がりきれば入る潜在得点」の計器（NET 検証行）。ScoreSum = 潜在得点合計。
 		++XGearNet::Stats().Captures;
 		const float Pts = SpanM * SCORE_MobPerSpanM;
+		XGearNet::Stats().ScoreSum += Pts;
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[NET] 捕獲 成立 → %s（差し渡し %.2fm ≤ ネット %.2fm / by %s / 素点 %.0f）"),
+		       TEXT("[NET] 捕獲成立 → 浮上開始 %s（差し渡し %.2fm ≤ ネット %.2fm / by %s / "
+		            "潜在得点 %.0f = 25m 到達で確定）"),
 		       *M->GetName(), SpanM, NetSizeM,
 		       Shooter.IsValid() ? *Shooter->GetName() : TEXT("?"), Pts);
 		AXGearShardBurst::SpawnBurst(GetWorld(), M->GetActorLocation(), Tint, 0.55f);
 		if (Shooter.IsValid())
 		{
-			AXGearShardBurst::SpawnBurst(
-				GetWorld(), (M->GetActorLocation() + Shooter->GetActorLocation()) * 0.5f, Tint, 0.30f);
-			Shooter->PlayFeedbackThump(0.55f, 850.f, TEXT("捕獲成立"));
+			Shooter->PlayFeedbackThump(0.55f, 850.f, TEXT("捕獲成立 = 浮上開始"));
 		}
-		M->CaptureMob(Shooter.Get());
+		M->CaptureMob(Shooter.Get());   // v38 §4: StartLevitation（即時撃破ではない）
 		Destroy();
 		return;
 	}

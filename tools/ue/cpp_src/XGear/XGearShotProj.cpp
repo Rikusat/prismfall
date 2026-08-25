@@ -139,8 +139,8 @@ void LogVerification(float SessionSec)
 	           ? TEXT("✅ 一致") : TEXT("🔴 不一致"));
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[SHOT] 陰性対照: 弾は HP・RPM を削らない（命中側で読み戻し済み）/ "
-	            "Guardian 素通り %d（分母ゼロなら判定不能）"),
-	       S.PassThroughGuard);
+	            "Guardian 素通り %d（分母ゼロなら判定不能）/ v38 §4 浮上撃墜 %d 件（妨害 = 得点なし）"),
+	       S.PassThroughGuard, S.Shootdowns);
 	UE_LOG(LogTemp, Warning, TEXT("===== [SHOT] END ====="));
 }
 }   // namespace XGearShot
@@ -247,7 +247,7 @@ void AXGearShotProj::Tick(float Dt)
 		}
 	}
 
-	// ---- v35 §1: PE には**無効**（着弾で弾が消滅・効果なし = 陰性対照）----
+	// ---- v35 §1: PE には**無効**（着弾で弾が消滅） / 🔴 v38 §4: 浮上中の PE は**撃墜できる** ----
 	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
 	{
 		AXGearMob* M = *It;
@@ -255,10 +255,25 @@ void AXGearShotProj::Tick(float Dt)
 		{
 			continue;
 		}
+		// 浮上中は collision 無効なので固定半径で当てる（上空の網ごと撃ち落とす = 妨害）
+		const bool bLev = M->IsLevitating();
+		const float CapR = bLev ? SHOT_LevitateHitRM : (M->GetSimpleCollisionRadius() / M2CM);
 		const float D = FMath::PointDistToSegment(M->GetActorLocation(), A, B) / M2CM;
-		const float CapR = M->GetSimpleCollisionRadius() / M2CM;
 		if (D <= SHOT_HitRM + CapR)
 		{
+			if (bLev)
+			{
+				// 🔴 v38 §4: 網が裂けて PE 落下 → 中立（妨害者に得点は入らない = 遅らせる妨害）
+				++XGearShot::Stats().Shootdowns;
+				M->KnockDownLevitation(Shooter.Get());
+				AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(), Tint, 0.4f);
+				if (Shooter.IsValid())
+				{
+					Shooter->PlayFeedbackThump(0.5f, 700.f, TEXT("浮上撃墜"));
+				}
+				Destroy();
+				return;
+			}
 			++XGearShot::Stats().PEVoidHits;
 			const float HpBefore = M->TurfHp();
 			UE_LOG(LogTemp, Log,

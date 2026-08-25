@@ -414,12 +414,62 @@ void AXGearMob::DieMob()
 // ---- v35（docs/36 §2・§4）--------------------------------------------------------------
 void AXGearMob::CaptureMob(AXGearPawn* Capturer)
 {
-	if (MobState == EMobState::Dead || MobState == EMobState::Return)
+	// 🔴 v38 §4: 即時撃破をやめ、**浮上輸送**へ。得点は 25m 到達で確定（DieMob は StartLevitation → 到達時）
+	StartLevitation(Capturer);
+}
+
+void AXGearMob::StartLevitation(AXGearPawn* Capturer)
+{
+	if (MobState == EMobState::Dead || MobState == EMobState::Return || bLevitating)
 	{
 		return;
 	}
-	CaptureBy = Capturer;
-	DieMob();   // 死の副作用（結晶ドロップ・群れの反撃・respawn 予約・[LOOP]）は撃破と等価
+	bLevitating = true;
+	bFalling = false;
+	LevitateBy = Capturer;
+	LevitateStartZ = GetActorLocation().Z;
+	LevitateTint = Capturer ? Capturer->GetTintColor() : FLinearColor(0.3f, 0.7f, 1.f);
+	SetActorEnableCollision(false);   // 浮上中は Clash/接触の対象外（輸送物）
+	UpdateLevitateFx();
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[NET] 捕獲成立 → 浮上開始 %s（差し渡し %.2fm / by %s / 得点ライン %.0fm）"
+	            " — 上がりきるまで自分のものではない"),
+	       *ModelKey, GameplaySpanM(), Capturer ? *Capturer->GetName() : TEXT("×"), CAP_ScoreLineM);
+}
+
+void AXGearMob::KnockDownLevitation(AXGearPawn* By)
+{
+	if (!bLevitating)
+	{
+		return;
+	}
+	bLevitating = false;
+	bFalling = true;
+	LevitateBy = nullptr;   // 🔴 妨害者に得点は入らない（落として振り出しに戻すだけ）
+	RestoreMobGlowColor();
+	AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(),
+	                             FLinearColor(0.9f, 0.9f, 1.0f), 0.5f);   // 網が裂ける
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[NET] 🔴 撃墜 %s（by %s / 網が裂けて落下 → 中立に戻る = 誰でも再捕獲可 / "
+	            "妨害者に得点なし）"),
+	       *ModelKey, By ? *By->GetName() : TEXT("?"));
+}
+
+void AXGearMob::UpdateLevitateFx()
+{
+	// 網の自機色に光る = 誰の獲物かが空に見える（MobGlow を捕獲者色へ・強度は UpdateMobLights が管理）
+	if (MobGlow)
+	{
+		MobGlow->SetLightColor(LevitateTint.ToFColor(true));
+	}
+}
+
+void AXGearMob::RestoreMobGlowColor()
+{
+	if (MobGlow)
+	{
+		MobGlow->SetLightColor(bGold ? FColor(255, 210, 90) : FColor(255, 150, 50));
+	}
 }
 
 float AXGearMob::GameplaySpanM() const
@@ -750,6 +800,46 @@ void AXGearMob::Tick(float DeltaSeconds)
 		return;
 	}
 	const float Dt = FMath::Min(DeltaSeconds, MaxSimDt);
+	// ---- v38 §4 捕獲浮上（docs/38 §4）: 網に包まれ上昇 → 25m で得点 / 撃墜で落下 → 中立 ----
+	//    thrall と同じ FSM バイパス（攻撃経路に入らない = 輸送中は殺してこない）。
+	if (bLevitating)
+	{
+		const float Span = FMath::Max(0.5f, GameplaySpanM());
+		const float RiseMps = FMath::Max(CAP_RiseMinMps, CAP_RiseMps * (CAP_RiseRefSpanM / Span));
+		FVector L = GetActorLocation();
+		L.Z += RiseMps * M2CM * Dt;
+		SetActorLocation(L);
+		UpdateLevitateFx();
+		if ((L.Z - LevitateStartZ) / M2CM >= CAP_ScoreLineM)
+		{
+			AXGearPawn* Cap = LevitateBy.Get();
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[NET] 🔴 浮上完了 %s（%.0fm 到達 / 差し渡し %.2fm / by %s）→ 得点確定 + 専用演出"),
+			       *ModelKey, CAP_ScoreLineM, Span, Cap ? *Cap->GetName() : TEXT("×"));
+			AXGearShardBurst::SpawnBurst(GetWorld(), L, LevitateTint, 1.4f);
+			bLevitating = false;
+			SetActorEnableCollision(true);
+			CaptureBy = Cap;   // DieMob が捕獲者へ帰属（NotifyMobKill が加点）
+			DieMob();
+		}
+		return;
+	}
+	if (bFalling)
+	{
+		FVector L = GetActorLocation();
+		L.Z -= CAP_FallMps * M2CM * Dt;
+		const float GroundZ = SpawnLoc.Z;
+		if (L.Z <= GroundZ)
+		{
+			L.Z = GroundZ;
+			bFalling = false;
+			SetActorEnableCollision(true);
+			SetMobState(EMobState::Idle);   // 中立へ（誰でも再捕獲可）
+			UE_LOG(LogTemp, Log, TEXT("[NET] %s 落下完了 → 中立 Idle（再捕獲可）"), *ModelKey);
+		}
+		SetActorLocation(L);
+		return;
+	}
 	StateT += Dt;
 	for (int32 i = 0; i < Spec->NumAttacks; ++i)
 	{

@@ -233,6 +233,12 @@ static FAutoConsoleVariableRef CVarXGearV32(
 	TEXT("v32: 1=追跡の経済（スティール/賞金首/過食/リベンジ）既定 / 0=v31 挙動"));
 XGEAR5_API bool XGearV32Enabled() { return GXGearV32 != 0; }
 // §2 スティールの無人リグ（A 吸収 → B 体当たり → 弾き → B 確保 の連鎖を決定論的に作る）
+// v38 §4: 捕獲浮上の連鎖リグ（浮上→25m 得点 / 撃墜→中立→再捕獲・妨害者に得点なし）
+static float GXGearCaptureLevTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearCaptureLevTest(
+	TEXT("xgear.CaptureLevTest"), GXGearCaptureLevTest,
+	TEXT("v38 §4: この秒に発火（捕獲浮上→得点 / 撃墜→中立→再捕獲・妨害無得点を無人実証。0=無効）"),
+	ECVF_Cheat);
 static float GXGearStealTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearStealTest(
 	TEXT("xgear.StealTest"), GXGearStealTest,
@@ -529,10 +535,12 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		}
 		const int32 NAll = NSeed + NDrop + NRain + NElse;
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[SESSION] t=10 実態 census: オーブ %d 個（SEED %d / DROP %d / RAIN %d / 他 %d）%s"),
+		       TEXT("[SESSION] t=10 実態 census: 残骸粒 %d 個（SEED %d / DROP %d / RAIN %d / 他 %d）"
+		            "%s ※ v38 §3: 巨大光球は撤廃（粒 = %.2fm 球・点光なし）"),
 		       NAll, NSeed, NDrop, NRain, NElse,
 		       NAll == 0 ? TEXT("✅ 開始時のフィールドは空（v34 §5 ゲート）")
-		                 : TEXT("🔴 開始時に箱がある — 不具合38 系の再発を疑う（上のログでソース特定）"));
+		                 : TEXT("🔴 開始時に箱がある — 不具合38 系の再発を疑う（上のログでソース特定）"),
+		       DEBRIS_RadiusM);
 	}
 	TickSessionV12(DeltaSeconds);   // v12: フェーズ / 弦封鎖 / 管轄拡大 / ラップ
 	TickBlackout(DeltaSeconds);     // v14 C-1: 停電（v31: 消灯1 60s 固定 + スケジューラ要求）
@@ -545,7 +553,8 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickPressure(DeltaSeconds);     // v31 タスク5: 無圧時間率（計測のみ / [PRESSURE]）
 	TickBounty(DeltaSeconds);       // v32 §3: 賞金首（1位 60s 連続 = 隠せない金）
 	TickRevengeRing();              // v32 §5: リベンジマーク（自分にしか見えない赤い細環）
-	TickStealTest(DeltaSeconds);    // v32 §2: スティール検証リグ（cvar>0 のときだけ動く）
+	TickStealTest(DeltaSeconds);    // v32 §2: スティール検証リグ（v38 §3 で休止 = 粒化）
+	TickCaptureLevTest(DeltaSeconds);   // v38 §4: 捕獲浮上の連鎖リグ（[CAPLEV] / cvar>0 のときだけ）
 	TickWorstTest(DeltaSeconds);    // v32 §7-2: 最悪重なりリグ（[WORST] / cvar>0 のときだけ）
 	TickRevengeTest(DeltaSeconds);  // v32 §5: リベンジ連鎖リグ（[REVENGE] / cvar>0 のときだけ）
 	if (!bJurAudited && SessionTime() > 3.f)
@@ -2470,20 +2479,30 @@ void AXGearF1GameMode::SpawnMineAt(const FVector& Loc, const FString& Tag)
 //    執行が起きた場所には Guardian が居る = 死体に近づくと自分も死ぬ」（docs/27 §2c の完成形）
 void AXGearF1GameMode::DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHAR* Why)
 {
-	// v29 改訂4: 40〜50% へ削減（evo 比例は維持・係数半減）。evo1=1 / evo2=1 / evo3=2（旧 2/3/4）
-	const int32 N = ORB_DropBase
-		+ FMath::FloorToInt(ORB_DropPerEvoF * FMath::Max(0, EvoStage - 1));
+	// 🔴 v38 §3 粒化: 巨大光球 1〜2 個 → **残骸粒 evo 比例（6/10/16）**。
+	//   総価値（orb-unit）は旧オーブ数（1/1/2）を維持し、粒 1 個 = 総価値/粒数 の小数 worth。
+	//   → 山を掃除すると旧オーブと同等の進化寄与 = 経済の連続性を構造で担保。
+	const int32 Units = ORB_DropBase
+		+ FMath::FloorToInt(ORB_DropPerEvoF * FMath::Max(0, EvoStage - 1));   // 1/1/2（不変）
+	const int32 N = DebrisCountForEvo(EvoStage);                              // 6/10/16
+	const float WorthEach = (N > 0) ? float(Units) / float(N) : 1.f;
 	for (int32 i = 0; i < N; ++i)
 	{
 		const float A = 2.f * PI * i / FMath::Max(N, 1);
-		const float R = ORB_DropSpreadM * M2CM * (i == 0 ? 0.f : 1.f);
-		SpawnOrbAt(FVector(Loc.X + R * FMath::Cos(A), Loc.Y + R * FMath::Sin(A),
-		                   Loc.Z + 2.4f * M2CM), TEXT("DROP"), ORB_DropLifeSec);
+		// 山として散らす（中心 1 + 同心リング）。掃除機で集める距離感 = ORB_DropSpreadM 内
+		const float R = (i == 0) ? 0.f
+			: ORB_DropSpreadM * M2CM * (0.35f + 0.65f * float(i % 3) / 2.f);
+		if (AXGearOrb* D = SpawnOrbAt(
+				FVector(Loc.X + R * FMath::Cos(A), Loc.Y + R * FMath::Sin(A), Loc.Z + 0.6f * M2CM),
+				TEXT("DROP"), ORB_DropLifeSec))
+		{
+			D->SetWorth(WorthEach);
+		}
 	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[ORB] 🔴 執行ドロップ %d 個（%s / evo%d / 寿命 %.0fs）at (%.0f,%.0f)m "
-	            "— 拾いに行くと執行の現場へ入ることになる"),
-	       N, Why, EvoStage, ORB_DropLifeSec, Loc.X / M2CM, Loc.Y / M2CM);
+	       TEXT("[ORB] 🔴 執行 残骸粒 %d 個（%s / evo%d / 総価値 %d unit・粒 worth %.3f / 寿命 %.0fs）"
+	            "at (%.0f,%.0f)m — 近づいて吸い集める（巨大光球は撤廃 = docs/38 §3）"),
+	       N, Why, EvoStage, Units, WorthEach, ORB_DropLifeSec, Loc.X / M2CM, Loc.Y / M2CM);
 	// v31 タスク3: 執行閃光には COLLECT 偏重の徘徊機体も**必ず反応**する（腰を上げる）
 	SetAttract(Loc, TEXT("執行閃光"));
 
@@ -3768,6 +3787,32 @@ void AXGearF1GameMode::TickStealTest(float Dt)
 	{
 		return;
 	}
+	// 🔴 v38 §3: 残骸粒への置換でスティール（v32）を**廃止**した（docs/38 §3 が docs/32 §2 を置換）。
+	//   取得は吸着（近づくだけ）= 奪い合いは「散らばった山を誰が先に掃除するか」の競争へ移行。
+	//   本リグは休止（機構が存在しないため検証対象なし）。経済の連続性は 8 分ランの進化到達 +
+	//   総価値（OrbTotalF）で検証する。呼ばれても 1 度だけ告知して何もしない。
+	if (!bStealTestDone)
+	{
+		bStealTestDone = true;
+		StealTestPhase = 3;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[STEAL] リグ休止 = v38 §3 粒化でスティール廃止（吸着取得に置換）"));
+	}
+}
+
+// ---- v38 §4: 捕獲浮上の連鎖リグ（docs/38 §4・§7）------------------------------------------
+// A) 捕獲 → 浮上 → 25m 到達 → 捕獲者へ得点。
+// B) 別 PE を捕獲 → 中腹で妨害者が撃墜 → 網が裂け落下 → 中立（Idle）→ 再捕獲可、
+//    かつ**捕獲者にも妨害者にも得点が入らない**（遅らせる妨害 = 陰性対照）。
+// 直接呼び（StartLevitation/KnockDownLevitation）で状態機械を決定論に検証する
+//（ショット→撃墜の配線は [SHOT] 撃墜カウンタ + 8 分ランで別途確認）。
+// 実行例: --exec-extra "xgear.AutoPilot 0, xgear.CaptureLevTest 8, xgear.GuardianFreeze 1"
+void AXGearF1GameMode::TickCaptureLevTest(float Dt)
+{
+	if (GXGearCaptureLevTest <= 0.f)
+	{
+		return;
+	}
 	const float T = SessionTime();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
@@ -3775,107 +3820,143 @@ void AXGearF1GameMode::TickStealTest(float Dt)
 	{
 		return;
 	}
-	const FVector RigLoc(30.f * M2CM, -95.f * M2CM, 2.4f * M2CM);
-	if (!bStealTestDone && T >= GXGearStealTest)
+	static int32 Phase = -1;
+	static float T0 = 0.f;
+	static float PScoreSnap = 0.f;
+	static float BScoreSnap = 0.f;
+	static TWeakObjectPtr<AXGearMob> Cap;
+	static TWeakObjectPtr<AXGearPawn> Intruder;
+	static bool bStarted = false;
+
+	auto MoveFrontMob = [&](float Fwd) -> AXGearMob*
 	{
-		bStealTestDone = true;
-		// A = プレイヤー: オーブへ重なる位置に置く（静止のまま吸収が始まる）
-		P->SetActorLocation(RigLoc + FVector(-1.2f * M2CM, 0.f, 150.f), false, nullptr,
-		                    ETeleportType::TeleportPhysics);
-		StealOrb = SpawnOrbAt(RigLoc, TEXT("DROP"), 0.f);
+		AXGearMob* Best = nullptr;
+		float BestD = 1e12f;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			AXGearMob* M = *It;
+			if (!M || M->MobState == EMobState::Dead || M->MobState == EMobState::Return
+			    || M->IsLevitating())
+			{
+				continue;
+			}
+			const float D = FVector::DistSquared(M->GetActorLocation(), P->GetActorLocation());
+			if (D < BestD) { BestD = D; Best = M; }
+		}
+		if (Best)
+		{
+			const FVector F = P->GetActorForwardVector().GetSafeNormal2D();
+			FVector L = P->GetActorLocation() + F * Fwd * M2CM;
+			L.Z = P->GetActorLocation().Z;
+			Best->RigMoveHome(L);
+		}
+		return Best;
+	};
+
+	if (!bStarted && T >= GXGearCaptureLevTest)
+	{
+		bStarted = true;
 		FActorSpawnParameters SP;
-		SP.SpawnCollisionHandlingOverride =
-			ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-		StealB = GetWorld()->SpawnActor<AXGearPawn>(AXGearPawn::StaticClass(),
-			RigLoc + FVector(10.f * M2CM, 0.f, 150.f), FRotator::ZeroRotator, SP);
-		if (StealB.IsValid())
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Intruder = GetWorld()->SpawnActor<AXGearPawn>(AXGearPawn::StaticClass(),
+			P->GetActorLocation() + FVector(6.f * M2CM, 0.f, 150.f), FRotator::ZeroRotator, SP);
+		if (AXGearMob* M = MoveFrontMob(8.f))
 		{
-			StealB->bCanPickup = true;
-			StealB->ApplyGearScale(V9GearScale);
+			PScoreSnap = P->Score;
+			Cap = M;
+			M->StartLevitation(P);
+			Phase = 0;
+			T0 = T;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[CAPLEV] 開始: A=%s 捕獲浮上（差し渡し %.2fm / 得点前 %.0f）→ 25m 到達を待つ"),
+			       *M->GetName(), M->GameplaySpanM(), PScoreSnap);
 		}
-		StealTestPhase = 0;
-		StealTestT = 0.f;
+		else
+		{
+			UE_LOG(LogTemp, Error, TEXT("[CAPLEV] 🔴 PE 不在でリグ不成立"));
+			Phase = 99;
+		}
+		return;
+	}
+	if (Phase == 0)
+	{
+		if (!Cap.IsValid() || Cap->MobState == EMobState::Dead)
+		{
+			const float Gain = P->Score - PScoreSnap;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[CAPLEV] A 浮上完了 → 捕獲者の得点 +%.0f（%.1fs）%s"),
+			       Gain, T - T0, Gain > 0.5f ? TEXT("✅ 25m で得点確定") : TEXT("🔴 得点が入らない"));
+			if (AXGearMob* M2 = MoveFrontMob(8.f))
+			{
+				PScoreSnap = P->Score;
+				BScoreSnap = Intruder.IsValid() ? Intruder->Score : 0.f;
+				Cap = M2;
+				M2->StartLevitation(P);
+				Phase = 1;
+				T0 = T;
+				UE_LOG(LogTemp, Warning, TEXT("[CAPLEV] B=%s 捕獲浮上 → 中腹で妨害者が撃墜する"),
+				       *M2->GetName());
+			}
+			else
+			{
+				Phase = 99;
+			}
+		}
+		else if (T - T0 > 30.f)
+		{
+			UE_LOG(LogTemp, Error, TEXT("[CAPLEV] 🔴 A タイムアウト（25m に届かない）"));
+			Phase = 99;
+		}
+		return;
+	}
+	if (Phase == 1)
+	{
+		AXGearMob* M = Cap.Get();
+		if (M && M->IsLevitating()
+		    && (M->GetActorLocation().Z - P->GetActorLocation().Z) / M2CM > 6.f)
+		{
+			M->KnockDownLevitation(Intruder.Get());
+			Phase = 2;
+			T0 = T;
+			UE_LOG(LogTemp, Warning, TEXT("[CAPLEV] 中腹で撃墜実行（妨害者 = %s）→ 落下・中立化を待つ"),
+			       Intruder.IsValid() ? *Intruder->GetName() : TEXT("?"));
+		}
+		else if (!M || M->MobState == EMobState::Dead)
+		{
+			UE_LOG(LogTemp, Error, TEXT("[CAPLEV] 🔴 撃墜前に B が消失/完了"));
+			Phase = 99;
+		}
+		else if (T - T0 > 30.f)
+		{
+			Phase = 99;
+		}
+		return;
+	}
+	if (Phase == 2)
+	{
+		if (T - T0 < 1.5f)
+		{
+			return;   // 落下（数百 ms）+ 中立遷移を待つ
+		}
+		AXGearMob* M = Cap.Get();
+		const bool bAliveNeutral = M && M->MobState != EMobState::Dead
+			&& M->MobState != EMobState::Return && !M->IsLevitating();
+		const float PGain = P->Score - PScoreSnap;
+		const float BGain = (Intruder.IsValid() ? Intruder->Score : BScoreSnap) - BScoreSnap;
+		bool bRecap = false;
+		if (M && bAliveNeutral)
+		{
+			M->StartLevitation(P);   // 再捕獲可の実証
+			bRecap = M->IsLevitating();
+		}
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[STEAL] リグ開始 t=%.0fs（A=%s(プレイヤー・静止吸収) / B=%s(突撃) / orb=%s）"),
-		       T, *P->GetName(), StealB.IsValid() ? *StealB->GetName() : TEXT("×"),
-		       StealOrb.IsValid() ? *StealOrb->GetName() : TEXT("×"));
+		       TEXT("[CAPLEV] 撃墜連鎖 判定: 落下後 中立=%s / 捕獲者Δ%.0f / 妨害者Δ%.0f / 再捕獲=%s → %s"),
+		       bAliveNeutral ? TEXT("○") : TEXT("×"), PGain, BGain, bRecap ? TEXT("○") : TEXT("×"),
+		       (bAliveNeutral && PGain < 0.5f && BGain < 0.5f && bRecap)
+		           ? TEXT("✅ 撃墜=遅らせる妨害（得点は移らない・振り出しに戻る）")
+		           : TEXT("🔴 要調査"));
+		Phase = 3;
 		return;
-	}
-	if (StealTestPhase < 0 || StealTestPhase >= 3)
-	{
-		return;
-	}
-	StealTestT += Dt;
-	AXGearPawn* B = StealB.Get();
-	AXGearOrb* O = StealOrb.Get();
-	// 確保でオーブは消滅（bOneShot）→ フェーズ 2 で消えていれば連鎖成立
-	if (StealTestPhase == 2 && !O)
-	{
-		StealTestPhase = 3;
-		UE_LOG(LogTemp, Warning,
-		       TEXT("[STEAL] ✅ リグ: 連鎖成立（A 吸収 → B 体当たり → 弾き → B 確保）"));
-		if (B)
-		{
-			B->SetBotDrive(FVector::ZeroVector, false, true);
-		}
-		return;
-	}
-	if (!B || !O)
-	{
-		if (StealTestT > 5.f)
-		{
-			StealTestPhase = 3;
-			UE_LOG(LogTemp, Error, TEXT("[STEAL] 🔴 リグ中断（アクタ消失 phase=%d）"), StealTestPhase);
-		}
-		return;
-	}
-	switch (StealTestPhase)
-	{
-	case 0:   // プレイヤーの吸収開始を待つ（重なって置いたので即時のはず）
-		if (O->AbsorberPawn() == P)
-		{
-			StealTestPhase = 1;
-			StealTestT = 0.f;
-			UE_LOG(LogTemp, Warning, TEXT("[STEAL] リグ: A(プレイヤー) 吸収開始を確認 → B 突撃"));
-		}
-		else if (StealTestT > 3.f)
-		{
-			StealTestPhase = 3;
-			UE_LOG(LogTemp, Error, TEXT("[STEAL] 🔴 リグ: 吸収が始まらない（配置異常）"));
-		}
-		break;
-	case 1:   // B がプレイヤーへ体当たり（Clash 解決はプレイヤー機で走る = 構造的に成立）
-	{
-		FVector D = P->GetActorLocation() - B->GetActorLocation();
-		D.Z = 0.f;
-		B->SetBotDrive(D.GetSafeNormal(), true, false);
-		if (O->EjectCount() > 0)
-		{
-			StealTestPhase = 2;
-			StealTestT = 0.f;
-			// A を退場させ、B の確保を決定論にする（弾き直後は双方オーブ近傍に残り、
-			// 再吸収の競りになるため = リグは 1 本の連鎖だけを証明する）
-			P->SetActorLocation(RigLoc + FVector(-25.f * M2CM, 0.f, 150.f), false, nullptr,
-			                    ETeleportType::TeleportPhysics);
-			UE_LOG(LogTemp, Warning, TEXT("[STEAL] リグ: 弾きを確認 → A 退場 / B が確保に向かう"));
-		}
-		break;
-	}
-	case 2:   // B が確保へ
-	{
-		FVector D = O->GetActorLocation() - B->GetActorLocation();
-		D.Z = 0.f;
-		B->SetBotDrive(D.GetSafeNormal(), false, false);
-		break;
-	}
-	default:
-		break;
-	}
-	if (StealTestT > 20.f)
-	{
-		UE_LOG(LogTemp, Error, TEXT("[STEAL] 🔴 リグ: フェーズ %d でタイムアウト（20s）"),
-		       StealTestPhase);
-		StealTestPhase = 3;
 	}
 }
 

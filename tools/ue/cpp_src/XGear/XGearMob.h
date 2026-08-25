@@ -41,7 +41,12 @@ public:
 	void TakeMobDamage(float HpAmount, const FVector& AttackerLoc);
 	// ---- v35（docs/36 §2・§4）: 捕獲 = 収入の動詞 / 寸法 = MobSpanM が単一真実源 ----
 	// 捕獲の帰属は**捕獲者へ直接**（hate 遡及が不要 = 不具合33 型の帰属切れが構造的に消える）
+	// 🔴 v38 §4: CaptureMob は即時撃破ではなく**浮上開始**へ変わった（下記 StartLevitation を呼ぶ）
 	void CaptureMob(AXGearPawn* Capturer);
+	// ---- v38 §4 捕獲浮上（docs/38 §4）: 網に包まれ上昇 → 25m で得点 / ショットで撃墜 → 中立 ----
+	void StartLevitation(AXGearPawn* Capturer);   // 捕獲成立 = 上昇開始（AI バイパス・捕獲者色に光る）
+	void KnockDownLevitation(AXGearPawn* By);      // ショット命中 = 網が裂け落下 → 中立（妨害者に得点なし）
+	bool IsLevitating() const { return bLevitating; }
 	// ゲームプレイ寸法[m]（捕獲判定・スコアの分子。リグの境界 A/B 用オーバーライド対応）
 	float GameplaySpanM() const;
 	// リグ専用: 境界 A/B（2.19 vs 2.21 級）のために寸法を強制する（0 = 無効・製品挙動不変）
@@ -125,4 +130,12 @@ private:
 	// v35: 捕獲の直接帰属（DieMob が TopHate より優先して読む）/ リグの寸法強制（0 = 無効）
 	TWeakObjectPtr<AXGearPawn> CaptureBy;
 	float RigSpanOverrideM = 0.f;
+	// ---- v38 §4 捕獲浮上の状態 ----
+	bool bLevitating = false;
+	bool bFalling = false;              // 撃墜後の落下中（接地で中立 Idle へ）
+	TWeakObjectPtr<AXGearPawn> LevitateBy;
+	float LevitateStartZ = 0.f;
+	FLinearColor LevitateTint = FLinearColor(0.3f, 0.7f, 1.f);
+	void UpdateLevitateFx();           // 網の自機色に光る（MobGlow を捕獲者色へ）
+	void RestoreMobGlowColor();        // 通常橙へ戻す（撃墜/落下完了時）
 };

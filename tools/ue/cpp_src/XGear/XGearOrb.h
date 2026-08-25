@@ -1,11 +1,12 @@
-// XGearOrb — ENERGY_ORB（v12 / docs/27 E-3・docs/26 §7a Q4 =【案X】）
+// XGearOrb — ENERGY_ORB → 🔴 v38 §3「残骸粒（デブリ）」へ改修（docs/38 §3）
 //
-// 🔴 **オーブが進化の唯一の経路**（スコア閾値進化 G-1 は破棄）。
-//    「強くなりたければオーブの湧く危険地帯へ行け」= 蟲毒。スコア = 順位 / オーブ = 強さ、と役割分離。
-// 配置（GameMode が生成）: 管轄内 / 塔頂上（開空帯 60m 超）/ 収束期は中央に追加湧き。
-//    **中立地帯には湧かない** = 危険地帯へ行く動機の物理化。
-// 出現時: 光の柱で全体へ位置告知（壺に餌を落とす演出）。
-// 見た目: 参考画像3（円環コア）は後日。それまでエンジン球 + 発光材のプロキシ（スロット方式）。
+// 🔴 **オーブが進化の唯一の経路**（スコア閾値進化 G-1 は破棄）。役割 = スコアは順位 / 粒は強さ。
+// v38 §3「巨大光球の完全撤廃」: 見た目を **現行オーブの小型化**（4.3m 球 → 0.18m 粒）にし、
+//   取得を**吸着**（DEBRIS_PickupRM に入ると自機へ吸い寄せられて回収）へ変更。
+//   スティール（v32）は粒では**廃止**（奪い合いは「散らばった山を誰が先に掃除するか」の競争へ）。
+//   1 粒の進化寄与は小さく、**山を掃除すると旧オーブ 1 個ぶんと同等**（総価値 = 旧オーブ数 = 経済連続）。
+// 配置（GameMode が生成）: 執行ドロップ（DROP）/ オーブ雨（RAIN）。中立地帯には湧かない。
+//   全域告知は執行閃光 + 白柱（GameMode 側 = §3 で維持）/ RAIN は Announce() の光柱 1 本。
 
 #pragma once
 
@@ -27,57 +28,41 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
-	virtual void NotifyActorBeginOverlap(AActor* OtherActor) override;
 
 	// 生成側（GameMode）が付ける区分。ログと配置意図の突合用
 	UPROPERTY(EditAnywhere, Category = "XGear")
-	FString SpawnTag = TEXT("JUR");     // JUR / TOWER / CENTER / **DROP**（v25: 執行ドロップ）
+	FString SpawnTag = TEXT("DROP");     // DROP（執行ドロップ）/ RAIN（オーブ雨）
 
 	// 🔴 v25: 執行ドロップは**寿命**を持つ（永続だと戦場が散らかる）。0 = 無期限（従来の配置）
 	UPROPERTY(EditAnywhere, Category = "XGear")
 	float LifeSec = 0.f;
 
-	// 🔴 v25: **拾われたら消える**（復活しない）。旧来の定期湧きだけが respawn を持っていた。
-	//    実測で SEED/DROP も 30s で復活しており、「オーブは執行のドロップのみ」が
-	//    成立していなかった（= 定期供給が裏口から残っていた）。
+	// 🔴 v25: **拾われたら消える**（復活しない）。粒は常に one-shot（v38 §3）
 	UPROPERTY(EditAnywhere, Category = "XGear")
-	bool bOneShot = false;
+	bool bOneShot = true;
 
-	void Announce();                    // 光の柱（出現告知）を出す
-	// v14: 徘徊機体もオーブを狙う（= 奪い合いが成立する）ため、活性を外から問える必要がある
-	bool IsOrbActive() const { return RespawnTimer <= 0.f; }
-	// v14 C-1 停電: 光柱・発光を落とす/戻す（機体の光だけが残る 10 秒）
+	// 🔴 v38 §3: この粒の進化寄与（orb-unit）。執行ドロップは総価値 = 旧オーブ数 / 粒数 = 小数。
+	//   RAIN・リグは既定 1.0（旧オーブ 1 個ぶん）。経済の連続性は「山の総価値」で担保する。
+	void SetWorth(float W) { OrbWorth = W; }
+
+	void Announce();                    // 光の柱（RAIN の出現告知。DROP は執行白柱が担う）
+	// v14: 徘徊機体も粒を狙う（= 奪い合いが成立）。**未クレームのときだけ**狙わせる（先着で claim）
+	bool IsOrbActive() const { return !HomingTo.IsValid(); }
+	// v14 C-1 停電: 発光を落とす/戻す（機体の光だけが残る 10 秒）
 	void SetEnvLightDim(float K);
-
-	// ---- v32 §2 スティール（docs/32）: 拾いかけ状態 ----
-	// 接触即取得を廃し、吸収 0.8s（STEAL_AbsorbSec）を要する。吸収中に**他機体の Clash** を
-	// 受けると衝突ベクトル方向へ弾かれ、再び中立になる（デスボックス現場の小競り合い）。
-	bool IsAbsorbing() const { return Absorber.IsValid(); }
-	class AXGearPawn* AbsorberPawn() const;
-	int32 EjectCount() const { return EjectN; }
 
 protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USphereComponent> Sphere;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Pillar;   // 光の柱
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Thread;   // v32: 光の糸（吸収の可視化）
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> Glow;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Pillar;   // 光の柱（RAIN 告知のみ）
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> Glow;     // v38: 既定オフ（粒は emissive）
 
 private:
-	float RespawnTimer = 0.f;
 	float EnvDimK = 1.f;   // 停電の減光係数（1 = 通常）
 	float PillarTimer = 0.f;
 	float Spin = 0.f;
-	void SetOrbActive(bool bActive);
-	// ---- v32 §2 スティール ----
-	TWeakObjectPtr<class AXGearPawn> Absorber;
-	float AbsorbT = 0.f;
-	float AbsorbStartWorldT = -1.f;
-	int32 EjectN = 0;              // 弾かれた回数（お手玉防止 = 吸収時間の短縮 =【暫定裁定 V32-1】）
-	float AbsorbNeedSec() const;
-	void StartAbsorb(class AXGearPawn* P);
-	void CancelAbsorb(const TCHAR* Why);
-	void FinishAbsorb();
-	void EjectFrom(class AXGearPawn* P);
-	void UpdateThread(class AXGearPawn* P);
+	float OrbWorth = 1.f;
+	// v38 §3 吸着取得: PickupRM に入った最初の 1 機を claim → 吸い寄せ → CollectRM で回収
+	TWeakObjectPtr<class AXGearPawn> HomingTo;
+	void Collect(class AXGearPawn* P);
 };

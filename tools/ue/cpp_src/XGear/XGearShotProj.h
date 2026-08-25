@@ -19,6 +19,7 @@ struct FShotStats
 	int32 MeleeHits = 0;         // v36: 近接帯（≤12m）の命中 = 全力 KB + チップ小
 	float ChipSum = 0.f;         // v36: 適用チップ合計（設計 = MeleeHits × SHOT_MeleeRpmChip の検算）
 	int32 PEVoidHits = 0;        // PE 着弾（弾消滅・効果なし = 陰性対照）
+	int32 Shootdowns = 0;        // v38 §4: 浮上中 PE の撃墜（網が裂け中立化 = 妨害者に得点なし）
 	int32 DryRefusals = 0;       // 失速圏（RPMn<0.35）の射出拒否
 	int32 PassThroughGuard = 0;  // 陰性対照: Guardian を素通りした edge 数
 	float RpmSpent = 0.f;        // 消費 RPMn 合計（設計値検算。evo 弾倉倍率を織り込む）

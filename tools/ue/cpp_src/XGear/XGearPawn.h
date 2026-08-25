@@ -117,7 +117,8 @@ public:
 	int32 EvoStage = 1;
 	// v12（docs/26 §7a Q4 = 案X）: 進化はオーブ取得のみで進む。スコア閾値進化（G-1）は破棄。
 	int32 OrbCount = 0;          // 現ステージで集めたオーブ数
-	int32 OrbTotal = 0;          // 通算（リザルト内訳用）
+	int32 OrbTotal = 0;          // 通算 whole-orb（リザルト内訳用）
+	float OrbTotalF = 0.f;       // v38 §3: 通算の**総価値**（粒の小数 worth の累積 = 経済連続の実測）
 	float LapAccum = 0.f;        // v12: ラップ検知の角度累積（GameMode が更新）
 	float ParasiteSec = 0.f;     // v13: 残り寄生時間（>0 = 憑いている）
 	float ParasiteCd = 0.f;      // 移転クールダウン
@@ -284,7 +285,10 @@ public:
 	float ScoreFromRevenge = 0.f;   // v32 §5: 仇討ちボーナスの内訳
 	void AwardStallCredit();     // VULNERABLE 遷移時に、窓内の Clash 加害者へ帰属加点
 	int32 LapsDone() const;
-	void GrantOrb();             // オーブ取得 → 進化判定
+	void GrantOrb();             // オーブ取得 → 進化判定（= GrantOrbUnits(1.0)）
+	// 🔴 v38 §3: 残骸粒の**小数価値**での進化寄与。1.0 累積で従来のオーブ 1 個ぶん（経済連続）
+	void GrantOrbUnits(float Units);
+	float OrbProgress = 0.f;     // 端数のオーブ進行度（1.0 で OrbCount++）
 	void ResetEvolution();       // 執行時: evo 1 + オーブ進行度リセット（既存の evo リセットを包含）
 	// v12 スコア（P-2）: 倍率（管轄内 ×1.5 / 収束期 ×2.0 / 塔頂上 ×2.0）は AddScore が集約する
 	void AddScore(float Base, const TCHAR* Why);

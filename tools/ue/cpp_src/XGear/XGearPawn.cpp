@@ -3501,37 +3501,49 @@ static FAutoConsoleVariableRef CVarXGearOrbToEvo3(
 // E-3 案X: オーブが進化の唯一の経路。evo1→2 に ORB_ToEvo2 個 / 2→3 に ORB_ToEvo3 個
 void AXGearPawn::GrantOrb()
 {
-	++OrbCount;
-	++OrbTotal;
-	AddScore(SCORE_OrbBonus, TEXT("ORB"));
+	GrantOrbUnits(1.f);   // v38 §3: 旧「オーブ 1 個」= 1.0 unit（後方互換の入口）
+}
+
+// 🔴 v38 §3: 残骸粒の小数価値を累積し、1.0 到達ごとに従来のオーブ 1 個ぶんとして進化判定する。
+//   総価値 = 旧オーブ数（DropOrbsAt が worth = 旧数/粒数 で配る）→ 山を掃除すると同等 = 経済連続。
+//   スコアも worth 比例（旧: 1 個 = SCORE_OrbBonus）で連続にする。
+void AXGearPawn::GrantOrbUnits(float Units)
+{
+	if (Units <= 0.f)
+	{
+		return;
+	}
+	OrbProgress += Units;
+	OrbTotalF += Units;
+	AddScore(SCORE_OrbBonus * Units, TEXT("ORB"));
 	const int32 N2 = GXGearOrbToEvo2 > 0 ? GXGearOrbToEvo2 : ORB_ToEvo2;
 	const int32 N3 = GXGearOrbToEvo3 > 0 ? GXGearOrbToEvo3 : ORB_ToEvo3;
-	const int32 Need = (EvoStage == 1) ? N2 : (EvoStage == 2 ? N3 : 0);
-	if (Need > 0 && OrbCount >= Need)
+	while (OrbProgress >= 1.f)
 	{
-		OrbCount = 0;
-		EvoStage = FMath::Clamp(EvoStage + 1, 1, 3);
-		ApplyGearScale(V9GearScale * (1.f + 0.18f * (EvoStage - 1)));   // 大きく・鈍く（agar.io）
-		HP = FMath::Min(HpMax, HP + 60.f);
-		UE_LOG(LogTemp, Warning,
-		       TEXT("[ORB] %s 進化 → evo %d（v_max ×%.2f / mass ×%.2f / 判定 ×%.2f）"),
-		       *GetName(), EvoStage, EvoVmax[EvoStage - 1], EvoMass[EvoStage - 1], EvolutionScale);
-	}
-	else
-	{
-		// v32 §4 過食（docs/32）: **成長の頂点（evo3）でさらに食う**と 10s 全 Guardian のヘイト対象。
-		// スコア獲得は通常どおり（上の AddScore は素通し）= 罰は「狙われる」のみ / HP は削らない
-		if (XGearV32Enabled() && EvoStage >= 3 && Need == 0)
+		OrbProgress -= 1.f;
+		++OrbCount;
+		++OrbTotal;
+		const int32 Need = (EvoStage == 1) ? N2 : (EvoStage == 2 ? N3 : 0);
+		if (Need > 0 && OrbCount >= Need)
 		{
+			OrbCount = 0;
+			EvoStage = FMath::Clamp(EvoStage + 1, 1, 3);
+			ApplyGearScale(V9GearScale * (1.f + 0.18f * (EvoStage - 1)));   // 大きく・鈍く（agar.io）
+			HP = FMath::Min(HpMax, HP + 60.f);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[ORB] %s 進化 → evo %d（v_max ×%.2f / mass ×%.2f / 判定 ×%.2f）"),
+			       *GetName(), EvoStage, EvoVmax[EvoStage - 1], EvoMass[EvoStage - 1], EvolutionScale);
+		}
+		else if (XGearV32Enabled() && EvoStage >= 3 && Need == 0)
+		{
+			// v32 §4 過食: evo3 でさらに 1 個ぶん食うと 10s 全 Guardian のヘイト対象（HP は削らない）
 			GlutUntil = GetWorld()->GetTimeSeconds() + GLUT_Sec;
 			++GlutN;
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[GLUT] 🔴 %s 過食（evo3 でさらに摂取 / %.0fs / 通算 %d 回）"
-			            TEXT(" — 肥え太った匂いに全 Guardian が気づく（遊撃中の個体も）")),
+			            " — 肥え太った匂いに全 Guardian が気づく（遊撃中の個体も）"),
 			       *GetName(), GLUT_Sec, GlutN);
 		}
-		UE_LOG(LogTemp, Warning, TEXT("[ORB] %s 取得 %d/%d（evo %d のまま）"),
-		       *GetName(), OrbCount, Need, EvoStage);
 	}
 }
 
