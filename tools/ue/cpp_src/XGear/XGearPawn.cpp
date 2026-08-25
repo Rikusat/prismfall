@@ -239,6 +239,11 @@ static FAutoConsoleVariableRef CVarXGearNetTest(
 	TEXT("xgear.NetTest"), GXGearNetTest,
 	TEXT("v35 リグ: この秒に発火（捕獲成立/サイズ不足/境界 2.19vs2.21 を無人実証。0=無効）"), ECVF_Cheat);
 static float GXGearNetRigSizeM = 0.f;   // リグ専用: ネットサイズの強制（境界 A/B 用・0=無効）
+// v39 §1 リグ: ネット Lv の強制（0=無効 = 通常の粒累積 / 1〜3 = Lv 別浮上速度の実測用）
+static int32 GXGearNetLvForce = 0;
+static FAutoConsoleVariableRef CVarXGearNetLvForce(
+	TEXT("xgear.NetLvForce"), GXGearNetLvForce,
+	TEXT("v39 §1 リグ: ネット Lv を強制（0=通常 / 1〜3 = 浮上速度の実測）"), ECVF_Cheat);
 // v35 リグ（docs/35 §6）: セムテックスのライフサイクル・境界・自爆・回避帯を無人実証
 static float GXGearSmtxTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearSmtxTest(
@@ -2060,10 +2065,11 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			{
 				continue;
 			}
-			if (It->GameplaySpanM() > NetSizeM() + 0.001f)
+			if (It->IsLevitating())
 			{
-				continue;   // サイズ不足の空撃ちはしない（人間の学習後の挙動を模す）
+				continue;   // 既に浮上輸送中の PE は狙わない（v39 §1）
 			}
+			// v39 §1: サイズ判定撤廃 = 全 PE 捕獲可 → AutoPilot もサイズで的を外さない（最寄りを狙う）
 			const float D = FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) / M2CM;
 			if (D < BestD)
 			{
@@ -3719,6 +3725,15 @@ void AXGearPawn::GrantOrbUnits(float Units)
 	OrbProgress += Units;
 	OrbTotalF += Units;
 	AddScore(SCORE_OrbBonus * Units, TEXT("ORB"));
+	// 🔴 v39 §1c: ネット Lv も**同じ粒**（累積 OrbTotalF）で上がる（evo とは別の量 = §1b の非同期）
+	const int32 NewNetLv = (OrbTotalF >= NET_ToLv3) ? 3 : (OrbTotalF >= NET_ToLv2 ? 2 : 1);
+	if (NewNetLv != NetLevel)
+	{
+		NetLevel = NewNetLv;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[NET] %s ネット Lv → %d（累積粒 %.2f unit / 浮上速度 %.1fm/s。evo とは非同期）"),
+		       *GetName(), NetLevel, OrbTotalF, NetRiseByLv(NetLevel));
+	}
 	const int32 N2 = GXGearOrbToEvo2 > 0 ? GXGearOrbToEvo2 : ORB_ToEvo2;
 	const int32 N3 = GXGearOrbToEvo3 > 0 ? GXGearOrbToEvo3 : ORB_ToEvo3;
 	while (OrbProgress >= 1.f)
@@ -5574,9 +5589,16 @@ float AXGearPawn::NetSizeM() const
 {
 	if (GXGearNetRigSizeM > 0.f && IsPlayerControlled())
 	{
-		return GXGearNetRigSizeM;   // リグ専用（境界 A/B）。製品経路は evo 表のみ
+		return GXGearNetRigSizeM;   // リグ専用。製品経路は evo 表のみ（v39: 捕獲判定からは外れた）
 	}
 	return XGearEvoCombat::Row(EvoStage).NetSizeM;
+}
+
+float AXGearPawn::NetRiseMps() const
+{
+	// 🔴 v39 §1: ネット Lv の基準浮上速度。リグ（xgear.NetLvForce 1〜3）で Lv 別実測できる
+	const int32 Lv = (GXGearNetLvForce > 0 && IsPlayerControlled()) ? GXGearNetLvForce : NetLevel;
+	return NetRiseByLv(Lv);
 }
 
 // ---- v35 押し出す銃の被弾側（docs/36 §1）------------------------------------------------

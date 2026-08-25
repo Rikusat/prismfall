@@ -373,11 +373,24 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float SCORE_MobPerSpanM = 16.0f;
 
 	// ---- v38 §4 捕獲の浮上輸送（docs/38 §4）: 獲っても上がるまでは自分のものではない ----
-	constexpr float CAP_RiseMps      = 3.0f;    // 基準上昇速度（span=Ref のとき）
+	constexpr float CAP_RiseMps      = 3.0f;    // 基準上昇速度（span=Ref のとき）※ v39 でネット Lv 依存へ
 	constexpr float CAP_RiseMinMps   = 1.2f;    // 大物の下限（重いほど遅い = 守る時間が長い）
-	constexpr float CAP_RiseRefSpanM = 1.35f;   // 速度基準の差し渡し（これで CAP_RiseMps）
+	constexpr float CAP_RiseRefSpanM = 1.35f;   // 速度基準の差し渡し（これで基準速度）
 	constexpr float CAP_ScoreLineM   = 25.0f;   // この高度で捕獲者へ得点確定 + 専用演出
 	constexpr float CAP_FallMps      = 22.0f;   // 撃墜後の落下速度（接地で中立 Idle へ）
+
+	// ---- 🔴 v39 §1 捕獲の再設計（docs/39 §1）: サイズ判定撤廃・全 PE 捕獲可 / ネット Lv = 浮上速度 ----
+	//   難度は「入口（獲れない）」→「出口（運びきれるか撃ち落とされるか）」へ移る。
+	//   ネット Lv は evo と非同期の独立ステータス（§1b）。粒の累積（OrbTotalF）で上がる（§1c）。
+	constexpr float NET_RiseLv1      = 2.0f;    // Lv1 の基準上昇速度（低 Lv で大物 = 最も長く晒される）
+	constexpr float NET_RiseLv2      = 3.5f;
+	constexpr float NET_RiseLv3      = 5.5f;
+	constexpr float NET_ToLv2        = 2.0f;    // 累積粒価値（unit）Lv1→2
+	constexpr float NET_ToLv3        = 5.0f;    // 累積粒価値（unit）Lv2→3
+	inline float NetRiseByLv(int32 Lv)
+	{
+		return (Lv <= 1) ? NET_RiseLv1 : (Lv == 2 ? NET_RiseLv2 : NET_RiseLv3);
+	}
 	constexpr float SHOT_LevitateHitRM = 2.0f;  // 浮上中 PE の撃墜判定半径（collision 無効中の固定値）
 
 	// ---- v38 §1 射撃の視認（docs/38 §1）: マズル抑制 + 射程限界の花火 ----

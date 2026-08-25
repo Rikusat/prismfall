@@ -135,6 +135,7 @@ private:
 	bool bFalling = false;              // 撃墜後の落下中（接地で中立 Idle へ）
 	TWeakObjectPtr<AXGearPawn> LevitateBy;
 	float LevitateStartZ = 0.f;
+	float LevitateRiseMps = 3.f;        // v39 §1: 捕獲者のネット Lv 由来の基準浮上速度（span で補正）
 	FLinearColor LevitateTint = FLinearColor(0.3f, 0.7f, 1.f);
 	void UpdateLevitateFx();           // 網の自機色に光る（MobGlow を捕獲者色へ）
 	void RestoreMobGlowColor();        // 通常橙へ戻す（撃墜/落下完了時）

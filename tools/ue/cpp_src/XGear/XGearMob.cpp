@@ -429,12 +429,15 @@ void AXGearMob::StartLevitation(AXGearPawn* Capturer)
 	LevitateBy = Capturer;
 	LevitateStartZ = GetActorLocation().Z;
 	LevitateTint = Capturer ? Capturer->GetTintColor() : FLinearColor(0.3f, 0.7f, 1.f);
+	// 🔴 v39 §1: 浮上速度 = **捕獲者のネット Lv**（低 Lv ほど遅い = 長く晒される = 撃ち落とされやすい）
+	LevitateRiseMps = Capturer ? Capturer->NetRiseMps() : CAP_RiseMps;
 	SetActorEnableCollision(false);   // 浮上中は Clash/接触の対象外（輸送物）
 	UpdateLevitateFx();
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[NET] 捕獲成立 → 浮上開始 %s（差し渡し %.2fm / by %s / 得点ライン %.0fm）"
+	       TEXT("[NET] 捕獲成立 → 浮上開始 %s（差し渡し %.2fm / by %s Lv%d 基準 %.1fm/s / 得点ライン %.0fm）"
 	            " — 上がりきるまで自分のものではない"),
-	       *ModelKey, GameplaySpanM(), Capturer ? *Capturer->GetName() : TEXT("×"), CAP_ScoreLineM);
+	       *ModelKey, GameplaySpanM(), Capturer ? *Capturer->GetName() : TEXT("×"),
+	       Capturer ? Capturer->NetLevel : 0, LevitateRiseMps, CAP_ScoreLineM);
 }
 
 void AXGearMob::KnockDownLevitation(AXGearPawn* By)
@@ -805,7 +808,8 @@ void AXGearMob::Tick(float DeltaSeconds)
 	if (bLevitating)
 	{
 		const float Span = FMath::Max(0.5f, GameplaySpanM());
-		const float RiseMps = FMath::Max(CAP_RiseMinMps, CAP_RiseMps * (CAP_RiseRefSpanM / Span));
+		// v39 §1: 基準 = 捕獲者のネット Lv 速度 / span 補正（大物ほど遅い）は維持
+		const float RiseMps = FMath::Max(CAP_RiseMinMps, LevitateRiseMps * (CAP_RiseRefSpanM / Span));
 		FVector L = GetActorLocation();
 		L.Z += RiseMps * M2CM * Dt;
 		SetActorLocation(L);

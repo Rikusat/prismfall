@@ -191,7 +191,10 @@ public:
 	bool TryFireShot(const TCHAR* Why, const FVector* DirOverride = nullptr);
 	// ===== v35 電磁ネット（docs/36 §2 = 狩り・収入の動詞）=====
 	void TryLaunchNet(const TCHAR* Why, const FVector* DirOverride = nullptr);
-	float NetSizeM() const;               // evo 連動（data/evo_combat.txt が単一真実源）
+	float NetSizeM() const;               // evo 連動（data/evo_combat.txt が単一真実源）※ v39 で捕獲判定からは外れた
+	// 🔴 v39 §1: ネットレベル（1〜3・evo と非同期の独立ステータス）。粒累積で上がり、浮上速度を決める
+	int32 NetLevel = 1;
+	float NetRiseMps() const;             // このネット Lv の基準浮上速度（NetRiseByLv）
 	float NetCdT = 0.f;
 	bool bPrevNetKey = false;
 	// ===== v35 セムテックス（docs/35）=====

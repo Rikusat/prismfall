@@ -364,7 +364,9 @@ void AXGearCaptureNet::StartDeploy(AXGearMob* Target)
 		DeployFw = GetActorForwardVector().GetSafeNormal2D();
 	}
 	const float SpanM = Target->GameplaySpanM();
-	bWillCapture = NetSizeM + 0.001f >= SpanM;
+	// 🔴 v39 §1: **サイズ判定を撤廃**（全 PE 捕獲可能）。難度は「獲れるか」→「運びきれるか撃ち落とされるか」へ。
+	//   大物ほど浮上が遅い（Mob 側の span 補正）= 低ネット Lv で大物 = 最も長く晒される = ハイリスク。
+	bWillCapture = true;
 	// 網の骨 = エミッシブ・ワイヤ（v30 灯規律 = 新規ライト禁止・エミッシブのみ。
 	// Niagara 案は uasset バイナリ増（docs/13 §16）を伴うため既存文法で代替 = [F] 報告）
 	UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
@@ -404,10 +406,9 @@ void AXGearCaptureNet::StartDeploy(AXGearMob* Target)
 		Arcs.Add(A);
 	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[NET] 展開 %.2fm 網（対象 %s 差し渡し %.2fm → %s / 骨 %d 本 + 球間電弧 3 本・"
-	            "アンカー = 規約位置 r%.2fm = glb ソケット非依存〔三球ボーラス v37〕）"),
-	       NetSizeM, *Target->GetName(), SpanM,
-	       bWillCapture ? TEXT("包む") : TEXT("弾かれる見込み"), NET_StripN, NET_AnchorRM);
+	       TEXT("[NET] 展開 網（対象 %s 差し渡し %.2fm → 包む〔v39 §1 = 全 PE 捕獲可・サイズ判定撤廃〕/ "
+	            "骨 %d 本 + 球間電弧 3 本・アンカー r%.2fm〔三球ボーラス v37〕）"),
+	       *Target->GetName(), SpanM, NET_StripN, NET_AnchorRM);
 	UpdateNetStrips(0.f);
 }
 
