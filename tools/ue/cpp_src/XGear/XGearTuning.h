@@ -433,8 +433,8 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 
 	// ---- v37（docs/37 追補 = 上空射撃・命中フィードバック・turf 前方射出・三球ボーラス）--------
 	constexpr float SHOT_HitFlashSec    = 0.12f; // 不具合41c: 被弾側の一瞬フラッシュ（×VIS_LockBoostMul）
-	constexpr float BLADE_GlowK         = 3.2f;  // 不具合41a: 弾体グロー増（旧 2.2。端面向きの視認）
-	constexpr float BLADE_SpinDps       = 900.f; // 不具合41a: 飛行軸まわりの自転（きらめき + 回転文法）
+	constexpr float SHOT_GlowK         = 3.2f;  // 不具合41a: 弾体グロー増（旧 2.2。端面向きの視認）
+	constexpr float SHOT_SpinDps       = 900.f; // 不具合41a: 飛行軸まわりの自転（きらめき + 回転文法）
 	constexpr float TURF_LaunchRM       = 10.f;  // v37: 前方低伸の固定飛距離（docs/31 §0g）
 	constexpr float TURF_LaunchMps      = 16.f;  // v37: 低伸速度（低く速く直線 = semtex 放物線と差別化）
 	constexpr float NET_BallM           = 0.20f; // v37: 三球ボーラスの球径（NET_BALL_01 conform 規格）
@@ -1236,23 +1236,23 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float TURF_BodySpanM       = 1.2f;
 	// ---- v34 ブレードシュート BLADE_（docs/34 / Ric 案A。狩り=射撃 / 決闘=体当たり）----------
 	// 弾倉 = RPM。乱射する者は自ら停まる（失速導線に自然接続 = 蟲毒 原則1 の射撃版）
-	constexpr float BLADE_Mps         = 55.f;    // 弾速
-	constexpr float BLADE_LifeSec     = 1.2f;    // 寿命（射程 ≈ 66m）
-	constexpr float BLADE_FireSec     = 0.18f;   // 連射間隔（押しっぱなし可）
-	constexpr float BLADE_HomingDegS  = 90.f;    // ロック中のみの緩誘導（上限 90°/s）
-	constexpr float BLADE_RpmCost     = 0.035f;  // 1 発 = RPMn 3.5%（帯 3〜4%）
-	constexpr float BLADE_Dmg         = 100.f;   // 小型(HP120)2 発 / 大型(HP400-500)4-5 発 目安
-	constexpr float BLADE_LenM        = 0.9f;    // 弾体の統一規格（§1b conform 目標・uasset 実測で検算）
-	constexpr float BLADE_HitRM       = 1.0f;    // 命中判定半径（m）。V1f 実測: 誘導弾の最接近が
+	constexpr float SHOT_Mps         = 55.f;    // 弾速
+	constexpr float SHOT_LifeSec     = 1.2f;    // 寿命（射程 ≈ 66m）
+	constexpr float SHOT_FireSec     = 0.18f;   // 連射間隔（押しっぱなし可）
+	constexpr float SHOT_HomingDegS  = 90.f;    // ロック中のみの緩誘導（上限 90°/s）
+	constexpr float SHOT_RpmCost     = 0.035f;  // 1 発 = RPMn 3.5%（帯 3〜4%）
+	constexpr float SHOT_Dmg         = 100.f;   // 小型(HP120)2 発 / 大型(HP400-500)4-5 発 目安
+	constexpr float SHOT_LenM        = 0.9f;    // 弾体の統一規格（§1b conform 目標・uasset 実測で検算）
+	constexpr float SHOT_HitRM       = 1.0f;    // 命中判定半径（m）。V1f 実測: 誘導弾の最接近が
 	                                             // 0.60-0.68m に密集（旧 0.6 の直上で全弾棄却 = 掠り）。
 	                                             // 刃の実寸 0.9m + z 残差を踏まえ 1.0 へ是正
-	constexpr int32 BLADE_UiMax       = 12;      // HUD 残弾ゲージの刻み上限（表示のみ）
+	constexpr int32 SHOT_UiMax       = 12;      // HUD 残弾ゲージの刻み上限（表示のみ）
 	// 失速圏の射出拒否は SentinelAggroThreshold(0.35) を単一真実源として参照（新閾値を作らない）
 	// [F]-v34 揺らぎ: cost 3.5%（docs 帯 3〜4%）では受動回復（CruiseEff への緩和）と平衡し
 	// RPMn ≈0.68 で安定 = 「乱射する者は自ら停まる」（docs/34 §2 の意図）が数値的に不成立だった
 	// （V1 実測: 77 連射でも失速圏拒否 0）。帯を守ったまま意図を成立させるため、
 	// **連射中はこの秒数だけ受動回復（緩和）を停止**する。0 で旧挙動（docs 字義 = 回復則そのまま）
-	constexpr float BLADE_RegenLockSec = 0.45f;
+	constexpr float SHOT_RegenLockSec = 0.45f;
 
 	// ---- v29 改訂3: 乱切り = アタックラン（docs/18 §8b-3 / Ric「周回するのみ→攻撃に繋げたい」）----
 	constexpr float ARUN_Sec           = 0.75f;  // 直線レールの長さ（帯 0.6〜0.9）

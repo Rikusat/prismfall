@@ -505,7 +505,7 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	{
 		const bool bAmmo = P->RPMn > XGearTuning::SentinelAggroThreshold;
 		DrawActionIcon(X, Y, TEXT("左クリック"), TEXT("射撃"), bAmmo ? 1.f : 0.f,
-		               bAmmo && P->BladeFireT > 0.f, AmberC());
+		               bAmmo && P->ShotFireT > 0.f, AmberC());
 	}
 	X += S + G;
 	// v35 §2（docs/36）: 右クリック = 電磁ネット（狩り = 収入の動詞。CD のみ）
@@ -743,9 +743,9 @@ void AXGearHUD::DrawHUD()
 		const bool bEv = F1 && F1->NextSessionEvent(Ev, EvS);
 		// v35 §3: ゲージが描いた値そのもの（残弾・状態色）を出す = RPM 実値との一致検査の材料
 		const int32 GaugeLeft = FMath::Max(0, FMath::FloorToInt(
-			(P->RPMn - SentinelAggroThreshold) / P->BladeCostNow()));
+			(P->RPMn - SentinelAggroThreshold) / P->ShotCostNow()));
 		const TCHAR* GaugeState = (P->RPMn <= SentinelAggroThreshold + 0.10f)
-			? TEXT("赤") : (P->BladeRegenLockT <= 0.f ? TEXT("青") : TEXT("加熱"));
+			? TEXT("赤") : (P->ShotRegenLockT <= 0.f ? TEXT("青") : TEXT("加熱"));
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[UI検証] 残%.0fs %s | SCORE %.0f %d/%d位 | HP %.0f EN %.0f RPMn %.3f ゲージ残弾 %d(%s) "
 		            "ORB %d EVO %d | CD dash %.2f burst %.2f 消灯 %.2f(%.0fs) ネット %.2f | SMTX %d FLIP %.1f | "
@@ -779,7 +779,7 @@ void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 	                                    / (HND_BurstCap - SentinelAggroThreshold), 0.f, 1.f);
 	const float Heat = 1.f - AmmoFrac;                             // 針 = 使用量（連射で進む）
 	const bool bRed = P->RPMn <= SentinelAggroThreshold + 0.10f;   // 高域 = 失速圏接近
-	const bool bCooling = P->BladeRegenLockT <= 0.f && !bRed;      // 撃っていない = 冷却 = 青
+	const bool bCooling = P->ShotRegenLockT <= 0.f && !bRed;      // 撃っていない = 冷却 = 青
 	const FColor Face = bRed ? FColor(255, 90, 80)
 	                         : (bCooling ? FColor(90, 170, 255) : FColor(255, 190, 90));
 	// 目盛り弧（左 210° → 右 −30° = 240° スイープ = スピードメーターの文法）
@@ -800,7 +800,7 @@ void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 	DrawRect(FLinearColor(Face), CX - 2.f, CY - 2.f, 4.f, 4.f);
 	UFont* F = GEngine->GetSmallFont();
 	const int32 Left = FMath::Max(0, FMath::FloorToInt(
-		(P->RPMn - SentinelAggroThreshold) / P->BladeCostNow()));
+		(P->RPMn - SentinelAggroThreshold) / P->ShotCostNow()));
 	const FString V = bRed ? TEXT("過熱") : FString::Printf(TEXT("%d"), Left);
 	float TW = 0.f, TH = 0.f;
 	GetTextSize(V, TW, TH, F);

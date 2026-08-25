@@ -1,5 +1,7 @@
-// XGearBladeShot.cpp — v34 ブレードシュート → 🔴 v35「押し出す銃」（正典 = docs/36 §1）
-#include "XGearBladeShot.h"
+// XGearShotProj.cpp — v34「ブレードシュート」→ v35「押し出す銃」→ 🔴 v38「ショット」へ改名
+//（docs/38 §0 = 用語分離。クラス AXGearShotProj / [SHOT] / ShotXxx。BLADE_01 アセット名と
+//  registry data/blade_shots.txt は基盤名として不変。「ブレード」は機体刃の近接 = docs/38 §6）
+#include "XGearShotProj.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -19,21 +21,21 @@ using namespace XGearTuning;
 // v34.1 glb 受け入れの実写 A/B: 自機色 tint の与え方。
 // 0 = グロー材へ置換（既定 = プロキシと同方式。シルエット + 自機色が最強・55m/s の視認優先）
 // 1 = 取込マテリアル（M_XGear_Crystal 系 MI）のまま = 結晶の質感は残るが自機色は乗らない
-static int32 GXGearBladeTintMode = 0;
-static FAutoConsoleVariableRef CVarXGearBladeTintMode(
-	TEXT("xgear.BladeTintMode"), GXGearBladeTintMode,
+static int32 GXGearShotTintMode = 0;
+static FAutoConsoleVariableRef CVarXGearShotTintMode(
+	TEXT("xgear.ShotTintMode"), GXGearShotTintMode,
 	TEXT("v34.1 実写 A/B: 0=自機色グロー置換（既定）/ 1=取込マテリアルのまま"), ECVF_Cheat);
 
-namespace XGearBlade
+namespace XGearShot
 {
-FBladeStats& Stats()
+FShotStats& Stats()
 {
-	static FBladeStats S;
+	static FShotStats S;
 	return S;
 }
 
 // ---- スロット方式: registry（data/blade_shots.txt）--------------------------------
-UStaticMesh* ResolveBladeMesh(bool& bOutGlb)
+UStaticMesh* ResolveShotMesh(bool& bOutGlb)
 {
 	bOutGlb = false;
 	static bool bLoaded = false;
@@ -73,7 +75,7 @@ UStaticMesh* ResolveBladeMesh(bool& bOutGlb)
 	else
 	{
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[BLADE] registry なし（%s）→ STD_PROXY で続行"), *Path);
+		       TEXT("[SHOT] registry なし（%s）→ STD_PROXY で続行"), *Path);
 	}
 	if (Mesh != TEXT("STD_PROXY"))
 	{
@@ -94,26 +96,26 @@ UStaticMesh* ResolveBladeMesh(bool& bOutGlb)
 			const TCHAR* Ax = (Span.Y >= Span.X && Span.Y >= Span.Z)
 				? TEXT("Y") : ((Span.Z >= Span.X && Span.Z >= Span.Y) ? TEXT("Z") : TEXT("X"));
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[BLADE] glb 刃 %s（%s）uasset 実測 資産寸=(%.2f, %.2f, %.2f)m / 長軸=%s → "
+			       TEXT("[SHOT] glb 刃 %s（%s）uasset 実測 資産寸=(%.2f, %.2f, %.2f)m / 長軸=%s → "
 			            "%.2fm 規格へ正規化 + 長軸を飛行軸へ回転補正（取込の軸・倍率は信じない）"),
-			       *Id, *Stem, Span.X, Span.Y, Span.Z, Ax, BLADE_LenM);
+			       *Id, *Stem, Span.X, Span.Y, Span.Z, Ax, SHOT_LenM);
 			Cached = SM;
 			bCachedGlb = true;
 			bOutGlb = true;
 			return SM;
 		}
 		UE_LOG(LogTemp, Error,
-		       TEXT("[BLADE] 🔴 メッシュ実体のロード失敗: %s → STD_PROXY へ退避（02 の取込を確認）"),
+		       TEXT("[SHOT] 🔴 メッシュ実体のロード失敗: %s → STD_PROXY へ退避（02 の取込を確認）"),
 		       *MeshPath);
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[BLADE] レジストリ OK: %s | mesh=%s（プロキシ = 細長光刃）"),
+	UE_LOG(LogTemp, Warning, TEXT("[SHOT] レジストリ OK: %s | mesh=%s（プロキシ = 細長光刃）"),
 	       *Id, *Mesh);
 	return nullptr;   // STD_PROXY（コンストラクタの Cone）
 }
 
 void LogVerification(float SessionSec)
 {
-	const FBladeStats& S = Stats();
+	const FShotStats& S = Stats();
 	if (S.Fired == 0 && S.DryRefusals == 0)
 	{
 		UE_LOG(LogTemp, Warning,
@@ -141,10 +143,10 @@ void LogVerification(float SessionSec)
 	       S.PassThroughGuard);
 	UE_LOG(LogTemp, Warning, TEXT("===== [SHOT] END ====="));
 }
-}   // namespace XGearBlade
+}   // namespace XGearShot
 
 // =====================================================================================
-AXGearBladeShot::AXGearBladeShot()
+AXGearShotProj::AXGearShotProj()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	// v34.1: Root と Body を分離 — アクタ回転 = 飛行方向（MakeFromZ）、Body 相対回転 =
@@ -162,21 +164,21 @@ AXGearBladeShot::AXGearBladeShot()
 	}
 }
 
-void AXGearBladeShot::Init(AXGearPawn* InShooter, const FVector& Dir, const FLinearColor& InTint)
+void AXGearShotProj::Init(AXGearPawn* InShooter, const FVector& Dir, const FLinearColor& InTint)
 {
 	Shooter = InShooter;
 	Tint = InTint;
-	Vel = Dir.GetSafeNormal() * BLADE_Mps * M2CM;
+	Vel = Dir.GetSafeNormal() * SHOT_Mps * M2CM;
 	bool bGlb = false;
-	if (UStaticMesh* SM = XGearBlade::ResolveBladeMesh(bGlb); SM && bGlb)
+	if (UStaticMesh* SM = XGearShot::ResolveShotMesh(bGlb); SM && bGlb)
 	{
 		Body->SetStaticMesh(SM);
-		// §1b: 最長軸を BLADE_LenM へ正規化（資産無加工 = Transform のみ補正）
+		// §1b: 最長軸を SHOT_LenM へ正規化（資産無加工 = Transform のみ補正）
 		const FVector Span = SM->GetBounds().BoxExtent * 2.f / M2CM;
 		const float MaxAxis = FMath::Max3(Span.X, Span.Y, Span.Z);
 		if (MaxAxis > 0.01f)
 		{
-			Body->SetRelativeScale3D(FVector(BLADE_LenM / MaxAxis));
+			Body->SetRelativeScale3D(FVector(SHOT_LenM / MaxAxis));
 		}
 		FVector LongAxis = FVector::XAxisVector;
 		if (Span.Y >= Span.X && Span.Y >= Span.Z)
@@ -191,26 +193,26 @@ void AXGearBladeShot::Init(AXGearPawn* InShooter, const FVector& Dir, const FLin
 	}
 	else
 	{
-		Body->SetRelativeScale3D(FVector(0.10f, 0.10f, BLADE_LenM));
+		Body->SetRelativeScale3D(FVector(0.10f, 0.10f, SHOT_LenM));
 	}
-	if (GXGearBladeTintMode == 0)
+	if (GXGearShotTintMode == 0)
 	{
-		// v37 不具合41a: グロー 2.2 → BLADE_GlowK（3.2）— チェイスカムからは弾が尻向き
+		// v37 不具合41a: グロー 2.2 → SHOT_GlowK（3.2）— チェイスカムからは弾が尻向き
 		//（全長 0.9m が端面 0.1m に短縮して見える）ため、輝度で存在を立てる
-		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, BLADE_GlowK))
+		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, SHOT_GlowK))
 		{
 			Body->SetMaterial(0, Mid);
 		}
 	}
 	SetActorRotation(FRotationMatrix::MakeFromZ(Vel).Rotator());
-	++XGearBlade::Stats().Fired;
+	++XGearShot::Stats().Fired;
 }
 
-void AXGearBladeShot::Tick(float Dt)
+void AXGearShotProj::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	LifeT += Dt;
-	if (LifeT >= BLADE_LifeSec)
+	if (LifeT >= SHOT_LifeSec)
 	{
 		Destroy();
 		return;
@@ -221,7 +223,7 @@ void AXGearBladeShot::Tick(float Dt)
 	SetActorLocation(B);
 	// v37 不具合41a: 飛行軸まわりの自転（回転文法 + 端面向きでもきらめきで読める）。
 	// アクタ局所 yaw = MakeFromZ の Z（飛行方向）まわり。位置は Vel が駆動 = 弾道に影響なし
-	AddActorLocalRotation(FRotator(0.f, BLADE_SpinDps * Dt, 0.f));
+	AddActorLocalRotation(FRotator(0.f, SHOT_SpinDps * Dt, 0.f));
 
 	// ---- v37 不具合40 付随: 下向き弾は地面で消える（上空射撃の対 = 下空も WYSIWYG）----
 	// 仰角解禁で初めて弾が床へ潜れるようになった。降下中のみ静的地物（床・壁の object type
@@ -230,7 +232,7 @@ void AXGearBladeShot::Tick(float Dt)
 	{
 		FHitResult Hit;
 		FCollisionObjectQueryParams OQ(ECC_WorldStatic);
-		FCollisionQueryParams QP(SCENE_QUERY_STAT(BladeGround), false, this);
+		FCollisionQueryParams QP(SCENE_QUERY_STAT(ShotGround), false, this);
 		if (Shooter.IsValid())
 		{
 			QP.AddIgnoredActor(Shooter.Get());
@@ -238,7 +240,7 @@ void AXGearBladeShot::Tick(float Dt)
 		if (GetWorld()->LineTraceSingleByObjectType(Hit, A, B, OQ, QP))
 		{
 			UE_LOG(LogTemp, Log, TEXT("[SHOT] 地面着弾（飛行 %.1fm・下向き弾の WYSIWYG）"),
-			       LifeT * BLADE_Mps);
+			       LifeT * SHOT_Mps);
 			AXGearShardBurst::SpawnBurst(GetWorld(), Hit.ImpactPoint, Tint, 0.22f);
 			Destroy();
 			return;
@@ -255,9 +257,9 @@ void AXGearBladeShot::Tick(float Dt)
 		}
 		const float D = FMath::PointDistToSegment(M->GetActorLocation(), A, B) / M2CM;
 		const float CapR = M->GetSimpleCollisionRadius() / M2CM;
-		if (D <= BLADE_HitRM + CapR)
+		if (D <= SHOT_HitRM + CapR)
 		{
-			++XGearBlade::Stats().PEVoidHits;
+			++XGearShot::Stats().PEVoidHits;
 			const float HpBefore = M->TurfHp();
 			UE_LOG(LogTemp, Log,
 			       TEXT("[SHOT] PE 着弾 → %s（無効 = 弾消滅のみ / HP %.0f→%.0f 不変検算）"),
@@ -283,7 +285,7 @@ void AXGearBladeShot::Tick(float Dt)
 			const FVector Ray = Vel.GetSafeNormal2D();   // 射線方向 = 撃たれてきた方向の反対へ飛ぶ
 			// v36（docs/37 §3）: 近接の有効打 — 飛行距離 ≤12m は全力 + RPM チップ小 /
 			// 遠方は減衰（12→40m で 1.0→0.3 線形・最小 ×0.3）= 遠距離狙撃の否定
-			const float FlightM = LifeT * BLADE_Mps;
+			const float FlightM = LifeT * SHOT_Mps;
 			const bool bMelee = FlightM <= SHOT_MeleeRM;
 			const float KbMul = bMelee ? 1.f
 				: FMath::Max(SHOT_MeleeKbMinMul,
@@ -300,7 +302,7 @@ void AXGearBladeShot::Tick(float Dt)
 				Chip = SHOT_MeleeRpmChip;
 				P->RPMn = FMath::Max(0.f, P->RPMn - Chip);
 			}
-			FBladeStats& S = XGearBlade::Stats();
+			FShotStats& S = XGearShot::Stats();
 			++S.GearHits;
 			if (bMelee)
 			{
@@ -337,7 +339,7 @@ void AXGearBladeShot::Tick(float Dt)
 		    && !PassedGuards.Contains(It->GetUniqueID()))
 		{
 			PassedGuards.Add(It->GetUniqueID());
-			++XGearBlade::Stats().PassThroughGuard;
+			++XGearShot::Stats().PassThroughGuard;
 		}
 	}
 }

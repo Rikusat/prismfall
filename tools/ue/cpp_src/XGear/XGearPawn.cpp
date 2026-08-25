@@ -31,7 +31,7 @@
 #include "XGearBotBrain.h"   // v32 §6 フレア連携リグ（追尾機の配置）
 #include "XGearCaptureNet.h"   // v35 電磁ネット（docs/36 §2）
 #include "XGearClashDummy.h"
-#include "XGearBladeShot.h"   // v34 ブレードシュート → v35 押し出す銃（docs/36 §1）
+#include "XGearShotProj.h"   // v34 ブレードシュート → v35 押し出す銃 → v38 ショット（docs/38 §0）
 #include "XGearSemtex.h"   // v35 セムテックス（docs/35）
 #include "XGearF1GameMode.h"
 #include "XGearFlare.h"   // v32 §6 フレア（偽の光）
@@ -219,9 +219,9 @@ static FAutoConsoleVariableRef CVarXGearTurfStealthTest(
 	TEXT("v27 リグ: この秒に的を消灯（D-2 検証。0=無効）"), ECVF_Cheat);
 // v34 リグ: ブレードシュート（docs/34 §4）。T0 = 的の PE を前方 18m+横 5m にピン →
 // 弾幕A(無ロック=外れるはず) → T0+4 ロック → 弾幕B(誘導=当たるはず) → T0+9 撃ち尽くし導線
-static float GXGearBladeTest = 0.f;
-static FAutoConsoleVariableRef CVarXGearBladeTest(
-	TEXT("xgear.BladeTest"), GXGearBladeTest,
+static float GXGearShotTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearShotTest(
+	TEXT("xgear.ShotTest"), GXGearShotTest,
 	TEXT("v35 リグ: この秒に発火（PE 無効・対機体 KB・失速導線・GC 跨ぎ第2斉射を無人実証。0=無効）"),
 	ECVF_Cheat);
 // v35 リグ（docs/36 §7）: ネットのサイズ判定（成立・不足・境界 A/B）を無人実証
@@ -923,19 +923,19 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	// ---- v35 BladeTest リグ（docs/36 §7: PE 無効・対機体 KB・失速導線・GC 跨ぎを 1 ランで）----
-	if (GXGearBladeTest > 0.f && Cast<APlayerController>(GetController()))
+	// ---- v35 ShotTest リグ（docs/36 §7: PE 無効・対機体 KB・失速導線・GC 跨ぎを 1 ランで）----
+	if (GXGearShotTest > 0.f && Cast<APlayerController>(GetController()))
 	{
 		const float BSes = float(GetWorld()->GetTimeSeconds());
-		static TWeakObjectPtr<AXGearMob> BladeTgt;
+		static TWeakObjectPtr<AXGearMob> ShotTgt;
 		static TWeakObjectPtr<AXGearPawn> KbTgt;
 		static TWeakObjectPtr<AXGearPawn> KbTgt2;   // v36: 遠距離の的（12m 境界 A/B）
-		static FVector BladePinLoc = FVector::ZeroVector;
+		static FVector ShotPinLoc = FVector::ZeroVector;
 		static int32 BPhase = 0;   // 0=未発火 1=弾幕A(対PE無効) 2=弾幕B(対機体KB) 3=撃ち尽くし 4=判定済み
 		static float BStartT = 0.f;
 		static int32 AFired = 0, AVoid0 = 0, BFired = 0, BHits0 = 0;
 		static float PeHp0 = -1.f;
-		if (BPhase == 0 && BSes >= GXGearBladeTest)
+		if (BPhase == 0 && BSes >= GXGearShotTest)
 		{
 			float BestD = 1e9f;
 			for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
@@ -949,48 +949,48 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				if (D >= 6.f && D <= 60.f && D < BestD)
 				{
 					BestD = D;
-					BladeTgt = *It;
+					ShotTgt = *It;
 				}
 			}
-			if (BladeTgt.IsValid())
+			if (ShotTgt.IsValid())
 			{
 				BPhase = 1;
 				BStartT = BSes;
-				BladePinLoc = BladeTgt->GetActorLocation();
+				ShotPinLoc = ShotTgt->GetActorLocation();
 				DebugHoldAt(GetActorLocation(), 9.f);
-				AFired = XGearBlade::Stats().Fired;
-				AVoid0 = XGearBlade::Stats().PEVoidHits;
-				PeHp0 = BladeTgt->TurfHp();
+				AFired = XGearShot::Stats().Fired;
+				AVoid0 = XGearShot::Stats().PEVoidHits;
+				PeHp0 = ShotTgt->TurfHp();
 				UE_LOG(LogTemp, Warning,
 				       TEXT("[SHOT] リグ開始 t=%.0fs（的PE=%s %.0fm ピン / 弾幕A = PE 無効の実証 = "
 				            "HP 前後一致を読む）"),
-				       BSes, *BladeTgt->GetName(), BestD);
+				       BSes, *ShotTgt->GetName(), BestD);
 			}
 		}
 		if (BPhase >= 1 && BPhase <= 3)
 		{
-			if (AXGearMob* T = BladeTgt.Get(); T && T->MobState != EMobState::Dead)
+			if (AXGearMob* T = ShotTgt.Get(); T && T->MobState != EMobState::Dead)
 			{
-				T->SetActorLocation(BladePinLoc);   // ピン（毎 tick = AI 移動を打ち消す）
+				T->SetActorLocation(ShotPinLoc);   // ピン（毎 tick = AI 移動を打ち消す）
 			}
 		}
 		if (BPhase == 1)
 		{
-			if (BladeFireT <= 0.f && BladeTgt.IsValid())
+			if (ShotFireT <= 0.f && ShotTgt.IsValid())
 			{
 				const FVector Aim =
-					(BladeTgt->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
-				if (TryFireBlade(TEXT("リグA 対PE"), &Aim))
+					(ShotTgt->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+				if (TryFireShot(TEXT("リグA 対PE"), &Aim))
 				{
-					BladeFireT = BLADE_FireSec;
+					ShotFireT = SHOT_FireSec;
 				}
 			}
 			if (BSes >= BStartT + 1.6f)
 			{
 				BPhase = 2;
-				AFired = XGearBlade::Stats().Fired - AFired;
-				AVoid0 = XGearBlade::Stats().PEVoidHits - AVoid0;
-				const float PeHp1 = BladeTgt.IsValid() ? BladeTgt->TurfHp() : -1.f;
+				AFired = XGearShot::Stats().Fired - AFired;
+				AVoid0 = XGearShot::Stats().PEVoidHits - AVoid0;
+				const float PeHp1 = ShotTgt.IsValid() ? ShotTgt->TurfHp() : -1.f;
 				UE_LOG(LogTemp, Warning,
 				       TEXT("[SHOT] リグ: 弾幕A 終了（射出 %d / PE 着弾 %d / HP %.0f→%.0f %s）→ "
 				            "対機体 KB へ"),
@@ -1023,8 +1023,8 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				{
 					KbTgt2->ApplyGearScale(V9GearScale);
 				}
-				BFired = XGearBlade::Stats().Fired;
-				BHits0 = XGearBlade::Stats().GearHits;
+				BFired = XGearShot::Stats().Fired;
+				BHits0 = XGearShot::Stats().GearHits;
 			}
 		}
 		if (BPhase == 2)
@@ -1048,10 +1048,10 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			{
 				BMaxSpdB = FMath::Max(BMaxSpdB, KbTgt2->GetVelocity().Size2D() / M2CM);
 			}
-			if (BladeFireT <= 0.f)
+			if (ShotFireT <= 0.f)
 			{
 				// 交互に撃つ（近接帯 → チップあり全力 KB / 遠距離 → 減衰 KB・チップなし）
-				AXGearPawn* Tgt = ((XGearBlade::Stats().Fired % 2) == 0)
+				AXGearPawn* Tgt = ((XGearShot::Stats().Fired % 2) == 0)
 					? KbTgt.Get() : KbTgt2.Get();
 				if (!Tgt)
 				{
@@ -1061,17 +1061,17 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				{
 					const FVector Aim =
 						(Tgt->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
-					if (TryFireBlade(TEXT("リグB 対機体"), &Aim))
+					if (TryFireShot(TEXT("リグB 対機体"), &Aim))
 					{
-						BladeFireT = BLADE_FireSec;
+						ShotFireT = SHOT_FireSec;
 					}
 				}
 			}
 			if (BSes >= BStartT + 4.6f)
 			{
 				BPhase = 3;
-				BFired = XGearBlade::Stats().Fired - BFired;
-				BHits0 = XGearBlade::Stats().GearHits - BHits0;
+				BFired = XGearShot::Stats().Fired - BFired;
+				BHits0 = XGearShot::Stats().GearHits - BHits0;
 				const float KbSpdA = KbTgt.IsValid() ? KbTgt->GetVelocity().Size2D() / M2CM : -1.f;
 				const float KbSpdB = KbTgt2.IsValid() ? KbTgt2->GetVelocity().Size2D() / M2CM : -1.f;
 				const float RpmA = KbTgt.IsValid() ? KbTgt->RPMn : -1.f;
@@ -1102,11 +1102,11 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		if (BPhase == 3)
 		{
 			// 失速導線: 拒否が出るまで実レートで撃ち続ける（RPM 回復と競争 = 実挙動そのもの）
-			if (BladeFireT <= 0.f)
+			if (ShotFireT <= 0.f)
 			{
-				if (TryFireBlade(TEXT("リグ 撃ち尽くし")))
+				if (TryFireShot(TEXT("リグ 撃ち尽くし")))
 				{
-					BladeFireT = BLADE_FireSec;
+					ShotFireT = SHOT_FireSec;
 				}
 			}
 			if (BSes >= BStartT + 11.f)
@@ -1117,8 +1117,8 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				       TEXT("[SHOT] リグ判定: 対PE %d 発 → 着弾 %d・全て無効 / 対機体 KB %d/%d / "
 				            "失速導線 拒否 %d 回・RPMn %.2f・速度 %.1fm/s（%s）"),
 				       AFired, AVoid0, BHits0, BFired,
-				       XGearBlade::Stats().DryRefusals, RPMn, Spd,
-				       XGearBlade::Stats().DryRefusals > 0
+				       XGearShot::Stats().DryRefusals, RPMn, Spd,
+				       XGearShot::Stats().DryRefusals > 0
 				           ? (Spd > 1.f ? TEXT("✅ 射出不可でも移動は残る = §2b.2")
 				                        : TEXT("⚠ 速度も低い — AutoPilot 状態を確認"))
 				           : TEXT("⚠ 拒否に到達せず（回復が勝った = 設計値の帯を報告）"));
@@ -1132,22 +1132,22 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		{
 			BPhase = 5;
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[BLADE] リグ: 第2斉射 開始（GC 跨ぎ = 不具合39 の再現点。ここで落ちたら"
+			       TEXT("[SHOT] リグ: 第2斉射 開始（GC 跨ぎ = 不具合39 の再現点。ここで落ちたら"
 			            "メッシュキャッシュが回収されている）"));
 		}
 		if (BPhase == 5)
 		{
-			if (BladeFireT <= 0.f && TryFireBlade(TEXT("リグ 第2斉射")))
+			if (ShotFireT <= 0.f && TryFireShot(TEXT("リグ 第2斉射")))
 			{
-				BladeFireT = BLADE_FireSec;
+				ShotFireT = SHOT_FireSec;
 			}
 			if (BSes >= BStartT + 43.f)
 			{
 				BPhase = 6;
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[BLADE] リグ: 第2斉射 終了（累計射出 %d / GC 跨ぎ後も射出・破棄が生存 = "
+				       TEXT("[SHOT] リグ: 第2斉射 終了（累計射出 %d / GC 跨ぎ後も射出・破棄が生存 = "
 				            "不具合39 非再現）"),
-				       XGearBlade::Stats().Fired);
+				       XGearShot::Stats().Fired);
 			}
 		}
 	}
@@ -1462,7 +1462,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				EPending = false;
 				float BestLife = 1e9f;
 				FVector Actual = FVector::ZeroVector;
-				for (TActorIterator<AXGearBladeShot> It(GetWorld()); It; ++It)
+				for (TActorIterator<AXGearShotProj> It(GetWorld()); It; ++It)
 				{
 					if (It->GetLifeT() < BestLife)
 					{
@@ -1488,7 +1488,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 					            "直前の [SHOT] 行が着弾先）"), EShots);
 				}
 			}
-			if (ESes >= ENextT && EShots < 6 && BladeFireT <= 0.f && VX > 0)
+			if (ESes >= ENextT && EShots < 6 && ShotFireT <= 0.f && VX > 0)
 			{
 				FVector WO, WD;
 				if (EPC->DeprojectScreenPositionToWorld(TestCursorPx.X, TestCursorPx.Y, WO, WD))
@@ -1496,9 +1496,9 @@ void AXGearPawn::Tick(float DeltaSeconds)
 					ERayPitch = FMath::RadiansToDegrees(
 						FMath::Asin(FMath::Clamp(WD.GetSafeNormal().Z, -1.f, 1.f)));
 				}
-				if (TryFireBlade(TEXT("リグ 仰角診断")))
+				if (TryFireShot(TEXT("リグ 仰角診断")))
 				{
-					BladeFireT = BLADE_FireSec;
+					ShotFireT = SHOT_FireSec;
 					++EShots;
 					EPending = true;
 					ENextT = ESes + 0.7f;
@@ -1549,7 +1549,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			FVector Actual = FVector::ZeroVector;
 			if (GPendKind == 1)
 			{
-				for (TActorIterator<AXGearBladeShot> It(GetWorld()); It; ++It)
+				for (TActorIterator<AXGearShotProj> It(GetWorld()); It; ++It)
 				{
 					if (It->GetLifeT() < BestLife)   // 最小 LifeT = 直前の 1 発
 					{
@@ -1606,7 +1606,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				}
 			}
 		}
-		if ((GPhase == 1 || GPhase == 2) && GSes >= GNextT && BladeFireT <= 0.f)
+		if ((GPhase == 1 || GPhase == 2) && GSes >= GNextT && ShotFireT <= 0.f)
 		{
 			int32 VX = 0, VY = 0;
 			GPC->GetViewportSize(VX, VY);
@@ -1622,10 +1622,10 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				bool bFired = false;
 				if (GPhase == 1)
 				{
-					bFired = TryFireBlade(TEXT("リグ 格子"));   // 製品カーソル経路（注入座標を読む）
+					bFired = TryFireShot(TEXT("リグ 格子"));   // 製品カーソル経路（注入座標を読む）
 					if (bFired)
 					{
-						BladeFireT = BLADE_FireSec;
+						ShotFireT = SHOT_FireSec;
 						GPendKind = 1;
 					}
 				}
@@ -1654,7 +1654,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				}
 			}
 		}
-		else if (GPhase == 3 && GSes >= GNextT && BladeFireT <= 0.f)
+		else if (GPhase == 3 && GSes >= GNextT && ShotFireT <= 0.f)
 		{
 			// ---- v37 仰角行（常設）: 上端カーソル（製品経路）→ +30° → +60°（機構検証）----
 			int32 VX = 0, VY = 0;
@@ -1668,19 +1668,19 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				{
 					GExpect = WD.GetSafeNormal();
 				}
-				bFired = TryFireBlade(TEXT("リグ 仰角=上端カーソル"));
+				bFired = TryFireShot(TEXT("リグ 仰角=上端カーソル"));
 			}
 			else if (GIdx >= 1)
 			{
 				const float PitchDeg = (GIdx == 1) ? 30.f : 60.f;
 				const FVector DirE = FRotator(PitchDeg, GetActorRotation().Yaw, 0.f).Vector();
 				GExpect = DirE;
-				bFired = TryFireBlade(GIdx == 1 ? TEXT("リグ 仰角+30°") : TEXT("リグ 仰角+60°"),
+				bFired = TryFireShot(GIdx == 1 ? TEXT("リグ 仰角+30°") : TEXT("リグ 仰角+60°"),
 				                      &DirE);
 			}
 			if (bFired)
 			{
-				BladeFireT = BLADE_FireSec;
+				ShotFireT = SHOT_FireSec;
 				GPendKind = 1;
 				GPendElev = 1;
 				GPending = true;
@@ -1940,9 +1940,9 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	}
 	Super::Tick(DeltaSeconds);
 	// v34: ブレード系タイマは Tick で一元減衰（PollInput 置きだと AutoPilot で凍る = v27 の罠）
-	BladeFireT = FMath::Max(0.f, BladeFireT - DeltaSeconds);
-	BladeMuzzleCd = FMath::Max(0.f, BladeMuzzleCd - DeltaSeconds);
-	BladeRegenLockT = FMath::Max(0.f, BladeRegenLockT - DeltaSeconds);
+	ShotFireT = FMath::Max(0.f, ShotFireT - DeltaSeconds);
+	ShotMuzzleCd = FMath::Max(0.f, ShotMuzzleCd - DeltaSeconds);
+	ShotRegenLockT = FMath::Max(0.f, ShotRegenLockT - DeltaSeconds);
 	NetCdT = FMath::Max(0.f, NetCdT - DeltaSeconds);   // v35 電磁ネット CD（docs/36 §2）
 	// v37 不具合41c: 命中フラッシュの復帰（既存 PointLight の一瞬増光 = ロック強調と同文法）
 	if (HitFlashT > 0.f)
@@ -2386,16 +2386,16 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	const bool bB = PC->IsInputKeyDown(EKeys::LeftMouseButton);
 	const bool bAutoFire = XGearEvoCombat::Row(EvoStage).bAutoFire;
 	const bool bFireEdge = bAutoFire ? bB : (bB && !bPrevBurst);
-	if (bFireEdge && BladeFireT <= 0.f)
+	if (bFireEdge && ShotFireT <= 0.f)
 	{
-		if (TryFireBlade(TEXT("キー")))
+		if (TryFireShot(TEXT("キー")))
 		{
-			BladeFireT = BLADE_FireSec;
+			ShotFireT = SHOT_FireSec;
 		}
 	}
 	if (!bB)
 	{
-		bBladeDryLogged = false;   // 空撃ちログのエッジ復帰
+		bShotDryLogged = false;   // 空撃ちログのエッジ復帰
 	}
 	bPrevBurst = bB;
 
@@ -4598,10 +4598,10 @@ void AXGearPawn::UpdateSpinAndEnergy(float Dt)
 			// 🔴 レートは docs/02 §9 の 12/s が正（docs/18 案 6/s は不採用）。DrainMul は持続時間の体感調整枠
 			SpendEnergy(SpinupEnergyCost * HND_ChargeDrainMul * Dt);
 		}
-		else if (BladeRegenLockT <= 0.f || RPMn > CruiseEff())
+		else if (ShotRegenLockT <= 0.f || RPMn > CruiseEff())
 		{
 			// 通常: Cruise_eff へ k_relax 0.25/s（v2 の緩和。legacy の drift_rate 0.02 とは別系）
-			// v34 [F]: 連射中（BladeRegenLockT）は**上向きの緩和を止める** = 撃つほど失速圏へ近づく
+			// v34 [F]: 連射中（ShotRegenLockT）は**上向きの緩和を止める** = 撃つほど失速圏へ近づく
 			// （docs/34 §2 の意図。下向き = overdrive 減衰は止めない）
 			RPMn = FMath::FInterpConstantTo(RPMn, FMath::Min(CruiseEff(), 1.0f), Dt, HND_KRelax);
 		}
@@ -4641,7 +4641,7 @@ void AXGearPawn::UpdateSpinAndEnergy(float Dt)
 	{
 		RPMn = FMath::Max(0.f, RPMn - BrakeRpmLoss * Dt);
 	}
-	else if (BladeRegenLockT <= 0.f || RPMn > CruiseEff())
+	else if (ShotRegenLockT <= 0.f || RPMn > CruiseEff())
 	{
 		// RPMn は Cruise_eff へ微収束（docs/02 §1.2 / drift_rate 0.02/s）
 		// v34 [F]: 連射中は上向き収束を停止（v2 経路と同じ扱い）
@@ -5227,7 +5227,7 @@ float AXGearPawn::BlindMul() const
 	return (GetWorld()->GetTimeSeconds() < TurfBlindUntil) ? TurfBlindMul : 1.f;
 }
 
-bool AXGearPawn::TryFireBlade(const TCHAR* Why, const FVector* DirOverride)
+bool AXGearPawn::TryFireShot(const TCHAR* Why, const FVector* DirOverride)
 {
 	if (bDying || FlipT > 0.f)   // v35: 転倒中は射出不可（docs/35 §2）
 	{
@@ -5237,23 +5237,23 @@ bool AXGearPawn::TryFireBlade(const TCHAR* Why, const FVector* DirOverride)
 	// §2b.2 検算: 移動・ダッシュ・体当たりは残る（手段ゼロにしない）
 	if (RPMn <= SentinelAggroThreshold)
 	{
-		++XGearBlade::Stats().DryRefusals;
-		if (!bBladeDryLogged)
+		++XGearShot::Stats().DryRefusals;
+		if (!bShotDryLogged)
 		{
-			bBladeDryLogged = true;
+			bShotDryLogged = true;
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[BLADE] %s 空撃ち（RPMn %.2f ≤ %.2f = 失速圏。回転が弾倉 — 回復を待て）"),
+			       TEXT("[SHOT] %s 空撃ち（RPMn %.2f ≤ %.2f = 失速圏。回転が弾倉 — 回復を待て）"),
 			       *GetName(), RPMn, SentinelAggroThreshold);
 		}
 		return false;
 	}
 	// v35 §5: 弾倉 = evo 倍率（+40%/+80% = 発数を増やす → 単価を 1/mult に。registry 表が真実源）
-	const float Cost = BLADE_RpmCost / XGearEvoCombat::Row(EvoStage).MagMult;
+	const float Cost = SHOT_RpmCost / XGearEvoCombat::Row(EvoStage).MagMult;
 	const float RpmBefore = RPMn;
 	RPMn = FMath::Max(0.f, RPMn - Cost);
-	XGearBlade::Stats().RpmSpent += RpmBefore - RPMn;
-	XGearBlade::Stats().RpmCostExpected += Cost;
-	BladeRegenLockT = BLADE_RegenLockSec;   // [F]-v34: 連射中は受動回復を止める（不変）
+	XGearShot::Stats().RpmSpent += RpmBefore - RPMn;
+	XGearShot::Stats().RpmCostExpected += Cost;
+	ShotRegenLockT = SHOT_RegenLockSec;   // [F]-v34: 連射中は受動回復を止める（不変）
 	// 🔴 v37 不具合40: v35 の「レイを平面化」（GetSafeNormal2D）が上空射撃を殺していた —
 	// 上を向くほど水平残差の方位へ飛び、眼前の PE に即着弾（= 破片が直後に出る）。
 	// 機械証拠 = [SHOT-DIAG] 6/6 射でレイ pitch +44〜47° / 実弾道 pitch +0.0°・着弾まで 38ms。
@@ -5283,21 +5283,21 @@ bool AXGearPawn::TryFireBlade(const TCHAR* Why, const FVector* DirOverride)
 	}
 	FActorSpawnParameters SP;
 	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AXGearBladeShot* Blade = GetWorld()->SpawnActor<AXGearBladeShot>(
-		AXGearBladeShot::StaticClass(),
+	AXGearShotProj* Shot = GetWorld()->SpawnActor<AXGearShotProj>(
+		AXGearShotProj::StaticClass(),
 		GetActorLocation() + Dir * 1.2f * M2CM + FVector(0.f, 0.f, 40.f), FRotator::ZeroRotator, SP);
-	if (!Blade)
+	if (!Shot)
 	{
 		return false;
 	}
 	const FLinearColor Col = GetTintColor();
-	Blade->Init(this, Dir, Col);
+	Shot->Init(this, Dir, Col);
 	// v34 §3: 消灯中も射出可 — 発射の火花で位置が漏れる（対価）。
 	// v37 不具合41a: 間引き 0.8s → 0.25s（連射でもほぼ毎射マズルが出る = 「撃った」が読める。
 	// 位置漏れは増える方向 = 対価の設計と同方向。サイズは 0.22→0.18 に絞り灯規律を保つ）
-	if (BladeMuzzleCd <= 0.f)
+	if (ShotMuzzleCd <= 0.f)
 	{
-		BladeMuzzleCd = 0.25f;
+		ShotMuzzleCd = 0.25f;
 		AXGearShardBurst::SpawnBurst(
 			GetWorld(), GetActorLocation() + Dir * 1.0f * M2CM + FVector(0.f, 0.f, 60.f), Col, 0.18f);
 	}
@@ -5401,9 +5401,9 @@ FLinearColor AXGearPawn::GetTintColor() const
 	return Col;
 }
 
-float AXGearPawn::BladeCostNow() const
+float AXGearPawn::ShotCostNow() const
 {
-	return BLADE_RpmCost / XGearEvoCombat::Row(EvoStage).MagMult;
+	return SHOT_RpmCost / XGearEvoCombat::Row(EvoStage).MagMult;
 }
 
 // ---- v36 フリーカーソル照準（docs/37 §2）--------------------------------------------------

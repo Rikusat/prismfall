@@ -1,17 +1,18 @@
-// XGearBladeShot.h — v34 ブレードシュート → 🔴 v35 で「押し出す銃」へ再定義（正典 = docs/36 §1）
+// XGearShotProj.h — v34「ブレードシュート」→ v35「押し出す銃」→ 🔴 v38「ショット」へ改名
+//（docs/38 §0 = 用語分離。ここは**射撃**。「ブレード」= 機体刃の近接 = docs/38 §6 = 別物）。
 // 妨害の動詞: 対機体 = **命中で射線方向へノックバック**（HP・RPM とも削らない = 純粋な位置武器）。
 // **PE には無効**（着弾で弾が消滅・効果なし）。Guardian/王/turf も無効。誘導は廃止（カーソルが主）。
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "XGearBladeShot.generated.h"
+#include "XGearShotProj.generated.h"
 
 class UStaticMeshComponent;
 class AXGearPawn;
 
 // docs/36 §7: [SHOT] 検証の勘定（セッション終了時に LogVerification が吐く）
-struct FBladeStats
+struct FShotStats
 {
 	int32 Fired = 0;
 	int32 GearHits = 0;          // 対機体 命中（ノックバック適用）
@@ -24,24 +25,24 @@ struct FBladeStats
 	float RpmCostExpected = 0.f; // 発射時点の設計コスト積算（evo で単価が変わるため積む）
 	float KbSumMps = 0.f;        // ノックバック実測の総和（平均 = KbSumMps / GearHits）
 	float KbDirDotSum = 0.f;     // 射線方向との cos の総和（方向の機械証明）
-	void Reset() { *this = FBladeStats(); }
+	void Reset() { *this = FShotStats(); }
 };
 
-namespace XGearBlade
+namespace XGearShot
 {
-	FBladeStats& Stats();
+	FShotStats& Stats();
 	void LogVerification(float SessionSec);
 	// スロット方式: registry = data/blade_shots.txt（BLADE_01 受け入れ済み glb を継続使用 = docs/36 §1）
-	UStaticMesh* ResolveBladeMesh(bool& bOutGlb);
+	UStaticMesh* ResolveShotMesh(bool& bOutGlb);
 }
 
 UCLASS()
-class AXGearBladeShot : public AActor
+class AXGearShotProj : public AActor
 {
 	GENERATED_BODY()
 
 public:
-	AXGearBladeShot();
+	AXGearShotProj();
 	// Dir = 射出方向（カーソル照準 = 射手が解決して渡す。v35 で誘導パラメータは廃止）
 	void Init(AXGearPawn* InShooter, const FVector& Dir, const FLinearColor& InTint);
 	virtual void Tick(float Dt) override;

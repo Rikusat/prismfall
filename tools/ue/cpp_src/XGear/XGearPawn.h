@@ -187,7 +187,7 @@ public:
 	// v37: LaunchRMOverride ≥0 = 低伸距離の直接指定（0 = 在地真上 = リグ互換）/ -1 = CFG
 	void TryLaunchTurf(const TCHAR* Why, float LaunchRMOverride = -1.f);
 	// v34: ブレードシュート → v35: 押し出す銃（docs/36 §1。DirOverride = リグ/AutoPilot の決定論照準）
-	bool TryFireBlade(const TCHAR* Why, const FVector* DirOverride = nullptr);
+	bool TryFireShot(const TCHAR* Why, const FVector* DirOverride = nullptr);
 	// ===== v35 電磁ネット（docs/36 §2 = 狩り・収入の動詞）=====
 	void TryLaunchNet(const TCHAR* Why, const FVector* DirOverride = nullptr);
 	float NetSizeM() const;               // evo 連動（data/evo_combat.txt が単一真実源）
@@ -206,7 +206,7 @@ public:
 	// v35 PE バウンス検証（docs/36 §4 = 貫通 0 の機械証明・分母 = バウンス数）
 	static void LogBounceVerification();
 	// v35 §5: 現在の evo での弾単価（弾倉倍率込み。HUD ゲージと [UI検証] が読む）
-	float BladeCostNow() const;
+	float ShotCostNow() const;
 	// v35【暫定裁定 V35-2】: 自分の行動のフィードバック音（docs/36 §2「弾かれ専用音」等。
 	// docs/29 S1 遵守 = 非空間化・自分の状態のみ。手続き第1段 = Warden シンセと同源）
 	void PlayFeedbackThump(float Level, float ToneHz, const TCHAR* Tag);
@@ -233,10 +233,10 @@ public:
 	bool bStealthSpotted = false;   // この消灯中に見つかったか（[STEALTH] の被発見有無）
 	bool bStealthKeyPrev = false;   // 押下エッジ検出（押しっぱなしで再発動しない）
 	bool bTurfKeyPrev = false;      // v27 TURF キーのエッジ検出
-	float BladeFireT = 0.f;         // v34: 連射間隔の残り（押しっぱなし連射）
-	float BladeMuzzleCd = 0.f;      // v34: マズル火花の間引き（ShardBurst の灯規律 = v30）
-	float BladeRegenLockT = 0.f;    // v34 [F]: 連射中の受動回復停止窓（BLADE_RegenLockSec）
-	bool bBladeDryLogged = false;   // v34: 失速圏 空撃ちログのエッジ（押しっぱなしスパム防止）
+	float ShotFireT = 0.f;         // v34: 連射間隔の残り（押しっぱなし連射）
+	float ShotMuzzleCd = 0.f;      // v34: マズル火花の間引き（ShardBurst の灯規律 = v30）
+	float ShotRegenLockT = 0.f;    // v34 [F]: 連射中の受動回復停止窓（SHOT_RegenLockSec）
+	bool bShotDryLogged = false;   // v34: 失速圏 空撃ちログのエッジ（押しっぱなしスパム防止）
 	bool bStealthTestDone = false;  // 無人検証リグの一度きり発火
 	// v14: 機体エミッシブの MID。消灯で 0 に落とすため **メンバで保持**する
 	//   （従来は SetGearModel 内のローカルで、外から触れなかった）
