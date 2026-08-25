@@ -594,13 +594,64 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		}
 	}
 
-	// ---- 🔴 不具合42（v39 §0b）: 製品パス実在ゲート [FEAT] --------------------------------
-	//   「リグは機構の証明・製品パスは実在の証明」。Ric の ready 一発で起動した実機で、
-	//   ①要撤去アクタ（巨大光球・テスト球体）の census = 0 ②主要アクタの実寸を機械証明する。
-	//   キー登録一覧・機能フラグは pawn 側の [FEAT] 行が出す（CVar を持つのが pawn のため）。
-	if (!bFeatAudited && SessionTime() > 9.f)
+	// ---- 🔴 不具合42/43（v39 §0b・v40 §0b）: 製品パス実在ゲート [FEAT]（定期 census）----------
+	//   「リグは機構の証明・製品パスは実在の証明」。t=10 のみ → **セッション全体を 30s ごと**に走査し、
+	//   大球体/大きく光るものが「いつ・どこから」湧くかを時系列で捕まえる（不具合43 = census が起動時
+	//   のみで、セッション中に湧く経路〔オーブ雨/金 PE/執行閃光の残光〕を見ていなかった真因への対策）。
+	if (SessionTime() > 9.f && GetWorld()->GetTimeSeconds() >= FeatCensusT)
 	{
+		FeatCensusT = GetWorld()->GetTimeSeconds() + 30.f;
 		bFeatAudited = true;
+		// 🔴 診断: 大型アクタ（世界サイズ > 2.0m の可視メッシュ）を**クラス問わず**列挙（金 PE 等の容疑込み）。
+		//   これで「大きい光球」が実は何クラスかを時系列で特定する（Mob=金 PE / Orb=粒未縮小 等）。
+		int32 NBigActor = 0;
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			AActor* A = *It;
+			if (A->IsA(AXGearPawn::StaticClass()) || A->IsA(AXGearWarden::StaticClass()))
+			{
+				continue;   // 機体・Guardian は大きくて当然（対象外）
+			}
+			TArray<UStaticMeshComponent*> SMCs;
+			A->GetComponents<UStaticMeshComponent>(SMCs);
+			for (UStaticMeshComponent* SMC : SMCs)
+			{
+				UStaticMesh* SM = SMC->GetStaticMesh();
+				if (!SM || !SMC->IsVisible()) { continue; }
+				const FString MeshName = SM->GetName();
+				if (MeshName.Contains(TEXT("Sky"))) { continue; }
+				const float MaxDim = FMath::Max3(SMC->Bounds.BoxExtent.X, SMC->Bounds.BoxExtent.Y,
+				                                 SMC->Bounds.BoxExtent.Z) * 2.f / M2CM;
+				if (MaxDim > 2.0f && MaxDim < 100.f)
+				{
+					++NBigActor;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[FEAT] t=%.0fs 大型可視: class=%s mesh=%s %.2fm at (%.0f,%.0f,%.0f)m"),
+					       SessionTime(), *A->GetClass()->GetName(), *MeshName, MaxDim,
+					       A->GetActorLocation().X / M2CM, A->GetActorLocation().Y / M2CM,
+					       A->GetActorLocation().Z / M2CM);
+				}
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[FEAT] t=%.0fs 定期 census: 大型可視アクタ %d 件（金 PE 等含む）"),
+		       SessionTime(), NBigActor);
+		// 🔴 v40 §0b: 実入力パスの診断（Ric の windowed 実機で切断点を露見させる）。
+		//   ゲームビューポートがキーボードフォーカスを持たない = キー入力がゲームに届かない = ブレード不発。
+		if (APlayerController* PC0 = GetWorld()->GetFirstPlayerController())
+		{
+			bool bVpFocus = false;
+			if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+			{
+				if (FViewport* Vp = GVC->Viewport) { bVpFocus = Vp->HasFocus(); }
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FEAT] t=%.0fs 入力パス: ビューポート・キーボードフォーカス=%d / カーソル表示=%d "
+			            "（フォーカス 0 = キー入力がゲームに届かない = ブレード等キー技が不発の疑い）"),
+			       SessionTime(), bVpFocus ? 1 : 0, PC0->bShowMouseCursor ? 1 : 0);
+		}
+		// 以下は従来の「要撤去 大球体（既知良好を除く）」ゲート = 起動時 1 回だけ詳細を出す
+		if (SessionTime() < 40.f)
+		{
 		// 🔴 要撤去 census: レベル/コードを問わず、**大きな球体メッシュ**を全アクタから探す。
 		//   AXGearOrb（残骸粒 0.18m）/ turf STD_PROXY（1.2m）/ ネット球（0.2m）は既知の小球。
 		//   これらの既知クラスを除き、**engine Sphere で世界サイズ > 1.5m** のものは「あってはならない」。
@@ -666,6 +717,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		       NBigSphere, NOrb, MaxOrbM,
 		       NBigSphere == 0 ? TEXT("✅ あってはならない球体は不在")
 		                       : TEXT("🔴 巨大光球/テスト球体が実在 — 上の [FEAT] 行で特定（不具合42）"));
+		}   // if (SessionTime() < 40.f) = 起動時 1 回の詳細ゲート
 	}
 
 	// ---- v12 照明ノブ（太陽の向き・強度・露出。値が変わった時だけ流す） ------------------

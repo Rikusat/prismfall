@@ -404,6 +404,10 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCapsuleComponent> Capsule;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> BladeMarker;
+	// 🔴 v40 §0: 近接ブレードの**斬撃リング**（発動中だけ可視・半径 = 4m 判定と一致 = 見た目=判定）。
+	//   v38/39 は BladeMarker の拡大のみで「刃が見えない」= 不具合43。回転する発光リングで明示する
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> BladeRing;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> BladeRingMid = nullptr;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> SpringArm;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UXGearMovementComponent> Movement;

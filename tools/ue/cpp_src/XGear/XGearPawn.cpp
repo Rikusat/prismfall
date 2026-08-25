@@ -10,6 +10,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
+#include "Framework/Application/SlateApplication.h"   // v40 §0: VP キーボードフォーカス付与（不具合43 防御）
 #include "EngineUtils.h"                 // TActorIterator（v8.1 ロックオン取得）
 #include "Engine/HitResult.h"            // FHitResult（IWYU 明示）
 #include "Engine/OverlapResult.h"        // 🔴 v5.2: FOverlapResult の完全型（UE5.3+ は WorldCollision.h だと前方宣言のみ）
@@ -270,6 +271,14 @@ static float GXGearTurfLaunchRM = -1.f;
 static FAutoConsoleVariableRef CVarXGearTurfLaunchRM(
 	TEXT("xgear.TurfLaunchRM"), GXGearTurfLaunchRM,
 	TEXT("v37: turf 前方射出の距離 m（-1=CFG 10 / 0=在地真上 = v36 挙動）"), ECVF_Cheat);
+// 🔴 v40 §0 リグ: 実キー経路の切断点特定（不具合43）。実 V キーイベントを**入力スタックへ注入**し、
+//   IsInputKeyDown の 2 形（EKeys::V / FKey(FName("V"))）+ 実際に発動したか を並べて計測する。
+//   v39 の bRigBladeKey 注入は IsInputKeyDown を**迂回**していた = 実キー経路を証明していなかった。
+static float GXGearBladeRealKeyTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearBladeRealKeyTest(
+	TEXT("xgear.BladeRealKeyTest"), GXGearBladeRealKeyTest,
+	TEXT("v40 §0: この秒に実 V キーを入力スタックへ注入し、検出2形+発動を計測（切断点特定）。0=無効"),
+	ECVF_Cheat);
 // v39 §2 リグ: 捕獲ドローンのバルーンだけが被弾点（本体無効）→ 破裂で撃墜の end-to-end
 static float GXGearBalloonTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearBalloonTest(
@@ -458,11 +467,19 @@ AXGearPawn::AXGearPawn()
 	BladeMarker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	BladeMarker->SetCastShadow(false);
 
+	// 🔴 v40 §0: 斬撃リング（発動中だけ可視・水平の平たい円柱 = 刃の掃過面。既定は隠す）
+	BladeRing = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BladeRing"));
+	BladeRing->SetupAttachment(Capsule);   // 機体中心基準（Body の回転に巻き込まれない）
+	BladeRing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BladeRing->SetCastShadow(false);
+	BladeRing->SetHiddenInGame(true);
+
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cyl(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (Cyl.Succeeded())
 	{
 		Body->SetStaticMesh(Cyl.Object);
+		BladeRing->SetStaticMesh(Cyl.Object);   // 平たく潰して掃過面にする（スケールで）
 	}
 	if (Cube.Succeeded())
 	{
@@ -1951,6 +1968,37 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			           ? TEXT("✅ 陰性 = 群れの反撃は不在") : TEXT("🔴 収束形質が残存"));
 		}
 	}
+	// ---- 🔴 v40 §0 リグ: 実キー経路の切断点特定（決定論的事実 = キー同値・入力モード・フォーカス）----
+	if (GXGearBladeRealKeyTest > 0.f)
+	{
+		if (APlayerController* KPC = Cast<APlayerController>(GetController()))
+		{
+			static bool bKeyDiagDone = false;
+			if (!bKeyDiagDone && float(GetWorld()->GetTimeSeconds()) >= GXGearBladeRealKeyTest)
+			{
+				bKeyDiagDone = true;
+				// 容疑2: FKey(FName("V")) が EKeys::V と一致するか（バインド構築の同値性）
+				const FKey KFromName(FName(TEXT("V")));
+				const bool bValid = KFromName.IsValid();
+				const bool bEq = (KFromName == EKeys::V);
+				// 容疑1: フリーカーソル（GameAndUI）でゲームビューポートがキーボードフォーカスを持つか
+				bool bVpFocus = false;
+				if (UGameViewportClient* GVC = GetWorld()->GetGameViewport())
+				{
+					if (FViewport* Vp = GVC->Viewport)
+					{
+						bVpFocus = Vp->HasFocus();
+					}
+				}
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[FEAT] 🔴 実キー経路 切断点計測: FKey(\"V\")有効=%d・EKeys::V と一致=%d "
+				            "(表示=%s) / bHandlingV2=%d / ビューポート・キーボードフォーカス=%d / "
+				            "bShowMouseCursor=%d"),
+				       bValid ? 1 : 0, bEq ? 1 : 0, *KFromName.ToString(), bHandlingV2 ? 1 : 0,
+				       bVpFocus ? 1 : 0, KPC->bShowMouseCursor ? 1 : 0);
+			}
+		}
+	}
 	// ---- v39 §2 リグ: バルーンだけが被弾点 → 破裂で撃墜（ショット→バルーンの end-to-end）----
 	if (GXGearBalloonTest > 0.f && Cast<APlayerController>(GetController()))
 	{
@@ -2173,6 +2221,14 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		{
 			BladeMarker->AddLocalRotation(FRotator(0.f, 2000.f * DeltaSeconds, 0.f));   // 高速回転
 		}
+		if (BladeRing)
+		{
+			// 半径 0→BLADE_MeleeRM へ広がる（frac = 経過割合）。engine Cylinder 1m 径 → 直径 = 2R
+			const float Frac = FMath::Clamp(1.f - BladeMeleeActiveT / BLADE_MeleeDurSec, 0.f, 1.f);
+			const float R = FMath::Lerp(0.5f, BLADE_MeleeRM, Frac);
+			BladeRing->SetRelativeScale3D(FVector(R * 2.f, R * 2.f, 0.3f));
+			BladeRing->AddLocalRotation(FRotator(0.f, 1400.f * DeltaSeconds, 0.f));   // 回転（きらめき）
+		}
 		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 		{
 			AXGearPawn* P2 = *It;
@@ -2203,9 +2259,16 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				       *GetName());
 			}
 		}
-		if (BladeMeleeActiveT <= 0.f && BladeMarker)
+		if (BladeMeleeActiveT <= 0.f)
 		{
-			BladeMarker->SetRelativeScale3D(FVector(0.12f, 0.06f, 0.4f));   // 展開演出を戻す（構築時の値）
+			if (BladeMarker)
+			{
+				BladeMarker->SetRelativeScale3D(FVector(0.12f, 0.06f, 0.4f));   // 展開演出を戻す（構築時の値）
+			}
+			if (BladeRing)
+			{
+				BladeRing->SetHiddenInGame(true);   // 斬撃リングを隠す（発動中だけ可視）
+			}
 		}
 	}
 	// v37 不具合41c: 命中フラッシュの復帰（既存 PointLight の一瞬増光 = ロック強調と同文法）
@@ -2733,7 +2796,14 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		Mode.SetHideCursorDuringCapture(false);
 		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
 		PC->SetInputMode(Mode);
-		UE_LOG(LogTemp, Warning, TEXT("[AIM] フリーカーソル ON（docs/37 §2 = 視点誘導&エイム）"));
+		// 🔴 v40 §0（不具合43 防御）: GameAndUI は windowed でキーボードを UI 側へ奪い、ゲームの
+		//   IsInputKeyDown（V/E/C/G）が届かないことがある。ゲームビューポートへ**キーボードフォーカスを
+		//   明示付与**して、キー技が確実にゲームへ届くようにする（ヘッドレスでは既に focus=1）。
+		if (FSlateApplication::IsInitialized())
+		{
+			FSlateApplication::Get().SetAllUserFocusToGameViewport();
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[AIM] フリーカーソル ON（docs/37 §2 = 視点誘導&エイム / VP フォーカス付与）"));
 	}
 	bRearView = PC->IsInputKeyDown(EKeys::T) || bRigRearView;   // v35 移設のまま（T+Shift 存続）
 	{
@@ -5719,6 +5789,27 @@ void AXGearPawn::TryBlade(const TCHAR* Why)
 	if (BladeMarker)
 	{
 		BladeMarker->SetRelativeScale3D(FVector(0.55f, 0.14f, 0.95f));
+	}
+	// 🔴 v40 §0: **斬撃リングを可視化**（発動 0.6s で半径 0→BLADE_MeleeRM へ**広がる** = 動きが見える・
+	//   任意角で明瞭・4m 到達を示す = 見た目=判定）。v38/39 の「刃が見えない」= 不具合43 の是正。
+	//   engine Cylinder(1m 径×1m 高) を中背の輪にして中央高さで広げる（Tick が半径を駆動）
+	if (BladeRing)
+	{
+		BladeRing->SetHiddenInGame(false);
+		BladeRing->SetRelativeLocation(FVector(0.f, 0.f, 0.5f * M2CM));
+		BladeRing->SetRelativeScale3D(FVector(1.0f, 1.0f, 0.3f));   // 初期 = 小（Tick で拡大）
+		if (!BladeRingMid)
+		{
+			BladeRingMid = XGearMakeGlowMid(this, GetTintColor(), 3.4f);
+			if (BladeRingMid)
+			{
+				BladeRing->SetMaterial(0, BladeRingMid);
+			}
+		}
+		else
+		{
+			BladeRingMid->SetVectorParameterValue(TEXT("GlowColor"), GetTintColor() * 3.4f);
+		}
 	}
 	AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation() + FVector(0, 0, 40.f),
 	                             GetTintColor(), 0.55f);

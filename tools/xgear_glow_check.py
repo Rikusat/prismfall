@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""xgear_glow_check.py — 🔴 v40 §0b 画素判定ゲート（不具合43 の恒久対策）
+
+docs/40 §0b:「見た目の量」を検査に含める = 画面上の**大きく光る塊**が無いことを画素で判定する。
+不具合42/43 の真因は「検査が幾何を測り、Ric が見るブルームを測っていなかった」こと。
+本ツールはスクリーンショットの**輝度の連結領域**を見て、大きな明るい塊（= 巨大光球）を検出する。
+
+判定:
+  ・輝度 > 閾値（既定 235/255）の画素を「明るい」とする
+  ・4 近傍の連結成分の**最大の面積（画素数 / 画面画素数）**で測る（= 球のような「塊」を捕まえる）
+  ・面積が THRESH_AREA（既定 6%）を超え、かつ**縦横比が球状**（0.4〜2.5）なら 🔴（大きく光る球）
+    → 縦長の光柱（turf 柱・執行白柱）は縦横比で除外し誤検出しない（面積でなく形で区別）
+  ・HUD 帯（下 15%）は除外（ゲージ・アイコンの発光を誤検出しない）
+
+使い方:
+  py -3 tools/xgear_glow_check.py <png>            # 単発
+  py -3 tools/xgear_glow_check.py --dir <shots>    # フォルダ内の最新数枚
+
+⚠ 限界（正直に）: これは「同一環境の実写」に対する検査であり、Ric の実機の別環境の絶対保証ではない
+   （docs/13 §11 の段階論）。だが「幾何 census では捕まらないブルームを CC 側で捕まえる」= 不具合43 の穴を塞ぐ。
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import os
+import sys
+from collections import deque
+
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+
+BRIGHT = 235          # 明るい画素の輝度閾値
+THRESH_AREA = 0.06    # 最大連結成分の面積（画面比）がこれを超え、かつ球状なら 🔴
+ASPECT_LO = 0.4       # 縦横比がこの範囲なら「球状」（外は柱・帯 = 除外）
+ASPECT_HI = 2.5
+HUD_BOTTOM = 0.15     # 下 15% は HUD（除外）
+DOWNSCALE = 4         # 連結成分探索は縮小して高速化（塊の大きさ判定には十分）
+
+
+def largest_bright_blob(path):
+    from PIL import Image
+    im = Image.open(path).convert("L")
+    W, H = im.size
+    sw, sh = W // DOWNSCALE, H // DOWNSCALE
+    im = im.resize((sw, sh))
+    px = im.load()
+    cut_y = int(sh * (1.0 - HUD_BOTTOM))   # これより下は HUD
+    seen = [[False] * sw for _ in range(sh)]
+    best_area = 0
+    best_box = None
+    scr = sw * cut_y
+    for y0 in range(cut_y):
+        for x0 in range(sw):
+            if seen[y0][x0] or px[x0, y0] < BRIGHT:
+                continue
+            q = deque([(x0, y0)])
+            seen[y0][x0] = True
+            minx = maxx = x0
+            miny = maxy = y0
+            area = 0
+            while q:
+                x, y = q.popleft()
+                area += 1
+                if x < minx: minx = x
+                if x > maxx: maxx = x
+                if y < miny: miny = y
+                if y > maxy: maxy = y
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < sw and 0 <= ny < cut_y and not seen[ny][nx] and px[nx, ny] >= BRIGHT:
+                        seen[ny][nx] = True
+                        q.append((nx, ny))
+            if area > best_area:
+                best_area = area
+                best_box = (minx * DOWNSCALE, miny * DOWNSCALE,
+                            maxx * DOWNSCALE, maxy * DOWNSCALE)
+    frac = best_area / scr if scr > 0 else 0.0
+    aspect = 1.0
+    if best_box:
+        bw = max(1, best_box[2] - best_box[0])
+        bh = max(1, best_box[3] - best_box[1])
+        aspect = bw / bh
+    return frac, aspect, best_box, (W, H)
+
+
+def check(path):
+    frac, aspect, box, wh = largest_bright_blob(path)
+    bBlobLike = ASPECT_LO <= aspect <= ASPECT_HI
+    ok = not (frac > THRESH_AREA and bBlobLike)
+    print("[GLOW] %s  最大発光塊 面積 %.1f%%・縦横比 %.2f（閾値 面積 %.0f%%×球状）%s%s"
+          % (os.path.basename(path), frac * 100.0, aspect, THRESH_AREA * 100.0,
+             "✅ 大きく光る球なし" if ok else "🔴 大きく光る球あり（巨大光球の疑い = 不具合43）",
+             ("" if box is None else "  box=%s" % (box,))))
+    return ok
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("paths", nargs="*")
+    ap.add_argument("--dir", default="")
+    ap.add_argument("--last", type=int, default=4)
+    a = ap.parse_args()
+    files = list(a.paths)
+    if a.dir:
+        files += sorted(glob.glob(os.path.join(a.dir, "*.png")),
+                        key=os.path.getmtime)[-a.last:]
+    if not files:
+        print("[GLOW] 対象 PNG なし")
+        return 2
+    all_ok = True
+    for f in files:
+        all_ok &= check(f)
+    print("[GLOW] %s" % ("✅ すべて大きく光る塊なし" if all_ok
+                         else "🔴 大きく光る塊を検出 — 上の box で位置を特定"))
+    return 0 if all_ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

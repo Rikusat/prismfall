@@ -120,9 +120,10 @@ void AXGearCaptureDrone::Setup(AXGearMob* InHeld, AXGearPawn* InOwner)
 		Balloon->SetStaticMesh(Sph);
 		Balloon->SetRelativeScale3D(FVector(DRONE_BalloonRM * 2.f));
 		Balloon->SetRelativeLocation(FVector(0.f, 0.f, DRONE_BalloonUpM * M2CM));
-		if (UMaterialInstanceDynamic* BMid = XGearMakeGlowMid(this, Tint, 3.2f))
+		// v40 §0: 的として読める明るさは保ちつつブルームを抑える（3.2→2.2）= 「巨大光球」に見えない範囲で
+		if (UMaterialInstanceDynamic* BMid = XGearMakeGlowMid(this, Tint, 2.2f))
 		{
-			Balloon->SetMaterial(0, BMid);   // 明るい = 的の示し
+			Balloon->SetMaterial(0, BMid);   // 的の示し（過剰ブルームを避ける）
 		}
 	}
 

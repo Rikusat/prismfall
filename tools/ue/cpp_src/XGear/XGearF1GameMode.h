@@ -176,6 +176,7 @@ private:
 	float PhaseScore0 = 0.f;              // 直前フェーズ開始時の自機スコア
 	bool bProxyAudited = false;           // 不具合27: 起動時の退行監査を一度だけ
 	bool bFeatAudited = false;            // 🔴 不具合42: v39 §0b 製品パス実在ゲート（[FEAT]）を一度だけ
+	float FeatCensusT = 0.f;              // 🔴 不具合43: v40 §0b 定期 census（大球体が「いつ湧くか」を時系列で）
 	TMap<TObjectPtr<AActor>, float> BlkBaseLux;   // 停電前の素の強度（戻す時の真値）
 	float BlkSunLux = -1.f;
 	float BlkSkyLux = -1.f;
