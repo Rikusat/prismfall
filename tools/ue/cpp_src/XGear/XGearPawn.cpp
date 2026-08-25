@@ -528,6 +528,15 @@ void AXGearPawn::BeginPlay()
 		       *CVarXGearStealthKey.GetValueOnGameThread(),
 		       *CVarXGearFlareKey.GetValueOnGameThread(),
 		       FLARE_NeedStealth != 0 ? TEXT("消灯中のみ") : TEXT("単独可"));
+		// 🔴 不具合42（v39 §0b）: 製品パスの機能フラグ実在ログ [FEAT]。宣言（[KEYS]）と
+		//   実挙動のズレを冷ランで機械判定する（キーは押せるか / 機能は既定 ON か / HUD に出るか）。
+		//   キーの解決値が空/不正なら FKey が無効 = そのキーは押せない = ここで露見する。
+		const FKey BladeK(*CVarXGearBladeKey.GetValueOnGameThread());
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FEAT] 機能フラグ: 近接ブレード=キー'%s'(有効 %d)/半径 %.1fm / ショット近接チップ=%d / "
+		            "CamPreset=%d / 残骸粒吸着 %.1fm / マズル火花 %.2f（PE静穏は [MOB]・turf PE は [TURF] 行）"),
+		       *CVarXGearBladeKey.GetValueOnGameThread(), BladeK.IsValid() ? 1 : 0, BLADE_MeleeRM,
+		       SHOT_MeleeChipOn, GXGearCamPreset, DEBRIS_PickupRM, SHOT_MuzzleFxK);
 	}
 
 	HP = HpMax;
@@ -1939,7 +1948,8 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		static float DProg0 = 0.f;
 		if (DPhase == 0 && DSes >= GXGearDebrisTest)
 		{
-			DebugHoldAt(GetActorLocation(), 6.f);
+			// v39: ホールドは使わない（近接ホールドは機体ボディ+機雷が画を埋め、粒の実写が見えない）。
+			//   AutoPilot 0 で自機は静止。粒はチェイス距離から観察できる。
 			DProg0 = OrbTotalF;
 			if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
 			{
@@ -1972,7 +1982,8 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		static float MPeHp0 = -1.f, MInRpm0 = -1.f, MOutRpm0 = -1.f;
 		if (MPhase == 0 && MSes >= GXGearBladeMeleeTest)
 		{
-			DebugHoldAt(GetActorLocation(), 8.f);
+			// 🔴 v39 §0a: DebugHoldAt は**入力処理ごと止める**（v36 の教訓）→ 合成 V が届かない。
+			//   AutoPilot 0 + 無入力なら自機は自然静止するので、ホールドは使わない（入力パスを生かす）。
 			const FVector Fw = GetActorForwardVector().GetSafeNormal2D();
 			const FVector Rt = FVector::CrossProduct(FVector::UpVector, Fw).GetSafeNormal();
 			FActorSpawnParameters SP;
@@ -2011,23 +2022,28 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			MPeHp0 = MPe.IsValid() ? MPe->TurfHp() : -1.f;
 			Energy = EnergyMax;
 			BladeMeleeCd = 0.f;
-			TryBlade(TEXT("リグ 境界 A/B"));
+			// 🔴 v39 §0a: **製品入力パス経由**で発動（合成 V）。PollInputV2 の V ブロックが TryBlade を
+			//   呼ぶ = 入力→発動の実在を証明（リグの TryBlade 直呼び = 機構の証明、とは別の穴を塞ぐ）。
+			//   bBladeKey のエッジ検出が 1 回だけ発火する（true を維持しても TryBlade は 1 回）。
+			//   判定フェーズでクリア。return は使わない（PollInputV2 を必ず走らせるため）。
+			bRigBladeKey = true;
 			MPhase = 2;
 			MT0 = MSes;
 		}
 		else if (MPhase == 2 && MSes >= MT0 + 1.2f)
 		{
+			bRigBladeKey = false;   // 合成 V を閉じる
 			const float InMove = MIn.IsValid() ? FVector::Dist2D(MIn->GetActorLocation(), MInP0) / M2CM : -1.f;
 			const float OutMove = MOut.IsValid() ? FVector::Dist2D(MOut->GetActorLocation(), MOutP0) / M2CM : -1.f;
 			const float PeMove = MPe.IsValid() ? FVector::Dist2D(MPe->GetActorLocation(), MPeP0) / M2CM : -1.f;
 			const float InRpmD = (MIn.IsValid() && MInRpm0 >= 0.f) ? MInRpm0 - MIn->RPMn : -1.f;
 			const bool bPeHpSame = MPe.IsValid() && MPeHp0 >= 0.f && FMath::IsNearlyEqual(MPe->TurfHp(), MPeHp0, 0.5f);
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[BLADE] 境界 A/B 判定: 内3.5m 変位 %.2fm・RPMチップ %.3f / 外4.5m 変位 %.2fm / "
-			            "PE 変位 %.2fm・HP不変 %s → %s"),
+			       TEXT("[BLADE] 境界 A/B 判定（合成 V = 製品入力パス）: 内3.5m 変位 %.2fm・RPMチップ %.3f / "
+			            "外4.5m 変位 %.2fm / PE 変位 %.2fm・HP不変 %s → %s"),
 			       InMove, InRpmD, OutMove, PeMove, bPeHpSame ? TEXT("○") : TEXT("×"),
 			       (InMove > 0.5f && OutMove < 0.3f && bPeHpSame)
-			           ? TEXT("✅ 4m 内=斬れる / 外=無傷 / PE=無効")
+			           ? TEXT("✅ 4m 内=斬れる / 外=無傷 / PE=無効 / 入力→発動 実在")
 			           : TEXT("🔴 要調査"));
 			MPhase = 3;
 		}
@@ -2705,10 +2721,12 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		//   左クリック長押しでの分岐案は**採らない** = 短押しショットの応答を 0.25s 遅らせないため
 		//   専用キーが実装容易 & 手触り最良（[F] 報告 = §0 の「CC が実装容易性で選ぶ」に基づく判断）
 		const FString BKeyName = CVarXGearBladeKey.GetValueOnGameThread();
-		const bool bBDown = PC->IsInputKeyDown(FKey(FName(*BKeyName)));
+		// v39 §0a: 製品入力パスの実在証明 — bRigBladeKey（xgear.BladeKeyTest）は**この同じブロック**を
+		//   通す（TryBlade 直呼びではない）。リグ = 機構の証明 / これ = 入力→発動の実在の証明。
+		const bool bBDown = PC->IsInputKeyDown(FKey(FName(*BKeyName))) || bRigBladeKey;
 		if (bBDown && !bPrevBladeKey)
 		{
-			TryBlade(TEXT("キー入力"));
+			TryBlade(bRigBladeKey ? TEXT("入力パス検証（合成 V）") : TEXT("キー入力"));
 		}
 		bPrevBladeKey = bBDown;
 		// v32 §6 フレア（docs/32。キー既定 F = 未使用枠から選定 / xgear.FlareKey でリマップ可）

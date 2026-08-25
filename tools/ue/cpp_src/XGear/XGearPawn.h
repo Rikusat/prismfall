@@ -230,6 +230,7 @@ public:
 	float BladeMeleeActiveT = 0.f;   // >0 = 斬撃展開中（この間 4m 内の機体へ 1 回ずつ KB+チップ）
 	float BladeMeleeCd = 0.f;
 	bool bPrevBladeKey = false;
+	bool bRigBladeKey = false;       // v39 §0a: 合成 V（製品入力パス経由の発動を証明。TryBlade 直呼びでない）
 	TSet<uint32> BladeMeleeHitSet;   // 1 発動あたり同一対象への多重命中を防ぐ
 	// v37 不具合41c: 命中フィードバック — 被弾側の一瞬フラッシュ（ロック強調 ×1.8 の既存文法）
 	void StartHitFlash();

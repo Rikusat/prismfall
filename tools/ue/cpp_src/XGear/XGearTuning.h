@@ -756,7 +756,8 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float DEBRIS_PickupRM   = 4.0f;    // 吸着半径（山の散布 3.5m を覆う = 着いたら山ごと掃除）
 	constexpr float DEBRIS_CollectRM  = 0.7f;    // 回収距離（吸い寄せてここまで来たら取得）
 	constexpr float DEBRIS_HomeMps    = 16.0f;   // 吸い寄せ速度（吸着感。速すぎると読めない）
-	constexpr float DEBRIS_GlowK      = 2.2f;    // 粒のエミッシブ（低く小さく = 世界観保護・点光は付けない）
+	constexpr float DEBRIS_GlowK      = 0.8f;    // 🔴 v39 §0c: 2.2→0.8（球+強発光が「巨大光球」に
+	                                             // 見えた不具合42。破片形状 + 低発光で「小さい粒」に是正）
 	constexpr int32 DEBRIS_CountEvo1  = 6;       // evo1 の粒数（docs/38 §3 = 6/10/16）
 	constexpr int32 DEBRIS_CountEvo2  = 10;
 	constexpr int32 DEBRIS_CountEvo3  = 16;

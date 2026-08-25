@@ -24,6 +24,8 @@
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Engine/Texture.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/StaticMesh.h"                 // v39 §0b [FEAT] 監査: 球体メッシュ名の判定
+#include "Components/StaticMeshComponent.h"    // v39 §0b [FEAT] 監査: 世界サイズの走査
 #include "Materials/MaterialInterface.h"
 #include "XGearMine.h"
 #include "XGearOrb.h"
@@ -32,6 +34,7 @@
 #include "XGearMob.h"
 #include "XGearSemtex.h"
 #include "XGearTendril.h"
+#include "XGearTurfBall.h"                     // v39 §0b [FEAT] 監査: 既知大型クラスの除外
 #include "XGearWarden.h"
 
 using namespace XGearTuning;
@@ -589,6 +592,80 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[GEAR] 退行監査 OK: %d 機すべてが実メッシュ（初期プロキシ 0）"), NAll);
 		}
+	}
+
+	// ---- 🔴 不具合42（v39 §0b）: 製品パス実在ゲート [FEAT] --------------------------------
+	//   「リグは機構の証明・製品パスは実在の証明」。Ric の ready 一発で起動した実機で、
+	//   ①要撤去アクタ（巨大光球・テスト球体）の census = 0 ②主要アクタの実寸を機械証明する。
+	//   キー登録一覧・機能フラグは pawn 側の [FEAT] 行が出す（CVar を持つのが pawn のため）。
+	if (!bFeatAudited && SessionTime() > 9.f)
+	{
+		bFeatAudited = true;
+		// 🔴 要撤去 census: レベル/コードを問わず、**大きな球体メッシュ**を全アクタから探す。
+		//   AXGearOrb（残骸粒 0.18m）/ turf STD_PROXY（1.2m）/ ネット球（0.2m）は既知の小球。
+		//   これらの既知クラスを除き、**engine Sphere で世界サイズ > 1.5m** のものは「あってはならない」。
+		int32 NBigSphere = 0, NOrb = 0;
+		float MaxOrbM = 0.f;
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			AActor* A = *It;
+			if (AXGearOrb* Orb = Cast<AXGearOrb>(A))
+			{
+				++NOrb;
+				continue;   // 残骸粒は別途サイズを確認（下）
+			}
+			// 既知の正規クラスは除外（PE/turf/王/機体/機雷/寄生 は正規の存在。球体を使うものも含む）
+			if (A->IsA(AXGearMob::StaticClass()) || A->IsA(AXGearTurfBall::StaticClass())
+			    || A->IsA(AXGearPawn::StaticClass()) || A->IsA(AXGearWarden::StaticClass())
+			    || A->IsA(AXGearMine::StaticClass()) || A->IsA(AXGearParasite::StaticClass()))
+			{
+				continue;
+			}
+			TArray<UStaticMeshComponent*> SMCs;
+			A->GetComponents<UStaticMeshComponent>(SMCs);
+			for (UStaticMeshComponent* SMC : SMCs)
+			{
+				UStaticMesh* SM = SMC->GetStaticMesh();
+				if (!SM)
+				{
+					continue;
+				}
+				const FString MeshName = SM->GetName();
+				// SkySphere（天球）は除外（32km の背景）。狙うのは「フィールドに置かれた小〜中の球」
+				if (MeshName.Contains(TEXT("Sky")))
+				{
+					continue;
+				}
+				const FVector WBox = SMC->Bounds.BoxExtent * 2.f / M2CM;   // 世界サイズ[m]
+				const float MaxDim = FMath::Max3(WBox.X, WBox.Y, WBox.Z);
+				if (MeshName.Contains(TEXT("Sphere")) && MaxDim > 1.5f && MaxDim < 100.f)
+				{
+					++NBigSphere;
+					UE_LOG(LogTemp, Error,
+					       TEXT("[FEAT] 🔴 要撤去候補: 大球体 class=%s actor=%s mesh=%s 世界サイズ %.2fm "
+					            "at (%.0f,%.0f,%.0f)m — 巨大光球/テスト球体の疑い（不具合42）"),
+					       *A->GetClass()->GetName(), *A->GetName(), *MeshName, MaxDim,
+					       A->GetActorLocation().X / M2CM, A->GetActorLocation().Y / M2CM,
+					       A->GetActorLocation().Z / M2CM);
+				}
+			}
+		}
+		// 残骸粒の実寸を 1 個確認（0.18m 球であること = §3 の縮小が実機で効いている証明）
+		for (TActorIterator<AXGearOrb> It(GetWorld()); It; ++It)
+		{
+			TArray<UStaticMeshComponent*> SMCs;
+			It->GetComponents<UStaticMeshComponent>(SMCs);
+			for (UStaticMeshComponent* SMC : SMCs)
+			{
+				MaxOrbM = FMath::Max(MaxOrbM, SMC->Bounds.BoxExtent.GetMax() * 2.f / M2CM);
+			}
+			break;
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FEAT] 実在ゲート: 要撤去 大球体 %d 件（0 が条件）/ 残骸粒 %d 個（実寸 max %.2fm）%s"),
+		       NBigSphere, NOrb, MaxOrbM,
+		       NBigSphere == 0 ? TEXT("✅ あってはならない球体は不在")
+		                       : TEXT("🔴 巨大光球/テスト球体が実在 — 上の [FEAT] 行で特定（不具合42）"));
 	}
 
 	// ---- v12 照明ノブ（太陽の向き・強度・露出。値が変わった時だけ流す） ------------------

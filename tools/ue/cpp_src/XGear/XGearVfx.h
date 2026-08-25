@@ -45,6 +45,7 @@ private:
 	TArray<float> BaseScale;
 	float LifeT = 0.f;
 	float ScaleK = 1.f;
+	float FlashK = 1.f;   // v39 §0c: Flash 点光の強度係数（小破片ほど閃も小さく = マズル抑制）
 };
 
 UCLASS(ClassGroup = (XGear))

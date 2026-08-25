@@ -46,11 +46,15 @@ AXGearOrb::AXGearOrb()
 void AXGearOrb::BeginPlay()
 {
 	Super::BeginPlay();
-	// v38 §3: 小さな残骸粒（エンジン球を DEBRIS_RadiusM へ）。進化色 = シアン（強化の言語）を emissive。
-	if (UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
+	// 🔴 v39 §0c 不具合42: 残骸「粒」を球（= 巨大光球/無印テスト球体に見える）→ **破片形状（Cone）**へ。
+	//   球 + 強エミッシブは至近/群れでブルームして「巨大光球」に見えた（census は幾何 0.36m を
+	//   「小さい」と報告したが Ric が見るのはブルーム = 検査対象と体感対象のズレ = 不具合42 の型）。
+	//   破片形状 + **低エミッシブ**（DEBRIS_GlowK 低減）で「残骸のような小さい粒」に是正する。
+	if (UStaticMesh* Cone = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")))
 	{
-		Mesh->SetStaticMesh(Sph);
-		Mesh->SetWorldScale3D(FVector(DEBRIS_RadiusM * 2.f));   // 直径 = 2R（エンジン球 1m 基準）
+		Mesh->SetStaticMesh(Cone);
+		// 細長い破片（縦 = 2R・幅 = R）。球のような塊感を出さない
+		Mesh->SetWorldScale3D(FVector(DEBRIS_RadiusM, DEBRIS_RadiusM, DEBRIS_RadiusM * 2.f));
 		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(
 				this, FLinearColor(0.35f, 0.95f, 1.0f), DEBRIS_GlowK))
 		{

@@ -69,19 +69,24 @@ bool AXGearShardBurst::SpawnBurst(UWorld* World, const FVector& Loc, const FLine
 
 void AXGearShardBurst::Init(const FLinearColor& Color, float ScaleMul)
 {
-	ScaleK = FMath::Max(0.3f, ScaleMul);
+	// 🔴 v39 §0c 不具合42（マズル 2 度目）: 旧 `Max(0.3, ScaleMul)` が **下限 0.3 にクランプ**していた —
+	//   マズルを 0.18→0.06 に下げた報告は**この床で無効化**（値はログに出るのに画は変わらない = silent clamp）。
+	//   床を 0.05 へ下げ、**Flash 点光の強度も ScaleK に比例**させる（小さい破片ほど閃も小さい）。
+	//   0.3 以上の呼び出し（撃破・執行）は従来どおり（比例係数は 0.4 で頭打ち = 実質不変）。
+	ScaleK = FMath::Max(0.05f, ScaleMul);
+	FlashK = FMath::Clamp(ScaleK / 0.4f, 0.12f, 1.f);   // 小破片 = 閃も小さく（Tick でも使う）
 	Mid = XGearMakeGlowMid(this, Color, VIS_ShardGlowK);
 	if (!Mid)
 	{
 		// マテリアル不在 = 破片は出さないがコア閃だけは点光源で成立させる（[B3] 証明ログは呼び出し側）
 		Flash->SetLightColor(Color.ToFColor(true));
-		Flash->SetIntensity(VIS_ShardFlashLm);
+		Flash->SetIntensity(VIS_ShardFlashLm * FlashK);
 		SetLifeSpan(VIS_ShardLifeSec);
 		return;
 	}
 	Shards->SetMaterial(0, Mid);
 	Flash->SetLightColor(Color.ToFColor(true));
-	Flash->SetIntensity(VIS_ShardFlashLm);
+	Flash->SetIntensity(VIS_ShardFlashLm * FlashK);
 
 	FRandomStream Rng(GetUniqueID());   // Date/乱数シードは actor 由来（再現に十分・外部時刻に依存しない）
 	for (int32 i = 0; i < VIS_ShardCount; ++i)
@@ -109,9 +114,9 @@ void AXGearShardBurst::Tick(float DeltaSeconds)
 	LifeT += DeltaSeconds;
 	const float Frac = FMath::Clamp(LifeT / VIS_ShardLifeSec, 0.f, 1.f);
 
-	// コア閃 = 0.15s で急減衰 → 残照へ
-	Flash->SetIntensity(VIS_ShardFlashLm * FMath::Exp(-LifeT / 0.15f)
-	                    + VIS_ShardFlashLm * 0.04f * (1.f - Frac));
+	// コア閃 = 0.15s で急減衰 → 残照へ（v39 §0c: FlashK で小破片ほど閃を小さく = マズル抑制）
+	Flash->SetIntensity(FlashK * (VIS_ShardFlashLm * FMath::Exp(-LifeT / 0.15f)
+	                              + VIS_ShardFlashLm * 0.04f * (1.f - Frac)));
 
 	const float Drag = FMath::Clamp(VIS_ShardDrag * DeltaSeconds, 0.f, 1.f);
 	for (int32 i = 0; i < Vel.Num(); ++i)

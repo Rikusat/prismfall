@@ -513,6 +513,12 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	               P->NetCdT <= 0.f ? 1.f : 1.f - P->NetCdT / XGearTuning::NET_CdSec,
 	               P->NetCdT > 0.f, FColor(120, 255, 190));
 	X += S + G;
+	// 🔴 v39 §0c 不具合42: 近接ブレード（V）のアイコンが**HUD に無かった** = Ric が「存在しない」と
+	//   判断した一因（入力バインドは生きていた）。CD 満/展開中で状態を示す
+	DrawActionIcon(X, Y, TEXT("V"), TEXT("近接刃"),
+	               P->BladeMeleeCd <= 0.f ? 1.f : 1.f - P->BladeMeleeCd / XGearTuning::BLADE_MeleeCdSec,
+	               P->BladeMeleeActiveT > 0.f, FColor(200, 240, 255));
+	X += S + G;
 	// v35 docs/35: G = セムテックス（保持中のみ点灯 = 「光で満杯表示」）
 	DrawActionIcon(X, Y, TEXT("G"), TEXT("ボム"),
 	               P->bSemtexHeld ? 1.f : 0.f, P->SemtexChargeT > 0.f, FColor(235, 235, 235));
