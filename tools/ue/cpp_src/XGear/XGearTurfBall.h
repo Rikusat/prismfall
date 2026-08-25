@@ -103,7 +103,9 @@ public:
 	AXGearTurfBall();
 	virtual void Tick(float Dt) override;
 
-	void Setup(AXGearPawn* InOwner, const FTurfDef& InDef);
+	// v37: LaunchDir/LaunchRM = 前方低伸射出（docs/31 §0g。Zero/0 = 従来の在地真上 = リグ互換）
+	void Setup(AXGearPawn* InOwner, const FTurfDef& InDef,
+	           const FVector& LaunchDir = FVector::ZeroVector, float LaunchRM = 0.f);
 
 	// v28 縄張り API
 	int32 CurStage() const { return Stage; }
@@ -113,7 +115,7 @@ public:
 	bool IsConsumable() const;            // decoy として食べられる状態か
 	void NotifyConsumedInto(AXGearTurfBall* Territory);   // 合体で消滅（所有者の枠を解放）
 
-	enum class EPhase : uint8 { Ascend, Arming, Armed, Firing, Expire };
+	enum class EPhase : uint8 { Glide, Ascend, Arming, Armed, Firing, Expire };   // v37: Glide = 前方低伸
 
 private:
 	struct FPick
@@ -150,6 +152,8 @@ private:
 	float ScanT = 0.f;
 	float BeamT = 0.f;
 	float BaseZCm = 0.f;                  // 打ち上げ地点の z（段階高度の基準）
+	FVector GlideVelCms = FVector::ZeroVector;   // v37 前方低伸の速度（cm/s）
+	float GlideRemCm = 0.f;               // v37 低伸の残距離（壁短縮済み）
 	TWeakObjectPtr<AActor> FireTarget;
 	bool bBeingConsumed = false;
 

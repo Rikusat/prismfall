@@ -1,0 +1,4 @@
+# v37 三球ボーラスの球レジストリ（docs/37 §1a 改訂 / blade_shots.txt と同形式）
+# id | 表示名 | mesh（assets/ai_processed/<mesh>_ai.glb を 02 が取込 → STD_PROXY はエンジン球）
+# NET_BALL_01 glb（0.2m 級・Ric 生成予定）到着後: mesh 列を NET_BALL_01 に差し替え → 02 → ready
+NET_BALL_01 | 三球ボーラス | STD_PROXY

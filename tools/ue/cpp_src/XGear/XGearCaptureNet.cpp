@@ -97,6 +97,77 @@ UStaticMesh* ResolveNetMesh(bool& bOutGlb)
 	return nullptr;
 }
 
+// v37（docs/37 §1a 改訂）: 三球ボーラスの球。registry = data/net_balls.txt（blade と同形式）
+UStaticMesh* ResolveNetBallMesh(bool& bOutGlb)
+{
+	bOutGlb = false;
+	static bool bLoaded = false;
+	static UStaticMesh* Cached = nullptr;
+	static bool bCachedGlb = false;
+	if (bLoaded)
+	{
+		bOutGlb = bCachedGlb;
+		return Cached;
+	}
+	bLoaded = true;
+	const FString Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/net_balls.txt");
+	FString Text;
+	FString Mesh = TEXT("STD_PROXY");
+	FString Id = TEXT("NET_BALL_STD");
+	if (FFileHelper::LoadFileToString(Text, *Path))
+	{
+		TArray<FString> Lines;
+		Text.ParseIntoArrayLines(Lines);
+		for (const FString& Raw : Lines)
+		{
+			FString L = Raw.TrimStartAndEnd();
+			if (L.IsEmpty() || L.StartsWith(TEXT("#")))
+			{
+				continue;
+			}
+			TArray<FString> F;
+			L.ParseIntoArray(F, TEXT("|"));
+			if (F.Num() >= 3)
+			{
+				Id = F[0].TrimStartAndEnd();
+				Mesh = F[2].TrimStartAndEnd();
+				break;
+			}
+		}
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[NET] 球 registry なし（%s）→ STD_PROXY（エンジン球）で続行"), *Path);
+	}
+	if (Mesh != TEXT("STD_PROXY"))
+	{
+		const FString Stem = FPaths::GetBaseFilename(Mesh);
+		const FString MeshPath = FString::Printf(
+			TEXT("/Game/XGear/AI/%s/%s_ai/StaticMeshes/%s_ai.%s_ai"), *Stem, *Stem, *Stem, *Stem);
+		if (UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, *MeshPath))
+		{
+			// 🔴 不具合39 規約（docs/34 §9）: raw static キャッシュは AddToRoot で GC 整合
+			SM->AddToRoot();
+			const FVector Span = SM->GetBounds().BoxExtent * 2.f / M2CM;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[NET] glb 球 %s（%s）uasset 実測 資産寸=(%.2f, %.2f, %.2f)m → "
+			            "%.2fm 規格へ正規化（取込の軸・倍率は信じない = 不具合36）"),
+			       *Id, *Stem, Span.X, Span.Y, Span.Z, NET_BallM);
+			Cached = SM;
+			bCachedGlb = true;
+			bOutGlb = true;
+			return SM;
+		}
+		UE_LOG(LogTemp, Error,
+		       TEXT("[NET] 🔴 球メッシュのロード失敗: %s → STD_PROXY へ退避（02 の取込を確認）"),
+		       *MeshPath);
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[NET] 球レジストリ OK: %s | mesh=%s（三球ボーラス = docs/37 §1a v37）"), *Id, *Mesh);
+	return nullptr;
+}
+
 void LogVerification(float SessionSec)
 {
 	const FNetStats& S = Stats();
@@ -142,29 +213,48 @@ void AXGearCaptureNet::Init(AXGearPawn* InShooter, const FVector& Dir, const FLi
 	Tint = InTint;
 	NetSizeM = InNetSizeM;
 	Vel = Dir.GetSafeNormal2D() * NET_Mps * M2CM;
-	bool bGlb = false;
-	if (UStaticMesh* SM = XGearNet::ResolveNetMesh(bGlb); SM && bGlb)
+	// ---- v37（docs/37 §1a 改訂）: エミッタ = **三球ボーラス** ----
+	// 鉄球（NET_BALL_01 glb・到着まで STD_PROXY = エンジン球）を 120°・規約位置 r=NET_AnchorRM
+	// の編隊で 3 インスタンス。旧単一エミッタ（Body/NET_01 スロット）は非表示で履歴保存
+	Body->SetVisibility(false);
+	Carrier = NewObject<USceneComponent>(this, TEXT("BolaCarrier"));
+	Carrier->SetupAttachment(RootComponent);
+	Carrier->RegisterComponent();
+	bool bBallGlb = false;
+	UStaticMesh* BallSM = XGearNet::ResolveNetBallMesh(bBallGlb);
+	UStaticMesh* Proxy = nullptr;
+	if (!BallSM)
 	{
-		Body->SetStaticMesh(SM);
-		const FVector Span = SM->GetBounds().BoxExtent * 2.f / M2CM;
-		const float MaxAxis = FMath::Max3(Span.X, Span.Y, Span.Z);
-		if (MaxAxis > 0.01f)
+		Proxy = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	}
+	for (int32 i = 0; i < 3; ++i)
+	{
+		UStaticMeshComponent* Ball = NewObject<UStaticMeshComponent>(this);
+		Ball->SetupAttachment(Carrier);
+		Ball->RegisterComponent();
+		Ball->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Ball->SetCastShadow(false);
+		float Norm = NET_BallM;   // エンジン球 = 1m → 0.2m
+		if (BallSM)
 		{
-			Body->SetRelativeScale3D(FVector(NET_ProxyLenM / MaxAxis));
+			Ball->SetStaticMesh(BallSM);
+			const FVector Span = BallSM->GetBounds().BoxExtent * 2.f / M2CM;
+			const float MaxAxis = FMath::Max3(Span.X, Span.Y, Span.Z);
+			Norm = (MaxAxis > 0.01f) ? NET_BallM / MaxAxis : 1.f;
 		}
-		FVector LongAxis = FVector::XAxisVector;
-		if (Span.Y >= Span.X && Span.Y >= Span.Z) { LongAxis = FVector::YAxisVector; }
-		else if (Span.Z >= Span.X && Span.Z >= Span.Y) { LongAxis = FVector::ZAxisVector; }
-		Body->SetRelativeRotation(FQuat::FindBetweenNormals(LongAxis, FVector::ZAxisVector));
-	}
-	else
-	{
-		// プロキシ: エンジン Sphere(1m) → 0.5m 球（規格 NET_ProxyLenM = docs/36 §2）
-		Body->SetRelativeScale3D(FVector(NET_ProxyLenM));
-	}
-	if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 2.4f))
-	{
-		Body->SetMaterial(0, Mid);   // ネット = 自機色（捕獲演出まで一貫 = docs/36 §2）
+		else if (Proxy)
+		{
+			Ball->SetStaticMesh(Proxy);
+		}
+		Ball->SetRelativeScale3D(FVector(Norm));
+		const float Th = 2.f * PI * i / 3.f;
+		Ball->SetRelativeLocation(FVector(FMath::Cos(Th), FMath::Sin(Th), 0.f)
+		                          * NET_AnchorRM * M2CM);
+		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 2.4f))
+		{
+			Ball->SetMaterial(0, Mid);   // ネット = 自機色（捕獲演出まで一貫 = docs/36 §2）
+		}
+		Balls.Add(Ball);
 	}
 	SetActorRotation(FRotationMatrix::MakeFromZ(Vel).Rotator());
 	++XGearNet::Stats().Fired;
@@ -203,8 +293,11 @@ void AXGearCaptureNet::Tick(float Dt)
 		Destroy();
 		return;
 	}
-	// 飛行中は高速スピン = 剛体感（docs/37 §1a「回転の有無で状態を語る」。展開で停止）
-	Body->AddLocalRotation(FRotator(0.f, 720.f * Dt, 0.f));
+	// 飛行中は編隊スピン = 剛体感（docs/37 §1a v37「三球ボーラス」。展開で停止）
+	if (Carrier)
+	{
+		Carrier->AddLocalRotation(FRotator(0.f, NET_BallSpinDps * Dt, 0.f));
+	}
 	const FVector A = GetActorLocation();
 	const FVector B = A + Vel * Dt;
 	SetActorLocation(B);
@@ -291,9 +384,27 @@ void AXGearCaptureNet::StartDeploy(AXGearMob* Target)
 		}
 		Strips.Add(S);
 	}
+	// v37: 三球ボーラスの**球間電弧** 3 本（展開の予兆 = 球→球。エミッシブ・ワイヤ同方式）
+	for (int32 i = 0; i < 3 && Cyl; ++i)
+	{
+		UStaticMeshComponent* A = NewObject<UStaticMeshComponent>(this);
+		A->SetupAttachment(RootComponent);
+		A->SetUsingAbsoluteLocation(true);
+		A->SetUsingAbsoluteRotation(true);
+		A->SetUsingAbsoluteScale(true);
+		A->RegisterComponent();
+		A->SetStaticMesh(Cyl);
+		A->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		A->SetCastShadow(false);
+		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 3.4f))
+		{
+			A->SetMaterial(0, Mid);
+		}
+		Arcs.Add(A);
+	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[NET] 展開 %.2fm 網（対象 %s 差し渡し %.2fm → %s / 骨 %d 本・アンカー = 規約位置 "
-	            "r%.2fm 4 方位 = glb ソケット非依存）"),
+	       TEXT("[NET] 展開 %.2fm 網（対象 %s 差し渡し %.2fm → %s / 骨 %d 本 + 球間電弧 3 本・"
+	            "アンカー = 規約位置 r%.2fm = glb ソケット非依存〔三球ボーラス v37〕）"),
 	       NetSizeM, *Target->GetName(), SpanM,
 	       bWillCapture ? TEXT("包む") : TEXT("弾かれる見込み"), NET_StripN, NET_AnchorRM);
 	UpdateNetStrips(0.f);
@@ -322,6 +433,18 @@ void AXGearCaptureNet::UpdateNetStrips(float WrapK)
 		Strips[i]->SetWorldLocation(Mid);
 		Strips[i]->SetWorldRotation(FRotationMatrix::MakeFromZ(Span.GetSafeNormal()).Rotator());
 		Strips[i]->SetWorldScale3D(FVector(0.04f, 0.04f, LenCm / 100.f));
+	}
+	// v37: 球間電弧（球の実ワールド位置を繋ぐ・明滅ジッタ = 電弧の言語。位置は編隊が真実源）
+	for (int32 i = 0; i < Arcs.Num() && Balls.Num() >= 3; ++i)
+	{
+		const FVector Pa = Balls[i]->GetComponentLocation();
+		const FVector Pb = Balls[(i + 1) % 3]->GetComponentLocation();
+		const FVector Span = Pb - Pa;
+		const float LenCm = FMath::Max(Span.Size(), 1.f);
+		const float Flick = 0.7f + 0.6f * FMath::Abs(FMath::Sin(PhaseT * 40.f + i * 2.1f));
+		Arcs[i]->SetWorldLocation((Pa + Pb) * 0.5f);
+		Arcs[i]->SetWorldRotation(FRotationMatrix::MakeFromZ(Span.GetSafeNormal()).Rotator());
+		Arcs[i]->SetWorldScale3D(FVector(0.02f * Flick, 0.02f * Flick, LenCm / 100.f));
 	}
 }
 

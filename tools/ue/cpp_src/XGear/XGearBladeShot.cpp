@@ -195,7 +195,9 @@ void AXGearBladeShot::Init(AXGearPawn* InShooter, const FVector& Dir, const FLin
 	}
 	if (GXGearBladeTintMode == 0)
 	{
-		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 2.2f))
+		// v37 不具合41a: グロー 2.2 → BLADE_GlowK（3.2）— チェイスカムからは弾が尻向き
+		//（全長 0.9m が端面 0.1m に短縮して見える）ため、輝度で存在を立てる
+		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, BLADE_GlowK))
 		{
 			Body->SetMaterial(0, Mid);
 		}
@@ -217,6 +219,31 @@ void AXGearBladeShot::Tick(float Dt)
 	const FVector A = GetActorLocation();
 	const FVector B = A + Vel * Dt;
 	SetActorLocation(B);
+	// v37 不具合41a: 飛行軸まわりの自転（回転文法 + 端面向きでもきらめきで読める）。
+	// アクタ局所 yaw = MakeFromZ の Z（飛行方向）まわり。位置は Vel が駆動 = 弾道に影響なし
+	AddActorLocalRotation(FRotator(0.f, BLADE_SpinDps * Dt, 0.f));
+
+	// ---- v37 不具合40 付随: 下向き弾は地面で消える（上空射撃の対 = 下空も WYSIWYG）----
+	// 仰角解禁で初めて弾が床へ潜れるようになった。降下中のみ静的地物（床・壁の object type
+	// WorldStatic 限定 = PE/機体は既存の手動判定に委ねる）へ線分トレースし、着地点で小破片。
+	if (Vel.Z < 0.f)
+	{
+		FHitResult Hit;
+		FCollisionObjectQueryParams OQ(ECC_WorldStatic);
+		FCollisionQueryParams QP(SCENE_QUERY_STAT(BladeGround), false, this);
+		if (Shooter.IsValid())
+		{
+			QP.AddIgnoredActor(Shooter.Get());
+		}
+		if (GetWorld()->LineTraceSingleByObjectType(Hit, A, B, OQ, QP))
+		{
+			UE_LOG(LogTemp, Log, TEXT("[SHOT] 地面着弾（飛行 %.1fm・下向き弾の WYSIWYG）"),
+			       LifeT * BLADE_Mps);
+			AXGearShardBurst::SpawnBurst(GetWorld(), Hit.ImpactPoint, Tint, 0.22f);
+			Destroy();
+			return;
+		}
+	}
 
 	// ---- v35 §1: PE には**無効**（着弾で弾が消滅・効果なし = 陰性対照）----
 	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
@@ -290,7 +317,14 @@ void AXGearBladeShot::Tick(float Dt)
 			       KbApplied, KbMul, HpBefore, P->HP, RpmBefore, P->RPMn,
 			       bMelee && Chip > 0.f ? TEXT("（チップ小 = 設計どおり）") : TEXT("（不削）"),
 			       Shooter.IsValid() ? *Shooter->GetName() : TEXT("?"));
-			AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(), Tint, bMelee ? 0.40f : 0.26f);
+			// v37 不具合41c: 「当たった」を撃った側へ必ず返す — ①被弾側の一瞬フラッシュ
+			//（ロック強調 ×1.8 の既存文法）②自機色の火花（増量）③射手のヒット音（非空間）
+			P->StartHitFlash();
+			AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(), Tint, bMelee ? 0.55f : 0.35f);
+			if (Shooter.IsValid())
+			{
+				Shooter->PlayFeedbackThump(0.5f, 1150.f, TEXT("ブレード命中"));
+			}
 			Destroy();
 			return;
 		}

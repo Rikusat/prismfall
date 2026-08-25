@@ -250,6 +250,23 @@ static float GXGearCalmTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearCalmTest(
 	TEXT("xgear.CalmTest"), GXGearCalmTest,
 	TEXT("v36 リグ: この秒に発火（捕獲後の同種 40m の収束形質不在を無人実証。0=無効）"), ECVF_Cheat);
+// v37（docs/31 §0g）: turf 前方低伸の飛距離。-1 = CFG（TURF_LaunchRM）/ 0 = 在地（旧挙動）
+static float GXGearTurfLaunchRM = -1.f;
+static FAutoConsoleVariableRef CVarXGearTurfLaunchRM(
+	TEXT("xgear.TurfLaunchRM"), GXGearTurfLaunchRM,
+	TEXT("v37: turf 前方射出の距離 m（-1=CFG 10 / 0=在地真上 = v36 挙動）"), ECVF_Cheat);
+// v37 診断リグ（不具合40）: 上空射撃の即時破片 — 推測禁止の切り分け（何に当たっているか）
+static float GXGearElevShotDiag = 0.f;
+static FAutoConsoleVariableRef CVarXGearElevShotDiag(
+	TEXT("xgear.ElevShotDiag"), GXGearElevShotDiag,
+	TEXT("v37 診断: この秒に発火（カーソル上端 6 連射 → レイ pitch vs 実弾道 pitch + 着弾ログ。0=無効）"),
+	ECVF_Cheat);
+// v37 実写リグ: turf 前方射出と semtex 放物線を同画角で連続射出（docs/35 §4b の差別化実写）
+static float GXGearTrajDiag = 0.f;
+static FAutoConsoleVariableRef CVarXGearTrajDiag(
+	TEXT("xgear.TrajDiag"), GXGearTrajDiag,
+	TEXT("v37 実写: この秒に turf 前方射出 → +2.5s に semtex 25m 投擲（軌道差別化の実写。0=無効）"),
+	ECVF_Cheat);
 // v35 PE バウンスの検証カウンタ（docs/36 §4 = 貫通 0 の機械証明。分母 = 反発数）
 static int32 GXGearMobBounceN = 0;
 static int32 GXGearMobPenetrationN = 0;
@@ -481,10 +498,11 @@ void AXGearPawn::BeginPlay()
 		bTagLogged = true;
 		UE_LOG(LogTemp, Warning, TEXT("=== %s === map=%s"), BuildTag, *GetWorld()->GetMapName());
 		// v34 §3: 解決済みキー配列の宣言（冷ランで結線を機械判定するための実測1行）
+		// v37: 文言を現行仕様へ同期（v35 動詞再割当 + v37 前方射出。宣言と実装のズレは冷ランを盲らせる）
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[KEYS] 左クリック=ブレードシュート(PE 専用・連射可・弾倉=RPM) / "
-		            "Burst=対機体クラッシュの接触時自動 / アタックラン=廃止(乱切りはロック+連射が代替) / "
-		            "%s=turf 発射 / %s=消灯 / %s=フレア(%s) / G=未割当（v34 §3）"),
+		       TEXT("[KEYS] 左クリック=押し出す銃(対機体KB・PE 無効・カーソル照準 3D = v37 上空可) / "
+		            "右クリック=電磁ネット(捕獲・三球ボーラス) / G=セムテックス(拾得式・放物線) / "
+		            "%s=turf 前方射出(低伸10m) / %s=消灯 / %s=フレア(%s)"),
 		       *CVarXGearTurfKey.GetValueOnGameThread(),
 		       *CVarXGearStealthKey.GetValueOnGameThread(),
 		       *CVarXGearFlareKey.GetValueOnGameThread(),
@@ -875,14 +893,14 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				AgentB = Near[1];
 				Near[1]->DebugHoldAt(GetActorLocation() + FVector(0.f, 13.f * M2CM, 100.f), 40.f);
 			}
-			TryLaunchTurf(TEXT("TurfTest リグ = 縄張り生成"));
+			TryLaunchTurf(TEXT("TurfTest リグ = 縄張り生成"), 0.f);   // v37: 在地（力学検証は着点非依存）
 		}
 		if (bT0Done && !bADone && SesT >= GXGearTurfTest + 6.f)
 		{
 			bADone = true;
 			if (AXGearPawn* A = AgentA.Get())
 			{
-				A->TryLaunchTurf(TEXT("リグ = A が通行料を差し出す（そらし）"));
+				A->TryLaunchTurf(TEXT("リグ = A が通行料を差し出す（そらし）"), 0.f);
 			}
 		}
 		if (bT0Done && !bBDone && SesT >= GXGearTurfTest + 19.f)
@@ -890,7 +908,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			bBDone = true;
 			if (AXGearPawn* B = AgentB.Get())
 			{
-				B->TryLaunchTurf(TEXT("リグ = B も通行料を差し出す（段階3へ）"));
+				B->TryLaunchTurf(TEXT("リグ = B も通行料を差し出す（段階3へ）"), 0.f);
 			}
 		}
 		if (GXGearTurfStealthTest > 0.f && SesT >= GXGearTurfStealthTest
@@ -1011,6 +1029,25 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		}
 		if (BPhase == 2)
 		{
+			// v37 不具合41b: KB の「実効」計器 — ①最大被押し速度（物理層に乗った証明）
+			// ②射線方向の正味変位（ボットの操舵補正に打ち消されていないかの証明）
+			static FVector BLoc0A = FVector::ZeroVector, BLoc0B = FVector::ZeroVector;
+			static float BMaxSpdA = 0.f, BMaxSpdB = 0.f;
+			static bool BDispInit = false;
+			if (!BDispInit)
+			{
+				BDispInit = true;
+				BLoc0A = KbTgt.IsValid() ? KbTgt->GetActorLocation() : FVector::ZeroVector;
+				BLoc0B = KbTgt2.IsValid() ? KbTgt2->GetActorLocation() : FVector::ZeroVector;
+			}
+			if (KbTgt.IsValid())
+			{
+				BMaxSpdA = FMath::Max(BMaxSpdA, KbTgt->GetVelocity().Size2D() / M2CM);
+			}
+			if (KbTgt2.IsValid())
+			{
+				BMaxSpdB = FMath::Max(BMaxSpdB, KbTgt2->GetVelocity().Size2D() / M2CM);
+			}
 			if (BladeFireT <= 0.f)
 			{
 				// 交互に撃つ（近接帯 → チップあり全力 KB / 遠距離 → 減衰 KB・チップなし）
@@ -1044,6 +1081,22 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				            "RPMn %.3f = チップ跡 / 遠的(14.5m) 残速 %.1fm/s RPMn %.3f = 不削・減衰 KB。"
 				            "帯別の実距離は [SHOT] 命中行）→ 撃ち尽くし導線へ"),
 				       BFired, BHits0, KbSpdA, RpmA, KbSpdB, RpmB);
+				// 変位は射線（自機→的）成分で読む（ボット自走は方向無作為 = 射線成分に埋もれない）
+				auto AlongM = [&](const TWeakObjectPtr<AXGearPawn>& T, const FVector& L0)
+				{
+					if (!T.IsValid() || L0.IsNearlyZero())
+					{
+						return -1.f;
+					}
+					const FVector Ray = (L0 - GetActorLocation()).GetSafeNormal2D();
+					return float(FVector::DotProduct(T->GetActorLocation() - L0, Ray) / M2CM);
+				};
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[SHOT] リグ 41b: 被押しの実効 — 最大速度 A %.1f / B %.1f m/s・"
+				            "射線方向変位 A %+.2f / B %+.2f m（drive=%s。速度が乗って変位が小さければ"
+				            "操舵補正が打ち消している）"),
+				       BMaxSpdA, BMaxSpdB, AlongM(KbTgt, BLoc0A), AlongM(KbTgt2, BLoc0B),
+				       GXGearAutoPilot ? TEXT("ON") : TEXT("OFF"));
 			}
 		}
 		if (BPhase == 3)
@@ -1323,17 +1376,158 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		}
 	}
 	// ---- v36 AimGridTest（docs/37 §5: クリック画面座標 → 着弾方向の一致・四隅含む 9+3 点）----
+	// ---- v37 実写リグ: turf 前方射出 vs semtex 放物線（同画角・軌道/SE/VFX の差別化実写）----
+	if (GXGearTrajDiag > 0.f && Cast<APlayerController>(GetController()))
+	{
+		const float TSes = float(GetWorld()->GetTimeSeconds());
+		static int32 TDPhase = 0;
+		if (TDPhase == 0 && TSes >= GXGearTrajDiag)
+		{
+			TDPhase = 1;
+			DebugHoldAt(GetActorLocation(), 12.f);
+			TryLaunchTurf(TEXT("TrajDiag = 前方射出の実写"));   // 製品既定 = 前方低伸 10m
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[TRAJ] リグ: turf 前方射出（低伸 10m）→ +2.5s に semtex 25m（高放物線）。"
+			            "同画角の実写で軌道・SE・VFX を突き合わせる"));
+		}
+		if (TDPhase == 1 && TSes >= GXGearTrajDiag + 2.5f)
+		{
+			TDPhase = 2;
+			FActorSpawnParameters SPX;
+			SPX.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (AXGearSemtexProj* Proj = GetWorld()->SpawnActor<AXGearSemtexProj>(
+					AXGearSemtexProj::StaticClass(),
+					GetActorLocation() + FVector(0, 0, 80.f), FRotator::ZeroRotator, SPX))
+			{
+				Proj->Init(this, GetActorForwardVector(), 25.f);
+			}
+		}
+	}
+	// ---- v37 診断リグ（不具合40）: 上空射撃 — レイ pitch vs 実弾道 pitch + 着弾先の切り分け ----
+	if (GXGearElevShotDiag > 0.f && Cast<APlayerController>(GetController()))
+	{
+		APlayerController* EPC = Cast<APlayerController>(GetController());
+		const float ESes = float(GetWorld()->GetTimeSeconds());
+		static int32 EDiagPhase = 0;
+		static int32 EShots = 0;
+		static float ENextT = 0.f;
+		static float ERayPitch = 0.f;
+		static bool EPending = false;
+		if (EDiagPhase == 0 && ESes >= GXGearElevShotDiag)
+		{
+			EDiagPhase = 1;
+			ENextT = ESes + 0.5f;
+			// 実走の「近くに PE がいる」状況を決定論化: 最寄りの PE を眼前 6m へ移送
+			AXGearMob* Near = nullptr;
+			float BestD = 1e12f;
+			for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+			{
+				if (It->MobState == EMobState::Dead || It->MobState == EMobState::Return)
+				{
+					continue;
+				}
+				const float D = FVector::DistSquared(It->GetActorLocation(), GetActorLocation());
+				if (D < BestD)
+				{
+					BestD = D;
+					Near = *It;
+				}
+			}
+			if (Near)
+			{
+				const FVector Fw = GetActorForwardVector().GetSafeNormal2D();
+				FVector Tgt = GetActorLocation() + Fw * 6.f * M2CM;
+				Tgt.Z = Near->GetActorLocation().Z;
+				Near->RigMoveHome(Tgt);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[SHOT-DIAG] 開始: PE %s を眼前 6m へ移送 → カーソル上端（上空向き）で"
+				            " 6 連射。各射でレイ pitch と実弾道 pitch を並記（着弾先は [SHOT] 行）"),
+				       *Near->GetName());
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[SHOT-DIAG] 開始（PE 不在 = pitch 計測のみ）"));
+			}
+		}
+		if (EDiagPhase == 1)
+		{
+			int32 VX = 0, VY = 0;
+			EPC->GetViewportSize(VX, VY);
+			if (VX > 0)
+			{
+				TestCursorPx = FVector2D(0.5f * VX, 0.06f * VY);   // 上空を向く（画面上端）
+			}
+			if (EPending)
+			{
+				EPending = false;
+				float BestLife = 1e9f;
+				FVector Actual = FVector::ZeroVector;
+				for (TActorIterator<AXGearBladeShot> It(GetWorld()); It; ++It)
+				{
+					if (It->GetLifeT() < BestLife)
+					{
+						BestLife = It->GetLifeT();
+						Actual = It->GetVelDir();
+					}
+				}
+				if (!Actual.IsNearlyZero())
+				{
+					const float ActPitch = FMath::RadiansToDegrees(
+						FMath::Asin(FMath::Clamp(Actual.Z, -1.f, 1.f)));
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[SHOT-DIAG] 射 %d: カーソルレイ pitch %+.1f° / 実弾道 pitch %+.1f°%s"),
+					       EShots, ERayPitch, ActPitch,
+					       FMath::Abs(ERayPitch - ActPitch) <= 2.f
+					           ? TEXT(" = 一致")
+					           : TEXT(" 🔴 不一致（仰角が弾道に乗っていない）"));
+				}
+				else
+				{
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[SHOT-DIAG] 射 %d: 弾が次 tick に実在しない（発射直後に消滅 = "
+					            "直前の [SHOT] 行が着弾先）"), EShots);
+				}
+			}
+			if (ESes >= ENextT && EShots < 6 && BladeFireT <= 0.f && VX > 0)
+			{
+				FVector WO, WD;
+				if (EPC->DeprojectScreenPositionToWorld(TestCursorPx.X, TestCursorPx.Y, WO, WD))
+				{
+					ERayPitch = FMath::RadiansToDegrees(
+						FMath::Asin(FMath::Clamp(WD.GetSafeNormal().Z, -1.f, 1.f)));
+				}
+				if (TryFireBlade(TEXT("リグ 仰角診断")))
+				{
+					BladeFireT = BLADE_FireSec;
+					++EShots;
+					EPending = true;
+					ENextT = ESes + 0.7f;
+				}
+			}
+			if (EShots >= 6 && !EPending)
+			{
+				EDiagPhase = 2;
+				TestCursorPx = FVector2D(-1.f, -1.f);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[SHOT-DIAG] 終了（6 射。判定 = pitch 差 + [SHOT] 着弾行との時刻差）"));
+			}
+		}
+	}
 	if (GXGearAimGridTest > 0.f && Cast<APlayerController>(GetController()))
 	{
 		APlayerController* GPC = Cast<APlayerController>(GetController());
 		const float GSes = float(GetWorld()->GetTimeSeconds());
-		static int32 GPhase = 0;          // 0=待機 1=射撃 9 点 2=ネット 3 点 3=完了
+		static int32 GPhase = 0;          // 0=待機 1=射撃 9 点 2=ネット 3 点 3=仰角 3 行 4=判定 5=完了
 		static int32 GIdx = 0;
 		static float GNextT = 0.f;
 		static float GMaxErrDeg = 0.f;
 		static int32 GOk = 0, GN = 0;
+		static int32 GElevN = 0;          // v37: 仰角行の計測数（3 必須 = 上空射撃の常設検証）
 		static FVector GExpect = FVector::ForwardVector;
 		static bool GPending = false;
+		static int32 GPendKind = 0;       // 1=射撃 2=ネット（🔴 v36 の計測落ち = フェーズ境界で
+		                                  // GPhase から弾種を推定していた誤計器。発射時に確定する）
+		static int32 GPendElev = 0;
 		static const float GPts[9][2] = {{0.04f, 0.04f}, {0.5f, 0.04f}, {0.96f, 0.04f},
 		                                 {0.04f, 0.5f},  {0.5f, 0.5f}, {0.96f, 0.5f},
 		                                 {0.04f, 0.96f}, {0.5f, 0.96f}, {0.96f, 0.96f}};
@@ -1342,10 +1536,10 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			GPhase = 1;
 			GIdx = 0;
 			GNextT = GSes;
-			DebugHoldAt(GetActorLocation(), 16.f);
+			DebugHoldAt(GetActorLocation(), 20.f);
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[AIM] 格子テスト開始（射撃 9 点 = 四隅・辺中・中央 + ネット 3 点。"
-			            "製品照準パイプライン = TestCursorPx 注入 → デプロジェクト → 弾道）"));
+			       TEXT("[AIM] 格子テスト開始（射撃 9 点 + ネット 3 点 + 🔴仰角 3 行〔上端カーソル/"
+			            "+30°/+60° = 不具合40 の常設非再現〕。期待レイは 3D = 平面化しない）"));
 		}
 		if (GPending)
 		{
@@ -1353,7 +1547,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			GPending = false;
 			float BestLife = 1e9f;
 			FVector Actual = FVector::ZeroVector;
-			if (GPhase == 1)
+			if (GPendKind == 1)
 			{
 				for (TActorIterator<AXGearBladeShot> It(GetWorld()); It; ++It)
 				{
@@ -1377,7 +1571,11 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			}
 			if (!Actual.IsNearlyZero())
 			{
-				const float Dot = FVector::DotProduct(GExpect, Actual);
+				// 射撃 = 3D 比較（仰角込み = 不具合40 の非再現）。ネット = **方位のみ**比較
+				//（網は地上狩り武器 — 平面化は意図的仕様 = docs/37 §1b。ここに明文化）
+				const FVector Ea = (GPendKind == 2) ? GExpect.GetSafeNormal2D() : GExpect;
+				const FVector Aa = (GPendKind == 2) ? Actual.GetSafeNormal2D() : Actual;
+				const float Dot = FVector::DotProduct(Ea, Aa);
 				const float ErrDeg = FMath::RadiansToDegrees(
 					FMath::Acos(FMath::Clamp(Dot, -1.f, 1.f)));
 				GMaxErrDeg = FMath::Max(GMaxErrDeg, ErrDeg);
@@ -1386,10 +1584,26 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				{
 					++GOk;
 				}
-				UE_LOG(LogTemp, Warning,
-				       TEXT("[AIM] 格子 %d（%s）: 期待レイと実弾道の角度誤差 %.2f°%s"),
-				       GN, GPhase == 1 ? TEXT("射撃") : TEXT("ネット"), ErrDeg,
-				       ErrDeg <= 2.f ? TEXT(" ✅") : TEXT(" 🔴 >2°"));
+				if (GPendElev)
+				{
+					++GElevN;
+					const float ExpP = FMath::RadiansToDegrees(
+						FMath::Asin(FMath::Clamp(GExpect.Z, -1.f, 1.f)));
+					const float ActP = FMath::RadiansToDegrees(
+						FMath::Asin(FMath::Clamp(Actual.Z, -1.f, 1.f)));
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[AIM] 仰角行 %d: 期待 pitch %+.1f° / 実弾道 pitch %+.1f° / "
+					            "誤差 %.2f°%s"),
+					       GElevN, ExpP, ActP, ErrDeg,
+					       ErrDeg <= 2.f ? TEXT(" ✅ 上空射撃 成立") : TEXT(" 🔴 >2°"));
+				}
+				else
+				{
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[AIM] 格子 %d（%s）: 期待レイと実弾道の角度誤差 %.2f°%s"),
+					       GN, GPendKind == 1 ? TEXT("射撃") : TEXT("ネット"), ErrDeg,
+					       ErrDeg <= 2.f ? TEXT(" ✅") : TEXT(" 🔴 >2°"));
+				}
 			}
 		}
 		if ((GPhase == 1 || GPhase == 2) && GSes >= GNextT && BladeFireT <= 0.f)
@@ -1403,7 +1617,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				FVector WO, WD;
 				if (GPC->DeprojectScreenPositionToWorld(TestCursorPx.X, TestCursorPx.Y, WO, WD))
 				{
-					GExpect = WD.GetSafeNormal2D();
+					GExpect = WD.GetSafeNormal();   // 🔴 3D（平面化した期待は計器の共犯 = 不具合40）
 				}
 				bool bFired = false;
 				if (GPhase == 1)
@@ -1412,15 +1626,18 @@ void AXGearPawn::Tick(float DeltaSeconds)
 					if (bFired)
 					{
 						BladeFireT = BLADE_FireSec;
+						GPendKind = 1;
 					}
 				}
 				else if (NetCdT <= 0.f)
 				{
 					TryLaunchNet(TEXT("リグ 格子"));   // DirOverride なし = 製品カーソル経路
 					bFired = true;
+					GPendKind = 2;
 				}
 				if (bFired)
 				{
+					GPendElev = 0;
 					GPending = true;
 					++GIdx;
 					GNextT = GSes + ((GPhase == 2) ? NET_CdSec + 0.2f : 0.4f);
@@ -1432,18 +1649,58 @@ void AXGearPawn::Tick(float DeltaSeconds)
 					else if (GPhase == 2 && GIdx >= 3)
 					{
 						GPhase = 3;
+						GIdx = 0;
 					}
 				}
 			}
 		}
-		else if (GPhase == 3)
+		else if (GPhase == 3 && GSes >= GNextT && BladeFireT <= 0.f)
 		{
-			GPhase = 4;
+			// ---- v37 仰角行（常設）: 上端カーソル（製品経路）→ +30° → +60°（機構検証）----
+			int32 VX = 0, VY = 0;
+			GPC->GetViewportSize(VX, VY);
+			bool bFired = false;
+			if (GIdx == 0 && VX > 0)
+			{
+				TestCursorPx = FVector2D(0.5f * VX, 0.04f * VY);
+				FVector WO, WD;
+				if (GPC->DeprojectScreenPositionToWorld(TestCursorPx.X, TestCursorPx.Y, WO, WD))
+				{
+					GExpect = WD.GetSafeNormal();
+				}
+				bFired = TryFireBlade(TEXT("リグ 仰角=上端カーソル"));
+			}
+			else if (GIdx >= 1)
+			{
+				const float PitchDeg = (GIdx == 1) ? 30.f : 60.f;
+				const FVector DirE = FRotator(PitchDeg, GetActorRotation().Yaw, 0.f).Vector();
+				GExpect = DirE;
+				bFired = TryFireBlade(GIdx == 1 ? TEXT("リグ 仰角+30°") : TEXT("リグ 仰角+60°"),
+				                      &DirE);
+			}
+			if (bFired)
+			{
+				BladeFireT = BLADE_FireSec;
+				GPendKind = 1;
+				GPendElev = 1;
+				GPending = true;
+				++GIdx;
+				GNextT = GSes + 0.4f;
+				if (GIdx >= 3)
+				{
+					GPhase = 4;
+				}
+			}
+		}
+		else if (GPhase == 4 && !GPending)
+		{
+			GPhase = 5;
 			TestCursorPx = FVector2D(-1.f, -1.f);
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[AIM] 格子テスト判定: %d/%d 点が誤差 ≤2° / 最大誤差 %.2f°（%s）"),
-			       GOk, GN, GMaxErrDeg,
-			       (GOk == GN && GN >= 11) ? TEXT("✅ 照準一致") : TEXT("🔴 要調査"));
+			       TEXT("[AIM] 格子テスト判定: %d/%d 点が誤差 ≤2° / 最大誤差 %.2f° / 仰角行 %d/3（%s）"),
+			       GOk, GN, GMaxErrDeg, GElevN,
+			       (GOk == GN && GN >= 13 && GElevN >= 3)
+			           ? TEXT("✅ 照準一致〔仰角込み〕") : TEXT("🔴 要調査"));
 		}
 	}
 	// ---- v36 LeanTest（docs/37 §5: リーン上限角・中央復帰・R/T 競合の無人実測）----
@@ -1687,6 +1944,19 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	BladeMuzzleCd = FMath::Max(0.f, BladeMuzzleCd - DeltaSeconds);
 	BladeRegenLockT = FMath::Max(0.f, BladeRegenLockT - DeltaSeconds);
 	NetCdT = FMath::Max(0.f, NetCdT - DeltaSeconds);   // v35 電磁ネット CD（docs/36 §2）
+	// v37 不具合41c: 命中フラッシュの復帰（既存 PointLight の一瞬増光 = ロック強調と同文法）
+	if (HitFlashT > 0.f)
+	{
+		HitFlashT -= DeltaSeconds;
+		if (HitFlashT <= 0.f && HitFlashOrig >= 0.f)
+		{
+			if (UPointLightComponent* PL = FindComponentByClass<UPointLightComponent>())
+			{
+				PL->SetIntensity(HitFlashOrig);
+			}
+			HitFlashOrig = -1.f;
+		}
+	}
 	// v35 転倒 FLIP（docs/35 §2）: 減衰 + 機体が裏返る（Body ロール）+ 自動起床
 	if (FlipT > 0.f)
 	{
@@ -4984,13 +5254,15 @@ bool AXGearPawn::TryFireBlade(const TCHAR* Why, const FVector* DirOverride)
 	XGearBlade::Stats().RpmSpent += RpmBefore - RPMn;
 	XGearBlade::Stats().RpmCostExpected += Cost;
 	BladeRegenLockT = BLADE_RegenLockSec;   // [F]-v34: 連射中は受動回復を止める（不変）
-	// v35 §1: 照準 = **カーソル**（人間 = 画面中央クロスヘアのレイを平面化）/
-	// DirOverride（リグ・AutoPilot の決定論照準）/ フォールバック = 機首。誘導は**廃止**
+	// 🔴 v37 不具合40: v35 の「レイを平面化」（GetSafeNormal2D）が上空射撃を殺していた —
+	// 上を向くほど水平残差の方位へ飛び、眼前の PE に即着弾（= 破片が直後に出る）。
+	// 機械証拠 = [SHOT-DIAG] 6/6 射でレイ pitch +44〜47° / 実弾道 pitch +0.0°・着弾まで 38ms。
+	// 照準レイの成分を捨てない（3D のまま撃つ）。フォールバック機首のみ水平（機首に仰角はない）
 	FVector Dir = GetActorForwardVector().GetSafeNormal2D();
 	const TCHAR* AimSrc = TEXT("機首");
 	if (DirOverride)
 	{
-		Dir = DirOverride->GetSafeNormal2D();
+		Dir = DirOverride->GetSafeNormal();
 		AimSrc = TEXT("指定");
 	}
 	else if (APlayerController* PCA = Cast<APlayerController>(GetController()))
@@ -5001,10 +5273,10 @@ bool AXGearPawn::TryFireBlade(const TCHAR* Why, const FVector* DirOverride)
 		if (GetAimScreenPos(PCA, MX, MY)
 		    && PCA->DeprojectScreenPositionToWorld(MX, MY, WOrig, WDir))
 		{
-			const FVector Flat = WDir.GetSafeNormal2D();
-			if (!Flat.IsNearlyZero())
+			const FVector Ray = WDir.GetSafeNormal();
+			if (!Ray.IsNearlyZero())
 			{
-				Dir = Flat;
+				Dir = Ray;
 				AimSrc = TEXT("カーソル");
 			}
 		}
@@ -5020,12 +5292,14 @@ bool AXGearPawn::TryFireBlade(const TCHAR* Why, const FVector* DirOverride)
 	}
 	const FLinearColor Col = GetTintColor();
 	Blade->Init(this, Dir, Col);
-	// v34 §3（不変）: 消灯中も射出可 — 発射の火花で一瞬位置が漏れる（対価・~1 回/s 間引き）
+	// v34 §3: 消灯中も射出可 — 発射の火花で位置が漏れる（対価）。
+	// v37 不具合41a: 間引き 0.8s → 0.25s（連射でもほぼ毎射マズルが出る = 「撃った」が読める。
+	// 位置漏れは増える方向 = 対価の設計と同方向。サイズは 0.22→0.18 に絞り灯規律を保つ）
 	if (BladeMuzzleCd <= 0.f)
 	{
-		BladeMuzzleCd = 0.8f;
+		BladeMuzzleCd = 0.25f;
 		AXGearShardBurst::SpawnBurst(
-			GetWorld(), GetActorLocation() + Dir * 1.0f * M2CM + FVector(0.f, 0.f, 60.f), Col, 0.22f);
+			GetWorld(), GetActorLocation() + Dir * 1.0f * M2CM + FVector(0.f, 0.f, 60.f), Col, 0.18f);
 	}
 	UE_LOG(LogTemp, Log, TEXT("[SHOT] 射出 %s（%s / 照準=%s / RPM %.3f→%.3f / evo%d 単価 %.3f%s）"),
 	       *GetName(), Why, AimSrc, RpmBefore, RPMn, EvoStage, Cost,
@@ -5093,9 +5367,28 @@ float AXGearPawn::ApplyShotKnockback(const FVector& RayDir, float Mul)
 {
 	// 射線方向へのインパルス（撃たれてきた方向の反対へ飛ぶ）。HP には一切触れない。
 	// v36: Mul = 距離減衰（docs/37 §3）。RPM チップは呼び出し側（近接帯のみ）が別途適用する
+	// ※ KB は水平のみ（機体は接地兵器 — 仰角射撃 v37 でも打ち上げない = 意図的な 2D）
 	const float Kb = SHOT_KnockbackMps * FMath::Clamp(Mul, 0.f, 1.f);
 	Movement->AddVelocityCms(RayDir.GetSafeNormal2D() * Kb * M2CM);
 	return Kb;
+}
+
+void AXGearPawn::StartHitFlash()
+{
+	// v37 不具合41c: 被弾側の一瞬フラッシュ = ロック強調 ×VIS_LockBoostMul（1.8）の既存文法。
+	// 新規ライトは作らない（v30 灯規律）— 既存 PointLight の強度を SHOT_HitFlashSec だけ増光。
+	// ※ ロック増光と同一ライトを触る競合は 0.12s 窓 × 稀のため許容（復帰値は発動前を保存）
+	UPointLightComponent* PL = FindComponentByClass<UPointLightComponent>();
+	if (!PL)
+	{
+		return;
+	}
+	if (HitFlashT <= 0.f)
+	{
+		HitFlashOrig = PL->Intensity;
+	}
+	HitFlashT = SHOT_HitFlashSec;
+	PL->SetIntensity(FMath::Max(HitFlashOrig, 1.f) * VIS_LockBoostMul);
 }
 
 FLinearColor AXGearPawn::GetTintColor() const
@@ -5184,7 +5477,7 @@ void AXGearPawn::StartFlip(const TCHAR* Why)
 	}
 }
 
-void AXGearPawn::TryLaunchTurf(const TCHAR* Why)
+void AXGearPawn::TryLaunchTurf(const TCHAR* Why, float LaunchRMOverride)
 {
 	if (bDying)
 	{
@@ -5215,14 +5508,25 @@ void AXGearPawn::TryLaunchTurf(const TCHAR* Why)
 	const FTurfDef& D = Defs[0];   // 基本実装 = 全機 TURF_STD（per-gear 割当は docs/31 §9 将来枠）
 	SpendEnergy(TURF_EnergyCost);
 	TurfCdT = TURF_CDSec;
+	// v37（docs/31 §0g / Ric 指示）: 真上 → **前方低伸射出**。リグは Override 0 = 在地
+	//（縄張り力学の検証は着点位置に依存させない = §7.1 の「外側に逃がす」）
+	const float LaunchRM = (LaunchRMOverride >= 0.f)
+		? LaunchRMOverride
+		: ((GXGearTurfLaunchRM >= 0.f) ? GXGearTurfLaunchRM : TURF_LaunchRM);
+	const FVector Fw = GetActorForwardVector().GetSafeNormal2D();
+	const bool bFwd = LaunchRM > 0.01f && !Fw.IsNearlyZero();
 	FActorSpawnParameters SP;
 	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	AXGearTurfBall* Orb = GetWorld()->SpawnActor<AXGearTurfBall>(
 		AXGearTurfBall::StaticClass(),
-		GetActorLocation() + FVector(0.f, 0.f, 120.f), FRotator::ZeroRotator, SP);
+		bFwd ? GetActorLocation() + Fw * 0.8f * M2CM + FVector(0.f, 0.f, 80.f)
+		     : GetActorLocation() + FVector(0.f, 0.f, 120.f),
+		FRotator::ZeroRotator, SP);
 	if (Orb)
 	{
 		++TurfActive;
-		Orb->Setup(this, D);
+		Orb->Setup(this, D, bFwd ? Fw : FVector::ZeroVector, bFwd ? LaunchRM : 0.f);
+		// v37 SE 差別化（docs/35 §4b）: turf = 射出時に低いトン（semtex は射出音なし）
+		PlayFeedbackThump(0.4f, 320.f, TEXT("turf 前方射出"));
 	}
 }

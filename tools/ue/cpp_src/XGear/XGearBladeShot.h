@@ -45,7 +45,9 @@ public:
 	// Dir = 射出方向（カーソル照準 = 射手が解決して渡す。v35 で誘導パラメータは廃止）
 	void Init(AXGearPawn* InShooter, const FVector& Dir, const FLinearColor& InTint);
 	virtual void Tick(float Dt) override;
-	FVector GetVelDir() const { return Vel.GetSafeNormal2D(); }   // v36 格子テストの実測用
+	// v37 不具合40 横展開: 計器も 3D（GetSafeNormal2D は仰角を捨てる = 実弾道 pitch が常に 0 に
+	// 見え、修正の検証すら盲る。producer/期待/計器の三者から平面化を同時に消すこと）
+	FVector GetVelDir() const { return Vel.GetSafeNormal(); }
 	float GetLifeT() const { return LifeT; }
 
 private:

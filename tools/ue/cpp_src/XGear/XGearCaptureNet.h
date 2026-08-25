@@ -30,7 +30,11 @@ namespace XGearNet
 	// スロット方式: registry = data/capture_nets.txt（STD_PROXY = 球プロキシ 0.5m。
 	// NET_01_std.glb 到着後はコード変更なしで差し替え = docs/36 §2 アセット方針）。
 	// 🔴 不具合39 規約: キャッシュは AddToRoot で GC 整合を取る（docs/34 §9）
+	// ※ v37: エミッタ意匠は三球ボーラスへ改訂（下）。本スロットは旧単一エミッタの履歴保存
 	UStaticMesh* ResolveNetMesh(bool& bOutGlb);
+	// v37（docs/37 §1a 改訂）: 三球ボーラスの球 = registry data/net_balls.txt
+	//（NET_BALL_01・0.2m 級・Ric 生成予定。glb 到着まで STD_PROXY = エンジン球）
+	UStaticMesh* ResolveNetBallMesh(bool& bOutGlb);
 }
 
 UCLASS()
@@ -43,7 +47,8 @@ public:
 	// Dir = 射出方向 / NetSizeM = このネットの捕獲上限（evo 連動 = 射手が渡す）
 	void Init(AXGearPawn* InShooter, const FVector& Dir, const FLinearColor& InTint, float InNetSizeM);
 	virtual void Tick(float Dt) override;
-	FVector GetVelDir() const { return Vel.GetSafeNormal2D(); }   // v36 格子テストの実測用
+	// v37: 3D を返す（網の飛行は 2D だが計器は素の速度方向を報告 — 比較側が方位に落とす）
+	FVector GetVelDir() const { return Vel.GetSafeNormal(); }
 	float GetLifeT() const { return LifeT; }
 
 private:
@@ -53,6 +58,11 @@ private:
 	void ResolveDeploy();                // 包み終わり = 捕獲 or 弾かれの実行
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Strips;   // 網の骨（エミッシブ・ワイヤ）
+	// v37（docs/37 §1a 改訂）: 三球ボーラス — Carrier が編隊スピンを担い、球 3 個が 120° で載る。
+	// 展開時は Carrier のスピンを止め、球間に電弧（Arcs）を張ってから網（Strips）へ繋ぐ
+	UPROPERTY(VisibleAnywhere) TObjectPtr<class USceneComponent> Carrier;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Balls;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Arcs;
 	TWeakObjectPtr<AXGearPawn> Shooter;
 	TWeakObjectPtr<class AXGearMob> DeployTarget;
 	FLinearColor Tint = FLinearColor::White;

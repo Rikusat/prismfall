@@ -184,7 +184,8 @@ public:
 	float TurfSlowMul = 1.f;  double TurfSlowUntil = 0.0;
 	float TurfBlindMul = 1.f; double TurfBlindUntil = 0.0;
 	int32 TurfActive = 0;     float TurfCdT = 0.f;
-	void TryLaunchTurf(const TCHAR* Why);
+	// v37: LaunchRMOverride ≥0 = 低伸距離の直接指定（0 = 在地真上 = リグ互換）/ -1 = CFG
+	void TryLaunchTurf(const TCHAR* Why, float LaunchRMOverride = -1.f);
 	// v34: ブレードシュート → v35: 押し出す銃（docs/36 §1。DirOverride = リグ/AutoPilot の決定論照準）
 	bool TryFireBlade(const TCHAR* Why, const FVector* DirOverride = nullptr);
 	// ===== v35 電磁ネット（docs/36 §2 = 狩り・収入の動詞）=====
@@ -221,6 +222,10 @@ public:
 	// ===== v35 押し出す銃の被弾側（docs/36 §1。適用した m/s を返す = 実測ログ用）=====
 	// v36（docs/37 §3）: Mul = 距離減衰（≤12m 全力 ×1.0 / 遠方 最小 ×0.3）
 	float ApplyShotKnockback(const FVector& RayDir, float Mul = 1.f);
+	// v37 不具合41c: 命中フィードバック — 被弾側の一瞬フラッシュ（ロック強調 ×1.8 の既存文法）
+	void StartHitFlash();
+	float HitFlashT = 0.f;
+	float HitFlashOrig = -1.f;   // フラッシュ前の PointLight 強度（復帰値。<0 = 非発動）
 	FLinearColor GetTintColor() const;    // 自機色（機体ライトと同源 = 光の言語）
 	float StealthCd = 0.f;       // 再使用まで
 	float StealthFlareT = 0.f;   // 解除フレアの残り

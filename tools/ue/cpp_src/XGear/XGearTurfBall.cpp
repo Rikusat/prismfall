@@ -400,7 +400,8 @@ void AXGearTurfBall::ApplyStage(const TCHAR* Why)
 	XGearTurf::Stats().MaxStageReached = FMath::Max(XGearTurf::Stats().MaxStageReached, Stage);
 }
 
-void AXGearTurfBall::Setup(AXGearPawn* InOwner, const FTurfDef& InDef)
+void AXGearTurfBall::Setup(AXGearPawn* InOwner, const FTurfDef& InDef,
+                           const FVector& LaunchDir, float LaunchRM)
 {
 	OwnerPawn = InOwner;
 	Def = InDef;
@@ -522,6 +523,33 @@ void AXGearTurfBall::Setup(AXGearPawn* InOwner, const FTurfDef& InDef)
 	Stage = 1;
 	LifeSecEff = Def.LifeSec * FMath::Max(0.1f, GXGearTurfLifeMul);
 	Phase = EPhase::Ascend;
+	// ---- v37（docs/31 §0g / Ric 指示）: 前方低伸射出 → 着点でその場上昇 ----
+	// 低く平らな直線（semtex の高放物線と軌道で差別化 = docs/35 §4b）。固定距離・壁で短縮。
+	if (LaunchRM > 0.01f && !LaunchDir.IsNearlyZero())
+	{
+		float RMEff = LaunchRM;
+		const FVector Dir2D = LaunchDir.GetSafeNormal2D();
+		FHitResult Hit;
+		FCollisionObjectQueryParams OQ(ECC_WorldStatic);   // 静的地物のみ（機体/PE はすり抜け）
+		FCollisionQueryParams QP(SCENE_QUERY_STAT(TurfGlide), false, this);
+		if (InOwner)
+		{
+			QP.AddIgnoredActor(InOwner);
+		}
+		if (GetWorld()->LineTraceSingleByObjectType(
+				Hit, GetActorLocation(), GetActorLocation() + Dir2D * LaunchRM * M2CM, OQ, QP))
+		{
+			RMEff = FMath::Max(0.f, Hit.Distance / M2CM - 0.5f);
+		}
+		GlideVelCms = Dir2D * TURF_LaunchMps * M2CM;
+		GlideRemCm = RMEff * M2CM;
+		Phase = EPhase::Glide;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[TURF] v37 前方射出: 低伸 %.1fm（指定 %.1fm%s・%.0fm/s・消灯のまま）→ "
+		            "着点でその場上昇 → 段階別高度で定常発光"),
+		       RMEff, LaunchRM,
+		       RMEff < LaunchRM - 0.01f ? TEXT(" = 壁で短縮") : TEXT(""), TURF_LaunchMps);
+	}
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[TURF] territory 生成 %s by %s at (%.0f, %.0f)m tint=(%.2f,%.2f,%.2f)"
 	            "（PE=SLOW のみ v33 §5 / Guardian 列挙せず D-4 / 消灯は撃たない D-2）%s"),
@@ -854,8 +882,9 @@ void AXGearTurfBall::Tick(float Dt)
 	Super::Tick(Dt);
 	PhaseT += Dt;
 	// v30: 光柱の個別 OFF + v33 §2: 上昇中は掲揚しない（縄張り未成立 = 格の告知はまだ嘘）。
-	// 可視の書き手はこの 1 行のみ（v32 の一元化規律）
-	Pillar->SetVisibility(GXGearTurfPillar != 0 && Phase != EPhase::Ascend);
+	// v37: 低伸（Glide）中も同じ理由で非掲揚。可視の書き手はこの 1 行のみ（v32 の一元化規律）
+	Pillar->SetVisibility(GXGearTurfPillar != 0
+	                      && Phase != EPhase::Ascend && Phase != EPhase::Glide);
 	if (BeamT > 0.f)
 	{
 		UpdateBeamFx(Dt);   // v33 §6: 回転レーザー（S1 細 / S2 太 / S3 火炎放射風）
@@ -874,6 +903,28 @@ void AXGearTurfBall::Tick(float Dt)
 	}
 	switch (Phase)
 	{
+	case EPhase::Glide:
+	{
+		// v37: 前方低伸（低く平ら・直線・一定速）。残距離を使い切ったら着点 = その場上昇へ
+		const FVector Step = GlideVelCms * Dt;
+		const float StepCm = Step.Size();
+		if (StepCm >= GlideRemCm)
+		{
+			AddActorWorldOffset(GlideVelCms.GetSafeNormal() * GlideRemCm);
+			GlideRemCm = 0.f;
+			BaseZCm = GetActorLocation().Z;   // 段階高度の基準 = 着点（低伸は水平なので実質同値）
+			Phase = EPhase::Ascend;
+			PhaseT = 0.f;
+			UE_LOG(LogTemp, Log, TEXT("[TURF] v37 着点 (%.0f, %.0f)m → その場上昇"),
+			       GetActorLocation().X / M2CM, GetActorLocation().Y / M2CM);
+		}
+		else
+		{
+			AddActorWorldOffset(Step);
+			GlideRemCm -= StepCm;
+		}
+		break;
+	}
 	case EPhase::Ascend:
 	{
 		FVector L = GetActorLocation();

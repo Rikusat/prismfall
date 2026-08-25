@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v36 (2026-08-25 カーソル照準/PE 静穏化/近接化/網 = docs/37)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v37 (2026-08-25 上空射撃=不具合40/命中FB/turf前方射出/三球ボーラス)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -430,6 +430,15 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float NET_WrapSec         = 0.25f; // 包む（PE を目掛けて収縮）
 	constexpr int32 NET_StripN          = 8;     // 網の骨（エッジビーム相当のエミッシブ・ワイヤ本数）
 	constexpr float NET_AnchorRM        = 0.25f; // 規約アンカー半径（glb ソケット非依存 = 個体差に頑健）
+
+	// ---- v37（docs/37 追補 = 上空射撃・命中フィードバック・turf 前方射出・三球ボーラス）--------
+	constexpr float SHOT_HitFlashSec    = 0.12f; // 不具合41c: 被弾側の一瞬フラッシュ（×VIS_LockBoostMul）
+	constexpr float BLADE_GlowK         = 3.2f;  // 不具合41a: 弾体グロー増（旧 2.2。端面向きの視認）
+	constexpr float BLADE_SpinDps       = 900.f; // 不具合41a: 飛行軸まわりの自転（きらめき + 回転文法）
+	constexpr float TURF_LaunchRM       = 10.f;  // v37: 前方低伸の固定飛距離（docs/31 §0g）
+	constexpr float TURF_LaunchMps      = 16.f;  // v37: 低伸速度（低く速く直線 = semtex 放物線と差別化）
+	constexpr float NET_BallM           = 0.20f; // v37: 三球ボーラスの球径（NET_BALL_01 conform 規格）
+	constexpr float NET_BallSpinDps     = 540.f; // v37: 編隊スピン（展開で停止 = 回転の有無で状態を語る）
 
 	inline const FMobSpec MobSpecs[] = {
 		{TEXT("MON_CRYSTAL_SPIDER"), 14, 30, 10, 7.0f, 120, 1.0f, 1.0f, 12, 20, 0.85f, 0.90f, 1,
