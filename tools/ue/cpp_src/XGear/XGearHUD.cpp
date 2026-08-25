@@ -770,16 +770,24 @@ void AXGearHUD::DrawHUD()
 // ---- v35 §3（docs/36）: スピードメーター型 射撃ゲージ --------------------------------------
 // 針 = 使用量（連射で進む）。高域 = 赤（失速圏接近の警告と連動）/ 冷却中 = 青へ戻る。
 // §2.1 遵守: 表示は RPM の真実のみ（ゲージ残弾 = (RPMn−0.35) ÷ 現 evo 単価 の床値）。
-static int32 GXGearGaugePos = 0;   // 0=画面中央下部 / 1=右下（実写比較 → Ric 裁定）
+// 🔴 v40 §1（Ric「ゲージが機体と被って見づらい」）: 中央下部 → 移設。候補を拡張し実写比較。
+//   既定 = 1（右下）= 機体（中央下）・照準（カーソル）・浮上ドローン（上空）と重ならない。
+static int32 GXGearGaugePos = 1;   // 0=中央下部 / 1=右下（既定）/ 2=左下 / 3=右中
 static FAutoConsoleVariableRef CVarXGearGaugePos(
 	TEXT("xgear.GaugePos"), GXGearGaugePos,
-	TEXT("v35 §3 射撃ゲージの配置: 0=中央下部（既定候補）/ 1=右下"), ECVF_Cheat);
+	TEXT("v40 §1 射撃ゲージの配置: 0=中央下部(旧) / 1=右下(既定) / 2=左下 / 3=右中"), ECVF_Cheat);
 
 void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 {
 	using namespace XGearTuning;
-	const float CX = (GXGearGaugePos == 1) ? Canvas->SizeX - 150.f : Canvas->SizeX * 0.5f;
-	const float CY = (GXGearGaugePos == 1) ? Canvas->SizeY - 150.f : Canvas->SizeY - 96.f;
+	float CX = Canvas->SizeX * 0.5f, CY = Canvas->SizeY - 96.f;   // 0 = 中央下部
+	switch (GXGearGaugePos)
+	{
+	case 1: CX = Canvas->SizeX - 150.f; CY = Canvas->SizeY - 150.f; break;   // 右下
+	case 2: CX = 150.f;                 CY = Canvas->SizeY - 150.f; break;   // 左下
+	case 3: CX = Canvas->SizeX - 120.f; CY = Canvas->SizeY * 0.5f;  break;   // 右中
+	default: break;
+	}
 	const float R = 44.f;
 	const float AmmoFrac = FMath::Clamp((P->RPMn - SentinelAggroThreshold)
 	                                    / (HND_BurstCap - SentinelAggroThreshold), 0.f, 1.f);
