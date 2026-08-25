@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 94,
-  "total_bytes": 4937534436
+  "count": 96,
+  "total_bytes": 4943450252
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -374,6 +374,14 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/capture_net/NET_BALL_01.glb": {
+   "bytes": 2957832,
+   "sha256": "1a19dc218855d577ef1178aa37e22ba579fedfb034c3fd0a1f0fb56f0ec92623",
+   "head_sha256": "bb6c111eb9de68ceb8174aad636a0611aed9cc3604ca57ab73de8476ee8915d2",
+   "tail_sha256": "f0390196ffccba79417496a6b1f0f50d8a8c5a5667f3d5050455ebdcb32678a6",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/dashboard_image_Twisted_tower_with_glowing_purple_accents_Prism_31_8f04734c.glb": {
    "bytes": 63296448,
    "sha256": "77a39df20a408493af49e54bfe27588089d2c25015e39485371cd289b2f1e29b",
@@ -653,6 +661,14 @@
    "class": "build",
    "recover": "conform",
    "from": "assets/ai_models/ChatGPT_Image_2026814_01_32_44_Rocky_robot_with_glowing_blue_and_purple_crystals_Prism_31_4cb290cd.glb"
+  },
+  "assets/ai_processed/NET_BALL_01_ai.glb": {
+   "bytes": 2957984,
+   "sha256": "63c4e3dc552acc61c9eb6e4ff5bfedea84f41d63fe4235d958218be47f472f65",
+   "head_sha256": "27797e920092397acd4e2f384259d516cf2d836cdd7b181731f07a535fd5651c",
+   "tail_sha256": "f0390196ffccba79417496a6b1f0f50d8a8c5a5667f3d5050455ebdcb32678a6",
+   "class": "build",
+   "recover": "conform"
   },
   "assets/ai_processed/SCN_EDGE_01_ai.glb": {
    "bytes": 44110124,

@@ -35,7 +35,12 @@ v10 確定チェイスカム(アングル100点)は**基底として不変**。
 > - 規格: **差し渡し 0.2m conform / tris ≤8,000 目安 / 無彩色 PBR**（tint は UE のグロー）。
 >   受け入れ = 検品 → conform → 出荷 uasset 実測（blade/turf と同経路）。
 >   registry = `data/net_balls.txt`（glb 到着まで **STD_PROXY = 球 3 個**で軌道・展開が成立済み）
-> - 配置先: `assets/ai_models/net_ball/NET_BALL_01.glb`
+> - 配置先: `assets/ai_models/capture_net/NET_BALL_01.glb`
+>   （🔴 v37.1 正典化: Ric 受領物の実配置に合わせ **capture_net/ へ一本化**。当初案 net_ball/ は
+>   不採用 — ネット族の資産を 1 ディレクトリに集約し「経路が2つあって片方が空」を残さない）
+> - 受け入れ実績（v37.1）: tris 19,415（目安 8k 超過 → **PERFW 実測で採否** = blade 30k/
+>   semtex 29.9k 受理と同法）・無彩色 ✅・実寸 1.01m → conform 0.2m 焼き（matrix 合成・
+>   BIN sha256 一致 = 無改変証明）
 > 以下の 4 プロング記述は**旧版**（NET_01 単一エミッタ）として履歴保存:
 
 - 規格: docs/36 §2 継承(全長 0.5m conform / tris ≤20,000 / 無彩色発光 /

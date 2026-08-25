@@ -1,4 +1,6 @@
 # v37 三球ボーラスの球レジストリ（docs/37 §1a 改訂 / blade_shots.txt と同形式）
-# id | 表示名 | mesh（assets/ai_processed/<mesh>_ai.glb を 02 が取込 → STD_PROXY はエンジン球）
-# NET_BALL_01 glb（0.2m 級・Ric 生成予定）到着後: mesh 列を NET_BALL_01 に差し替え → 02 → ready
-NET_BALL_01 | 三球ボーラス | STD_PROXY
+# id | 表示名 | mesh（assets/ai_processed/<mesh の stem>_ai.glb を 02 が取込。STD_PROXY = エンジン球）
+# raw の正典配置 = assets/ai_models/capture_net/（v37.1 で一本化。net_ball/ は不採用 = 空経路を残さない）
+# 検品 v37.1: tris 19,415（目安 8k 超過 → PERFW 実測で採否 = blade/semtex と同法）・無彩色 PBR・
+# conform 0.2m 焼き（matrix 合成・BIN sha256 一致）。出荷 uasset は [NET] 起動ログが毎回実測（不具合36）
+NET_BALL_01 | 三球ボーラス | NET_BALL_01.glb

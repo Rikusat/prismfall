@@ -3101,3 +3101,9 @@ glb 機（registry mesh ≠ STD_PROXY）は**外殻の無彩色 PBR を差し替
       **PERFW v37_worst 13.3/13.1ms = v36 比 −3.1/−3.8ms〔新規 VFX 増分は変動以下〕**・
       版間比較 0.99〜1.00x 帯内・冷ラン ✅〔BuildTag v37・退行監査 OK 7 機・[KEYS] v37 同期〕）
       + REPORT_v37.txt
+- [x] v37-6（v37.1 追補）: NET_BALL_01 受け入れ完了。パスは **capture_net/ に一本化**（受領物
+      不動・空経路なし・docs/37 §1a と registry 注記を同期）。検品 tris 19,415（目安超過 →
+      PERFW 実測採否）・無彩色 ✅・conform 0.2m（matrix 合成・BIN sha256 一致）→ 台帳 +2 →
+      02 取込 → **出荷 uasset 実測 (0.19,0.20,0.20)m → 0.20m 正規化 ✅（不具合36 検算）** →
+      三球編隊へ適用・一連実写 ✅・境界 2cm A/B 非回帰 ✅・ベンチ 8/8・NaN 0・版間比較 帯内・
+      **PERFW 13.2/13.0ms = プロキシ球と同帯 → 受理**

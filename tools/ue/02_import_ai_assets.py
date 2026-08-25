@@ -70,6 +70,9 @@ KEYS = [
     # v35: セムテックス（docs/35。検品 = REPORT_v34_1 ■7 = tris 29,918 受理・無彩色 p90 0.036。
     # 寸法はランタイム正規化 SMTX_BodySpanM が担う = 資産無加工の verbatim 複製を processed へ）
     "SEMTEX_01_std",
+    # v37.1: 三球ボーラスの球（docs/37 §1a。raw = capture_net/ が正典・検品 = tris 19,415
+    # 〔目安 8k 超過 → PERFW 実測で採否 = blade/semtex と同法〕・無彩色・conform 0.2m 焼き）
+    "NET_BALL_01",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}

@@ -94,8 +94,8 @@ REPORT v37 — 上空射撃（不具合40）・ブレード診断（不具合41�
   - 実測: 捕獲成立/裂けて霧散の両経路で「骨 8 本 + 球間電弧 3 本」ログ ✅ /
     境界 A/B（2.19m 捕獲・2.21m 不足）非回帰 ✅ / 実写 = 発射直後のスピン集塊・包みのワイヤ籠
   - 【NET_BALL_01 受け入れ経路（Ric 生成後に CC が実行）】
-    1) 配置: assets/ai_models/net_ball/NET_BALL_01.glb（差し渡し 0.2m 級・無彩色 PBR・
-       tris ≤8,000 目安）
+    1) 配置: assets/ai_models/capture_net/NET_BALL_01.glb（差し渡し 0.2m 級・無彩色 PBR・
+       tris ≤8,000 目安。⚠ 当初 net_ball/ と書いたが **capture_net/ に正典化** = ■9）
     2) 検品→conform: py -3 tools/conform_static_front.py で 0.2m 規格（重心原点）→
        assets/ai_processed/NET_BALL_01_ai.glb
     3) 台帳: py -3 tools/asset_ledger.py --update → 4) data/net_balls.txt の mesh 列を
@@ -146,5 +146,37 @@ REPORT v37 — 上空射撃（不具合40）・ブレード診断（不具合41�
      自機色火花 + ヒット音。物足りなければトレイル（Niagara 裁定）を一言で
   4. **turf**: E で前方 10m へ低く飛んで着点で上昇（真上ではない）。semtex（G）との
      取り違えが起きないか
-  5. **ネット**: 三球が回りながら飛び、展開で電弧 → 網。NET_BALL_01 glb の生成
-     （0.2m 級・鉄球・無彩色）→ assets/ai_models/net_ball/ へ
+  5. **ネット**: 三球が回りながら飛び、展開で電弧 → 網（NET_BALL_01 は受領済み →
+     受け入れ完了 = ■9。実球の見え方を実走で確認）
+
+■ 9. v37.1 追補 — NET_BALL_01 受け入れ（Ric 受領物・パス調整込み / 2026-08-25）
+
+  【パスの正典化（v25 教訓 = 経路が2つあって片方が空、を残さない）】
+  - 受領物は assets/ai_models/capture_net/NET_BALL_01.glb（設計ディレクター旧指示に従った配置）。
+    ■4 の当初指定 net_ball/ とは不一致 → **capture_net/ に一本化して正典化**（判断理由:
+    ①受領物の実配置を動かさない ②ネット族〔旧 NET_01 スロット含む〕の資産が 1 ディレクトリに
+    集まる ③net_ball/ はディレクトリ自体が未作成 = 空経路を作らずに閉じられる）。
+    同期済み = docs/37 §1a・data/net_balls.txt 注記・本 REPORT ■4/■8（docs/36 §2 は旧 NET_01
+    の記述で元から capture_net/ = 変更不要）
+
+  【受け入れ（検品 → conform → 出荷実測 → 適用 → 実写 → ゲート）】
+  | 段 | 結果 |
+  |---|---|
+  | 検品 | tris **19,415**（目安 8k 超過 → Nanite に逃げず **PERFW 実測で採否** = blade 30k /
+    semtex 29.9k 受理と同法）/ 無彩色 PBR ✅（baseColorFactor 1,1,1・emissive なし）/
+    テクスチャ = Tripo 3 枚（Color/ORM/NormalGL — "orm" 罠は 02 classify の Normal→ORM 順で
+    既知対応）/ 原点中心 ✅ / **matrix 個体**（node matrix ×1.0099 = BLADE_01 と同型） |
+  | conform | 実寸 1.01m → **最大差し渡し 0.200m 焼き**（matrix 合成・Y −90°・
+    **BIN sha256 一致 = メッシュ/テクスチャ無改変の証明**）→ assets/ai_processed/NET_BALL_01_ai.glb |
+  | 台帳 | asset_ledger --update = +2 件（raw + processed）/ 96 件 4,714MB |
+  | 取込 | 02 KEYS に NET_BALL_01 追加 → import 47s（Nanite ON・材質 3 枚結線） |
+  | 出荷 uasset 実測 | **[NET] 起動ログ検算 = 資産寸 (0.19, 0.20, 0.20)m → 0.20m 規格へ正規化**
+    （取込の軸・倍率は信じない = 不具合36。規格との差はランタイム正規化が吸収） |
+  | AddToRoot | ResolveNetBallMesh に実装済み（不具合39 規約 = プロセス寿命キャッシュ） |
+  | 三球編隊へ適用 | STD_PROXY → 実球差し替え（registry 1 行 = コード変更なし） |
+  | 実写 | 飛行スピン 540°/s（光条の集塊）・展開の電弧 3 本・網・包み・吸収/裂けて霧散の
+    一連をログ + スクリーンショットで確認 ✅ |
+  | 境界 2cm A/B | **非回帰 ✅**（2.19m 捕獲 / 2.21m 裂けて霧散が 1 件ずつ） |
+  | ベンチ / NaN | ✅ ALL PASS 8/8 / NaN 0 |
+  | 版間比較 | ✅ 帯内（平均 42.47 / 発光 2.20% / 上位 234.71 vs 基準 42.78/2.19%/234.58） |
+  | [PERFW]（tris 採否の実測） | ✅ **受理**: v37_1_ball_worst avg **13.2ms（76fps）・steady 13.0ms・NaN 0**（worst 500s + NetTest 追加 = 実球を確実に飛ばす条件。プロキシ球の v37_worst 13.3/13.1 と同帯 = **tris 19,415 の増分は変動以下**。blade 30k/semtex 29.9k 受理と同法の実測裁定・台帳 28 件目） |

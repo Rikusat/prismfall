@@ -431,5 +431,21 @@
   "frames": 37618,
   "extra": "xgear.BladeTest 30, xgear.TurfTest 60, xgear.TurfLifeMul 20, xgear.KingTestSec 90",
   "when": "2026-08-25 12:09"
+ },
+ {
+  "label": "v37_1_ball_worst",
+  "build": "v37",
+  "map": "XGear_F2",
+  "res": "1600x900",
+  "avg_ms": 13.2,
+  "steady_ms": 13.0,
+  "game_ms": 8.6,
+  "render_ms": 11.7,
+  "gpu_ms": 12.3,
+  "bottleneck": "GPU",
+  "nan": 0,
+  "frames": 37802,
+  "extra": "xgear.BladeTest 30, xgear.TurfTest 60, xgear.TurfLifeMul 20, xgear.KingTestSec 90, xgear.NetTest 120",
+  "when": "2026-08-25 13:19"
  }
 ]
