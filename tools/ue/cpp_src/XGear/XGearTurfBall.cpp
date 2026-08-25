@@ -4,6 +4,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"   // v38 §5 旗印バナー（エミッシブ・短寿命）
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
@@ -34,6 +35,14 @@ static int32 GXGearTurfPillar = 1;
 static FAutoConsoleVariableRef CVarXGearTurfPillar(
 	TEXT("xgear.TurfPillar"), GXGearTurfPillar,
 	TEXT("v30: 1=縄張りの光柱（既定）/ 0=OFF（球本体・効果・範囲は不変。高度検証と応急用）"));
+// 🔴 v38 §5（Ric 裁定 / docs/31 v4）: turf の PE 攻撃を**再び非適用**（v33 §5 解禁を撤回）。
+//   経緯 = v28 除外 → v33 解禁（狩り効率装置）→ v38 再除外。捕獲が §4 で「輸送」になったため、
+//   縄張りの価値は「浮上中の獲物を守る陣地」へ移る = PE を撃たなくても価値が立つ。
+//   既定 0 = 機体のみ撃つ / 1 = v33 挙動（PE SLOW）へ戻す（可逆・検証の逆向き陰性対照に使う）。
+static int32 GXGearTurfHitPE = 0;
+static FAutoConsoleVariableRef CVarXGearTurfHitPE(
+	TEXT("xgear.TurfHitPE"), GXGearTurfHitPE,
+	TEXT("v38 §5: 0=turf は PE を撃たない（既定・docs/31 v4）/ 1=v33 の PE SLOW 解禁へ戻す"));
 
 // v33 §1c 不具合36 診断: 見た目の 3 光源を個別に上書きして「ただの光る球」の犯人を切り分ける。
 // -1 = CFG 値（TURF_CoreGlowK / TURF_LightI / TURF_ShellEmissK）を使う。判定確定後は CFG 側を直す。
@@ -304,15 +313,29 @@ void LogVerification(float SessionSec)
 	       TEXT("[TURF] 発射 %d / 機体照射 %d / 侵入 %d / そらし %d / 吸収 %d / 最大段階 %d / 免疫スキップ %d"),
 	       S.Launched, S.FiredAtGears, S.Intrusions, S.Diverts, S.Absorbs, S.MaxStageReached,
 	       S.ImmuneSkips);
-	// 🔴 v33 §5 陽性対照（docs/33 = v28 の陰性対照を逆向きに書き換え）: PE 照射の実在。
-	UE_LOG(LogTemp, Warning,
-	       TEXT("[TURF] PE 照射 %d 回（SLOW のみ / HP 不変）/ 範囲内に PE がいた scan %d 回 %s"),
-	       S.FiredAtPE, S.PEInRangeScans,
-	       S.PEInRangeScans == 0
-	           ? TEXT("— 判定不能: PE が範囲に入らなかった")
-	           : (S.FiredAtPE > 0
-	                  ? TEXT("✅ 狩り効率装置が実働（v33 §5）")
-	                  : TEXT("⚠ PE は居たが照射 0（機体優先で埋まった可能性 — 分布を見る）")));
+	// 🔴 v38 §5（docs/31 v4）: 既定は PE **非適用**。分母（範囲内 PE scan）を数え、照射 0 を
+	//   逆向きの陰性対照として証明する。xgear.TurfHitPE 1 のときだけ v33 の陽性対照へ切り替える。
+	if (GXGearTurfHitPE == 0)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[TURF] v38 §5 PE 非適用: 照射 %d 回 / 範囲内に PE がいた scan %d 回 %s"),
+		       S.FiredAtPE, S.PEInRangeScans,
+		       S.PEInRangeScans == 0
+		           ? TEXT("— 判定不能: PE が範囲に入らなかった")
+		           : (S.FiredAtPE == 0
+		                  ? TEXT("✅ 陰性 = 狩場を守る装置は獲物を撃たない（v33 解禁を撤回）")
+		                  : TEXT("🔴 PE を撃っている — v38 §5 差し戻しが効いていない")));
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[TURF] v33 §5 PE 照射 %d 回（SLOW のみ / HP 不変）/ 範囲内 scan %d 回 %s"),
+		       S.FiredAtPE, S.PEInRangeScans,
+		       S.PEInRangeScans == 0
+		           ? TEXT("— 判定不能: PE が範囲に入らなかった")
+		           : (S.FiredAtPE > 0 ? TEXT("✅ 狩り効率装置が実働（TurfHitPE 1）")
+		                              : TEXT("⚠ PE は居たが照射 0")));
+	}
 	UE_LOG(LogTemp, Warning, TEXT("[TURF] D-2 消灯スキップ %d / HP 変化 %d 件 %s"),
 	       S.StealthSkipped, S.HpViolations,
 	       S.HpViolations == 0 ? TEXT("✅ 殺さない（死の経路 = 執行のみ）")
@@ -495,6 +518,35 @@ void AXGearTurfBall::Setup(AXGearPawn* InOwner, const FTurfDef& InDef,
 	// 火花はカメラ至近で撒くと巨大ストリークになる（R6b 実写）→ 1m 上・小さめに
 	AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation() + FVector(0.f, 0.f, 100.f),
 	                             Tint, 0.40f);
+	// 🔴 v38 §5（Ric「縄張り感」）: 射出時に**旗印のような光の展開**（エミッシブ・新規ライト禁止 =
+	//   v30 規律）。自機色の薄い縦幟 4 枚が一瞬立ち上がって消える（消灯規律は本体側で不変）。
+	if (UStaticMesh* Quad = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")))
+	{
+		for (int32 i = 0; i < 4; ++i)
+		{
+			FActorSpawnParameters BSP;
+			BSP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (AStaticMeshActor* Banner = GetWorld()->SpawnActor<AStaticMeshActor>(
+					AStaticMeshActor::StaticClass(),
+					GetActorLocation() + FVector(0.f, 0.f, 160.f),
+					FRotator(0.f, 90.f * i, 0.f), BSP))
+			{
+				Banner->SetMobility(EComponentMobility::Movable);
+				if (UStaticMeshComponent* BM = Banner->GetStaticMeshComponent())
+				{
+					BM->SetStaticMesh(Quad);
+					BM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					BM->SetCastShadow(false);
+					BM->SetWorldScale3D(FVector(0.35f, 0.02f, 2.0f));   // 細い縦幟（旗印）
+					if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(Banner, Tint, 3.0f))
+					{
+						BM->SetMaterial(0, Mid);
+					}
+				}
+				Banner->SetLifeSpan(TURF_BannerSec);
+			}
+		}
+	}
 	// ---- v33 §1a 不具合36: メッシュ適用の機械検証（自己申告でなく読み戻し実測を毎回出す）----
 	//    mesh = 実際に刺さっている資産パス / visible / 差し渡し = 資産バウンズ実寸（conform の検算）
 	//    外殻 Emissive = いま画面に出る発光既定（M_XGear_Crystal 初期 5.0 が残っていないかの検出）
@@ -656,11 +708,9 @@ AXGearTurfBall::FPick AXGearTurfBall::PickTarget()
 		}
 	}
 
-	// v33 §5（docs/33・Ric 裁定）: PE を候補に**復帰**（v28 裁定1 の再修正）。
-	// 縄張り = 撃退装置 → **狩り効率装置**へ転換: レーザーが獲物を鈍らせ（SLOW のみ）、
-	// 縄張り内の PE は狩りやすくなる。優先度は最下段（そらし > フレア > 機体 > PE）—
-	// 通行料の経済（撃退が本務）を侵さない範囲で獲物を柔らかくする。
-	// 分母カウントは v28 陰性対照 → v33 **陽性対照**の分母として続投。
+	// 🔴 v38 §5（docs/31 v4・Ric 裁定）: PE を撃つのは既定で**やめた**（v33 §5 解禁の撤回）。
+	//   経緯 = v28 除外 → v33 解禁 → v38 再除外。分母（範囲内 PE scan）は数え続け、
+	//   照射 0 を**逆向きの陰性対照**として証明する（xgear.TurfHitPE 1 で v33 挙動へ戻せる）。
 	AXGearMob* BestMob = nullptr;
 	float BestMobD = R;
 	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
@@ -679,7 +729,11 @@ AXGearTurfBall::FPick AXGearTurfBall::PickTarget()
 	}
 	if (BestMob)
 	{
-		++XGearTurf::Stats().PEInRangeScans;   // scan 単位で 1
+		++XGearTurf::Stats().PEInRangeScans;   // scan 単位で 1（照射しなくても「居た」は数える = 分母）
+	}
+	if (GXGearTurfHitPE == 0)
+	{
+		BestMob = nullptr;   // 既定 = PE を的にしない（機体・そらし・フレアのみ）
 	}
 
 	// ---- v32 §6 フレア: 偽の光は**機体と同格の候補**（docs/32「turf ball のターゲティングを

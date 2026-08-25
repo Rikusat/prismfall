@@ -457,6 +457,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float SHOT_SpinDps       = 900.f; // 不具合41a: 飛行軸まわりの自転（きらめき + 回転文法）
 	constexpr float TURF_LaunchRM       = 10.f;  // v37: 前方低伸の固定飛距離（docs/31 §0g）
 	constexpr float TURF_LaunchMps      = 16.f;  // v37: 低伸速度（低く速く直線 = semtex 放物線と差別化）
+	constexpr float TURF_BannerSec      = 0.6f;  // v38 §5: 射出時の旗印バナー（エミッシブ）の寿命
 	constexpr float NET_BallM           = 0.20f; // v37: 三球ボーラスの球径（NET_BALL_01 conform 規格）
 	constexpr float NET_BallSpinDps     = 540.f; // v37: 編隊スピン（展開で停止 = 回転の有無で状態を語る）
 
