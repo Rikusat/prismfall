@@ -209,6 +209,10 @@ void AXGearPawn::AwardStallCredit()
 static TAutoConsoleVariable<FString> CVarXGearTurfKey(
 	TEXT("xgear.TurfKey"), TEXT("E"),
 	TEXT("打ち上げ球の発射キー（v33 §3 = E。リマップ可）"));
+// v38 §6 近接ブレードの専用キー（既定 V = 未割当枠。左クリック長押し分岐は不採用 = ショット応答優先）
+static TAutoConsoleVariable<FString> CVarXGearBladeKey(
+	TEXT("xgear.BladeKey"), TEXT("V"),
+	TEXT("近接ブレードのキー（v38 §6 = V。リマップ可）"));
 static float GXGearTurfTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearTurfTest(
 	TEXT("xgear.TurfTest"), GXGearTurfTest,
@@ -255,6 +259,11 @@ static float GXGearTurfLaunchRM = -1.f;
 static FAutoConsoleVariableRef CVarXGearTurfLaunchRM(
 	TEXT("xgear.TurfLaunchRM"), GXGearTurfLaunchRM,
 	TEXT("v37: turf 前方射出の距離 m（-1=CFG 10 / 0=在地真上 = v36 挙動）"), ECVF_Cheat);
+// v38 §6 リグ: 近接ブレードの 4m 境界 A/B + PE 非適用の陰性対照
+static float GXGearBladeMeleeTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearBladeMeleeTest(
+	TEXT("xgear.BladeMeleeTest"), GXGearBladeMeleeTest,
+	TEXT("v38 §6: この秒に発火（近接ブレードの 4m 境界 A/B・PE 非適用を無人実証。0=無効）"), ECVF_Cheat);
 // v37 診断リグ（不具合40）: 上空射撃の即時破片 — 推測禁止の切り分け（何に当たっているか）
 static float GXGearElevShotDiag = 0.f;
 static FAutoConsoleVariableRef CVarXGearElevShotDiag(
@@ -500,9 +509,10 @@ void AXGearPawn::BeginPlay()
 		// v34 §3: 解決済みキー配列の宣言（冷ランで結線を機械判定するための実測1行）
 		// v37: 文言を現行仕様へ同期（v35 動詞再割当 + v37 前方射出。宣言と実装のズレは冷ランを盲らせる）
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[KEYS] 左クリック=押し出す銃(対機体KB・PE 無効・カーソル照準 3D = v37 上空可) / "
-		            "右クリック=電磁ネット(捕獲・三球ボーラス) / G=セムテックス(拾得式・放物線) / "
-		            "%s=turf 前方射出(低伸10m) / %s=消灯 / %s=フレア(%s)"),
+		       TEXT("[KEYS] 左=ショット(対機体KB・PE 無効/浮上撃墜・カーソル照準 3D) / "
+		            "右=電磁ネット(捕獲=浮上輸送・三球ボーラス) / %s=近接ブレード(4m 斬撃・強KB) / "
+		            "G=セムテックス / %s=turf 前方射出 / %s=消灯 / %s=フレア(%s)"),
+		       *CVarXGearBladeKey.GetValueOnGameThread(),
 		       *CVarXGearTurfKey.GetValueOnGameThread(),
 		       *CVarXGearStealthKey.GetValueOnGameThread(),
 		       *CVarXGearFlareKey.GetValueOnGameThread(),
@@ -1909,6 +1919,78 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			           ? TEXT("✅ 陰性 = 群れの反撃は不在") : TEXT("🔴 収束形質が残存"));
 		}
 	}
+	// ---- v38 §6 リグ: 近接ブレードの 4m 境界 A/B + PE 非適用（陰性対照）----
+	if (GXGearBladeMeleeTest > 0.f && Cast<APlayerController>(GetController()))
+	{
+		const float MSes = float(GetWorld()->GetTimeSeconds());
+		static int32 MPhase = 0;
+		static float MT0 = 0.f;
+		static TWeakObjectPtr<AXGearPawn> MIn, MOut;
+		static TWeakObjectPtr<AXGearMob> MPe;
+		static FVector MInP0, MOutP0, MPeP0;
+		static float MPeHp0 = -1.f, MInRpm0 = -1.f, MOutRpm0 = -1.f;
+		if (MPhase == 0 && MSes >= GXGearBladeMeleeTest)
+		{
+			DebugHoldAt(GetActorLocation(), 8.f);
+			const FVector Fw = GetActorForwardVector().GetSafeNormal2D();
+			const FVector Rt = FVector::CrossProduct(FVector::UpVector, Fw).GetSafeNormal();
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			// 境界の内 3.5m / 外 4.5m（4m 境界を挟む）
+			MIn = GetWorld()->SpawnActor<AXGearPawn>(AXGearPawn::StaticClass(),
+				GetActorLocation() + Fw * 3.5f * M2CM + FVector(0, 0, 150.f), FRotator::ZeroRotator, SP);
+			MOut = GetWorld()->SpawnActor<AXGearPawn>(AXGearPawn::StaticClass(),
+				GetActorLocation() + Fw * 4.5f * M2CM + Rt * 1.0f * M2CM + FVector(0, 0, 150.f),
+				FRotator::ZeroRotator, SP);
+			if (MIn.IsValid()) { MIn->ApplyGearScale(V9GearScale); }
+			if (MOut.IsValid()) { MOut->ApplyGearScale(V9GearScale); }
+			// PE を 3m に置く（陰性対照 = ブレードは PE に無効）
+			float BestD = 1e12f;
+			for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+			{
+				if (It->MobState == EMobState::Dead || It->MobState == EMobState::Return) continue;
+				const float D = FVector::DistSquared(It->GetActorLocation(), GetActorLocation());
+				if (D < BestD) { BestD = D; MPe = *It; }
+			}
+			if (MPe.IsValid())
+			{
+				MPe->RigMoveHome(GetActorLocation() + Fw * 3.0f * M2CM);
+			}
+			MPhase = 1;
+			MT0 = MSes;
+		}
+		else if (MPhase == 1 && MSes >= MT0 + 0.3f)
+		{
+			// スナップショット → 発動
+			MInP0 = MIn.IsValid() ? MIn->GetActorLocation() : FVector::ZeroVector;
+			MOutP0 = MOut.IsValid() ? MOut->GetActorLocation() : FVector::ZeroVector;
+			MInRpm0 = MIn.IsValid() ? MIn->RPMn : -1.f;
+			MOutRpm0 = MOut.IsValid() ? MOut->RPMn : -1.f;
+			MPeP0 = MPe.IsValid() ? MPe->GetActorLocation() : FVector::ZeroVector;
+			MPeHp0 = MPe.IsValid() ? MPe->TurfHp() : -1.f;
+			Energy = EnergyMax;
+			BladeMeleeCd = 0.f;
+			TryBlade(TEXT("リグ 境界 A/B"));
+			MPhase = 2;
+			MT0 = MSes;
+		}
+		else if (MPhase == 2 && MSes >= MT0 + 1.2f)
+		{
+			const float InMove = MIn.IsValid() ? FVector::Dist2D(MIn->GetActorLocation(), MInP0) / M2CM : -1.f;
+			const float OutMove = MOut.IsValid() ? FVector::Dist2D(MOut->GetActorLocation(), MOutP0) / M2CM : -1.f;
+			const float PeMove = MPe.IsValid() ? FVector::Dist2D(MPe->GetActorLocation(), MPeP0) / M2CM : -1.f;
+			const float InRpmD = (MIn.IsValid() && MInRpm0 >= 0.f) ? MInRpm0 - MIn->RPMn : -1.f;
+			const bool bPeHpSame = MPe.IsValid() && MPeHp0 >= 0.f && FMath::IsNearlyEqual(MPe->TurfHp(), MPeHp0, 0.5f);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[BLADE] 境界 A/B 判定: 内3.5m 変位 %.2fm・RPMチップ %.3f / 外4.5m 変位 %.2fm / "
+			            "PE 変位 %.2fm・HP不変 %s → %s"),
+			       InMove, InRpmD, OutMove, PeMove, bPeHpSame ? TEXT("○") : TEXT("×"),
+			       (InMove > 0.5f && OutMove < 0.3f && bPeHpSame)
+			           ? TEXT("✅ 4m 内=斬れる / 外=無傷 / PE=無効")
+			           : TEXT("🔴 要調査"));
+			MPhase = 3;
+		}
+	}
 	// ---- v35 AutoPilot のネット狩り（無人ランの経済計測 = docs/36 §7「経済の連続性」の分子）----
 	if (GXGearAutoPilot && Cast<APlayerController>(GetController()) && !bDying && FlipT <= 0.f
 	    && NetCdT <= 0.f && GXGearNetTest <= 0.f)
@@ -1944,6 +2026,50 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	ShotMuzzleCd = FMath::Max(0.f, ShotMuzzleCd - DeltaSeconds);
 	ShotRegenLockT = FMath::Max(0.f, ShotRegenLockT - DeltaSeconds);
 	NetCdT = FMath::Max(0.f, NetCdT - DeltaSeconds);   // v35 電磁ネット CD（docs/36 §2）
+	// ---- v38 §6 近接ブレード: CD 減衰 + 展開中の斬撃（4m 内の機体へ 1 回ずつ KB+チップ）----
+	BladeMeleeCd = FMath::Max(0.f, BladeMeleeCd - DeltaSeconds);
+	if (BladeMeleeActiveT > 0.f)
+	{
+		BladeMeleeActiveT -= DeltaSeconds;
+		if (BladeMarker)
+		{
+			BladeMarker->AddLocalRotation(FRotator(0.f, 2000.f * DeltaSeconds, 0.f));   // 高速回転
+		}
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			AXGearPawn* P2 = *It;
+			if (P2 == this || P2->IsDying())
+			{
+				continue;
+			}
+			if (BladeMeleeHitSet.Contains(P2->GetUniqueID()))
+			{
+				continue;
+			}
+			// docs/38 §6「半径 4m」= 自機中心からの到達（clean な 4m 境界 = R-3 の可読性）。
+			// 対象半径は足さない（足すと evo で境界が伸び「4m」が嘘になる = v38 リグで実測是正）
+			const float D = FVector::Dist2D(P2->GetActorLocation(), GetActorLocation()) / M2CM;
+			if (D <= BLADE_MeleeRM)
+			{
+				BladeMeleeHitSet.Add(P2->GetUniqueID());
+				const FVector Dir = (P2->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+				const float HpBefore = P2->HP;
+				const float RpmBefore = P2->RPMn;
+				P2->ApplyPushback(Dir, BLADE_MeleeKbMps);
+				P2->RPMn = FMath::Max(0.f, P2->RPMn - BLADE_MeleeRpmChip);
+				AXGearShardBurst::SpawnBurst(GetWorld(), P2->GetActorLocation(), GetTintColor(), 0.45f);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[BLADE] 斬撃命中 → %s（%.1fm / KB %.0fm/s / HP %.0f→%.0f 不変 / "
+				            "RPMn %.3f→%.3f チップ中 / by %s）"),
+				       *P2->GetName(), D, BLADE_MeleeKbMps, HpBefore, P2->HP, RpmBefore, P2->RPMn,
+				       *GetName());
+			}
+		}
+		if (BladeMeleeActiveT <= 0.f && BladeMarker)
+		{
+			BladeMarker->SetRelativeScale3D(FVector(0.12f, 0.06f, 0.4f));   // 展開演出を戻す（構築時の値）
+		}
+	}
 	// v37 不具合41c: 命中フラッシュの復帰（既存 PointLight の一瞬増光 = ロック強調と同文法）
 	if (HitFlashT > 0.f)
 	{
@@ -2534,6 +2660,16 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 			TryLaunchTurf(TEXT("キー入力"));
 		}
 		bTurfKeyPrev = bGDown;
+		// v38 §6 近接ブレード（docs/38 §6。キー既定 V / xgear.BladeKey）。
+		//   左クリック長押しでの分岐案は**採らない** = 短押しショットの応答を 0.25s 遅らせないため
+		//   専用キーが実装容易 & 手触り最良（[F] 報告 = §0 の「CC が実装容易性で選ぶ」に基づく判断）
+		const FString BKeyName = CVarXGearBladeKey.GetValueOnGameThread();
+		const bool bBDown = PC->IsInputKeyDown(FKey(FName(*BKeyName)));
+		if (bBDown && !bPrevBladeKey)
+		{
+			TryBlade(TEXT("キー入力"));
+		}
+		bPrevBladeKey = bBDown;
 		// v32 §6 フレア（docs/32。キー既定 F = 未使用枠から選定 / xgear.FlareKey でリマップ可）
 		const FString FKeyName = CVarXGearFlareKey.GetValueOnGameThread();
 		const bool bFDown = PC->IsInputKeyDown(FKey(FName(*FKeyName)));
@@ -5305,13 +5441,15 @@ bool AXGearPawn::TryFireShot(const TCHAR* Why, const FVector* DirOverride)
 	const FLinearColor Col = GetTintColor();
 	Shot->Init(this, Dir, Col);
 	// v34 §3: 消灯中も射出可 — 発射の火花で位置が漏れる（対価）。
-	// v37 不具合41a: 間引き 0.8s → 0.25s（連射でもほぼ毎射マズルが出る = 「撃った」が読める。
-	// 位置漏れは増える方向 = 対価の設計と同方向。サイズは 0.22→0.18 に絞り灯規律を保つ）
+	// 🔴 v38 §1: マズル火花を**大幅減**（Ric 所見「火花で弾道が見づらい」）= 弾道視認を最優先。
+	//   サイズ 0.18 → SHOT_MuzzleFxK（0.06 = ×0.33 目安・CFG）。間引きは 0.25s 維持（撃った合図は残す）。
+	//   位置漏れの対価は「消灯中に撃つと火花で漏れる」= 質的に不変（小さくても出れば漏れる）
 	if (ShotMuzzleCd <= 0.f)
 	{
 		ShotMuzzleCd = 0.25f;
 		AXGearShardBurst::SpawnBurst(
-			GetWorld(), GetActorLocation() + Dir * 1.0f * M2CM + FVector(0.f, 0.f, 60.f), Col, 0.18f);
+			GetWorld(), GetActorLocation() + Dir * 1.0f * M2CM + FVector(0.f, 0.f, 60.f),
+			Col, SHOT_MuzzleFxK);
 	}
 	UE_LOG(LogTemp, Log, TEXT("[SHOT] 射出 %s（%s / 照準=%s / RPM %.3f→%.3f / evo%d 単価 %.3f%s）"),
 	       *GetName(), Why, AimSrc, RpmBefore, RPMn, EvoStage, Cost,
@@ -5375,14 +5513,55 @@ float AXGearPawn::NetSizeM() const
 }
 
 // ---- v35 押し出す銃の被弾側（docs/36 §1）------------------------------------------------
+float AXGearPawn::ApplyPushback(const FVector& Dir, float Mps)
+{
+	// v38 §6: 水平ノックバックの単一適用点（HP には触れない）。ショット/ブレード共通。
+	// ※ KB は水平のみ（機体は接地兵器 — 仰角射撃 v37 でも打ち上げない = 意図的な 2D）
+	Movement->AddVelocityCms(Dir.GetSafeNormal2D() * Mps * M2CM);
+	return Mps;
+}
+
 float AXGearPawn::ApplyShotKnockback(const FVector& RayDir, float Mul)
 {
 	// 射線方向へのインパルス（撃たれてきた方向の反対へ飛ぶ）。HP には一切触れない。
 	// v36: Mul = 距離減衰（docs/37 §3）。RPM チップは呼び出し側（近接帯のみ）が別途適用する
-	// ※ KB は水平のみ（機体は接地兵器 — 仰角射撃 v37 でも打ち上げない = 意図的な 2D）
-	const float Kb = SHOT_KnockbackMps * FMath::Clamp(Mul, 0.f, 1.f);
-	Movement->AddVelocityCms(RayDir.GetSafeNormal2D() * Kb * M2CM);
-	return Kb;
+	return ApplyPushback(RayDir, SHOT_KnockbackMps * FMath::Clamp(Mul, 0.f, 1.f));
+}
+
+// ===== v38 §6 近接ブレード（docs/38 §6）: 機体の刃を展開・回転させ 4m 内の機体を斬る =====
+//   強 KB(12m/s) + RPM チップ中(0.06)。HP は削らない（死の経路 = 執行のみ）。PE/Guardian/王 無効。
+//   Energy 消費 + CD（v27 §A: 二重に縛らないよう Energy は 1 回・CD は再使用制限のみ）。
+void AXGearPawn::TryBlade(const TCHAR* Why)
+{
+	if (bDying || FlipT > 0.f)
+	{
+		return;
+	}
+	if (BladeMeleeCd > 0.f)
+	{
+		return;
+	}
+	if (Energy < BLADE_MeleeEnergy)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[BLADE] %s 近接不可（Energy %.0f < %.0f）"),
+		       *GetName(), Energy, BLADE_MeleeEnergy);
+		return;
+	}
+	SpendEnergy(BLADE_MeleeEnergy);
+	BladeMeleeCd = BLADE_MeleeCdSec;
+	BladeMeleeActiveT = BLADE_MeleeDurSec;
+	BladeMeleeHitSet.Reset();
+	// 展開演出: 既存の機体刃メッシュ（BladeMarker）を拡大 + 発動火花リング（自機色）
+	if (BladeMarker)
+	{
+		BladeMarker->SetRelativeScale3D(FVector(0.55f, 0.14f, 0.95f));
+	}
+	AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation() + FVector(0, 0, 40.f),
+	                             GetTintColor(), 0.55f);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[BLADE] %s 近接ブレード発動（%s / 半径 %.1fm・持続 %.1fs・KB %.0fm/s・チップ %.2f・E-%.0f）"),
+	       *GetName(), Why, BLADE_MeleeRM, BLADE_MeleeDurSec, BLADE_MeleeKbMps, BLADE_MeleeRpmChip,
+	       BLADE_MeleeEnergy);
 }
 
 void AXGearPawn::StartHitFlash()

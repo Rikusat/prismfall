@@ -380,6 +380,18 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float CAP_FallMps      = 22.0f;   // 撃墜後の落下速度（接地で中立 Idle へ）
 	constexpr float SHOT_LevitateHitRM = 2.0f;  // 浮上中 PE の撃墜判定半径（collision 無効中の固定値）
 
+	// ---- v38 §1 射撃の視認（docs/38 §1）: マズル抑制 + 射程限界の花火 ----
+	constexpr float SHOT_MuzzleFxK   = 0.06f;   // マズル火花サイズ（旧 0.18 の ×0.33 = 弾道視認優先）
+	constexpr float SHOT_RangeFxK    = 0.28f;   // 射程限界で散る花火（消えるのではなく散る = 射程が見える）
+
+	// ---- v38 §6 近接ブレード（docs/38 §6）: 機体の刃による近接攻撃（HP は削らない = 執行のみ）----
+	constexpr float BLADE_MeleeRM      = 4.0f;   // 斬撃半径
+	constexpr float BLADE_MeleeDurSec  = 0.6f;   // 展開・回転の持続
+	constexpr float BLADE_MeleeCdSec   = 3.0f;   // CD（Energy と二重に縛らない = v27 §A 原則の範囲で併用）
+	constexpr float BLADE_MeleeKbMps   = 12.0f;  // 強ノックバック（ショット 7.5 より強い = 近接の圧）
+	constexpr float BLADE_MeleeRpmChip = 0.06f;  // RPM チップ中（ショット近接チップ 0.03 の 2 倍）
+	constexpr float BLADE_MeleeEnergy  = 15.0f;  // Energy 消費
+
 	// ---- v35 捕獲ネット NET_ / 射撃再定義 SHOT_（docs/36）------------------------------------
 	constexpr float NET_Mps        = 40.f;    // ネット弾速
 	constexpr float NET_RangeM     = 28.f;    // 射程（寿命 = Range/Mps = 0.7s）

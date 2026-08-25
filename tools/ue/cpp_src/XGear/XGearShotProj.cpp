@@ -214,6 +214,11 @@ void AXGearShotProj::Tick(float Dt)
 	LifeT += Dt;
 	if (LifeT >= SHOT_LifeSec)
 	{
+		// 🔴 v38 §1: 射程限界で**散る（花火）** — 消えるのではなく自機色の小花火。
+		//   「どこまで届くか」が体で学習できる = 射程が見える武器（飛行距離 = SHOT_Mps × 寿命）。
+		AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(), Tint, SHOT_RangeFxK);
+		UE_LOG(LogTemp, Verbose, TEXT("[SHOT] 射程端で散華（飛行 %.1fm = 設計射程）"),
+		       LifeT * SHOT_Mps);
 		Destroy();
 		return;
 	}

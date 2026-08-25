@@ -223,6 +223,14 @@ public:
 	// ===== v35 押し出す銃の被弾側（docs/36 §1。適用した m/s を返す = 実測ログ用）=====
 	// v36（docs/37 §3）: Mul = 距離減衰（≤12m 全力 ×1.0 / 遠方 最小 ×0.3）
 	float ApplyShotKnockback(const FVector& RayDir, float Mul = 1.f);
+	// v38 §6: 水平ノックバックの共通適用（m/s 直指定）。ショット/ブレードの両方が通る単一点
+	float ApplyPushback(const FVector& Dir, float Mps);
+	// ===== v38 §6 近接ブレード（docs/38 §6 = 機体の刃で斬る。HP は削らない・PE 無効）=====
+	void TryBlade(const TCHAR* Why);
+	float BladeMeleeActiveT = 0.f;   // >0 = 斬撃展開中（この間 4m 内の機体へ 1 回ずつ KB+チップ）
+	float BladeMeleeCd = 0.f;
+	bool bPrevBladeKey = false;
+	TSet<uint32> BladeMeleeHitSet;   // 1 発動あたり同一対象への多重命中を防ぐ
 	// v37 不具合41c: 命中フィードバック — 被弾側の一瞬フラッシュ（ロック強調 ×1.8 の既存文法）
 	void StartHitFlash();
 	float HitFlashT = 0.f;
