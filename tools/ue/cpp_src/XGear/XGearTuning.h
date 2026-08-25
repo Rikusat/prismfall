@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v37 (2026-08-25 上空射撃=不具合40/命中FB/turf前方射出/三球ボーラス)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v38 (2026-08-25 残骸粒/捕獲浮上/近接ブレード/用語分離/カメラ候補)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -753,7 +753,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	//   執行時に **evo 比例の小さな粒**（残骸）が散る。取得は近づくだけ（吸着 → 自機へ吸い寄せ）。
 	//   スティール（v32）は粒では廃止（掃除機の競争へ移行）。総価値 = 旧オーブ数 = 経済の連続性。
 	constexpr float DEBRIS_RadiusM    = 0.18f;   // 🔴 粒の見た目（旧 2.4m 球 → 0.18m = >13× 縮小）
-	constexpr float DEBRIS_PickupRM   = 3.0f;    // 吸着半径（この中に入ると自機へ吸い寄せられる）
+	constexpr float DEBRIS_PickupRM   = 4.0f;    // 吸着半径（山の散布 3.5m を覆う = 着いたら山ごと掃除）
 	constexpr float DEBRIS_CollectRM  = 0.7f;    // 回収距離（吸い寄せてここまで来たら取得）
 	constexpr float DEBRIS_HomeMps    = 16.0f;   // 吸い寄せ速度（吸着感。速すぎると読めない）
 	constexpr float DEBRIS_GlowK      = 2.2f;    // 粒のエミッシブ（低く小さく = 世界観保護・点光は付けない）

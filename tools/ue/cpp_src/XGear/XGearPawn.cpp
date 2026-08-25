@@ -264,6 +264,12 @@ static float GXGearTurfLaunchRM = -1.f;
 static FAutoConsoleVariableRef CVarXGearTurfLaunchRM(
 	TEXT("xgear.TurfLaunchRM"), GXGearTurfLaunchRM,
 	TEXT("v37: turf 前方射出の距離 m（-1=CFG 10 / 0=在地真上 = v36 挙動）"), ECVF_Cheat);
+// v38 §3 リグ: 残骸粒の吸着回収 → 小数価値の進化寄与（機構の生存証明）
+static float GXGearDebrisTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearDebrisTest(
+	TEXT("xgear.DebrisTest"), GXGearDebrisTest,
+	TEXT("v38 §3: この秒に発火（足元に evo3 粒 16 個を落とし吸着回収 → 総価値 2.0 到達を実証。0=無効）"),
+	ECVF_Cheat);
 // v38 §6 リグ: 近接ブレードの 4m 境界 A/B + PE 非適用の陰性対照
 static float GXGearBladeMeleeTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearBladeMeleeTest(
@@ -1922,6 +1928,36 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			       (NAvenging == 0 && NAggro == 0
 			        && (ProbeMps < 0.f || ProbeMps <= MOB_CalmMoveMps * 1.5f))
 			           ? TEXT("✅ 陰性 = 群れの反撃は不在") : TEXT("🔴 収束形質が残存"));
+		}
+	}
+	// ---- v38 §3 リグ: 残骸粒の吸着回収 → 小数価値の進化寄与（機構の生存証明）----
+	if (GXGearDebrisTest > 0.f && Cast<APlayerController>(GetController()))
+	{
+		const float DSes = float(GetWorld()->GetTimeSeconds());
+		static int32 DPhase = 0;
+		static float DT0 = 0.f;
+		static float DProg0 = 0.f;
+		if (DPhase == 0 && DSes >= GXGearDebrisTest)
+		{
+			DebugHoldAt(GetActorLocation(), 6.f);
+			DProg0 = OrbTotalF;
+			if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
+			{
+				F1->DropOrbsAt(GetActorLocation(), 3, TEXT("DebrisTest"));   // evo3 = 16 粒・総価値 2.0
+			}
+			DPhase = 1;
+			DT0 = DSes;
+			UE_LOG(LogTemp, Warning, TEXT("[ORB] DebrisTest 開始: 足元に evo3 粒 16 個（総価値 2.0）"));
+		}
+		else if (DPhase == 1 && DSes >= DT0 + 2.5f)
+		{
+			const float Gained = OrbTotalF - DProg0;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[ORB] DebrisTest 判定: 吸着で総価値 +%.2f（設計 2.0 / evo %d）→ %s"),
+			       Gained, EvoStage,
+			       (Gained >= 1.8f) ? TEXT("✅ 粒は近づくだけで回収され進化に寄与する")
+			                        : TEXT("🔴 回収されない（吸着経路を要調査）"));
+			DPhase = 2;
 		}
 	}
 	// ---- v38 §6 リグ: 近接ブレードの 4m 境界 A/B + PE 非適用（陰性対照）----

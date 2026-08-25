@@ -447,5 +447,21 @@
   "frames": 37802,
   "extra": "xgear.BladeTest 30, xgear.TurfTest 60, xgear.TurfLifeMul 20, xgear.KingTestSec 90, xgear.NetTest 120",
   "when": "2026-08-25 13:19"
+ },
+ {
+  "label": "v38_worst",
+  "build": "v38",
+  "map": "XGear_F2",
+  "res": "1600x900",
+  "avg_ms": 15.0,
+  "steady_ms": 15.3,
+  "game_ms": 8.3,
+  "render_ms": 14.9,
+  "gpu_ms": 14.4,
+  "bottleneck": "描画スレッド",
+  "nan": 0,
+  "frames": 33202,
+  "extra": "xgear.BladeMeleeTest 480, xgear.TurfTest 60, xgear.TurfLifeMul 20, xgear.KingTestSec 90, xgear.NetTest 0",
+  "when": "2026-08-25 16:19"
  }
 ]
