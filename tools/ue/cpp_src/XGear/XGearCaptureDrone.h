@@ -1,0 +1,55 @@
+// XGearCaptureDrone — 🔴 v39 §2 捕獲ドローンとバルーン（正典 = docs/39 §2）
+//
+// 捕獲成立で PE の上に出現し、網で PE を吊って一緒に上昇する（浮上ロジックは Mob 側 = docs/38 §4）。
+// ドローン上部の**バルーンだけが被弾点**（本体は撃っても無効 = 狙う技術の要求）。
+// ショットがバルーンに命中 → 破裂 → Mob->KnockDownLevitation（PE 落下・中立化）→ ドローン消滅。
+// Mob が 25m 到達で得点確定 → 浮上終了 → ドローンは光になって消える。
+// 色 = 捕獲者の機体色 / ネット Lv で意匠（リング数）が段階変化 = 空を見れば相手の Lv が読める。
+// アセット: 本体 = DRONE_01_std.glb（Ric 生成予定・到着まで engine プロキシ）。網・バルーン・光は UE 側。
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "XGearCaptureDrone.generated.h"
+
+class UStaticMeshComponent;
+class AXGearMob;
+class AXGearPawn;
+
+UCLASS()
+class AXGearCaptureDrone : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AXGearCaptureDrone();
+	virtual void Tick(float Dt) override;
+
+	// Held = 吊る PE / Owner = 捕獲者（色・ネット Lv の出所）
+	void Setup(AXGearMob* InHeld, AXGearPawn* InOwner);
+	// ショットが**バルーン**に当たったときの当たり判定用（本体は無効）
+	FVector GetBalloonLoc() const;
+	float BalloonHitRM() const;
+	bool IsBalloonLive() const { return bActive && !bBalloonBurst; }
+	// バルーン破裂 → PE を落とす（撃墜）。妨害者に得点は入らない（Mob 側の帰属クリアが担う）
+	void BurstBalloon(AXGearPawn* By);
+	// registry スロット（DRONE_01_std）。glb 到着まで STD_PROXY = engine メッシュ
+	static UStaticMesh* ResolveDroneMesh(bool& bOutGlb);
+
+private:
+	TWeakObjectPtr<AXGearMob> Held;
+	TWeakObjectPtr<AXGearPawn> Owner;
+	FLinearColor Tint = FLinearColor(0.3f, 0.7f, 1.f);
+	int32 NetLv = 1;
+	bool bActive = false;
+	bool bBalloonBurst = false;
+	float Spin = 0.f;
+
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;      // 本体（被弾無効）
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Balloon;   // 上部の的（唯一の被弾点）
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Hook;      // 吊り網（本体→PE の光条）
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Rings;            // Lv 意匠（リング数 = Lv）
+	void Despawn(bool bScored);
+};

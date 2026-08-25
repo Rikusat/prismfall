@@ -391,6 +391,14 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	{
 		return (Lv <= 1) ? NET_RiseLv1 : (Lv == 2 ? NET_RiseLv2 : NET_RiseLv3);
 	}
+
+	// ---- 🔴 v39 §2 捕獲ドローンとバルーン（docs/39 §2）: 撃ち落としの UX ----
+	//   捕獲 → ドローンが PE を吊って上昇。ドローン上部の**バルーンだけが被弾点**（本体は無効）。
+	//   バルーン破裂 → ドローン失速 → PE 落下（中立）。25m 到達 → 得点 → ドローンは光になり消える。
+	constexpr float DRONE_HangM       = 1.6f;    // ドローン本体を PE の何 m 上に置くか（吊り）
+	constexpr float DRONE_BalloonUpM  = 1.3f;    // バルーンをドローン本体の何 m 上に置くか（狙う的）
+	constexpr float DRONE_BalloonRM   = 0.55f;   // バルーンの見た目 = 被弾判定半径（三一致）
+	constexpr float DRONE_BodyM       = 1.0f;    // ドローン本体の見た目寸法（DRONE_01 conform 規格）
 	constexpr float SHOT_LevitateHitRM = 2.0f;  // 浮上中 PE の撃墜判定半径（collision 無効中の固定値）
 
 	// ---- v38 §1 射撃の視認（docs/38 §1）: マズル抑制 + 射程限界の花火 ----

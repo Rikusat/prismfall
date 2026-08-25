@@ -9,6 +9,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "XGearCaptureDrone.h"   // v39 §2: 捕獲ドローン（浮上開始で PE を吊る）
 #include "XGearF1GameMode.h"
 #include "XGearPawn.h"
 #include "XGearPickup.h"
@@ -433,6 +434,17 @@ void AXGearMob::StartLevitation(AXGearPawn* Capturer)
 	LevitateRiseMps = Capturer ? Capturer->NetRiseMps() : CAP_RiseMps;
 	SetActorEnableCollision(false);   // 浮上中は Clash/接触の対象外（輸送物）
 	UpdateLevitateFx();
+	// 🔴 v39 §2: 捕獲ドローンを出現させ PE を吊る（バルーンが被弾点・浮上は本 Mob が駆動）
+	{
+		FActorSpawnParameters DSP;
+		DSP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AXGearCaptureDrone* Drone = GetWorld()->SpawnActor<AXGearCaptureDrone>(
+				AXGearCaptureDrone::StaticClass(),
+				GetActorLocation() + FVector(0.f, 0.f, DRONE_HangM * M2CM), FRotator::ZeroRotator, DSP))
+		{
+			Drone->Setup(this, Capturer);
+		}
+	}
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[NET] 捕獲成立 → 浮上開始 %s（差し渡し %.2fm / by %s Lv%d 基準 %.1fm/s / 得点ライン %.0fm）"
 	            " — 上がりきるまで自分のものではない"),

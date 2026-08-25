@@ -1,0 +1,235 @@
+// XGearCaptureDrone.cpp — v39 §2 捕獲ドローンとバルーン（docs/39 §2）
+#include "XGearCaptureDrone.h"
+
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
+#include "XGearMob.h"
+#include "XGearPawn.h"
+#include "XGearTuning.h"
+#include "XGearVfx.h"
+
+using namespace XGearTuning;
+
+// registry: data/capture_drones.txt（blade_shots.txt と同形式 = id | 表示名 | mesh）
+UStaticMesh* AXGearCaptureDrone::ResolveDroneMesh(bool& bOutGlb)
+{
+	bOutGlb = false;
+	static bool bLoaded = false;
+	static UStaticMesh* Cached = nullptr;
+	static bool bCachedGlb = false;
+	if (bLoaded)
+	{
+		bOutGlb = bCachedGlb;
+		return Cached;
+	}
+	bLoaded = true;
+	const FString Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/capture_drones.txt");
+	FString Text, Mesh = TEXT("STD_PROXY"), Id = TEXT("DRONE_STD");
+	if (FFileHelper::LoadFileToString(Text, *Path))
+	{
+		TArray<FString> Lines;
+		Text.ParseIntoArrayLines(Lines);
+		for (const FString& Raw : Lines)
+		{
+			FString L = Raw.TrimStartAndEnd();
+			if (L.IsEmpty() || L.StartsWith(TEXT("#"))) { continue; }
+			TArray<FString> F;
+			L.ParseIntoArray(F, TEXT("|"));
+			if (F.Num() >= 3) { Id = F[0].TrimStartAndEnd(); Mesh = F[2].TrimStartAndEnd(); break; }
+		}
+	}
+	if (Mesh != TEXT("STD_PROXY"))
+	{
+		const FString Stem = FPaths::GetBaseFilename(Mesh);
+		const FString MeshPath = FString::Printf(
+			TEXT("/Game/XGear/AI/%s/%s_ai/StaticMeshes/%s_ai.%s_ai"), *Stem, *Stem, *Stem, *Stem);
+		if (UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, *MeshPath))
+		{
+			SM->AddToRoot();   // 不具合39 規約: raw static は GC ルートへ固定
+			const FVector Span = SM->GetBounds().BoxExtent * 2.f / M2CM;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[NET] glb ドローン %s（%s）uasset 実測 資産寸=(%.2f,%.2f,%.2f)m → %.2fm 正規化"),
+			       *Id, *Stem, Span.X, Span.Y, Span.Z, DRONE_BodyM);
+			Cached = SM; bCachedGlb = true; bOutGlb = true;
+			return SM;
+		}
+		UE_LOG(LogTemp, Error, TEXT("[NET] 🔴 ドローン mesh ロード失敗: %s → STD_PROXY"), *MeshPath);
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[NET] ドローン registry: %s | mesh=%s（プロキシ = engine）"), *Id, *Mesh);
+	return nullptr;
+}
+
+AXGearCaptureDrone::AXGearCaptureDrone()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
+	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	Body->SetupAttachment(Root);
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Body->SetCastShadow(false);
+	Balloon = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Balloon"));
+	Balloon->SetupAttachment(Root);
+	Balloon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Balloon->SetCastShadow(false);
+	Hook = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Hook"));
+	Hook->SetupAttachment(Root);
+	Hook->SetUsingAbsoluteLocation(true);
+	Hook->SetUsingAbsoluteRotation(true);
+	Hook->SetUsingAbsoluteScale(true);
+	Hook->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Hook->SetCastShadow(false);
+}
+
+void AXGearCaptureDrone::Setup(AXGearMob* InHeld, AXGearPawn* InOwner)
+{
+	Held = InHeld;
+	Owner = InOwner;
+	Tint = InOwner ? InOwner->GetTintColor() : FLinearColor(0.3f, 0.7f, 1.f);
+	NetLv = InOwner ? InOwner->NetLevel : 1;
+	bActive = true;
+
+	// 本体（glb 到着まで engine Cylinder プロキシ = 平たい運搬体）
+	bool bGlb = false;
+	UStaticMesh* DroneSM = ResolveDroneMesh(bGlb);
+	if (DroneSM && bGlb)
+	{
+		Body->SetStaticMesh(DroneSM);
+		const FVector Span = DroneSM->GetBounds().BoxExtent * 2.f / M2CM;
+		const float MaxAxis = FMath::Max3(Span.X, Span.Y, Span.Z);
+		Body->SetRelativeScale3D(FVector(MaxAxis > 0.01f ? DRONE_BodyM / MaxAxis : 1.f));
+	}
+	else if (UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr,
+			TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+	{
+		Body->SetStaticMesh(Cyl);
+		Body->SetRelativeScale3D(FVector(DRONE_BodyM, DRONE_BodyM, 0.18f));   // 平たい円盤運搬体
+	}
+	if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 1.6f))
+	{
+		Body->SetMaterial(0, Mid);   // 本体 = 捕獲者色（誰の獲物かが空に見える = docs/38 §4 継承）
+	}
+
+	// バルーン（上部の的・自機色より明るく = 「ここを撃て」が遠目に分かる = §2b.2 可読性）
+	if (UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
+	{
+		Balloon->SetStaticMesh(Sph);
+		Balloon->SetRelativeScale3D(FVector(DRONE_BalloonRM * 2.f));
+		Balloon->SetRelativeLocation(FVector(0.f, 0.f, DRONE_BalloonUpM * M2CM));
+		if (UMaterialInstanceDynamic* BMid = XGearMakeGlowMid(this, Tint, 3.2f))
+		{
+			Balloon->SetMaterial(0, BMid);   // 明るい = 的の示し
+		}
+	}
+
+	// 吊り網（本体 → PE の光条・毎 Tick 端点を合わせる）
+	if (UStaticMesh* Cyl2 = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+	{
+		Hook->SetStaticMesh(Cyl2);
+		if (UMaterialInstanceDynamic* HMid = XGearMakeGlowMid(this, Tint, 2.0f))
+		{
+			Hook->SetMaterial(0, HMid);
+		}
+	}
+
+	// ネット Lv 意匠: リング数 = Lv（空を見れば相手の Lv が読める = 光の言語の拡張）
+	if (UStaticMesh* Ring = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+	{
+		for (int32 i = 0; i < NetLv; ++i)
+		{
+			UStaticMeshComponent* R = NewObject<UStaticMeshComponent>(this);
+			R->SetupAttachment(Root);
+			R->RegisterComponent();
+			R->SetStaticMesh(Ring);
+			R->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			R->SetCastShadow(false);
+			R->SetRelativeScale3D(FVector(DRONE_BodyM * (1.1f + 0.25f * i), DRONE_BodyM * (1.1f + 0.25f * i), 0.02f));
+			R->SetRelativeLocation(FVector(0.f, 0.f, 0.1f * M2CM + 0.12f * i * M2CM));
+			if (UMaterialInstanceDynamic* RMid = XGearMakeGlowMid(this, Tint, 2.2f))
+			{
+				R->SetMaterial(0, RMid);
+			}
+			Rings.Add(R);
+		}
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[NET] 捕獲ドローン 出現（吊り %s / by %s Lv%d / 意匠リング %d / バルーン = 被弾点）"),
+	       Held.IsValid() ? *Held->GetName() : TEXT("?"),
+	       Owner.IsValid() ? *Owner->GetName() : TEXT("?"), NetLv, NetLv);
+}
+
+FVector AXGearCaptureDrone::GetBalloonLoc() const
+{
+	return GetActorLocation() + FVector(0.f, 0.f, DRONE_BalloonUpM * M2CM);
+}
+
+float AXGearCaptureDrone::BalloonHitRM() const
+{
+	return DRONE_BalloonRM;
+}
+
+void AXGearCaptureDrone::BurstBalloon(AXGearPawn* By)
+{
+	if (!bActive || bBalloonBurst)
+	{
+		return;
+	}
+	bBalloonBurst = true;
+	AXGearShardBurst::SpawnBurst(GetWorld(), GetBalloonLoc(), Tint, 0.5f);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[NET] 🔴 バルーン破裂（by %s）→ ドローン失速 → PE 落下（中立化・妨害者に得点なし）"),
+	       By ? *By->GetName() : TEXT("?"));
+	if (AXGearMob* M = Held.Get())
+	{
+		M->KnockDownLevitation(By);   // PE を落とす（撃墜）= Mob 側の帰属クリア
+	}
+	Despawn(/*bScored=*/false);
+}
+
+void AXGearCaptureDrone::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	if (!bActive)
+	{
+		return;
+	}
+	AXGearMob* M = Held.Get();
+	// Mob の浮上が終わった（25m 到達で得点 / 既に撃墜済み）→ ドローンは光になって消える
+	if (!M || !M->IsLevitating())
+	{
+		Despawn(/*bScored=*/M != nullptr);   // Mob 健在で非浮上 = 得点到達（光の消滅）
+		return;
+	}
+	// 本体は吊る PE の上（DRONE_HangM）に追従。飛行スピン = 運搬感（バルーンは狙えるよう別回転しない）
+	const FVector MobLoc = M->GetActorLocation();
+	SetActorLocation(MobLoc + FVector(0.f, 0.f, DRONE_HangM * M2CM));
+	Spin += 220.f * Dt;
+	Body->SetRelativeRotation(FRotator(0.f, Spin, 0.f));
+	// 吊り網の光条（本体下面 → PE 上面）
+	const FVector A = GetActorLocation();
+	const FVector B = MobLoc + FVector(0.f, 0.f, 30.f);
+	const FVector D = B - A;
+	const float Len = FMath::Max(D.Size(), 1.f);
+	Hook->SetWorldLocation((A + B) * 0.5f);
+	Hook->SetWorldRotation(FRotationMatrix::MakeFromZ(D.GetSafeNormal()).Rotator());
+	Hook->SetWorldScale3D(FVector(0.05f, 0.05f, Len / 100.f));
+}
+
+void AXGearCaptureDrone::Despawn(bool bScored)
+{
+	if (!bActive)
+	{
+		return;
+	}
+	bActive = false;
+	// 得点到達 = 光になって消える（docs/39 §2）。撃墜 = バルーン破裂で既に散っている
+	if (bScored)
+	{
+		AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(), Tint, 0.7f);
+	}
+	Destroy();
+}

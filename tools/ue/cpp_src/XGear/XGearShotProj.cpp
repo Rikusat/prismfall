@@ -10,6 +10,7 @@
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "UObject/ConstructorHelpers.h"
+#include "XGearCaptureDrone.h"   // v39 §2: バルーン被弾（浮上撃墜の唯一の的）
 #include "XGearMob.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
@@ -252,33 +253,42 @@ void AXGearShotProj::Tick(float Dt)
 		}
 	}
 
-	// ---- v35 §1: PE には**無効**（着弾で弾が消滅） / 🔴 v38 §4: 浮上中の PE は**撃墜できる** ----
-	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	// ---- 🔴 v39 §2: 浮上中の PE は**ドローン上部のバルーン**だけが被弾点（本体・PE 本体は無効）----
+	//   バルーン命中 → 破裂 → PE 落下（中立）。狙う技術の要求（docs/39 §2）= 撃墜 UX の要
+	for (TActorIterator<AXGearCaptureDrone> It(GetWorld()); It; ++It)
 	{
-		AXGearMob* M = *It;
-		if (M->MobState == EMobState::Dead || M->MobState == EMobState::Return)
+		AXGearCaptureDrone* Dr = *It;
+		if (!Dr->IsBalloonLive())
 		{
 			continue;
 		}
-		// 浮上中は collision 無効なので固定半径で当てる（上空の網ごと撃ち落とす = 妨害）
-		const bool bLev = M->IsLevitating();
-		const float CapR = bLev ? SHOT_LevitateHitRM : (M->GetSimpleCollisionRadius() / M2CM);
+		const float D = FMath::PointDistToSegment(Dr->GetBalloonLoc(), A, B) / M2CM;
+		if (D <= SHOT_HitRM + Dr->BalloonHitRM())
+		{
+			++XGearShot::Stats().Shootdowns;
+			Dr->BurstBalloon(Shooter.Get());   // 破裂 → PE 落下・中立化（妨害者に得点なし）
+			if (Shooter.IsValid())
+			{
+				Shooter->PlayFeedbackThump(0.5f, 700.f, TEXT("バルーン破裂"));
+			}
+			Destroy();
+			return;
+		}
+	}
+
+	// ---- v35 §1: PE には**無効**（着弾で弾が消滅・効果なし = 陰性対照）----
+	//   ※ 浮上中の PE 本体は collision 無効かつ狙う点はバルーン（上）なので、地上 PE のみここに来る
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		AXGearMob* M = *It;
+		if (M->MobState == EMobState::Dead || M->MobState == EMobState::Return || M->IsLevitating())
+		{
+			continue;
+		}
+		const float CapR = M->GetSimpleCollisionRadius() / M2CM;
 		const float D = FMath::PointDistToSegment(M->GetActorLocation(), A, B) / M2CM;
 		if (D <= SHOT_HitRM + CapR)
 		{
-			if (bLev)
-			{
-				// 🔴 v38 §4: 網が裂けて PE 落下 → 中立（妨害者に得点は入らない = 遅らせる妨害）
-				++XGearShot::Stats().Shootdowns;
-				M->KnockDownLevitation(Shooter.Get());
-				AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(), Tint, 0.4f);
-				if (Shooter.IsValid())
-				{
-					Shooter->PlayFeedbackThump(0.5f, 700.f, TEXT("浮上撃墜"));
-				}
-				Destroy();
-				return;
-			}
 			++XGearShot::Stats().PEVoidHits;
 			const float HpBefore = M->TurfHp();
 			UE_LOG(LogTemp, Log,

@@ -352,7 +352,9 @@ def main():
     # v34 BLADE: 弾体レジストリ（data/blade_shots.txt）も同方式で配る（docs/34 §1b）
     # v35: capture_nets.txt（電磁ネット = docs/36 §2）/ evo_combat.txt（スケーリング = §5）も同方式
     # v37: net_balls.txt（三球ボーラスの球 = docs/37 §1a 改訂）
-    for _reg in ("blade_shots.txt", "capture_nets.txt", "evo_combat.txt", "net_balls.txt"):
+    # v39: capture_drones.txt（捕獲ドローン = docs/39 §2）
+    for _reg in ("blade_shots.txt", "capture_nets.txt", "evo_combat.txt", "net_balls.txt",
+                 "capture_drones.txt"):
         _reg_src = os.path.join(REPO, "data", _reg)
         if os.path.exists(_reg_src):
             _reg_dst = os.path.join(os.path.dirname(UPROJECT), "Content", "XGear", "Data")

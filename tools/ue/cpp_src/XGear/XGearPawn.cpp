@@ -32,6 +32,7 @@
 #include "XGearCaptureNet.h"   // v35 電磁ネット（docs/36 §2）
 #include "XGearClashDummy.h"
 #include "XGearShotProj.h"   // v34 ブレードシュート → v35 押し出す銃 → v38 ショット（docs/38 §0）
+#include "XGearCaptureDrone.h"   // v39 §2: バルーン被弾リグ（ドローンの的座標を読む）
 #include "XGearSemtex.h"   // v35 セムテックス（docs/35）
 #include "XGearF1GameMode.h"
 #include "XGearFlare.h"   // v32 §6 フレア（偽の光）
@@ -269,6 +270,12 @@ static float GXGearTurfLaunchRM = -1.f;
 static FAutoConsoleVariableRef CVarXGearTurfLaunchRM(
 	TEXT("xgear.TurfLaunchRM"), GXGearTurfLaunchRM,
 	TEXT("v37: turf 前方射出の距離 m（-1=CFG 10 / 0=在地真上 = v36 挙動）"), ECVF_Cheat);
+// v39 §2 リグ: 捕獲ドローンのバルーンだけが被弾点（本体無効）→ 破裂で撃墜の end-to-end
+static float GXGearBalloonTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearBalloonTest(
+	TEXT("xgear.BalloonTest"), GXGearBalloonTest,
+	TEXT("v39 §2: この秒に発火（PE 捕獲→ドローン→バルーンへショット→破裂→撃墜の実在。0=無効）"),
+	ECVF_Cheat);
 // v38 §3 リグ: 残骸粒の吸着回収 → 小数価値の進化寄与（機構の生存証明）
 static float GXGearDebrisTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearDebrisTest(
@@ -1942,6 +1949,74 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			       (NAvenging == 0 && NAggro == 0
 			        && (ProbeMps < 0.f || ProbeMps <= MOB_CalmMoveMps * 1.5f))
 			           ? TEXT("✅ 陰性 = 群れの反撃は不在") : TEXT("🔴 収束形質が残存"));
+		}
+	}
+	// ---- v39 §2 リグ: バルーンだけが被弾点 → 破裂で撃墜（ショット→バルーンの end-to-end）----
+	if (GXGearBalloonTest > 0.f && Cast<APlayerController>(GetController()))
+	{
+		const float BSes = float(GetWorld()->GetTimeSeconds());
+		static int32 BPhase = 0;
+		static float BT0 = 0.f;
+		static TWeakObjectPtr<AXGearMob> BPe;
+		if (BPhase == 0 && BSes >= GXGearBalloonTest)
+		{
+			// 眼前 8m の PE を捕獲 → 浮上 + ドローン出現
+			float BestD = 1e12f;
+			AXGearMob* Near = nullptr;
+			for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+			{
+				if (It->MobState == EMobState::Dead || It->MobState == EMobState::Return
+				    || It->IsLevitating()) { continue; }
+				const float D = FVector::DistSquared(It->GetActorLocation(), GetActorLocation());
+				if (D < BestD) { BestD = D; Near = *It; }
+			}
+			if (Near)
+			{
+				const FVector Fw = GetActorForwardVector().GetSafeNormal2D();
+				Near->RigMoveHome(GetActorLocation() + Fw * 8.f * M2CM);
+				Near->CaptureMob(this);   // 自分が捕獲 = 浮上 + 自分色ドローン
+				BPe = Near;
+				BPhase = 1;
+				BT0 = BSes;
+				UE_LOG(LogTemp, Warning, TEXT("[NET] BalloonTest: %s を捕獲 → ドローン浮上を待つ"),
+				       *Near->GetName());
+			}
+			else { UE_LOG(LogTemp, Error, TEXT("[NET] 🔴 BalloonTest: PE 不在")); BPhase = 9; }
+		}
+		else if (BPhase == 1 && BSes >= BT0 + 2.0f)
+		{
+			// ドローンのバルーンへショット（本体ではなく的を狙う = 被弾点の実在）
+			AXGearCaptureDrone* Dr = nullptr;
+			for (TActorIterator<AXGearCaptureDrone> It(GetWorld()); It; ++It)
+			{
+				if (It->IsBalloonLive()) { Dr = *It; break; }
+			}
+			if (Dr)
+			{
+				const FVector Aim = (Dr->GetBalloonLoc() - GetActorLocation()).GetSafeNormal();
+				Energy = EnergyMax;
+				ShotFireT = 0.f;
+				const bool bFired = TryFireShot(TEXT("BalloonTest 狙撃"), &Aim);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[NET] BalloonTest: バルーンへショット（発射 %s / 的まで %.1fm）"),
+				       bFired ? TEXT("成功") : TEXT("失敗"),
+				       FVector::Dist(Dr->GetBalloonLoc(), GetActorLocation()) / M2CM);
+				BPhase = 2;
+				BT0 = BSes;
+			}
+			else if (BSes >= BT0 + 6.f) { BPhase = 9; }
+		}
+		else if (BPhase == 2 && BSes >= BT0 + 1.5f)
+		{
+			AXGearMob* M = BPe.Get();
+			const bool bKnocked = M && !M->IsLevitating() && M->MobState != EMobState::Dead;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[NET] BalloonTest 判定: バルーン被弾で PE 撃墜=%s（浮上解除 = 中立へ / 撃墜 %d 件）→ %s"),
+			       bKnocked ? TEXT("○") : TEXT("×"), XGearShot::Stats().Shootdowns,
+			       (bKnocked && XGearShot::Stats().Shootdowns > 0)
+			           ? TEXT("✅ バルーンだけが被弾点 = end-to-end 実在")
+			           : TEXT("🔴 要調査（本体被弾無効 or 未命中）"));
+			BPhase = 3;
 		}
 	}
 	// ---- v38 §3 リグ: 残骸粒の吸着回収 → 小数価値の進化寄与（機構の生存証明）----
