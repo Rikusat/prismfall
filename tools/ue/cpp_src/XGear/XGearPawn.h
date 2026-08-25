@@ -21,6 +21,19 @@ class USpringArmComponent;
 class UCameraComponent;
 class UXGearMovementComponent;
 
+// 🔴 v40 §2 機体トレードオフ profile（実装 = XGearPawn.cpp / HUD の選択パネルからも読む）
+namespace XGearProfiles
+{
+	struct FProfile
+	{
+		FString Id = TEXT("BALANCE");
+		FString Name = TEXT("バランス");
+		int32 Speed = 3, Net = 3, Shot = 3;   // 各 1〜5・合計 9
+	};
+	const FProfile& Get(int32 Idx);
+	int32 Num();
+}
+
 // クラッシュ当事者の式パラメータ（Pawn / ダミーを同じ式に載せるための共通形）
 struct FXGearClashParty
 {
@@ -195,6 +208,15 @@ public:
 	// 🔴 v39 §1: ネットレベル（1〜3・evo と非同期の独立ステータス）。粒累積で上がり、浮上速度を決める
 	int32 NetLevel = 1;
 	float NetRiseMps() const;             // このネット Lv の基準浮上速度（NetRiseByLv）
+	// 🔴 v40 §2/§3: 機体トレードオフ profile（速度/ネット/射撃 = 合計 9）。リスポーンで選択・AI にも割当
+	int32 ProfileIdx = 0;
+	int32 PendingProfileIdx = 0;          // v40 §3: リスポーン待機中に選んだ次の機体（無選択 = 前回のまま）
+	bool bSelectPrevKeys[8] = {};         // 数字キー 1〜7 の押下エッジ
+	int32 ProfileSpeedAxis() const;       // XGearProfiles::Get(ProfileIdx).Speed
+	int32 ProfileNetAxis() const;
+	int32 ProfileShotAxis() const;
+	int32 ProfileNetCapLv() const;        // このプロファイルのネット Lv 上限（浮上速度の天井）
+	void ApplyProfile(int32 Idx, const TCHAR* Why);   // 選択の反映（ログ + evo/ネット Lv リセット）
 	float NetCdT = 0.f;
 	bool bPrevNetKey = false;
 	// ===== v35 セムテックス（docs/35）=====

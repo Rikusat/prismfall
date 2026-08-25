@@ -487,6 +487,57 @@ void AXGearHUD::DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* 
 	DrawText(Name, FLinearColor(TC), X + 5, Y + S - 14.f, F);
 }
 
+// 🔴 v40 §3: リスポーン/開始の機体選択パネル（名 + 三軸バー・数字キーで選択・選択中を強調）
+//   死んでいる 15s を作戦会議に（docs/27 §15）。無選択なら PendingProfileIdx は前回のまま = 前回機体。
+void AXGearHUD::DrawGearSelect(AXGearPawn* P)
+{
+	if (!P || !Canvas)
+	{
+		return;
+	}
+	const bool bStartWin = GetWorld() && GetWorld()->GetTimeSeconds() < 8.f;
+	if (!P->IsDying() && !bStartWin)
+	{
+		return;   // 待機中でも開始窓でもなければ出さない（プレイ中は非表示）
+	}
+	UFont* F = GEngine->GetSmallFont();
+	const int32 N = FMath::Min(7, XGearProfiles::Num());
+	const float RowH = 26.f, PanW = 300.f, PanH = RowH * N + 40.f;
+	const float X = Canvas->SizeX * 0.5f - PanW * 0.5f;
+	const float Y = Canvas->SizeY * 0.28f;
+	DrawRect(FLinearColor(0.02f, 0.03f, 0.06f, 0.72f), X, Y, PanW, PanH);
+	DrawFrameLine(X, Y, PanW, PanH, CyanC(), 0.9f);
+	DrawText(P->IsDying() ? TEXT("次の機体を選べ（1〜7）— 無選択は前回機体")
+	                      : TEXT("機体を選べ（1〜7）"),
+	         FLinearColor(FColor(230, 240, 255)), X + 12.f, Y + 8.f, F);
+	for (int32 i = 0; i < N; ++i)
+	{
+		const XGearProfiles::FProfile& Pr = XGearProfiles::Get(i);
+		const float ry = Y + 32.f + i * RowH;
+		const bool bSel = (i == P->PendingProfileIdx);
+		if (bSel)
+		{
+			DrawRect(FLinearColor(FColor(90, 170, 255, 60)), X + 4.f, ry - 2.f, PanW - 8.f, RowH);
+		}
+		DrawText(FString::Printf(TEXT("%d %s"), i + 1, *Pr.Name),
+		         FLinearColor(bSel ? FColor(120, 200, 255) : FColor(200, 210, 225)),
+		         X + 12.f, ry, F);
+		// 三軸バー（速度/ネット/射撃・各 1〜5 を 5 セグメント）
+		const int32 Ax[3] = {Pr.Speed, Pr.Net, Pr.Shot};
+		const FColor AxC[3] = {FColor(120, 220, 140), FColor(120, 200, 255), FColor(255, 180, 110)};
+		for (int32 a = 0; a < 3; ++a)
+		{
+			const float bx = X + 150.f + a * 50.f;
+			for (int32 s = 0; s < 5; ++s)
+			{
+				const bool on = s < Ax[a];
+				DrawRect(FLinearColor(on ? AxC[a] : FColor(50, 55, 65)),
+				         bx + s * 8.f, ry + 2.f, 6.f, 10.f);
+			}
+		}
+	}
+}
+
 void AXGearHUD::DrawActionBar(AXGearPawn* P)
 {
 	const float S = UI_ActionSize, G = UI_ActionGap;
@@ -720,6 +771,7 @@ void AXGearHUD::DrawHUD()
 	DrawWarnings(P);
 	DrawShotGauge(P);    // v35 §3（docs/36）: スピードメーター型 射撃ゲージ
 	DrawCrosshair(P);    // v35 §1: カーソル照準の照星（画面中央 = 弾の飛ぶ先の真実）
+	DrawGearSelect(P);   // 🔴 v40 §3: リスポーン/開始の機体選択（名 + 三軸バー・数字キーで選択）
 
 	// 🔴 検証（Ric 要求「無人ランで全 UI 要素が正しい値を表示することをログと突合」）:
 	//    **HUD が実際に描いた値だけ**を毎秒 1 行出す。ログ側の独立な出所（[F1]/[SESSION]/[ORB] 等）と

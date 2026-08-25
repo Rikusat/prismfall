@@ -50,6 +50,7 @@ private:
 	void DrawWarnings(AXGearPawn* P);       // 中央下: VULNERABLE 等（R-3 の死守分）
 	void DrawShotGauge(AXGearPawn* P);      // v35 §3: スピードメーター型 射撃ゲージ（docs/36）
 	void DrawCrosshair(AXGearPawn* P);      // v35 §1: カーソル照準の照星（画面中央）
+	void DrawGearSelect(AXGearPawn* P);     // v40 §3: リスポーン/開始の機体選択（名 + 三軸バー）
 	void DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* Name,
 	                    float ReadyFrac, bool bActive, const FColor& Tint);
 

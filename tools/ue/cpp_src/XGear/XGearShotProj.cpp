@@ -324,7 +324,11 @@ void AXGearShotProj::Tick(float Dt)
 				                 * (1.f - SHOT_MeleeKbMinMul));
 			const float HpBefore = P->HP;
 			const float RpmBefore = P->RPMn;
-			const float KbApplied = P->ApplyShotKnockback(Ray, KbMul);
+			// 🔴 v40 §2: 射手の profile 射撃軸で KB を乗算（射撃スケール = ノックバック強度）。
+			//   ApplyShotKnockback は [0,1] クランプのため、profile mul は ApplyPushback で直に乗せる
+			const float ShotMul = Shooter.IsValid()
+				? XGearTuning::ProfileShotMul(Shooter->ProfileShotAxis()) : 1.f;
+			const float KbApplied = P->ApplyPushback(Ray, SHOT_KnockbackMps * KbMul * ShotMul);
 			float Chip = 0.f;
 			if (bMelee && SHOT_MeleeChipOn != 0)
 			{

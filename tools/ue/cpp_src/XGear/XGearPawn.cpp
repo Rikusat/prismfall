@@ -271,6 +271,12 @@ static float GXGearTurfLaunchRM = -1.f;
 static FAutoConsoleVariableRef CVarXGearTurfLaunchRM(
 	TEXT("xgear.TurfLaunchRM"), GXGearTurfLaunchRM,
 	TEXT("v37: turf 前方射出の距離 m（-1=CFG 10 / 0=在地真上 = v36 挙動）"), ECVF_Cheat);
+// 🔴 v40 §2 リグ: profile の 3 軸が**実効値に届くか**の A/B（速度→VMaxEff / ネット→Lv 上限 / 射撃→KB mul）
+static float GXGearProfileTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearProfileTest(
+	TEXT("xgear.ProfileTest"), GXGearProfileTest,
+	TEXT("v40 §2: この秒に全 profile の実効値（VMaxEff/ネット Lv 上限/KB mul）を列挙（A/B）。0=無効"),
+	ECVF_Cheat);
 // 🔴 v40 §0 リグ: 実キー経路の切断点特定（不具合43）。実 V キーイベントを**入力スタックへ注入**し、
 //   IsInputKeyDown の 2 形（EKeys::V / FKey(FName("V"))）+ 実際に発動したか を並べて計測する。
 //   v39 の bRigBladeKey 注入は IsInputKeyDown を**迂回**していた = 実キー経路を証明していなかった。
@@ -378,6 +384,68 @@ const FRow& Row(int32 Evo)
 	return Rows[FMath::Clamp(Evo, 1, 3) - 1];
 }
 }   // namespace XGearEvoCombat
+
+// ---- 🔴 v40 §2 機体トレードオフ profile（docs/40 §2）: 合計 = 全機体同一・配分だけ違う ----
+//   FProfile の宣言は XGearPawn.h（HUD からも読むため）。ここは実装（registry ロード）のみ。
+namespace XGearProfiles
+{
+const TArray<FProfile>& All()
+{
+	static bool bLoaded = false;
+	static TArray<FProfile> Rows;
+	if (!bLoaded)
+	{
+		bLoaded = true;
+		const FString Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/gear_profiles.txt");
+		FString Text;
+		int32 NBad = 0;
+		if (FFileHelper::LoadFileToString(Text, *Path))
+		{
+			TArray<FString> Lines;
+			Text.ParseIntoArrayLines(Lines);
+			for (const FString& Raw : Lines)
+			{
+				FString L = Raw.TrimStartAndEnd();
+				if (L.IsEmpty() || L.StartsWith(TEXT("#"))) { continue; }
+				TArray<FString> F;
+				L.ParseIntoArray(F, TEXT("|"));
+				if (F.Num() >= 5)
+				{
+					FProfile P;
+					P.Id = F[0].TrimStartAndEnd();
+					P.Name = F[1].TrimStartAndEnd();
+					P.Speed = FMath::Clamp(FCString::Atoi(*F[2].TrimStartAndEnd()), 1, 5);
+					P.Net = FMath::Clamp(FCString::Atoi(*F[3].TrimStartAndEnd()), 1, 5);
+					P.Shot = FMath::Clamp(FCString::Atoi(*F[4].TrimStartAndEnd()), 1, 5);
+					// 🔴 合計 = 9 の機械検証（合計が違う = 蓄積で序列が決まる = 原則1 違反）
+					if (P.Speed + P.Net + P.Shot != 9)
+					{
+						++NBad;
+						UE_LOG(LogTemp, Error,
+						       TEXT("[PROFILE] 🔴 %s 合計 %d ≠ 9（%d/%d/%d）— 配分の公平性違反"),
+						       *P.Id, P.Speed + P.Net + P.Shot, P.Speed, P.Net, P.Shot);
+					}
+					Rows.Add(P);
+				}
+			}
+		}
+		if (Rows.Num() == 0)
+		{
+			Rows.Add(FProfile());   // fallback = バランス
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PROFILE] registry %d 機体（合計 9 違反 %d 件・0 が条件）: 例 %s(%d/%d/%d)"),
+		       Rows.Num(), NBad, *Rows[0].Name, Rows[0].Speed, Rows[0].Net, Rows[0].Shot);
+	}
+	return Rows;
+}
+const FProfile& Get(int32 Idx)
+{
+	const TArray<FProfile>& R = All();
+	return R[FMath::Clamp(Idx, 0, R.Num() - 1)];
+}
+int32 Num() { return All().Num(); }
+}   // namespace XGearProfiles
 
 static TAutoConsoleVariable<FString> CVarXGearStealthKey(
 	TEXT("xgear.StealthKey"), TEXT("C"),
@@ -571,6 +639,16 @@ void AXGearPawn::BeginPlay()
 	HP = HpMax;
 	Energy = EnergyMax;
 	RPMn = CruiseEff();
+	// 🔴 v40 §2/§3c: 機体 profile の割当。AI（非プレイヤー）は決定論配分（全員同性能だと選択の意味が薄れる）。
+	//   プレイヤーは既定 0（バランス）= §3 のリスポーン選択 UI で乗り換える。ApplyProfile は evo/ネット Lv も整える
+	if (!IsPlayerControlled())
+	{
+		ApplyProfile(int32(GetUniqueID() % uint32(FMath::Max(1, XGearProfiles::Num()))), TEXT("AI 決定論割当"));
+	}
+	else
+	{
+		ApplyProfile(ProfileIdx, TEXT("開始/リスポーン"));
+	}
 	// v34 §5 不具合38: 初期スポーンにも spawn 免疫を適用（従来はリスポーンのみ = 非対称。
 	// 開始直後の「全員が最遅」を捕食選定が即処刑していた）+ 年齢フィルタの基準時刻
 	ImmunityTimer = SpawnImmunitySec;
@@ -601,7 +679,9 @@ float AXGearPawn::HPn() const
 float AXGearPawn::VMaxEff() const
 {
 	// v13 E-1: 寄生中は速度 −15%（凍結値ではなく CFG。失速へ押す圧であり即死ではない）
+	// 🔴 v40 §2: 機体 profile の速度軸を最高速へ乗算（合計一定 = トレードオフ）
 	return HndClass[HndClassIdx].VMax * EvoVmax[FMath::Clamp(EvoStage, 1, 3) - 1]
+		* ProfileSpeedMul(ProfileSpeedAxis())
 		* DebuffSlowMul() * StealthSpeedMul();   // v27 D-3: 寄生は SLOW 族へ（min 合成・非乗算）。消灯は対価なので従来どおり乗算
 }
 float AXGearPawn::Omega0Eff() const
@@ -1968,6 +2048,31 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			           ? TEXT("✅ 陰性 = 群れの反撃は不在") : TEXT("🔴 収束形質が残存"));
 		}
 	}
+	// ---- 🔴 v40 §2 リグ: profile 3 軸が実効値に届くかの A/B ----
+	if (GXGearProfileTest > 0.f && Cast<APlayerController>(GetController()))
+	{
+		static bool bProfDone = false;
+		if (!bProfDone && float(GetWorld()->GetTimeSeconds()) >= GXGearProfileTest)
+		{
+			bProfDone = true;
+			const int32 Save = ProfileIdx;
+			for (int32 i = 0; i < XGearProfiles::Num(); ++i)
+			{
+				ProfileIdx = i;
+				const XGearProfiles::FProfile& P = XGearProfiles::Get(i);
+				// 各軸を実効値に写して**届いていること**を並べる（合計一定 = 配分だけ違う の実証）
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[PROFILE] A/B %s: 速度%d→VMaxEff %.2fm/s / ネット%d→Lv 上限 %d / "
+				            "射撃%d→KB ×%.2f（合計 %d）"),
+				       *P.Name, P.Speed, VMaxEff(), P.Net, ProfileNetCapLv(),
+				       P.Shot, ProfileShotMul(P.Shot), P.Speed + P.Net + P.Shot);
+			}
+			ProfileIdx = Save;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PROFILE] A/B 判定: 3 軸が実効値へ到達（速度=VMaxEff / ネット=Lv 上限 / 射撃=KB）"
+			            "・合計は全機体で 9（配分のみ差 = 原則1 と両立）"));
+		}
+	}
 	// ---- 🔴 v40 §0 リグ: 実キー経路の切断点特定（決定論的事実 = キー同値・入力モード・フォーカス）----
 	if (GXGearBladeRealKeyTest > 0.f)
 	{
@@ -2214,6 +2319,37 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	NetCdT = FMath::Max(0.f, NetCdT - DeltaSeconds);   // v35 電磁ネット CD（docs/36 §2）
 	// ---- v38 §6 近接ブレード: CD 減衰 + 展開中の斬撃（4m 内の機体へ 1 回ずつ KB+チップ）----
 	BladeMeleeCd = FMath::Max(0.f, BladeMeleeCd - DeltaSeconds);
+	// 🔴 v40 §3: リスポーン待機中（bDying）+ 開始窓（<8s）に**次の機体を選ぶ**（数字キー 1〜N）。
+	//   死んでいる 15s を作戦会議に（docs/27 §15）。無選択なら PendingProfileIdx は前回のまま = 前回機体。
+	if (Cast<APlayerController>(GetController())
+	    && (bDying || GetWorld()->GetTimeSeconds() < 8.f))
+	{
+		if (APlayerController* SPC = Cast<APlayerController>(GetController()))
+		{
+			static const FKey NumKeys[7] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
+			                                EKeys::Five, EKeys::Six, EKeys::Seven};
+			const int32 N = FMath::Min(7, XGearProfiles::Num());
+			for (int32 i = 0; i < N; ++i)
+			{
+				const bool bDown = SPC->IsInputKeyDown(NumKeys[i]);
+				if (bDown && !bSelectPrevKeys[i])
+				{
+					PendingProfileIdx = i;
+					const XGearProfiles::FProfile& P = XGearProfiles::Get(i);
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[PROFILE] 次の機体を選択 → %s（速度%d/ネット%d/射撃%d）%s"),
+					       *P.Name, P.Speed, P.Net, P.Shot,
+					       bDying ? TEXT("〔リスポーン待機〕") : TEXT("〔開始選択〕"));
+					// 開始窓で生存中の選択は即時反映（リスポーン待機中は FinishRespawn で反映）
+					if (!bDying)
+					{
+						ApplyProfile(i, TEXT("開始選択（即時）"));
+					}
+				}
+				bSelectPrevKeys[i] = bDown;
+			}
+		}
+	}
 	if (BladeMeleeActiveT > 0.f)
 	{
 		BladeMeleeActiveT -= DeltaSeconds;
@@ -3682,6 +3818,9 @@ void AXGearPawn::ExecuteKill(AActor* Executor)
 void AXGearPawn::FinishRespawn()
 {
 	UE_LOG(LogTemp, Warning, TEXT("[B3] 要素⑤発火: 黒フェード → respawn（明転 0.6s）"));
+	// 🔴 v40 §3: リスポーンで**選んだ機体**を適用（無選択 = PendingProfileIdx は前回のまま = 前回機体）。
+	//   ApplyProfile が evo/ネット Lv をリセット = 性能持ち越しなし（§3c）
+	ApplyProfile(PendingProfileIdx, TEXT("リスポーン選択"));
 	bDying = false;
 	Body->SetRelativeLocation(FVector(0.f, 0.f, -SweepRadiusM() * M2CM + 0.35f * M2CM * 0.5f));
 	HP = HpMax;
@@ -3871,7 +4010,9 @@ void AXGearPawn::GrantOrbUnits(float Units)
 	OrbTotalF += Units;
 	AddScore(SCORE_OrbBonus * Units, TEXT("ORB"));
 	// 🔴 v39 §1c: ネット Lv も**同じ粒**（累積 OrbTotalF）で上がる（evo とは別の量 = §1b の非同期）
-	const int32 NewNetLv = (OrbTotalF >= NET_ToLv3) ? 3 : (OrbTotalF >= NET_ToLv2 ? 2 : 1);
+	// 🔴 v40 §2: profile のネット軸が**上限**を決める（低ネット機体は Lv2 止まり = 天井の機体差）
+	const int32 RawLv = (OrbTotalF >= NET_ToLv3) ? 3 : (OrbTotalF >= NET_ToLv2 ? 2 : 1);
+	const int32 NewNetLv = FMath::Min(RawLv, ProfileNetCapLv());
 	if (NewNetLv != NetLevel)
 	{
 		NetLevel = NewNetLv;
@@ -5744,6 +5885,29 @@ float AXGearPawn::NetRiseMps() const
 	// 🔴 v39 §1: ネット Lv の基準浮上速度。リグ（xgear.NetLvForce 1〜3）で Lv 別実測できる
 	const int32 Lv = (GXGearNetLvForce > 0 && IsPlayerControlled()) ? GXGearNetLvForce : NetLevel;
 	return NetRiseByLv(Lv);
+}
+
+// ---- 🔴 v40 §2 機体トレードオフ profile ------------------------------------------------
+int32 AXGearPawn::ProfileSpeedAxis() const { return XGearProfiles::Get(ProfileIdx).Speed; }
+int32 AXGearPawn::ProfileNetAxis() const   { return XGearProfiles::Get(ProfileIdx).Net; }
+int32 AXGearPawn::ProfileShotAxis() const  { return XGearProfiles::Get(ProfileIdx).Shot; }
+int32 AXGearPawn::ProfileNetCapLv() const  { return ProfileNetCap(ProfileNetAxis()); }
+
+void AXGearPawn::ApplyProfile(int32 Idx, const TCHAR* Why)
+{
+	ProfileIdx = FMath::Clamp(Idx, 0, XGearProfiles::Num() - 1);
+	// 選択時は evo・ネット Lv をリセット（性能持ち越しなし = §3c / docs/26 Q5 M-1 と両立）
+	EvoStage = 1;
+	OrbCount = 0;
+	OrbProgress = 0.f;
+	OrbTotalF = 0.f;
+	NetLevel = FMath::Min(1, ProfileNetCapLv());   // 開始 Lv1（上限は profile が決める）
+	const XGearProfiles::FProfile& P = XGearProfiles::Get(ProfileIdx);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PROFILE] %s → %s（%s / 速度%d ネット%d〔Lv 上限 %d〕 射撃%d / 合計 %d）%s"),
+	       *GetName(), *P.Name, Why, P.Speed, P.Net, ProfileNetCapLv(), P.Shot,
+	       P.Speed + P.Net + P.Shot,
+	       IsPlayerControlled() ? TEXT("") : TEXT("〔AI〕"));
 }
 
 // ---- v35 押し出す銃の被弾側（docs/36 §1）------------------------------------------------

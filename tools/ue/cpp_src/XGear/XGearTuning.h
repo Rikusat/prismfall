@@ -392,6 +392,22 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		return (Lv <= 1) ? NET_RiseLv1 : (Lv == 2 ? NET_RiseLv2 : NET_RiseLv3);
 	}
 
+	// ---- 🔴 v40 §2 機体トレードオフの軸→実効値マップ（docs/40 §2）----
+	//   速度軸 1〜5 → 最高速倍率（合計一定なので中央 3 = ×1.0）。射撃軸 → KB/サイズ倍率。
+	//   ネット軸 → ネット Lv 上限（浮上速度の天井）。いずれも「配分の違い」であって総量は不変。
+	inline float ProfileSpeedMul(int32 Axis)   // 1→0.86 / 3→1.0 / 5→1.14
+	{
+		return 1.0f + 0.07f * (FMath::Clamp(Axis, 1, 5) - 3);
+	}
+	inline float ProfileShotMul(int32 Axis)    // 1→0.7 / 3→1.0 / 5→1.3
+	{
+		return 1.0f + 0.15f * (FMath::Clamp(Axis, 1, 5) - 3);
+	}
+	inline int32 ProfileNetCap(int32 Axis)     // 1→1 / 2→2 / 3→2 / 4→3 / 5→3（低ネット = 低い天井）
+	{
+		return FMath::Clamp(1 + FMath::FloorToInt(FMath::Clamp(Axis, 1, 5) / 2.f), 1, 3);
+	}
+
 	// ---- 🔴 v39 §2 捕獲ドローンとバルーン（docs/39 §2）: 撃ち落としの UX ----
 	//   捕獲 → ドローンが PE を吊って上昇。ドローン上部の**バルーンだけが被弾点**（本体は無効）。
 	//   バルーン破裂 → ドローン失速 → PE 落下（中立）。25m 到達 → 得点 → ドローンは光になり消える。
