@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 96,
-  "total_bytes": 4943450252
+  "count": 98,
+  "total_bytes": 4950582336
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -374,6 +374,14 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/capture_drone/DRONE_01_std.glb": {
+   "bytes": 3565968,
+   "sha256": "1797225f332d6094d8ce8e11a6516737feeadfabde840fafd555fc3bc0545428",
+   "head_sha256": "8a272bcd065ccb01bd220833030dd8817c72f1a6dc9c6eb002d6d1274702441e",
+   "tail_sha256": "10633cf9b7de0c2213c5ca77b253de96357109941364b16ed126c064ef3dfdfe",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/capture_net/NET_BALL_01.glb": {
    "bytes": 2957832,
    "sha256": "1a19dc218855d577ef1178aa37e22ba579fedfb034c3fd0a1f0fb56f0ec92623",
@@ -475,6 +483,14 @@
    "sha256": "995a499b9df865b1e73aef4c061369d1c05ae5752af58fcfb2d0ad6292383f42",
    "head_sha256": "8ab0de6f738a6443cf1b7c98227bdb5c32c280bb171f00bc82a3b1826a7db203",
    "tail_sha256": "da72dcaa93f8a15eafdc008620881502ece68f0077fe65f2f6eebb6111601844",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/DRONE_01_std_ai.glb": {
+   "bytes": 3566116,
+   "sha256": "97fa118b998b6dd3d16334adcb75d6a9c6394e241f6136ad25cc03efbeec7826",
+   "head_sha256": "77af108f25aa3f49483635d1dcbfa5c75b4bdc7a697373f374ca828d8029e473",
+   "tail_sha256": "10633cf9b7de0c2213c5ca77b253de96357109941364b16ed126c064ef3dfdfe",
    "class": "build",
    "recover": "conform"
   },

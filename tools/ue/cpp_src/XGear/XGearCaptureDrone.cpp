@@ -94,6 +94,8 @@ void AXGearCaptureDrone::Setup(AXGearMob* InHeld, AXGearPawn* InOwner)
 	bActive = true;
 
 	// 本体（glb 到着まで engine Cylinder プロキシ = 平たい運搬体）
+	// BodyTopCm = 本体上面（円形マウント）の Z[cm] を**実測から算出**する（バルーンの規約アンカー）。
+	float BodyTopCm = DRONE_BalloonUpM * M2CM;   // 異常時フォールバック
 	bool bGlb = false;
 	UStaticMesh* DroneSM = ResolveDroneMesh(bGlb);
 	if (DroneSM && bGlb)
@@ -101,25 +103,32 @@ void AXGearCaptureDrone::Setup(AXGearMob* InHeld, AXGearPawn* InOwner)
 		Body->SetStaticMesh(DroneSM);
 		const FVector Span = DroneSM->GetBounds().BoxExtent * 2.f / M2CM;
 		const float MaxAxis = FMath::Max3(Span.X, Span.Y, Span.Z);
-		Body->SetRelativeScale3D(FVector(MaxAxis > 0.01f ? DRONE_BodyM / MaxAxis : 1.f));
+		const float BScale = (MaxAxis > 0.01f ? DRONE_BodyM / MaxAxis : 1.f);
+		Body->SetRelativeScale3D(FVector(BScale));
+		BodyTopCm = DroneSM->GetBounds().BoxExtent.Z * BScale;   // 上面 = 上下半径 × 適用スケール
 	}
 	else if (UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr,
 			TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
 	{
 		Body->SetStaticMesh(Cyl);
 		Body->SetRelativeScale3D(FVector(DRONE_BodyM, DRONE_BodyM, 0.18f));   // 平たい円盤運搬体
+		BodyTopCm = Cyl->GetBounds().BoxExtent.Z * 0.18f;
 	}
 	if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 1.6f))
 	{
 		Body->SetMaterial(0, Mid);   // 本体 = 捕獲者色（誰の獲物かが空に見える = docs/38 §4 継承）
 	}
 
+	// v40 §4: バルーンのアンカー = 実測した上面マウント + 半径×SeatK（glb ソケット非依存の規約算出）。
+	// 見た目（Balloon 配置）と判定（GetBalloonLoc）が同じ BalloonZCm を使う = 三一致（浮き/ズレを構造的に排除）。
+	BalloonZCm = BodyTopCm + DRONE_BalloonRM * M2CM * DRONE_BalloonSeatK;
+
 	// バルーン（上部の的・自機色より明るく = 「ここを撃て」が遠目に分かる = §2b.2 可読性）
 	if (UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
 	{
 		Balloon->SetStaticMesh(Sph);
 		Balloon->SetRelativeScale3D(FVector(DRONE_BalloonRM * 2.f));
-		Balloon->SetRelativeLocation(FVector(0.f, 0.f, DRONE_BalloonUpM * M2CM));
+		Balloon->SetRelativeLocation(FVector(0.f, 0.f, BalloonZCm));
 		// v40 §0: 的として読める明るさは保ちつつブルームを抑える（3.2→2.2）= 「巨大光球」に見えない範囲で
 		if (UMaterialInstanceDynamic* BMid = XGearMakeGlowMid(this, Tint, 2.2f))
 		{
@@ -158,14 +167,17 @@ void AXGearCaptureDrone::Setup(AXGearMob* InHeld, AXGearPawn* InOwner)
 		}
 	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[NET] 捕獲ドローン 出現（吊り %s / by %s Lv%d / 意匠リング %d / バルーン = 被弾点）"),
+	       TEXT("[NET] 捕獲ドローン 出現（吊り %s / by %s Lv%d / 意匠リング %d / 上面 %.2fm → バルーン中心 %.2fm = マウント載せ）"),
 	       Held.IsValid() ? *Held->GetName() : TEXT("?"),
-	       Owner.IsValid() ? *Owner->GetName() : TEXT("?"), NetLv, NetLv);
+	       Owner.IsValid() ? *Owner->GetName() : TEXT("?"), NetLv, NetLv,
+	       BodyTopCm / M2CM, BalloonZCm / M2CM);
 }
 
 FVector AXGearCaptureDrone::GetBalloonLoc() const
 {
-	return GetActorLocation() + FVector(0.f, 0.f, DRONE_BalloonUpM * M2CM);
+	// v40 §4: 判定も見た目と同じ BalloonZCm を使う（三一致）。未算出（0）なら旧フォールバック。
+	const float Z = BalloonZCm > 1.f ? BalloonZCm : DRONE_BalloonUpM * M2CM;
+	return GetActorLocation() + FVector(0.f, 0.f, Z);
 }
 
 float AXGearCaptureDrone::BalloonHitRM() const

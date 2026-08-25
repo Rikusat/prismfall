@@ -558,6 +558,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickRevengeRing();              // v32 §5: リベンジマーク（自分にしか見えない赤い細環）
 	TickStealTest(DeltaSeconds);    // v32 §2: スティール検証リグ（v38 §3 で休止 = 粒化）
 	TickCaptureLevTest(DeltaSeconds);   // v38 §4: 捕獲浮上の連鎖リグ（[CAPLEV] / cvar>0 のときだけ）
+	TickDroneShowTest(DeltaSeconds);    // v40 §4: 複数ドローン同時浮上（遠景の色可読 + PERFW worst）
 	TickWorstTest(DeltaSeconds);    // v32 §7-2: 最悪重なりリグ（[WORST] / cvar>0 のときだけ）
 	TickRevengeTest(DeltaSeconds);  // v32 §5: リベンジ連鎖リグ（[REVENGE] / cvar>0 のときだけ）
 	if (!bJurAudited && SessionTime() > 3.f)
@@ -4087,6 +4088,110 @@ void AXGearF1GameMode::TickCaptureLevTest(float Dt)
 		Phase = 3;
 		return;
 	}
+}
+
+// ---- v40 §4: 複数ドローン同時浮上リグ（[NET] / docs/40 §4 の実写・PERFW 用）--------------
+//  目的は 2 つ:
+//   ① 遠景の色可読性: 「空に浮かぶ複数ドローンが誰の獲物か色で読めるか」を実写で確認する。
+//      捕獲者色は自機の PointLight から採る（GetTintColor）。ここでは 1 機のプレイヤーで
+//      複数の色を出すため、捕獲の瞬間だけライト色を差し替え → StartLevitation が snapshot →
+//      即復元する（自機の見た目は不変・製品挙動に触れない）。5 色を扇状に前方展開。
+//   ② PERFW worst: 実ドローン（29,983 tris）を複数機**同時に**浮上させ続け、最悪の描画負荷を作る。
+//      浮上は 25m 到達で終わるので、同時数が Want を割ったら最寄りの空き PE を足して維持する。
+//  cvar 既定 0（リグのみ・製品には出ない）。AutoPilot 0 と併用（実カメラで見せる）。
+static float GXGearDroneShowTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearDroneShowTest(
+	TEXT("xgear.DroneShowTest"), GXGearDroneShowTest,
+	TEXT("rig only: >0 = 複数色ドローンを維持（遠景/worst） / <0 = 単機を前方 5m 低位置に固定（近景の一体感） / 0=off"));
+
+void AXGearF1GameMode::TickDroneShowTest(float Dt)
+{
+	if (GXGearDroneShowTest == 0.f)
+	{
+		return;
+	}
+	const bool bSolo = GXGearDroneShowTest < 0.f;   // <0 = 近景ソロ（1 機・前方 5m・再捕獲しない）
+	const float Trigger = FMath::Abs(GXGearDroneShowTest);
+	const float T = SessionTime();
+	if (T < Trigger)
+	{
+		return;
+	}
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P)
+	{
+		return;
+	}
+	UPointLightComponent* PL = P->FindComponentByClass<UPointLightComponent>();
+	if (!PL)
+	{
+		return;   // 自機のアンダーグロー未解決（開始直後）— 次フレームで
+	}
+
+	static const FLinearColor Palette[5] = {
+		FLinearColor(0.25f, 0.55f, 2.0f),   // 青（自機の既定）
+		FLinearColor(2.0f, 0.85f, 0.15f),   // 橙
+		FLinearColor(0.30f, 2.0f, 0.45f),   // 緑
+		FLinearColor(2.0f, 0.30f, 1.6f),    // マゼンタ
+		FLinearColor(0.30f, 1.6f, 2.0f),    // シアン
+	};
+	static int32 ColorIdx = 0;
+	static float NextT = 0.f;
+
+	// 現在の同時浮上数
+	int32 Lev = 0;
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		if (*It && (*It)->IsLevitating()) { ++Lev; }
+	}
+	const int32 Want = bSolo ? 1 : 6;   // 近景=1 機で固定 / 遠景=6 機を維持（worst 条件）
+	if (Lev >= Want || T < NextT)
+	{
+		return;
+	}
+	// 最寄りの空き PE
+	AXGearMob* Best = nullptr;
+	float BestD = 1e12f;
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		AXGearMob* M = *It;
+		if (!M || M->MobState == EMobState::Dead || M->MobState == EMobState::Return
+		    || M->IsLevitating())
+		{
+			continue;
+		}
+		const float D = FVector::DistSquared(M->GetActorLocation(), P->GetActorLocation());
+		if (D < BestD) { BestD = D; Best = M; }
+	}
+	if (!Best)
+	{
+		return;
+	}
+	// 配置: 近景=前方 5m 正面（一体感の寄り） / 遠景=前方 10〜14m に扇状展開（色が分離して読める）
+	const float Ang = bSolo ? 0.f : (float)((ColorIdx % 5) - 2) * 12.f;   // -24..+24°
+	const FVector F = P->GetActorForwardVector().GetSafeNormal2D().RotateAngleAxis(Ang, FVector::UpVector);
+	const float DistM = bSolo ? 5.f : (10.f + 2.f * (float)(ColorIdx % 3));
+	FVector L = P->GetActorLocation() + F * DistM * M2CM;
+	L.Z = P->GetActorLocation().Z;
+	Best->RigMoveHome(L);
+	// 捕獲の瞬間だけライト色 + ネット Lv を差し替え（StartLevitation/Drone::Setup が同期 snapshot）→ 即復元。
+	// 遠景: Lv 1/2/3 と 5 色を巡回 = 意匠リング 1/2/3 本と色が空に混在（Lv/所有者の見分けを実写 / item 8）。
+	// 近景: 青・Lv2（アーム + リング 2 本が寄りで読める）。
+	const int32 UseColor = bSolo ? 0 : (ColorIdx % 5);
+	const int32 UseLv = bSolo ? 2 : (1 + (ColorIdx % 3));
+	const FLinearColor Save = PL->GetLightColor();   // GetLightColor は FLinearColor を返す
+	const int32 SaveLv = P->NetLevel;
+	PL->SetLightColor(Palette[UseColor]);
+	P->NetLevel = UseLv;
+	Best->StartLevitation(P);
+	PL->SetLightColor(Save);
+	P->NetLevel = SaveLv;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[NET] DroneShowTest%s: 捕獲 %s → 色#%d Lv%d / 同時浮上 %d→%d（目標 %d）"),
+	       bSolo ? TEXT("(近景ソロ)") : TEXT(""), *Best->GetName(), UseColor, UseLv, Lev, Lev + 1, Want);
+	++ColorIdx;
+	NextT = T + 0.6f;   // 連続捕獲の間隔
 }
 
 // ---- v32 §7-2: 相互作用マトリクスの最悪重なりリグ（docs/32）------------------------------

@@ -45,6 +45,10 @@ private:
 	bool bActive = false;
 	bool bBalloonBurst = false;
 	float Spin = 0.f;
+	// v40 §4: バルーンのアンカー Z（cm）。glb ソケットに依存せず**実測した本体上面 + 半径**で
+	// 規約算出（円盤マウント上に載る / 個体差に強い = ネット球の三球編隊と同流儀）。
+	// 見た目（Balloon コンポーネント）と判定（GetBalloonLoc）の両方がこの一値を使う = 三一致。
+	float BalloonZCm = 0.f;
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;      // 本体（被弾無効）

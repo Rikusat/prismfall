@@ -495,5 +495,21 @@
   "frames": 35238,
   "extra": "xgear.BladeMeleeTest 480, xgear.TurfTest 60, xgear.TurfLifeMul 20, xgear.KingTestSec 90",
   "when": "2026-08-25 21:30"
+ },
+ {
+  "label": "v40_drone_worst",
+  "build": "v40",
+  "map": "XGear_F2",
+  "res": "1600x900",
+  "avg_ms": 13.9,
+  "steady_ms": 13.9,
+  "game_ms": 10.7,
+  "render_ms": 12.8,
+  "gpu_ms": 13.2,
+  "bottleneck": "GPU",
+  "nan": 0,
+  "frames": 35502,
+  "extra": "xgear.DroneShowTest 6",
+  "when": "2026-08-25 22:43"
  }
 ]

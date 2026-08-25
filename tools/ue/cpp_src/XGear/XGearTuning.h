@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v40 (2026-08-25 5例目是正/実キー経路/画素判定/機体選択/トレードオフ/ゲージ移設)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v40 (2026-08-25 5例目是正/実キー経路/画素判定/機体選択/トレードオフ/ゲージ移設 + DRONE_01 受け入れ:conform1.0m/バルーン規約載せ/多ドローンリグ)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -412,8 +412,10 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	//   捕獲 → ドローンが PE を吊って上昇。ドローン上部の**バルーンだけが被弾点**（本体は無効）。
 	//   バルーン破裂 → ドローン失速 → PE 落下（中立）。25m 到達 → 得点 → ドローンは光になり消える。
 	constexpr float DRONE_HangM       = 1.6f;    // ドローン本体を PE の何 m 上に置くか（吊り）
-	constexpr float DRONE_BalloonUpM  = 1.3f;    // バルーンをドローン本体の何 m 上に置くか（狙う的）
+	constexpr float DRONE_BalloonUpM  = 1.3f;    // v40: 上面を実測できない異常時のフォールバック位置（下記 SeatK が既定経路）
 	constexpr float DRONE_BalloonRM   = 0.55f;   // バルーンの見た目 = 被弾判定半径（三一致）
+	constexpr float DRONE_BalloonSeatK = 0.90f;  // v40 §4: バルーン中心 = 実測本体上面 + 半径×SeatK。
+	                                             // 1.0=接点で載る / <1=わずかに沈めてマウントに座らせる（浮きを消す）
 	constexpr float DRONE_BodyM       = 1.0f;    // ドローン本体の見た目寸法（DRONE_01 conform 規格）
 	constexpr float SHOT_LevitateHitRM = 2.0f;  // 浮上中 PE の撃墜判定半径（collision 無効中の固定値）
 

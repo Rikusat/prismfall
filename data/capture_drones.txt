@@ -1,5 +1,5 @@
 # v39 §2 捕獲ドローンのレジストリ（docs/39 §2 / blade_shots.txt と同形式）
 # id | 表示名 | mesh（assets/ai_processed/<mesh の stem>_ai.glb を 02 が取込。STD_PROXY = engine プロキシ）
 # raw の正典配置 = assets/ai_models/capture_drone/DRONE_01_std.glb（全長 1.0m・無彩色発光・tris ≤25,000・Ric 生成予定）
-# glb 到着後: mesh 列を DRONE_01_std.glb に差し替え → 02 → ready（起動ログの [NET] ドローン uasset 実測で検品完結）
-DRONE_01_std | 捕獲ドローン | STD_PROXY
+# v40 §4: glb 到着 → mesh 列を DRONE_01_std.glb に差し替え済み（02 が取込・起動ログ [NET] ドローン uasset 実測で検品）
+DRONE_01_std | 捕獲ドローン | DRONE_01_std.glb

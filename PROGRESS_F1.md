@@ -3163,6 +3163,12 @@ glb 機（registry mesh ≠ STD_PROXY）は**外殻の無彩色 PBR を差し替
 - [x] v40-2: 機体トレードオフ（gear_profiles.txt 7 機体・合計 9 機械検証・3 軸実効到達 A/B・AI 割当・Q5 改訂不要）= 25e89d8
 - [x] v40-3: リスポーン/開始の機体選択パネル（名+三軸バー・数字キー・無選択=前回・持ち越しなし）= 25e89d8
 - [x] v40-4: DRONE_01 受け入れ経路（v39 の capture_drones.txt + ResolveDroneMesh + ready 配布で整備済み・glb 到着待ち）
+- [x] v40-4b: **DRONE_01_std.glb 着地**（Ric 配置）。検品 tris 29,983〔25k 超 → Nanite 逃げず PERFW 採否〕/
+      matrix ×1.8926 → conform 1.0m（BIN sha 一致）/ uasset 実測 1.00×1.00×0.42m → 1.00m 正規化 + AddToRoot /
+      registry 差し替え STD_PROXY→実 glb / バルーン = 実測本体上面 0.21m + 半径×0.90 = 中心 0.71m マウント載せ
+      （見た目=判定 三一致・個体差に強い）/ tint 5 色 × Lv1/2/3 リング 実写 / シルエット区別（円盤+吊り vs 球）/
+      BalloonTest 非回帰 end-to-end / [FEAT] 大球体 0 件（クリーム球 = cry1 26m 景観・金 PE のブルーム）。
+      リグ xgear.DroneShowTest（>0 遠景6機/worst・<0 近景ソロ）追加。REPORT_v40_drone.txt
 - [x] v40 統合検証: 8 分 浮上完了 93・スコア 6,347（v39 系列・機構連続）/ census 大球体湧きなし /
       ベンチ 8/8 / NaN 0 / PERFW 14.1ms（71fps・v39 比 −1.4 = バルーン減光）/ 版間比較 帯内 /
       glow-check 大球体なし / 冷ラン ✅ + REPORT_v40.txt。ブレード斬撃リング・機体選択パネル 実写 ✅

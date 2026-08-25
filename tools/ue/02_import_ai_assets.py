@@ -73,6 +73,10 @@ KEYS = [
     # v37.1: 三球ボーラスの球（docs/37 §1a。raw = capture_net/ が正典・検品 = tris 19,415
     # 〔目安 8k 超過 → PERFW 実測で採否 = blade/semtex と同法〕・無彩色・conform 0.2m 焼き）
     "NET_BALL_01",
+    # v40 §4: 捕獲ドローン本体（docs/40 §4。raw = capture_drone/DRONE_01_std.glb が正典・
+    # 検品 = tris 29,983〔規格 25k 超過 → Nanite に逃げず PERFW 実測で採否 = semtex/net_ball と同法〕・
+    # 無彩色白・matrix 個体 ×1.8926 を conform で 1.0m へ焼き・上面マウント/下向きアームは規約位置で算出）
+    "DRONE_01_std",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}

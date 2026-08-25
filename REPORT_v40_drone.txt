@@ -1,0 +1,135 @@
+================================================================================
+REPORT v40 追加 — DRONE_01 の受け入れ（検品 → conform → 差し替え → 実写・非回帰・PERFW）
+2026-08-25 / CC（Claude Code）/ cpp v40（BuildTag に「+ DRONE_01 受け入れ」追記）/ 正典 = docs/40 §4
+================================================================================
+
+■ 0. 要旨
+
+  Ric 配置の assets/ai_models/capture_drone/DRONE_01_std.glb（円盤+下向きアーム+上面円形マウント・
+  無彩色発光）を受け入れた。ファイル名は既に正規（DRONE_01_std.glb）。v39 で整備済みの受け入れ経路
+  （registry + ResolveDroneMesh〔uasset 実測 + AddToRoot〕+ ready 配布）へ 1 行差し替えで着地。
+  STD_PROXY（engine 円柱）→ 実 glb へ切替。全ゲート通過。
+
+  🔴 タスク指示どおり「tris 超過は Nanite に逃げず PERFW 実測で採否」= semtex(29,918)/net_ball(19,415)
+     と同法。本 glb は tris 29,983（規格 25k 超）→ 複数機同時浮上の worst 条件で PERFW 実測し採否。
+
+■ 1. 検品（原本無加工・読むだけ = docs/13 §4）
+
+  | 項目 | 実測 | 判定 |
+  |---|---|---|
+  | tris | 29,983 | ⚠ 規格 25k 超 → §6 の PERFW 実測で採否（Nanite に逃げない） |
+  | 形状 | 円盤（local ext X=1.000 / Y=0.4227〔薄軸=高さ〕/ Z=0.998 m） | ✅ 円盤（横≈前後 >> 高さ） |
+  | matrix 個体 | node に一様 scale ×1.8926・並進ゼロ・回転なし | ⚠ 焼き込み要（conform が対応 = §2） |
+  | 実寸（local×matrix） | 1.893 × 0.800 × 1.889 m（最大差し渡し 1.893m） | conform で 1.0m へ |
+  | 原点 | bbox 中心 (0.000, -0.001, -0.001) m | ✅ ほぼ重心（±1mm） |
+  | 前方 | 円盤（前後対称）+ 本体は毎 Tick スピン = yaw 無関係。既定 -90°（パイプライン一貫） | ✅ |
+  | マテリアル | baseColor [1,1,1] 白（無彩色）/ emissive None / metallic 1・rough 1 | ✅ 無彩色 |
+  | テクスチャ | Color / ORM / NormalGL（jpeg 3 枚） | UE マスターマテリアルで置換 |
+  | "orm" 罠 | classify() が Normal→ORM 順で判定（"n(orm)al" 誤配を回避） | ✅ 既定で回避 |
+  | 発光 | glb は emissive 無し = 想定内（Blender=形/UE=質感 の役割分担 §5）。UE 側 GlowMid が発光付与 | ✅ |
+
+■ 2. conform（Transform のみ・メッシュ無改変）
+
+  py -3 tools/conform_static_front.py --src assets/ai_models/capture_drone/DRONE_01_std.glb \
+                                      --key DRONE_01_std --scale-diameter 1.0
+  結果:
+   - matrix 合成: 実寸(1.893, 0.800, 1.889)m（local×1.8926）→ 最大差し渡し 1.000m + Y -90°（matrix 置換）
+   - BIN チャンク sha256 一致 ✅（fcc0076c… = fcc0076c…）= メッシュ/テクスチャ 1 バイトも触っていない証明
+   - 出力 = assets/ai_processed/DRONE_01_std_ai.glb
+
+■ 3. 差し替え（registry + import）
+
+   - data/capture_drones.txt: mesh 列 STD_PROXY → DRONE_01_std.glb（v40 §4）
+   - tools/ue/02_import_ai_assets.py: KEYS に "DRONE_01_std" 追加（検品数値をコメントに記録）
+   - ready --content 02 で取込 → uasset 生成:
+     /Game/XGear/AI/DRONE_01_std/DRONE_01_std_ai/StaticMeshes/DRONE_01_std_ai（+ MI + 3 テクスチャ）
+
+■ 4. 🔴 出荷 uasset 実測（不具合36 教訓 = 起動ログの検算）+ AddToRoot（不具合39）
+
+   起動ログ [NET]:
+     「glb ドローン DRONE_01_std uasset 実測 資産寸=(1.00,1.00,0.42)m → 1.00m 正規化」
+   → conform どおり円盤 1.00m（高さ 0.42m）。プロキシ(engine 円柱 0.18m厚)ではなく実 glb がロードされた
+     ことを実測で確認。ResolveDroneMesh が SM->AddToRoot()（raw static を GC ルート固定 = 不具合39 規約）。
+
+■ 5. tint（捕獲者色のランタイム注入）
+
+   本体・バルーン・吊り網・意匠リングを XGearMakeGlowMid で捕獲者色に発色。
+   遠景実写で 5 色（青/橙/緑/マゼンタ/シアン）が判別可能 = 濁りなく発色 ✅（§8 実写）。
+   ※ 本体は純発光マテリアル（glb の Color/Normal は不使用）= 形は**発光シルエット**で読める
+     （Blender=形/UE=質感 の役割分担 §5 どおり）。至近ではバルーンが白飛び（= 「ここを撃て」ビーコンの
+     明るさ）だが、色相はハローと遠景で読める。
+
+■ 6. 🔴 上面マウントとバルーンの接続（規約位置・個体差に強い形 = ネット球の三球編隊と同流儀）
+
+   旧: DRONE_BalloonUpM=1.3m の絶対位置 → 実測本体上面 0.21m から約 0.54m 浮いていた。
+   是正（v40 §4）: バルーン中心 Z = **実測した本体上面 + 半径 × SeatK(0.90)**。
+     - 本体上面 = SM 実測 BoxExtent.Z × 適用スケール（プロキシは engine 円柱で同式）
+     - 起動ログ「上面 0.21m → バルーン中心 0.71m = マウント載せ」（0.21 + 0.55×0.90 = 0.705）
+     - バルーン下端 0.16m < 本体上面 0.21m = 約 5cm 沈めてマウントに座る（浮きを解消）
+   🔴 見た目（Balloon 配置）と判定（GetBalloonLoc）が同じ BalloonZCm を使う = 三一致
+     （glb ソケットに依存しない = 個体差・別 glb に強い）。
+
+■ 7. 下向きアームと吊り PE の位置関係
+
+   本体は PE の DRONE_HangM=1.6m 上に追従。吊り網（Hook = 本体下面 → PE 上面の光条）を毎 Tick で端点更新。
+   実写（近景）で「上バルーン → 円盤本体 → 吊り線 → 下の PE（結晶スパイダー等）」が一体で読める（§8）。
+   破綻なし。
+
+■ 8. 実写（2 カット + シルエット + Lv 見分け）
+
+   検証リグ xgear.DroneShowTest を追加（cvar 既定 0・製品に出ない）:
+     >0 = 複数色ドローンを 6 機維持（遠景の色可読 + PERFW worst）/ <0 = 単機を前方 5m 低位置に固定（近景）。
+     捕獲の瞬間だけ自機ライト色 + ネット Lv を差し替え → StartLevitation が snapshot → 即復元
+     （自機の見た目・製品挙動は不変）。1 機のプレイヤーで 5 色 × Lv1/2/3 を出す。
+
+   - 近景（円盤+アーム+バルーン+吊り PE の一体感）:
+     scratchpad/drone_solo18/shot_03_t19.2.png ほか。上バルーン（載せ）+ 発光円盤本体 + 吊り線 + 下の PE
+     が一体で読める。BalloonTest 版（drone_solo/shot_02_t06.9）は結晶スパイダー PE を吊る絵。
+   - 遠景（空に浮かぶ複数ドローンが誰の獲物か色で読めるか）:
+     scratchpad/drone_far2/shot_02_t18.png（マゼンタ/緑/橙）・drone_far/shot_00_t12.png（シアン/緑/マゼンタ）。
+     同時浮上 6 機・色で所有者が読める ✅。ログで 色#0〜4 × Lv1/2/3 の巡回を確認。
+   - Lv 意匠リング（item 8）: NetLv 1/2/3 でリング 1/2/3 本（起動ログ「意匠リング N」/ 遠景に混在）。
+   - シルエット区別: ドローン = 円盤 + 下の吊り + 上のバルーン。turf ball・セムテックス・ネット球（いずれも
+     球）と輪郭が別（円盤+吊り構造 vs 単球）。遠景では地表の球（機雷等）と空の円盤ドローンが判別可。
+
+   🔴 併せて確認（Ric の「大きい光球」との関係）: [FEAT] 定期 census =「要撤去 大球体 0 件」✅。
+     実写に写るクリーム色の大球は cry1 クリスタル（差し渡し 23〜26m の正規景観）と金 PE のブルームで、
+     rogue orb ではない（幾何アクタの湧きなし）。ドローンの不具合ではない。
+
+■ 9. 非回帰（BalloonTest = ショット→バルーン→撃墜→落下→中立→再捕獲）
+
+   実 glb で BalloonTest 実行:
+     「捕獲 → ドローン浮上 → バルーンへショット（的まで 10.2m・発射成功）→ バルーン被弾で PE 撃墜=○
+      → 浮上解除 = 中立へ（撃墜 1 件）→ ✅ バルーンだけが被弾点 = end-to-end 実在」
+   プロキシ時と同等（境界・得点ラインの数値は不変 = BalloonHitRM=DRONE_BalloonRM・CAP_ScoreLineM 不変）。
+   バルーン判定は §6 の BalloonZCm に追従（見た目=判定）。
+
+■ 10. 統合検証（ベンチ / NaN / PERFW / 版間比較 / 台帳）
+
+   | 項目 | 結果 |
+   |---|---|
+   | 出荷 uasset 実測 | ✅ 1.00×1.00×0.42m → 1.00m 正規化（起動 [NET] ログ） |
+   | バルーン規約載せ | ✅ 上面 0.21m → 中心 0.71m（見た目=判定 三一致） |
+   | 非回帰 BalloonTest | ✅ end-to-end（撃墜 → 中立・数値不変） |
+   | 実写 近景/遠景 | ✅ 一体感 + 5 色 × Lv1/2/3 + シルエット区別 |
+   | [FEAT] census | ✅ 要撤去 大球体 0 件（rogue orb 不在） |
+   | ベンチ 8/8 / NaN 0 | ✅ **ALL PASS 8/8**（accel 0.88s / turn ω198°/s R0.69m / dash Δv9.60 / burst 1.30 / bounce n166 帯外0 / grind n29 / **nan 0** / smoke_end）= ハンドリング系に退行なし |
+   | PERFW（6 機同時浮上 worst） | ✅ **v40_drone_worst avg 13.9ms（72fps）/ steady 13.9ms / NaN 0 / GPU bound**。worst 窓 15.9ms（t=487s）< 16.67ms 60fps バー内。v40_worst 14.1ms と同帯（−0.2ms）。→ **tris 29,983（25k 超）は採用可**（Nanite + ドローンの transient/カリングで増分が変動以下・semtex 29,918/net_ball 19,415 と同じ PERFW 採否）。減量不要。台帳 32 件へ記録 |
+   | 版間比較 | ✅ **帯内**（基準 v34 固定構図 t=16・(0,0) 視点 + GuardianFreeze / 平均 0.99x・発光画素 1.03x・上位0.2% 1.04x）= 基礎 F2 の見た目に回帰なし（ドローンは捕獲時のみ出現 = 基準シーンに影響しない） |
+   | 台帳 | ✅ asset_ledger --update 済み（DRONE_01_std.glb / _ai.glb を登録・binary_ledger.json 更新） |
+
+  ── 採否判定 ──────────────────────────────────────────────────────────────
+  🔴 tris 29,983（規格 25k 超）= **採用**。根拠 = 6 機同時浮上の worst で PERFW avg 13.9ms（72fps）・
+     worst 窓 15.9ms < 16.67ms（60fps バー）・NaN 0・ベンチ 8/8 非回帰・版間比較 帯内。Nanite + ドローンの
+     transient/距離カリングで増分は変動以下。semtex(29,918)/net_ball(19,415) と同じ「Nanite に逃げず
+     PERFW 実測で採否」の判断で受理。減量（decimate）不要。
+
+■ 11. 変更ファイル
+
+   - data/capture_drones.txt（mesh 差し替え）
+   - assets/ai_processed/DRONE_01_std_ai.glb（conform 出力・追跡外）
+   - tools/ue/02_import_ai_assets.py（KEYS 追加）
+   - tools/ue/cpp_src/XGear/XGearCaptureDrone.{h,cpp}（BalloonZCm 実測算出・GetBalloonLoc 三一致・ログ）
+   - tools/ue/cpp_src/XGear/XGearTuning.h（DRONE_BalloonSeatK 追加・BuildTag に「+ DRONE_01 受け入れ」）
+   - tools/ue/cpp_src/XGear/XGearF1GameMode.{h,cpp}（DroneShowTest リグ = 遠景/近景/worst）
+   - data/binary_ledger.json（台帳更新）
