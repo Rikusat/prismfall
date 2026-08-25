@@ -632,6 +632,15 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float CAM_V10Pitch       = -1.f;   // 指示帯 −2〜0
 	constexpr float CAM_V10ScreenLift  = 8.5f;   // カメラ相対ピッチ（deg）= 下 15% 相当（10 は沈みすぎ・実見調整）
 
+	// ---- v38 §2 カメラ候補（docs/38 §2 = 上空が見えるアングル。xgear.CamPreset で切替・A/B 実写）----
+	//   🔴 preset 0 = **v10 確定（Ric「100点」）を完全不変**で保持（既定）。1/2 が上方視界を広げる候補。
+	//   各候補は基底ピッチ・高さ・アーム長・ScreenLift を組で持つ（走行の距離感を壊さない範囲で較正）。
+	constexpr int32 CAM_PresetCount = 3;
+	constexpr float CAM_PresetPitch[CAM_PresetCount]  = { CAM_V10Pitch, 2.5f, 4.0f };
+	constexpr float CAM_PresetHeightM[CAM_PresetCount] = { CAM_V10HeightM, 0.85f, 1.15f };
+	constexpr float CAM_PresetArmM[CAM_PresetCount]   = { CAM_V10ArmLenM, 3.3f, 3.6f };
+	constexpr float CAM_PresetLift[CAM_PresetCount]   = { CAM_V10ScreenLift, 6.5f, 5.0f };
+
 	// ---- v10 タスク2: 前照灯（光量で進行方向を示す。HUD 矢印は使わない = Ric 指示）
 	constexpr float HL_RangeM      = 100.f;  // v10.1: 80 → 100（Ric「光量まだ上げて」= +50% 起点）
 	// v11.2「海底の潜水艦」: コーン境界を締める（inner を outer に寄せると縁が立つ）

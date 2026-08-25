@@ -113,6 +113,11 @@ static float GXGearCamPitch = -999.f;
 static FAutoConsoleVariableRef CVarXGearCamPitch(
 	TEXT("xgear.CamPitch"), GXGearCamPitch,
 	TEXT("rig only: override camera pitch in degrees (-999 = design value). 天の扉/目の撮影用"));
+// v38 §2: カメラ候補の切替（0 = v10 確定〔Ric「100点」・不変〕/ 1 = 上空穏やか / 2 = 機体映え・見晴らし）
+static int32 GXGearCamPreset = 0;
+static FAutoConsoleVariableRef CVarXGearCamPreset(
+	TEXT("xgear.CamPreset"), GXGearCamPreset,
+	TEXT("v38 §2: カメラ候補 0=v10 確定(既定・不変) / 1=上空穏やか / 2=機体映え。A/B 実走比較用"));
 
 // v9.2 操作性ロールバック二段（Ric 所見「機微感が増して操作性悪化」の切り分け = docs/18 §12g）:
 //  第1段 xgear.CamV2   : 0(既定) = カメラ演出 OFF（v8.1 の固定的挙動 + v9.2 没入アングル）
@@ -2689,7 +2694,13 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	// v9.2 没入アングル（Ric「俯瞰で没入感がない」→ 動画1 再解析: 低く・近く・機体は画面下 1/3。
 	// 「アングルは低く固定的に・余計な動きはしない」= ロールバックと両立する静的変更）
 	// v10 タスク1: 実演動画の構図（機体下 1/6・カメラ同高・ScreenLift +10° = 下15%相当）
-	float ArmM = CAM_V10ArmLenM * (1.f + CAM_ArmEvo * (E - 1));
+	// v38 §2: CamPreset で候補切替（0 = v10 確定・不変）。基底ピッチ/高さ/アーム/ScreenLift を組で選ぶ
+	const int32 CamP = FMath::Clamp(GXGearCamPreset, 0, CAM_PresetCount - 1);
+	const float PresetArm = CAM_PresetArmM[CamP];
+	const float PresetHeight = CAM_PresetHeightM[CamP];
+	const float PresetPitch = CAM_PresetPitch[CamP];
+	const float PresetLift = CAM_PresetLift[CamP];
+	float ArmM = PresetArm * (1.f + CAM_ArmEvo * (E - 1));
 	if (bVulnerable)
 	{
 		ArmM *= CAM_VulnArmMul;   // 圧迫感（既存ビネットと結線 = docs/18 §8）
@@ -2713,7 +2724,7 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	CamZoomMul = FMath::FInterpTo(CamZoomMul, ZoomTgt, Dt, CAM_ZoomRate);
 	ArmM *= CamZoomMul;
 	SpringArm->TargetArmLength = ArmM * M2CM;
-	SpringArm->SocketOffset = FVector(0.f, 0.f, CAM_V10HeightM * M2CM);
+	SpringArm->SocketOffset = FVector(0.f, 0.f, PresetHeight * M2CM);   // v38 §2: 候補の高さ
 	SpringArm->bUsePawnControlRotation = false;
 	SpringArm->bEnableCameraLag = true;
 	SpringArm->CameraLagSpeed = 1.f / CAM_LagPos;
@@ -2768,10 +2779,11 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	// v25 撮影リグ: 天の扉（仰角 25〜43°）と目は**既定のほぼ水平カメラ（-1°）では画角外**。
 	//    「実見できなかった」を実装の不在と取り違えないために、撮影時だけ見上げる。
 	//    既定 -999 = 無効 = 実プレイ経路は完全に不変。
-	// v36: リーンのピッチ・オフセット層（docs/37 §2。基底 CAM_V10Pitch は不変のまま加算）
+	// v36: リーンのピッチ・オフセット層（docs/37 §2。基底 = 候補ピッチ。リーンは加算のまま）
+	// v38 §2: 基底 CAM_V10Pitch → PresetPitch（preset 0 は v10 と同値 = 既定は完全不変）
 	const float Pitch = (GXGearCamPitch > -900.f)
 		? GXGearCamPitch
-		: CAM_V10Pitch + LeanPitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
+		: PresetPitch + LeanPitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
 	// ドリフトバンクも CamV2 でのみ
 	const float RollTgt = (bDyn && bHndDrifting) ? -HndSteer * CAM_DriftBankDeg : 0.f;
 	CamRollSmooth = FMath::FInterpTo(CamRollSmooth, RollTgt, Dt, 5.f);
@@ -2809,8 +2821,9 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	CamFov = FMath::FInterpTo(CamFov, Target, Dt, 6.f);
 	Camera->SetFieldOfView(CamFov);
 	// v10: ScreenLift = カメラ相対ピッチ（機体を画面下へ沈める。レンズシフトの等価）+ Burst ロール
+	// v38 §2: 候補ごとに ScreenLift を組で再較正（上方視界を広げる候補は沈めを緩める）
 	Camera->SetRelativeRotation(
-		FRotator(CAM_V10ScreenLift, 0.f, IsBursting() ? 2.f * SpinDir : 0.f));
+		FRotator(PresetLift, 0.f, IsBursting() ? 2.f * SpinDir : 0.f));
 }
 
 // ---- 二種ボット検証（docs/25 §8d / F-2 仕上げで正典化） ----------------------------
