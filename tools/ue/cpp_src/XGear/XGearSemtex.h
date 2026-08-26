@@ -46,7 +46,12 @@ public:
 private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> Blink;
+	// 🔴 v42 §4: アイテム化（透明箱 + 緑の下光 + 回転 = アイテムの視覚文法・緑=拾得 docs/16）
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Case;   // 透明なガラス箱
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> GreenLight;   // 下からの緑ライト
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> CaseMid = nullptr;
 	float T = 0.f;
+	float Spin = 0.f;
 };
 
 // 投擲後の弾体（放物線・投擲者色の光 = 誰が・どこへ、が読める / docs/35 §2 可読性）

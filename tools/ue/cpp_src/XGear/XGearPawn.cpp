@@ -309,6 +309,14 @@ static FAutoConsoleVariableRef CVarXGearBladeSwingTest(
 	TEXT("xgear.BladeSwingTest"), GXGearBladeSwingTest,
 	TEXT("v41 §1: この秒以降 V を実入力パスから連打（空振りでも発動+視覚を証明・扇内の機体数をログ。0=無効）"),
 	ECVF_Cheat);
+// 🔴 v42 §0 球体の同定（5版継続）: カーソル位置からワールドへライントレース → 当たったアクタの
+//   クラス名・キー・実寸・発光を**その場でログ**（推測でなく同定・docs/42 §0c・docs/13 §17.4）。
+//   > 0 の秒に 1 回発火。カーソル trace に加え、前方コーンの大型アクタも列挙（自己同定用の候補）。
+static float GXGearWhatIsThat = 0.f;
+static FAutoConsoleVariableRef CVarXGearWhatIsThat(
+	TEXT("xgear.WhatIsThat"), GXGearWhatIsThat,
+	TEXT("v42 §0: この秒にカーソル→ライントレースで当たったアクタを同定ログ + 前方大型アクタ列挙。0=無効"),
+	ECVF_Cheat);
 // v37 診断リグ（不具合40）: 上空射撃の即時破片 — 推測禁止の切り分け（何に当たっているか）
 static float GXGearElevShotDiag = 0.f;
 static FAutoConsoleVariableRef CVarXGearElevShotDiag(
@@ -425,6 +433,7 @@ const TArray<FProfile>& All()
 					P.Net = FMath::Clamp(FCString::Atoi(*F[3].TrimStartAndEnd()), 1, 5);
 					P.Shot = FMath::Clamp(FCString::Atoi(*F[4].TrimStartAndEnd()), 1, 5);
 					if (F.Num() >= 6) { P.Desc = F[5].TrimStartAndEnd(); }   // v41 §3b: 一行説明
+					if (F.Num() >= 7) { P.Image = F[6].TrimStartAndEnd(); } // v42 §2: ヒーロー画像キー
 					// 🔴 合計 = 9 の機械検証（合計が違う = 蓄積で序列が決まる = 原則1 違反）
 					if (P.Speed + P.Net + P.Shot != 9)
 					{
@@ -2307,6 +2316,16 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			MPhase = 3;
 		}
 	}
+	// 🔴 v42 §0: カーソルの先を同定（球体問題の決着）。指定秒に 1 回発火。
+	if (GXGearWhatIsThat > 0.f && Cast<APlayerController>(GetController()))
+	{
+		static bool bWitDone = false;
+		if (!bWitDone && float(GetWorld()->GetTimeSeconds()) >= GXGearWhatIsThat)
+		{
+			bWitDone = true;
+			WhatIsThat();
+		}
+	}
 	// 🔴 v41 §1c リグ: 空振り証明（周囲無人で V を実入力パスから連打 → 発動+視覚+扇内人数を実機ログ+実写で）
 	if (GXGearBladeSwingTest > 0.f && Cast<APlayerController>(GetController()))
 	{
@@ -2401,6 +2420,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	BladeMeleeCd = FMath::Max(0.f, BladeMeleeCd - DeltaSeconds);
 	RejectFlashT = FMath::Max(0.f, RejectFlashT - DeltaSeconds);   // v41.1: 拒否明滅の減衰
 	RejectSoundCd = FMath::Max(0.f, RejectSoundCd - DeltaSeconds); // v41.1: 拒否音の間引き
+	BladeLungeT = FMath::Max(0.f, BladeLungeT - DeltaSeconds);     // v42 §1②: 薙ぎの傾き動作の減衰
 	// 🔴 v40 §3: リスポーン待機中（bDying）+ 開始窓（<8s）に**次の機体を選ぶ**（数字キー 1〜N）。
 	//   死んでいる 15s を作戦会議に（docs/27 §15）。無選択なら PendingProfileIdx は前回のまま = 前回機体。
 	if (Cast<APlayerController>(GetController())
@@ -2445,14 +2465,24 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		{
 			BladeMarker->AddLocalRotation(FRotator(0.f, 2000.f * DeltaSeconds, 0.f));
 		}
-		// 刃線: 中心 → 外周へ伸びる太い箱を扇の現在角へ向ける（Cube 100cm を長さ RM に伸ばす・胸高で明瞭）
+		// 刃の実体（BLADE_01）or フォールバック刃線（Cube）を扇の現在角へ向けて配置（胸高で明瞭）
 		const float BladeH = 0.9f * M2CM;   // 走査面の高さ（チェイスカムから読める高さ）
 		if (BladeSlash)
 		{
-			const float LenCm = BLADE_MeleeRM * M2CM;
-			BladeSlash->SetRelativeRotation(LocalSweep.Rotation());
-			BladeSlash->SetRelativeScale3D(FVector(LenCm / 100.f, 0.5f, 0.8f));   // X=長さ / Y=幅太め / Z=高
-			BladeSlash->SetRelativeLocation(LocalSweep * (LenCm * 0.5f) + FVector(0.f, 0.f, BladeH));
+			BladeSlash->SetRelativeRotation(LocalSweep.Rotation());   // 刃の長軸(+X)を扇の現在角へ = radial に薙ぐ
+			if (bBladeMeshIsGlb)
+			{
+				// 🔴 v42 §1①: 実体のクリスタル刃（~BLADE_MeleeMeshM）。中心→外周へ薙ぐ位置に置く
+				BladeSlash->SetRelativeScale3D(FVector(BladeMeshScale));
+				BladeSlash->SetRelativeLocation(LocalSweep * (BLADE_MeleeRM * 0.45f * M2CM)
+				                                + FVector(0.f, 0.f, BladeH));
+			}
+			else
+			{
+				const float LenCm = BLADE_MeleeRM * M2CM;
+				BladeSlash->SetRelativeScale3D(FVector(LenCm / 100.f, 0.5f, 0.8f));   // X=長さ / Y=幅 / Z=高
+				BladeSlash->SetRelativeLocation(LocalSweep * (LenCm * 0.5f) + FVector(0.f, 0.f, BladeH));
+			}
 		}
 		// 弧トレイル: 走査した**扇のウェッジを塗る**（外周だけでなく半径方向にも点を置く）= 静止画でも
 		//   「前方を薙いだ面」が塊で読める（診断 c/d 是正 = 薄い・一瞬・埋没を避ける）。自機色で明るく。
@@ -2480,14 +2510,16 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			BladeMeleeHitSet.Add(P2->GetUniqueID());
 			const float HpBefore = P2->HP;
 			const float RpmBefore = P2->RPMn;
-			P2->ApplyPushback(ToN, BLADE_MeleeKbMps);
+			P2->ApplyPushback(ToN, BLADE_MeleeKbMps);   // v42 §1c: KB 20m/s = 戦線から弾き出す
 			P2->RPMn = FMath::Max(0.f, P2->RPMn - BLADE_MeleeRpmChip);
+			// 🔴 v42 §1c: SLOW（0.70・2.0s）をデバフ族（最強1本 = min）で付与（docs/31 §2.1）。HP は不削。
+			P2->ApplyTurfSlow(BLADE_MeleeSlowMul, BLADE_MeleeSlowSec, TEXT("BLADE"));
 			AXGearShardBurst::SpawnBurst(GetWorld(), P2->GetActorLocation(), GetTintColor(), 0.45f);
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[BLADE] 薙ぎ払い命中 → %s（%.1fm・%.0f° / KB %.0fm/s / HP %.0f→%.0f 不変 / "
-			            "RPMn %.3f→%.3f チップ中 / by %s）"),
-			       *P2->GetName(), D, AngDeg, BLADE_MeleeKbMps, HpBefore, P2->HP, RpmBefore, P2->RPMn,
-			       *GetName());
+			       TEXT("[BLADE] 薙ぎ払い命中 → %s（%.1fm・%.0f° / KB %.0fm/s / SLOW ×%.2f/%.1fs / "
+			            "HP %.0f→%.0f 不変 / RPMn %.3f→%.3f / by %s）"),
+			       *P2->GetName(), D, AngDeg, BLADE_MeleeKbMps, BLADE_MeleeSlowMul, BLADE_MeleeSlowSec,
+			       HpBefore, P2->HP, RpmBefore, P2->RPMn, *GetName());
 		}
 		if (BladeMeleeActiveT <= 0.f)
 		{
@@ -5308,9 +5340,19 @@ void AXGearPawn::UpdateVisualSpin(float Dt, int32 Dir, float Rpm)
 	// v3: AddLocalRotation（四元数乗算の毎 Tick 累積）をやめ、絶対角で設定する。
 	//     数分×40体で数十万回の乗算を重ねる構造は Transform 劣化の温床（時間差 NaN の候補経路）。
 	VisualYawDeg = FMath::Fmod(VisualYawDeg + Dir * Rpm * VisualSpinRps * 360.f * Dt, 360.f);
+	// 🔴 v42 §1②: 薙ぎ払いの傾き（機体のロール）を合成。傾く 0.25s → 戻る 0.15s の山形。
+	float LungeRoll = 0.f;
+	if (BladeLungeT > 0.f)
+	{
+		const float El = (BLADE_LungeSec + BLADE_LungeReturn) - BladeLungeT;   // 経過
+		const float R = (El < BLADE_LungeSec)
+		                    ? (El / FMath::Max(BLADE_LungeSec, 0.01f))                       // 傾く
+		                    : (1.f - (El - BLADE_LungeSec) / FMath::Max(BLADE_LungeReturn, 0.01f)); // 戻る
+		LungeRoll = (float)BladeLungeSign * BLADE_LungeRollDeg * FMath::Clamp(R, 0.f, 1.f);
+	}
 	// 不具合22（v10.1）: 軸差吸収は Quat 合成（Yaw∘Fix）。z-up 出力機も水平にスピンする
 	Body->SetRelativeRotation(
-		(FRotator(0.f, VisualYawDeg, 0.f).Quaternion() * MeshRotFixQuat).Rotator());
+		(FRotator(0.f, VisualYawDeg, LungeRoll).Quaternion() * MeshRotFixQuat).Rotator());
 }
 
 float AXGearPawn::AngleFactorOf(const FXGearClashParty& Attacker, const FXGearClashParty& Defender)
@@ -6041,6 +6083,105 @@ float AXGearPawn::ApplyShotKnockback(const FVector& RayDir, float Mul)
 // ===== v38 §6 近接ブレード（docs/38 §6）: 機体の刃を展開・回転させ 4m 内の機体を斬る =====
 //   強 KB(12m/s) + RPM チップ中(0.06)。HP は削らない（死の経路 = 執行のみ）。PE/Guardian/王 無効。
 //   Energy 消費 + CD（v27 §A: 二重に縛らないよう Energy は 1 回・CD は再使用制限のみ）。
+// 🔴 v42 §0: カーソル位置から同定する（球体問題の決着 = 推測でなく実測）。docs/42 §0c・docs/13 §17.4。
+void AXGearPawn::WhatIsThat()
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC)
+	{
+		return;
+	}
+	// ① カーソル → ワールドレイ → ライントレースで「カーソルの先に何があるか」を同定
+	float MX = 0.f, MY = 0.f;
+	FVector WOrig, WDir;
+	if (GetAimScreenPos(PC, MX, MY) && PC->DeprojectScreenPositionToWorld(MX, MY, WOrig, WDir))
+	{
+		FHitResult Hit;
+		FCollisionQueryParams Q;
+		Q.AddIgnoredActor(this);
+		Q.bTraceComplex = true;
+		const FVector End = WOrig + WDir.GetSafeNormal() * 200000.f;   // 2km
+		if (GetWorld()->LineTraceSingleByChannel(Hit, WOrig, End, ECC_Visibility, Q) && Hit.GetActor())
+		{
+			AActor* A = Hit.GetActor();
+			const FVector Sz = A->GetComponentsBoundingBox().GetSize();
+			FString MeshName = TEXT("-");
+			if (UStaticMeshComponent* SMC = A->FindComponentByClass<UStaticMeshComponent>())
+			{
+				if (SMC->GetStaticMesh()) { MeshName = SMC->GetStaticMesh()->GetName(); }
+			}
+			float LightLm = -1.f; FString LightCol = TEXT("-");
+			if (UPointLightComponent* PL = A->FindComponentByClass<UPointLightComponent>())
+			{
+				LightLm = PL->Intensity; LightCol = PL->GetLightColor().ToString();
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[WHATISTHAT] 🎯 カーソル命中: class=%s actor=%s mesh=%s 実寸=(%.1f,%.1f,%.1f)m "
+			            "at (%.0f,%.0f,%.0f)m 距離 %.0fm / 点光 lm=%.0f col=%s"),
+			       *A->GetClass()->GetName(), *A->GetName(), *MeshName,
+			       Sz.X / M2CM, Sz.Y / M2CM, Sz.Z / M2CM,
+			       A->GetActorLocation().X / M2CM, A->GetActorLocation().Y / M2CM,
+			       A->GetActorLocation().Z / M2CM, Hit.Distance / M2CM, LightLm, *LightCol);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[WHATISTHAT] カーソル trace 命中なし（空/半透明/発光のみ = コリジョン無し）→ 前方走査を参照"));
+		}
+	}
+	// ② 前方コーンの大型アクタを列挙（自己同定 = 同構図で「候補」を推測でなく列挙）
+	const FVector Fw = GetActorForwardVector().GetSafeNormal();
+	const FVector Me = GetActorLocation();
+	int32 N = 0;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		AActor* A = *It;
+		if (!A || A == this) { continue; }
+		const FBox B = A->GetComponentsBoundingBox();
+		if (!B.IsValid) { continue; }
+		const float SizeM = B.GetSize().GetMax() / M2CM;
+		if (SizeM < 3.f) { continue; }                      // 大型のみ
+		const FVector To = A->GetActorLocation() - Me;
+		const float DistM = To.Size() / M2CM;
+		if (DistM > 400.f) { continue; }
+		if (FVector::DotProduct(To.GetSafeNormal(), Fw) < 0.2f) { continue; }   // 前方 ~78° 内
+		FString MeshName = TEXT("-");
+		if (UStaticMeshComponent* SMC = A->FindComponentByClass<UStaticMeshComponent>())
+		{
+			if (SMC->GetStaticMesh()) { MeshName = SMC->GetStaticMesh()->GetName(); }
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[WHATISTHAT] 前方大型#%d: class=%s mesh=%s 実寸 %.1fm at (%.0f,%.0f,%.0f)m 距離 %.0fm"),
+		       ++N, *A->GetClass()->GetName(), *MeshName, SizeM,
+		       A->GetActorLocation().X / M2CM, A->GetActorLocation().Y / M2CM,
+		       A->GetActorLocation().Z / M2CM, DistM);
+		if (N >= 14) { break; }
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[WHATISTHAT] 前方大型アクタ %d 件（>3m・前方 ~78°・400m 内）= 球体の候補一覧"), N);
+	// 🔴 v42 §0: 空/太陽の同定（カーソル trace が「命中なし=発光のみ」の時の真犯人候補）。
+	//   クリーム球体は「地平線・非コリジョン・クリーム色」= 太陽 disc（SkyAtmosphere/SkySphere）の疑い。
+	//   クラス名で空・太陽・光源を列挙し、DirectionalLight の向き（= 太陽の方角）を出す。
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		AActor* A = *It;
+		if (!A) { continue; }
+		const FString Cls = A->GetClass()->GetName();
+		const bool bSky = Cls.Contains(TEXT("Sky")) || Cls.Contains(TEXT("Atmosphere"))
+		                  || Cls.Contains(TEXT("Sun")) || Cls.Contains(TEXT("DirectionalLight"));
+		if (!bSky) { continue; }
+		const FRotator R = A->GetActorRotation();
+		FString Emis = TEXT("-");
+		if (UStaticMeshComponent* SMC = A->FindComponentByClass<UStaticMeshComponent>())
+		{
+			if (SMC->GetStaticMesh()) { Emis = SMC->GetStaticMesh()->GetName(); }
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[WHATISTHAT] 空/太陽候補: class=%s actor=%s 向き(pitch %.0f yaw %.0f) mesh=%s"),
+		       *Cls, *A->GetName(), R.Pitch, R.Yaw, *Emis);
+	}
+}
+
 // 🔴 v41.1: 発動拒否をプレイヤーへ返す（低音 + HUD アイコン明滅）。ログは診断用・これは体感用。
 //   bot/rig には返さない（人間プレイヤーのみ）= IsPlayerControlled() でゲート。docs/41 §1d。
 void AXGearPawn::NotifyReject(const TCHAR* IconKey, int32 Reason, const TCHAR* Why)
@@ -6106,13 +6247,29 @@ void AXGearPawn::TryBlade(const TCHAR* Why)
 	}
 	// 🔴 v41 §1b: 前方薙ぎ払いの視覚を用意（刃線 BladeSlash + 弧トレイル BladeArc）。Tick が扇を走査する。
 	//   空振りでも必ず出る（命中と独立）= 診断 b の是正。自機色で太く明るく。
+	// 🔴 v42 §1: 刃の実体（クリスタル刃メッシュ）が**形として読める**よう発光を抑える（3.4→1.8）。
+	//   §2 ドローンの教訓 = 強い発光は形を白飛びで呑む。刃は「斬る物」= 形が主役。
 	if (!BladeSlashMid)
 	{
-		BladeSlashMid = XGearMakeGlowMid(this, GetTintColor(), 3.4f);
+		BladeSlashMid = XGearMakeGlowMid(this, GetTintColor(), 1.8f);
 	}
 	else
 	{
-		BladeSlashMid->SetVectorParameterValue(TEXT("GlowColor"), GetTintColor() * 3.4f);
+		BladeSlashMid->SetVectorParameterValue(TEXT("GlowColor"), GetTintColor() * 1.8f);
+	}
+	// 🔴 v42 §1①: 刃の実体 = BLADE_01 クリスタル刃を拡大流用（「斬る物」を出す = 光の軌跡だけにしない）。
+	//   ResolveShotMesh は AddToRoot 済み（不具合39 規約）。取れなければ Cube フォールバック（v41 挙動）。
+	if (BladeSlash && !bBladeMeshResolved)
+	{
+		bBladeMeshResolved = true;
+		bool bGlb = false;
+		if (UStaticMesh* BladeSM = XGearShot::ResolveShotMesh(bGlb))
+		{
+			BladeSlash->SetStaticMesh(BladeSM);
+			const float LenM = BladeSM->GetBounds().BoxExtent.GetMax() * 2.f / M2CM;
+			BladeMeshScale = (LenM > 0.05f) ? BLADE_MeleeMeshM / LenM : 3.0f;
+			bBladeMeshIsGlb = true;
+		}
 	}
 	if (BladeSlash)
 	{
@@ -6125,6 +6282,13 @@ void AXGearPawn::TryBlade(const TCHAR* Why)
 		if (BladeSlashMid) { BladeArc->SetMaterial(0, BladeSlashMid); }
 	}
 	if (BladeRing) { BladeRing->SetHiddenInGame(true); }   // 旧 360° リングは使わない
+	// 🔴 v42 §1②: 振るう動作 — 薙ぎ方向へ機体が傾く（ロール）+ 踏み込みの前進インパルス。
+	BladeLungeT = BLADE_LungeSec + BLADE_LungeReturn;
+	{
+		const FVector Rt = FVector::CrossProduct(FVector::UpVector, GetActorForwardVector()).GetSafeNormal();
+		BladeLungeSign = (FVector::DotProduct(BladeAimDir, Rt) >= 0.f) ? 1 : -1;   // カーソルの左右へバンク
+		ApplyPushback(BladeAimDir, BLADE_LungeImpulse);   // 踏み込み（前進インパルス）
+	}
 	// 空振りでも出る音（命中と独立 = 診断 b）。火花は控えめ（弧トレイルが主役 = 火花が視覚を奪わない）
 	AXGearShardBurst::SpawnBurst(GetWorld(),
 	                             GetActorLocation() + BladeAimDir * 1.2f * M2CM + FVector(0, 0, 40.f),

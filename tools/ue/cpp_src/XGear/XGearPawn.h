@@ -30,6 +30,7 @@ namespace XGearProfiles
 		FString Name = TEXT("バランス");
 		int32 Speed = 3, Net = 3, Shot = 3;   // 各 1〜5・合計 9
 		FString Desc = TEXT("万能型");        // v41 §3b: 一行のキャラクター説明（機体選択画面）
+		FString Image = TEXT("-");            // v42 §2: ヒーロー画像キー（- = 画像なし → ライブ描画）
 	};
 	const FProfile& Get(int32 Idx);
 	int32 Num();
@@ -260,6 +261,11 @@ public:
 	float BladeMeleeActiveT = 0.f;   // >0 = 薙ぎ払い中（扇内の機体へ 1 回ずつ KB+チップ）
 	float BladeMeleeCd = 0.f;
 	FVector BladeAimDir = FVector::ForwardVector;   // v41: 扇の中心 = カーソル 2D 方向（発動時に確定）
+	float BladeLungeT = 0.f;         // v42 §1②: 薙ぎの傾き（機体のロール動作）の残り時間。>0 で Body を傾ける
+	int32 BladeLungeSign = 1;        // 傾ける向き（薙ぎ始めの側 = カーソルの左右で符号）
+	bool bBladeMeshResolved = false; // v42 §1①: BLADE_01 刃メッシュの遅延解決フラグ
+	bool bBladeMeshIsGlb = false;    // v42 §1①: 刃が BLADE_01 実体か（false = Cube フォールバック）
+	float BladeMeshScale = 1.f;      // v42 §1①: 刃メッシュを BLADE_MeleeMeshM に合わせる一様スケール
 	bool bPrevBladeKey = false;
 	bool bRigBladeKey = false;       // v39 §0a: 合成 V（製品入力パス経由の発動を証明。TryBlade 直呼びでない）
 	TSet<uint32> BladeMeleeHitSet;   // 1 発動あたり同一対象への多重命中を防ぐ
@@ -270,6 +276,7 @@ public:
 	FString RejectKey;               // 明滅させるアイコンのキー（HUD の DrawActionIcon ラベルと一致）
 	int32 RejectReason = 0;          // 0=CD(赤) / 1=資源不足〔Energy/RPM〕(橙) / 2=前提未達〔保持0/消灯要〕(赤)
 	void NotifyReject(const TCHAR* IconKey, int32 Reason, const TCHAR* Why);   // 人間プレイヤーのみに返す
+	void WhatIsThat();   // 🔴 v42 §0: カーソル→ライントレースで当たったアクタを同定ログ（球体問題の決着）
 	// v37 不具合41c: 命中フィードバック — 被弾側の一瞬フラッシュ（ロック強調 ×1.8 の既存文法）
 	void StartHitFlash();
 	float HitFlashT = 0.f;

@@ -66,4 +66,5 @@ private:
 	TWeakObjectPtr<class AXGearGearPreview> GearPreview;
 	bool bGearSelLogged = false;
 	bool bPrevGearClick = false;   // クリック選択のエッジ検出（押しっぱなしで ApplyProfile を連打しない）
+	bool bGearHeroMissLogged = false;   // v42 §2: ヒーロー画像欠落の 🔴 を 1 度だけ出す（silent にしない）
 };

@@ -88,8 +88,25 @@ AXGearSemtexPickup::AXGearSemtexPickup()
 	Blink->SetRelativeLocation(FVector(0, 0, 60.f));
 	Blink->SetIntensity(2400.f);
 	Blink->SetAttenuationRadius(9.f * M2CM);
-	Blink->SetLightColor(FColor(235, 235, 235));   // 無彩色（拾得前 = 誰の色でもない）
+	// 🔴 v42 §4: 拾得の色語彙 = **緑**（docs/16 追記）。明滅も緑へ統一（白は「誰の色でもない」の旧文法）
+	Blink->SetLightColor(FColor(90, 235, 120));
 	Blink->SetCastShadows(false);
+	// 🔴 v42 §4: 透明な箱（ガラスケース・薄いエッジ発光）。本体より一回り大きい Cube。
+	Case = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Case"));
+	Case->SetupAttachment(Body);
+	Case->SetUsingAbsoluteScale(true);   // 本体の正規化スケールに引っ張られない
+	Case->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Case->SetCastShadow(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (Cube.Succeeded()) { Case->SetStaticMesh(Cube.Object); }
+	// 🔴 v42 §4: 下からの緑ライト（アップライト = 「拾えるもの」を下から照らす）
+	GreenLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("GreenLight"));
+	GreenLight->SetupAttachment(Body);
+	GreenLight->SetRelativeLocation(FVector(0, 0, -40.f));   // 本体の下
+	GreenLight->SetIntensity(SMTX_GreenLm);
+	GreenLight->SetAttenuationRadius(6.f * M2CM);
+	GreenLight->SetLightColor(FColor(60, 255, 90));   // 緑 = 拾得
+	GreenLight->SetCastShadows(false);
 }
 
 void AXGearSemtexPickup::Tick(float Dt)
@@ -109,9 +126,24 @@ void AXGearSemtexPickup::Tick(float Dt)
 			Body->SetWorldScale3D(FVector(SMTX_BodySpanM / MaxAxis));
 		}
 	}
-	// 明滅 = 拾えるもの（docs/16 §2d-3 の第三リズム。定常=領域 / 閃光=事件 と混ざらない）
+	// 明滅 = 拾えるもの（docs/16 §2d-3 の第三リズム。v42 §4: 緑に統一 = 拾得の色語彙）。
+	//   緑の下光 + 回転が主。明滅は弱めて併存（実写で「回転+緑光に一本化」も検討 = REPORT で提案）。
 	const float S = 0.5f + 0.5f * FMath::Sin(T * 2.f * PI * SMTX_BlinkHz);
-	Blink->SetIntensity(600.f + 3200.f * S);
+	Blink->SetIntensity(400.f + 1600.f * S);   // v35 の 600+3200 から弱化（緑下光を主役に）
+	// 🔴 v42 §4: ゆっくり回転（アイテム感）+ 透明箱（薄い緑ガラス・展示ケース）
+	Spin += SMTX_ItemSpinDps * Dt;
+	Body->SetRelativeRotation(FRotator(0.f, Spin, 0.f));
+	if (Case)
+	{
+		Case->SetWorldScale3D(FVector(SMTX_CaseSpanM));   // 一辺 SMTX_CaseSpanM の箱（本体を囲む）
+		Case->SetWorldRotation(FRotator::ZeroRotator);    // 箱は静止（展示ケース）= 中の弾体だけ回る
+		if (!CaseMid)
+		{
+			// 薄い緑ガラス（低い自発光 = 中身が透けて見える範囲・エッジが緑に光る）
+			CaseMid = XGearMakeGlowMid(this, FLinearColor(0.15f, 0.9f, 0.35f), 0.22f);
+			if (CaseMid) { Case->SetMaterial(0, CaseMid); }
+		}
+	}
 
 	// 拾得 = 接触（保持 1 まで。満杯は素通り = 光で満杯表示は HUD 側）
 	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)

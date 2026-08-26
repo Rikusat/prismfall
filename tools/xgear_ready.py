@@ -46,7 +46,8 @@ F2_MAP = "/Game/XGear/Maps/XGear_F2"
 #    `KING_GATE_01`（v19 で KEYS に追加した王の扉）が**永久に取り込まれず、扉が出なかった**。
 #    02 は冪等（既存キーは skip）なので列に入れて構わない。
 F2_CONTENT = ["02_import_ai_assets.py", "10_build_f2.py", "11_reimport_gears.py",
-              "12_import_guardian_motions.py", "13_build_king_gate_mat.py"]
+              "12_import_guardian_motions.py", "13_build_king_gate_mat.py",
+              "14_import_ui_thumbs.py"]   # v42 §2: 機体選択のヒーロー画像 UI テクスチャ
 #            F-2（docs/25）+ v10.2 機体再取込 + v11 Guardian モーション
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 SHOT_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"

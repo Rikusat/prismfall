@@ -165,4 +165,9 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Pillar;
 	// v29.1: glb 機では**内部コア**が tint を担う（外殻の PBR 無彩色は保つ = docs/31 §4/§6）
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Core;
+	// 🔴 v42 §5: 縄張り範囲の**地面の光の環（輪郭）**（見た目=判定・段階で広がる・自機色 / 非貢献者には警告色）。
+	//   塗りつぶしディスクは視界を埋めるので**点線リング**（外周に小片を並べる = 走行を妨げない・薄い）。
+	//   絶対位置で地面（BaseZCm）に置き、半径 = StageRangeM。ローカルプレイヤーの貢献者状態で色を変える。
+	UPROPERTY(VisibleAnywhere) TObjectPtr<class UInstancedStaticMeshComponent> RingISM;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> RingMid = nullptr;
 };

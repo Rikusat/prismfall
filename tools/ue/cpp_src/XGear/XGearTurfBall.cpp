@@ -3,6 +3,7 @@
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"   // v42 §5: 範囲の点線リング
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"   // v38 §5 旗印バナー（エミッシブ・短寿命）
 #include "EngineUtils.h"
@@ -372,6 +373,15 @@ AXGearTurfBall::AXGearTurfBall()
 	Core->SetupAttachment(Root);
 	Core->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Core->SetVisibility(false);   // glb 機でのみ点灯
+	// 🔴 v42 §5: 縄張り範囲の**地面の光の環（輪郭）**。外周に小片を並べる点線リング = 走行を妨げない。
+	//   絶対位置で地面（BaseZCm）に置く = 球の段階高度に引っ張られない。Tick で半径 = StageRangeM に。
+	RingISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("RingISM"));
+	RingISM->SetupAttachment(Root);
+	RingISM->SetUsingAbsoluteLocation(true);
+	RingISM->SetUsingAbsoluteRotation(true);
+	RingISM->SetUsingAbsoluteScale(true);
+	RingISM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	RingISM->SetCastShadow(false);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(
 		TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (Sphere.Succeeded())
@@ -385,6 +395,7 @@ AXGearTurfBall::AXGearTurfBall()
 	{
 		Beam->SetStaticMesh(Cyl.Object);
 		Pillar->SetStaticMesh(Cyl.Object);
+		RingISM->SetStaticMesh(Cyl.Object);   // v42 §5: 小片を外周に並べて点線リング（輪郭）にする
 	}
 }
 
@@ -435,6 +446,12 @@ void AXGearTurfBall::Setup(AXGearPawn* InOwner, const FTurfDef& InDef,
 			Tint = PL->GetLightColor();
 		}
 		Contributors.Add(InOwner->GetUniqueID());   // 所有者 = 貢献者 #0
+	}
+	// 🔴 v42 §5: 範囲リングの材質（自機色の発光）。Tick で貢献者状態により色/半径を駆動する。
+	RingMid = XGearMakeGlowMid(this, Tint, 1.4f);
+	if (RingMid && RingISM)
+	{
+		RingISM->SetMaterial(0, RingMid);
 	}
 	// ---- v29.1: glb 機（registry mesh != STD_PROXY）は実メッシュ + **内部コアが tint を担う** ----
 	// 🔴 外殻の材は差し替えない（無彩色 PBR = 発注規格 §6。ガラス越しに自機色のコアが光る =
@@ -939,6 +956,59 @@ void AXGearTurfBall::Tick(float Dt)
 	// v37: 低伸（Glide）中も同じ理由で非掲揚。可視の書き手はこの 1 行のみ（v32 の一元化規律）
 	Pillar->SetVisibility(GXGearTurfPillar != 0
 	                      && Phase != EPhase::Ascend && Phase != EPhase::Glide);
+	// 🔴 v42 §5: 縄張り範囲の地面ディスク（見た目=判定）。範囲が有効な相でのみ・半径 = StageRangeM。
+	//   ローカルプレイヤーが貢献者なら自機色（安全）/ 非貢献者なら警告色（入ると SLOW）= 免疫の可視化。
+	if (RingISM)
+	{
+		const bool bShowRing = (Phase == EPhase::Arming || Phase == EPhase::Armed
+		                        || Phase == EPhase::Firing);
+		// 点線リング（輪郭）を外周に並べる。半径 = StageRangeM。段階で本数を増やして密度を保つ。
+		const int32 Seg = FMath::Clamp(FMath::RoundToInt(StageRangeM() * 2.2f), 24, 96);
+		if (bShowRing)
+		{
+			const FVector C = GetActorLocation();
+			const float RCm = StageRangeM() * M2CM;
+			if (RingISM->GetInstanceCount() != Seg)
+			{
+				RingISM->ClearInstances();
+				for (int32 i = 0; i < Seg; ++i)
+				{
+					const float Ang = (2.f * PI * i) / Seg;
+					const FVector P(C.X + RCm * FMath::Cos(Ang), C.Y + RCm * FMath::Sin(Ang), BaseZCm + 8.f);
+					// 小片（0.6m 角・薄い）= 走行を妨げない点線。世界（絶対）座標で配置。
+					RingISM->AddInstance(FTransform(FRotator::ZeroRotator, P, FVector(0.6f, 0.6f, 0.04f)));
+				}
+			}
+			else
+			{
+				// 半径が動く（段階変化）ときは位置を更新
+				for (int32 i = 0; i < Seg; ++i)
+				{
+					const float Ang = (2.f * PI * i) / Seg;
+					const FVector P(C.X + RCm * FMath::Cos(Ang), C.Y + RCm * FMath::Sin(Ang), BaseZCm + 8.f);
+					RingISM->UpdateInstanceTransform(i,
+						FTransform(FRotator::ZeroRotator, P, FVector(0.6f, 0.6f, 0.04f)), true, (i == Seg - 1), false);
+				}
+			}
+			RingISM->SetVisibility(true);
+			if (RingMid)
+			{
+				FLinearColor RC = Tint;   // 既定 = 所有者色（貢献者 = 安全）
+				if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+				{
+					if (AXGearPawn* LP = Cast<AXGearPawn>(PC->GetPawn()))
+					{
+						if (!IsContributor(LP)) { RC = FLinearColor(2.0f, 0.35f, 0.30f); }   // 非貢献者=警告
+					}
+				}
+				RingMid->SetVectorParameterValue(TEXT("GlowColor"), RC * 1.4f);
+			}
+		}
+		else if (RingISM->GetInstanceCount() > 0)
+		{
+			RingISM->ClearInstances();
+		}
+	}
 	if (BeamT > 0.f)
 	{
 		UpdateBeamFx(Dt);   // v33 §6: 回転レーザー（S1 細 / S2 太 / S3 火炎放射風）

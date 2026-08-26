@@ -64,6 +64,13 @@ static float GXGearSunLux = -1.f;
 static FAutoConsoleVariableRef CVarXGearSunLux(
 	TEXT("xgear.SunLux"), GXGearSunLux,
 	TEXT("v12 太陽の強度（負 = レベル既定のまま / 0 = 消灯）"), ECVF_Default);
+// 🔴 v42 §0: 太陽 disc の角直径[deg]。球体問題の同定 = クリーム球体は SkyAtmosphere の太陽 disc。
+//   これを小さくすると「大きな球」に見えなくなる（光量/向き/色は不変 = 外科的な見え方の是正）。
+//   既定 -1 = レベル既定のまま（空を勝手に変えない）。before/after は 0.5 等で比較 → Ric 裁定。
+static float GXGearSunDiscDeg = -1.f;
+static FAutoConsoleVariableRef CVarXGearSunDiscDeg(
+	TEXT("xgear.SunDiscDeg"), GXGearSunDiscDeg,
+	TEXT("v42 §0 太陽 disc の角直径[deg]（負 = 既定のまま / 例 0.5 → 小さな太陽・球体に見えない）"), ECVF_Default);
 static float GXGearSkyLight = -1.f;
 static FAutoConsoleVariableRef CVarXGearSkyLight(
 	TEXT("xgear.SkyLight"), GXGearSkyLight,
@@ -747,6 +754,23 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			}
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[LOOK] 太陽の強度 %.2f を適用"), GXGearSunLux);
+	}
+	// 🔴 v42 §0: 太陽 disc の角直径を縮小（クリーム球体 = SkyAtmosphere の太陽 disc = 同定確定の是正候補）。
+	static float sAppliedSunDisc = -999.f;
+	if (GXGearSunDiscDeg >= 0.f && !FMath::IsNearlyEqual(GXGearSunDiscDeg, sAppliedSunDisc, 0.001f))
+	{
+		sAppliedSunDisc = GXGearSunDiscDeg;
+		for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+		{
+			if (UDirectionalLightComponent* DC =
+				Cast<UDirectionalLightComponent>(It->GetLightComponent()))
+			{
+				DC->SetLightSourceAngle(GXGearSunDiscDeg);   // 太陽の見かけ角 = disc の大きさ
+			}
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[LOOK] 太陽 disc 角直径 %.3f° を適用（§0 球体是正候補・光量/向き/色は不変）"),
+		       GXGearSunDiscDeg);
 	}
 	if (GXGearSkyLight >= 0.f && !FMath::IsNearlyEqual(GXGearSkyLight, AppliedSkyLight, 0.001f))
 	{

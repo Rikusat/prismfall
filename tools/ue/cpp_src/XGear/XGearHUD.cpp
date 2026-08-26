@@ -6,6 +6,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "Engine/TextureRenderTarget2D.h"   // v41 §3: 機体選択プレビューの RenderTarget
+#include "Engine/Texture2D.h"               // v42 §2: 機体選択のヒーロー画像
 #include "CanvasItem.h"                      // v41 §3: FCanvasTileItem で RT を貼る
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -518,14 +519,27 @@ void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 	const int32 Sel = FMath::Clamp(P->PendingProfileIdx, 0, N - 1);
 	const XGearProfiles::FProfile& Cur = XGearProfiles::Get(Sel);
 
-	// ---- パネル（v17 意匠: 暗い半透明・面取り枠・シアングロー）----
+	// ---- パネル（v17 意匠: 暗い半透明・面取り枠・シアングロー）+ v42 §3 フレーム意匠（結晶の隅ブラケット）----
 	const float PanW = 660.f, PanH = 384.f;
 	const float X = Canvas->SizeX * 0.5f - PanW * 0.5f;
 	const float Y = Canvas->SizeY * 0.15f;
-	DrawRect(FLinearColor(0.02f, 0.03f, 0.06f, 0.82f), X, Y, PanW, PanH);
+	// §3a-4 奥行き: 背景を上下グラデ（濃→やや薄）の 2 段で重ね、面が「浮いて」見えるように
+	DrawRect(FLinearColor(0.02f, 0.03f, 0.06f, 0.86f), X, Y, PanW, PanH);
+	DrawRect(FLinearColor(0.05f, 0.08f, 0.14f, 0.35f), X, Y, PanW, 40.f);   // ヘッダ帯（層）
 	DrawFrameLine(X, Y, PanW, PanH, CyanC(), 0.9f);
+	// 🔴 v42 §3a-5 フレーム意匠 = 結晶のファセット（docs/42 §3b）: 四隅に L 字ブラケット（世界観のモチーフ）
+	{
+		const FLinearColor BCL(CyanC());   // FColor→FLinearColor（(FColor,float) コンストラクタは無い）
+		const float L = 22.f;   // ブラケットの腕の長さ
+		DrawRect(BCL, X - 1.f, Y - 1.f, L, 2.f);          DrawRect(BCL, X - 1.f, Y - 1.f, 2.f, L);
+		DrawRect(BCL, X + PanW - L + 1.f, Y - 1.f, L, 2.f); DrawRect(BCL, X + PanW - 1.f, Y - 1.f, 2.f, L);
+		DrawRect(BCL, X - 1.f, Y + PanH - 1.f, L, 2.f);     DrawRect(BCL, X - 1.f, Y + PanH - L + 1.f, 2.f, L);
+		DrawRect(BCL, X + PanW - L + 1.f, Y + PanH - 1.f, L, 2.f); DrawRect(BCL, X + PanW - 1.f, Y + PanH - L + 1.f, 2.f, L);
+	}
+	// §3a-1 タイポグラフィ階層: 見出しは大フォント（名前・説明・数値と weight/size を変える）
+	UFont* FL = GEngine->GetLargeFont() ? GEngine->GetLargeFont() : F;
 	DrawText(P->IsDying() ? TEXT("次に乗る機体を選べ") : TEXT("機体を選べ"),
-	         FLinearColor(FColor(230, 240, 255)), X + 16.f, Y + 10.f, F);
+	         FLinearColor(FColor(230, 240, 255)), X + 16.f, Y + 9.f, FL);
 	const float Remain = bStartWin ? (8.f - GetWorld()->GetTimeSeconds()) : P->DyingRemainSec();
 	DrawText(FString::Printf(TEXT("残り %.0f 秒 — 数字キー 1〜%d / クリックで選択"),
 	                         FMath::Max(0.f, Remain), N),
@@ -540,8 +554,26 @@ void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 		else if (Cur.Shot == mx && Cur.Speed < mx && Cur.Net < mx) { Accent = FLinearColor(2.0f, 0.9f, 0.35f); }
 	}
 
-	// ---- 中央: SceneCapture プレビュー（回転・実機メッシュ = 退行の可視化）----
+	// ---- 中央: §2 高品質ヒーロー画像を優先。無ければライブ SceneCapture へフォールバック（+ 🔴）----
 	const float PvX = X + 20.f, PvY = Y + 54.f, PvW = 300.f, PvH = 244.f;
+	bool bHeroDrawn = false;
+	if (Cur.Image != TEXT("-") && !Cur.Image.IsEmpty())
+	{
+		const FString TexPath = FString::Printf(
+			TEXT("/Game/XGear/UI/GearSelect/T_%s.T_%s"), *Cur.Image, *Cur.Image);
+		if (UTexture2D* Hero = LoadObject<UTexture2D>(nullptr, *TexPath))
+		{
+			if (Hero->GetResource())
+			{
+				FCanvasTileItem Tile(FVector2D(PvX, PvY), Hero->GetResource(),
+				                     FVector2D(PvW, PvH), FLinearColor::White);
+				Tile.BlendMode = SE_BLEND_Opaque;
+				Canvas->DrawItem(Tile);
+				bHeroDrawn = true;
+			}
+		}
+	}
+	// ライブ回転プレビュー（実メッシュ = 退行の可視化）: ヒーロー画像があれば**右下の小窓**、無ければ主描画。
 	if (!GearPreview.IsValid())
 	{
 		for (TActorIterator<AXGearGearPreview> It(GetWorld()); It; ++It) { GearPreview = *It; break; }
@@ -560,12 +592,24 @@ void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 		{
 			if (RT->GetResource())
 			{
-				FCanvasTileItem Tile(FVector2D(PvX, PvY), RT->GetResource(),
-				                     FVector2D(PvW, PvH), FLinearColor::White);
+				const float lw = bHeroDrawn ? 96.f : PvW;
+				const float lh = bHeroDrawn ? 78.f : PvH;
+				const float lx = bHeroDrawn ? (PvX + PvW - lw - 4.f) : PvX;
+				const float ly = bHeroDrawn ? (PvY + PvH - lh - 4.f) : PvY;
+				FCanvasTileItem Tile(FVector2D(lx, ly), RT->GetResource(),
+				                     FVector2D(lw, lh), FLinearColor::White);
 				Tile.BlendMode = SE_BLEND_Opaque;
 				Canvas->DrawItem(Tile);
+				if (bHeroDrawn) { DrawFrameLine(lx, ly, lw, lh, CyanC(), 0.6f); }
 			}
 		}
+	}
+	if (!bHeroDrawn && !bGearHeroMissLogged)
+	{
+		bGearHeroMissLogged = true;   // 🔴 欠落を silent にしない（画像キー "-" もライブ描画へ）
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[UI] 🔴 機体選択ヒーロー画像なし: %s（画像キー=%s / T_ 未取込 or '-'）→ ライブ描画へフォールバック"),
+		       *Cur.Name, *Cur.Image);
 	}
 	DrawFrameLine(PvX, PvY, PvW, PvH, Accent.ToFColor(true), 0.7f);
 

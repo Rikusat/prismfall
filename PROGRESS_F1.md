@@ -3197,3 +3197,20 @@ glb 機（registry mesh ≠ STD_PROXY）は**外殻の無彩色 PBR を差し替
       **NotifyReject**（人間のみ・発動音と別の低音 150Hz + HUD アイコン明滅〔CD/前提=赤・資源不足=橙〕・CD は既存の下から満ちる表示）。
       🔴 **横展開 8 アビリティ**（ブレード/射撃/ネット/turf/フレア/ダッシュ/セムテックス/消灯）に適用。実写: V 赤(CD)/橙(Energy)。
       [REJECT] ログ。リグ xgear.BladeSwingTest に拒否デモ窓。検証 = ベンチ 8/8・NaN 0・PERFW・冷ラン。REPORT_v41.txt v41.1 節
+
+## v42（2026-08-26〜）— 球体の決着・ブレード実体・UI 品質（cpp v42 / 正典 = docs/42 / Ric v41.1 実走所見）
+
+### 状態: 完了（優先順位 = docs/42 §7: §0 球体同定 > §1 刃実体 > §5 turf 環 > §4 セムテックス箱 > §2 画像 > §3 UI）
+
+- [x] v42-0: 🔴 球体の決着（5版指摘・最優先）。**xgear.WhatIsThat**（カーソル→ライントレース + 前方/空太陽列挙）で同定 →
+      🔴 **クリーム球体 = SkyAtmosphere の太陽 disc/halo**（非コリジョン・視点で移動 = 空。rogue orb/cry1/金PE でない）=
+      **消す object は無い**（5版の答え）。SunDiscDeg 0.5 で縮まず = 大気 halo 確定。処置 = 太陽意匠は Ric 判定（xgear.SunDiscDeg/SunLux）。
+      docs/13 §17.4「2 回指摘で推測→同定に切替」制定。
+- [x] v42-1: ブレード実体（不具合46）。**BLADE_01 クリスタル刃メッシュ（uasset 0.90m→3m）が扇を薙ぐ**（BladeSlash 実体化・発光 3.4→1.8）+
+      **機体の傾き**（UpdateVisualSpin にロール 22°）+ 踏み込み + **KB20 + SLOW0.70/2.0s**（デバフ族）。命中ログ + 扇 A/B 非回帰 ✅。視覚はヘッドレス限界=Ric 実機判定。
+- [x] v42-5: turf 範囲の**光の環**。塗りつぶし→**点線リング輪郭**（ウォッシュ解消）・半径=StageRangeM（20/26/32m）・貢献者色/非貢献者警告色・ISM 軽量。
+- [x] v42-4: セムテックス**箱+緑下光+回転**（アイテム化・実写）+ docs/16 §2d-4 に **緑=拾得** 追記（色衝突不在）。明滅は緑統一・弱化。
+- [x] v42-2: 機体選択 **高品質ヒーロー画像**（GM_*_src→UI 512² 縮小版 git 追跡・gear_profiles 画像列・14_import・RANGER 欠落=フォールバック🔴・ライブ小窓存置）。
+- [x] v42-3: UI 品質（§3a 7項目を Canvas で適用: 隅ブラケット/ヘッダ帯/大フォント/状態/ヒーロー画像。UMG=binary/retro のため [F] Ric 裁定）。
+- [x] v42 検証: §0 同定+before/after ✅ / §1 KB20/SLOW/A/B ✅ / §5 リング輪郭 ✅ / §4 箱実写 ✅ / §2 ヒーロー画像実写 ✅ /
+      ベンチ 8/8 ✅ / NaN 0 ✅ / PERFW 15.0ms（67fps）✅ / 版間比較 帯内 ✅ / 冷ラン ✅（BuildTag v42・[PROFILE] 違反0・大球体0・SMOKE end）。REPORT_v42.txt

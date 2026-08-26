@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v41.1 (2026-08-26 前方薙ぎ払い + ドローン視認性 + 機体選択:SceneCapture2D + 拒否フィードバック:低音/アイコン明滅・全アビリティ横展開・Energy+CD併用確定)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v42 (2026-08-26 球体同定:WhatIsThat + ブレード実体:BLADE01刃/機体傾き/KB20/SLOW + turf環 + セムテックス箱/緑=拾得)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -428,9 +428,17 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float BLADE_MeleeFanDeg  = 130.0f; // v41: 前方扇の全角（±65°をカーソル方向中心に薙ぐ）
 	constexpr float BLADE_MeleeDurSec  = 0.25f;  // v41: 一端から他端へ薙ぎ切る時間（0.25s で走査）
 	constexpr float BLADE_MeleeCdSec   = 3.0f;   // CD。v41.1 裁定: 攻撃手段は Energy+CD 併用で確定（v27 §A の1資源原則は回避装置=ダッシュ限定）。拒否はプレイヤーへ返す（低音+アイコン明滅・NotifyReject）
-	constexpr float BLADE_MeleeKbMps   = 12.0f;  // 強ノックバック（ショット 7.5 より強い = 近接の圧）
+	constexpr float BLADE_MeleeKbMps   = 20.0f;  // v42 §1c: 12→20 = 近接の主砲の格（相手を戦線から弾き出す）
 	constexpr float BLADE_MeleeRpmChip = 0.06f;  // RPM チップ中（ショット近接チップ 0.03 の 2 倍）
-	constexpr float BLADE_MeleeEnergy  = 15.0f;  // Energy 消費（v41: 発動ゲートは Energy = docs/41 §1b「Energy のみ」）
+	constexpr float BLADE_MeleeEnergy  = 15.0f;  // Energy 消費（v41.1 裁定: 発動ゲートは Energy + CD 併用）
+	// 🔴 v42 §1: ブレードの実体（大型クリスタル刃メッシュ）+ 動作（機体の傾き）+ SLOW
+	constexpr float BLADE_MeleeMeshM   = 3.0f;   // 刃メッシュの全長（BLADE_01 拡大流用・2.5〜3.5m）
+	constexpr float BLADE_MeleeSlowMul = 0.70f;  // §1c: 被弾側 SLOW 倍率（デバフ族 最強1本 = docs/31 §2.1）
+	constexpr float BLADE_MeleeSlowSec = 2.0f;   // §1c: SLOW 持続
+	constexpr float BLADE_LungeRollDeg = 22.0f;  // §1②: 薙ぎ方向へ機体が傾くロール角
+	constexpr float BLADE_LungeSec     = 0.25f;  // §1②: 傾く時間（戻り 0.15s は下の Return）
+	constexpr float BLADE_LungeReturn  = 0.15f;  // §1②: 戻り時間
+	constexpr float BLADE_LungeImpulse = 4.0f;   // §1②: 踏み込みの前進インパルス（m/s）
 
 	// ---- v35 捕獲ネット NET_ / 射撃再定義 SHOT_（docs/36）------------------------------------
 	constexpr float NET_Mps        = 40.f;    // ネット弾速
@@ -460,6 +468,10 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float SMTX_BlinkHz     = 1.6f;  // 明滅 = 拾えるもの（docs/16 §2d-3 の第三リズム）
 	constexpr float SMTX_BodySpanM   = 0.6f;  // 弾体の見た目差し渡し【暫定裁定 V35-1: docs/35 に
 	                                          // 寸法規格なし → 機体より小さく読める帯で仮置き】
+	// 🔴 v42 §4: フィールド拾得のアイテム化（透明箱 + 緑の下光 + ゆっくり回転 = アイテムの視覚文法）。緑=拾得（docs/16）
+	constexpr float SMTX_ItemSpinDps = 8.0f;  // ゆっくり回転（6〜10°/s の中）
+	constexpr float SMTX_CaseSpanM   = 0.9f;  // 透明箱（ガラスケース）の一辺 = 本体より一回り大きく
+	constexpr float SMTX_GreenLm     = 3000.f;// 下からの緑ライト強度
 
 	// ---- v35 PE 物理（docs/36 §4 = バウンス化・貫通 0）---------------------------------------
 	constexpr float MOB_BounceEN     = 0.60f; // 反発係数（壁バウンス e_n 0.60 と同系 = 理不尽にしない）
