@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v40 (2026-08-25 5例目是正/実キー経路/画素判定/機体選択/トレードオフ/ゲージ移設 + DRONE_01 受け入れ:conform1.0m/バルーン規約載せ/多ドローンリグ)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v41 (2026-08-26 前方薙ぎ払いブレード:扇130°/5m/カーソル/空振り証明 + ドローン視認性:ライト材質/1.5m + 機体選択:SceneCapture2D)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -416,7 +416,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float DRONE_BalloonRM   = 0.55f;   // バルーンの見た目 = 被弾判定半径（三一致）
 	constexpr float DRONE_BalloonSeatK = 0.90f;  // v40 §4: バルーン中心 = 実測本体上面 + 半径×SeatK。
 	                                             // 1.0=接点で載る / <1=わずかに沈めてマウントに座らせる（浮きを消す）
-	constexpr float DRONE_BodyM       = 1.0f;    // ドローン本体の見た目寸法（DRONE_01 conform 規格）
+	constexpr float DRONE_BodyM       = 1.5f;    // v41 §2: 1.0→1.5m（上空 25m での視認性・docs §2b。実寸=見た目=判定は BalloonZCm/リングが本体寸法から算出するため整合維持）
 	constexpr float SHOT_LevitateHitRM = 2.0f;  // 浮上中 PE の撃墜判定半径（collision 無効中の固定値）
 
 	// ---- v38 §1 射撃の視認（docs/38 §1）: マズル抑制 + 射程限界の花火 ----
@@ -424,12 +424,13 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float SHOT_RangeFxK    = 0.28f;   // 射程限界で散る花火（消えるのではなく散る = 射程が見える）
 
 	// ---- v38 §6 近接ブレード（docs/38 §6）: 機体の刃による近接攻撃（HP は削らない = 執行のみ）----
-	constexpr float BLADE_MeleeRM      = 4.0f;   // 斬撃半径
-	constexpr float BLADE_MeleeDurSec  = 0.6f;   // 展開・回転の持続
-	constexpr float BLADE_MeleeCdSec   = 3.0f;   // CD（Energy と二重に縛らない = v27 §A 原則の範囲で併用）
+	constexpr float BLADE_MeleeRM      = 5.0f;   // v41: 薙ぎ払いの半径（扇の外周・docs/41 §1b）
+	constexpr float BLADE_MeleeFanDeg  = 130.0f; // v41: 前方扇の全角（±65°をカーソル方向中心に薙ぐ）
+	constexpr float BLADE_MeleeDurSec  = 0.25f;  // v41: 一端から他端へ薙ぎ切る時間（0.25s で走査）
+	constexpr float BLADE_MeleeCdSec   = 3.0f;   // CD（Energy と二重に縛らない = v27 §A 原則の範囲で併用。v41: 拒否をログ化）
 	constexpr float BLADE_MeleeKbMps   = 12.0f;  // 強ノックバック（ショット 7.5 より強い = 近接の圧）
 	constexpr float BLADE_MeleeRpmChip = 0.06f;  // RPM チップ中（ショット近接チップ 0.03 の 2 倍）
-	constexpr float BLADE_MeleeEnergy  = 15.0f;  // Energy 消費
+	constexpr float BLADE_MeleeEnergy  = 15.0f;  // Energy 消費（v41: 発動ゲートは Energy = docs/41 §1b「Energy のみ」）
 
 	// ---- v35 捕獲ネット NET_ / 射撃再定義 SHOT_（docs/36）------------------------------------
 	constexpr float NET_Mps        = 40.f;    // ネット弾速

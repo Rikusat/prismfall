@@ -114,9 +114,16 @@ void AXGearCaptureDrone::Setup(AXGearMob* InHeld, AXGearPawn* InOwner)
 		Body->SetRelativeScale3D(FVector(DRONE_BodyM, DRONE_BodyM, 0.18f));   // 平たい円盤運搬体
 		BodyTopCm = Cyl->GetBounds().BoxExtent.Z * 0.18f;
 	}
-	if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 1.6f))
+	// 🔴 v41 §2: 発光でメッシュを白飛びさせない（不具合45）。glb 本体は**取込のライト材質のまま**にして
+	//   形（円盤+アーム）と陰影が読めるようにする。所在と識別（誰の獲物か・Lv）は
+	//   直上の明るいバルーンと胴回りの Lv リング（下記・自機色）が担う（docs §2b）。
+	//   プロキシ（engine 円柱）は AI 材質を持たないので従来どおり自機色の発光で所在を示す。
+	if (!(DroneSM && bGlb))
 	{
-		Body->SetMaterial(0, Mid);   // 本体 = 捕獲者色（誰の獲物かが空に見える = docs/38 §4 継承）
+		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 1.6f))
+		{
+			Body->SetMaterial(0, Mid);
+		}
 	}
 
 	// v40 §4: バルーンのアンカー = 実測した上面マウント + 半径×SeatK（glb ソケット非依存の規約算出）。
@@ -129,8 +136,9 @@ void AXGearCaptureDrone::Setup(AXGearMob* InHeld, AXGearPawn* InOwner)
 		Balloon->SetStaticMesh(Sph);
 		Balloon->SetRelativeScale3D(FVector(DRONE_BalloonRM * 2.f));
 		Balloon->SetRelativeLocation(FVector(0.f, 0.f, BalloonZCm));
-		// v40 §0: 的として読める明るさは保ちつつブルームを抑える（3.2→2.2）= 「巨大光球」に見えない範囲で
-		if (UMaterialInstanceDynamic* BMid = XGearMakeGlowMid(this, Tint, 2.2f))
+		// v40 §0→v41 §2: 的として読める明るさは保ちつつ、本体メッシュを食わないよう更に減光（2.2→1.8）。
+		//   バルーンは所在+識別のビーコン（色）だが、白飛びで本体の形を消してはならない（不具合45 §2a-c）。
+		if (UMaterialInstanceDynamic* BMid = XGearMakeGlowMid(this, Tint, 1.8f))
 		{
 			Balloon->SetMaterial(0, BMid);   // 的の示し（過剰ブルームを避ける）
 		}

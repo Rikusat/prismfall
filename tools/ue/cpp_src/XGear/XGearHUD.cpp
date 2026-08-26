@@ -5,9 +5,12 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "Engine/TextureRenderTarget2D.h"   // v41 §3: 機体選択プレビューの RenderTarget
+#include "CanvasItem.h"                      // v41 §3: FCanvasTileItem で RT を貼る
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "XGearGearPreview.h"                // v41 §3: SceneCapture プレビュー actor
 #include "XGearGameMode.h"
 #include "XGearMob.h"
 #include "XGearOrb.h"
@@ -502,39 +505,126 @@ void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 	}
 	UFont* F = GEngine->GetSmallFont();
 	const int32 N = FMath::Min(7, XGearProfiles::Num());
-	const float RowH = 26.f, PanW = 300.f, PanH = RowH * N + 40.f;
+	const int32 Sel = FMath::Clamp(P->PendingProfileIdx, 0, N - 1);
+	const XGearProfiles::FProfile& Cur = XGearProfiles::Get(Sel);
+
+	// ---- パネル（v17 意匠: 暗い半透明・面取り枠・シアングロー）----
+	const float PanW = 660.f, PanH = 384.f;
 	const float X = Canvas->SizeX * 0.5f - PanW * 0.5f;
-	const float Y = Canvas->SizeY * 0.28f;
-	DrawRect(FLinearColor(0.02f, 0.03f, 0.06f, 0.72f), X, Y, PanW, PanH);
+	const float Y = Canvas->SizeY * 0.15f;
+	DrawRect(FLinearColor(0.02f, 0.03f, 0.06f, 0.82f), X, Y, PanW, PanH);
 	DrawFrameLine(X, Y, PanW, PanH, CyanC(), 0.9f);
-	DrawText(P->IsDying() ? TEXT("次の機体を選べ（1〜7）— 無選択は前回機体")
-	                      : TEXT("機体を選べ（1〜7）"),
-	         FLinearColor(FColor(230, 240, 255)), X + 12.f, Y + 8.f, F);
+	DrawText(P->IsDying() ? TEXT("次に乗る機体を選べ") : TEXT("機体を選べ"),
+	         FLinearColor(FColor(230, 240, 255)), X + 16.f, Y + 10.f, F);
+	const float Remain = bStartWin ? (8.f - GetWorld()->GetTimeSeconds()) : P->DyingRemainSec();
+	DrawText(FString::Printf(TEXT("残り %.0f 秒 — 数字キー 1〜%d / クリックで選択"),
+	                         FMath::Max(0.f, Remain), N),
+	         FLinearColor(FColor(150, 180, 210)), X + 16.f, Y + 30.f, F);
+
+	// アクセント色（支配軸で色付け = 機体ごとに映えが違う。均衡は中立）
+	FLinearColor Accent(0.55f, 0.8f, 1.4f);
+	{
+		const int32 mx = FMath::Max3(Cur.Speed, Cur.Net, Cur.Shot);
+		if (Cur.Speed == mx && Cur.Net < mx && Cur.Shot < mx) { Accent = FLinearColor(0.35f, 1.6f, 0.6f); }
+		else if (Cur.Net == mx && Cur.Speed < mx && Cur.Shot < mx) { Accent = FLinearColor(0.35f, 1.0f, 2.0f); }
+		else if (Cur.Shot == mx && Cur.Speed < mx && Cur.Net < mx) { Accent = FLinearColor(2.0f, 0.9f, 0.35f); }
+	}
+
+	// ---- 中央: SceneCapture プレビュー（回転・実機メッシュ = 退行の可視化）----
+	const float PvX = X + 20.f, PvY = Y + 54.f, PvW = 300.f, PvH = 244.f;
+	if (!GearPreview.IsValid())
+	{
+		for (TActorIterator<AXGearGearPreview> It(GetWorld()); It; ++It) { GearPreview = *It; break; }
+		if (!GearPreview.IsValid())
+		{
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			GearPreview = GetWorld()->SpawnActor<AXGearGearPreview>(
+				AXGearGearPreview::StaticClass(), FVector(0.f, 0.f, 60000.f), FRotator::ZeroRotator, SP);
+		}
+	}
+	if (GearPreview.IsValid())
+	{
+		GearPreview->Ping(Accent, P->PreviewBodyMesh(), P->PreviewBodySpanM());
+		if (UTextureRenderTarget2D* RT = GearPreview->GetRT())
+		{
+			if (RT->GetResource())
+			{
+				FCanvasTileItem Tile(FVector2D(PvX, PvY), RT->GetResource(),
+				                     FVector2D(PvW, PvH), FLinearColor::White);
+				Tile.BlendMode = SE_BLEND_Opaque;
+				Canvas->DrawItem(Tile);
+			}
+		}
+	}
+	DrawFrameLine(PvX, PvY, PvW, PvH, Accent.ToFColor(true), 0.7f);
+
+	// ---- 右: パラメータ（名 + 一行説明 + 3 軸 bar+数値+意味 + 合計 9）----
+	const float ParX = X + 340.f, ParY = Y + 54.f;
+	DrawText(FString::Printf(TEXT("%d  %s"), Sel + 1, *Cur.Name), Accent, ParX, ParY, F);
+	DrawText(Cur.Desc, FLinearColor(FColor(205, 214, 228)), ParX, ParY + 22.f, F);
+	const int32 Ax[3] = {Cur.Speed, Cur.Net, Cur.Shot};
+	const TCHAR* AxName[3] = {TEXT("速度"), TEXT("ネット"), TEXT("射撃")};
+	const TCHAR* AxMean[3] = {TEXT("最高速"), TEXT("浮上の速さ"), TEXT("弾の大きさと押し出し")};
+	const FColor AxC[3] = {FColor(120, 220, 140), FColor(120, 200, 255), FColor(255, 180, 110)};
+	for (int32 a = 0; a < 3; ++a)
+	{
+		const float ry = ParY + 54.f + a * 44.f;
+		DrawText(FString::Printf(TEXT("%s %d"), AxName[a], Ax[a]), FLinearColor(AxC[a]), ParX, ry, F);
+		for (int32 s = 0; s < 5; ++s)
+		{
+			DrawRect(FLinearColor(s < Ax[a] ? AxC[a] : FColor(50, 55, 65)),
+			         ParX + 92.f + s * 24.f, ry + 2.f, 20.f, 12.f);
+		}
+		DrawText(AxMean[a], FLinearColor(FColor(145, 155, 170)), ParX, ry + 18.f, F);
+	}
+	DrawText(FString::Printf(TEXT("合計 %d（全機体 同じ = 課金で強くならない）"), Ax[0] + Ax[1] + Ax[2]),
+	         FLinearColor(FColor(160, 200, 180)), ParX, ParY + 54.f + 3 * 44.f + 2.f, F);
+
+	// ---- 下: 7 サムネ（名 + ミニ 3 軸バー・選択強調・ホバー/クリック）----
+	const float TbY = Y + PanH - 54.f, TbW = (PanW - 40.f) / N, TbH = 46.f;
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	float MX = 0.f, MY = 0.f;
+	bool bClickDown = false;
+	if (PC) { PC->GetMousePosition(MX, MY); bClickDown = PC->IsInputKeyDown(EKeys::LeftMouseButton); }
+	const bool bClickEdge = bClickDown && !bPrevGearClick;
 	for (int32 i = 0; i < N; ++i)
 	{
 		const XGearProfiles::FProfile& Pr = XGearProfiles::Get(i);
-		const float ry = Y + 32.f + i * RowH;
-		const bool bSel = (i == P->PendingProfileIdx);
-		if (bSel)
-		{
-			DrawRect(FLinearColor(FColor(90, 170, 255, 60)), X + 4.f, ry - 2.f, PanW - 8.f, RowH);
-		}
+		const float tx = X + 20.f + i * TbW;
+		const bool bSel = (i == Sel);
+		const bool bHover = (MX >= tx && MX < tx + TbW - 4.f && MY >= TbY && MY < TbY + TbH);
+		DrawRect(FLinearColor(bSel ? FColor(90, 170, 255, 95)
+		                           : (bHover ? FColor(70, 90, 120, 90) : FColor(20, 26, 36, 120))),
+		         tx, TbY, TbW - 4.f, TbH);
+		if (bSel) { DrawFrameLine(tx, TbY, TbW - 4.f, TbH, CyanC(), 0.9f); }
 		DrawText(FString::Printf(TEXT("%d %s"), i + 1, *Pr.Name),
-		         FLinearColor(bSel ? FColor(120, 200, 255) : FColor(200, 210, 225)),
-		         X + 12.f, ry, F);
-		// 三軸バー（速度/ネット/射撃・各 1〜5 を 5 セグメント）
-		const int32 Ax[3] = {Pr.Speed, Pr.Net, Pr.Shot};
-		const FColor AxC[3] = {FColor(120, 220, 140), FColor(120, 200, 255), FColor(255, 180, 110)};
+		         FLinearColor(bSel ? FColor(150, 210, 255) : FColor(190, 200, 215)),
+		         tx + 6.f, TbY + 4.f, F);
+		const int32 Mi[3] = {Pr.Speed, Pr.Net, Pr.Shot};
+		const FColor MiC[3] = {FColor(120, 220, 140), FColor(120, 200, 255), FColor(255, 180, 110)};
 		for (int32 a = 0; a < 3; ++a)
 		{
-			const float bx = X + 150.f + a * 50.f;
 			for (int32 s = 0; s < 5; ++s)
 			{
-				const bool on = s < Ax[a];
-				DrawRect(FLinearColor(on ? AxC[a] : FColor(50, 55, 65)),
-				         bx + s * 8.f, ry + 2.f, 6.f, 10.f);
+				DrawRect(FLinearColor(s < Mi[a] ? MiC[a] : FColor(45, 50, 60)),
+				         tx + 6.f + s * 7.f, TbY + 24.f + a * 6.f, 5.f, 4.f);
 			}
 		}
+		// クリックで選択（押下エッジ 1 回のみ = ApplyProfile を連打しない）
+		if (bClickEdge && bHover && i != P->PendingProfileIdx)
+		{
+			P->PendingProfileIdx = i;
+			if (!P->IsDying()) { P->ApplyProfile(i, TEXT("選択画面クリック（即時）")); }
+		}
+	}
+	bPrevGearClick = bClickDown;
+	if (!bGearSelLogged)
+	{
+		bGearSelLogged = true;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[UI] 機体選択画面 v41 §3: SceneCapture プレビュー + 7 機サムネ + 3 軸(合計9)+説明 描画（選択=%s）"),
+		       *Cur.Name);
 	}
 }
 

@@ -511,5 +511,21 @@
   "frames": 35502,
   "extra": "xgear.DroneShowTest 6",
   "when": "2026-08-25 22:43"
+ },
+ {
+  "label": "v41_worst",
+  "build": "v41",
+  "map": "XGear_F2",
+  "res": "1600x900",
+  "avg_ms": 15.0,
+  "steady_ms": 14.9,
+  "game_ms": 10.1,
+  "render_ms": 14.3,
+  "gpu_ms": 14.3,
+  "bottleneck": "描画スレッド",
+  "nan": 0,
+  "frames": 33130,
+  "extra": "",
+  "when": "2026-08-26 17:53"
  }
 ]

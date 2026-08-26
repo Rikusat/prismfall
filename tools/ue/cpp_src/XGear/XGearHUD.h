@@ -60,4 +60,9 @@ private:
 
 	bool bUiLogged = false;   // 起動時に 1 度だけ [UI] 構成ログを出す（無人ランの突合用）
 	float UiLogT = 0.f;       // [UI検証] を毎秒 1 行出すためのタイマ
+	// v41 §3: 機体選択の SceneCapture プレビュー（暗所ステージで実機メッシュを回して撮る actor）。
+	//   選択画面を描くフレームだけ Ping する（表示中だけキャプチャ = PERFW 配慮）。
+	TWeakObjectPtr<class AXGearGearPreview> GearPreview;
+	bool bGearSelLogged = false;
+	bool bPrevGearClick = false;   // クリック選択のエッジ検出（押しっぱなしで ApplyProfile を連打しない）
 };

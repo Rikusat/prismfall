@@ -29,6 +29,7 @@ namespace XGearProfiles
 		FString Id = TEXT("BALANCE");
 		FString Name = TEXT("バランス");
 		int32 Speed = 3, Net = 3, Shot = 3;   // 各 1〜5・合計 9
+		FString Desc = TEXT("万能型");        // v41 §3b: 一行のキャラクター説明（機体選択画面）
 	};
 	const FProfile& Get(int32 Idx);
 	int32 Num();
@@ -217,6 +218,9 @@ public:
 	int32 ProfileShotAxis() const;
 	int32 ProfileNetCapLv() const;        // このプロファイルのネット Lv 上限（浮上速度の天井）
 	void ApplyProfile(int32 Idx, const TCHAR* Why);   // 選択の反映（ログ + evo/ネット Lv リセット）
+	// v41 §3: 機体選択プレビュー（SceneCapture）が**実機の Body メッシュ**を複製して使う（実メッシュ一致=退行の可視化）
+	class UStaticMesh* PreviewBodyMesh() const;
+	float PreviewBodySpanM() const;
 	float NetCdT = 0.f;
 	bool bPrevNetKey = false;
 	// ===== v35 セムテックス（docs/35）=====
@@ -250,10 +254,12 @@ public:
 	float ApplyShotKnockback(const FVector& RayDir, float Mul = 1.f);
 	// v38 §6: 水平ノックバックの共通適用（m/s 直指定）。ショット/ブレードの両方が通る単一点
 	float ApplyPushback(const FVector& Dir, float Mps);
-	// ===== v38 §6 近接ブレード（docs/38 §6 = 機体の刃で斬る。HP は削らない・PE 無効）=====
+	// ===== v41 §1 近接ブレード = 前方薙ぎ払い（docs/41 §1 = カーソル方向の扇を薙ぐ。HP 不削・PE 無効）=====
+	//   v40 の 360° 拡大リングは Ric の期待像「前方を薙ぎ払う」と不一致（不具合44 診断 d）→ 前方扇形へ再設計。
 	void TryBlade(const TCHAR* Why);
-	float BladeMeleeActiveT = 0.f;   // >0 = 斬撃展開中（この間 4m 内の機体へ 1 回ずつ KB+チップ）
+	float BladeMeleeActiveT = 0.f;   // >0 = 薙ぎ払い中（扇内の機体へ 1 回ずつ KB+チップ）
 	float BladeMeleeCd = 0.f;
+	FVector BladeAimDir = FVector::ForwardVector;   // v41: 扇の中心 = カーソル 2D 方向（発動時に確定）
 	bool bPrevBladeKey = false;
 	bool bRigBladeKey = false;       // v39 §0a: 合成 V（製品入力パス経由の発動を証明。TryBlade 直呼びでない）
 	TSet<uint32> BladeMeleeHitSet;   // 1 発動あたり同一対象への多重命中を防ぐ
@@ -369,6 +375,7 @@ public:
 	bool IsVulnerable() const { return bVulnerable; }
 	bool IsImmune() const { return ImmunityTimer > 0.f; }
 	bool IsDying() const { return bDying; }
+	float DyingRemainSec() const { return DyingTimer; }   // v41 §3: 機体選択画面のリスポーン残り時間表示
 	// v34 §5 不具合38: スポーン（初期/リスポーン）からの経過秒。捕食選定の年齢フィルタ用
 	float SpawnAgeSec() const
 	{
@@ -426,10 +433,14 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCapsuleComponent> Capsule;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> BladeMarker;
-	// 🔴 v40 §0: 近接ブレードの**斬撃リング**（発動中だけ可視・半径 = 4m 判定と一致 = 見た目=判定）。
-	//   v38/39 は BladeMarker の拡大のみで「刃が見えない」= 不具合43。回転する発光リングで明示する
+	// v40 §0 斬撃リング（360°）は v41 で薙ぎ払いに置換。BladeRing は非表示のまま残置（参照維持）。
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> BladeRing;
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> BladeRingMid = nullptr;
+	// 🔴 v41 §1: 前方薙ぎ払いの視覚。BladeSlash = 中心から外周へ伸びる刃線（扇を横切って yaw 走査）/
+	//   BladeArc = 走査の軌跡（外周に残す弧トレイル = 静止画でも「前方を薙いだ」が読める）。自機色発光。
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> BladeSlash;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<class UInstancedStaticMeshComponent> BladeArc;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> BladeSlashMid = nullptr;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> SpringArm;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UXGearMovementComponent> Movement;
