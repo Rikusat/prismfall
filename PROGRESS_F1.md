@@ -3192,3 +3192,8 @@ glb 機（registry mesh ≠ STD_PROXY）は**外殻の無彩色 PBR を差し替
 - [x] v41 検証: 空振り実写 ✅ / 扇 A/B ✅ / Energy・CD 拒否ログ ✅ / ドローン近遠景 ✅ / サムネ実写 ✅ /
       ベンチ 8/8 ✅ / NaN 0 ✅ / 版間比較 帯内 ✅ / **PERFW 15.0ms（67fps・+0.9=SceneCapture/1.5m/扇VFX）** ✅ /
       **冷ラン ✅（BuildTag v41・[PROFILE] 7 機 違反 0・[FEAT] 大球体 0・入力フォーカス=1・NaN 0・SMOKE end）**。REPORT_v41.txt（§1 証明を冒頭）
+- [x] v41.1: 発動拒否のプレイヤー向けフィードバック + docs 訂正。**裁定 = 攻撃手段は Energy+CD 併用で確定**
+      （v27 §A の1資源原則は回避装置=ダッシュ限定・攻撃は §2b.2 の危険なし）→ docs/41 §1b 訂正 + §1d 新設・[F] 解決。
+      **NotifyReject**（人間のみ・発動音と別の低音 150Hz + HUD アイコン明滅〔CD/前提=赤・資源不足=橙〕・CD は既存の下から満ちる表示）。
+      🔴 **横展開 8 アビリティ**（ブレード/射撃/ネット/turf/フレア/ダッシュ/セムテックス/消灯）に適用。実写: V 赤(CD)/橙(Energy)。
+      [REJECT] ログ。リグ xgear.BladeSwingTest に拒否デモ窓。検証 = ベンチ 8/8・NaN 0・PERFW・冷ラン。REPORT_v41.txt v41.1 節

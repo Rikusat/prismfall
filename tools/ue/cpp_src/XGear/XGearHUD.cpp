@@ -470,13 +470,14 @@ void AXGearHUD::DrawRanking(AXGearPawn* P)
 
 // ================= 左下: アクション ==================================================
 void AXGearHUD::DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* Name,
-                               float ReadyFrac, bool bActive, const FColor& Tint)
+                               float ReadyFrac, bool bActive, const FColor& Tint,
+                               float RejectFlash, int32 RejectReason)
 {
 	UFont* F = GEngine->GetSmallFont();
 	const float S = UI_ActionSize;
 	DrawRect(FLinearColor(0.02f, 0.03f, 0.05f, UI_PanelAlpha), X, Y, S, S);
 	DrawFrameLine(X, Y, S, S, bActive ? Tint : CyanC(), bActive ? 0.95f : UI_LineAlpha);
-	// CD は**下から満ちる**塗り（リング状より Canvas で安く、視認は同等）
+	// CD は**下から満ちる**塗り（リング状より Canvas で安く、視認は同等）= コスト/CD が常に読める
 	if (ReadyFrac < 1.f)
 	{
 		DrawRect(FLinearColor(FColor(0, 0, 0, 165)), X + 1, Y + 1, S - 2, (S - 2) * (1.f - ReadyFrac));
@@ -484,6 +485,15 @@ void AXGearHUD::DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* 
 	if (bActive)
 	{
 		DrawRect(FLinearColor(FColor(Tint.R, Tint.G, Tint.B, 45)), X + 1, Y + 1, S - 2, S - 2);
+	}
+	// 🔴 v41.1: 拒否明滅（押したのに出ない理由を返す）。CD/前提未達=赤 / 資源不足=橙。太枠 + 下地で明滅。
+	if (RejectFlash > 0.f)
+	{
+		const FColor RC = (RejectReason == 1) ? FColor(255, 170, 60) : FColor(255, 70, 70);
+		const uint8 A = (uint8)FMath::Clamp(RejectFlash * 200.f, 0.f, 200.f);
+		DrawRect(FLinearColor(FColor(RC.R, RC.G, RC.B, (uint8)(A / 2))), X + 1, Y + 1, S - 2, S - 2);
+		DrawFrameLine(X - 1, Y - 1, S + 2, S + 2, RC, FMath::Clamp(RejectFlash, 0.f, 1.f));
+		DrawFrameLine(X, Y, S, S, RC, FMath::Clamp(RejectFlash, 0.f, 1.f));
 	}
 	const FColor TC = (ReadyFrac >= 1.f) ? FColor(225, 235, 250) : FColor(120, 130, 150);
 	DrawText(Key, FLinearColor(bActive ? Tint : TC), X + 5, Y + 4, F);
@@ -633,6 +643,13 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	const float S = UI_ActionSize, G = UI_ActionGap;
 	float X = UI_Margin;
 	const float Y = Canvas->SizeY - UI_Margin - S;
+	// 🔴 v41.1: 拒否明滅（押したのに出ない理由）。RejF(key) = そのアイコンの明滅強度（0〜1）。
+	auto RejF = [P](const TCHAR* K) -> float
+	{
+		return (P->RejectFlashT > 0.f && P->RejectKey == K)
+		           ? FMath::Clamp(P->RejectFlashT / 0.35f, 0.f, 1.f) : 0.f;
+	};
+	const int32 RR = P->RejectReason;
 	// v34 §6（docs/34）: 表記を **Ric が読める言葉**に統一（LMB 等の略語を廃止）。
 	// キー刻印（Shift/Space/C/E/F/R/B）は物理キーの名なので残し、**動作名を日本語**にする。
 	// Spin Burst は接触時自動（v34 §3）になったため専用アイコンは撤去（キーがない）。
@@ -640,38 +657,40 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	               P->Energy > 1.f ? 1.f : 0.f, P->bHndCharging, CyanC());
 	X += S + G;
 	DrawActionIcon(X, Y, TEXT("Space"), TEXT("ダッシュ"),
-	               P->DashReadyFrac(), P->DashBoostT > 0.f, CyanC());
+	               P->DashReadyFrac(), P->DashBoostT > 0.f, CyanC(), RejF(TEXT("Space")), RR);
 	X += S + G;
 	// v35 §1（docs/36）: 左クリック = 押し出す銃（カーソル照準・対機体）。Ready = 残弾あり
 	{
 		const bool bAmmo = P->RPMn > XGearTuning::SentinelAggroThreshold;
 		DrawActionIcon(X, Y, TEXT("左クリック"), TEXT("射撃"), bAmmo ? 1.f : 0.f,
-		               bAmmo && P->ShotFireT > 0.f, AmberC());
+		               bAmmo && P->ShotFireT > 0.f, AmberC(), RejF(TEXT("左クリック")), RR);
 	}
 	X += S + G;
 	// v35 §2（docs/36）: 右クリック = 電磁ネット（狩り = 収入の動詞。CD のみ）
 	DrawActionIcon(X, Y, TEXT("右クリック"), TEXT("ネット"),
 	               P->NetCdT <= 0.f ? 1.f : 1.f - P->NetCdT / XGearTuning::NET_CdSec,
-	               P->NetCdT > 0.f, FColor(120, 255, 190));
+	               P->NetCdT > 0.f, FColor(120, 255, 190), RejF(TEXT("右クリック")), RR);
 	X += S + G;
 	// 🔴 v39 §0c 不具合42: 近接ブレード（V）のアイコンが**HUD に無かった** = Ric が「存在しない」と
-	//   判断した一因（入力バインドは生きていた）。CD 満/展開中で状態を示す
+	//   判断した一因（入力バインドは生きていた）。CD 満/展開中で状態を示す + v41.1 拒否明滅
 	DrawActionIcon(X, Y, TEXT("V"), TEXT("近接刃"),
 	               P->BladeMeleeCd <= 0.f ? 1.f : 1.f - P->BladeMeleeCd / XGearTuning::BLADE_MeleeCdSec,
-	               P->BladeMeleeActiveT > 0.f, FColor(200, 240, 255));
+	               P->BladeMeleeActiveT > 0.f, FColor(200, 240, 255), RejF(TEXT("V")), RR);
 	X += S + G;
 	// v35 docs/35: G = セムテックス（保持中のみ点灯 = 「光で満杯表示」）
 	DrawActionIcon(X, Y, TEXT("G"), TEXT("ボム"),
-	               P->bSemtexHeld ? 1.f : 0.f, P->SemtexChargeT > 0.f, FColor(235, 235, 235));
+	               P->bSemtexHeld ? 1.f : 0.f, P->SemtexChargeT > 0.f, FColor(235, 235, 235),
+	               RejF(TEXT("G")), RR);
 	X += S + G;
 	DrawActionIcon(X, Y, TEXT("E"), TEXT("縄張り"),
 	               P->TurfCdT <= 0.f ? 1.f : 1.f - P->TurfCdT / XGearTuning::TURF_CDSec,
-	               P->TurfActive > 0, FColor(120, 200, 255));
+	               P->TurfActive > 0, FColor(120, 200, 255), RejF(TEXT("E")), RR);
 	X += S + G;
 	// 消灯は CD 18s と長い → **残りが読めること**が Ric 要求。数字も併記する
 	{
 		const float RF = P->StealthReadyFrac();
-		DrawActionIcon(X, Y, TEXT("C"), TEXT("消灯"), RF, P->IsStealth(), FColor(150, 120, 255));
+		DrawActionIcon(X, Y, TEXT("C"), TEXT("消灯"), RF, P->IsStealth(), FColor(150, 120, 255),
+		               RejF(TEXT("C")), RR);
 		if (RF < 1.f)
 		{
 			UFont* F = GEngine->GetSmallFont();
@@ -687,7 +706,7 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 		const bool bGateOpen = XGearTuning::FLARE_NeedStealth == 0 || P->IsStealth();
 		const float RF = P->FlareCdT <= 0.f ? 1.f : 1.f - P->FlareCdT / XGearTuning::FLARE_CdSec;
 		DrawActionIcon(X, Y, TEXT("F"), TEXT("フレア"), bGateOpen ? RF : 0.f,
-		               bGateOpen && RF >= 1.f, FColor(255, 120, 200));
+		               bGateOpen && RF >= 1.f, FColor(255, 120, 200), RejF(TEXT("F")), RR);
 	}
 	X += S + G;
 	DrawActionIcon(X, Y, TEXT("R"), TEXT("ロック"), 1.f, P->GetLockTarget() != nullptr,

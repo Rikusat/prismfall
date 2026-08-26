@@ -2313,18 +2313,25 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		const float SSes = float(GetWorld()->GetTimeSeconds());
 		static float SNext = 0.f;
 		static int32 SN = 0;
-		// 🔴 §1c 拒否ログの実演（一度きり）: CD>0 と Energy<15 で TryBlade を呼び、両拒否がログで判別できることを示す。
-		//   （直呼び = 拒否分岐の露出専用。入力→発動の実在は下の合成 V ループが担う）
-		static bool bRejectDemoDone = false;
-		if (!bRejectDemoDone && SSes >= GXGearBladeSwingTest)
+		// 🔴 v41.1 §1d 拒否フィードバックの実演: 最初の 1.0s は **CD 拒否（赤明滅）** を保持、次の 0.6s は
+		//   **Energy 拒否（橙明滅）** を保持（実写で「押したのに出ない理由」を必ず捉える）。その後に主ループ。
+		//   毎フレーム TryBlade を拒否分岐へ入れて RejectFlashT を保持（= アイコンが光り続ける）。
+		const float DemoEl = SSes - GXGearBladeSwingTest;
+		if (DemoEl < 1.6f)
 		{
-			bRejectDemoDone = true;
-			BladeMeleeCd = BLADE_MeleeCdSec; Energy = EnergyMax;
-			TryBlade(TEXT("拒否デモ:CD"));      // → [BLADE] 発動拒否（CD 残 …）
-			BladeMeleeCd = 0.f; Energy = 5.f;
-			TryBlade(TEXT("拒否デモ:Energy"));  // → [BLADE] 発動拒否（Energy 5 < 15）
-			Energy = EnergyMax;
+			if (DemoEl < 1.0f)
+			{
+				BladeMeleeCd = BLADE_MeleeCdSec; Energy = EnergyMax;
+				TryBlade(TEXT("拒否デモ:CD"));      // → [BLADE] 発動拒否（CD）+ 赤明滅 + 低音（毎フレーム保持）
+			}
+			else
+			{
+				BladeMeleeCd = 0.f; Energy = 5.f;
+				TryBlade(TEXT("拒否デモ:Energy"));  // → [BLADE] 発動拒否（Energy）+ 橙明滅
+			}
+			SNext = GXGearBladeSwingTest + 1.7f;   // 主ループ（空振り）はデモ後に開始（SNext ガード）
 		}
+		else { if (Energy < BLADE_MeleeEnergy) { Energy = EnergyMax; } }
 		if (SSes >= GXGearBladeSwingTest && SSes >= SNext && BladeMeleeActiveT <= 0.f && !bRigBladeKey)
 		{
 			// 扇内の機体数（0 = 空振り）。カーソル無しの実 RHI では扇の中心 = 前方フォールバック。
@@ -2392,6 +2399,8 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	NetCdT = FMath::Max(0.f, NetCdT - DeltaSeconds);   // v35 電磁ネット CD（docs/36 §2）
 	// ---- v38 §6 近接ブレード: CD 減衰 + 展開中の斬撃（4m 内の機体へ 1 回ずつ KB+チップ）----
 	BladeMeleeCd = FMath::Max(0.f, BladeMeleeCd - DeltaSeconds);
+	RejectFlashT = FMath::Max(0.f, RejectFlashT - DeltaSeconds);   // v41.1: 拒否明滅の減衰
+	RejectSoundCd = FMath::Max(0.f, RejectSoundCd - DeltaSeconds); // v41.1: 拒否音の間引き
 	// 🔴 v40 §3: リスポーン待機中（bDying）+ 開始窓（<8s）に**次の機体を選ぶ**（数字キー 1〜N）。
 	//   死んでいる 15s を作戦会議に（docs/27 §15）。無選択なら PendingProfileIdx は前回のまま = 前回機体。
 	if (Cast<APlayerController>(GetController())
@@ -2906,6 +2915,11 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 
 	// Dash（§4.1。コストは既存 20 が正 — docs/18 案 25 不採用）
 	const bool bDash = PC->IsInputKeyDown(EKeys::SpaceBar);
+	if (bDash && !bPrevDash && !bDying && (DashCDT > 0.f || Energy < DashEnergyCost))
+	{
+		// 🔴 v41.1: 押したのに出ない理由を返す（CD or Energy）= 横展開（記録は横展開の代わりにならない）
+		NotifyReject(TEXT("Space"), DashCDT > 0.f ? 0 : 1, DashCDT > 0.f ? TEXT("CD") : TEXT("Energy"));
+	}
 	if (bDash && !bPrevDash && DashCDT <= 0.f && Energy >= DashEnergyCost && !bDying)
 	{
 		SpendEnergy(DashEnergyCost);
@@ -2962,6 +2976,7 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		{
 			++XGearSmtx::Stats().EmptyThrows;   // 陰性対照: 保持 0 で投擲できない
 			UE_LOG(LogTemp, Log, TEXT("[SMTX] %s 投擲不可（保持 0 = 拾得が先）"), *GetName());
+			NotifyReject(TEXT("G"), 2, TEXT("保持 0（拾得が先）"));   // v41.1: 前提未達を体感で返す
 		}
 	}
 	else if (bPrevGKey && bSemtexHeld && SemtexChargeT > 0.f)
@@ -3069,10 +3084,19 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		const bool bDown = StlKey.IsValid() && PC->IsInputKeyDown(StlKey);
 		if (bDown && !bStealthKeyPrev)
 		{
-			if (!TryStealth(TEXT("キー")) && StealthCd > 0.f)
+			if (!TryStealth(TEXT("キー")))
 			{
-				UE_LOG(LogTemp, Log, TEXT("[STEALTH] %s 消灯は CD 中（残り %.1fs）"),
-				       *GetName(), StealthCd);
+				// 🔴 v41.1: 消灯の拒否理由を返す（CD or RPM 不足）= 横展開
+				if (StealthCd > 0.f)
+				{
+					UE_LOG(LogTemp, Log, TEXT("[STEALTH] %s 消灯は CD 中（残り %.1fs）"),
+					       *GetName(), StealthCd);
+					NotifyReject(TEXT("C"), 0, TEXT("CD"));
+				}
+				else if (RPMn < STL_MinRpmn)
+				{
+					NotifyReject(TEXT("C"), 1, TEXT("RPM 不足（消灯は余力の技）"));
+				}
 			}
 		}
 		bStealthKeyPrev = bDown;
@@ -4329,6 +4353,11 @@ bool AXGearPawn::TryFlare(const TCHAR* Why)
 		if (FlareCdT > 0.f)
 		{
 			UE_LOG(LogTemp, Log, TEXT("[FLARE] %s CD 中（残り %.1fs）"), *GetName(), FlareCdT);
+			NotifyReject(TEXT("F"), 0, TEXT("CD"));   // v41.1
+		}
+		else if (Energy < FLARE_Energy && !bDying)
+		{
+			NotifyReject(TEXT("F"), 1, TEXT("Energy"));   // v41.1
 		}
 		return false;
 	}
@@ -4338,6 +4367,7 @@ bool AXGearPawn::TryFlare(const TCHAR* Why)
 		UE_LOG(LogTemp, Log,
 		       TEXT("[FLARE] %s 不発: 消灯中のみ発射可（C→F 連携 = v33 §3 / 戻すなら FLARE_NeedStealth=0）"),
 		       *GetName());
+		NotifyReject(TEXT("F"), 2, TEXT("消灯中のみ発射可"));   // v41.1: 前提未達
 		return false;
 	}
 	SpendEnergy(FLARE_Energy);
@@ -5841,6 +5871,7 @@ bool AXGearPawn::TryFireShot(const TCHAR* Why, const FVector* DirOverride)
 			       TEXT("[SHOT] %s 空撃ち（RPMn %.2f ≤ %.2f = 失速圏。回転が弾倉 — 回復を待て）"),
 			       *GetName(), RPMn, SentinelAggroThreshold);
 		}
+		NotifyReject(TEXT("左クリック"), 1, TEXT("弾切れ(RPM 失速圏)"));   // v41.1: 弾切れを体感で返す
 		return false;
 	}
 	// v35 §5: 弾倉 = evo 倍率（+40%/+80% = 発数を増やす → 単価を 1/mult に。registry 表が真実源）
@@ -5915,6 +5946,7 @@ void AXGearPawn::TryLaunchNet(const TCHAR* Why, const FVector* DirOverride)
 	if (NetCdT > 0.f)
 	{
 		++XGearNet::Stats().CdRefusals;
+		NotifyReject(TEXT("右クリック"), 0, TEXT("CD"));   // v41.1: ネット CD を体感で返す
 		return;
 	}
 	NetCdT = NET_CdSec;
@@ -6009,28 +6041,50 @@ float AXGearPawn::ApplyShotKnockback(const FVector& RayDir, float Mul)
 // ===== v38 §6 近接ブレード（docs/38 §6）: 機体の刃を展開・回転させ 4m 内の機体を斬る =====
 //   強 KB(12m/s) + RPM チップ中(0.06)。HP は削らない（死の経路 = 執行のみ）。PE/Guardian/王 無効。
 //   Energy 消費 + CD（v27 §A: 二重に縛らないよう Energy は 1 回・CD は再使用制限のみ）。
+// 🔴 v41.1: 発動拒否をプレイヤーへ返す（低音 + HUD アイコン明滅）。ログは診断用・これは体感用。
+//   bot/rig には返さない（人間プレイヤーのみ）= IsPlayerControlled() でゲート。docs/41 §1d。
+void AXGearPawn::NotifyReject(const TCHAR* IconKey, int32 Reason, const TCHAR* Why)
+{
+	if (!IsPlayerControlled())
+	{
+		return;
+	}
+	RejectKey = IconKey;
+	RejectReason = Reason;
+	RejectFlashT = 0.35f;   // 明滅は押している間続く（HUD が RejectKey の一致で赤/橙に光らせる）
+	if (RejectSoundCd <= 0.f)
+	{
+		RejectSoundCd = 0.6f;   // 低音は間引く（連打/押しっぱなしでスパムしない）
+		PlayFeedbackThump(0.5f, 150.f, TEXT("REJECT"));   // 発動音(520Hz)とは別の短い低音(150Hz)
+		UE_LOG(LogTemp, Log, TEXT("[REJECT] %s 拒否（理由 %d / %s）→ 低音 + アイコン明滅"),
+		       IconKey, Reason, Why);
+	}
+}
+
 void AXGearPawn::TryBlade(const TCHAR* Why)
 {
 	if (bDying || FlipT > 0.f)
 	{
 		return;
 	}
-	// 🔴 v41 §1c: 発動拒否は**必ずログ**（診断 a = 「押したのに何も起きない」の切り分け）。
-	//   CD 拒否は v40 まで silent return だった = 押しても無反応の主犯候補。ここで判別可能にする。
+	// 🔴 v41 §1c: 発動拒否は必ずログ（診断）+ 🔴 v41.1 §1d: **必ずプレイヤーへ返す**（低音+アイコン明滅）。
+	//   CD 拒否は v40 まで silent return だった = 3 版「確認できない」の主犯（押しても無反応で理由不明）。
 	if (BladeMeleeCd > 0.f)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[BLADE] %s 発動拒否（CD 残 %.2fs / %s）= 押しても出ない理由=CD"),
+		UE_LOG(LogTemp, Warning, TEXT("[BLADE] %s 発動拒否（CD 残 %.2fs / %s）= 理由=CD"),
 		       *GetName(), BladeMeleeCd, Why);
+		NotifyReject(TEXT("V"), 0, TEXT("CD"));
 		return;
 	}
 	if (Energy < BLADE_MeleeEnergy)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[BLADE] %s 発動拒否（Energy %.0f < %.0f / %s）= 押しても出ない理由=Energy"),
+		UE_LOG(LogTemp, Warning, TEXT("[BLADE] %s 発動拒否（Energy %.0f < %.0f / %s）= 理由=Energy"),
 		       *GetName(), Energy, BLADE_MeleeEnergy, Why);
+		NotifyReject(TEXT("V"), 1, TEXT("Energy"));
 		return;
 	}
 	SpendEnergy(BLADE_MeleeEnergy);
-	BladeMeleeCd = BLADE_MeleeCdSec;   // Energy が主ゲート・CD は v27 §A の範囲で併用（[F] は REPORT 参照）
+	BladeMeleeCd = BLADE_MeleeCdSec;   // v41.1 裁定: 攻撃手段は Energy+CD 併用で確定（v27 §A の1資源は回避装置限定）
 	BladeMeleeActiveT = BLADE_MeleeDurSec;
 	BladeMeleeHitSet.Reset();
 	// 🔴 v41 §1b: 扇の中心 = **カーソル 2D 方向**（v36 照準系に統一・機首ではない）。無カーソル時は前方。
@@ -6217,6 +6271,7 @@ void AXGearPawn::TryLaunchTurf(const TCHAR* Why, float LaunchRMOverride)
 	if (TurfCdT > 0.f)
 	{
 		UE_LOG(LogTemp, Log, TEXT("[TURF] CD 中（残 %.1fs）%s"), TurfCdT, *GetName());
+		NotifyReject(TEXT("E"), 0, TEXT("CD"));   // v41.1: turf CD を体感で返す
 		return;
 	}
 	if (Energy < TURF_EnergyCost)

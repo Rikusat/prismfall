@@ -263,6 +263,13 @@ public:
 	bool bPrevBladeKey = false;
 	bool bRigBladeKey = false;       // v39 §0a: 合成 V（製品入力パス経由の発動を証明。TryBlade 直呼びでない）
 	TSet<uint32> BladeMeleeHitSet;   // 1 発動あたり同一対象への多重命中を防ぐ
+	// 🔴 v41.1: 発動拒否のプレイヤー向けフィードバック（低音 + HUD アイコン明滅）。ログは CC 診断用・これは体感用。
+	//   3 版の「ブレードが確認できない」の実体 = 押しても無反応で理由が分からない → 必ず返す（docs/41 §1d）。
+	float RejectFlashT = 0.f;        // >0 の間 HUD の該当アイコンを明滅
+	float RejectSoundCd = 0.f;       // 低音の間引き（連打/押しっぱなしでスパムしない）
+	FString RejectKey;               // 明滅させるアイコンのキー（HUD の DrawActionIcon ラベルと一致）
+	int32 RejectReason = 0;          // 0=CD(赤) / 1=資源不足〔Energy/RPM〕(橙) / 2=前提未達〔保持0/消灯要〕(赤)
+	void NotifyReject(const TCHAR* IconKey, int32 Reason, const TCHAR* Why);   // 人間プレイヤーのみに返す
 	// v37 不具合41c: 命中フィードバック — 被弾側の一瞬フラッシュ（ロック強調 ×1.8 の既存文法）
 	void StartHitFlash();
 	float HitFlashT = 0.f;

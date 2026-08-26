@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v41 (2026-08-26 前方薙ぎ払いブレード:扇130°/5m/カーソル/空振り証明 + ドローン視認性:ライト材質/1.5m + 機体選択:SceneCapture2D)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v41.1 (2026-08-26 前方薙ぎ払い + ドローン視認性 + 機体選択:SceneCapture2D + 拒否フィードバック:低音/アイコン明滅・全アビリティ横展開・Energy+CD併用確定)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -427,7 +427,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float BLADE_MeleeRM      = 5.0f;   // v41: 薙ぎ払いの半径（扇の外周・docs/41 §1b）
 	constexpr float BLADE_MeleeFanDeg  = 130.0f; // v41: 前方扇の全角（±65°をカーソル方向中心に薙ぐ）
 	constexpr float BLADE_MeleeDurSec  = 0.25f;  // v41: 一端から他端へ薙ぎ切る時間（0.25s で走査）
-	constexpr float BLADE_MeleeCdSec   = 3.0f;   // CD（Energy と二重に縛らない = v27 §A 原則の範囲で併用。v41: 拒否をログ化）
+	constexpr float BLADE_MeleeCdSec   = 3.0f;   // CD。v41.1 裁定: 攻撃手段は Energy+CD 併用で確定（v27 §A の1資源原則は回避装置=ダッシュ限定）。拒否はプレイヤーへ返す（低音+アイコン明滅・NotifyReject）
 	constexpr float BLADE_MeleeKbMps   = 12.0f;  // 強ノックバック（ショット 7.5 より強い = 近接の圧）
 	constexpr float BLADE_MeleeRpmChip = 0.06f;  // RPM チップ中（ショット近接チップ 0.03 の 2 倍）
 	constexpr float BLADE_MeleeEnergy  = 15.0f;  // Energy 消費（v41: 発動ゲートは Energy = docs/41 §1b「Energy のみ」）

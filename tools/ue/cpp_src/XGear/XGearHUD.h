@@ -52,7 +52,8 @@ private:
 	void DrawCrosshair(AXGearPawn* P);      // v35 §1: カーソル照準の照星（画面中央）
 	void DrawGearSelect(AXGearPawn* P);     // v40 §3: リスポーン/開始の機体選択（名 + 三軸バー）
 	void DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* Name,
-	                    float ReadyFrac, bool bActive, const FColor& Tint);
+	                    float ReadyFrac, bool bActive, const FColor& Tint,
+	                    float RejectFlash = 0.f, int32 RejectReason = 0);   // v41.1: 拒否明滅（赤/橙）
 
 	// レーダー座標変換（ワールド cm → レーダー内 px。自機の向きが常に上）
 	bool RadarProject(const FVector& WorldCm, const FVector& SelfCm, float SelfYaw,

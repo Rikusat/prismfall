@@ -702,16 +702,19 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 				}
 			}
 		}
-		// 残骸粒の実寸を 1 個確認（0.18m 球であること = §3 の縮小が実機で効いている証明）
+		// 残骸粒の実寸を確認（§3 の縮小 = 破片が小さいことの証明）。
+		// 🔴 v41.1: **粒（Mesh=Cone）だけを測る**。Pillar は ORB_RAIN の出現告知柱（ORB_PillarHM=90m・
+		//   Announce 時のみ表示・DROP 執行粒は非表示）で「粒の実寸」ではない。以前は柱の bounds を測って
+		//   「実寸 max 90m」と誤報していた = 検査対象≠体感対象（v39/v40 §17 の型）。名前で柱を除外する。
 		for (TActorIterator<AXGearOrb> It(GetWorld()); It; ++It)
 		{
 			TArray<UStaticMeshComponent*> SMCs;
 			It->GetComponents<UStaticMeshComponent>(SMCs);
 			for (UStaticMeshComponent* SMC : SMCs)
 			{
+				if (SMC->GetName().Contains(TEXT("Pillar"))) { continue; }   // 告知柱は粒の実寸ではない
 				MaxOrbM = FMath::Max(MaxOrbM, SMC->Bounds.BoxExtent.GetMax() * 2.f / M2CM);
 			}
-			break;
 		}
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[FEAT] 実在ゲート: 要撤去 大球体 %d 件（0 が条件）/ 残骸粒 %d 個（実寸 max %.2fm）%s"),

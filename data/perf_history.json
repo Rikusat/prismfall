@@ -527,5 +527,21 @@
   "frames": 33130,
   "extra": "",
   "when": "2026-08-26 17:53"
+ },
+ {
+  "label": "v41_1_worst",
+  "build": "v41.1",
+  "map": "XGear_F2",
+  "res": "1600x900",
+  "avg_ms": 15.2,
+  "steady_ms": 15.3,
+  "game_ms": 6.6,
+  "render_ms": 15.4,
+  "gpu_ms": 14.6,
+  "bottleneck": "描画スレッド",
+  "nan": 0,
+  "frames": 32689,
+  "extra": "",
+  "when": "2026-08-26 19:09"
  }
 ]
