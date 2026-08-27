@@ -21,7 +21,7 @@ if not os.path.isdir(SRC):
     unreal.log_error(f"[UI] 🔴 原本フォルダなし: {SRC} — tools/make_gear_ui_thumbs.py を先に")
 else:
     for fn in sorted(os.listdir(SRC)):
-        if not fn.lower().endswith(".png"):
+        if not fn.lower().endswith((".png", ".jpg")):   # v45 §5: 1024² は JPEG 90（1MiB 規約）
             continue
         key = os.path.splitext(fn)[0]
         dst_obj = f"{DST}/T_{key}"

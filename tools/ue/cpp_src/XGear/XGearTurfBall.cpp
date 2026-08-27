@@ -412,7 +412,8 @@ float AXGearTurfBall::StageRangeM() const
 
 bool AXGearTurfBall::IsContributor(const AActor* A) const
 {
-	return A && Contributors.Contains(A->GetUniqueID());
+	// 🔴 v45 §6c（docs/31 v5）: 貢献者免疫を**廃止** — 免疫は**主のみ**（私有狩場。侵入者は皆レーザー）
+	return A && OwnerPawn.Get() == A;
 }
 
 bool AXGearTurfBall::IsConsumable() const
@@ -655,10 +656,11 @@ AXGearTurfBall::FPick AXGearTurfBall::PickTarget()
 	const FVector Me = GetActorLocation();
 	const float R = St().RangeM;
 
-	// 優先 1: decoy
+	// 🔴 v45 §6c（docs/31 v5）: **そらし（decoy 優先）廃止** — 読まれていない複雑さ。
+	//   レーザーは侵入機体のみへ（縄張り = 私有狩場の圧に一本化）
 	AXGearTurfBall* BestOrb = nullptr;
 	float BestOrbD = R;
-	for (TActorIterator<AXGearTurfBall> It(GetWorld()); It; ++It)
+	for (TActorIterator<AXGearTurfBall> It(GetWorld()); false && It; ++It)
 	{
 		AXGearTurfBall* O = *It;
 		if (O == this || !O->IsConsumable())
@@ -832,8 +834,8 @@ void AXGearTurfBall::UpdateBeamFx(float Dt)
 
 void AXGearTurfBall::Fire(AActor* T)
 {
-	// ---- decoy 吸収 = 増長（v28 裁定 3・4）--------------------------------------------
-	if (AXGearTurfBall* Decoy = Cast<AXGearTurfBall>(T))
+	// ---- 🔴 v45 §6c: decoy 吸収 = 増長は**廃止**（段階成長 = 時間 + 主の捕獲数の単純式へ）----
+	if (AXGearTurfBall* Decoy = Cast<AXGearTurfBall>(T); false && Decoy)
 	{
 		if (!Decoy->IsConsumable())
 		{
@@ -951,6 +953,21 @@ void AXGearTurfBall::Fire(AActor* T)
 void AXGearTurfBall::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	// 🔴 v45 §6c（docs/31 v5）: 段階成長 = **時間 + 主の捕獲数**の単純式（吸収合体は廃止）。
+	AliveSec += Dt;
+	{
+		const int32 MaxN = FMath::Min(Def.Stages.Num(), (int32)TURF_MaxStage);
+		const int32 Want = FMath::Clamp(
+			1 + int32(AliveSec / V45::TurfStageSec) + OwnerCaps / V45::TurfCapsPerStage, 1, MaxN);
+		if (Want > Stage)
+		{
+			Stage = Want;
+			ApplyStage(TEXT("成長(時間+主の捕獲)"));
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[TURF] 段階 %d へ成長（%.0fs 経過 + 主の捕獲 %d = 単純式 v45）"),
+			       Stage, AliveSec, OwnerCaps);
+		}
+	}
 	PhaseT += Dt;
 	// v30: 光柱の個別 OFF + v33 §2: 上昇中は掲揚しない（縄張り未成立 = 格の告知はまだ嘘）。
 	// v37: 低伸（Glide）中も同じ理由で非掲揚。可視の書き手はこの 1 行のみ（v32 の一元化規律）

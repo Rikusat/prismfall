@@ -112,6 +112,9 @@ public:
 	float StageRangeM() const;
 	bool IsContributor(const AActor* A) const;
 	AXGearPawn* GetOwnerPawn() const { return OwnerPawn.Get(); }
+	// 🔴 v45 §6（docs/31 v5「私有化」）: 段階成長 = 時間 + **主の捕獲数**の単純式。捕獲側から通知される
+	void NoteOwnerCapture() { ++OwnerCaps; }
+	int32 OwnerCaptureCount() const { return OwnerCaps; }
 	bool IsConsumable() const;            // decoy として食べられる状態か
 	void NotifyConsumedInto(AXGearTurfBall* Territory);   // 合体で消滅（所有者の枠を解放）
 
@@ -134,6 +137,8 @@ private:
 	FLinearColor Tint = FLinearColor(0.7f, 0.3f, 1.f);
 	EPhase Phase = EPhase::Ascend;
 	int32 Stage = 1;
+	int32 OwnerCaps = 0;      // v45 §6: 主の捕獲数（段階成長の分子）
+	float AliveSec = 0.f;     // v45 §6: 成長時間
 	TSet<uint32> Contributors;            // 🔴 インスタンス単位（アクタと共に消える）
 	TSet<uint32> SeenInside;              // 侵入検知の edge 用
 	TSet<uint32> SeenImmune;              // 免疫スキップの edge 用

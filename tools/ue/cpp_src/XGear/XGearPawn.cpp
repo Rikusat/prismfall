@@ -2572,16 +2572,21 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			BladeMarker->AddLocalRotation(FRotator(0.f, 2000.f * DeltaSeconds, 0.f));
 		}
 		// 刃の実体（BLADE_01）or フォールバック刃線（Cube）を扇の現在角へ向けて配置（胸高で明瞭）
-		const float BladeH = 0.9f * M2CM;   // 走査面の高さ（チェイスカムから読める高さ）
+		const float BladeH = 1.5f * M2CM;   // v45 §4c: 0.9→1.5m（チェイスカムの画角内に刃を上げる）
 		if (BladeSlash)
 		{
-			BladeSlash->SetRelativeRotation(LocalSweep.Rotation());   // 刃の長軸(+X)を扇の現在角へ = radial に薙ぐ
+			// 🔴 v45 §4c: 刃の長軸を **接線方向**（radial + 90°）へ。v42 の radial 構えは中央走査時に
+			//   チェイスカムへエッジオン = 白い細柱にしか見えなかった（v45 実写診断 = 埋没の第二因）。
+			//   接線 = 刀を横に構えて薙ぐ絵。カメラに刃の面が向き、クリスタルの形が読める。
+			FRotator BladeRot = LocalSweep.Rotation();
+			BladeRot.Yaw += 90.f;
+			BladeSlash->SetRelativeRotation(BladeRot);
 			if (bBladeMeshIsGlb)
 			{
 				// 🔴 v42 §1①: 実体のクリスタル刃（~BLADE_MeleeMeshM）。中心→外周へ薙ぐ位置に置く
 				BladeSlash->SetRelativeScale3D(FVector(BladeMeshScale));
-				BladeSlash->SetRelativeLocation(LocalSweep * (BLADE_MeleeRM * 0.45f * M2CM)
-				                                + FVector(0.f, 0.f, BladeH));
+				BladeSlash->SetRelativeLocation(LocalSweep * (BLADE_MeleeRM * 0.60f * M2CM)
+				                                + FVector(0.f, 0.f, BladeH));   // v45 §4c: 0.45→0.60R（前へ = 画角へ）
 			}
 			else
 			{
@@ -2597,7 +2602,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			for (float RR = 0.30f; RR <= 1.001f; RR += 0.234f)   // 半径 ~1.5/2.7/3.9/5.0m の 4 点
 			{
 				const FVector P = LocalSweep * (BLADE_MeleeRM * RR * M2CM) + FVector(0.f, 0.f, BladeH);
-				BladeArc->AddInstance(FTransform(FRotator::ZeroRotator, P, FVector(0.55f, 0.55f, 0.7f)));
+				BladeArc->AddInstance(FTransform(FRotator::ZeroRotator, P, FVector(0.38f, 0.38f, 0.5f)));   // v45 §4c: トレイル縮小（刃が主役）
 			}
 		}
 		// 🔴 扇の判定（見た目=判定）: 半径 RM 内 かつ カーソル方向から ±Half 内の機体（1 発動 1 回ずつ）
@@ -6654,7 +6659,7 @@ void AXGearPawn::TryBlade(const TCHAR* Why)
 	//   §2 ドローンの教訓 = 強い発光は形を白飛びで呑む。刃は「斬る物」= 形が主役。
 	if (!BladeSlashMid)
 	{
-		BladeSlashMid = XGearMakeGlowMid(this, GetTintColor(), 1.8f);
+		BladeSlashMid = XGearMakeGlowMid(this, GetTintColor(), 0.9f);   // v45 §4c: 1.8→0.9（刃の埋没を消す）
 	}
 	else
 	{
@@ -6671,14 +6676,27 @@ void AXGearPawn::TryBlade(const TCHAR* Why)
 			BladeSlash->SetStaticMesh(BladeSM);
 			const float LenM = BladeSM->GetBounds().BoxExtent.GetMax() * 2.f / M2CM;
 			BladeMeshScale = (LenM > 0.05f) ? BLADE_MeleeMeshM / LenM : 3.0f;
-			bBladeMeshIsGlb = true;
+			bBladeMeshIsGlb = bGlb;   // 🔴 v45 §4a: プロキシを「実体」と誤申告しない（bGlb を尊重）
 		}
 	}
 	if (BladeSlash)
 	{
 		BladeSlash->SetHiddenInGame(false);
-		if (BladeSlashMid) { BladeSlash->SetMaterial(0, BladeSlashMid); }
+		// 🔴 v45 §4c（不具合51 の是正）: 刃に**トレイルと同じ発光 MID を張らない**。
+		//   v42 実装はここで BladeSlashMid（tint ベタ発光）を刃へ上書きしており、BLADE_01 の
+		//   クリスタル質感が単色発光に潰れ、トレイルと同化 = Ric「出るのは光のエフェクトのみ」の正体。
+		//   刃 = **アセット本来のマテリアル**（クリスタル）を使う。トレイル（BladeArc）だけ発光 MID。
+		if (!bBladeMeshIsGlb && BladeSlashMid)
+		{
+			BladeSlash->SetMaterial(0, BladeSlashMid);   // プロキシ Cube のみ従来の発光（形が無いため）
+		}
 	}
+	// 🔴 v45 §4a: 実在ログ（実キー/リグ共通・毎発動）— 刃が「何で」出ているかを機械記録
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[BLADE-DIAG] 発動: mesh=%s glb=%d scale=%.2f 材=%s（glb=0 は 🔴 プロキシ = 資産経路の欠落）"),
+	       (BladeSlash && BladeSlash->GetStaticMesh()) ? *BladeSlash->GetStaticMesh()->GetName() : TEXT("None"),
+	       bBladeMeshIsGlb ? 1 : 0, BladeMeshScale,
+	       (BladeSlash && BladeSlash->GetMaterial(0)) ? *BladeSlash->GetMaterial(0)->GetName() : TEXT("None"));
 	if (BladeArc)
 	{
 		BladeArc->ClearInstances();

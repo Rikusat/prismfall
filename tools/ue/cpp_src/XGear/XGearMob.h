@@ -149,6 +149,7 @@ private:
 	double LevitateT0 = 0.0;            // 浮上開始時刻（実測所要 = 完了時刻 − これ）
 	float LevitateExpectSec = 0.f;      // 表から引いた期待所要（v43 のみ・preset0 は 0 = 検査対象外）
 	bool bV43FlatRise = false;          // v43 = 級表の定速（span 除算しない）/ preset0 = 従来式
+	TWeakObjectPtr<AXGearPawn> TurfLordAtCapture;   // v45 §6: 捕獲成立地点の縄張り主（完了時 80/20）
 	FLinearColor LevitateTint = FLinearColor(0.3f, 0.7f, 1.f);
 	void UpdateLevitateFx();           // 網の自機色に光る（MobGlow を捕獲者色へ）
 	void RestoreMobGlowColor();        // 通常橙へ戻す（撃墜/落下完了時）

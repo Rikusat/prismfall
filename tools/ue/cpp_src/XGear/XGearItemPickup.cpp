@@ -26,12 +26,13 @@ AXGearItemPickup::AXGearItemPickup()
 		Case->SetStaticMesh(Cube.Object);
 		Case->SetWorldScale3D(FVector(SMTX_CaseSpanM));   // §7 の基準器に従う（箱寸は共通）
 	}
+	// 🔴 v45 §3a: 統一文法の改訂に追従 — 光は**中身が放つ**（内部光・蛍光黄緑 = docs/16 改訂）
 	GreenLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("GreenLight"));
 	GreenLight->SetupAttachment(Case);
-	GreenLight->SetRelativeLocation(FVector(0, 0, -40.f));
+	GreenLight->SetRelativeLocation(FVector(0, 0, 8.f));   // 容器の内側
 	GreenLight->SetIntensity(SMTX_GreenLm);
-	GreenLight->SetAttenuationRadius(6.f * M2CM);
-	GreenLight->SetLightColor(FColor(60, 255, 90));   // 緑 = 拾得（光の言語）
+	GreenLight->SetAttenuationRadius(7.f * M2CM);
+	GreenLight->SetLightColor(FColor(170, 255, 60));   // 蛍光黄緑 = 拾得（v45）
 	GreenLight->SetCastShadows(false);
 }
 

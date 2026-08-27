@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v44 (2026-08-27 狩場・生態・機体則・アイテム: キルカメラ撤去[CAM-EXEC]+開始ゼロ化+PE30/接地/浮上表S5-XL20+狩場HUNT_GROUND+機体則(実寸=性能)+加速/ネットアイテム+セムテックスUI+選択画面v3 Apexトレース ｜ v43:三幕6:00)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v45 (2026-08-28 収束根絶[ECON-APPROACH]+ブレード再診断(材質分離/接線構え)+球census+セムテックス内部発光/時限2.0s+選択v4(1024²/英語名/3軸前面)+turf v2私有化(浮上+25%/上納20%) ｜ v44)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -440,13 +440,13 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// ---- v38 §6 近接ブレード（docs/38 §6）: 機体の刃による近接攻撃（HP は削らない = 執行のみ）----
 	constexpr float BLADE_MeleeRM      = 5.0f;   // v41: 薙ぎ払いの半径（扇の外周・docs/41 §1b）
 	constexpr float BLADE_MeleeFanDeg  = 130.0f; // v41: 前方扇の全角（±65°をカーソル方向中心に薙ぐ）
-	constexpr float BLADE_MeleeDurSec  = 0.25f;  // v41: 一端から他端へ薙ぎ切る時間（0.25s で走査）
+	constexpr float BLADE_MeleeDurSec  = 0.35f;  // v45 §4c: 0.25→0.35（刃の形が読める走査時間。見た目=判定は不変の対）
 	constexpr float BLADE_MeleeCdSec   = 3.0f;   // CD。v41.1 裁定: 攻撃手段は Energy+CD 併用で確定（v27 §A の1資源原則は回避装置=ダッシュ限定）。拒否はプレイヤーへ返す（低音+アイコン明滅・NotifyReject）
 	constexpr float BLADE_MeleeKbMps   = 20.0f;  // v42 §1c: 12→20 = 近接の主砲の格（相手を戦線から弾き出す）
 	constexpr float BLADE_MeleeRpmChip = 0.06f;  // RPM チップ中（ショット近接チップ 0.03 の 2 倍）
 	constexpr float BLADE_MeleeEnergy  = 15.0f;  // Energy 消費（v41.1 裁定: 発動ゲートは Energy + CD 併用）
 	// 🔴 v42 §1: ブレードの実体（大型クリスタル刃メッシュ）+ 動作（機体の傾き）+ SLOW
-	constexpr float BLADE_MeleeMeshM   = 3.0f;   // 刃メッシュの全長（BLADE_01 拡大流用・2.5〜3.5m）
+	constexpr float BLADE_MeleeMeshM   = 3.4f;   // v45 §4c: 3.0→3.4（接線構えで形が読める上限帯）
 	constexpr float BLADE_MeleeSlowMul = 0.70f;  // §1c: 被弾側 SLOW 倍率（デバフ族 最強1本 = docs/31 §2.1）
 	constexpr float BLADE_MeleeSlowSec = 2.0f;   // §1c: SLOW 持続
 	constexpr float BLADE_LungeRollDeg = 22.0f;  // §1②: 薙ぎ方向へ機体が傾くロール角
@@ -480,6 +480,10 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float SMTX_LandMarkSec = 0.3f;  // 着地点の光マーカー（予告 = §2b.2 可読性）
 	constexpr float SMTX_PickupRM    = 1.6f;  // 拾得の接触半径
 	constexpr float SMTX_BlinkHz     = 1.6f;  // 明滅 = 拾えるもの（docs/16 §2d-3 の第三リズム）
+	// 🔴 v45 §3b（Ric 指定・docs/35 改訂）: 着地即爆 → **時限爆発**。着地 → 点滅（次第に加速）→ 爆発
+	constexpr float SMTX_FuseSec     = 2.0f;  // 着地から爆発まで（CFG）
+	constexpr float SMTX_FuseHz0     = 2.0f;  // 点滅の初期周波数
+	constexpr float SMTX_FuseHz1     = 10.f;  // 爆発直前の周波数（加速 = §2b.2 の予告）
 	constexpr float SMTX_BodySpanM   = 0.6f;  // 弾体の見た目差し渡し【暫定裁定 V35-1: docs/35 に
 	                                          // 寸法規格なし → 機体より小さく読める帯で仮置き】
 	// 🔴 v42 §4: フィールド拾得のアイテム化（透明箱 + 緑の下光 + ゆっくり回転 = アイテムの視覚文法）。緑=拾得（docs/16）
@@ -1200,6 +1204,15 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float BotNetRM           = 22.f;   // agent のネット射出距離（AutoPilot 24m と同帯）
 		constexpr float BotPreySeekRM      = 60.f;   // 獲物（PE）の索敵半径
 		constexpr float BotOrbSeekRM       = 90.f;   // 粒回収の索敵半径（AGENT_OrbSeekR より広く = §5-3）
+	}
+
+	// ================= 🔴 v45 turf v2「狩場の私有化」（docs/45 §6 / docs/31 v5）=================
+	namespace V45
+	{
+		constexpr float TurfOwnRiseMul   = 1.25f;  // 自分の縄張り内の捕獲 = 浮上 +25%（守りやすい狩場）
+		constexpr float TurfTributeK     = 0.20f;  // みかじめ料 = 他人の捕獲完了の 20% が縄張り主へ（本人 80%）
+		constexpr float TurfStageSec     = 50.f;   // 段階成長: 時間経過（50s ごと +1 相当）
+		constexpr int32 TurfCapsPerStage = 2;      // 段階成長: 主の捕獲 2 回ごと +1 相当（単純式）
 	}
 
 	// ================= 🔴 v44 狩場・生態・アイテム（docs/44）=================

@@ -47,9 +47,11 @@ public:
 	int32 RankTotal() const;
 	// v25: スコアは**大きさ**で決まるので PE のキーを受け取る（tier の代理値をやめた）
 	// v31: 金の PE（bGold）は ×EVT_GoldScoreMul（タスク3）
+	// 🔴 v45 §6: TurfLord = 捕獲成立地点の縄張り主（他人なら得点の 20% を上納 = みかじめ料）
 	void NotifyMobKill(class AXGearPawn* Killer, int32 DropCrystals, bool bThrall = false,
 	                   const FString& MobKey = FString(), bool bGold = false,
-	                   bool bCapture = false);   // v35: 捕獲が正（docs/36 §4 = スコア経路の置換）
+	                   bool bCapture = false, class AXGearPawn* TurfLord = nullptr);
+	class AXGearTurfBall* TurfAt(const FVector& LocCm) const;   // v45 §6: 位置を含む縄張り（なければ null）
 
 	// ===== 🔴 v43 三幕の生態（docs/43 §2a）: 幕ごとの湧き構成 + ラストゴールド + [ECON] 計測 =====
 	// PE の respawn 時に呼ばれ、幕の目標構成（S/M/L/XL 比率）への不足級から次の種を決める。
@@ -214,6 +216,11 @@ private:
 	bool bHuntGathered = false;          // 臨時湧きを一度だけ
 	int32 HuntSpotIdx = 0;               // 中立スポットの決定論ローテーション
 	TWeakObjectPtr<AActor> HuntPillar;   // 橙の告知柱（散開で消す）
+	// ---- 🔴 v45 §1 接近ベクトルゲート（常設）: 40m 内 PE の機体方向速度成分を全マッチ監視 ----
+	TMap<TWeakObjectPtr<class AXGearMob>, FVector> V45MobPrevPos;
+	double V45MobPrevT = -1.0;
+	float V45ApproachSum = 0.f;      // 機体方向成分の累積 [m/s]（サンプル平均で ≈0 が合格）
+	int32 V45ApproachN = 0;
 	void V43Census(int32 OutAlive[4], int32& OutTotal) const;   // 級別の生存数（APEX 除外）
 	FString V43PickSpecies(int32 Cls);   // 級 → 種（L はローテーション）
 	TMap<TObjectPtr<AActor>, float> BlkBaseLux;   // 停電前の素の強度（戻す時の真値）

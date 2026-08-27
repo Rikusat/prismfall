@@ -244,6 +244,13 @@ static FAutoConsoleVariableRef CVarXGearEventSeed(
 	TEXT("xgear.EventSeed"), GXGearEventSeed,
 	TEXT("v31: 事件スケジューラの決定論 seed（既定 20260821）"));
 // v30/v31 の時間割スイッチ（v31 が既定。読み手が値を追える一箇所 = ここ）
+// 🔴 v45 §3b 検証リグ: この秒にプレイヤー前方へセムテックス弾体を直接落とす（着地→点滅加速→時限爆発の実測。
+//   投擲動詞は bot 保留のため、無人ランでの時限タイミング実測はこのリグが担う）
+static float GXGearSmtxFuseTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearSmtxFuseTest(
+	TEXT("xgear.SmtxFuseTest"), GXGearSmtxFuseTest,
+	TEXT("v45 リグ: この秒に弾体を落とし時限(2.0s)を実測（0=無効）"), ECVF_Cheat);
+
 static float SesT(float V31Val, float V30Val)
 {
 	return GXGearV31 ? V31Val : V30Val;
@@ -891,6 +898,64 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 				UE_LOG(LogTemp, Warning,
 				       TEXT("[FEAT] ブルーム源候補（>10万lm 可視光）%d 件 = 球体の正体は多くがこの光のブルーム（メッシュ形状ではない・形状で数えると取り逃す）"),
 				       Lites.Num());
+			}
+			// 🔴 v45 §2（不具合50）: **球メッシュ census** — Sphere 系メッシュを使う全アクタを
+			//   無条件列挙（**レベル直置きの StaticMeshActor 込み** = コードが湧かせていない物も見る）。
+			//   正規（既知の用途）と**残置**（テスト球・置き忘れ）に分類し、残置は 🔴 で名指しする。
+			{
+				int32 NReg = 0, NRes = 0;
+				FString ResList;
+				TMap<FString, int32> RegBy;
+				for (TActorIterator<AActor> Si(GetWorld()); Si; ++Si)
+				{
+					AActor* SA = *Si;
+					if (!SA) { continue; }
+					TArray<UStaticMeshComponent*> SMCs2;
+					SA->GetComponents<UStaticMeshComponent>(SMCs2);
+					for (UStaticMeshComponent* SC2 : SMCs2)
+					{
+						if (!SC2 || !SC2->GetStaticMesh() || !SC2->IsVisible()) { continue; }
+						const FString MN = SC2->GetStaticMesh()->GetName();
+						if (!MN.Contains(TEXT("Sphere"))) { continue; }
+						const FString Cls = SA->GetClass()->GetName();
+						const float SzM = SC2->Bounds.SphereRadius * 2.f / M2CM;
+						// 正規の球: PE バルーン（ドローン）/ turf ball / ネット鉄球 / アイテム内容物 /
+						// セムテックス本体（uasset 不在時のプロキシ）/ 結晶ピックアップ（経済・既知）
+						// 天球（>1000m の背景ドーム）は正規（内側からしか見えない背景 = レベルの空）
+						const bool bSky = SzM > 1000.f;
+						const bool bReg = bSky
+							|| Cls.Contains(TEXT("CaptureDrone")) || Cls.Contains(TEXT("TurfBall"))
+							|| Cls.Contains(TEXT("CaptureNet")) || Cls.Contains(TEXT("NetBall"))
+							|| Cls.Contains(TEXT("ItemPickup")) || Cls.Contains(TEXT("SemtexPickup"))
+							|| Cls.Contains(TEXT("SemtexProj")) || Cls.Contains(TEXT("XGearPickup"))
+							|| Cls.Contains(TEXT("XGearOrb")) || Cls.Contains(TEXT("Mine"))
+							|| Cls.Contains(TEXT("Flare")) || Cls.Contains(TEXT("Parasite"))
+							|| Cls.Contains(TEXT("KingEye")) || Cls.Contains(TEXT("Pawn"));
+						if (bReg)
+						{
+							++NReg;
+							RegBy.FindOrAdd(bSky ? FString(TEXT("天球")) : Cls)++;
+						}
+						else
+						{
+							++NRes;
+							ResList += FString::Printf(TEXT(" / 🔴 %s(%s) %.2fm at(%.0f,%.0f,%.0f)m"),
+							                           *Cls, *SA->GetName(), SzM,
+							                           SA->GetActorLocation().X / M2CM,
+							                           SA->GetActorLocation().Y / M2CM,
+							                           SA->GetActorLocation().Z / M2CM);
+						}
+					}
+				}
+				FString RegS;
+				for (const auto& KV : RegBy)
+				{
+					RegS += FString::Printf(TEXT(" %s×%d"), *KV.Key, KV.Value);
+				}
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[FEAT] v45 球メッシュ census: 正規 %d（%s）/ 残置 %d%s"),
+				       NReg, *RegS, NRes,
+				       NRes == 0 ? TEXT(" ✅ = テスト球・置き忘れなし（レベル配置込み）") : *ResList);
 			}
 		}
 		// 残骸粒の実寸を確認（§3 の縮小 = 破片が小さいことの証明）。
@@ -2745,8 +2810,24 @@ bool AXGearF1GameMode::NextSessionEvent(FString& OutName, float& OutSec) const
 	return true;
 }
 
+// v45 §6: 位置を含む縄張り球（アクティブな最初の 1 つ。範囲 = StageRangeM = 光の環と一致）
+AXGearTurfBall* AXGearF1GameMode::TurfAt(const FVector& LocCm) const
+{
+	for (TActorIterator<AXGearTurfBall> It(GetWorld()); It; ++It)
+	{
+		AXGearTurfBall* B = *It;
+		if (!B->IsConsumable()) { continue; }
+		if (FVector::Dist2D(B->GetActorLocation(), LocCm) / M2CM <= B->StageRangeM())
+		{
+			return B;
+		}
+	}
+	return nullptr;
+}
+
 void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, bool bThrall,
-                                    const FString& MobKey, bool bGold, bool bCapture)
+                                    const FString& MobKey, bool bGold, bool bCapture,
+                                    AXGearPawn* TurfLord)
 {
 	// docs/26 §3a「PE 撃破 = tier に比例」。tier の代理値 = drop 数（1〜6）
 	// 【暫定裁定 V12-1】撃破の帰属は **最大ヘイト保持者**（削った者が取る = 蟲毒の漁夫の利と整合）
@@ -2773,7 +2854,32 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, boo
 	       bCapture ? TEXT("捕獲") : TEXT("撃破"),
 	       *MobKey, V43ClassName(Cls), Span, Pts, bThrall ? TEXT("（取込 ×2）") : TEXT(""),
 	       *(bGold ? FString::Printf(TEXT("（金 ×%.0f）"), GoldMul) : FString()));
-	Killer->AddScore(Pts, bGold ? TEXT("PE(金)") : (bThrall ? TEXT("PE(取込)") : TEXT("PE")));
+	// 🔴 v45 §6b みかじめ料: 他人の縄張り内での捕獲完了 = 得点の 20% が縄張り主へ（本人 80%）。
+	//   奪い合いながら共存する肌理 — 8 割でも速いなら得 / 避けるか / 主を撃ち飛ばして縄張りごと使うか。
+	if (bCapture && TurfLord && TurfLord != Killer && !TurfLord->IsDying())
+	{
+		const float Cut = Pts * V45::TurfTributeK;
+		Killer->AddScore(Pts - Cut, bGold ? TEXT("PE(金)") : TEXT("PE"));
+		TurfLord->AddScore(Cut, TEXT("上納"));
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SCORE] 上納 %.0f 点 → %s（%s の縄張りで %s が捕獲 = 80/20 / docs/45 §6）"),
+		       Cut, *TurfLord->GetName(), *TurfLord->GetName(), *Killer->GetName());
+		if (Killer->IsPlayerControlled())
+		{
+			Killer->CaptureBannerT = 0.8f;
+			Killer->CaptureBannerText = FString::Printf(
+				TEXT("%s級 捕獲  +%.0f（上納 -%.0f）"), V43ClassName(Cls), Pts - Cut, Cut);
+		}
+		if (TurfLord->IsPlayerControlled())
+		{
+			TurfLord->CaptureBannerT = 0.8f;
+			TurfLord->CaptureBannerText = FString::Printf(TEXT("上納 +%.0f（縄張り）"), Cut);
+		}
+	}
+	else
+	{
+		Killer->AddScore(Pts, bGold ? TEXT("PE(金)") : (bThrall ? TEXT("PE(取込)") : TEXT("PE")));
+	}
 	// 🔴 v43 §6b: 捕獲完了バナー（級と点を大きく 0.8s。人間にだけ = bot は読まない）
 	if (bCapture && Killer->IsPlayerControlled())
 	{
@@ -2870,6 +2976,37 @@ void AXGearF1GameMode::V43RespawnSpec(AXGearMob* Mob, FString& OutKey, FVector& 
 void AXGearF1GameMode::TickV43(float Dt)
 {
 	const float T = SessionTime();
+	// v45 §3b リグ: 時限爆発の実測（[SMTX] 着地→爆発の時間差をログで突合）
+	if (GXGearSmtxFuseTest > 0.f && T >= GXGearSmtxFuseTest)
+	{
+		static bool bFuseFired = false;
+		if (!bFuseFired)
+		{
+			bFuseFired = true;
+			if (APlayerController* FPC = GetWorld()->GetFirstPlayerController())
+			{
+				if (APawn* FP = FPC->GetPawn())
+				{
+					if (AXGearPawn* FXP = Cast<AXGearPawn>(FP))
+					{
+						FActorSpawnParameters SP;
+						SP.SpawnCollisionHandlingOverride =
+							ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+						if (AXGearSemtexProj* Pr = GetWorld()->SpawnActor<AXGearSemtexProj>(
+								AXGearSemtexProj::StaticClass(),
+								FP->GetActorLocation() + FVector(500.f, 0.f, 300.f),
+								FRotator::ZeroRotator, SP))
+						{
+							Pr->Init(FXP, FVector(1.f, 0.f, 0.f), 8.f);
+							UE_LOG(LogTemp, Warning,
+							       TEXT("[SMTX] リグ: 時限実測用の弾体を投下（着地→点滅加速→%.1fs 爆発）"),
+							       SMTX_FuseSec);
+						}
+					}
+				}
+			}
+		}
+	}
 	// 🔴 v43 §8 経済シム（xgear.EconSim 1）: プレイヤー機にも agent 脳 = 7 機が同一の脳（計器を揃える）。
 	//   BeginPlay では ExecCmds の cvar 適用前 + プレイヤー pawn 生成前で不発だった → Tick で遅延装着。
 	{
@@ -2968,6 +3105,54 @@ void AXGearF1GameMode::TickV43(float Dt)
 		       V43::Comp[V43CurrentAct()][2] * 100.f, V43::Comp[V43CurrentAct()][3] * 100.f,
 		       NBuried, NFloat, NChk, WorstCm, V44::GroundBandLoCm, V44::GroundBandHiCm,
 		       (NBuried == 0) ? TEXT("✅") : TEXT("🔴 埋まりあり（不具合47）"));
+		// 🔴 v45 §1 接近ベクトルゲート: 任意の機体 40m 内の PE について、10s 間の移動ベクトルの
+		//   **機体方向成分**をサンプル。全マッチ平均 ≈0 = 「PE は機体へ接近しない」の統計証明（常設）。
+		{
+			const double NowS = GetWorld()->GetTimeSeconds();
+			const float DtW = (V45MobPrevT > 0.0) ? float(NowS - V45MobPrevT) : 0.f;
+			float WinSum = 0.f;
+			int32 WinN = 0;
+			TMap<TWeakObjectPtr<AXGearMob>, FVector> NewPos;
+			for (TActorIterator<AXGearMob> Ai(GetWorld()); Ai; ++Ai)
+			{
+				AXGearMob* AM = *Ai;
+				if (AM->MobState == EMobState::Dead || AM->IsLevitating()
+				    || MobSpanM(AM->ModelKey) > 10.f) { continue; }
+				const FVector Cur = AM->GetActorLocation();
+				NewPos.Add(AM, Cur);
+				if (DtW < 1.f) { continue; }
+				const FVector* Prev = V45MobPrevPos.Find(AM);
+				if (!Prev) { continue; }
+				// 最寄り機体の方向
+				AXGearPawn* NearP = nullptr;
+				float NearD = 40.f * M2CM;
+				for (TActorIterator<AXGearPawn> Pi(GetWorld()); Pi; ++Pi)
+				{
+					if (Pi->IsDying() || Pi->bSessionFrozen) { continue; }
+					const float D = FVector::Dist2D(Pi->GetActorLocation(), Cur);
+					if (D < NearD) { NearD = D; NearP = *Pi; }
+				}
+				if (!NearP) { continue; }
+				const FVector ToPawn = (NearP->GetActorLocation() - *Prev).GetSafeNormal2D();
+				const FVector Move = (Cur - *Prev) / FMath::Max(DtW, 0.1f) / M2CM;   // m/s
+				const float Toward = FVector::DotProduct(FVector(Move.X, Move.Y, 0.f), ToPawn);
+				WinSum += Toward;
+				++WinN;
+			}
+			V45MobPrevPos = NewPos;
+			V45MobPrevT = NowS;
+			if (WinN > 0)
+			{
+				V45ApproachSum += WinSum;
+				V45ApproachN += WinN;
+				const float MatchAvg = V45ApproachSum / float(V45ApproachN);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[ECON-APPROACH] t=%03.0f 窓平均 %+.3f m/s（n=%d）/ マッチ平均 %+.3f m/s（n=%d）%s"),
+				       T, WinSum / float(WinN), WinN, MatchAvg, V45ApproachN,
+				       MatchAvg <= 0.15f ? TEXT("✅ 機体方向成分 ≈0 = 接近なし")
+				                         : TEXT("🔴 PE が機体へ寄っている — 未封鎖の経路が残存"));
+			}
+		}
 	}
 	if (!GXGearMatchPreset)
 	{

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""make_gear_ui_thumbs.py — v42 §2: 機体選択のヒーロー画像を **UI 用縮小版**へ生成する。
-原本 = assets/source_images/GM_*_src.png（高品質レンダ）。出力 = assets/ui/gear_select/<KEY>.png（512²）。
-縮小版は台帳管理下（docs/13 §16）= asset_ledger.py --update で登録。原本は無加工（読むだけ）。
+"""make_gear_ui_thumbs.py — 機体選択のヒーロー画像生成
+🔴 v45 §5: 原本を assets/source_images/high_quality/blade/（1536×1024 級）へ切替え、**1024² で再生成**。
+  旧 = GM_*_src.png（241×170〜400×364）を 512² へ**拡大**しており「ガビガビ」の真因だった。
+  出力 = assets/ui/gear_select/<ID>.png（1024²・中央クロップ）。>1MiB になる場合は JPEG 90 で保存し直す
+  （git 追跡規約 = docs/13 §16）。UE 取込 = tools/ue/14_import_ui_thumbs.py（T_<ID>）。
+  割当は目視判別（Ric 差し替え可 = MAP を書き換えて再実行）。
 """
 import os
 import sys
-from PIL import Image
 
 for _s in (sys.stdout, sys.stderr):
     try:
@@ -14,43 +16,54 @@ for _s in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(REPO, "assets", "source_images")
-DST = os.path.join(REPO, "assets", "ui", "gear_select")
-SIZE = 512
+from PIL import Image
 
-# profile キー ↔ 機体ヒーロー画像（6 機体アート → 7 profile へ割当。RANGER は画像なし = フォールバック検証）
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HQ = os.path.join(REPO, "assets", "source_images", "high_quality", "blade")
+DST = os.path.join(REPO, "assets", "ui", "gear_select")
+SIZE = 1024
+
+# v45 §5: 型（英語名・サイズ順の行 ID）→ 高解像度原本
 MAP = {
-    "BALANCE":  "GM_SPINNER_src.png",
-    "SPRINTER": "GM_TRIEDGE_src.png",
-    "CARRIER":  "GM_COREDRILL_src.png",
-    "GUNNER":   "GM_STARBLADE_src.png",
-    "SCOUT":    "GM_CROSSGEAR_src.png",
-    "WARDEN":   "GM_RINGBLADE_src.png",
-    # RANGER: 対応画像なし → 起動ログ 🔴 + ライブ描画フォールバック（欠落を silent にしない検証）
+    "SPRINTER": "ChatGPT Image 2026年8月14日 04_41_37.png",   # 青トライアングル（最小最速の鋭さ）
+    "CHASER":   "ChatGPT Image 2026年8月14日 03_39_16.png",   # 紫 X ブレード（追撃の刃）
+    "SHADE":    "ChatGPT Image 2026年8月14日 05_52_44.png",   # 紫トライアングル（影）
+    "GUNNER":   "ChatGPT Image 2026年8月14日 03_57_56.png",   # 赤クロス（砲）
+    "VANGUARD": "ChatGPT Image 2026年8月16日 12_56_42.png",   # 銀紫の均整（均衡）
+    "BASTION":  "ChatGPT Image 2026年8月14日 19_02_18.png",   # 銀の多刃（重厚な門番）
+    "HAULER":   "ChatGPT Image 2026年8月14日 15_11_30.png",   # 金橙の大型スター（最大の運び屋）
 }
 
 
 def main():
     os.makedirs(DST, exist_ok=True)
-    n = 0
+    # 旧 512 版（GM 名・旧 ID 名）を掃除（別名の残骸が importer に紛れない）
+    for old in os.listdir(DST):
+        if old.endswith((".png", ".jpg")):
+            os.remove(os.path.join(DST, old))
+    ok = 0
     for key, src_name in MAP.items():
-        src = os.path.join(SRC, src_name)
+        src = os.path.join(HQ, src_name)
         if not os.path.exists(src):
-            print("🔴 原本なし: %s（%s）" % (src_name, key))
+            print(f"🔴 {key}: 原本なし {src_name}")
             continue
-        im = Image.open(src).convert("RGBA")
-        # 中央正方形クロップ → 512² に縮小（UI タイルへ収める）
+        im = Image.open(src).convert("RGB")
         w, h = im.size
-        s = min(w, h)
-        im = im.crop(((w - s) // 2, (h - s) // 2, (w - s) // 2 + s, (h - s) // 2 + s))
+        side = min(w, h)
+        im = im.crop(((w - side) // 2, (h - side) // 2,
+                      (w - side) // 2 + side, (h - side) // 2 + side))
         im = im.resize((SIZE, SIZE), Image.LANCZOS)
-        out = os.path.join(DST, "%s.png" % key)
-        im.save(out, "PNG")
-        n += 1
-        print("  %s → %s (%d²)" % (src_name, os.path.relpath(out, REPO), SIZE))
-    print("[UI] 縮小版 %d 枚を生成（%s）。RANGER は画像なし = フォールバック（起動ログ 🔴 で検証）" % (n, DST))
-    return 0
+        dst = os.path.join(DST, f"{key}.png")
+        im.save(dst, "PNG", optimize=True)
+        if os.path.getsize(dst) > 1024 * 1024:   # git 追跡規約（docs/13 §16）: 1MiB 未満へ
+            os.remove(dst)
+            dst = os.path.join(DST, f"{key}.jpg")
+            im.save(dst, "JPEG", quality=90, optimize=True)
+        print(f"OK {key} ← {src_name} → {os.path.basename(dst)}"
+              f"（{os.path.getsize(dst) // 1024} KiB / {SIZE}²）")
+        ok += 1
+    print(f"END（正常終了）OK={ok}/{len(MAP)}")
+    return 0 if ok == len(MAP) else 1
 
 
 if __name__ == "__main__":

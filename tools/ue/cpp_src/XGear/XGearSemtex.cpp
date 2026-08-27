@@ -88,8 +88,8 @@ AXGearSemtexPickup::AXGearSemtexPickup()
 	Blink->SetRelativeLocation(FVector(0, 0, 60.f));
 	Blink->SetIntensity(2400.f);
 	Blink->SetAttenuationRadius(9.f * M2CM);
-	// 🔴 v42 §4: 拾得の色語彙 = **緑**（docs/16 追記）。明滅も緑へ統一（白は「誰の色でもない」の旧文法）
-	Blink->SetLightColor(FColor(90, 235, 120));
+	// 🔴 v45 §3a: 拾得色 = **蛍光黄緑**（docs/16 改訂。緑系のまま彩度を上げる）
+	Blink->SetLightColor(FColor(170, 255, 60));
 	Blink->SetCastShadows(false);
 	// 🔴 v42 §4: 透明な箱（ガラスケース・薄いエッジ発光）。本体より一回り大きい Cube。
 	Case = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Case"));
@@ -99,13 +99,15 @@ AXGearSemtexPickup::AXGearSemtexPickup()
 	Case->SetCastShadow(false);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (Cube.Succeeded()) { Case->SetStaticMesh(Cube.Object); }
-	// 🔴 v42 §4: 下からの緑ライト（アップライト = 「拾えるもの」を下から照らす）
+	// 🔴 v45 §3a（Ric 判定 = v44 の下光は悪化・光源の外置きが誤り）: **光は中身が放つ**（発光内部化・
+	//   v10 系譜・参考 = assets/reference/ui/daaga.JPG）。ライトは**本体の中心**に置き、透明容器の縁と
+	//   地面へ光が漏れる。色 = 蛍光黄緑（拾得色の改訂 = docs/16）。
 	GreenLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("GreenLight"));
 	GreenLight->SetupAttachment(Body);
-	GreenLight->SetRelativeLocation(FVector(0, 0, -40.f));   // 本体の下
+	GreenLight->SetRelativeLocation(FVector(0, 0, 12.f));   // 本体の内側（中心やや上）
 	GreenLight->SetIntensity(SMTX_GreenLm);
-	GreenLight->SetAttenuationRadius(6.f * M2CM);
-	GreenLight->SetLightColor(FColor(60, 255, 90));   // 緑 = 拾得
+	GreenLight->SetAttenuationRadius(7.f * M2CM);
+	GreenLight->SetLightColor(FColor(170, 255, 60));   // 蛍光黄緑 = 拾得（v45）
 	GreenLight->SetCastShadows(false);
 }
 
@@ -124,6 +126,13 @@ void AXGearSemtexPickup::Tick(float Dt)
 		if (MaxAxis > 0.01f)
 		{
 			Body->SetWorldScale3D(FVector(SMTX_BodySpanM / MaxAxis));
+		}
+		// 🔴 v45 §3a: 本体を**蛍光黄緑の自発光**に（中身が放つ光 = 容器の縁と地面へ漏れる。
+		//   強度は glow_check で球化しない上限帯 = 1.6）
+		if (UMaterialInstanceDynamic* GMid = XGearMakeGlowMid(
+				this, FLinearColor(0.72f, 1.6f, 0.22f), 1.6f))
+		{
+			Body->SetMaterial(0, GMid);
 		}
 	}
 	// 明滅 = 拾えるもの（docs/16 §2d-3 の第三リズム。v42 §4: 緑に統一 = 拾得の色語彙）。
@@ -252,9 +261,33 @@ void AXGearSemtexProj::Tick(float Dt)
 		                             Tint, 0.35f);
 		UE_LOG(LogTemp, Log, TEXT("[SMTX] 着地予告マーカー（%.2fs 前）"), SMTX_LandMarkSec);
 	}
-	if (GetActorLocation().Z <= GroundZCm + SMTX_BodySpanM * 0.5f * M2CM)
+	// 🔴 v45 §3b（docs/35 改訂・Ric 指定）: 着地**即爆を廃止** → 蛍光黄緑の点滅（次第に加速）→
+	//   SMTX_FuseSec で時限爆発。点滅の加速 = 「もうすぐ弾ける」の予告（§2b.2）。
+	if (!bLanded && GetActorLocation().Z <= GroundZCm + SMTX_BodySpanM * 0.5f * M2CM)
 	{
-		Explode();
+		bLanded = true;
+		FuseT = 0.f;
+		Vel = FVector::ZeroVector;
+		SetActorLocation(FVector(GetActorLocation().X, GetActorLocation().Y,
+		                         GroundZCm + SMTX_BodySpanM * 0.5f * M2CM));
+		UE_LOG(LogTemp, Log, TEXT("[SMTX] 着地 → 時限 %.1fs（点滅加速 = 予告）"), SMTX_FuseSec);
+	}
+	if (bLanded)
+	{
+		FuseT += Dt;
+		// 点滅の加速（Hz0 → Hz1 へ線形。蛍光黄緑 = 拾得色の言語）
+		const float K = FMath::Clamp(FuseT / SMTX_FuseSec, 0.f, 1.f);
+		const float Hz = FMath::Lerp(SMTX_FuseHz0, SMTX_FuseHz1, K * K);
+		BlinkPhase += Hz * Dt;
+		const float S = 0.5f + 0.5f * FMath::Sin(BlinkPhase * 2.f * PI);
+		if (UStaticMeshComponent* B2 = Body.Get())
+		{
+			B2->SetVisibility(S > 0.35f);   // 明滅（見えたり消えたり = 点滅の文法）
+		}
+		if (FuseT >= SMTX_FuseSec)
+		{
+			Explode();
+		}
 	}
 }
 

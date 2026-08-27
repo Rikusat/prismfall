@@ -72,11 +72,13 @@ TSharedRef<SWidget> UXGearGearSelectWidget::RebuildWidget()
 		// ---- ② タイポ落差: 巨大な機体名 × 小さな型名一行（x62%・y9% = 参照の名前位置）----
 		NameBig = MkText(TEXT("NameBig"), 64, FLinearColor(0.96f, 0.98f, 1.f));
 		PlaceAt(Root, NameBig, FVector2D(0.62f, 0.09f), FVector2D(0, 0), FVector2D(560, 88));
-		TypeLine = MkText(TEXT("TypeLine"), 12, FLinearColor(0.85f, 0.9f, 0.96f));
-		PlaceAt(Root, TypeLine, FVector2D(0.62f, 0.09f), FVector2D(2, 96), FVector2D(560, 24));
-		// ⑤ 3 軸 = 型名の下に小さく従属
-		AxisSmall = MkText(TEXT("AxisSmall"), 10, FLinearColor(0.78f, 0.85f, 0.8f));
-		PlaceAt(Root, AxisSmall, FVector2D(0.62f, 0.09f), FVector2D(2, 128), FVector2D(480, 72));
+		// 🔴 v45 §5: **3 軸を前面化** — Apex 参照の「肩書き」位置（名前の直下）へ 3 軸を統合。
+		//   数値+バー+実効値が一見できる（v44 は型名の下の従属 10px = 読み落とされた）
+		AxisSmall = MkText(TEXT("AxisFront"), 14, FLinearColor(0.88f, 0.93f, 0.86f));
+		PlaceAt(Root, AxisSmall, FVector2D(0.62f, 0.09f), FVector2D(2, 96), FVector2D(560, 96));
+		// 型名一行（和名+戦い方）は 3 軸の下へ従属
+		TypeLine = MkText(TEXT("TypeLine"), 11, FLinearColor(0.80f, 0.86f, 0.94f));
+		PlaceAt(Root, TypeLine, FVector2D(0.62f, 0.09f), FVector2D(2, 200), FVector2D(560, 24));
 
 		// 左上: 小さな見出し + 残り時間（Apex 同様に周辺情報は小さく）
 		TitleSmall = MkText(TEXT("TitleS"), 16, FLinearColor(0.9f, 0.94f, 1.f));

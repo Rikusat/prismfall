@@ -11,6 +11,7 @@
 #include "HAL/IConsoleManager.h"
 #include "XGearCaptureDrone.h"   // v39 §2: 捕獲ドローン（浮上開始で PE を吊る）
 #include "XGearF1GameMode.h"
+#include "XGearTurfBall.h"   // v45 §6: 縄張り判定（私有化経済）
 #include "XGearPawn.h"
 #include "XGearPickup.h"
 #include "XGearTuning.h"
@@ -425,7 +426,8 @@ void AXGearMob::DieMob()
 		F1->RecordEvent(TEXT("MOB_KILL"));   // v35: 捕獲も同イベント名（版間の経済指標の連続性）
 		// v12（docs/26 §3a）: PE のスコアを帰属先へ（v35 = 捕獲者直接 / 旧 = 最大ヘイト保持者）
 		// v21 M-3:「怖いが美味い」= 取り込まれた個体は得点が高い / v31: 金 = ×5
-		F1->NotifyMobKill(Killer, DropCrystals, bThrall, ModelKey, bWasGold, CaptureBy.IsValid());
+		F1->NotifyMobKill(Killer, DropCrystals, bThrall, ModelKey, bWasGold, CaptureBy.IsValid(),
+		                  CaptureBy.IsValid() ? TurfLordAtCapture.Get() : nullptr);   // v45 §6 上納
 	}
 	CaptureBy = nullptr;
 }
@@ -461,7 +463,32 @@ void AXGearMob::StartLevitation(AXGearPawn* Capturer)
 		int32 Cls = 3;
 		for (int32 c = 0; c < 3; ++c) { if (Span43 < V43::ClassMaxSpan[c]) { Cls = c; break; } }
 		const int32 Lv = Capturer ? FMath::Clamp(Capturer->EffNetLevel(), 1, 3) : 1;   // v44 §6: アイテム込み
-		const float AxisMul = Capturer ? ProfileNetRiseMul(Capturer->ProfileNetAxis()) : 1.f;
+		float AxisMul = Capturer ? ProfileNetRiseMul(Capturer->ProfileNetAxis()) : 1.f;
+		// 🔴 v45 §6b: 縄張り判定（捕獲成立地点）— 自分の縄張り = **浮上 +25%**（守りやすい狩場）/
+		//   他人の縄張り = 主を記録（完了時に 20% 上納 = GameMode の 80/20）
+		TurfLordAtCapture = nullptr;
+		if (AXGearF1GameMode* TGm = AXGearF1GameMode::Get(GetWorld()))
+		{
+			if (AXGearTurfBall* TB = TGm->TurfAt(GetActorLocation()))
+			{
+				AXGearPawn* Lord = TB->GetOwnerPawn();
+				if (Lord && Capturer == Lord)
+				{
+					AxisMul *= V45::TurfOwnRiseMul;
+					TB->NoteOwnerCapture();   // 段階成長の分子（時間+主の捕獲）
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[TURF] 自分の縄張りで捕獲 → 浮上 ×%.2f（私有狩場 = docs/45 §6）"),
+					       V45::TurfOwnRiseMul);
+				}
+				else if (Lord)
+				{
+					TurfLordAtCapture = Lord;
+					UE_LOG(LogTemp, Log,
+					       TEXT("[TURF] %s の縄張りで捕獲成立 → 完了時に 20%% 上納（80/20）"),
+					       *Lord->GetName());
+				}
+			}
+		}
 		LevitateExpectSec = V43::RiseSec[Cls][Lv - 1] / FMath::Max(0.05f, AxisMul);
 		LevitateRiseMps = CAP_ScoreLineM / FMath::Max(0.1f, LevitateExpectSec);
 	}
@@ -1020,31 +1047,11 @@ void AXGearMob::Tick(float DeltaSeconds)
 
 	// 🔴 v21 M-3: 取り込まれた個体は **FSM を通さない**。逃げも帰巣もせず、ただ自機へ向かう。
 	//    攻撃経路（Windup/Active）へ入らないので、**殺してこない**ことが構造的に保証される。
-	if (bThrall && MobState != EMobState::Dead)
-	{
-		// 🔴 v44 §2a（Ric 裁定）: 収束先を**プレイヤー機固定 → 最寄りの機体**へ。
-		//   旧 v21 M-3 は FirstPlayerController の pawn へ全 thrall が収束 = 実プレイでは
-		//   1 位（Ric）に全 PE が群がる「富める者がさらに富む」構造だった（獲物の独占）。
-		//   最寄り = 順位・プレイヤーに紐づかない等圧（狩る側/狩られる側の反転という v21 の意図は保つ）。
-		AXGearPawn* Near = nullptr;
-		float NearD = 1e18f;
-		for (TActorIterator<AXGearPawn> Ti(GetWorld()); Ti; ++Ti)
-		{
-			if (Ti->IsDying() || Ti->bSessionFrozen) { continue; }
-			const float D = FVector::Dist2D(Ti->GetActorLocation(), GetActorLocation());
-			if (D < NearD)
-			{
-				NearD = D;
-				Near = *Ti;
-			}
-		}
-		if (Near)
-		{
-			MoveGround(Near->GetActorLocation(), KING_ThrallMps, Dt, 3.0f);
-		}
-		// （v32: 取り込みの明滅は UpdateMobLights に統合 — 強度の書き手を一元化）
-		return;
-	}
+	// 🔴 v45 §1（不具合49・Ric「まだ群れが寄ってくる」）: thrall の接近ブロックを**全削除**。
+	//   経緯 = v21「プレイヤー固定収束」→ v44「最寄りへ等圧化」— だが**最寄りがプレイヤーなら結局寄る**。
+	//   等圧化は撤廃ではなかった。確定仕様 = **PE が機体へ接近する挙動は全経路で禁止**。
+	//   thrall は**見た目の変質のみ**（紫明滅・スコア ×2 は維持 = docs/30 改訂「王が獲物に印を付けた」）。
+	//   移動 AI は通常 PE と同一（下の calm 滞在+微動へ素通り）。
 
 	// 🔴 v44 §2b 狩場: 集結窓の間、Idle/Wander の PE は狩場へ吸われる（FSM バイパス =
 	//   攻撃経路に入らない機械保証は thrall と同型。Chase/捕獲/浮上は通常どおり = 吸引は暇な個体のみ）
@@ -1065,7 +1072,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 
 	// ---- v31 タスク3: 群れの反撃（thrall と同じ FSM バイパス = 攻撃経路に入らない機械保証）----
 	//    撃破者へ加速して収束するだけ（体当たりの圧のみ）。SENTRY は VMove 0 = その場で睨む
-	if (MobState != EMobState::Dead && IsAvenging())
+	if (false && MobState != EMobState::Dead && IsAvenging())   // 🔴 v45 §1: 群れ反撃の接近も恒久封鎖
 	{
 		AXGearPawn* AT = AvengeTarget.Get();
 		if (AT && !AT->IsDying() && !AT->bSessionFrozen)
@@ -1230,10 +1237,8 @@ void AXGearMob::Tick(float DeltaSeconds)
 			const float Side = (PackIndex == 1) ? MOB_HoundFlankDeg : -MOB_HoundFlankDeg;
 			Goal += Away.RotateAngleAxis(Side, FVector::UpVector) * 3.f * M2CM;
 		}
-		if (Spec->VMove > 0.f)
+		if (false && Spec->VMove > 0.f)   // 🔴 v45 §1: Chase の機体接近を恒久封鎖（回頭 = 睨みのみ残す）
 		{
-			// 不具合17 修正①: 接触維持距離 = 自カプセル半径（体当たりの的として密着を保ちつつ
-			// 目標点を跨がない。プレイヤーのスイープ円が確実に届く距離 = 狩りやすさは不変）
 			const float StopM = Capsule ? Capsule->GetScaledCapsuleRadius() / M2CM : 1.f;
 			MoveGround(Goal, Spec->VMove, Dt, StopM);
 		}

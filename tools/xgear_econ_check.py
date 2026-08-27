@@ -44,6 +44,7 @@ def parse_log(path):
     rx_gold = re.compile(r"ラストゴールド t=")
     rx_press = re.compile(r"無圧時間率: (.*)")
     rx_phase = re.compile(r"\[SESSION\] フェーズ → (\S+)（t=")
+    rx_trib = re.compile(r"\[SCORE\] 上納 ([0-9.]+) 点 → (\S+)（")   # v45 §6 みかじめ料の帳簿
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             m = rx_econ.search(line)
@@ -83,6 +84,10 @@ def parse_log(path):
             m = rx_phase.search(line)
             if m:
                 r["phase_names"].append(m.group(1))
+            m = rx_trib.search(line)
+            if m:
+                r.setdefault("tribute", {}).setdefault(m.group(2), 0.0)
+                r["tribute"][m.group(2)] += float(m.group(1))
     if r["econ"]:
         r["final"] = sorted(r["econ"][-1]["scores"], key=lambda x: -x[1])
         r["evo"] = {n: e for n, _, e in r["econ"][-1]["scores"]}
@@ -150,8 +155,13 @@ def report(runs, label):
         dens = r.get("dens", [])
         d1 = sum(d[0] for d in dens) / len(dens) if dens else -1
         dr = sum(d[1] for d in dens) / len(dens) if dens else -1
+        trib = r.get("tribute", {})
+        top1 = r["final"][0] if r["final"] else ("-", 1.0, 0)
+        t1_trib = trib.get(top1[0], 0.0)
+        t1_ratio = t1_trib / top1[1] * 100 if top1[1] > 0 else 0.0
         print(f"        上位: {fin} / evo: {evo} / 無圧: {r['pressure']}"
-              f" / PE密度 1位 {d1:.1f} vs 他 {dr:.1f}（陰性対照: 同分布が期待）")
+              f" / PE密度 1位 {d1:.1f} vs 他 {dr:.1f}（陰性対照: 同分布が期待）"
+              f" / 上納総額 {sum(trib.values()):.0f}・1位の縄張り収入比率 {t1_ratio:.1f}%（独走装置でない ≤20% が目安）")
     n = len(runs)
     lc_avg = sum(lc_all) / max(1, n)
     ot_rate = sum(ot_all) / max(1, n) * 100
