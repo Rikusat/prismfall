@@ -12,6 +12,8 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "XGearGearPreview.h"                // v41 §3: SceneCapture プレビュー actor
+#include "XGearGearSelectWidget.h"           // 🔴 v42.1 F-2: 機体選択の UMG 化
+#include "Blueprint/UserWidget.h"
 #include "XGearGameMode.h"
 #include "XGearMob.h"
 #include "XGearOrb.h"
@@ -505,180 +507,67 @@ void AXGearHUD::DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* 
 //   死んでいる 15s を作戦会議に（docs/27 §15）。無選択なら PendingProfileIdx は前回のまま = 前回機体。
 void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 {
-	if (!P || !Canvas)
+	// 🔴 v42.1 F-2（docs/42 §3 / Ric 裁定 B 段階移行）: 機体選択画面のみ UMG 化。
+	//   HUD 本体（ステータス/セッション/レーダー/アクション）は Canvas 直描画のまま（条件①）。
+	//   選択窓の間だけ UMG widget をビューポートに載せ、毎フレーム Refresh。窓外では外す。
+	if (!P)
 	{
 		return;
 	}
 	const bool bStartWin = GetWorld() && GetWorld()->GetTimeSeconds() < 8.f;
-	if (!P->IsDying() && !bStartWin)
+	const bool bShow = P->IsDying() || bStartWin;
+	if (!bShow)
 	{
-		return;   // 待機中でも開始窓でもなければ出さない（プレイ中は非表示）
+		if (GearSelWidget.IsValid())   // 窓外: widget を外す（プレイ中は非表示）
+		{
+			GearSelWidget->RemoveFromParent();
+			GearSelWidget.Reset();
+		}
+		return;
 	}
-	UFont* F = GEngine->GetSmallFont();
+
+	// 生成（1 度）: PlayerController 所有で CreateWidget → ビューポート（ZOrder 50 = 最前）。
+	if (!GearSelWidget.IsValid())
+	{
+		if (APlayerController* PC = GetOwningPlayerController())
+		{
+			if (UXGearGearSelectWidget* W = CreateWidget<UXGearGearSelectWidget>(
+				    PC, UXGearGearSelectWidget::StaticClass()))
+			{
+				W->AddToViewport(50);
+				GearSelWidget = W;
+			}
+		}
+	}
+
 	const int32 N = FMath::Min(7, XGearProfiles::Num());
 	const int32 Sel = FMath::Clamp(P->PendingProfileIdx, 0, N - 1);
-	const XGearProfiles::FProfile& Cur = XGearProfiles::Get(Sel);
-
-	// ---- パネル（v17 意匠: 暗い半透明・面取り枠・シアングロー）+ v42 §3 フレーム意匠（結晶の隅ブラケット）----
-	const float PanW = 660.f, PanH = 384.f;
-	const float X = Canvas->SizeX * 0.5f - PanW * 0.5f;
-	const float Y = Canvas->SizeY * 0.15f;
-	// §3a-4 奥行き: 背景を上下グラデ（濃→やや薄）の 2 段で重ね、面が「浮いて」見えるように
-	DrawRect(FLinearColor(0.02f, 0.03f, 0.06f, 0.86f), X, Y, PanW, PanH);
-	DrawRect(FLinearColor(0.05f, 0.08f, 0.14f, 0.35f), X, Y, PanW, 40.f);   // ヘッダ帯（層）
-	DrawFrameLine(X, Y, PanW, PanH, CyanC(), 0.9f);
-	// 🔴 v42 §3a-5 フレーム意匠 = 結晶のファセット（docs/42 §3b）: 四隅に L 字ブラケット（世界観のモチーフ）
-	{
-		const FLinearColor BCL(CyanC());   // FColor→FLinearColor（(FColor,float) コンストラクタは無い）
-		const float L = 22.f;   // ブラケットの腕の長さ
-		DrawRect(BCL, X - 1.f, Y - 1.f, L, 2.f);          DrawRect(BCL, X - 1.f, Y - 1.f, 2.f, L);
-		DrawRect(BCL, X + PanW - L + 1.f, Y - 1.f, L, 2.f); DrawRect(BCL, X + PanW - 1.f, Y - 1.f, 2.f, L);
-		DrawRect(BCL, X - 1.f, Y + PanH - 1.f, L, 2.f);     DrawRect(BCL, X - 1.f, Y + PanH - L + 1.f, 2.f, L);
-		DrawRect(BCL, X + PanW - L + 1.f, Y + PanH - 1.f, L, 2.f); DrawRect(BCL, X + PanW - 1.f, Y + PanH - L + 1.f, 2.f, L);
-	}
-	// §3a-1 タイポグラフィ階層: 見出しは大フォント（名前・説明・数値と weight/size を変える）
-	UFont* FL = GEngine->GetLargeFont() ? GEngine->GetLargeFont() : F;
-	DrawText(P->IsDying() ? TEXT("次に乗る機体を選べ") : TEXT("機体を選べ"),
-	         FLinearColor(FColor(230, 240, 255)), X + 16.f, Y + 9.f, FL);
 	const float Remain = bStartWin ? (8.f - GetWorld()->GetTimeSeconds()) : P->DyingRemainSec();
-	DrawText(FString::Printf(TEXT("残り %.0f 秒 — 数字キー 1〜%d / クリックで選択"),
-	                         FMath::Max(0.f, Remain), N),
-	         FLinearColor(FColor(150, 180, 210)), X + 16.f, Y + 30.f, F);
-
-	// アクセント色（支配軸で色付け = 機体ごとに映えが違う。均衡は中立）
-	FLinearColor Accent(0.55f, 0.8f, 1.4f);
+	if (GearSelWidget.IsValid())
 	{
-		const int32 mx = FMath::Max3(Cur.Speed, Cur.Net, Cur.Shot);
-		if (Cur.Speed == mx && Cur.Net < mx && Cur.Shot < mx) { Accent = FLinearColor(0.35f, 1.6f, 0.6f); }
-		else if (Cur.Net == mx && Cur.Speed < mx && Cur.Shot < mx) { Accent = FLinearColor(0.35f, 1.0f, 2.0f); }
-		else if (Cur.Shot == mx && Cur.Speed < mx && Cur.Net < mx) { Accent = FLinearColor(2.0f, 0.9f, 0.35f); }
+		GearSelWidget->Refresh(Sel, P->IsDying(), Remain);
 	}
 
-	// ---- 中央: §2 高品質ヒーロー画像を優先。無ければライブ SceneCapture へフォールバック（+ 🔴）----
-	const float PvX = X + 20.f, PvY = Y + 54.f, PvW = 300.f, PvH = 244.f;
-	bool bHeroDrawn = false;
-	if (Cur.Image != TEXT("-") && !Cur.Image.IsEmpty())
+	// 🔴 [FEAT] UI 実在検査（条件② / 不具合27 型の退行防止）:
+	//   「選択窓で UMG widget が生成され、実際にビューポートに在る」ことを製品起動時に 1 度ログ。
+	//   生成失敗 or 非ビューポートなら 🔴 Error を出す（silent に Canvas へ戻さない = 甘くしない）。
+	if (!bUmgFeatLogged)
 	{
-		const FString TexPath = FString::Printf(
-			TEXT("/Game/XGear/UI/GearSelect/T_%s.T_%s"), *Cur.Image, *Cur.Image);
-		if (UTexture2D* Hero = LoadObject<UTexture2D>(nullptr, *TexPath))
+		bUmgFeatLogged = true;
+		const bool bValid = GearSelWidget.IsValid();
+		const bool bInVp = bValid && GearSelWidget->IsInViewport();
+		if (bValid && bInVp)
 		{
-			if (Hero->GetResource())
-			{
-				FCanvasTileItem Tile(FVector2D(PvX, PvY), Hero->GetResource(),
-				                     FVector2D(PvW, PvH), FLinearColor::White);
-				Tile.BlendMode = SE_BLEND_Opaque;
-				Canvas->DrawItem(Tile);
-				bHeroDrawn = true;
-			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FEAT] UI 実在検査 v42.1 F-2: 機体選択 UMG widget 生成=1 / ビューポート在=1（選択=%s / HUD本体はCanvas維持）"),
+			       *XGearProfiles::Get(Sel).Name);
 		}
-	}
-	// ライブ回転プレビュー（実メッシュ = 退行の可視化）: ヒーロー画像があれば**右下の小窓**、無ければ主描画。
-	if (!GearPreview.IsValid())
-	{
-		for (TActorIterator<AXGearGearPreview> It(GetWorld()); It; ++It) { GearPreview = *It; break; }
-		if (!GearPreview.IsValid())
+		else
 		{
-			FActorSpawnParameters SP;
-			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			GearPreview = GetWorld()->SpawnActor<AXGearGearPreview>(
-				AXGearGearPreview::StaticClass(), FVector(0.f, 0.f, 60000.f), FRotator::ZeroRotator, SP);
+			UE_LOG(LogTemp, Error,
+			       TEXT("[FEAT] 🔴 UI 実在検査 v42.1 F-2 失敗: 機体選択 UMG widget 生成=%d / ビューポート在=%d（不具合27型 = widget が実行時に不在）"),
+			       bValid ? 1 : 0, bInVp ? 1 : 0);
 		}
-	}
-	if (GearPreview.IsValid())
-	{
-		GearPreview->Ping(Accent, P->PreviewBodyMesh(), P->PreviewBodySpanM());
-		if (UTextureRenderTarget2D* RT = GearPreview->GetRT())
-		{
-			if (RT->GetResource())
-			{
-				const float lw = bHeroDrawn ? 96.f : PvW;
-				const float lh = bHeroDrawn ? 78.f : PvH;
-				const float lx = bHeroDrawn ? (PvX + PvW - lw - 4.f) : PvX;
-				const float ly = bHeroDrawn ? (PvY + PvH - lh - 4.f) : PvY;
-				FCanvasTileItem Tile(FVector2D(lx, ly), RT->GetResource(),
-				                     FVector2D(lw, lh), FLinearColor::White);
-				Tile.BlendMode = SE_BLEND_Opaque;
-				Canvas->DrawItem(Tile);
-				if (bHeroDrawn) { DrawFrameLine(lx, ly, lw, lh, CyanC(), 0.6f); }
-			}
-		}
-	}
-	if (!bHeroDrawn && !bGearHeroMissLogged)
-	{
-		bGearHeroMissLogged = true;   // 🔴 欠落を silent にしない（画像キー "-" もライブ描画へ）
-		UE_LOG(LogTemp, Warning,
-		       TEXT("[UI] 🔴 機体選択ヒーロー画像なし: %s（画像キー=%s / T_ 未取込 or '-'）→ ライブ描画へフォールバック"),
-		       *Cur.Name, *Cur.Image);
-	}
-	DrawFrameLine(PvX, PvY, PvW, PvH, Accent.ToFColor(true), 0.7f);
-
-	// ---- 右: パラメータ（名 + 一行説明 + 3 軸 bar+数値+意味 + 合計 9）----
-	const float ParX = X + 340.f, ParY = Y + 54.f;
-	DrawText(FString::Printf(TEXT("%d  %s"), Sel + 1, *Cur.Name), Accent, ParX, ParY, F);
-	DrawText(Cur.Desc, FLinearColor(FColor(205, 214, 228)), ParX, ParY + 22.f, F);
-	const int32 Ax[3] = {Cur.Speed, Cur.Net, Cur.Shot};
-	const TCHAR* AxName[3] = {TEXT("速度"), TEXT("ネット"), TEXT("射撃")};
-	const TCHAR* AxMean[3] = {TEXT("最高速"), TEXT("浮上の速さ"), TEXT("弾の大きさと押し出し")};
-	const FColor AxC[3] = {FColor(120, 220, 140), FColor(120, 200, 255), FColor(255, 180, 110)};
-	for (int32 a = 0; a < 3; ++a)
-	{
-		const float ry = ParY + 54.f + a * 44.f;
-		DrawText(FString::Printf(TEXT("%s %d"), AxName[a], Ax[a]), FLinearColor(AxC[a]), ParX, ry, F);
-		for (int32 s = 0; s < 5; ++s)
-		{
-			DrawRect(FLinearColor(s < Ax[a] ? AxC[a] : FColor(50, 55, 65)),
-			         ParX + 92.f + s * 24.f, ry + 2.f, 20.f, 12.f);
-		}
-		DrawText(AxMean[a], FLinearColor(FColor(145, 155, 170)), ParX, ry + 18.f, F);
-	}
-	DrawText(FString::Printf(TEXT("合計 %d（全機体 同じ = 課金で強くならない）"), Ax[0] + Ax[1] + Ax[2]),
-	         FLinearColor(FColor(160, 200, 180)), ParX, ParY + 54.f + 3 * 44.f + 2.f, F);
-
-	// ---- 下: 7 サムネ（名 + ミニ 3 軸バー・選択強調・ホバー/クリック）----
-	const float TbY = Y + PanH - 54.f, TbW = (PanW - 40.f) / N, TbH = 46.f;
-	APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	float MX = 0.f, MY = 0.f;
-	bool bClickDown = false;
-	if (PC) { PC->GetMousePosition(MX, MY); bClickDown = PC->IsInputKeyDown(EKeys::LeftMouseButton); }
-	const bool bClickEdge = bClickDown && !bPrevGearClick;
-	for (int32 i = 0; i < N; ++i)
-	{
-		const XGearProfiles::FProfile& Pr = XGearProfiles::Get(i);
-		const float tx = X + 20.f + i * TbW;
-		const bool bSel = (i == Sel);
-		const bool bHover = (MX >= tx && MX < tx + TbW - 4.f && MY >= TbY && MY < TbY + TbH);
-		DrawRect(FLinearColor(bSel ? FColor(90, 170, 255, 95)
-		                           : (bHover ? FColor(70, 90, 120, 90) : FColor(20, 26, 36, 120))),
-		         tx, TbY, TbW - 4.f, TbH);
-		if (bSel) { DrawFrameLine(tx, TbY, TbW - 4.f, TbH, CyanC(), 0.9f); }
-		DrawText(FString::Printf(TEXT("%d %s"), i + 1, *Pr.Name),
-		         FLinearColor(bSel ? FColor(150, 210, 255) : FColor(190, 200, 215)),
-		         tx + 6.f, TbY + 4.f, F);
-		const int32 Mi[3] = {Pr.Speed, Pr.Net, Pr.Shot};
-		const FColor MiC[3] = {FColor(120, 220, 140), FColor(120, 200, 255), FColor(255, 180, 110)};
-		for (int32 a = 0; a < 3; ++a)
-		{
-			for (int32 s = 0; s < 5; ++s)
-			{
-				DrawRect(FLinearColor(s < Mi[a] ? MiC[a] : FColor(45, 50, 60)),
-				         tx + 6.f + s * 7.f, TbY + 24.f + a * 6.f, 5.f, 4.f);
-			}
-		}
-		// クリックで選択（押下エッジ 1 回のみ = ApplyProfile を連打しない）
-		if (bClickEdge && bHover && i != P->PendingProfileIdx)
-		{
-			P->PendingProfileIdx = i;
-			if (!P->IsDying()) { P->ApplyProfile(i, TEXT("選択画面クリック（即時）")); }
-		}
-	}
-	bPrevGearClick = bClickDown;
-	if (!bGearSelLogged)
-	{
-		bGearSelLogged = true;
-		UE_LOG(LogTemp, Warning,
-		       TEXT("[UI] 機体選択画面 v41 §3: SceneCapture プレビュー + 7 機サムネ + 3 軸(合計9)+説明 描画（選択=%s）"),
-		       *Cur.Name);
 	}
 }
 

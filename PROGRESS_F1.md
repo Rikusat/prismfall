@@ -1816,8 +1816,11 @@ v17 で機体を固定（`PinGearKey`）したが、**立ち位置は固定し�
 `--hold-at` 無しでは毎回別の絵になる。ツール自身の注記（「`--hold-at` を必ず揃えること」）が
 **基準の側で守られていなかった** = v17 の教訓の取りこぼし。
 → 基準を**再現可能な固定構図**で取り直した:
-`--hold-at "8;0;0;0;30" --shots "16" --force-attack 0 --exec-extra "xgear.AutoPilot 0, xgear.PinGearKey 0"`
+`--hold-at "8;0;0;0;30" --shots "16" --force-attack 0 --exec-extra "xgear.AutoPilot 0, xgear.PinGearKey 0, xgear.GuardianFreeze 1"`
 （`AutoPilot 0` まで要る — テレポート後もボットが動くとモーションブラーで絵が変わる）
+🔴 **v42.1 追補**: `xgear.GuardianFreeze 1` が**必須**（基準ラベルに明記されていたが §1819 のコマンド行から欠落していた）。
+無いと Guardian が自機を処刑 → 死亡 → t=16 に**リスポーン機体選択が画面に出る** → 発光画素 2.60x で偽の 🔴 になる
+（v42.1 で実際に踏んで判明。凍結を足すと 平均0.99x/発光1.01x/上位1.00x で帯内）。`--field f2` で回すこと。
 → **2 回目を回して再現性を実証: 1.00x / 1.00x / 1.00x** ✅
 
 ### ⑨ 撮影リグ `xgear.CamPitch`（既定 -999 = 無効 / 実プレイ不変）
@@ -3214,3 +3217,24 @@ glb 機（registry mesh ≠ STD_PROXY）は**外殻の無彩色 PBR を差し替
 - [x] v42-3: UI 品質（§3a 7項目を Canvas で適用: 隅ブラケット/ヘッダ帯/大フォント/状態/ヒーロー画像。UMG=binary/retro のため [F] Ric 裁定）。
 - [x] v42 検証: §0 同定+before/after ✅ / §1 KB20/SLOW/A/B ✅ / §5 リング輪郭 ✅ / §4 箱実写 ✅ / §2 ヒーロー画像実写 ✅ /
       ベンチ 8/8 ✅ / NaN 0 ✅ / PERFW 15.0ms（67fps）✅ / 版間比較 帯内 ✅ / 冷ラン ✅（BuildTag v42・[PROFILE] 違反0・大球体0・SMOKE end）。REPORT_v42.txt
+
+## v42.1（2026-08-27〜）— 太陽 halo 弱化・機体選択 UMG 化（cpp v42.1 / 正典 = docs/42 §0e・§3 / Ric v42 裁定 [F]-1/[F]-2）
+
+### 状態: 実装完了 → 検証中（Ric 裁定 2 件の消化）
+
+- [x] v42.1 F-1: 🔴 太陽 halo **弱化**（[F]-1 裁定）。同定済みの「クリーム球体 = SkyAtmosphere の Mie halo」を **Mie 散乱スケール ×SunHaloK** で縮減。
+      **xgear.SunHaloK**（既定 **0.25 = 弱め＝製品**）。A/B は 1.0（従来）/0.5/0.25/0.1 で振れる CFG。SunDiscDeg（disc 角）と併用。
+      「暗いステージ×発光体が主役」の基調と巨大な明るい球の矛盾を解消し、太陽は**光の方向としてのみ**存在。
+      **経緯 docs 化**（[F]-1 指示）= 5 版の指摘の根は **v25 の太陽向き是正**（sun_pitch −18/yaw 40 で地平低所へ）→ docs/42 §0e。
+- [x] v42.1 F-2: 機体選択の **UMG 段階移行**（[F]-2 裁定 B）。**機体選択画面のみ UMG 化・HUD 本体は Canvas 維持**（条件①）。
+      実装 = **C++ プログラム構築 UUserWidget**（`XGearGearSelectWidget`・.uasset WidgetBlueprint を作らない）→ **バイナリ widget が実行時に落ちる不具合27 型を原理的に排除**（②③ の目的を「バイナリを持たない」ことで達成）。
+      **[FEAT] UI 実在検査を追加**（条件②）= GameMode が開始窓（t 3〜7.5s）で「選択 UMG widget がビューポートに在る」ことを 1 度検査・不在なら 🔴 Error。HUD 側も毎フレーム [FEAT] タップ。
+      条件③（台帳管理）= **バイナリ widget 不在のため N/A**（.uasset が必要なら [F] で Ric 裁定）。条件④（HUD 本体の移行可否）= 本 UMG の実測後に次版で判断。
+      ⚠ Canvas 版のサムネ・クリック選択は UMG トライアルでは未移植（**数字キー 1〜7 選択はポーン側で不変・機能維持**）。UMG ボタン化は移行確定後。
+- [x] v42.1 検証: F-1 太陽 halo **A/B/C 実写** ✅（同一 t=11 画角・AutoPilot 決定論。**1.0=巨大球体 / 0.25=球体消滅（製品）/ 0.1=さらに減光**。Mie 0.0040→0.0010 ログ。
+      `assets/preview/F1/v42_1_sunhalo/sunhalo_ABC_t11.png`）= **球体 = SkyAtmosphere の Mie halo を A/B で証明** /
+      F-2 機体選択 UMG **実写** ✅（日本語トウフなし・ヒーロー画像・**背後に Canvas HUD 健在**＝条件① / `f2_umg_gearselect_t05.png`）+
+      **[FEAT] UI 実在検査** ✅（real RHI: HUD 生成=1・GameMode t=3 ビューポート在=1 / nullrhi は N/A 明示）+ 副次: リスポーン死亡時にも UMG 出現を確認 /
+      ベンチ **8/8** ✅（NaN 0）/ PERFW **13.6ms（74fps）** ✅（v42 15.0ms 帯内）/ 版間比較 **0.99x/1.01x/1.00x** ✅（GuardianFreeze 1）/
+      冷ラン ✅（BuildTag v42.1・[PROFILE] 違反0・大球体0・UI検査 N/A〔nullrhi〕・SMOKE end）。REPORT_v42_1.txt
+      ※ 既存事象（v42.1 非起因）: [BLACKOUT] 復帰完全性チェックが**環境ライト 0 灯で 0.0/0.0=−1.0 の偽陽性**（太陽 2.40→2.40 は正常復帰）。停電機能側の別件。

@@ -67,4 +67,7 @@ private:
 	bool bGearSelLogged = false;
 	bool bPrevGearClick = false;   // クリック選択のエッジ検出（押しっぱなしで ApplyProfile を連打しない）
 	bool bGearHeroMissLogged = false;   // v42 §2: ヒーロー画像欠落の 🔴 を 1 度だけ出す（silent にしない）
+	// 🔴 v42.1 F-2: 機体選択の UMG widget（HUD 本体は Canvas 維持・機体選択のみ UMG）。
+	TWeakObjectPtr<class UXGearGearSelectWidget> GearSelWidget;
+	bool bUmgFeatLogged = false;   // [FEAT] UI 実在検査のログ（不具合27 型退行防止）を 1 度出す
 };

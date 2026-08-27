@@ -14,6 +14,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"   // v42.1 F-1: 太陽 halo（Mie 散乱）+ ASkyAtmosphere/USkyAtmosphereComponent 同梱
 #include "Engine/PointLight.h"   // v29 執行閃光
 #include "Materials/MaterialInstanceConstant.h"   // v29 開扉: 実 MI からテクスチャを読む
 #include "Engine/PostProcessVolume.h"
@@ -36,6 +37,9 @@
 #include "XGearTendril.h"
 #include "XGearTurfBall.h"                     // v39 §0b [FEAT] 監査: 既知大型クラスの除外
 #include "XGearWarden.h"
+#include "XGearGearSelectWidget.h"             // 🔴 v42.1 F-2: UI 実在検査（機体選択 UMG）
+#include "UObject/UObjectIterator.h"           // 🔴 v42.1 F-2: TObjectIterator で widget 実在を走査
+#include "Misc/App.h"                          // 🔴 v42.1 F-2: FApp::CanEverRender()（nullrhi 判定）
 
 using namespace XGearTuning;
 
@@ -71,6 +75,14 @@ static float GXGearSunDiscDeg = -1.f;
 static FAutoConsoleVariableRef CVarXGearSunDiscDeg(
 	TEXT("xgear.SunDiscDeg"), GXGearSunDiscDeg,
 	TEXT("v42 §0 太陽 disc の角直径[deg]（負 = 既定のまま / 例 0.5 → 小さな太陽・球体に見えない）"), ECVF_Default);
+// 🔴 v42.1 F-1 裁定: 太陽 halo（SkyAtmosphere の Mie 散乱 = 地平線の巨大な明るい球）を弱める。
+//   「暗いステージ×発光体が主役」の基調と巨大な明るい球は矛盾する → 太陽は「光の方向」としてのみ存在させる。
+//   Mie 散乱スケールを SunHaloK 倍にする。**既定 0.25 = 弱め（製品）**。A/B は 1.0（従来）/0.5/0.25/0.1 で振れる。
+static float GXGearSunHaloK = 0.25f;
+static FAutoConsoleVariableRef CVarXGearSunHaloK(
+	TEXT("xgear.SunHaloK"), GXGearSunHaloK,
+	TEXT("v42.1 F-1: 太陽 halo（Mie 散乱）の倍率（1.0=従来の巨大 halo / 0.25=既定・弱め / 0.1=ほぼ光の方向のみ）"),
+	ECVF_Default);
 static float GXGearSkyLight = -1.f;
 static FAutoConsoleVariableRef CVarXGearSkyLight(
 	TEXT("xgear.SkyLight"), GXGearSkyLight,
@@ -602,6 +614,47 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		}
 	}
 
+	// ---- 🔴 v42.1 F-2（条件② / docs/42 §3・Ric 裁定）: UI 要素の実在検査を [FEAT] ゲートへ追加 ----
+	//   定期 census は t>9 に始まり **開始窓（<8s）を跨がない**ので、窓の内側（t 3〜7.5s）で 1 度だけ撮る。
+	//   機体選択 UMG widget が実際にビューポートに在るかを通時に検査し、不具合27 型（UI が実行時に不在）を検出。
+	//   C++ プログラム構築 = バイナリ widget なし = 「再インポートで消える」事故は原理的に起きないが、経路
+	//   （CreateWidget→AddToViewport）が生きていることを製品起動時に証明する（silent に Canvas へ戻さない）。
+	if (!bFeatUiChecked && SessionTime() > 3.f && SessionTime() < 7.5f)
+	{
+		bFeatUiChecked = true;
+		if (!FApp::CanEverRender())
+		{
+			// 🔴 nullrhi（smoke/bench）は HUD を描画しない = DrawGearSelect が走らず widget も作られない。
+			//   これは回帰ではないので 🔴 にしない（silent でもない = 理由を明示）。実在は real RHI/lookdev で検査済み。
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FEAT] t=%.1fs UI 実在検査 v42.1 F-2: nullrhi のため N/A（HUD 非描画・UMG 実在は real RHI/lookdev で 在1 を確認）"),
+			       SessionTime());
+		}
+		else
+		{
+			int32 NGearWidget = 0, NGearInVp = 0;
+			for (TObjectIterator<UXGearGearSelectWidget> It; It; ++It)
+			{
+				UXGearGearSelectWidget* W = *It;
+				if (!W || W->IsTemplate() || W->GetWorld() != GetWorld()) { continue; }
+				++NGearWidget;
+				if (W->IsInViewport()) { ++NGearInVp; }
+			}
+			if (NGearInVp > 0)
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[FEAT] t=%.1fs UI 実在検査 v42.1 F-2: 機体選択 UMG widget %d 件 / ビューポート在 %d（開始窓・不具合27型なし）"),
+				       SessionTime(), NGearWidget, NGearInVp);
+			}
+			else
+			{
+				UE_LOG(LogTemp, Error,
+				       TEXT("[FEAT] 🔴 t=%.1fs UI 実在検査 v42.1 F-2 失敗: 開始窓なのに機体選択 UMG widget がビューポートに不在（生成 %d 件 / 不具合27型 = UI が実行時に落ちている）"),
+				       SessionTime(), NGearWidget);
+			}
+		}
+	}
+
 	// ---- 🔴 不具合42/43（v39 §0b・v40 §0b）: 製品パス実在ゲート [FEAT]（定期 census）----------
 	//   「リグは機構の証明・製品パスは実在の証明」。t=10 のみ → **セッション全体を 30s ごと**に走査し、
 	//   大球体/大きく光るものが「いつ・どこから」湧くかを時系列で捕まえる（不具合43 = census が起動時
@@ -771,6 +824,46 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[LOOK] 太陽 disc 角直径 %.3f° を適用（§0 球体是正候補・光量/向き/色は不変）"),
 		       GXGearSunDiscDeg);
+	}
+	// 🔴 v42.1 F-1: 太陽 halo（SkyAtmosphere の Mie 散乱）を弱める = 地平線の巨大な明るい球を消す。
+	//   基準値を 1 度だけ捕捉し、SunHaloK 倍で適用（A/B で振れる）。既定 0.25 = 弱め（製品）。
+	static float sBaseMie = -1.f;
+	static float sAppliedHalo = -999.f;
+	if (!FMath::IsNearlyEqual(GXGearSunHaloK, sAppliedHalo, 0.001f))
+	{
+		sAppliedHalo = GXGearSunHaloK;
+		int32 NSA = 0;
+		for (TActorIterator<ASkyAtmosphere> It(GetWorld()); It; ++It)
+		{
+			if (USkyAtmosphereComponent* SA = It->GetComponent())
+			{
+				if (sBaseMie < 0.f) { sBaseMie = SA->MieScatteringScale; }   // 基準（1 度だけ）
+				SA->SetMieScatteringScale(FMath::Max(0.f, sBaseMie) * GXGearSunHaloK);
+				++NSA;
+			}
+		}
+		if (NSA > 0)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[LOOK] 太陽 halo（Mie 散乱）×%.2f を適用（基準 %.4f → %.4f / F-1: 光の方向のみへ）"),
+			       GXGearSunHaloK, sBaseMie, sBaseMie * GXGearSunHaloK);
+		}
+		// 🔴 v42.1 F-1 診断（1 度）: 太陽の実回転を出す。disc/halo を A/B 撮影で正しく framing するため
+		//   （yaw はレベル定義でコードから不明だった）。sun 方位 = 光ベクトルの逆 = (yaw+180, -pitch)。
+		static bool sSunDirLogged = false;
+		if (!sSunDirLogged)
+		{
+			sSunDirLogged = true;
+			for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+			{
+				const FRotator R = It->GetActorRotation();
+				const float SunAzi = FMath::Fmod(R.Yaw + 180.f + 360.f, 360.f);   // disc の方位（見る向き）
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[LOOK] 太陽診断: light rot=(pitch %.1f, yaw %.1f) → disc 方位=%.1f° 仰角=%.1f°（この yaw を向けば disc/halo が画角に入る）"),
+				       R.Pitch, R.Yaw, SunAzi, -R.Pitch);
+				break;
+			}
+		}
 	}
 	if (GXGearSkyLight >= 0.f && !FMath::IsNearlyEqual(GXGearSkyLight, AppliedSkyLight, 0.001f))
 	{
