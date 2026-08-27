@@ -33,6 +33,7 @@
 #include "XGearParasite.h"
 #include "XGearCaptureNet.h"
 #include "XGearMob.h"
+#include "XGearItemPickup.h"   // v44 §6: 加速・ネットの拾得アイテム
 #include "XGearSemtex.h"
 #include "XGearTendril.h"
 #include "XGearTurfBall.h"                     // v39 §0b [FEAT] 監査: 既知大型クラスの除外
@@ -457,6 +458,45 @@ void AXGearF1GameMode::BeginPlay()
 	{
 		SpawnSemtexPickup();
 	}
+	// 🔴 v44 §6: アイテム初期湧き（加速 2 / ネット 2 = セムテックスと同格の同時数）
+	for (int32 i = 0; i < V44::ItemMaxBoost; ++i) { SpawnItemPickup(true); }
+	for (int32 i = 0; i < V44::ItemMaxNet; ++i)   { SpawnItemPickup(false); }
+}
+
+// 🔴 v44 §6: アイテム湧き（セムテックスと同じ候補スポット方式・位相 +15° = 重ねない）
+void AXGearF1GameMode::SpawnItemPickup(bool bBoost)
+{
+	if (SmtxSpots.Num() == 0)
+	{
+		return;
+	}
+	const int32 N = SmtxSpots.Num();
+	const FVector Base = SmtxSpots[ItemSpotIdx++ % N];
+	// セムテックスのスポットから +15° 回した位置（同リング・別席）
+	const float BaseAng = FMath::Atan2(Base.Y, Base.X) + FMath::DegreesToRadians(15.f);
+	const float BaseR = FVector2D(Base.X, Base.Y).Size();
+	FVector Loc(FMath::Cos(BaseAng) * BaseR, FMath::Sin(BaseAng) * BaseR, Base.Z);
+	FHitResult Hit;
+	const FVector Up = Loc + FVector(0, 0, 100.f * M2CM);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Up, Up - FVector(0, 0, 300.f * M2CM),
+	                                         ECC_WorldStatic))
+	{
+		Loc = Hit.Location + FVector(0, 0, 60.f);
+	}
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AXGearItemPickup* I = GetWorld()->SpawnActor<AXGearItemPickup>(
+			AXGearItemPickup::StaticClass(), Loc, FRotator::ZeroRotator, SP))
+	{
+		I->SetKind(bBoost ? EXGearItemKind::Boost : EXGearItemKind::Net);
+		const bool bB = bBoost;
+		I->OnItemPicked.BindLambda([this, bB]()
+		{
+			ItemRespawnAt.Add((GetWorld()->GetTimeSeconds() + V44::ItemRespawnSec) * (bB ? 1.0 : -1.0));
+		});
+		UE_LOG(LogTemp, Warning, TEXT("[ITEM] 湧き %s (%.0f, %.0f)（箱+緑光+回転 = 統一文法）"),
+		       bBoost ? TEXT("加速") : TEXT("ネット"), Loc.X / M2CM, Loc.Y / M2CM);
+	}
 }
 
 void AXGearF1GameMode::SpawnSemtexPickup()
@@ -526,6 +566,17 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	}
 
 	// v35 セムテックス再湧き（拾得から SMTX_RespawnSec / docs/35 §1）
+	// 🔴 v44 §6: アイテム再湧き（符号 = 種: + 加速 / − ネット）
+	for (int32 i = ItemRespawnAt.Num() - 1; i >= 0; --i)
+	{
+		const double V = ItemRespawnAt[i];
+		if (GetWorld()->GetTimeSeconds() >= FMath::Abs(V))
+		{
+			const bool bB = V > 0.0;
+			ItemRespawnAt.RemoveAt(i);
+			SpawnItemPickup(bB);
+		}
+	}
 	for (int32 i = SmtxRespawnAt.Num() - 1; i >= 0; --i)
 	{
 		if (GetWorld()->GetTimeSeconds() >= SmtxRespawnAt[i])
@@ -594,6 +645,11 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			else { ++NElse; }
 		}
 		const int32 NAll = NSeed + NDrop + NRain + NElse;
+		// 🔴 v44 §4: t=0 の正 = 「semtex 以外の拾得物 0」を [FEAT] ゲート化（散乱の再発検知を常設）
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FEAT] t=10 拾得物ゲート v44 §4: semtex 以外 %d 個 %s"),
+		       NAll, NAll == 0 ? TEXT("✅ = 0（開始時の正 = セムテックスのみ）")
+		                       : TEXT("🔴 散乱あり — 開始保護（GRD_PreyMinAgeSec のセッション基準）を確認"));
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[SESSION] t=10 実態 census: 残骸粒 %d 個（SEED %d / DROP %d / RAIN %d / 他 %d）"
 		            "%s ※ v38 §3: 巨大光球は撤廃（粒 = %.2fm 球・点光なし）"),
@@ -2855,17 +2911,63 @@ void AXGearF1GameMode::TickV43(float Dt)
 			Row += FString::Printf(TEXT("%s:%.0f:e%d,"), *P->GetName(), P->Score, P->EvoStage);
 		}
 		const float Gap12 = (Ps.Num() >= 2) ? (Ps[0]->Score - Ps[1]->Score) : 0.f;
+		// 🔴 v44 §2 陰性対照: 1 位の周辺 PE 密度が他順位と同分布であること（順位バイアス集結の不在証明）
+		float Dens1 = 0.f, DensRest = 0.f;
+		{
+			int32 NR = 0;
+			for (int32 pi = 0; pi < Ps.Num(); ++pi)
+			{
+				int32 NNear = 0;
+				for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
+				{
+					if (Mi->MobState == EMobState::Dead || MobSpanM(Mi->ModelKey) > 10.f) { continue; }
+					if (FVector::Dist2D(Mi->GetActorLocation(),
+					                    Ps[pi]->GetActorLocation()) / M2CM <= 40.f)
+					{
+						++NNear;
+					}
+				}
+				if (pi == 0) { Dens1 = float(NNear); }
+				else { DensRest += float(NNear); ++NR; }
+			}
+			DensRest = (NR > 0) ? DensRest / float(NR) : 0.f;
+		}
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[ECON] t=%03.0f 幕=%d 先頭=%s gap12=%.0f 撃墜(bot)=%d | %s"),
+		       TEXT("[ECON] t=%03.0f 幕=%d 先頭=%s gap12=%.0f 撃墜(bot)=%d PE密度(40m) 1位=%.0f 他平均=%.1f | %s"),
 		       T, V43CurrentAct() + 1, Ps.Num() ? *Ps[0]->GetName() : TEXT("-"), Gap12,
-		       V43BotShootdowns, *Row);
+		       V43BotShootdowns, Dens1, DensRest, *Row);
 		int32 Alive[4], Total = 0;
 		V43Census(Alive, Total);
+		// 🔴 v44 §3-2 埋まりゲート: 全生存 PE の「底面 − 接地」が帯内かを 10s ごとに機械判定
+		int32 NBuried = 0, NFloat = 0, NChk = 0;
+		float WorstCm = 0.f;
+		for (TActorIterator<AXGearMob> Bi(GetWorld()); Bi; ++Bi)
+		{
+			AXGearMob* BM = *Bi;
+			if (BM->MobState == EMobState::Dead || BM->IsLevitating()
+			    || MobSpanM(BM->ModelKey) > 10.f) { continue; }
+			++NChk;
+			const FVector BL = BM->GetActorLocation();
+			FHitResult BHit;
+			FCollisionQueryParams BQ(SCENE_QUERY_STAT(V44Ground), false, BM);
+			if (!GetWorld()->LineTraceSingleByChannel(
+					BHit, BL + FVector(0, 0, 800.f), BL - FVector(0, 0, 3000.f), ECC_Visibility, BQ))
+			{
+				continue;
+			}
+			const float BottomCm = BL.Z - BM->GroundOffsetCm() + 4.f;   // オフセット定義の逆算（+4 は clearance）
+			const float GapCm = BottomCm - BHit.ImpactPoint.Z;
+			if (GapCm < V44::GroundBandLoCm) { ++NBuried; }
+			else if (GapCm > V44::GroundBandHiCm) { ++NFloat; }
+			if (FMath::Abs(GapCm) > FMath::Abs(WorstCm)) { WorstCm = GapCm; }
+		}
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[ECON-PE] t=%03.0f 幕=%d S=%d M=%d L=%d XL=%d / 管理 %d（目標比 S%.0f%% M%.0f%% L%.0f%% XL%.0f%%）"),
+		       TEXT("[ECON-PE] t=%03.0f 幕=%d S=%d M=%d L=%d XL=%d / 管理 %d（目標比 S%.0f%% M%.0f%% L%.0f%% XL%.0f%%）| 接地 v44: 埋まり %d 浮き %d / %d（worst %+.0fcm 帯 %.0f〜%.0f）%s"),
 		       T, V43CurrentAct() + 1, Alive[0], Alive[1], Alive[2], Alive[3], Total,
 		       V43::Comp[V43CurrentAct()][0] * 100.f, V43::Comp[V43CurrentAct()][1] * 100.f,
-		       V43::Comp[V43CurrentAct()][2] * 100.f, V43::Comp[V43CurrentAct()][3] * 100.f);
+		       V43::Comp[V43CurrentAct()][2] * 100.f, V43::Comp[V43CurrentAct()][3] * 100.f,
+		       NBuried, NFloat, NChk, WorstCm, V44::GroundBandLoCm, V44::GroundBandHiCm,
+		       (NBuried == 0) ? TEXT("✅") : TEXT("🔴 埋まりあり（不具合47）"));
 	}
 	if (!GXGearMatchPreset)
 	{
@@ -2928,6 +3030,55 @@ void AXGearF1GameMode::TickV43(float Dt)
 		UE_LOG(LogTemp, Warning, TEXT("[ECON] 幕%d の生態へ再構成 %d 体（Idle・30m 超のみ = 目の前で変身しない）"),
 		       Act + 1, Done);
 	}
+	// ---- 🔴 v44 §2b 狩場の進行: 予告 → 集結（臨時湧き）→ 散開 ----
+	if (HuntUntil > 0.f)
+	{
+		if (!bHuntGathered && T >= HuntNoticeUntil)
+		{
+			bHuntGathered = true;
+			// 臨時湧き = 現在幕の不足級で N 体（終了後も残す = 掃除は捕獲に任せる）
+			int32 Spawned = 0;
+			for (int32 i = 0; i < V44::HuntTempSpawns; ++i)
+			{
+				const float A = 2.f * PI * i / FMath::Max(1, V44::HuntTempSpawns);
+				const FVector L = HuntLoc + FVector(FMath::Cos(A), FMath::Sin(A), 0.f)
+					* FMath::FRandRange(4.f, 14.f) * M2CM;
+				// 🔴 遅延スポーン: ModelKey を BeginPlay **前**に焼く（未設定だと MobSpecs 不在エラー = 冷ラン実測）
+				int32 Alive2[4], Total2 = 0;
+				V43Census(Alive2, Total2);
+				int32 Cls2 = 0;
+				float Def2 = -1e9f;
+				for (int32 c = 3; c >= 0; --c)
+				{
+					const float D2 = V43::Comp[V43CurrentAct()][c] * float(Total2) - float(Alive2[c]);
+					if (D2 > Def2 + 0.01f) { Def2 = D2; Cls2 = c; }
+				}
+				const FString HKey = V43PickSpecies(Cls2);
+				const FTransform HTf(FRotator::ZeroRotator, L);
+				if (AXGearMob* M = GetWorld()->SpawnActorDeferred<AXGearMob>(
+						AXGearMob::StaticClass(), HTf, nullptr, nullptr,
+						ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn))
+				{
+					M->ModelKey = HKey;
+					M->FinishSpawning(HTf);
+					M->RespecModel(HKey, &L);   // メッシュ + 寸法 + 接地（BeginPlay はメッシュを持たない）
+					++Spawned;
+				}
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[EVENT] 狩場 集結開始 at (%.0f,%.0f)m — 臨時湧き %d 体 + 周辺 PE 吸引（%.0fs / 中立）"),
+			       HuntLoc.X / M2CM, HuntLoc.Y / M2CM, Spawned, V44::HuntDurSec);
+		}
+		if (T >= HuntUntil)
+		{
+			HuntUntil = -1.f;
+			HuntNoticeUntil = -1.f;
+			if (AActor* Pl = HuntPillar.Get()) { Pl->Destroy(); }
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[EVENT] 狩場 散開 — 臨時湧き分は残す（掃除は捕獲に任せる = docs/44 §2b）"));
+		}
+	}
+
 	// ---- §2b ラストゴールド: 300s に金の L 級 1 体が中央に確定湧き（全域告知・×3 = 210 点）----
 	if (!bV43LastGoldDone && T >= V43::LastGoldSec)
 	{
@@ -2961,12 +3112,15 @@ void AXGearF1GameMode::TickV43(float Dt)
 			const float Ang = FMath::FRandRange(0.f, 2.f * PI);
 			const float R = FMath::FRandRange(V43::CentralMinRM, 40.f) * M2CM;
 			FVector Loc(FMath::Cos(Ang) * R, FMath::Sin(Ang) * R, Pick->GetActorLocation().Z);
-			Pick->RespecModel(TEXT("MON_CRYSTAL_BEHEMOTH"), &Loc);   // L 3.00m = 70 点 ×3 = 210
+			// 🔴 v44 較正: L→**XL**（150×3 = 450 点）。§3 の経済拡大（捕獲 ~3 倍）に逆転装置を追従させる
+			//   （v44 経済シム実測: 金 210 のままでは終盤 90s の点差を埋められず逆転可能率 33%。
+			//    450/上位スコア ~6500 = 7% = docs/43 §2b「それだけで戴冠しない値」は維持）
+			Pick->RespecModel(TEXT("MON_CRUSHER_TITAN"), &Loc);
 			Pick->MakeGoldPermanent();
 			SetAttract(Loc, TEXT("ラストゴールド"));
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[EVENT] 🔴 ラストゴールド t=%.0fs: 金の L 級（%s）が中央 (%.0f,%.0f)m に確定湧き"
-			            "（70×3 = 210 点 = 逆転の一手・全域告知）"),
+			       TEXT("[EVENT] 🔴 ラストゴールド t=%.0fs: 金の XL 級（%s）が中央 (%.0f,%.0f)m に確定湧き"
+			            "（150×3 = 450 点 = 逆転の一手・全域告知）"),
 			       T, *Pick->ModelKey, Loc.X / M2CM, Loc.Y / M2CM);
 		}
 	}
@@ -3727,6 +3881,7 @@ static const TCHAR* EvtTypeName(int32 T)
 	case 1: return TEXT("ORB_RAIN");
 	case 2: return TEXT("BLACKOUT");
 	case 3: return TEXT("ALL_SORTIE");
+	case 4: return TEXT("HUNT_GROUND");   // v44 §2b 狩場（中立・順位と無関係）
 	}
 	return TEXT("?");
 }
@@ -3737,7 +3892,8 @@ void AXGearF1GameMode::BuildEventSchedule()
 	FRandomStream St(GXGearEventSeed);
 	// ① 時刻: EVT_FirstSec から U(45,60) 間隔で 8 スロット。総枠に収まらない場合は
 	//    間隔を等比圧縮（下限 45 は 90+7×45=405 < 462 なので必ず収まる）
-	const int32 NSlot = EVT_CntGold + EVT_CntOrbRain + EVT_CntBlackout + EVT_CntAllSortie;
+	const int32 NSlot = EVT_CntGold + EVT_CntOrbRain + EVT_CntBlackout + EVT_CntAllSortie
+		+ EVT_CntHunt;   // v44 §2b
 	TArray<float> Times;
 	float T = EVT_FirstSec;
 	for (int32 i = 0; i < NSlot; ++i)
@@ -3785,6 +3941,7 @@ void AXGearF1GameMode::BuildEventSchedule()
 	}
 	for (int32 i = 0; i < EVT_CntBlackout; ++i)  { Bag.Add(2); }
 	for (int32 i = 0; i < EVT_CntAllSortie; ++i) { Bag.Add(3); }
+	for (int32 i = 0; i < EVT_CntHunt; ++i)      { Bag.Add(4); }   // v44 §2b 狩場
 	for (int32 i = Bag.Num() - 1; i > 0; --i)
 	{
 		const int32 j = St.RandRange(0, i);
@@ -3798,6 +3955,7 @@ void AXGearF1GameMode::BuildEventSchedule()
 	auto SlotOkFor = [&](int32 Type, float At)
 	{
 		if (Type == 1) { return At < SES_CompressEndSec; }
+		if (Type == 4) { return At < SessionLimitSec() - (V44::HuntNoticeSec + V44::HuntDurSec + 5.f); }   // v44 §2b
 		if (Type == 2) { return At >= MSec(V43::EVT_BlackoutMinSec, EVT_BlackoutMinSec, EVT_BlackoutMinSec); }
 		if (Type == 3) { return At < SES_ConvergeFrom - 25.f; }
 		return true;
@@ -4002,6 +4160,51 @@ void AXGearF1GameMode::FireEvent(int32 Type, int32 Idx)
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[EVENT] 発火 ALL_SORTIE t=%.0fs — Guardian %d 基が同時に管轄を離れる（全管轄が空く）"),
 		       T, NGo);
+		break;
+	}
+	case 4:   // 🔴 v44 §2b 狩場（HUNTING GROUND）: 中立地点に PE が一定時間集結（順位と無関係）
+	{
+		// 中立スポット = 中立リング（半径 HuntSpotRM）上の決定論ローテーション（順位・機体位置を見ない）
+		const float Ang = 2.f * PI * float(HuntSpotIdx++ % 6) / 6.f + 0.5f;
+		HuntLoc = FVector(FMath::Cos(Ang) * V44::HuntSpotRM * M2CM,
+		                  FMath::Sin(Ang) * V44::HuntSpotRM * M2CM, 120.f);
+		HuntNoticeUntil = T + V44::HuntNoticeSec;
+		HuntUntil = HuntNoticeUntil + V44::HuntDurSec;
+		bHuntGathered = false;
+		EvtActiveLoc = HuntLoc;
+		bEvtHasLoc = true;
+		EvtActiveUntil = HuntUntil;
+		SetAttract(HuntLoc, TEXT("狩場"));
+		// 予告の光 = PE の橙系（新しい色は使わない）。細柱 = 全域から視認
+		if (UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr,
+		                                               TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+		{
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			AStaticMeshActor* Pl = GetWorld()->SpawnActor<AStaticMeshActor>(
+				AStaticMeshActor::StaticClass(), HuntLoc + FVector(0, 0, 45.f * M2CM),
+				FRotator::ZeroRotator, SP);
+			if (Pl)
+			{
+				Pl->SetMobility(EComponentMobility::Movable);
+				if (UStaticMeshComponent* MC = Pl->GetStaticMeshComponent())
+				{
+					MC->SetStaticMesh(Cyl);
+					MC->SetWorldScale3D(FVector(1.1f, 1.1f, 90.f));
+					MC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					MC->SetCastShadow(false);
+					if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(
+							Pl, FLinearColor(1.8f, 0.75f, 0.15f), 2.2f))
+					{
+						MC->SetMaterial(0, Mid);
+					}
+				}
+				HuntPillar = Pl;
+			}
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[EVENT] 発火 HUNT_GROUND t=%.0fs — 狩場 発生予告 at (%.0f,%.0f)m（%.0fs 後に集結 / 持続 %.0fs / 中立 = 順位と無関係）"),
+		       T, HuntLoc.X / M2CM, HuntLoc.Y / M2CM, V44::HuntNoticeSec, V44::HuntDurSec);
 		break;
 	}
 	default:

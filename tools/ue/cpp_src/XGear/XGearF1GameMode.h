@@ -58,9 +58,23 @@ public:
 	void TickV43(float Dt);                 // 幕1 初期化 / 幕境界の再構成 / ラストゴールド / [ECON]
 	int32 V43CurrentAct() const;            // 0=開拓 / 1=群雄 / 2=王の刻（preset0 でもフェーズから写像）
 	void NoteBotShootdown() { ++V43BotShootdowns; }   // §5 検証: bot の撃ち落とし発生数
+	// 🔴 v44 §2b 狩場: 集結窓の照会（PE の Idle/Wander が吸われる先。順位と無関係の中立地点）
+	bool GetHuntGround(FVector& OutLocCm) const
+	{
+		if (HuntUntil > 0.f && SessionTime() < HuntUntil && SessionTime() >= 0.f)
+		{
+			OutLocCm = HuntLoc;
+			return true;
+		}
+		return false;
+	}
 
 	// ===== v35 セムテックス湧き（docs/35 §1 = 同時 2・拾得から 50s 再湧き・決定論スポット）=====
 	void SpawnSemtexPickup();
+	// 🔴 v44 §6: 加速・ネットのアイテム湧き（統一文法の箱・同スポット方式・同時各 2・再湧き 50s）
+	void SpawnItemPickup(bool bBoost);
+	TArray<double> ItemRespawnAt;        // (時刻, 種) の予約 — 種は符号で持つ（+ = 加速 / − = ネット）
+	int32 ItemSpotIdx = 0;
 	TArray<FVector> SmtxSpots;
 	int32 SmtxSpotIdx = 0;
 	TArray<double> SmtxRespawnAt;
@@ -193,6 +207,13 @@ private:
 	float V43EconLogT = 0.f;             // [ECON] 10s テレメトリの次回時刻
 	int32 V43LPickIdx = 0;               // L 級の種ローテーション（CRAB/SENTRY/BEHEMOTH）
 	int32 V43BotShootdowns = 0;          // §5 検証: bot の撃ち落とし数（[ECON] へ）
+	// ---- 🔴 v44 §2b 狩場 ----
+	FVector HuntLoc = FVector::ZeroVector;
+	float HuntNoticeUntil = -1.f;        // 予告の終わり = 集結の開始
+	float HuntUntil = -1.f;              // 集結の終わり = 散開
+	bool bHuntGathered = false;          // 臨時湧きを一度だけ
+	int32 HuntSpotIdx = 0;               // 中立スポットの決定論ローテーション
+	TWeakObjectPtr<AActor> HuntPillar;   // 橙の告知柱（散開で消す）
 	void V43Census(int32 OutAlive[4], int32& OutTotal) const;   // 級別の生存数（APEX 除外）
 	FString V43PickSpecies(int32 Cls);   // 級 → 種（L はローテーション）
 	TMap<TObjectPtr<AActor>, float> BlkBaseLux;   // 停電前の素の強度（戻す時の真値）

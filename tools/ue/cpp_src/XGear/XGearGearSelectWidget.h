@@ -1,13 +1,15 @@
-// XGearGearSelectWidget — 🔴 v43 §6a 機体選択画面 v2（正典 = docs/43 §6 / 基盤 = v42.1 C++ 構築 UMG）
+// XGearGearSelectWidget — 🔴 v44 §8 機体選択画面 v3「Apex 参照トレース」（正典 = docs/44 §8）
 //
-// UMG(UUserWidget) を **C++ でプログラム構築**する（.uasset の WidgetBlueprint を作らない = 不具合27 型の
-// 退行を原理的に排除・v42.1 F-2 の確定基盤）。docs/42 §3a の 7 項目を適用:
-//   1 階層タイポ（大=機体名 / 中=型名タグ / 小=説明・数値） 2 8px グリッド 3 モーション（スライドイン
-//   200ms・選択パルス・確定フラッシュ = **静止画面を作らない**） 4 奥行き（パネル 2 層 + 影帯）
-//   5 意匠（結晶ファセットの隅ブラケット + 十二宮の装飾円 = NativePaint） 6 状態（選択/ホバー/残り時間）
-//   7 抑制（色は光の言語のみ・装飾は 2 種まで）
-// 構成: 左 40% ヒーロー画像 / 右 機体名+型名タグ+3軸バー+数値+均衡比Δ+一行の戦い方 /
-//   右下 ライブ回転小窓（実メッシュ = 退行の可視化）/ 下部 7 サムネ（クリック可 = UButton）+ 残り時間リング。
+// トレース対象は**レイアウト構造のみ**（絵柄は複製しない）。参照 = assets/reference/ui/select_screen_apex_ref.jpg
+// 採寸（1600×900 基準・参照画像の実測比から換算）:
+//   ① 左 6 割のヒーロー支配 = パネル枠なしの**フルブリード**。ヒーロー像は左 60% 域・高さ 78%・中心 x≈30%
+//   ② タイポ落差 = 巨大な機体名（64px・x62%・y9%）× 小さな型名一行（12px・直下）+ 細い下線（幅 420）
+//   ③ 右の斜めカード格子 = 7 枚 × 88×66・間隔 8・シア −6°・数字キーバッジ・選択リング（シアン 2px）
+//   ④ 背景 = **機体 tint 色のワッシュ**（中央明 → 縁暗の 2 層・全面）
+//   ⑤ 3 軸バーは型名の下に**小さく従属**（10px・幅 200）
+// X-GEAR アイデンティティ維持: 結晶ファセット（画面四隅）・十二宮円（ヒーロー背後・薄く回転）・シアン発光・
+//   ライブ回転小窓（実メッシュ = 退行の可視化）。基盤 = C++ 構築 UMG（.uasset なし・v42.1 確定）。
+// 運用（§8）: CHANGE ログ = assets/preview/select/CHANGES.md / 版別スクショ = 同 v<NN>.png。
 
 #pragma once
 
@@ -31,17 +33,15 @@ class UXGearGearSelectWidget : public UUserWidget
 
 public:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
-	// v43 §6a: 選択中プロファイル・残り時間・ライブ RT を毎フレーム反映（モーションもここで駆動）
 	void Refresh(AXGearPawn* P, int32 SelIdx, bool bDying, float RemainSec, float RemainFrac,
 	             UTextureRenderTarget2D* LiveRT);
-	// 意匠（結晶ブラケット・十二宮円・残り時間リング）= Slate 直描画（アセット 0 で円と線が引ける）
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry,
 	                          const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements,
 	                          int32 LayerId, const FWidgetStyle& InWidgetStyle,
 	                          bool bParentEnabled) const override;
 
 private:
-	UFUNCTION() void OnThumb0();   // UButton の OnClicked は引数なし動的デリゲート = 7 本の小関数で受ける
+	UFUNCTION() void OnThumb0();
 	UFUNCTION() void OnThumb1();
 	UFUNCTION() void OnThumb2();
 	UFUNCTION() void OnThumb3();
@@ -51,27 +51,28 @@ private:
 	void PickThumb(int32 Idx);
 
 	UPROPERTY() TObjectPtr<UCanvasPanel> Root = nullptr;
-	UPROPERTY() TObjectPtr<UBorder> Panel = nullptr;
-	UPROPERTY() TObjectPtr<UBorder> HeaderBand = nullptr;
-	UPROPERTY() TObjectPtr<UImage> Hero = nullptr;
-	UPROPERTY() TObjectPtr<UImage> Live = nullptr;          // ライブ回転小窓（RT）
-	UPROPERTY() TObjectPtr<UTextBlock> TitleText = nullptr;
+	UPROPERTY() TObjectPtr<UBorder> WashFar = nullptr;    // ④ 全面ワッシュ（縁 = 暗）
+	UPROPERTY() TObjectPtr<UBorder> WashNear = nullptr;   // ④ 中央左 = 明（機体 tint）
+	UPROPERTY() TObjectPtr<UBorder> WashFloor = nullptr;  // 下辺の沈み（奥行き）
+	UPROPERTY() TObjectPtr<UImage> Hero = nullptr;        // ① 左 60% のヒーロー
+	UPROPERTY() TObjectPtr<UImage> Live = nullptr;        // ライブ回転小窓（X-GEAR 維持）
+	UPROPERTY() TObjectPtr<UTextBlock> NameBig = nullptr; // ② 巨大な機体名
+	UPROPERTY() TObjectPtr<UTextBlock> TypeLine = nullptr;// ② 小さな型名一行（+ 一行の戦い方）
+	UPROPERTY() TObjectPtr<UTextBlock> AxisSmall = nullptr;   // ⑤ 3 軸（小さく従属）
 	UPROPERTY() TObjectPtr<UTextBlock> RemainText = nullptr;
-	UPROPERTY() TObjectPtr<UTextBlock> NameText = nullptr;   // 機体名（大）
-	UPROPERTY() TObjectPtr<UTextBlock> TypeTag = nullptr;    // 型名タグ（中・アクセント色）
-	UPROPERTY() TObjectPtr<UTextBlock> DescText = nullptr;   // 一行の戦い方（小）
-	UPROPERTY() TObjectPtr<UTextBlock> AxisText = nullptr;   // 3軸バー+数値+Δ均衡比
-	UPROPERTY() TObjectPtr<UBorder> Flash = nullptr;         // 選択確定フラッシュ（全面・白）
-	UPROPERTY() TArray<TObjectPtr<UButton>> Thumbs;          // 7 サムネ（クリック選択の復活）
+	UPROPERTY() TObjectPtr<UTextBlock> TitleSmall = nullptr;  // 「機体を選べ」（小・左上）
+	UPROPERTY() TObjectPtr<UBorder> Flash = nullptr;
+	UPROPERTY() TArray<TObjectPtr<UButton>> Thumbs;       // ③ カード格子（7）
 	UPROPERTY() TArray<TObjectPtr<UTextBlock>> ThumbTexts;
 
 	TWeakObjectPtr<AXGearPawn> PawnRef;
 	bool bBuilt = false;
 	int32 LastSel = -1;
-	float ShowT = 0.f;      // スライドイン経過（200ms）
-	float PulseT = 0.f;     // 選択パルス残り
-	float FlashT = 0.f;     // 確定フラッシュ残り
-	float SpinPhase = 0.f;  // 装飾円の回転（静止画面を作らない）
+	float ShowT = 0.f;
+	float PulseT = 0.f;
+	float FlashT = 0.f;
+	float SpinPhase = 0.f;
 	float RemainFracNow = 1.f;
+	FLinearColor AccentNow = FLinearColor(0.2f, 0.85f, 1.f);
 	double LastRefreshRT = 0.0;
 };

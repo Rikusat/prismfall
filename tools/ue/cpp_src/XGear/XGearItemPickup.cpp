@@ -1,0 +1,140 @@
+// XGearItemPickup.cpp — v44 §6 拾得アイテム（加速・ネット / docs/44 §6）
+#include "XGearItemPickup.h"
+
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
+#include "UObject/ConstructorHelpers.h"
+#include "XGearPawn.h"
+#include "XGearTuning.h"
+#include "XGearVfx.h"
+
+using namespace XGearTuning;
+
+AXGearItemPickup::AXGearItemPickup()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	// 統一文法（§6a）: ガラス箱 + 緑下光 + 回転 = セムテックスと**同じ器**。中身だけ違う。
+	Case = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Case"));
+	SetRootComponent(Case);
+	Case->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Case->SetCastShadow(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (Cube.Succeeded())
+	{
+		Case->SetStaticMesh(Cube.Object);
+		Case->SetWorldScale3D(FVector(SMTX_CaseSpanM));   // §7 の基準器に従う（箱寸は共通）
+	}
+	GreenLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("GreenLight"));
+	GreenLight->SetupAttachment(Case);
+	GreenLight->SetRelativeLocation(FVector(0, 0, -40.f));
+	GreenLight->SetIntensity(SMTX_GreenLm);
+	GreenLight->SetAttenuationRadius(6.f * M2CM);
+	GreenLight->SetLightColor(FColor(60, 255, 90));   // 緑 = 拾得（光の言語）
+	GreenLight->SetCastShadows(false);
+}
+
+void AXGearItemPickup::SetKind(EXGearItemKind K)
+{
+	ItemKind = K;
+	for (UStaticMeshComponent* S : Silhouette)
+	{
+		if (S) { S->DestroyComponent(); }
+	}
+	Silhouette.Empty();
+	auto Mk = [&](const TCHAR* Name, const TCHAR* MeshPath, const FVector& Rel, const FVector& Scale,
+	              const FRotator& Rot) -> UStaticMeshComponent*
+	{
+		UStaticMeshComponent* S = NewObject<UStaticMeshComponent>(this, Name);
+		S->SetupAttachment(Case);
+		S->RegisterComponent();
+		S->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		S->SetCastShadow(false);
+		S->SetUsingAbsoluteScale(true);
+		if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, MeshPath))
+		{
+			S->SetStaticMesh(M);
+		}
+		S->SetRelativeLocation(Rel);
+		S->SetWorldScale3D(Scale);
+		S->SetRelativeRotation(Rot);
+		Silhouette.Add(S);
+		return S;
+	};
+	if (ItemKind == EXGearItemKind::Boost)
+	{
+		// 加速 = 前向きの矢羽（Cone×2 を横倒し = ブースターのシルエット / UE プロキシで可 = docs/44 §6a）
+		UStaticMeshComponent* A = Mk(TEXT("SilA"), TEXT("/Engine/BasicShapes/Cone.Cone"),
+		                             FVector(0.f, -14.f, 6.f), FVector(0.24f, 0.24f, 0.42f),
+		                             FRotator(-90.f, 0.f, 0.f));
+		UStaticMeshComponent* B = Mk(TEXT("SilB"), TEXT("/Engine/BasicShapes/Cone.Cone"),
+		                             FVector(0.f, 14.f, 6.f), FVector(0.24f, 0.24f, 0.42f),
+		                             FRotator(-90.f, 0.f, 0.f));
+		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, FLinearColor(0.35f, 1.5f, 0.6f), 1.2f))
+		{
+			if (A) { A->SetMaterial(0, Mid); }
+			if (B) { B->SetMaterial(0, Mid); }
+		}
+	}
+	else
+	{
+		// ネット = 小さな鉄球三つ組（NET_BALL の三球ボーラスの意匠を流用）
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const float Ang = 2.f * PI * i / 3.f;
+			UStaticMeshComponent* S = Mk(*FString::Printf(TEXT("Sil%d"), i),
+			                             TEXT("/Engine/BasicShapes/Sphere.Sphere"),
+			                             FVector(FMath::Cos(Ang) * 16.f, FMath::Sin(Ang) * 16.f, 4.f),
+			                             FVector(0.20f), FRotator::ZeroRotator);
+			if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(
+					this, FLinearColor(0.3f, 0.9f, 1.6f), 1.2f))
+			{
+				if (S) { S->SetMaterial(0, Mid); }
+			}
+		}
+	}
+}
+
+void AXGearItemPickup::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	T += Dt;
+	// ゆっくり回転（統一文法）
+	Spin += SMTX_ItemSpinDps * Dt;
+	SetActorRotation(FRotator(0.f, Spin, 0.f));
+	// 拾得 = 接触（バフは自己強化・同種は残時間更新・異種は併存 = docs/31 §2.1 追記）
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearPawn* P = *It;
+		if (P->IsDying() || P->bSessionFrozen)
+		{
+			continue;
+		}
+		if (FVector::Dist2D(P->GetActorLocation(), GetActorLocation()) / M2CM > 2.2f)
+		{
+			continue;
+		}
+		const double Now = GetWorld()->GetTimeSeconds();
+		if (ItemKind == EXGearItemKind::Boost)
+		{
+			P->ItemBoostUntil = Now + V44::ItemBoostSec;   // 同種 = 残時間更新
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[ITEM] 加速 拾得 → %s（最高速 ×%.2f / %.0fs）— 大ギアの追撃・逃走が立つ"),
+			       *P->GetName(), V44::ItemBoostMul, V44::ItemBoostSec);
+		}
+		else
+		{
+			P->ItemNetUntil = Now + V44::ItemNetSec;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[ITEM] ネット 拾得 → %s（Lv +%d・上限 3 / %.0fs）— 小ギアが大物に手が届く"),
+			       *P->GetName(), V44::ItemNetLvAdd, V44::ItemNetSec);
+		}
+		// 取得演出 = 箱が割れて中身が吸われる（既存 ShardBurst の流用・緑）
+		AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(),
+		                             FLinearColor(0.3f, 1.4f, 0.5f), 0.35f);
+		OnItemPicked.ExecuteIfBound();
+		Destroy();
+		return;
+	}
+}

@@ -135,6 +135,7 @@ void AXGearMob::BeginPlay()
 			       *ModelKey, Asset, Want, Want / Asset);
 		}
 	}
+	SnapToGround(TEXT("BeginPlay"));   // v44 §3-2: 湧き時の接地（配置 Z は地形を知らない）
 	SpawnLoc = GetActorLocation();
 	WanderTarget = SpawnLoc;
 	SetMobState(EMobState::Idle);
@@ -197,6 +198,26 @@ float AXGearMob::GroundZ(float X, float Y, FVector* OutNormal) const
 	return GetActorLocation().Z - 100.f;
 }
 
+// 🔴 v44 §3-2: 接地オフセット = actor 原点 − メッシュ底面（現在スケール込みの実バウンズ）。
+//   ピボット位置（中心/底面）が資産ごとに違っても「底面が地面に着く」が普遍で成り立つ。
+float AXGearMob::GroundOffsetCm() const
+{
+	if (Mesh && Mesh->GetStaticMesh())
+	{
+		const FBoxSphereBounds B = Mesh->Bounds;   // ワールド（スケール済み）
+		const float BottomZ = B.Origin.Z - B.BoxExtent.Z;
+		return GetActorLocation().Z - BottomZ + 4.f;   // +4cm クリアランス（Z ファイト回避）
+	}
+	return 60.f;
+}
+
+void AXGearMob::SnapToGround(const TCHAR* Why)
+{
+	const FVector L = GetActorLocation();
+	const float GZ = GroundZ(L.X, L.Y);
+	SetActorLocation(FVector(L.X, L.Y, GZ + GroundOffsetCm()));
+}
+
 void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt, float StopDistM)
 {
 	MoveMps *= TurfSpeedMulNow();   // v27 TURF SLOW（docs/31。数式・AI は不変 = 速度だけ落ちる）
@@ -223,7 +244,7 @@ void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt, float Sto
 		const float StepCm = FMath::Min(MoveMps * M2CM * FMath::Min(Dt, MaxSimDt),
 		                                (DistM - StopDistM) * M2CM);
 		FVector NewLoc = GetActorLocation() + D.GetSafeNormal() * StepCm;
-		NewLoc.Z = GroundZ(NewLoc.X, NewLoc.Y, &GroundN) + 100.f;
+		NewLoc.Z = GroundZ(NewLoc.X, NewLoc.Y, &GroundN) + GroundOffsetCm();   // v44 §3-2: 固定 100cm → 実バウンズ
 		SetActorLocation(NewLoc);
 	}
 	// v9 タスク4: 接地姿勢 = 傾斜に沿う（法線 Z + 進行ヨー。slerp = 同値でも NaN 安全 / §4-17）
@@ -359,13 +380,8 @@ void AXGearMob::DieMob()
 	const float SizeK = FMath::Clamp(Capsule ? Capsule->GetScaledCapsuleRadius() / 100.f : 1.f, 0.6f, 3.f);
 	AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(),
 	                             FLinearColor(1.8f, 0.7f, 0.15f), SizeK);   // PE = 橙（ネームプレートと同色）
-	if (APlayerController* PC0 = GetWorld()->GetFirstPlayerController())
-	{
-		if (AXGearPawn* Viewer = Cast<AXGearPawn>(PC0->GetPawn()))
-		{
-			Viewer->StartKillCam(GetActorLocation());
-		}
-	}
+	// 🔴 v44 §1: PE 撃破側のキルカメラ（G-4/G-5・v8）も**撤去**（強制注視は一切禁止 = docs/13 §18。
+	//   破砕の橙シャードが世界側の告知を担う。カメラは触らない）
 	for (int32 i = 0; i < DropCrystals; ++i)
 	{
 		const float Ang = 2.f * PI * i / FMath::Max(1, DropCrystals);
@@ -444,7 +460,7 @@ void AXGearMob::StartLevitation(AXGearPawn* Capturer)
 		const float Span43 = GameplaySpanM();
 		int32 Cls = 3;
 		for (int32 c = 0; c < 3; ++c) { if (Span43 < V43::ClassMaxSpan[c]) { Cls = c; break; } }
-		const int32 Lv = Capturer ? FMath::Clamp(Capturer->NetLevel, 1, 3) : 1;
+		const int32 Lv = Capturer ? FMath::Clamp(Capturer->EffNetLevel(), 1, 3) : 1;   // v44 §6: アイテム込み
 		const float AxisMul = Capturer ? ProfileNetRiseMul(Capturer->ProfileNetAxis()) : 1.f;
 		LevitateExpectSec = V43::RiseSec[Cls][Lv - 1] / FMath::Max(0.05f, AxisMul);
 		LevitateRiseMps = CAP_ScoreLineM / FMath::Max(0.1f, LevitateExpectSec);
@@ -782,15 +798,16 @@ void AXGearMob::RespecModel(const FString& NewKey, const FVector* NewLocCm)
 	// 巣ごと移送（王の刻の中央バイアス = RigMoveHome と同じ流儀。Return 素通りを作らない）
 	if (NewLocCm)
 	{
-		FVector L = *NewLocCm;
-		L.Z = GroundZ(L.X, L.Y) + 60.f;
-		SetActorLocation(L);
-		SpawnLoc = L;
-		WanderTarget = L;
+		SetActorLocation(*NewLocCm);
+		SnapToGround(TEXT("Respec 中央湧き"));   // v44 §3-2: 新寸法の実バウンズで接地
+		SpawnLoc = GetActorLocation();
+		WanderTarget = SpawnLoc;
 	}
 	else
 	{
 		SetActorLocation(SpawnLoc);
+		SnapToGround(TEXT("Respec 巣"));
+		SpawnLoc = GetActorLocation();
 	}
 	SetActorHiddenInGame(false);
 	SetActorEnableCollision(true);
@@ -955,7 +972,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 				UE_LOG(LogTemp, Warning,
 				       TEXT("[ECON-RISE] %s 所要 実測 %.2fs / 表 %.2fs（Δ%+.2fs / Lv%d）%s"),
 				       *ModelKey, ActualSec, LevitateExpectSec, ActualSec - LevitateExpectSec,
-				       Cap ? Cap->NetLevel : 0,
+				       Cap ? Cap->EffNetLevel() : 0,
 				       FMath::Abs(ActualSec - LevitateExpectSec) <= 0.5f ? TEXT("✅") : TEXT("🔴 表とズレ"));
 			}
 			AXGearShardBurst::SpawnBurst(GetWorld(), L, LevitateTint, 1.4f);
@@ -1005,16 +1022,45 @@ void AXGearMob::Tick(float DeltaSeconds)
 	//    攻撃経路（Windup/Active）へ入らないので、**殺してこない**ことが構造的に保証される。
 	if (bThrall && MobState != EMobState::Dead)
 	{
-		APlayerController* PC = GetWorld()->GetFirstPlayerController();
-		if (AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr)
+		// 🔴 v44 §2a（Ric 裁定）: 収束先を**プレイヤー機固定 → 最寄りの機体**へ。
+		//   旧 v21 M-3 は FirstPlayerController の pawn へ全 thrall が収束 = 実プレイでは
+		//   1 位（Ric）に全 PE が群がる「富める者がさらに富む」構造だった（獲物の独占）。
+		//   最寄り = 順位・プレイヤーに紐づかない等圧（狩る側/狩られる側の反転という v21 の意図は保つ）。
+		AXGearPawn* Near = nullptr;
+		float NearD = 1e18f;
+		for (TActorIterator<AXGearPawn> Ti(GetWorld()); Ti; ++Ti)
 		{
-			if (!P->IsDying())
+			if (Ti->IsDying() || Ti->bSessionFrozen) { continue; }
+			const float D = FVector::Dist2D(Ti->GetActorLocation(), GetActorLocation());
+			if (D < NearD)
 			{
-				MoveGround(P->GetActorLocation(), KING_ThrallMps, Dt, 3.0f);
+				NearD = D;
+				Near = *Ti;
 			}
+		}
+		if (Near)
+		{
+			MoveGround(Near->GetActorLocation(), KING_ThrallMps, Dt, 3.0f);
 		}
 		// （v32: 取り込みの明滅は UpdateMobLights に統合 — 強度の書き手を一元化）
 		return;
+	}
+
+	// 🔴 v44 §2b 狩場: 集結窓の間、Idle/Wander の PE は狩場へ吸われる（FSM バイパス =
+	//   攻撃経路に入らない機械保証は thrall と同型。Chase/捕獲/浮上は通常どおり = 吸引は暇な個体のみ）
+	if ((MobState == EMobState::Idle || MobState == EMobState::Wander) && !bLevitating)
+	{
+		if (AXGearF1GameMode* HGm = AXGearF1GameMode::Get(GetWorld()))
+		{
+			FVector HL;
+			if (HGm->GetHuntGround(HL)
+			    && FVector::Dist2D(HL, GetActorLocation()) / M2CM <= V44::HuntPullRM
+			    && FVector::Dist2D(HL, GetActorLocation()) / M2CM > 6.f)
+			{
+				MoveGround(HL, Spec->VMove * 1.2f, Dt, 5.0f);
+				return;
+			}
+		}
 	}
 
 	// ---- v31 タスク3: 群れの反撃（thrall と同じ FSM バイパス = 攻撃経路に入らない機械保証）----
@@ -1044,7 +1090,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 	switch (MobState)
 	{
 	case EMobState::Dead:
-		if (StateT >= Spec->Respawn)
+		if (StateT >= Spec->Respawn * V44::MobRespawnMul)   // v44 §3-1: 間隔短縮（母数 30 の稼働率）
 		{
 			// 🔴 v43 §2a: respawn は幕の生態へ（不足級の種に入れ替わる。preset0 = 従来 in-place）
 			if (AXGearF1GameMode* GM43 = AXGearF1GameMode::Get(GetWorld()))

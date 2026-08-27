@@ -773,6 +773,7 @@ float AXGearPawn::VMaxEff() const
 	// 🔴 v40 §2: 機体 profile の速度軸を最高速へ乗算（合計一定 = トレードオフ）
 	return HndClass[HndClassIdx].VMax * EvoVmax[FMath::Clamp(EvoStage, 1, 3) - 1]
 		* ProfileSpeedMul(ProfileSpeedAxis())
+		* (ItemBoostActive() ? V44::ItemBoostMul : 1.f)   // v44 §6: 加速アイテム（+15%/20s・自己強化）
 		* DebuffSlowMul() * StealthSpeedMul();   // v27 D-3: 寄生は SLOW 族へ（min 合成・非乗算）。消灯は対価なので従来どおり乗算
 }
 float AXGearPawn::Omega0Eff() const
@@ -3331,16 +3332,8 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 		CamYawSmooth = BaseYaw;
 	}
 	float DesiredYaw = BaseYaw;
-	if (KillCamT > 0.f)
-	{
-		KillCamT -= Dt;
-		const FVector To = KillCamLoc - GetActorLocation();
-		if (To.SizeSquared2D() > 1.f)
-		{
-			DesiredYaw = To.GetSafeNormal2D().Rotation().Yaw;
-		}
-	}
-	else if (AActor* LT = LockTarget.Get())
+	// 🔴 v44 §1: キルカメラ分岐は撤去済み（カメラを動かすのはプレイヤー操作とロック追従のみ = docs/13 §18）
+	if (AActor* LT = LockTarget.Get())
 	{
 		// v8.1 設計変更5 ソフトロック: カメラだけ対象方向へ緩くバイアス（上限 ±LOCK_CamBiasDeg。
 		// 機首は回さない）。hardlock（xgear.HardLock 1）はカメラも完全追尾
@@ -3354,10 +3347,36 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 			           : BaseYaw + FMath::Clamp(DYaw, -LOCK_CamBiasDeg, LOCK_CamBiasDeg);
 		}
 	}
+	// 🔴 v44 §1 監査: 演出由来の乖離 = |DesiredYaw − 車体 BaseYaw|（ロック中は正当経路 = 除外）。
+	//   車体旋回への追従（AutoPilot/走行）は BaseYaw 自体が回る = ここには乗らない（初版監査の偽陽性を是正）
+	if (ExecCamAuditT > 0.f && !LockTarget.IsValid())
+	{
+		ExecCamForcedDeg = FMath::Max(ExecCamForcedDeg,
+		                              FMath::Abs(FMath::FindDeltaAngleDegrees(DesiredYaw, BaseYaw)));
+	}
 	// ドリフト視線遅延（v9 演出）は CamV2 でのみ。既定 = 一定レート = 固定的挙動
 	const float TurnRate = VIS_KillCamTurnDeg * ((bDyn && bHndDrifting) ? CAM_DriftLagMul : 1.f);
 	CamYawSmooth = FMath::FixedTurn(CamYawSmooth, DesiredYaw, TurnRate * Dt);
 	BaseYaw = CamYawSmooth;
+	// 🔴 v44 §1 監査: 執行後 1s 窓のカメラ挙動を機械判定（[CAM-EXEC]）。
+	//   合格 = ロック無し・入力なしのとき |Δyaw| ≈ 0（= 執行がカメラを回していない）。
+	//   ロック中・入力ありは「正当な回転」として判定対象外（規約どおりの 2 経路）。
+	if (ExecCamAuditT > 0.f)
+	{
+		ExecCamInput += FMath::Abs(LookYawOffset - ExecCamPrevLook);   // リーン入力の累積
+		ExecCamPrevLook = LookYawOffset;
+		ExecCamAuditT -= Dt;
+		if (ExecCamAuditT <= 0.f)
+		{
+			// 判定 = 演出由来の乖離のみ（車体追従・リーン入力・ロックは正当経路）
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[CAM-EXEC] 執行 ±1s の演出由来カメラ回転入力 = %.2f°（リーン入力 %.1f / lock=%d）%s"),
+			       ExecCamForcedDeg, ExecCamInput,
+			       (LockTarget.IsValid() || ExecCamLockAtStart) ? 1 : 0,
+			       ExecCamForcedDeg <= 2.f ? TEXT("✅ 0 = 強制注視なし（キルカメラ撤去の機械証明）")
+			                               : TEXT("🔴 演出がカメラを回している — 未特定の強制注視が残存"));
+		}
+	}
 	const float Yaw = BaseYaw + LookYawOffset + (bRearView ? 180.f : 0.f);
 	// v25 撮影リグ: 天の扉（仰角 25〜43°）と目は**既定のほぼ水平カメラ（-1°）では画角外**。
 	//    「実見できなかった」を実装の不在と取り違えないために、撮影時だけ見上げる。
@@ -4044,14 +4063,18 @@ void AXGearPawn::ExecuteKill(AActor* Executor)
 		UE_LOG(LogTemp, Warning, TEXT("[B3] 要素⑥発火: 結晶片バースト（%d 片 / %.1fs 滞留）"),
 		       VIS_ShardCount, VIS_ShardLifeSec);
 	}
-	// v8 G-5: 他者（bot 機体）が執行されたらプレイヤーへキルカメラ（動画 9〜11.5s「敵の死を見る」）
+	// 🔴 v44 §1（Ric 裁定）: v8 G-5 のキルカメラ（他者執行 → プレイヤーのカメラを執行位置へ 2.0s 強制旋回）は
+	//   **完全撤去**。執行の告知は世界側の光（閃光 + 白柱）が担い、カメラは触らない。
+	//   経緯 = docs/13 §18（v8 で動画 9〜11.5s「敵の死を見る」の再現として導入 → v43 実走で
+	//   「デスボックス出現時にカメラが勝手に向く」= 操作の主権侵害として Ric が禁止）。
+	//   代わりに §1 検証: 執行 ±1s のカメラ挙動を機械記録（[CAM-EXEC] = 強制回転 0 の証明）。
 	if (!bPlayer)
 	{
 		if (APlayerController* PC0 = GetWorld()->GetFirstPlayerController())
 		{
 			if (AXGearPawn* Viewer = Cast<AXGearPawn>(PC0->GetPawn()))
 			{
-				Viewer->StartKillCam(GetActorLocation());
+				Viewer->BeginExecCamAudit(GetActorLocation());
 			}
 		}
 	}
@@ -4915,6 +4938,68 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 	BladeMarker->SetHiddenInGame(true);
 }
 
+// 🔴 v44 §5 機体則「小は速く・網弱 / 大は遅く・網強」: 7 ロースター機を**実メッシュのバウンズ**で
+//   ランク付けし、行 i（gear_profiles.txt = サイズ順に再著述済み）と結合する。
+//   見た目 = 性能（R-3 の機体版）: シルエットで「速いが運べない / 遅いが強奪しにくい」が読める。
+//   検証 = [PROFILE] 機体則ログ（実寸表 + 速度単調↓・ネット単調↑の機械判定）。
+const FString& XGearSizeRankKey(int32 Rank, float* OutSpanM)
+{
+	static TArray<FString> Order;
+	static TArray<float> Spans;
+	static bool bInit = false;
+	if (!bInit)
+	{
+		bInit = true;
+		static const TCHAR* Roster[7] = {TEXT("GM_PRISM_01"),
+		                                 TEXT("GM_EVO_01"), TEXT("GM_EVO_R01"), TEXT("GM_EVO_02"),
+		                                 TEXT("GM_EVO_R02"), TEXT("GM_EVO_03"), TEXT("GM_EVO_R03")};
+		TArray<TPair<float, FString>> Meas;
+		for (const TCHAR* K : Roster)
+		{
+			const FString Key(K);
+			const FString Path = FString::Printf(
+				TEXT("/Game/XGear/AI/%s/%s_ai/StaticMeshes/%s_ai.%s_ai"), *Key, *Key, *Key, *Key);
+			float SpanM = 1.35f;
+			if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *Path))
+			{
+				const FBoxSphereBounds B = M->GetBounds();
+				SpanM = FMath::Max3(B.BoxExtent.X, B.BoxExtent.Y, B.BoxExtent.Z) * 2.f / M2CM
+					* GearMeshScaleMul(Key);
+			}
+			else
+			{
+				UE_LOG(LogTemp, Error, TEXT("[PROFILE] 🔴 機体則: %s のメッシュ不在（%s）→ 既定寸 1.35m"),
+				       *Key, *Path);
+			}
+			Meas.Add({SpanM, Key});
+		}
+		Meas.Sort([](const TPair<float, FString>& A, const TPair<float, FString>& B)
+		          { return A.Key < B.Key; });
+		FString Tbl;
+		for (int32 i = 0; i < Meas.Num(); ++i)
+		{
+			Order.Add(Meas[i].Value);
+			Spans.Add(Meas[i].Key);
+			Tbl += FString::Printf(TEXT("%s%d:%s %.2fm"), i ? TEXT(" / ") : TEXT(""), i,
+			                       *Meas[i].Value, Meas[i].Key);
+		}
+		// 単調一致の機械判定（速度 非増加 / ネット 非減少 = docs/44 §5 検証）
+		bool bMono = true;
+		for (int32 i = 1; i < XGearProfiles::Num() && i < Order.Num(); ++i)
+		{
+			const XGearProfiles::FProfile& A = XGearProfiles::Get(i - 1);
+			const XGearProfiles::FProfile& Bp = XGearProfiles::Get(i);
+			if (Bp.Speed > A.Speed || Bp.Net < A.Net) { bMono = false; }
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PROFILE] 🔴 v44 機体則: 実寸ランク %s ｜ サイズ順↔速度順の単調一致 %s"),
+		       *Tbl, bMono ? TEXT("✅（小=速・網弱 / 大=遅・網強）") : TEXT("🔴 profiles の並びが法則に反する"));
+	}
+	if (OutSpanM && Spans.IsValidIndex(Rank)) { *OutSpanM = Spans[Rank]; }
+	static const FString Fallback(TEXT("GM_EVO_01"));
+	return Order.IsValidIndex(Rank) ? Order[Rank] : Fallback;
+}
+
 void AXGearPawn::SetGearModel(const FString& Key)
 {
 	GearModelKey = Key;
@@ -5145,21 +5230,22 @@ void AXGearPawn::UpdateLockOn(APlayerController* PC)
 	}
 }
 
-void AXGearPawn::StartKillCam(const FVector& Loc)
+// 🔴 v44 §1: 旧 StartKillCam（v8 G-5）は撤去。本関数は**監査のみ** — 執行 ±1s のカメラ yaw を記録し、
+//   「プレイヤー操作・ロック追従以外でカメラが回っていない」を機械証明する（[CAM-EXEC]）。カメラは一切触らない。
+void AXGearPawn::BeginExecCamAudit(const FVector& Loc)
 {
-	// G-5: 自機が生きて操作中のときだけ。移動は奪わない（視線だけ寄せる = 動画 9〜11.5s）
-	if (!AXGearGameMode::VisualV8Enabled(GetWorld()) || bDying
-		|| !Cast<APlayerController>(GetController()))
+	if (bDying || !Cast<APlayerController>(GetController()))
 	{
 		return;
 	}
-	if (FVector::Dist2D(Loc, GetActorLocation()) / M2CM > VIS_KillCamRangeM)
-	{
-		return;
-	}
-	KillCamLoc = Loc;
-	KillCamT = VIS_KillCamSec;
-	UE_LOG(LogTemp, Log, TEXT("[VIS] killcam %.1fs → (%.0f, %.0f)"), VIS_KillCamSec, Loc.X, Loc.Y);
+	ExecCamAuditT = 1.0f;
+	ExecCamYaw0 = CamYawSmooth;
+	ExecCamInput = 0.f;
+	ExecCamForcedDeg = 0.f;
+	ExecCamPrevLook = LookYawOffset;
+	ExecCamLockAtStart = LockTarget.IsValid();
+	UE_LOG(LogTemp, Log, TEXT("[CAM-EXEC] 監査開始（執行 at %.0f,%.0f / yaw0=%.1f / lock=%d）"),
+	       Loc.X / M2CM, Loc.Y / M2CM, ExecCamYaw0, ExecCamLockAtStart ? 1 : 0);
 }
 
 void AXGearPawn::SnapToGroundTop(const TCHAR* Reason)
@@ -6178,11 +6264,22 @@ float AXGearPawn::NetSizeM() const
 	return XGearEvoCombat::Row(EvoStage).NetSizeM;
 }
 
+// ---- v44 §6 アイテムバフ ----
+bool AXGearPawn::ItemBoostActive() const
+{
+	return GetWorld() && GetWorld()->GetTimeSeconds() < ItemBoostUntil;
+}
+int32 AXGearPawn::EffNetLevel() const
+{
+	const bool bNet = GetWorld() && GetWorld()->GetTimeSeconds() < ItemNetUntil;
+	return FMath::Min(3, NetLevel + (bNet ? V44::ItemNetLvAdd : 0));   // 上限 3 を超えない（docs/44 §6b）
+}
+
 float AXGearPawn::NetRiseMps() const
 {
 	// 🔴 v39 §1: ネット Lv の基準浮上速度。リグ（xgear.NetLvForce 1〜3）で Lv 別実測できる
 	// 🔴 v43 §4: ネット軸の浮上倍率（1pt ×0.80 / 3pt ×1.00 / 5pt ×1.30）。運び屋 = 大物を最速で空へ
-	const int32 Lv = (GXGearNetLvForce > 0 && IsPlayerControlled()) ? GXGearNetLvForce : NetLevel;
+	const int32 Lv = (GXGearNetLvForce > 0 && IsPlayerControlled()) ? GXGearNetLvForce : EffNetLevel();   // v44 §6: アイテム Lv+1 込み
 	return NetRiseByLv(Lv) * ProfileNetRiseMul(ProfileNetAxis());
 }
 
@@ -6202,6 +6299,19 @@ void AXGearPawn::ApplyProfile(int32 Idx, const TCHAR* Why)
 	OrbTotalF = 0.f;
 	NetLevel = FMath::Min(1, ProfileNetCapLv());   // 開始 Lv1（上限は profile が決める）
 	const XGearProfiles::FProfile& P = XGearProfiles::Get(ProfileIdx);
+	// 🔴 v44 §5: 見た目=性能 — profile 行 i ↔ 実寸ランク i の機体キーを**結合**（リグの機体固定中は従来）
+	{
+		extern int32 GXGearPinGearKey;
+		if (GXGearPinGearKey < 0)
+		{
+			float SpanM = 0.f;
+			const FString& MKey = XGearSizeRankKey(ProfileIdx, &SpanM);
+			if (GearModelKey != MKey)
+			{
+				SetGearModel(MKey);
+			}
+		}
+	}
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[PROFILE] %s → %s（%s / 速度%d ネット%d〔Lv 上限 %d〕 射撃%d / 合計 %d）%s"),
 	       *GetName(), *P.Name, Why, P.Speed, P.Net, ProfileNetCapLv(), P.Shot,

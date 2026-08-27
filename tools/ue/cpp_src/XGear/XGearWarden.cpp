@@ -792,6 +792,14 @@ AXGearPawn* AXGearWarden::FindSlowestInJurisdiction() const
 		{
 			continue;
 		}
+		// 🔴 v44 §4（不具合48）: **セッション時刻でも守る**。v34 の年齢基準はロードが長いと
+		//   セッション開始時点で既に 15s を超えており、開始 t≈6.5s の執行（v43 econ 実測）を
+		//   通していた。開始 GRD_PreyMinAgeSec 秒はフィールドに箱を生まない = t=0 の正は semtex のみ
+		if (AXGearVSGameMode* SGm = AXGearVSGameMode::Get(GetWorld());
+		    SGm && SGm->SessionTime() < GRD_PreyMinAgeSec)
+		{
+			continue;
+		}
 		if (FVector::Dist2D(P->GetActorLocation(), PatrolCenter) / M2CM > JurisdictionR())
 		{
 			continue;

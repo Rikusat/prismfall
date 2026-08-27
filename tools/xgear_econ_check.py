@@ -25,7 +25,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 OUT_DIR = os.path.join(REPO, "data", "econ_sim")
-OVERTURN_PTS = 360.0   # XL(150) + ラストゴールド(L70×3=210)
+OVERTURN_PTS = 600.0   # XL(150) + ラストゴールド(XL150×3=450・v44 較正 = 経済拡大への追従)
 ACT_END_T = {1: 80, 2: 230, 3: 350}   # 幕末の [ECON-PE] サンプル時刻（10s 刻みの直近）
 COMP_TARGET = {1: (0.70, 0.30, 0.00, 0.00), 2: (0.40, 0.40, 0.17, 0.03), 3: (0.20, 0.30, 0.30, 0.20)}
 
@@ -34,7 +34,10 @@ def parse_log(path):
     r = {"path": os.path.basename(path), "econ": [], "pe": {}, "rise_ok": 0, "rise_ng": 0,
          "shootdowns": 0, "audit": "?", "audit_gap": -1.0, "lastgold": False,
          "pressure": "?", "final": [], "evo": {}, "captures": 0, "phase_names": []}
-    rx_econ = re.compile(r"\[ECON\] t=(\d+) 幕=(\d) 先頭=(\S+) gap12=(\d+) 撃墜\(bot\)=(\d+) \| (.*)")
+    # v44: [ECON] 行に「PE密度(40m) 1位=N 他平均=M」列が挿入された（§2 陰性対照）→ 任意一致で両版を読む
+    rx_econ = re.compile(
+        r"\[ECON\] t=(\d+) 幕=(\d) 先頭=(\S+) gap12=(\d+) 撃墜\(bot\)=(\d+)"
+        r"(?: PE密度\(40m\) 1位=(\d+) 他平均=([0-9.]+))? \| (.*)")
     rx_pe = re.compile(r"\[ECON-PE\] t=(\d+) 幕=(\d) S=(\d+) M=(\d+) L=(\d+) XL=(\d+)")
     rx_rise = re.compile(r"\[ECON-RISE\].*(✅|🔴)")
     rx_audit = re.compile(r"衝突監査 (OK|NG): .*最小間隔 ([0-9.]+)s")
@@ -46,7 +49,9 @@ def parse_log(path):
             m = rx_econ.search(line)
             if m:
                 t, act, lead, gap, sd, row = (int(m.group(1)), int(m.group(2)), m.group(3),
-                                              float(m.group(4)), int(m.group(5)), m.group(6))
+                                              float(m.group(4)), int(m.group(5)), m.group(8))
+                if m.group(6) is not None:   # v44 陰性対照（1位周辺 PE 密度）
+                    r.setdefault("dens", []).append((float(m.group(6)), float(m.group(7))))
                 scores = []
                 for cell in row.strip(",").split(","):
                     parts = cell.split(":")
@@ -142,7 +147,11 @@ def report(runs, label):
               f" / bot撃墜 {r['shootdowns']} / 浮上表 ✅{r['rise_ok']} 🔴{r['rise_ng']}"
               f" / 構成乖離 {ce_s} / 金 {'✓' if r['lastgold'] else '✗'}"
               f" / 監査 {r['audit']}({r['audit_gap']:.0f}s)")
-        print(f"        上位: {fin} / evo: {evo} / 無圧: {r['pressure']}")
+        dens = r.get("dens", [])
+        d1 = sum(d[0] for d in dens) / len(dens) if dens else -1
+        dr = sum(d[1] for d in dens) / len(dens) if dens else -1
+        print(f"        上位: {fin} / evo: {evo} / 無圧: {r['pressure']}"
+              f" / PE密度 1位 {d1:.1f} vs 他 {dr:.1f}（陰性対照: 同分布が期待）")
     n = len(runs)
     lc_avg = sum(lc_all) / max(1, n)
     ot_rate = sum(ot_all) / max(1, n) * 100

@@ -1,4 +1,4 @@
-// XGearGearSelectWidget.cpp — 🔴 v43 §6a 機体選択画面 v2（C++ プログラム構築 UMG / docs/43 §6）
+// XGearGearSelectWidget.cpp — 🔴 v44 §8 機体選択 v3「Apex 参照トレース」（docs/44 §8 / 採寸はヘッダ参照）
 #include "XGearGearSelectWidget.h"
 
 #include "Blueprint/WidgetTree.h"
@@ -18,14 +18,15 @@
 
 using namespace XGearTuning;
 
-// 8px グリッド（docs/42 §3a-2）: 位置・寸法は 8 の倍数へ載せる
-static UCanvasPanelSlot* PlaceOn(UCanvasPanel* Root, UWidget* W, FVector2D Pos, FVector2D Size)
+// 8px グリッド（docs/42 §3a-2 継続）。アンカーは**画面基準**（フルブリード = パネル枠なし）
+static UCanvasPanelSlot* PlaceAt(UCanvasPanel* Root, UWidget* W, FVector2D Anchor, FVector2D Pos,
+                                 FVector2D Size, FVector2D Align = FVector2D(0.f, 0.f))
 {
 	UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(Root->AddChild(W));
 	if (S)
 	{
-		S->SetAnchors(FAnchors(0.5f, 0.5f));   // 画面中央基準（解像度非依存）
-		S->SetAlignment(FVector2D(0.5f, 0.5f));
+		S->SetAnchors(FAnchors(Anchor.X, Anchor.Y));
+		S->SetAlignment(Align);
 		S->SetPosition(Pos);
 		S->SetSize(Size);
 	}
@@ -39,24 +40,23 @@ TSharedRef<SWidget> UXGearGearSelectWidget::RebuildWidget()
 		bBuilt = true;
 		Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Root"));
 		WidgetTree->RootWidget = Root;
-
-		const FLinearColor Cyan(0.2f, 0.85f, 1.0f, 1.f);
 		UFont* F = GEngine ? GEngine->GetSmallFont() : nullptr;
 
-		// パネル（960×560 = 8px グリッド）: 2 層（本体 + ヘッダ帯）= 奥行き（§3a-4）
-		Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Panel"));
-		Panel->SetBrushColor(FLinearColor(0.015f, 0.025f, 0.055f, 0.88f));
-		PlaceOn(Root, Panel, FVector2D(0.f, -24.f), FVector2D(960.f, 560.f));
-		HeaderBand = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Header"));
-		HeaderBand->SetBrushColor(FLinearColor(0.05f, 0.09f, 0.16f, 0.55f));
-		PlaceOn(Root, HeaderBand, FVector2D(0.f, -272.f), FVector2D(960.f, 64.f));
+		// ---- ④ 背景ワッシュ（機体 tint・全面 = Apex のフルブリード構造）----
+		WashFar = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("WashFar"));
+		PlaceAt(Root, WashFar, FVector2D(0.5f, 0.5f), FVector2D(0, 0), FVector2D(4000, 2400),
+		        FVector2D(0.5f, 0.5f));
+		WashNear = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("WashNear"));
+		PlaceAt(Root, WashNear, FVector2D(0.30f, 0.42f), FVector2D(0, 0), FVector2D(1400, 1300),
+		        FVector2D(0.5f, 0.5f));
+		WashFloor = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("WashFloor"));
+		PlaceAt(Root, WashFloor, FVector2D(0.5f, 1.0f), FVector2D(0, 0), FVector2D(4000, 260),
+		        FVector2D(0.5f, 1.0f));
 
-		// 左 40%: ヒーロー画像（384×384）
+		// ---- ① 左 60%: ヒーロー支配（高さ 78%・中心 x≈30% = 参照の実測比）----
 		Hero = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Hero"));
-		PlaceOn(Root, Hero, FVector2D(-264.f, -16.f), FVector2D(384.f, 384.f));
-		// 右下: ライブ回転小窓（実メッシュ = 退行の可視化・160×128）
-		Live = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Live"));
-		PlaceOn(Root, Live, FVector2D(336.f, 96.f), FVector2D(160.f, 128.f));
+		PlaceAt(Root, Hero, FVector2D(0.30f, 0.52f), FVector2D(0, 0), FVector2D(704, 704),
+		        FVector2D(0.5f, 0.5f));
 
 		auto MkText = [&](const TCHAR* Name, int32 Size, const FLinearColor& Col) -> UTextBlock*
 		{
@@ -68,33 +68,36 @@ TSharedRef<SWidget> UXGearGearSelectWidget::RebuildWidget()
 			T->SetColorAndOpacity(FSlateColor(Col));
 			return T;
 		};
-		// 階層タイポ（§3a-1）: 見出し 22 / 機体名 26 / 型名 15 / 本文 11
-		TitleText = MkText(TEXT("Title"), 22, FLinearColor(0.92f, 0.95f, 1.f));
-		PlaceOn(Root, TitleText, FVector2D(-296.f, -272.f), FVector2D(360.f, 40.f));
-		RemainText = MkText(TEXT("Remain"), 11, FLinearColor(0.62f, 0.72f, 0.86f));
-		PlaceOn(Root, RemainText, FVector2D(224.f, -272.f), FVector2D(400.f, 24.f));
-		NameText = MkText(TEXT("Name"), 26, FLinearColor(0.95f, 0.97f, 1.f));
-		PlaceOn(Root, NameText, FVector2D(200.f, -184.f), FVector2D(432.f, 40.f));
-		TypeTag = MkText(TEXT("Type"), 15, Cyan);
-		PlaceOn(Root, TypeTag, FVector2D(200.f, -144.f), FVector2D(432.f, 24.f));
-		DescText = MkText(TEXT("Desc"), 11, FLinearColor(0.82f, 0.86f, 0.92f));
-		PlaceOn(Root, DescText, FVector2D(200.f, -112.f), FVector2D(432.f, 24.f));
-		AxisText = MkText(TEXT("Axis"), 12, FLinearColor(0.78f, 0.84f, 0.74f));
-		PlaceOn(Root, AxisText, FVector2D(200.f, -8.f), FVector2D(432.f, 176.f));
 
-		// 下部: 7 サムネ（UButton = クリック選択の復活。各 120×56・8px 間隔）
+		// ---- ② タイポ落差: 巨大な機体名 × 小さな型名一行（x62%・y9% = 参照の名前位置）----
+		NameBig = MkText(TEXT("NameBig"), 64, FLinearColor(0.96f, 0.98f, 1.f));
+		PlaceAt(Root, NameBig, FVector2D(0.62f, 0.09f), FVector2D(0, 0), FVector2D(560, 88));
+		TypeLine = MkText(TEXT("TypeLine"), 12, FLinearColor(0.85f, 0.9f, 0.96f));
+		PlaceAt(Root, TypeLine, FVector2D(0.62f, 0.09f), FVector2D(2, 96), FVector2D(560, 24));
+		// ⑤ 3 軸 = 型名の下に小さく従属
+		AxisSmall = MkText(TEXT("AxisSmall"), 10, FLinearColor(0.78f, 0.85f, 0.8f));
+		PlaceAt(Root, AxisSmall, FVector2D(0.62f, 0.09f), FVector2D(2, 128), FVector2D(480, 72));
+
+		// 左上: 小さな見出し + 残り時間（Apex 同様に周辺情報は小さく）
+		TitleSmall = MkText(TEXT("TitleS"), 16, FLinearColor(0.9f, 0.94f, 1.f));
+		PlaceAt(Root, TitleSmall, FVector2D(0.02f, 0.03f), FVector2D(0, 0), FVector2D(400, 28));
+		RemainText = MkText(TEXT("RemainS"), 11, FLinearColor(0.65f, 0.75f, 0.88f));
+		PlaceAt(Root, RemainText, FVector2D(0.02f, 0.03f), FVector2D(0, 30), FVector2D(400, 22));
+
+		// ---- ③ 右の斜めカード格子（7 枚・88×66・間隔 8・シア −6°）----
 		const int32 N = FMath::Min(7, XGearProfiles::Num());
 		for (int32 i = 0; i < N; ++i)
 		{
 			UButton* B = WidgetTree->ConstructWidget<UButton>(
-				UButton::StaticClass(), *FString::Printf(TEXT("Thumb%d"), i));
-			B->SetBackgroundColor(FLinearColor(0.10f, 0.16f, 0.26f, 0.85f));
-			UTextBlock* T = MkText(*FString::Printf(TEXT("ThumbT%d"), i), 11,
-			                       FLinearColor(0.85f, 0.90f, 0.98f));
+				UButton::StaticClass(), *FString::Printf(TEXT("Card%d"), i));
+			B->SetBackgroundColor(FLinearColor(0.08f, 0.12f, 0.20f, 0.92f));
+			UTextBlock* T = MkText(*FString::Printf(TEXT("CardT%d"), i), 10,
+			                       FLinearColor(0.88f, 0.92f, 0.98f));
 			T->SetJustification(ETextJustify::Center);
 			B->AddChild(T);
-			const float X0 = -3.f * 128.f;
-			PlaceOn(Root, B, FVector2D(X0 + i * 128.f, 224.f), FVector2D(120.f, 56.f));
+			PlaceAt(Root, B, FVector2D(0.62f, 0.30f), FVector2D(float(i) * 96.f, 0.f),
+			        FVector2D(88, 66));
+			B->SetRenderShear(FVector2D(-6.f, 0.f));   // 斜めカード（Apex の格子の傾き）
 			Thumbs.Add(B);
 			ThumbTexts.Add(T);
 		}
@@ -106,11 +109,16 @@ TSharedRef<SWidget> UXGearGearSelectWidget::RebuildWidget()
 		if (Thumbs.Num() > 5) { Thumbs[5]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb5); }
 		if (Thumbs.Num() > 6) { Thumbs[6]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb6); }
 
-		// 確定フラッシュ（全面・白・普段は透明）
+		// ライブ回転小窓（X-GEAR 維持: 実メッシュ = 退行の可視化・左下）
+		Live = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Live"));
+		PlaceAt(Root, Live, FVector2D(0.02f, 0.97f), FVector2D(0, 0), FVector2D(176, 140),
+		        FVector2D(0.f, 1.f));
+
 		Flash = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Flash"));
 		Flash->SetBrushColor(FLinearColor(1.f, 1.f, 1.f, 0.f));
 		Flash->SetVisibility(ESlateVisibility::HitTestInvisible);
-		PlaceOn(Root, Flash, FVector2D(0.f, -24.f), FVector2D(960.f, 560.f));
+		PlaceAt(Root, Flash, FVector2D(0.5f, 0.5f), FVector2D(0, 0), FVector2D(4000, 2400),
+		        FVector2D(0.5f, 0.5f));
 	}
 	return Super::RebuildWidget();
 }
@@ -129,9 +137,9 @@ void UXGearGearSelectWidget::PickThumb(int32 Idx)
 		P->PendingProfileIdx = Idx;
 		if (!P->IsDying())
 		{
-			P->ApplyProfile(Idx, TEXT("選択画面クリック（即時・UMG v2）"));
+			P->ApplyProfile(Idx, TEXT("選択画面クリック（即時・v3）"));
 		}
-		FlashT = 0.18f;   // 確定フラッシュ（§6a モーション）
+		FlashT = 0.18f;
 	}
 }
 
@@ -155,14 +163,13 @@ void UXGearGearSelectWidget::Refresh(AXGearPawn* P, int32 SelIdx, bool bDying, f
 	const int32 N = FMath::Min(7, XGearProfiles::Num());
 	SelIdx = FMath::Clamp(SelIdx, 0, N - 1);
 	const XGearProfiles::FProfile& Cur = XGearProfiles::Get(SelIdx);
-	const XGearProfiles::FProfile& Bal = XGearProfiles::Get(0);   // 均衡 3/3/3 = Δ の基準
 
-	// ---- モーション（§3a-3: 静止画面を作らない）----
+	// ---- モーション ----
 	const double NowRT = FPlatformTime::Seconds();
 	const float Dt = (LastRefreshRT > 0.0) ? float(FMath::Min(0.1, NowRT - LastRefreshRT)) : 0.016f;
 	LastRefreshRT = NowRT;
 	ShowT = FMath::Min(ShowT + Dt, 0.2f);
-	SpinPhase += Dt * 12.f;   // 装飾円 12°/s（NativePaint が読む）
+	SpinPhase += Dt * 9.f;
 	if (SelIdx != LastSel)
 	{
 		if (LastSel >= 0) { PulseT = 0.22f; }
@@ -170,55 +177,67 @@ void UXGearGearSelectWidget::Refresh(AXGearPawn* P, int32 SelIdx, bool bDying, f
 	}
 	PulseT = FMath::Max(0.f, PulseT - Dt);
 	FlashT = FMath::Max(0.f, FlashT - Dt);
-	// スライドイン 200ms（上 40px → 0・イーズアウト）
 	const float K = FMath::InterpEaseOut(0.f, 1.f, ShowT / 0.2f, 2.f);
 	SetRenderTranslation(FVector2D(0.f, (1.f - K) * -40.f));
 	SetRenderOpacity(K);
-	// 選択パルス（ヒーローの一瞬の拡大）
 	if (Hero)
 	{
-		const float PK = 1.f + 0.06f * FMath::Square(PulseT / 0.22f);
+		const float PK = 1.f + 0.05f * FMath::Square(PulseT / 0.22f);
 		Hero->SetRenderScale(FVector2D(PK, PK));
 	}
 	if (Flash)
 	{
-		Flash->SetBrushColor(FLinearColor(1.f, 1.f, 1.f, 0.35f * (FlashT / 0.18f)));
+		Flash->SetBrushColor(FLinearColor(1.f, 1.f, 1.f, 0.30f * (FlashT / 0.18f)));
 	}
 
-	// ---- テキスト（階層タイポ + Δ均衡比）----
-	if (TitleText) { TitleText->SetText(FText::FromString(bDying ? TEXT("次に乗る機体を選べ") : TEXT("機体を選べ"))); }
+	// ---- ④ 機体 tint のワッシュ（支配軸のアクセント色 = 型の色で画面が染まる）----
+	AccentNow = FLinearColor(0.30f, 0.55f, 0.95f);
+	{
+		const int32 mx = FMath::Max3(Cur.Speed, Cur.Net, Cur.Shot);
+		if (Cur.Speed == mx && Cur.Net < mx && Cur.Shot < mx) { AccentNow = FLinearColor(0.20f, 0.85f, 0.38f); }
+		else if (Cur.Net == mx && Cur.Speed < mx && Cur.Shot < mx) { AccentNow = FLinearColor(0.16f, 0.62f, 0.95f); }
+		else if (Cur.Shot == mx && Cur.Speed < mx && Cur.Net < mx) { AccentNow = FLinearColor(0.95f, 0.52f, 0.16f); }
+	}
+	if (WashFar)
+	{
+		WashFar->SetBrushColor(FLinearColor(AccentNow.R * 0.16f, AccentNow.G * 0.16f,
+		                                    AccentNow.B * 0.16f, 0.94f));
+	}
+	if (WashNear)
+	{
+		WashNear->SetBrushColor(FLinearColor(AccentNow.R * 0.50f, AccentNow.G * 0.50f,
+		                                     AccentNow.B * 0.50f, 0.62f));
+	}
+	if (WashFloor)
+	{
+		WashFloor->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.5f));
+	}
+
+	// ---- ② テキスト（巨大名 × 小型名 + ⑤ 従属 3 軸）----
+	if (TitleSmall) { TitleSmall->SetText(FText::FromString(bDying ? TEXT("次に乗る機体を選べ") : TEXT("機体を選べ"))); }
 	if (RemainText)
 	{
 		RemainText->SetText(FText::FromString(
 			FString::Printf(TEXT("残り %.0f 秒 — 数字 1〜%d / クリック"), FMath::Max(0.f, RemainSec), N)));
 	}
-	if (NameText) { NameText->SetText(FText::FromString(FString::Printf(TEXT("%d  %s"), SelIdx + 1, *Cur.Name))); }
-	if (TypeTag)
+	if (NameBig) { NameBig->SetText(FText::FromString(Cur.Name)); }
+	if (TypeLine)
 	{
-		// アクセント色 = 支配軸（速度=緑/ネット=シアン/射撃=橙/均衡=白青）
-		FLinearColor Ac(0.65f, 0.8f, 1.2f);
-		const int32 mx = FMath::Max3(Cur.Speed, Cur.Net, Cur.Shot);
-		if (Cur.Speed == mx && Cur.Net < mx && Cur.Shot < mx) { Ac = FLinearColor(0.35f, 1.5f, 0.6f); }
-		else if (Cur.Net == mx && Cur.Speed < mx && Cur.Shot < mx) { Ac = FLinearColor(0.3f, 1.0f, 1.8f); }
-		else if (Cur.Shot == mx && Cur.Speed < mx && Cur.Net < mx) { Ac = FLinearColor(1.8f, 0.9f, 0.35f); }
-		TypeTag->SetColorAndOpacity(FSlateColor(Ac));
-		TypeTag->SetText(FText::FromString(FString::Printf(TEXT("―― %s 型 ――"), *Cur.Id)));
+		TypeLine->SetColorAndOpacity(FSlateColor(AccentNow * 1.6f));
+		TypeLine->SetText(FText::FromString(FString::Printf(TEXT("%s 型 — %s"), *Cur.Id, *Cur.Desc)));
 	}
-	if (DescText) { DescText->SetText(FText::FromString(Cur.Desc)); }
-	if (AxisText)
+	if (AxisSmall)
 	{
 		auto Bar = [](int32 v) { FString s; for (int32 i = 0; i < 5; ++i) { s += (i < v) ? TEXT("■") : TEXT("□"); } return s; };
-		auto Delta = [](int32 v, int32 b) { const int32 d = v - b; return d == 0 ? FString(TEXT("±0")) : FString::Printf(TEXT("%+d"), d); };
-		AxisText->SetText(FText::FromString(FString::Printf(
-			TEXT("速度   %s %d（均衡%s）  最高速 ×%.2f\nネット %s %d（均衡%s）  浮上 ×%.2f・上限 Lv%d\n射撃   %s %d（均衡%s）  KB ×%.2f・弾倉 %+.0f%%\n\n合計 %d（全機体 同じ = 課金で強くならない）"),
-			*Bar(Cur.Speed), Cur.Speed, *Delta(Cur.Speed, Bal.Speed), ProfileSpeedMul(Cur.Speed),
-			*Bar(Cur.Net), Cur.Net, *Delta(Cur.Net, Bal.Net), ProfileNetRiseMul(Cur.Net), ProfileNetCap(Cur.Net),
-			*Bar(Cur.Shot), Cur.Shot, *Delta(Cur.Shot, Bal.Shot), ProfileShotMul(Cur.Shot),
-			(ProfileMagMul(Cur.Shot) - 1.f) * 100.f,
-			Cur.Speed + Cur.Net + Cur.Shot)));
+		AxisSmall->SetText(FText::FromString(FString::Printf(
+			TEXT("速度 %s %d   ネット %s %d（Lv%d）   射撃 %s %d\n最高速 ×%.2f ・ 浮上 ×%.2f ・ KB ×%.2f 弾倉 %+.0f%%"),
+			*Bar(Cur.Speed), Cur.Speed, *Bar(Cur.Net), Cur.Net, ProfileNetCap(Cur.Net),
+			*Bar(Cur.Shot), Cur.Shot,
+			ProfileSpeedMul(Cur.Speed), ProfileNetRiseMul(Cur.Net), ProfileShotMul(Cur.Shot),
+			(ProfileMagMul(Cur.Shot) - 1.f) * 100.f)));
 	}
 
-	// ---- ヒーロー画像 + ライブ RT ----
+	// ---- ① ヒーロー画像 ----
 	if (Hero)
 	{
 		bool bTex = false;
@@ -235,20 +254,18 @@ void UXGearGearSelectWidget::Refresh(AXGearPawn* P, int32 SelIdx, bool bDying, f
 		}
 		if (!bTex)
 		{
-			Hero->SetColorAndOpacity(FLinearColor(0.1f, 0.12f, 0.16f, 0.55f));
+			Hero->SetColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.f));   // 画像なし = ライブ小窓が主役
 		}
 	}
 	if (Live)
 	{
 		if (LiveRT)
 		{
-			// UImage に RT 直指定 API は無い → ブラシの ResourceObject へ差す（確実な最小経路）
 			FSlateBrush B = Live->GetBrush();
 			B.SetResourceObject(LiveRT);
-			B.ImageSize = FVector2D(160.f, 128.f);
+			B.ImageSize = FVector2D(176.f, 140.f);
 			Live->SetBrush(B);
 			Live->SetColorAndOpacity(FLinearColor::White);
-			Live->SetVisibility(ESlateVisibility::HitTestInvisible);
 		}
 		else
 		{
@@ -256,20 +273,21 @@ void UXGearGearSelectWidget::Refresh(AXGearPawn* P, int32 SelIdx, bool bDying, f
 		}
 	}
 
-	// ---- 7 サムネ（選択 = シアン強調 / 非選択 = 暗色。状態が読める = §3a-6）----
+	// ---- ③ カード格子の状態（選択 = アクセント発光 / 数字キー = テキスト内蔵）----
 	for (int32 i = 0; i < Thumbs.Num(); ++i)
 	{
 		const XGearProfiles::FProfile& Pr = XGearProfiles::Get(i);
 		if (Thumbs[i])
 		{
 			Thumbs[i]->SetBackgroundColor(i == SelIdx
-				? FLinearColor(0.16f, 0.42f, 0.66f, 0.95f)
-				: FLinearColor(0.07f, 0.11f, 0.18f, 0.85f));
+				? FLinearColor(AccentNow.R * 0.75f, AccentNow.G * 0.75f, AccentNow.B * 0.75f, 0.98f)
+				: FLinearColor(0.07f, 0.10f, 0.17f, 0.90f));
+			Thumbs[i]->SetRenderScale(i == SelIdx ? FVector2D(1.06f, 1.06f) : FVector2D(1.f, 1.f));
 		}
 		if (ThumbTexts[i])
 		{
 			ThumbTexts[i]->SetText(FText::FromString(
-				FString::Printf(TEXT("%d %s\n%d/%d/%d"), i + 1, *Pr.Name, Pr.Speed, Pr.Net, Pr.Shot)));
+				FString::Printf(TEXT("%d\n%s"), i + 1, *Pr.Name)));
 		}
 	}
 }
@@ -281,60 +299,56 @@ int32 UXGearGearSelectWidget::NativePaint(const FPaintArgs& Args, const FGeometr
 {
 	const int32 L = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements,
 	                                   LayerId, InWidgetStyle, bParentEnabled);
-	// ---- §3a-5 意匠 = 結晶ファセットの隅ブラケット + 十二宮の装飾円 + 残り時間リング（Slate 直描画）----
 	const FVector2D Sz = AllottedGeometry.GetLocalSize();
-	const FVector2D C = Sz * 0.5f + FVector2D(0.f, -24.f);   // パネル中心（Panel 位置と一致）
-	const FVector2D Half(480.f, 280.f);                       // パネル 960×560 の半分
-	const FLinearColor Cy(0.25f, 0.85f, 1.f, 0.9f);
 	auto Line = [&](const FVector2D& A, const FVector2D& B, const FLinearColor& Col, float Th)
 	{
 		TArray<FVector2D> Pts{A, B};
 		FSlateDrawElement::MakeLines(OutDrawElements, L + 1, AllottedGeometry.ToPaintGeometry(),
 		                             Pts, ESlateDrawEffect::None, Col, true, Th);
 	};
-	// 結晶ブラケット（四隅の L 字 + 45° ファセット）
-	const float Arm = 26.f;
-	for (int32 sx = -1; sx <= 1; sx += 2)
+	const FLinearColor Cy(0.25f, 0.85f, 1.f, 0.85f);
+	// 結晶ファセット = 画面四隅（フルブリードなのでパネル枠ではなく**画面の四隅**に打つ）
+	const float Arm = 30.f, Inset = 10.f;
+	for (int32 sx = 0; sx <= 1; ++sx)
 	{
-		for (int32 sy = -1; sy <= 1; sy += 2)
+		for (int32 sy = 0; sy <= 1; ++sy)
 		{
-			const FVector2D Corner = C + FVector2D(Half.X * sx, Half.Y * sy);
-			Line(Corner, Corner - FVector2D(Arm * sx, 0.f), Cy, 2.f);
-			Line(Corner, Corner - FVector2D(0.f, Arm * sy), Cy, 2.f);
-			Line(Corner - FVector2D(Arm * sx, 0.f), Corner - FVector2D(Arm * sx * 0.55f, Arm * sy * 0.45f),
-			     FLinearColor(Cy.R, Cy.G, Cy.B, 0.5f), 1.f);
+			const FVector2D C(sx ? Sz.X - Inset : Inset, sy ? Sz.Y - Inset : Inset);
+			const float dx = sx ? -1.f : 1.f, dy = sy ? -1.f : 1.f;
+			Line(C, C + FVector2D(Arm * dx, 0.f), Cy, 2.f);
+			Line(C, C + FVector2D(0.f, Arm * dy), Cy, 2.f);
+			Line(C + FVector2D(Arm * dx, 0.f), C + FVector2D(Arm * dx * 0.55f, Arm * dy * 0.45f),
+			     FLinearColor(Cy.R, Cy.G, Cy.B, 0.4f), 1.f);
 		}
 	}
-	// 十二宮の装飾円（ヒーローの背後・12 分割の目盛り・ゆっくり回る = 静止画面を作らない）
+	// 十二宮円（ヒーロー背後・薄く・ゆっくり回る = X-GEAR の意匠。参照の絵柄は複製しない）
 	{
-		const FVector2D HC = C + FVector2D(-264.f, 8.f);
-		const float R0 = 208.f, R1 = 220.f;
+		const FVector2D HC(Sz.X * 0.30f, Sz.Y * 0.52f);
+		const float R0 = Sz.Y * 0.44f, R1 = R0 + 12.f;
 		for (int32 i = 0; i < 12; ++i)
 		{
 			const float A0 = FMath::DegreesToRadians(i * 30.f + SpinPhase);
 			const FVector2D D0(FMath::Cos(A0), FMath::Sin(A0));
-			Line(HC + D0 * R0, HC + D0 * R1, FLinearColor(0.5f, 0.4f, 1.f, 0.45f), 2.f);
-			const float A1 = FMath::DegreesToRadians(i * 30.f + SpinPhase + 15.f);
-			const FVector2D D1(FMath::Cos(A1), FMath::Sin(A1));
-			Line(HC + D1 * (R0 + 4.f), HC + D1 * (R1 - 4.f), FLinearColor(0.5f, 0.4f, 1.f, 0.22f), 1.f);
+			Line(HC + D0 * R0, HC + D0 * R1, FLinearColor(0.5f, 0.42f, 1.f, 0.28f), 2.f);
 		}
 	}
-	// 残り時間リング（右上・減っていく弧 = 状態の可視化 §3a-6）
+	// ② 巨大名の下線（細い水平ルール = 参照のタイポ構造）+ 残り時間をルール上の充填で示す
 	{
-		const FVector2D TC = C + FVector2D(Half.X - 48.f, -Half.Y + 32.f);
-		const float R = 18.f;
-		const int32 Seg = 28;
-		const int32 Lit = FMath::RoundToInt(Seg * RemainFracNow);
-		for (int32 i = 0; i < Seg; ++i)
-		{
-			const float A0 = FMath::DegreesToRadians(-90.f + 360.f * i / Seg);
-			const float A1 = FMath::DegreesToRadians(-90.f + 360.f * (i + 1) / Seg);
-			const FLinearColor Col = (i < Lit)
-				? FLinearColor(0.3f, 0.9f, 1.f, 0.9f)
-				: FLinearColor(0.2f, 0.25f, 0.35f, 0.5f);
-			Line(TC + FVector2D(FMath::Cos(A0), FMath::Sin(A0)) * R,
-			     TC + FVector2D(FMath::Cos(A1), FMath::Sin(A1)) * R, Col, 3.f);
-		}
+		const FVector2D A(Sz.X * 0.62f, Sz.Y * 0.09f + 92.f);
+		Line(A, A + FVector2D(420.f, 0.f), FLinearColor(1.f, 1.f, 1.f, 0.35f), 1.f);
+		Line(A, A + FVector2D(420.f * RemainFracNow, 0.f),
+		     FLinearColor(AccentNow.R * 1.6f, AccentNow.G * 1.6f, AccentNow.B * 1.6f, 0.9f), 3.f);
+	}
+	// ③ 選択カードのリング（シアン 2px 枠 = カード格子上の選択状態）
+	if (LastSel >= 0 && LastSel < 7)
+	{
+		const FVector2D P0(Sz.X * 0.62f + LastSel * 96.f - 4.f, Sz.Y * 0.30f - 4.f);
+		const FVector2D S(96.f, 74.f);
+		const FLinearColor RC(0.3f, 0.95f, 1.f, 0.95f);
+		Line(P0, P0 + FVector2D(S.X, 0), RC, 2.f);
+		Line(P0 + FVector2D(S.X, 0), P0 + S, RC, 2.f);
+		Line(P0 + S, P0 + FVector2D(0, S.Y), RC, 2.f);
+		Line(P0 + FVector2D(0, S.Y), P0, RC, 2.f);
 	}
 	return L + 2;
 }

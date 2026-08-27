@@ -216,8 +216,8 @@ public:
 	int32 NetLevel = 1;
 	float NetRiseMps() const;             // このネット Lv の基準浮上速度（NetRiseByLv）
 	// 🔴 v40 §2/§3: 機体トレードオフ profile（速度/ネット/射撃 = 合計 9）。リスポーンで選択・AI にも割当
-	int32 ProfileIdx = 0;
-	int32 PendingProfileIdx = 0;          // v40 §3: リスポーン待機中に選んだ次の機体（無選択 = 前回のまま）
+	int32 ProfileIdx = 4;    // v44 §5: 既定 = 均衡（行 4。行順 = 実寸ランクになったため 0 は韋駄天）
+	int32 PendingProfileIdx = 4;   // v44 §5: 既定 = 均衡（行 4）          // v40 §3: リスポーン待機中に選んだ次の機体（無選択 = 前回のまま）
 	bool bSelectPrevKeys[8] = {};         // 数字キー 1〜7 の押下エッジ
 	int32 ProfileSpeedAxis() const;       // XGearProfiles::Get(ProfileIdx).Speed
 	int32 ProfileNetAxis() const;
@@ -229,6 +229,11 @@ public:
 	float PreviewBodySpanM() const;
 	float NetCdT = 0.f;
 	bool bPrevNetKey = false;
+	// 🔴 v44 §6: 拾得アイテムの自己強化バフ（同種 = 残時間更新 / 異種 = 併存 = docs/31 §2.1 追記）
+	double ItemBoostUntil = -1.0;    // 加速 +15%（最高速）
+	double ItemNetUntil = -1.0;      // ネット Lv +1（上限 3 を超えない）
+	bool ItemBoostActive() const;
+	int32 EffNetLevel() const;       // NetLevel + アイテム補正（浮上・捕獲の唯一の読み口）
 	// 🔴 v43 §6b: 捕獲完了バナー（級と点を大きく 0.8s = スコア獲得の瞬間が読める）
 	float CaptureBannerT = 0.f;
 	FString CaptureBannerText;
@@ -416,7 +421,8 @@ public:
 
 	// ---- v8 動画準拠ビジュアル（docs/21 / VisualV8 ゲート・VSlice/V0 不変） ----
 	// キルカメラ（G-5）: 移動は奪わず視線だけ寄せる（動画 9〜11.5s の文法）。Loc = 死の位置
-	void StartKillCam(const FVector& Loc);
+	// 🔴 v44 §1: 旧 StartKillCam（v8 G-5 キルカメラ）は撤去。監査のみ（[CAM-EXEC] = 強制回転 0 の機械証明）
+	void BeginExecCamAudit(const FVector& Loc);
 
 	// v8.1 設計変更5: R = ロックオン（既定ソフト = カメラバイアスのみ / xgear.HardLock 1 = 機首追尾）
 	AActor* GetLockTarget() const { return LockTarget.Get(); }
@@ -573,8 +579,13 @@ private:
 	float LapAvoidCd = 0.f;
 	UPROPERTY() TObjectPtr<class UXGearTrailComponent> Trail;       // G-7 光軌跡
 	bool bVisualResolved = false;
-	float KillCamT = 0.f;                // G-5: >0 の間、視線を KillCamLoc へ寄せる
-	FVector KillCamLoc = FVector::ZeroVector;
+	// 🔴 v44 §1 監査: 執行 ±1s のカメラ yaw 変化を記録（カメラは触らない = docs/13 §18 規約の機械証明）
+	float ExecCamAuditT = 0.f;
+	float ExecCamYaw0 = 0.f;
+	float ExecCamInput = 0.f;            // 窓中のプレイヤー視点入力の累積（|Δ|・リーン/後方切替）
+	bool ExecCamLockAtStart = false;
+	float ExecCamPrevLook = 0.f;         // リーン入力の前回値（|Δ| 累積用）
+	float ExecCamForcedDeg = 0.f;        // 窓中の**演出由来** DesiredYaw 乖離の最大（車体追従は除外）
 	float CamYawSmooth = 0.f;            // キルカメラ/ロックの視線ヨー（FixedTurn で NaN 罠を回避）
 	bool bCamYawInit = false;
 

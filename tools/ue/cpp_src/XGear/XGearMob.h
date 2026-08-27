@@ -75,6 +75,10 @@ public:
 	// 🔴 v43 §2a 生態: 種の入れ替え（幕構成へ。メッシュ/スペック/HP/寸法を新種へ焼き直す）。
 	//   NewLocCm 指定時は**巣ごと**移送 = SpawnLoc も移す（RigMoveHome と同じ流儀 = Return 素通りを作らない）
 	void RespecModel(const FString& NewKey, const FVector* NewLocCm);
+	// 🔴 v44 §3-2（不具合47）: 実バウンズから接地オフセット（actor 原点 − メッシュ底面）を返す。
+	//   固定 +100cm はサイズ/ピボット無視で小 PE を埋めていた。湧き・移動・入替の全経路がこれを使う
+	float GroundOffsetCm() const;
+	void SnapToGround(const TCHAR* Why);   // 下方トレースで底面を接地（ジオイド対応）
 
 	// ===== v27 打ち上げ球（docs/31 §2: PE も対象 = Ric 指示）=====
 	// SLOW = 移動速度 ×mul / BLIND = 知覚（近接 aggro 半径）×mul。HP には触れない。

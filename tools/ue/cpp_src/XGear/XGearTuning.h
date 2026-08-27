@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v43 (2026-08-27 再設計:三幕6:00 MatchPreset〔0=旧8分完全復帰〕+PE級表S12/M30/L70/XL150 金×3+ラストゴールド300s+収束×2廃止+生態構成+機体v2型名+AI対称性 ｜ v42.3:BallFix)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v44 (2026-08-27 狩場・生態・機体則・アイテム: キルカメラ撤去[CAM-EXEC]+開始ゼロ化+PE30/接地/浮上表S5-XL20+狩場HUNT_GROUND+機体則(実寸=性能)+加速/ネットアイテム+セムテックスUI+選択画面v3 Apexトレース ｜ v43:三幕6:00)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -484,8 +484,10 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	                                          // 寸法規格なし → 機体より小さく読める帯で仮置き】
 	// 🔴 v42 §4: フィールド拾得のアイテム化（透明箱 + 緑の下光 + ゆっくり回転 = アイテムの視覚文法）。緑=拾得（docs/16）
 	constexpr float SMTX_ItemSpinDps = 8.0f;  // ゆっくり回転（6〜10°/s の中）
-	constexpr float SMTX_CaseSpanM   = 0.9f;  // 透明箱（ガラスケース）の一辺 = 本体より一回り大きく
-	constexpr float SMTX_GreenLm     = 3000.f;// 下からの緑ライト強度
+	// 🔴 v44 §7（Ric「小さくて地味」）: 箱 0.9→1.5m・緑光 3000→5200。視認距離較正 = 40m「何かある」/
+	//   15m「セムテックスだ」。ブルーム球化の轍は踏まない（形が読める上限 = glow_check で機械判定）
+	constexpr float SMTX_CaseSpanM   = 1.5f;
+	constexpr float SMTX_GreenLm     = 5200.f;
 
 	// ---- v35 PE 物理（docs/36 §4 = バウンス化・貫通 0）---------------------------------------
 	constexpr float MOB_BounceEN     = 0.60f; // 反発係数（壁バウンス e_n 0.60 と同系 = 理不尽にしない）
@@ -602,9 +604,11 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float VIS_ShardGlowK         = 20.f;
 	constexpr float VIS_ShardFlashLm       = 40000.f; // コア閃の点光源（急減衰）
 	// キルカメラ（G-5: 執行/撃破の瞬間へ視線を寄せる。移動は奪わない = 動画 9〜11.5s の文法）
-	constexpr float VIS_KillCamSec         = 2.0f;    // 動画帯 1.5〜2.5 の中庸（CFG）
-	constexpr float VIS_KillCamRangeM      = 80.f;
-	constexpr float VIS_KillCamTurnDeg     = 200.f;   // 視線旋回速度（FixedTurn = NaN 罠 §4-17 回避）
+	// 🔴 v44 §1: キルカメラ（G-5）は**撤去**（Ric 裁定 = 執行時の強制注視禁止 / docs/13 §18）。
+	//   Sec/RangeM は休眠正典（再導入禁止の記録）。TurnDeg のみ**カメラ一般の旋回レート**として存続。
+	constexpr float VIS_KillCamSec         = 2.0f;    // 〔退役 v44〕
+	constexpr float VIS_KillCamRangeM      = 80.f;    // 〔退役 v44〕
+	constexpr float VIS_KillCamTurnDeg     = 200.f;   // カメラ旋回レート（ロック追従等が使用・名は歴史）
 	// ネームプレート（G-6）/ 極小 HUD（G-8）
 	constexpr float VIS_NameplateRangeM    = 70.f;
 
@@ -1077,6 +1081,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr int32 EVT_OrbRainEnabled = 1;
 	constexpr int32 EVT_CntBlackout   = 2;      // 停電（消灯1 と合わせ計 3 / BLK_MaxCount 4 が上限）
 	constexpr int32 EVT_CntAllSortie  = 1;      // Guardian 同時遊撃（低確率枠 = 袋に 1 つ）
+	constexpr int32 EVT_CntHunt       = 2;      // 🔴 v44 §2b: 狩場（中立集結・1試合 2〜3 回の下限側）
 	constexpr float EVT_BlackoutMinSec = 255.f; // 取り込み 240s の直後を暗転で隠さない（v21 の同型回避）
 	constexpr int32 EVT_OrbRainMin    = 3;      // オーブ雨の個数（中立地帯の 1 点に降る）
 	constexpr int32 EVT_OrbRainMax    = 5;
@@ -1180,8 +1185,9 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float ClassMaxSpan[3]    = {1.8f, 2.4f, 3.2f};        // S/M/L の上限[m]（以上 = XL）
 		constexpr float ClassPts[4]        = {12.f, 30.f, 70.f, 150.f}; // S/M/L/XL
 		// 浮上所要[s]（25m 線・[級][ネットLv-1]）。**表の値と実測の一致**が検証要件（見た目=判定の経済版）
-		constexpr float RiseSec[4][3] = {{10.f, 6.f, 4.f}, {13.f, 8.f, 5.f},
-		                                {17.f, 10.f, 6.5f}, {22.f, 13.f, 8.5f}};
+		// 🔴 v44 §3-3（docs/44 が上書き）: サイズ差を体感域へ拡大 — 小物は掠め取り・大物は長く空に晒す
+		constexpr float RiseSec[4][3] = {{5.f, 3.5f, 2.5f}, {9.f, 6.f, 4.5f},
+		                                {14.f, 9.f, 7.f}, {20.f, 13.f, 10.f}};
 		// ---- 幕別の湧き構成（§2a: 目標比率 S/M/L/XL・CFG。同時 20 体の表を比率化）----
 		constexpr float Comp[3][4] = {{0.70f, 0.30f, 0.00f, 0.00f},    // 開拓   S14/M6
 		                              {0.40f, 0.40f, 0.17f, 0.03f},    // 群雄   S8/M8/L4(稀XL)
@@ -1194,6 +1200,30 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float BotNetRM           = 22.f;   // agent のネット射出距離（AutoPilot 24m と同帯）
 		constexpr float BotPreySeekRM      = 60.f;   // 獲物（PE）の索敵半径
 		constexpr float BotOrbSeekRM       = 90.f;   // 粒回収の索敵半径（AGENT_OrbSeekR より広く = §5-3）
+	}
+
+	// ================= 🔴 v44 狩場・生態・アイテム（docs/44）=================
+	namespace V44
+	{
+		// §3-1 総数増補: respawn 間隔の一括短縮（母数 30 の稼働率を上げる。構成比は docs/43 表のまま）
+		constexpr float MobRespawnMul     = 0.5f;
+		// §3-2 埋まりゲート: 底面 − 接地の許容帯 [cm]（負 = 埋まり / 過大 = 浮き）
+		constexpr float GroundBandLoCm    = -10.f;
+		constexpr float GroundBandHiCm    = 60.f;
+		// §2b 狩場イベント（HUNTING GROUND・中立・袋方式）
+		constexpr float HuntNoticeSec     = 5.f;    // 予告（橙の告知光）
+		constexpr float HuntDurSec        = 30.f;   // 集結の持続（25〜35 の中庸）
+		constexpr int32 HuntTempSpawns    = 6;      // 臨時湧き数（終了後も残す = 掃除は捕獲）
+		constexpr float HuntPullRM        = 70.f;   // 周辺 PE をこの半径から集める
+		constexpr float HuntSpotRM        = 60.f;   // 候補スポット半径（中立リング上）
+		// §6 アイテム（加速・ネット）
+		constexpr float ItemBoostMul      = 1.15f;  // 加速 +15%（速度 pt 換算 +2 相当）
+		constexpr float ItemBoostSec      = 20.f;
+		constexpr int32 ItemNetLvAdd      = 1;      // ネット Lv +1（上限 3 は超えない）
+		constexpr float ItemNetSec        = 20.f;
+		constexpr int32 ItemMaxBoost      = 2;      // 同時湧き数（セムテックス 2 と同格）
+		constexpr int32 ItemMaxNet        = 2;
+		constexpr float ItemRespawnSec    = 50.f;   // セムテックスと同じ再湧き
 	}
 
 	// ================= v17 ゲーム UI（docs/16 §9 / 参考画像 assets/reference/ui/） =================
