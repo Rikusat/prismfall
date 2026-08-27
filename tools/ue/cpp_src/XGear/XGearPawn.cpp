@@ -8,6 +8,8 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"   // 🔴 緊急診断: 骨メッシュ(King/ボス)も球体候補に含める
+#include "Components/LightComponent.h"          // 🔴 緊急診断: 点光以外の光源も明るさで拾う
 #include "Components/InstancedStaticMeshComponent.h"   // v41 §1: 薙ぎ払いの弧トレイル
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
@@ -17,6 +19,7 @@
 #include "Engine/OverlapResult.h"        // 🔴 v5.2: FOverlapResult の完全型（UE5.3+ は WorldCollision.h だと前方宣言のみ）
 #include "Engine/Scene.h"                // FPostProcessSettings / EAutoExposureMethod（不具合14 明度ノブ）
 #include "Engine/World.h"
+#include "Engine/GameViewportClient.h"   // 🔴 緊急診断: ビューポート寸法（画面%投影）
 #include "Engine/Texture.h"
 #include "Materials/MaterialInstance.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -39,6 +42,7 @@
 #include "XGearF1GameMode.h"
 #include "XGearFlare.h"   // v32 §6 フレア（偽の光）
 #include "XGearGameMode.h"
+#include "XGearOrb.h"   // 🔴 緊急診断: 球体の再同定（AXGearOrb を無条件に全列挙）
 #include "XGearTurfBall.h"   // v27 打ち上げ球（docs/31）
 #include "XGearMob.h"
 #include "XGearMovementComponent.h"
@@ -316,6 +320,23 @@ static float GXGearWhatIsThat = 0.f;
 static FAutoConsoleVariableRef CVarXGearWhatIsThat(
 	TEXT("xgear.WhatIsThat"), GXGearWhatIsThat,
 	TEXT("v42 §0: この秒にカーソル→ライントレースで当たったアクタを同定ログ + 前方大型アクタ列挙。0=無効"),
+	ECVF_Cheat);
+// 🔴 緊急診断（v42.2）: 球体の再同定。WhatIsThat の欠陥（trace 依存 = 非コリジョン発光を取り逃す /
+//   >3m フィルタ = ブルームで大きく見える小メッシュを外す）を是正。**サイズ・形状で絞らず**前方の
+//   可視メッシュ/点光を**全列挙 + 画面投影**し、球体の画面位置に何が投影されるかで同定する。
+//   AXGearOrb も**無条件**に全列挙（census を Cone のみに狭めた過ちの是正）。> 0 の秒に 1 回発火。
+static float GXGearBallHunt = 0.f;
+static FAutoConsoleVariableRef CVarXGearBallHunt(
+	TEXT("xgear.BallHunt"), GXGearBallHunt,
+	TEXT("緊急診断: この秒に球体を再同定（全 orb 列挙 + 前方可視プリミティブを画面投影・サイズ無関係）。0=無効"),
+	ECVF_Cheat);
+// 🔴 緊急診断（v42.2）: 定点 360° スイープ。roaming は hitch 感応で構図が再現しないと判明したので、
+//   この秒に自機を**その場に固定**し、視点 yaw を 30°/s で回す（AutoPilot 0 併用）。ショット毎秒 + BallHunt 毎秒で
+//   全方位を確定的に走査 → 球体がどの方位に居ても撮れる。地上/空の並進視差は別途 2 定点で。
+static float GXGearSpinScan = 0.f;
+static FAutoConsoleVariableRef CVarXGearSpinScan(
+	TEXT("xgear.SpinScan"), GXGearSpinScan,
+	TEXT("緊急診断: この秒から自機を定点固定し視点を 30°/s で回す（360°スイープ）。0=無効"),
 	ECVF_Cheat);
 // v37 診断リグ（不具合40）: 上空射撃の即時破片 — 推測禁止の切り分け（何に当たっているか）
 static float GXGearElevShotDiag = 0.f;
@@ -2324,6 +2345,54 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		{
 			bWitDone = true;
 			WhatIsThat();
+		}
+	}
+	// 🔴 緊急診断（v42.2）: 定点 360° スイープ（roaming が hitch 感応で再現しない対策）。
+	if (GXGearSpinScan > 0.f && Cast<APlayerController>(GetController()))
+	{
+		const float now = float(GetWorld()->GetTimeSeconds());
+		if (now >= GXGearSpinScan)
+		{
+			static bool sSpinInit = false;
+			static FVector sSpinPos = FVector::ZeroVector;
+			static float sSpinBaseYaw = 0.f;
+			if (!sSpinInit)
+			{
+				sSpinInit = true;
+				sSpinPos = GetActorLocation();
+				sSpinPos.Z += 300.f;   // 少し持ち上げて地平を見渡す（3m）
+				sSpinBaseYaw = GetActorRotation().Yaw;
+			}
+			SetActorLocation(sSpinPos);   // その場に固定
+			if (UPrimitiveComponent* R = Cast<UPrimitiveComponent>(GetRootComponent()))
+			{
+				R->SetPhysicsLinearVelocity(FVector::ZeroVector);
+				R->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+			}
+			const float yaw = sSpinBaseYaw + (now - GXGearSpinScan) * 30.f;   // 30°/s
+			SetActorRotation(FRotator(0.f, yaw, 0.f));
+			if (APlayerController* SPC = Cast<APlayerController>(GetController()))
+			{
+				SPC->SetControlRotation(FRotator(0.f, yaw, 0.f));
+			}
+		}
+	}
+	// 🔴 緊急診断（v42.2）: 球体の再同定。roaming は非決定論と判明したので、**毎秒 1 回**発火して
+	//   ショットと時刻でアラインできるようにする（球体が写ったショット時刻の行が同定に使える）。上限 30 回。
+	if (GXGearBallHunt > 0.f && Cast<APlayerController>(GetController()))
+	{
+		static float sNextBall = -1.f;
+		static int32 sBallCount = 0;
+		const float now = float(GetWorld()->GetTimeSeconds());
+		if (now >= GXGearBallHunt && sBallCount < 60)
+		{
+			if (sNextBall < 0.f) { sNextBall = GXGearBallHunt; }
+			if (now >= sNextBall)
+			{
+				sNextBall = now + 1.0f;
+				++sBallCount;
+				BallHunt();
+			}
 		}
 	}
 	// 🔴 v41 §1c リグ: 空振り証明（周囲無人で V を実入力パスから連打 → 発動+視覚+扇内人数を実機ログ+実写で）
@@ -6180,6 +6249,146 @@ void AXGearPawn::WhatIsThat()
 		       TEXT("[WHATISTHAT] 空/太陽候補: class=%s actor=%s 向き(pitch %.0f yaw %.0f) mesh=%s"),
 		       *Cls, *A->GetName(), R.Pitch, R.Yaw, *Emis);
 	}
+}
+
+// 🔴 緊急診断 v42.2: 球体の再同定。WhatIsThat の欠陥を是正し、**推測でなく画面投影で**同定する。
+//   ① AXGearOrb を無条件に全列挙（メッシュ形状で絞らない = census を Cone のみに狭めた過ちの是正）
+//   ② 前方半球の可視メッシュ/点光を**サイズ無関係**に全列挙し、各代表点を**画面へ投影**（trace 非依存）
+//      → 実写の球体の画面%位置に一致する行が真犯人。地上か空かは並進視差テスト（別途 hold-at 2 枚）で。
+void AXGearPawn::BallHunt()
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC) { return; }
+	const FVector Me = GetActorLocation();
+	const FVector Fw = GetActorForwardVector().GetSafeNormal();
+	FVector2D VP(1.f, 1.f);
+	if (GEngine && GEngine->GameViewport) { GEngine->GameViewport->GetViewportSize(VP); }
+	const float VW = FMath::Max(1.f, VP.X), VH = FMath::Max(1.f, VP.Y);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[BALLHUNT] ===== 球体 再同定 t=%.1fs pos=(%.0f,%.0f,%.0f)m yaw=%.0f vp=%.0fx%.0f ====="),
+	       GetWorld()->GetTimeSeconds(), Me.X / M2CM, Me.Y / M2CM, Me.Z / M2CM,
+	       GetActorRotation().Yaw, VW, VH);
+
+	// ── Part 1: AXGearOrb を無条件に全列挙（形状フィルタなし）──
+	int32 nOrb = 0, nBig = 0;
+	for (TActorIterator<AXGearOrb> It(GetWorld()); It; ++It)
+	{
+		AXGearOrb* O = *It;
+		if (!O) { continue; }
+		++nOrb;
+		FString meshes;
+		float maxVisSz = 0.f;
+		TArray<UStaticMeshComponent*> SMCs;
+		O->GetComponents<UStaticMeshComponent>(SMCs);
+		for (UStaticMeshComponent* S : SMCs)
+		{
+			if (!S || !S->GetStaticMesh()) { continue; }
+			const float sz = S->Bounds.SphereRadius * 2.f / M2CM;
+			if (S->IsVisible()) { maxVisSz = FMath::Max(maxVisSz, sz); }
+			meshes += FString::Printf(TEXT("%s(%s,%.2fm,%s) "), *S->GetName(),
+			                          *S->GetStaticMesh()->GetName(), sz,
+			                          S->IsVisible() ? TEXT("可視") : TEXT("非表示"));
+		}
+		if (maxVisSz > 1.f) { ++nBig; }
+		const FVector L = O->GetActorLocation();
+		FVector2D Scr(-1.f, -1.f);
+		const bool bOn = PC->ProjectWorldLocationToScreen(L, Scr);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[BALLHUNT] ORB#%d %s tag=%s 可視最大=%.2fm at(%.0f,%.0f,%.0f)m dist=%.0fm screen=%s(%.0f%%,%.0f%%) mesh=[%s]"),
+		       nOrb, *O->GetName(), *O->SpawnTag, maxVisSz, L.X / M2CM, L.Y / M2CM, L.Z / M2CM,
+		       FVector::Dist(L, Me) / M2CM, bOn ? TEXT("ON") : TEXT("off"),
+		       bOn ? Scr.X / VW * 100.f : -1.f, bOn ? Scr.Y / VH * 100.f : -1.f, *meshes);
+		if (nOrb >= 60) { break; }
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[BALLHUNT] AXGearOrb 総数 %d（うち可視最大 >1m %d）"), nOrb, nBig);
+
+	// ── Part 2: 前方半球の可視プリミティブを**サイズ無関係**に全列挙 + 画面投影（trace 非依存）──
+	//   **画面内(ON)のみ**を **明るさ(lm)降順 → サイズ降順** で並べる。ブルームでクリーム球体になる真犯人は
+	//   強い点光 or 大きい発光メッシュ = 上位に来る。SkeletalMesh も拾う（King/ボスが骨メッシュの場合）。
+	struct FCand { FString Line; float Lm; float Sz; };
+	TArray<FCand> C;
+	int32 nOff = 0;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		AActor* A = *It;
+		if (!A || A == this) { continue; }
+		const FVector AL = A->GetActorLocation();
+		if (FVector::DotProduct((AL - Me).GetSafeNormal(), Fw) < 0.0f) { continue; }   // 前方半球
+		UPrimitiveComponent* Big = nullptr;
+		float bigSz = -1.f;
+		FString bigMesh = TEXT("-");
+		TArray<UStaticMeshComponent*> SMCs;
+		A->GetComponents<UStaticMeshComponent>(SMCs);
+		for (UStaticMeshComponent* S : SMCs)
+		{
+			if (!S || !S->IsVisible() || !S->GetStaticMesh()) { continue; }
+			const float sz = S->Bounds.SphereRadius * 2.f / M2CM;
+			if (sz > bigSz) { bigSz = sz; Big = S; bigMesh = S->GetStaticMesh()->GetName(); }
+		}
+		TArray<USkeletalMeshComponent*> SKMs;
+		A->GetComponents<USkeletalMeshComponent>(SKMs);
+		for (USkeletalMeshComponent* S : SKMs)
+		{
+			if (!S || !S->IsVisible()) { continue; }
+			const float sz = S->Bounds.SphereRadius * 2.f / M2CM;
+			if (sz > bigSz) { bigSz = sz; Big = S; bigMesh = TEXT("(skeletal)"); }
+		}
+		float lm = -1.f;
+		FString lc = TEXT("-");
+		TArray<ULightComponent*> LCs;
+		A->GetComponents<ULightComponent>(LCs);
+		for (ULightComponent* P : LCs)
+		{
+			if (P && P->IsVisible() && P->Intensity > 0.f && P->Intensity > lm)
+			{
+				lm = P->Intensity;
+				lc = P->GetLightColor().ToString();
+			}
+		}
+		if (!Big && lm < 0.f) { continue; }   // 可視の発光/メッシュ無し = 対象外
+		const FVector RepL = Big ? Big->GetComponentLocation() : AL;
+		const float DistM = FVector::Dist(RepL, Me) / M2CM;
+		if (DistM > 700.f) { continue; }
+		FVector2D Scr(-1.f, -1.f);
+		const bool bOn = PC->ProjectWorldLocationToScreen(RepL, Scr);
+		if (!bOn) { ++nOff; continue; }   // 画面外は球体になり得ない = 除外（件数だけ数える）
+		FString mat = TEXT("-");
+		if (UStaticMeshComponent* S0 = Cast<UStaticMeshComponent>(Big))
+		{
+			if (S0->GetMaterial(0)) { mat = S0->GetMaterial(0)->GetName(); }
+		}
+		C.Add({FString::Printf(
+			TEXT("[BALLHUNT] class=%s mesh=%s mat=%s size=%.2fm Z=%.0fm dist=%.0fm lm=%.0f col=%s screen=(%.0f%%,%.0f%%)"),
+			*A->GetClass()->GetName(), *bigMesh, *mat, bigSz, RepL.Z / M2CM, DistM, lm, *lc,
+			Scr.X / VW * 100.f, Scr.Y / VH * 100.f),
+			lm, bigSz});
+	}
+	C.Sort([](const FCand& a, const FCand& b)
+	       { return a.Lm != b.Lm ? a.Lm > b.Lm : a.Sz > b.Sz; });   // 明るさ→サイズ 降順
+	int32 shown = 0;
+	for (const FCand& e : C)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("%s"), *e.Line);
+		if (++shown >= 18) { break; }
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[BALLHUNT] 画面内の可視発光/メッシュ %d 件（明るさ順・上位18）/ 画面外 %d 件（前方700m）"),
+	       C.Num(), nOff);
+
+	// ── Part 3: 太陽/空の参照（別物なら真犯人は Part1/2 に居る）──
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		AActor* A = *It;
+		if (!A) { continue; }
+		const FString Cls = A->GetClass()->GetName();
+		if (!(Cls.Contains(TEXT("Sky")) || Cls.Contains(TEXT("Atmosphere"))
+		      || Cls.Contains(TEXT("DirectionalLight")) || Cls.Contains(TEXT("Sun")))) { continue; }
+		const FRotator R = A->GetActorRotation();
+		UE_LOG(LogTemp, Warning, TEXT("[BALLHUNT] 空/太陽 class=%s 向き(pitch %.0f yaw %.0f)"),
+		       *Cls, R.Pitch, R.Yaw);
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[BALLHUNT] ===== 完了 = 実写の球体の画面%%位置に一致する行が真犯人（地上/空は並進視差で確定）====="));
 }
 
 // 🔴 v41.1: 発動拒否をプレイヤーへ返す（低音 + HUD アイコン明滅）。ログは診断用・これは体感用。

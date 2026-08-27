@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v42.1 (2026-08-27 F-1 太陽halo弱化:Mie/SunHaloK A-B + F-2 機体選択UMG化:段階移行/[FEAT]UI実在検査 ｜ v42: 球体同定WhatIsThat/ブレード実体/turf環/セムテックス箱)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v42.2 (2026-08-27 緊急診断:球体の再同定 xgear.BallHunt=全orb無条件列挙+前方可視プリミティブ画面投影/サイズ無関係 ｜ v42.1: 太陽halo弱化/機体選択UMG化)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く

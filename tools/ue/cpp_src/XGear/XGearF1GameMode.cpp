@@ -40,6 +40,7 @@
 #include "XGearGearSelectWidget.h"             // 🔴 v42.1 F-2: UI 実在検査（機体選択 UMG）
 #include "UObject/UObjectIterator.h"           // 🔴 v42.1 F-2: TObjectIterator で widget 実在を走査
 #include "Misc/App.h"                          // 🔴 v42.1 F-2: FApp::CanEverRender()（nullrhi 判定）
+#include "Components/LightComponent.h"         // 🔴 v42.2 緊急診断: ブルーム源（強い光）を強度で数える census
 
 using namespace XGearTuning;
 
@@ -760,6 +761,42 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 					       A->GetActorLocation().X / M2CM, A->GetActorLocation().Y / M2CM,
 					       A->GetActorLocation().Z / M2CM);
 				}
+			}
+			// 🔴 v42.2（緊急診断 / Ric #6）: **体感対象 = ブルームを測る**。上の球体 census は「Sphere という名の
+			//   メッシュ・大きさ」= 幾何を測っていた。しかし Ric の見た球体は **強い光のブルーム**であり、
+			//   メッシュ形状ではなかった（= 検査対象≠体感対象 の 8 例目。形状で絞ると探しているものが消える）。
+			//   → 形状に依存せず、**可視の光を強度順に**列挙する。10 万 lm 超はブルームで球体化する疑い。
+			//   （前照灯 HL_Lm=60 万・PE 前照灯 12 万・王の目 220 万・扉 500 万 = いずれも桁外れ）。
+			{
+				struct FLite { float Lm; FString Line; };
+				TArray<FLite> Lites;
+				for (TActorIterator<AActor> LIt(GetWorld()); LIt; ++LIt)
+				{
+					AActor* LA = *LIt;
+					if (!LA) { continue; }
+					TArray<ULightComponent*> LCs;
+					LA->GetComponents<ULightComponent>(LCs);
+					for (ULightComponent* L : LCs)
+					{
+						if (!L || !L->IsVisible() || L->Intensity < 100000.f) { continue; }
+						Lites.Add({L->Intensity, FString::Printf(
+							TEXT("[FEAT] 🔆 ブルーム源候補: class=%s comp=%s 強度=%.0flm col=%s at(%.0f,%.0f,%.0f)m"),
+							*LA->GetClass()->GetName(), *L->GetName(), L->Intensity,
+							*L->GetLightColor().ToString(),
+							LA->GetActorLocation().X / M2CM, LA->GetActorLocation().Y / M2CM,
+							LA->GetActorLocation().Z / M2CM)});
+					}
+				}
+				Lites.Sort([](const FLite& a, const FLite& b) { return a.Lm > b.Lm; });
+				int32 sh = 0;
+				for (const FLite& e : Lites)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("%s"), *e.Line);
+					if (++sh >= 12) { break; }
+				}
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[FEAT] ブルーム源候補（>10万lm 可視光）%d 件 = 球体の正体は多くがこの光のブルーム（メッシュ形状ではない・形状で数えると取り逃す）"),
+				       Lites.Num());
 			}
 		}
 		// 残骸粒の実寸を確認（§3 の縮小 = 破片が小さいことの証明）。
