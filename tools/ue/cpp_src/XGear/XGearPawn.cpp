@@ -520,6 +520,28 @@ static FAutoConsoleVariableRef CVarXGearHeadlight(
 	TEXT("1 = machine headlights on (player strong / enemies+PE weak). rig compares collisions on/off"));
 bool XGearHeadlightOn() { return GXGearHeadlight != 0; }
 
+// 🔴 v42.2 BallFix（球体是正 A+B / Ric 承認）: 前照灯ブルームの段階抑制。0=OFF(v42.1 完全復帰)/1弱/2中(既定)/3強。
+//   `xgear.BallFix 0` で前照灯・光条・ブルームすべて v42.1 相当へ即戻し（不合格時のロールバック要件）。
+static int32 GXGearBallFix = XGearTuning::BALLFIX_Default;
+static FAutoConsoleVariableRef CVarXGearBallFix(
+	TEXT("xgear.BallFix"), GXGearBallFix,
+	TEXT("球体是正 A+B: 0=OFF(v42.1完全復帰) / 1=弱 / 2=中(既定) / 3=強。前照灯強度↓+コーン絞りで路面照度維持+光条↓+ブルーム↓"),
+	ECVF_Default);
+int32 XGearBallFixStage() { return FMath::Clamp(GXGearBallFix, 0, 3); }
+// BallFix 適用: 基準(強度lm, 外コーン°) → 段階適用後の値。コーンを絞って on-axis 照度を保つ（明るさ≠眩しさ）。
+void XGearBallFixHeadlight(float& InOutLm, float& InOutOuterDeg, float& InOutVol)
+{
+	using namespace XGearTuning;
+	const int32 S = XGearBallFixStage();
+	if (S <= 0) { return; }   // OFF = 基準のまま（完全復帰）
+	const float base1mcos = 1.f - FMath::Cos(FMath::DegreesToRadians(InOutOuterDeg));
+	InOutLm *= BALLFIX_HlMul[S];
+	// 路面中央照度 ∝ lm / (1-cosθ)。lm を BALLFIX_HlMul 倍にしたぶんコーンを絞り on-axis を一定に保つ。
+	const float want1mcos = FMath::Max(1e-4f, BALLFIX_HlMul[S] * base1mcos);
+	InOutOuterDeg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(1.f - want1mcos, -1.f, 1.f)));
+	InOutVol *= BALLFIX_VolMul[S];
+}
+
 // v10.1 設計変更8: 内部発光の強さ（MID の GearEmissiveMul。既定 3.0 = オーバー目に = Ric 指示）
 static float GXGearGearEmissiveMul = 12.0f;   // v10.3 既定（A/B 実測から実用域）
 static FAutoConsoleVariableRef CVarXGearGearEmissiveMul(
@@ -2839,19 +2861,20 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	if (Headlight)
 	{
 		const bool bMe = IsPlayerControlled();
-		const float WantLm = (GXGearHlLm > 0.f ? GXGearHlLm : HL_Lm) * (bMe ? 1.f : HL_BotMul);
+		float WantLm = (GXGearHlLm > 0.f ? GXGearHlLm : HL_Lm) * (bMe ? 1.f : HL_BotMul);
+		float WantOuter = GXGearHlCone > 0.f ? GXGearHlCone : HL_OuterDeg;
+		float WantVol = GXGearHlVol >= 0.f ? GXGearHlVol : (bMe ? HL_VolScatter : HL_VolScatterBot);
+		// 🔴 v42.2 BallFix: 強度↓ + コーン絞りで路面中央照度を維持 + 光条↓（0=OFF なら素通り = 完全復帰）
+		XGearBallFixHeadlight(WantLm, WantOuter, WantVol);
 		if (!FMath::IsNearlyEqual(Headlight->Intensity, WantLm, 1.f))
 		{
 			Headlight->SetIntensity(WantLm);
 		}
-		const float WantOuter = GXGearHlCone > 0.f ? GXGearHlCone : HL_OuterDeg;
 		if (!FMath::IsNearlyEqual(Headlight->OuterConeAngle, WantOuter, 0.1f))
 		{
 			Headlight->SetOuterConeAngle(WantOuter);
 			Headlight->SetInnerConeAngle(WantOuter * (HL_InnerDeg / HL_OuterDeg));
 		}
-		const float WantVol = GXGearHlVol >= 0.f ? GXGearHlVol
-			: (bMe ? HL_VolScatter : HL_VolScatterBot);
 		if (!FMath::IsNearlyEqual(Headlight->VolumetricScatteringIntensity, WantVol, 0.02f))
 		{
 			Headlight->SetVolumetricScatteringIntensity(WantVol);

@@ -902,6 +902,49 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			}
 		}
 	}
+	// 🔴 v42.2 BallFix（球体是正 B / Ric 承認 2026-08-27）: グローバル bloom を段階で下げる（0=OFF で既定へ完全復帰）。
+	//   前照灯強度↓（A・pawn/mob 側で適用）と対。執行閃光/金PE/王 など他の強光源のブルーム球も同時に抑える。
+	//   起動時/段階変更時に [FEAT] へ現在段階をログ（Ric 要件）。基準 bloom を 1 度控え、0 で真値へ戻す = 画素一致の担保。
+	{
+		static int32 sAppliedBallFix = -1;
+		static float sBaseBloom = -1.f;
+		static int8 sBaseBloomOvr = -1;   // 元の bOverride_BloomIntensity（0/1・復帰の真値）
+		const int32 BF = XGearBallFixStage();
+		if (BF != sAppliedBallFix)
+		{
+			sAppliedBallFix = BF;
+			int32 NPP = 0;
+			float Want = 0.f;
+			for (TActorIterator<APostProcessVolume> It(GetWorld()); It; ++It)
+			{
+				APostProcessVolume* PP = *It;
+				if (!PP) { continue; }
+				if (sBaseBloom < 0.f)   // 元の状態を 1 度だけ控える（0 で完全復帰＝画素一致の担保）
+				{
+					sBaseBloomOvr = PP->Settings.bOverride_BloomIntensity ? 1 : 0;
+					sBaseBloom = PP->Settings.BloomIntensity;
+				}
+				if (BF <= 0)   // ロールバック: 元の override 状態と値へ戻す
+				{
+					PP->Settings.bOverride_BloomIntensity = (sBaseBloomOvr != 0);
+					PP->Settings.BloomIntensity = sBaseBloom;
+					Want = sBaseBloom;
+				}
+				else           // 是正: bloom を段階値へ（override 有効化）
+				{
+					Want = (BALLFIX_Bloom[BF] < 0.f) ? sBaseBloom : BALLFIX_Bloom[BF];
+					PP->Settings.bOverride_BloomIntensity = true;
+					PP->Settings.BloomIntensity = Want;
+				}
+				++NPP;
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FEAT] BallFix 段階=%d 適用: 前照灯強度×%.2f/光条×%.2f（A・機体+PE）+ Bloom %.3f→%.3f（B・PP %d基）%s"),
+			       BF, BALLFIX_HlMul[FMath::Clamp(BF, 0, 3)], BALLFIX_VolMul[FMath::Clamp(BF, 0, 3)],
+			       sBaseBloom < 0.f ? 0.f : sBaseBloom, Want, NPP,
+			       BF == 0 ? TEXT("= v42.1 完全復帰（ロールバック）") : TEXT(""));
+		}
+	}
 	if (GXGearSkyLight >= 0.f && !FMath::IsNearlyEqual(GXGearSkyLight, AppliedSkyLight, 0.001f))
 	{
 		AppliedSkyLight = GXGearSkyLight;

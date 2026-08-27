@@ -799,7 +799,22 @@ void AXGearMob::UpdateMobLights()
 	}
 	if (MobHeadlight)
 	{
-		MobHeadlight->SetIntensity(HL_Lm * HL_MobMul * NearK);
+		// 🔴 v42.2 BallFix: PE 前照灯（暖色の球の主因）も強度↓+コーン絞り+光条↓。**基準値から**毎フレーム
+		//   計算する（現在値を読むと段階が毎フレーム重畳して破綻するため）。0=OFF なら素通り = v42.1 完全復帰。
+		float MLm = HL_Lm * HL_MobMul * NearK;
+		float MOuter = HL_OuterDeg;
+		float MVol = HL_VolScatterBot;
+		XGearBallFixHeadlight(MLm, MOuter, MVol);
+		MobHeadlight->SetIntensity(MLm);
+		if (!FMath::IsNearlyEqual(MobHeadlight->OuterConeAngle, MOuter, 0.1f))
+		{
+			MobHeadlight->SetOuterConeAngle(MOuter);
+			MobHeadlight->SetInnerConeAngle(MOuter * (HL_InnerDeg / HL_OuterDeg));
+		}
+		if (!FMath::IsNearlyEqual(MobHeadlight->VolumetricScatteringIntensity, MVol, 0.02f))
+		{
+			MobHeadlight->SetVolumetricScatteringIntensity(MVol);
+		}
 	}
 }
 

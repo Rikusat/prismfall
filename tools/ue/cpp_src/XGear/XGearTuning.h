@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v42.2 (2026-08-27 緊急診断:球体の再同定 xgear.BallHunt=全orb無条件列挙+前方可視プリミティブ画面投影/サイズ無関係 ｜ v42.1: 太陽halo弱化/機体選択UMG化)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v42.3 (2026-08-27 球体是正 A+B:xgear.BallFix 0-3〔0=v42.1完全復帰〕前照灯強度↓+コーン絞りで路面照度維持+光条↓+r.BloomIntensity↓ ｜ v42.2:球体再同定BallHunt)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -711,6 +711,16 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float HL_MobRangeM   = 30.f;
 	constexpr float HL_PitchDeg    = -3.f;     // わずかに路面へ（走路が照る = 「光で走る」）
 	constexpr float HL_ZM          = 0.40f;    // 取付高
+	// 🔴 v42.2 BallFix（球体是正 A+B / Ric 承認 2026-08-27）: 前照灯ブルーム = クリーム球体の是正。
+	//   0=OFF（v42.1 完全復帰・`xgear.BallFix 0` で即戻し）/ 1=弱 / 2=中(既定) / 3=強。
+	//   A: 前照灯強度を数万 lm 帯へ下げ、**コーンを絞って路面中央の照度を保つ**（明るさ≠眩しさの分離）+
+	//      光条(VolumetricScattering)を下げる（フォグの光の球を抑える。路面の面照度には効かない）。
+	//   B: r.BloomIntensity を下げる（執行閃光/金PE/王 など他の強光源のブルームも同時に抑える = 根と表）。
+	//   ※ HL_Lm 等の旧値は不変（保存）。段階は倍率で表現し、0 で 1.0 = 完全復帰（画素一致を保証）。
+	constexpr int32 BALLFIX_Default    = 2;
+	constexpr float BALLFIX_HlMul[4]   = {1.00f, 0.35f, 0.14f, 0.08f};  // A: HL 強度倍率（60万→21万/8.4万/4.8万）
+	constexpr float BALLFIX_VolMul[4]  = {1.00f, 0.55f, 0.30f, 0.18f};  // A: 光条(Vol)倍率（フォグの球を抑える）
+	constexpr float BALLFIX_Bloom[4]   = {-1.f,  0.55f, 0.40f, 0.28f};  // B: r.BloomIntensity（-1=既定復帰）
 	constexpr float VIS_LockBoostMul = 1.8f;   // タスク3: ロックオンの製品表現 = 対象ライト増光
 	constexpr float VIS_LightCullM   = 250.f;  // タスク6: 動的ライトの距離カリング（自機は除外）
 
