@@ -248,6 +248,41 @@ static float SesT(float V31Val, float V30Val)
 	return GXGearV31 ? V31Val : V30Val;
 }
 
+// ================= 🔴 v43 三幕 6:00（docs/43 §2）=========================================
+// マスタートグル。1 = 三幕 6:00 + PE 級表 + 生態構成 + ラストゴールド（既定）。
+// **0 = 旧 8 分へ全時刻・スコア式・湧き構成を即復帰**（ロールバック要件 = docs/43 §8）。
+static int32 GXGearMatchPreset = 1;
+static FAutoConsoleVariableRef CVarXGearMatchPreset(
+	TEXT("xgear.MatchPreset"), GXGearMatchPreset,
+	TEXT("v43: 1=三幕 6:00+級表+生態+ラストゴールド（既定）/ 0=旧 8 分（v31 時間割・比例スコア）へ完全復帰"),
+	ECVF_Default);
+XGEAR5_API bool XGearMatchV43() { return GXGearMatchPreset != 0; }
+// v43/v31/v30 の三段時間割スイッチ（読み手が値を追える一箇所 = ここ）
+static float MSec(float V43Val, float V31Val, float V30Val)
+{
+	return GXGearMatchPreset ? V43Val : SesT(V31Val, V30Val);
+}
+// v43 PE 級（span[m] → 0=S / 1=M / 2=L / 3=XL。docs/43 §3 の閾値 = 単一真実源）
+static int32 V43ClassOfSpan(float SpanM)
+{
+	using namespace XGearTuning;
+	for (int32 c = 0; c < 3; ++c)
+	{
+		if (SpanM < V43::ClassMaxSpan[c]) { return c; }
+	}
+	return 3;
+}
+static const TCHAR* V43ClassName(int32 C)
+{
+	switch (C)
+	{
+	case 0: return TEXT("S");
+	case 1: return TEXT("M");
+	case 2: return TEXT("L");
+	}
+	return TEXT("XL");
+}
+
 // ================= v32 追跡の経済（docs/32）=========================================
 // マスタートグル（0 = v31 挙動へ即戻し。スティール/賞金首/過食/リベンジ/フレアを一括で切る）
 static int32 GXGearV32 = 1;
@@ -365,8 +400,9 @@ APawn* AXGearF1GameMode::SpawnDefaultPawnAtTransform_Implementation(AController*
 
 float AXGearF1GameMode::SessionLimitSec() const
 {
-	// v12（docs/26 §7a Q2）: 8 分 = 収集 4:00 / 圧縮 2:00 / 収束 2:00。すべて CFG
-	return SES_TotalSec;
+	// 🔴 v43（docs/43 §2）: 三幕 6:00（開拓 1:30 / 群雄 2:30 / 王の刻 2:00）。
+	// xgear.MatchPreset 0 = 旧 8 分（v12 = 収集/圧縮/収束）へ即復帰。すべて CFG
+	return MSec(V43::SES_TotalSec, SES_TotalSec, SES_TotalSec);
 }
 
 void AXGearF1GameMode::BeginPlay()
@@ -407,6 +443,7 @@ void AXGearF1GameMode::BeginPlay()
 		UE_LOG(LogTemp, Log, TEXT("[MOB] agent#%d persona 猛=%.2f 欲=%.2f 臆=%.2f"),
 		       i, Brain->Aggression, Brain->Greed, Brain->Caution);
 	}
+
 
 	// ---- v35 セムテックス（docs/35 §1）: 候補スポット群から決定論選択・同時 SMTX_MaxField ----
 	// スポット = 中立リング r=80m の 6 方位（管轄中心と重ならない位相 +30°）。乱数を使わない
@@ -574,6 +611,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickThrall(DeltaSeconds);       // v21 王: 終盤に PE/徘徊機体が取り込まれる（M-3。v31: 240s）
 	TickEvents(DeltaSeconds);       // v31 タスク4: 割り込み事件スケジューラ（[EVENT]）
 	TickPressure(DeltaSeconds);     // v31 タスク5: 無圧時間率（計測のみ / [PRESSURE]）
+	TickV43(DeltaSeconds);          // 🔴 v43: 三幕の生態 + ラストゴールド + [ECON]（docs/43 §2）
 	TickBounty(DeltaSeconds);       // v32 §3: 賞金首（1位 60s 連続 = 隠せない金）
 	TickRevengeRing();              // v32 §5: リベンジマーク（自分にしか見えない赤い細環）
 	TickStealTest(DeltaSeconds);    // v32 §2: スティール検証リグ（v38 §3 で休止 = 粒化）
@@ -1453,6 +1491,16 @@ void AXGearF1GameMode::AppendScreenSummary(TArray<FString>& Out) const
 
 FString AXGearF1GameMode::PhaseName() const
 {
+	// 🔴 v43（docs/43 §2）: 三幕の名で読む（開拓/群雄/王の刻）。preset 0 = 従来名で完全復帰
+	if (GXGearMatchPreset)
+	{
+		switch (CurPhase)
+		{
+		case ESesPhase::Gather:   return TEXT("開拓");
+		case ESesPhase::Compress: return TEXT("群雄");
+		default:                  return TEXT("王の刻");
+		}
+	}
 	switch (CurPhase)
 	{
 	case ESesPhase::Gather:   return TEXT("収集期");
@@ -1781,14 +1829,14 @@ void AXGearF1GameMode::TickKing(float Dt)
 	{
 		return;
 	}
-	const float T = SES_TotalSec - Rem;
+	const float T = SessionLimitSec() - Rem;
 
 	// ---- 視線（docs/30 §4.2 / §3.2 の核）: **常に 1 位を追う** ----------------------
 	// v31: 柱 150s / 視線 180s（前倒し = docs/26 §10）。rig（KingTestSec）は従来どおり
 	const float GazeAt = (GXGearKingTestSec > 0.f)
-		? GXGearKingTestSec + 6.f : SesT(KING_GazeStartSec, V30::KING_GazeStartSec);
+		? GXGearKingTestSec + 6.f : MSec(V43::KING_GazeStartSec, KING_GazeStartSec, V30::KING_GazeStartSec);
 	const float TendAt = (GXGearKingTestSec > 0.f)
-		? GXGearKingTestSec : SesT(KING_TendrilStartSec, V30::KING_TendrilStartSec);
+		? GXGearKingTestSec : MSec(V43::KING_TendrilStartSec, KING_TendrilStartSec, V30::KING_TendrilStartSec);
 	if (T >= GazeAt)
 	{
 		if (!bGazeActive)
@@ -1854,7 +1902,7 @@ void AXGearF1GameMode::TickKing(float Dt)
 	float Dens;
 	if (GXGearV31)
 	{
-		const float MidAt = FMath::Max(SES_CompressEndSec, TendAt + 1.f);   // rig で TendAt>300 でも安全
+		const float MidAt = FMath::Max(MSec(V43::SES_Act2EndSec, SES_CompressEndSec, SES_CompressEndSec), TendAt + 1.f);   // rig で TendAt>300 でも安全
 		if (T < MidAt)
 		{
 			const float K1 = FMath::Clamp((T - TendAt) / FMath::Max(MidAt - TendAt, 1.f), 0.f, 1.f);
@@ -1862,13 +1910,13 @@ void AXGearF1GameMode::TickKing(float Dt)
 		}
 		else
 		{
-			const float K2 = FMath::Clamp((T - MidAt) / FMath::Max(SES_TotalSec - MidAt, 1.f), 0.f, 1.f);
+			const float K2 = FMath::Clamp((T - MidAt) / FMath::Max(SessionLimitSec() - MidAt, 1.f), 0.f, 1.f);
 			Dens = FMath::Lerp(KING_DensityMid, KING_Density1, K2);
 		}
 	}
 	else
 	{
-		const float K = FMath::Clamp((T - TendAt) / FMath::Max(SES_TotalSec - TendAt, 1.f), 0.f, 1.f);
+		const float K = FMath::Clamp((T - TendAt) / FMath::Max(SessionLimitSec() - TendAt, 1.f), 0.f, 1.f);
 		Dens = FMath::Lerp(V30::KING_Density0, KING_Density1, K);
 	}
 	const int32 Target = FMath::Min(int32(Dens * AreaM2 / 100.f * GXGearKingDensity), KING_MaxTendrils);
@@ -2038,10 +2086,10 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[KING] 扉/目/灯 再表示（xgear.KingGateFx 1）"));
 	}
-	const float T = SES_TotalSec - Rem;
+	const float T = SessionLimitSec() - Rem;
 	// v31: 出現 60s（消灯1 と同時）→ シーム +12s → 開扉（相対構造は v29 のまま）
 	const float AppearAt = (GXGearKingTestSec > 0.f)
-		? GXGearKingTestSec : SesT(KING_GateAppearSec, V30::KING_GateAppearSec);
+		? GXGearKingTestSec : MSec(V43::KING_GateAppearSec, KING_GateAppearSec, V30::KING_GateAppearSec);
 	const float SeamAt = AppearAt + (KING_GateSeamSec - KING_GateAppearSec);
 
 	// ---- 段階1: 天に現れる（無音・当たり判定なし・移動に一切干渉しない）----
@@ -2282,10 +2330,10 @@ void AXGearF1GameMode::TickThrall(float Dt)
 	{
 		return;
 	}
-	const float T = SES_TotalSec - Rem;
+	const float T = SessionLimitSec() - Rem;
 	// v31: 240s（前倒し）。暗転で隠さない保証は EVT_BlackoutMinSec(255) がスケジューラ側で持つ
 	const float At = (GXGearKingTestSec > 0.f)
-		? GXGearKingTestSec + 12.f : SesT(KING_ThrallSec, V30::KING_ThrallSec);
+		? GXGearKingTestSec + 12.f : MSec(V43::KING_ThrallSec, KING_ThrallSec, V30::KING_ThrallSec);
 
 	if (GXGearKingThrall != 0 && !bThrallFired && T >= At)
 	{
@@ -2495,10 +2543,10 @@ void AXGearF1GameMode::TickPulse(float Dt)
 	{
 		return;
 	}
-	const float T = SES_TotalSec - Rem;
+	const float T = SessionLimitSec() - Rem;
 	// v31: 54s（扉 60s の 6s 前 = 王が目を覚ます予兆）
 	const float StartAt = (GXGearKingTestSec > 0.f)
-		? GXGearKingTestSec : SesT(KING_PulseStartSec, V30::KING_PulseStartSec);
+		? GXGearKingTestSec : MSec(V43::KING_PulseStartSec, KING_PulseStartSec, V30::KING_PulseStartSec);
 	if (T < StartAt)
 	{
 		return;
@@ -2612,14 +2660,14 @@ bool AXGearF1GameMode::NextSessionEvent(FString& OutName, float& OutSec) const
 	{
 		return false;
 	}
-	const float T = SES_TotalSec - Rem;   // 経過秒
+	const float T = SessionLimitSec() - Rem;   // 経過秒
 	// 🔴 §2.1 計器を狂わせない: HUD の予告時計は**実際の発火時刻**（v31/v30 スイッチ込み）を読む
 	struct FEv { const TCHAR* Name; float At; };
 	const FEv Evs[] = {
-		{ TEXT("弦1 封鎖"), SesT(SES_Chord1Sec, V30::SES_Chord1Sec) },
-		{ TEXT("弦2 封鎖"), SesT(SES_Chord2Sec, V30::SES_Chord2Sec) },
-		{ TEXT("管轄拡大"), SesT(SES_ConvergeFrom, V30::SES_ConvergeFrom) },
-		{ TEXT("収束期"),   SesT(SES_CompressEndSec, V30::SES_ConvergeFrom) },
+		{ TEXT("弦1 封鎖"), MSec(V43::SES_Chord1Sec, SES_Chord1Sec, V30::SES_Chord1Sec) },
+		{ TEXT("弦2 封鎖"), MSec(V43::SES_Chord2Sec, SES_Chord2Sec, V30::SES_Chord2Sec) },
+		{ TEXT("管轄拡大"), MSec(V43::SES_ConvergeFrom, SES_ConvergeFrom, V30::SES_ConvergeFrom) },
+		{ TEXT("第三幕"),   MSec(V43::SES_Act2EndSec, SES_CompressEndSec, V30::SES_ConvergeFrom) },
 	};
 	float Best = 1e9f;
 	const TCHAR* BestName = nullptr;
@@ -2657,18 +2705,270 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, boo
 	// v31 タスク3: 金の PE は ×EVT_GoldScoreMul（強制的な交差点への対価）。
 	// 🔴 取り込み個体が金になった場合は**重ねない**（max）— ×10 の暴騰は序列を 1 撃で壊す
 	const float Span = MobSpanM(MobKey);
+	// 🔴 v43（docs/43 §3）: **級表**（S12/M30/L70/XL150）+ 金 ×3（級表では ×5 が試合を単独で決める）。
+	//   preset 0 = 旧比例式（差し渡し × SCORE_MobPerSpanM・金 ×5）へ完全復帰。thrall ×2 は不変（max 合成）。
+	const float GoldMul = MSec(V43::EVT_GoldScoreMul, EVT_GoldScoreMul, EVT_GoldScoreMul);
 	const float RareMul = FMath::Max(bThrall ? KING_ThrallScoreMul : 1.f,
-	                                 bGold ? EVT_GoldScoreMul : 1.f);
-	const float Pts = Span * SCORE_MobPerSpanM * RareMul;
-	// v35（docs/36 §4）: 入手経路 = 捕獲（式・係数は v25 を継承 = 経済の連続性の分子）
-	UE_LOG(LogTemp, Log, TEXT("[SCORE] PE %s %s 差し渡し %.2fm → %.0f 点%s%s"),
+	                                 bGold ? GoldMul : 1.f);
+	const int32 Cls = V43ClassOfSpan(Span);
+	const float Pts = (GXGearMatchPreset ? V43::ClassPts[Cls] : Span * SCORE_MobPerSpanM) * RareMul;
+	// v35（docs/36 §4）: 入手経路 = 捕獲（v43 = 級表 / preset0 = v25 比例式 = 経済の連続性の分子）
+	UE_LOG(LogTemp, Log, TEXT("[SCORE] PE %s %s %s級 差し渡し %.2fm → %.0f 点%s%s"),
 	       bCapture ? TEXT("捕獲") : TEXT("撃破"),
-	       *MobKey, Span, Pts, bThrall ? TEXT("（取込 ×2）") : TEXT(""),
-	       bGold ? TEXT("（金 ×5）") : TEXT(""));
+	       *MobKey, V43ClassName(Cls), Span, Pts, bThrall ? TEXT("（取込 ×2）") : TEXT(""),
+	       *(bGold ? FString::Printf(TEXT("（金 ×%.0f）"), GoldMul) : FString()));
 	Killer->AddScore(Pts, bGold ? TEXT("PE(金)") : (bThrall ? TEXT("PE(取込)") : TEXT("PE")));
+	// 🔴 v43 §6b: 捕獲完了バナー（級と点を大きく 0.8s。人間にだけ = bot は読まない）
+	if (bCapture && Killer->IsPlayerControlled())
+	{
+		Killer->CaptureBannerT = 0.8f;
+		Killer->CaptureBannerText = FString::Printf(
+			TEXT("%s級 捕獲  +%.0f"), V43ClassName(Cls), Pts);
+	}
 	if (bCapture)
 	{
 		XGearNet::Stats().ScoreSum += Pts;   // 経済の連続性（docs/36 §7）の集計
+	}
+}
+
+// ================= 🔴 v43 三幕の生態（docs/43 §2a・§2b）=========================================
+// スコアの弧は**乗算でなく生態**で作る: 幕ごとに湧く PE の級構成が変わり、終盤ほど 1 捕獲が重い。
+// 王の刻は L/XL が**中央バイアス**で湧く（壺の凝縮）。ラストゴールド 300s = 金 L 中央確定湧き。
+
+int32 AXGearF1GameMode::V43CurrentAct() const
+{
+	const float T = SessionTime();
+	if (T < MSec(V43::SES_Act1EndSec, SES_GatherEndSec, V30::SES_GatherEndSec)) { return 0; }
+	if (T < MSec(V43::SES_Act2EndSec, SES_CompressEndSec, V30::SES_CompressEndSec)) { return 1; }
+	return 2;
+}
+
+void AXGearF1GameMode::V43Census(int32 OutAlive[4], int32& OutTotal) const
+{
+	OutAlive[0] = OutAlive[1] = OutAlive[2] = OutAlive[3] = 0;
+	OutTotal = 0;
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		const float Span = MobSpanM(It->ModelKey);
+		if (Span > 10.f) { continue; }   // APEX（ボス）は生態の外
+		++OutTotal;
+		if (It->MobState != EMobState::Dead)
+		{
+			++OutAlive[V43ClassOfSpan(Span)];
+		}
+	}
+}
+
+FString AXGearF1GameMode::V43PickSpecies(int32 Cls)
+{
+	switch (Cls)
+	{
+	case 0: return TEXT("MON_CRYSTAL_SPIDER");    // S 1.35m
+	case 1: return TEXT("MON_SHARD_GOLEM");       // M 1.80m
+	case 2:                                        // L 2.60/2.60/3.00m（ローテーションで見た目が偏らない）
+	{
+		static const TCHAR* LPool[3] = {TEXT("MON_SHIELD_CRAB"), TEXT("MON_PRISM_SENTRY"),
+		                                TEXT("MON_CRYSTAL_BEHEMOTH")};
+		return LPool[(V43LPickIdx++) % 3];
+	}
+	default: return TEXT("MON_CRUSHER_TITAN");    // XL 4.49m
+	}
+}
+
+void AXGearF1GameMode::V43RespawnSpec(AXGearMob* Mob, FString& OutKey, FVector& OutLocCm,
+                                      bool& bRelocate)
+{
+	OutKey = Mob ? Mob->ModelKey : FString();
+	bRelocate = false;
+	if (!GXGearMatchPreset || !Mob)
+	{
+		return;   // preset 0 = 完全復帰（種は据え置き = 従来の in-place respawn）
+	}
+	const int32 Act = V43CurrentAct();
+	int32 Alive[4], Total = 0;
+	V43Census(Alive, Total);
+	// 目標 = 幕の比率 × 管理個体数。最も不足している級を選ぶ（決定論: 同率は大きい級を優先 =
+	// 「終盤ほど大物」の方向へ倒す）
+	int32 BestCls = 0;
+	float BestDef = -1e9f;
+	for (int32 c = 3; c >= 0; --c)
+	{
+		const float Def = V43::Comp[Act][c] * float(Total) - float(Alive[c]);
+		if (Def > BestDef + 0.01f)
+		{
+			BestDef = Def;
+			BestCls = c;
+		}
+	}
+	OutKey = V43PickSpecies(BestCls);
+	// 王の刻: L/XL は中央バイアス（獲物と危険が同じ場所に凝縮 = §2 表）
+	if (Act == 2 && BestCls >= 2)
+	{
+		const float Ang = FMath::FRandRange(0.f, 2.f * PI);
+		const float R = FMath::FRandRange(V43::CentralMinRM, V43::CentralRM) * M2CM;
+		OutLocCm = FVector(FMath::Cos(Ang) * R, FMath::Sin(Ang) * R, Mob->GetActorLocation().Z);
+		bRelocate = true;
+	}
+}
+
+void AXGearF1GameMode::TickV43(float Dt)
+{
+	const float T = SessionTime();
+	// 🔴 v43 §8 経済シム（xgear.EconSim 1）: プレイヤー機にも agent 脳 = 7 機が同一の脳（計器を揃える）。
+	//   BeginPlay では ExecCmds の cvar 適用前 + プレイヤー pawn 生成前で不発だった → Tick で遅延装着。
+	{
+		extern bool XGearEconSimActive();
+		if (XGearEconSimActive() && T > 1.f)
+		{
+			if (APlayerController* EPC = GetWorld()->GetFirstPlayerController())
+			{
+				if (AXGearPawn* EP = Cast<AXGearPawn>(EPC->GetPawn());
+				    EP && !EP->FindComponentByClass<UXGearBotBrain>())
+				{
+					UXGearBotBrain* B7 = NewObject<UXGearBotBrain>(EP, TEXT("EconSimBrain"));
+					B7->bChasePlayer = false;
+					B7->bAgentMode = true;
+					B7->Aggression = 0.5f;
+					B7->Greed = 0.5f;
+					B7->Caution = 0.5f;
+					B7->RegisterComponent();
+					B7->InitBot(6, 4242, FVector::ZeroVector, F1RoamRadiusM);
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[ECON] EconSim: プレイヤー機にも agent 脳を装着（7 機対称 = §8 の計器）"));
+				}
+			}
+		}
+	}
+	// ---- [ECON] 10s テレメトリ（両 preset で出す = ロールバック比較の計器を同じにする）----
+	if (T >= V43EconLogT && T > 1.f)
+	{
+		V43EconLogT = T + 10.f;
+		TArray<AXGearPawn*> Ps;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			if (!It->bSessionFrozen) { Ps.Add(*It); }
+		}
+		Ps.Sort([](const AXGearPawn& A, const AXGearPawn& B) { return A.Score > B.Score; });
+		FString Row;
+		for (AXGearPawn* P : Ps)
+		{
+			Row += FString::Printf(TEXT("%s:%.0f:e%d,"), *P->GetName(), P->Score, P->EvoStage);
+		}
+		const float Gap12 = (Ps.Num() >= 2) ? (Ps[0]->Score - Ps[1]->Score) : 0.f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ECON] t=%03.0f 幕=%d 先頭=%s gap12=%.0f 撃墜(bot)=%d | %s"),
+		       T, V43CurrentAct() + 1, Ps.Num() ? *Ps[0]->GetName() : TEXT("-"), Gap12,
+		       V43BotShootdowns, *Row);
+		int32 Alive[4], Total = 0;
+		V43Census(Alive, Total);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ECON-PE] t=%03.0f 幕=%d S=%d M=%d L=%d XL=%d / 管理 %d（目標比 S%.0f%% M%.0f%% L%.0f%% XL%.0f%%）"),
+		       T, V43CurrentAct() + 1, Alive[0], Alive[1], Alive[2], Alive[3], Total,
+		       V43::Comp[V43CurrentAct()][0] * 100.f, V43::Comp[V43CurrentAct()][1] * 100.f,
+		       V43::Comp[V43CurrentAct()][2] * 100.f, V43::Comp[V43CurrentAct()][3] * 100.f);
+	}
+	if (!GXGearMatchPreset)
+	{
+		return;   // 以下は v43 のみ（preset 0 = 生態・ラストゴールドなし = 完全復帰）
+	}
+	// ---- 幕1 初期化: 配置ロスターを開拓構成へ（t≈1s・一度きり）----
+	if (!bV43CompInit && T > 1.f)
+	{
+		bV43CompInit = true;
+		int32 Done = 0;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			if (MobSpanM(It->ModelKey) > 10.f) { continue; }
+			FString Key;
+			FVector Loc;
+			bool bRel = false;
+			V43RespawnSpec(*It, Key, Loc, bRel);   // census 逐次更新で目標比へ収束する
+			if (Key != It->ModelKey)
+			{
+				It->RespecModel(Key, nullptr);
+				++Done;
+			}
+		}
+		int32 Alive[4], Total = 0;
+		V43Census(Alive, Total);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ECON] 開拓の生態を初期化: 再構成 %d 体 → S=%d M=%d L=%d XL=%d / %d（目標 S70%% M30%%）"),
+		       Done, Alive[0], Alive[1], Alive[2], Alive[3], Total);
+	}
+	// ---- 幕境界の再構成: Idle・全機体から 30m 超の個体だけを不足級へ（最大 8 体・各境界一度）----
+	const int32 Act = V43CurrentAct();
+	if (Act > 0 && !(V43ActRespecDone & (1 << Act)))
+	{
+		V43ActRespecDone |= (1 << Act);
+		int32 Done = 0;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It && Done < 8; ++It)
+		{
+			AXGearMob* M = *It;
+			if (MobSpanM(M->ModelKey) > 10.f || M->IsLevitating()) { continue; }
+			if (M->MobState != EMobState::Idle && M->MobState != EMobState::Wander
+			    && M->MobState != EMobState::Dead) { continue; }
+			float NearestM = 1e9f;
+			for (TActorIterator<AXGearPawn> Pi(GetWorld()); Pi; ++Pi)
+			{
+				NearestM = FMath::Min(NearestM,
+				                      float(FVector::Dist2D(Pi->GetActorLocation(),
+				                                            M->GetActorLocation()) / M2CM));
+			}
+			if (M->MobState != EMobState::Dead && NearestM < 30.f) { continue; }   // 目の前で変身しない
+			FString Key;
+			FVector Loc;
+			bool bRel = false;
+			V43RespawnSpec(M, Key, Loc, bRel);
+			if (Key != M->ModelKey)
+			{
+				M->RespecModel(Key, bRel ? &Loc : nullptr);
+				++Done;
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[ECON] 幕%d の生態へ再構成 %d 体（Idle・30m 超のみ = 目の前で変身しない）"),
+		       Act + 1, Done);
+	}
+	// ---- §2b ラストゴールド: 300s に金の L 級 1 体が中央に確定湧き（全域告知・×3 = 210 点）----
+	if (!bV43LastGoldDone && T >= V43::LastGoldSec)
+	{
+		bV43LastGoldDone = true;
+		AXGearMob* Pick = nullptr;
+		float BestD = -1.f;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			AXGearMob* M = *It;
+			if (MobSpanM(M->ModelKey) > 10.f || M->IsLevitating() || M->IsGold()) { continue; }
+			if (M->MobState == EMobState::Dead)
+			{
+				Pick = M;   // 死に待ちが最良（誰の目の前でもない）
+				break;
+			}
+			float NearestM = 1e9f;
+			for (TActorIterator<AXGearPawn> Pi(GetWorld()); Pi; ++Pi)
+			{
+				NearestM = FMath::Min(NearestM,
+				                      float(FVector::Dist2D(Pi->GetActorLocation(),
+				                                            M->GetActorLocation()) / M2CM));
+			}
+			if (NearestM > BestD)
+			{
+				BestD = NearestM;
+				Pick = M;
+			}
+		}
+		if (Pick)
+		{
+			const float Ang = FMath::FRandRange(0.f, 2.f * PI);
+			const float R = FMath::FRandRange(V43::CentralMinRM, 40.f) * M2CM;
+			FVector Loc(FMath::Cos(Ang) * R, FMath::Sin(Ang) * R, Pick->GetActorLocation().Z);
+			Pick->RespecModel(TEXT("MON_CRYSTAL_BEHEMOTH"), &Loc);   // L 3.00m = 70 点 ×3 = 210
+			Pick->MakeGoldPermanent();
+			SetAttract(Loc, TEXT("ラストゴールド"));
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[EVENT] 🔴 ラストゴールド t=%.0fs: 金の L 級（%s）が中央 (%.0f,%.0f)m に確定湧き"
+			            "（70×3 = 210 点 = 逆転の一手・全域告知）"),
+			       T, *Pick->ModelKey, Loc.X / M2CM, Loc.Y / M2CM);
+		}
 	}
 }
 
@@ -3125,7 +3425,7 @@ void AXGearF1GameMode::TickBlackout(float Dt)
 	FString StartWhy;
 	if (GXGearV31)
 	{
-		if (BlackoutCount == 0 && T >= BLK_At1Sec)
+		if (BlackoutCount == 0 && T >= MSec(V43::BLK_At1Sec, BLK_At1Sec, BLK_At1Sec))
 		{
 			bWantStart = true;
 			StartWhy = TEXT("消灯1 = 開幕 1 分・扉の出現と同時");
@@ -3256,28 +3556,34 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 		bTimetableLogged = true;
 		struct FTx { const TCHAR* Name; float At; };
 		// 消灯1 と扉は**設計上同時**（v25 の発見の順序）なので 1 事象として数える
-		const FTx Tx[] = {
-			{ TEXT("脈動"),     SesT(KING_PulseStartSec, V30::KING_PulseStartSec) },
-			{ TEXT("消灯1+扉"), SesT(BLK_At1Sec, V30::BLK_At1Sec) },
-			{ TEXT("シーム"),   SesT(KING_GateSeamSec, V30::KING_GateSeamSec) },
-			{ TEXT("弦1予告"),  SesT(SES_Chord1Sec - SES_CloseWarnSec, V30::SES_Chord1Sec - SES_CloseWarnSec) },
-			{ TEXT("弦1封鎖"),  SesT(SES_Chord1Sec, V30::SES_Chord1Sec) },
-			{ TEXT("柱"),       SesT(KING_TendrilStartSec, V30::KING_TendrilStartSec) },
-			{ TEXT("視線"),     SesT(KING_GazeStartSec, V30::KING_GazeStartSec) },
-			{ TEXT("弦2予告"),  SesT(SES_Chord2Sec - SES_CloseWarn2Sec, V30::SES_Chord2Sec - SES_CloseWarnSec) },
-			{ TEXT("弦2封鎖"),  SesT(SES_Chord2Sec, V30::SES_Chord2Sec) },
-			{ TEXT("取り込み"), SesT(KING_ThrallSec, V30::KING_ThrallSec) },
-			{ TEXT("管轄拡大"), SesT(SES_ConvergeFrom, V30::SES_ConvergeFrom) },
-			{ TEXT("収束期"),   SesT(SES_CompressEndSec, V30::SES_CompressEndSec) },
+		// 🔴 v43（docs/43 §2c）: 6:00 版の実効値で**再監査**（4 度の前例 → 5 度目を作らない）
+		TArray<FTx> TxA = {
+			{ TEXT("脈動"),     MSec(V43::KING_PulseStartSec, KING_PulseStartSec, V30::KING_PulseStartSec) },
+			{ TEXT("消灯1+扉"), MSec(V43::BLK_At1Sec, BLK_At1Sec, V30::BLK_At1Sec) },
+			{ TEXT("シーム"),   MSec(V43::KING_GateSeamSec, KING_GateSeamSec, V30::KING_GateSeamSec) },
+			{ TEXT("弦1予告"),  MSec(V43::SES_Chord1Sec - SES_CloseWarnSec, SES_Chord1Sec - SES_CloseWarnSec, V30::SES_Chord1Sec - SES_CloseWarnSec) },
+			{ TEXT("弦1封鎖"),  MSec(V43::SES_Chord1Sec, SES_Chord1Sec, V30::SES_Chord1Sec) },
+			{ TEXT("柱"),       MSec(V43::KING_TendrilStartSec, KING_TendrilStartSec, V30::KING_TendrilStartSec) },
+			{ TEXT("視線"),     MSec(V43::KING_GazeStartSec, KING_GazeStartSec, V30::KING_GazeStartSec) },
+			{ TEXT("弦2予告"),  MSec(V43::SES_Chord2Sec - SES_CloseWarn2Sec, SES_Chord2Sec - SES_CloseWarn2Sec, V30::SES_Chord2Sec - SES_CloseWarnSec) },
+			{ TEXT("弦2封鎖"),  MSec(V43::SES_Chord2Sec, SES_Chord2Sec, V30::SES_Chord2Sec) },
+			{ TEXT("取り込み"), MSec(V43::KING_ThrallSec, KING_ThrallSec, V30::KING_ThrallSec) },
+			{ TEXT("管轄拡大"), MSec(V43::SES_ConvergeFrom, SES_ConvergeFrom, V30::SES_ConvergeFrom) },
+			{ TEXT("第三幕"),   MSec(V43::SES_Act2EndSec, SES_CompressEndSec, V30::SES_CompressEndSec) },
 		};
+		if (GXGearMatchPreset)
+		{
+			TxA.Add({ TEXT("ラストゴールド"), V43::LastGoldSec });   // §2b: 300s の確定湧きも監査対象
+		}
+		const TArray<FTx>& Tx = TxA;
 		FString Line;
 		float MinGap = 1e9f;
 		const TCHAR* MinPair = TEXT("");
 		static FString MinPairBuf;
-		for (int32 i = 0; i < UE_ARRAY_COUNT(Tx); ++i)
+		for (int32 i = 0; i < Tx.Num(); ++i)
 		{
 			Line += FString::Printf(TEXT("%s%s%.0f"), i ? TEXT(" / ") : TEXT(""), Tx[i].Name, Tx[i].At);
-			for (int32 j = i + 1; j < UE_ARRAY_COUNT(Tx); ++j)
+			for (int32 j = i + 1; j < Tx.Num(); ++j)
 			{
 				const float G = FMath::Abs(Tx[j].At - Tx[i].At);
 				if (G < MinGap)
@@ -3289,7 +3595,7 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 			}
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[SESSION] %s 時間割: %s（総枠 %.0fs 不変）"),
-		       GXGearV31 ? TEXT("v31") : TEXT("v30(対照)"), *Line, SES_TotalSec);
+		       GXGearMatchPreset ? TEXT("v43 三幕 6:00") : (GXGearV31 ? TEXT("v31") : TEXT("v30(対照)")), *Line, SessionLimitSec());
 		// 合否は v31 のみ（v30 の弦1 240↔消灯 243 = 3s は「壁を見せてから暗くする」意図的ペアの歴史値）
 		if (!GXGearV31)
 		{
@@ -3311,9 +3617,9 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 
 	// ---- フェーズ遷移（[SESSION] で機械証明）----
 	// v31: 収集 0〜2 分 / 圧縮 2〜5 分 / 収束 5〜8 分（docs/26 §10。v30 = 4/2/2 分）
-	const ESesPhase Want = (T < SesT(SES_GatherEndSec, V30::SES_GatherEndSec)) ? ESesPhase::Gather
-		: (T < SesT(SES_CompressEndSec, V30::SES_CompressEndSec) ? ESesPhase::Compress
-		                                                         : ESesPhase::Converge);
+	const ESesPhase Want = (T < MSec(V43::SES_Act1EndSec, SES_GatherEndSec, V30::SES_GatherEndSec)) ? ESesPhase::Gather
+		: (T < MSec(V43::SES_Act2EndSec, SES_CompressEndSec, V30::SES_CompressEndSec) ? ESesPhase::Compress
+		                                                                              : ESesPhase::Converge);
 	if (Want != CurPhase)
 	{
 		const FString PrevName = PhaseName();
@@ -3321,7 +3627,7 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 		// v31: 管轄拡大はフェーズと切り離されて 246s から先行する（収束期 = スコア ×2.0 の区切り）
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[SESSION] フェーズ → %s（t=%.0fs / 全 %.0fs）%s"),
-		       *PhaseName(), T, SES_TotalSec,
+		       *PhaseName(), T, SessionLimitSec(),
 		       CurPhase == ESesPhase::Converge
 		           ? (GXGearV31 ? TEXT("スコア ×2.0（管轄拡大は 246s から進行中）")
 		                        : TEXT("スコア ×2.0・管轄拡大 開始"))
@@ -3341,9 +3647,9 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 
 	// ---- 弦の封鎖（予告 → 封鎖）----
 	// v31: 弦1 = 120s / 弦2 = 210s。弦2 の予告は 24s（視線 180s と同秒に立てない = 衝突監査）
-	const float CloseAt[2] = {SesT(SES_Chord1Sec, V30::SES_Chord1Sec),
-	                          SesT(SES_Chord2Sec, V30::SES_Chord2Sec)};
-	const float WarnLead[2] = {SES_CloseWarnSec, SesT(SES_CloseWarn2Sec, SES_CloseWarnSec)};
+	const float CloseAt[2] = {MSec(V43::SES_Chord1Sec, SES_Chord1Sec, V30::SES_Chord1Sec),
+	                          MSec(V43::SES_Chord2Sec, SES_Chord2Sec, V30::SES_Chord2Sec)};
+	const float WarnLead[2] = {SES_CloseWarnSec, MSec(SES_CloseWarn2Sec, SES_CloseWarn2Sec, SES_CloseWarnSec)};
 	for (int32 i = 0; i < 2; ++i)
 	{
 		if (!bChordWarned[i] && T >= CloseAt[i] - WarnLead[i])
@@ -3362,7 +3668,7 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 
 	// ---- 管轄半径の線形拡大（中立地帯の消滅）----
 	// v31: 開始 246s（収束期 300s から独立して先行 = 圧の勾配を長く緩く）。完了 480s・×2.8 は不変
-	const float CvFrom = SesT(SES_ConvergeFrom, V30::SES_ConvergeFrom);
+	const float CvFrom = MSec(V43::SES_ConvergeFrom, SES_ConvergeFrom, V30::SES_ConvergeFrom);
 	if (!bConvergeStarted && T >= CvFrom)
 	{
 		bConvergeStarted = true;
@@ -3370,7 +3676,7 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 		       TEXT("[SESSION] 管轄拡大 開始（t=%.0fs → %.0fs で ×%.1f）— 中立地帯が痩せ始める"),
 		       T, SES_ConvergeTo, JUR_ConvergeMul);
 	}
-	const float K = FMath::Clamp((T - CvFrom) / FMath::Max(1.f, SES_ConvergeTo - CvFrom),
+	const float K = FMath::Clamp((T - CvFrom) / FMath::Max(1.f, MSec(V43::SES_ConvergeTo, SES_ConvergeTo, SES_ConvergeTo) - CvFrom),
 	                             0.f, 1.f);
 	const float WantMul = FMath::Lerp(1.f, JUR_ConvergeMul, K);
 	XGearSetJurisdictionMul(WantMul);
@@ -3439,7 +3745,7 @@ void AXGearF1GameMode::BuildEventSchedule()
 		Times.Add(T);
 		T += St.FRandRange(EVT_GapMinSec, EVT_GapMaxSec);
 	}
-	const float LastMax = SES_TotalSec - 18.f;   // 末尾の事件にも最低限の進行窓を残す
+	const float LastMax = SessionLimitSec() - 18.f;   // 末尾の事件にも最低限の進行窓を残す
 	if (Times.Last() > LastMax)
 	{
 		const float Scale = (LastMax - EVT_FirstSec) / (Times.Last() - EVT_FirstSec);
@@ -3492,7 +3798,7 @@ void AXGearF1GameMode::BuildEventSchedule()
 	auto SlotOkFor = [&](int32 Type, float At)
 	{
 		if (Type == 1) { return At < SES_CompressEndSec; }
-		if (Type == 2) { return At >= EVT_BlackoutMinSec; }
+		if (Type == 2) { return At >= MSec(V43::EVT_BlackoutMinSec, EVT_BlackoutMinSec, EVT_BlackoutMinSec); }
 		if (Type == 3) { return At < SES_ConvergeFrom - 25.f; }
 		return true;
 	};
@@ -3564,7 +3870,7 @@ bool AXGearF1GameMode::SortieAllowed() const
 		return false;
 	}
 	const float T = SessionTime();
-	return T > 20.f && T < SesT(SES_ConvergeFrom, V30::SES_ConvergeFrom);
+	return T > 20.f && T < MSec(V43::SES_ConvergeFrom, SES_ConvergeFrom, V30::SES_ConvergeFrom);
 }
 
 void AXGearF1GameMode::NotifyGoldEnd(AXGearMob* M, bool bKilled)
@@ -3783,7 +4089,7 @@ void AXGearF1GameMode::TickEvents(float Dt)
 		EvtActiveIdx = -1;
 	}
 	// セッション末尾のサマリ（8 分無人ランの機械検収 = 全種発火 / 参加率 / 誰も来ない事件）
-	if (T >= SES_TotalSec - 1.5f && EvtFiredCount > 0 && !bEvtSummaryLogged)
+	if (T >= SessionLimitSec() - 1.5f && EvtFiredCount > 0 && !bEvtSummaryLogged)
 	{
 		bEvtSummaryLogged = true;
 		int32 NTypes = 0;
@@ -3901,7 +4207,7 @@ void AXGearF1GameMode::TickPressure(float Dt)
 		PrsWinTotal = PrsWinPressed = 0.f;
 	}
 	// 終了間際に確定サマリ（A/B 比較の一次証拠。目標: 前半 ≤30%）
-	if (T >= SES_TotalSec - 1.5f && !bPrsSummaryLogged)
+	if (T >= SessionLimitSec() - 1.5f && !bPrsSummaryLogged)
 	{
 		bPrsSummaryLogged = true;
 		const float F0 = PrsTotal[0] > 0.f ? 100.f * (1.f - PrsPressed[0] / PrsTotal[0]) : 0.f;

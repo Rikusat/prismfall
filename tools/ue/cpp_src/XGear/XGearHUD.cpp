@@ -180,7 +180,19 @@ void AXGearHUD::DrawSessionBar(AXGearPawn* P)
 	const FString T = Rem < 0.f ? FString(TEXT("--:--"))
 	                            : FString::Printf(TEXT("%d:%02d"), int32(Rem) / 60, int32(Rem) % 60);
 	// 参考画像の「12 | 04:32 | 08」= FFA では **自分のスコア | 残時間 | 順位**
-	const FString SL = FString::Printf(TEXT("%.0f"), P->Score);
+	// 🔴 v43 §6b: スコアのカウントアップ（表示値が実値へ滑らかに追いつく = 獲得が「動いて」見える）
+	const float ScoreDt = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.016f;
+	if (ScoreDisp < 0.f) { ScoreDisp = P->Score; }
+	if (P->Score > ScoreDisp + 0.5f)
+	{
+		ScorePopT = 0.4f;
+		ScoreDisp += FMath::Max((P->Score - ScoreDisp) * FMath::Min(1.f, ScoreDt * 6.f),
+		                        ScoreDt * 30.f);
+		ScoreDisp = FMath::Min(ScoreDisp, P->Score);
+	}
+	else if (P->Score < ScoreDisp) { ScoreDisp = P->Score; }   // リセット/減少は即時（嘘をつかない）
+	ScorePopT = FMath::Max(0.f, ScorePopT - ScoreDt);
+	const FString SL = FString::Printf(TEXT("%.0f"), ScoreDisp);
 	const FString SR = F1 ? FString::Printf(TEXT("%d/%d"), F1->RankOf(P), F1->RankTotal())
 	                      : FString(TEXT("-"));
 	float TW = 0.f, TH = 0.f;
@@ -543,9 +555,31 @@ void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 	const int32 N = FMath::Min(7, XGearProfiles::Num());
 	const int32 Sel = FMath::Clamp(P->PendingProfileIdx, 0, N - 1);
 	const float Remain = bStartWin ? (8.f - GetWorld()->GetTimeSeconds()) : P->DyingRemainSec();
+	const float RemainMax = bStartWin ? 8.f : 15.f;
+	// 🔴 v43 §6a: ライブ回転小窓の RT（実メッシュ = 退行の可視化・v41 §3 の存置）。選択窓の間だけ Ping
+	UTextureRenderTarget2D* LiveRT = nullptr;
+	{
+		if (!GearPreview.IsValid())
+		{
+			for (TActorIterator<AXGearGearPreview> It(GetWorld()); It; ++It) { GearPreview = *It; break; }
+			if (!GearPreview.IsValid())
+			{
+				FActorSpawnParameters SP;
+				SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				GearPreview = GetWorld()->SpawnActor<AXGearGearPreview>(
+					AXGearGearPreview::StaticClass(), FVector(0.f, 0.f, 60000.f), FRotator::ZeroRotator, SP);
+			}
+		}
+		if (GearPreview.IsValid())
+		{
+			GearPreview->Ping(FLinearColor(0.55f, 0.8f, 1.4f), P->PreviewBodyMesh(), P->PreviewBodySpanM());
+			LiveRT = GearPreview->GetRT();
+		}
+	}
 	if (GearSelWidget.IsValid())
 	{
-		GearSelWidget->Refresh(Sel, P->IsDying(), Remain);
+		GearSelWidget->Refresh(P, Sel, P->IsDying(), Remain,
+		                       RemainMax > 0.f ? Remain / RemainMax : 0.f, LiveRT);
 	}
 
 	// 🔴 [FEAT] UI 実在検査（条件② / 不具合27 型の退行防止）:
@@ -569,6 +603,24 @@ void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 			       bValid ? 1 : 0, bInVp ? 1 : 0);
 		}
 	}
+}
+
+// 🔴 v43 §6b: 捕獲完了バナー（級と点を大きく 0.8s・中央上 = スコア獲得の瞬間の演出）
+static void DrawCaptureBanner(AXGearHUD* H, UCanvas* Canvas, AXGearPawn* P)
+{
+	if (!P || P->CaptureBannerT <= 0.f || P->CaptureBannerText.IsEmpty())
+	{
+		return;
+	}
+	const float K = FMath::Clamp(P->CaptureBannerT / 0.8f, 0.f, 1.f);
+	UFont* FL = GEngine->GetLargeFont() ? GEngine->GetLargeFont() : GEngine->GetSmallFont();
+	float TW = 0.f, TH = 0.f;
+	H->GetTextSize(P->CaptureBannerText, TW, TH, FL);
+	const float Scale = 1.25f + 0.35f * FMath::Square(K);   // 出現直後がわずかに大きい = ポップ
+	const float X = Canvas->SizeX * 0.5f - TW * Scale * 0.5f;
+	const float Y = Canvas->SizeY * 0.30f;
+	FLinearColor C(1.f, 0.86f, 0.35f, FMath::Min(1.f, K * 2.f));   // 金系 = 獲得の色
+	H->DrawText(P->CaptureBannerText, C, X, Y, FL, Scale);
 }
 
 void AXGearHUD::DrawActionBar(AXGearPawn* P)
@@ -803,6 +855,7 @@ void AXGearHUD::DrawHUD()
 		DrawBar(24.f, Canvas->SizeY - 70.f, 170.f, 7.f, P->HPn(),
 		        P->HPn() < 0.35f ? WarnC() : FColor(90, 230, 120), FColor(15, 15, 20, 200));
 		DrawWarnings(P);
+	DrawCaptureBanner(this, Canvas, P);   // v43 §6b 捕獲バナー
 		return;
 	}
 	DrawStatusPanel(P);
@@ -902,7 +955,19 @@ void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 		DrawLine(CX + Dir.X * (R - L), CY + Dir.Y * (R - L), CX + Dir.X * R, CY + Dir.Y * R,
 		         FLinearColor(bZoneRed ? FColor(255, 100, 90) : FColor(120, 135, 160)), 2.f);
 	}
-	const float NAng = FMath::DegreesToRadians(A0 - Sweep * Heat);
+	// 🔴 v43 §6b: 針のイージング（表示値が実値へ 12/s で追従 = 機械の針の慣性）+
+	//   過熱閾値を**跨いだ瞬間**の赤フラッシュ（0.35s・状態変化が体で読める）
+	const float NeedleDt = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.016f;
+	GaugeNeedleDisp += (Heat - GaugeNeedleDisp) * FMath::Min(1.f, NeedleDt * 12.f);
+	if (bRed && !bGaugePrevRed) { GaugeRedFlashT = 0.35f; }
+	bGaugePrevRed = bRed;
+	GaugeRedFlashT = FMath::Max(0.f, GaugeRedFlashT - NeedleDt);
+	if (GaugeRedFlashT > 0.f)
+	{
+		const float K = GaugeRedFlashT / 0.35f;
+		DrawRing(CX, CY, R + 6.f, FColor(255, 70, 60), 0.85f * K, 36);
+	}
+	const float NAng = FMath::DegreesToRadians(A0 - Sweep * FMath::Clamp(GaugeNeedleDisp, 0.f, 1.f));
 	const FVector2D ND(FMath::Cos(NAng), -FMath::Sin(NAng));
 	DrawLine(CX, CY, CX + ND.X * (R - 6.f), CY + ND.Y * (R - 6.f), FLinearColor(Face), 3.f);
 	DrawRect(FLinearColor(Face), CX - 2.f, CY - 2.f, 4.f, 4.f);

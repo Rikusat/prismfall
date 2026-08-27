@@ -7,6 +7,7 @@
 #include "Misc/Paths.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
+#include "XGearF1GameMode.h"   // v43 §5-1: bot 撃墜カウンタ
 #include "XGearMob.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
@@ -202,8 +203,19 @@ void AXGearCaptureDrone::BurstBalloon(AXGearPawn* By)
 	bBalloonBurst = true;
 	AXGearShardBurst::SpawnBurst(GetWorld(), GetBalloonLoc(), Tint, 0.5f);
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[NET] 🔴 バルーン破裂（by %s）→ ドローン失速 → PE 落下（中立化・妨害者に得点なし）"),
-	       By ? *By->GetName() : TEXT("?"));
+	       TEXT("[NET] 🔴 バルーン破裂（by %s%s / 獲物の主 %s%s）→ ドローン失速 → PE 落下（中立化・妨害者に得点なし）"),
+	       By ? *By->GetName() : TEXT("?"),
+	       (By && !By->IsPlayerControlled()) ? TEXT("〔bot 撃ち落とし〕") : TEXT(""),
+	       Owner.IsValid() ? *Owner->GetName() : TEXT("?"),
+	       (Owner.IsValid() && Owner->IsPlayerControlled()) ? TEXT("〔プレイヤーの獲物〕") : TEXT(""));
+	// 🔴 v43 §5-1 検証: bot の撃墜数を [ECON] へ（輸送のドラマが全員のものになったかの分子）
+	if (By && !By->IsPlayerControlled())
+	{
+		if (AXGearF1GameMode* GM = AXGearF1GameMode::Get(GetWorld()))
+		{
+			GM->NoteBotShootdown();
+		}
+	}
 	if (AXGearMob* M = Held.Get())
 	{
 		M->KnockDownLevitation(By);   // PE を落とす（撃墜）= Mob 側の帰属クリア

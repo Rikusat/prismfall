@@ -49,7 +49,8 @@ AXGearShardBurst::AXGearShardBurst()
 }
 
 bool AXGearShardBurst::SpawnBurst(UWorld* World, const FVector& Loc, const FLinearColor& Color,
-                                  float ScaleMul)
+                                  float ScaleMul, const FVector* ConeDir, float ConeHalfDeg,
+                                  float CountMul)
 {
 	if (!World || !AXGearGameMode::VisualV8Enabled(World))
 	{
@@ -63,11 +64,12 @@ bool AXGearShardBurst::SpawnBurst(UWorld* World, const FVector& Loc, const FLine
 	{
 		return false;
 	}
-	B->Init(Color, ScaleMul);
+	B->Init(Color, ScaleMul, ConeDir, ConeHalfDeg, CountMul);
 	return true;
 }
 
-void AXGearShardBurst::Init(const FLinearColor& Color, float ScaleMul)
+void AXGearShardBurst::Init(const FLinearColor& Color, float ScaleMul, const FVector* ConeDir,
+                            float ConeHalfDeg, float CountMul)
 {
 	// 🔴 v39 §0c 不具合42（マズル 2 度目）: 旧 `Max(0.3, ScaleMul)` が **下限 0.3 にクランプ**していた —
 	//   マズルを 0.18→0.06 に下げた報告は**この床で無効化**（値はログに出るのに画は変わらない = silent clamp）。
@@ -89,10 +91,16 @@ void AXGearShardBurst::Init(const FLinearColor& Color, float ScaleMul)
 	Flash->SetIntensity(VIS_ShardFlashLm * FlashK);
 
 	FRandomStream Rng(GetUniqueID());   // Date/乱数シードは actor 由来（再現に十分・外部時刻に依存しない）
-	for (int32 i = 0; i < VIS_ShardCount; ++i)
+	const int32 NShard = FMath::Clamp(FMath::RoundToInt(VIS_ShardCount * CountMul), 3, 48);
+	for (int32 i = 0; i < NShard; ++i)
 	{
-		// 放射方向: 全球のやや上向き寄り（雲が視界に残る = 滞留感）
+		// 放射方向: 既定 = 全球のやや上向き寄り（雲が視界に残る = 滞留感）
+		// v43 §6c: ConeDir 指定時 = **衝突法線方向の円錐**（「ぶつかった」の向きが読める火花）
 		FVector Dir = Rng.GetUnitVector();
+		if (ConeDir && !ConeDir->IsNearlyZero())
+		{
+			Dir = Rng.VRandCone(ConeDir->GetSafeNormal(), FMath::DegreesToRadians(ConeHalfDeg));
+		}
 		Dir.Z = FMath::Abs(Dir.Z) * 0.8f + 0.2f;
 		Dir.Normalize();
 		const float Speed = VIS_ShardSpeedMps * Rng.FRandRange(0.35f, 1.0f) * M2CM;

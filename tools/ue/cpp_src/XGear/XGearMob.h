@@ -70,6 +70,11 @@ public:
 	// ---- v31 タスク3/4: 金の PE（材変え + 光 + 追従光柱。スコア ×EVT_GoldScoreMul）----
 	void MakeGold();
 	bool IsGold() const { return bGold; }
+	// 🔴 v43 §2b ラストゴールド: 期限なしの金（捕獲されるまで金のまま = 逆転の一手が消えない）
+	void MakeGoldPermanent();
+	// 🔴 v43 §2a 生態: 種の入れ替え（幕構成へ。メッシュ/スペック/HP/寸法を新種へ焼き直す）。
+	//   NewLocCm 指定時は**巣ごと**移送 = SpawnLoc も移す（RigMoveHome と同じ流儀 = Return 素通りを作らない）
+	void RespecModel(const FString& NewKey, const FVector* NewLocCm);
 
 	// ===== v27 打ち上げ球（docs/31 §2: PE も対象 = Ric 指示）=====
 	// SLOW = 移動速度 ×mul / BLIND = 知覚（近接 aggro 半径）×mul。HP には触れない。
@@ -136,6 +141,10 @@ private:
 	TWeakObjectPtr<AXGearPawn> LevitateBy;
 	float LevitateStartZ = 0.f;
 	float LevitateRiseMps = 3.f;        // v39 §1: 捕獲者のネット Lv 由来の基準浮上速度（span で補正）
+	// 🔴 v43 §3: 級×ネット Lv の浮上所要表（25m 線）。**表の値と実測の一致**を [ECON-RISE] で機械証明
+	double LevitateT0 = 0.0;            // 浮上開始時刻（実測所要 = 完了時刻 − これ）
+	float LevitateExpectSec = 0.f;      // 表から引いた期待所要（v43 のみ・preset0 は 0 = 検査対象外）
+	bool bV43FlatRise = false;          // v43 = 級表の定速（span 除算しない）/ preset0 = 従来式
 	FLinearColor LevitateTint = FLinearColor(0.3f, 0.7f, 1.f);
 	void UpdateLevitateFx();           // 網の自機色に光る（MobGlow を捕獲者色へ）
 	void RestoreMobGlowColor();        // 通常橙へ戻す（撃墜/落下完了時）

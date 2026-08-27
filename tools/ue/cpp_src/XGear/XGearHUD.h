@@ -67,6 +67,12 @@ private:
 	bool bGearSelLogged = false;
 	bool bPrevGearClick = false;   // クリック選択のエッジ検出（押しっぱなしで ApplyProfile を連打しない）
 	bool bGearHeroMissLogged = false;   // v42 §2: ヒーロー画像欠落の 🔴 を 1 度だけ出す（silent にしない）
+	// ---- 🔴 v43 §6b HUD 統一（docs/43 §6b）----
+	float GaugeNeedleDisp = 0.f;    // 針の表示値（イージング = 実値へ 12/s で追従）
+	bool bGaugePrevRed = false;     // 過熱閾値の跨ぎ検出（跨いだ瞬間 = 赤フラッシュ）
+	float GaugeRedFlashT = 0.f;     // 赤フラッシュの残り
+	float ScoreDisp = -1.f;         // スコアのカウントアップ表示値（獲得が「動いて」見える）
+	float ScorePopT = 0.f;          // 獲得ポップ（+N の一瞬の拡大）
 	// 🔴 v42.1 F-2: 機体選択の UMG widget（HUD 本体は Canvas 維持・機体選択のみ UMG）。
 	TWeakObjectPtr<class UXGearGearSelectWidget> GearSelWidget;
 	bool bUmgFeatLogged = false;   // [FEAT] UI 実在検査のログ（不具合27 型退行防止）を 1 度出す

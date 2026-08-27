@@ -29,11 +29,15 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	// 陣営色（自機=青 / 敵=赤 / Guardian 執行=被執行者の色）と体格スケール
-	void Init(const FLinearColor& Color, float ScaleMul);
+	// v43 §6c: ConeDir 指定で**円錐散布**（衝突法線方向へ散る火花）。nullptr = 従来の全球（既存呼び出し不変）。
+	//   CountMul = 量の段階（相対速度 3 段 = docs/43 §6c）。新規ライトは足さない（v30 規約 = 既存 Flash のみ）。
+	void Init(const FLinearColor& Color, float ScaleMul, const FVector* ConeDir = nullptr,
+	          float ConeHalfDeg = 35.f, float CountMul = 1.f);
 
 	// 便利スポーン（VisualV8 off / マテリアル不在なら何もしない）。戻り = 発火したか
 	static bool SpawnBurst(UWorld* World, const FVector& Loc, const FLinearColor& Color,
-	                       float ScaleMul = 1.f);
+	                       float ScaleMul = 1.f, const FVector* ConeDir = nullptr,
+	                       float ConeHalfDeg = 35.f, float CountMul = 1.f);
 
 private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Shards;

@@ -184,6 +184,16 @@ void UXGearMovementComponent::ApplyHoverZ(float Dt, FVector& V)
 	V.Z = (V.Z + HoverStiffness * ErrZ * Dt) / (1.f + HoverDamping * Dt);
 }
 
+// 🔴 v43 §7 操作感プリセット（docs/43 §7 / **設計 + CFG のみ・既定 0 = 現行不変・Ric 実走選択待ち**）
+//   1=A 立ち上がり滑らか（スロットルカーブ γ +0.20 = 出足を線形寄りに）
+//   2=B 旋回キビキビ（ヨー応答 ×1.10・横グリップ ×1.15 = 曲がりの回答が速い）
+//   3=C 重厚（加速 ×0.88・横グリップ ×1.10 = 重いが KB 後の姿勢復帰が早い）
+static int32 GXGearFeelPreset = 0;
+static FAutoConsoleVariableRef CVarXGearFeelPreset(
+	TEXT("xgear.FeelPreset"), GXGearFeelPreset,
+	TEXT("v43 §7: 0=現行（既定・不変）/ 1=A滑らか（γ+0.20）/ 2=Bキビキビ（ヨー×1.10 グリップ×1.15）/ 3=C重厚（加速×0.88 グリップ×1.10）"),
+	ECVF_Cheat);
+
 void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 {
 	// ---- docs/18 §2〜3・§5: 車両相対の縦横力学 ------------------------------------
@@ -205,6 +215,7 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 		                                                            : (1.f - HND_GyroBias);
 		Omega *= Gyro;
 	}
+	if (GXGearFeelPreset == 2) { Omega *= 1.10f; }   // v43 §7 B: 旋回キビキビ（既定 0 = 不変）
 	P->AddActorWorldRotation(FRotator(0.f, Omega * Dt, 0.f));
 	const FVector Head = P->GetActorForwardVector().GetSafeNormal2D();
 
@@ -212,8 +223,9 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	// v9.1 設計変更6（Ric 指示 = 初速から速い）: g をベース底上げ形へ —
 	// g = GBase + (1−GBase)·r^γ。v9.2: preset 0（v8.1 相当）では GBase=0 = 旧式に一致
 	const float GB = bV91 ? HND_GBase : 0.f;
+	const float FeelGamma = HND_Gamma + (GXGearFeelPreset == 1 ? 0.20f : 0.f);   // v43 §7 A（既定 0 = 不変）
 	const float G = GB + (1.f - GB)
-		* FMath::Pow(FMath::Clamp(P->EffRpm(), 0.f, HND_BurstCap), HND_Gamma);
+		* FMath::Pow(FMath::Clamp(P->EffRpm(), 0.f, HND_BurstCap), FeelGamma);
 	const float T = P->HndThrottle;
 	// §2.2 v7.1（設計変更1）: Shift 保持中は前進目標を ×ChargeSpeedCap（持続ブースト。後退には乗せない）
 	const float ChargeMul = (P->bHndCharging && T > 0.f) ? HND_ChargeSpeedCap : 1.f;
@@ -229,6 +241,7 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	else if (FMath::Abs(TgtMps) > FMath::Abs(Fwd) && FMath::Abs(T) > 0.05f)
 	{
 		A = P->AAccEff();
+		if (GXGearFeelPreset == 3) { A *= 0.88f; }   // v43 §7 C: 重厚（既定 0 = 不変）
 		// v8.1 設計変更4-4: ブースト中は低速からでも急加速（0 → 最高速級 ≈ HND_BoostRampSec）
 		if (P->bHndCharging)
 		{
@@ -241,6 +254,8 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	// 旋回の減速は「横成分の消滅」として現れる（射影を全速度にすると slip 角ぶん毎フレーム
 	// 指数減速してしまう — 初回実装の欠陥。縦横分解が docs/18 §3.2 の意図）。
 	float KGrip = HND_KGrip;
+	if (GXGearFeelPreset == 2) { KGrip *= 1.15f; }        // v43 §7 B（既定 0 = 不変）
+	else if (GXGearFeelPreset == 3) { KGrip *= 1.10f; }   // v43 §7 C: 被 KB 後の姿勢復帰を早く
 	if (P->bHndDrifting)
 	{
 		KGrip *= HND_DriftGripMul;

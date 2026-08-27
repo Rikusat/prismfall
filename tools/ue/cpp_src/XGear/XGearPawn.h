@@ -229,6 +229,9 @@ public:
 	float PreviewBodySpanM() const;
 	float NetCdT = 0.f;
 	bool bPrevNetKey = false;
+	// 🔴 v43 §6b: 捕獲完了バナー（級と点を大きく 0.8s = スコア獲得の瞬間が読める）
+	float CaptureBannerT = 0.f;
+	FString CaptureBannerText;
 	// ===== v35 セムテックス（docs/35）=====
 	bool bSemtexHeld = false;
 	float SemtexChargeT = 0.f;            // G 長押しの累積（15→40m の飛距離調整）

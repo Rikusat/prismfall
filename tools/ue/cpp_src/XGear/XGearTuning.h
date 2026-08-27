@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v42.3 (2026-08-27 球体是正 A+B:xgear.BallFix 0-3〔0=v42.1完全復帰〕前照灯強度↓+コーン絞りで路面照度維持+光条↓+r.BloomIntensity↓ ｜ v42.2:球体再同定BallHunt)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v43 (2026-08-27 再設計:三幕6:00 MatchPreset〔0=旧8分完全復帰〕+PE級表S12/M30/L70/XL150 金×3+ラストゴールド300s+収束×2廃止+生態構成+機体v2型名+AI対称性 ｜ v42.3:BallFix)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -392,20 +392,34 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		return (Lv <= 1) ? NET_RiseLv1 : (Lv == 2 ? NET_RiseLv2 : NET_RiseLv3);
 	}
 
-	// ---- 🔴 v40 §2 機体トレードオフの軸→実効値マップ（docs/40 §2）----
-	//   速度軸 1〜5 → 最高速倍率（合計一定なので中央 3 = ×1.0）。射撃軸 → KB/サイズ倍率。
-	//   ネット軸 → ネット Lv 上限（浮上速度の天井）。いずれも「配分の違い」であって総量は不変。
-	inline float ProfileSpeedMul(int32 Axis)   // 1→0.86 / 3→1.0 / 5→1.14
+	// ---- 🔴 v43 §4 機体 v2「型として読める7機」（docs/43 §4 が docs/40 §2 を上書き）----
+	//   9pt/3軸は維持・**効果の幅を体感域まで拡大**。アンカー: 1pt / 3pt / 5pt（2/4pt は線形補間）。
+	//   速度 ×0.94/1.03/1.12・ネット浮上 ×0.80/1.00/1.30 + Lv 上限 2/3/3・射撃 KB ×0.85/1.00/1.30 + 弾倉 −20%/0/+30%。
+	inline float ProfileAxisLerp(int32 Axis, float A1, float A3, float A5)
 	{
-		return 1.0f + 0.07f * (FMath::Clamp(Axis, 1, 5) - 3);
+		const float a = float(FMath::Clamp(Axis, 1, 5));
+		return (a <= 3.f) ? FMath::Lerp(A1, A3, (a - 1.f) / 2.f)
+		                  : FMath::Lerp(A3, A5, (a - 3.f) / 2.f);
 	}
-	inline float ProfileShotMul(int32 Axis)    // 1→0.7 / 3→1.0 / 5→1.3
+	inline float ProfileSpeedMul(int32 Axis)   // v43: 1→0.94 / 3→1.03 / 5→1.12（型が最高速で読める）
 	{
-		return 1.0f + 0.15f * (FMath::Clamp(Axis, 1, 5) - 3);
+		return ProfileAxisLerp(Axis, 0.94f, 1.03f, 1.12f);
 	}
-	inline int32 ProfileNetCap(int32 Axis)     // 1→1 / 2→2 / 3→2 / 4→3 / 5→3（低ネット = 低い天井）
+	inline float ProfileShotMul(int32 Axis)    // v43: KB 1→0.85 / 3→1.00 / 5→1.30
 	{
-		return FMath::Clamp(1 + FMath::FloorToInt(FMath::Clamp(Axis, 1, 5) / 2.f), 1, 3);
+		return ProfileAxisLerp(Axis, 0.85f, 1.00f, 1.30f);
+	}
+	inline float ProfileMagMul(int32 Axis)     // v43 新設: 弾倉 1→0.80（−20%）/ 3→1.00 / 5→1.30（+30%）
+	{
+		return ProfileAxisLerp(Axis, 0.80f, 1.00f, 1.30f);
+	}
+	inline float ProfileNetRiseMul(int32 Axis) // v43 新設: 浮上速度 1→0.80 / 3→1.00 / 5→1.30
+	{
+		return ProfileAxisLerp(Axis, 0.80f, 1.00f, 1.30f);
+	}
+	inline int32 ProfileNetCap(int32 Axis)     // v43: 1〜2pt→Lv2 / 3pt〜→Lv3（docs/43 §4 表）
+	{
+		return (FMath::Clamp(Axis, 1, 5) <= 2) ? 2 : 3;
 	}
 
 	// ---- 🔴 v39 §2 捕獲ドローンとバルーン（docs/39 §2）: 撃ち落としの UX ----
@@ -1137,6 +1151,49 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float KING_ThrallSec     = 378.f;
 		constexpr float KING_PulseStartSec = 237.f;
 		constexpr float KING_Density0      = 0.03f;   // 旧 = 単一 lerp（306s→480s）
+	}
+
+	// ================= 🔴 v43 三幕 6:00（docs/43 §2・§3 / xgear.MatchPreset 1 = 既定）=================
+	//   `xgear.MatchPreset 0` = 旧 8 分（上の素の定数）へ**全時刻を即復帰**（ロールバック要件）。
+	//   スコアの弧は乗算でなく**生態**（幕ごとの湧き構成）で作る。収束 ×2.0 は preset1 で廃止。
+	namespace V43
+	{
+		// ---- 時間割（§2c: 6:00 への再写像・機構は不変）----
+		constexpr float SES_TotalSec       = 360.f;  // 6:00
+		constexpr float SES_Act1EndSec     = 90.f;   // 開拓 0:00–1:30
+		constexpr float SES_Act2EndSec     = 240.f;  // 群雄 1:30–4:00 / 王の刻 4:00–6:00
+		constexpr float BLK_At1Sec         = 45.f;   // 扉 + 消灯1（同時 = v25 の発見の順序）
+		constexpr float KING_PulseStartSec = 39.f;   // 脈動 = 扉の 6s 前（v31 の 54=60−6 と同じ間合い）
+		constexpr float KING_GateAppearSec = 45.f;   // 扉 = 消灯1 と同時（不変の設計）
+		constexpr float KING_GateSeamSec   = 54.f;   // シーム = 扉 +9s（弦1予告 60s と 6s 離す・監査 ≥5）
+		constexpr float SES_Chord1Sec      = 90.f;   // 弦1（予告 30s → 60s）
+		constexpr float KING_TendrilStartSec = 110.f; // 柱
+		constexpr float KING_GazeStartSec  = 135.f;  // 視線
+		constexpr float SES_Chord2Sec      = 165.f;  // 弦2（予告 24s → 141s = 視線と 6s 離す・監査 ≥6）
+		constexpr float KING_ThrallSec     = 190.f;  // 取り込み
+		constexpr float SES_ConvergeFrom   = 200.f;  // 管轄拡大 開始（取り込み 190 と 10s 離す）
+		constexpr float SES_ConvergeTo     = 360.f;  // 拡大完了 = 6:00
+		constexpr float EVT_BlackoutMinSec = 205.f;  // 取り込み直後 15s は暗転で隠さない（v21 同型）
+		constexpr float LastGoldSec        = 300.f;  // §2b ラストゴールド（金 L 中央確定湧き・全域告知）
+		constexpr float EVT_GoldScoreMul   = 3.f;    // §2b: 金 ×5 → ×3（級表では ×5 が単独で試合を決める）
+		// ---- PE スコア級表（§3: サイズ=価値=リスクの一本線）----
+		constexpr float ClassMaxSpan[3]    = {1.8f, 2.4f, 3.2f};        // S/M/L の上限[m]（以上 = XL）
+		constexpr float ClassPts[4]        = {12.f, 30.f, 70.f, 150.f}; // S/M/L/XL
+		// 浮上所要[s]（25m 線・[級][ネットLv-1]）。**表の値と実測の一致**が検証要件（見た目=判定の経済版）
+		constexpr float RiseSec[4][3] = {{10.f, 6.f, 4.f}, {13.f, 8.f, 5.f},
+		                                {17.f, 10.f, 6.5f}, {22.f, 13.f, 8.5f}};
+		// ---- 幕別の湧き構成（§2a: 目標比率 S/M/L/XL・CFG。同時 20 体の表を比率化）----
+		constexpr float Comp[3][4] = {{0.70f, 0.30f, 0.00f, 0.00f},    // 開拓   S14/M6
+		                              {0.40f, 0.40f, 0.17f, 0.03f},    // 群雄   S8/M8/L4(稀XL)
+		                              {0.20f, 0.30f, 0.30f, 0.20f}};   // 王の刻 S4/M6/L6/XL4
+		constexpr float CentralRM          = 70.f;   // 王の刻: L/XL 湧きの中央バイアス半径（壺の凝縮）
+		constexpr float CentralMinRM       = 18.f;   // 中心そのものは避ける（王の柱・turf と重ねない）
+		// ---- §5 AI 対称性（bot の判断 AI のみ・機体挙動は不変）----
+		constexpr float BotShootBalloonRM  = 30.f;   // 撃ち落とし交戦距離（敵対者の浮上ドローン）
+		constexpr float BotShootCdSec      = 4.0f;   // 射撃試行の間隔（頻度 CFG・射撃 pt で短縮。1.6 は完了を全滅させた = 較正1）
+		constexpr float BotNetRM           = 22.f;   // agent のネット射出距離（AutoPilot 24m と同帯）
+		constexpr float BotPreySeekRM      = 60.f;   // 獲物（PE）の索敵半径
+		constexpr float BotOrbSeekRM       = 90.f;   // 粒回収の索敵半径（AGENT_OrbSeekR より広く = §5-3）
 	}
 
 	// ================= v17 ゲーム UI（docs/16 §9 / 参考画像 assets/reference/ui/） =================

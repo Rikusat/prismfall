@@ -20,6 +20,8 @@ XGEAR5_API bool XGearV31Enabled();   // v31 マスタートグル（F1GameMode.c
 
 using namespace XGearTuning;
 
+XGEAR5_API bool XGearMatchV43();   // v43 三幕（XGearF1GameMode.cpp の xgear.MatchPreset）
+
 // bMobAI フラグ（v7 隔離方針）: 0 で FSM を止め静的 PE に退化（VSlice/V0 には Mob を置かないので通常触らない）
 static int32 GXGearMobAI = 1;
 static FAutoConsoleVariableRef CVarXGearMobAI(
@@ -432,6 +434,21 @@ void AXGearMob::StartLevitation(AXGearPawn* Capturer)
 	LevitateTint = Capturer ? Capturer->GetTintColor() : FLinearColor(0.3f, 0.7f, 1.f);
 	// 🔴 v39 §1: 浮上速度 = **捕獲者のネット Lv**（低 Lv ほど遅い = 長く晒される = 撃ち落とされやすい）
 	LevitateRiseMps = Capturer ? Capturer->NetRiseMps() : CAP_RiseMps;
+	// 🔴 v43 §3: **級×ネット Lv の所要表**（25m 線）が正。速度 = 25m / 表[級][Lv]（span 除算なし = 定速）。
+	//   機体 v2 のネット軸（×0.80〜1.30）は所要を割る（= 速い機体は表より速い。期待値も同倍で補正）。
+	LevitateT0 = GetWorld()->GetTimeSeconds();
+	bV43FlatRise = XGearMatchV43();
+	LevitateExpectSec = 0.f;
+	if (bV43FlatRise)
+	{
+		const float Span43 = GameplaySpanM();
+		int32 Cls = 3;
+		for (int32 c = 0; c < 3; ++c) { if (Span43 < V43::ClassMaxSpan[c]) { Cls = c; break; } }
+		const int32 Lv = Capturer ? FMath::Clamp(Capturer->NetLevel, 1, 3) : 1;
+		const float AxisMul = Capturer ? ProfileNetRiseMul(Capturer->ProfileNetAxis()) : 1.f;
+		LevitateExpectSec = V43::RiseSec[Cls][Lv - 1] / FMath::Max(0.05f, AxisMul);
+		LevitateRiseMps = CAP_ScoreLineM / FMath::Max(0.1f, LevitateExpectSec);
+	}
 	SetActorEnableCollision(false);   // 浮上中は Clash/接触の対象外（輸送物）
 	UpdateLevitateFx();
 	// 🔴 v39 §2: 捕獲ドローンを出現させ PE を吊る（バルーンが被弾点・浮上は本 Mob が駆動）
@@ -702,6 +719,87 @@ void AXGearMob::MakeGold()
 	       *ModelKey, EVT_GoldScoreMul, EVT_GoldDurSec, EVT_GoldPillarHM);
 }
 
+// 🔴 v43 §2b ラストゴールド: 期限なしの金。捕獲されるまで金のまま（300s の逆転の一手が消えない）
+void AXGearMob::MakeGoldPermanent()
+{
+	MakeGold();
+	if (bGold)
+	{
+		GoldUntil = 1e12;   // 実質無期限（試合 360s に対し十分）。EndGold は捕獲/撃破時のみ
+	}
+}
+
+// 🔴 v43 §2a 生態: 種の入れ替え。メッシュ/スペック/HP/寸法/巣を新種へ焼き直す（幕の構成 = 生態）。
+//   資産は無加工（一様スケールのみ = v35 と同型）。メッシュが取れない場合は**入れ替えを中止**して
+//   ログ（黙って甘くしない = CLAUDE.md §8。旧種のまま生き続ける = 経済は成立し続ける）。
+void AXGearMob::RespecModel(const FString& NewKey, const FVector* NewLocCm)
+{
+	const XGearTuning::FMobSpec* NewSpec = nullptr;
+	for (const FMobSpec& S : MobSpecs)
+	{
+		if (NewKey == S.Key)
+		{
+			NewSpec = &S;
+			break;
+		}
+	}
+	if (!NewSpec)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[ECON] 🔴 RespecModel: %s に MobSpecs なし → 入れ替え中止"), *NewKey);
+		return;
+	}
+	// メッシュ差し替え（02_import の配置規約 = /Game/XGear/AI/<KEY>/<KEY>_ai/StaticMeshes/<KEY>_ai）
+	const FString MeshPath = FString::Printf(
+		TEXT("/Game/XGear/AI/%s/%s_ai/StaticMeshes/%s_ai.%s_ai"), *NewKey, *NewKey, *NewKey, *NewKey);
+	UStaticMesh* NewMesh = LoadObject<UStaticMesh>(nullptr, *MeshPath);
+	if (!NewMesh)
+	{
+		UE_LOG(LogTemp, Error,
+		       TEXT("[ECON] 🔴 RespecModel: %s のメッシュ不在（%s）→ 入れ替え中止（旧種 %s のまま）"),
+		       *NewKey, *MeshPath, *ModelKey);
+		return;
+	}
+	const FString OldKey = ModelKey;
+	if (Mesh)
+	{
+		Mesh->SetStaticMesh(NewMesh);
+	}
+	ModelKey = NewKey;
+	Spec = NewSpec;
+	MobHealth = Spec->Hp;
+	HealthMax = Spec->Hp;
+	MobMassRel = Spec->Mass;
+	MobEdgeSharpness = Spec->Edge;
+	// 寸法 = MobSpanM を実寸へ焼く（v35 と同一式）
+	{
+		const float Want = MobSpanM(ModelKey);
+		const float Asset = MobAssetSpanM(ModelKey);
+		if (Asset > 0.01f)
+		{
+			SetActorScale3D(FVector(Want / Asset));
+		}
+	}
+	// 巣ごと移送（王の刻の中央バイアス = RigMoveHome と同じ流儀。Return 素通りを作らない）
+	if (NewLocCm)
+	{
+		FVector L = *NewLocCm;
+		L.Z = GroundZ(L.X, L.Y) + 60.f;
+		SetActorLocation(L);
+		SpawnLoc = L;
+		WanderTarget = L;
+	}
+	else
+	{
+		SetActorLocation(SpawnLoc);
+	}
+	SetActorHiddenInGame(false);
+	SetActorEnableCollision(true);
+	SetMobState(EMobState::Idle);
+	UE_LOG(LogTemp, Log, TEXT("[ECON] 生態入れ替え %s → %s（span %.2fm / hp %.0f%s）"),
+	       *OldKey, *ModelKey, MobSpanM(ModelKey), Spec->Hp,
+	       NewLocCm ? TEXT(" / 中央バイアス湧き") : TEXT(""));
+}
+
 void AXGearMob::EndGold(bool bKilled)
 {
 	if (!bGold)
@@ -836,7 +934,10 @@ void AXGearMob::Tick(float DeltaSeconds)
 	{
 		const float Span = FMath::Max(0.5f, GameplaySpanM());
 		// v39 §1: 基準 = 捕獲者のネット Lv 速度 / span 補正（大物ほど遅い）は維持
-		const float RiseMps = FMath::Max(CAP_RiseMinMps, LevitateRiseMps * (CAP_RiseRefSpanM / Span));
+		// 🔴 v43 §3: 級表の**定速**（大物の遅さは表が級で持つ）。preset0 = 従来式へ完全復帰
+		const float RiseMps = bV43FlatRise
+			? LevitateRiseMps
+			: FMath::Max(CAP_RiseMinMps, LevitateRiseMps * (CAP_RiseRefSpanM / Span));
 		FVector L = GetActorLocation();
 		L.Z += RiseMps * M2CM * Dt;
 		SetActorLocation(L);
@@ -847,6 +948,16 @@ void AXGearMob::Tick(float DeltaSeconds)
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[NET] 🔴 浮上完了 %s（%.0fm 到達 / 差し渡し %.2fm / by %s）→ 得点確定 + 専用演出"),
 			       *ModelKey, CAP_ScoreLineM, Span, Cap ? *Cap->GetName() : TEXT("×"));
+			// 🔴 v43 §8: 浮上所要 = 表との実測一致（見た目=判定の経済版）を毎捕獲で機械記録
+			if (LevitateExpectSec > 0.f)
+			{
+				const float ActualSec = float(GetWorld()->GetTimeSeconds() - LevitateT0);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[ECON-RISE] %s 所要 実測 %.2fs / 表 %.2fs（Δ%+.2fs / Lv%d）%s"),
+				       *ModelKey, ActualSec, LevitateExpectSec, ActualSec - LevitateExpectSec,
+				       Cap ? Cap->NetLevel : 0,
+				       FMath::Abs(ActualSec - LevitateExpectSec) <= 0.5f ? TEXT("✅") : TEXT("🔴 表とズレ"));
+			}
 			AXGearShardBurst::SpawnBurst(GetWorld(), L, LevitateTint, 1.4f);
 			bLevitating = false;
 			SetActorEnableCollision(true);
@@ -935,6 +1046,19 @@ void AXGearMob::Tick(float DeltaSeconds)
 	case EMobState::Dead:
 		if (StateT >= Spec->Respawn)
 		{
+			// 🔴 v43 §2a: respawn は幕の生態へ（不足級の種に入れ替わる。preset0 = 従来 in-place）
+			if (AXGearF1GameMode* GM43 = AXGearF1GameMode::Get(GetWorld()))
+			{
+				FString NewKey;
+				FVector NewLoc;
+				bool bRel = false;
+				GM43->V43RespawnSpec(this, NewKey, NewLoc, bRel);
+				if (!NewKey.IsEmpty() && NewKey != ModelKey)
+				{
+					RespecModel(NewKey, bRel ? &NewLoc : nullptr);
+					return;   // RespecModel が Idle 復帰まで面倒を見る
+				}
+			}
 			MobHealth = Spec->Hp;
 			SetActorLocation(SpawnLoc);
 			SetActorHiddenInGame(false);

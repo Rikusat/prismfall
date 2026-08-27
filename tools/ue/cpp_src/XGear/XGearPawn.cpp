@@ -88,6 +88,14 @@ static FAutoConsoleVariableRef CVarXGearHandlingV2(
 	TEXT("xgear.HandlingV2"), GXGearHandlingV2,
 	TEXT("docs/18 handling: -1=auto(F1 only), 0=off, 1=on"));
 static int32 GXGearAutoPilot = 0;
+// 🔴 v43 §8 経済シム: 1 = **プレイヤー機も agent 脳**で駆動（AutoPilot の専用ネット/移動を無効化 =
+//   7 機が同一の脳 = 計器を揃える。較正②の実測: AutoPilot 直進ネットのプレイヤー機だけ 1543 点 vs
+//   agent 502 点 = 脳の非対称が gap@270 の主因だった）。0 = 従来（実プレイ・従来スモーク不変）
+static int32 GXGearEconSim = 0;
+static FAutoConsoleVariableRef CVarXGearEconSim(
+	TEXT("xgear.EconSim"), GXGearEconSim,
+	TEXT("v43 §8: 1=経済シム（プレイヤー機も agent 脳 = 7 機対称）/ 0=従来（既定）"), ECVF_Cheat);
+XGEAR5_API bool XGearEconSimActive() { return GXGearEconSim != 0; }
 static FAutoConsoleVariableRef CVarXGearAutoPilot(
 	TEXT("xgear.AutoPilot"), GXGearAutoPilot,
 	TEXT("1 = scripted input bot on player pawn (unattended smoke/bench)"));
@@ -520,6 +528,8 @@ static FAutoConsoleVariableRef CVarXGearHeadlight(
 	TEXT("1 = machine headlights on (player strong / enemies+PE weak). rig compares collisions on/off"));
 bool XGearHeadlightOn() { return GXGearHeadlight != 0; }
 
+XGEAR5_API bool XGearMatchV43();   // v43 三幕（XGearF1GameMode.cpp / docs/43）
+
 // 🔴 v42.2 BallFix（球体是正 A+B / Ric 承認）: 前照灯ブルームの段階抑制。0=OFF(v42.1 完全復帰)/1弱/2中(既定)/3強。
 //   `xgear.BallFix 0` で前照灯・光条・ブルームすべて v42.1 相当へ即戻し（不合格時のロールバック要件）。
 static int32 GXGearBallFix = XGearTuning::BALLFIX_Default;
@@ -721,7 +731,10 @@ void AXGearPawn::BeginPlay()
 	//   プレイヤーは既定 0（バランス）= §3 のリスポーン選択 UI で乗り換える。ApplyProfile は evo/ネット Lv も整える
 	if (!IsPlayerControlled())
 	{
-		ApplyProfile(int32(GetUniqueID() % uint32(FMath::Max(1, XGearProfiles::Num()))), TEXT("AI 決定論割当"));
+		// 🔴 v43 §5: GetUniqueID の mod は衝突して**全員同型**になり得た（実測 = 運び屋 ×3）。
+		//   周回カウンタで 7 型を必ず一巡させる（経済シムの多様性 = 型の対戦が試合展開を作る）
+		static int32 SProfAssign = 0;
+		ApplyProfile(SProfAssign++ % FMath::Max(1, XGearProfiles::Num()), TEXT("AI 決定論割当"));
 	}
 	else
 	{
@@ -2472,8 +2485,8 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		}
 	}
 	// ---- v35 AutoPilot のネット狩り（無人ランの経済計測 = docs/36 §7「経済の連続性」の分子）----
-	if (GXGearAutoPilot && Cast<APlayerController>(GetController()) && !bDying && FlipT <= 0.f
-	    && NetCdT <= 0.f && GXGearNetTest <= 0.f)
+	if (GXGearAutoPilot && !GXGearEconSim && Cast<APlayerController>(GetController()) && !bDying
+	    && FlipT <= 0.f && NetCdT <= 0.f && GXGearNetTest <= 0.f)
 	{
 		AXGearMob* Best = nullptr;
 		float BestD = 24.f;   // 射程 28m の内側で捕獲可能な最寄りへ
@@ -2510,6 +2523,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	// ---- v38 §6 近接ブレード: CD 減衰 + 展開中の斬撃（4m 内の機体へ 1 回ずつ KB+チップ）----
 	BladeMeleeCd = FMath::Max(0.f, BladeMeleeCd - DeltaSeconds);
 	RejectFlashT = FMath::Max(0.f, RejectFlashT - DeltaSeconds);   // v41.1: 拒否明滅の減衰
+	CaptureBannerT = FMath::Max(0.f, CaptureBannerT - DeltaSeconds);   // v43 §6b: 捕獲バナー
 	RejectSoundCd = FMath::Max(0.f, RejectSoundCd - DeltaSeconds); // v41.1: 拒否音の間引き
 	BladeLungeT = FMath::Max(0.f, BladeLungeT - DeltaSeconds);     // v42 §1②: 薙ぎの傾き動作の減衰
 	// 🔴 v40 §3: リスポーン待機中（bDying）+ 開始窓（<8s）に**次の機体を選ぶ**（数字キー 1〜N）。
@@ -4165,7 +4179,9 @@ void AXGearPawn::AddScore(float Base, const TCHAR* Why)
 	const bool bUpsetB = (FString(Why) == TEXT("UPSET_B"));   // v32 §3: 賞金首を討った下剋上
 	if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
 	{
-		if (F1->IsConvergePhase())
+		// 🔴 v43 §2a: 時限倍率は使わない（帳簿が濁る）— 弧は幕の生態（湧き構成）が作る。
+		//   preset 0 = 収束 ×2.0 へ完全復帰（v12 の帳簿）
+		if (F1->IsConvergePhase() && !XGearMatchV43())
 		{
 			Mul *= SCORE_ConvergeMul;
 			Tag += TEXT(" 収束×2.0");
@@ -5280,6 +5296,13 @@ void AXGearPawn::PollInput(float Dt)
 	// v7.0: 無人スモーク/ベンチ（A-3）— スクリプト入力がプレイヤー入力を置換
 	if (GXGearAutoPilot)
 	{
+		if (GXGearEconSim)
+		{
+			// 🔴 v43 §8: 経済シムはプレイヤー機も agent 脳（SetBotDrive）= 7 機対称の計器
+			MoveInputWorld = BotMoveInput;
+			bBraking = bBotBrake;
+			return;
+		}
 		AutoPilot(Dt);
 		return;
 	}
@@ -5760,6 +5783,33 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 		}
 	}
 
+	// ---- 🔴 v43 §6c 衝突火花の UX: 量/大きさ = 相対速度 3 段・色 = 両機 tint 混合・
+	//      衝突法線の円錐散布（ShardBurst 流用 = 新規ライト禁止 v30 規約）+ 微振動（提示のみ）+ 音強弱 ----
+	if (OtherPawn)
+	{
+		// 🔴 relV 実測 0.0（解決フェーズでは速度が消費済み）→ 強度源 = **KbSpeedMps**
+		//   （ClashPower から算出済みの衝撃量 = RPM×質量×角度の総和。ゲーム自身の「ぶつかりの強さ」）
+		const float RelMps = KbSpeedMps;
+		const int32 Tier = (RelMps < 4.f) ? 1 : (RelMps < 8.f) ? 2 : 3;
+		const FLinearColor MixCol = (GetTintColor() + OtherPawn->GetTintColor()) * 0.5f;
+		const FVector MidLoc = (GetActorLocation() + OtherPawn->GetActorLocation()) * 0.5f;
+		FVector ConeAxis = AwayFromWinner + FVector(0.f, 0.f, 0.55f);   // やや上向き = チェイスカムで読める
+		AXGearShardBurst::SpawnBurst(GetWorld(), MidLoc, MixCol,
+		                             0.10f + 0.10f * Tier,          // 大きさ 3 段（0.2/0.3/0.4）
+		                             &ConeAxis, 38.f,
+		                             0.35f + 0.35f * Tier);         // 量 3 段（×0.7/1.05/1.4）
+		// カメラ微振動（4 frame ≈ 0.07s・**提示のみ** = 既存 ShakeTimer の間借り。挙動・照準は不変）
+		const float ShakeSec = 0.05f + 0.01f * Tier;
+		ShakeTimer = FMath::Max(ShakeTimer, ShakeSec);
+		OtherPawn->ShakeTimer = FMath::Max(OtherPawn->ShakeTimer, ShakeSec);
+		// 接触音の強弱（tier で音量・180Hz）。🔴 **人間プレイヤーのみ**（v41.1 と同じゲート —
+		//   bot ×6 が毎クラッシュ合成音を起動する経路は headless 音声のハング容疑 = iter3 run2 実測）
+		if (IsPlayerControlled()) { PlayFeedbackThump(0.25f * Tier, 180.f, TEXT("CLASH")); }
+		if (OtherPawn->IsPlayerControlled()) { OtherPawn->PlayFeedbackThump(0.25f * Tier, 180.f, TEXT("CLASH")); }
+		UE_LOG(LogTemp, Log, TEXT("[HND] v43 衝突火花 tier=%d relV=%.1fm/s（量×%.2f 大きさ×%.2f）"),
+		       Tier, RelMps, 0.35f + 0.35f * Tier, 0.10f + 0.10f * Tier);
+	}
+
 	const FString Text = FString::Printf(
 		TEXT("CLASH %s vs %s | P=%.3f / %.3f  D=%.3f (max %.2f) | AF=%.1f/%.1f SpinRel=%.2f | wouldbeHP=%.3f kb=%.1fm/s"),
 		*GetName(), *Other->GetName(), PMine, PTheirs, Delta, ClashPowerMax,
@@ -6009,7 +6059,9 @@ bool AXGearPawn::TryFireShot(const TCHAR* Why, const FVector* DirOverride)
 		return false;
 	}
 	// v35 §5: 弾倉 = evo 倍率（+40%/+80% = 発数を増やす → 単価を 1/mult に。registry 表が真実源）
-	const float Cost = SHOT_RpmCost / XGearEvoCombat::Row(EvoStage).MagMult;
+	// 🔴 v43 §4: 弾倉 = evo 倍率 × **機体の射撃軸**（1pt −20% / 3pt ±0 / 5pt +30% = docs/43 §4 表）
+	const float Cost = SHOT_RpmCost
+		/ (XGearEvoCombat::Row(EvoStage).MagMult * ProfileMagMul(ProfileShotAxis()));
 	const float RpmBefore = RPMn;
 	RPMn = FMath::Max(0.f, RPMn - Cost);
 	XGearShot::Stats().RpmSpent += RpmBefore - RPMn;
@@ -6129,8 +6181,9 @@ float AXGearPawn::NetSizeM() const
 float AXGearPawn::NetRiseMps() const
 {
 	// 🔴 v39 §1: ネット Lv の基準浮上速度。リグ（xgear.NetLvForce 1〜3）で Lv 別実測できる
+	// 🔴 v43 §4: ネット軸の浮上倍率（1pt ×0.80 / 3pt ×1.00 / 5pt ×1.30）。運び屋 = 大物を最速で空へ
 	const int32 Lv = (GXGearNetLvForce > 0 && IsPlayerControlled()) ? GXGearNetLvForce : NetLevel;
-	return NetRiseByLv(Lv);
+	return NetRiseByLv(Lv) * ProfileNetRiseMul(ProfileNetAxis());
 }
 
 // ---- 🔴 v40 §2 機体トレードオフ profile ------------------------------------------------
@@ -6419,6 +6472,14 @@ void AXGearPawn::BallHunt()
 void AXGearPawn::NotifyReject(const TCHAR* IconKey, int32 Reason, const TCHAR* Why)
 {
 	if (!IsPlayerControlled())
+	{
+		return;
+	}
+	// 🔴 v43 §8: EconSim（プレイヤー機 = agent 脳）では拒否フィードバックを出さない。
+	//   agent は CD 中も 0.5s ごとに試行する = 低音+明滅が**常時スパム**になり、headless 合成音の
+	//   ハング容疑（iter3 で 3/6 ラン凍結）。人間がいないシムに体感フィードバックは不要。
+	extern bool XGearEconSimActive();
+	if (XGearEconSimActive())
 	{
 		return;
 	}

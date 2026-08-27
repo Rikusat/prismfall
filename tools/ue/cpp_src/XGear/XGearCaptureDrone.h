@@ -34,6 +34,8 @@ public:
 	bool IsBalloonLive() const { return bActive && !bBalloonBurst; }
 	// バルーン破裂 → PE を落とす（撃墜）。妨害者に得点は入らない（Mob 側の帰属クリアが担う）
 	void BurstBalloon(AXGearPawn* By);
+	// 🔴 v43 §5-1: bot の撃ち落とし判断用（自分の獲物は撃たない = 所有者の同定）
+	AXGearPawn* DroneOwner() const { return Owner.Get(); }
 	// registry スロット（DRONE_01_std）。glb 到着まで STD_PROXY = engine メッシュ
 	static UStaticMesh* ResolveDroneMesh(bool& bOutGlb);
 

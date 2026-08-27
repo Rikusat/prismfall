@@ -9,6 +9,8 @@
 XGEAR5_API bool XGearIsThrallActive();
 #include "XGearF1GameMode.h"
 #include "XGearFlare.h"   // v32 §6 フレア（偽の光に騙される側）
+#include "XGearCaptureDrone.h"   // v43 §5-1: 撃ち落とし（敵対者の浮上ドローン）
+#include "XGearMob.h"            // v43 §5-2: 級選択（ネット pt に応じた獲物）
 #include "XGearOrb.h"
 #include "XGearPickup.h"
 #include "XGearTuning.h"
@@ -224,6 +226,87 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		bEvtReactLogged = false;
 	}
 
+	// ---- 🔴 v43 §5-1 撃ち落とし: 敵対者の浮上ドローンが射程内なら、バルーンを狙って射撃 ----
+	//   優先度 = 射撃 pt に比例（間隔 = BotShootCdSec × 3 / pt）。妨害得点なしの原則は不変。
+	//   FLEE 中は撃たない（命が先）。RPM 残量ゲート = 失速圏へ自分から落ちない（>0.55）。
+	BotShootCd -= Dt;
+	BotNetCd -= Dt;
+	if (AgentState != 2 && BotShootCd <= 0.f && P->RPMn > 0.55f)
+	{
+		AXGearCaptureDrone* TgtD = nullptr;
+		float BestDD = V43::BotShootBalloonRM;
+		for (TActorIterator<AXGearCaptureDrone> Di(GetWorld()); Di; ++Di)
+		{
+			if (!Di->IsBalloonLive() || Di->DroneOwner() == P)
+			{
+				continue;   // 自分の獲物は撃たない
+			}
+			const float D = FVector::Dist(Di->GetBalloonLoc(), MyLoc) / M2CM;
+			if (D < BestDD)
+			{
+				BestDD = D;
+				TgtD = *Di;
+			}
+		}
+		if (TgtD)
+		{
+			const FVector Aim = (TgtD->GetBalloonLoc() - (MyLoc + FVector(0.f, 0.f, 60.f)))
+				.GetSafeNormal();
+			if (P->TryFireShot(TEXT("v43 撃ち落とし"), &Aim))
+			{
+				BotShootCd = V43::BotShootCdSec * 3.f / float(FMath::Max(1, P->ProfileShotAxis()));
+				if (!bShootLogged)
+				{
+					bShootLogged = true;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[MOB] agent %s(%s) が敵対者のバルーンを狙撃（%.0fm / 射撃%d = 間隔 %.1fs）— 輸送のドラマの対称化"),
+					       *P->GetName(), ArchetypeName(), BestDD, P->ProfileShotAxis(), BotShootCd);
+				}
+			}
+			else
+			{
+				BotShootCd = 0.8f;   // 失速圏などで撃てない → 少し置いて再試行
+			}
+		}
+	}
+
+	// ---- 🔴 v43 §5-2 機会主義ネット（較正②）: 射程内の最寄り PE へ状態を問わず射出（FLEE のみ除外）。
+	//   較正①の実測 = AutoPilot プレイヤー 1632 点 vs agent 130 点（gap@270 1805）。原因は
+	//   「プレイヤー機だけ常時ネット」の非対称。**同じ機会**を与える（優先目標の級選択は下の goal が担う）
+	if (AgentState != 2 && P->NetCdT <= 0.f && BotNetCd <= 0.f)
+	{
+		AXGearMob* NetTgt = nullptr;
+		float NetBestD = V43::BotNetRM;
+		for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
+		{
+			if (Mi->MobState == EMobState::Dead || Mi->MobState == EMobState::Return
+			    || Mi->IsLevitating() || Mi->GameplaySpanM() > 10.f)
+			{
+				continue;
+			}
+			const float D = FVector::Dist2D(Mi->GetActorLocation(), MyLoc) / M2CM;
+			if (D < NetBestD)
+			{
+				NetBestD = D;
+				NetTgt = *Mi;
+			}
+		}
+		if (NetTgt)
+		{
+			const FVector Aim = (NetTgt->GetActorLocation() - MyLoc).GetSafeNormal2D();
+			P->TryLaunchNet(TEXT("v43 agent 機会ネット"), &Aim);
+			BotNetCd = 0.5f;
+			if (!bPreyLogged)
+			{
+				bPreyLogged = true;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[MOB] agent %s(%s) が級選択でネット（%s %.2fm 級 / ネット%d）— 収入の動詞が全員のものに"),
+				       *P->GetName(), ArchetypeName(), *NetTgt->ModelKey,
+				       NetTgt->GameplaySpanM(), P->ProfileNetAxis());
+			}
+		}
+	}
+
 	// 目標決定
 	FVector Goal = MyLoc + P->GetActorForwardVector() * 500.f;
 	bool bCharge = false;
@@ -311,6 +394,43 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		//  ・FLEE は **管轄を逃げ込み先として選ぶ**（自分も危険だが、追手も入って来られない）
 		float Best = 1e18f;
 		bool bBestIsOrb = false;
+		// ---- 🔴 v43 §5-2 級選択: 自分のネット pt に応じた級を狙う（運び屋は早くから L を狙う）----
+		//   好み級 = ネット pt 1-2 → S/M・3 → M/L・4-5 → L/XL。好みは距離を割り引く（読める個性）。
+		AXGearMob* PreyBest = nullptr;
+		float PreyBestW = 1e18f;
+		if (AgentState != 2)
+		{
+			const int32 NetPt = P->ProfileNetAxis();
+			for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
+			{
+				AXGearMob* M = *Mi;
+				if (M->MobState == EMobState::Dead || M->MobState == EMobState::Return
+				    || M->IsLevitating())
+				{
+					continue;
+				}
+				const float Span = M->GameplaySpanM();
+				if (Span > 10.f) { continue; }   // APEX は獲物ではない
+				const float DM = FVector::Dist2D(M->GetActorLocation(), MyLoc) / M2CM;
+				if (DM > V43::BotPreySeekRM) { continue; }
+				int32 Cls = 3;
+				for (int32 c = 0; c < 3; ++c) { if (Span < V43::ClassMaxSpan[c]) { Cls = c; break; } }
+				const bool bPrefer = (NetPt <= 2) ? (Cls <= 1) : (NetPt == 3) ? (Cls == 1 || Cls == 2)
+				                                                              : (Cls >= 2);
+				float W = DM * M2CM * (bPrefer ? 0.55f : 1.35f);
+				if (M->IsGold()) { W *= 0.4f; }   // 金は皆の的（事件吸引と同じ方向）
+				if (W < PreyBestW)
+				{
+					PreyBestW = W;
+					PreyBest = M;
+				}
+			}
+		}
+		if (PreyBest)
+		{
+			Best = PreyBestW;
+			Goal = PreyBest->GetActorLocation();
+		}
 		for (TActorIterator<AXGearPickup> It(GetWorld()); It; ++It)
 		{
 			if (It->IsHidden())
@@ -341,7 +461,8 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 				continue;
 			}
 			const float DM = FVector::Dist2D(It->GetActorLocation(), MyLoc) / M2CM;
-			if (DM > AGENT_OrbSeekR)
+			// 🔴 v43 §5-3: 索敵 AGENT_OrbSeekR → BotOrbSeekRM（90m）。執行現場の粒へ bot も向かう
+			if (DM > V43::BotOrbSeekRM)
 			{
 				continue;
 			}

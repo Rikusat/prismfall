@@ -51,6 +51,14 @@ public:
 	                   const FString& MobKey = FString(), bool bGold = false,
 	                   bool bCapture = false);   // v35: 捕獲が正（docs/36 §4 = スコア経路の置換）
 
+	// ===== 🔴 v43 三幕の生態（docs/43 §2a）: 幕ごとの湧き構成 + ラストゴールド + [ECON] 計測 =====
+	// PE の respawn 時に呼ばれ、幕の目標構成（S/M/L/XL 比率）への不足級から次の種を決める。
+	// bRelocate = 王の刻の L/XL は**中央バイアス**で湧く（壺の凝縮 = §2 表の「中央寄り」）
+	void V43RespawnSpec(class AXGearMob* Mob, FString& OutKey, FVector& OutLocCm, bool& bRelocate);
+	void TickV43(float Dt);                 // 幕1 初期化 / 幕境界の再構成 / ラストゴールド / [ECON]
+	int32 V43CurrentAct() const;            // 0=開拓 / 1=群雄 / 2=王の刻（preset0 でもフェーズから写像）
+	void NoteBotShootdown() { ++V43BotShootdowns; }   // §5 検証: bot の撃ち落とし発生数
+
 	// ===== v35 セムテックス湧き（docs/35 §1 = 同時 2・拾得から 50s 再湧き・決定論スポット）=====
 	void SpawnSemtexPickup();
 	TArray<FVector> SmtxSpots;
@@ -178,6 +186,15 @@ private:
 	bool bFeatAudited = false;            // 🔴 不具合42: v39 §0b 製品パス実在ゲート（[FEAT]）を一度だけ
 	float FeatCensusT = 0.f;              // 🔴 不具合43: v40 §0b 定期 census（大球体が「いつ湧くか」を時系列で）
 	bool bFeatUiChecked = false;         // 🔴 v42.1 F-2: UI 実在検査（機体選択 UMG）を開始窓で 1 度（条件②）
+	// ---- 🔴 v43 三幕の生態（docs/43）----
+	bool bV43CompInit = false;           // 幕1 開始時に配置ロスターを開拓構成へ（一度きり）
+	int32 V43ActRespecDone = 0;          // 幕境界の再構成を各境界一度だけ（1<<act のビット）
+	bool bV43LastGoldDone = false;       // ラストゴールド（300s）を一度だけ
+	float V43EconLogT = 0.f;             // [ECON] 10s テレメトリの次回時刻
+	int32 V43LPickIdx = 0;               // L 級の種ローテーション（CRAB/SENTRY/BEHEMOTH）
+	int32 V43BotShootdowns = 0;          // §5 検証: bot の撃ち落とし数（[ECON] へ）
+	void V43Census(int32 OutAlive[4], int32& OutTotal) const;   // 級別の生存数（APEX 除外）
+	FString V43PickSpecies(int32 Cls);   // 級 → 種（L はローテーション）
 	TMap<TObjectPtr<AActor>, float> BlkBaseLux;   // 停電前の素の強度（戻す時の真値）
 	float BlkSunLux = -1.f;
 	float BlkSkyLux = -1.f;

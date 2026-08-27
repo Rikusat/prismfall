@@ -19,6 +19,7 @@ public class XGear5 : ModuleRules
 			"GameplayStateTreeModule",
 			"UMG",
 			"Slate",
+			"SlateCore",       // v43 §6a: UMG C++ 構築の直描画（FSlateDrawElement/FSlateBrush 直呼び）
 			"RenderCore",      // v13: GGameThreadTime / GRenderThreadTime（律速の切り分け）
 			"RHI",             // v13: GGPUFrameTime（GPU 律速の判定）
 			// v26 音（docs/29 / 裁定 S2）: USynthComponent による**手続き型合成**。
