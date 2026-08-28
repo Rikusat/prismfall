@@ -944,12 +944,14 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 						// 🔴 v45.1（裁定 案B）: 結晶ピックアップは正規から**除外**。クリスタルは撤去済みが
 						//   正（0 が条件）で、居れば 🔴 名指し。シャード（bShard = 執行痕・15s 消滅）は正規。
 						const bool bSky = SzM > 1000.f;
+						// 🔴 v46.1: 機雷（Mine）を正規から**除外** — 全撤去済みが正（居れば 🔴 名指し =
+						//   球体禁止法 docs/13 §20。クリスタル（v45.1）と同じ「ゼロが正」の型）
 						bool bReg = bSky
 							|| Cls.Contains(TEXT("CaptureDrone")) || Cls.Contains(TEXT("TurfBall"))
 							|| Cls.Contains(TEXT("CaptureNet")) || Cls.Contains(TEXT("NetBall"))
 							|| Cls.Contains(TEXT("ItemPickup")) || Cls.Contains(TEXT("SemtexPickup"))
 							|| Cls.Contains(TEXT("SemtexProj"))
-							|| Cls.Contains(TEXT("XGearOrb")) || Cls.Contains(TEXT("Mine"))
+							|| Cls.Contains(TEXT("XGearOrb"))
 							|| Cls.Contains(TEXT("Flare")) || Cls.Contains(TEXT("Parasite"))
 							|| Cls.Contains(TEXT("KingEye")) || Cls.Contains(TEXT("Pawn"));
 						if (const AXGearPickup* Pk = Cast<AXGearPickup>(SA))
@@ -3089,11 +3091,11 @@ void AXGearF1GameMode::TickV43(float Dt)
 					{
 						INet->SetKind(EXGearItemKind::Net);
 					}
-					SpawnMineAt(SpotAt(2.4f) + FVector(0, 0, 60.f), TEXT("GALLERY"));
+					// v46.1: 機雷は製品から全撤去（球体禁止法）→ ギャラリーからも除外（3 種構成）
 					UE_LOG(LogTemp, Warning,
-					       TEXT("[GALLERY] 至近 4m に整列: semtex / item加速 / itemネット / 機雷"
+					       TEXT("[GALLERY] 至近 4m に整列: semtex / item加速 / itemネット"
 					            "（同時刻ショット → glow_check --near で「形を呑む白飛び」を機械判定 / "
-					            "turf・ドローンは各専用リグが担う = docs/13 §19）"));
+					            "turf・ドローンは各専用リグが担う = docs/13 §19 / 機雷は v46.1 撤去済み）"));
 				}
 			}
 		}
@@ -3678,16 +3680,11 @@ void AXGearF1GameMode::SpawnEconomy()
 				++NOrb;   // 🔴 実際に置いた時だけ数える（置かないのに数えると検収ログが嘘をつく）
 			}
 		}
-		// 管轄境界の機雷（境界を跨ぐ瞬間が最も危ない = 蟲毒）
-		for (int32 k = 0; k < 3; ++k)
-		{
-			const float Ang = 1.0f + k * 2.1f;
-			const float R = It->JurisdictionR() * 0.98f;
-			SpawnMineAt(FVector(C.X + FMath::Cos(Ang) * R * M2CM,
-			                    C.Y + FMath::Sin(Ang) * R * M2CM, C.Z + 1.2f * M2CM),
-			            TEXT("JURBOUND"));
-			++NMine;
-		}
+		// 🔴 v46.1（Ric 裁定 2026-08-28）: 管轄境界の機雷を**全撤去**。
+		//   球体禁止法 = 「地上に置かれる発光体は球として読めてはならない」（docs/13 §20）。
+		//   emis 減光（v46）でも中距離で球として読めたため、減光でなく消去。
+		//   失われる機能 = 境界横断のリスク（蟲毒の地形圧の一つ）。境界ダンス・釣り出しは
+		//   Guardian の deaggro 圏が引き続き担う。
 	}
 	// ② 塔頂上（開空帯 60m 超 = 登坂コミットの対価）。塔の航路点タグから最高点を採る
 	FVector Top(0.f, 0.f, -1.f);
@@ -3702,19 +3699,10 @@ void AXGearF1GameMode::SpawnEconomy()
 	{
 		// v25: 塔頂上の定期湧きも廃止（同上）— 置かないので数えない
 	}
-	// ③ 弦の出入口付近の機雷（封鎖前の近道はうまいが危ない）
-	for (int32 i = 0; i < 2; ++i)
-	{
-		for (int32 s = 0; s < 2; ++s)
-		{
-			const float Sign = (s == 0) ? 1.f : -1.f;
-			const FVector L = (i == 0)
-				? FVector(0.f, Sign * (CHORD_GateAtM - 8.f) * M2CM, 1.2f * M2CM)
-				: FVector(Sign * (CHORD_GateAtM - 8.f) * M2CM, 0.f, 1.2f * M2CM);
-			SpawnMineAt(L, TEXT("CHORD"));
-			++NMine;
-		}
-	}
+	// 🔴 v46.1（Ric 裁定）: ③ 弦出入口の機雷も**全撤去**（球体禁止法 = docs/13 §20。
+	//   9 度の球体調査の正体そのもの）。弦封鎖の強制は**封鎖壁（M_XG_ChordWall）が単独で担っており**
+	//   機雷は「封鎖前の近道の対価」という追加の棘だった = 撤去で封鎖機能は失われない（検証で確認）。
+	//   代替（光の面・ゲート発光帯）は Ric 承認後のみ。既定 = 単純撤去（本コミット）。
 	// ④ 寄生（E-1）: **外周ループ上**に置く = 走っていると拾ってしまう（避けるか担ぐかの選択）
 	int32 NPara = 0;
 	for (int32 i = 0; i < PARA_FieldCount; ++i)
@@ -3736,11 +3724,14 @@ void AXGearF1GameMode::SpawnEconomy()
 	// オーブ雨事件のみ）。0 以外が出たらこのログが 🔴 で立つ = チェッカーが拾う
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[SESSION] 経済オブジェクト配置: オーブ %d 個（%s）"
-	            "/ 機雷 %d 個（弦+管轄境界）/ 寄生 %d 個（外周ループ）"),
+	            "/ 機雷 %d 個（%s）/ 寄生 %d 個（外周ループ）"),
 	       NOrb,
 	       NOrb == 0 ? TEXT("✅ SEED 全廃 = v33 §4。発生源は執行ドロップ + オーブ雨のみ")
 	                 : TEXT("🔴 SEED が残っている — v33 §4 違反（ORB_SeedCount を確認）"),
-	       NMine, NPara);
+	       NMine,
+	       NMine == 0 ? TEXT("✅ v46.1 全撤去 = 球体禁止法")
+	                  : TEXT("🔴 機雷が残っている — v46.1 違反（球体禁止法 = docs/13 §20）"),
+	       NPara);
 }
 
 void AXGearF1GameMode::TickLaps(float Dt)

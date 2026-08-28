@@ -40,6 +40,8 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USphereComponent> Sphere;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> Glow;
+	// v46.1 球体禁止法: トゲ 14 本（球として読めない輪郭）
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Spikes;
 
 private:
 	float RespawnTimer = 0.f;

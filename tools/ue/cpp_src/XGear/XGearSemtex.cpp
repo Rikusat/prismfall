@@ -129,6 +129,9 @@ void AXGearSemtexPickup::Tick(float Dt)
 		}
 		// 🔴 v45 §3a: 本体を**蛍光黄緑の自発光**に（中身が放つ光 = 容器の縁と地面へ漏れる。
 		//   強度は glow_check で球化しない上限帯 = 1.6）
+		// 🔴 v46.1 同定の結論: Ric スクショ右の「白緑球」は**セムテックスではなく寄生（E-1）**だった
+		//   （中距離実写でセムテックスは緑の箱として読める = 1.6 のまま適法。変更なし。
+		//   距離帯検査は glow_check --spheres が常設で担う）
 		if (UMaterialInstanceDynamic* GMid = XGearMakeGlowMid(
 				this, FLinearColor(0.72f, 1.6f, 0.22f), 1.6f))
 		{

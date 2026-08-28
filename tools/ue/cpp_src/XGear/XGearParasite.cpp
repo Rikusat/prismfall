@@ -41,17 +41,47 @@ void AXGearParasite::BeginPlay()
 {
 	Super::BeginPlay();
 	HomeLoc = GetActorLocation();
+	// 🔴 v46.1 球体禁止法（docs/13 §20）: 発光球プロキシ →「**トゲ玉（イガ）**」へ再設計。
+	//   Ric スクショ右の「白緑球」の正体はこの寄生だった（v46.1 同定）。E-1 の機構（避けるか担ぐか）は
+	//   不変 — 球として読めない形へ: 暗い小さな芯 + 放射状のトゲ 14 本（発光はトゲ先端寄りのみ・
+	//   輪郭がギザギザ = --spheres の充填率判定でも球にならない）。「拾ってしまう」嫌悪感はむしろ増す。
 	if (UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
 	{
 		Mesh->SetStaticMesh(Sph);
-		Mesh->SetWorldScale3D(FVector(PARA_PickupRM * 2.f * 0.55f));
+		Mesh->SetWorldScale3D(FVector(PARA_PickupRM * 2.f * 0.18f));   // 芯は小さく（旧 0.55 = 白球の正体）
 	}
-	if (UMaterialInterface* M = LoadObject<UMaterialInterface>(
-			nullptr, TEXT("/Game/XGear/Materials/M_XG_ParaGlow.M_XG_ParaGlow")))
+	UMaterialInterface* M = LoadObject<UMaterialInterface>(
+			nullptr, TEXT("/Game/XGear/Materials/M_XG_ParaGlow.M_XG_ParaGlow"));
+	if (M)
 	{
 		Mesh->SetMaterial(0, M);
 	}
-	UE_LOG(LogTemp, Log, TEXT("[PARA] 設置 %s（%s / %.0f, %.0fm）"),
+	if (UStaticMesh* Cone = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")))
+	{
+		const float R = PARA_PickupRM * 0.9f;
+		for (int32 i = 0; i < 14; ++i)
+		{
+			// 決定論の疑似乱数方位（フィボナッチ球面 = 均等放射・Date/Rand 不使用）
+			const float ZK = 1.f - 2.f * (i + 0.5f) / 14.f;
+			const float Rad = FMath::Sqrt(FMath::Max(0.f, 1.f - ZK * ZK));
+			const float Ang = 2.399963f * i;   // 黄金角
+			const FVector Dir(FMath::Cos(Ang) * Rad, FMath::Sin(Ang) * Rad, ZK);
+			UStaticMeshComponent* Spk = NewObject<UStaticMeshComponent>(
+				this, *FString::Printf(TEXT("Spike%d"), i));
+			Spk->SetupAttachment(Sphere);
+			Spk->RegisterComponent();
+			Spk->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Spk->SetCastShadow(false);
+			Spk->SetStaticMesh(Cone);
+			Spk->SetRelativeLocation(Dir * R * 0.45f * M2CM);
+			Spk->SetRelativeRotation(FRotationMatrix::MakeFromZ(Dir).Rotator());
+			Spk->SetRelativeScale3D(FVector(0.16f, 0.16f, R * 0.9f));
+			if (M) { Spk->SetMaterial(0, M); }
+			Spikes.Add(Spk);
+		}
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PARA] 設置 %s（%s / %.0f, %.0fm / v46.1 トゲ玉 = 球体禁止法適合・E-1 機構不変）"),
 	       *GetName(), *SpawnTag, HomeLoc.X / M2CM, HomeLoc.Y / M2CM);
 }
 
@@ -60,6 +90,10 @@ void AXGearParasite::SetParasiteActive(bool bActive)
 	Mesh->SetVisibility(bActive);
 	Glow->SetVisibility(bActive);
 	Sphere->SetGenerateOverlapEvents(bActive);
+	for (UStaticMeshComponent* S : Spikes)
+	{
+		if (S) { S->SetVisibility(bActive); }
+	}
 }
 
 void AXGearParasite::Tick(float DeltaSeconds)

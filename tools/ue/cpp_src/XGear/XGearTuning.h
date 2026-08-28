@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v46 (2026-08-28 奪い合い注入=奪取マーク8s×1.25/空の価値▲/獲物警報/bot奪取+[ECON-APPROACH]較正(tp/hunt除外)+機雷emis6→1.1+14_import常時上書き(SPRINTER真因)+GlowGallery至近ゲート+ITEM受入枠 ｜ v45.1 クリスタル全廃)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v46.1 (2026-08-28 球体禁止法=docs/13 §20: 機雷13基アクタごと全撤去(減光では不合格)+右の白緑球の同定=寄生E-1→トゲ玉化(機構不変)+セムテックスは箱として適法=変更なし+glow_check --spheres(球輝点0ゲート)+census機雷要撤去化 ｜ v46 奪い合い注入)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
