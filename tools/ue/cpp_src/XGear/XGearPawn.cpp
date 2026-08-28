@@ -2525,6 +2525,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	BladeMeleeCd = FMath::Max(0.f, BladeMeleeCd - DeltaSeconds);
 	RejectFlashT = FMath::Max(0.f, RejectFlashT - DeltaSeconds);   // v41.1: 拒否明滅の減衰
 	CaptureBannerT = FMath::Max(0.f, CaptureBannerT - DeltaSeconds);   // v43 §6b: 捕獲バナー
+	PreyAlarmT = FMath::Max(0.f, PreyAlarmT - DeltaSeconds);           // v46 §3b-3: 獲物警報
 	RejectSoundCd = FMath::Max(0.f, RejectSoundCd - DeltaSeconds); // v41.1: 拒否音の間引き
 	BladeLungeT = FMath::Max(0.f, BladeLungeT - DeltaSeconds);     // v42 §1②: 薙ぎの傾き動作の減衰
 	// 🔴 v40 §3: リスポーン待機中（bDying）+ 開始窓（<8s）に**次の機体を選ぶ**（数字キー 1〜N）。
@@ -4664,6 +4665,21 @@ void AXGearPawn::SpendEnergy(float Amount)
 {
 	Energy = FMath::Max(0.f, Energy - Amount);
 	EnergyRegenTimer = EnergyRegenDelay;
+}
+
+// 🔴 v46 §3b-3 獲物警報: 自分のドローンのバルーンが撃たれた瞬間に鳴る（人間のみ。
+//   低く短い二連 = 危険の文法〔拒否音とは音高で区別〕。HUD 明滅は PreyAlarmT を HUD が読む）
+void AXGearPawn::StartPreyAlarm()
+{
+	if (!IsPlayerControlled())
+	{
+		return;
+	}
+	PreyAlarmT = V46::PreyAlarmSec;
+	PlayFeedbackThump(0.85f, 220.f, TEXT("獲物警報"));
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[CONTEST] 獲物警報 → %s（バルーン被弾 = 獲物が落とされた。守るか捨てるか）"),
+	       *GetName());
 }
 
 void AXGearPawn::SetupVisualV8()

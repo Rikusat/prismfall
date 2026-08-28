@@ -45,6 +45,8 @@ def parse_log(path):
     rx_press = re.compile(r"無圧時間率: (.*)")
     rx_phase = re.compile(r"\[SESSION\] フェーズ → (\S+)（t=")
     rx_trib = re.compile(r"\[SCORE\] 上納 ([0-9.]+) 点 → (\S+)（")   # v45 §6 みかじめ料の帳簿
+    rx_mark = re.compile(r"\[CONTEST\] 奪取権 ")     # v46 §3b: 撃墜 → 8s 優先権の発生
+    rx_steal = re.compile(r"\[CONTEST\] 奪取成立 #(\d+)")   # v46 §3b: 権利行使 = ×1.25 の帳簿
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             m = rx_econ.search(line)
@@ -88,6 +90,11 @@ def parse_log(path):
             if m:
                 r.setdefault("tribute", {}).setdefault(m.group(2), 0.0)
                 r["tribute"][m.group(2)] += float(m.group(1))
+            if rx_mark.search(line):
+                r["steal_marks"] = r.get("steal_marks", 0) + 1
+            m = rx_steal.search(line)
+            if m:
+                r["steals"] = max(r.get("steals", 0), int(m.group(1)))
     if r["econ"]:
         r["final"] = sorted(r["econ"][-1]["scores"], key=lambda x: -x[1])
         r["evo"] = {n: e for n, _, e in r["econ"][-1]["scores"]}
@@ -161,14 +168,17 @@ def report(runs, label):
         t1_ratio = t1_trib / top1[1] * 100 if top1[1] > 0 else 0.0
         print(f"        上位: {fin} / evo: {evo} / 無圧: {r['pressure']}"
               f" / PE密度 1位 {d1:.1f} vs 他 {dr:.1f}（陰性対照: 同分布が期待）"
-              f" / 上納総額 {sum(trib.values()):.0f}・1位の縄張り収入比率 {t1_ratio:.1f}%（独走装置でない ≤20% が目安）")
+              f" / 上納総額 {sum(trib.values()):.0f}・1位の縄張り収入比率 {t1_ratio:.1f}%（独走装置でない ≤20% が目安）"
+              f" / 奪取権 {r.get('steal_marks', 0)} 回 → 奪取成立 {r.get('steals', 0)} 回"
+              f"（v46 §3b: 撃墜→強奪の動線が回っているか）")
     n = len(runs)
     lc_avg = sum(lc_all) / max(1, n)
     ot_rate = sum(ot_all) / max(1, n) * 100
     lc_pass = sum(1 for x in lc_all if x >= 2)
+    steal_avg = sum(r.get("steals", 0) for r in runs) / max(1, n)
     print("-" * 100)
     print(f"[ECON-SIM] 集計: 先頭交代 平均 {lc_avg:.1f} 回（≥2 のラン {lc_pass}/{n}）"
-          f" / 終盤 90s 逆転可能率 {ot_rate:.0f}%")
+          f" / 終盤 90s 逆転可能率 {ot_rate:.0f}% / 奪取成立 平均 {steal_avg:.1f} 回/試合（目安 ≥1）")
     ok = lc_avg >= 2.0 and ot_rate >= 60.0
     print(f"[ECON-SIM] 判定: {'✅ 合格（波と逆転の装置が機能）' if ok else '🔴 未達 — §2/§3 の数値を反復すること'}")
     return ok

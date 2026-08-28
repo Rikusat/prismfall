@@ -423,7 +423,8 @@ void AXGearMob::DieMob()
 		// v12（docs/26 §3a）: PE のスコアを帰属先へ（v35 = 捕獲者直接 / 旧 = 最大ヘイト保持者）
 		// v21 M-3:「怖いが美味い」= 取り込まれた個体は得点が高い / v31: 金 = ×5
 		F1->NotifyMobKill(Killer, DropCrystals, bThrall, ModelKey, bWasGold, CaptureBy.IsValid(),
-		                  CaptureBy.IsValid() ? TurfLordAtCapture.Get() : nullptr);   // v45 §6 上納
+		                  CaptureBy.IsValid() ? TurfLordAtCapture.Get() : nullptr,    // v45 §6 上納
+		                  CaptureBy.IsValid() && bStealClaimCapture);                 // v46 §3b-1 強奪 ×1.25
 	}
 	CaptureBy = nullptr;
 }
@@ -488,6 +489,24 @@ void AXGearMob::StartLevitation(AXGearPawn* Capturer)
 		LevitateExpectSec = V43::RiseSec[Cls][Lv - 1] / FMath::Max(0.05f, AxisMul);
 		LevitateRiseMps = CAP_ScoreLineM / FMath::Max(0.1f, LevitateExpectSec);
 	}
+	// 🔴 v46 §3b-1 奪取マーク: 撃墜者の 8s 窓内に**その本人**が捕獲した = 強奪成立（得点は到達時 ×1.25）
+	bStealClaimCapture = false;
+	if (Capturer && StealMarkBy.IsValid() && StealMarkBy.Get() == Capturer
+	    && GetWorld()->GetTimeSeconds() <= StealMarkUntil)
+	{
+		bStealClaimCapture = true;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[CONTEST] 強奪成立 %s（撃墜→%.1fs 内に自分で捕獲 = 奪取権の行使。得点は 25m 到達で ×%.2f）"),
+		       *Capturer->GetName(),
+		       float(GetWorld()->GetTimeSeconds() - (StealMarkUntil - V46::StealMarkSec)),
+		       V46::StealBonusMul);
+	}
+	// §3b-2 空の価値: 浮上中の潜在得点を全員へ（NotifyMobKill と同じ級表プレビュー。turf/奪取の倍率は含めない）
+	if (AXGearF1GameMode* PGm = AXGearF1GameMode::Get(GetWorld()))
+	{
+		CargoPts = PGm->MobPtsPreview(ModelKey, bThrall, bGold);
+		if (bStealClaimCapture) { CargoPts *= V46::StealBonusMul; }
+	}
 	SetActorEnableCollision(false);   // 浮上中は Clash/接触の対象外（輸送物）
 	UpdateLevitateFx();
 	// 🔴 v39 §2: 捕獲ドローンを出現させ PE を吊る（バルーンが被弾点・浮上は本 Mob が駆動）
@@ -514,6 +533,27 @@ void AXGearMob::KnockDownLevitation(AXGearPawn* By)
 	{
 		return;
 	}
+	// 🔴 v46 §3b-1/3: 落とす前に「誰の獲物を・誰が撃ったか」を精算する
+	//   ① 撃墜者へ**奪取マーク 8s**（撃墜→強奪の動線。得点は付与しない = 既裁定不変）
+	//   ② 獲物の主が人間なら**獲物警報**（音 + HUD。守るか捨てるかの判断を生む）
+	if (By && By != LevitateBy.Get())
+	{
+		StealMarkBy = By;
+		StealMarkUntil = GetWorld()->GetTimeSeconds() + V46::StealMarkSec;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[CONTEST] 奪取権 %s → %s（%.0fs 窓・この間に自分で捕獲 = +%.0f%%）"),
+		       *By->GetName(), *ModelKey, V46::StealMarkSec,
+		       (V46::StealBonusMul - 1.f) * 100.f);
+	}
+	if (AXGearPawn* Ow = LevitateBy.Get())
+	{
+		if (Ow->IsPlayerControlled() && By != Ow)
+		{
+			Ow->StartPreyAlarm();
+		}
+	}
+	bStealClaimCapture = false;   // 撃墜された時点でこの浮上の強奪状態は消滅（マークは新規に付与済み）
+	CargoPts = 0.f;
 	bLevitating = false;
 	bFalling = true;
 	LevitateBy = nullptr;   // 🔴 妨害者に得点は入らない（落として振り出しに戻すだけ）

@@ -48,9 +48,14 @@ public:
 	// v25: スコアは**大きさ**で決まるので PE のキーを受け取る（tier の代理値をやめた）
 	// v31: 金の PE（bGold）は ×EVT_GoldScoreMul（タスク3）
 	// 🔴 v45 §6: TurfLord = 捕獲成立地点の縄張り主（他人なら得点の 20% を上納 = みかじめ料）
+	// 🔴 v46 §3b-1: bStealClaim = 奪取マーク保持者本人の捕獲（得点 ×V46::StealBonusMul・[CONTEST] 帳簿）
 	void NotifyMobKill(class AXGearPawn* Killer, int32 DropCrystals, bool bThrall = false,
 	                   const FString& MobKey = FString(), bool bGold = false,
-	                   bool bCapture = false, class AXGearPawn* TurfLord = nullptr);
+	                   bool bCapture = false, class AXGearPawn* TurfLord = nullptr,
+	                   bool bStealClaim = false);
+	// v46 §3b-2 空の価値: 得点確定と同じ級表・倍率（thrall/金）で潜在得点を先読み（turf/奪取は含めない）
+	float MobPtsPreview(const FString& MobKey, bool bThrall, bool bGold) const;
+	int32 V46Steals = 0;   // v46: 奪取成立数（経済シムの新指標）
 	class AXGearTurfBall* TurfAt(const FVector& LocCm) const;   // v45 §6: 位置を含む縄張り（なければ null）
 
 	// ===== 🔴 v43 三幕の生態（docs/43 §2a）: 幕ごとの湧き構成 + ラストゴールド + [ECON] 計測 =====
@@ -221,6 +226,9 @@ private:
 	double V45MobPrevT = -1.0;
 	float V45ApproachSum = 0.f;      // 機体方向成分の累積 [m/s]（サンプル平均で ≈0 が合格）
 	int32 V45ApproachN = 0;
+	// v46 較正: 除外標本の計数（瞬間移動 = respawn 差分 / 狩場吸引 = 承認済みスポット集結）
+	int32 V46ApproachSkipTp = 0;
+	int32 V46ApproachSkipHunt = 0;
 	void V43Census(int32 OutAlive[4], int32& OutTotal) const;   // 級別の生存数（APEX 除外）
 	FString V43PickSpecies(int32 Cls);   // 級 → 種（L はローテーション）
 	TMap<TObjectPtr<AActor>, float> BlkBaseLux;   // 停電前の素の強度（戻す時の真値）

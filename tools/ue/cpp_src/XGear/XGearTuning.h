@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v45.1 (2026-08-28 クリスタル拾得の全廃=裁定 案B(レベル75+撃破/道場/ショーケースdrop)+t=10ゲート合算+球census要撤去化+[ECON-EN] ｜ v45 収束根絶+ブレード再診断+セムテックス内部発光/時限+選択v4+turf v2私有化)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v46 (2026-08-28 奪い合い注入=奪取マーク8s×1.25/空の価値▲/獲物警報/bot奪取+[ECON-APPROACH]較正(tp/hunt除外)+機雷emis6→1.1+14_import常時上書き(SPRINTER真因)+GlowGallery至近ゲート+ITEM受入枠 ｜ v45.1 クリスタル全廃)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -1213,6 +1213,24 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float TurfTributeK     = 0.20f;  // みかじめ料 = 他人の捕獲完了の 20% が縄張り主へ（本人 80%）
 		constexpr float TurfStageSec     = 50.f;   // 段階成長: 時間経過（50s ごと +1 相当）
 		constexpr int32 TurfCapsPerStage = 2;      // 段階成長: 主の捕獲 2 回ごと +1 相当（単純式）
+	}
+
+	// ================= 🔴 v46 奪い合いの注入 + 計器較正（docs/46）=================
+	namespace V46
+	{
+		// §3b-1 奪取マーク: バルーンを撃墜した者の優先権（撃墜→強奪が利益の動線。
+		//   妨害への直接得点は依然なし = 既裁定と両立。権利は「撃った者」に付く = 蟲毒 原則1）
+		constexpr float StealMarkSec   = 8.f;     // 奪取権の窓（この間に自分が捕獲 = +25%）
+		constexpr float StealBonusMul  = 1.25f;   // マーク保持者の捕獲得点倍率
+		// §3b-4 bot の奪取行動: 自分のマーク獲物への選好（獲物選定の重み乗算・小さいほど強）
+		constexpr float BotStealBiasW  = 0.15f;
+		// §3b-3 獲物警報: 自分のドローンのバルーンが撃たれたら音+HUD（守るか捨てるかの判断）
+		constexpr float PreyAlarmSec   = 2.2f;
+		// §1 隣（計器較正・実走ログ解明）: [ECON-APPROACH] の偽陽性 2 源を除外する
+		//   ① respawn/臨時湧きの瞬間移動差分（実測 +11 m/s 級が平均を汚染）② 狩場の中立吸引
+		constexpr float ApproachTeleportMps = 8.f;   // これ超の歩幅 = 瞬間移動とみなし標本除外
+		// §3b-2 空の価値表示: 浮上中の潜在得点プレートの可視距離（「全員に見える」）
+		constexpr float CargoPlateRangeM = 170.f;
 	}
 
 	// ================= 🔴 v44 狩場・生態・アイテム（docs/44）=================

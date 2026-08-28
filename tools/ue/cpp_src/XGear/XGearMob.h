@@ -153,4 +153,14 @@ private:
 	FLinearColor LevitateTint = FLinearColor(0.3f, 0.7f, 1.f);
 	void UpdateLevitateFx();           // 網の自機色に光る（MobGlow を捕獲者色へ）
 	void RestoreMobGlowColor();        // 通常橙へ戻す（撃墜/落下完了時）
+
+public:
+	// ---- 🔴 v46 §3b 奪い合いの注入（docs/46）----
+	// §3b-1 奪取マーク: バルーンを撃墜した者の 8s 優先権。窓内に自分が捕獲（網成立）= 得点 +25%。
+	//   妨害への直接得点は依然なし（撃墜そのものは 0 点 = 既裁定）。権利は「撃った者」に付く。
+	TWeakObjectPtr<AXGearPawn> StealMarkBy;
+	double StealMarkUntil = 0.0;
+	bool bStealClaimCapture = false;   // 捕獲成立時にマーク一致だったか（得点確定時に ×1.25）
+	float CargoPts = 0.f;              // §3b-2 空の価値 = 浮上中の潜在得点（全員に見せる）
+	FLinearColor CargoTint() const { return LevitateTint; }   // HUD 用（誰の獲物かの色）
 };

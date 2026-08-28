@@ -724,6 +724,16 @@ void AXGearHUD::DrawWarnings(AXGearPawn* P)
 		GetTextSize(Warn, TW, TH, F);
 		DrawText(Warn, FLinearColor(WC), (Canvas->SizeX - TW) * 0.5f, Canvas->SizeY - 132.f, F);
 	}
+	// 🔴 v46 §3b-3 獲物警報: バルーン被弾の瞬間から 2.2s 明滅（VULNERABLE と別段 = 重なっても読める）
+	if (P->PreyAlarmT > 0.f)
+	{
+		const FString A = TEXT("!! 獲物が撃たれた — 守るか、捨てるか !!");
+		const float Pulse = 0.55f + 0.45f * FMath::Sin(GetWorld()->GetTimeSeconds() * 10.f);
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(A, TW, TH, F);
+		DrawText(A, FLinearColor(FColor(255, uint8(150 * Pulse), uint8(40 * Pulse))),
+		         (Canvas->SizeX - TW) * 0.5f, Canvas->SizeY - 150.f, F);
+	}
 	// 🔴 v18 王の視線（docs/30 §3.2 の核）: **狙われている本人にだけ**この文言を出す。
 	//    他者には「世界の中」の光の輪が見える（HUD で他人の状況を説明しない = docs/30 §9.8 の原則）。
 	//    首位でいる限り消えない = 「降りる」という選択肢を突きつける装置。
@@ -813,6 +823,19 @@ void AXGearHUD::DrawHUD()
 		                      It->VisibleTopZCm() + 150.f);
 		DrawPlate(PlateAt, PlateName(*It, TEXT("GUARDIAN")),
 		          FColor(190, 110, 255), -1.f);              // Guardian = 紫・HP バー無し（不滅の圧）
+	}
+	// 🔴 v46 §3b-2 空の価値表示: 浮上中の PE に**積荷の点数**を全員へ（「あそこに 150 点が上がっていく」
+	//   が撃墜の動機になる = 玉入れ→奪い合い）。色 = 捕獲者 tint（誰の獲物かも同時に読める）
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsLevitating() || It->CargoPts <= 0.f
+		    || FVector::Dist2D(It->GetActorLocation(), Eye) / M2CM > V46::CargoPlateRangeM)
+		{
+			continue;
+		}
+		DrawPlate(It->GetActorLocation() + FVector(0, 0, 260.f),
+		          FString::Printf(TEXT("▲ %.0f"), It->CargoPts),
+		          It->CargoTint().ToFColor(true), -1.f);
 	}
 
 	// v8.1 設計変更5: ロック対象が画面外のとき、画面端に方向インジケータ

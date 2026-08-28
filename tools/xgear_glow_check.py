@@ -99,11 +99,82 @@ def check(path):
     return ok
 
 
+# 🔴 v46 §1c --near モード（docs/13 §19「至近ブルームは形を呑む」の機械判定）
+#   至近（3〜5m）ギャラリー構図（xgear.GlowGallery）の 1 枚に対し、上位 K 個の発光塊を列挙し
+#   各塊について ①面積 ≤ NEAR_AREA（至近の 0.5m 級中身 + 容器でも 8% 相当が上限）
+#   ②白飛び率（塊のうち 輝度 ≥250 の芯の割合）≤ NEAR_WHITE — 芯が支配する塊 = 形が呑まれている。
+NEAR_AREA = 0.08
+NEAR_WHITE = 0.55
+NEAR_TOPK = 6
+
+
+def near_blobs(path):
+    from PIL import Image
+    im = Image.open(path).convert("L")
+    W, H = im.size
+    sw, sh = W // DOWNSCALE, H // DOWNSCALE
+    im2 = im.resize((sw, sh))
+    px = im2.load()
+    cut_y = int(sh * (1.0 - HUD_BOTTOM))
+    seen = [[False] * sw for _ in range(sh)]
+    blobs = []
+    scr = sw * cut_y
+    for y0 in range(cut_y):
+        for x0 in range(sw):
+            if seen[y0][x0] or px[x0, y0] < BRIGHT:
+                continue
+            q = deque([(x0, y0)])
+            seen[y0][x0] = True
+            area = 0
+            white = 0
+            minx = maxx = x0
+            miny = maxy = y0
+            while q:
+                x, y = q.popleft()
+                area += 1
+                if px[x, y] >= 250:
+                    white += 1
+                if x < minx: minx = x
+                if x > maxx: maxx = x
+                if y < miny: miny = y
+                if y > maxy: maxy = y
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < sw and 0 <= ny < cut_y and not seen[ny][nx] \
+                            and px[nx, ny] >= BRIGHT:
+                        seen[ny][nx] = True
+                        q.append((nx, ny))
+            blobs.append({"area": area / scr, "white": (white / area) if area else 0.0,
+                          "box": (minx * DOWNSCALE, miny * DOWNSCALE,
+                                  maxx * DOWNSCALE, maxy * DOWNSCALE)})
+    blobs.sort(key=lambda b: -b["area"])
+    return blobs[:NEAR_TOPK]
+
+
+def check_near(path):
+    blobs = near_blobs(path)
+    if not blobs:
+        print("[GLOW-NEAR] %s 発光塊 0 — 対象が写っていない（構図を確認 = 判定不能を ✅ にしない）"
+              % os.path.basename(path))
+        return False
+    all_ok = True
+    for i, b in enumerate(blobs):
+        ok = b["area"] <= NEAR_AREA and b["white"] <= NEAR_WHITE
+        all_ok &= ok
+        print("[GLOW-NEAR] %s 塊%d 面積 %.1f%%（≤%.0f%%）白飛び率 %.0f%%（≤%.0f%%）%s box=%s"
+              % (os.path.basename(path), i + 1, b["area"] * 100.0, NEAR_AREA * 100.0,
+                 b["white"] * 100.0, NEAR_WHITE * 100.0,
+                 "✅" if ok else "🔴 形を呑む白飛び（docs/13 §19）", b["box"]))
+    return all_ok
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("paths", nargs="*")
     ap.add_argument("--dir", default="")
     ap.add_argument("--last", type=int, default=4)
+    ap.add_argument("--near", action="store_true",
+                    help="v46 §1c: 至近ギャラリー構図の判定（塊列挙 + 白飛び率 = docs/13 §19）")
     a = ap.parse_args()
     files = list(a.paths)
     if a.dir:
@@ -114,9 +185,13 @@ def main():
         return 2
     all_ok = True
     for f in files:
-        all_ok &= check(f)
-    print("[GLOW] %s" % ("✅ すべて大きく光る塊なし" if all_ok
-                         else "🔴 大きく光る塊を検出 — 上の box で位置を特定"))
+        all_ok &= check_near(f) if a.near else check(f)
+    if a.near:
+        print("[GLOW-NEAR] %s" % ("✅ 至近でも形が読める（白飛びが形を呑んでいない）" if all_ok
+                                  else "🔴 至近ブルームが形を呑んでいる — 発光を絞る（docs/13 §19）"))
+    else:
+        print("[GLOW] %s" % ("✅ すべて大きく光る塊なし" if all_ok
+                             else "🔴 大きく光る塊を検出 — 上の box で位置を特定"))
     return 0 if all_ok else 1
 
 

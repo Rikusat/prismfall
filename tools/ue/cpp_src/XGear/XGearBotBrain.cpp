@@ -419,6 +419,13 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 				                                                              : (Cls >= 2);
 				float W = DM * M2CM * (bPrefer ? 0.55f : 1.35f);
 				if (M->IsGold()) { W *= 0.4f; }   // 金は皆の的（事件吸引と同じ方向）
+				// 🔴 v46 §3b-4: 自分の奪取マーク付き獲物を最優先（撃墜→強奪を bot も実行する。
+				//   プレイヤーの獲物が**実際に狙われる**ことの実測保証。撃墜頻度は射撃 pt が既に司る）
+				if (M->StealMarkBy.Get() == P
+				    && GetWorld()->GetTimeSeconds() <= M->StealMarkUntil)
+				{
+					W *= V46::BotStealBiasW;
+				}
 				if (W < PreyBestW)
 				{
 					PreyBestW = W;

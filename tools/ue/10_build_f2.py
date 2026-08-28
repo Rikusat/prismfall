@@ -257,18 +257,12 @@ try:
     # ---- マテリアル -----------------------------------------------------------------
     def make_simple_mat(name, base_rgb, rough, metal=0.0, emis_rgb=None, emis_k=0.0):
         path = f"{MAT_DIR}/{name}"
+        # 🔴 v46 §1（不具合52）: 旧実装は「存在したら早期 return」— **パラメータ改訂が永遠に反映されない**
+        #   （M_XG_MineGlow emis 6.0→1.1 が効かず機雷がクリーム玉のまま = 14_import の SPRINTER と同病）。
+        #   自コメントが「skip の罠と同型」と警告していた通りだった。→ 常に削除して作り直す
+        #   （材は本関数が単一真実源。参照はパス経由なので再作成で追従する）
         if eal.does_asset_exist(path):
-            m0 = eal.load_asset(path)
-            # 🔴 不具合25: 既存材にも Nanite 使用フラグを立て直す（無いと実行時に既定材へ落ちる）。
-            #    「存在したら早期 return」は**既存の欠陥を温存する** = skip の罠と同型
-            try:
-                if not m0.get_editor_property("used_with_nanite"):
-                    m0.set_editor_property("used_with_nanite", True)
-                    eal.save_loaded_asset(m0)
-                    unreal.log_warning(f"[10] {name}: used_with_nanite を後付け（既定材落ち防止）")
-            except Exception as e:  # noqa: BLE001
-                unreal.log_warning(f"[10] {name}: used_with_nanite 設定不可 {e!r}")
-            return m0
+            eal.delete_asset(path)
         m = at.create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
         c = mel.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -500, -200)
         c.set_editor_property("constant", unreal.LinearColor(*base_rgb, 1.0))
@@ -489,7 +483,10 @@ try:
     # v12 進行・経済層のプロキシ材（参考画像が来たらメッシュ差し替えのみ = スロット方式）
     make_simple_mat("M_XG_OrbGlow", (0.02, 0.05, 0.07), 0.25, emis_rgb=(0.30, 0.95, 1.00), emis_k=9.0)
     make_simple_mat("M_XG_Pillar", (0.00, 0.00, 0.00), 0.9, emis_rgb=(0.35, 0.95, 1.00), emis_k=14.0)
-    make_simple_mat("M_XG_MineGlow", (0.05, 0.02, 0.01), 0.35, emis_rgb=(1.00, 0.35, 0.10), emis_k=6.0)
+    # 🔴 v46 §1: 機雷の弦ゲート個体が**至近ブルームでクリーム色の大玉**に化けていた（9度目の球体 =
+    #   dada222333.JPG）。emis 6.0 は 2.7m 球には過剰 — 至近で形（球の輪郭・暗部）が読める強度へ。
+    #   危険の遠距離告知は点光 3500lm が担う（役割分担 = 近くは形・遠くは光）。docs/13 §19。
+    make_simple_mat("M_XG_MineGlow", (0.05, 0.02, 0.01), 0.35, emis_rgb=(1.00, 0.35, 0.10), emis_k=1.1)
     make_simple_mat("M_XG_ParaGlow", (0.03, 0.05, 0.01), 0.3, emis_rgb=(0.62, 1.00, 0.18), emis_k=7.0)
     make_simple_mat("M_XG_ChordWall", (0.02, 0.02, 0.03), 0.5, emis_rgb=(1.00, 0.12, 0.30), emis_k=3.0)
     m_zone = {z: make_simple_mat(f"M_F1_Ore2_{z}", (0.02, 0.02, 0.03), 0.3,

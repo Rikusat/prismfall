@@ -26,15 +26,18 @@ else:
         key = os.path.splitext(fn)[0]
         dst_obj = f"{DST}/T_{key}"
         try:
-            if not eal.does_asset_exist(dst_obj):
-                task = unreal.AssetImportTask()
-                task.filename = os.path.join(SRC, fn)
-                task.destination_path = DST
-                task.destination_name = f"T_{key}"
-                task.automated = True
-                task.save = True
-                task.replace_existing = True
-                at.import_asset_tasks([task])
+            # 🔴 v46 §2（不具合51 = SPRINTER ガビガビの真因）: 旧実装は「存在しない時だけ取込む」
+            #   ため、旧 512 時代と同名のキー（SPRINTER / GUNNER）だけ**永遠に古いテクスチャが残った**
+            #   （新英語名の 5 機は新規取込で鮮明 = 症状が SPRINTER に出た理由）。
+            #   → 常に取込む（replace_existing が上書きする。「冪等」は「更新しない」ではない）
+            task = unreal.AssetImportTask()
+            task.filename = os.path.join(SRC, fn)
+            task.destination_path = DST
+            task.destination_name = f"T_{key}"
+            task.automated = True
+            task.save = True
+            task.replace_existing = True
+            at.import_asset_tasks([task])
             tex = eal.load_asset(dst_obj)
             if tex:
                 # UI 用: sRGB オン / UserInterface2D 圧縮（透明度保持・非タイル）
@@ -44,7 +47,13 @@ else:
                 tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
                 eal.save_loaded_asset(tex)
                 n_ok += 1
-                unreal.log(f"[UI] T_{key} OK")
+                # v46 §2: 取込後の**実寸**をログ（1024 = 新・512 = 旧の取り残し。機械判別）
+                try:
+                    sx, sy = tex.blueprint_get_size_x(), tex.blueprint_get_size_y()
+                except Exception:  # noqa: BLE001
+                    sx = sy = -1
+                unreal.log_warning(f"[UI] T_{key} OK {sx}x{sy}"
+                                   + ("" if sx >= 1024 else " 🔴 旧解像度の残存（上書き失敗）"))
             else:
                 n_bad += 1
                 unreal.log_error(f"[UI] 🔴 取込失敗: {fn}")

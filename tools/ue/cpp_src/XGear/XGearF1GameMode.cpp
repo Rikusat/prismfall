@@ -251,6 +251,15 @@ static float GXGearSmtxFuseTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearSmtxFuseTest(
 	TEXT("xgear.SmtxFuseTest"), GXGearSmtxFuseTest,
 	TEXT("v45 リグ: この秒に弾体を落とし時限(2.0s)を実測（0=無効）"), ECVF_Cheat);
+// 🔴 v46 §1c 至近ギャラリー（docs/13 §19「至近ブルームは形を呑む」の常設ゲート）:
+//   この秒に発光拾得物 4 種（semtex / item加速 / itemネット / 機雷）をプレイヤー前方 4m の
+//   一列（1.6m 間隔 = 1 フレームに全員入る）へ召喚し、自機をその場に固定する。
+//   ready --shots の同時刻ショット → tools/xgear_glow_check.py --near が
+//   「発光塊が形を呑んでいないか」（塊面積・白飛び率）を機械判定する。
+static float GXGearGlowGallery = 0.f;
+static FAutoConsoleVariableRef CVarXGearGlowGallery(
+	TEXT("xgear.GlowGallery"), GXGearGlowGallery,
+	TEXT("v46 リグ: この秒に発光物 4 種を眼前 4m へ整列（至近ブルーム検査の構図。0=無効）"), ECVF_Cheat);
 
 static float SesT(float V31Val, float V30Val)
 {
@@ -2843,7 +2852,7 @@ AXGearTurfBall* AXGearF1GameMode::TurfAt(const FVector& LocCm) const
 
 void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, bool bThrall,
                                     const FString& MobKey, bool bGold, bool bCapture,
-                                    AXGearPawn* TurfLord)
+                                    AXGearPawn* TurfLord, bool bStealClaim)
 {
 	// docs/26 §3a「PE 撃破 = tier に比例」。tier の代理値 = drop 数（1〜6）
 	// 【暫定裁定 V12-1】撃破の帰属は **最大ヘイト保持者**（削った者が取る = 蟲毒の漁夫の利と整合）
@@ -2864,12 +2873,23 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, boo
 	const float RareMul = FMath::Max(bThrall ? KING_ThrallScoreMul : 1.f,
 	                                 bGold ? GoldMul : 1.f);
 	const int32 Cls = V43ClassOfSpan(Span);
-	const float Pts = (GXGearMatchPreset ? V43::ClassPts[Cls] : Span * SCORE_MobPerSpanM) * RareMul;
+	float Pts = (GXGearMatchPreset ? V43::ClassPts[Cls] : Span * SCORE_MobPerSpanM) * RareMul;
+	// 🔴 v46 §3b-1 強奪の精算: 撃墜者本人が 8s 窓内に捕獲した獲物 = ×1.25（帳簿 = [CONTEST]）
+	if (bCapture && bStealClaim)
+	{
+		const float Base = Pts;
+		Pts *= V46::StealBonusMul;
+		++V46Steals;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[CONTEST] 奪取成立 #%d %s（%.0f → %.0f 点 = ×%.2f / 撃墜→強奪の動線 / docs/46 §3b）"),
+		       V46Steals, *Killer->GetName(), Base, Pts, V46::StealBonusMul);
+	}
 	// v35（docs/36 §4）: 入手経路 = 捕獲（v43 = 級表 / preset0 = v25 比例式 = 経済の連続性の分子）
-	UE_LOG(LogTemp, Log, TEXT("[SCORE] PE %s %s %s級 差し渡し %.2fm → %.0f 点%s%s"),
+	UE_LOG(LogTemp, Log, TEXT("[SCORE] PE %s %s %s級 差し渡し %.2fm → %.0f 点%s%s%s"),
 	       bCapture ? TEXT("捕獲") : TEXT("撃破"),
 	       *MobKey, V43ClassName(Cls), Span, Pts, bThrall ? TEXT("（取込 ×2）") : TEXT(""),
-	       *(bGold ? FString::Printf(TEXT("（金 ×%.0f）"), GoldMul) : FString()));
+	       *(bGold ? FString::Printf(TEXT("（金 ×%.0f）"), GoldMul) : FString()),
+	       bStealClaim ? TEXT("（奪取 ×1.25）") : TEXT(""));
 	// 🔴 v45 §6b みかじめ料: 他人の縄張り内での捕獲完了 = 得点の 20% が縄張り主へ（本人 80%）。
 	//   奪い合いながら共存する肌理 — 8 割でも速いなら得 / 避けるか / 主を撃ち飛ばして縄張りごと使うか。
 	if (bCapture && TurfLord && TurfLord != Killer && !TurfLord->IsDying())
@@ -2907,6 +2927,17 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, boo
 	{
 		XGearNet::Stats().ScoreSum += Pts;   // 経済の連続性（docs/36 §7）の集計
 	}
+}
+
+// v46 §3b-2: 空の価値の先読み（NotifyMobKill の級表・thrall/金倍率と同式。turf 80/20 と奪取 ×1.25 は
+//   確定時にしか決まらないため含めない = 表示は「積荷そのものの値段」）
+float AXGearF1GameMode::MobPtsPreview(const FString& MobKey, bool bThrall, bool bGold) const
+{
+	const float Span = MobSpanM(MobKey);
+	const float GoldMul = MSec(V43::EVT_GoldScoreMul, EVT_GoldScoreMul, EVT_GoldScoreMul);
+	const float RareMul = FMath::Max(bThrall ? KING_ThrallScoreMul : 1.f, bGold ? GoldMul : 1.f);
+	const int32 Cls = V43ClassOfSpan(Span);
+	return (GXGearMatchPreset ? V43::ClassPts[Cls] : Span * SCORE_MobPerSpanM) * RareMul;
 }
 
 // ================= 🔴 v43 三幕の生態（docs/43 §2a・§2b）=========================================
@@ -3019,6 +3050,50 @@ void AXGearF1GameMode::TickV43(float Dt)
 							       SMTX_FuseSec);
 						}
 					}
+				}
+			}
+		}
+	}
+	// 🔴 v46 §1c 至近ギャラリー: 発光拾得物 4 種を眼前 4m の一列へ（docs/13 §19 の常設構図）。
+	//   ※ turf ball / ドローンは各専用リグ（TurfTest / DroneShowTest）が至近実写を担う = 枠外を明示。
+	if (GXGearGlowGallery > 0.f && T >= GXGearGlowGallery)
+	{
+		static bool bGalleryFired = false;
+		if (!bGalleryFired)
+		{
+			bGalleryFired = true;
+			if (APlayerController* GPC = GetWorld()->GetFirstPlayerController())
+			{
+				if (AXGearPawn* GP = Cast<AXGearPawn>(GPC->GetPawn()))
+				{
+					const FVector Eye = GP->GetActorLocation();
+					const FVector Fwd = GP->GetActorForwardVector().GetSafeNormal2D();
+					const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd);
+					auto SpotAt = [&](float LatM) -> FVector
+					{
+						return Eye + Fwd * 4.f * M2CM + Right * LatM * M2CM;
+					};
+					FActorSpawnParameters GSP;
+					GSP.SpawnCollisionHandlingOverride =
+						ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+					GetWorld()->SpawnActor<AXGearSemtexPickup>(
+						AXGearSemtexPickup::StaticClass(), SpotAt(-2.4f), FRotator::ZeroRotator, GSP);
+					if (AXGearItemPickup* IB = GetWorld()->SpawnActor<AXGearItemPickup>(
+							AXGearItemPickup::StaticClass(), SpotAt(-0.8f), FRotator::ZeroRotator, GSP))
+					{
+						IB->SetKind(EXGearItemKind::Boost);
+					}
+					// ※ IN は Windows SAL マクロ（空定義）のため識別子に使えない → INet
+					if (AXGearItemPickup* INet = GetWorld()->SpawnActor<AXGearItemPickup>(
+							AXGearItemPickup::StaticClass(), SpotAt(0.8f), FRotator::ZeroRotator, GSP))
+					{
+						INet->SetKind(EXGearItemKind::Net);
+					}
+					SpawnMineAt(SpotAt(2.4f) + FVector(0, 0, 60.f), TEXT("GALLERY"));
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[GALLERY] 至近 4m に整列: semtex / item加速 / itemネット / 機雷"
+					            "（同時刻ショット → glow_check --near で「形を呑む白飛び」を機械判定 / "
+					            "turf・ドローンは各専用リグが担う = docs/13 §19）"));
 				}
 			}
 		}
@@ -3156,6 +3231,24 @@ void AXGearF1GameMode::TickV43(float Dt)
 				if (DtW < 1.f) { continue; }
 				const FVector* Prev = V45MobPrevPos.Find(AM);
 				if (!Prev) { continue; }
+				const FVector Move = (Cur - *Prev) / FMath::Max(DtW, 0.1f) / M2CM;   // m/s
+				// 🔴 v46 較正①: respawn/臨時湧き/幕再構成の**瞬間移動差分**を除外。
+				//   実走（2026-08-28 Ric セッション）で +11.03 m/s の標本 1 つがマッチ平均を +0.57 汚染し
+				//   偽陽性 🔴 を出した。歩幅が物理移動で不可能（> ApproachTeleportMps）なら標本にしない。
+				if (Move.Size2D() > V46::ApproachTeleportMps)
+				{
+					++V46ApproachSkipTp;
+					continue;
+				}
+				// 🔴 v46 較正②: 狩場イベントの**中立スポット吸引**（v44 §2b・承認済み設計）は
+				//   「機体へ寄る」ではなく「スポットへ寄る」。集結窓 + 吸引圏の標本は本ゲートから外す
+				//   （イベント参加は [EVENT] 参加率が別途測っている = 計器の分業）。
+				if (HuntUntil > 0.f && bHuntGathered
+				    && FVector::Dist2D(Cur, HuntLoc) / M2CM <= V44::HuntPullRM + 15.f)
+				{
+					++V46ApproachSkipHunt;
+					continue;
+				}
 				// 最寄り機体の方向
 				AXGearPawn* NearP = nullptr;
 				float NearD = 40.f * M2CM;
@@ -3167,7 +3260,6 @@ void AXGearF1GameMode::TickV43(float Dt)
 				}
 				if (!NearP) { continue; }
 				const FVector ToPawn = (NearP->GetActorLocation() - *Prev).GetSafeNormal2D();
-				const FVector Move = (Cur - *Prev) / FMath::Max(DtW, 0.1f) / M2CM;   // m/s
 				const float Toward = FVector::DotProduct(FVector(Move.X, Move.Y, 0.f), ToPawn);
 				WinSum += Toward;
 				++WinN;
@@ -3180,8 +3272,10 @@ void AXGearF1GameMode::TickV43(float Dt)
 				V45ApproachN += WinN;
 				const float MatchAvg = V45ApproachSum / float(V45ApproachN);
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[ECON-APPROACH] t=%03.0f 窓平均 %+.3f m/s（n=%d）/ マッチ平均 %+.3f m/s（n=%d）%s"),
+				       TEXT("[ECON-APPROACH] t=%03.0f 窓平均 %+.3f m/s（n=%d）/ マッチ平均 %+.3f m/s（n=%d）"
+				            "/ 除外 tp=%d hunt=%d %s"),
 				       T, WinSum / float(WinN), WinN, MatchAvg, V45ApproachN,
+				       V46ApproachSkipTp, V46ApproachSkipHunt,
 				       MatchAvg <= 0.15f ? TEXT("✅ 機体方向成分 ≈0 = 接近なし")
 				                         : TEXT("🔴 PE が機体へ寄っている — 未封鎖の経路が残存"));
 			}

@@ -77,6 +77,12 @@ KEYS = [
     # 検品 = tris 29,983〔規格 25k 超過 → Nanite に逃げず PERFW 実測で採否 = semtex/net_ball と同法〕・
     # 無彩色白・matrix 個体 ×1.8926 を conform で 1.0m へ焼き・上面マウント/下向きアームは規約位置で算出）
     "DRONE_01_std",
+    # 🔴 v46 §4: フィールドアイテム 2 種の**受け入れ枠**（Ric 生成・後日配置 = docs/46 §4）。
+    #   raw = assets/ai_models/item_speed/ITEM_SPEED_01.glb / item_net/ITEM_NET_01.glb。
+    #   到着 → 検品（0.5m conform / tris ≤15k / 無彩色）→ ai_processed へ → 下 2 行を解禁。
+    #   ※ 未到着のままここを解禁しない（欠落ゲート XG_ALLOW_MISSING_GLB を黙らせない = docs/13 §16）
+    # "ITEM_SPEED_01",
+    # "ITEM_NET_01",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}

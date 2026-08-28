@@ -36,6 +36,37 @@ AXGearItemPickup::AXGearItemPickup()
 	GreenLight->SetCastShadows(false);
 }
 
+// 🔴 v46 §4 受け入れ経路: 中身の 3D（Ric 生成の glb → 02 KEYS → uasset）。到着までは
+//   エンジンプロキシで続行 — ただし [ITEM] 起動ログで機械判別（「黙ってプロキシ」を踏まない）。
+//   規格 = 0.5m conform / 原点=重心 / tris ≤15k / 無彩色発光（色は容器の蛍光黄緑が担う）。
+static UStaticMesh* ResolveItemContentMesh(EXGearItemKind K)
+{
+	static bool bLoaded[2] = {false, false};
+	static UStaticMesh* Cached[2] = {nullptr, nullptr};
+	const int32 I = (K == EXGearItemKind::Boost) ? 0 : 1;
+	if (bLoaded[I])
+	{
+		return Cached[I];
+	}
+	bLoaded[I] = true;
+	const TCHAR* P = (I == 0)
+		? TEXT("/Game/XGear/AI/ITEM_SPEED_01/ITEM_SPEED_01_ai/StaticMeshes/ITEM_SPEED_01_ai.ITEM_SPEED_01_ai")
+		: TEXT("/Game/XGear/AI/ITEM_NET_01/ITEM_NET_01_ai/StaticMeshes/ITEM_NET_01_ai.ITEM_NET_01_ai");
+	if (UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, P))
+	{
+		SM->AddToRoot();   // 不具合39 規約（docs/34 §9）: プロセス寿命キャッシュは GC ルート固定
+		const FVector Span = SM->GetBounds().BoxExtent * 2.f / M2CM;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ITEM] glb 中身 %s uasset 実測 資産寸=(%.2f, %.2f, %.2f)m → ランタイム正規化 0.5m"),
+		       I == 0 ? TEXT("ITEM_SPEED_01") : TEXT("ITEM_NET_01"), Span.X, Span.Y, Span.Z);
+		Cached[I] = SM;
+		return SM;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[ITEM] %s glb なし → プロキシ意匠で続行（到着後 02 KEYS を解禁）"),
+	       I == 0 ? TEXT("ITEM_SPEED_01") : TEXT("ITEM_NET_01"));
+	return nullptr;
+}
+
 void AXGearItemPickup::SetKind(EXGearItemKind K)
 {
 	ItemKind = K;
@@ -44,6 +75,23 @@ void AXGearItemPickup::SetKind(EXGearItemKind K)
 		if (S) { S->DestroyComponent(); }
 	}
 	Silhouette.Empty();
+	// 🔴 v46 §4: 正規 glb が居ればそれを中身に（0.5m 正規化・材は資産のまま = 無彩色発光。
+	//   色は容器の蛍光黄緑が乗る = docs/46 §4 の分担）。無ければ従来プロキシへ。
+	if (UStaticMesh* Content = ResolveItemContentMesh(K))
+	{
+		UStaticMeshComponent* S = NewObject<UStaticMeshComponent>(this, TEXT("SilGlb"));
+		S->SetupAttachment(Case);
+		S->RegisterComponent();
+		S->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		S->SetCastShadow(false);
+		S->SetUsingAbsoluteScale(true);
+		S->SetStaticMesh(Content);
+		const float SpanM = FMath::Max(0.05f, Content->GetBounds().BoxExtent.GetMax() * 2.f / M2CM);
+		S->SetWorldScale3D(FVector(0.5f / SpanM));   // 0.5m conform（取込倍率は信じない = 不具合36）
+		S->SetRelativeLocation(FVector(0.f, 0.f, 8.f));
+		Silhouette.Add(S);
+		return;
+	}
 	auto Mk = [&](const TCHAR* Name, const TCHAR* MeshPath, const FVector& Rel, const FVector& Scale,
 	              const FRotator& Rot) -> UStaticMeshComponent*
 	{
