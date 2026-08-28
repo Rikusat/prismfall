@@ -1125,32 +1125,10 @@ try:
     report["cry_landmarks"] = n_cry
     report["statues"] = n_statue
 
-    pickup_cls = unreal.load_class(None, PICKUP_CLASS)
-    n_pick = 0
-    for i, (x, y) in enumerate(lap_pts_static):
-        if i % 2:
-            continue
-        off = 8.0 if (i // 2) % 2 == 0 else -8.0
-        ln = math.hypot(x, y) or 1.0
-        px, py = x + off * x / ln, y + off * y / ln
-        c = eas.spawn_actor_from_class(pickup_cls, unreal.Vector(px * M2CM, py * M2CM, 0.9 * M2CM),
-                                       unreal.Rotator(0, 0, 0))
-        c.set_actor_label(f"F2_CRY_LOOP_{i:02d}")
-        n_pick += 1
-    for j, k in enumerate((-40.0, 0.0, 40.0)):
-        c = eas.spawn_actor_from_class(pickup_cls, unreal.Vector(k * M2CM, 0.9 * M2CM, 0.9 * M2CM),
-                                       unreal.Rotator(0, 0, 0))
-        c.set_actor_label(f"F2_CRY_CHORD_{j}")
-        n_pick += 1
-    # 塔の価値帯（案a: 開空レーン終端 z≈58）に高価値クリスタル 3
-    for j, (z, wx, wy, _rf) in enumerate(spiral_wps[-3:]):
-        c = eas.spawn_actor_from_class(pickup_cls,
-                                       unreal.Vector(wx * M2CM, wy * M2CM,
-                                                     (dish_z + z + 1.2) * M2CM),
-                                       unreal.Rotator(0, 0, 0))
-        c.set_actor_label(f"F2_CRY_TWRTOP_{j}")
-        n_pick += 1
-    report["crystals"] = n_pick
+    # 🔴 v45.1（Ric 裁定 2026-08-28 案B）: レベル配置クリスタル（LOOP + CHORD 3 + TWRTOP 3 = 75）
+    #   を全廃。フィールド拾得物 = セムテックス + 承認済みアイテム枠のみ（灰球 = v45 §2 の正体）。
+    #   再構築時の F2_* 全削除で旧 F2_CRY_* も消える（0 の機械証明は [FEAT] census 側）。
+    report["crystals"] = 0
 
     # ---- v10 タスク6: 塔を Nanite 化（描画二層 = 見た目 Nanite / 当たりはリボン+ランプ+ネット。
     #      マーカー・投票・リボンは実面で焼き付け済みのため、最後に切り替える） ---------------

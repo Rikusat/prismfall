@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v45 (2026-08-28 収束根絶[ECON-APPROACH]+ブレード再診断(材質分離/接線構え)+球census+セムテックス内部発光/時限2.0s+選択v4(1024²/英語名/3軸前面)+turf v2私有化(浮上+25%/上納20%) ｜ v44)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v45.1 (2026-08-28 クリスタル拾得の全廃=裁定 案B(レベル75+撃破/道場/ショーケースdrop)+t=10ゲート合算+球census要撤去化+[ECON-EN] ｜ v45 収束根絶+ブレード再診断+セムテックス内部発光/時限+選択v4+turf v2私有化)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く

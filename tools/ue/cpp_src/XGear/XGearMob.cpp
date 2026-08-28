@@ -383,15 +383,11 @@ void AXGearMob::DieMob()
 	                             FLinearColor(1.8f, 0.7f, 0.15f), SizeK);   // PE = 橙（ネームプレートと同色）
 	// 🔴 v44 §1: PE 撃破側のキルカメラ（G-4/G-5・v8）も**撤去**（強制注視は一切禁止 = docs/13 §18。
 	//   破砕の橙シャードが世界側の告知を担う。カメラは触らない）
-	for (int32 i = 0; i < DropCrystals; ++i)
-	{
-		const float Ang = 2.f * PI * i / FMath::Max(1, DropCrystals);
-		FActorSpawnParameters SP;
-		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		GetWorld()->SpawnActor<AXGearPickup>(AXGearPickup::StaticClass(),
-			GetActorLocation() + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * 220.f,
-			FRotator::ZeroRotator, SP);
-	}
+	// 🔴 v45.1（Ric 裁定 2026-08-28 案B）: 撃破クリスタルの散布を撤去。
+	//   フィールド拾得物 = セムテックス + 承認済みアイテム枠のみ。かつ撤去前の実測で
+	//   ①agent の取得は 6 分で 0〜2 個（供給として機能していない）②ドロップは 20s 再湧きで
+	//   **永久増殖**（33〜88 個/試合 = 灰球散乱の主因）。収入は捕獲得点 + 残骸粒が既に担う。
+	//   DropCrystals は級の代理値としてログ/NotifyMobKill の引数に残す（得点は Span 級表で不変）。
 	// ---- v31 タスク3: 群れの反撃（同種・PACK_AvengeRM 内 / docs/19 社会 aggro の転用）----
 	//    「狩れば狩るほど場が荒れる」。攻撃はしない（体当たりの圧のみ = 設計変更3 維持）
 	// v36（docs/37 §4）: 静穏化 = 群れの反撃を撤廃（陰性対照 = 撃破後 40m 内の同種が加速しない）

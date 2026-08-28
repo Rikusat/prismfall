@@ -34,6 +34,7 @@
 #include "XGearCaptureNet.h"
 #include "XGearMob.h"
 #include "XGearItemPickup.h"   // v44 §6: 加速・ネットの拾得アイテム
+#include "XGearPickup.h"       // v45.1: クリスタル撤去の機械証明（t=10 ゲート + 球 census）
 #include "XGearSemtex.h"
 #include "XGearTendril.h"
 #include "XGearTurfBall.h"                     // v39 §0b [FEAT] 監査: 既知大型クラスの除外
@@ -651,12 +652,21 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			else if (It->SpawnTag == TEXT("RAIN")) { ++NRain; }
 			else { ++NElse; }
 		}
-		const int32 NAll = NSeed + NDrop + NRain + NElse;
+		// 🔴 v45.1（裁定 案B）: クリスタル拾得も数える。v44 のこのゲートは AXGearOrb しか見ておらず、
+		//   レベル配置クリスタル 75 個が居ても「semtex 以外 0 ✅」を出していた（ゲートが
+		//   「Ric が見る量」を測れていない = v40 §0 と同型）。撤去の機械証明はこの合算が担う。
+		int32 NCry = 0, NShard = 0;
+		for (TActorIterator<AXGearPickup> Pi(GetWorld()); Pi; ++Pi)
+		{
+			(Pi->bShard ? NShard : NCry)++;
+		}
+		const int32 NAll = NSeed + NDrop + NRain + NElse + NCry;
 		// 🔴 v44 §4: t=0 の正 = 「semtex 以外の拾得物 0」を [FEAT] ゲート化（散乱の再発検知を常設）
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[FEAT] t=10 拾得物ゲート v44 §4: semtex 以外 %d 個 %s"),
-		       NAll, NAll == 0 ? TEXT("✅ = 0（開始時の正 = セムテックスのみ）")
-		                       : TEXT("🔴 散乱あり — 開始保護（GRD_PreyMinAgeSec のセッション基準）を確認"));
+		       TEXT("[FEAT] t=10 拾得物ゲート v44 §4+v45.1: semtex 以外 %d 個（内クリスタル %d・シャードは執行痕で対象外 %d）%s"),
+		       NAll, NCry, NShard,
+		       NAll == 0 ? TEXT("✅ = 0（開始時の正 = セムテックスのみ）")
+		                 : TEXT("🔴 散乱あり — クリスタル>0 なら撤去漏れ（裁定 案B）/ 粒>0 なら開始保護を確認"));
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[SESSION] t=10 実態 census: 残骸粒 %d 個（SEED %d / DROP %d / RAIN %d / 他 %d）"
 		            "%s ※ v38 §3: 巨大光球は撤廃（粒 = %.2fm 球・点光なし）"),
@@ -920,17 +930,23 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 						const FString Cls = SA->GetClass()->GetName();
 						const float SzM = SC2->Bounds.SphereRadius * 2.f / M2CM;
 						// 正規の球: PE バルーン（ドローン）/ turf ball / ネット鉄球 / アイテム内容物 /
-						// セムテックス本体（uasset 不在時のプロキシ）/ 結晶ピックアップ（経済・既知）
+						// セムテックス本体（uasset 不在時のプロキシ）
 						// 天球（>1000m の背景ドーム）は正規（内側からしか見えない背景 = レベルの空）
+						// 🔴 v45.1（裁定 案B）: 結晶ピックアップは正規から**除外**。クリスタルは撤去済みが
+						//   正（0 が条件）で、居れば 🔴 名指し。シャード（bShard = 執行痕・15s 消滅）は正規。
 						const bool bSky = SzM > 1000.f;
-						const bool bReg = bSky
+						bool bReg = bSky
 							|| Cls.Contains(TEXT("CaptureDrone")) || Cls.Contains(TEXT("TurfBall"))
 							|| Cls.Contains(TEXT("CaptureNet")) || Cls.Contains(TEXT("NetBall"))
 							|| Cls.Contains(TEXT("ItemPickup")) || Cls.Contains(TEXT("SemtexPickup"))
-							|| Cls.Contains(TEXT("SemtexProj")) || Cls.Contains(TEXT("XGearPickup"))
+							|| Cls.Contains(TEXT("SemtexProj"))
 							|| Cls.Contains(TEXT("XGearOrb")) || Cls.Contains(TEXT("Mine"))
 							|| Cls.Contains(TEXT("Flare")) || Cls.Contains(TEXT("Parasite"))
 							|| Cls.Contains(TEXT("KingEye")) || Cls.Contains(TEXT("Pawn"));
+						if (const AXGearPickup* Pk = Cast<AXGearPickup>(SA))
+						{
+							bReg = Pk->bShard;
+						}
 						if (bReg)
 						{
 							++NReg;
@@ -3073,6 +3089,23 @@ void AXGearF1GameMode::TickV43(float Dt)
 		       TEXT("[ECON] t=%03.0f 幕=%d 先頭=%s gap12=%.0f 撃墜(bot)=%d PE密度(40m) 1位=%.0f 他平均=%.1f | %s"),
 		       T, V43CurrentAct() + 1, Ps.Num() ? *Ps[0]->GetName() : TEXT("-"), Gap12,
 		       V43BotShootdowns, Dens1, DensRest, *Row);
+		// 🔴 v45.1（裁定 案B 条件2）: Energy 収支の実計器。クリスタル撤去で経済が痩せないかを
+		//   受動回復だけの世界で実測する（agent は Energy チートなし = BotWorstCase 専用のため有効。
+		//   [REJECT] は EconSim で発火抑止済み = 拒否数は計器にならない。残量の分布を直接見る）
+		{
+			float EnSum = 0.f, EnMin = 1.f;
+			int32 NLow = 0;
+			for (AXGearPawn* P : Ps)
+			{
+				const float En = P->Energy / EnergyMax;
+				EnSum += En;
+				EnMin = FMath::Min(EnMin, En);
+				if (En < 0.25f) { ++NLow; }
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[ECON-EN] t=%03.0f Energy 平均 %.0f%% / 最小 %.0f%% / <25%% %d 機（受動回復のみの収支 = クリスタル撤去後の健全性）"),
+			       T, Ps.Num() ? EnSum / Ps.Num() * 100.f : 0.f, EnMin * 100.f, NLow);
+		}
 		int32 Alive[4], Total = 0;
 		V43Census(Alive, Total);
 		// 🔴 v44 §3-2 埋まりゲート: 全生存 PE の「底面 − 接地」が帯内かを 10s ごとに機械判定

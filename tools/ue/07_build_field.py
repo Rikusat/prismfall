@@ -547,42 +547,10 @@ try:
     report["breadcrumb_pe"] = n_bc
 
     # ---- クリスタル（価値勾配） -----------------------------------------------------
-    pickup_cls = unreal.load_class(None, PICKUP_CLASS)
-    assert pickup_cls, f"{PICKUP_CLASS} がロードできない"
-    n_cry = 0
-    for z, a_deg, _k in JR:
-        cx, cy = CENTERS[z]
-        for ring, count in (("nest", CRY["nest"]), ("inner", CRY["inner"]), ("outer", CRY["outer"])):
-            lo, hi = RING_R[ring]
-            for i in range(count):
-                r = lo + (hi - lo) * h01(f"cry{z}{ring}{i}r")
-                ang = 2 * math.pi * h01(f"cry{z}{ring}{i}a")
-                x, y = cx + r * math.cos(ang), cy + r * math.sin(ang)
-                gz = ground_z_cm(x, y)
-                c = eas.spawn_actor_from_class(pickup_cls, unreal.Vector(x * M2CM, y * M2CM, gz + 90),
-                                               unreal.Rotator(0, 0, 0))
-                c.set_actor_label(f"F1_CRY_{z}_{ring}_{i}")
-                n_cry += 1
-    for i in range(CRY["neutral"]):
-        ang = 2 * math.pi * i / CRY["neutral"] + 0.4
-        r = 70 + 100 * h01(f"cryN{i}")
-        x, y = r * math.cos(ang), r * math.sin(ang)
-        if any(math.hypot(x - CENTERS[z][0], y - CENTERS[z][1]) < JR_RADIUS + 4 for z in CENTERS):
-            continue
-        gz = ground_z_cm(x, y)
-        c = eas.spawn_actor_from_class(pickup_cls, unreal.Vector(x * M2CM, y * M2CM, gz + 90),
-                                       unreal.Rotator(0, 0, 0))
-        c.set_actor_label(f"F1_CRY_N_{i}")
-        n_cry += 1
-    # 導線クリスタル（南スポーク → 中央）
-    for j, ry in enumerate((-150.0, -115.0, -80.0, -45.0)):
-        x, y = 3.0 * (j % 2 - 0.5) * 2, ry
-        gz = ground_z_cm(x, y)
-        c = eas.spawn_actor_from_class(pickup_cls, unreal.Vector(x * M2CM, y * M2CM, gz + 90),
-                                       unreal.Rotator(0, 0, 0))
-        c.set_actor_label(f"F1_CRY_BC_{j}")
-        n_cry += 1
-    report["crystals"] = n_cry
+    # 🔴 v45.1（Ric 裁定 2026-08-28 案B）: レベル配置クリスタルを全廃。
+    #   フィールド拾得物 = セムテックス + 承認済みアイテム枠のみ（灰球 = v45 §2 の正体）。
+    #   収入/回復は捕獲得点 + 残骸粒 + 受動回復が担う（撤去前実測: agent 取得 0〜2 個/6分）。
+    report["crystals"] = 0
 
     # ---- 不可視壁 -------------------------------------------------------------------
     half = FIELD_M / 2.0 * M2CM

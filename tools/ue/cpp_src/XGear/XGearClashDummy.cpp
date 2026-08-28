@@ -53,11 +53,8 @@ void AXGearClashDummy::TakeVSDamage(float HpAmount)
 	UE_LOG(LogTemp, Log, TEXT("[DMG] 適用 dummy=%s dmg=%.0f Health 残 %.0f"), *GetName(), HpAmount, Health);
 	if (Health <= 0.f)
 	{
-		// 撃破 → クリスタル drop（縦切りの HP/Energy 回収経路）→ 15s 後に再出現
-		FActorSpawnParameters SP;
-		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		GetWorld()->SpawnActor<AXGearPickup>(AXGearPickup::StaticClass(),
-		                                     GetActorLocation(), FRotator::ZeroRotator, SP);
+		// 🔴 v45.1（Ric 裁定 案B）: 撃破クリスタル drop を撤去（縦切り時代の回収経路。
+		//   フィールド拾得物 = セムテックス + 承認済みアイテム枠のみ）→ 15s 後に再出現のみ
 		SetActorHiddenInGame(true);
 		SetActorEnableCollision(false);
 		RespawnTimer = DummyRespawnSec;

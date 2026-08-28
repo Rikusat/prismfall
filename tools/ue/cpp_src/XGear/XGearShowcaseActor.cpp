@@ -109,16 +109,8 @@ void AXGearShowcaseActor::TakeVSDamage(float HpAmount)
 	       *GetName(), *ModelKey, HpAmount, Health);
 	if (Health <= 0.f)
 	{
-		// 撃破 → 価値勾配ぶんのクリスタル drop（docs/16 §3.2）→ 再出現
-		for (int32 i = 0; i < DropCrystals; ++i)
-		{
-			const float Ang = 2.f * PI * i / FMath::Max(1, DropCrystals);
-			FActorSpawnParameters SP;
-			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			GetWorld()->SpawnActor<AXGearPickup>(AXGearPickup::StaticClass(),
-				GetActorLocation() + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * 220.f,
-				FRotator::ZeroRotator, SP);
-		}
+		// 🔴 v45.1（Ric 裁定 案B）: 撃破クリスタル drop を撤去（docs/16 §3.2 の旧経路。
+		//   選択画面ライブ小窓にも灰球を出さない）→ 再出現のみ
 		SetActorHiddenInGame(true);
 		SetActorEnableCollision(false);
 		RespawnTimer = F1EnemyRespawnSec;
