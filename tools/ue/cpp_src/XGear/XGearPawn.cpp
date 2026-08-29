@@ -278,6 +278,18 @@ static FAutoConsoleVariableRef CVarXGearAimGridTest(
 //   **実入力経路**で機械証明する。キーは注入でなく FSlateApplication::ProcessKeyDownEvent（Slate の
 //   実ルーティング = フォーカスに従って配送される）。操作あり変種はフォーカス窃取も Slate 実経路
 //   （SetKeyboardFocus = クリックの本質的副作用）で再現する。
+// 🔴 v48.2（不具合54.1）: その場ダンプ — フォーカス/InputMode 痕跡/Possess/Movement/阻害フラグ
+static float GXGearWhatHasFocus = 0.f;
+static FAutoConsoleVariableRef CVarXGearWhatHasFocus(
+	TEXT("xgear.WhatHasFocus"), GXGearWhatHasFocus,
+	TEXT("v48.2: この秒に入力系の全状態をダンプ（再発瞬間の犯人撮り。0=無効）"), ECVF_Cheat);
+// 🔴 v48.2: 反復ソーク — リスポーン N 周 × 操作変種（クリック/再クリック/背景/終了間際/連打/
+//   数字キー/無選択/FLIP 中死/MASH 中死）で「N 回目でだけ出る」変種を特定する
+static float GXGearRespawnSoakTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearRespawnSoakTest(
+	TEXT("xgear.RespawnSoakTest"), GXGearRespawnSoakTest,
+	TEXT("v48.2 リグ: この秒からリスポーン周回ソーク（20+ サイクル・変種網羅・各周で W 実測）"), ECVF_Cheat);
+
 static float GXGearRespawnWasdTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearRespawnWasdTest(
 	TEXT("xgear.RespawnWasdTest"), GXGearRespawnWasdTest,
@@ -1948,6 +1960,215 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			           ? TEXT("✅ 照準一致〔仰角込み〕") : TEXT("🔴 要調査"));
 		}
 	}
+	// ---- 🔴 v48.2（不具合54.1）[FOCUS] 常設テレメトリ + 番犬（自己回復ガード）----
+	if (Cast<APlayerController>(GetController()))
+	{
+		// 状態指紋: フォーカス所有 / Possess / Movement 有効 / 阻害フラグ。**変化時のみログ**
+		FString FocusOwner = TEXT("(なし)");
+		bool bFocusOnVp = false;
+		if (FSlateApplication::IsInitialized())
+		{
+			TSharedPtr<SWidget> FW = FSlateApplication::Get().GetKeyboardFocusedWidget();
+			if (FW.IsValid())
+			{
+				FocusOwner = FW->GetTypeAsString();
+				bFocusOnVp = FocusOwner.Contains(TEXT("Viewport"));
+			}
+		}
+		const bool bMoveActive = Movement && Movement->IsActive()
+			&& Movement->UpdatedComponent != nullptr;
+		const FString Fp = FString::Printf(
+			TEXT("focus=%s vp=%d possess=1 moveActive=%d flip=%.1f mash=%.1f dying=%d"),
+			*FocusOwner, bFocusOnVp ? 1 : 0, bMoveActive ? 1 : 0, FlipT, MashStunT, bDying ? 1 : 0);
+		if (Fp != FocusFingerprint)
+		{
+			FocusFingerprint = Fp;
+			UE_LOG(LogTemp, Warning, TEXT("[FOCUS] 変化: %s"), *Fp);
+		}
+		// 番犬①: ゲームプレイ状態（生存・メニュー非表示）なのにフォーカスが viewport に無い状態が 1s
+		//   → 自動回収 + 🔴（自己回復が調査を隠さないよう必ず記録。発火 0 = 健全性の証明）
+		if (!bDying && !bFocusOnVp)
+		{
+			FocusBadT += DeltaSeconds;
+			if (FocusBadT >= 1.f)
+			{
+				FocusBadT = 0.f;
+				if (FSlateApplication::IsInitialized())
+				{
+					FSlateApplication::Get().SetAllUserFocusToGameViewport();
+				}
+				UE_LOG(LogTemp, Error,
+				       TEXT("🔴 [FOCUS-RECLAIM] 生存中にフォーカスが %s に滞留 → 回収（不具合54 系の変種が生きている）"),
+				       *FocusOwner);
+			}
+		}
+		else
+		{
+			FocusBadT = 0.f;
+		}
+		// 番犬②: 生存 pawn の movement 無効 → 復旧 + 🔴
+		if (!bDying && Movement && (!Movement->IsActive() || Movement->UpdatedComponent == nullptr))
+		{
+			MoveBadT += DeltaSeconds;
+			if (MoveBadT >= 1.f)
+			{
+				MoveBadT = 0.f;
+				Movement->SetActive(true);
+				if (!Movement->UpdatedComponent && RootComponent)
+				{
+					Movement->SetUpdatedComponent(RootComponent);
+				}
+				UE_LOG(LogTemp, Error,
+				       TEXT("🔴 [MOVE-RECLAIM] 生存中に movement 無効 → 復旧（active=%d updated=%d）"),
+				       Movement->IsActive() ? 1 : 0, Movement->UpdatedComponent ? 1 : 0);
+			}
+		}
+		else
+		{
+			MoveBadT = 0.f;
+		}
+		// WhatHasFocus: その場フルダンプ
+		if (GXGearWhatHasFocus > 0.f
+		    && GetWorld()->GetTimeSeconds() >= GXGearWhatHasFocus && !bWhatFocusDone)
+		{
+			bWhatFocusDone = true;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FOCUS] ダンプ: %s / cursor=%d / imm=%.1f / vel=%.1fm/s / hndT=%.2f"),
+			       *Fp, Cast<APlayerController>(GetController())->bShowMouseCursor ? 1 : 0,
+			       ImmunityTimer, GetVelocity().Size2D() / M2CM, HndThrottle);
+		}
+		// 毎リスポーン前提検査（受動 = プレイヤーの操作を奪わない）: 復帰 +1.5s に
+		//   「フォーカス=VP・movement 有効・阻害フラグ 0」を毎回主張（能動 W はソークリグが担う）
+		if (RespawnAssertAt > 0.0 && GetWorld()->GetTimeSeconds() >= RespawnAssertAt)
+		{
+			RespawnAssertAt = -1.0;
+			const bool bOk = bFocusOnVp && bMoveActive && FlipT <= 0.f && MashStunT <= 0.f;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FEAT] 毎リスポーン移動前提 v48.2: %s（%s）"),
+			       bOk ? TEXT("✅") : TEXT("🔴 前提が壊れている"), *Fp);
+		}
+	}
+	// ---- 🔴 v48.2 RespawnSoakTest（不具合54.1: 20+ 周・変種網羅ソーク）----
+	if (GXGearRespawnSoakTest > 0.f && Cast<APlayerController>(GetController()))
+	{
+		// 変種表（1 周 = 1 変種・巡回）:
+		//  0=カードクリック / 1=選択済み再クリック / 2=背景クリック（widget ルートへフォーカス）/
+		//  3=終了間際クリック（閉鎖競合）/ 4=連打（二重クリック）/ 5=数字キー相当（フォーカス移動なし）/
+		//  6=無選択 / 7=FLIP 中に執行 / 8=MASH 中に執行
+		static int32 SoakCycle = 0;
+		static int32 SoakPhase = 0;    // 0=起動 1=死亡準備 2=死亡待ち 3=死亡中操作 4=復帰待ち 5=計測 6=結果
+		static double SoakT = 0.0;
+		static int32 SoakNg = 0;
+		static bool bSoakOpDone = false;
+		const int32 SoakMax = 27;      // 9 変種 × 3 周 = 27 サイクル（>20 要件）
+		const double NowS = GetWorld()->GetTimeSeconds();
+		const int32 Var = SoakCycle % 9;
+		auto SoakSynthW = [&](bool bDown)
+		{
+			if (!FSlateApplication::IsInitialized()) { return; }
+			FKeyEvent KE(EKeys::W, FModifierKeysState(), 0, false, 0x57, 0x11);
+			if (bDown) { FSlateApplication::Get().ProcessKeyDownEvent(KE); }
+			else { FSlateApplication::Get().ProcessKeyUpEvent(KE); }
+		};
+		auto SoakClick = [&](int32 Mode)
+		{
+			APlayerController* SPC = Cast<APlayerController>(GetController());
+			UXGearGearSelectWidget* W = nullptr;
+			if (AXGearHUD* SH = SPC ? Cast<AXGearHUD>(SPC->GetHUD()) : nullptr)
+			{
+				W = SH->GetSelectWidget();
+			}
+			if (!W && SPC)
+			{
+				W = CreateWidget<UXGearGearSelectWidget>(SPC, UXGearGearSelectWidget::StaticClass());
+				if (W) { W->AddToViewport(50); }
+			}
+			if (!W) { return; }
+			switch (Mode)
+			{
+			case 0: W->RigStealFocusAndPick(SoakCycle % 7); break;
+			case 1: W->RigStealFocusAndPick(PendingProfileIdx); break;          // 再クリック
+			case 2:
+				if (FSlateApplication::IsInitialized())
+				{
+					FSlateApplication::Get().SetKeyboardFocus(W->TakeWidget());  // 背景 = ルートへ
+				}
+				break;
+			case 4:
+				W->RigStealFocusAndPick(1);
+				W->RigStealFocusAndPick(1);                                      // 連打
+				break;
+			default: break;
+			}
+		};
+		if (SoakPhase == 0 && NowS >= GXGearRespawnSoakTest)
+		{
+			SoakPhase = 1;
+			UE_LOG(LogTemp, Warning, TEXT("[SOAK] 開始: %d サイクル × 9 変種"), SoakMax);
+		}
+		else if (SoakPhase == 1)
+		{
+			if (!bDying && !IsImmune())
+			{
+				// 変種 7/8: 阻害中に執行される
+				if (Var == 7) { StartFlip(TEXT("SOAK 変種7")); }
+				if (Var == 8) { ApplyMash(GetActorForwardVector(), TEXT("SOAK 変種8")); }
+				ExecuteKill(nullptr);
+				bSoakOpDone = false;
+				SoakPhase = 2;
+			}
+		}
+		else if (SoakPhase == 2 && bDying)
+		{
+			// 死亡中の操作（変種 3 = 終了間際 / 他 = 即時）
+			const bool bLate = (Var == 3);
+			if (!bSoakOpDone && (!bLate || DyingRemainSec() < 0.2f))
+			{
+				bSoakOpDone = true;
+				if (Var <= 4) { SoakClick(Var); }
+				// 5=数字キー相当（PendingProfileIdx 直接 = フォーカス移動なし）/ 6=無選択 = 何もしない
+				if (Var == 5) { PendingProfileIdx = (PendingProfileIdx + 1) % 7; }
+			}
+			if (bSoakOpDone) { SoakPhase = 3; }
+		}
+		else if (SoakPhase == 3 && !bDying)
+		{
+			SoakPhase = 5;
+			SoakT = NowS;
+			SoakSynthW(true);
+		}
+		else if (SoakPhase == 5 && NowS - SoakT > 1.2)
+		{
+			SoakSynthW(false);
+			const float Sp = GetVelocity().Size2D() / M2CM;
+			const bool bOk = Sp > 1.f;
+			// 犯人変数の名指し用ダンプ（cycle ≤7 と ≥8 の差分が真因）
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SOAK-DIAG] thr=%.2f rpm=%.2f en=%.0f flip=%.1f mash=%.1f spinflip=%.1f "
+			            "boost=%d dash=%.1f maxsp=%.0f imm=%.1f dying=%d hp=%.0f"),
+			       HndThrottle, RPMn, Energy, FlipT, MashStunT, SpinFlipTimer,
+			       bBoostToggle ? 1 : 0, DashHoverT,
+			       Movement ? Movement->GetMaxSpeed() : -1.f, ImmunityTimer, bDying ? 1 : 0, HP);
+			if (!bOk) { ++SoakNg; }
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SOAK] cycle %d/%d 変種%d: 速度 %.1f m/s %s"),
+			       SoakCycle + 1, SoakMax, Var, Sp,
+			       bOk ? TEXT("✅") : TEXT("🔴 WASD 死（この変種が犯人）"));
+			++SoakCycle;
+			if (SoakCycle >= SoakMax)
+			{
+				SoakPhase = 6;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[SOAK] 完了: %d/%d ✅（🔴 %d 件）%s"),
+				       SoakMax - SoakNg, SoakMax, SoakNg,
+				       SoakNg == 0 ? TEXT("= 全変種で走れる") : TEXT("= 再現変種を上のログで特定"));
+			}
+			else
+			{
+				SoakPhase = 1;
+			}
+		}
+	}
 	// ---- 🔴 v48.1 RespawnWasdTest（不具合54: 執行→選択→復帰→WASD の全連鎖・実入力）----
 	if (GXGearRespawnWasdTest > 0.f && Cast<APlayerController>(GetController()))
 	{
@@ -2902,9 +3123,26 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		FHitResult SHit;
 		FCollisionQueryParams SP(SCENE_QUERY_STAT(XGearSpawnSafety), false, this);
 		const FVector SFrom(GetActorLocation().X, GetActorLocation().Y, SpawnGroundTraceM * M2CM);
-		if (GetWorld()->LineTraceSingleByChannel(SHit, SFrom,
-			SFrom - FVector(0, 0, 2.f * SpawnGroundTraceM * M2CM), ECC_Visibility, SP)
-			&& GetActorLocation().Z < SHit.ImpactPoint.Z - 100.f)
+		// 🔴 v48.2（不具合54.1 第二防壁）: 「地面」は **XG_DECK タグの実デッキのみ**（SnapToGroundTop と
+		//   同じ規約）。天空の蓋・浮遊構造物を天井で拾うと「地形下」を永久誤検知する（62,976 行の実測）
+		bool bUnderDeck = false;
+		for (int32 SIt = 0; SIt < 6; ++SIt)
+		{
+			if (!GetWorld()->LineTraceSingleByChannel(SHit, SFrom,
+				SFrom - FVector(0, 0, 2.f * SpawnGroundTraceM * M2CM), ECC_Visibility, SP))
+			{
+				break;
+			}
+			AActor* SActor = SHit.GetActor();
+			if (SActor && SActor->ActorHasTag(FName(TEXT("XG_DECK"))))
+			{
+				bUnderDeck = GetActorLocation().Z < SHit.ImpactPoint.Z - 100.f;
+				break;
+			}
+			if (!SActor) { break; }
+			SP.AddIgnoredActor(SActor);   // 蓋・浮遊物 → 無視して下の実デッキを探す
+		}
+		if (bUnderDeck)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[SPAWN] セーフティ発動: 地形下を検知 → 上面へ復帰（%s）"),
 			       *GetName());
@@ -4229,6 +4467,11 @@ void AXGearPawn::FinishRespawn()
 		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
 		RPC->SetInputMode(Mode);
 	}
+	// v48.2: 阻害フラグの持ち越しを構造的に封鎖（FLIP/MASH 中に執行された場合の残留 = 容疑 d）
+	FlipT = 0.f;
+	MashStunT = 0.f;
+	MashPushT = 0.f;
+	RespawnAssertAt = GetWorld()->GetTimeSeconds() + 1.5;   // 毎リスポーン前提検査の予約
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[FEAT] リスポーン入力復帰 v48.1: VP フォーカス返還 + InputMode 再設定（不具合54 恒久ゲート）"));
 	Body->SetRelativeLocation(FVector(0.f, 0.f, -SweepRadiusM() * M2CM + 0.35f * M2CM * 0.5f));

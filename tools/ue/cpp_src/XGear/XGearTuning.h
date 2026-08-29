@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v48.1 (2026-08-29 不具合54根治=選択UIのフォーカス窃取: PickThumb末尾+FinishRespawnでVP返還・RespawnWasdTest全連鎖証明・docs/13 §21規約 ｜ v48 マッシュ/天空の蓋/実体化/リーン撤廃)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v48.2 (2026-08-29 不具合54.1根治=天空の蓋がスポーンセーフティの下方トレースを天井で受け地形下を永久誤検知(62,976行): 蓋/目の物理無効+検知をXG_DECK限定+[FOCUS]計器/番犬/毎リスポーン検査・ソーク27/27✅ ｜ v48.1 フォーカス窃取修正)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く

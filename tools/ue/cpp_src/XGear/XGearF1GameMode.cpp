@@ -2384,6 +2384,10 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 			return;
 		}
 		A->SetMobility(EComponentMobility::Movable);
+		// 🔴 v48.2（不具合54.1 真因）: 「当たり判定なし」を**物理で保証** — StaticMeshActor 既定は
+		//   BlockAll で、天空の蓋が Visibility トレースを天井で受け、スポーンセーフティの
+		//   下方トレースが蓋を「地面」と誤認 →「地形下」永久誤検知 → 毎フレームスナップ = WASD 死。
+		A->SetActorEnableCollision(false);
 		UStaticMeshComponent* M = A->GetStaticMeshComponent();
 		M->SetStaticMesh(Gate);
 		// 実測 raw 全高 0.980 → 120m（docs/30 §4.1c の等倍 ×122.45）
@@ -2493,6 +2497,7 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 			A->SetActorLocation(Loc + FVector(0.f, -KING_GateAjarM * M2CM, 0.f));
 			A2->SetActorLocation(Loc + FVector(0.f, +KING_GateAjarM * M2CM, 0.f));
 		}
+		if (A2) { A2->SetActorEnableCollision(false); }   // v48.2: 右扉も
 		GateActor = A;
 		GateActorR = A2;
 		bGateMasked = bMasked;
@@ -2706,6 +2711,7 @@ void AXGearF1GameMode::SpawnKingEye()
 	{
 		return;
 	}
+	A->SetActorEnableCollision(false);   // v48.2: 目も物理無効（蓋と同じ誤検知源を作らない）
 	A->SetMobility(EComponentMobility::Movable);
 	UStaticMeshComponent* M = A->GetStaticMeshComponent();
 	M->SetStaticMesh(EM);

@@ -239,6 +239,12 @@ public:
 	FString CaptureBannerText;
 	// 🔴 v46 §3b-3 獲物警報: 自分のドローンのバルーンが撃たれた（音 + HUD 明滅。守るか捨てるか）
 	float PreyAlarmT = 0.f;
+	// v48.2 不具合54.1: [FOCUS] テレメトリ + 番犬の状態
+	FString FocusFingerprint;
+	float FocusBadT = 0.f;
+	float MoveBadT = 0.f;
+	bool bWhatFocusDone = false;
+	double RespawnAssertAt = -1.0;
 	void StartPreyAlarm();
 	// ===== v35 セムテックス（docs/35）=====
 	bool bSemtexHeld = false;
