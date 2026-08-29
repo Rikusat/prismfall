@@ -2527,6 +2527,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	RejectFlashT = FMath::Max(0.f, RejectFlashT - DeltaSeconds);   // v41.1: 拒否明滅の減衰
 	CaptureBannerT = FMath::Max(0.f, CaptureBannerT - DeltaSeconds);   // v43 §6b: 捕獲バナー
 	PreyAlarmT = FMath::Max(0.f, PreyAlarmT - DeltaSeconds);           // v46 §3b-3: 獲物警報
+	DashHoverT = FMath::Max(0.f, DashHoverT - DeltaSeconds);           // v47 §4-2: 空中ホバー窓
 	RejectSoundCd = FMath::Max(0.f, RejectSoundCd - DeltaSeconds); // v41.1: 拒否音の間引き
 	BladeLungeT = FMath::Max(0.f, BladeLungeT - DeltaSeconds);     // v42 §1②: 薙ぎの傾き動作の減衰
 	// 🔴 v40 §3: リスポーン待機中（bDying）+ 開始窓（<8s）に**次の機体を選ぶ**（数字キー 1〜N）。
@@ -3072,6 +3073,7 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		++GXGearHndDashCount;
 		DashCDT = HND_DashCD;
 		DashBoostT = HND_DashDur;
+		DashHoverT = V47::DashHoverSec;   // 🔴 v47 §4-2: ジャンプ様の浮き + 空中ホバー（Ric 指示）
 		LastDashStartT = GetWorld()->GetTimeSeconds();   // v27 [DASH] 判定用
 		AddRpm(-HND_DashRpm);
 		UE_LOG(LogTemp, Log, TEXT("[HND] Dash（Δv %.1f/%.2fs CD %.1f） v=%.1fm/s"),
@@ -4662,6 +4664,17 @@ void AXGearPawn::GrantShard()
 	}
 }
 
+// 🔴 v47 §4-2: ダッシュ中の追加ホバー高（sin 包絡 = 離陸→滞空→着地が滑らか。CFG = V47::DashHopUpM）
+float AXGearPawn::DashHoverExtraM() const
+{
+	if (DashHoverT <= 0.f)
+	{
+		return 0.f;
+	}
+	const float K = FMath::Clamp(DashHoverT / V47::DashHoverSec, 0.f, 1.f);
+	return V47::DashHopUpM * FMath::Sin(K * PI);   // 0→peak→0
+}
+
 void AXGearPawn::SpendEnergy(float Amount)
 {
 	Energy = FMath::Max(0.f, Energy - Amount);
@@ -5798,6 +5811,40 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 		if (!TryTransferParasite(OtherPawn))
 		{
 			OtherPawn->TryTransferParasite(this);
+		}
+	}
+	// 🔴 v47 §3b（Ric 指定・新規）: **保持中の接触起爆** — セムテックスを抱えたまま機体に Clash すると
+	//   起爆。相手 = 通常転倒（2.5s）/ **自分 = 無傷**（自爆無効の原則）/ 消費。
+	//   双方保持は**対称**（互いに相手の爆発で転倒・両方消費）。「投げるか、抱えて突っ込むか」の二択。
+	if (OtherPawn)
+	{
+		const bool bMineHeld = bSemtexHeld;
+		const bool bTheirsHeld = OtherPawn->bSemtexHeld;
+		if (bMineHeld || bTheirsHeld)
+		{
+			if (bMineHeld)
+			{
+				bSemtexHeld = false;
+				OtherPawn->StartFlip(TEXT("接触起爆（相手の保持セムテックス）"));
+				AXGearShardBurst::SpawnBurst(GetWorld(), OtherPawn->GetActorLocation(),
+				                             FLinearColor(0.72f, 1.6f, 0.22f), 1.2f);
+				++XGearSmtx::Stats().ContactDet;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[SMTX] 接触起爆 %s → %s 転倒 %.1fs（保持者 %s は無傷・消費 / docs/47 §3b）"),
+				       *GetName(), *OtherPawn->GetName(), SMTX_FlipSec, *GetName());
+			}
+			if (bTheirsHeld)
+			{
+				OtherPawn->bSemtexHeld = false;
+				StartFlip(TEXT("接触起爆（相手の保持セムテックス）"));
+				AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(),
+				                             FLinearColor(0.72f, 1.6f, 0.22f), 1.2f);
+				++XGearSmtx::Stats().ContactDet;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[SMTX] 接触起爆 %s → %s 転倒 %.1fs（保持者 %s は無傷・消費%s）"),
+				       *OtherPawn->GetName(), *GetName(), SMTX_FlipSec, *OtherPawn->GetName(),
+				       (bMineHeld && bTheirsHeld) ? TEXT(" / 双方保持 = 対称転倒") : TEXT(""));
+			}
 		}
 	}
 	AXGearPawn* Loser = bIWin ? OtherPawn : this;

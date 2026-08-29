@@ -663,7 +663,8 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	               P->BladeMeleeActiveT > 0.f, FColor(200, 240, 255), RejF(TEXT("V")), RR);
 	X += S + G;
 	// v35 docs/35: G = セムテックス（保持中のみ点灯 = 「光で満杯表示」）
-	DrawActionIcon(X, Y, TEXT("G"), TEXT("ボム"),
+	// 🔴 v47 §3b: 保持中はラベルに**接触起爆の含意**（投げるか、抱えて突っ込むか）— 表記 = 「ボム/触」
+	DrawActionIcon(X, Y, TEXT("G"), P->bSemtexHeld ? TEXT("ボム/触") : TEXT("ボム"),
 	               P->bSemtexHeld ? 1.f : 0.f, P->SemtexChargeT > 0.f, FColor(235, 235, 235),
 	               RejF(TEXT("G")), RR);
 	X += S + G;
@@ -704,6 +705,19 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 void AXGearHUD::DrawWarnings(AXGearPawn* P)
 {
 	UFont* F = GEngine->GetSmallFont();
+	// 🔴 v47 §8 戦況アナウンス: 画面上部（フェーズ表示の下）に短文 2.5s（優先度キュー = GameMode）
+	if (AXGearF1GameMode* AGm = AXGearF1GameMode::Get(GetWorld()))
+	{
+		if (AGm->AnnounceT > 0.f && !AGm->AnnounceText.IsEmpty())
+		{
+			float TW = 0.f, TH = 0.f;
+			GetTextSize(AGm->AnnounceText, TW, TH, F);
+			const float A = FMath::Clamp(AGm->AnnounceT / 0.4f, 0.f, 1.f);   // 末尾 0.4s でフェード
+			DrawText(AGm->AnnounceText,
+			         FLinearColor(0.85f, 0.92f, 1.f, A),
+			         (Canvas->SizeX - TW) * 0.5f, 64.f, F);
+		}
+	}
 	FString Warn;
 	FColor WC = FColor::Red;
 	if (P->IsImmune())
@@ -824,19 +838,8 @@ void AXGearHUD::DrawHUD()
 		DrawPlate(PlateAt, PlateName(*It, TEXT("GUARDIAN")),
 		          FColor(190, 110, 255), -1.f);              // Guardian = 紫・HP バー無し（不滅の圧）
 	}
-	// 🔴 v46 §3b-2 空の価値表示: 浮上中の PE に**積荷の点数**を全員へ（「あそこに 150 点が上がっていく」
-	//   が撃墜の動機になる = 玉入れ→奪い合い）。色 = 捕獲者 tint（誰の獲物かも同時に読める）
-	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
-	{
-		if (!It->IsLevitating() || It->CargoPts <= 0.f
-		    || FVector::Dist2D(It->GetActorLocation(), Eye) / M2CM > V46::CargoPlateRangeM)
-		{
-			continue;
-		}
-		DrawPlate(It->GetActorLocation() + FVector(0, 0, 260.f),
-		          FString::Printf(TEXT("▲ %.0f"), It->CargoPts),
-		          It->CargoTint().ToFColor(true), -1.f);
-	}
+	// 🔴 v47 §5b: ▲ポイントプレートは**削除**（v46 §3b-2 の撤回・Ric 指定）。
+	//   値は PE の**階級発光**（S橙→XL白熱 = 世界が語る）が地上でも空でも担う。
 
 	// v8.1 設計変更5: ロック対象が画面外のとき、画面端に方向インジケータ
 	if (Lock && Canvas && P)

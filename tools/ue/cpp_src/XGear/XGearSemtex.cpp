@@ -64,8 +64,10 @@ void LogVerification(float SessionSec)
 	}
 	UE_LOG(LogTemp, Warning, TEXT("===== [SMTX] v35 検証（docs/35 §6）t=%.0fs ====="), SessionSec);
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[SMTX] 湧き %d / 拾得 %d / 投擲 %d / 爆発 %d / 転倒 %d（自爆 %d）/ 空投擲拒否 %d"),
-	       S.Spawned, S.Picked, S.Thrown, S.Exploded, S.Flips, S.SelfFlips, S.EmptyThrows);
+	       TEXT("[SMTX] 湧き %d / 拾得 %d / 投擲 %d / 爆発 %d / 転倒 %d（自爆 %d）/ 空投擲拒否 %d"
+	            " / 接触起爆 %d（v47 §3b）"),
+	       S.Spawned, S.Picked, S.Thrown, S.Exploded, S.Flips, S.SelfFlips, S.EmptyThrows,
+	       S.ContactDet);
 	UE_LOG(LogTemp, Warning, TEXT("===== [SMTX] END ====="));
 }
 }   // namespace XGearSmtx
@@ -99,12 +101,12 @@ AXGearSemtexPickup::AXGearSemtexPickup()
 	Case->SetCastShadow(false);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (Cube.Succeeded()) { Case->SetStaticMesh(Cube.Object); }
-	// 🔴 v45 §3a（Ric 判定 = v44 の下光は悪化・光源の外置きが誤り）: **光は中身が放つ**（発光内部化・
-	//   v10 系譜・参考 = assets/reference/ui/daaga.JPG）。ライトは**本体の中心**に置き、透明容器の縁と
-	//   地面へ光が漏れる。色 = 蛍光黄緑（拾得色の改訂 = docs/16）。
+	// 🔴 v47 §3a（Ric 裁定・良参照 = 暗い箱+緑の下光）: 光源は**ケース内の下方**に置き、
+	//   黒球+信管の本体を**下から照らし上げる** — 光が本体のシルエットを作り、ケース外へ漏れる。
+	//   （v45 の中心置きから改訂。NG = 緑の無地箱 = semtex_display_ng.jpg の表示は削除）
 	GreenLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("GreenLight"));
 	GreenLight->SetupAttachment(Body);
-	GreenLight->SetRelativeLocation(FVector(0, 0, 12.f));   // 本体の内側（中心やや上）
+	GreenLight->SetRelativeLocation(FVector(0, 0, -22.f));   // ケース内・本体の下（照らし上げ）
 	GreenLight->SetIntensity(SMTX_GreenLm);
 	GreenLight->SetAttenuationRadius(7.f * M2CM);
 	GreenLight->SetLightColor(FColor(170, 255, 60));   // 蛍光黄緑 = 拾得（v45）
@@ -127,16 +129,9 @@ void AXGearSemtexPickup::Tick(float Dt)
 		{
 			Body->SetWorldScale3D(FVector(SMTX_BodySpanM / MaxAxis));
 		}
-		// 🔴 v45 §3a: 本体を**蛍光黄緑の自発光**に（中身が放つ光 = 容器の縁と地面へ漏れる。
-		//   強度は glow_check で球化しない上限帯 = 1.6）
-		// 🔴 v46.1 同定の結論: Ric スクショ右の「白緑球」は**セムテックスではなく寄生（E-1）**だった
-		//   （中距離実写でセムテックスは緑の箱として読める = 1.6 のまま適法。変更なし。
-		//   距離帯検査は glow_check --spheres が常設で担う）
-		if (UMaterialInstanceDynamic* GMid = XGearMakeGlowMid(
-				this, FLinearColor(0.72f, 1.6f, 0.22f), 1.6f))
-		{
-			Body->SetMaterial(0, GMid);
-		}
+		// 🔴 v47 §3a（Ric 裁定）: 本体は**黒球+信管のまま**（glb の無彩色材を尊重・蛍光上書きを廃止）。
+		//   光は**ケース内の下方光**が本体を照らし上げてシルエットを作る（光源感は下光が正解 =
+		//   良参照。NG = 緑の無地箱 = assets/reference/items/semtex_display_ng.jpg の表示は削除）。
 	}
 	// 明滅 = 拾えるもの（docs/16 §2d-3 の第三リズム。v42 §4: 緑に統一 = 拾得の色語彙）。
 	//   緑の下光 + 回転が主。明滅は弱めて併存（実写で「回転+緑光に一本化」も検討 = REPORT で提案）。
@@ -151,8 +146,9 @@ void AXGearSemtexPickup::Tick(float Dt)
 		Case->SetWorldRotation(FRotator::ZeroRotator);    // 箱は静止（展示ケース）= 中の弾体だけ回る
 		if (!CaseMid)
 		{
-			// 薄い緑ガラス（低い自発光 = 中身が透けて見える範囲・エッジが緑に光る）
-			CaseMid = XGearMakeGlowMid(this, FLinearColor(0.15f, 0.9f, 0.35f), 0.22f);
+			// 🔴 v47 §3a: **透明ショーケース** — エッジのみ薄く緑に発光（0.22→0.06 = 無地箱に見えない帯。
+			//   中身の黒球+下光のシルエットが主役・ケースは輪郭だけ）
+			CaseMid = XGearMakeGlowMid(this, FLinearColor(0.15f, 0.9f, 0.35f), 0.06f);
 			if (CaseMid) { Case->SetMaterial(0, CaseMid); }
 		}
 	}

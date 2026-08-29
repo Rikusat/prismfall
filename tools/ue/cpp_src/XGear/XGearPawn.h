@@ -594,6 +594,14 @@ private:
 
 	// ---- v8.1（100点回の所見反映） ----
 	bool bBoostToggle = false;           // 設計変更4-4: Shift = トグルブースト
+
+public:
+	// 🔴 v47 §4（Ric 指示）: Movement が読む公開窓口（段差乗越え = ブースト状態 / ホバー = 包絡高）
+	bool IsBoostOn() const { return bBoostToggle; }
+	float DashHoverT = 0.f;
+	float DashHoverExtraM() const;
+
+private:
 	bool bPrevShift = false;
 	bool bPrevLockKey = false;           // 設計変更5: R = ロックオン
 	TWeakObjectPtr<AActor> LockTarget;

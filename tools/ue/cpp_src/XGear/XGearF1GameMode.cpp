@@ -499,7 +499,7 @@ void AXGearF1GameMode::SpawnItemPickup(bool bBoost)
 	if (GetWorld()->LineTraceSingleByChannel(Hit, Up, Up - FVector(0, 0, 300.f * M2CM),
 	                                         ECC_WorldStatic))
 	{
-		Loc = Hit.Location + FVector(0, 0, 60.f);
+		Loc = Hit.Location + FVector(0, 0, 30.f);   // v47 §7: 0.5m 箱の接地（底 ≈5cm）
 	}
 	FActorSpawnParameters SP;
 	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -1030,8 +1030,9 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 							|| Cls.Contains(TEXT("ItemPickup")) || Cls.Contains(TEXT("SemtexPickup"))
 							|| Cls.Contains(TEXT("SemtexProj"))
 							|| Cls.Contains(TEXT("XGearOrb"))
-							|| Cls.Contains(TEXT("Flare")) || Cls.Contains(TEXT("Parasite"))
+							|| Cls.Contains(TEXT("Flare"))
 							|| Cls.Contains(TEXT("KingEye")) || Cls.Contains(TEXT("Pawn"));
+						// v47 §1: 寄生（E-1 退役）も 0 が正 — 居れば 🔴 名指し（機雷・クリスタルと同型）
 						if (const AXGearPickup* Pk = Cast<AXGearPickup>(SA))
 						{
 							bReg = Pk->bShard;
@@ -3003,10 +3004,28 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, boo
 		Killer->CaptureBannerText = FString::Printf(
 			TEXT("%s級 捕獲  +%.0f"), V43ClassName(Cls), Pts);
 	}
+	// 🔴 v47 §8: XL・金の捕獲完了は全員へ（「RIVAL が XL を確保」= 状況判断の材料）
+	if (bCapture && (Cls == 3 || bGold))
+	{
+		Announce(2, FString::Printf(TEXT("%s が %s%s を確保"),
+		                            Killer->IsPlayerControlled() ? TEXT("X-GEAR") : TEXT("RIVAL"),
+		                            bGold ? TEXT("金") : TEXT(""),
+		                            Cls == 3 ? TEXT("XL") : V43ClassName(Cls)));
+	}
 	if (bCapture)
 	{
 		XGearNet::Stats().ScoreSum += Pts;   // 経済の連続性（docs/36 §7）の集計
 	}
+}
+
+// 🔴 v47 §8: 戦況アナウンス（優先度キュー・頻度上限 = v10 極小 HUD の抑制原則。事実のみ = §2.1）
+void AXGearF1GameMode::Announce(int32 Prio, const FString& Text)
+{
+	for (const FV47Announce& A : AnnounceQ)
+	{
+		if (A.Text == Text) { return; }   // 同文はキューに積まない（多発時の氾濫防止）
+	}
+	AnnounceQ.Add({Prio, Text});
 }
 
 // v46 §3b-2: 空の価値の先読み（NotifyMobKill の級表・thrall/金倍率と同式。turf 80/20 と奪取 ×1.25 は
@@ -3090,12 +3109,24 @@ void AXGearF1GameMode::V43RespawnSpec(AXGearMob* Mob, FString& OutKey, FVector& 
 		}
 	}
 	OutKey = V43PickSpecies(BestCls);
-	// 王の刻: L/XL は中央バイアス（獲物と危険が同じ場所に凝縮 = §2 表）
+	// 王の刻: L/XL は中央バイアス（獲物と危険が同じ場所に凝縮 = §2 表）— docs/43 正典を優先
 	if (Act == 2 && BestCls >= 2)
 	{
 		const float Ang = FMath::FRandRange(0.f, 2.f * PI);
 		const float R = FMath::FRandRange(V43::CentralMinRM, V43::CentralRM) * M2CM;
 		OutLocCm = FVector(FMath::Cos(Ang) * R, FMath::Sin(Ang) * R, Mob->GetActorLocation().Z);
+		bRelocate = true;
+		return;
+	}
+	// 🔴 v47 §5a 狩場ローテーション（Ric 指定）: 湧きの HuntShareK（65%）を**アクティブ管轄内**へ
+	//   （狩場は必ず Guardian の管轄内 = 収入とリスクの恒久カップリング。重心は HuntRotSec ごとに移る）
+	if (bV47ZonesCached && FMath::FRand() < V47::HuntShareK)
+	{
+		const FVector C = V47ZoneCenters[V47HuntZone % 3];
+		const float Ang = FMath::FRandRange(0.f, 2.f * PI);
+		const float R = FMath::FRandRange(6.f, V47::HuntZoneRM) * M2CM;
+		OutLocCm = FVector(C.X + FMath::Cos(Ang) * R, C.Y + FMath::Sin(Ang) * R,
+		                   Mob->GetActorLocation().Z);
 		bRelocate = true;
 	}
 }
@@ -3103,6 +3134,69 @@ void AXGearF1GameMode::V43RespawnSpec(AXGearMob* Mob, FString& OutKey, FVector& 
 void AXGearF1GameMode::TickV43(float Dt)
 {
 	const float T = SessionTime();
+	// 🔴 v47 §5a: 狩場ローテーション（45〜60s 周期で管轄 A→B→C…。管轄内率 100% は配置側が保証）
+	if (GXGearMatchPreset)
+	{
+		if (!bV47ZonesCached)
+		{
+			int32 Zi = 0;
+			for (TActorIterator<AXGearWarden> Wi(GetWorld()); Wi && Zi < 3; ++Wi)
+			{
+				if (!Wi->bTerritorial) { continue; }
+				V47ZoneCenters[Zi++] = Wi->PatrolCenter;
+			}
+			if (Zi >= 3) { bV47ZonesCached = true; V47HuntNextRot = T + V47::HuntRotSec; }
+		}
+		else if (T >= V47HuntNextRot)
+		{
+			V47HuntNextRot = T + V47::HuntRotSec;
+			V47HuntZone = (V47HuntZone + 1) % 3;
+			static const TCHAR* ZoneName[3] = {TEXT("A"), TEXT("B"), TEXT("C")};
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[ECON-HUNT] 狩場が移った → 管轄 %s（周期 %.0fs / 湧き %.0f%% を担う / 管轄内率 100%%）"),
+			       ZoneName[V47HuntZone], V47::HuntRotSec, V47::HuntShareK * 100.f);
+			Announce(2, FString::Printf(TEXT("狩場が移った — 管轄 %s"), ZoneName[V47HuntZone]));
+		}
+	}
+	// 🔴 v47 §8: 残り時間の節目（事実のみ = §2.1）
+	{
+		const float Remain = SessionLimitSec() - T;
+		auto Mark = [&](float Sec, int32 Bit, const TCHAR* Txt)
+		{
+			if (Remain <= Sec && !(V47TimeMarkDone & Bit))
+			{
+				V47TimeMarkDone |= Bit;
+				Announce(1, Txt);
+			}
+		};
+		Mark(120.f, 1, TEXT("残り 2:00"));
+		Mark(60.f, 2, TEXT("残り 1:00"));
+		Mark(30.f, 4, TEXT("残り 0:30"));
+	}
+	// §8 キューの汲み上げ（優先度順・最短間隔 AnnounceGapSec・表示 AnnounceSec）
+	AnnounceT = FMath::Max(0.f, AnnounceT - Dt);
+	if (AnnounceQ.Num() > 0 && AnnounceT <= 0.f
+	    && GetWorld()->GetTimeSeconds() - AnnounceShownAt >= V47::AnnounceGapSec)
+	{
+		int32 Best = 0;
+		for (int32 i = 1; i < AnnounceQ.Num(); ++i)
+		{
+			if (AnnounceQ[i].Prio > AnnounceQ[Best].Prio) { Best = i; }
+		}
+		AnnounceText = AnnounceQ[Best].Text;
+		AnnounceQ.RemoveAt(Best);
+		AnnounceT = V47::AnnounceSec;
+		AnnounceShownAt = GetWorld()->GetTimeSeconds();
+		for (TActorIterator<AXGearPawn> Pi(GetWorld()); Pi; ++Pi)
+		{
+			if (Pi->IsPlayerControlled())
+			{
+				Pi->PlayFeedbackThump(0.4f, 620.f, TEXT("アナウンス"));
+				break;
+			}
+		}
+		UE_LOG(LogTemp, Log, TEXT("[ANNOUNCE] %s"), *AnnounceText);
+	}
 	// v45 §3b リグ: 時限爆発の実測（[SMTX] 着地→爆発の時間差をログで突合）
 	if (GXGearSmtxFuseTest > 0.f && T >= GXGearSmtxFuseTest)
 	{
@@ -3244,6 +3338,17 @@ void AXGearF1GameMode::TickV43(float Dt)
 		       TEXT("[ECON] t=%03.0f 幕=%d 先頭=%s gap12=%.0f 撃墜(bot)=%d PE密度(40m) 1位=%.0f 他平均=%.1f | %s"),
 		       T, V43CurrentAct() + 1, Ps.Num() ? *Ps[0]->GetName() : TEXT("-"), Gap12,
 		       V43BotShootdowns, Dens1, DensRest, *Row);
+	// 🔴 v47 §8: 首位交代（開始 20s 以降 = 初期の入れ替わりノイズを除外）
+	if (Ps.Num() > 0 && T > 20.f)
+	{
+		const FString Lead = Ps[0]->GetName();
+		if (!V47PrevLeader.IsEmpty() && Lead != V47PrevLeader)
+		{
+			Announce(2, FString::Printf(TEXT("首位交代 — %s"),
+			                            Ps[0]->IsPlayerControlled() ? TEXT("X-GEAR") : TEXT("RIVAL")));
+		}
+		V47PrevLeader = Lead;
+	}
 		// 🔴 v45.1（裁定 案B 条件2）: Energy 収支の実計器。クリスタル撤去で経済が痩せないかを
 		//   受動回復だけの世界で実測する（agent は Energy チートなし = BotWorstCase 専用のため有効。
 		//   [REJECT] は EconSim で発火抑止済み = 拒否数は計器にならない。残量の分布を直接見る）
@@ -3514,6 +3619,7 @@ void AXGearF1GameMode::TickV43(float Dt)
 			       TEXT("[EVENT] 🔴 ラストゴールド t=%.0fs: 金の XL 級（%s）が中央 (%.0f,%.0f)m に確定湧き"
 			            "（150×3 = 450 点 = 逆転の一手・全域告知）"),
 			       T, *Pick->ModelKey, Loc.X / M2CM, Loc.Y / M2CM);
+		Announce(3, TEXT("ラストゴールド出現 — 中央"));
 		}
 	}
 }
@@ -3781,23 +3887,13 @@ void AXGearF1GameMode::SpawnEconomy()
 	//   9 度の球体調査の正体そのもの）。弦封鎖の強制は**封鎖壁（M_XG_ChordWall）が単独で担っており**
 	//   機雷は「封鎖前の近道の対価」という追加の棘だった = 撤去で封鎖機能は失われない（検証で確認）。
 	//   代替（光の面・ゲート発光帯）は Ric 承認後のみ。既定 = 単純撤去（本コミット）。
-	// ④ 寄生（E-1）: **外周ループ上**に置く = 走っていると拾ってしまう（避けるか担ぐかの選択）
+	// 🔴 v47 §1（Ric 裁定）: ④ 寄生（E-1）= **システムごと退役**。
+	//   担い = ①外周ループの罠オブジェクト ×4（湧き元・v46.1 でトゲ玉化したがそれも不可）
+	//   ②接触で 25s の呪い（速度 ×0.85 / 発光 ×2.2 / Guardian ヘイト ×1.30 = docs/27 §E-1）。
+	//   退役理由 = 世界表現が球体禁止法で行き場を失い、見えない呪いは可読性原則に反する
+	//   （v13 導入以来 Ric が価値を認めた記録もない）。pawn 側 AttachParasite は
+	//   リグ専用（TurfTest D-3）に休眠 = 製品経路ゼロ。census で 0 が正（再発防止）。
 	int32 NPara = 0;
-	for (int32 i = 0; i < PARA_FieldCount; ++i)
-	{
-		const float Ang = (2.f * PI * i) / FMath::Max(1, PARA_FieldCount) + 0.4f;
-		const float R = 118.f;
-		const FTransform TF(FRotator::ZeroRotator,
-		                    FVector(FMath::Cos(Ang) * R * M2CM, FMath::Sin(Ang) * R * M2CM, 2.0f * M2CM));
-		if (AXGearParasite* PA = GetWorld()->SpawnActorDeferred<AXGearParasite>(
-				AXGearParasite::StaticClass(), TF, nullptr, nullptr,
-				ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
-		{
-			PA->SpawnTag = TEXT("LOOP");
-			PA->FinishSpawning(TF);
-			++NPara;
-		}
-	}
 	// v33 §4 検収ゲート: SEED 全廃 = 起動時オーブは 0 個でなければならない（発生源 = 執行ドロップ +
 	// オーブ雨事件のみ）。0 以外が出たらこのログが 🔴 で立つ = チェッカーが拾う
 	UE_LOG(LogTemp, Warning,
@@ -3810,6 +3906,10 @@ void AXGearF1GameMode::SpawnEconomy()
 	       NMine == 0 ? TEXT("✅ v46.1 全撤去 = 球体禁止法")
 	                  : TEXT("🔴 機雷が残っている — v46.1 違反（球体禁止法 = docs/13 §20）"),
 	       NPara);
+	if (NPara != 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[SESSION] 🔴 寄生が残っている — v47 §1 違反（E-1 退役済み）"));
+	}
 }
 
 void AXGearF1GameMode::TickLaps(float Dt)

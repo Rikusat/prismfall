@@ -491,6 +491,32 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// 🔴 v44 §7（Ric「小さくて地味」）: 箱 0.9→1.5m・緑光 3000→5200。視認距離較正 = 40m「何かある」/
 	//   15m「セムテックスだ」。ブルーム球化の轍は踏まない（形が読める上限 = glow_check で機械判定）
 	constexpr float SMTX_CaseSpanM   = 1.5f;
+	constexpr float ITEM_CaseSpanM   = 0.5f;  // 🔴 v47 §7: アイテム箱は 0.5m 級（「大きすぎ」の是正。
+	                                          //   セムテックスと同じ透明ショーケース文法・接地・緑光・回転）
+
+	// ================= 🔴 v47 生態 v3・移動系・射程・アナウンス（docs/47）=================
+	namespace V47
+	{
+		// §5a 狩場ローテーション: 湧き重心が管轄を移る（収入とリスクの恒久カップリング）
+		constexpr float HuntRotSec     = 50.f;    // 45〜60s の中央
+		constexpr float HuntShareK     = 0.65f;   // アクティブ狩場が担う湧き比率（60〜70%）
+		constexpr float HuntZoneRM     = 38.f;    // 管轄中心からの湧き半径（管轄 70m の内側 = 管轄内率 100%）
+		// §5b 階級発光（値の光の言語。金 PE の金 (255,210,90) と不衝突の選定）
+		//   S=橙(弱・現行) / M=橙(明) / L=赤橙 / XL=白熱(白金)
+		constexpr float ClassGlowLm[4] = {9000.f, 16800.f, 22000.f, 30000.f};
+		// §5c 階級別の動き: 低 PE = 停止（当てやすい）↔ 高 PE = 活発（価値と難度の一本線）
+		constexpr float ClassMoveMul[4] = {0.f, 0.25f, 0.60f, 1.20f};
+		// §4 移動系（Ric 指示の挙動変更・承認済み）
+		constexpr float BoostStepM     = 1.10f;   // ブースト中のステップ乗越え高（通常 = HND 既定）
+		constexpr float DashHopUpM     = 1.0f;    // ダッシュの浮き（0.8〜1.2 の中央）
+		constexpr float DashHoverSec   = 0.5f;    // 空中ホバー時間（重力抑制）
+		// §6 射撃射程の機体差（Ric 鉄則「射撃の乏しい機体は射程も短い」）: 1pt×0.70 / 3pt×1.00 / 5pt×1.30
+		constexpr float ShotRangeMulMin = 0.70f;
+		constexpr float ShotRangeMulMax = 1.30f;
+		// §8 戦況アナウンス（優先度キュー・頻度上限 = v10 極小 HUD の抑制原則）
+		constexpr float AnnounceSec    = 2.5f;    // 表示時間
+		constexpr float AnnounceGapSec = 3.0f;    // 最短間隔
+	}
 	constexpr float SMTX_GreenLm     = 5200.f;
 
 	// ---- v35 PE 物理（docs/36 §4 = バウンス化・貫通 0）---------------------------------------

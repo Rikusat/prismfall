@@ -24,12 +24,15 @@ AXGearItemPickup::AXGearItemPickup()
 	if (Cube.Succeeded())
 	{
 		Case->SetStaticMesh(Cube.Object);
-		Case->SetWorldScale3D(FVector(SMTX_CaseSpanM));   // §7 の基準器に従う（箱寸は共通）
+		// 🔴 v47 §7: 0.5m 級へ縮小（Ric「大きすぎ」）— セムテックスと同じショーケース文法の小型版
+		Case->SetWorldScale3D(FVector(ITEM_CaseSpanM));
 	}
+	// v47 §7: ケース材 = 透明ショーケース（エッジ薄発光 0.06 = §3a と同文法。既定グリッド材の残置を是正）
+	bCaseMidPending = true;
 	// 🔴 v45 §3a: 統一文法の改訂に追従 — 光は**中身が放つ**（内部光・蛍光黄緑 = docs/16 改訂）
 	GreenLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("GreenLight"));
 	GreenLight->SetupAttachment(Case);
-	GreenLight->SetRelativeLocation(FVector(0, 0, 8.f));   // 容器の内側
+	GreenLight->SetRelativeLocation(FVector(0, 0, -14.f));   // v47 §7: ケース内・下方（照らし上げ = §3a 同文法）
 	GreenLight->SetIntensity(SMTX_GreenLm);
 	GreenLight->SetAttenuationRadius(7.f * M2CM);
 	GreenLight->SetLightColor(FColor(170, 255, 60));   // 蛍光黄緑 = 拾得（v45）
@@ -87,8 +90,8 @@ void AXGearItemPickup::SetKind(EXGearItemKind K)
 		S->SetUsingAbsoluteScale(true);
 		S->SetStaticMesh(Content);
 		const float SpanM = FMath::Max(0.05f, Content->GetBounds().BoxExtent.GetMax() * 2.f / M2CM);
-		S->SetWorldScale3D(FVector(0.5f / SpanM));   // 0.5m conform（取込倍率は信じない = 不具合36）
-		S->SetRelativeLocation(FVector(0.f, 0.f, 8.f));
+		S->SetWorldScale3D(FVector(0.35f / SpanM));   // v47 §7: 0.5m 箱の中身 = 0.35m（取込倍率は信じない）
+		S->SetRelativeLocation(FVector(0.f, 0.f, 3.f));
 		Silhouette.Add(S);
 		return;
 	}
@@ -114,11 +117,12 @@ void AXGearItemPickup::SetKind(EXGearItemKind K)
 	if (ItemKind == EXGearItemKind::Boost)
 	{
 		// 加速 = 前向きの矢羽（Cone×2 を横倒し = ブースターのシルエット / UE プロキシで可 = docs/44 §6a）
+		// v47 §7: 0.5m 箱に合わせ縮小（±14→±8cm・0.42→0.16）
 		UStaticMeshComponent* A = Mk(TEXT("SilA"), TEXT("/Engine/BasicShapes/Cone.Cone"),
-		                             FVector(0.f, -14.f, 6.f), FVector(0.24f, 0.24f, 0.42f),
+		                             FVector(0.f, -8.f, 2.f), FVector(0.10f, 0.10f, 0.16f),
 		                             FRotator(-90.f, 0.f, 0.f));
 		UStaticMeshComponent* B = Mk(TEXT("SilB"), TEXT("/Engine/BasicShapes/Cone.Cone"),
-		                             FVector(0.f, 14.f, 6.f), FVector(0.24f, 0.24f, 0.42f),
+		                             FVector(0.f, 8.f, 2.f), FVector(0.10f, 0.10f, 0.16f),
 		                             FRotator(-90.f, 0.f, 0.f));
 		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, FLinearColor(0.35f, 1.5f, 0.6f), 1.2f))
 		{
@@ -134,8 +138,8 @@ void AXGearItemPickup::SetKind(EXGearItemKind K)
 			const float Ang = 2.f * PI * i / 3.f;
 			UStaticMeshComponent* S = Mk(*FString::Printf(TEXT("Sil%d"), i),
 			                             TEXT("/Engine/BasicShapes/Sphere.Sphere"),
-			                             FVector(FMath::Cos(Ang) * 16.f, FMath::Sin(Ang) * 16.f, 4.f),
-			                             FVector(0.20f), FRotator::ZeroRotator);
+			                             FVector(FMath::Cos(Ang) * 8.f, FMath::Sin(Ang) * 8.f, 2.f),
+			                             FVector(0.08f), FRotator::ZeroRotator);   // v47 §7 縮小
 			if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(
 					this, FLinearColor(0.3f, 0.9f, 1.6f), 1.2f))
 			{
@@ -149,6 +153,15 @@ void AXGearItemPickup::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	T += Dt;
+	if (bCaseMidPending && Case)
+	{
+		bCaseMidPending = false;
+		if (UMaterialInstanceDynamic* CMid = XGearMakeGlowMid(
+				this, FLinearColor(0.15f, 0.9f, 0.35f), 0.06f))
+		{
+			Case->SetMaterial(0, CMid);
+		}
+	}
 	// ゆっくり回転（統一文法）
 	Spin += SMTX_ItemSpinDps * Dt;
 	SetActorRotation(FRotator(0.f, Spin, 0.f));

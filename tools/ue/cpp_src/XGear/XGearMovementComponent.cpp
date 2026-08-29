@@ -164,7 +164,15 @@ float UXGearMovementComponent::GroundZSloped(const FVector& V) const
 			Hit, From + FVector(0, 0, 3.f * M2CM),
 			From - FVector(0, 0, MoveGroundTraceM * M2CM), ECC_Visibility, Params))
 	{
-		const float MaxRise = Ahead * HND_SlopeMaxTan;
+		// 🔴 v47 §4-1（Ric 指示）: ブースト中は段差乗越え高を拡大（段差で減速しない走り）
+		float MaxRise = Ahead * HND_SlopeMaxTan;
+		if (const AXGearPawn* StpP = Cast<AXGearPawn>(GetOwner()))
+		{
+			if (StpP->IsBoostOn())
+			{
+				MaxRise = FMath::Max(MaxRise, V47::BoostStepM * M2CM);
+			}
+		}
 		return FMath::Max(G, FMath::Min(Hit.ImpactPoint.Z, G + MaxRise));
 	}
 	return G;
@@ -178,7 +186,12 @@ void UXGearMovementComponent::ApplyHoverZ(float Dt, FVector& V)
 	{
 		HalfHeight = Cap->GetScaledCapsuleHalfHeight();
 	}
-	const float TargetZ = GroundZSloped(V) + HoverHeightM * M2CM + HalfHeight;
+	float TargetZ = GroundZSloped(V) + HoverHeightM * M2CM + HalfHeight;
+	// 🔴 v47 §4-2（Ric 指示）: ダッシュの浮き（ジャンプ様 + 0.5s ホバー = 包絡は pawn 側）
+	if (const AXGearPawn* HovP = Cast<AXGearPawn>(GetOwner()))
+	{
+		TargetZ += HovP->DashHoverExtraM() * M2CM;
+	}
 	const float ErrZ = FMath::Clamp(TargetZ - UpdatedComponent->GetComponentLocation().Z,
 	                                -HoverErrClampM * M2CM, HoverErrClampM * M2CM);
 	V.Z = (V.Z + HoverStiffness * ErrZ * Dt) / (1.f + HoverDamping * Dt);

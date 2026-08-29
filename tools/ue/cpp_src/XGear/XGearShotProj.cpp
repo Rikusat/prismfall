@@ -213,7 +213,13 @@ void AXGearShotProj::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	LifeT += Dt;
-	if (LifeT >= SHOT_LifeSec)
+	// 🔴 v47 §6（Ric 鉄則）: 射程 = 寿命 × 機体の射撃 pt（1pt ×0.70 / 3pt ×1.00 / 5pt ×1.30）。
+	//   射程花火（下）がそのまま射程差の可視化になる（砲手は遠く・運び屋は近くで散る）
+	const float RangeMul = Shooter.IsValid()
+		? FMath::Lerp(V47::ShotRangeMulMin, V47::ShotRangeMulMax,
+		              (FMath::Clamp(Shooter->ProfileShotAxis(), 1, 5) - 1) / 4.f)
+		: 1.f;
+	if (LifeT >= SHOT_LifeSec * RangeMul)
 	{
 		// 🔴 v38 §1: 射程限界で**散る（花火）** — 消えるのではなく自機色の小花火。
 		//   「どこまで届くか」が体で学習できる = 射程が見える武器（飛行距離 = SHOT_Mps × 寿命）。

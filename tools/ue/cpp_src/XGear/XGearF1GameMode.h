@@ -56,6 +56,19 @@ public:
 	// v46 §3b-2 空の価値: 得点確定と同じ級表・倍率（thrall/金）で潜在得点を先読み（turf/奪取は含めない）
 	float MobPtsPreview(const FString& MobKey, bool bThrall, bool bGold) const;
 	int32 V46Steals = 0;   // v46: 奪取成立数（経済シムの新指標）
+	// ---- 🔴 v47 §5a 狩場ローテーション / §8 戦況アナウンス（docs/47）----
+	int32 V47HuntZone = 0;
+	double V47HuntNextRot = 0.0;
+	FVector V47ZoneCenters[3] = {FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector};
+	bool bV47ZonesCached = false;
+	struct FV47Announce { int32 Prio = 0; FString Text; };
+	TArray<FV47Announce> AnnounceQ;
+	double AnnounceShownAt = -1e9;
+	FString AnnounceText;
+	float AnnounceT = 0.f;
+	void Announce(int32 Prio, const FString& Text);
+	FString V47PrevLeader;
+	int32 V47TimeMarkDone = 0;
 	class AXGearTurfBall* TurfAt(const FVector& LocCm) const;   // v45 §6: 位置を含む縄張り（なければ null）
 
 	// ===== 🔴 v43 三幕の生態（docs/43 §2a）: 幕ごとの湧き構成 + ラストゴールド + [ECON] 計測 =====

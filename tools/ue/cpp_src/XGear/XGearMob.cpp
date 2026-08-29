@@ -577,10 +577,34 @@ void AXGearMob::UpdateLevitateFx()
 
 void AXGearMob::RestoreMobGlowColor()
 {
+	// 🔴 v47 §5b 階級発光（Ric 指定）: 「あの光の色は高 PE だ」が地上でも空でも読める —
+	//   HUD でなく世界が語る（▲プレートの置換）。金は従来色が優先（金の言語は不変）。
+	//   S=橙(弱) / M=橙(明) / L=赤橙 / XL=白熱(白金)。強度も階級で（V47::ClassGlowLm）。
 	if (MobGlow)
 	{
-		MobGlow->SetLightColor(bGold ? FColor(255, 210, 90) : FColor(255, 150, 50));
+		if (bGold)
+		{
+			MobGlow->SetLightColor(FColor(255, 210, 90));
+			return;
+		}
+		static const FColor ClassCol[4] = {
+			FColor(255, 150, 50),    // S 橙（弱・現行）
+			FColor(255, 185, 70),    // M 橙（明）
+			FColor(255, 95, 35),     // L 赤橙
+			FColor(255, 242, 215)};  // XL 白熱（白金）
+		MobGlow->SetLightColor(ClassCol[ClassIdx()]);
 	}
+}
+
+// v47 §5b/§5c: 級 index（0=S..3=XL）— V43 級境界の単一真実源から
+int32 AXGearMob::ClassIdx() const
+{
+	const float Span = GameplaySpanM();
+	for (int32 c = 0; c < 3; ++c)
+	{
+		if (Span < V43::ClassMaxSpan[c]) { return c; }
+	}
+	return 3;
 }
 
 float AXGearMob::GameplaySpanM() const
@@ -928,7 +952,8 @@ float AXGearMob::MobGlowBaseLm() const
 	{
 		return VIS_MobLightLm * 1.4f;
 	}
-	return VIS_MobLightLm;
+	// 🔴 v47 §5b: 通常時の基準強度も階級で（S 弱 → XL 白熱。色と合わせ「値の光の言語」の二本柱）
+	return V47::ClassGlowLm[ClassIdx()];
 }
 
 float AXGearMob::NearDimK() const
@@ -1202,10 +1227,13 @@ void AXGearMob::Tick(float DeltaSeconds)
 			}
 		}
 		// 徘徊（SENTRY: v=0 は不動）。静穏時 = 滞在+微動（wander 6m・0.6m/s = turf SLOW でさらに鈍る）
-		if (Spec->VMove > 0.f)
+		// 🔴 v47 §5c 階級別の動き（Ric 指定）: S=停止 / M=微動 / L=低速徘徊 / XL=活発。
+		//   価値と難度の一本線 — 高 PE は当てにくく、吊られても長く晒される。
+		const float ClassMoveK = V47::ClassMoveMul[ClassIdx()];
+		if (Spec->VMove > 0.f && ClassMoveK > 0.f)
 		{
 			const float WanderREff = GXGearPECalm ? MOB_CalmWanderRM : Spec->WanderR;
-			const float WanderVEff = GXGearPECalm ? MOB_CalmMoveMps : Spec->VMove * 0.5f;
+			const float WanderVEff = (GXGearPECalm ? MOB_CalmMoveMps : Spec->VMove * 0.5f) * ClassMoveK;
 			if (MobState == EMobState::Idle)
 			{
 				WanderWait -= Dt;

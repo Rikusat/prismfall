@@ -42,5 +42,6 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> GreenLight;  // 下からの緑（共通・緑=拾得）
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Silhouette;         // 中身（種類の区別）
 	float Spin = 0.f;
+	bool bCaseMidPending = false;   // v47 §7: ショーケース材の初回 Tick 適用
 	float T = 0.f;
 };

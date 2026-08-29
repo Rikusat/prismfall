@@ -21,6 +21,7 @@ struct FSmtxStats
 	int32 Flips = 0;          // 転倒させた機体数（自爆含む）
 	int32 SelfFlips = 0;      // 自爆（公平則の実証）
 	int32 EmptyThrows = 0;    // 保持 0 の G（陰性対照 = 投擲できない）
+	int32 ContactDet = 0;     // v47 §3b: 保持中の接触起爆（相手転倒・自分無傷・消費の帳簿）
 	void Reset() { *this = FSmtxStats(); }
 };
 

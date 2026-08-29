@@ -49,6 +49,7 @@ public:
 	bool IsLevitating() const { return bLevitating; }
 	// ゲームプレイ寸法[m]（捕獲判定・スコアの分子。リグの境界 A/B 用オーバーライド対応）
 	float GameplaySpanM() const;
+	int32 ClassIdx() const;   // v47 §5b/§5c: 級 0=S..3=XL（V43 境界）
 	// リグ専用: 境界 A/B（2.19 vs 2.21 級）のために寸法を強制する（0 = 無効・製品挙動不変）
 	void RigSetSpanOverride(float SpanM);
 	// リグ専用: **巣ごと**移送（SpawnLoc も移す = リーシュ超過 → Return（無敵）を作らない。
