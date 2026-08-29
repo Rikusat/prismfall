@@ -1,5 +1,6 @@
 // XGearGearSelectWidget.cpp — 🔴 v44 §8 機体選択 v3「Apex 参照トレース」（docs/44 §8 / 採寸はヘッダ参照）
 #include "XGearGearSelectWidget.h"
+#include "Framework/Application/SlateApplication.h"   // v48.1 フォーカス返還
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
@@ -92,6 +93,11 @@ TSharedRef<SWidget> UXGearGearSelectWidget::RebuildWidget()
 		{
 			UButton* B = WidgetTree->ConstructWidget<UButton>(
 				UButton::StaticClass(), *FString::Printf(TEXT("Card%d"), i));
+			// 🔴 v48.1（不具合54 真因）: UButton は既定 focusable=true で、クリックが Slate キーボード
+			//   フォーカスを**奪ったまま返さない** → 以後 WASD 等のキーが widget に吸われ移動不能
+			//   （マウスは GameAndUI 経由で素通り = 射撃だけ効く症状と一致）。
+			//   UE5.7 は SetIsFocusable/InitIsFocusable が使えない（不在/protected）ため、
+			//   是正は**奪われた瞬間に返す** = PickThumb 末尾の VP フォーカス返還（全クリック経路を被覆）。
 			B->SetBackgroundColor(FLinearColor(0.08f, 0.12f, 0.20f, 0.92f));
 			UTextBlock* T = MkText(*FString::Printf(TEXT("CardT%d"), i), 10,
 			                       FLinearColor(0.88f, 0.92f, 0.98f));
@@ -142,6 +148,12 @@ void UXGearGearSelectWidget::PickThumb(int32 Idx)
 			P->ApplyProfile(Idx, TEXT("選択画面クリック（即時・v3）"));
 		}
 		FlashT = 0.18f;
+	}
+	// 🔴 v48.1（不具合54）: クリックで Slate が奪ったキーボードフォーカスを**即返す**
+	//   （「UI がフォーカスを返す」規約 = docs/13 §21。返さない UI は WASD を殺す）
+	if (FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().SetAllUserFocusToGameViewport();
 	}
 }
 
@@ -353,4 +365,15 @@ int32 UXGearGearSelectWidget::NativePaint(const FPaintArgs& Args, const FGeometr
 		Line(P0 + FVector2D(0, S.Y), P0, RC, 2.f);
 	}
 	return L + 2;
+}
+
+
+// v48.1 不具合54 リグ: フォーカス窃取（focusable=false 化後は Slate が拒否する = 根治の陰性対照）+ 確定
+void UXGearGearSelectWidget::RigStealFocusAndPick(int32 Idx)
+{
+	if (Thumbs.IsValidIndex(Idx) && Thumbs[Idx])
+	{
+		Thumbs[Idx]->SetKeyboardFocus();   // クリック時に Slate が行うことの再現（実ルーティング）
+	}
+	PickThumb(Idx);
 }

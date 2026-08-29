@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v48 (2026-08-29 リーン撤廃(照準専用カーソル)+セムテックス実体化(0.85m/投擲=SEMTEX_01実体)+MASH(G統一・硬直1.2s+押出15m・阻害族1本)+配分4種(smtx3/加速2/ネット2/マッシュ2)+天空の蓋(扉・目=水平中央上空 KingLidAlt) ｜ v47 前照灯復旧)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v48.1 (2026-08-29 不具合54根治=選択UIのフォーカス窃取: PickThumb末尾+FinishRespawnでVP返還・RespawnWasdTest全連鎖証明・docs/13 §21規約 ｜ v48 マッシュ/天空の蓋/実体化/リーン撤廃)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く

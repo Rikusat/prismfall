@@ -39,7 +39,10 @@
 #include "XGearShotProj.h"   // v34 ブレードシュート → v35 押し出す銃 → v38 ショット（docs/38 §0）
 #include "XGearCaptureDrone.h"   // v39 §2: バルーン被弾リグ（ドローンの的座標を読む）
 #include "XGearSemtex.h"
-#include "XGearMashProj.h"   // v48 §4: マッシュ弾   // v35 セムテックス（docs/35）
+#include "XGearMashProj.h"   // v48 §4: マッシュ弾
+#include "XGearHUD.h"   // v48.1 不具合54 リグ
+#include "XGearGearSelectWidget.h"   // v48.1 不具合54 リグ
+#include "Blueprint/UserWidget.h"   // v35 セムテックス（docs/35）
 #include "XGearF1GameMode.h"
 #include "XGearFlare.h"   // v32 §6 フレア（偽の光）
 #include "XGearGameMode.h"
@@ -271,6 +274,15 @@ static FAutoConsoleVariableRef CVarXGearAimGridTest(
 	TEXT("xgear.AimGridTest"), GXGearAimGridTest,
 	TEXT("v36 リグ: この秒に発火（クリック画面座標→着弾方向の一致を格子で機械検証。0=無効）"), ECVF_Cheat);
 // v36 リグ（docs/37 §5）: リーンの実測（上限角・中央復帰・R/T 競合遷移）
+// 🔴 v48.1（不具合54）検証リグ: 「執行 → 選択（操作あり/なし）→ リスポーン → WASD」の全連鎖を
+//   **実入力経路**で機械証明する。キーは注入でなく FSlateApplication::ProcessKeyDownEvent（Slate の
+//   実ルーティング = フォーカスに従って配送される）。操作あり変種はフォーカス窃取も Slate 実経路
+//   （SetKeyboardFocus = クリックの本質的副作用）で再現する。
+static float GXGearRespawnWasdTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearRespawnWasdTest(
+	TEXT("xgear.RespawnWasdTest"), GXGearRespawnWasdTest,
+	TEXT("v48.1 リグ: この秒に執行→選択→復帰→W 合成で移動入力の実効を検証（0=無効）"), ECVF_Cheat);
+
 static float GXGearLeanTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearLeanTest(
 	TEXT("xgear.LeanTest"), GXGearLeanTest,
@@ -1934,6 +1946,83 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			       GOk, GN, GMaxErrDeg, GElevN,
 			       (GOk == GN && GN >= 13 && GElevN >= 3)
 			           ? TEXT("✅ 照準一致〔仰角込み〕") : TEXT("🔴 要調査"));
+		}
+	}
+	// ---- 🔴 v48.1 RespawnWasdTest（不具合54: 執行→選択→復帰→WASD の全連鎖・実入力）----
+	if (GXGearRespawnWasdTest > 0.f && Cast<APlayerController>(GetController()))
+	{
+		static int32 RwPhase = 0;         // 0=待機 1=死亡待ち(A=操作あり) 2=復帰待ちA 3=計測A
+		                                  // 4=死亡待ちB(操作なし) 5=復帰待ちB 6=計測B 7=完了
+		static double RwT = 0.0;
+		const double NowRw = GetWorld()->GetTimeSeconds();
+		const float SesRw = float(GetWorld()->GetTimeSeconds());   // LeanTest と同じ時計（world 秒）
+		auto SynthW = [&](bool bDown)
+		{
+			if (!FSlateApplication::IsInitialized()) { return; }
+			FKeyEvent KE(EKeys::W, FModifierKeysState(), 0, false, 0x57, 0x11);
+			if (bDown) { FSlateApplication::Get().ProcessKeyDownEvent(KE); }
+			else { FSlateApplication::Get().ProcessKeyUpEvent(KE); }
+		};
+		if (RwPhase == 0 && SesRw >= GXGearRespawnWasdTest)
+		{
+			// 操作あり変種: nullrhi では DrawHUD が走らず HUD 側 widget が存在しないため、
+			// リグが**実クラスのウィジェットを自前生成**して窃取（クリックの Slate 物理は同一）。
+			// 無敵中は ExecuteKill が無効なため、窃取だけ先に行い死亡は無敵明けに実施。
+			if (APlayerController* RwPC = Cast<APlayerController>(GetController()))
+			{
+				if (UXGearGearSelectWidget* RwW = CreateWidget<UXGearGearSelectWidget>(
+						RwPC, UXGearGearSelectWidget::StaticClass()))
+				{
+					RwW->AddToViewport(50);
+					RwW->RigStealFocusAndPick(2);
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[RWASD] P1: 窃取実施（実クラス widget 自前生成・カード 2 クリック相当）"));
+				}
+			}
+			RwPhase = 1;
+		}
+		else if (RwPhase == 1)
+		{
+			if (!bDying && !IsImmune())
+			{
+				ExecuteKill(nullptr);
+				UE_LOG(LogTemp, Warning, TEXT("[RWASD] P1b: 無敵明け → 執行"));
+			}
+			if (bDying) { RwPhase = 2; }
+		}
+		else if (RwPhase == 2 && !bDying)
+		{
+			RwPhase = 3;
+			RwT = NowRw;
+			SynthW(true);
+			UE_LOG(LogTemp, Warning, TEXT("[RWASD] P2: 復帰 → W 合成（Slate 実経路）"));
+		}
+		else if (RwPhase == 3 && NowRw - RwT > 1.5)
+		{
+			SynthW(false);
+			const float Sp = GetVelocity().Size2D() / M2CM;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FEAT] リスポーン後移動入力（操作あり）: 1.5s 後速度 %.1f m/s %s"),
+			       Sp, Sp > 1.f ? TEXT("✅ 走れる") : TEXT("🔴 WASD 死亡（不具合54 再現）"));
+			RwPhase = 4;
+			ExecuteKill(nullptr);
+			UE_LOG(LogTemp, Warning, TEXT("[RWASD] P3: 執行 →（操作なし変種）"));
+		}
+		else if (RwPhase == 4 && !bDying)
+		{
+			RwPhase = 6;
+			RwT = NowRw;
+			SynthW(true);
+			UE_LOG(LogTemp, Warning, TEXT("[RWASD] P4: 無選択復帰 → W 合成"));
+		}
+		else if (RwPhase == 6 && NowRw - RwT > 1.5)
+		{
+			SynthW(false);
+			const float Sp = GetVelocity().Size2D() / M2CM;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FEAT] リスポーン後移動入力（操作なし）: 1.5s 後速度 %.1f m/s %s"),
+			       Sp, Sp > 1.f ? TEXT("✅ 走れる") : TEXT("🔴 WASD 死亡（不具合54 再現）"));
+			RwPhase = 7;
 		}
 	}
 	// ---- v36 LeanTest（docs/37 §5: リーン上限角・中央復帰・R/T 競合の無人実測）----
@@ -4126,6 +4215,22 @@ void AXGearPawn::FinishRespawn()
 	//   ApplyProfile が evo/ネット Lv をリセット = 性能持ち越しなし（§3c）
 	ApplyProfile(PendingProfileIdx, TEXT("リスポーン選択"));
 	bDying = false;
+	// 🔴 v48.1（不具合54 恒久規約）: リスポーン完了 = **ゲームビューポートへキーボードフォーカスを返す**。
+	//   根治は widget 側の focusable=false だが、将来の UI 追加で同型が再発しないよう
+	//   「復帰時にフォーカスを返す」を構造で保証する（docs/13 §21）。
+	if (FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().SetAllUserFocusToGameViewport();
+	}
+	if (APlayerController* RPC = Cast<APlayerController>(GetController()))
+	{
+		FInputModeGameAndUI Mode;
+		Mode.SetHideCursorDuringCapture(false);
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
+		RPC->SetInputMode(Mode);
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[FEAT] リスポーン入力復帰 v48.1: VP フォーカス返還 + InputMode 再設定（不具合54 恒久ゲート）"));
 	Body->SetRelativeLocation(FVector(0.f, 0.f, -SweepRadiusM() * M2CM + 0.35f * M2CM * 0.5f));
 	HP = HpMax;
 	Energy = EnergyMax;

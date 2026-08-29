@@ -75,5 +75,11 @@ private:
 	float ScorePopT = 0.f;          // 獲得ポップ（+N の一瞬の拡大）
 	// 🔴 v42.1 F-2: 機体選択の UMG widget（HUD 本体は Canvas 維持・機体選択のみ UMG）。
 	TWeakObjectPtr<class UXGearGearSelectWidget> GearSelWidget;
+
+public:
+	// v48.1 不具合54 リグ用: 選択ウィジェットへの読み口（実経路のフォーカス窃取再現）
+	class UXGearGearSelectWidget* GetSelectWidget() const { return GearSelWidget.Get(); }
+
+private:
 	bool bUmgFeatLogged = false;   // [FEAT] UI 実在検査のログ（不具合27 型退行防止）を 1 度出す
 };

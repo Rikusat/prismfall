@@ -32,6 +32,9 @@ class UXGearGearSelectWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	// 🔴 v48.1 不具合54 リグ: クリックの本質（Slate キーボードフォーカス移動 + 選択確定）を実経路で再現
+	void RigStealFocusAndPick(int32 Idx);
+
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	void Refresh(AXGearPawn* P, int32 SelIdx, bool bDying, float RemainSec, float RemainFrac,
 	             UTextureRenderTarget2D* LiveRT);
