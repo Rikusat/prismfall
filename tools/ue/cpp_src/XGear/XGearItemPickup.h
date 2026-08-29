@@ -43,5 +43,6 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Silhouette;         // 中身（種類の区別）
 	float Spin = 0.f;
 	bool bCaseMidPending = false;   // v47 §7: ショーケース材の初回 Tick 適用
+	UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> CaseBars;   // v47 §3a: 12 エッジ枠
 	float T = 0.f;
 };

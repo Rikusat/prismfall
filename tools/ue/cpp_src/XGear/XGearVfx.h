@@ -84,3 +84,8 @@ private:
 
 // 共有ヘルパ（Vfx 内部 + Pawn の underglow が使う）
 UMaterialInstanceDynamic* XGearMakeGlowMid(UObject* Outer, const FLinearColor& Color, float GlowK);
+// 🔴 v47 §3a: 透明ショーケース = **12 本のエッジ桟**（不透明材では「透明な箱」が作れない事の解 =
+//   面を持たない枠。中身は構造的に見える・エッジのみ薄発光）。Span[m] の立方枠を Parent 直下に生成。
+XGEAR5_API void XGearBuildShowcaseFrame(AActor* Owner, USceneComponent* Parent, float SpanM,
+                                        const FLinearColor& EdgeColor, float EdgeGlow,
+                                        TArray<TObjectPtr<UStaticMeshComponent>>& OutBars);

@@ -289,3 +289,58 @@ void UXGearTrailComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	}
 	LastP = P;
 }
+
+
+// v47 §3a: ショーケース枠（12 エッジ）。桟 = Cube を細く伸ばす。太さ 2cm 級 = 「ガラスの縁」。
+void XGearBuildShowcaseFrame(AActor* Owner, USceneComponent* Parent, float SpanM,
+                             const FLinearColor& EdgeColor, float EdgeGlow,
+                             TArray<TObjectPtr<UStaticMeshComponent>>& OutBars)
+{
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (!Cube || !Owner || !Parent)
+	{
+		return;
+	}
+	UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(Owner, EdgeColor, EdgeGlow);
+	const float H = SpanM * 0.5f * 100.f;   // half [cm]
+	const float Th = 0.022f;                // 桟の太さ [m]
+	struct FBar { FVector Pos; FVector Scale; };
+	TArray<FBar> Bars;
+	// Z 方向 4 本 / X 方向 4 本 / Y 方向 4 本
+	for (int32 sx = -1; sx <= 1; sx += 2)
+	{
+		for (int32 sy = -1; sy <= 1; sy += 2)
+		{
+			Bars.Add({FVector(sx * H, sy * H, 0.f), FVector(Th, Th, SpanM)});
+		}
+	}
+	for (int32 sy = -1; sy <= 1; sy += 2)
+	{
+		for (int32 sz = -1; sz <= 1; sz += 2)
+		{
+			Bars.Add({FVector(0.f, sy * H, sz * H), FVector(SpanM, Th, Th)});
+		}
+	}
+	for (int32 sx = -1; sx <= 1; sx += 2)
+	{
+		for (int32 sz = -1; sz <= 1; sz += 2)
+		{
+			Bars.Add({FVector(sx * H, 0.f, sz * H), FVector(Th, SpanM, Th)});
+		}
+	}
+	for (int32 i = 0; i < Bars.Num(); ++i)
+	{
+		UStaticMeshComponent* B = NewObject<UStaticMeshComponent>(
+			Owner, *FString::Printf(TEXT("CaseEdge%d_%s"), i, *Parent->GetName()));
+		B->SetupAttachment(Parent);
+		B->RegisterComponent();
+		B->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		B->SetCastShadow(false);
+		B->SetUsingAbsoluteScale(true);
+		B->SetStaticMesh(Cube);
+		B->SetRelativeLocation(Bars[i].Pos);
+		B->SetWorldScale3D(Bars[i].Scale);
+		if (Mid) { B->SetMaterial(0, Mid); }
+		OutBars.Add(B);
+	}
+}

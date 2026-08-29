@@ -156,11 +156,10 @@ void AXGearItemPickup::Tick(float Dt)
 	if (bCaseMidPending && Case)
 	{
 		bCaseMidPending = false;
-		if (UMaterialInstanceDynamic* CMid = XGearMakeGlowMid(
-				this, FLinearColor(0.15f, 0.9f, 0.35f), 0.06f))
-		{
-			Case->SetMaterial(0, CMid);
-		}
+		// v47 §3a 改: ソリッド箱 → 12 エッジ枠（中身が構造的に見える = §7 ショーケース文法）
+		Case->SetVisibility(false);
+		XGearBuildShowcaseFrame(this, Case, ITEM_CaseSpanM,
+		                        FLinearColor(0.15f, 0.9f, 0.35f), 0.5f, CaseBars);
 	}
 	// ゆっくり回転（統一文法）
 	Spin += SMTX_ItemSpinDps * Dt;

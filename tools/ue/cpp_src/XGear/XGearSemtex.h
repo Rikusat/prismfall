@@ -51,6 +51,7 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Case;   // 透明なガラス箱
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> GreenLight;   // 下からの緑ライト
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> CaseMid = nullptr;
+	UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> CaseBars;   // v47 §3a: 12 エッジ枠
 	float T = 0.f;
 	float Spin = 0.f;
 };

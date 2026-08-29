@@ -142,15 +142,17 @@ void AXGearSemtexPickup::Tick(float Dt)
 	Body->SetRelativeRotation(FRotator(0.f, Spin, 0.f));
 	if (Case)
 	{
-		Case->SetWorldScale3D(FVector(SMTX_CaseSpanM));   // 一辺 SMTX_CaseSpanM の箱（本体を囲む）
-		Case->SetWorldRotation(FRotator::ZeroRotator);    // 箱は静止（展示ケース）= 中の弾体だけ回る
-		if (!CaseMid)
+		// 🔴 v47 §3a 改（実写所見）: 不透明材の Cube では「透明な箱」が構造的に作れない
+		//   （中身が見えない = NG 無地箱の残存）。→ **面を持たない 12 エッジ枠**へ（中身は構造的に
+		//   見える・エッジのみ薄発光）。ソリッドの Case は非表示にして枠だけ建てる。
+		Case->SetVisibility(false);
+		if (CaseBars.Num() == 0)
 		{
-			// 🔴 v47 §3a: **透明ショーケース** — エッジのみ薄く緑に発光（0.22→0.06 = 無地箱に見えない帯。
-			//   中身の黒球+下光のシルエットが主役・ケースは輪郭だけ）
-			CaseMid = XGearMakeGlowMid(this, FLinearColor(0.15f, 0.9f, 0.35f), 0.06f);
-			if (CaseMid) { Case->SetMaterial(0, CaseMid); }
+			XGearBuildShowcaseFrame(this, Case, SMTX_CaseSpanM,
+			                        FLinearColor(0.15f, 0.9f, 0.35f), 0.5f, CaseBars);
 		}
+		Case->SetWorldScale3D(FVector(0.02f));            // 桟のアンカー（自身は見えない）
+		Case->SetWorldRotation(FRotator::ZeroRotator);    // 枠は静止（展示ケース）= 中の弾体だけ回る
 	}
 
 	// 拾得 = 接触（保持 1 まで。満杯は素通り = 光で満杯表示は HUD 側）
