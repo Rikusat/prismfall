@@ -93,6 +93,8 @@ public:
 	void SpawnSemtexPickup();
 	// 🔴 v44 §6: 加速・ネットのアイテム湧き（統一文法の箱・同スポット方式・同時各 2・再湧き 50s）
 	void SpawnItemPickup(bool bBoost);
+	void SpawnItemPickupKind(int32 Kind);   // v48 §5: 0=加速 / 1=ネット / 2=マッシュ
+	TArray<TPair<double, int32>> ItemRespawnQ;   // v48: (時刻, 種) = 3 種対応の再湧き予約
 	TArray<double> ItemRespawnAt;        // (時刻, 種) の予約 — 種は符号で持つ（+ = 加速 / − = ネット）
 	int32 ItemSpotIdx = 0;
 	TArray<FVector> SmtxSpots;

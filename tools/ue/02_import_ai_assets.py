@@ -83,6 +83,9 @@ KEYS = [
     #   ※ 未到着のままここを解禁しない（欠落ゲート XG_ALLOW_MISSING_GLB を黙らせない = docs/13 §16）
     # "ITEM_SPEED_01",
     # "ITEM_NET_01",
+    # 🔴 v48 §4: マッシュ（Ric 生成・原色維持 = 赤/白が識別色・無彩色規約の対象外〔台帳明記〕。
+    # verbatim 複製 = 寸法はランタイム正規化 MashSpanM が担う = semtex と同法）
+    "ITEM_MASH_01",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}

@@ -242,6 +242,12 @@ public:
 	void StartPreyAlarm();
 	// ===== v35 セムテックス（docs/35）=====
 	bool bSemtexHeld = false;
+	// 🔴 v48 §4 マッシュ（docs/48）: 保持（semtex と同枠）+ 被弾状態（硬直+押出・HP 不変）
+	bool bMashHeld = false;
+	float MashStunT = 0.f;      // 硬直の残り（操作不能・FLIP と同時 1 本 = 残長優先）
+	float MashPushT = 0.f;      // 押出の残り
+	FVector MashPushDir = FVector::ZeroVector;
+	void ApplyMash(const FVector& PushDir, const TCHAR* By);
 	float SemtexChargeT = 0.f;            // G 長押しの累積（15→40m の飛距離調整）
 	bool bPrevGKey = false;
 	// ===== v35 転倒 FLIP（docs/35 §2 = 第三の行動阻害。HP は削らない）=====

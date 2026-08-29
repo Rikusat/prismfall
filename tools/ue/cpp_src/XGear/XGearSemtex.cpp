@@ -205,11 +205,9 @@ void AXGearSemtexProj::Init(AXGearPawn* InThrower, const FVector& Dir2D, float R
 		? FVector(Body->GetStaticMesh()->GetBounds().BoxExtent * 2.f / M2CM) : FVector(1.f);
 	const float MaxAxis = FMath::Max3(Span.X, Span.Y, Span.Z);
 	Body->SetWorldScale3D(FVector(SMTX_BodySpanM / FMath::Max(0.01f, MaxAxis)));
-	// 投擲後は**投擲者色に光る**（docs/35 §2 = 誰が・どこへ、が読める。消灯中の対価もこれ）
-	if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, 2.2f))
-	{
-		Body->SetMaterial(0, Mid);
-	}
+	// 🔴 v48 §1（Ric 裁定）: 投擲者色の発光上書きを**廃止** — ただの光る球体は球体禁止法違反。
+	//   SEMTEX_01 glb の黒球+信管がそのまま回転しながら飛ぶ（材 = 資産のまま・点滅加速は
+	//   既存の可視トグルが担う）。「誰が」はマズル火花と軌道起点が語る。
 	// 45° 固定の放物線: v0 = sqrt(g·R)（同高着地の理想式）。着地 z = 発射点の接地面
 	const float G = 980.f;
 	const float RCm = RangeM * M2CM;
@@ -244,6 +242,11 @@ void AXGearSemtexProj::Init(AXGearPawn* InThrower, const FVector& Dir2D, float R
 void AXGearSemtexProj::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	// v48 §1: 飛行中は回転（黒球+信管のメッシュが読める = 実体感）
+	if (!bLanded && Body)
+	{
+		Body->AddLocalRotation(FRotator(0.f, 540.f * Dt, 220.f * Dt));
+	}
 	FlightT += Dt;
 	Vel.Z -= 980.f * Dt;
 	SetActorLocation(GetActorLocation() + Vel * Dt);

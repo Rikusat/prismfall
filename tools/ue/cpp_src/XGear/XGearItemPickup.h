@@ -22,6 +22,7 @@ enum class EXGearItemKind : uint8
 {
 	Boost,   // 加速（矢羽）
 	Net,     // ネット Lv +1（鉄球三つ組）
+	Mash,    // 🔴 v48 §4: マッシュ（保持アイテム = セムテックスと同じ保持枠・G で射出）
 };
 
 UCLASS()

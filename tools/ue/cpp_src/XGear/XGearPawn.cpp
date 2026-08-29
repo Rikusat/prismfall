@@ -38,7 +38,8 @@
 #include "XGearClashDummy.h"
 #include "XGearShotProj.h"   // v34 ブレードシュート → v35 押し出す銃 → v38 ショット（docs/38 §0）
 #include "XGearCaptureDrone.h"   // v39 §2: バルーン被弾リグ（ドローンの的座標を読む）
-#include "XGearSemtex.h"   // v35 セムテックス（docs/35）
+#include "XGearSemtex.h"
+#include "XGearMashProj.h"   // v48 §4: マッシュ弾   // v35 セムテックス（docs/35）
 #include "XGearF1GameMode.h"
 #include "XGearFlare.h"   // v32 §6 フレア（偽の光）
 #include "XGearGameMode.h"
@@ -2655,6 +2656,20 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			HitFlashOrig = -1.f;
 		}
 	}
+	// 🔴 v48 §4 MASH: 硬直の減衰 + 押出（射線方向へ 15m/1.2s = 12.5m/s。場所が殺す文法へ運ぶ）
+	if (MashStunT > 0.f)
+	{
+		MashStunT = FMath::Max(0.f, MashStunT - DeltaSeconds);
+	}
+	if (MashPushT > 0.f)
+	{
+		MashPushT = FMath::Max(0.f, MashPushT - DeltaSeconds);
+		if (Movement)
+		{
+			const FVector PushV = MashPushDir * (V48::MashPushM / V48::MashPushSec) * M2CM;
+			Movement->Velocity = FVector(PushV.X, PushV.Y, Movement->Velocity.Z);
+		}
+	}
 	// v35 転倒 FLIP（docs/35 §2）: 減衰 + 機体が裏返る（Body ロール）+ 自動起床
 	if (FlipT > 0.f)
 	{
@@ -2982,7 +2997,8 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 {
 	// v35 転倒 FLIP（docs/35 §2）: 操作不能 = 移動・射出・投擲・消灯すべて不可（自動起床）。
 	// 被 Clash・被ノックバックは通常どおり（転がった虫に群がるのは正しい = 蟲毒）
-	if (FlipT > 0.f)
+	// v48 §4: MASH 硬直も同じ操作不能（阻害族 = 同じ帰結・原因が違うだけ）
+	if (FlipT > 0.f || MashStunT > 0.f)
 	{
 		HndThrottle = 0.f;
 		HndSteer = 0.f;
@@ -3113,14 +3129,43 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	bPrevNetKey = bNet;
 
 	// v35 docs/35: **G = セムテックス**（長押し = 飛距離調整 15〜40m / 離す = 投擲）
+	// 🔴 v48 §4: **G = 保持アイテムの使用に統一**（セムテックス/マッシュは同じ保持枠・1 個）。
+	//   マッシュ = 押した瞬間にカーソル方向へ直進射出（放物線のセムテックスと軌道で差別化）。
 	const bool bG = PC->IsInputKeyDown(EKeys::G);
-	if (bG)
+	if (bG && !bPrevGKey && bMashHeld)
+	{
+		FVector AimDirW = GetActorForwardVector();
+		{
+			// カーソルレイ（全武器のカーソルレイ化 = docs/37 §2 の流儀。§2 リーン撤廃後も照準は不変）
+			float AMX = 0.f, AMY = 0.f;
+			FVector WOrig, WDir;
+			if (GetAimScreenPos(PC, AMX, AMY)
+			    && PC->DeprojectScreenPositionToWorld(AMX, AMY, WOrig, WDir)
+			    && !WDir.IsNearlyZero())
+			{
+				AimDirW = WDir.GetSafeNormal();
+			}
+		}
+		FActorSpawnParameters SPM;
+		SPM.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AXGearMashProj* MP = GetWorld()->SpawnActor<AXGearMashProj>(
+				AXGearMashProj::StaticClass(),
+				GetActorLocation() + FVector(0, 0, 80.f) + AimDirW * 150.f,
+				AimDirW.Rotation(), SPM))
+		{
+			MP->Init(this, AimDirW);
+			bMashHeld = false;
+			UE_LOG(LogTemp, Warning, TEXT("[MASH] 射出 %s → カーソル方向（直進 %.0fm/s・射程 %.0fm）"),
+			       *GetName(), V48::MashProjMps, V48::MashRangeM);
+		}
+	}
+	else if (bG)
 	{
 		if (bSemtexHeld)
 		{
 			SemtexChargeT = FMath::Min(SemtexChargeT + Dt, SMTX_ChargeSec);
 		}
-		else if (!bPrevGKey)
+		else if (!bPrevGKey && !bMashHeld)
 		{
 			++XGearSmtx::Stats().EmptyThrows;   // 陰性対照: 保持 0 で投擲できない
 			UE_LOG(LogTemp, Log, TEXT("[SMTX] %s 投擲不可（保持 0 = 拾得が先）"), *GetName());
@@ -3186,27 +3231,12 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	}
 	bRearView = PC->IsInputKeyDown(EKeys::T) || bRigRearView;   // v35 移設のまま（T+Shift 存続）
 	{
-		float MX = 0.f, MY = 0.f;
-		int32 VX = 0, VY = 0;
-		PC->GetViewportSize(VX, VY);
+		// 🔴 v48 §2（Ric 指示）: **カーソルリーンを撤廃** — カーソルは画面内の照準専用（射撃・ネット・
+		//   マッシュ）。カメラ = v10 確定チェイスカム（固定）+ R ロック追従 + T 後方のみ
+		//   （docs/37 §2a の改訂・docs/13 §18 はさらに単純化）。照準レイ（GetAimScreenPos → ワールド）は
+		//   不変 = 格子テスト継続。リーン変数は 0 へ収束させて恒久停止（LeanTest リグは経緯として休眠）。
 		float YawTgt = 0.f, PitchTgt = 0.f;
-		if (GetAimScreenPos(PC, MX, MY) && VX > 0 && VY > 0 && !bRearView && !LockTarget.IsValid())
-		{
-			const float U = (MX / VX - 0.5f) * 2.f;
-			const float Vv = (0.5f - MY / VY) * 2.f;
-			auto Zone = [](float A)
-			{
-				const float M = FMath::Max(0.f, FMath::Abs(A) - CAM_LeanDeadzone)
-					/ (1.f - CAM_LeanDeadzone);
-				return FMath::Sign(A) * FMath::Min(M, 1.f);
-			};
-			YawTgt = Zone(U) * CAM_LeanYawMaxDeg;
-			const float ZV = Zone(Vv);
-			PitchTgt = (ZV > 0.f) ? ZV * CAM_LeanPitchUpDeg : ZV * CAM_LeanPitchDownDeg;
-		}
-		const bool bIn = FMath::Abs(YawTgt) > FMath::Abs(LookYawOffset)
-			|| FMath::Abs(PitchTgt) > FMath::Abs(LeanPitch);
-		const float Spd = bIn ? CAM_LeanInSpeed : CAM_LeanBackSpeed;
+		const float Spd = CAM_LeanBackSpeed;
 		LookYawOffset = FMath::FInterpTo(LookYawOffset, YawTgt, Dt, Spd);
 		LeanPitch = FMath::FInterpTo(LeanPitch, PitchTgt, Dt, Spd);
 		// リグ計器（LeanTest 中のみ 0.5s ごと）: 経路の実測（どこで 0 になるかの切り分け）
@@ -6892,6 +6922,16 @@ void AXGearPawn::StartFlip(const TCHAR* Why)
 	{
 		return;
 	}
+	// 🔴 v48 §4（docs/31 §2.1 追記）: 行動阻害族（FLIP/MASH）は**同時 1 本・残時間の長い方**。
+	//   既存 MASH の残りが FLIP 全長より長ければ FLIP は入らない（完封スタックを作らない）
+	if (MashStunT > SMTX_FlipSec)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[SMTX] FLIP 棄却（MASH 残 %.1fs > %.1fs = 阻害族 1 本）"),
+		       MashStunT, SMTX_FlipSec);
+		return;
+	}
+	MashStunT = 0.f;
+	MashPushT = 0.f;
 	const bool bWasFlipped = FlipT > 0.f;
 	FlipT = SMTX_FlipSec;
 	if (!bWasFlipped)
@@ -6902,6 +6942,30 @@ void AXGearPawn::StartFlip(const TCHAR* Why)
 		       TEXT("[SMTX] FLIP 開始 %s（%s / %.1fs 操作不能 → 自動起床。HP %.0f 不変）"),
 		       *GetName(), Why, SMTX_FlipSec, HP);
 	}
+}
+
+// 🔴 v48 §4 MASH: 硬直 + 押出（HP 不変 = 死の経路不変。押された先が管轄・柱なら「場所が殺す」）
+void AXGearPawn::ApplyMash(const FVector& PushDir, const TCHAR* By)
+{
+	if (bDying)
+	{
+		return;
+	}
+	// 阻害族 1 本・残長優先: FLIP の残りが MASH 全長より長ければ入らない
+	if (FlipT > V48::MashStunSec)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[MASH] 棄却（FLIP 残 %.1fs > %.1fs = 阻害族 1 本）"),
+		       FlipT, V48::MashStunSec);
+		return;
+	}
+	FlipT = 0.f;
+	MashStunT = V48::MashStunSec;
+	MashPushT = V48::MashPushSec;
+	MashPushDir = PushDir.GetSafeNormal2D();
+	const float Before = HP;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[MASH] 命中 %s ← %s（硬直 %.1fs + 押出 %.0fm/%.1fs / HP %.0f→%.0f 不変）"),
+	       *GetName(), By, V48::MashStunSec, V48::MashPushM, V48::MashPushSec, Before, HP);
 }
 
 void AXGearPawn::TryLaunchTurf(const TCHAR* Why, float LaunchRMOverride)

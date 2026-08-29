@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v47 (2026-08-29 前照灯復旧(不具合53 診断中=[FEAT]実在ゲート)+セムテックスv3+PE生態v3+移動系+射程差+アナウンス — 実装進行中 ｜ v46.1 球体禁止法=機雷全撤去)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v48 (2026-08-29 リーン撤廃(照準専用カーソル)+セムテックス実体化(0.85m/投擲=SEMTEX_01実体)+MASH(G統一・硬直1.2s+押出15m・阻害族1本)+配分4種(smtx3/加速2/ネット2/マッシュ2)+天空の蓋(扉・目=水平中央上空 KingLidAlt) ｜ v47 前照灯復旧)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -484,13 +484,13 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float SMTX_FuseSec     = 2.0f;  // 着地から爆発まで（CFG）
 	constexpr float SMTX_FuseHz0     = 2.0f;  // 点滅の初期周波数
 	constexpr float SMTX_FuseHz1     = 10.f;  // 爆発直前の周波数（加速 = §2b.2 の予告）
-	constexpr float SMTX_BodySpanM   = 0.6f;  // 弾体の見た目差し渡し【暫定裁定 V35-1: docs/35 に
+	constexpr float SMTX_BodySpanM   = 0.85f;  // v48 §1: 0.6→0.85（「小さい」の是正。40m で何かある・15m でセムテックスだ）  // 弾体の見た目差し渡し【暫定裁定 V35-1: docs/35 に
 	                                          // 寸法規格なし → 機体より小さく読める帯で仮置き】
 	// 🔴 v42 §4: フィールド拾得のアイテム化（透明箱 + 緑の下光 + ゆっくり回転 = アイテムの視覚文法）。緑=拾得（docs/16）
 	constexpr float SMTX_ItemSpinDps = 8.0f;  // ゆっくり回転（6〜10°/s の中）
 	// 🔴 v44 §7（Ric「小さくて地味」）: 箱 0.9→1.5m・緑光 3000→5200。視認距離較正 = 40m「何かある」/
 	//   15m「セムテックスだ」。ブルーム球化の轍は踏まない（形が読める上限 = glow_check で機械判定）
-	constexpr float SMTX_CaseSpanM   = 1.5f;
+	constexpr float SMTX_CaseSpanM   = 1.8f;  // v48 §1: 1.5→1.8（ショーケースも拡大）
 	constexpr float ITEM_CaseSpanM   = 0.5f;  // 🔴 v47 §7: アイテム箱は 0.5m 級（「大きすぎ」の是正。
 	                                          //   セムテックスと同じ透明ショーケース文法・接地・緑光・回転）
 
@@ -516,6 +516,23 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		// §8 戦況アナウンス（優先度キュー・頻度上限 = v10 極小 HUD の抑制原則）
 		constexpr float AnnounceSec    = 2.5f;    // 表示時間
 		constexpr float AnnounceGapSec = 3.0f;    // 最短間隔
+	}
+
+	// ================= 🔴 v48 マッシュ / アイテム配分（docs/48）=================
+	namespace V48
+	{
+		// §4 MASH — 硬直押出の射出アイテム（正典名 MASH / ログ [MASH]）
+		constexpr float MashProjMps   = 42.f;    // カーソル方向へ直進（セムテックス放物線と軌道差別化）
+		constexpr float MashRangeM    = 52.f;    // 射程（寿命 = Range/Mps）
+		constexpr float MashSpanM     = 0.5f;    // 弾体の見た目差し渡し（0.5m conform）
+		constexpr float MashStunSec   = 1.2f;    // 硬直（操作不能）
+		constexpr float MashPushM     = 15.f;    // 押出距離（1.2s かけて = 12.5m/s）
+		constexpr float MashPushSec   = 1.2f;
+		constexpr float MashHitRM     = 1.6f;    // 命中判定半径（機体のみ）
+		// §5 配分（同時数）: セムテックス 3 / 加速 2 / ネット 2 / マッシュ 2・再湧き 40〜50s
+		constexpr int32 SmtxCount     = 3;
+		constexpr int32 MashCount     = 2;
+		constexpr float ItemRespawnSec = 45.f;   // 40〜50 の中央
 	}
 	constexpr float SMTX_GreenLm     = 5200.f;
 

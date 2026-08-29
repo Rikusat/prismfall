@@ -663,9 +663,11 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	               P->BladeMeleeActiveT > 0.f, FColor(200, 240, 255), RejF(TEXT("V")), RR);
 	X += S + G;
 	// v35 docs/35: G = セムテックス（保持中のみ点灯 = 「光で満杯表示」）
-	// 🔴 v47 §3b: 保持中はラベルに**接触起爆の含意**（投げるか、抱えて突っ込むか）— 表記 = 「ボム/触」
-	DrawActionIcon(X, Y, TEXT("G"), P->bSemtexHeld ? TEXT("ボム/触") : TEXT("ボム"),
-	               P->bSemtexHeld ? 1.f : 0.f, P->SemtexChargeT > 0.f, FColor(235, 235, 235),
+	// 🔴 v48 §4: G = **保持アイテムの使用**（セムテックス「ボム/触」/ マッシュ「マッシュ」/ 空「持物」）
+	DrawActionIcon(X, Y, TEXT("G"),
+	               P->bMashHeld ? TEXT("マッシュ") : (P->bSemtexHeld ? TEXT("ボム/触") : TEXT("持物")),
+	               (P->bSemtexHeld || P->bMashHeld) ? 1.f : 0.f, P->SemtexChargeT > 0.f,
+	               P->bMashHeld ? FColor(255, 120, 110) : FColor(235, 235, 235),
 	               RejF(TEXT("G")), RR);
 	X += S + G;
 	DrawActionIcon(X, Y, TEXT("E"), TEXT("縄張り"),

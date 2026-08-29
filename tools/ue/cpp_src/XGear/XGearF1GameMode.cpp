@@ -37,6 +37,7 @@
 #include "XGearPickup.h"       // v45.1: クリスタル撤去の機械証明（t=10 ゲート + 球 census）
 #include "Components/SpotLightComponent.h"   // v47 §2: 前照灯実在ゲート
 #include "XGearSemtex.h"
+#include "XGearMashProj.h"    // v48 §4: マッシュリグ
 #include "XGearTendril.h"
 #include "XGearTurfBall.h"                     // v39 §0b [FEAT] 監査: 既知大型クラスの除外
 #include "XGearWarden.h"
@@ -257,6 +258,20 @@ static FAutoConsoleVariableRef CVarXGearSmtxFuseTest(
 //   一列（1.6m 間隔 = 1 フレームに全員入る）へ召喚し、自機をその場に固定する。
 //   ready --shots の同時刻ショット → tools/xgear_glow_check.py --near が
 //   「発光塊が形を呑んでいないか」（塊面積・白飛び率）を機械判定する。
+// 🔴 v48 §3（Ric 指示 = 壺の蓋）: 扉と目を**水平・中央上空**へ。高度は実写 A/B（180/240/300m）で較正。
+//   機構（開扉・視線・スケジュール）は不変 — 向きと位置だけが変わる（docs/30 改訂）。
+// 🔴 v48 §4 検証リグ: この秒に「プレイヤー前方の bot へマッシュ直進弾」を発射（硬直/押出/HP 不変/
+//   阻害族 1 本の帳簿を無人実測。bot は G を押さないため製品経路の代行）
+static float GXGearMashTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearMashTest(
+	TEXT("xgear.MashTest"), GXGearMashTest,
+	TEXT("v48 リグ: この秒にマッシュ命中を実測（硬直+押出+HP 不変+FLIP 同時 1 本。0=無効）"), ECVF_Cheat);
+
+static float GXGearKingLidAlt = 240.f;
+static FAutoConsoleVariableRef CVarXGearKingLidAlt(
+	TEXT("xgear.KingLidAlt"), GXGearKingLidAlt,
+	TEXT("v48 §3: 蓋（扉+目）の高度[m]（A/B 較正用。既定 240）"), ECVF_Default);
+
 static float GXGearGlowGallery = 0.f;
 static FAutoConsoleVariableRef CVarXGearGlowGallery(
 	TEXT("xgear.GlowGallery"), GXGearGlowGallery,
@@ -472,17 +487,24 @@ void AXGearF1GameMode::BeginPlay()
 		const float Ang = FMath::DegreesToRadians(30.f + 60.f * i);
 		SmtxSpots.Add(FVector(80.f * FMath::Cos(Ang) * M2CM, 80.f * FMath::Sin(Ang) * M2CM, 0.f));
 	}
-	for (int32 i = 0; i < SMTX_MaxField; ++i)
+	// 🔴 v48 §5（Ric「少なすぎる」）: 配分 = セムテックス 3 / 加速 2 / ネット 2 / マッシュ 2。
+	//   スポットは中立リング r=80（狩場ローテの管轄内湧きと地理的に対比 = アイテムは避難先）
+	for (int32 i = 0; i < V48::SmtxCount; ++i)
 	{
 		SpawnSemtexPickup();
 	}
-	// 🔴 v44 §6: アイテム初期湧き（加速 2 / ネット 2 = セムテックスと同格の同時数）
-	for (int32 i = 0; i < V44::ItemMaxBoost; ++i) { SpawnItemPickup(true); }
-	for (int32 i = 0; i < V44::ItemMaxNet; ++i)   { SpawnItemPickup(false); }
+	for (int32 i = 0; i < V44::ItemMaxBoost; ++i) { SpawnItemPickupKind(0); }
+	for (int32 i = 0; i < V44::ItemMaxNet; ++i)   { SpawnItemPickupKind(1); }
+	for (int32 i = 0; i < V48::MashCount; ++i)    { SpawnItemPickupKind(2); }
 }
 
-// 🔴 v44 §6: アイテム湧き（セムテックスと同じ候補スポット方式・位相 +15° = 重ねない）
+// 🔴 v44 §6 → v48 §5: アイテム湧き 3 種（同スポット方式・位相 +15°。kind: 0=加速 / 1=ネット / 2=マッシュ）
 void AXGearF1GameMode::SpawnItemPickup(bool bBoost)
+{
+	SpawnItemPickupKind(bBoost ? 0 : 1);   // 後方互換の転送（旧呼び出し面の維持）
+}
+
+void AXGearF1GameMode::SpawnItemPickupKind(int32 Kind)
 {
 	if (SmtxSpots.Num() == 0)
 	{
@@ -506,14 +528,18 @@ void AXGearF1GameMode::SpawnItemPickup(bool bBoost)
 	if (AXGearItemPickup* I = GetWorld()->SpawnActor<AXGearItemPickup>(
 			AXGearItemPickup::StaticClass(), Loc, FRotator::ZeroRotator, SP))
 	{
-		I->SetKind(bBoost ? EXGearItemKind::Boost : EXGearItemKind::Net);
-		const bool bB = bBoost;
-		I->OnItemPicked.BindLambda([this, bB]()
+		const EXGearItemKind K = (Kind == 0) ? EXGearItemKind::Boost
+		                         : (Kind == 1) ? EXGearItemKind::Net : EXGearItemKind::Mash;
+		I->SetKind(K);
+		I->OnItemPicked.BindLambda([this, Kind]()
 		{
-			ItemRespawnAt.Add((GetWorld()->GetTimeSeconds() + V44::ItemRespawnSec) * (bB ? 1.0 : -1.0));
+			// v48: (時刻, 種) を素直に持つ（旧 = 符号エンコードの 2 種制限を廃止）
+			ItemRespawnQ.Add(TPair<double, int32>(
+				GetWorld()->GetTimeSeconds() + V48::ItemRespawnSec, Kind));
 		});
-		UE_LOG(LogTemp, Warning, TEXT("[ITEM] 湧き %s (%.0f, %.0f)（箱+緑光+回転 = 統一文法）"),
-		       bBoost ? TEXT("加速") : TEXT("ネット"), Loc.X / M2CM, Loc.Y / M2CM);
+		static const TCHAR* KindName[3] = {TEXT("加速"), TEXT("ネット"), TEXT("マッシュ")};
+		UE_LOG(LogTemp, Warning, TEXT("[ITEM] 湧き %s (%.0f, %.0f)（ショーケース文法 / v48 配分）"),
+		       KindName[Kind], Loc.X / M2CM, Loc.Y / M2CM);
 	}
 }
 
@@ -585,14 +611,13 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 
 	// v35 セムテックス再湧き（拾得から SMTX_RespawnSec / docs/35 §1）
 	// 🔴 v44 §6: アイテム再湧き（符号 = 種: + 加速 / − ネット）
-	for (int32 i = ItemRespawnAt.Num() - 1; i >= 0; --i)
+	for (int32 i = ItemRespawnQ.Num() - 1; i >= 0; --i)
 	{
-		const double V = ItemRespawnAt[i];
-		if (GetWorld()->GetTimeSeconds() >= FMath::Abs(V))
+		if (GetWorld()->GetTimeSeconds() >= ItemRespawnQ[i].Key)
 		{
-			const bool bB = V > 0.0;
-			ItemRespawnAt.RemoveAt(i);
-			SpawnItemPickup(bB);
+			const int32 K = ItemRespawnQ[i].Value;
+			ItemRespawnQ.RemoveAt(i);
+			SpawnItemPickupKind(K);
 		}
 	}
 	for (int32 i = SmtxRespawnAt.Num() - 1; i >= 0; --i)
@@ -673,9 +698,9 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		const int32 NAll = NSeed + NDrop + NRain + NElse + NCry;
 		// 🔴 v44 §4: t=0 の正 = 「semtex 以外の拾得物 0」を [FEAT] ゲート化（散乱の再発検知を常設）
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[FEAT] t=10 拾得物ゲート v44 §4+v45.1: semtex 以外 %d 個（内クリスタル %d・シャードは執行痕で対象外 %d）%s"),
+		       TEXT("[FEAT] t=10 拾得物ゲート v44 §4+v45.1+v48 §5: 承認 4 種以外 %d 個（内クリスタル %d・シャードは執行痕で対象外 %d）%s"),
 		       NAll, NCry, NShard,
-		       NAll == 0 ? TEXT("✅ = 0（開始時の正 = セムテックスのみ）")
+		       NAll == 0 ? TEXT("✅ = 0（開始時の正 = セムテックス/加速/ネット/マッシュの 4 種のみ）")
 		                 : TEXT("🔴 散乱あり — クリスタル>0 なら撤去漏れ（裁定 案B）/ 粒>0 なら開始保護を確認"));
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[SESSION] t=10 実態 census: 残骸粒 %d 個（SEED %d / DROP %d / RAIN %d / 他 %d）"
@@ -2347,13 +2372,13 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 			       TEXT("[KING] 扉: KING_GATE_01 が未インポート → 02_import_ai_assets.py。今回は出さない"));
 			return;
 		}
-		const FVector Loc(KING_GateDistM * M2CM, 0.f, KING_GateSkyZM * M2CM);
+		// 🔴 v48 §3（壺の蓋）: **中央上空・水平**。彫刻面は conform で −Y 前方 → Yaw −90 で面を出し、
+	//    さらに Pitch −90 で寝かせる = 面が真下（フィールド）を向く。見上げれば蓋の底面。
+	const FVector Loc(0.f, 0.f, GXGearKingLidAlt * M2CM);
 		FActorSpawnParameters SP;
 		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		AStaticMeshActor* A = GetWorld()->SpawnActor<AStaticMeshActor>(
-			AStaticMeshActor::StaticClass(), Loc, FRotator(0.f, -90.f, 0.f), SP);
-		// 🔴 conform（Y −90°）で彫刻面は規約の前方 −Y に載っている。中央広場（−X 側）へ
-		//    向けるには Yaw −90°。実測: Yaw 180 では**側面（薄い板）しか見えなかった**
+			AStaticMeshActor::StaticClass(), Loc, FRotator(-90.f, -90.f, 0.f), SP);
 		if (!A)
 		{
 			return;
@@ -2474,9 +2499,9 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 		GateStage = 1;
 		GateT = 0.f;
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[KING] 扉 出現: 天 z=%.0fm 全高 %.0fm mat=%s 自前の灯 3 基（%.0f lm / 半径 %.0fm）"
+		       TEXT("[KING] 扉 出現（v48 蓋 = 水平・中央上空）: alt=%.0fm 全高 %.0fm mat=%s 自前の灯 3 基（%.0f lm / 半径 %.0fm）"
 		            "— 当たり判定なし・停電の減光対象外（暗転中でも見える）"),
-		       KING_GateSkyZM, KING_GateHeightM2, MI ? *MI->GetName() : TEXT("既定"),
+		       GXGearKingLidAlt, KING_GateHeightM2, MI ? *MI->GetName() : TEXT("既定"),
 		       KING_GateLightLm, KING_GateLightRM);
 		return;
 	}
@@ -2520,7 +2545,7 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 		const float K = FMath::Clamp(GateT / KING_GateOpenSec, 0.f, 1.f);
 		const float Ease = 1.f - FMath::Square(1.f - K);   // ease-out（重い石扉の減速）
 		const float OffCm = (KING_GateAjarM + (KING_GateOpenM - KING_GateAjarM) * Ease) * M2CM;
-		const FVector Base(KING_GateDistM * M2CM, 0.f, KING_GateSkyZM * M2CM);
+		const FVector Base(0.f, 0.f, GXGearKingLidAlt * M2CM);   // v48 §3: 蓋に追従
 		if (AActor* AL = GateActor.Get())
 		{
 			AL->SetActorLocation(Base + FVector(0.f, -OffCm, 0.f));
@@ -2670,12 +2695,13 @@ void AXGearF1GameMode::SpawnKingEye()
 		       TEXT("[KING] 目: KING_EYE_01 が未インポート → 02_import_ai_assets.py。今回は出さない"));
 		return;
 	}
-	// 扉があった位置の**奥**（さらに遠く・高く）= 「隔たりの向こうから覗く」
-	const FVector Loc(KING_GateDistM * 1.25f * M2CM, 0.f, KING_GateSkyZM * 1.05f * M2CM);
+	// 🔴 v48 §3: 蓋の**さらに上**（開いた扉の奥から真下を覗く = 壺の外の存在。
+	//   注視の回転は TickEye が毎 Tick 上書きするため初期回転は仮）
+	const FVector Loc(0.f, 0.f, (GXGearKingLidAlt + 45.f) * M2CM);
 	FActorSpawnParameters SP;
 	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	AStaticMeshActor* A = GetWorld()->SpawnActor<AStaticMeshActor>(
-		AStaticMeshActor::StaticClass(), Loc, FRotator(0.f, 180.f, 0.f), SP);
+		AStaticMeshActor::StaticClass(), Loc, FRotator(-90.f, 0.f, 0.f), SP);
 	if (!A)
 	{
 		return;
@@ -3226,6 +3252,49 @@ void AXGearF1GameMode::TickV43(float Dt)
 					}
 				}
 			}
+		}
+	}
+	// 🔴 v48 §4 リグ: マッシュ命中の実測（bot を前方へ召喚 → 直進弾 → [MASH] 帳簿 + 陰性対照）
+	if (GXGearMashTest > 0.f && T >= GXGearMashTest)
+	{
+		static int32 MashPhase = 0;
+		static double MashPhaseT = 0.0;
+		APlayerController* MPC = GetWorld()->GetFirstPlayerController();
+		AXGearPawn* MP = MPC ? Cast<AXGearPawn>(MPC->GetPawn()) : nullptr;
+		AXGearPawn* Bot = nullptr;
+		for (TActorIterator<AXGearPawn> Bi(GetWorld()); Bi; ++Bi)
+		{
+			if (!Bi->IsPlayerControlled() && !Bi->IsDying()) { Bot = *Bi; break; }
+		}
+		if (MP && Bot && MashPhase == 0)
+		{
+			MashPhase = 1;
+			MashPhaseT = GetWorld()->GetTimeSeconds();
+			const FVector Fwd = MP->GetActorForwardVector().GetSafeNormal2D();
+			Bot->SetActorLocation(MP->GetActorLocation() + Fwd * 15.f * M2CM);
+			const float HpBefore = Bot->HP;
+			FActorSpawnParameters MSP;
+			MSP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (AXGearMashProj* Pr = GetWorld()->SpawnActor<AXGearMashProj>(
+					AXGearMashProj::StaticClass(),
+					MP->GetActorLocation() + FVector(0, 0, 80.f) + Fwd * 150.f,
+					Fwd.Rotation(), MSP))
+			{
+				Pr->Init(MP, Fwd);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[MASH] リグ: %s の 15m 前方へ発射（対象 %s HP=%.0f・押出先を追跡）"),
+				       *MP->GetName(), *Bot->GetName(), HpBefore);
+			}
+		}
+		else if (MashPhase == 1 && Bot
+		         && GetWorld()->GetTimeSeconds() - MashPhaseT > 2.5)
+		{
+			MashPhase = 2;
+			// 陰性対照: 硬直直後に FLIP を当てる → 阻害族 1 本の棄却/上書きログが出るか
+			Bot->StartFlip(TEXT("MashTest 陰性対照（阻害族 1 本）"));
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[MASH] リグ: 完了（HP=%.0f 不変なら ✅ / [MASH] 命中・FLIP 側のログで帳簿成立）"),
+			       Bot->HP);
 		}
 	}
 	// 🔴 v46 §1c 至近ギャラリー: 発光拾得物 4 種を眼前 4m の一列へ（docs/13 §19 の常設構図）。

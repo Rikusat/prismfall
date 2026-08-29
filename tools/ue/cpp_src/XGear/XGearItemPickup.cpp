@@ -44,9 +44,9 @@ AXGearItemPickup::AXGearItemPickup()
 //   規格 = 0.5m conform / 原点=重心 / tris ≤15k / 無彩色発光（色は容器の蛍光黄緑が担う）。
 static UStaticMesh* ResolveItemContentMesh(EXGearItemKind K)
 {
-	static bool bLoaded[2] = {false, false};
-	static UStaticMesh* Cached[2] = {nullptr, nullptr};
-	const int32 I = (K == EXGearItemKind::Boost) ? 0 : 1;
+	static bool bLoaded[3] = {false, false, false};
+	static UStaticMesh* Cached[3] = {nullptr, nullptr, nullptr};
+	const int32 I = (K == EXGearItemKind::Boost) ? 0 : (K == EXGearItemKind::Net ? 1 : 2);
 	if (bLoaded[I])
 	{
 		return Cached[I];
@@ -54,19 +54,21 @@ static UStaticMesh* ResolveItemContentMesh(EXGearItemKind K)
 	bLoaded[I] = true;
 	const TCHAR* P = (I == 0)
 		? TEXT("/Game/XGear/AI/ITEM_SPEED_01/ITEM_SPEED_01_ai/StaticMeshes/ITEM_SPEED_01_ai.ITEM_SPEED_01_ai")
-		: TEXT("/Game/XGear/AI/ITEM_NET_01/ITEM_NET_01_ai/StaticMeshes/ITEM_NET_01_ai.ITEM_NET_01_ai");
+		: (I == 1)
+		? TEXT("/Game/XGear/AI/ITEM_NET_01/ITEM_NET_01_ai/StaticMeshes/ITEM_NET_01_ai.ITEM_NET_01_ai")
+		: TEXT("/Game/XGear/AI/ITEM_MASH_01/ITEM_MASH_01_ai/StaticMeshes/ITEM_MASH_01_ai.ITEM_MASH_01_ai");
 	if (UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, P))
 	{
 		SM->AddToRoot();   // 不具合39 規約（docs/34 §9）: プロセス寿命キャッシュは GC ルート固定
 		const FVector Span = SM->GetBounds().BoxExtent * 2.f / M2CM;
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[ITEM] glb 中身 %s uasset 実測 資産寸=(%.2f, %.2f, %.2f)m → ランタイム正規化 0.5m"),
-		       I == 0 ? TEXT("ITEM_SPEED_01") : TEXT("ITEM_NET_01"), Span.X, Span.Y, Span.Z);
+		       I == 0 ? TEXT("ITEM_SPEED_01") : (I == 1 ? TEXT("ITEM_NET_01") : TEXT("ITEM_MASH_01")), Span.X, Span.Y, Span.Z);
 		Cached[I] = SM;
 		return SM;
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[ITEM] %s glb なし → プロキシ意匠で続行（到着後 02 KEYS を解禁）"),
-	       I == 0 ? TEXT("ITEM_SPEED_01") : TEXT("ITEM_NET_01"));
+	       I == 0 ? TEXT("ITEM_SPEED_01") : (I == 1 ? TEXT("ITEM_NET_01") : TEXT("ITEM_MASH_01")));
 	return nullptr;
 }
 
@@ -130,6 +132,30 @@ void AXGearItemPickup::SetKind(EXGearItemKind K)
 			if (B) { B->SetMaterial(0, Mid); }
 		}
 	}
+	else if (ItemKind == EXGearItemKind::Mash)
+	{
+		// 🔴 v48 §4: マッシュ = 赤ブロック + 白タイル 2 穴（Ric 意匠のプロキシ。glb 到着済み =
+		//   ResolveItemContentMesh が ITEM_MASH_01 を返せばそちらが優先される）
+		UStaticMeshComponent* R = Mk(TEXT("SilR"), TEXT("/Engine/BasicShapes/Cube.Cube"),
+		                             FVector(0.f, 0.f, 2.f), FVector(0.30f, 0.20f, 0.14f),
+		                             FRotator::ZeroRotator);
+		if (UMaterialInstanceDynamic* MidR = XGearMakeGlowMid(this, FLinearColor(1.5f, 0.12f, 0.10f), 0.8f))
+		{
+			if (R) { R->SetMaterial(0, MidR); }
+		}
+		for (int32 i = 0; i < 2; ++i)
+		{
+			UStaticMeshComponent* W = Mk(*FString::Printf(TEXT("SilW%d"), i),
+			                             TEXT("/Engine/BasicShapes/Cube.Cube"),
+			                             FVector(0.f, (i == 0 ? -6.f : 6.f), 10.f),
+			                             FVector(0.07f, 0.07f, 0.02f), FRotator::ZeroRotator);
+			if (UMaterialInstanceDynamic* MidW = XGearMakeGlowMid(
+					this, FLinearColor(1.2f, 1.2f, 1.2f), 0.6f))
+			{
+				if (W) { W->SetMaterial(0, MidW); }
+			}
+		}
+	}
 	else
 	{
 		// ネット = 小さな鉄球三つ組（NET_BALL の三球ボーラスの意匠を流用）
@@ -177,6 +203,23 @@ void AXGearItemPickup::Tick(float Dt)
 			continue;
 		}
 		const double Now = GetWorld()->GetTimeSeconds();
+		// 🔴 v48 §4: マッシュ = **保持アイテム**（セムテックスと同じ保持枠 1 個。バフではない）
+		if (ItemKind == EXGearItemKind::Mash)
+		{
+			if (P->bSemtexHeld || P->bMashHeld)
+			{
+				continue;   // 保持枠が埋まっている = 素通り（semtex と同じ流儀）
+			}
+			P->bMashHeld = true;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[MASH] 拾得 → %s（保持 1/1・G で射出 = カーソル直進・硬直+押出）"),
+			       *P->GetName());
+			AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(),
+			                             FLinearColor(1.4f, 0.3f, 0.25f), 0.35f);
+			OnItemPicked.ExecuteIfBound();
+			Destroy();
+			return;
+		}
 		if (ItemKind == EXGearItemKind::Boost)
 		{
 			P->ItemBoostUntil = Now + V44::ItemBoostSec;   // 同種 = 残時間更新
