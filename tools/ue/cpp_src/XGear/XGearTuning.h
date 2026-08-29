@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v46.1 (2026-08-28 球体禁止法=docs/13 §20: 機雷13基アクタごと全撤去(減光では不合格)+右の白緑球の同定=寄生E-1→トゲ玉化(機構不変)+セムテックスは箱として適法=変更なし+glow_check --spheres(球輝点0ゲート)+census機雷要撤去化 ｜ v46 奪い合い注入)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v47 (2026-08-29 前照灯復旧(不具合53 診断中=[FEAT]実在ゲート)+セムテックスv3+PE生態v3+移動系+射程差+アナウンス — 実装進行中 ｜ v46.1 球体禁止法=機雷全撤去)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -740,8 +740,11 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	//   B: r.BloomIntensity を下げる（執行閃光/金PE/王 など他の強光源のブルームも同時に抑える = 根と表）。
 	//   ※ HL_Lm 等の旧値は不変（保存）。段階は倍率で表現し、0 で 1.0 = 完全復帰（画素一致を保証）。
 	constexpr int32 BALLFIX_Default    = 2;
-	constexpr float BALLFIX_HlMul[4]   = {1.00f, 0.35f, 0.14f, 0.08f};  // A: HL 強度倍率（60万→21万/8.4万/4.8万）
-	constexpr float BALLFIX_VolMul[4]  = {1.00f, 0.55f, 0.30f, 0.18f};  // A: 光条(Vol)倍率（フォグの球を抑える）
+	// 🔴 v47 §2（不具合53 の真因と復旧）: 段階2 旧値 0.14（8.4万lm・コーン 7.8°）は路面寄与 +1.1% =
+	//   **知覚的に消灯**だった（ON/OFF 実測）。「絞って軸照度維持」はプール面積を 1/7 にして体感を壊す。
+	//   復旧 = 量を 0.55（33万lm・コーン ≈15.7°・実測 +8%帯）へ。クリーム球は Bloom 0.40 と球体禁止法ゲートが抑える。
+	constexpr float BALLFIX_HlMul[4]   = {1.00f, 0.70f, 0.55f, 0.25f};  // A: HL 強度倍率（60万→42万/33万/15万）
+	constexpr float BALLFIX_VolMul[4]  = {1.00f, 0.55f, 0.30f, 0.18f};  // A: 光条(Vol)倍率（vol_fog=False 下では実質不使用）
 	constexpr float BALLFIX_Bloom[4]   = {-1.f,  0.55f, 0.40f, 0.28f};  // B: r.BloomIntensity（-1=既定復帰）
 	constexpr float VIS_LockBoostMul = 1.8f;   // タスク3: ロックオンの製品表現 = 対象ライト増光
 	constexpr float VIS_LightCullM   = 250.f;  // タスク6: 動的ライトの距離カリング（自機は除外）

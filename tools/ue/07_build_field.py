@@ -310,6 +310,22 @@ try:
     m_zone = {z: make_simple_mat(f"M_F1_Ore2_{z}", (0.02, 0.02, 0.03), 0.3,
                                  emis_rgb=ZONE_HUE[z], emis_k=2.8) for z in ZONE_HUE}
 
+    # 🔴 v47 §2（不具合53 の F1 側最終因）: field.glb のデッキは**低アルベド**で前照灯の受光が
+    #   構造的に立たない（同一光量で F2 地面中央 4.05× vs F1 ≈1.0× を実測）。F2 は v10.2 で
+    #   「走路アルベド ×5.5」により成立させた前例あり → F1 にも**受光デッキ層**を敷く
+    #   （デッキ直上 2cm・暗い青灰 albedo 0.06 = 環境光下の見た目はほぼ不変・スポット受光だけ立つ。
+    #   コリジョン無効 = 接地トレースは field.glb のまま）。見た目の微差は [F] で REPORT_v47 に実写併記。
+    deck_mat = make_simple_mat("M_F1_DeckLit", (0.045, 0.05, 0.075), 0.55)
+    CYL = eal.load_asset("/Engine/BasicShapes/Cylinder")
+    dk = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 2.0),
+                                    unreal.Rotator(0, 0, 0))
+    dk.set_actor_label("F1_DECK_LIT")
+    dk.static_mesh_component.set_static_mesh(CYL)
+    dk.static_mesh_component.set_material(0, deck_mat)
+    # Cylinder 原寸 = 直径 1m × 高さ 1m → デッキ円 420m × 板厚 0.04m
+    dk.set_actor_scale3d(unreal.Vector(FIELD_M, FIELD_M, 0.0004))
+    dk.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+
     # ---- 空・光（v7.1 確定 v3 値 + v9 コンタクトシャドウ = docs/23 §5-1） -------------
     def try_props(obj, pairs, label):
         for nm, v in pairs:

@@ -538,17 +538,18 @@ static FAutoConsoleVariableRef CVarXGearBallFix(
 	TEXT("球体是正 A+B: 0=OFF(v42.1完全復帰) / 1=弱 / 2=中(既定) / 3=強。前照灯強度↓+コーン絞りで路面照度維持+光条↓+ブルーム↓"),
 	ECVF_Default);
 int32 XGearBallFixStage() { return FMath::Clamp(GXGearBallFix, 0, 3); }
-// BallFix 適用: 基準(強度lm, 外コーン°) → 段階適用後の値。コーンを絞って on-axis 照度を保つ（明るさ≠眩しさ）。
+// BallFix 適用: 基準(強度lm, 外コーン°) → 段階適用後の値。
+// 🔴 v47 §2（不具合53 の真因）: v42.3 の「コーンを絞って on-axis 照度を保つ」は誤りだった —
+//   実測（同ビルド ON/OFF 差分）: 600k/21° = 路面 +11% に対し、330k/15.5° = +0.8%・84k/7.8° = +0.5%。
+//   絞った微小スポットは軸照度が高くても**プール面積が消え、知覚的には消灯**になる。
+//   → 段階は**強度と光条のみ**を下げ、コーンは基準 21° を維持（プールの面積 = 前照灯の体感）。
+//   クリーム球の再発は Bloom 段階（B）と球体禁止法ゲート（--spheres）が抑える。
 void XGearBallFixHeadlight(float& InOutLm, float& InOutOuterDeg, float& InOutVol)
 {
 	using namespace XGearTuning;
 	const int32 S = XGearBallFixStage();
 	if (S <= 0) { return; }   // OFF = 基準のまま（完全復帰）
-	const float base1mcos = 1.f - FMath::Cos(FMath::DegreesToRadians(InOutOuterDeg));
 	InOutLm *= BALLFIX_HlMul[S];
-	// 路面中央照度 ∝ lm / (1-cosθ)。lm を BALLFIX_HlMul 倍にしたぶんコーンを絞り on-axis を一定に保つ。
-	const float want1mcos = FMath::Max(1e-4f, BALLFIX_HlMul[S] * base1mcos);
-	InOutOuterDeg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(1.f - want1mcos, -1.f, 1.f)));
 	InOutVol *= BALLFIX_VolMul[S];
 }
 

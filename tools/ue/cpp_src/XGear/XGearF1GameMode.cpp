@@ -35,6 +35,7 @@
 #include "XGearMob.h"
 #include "XGearItemPickup.h"   // v44 §6: 加速・ネットの拾得アイテム
 #include "XGearPickup.h"       // v45.1: クリスタル撤去の機械証明（t=10 ゲート + 球 census）
+#include "Components/SpotLightComponent.h"   // v47 §2: 前照灯実在ゲート
 #include "XGearSemtex.h"
 #include "XGearTendril.h"
 #include "XGearTurfBall.h"                     // v39 §0b [FEAT] 監査: 既知大型クラスの除外
@@ -917,6 +918,83 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 				UE_LOG(LogTemp, Warning,
 				       TEXT("[FEAT] ブルーム源候補（>10万lm 可視光）%d 件 = 球体の正体は多くがこの光のブルーム（メッシュ形状ではない・形状で数えると取り逃す）"),
 				       Lites.Num());
+			}
+			// 🔴 v47 §2（不具合53）: **前照灯の実在ゲート**（常設）— 生成ログ [HL] は基準値しか言わない。
+			//   ここでは**クランプ/BallFix 適用後の実効値**（docs/13 §17.1「設定値 ≠ 実効値」）+
+			//   可視状態 + 実ワールド姿勢を毎回主張する。0 lm または不可視なら 🔴（退行の再発検知）。
+			{
+				extern int32 XGearBallFixStage();
+				bool bFound = false;
+				for (TActorIterator<AXGearPawn> Pi(GetWorld()); Pi; ++Pi)
+				{
+					if (!Pi->IsPlayerControlled()) { continue; }
+					TArray<USpotLightComponent*> Spots;
+					Pi->GetComponents<USpotLightComponent>(Spots);
+					for (USpotLightComponent* SL : Spots)
+					{
+						if (!SL || !SL->GetName().Contains(TEXT("Headlight"))) { continue; }
+						bFound = true;
+						const bool bOk = SL->IsVisible() && SL->Intensity > 1000.f;
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[FEAT] 前照灯実在 v47 §2: 実効 %.0flm / cone %.1f°-%.1f° / 光条 %.2f / "
+						            "可視=%d / BallFix=%d %s"),
+						       SL->Intensity, SL->InnerConeAngle, SL->OuterConeAngle,
+						       SL->VolumetricScatteringIntensity, SL->IsVisible() ? 1 : 0,
+						       XGearBallFixStage(),
+						       bOk ? TEXT("✅ 前照灯は生きている")
+						           : TEXT("🔴 前照灯が死んでいる（不具合53 再発）"));
+					}
+					break;
+				}
+				if (!bFound)
+				{
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[FEAT] 前照灯実在 v47 §2: 🔴 コンポーネント不在（生成経路が壊れた = 不具合53）"));
+				}
+			}
+			// 🔴 v47 §2 続き: **世界照明の実測**（前照灯は生きているのに見えない = 世界側の変質を疑う。
+			//   07 の意図値: fog_density 0.011 / falloff 0.22 / 色 (0.10,0.06,0.24) / EV 1.0 / skylight 0.8）
+			{
+				for (TActorIterator<AExponentialHeightFog> Fi(GetWorld()); Fi; ++Fi)
+				{
+					UExponentialHeightFogComponent* FC = Fi->GetComponent();
+					if (!FC) { continue; }
+					const FLinearColor FCol = FC->FogInscatteringLuminance;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[FEAT] 世界照明 fog: density=%.4f falloff=%.2f 色=(%.2f,%.2f,%.2f) "
+					            "volumetric=%d（07 意図: 0.0110/0.22/(0.10,0.06,0.24)）%s"),
+					       FC->FogDensity, FC->FogHeightFalloff, FCol.R, FCol.G, FCol.B,
+					       FC->bEnableVolumetricFog ? 1 : 0,
+					       FMath::Abs(FC->FogDensity - 0.011f) < 0.004f
+					           ? TEXT("✅") : TEXT("🔴 密度が意図から外れている"));
+				}
+				for (TActorIterator<ASkyLight> Si(GetWorld()); Si; ++Si)
+				{
+					if (USkyLightComponent* SC = Si->GetLightComponent())
+					{
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[FEAT] 世界照明 skylight: 強度=%.2f（07 意図: 0.80）%s"),
+						       SC->Intensity,
+						       SC->Intensity <= 1.2f ? TEXT("✅") : TEXT("🔴 過剰"));
+					}
+				}
+				for (TActorIterator<ADirectionalLight> Di(GetWorld()); Di; ++Di)
+				{
+					if (ULightComponent* DC = Di->GetLightComponent())
+					{
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[FEAT] 世界照明 sun: 強度=%.2flux 回転=(p%.0f,y%.0f)"),
+						       DC->Intensity, Di->GetActorRotation().Pitch, Di->GetActorRotation().Yaw);
+					}
+				}
+				for (TActorIterator<APostProcessVolume> Vi(GetWorld()); Vi; ++Vi)
+				{
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[FEAT] 世界照明 PPV: EV=%.2f(override %d) bloom=%.2f(override %d) 露出法override=%d"),
+					       Vi->Settings.AutoExposureBias, Vi->Settings.bOverride_AutoExposureBias ? 1 : 0,
+					       Vi->Settings.BloomIntensity, Vi->Settings.bOverride_BloomIntensity ? 1 : 0,
+					       Vi->Settings.bOverride_AutoExposureMethod ? 1 : 0);
+				}
 			}
 			// 🔴 v45 §2（不具合50）: **球メッシュ census** — Sphere 系メッシュを使う全アクタを
 			//   無条件列挙（**レベル直置きの StaticMeshActor 込み** = コードが湧かせていない物も見る）。
