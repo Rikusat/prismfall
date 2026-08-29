@@ -155,27 +155,89 @@ float UXGearMovementComponent::GroundZSloped(const FVector& V) const
 	{
 		R = Cap->GetScaledCapsuleRadius();
 	}
-	const float Ahead = R + HND_SlopeProbeM * M2CM;
-	const FVector From = UpdatedComponent->GetComponentLocation() + H.GetSafeNormal() * Ahead;
-	FHitResult Hit;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(XGearHoverF), false, GetOwner());
-	// 開始高さ +3m: 現在地より少し上から下ろす（螺旋の上巻き ≥8m は拾わない）
-	if (GetWorld()->LineTraceSingleByChannel(
-			Hit, From + FVector(0, 0, 3.f * M2CM),
-			From - FVector(0, 0, MoveGroundTraceM * M2CM), ECC_Visibility, Params))
+	// 🔴 v49 §1（不具合55 の真因是正）: 固定プローブ距離はブースト 16m/s で持ち上げが間に合わず、
+	//   カプセルが field.glb の段差面に正面衝突していた（[STEP] 実測 = F1_TERRAIN 高さ 0.3m 帯）。
+	//   ブースト中は**速度比例のルックアヘッド**（v × 0.30s）で TargetZ を先に立ち上げる。
+	// v49 §1 追補3: アシストは**速度ゲート**（ブースト or >8m/s）。枯渇の瞬間に地形寛容が
+	//   崖のように切れて「頂上滑走 → 谷へ急落 → 研ぎ」となる縁を塞ぐ
+	bool bBoost = H.Size() > 8.f * M2CM;
+	if (const AXGearPawn* LaP = Cast<AXGearPawn>(GetOwner()))
 	{
-		// 🔴 v47 §4-1（Ric 指示）: ブースト中は段差乗越え高を拡大（段差で減速しない走り）
-		float MaxRise = Ahead * HND_SlopeMaxTan;
-		if (const AXGearPawn* StpP = Cast<AXGearPawn>(GetOwner()))
+		bBoost = bBoost || LaP->IsBoostOn();
+	}
+	// 🔴 v49 §1 改訂（真因是正・その1）: 1 点プローブは①持ち上げ遅れに加え②**細い尾根は
+	//   着地点が尾根の向こう側に落ちて存在ごと見逃す**。ブースト中は v×0.30s まで
+	//   **多点サンプル**（3 点）し、最も高い地面を採用 = 尾根を跨がない。
+	float LookM = HND_SlopeProbeM;
+	if (bBoost)
+	{
+		LookM = FMath::Max(LookM, (H.Size() / M2CM) * V49::StepLookSec);
+	}
+	const int32 NSamp = (bBoost && LookM > HND_SlopeProbeM + 0.1f) ? 3 : 1;
+	const FVector Dir = H.GetSafeNormal();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(XGearHoverF), false, GetOwner());
+	float Best = G;
+	for (int32 Si = 0; Si < NSamp; ++Si)
+	{
+		const float SampM = (NSamp == 1)
+			? LookM : FMath::Lerp(HND_SlopeProbeM, LookM, float(Si + 1) / float(NSamp));
+		const float Ahead = R + SampM * M2CM;
+		const FVector From = UpdatedComponent->GetComponentLocation() + Dir * Ahead;
+		FHitResult Hit;
+		// 開始高さ +3m: 現在地より少し上から下ろす（螺旋の上巻き ≥8m は拾わない）
+		if (GetWorld()->LineTraceSingleByChannel(
+				Hit, From + FVector(0, 0, 3.f * M2CM),
+				From - FVector(0, 0, MoveGroundTraceM * M2CM), ECC_Visibility, Params))
 		{
-			if (StpP->IsBoostOn())
+			// 🔴 v47 §4-1（Ric 指示）: ブースト中は段差乗越え高を拡大（段差で減速しない走り）
+			float MaxRise = Ahead * HND_SlopeMaxTan;
+			if (bBoost)
 			{
 				MaxRise = FMath::Max(MaxRise, V47::BoostStepM * M2CM);
 			}
+			Best = FMath::Max(Best, FMath::Min(Hit.ImpactPoint.Z, G + MaxRise));
 		}
-		return FMath::Max(G, FMath::Min(Hit.ImpactPoint.Z, G + MaxRise));
 	}
-	return G;
+	return Best;
+}
+
+bool UXGearMovementComponent::CanStepOver(const FHitResult& Hit, float& OutRiseM) const
+{
+	// v49 §1（真因是正・その2の判定）: 接触した段が乗越え高（BoostStepM + 余裕）以内かを、
+	//   **乗越え上限の高さの水平トレース**で判定する。縦プローブは高い壁の裏面をすり抜けて
+	//   床を拾い「登れる」と誤認するため使わない。境界壁 XG_WALL・機体/番人（Pawn）は対象外。
+	if (Hit.GetActor()
+	    && (Hit.GetActor()->ActorHasTag(FName(TEXT("XG_WALL"))) || Hit.GetActor()->IsA<APawn>()))
+	{
+		return false;
+	}
+	if (Hit.Normal.Z < -0.1f)   // 下向き面（庇）は乗れない
+	{
+		return false;
+	}
+	const FVector HDir = FVector(Velocity.X, Velocity.Y, 0.f).GetSafeNormal();
+	if (HDir.IsNearlyZero() || !UpdatedComponent)
+	{
+		return false;
+	}
+	float R = 35.f;
+	if (const UCapsuleComponent* Cap = Cast<UCapsuleComponent>(UpdatedComponent))
+	{
+		R = Cap->GetScaledCapsuleRadius();
+	}
+	const float G = GroundZ();
+	const float ClearZ = G + (V47::BoostStepM + V49::StepKeepMargM) * M2CM;
+	const FVector From(UpdatedComponent->GetComponentLocation().X,
+	                   UpdatedComponent->GetComponentLocation().Y, ClearZ);
+	FHitResult Blk;
+	FCollisionQueryParams TQ(SCENE_QUERY_STAT(XGearStepTop), false, GetOwner());
+	if (GetWorld()->LineTraceSingleByChannel(Blk, From, From + HDir * (R + 80.f),
+			ECC_Visibility, TQ))
+	{
+		return false;   // 乗越え高でもまだ塞がっている = 段ではなく壁
+	}
+	OutRiseM = (Hit.ImpactPoint.Z - G) / M2CM;
+	return true;
 }
 
 void UXGearMovementComponent::ApplyHoverZ(float Dt, FVector& V)
@@ -192,8 +254,18 @@ void UXGearMovementComponent::ApplyHoverZ(float Dt, FVector& V)
 	{
 		TargetZ += HovP->DashHoverExtraM() * M2CM;
 	}
-	const float ErrZ = FMath::Clamp(TargetZ - UpdatedComponent->GetComponentLocation().Z,
-	                                -HoverErrClampM * M2CM, HoverErrClampM * M2CM);
+	float ErrZ = FMath::Clamp(TargetZ - UpdatedComponent->GetComponentLocation().Z,
+	                          -HoverErrClampM * M2CM, HoverErrClampM * M2CM);
+	// v49 §1 追補: ブースト中の下り誤差は弱く追従（波谷へ潜らず山頂を滑走 = 起伏帯の躓き対策）
+	if (ErrZ < 0.f)
+	{
+		const bool bSurf = FVector(V.X, V.Y, 0.f).Size() > 8.f * M2CM;
+		const AXGearPawn* SurfP = Cast<AXGearPawn>(GetOwner());
+		if (bSurf || (SurfP && SurfP->IsBoostOn()))
+		{
+			ErrZ *= V49::CrestSinkK;
+		}
+	}
 	V.Z = (V.Z + HoverStiffness * ErrZ * Dt) / (1.f + HoverDamping * Dt);
 }
 
@@ -319,12 +391,72 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	SafeMoveUpdatedComponent(Velocity * Dt, UpdatedComponent->GetComponentQuat(), true, Hit);
 	const bool bWasGrinding = P->bHndGrinding;   // [BENCH] grind は突入時のみログ（毎 Tick は 37k 行の実測スパム）
 	P->bHndGrinding = false;
-	if (Hit.IsValidBlockingHit() && FMath::Abs(Hit.Normal.Z) < 0.5f)
+	if (Hit.IsValidBlockingHit())
+	{
+		P->LastBlockContactT = GetWorld()->GetTimeSeconds();   // v49 §1: 接触ゲートの分母
+	}
+	// 🔴 v49 §1（真因是正・その2）: ブースト中に**登れる段**へ接触したら、反発も投影損失もさせず
+	//   水平速度を保存して上昇アシストで乗せる（従来 = 壁反発 or VectorPlaneProject が速度を削る
+	//   = 躓きの機構そのもの）。登れない高さ・境界壁・Pawn は従来どおり。
+	float StepRiseM = 0.f;
+	// v49 §1 追補（実測 = STEP-Z 171 点）: 起伏帯は短波長の波面が連続し、天面クリアランス検査
+	//   （CanStepOver）は連続上り波で常に不成立 → **地形（XG_DECK）の上向き波面はブースト中
+	//   常に登坂扱い**（速度保存）。壁（XG_WALL）・Pawn・人工物は従来判定のまま。
+	const bool bAssist = P->IsBoostOn() || Velocity.Size2D() > 8.f * M2CM;
+	const bool bTerrainWave = Hit.IsValidBlockingHit() && bAssist
+		&& Hit.Normal.Z >= 0.35f && Hit.GetActor()
+		&& Hit.GetActor()->ActorHasTag(FName(TEXT("XG_DECK")));
+	if (bTerrainWave && CanStepOver(Hit, StepRiseM))
+	{
+		// 平坦な天面あり = 段差型（従来パス）
+	}
+	if (Hit.IsValidBlockingHit() && bAssist
+	    && (bTerrainWave || CanStepOver(Hit, StepRiseM)))
+	{
+		Velocity.Z = FMath::Max(Velocity.Z, V49::StepClimbVz * M2CM);
+		if (Cast<APlayerController>(P->GetController())
+		    && GetWorld()->GetTimeSeconds() - StepKeepLogT > 1.f)
+		{
+			StepKeepLogT = GetWorld()->GetTimeSeconds();
+			UE_LOG(LogTemp, Log,
+			       TEXT("[STEP] 段差乗越え at(%.0f,%.0f) z=%.0fcm: 接触高 %.2fm ≤ %.2fm / n.z=%.2f / 水平 %.1f m/s 保存"),
+			       UpdatedComponent->GetComponentLocation().X / M2CM,
+			       UpdatedComponent->GetComponentLocation().Y / M2CM,
+			       UpdatedComponent->GetComponentLocation().Z,
+			       StepRiseM, V47::BoostStepM + V49::StepKeepMargM, Hit.Normal.Z,
+			       Velocity.Size2D() / M2CM);
+		}
+	}
+	else if (Hit.IsValidBlockingHit() && FMath::Abs(Hit.Normal.Z) < 0.5f)
 	{
 		const FVector N = FVector(Hit.Normal.X, Hit.Normal.Y, 0.f).GetSafeNormal();
 		const float VnCms = -FVector::DotProduct(FVector(Velocity.X, Velocity.Y, 0.f), N);
 		const FVector Vt = FVector::VectorPlaneProject(FVector(Velocity.X, Velocity.Y, 0.f), N);
 		const float SpeedH = FVector(Velocity.X, Velocity.Y, 0.f).Size();
+		// 🔴 v49 §1 追補2（ラン C 実測 = 岩迷路帯の研ぎ/反発が残りの速度食い）: ブースト中の
+		//   **地形（XG_DECK）急峻面**は研ぎ・減衰反発を通さず**完全弾性カロム**（速度の大きさ保存の
+		//   鏡面反射）。v9.1「ぶつかっても止まらない」エアライド教義のブースト完成形。
+		//   境界壁 XG_WALL・機体・人工物は従来どおり（壁研ぎ・反発の読み合いは不変）。
+		if ((P->IsBoostOn() || SpeedH > 8.f * M2CM) && VnCms > 0.f && Hit.GetActor()
+		    && Hit.GetActor()->ActorHasTag(FName(TEXT("XG_DECK"))))
+		{
+			const FVector NewH = Vt + N * VnCms;   // 鏡面 = 接線保存 + 法線全反射（大きさ保存）
+			Velocity.X = NewH.X;
+			Velocity.Y = NewH.Y;
+			SlideAlongSurface(Velocity * Dt, 1.f - Hit.Time, Hit.Normal, Hit, true);
+			if (Cast<APlayerController>(P->GetController())
+			    && GetWorld()->GetTimeSeconds() - StepKeepLogT > 1.f)
+			{
+				StepKeepLogT = GetWorld()->GetTimeSeconds();
+				UE_LOG(LogTemp, Log,
+				       TEXT("[STEP] 地形カロム at(%.0f,%.0f): 弾性反射 %.1f m/s 保存（n.z=%.2f）"),
+				       UpdatedComponent->GetComponentLocation().X / M2CM,
+				       UpdatedComponent->GetComponentLocation().Y / M2CM,
+				       Velocity.Size2D() / M2CM, Hit.Normal.Z);
+			}
+			UpdateComponentVelocity();
+			return;
+		}
 		// 入射角（壁面から測る）: sin(入射) = v_n / |v|
 		const float IncDeg = SpeedH > 1.f
 			? FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(VnCms / SpeedH, 0.f, 1.f))) : 90.f;

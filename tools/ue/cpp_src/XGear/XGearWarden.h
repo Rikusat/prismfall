@@ -29,6 +29,9 @@ XGEAR5_API float XGearGetJurisdictionMul();
 XGEAR5_API bool XGearV31Enabled();
 XGEAR5_API void XGearSetJurV31R(float R);
 XGEAR5_API float XGearGetJurV31R();
+// v49 §3b: 巣の統合（GameMode が 4:00 統合完了時に立てる。JurisdictionR の基底が MergedRM になる）
+XGEAR5_API void XGearSetNestMerged(bool bMerged);
+XGEAR5_API bool XGearNestMerged();
 
 struct FXGearMotionDef
 {
@@ -89,6 +92,14 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "XGear|F1")
 	float AggroRangeM = 0.f;              // 0 = XGearTuning::WardenAggroRangeM を使用
+
+	// v49 §3b: 統合後の位相分担（0/1/2 = 120° ずつ・-1 = 未統合）。見回り先をセクターに限る = 網
+	int32 NestPhaseIdx = -1;
+	// v49 §2b.2 脱出可能性リグ: 指定機体へ強制 aggro（Target/SetState は private のためリグ入口を公開）
+	void RigAggroOn(class AXGearPawn* P);
+	// v49 §3b: 統合後の標的重複禁止（網）。fallback = 全機が取られている時だけ重複可
+	bool bAllTakenFallback = false;
+	class AXGearPawn* FindSlowestPass() const;
 
 	UPROPERTY(VisibleAnywhere, Category = "XGear")
 	EWardenState State = EWardenState::Patrol;
@@ -255,4 +266,7 @@ private:
 	bool bSortieChase = false;           // 遊撃起点の追跡中（リーシュを巣ではなく anchor で取る）
 	float SortieForcePendingT = 0.f;     // 同時遊撃の保留窓（交戦中でも手が空き次第 12s 以内に出発）
 	UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> GuardGlow;   // v31: 明滅の適用先
+	// v49 §4 視線ライト（docs/49）: 前方視野コーン = 捕食判定の実効値（±GRD_RearHalfDeg × AggroR）
+	UPROPERTY(Transient) TObjectPtr<class USpotLightComponent> GazeSpot;
+	bool bGazeRed = false;   // 捕捉（Gaze/Chase/Attack + Target）= 赤 / 通常 = 紫
 };

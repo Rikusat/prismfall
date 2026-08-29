@@ -38,6 +38,8 @@
 #include "Components/SpotLightComponent.h"   // v47 §2: 前照灯実在ゲート
 #include "XGearSemtex.h"
 #include "XGearMashProj.h"    // v48 §4: マッシュリグ
+#include "XGearCaptureDrone.h"   // v49 §6: ポッド帳簿リグ（BurstBalloon / IsBalloonLive）
+#include "XGearMovementComponent.h"   // v49 §2b.2: 脱出リグの初速付与
 #include "XGearTendril.h"
 #include "XGearTurfBall.h"                     // v39 §0b [FEAT] 監査: 既知大型クラスの除外
 #include "XGearWarden.h"
@@ -696,6 +698,27 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			(Pi->bShard ? NShard : NCry)++;
 		}
 		const int32 NAll = NSeed + NDrop + NRain + NElse + NCry;
+		// 🔴 v49 §2（不具合56）: 検査の**両側化** — 「以外が 0」（上限）だけでなく
+		//   「**4 種が実在する**」（下限 ≥ 設計値）を毎起動判定。下限だけの検査 = docs/13 §12 の違反類型。
+		{
+			int32 NSm = 0, NBo = 0, NNe = 0, NMa = 0;
+			for (TActorIterator<AXGearSemtexPickup> Si2(GetWorld()); Si2; ++Si2) { ++NSm; }
+			for (TActorIterator<AXGearItemPickup> Ii2(GetWorld()); Ii2; ++Ii2)
+			{
+				switch (Ii2->Kind())
+				{
+				case EXGearItemKind::Boost: ++NBo; break;
+				case EXGearItemKind::Net:   ++NNe; break;
+				case EXGearItemKind::Mash:  ++NMa; break;
+				}
+			}
+			const bool bOkCnt = NSm >= V48::SmtxCount && NBo >= V44::ItemMaxBoost
+				&& NNe >= V44::ItemMaxNet && NMa >= V48::MashCount;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FEAT] アイテム実在（両側・v49 §2）: semtex %d/%d 加速 %d/%d ネット %d/%d マッシュ %d/%d %s"),
+			       NSm, V48::SmtxCount, NBo, V44::ItemMaxBoost, NNe, V44::ItemMaxNet, NMa, V48::MashCount,
+			       bOkCnt ? TEXT("✅ 4 種実在") : TEXT("🔴 不足 — 湧きが実っていない（不具合56）"));
+		}
 		// 🔴 v44 §4: t=0 の正 = 「semtex 以外の拾得物 0」を [FEAT] ゲート化（散乱の再発検知を常設）
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[FEAT] t=10 拾得物ゲート v44 §4+v45.1+v48 §5: 承認 4 種以外 %d 個（内クリスタル %d・シャードは執行痕で対象外 %d）%s"),
@@ -720,6 +743,9 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickEvents(DeltaSeconds);       // v31 タスク4: 割り込み事件スケジューラ（[EVENT]）
 	TickPressure(DeltaSeconds);     // v31 タスク5: 無圧時間率（計測のみ / [PRESSURE]）
 	TickV43(DeltaSeconds);          // 🔴 v43: 三幕の生態 + ラストゴールド + [ECON]（docs/43 §2）
+	TickNests(DeltaSeconds);        // 🔴 v49 §3b: 巣の収斂（1:30 這い → 4:00 統合・[NEST]）
+	TickNestEscape(DeltaSeconds);   // v49 §2b.2: 脱出可能性リグ（xgear.NestEscapeTest）
+	TickPodTest(DeltaSeconds);      // v49 §6: ポッド帳簿リグ（xgear.PodTest）
 	TickBounty(DeltaSeconds);       // v32 §3: 賞金首（1位 60s 連続 = 隠せない金）
 	TickRevengeRing();              // v32 §5: リベンジマーク（自分にしか見えない赤い細環）
 	TickStealTest(DeltaSeconds);    // v32 §2: スティール検証リグ（v38 §3 で休止 = 粒化）
@@ -3003,32 +3029,8 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, boo
 	       *MobKey, V43ClassName(Cls), Span, Pts, bThrall ? TEXT("（取込 ×2）") : TEXT(""),
 	       *(bGold ? FString::Printf(TEXT("（金 ×%.0f）"), GoldMul) : FString()),
 	       bStealClaim ? TEXT("（奪取 ×1.25）") : TEXT(""));
-	// 🔴 v45 §6b みかじめ料: 他人の縄張り内での捕獲完了 = 得点の 20% が縄張り主へ（本人 80%）。
-	//   奪い合いながら共存する肌理 — 8 割でも速いなら得 / 避けるか / 主を撃ち飛ばして縄張りごと使うか。
-	if (bCapture && TurfLord && TurfLord != Killer && !TurfLord->IsDying())
-	{
-		const float Cut = Pts * V45::TurfTributeK;
-		Killer->AddScore(Pts - Cut, bGold ? TEXT("PE(金)") : TEXT("PE"));
-		TurfLord->AddScore(Cut, TEXT("上納"));
-		UE_LOG(LogTemp, Warning,
-		       TEXT("[SCORE] 上納 %.0f 点 → %s（%s の縄張りで %s が捕獲 = 80/20 / docs/45 §6）"),
-		       Cut, *TurfLord->GetName(), *TurfLord->GetName(), *Killer->GetName());
-		if (Killer->IsPlayerControlled())
-		{
-			Killer->CaptureBannerT = 0.8f;
-			Killer->CaptureBannerText = FString::Printf(
-				TEXT("%s級 捕獲  +%.0f（上納 -%.0f）"), V43ClassName(Cls), Pts - Cut, Cut);
-		}
-		if (TurfLord->IsPlayerControlled())
-		{
-			TurfLord->CaptureBannerT = 0.8f;
-			TurfLord->CaptureBannerText = FString::Printf(TEXT("上納 +%.0f（縄張り）"), Cut);
-		}
-	}
-	else
-	{
-		Killer->AddScore(Pts, bGold ? TEXT("PE(金)") : (bThrall ? TEXT("PE(取込)") : TEXT("PE")));
-	}
+	// 🔴 v49 §6（docs/49 / docs/31 v6）: みかじめ料（80/20）は縄張りごと全廃 — 得点は全額本人へ
+	Killer->AddScore(Pts, bGold ? TEXT("PE(金)") : (bThrall ? TEXT("PE(取込)") : TEXT("PE")));
 	// 🔴 v43 §6b: 捕獲完了バナー（級と点を大きく 0.8s。人間にだけ = bot は読まない）
 	if (bCapture && Killer->IsPlayerControlled())
 	{
@@ -3141,25 +3143,415 @@ void AXGearF1GameMode::V43RespawnSpec(AXGearMob* Mob, FString& OutKey, FVector& 
 		}
 	}
 	OutKey = V43PickSpecies(BestCls);
-	// 王の刻: L/XL は中央バイアス（獲物と危険が同じ場所に凝縮 = §2 表）— docs/43 正典を優先
-	if (Act == 2 && BestCls >= 2)
+	// 🔴 v49 §3/§3b（Ric 指定・docs/49）: PE の湧き = **巣 70%**（統合後 **85%**）+ 散在 30/15%。
+	//   v47 ローテは「どの巣が肥えるか」（巣分のうち FatNestK）として存続。
+	//   v43 §2a の王の刻中央バイアスは本機構が実体化（統合巣 = 中央 85%）したため削除（格上げ）。
+	if (bV47ZonesCached)
 	{
-		const float Ang = FMath::FRandRange(0.f, 2.f * PI);
-		const float R = FMath::FRandRange(V43::CentralMinRM, V43::CentralRM) * M2CM;
-		OutLocCm = FVector(FMath::Cos(Ang) * R, FMath::Sin(Ang) * R, Mob->GetActorLocation().Z);
-		bRelocate = true;
+		const bool bMerged = (NestPhase >= 2);
+		if (FMath::FRand() < (bMerged ? V49::MergedShareK : V49::NestShareK))
+		{
+			int32 Ni = V47HuntZone % 3;
+			if (!bMerged && FMath::FRand() >= V49::FatNestK)
+			{
+				Ni = FMath::RandRange(0, 2);   // 残りは 3 巣へ等分（肥えた巣以外にも獲物は居る）
+			}
+			const FVector C = V47ZoneCenters[Ni];
+			const float Ang = FMath::FRandRange(0.f, 2.f * PI);
+			const float R = FMath::FRandRange(6.f, bMerged ? V49::MergedSpawnRM : V47::HuntZoneRM)
+				* M2CM;
+			OutLocCm = FVector(C.X + FMath::Cos(Ang) * R, C.Y + FMath::Sin(Ang) * R,
+			                   Mob->GetActorLocation().Z);
+			bRelocate = true;
+			++NestSpawnN;
+		}
+		else
+		{
+			++ScatterSpawnN;
+		}
+		// 実測比率の帳簿（30 体ごと・**統合の瞬間に窓を切る** = 前後の設計値が混ざらない）
+		if (bMerged && !bNestShareCut)
+		{
+			bNestShareCut = true;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[NEST-SHARE] 統合前 確定: 巣内 %d / 散在 %d（実測 %.0f%% / 設計 %.0f%%）→ 窓を切替"),
+			       NestSpawnN, ScatterSpawnN,
+			       100.f * NestSpawnN / FMath::Max(1, NestSpawnN + ScatterSpawnN),
+			       V49::NestShareK * 100.f);
+			NestSpawnN = 0;
+			ScatterSpawnN = 0;
+		}
+		if ((NestSpawnN + ScatterSpawnN) % 30 == 0)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[NEST-SHARE] 巣内湧き %d / 散在 %d（実測 %.0f%% / 設計 %.0f%%%s）"),
+			       NestSpawnN, ScatterSpawnN,
+			       100.f * NestSpawnN / FMath::Max(1, NestSpawnN + ScatterSpawnN),
+			       (bMerged ? V49::MergedShareK : V49::NestShareK) * 100.f,
+			       bMerged ? TEXT("・統合後") : TEXT(""));
+		}
+	}
+}
+
+// 🔴 v49 §6 検証リグ: シールドポッドの帳簿（展開 → 2 発吸収 → 撃ち切り → 3 発目で破裂）を決定論で
+static float GXGearPodTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearPodTest(
+	TEXT("xgear.PodTest"), GXGearPodTest,
+	TEXT("v49 §6: この秒からポッド帳簿リグ（獲物寄せ→ネット→E→被弾×3）。0=OFF"),
+	ECVF_Cheat);
+
+// 🔴 v49 §2b.2: 脱出可能性リグの発火時刻（秒・0=OFF）。統合完了後に 2 ラウンド（bearing 45°/225°）
+static float GXGearNestEscapeTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearNestEscapeTest(
+	TEXT("xgear.NestEscapeTest"), GXGearNestEscapeTest,
+	TEXT("v49 §2b.2: この秒に統合巣の中央から脱出リグを発火（3 番人包囲 → 全速離脱の機械証明）。0=OFF"),
+	ECVF_Cheat);
+
+// 🔴 v49 §3b（docs/49）: 巣の収斂 — 3 巣が 1:30 から地を這って中央へ、4:00 に統合（110m 級）。
+//   獲物・番人・王の顕現・ラストゴールドが同じ場所に凝縮する = 三幕の弧が地理そのものに書かれる。
+void AXGearF1GameMode::TickNests(float Dt)
+{
+	if (!GXGearMatchPreset || IsSessionEnded())
+	{
 		return;
 	}
-	// 🔴 v47 §5a 狩場ローテーション（Ric 指定）: 湧きの HuntShareK（65%）を**アクティブ管轄内**へ
-	//   （狩場は必ず Guardian の管轄内 = 収入とリスクの恒久カップリング。重心は HuntRotSec ごとに移る）
-	if (bV47ZonesCached && FMath::FRand() < V47::HuntShareK)
+	const float T = SessionTime();
+	if (T < 0.f)
 	{
-		const FVector C = V47ZoneCenters[V47HuntZone % 3];
-		const float Ang = FMath::FRandRange(0.f, 2.f * PI);
-		const float R = FMath::FRandRange(6.f, V47::HuntZoneRM) * M2CM;
-		OutLocCm = FVector(C.X + FMath::Cos(Ang) * R, C.Y + FMath::Sin(Ang) * R,
-		                   Mob->GetActorLocation().Z);
-		bRelocate = true;
+		return;
+	}
+	if (!NestW[0].IsValid())
+	{
+		int32 Ni = 0;
+		for (TActorIterator<AXGearWarden> It(GetWorld()); It && Ni < 3; ++It)
+		{
+			if (!It->bTerritorial)
+			{
+				continue;
+			}
+			NestW[Ni] = *It;
+			NestHome[Ni] = It->PatrolCenter;
+			// 巣リング光（10_build_f2.py の管轄光）を対にし、巣と一緒に這わせる（= 収斂が読める）
+			AActor* BestL = nullptr;
+			float BestD = 1e9f;
+			for (TActorIterator<APointLight> Li(GetWorld()); Li; ++Li)
+			{
+				const float D = FVector::Dist2D(Li->GetActorLocation(), It->PatrolCenter) / M2CM;
+				if (D < BestD && D < 20.f)
+				{
+					BestD = D;
+					BestL = *Li;
+				}
+			}
+			NestLightA[Ni] = BestL;
+			++Ni;
+		}
+		if (Ni < 3)
+		{
+			return;   // まだ番人が出ていない
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[NEST] 巣 3 拠点 確定: A(%.0f,%.0f) B(%.0f,%.0f) C(%.0f,%.0f)m（這い出し %.0fs → 統合 %.0fs）"),
+		       NestHome[0].X / M2CM, NestHome[0].Y / M2CM, NestHome[1].X / M2CM, NestHome[1].Y / M2CM,
+		       NestHome[2].X / M2CM, NestHome[2].Y / M2CM, V49::NestCrawlStartSec, V49::NestMergeSec);
+	}
+	const float A = FMath::Clamp((T - V49::NestCrawlStartSec)
+		/ FMath::Max(1.f, V49::NestMergeSec - V49::NestCrawlStartSec), 0.f, 1.f);
+	if (NestPhase == 0 && A > 0.f)
+	{
+		NestPhase = 1;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[NEST] 🔴 這い出し開始 t=%.0fs（%.0fs かけて中央へ / 巣リングが動くのが見える = 光の言語）"),
+		       T, V49::NestMergeSec - V49::NestCrawlStartSec);
+		Announce(1, TEXT("巣が動き始めた — 中央へ"));
+	}
+	if (NestPhase == 1)
+	{
+		for (int32 i = 0; i < 3; ++i)
+		{
+			if (AXGearWarden* W = NestW[i].Get())
+			{
+				W->PatrolCenter = FVector(NestHome[i].X * (1.f - A), NestHome[i].Y * (1.f - A),
+				                          NestHome[i].Z);
+				V47ZoneCenters[i] = W->PatrolCenter;
+				if (AActor* L = NestLightA[i].Get())
+				{
+					L->SetActorLocation(FVector(W->PatrolCenter.X, W->PatrolCenter.Y,
+					                            L->GetActorLocation().Z));
+				}
+			}
+		}
+		if (A >= 1.f)
+		{
+			NestPhase = 2;
+			XGearSetNestMerged(true);
+			for (int32 i = 0; i < 3; ++i)
+			{
+				if (AXGearWarden* W = NestW[i].Get())
+				{
+					W->NestPhaseIdx = i;   // 120° セクター分担（壁ではなく網）
+				}
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[NEST] 🔴 統合完了 t=%.0fs — 統合巣 r=%.0fm・3 体位相 %.0f° 分担（周期 %.0fs）・湧き %.0f%%"),
+			       T, V49::MergedRM, V49::MergedSectorDeg, V49::MergedOrbitSec,
+			       V49::MergedShareK * 100.f);
+			Announce(1, TEXT("巣がひとつになった"));
+		}
+	}
+	// 時系列ログ（15s）: 中心座標・各番人の巣距離と状態（§8 = 常に周回半径内の検証材料）
+	NestLogT += Dt;
+	if (NestLogT >= V49::NestLogSec)
+	{
+		NestLogT = 0.f;
+		// v49 §3b: 統合後の**標的分散監査** — 3 基の Target が相異ならば網は閉じていない
+		if (NestPhase >= 2)
+		{
+			const AXGearPawn* Tg[3] = {nullptr, nullptr, nullptr};
+			int32 NTg = 0, NDup = 0;
+			for (int32 i = 0; i < 3; ++i)
+			{
+				if (AXGearWarden* W = NestW[i].Get())
+				{
+					Tg[i] = W->CurrentTarget();
+					if (Tg[i]) { ++NTg; }
+				}
+			}
+			for (int32 i = 0; i < 3; ++i)
+			{
+				for (int32 j = i + 1; j < 3; ++j)
+				{
+					if (Tg[i] && Tg[i] == Tg[j]) { ++NDup; }
+				}
+			}
+			// 判定の精緻化（v49 実測）: 二重（ペア1）は近接 aggro の自然な重なりで許容。
+			// 🔴 は**三重**（ペア3 = 1 機に全基 = 選定経路で根絶した保証即死圏）のみ
+			UE_LOG(LogTemp, Log, TEXT("[NEST] 標的分散: 保有 %d / 重複ペア %d %s"),
+			       NTg, NDup,
+			       NDup >= 3 ? TEXT("🔴 三重（保証即死圏 = 選定デデュープの破れ）")
+			                 : NDup > 0 ? TEXT("△ 二重（近接 aggro 由来・許容）") : TEXT("✅ 完全分散"));
+		}
+		static const TCHAR* NestName[3] = {TEXT("A"), TEXT("B"), TEXT("C")};
+		FString L;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			if (AXGearWarden* W = NestW[i].Get())
+			{
+				L += FString::Printf(TEXT("%s%s(%.0f,%.0f)m 警巣距離 %.0fm st=%d"),
+				     i ? TEXT(" / ") : TEXT(""), NestName[i],
+				     W->PatrolCenter.X / M2CM, W->PatrolCenter.Y / M2CM,
+				     FVector::Dist2D(W->GetActorLocation(), W->PatrolCenter) / M2CM,
+				     int32(W->State));
+			}
+		}
+		UE_LOG(LogTemp, Log, TEXT("[NEST] t=%.0fs a=%.2f phase=%d %s"), T, A, NestPhase, *L);
+	}
+}
+
+// v49 §6 検証リグ: ポッド帳簿 — 獲物を寄せてネット → E → 被弾 3 連で
+//   「展開（2 発/12s）→ 吸収（残1）→ 吸収（撃ち切り）→ 破裂」を決定論再現する
+void AXGearF1GameMode::TickPodTest(float Dt)
+{
+	if (GXGearPodTest <= 0.f || PodTestPhase >= 9)
+	{
+		return;
+	}
+	const float T = SessionTime();
+	if (T < GXGearPodTest)
+	{
+		return;
+	}
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P || P->IsDying())
+	{
+		return;
+	}
+	PodTestT -= Dt;
+	if (PodTestT > 0.f)
+	{
+		return;
+	}
+	auto MyDrone = [&]() -> AXGearCaptureDrone*
+	{
+		for (TActorIterator<AXGearCaptureDrone> Di(GetWorld()); Di; ++Di)
+		{
+			if (Di->IsBalloonLive() && Di->GetOwnerPawn() == P)
+			{
+				return *Di;
+			}
+		}
+		return nullptr;
+	};
+	switch (PodTestPhase)
+	{
+	case 0:   // 獲物を目前へ寄せてネット
+	{
+		AXGearMob* Prey = nullptr;
+		for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
+		{
+			if (Mi->MobState != EMobState::Dead && Mi->MobState != EMobState::Return
+			    && !Mi->IsLevitating() && Mi->GameplaySpanM() < 3.f)
+			{
+				Prey = *Mi;
+				break;
+			}
+		}
+		if (!Prey)
+		{
+			PodTestT = 2.f;
+			return;
+		}
+		const FVector Spot = P->GetActorLocation() + P->GetActorForwardVector() * 8.f * M2CM;
+		Prey->SetActorLocation(FVector(Spot.X, Spot.Y, P->GetActorLocation().Z));
+		const FVector Aim = (Prey->GetActorLocation() - P->GetActorLocation()).GetSafeNormal2D();
+		P->TryLaunchNet(TEXT("v49 PodTest"), &Aim);
+		UE_LOG(LogTemp, Warning, TEXT("[TURF] PodTest: 獲物を寄せてネット（%s）"), *Prey->ModelKey);
+		PodTestPhase = 1;
+		PodTestT = 3.0f;
+		break;
+	}
+	case 1:   // ドローン確認 → E（ポッド射出）
+		if (AXGearCaptureDrone* D = MyDrone())
+		{
+			P->TryLaunchTurf(TEXT("v49 PodTest"), -1.f);
+			PodTestPhase = 2;
+			PodTestT = 2.5f;   // 吸着待ち
+		}
+		else
+		{
+			PodTestPhase = 0;   // 捕獲不成立 → やり直し
+			PodTestT = 2.f;
+		}
+		break;
+	case 2:   // 被弾1（吸収・残1）
+	case 3:   // 被弾2（吸収・撃ち切り）
+	case 4:   // 被弾3（本当に破裂）
+		if (AXGearCaptureDrone* D = MyDrone())
+		{
+			D->BurstBalloon(P);   // リグでは撃ち手 = 自分（帰属は帳簿に無関係）
+			PodTestPhase = (PodTestPhase == 4) ? 9 : PodTestPhase + 1;
+			PodTestT = 1.2f;
+			if (PodTestPhase == 9)
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[TURF] PodTest 完了: 展開→吸収→吸収(撃ち切り)→破裂 の帳簿を上のログで検収"));
+			}
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[TURF] PodTest 🔴 ドローンが途中消滅（phase %d）— ログで前段を確認"), PodTestPhase);
+			PodTestPhase = 9;
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+// v49 §2b.2（docs/49 §3b 必須検算）: 統合巣 = 最悪の重なり（3 番人 + 全機体 + 王）。
+//   v32 マトリクスと同型の強制検証 — 中央から包囲下で全速離脱し、脱出可能性を機械証明する。
+void AXGearF1GameMode::TickNestEscape(float Dt)
+{
+	if (GXGearNestEscapeTest <= 0.f || EscState >= 3)
+	{
+		return;
+	}
+	const float T = SessionTime();
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P)
+	{
+		return;
+	}
+	if (EscState == 0)
+	{
+		if (T < GXGearNestEscapeTest || NestPhase < 2)
+		{
+			return;
+		}
+		++EscRound;
+		const float Bearing = (EscRound == 1) ? PI * 0.25f : PI * 1.25f;
+		EscDir = FVector(FMath::Cos(Bearing), FMath::Sin(Bearing), 0.f);
+		P->ResetStepTelemetry();
+		P->SetActorLocation(FVector(0.f, 0.f, 25.f * M2CM));
+		P->RigDriveDir = EscDir;
+		P->RigDriveT = 30.f;
+		// 実戦文脈の初速（統合巣で狩っている最中に包囲される想定 = 停止からではない）
+		if (UXGearMovementComponent* Mv = Cast<UXGearMovementComponent>(P->GetMovementComponent()))
+		{
+			Mv->AddVelocityCms(EscDir * 8.f * M2CM);
+		}
+		int32 NAg = 0;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			if (AXGearWarden* W = NestW[i].Get())
+			{
+				const float WA = i * 2.f * PI / 3.f;
+				W->SetActorLocation(FVector(FMath::Cos(WA) * 30.f * M2CM,
+				                            FMath::Sin(WA) * 30.f * M2CM,
+				                            W->GetActorLocation().Z));
+				W->RigAggroOn(P);
+				++NAg;
+			}
+		}
+		EscT = 0.f;
+		EscMinD = 1e9f;
+		EscState = 1;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[NEST-ESCAPE] round %d 開始: 中央 → bearing %.0f°・番人 %d 基 30m 包囲・目標 = %.0fm 離脱"),
+		       EscRound, FMath::RadiansToDegrees(Bearing), NAg, V49::MergedRM + 10.f);
+	}
+	else if (EscState == 1)
+	{
+		EscT += Dt;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			if (AXGearWarden* W = NestW[i].Get())
+			{
+				EscMinD = FMath::Min(EscMinD,
+				          FVector::Dist2D(W->GetActorLocation(), P->GetActorLocation()) / M2CM);
+				W->RigAggroOn(P);   // 標的ピン（捕食再選定で bot へ逸れない = 最悪ケースの維持）
+			}
+		}
+		// 2s 刻みの走行テレメトリ（前進しない型の切り分け: 駆動/操舵/妨害のどれか）
+		EscTelT -= Dt;
+		if (EscTelT <= 0.f)
+		{
+			EscTelT = 2.f;
+			const float Sp = P->GetVelocity().Size2D() / M2CM;
+			const float HeadErr = FMath::FindDeltaAngleDegrees(P->GetActorRotation().Yaw,
+			                                                   EscDir.Rotation().Yaw);
+			UE_LOG(LogTemp, Log,
+			       TEXT("[NEST-ESCAPE] tel t=%.0fs 中央距離 %.0fm v=%.1fm/s 方位誤差 %+.0f° 駆動残 %.1fs"),
+			       EscT, P->GetActorLocation().Size2D() / M2CM, Sp, HeadErr, P->RigDriveT);
+		}
+		const float DistC = P->GetActorLocation().Size2D() / M2CM;
+		const bool bOut = DistC >= V49::MergedRM + 10.f;
+		const bool bDead = P->IsDying();
+		if (bOut || bDead || EscT > 25.f)
+		{
+			const bool bOk = bOut && !bDead;
+			EscOk += bOk ? 1 : 0;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[NEST-ESCAPE] round %d %s: %.1fs で中央距離 %.0fm（最接近 %.1fm / %s）"),
+			       EscRound, bOk ? TEXT("✅ 脱出") : TEXT("🔴 失敗"), EscT, DistC, EscMinD,
+			       bDead ? TEXT("執行された") : bOut ? TEXT("生存離脱") : TEXT("時間切れ"));
+			P->RigDriveT = 0.f;
+			if (EscRound < 2)
+			{
+				GXGearNestEscapeTest = T + 5.f;   // 5s 空けて逆 bearing
+				EscState = 0;
+			}
+			else
+			{
+				EscState = 3;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[NEST-ESCAPE] 総括 %d/2 %s — 統合巣の最悪重なりでの脱出可能性（ダッシュ・ホバー・広さ %.0fm）"),
+				       EscOk, EscOk == 2 ? TEXT("✅") : TEXT("🔴"), V49::MergedRM);
+			}
+		}
 	}
 }
 
@@ -4279,11 +4671,24 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 			{ TEXT("弦2封鎖"),  MSec(V43::SES_Chord2Sec, SES_Chord2Sec, V30::SES_Chord2Sec) },
 			{ TEXT("取り込み"), MSec(V43::KING_ThrallSec, KING_ThrallSec, V30::KING_ThrallSec) },
 			{ TEXT("管轄拡大"), MSec(V43::SES_ConvergeFrom, SES_ConvergeFrom, V30::SES_ConvergeFrom) },
-			{ TEXT("第三幕"),   MSec(V43::SES_Act2EndSec, SES_CompressEndSec, V30::SES_CompressEndSec) },
+			// v49 §3b: 巣統合（240s）は第三幕境界と**設計上同時**（壺が閉じる瞬間 = 幕替わり）
+			// → 消灯1+扉 と同じ「1 事象」として数える（docs/49 のタイムラインが正典）
+			{ TEXT("第三幕+巣統合"), MSec(V43::SES_Act2EndSec, SES_CompressEndSec, V30::SES_CompressEndSec) },
 		};
 		if (GXGearMatchPreset)
 		{
 			TxA.Add({ TEXT("ラストゴールド"), V43::LastGoldSec });   // §2b: 300s の確定湧きも監査対象
+			// v49 §3b: 這い出し 90s は**弦1封鎖（第二幕境界）と設計上同時**（docs/49 のタイムライン
+			//   = 幕替わりの拍に巣が動き出す）→ 同時なら 1 事象に畳む（消灯1+扉 の前例）
+			if (FMath::Abs(V49::NestCrawlStartSec - V43::SES_Chord1Sec) > 1.f)
+			{
+				TxA.Add({ TEXT("巣這い出し"), V49::NestCrawlStartSec });
+			}
+			if (FMath::Abs(V49::NestMergeSec - V43::SES_Act2EndSec) > 1.f)
+			{
+				// 定数を動かして幕境界と同時でなくなったら**独立事象として監査に戻す**（silent 同時扱いを防ぐ）
+				TxA.Add({ TEXT("巣統合"), V49::NestMergeSec });
+			}
 		}
 		const TArray<FTx>& Tx = TxA;
 		FString Line;
@@ -4496,7 +4901,8 @@ void AXGearF1GameMode::BuildEventSchedule()
 		for (int32 i = 0; i < EVT_CntOrbRain; ++i)   { Bag.Add(1); }
 	}
 	for (int32 i = 0; i < EVT_CntBlackout; ++i)  { Bag.Add(2); }
-	for (int32 i = 0; i < EVT_CntAllSortie; ++i) { Bag.Add(3); }
+	// 🔴 v49 §3: 同時遊撃（Type 3）は袋から除外 — 遊撃廃止（巣の周回に置換）。枠は狩場へ振替
+	for (int32 i = 0; i < EVT_CntAllSortie; ++i) { Bag.Add(4); }
 	for (int32 i = 0; i < EVT_CntHunt; ++i)      { Bag.Add(4); }   // v44 §2b 狩場
 	for (int32 i = Bag.Num() - 1; i > 0; --i)
 	{

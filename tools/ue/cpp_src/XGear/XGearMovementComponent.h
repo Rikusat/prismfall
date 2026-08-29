@@ -27,4 +27,7 @@ private:
 	float GroundZSloped(const FVector& V) const;   // + 進行方向の前方プローブ（F-2 登坂 docs/25 §6e）
 	void TickHandlingV2(class AXGearPawn* P, float Dt);   // docs/18 v2 力学（縦横・ドリフト・壁）
 	void ApplyHoverZ(float Dt, FVector& V);               // 高度 PD（v1/v2 共有）
+	// v49 §1: 接触した段の天面が乗越え高以内か（XG_WALL・天面不明 = 不可）。OutRiseM = 段高（m）
+	bool CanStepOver(const FHitResult& Hit, float& OutRiseM) const;
+	float StepKeepLogT = -10.f;   // [STEP] 接触帳簿のレート制限（プレイヤーのみ・1s）
 };

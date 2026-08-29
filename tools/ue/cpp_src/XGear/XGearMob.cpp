@@ -461,31 +461,9 @@ void AXGearMob::StartLevitation(AXGearPawn* Capturer)
 		for (int32 c = 0; c < 3; ++c) { if (Span43 < V43::ClassMaxSpan[c]) { Cls = c; break; } }
 		const int32 Lv = Capturer ? FMath::Clamp(Capturer->EffNetLevel(), 1, 3) : 1;   // v44 §6: アイテム込み
 		float AxisMul = Capturer ? ProfileNetRiseMul(Capturer->ProfileNetAxis()) : 1.f;
-		// 🔴 v45 §6b: 縄張り判定（捕獲成立地点）— 自分の縄張り = **浮上 +25%**（守りやすい狩場）/
-		//   他人の縄張り = 主を記録（完了時に 20% 上納 = GameMode の 80/20）
+		// 🔴 v49 §6（docs/49 / docs/31 v6）: 縄張り機能は**全廃** — turf はシールドポッドへ転生。
+		//   v45 §6b の自縄張り +25% 浮上・20% 上納の記録はここから除去（TurfLordAtCapture は常に null）
 		TurfLordAtCapture = nullptr;
-		if (AXGearF1GameMode* TGm = AXGearF1GameMode::Get(GetWorld()))
-		{
-			if (AXGearTurfBall* TB = TGm->TurfAt(GetActorLocation()))
-			{
-				AXGearPawn* Lord = TB->GetOwnerPawn();
-				if (Lord && Capturer == Lord)
-				{
-					AxisMul *= V45::TurfOwnRiseMul;
-					TB->NoteOwnerCapture();   // 段階成長の分子（時間+主の捕獲）
-					UE_LOG(LogTemp, Warning,
-					       TEXT("[TURF] 自分の縄張りで捕獲 → 浮上 ×%.2f（私有狩場 = docs/45 §6）"),
-					       V45::TurfOwnRiseMul);
-				}
-				else if (Lord)
-				{
-					TurfLordAtCapture = Lord;
-					UE_LOG(LogTemp, Log,
-					       TEXT("[TURF] %s の縄張りで捕獲成立 → 完了時に 20%% 上納（80/20）"),
-					       *Lord->GetName());
-				}
-			}
-		}
 		LevitateExpectSec = V43::RiseSec[Cls][Lv - 1] / FMath::Max(0.05f, AxisMul);
 		LevitateRiseMps = CAP_ScoreLineM / FMath::Max(0.1f, LevitateExpectSec);
 	}

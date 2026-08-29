@@ -245,6 +245,18 @@ public:
 	float MoveBadT = 0.f;
 	bool bWhatFocusDone = false;
 	double RespawnAssertAt = -1.0;
+	// v49 §1: [STEP] 急減速テレメトリ（単フレーム + 0.4s 累積の二重検出・死/リスポーン除外）
+	float StepPrevSp = 0.f;
+	FVector StepPrevVel = FVector::ZeroVector;
+	int32 StepHitCount = 0;
+	float StepWinT = 0.f;
+	float StepWinSp = -1.f;   // 0.4s 前のブースト時速度（非ブースト/死亡は -1 = 判定不参加）
+	void ResetStepTelemetry() { StepPrevSp = 0.f; StepWinSp = -1.f; }   // リグのテレポート前に呼ぶ
+	double LastBlockContactT = -10.0;   // v49 §1: Movement が地形ブロッキング接触時刻を刻む（接触ゲート）
+	int32 StepSoftCount = 0;            // 非接触減速（ロームの律動・枯渇 = 参考のみ・ゲート外）
+	// v49 §2b.2 脱出可能性リグ（GameMode が設定 → AutoPilot 最優先で指定方向へ全速+ブースト）
+	float RigDriveT = 0.f;
+	FVector RigDriveDir = FVector::ZeroVector;
 	void StartPreyAlarm();
 	// ===== v35 セムテックス（docs/35）=====
 	bool bSemtexHeld = false;

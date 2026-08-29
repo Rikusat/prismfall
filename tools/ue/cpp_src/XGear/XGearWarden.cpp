@@ -9,6 +9,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"   // v49 §4 視線ライト
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "EngineUtils.h"                 // TActorIterator（v10 捕食: 最遅選定）
@@ -35,6 +36,13 @@ static int32 GXGearGuardianOneShot = 1;
 static FAutoConsoleVariableRef CVarXGearGuardianOneShot(
 	TEXT("xgear.GuardianOneShot"), GXGearGuardianOneShot,
 	TEXT("1 = territorial guardian heavy hit executes outright (default), 0 = legacy 250 dmg + floor"));
+
+// v49 §4: 視線ライトの個別トグル（既定 1。0 = 消灯 = PERFW の A/B と Ric 検収用）
+static int32 GXGearGuardianEye = 1;
+static FAutoConsoleVariableRef CVarXGearGuardianEye(
+	TEXT("xgear.GuardianEye"), GXGearGuardianEye,
+	TEXT("v49 §4: 1=視線コーン（既定）/ 0=消灯（[PERFW] A/B・見た目=判定の灯を外す）"),
+	ECVF_Cheat);
 
 // 検証リグ専用（docs/25 §8d）: 1 = Guardian は索敵しない（巡回のみ）。
 // 走行幾何の検収を Guardian の妨害から分離するためのスイッチ。実プレイ既定は 0
@@ -92,13 +100,22 @@ static float GXGearJurV31R = XGearTuning::JUR_RadiusV31M;
 void XGearSetJurV31R(float R) { GXGearJurV31R = R; }
 float XGearGetJurV31R() { return GXGearJurV31R; }
 
+// v49 §3b: 統合巣（4:00 以降）— 3 管轄が 1 つの広域管轄（110m 級）になる
+static bool GXGearNestMergedF = false;
+void XGearSetNestMerged(bool bMerged) { GXGearNestMergedF = bMerged; }
+bool XGearNestMerged() { return GXGearNestMergedF; }
+
 float AXGearWarden::JurisdictionR() const
 {
 	if (JurisdictionRadiusM <= 0.f)
 	{
 		return 1e9f;   // VSlice = 無制限（従来どおり）
 	}
-	const float Base = XGearV31Enabled() ? GXGearJurV31R : JurisdictionRadiusM;
+	float Base = XGearV31Enabled() ? GXGearJurV31R : JurisdictionRadiusM;
+	if (GXGearNestMergedF && bTerritorial)
+	{
+		Base = FMath::Max(Base, V49::MergedRM);   // 統合巣 = 110m 級（docs/49 §3b）
+	}
 	return Base * GXGearJurMul;
 }
 
@@ -114,28 +131,18 @@ float AXGearWarden::SortieBlinkK() const
 	return (FMath::Fmod(SortieBlinkT * 5.f, 2.f) < 1.f) ? 0.2f : 2.2f;
 }
 
+void AXGearWarden::RigAggroOn(AXGearPawn* P)
+{
+	Target = P;
+	SetState(EWardenState::Chase, TEXT("v49 §2b.2 脱出可能性リグ"));
+}
+
 bool AXGearWarden::ForceSortie()
 {
-	if (!bTerritorial || GXGearGuardianFreeze)
-	{
-		return false;
-	}
-	// 交戦中の個体は中断してまでは行かない — **保留窓 12s** を積み、手が空き次第（Patrol 復帰時）
-	// 出発する。初回実測（8 分ラン）で「同時遊撃 0 基」（全基交戦中）が出たための是正。
-	if (State != EWardenState::Patrol)
-	{
-		SortieForcePendingT = 12.f;
-		UE_LOG(LogTemp, Log, TEXT("[GRD] %s 同時遊撃 保留（交戦中 → 12s 以内に手が空けば出発）"),
-		       *GetName());
-		return false;
-	}
-	if (SortieBlinkT <= 0.f)
-	{
-		SortieBlinkT = GRD_SortieBlinkSec;
-		UE_LOG(LogTemp, Warning, TEXT("[GRD] %s 遊撃 予告（同時遊撃 = スケジューラ）: 管轄光が明滅 %.1fs"),
-		       *GetName(), GRD_SortieBlinkSec);
-	}
-	return true;
+	// 🔴 v49 §3（Ric 指定）: **遊撃は廃止**。徘徊 = 狩場（巣）の周回に置換（留守を作らない）。
+	//   Sortie 状態・外周走行線のコードは残置（履歴・再開余地）だが、発火経路はここで全て閉じる。
+	UE_LOG(LogTemp, Log, TEXT("[GRD] %s 遊撃要求 → 廃止済み（v49 §3 = 巣の周回に置換）"), *GetName());
+	return false;
 }
 
 void AXGearWarden::BeginPlay()
@@ -198,6 +205,30 @@ void AXGearWarden::BeginPlay()
 		L->SetLightColor(FColor(170, 100, 255));
 		L->SetCastShadows(false);
 		GuardGlow = L;   // v31: 出発予告の明滅先（SetIntensity = 軽経路）
+
+		// ---- 🔴 v49 §4 視線ライト（docs/49・bTerritorial のみ）--------------------------
+		// R-3 徹底: コーンの角度・到達 = **捕食判定の実効値から構築**する（見た目 = 判定）。
+		//   角度 = ±GRD_RearHalfDeg（前方即 aggro 扇）/ 到達 = AggroR()（発見距離）。
+		//   上端エッジをほぼ水平に寝かせ、地面の光の扇が feet→AggroR に伸びる（光の外 = 死角）。
+		if (bTerritorial)
+		{
+			USpotLightComponent* Sp = NewObject<USpotLightComponent>(this, TEXT("GazeCone"));
+			Sp->SetupAttachment(RootComponent);
+			Sp->RegisterComponent();
+			Sp->SetRelativeLocation(FVector(0.f, 0.f, V49::EyeHeightM * M2CM));
+			Sp->SetRelativeRotation(FRotator(-GRD_RearHalfDeg * 0.9f, 0.f, 0.f));
+			Sp->SetOuterConeAngle(GRD_RearHalfDeg);          // = 前方扇 ±60°
+			Sp->SetInnerConeAngle(GRD_RearHalfDeg * 0.55f);
+			Sp->SetAttenuationRadius(AggroR() * M2CM);       // = 発見距離 50m
+			Sp->SetIntensity(V49::EyeLm);
+			Sp->SetLightColor(FColor(170, 100, 255));        // 通常 = 紫（捕捉で赤へ）
+			Sp->SetCastShadows(false);
+			GazeSpot = Sp;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GRD-EYE] %s 視線ライト: コーン ±%.0f°（= 前方即aggro扇）/ 到達 %.0fm（= AggroR）"
+			            " / 紫→捕捉=赤 — R-3 見た目=判定（構築的一致）"),
+			       *GetName(), GRD_RearHalfDeg, AggroR());
+		}
 	}
 }
 
@@ -770,6 +801,27 @@ AXGearPawn* AXGearWarden::FindTarget() const
 // ---- v10 捕食機動（docs/24）--------------------------------------------------------
 AXGearPawn* AXGearWarden::FindSlowestInJurisdiction() const
 {
+	// v49 §3b: 1 パス目 = 重複禁止 / 空なら 2 パス目 = 重複許容（空白を作らない）
+	if (NestPhaseIdx >= 0 && !bAllTakenFallback)
+	{
+		AXGearPawn* R = nullptr;
+		{
+			const_cast<AXGearWarden*>(this)->bAllTakenFallback = false;
+			R = FindSlowestPass();
+		}
+		if (!R)
+		{
+			const_cast<AXGearWarden*>(this)->bAllTakenFallback = true;
+			R = FindSlowestPass();
+			const_cast<AXGearWarden*>(this)->bAllTakenFallback = false;
+		}
+		return R;
+	}
+	return FindSlowestPass();
+}
+
+AXGearPawn* AXGearWarden::FindSlowestPass() const
+{
 	// §1: 管轄内で最も遅い個体（プレイヤー + 徘徊機体）を狩る = 捕食者の文法。
 	// 「速さ = 安全」ではなく「相対的に遅い者が死ぬ」（蟲毒）
 	if (GXGearGuardianFreeze)
@@ -803,6 +855,26 @@ AXGearPawn* AXGearWarden::FindSlowestInJurisdiction() const
 		if (FVector::Dist2D(P->GetActorLocation(), PatrolCenter) / M2CM > JurisdictionR())
 		{
 			continue;
+		}
+		// 🔴 v49 §3b（§2b.2 検算の帰結）: 統合後は 3 基が同一管轄 = 全基が同じ「最遅」を選び、
+		//   最遅の 1 機に**三重捕食が必ず成立**していた（脱出リグ 0/2 の実測）。
+		//   「壁ではなく網」を標的にも適用 — **他の番人が既に狙う機体は候補から外す**
+		//   （全機が取られている時だけ重複可 = 誰も狩らない空白は作らない）
+		if (NestPhaseIdx >= 0)
+		{
+			bool bTaken = false;
+			for (TActorIterator<AXGearWarden> Wi(GetWorld()); Wi; ++Wi)
+			{
+				if (*Wi != this && Wi->bTerritorial && Wi->Target.Get() == P)
+				{
+					bTaken = true;
+					break;
+				}
+			}
+			if (bTaken && !bAllTakenFallback)
+			{
+				continue;
+			}
 		}
 		// v13 E-1: 寄生されている個体は「弱った獲物の匂い」= 実効速度を下げて優先的に狙わせる
 		const float V = (P->GetVelocity().Size2D() / M2CM) / P->ParasiteHateMul();
@@ -1420,6 +1492,26 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		TrySwapToSkeletal();      // 不具合25: 準備できたら静的 → スケルタルへ
 	}
 
+	// v49 §4: 視線の色 = 捕食判定の状態（選定/追跡/攻撃 + 対象あり = 赤）。変化時のみ更新
+	if (GazeSpot && GazeSpot->IsVisible() != (GXGearGuardianEye != 0))
+	{
+		GazeSpot->SetVisibility(GXGearGuardianEye != 0);
+	}
+	if (GazeSpot)
+	{
+		const bool bRed = Target.IsValid()
+			&& (State == EWardenState::Gaze || State == EWardenState::Chase
+			    || State == EWardenState::Attack || State == EWardenState::Leap
+			    || State == EWardenState::Charge || State == EWardenState::Sweep);
+		if (bRed != bGazeRed)
+		{
+			bGazeRed = bRed;
+			GazeSpot->SetLightColor(bRed ? FColor(255, 64, 48) : FColor(170, 100, 255));
+			UE_LOG(LogTemp, Log, TEXT("[GRD-EYE] %s %s"), *GetName(),
+			       bRed ? TEXT("捕捉 → 赤（「狙われた」の可読化）") : TEXT("解除 → 紫"));
+		}
+	}
+
 	AXGearPawn* Candidate = FindTarget();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	AXGearPawn* Player = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
@@ -1505,43 +1597,8 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	{
 	case EWardenState::Patrol:
 	{
-		// ---- v31 タスク2: 遊撃の周期（60〜90s）。予告（明滅 1.2s）→ 出発は Tick 冒頭で処理 ----
-		if (bTerritorial && SortieBlinkT <= 0.f && !GXGearGuardianFreeze)
-		{
-			AXGearF1GameMode* F1S = AXGearF1GameMode::Get(GetWorld());
-			if (F1S && F1S->SortieAllowed())
-			{
-				// 同時遊撃の保留（交戦から手が空いた直後に出発）
-				if (SortieForcePendingT > 0.f && !Candidate)
-				{
-					SortieForcePendingT = 0.f;
-					SortieBlinkT = GRD_SortieBlinkSec;
-					UE_LOG(LogTemp, Warning,
-					       TEXT("[GRD] %s 遊撃 予告（同時遊撃の保留分）: 管轄光が明滅 %.1fs"),
-					       *GetName(), GRD_SortieBlinkSec);
-				}
-				else if (SortieNextT > 0.f)
-				{
-					SortieNextT -= Dt;
-					if (SortieNextT <= 0.f)
-					{
-						if (!Candidate)
-						{
-							SortieNextT = SortieRand.FRandRange(GRD_SortiePeriodMinSec,
-							                                    GRD_SortiePeriodMaxSec);
-							SortieBlinkT = GRD_SortieBlinkSec;
-							UE_LOG(LogTemp, Warning,
-							       TEXT("[GRD] %s 遊撃 予告: 管轄光が明滅 %.1fs（読める者は空く管轄を狙える）"),
-							       *GetName(), GRD_SortieBlinkSec);
-						}
-						else
-						{
-							SortieNextT = 8.f;   // 侵入者が居る間は持ち場の仕事を優先して再判定
-						}
-					}
-				}
-			}
-		}
+		// 🔴 v49 §3: 遊撃の自己スケジュールは**廃止**（v31 タスク2 → 巣の周回に置換 = 留守を作らない）。
+		//   予告明滅・外周走行線・保留窓の各コードは残置（発火経路のみ全閉 = ForceSortie と同じ扱い）。
 		// ---- 🔴 不具合28 要求3: 巡回 v2 =「管轄を見回る」（xgear.GuardianPatrolV2 / 既定 0 = 裁定待ち）----
 		// 現行 v1 の実測: 半径 30m の円を 2.8m/s = **67 秒で 1 周**。しかも位置は解析式の
 		// SetActorLocation = レール走行で、逸れも溜めも無い。管轄は 70m なのに巡回円の内側は
@@ -1568,15 +1625,26 @@ void AXGearWarden::Tick(float DeltaSeconds)
 				    || FVector::Dist2D(GetActorLocation(), PatrolGoal) / M2CM < GRD_ProwlArriveM)
 				{
 					PatrolPauseT = FMath::FRandRange(GRD_ProwlPauseMinSec, GRD_ProwlPauseMaxSec);
-					// 目的地 = 管轄の 0.35〜0.90 帯（= 境界まで見に行く）。1/4 は巣そのものへ戻る
-					const float A = FMath::FRandRange(0.f, 2.f * PI);
+					// 🔴 v49 §3（Ric 指定）: 徘徊 = **狩場（巣）の周回**。目的地は巣から 20〜40m の
+					//   環帯（旧 = 管轄 90m の 0.35〜0.90 帯 → 獲物の湧く狩場を常に巡る = 留守を作らない）。
+					//   1/4 は巣そのものへ戻る（従来どおり）。
+					float A = FMath::FRandRange(0.f, 2.f * PI);
+					// v49 §3b: 統合後は 120° セクター分担（ゆっくり回る = 壁ではなく網）
+					if (NestPhaseIdx >= 0)
+					{
+						const float SectorC = FMath::DegreesToRadians(
+							NestPhaseIdx * V49::MergedSectorDeg
+							+ 360.f * GetWorld()->GetTimeSeconds() / V49::MergedOrbitSec);
+						A = SectorC + FMath::FRandRange(-PI / 3.f, PI / 3.f);
+					}
 					const float R = (FMath::FRand() < GRD_ProwlNestChance)
-						? 0.f : JurisdictionR() * FMath::FRandRange(GRD_ProwlInnerK, GRD_ProwlOuterK);
+						? 0.f : FMath::FRandRange(V49::NestOrbitMinRM, V49::NestOrbitMaxRM);
 					PatrolGoal = PatrolCenter + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * R * M2CM;
 					PatrolGoal.Z = GetActorLocation().Z;
 					UE_LOG(LogTemp, Log,
-					       TEXT("[GRD] %s 見回り: 次の目的地 (%.0f,%.0f)m（巣から %.0fm）— まず %.1fs 見渡す"),
-					       *GetName(), PatrolGoal.X / M2CM, PatrolGoal.Y / M2CM, R, PatrolPauseT);
+					       TEXT("[GRD] %s 見回り: 次の目的地 (%.0f,%.0f)m（巣から %.0fm%s）— まず %.1fs 見渡す"),
+					       *GetName(), PatrolGoal.X / M2CM, PatrolGoal.Y / M2CM, R,
+					       NestPhaseIdx >= 0 ? TEXT("・統合セクター") : TEXT(""), PatrolPauseT);
 				}
 				else
 				{

@@ -31,7 +31,15 @@ public:
 	// ショットが**バルーン**に当たったときの当たり判定用（本体は無効）
 	FVector GetBalloonLoc() const;
 	float BalloonHitRM() const;
+	// 🔴 v49 §6 シールドポッド（docs/49）: バルーン被弾を TURF_ShieldHits 発まで無効化。
+	//   「シールドを剥がす → バルーンを撃つ」の二段駆け引き（傘は全員に見える = 自機色）
+	void AttachShield(class AXGearTurfBall* Pod);
+	bool HasShield() const { return ShieldHits > 0; }
+	int32 ShieldHits = 0;
+	float ShieldT = 0.f;
+	TWeakObjectPtr<class AXGearTurfBall> ShieldPod;
 	bool IsBalloonLive() const { return bActive && !bBalloonBurst; }
+	class AXGearPawn* GetOwnerPawn() const { return Owner.Get(); }   // v49 §6: E の吸着先判定
 	// バルーン破裂 → PE を落とす（撃墜）。妨害者に得点は入らない（Mob 側の帰属クリアが担う）
 	void BurstBalloon(AXGearPawn* By);
 	// 🔴 v43 §5-1: bot の撃ち落とし判断用（自分の獲物は撃たない = 所有者の同定）

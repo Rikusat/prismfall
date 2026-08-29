@@ -47,12 +47,17 @@ def parse_log(path):
     rx_trib = re.compile(r"\[SCORE\] 上納 ([0-9.]+) 点 → (\S+)（")   # v45 §6 みかじめ料の帳簿
     rx_mark = re.compile(r"\[CONTEST\] 奪取権 ")     # v46 §3b: 撃墜 → 8s 優先権の発生
     rx_steal = re.compile(r"\[CONTEST\] 奪取成立 #(\d+)")   # v46 §3b: 権利行使 = ×1.25 の帳簿
+    # v49 §3b: 巣の統合と終盤交差（統合後に奪い合い・撃墜の時系列が立ち上がるか）
+    rx_merge = re.compile(r"\[NEST\] 🔴 統合完了 t=(\d+)")
+    rx_nesc = re.compile(r"\[NEST-ESCAPE\] 総括 (\d)/2 (✅|🔴)")
+    rx_burst = re.compile(r"\[NET\] 🔴 バルーン破裂")
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             m = rx_econ.search(line)
             if m:
                 t, act, lead, gap, sd, row = (int(m.group(1)), int(m.group(2)), m.group(3),
                                               float(m.group(4)), int(m.group(5)), m.group(8))
+                r["_last_t"] = t
                 if m.group(6) is not None:   # v44 陰性対照（1位周辺 PE 密度）
                     r.setdefault("dens", []).append((float(m.group(6)), float(m.group(7))))
                 scores = []
@@ -92,6 +97,15 @@ def parse_log(path):
                 r["tribute"][m.group(2)] += float(m.group(1))
             if rx_mark.search(line):
                 r["steal_marks"] = r.get("steal_marks", 0) + 1
+            m = rx_merge.search(line)
+            if m:
+                r["nest_merge_t"] = int(m.group(1))
+            m = rx_nesc.search(line)
+            if m:
+                r["nest_escape"] = f"{m.group(1)}/2{m.group(2)}"
+            if rx_burst.search(line):
+                key = "bursts_late" if r.get("_last_t", 0) >= 240 else "bursts_early"
+                r[key] = r.get(key, 0) + 1
             m = rx_steal.search(line)
             if m:
                 r["steals"] = max(r.get("steals", 0), int(m.group(1)))
@@ -171,6 +185,10 @@ def report(runs, label):
               f" / 上納総額 {sum(trib.values()):.0f}・1位の縄張り収入比率 {t1_ratio:.1f}%（独走装置でない ≤20% が目安）"
               f" / 奪取権 {r.get('steal_marks', 0)} 回 → 奪取成立 {r.get('steals', 0)} 回"
               f"（v46 §3b: 撃墜→強奪の動線が回っているか）")
+        # v49 §3b: 統合と終盤交差（撃墜の前後分布 = カオスが終盤に立ち上がる幾何の検収）
+        print(f"        巣統合 t={r.get('nest_merge_t', '-')}s / 脱出検算 {r.get('nest_escape', '-')}"
+              f" / 撃墜 統合前 {r.get('bursts_early', 0)} → 統合後 {r.get('bursts_late', 0)} 回"
+              f"（v49 §3b: 統合巣で交差が濃くなるか）")
     n = len(runs)
     lc_avg = sum(lc_all) / max(1, n)
     ot_rate = sum(ot_all) / max(1, n) * 100

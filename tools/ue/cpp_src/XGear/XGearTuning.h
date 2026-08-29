@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v48.2 (2026-08-29 不具合54.1根治=天空の蓋がスポーンセーフティの下方トレースを天井で受け地形下を永久誤検知(62,976行): 蓋/目の物理無効+検知をXG_DECK限定+[FOCUS]計器/番犬/毎リスポーン検査・ソーク27/27✅ ｜ v48.1 フォーカス窃取修正)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v49 (2026-08-30 docs/49: §1不具合55=段差躓きの真因是正(多点ルックアヘッド+登れる段は速度保存乗越え+[STEP]計器の死/リスポーン除外) §2両側census §3狩場の巣+§3b収斂 §4視線ライト §5bot人間化 §6turf転生=シールドポッド)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -533,6 +533,43 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr int32 SmtxCount     = 3;
 		constexpr int32 MashCount     = 2;
 		constexpr float ItemRespawnSec = 45.f;   // 40〜50 の中央
+	}
+
+	// ================= 🔴 v49 段差乗越え / 狩場の巣（docs/49）=================
+	namespace V49
+	{
+		// §1 不具合55: ブースト段差の是正（真因 = 単発プローブの尾根跨ぎ + 接触時の投影損失）
+		constexpr float StepLookSec    = 0.30f;   // ブースト時ルックアヘッド（v × 秒・多点サンプル）
+		constexpr float StepKeepMargM  = 0.20f;   // 「登れる」判定の余裕（BoostStepM + これ以内の天面）
+		constexpr float StepClimbVz    = 6.0f;    // 壁面型段差の乗越え上昇率（m/s・PD の先回り）
+		constexpr float CrestSinkK     = 0.25f;   // ブースト中の下り PD 減衰（山頂滑走 = 波谷に潜らない）
+		// §3 狩場 = ガーディアンの巣（3 拠点固定・徘徊 = 巣の周回・遊撃廃止）
+		constexpr float NestOrbitMinRM  = 20.f;   // 巣周回の内径（docs/49 §3 = 20〜40m・CFG）
+		constexpr float NestOrbitMaxRM  = 40.f;   // 巣周回の外径
+		constexpr float NestShareK      = 0.70f;  // PE 湧きの巣比率（統合前 70/30）
+		constexpr float FatNestK        = 0.60f;  // 巣分のうち「肥えた巣」（ローテ先）が担う割合
+		// §3b 巣の収斂（1:30 這い出し → 4:00 統合 = 第三幕と設計上同時・監査は 1 事象で数える）
+		constexpr float NestCrawlStartSec = 90.f;
+		constexpr float NestMergeSec      = 240.f;
+		constexpr float MergedRM          = 110.f;  // 統合巣の管轄半径（docs/49 = 110m 級）
+		constexpr float MergedSpawnRM     = 70.f;   // 統合巣内の湧き半径
+		constexpr float MergedShareK      = 0.85f;  // 統合後の湧き比率（85/15）
+		constexpr float MergedSectorDeg   = 120.f;  // 統合後の 3 体位相分担（重ならない網）
+		constexpr float MergedOrbitSec    = 75.f;   // セクターがゆっくり回る周期（網が巡る）
+		constexpr float NestLogSec        = 15.f;   // [NEST] 時系列ログ間隔
+		// §4 視線ライト（コーン角・到達は判定定数から構築 = ここには持たない。以下は見た目のみ）
+		constexpr float EyeHeightM = 6.0f;    // 投射原点（頭部相当）
+		constexpr float EyeLm      = 40000.f; // スポット強度（[PERFW] 実測対象・shadows OFF）
+		// §5 bot の人間化（機体物理は不変・**入力の出し方**だけを人間らしく）
+		constexpr float BotTurnRateDeg  = 160.f;  // 操舵方位の最大回頭レート（機械的 square turn の禁止）
+		constexpr float BotTurnK        = 9.0f;   // 方位スプリング（過操舵→揺り戻しの弾性）
+		constexpr float BotTurnDampK    = 4.2f;   // 減衰（臨界未満 = 人間的なオーバーシュート）
+		constexpr float BotLockMinSec   = 0.5f;   // 目標切替ヒステリシス（docs/49 §5 = 0.5〜1.5s）
+		constexpr float BotLockMaxSec   = 1.5f;
+		constexpr float BotSwitchMargin = 0.80f;  // ロック中の切替は 20% 以上良い時だけ
+		constexpr float BotAimJitterDeg = 2.6f;   // 射撃/ネットの小偏差（命中率はここで CFG）
+		constexpr float BotGoalMinSec   = 0.6f;   // COLLECT 目標の再計算間隔（ピクピク切替の禁止）
+		constexpr float BotGoalMaxSec   = 1.2f;
 	}
 	constexpr float SMTX_GreenLm     = 5200.f;
 
@@ -1490,7 +1527,11 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float TURF_LifetimeSec     = 15.0f;  // ARMED 後
 	constexpr float TURF_FireWindupSec   = 0.4f;
 	constexpr float TURF_FireIntervalSec = 2.0f;
-	constexpr float TURF_CDSec           = 20.0f;
+	constexpr float TURF_CDSec           = 10.0f;  // v49 §6: シールドポッドの CD（docs/49 表）
+	// 🔴 v49 §6 転生（docs/49・docs/31 v6）: turf = 縄張り → **輸送護衛のシールドポッド**
+	constexpr int32 TURF_ShieldHits      = 2;      // バルーン被弾を吸収する数（守りすぎない上限）
+	constexpr float TURF_ShieldSec       = 12.f;   // 展開時間（撃ち切り or 時間切れ）
+	constexpr float TURF_PodSeekMps      = 16.f;   // 吸着飛行速度（低伸 Glide の後）
 	constexpr float TURF_EnergyCost      = 20.f;
 	constexpr int32 TURF_MaxActive       = 1;      // 所有者あたり
 	// v28 縄張り（docs/31 v2）: 段階上限。registry の stages が何段でもここで頭打ち（可変は将来枠）

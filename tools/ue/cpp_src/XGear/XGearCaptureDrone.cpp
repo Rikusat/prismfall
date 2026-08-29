@@ -1,6 +1,8 @@
 // XGearCaptureDrone.cpp — v39 §2 捕獲ドローンとバルーン（docs/39 §2）
 #include "XGearCaptureDrone.h"
 
+#include "XGearTurfBall.h"   // v49 §6 シールドポッド
+
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Misc/FileHelper.h"
@@ -194,10 +196,40 @@ float AXGearCaptureDrone::BalloonHitRM() const
 	return DRONE_BalloonRM;
 }
 
+void AXGearCaptureDrone::AttachShield(AXGearTurfBall* Pod)
+{
+	ShieldHits = TURF_ShieldHits;
+	ShieldT = TURF_ShieldSec;
+	ShieldPod = Pod;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[TURF] 吸着 → シールド展開（%d 発 / %.0fs / CD %.0fs / 主 %s）— 獲る・守る・奪うの三角"),
+	       ShieldHits, ShieldT, TURF_CDSec, Owner.IsValid() ? *Owner->GetName() : TEXT("?"));
+}
+
 void AXGearCaptureDrone::BurstBalloon(AXGearPawn* By)
 {
 	if (!bActive || bBalloonBurst)
 	{
+		return;
+	}
+	// 🔴 v49 §6: シールドが先に受ける（2 発まで）。破裂ではなく吸収の閃光（傘色 = 所有者）
+	if (ShieldHits > 0)
+	{
+		--ShieldHits;
+		AXGearShardBurst::SpawnBurst(GetWorld(), GetBalloonLoc() + FVector(0, 0, 120.f), Tint, 0.25f);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[TURF] シールド吸収（残 %d / by %s / 主 %s）— 傘を剥がしてからバルーンを撃て"),
+		       ShieldHits, By ? *By->GetName() : TEXT("?"),
+		       Owner.IsValid() ? *Owner->GetName() : TEXT("?"));
+		if (ShieldHits <= 0)
+		{
+			if (AXGearTurfBall* Pod = ShieldPod.Get())
+			{
+				Pod->PodFizzle(TEXT("撃ち切り（2 発吸収）"));
+			}
+			ShieldPod = nullptr;
+			ShieldT = 0.f;
+		}
 		return;
 	}
 	bBalloonBurst = true;
@@ -229,6 +261,22 @@ void AXGearCaptureDrone::Tick(float Dt)
 	if (!bActive)
 	{
 		return;
+	}
+	// v49 §6: シールドの時間切れ（撃ち切りは BurstBalloon 側）
+	if (ShieldHits > 0)
+	{
+		ShieldT -= Dt;
+		if (ShieldT <= 0.f)
+		{
+			ShieldHits = 0;
+			if (AXGearTurfBall* Pod = ShieldPod.Get())
+			{
+				Pod->PodFizzle(TEXT("時間切れ"));
+			}
+			ShieldPod = nullptr;
+			UE_LOG(LogTemp, Log, TEXT("[TURF] シールド時間切れ（%s）"),
+			       Owner.IsValid() ? *Owner->GetName() : TEXT("?"));
+		}
 	}
 	AXGearMob* M = Held.Get();
 	// Mob の浮上が終わった（25m 到達で得点 / 既に撃墜済み）→ ドローンは光になって消える

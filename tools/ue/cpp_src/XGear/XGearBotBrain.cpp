@@ -115,6 +115,74 @@ AXGearPawn* UXGearBotBrain::PickRival(AXGearPawn* Me, float& OutDistM) const
 	return Best;
 }
 
+// 🔴 v49 §5（docs/49）: bot の人間化 — 既定 ON。0 = 旧来の即時反応（before/after の対照群）
+static int32 GXGearBotHuman = 1;
+static FAutoConsoleVariableRef CVarXGearBotHuman(
+	TEXT("xgear.BotHuman"), GXGearBotHuman,
+	TEXT("v49 §5: 1=操舵レート制限+目標ヒステリシス+照準偏差（既定）/ 0=旧来（即時反応の対照群）"),
+	ECVF_Cheat);
+
+// 操舵フィルタ: 要求方位 Want へ**スプリング+減衰の角速度**で回頭（レート上限つき）。
+// 物理は不変 — SetBotDrive へ渡す**入力方位**だけが滑らかになる。臨界未満の減衰 = 過操舵→揺り戻し。
+FVector UXGearBotBrain::HumanizeDir(AXGearPawn* P, const FVector& Want, float Dt)
+{
+	if (Want.IsNearlyZero())
+	{
+		return Want;
+	}
+	const float WantRad = FMath::Atan2(Want.Y, Want.X);
+	// 計測（生の要求方位の角速度 = 旧来がそのまま出していた分布）
+	if (bHumInit && Dt > 1e-4f)
+	{
+		const float RawW = FMath::Abs(FMath::FindDeltaAngleRadians(HumRawPrevRad, WantRad)) / Dt;
+		++HumRawN;
+		if (FMath::RadiansToDegrees(RawW) > 300.f) { ++HumRawSpikeN; }
+	}
+	HumRawPrevRad = WantRad;
+	if (!GXGearBotHuman)
+	{
+		return Want;   // 対照群 = 即時反応
+	}
+	if (!bHumInit)
+	{
+		bHumInit = true;
+		HumHeadingRad = WantRad;
+		HumTurnVel = 0.f;
+		return Want;
+	}
+	// 個性: 速度型は機敏・射撃型は重い（型が動きにも出る = docs/49 §5-3）
+	const float AxisK = 1.f + 0.06f * (P->ProfileSpeedAxis() - P->ProfileShotAxis());
+	const float RateMax = FMath::DegreesToRadians(V49::BotTurnRateDeg) * AxisK;
+	const float Err = FMath::FindDeltaAngleRadians(HumHeadingRad, WantRad);
+	HumTurnVel += (V49::BotTurnK * Err - V49::BotTurnDampK * HumTurnVel) * Dt;
+	HumTurnVel = FMath::Clamp(HumTurnVel, -RateMax, RateMax);
+	HumHeadingRad = FMath::UnwindRadians(HumHeadingRad + HumTurnVel * Dt);
+	// 計測（フィルタ後の実効角速度 = after 分布）
+	if (Dt > 1e-4f)
+	{
+		const float OutDeg = FMath::RadiansToDegrees(FMath::Abs(HumTurnVel));
+		++HumOutN;
+		HumOutAbsSum += OutDeg;
+		if (OutDeg > 300.f) { ++HumOutSpikeN; }
+	}
+	return FVector(FMath::Cos(HumHeadingRad), FMath::Sin(HumHeadingRad), 0.f);
+}
+
+// 照準偏差: 完全照準に小さな円錐ノイズ（命中率の CFG）— 人間のミス（docs/49 §5-4）
+FVector UXGearBotBrain::JitterAim(const FVector& Aim)
+{
+	if (!GXGearBotHuman)
+	{
+		return Aim;
+	}
+	const float JR = FMath::DegreesToRadians(V49::BotAimJitterDeg);
+	const float A = Rand.FRandRange(0.f, 2.f * PI);
+	const float M = JR * FMath::Sqrt(Rand.FRand());
+	const FVector Axis1 = FVector::CrossProduct(Aim, FVector::UpVector).GetSafeNormal();
+	const FVector Axis2 = FVector::CrossProduct(Aim, Axis1);
+	return (Aim + (Axis1 * FMath::Cos(A) + Axis2 * FMath::Sin(A)) * FMath::Tan(M)).GetSafeNormal();
+}
+
 void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 {
 	// docs/19 §7 + v14 好敵手化: COLLECT / HUNT / FLEE。性格は **archetype で決定論化**。
@@ -153,6 +221,30 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 
 	float RivalD = 1e9f;
 	AXGearPawn* Rival = PickRival(P, RivalD);
+	// 🔴 v49 §5-2: 判断の慣性 — 相手ロック 0.5〜1.5s（攻性=執着 / 慎重=気移りで変調）。
+	//   ロック中の乗り換えは **20% 以上良い**（近い）時だけ = ピクピク切り替わらない
+	if (GXGearBotHuman)
+	{
+		const float NowS = GetWorld()->GetTimeSeconds();
+		AXGearPawn* Locked = HumRival.Get();
+		if (Locked && Locked != Rival && Locked != P && NowS < HumRivalUntil
+		    && !Locked->IsDying() && !Locked->IsImmune())
+		{
+			const float DL = FVector::Dist2D(Locked->GetActorLocation(), MyLoc) / M2CM;
+			if (RivalD > DL * V49::BotSwitchMargin)
+			{
+				Rival = Locked;
+				RivalD = DL;
+			}
+		}
+		if (Rival != Locked)
+		{
+			HumRival = Rival;
+			const float Pers = FMath::Clamp(0.5f + (Aggression - Caution) * 0.5f, 0.f, 1.f);
+			HumRivalUntil = NowS + FMath::Lerp(V49::BotLockMinSec, V49::BotLockMaxSec, Pers);
+			++HumSwitchN;
+		}
+	}
 
 	// 状態判定（1s ごと・**抽選をやめてしきい値で決める** = 外形から読める）
 	DecideT -= Dt;
@@ -250,8 +342,8 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		}
 		if (TgtD)
 		{
-			const FVector Aim = (TgtD->GetBalloonLoc() - (MyLoc + FVector(0.f, 0.f, 60.f)))
-				.GetSafeNormal();
+			const FVector Aim = JitterAim((TgtD->GetBalloonLoc() - (MyLoc + FVector(0.f, 0.f, 60.f)))
+				.GetSafeNormal());
 			if (P->TryFireShot(TEXT("v43 撃ち落とし"), &Aim))
 			{
 				BotShootCd = V43::BotShootCdSec * 3.f / float(FMath::Max(1, P->ProfileShotAxis()));
@@ -293,7 +385,7 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		}
 		if (NetTgt)
 		{
-			const FVector Aim = (NetTgt->GetActorLocation() - MyLoc).GetSafeNormal2D();
+			const FVector Aim = JitterAim((NetTgt->GetActorLocation() - MyLoc).GetSafeNormal2D());
 			P->TryLaunchNet(TEXT("v43 agent 機会ネット"), &Aim);
 			BotNetCd = 0.5f;
 			if (!bPreyLogged)
@@ -368,7 +460,7 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 			}
 			FVector ToF = Goal - MyLoc;
 			ToF.Z = 0.f;
-			P->SetBotDrive(ToF.GetSafeNormal(), bCharge || bSpin, bBrake);
+			P->SetBotDrive(HumanizeDir(P, ToF.GetSafeNormal(), Dt), bCharge || bSpin, bBrake);
 			return;
 		}
 		bFlareFooledLogged = false;
@@ -385,6 +477,13 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 				       *P->GetName(), ArchetypeName(), *Rival->GetName());
 			}
 		}
+	}
+	else if (GXGearBotHuman && HumGoalT > 0.f && !HumGoal.IsNearlyZero())
+	{
+		// v49 §5-2: 目標キャッシュ中 — 前回の獲物へ向かい続ける（獲物は動かない = 位置再利用で足る）
+		HumGoalT -= Dt;
+		Goal = HumGoal;
+		bCharge = (AgentState == 2 && P->RPMn < 0.6f);
 	}
 	else
 	{
@@ -492,10 +591,13 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 			       *P->GetName(), ArchetypeName(), Best / M2CM * AGENT_GreedOrbMul, Greed);
 		}
 		bCharge = (AgentState == 2 && P->RPMn < 0.6f);   // FLEE 中は失速圏から抜ける
+		// v49 §5-2: 決めた目標を 0.6〜1.2s 保持（ピクピク切替の禁止 + 走査の間引き）
+		HumGoal = Goal;
+		HumGoalT = Rand.FRandRange(V49::BotGoalMinSec, V49::BotGoalMaxSec);
 	}
 	FVector To = Goal - MyLoc;
 	To.Z = 0.f;
-	P->SetBotDrive(To.GetSafeNormal(), bCharge || bSpin, bBrake);
+	P->SetBotDrive(HumanizeDir(P, To.GetSafeNormal(), Dt), bCharge || bSpin, bBrake);
 }
 
 void UXGearBotBrain::TickComponent(float DeltaTime, ELevelTick TickType,
@@ -509,6 +611,18 @@ void UXGearBotBrain::TickComponent(float DeltaTime, ELevelTick TickType,
 		return;
 	}
 
+	// v49 §5 検証: 角速度分布の before/after（生の要求方位 vs フィルタ後）をセッション終了時に総括
+	AXGearF1GameMode* HumGM = AXGearF1GameMode::Get(GetWorld());
+	if (!bHumSummaryDone && HumOutN + HumRawN > 100
+	    && (P->bSessionFrozen || (HumGM && HumGM->SessionTime() > 340.f)))
+	{
+		bHumSummaryDone = true;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[BOT-HUM] %s: 生要求 spike(>300°/s) %.1f%%（n=%.0f）→ 出力 spike %.1f%%（n=%.0f・平均 %.0f°/s）/ 目標切替 %d 回 / human=%d"),
+		       *P->GetName(), HumRawN > 0 ? 100.0 * HumRawSpikeN / HumRawN : 0.0, double(HumRawN),
+		       HumOutN > 0 ? 100.0 * HumOutSpikeN / HumOutN : 0.0, double(HumOutN),
+		       HumOutN > 0 ? HumOutAbsSum / HumOutN : 0.0, HumSwitchN, GXGearBotHuman);
+	}
 	if (bAgentMode)
 	{
 		// 性格アクション（回転バースト）は共通ロジックを流用しつつエージェント判断で駆動
@@ -583,5 +697,5 @@ void UXGearBotBrain::TickComponent(float DeltaTime, ELevelTick TickType,
 		To.Z = 0.f;
 	}
 
-	P->SetBotDrive(To.GetSafeNormal(), bSpin, bBrake);
+	P->SetBotDrive(HumanizeDir(P, To.GetSafeNormal(), DeltaTime), bSpin, bBrake);
 }

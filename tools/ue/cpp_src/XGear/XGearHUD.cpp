@@ -670,7 +670,7 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	               P->bMashHeld ? FColor(255, 120, 110) : FColor(235, 235, 235),
 	               RejF(TEXT("G")), RR);
 	X += S + G;
-	DrawActionIcon(X, Y, TEXT("E"), TEXT("縄張り"),
+	DrawActionIcon(X, Y, TEXT("E"), TEXT("シールド"),   // v49 §6: turf 転生（縄張り → 輸送護衛）
 	               P->TurfCdT <= 0.f ? 1.f : 1.f - P->TurfCdT / XGearTuning::TURF_CDSec,
 	               P->TurfActive > 0, FColor(120, 200, 255), RejF(TEXT("E")), RR);
 	X += S + G;

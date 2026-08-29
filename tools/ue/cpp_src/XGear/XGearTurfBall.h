@@ -106,6 +106,13 @@ public:
 	// v37: LaunchDir/LaunchRM = 前方低伸射出（docs/31 §0g。Zero/0 = 従来の在地真上 = リグ互換）
 	void Setup(AXGearPawn* InOwner, const FTurfDef& InDef,
 	           const FVector& LaunchDir = FVector::ZeroVector, float LaunchRM = 0.f);
+	// 🔴 v49 §6 転生（docs/49）: シールドポッド — 自分の浮上ドローンへ吸着し傘を展開。
+	//   設定されると旧 FSM（縄張り）へは進まない（縄張り機能は全廃 = docs/31 v6）
+	void SetShieldTarget(class AXGearCaptureDrone* D);
+	void PodFizzle(const TCHAR* Why);
+	void TickShieldPod(float Dt);
+	TWeakObjectPtr<class AXGearCaptureDrone> SeekDrone;
+	bool bPodAttached = false;
 
 	// v28 縄張り API
 	int32 CurStage() const { return Stage; }

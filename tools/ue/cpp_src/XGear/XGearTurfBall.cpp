@@ -1,6 +1,8 @@
 // XGearTurfBall.cpp — v28 縄張りシステム（正典 = docs/31 v2）
 #include "XGearTurfBall.h"
 
+#include "XGearCaptureDrone.h"   // v49 §6 シールドポッド（転生）
+
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"   // v42 §5: 範囲の点線リング
@@ -950,9 +952,70 @@ void AXGearTurfBall::Fire(AActor* T)
 	}
 }
 
+void AXGearTurfBall::SetShieldTarget(AXGearCaptureDrone* D)
+{
+	SeekDrone = D;
+}
+
+void AXGearTurfBall::PodFizzle(const TCHAR* Why)
+{
+	UE_LOG(LogTemp, Warning, TEXT("[TURF] ポッド消滅（%s）%s"), Why,
+	       OwnerPawn.IsValid() ? *OwnerPawn->GetName() : TEXT("?"));
+	if (AXGearPawn* O = OwnerPawn.Get())
+	{
+		O->TurfActive = FMath::Max(0, O->TurfActive - 1);
+	}
+	Destroy();
+}
+
+// v49 §6: 低伸 Glide の残距離を使い切る前でも、自分のドローンへ向けて吸着飛行 → 傘展開。
+//   吸収・時間切れの帳簿はドローン側（ShieldHits/ShieldT）が持ち、終了時に PodFizzle を呼ぶ。
+void AXGearTurfBall::TickShieldPod(float Dt)
+{
+	AXGearCaptureDrone* D = SeekDrone.Get();
+	if (bPodAttached)
+	{
+		if (!D)
+		{
+			PodFizzle(TEXT("ドローン消滅と共に"));
+			return;
+		}
+		// 傘位置 = バルーンの直上。ゆっくり回る（TURF_01 glb = シールド発生器の意匠のまま）
+		SetActorLocation(D->GetBalloonLoc() + FVector(0.f, 0.f, 1.4f * M2CM));
+		AddActorLocalRotation(FRotator(0.f, 60.f * Dt, 0.f));
+		return;
+	}
+	if (!D || !OwnerPawn.IsValid())
+	{
+		PodFizzle(TEXT("ドローン喪失（飛行中）"));
+		return;
+	}
+	const FVector T = D->GetBalloonLoc();
+	const FVector To = T - GetActorLocation();
+	const float StepCm = TURF_PodSeekMps * M2CM * Dt;
+	if (To.Size() <= FMath::Max(StepCm, 1.8f * M2CM))
+	{
+		bPodAttached = true;
+		SetActorLocation(T + FVector(0.f, 0.f, 1.4f * M2CM));
+		D->AttachShield(this);
+	}
+	else
+	{
+		SetActorLocation(GetActorLocation() + To.GetSafeNormal() * StepCm);
+	}
+}
+
 void AXGearTurfBall::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	// 🔴 v49 §6 転生（docs/49 / docs/31 v6）: シールドポッド = 転生後の**唯一の実経路**。
+	//   E は自分の浮上ドローンが居る時のみ発射でき、必ず SeekDrone 付きで湧く →
+	//   以下の旧 FSM（縄張り: Ascend/Armed/レーザー/環）は不達のまま残置（履歴・再開余地）。
+	if (SeekDrone.IsValid() || bPodAttached)
+	{
+		TickShieldPod(Dt);
+		return;
+	}
 	// 🔴 v45 §6c（docs/31 v5）: 段階成長 = **時間 + 主の捕獲数**の単純式（吸収合体は廃止）。
 	AliveSec += Dt;
 	{

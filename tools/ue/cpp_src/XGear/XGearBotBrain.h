@@ -57,6 +57,22 @@ private:
 	class AXGearPawn* PickRival(class AXGearPawn* Me, float& OutDistM) const;
 	int32 AgentState = 0;        // 0=COLLECT 1=HUNT 2=FLEE
 	float DecideT = 0.f;
+	// 🔴 v49 §5 人間化（docs/49）: 操舵フィルタ + 目標ヒステリシス + 偏差（物理は不変・入力のみ）
+	float HumHeadingRad = 0.f;      // 現在コマンド方位（フィルタ出力）
+	float HumTurnVel = 0.f;         // 方位角速度（rad/s・スプリング駆動 = 過操舵と揺り戻し）
+	bool bHumInit = false;
+	TWeakObjectPtr<class AXGearPawn> HumRival;   // ロック中の相手（執着）
+	float HumRivalUntil = 0.f;
+	FVector HumGoal = FVector::ZeroVector;       // COLLECT 目標のキャッシュ（再計算間隔つき）
+	float HumGoalT = 0.f;
+	// 計測（before/after 分布 = 生の要求方位 vs フィルタ後の実測角速度）
+	float HumRawPrevRad = 0.f;
+	double HumRawSpikeN = 0, HumRawN = 0, HumOutSpikeN = 0, HumOutN = 0;
+	double HumOutAbsSum = 0.0;
+	int32 HumSwitchN = 0;
+	bool bHumSummaryDone = false;
+	FVector HumanizeDir(class AXGearPawn* P, const FVector& Want, float Dt);
+	FVector JitterAim(const FVector& Aim);
 	bool bArchLogged = false;
 	bool bParaPushLogged = false;
 	bool bOrbSeekLogged = false;

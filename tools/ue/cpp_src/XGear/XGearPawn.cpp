@@ -48,6 +48,7 @@
 #include "XGearGameMode.h"
 #include "XGearOrb.h"   // 🔴 緊急診断: 球体の再同定（AXGearOrb を無条件に全列挙）
 #include "XGearTurfBall.h"   // v27 打ち上げ球（docs/31）
+#include "XGearCaptureDrone.h"   // v49 §6 シールドポッドの吸着先
 #include "XGearMob.h"
 #include "XGearMovementComponent.h"
 #include "XGearPickup.h"
@@ -285,6 +286,12 @@ static FAutoConsoleVariableRef CVarXGearWhatHasFocus(
 	TEXT("v48.2: この秒に入力系の全状態をダンプ（再発瞬間の犯人撮り。0=無効）"), ECVF_Cheat);
 // 🔴 v48.2: 反復ソーク — リスポーン N 周 × 操作変種（クリック/再クリック/背景/終了間際/連打/
 //   数字キー/無選択/FLIP 中死/MASH 中死）で「N 回目でだけ出る」変種を特定する
+// 🔴 v49 §1（不具合55）: 段差躓きのテレメトリ + ブースト強制ラン
+static float GXGearStepTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearStepTest(
+	TEXT("xgear.StepTest"), GXGearStepTest,
+	TEXT("v49 §1: この秒からブースト強制 + [STEP] 急減速テレメトリ（何に当たったかを名指し。0=無効）"), ECVF_Cheat);
+
 static float GXGearRespawnSoakTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearRespawnSoakTest(
 	TEXT("xgear.RespawnSoakTest"), GXGearRespawnSoakTest,
@@ -1958,6 +1965,147 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			       GOk, GN, GMaxErrDeg, GElevN,
 			       (GOk == GN && GN >= 13 && GElevN >= 3)
 			           ? TEXT("✅ 照準一致〔仰角込み〕") : TEXT("🔴 要調査"));
+		}
+	}
+	// ---- 🔴 v49 §1（不具合55）[STEP] テレメトリ: ブースト中の急減速 = 何に当たったかを名指し ----
+	//   v49 改訂: 初版は執行の速度ゼロ化とリスポーンの前値残骸を「段差」と誤認した（5/5 件が
+	//   死/リスポーンと時刻一致）。**計器は死を測らない** — 死・無敵は除外し状態をリセットする。
+	//   併せて 0.4s 累積検出を追加（単フレーム 5m/s 未満で数フレームかけて削られるベイル型を捕捉）。
+	if (Cast<APlayerController>(GetController()))
+	{
+		const float SpNowStep = GetVelocity().Size2D() / M2CM;
+		if (GXGearStepTest > 0.f && GetWorld()->GetTimeSeconds() >= GXGearStepTest)
+		{
+			bBoostToggle = true;   // リグ: ブースト強制（テレメトリはリグ外でも常設）
+			bHndBrake = false;     // v49 §1 計器衛生 v3: ロームの意図的ブレーキを急減速と誤認しない
+			bBotSpinup = false;
+		}
+		if (bDying || IsImmune() || Energy < 6.f)
+		{
+			// v49 §1 計器衛生 v3: **Energy 枯渇帯（<6）は仕様の上限遷移**（ブースト上限 16 →
+			//   通常上限のクランプが単フレームで速度を刻む = D1 実測「16.0→10.3」の量子化降下）。
+			//   段差の計器はこの帯を測らない（枯渇の手触り自体は §1 の外 = 既存承認挙動）
+			StepPrevSp = 0.f;
+			StepWinSp = -1.f;
+			StepWinT = 0.f;
+		}
+		else
+		{
+			auto StepNameCulprit = [&]() -> FString
+			{
+				const FVector Fwd = StepPrevVel.GetSafeNormal2D();
+				FString Fw = TEXT("(トレース空振り = 衝突でない減速?)");
+				for (int32 Hi = 0; Hi < 3; ++Hi)
+				{
+					const float Hz = 30.f + Hi * 60.f;   // 0.3 / 0.9 / 1.5m 帯
+					FHitResult SH;
+					FCollisionQueryParams SQ(SCENE_QUERY_STAT(XGearStep), false, this);
+					if (GetWorld()->LineTraceSingleByChannel(
+							SH, GetActorLocation() + FVector(0, 0, Hz - 100.f),
+							GetActorLocation() + FVector(0, 0, Hz - 100.f) + Fwd * 4.f * M2CM,
+							ECC_Visibility, SQ) && SH.GetActor())
+					{
+						Fw = FString::Printf(
+							TEXT("%s(%s) 高さ%.1fm 距離%.1fm z=%.0fcm"),
+							*SH.GetActor()->GetClass()->GetName(), *SH.GetActor()->GetActorLabel(),
+							Hz / 100.f, SH.Distance / M2CM, SH.ImpactPoint.Z);
+						break;
+					}
+				}
+				// v49 §1 拡張: 高度の文脈を必ず併記 — 低 z クラスタ（1〜8m 帯）が
+				// 「正規の盆地地形」か「デッキ下への潜り込み」かをこの場で分類する
+				FString Deck = TEXT("デッキなし");
+				{
+					FHitResult DH;
+					FCollisionQueryParams DQ(SCENE_QUERY_STAT(XGearStepDeck), false, this);
+					const FVector DFrom(GetActorLocation().X, GetActorLocation().Y,
+					                    SpawnGroundTraceM * M2CM);
+					for (int32 Di = 0; Di < 6; ++Di)
+					{
+						if (!GetWorld()->LineTraceSingleByChannel(DH, DFrom,
+								DFrom - FVector(0, 0, 2.f * SpawnGroundTraceM * M2CM),
+								ECC_Visibility, DQ))
+						{
+							break;
+						}
+						AActor* DA = DH.GetActor();
+						if (DA && DA->ActorHasTag(FName(TEXT("XG_DECK"))))
+						{
+							Deck = FString::Printf(TEXT("デッキ天面 z=%.0fcm（機体は%s）"),
+							       DH.ImpactPoint.Z,
+							       GetActorLocation().Z < DH.ImpactPoint.Z - 50.f
+							           ? TEXT("🔴その下") : TEXT("その上"));
+							break;
+						}
+						if (!DA) { break; }
+						DQ.AddIgnoredActor(DA);
+					}
+				}
+				return FString::Printf(TEXT("%s ｜ 機体z=%.0fcm %s"), *Fw,
+				       GetActorLocation().Z, *Deck);
+			};
+			// 🔴 v49 §1 計器最終形: **接触ゲート** — 直前 0.35s に地形ブロッキング接触があった
+			//   減速だけを「ブロッキング急減速」として計数する（docs/49 の検証対象そのもの）。
+			//   非接触の減速（ロームのチャージ律動・枯渇上限遷移・操舵）は参考計数のみ =
+			//   躓き（接触起因）と運転（意図起因）を混ぜない
+			const bool bContact = GetWorld()->GetTimeSeconds() - LastBlockContactT < 0.35;
+			bool bStepLogged = false;
+			if (bBoostToggle && StepPrevSp > 8.f && StepPrevSp - SpNowStep > 5.f)
+			{
+				if (bContact)
+				{
+					++StepHitCount;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[STEP] 🔴 ブロッキング急減速 #%d〔単フレーム〕: %.1f→%.1f m/s at(%.0f,%.0f) 正体=%s"),
+					       StepHitCount, StepPrevSp, SpNowStep,
+					       GetActorLocation().X / M2CM, GetActorLocation().Y / M2CM, *StepNameCulprit());
+				}
+				else
+				{
+					++StepSoftCount;
+				}
+				bStepLogged = true;
+			}
+			StepWinT += DeltaSeconds;
+			if (StepWinT >= 0.4f)
+			{
+				if (!bStepLogged && bBoostToggle && StepWinSp > 8.f && StepWinSp - SpNowStep > 5.f)
+				{
+					if (bContact)
+					{
+						++StepHitCount;
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[STEP] 🔴 ブロッキング急減速 #%d〔累積0.4s〕: %.1f→%.1f m/s at(%.0f,%.0f) 正体=%s"),
+						       StepHitCount, StepWinSp, SpNowStep,
+						       GetActorLocation().X / M2CM, GetActorLocation().Y / M2CM, *StepNameCulprit());
+					}
+					else
+					{
+						++StepSoftCount;
+					}
+				}
+				// v49 §1 拡張: 走路のブレッドクラム（リグ中のみ・2s 毎）— 低地帯の地形プロファイルを
+				// 走行ログとして受動収集する（どの高度帯を走っているかの分布 = 診断の土台）
+				if (GXGearStepTest > 0.f && FMath::Fmod(GetWorld()->GetTimeSeconds(), 2.f) < 0.4f)
+				{
+					FHitResult GH;
+					FCollisionQueryParams GQ(SCENE_QUERY_STAT(XGearStepZ), false, this);
+					const bool bG = GetWorld()->LineTraceSingleByChannel(GH,
+						GetActorLocation(), GetActorLocation() - FVector(0, 0, 60.f * M2CM),
+						ECC_Visibility, GQ);
+					UE_LOG(LogTemp, Log, TEXT("[STEP-Z] at(%.0f,%.0f) z=%.0fcm 直下=%s v=%.1f"),
+					       GetActorLocation().X / M2CM, GetActorLocation().Y / M2CM,
+					       GetActorLocation().Z,
+					       bG ? *FString::Printf(TEXT("%.0fcm(%s)"), GH.ImpactPoint.Z,
+					                             GH.GetActor() ? *GH.GetActor()->GetActorLabel()
+					                                           : TEXT("?"))
+					          : TEXT("なし"), SpNowStep);
+				}
+				StepWinSp = bBoostToggle ? SpNowStep : -1.f;
+				StepWinT = 0.f;
+			}
+			StepPrevSp = SpNowStep;
+			StepPrevVel = GetVelocity();
 		}
 	}
 	// ---- 🔴 v48.2（不具合54.1）[FOCUS] 常設テレメトリ + 番犬（自己回復ガード）----
@@ -4101,6 +4249,20 @@ void AXGearPawn::AutoPilot(float Dt)
 		UE_LOG(LogTemp, Warning, TEXT("[HND] AutoPilot が HandlingV2 を有効化"));
 	}
 	APt += Dt;
+	// v49 §2b.2 脱出可能性リグ: 指定方向へ全速直進 + ブースト（GameMode の [NEST-ESCAPE] が設定）
+	if (RigDriveT > 0.f)
+	{
+		RigDriveT -= Dt;
+		HndThrottle = 1.f;
+		bHndBrake = false;
+		bBotSpinup = false;
+		bHndDrifting = false;
+		bBoostToggle = true;
+		const float DY = FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw,
+		                                              RigDriveDir.Rotation().Yaw);
+		HndSteer = FMath::Clamp(DY / 30.f, -1.f, 1.f);
+		return;
+	}
 	// F-2 タスク3: 塔登坂実証（docs/25 §6e。マップに焼かれた XG_TWRWP マーカー列を追従）
 	if (GXGearAPMode == 3)
 	{
@@ -4471,6 +4633,9 @@ void AXGearPawn::FinishRespawn()
 	FlipT = 0.f;
 	MashStunT = 0.f;
 	MashPushT = 0.f;
+	// v49 §1: リスポーンのテレポートを [STEP] が急減速と誤認しない（前値残骸の破棄）
+	StepPrevSp = 0.f;
+	StepWinSp = -1.f;
 	RespawnAssertAt = GetWorld()->GetTimeSeconds() + 1.5;   // 毎リスポーン前提検査の予約
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[FEAT] リスポーン入力復帰 v48.1: VP フォーカス返還 + InputMode 再設定（不具合54 恒久ゲート）"));
@@ -7345,6 +7510,29 @@ void AXGearPawn::TryLaunchTurf(const TCHAR* Why, float LaunchRMOverride)
 		UE_LOG(LogTemp, Log, TEXT("[TURF] MaxActive 到達（%d）"), TurfActive);
 		return;
 	}
+	// 🔴 v49 §6 転生（docs/49 / docs/31 v6）: E = **シールドポッド** — 自分の浮上ドローンにのみ吸着。
+	//   ドローン不在なら消費せず拒否（v41.1 の拒否 FB で体感を返す）
+	AXGearCaptureDrone* MyDrone = nullptr;
+	for (TActorIterator<AXGearCaptureDrone> Di(GetWorld()); Di; ++Di)
+	{
+		if (Di->IsBalloonLive() && Di->GetOwnerPawn() == this)
+		{
+			MyDrone = *Di;
+			break;
+		}
+	}
+	if (!MyDrone)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[TURF] 拒否: 浮上ドローンなし（シールドの守り先がない）%s"), *GetName());
+		NotifyReject(TEXT("E"), 0, TEXT("ドローンなし"));
+		return;
+	}
+	if (MyDrone->HasShield())
+	{
+		UE_LOG(LogTemp, Log, TEXT("[TURF] 拒否: 既にシールド展開中 %s"), *GetName());
+		NotifyReject(TEXT("E"), 0, TEXT("展開中"));
+		return;
+	}
 	const FTurfDef& D = Defs[0];   // 基本実装 = 全機 TURF_STD（per-gear 割当は docs/31 §9 将来枠）
 	SpendEnergy(TURF_EnergyCost);
 	TurfCdT = TURF_CDSec;
@@ -7366,7 +7554,8 @@ void AXGearPawn::TryLaunchTurf(const TCHAR* Why, float LaunchRMOverride)
 	{
 		++TurfActive;
 		Orb->Setup(this, D, bFwd ? Fw : FVector::ZeroVector, bFwd ? LaunchRM : 0.f);
+		Orb->SetShieldTarget(MyDrone);   // v49 §6: 縄張りではなくドローンへ吸着（転生）
 		// v37 SE 差別化（docs/35 §4b）: turf = 射出時に低いトン（semtex は射出音なし）
-		PlayFeedbackThump(0.4f, 320.f, TEXT("turf 前方射出"));
+		PlayFeedbackThump(0.4f, 320.f, TEXT("シールドポッド射出"));
 	}
 }

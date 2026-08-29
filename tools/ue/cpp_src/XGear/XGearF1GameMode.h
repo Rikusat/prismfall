@@ -71,6 +71,30 @@ public:
 	int32 V47TimeMarkDone = 0;
 	class AXGearTurfBall* TurfAt(const FVector& LocCm) const;   // v45 §6: 位置を含む縄張り（なければ null）
 
+	// ---- 🔴 v49 §3+§3b 狩場の巣と収斂（docs/49）----
+	FVector NestHome[3] = {FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector};
+	TWeakObjectPtr<class AXGearWarden> NestW[3];
+	TWeakObjectPtr<AActor> NestLightA[3];   // 巣リング光（管轄光）— 巣と一緒に這う
+	int32 NestPhase = 0;                    // 0=定位置 / 1=這い / 2=統合済み
+	float NestLogT = 0.f;
+	int32 NestSpawnN = 0;
+	int32 ScatterSpawnN = 0;   // [NEST-SHARE] 70/30→85/15 の実測
+	bool bNestShareCut = false;   // 統合の瞬間に集計窓を切る
+	void TickNests(float Dt);
+	// v49 §2b.2 脱出可能性リグ（xgear.NestEscapeTest）
+	int32 EscState = 0;
+	float EscT = 0.f;
+	float EscMinD = 1e9f;
+	float EscTelT = 0.f;
+	FVector EscDir = FVector::ZeroVector;
+	int32 EscRound = 0;
+	int32 EscOk = 0;
+	void TickNestEscape(float Dt);
+	// v49 §6 ポッド帳簿リグ（xgear.PodTest）
+	int32 PodTestPhase = 0;
+	float PodTestT = 0.f;
+	void TickPodTest(float Dt);
+
 	// ===== 🔴 v43 三幕の生態（docs/43 §2a）: 幕ごとの湧き構成 + ラストゴールド + [ECON] 計測 =====
 	// PE の respawn 時に呼ばれ、幕の目標構成（S/M/L/XL 比率）への不足級から次の種を決める。
 	// bRelocate = 王の刻の L/XL は**中央バイアス**で湧く（壺の凝縮 = §2 表の「中央寄り」）
