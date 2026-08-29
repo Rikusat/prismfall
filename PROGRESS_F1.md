@@ -3529,5 +3529,5 @@ glb 機（registry mesh ≠ STD_PROXY）は**外殻の無彩色 PBR を差し替
 - [x] 検証: ベンチ **8/8 ALL PASS** ✅ / 版間回帰 ✅ 帯内（0.99x/0.83x/1.00x）/ 冷ラン READY 6/6 ✅
       （fresh-motions・フルコンテンツ）/ glow --spheres・--near ✅ / [FEAT] 両側 4 種 ✅ /
       監査 OK 6.0s / [NEST-SHARE] 統合前 平均 ≈71%（60/72/81% = 分散大の注記）・統合後窓 83% /
-      実写 = 統合巣（凝縮の地理）+ 選択画面 v4 + 走行 t150（assets/preview/F1/v49/）
+      実写 = 統合巣（凝縮の地理）+ 選択画面 v4（assets/preview/F1/v49/・走行 t150 は取得競合で喪失）
 - [ ] econ 判定（1 本目 ✅ 交代3・2 本目 🔴 交代1・3 本目再走中 = 変動判定）→ REPORT → push
