@@ -980,8 +980,8 @@ void AXGearTurfBall::TickShieldPod(float Dt)
 			PodFizzle(TEXT("ドローン消滅と共に"));
 			return;
 		}
-		// 傘位置 = バルーンの直上。ゆっくり回る（TURF_01 glb = シールド発生器の意匠のまま）
-		SetActorLocation(D->GetBalloonLoc() + FVector(0.f, 0.f, 1.4f * M2CM));
+		// v51 §2: 発生器はバブル（吊られた PE）の直上に停留（TURF_01 glb の意匠のまま）
+		SetActorLocation(D->GetHeldLoc() + FVector(0.f, 0.f, 2.0f * M2CM));
 		AddActorLocalRotation(FRotator(0.f, 60.f * Dt, 0.f));
 		return;
 	}
@@ -990,7 +990,7 @@ void AXGearTurfBall::TickShieldPod(float Dt)
 		PodFizzle(TEXT("ドローン喪失（飛行中）"));
 		return;
 	}
-	const FVector T = D->GetBalloonLoc();
+	const FVector T = D->GetHeldLoc();   // v51 §2: 吸着先 = 吊られた PE（バブル中心）
 	const FVector To = T - GetActorLocation();
 	const float StepCm = TURF_PodSeekMps * M2CM * Dt;
 	if (To.Size() <= FMath::Max(StepCm, 1.8f * M2CM))

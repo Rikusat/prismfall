@@ -417,9 +417,40 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	const TCHAR* FailWhy = nullptr;
 	const bool bClimbable = Hit.IsValidBlockingHit()
 		&& CanStepOver(Hit, StepRiseM, &FailWhy);
+	// 🔴 v51 §5（docs/50・Ric「真正面は必ず乗り越える」）: ブースト中・正面進入（±35°）は
+	//   天面クリアランスに依らず**必登**（上限 2.5m・除外 = 弦封鎖壁 XG_NOCLIMB / 境界 XG_WALL /
+	//   王の顕現物〔AXGearTendril 等は XG_NOCLIMB 付与〕/ 機体）。
+	bool bFrontal = false;
+	if (Hit.IsValidBlockingHit() && P->IsBoostOn() && !bClimbable)
+	{
+		const AActor* HA = Hit.GetActor();
+		const bool bExcl = HA && (HA->ActorHasTag(FName(TEXT("XG_WALL")))
+			|| HA->ActorHasTag(FName(TEXT("XG_NOCLIMB"))) || HA->IsA<APawn>());
+		if (!bExcl)
+		{
+			const FVector Vd = FVector(Velocity.X, Velocity.Y, 0.f).GetSafeNormal();
+			const FVector Nh = FVector(-Hit.Normal.X, -Hit.Normal.Y, 0.f).GetSafeNormal();
+			const float EntryDeg = FMath::RadiansToDegrees(
+				FMath::Acos(FMath::Clamp(FVector::DotProduct(Vd, Nh), -1.f, 1.f)));
+			const float RiseM = (Hit.ImpactPoint.Z - GroundZ()) / M2CM;
+			bFrontal = EntryDeg <= V51::FrontalDeg && RiseM <= V51::FrontalMaxM
+				&& RiseM > 0.05f;
+			if (bFrontal && Cast<APlayerController>(P->GetController())
+			    && GetWorld()->GetTimeSeconds() - StepKeepLogT > 1.f)
+			{
+				StepKeepLogT = GetWorld()->GetTimeSeconds();
+				UE_LOG(LogTemp, Log,
+				       TEXT("[STEP] 正面必登 at(%.0f,%.0f) 対象=%s 段高%.2fm 角%.0f°（±%.0f° 内 = 高さ不問で乗る）"),
+				       UpdatedComponent->GetComponentLocation().X / M2CM,
+				       UpdatedComponent->GetComponentLocation().Y / M2CM,
+				       Hit.GetActor() ? *Hit.GetActor()->GetActorLabel() : TEXT("?"),
+				       RiseM, EntryDeg, V51::FrontalDeg);
+			}
+		}
+	}
 	// 🔴 v50.3 §3（Ric「たまに登れない」）: 乗越え**失敗**を条件つきで全記録 — 障害物・段高・
 	//   進入速度・進入角・拒否理由・その後の措置（カロム/反発/投影）。0.5s レート制限・プレイヤーのみ
-	if (Hit.IsValidBlockingHit() && bAssist && !bClimbable && !bTerrainWave
+	if (Hit.IsValidBlockingHit() && bAssist && !bClimbable && !bTerrainWave && !bFrontal
 	    && Cast<APlayerController>(P->GetController())
 	    && GetWorld()->GetTimeSeconds() - StepFailLogT > 0.5)
 	{
@@ -446,9 +477,10 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 		                  ? TEXT("カロム") : TEXT("反発/研ぎ")) : TEXT("投影"));
 	}
 	if (Hit.IsValidBlockingHit() && bAssist
-	    && (bTerrainWave || bClimbable))
+	    && (bTerrainWave || bClimbable || bFrontal))
 	{
-		Velocity.Z = FMath::Max(Velocity.Z, V49::StepClimbVz * M2CM);
+		Velocity.Z = FMath::Max(Velocity.Z,
+			(bFrontal ? V51::FrontalVzMps : V49::StepClimbVz) * M2CM);
 		if (Cast<APlayerController>(P->GetController())
 		    && GetWorld()->GetTimeSeconds() - StepKeepLogT > 1.f)
 		{

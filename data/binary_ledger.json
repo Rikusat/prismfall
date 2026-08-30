@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 102,
-  "total_bytes": 5042369348
+  "count": 140,
+  "total_bytes": 8256260548
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -406,6 +406,102 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/guardian_keeper/rig/KEEPER_01_rig.glb": {
+   "bytes": 79594560,
+   "sha256": "ad8f49b14f87f387d23241ee6e53095a46f29d07db4361b303bd4f3a0bd2d4d3",
+   "head_sha256": "6a3fae6894e61e6206c2085846b90d13dfbb5a161c29a61f4d41506f05b3d43b",
+   "tail_sha256": "895c9886446b70ff6368b5d4847469f4e7c43c783f358e065acb59af376c8102",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian_keeper/rig/dive/Animation_presetbipeddive_Animated_Prism_373f231f.glb": {
+   "bytes": 79873860,
+   "sha256": "f8a1430d4b29f4a1f6acdfee4e574ccbaaa04bd3808c7ffd6844120bfb978310",
+   "head_sha256": "e09e2db956b49af0d9a6f85c624f13f68c65adb103bc33108e52d524c3da137d",
+   "tail_sha256": "33625739520a9e1b16ddc463ba7073e32dcd9b018eef5464bcef0957d48f4094",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian_keeper/rig/look_around/Animation_presetbipedlook_around_Animated_Prism_1b863861.glb": {
+   "bytes": 80390728,
+   "sha256": "adf6a123bac593244865d17d083e58f633c6fbb5780beb976e17fe0db12bd1a9",
+   "head_sha256": "312ff3b422b018b449a6dca0a498bf3a9a8d79cff4bcc85f59ed41ff63a1211a",
+   "tail_sha256": "fb239e7b93fe9c4b3945fd04b227a9ac61b6786ce0b5a864202f8d1c1428b2bf",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian_keeper/rig/run/Animation_presetbipedrun_Animated_Prism_7bb67269.glb": {
+   "bytes": 79815312,
+   "sha256": "4049891bc18c242c6a3df510931cca1f64e2a2593968e5212d8126874d986967",
+   "head_sha256": "b02537e9555f51691226533129fdb90f3c26e76cbca244ad73910d374554300f",
+   "tail_sha256": "0911e85b6a17d59dbcdf7d2d5a42637205c9d8bf15a7e40bc0b2c8d6552ef91f",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian_keeper/rig/turn/Animation_presetbipedturn_Animated_Prism_99961e15.glb": {
+   "bytes": 79919088,
+   "sha256": "4865c67480b617ada4f2ac583d95e29e9c0ff325305b2f2e159ca5dcef5c24b2",
+   "head_sha256": "858be10c64e6ef8ee3855e2d7aa72a6ea5f9a959d8a4cd12e010b61bd668d8d3",
+   "tail_sha256": "131e415184fa2ac5096064c9a4116210851643dd79a5918758295c837899d98c",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian_keeper/rig/walk/Animation_presetbipedwalk_Animated_Prism_2cfc9016.glb": {
+   "bytes": 79858772,
+   "sha256": "5807d0bf3382432a5d31cdad05f15574cd35dd4f04dfe604a6d82b8f18f98aef",
+   "head_sha256": "f4356c521892690aeddc4ad330917ff8e8bb5bf457ccf8fc3ba1ef2090e92b2a",
+   "tail_sha256": "803a4f13d4922a61d5e9ce0e195418baaf37cbe5052b69327ca2d99c92a3ac91",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian_lancer/rig/LANCER_01_rig.glb": {
+   "bytes": 82888440,
+   "sha256": "53eb8a9eb997bc33ed63322604daeebc2f755e3e97392a68b08f25a6d477c76b",
+   "head_sha256": "da847c5b5d4f4217804f4a26073ce059c8187a9248bee1ae9b45a7a30c6008fe",
+   "tail_sha256": "32aec72b98dcc8535857c955ca4ebda95463f7c1b06fbcaa0c9f767ed8e72c09",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian_lancer/rig/kick/Animation_presetbipedfront_kick_02_Animated_Prism_998d4e91.glb": {
+   "bytes": 83015936,
+   "sha256": "a34dee09ff29a87b3d20d10b96af4eda6aa1289bd5c52571355cfaafcf3a53a5",
+   "head_sha256": "f36a5a45bb8da9df631c15c2a77494466e68ef55db8eba601eea0bc7fc38e362",
+   "tail_sha256": "a6d78af6d3fa9bb20846cee955de9ce40545f72f4f7cc7da26bb0bae5c078876",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian_lancer/rig/look_around/Animation_presetbipedlook_around_Animated_Prism_4f216969.glb": {
+   "bytes": 83586324,
+   "sha256": "8029052932395a3de77ee9e172b767e4c0bbbd7d4fb935bf8e5895ee51bfa156",
+   "head_sha256": "c3f7d55488eb257fae464e185f7549faa3eb512050ee19f4c88c1d7a4ad1a6e6",
+   "tail_sha256": "a2ccb407dc0aa8b67ea7b2671af56778348c389fdbb59c49fa1221c1b634b62d",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian_lancer/rig/run/Animation_presetbipedrun_Animated_Prism_bab3400f.glb": {
+   "bytes": 83010912,
+   "sha256": "b5a7b975cd61703dc6df6ca10b2b6b003a64e3099f9938e926ece25476d86ad3",
+   "head_sha256": "c8474c903d77f353c9348d594b9e12eda3bd5985e9df1ad54eaf85ad47c4eece",
+   "tail_sha256": "fdb9de744d84e3808cdbb8c1885b2e18ae016d1fc12d3f234e5611354e8ca6ff",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian_lancer/rig/turn/Animation_presetbipedturn_Animated_Prism_92d16b30.glb": {
+   "bytes": 83114684,
+   "sha256": "be11efb52b30d348fe5f57a244476dd859cd182727ecc4c20ca884834a03eed1",
+   "head_sha256": "2333e171cb784c89096c1fc979b91d171b7a5932dc1fb19ae605f7348b60131f",
+   "tail_sha256": "d4ceb57a23967be8296b04c5e1c4060d026f0233ae69de7569ecfe099226f979",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian_lancer/rig/waik/Animation_presetbipedwalk_Animated_Prism_5b50e1b2.glb": {
+   "bytes": 83054372,
+   "sha256": "25117420796f85df57e9beea19477c7b196ef1f6027517f404c4244f2bb4b35d",
+   "head_sha256": "427edd39ec52d8a5af0a312c6d1a9a07b8a835a29157e05581792a335b2e5439",
+   "tail_sha256": "547e7078a124ccf1351c03609eecd781e19f4c30da3a6e7c3906840ca12e28ad",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/guardian_motion/look_around/Animation_presetbipedlook_around_Animated_Prism_01126868.glb": {
    "bytes": 82776916,
    "sha256": "bf8aba47b6979b29121ae04e86bf6750f47010b82b9e34dd5ab1d60de8195d03",
@@ -430,11 +526,11 @@
    "class": "archive",
    "recover": "ai_studio"
   },
-  "assets/ai_models/item_mash/ITEM_MASH_01.glb": {
-   "bytes": 2514788,
-   "sha256": "01327326010f9cbee46c3bfab582749b95d09ee9772ba0dd8056d86a137d82eb",
-   "head_sha256": "475cfb00a81a630852f9788c6cabf318072468736cdfcccde481b051fcfd17a6",
-   "tail_sha256": "73883cd4c0224932a1fa7dbdb86f5340a5f5a2c5c6d5de2c69b293f4ba709827",
+  "assets/ai_models/item_mash/ITEM_MASH_02.glb": {
+   "bytes": 58752480,
+   "sha256": "466e8e1c530c0230d878488e40f5b52ed7c30b355ab404d152b80937adb388db",
+   "head_sha256": "2e81618edb4e8eed014b106782f3f6bf2604bfa41fc87e4f5a2f7093fd42d835",
+   "tail_sha256": "36e4352d1f2bcabd37cf96ae47b57f484782fcb9395408b1c95ace4c7782ec6c",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -580,11 +676,11 @@
    "class": "build",
    "recover": "conform"
   },
-  "assets/ai_processed/ITEM_MASH_01_ai.glb": {
-   "bytes": 2514788,
-   "sha256": "01327326010f9cbee46c3bfab582749b95d09ee9772ba0dd8056d86a137d82eb",
-   "head_sha256": "475cfb00a81a630852f9788c6cabf318072468736cdfcccde481b051fcfd17a6",
-   "tail_sha256": "73883cd4c0224932a1fa7dbdb86f5340a5f5a2c5c6d5de2c69b293f4ba709827",
+  "assets/ai_processed/ITEM_MASH_02_ai.glb": {
+   "bytes": 58752480,
+   "sha256": "466e8e1c530c0230d878488e40f5b52ed7c30b355ab404d152b80937adb388db",
+   "head_sha256": "2e81618edb4e8eed014b106782f3f6bf2604bfa41fc87e4f5a2f7093fd42d835",
+   "tail_sha256": "36e4352d1f2bcabd37cf96ae47b57f484782fcb9395408b1c95ace4c7782ec6c",
    "class": "build",
    "recover": "conform"
   },
@@ -785,7 +881,103 @@
    "class": "build",
    "recover": "conform"
   },
+  "assets/ai_processed/guardian_motions/SEN_CORE_KEEPER_dive.glb": {
+   "bytes": 79873860,
+   "sha256": "76ed28756e064e82b414d7f98650b9567e695216379476fcb163bd316907cb18",
+   "head_sha256": "e09e2db956b49af0d9a6f85c624f13f68c65adb103bc33108e52d524c3da137d",
+   "tail_sha256": "326420045a7914591deff5b3de079bc626918c88b37693a17c34d07edffef350",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CORE_KEEPER_dive.glb.bak": {
+   "bytes": 79873860,
+   "sha256": "f8a1430d4b29f4a1f6acdfee4e574ccbaaa04bd3808c7ffd6844120bfb978310",
+   "head_sha256": "e09e2db956b49af0d9a6f85c624f13f68c65adb103bc33108e52d524c3da137d",
+   "tail_sha256": "33625739520a9e1b16ddc463ba7073e32dcd9b018eef5464bcef0957d48f4094",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CORE_KEEPER_look_around.glb": {
+   "bytes": 80390728,
+   "sha256": "335b7c0f359ab846216aaeedae5be24b2522e6a0bfe4ce546292ecdc5bad0094",
+   "head_sha256": "312ff3b422b018b449a6dca0a498bf3a9a8d79cff4bcc85f59ed41ff63a1211a",
+   "tail_sha256": "515e8ac77ca747b03367ce5b756ea8c1423c6c8647e9c8e3518a270d731a0679",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CORE_KEEPER_look_around.glb.bak": {
+   "bytes": 80390728,
+   "sha256": "adf6a123bac593244865d17d083e58f633c6fbb5780beb976e17fe0db12bd1a9",
+   "head_sha256": "312ff3b422b018b449a6dca0a498bf3a9a8d79cff4bcc85f59ed41ff63a1211a",
+   "tail_sha256": "fb239e7b93fe9c4b3945fd04b227a9ac61b6786ce0b5a864202f8d1c1428b2bf",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CORE_KEEPER_rig.glb": {
+   "bytes": 79594560,
+   "sha256": "ad8f49b14f87f387d23241ee6e53095a46f29d07db4361b303bd4f3a0bd2d4d3",
+   "head_sha256": "6a3fae6894e61e6206c2085846b90d13dfbb5a161c29a61f4d41506f05b3d43b",
+   "tail_sha256": "895c9886446b70ff6368b5d4847469f4e7c43c783f358e065acb59af376c8102",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CORE_KEEPER_run.glb": {
+   "bytes": 79815312,
+   "sha256": "5522337f47470969aa74d3a32768524ed10e90c78f6cedabc918b4ab92b2e4cd",
+   "head_sha256": "b02537e9555f51691226533129fdb90f3c26e76cbca244ad73910d374554300f",
+   "tail_sha256": "36ffebcc95b3c02fb50c7b53e979fdda92c37f758426f9c6ad2ba37c1d613bd9",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CORE_KEEPER_run.glb.bak": {
+   "bytes": 79815312,
+   "sha256": "4049891bc18c242c6a3df510931cca1f64e2a2593968e5212d8126874d986967",
+   "head_sha256": "b02537e9555f51691226533129fdb90f3c26e76cbca244ad73910d374554300f",
+   "tail_sha256": "0911e85b6a17d59dbcdf7d2d5a42637205c9d8bf15a7e40bc0b2c8d6552ef91f",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CORE_KEEPER_turn.glb": {
+   "bytes": 79919088,
+   "sha256": "6325bc2d1008b98adcb52e3afe4680a86b7f9a9d9a4afd244410d921270da310",
+   "head_sha256": "858be10c64e6ef8ee3855e2d7aa72a6ea5f9a959d8a4cd12e010b61bd668d8d3",
+   "tail_sha256": "c0476492fe46be10c65fbfd445975fd0d4aa5dc6cc449eacad8b369ffc472e62",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CORE_KEEPER_turn.glb.bak": {
+   "bytes": 79919088,
+   "sha256": "4865c67480b617ada4f2ac583d95e29e9c0ff325305b2f2e159ca5dcef5c24b2",
+   "head_sha256": "858be10c64e6ef8ee3855e2d7aa72a6ea5f9a959d8a4cd12e010b61bd668d8d3",
+   "tail_sha256": "131e415184fa2ac5096064c9a4116210851643dd79a5918758295c837899d98c",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CORE_KEEPER_walk.glb": {
+   "bytes": 79858772,
+   "sha256": "0fe11bf5d1fcacfbe3798e7b4e9dad0fe8dc9f237609922a967c010406d27ac0",
+   "head_sha256": "f4356c521892690aeddc4ad330917ff8e8bb5bf457ccf8fc3ba1ef2090e92b2a",
+   "tail_sha256": "83fae979fc529bf70b85835fff939e182d99956b7a68da5b645b4d81c4d75c31",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CORE_KEEPER_walk.glb.bak": {
+   "bytes": 79858772,
+   "sha256": "5807d0bf3382432a5d31cdad05f15574cd35dd4f04dfe604a6d82b8f18f98aef",
+   "head_sha256": "f4356c521892690aeddc4ad330917ff8e8bb5bf457ccf8fc3ba1ef2090e92b2a",
+   "tail_sha256": "803a4f13d4922a61d5e9ce0e195418baaf37cbe5052b69327ca2d99c92a3ac91",
+   "class": "build",
+   "recover": "motion"
+  },
   "assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_look_around.glb": {
+   "bytes": 82776916,
+   "sha256": "6a682aeaad4009c7aca5c8318579d73dbdf5cc833621d9575a5db7b6ccdb8d43",
+   "head_sha256": "d5a514f2129ea4c84195ca4899825ae028620cbbb454aeab264e5df93d69d529",
+   "tail_sha256": "3e0f70847f6e9d8d9992f52d838088f36874b1d5bdc4e6f8aeb4ffef84ec630a",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_look_around.glb.bak": {
    "bytes": 82776916,
    "sha256": "bf8aba47b6979b29121ae04e86bf6750f47010b82b9e34dd5ab1d60de8195d03",
    "head_sha256": "d5a514f2129ea4c84195ca4899825ae028620cbbb454aeab264e5df93d69d529",
@@ -803,6 +995,14 @@
   },
   "assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_run.glb": {
    "bytes": 82201900,
+   "sha256": "229984f71ed0cbab0c2d522365da88c958d2893b0f83af7bdaa8e57552dda369",
+   "head_sha256": "29897fa3f13cfd70ebc4f4144338a70f7363fdb4a2da81923a9b6d80f4a38d4b",
+   "tail_sha256": "7796c072a0c6faf7958ceb818a653f59e3a9558360adaf27339f285f777f94bb",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_run.glb.bak": {
+   "bytes": 82201900,
    "sha256": "ef7a6d3a365b6dd48d554212dc66686033fd1931da8f02498589afb692add55b",
    "head_sha256": "29897fa3f13cfd70ebc4f4144338a70f7363fdb4a2da81923a9b6d80f4a38d4b",
    "tail_sha256": "aefc91609d94e1a0ed226ec4c1ef403fd46f9d058e0de539ac8ba185151656a6",
@@ -810,6 +1010,14 @@
    "recover": "motion"
   },
   "assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_turn.glb": {
+   "bytes": 82305676,
+   "sha256": "86b66afa2a327f14b60eade7573be672ca80c22f093607bc1d970759368ede1b",
+   "head_sha256": "35ad71de19261f3c4de573981747978ed6c973749d22f0d55602439c7acc469b",
+   "tail_sha256": "26acd088f7b6f80fa8fe90e82909cc733c66d5b19464e900e932828ef29c9c83",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_turn.glb.bak": {
    "bytes": 82305676,
    "sha256": "3337ae19b453b64488edc004d1e12b68e2450c6ddd78637af49fc48075eec34b",
    "head_sha256": "35ad71de19261f3c4de573981747978ed6c973749d22f0d55602439c7acc469b",
@@ -819,9 +1027,105 @@
   },
   "assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_walk.glb": {
    "bytes": 82245360,
+   "sha256": "8e94ab4b254b2dad3cd504b3fc3b43b4494c4721f259f446e5941eeeaeb68350",
+   "head_sha256": "26bb4e3e718377abc20e04e45888c974d743449849238528fbf854be57381189",
+   "tail_sha256": "db4b30244087570b08fedb7914b01f087e8f56041017fa2eade722e3ba100926",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_CRUSHER_WARDEN_walk.glb.bak": {
+   "bytes": 82245360,
    "sha256": "9348dd9c8b2f9db0d2bc516901507021933206aa97867082869abcfa1d423305",
    "head_sha256": "26bb4e3e718377abc20e04e45888c974d743449849238528fbf854be57381189",
    "tail_sha256": "1357f769f8c2732315fa589bf83caac8734fb0c24bcd02407fd00d0603a46dcb",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_VOID_LANCER_kick.glb": {
+   "bytes": 83015936,
+   "sha256": "a4845ddc9f891ec0ff98ca7d702ea6fc8d9dae0164698ff4d4245f7aa71cae28",
+   "head_sha256": "f36a5a45bb8da9df631c15c2a77494466e68ef55db8eba601eea0bc7fc38e362",
+   "tail_sha256": "beaf399034cf979af348b22aa6ba644e953ee0580b549bc7b93abbb25a4d4064",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_VOID_LANCER_kick.glb.bak": {
+   "bytes": 83015936,
+   "sha256": "a34dee09ff29a87b3d20d10b96af4eda6aa1289bd5c52571355cfaafcf3a53a5",
+   "head_sha256": "f36a5a45bb8da9df631c15c2a77494466e68ef55db8eba601eea0bc7fc38e362",
+   "tail_sha256": "a6d78af6d3fa9bb20846cee955de9ce40545f72f4f7cc7da26bb0bae5c078876",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_VOID_LANCER_look_around.glb": {
+   "bytes": 83586324,
+   "sha256": "0d8686af2d949fd1db20bfab0f21f1ffd454cb49a73e5b782da53d69aab67e97",
+   "head_sha256": "c3f7d55488eb257fae464e185f7549faa3eb512050ee19f4c88c1d7a4ad1a6e6",
+   "tail_sha256": "6ac07b2f2d17cb420815fa64f37d7bff71e8755cf7ba7f551870eeaf094730b6",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_VOID_LANCER_look_around.glb.bak": {
+   "bytes": 83586324,
+   "sha256": "8029052932395a3de77ee9e172b767e4c0bbbd7d4fb935bf8e5895ee51bfa156",
+   "head_sha256": "c3f7d55488eb257fae464e185f7549faa3eb512050ee19f4c88c1d7a4ad1a6e6",
+   "tail_sha256": "a2ccb407dc0aa8b67ea7b2671af56778348c389fdbb59c49fa1221c1b634b62d",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_VOID_LANCER_rig.glb": {
+   "bytes": 82888440,
+   "sha256": "53eb8a9eb997bc33ed63322604daeebc2f755e3e97392a68b08f25a6d477c76b",
+   "head_sha256": "da847c5b5d4f4217804f4a26073ce059c8187a9248bee1ae9b45a7a30c6008fe",
+   "tail_sha256": "32aec72b98dcc8535857c955ca4ebda95463f7c1b06fbcaa0c9f767ed8e72c09",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_VOID_LANCER_run.glb": {
+   "bytes": 83010912,
+   "sha256": "7dcd8cbb368df859b2fa60a7deb65170526a3590c43c28ed674f167bc3ec7de5",
+   "head_sha256": "c8474c903d77f353c9348d594b9e12eda3bd5985e9df1ad54eaf85ad47c4eece",
+   "tail_sha256": "5b519a5a6e9d24c1afd0f8a72c83b10ec9a1c6a7e6653bdf12ca8d57c9a3ea55",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_VOID_LANCER_run.glb.bak": {
+   "bytes": 83010912,
+   "sha256": "b5a7b975cd61703dc6df6ca10b2b6b003a64e3099f9938e926ece25476d86ad3",
+   "head_sha256": "c8474c903d77f353c9348d594b9e12eda3bd5985e9df1ad54eaf85ad47c4eece",
+   "tail_sha256": "fdb9de744d84e3808cdbb8c1885b2e18ae016d1fc12d3f234e5611354e8ca6ff",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_VOID_LANCER_turn.glb": {
+   "bytes": 83114684,
+   "sha256": "b91afe189f4dc80b90fb53a39905b900f00bc19131d4f086bdb320a276180287",
+   "head_sha256": "2333e171cb784c89096c1fc979b91d171b7a5932dc1fb19ae605f7348b60131f",
+   "tail_sha256": "afdb0c7600d9b9485cd3bbf2d7a3edc1698203311c3d10c1536590aafb847a84",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_VOID_LANCER_turn.glb.bak": {
+   "bytes": 83114684,
+   "sha256": "be11efb52b30d348fe5f57a244476dd859cd182727ecc4c20ca884834a03eed1",
+   "head_sha256": "2333e171cb784c89096c1fc979b91d171b7a5932dc1fb19ae605f7348b60131f",
+   "tail_sha256": "d4ceb57a23967be8296b04c5e1c4060d026f0233ae69de7569ecfe099226f979",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_VOID_LANCER_walk.glb": {
+   "bytes": 83054372,
+   "sha256": "6ab98d419f3cbef4557b7452e35bd8642010291ec4df69aa3169636ed9e51a72",
+   "head_sha256": "427edd39ec52d8a5af0a312c6d1a9a07b8a835a29157e05581792a335b2e5439",
+   "tail_sha256": "d966d6af775243a05d67a97dd59a45e36b74e093c6b11d9860290ad1c2b2b3b9",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/SEN_VOID_LANCER_walk.glb.bak": {
+   "bytes": 83054372,
+   "sha256": "25117420796f85df57e9beea19477c7b196ef1f6027517f404c4244f2bb4b35d",
+   "head_sha256": "427edd39ec52d8a5af0a312c6d1a9a07b8a835a29157e05581792a335b2e5439",
+   "tail_sha256": "547e7078a124ccf1351c03609eecd781e19f4c30da3a6e7c3906840ca12e28ad",
    "class": "build",
    "recover": "motion"
   },

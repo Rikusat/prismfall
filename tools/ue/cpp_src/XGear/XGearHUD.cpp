@@ -802,18 +802,10 @@ void AXGearHUD::DrawHUD()
 	{
 		return (A == Lock) ? FString::Printf(TEXT("▶ %s ◀"), *Name) : Name;
 	};
-	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
-	{
-		if (It->MobState == EMobState::Dead
-			|| FVector::Dist2D(It->GetActorLocation(), Eye) / M2CM > VIS_NameplateRangeM)
-		{
-			continue;
-		}
-		FString Name = It->ModelKey;
-		Name.RemoveFromStart(TEXT("MON_"));
-		DrawPlate(It->GetActorLocation() + FVector(0, 0, 320.f), PlateName(*It, Name),
-		          FColor(255, 160, 60), It->MobHpFrac());   // PE = 橙
-	}
+	// 🔴 v51 §4（docs/50・Ric 裁定）: **PE の NAME 表示は禁止・全削除** — 名前があると
+	//   Point 選定が簡単になりすぎる。価値の読みは階級発光（S橙→XL白熱）のみ =
+	//   「あの白熱は XL だ」と光を読む者が良い獲物を先に獲る（蟲毒 原則1）。
+	//   機体（ENEMY X-GEAR / RIVAL）・GUARDIAN の名札は現状維持（下のループ）。
 	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 	{
 		AXGearPawn* A = *It;

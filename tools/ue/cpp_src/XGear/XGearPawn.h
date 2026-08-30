@@ -254,6 +254,10 @@ public:
 	void ResetStepTelemetry() { StepPrevSp = 0.f; StepWinSp = -1.f; }   // リグのテレポート前に呼ぶ
 	double LastBlockContactT = -10.0;   // v49 §1: Movement が地形ブロッキング接触時刻を刻む（接触ゲート）
 	int32 StepSoftCount = 0;            // 非接触減速（ロームの律動・枯渇 = 参考のみ・ゲート外）
+	// v51 §3（docs/50・docs/13 §18.9 承認済み例外）: 蓋出現の注視カメラ（1 回・2.2s・操作非凍結）
+	float LidGazeT = 0.f;
+	void StartLidGaze() { LidGazeT = V51LidGazeTotal(); }
+	static float V51LidGazeTotal();
 	// v49 §2b.2 脱出可能性リグ（GameMode が設定 → AutoPilot 最優先で指定方向へ全速+ブースト）
 	float RigDriveT = 0.f;
 	FVector RigDriveDir = FVector::ZeroVector;

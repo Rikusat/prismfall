@@ -92,6 +92,8 @@ public:
 	int32 EscOk = 0;
 	void TickNestEscape(float Dt);
 	// v49 §6 ポッド帳簿リグ（xgear.PodTest）
+	bool bStartupFeatDone = false;   // v50.1 意図/v51 適用: 起動時詳細 [FEAT] のワンショット化
+	bool bLidGazeDone = false;       // v51 §3: 注視カメラは 1 回のみ
 	int32 PodTestPhase = 0;
 	float PodTestT = 0.f;
 	void TickPodTest(float Dt);

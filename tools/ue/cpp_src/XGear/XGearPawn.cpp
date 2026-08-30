@@ -3897,9 +3897,23 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	//    既定 -999 = 無効 = 実プレイ経路は完全に不変。
 	// v36: リーンのピッチ・オフセット層（docs/37 §2。基底 = 候補ピッチ。リーンは加算のまま）
 	// v38 §2: 基底 CAM_V10Pitch → PresetPitch（preset 0 は v10 と同値 = 既定は完全不変）
+	// v51 §3: 蓋の注視（承認済み例外 = docs/13 §18.9）。sin 包絡で上方へパンして戻る。
+	//   操作は奪わない（ヨー・走行は生きたまま）。マウス/R/T で即キャンセル（PollInputV2 側）
+	float LidPitch = 0.f;
+	if (LidGazeT > 0.f)
+	{
+		LidGazeT -= Dt;
+		const float Total = V51LidGazeTotal();
+		const float El = Total - LidGazeT;
+		float K = 1.f;
+		if (El < 0.6f) { K = El / 0.6f; }
+		else if (LidGazeT < 0.6f) { K = FMath::Max(0.f, LidGazeT / 0.6f); }
+		LidPitch = V51::LidGazePitch * FMath::SmoothStep(0.f, 1.f, K);
+	}
 	const float Pitch = (GXGearCamPitch > -900.f)
 		? GXGearCamPitch
-		: PresetPitch + LeanPitch + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
+		: PresetPitch + LeanPitch + LidPitch
+		  + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
 	// ドリフトバンクも CamV2 でのみ
 	const float RollTgt = (bDyn && bHndDrifting) ? -HndSteer * CAM_DriftBankDeg : 0.f;
 	CamRollSmooth = FMath::FInterpTo(CamRollSmooth, RollTgt, Dt, 5.f);
@@ -5934,6 +5948,11 @@ void AXGearPawn::ApplyLookOverrides()
 	}
 }
 
+float AXGearPawn::V51LidGazeTotal()
+{
+	return V51::LidGazeSec + 1.2f;   // 立ち上がり 0.6 + 保持 + 戻り 0.6
+}
+
 void AXGearPawn::PollInput(float Dt)
 {
 	MoveInputWorld = FVector::ZeroVector;
@@ -5981,6 +6000,13 @@ void AXGearPawn::PollInput(float Dt)
 	// カメラヨー（マウス X）
 	float Dx = 0.f, Dy = 0.f;
 	PC->GetInputMouseDelta(Dx, Dy);
+	// v51 §3: 注視カメラの即キャンセル（プレイヤー主権 = マウス操作 / R / T で復帰）
+	if (LidGazeT > 0.f && (FMath::Abs(Dx) > 0.15f || FMath::Abs(Dy) > 0.15f
+	    || PC->IsInputKeyDown(EKeys::R) || PC->IsInputKeyDown(EKeys::T)))
+	{
+		LidGazeT = FMath::Min(LidGazeT, 0.4f);   // 短い戻り包絡で即復帰
+		UE_LOG(LogTemp, Log, TEXT("[KING] 注視キャンセル（プレイヤー入力 = 主権優先）"));
+	}
 	AddControllerYawInput(Dx * 1.5f);
 
 	// WASD（カメラ相対 / docs/02 §1c.5 KBM 副系）

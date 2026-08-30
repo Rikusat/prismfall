@@ -65,3 +65,4 @@ data/econ_sim/
 
 # v50.1: 隔離バイナリは追跡禁止（docs/13 §16・不具合57 の隔離先）
 assets/quarantine/**/*.glb
+assets/ai_processed/guardian_motions/*.bak

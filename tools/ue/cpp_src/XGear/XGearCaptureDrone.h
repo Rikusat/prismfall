@@ -35,9 +35,14 @@ public:
 	//   「シールドを剥がす → バルーンを撃つ」の二段駆け引き（傘は全員に見える = 自機色）
 	void AttachShield(class AXGearTurfBall* Pod);
 	bool HasShield() const { return ShieldHits > 0; }
+	FVector GetHeldLoc() const;   // v51 §2: 吊られた PE の位置（ポッド吸着先・バブル中心）
 	int32 ShieldHits = 0;
 	float ShieldT = 0.f;
 	TWeakObjectPtr<class AXGearTurfBall> ShieldPod;
+	// v51 §2（docs/50）: 吊られた PE を包む**正球**バブル（球面 UV 乱流・自機色・おせんべい禁止）
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Bubble;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> BubbleMid;
+	void EndShieldVisual();
 	bool IsBalloonLive() const { return bActive && !bBalloonBurst; }
 	class AXGearPawn* GetOwnerPawn() const { return Owner.Get(); }   // v49 §6: E の吸着先判定
 	// バルーン破裂 → PE を落とす（撃墜）。妨害者に得点は入らない（Mob 側の帰属クリアが担う）

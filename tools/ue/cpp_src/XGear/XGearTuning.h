@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v50.3 (2026-08-30 Ric検収反映: オーラ全撤去(纏わせるより流す=Traffic軌跡が正典) / 巣PE分散(湧き60/95m+最小間隔7m+NN統計) / 段差残存の[STEP-FAIL]テレメトリ(障害物・段高・進入速度/角・拒否理由・措置)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v51 (2026-08-31 docs/50: §6リグ適用KEEPER/LANCER(dive/kick=執行打点) §6b石像壁MASH_02 §5正面必登±35°/2.5m §4読みの純化(金柱/PE NAME撤廃) §1巨大壁28m/s複数押し §2正球バブル §3蓋注視カメラ§18.9例外");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -588,6 +588,25 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float NestSpawnRM2   = 60.f;   // 巣内湧き半径（38 → ×1.58・管轄 90m 内 = 内率 100% 維持）
 		constexpr float MergedSpawnRM2 = 95.f;   // 統合後（70 → ×1.36・統合巣 110m 内）
 		constexpr float PESepMinM      = 7.f;    // PE 最小間隔（近すぎる湧きは再抽選 ≤6 回）
+	}
+	// ================= 🔴 v51（docs/50）=================
+	namespace V51
+	{
+		// §5 正面必登（Ric「真正面から当たった場合は必ず乗り越える」）
+		constexpr float FrontalDeg   = 35.f;   // 正面判定（進行方向と面法線のなす角）
+		constexpr float FrontalMaxM  = 2.5f;   // 高さ上限（安全弁）
+		constexpr float FrontalVzMps = 10.f;   // 必登時の上昇アシスト（2.5m を ≈0.25s で越える）
+		// §1 壁マッシュ（巨大壁 = 機体 3 個分 × 2.5 個分）
+		constexpr float WallWM       = 4.0f;   // 横幅（1.35 × 3）
+		constexpr float WallHM       = 3.4f;   // 縦幅（1.35 × 2.5）
+		constexpr float WallMps      = 28.f;   // 弾速（重い壁）
+		constexpr float WallRangeM   = 32.f;   // 飛距離
+		// §2 シールドバブル（吊られた PE を包む正球・おせんべい禁止）
+		constexpr float BubbleK      = 1.25f;  // PE 差し渡し比
+		constexpr float BubbleFlow   = 2.2f;   // 球面 UV 乱流の流速
+		// §3 蓋の注視カメラ（docs/13 §18.9 承認済み例外）
+		constexpr float LidGazeSec   = 2.2f;   // フレーミング時間
+		constexpr float LidGazePitch = 38.f;   // 上方パン角（緩やか）
 	}
 	constexpr float SMTX_GreenLm     = 5200.f;
 

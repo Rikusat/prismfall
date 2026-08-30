@@ -878,11 +878,15 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 				if (MaxDim > 2.0f && MaxDim < 100.f)
 				{
 					++NBigActor;
+					// v50.1 意図/v51 適用: F2 は走路が大型セグメント数百個 → 12 件で打ち切り
+					if (NBigActor <= 12)
+					{
 					UE_LOG(LogTemp, Warning,
 					       TEXT("[FEAT] t=%.0fs 大型可視: class=%s mesh=%s %.2fm at (%.0f,%.0f,%.0f)m"),
 					       SessionTime(), *A->GetClass()->GetName(), *MeshName, MaxDim,
 					       A->GetActorLocation().X / M2CM, A->GetActorLocation().Y / M2CM,
 					       A->GetActorLocation().Z / M2CM);
+					}
 				}
 			}
 		}
@@ -903,8 +907,11 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			       SessionTime(), bVpFocus ? 1 : 0, PC0->bShowMouseCursor ? 1 : 0);
 		}
 		// 以下は従来の「要撤去 大球体（既知良好を除く）」ゲート = 起動時 1 回だけ詳細を出す
-		if (SessionTime() < 40.f)
+		// 🔴 v50.1 意図の再適用（v51 で発覚: 初回編集は bg 連結でサイレント不適用）: 実装は
+		//   「t<40 の毎 Tick」で流れ続けていた → ワンショット化 = コメントと実装の一致
+		if (SessionTime() < 40.f && !bStartupFeatDone)
 		{
+			bStartupFeatDone = true;
 		// 🔴 要撤去 census: レベル/コードを問わず、**大きな球体メッシュ**を全アクタから探す。
 		//   AXGearOrb（残骸粒 0.18m）/ turf STD_PROXY（1.2m）/ ネット球（0.2m）は既知の小球。
 		//   これらの既知クラスを除き、**engine Sphere で世界サイズ > 1.5m** のものは「あってはならない」。
@@ -2427,6 +2434,23 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 		if (!A)
 		{
 			return;
+		}
+
+		// 🔴 v51 §3（docs/50・docs/13 §18.9 承認済み例外）: 蓋出現の注視カメラ（1 回のみ）
+		if (!bLidGazeDone)
+		{
+			bLidGazeDone = true;
+			if (APlayerController* GzPC = GetWorld()->GetFirstPlayerController())
+			{
+				if (AXGearPawn* GzP = Cast<AXGearPawn>(GzPC->GetPawn()))
+				{
+					GzP->StartLidGaze();
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[KING] 注視カメラ開始（%.1fs・キャンセル可・操作非凍結 = §18.9 例外）"),
+					       V51::LidGazeSec);
+				}
+			}
+			Announce(1, TEXT("天が閉じた"));
 		}
 		A->SetMobility(EComponentMobility::Movable);
 		// 🔴 v48.2（不具合54.1 真因）: 「当たり判定なし」を**物理で保証** — StaticMeshActor 既定は
@@ -4192,6 +4216,7 @@ void AXGearF1GameMode::SpawnChordWalls(int32 Idx, bool bBlocking)
 		{
 			continue;
 		}
+		W->Tags.Add(FName(TEXT("XG_NOCLIMB")));   // v51 §5: 弦封鎖壁 = 正面必登の除外（登れてはならない）
 		UStaticMeshComponent* MC = W->GetStaticMeshComponent();
 		MC->SetMobility(EComponentMobility::Movable);
 		if (Cube)

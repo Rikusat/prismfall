@@ -85,7 +85,7 @@ KEYS = [
     # "ITEM_NET_01",
     # 🔴 v48 §4: マッシュ（Ric 生成・原色維持 = 赤/白が識別色・無彩色規約の対象外〔台帳明記〕。
     # verbatim 複製 = 寸法はランタイム正規化 MashSpanM が担う = semtex と同法）
-    "ITEM_MASH_01",
+    "ITEM_MASH_02",   # v51 §6b: 石像へ再作成（旧 01 は Ric 削除済み）
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}

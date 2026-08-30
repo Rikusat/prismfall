@@ -56,19 +56,19 @@ static UStaticMesh* ResolveItemContentMesh(EXGearItemKind K)
 		? TEXT("/Game/XGear/AI/ITEM_SPEED_01/ITEM_SPEED_01_ai/StaticMeshes/ITEM_SPEED_01_ai.ITEM_SPEED_01_ai")
 		: (I == 1)
 		? TEXT("/Game/XGear/AI/ITEM_NET_01/ITEM_NET_01_ai/StaticMeshes/ITEM_NET_01_ai.ITEM_NET_01_ai")
-		: TEXT("/Game/XGear/AI/ITEM_MASH_01/ITEM_MASH_01_ai/StaticMeshes/ITEM_MASH_01_ai.ITEM_MASH_01_ai");
+		: TEXT("/Game/XGear/AI/ITEM_MASH_02/ITEM_MASH_02_ai/StaticMeshes/ITEM_MASH_02_ai.ITEM_MASH_02_ai");
 	if (UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, P))
 	{
 		SM->AddToRoot();   // 不具合39 規約（docs/34 §9）: プロセス寿命キャッシュは GC ルート固定
 		const FVector Span = SM->GetBounds().BoxExtent * 2.f / M2CM;
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[ITEM] glb 中身 %s uasset 実測 資産寸=(%.2f, %.2f, %.2f)m → ランタイム正規化 0.5m"),
-		       I == 0 ? TEXT("ITEM_SPEED_01") : (I == 1 ? TEXT("ITEM_NET_01") : TEXT("ITEM_MASH_01")), Span.X, Span.Y, Span.Z);
+		       I == 0 ? TEXT("ITEM_SPEED_01") : (I == 1 ? TEXT("ITEM_NET_01") : TEXT("ITEM_MASH_02")), Span.X, Span.Y, Span.Z);
 		Cached[I] = SM;
 		return SM;
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[ITEM] %s glb なし → プロキシ意匠で続行（到着後 02 KEYS を解禁）"),
-	       I == 0 ? TEXT("ITEM_SPEED_01") : (I == 1 ? TEXT("ITEM_NET_01") : TEXT("ITEM_MASH_01")));
+	       I == 0 ? TEXT("ITEM_SPEED_01") : (I == 1 ? TEXT("ITEM_NET_01") : TEXT("ITEM_MASH_02")));
 	return nullptr;
 }
 
@@ -135,7 +135,7 @@ void AXGearItemPickup::SetKind(EXGearItemKind K)
 	else if (ItemKind == EXGearItemKind::Mash)
 	{
 		// 🔴 v48 §4: マッシュ = 赤ブロック + 白タイル 2 穴（Ric 意匠のプロキシ。glb 到着済み =
-		//   ResolveItemContentMesh が ITEM_MASH_01 を返せばそちらが優先される）
+		//   ResolveItemContentMesh が ITEM_MASH_02 を返せばそちらが優先される）
 		UStaticMeshComponent* R = Mk(TEXT("SilR"), TEXT("/Engine/BasicShapes/Cube.Cube"),
 		                             FVector(0.f, 0.f, 2.f), FVector(0.30f, 0.20f, 0.14f),
 		                             FRotator::ZeroRotator);

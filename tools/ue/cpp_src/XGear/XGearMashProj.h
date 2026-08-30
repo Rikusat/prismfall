@@ -1,9 +1,9 @@
-// XGearMashProj — 🔴 v48 §4 マッシュ弾（docs/48 / 正典名 MASH / ログ [MASH]）
+// XGearMashProj — v48 §4 マッシュ弾 → 🔴 v51 §1（docs/50）**巨大壁の射出**
 //
-// カーソル方向へ直進（セムテックスの放物線と軌道で差別化）。命中 = 機体のみ
-// 硬直 1.2s + 押出 15m 級（HP 不変 = 死の経路不変）。PE・Guardian・王・ドローン無効。
-// 弾体 = ITEM_MASH_01 glb（赤/白 = 原色維持・無彩色規約の対象外）/ 無ければ赤白プロキシ。
-// §2b.2: 視認可能（赤白の識別色が飛ぶ）・非致死・ダッシュ回避可。
+// 壁（4.0×3.4m = 機体 3×2.5 個分）がカーソル方向へ直進 28m/s・32m。進路上の**全機体**を
+// 押しのける（硬直 1.2s + 押出・複数同時 = 面の排除・壁は貫通続行）。HP 不変。
+// PE・Guardian・王・ドローン・バルーンはすり抜け（クラス走査の構造保証）。
+// 弾体 = ITEM_MASH_02（石像 = §6b）+ エッジ発光バー（夜間視認 = §2b.2）。
 
 #pragma once
 
@@ -31,4 +31,5 @@ private:
 	FVector Vel = FVector::ZeroVector;
 	float LifeT = 0.f;
 	float LifeMax = 1.2f;
+	TSet<TWeakObjectPtr<AXGearPawn>> Pushed;   // v51 §1: 複数押しのけの一回性（同一機の多重適用防止）
 };

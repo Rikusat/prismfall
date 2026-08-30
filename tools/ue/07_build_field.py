@@ -463,6 +463,33 @@ return tint.rgb * mask * (core + body + edge * 0.85) * 1.5
     eal.save_asset(f"{MAT_DIR}/M_XG_GazeDecal")
     unreal.log("✅ v50.1 material: M_XG_GazeDecal（視線コーンのデカール化）")
 
+    # v51 §2（docs/50）: シールドバブル材 — Coronal の転生先。球面 UV 上で sin オクターブ乱流を
+    # 2D に流す（レイマーチ不要）。吊られた PE を包む**正球**（おせんべい禁止 = スケールは C++ が等方で保証）
+    BUBBLE_HLSL = """
+float u = uv.x * 6.28318;
+float v = uv.y * 3.14159;
+float t2 = tm * flowSpd;
+float a = 1.0;
+float tb = 0.0;
+float2 pp = float2(u * 2.0 - t2, v * 2.6 + 0.35 * t2);
+for (int o = 0; o < 4; o++)
+{
+    tb += a * sin(pp.x + sin(pp.y * 1.4));
+    pp = pp * 1.9 + float2(1.7, 3.1);
+    a *= 0.55;
+}
+float wisp = pow(saturate(0.5 + 0.5 * tb), 3.0);
+float pole = sin(v);
+float3 col = tint.rgb * (0.10 + 1.5 * wisp) * (0.35 + 0.65 * pole);
+return tanh(col * 1.2) * 0.55;
+"""
+    make_custom_mat(
+        "M_XG_Bubble", BUBBLE_HLSL,
+        [("uv", _texcoord), ("tm", _time),
+         ("tint", _vparam("BubbleTint", (0.35, 0.55, 2.0, 1.0))),
+         ("flowSpd", _sparam("FlowSpd", 2.2))])
+    unreal.log("✅ v51 material: M_XG_Bubble（PE を包む正球バブル）")
+
     m_zone = {z: make_simple_mat(f"M_F1_Ore2_{z}", (0.02, 0.02, 0.03), 0.3,
                                  emis_rgb=ZONE_HUE[z], emis_k=2.8) for z in ZONE_HUE}
 

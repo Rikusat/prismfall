@@ -196,11 +196,52 @@ float AXGearCaptureDrone::BalloonHitRM() const
 	return DRONE_BalloonRM;
 }
 
+FVector AXGearCaptureDrone::GetHeldLoc() const
+{
+	return Held.IsValid() ? Held->GetActorLocation() : GetActorLocation();
+}
+
+void AXGearCaptureDrone::EndShieldVisual()
+{
+	if (Bubble)
+	{
+		Bubble->DestroyComponent();
+		Bubble = nullptr;
+	}
+}
+
 void AXGearCaptureDrone::AttachShield(AXGearTurfBall* Pod)
 {
 	ShieldHits = TURF_ShieldHits;
 	ShieldT = TURF_ShieldSec;
 	ShieldPod = Pod;
+	// 🔴 v51 §2（docs/50）: 吊られた PE を包む**正球**バブル（サイズ = PE 差し渡し ×1.25・
+	//   等方スケール = おせんべい禁止の構造保証・空中要素 = 球体禁止法の明示的例外 §20.5）
+	EndShieldVisual();
+	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	UMaterialInterface* BM = LoadObject<UMaterialInterface>(
+		nullptr, TEXT("/Game/XGear/Materials/M_XG_Bubble.M_XG_Bubble"));
+	if (Sphere && BM)
+	{
+		BubbleMid = UMaterialInstanceDynamic::Create(BM, this);
+		BubbleMid->SetVectorParameterValue(TEXT("BubbleTint"), Tint);
+		Bubble = NewObject<UStaticMeshComponent>(this, TEXT("ShieldBubble"));
+		Bubble->SetupAttachment(RootComponent);
+		Bubble->RegisterComponent();
+		Bubble->SetStaticMesh(Sphere);
+		Bubble->SetMaterial(0, BubbleMid);
+		Bubble->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Bubble->SetCastShadow(false);
+		Bubble->SetUsingAbsoluteLocation(true);
+		Bubble->SetUsingAbsoluteScale(true);
+		const float SpanM = Held.IsValid() ? FMath::Max(1.2f, Held->GameplaySpanM()) : 2.0f;
+		const float RCm = SpanM * V51::BubbleK * 0.5f * M2CM;
+		Bubble->SetWorldScale3D(FVector(RCm / 50.f));   // 等方 = 正球
+		Bubble->SetWorldLocation(GetHeldLoc());
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[TURF] バブル展開: PE 差し渡し %.2fm × %.2f = 球径 %.2fm（正球 = 等方スケール）"),
+		       SpanM, V51::BubbleK, SpanM * V51::BubbleK);
+	}
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[TURF] 吸着 → シールド展開（%d 発 / %.0fs / CD %.0fs / 主 %s）— 獲る・守る・奪うの三角"),
 	       ShieldHits, ShieldT, TURF_CDSec, Owner.IsValid() ? *Owner->GetName() : TEXT("?"));
@@ -223,6 +264,7 @@ void AXGearCaptureDrone::BurstBalloon(AXGearPawn* By)
 		       Owner.IsValid() ? *Owner->GetName() : TEXT("?"));
 		if (ShieldHits <= 0)
 		{
+			EndShieldVisual();
 			if (AXGearTurfBall* Pod = ShieldPod.Get())
 			{
 				Pod->PodFizzle(TEXT("撃ち切り（2 発吸収）"));
@@ -263,12 +305,17 @@ void AXGearCaptureDrone::Tick(float Dt)
 		return;
 	}
 	// v49 §6: シールドの時間切れ（撃ち切りは BurstBalloon 側）
+	if (Bubble && Held.IsValid())
+	{
+		Bubble->SetWorldLocation(GetHeldLoc());   // v51 §2: 吊られた PE に正確追従
+	}
 	if (ShieldHits > 0)
 	{
 		ShieldT -= Dt;
 		if (ShieldT <= 0.f)
 		{
 			ShieldHits = 0;
+			EndShieldVisual();
 			if (AXGearTurfBall* Pod = ShieldPod.Get())
 			{
 				Pod->PodFizzle(TEXT("時間切れ"));
@@ -302,6 +349,7 @@ void AXGearCaptureDrone::Tick(float Dt)
 
 void AXGearCaptureDrone::Despawn(bool bScored)
 {
+	EndShieldVisual();   // v51 §2: バブルの後始末（得点到達/撃墜どちらの消滅でも）
 	if (!bActive)
 	{
 		return;

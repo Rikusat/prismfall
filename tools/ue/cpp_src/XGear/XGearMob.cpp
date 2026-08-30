@@ -774,30 +774,16 @@ void AXGearMob::MakeGold()
 	{
 		MobHeadlight->SetLightColor(Gold);
 	}
-	// 個体に**追従**する金の光柱（光の語彙: turf=自機色細柱 / 執行=白柱 / オーブ=白柱 5s / **金=金柱 30s**）
-	if (UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr,
-	                                               TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
-	{
-		UStaticMeshComponent* P = NewObject<UStaticMeshComponent>(this, TEXT("GoldPillar"));
-		P->SetupAttachment(RootComponent);
-		// 傾斜姿勢（slope align）で柱が傾かない・親スケールに歪まないよう回転/スケールは絶対
-		P->SetUsingAbsoluteRotation(true);
-		P->SetUsingAbsoluteScale(true);
-		P->RegisterComponent();
-		P->SetStaticMesh(Cyl);
-		P->SetRelativeLocation(FVector(0, 0, EVT_GoldPillarHM * 0.5f * M2CM));
-		P->SetWorldScale3D(FVector(EVT_GoldPillarR, EVT_GoldPillarR, EVT_GoldPillarHM));
-		P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		P->SetCastShadow(false);
-		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, FLinearColor(1.5f, 1.05f, 0.22f), 2.6f))
-		{
-			P->SetMaterial(0, Mid);
-		}
-		GoldPillar = P;
-	}
+	// 🔴 v51 §4（docs/50・Ric 裁定）: **金柱は撤廃** — 金 PE の告知 = 本体の金発光 +
+	//   戦況アナウンスのみ（柱状ライトは PE から全廃 = 読みの純化）。
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[MOB] %s **金に変異**（×%.0f 点 / %.0fs / 追従柱 %.0fm）— 強制的な交差点"),
-	       *ModelKey, EVT_GoldScoreMul, EVT_GoldDurSec, EVT_GoldPillarHM);
+	       TEXT("[MOB] %s **金に変異**（×%.0f 点 / %.0fs / 柱なし = 本体金発光のみ v51 §4）— 強制的な交差点"),
+	       *ModelKey, EVT_GoldScoreMul, EVT_GoldDurSec);
+	// v51 §4: 告知はアナウンスが担う（柱の代替・事実のみ = §2.1）
+	if (AXGearF1GameMode* AGm = AXGearF1GameMode::Get(GetWorld()))
+	{
+		AGm->Announce(2, TEXT("金の獲物が現れた"));
+	}
 }
 
 // 🔴 v43 §2b ラストゴールド: 期限なしの金。捕獲されるまで金のまま（300s の逆転の一手が消えない）

@@ -34,6 +34,7 @@ AXGearTendril::AXGearTendril()
 
 void AXGearTendril::BeginPlay()
 {
+	Tags.Add(FName(TEXT("XG_NOCLIMB")));   // v51 §5: 王の顕現物 = 正面必登の除外
 	Super::BeginPlay();
 	BaseZ = GetActorLocation().Z;
 	// ---- v24: 受領アセット `KING_PILLAR_01` を使う（スロット方式）----------------------
