@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v50.2 (2026-08-30 Ric差し戻し対応: 視線デカール抑制=地面のみ薄層+ReceivesDecals off+ミニフォーカス(縁環=AggroR維持) / オーラ帯型再設計=球殻レイマーチ廃止→回転帯+2Dウィスプ+画面占有機械判定");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v50.3 (2026-08-30 Ric検収反映: オーラ全撤去(纏わせるより流す=Traffic軌跡が正典) / 巣PE分散(湧き60/95m+最小間隔7m+NN統計) / 段差残存の[STEP-FAIL]テレメトリ(障害物・段高・進入速度/角・拒否理由・措置)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -582,20 +582,12 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr int32 TrailMax      = 48;     // リングバッファ（≈2.4s ぶん）
 		constexpr float TrailScrollK  = 2.2f;   // 加齢スクロール速度 → 材 ScrollK
 		constexpr float TrailDashSpd  = 6.0f;   // 破線パルス速度 → 材 DashSpd
-		// オーラ（Coronal 技法 = sin オクターブ乱流 + リング殻の体積累積・軸 = スピン軸）
-		constexpr float AuraRadiusM   = 1.35f;  // 殻半径（機体全幅級に外接）
-		constexpr float AuraGain      = 2.4f;
-		constexpr float AuraSteps1    = 12.f;   // xgear.AuraFx 1 の歩数
-		constexpr float AuraSteps2    = 16.f;   // xgear.AuraFx 2 の歩数
-		constexpr float AuraLodFarM   = 60.f;   // （v50.2 帯型化で未使用・履歴）
-		constexpr float AuraStepsFar  = 6.f;    // （同上）
-		// v50.2 帯型オーラ（球殻レイマーチ廃止 = Ric 差し戻し）
-		constexpr float BandRadiusK   = 1.20f;  // 機体バウンズ比（1.1〜1.3 の中央）
-		constexpr float BandHeightK   = 0.55f;  // 胴回りのみ（バウンズ高の半分強）
-		constexpr float BandGain1     = 1.0f;   // Lv1 薄い纏い
-		constexpr float BandGain2     = 1.8f;   // Lv2 濃い顕現
-		constexpr float BandFlowSpd   = 2.4f;   // ウィスプ流速（Lv2 = ×1.6・向き = スピン方向）
-		constexpr float BandCoverMax  = 0.14f;  // チェイスカム画面占有の CFG 上限（機械判定）
+		// （v50.3: オーラ系定数は全撤去 = Ric 裁定。v50 導入 → v50.2 帯型 → v50.3 退役。
+		//   教訓「纏わせるより、流す」— 流体の言語は上の Trail 系 = Traffic 軌跡が恒久正典）
+		// §2 v50.3 巣の PE 分散（Ric「集まりすぎ」。巣システム・70/30・可読性は不変）
+		constexpr float NestSpawnRM2   = 60.f;   // 巣内湧き半径（38 → ×1.58・管轄 90m 内 = 内率 100% 維持）
+		constexpr float MergedSpawnRM2 = 95.f;   // 統合後（70 → ×1.36・統合巣 110m 内）
+		constexpr float PESepMinM      = 7.f;    // PE 最小間隔（近すぎる湧きは再抽選 ≤6 回）
 	}
 	constexpr float SMTX_GreenLm     = 5200.f;
 

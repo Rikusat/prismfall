@@ -5156,10 +5156,7 @@ void AXGearPawn::TickStealth(float Dt)
 	{
 		Trail->SetTrailHidden(bNow);
 	}
-	if (Aura)
-	{
-		Aura->SetAuraHidden(bNow);   // v50: 消灯はオーラも消す（隠密の完全性）
-	}
+
 	if (Headlight)
 	{
 		// ⚠ 既存の xgear.Headlight 同期と競合しないよう、消灯中は同期側を素通りさせる（下の Tick 参照）
@@ -5307,10 +5304,7 @@ void AXGearPawn::SetupVisualV8()
 	Trail = NewObject<UXGearTrailComponent>(this, TEXT("Trail"));
 	Trail->RegisterComponent();
 	Trail->SetTrailColor(Faction);
-	// v50: 機体オーラ（Coronal 殻・既定 OFF = xgear.AuraFx 0。Ric 承認後に既定化）
-	Aura = NewObject<UXGearAuraComponent>(this, TEXT("Aura"));
-	Aura->RegisterComponent();
-	Aura->SetAuraTint(Faction);
+	// v50.3: オーラは全撤去（Ric 裁定・退役記録 = docs/49 §4）— 流体の言語は Traffic 軌跡が担う
 
 	// v8.1 G-15 → v9 ロースター対応: GearModelKey（GameMode が spawn 時に指定）優先。
 	// 未指定は既定（player=EVO_01 / agent=R01・fallback あり）

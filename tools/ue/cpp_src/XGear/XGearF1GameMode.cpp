@@ -231,6 +231,12 @@ static FAutoConsoleVariableRef CVarXGearGateTest(
 	TEXT("rig only: spawn the two masked-half proxies at this session second (0 = off)"));
 
 // ================= v31 展開の高速化と退屈の殺害（docs/26 §10）=========================
+// 🔴 v50.3 §2: 巣の PE 分散（1=拡大+最小間隔〔既定〕/ 0=v49 分布 = before 統計の対照群）
+static int32 GXGearNestSpread = 1;
+static FAutoConsoleVariableRef CVarXGearNestSpread(
+	TEXT("xgear.NestSpread"), GXGearNestSpread,
+	TEXT("v50.3: 1=巣内湧き半径 60/95m + PE 最小間隔 7m（既定）/ 0=v49 分布（対照群）"), ECVF_Cheat);
+
 // 🔴 マスタートグル。0 = v30 の時間割・管轄 70m・事件/遊撃/金PE/群れ反撃 なし（対照群）。
 //    無圧時間率の A/B（タスク5）は同一ビルドでこれを切り替えて測る（計器は両群で同じ）。
 static int32 GXGearV31 = 1;
@@ -3170,11 +3176,38 @@ void AXGearF1GameMode::V43RespawnSpec(AXGearMob* Mob, FString& OutKey, FVector& 
 				Ni = FMath::RandRange(0, 2);   // 残りは 3 巣へ等分（肥えた巣以外にも獲物は居る）
 			}
 			const FVector C = V47ZoneCenters[Ni];
-			const float Ang = FMath::FRandRange(0.f, 2.f * PI);
-			const float R = FMath::FRandRange(6.f, bMerged ? V49::MergedSpawnRM : V47::HuntZoneRM)
-				* M2CM;
-			OutLocCm = FVector(C.X + FMath::Cos(Ang) * R, C.Y + FMath::Sin(Ang) * R,
-			                   Mob->GetActorLocation().Z);
+			// v50.3 §2（Ric「集まりすぎ」）: 半径拡大 + **最小間隔**（近すぎたら再抽選 ≤6 回・
+			//   全滅なら最後の候補 = 湧き自体は必ず成立）。巣・70/30・可読性は不変
+			const float MaxR = GXGearNestSpread
+				? (bMerged ? V50::MergedSpawnRM2 : V50::NestSpawnRM2)
+				: (bMerged ? V49::MergedSpawnRM : V47::HuntZoneRM);
+			FVector Cand = FVector::ZeroVector;
+			for (int32 Try = 0; Try < 6; ++Try)
+			{
+				const float Ang = FMath::FRandRange(0.f, 2.f * PI);
+				const float R = FMath::FRandRange(6.f, MaxR) * M2CM;
+				Cand = FVector(C.X + FMath::Cos(Ang) * R, C.Y + FMath::Sin(Ang) * R,
+				               Mob->GetActorLocation().Z);
+				if (!GXGearNestSpread)
+				{
+					break;
+				}
+				bool bTooClose = false;
+				for (TActorIterator<AXGearMob> Sep(GetWorld()); Sep; ++Sep)
+				{
+					if (*Sep != Mob && Sep->MobState != EMobState::Dead
+					    && FVector::Dist2D(Sep->GetActorLocation(), Cand) / M2CM < V50::PESepMinM)
+					{
+						bTooClose = true;
+						break;
+					}
+				}
+				if (!bTooClose)
+				{
+					break;
+				}
+			}
+			OutLocCm = Cand;
 			bRelocate = true;
 			++NestSpawnN;
 		}
@@ -3310,6 +3343,41 @@ void AXGearF1GameMode::TickNests(float Dt)
 			       T, V49::MergedRM, V49::MergedSectorDeg, V49::MergedOrbitSec,
 			       V49::MergedShareK * 100.f);
 			Announce(1, TEXT("巣がひとつになった"));
+		}
+	}
+	// v50.3 §2 検証: PE 最近傍距離の中央値（30s 毎 = before/after 統計の分子）
+	NestDistT += Dt;
+	if (NestDistT >= 30.f)
+	{
+		NestDistT = 0.f;
+		TArray<FVector> Ps;
+		for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
+		{
+			if (Mi->MobState != EMobState::Dead && !Mi->IsLevitating())
+			{
+				Ps.Add(Mi->GetActorLocation());
+			}
+		}
+		if (Ps.Num() >= 4)
+		{
+			TArray<float> NN;
+			for (int32 i = 0; i < Ps.Num(); ++i)
+			{
+				float Best = 1e12f;
+				for (int32 j = 0; j < Ps.Num(); ++j)
+				{
+					if (i != j)
+					{
+						Best = FMath::Min(Best, float(FVector::Dist2D(Ps[i], Ps[j])));
+					}
+				}
+				NN.Add(Best / M2CM);
+			}
+			NN.Sort();
+			UE_LOG(LogTemp, Log,
+			       TEXT("[NEST-DIST] t=%.0fs PE %d 体: 最近傍距離 中央値 %.1fm / p25 %.1f / p75 %.1f（spread=%d）"),
+			       SessionTime(), Ps.Num(), NN[NN.Num() / 2], NN[NN.Num() / 4],
+			       NN[NN.Num() * 3 / 4], GXGearNestSpread);
 		}
 	}
 	// 時系列ログ（15s）: 中心座標・各番人の巣距離と状態（§8 = 常に周回半径内の検証材料）

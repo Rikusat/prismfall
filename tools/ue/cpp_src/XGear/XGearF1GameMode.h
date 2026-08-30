@@ -77,6 +77,7 @@ public:
 	TWeakObjectPtr<AActor> NestLightA[3];   // 巣リング光（管轄光）— 巣と一緒に這う
 	int32 NestPhase = 0;                    // 0=定位置 / 1=這い / 2=統合済み
 	float NestLogT = 0.f;
+	float NestDistT = 0.f;   // v50.3 §2: NN 距離統計
 	int32 NestSpawnN = 0;
 	int32 ScatterSpawnN = 0;   // [NEST-SHARE] 70/30→85/15 の実測
 	bool bNestShareCut = false;   // 統合の瞬間に集計窓を切る

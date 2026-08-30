@@ -81,34 +81,9 @@ private:
 	bool bReady = false;
 };
 
-// 🔴 v50: 機体オーラ（Coronal 移植 = sin オクターブ乱流 + リング殻の体積累積・軸 = スピン軸）。
-//   殻球メッシュ + M_XG_Aura（Custom HLSL レイマーチ 12〜16 歩）。xgear.AuraFx 0=OFF（既定）/1/2。
-//   既定化は Ric 承認後（段階実写で判定）。LOD = 遠距離は歩数を落とす。
-UCLASS(ClassGroup = (XGear))
-class XGEAR5_API UXGearAuraComponent : public UActorComponent
-{
-	GENERATED_BODY()
-
-public:
-	UXGearAuraComponent();
-	virtual void BeginPlay() override;
-	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
-	                           FActorComponentTickFunction* ThisTickFunction) override;
-	void SetAuraTint(const FLinearColor& Color);
-	void SetAuraHidden(bool bHidden);   // 消灯（stealth）連動
-
-private:
-	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Shell;
-	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Mid;
-	int32 CurLv = -1;
-	float CurFlow = 0.f;
-	float SizeT = 0.f;    // 帯寸法の実バウンズ追従（1s）
-	float CoverT = 3.f;   // 画面占有の機械判定（自機・10s）
-	bool bExternHidden = false;
-	bool bReady = false;
-};
-
-XGEAR5_API int32 XGearAuraFxLevel();
+// 🔴 v50.3: 機体オーラ（v50 導入 → v50.2 帯型再設計 → **v50.3 全撤去** = Ric 裁定）。
+//   球殻ドーム・回転帯の 2 案とも視覚不合格。教訓 =「纏わせるより、流す — 流体の言語は軌跡が担う」。
+//   Traffic 軌跡（UXGearTrailComponent）が流体表現の正典（xgear.TrailFx 1 恒久既定 = docs/16）。
 
 // （v9.2: 床サイリウム AXGearGroundDots は撤去 — Ric 指示で「機体ライト」方針へ転換 = docs/16）
 

@@ -343,31 +343,7 @@ for (int i = 0; i < 7; i++)
 col = tanh(col / 14.0);
 return col * col * 6.0 * fade;
 """
-    # Coronal 技法の v50.2 再設計（Ric 差し戻し「球型・視界の邪魔」）: 球殻レイマーチを**廃止**し、
-    # **スピン軸まわりの薄い回転帯 + 刃先から流れる 2D ウィスプ**へ（sin オクターブは帯 UV 上で流す =
-    # レイマーチ不要・軽量）。メッシュは扁平スフィア（緯度帯マスク = ドームとして読めない）。
-    AURA_HLSL = """
-float band = smoothstep(0.18, 0.34, uv.y) * (1.0 - smoothstep(0.66, 0.82, uv.y));
-if (band <= 0.001) { return float3(0, 0, 0); }
-float u = uv.x * 6.28318;
-float t2 = tm * flowSpd;
-float a = 1.0;
-float tb = 0.0;
-float2 pp = float2(u * 2.0 - t2, uv.y * 9.0);
-for (int o = 0; o < 4; o++)
-{
-    tb += a * sin(pp.x + sin(pp.y * 1.4));
-    pp = pp * 1.9 + float2(1.7, 3.1);
-    a *= 0.55;
-}
-float wisp = pow(saturate(0.5 + 0.5 * tb), 3.0);
-float fil = pow(wisp, 1.0 + 3.0 * (1.0 - dens));
-float3 col = tint.rgb * band * (0.22 + 1.7 * fil);
-float camFade = saturate((length(cam - objp) - auraR - 300.0) / 450.0);
-camFade = 0.15 + 0.85 * camFade;
-return tanh(col * gain) * camFade;
-"""
-
+    # v50.3: M_XG_Aura は**退役**（オーラ全撤去 = Ric 裁定。Traffic 軌跡が流体の正典）
     def make_custom_mat(name, hlsl, in_wires, scalar_defaults=(), vector_defaults=(), defines=None):
         """Custom HLSL 材。in_wires = [(input_name, expr_factory)]・常時 delete→create（skip-if-exists 病の禁止）"""
         path = f"{MAT_DIR}/{name}"
@@ -459,12 +435,6 @@ return tanh(col * gain) * camFade;
          ("lifeSec", _sparam("LifeSec", 1.6)),
          ("wpos", _wpos), ("cam", _campos)],
         [], [])
-    make_custom_mat(
-        "M_XG_Aura", AURA_HLSL,
-        [("uv", _texcoord), ("wpos", _wpos), ("cam", _campos), ("objp", _objpos),
-         ("tm", _time), ("tint", _vparam("AuraTint", (0.4, 0.6, 2.0, 1.0))),
-         ("auraR", _sparam("AuraR", 135.0)), ("flowSpd", _sparam("FlowSpd", 2.4)),
-         ("dens", _sparam("Dens", 0.55)), ("gain", _sparam("Gain", 1.0))])
     unreal.log("✅ v50 materials: M_XG_Traffic / M_XG_Aura（Custom HLSL・常時再作成）")
 
     # ---- 🔴 v50.1: 視線デカール材（スポット 3 灯の置換 = 60fps 回復の主レバー）----

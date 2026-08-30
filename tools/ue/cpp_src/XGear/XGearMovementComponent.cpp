@@ -201,23 +201,30 @@ float UXGearMovementComponent::GroundZSloped(const FVector& V) const
 	return Best;
 }
 
-bool UXGearMovementComponent::CanStepOver(const FHitResult& Hit, float& OutRiseM) const
+bool UXGearMovementComponent::CanStepOver(const FHitResult& Hit, float& OutRiseM,
+                                          const TCHAR** OutWhy) const
 {
+	const TCHAR* Dummy = nullptr;
+	const TCHAR*& Why = OutWhy ? *OutWhy : Dummy;
+	Why = nullptr;
 	// v49 §1（真因是正・その2の判定）: 接触した段が乗越え高（BoostStepM + 余裕）以内かを、
 	//   **乗越え上限の高さの水平トレース**で判定する。縦プローブは高い壁の裏面をすり抜けて
 	//   床を拾い「登れる」と誤認するため使わない。境界壁 XG_WALL・機体/番人（Pawn）は対象外。
 	if (Hit.GetActor()
 	    && (Hit.GetActor()->ActorHasTag(FName(TEXT("XG_WALL"))) || Hit.GetActor()->IsA<APawn>()))
 	{
+		Why = Hit.GetActor()->IsA<APawn>() ? TEXT("Pawn") : TEXT("境界壁XG_WALL");
 		return false;
 	}
 	if (Hit.Normal.Z < -0.1f)   // 下向き面（庇）は乗れない
 	{
+		Why = TEXT("庇（下向き面）");
 		return false;
 	}
 	const FVector HDir = FVector(Velocity.X, Velocity.Y, 0.f).GetSafeNormal();
 	if (HDir.IsNearlyZero() || !UpdatedComponent)
 	{
+		Why = TEXT("水平速度ゼロ");
 		return false;
 	}
 	float R = 35.f;
@@ -234,6 +241,7 @@ bool UXGearMovementComponent::CanStepOver(const FHitResult& Hit, float& OutRiseM
 	if (GetWorld()->LineTraceSingleByChannel(Blk, From, From + HDir * (R + 80.f),
 			ECC_Visibility, TQ))
 	{
+		Why = TEXT("乗越え高で塞がり（段高 > 1.3m or 上も壁）");
 		return false;   // 乗越え高でもまだ塞がっている = 段ではなく壁
 	}
 	OutRiseM = (Hit.ImpactPoint.Z - G) / M2CM;
@@ -406,12 +414,39 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	const bool bTerrainWave = Hit.IsValidBlockingHit() && bAssist
 		&& Hit.Normal.Z >= 0.35f && Hit.GetActor()
 		&& Hit.GetActor()->ActorHasTag(FName(TEXT("XG_DECK")));
-	if (bTerrainWave && CanStepOver(Hit, StepRiseM))
+	const TCHAR* FailWhy = nullptr;
+	const bool bClimbable = Hit.IsValidBlockingHit()
+		&& CanStepOver(Hit, StepRiseM, &FailWhy);
+	// 🔴 v50.3 §3（Ric「たまに登れない」）: 乗越え**失敗**を条件つきで全記録 — 障害物・段高・
+	//   進入速度・進入角・拒否理由・その後の措置（カロム/反発/投影）。0.5s レート制限・プレイヤーのみ
+	if (Hit.IsValidBlockingHit() && bAssist && !bClimbable && !bTerrainWave
+	    && Cast<APlayerController>(P->GetController())
+	    && GetWorld()->GetTimeSeconds() - StepFailLogT > 0.5)
 	{
-		// 平坦な天面あり = 段差型（従来パス）
+		StepFailLogT = GetWorld()->GetTimeSeconds();
+		const FVector Vd = FVector(Velocity.X, Velocity.Y, 0.f).GetSafeNormal();
+		const FVector Nh = FVector(-Hit.Normal.X, -Hit.Normal.Y, 0.f).GetSafeNormal();
+		const float EntryDeg = FMath::RadiansToDegrees(
+			FMath::Acos(FMath::Clamp(FVector::DotProduct(Vd, Nh), -1.f, 1.f)));
+		const bool bDeck = Hit.GetActor()
+			&& Hit.GetActor()->ActorHasTag(FName(TEXT("XG_DECK")));
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[STEP-FAIL] at(%.0f,%.0f) 正体=%s(%s%s) 接触高%.2fm n.z=%.2f 進入 v=%.1fm/s 角=%.0f° 理由=%s 措置=%s"),
+		       UpdatedComponent->GetComponentLocation().X / M2CM,
+		       UpdatedComponent->GetComponentLocation().Y / M2CM,
+		       Hit.GetActor() ? *Hit.GetActor()->GetClass()->GetName() : TEXT("?"),
+		       Hit.GetActor() ? *Hit.GetActor()->GetActorLabel() : TEXT("?"),
+		       bDeck ? TEXT("・XG_DECK") : TEXT(""),
+		       (Hit.ImpactPoint.Z - GroundZ()) / M2CM, Hit.Normal.Z,
+		       Velocity.Size2D() / M2CM, EntryDeg,
+		       FailWhy ? FailWhy : TEXT("?"),
+		       (FMath::Abs(Hit.Normal.Z) < 0.5f)
+		           ? ((Hit.GetActor() && !Hit.GetActor()->ActorHasTag(FName(TEXT("XG_WALL")))
+		               && !Hit.GetActor()->IsA<APawn>())
+		                  ? TEXT("カロム") : TEXT("反発/研ぎ")) : TEXT("投影"));
 	}
 	if (Hit.IsValidBlockingHit() && bAssist
-	    && (bTerrainWave || CanStepOver(Hit, StepRiseM)))
+	    && (bTerrainWave || bClimbable))
 	{
 		Velocity.Z = FMath::Max(Velocity.Z, V49::StepClimbVz * M2CM);
 		if (Cast<APlayerController>(P->GetController())
@@ -433,12 +468,14 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 		const float VnCms = -FVector::DotProduct(FVector(Velocity.X, Velocity.Y, 0.f), N);
 		const FVector Vt = FVector::VectorPlaneProject(FVector(Velocity.X, Velocity.Y, 0.f), N);
 		const float SpeedH = FVector(Velocity.X, Velocity.Y, 0.f).Size();
-		// 🔴 v49 §1 追補2（ラン C 実測 = 岩迷路帯の研ぎ/反発が残りの速度食い）: ブースト中の
-		//   **地形（XG_DECK）急峻面**は研ぎ・減衰反発を通さず**完全弾性カロム**（速度の大きさ保存の
-		//   鏡面反射）。v9.1「ぶつかっても止まらない」エアライド教義のブースト完成形。
-		//   境界壁 XG_WALL・機体・人工物は従来どおり（壁研ぎ・反発の読み合いは不変）。
+		// 🔴 v49 §1 追補2 → v50.3 §3 拡大（[STEP-FAIL] 実測 = F2_SCN_13 の 1.4〜2.9m 垂直面 35 件が
+		//   「反発/研ぎ」で速度を食い『登れない=止まる』の残存源だった）: 高速アシスト中の
+		//   **境界壁 XG_WALL・機体以外の全静的物**は完全弾性カロム（速度の大きさ保存の鏡面反射）。
+		//   1.3m 超を登らせない判断は不変 — 止まらず滑走で受け流す（v9.1 エアライド教義の完成形）。
+		//   壁研ぎ・境界壁反発の読み合いは XG_WALL と非アシスト時に温存。
 		if ((P->IsBoostOn() || SpeedH > 8.f * M2CM) && VnCms > 0.f && Hit.GetActor()
-		    && Hit.GetActor()->ActorHasTag(FName(TEXT("XG_DECK"))))
+		    && !Hit.GetActor()->ActorHasTag(FName(TEXT("XG_WALL")))
+		    && !Hit.GetActor()->IsA<APawn>())
 		{
 			const FVector NewH = Vt + N * VnCms;   // 鏡面 = 接線保存 + 法線全反射（大きさ保存）
 			Velocity.X = NewH.X;
@@ -449,9 +486,10 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 			{
 				StepKeepLogT = GetWorld()->GetTimeSeconds();
 				UE_LOG(LogTemp, Log,
-				       TEXT("[STEP] 地形カロム at(%.0f,%.0f): 弾性反射 %.1f m/s 保存（n.z=%.2f）"),
+				       TEXT("[STEP] カロム at(%.0f,%.0f) 対象=%s: 弾性反射 %.1f m/s 保存（n.z=%.2f）"),
 				       UpdatedComponent->GetComponentLocation().X / M2CM,
 				       UpdatedComponent->GetComponentLocation().Y / M2CM,
+				       Hit.GetActor() ? *Hit.GetActor()->GetActorLabel() : TEXT("?"),
 				       Velocity.Size2D() / M2CM, Hit.Normal.Z);
 			}
 			UpdateComponentVelocity();
