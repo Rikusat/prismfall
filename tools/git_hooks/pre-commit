@@ -1,0 +1,17 @@
+#!/bin/sh
+# PRISMFALL pre-commit — docs/13 §16「バイナリは git に入れない」の構造的封鎖（v51 制定）
+# 経緯: v50.1 field.glb 57MB / v51 .bak 14×76-80MB が「台帳検査 → add」の順序穴で 2 度 push された。
+# 検査はコミットの瞬間のインデックスに対して行う = 順序穴が存在できない。
+LIMIT=5242880
+bad=0
+for f in $(git diff --cached --name-only --diff-filter=AM); do
+  if [ -f "$f" ]; then
+    sz=$(wc -c < "$f" 2>/dev/null || echo 0)
+    if [ "$sz" -gt "$LIMIT" ]; then
+      echo "🔴 pre-commit 拒否（docs/13 §16）: $f = $sz bytes (> 5MiB)"
+      echo "   バイナリは追跡外 + data/binary_ledger.json 管理。git rm --cached して .gitignore へ"
+      bad=1
+    fi
+  fi
+done
+exit $bad

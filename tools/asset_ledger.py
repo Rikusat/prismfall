@@ -397,8 +397,15 @@ def cmd_check(args) -> int:
             ok += 1
 
     # ---- ② git に巨大バイナリが入っていないか（上限。**ここが再発防止の本体**）----
+    # v51 拡張: **ステージ済み（インデックス）も検査** — v50.1/v51 の事故は「check → add」の
+    # 順序穴で 2 度起きた。第一防壁は tools/git_hooks/pre-commit（コミット瞬間のインデックス検査）。
+    staged = set()
+    rs = subprocess.run(["git", "diff", "--cached", "--name-only", "-z"], cwd=REPO,
+                        capture_output=True)
+    if rs.returncode == 0:
+        staged = {q.replace(chr(92), "/") for q in rs.stdout.decode("utf-8").split(chr(0)) if q}
     viol = []
-    for rp in sorted(tracked):
+    for rp in sorted(tracked | staged):
         p = abs_(rp)
         try:
             sz = os.path.getsize(p)

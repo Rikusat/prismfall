@@ -90,6 +90,15 @@ REPORT v51 — リグ適用・壁マッシュ・PE バブル・読みの純化�
   ・v51_lancer_strike.jpg = LANCER 一撃モーション中（塔プラザ）
   ・v51_read30_no_name.jpg = 30m 判読（PE 無銘・橙弱/明の階級差・GUARDIAN 銘板維持）
 
+■ 事故と恒久是正（正直な記録・2 度目の同型）
+  v51 コミット時、`git add -A` が in-place 化の復旧用 **.bak 14 本（76〜80MB・計 ≈1.1GB）**を
+  巻き込み push した（docs/13 §16 違反・v50.1 field.glb と同型 =「台帳検査 → add」の順序穴）。
+  是正: ①即時に soft reset + 再コミット + force-with-lease で**履歴から完全除去**
+  （HEAD 内 5MiB 超 = 0 件を機械検証・51b36e6）②**構造的封鎖 = pre-commit フック制定**
+  （tools/git_hooks/pre-commit + core.hooksPath。コミット瞬間のインデックスを検査 =
+  順序穴が存在できない。**陰性対照済み = 6MB ダミーを機械拒否**）③台帳 --check も
+  ステージ済みを検査対象に拡張。同型 3 度目は構造的に起きない。
+
 ■ Ric がやること（v51 検収）
   ① 3 体の歩行・執行の一撃（dive / kick）の見え
   ② 壁マッシュの手応え（壁で押しのける・複数同時）
