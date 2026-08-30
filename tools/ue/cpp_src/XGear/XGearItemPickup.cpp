@@ -75,6 +75,28 @@ static UStaticMesh* ResolveItemContentMesh(EXGearItemKind K)
 void AXGearItemPickup::SetKind(EXGearItemKind K)
 {
 	ItemKind = K;
+	// 🔴 v52 §1b（docs/51・Ric 指定）: ショーケース光を**種別の色**にする（色が種別を語る）。
+	//   ネット = 赤 / 加速 = 青 / マッシュ = 蛍光黄緑のまま（石像 + エッジ発光が識別を担う）。
+	//   セムテックス（別クラス）は蛍光黄緑のまま = 拾得の共通文法は色の下に残る。
+	if (GreenLight)
+	{
+		const FColor C = (K == EXGearItemKind::Net)
+			? FColor(V52::ItemNetR, V52::ItemNetG, V52::ItemNetB)
+			: (K == EXGearItemKind::Boost)
+			? FColor(V52::ItemBstR, V52::ItemBstG, V52::ItemBstB)
+			: FColor(170, 255, 60);
+		GreenLight->SetLightColor(C);
+		// v52: 色付き光はコアが白飛びしやすい（glow --near で青コア 67% を実測）→ 光量 0.75 倍。
+		//   40m の色識別は保ちつつ、至近で「白い点」に化けるのを避ける（docs/13 §19）
+		if (K != EXGearItemKind::Mash)
+		{
+			GreenLight->SetIntensity(SMTX_GreenLm * V52::ItemColorLmK);
+		}
+		UE_LOG(LogTemp, Log, TEXT("[ITEM] 色 v52: %s = (%d,%d,%d)"),
+		       (K == EXGearItemKind::Net) ? TEXT("ネット/赤")
+		           : (K == EXGearItemKind::Boost) ? TEXT("加速/青") : TEXT("マッシュ/黄緑"),
+		       C.R, C.G, C.B);
+	}
 	for (UStaticMeshComponent* S : Silhouette)
 	{
 		if (S) { S->DestroyComponent(); }

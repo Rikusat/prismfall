@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v51 (2026-08-31 docs/50: §6リグ適用KEEPER/LANCER(dive/kick=執行打点) §6b石像壁MASH_02 §5正面必登±35°/2.5m §4読みの純化(金柱/PE NAME撤廃) §1巨大壁28m/s複数押し §2正球バブル §3蓋注視カメラ§18.9例外");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v52 (2026-08-31 docs/51: §1不具合58根治=アイテムがF1中立リングr=80m残置で走路外→走路幾何APIへ([ITEM-MAP]三側化常設・走路上9/9) §1b色分けネット赤/加速青 §3配置則(小=管轄外/大=管轄内に稀) §2活性PE(registry1行で登場・的破裂→沈静8s・級x1.5・優先権8s) URO強化(非描画1/8)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -607,6 +607,29 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		// §3 蓋の注視カメラ（docs/13 §18.9 承認済み例外）
 		constexpr float LidGazeSec   = 2.2f;   // フレーミング時間
 		constexpr float LidGazePitch = 38.f;   // 上方パン角（緩やか）
+	}
+	// ================= 🔴 v52（docs/51）=================
+	namespace V52
+	{
+		// §1 アイテム配置（走路幾何ベース = 座標定数を置かない）
+		constexpr float ItemLaneOffM = 12.f;   // 走路中心線からの縁寄りオフセット（幅 40 の内側）
+		constexpr float ItemSeatGapM = 22.f;   // セムテックスと別席にする弧長差（走路に沿ってずらす）
+		// §1b 色の言語（種別を色が語る。緑 = 拾得の共通文法の上に重ねる）
+		constexpr uint8 ItemNetR = 255, ItemNetG = 60,  ItemNetB = 50;    // ネット = 赤
+		constexpr uint8 ItemBstR = 60,  ItemBstG = 140, ItemBstB = 255;   // 加速 = 青
+		constexpr float ItemColorLmK = 0.75f;  // 色付き光の光量係数（至近の白飛び回避 = docs/13 §19）
+		// §3 PE 配置則（小 = 管轄外 / 大 = 管轄内に稀）
+		constexpr float BigInNestK  = 0.35f;   // L/XL が巣内に湧く確率（= 稀）
+		constexpr float SmallInNestK = 0.10f;  // S/M が巣内に湧く確率（原則は外）
+		// §2 活性 PE
+		constexpr int32 ActiveMin    = 1;      // 第二幕からの同時数
+		constexpr int32 ActiveMax    = 3;
+		constexpr float ActiveFromSec = 90.f;  // 第二幕（1:30）から
+		constexpr float ActiveScoreMul = 1.5f; // 級 ×1.5
+		constexpr float SedateSec    = 8.f;    // 沈静の持続
+		constexpr float SedateSpeedK = 0.25f;  // 沈静中の移動倍率
+		constexpr float ActiveClaimSec = 8.f;  // 沈静させた者の優先権
+		constexpr float TargetRM     = 1.1f;   // 的の判定半径[m]（バルーン文法）
 	}
 	constexpr float SMTX_GreenLm     = 5200.f;
 

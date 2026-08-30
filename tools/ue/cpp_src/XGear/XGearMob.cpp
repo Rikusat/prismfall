@@ -3,7 +3,11 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Animation/AnimSequence.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -222,6 +226,12 @@ void AXGearMob::SnapToGround(const TCHAR* Why)
 void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt, float StopDistM)
 {
 	MoveMps *= TurfSpeedMulNow();   // v27 TURF SLOW（docs/31。数式・AI は不変 = 速度だけ落ちる）
+	// 🔴 v52 §2: 活性 PE の速度層 — **全移動経路が通る 1 箇所**で掛ける（構造的保証）。
+	//   活性 = ×ActiveSpeedMul（2〜3 倍で活発に動き回る）/ 沈静 = ×0.25（撃たれて鈍る）
+	if (bActivePE)
+	{
+		MoveMps *= (SedateT > 0.f) ? V52::SedateSpeedK : ActiveSpeedMul;
+	}
 	FVector D = To - GetActorLocation();
 	D.Z = 0.f;
 	if (D.SizeSquared() < 1.f)
@@ -424,7 +434,7 @@ void AXGearMob::DieMob()
 		// v21 M-3:「怖いが美味い」= 取り込まれた個体は得点が高い / v31: 金 = ×5
 		F1->NotifyMobKill(Killer, DropCrystals, bThrall, ModelKey, bWasGold, CaptureBy.IsValid(),
 		                  CaptureBy.IsValid() ? TurfLordAtCapture.Get() : nullptr,    // v45 §6 上納
-		                  CaptureBy.IsValid() && bStealClaimCapture);                 // v46 §3b-1 強奪 ×1.25
+		                  CaptureBy.IsValid() && bStealClaimCapture, bActivePE);                 // v46 §3b-1 強奪 ×1.25
 	}
 	CaptureBy = nullptr;
 }
@@ -985,8 +995,116 @@ void AXGearMob::UpdateMobLights()
 	}
 }
 
+
+// ============================ v52 §2 活性 PE（docs/51 §2）============================
+void AXGearMob::MakeActivePE(const FString& ActKey, float SpeedMul, float TargetHM, float SpanM)
+{
+	if (bActivePE)
+	{
+		return;
+	}
+	bActivePE = true;
+	ActivePEKey = ActKey;
+	ActiveSpeedMul = FMath::Clamp(SpeedMul, 1.f, 4.f);
+	// ① rig（あれば）へ差し替え — 無ければ現行メッシュのまま活性挙動だけ効く（段階移行の前例）
+	const FString SkelPath = FString::Printf(
+		TEXT("/Game/XGear/AI/%s/skel/SK_%s.SK_%s"), *ActKey, *ActKey, *ActKey);
+	if (USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, *SkelPath))
+	{
+		ActiveSkel = NewObject<USkeletalMeshComponent>(this, TEXT("ActiveSkel"));
+		ActiveSkel->SetupAttachment(RootComponent);
+		ActiveSkel->RegisterComponent();
+		ActiveSkel->SetSkeletalMesh(SK);
+		ActiveSkel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		ActiveSkel->SetCastShadow(false);
+		XGearApplyUro(ActiveSkel, *ActKey);   // v52: 活性 PE の rig にも URO（tris が重い個体対策）
+		// 級に合わせて conform（資産の取込倍率は信じない = 実測から算出）
+		const float RawM = FMath::Max(0.05f, SK->GetBounds().BoxExtent.GetMax() * 2.f / M2CM);
+		ActiveSkel->SetWorldScale3D(FVector(SpanM / RawM));
+		const FString AnimPath = FString::Printf(
+			TEXT("/Game/XGear/AI/%s/skel/A_%s_walk.A_%s_walk"), *ActKey, *ActKey, *ActKey);
+		if (UAnimSequence* Anim = LoadObject<UAnimSequence>(nullptr, *AnimPath))
+		{
+			ActiveSkel->PlayAnimation(Anim, true);
+		}
+		if (Mesh) { Mesh->SetHiddenInGame(true); }   // 静的 → rig へ（見た目の二重を避ける）
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ACTIVE] %s rig 適用: SK 実測 %.2fm → conform %.2fm / 速度 ×%.1f"),
+		       *ActKey, RawM, SpanM, ActiveSpeedMul);
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ACTIVE] %s rig 未取込 → 現行メッシュのまま活性化（挙動と的は有効・段階移行）"),
+		       *ActKey);
+	}
+	// ② 的（バルーン文法の流用 = 上部の球・PE 固有色。ショットで破裂 → 沈静）
+	if (UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
+	{
+		ActiveTargetComp = NewObject<UStaticMeshComponent>(this, TEXT("ActiveTarget"));
+		ActiveTargetComp->SetupAttachment(RootComponent);
+		ActiveTargetComp->RegisterComponent();
+		ActiveTargetComp->SetStaticMesh(Sphere);
+		ActiveTargetComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		ActiveTargetComp->SetCastShadow(false);
+		ActiveTargetComp->SetRelativeLocation(FVector(0.f, 0.f, TargetHM * M2CM));
+		ActiveTargetComp->SetUsingAbsoluteScale(true);
+		ActiveTargetComp->SetWorldScale3D(FVector(V52::TargetRM * 2.f / 1.f * 0.5f));
+		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(
+				this, FLinearColor(2.0f, 0.5f, 1.6f), 2.2f))
+		{
+			ActiveTargetComp->SetMaterial(0, Mid);   // PE 固有色（マゼンタ系 = 的の識別）
+		}
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[ACTIVE] 活性 PE 登場 %s（%s / 速度 ×%.1f / 的 高さ %.1fm・半径 %.1fm / 級 ×%.1f）"),
+	       *ActKey, *ModelKey, ActiveSpeedMul, TargetHM, V52::TargetRM, V52::ActiveScoreMul);
+}
+
+FVector AXGearMob::GetActiveTargetLoc() const
+{
+	return ActiveTargetComp ? ActiveTargetComp->GetComponentLocation()
+	                        : GetActorLocation() + FVector(0, 0, 200.f);
+}
+
+void AXGearMob::PopActiveTarget(AXGearPawn* By)
+{
+	if (!bActivePE || bTargetPopped)
+	{
+		return;
+	}
+	bTargetPopped = true;
+	SedateT = V52::SedateSec;
+	if (ActiveTargetComp)
+	{
+		AXGearShardBurst::SpawnBurst(GetWorld(), GetActiveTargetLoc(),
+		                             FLinearColor(2.0f, 0.5f, 1.6f), 0.7f);
+		ActiveTargetComp->SetHiddenInGame(true);
+	}
+	// 優先権 = v46 の奪取マークを流用（「撃った者に付く = 狡猾さの報酬」の既存文法）
+	if (By)
+	{
+		StealMarkBy = By;
+		StealMarkUntil = GetWorld()->GetTimeSeconds() + V52::ActiveClaimSec;
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[ACTIVE] 🔴 的 破裂 → 沈静 %s（%.0fs・移動 ×%.2f / 優先権 %.0fs → %s）"),
+	       *ActivePEKey, V52::SedateSec, V52::SedateSpeedK, V52::ActiveClaimSec,
+	       By ? *By->GetName() : TEXT("?"));
+}
+
 void AXGearMob::Tick(float DeltaSeconds)
 {
+	// v52 §2: 沈静の時限（明けたら活発に戻る = 撃ち直しの余地。的は戻らない = 一度きりの好機）
+	if (SedateT > 0.f)
+	{
+		SedateT -= DeltaSeconds;
+		if (SedateT <= 0.f)
+		{
+			UE_LOG(LogTemp, Log, TEXT("[ACTIVE] 沈静明け %s（活発へ復帰・的は破裂済み）"),
+			       *ActivePEKey);
+		}
+	}
 	// Showcase の巡回/respawn Tick はスキップ（Mob は自前 FSM）— AActor::Tick のみ通す
 	AActor::Tick(DeltaSeconds);
 	// v30 切り分けトグル（同値なら早期 return する API なので毎フレームでも安価）

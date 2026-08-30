@@ -47,11 +47,39 @@ REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
 #    XG_MOTION_SRC 未設定なら従来どおり原本を直接読む（= 焼き込みが残るので ready が必ず設定する）
 SRC_DIR = os.environ.get("XG_MOTION_SRC") or os.path.join(REPO, "assets", "ai_processed",
                                                           "guardian_motions")
+# 🔴 v52（docs/51 §2b）: **活性 PE も同じ二段取り込みに乗せる**（受け入れ経路の汎用化）。
+#    ソースを増やすだけで新種別が通る = 個体名も種別名も C++/本スクリプトに持たない。
+SRC_SETS = [(SRC_DIR, "SEN_"),
+            (os.path.join(REPO, "assets", "ai_processed", "pe_active_motions"), "PE_ACT_")]
 TABLE_SRC = os.path.join(REPO, "data", "guardian_motions.txt")
 AI_ROOT = "/Game/XGear/AI"
 UE_CONTENT = r"C:\UE\XGear5\Content"
 CONTENT_DATA = os.path.join(r"C:\UE\XGear5", "Content", "XGear", "Data")
 BASE_ID = "rig"          # <KEY>_rig.glb = 素体（モーションではない）
+# v52: 取込で UE を落とした実績のある個体（tris ではなく**実際に落ちたか**が根拠）。
+#      環境変数で追加可能（XG_SKEL_SKIP="KEY1,KEY2"）。ここに載せても**既存資産は消さない**。
+SKIP_KEYS = set(k for k in (os.environ.get("XG_SKEL_SKIP", "PE_ACT_HELL_HOUND")).split(",") if k)
+
+
+def _glb_tris(path):
+    """glb の三角数を stdlib だけで数える（取込前の検品 = UE に渡す前に判る）"""
+    try:
+        import json as _json
+        import struct as _struct
+        with open(path, "rb") as fh:
+            d = fh.read()
+        ln = _struct.unpack("<I", d[12:16])[0]
+        js = _json.loads(d[20:20 + ln])
+        accs = js.get("accessors", [])
+        n = 0
+        for m in js.get("meshes", []):
+            for pr in m.get("primitives", []):
+                idx = pr.get("indices")
+                if idx is not None:
+                    n += accs[idx]["count"] // 3
+        return n
+    except Exception:  # noqa: BLE001
+        return 0
 FORCE = os.environ.get("XG_MOTION_REIMPORT", "") == "1"
 # 🔴 不具合28 で必要になった**狭い**再取り込み: アニメだけ入れ直す。
 #    XG_MOTION_REIMPORT=1 は段1（SkeletalMesh/Skeleton）まで作り直すが、そこは不具合23 の
@@ -444,21 +472,40 @@ def sweep_junk(dest, keep):
 unreal.log_warning("=== 12_import_guardian_motions v2 START（v11.1 二段インポート / 不具合23） ===")
 err_txt = None
 try:
-    if not os.path.isdir(SRC_DIR):
-        log("%s が無い → スキップ（スケルタル未導入 = 現行のまま）" % SRC_DIR)
-    else:
-        files = sorted(f for f in os.listdir(SRC_DIR) if f.endswith(".glb"))
+    for _src_dir, _prefix in SRC_SETS:
+      if not os.path.isdir(_src_dir):
+        log("%s が無い → スキップ（未導入 = 現行のまま）" % _src_dir)
+      else:
+        files = sorted(f for f in os.listdir(_src_dir) if f.endswith(".glb"))
+        # 🔴 v52: KEY は **<KEY>_rig.glb（素体）を基準**に決める。個体名の語数に依存しない
+        #    （旧 = 語数固定で PE_ACT_HELL_HOUND が PE_ACT_HELL に切れた実測バグ）。
+        _keys = sorted((f[:-len("_rig.glb")] for f in files if f.endswith("_rig.glb")),
+                       key=len, reverse=True)
         by_key = {}
         for f in files:
             stem = f[:-4]
-            if not stem.startswith("SEN_"):
+            if not stem.startswith(_prefix):
                 log("命名規約外のためスキップ: %s（<KEY>_<motion_id>.glb）" % f)
                 continue
-            parts = stem.split("_")
-            key, mid = "_".join(parts[:3]), "_".join(parts[3:])
-            by_key.setdefault(key, {})[mid] = os.path.join(SRC_DIR, f)
+            key = next((k for k in _keys if stem == k + "_rig" or stem.startswith(k + "_")), None)
+            if key is None:
+                log("素体 <KEY>_rig.glb が無いためスキップ: %s" % f)
+                continue
+            mid = "rig" if stem == key + "_rig" else stem[len(key) + 1:]
+            by_key.setdefault(key, {})[mid] = os.path.join(_src_dir, f)
 
         for key, motions in sorted(by_key.items()):
+            # 🔴 v52: **取込で UE がクラッシュした個体だけを明示除外**する（SKIP_KEYS）。
+            #   ⚠ 初版は「tris 上限」で切ろうとしたが、**Guardian の rig も AI 生成で 200 万 tris 級**
+            #   （docs/13 不具合25 の記述どおり）で既存 3 体まで巻き込み、掃除で canonical を
+            #   消す事故を起こした（v52 実測）。tris は取込可否の正しい指標ではない
+            #   （既存 3 体は 200 万でも通っている）。**根拠は「実際に落ちたか」に置く**。
+            #   ここでは資産に一切触らない（消さない = 安全側）。
+            if key in SKIP_KEYS:
+                log("🔴 %s: 取込スキップ（前回 Interchange クラッシュ実績 / tris %d）"
+                    " — 再出力が要る = REPORT の [F]。既存資産には触らない"
+                    % (key, _glb_tris(motions.get(BASE_ID) or motions[sorted(motions)[0]])))
+                continue
             dest = "%s/%s/skel" % (AI_ROOT, key)
             base_glb = motions.get(BASE_ID) or motions[sorted(motions)[0]]
             log("=== %s（素体 = %s / モーション %d 本）==="

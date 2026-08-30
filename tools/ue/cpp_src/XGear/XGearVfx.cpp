@@ -2,6 +2,7 @@
 
 #include "Camera/PlayerCameraManager.h"   // v50 オーラ LOD
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"   // v52 URO
 #include "Components/StaticMeshComponent.h"   // v50 オーラ殻
 #include "GameFramework/PlayerController.h"
 #include "Components/PointLightComponent.h"
@@ -321,6 +322,28 @@ void UXGearTrailComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	LastP = P;
 }
 
+
+void XGearApplyUro(USkeletalMeshComponent* SkelComp, const TCHAR* Who)
+{
+	if (!SkelComp)
+	{
+		return;
+	}
+	SkelComp->bEnableUpdateRateOptimizations = true;
+	SkelComp->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+	if (FAnimUpdateRateParameters* Uro = SkelComp->AnimUpdateRateParams)
+	{
+		Uro->bShouldUseLodMap = false;
+		Uro->BaseNonRenderedUpdateRate = 8;        // 非描画中は 8 フレームに 1 回だけ評価
+		Uro->MaxEvalRateForInterpolation = 6;      // 6 まで間引いても補間で滑らかさを保つ
+		Uro->BaseVisibleDistanceFactorThesholds.Empty();
+		Uro->BaseVisibleDistanceFactorThesholds.Add(0.35f);   // 近: 毎フレーム
+		Uro->BaseVisibleDistanceFactorThesholds.Add(0.15f);   // 中: 2 フレームに 1
+		Uro->BaseVisibleDistanceFactorThesholds.Add(0.06f);   // 遠: 3〜4 フレームに 1
+		UE_LOG(LogTemp, Log,
+		       TEXT("[URO] %s: 非描画 1/8・補間上限 6・距離段 3（v52 = v51 [F] 承認の最適化）"), Who);
+	}
+}
 
 // v47 §3a: ショーケース枠（12 エッジ）。桟 = Cube を細く伸ばす。太さ 2cm 級 = 「ガラスの縁」。
 void XGearBuildShowcaseFrame(AActor* Owner, USceneComponent* Parent, float SpanM,

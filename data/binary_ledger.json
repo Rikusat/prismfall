@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 140,
-  "total_bytes": 8256260548
+  "count": 143,
+  "total_bytes": 8434261996
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -563,6 +563,14 @@
    "sha256": "f4d357a875abccf5d683c9fecc6c82638b4d75277d461ef0b161c892e1a70c00",
    "head_sha256": "8e1d521b865394b7a358307958171052dfab1ae04c82882bdcaa731874ab514e",
    "tail_sha256": "dfdc1c15ab9558177e7bf553c7f5881143f2c9351beb1ca4f5a57e332ba58171",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/pe_active/Hell_Hound/rig/walk/Hell_hound_walk.glb": {
+   "bytes": 59333816,
+   "sha256": "2449b6941efee6602f8f158b1ad82550e9708ad61eb3298bdb073e8171572b8a",
+   "head_sha256": "842e26f1494fdc2c57d147e55694113ff46ba8301de5efbf4cfd6605144e2941",
+   "tail_sha256": "7da96820b093d7e40449ca90a5ece53521e8b73371e85737a86e514538db4374",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -1128,6 +1136,22 @@
    "tail_sha256": "547e7078a124ccf1351c03609eecd781e19f4c30da3a6e7c3906840ca12e28ad",
    "class": "build",
    "recover": "motion"
+  },
+  "assets/ai_processed/pe_active_motions/PE_ACT_HELL_HOUND_rig.glb": {
+   "bytes": 59333816,
+   "sha256": "2449b6941efee6602f8f158b1ad82550e9708ad61eb3298bdb073e8171572b8a",
+   "head_sha256": "842e26f1494fdc2c57d147e55694113ff46ba8301de5efbf4cfd6605144e2941",
+   "tail_sha256": "7da96820b093d7e40449ca90a5ece53521e8b73371e85737a86e514538db4374",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/pe_active_motions/PE_ACT_HELL_HOUND_walk.glb": {
+   "bytes": 59333816,
+   "sha256": "2449b6941efee6602f8f158b1ad82550e9708ad61eb3298bdb073e8171572b8a",
+   "head_sha256": "842e26f1494fdc2c57d147e55694113ff46ba8301de5efbf4cfd6605144e2941",
+   "tail_sha256": "7da96820b093d7e40449ca90a5ece53521e8b73371e85737a86e514538db4374",
+   "class": "build",
+   "recover": "conform"
   },
   "assets/crystals/ai3d/cry1.glb": {
    "bytes": 61655448,

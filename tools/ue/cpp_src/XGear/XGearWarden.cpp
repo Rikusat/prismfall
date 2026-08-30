@@ -361,8 +361,7 @@ void AXGearWarden::SetupSkeletal()
 	// v11.1 実測: アニメが実際に回り始めた回で 18.7ms → 36.7ms（53→27fps）。AI 生成メッシュは
 	// 高密度で毎フレームのスキニングが重い。① 距離に応じて更新間隔を落とす（URO）
 	// ② 描画されていない間はポーズを更新しない — 見た目に影響しない範囲の定石を入れる
-	SkelMesh->bEnableUpdateRateOptimizations = true;   // UE5.7: setter は無くメンバー直指定
-	SkelMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+	XGearApplyUro(SkelMesh, *ModelKey);   // v52: URO を強める（v51 [F] 承認・共通ヘルパ）
 	// conform: raw 全高 ≈1.0 → 12.0m 帯（docs/00 §5g.2）。原点は足元基準なのでカプセル底へ
 	const FVector Ext = SK->GetBounds().BoxExtent;
 	const float RawH = FMath::Max(Ext.Z * 2.f, 1.f);

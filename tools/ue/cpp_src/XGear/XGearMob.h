@@ -62,6 +62,24 @@ public:
 	bool IsThrall() const { return bThrall; }
 	void AddHate(AXGearPawn* From, float Amount);
 
+	// ---- 🔴 v52 §2 活性 PE（docs/51 §2 / docs/19 §12）----------------------------------
+	// 第二幕から登場する「活発な PE」。**上部の的をショットで破裂 → 沈静（8s・移動 ×0.25）**。
+	// 捕獲は活発なままでも可（難度が高いだけ）。価値 = 級 ×1.5。沈静させた者に優先権 8s
+	// （v46 の奪取マークを流用 = 「撃った者に付く」文法の再利用）。
+	void MakeActivePE(const FString& ActKey, float SpeedMul, float TargetHM, float SpanM);
+	bool IsActivePE() const { return bActivePE; }
+	bool IsSedated() const { return SedateT > 0.f; }
+	FVector GetActiveTargetLoc() const;      // 的の world 位置（ショットの判定点）
+	bool IsActiveTargetLive() const { return bActivePE && !bTargetPopped; }
+	void PopActiveTarget(class AXGearPawn* By);   // 的破裂 → 沈静 + 優先権
+	FString ActivePEKey;                     // registry の KEY（ログ・資産解決）
+	bool bActivePE = false;
+	bool bTargetPopped = false;
+	float ActiveSpeedMul = 1.f;
+	float SedateT = 0.f;
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> ActiveTargetComp;
+	UPROPERTY() TObjectPtr<class USkeletalMeshComponent> ActiveSkel;   // rig（あれば差し替え）
+
 	// ---- v31 タスク3: 群れの反撃形質（docs/19 社会 aggro の転用 / docs/26 §10）----
 	// 同種が撃破されると 20s だけ加速して撃破者へ収束する。thrall と同じ FSM バイパス構造 =
 	// 攻撃経路（Windup/Active）に入らないことが機械的に保証される（設計変更3 維持）。

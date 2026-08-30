@@ -261,6 +261,25 @@ void AXGearShotProj::Tick(float Dt)
 
 	// ---- 🔴 v39 §2: 浮上中の PE は**ドローン上部のバルーン**だけが被弾点（本体・PE 本体は無効）----
 	//   バルーン命中 → 破裂 → PE 落下（中立）。狙う技術の要求（docs/39 §2）= 撃墜 UX の要
+	// 🔴 v52 §2（docs/51）: **活性 PE の的** — バルーンと同じ視覚/判定文法。命中 → 破裂 → 沈静。
+	//   射撃（妨害の道具）が**狩りの道具にもなる** = 撃ってから獲る二段仕事の入口。
+	for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
+	{
+		AXGearMob* AM = *Mi;
+		if (!AM->IsActiveTargetLive() || AM->MobState == EMobState::Dead)
+		{
+			continue;
+		}
+		const float DT = FMath::PointDistToSegment(AM->GetActiveTargetLoc(), A, B) / M2CM;
+		if (DT <= SHOT_HitRM + V52::TargetRM)
+		{
+			AM->PopActiveTarget(Shooter.Get());
+			AXGearShardBurst::SpawnBurst(GetWorld(), AM->GetActiveTargetLoc(),
+			                             FLinearColor(2.0f, 0.5f, 1.6f), 0.6f);
+			Destroy();
+			return;
+		}
+	}
 	for (TActorIterator<AXGearCaptureDrone> It(GetWorld()); It; ++It)
 	{
 		AXGearCaptureDrone* Dr = *It;

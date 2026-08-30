@@ -49,10 +49,11 @@ public:
 	// v31: 金の PE（bGold）は ×EVT_GoldScoreMul（タスク3）
 	// 🔴 v45 §6: TurfLord = 捕獲成立地点の縄張り主（他人なら得点の 20% を上納 = みかじめ料）
 	// 🔴 v46 §3b-1: bStealClaim = 奪取マーク保持者本人の捕獲（得点 ×V46::StealBonusMul・[CONTEST] 帳簿）
+	// v52 §2: bActivePE = 活性 PE（級 ×1.5 = 手間の対価。docs/51 §2a）
 	void NotifyMobKill(class AXGearPawn* Killer, int32 DropCrystals, bool bThrall = false,
 	                   const FString& MobKey = FString(), bool bGold = false,
 	                   bool bCapture = false, class AXGearPawn* TurfLord = nullptr,
-	                   bool bStealClaim = false);
+	                   bool bStealClaim = false, bool bActivePE = false);
 	// v46 §3b-2 空の価値: 得点確定と同じ級表・倍率（thrall/金）で潜在得点を先読み（turf/奪取は含めない）
 	float MobPtsPreview(const FString& MobKey, bool bThrall, bool bGold) const;
 	int32 V46Steals = 0;   // v46: 奪取成立数（経済シムの新指標）
@@ -81,7 +82,25 @@ public:
 	int32 NestSpawnN = 0;
 	int32 ScatterSpawnN = 0;   // [NEST-SHARE] 70/30→85/15 の実測
 	bool bNestShareCut = false;   // 統合の瞬間に集計窓を切る
+	// v52 §3: 級別の湧き位置分布（大 = 管轄内に稀 / 小 = 管轄外 の機械証明）
+	bool LastSpawnWasNest = false;
+	int32 BigInNestN = 0, BigTotalN = 0, SmallInNestN = 0, SmallTotalN = 0;
 	void TickNests(float Dt);
+	// v52 §1（不具合58）: アイテムの到達可能性・可視性の監査（座標 = 地図の素）
+	void ItemReachAudit(const TCHAR* Why);
+	// v52 §2: 活性 PE registry（C++ に個体名を持たない = 1 行で登場する構造）
+	struct FActivePEDef
+	{
+		FString Key, Display, ClassStr;
+		float SpeedMul = 2.5f, TargetHM = 2.2f, SpanM = 3.0f;
+	};
+	TArray<FActivePEDef> ActivePEDefs;
+	bool bActiveRegLoaded = false;
+	int32 ActivePickIdx = 0;
+	float ActiveCheckT = 0.f;
+	void LoadActivePERegistry();
+	void TickActivePE(float Dt);
+	float ItemMapT = 3.f;
 	// v49 §2b.2 脱出可能性リグ（xgear.NestEscapeTest）
 	int32 EscState = 0;
 	float EscT = 0.f;

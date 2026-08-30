@@ -488,12 +488,30 @@ void AXGearF1GameMode::BeginPlay()
 
 
 	// ---- v35 セムテックス（docs/35 §1）: 候補スポット群から決定論選択・同時 SMTX_MaxField ----
-	// スポット = 中立リング r=80m の 6 方位（管轄中心と重ならない位相 +30°）。乱数を使わない
+	// 🔴 v52 §1（不具合58 の真因是正 / docs/51）: 旧実装は **F-1 の中立リング r=80m 固定**だった。
+	//   F-2 サーキットの走路は r=100〜140m（LOOP_A 120 ± 幅 40/2）なので、r=80 は**走路の内側の
+	//   空白ヴォイド**。[ITEM-MAP] 実測 = 全 9 個が走路中心から 40〜63m 外（埋没 0・不可視 0 =
+	//   「湧いて見えている」から census は ✅ を出し続けた）。3 版見つからなかったのはこのため。
+	//   → スポットは**走路の幾何そのもの**（XGLoopPointM = 中心線の弧長パラメトライズ）から作る。
+	//   周長を 6 等分し、走行ラインを塞がないよう法線方向へ縁寄りオフセット（左右交互）。
 	SmtxSpots.Empty();
-	for (int32 i = 0; i < 6; ++i)
 	{
-		const float Ang = FMath::DegreesToRadians(30.f + 60.f * i);
-		SmtxSpots.Add(FVector(80.f * FMath::Cos(Ang) * M2CM, 80.f * FMath::Sin(Ang) * M2CM, 0.f));
+		const float Perim = XGLoopPerimM();
+		for (int32 i = 0; i < 6; ++i)
+		{
+			const float S = Perim * (float(i) + 0.5f) / 6.f;
+			const FVector2D P = XGLoopPointM(S);
+			const FVector2D Pn = XGLoopPointM(S + 2.f);
+			const FVector2D Tg = (Pn - P).GetSafeNormal();
+			const FVector2D Nm(-Tg.Y, Tg.X);            // 走路の法線（左手）
+			const float Off = ((i % 2) ? -1.f : 1.f) * V52::ItemLaneOffM;
+			const FVector2D Q = P + Nm * Off;
+			SmtxSpots.Add(FVector(Q.X * M2CM, Q.Y * M2CM, 0.f));
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ITEM-MAP] スポット生成 v52: 走路中心線の周長 %.0fm を 6 等分 ± 縁寄り %.0fm "
+		            "（旧 = F-1 中立リング r=80m 固定 = 不具合58 の真因）"),
+		       Perim, V52::ItemLaneOffM);
 	}
 	// 🔴 v48 §5（Ric「少なすぎる」）: 配分 = セムテックス 3 / 加速 2 / ネット 2 / マッシュ 2。
 	//   スポットは中立リング r=80（狩場ローテの管轄内湧きと地理的に対比 = アイテムは避難先）
@@ -520,10 +538,15 @@ void AXGearF1GameMode::SpawnItemPickupKind(int32 Kind)
 	}
 	const int32 N = SmtxSpots.Num();
 	const FVector Base = SmtxSpots[ItemSpotIdx++ % N];
-	// セムテックスのスポットから +15° 回した位置（同リング・別席）
-	const float BaseAng = FMath::Atan2(Base.Y, Base.X) + FMath::DegreesToRadians(15.f);
-	const float BaseR = FVector2D(Base.X, Base.Y).Size();
-	FVector Loc(FMath::Cos(BaseAng) * BaseR, FMath::Sin(BaseAng) * BaseR, Base.Z);
+	// 🔴 v52 §1: 旧「極座標 +15° 回転」は**円形フィールド前提**（走路上の点を原点まわりに回すと
+	//   走路から外れる = [ITEM-MAP] 実測で 1 個だけ走路外に残っていた原因）。
+	//   → 別席は**走路の弧長方向**へずらす（幾何に沿う = 走路上を保つ）。
+	const FVector2D B2(Base.X / M2CM, Base.Y / M2CM);
+	const FVector2D Seat = XGLoopPointM(XGLoopNearestSM(B2) + V52::ItemSeatGapM);
+	// 元スポットの縁寄りオフセット（法線成分）を引き継ぐ
+	const FVector2D Cn = XGLoopPointM(XGLoopNearestSM(B2));
+	const FVector2D OffV = B2 - Cn;
+	FVector Loc((Seat.X + OffV.X) * M2CM, (Seat.Y + OffV.Y) * M2CM, Base.Z);
 	FHitResult Hit;
 	const FVector Up = Loc + FVector(0, 0, 100.f * M2CM);
 	if (GetWorld()->LineTraceSingleByChannel(Hit, Up, Up - FVector(0, 0, 300.f * M2CM),
@@ -737,6 +760,11 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			       TEXT("[FEAT] アイテム実在（両側・v49 §2）: semtex %d/%d 加速 %d/%d ネット %d/%d マッシュ %d/%d %s"),
 			       NSm, V48::SmtxCount, NBo, V44::ItemMaxBoost, NNe, V44::ItemMaxNet, NMa, V48::MashCount,
 			       bOkCnt ? TEXT("✅ 4 種実在") : TEXT("🔴 不足 — 湧きが実っていない（不具合56）"));
+			// 🔴 v52 §1（不具合58・3 版連続）: **三側化** — 数（両側）に加えて
+			//   「**行ける・見える**」を毎起動主張する。両側検査は「湧いた個体」を数えるだけで
+			//   **座標を一度も見ていなかった**（= Ric が会えない理由を検査が持っていない）。
+			//   到達可能性 = 走路中心線からの距離 ≤ 幅の半分（F2_LoopW/2）。
+			ItemReachAudit(TEXT("t=10 三側"));
 		}
 		// 🔴 v44 §4: t=0 の正 = 「semtex 以外の拾得物 0」を [FEAT] ゲート化（散乱の再発検知を常設）
 		UE_LOG(LogTemp, Warning,
@@ -763,6 +791,17 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickPressure(DeltaSeconds);     // v31 タスク5: 無圧時間率（計測のみ / [PRESSURE]）
 	TickV43(DeltaSeconds);          // 🔴 v43: 三幕の生態 + ラストゴールド + [ECON]（docs/43 §2）
 	TickNests(DeltaSeconds);        // 🔴 v49 §3b: 巣の収斂（1:30 這い → 4:00 統合・[NEST]）
+	TickActivePE(DeltaSeconds);     // 🔴 v52 §2: 活性 PE（第二幕から 1〜3 体・[ACTIVE]）
+	// v52 §1: アイテム到達可能性の時系列監査（20s・地図の素）
+	if (SessionTime() > 0.f)
+	{
+		ItemMapT -= DeltaSeconds;
+		if (ItemMapT <= 0.f)
+		{
+			ItemMapT = 20.f;
+			ItemReachAudit(*FString::Printf(TEXT("t=%.0fs"), SessionTime()));
+		}
+	}
 	TickNestEscape(DeltaSeconds);   // v49 §2b.2: 脱出可能性リグ（xgear.NestEscapeTest）
 	TickPodTest(DeltaSeconds);      // v49 §6: ポッド帳簿リグ（xgear.PodTest）
 	TickBounty(DeltaSeconds);       // v32 §3: 賞金首（1位 60s 連続 = 隠せない金）
@@ -3034,7 +3073,7 @@ AXGearTurfBall* AXGearF1GameMode::TurfAt(const FVector& LocCm) const
 
 void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, bool bThrall,
                                     const FString& MobKey, bool bGold, bool bCapture,
-                                    AXGearPawn* TurfLord, bool bStealClaim)
+                                    AXGearPawn* TurfLord, bool bStealClaim, bool bActivePE)
 {
 	// docs/26 §3a「PE 撃破 = tier に比例」。tier の代理値 = drop 数（1〜6）
 	// 【暫定裁定 V12-1】撃破の帰属は **最大ヘイト保持者**（削った者が取る = 蟲毒の漁夫の利と整合）
@@ -3056,6 +3095,11 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, boo
 	                                 bGold ? GoldMul : 1.f);
 	const int32 Cls = V43ClassOfSpan(Span);
 	float Pts = (GXGearMatchPreset ? V43::ClassPts[Cls] : Span * SCORE_MobPerSpanM) * RareMul;
+	// 🔴 v52 §2（docs/51 §2a）: 活性 PE は**級 ×1.5**（撃って沈静させる手間の対価）
+	if (bActivePE)
+	{
+		Pts *= V52::ActiveScoreMul;
+	}
 	// 🔴 v46 §3b-1 強奪の精算: 撃墜者本人が 8s 窓内に捕獲した獲物 = ×1.25（帳簿 = [CONTEST]）
 	if (bCapture && bStealClaim)
 	{
@@ -3192,7 +3236,13 @@ void AXGearF1GameMode::V43RespawnSpec(AXGearMob* Mob, FString& OutKey, FVector& 
 	if (bV47ZonesCached)
 	{
 		const bool bMerged = (NestPhase >= 2);
-		if (FMath::FRand() < (bMerged ? V49::MergedShareK : V49::NestShareK))
+		// 🔴 v52 §3（docs/51・docs/19 §11）: **級で湧き場所が分かれる** —
+		//   小（S/M）= 管轄外（安全地帯に安い獲物）/ 大（L/XL）= 管轄内に稀（危険地帯に高い獲物）。
+		//   収斂（v49 §3b）で巣が統合されると大物の湧き場所が中央へ集約 = 終盤の凝縮が強まる。
+		const bool bBig = (BestCls >= 2);
+		const float NestP = bMerged ? (bBig ? 0.85f : 0.25f)
+		                            : (bBig ? V52::BigInNestK : V52::SmallInNestK);
+		if (FMath::FRand() < NestP)
 		{
 			int32 Ni = V47HuntZone % 3;
 			if (!bMerged && FMath::FRand() >= V49::FatNestK)
@@ -3234,11 +3284,50 @@ void AXGearF1GameMode::V43RespawnSpec(AXGearMob* Mob, FString& OutKey, FVector& 
 			OutLocCm = Cand;
 			bRelocate = true;
 			++NestSpawnN;
+			LastSpawnWasNest = true;
 		}
 		else
 		{
+			// v52 §3: 散在 = **管轄外の走路上**（走っていて出会う安い獲物）。
+			//   座標定数を置かない（不具合58 の教訓 = docs/16 v52 追記）。
+			//   外が見つかれば即採用・見つからない時間帯（管轄が広がる収束期）は
+			//   **最も管轄中心から遠い走路上の点**を選ぶ（決定論的に最善 = 「外に置く」意図を保つ）
+			const float Perim = XGLoopPerimM();
+			FVector BestCand = FVector::ZeroVector;
+			float BestFar = -1.f;
+			for (int32 Try = 0; Try < 16; ++Try)
+			{
+				const FVector2D P = XGLoopPointM(FMath::FRand() * Perim);
+				const FVector Cand(P.X * M2CM, P.Y * M2CM, Mob->GetActorLocation().Z);
+				if (!IsInAnyJurisdiction(Cand))
+				{
+					BestCand = Cand;
+					BestFar = 1e9f;
+					break;
+				}
+				float Far = 1e9f;
+				for (int32 zi = 0; zi < 3; ++zi)
+				{
+					Far = FMath::Min(Far, float(FVector::Dist2D(V47ZoneCenters[zi], Cand)));
+				}
+				if (Far > BestFar)
+				{
+					BestFar = Far;
+					BestCand = Cand;
+				}
+			}
+			if (BestFar > 0.f)
+			{
+				OutLocCm = BestCand;
+				bRelocate = true;
+			}
 			++ScatterSpawnN;
+			LastSpawnWasNest = false;
 		}
+		// 級別の内訳（§3 検証 = 管轄内外の比率。巣内 = 直前の分岐が巣を選んだか）
+		const bool bWentNest = LastSpawnWasNest;
+		if (bBig) { ++BigTotalN; BigInNestN += bWentNest ? 1 : 0; }
+		else      { ++SmallTotalN; SmallInNestN += bWentNest ? 1 : 0; }
 		// 実測比率の帳簿（30 体ごと・**統合の瞬間に窓を切る** = 前後の設計値が混ざらない）
 		if (bMerged && !bNestShareCut)
 		{
@@ -3254,11 +3343,13 @@ void AXGearF1GameMode::V43RespawnSpec(AXGearMob* Mob, FString& OutKey, FVector& 
 		if ((NestSpawnN + ScatterSpawnN) % 30 == 0)
 		{
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[NEST-SHARE] 巣内湧き %d / 散在 %d（実測 %.0f%% / 設計 %.0f%%%s）"),
+			       TEXT("[NEST-SHARE] 巣内湧き %d / 散在 %d（実測 %.0f%%%s）｜ v52 §3 級別: "
+			            "大(L/XL) 巣内 %d/%d = %.0f%% / 小(S/M) 巣内 %d/%d = %.0f%%"),
 			       NestSpawnN, ScatterSpawnN,
 			       100.f * NestSpawnN / FMath::Max(1, NestSpawnN + ScatterSpawnN),
-			       (bMerged ? V49::MergedShareK : V49::NestShareK) * 100.f,
-			       bMerged ? TEXT("・統合後") : TEXT(""));
+			       bMerged ? TEXT("・統合後") : TEXT(""),
+			       BigInNestN, BigTotalN, 100.f * BigInNestN / FMath::Max(1, BigTotalN),
+			       SmallInNestN, SmallTotalN, 100.f * SmallInNestN / FMath::Max(1, SmallTotalN));
 		}
 	}
 }
@@ -3279,6 +3370,176 @@ static FAutoConsoleVariableRef CVarXGearNestEscapeTest(
 
 // 🔴 v49 §3b（docs/49）: 巣の収斂 — 3 巣が 1:30 から地を這って中央へ、4:00 に統合（110m 級）。
 //   獲物・番人・王の顕現・ラストゴールドが同じ場所に凝縮する = 三幕の弧が地理そのものに書かれる。
+// 🔴 v52 §1（docs/51・不具合58 = 3 版連続）: アイテムの**到達可能性・可視性の監査**。
+//   両側検査（v49）は「湧いた個体」を数えるだけで座標を見ていなかった = 「実在検査が通るのに
+//   実機で会えない」の温床。ここでは 1 個ずつ **座標 / 走路中心線からの距離 / 埋没 / 可視** を出し、
+//   最後に「走路上 / 走路外 / 埋没 / 不可視」の集計で**会える個数**を主張する（地図の素）。
+void AXGearF1GameMode::ItemReachAudit(const TCHAR* Why)
+{
+	struct FRow { FString Kind; FVector Loc; float LaneD; float SinkCm; bool bVisible; };
+	TArray<FRow> Rows;
+	auto Push = [&](const FString& K, AActor* A)
+	{
+		if (!A) { return; }
+		const FVector L = A->GetActorLocation();
+		// 走路中心線までの水平距離（F2 = 角丸正方形ループ・幾何は XGearTuning の単一真実源）
+		const FVector2D P2(L.X / M2CM, L.Y / M2CM);
+		const FVector2D C2 = XGLoopPointM(XGLoopNearestSM(P2));
+		const float LaneD = (P2 - C2).Size();
+		// 埋没: 直下の地面 z との差（負 = 地面より下 = 埋まっている）
+		float SinkCm = 0.f;
+		FHitResult GH;
+		FCollisionQueryParams GQ(SCENE_QUERY_STAT(XGearItemAudit), false, A);
+		const FVector From = L + FVector(0, 0, 60.f * M2CM);
+		if (GetWorld()->LineTraceSingleByChannel(GH, From, From - FVector(0, 0, 200.f * M2CM),
+		                                         ECC_Visibility, GQ))
+		{
+			SinkCm = L.Z - GH.ImpactPoint.Z;
+		}
+		Rows.Add({K, L, LaneD, SinkCm, !A->IsHidden()});
+	};
+	for (TActorIterator<AXGearSemtexPickup> It(GetWorld()); It; ++It) { Push(TEXT("semtex"), *It); }
+	for (TActorIterator<AXGearItemPickup> It(GetWorld()); It; ++It)
+	{
+		const TCHAR* K = (It->Kind() == EXGearItemKind::Boost) ? TEXT("加速")
+			: (It->Kind() == EXGearItemKind::Net) ? TEXT("ネット") : TEXT("マッシュ");
+		Push(K, *It);
+	}
+	const float HalfW = F2_LoopW * 0.5f;
+	int32 NOn = 0, NOff = 0, NSunk = 0, NHidden = 0;
+	for (const FRow& R : Rows)
+	{
+		const bool bOn = R.LaneD <= HalfW;
+		const bool bSunk = R.SinkCm < -20.f;
+		NOn += bOn ? 1 : 0;
+		NOff += bOn ? 0 : 1;
+		NSunk += bSunk ? 1 : 0;
+		NHidden += R.bVisible ? 0 : 1;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ITEM-MAP] %s %s at(%.0f,%.0f) z=%.0fcm 走路中心まで %.0fm〔%s〕 地面差 %.0fcm%s 可視=%d"),
+		       Why, *R.Kind, R.Loc.X / M2CM, R.Loc.Y / M2CM, R.Loc.Z, R.LaneD,
+		       bOn ? TEXT("走路上") : TEXT("🔴走路外"), R.SinkCm,
+		       bSunk ? TEXT("🔴埋没") : TEXT(""), R.bVisible ? 1 : 0);
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[ITEM-MAP] %s 集計: %d 個 — 走路上 %d / 走路外 %d / 埋没 %d / 不可視 %d %s"),
+	       Why, Rows.Num(), NOn, NOff, NSunk, NHidden,
+	       (Rows.Num() > 0 && NOn == Rows.Num() && NSunk == 0 && NHidden == 0)
+	           ? TEXT("✅ 全個体が走路上で可視 = 会える")
+	           : TEXT("🔴 会えない個体がある（不具合58 の実体）"));
+}
+
+// 🔴 v52 §2b（docs/51）: 活性 PE の**汎用受け入れ** — 個体名を C++ に持たない。
+//   data/active_pe.txt（Content へ複製されたもの）を実行時に読み、**1 行 = 1 個体**として登場させる。
+//   新個体は「glb を置く → ingest → 表に 1 行」で出る（順次投下に備えた構造 = guardian_motions と同流儀）。
+void AXGearF1GameMode::LoadActivePERegistry()
+{
+	if (bActiveRegLoaded)
+	{
+		return;
+	}
+	bActiveRegLoaded = true;
+	TArray<FString> Cands = {
+		FPaths::ProjectContentDir() / TEXT("XGear/Data/active_pe.txt"),
+		FPaths::ProjectDir() / TEXT("../../prismfall/prismfall/data/active_pe.txt"),
+	};
+	FString Text;
+	for (const FString& C : Cands)
+	{
+		if (FFileHelper::LoadFileToString(Text, *C))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[ACTIVE] registry 読込: %s"), *C);
+			break;
+		}
+		Text.Empty();
+	}
+	if (Text.IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[ACTIVE] registry 不在 → 活性 PE なしで続行（ready の複製を確認）"));
+		return;
+	}
+	TArray<FString> Lines;
+	Text.ParseIntoArrayLines(Lines);
+	for (const FString& Raw : Lines)
+	{
+		FString L = Raw.TrimStartAndEnd();
+		if (L.IsEmpty() || L.StartsWith(TEXT("#")))
+		{
+			continue;
+		}
+		TArray<FString> C;
+		L.ParseIntoArray(C, TEXT("|"), false);
+		if (C.Num() < 7)
+		{
+			continue;
+		}
+		FActivePEDef D;
+		D.Key = C[0].TrimStartAndEnd();
+		D.Display = C[1].TrimStartAndEnd();
+		D.ClassStr = C[2].TrimStartAndEnd();
+		D.SpeedMul = FCString::Atof(*C[3].TrimStartAndEnd());
+		D.TargetHM = FCString::Atof(*C[4].TrimStartAndEnd());
+		D.SpanM = FCString::Atof(*C[5].TrimStartAndEnd());
+		if (FCString::Atoi(*C[6].TrimStartAndEnd()) != 0)
+		{
+			ActivePEDefs.Add(D);
+		}
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[ACTIVE] registry: 有効 %d 個体（%s）"),
+	       ActivePEDefs.Num(),
+	       ActivePEDefs.Num() ? *ActivePEDefs[0].Key : TEXT("—"));
+}
+
+void AXGearF1GameMode::TickActivePE(float Dt)
+{
+	if (!GXGearMatchPreset || IsSessionEnded())
+	{
+		return;
+	}
+	const float T = SessionTime();
+	if (T < V52::ActiveFromSec)   // 第二幕（1:30）から
+	{
+		return;
+	}
+	LoadActivePERegistry();
+	if (ActivePEDefs.Num() == 0)
+	{
+		return;
+	}
+	ActiveCheckT -= Dt;
+	if (ActiveCheckT > 0.f)
+	{
+		return;
+	}
+	ActiveCheckT = 5.f;
+	int32 NLive = 0;
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		if (It->IsActivePE() && It->MobState != EMobState::Dead) { ++NLive; }
+	}
+	// 同時 1〜3 体（幕の進行で増える = 中盤の密度を上げる）
+	const int32 Want = FMath::Clamp(
+		V52::ActiveMin + int32((T - V52::ActiveFromSec) / 90.f), V52::ActiveMin, V52::ActiveMax);
+	if (NLive >= Want)
+	{
+		return;
+	}
+	// 通常 PE から 1 体を選んで活性化（新規スポーンを増やさない = 生態の総数は docs/44 のまま）
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		AXGearMob* M = *It;
+		if (M->IsActivePE() || M->MobState == EMobState::Dead || M->IsLevitating()
+		    || M->IsThrall())
+		{
+			continue;
+		}
+		const FActivePEDef& D = ActivePEDefs[ActivePickIdx++ % ActivePEDefs.Num()];
+		M->MakeActivePE(D.Key, D.SpeedMul, D.TargetHM, D.SpanM);
+		Announce(2, TEXT("活性個体が現れた"));
+		break;
+	}
+}
+
 void AXGearF1GameMode::TickNests(float Dt)
 {
 	if (!GXGearMatchPreset || IsSessionEnded())

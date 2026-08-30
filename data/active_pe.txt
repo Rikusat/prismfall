@@ -1,0 +1,28 @@
+# PRISMFALL — 活性 PE 定義表（v52 / docs/51 §2 が正典）
+#
+# 🔴 ここが単一真実源。**個体を増やす手順 = glb を置く → ingest → この表に 1 行足す → ready**。
+#    C++ に個体名を直書きしない（ハードコード禁止 / guardian_motions.txt と同じ流儀）。
+#
+# 置き場所（Ric）: assets/ai_models/pe_active/<個体フォルダ>/rig/<モーション>/*.glb
+#   → `py -3 tools/ingest_pe_active.py` が assets/ai_processed/pe_active_motions/<KEY>_<motion>.glb
+#      へ正規化コピー + in-place 化（conform_motion_inplace）まで行う。
+#   → KEY = PE_ACT_<フォルダ名の大文字・非英数は _>（例: Hell_Hound → PE_ACT_HELL_HOUND）
+#
+# 形式（| 区切り・# 行はコメント・空行可）:
+#   key | display | class | speed_mul | target_h | span_m | enabled
+#
+#   key       : 上記 KEY。UE 資産 = /Game/XGear/AI/<KEY>/skel/SK_<KEY>・A_<KEY>_<motion>
+#   display   : 表示名（ログ用。PE の NAME 表示は v51 で禁止 = 画面には出さない）
+#   class     : S / M / L / XL（級。得点は級表 ×ActiveMul）
+#   speed_mul : 通常 PE に対する移動速度倍率（docs/51 §2a「2〜3 倍」）
+#   target_h  : 個体上部の的の高さ[m]（バルーン文法。ショットで破裂 → 沈静）
+#   span_m    : conform 後の差し渡し[m]（級に合わせる）
+#   enabled   : 1 = 出る / 0 = 定義のみ（受け入れ済みで未解禁）
+#
+# ---- v52 第1体（Ric 生成・四足型 quadruped:walk）--------------------------------------
+PE_ACT_HELL_HOUND | Hell Hound | M | 2.5 | 2.2 | 3.0 | 1
+
+# ---- 汎用性の実証（docs/51 §2b「1 行で登場」）: 同一 rig を別 KEY で登場させるダミー個体。
+#      受け入れ経路が**個体名に依存しない**ことの機械証明。Ric の次の個体が届いたら
+#      この行を消して本物の行に置き換えるだけでよい。
+PE_ACT_DUMMY_ALPHA | Dummy Alpha | S | 3.0 | 1.8 | 2.2 | 1

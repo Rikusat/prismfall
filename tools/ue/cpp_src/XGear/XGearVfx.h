@@ -91,6 +91,11 @@ private:
 UMaterialInstanceDynamic* XGearMakeGlowMid(UObject* Outer, const FLinearColor& Color, float GlowK);
 // 🔴 v47 §3a: 透明ショーケース = **12 本のエッジ桟**（不透明材では「透明な箱」が作れない事の解 =
 //   面を持たない枠。中身は構造的に見える・エッジのみ薄発光）。Span[m] の立方枠を Parent 直下に生成。
+// 🔴 v52（v51 [F] 承認済み）: スケルタルの**距離別更新間引き（URO）を強める**。
+//   v51 実測 = スケルタル 3 体で game スレッド +2〜4ms（56〜61fps 帯際）。活性 PE の rig が
+//   加わると更に効くため、非描画・遠距離の更新率を明示的に落とす（見た目は補間が保つ）。
+XGEAR5_API void XGearApplyUro(class USkeletalMeshComponent* SkelComp, const TCHAR* Who);
+
 XGEAR5_API void XGearBuildShowcaseFrame(AActor* Owner, USceneComponent* Parent, float SpanM,
                                         const FLinearColor& EdgeColor, float EdgeGlow,
                                         TArray<TObjectPtr<UStaticMeshComponent>>& OutBars);
