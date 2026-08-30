@@ -351,18 +351,18 @@ void UXGearAuraComponent::BeginPlay()
 		return;
 	}
 	Mid = UMaterialInstanceDynamic::Create(AuraMat, this);
-	Mid->SetScalarParameterValue(TEXT("AuraR"), V50::AuraRadiusM * M2CM);
-	Mid->SetScalarParameterValue(TEXT("Gain"), V50::AuraGain);
+	// v50.2（Ric 差し戻し「球型・視界の邪魔」）: 球殻レイマーチ廃止 → **薄い回転帯**。
+	//   メッシュは扁平スフィア（材の緯度帯マスクで極が消える = どの角度でもドームとして読めない）。
+	//   寸法は初回 Tick で実バウンズ × V50::BandRadiusK / BandHeightK（機体密着・evo 追従）
 	Shell = NewObject<UStaticMeshComponent>(GetOwner(), TEXT("AuraShell"));
 	Shell->SetupAttachment(GetOwner()->GetRootComponent());
 	Shell->RegisterComponent();
 	Shell->SetStaticMesh(SphereMesh);
-	// エンジン球 = 半径 50cm → 殻半径 AuraRadiusM に合わせる
-	Shell->SetRelativeScale3D(FVector(V50::AuraRadiusM / 0.5f));
+	Shell->SetRelativeScale3D(FVector(0.01f));   // 初回 Tick で実寸へ
 	Shell->SetMaterial(0, Mid);
 	Shell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Shell->SetCastShadow(false);
-	Shell->SetHiddenInGame(true);   // 既定 OFF（xgear.AuraFx 0）
+	Shell->SetHiddenInGame(true);
 	bReady = true;
 }
 
@@ -407,33 +407,69 @@ void UXGearAuraComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	{
 		return;
 	}
-	// LOD: プレイヤーカメラ距離で歩数を落とす（近 = フル / 遠 = 簡略）。
-	// v50 PERFW 実測（AuraFx2 × 7 機 × 統合巣 = 47〜55fps）→ **フル歩数は自機のみ**。
-	// 他機は上限 8 歩（見た目は保ちつつ GPU を刈る = 格の顕現は自機で最も濃い）
-	float Steps = (Lv >= 2) ? V50::AuraSteps2 : V50::AuraSteps1;
-	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
-	if (!OwnerPawn || !OwnerPawn->IsPlayerControlled())
+	// v50.2: 帯寸法 = 実バウンズ追従（1s 毎・evo スケールに頑健）。胴回りのみの薄帯
+	SizeT -= DeltaTime;
+	if (SizeT <= 0.f)
 	{
-		Steps = FMath::Min(Steps, 8.f);
-	}
-	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
-	{
-		if (PC->PlayerCameraManager)
+		SizeT = 1.f;
+		// 🔴 v50.2 是正: GetActorBounds は**シェル自身を含み**指数暴走した（r 168m→9734m =
+		//   [AURA] 機械判定の初仕事）。基準は機体 API = SweepRadiusM（刃先半径 = ウィスプの
+		//   発生源としても意味的に正しい・evo スケール追従）
+		float RM = 90.f, HalfH = 30.f;
+		if (const AXGearPawn* SzP = Cast<AXGearPawn>(GetOwner()))
 		{
-			const float DistM = FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(),
-			                                  GetOwner()->GetActorLocation()) / M2CM;
-			if (DistM > V50::AuraLodFarM)
-			{
-				Steps = V50::AuraStepsFar;
-			}
+			RM = SzP->SweepRadiusM() * M2CM * V50::BandRadiusK;
+			HalfH = FMath::Max(18.f, SzP->SweepRadiusM() * M2CM * V50::BandHeightK * 0.5f);
+		}
+		Shell->SetRelativeScale3D(FVector(RM / 50.f, RM / 50.f, HalfH / 50.f));
+		Mid->SetScalarParameterValue(TEXT("AuraR"), RM);
+	}
+	// Lv パラメータ（1 = 薄い纏い / 2 = 濃く速く）+ 回転方向 = スピン方向
+	if (Lv != CurLv)
+	{
+		CurLv = Lv;
+		Mid->SetScalarParameterValue(TEXT("Gain"), (Lv >= 2) ? V50::BandGain2 : V50::BandGain1);
+		Mid->SetScalarParameterValue(TEXT("Dens"), (Lv >= 2) ? 0.85f : 0.55f);
+	}
+	if (const AXGearPawn* SpinP = Cast<AXGearPawn>(GetOwner()))
+	{
+		const float Want = V50::BandFlowSpd * ((Lv >= 2) ? 1.6f : 1.f) * float(SpinP->SpinDir);
+		if (Want != CurFlow)
+		{
+			CurFlow = Want;
+			Mid->SetScalarParameterValue(TEXT("FlowSpd"), Want);
 		}
 	}
-	if (Steps != CurSteps)
+	// v50.2 視界保護の機械判定（自機のみ・10s 毎）: チェイスカム構図での画面占有率 ≤ CFG
+	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	if (OwnerPawn && OwnerPawn->IsPlayerControlled())
 	{
-		CurSteps = Steps;
-		Mid->SetScalarParameterValue(TEXT("Quality"), Steps);
-		// v50: 段階 = 歩数 + 濃度（1 = 薄い纏い / 2 = 濃い顕現。既定化は Ric 承認後）
-		Mid->SetScalarParameterValue(TEXT("Gain"), (Lv >= 2) ? V50::AuraGain : V50::AuraGain * 0.66f);
+		CoverT -= DeltaTime;
+		if (CoverT <= 0.f)
+		{
+			CoverT = 10.f;
+			if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+			{
+				if (PC->PlayerCameraManager)
+				{
+					const float DistCm = FVector::Dist(
+						PC->PlayerCameraManager->GetCameraLocation(),
+						GetOwner()->GetActorLocation());
+					const float HalfFovRad = FMath::DegreesToRadians(
+						PC->PlayerCameraManager->GetFOVAngle() * 0.5f);
+					const FVector Sc = Shell->GetRelativeScale3D() * 50.f;   // [cm] 実半径
+					const float WFrac = FMath::Min(1.f, Sc.X / FMath::Max(1.f, DistCm * FMath::Tan(HalfFovRad)));
+					const float AspectV = 9.f / 16.f;
+					const float HFrac = FMath::Min(1.f, Sc.Z / FMath::Max(1.f, DistCm * FMath::Tan(HalfFovRad) * AspectV));
+					const float Cover = WFrac * HFrac;
+					UE_LOG(LogTemp, Log,
+					       TEXT("[AURA] 画面占有 %.1f%%（帯 r=%.2fm h=%.2fm / dist %.1fm / 上限 %.0f%%）%s"),
+					       Cover * 100.f, Sc.X / M2CM, Sc.Z / M2CM, DistCm / M2CM,
+					       V50::BandCoverMax * 100.f,
+					       Cover <= V50::BandCoverMax ? TEXT("✅") : TEXT("🔴 視界保護 CFG 超過"));
+				}
+			}
+		}
 	}
 }
 

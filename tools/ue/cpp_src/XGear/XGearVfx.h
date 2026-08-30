@@ -100,7 +100,10 @@ public:
 private:
 	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Shell;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Mid;
-	float CurSteps = -1.f;
+	int32 CurLv = -1;
+	float CurFlow = 0.f;
+	float SizeT = 0.f;    // 帯寸法の実バウンズ追従（1s）
+	float CoverT = 3.f;   // 画面占有の機械判定（自機・10s）
 	bool bExternHidden = false;
 	bool bReady = false;
 };

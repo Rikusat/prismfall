@@ -340,48 +340,29 @@ for (int i = 0; i < 7; i++)
 col = tanh(col / 14.0);
 return col * col * 6.0 * fade;
 """
-    # Coronal 技法（fragcoord.xyz/s/3otcb9tt = sin オクターブ乱流 + リング殻の体積累積）の移植:
-    # 殻球をレイマーチ（quality 歩）し、単位球空間で 殻 exp(-|r-r0-乱流|) × 軸リング帯 を積む。軸 = スピン軸(Z)。
+    # Coronal 技法の v50.2 再設計（Ric 差し戻し「球型・視界の邪魔」）: 球殻レイマーチを**廃止**し、
+    # **スピン軸まわりの薄い回転帯 + 刃先から流れる 2D ウィスプ**へ（sin オクターブは帯 UV 上で流す =
+    # レイマーチ不要・軽量）。メッシュは扁平スフィア（緯度帯マスク = ドームとして読めない）。
     AURA_HLSL = """
-float3 ro = cam;
-float3 rd = normalize(wpos - cam);
-float3 oc = ro - objp;
-float b = dot(oc, rd);
-float c = dot(oc, oc) - auraR * auraR;
-float h = b * b - c;
-if (h <= 0.0) { return float3(0, 0, 0); }
-h = sqrt(h);
-float t0 = max(-b - h, 0.0);
-float t1 = -b + h;
-int K = (int)quality;
-float3 acc = float3(0, 0, 0);
-for (int k = 0; k < 16; k++)
+float band = smoothstep(0.18, 0.34, uv.y) * (1.0 - smoothstep(0.66, 0.82, uv.y));
+if (band <= 0.001) { return float3(0, 0, 0); }
+float u = uv.x * 6.28318;
+float t2 = tm * flowSpd;
+float a = 1.0;
+float tb = 0.0;
+float2 pp = float2(u * 2.0 - t2, uv.y * 9.0);
+for (int o = 0; o < 4; o++)
 {
-    if (k >= K) { break; }
-    float ft = (float(k) + 0.5) / float(K);
-    float3 p = (ro + rd * lerp(t0, t1, ft) - objp) / auraR;
-    float r = length(p);
-    float3 pp = p * 3.1 + float3(0.0, 0.0, tm * 0.35);
-    float a = 1.0;
-    float tb = 0.0;
-    for (int o = 0; o < 4; o++)
-    {
-        tb += a * sin(pp.x + sin(pp.y * 1.3 + sin(pp.z * 1.7)));
-        pp = pp * 2.03 + float3(1.7, 3.1, 0.9);
-        a *= 0.55;
-    }
-    float shell = exp(-9.0 * abs(r - 0.78 - 0.08 * tb));
-    float ang = atan2(p.y, p.x);
-    float band = 0.5 + 0.5 * sin(p.z * 10.0 + tb * 2.2 + tm * 1.3 + ang * 2.0);
-    band = band * band * band * band * band;
-    float rim = pow(saturate(1.0 - abs(dot(rd, p / max(r, 0.001)))), 1.3);
-    acc += shell * band * rim * tint.rgb;
+    tb += a * sin(pp.x + sin(pp.y * 1.4));
+    pp = pp * 1.9 + float2(1.7, 3.1);
+    a *= 0.55;
 }
-acc /= float(K);
-// v50.1: 自機支配の抑制 — カメラが殻に近いほど薄く（チェイスカム自機 ≈30% / 他機 ≈フル）
+float wisp = pow(saturate(0.5 + 0.5 * tb), 3.0);
+float fil = pow(wisp, 1.0 + 3.0 * (1.0 - dens));
+float3 col = tint.rgb * band * (0.22 + 1.7 * fil);
 float camFade = saturate((length(cam - objp) - auraR - 300.0) / 450.0);
 camFade = 0.15 + 0.85 * camFade;
-return tanh(acc * gain) * 0.35 * camFade;
+return tanh(col * gain) * camFade;
 """
 
     def make_custom_mat(name, hlsl, in_wires, scalar_defaults=(), vector_defaults=(), defines=None):
@@ -477,22 +458,29 @@ return tanh(acc * gain) * 0.35 * camFade;
         [], [])
     make_custom_mat(
         "M_XG_Aura", AURA_HLSL,
-        [("wpos", _wpos), ("cam", _campos), ("objp", _objpos),
+        [("uv", _texcoord), ("wpos", _wpos), ("cam", _campos), ("objp", _objpos),
          ("tm", _time), ("tint", _vparam("AuraTint", (0.4, 0.6, 2.0, 1.0))),
-         ("auraR", _sparam("AuraR", 135.0)), ("quality", _sparam("Quality", 12.0)),
-         ("gain", _sparam("Gain", 2.4))])
+         ("auraR", _sparam("AuraR", 135.0)), ("flowSpd", _sparam("FlowSpd", 2.4)),
+         ("dens", _sparam("Dens", 0.55)), ("gain", _sparam("Gain", 1.0))])
     unreal.log("✅ v50 materials: M_XG_Traffic / M_XG_Aura（Custom HLSL・常時再作成）")
 
     # ---- 🔴 v50.1: 視線デカール材（スポット 3 灯の置換 = 60fps 回復の主レバー）----
+    # v50.2（Ric「過剰」）: ミニフォーカス — 判定境界（r=1 = AggroR）は**細い縁環として残し**（R-3 =
+    # 見た目=判定の輪郭は不変）、内部の面光量を絞る（明部 = 中心コア r<0.45 のみ・面積 ≈55% 減・強度 ≈半減）
     GAZE_HLSL = """
 float2 q = (uv - 0.5) * 2.0;
 float r = length(q);
 if (r > 1.0) { return float3(0, 0, 0); }
 float2 d = q / max(r, 0.001);
 float mask = smoothstep(halfCos - 0.04, halfCos + 0.04, d.y);
-float radial = saturate(1.0 - r) * (0.30 + 0.70 * smoothstep(0.0, 0.10, r));
-float ring = 1.0 + 0.35 * sin(r * 42.0 - tm * 2.2);
-return tint.rgb * mask * radial * ring * 3.0;
+float core = saturate(1.0 - r / 0.45);
+core = core * core * (0.9 + 0.25 * sin(r * 40.0 - tm * 2.2));
+float edge = smoothstep(0.93, 0.985, r) * (1.0 - smoothstep(0.985, 1.0, r));
+float sect = smoothstep(halfCos - 0.05, halfCos - 0.012, d.y)
+           * (1.0 - smoothstep(halfCos + 0.012, halfCos + 0.05, d.y));
+float body = 0.06 * (1.0 - smoothstep(0.0, 0.95, r));
+return tint.rgb * mask * (core + body + edge * 0.85) * 1.5
+     + tint.rgb * sect * 0.5;
 """
     m_gz = make_custom_mat(
         "M_XG_GazeDecal", GAZE_HLSL,

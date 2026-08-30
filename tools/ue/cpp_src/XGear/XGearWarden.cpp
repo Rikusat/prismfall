@@ -241,9 +241,15 @@ void AXGearWarden::BeginPlay()
 				Dc->SetDecalMaterial(GazeMid);
 				// 投射 = 真下（decal local X が投射軸）。footprint YZ = AggroR（見た目 = 判定）
 				Dc->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
-				Dc->DecalSize = FVector(12.f * M2CM, AggroR() * M2CM, AggroR() * M2CM);
-				Dc->SetRelativeLocation(FVector(0.f, 0.f, 2.f * M2CM));
+				// v50.2（Ric「過剰」）: 投影体積を**接地面の薄い層**に限定（半深 2m・中心 z+0.5m）。
+				//   旧 = 半深 12m で自身のハンマーまで体積に含み白飛びしていた。
+				//   footprint（Y/Z = AggroR）は不変 = 見た目=判定の輪郭維持（縁環は材側）
+				Dc->DecalSize = FVector(2.f * M2CM, AggroR() * M2CM, AggroR() * M2CM);
+				Dc->SetRelativeLocation(FVector(0.f, 0.f, 0.5f * M2CM));
 				GazeDecal = Dc;
+				// v50.2: 自身のメッシュはデカールを**受けない**（二重の保険）
+				if (Mesh) { Mesh->SetReceivesDecals(false); }
+				if (SkelMesh) { SkelMesh->SetReceivesDecals(false); }
 			}
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[GRD-EYE] %s 視線: コーン ±%.0f°（= 前方即aggro扇）/ 到達 %.0fm（= AggroR）"

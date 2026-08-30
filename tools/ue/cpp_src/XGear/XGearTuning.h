@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v50.1 (2026-08-30 不具合57=正典マップF2復帰(ready既定f2+レベル名ゲート+field.glb隔離) / 軌跡後部化(バウンズ後端) / オーラ既定Lv1+evo3/賞金首=Lv2 / 視線デカール化=60fps回復");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v50.2 (2026-08-30 Ric差し戻し対応: 視線デカール抑制=地面のみ薄層+ReceivesDecals off+ミニフォーカス(縁環=AggroR維持) / オーラ帯型再設計=球殻レイマーチ廃止→回転帯+2Dウィスプ+画面占有機械判定");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -587,8 +587,15 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float AuraGain      = 2.4f;
 		constexpr float AuraSteps1    = 12.f;   // xgear.AuraFx 1 の歩数
 		constexpr float AuraSteps2    = 16.f;   // xgear.AuraFx 2 の歩数
-		constexpr float AuraLodFarM   = 60.f;   // 遠距離 LOD 境界
-		constexpr float AuraStepsFar  = 6.f;    // 遠距離の簡略歩数
+		constexpr float AuraLodFarM   = 60.f;   // （v50.2 帯型化で未使用・履歴）
+		constexpr float AuraStepsFar  = 6.f;    // （同上）
+		// v50.2 帯型オーラ（球殻レイマーチ廃止 = Ric 差し戻し）
+		constexpr float BandRadiusK   = 1.20f;  // 機体バウンズ比（1.1〜1.3 の中央）
+		constexpr float BandHeightK   = 0.55f;  // 胴回りのみ（バウンズ高の半分強）
+		constexpr float BandGain1     = 1.0f;   // Lv1 薄い纏い
+		constexpr float BandGain2     = 1.8f;   // Lv2 濃い顕現
+		constexpr float BandFlowSpd   = 2.4f;   // ウィスプ流速（Lv2 = ×1.6・向き = スピン方向）
+		constexpr float BandCoverMax  = 0.14f;  // チェイスカム画面占有の CFG 上限（機械判定）
 	}
 	constexpr float SMTX_GreenLm     = 5200.f;
 
