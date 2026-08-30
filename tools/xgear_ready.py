@@ -39,7 +39,12 @@ ENGINE = r"C:\Program Files\Epic Games\UE_5.7\Engine"
 BUILD_BAT = os.path.join(ENGINE, "Build", "BatchFiles", "Build.bat")
 ED_CMD = os.path.join(ENGINE, "Binaries", "Win64", "UnrealEditor-Cmd.exe")
 ED = os.path.join(ENGINE, "Binaries", "Win64", "UnrealEditor.exe")
-DEFAULT_MAP = "/Game/XGear/Maps/XGear_F1"
+# 🔴 v50.1 不具合57: 正典マップ = XGear_F2（docs/25 サーキット・v24-25 方向性確定 §2.0b）。
+#   旧既定 XGear_F1（field.glb）は F-2 移行後も既定に残置され、v31 以降の検収指示から
+#   `--field f2` が消えたことで**素の ready が旧マップに落ち続けていた**（v50 で Ric が目撃）。
+#   既定を正典へ反転。F1 は考古用に --field f1 で明示時のみ（[FEAT] レベル名ゲートが 🔴 を出す）。
+DEFAULT_MAP = "/Game/XGear/Maps/XGear_F2"
+# v50.1: 旧 F1 列（07_build_field = 隔離済み field.glb）。--field f1 明示時のみ
 CONTENT_SCRIPTS = ["02_import_ai_assets.py", "07_build_field.py", "09_build_handling.py"]   # 冪等
 F2_MAP = "/Game/XGear/Maps/XGear_F2"
 # 🔴 不具合30 の付随調査で判明: **02 が f2 の列に無かった**ため、`--field f2` では
@@ -206,7 +211,7 @@ def main():
                     help="lookdev の実行秒（既定 45）")
     ap.add_argument("--windowed", action="store_true", help="lookdev を可視ウィンドウで（既定 offscreen）")
     ap.add_argument("--map", default=DEFAULT_MAP)
-    ap.add_argument("--field", default="f1", choices=["f1", "f2"],
+    ap.add_argument("--field", default="f2", choices=["f1", "f2"],
                     help="f2 = XGear_F2（docs/25 サーキット。コンテンツ = 10_build_f2）")
     ap.add_argument("--tower-bot", action="store_true",
                     help="lookdev/smoke に xgear.APMode 3（塔登坂ボット = docs/25 §6e）を点火")
@@ -222,7 +227,9 @@ def main():
                     help="ExecCmds へ追記する任意 CVar（例 'xgear.GuardianOneShot 0'。検証リグ用）")
     a = ap.parse_args()
     if a.field == "f2" and a.map == DEFAULT_MAP:
-        a.map = F2_MAP
+        a.map = F2_MAP   # 既定 = F2 なので恒等（明示 --map があれば尊重）
+    if a.field == "f1" and a.map == DEFAULT_MAP:
+        a.map = "/Game/XGear/Maps/XGear_F1"   # 考古用（[FEAT] レベル名ゲートが 🔴 を出す）
 
     # [1] git pull — 🔴 v32 恒久修正:「ローカルが正なのに古いリモートへ巻き戻す」事故の構造防止。
     #     未 push のローカルコミット / 未コミットの変更がある状態で pull を回すと、
@@ -536,7 +543,7 @@ def main():
     else:
         subprocess.Popen([ED, UPROJECT, a.map, "-game", "-windowed",
                           "-ResX=1600", "-ResY=900", "-log"])
-        step(6, "XGear_F1 起動（-game 1600x900）。遊んで体感をどうぞ — ログは CC が自読します", True)
+        step(6, f"{a.map.rsplit(chr(47),1)[-1]} 起動（-game 1600x900）。遊んで体感をどうぞ — ログは CC が自読します", True)
 
     if _DURATIONS:
         print("[READY] 所要秒: " + " / ".join(f"{t}={d:.0f}s" for t, d in _DURATIONS), flush=True)

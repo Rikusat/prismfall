@@ -10,6 +10,8 @@
 #include "Misc/Paths.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"   // v49 §4 視線ライト
+#include "Components/DecalComponent.h"       // v50.1 視線デカール
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "EngineUtils.h"                 // TActorIterator（v10 捕食: 最遅選定）
@@ -41,7 +43,7 @@ static FAutoConsoleVariableRef CVarXGearGuardianOneShot(
 static int32 GXGearGuardianEye = 1;
 static FAutoConsoleVariableRef CVarXGearGuardianEye(
 	TEXT("xgear.GuardianEye"), GXGearGuardianEye,
-	TEXT("v49 §4: 1=視線コーン（既定）/ 0=消灯（[PERFW] A/B・見た目=判定の灯を外す）"),
+	TEXT("v50.1: 0=OFF / 1=デカール投射（既定 = 60fps 回復）/ 2=旧スポット 3 灯（A/B 比較用）"),
 	ECVF_Cheat);
 
 // 検証リグ専用（docs/25 §8d）: 1 = Guardian は索敵しない（巡回のみ）。
@@ -224,9 +226,28 @@ void AXGearWarden::BeginPlay()
 			Sp->SetLightColor(FColor(170, 100, 255));        // 通常 = 紫（捕捉で赤へ）
 			Sp->SetCastShadows(false);
 			GazeSpot = Sp;
+			Sp->SetVisibility(false);   // v50.1: 旧スポットは A/B 用（xgear.GuardianEye 2）
+			// v50.1: 既定 = デカール投射（動的ライト 3 灯の除去 = 60fps 回復の主レバー）。
+			//   コーン角・到達は判定定数から**構築的に一致**（半角 cos をパラメータ化・footprint = AggroR）
+			if (UMaterialInterface* GzMat = LoadObject<UMaterialInterface>(
+					nullptr, TEXT("/Game/XGear/Materials/M_XG_GazeDecal.M_XG_GazeDecal")))
+			{
+				GazeMid = UMaterialInstanceDynamic::Create(GzMat, this);
+				GazeMid->SetScalarParameterValue(TEXT("HalfCos"),
+					FMath::Cos(FMath::DegreesToRadians(GRD_RearHalfDeg)));
+				UDecalComponent* Dc = NewObject<UDecalComponent>(this, TEXT("GazeCone2"));
+				Dc->SetupAttachment(RootComponent);
+				Dc->RegisterComponent();
+				Dc->SetDecalMaterial(GazeMid);
+				// 投射 = 真下（decal local X が投射軸）。footprint YZ = AggroR（見た目 = 判定）
+				Dc->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
+				Dc->DecalSize = FVector(12.f * M2CM, AggroR() * M2CM, AggroR() * M2CM);
+				Dc->SetRelativeLocation(FVector(0.f, 0.f, 2.f * M2CM));
+				GazeDecal = Dc;
+			}
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[GRD-EYE] %s 視線ライト: コーン ±%.0f°（= 前方即aggro扇）/ 到達 %.0fm（= AggroR）"
-			            " / 紫→捕捉=赤 — R-3 見た目=判定（構築的一致）"),
+			       TEXT("[GRD-EYE] %s 視線: コーン ±%.0f°（= 前方即aggro扇）/ 到達 %.0fm（= AggroR）"
+			            " / 紫→捕捉=赤 / 既定=デカール（GuardianEye 2=旧スポット） — R-3 構築的一致"),
 			       *GetName(), GRD_RearHalfDeg, AggroR());
 		}
 	}
@@ -1492,12 +1513,16 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		TrySwapToSkeletal();      // 不具合25: 準備できたら静的 → スケルタルへ
 	}
 
-	// v49 §4: 視線の色 = 捕食判定の状態（選定/追跡/攻撃 + 対象あり = 赤）。変化時のみ更新
-	if (GazeSpot && GazeSpot->IsVisible() != (GXGearGuardianEye != 0))
+	// v49 §4 / v50.1: 視線の表示形態（0=OFF / 1=デカール既定 / 2=旧スポット）と色（捕捉=赤）
+	if (GazeSpot && GazeSpot->IsVisible() != (GXGearGuardianEye == 2))
 	{
-		GazeSpot->SetVisibility(GXGearGuardianEye != 0);
+		GazeSpot->SetVisibility(GXGearGuardianEye == 2);
 	}
-	if (GazeSpot)
+	if (GazeDecal && GazeDecal->IsVisible() != (GXGearGuardianEye == 1))
+	{
+		GazeDecal->SetVisibility(GXGearGuardianEye == 1);
+	}
+	if (GazeSpot || GazeDecal)
 	{
 		const bool bRed = Target.IsValid()
 			&& (State == EWardenState::Gaze || State == EWardenState::Chase
@@ -1506,7 +1531,15 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		if (bRed != bGazeRed)
 		{
 			bGazeRed = bRed;
-			GazeSpot->SetLightColor(bRed ? FColor(255, 64, 48) : FColor(170, 100, 255));
+			if (GazeSpot)
+			{
+				GazeSpot->SetLightColor(bRed ? FColor(255, 64, 48) : FColor(170, 100, 255));
+			}
+			if (GazeMid)
+			{
+				GazeMid->SetVectorParameterValue(TEXT("GazeTint"),
+					bRed ? FLinearColor(1.f, 0.22f, 0.16f) : FLinearColor(0.62f, 0.36f, 1.f));
+			}
 			UE_LOG(LogTemp, Log, TEXT("[GRD-EYE] %s %s"), *GetName(),
 			       bRed ? TEXT("捕捉 → 赤（「狙われた」の可読化）") : TEXT("解除 → 紫"));
 		}

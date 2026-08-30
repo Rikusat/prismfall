@@ -159,7 +159,9 @@ try:
             unreal.log_warning(f"{want_token} テクスチャクランプ失敗: {e!r}")
         return m
 
-    field_mesh = import_glb(os.path.join(REPO, "assets", "field", "field.glb"), "FIELD")
+    # 🔴 v50.1 不具合57: field.glb はボツ判定済み → assets/quarantine/field_f1_bozu/ へ隔離。
+    #   本スクリプトは考古用（--field f1 明示時のみ）。正典 = 10_build_f2（XGear_F2）。
+    field_mesh = import_glb(os.path.join(REPO, "assets", "quarantine", "field_f1_bozu", "field.glb"), "FIELD")
     cry_mesh = import_glb(os.path.join(REPO, "assets", "crystals", "ai3d", "cry1.glb"), "CRY")
     # v9.2 新機体 GM_PRISM_01（【暫定裁定】発光設計の基準機。Pawn の soft-load 規約パスへ。
     # トレース非対象 = Nanite 維持で描画効率優先。conform 係数は C++ GearMeshScaleMul）
@@ -376,7 +378,10 @@ for (int k = 0; k < 16; k++)
     acc += shell * band * rim * tint.rgb;
 }
 acc /= float(K);
-return tanh(acc * gain) * 0.35;
+// v50.1: 自機支配の抑制 — カメラが殻に近いほど薄く（チェイスカム自機 ≈30% / 他機 ≈フル）
+float camFade = saturate((length(cam - objp) - auraR - 300.0) / 450.0);
+camFade = 0.15 + 0.85 * camFade;
+return tanh(acc * gain) * 0.35 * camFade;
 """
 
     def make_custom_mat(name, hlsl, in_wires, scalar_defaults=(), vector_defaults=(), defines=None):
@@ -477,6 +482,28 @@ return tanh(acc * gain) * 0.35;
          ("auraR", _sparam("AuraR", 135.0)), ("quality", _sparam("Quality", 12.0)),
          ("gain", _sparam("Gain", 2.4))])
     unreal.log("✅ v50 materials: M_XG_Traffic / M_XG_Aura（Custom HLSL・常時再作成）")
+
+    # ---- 🔴 v50.1: 視線デカール材（スポット 3 灯の置換 = 60fps 回復の主レバー）----
+    GAZE_HLSL = """
+float2 q = (uv - 0.5) * 2.0;
+float r = length(q);
+if (r > 1.0) { return float3(0, 0, 0); }
+float2 d = q / max(r, 0.001);
+float mask = smoothstep(halfCos - 0.04, halfCos + 0.04, d.y);
+float radial = saturate(1.0 - r) * (0.30 + 0.70 * smoothstep(0.0, 0.10, r));
+float ring = 1.0 + 0.35 * sin(r * 42.0 - tm * 2.2);
+return tint.rgb * mask * radial * ring * 3.0;
+"""
+    m_gz = make_custom_mat(
+        "M_XG_GazeDecal", GAZE_HLSL,
+        [("uv", _texcoord), ("tm", _time),
+         ("tint", _vparam("GazeTint", (0.62, 0.36, 1.0, 1.0))),
+         ("halfCos", _sparam("HalfCos", 0.5))])
+    m_gz.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    m_gz.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mel.recompile_material(m_gz)
+    eal.save_asset(f"{MAT_DIR}/M_XG_GazeDecal")
+    unreal.log("✅ v50.1 material: M_XG_GazeDecal（視線コーンのデカール化）")
 
     m_zone = {z: make_simple_mat(f"M_F1_Ore2_{z}", (0.02, 0.02, 0.03), 0.3,
                                  emis_rgb=ZONE_HUE[z], emis_k=2.8) for z in ZONE_HUE}

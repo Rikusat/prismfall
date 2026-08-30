@@ -62,3 +62,6 @@ assets/preview/*.blend
 
 # v43 経済シムの生ログ（再生成可能な計測物・1.7〜2.5MiB×N。集計は REPORT_v43.txt が持つ）
 data/econ_sim/
+
+# v50.1: 隔離バイナリは追跡禁止（docs/13 §16・不具合57 の隔離先）
+assets/quarantine/**/*.glb

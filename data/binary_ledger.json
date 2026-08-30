@@ -833,13 +833,13 @@
    "class": "build",
    "recover": "ai_studio"
   },
-  "assets/field/field.glb": {
+  "assets/quarantine/field_f1_bozu/field.glb": {
    "bytes": 60179212,
    "sha256": "4eddf3ae11b7c7906f685a880a39870e459674c0dd1462293da2687c486084f2",
    "head_sha256": "599b03a996246af34eafeb9fc514fe18d29e9245831591db6e73ae002b858c12",
    "tail_sha256": "474aafff7563f8d0ef735f2ad2c13fe5943b972378c6e3dbe9227e2603a507b4",
-   "class": "build",
-   "recover": "ai_studio"
+   "class": "archive",
+   "recover": "unknown"
   },
   "assets/reference/bugs/v12_guardian_anomaly.mp4": {
    "bytes": 69906471,

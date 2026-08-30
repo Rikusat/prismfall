@@ -311,6 +311,203 @@ try:
         mel.recompile_material(gmat)
         eal.save_asset(glow_path)
 
+    # ==== v50/v50.1 材（07 と同一実装の複製 = ready は単ファイル staged 実行のため共有 module 不可）====
+    # ---- 🔴 v50: Traffic 軌跡材 + Coronal オーラ材（Custom HLSL・**常時再作成** = 編集が必ず届く）----
+    # 参考 = assets/reference/shaders/traffic_ref.glsl（@Xor「Traffic」/ Ric 提供）。
+    # 2D 移植: U=進行（PerInstanceCustomData0=経路距離 + 加齢スクロール）/ V=幅。遠近項 per は移植しない。
+    TRAFFIC_HLSL = """
+float U = distM + uv.x * segLen;
+float V = uv.y * 2.0 - 1.0;
+float age = max(tm - born, 0.0);
+float fade = saturate(1.0 - age / lifeSec);
+fade *= fade;
+// 至近カメラフェード: 段差を降りた直後の自機リボンが眼前で光板化するのを殺す（1.5〜4m）
+fade *= saturate((length(wpos - cam) - 150.0) / 250.0);
+float su = U * 0.9 + scrollK * tm;
+float3 col = float3(0, 0, 0);
+for (int i = 0; i < 7; i++)
+{
+    float z = (float(i) + 0.5) / 7.0;
+    float shift = 0.62 * cos(z * 10.0);
+    float c1 = cos(su * 0.5 + z * 6.28);
+    float c2 = cos(su * 0.3 + z * 2.4);
+    float wave = c1 / (0.5 + 0.4 * abs(c1)) + c2 / (0.5 + 0.4 * abs(c2));
+    float x = V - shift - wave * 0.16;   // 参考並置で振幅を寄せた（滑らかな流れ優先）
+    float l = sin(U * 0.55 + z * 10.0 + dashSpd * tm * sign(shift));
+    float dash = exp(min(l, -l / 0.3 / (1.0 + 4.0 * x * x)));
+    float ln = 1.0 / (abs(x) * 22.0 + 0.09);
+    float wsel = tanh(shift * 10.0) * 0.5 + 0.5;
+    float3 sc = lerp(tint.rgb, float3(1.0, 1.0, 0.9), wsel * 0.75);
+    col += dash * ln * sc;
+}
+col = tanh(col / 14.0);
+return col * col * 6.0 * fade;
+"""
+    # Coronal 技法（fragcoord.xyz/s/3otcb9tt = sin オクターブ乱流 + リング殻の体積累積）の移植:
+    # 殻球をレイマーチ（quality 歩）し、単位球空間で 殻 exp(-|r-r0-乱流|) × 軸リング帯 を積む。軸 = スピン軸(Z)。
+    AURA_HLSL = """
+float3 ro = cam;
+float3 rd = normalize(wpos - cam);
+float3 oc = ro - objp;
+float b = dot(oc, rd);
+float c = dot(oc, oc) - auraR * auraR;
+float h = b * b - c;
+if (h <= 0.0) { return float3(0, 0, 0); }
+h = sqrt(h);
+float t0 = max(-b - h, 0.0);
+float t1 = -b + h;
+int K = (int)quality;
+float3 acc = float3(0, 0, 0);
+for (int k = 0; k < 16; k++)
+{
+    if (k >= K) { break; }
+    float ft = (float(k) + 0.5) / float(K);
+    float3 p = (ro + rd * lerp(t0, t1, ft) - objp) / auraR;
+    float r = length(p);
+    float3 pp = p * 3.1 + float3(0.0, 0.0, tm * 0.35);
+    float a = 1.0;
+    float tb = 0.0;
+    for (int o = 0; o < 4; o++)
+    {
+        tb += a * sin(pp.x + sin(pp.y * 1.3 + sin(pp.z * 1.7)));
+        pp = pp * 2.03 + float3(1.7, 3.1, 0.9);
+        a *= 0.55;
+    }
+    float shell = exp(-9.0 * abs(r - 0.78 - 0.08 * tb));
+    float ang = atan2(p.y, p.x);
+    float band = 0.5 + 0.5 * sin(p.z * 10.0 + tb * 2.2 + tm * 1.3 + ang * 2.0);
+    band = band * band * band * band * band;
+    float rim = pow(saturate(1.0 - abs(dot(rd, p / max(r, 0.001)))), 1.3);
+    acc += shell * band * rim * tint.rgb;
+}
+acc /= float(K);
+// v50.1: 自機支配の抑制 — カメラが殻に近いほど薄く（チェイスカム自機 ≈30% / 他機 ≈フル）
+float camFade = saturate((length(cam - objp) - auraR - 300.0) / 450.0);
+camFade = 0.15 + 0.85 * camFade;
+return tanh(acc * gain) * 0.35 * camFade;
+"""
+
+    def make_custom_mat(name, hlsl, in_wires, scalar_defaults=(), vector_defaults=(), defines=None):
+        """Custom HLSL 材。in_wires = [(input_name, expr_factory)]・常時 delete→create（skip-if-exists 病の禁止）"""
+        path = f"{MAT_DIR}/{name}"
+        if eal.does_asset_exist(path):
+            eal.delete_asset(path)
+        m = at.create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+        m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+        m.set_editor_property("two_sided", True)
+        m.set_editor_property("used_with_instanced_static_meshes", True)
+        cu = mel.create_material_expression(m, unreal.MaterialExpressionCustom, -420, 0)
+        cu.set_editor_property("code", hlsl)
+        cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+        # ⚠ UE の additional_defines は #ifdef ガード付きで発行されるため**関数型マクロ名は不可**
+        #   （「Expected end of line in #ifdef」実測）。ヘルパはインライン展開で書く。
+        if defines:
+            dl = []
+            for dn, dv in defines:
+                d = unreal.CustomDefine()
+                d.set_editor_property("define_name", dn)
+                d.set_editor_property("define_value", dv)
+                dl.append(d)
+            cu.set_editor_property("additional_defines", dl)
+        ins = []
+        exprs = []
+        y = -320
+        for in_name, factory in in_wires:
+            ci = unreal.CustomInput()
+            ci.set_editor_property("input_name", in_name)
+            ins.append(ci)
+            exprs.append(factory(m, y))
+            y += 90
+        cu.set_editor_property("inputs", ins)
+        for (in_name, _f), ex in zip(in_wires, exprs):
+            mel.connect_material_expressions(ex, "", cu, in_name)
+        for pn, dv in scalar_defaults:
+            pass  # ScalarParameter は factory 側で生成済み（既定値も factory）
+        for pn, dv in vector_defaults:
+            pass
+        mel.connect_material_property(cu, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        mel.recompile_material(m)
+        eal.save_asset(path)
+        return m
+
+    def _texcoord(m, y):
+        e = mel.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -700, y)
+        return e
+
+    def _picd(idx):
+        def f(m, y):
+            e = mel.create_material_expression(m, unreal.MaterialExpressionPerInstanceCustomData, -700, y)
+            e.set_editor_property("data_index", idx)
+            return e
+        return f
+
+    def _time(m, y):
+        return mel.create_material_expression(m, unreal.MaterialExpressionTime, -700, y)
+
+    def _vparam(pname, default):
+        def f(m, y):
+            e = mel.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -700, y)
+            e.set_editor_property("parameter_name", pname)
+            e.set_editor_property("default_value", unreal.LinearColor(*default))
+            return e
+        return f
+
+    def _sparam(pname, default):
+        def f(m, y):
+            e = mel.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -700, y)
+            e.set_editor_property("parameter_name", pname)
+            e.set_editor_property("default_value", default)
+            return e
+        return f
+
+    def _wpos(m, y):
+        return mel.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -700, y)
+
+    def _campos(m, y):
+        return mel.create_material_expression(m, unreal.MaterialExpressionCameraPositionWS, -700, y)
+
+    def _objpos(m, y):
+        return mel.create_material_expression(m, unreal.MaterialExpressionObjectPositionWS, -700, y)
+
+    make_custom_mat(
+        "M_XG_Traffic", TRAFFIC_HLSL,
+        [("uv", _texcoord), ("distM", _picd(0)), ("born", _picd(1)), ("segLen", _picd(2)),
+         ("tm", _time), ("tint", _vparam("TrailTint", (0.35, 0.55, 2.0, 1.0))),
+         ("scrollK", _sparam("ScrollK", 2.2)), ("dashSpd", _sparam("DashSpd", 6.0)),
+         ("lifeSec", _sparam("LifeSec", 1.6)),
+         ("wpos", _wpos), ("cam", _campos)],
+        [], [])
+    make_custom_mat(
+        "M_XG_Aura", AURA_HLSL,
+        [("wpos", _wpos), ("cam", _campos), ("objp", _objpos),
+         ("tm", _time), ("tint", _vparam("AuraTint", (0.4, 0.6, 2.0, 1.0))),
+         ("auraR", _sparam("AuraR", 135.0)), ("quality", _sparam("Quality", 12.0)),
+         ("gain", _sparam("Gain", 2.4))])
+    unreal.log("✅ v50 materials: M_XG_Traffic / M_XG_Aura（Custom HLSL・常時再作成）")
+
+    # ---- 🔴 v50.1: 視線デカール材（スポット 3 灯の置換 = 60fps 回復の主レバー）----
+    GAZE_HLSL = """
+float2 q = (uv - 0.5) * 2.0;
+float r = length(q);
+if (r > 1.0) { return float3(0, 0, 0); }
+float2 d = q / max(r, 0.001);
+float mask = smoothstep(halfCos - 0.04, halfCos + 0.04, d.y);
+float radial = saturate(1.0 - r) * (0.30 + 0.70 * smoothstep(0.0, 0.10, r));
+float ring = 1.0 + 0.35 * sin(r * 42.0 - tm * 2.2);
+return tint.rgb * mask * radial * ring * 3.0;
+"""
+    m_gz = make_custom_mat(
+        "M_XG_GazeDecal", GAZE_HLSL,
+        [("uv", _texcoord), ("tm", _time),
+         ("tint", _vparam("GazeTint", (0.62, 0.36, 1.0, 1.0))),
+         ("halfCos", _sparam("HalfCos", 0.5))])
+    m_gz.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    m_gz.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mel.recompile_material(m_gz)
+    eal.save_asset(f"{MAT_DIR}/M_XG_GazeDecal")
+    unreal.log("✅ v50.1 material: M_XG_GazeDecal（視線コーンのデカール化）")
+
     # v10 タスク5: 脱・全面鏡面（docs/16 役割表: 走路 = 反射は残すが金属鏡は卒業）
     # ⚠ make_simple_mat は名前冪等（既知罠）→ パラメータ変更は新アセット名で
     # ---- v10.1 設計変更8: 機体/個体の内部発光マスター材（彩度キー = slot 分離不可への解） -----

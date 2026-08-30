@@ -574,6 +574,19 @@ void AXGearF1GameMode::SpawnSemtexPickup()
 		{
 			SmtxRespawnAt.Add(GetWorld()->GetTimeSeconds() + SMTX_RespawnSec);
 		});
+		// 🔴 v50.1 不具合57（恒久ゲート）: ロードされたレベル名 = 正典（XGear_F2）を毎起動主張。
+		//   マップの無断切り替え（既定残置・指示文の劣化・エディタ起動残し）を構造的に禁止する。
+		//   考古用の --field f1 実行では意図どおり 🔴 が出る（= 非正典であることの明示）
+		{
+			FString MapName = GetWorld()->GetMapName();
+			MapName.RemoveFromStart(GetWorld()->StreamingLevelsPrefix);
+			const bool bCanonMap = MapName.Contains(TEXT("XGear_F2"));
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FEAT] レベル名検査 v50.1: %s %s（正典 = XGear_F2 / docs/25・§2.0b）"),
+			       *MapName,
+			       bCanonMap ? TEXT("✅ 正典") : TEXT("🔴 非正典マップ — 不具合57 の型（無断切替の禁止）"));
+		}
+
 		UE_LOG(LogTemp, Warning, TEXT("[SMTX] 湧き (%.0f, %.0f)（明滅・無彩色 = 拾えるもの）"),
 		       Loc.X / M2CM, Loc.Y / M2CM);
 	}

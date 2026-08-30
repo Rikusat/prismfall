@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v50 (2026-08-30 流体オーラ+Traffic軌跡: 旧単線軌跡を削除しTraffic 2D移植(7ストランド・破線・加齢スクロール・CustomData経路距離)へ置換=xgear.TrailFx / Coronal殻オーラ=xgear.AuraFx 0既定(Ric承認待ち) / M_XG_Traffic・M_XG_Aura=CustomHLSL常時再作成");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v50.1 (2026-08-30 不具合57=正典マップF2復帰(ready既定f2+レベル名ゲート+field.glb隔離) / 軌跡後部化(バウンズ後端) / オーラ既定Lv1+evo3/賞金首=Lv2 / 視線デカール化=60fps回復");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く

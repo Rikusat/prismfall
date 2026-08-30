@@ -11,6 +11,7 @@
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 #include "XGearGameMode.h"
+#include "XGearPawn.h"   // v50.1: オーラ格の顕現（evo3/賞金首）
 #include "XGearTuning.h"
 
 using namespace XGearTuning;
@@ -159,10 +160,11 @@ static int32 GXGearTrailFx = 1;
 static FAutoConsoleVariableRef CVarXGearTrailFx(
 	TEXT("xgear.TrailFx"), GXGearTrailFx,
 	TEXT("v50: 1=Traffic 軌跡（新既定）/ 0=無軌跡（旧単線軌跡は削除済み）"), ECVF_Cheat);
-static int32 GXGearAuraFx = 0;
+static int32 GXGearAuraFx = 1;
 static FAutoConsoleVariableRef CVarXGearAuraFx(
 	TEXT("xgear.AuraFx"), GXGearAuraFx,
-	TEXT("v50: 機体オーラ（Coronal 殻）0=OFF（現既定）/ 1=12歩 / 2=16歩。既定化は Ric 承認後"), ECVF_Cheat);
+	TEXT("v50.1: 機体オーラ 0=OFF / 1=薄い纏い（**既定 = Ric 裁定「稼働の演出」**）/ 2=濃い顕現。"
+	     "evo3/賞金首は自動で 2 へ（格の顕現）"), ECVF_Cheat);
 int32 XGearAuraFxLevel() { return GXGearAuraFx; }
 
 UXGearTrailComponent::UXGearTrailComponent()
@@ -277,7 +279,13 @@ void UXGearTrailComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		return;
 	}
 	AccT = 0.f;
-	const FVector P = GetOwner()->GetActorLocation();
+	// 🔴 v50.1（Ric 指示）: 発生点 = 機体**後部**（バウンズ後端 + 0.2m・低め）。
+	//   ソケット非依存 = 実バウンズから算出（三球編隊と同流儀）→ 全 7 機の寸法差に頑健
+	FVector BOrg, BExt;
+	GetOwner()->GetActorBounds(false, BOrg, BExt);
+	const FVector Fw2 = GetOwner()->GetActorForwardVector().GetSafeNormal2D();
+	const float RearCm = FMath::Max(BExt.X, BExt.Y) + 20.f;
+	const FVector P = GetOwner()->GetActorLocation() - Fw2 * RearCm;
 	const FVector D = P - LastP;
 	// v9.2: 縦移動が目立つ区間（スポーン降下・段差落下・テレポート痕）はセグメントを張らない —
 	// 落下しながら前進すると高度違いのセグメントが積まれ「機体上の垂直光柱」に見えた（実測）。
@@ -379,7 +387,17 @@ void UXGearAuraComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	{
 		return;
 	}
-	const int32 Lv = XGearAuraFxLevel();
+	int32 Lv = XGearAuraFxLevel();
+	if (Lv > 0)
+	{
+		if (const AXGearPawn* GP = Cast<AXGearPawn>(GetOwner()))
+		{
+			if (GP->EvoStage >= 3 || GP->bBounty)
+			{
+				Lv = 2;   // v50.1: 格の顕現（evo3 / 賞金首 = 濃い纏い・Ric 採用案）
+			}
+		}
+	}
 	const bool bWantHidden = (Lv <= 0) || bExternHidden;
 	if (Shell->bHiddenInGame != bWantHidden)
 	{

@@ -267,6 +267,9 @@ private:
 	float SortieForcePendingT = 0.f;     // 同時遊撃の保留窓（交戦中でも手が空き次第 12s 以内に出発）
 	UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> GuardGlow;   // v31: 明滅の適用先
 	// v49 §4 視線ライト（docs/49）: 前方視野コーン = 捕食判定の実効値（±GRD_RearHalfDeg × AggroR）
+	// v50.1: 既定 = **デカール**（スポット 3 灯は [PERFW] の主犯 → xgear.GuardianEye 2 = 旧スポット A/B）
 	UPROPERTY(Transient) TObjectPtr<class USpotLightComponent> GazeSpot;
+	UPROPERTY(Transient) TObjectPtr<class UDecalComponent> GazeDecal;
+	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> GazeMid;
 	bool bGazeRed = false;   // 捕捉（Gaze/Chase/Attack + Target）= 赤 / 通常 = 紫
 };
