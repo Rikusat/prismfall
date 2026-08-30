@@ -605,6 +605,7 @@ private:
 	int32 LapAvoid = 0;                                             // [BOTVIS] 視認回避カウント
 	float LapAvoidCd = 0.f;
 	UPROPERTY() TObjectPtr<class UXGearTrailComponent> Trail;       // G-7 光軌跡
+	UPROPERTY() TObjectPtr<class UXGearAuraComponent> Aura;        // v50 オーラ（Coronal 殻）
 	bool bVisualResolved = false;
 	// 🔴 v44 §1 監査: 執行 ±1s のカメラ yaw 変化を記録（カメラは触らない = docs/13 §18 規約の機械証明）
 	float ExecCamAuditT = 0.f;

@@ -1,6 +1,9 @@
 #include "XGearVfx.h"
 
+#include "Camera/PlayerCameraManager.h"   // v50 オーラ LOD
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"   // v50 オーラ殻
+#include "GameFramework/PlayerController.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -151,6 +154,17 @@ void AXGearShardBurst::Tick(float DeltaSeconds)
 // （v9.2: AXGearGroundDots 撤去 — 機体ライト方針へ転換 = docs/16）
 
 // ---------------------------------------------------------------- UXGearTrailComponent
+// 🔴 v50: 軌跡/オーラの段階トグル（正典 = タスク v50 / 参考 = assets/reference/shaders/traffic_ref.glsl）
+static int32 GXGearTrailFx = 1;
+static FAutoConsoleVariableRef CVarXGearTrailFx(
+	TEXT("xgear.TrailFx"), GXGearTrailFx,
+	TEXT("v50: 1=Traffic 軌跡（新既定）/ 0=無軌跡（旧単線軌跡は削除済み）"), ECVF_Cheat);
+static int32 GXGearAuraFx = 0;
+static FAutoConsoleVariableRef CVarXGearAuraFx(
+	TEXT("xgear.AuraFx"), GXGearAuraFx,
+	TEXT("v50: 機体オーラ（Coronal 殻）0=OFF（現既定）/ 1=12歩 / 2=16歩。既定化は Ric 承認後"), ECVF_Cheat);
+int32 XGearAuraFxLevel() { return GXGearAuraFx; }
+
 UXGearTrailComponent::UXGearTrailComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
@@ -164,13 +178,22 @@ void UXGearTrailComponent::BeginPlay()
 		SetComponentTickEnabled(false);
 		return;
 	}
-	Mid = XGearMakeGlowMid(this, FLinearColor(0.25f, 0.55f, 2.0f), VIS_TrailGlowK);
-	if (!Mid)
+	// 🔴 v50: 旧単線軌跡（M_XG_Glow 幅フェード）は**削除**（Ric 指示）。新 = Traffic 移植材。
+	//   材が無いマップ（VSlice/V0・content 未ビルド）では軌跡なしで静かに無効（旧挙動へは戻らない）
+	UMaterialInterface* TrafficMat = LoadObject<UMaterialInterface>(
+		nullptr, TEXT("/Game/XGear/Materials/M_XG_Traffic.M_XG_Traffic"));
+	if (!TrafficMat)
 	{
-		SetComponentTickEnabled(false);   // マテリアル不在マップでは無効（挙動不変）
+		SetComponentTickEnabled(false);
+		UE_LOG(LogTemp, Log, TEXT("[VIS] v50 軌跡: M_XG_Traffic 不在 → 無軌跡（07_build_field を実行）"));
 		return;
 	}
+	Mid = UMaterialInstanceDynamic::Create(TrafficMat, this);
+	Mid->SetScalarParameterValue(TEXT("ScrollK"), V50::TrailScrollK);
+	Mid->SetScalarParameterValue(TEXT("DashSpd"), V50::TrailDashSpd);
+	Mid->SetScalarParameterValue(TEXT("LifeSec"), V50::TrailLifeSec);
 	Ribbon = NewObject<UInstancedStaticMeshComponent>(GetOwner(), TEXT("TrailRibbon"));
+	Ribbon->NumCustomDataFloats = 3;   // [0]=経路距離[m] / [1]=発生時刻 / [2]=セグメント長[m]
 	Ribbon->RegisterComponent();
 	Ribbon->SetUsingAbsoluteLocation(true);   // 軌跡はワールドに置き去りにする
 	Ribbon->SetUsingAbsoluteRotation(true);
@@ -190,7 +213,8 @@ void UXGearTrailComponent::SetTrailColor(const FLinearColor& Color)
 {
 	if (Mid)
 	{
-		Mid->SetVectorParameterValue(TEXT("GlowColor"), Color * VIS_TrailGlowK);
+		// v50: 参考の赤 (1,.2,.2) は tint に置換（光の言語 = 陣営色維持）。暖白側は材内 (1,1,.9)
+		Mid->SetVectorParameterValue(TEXT("TrailTint"), Color);
 	}
 }
 
@@ -216,7 +240,7 @@ void UXGearTrailComponent::ResetTrail()
 	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 	for (double& T : BornAt)
 	{
-		T = Now - VIS_TrailLifeSec;   // 次 Tick でスケール 0（フェード済み扱い）
+		T = Now - V50::TrailLifeSec;   // 材の fade=0（不可視）扱いへ
 	}
 	LastP = GetOwner()->GetActorLocation();
 	AccT = 0.f;
@@ -230,27 +254,25 @@ void UXGearTrailComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	{
 		return;
 	}
-	const double Now = GetWorld()->GetTimeSeconds();
-
-	// 既存セグメントのフェード（幅を縮める。期限切れはゼロスケール）
-	for (int32 i = 0; i < BornAt.Num(); ++i)
+	// v50: TrailFx 0 = 無軌跡（トグルで即時消灯・復帰）
+	if (GXGearTrailFx == 0)
 	{
-		FTransform T;
-		if (!Ribbon->GetInstanceTransform(i, T, true))
+		if (Ribbon && !Ribbon->bHiddenInGame)
 		{
-			continue;
+			Ribbon->SetHiddenInGame(true);
 		}
-		const float Age = float(Now - BornAt[i]);
-		const float K = FMath::Clamp(1.f - Age / VIS_TrailLifeSec, 0.f, 1.f);
-		FVector S = T.GetScale3D();
-		S.Y = (VIS_TrailWidthM / 1.f) * K;      // Cube は 100cm 基準 → scale=実寸(m)
-		S.Z = 0.02f * K;
-		T.SetScale3D(S);
-		Ribbon->UpdateInstanceTransform(i, T, true, /*bMarkRenderStateDirty=*/i == BornAt.Num() - 1);
+		return;
 	}
+	if (Ribbon && Ribbon->bHiddenInGame && GXGearTrailFx != 0)
+	{
+		Ribbon->SetHiddenInGame(false);
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	// v50: 旧「幅を縮める」毎 Tick 更新は**削除** — 加齢フェードは材（LifeSec）が担う。
+	//   期限切れインスタンスは fade=0 で不可視のままリングで再利用される（CPU コスト = 発生時のみ）
 
 	AccT += DeltaTime;
-	if (AccT < VIS_TrailSegSec)
+	if (AccT < V50::TrailSegSec)
 	{
 		return;
 	}
@@ -275,21 +297,127 @@ void UXGearTrailComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	const float Len = D.Size2D() / M2CM;
 	FTransform T(FRotator(0.f, D.Rotation().Yaw, 0.f),
 	             FVector(Mid2.X, Mid2.Y, P.Z - 0.35f * 0.5f * M2CM + VIS_TrailZOffsetM * M2CM),
-	             FVector(Len * 1.15f, VIS_TrailWidthM, 0.02f));
-	if (BornAt.Num() < VIS_TrailMax)
+	             FVector(Len * 1.35f, V50::TrailWidthM, 0.02f));   // v50: 重なり拡大 = 旋回/斜面のスラット割れ抑制
+	int32 Idx;
+	if (BornAt.Num() < V50::TrailMax)
 	{
-		Ribbon->AddInstance(T, true);
+		Idx = Ribbon->AddInstance(T, true);
 		BornAt.Add(Now);
 	}
 	else
 	{
+		Idx = Head;
 		Ribbon->UpdateInstanceTransform(Head, T, true, true);
 		BornAt[Head] = Now;
-		Head = (Head + 1) % VIS_TrailMax;
+		Head = (Head + 1) % V50::TrailMax;
 	}
+	// v50: U 連続性 = 経路距離を材へ（[0]=セグメント始点の距離 / [1]=誕生 / [2]=長さ）
+	Ribbon->SetCustomDataValue(Idx, 0, PathDistM, false);
+	Ribbon->SetCustomDataValue(Idx, 1, float(Now), false);
+	Ribbon->SetCustomDataValue(Idx, 2, Len, true);
+	PathDistM += Len;
 	LastP = P;
 }
 
+
+// ============================ v50 機体オーラ（Coronal 殻）============================
+UXGearAuraComponent::UXGearAuraComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+}
+
+void UXGearAuraComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!AXGearGameMode::VisualV8Enabled(GetWorld()))
+	{
+		SetComponentTickEnabled(false);
+		return;
+	}
+	UMaterialInterface* AuraMat = LoadObject<UMaterialInterface>(
+		nullptr, TEXT("/Game/XGear/Materials/M_XG_Aura.M_XG_Aura"));
+	UStaticMesh* SphereMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (!AuraMat || !SphereMesh || !GetOwner() || !GetOwner()->GetRootComponent())
+	{
+		SetComponentTickEnabled(false);
+		return;
+	}
+	Mid = UMaterialInstanceDynamic::Create(AuraMat, this);
+	Mid->SetScalarParameterValue(TEXT("AuraR"), V50::AuraRadiusM * M2CM);
+	Mid->SetScalarParameterValue(TEXT("Gain"), V50::AuraGain);
+	Shell = NewObject<UStaticMeshComponent>(GetOwner(), TEXT("AuraShell"));
+	Shell->SetupAttachment(GetOwner()->GetRootComponent());
+	Shell->RegisterComponent();
+	Shell->SetStaticMesh(SphereMesh);
+	// エンジン球 = 半径 50cm → 殻半径 AuraRadiusM に合わせる
+	Shell->SetRelativeScale3D(FVector(V50::AuraRadiusM / 0.5f));
+	Shell->SetMaterial(0, Mid);
+	Shell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Shell->SetCastShadow(false);
+	Shell->SetHiddenInGame(true);   // 既定 OFF（xgear.AuraFx 0）
+	bReady = true;
+}
+
+void UXGearAuraComponent::SetAuraTint(const FLinearColor& Color)
+{
+	if (Mid)
+	{
+		Mid->SetVectorParameterValue(TEXT("AuraTint"), Color);
+	}
+}
+
+void UXGearAuraComponent::SetAuraHidden(bool bHidden)
+{
+	bExternHidden = bHidden;   // 消灯（stealth）= オーラも消える（Tick が反映）
+}
+
+void UXGearAuraComponent::TickComponent(float DeltaTime, ELevelTick TickType,
+                                        FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (!bReady || !Shell)
+	{
+		return;
+	}
+	const int32 Lv = XGearAuraFxLevel();
+	const bool bWantHidden = (Lv <= 0) || bExternHidden;
+	if (Shell->bHiddenInGame != bWantHidden)
+	{
+		Shell->SetHiddenInGame(bWantHidden);
+	}
+	if (bWantHidden)
+	{
+		return;
+	}
+	// LOD: プレイヤーカメラ距離で歩数を落とす（近 = フル / 遠 = 簡略）。
+	// v50 PERFW 実測（AuraFx2 × 7 機 × 統合巣 = 47〜55fps）→ **フル歩数は自機のみ**。
+	// 他機は上限 8 歩（見た目は保ちつつ GPU を刈る = 格の顕現は自機で最も濃い）
+	float Steps = (Lv >= 2) ? V50::AuraSteps2 : V50::AuraSteps1;
+	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	if (!OwnerPawn || !OwnerPawn->IsPlayerControlled())
+	{
+		Steps = FMath::Min(Steps, 8.f);
+	}
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (PC->PlayerCameraManager)
+		{
+			const float DistM = FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(),
+			                                  GetOwner()->GetActorLocation()) / M2CM;
+			if (DistM > V50::AuraLodFarM)
+			{
+				Steps = V50::AuraStepsFar;
+			}
+		}
+	}
+	if (Steps != CurSteps)
+	{
+		CurSteps = Steps;
+		Mid->SetScalarParameterValue(TEXT("Quality"), Steps);
+		// v50: 段階 = 歩数 + 濃度（1 = 薄い纏い / 2 = 濃い顕現。既定化は Ric 承認後）
+		Mid->SetScalarParameterValue(TEXT("Gain"), (Lv >= 2) ? V50::AuraGain : V50::AuraGain * 0.66f);
+	}
+}
 
 // v47 §3a: ショーケース枠（12 エッジ）。桟 = Cube を細く伸ばす。太さ 2cm 級 = 「ガラスの縁」。
 void XGearBuildShowcaseFrame(AActor* Owner, USceneComponent* Parent, float SpanM,

@@ -3531,3 +3531,28 @@ glb 機（registry mesh ≠ STD_PROXY）は**外殻の無彩色 PBR を差し替
       監査 OK 6.0s / [NEST-SHARE] 統合前 平均 ≈71%（60/72/81% = 分散大の注記）・統合後窓 83% /
       実写 = 統合巣（凝縮の地理）+ 選択画面 v4（assets/preview/F1/v49/・走行 t150 は取得競合で喪失）
 - [ ] econ 判定（1 本目 ✅ 交代3・2 本目 🔴 交代1・3 本目再走中 = 変動判定）→ REPORT → push
+
+
+## v50（2026-08-30〜）— 🔴 流体オーラ + Traffic 軌跡（cpp v50 / 正典 = タスク v50・参考 glsl 保存済み）
+
+- [x] 参考シェーダ保存 = assets/reference/shaders/traffic_ref.glsl（@Xor「Traffic」・コミット済み）
+- [x] §0 旧単線軌跡（M_XG_Glow 幅フェード）削除（Ric 指示）
+- [x] §1 Traffic 2D 移植: M_XG_Traffic（Custom HLSL・**常時再作成** = delete→create）。
+      U=経路距離（PerInstanceCustomData0 + 加齢スクロール ScrollK）/ V=幅。7 ストランド =
+      ncos 波 + exp 減衰細線 + 破線パルス（DashSpd）+ 加齢フェード（LifeSec・材側 = 毎 Tick
+      幅更新の CPU コスト削除）。色 = mix(自機色 TrailTint, 暖白 (1,1,.9)) 交互。遠近項 per 不移植。
+      xgear.TrailFx 1=Traffic（新既定）/ 0=無軌跡
+- [x] §2 オーラ = M_XG_Aura（Coronal 技法: 殻球レイマーチ 12/16 歩・sin 4 オクターブ乱流・
+      リング殻 exp(-|r-r0-乱流|)×軸帯・軸=スピン軸）+ UXGearAuraComponent（消灯連動・
+      xgear.AuraFx 0=OFF 既定/1/2 — 既定化は Ric 承認後）
+- [x] §3 LOD = カメラ距離 60m 超で歩数 6 へ簡略
+- [x] 反復調整（実写駆動 4 周）: ①関数型マクロは #ifdef ガードと非互換 → インライン展開
+      ②オーラ初版 = 白飛び巨大球 → band⁵ + リム重み + ×0.35 で薄殻化 ③スラット割れ →
+      重なり 1.35 ④眼前光板化（段差直後の空中リボン）→ 至近カメラフェード 1.5〜4m
+      ⑤破線過多 → 波振幅 0.16（参考レンダとの並置判定）⑥段階 = 歩数 + 濃度（Lv1 gain×0.66）
+- [x] ゲート: glow 至近/球体禁止 ✅ / ベンチ **8/8** ✅ / NaN 0 / 版間 ✅ 帯内（停止構図に軌跡/
+      オーラは写らず統計不変 = 基準更新不要）/ 冷ラン 6/6 ✅ /
+      **PERFW 60fps 帯 = 🔴 未達だが責は v50 でない**（3 構成分解: v50 増分 ≈ ラン間分散以下。
+      主因 = v49 視線スポット + 統合巣集積〔既知 [F]〕→ デカール化 + ヒッチ刈りを v51 候補）
+- [x] 実写 = 並置（参考 numpy レンダ｜自機｜他機）+ 走行代表 + オーラ 3 段階（assets/preview/F1/v50/）
+- [x] REPORT_v50 → push（AuraFx 既定 0 のまま = Ric 承認後に既定化。推奨 = Lv1 第一候補）

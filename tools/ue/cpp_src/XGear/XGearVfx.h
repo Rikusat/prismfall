@@ -74,11 +74,38 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Mid;
 
 	TArray<double> BornAt;     // instance index → 発生時刻（リングバッファ）
+	float PathDistM = 0.f;     // v50: 経路累積距離[m] = Traffic の U 連続性（材 CustomData0）
 	FVector LastP = FVector::ZeroVector;
 	float AccT = 0.f;
 	int32 Head = 0;
 	bool bReady = false;
 };
+
+// 🔴 v50: 機体オーラ（Coronal 移植 = sin オクターブ乱流 + リング殻の体積累積・軸 = スピン軸）。
+//   殻球メッシュ + M_XG_Aura（Custom HLSL レイマーチ 12〜16 歩）。xgear.AuraFx 0=OFF（既定）/1/2。
+//   既定化は Ric 承認後（段階実写で判定）。LOD = 遠距離は歩数を落とす。
+UCLASS(ClassGroup = (XGear))
+class XGEAR5_API UXGearAuraComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UXGearAuraComponent();
+	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
+	                           FActorComponentTickFunction* ThisTickFunction) override;
+	void SetAuraTint(const FLinearColor& Color);
+	void SetAuraHidden(bool bHidden);   // 消灯（stealth）連動
+
+private:
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Shell;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Mid;
+	float CurSteps = -1.f;
+	bool bExternHidden = false;
+	bool bReady = false;
+};
+
+XGEAR5_API int32 XGearAuraFxLevel();
 
 // （v9.2: 床サイリウム AXGearGroundDots は撤去 — Ric 指示で「機体ライト」方針へ転換 = docs/16）
 

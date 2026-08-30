@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v49 (2026-08-30 docs/49: §1不具合55=段差躓きの真因是正(多点ルックアヘッド+登れる段は速度保存乗越え+[STEP]計器の死/リスポーン除外) §2両側census §3狩場の巣+§3b収斂 §4視線ライト §5bot人間化 §6turf転生=シールドポッド)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v50 (2026-08-30 流体オーラ+Traffic軌跡: 旧単線軌跡を削除しTraffic 2D移植(7ストランド・破線・加齢スクロール・CustomData経路距離)へ置換=xgear.TrailFx / Coronal殻オーラ=xgear.AuraFx 0既定(Ric承認待ち) / M_XG_Traffic・M_XG_Aura=CustomHLSL常時再作成");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -570,6 +570,25 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float BotAimJitterDeg = 2.6f;   // 射撃/ネットの小偏差（命中率はここで CFG）
 		constexpr float BotGoalMinSec   = 0.6f;   // COLLECT 目標の再計算間隔（ピクピク切替の禁止）
 		constexpr float BotGoalMaxSec   = 1.2f;
+	}
+
+	// ================= 🔴 v50 流体オーラ + Traffic 軌跡（参考 = assets/reference/shaders/traffic_ref.glsl）=================
+	namespace V50
+	{
+		// 新軌跡（Traffic 2D 移植。ストランド数 7 は HLSL 側と一致 = CFG は 07_build_field.py）
+		constexpr float TrailWidthM   = 1.10f;  // 幅（7 ストランドが読める幅・旧単線 0.16 から拡幅）
+		constexpr float TrailLifeSec  = 1.6f;   // 加齢フェード（材 LifeSec と一致させる）
+		constexpr float TrailSegSec   = 0.05f;  // セグメント発生間隔
+		constexpr int32 TrailMax      = 48;     // リングバッファ（≈2.4s ぶん）
+		constexpr float TrailScrollK  = 2.2f;   // 加齢スクロール速度 → 材 ScrollK
+		constexpr float TrailDashSpd  = 6.0f;   // 破線パルス速度 → 材 DashSpd
+		// オーラ（Coronal 技法 = sin オクターブ乱流 + リング殻の体積累積・軸 = スピン軸）
+		constexpr float AuraRadiusM   = 1.35f;  // 殻半径（機体全幅級に外接）
+		constexpr float AuraGain      = 2.4f;
+		constexpr float AuraSteps1    = 12.f;   // xgear.AuraFx 1 の歩数
+		constexpr float AuraSteps2    = 16.f;   // xgear.AuraFx 2 の歩数
+		constexpr float AuraLodFarM   = 60.f;   // 遠距離 LOD 境界
+		constexpr float AuraStepsFar  = 6.f;    // 遠距離の簡略歩数
 	}
 	constexpr float SMTX_GreenLm     = 5200.f;
 
