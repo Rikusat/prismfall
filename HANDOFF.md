@@ -892,6 +892,7 @@ assets/gn_trees/GN_Blade_shoulder_review.png
 
 ### 一言で
 - **起動: 日常 `ready` ≈295s → 39.8s**（content 工程 257s → 約 2s）。
+  **何も変えていない回は 6.7s**（全 7 工程 SKIP・Build も走らない）。
   省略の三条件（内容ハッシュ / 成果物の実読検査 / silent skip 禁止）を `tools/xgear_cache.py`
   に閉じ込め、陰性対照 `tools/test_cache_gate.py` で「変更 → 必ず走る」を全工程で機械証明。
   **冷ランは短縮対象外**（`--cold` = 全工程実行 + 受領書全消し）。恒久規約 = **docs/13 §22**。
