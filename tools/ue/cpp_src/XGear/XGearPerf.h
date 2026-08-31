@@ -31,6 +31,13 @@ XGEAR5_API void Report(UWorld* World);
 
 // HUD カテゴリの OFF スロット中だけ true（AXGearHUD::DrawHUD が早期 return するため）
 XGEAR5_API bool IsHudSuppressed();
+
+// 🔴 計測器そのものが作ったヒッチを「床」に数えない（v53 実測で踏んだ）。
+//   [PERFFLOOR] の上位が **スクリーンショット取得**（FScreenshotRequest = 400ms 級）で
+//   埋まっていた。それは**ゲームの床ではなく計器の床**である。
+//   呼ぶ場所 = スクショ要求の直後 / 帰属ハーネスが可視性を触った直後。
+//   除外件数は必ずレポートに出す（黙って除外すると「床が良くなった」と嘘をつける）。
+XGEAR5_API void NoteArtifact(const TCHAR* Why, float SuppressSec = 0.6f);
 }
 
 // 🔴 v53 §5: **一括ロールバック**。`xgear.V53 0` で v53 の見え／軽量化の全施策を v52 相当へ戻す。

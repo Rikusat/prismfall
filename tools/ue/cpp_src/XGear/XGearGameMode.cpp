@@ -167,6 +167,9 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 				/ FString::Printf(TEXT("Screenshots/XGearAuto/shot_%02d_t%04.1f.png"),
 				                  ShotCount++, ShotTimes[NextShotIdx]);
 			FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/true, /*bAddFilenameSuffix=*/false);
+			// 🔴 v53: スクショ取得は 400ms 級のヒッチを作る。**それはゲームの床ではない**
+			//   （[PERFFLOOR] の上位 3 件がスクショ時刻と一致していた = 計器が自分を測っていた）
+			XGearPerf::NoteArtifact(TEXT("スクリーンショット取得"), 0.8f);
 			UE_LOG(LogTemp, Warning, TEXT("[SHOT] t=%.1fs → %s"), ShotTimes[NextShotIdx], *File);
 			++NextShotIdx;
 		}

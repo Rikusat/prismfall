@@ -322,12 +322,23 @@ float age = max(tm - born, 0.0);
 float fade = saturate(1.0 - age / lifeSec);
 fade *= fade;
 // 至近カメラフェード: 段差を降りた直後の自機リボンが眼前で光板化するのを殺す（1.5〜4m）
-fade *= saturate((length(wpos - cam) - 150.0) / 250.0);
+float dcam = length(wpos - cam);
+fade *= saturate((dcam - 150.0) / 250.0);
+// 🔴 v53 §2: 寿命切れ・至近フェード中のセグメントは**7 本のループを回さずに抜ける**。
+//   リングバッファ 48 枠のうち常時 1/3 は期限切れで、これまでは「加算 0 の絵」を
+//   フルコストで塗っていた。見た目は完全に同一（fade=0 は元から真っ黒）。
+//   v53K = 0（xgear.V53 0）のときは**旧経路そのまま**（一括ロールバックの契約を材でも守る）。
+if (v53K > 0.5 && fade <= 0.002) { return float3(0, 0, 0); }
+// 🔴 v53 §2: 反復回数を距離で段階化（docs/52 §2「HLSL の歩数」）。
+//   60m 超ではストランド 7 本が画素以下に潰れて読めないので 3 本へ。
+//   合計輝度は 7/N で正規化して明るさを保つ（暗くしない = 見えは変えない）。
+int NS = (v53K > 0.5 && dcam > 6000.0) ? 3 : 7;
+float NK = 7.0 / float(NS);
 float su = U * 0.9 + scrollK * tm;
 float3 col = float3(0, 0, 0);
-for (int i = 0; i < 7; i++)
+for (int i = 0; i < NS; i++)
 {
-    float z = (float(i) + 0.5) / 7.0;
+    float z = (float(i) + 0.5) / float(NS);
     float shift = 0.62 * cos(z * 10.0);
     float c1 = cos(su * 0.5 + z * 6.28);
     float c2 = cos(su * 0.3 + z * 2.4);
@@ -340,7 +351,7 @@ for (int i = 0; i < 7; i++)
     float3 sc = lerp(tint.rgb, float3(1.0, 1.0, 0.9), wsel * 0.75);
     col += dash * ln * sc;
 }
-col = tanh(col / 14.0);
+col = tanh(col * NK / 14.0);
 return col * col * 6.0 * fade;
 """
     # v50.3: M_XG_Aura は**退役**（オーラ全撤去 = Ric 裁定。Traffic 軌跡が流体の正典）
@@ -441,6 +452,7 @@ return col * col * 6.0 * fade;
          ("tm", _time), ("tint", _vparam("TrailTint", (0.35, 0.55, 2.0, 1.0))),
          ("scrollK", _sparam("ScrollK", 2.2)), ("dashSpd", _sparam("DashSpd", 6.0)),
          ("lifeSec", _sparam("LifeSec", 1.6)),
+         ("v53K", _sparam("V53K", 1.0)),
          ("wpos", _wpos), ("cam", _campos)],
         [], [])
     unreal.log("✅ v50 materials: M_XG_Traffic / M_XG_Aura（Custom HLSL・常時再作成）")

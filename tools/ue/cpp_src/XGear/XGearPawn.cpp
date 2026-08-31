@@ -5571,6 +5571,7 @@ const FString& XGearSizeRankKey(int32 Rank, float* OutSpanM)
 		                                 TEXT("GM_EVO_01"), TEXT("GM_EVO_R01"), TEXT("GM_EVO_02"),
 		                                 TEXT("GM_EVO_R02"), TEXT("GM_EVO_03"), TEXT("GM_EVO_R03")};
 		TArray<TPair<float, FString>> Meas;
+		int32 NPinned = 0;
 		for (const TCHAR* K : Roster)
 		{
 			const FString Key(K);
@@ -5579,6 +5580,20 @@ const FString& XGearSizeRankKey(int32 Rank, float* OutSpanM)
 			float SpanM = 1.35f;
 			if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *Path))
 			{
+				// 🔴 v53 §2（床の根治）: **ロースター 7 機を常駐させる**。
+				//   [PERFFLOOR] 実測で最悪フレーム 400.0ms（= UE の 1 フレーム上限クランプ）が
+				//   **リスポーンの瞬間**に 2 件出た。真因 = ApplyGearMesh の `LoadObject` が
+				//   **同期ロード**で、リスポーンは毎回 GM キーを巡回するため、直前に GC された
+				//   40MB 級のメッシュをその場でディスクから読んでいた。
+				//   ここは元から全 7 機を読んでいたのに**参照を保持していなかった**（ローカル変数）
+				//   ので、次の GC で落ちて「毎回読み直す」状態だった。
+				//   AddToRoot で固定すれば以後の LoadObject は常駐オブジェクトを返す = 同期 I/O が消える。
+				//   見た目・判定・経済は一切変わらない（同じメッシュを同じように使う）。
+				if (XGearV53() && !M->IsRooted())
+				{
+					M->AddToRoot();
+					++NPinned;
+				}
 				const FBoxSphereBounds B = M->GetBounds();
 				SpanM = FMath::Max3(B.BoxExtent.X, B.BoxExtent.Y, B.BoxExtent.Z) * 2.f / M2CM
 					* GearMeshScaleMul(Key);
@@ -5611,6 +5626,10 @@ const FString& XGearSizeRankKey(int32 Rank, float* OutSpanM)
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[PROFILE] 🔴 v44 機体則: 実寸ランク %s ｜ サイズ順↔速度順の単調一致 %s"),
 		       *Tbl, bMono ? TEXT("✅（小=速・網弱 / 大=遅・網強）") : TEXT("🔴 profiles の並びが法則に反する"));
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[GEAR] v53 §2 常駐化: ロースター %d/%d 機を固定（リスポーンの同期ロードを消す。"
+		            "0 なら xgear.V53 0 = v52 挙動）— [PERFFLOOR] 400ms の主因への処置"),
+		       NPinned, (int32)UE_ARRAY_COUNT(Roster));
 	}
 	if (OutSpanM && Spans.IsValidIndex(Rank)) { *OutSpanM = Spans[Rank]; }
 	static const FString Fallback(TEXT("GM_EVO_01"));

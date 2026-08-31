@@ -253,6 +253,9 @@ def main():
                     help="v11.2: この秒数で自機を Guardian の真後ろ 12m に置く（背後知覚の検証治具）")
     ap.add_argument("--respawn-test", type=int, default=0,
                     help=">0 = N 回連続リスポーン検収リグ（xgear.RespawnTest へ）")
+    ap.add_argument("--spark-test", type=float, default=0.0,
+                    help="v53 §4: この実秒から火花 6 種を眼前に整列して 1.5s ごとに再発火"
+                         "（xgear.SparkTest。--exec-extra 'xgear.V53 0' と組で before/after）")
     ap.add_argument("--lookdev-sec", type=int, default=LOOKDEV_SMOKE_SEC,
                     help="lookdev の実行秒（既定 45）")
     ap.add_argument("--windowed", action="store_true", help="lookdev を可視ウィンドウで（既定 offscreen）")
@@ -578,6 +581,8 @@ def main():
             exec_cmds += f", xgear.HoldAt {a.hold_at}"
         if a.respawn_test > 0:
             exec_cmds += f", xgear.RespawnTest {a.respawn_test}"
+        if a.spark_test > 0:
+            exec_cmds += f", xgear.SparkTest {a.spark_test}"
         vis = ["-windowed", "-ResX=1280", "-ResY=720"] if a.windowed else ["-RenderOffscreen"]
         print(f"[READY 6/6] 開始 lookdev（実 RHI / shots={a.shots} / forceAttack={a.force_attack}s"
               f" / smoke {a.lookdev_sec}s / 上限 {a.lookdev_sec + 480}s）", flush=True)

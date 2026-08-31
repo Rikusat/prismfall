@@ -30,9 +30,29 @@ static int32 GBurstHalved = 0;   // 粒数を半減した回数
 static int32 GBurstDropped = 0;  // 上限で発火しなかった回数
 static int32 GBurstTotal = 0;
 
+// 🔴 v53 §2: 材とメッシュの**参照を持ち続ける**。
+//   `LoadObject` は「読み込み済みなら探すだけ」だが、**GC に落とされたら本当に読み直す**。
+//   火花は 6 分で 474 回発火する（[VFX] 実測）。その全部が毎回パス解決を通り、
+//   運悪く GC 後の 1 回目に当たると**戦闘の最中に同期ロード**が入る
+//   — これは機体メッシュの 400ms ヒッチ（[PERFFLOOR] #1/#4）と**同じ型の欠陥**である。
+//   AddToRoot で常駐させ、以後はポインタ 1 本で済ませる。見た目は一切変わらない。
+static UMaterialInterface* XGearPinMat(const TCHAR* Path, UMaterialInterface*& Slot)
+{
+	if (!Slot)
+	{
+		Slot = LoadObject<UMaterialInterface>(nullptr, Path);
+		if (Slot)
+		{
+			Slot->AddToRoot();
+		}
+	}
+	return Slot;
+}
+
 UMaterialInstanceDynamic* XGearMakeGlowMid(UObject* Outer, const FLinearColor& Color, float GlowK)
 {
-	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, GlowMatPath);
+	static UMaterialInterface* GlowBase = nullptr;
+	UMaterialInterface* Base = XGearPinMat(GlowMatPath, GlowBase);
 	if (!Base)
 	{
 		return nullptr;   // VSlice/V0 等・07 未実行マップ: 呼び出し側は無効化して挙動不変を保つ
@@ -141,8 +161,8 @@ void AXGearShardBurst::Init(const FLinearColor& Color, float ScaleMul, const FVe
 	ShardLifeSec = VIS_ShardLifeSec;
 
 	// ---- v53 §4a: 温度遷移材があれば新経路。無ければ v52 と**完全に同一**の旧経路 ----------
-	UMaterialInterface* SparkBase = XGearV53()
-		? LoadObject<UMaterialInterface>(nullptr, SparkMatPath) : nullptr;
+	static UMaterialInterface* SparkBaseCached = nullptr;
+	UMaterialInterface* SparkBase = XGearV53() ? XGearPinMat(SparkMatPath, SparkBaseCached) : nullptr;
 	bV53 = (SparkBase != nullptr);
 	if (bV53)
 	{
@@ -395,6 +415,9 @@ void UXGearTrailComponent::BeginPlay()
 	Mid->SetScalarParameterValue(TEXT("ScrollK"), V50::TrailScrollK);
 	Mid->SetScalarParameterValue(TEXT("DashSpd"), V50::TrailDashSpd);
 	Mid->SetScalarParameterValue(TEXT("LifeSec"), V50::TrailLifeSec);
+	// v53 §2: 軌跡の軽量化（期限切れの早期打切り + 60m 超のストランド段階化）も
+	//   一括ロールバックの対象にする。0 = v52 の材そのまま（画素一致の契約を材でも守る）
+	Mid->SetScalarParameterValue(TEXT("V53K"), XGearV53() ? 1.f : 0.f);
 	Ribbon = NewObject<UInstancedStaticMeshComponent>(GetOwner(), TEXT("TrailRibbon"));
 	Ribbon->NumCustomDataFloats = 3;   // [0]=経路距離[m] / [1]=発生時刻 / [2]=セグメント長[m]
 	Ribbon->RegisterComponent();

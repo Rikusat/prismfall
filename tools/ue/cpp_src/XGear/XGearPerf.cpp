@@ -40,15 +40,16 @@ static FAutoConsoleVariableRef CVarPerfCatStart(
 	TEXT("xgear.PerfCatStart"), GPerfCatStart,
 	TEXT("v53 §1a: 帰属ハーネスの開始（実秒）。幕ごとの帰属は開始秒を変えて 2 ラン取る"), ECVF_Cheat);
 
-static float GPerfCatSlot = 3.f;
+static float GPerfCatSlot = 1.f;
 static FAutoConsoleVariableRef CVarPerfCatSlot(
 	TEXT("xgear.PerfCatSlot"), GPerfCatSlot,
-	TEXT("v53 §1a: 1 スロットの秒数（OFF→ON の対を作る単位）"), ECVF_Cheat);
+	TEXT("v53 §1a: 1 スロットの秒数。**短いほど対の内側でシーンが動かない**"
+	     "（初版 3s は負の Δ を量産した = 測っていたのはシーンの推移だった）"), ECVF_Cheat);
 
-static int32 GPerfCatReps = 2;
+static int32 GPerfCatReps = 8;
 static FAutoConsoleVariableRef CVarPerfCatReps(
 	TEXT("xgear.PerfCatReps"), GPerfCatReps,
-	TEXT("v53 §1a: カテゴリごとの対の反復回数"), ECVF_Cheat);
+	TEXT("v53 §1a: 巡回数。対ごとの Δ を集めて**中央値**を採る（外れ値 1 本に潰されない）"), ECVF_Cheat);
 
 static int32 GPerfFloor = 1;
 static FAutoConsoleVariableRef CVarPerfFloor(
@@ -67,35 +68,60 @@ enum class ECompKind : uint8
 	HudFlag,       // HUD の描画を止める
 };
 
+// 🔴 各カテゴリには「そのとき**いくつ居たか**」を必ず添える。
+//   A/B の Δ は「測った瞬間に何体・何個が画面に効いていたか」に完全に依存する。
+//   個数を書かない Δ は「その時たまたま少なかった」と区別できない（= 出来すぎた 0.0 を
+//   そのまま信じることになる / CLAUDE.md §6「出来すぎた値はまず計測系の故障を疑う」）。
+enum class ECount : uint8 { Skel, Pawn, Fixed3, Mob, Drone, Item, Fx, Static, One };
+
 struct FCat
 {
 	const TCHAR* Name;
 	ECompKind Kind;
 	const TCHAR* CVarName;     // CVarOnly のとき
 	const TCHAR* ClassNames;   // ';' 区切り（完全一致・A プレフィクス無しの UE 名）
+	ECount Count;              // Δ に添える観測数
 };
 
 static const FCat GCats[] = {
-	{TEXT("スケルタル(Guardian+活性PE)"), ECompKind::SkeletalAll,  nullptr,                  TEXT("")},
-	{TEXT("トレイル(Traffic HLSL)"),      ECompKind::CVarOnly,     TEXT("xgear.TrailFx"),    TEXT("")},
-	{TEXT("視線デカール"),                ECompKind::CVarOnly,     TEXT("xgear.GuardianEye"), TEXT("")},
-	{TEXT("PE階級発光(灯)"),              ECompKind::LightsOf,     nullptr,                  TEXT("XGearMob")},
-	{TEXT("ドローン+バルーン+バブル"),    ECompKind::AllCompsOf,   nullptr,                  TEXT("XGearCaptureDrone;XGearCaptureNet")},
-	{TEXT("アイテムのショーケース"),      ECompKind::AllCompsOf,   nullptr,                  TEXT("XGearItemPickup;XGearSemtex;XGearShowcaseActor;XGearTurfBall")},
-	{TEXT("火花と弾"),                    ECompKind::AllCompsOf,   nullptr,                  TEXT("XGearShardBurst;XGearShotProj;XGearMashProj")},
-	{TEXT("走路と景観"),                  ECompKind::StaticActors, nullptr,                  TEXT("")},
-	{TEXT("HUD・UI"),                     ECompKind::HudFlag,      nullptr,                  TEXT("")},
+	{TEXT("スケルタル(Guardian+活性PE)"), ECompKind::SkeletalAll,  nullptr,                  TEXT(""), ECount::Skel},
+	{TEXT("トレイル(Traffic HLSL)"),      ECompKind::CVarOnly,     TEXT("xgear.TrailFx"),    TEXT(""), ECount::Pawn},
+	{TEXT("視線デカール"),                ECompKind::CVarOnly,     TEXT("xgear.GuardianEye"), TEXT(""), ECount::Fixed3},
+	{TEXT("PE階級発光(灯)"),              ECompKind::LightsOf,     nullptr,                  TEXT("XGearMob"), ECount::Mob},
+	{TEXT("ドローン+バルーン+バブル"),    ECompKind::AllCompsOf,   nullptr,                  TEXT("XGearCaptureDrone;XGearCaptureNet"), ECount::Drone},
+	{TEXT("アイテムのショーケース"),      ECompKind::AllCompsOf,   nullptr,                  TEXT("XGearItemPickup;XGearSemtex;XGearShowcaseActor;XGearTurfBall"), ECount::Item},
+	{TEXT("火花と弾"),                    ECompKind::AllCompsOf,   nullptr,                  TEXT("XGearShardBurst;XGearShotProj;XGearMashProj"), ECount::Fx},
+	{TEXT("走路と景観"),                  ECompKind::StaticActors, nullptr,                  TEXT(""), ECount::Static},
+	{TEXT("HUD・UI"),                     ECompKind::HudFlag,      nullptr,                  TEXT(""), ECount::One},
 };
 static constexpr int32 NCat = UE_ARRAY_COUNT(GCats);
 
 // ---------------------------------------------------------------- 状態
+// 🔴 対（ペア）ごとに Δ を出して**貯める**。最後に**中央値**を採る。
+//   全フレームを一つの平均に混ぜると、1 つの巡回でたまたま起きた爆発や湧きが
+//   カテゴリの費用として計上される（初版の実測 = アイテム −3.30ms / 火花 −3.32ms の
+//   **負の Δ** = 物理的にありえない値が出た。あれは「消したら速くなった」ではなく
+//   「その 3 秒でシーンが変わった」）。中央値なら外れた巡回 1 本に潰されない。
 struct FPair
 {
-	double OffMs = 0.0, OnMs = 0.0;
-	int64 OffN = 0, OnN = 0;
-	double OffGpu = 0.0, OnGpu = 0.0;
-	double OffGame = 0.0, OnGame = 0.0;
+	double CurOn = 0.0, CurOff = 0.0;
+	double CurOnGpu = 0.0, CurOffGpu = 0.0;
+	double CurOnGame = 0.0, CurOffGame = 0.0;
+	int64 CurOnN = 0, CurOffN = 0;
+	TArray<float> Deltas, GpuDeltas, GameDeltas;   // 対ごとの Δ
+	double ObsSum = 0.0;   // ON スロット中の観測数（何体・何個が居たか）
+	int64 ObsN = 0;
 };
+
+static float MedianOf(TArray<float> V)
+{
+	if (V.Num() == 0)
+	{
+		return 0.f;
+	}
+	V.Sort();
+	return (V.Num() % 2) ? V[V.Num() / 2] : (V[V.Num() / 2 - 1] + V[V.Num() / 2]) * 0.5f;
+}
 
 struct FCensus
 {
@@ -146,6 +172,16 @@ static bool bReported = false;
 bool IsHudSuppressed()
 {
 	return bHudSuppressed;
+}
+
+static double ArtifactUntil = -1.0;
+static int32 ArtifactSkipped = 0;
+static FString ArtifactLastWhy;
+
+void NoteArtifact(const TCHAR* Why, float SuppressSec)
+{
+	ArtifactUntil = FPlatformTime::Seconds() + SuppressSec;
+	ArtifactLastWhy = Why;
 }
 
 // ---------------------------------------------------------------- ヘルパ
@@ -294,6 +330,22 @@ static void UpdateCensus(UWorld* World)
 	Cx = N;
 }
 
+static double ObsOf(const FCat& Cat)
+{
+	switch (Cat.Count)
+	{
+	case ECount::Skel:   return Cx.Skel;
+	case ECount::Pawn:   return Cx.Pawn;
+	case ECount::Fixed3: return 3;
+	case ECount::Mob:    return Cx.Mob;
+	case ECount::Drone:  return Cx.Drone;
+	case ECount::Item:   return Cx.Item;
+	case ECount::Fx:     return Cx.Burst + Cx.Proj;
+	case ECount::Static: return Cx.Static;
+	default:             return 1;
+	}
+}
+
 static FSecAgg& SecFor(const TCHAR* Name)
 {
 	for (FSecAgg& S : Sections)
@@ -356,7 +408,15 @@ void Tick(UWorld* World, float DeltaSeconds, const TCHAR* Section)
 			       El, Floors[0].Ms, 1000.f / FMath::Max(Floors[0].Ms, 0.001f), Floors[0].T,
 			       *Floors[0].Section, *Floors[0].Cx.Brief());
 		}
-		if (El > 8.0 && (Floors.Num() < 8 || Ms > Floors.Last().Ms))
+		// 計器由来のフレームは床に数えない（除外件数は Report に必ず出す = 黙って良く見せない）
+		if (FPlatformTime::Seconds() < ArtifactUntil)
+		{
+			if (Ms > 33.f)
+			{
+				++ArtifactSkipped;
+			}
+		}
+		else if (El > 8.0 && (Floors.Num() < 8 || Ms > Floors.Last().Ms))
 		{
 			FFloorRec R;
 			R.T = float(El);
@@ -407,13 +467,14 @@ void Tick(UWorld* World, float DeltaSeconds, const TCHAR* Section)
 		{
 			RestoreAll();
 		}
+		NoteArtifact(TEXT("帰属ハーネスの可視性トグル"), 0.30f);
 		bSkipSample = true;   // 適用フレームは標本外
 	}
 	else if (bOffSlot)
 	{
 		// 途中で湧いた個体も OFF に含める（0.5s ごと・そのフレームは標本外 = 適用コストを混ぜない）
 		ReapplyT += DeltaSeconds;
-		if (ReapplyT >= 0.5)
+		if (ReapplyT >= 0.35)
 		{
 			ReapplyT = 0.0;
 			ApplyOff(World, GCats[CatIdx]);
@@ -422,12 +483,13 @@ void Tick(UWorld* World, float DeltaSeconds, const TCHAR* Section)
 	}
 
 	SlotT += DeltaSeconds;
-	// 切替直後 0.5s は捨てる（レンダーステート更新の一過性コストは「カテゴリの費用」ではない）
-	if (!bSkipSample && SlotT >= 0.5)
+	// 切替直後 0.25s は捨てる（レンダーステート更新の一過性コストは「カテゴリの費用」ではない）
+	if (!bSkipSample && SlotT >= 0.25)
 	{
 		FPair& P = Pairs[CatIdx];
-		if (bOffSlot) { P.OffMs += Ms; P.OffGpu += GpuMs; P.OffGame += GameMs; ++P.OffN; }
-		else          { P.OnMs  += Ms; P.OnGpu  += GpuMs; P.OnGame  += GameMs; ++P.OnN; }
+		if (bOffSlot) { P.CurOff += Ms; P.CurOffGpu += GpuMs; P.CurOffGame += GameMs; ++P.CurOffN; }
+		else          { P.CurOn  += Ms; P.CurOnGpu  += GpuMs; P.CurOnGame  += GameMs; ++P.CurOnN;
+		                P.ObsSum += ObsOf(GCats[CatIdx]); ++P.ObsN; }
 	}
 	bSkipSample = false;
 
@@ -437,27 +499,50 @@ void Tick(UWorld* World, float DeltaSeconds, const TCHAR* Section)
 		bApplied = false;
 		if (!bOffSlot)
 		{
-			// ON スロットの終わり = 1 対の完了
-			++RepIdx;
-			if (RepIdx >= GPerfCatReps)
+			// 🔴 ON スロットの終わり = このカテゴリの 1 対が完了 → **次のカテゴリへ回る**。
+			//   初版は「同じカテゴリを続けて 2 回」だったが、それだと 1 カテゴリの標本が
+			//   連続した窓に閉じ込められる。その窓でたまたま Guardian が画面外なら
+			//   Δ ≈ 0.0 が出る（実測で踏んだ = スケルタル +0.04ms）。
+			//   round-robin にすると 1 カテゴリの標本が 1 巡ぶん（≈18s）間隔で散る。
 			{
-				const FPair& P = Pairs[CatIdx];
-				const double On = P.OnN ? P.OnMs / P.OnN : 0.0;
-				const double Off = P.OffN ? P.OffMs / P.OffN : 0.0;
-				const double OnG = P.OnN ? P.OnGpu / P.OnN : 0.0;
-				const double OffG = P.OffN ? P.OffGpu / P.OffN : 0.0;
-				const double OnC = P.OnN ? P.OnGame / P.OnN : 0.0;
-				const double OffC = P.OffN ? P.OffGame / P.OffN : 0.0;
-				UE_LOG(LogTemp, Warning,
-				       TEXT("[PERFCAT] %s: ON %.2fms / OFF %.2fms / Δ %+.2fms"
-				            "（GPU %+.2f / game %+.2f・標本 on=%lld off=%lld・区間 %s）"),
-				       GCats[CatIdx].Name, On, Off, On - Off, OnG - OffG, OnC - OffC,
-				       P.OnN, P.OffN, Section);
-				++CatIdx;
-				RepIdx = 0;
-				if (CatIdx >= NCat)
+				FPair& P = Pairs[CatIdx];
+				if (P.CurOnN > 4 && P.CurOffN > 4)   // 極端に短い標本の対は捨てる
 				{
-					UE_LOG(LogTemp, Warning, TEXT("[PERFCAT] 全カテゴリ完了 t=%.0fs"), El);
+					P.Deltas.Add(float(P.CurOn / P.CurOnN - P.CurOff / P.CurOffN));
+					P.GpuDeltas.Add(float(P.CurOnGpu / P.CurOnN - P.CurOffGpu / P.CurOffN));
+					P.GameDeltas.Add(float(P.CurOnGame / P.CurOnN - P.CurOffGame / P.CurOffN));
+				}
+				P.CurOn = P.CurOff = P.CurOnGpu = P.CurOffGpu = P.CurOnGame = P.CurOffGame = 0.0;
+				P.CurOnN = P.CurOffN = 0;
+			}
+			++CatIdx;
+			if (CatIdx >= NCat)
+			{
+				CatIdx = 0;
+				++RepIdx;
+				if (RepIdx >= GPerfCatReps)
+				{
+					for (int32 c = 0; c < NCat; ++c)
+					{
+						const FPair& P = Pairs[c];
+						TArray<float> D = P.Deltas;
+						const float Med = MedianOf(P.Deltas);
+						D.Sort();
+						const double Obs = P.ObsN ? P.ObsSum / P.ObsN : 0.0;
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[PERFCAT] %-28s Δ中央値 %+6.2fms（GPU %+5.2f / game %+5.2f）"
+						            " 観測 %5.1f 個 / 対 %d 本 [%+.2f 〜 %+.2f]"),
+						       GCats[c].Name, Med, MedianOf(P.GpuDeltas), MedianOf(P.GameDeltas),
+						       Obs, D.Num(), D.Num() ? D[0] : 0.f, D.Num() ? D.Last() : 0.f);
+					}
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[PERFCAT] 全カテゴリ完了 t=%.0fs（区間 %s / round-robin %d 巡 ×"
+					            " スロット %.2fs）— 読み方: ①Δ は**観測個数とセット**"
+					            "（0 付近は「軽い」ではなく「その時居なかった」かもしれない）"
+					            " ②[ ] は対ごとの Δ の最小〜最大 = 幅が広いものは帰属が弱い"
+					            " ③負の中央値は物理的にありえない = 計測の残留ノイズ"),
+					       El, Section, GPerfCatReps, GPerfCatSlot);
+					CatIdx = NCat;   // 完了マーク
 				}
 			}
 		}
@@ -512,6 +597,11 @@ void Report(UWorld* World)
 		       TEXT("[PERFFLOOR] 床の最悪 = %.1fms（%.0f fps）/ 8 件の文脈を上に列挙"
 		            "（中央値ではなく床で判定する = docs/52 §2）"),
 		       Floors[0].Ms, 1000.f / FMath::Max(Floors[0].Ms, 0.001f));
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PERFFLOOR] 計器由来として除外した >33ms フレーム %d 件"
+		            "（直近の理由 = %s）— スクショ取得や可視性トグルは**ゲームの床ではない**。"
+		            "v53 実測でここが床の上位を占めていた = 計器が自分を測っていた"),
+		       ArtifactSkipped, ArtifactLastWhy.IsEmpty() ? TEXT("なし") : *ArtifactLastWhy);
 	}
 	(void)World;
 }

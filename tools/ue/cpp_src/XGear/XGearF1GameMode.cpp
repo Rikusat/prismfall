@@ -8,6 +8,7 @@
 #include "XGearBotBrain.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
+#include "XGearPerf.h"   // v53: XGearV53()
 #include "XGearVfx.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -285,6 +286,15 @@ static FAutoConsoleVariableRef CVarXGearGlowGallery(
 	TEXT("xgear.GlowGallery"), GXGearGlowGallery,
 	TEXT("v46 リグ: この秒に発光物 4 種を眼前 4m へ整列（至近ブルーム検査の構図。0=無効）"), ECVF_Cheat);
 
+// 🔴 v53 §4 リグ: 火花の 6 種類を**同じ構図に並べて**繰り返し出す。
+//   before/after を比べるには「同じ絵が二度出る」ことが要る — 実戦の衝突は場所も向きも
+//   毎回違うので、並べて比較できない。GlowGallery と同じ思想（検査のための構図を作る）。
+static float GXGearSparkTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearSparkTest(
+	TEXT("xgear.SparkTest"), GXGearSparkTest,
+	TEXT("v53 §4 リグ: この秒から火花 6 種（通常/正面/擦過/石片/電弧/膜片）を眼前に整列して"
+	     "1.5s ごとに再発火（0=無効）。xgear.V53 0 と組で before/after 実写を撮る"), ECVF_Cheat);
+
 static float SesT(float V31Val, float V30Val)
 {
 	return GXGearV31 ? V31Val : V30Val;
@@ -447,12 +457,22 @@ float AXGearF1GameMode::SessionLimitSec() const
 	return MSec(V43::SES_TotalSec, SES_TotalSec, SES_TotalSec);
 }
 
+// v53 §2: 機体ロースターの実寸ランク表（定義 = XGearPawn.cpp）。初回呼び出しで 7 機を読み込む
+const FString& XGearSizeRankKey(int32 Rank, float* OutSpanM);
+
 void AXGearF1GameMode::BeginPlay()
 {
 	Super::BeginPlay();   // VS の ACTIVE バナー + 追尾機 0 体（ChaserCount override）
 
 	UE_LOG(LogTemp, Warning, TEXT("=== XGearF1GameMode ACTIVE === roamBots=%d session=%.0fs（v7.1: 終了画面あり / F-1 計測系）"),
 	       F1RoamBotCount, F1SessionSec);
+
+	// 🔴 v53 §2（床の根治）: ロースター 7 機のメッシュを**レベル開始時に**読み切って常駐させる。
+	//   ここで呼ぶ理由 =「読み込み中に読む」。試合中に初めて呼ぶと、その 1 フレームが
+	//   400ms 級（= UE の 1 フレーム上限クランプ）に伸びる — [PERFFLOOR] 実測の最悪 2 件
+	//   （t=295.1s / t=340.2s）は、いずれも**リスポーン時の同期ロード**だった。
+	//   見た目・判定・経済は一切変わらない（同じメッシュを同じように使う）。
+	XGearSizeRankKey(0, nullptr);
 
 	// （v9.2: 床サイリウムは撤去 — 発光は機体側へ = 機体ライト方針・docs/16）
 
@@ -4105,6 +4125,49 @@ void AXGearF1GameMode::TickV43(float Dt)
 			}
 		}
 	}
+	// 🔴 v53 §4 リグ: 火花 6 種を同じ構図で繰り返し出す（before/after の実写を比較可能にする）
+	if (GXGearSparkTest > 0.f && T >= GXGearSparkTest)
+	{
+		static float SparkTestNext = 0.f;
+		if (T >= SparkTestNext)
+		{
+			SparkTestNext = T + 1.5f;
+			if (APlayerController* SPC = GetWorld()->GetFirstPlayerController())
+			{
+				if (AXGearPawn* SP2 = Cast<AXGearPawn>(SPC->GetPawn()))
+				{
+					const FVector Eye = SP2->GetActorLocation();
+					const FVector Fwd = SP2->GetActorForwardVector().GetSafeNormal2D();
+					const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd);
+					// 接触線 = 横方向（擦過が「線に沿って」散るのが読める向き）
+					FVector Line = Right;
+					FVector Norm = -Fwd;
+					const EXGearSparkKind Kinds[6] = {
+						EXGearSparkKind::Shard, EXGearSparkKind::Impact, EXGearSparkKind::Graze,
+						EXGearSparkKind::Stone, EXGearSparkKind::Arc, EXGearSparkKind::Membrane};
+					const TCHAR* Names[6] = {TEXT("通常"), TEXT("正面"), TEXT("擦過"),
+					                         TEXT("石片"), TEXT("電弧"), TEXT("膜片")};
+					// 眼前 6m・横 2.6m 間隔・大きめ（0.8）= チェイスカムで**形が読める**寸法。
+					//   初版は 7m/3.2m/0.45 で撮ったが、実写で粒が小さすぎて温度も散り方も
+					//   判読できなかった（「出した」の検証は画角の幾何で持つ = docs/13 §15.5）。
+					for (int32 i = 0; i < 6; ++i)
+					{
+						const FVector At = Eye + Fwd * 6.f * M2CM
+							+ Right * ((float(i) - 2.5f) * 2.6f) * M2CM;
+						AXGearShardBurst::SpawnBurst(
+							GetWorld(), At, FLinearColor(0.35f, 0.62f, 1.6f), 0.8f,
+							(Kinds[i] == EXGearSparkKind::Graze) ? &Line : &Norm, 35.f, 1.f, Kinds[i]);
+					}
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[SPARKTEST] t=%.1fs 火花 6 種を眼前 7m に整列（%s / %s / %s / %s / %s / %s）"
+					            " V53=%d — 温度遷移・バウンド・散り方の差を同構図で比較する"),
+					       T, Names[0], Names[1], Names[2], Names[3], Names[4], Names[5],
+					       XGearV53() ? 1 : 0);
+				}
+			}
+		}
+	}
+
 	// 🔴 v43 §8 経済シム（xgear.EconSim 1）: プレイヤー機にも agent 脳 = 7 機が同一の脳（計器を揃える）。
 	//   BeginPlay では ExecCmds の cvar 適用前 + プレイヤー pawn 生成前で不発だった → Tick で遅延装着。
 	{
