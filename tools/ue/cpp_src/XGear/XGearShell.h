@@ -79,6 +79,9 @@ public:
 	void RequestBack();             // Esc / 戻る
 	void RequestRematch();          // RESULT: もう一度
 	void RequestToTitle();          // RESULT: タイトルへ
+	// 🔴 試合が一度終わったら、次の試合は**レベル再読込**でしか作れない（§4 の実測）。
+	//   bToLobby = true で再読込後に LOBBY から、false で TITLE から。
+	void ReloadForNextMatch(bool bToLobby, const TCHAR* Why);
 	void NotifyMatchEnded();        // 試合側から: 6:00 終了 → RESULT へ
 
 	static const TArray<FXGearModeDef>& Modes();
@@ -118,5 +121,12 @@ private:
 	int32 RigPhase = -1;
 	float RigT = 0.f;
 	float RigWasdT = -1.f;   // MATCH 到達後の W 合成計時（>=0 = 計測中）
-	bool bRigDone = false;   // リグは一度きり（再武装させない）
+	bool bRigDone = false;
+	// §4「どの画面からでも試合に入れる」の最後の 1 本 = RESULT の「もう一度」。
+	//   遷移ログだけでは**死んだ試合**に入っても ✅ に見えるので、再入場後に
+	//   セッション時計が実際に進むかを測る（silent pass を作らない）。
+	int32 RematchPhase = -1;
+	float RematchT = 0.f;
+	float RematchT0 = -1.f;
+	int32 MatchEntries = 0;   // リグは一度きり（再武装させない）
 };

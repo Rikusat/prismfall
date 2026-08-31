@@ -10,6 +10,7 @@
 #include "XGearPawn.h"
 #include "XGearPlatform.h"
 #include "XGearShellWidgets.h"
+#include "XGearVSGameMode.h"   // §4 リマッチ probe: セッション時計が進むかを測る
 
 // ---------------------------------------------------------------- cvar（§0b の逃げ道）
 // 🔴 既定 1 = 製品パス（タイトルから）。0 = シェルを飛ばして直接試合（Ric の日常と無人リグ）。
@@ -18,6 +19,21 @@ static FAutoConsoleVariableRef CVarXGearShell(
 	TEXT("xgear.Shell"), GXGearShell,
 	TEXT("v54 §0b: 1=製品パス（TITLE から開始・既定）/ 0=シェルを飛ばして直接試合"
 	     "（ready --nomenu / 無人リグは既定でこちら）"), ECVF_Cheat);
+
+// 🔴 レベル再読込を跨ぐ唯一の状態。アクタは travel で作り直されるので、
+//    「もう一度で戻ってきた」ことはプロセス寿命の static でしか運べない。
+static bool GXGearShellRematchPending = false;
+// probe（§4）も travel を跨ぐ。アクタが作り直されるので member では続きが測れない。
+static bool GXGearRematchProbeResume = false;
+// 🔴 ラッチ。無いと再読込のたびに MatchEntries が 1 に戻って probe が再武装し、
+//    「もう一度」を永久に押し続ける（実測で踏んだ）。証明は 1 回で足りる。
+static bool GXGearRematchProbeDone = false;
+
+static int32 GXGearShellRematchTest = 0;
+static FAutoConsoleVariableRef CVarXGearShellRematchTest(
+	TEXT("xgear.ShellRematchTest"), GXGearShellRematchTest,
+	TEXT("1 = RESULT の「もう一度」を押し、再入場した試合が**生きている**か測る（v54 §4）"),
+	ECVF_Default);
 
 static float GXGearShellFocusTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearShellFocusTest(
@@ -222,11 +238,18 @@ void AXGearShell::EnterState(EXGearShellState S)
 		break;
 	case EXGearShellState::Match:
 		HideScreen();
+		++MatchEntries;
 		BeginMatch();
 		break;
 	case EXGearShellState::Result:
 		SetPawnsFrozen(true);
 		ShowScreen<UXGearResultScreen>(UXGearResultScreen::StaticClass(), 60);
+		if (GXGearShellRematchTest != 0 && RematchPhase < 0 && MatchEntries == 1
+		    && !GXGearRematchProbeDone)
+		{
+			RematchPhase = 0;
+			RematchT = 0.f;
+		}
 		break;
 	case EXGearShellState::Settings:
 		ShowScreen<UXGearSettingsScreen>(UXGearSettingsScreen::StaticClass(), 60);
@@ -295,10 +318,24 @@ void AXGearShell::Tick(float Dt)
 	{
 		bArmed = true;
 		IXGearPlatform::LogCatalog();
+		XGearSettingsRoundTripCheck();   // §2c: 永続化が本当に往復するか（QUIT 経路は無人リグを通らない）
 		if (!ShellEnabled())
 		{
 			// §0b の逃げ道: シェルを飛ばして従来どおり直接試合へ。
 			Transition(EXGearShellState::Match, TEXT("xgear.Shell 0 = シェルを飛ばす（§0b）"));
+			return;
+		}
+		if (GXGearShellRematchPending)
+		{
+			// レベル再読込後の再入場。TITLE からやり直させない（押したのは「もう一度」）。
+			GXGearShellRematchPending = false;
+			if (GXGearRematchProbeResume)
+			{
+				GXGearRematchProbeResume = false;
+				RematchPhase = 1;      // 再入場後の MATCH で時計を測る続き
+				RematchT = 0.f;
+			}
+			Transition(EXGearShellState::Lobby, TEXT("もう一度（レベル再読込 完了）"));
 			return;
 		}
 		Transition(EXGearShellState::Title, TEXT("起動"));
@@ -327,6 +364,50 @@ void AXGearShell::Tick(float Dt)
 			RequestBack();
 		}
 		bEscLatch = bEsc;
+	}
+
+	// ---- §4 リマッチ probe: 「もう一度」が**生きた試合**へ戻すか ----------------------
+	//   🔴 遷移ログ（RESULT → LOBBY → … → MATCH）は死んだ試合に入っても同じ絵を出す。
+	//      「入れた」ではなく **「時計が進んでいる」** を主張する（silent pass を作らない）。
+	if (RematchPhase >= 0)
+	{
+		RematchT += Dt;
+		if (RematchPhase == 0 && State == EXGearShellState::Result && RematchT >= 1.5f)
+		{
+			if (Screen && Screen->ButtonCount() > 0)
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[SHELL-RIG] RESULT の「もう一度」を実クリック → 生死を測る"));
+				GXGearRematchProbeResume = true;   // 再読込の向こう側で続きを測る
+				GXGearRematchProbeDone = true;     // 二度と押さない
+				Screen->RigClick(0);
+				RematchPhase = -1;
+				RematchT = 0.f;
+			}
+		}
+		else if (RematchPhase == 1 && State == EXGearShellState::Match)
+		{
+			if (AXGearVSGameMode* VS = Cast<AXGearVSGameMode>(GetWorld()->GetAuthGameMode()))
+			{
+				RematchT0 = VS->SessionTime();
+				RematchPhase = 2;
+				RematchT = 0.f;
+			}
+		}
+		else if (RematchPhase == 2 && RematchT >= 3.0f)
+		{
+			float T1 = -1.f;
+			if (AXGearVSGameMode* VS = Cast<AXGearVSGameMode>(GetWorld()->GetAuthGameMode()))
+			{
+				T1 = VS->SessionTime();
+			}
+			const float Adv = T1 - RematchT0;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FEAT] v54 もう一度: 再読込後の MATCH / セッション時計 %.1f→%.1f（3s で +%.1f）%s"),
+			       RematchT0, T1, Adv,
+			       Adv > 2.0f ? TEXT("✅ 生きた試合") : TEXT("🔴 死んだ試合（時計が進まない）"));
+			RematchPhase = -1;
+		}
 	}
 
 	// ---- リグ（§4）----
@@ -476,5 +557,33 @@ void AXGearShell::NotifyMatchEnded()
 	Transition(EXGearShellState::Result, TEXT("試合終了（6:00）"));
 }
 
-void AXGearShell::RequestRematch() { Transition(EXGearShellState::Lobby, TEXT("もう一度")); }
-void AXGearShell::RequestToTitle() { Transition(EXGearShellState::Title, TEXT("タイトルへ")); }
+// 🔴 「もう一度」= **レベルの再読込**。
+//   実測（v54 §4 probe）で、単に LOBBY へ戻すと 2 回目の MATCH は
+//   `bFinalized` のまま = **セッション時計が 20.0 で止まった死んだ試合**に入った。
+//   遷移ログは正常に見えるのに中身が死んでいる = 本作が何度も踏んだ silent pass の形。
+//
+//   直し方の選択:
+//     ✅ 採用 = レベル再読込。試合の規則には**一切触らない**（既存の BeginPlay 経路を
+//        もう一度走らせるだけ = 起動時と同じ道）。シェルの責務は「いつ試合が始まるか」であって
+//        「試合とは何か」ではない（§0a）。
+//     ❌ 却下 = その場でセッションを初期化する案。スコア・PE 生態・王・巣・bot の
+//        リセットを書くことになり、**不可侵領域そのもの**に手を入れる。
+void AXGearShell::ReloadForNextMatch(bool bToLobby, const TCHAR* Why)
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	GXGearShellRematchPending = bToLobby;
+	const FString LevelName = W->GetName();
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[SHELL] %s → レベル再読込（%s）→ 再開は %s。"
+	            "試合の規則には触らず、起動時と同じ道を走らせる"),
+	       Why, *LevelName, bToLobby ? TEXT("LOBBY") : TEXT("TITLE"));
+	UGameplayStatics::OpenLevel(W, FName(*LevelName));
+}
+
+void AXGearShell::RequestRematch() { ReloadForNextMatch(true, TEXT("もう一度")); }
+
+// 🔴 「タイトルへ」も再読込が要る。**同じ欠陥が両方のボタンにある**:
+//   終わった試合は bFinalized のままなので、TITLE から START し直しても
+//   時計の止まった死んだ試合に入る（もう一度 で実測した型と同一）。
+void AXGearShell::RequestToTitle() { ReloadForNextMatch(false, TEXT("タイトルへ")); }

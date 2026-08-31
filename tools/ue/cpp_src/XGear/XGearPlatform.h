@@ -118,3 +118,7 @@ XGEAR5_API IXGearSettingsStore& XGearSettingsStore();
 // 設定の現在値（読み書きは Store 経由で永続化される）
 XGEAR5_API FXGearSettings& XGearSettings();
 XGEAR5_API void XGearSaveSettings();
+// 🔴 §2c の実在ゲート: 保存 → **読み戻して一致**まで測る。
+//   「Save/Load を書いた」ではなく「往復した」を主張する（v39 §0 実在ゲートの系譜）。
+//   設定は QUIT でしか保存されないので、リグでは一度も通らない = 壊れても気づけない経路だった。
+XGEAR5_API void XGearSettingsRoundTripCheck();

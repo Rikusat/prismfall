@@ -1,10 +1,10 @@
-[2026.08.31-15.56.50:801][  0]LogTemp: Warning: [PERF] 軽量描画を適用（VSM/Lumen off）— 戻すなら xgear.HighQuality 1
-[2026.08.31-15.56.50:801][  0]LogTemp: Warning: === XGear cpp v54 (2026-09-01 docs/53: フロントエンド骨組みと Steam 抽象層 — §1状態機械(Boot→TITLE→MODE→LOBBY→GEAR→MATCH→RESULT・Transitionが唯一の書換点) §0b skip経路(xgear.Shell 0 / ready --nomenu・無人リグは既定でShell 0) §2抽象層(IXGearPlatform/IXGearSession/設定永続化・SteamworksSDKなし・実績/統計IDのみ定義) §3画面(TITLE/MODE_SELECT/LOBBY/GEAR_SELECT/RESULT/SETTINGS・C++構築UMG) / フォーカス返還は基底の HandleButton で構造保証(docs/13 §21) === map=XGear_Handling
-[2026.08.31-15.56.50:801][  0]LogTemp: Warning: [FEAT] 機能フラグ: 近接ブレード=キー'V'(有効 1)/半径 5.0m / ショット近接チップ=1 / CamPreset=0 / 残骸粒吸着 4.0m / マズル火花 0.06（PE静穏は [MOB]・turf PE は [TURF] 行）
-[2026.08.31-15.56.50:840][  0]LogTemp: Warning: [GEAR] v53 §2 常駐化: ロースター 7/7 機を固定（リスポーンの同期ロードを消す。0 なら xgear.V53 0 = v52 挙動）— [PERFFLOOR] 400ms の主因への処置
-[2026.08.31-15.56.51:112][  1]LogTemp: Warning: [SMOKE] start sec=100 map=XGear_Handling（実秒計時 / 終了時に自動 exit）
-[2026.08.31-15.58.31:112][815]LogTemp: Warning: [PERF] avg frame 0.5ms（2002 fps 相当 / 290815 フレーム）— 判定なし（-nullrhi = 描画していない。性能は実 RHI ランでのみ判る）
-[2026.08.31-15.58.31:113][815]LogTemp: Warning: [PERF2] game 0.0ms / render 0.0ms / GPU 0.0ms → **GPU 律速**（目標 16.7ms）
-[2026.08.31-15.58.31:113][815]LogTemp: Warning: [VFX] v53 火花の上限: 要求 7 回 / 半減 0 回（soft 16）/ 不発 0 回（hard 28） / 粒数スケール 1.00（xgear.SparkQuality）— 0/0 なら上限に一度も触れていない
-[2026.08.31-15.58.31:113][815]LogTemp: Warning: [SMOKE] NaNResets: 0（0 が条件）
-[2026.08.31-15.58.31:113][815]LogTemp: Warning: [SMOKE] end t=100s map=XGear_Handling — RequestExit
+[2026.08.31-17.34.28:868][  0]LogTemp: Warning: [PERF] 軽量描画を適用（VSM/Lumen off）— 戻すなら xgear.HighQuality 1
+[2026.08.31-17.34.28:868][  0]LogTemp: Warning: === XGear cpp v54 (2026-09-01 docs/53: フロントエンド骨組みと Steam 抽象層 — §1状態機械(Boot→TITLE→MODE→LOBBY→GEAR→MATCH→RESULT・Transitionが唯一の書換点) §0b skip経路(xgear.Shell 0 / ready --nomenu・無人リグは既定でShell 0) §2抽象層(IXGearPlatform/IXGearSession/設定永続化・SteamworksSDKなし・実績/統計IDのみ定義) §3画面(TITLE/MODE_SELECT/LOBBY/GEAR_SELECT/RESULT/SETTINGS・C++構築UMG) / フォーカス返還は基底の HandleButton で構造保証(docs/13 §21) === map=XGear_Handling
+[2026.08.31-17.34.28:868][  0]LogTemp: Warning: [FEAT] 機能フラグ: 近接ブレード=キー'V'(有効 1)/半径 5.0m / ショット近接チップ=1 / CamPreset=0 / 残骸粒吸着 4.0m / マズル火花 0.06（PE静穏は [MOB]・turf PE は [TURF] 行）
+[2026.08.31-17.34.28:908][  0]LogTemp: Warning: [GEAR] v53 §2 常駐化: ロースター 7/7 機を固定（リスポーンの同期ロードを消す。0 なら xgear.V53 0 = v52 挙動）— [PERFFLOOR] 400ms の主因への処置
+[2026.08.31-17.34.29:181][  1]LogTemp: Warning: [SMOKE] start sec=100 map=XGear_Handling（実秒計時 / 終了時に自動 exit）
+[2026.08.31-17.36.09:186][744]LogTemp: Warning: [PERF] avg frame 0.5ms（2000 fps 相当 / 287744 フレーム）— 判定なし（-nullrhi = 描画していない。性能は実 RHI ランでのみ判る）
+[2026.08.31-17.36.09:186][744]LogTemp: Warning: [PERF2] game 0.0ms / render 0.0ms / GPU 0.0ms → **GPU 律速**（目標 16.7ms）
+[2026.08.31-17.36.09:186][744]LogTemp: Warning: [VFX] v53 火花の上限: 要求 6 回 / 半減 0 回（soft 16）/ 不発 0 回（hard 28） / 粒数スケール 1.00（xgear.SparkQuality）— 0/0 なら上限に一度も触れていない
+[2026.08.31-17.36.09:186][744]LogTemp: Warning: [SMOKE] NaNResets: 0（0 が条件）
+[2026.08.31-17.36.09:186][744]LogTemp: Warning: [SMOKE] end t=100s map=XGear_Handling — RequestExit

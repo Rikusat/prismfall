@@ -223,6 +223,29 @@ void XGearSaveSettings()
 	       bOk ? TEXT("OK") : TEXT("🔴 失敗"), *GStoreImpl.DescribeLocation());
 }
 
+void XGearSettingsRoundTripCheck()
+{
+	IXGearSettingsStore& Store = XGearSettingsStore();
+	// 現在値を書き出し、**別の入れ物へ**読み戻して一致を見る。
+	// 同じ変数に読み戻すと「何もしなくても一致」= silent pass になるので分ける。
+	Store.Save(XGearSettings());
+	FXGearSettings Back;
+	const bool bLoaded = Store.Load(Back);
+	const FXGearSettings& Cur = XGearSettings();
+	const bool bSame = bLoaded
+		&& Back.PlayerName == Cur.PlayerName
+		&& FMath::IsNearlyEqual(Back.MasterVolume, Cur.MasterVolume, 0.001f)
+		&& Back.QualityPreset == Cur.QualityPreset
+		&& Back.bBorderless == Cur.bBorderless;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[FEAT] v54 設定の往復: 保存 → 読み戻し %s（name=%s vol=%.2f quality=%d borderless=%d）"
+	            " / 保存先 = %s"),
+	       bSame ? TEXT("✅ 一致") : TEXT("🔴 不一致（永続化が壊れている）"),
+	       *Back.PlayerName, Back.MasterVolume, Back.QualityPreset, Back.bBorderless ? 1 : 0,
+	       *Store.DescribeLocation());
+}
+
+
 void IXGearPlatform::LogCatalog()
 {
 	// docs/53 §4:「実績・統計 ID の一覧をログ出力（後日 Steam へ登録するため）」
