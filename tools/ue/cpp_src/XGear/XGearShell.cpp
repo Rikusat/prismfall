@@ -32,7 +32,8 @@ static bool GXGearRematchProbeDone = false;
 static int32 GXGearShellRematchTest = 0;
 static FAutoConsoleVariableRef CVarXGearShellRematchTest(
 	TEXT("xgear.ShellRematchTest"), GXGearShellRematchTest,
-	TEXT("1 = RESULT の「もう一度」を押し、再入場した試合が**生きている**か測る（v54 §4）"),
+	TEXT("1 = RESULT の「もう一度」/ 2 = 「タイトルへ」を押し、"
+	     "再入場した試合が**生きている**か測る（v54 §4）"),
 	ECVF_Default);
 
 static float GXGearShellFocusTest = 0.f;
@@ -325,6 +326,14 @@ void AXGearShell::Tick(float Dt)
 			Transition(EXGearShellState::Match, TEXT("xgear.Shell 0 = シェルを飛ばす（§0b）"));
 			return;
 		}
+		if (!GXGearShellRematchPending && GXGearRematchProbeResume)
+		{
+			// 「タイトルへ」で戻った場合。TITLE から通常フロー（リグが START を押す）で
+			// 試合に入り、その試合が**生きている**かを測る。
+			GXGearRematchProbeResume = false;
+			RematchPhase = 1;
+			RematchT = 0.f;
+		}
 		if (GXGearShellRematchPending)
 		{
 			// レベル再読込後の再入場。TITLE からやり直させない（押したのは「もう一度」）。
@@ -374,13 +383,17 @@ void AXGearShell::Tick(float Dt)
 		RematchT += Dt;
 		if (RematchPhase == 0 && State == EXGearShellState::Result && RematchT >= 1.5f)
 		{
-			if (Screen && Screen->ButtonCount() > 0)
+			// 1 = もう一度（→ LOBBY 再開）/ 2 = タイトルへ（→ TITLE 再開）。
+			// **どちらも同じ欠陥を持っていた**ので、両方を実測できるようにする。
+			const int32 Btn = (GXGearShellRematchTest >= 2) ? 1 : 0;
+			if (Screen && Screen->ButtonCount() > Btn)
 			{
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[SHELL-RIG] RESULT の「もう一度」を実クリック → 生死を測る"));
+				       TEXT("[SHELL-RIG] RESULT の「%s」を実クリック → 生死を測る"),
+				       Btn == 0 ? TEXT("もう一度") : TEXT("タイトルへ"));
 				GXGearRematchProbeResume = true;   // 再読込の向こう側で続きを測る
 				GXGearRematchProbeDone = true;     // 二度と押さない
-				Screen->RigClick(0);
+				Screen->RigClick(Btn);
 				RematchPhase = -1;
 				RematchT = 0.f;
 			}
@@ -403,7 +416,8 @@ void AXGearShell::Tick(float Dt)
 			}
 			const float Adv = T1 - RematchT0;
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[FEAT] v54 もう一度: 再読込後の MATCH / セッション時計 %.1f→%.1f（3s で +%.1f）%s"),
+			       TEXT("[FEAT] v54 再入場（%s）: 再読込後の MATCH / セッション時計 %.1f→%.1f（3s で +%.1f）%s"),
+			       GXGearShellRematchTest >= 2 ? TEXT("タイトルへ") : TEXT("もう一度"),
 			       RematchT0, T1, Adv,
 			       Adv > 2.0f ? TEXT("✅ 生きた試合") : TEXT("🔴 死んだ試合（時計が進まない）"));
 			RematchPhase = -1;
