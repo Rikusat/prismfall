@@ -489,7 +489,17 @@ try:
                 continue
             key = next((k for k in _keys if stem == k + "_rig" or stem.startswith(k + "_")), None)
             if key is None:
-                log("素体 <KEY>_rig.glb が無いためスキップ: %s" % f)
+                # 🔴 v53: ここは長らく「warn して continue」だった。**それが個体を丸ごと
+                #   消した**（SEN_CORE_KEEPER: ステージングの素体名が小文字になっていて
+                #   照合に落ち、5 モーション全部が黙って skip → 冷ランで skel 7 資産が消滅。
+                #   しかも ready・全ゲートは緑のままだった）。
+                #   CLAUDE.md §8「資産の欠落は SKIP ではなく 🔴 + 中断」を適用する。
+                #   大小文字だけの取り違えは頻出なので、**候補を名指し**してから落とす。
+                near = [k for k in _keys if k.lower() == stem.rsplit("_", 1)[0].lower()
+                        or stem.lower().startswith(k.lower() + "_")]
+                fail("素体 <KEY>_rig.glb に照合できない: %s（既知 KEY=%s%s）"
+                     % (f, _keys,
+                        " / ⚠ 大小文字違いの候補あり: %s" % near if near else ""))
                 continue
             mid = "rig" if stem == key + "_rig" else stem[len(key) + 1:]
             by_key.setdefault(key, {})[mid] = os.path.join(_src_dir, f)

@@ -484,6 +484,11 @@ def main():
                 r_m = run([sys.executable, mconf, "--out", msrc], timeout=900)
                 _d = time.time() - _t0
                 mark("motion_conform", _d)
+                # 🔴 v53: conform の出力は成功時に捨てていたが、**是正した事実**（大小文字ズレの
+                #   除去など）はここでしか見えない。成功でも 🔴 行だけは必ず上げる。
+                for _l in (r_m.stdout or "").splitlines():
+                    if "🔴" in _l:
+                        print("  " + _l, flush=True)
                 print(f"[READY 5/6] {'OK ' if r_m.returncode == 0 else '🔴 '}モーション in-place conform "
                       f"({_d:.0f}s) → {msrc}", flush=True)
                 if r_m.returncode != 0:

@@ -224,15 +224,37 @@ def main():
     if a.out:
         a.apply = True
         os.makedirs(a.out, exist_ok=True)
+        # 🔴 v53 実測（Guardian が 1 体まるごと消えた事故）:
+        #   Windows は大小文字を区別しないが **既存ファイルの名前を保持する**。
+        #   ステージングに過去の別表記（`sen_core_keeper_rig.glb`）が残っていると、
+        #   `shutil.copy2` で中身は上書きされるのに **名前は古い小文字のまま**になる。
+        #   取り込み側（12_import_guardian_motions）は `<KEY>_rig.glb` を**大小含めて**
+        #   照合するため、素体が見つからず**その個体の全モーションが黙って skip** される
+        #   → 冷ラン（skel 削除 → 再取込）で SEN_CORE_KEEPER の skel 7 資産が消滅した。
+        #   → コピー前に**大小違いの同名ファイルを除去**し、原本と同じ表記を必ず作る。
+        #   → コピー後に**実体の表記を読み戻して照合**する（直したつもりを信じない）。
+        have = {}
+        for f in os.listdir(a.out):
+            have.setdefault(f.lower(), []).append(f)
+        n_case = 0
         staged = []
         for p in files:
-            q = os.path.join(a.out, os.path.basename(p))
+            want = os.path.basename(p)
+            for existing in have.get(want.lower(), []):
+                if existing != want:
+                    os.remove(os.path.join(a.out, existing))
+                    n_case += 1
+                    print("🔴 ステージングの大小文字ズレを是正: %s → %s" % (existing, want))
+            q = os.path.join(a.out, want)
             if not (os.path.exists(q) and os.path.getsize(q) == os.path.getsize(p)
                     and os.path.getmtime(q) >= os.path.getmtime(p)):
                 shutil.copy2(p, q)
+            actual = next((f for f in os.listdir(a.out) if f.lower() == want.lower()), None)
+            if actual != want:
+                _die("ステージング名が原本と一致しない（大小文字）: 原本 %s / 実体 %s" % (want, actual))
             staged.append(q)
         files = staged
-        print("ステージングへ複製: %s（原本は不変）\n" % a.out)
+        print("ステージングへ複製: %s（原本は不変 / 大小是正 %d 件）\n" % (a.out, n_case))
 
     n_bad = 0
     for p in files:

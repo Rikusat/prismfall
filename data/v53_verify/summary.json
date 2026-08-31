@@ -1,14 +1,6 @@
 {
- "regress0": {
-  "rc": 1,
-  "sec": 56.7
- },
- "sparkcost": {
+ "cold": {
   "rc": 0,
-  "sec": 165.5
- },
- "sparkcost0": {
-  "rc": 0,
-  "sec": 166.5
+  "sec": 1890.7
  }
 }
