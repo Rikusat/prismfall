@@ -48,7 +48,7 @@ CONTENT = r"C:\UE\XGear5\Content\XGear"
 RECEIPT_DIR = r"C:\UE\XGear5\Saved\cc_receipts"
 CHUNK = 1024 * 1024   # 先頭/末尾 1MiB（asset_ledger と同じ）
 
-SCHEMA = 2   # 受領書の書式版。上げると全受領書が無効化される（安全側 = 必ず走る）
+SCHEMA = 3   # 受領書の書式版。上げると全受領書が無効化される（安全側 = 必ず走る）
 
 # ---------------------------------------------------------------- 宣言表
 # 🔴 入力は**広めに宣言する**（狭くして取りこぼすと「黙って古いまま」= 不具合52 の再来）。
@@ -104,7 +104,12 @@ ARTIFACTS = {
 # 他スクリプトの領分は自分の成果物から外す（無関係な再実行の連鎖を減らす。安全性は落とさない
 # = 外した分は当の持ち主の受領書が見ている）
 ARTIFACT_EXCLUDE = {
-    "02_import_ai_assets.py": ["AI/*/skel/*.uasset", "AI/*/masks/*.uasset"],
+    # 🔴 v53 実測: Interchange の二段取込は `AI/<key>/skel/<motion>/…` と**さらに一段掘る**。
+    #    `AI/*/skel/*.uasset` だけでは深い階層を除外できず、02 が 12 の領分を見てしまい
+    #    「12 が走ると 02 も走る（→ 依存で 10/11/13 も走る）」という無駄な連鎖が起きた。
+    #    安全側（走りすぎ）ではあるが、所有の境界は正しく引く。
+    "02_import_ai_assets.py": ["AI/*/skel/**/*.uasset", "AI/*/masks/**/*.uasset",
+                               "AI/*/skel/*.uasset", "AI/*/masks/*.uasset"],
     "10_build_f2.py": ["Materials/M_XG_GearMask4.uasset", "Materials/MI_GearMask4_*.uasset",
                        "Materials/M_KingGateMask.uasset"],
 }
