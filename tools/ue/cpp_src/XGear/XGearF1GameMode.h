@@ -42,6 +42,12 @@ public:
 	ESesPhase SesPhase() const { return CurPhase; }
 	bool IsConvergePhase() const { return CurPhase == ESesPhase::Converge; }
 	FString PhaseName() const;
+	// v53 §1a: 帰属の区間 = 幕名 +「統合」（収斂後の密集は別物として測る = docs/52 §1a
+	//   「王の刻・統合期」。6 分平均では統合の重さが前半に薄められて床が見えない）
+	virtual FString PerfSectionName() const override
+	{
+		return NestPhase >= 2 ? (PhaseName() + TEXT("(統合)")) : PhaseName();
+	}
 	bool IsInAnyJurisdiction(const FVector& LocCm) const;   // スコア ×1.5 の判定（管轄拡大にも追従）
 	int32 RankOf(const class AXGearPawn* P) const;           // 順位（AI 込み）
 	int32 RankTotal() const;

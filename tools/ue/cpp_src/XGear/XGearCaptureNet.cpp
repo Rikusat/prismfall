@@ -473,7 +473,9 @@ void AXGearCaptureNet::ResolveDeploy()
 		            "潜在得点 %.0f = 25m 到達で確定）"),
 		       *M->GetName(), SpanM, NetSizeM,
 		       Shooter.IsValid() ? *Shooter->GetName() : TEXT("?"), Pts);
-		AXGearShardBurst::SpawnBurst(GetWorld(), M->GetActorLocation(), Tint, 0.55f);
+		// v53 §4b: 捕獲成立は**電弧**（既存の電弧演出の強化 = 冷めずに高周波で明滅）
+		AXGearShardBurst::SpawnBurst(GetWorld(), M->GetActorLocation(), Tint, 0.55f,
+		                             nullptr, 35.f, 1.f, EXGearSparkKind::Arc);
 		if (Shooter.IsValid())
 		{
 			Shooter->PlayFeedbackThump(0.55f, 850.f, TEXT("捕獲成立 = 浮上開始"));

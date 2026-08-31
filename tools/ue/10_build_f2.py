@@ -344,14 +344,22 @@ col = tanh(col / 14.0);
 return col * col * 6.0 * fade;
 """
     # v50.3: M_XG_Aura は**退役**（オーラ全撤去 = Ric 裁定。Traffic 軌跡が流体の正典）
-    def make_custom_mat(name, hlsl, in_wires, scalar_defaults=(), vector_defaults=(), defines=None):
-        """Custom HLSL 材。in_wires = [(input_name, expr_factory)]・常時 delete→create（skip-if-exists 病の禁止）"""
+    def make_custom_mat(name, hlsl, in_wires, scalar_defaults=(), vector_defaults=(), defines=None,
+                        opaque_lit=False):
+        """Custom HLSL 材。in_wires = [(input_name, expr_factory)]・常時 delete→create（skip-if-exists 病の禁止）
+
+        opaque_lit=True（v53 火花）: 加算半透明ではなく**不透明・ライティングあり**で作る。
+          火花の粒は「奥の物を透かす光板」ではなく**実体のある破片**として読ませたいので、
+          既存の結晶片（M_XG_Glow = 不透明 + エミッシブ）と同じ描画モデルを保つ。
+          変えるのは**色の時間変化**だけ（= 見た目の差分を火花の物理だけに閉じ込める）。
+        """
         path = f"{MAT_DIR}/{name}"
         if eal.does_asset_exist(path):
             eal.delete_asset(path)
         m = at.create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
-        m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
-        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+        if not opaque_lit:
+            m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+            m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
         m.set_editor_property("two_sided", True)
         m.set_editor_property("used_with_instanced_static_meshes", True)
         cu = mel.create_material_expression(m, unreal.MaterialExpressionCustom, -420, 0)
@@ -492,6 +500,57 @@ return tanh(col * 1.2) * 0.55;
          ("tint", _vparam("BubbleTint", (0.35, 0.55, 2.0, 1.0))),
          ("flowSpd", _sparam("FlowSpd", 2.2))])
     unreal.log("✅ v51 material: M_XG_Bubble（PE を包む正球バブル）")
+
+    # 🔴 v53 §4a（docs/52）: 火花の**温度遷移**材。CPU で色を毎フレーム流し込むのではなく、
+    #   **粒ごとの誕生時刻を材へ渡して GPU が冷やす**（= 同時多発しても CPU コストが増えない。
+    #   §4c「火花は同時多発しうる」への構造的な答え）。
+    #   PerInstanceCustomData: [0]=born [1]=lifeSec [2]=seed [3]=kind
+    #     kind 0=火花（熱の色）/ 1=石片（マッシュ壁 = 熱くない破片）/ 2=接触閃光 /
+    #          3=電弧（ネット捕獲）/ 4=膜片（バルーン破裂 = ゴムは熱を持たない）
+    SPARK_HLSL = """
+float age = max(tm - born, 0.0);
+float f = saturate(age / max(lifeSec, 0.01));
+// ちらつき: 火花は一定に光らない（seed で粒ごとに位相をずらす）
+float flick = 0.72 + 0.38 * sin(seed * 91.7 + tm * 47.0);
+float I = (1.0 - f) * (1.0 - f) * flick;
+if (kind > 3.5)
+{
+    // 膜片（バルーン）: ゴム膜は熱を持たない。傘色のまま散って消える
+    return tint.rgb * I * gain * 0.55;
+}
+if (kind > 2.5)
+{
+    // 電弧: 冷めない・高周波で明滅する青白
+    float z = 0.5 + 0.5 * sin(seed * 51.0 + tm * 130.0);
+    return tint.rgb * (0.35 + 1.65 * z) * (1.0 - f) * gain;
+}
+if (kind > 1.5)
+{
+    // 接触点の一瞬の閃光: 冷めずに一気に落ちる白熱（1〜2 frame）
+    return float3(1.0, 0.97, 0.90) * (1.0 - f) * gain * 1.6;
+}
+if (kind > 0.5)
+{
+    // 石片: 熱を持たない。灰の岩肌がわずかに残光を受ける程度
+    return lerp(float3(0.34, 0.32, 0.30), float3(0.62, 0.58, 0.54), 1.0 - f) * (0.25 + 0.75 * I) * 0.5;
+}
+// 温度の遷移: 白熱 → 橙 → 暗赤（前半で急に橙へ落ち、後半でゆっくり暗赤へ = 実際の冷却曲線寄り）
+float3 hot  = float3(1.00, 0.95, 0.82);
+float3 mid  = float3(1.00, 0.42, 0.08);
+float3 cool = float3(0.30, 0.020, 0.004);
+float3 heat = (f < 0.35) ? lerp(hot, mid, f / 0.35) : lerp(mid, cool, (f - 0.35) / 0.65);
+float3 col = heat * I;
+// 自機色は**芯にわずかに**混ぜる程度（光の言語と両立・熱の色が主 = docs/52 §4a）
+col = lerp(col, tint.rgb * I * 1.2, tintK * (1.0 - f));
+return col * gain;
+"""
+    make_custom_mat(
+        "M_XG_Spark", SPARK_HLSL,
+        [("born", _picd(0)), ("lifeSec", _picd(1)), ("seed", _picd(2)), ("kind", _picd(3)),
+         ("tm", _time), ("tint", _vparam("SparkTint", (0.35, 0.55, 2.0, 1.0))),
+         ("tintK", _sparam("TintK", 0.18)), ("gain", _sparam("Gain", 7.0))],
+        opaque_lit=True)
+    unreal.log("✅ v53 material: M_XG_Spark（火花の温度遷移 = 白熱→橙→暗赤 / 石片・閃光・電弧）")
 
     # v10 タスク5: 脱・全面鏡面（docs/16 役割表: 走路 = 反射は残すが金属鏡は卒業）
     # ⚠ make_simple_mat は名前冪等（既知罠）→ パラメータ変更は新アセット名で

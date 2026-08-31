@@ -13,12 +13,22 @@
 #include "UObject/ConstructorHelpers.h"
 #include "XGearGameMode.h"
 #include "XGearPawn.h"   // v50.1: オーラ格の顕現（evo3/賞金首）
+#include "XGearPerf.h"   // v53: XGearV53() 一括ロールバックゲート
 #include "XGearTuning.h"
 
 using namespace XGearTuning;
 
 // 07_build_field.py が作る GlowColor パラメータ付きエミッシブ材（無ければ Vfx 全体を静かに無効化）
 static const TCHAR* GlowMatPath = TEXT("/Game/XGear/Materials/M_XG_Glow.M_XG_Glow");
+// 🔴 v53 §4a: 火花の温度遷移材（10_build_f2.py が作る）。不在なら旧 M_XG_Glow へ静かに落ちる
+//   = 「材が無いマップでは挙動不変」という本作の既存規律をそのまま踏襲する。
+static const TCHAR* SparkMatPath = TEXT("/Game/XGear/Materials/M_XG_Spark.M_XG_Spark");
+
+// v53 §4c: 同時多発の上限。**silent cap は silent pass と同じ罪**なので必ず数えて最後に出す。
+static int32 GLiveBursts = 0;
+static int32 GBurstHalved = 0;   // 粒数を半減した回数
+static int32 GBurstDropped = 0;  // 上限で発火しなかった回数
+static int32 GBurstTotal = 0;
 
 UMaterialInstanceDynamic* XGearMakeGlowMid(UObject* Outer, const FLinearColor& Color, float GlowK)
 {
@@ -41,6 +51,9 @@ AXGearShardBurst::AXGearShardBurst()
 	SetRootComponent(Shards);
 	Shards->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Shards->SetCastShadow(false);
+	// v53 §4a: 粒ごとの [0]=誕生 [1]=寿命 [2]=種 [3]=種別 を材へ渡す（冷却は GPU が担う =
+	//   同時多発しても CPU 側の色更新が増えない）。**AddInstance の前**に決めておく必要がある。
+	Shards->NumCustomDataFloats = 4;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cone(TEXT("/Engine/BasicShapes/Cone.Cone"));
 	if (Cone.Succeeded())
 	{
@@ -53,13 +66,55 @@ AXGearShardBurst::AXGearShardBurst()
 	Flash->SetAttenuationRadius(14.f * M2CM);
 }
 
+int32 AXGearShardBurst::LiveBursts()
+{
+	return GLiveBursts;
+}
+
+void AXGearShardBurst::LogVfxVerification()
+{
+	static bool bLogged = false;   // スモーク終端と EndPlay の両方から呼ばれる（二重印字を防ぐ）
+	if (bLogged)
+	{
+		return;
+	}
+	bLogged = true;
+	// 🔴 上限が効いたことを**必ず出す**。「黙って甘くなる」の裏返しで「黙って削る」も同じ罪
+	//   （Ric が「火花が出ない」と感じたとき、原因が上限かどうかをログで即断できるようにする）。
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[VFX] v53 火花の上限: 要求 %d 回 / 半減 %d 回（soft %d）/ 不発 %d 回（hard %d）"
+	            " — 0/0 なら上限に一度も触れていない"),
+	       GBurstTotal, GBurstHalved, V53::BurstSoftMax, GBurstDropped, V53::BurstHardMax);
+}
+
+void AXGearShardBurst::EndPlay(const EEndPlayReason::Type R)
+{
+	--GLiveBursts;
+	Super::EndPlay(R);
+}
+
 bool AXGearShardBurst::SpawnBurst(UWorld* World, const FVector& Loc, const FLinearColor& Color,
                                   float ScaleMul, const FVector* ConeDir, float ConeHalfDeg,
-                                  float CountMul)
+                                  float CountMul, EXGearSparkKind Kind)
 {
 	if (!World || !AXGearGameMode::VisualV8Enabled(World))
 	{
 		return false;
+	}
+	++GBurstTotal;
+	// ---- v53 §4c: 同時多発の上限（段階的に落とす。いきなり切ると「消えた」と読める）--------
+	if (XGearV53())
+	{
+		if (GLiveBursts >= V53::BurstHardMax)
+		{
+			++GBurstDropped;
+			return false;
+		}
+		if (GLiveBursts >= V53::BurstSoftMax)
+		{
+			++GBurstHalved;
+			CountMul *= 0.5f;
+		}
 	}
 	FActorSpawnParameters SP;
 	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -69,12 +124,13 @@ bool AXGearShardBurst::SpawnBurst(UWorld* World, const FVector& Loc, const FLine
 	{
 		return false;
 	}
-	B->Init(Color, ScaleMul, ConeDir, ConeHalfDeg, CountMul);
+	++GLiveBursts;
+	B->Init(Color, ScaleMul, ConeDir, ConeHalfDeg, CountMul, Kind);
 	return true;
 }
 
 void AXGearShardBurst::Init(const FLinearColor& Color, float ScaleMul, const FVector* ConeDir,
-                            float ConeHalfDeg, float CountMul)
+                            float ConeHalfDeg, float CountMul, EXGearSparkKind Kind)
 {
 	// 🔴 v39 §0c 不具合42（マズル 2 度目）: 旧 `Max(0.3, ScaleMul)` が **下限 0.3 にクランプ**していた —
 	//   マズルを 0.18→0.06 に下げた報告は**この床で無効化**（値はログに出るのに画は変わらない = silent clamp）。
@@ -82,7 +138,24 @@ void AXGearShardBurst::Init(const FLinearColor& Color, float ScaleMul, const FVe
 	//   0.3 以上の呼び出し（撃破・執行）は従来どおり（比例係数は 0.4 で頭打ち = 実質不変）。
 	ScaleK = FMath::Max(0.05f, ScaleMul);
 	FlashK = FMath::Clamp(ScaleK / 0.4f, 0.12f, 1.f);   // 小破片 = 閃も小さく（Tick でも使う）
-	Mid = XGearMakeGlowMid(this, Color, VIS_ShardGlowK);
+	ShardLifeSec = VIS_ShardLifeSec;
+
+	// ---- v53 §4a: 温度遷移材があれば新経路。無ければ v52 と**完全に同一**の旧経路 ----------
+	UMaterialInterface* SparkBase = XGearV53()
+		? LoadObject<UMaterialInterface>(nullptr, SparkMatPath) : nullptr;
+	bV53 = (SparkBase != nullptr);
+	if (bV53)
+	{
+		Mid = UMaterialInstanceDynamic::Create(SparkBase, this);
+		// 自機色は**芯にわずかに**。熱の色が主 = docs/52 §4a（TintK は材の既定 0.18）
+		Mid->SetVectorParameterValue(TEXT("SparkTint"), Color);
+		Mid->SetScalarParameterValue(TEXT("TintK"), V53::SparkTintK);
+		Mid->SetScalarParameterValue(TEXT("Gain"), V53::SparkGain);
+	}
+	else
+	{
+		Mid = XGearMakeGlowMid(this, Color, VIS_ShardGlowK);
+	}
 	if (!Mid)
 	{
 		// マテリアル不在 = 破片は出さないがコア閃だけは点光源で成立させる（[B3] 証明ログは呼び出し側）
@@ -94,8 +167,101 @@ void AXGearShardBurst::Init(const FLinearColor& Color, float ScaleMul, const FVe
 	Shards->SetMaterial(0, Mid);
 	Flash->SetLightColor(Color.ToFColor(true));
 	Flash->SetIntensity(VIS_ShardFlashLm * FlashK);
+	if (bV53)
+	{
+		// §2: 火花は可読性を担わない小物 → 描画距離に上限（判定は元より無い = R-3 に無影響）
+		Shards->SetCullDistance(V53::CullSmallM * M2CM);
+	}
+
+	// ---- 衝突の質で散り方を変える（§4a）------------------------------------------------
+	float SpeedK = 1.f, LongK = 1.f, HalfDeg = ConeHalfDeg;
+	float ZLift = 0.8f, ZBias = 0.2f;   // 既定 = やや上向き（雲が視界に残る）
+	if (bV53)
+	{
+		switch (Kind)
+		{
+		case EXGearSparkKind::Impact:   // 正面衝突 = 前方への大きな飛散
+			HalfDeg *= V53::ImpactConeK;
+			SpeedK = V53::ImpactSpeedK;
+			CountMul *= V53::ImpactCountK;
+			ZLift = 0.45f; ZBias = 0.10f;   // 上へ逃がさず「前へ」飛ばす
+			break;
+		case EXGearSparkKind::Graze:
+			// 擦過 = **接触線に沿った細く長い火花**。呼び出し側は「こすった向き」を ConeDir に渡す
+			// （面法線ではない）。細い円錐 + 粒の伸長で「線」に見える。上へは逃がさない。
+			HalfDeg = V53::GrazeFanDeg;
+			SpeedK = V53::GrazeSpeedK;
+			LongK = V53::GrazeLongK;
+			ShardLongK = LongK;
+			ZLift = 0.25f; ZBias = 0.05f;
+			break;
+		case EXGearSparkKind::Membrane:   // 膜片（バルーン）= 熱くない。傘色のまま散る
+			SpeedK = 0.85f;
+			ShardLifeSec = 1.1f;
+			break;
+		case EXGearSparkKind::Stone:    // 石片 = 重く・遅く・跳ねる
+			SpeedK = 0.75f;
+			break;
+		case EXGearSparkKind::Arc:      // 電弧 = 短寿命・小さい
+			ShardLifeSec = 0.45f;
+			SpeedK = 0.55f;
+			break;
+		default:
+			break;
+		}
+	}
+	const float KindF = (Kind == EXGearSparkKind::Stone)    ? 1.f
+	                  : (Kind == EXGearSparkKind::Arc)      ? 3.f
+	                  : (Kind == EXGearSparkKind::Membrane) ? 4.f : 0.f;
 
 	FRandomStream Rng(GetUniqueID());   // Date/乱数シードは actor 由来（再現に十分・外部時刻に依存しない）
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	const FVector Axis = (ConeDir && !ConeDir->IsNearlyZero())
+		? ConeDir->GetSafeNormal() : FVector::UpVector;
+	// 擦過は「接触線」に沿う = 法線に直交する 2 軸の張る面へ散らす
+	FVector Tan1, Tan2;
+	Axis.FindBestAxisVectors(Tan1, Tan2);
+
+	// ---- 接触点の一瞬の閃光（球にならない光条 4 本）= §4a -------------------------------
+	//   🔴 球体禁止法（docs/13 §20）: 丸い塊で光らせない。太さ 3cm × 長さ 55cm ≈ 18:1 の
+	//      細長い光条を 45° ずつ交差させる。glow_check --spheres の「面積 × 縦横比 × 充填率」に
+	//      引っかからない形を**寸法で**保証する（減光でごまかさない）。
+	NRay = 0;
+	if (bV53 && Kind != EXGearSparkKind::Arc && ScaleK >= 0.15f)
+	{
+		NRay = V53::FlashRays;
+		for (int32 r = 0; r < NRay; ++r)
+		{
+			const float Ang = PI * float(r) / float(NRay);
+			const FVector Dir = (Tan1 * FMath::Cos(Ang) + Tan2 * FMath::Sin(Ang)).GetSafeNormal();
+			Vel.Add(FVector::ZeroVector);        // 閃光は動かない（接触点に張り付く）
+			SpinRate.Add(FRotator::ZeroRotator);
+			Bounces.Add(V53::SparkBounceMax);    // 跳ねない
+			const float Len = V53::FlashLenM * FMath::Clamp(ScaleK / 0.4f, 0.5f, 1.6f);
+			BaseScale.Add(V53::FlashThickM);
+			const int32 Idx = Shards->AddInstance(
+				FTransform(Dir.Rotation() + FRotator(90.f, 0.f, 0.f), FVector::ZeroVector,
+				           FVector(V53::FlashThickM, V53::FlashThickM, Len)));
+			Shards->SetCustomDataValue(Idx, 0, float(Now), false);
+			Shards->SetCustomDataValue(Idx, 1, V53::FlashLifeSec, false);
+			Shards->SetCustomDataValue(Idx, 2, Rng.FRand(), false);
+			Shards->SetCustomDataValue(Idx, 3, 2.f, false);   // kind 2 = 閃光（冷めない）
+		}
+	}
+
+	// ---- 路面（バウンドの基準面）。1 バーストにつきトレース 1 本だけ = 実質無コスト --------
+	if (bV53 && GetWorld())
+	{
+		FHitResult Hit;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearSparkGround), false, this);
+		const FVector P0 = GetActorLocation();
+		if (GetWorld()->LineTraceSingleByChannel(Hit, P0, P0 - FVector(0, 0, 600.f),
+		                                         ECC_WorldStatic, Q))
+		{
+			GroundLocalZ = float(Hit.ImpactPoint.Z - P0.Z) + 2.f;   // 2cm 浮かせて Z ファイト回避
+		}
+	}
+
 	const int32 NShard = FMath::Clamp(FMath::RoundToInt(VIS_ShardCount * CountMul), 3, 48);
 	for (int32 i = 0; i < NShard; ++i)
 	{
@@ -104,34 +270,46 @@ void AXGearShardBurst::Init(const FLinearColor& Color, float ScaleMul, const FVe
 		FVector Dir = Rng.GetUnitVector();
 		if (ConeDir && !ConeDir->IsNearlyZero())
 		{
-			Dir = Rng.VRandCone(ConeDir->GetSafeNormal(), FMath::DegreesToRadians(ConeHalfDeg));
+			Dir = Rng.VRandCone(Axis, FMath::DegreesToRadians(HalfDeg));
 		}
-		Dir.Z = FMath::Abs(Dir.Z) * 0.8f + 0.2f;
+		Dir.Z = FMath::Abs(Dir.Z) * ZLift + ZBias;
 		Dir.Normalize();
-		const float Speed = VIS_ShardSpeedMps * Rng.FRandRange(0.35f, 1.0f) * M2CM;
+		const float Lo = bV53 ? V53::SparkSpdLo : 0.35f;   // v53: 初速のばらつきを広げる
+		const float Hi = bV53 ? V53::SparkSpdHi : 1.0f;
+		const float Speed = VIS_ShardSpeedMps * SpeedK * Rng.FRandRange(Lo, Hi) * M2CM;
 		Vel.Add(Dir * Speed);
 		SpinRate.Add(FRotator(Rng.FRandRange(-360, 360), Rng.FRandRange(-360, 360),
 		                      Rng.FRandRange(-360, 360)));
+		Bounces.Add(0);
 		const float S = Rng.FRandRange(0.06f, 0.22f) * ScaleK;
 		BaseScale.Add(S);
 		FTransform T(FRotator(Rng.FRandRange(0, 360), Rng.FRandRange(0, 360), 0),
 		             FVector(Rng.FRandRange(-40, 40), Rng.FRandRange(-40, 40), Rng.FRandRange(0, 60)),
-		             FVector(S, S, S * 2.2f));   // 縦長円錐 = シャード感
-		Shards->AddInstance(T);
+		             FVector(S, S, S * 2.2f * LongK));   // 縦長円錐 = シャード感（擦過は更に伸ばす）
+		const int32 Idx = Shards->AddInstance(T);
+		if (bV53)
+		{
+			Shards->SetCustomDataValue(Idx, 0, float(Now), false);
+			Shards->SetCustomDataValue(Idx, 1, ShardLifeSec * Rng.FRandRange(0.65f, 1.0f), false);
+			Shards->SetCustomDataValue(Idx, 2, Rng.FRand(), false);
+			Shards->SetCustomDataValue(Idx, 3, KindF, i == NShard - 1);
+		}
 	}
+	SetLifeSpan(ShardLifeSec + 0.05f);   // 安全網（Tick 側でも Destroy するが二重にしておく）
 }
 
 void AXGearShardBurst::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	LifeT += DeltaSeconds;
-	const float Frac = FMath::Clamp(LifeT / VIS_ShardLifeSec, 0.f, 1.f);
+	const float Frac = FMath::Clamp(LifeT / ShardLifeSec, 0.f, 1.f);
 
 	// コア閃 = 0.15s で急減衰 → 残照へ（v39 §0c: FlashK で小破片ほど閃を小さく = マズル抑制）
 	Flash->SetIntensity(FlashK * (VIS_ShardFlashLm * FMath::Exp(-LifeT / 0.15f)
 	                              + VIS_ShardFlashLm * 0.04f * (1.f - Frac)));
 
 	const float Drag = FMath::Clamp(VIS_ShardDrag * DeltaSeconds, 0.f, 1.f);
+	const float GravCm = (bV53 ? V53::SparkGravMps2 : VIS_ShardGravityMps2) * M2CM;
 	for (int32 i = 0; i < Vel.Num(); ++i)
 	{
 		FTransform T;
@@ -139,15 +317,43 @@ void AXGearShardBurst::Tick(float DeltaSeconds)
 		{
 			continue;
 		}
+		// ---- 接触点の閃光: 1〜2 frame で**消す**（不透明材なので縮めないと黒い棒が残る）----
+		if (i < NRay)
+		{
+			if (LifeT >= V53::FlashLifeSec)
+			{
+				T.SetScale3D(FVector::ZeroVector);
+				Shards->UpdateInstanceTransform(i, T, false, i == Vel.Num() - 1);
+			}
+			continue;
+		}
 		Vel[i] *= (1.f - Drag);
-		Vel[i].Z -= VIS_ShardGravityMps2 * M2CM * DeltaSeconds;
-		T.SetLocation(T.GetLocation() + Vel[i] * DeltaSeconds);
+		Vel[i].Z -= GravCm * DeltaSeconds;
+		FVector P = T.GetLocation() + Vel[i] * DeltaSeconds;
+		// ---- v53 §4a: 路面で 1〜2 回バウンドして消える（直線散布 → 軌跡と落下）----------
+		if (bV53 && P.Z <= GroundLocalZ && Vel[i].Z < 0.f && Bounces[i] < V53::SparkBounceMax)
+		{
+			P.Z = GroundLocalZ;
+			Vel[i].Z = -Vel[i].Z * V53::SparkBounceE;
+			Vel[i].X *= V53::SparkBounceFric;
+			Vel[i].Y *= V53::SparkBounceFric;
+			SpinRate[i] *= 0.55f;   // 跳ねるたびに回転も落ちる
+			++Bounces[i];
+		}
+		else if (bV53 && P.Z <= GroundLocalZ)
+		{
+			P.Z = GroundLocalZ;          // 跳ね終えたら路面を滑って止まる（埋まらない）
+			Vel[i].Z = 0.f;
+			Vel[i].X *= 0.86f;
+			Vel[i].Y *= 0.86f;
+		}
+		T.SetLocation(P);
 		T.SetRotation((T.Rotator() + SpinRate[i] * DeltaSeconds).Quaternion());
 		const float S = BaseScale[i] * (1.f - Frac * Frac);   // 終盤で縮んで消える
-		T.SetScale3D(FVector(S, S, S * 2.2f));
+		T.SetScale3D(FVector(S, S, S * 2.2f * ShardLongK));
 		Shards->UpdateInstanceTransform(i, T, false, /*bMarkRenderStateDirty=*/i == Vel.Num() - 1);
 	}
-	if (LifeT >= VIS_ShardLifeSec)
+	if (LifeT >= ShardLifeSec)
 	{
 		Destroy();
 	}

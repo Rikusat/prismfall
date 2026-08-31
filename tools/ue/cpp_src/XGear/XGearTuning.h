@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v52 (2026-08-31 docs/51: §1不具合58根治=アイテムがF1中立リングr=80m残置で走路外→走路幾何APIへ([ITEM-MAP]三側化常設・走路上9/9) §1b色分けネット赤/加速青 §3配置則(小=管轄外/大=管轄内に稀) §2活性PE(registry1行で登場・的破裂→沈静8s・級x1.5・優先権8s) URO強化(非描画1/8)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v53 (2026-08-31 docs/52: 軽量化と演出の磨き — §1計測([PERFCAT]カテゴリ別A/B・[PERFFLOOR]床の文脈・[PERFACT]区間別) §3起動軽量化(省略の三条件=内容ハッシュ+成果物の実読検査+silent skip禁止/--force/--cold) §2ランタイム軽量化(床60fps) §4火花の物理化(温度遷移・バウンド・正面/擦過・接触閃光) / 一括ロールバック xgear.V53 0");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -630,6 +630,43 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float SedateSpeedK = 0.25f;  // 沈静中の移動倍率
 		constexpr float ActiveClaimSec = 8.f;  // 沈静させた者の優先権
 		constexpr float TargetRM     = 1.1f;   // 的の判定半径[m]（バルーン文法）
+	}
+	// ================= 🔴 v53（docs/52）= 軽量化と演出の磨き =================
+	// 🔴 ここは**見えのみ**を触る。判定値（半径・ダメージ・スコア・浮上速度）は一切含めない。
+	//    火花は当たり判定を持たない純粋な提示層なので、価値階層 4「破壊の美」に属し、
+	//    1〜3（公平性・操作感・奪う快感）に触れない = 自立実行で動かしてよい唯一の層。
+	namespace V53
+	{
+		// ---- §4a 火花の物理化（現行 = 相対速度 3 段の円錐散布 → 温度・重力・バウンド）--------
+		// 温度の遷移: 白熱 → 橙 → 暗赤へ**時間で冷える**。金属衝突の説得力はほぼこれで決まる。
+		constexpr float SparkGravMps2   = 11.0f;  // 重力（旧 VIS_ShardGravityMps2 3.5 = ふわり浮く結晶片）
+		constexpr float SparkBounceE    = 0.34f;  // 路面反発（1〜2 回跳ねて消える）
+		constexpr float SparkBounceFric = 0.62f;  // バウンド時の水平減衰
+		constexpr int32 SparkBounceMax  = 2;      // 跳ねる回数の上限（docs/52「1〜2 回」）
+		constexpr float SparkSpdLo      = 0.25f;  // 初速のばらつき（旧 0.35〜1.00 → 広げる）
+		constexpr float SparkSpdHi      = 1.15f;
+		constexpr float SparkTintK      = 0.18f;  // 自機色を**芯にわずかに**混ぜる比（熱の色が主）
+		constexpr float SparkGain       = 7.0f;   // 材のエミッシブ利得
+		// 衝突の質: 正面 = 前方への大きな飛散 / 擦過 = 接触線に沿った細く長い火花
+		constexpr float ImpactConeK     = 0.70f;  // 正面: 円錐を絞る（= 指向性が読める）
+		constexpr float ImpactSpeedK    = 1.35f;
+		constexpr float ImpactCountK    = 1.30f;
+		constexpr float GrazeFanDeg     = 12.f;   // 擦過: 接触線まわりの薄い扇（面ではなく線）
+		constexpr float GrazeSpeedK     = 1.60f;
+		constexpr float GrazeLongK      = 2.60f;  // 粒を長く伸ばす（= 細く長い火花）
+		// 接触点の一瞬の閃光。🔴 球体禁止法: **球にならない形**で出す = 細長い光条を交差させる
+		//   （4 条・アスペクト比 ≈18:1）。丸い塊にすると glow_check --spheres に落ちる。
+		constexpr int32 FlashRays       = 4;
+		constexpr float FlashLifeSec    = 0.035f; // 1〜2 frame（60fps で ≈2）
+		constexpr float FlashLenM       = 0.55f;
+		constexpr float FlashThickM     = 0.030f;
+		// ---- §4c 上限（火花は同時多発しうる）------------------------------------------------
+		constexpr int32 BurstSoftMax    = 16;     // これを超えたら粒数を半減
+		constexpr int32 BurstHardMax    = 28;     // これを超えたら発火しない（[VFX] に必ず記録）
+		// ---- §2 ランタイム軽量化（**見えのコストだけ**を落とす。判定は不変）------------------
+		constexpr float CullSmallM      = 140.f;  // 小物（粒・弾・火花）の描画距離上限
+		constexpr float CullItemM       = 200.f;  // 拾得アイテムの箱（40m 色識別 = docs/51 §1b は不変）
+		// 🔴 可読性が要る物（階級発光・巣リング・バルーン・視線）は**対象外**（docs/52 §2）
 	}
 	constexpr float SMTX_GreenLm     = 5200.f;
 

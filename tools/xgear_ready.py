@@ -15,7 +15,9 @@
 # 各段の成否を1行ログ。冪等（再実行安全）。
 
 import argparse
+import atexit
 import glob
+import json
 import os
 import subprocess
 import sys
@@ -30,6 +32,11 @@ except Exception:  # noqa: BLE001
     pass
 
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"
+# 🔴 `__file__` を使わない: test_ready_selfcheck.py は本ファイルの前半を `exec` して
+#    ラベル生成などを検査する（= `__file__` が無い名前空間で走る）。v53 実装時に実際に踏んだ。
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import xgear_cache   # noqa: E402  — v53 §3: 省略の三条件を実装した唯一の判定器
+
 UPROJECT = r"C:\UE\XGear5\XGear5.uproject"
 SRC = os.path.join(REPO, "tools", "ue", "cpp_src", "XGear")
 # 🔴 実配置はフラット（Source\XGear5\ 直下に XGear*.h/.cpp）。サブフォルダを作ると
@@ -66,6 +73,38 @@ LOOKDEV_SHOTS = "8;15;24.6;25.5;26.5;30;40"
 LOOKDEV_FORCE_ATTACK = 24.0
 
 _DURATIONS = []   # (label, sec) — 最後に一覧を出す
+# 🔴 v53 §1b: 起動の帰属。工程別の所要秒を **必ず** 出す（以前は --no-launch 等の早期 return で
+#    サマリ行が一度も出ず、「どこに時間が消えているか」を誰も見られなかった）。atexit で担保する。
+_TIMINGS = {}     # label -> {"sec": float, "note": str}
+_T_START = time.time()
+_READY_JSON = r"C:\UE\XGear5\Saved\cc_content\ready_timings.json"
+
+
+def mark(label, sec, note=""):
+    _TIMINGS[label] = {"sec": round(float(sec), 2), "note": note}
+
+
+def _emit_timings():
+    if not _TIMINGS:
+        return
+    total = time.time() - _T_START
+    rows = sorted(_TIMINGS.items(), key=lambda kv: -kv[1]["sec"])
+    print("[READY] ---- 工程別の所要秒（v53 §1b 起動の帰属）----", flush=True)
+    for k, v in rows:
+        share = (v["sec"] / total * 100.0) if total > 0 else 0.0
+        print(f"[READY]   {v['sec']:7.1f}s ({share:4.1f}%) {k}"
+              + (f"  — {v['note']}" if v["note"] else ""), flush=True)
+    print(f"[READY]   {total:7.1f}s (100.0%) 合計", flush=True)
+    try:
+        os.makedirs(os.path.dirname(_READY_JSON), exist_ok=True)
+        with open(_READY_JSON, "w", encoding="utf-8") as f:
+            json.dump({"total_sec": round(total, 2), "steps": _TIMINGS,
+                       "argv": sys.argv[1:]}, f, ensure_ascii=False, indent=1)
+    except OSError:
+        pass
+
+
+atexit.register(_emit_timings)
 
 
 def sub_step_label(i, n, step=5, total=6):
@@ -151,6 +190,7 @@ def run_streamed(cmd, timeout, tag, step_no, cwd=None):
         text = f.read()
     dur = time.time() - t0
     _DURATIONS.append((tag, dur))
+    mark(tag, dur)
     return rc, text, dur
 
 
@@ -178,6 +218,12 @@ def main():
                     help="不具合23: Guardian のスケルタル資産（Content/XGear/AI/SEN_*/skel）を"
                          "削除してから content を回す = **初回実行の経路**を検証する。"
                          "CC は既存資産の上で再実行しがちで、初回だけ落ちる欠陥を見逃す")
+    # 🔴 v53 §3b: 逃げ道。**必ず全工程を実行できる**こと（既存の冷ラン規約は不変）。
+    ap.add_argument("--force", action="store_true",
+                    help="v53 §3: 受領書を無視して content を全部走らせる（省略なし）")
+    ap.add_argument("--cold", action="store_true",
+                    help="v53 §3: 冷ラン = --force + --fresh-motions + 受領書全消し。"
+                         "**短縮の対象外**（規約10 は不変 = 冷ランは毎回すべて焼く）")
     ap.add_argument("--content", default="",
                     help="実行するコンテンツスクリプトの部分一致フィルタ（例 '07' / '07,09'。空 = 全部）")
     ap.add_argument("--no-launch", action="store_true")
@@ -226,6 +272,13 @@ def main():
     ap.add_argument("--exec-extra", default="",
                     help="ExecCmds へ追記する任意 CVar（例 'xgear.GuardianOneShot 0'。検証リグ用）")
     a = ap.parse_args()
+    # 🔴 v53 §3b: 冷ランは短縮しない。--cold は「全部焼く」の単一入口（言い忘れの余地を無くす）
+    if a.cold:
+        a.force = True
+        a.fresh_motions = True
+        n_inv = xgear_cache.invalidate()
+        print(f"[READY] --cold: 受領書を {n_inv} 件削除 → 全工程を実行（短縮の対象外 = 規約10）",
+              flush=True)
     if a.field == "f2" and a.map == DEFAULT_MAP:
         a.map = F2_MAP   # 既定 = F2 なので恒等（明示 --map があれば尊重）
     if a.field == "f1" and a.map == DEFAULT_MAP:
@@ -277,8 +330,10 @@ def main():
     # 🔴 入口の自己検査を**毎回**回す（v25）。以前は「思い出したら回す」だったので、
     #    不具合30（ready が落ちる）も BuildTag の陳腐化も**誰も走らせないまま**すり抜けた。
     #    数秒で終わる（UE に触らない）。落ちたら**ビルドさせない** = 嘘の版で検収させない。
+    _t_sc = time.time()
     _sc = run([sys.executable, os.path.join(REPO, "tools", "test_ready_selfcheck.py")],
               timeout=120, cwd=REPO)
+    mark("selfcheck", time.time() - _t_sc)
     if _sc.returncode != 0:
         for _l in (_sc.stdout or "").splitlines():
             print("  " + _l, flush=True)
@@ -294,8 +349,10 @@ def main():
     #    ここで止めないと**全機がプロキシのまま**の版が出来上がる（= 不具合27 と同じ絵）。
     #    1.3 秒で終わる（bytes + 先頭/末尾 1MiB）。落ちたら**ビルドさせない**。
     if not a.skip_content:
+        _t_lg = time.time()
         _lg = run([sys.executable, os.path.join(REPO, "tools", "asset_ledger.py"), "--check"],
                   timeout=300, cwd=REPO)
+        mark("asset_ledger --check", time.time() - _t_lg)
         for _l in (_lg.stdout or "").splitlines():
             print("  " + _l, flush=True)
         if _lg.returncode != 0:
@@ -408,13 +465,27 @@ def main():
         #    リポジトリの原本（82MB×5）は触らず、Saved 配下へ conform 済みの複製を作って読ませる。
         mconf = os.path.join(REPO, "tools", "conform_motion_inplace.py")
         msrc = os.path.join(os.path.dirname(UPROJECT), "Saved", "motion_conform")
+        # 🔴 v53 §3: 省略は「三条件」を満たす場合だけ。理由は必ず印字する（silent skip 禁止）。
+        _ran = set()
+        _skip_reason_force = ("--cold（冷ランは短縮対象外）" if a.cold
+                              else "--force（受領書を無視）" if a.force else "")
         if os.path.exists(mconf):
             _t0 = time.time()
-            r_m = run([sys.executable, mconf, "--out", msrc], timeout=900)
-            print(f"[READY 5/6] {'OK ' if r_m.returncode == 0 else '🔴 '}モーション in-place conform "
-                  f"({time.time() - _t0:.0f}s) → {msrc}", flush=True)
-            if r_m.returncode != 0:
-                fail_with_log("5/6", "motion conform", (r_m.stdout or "") + (r_m.stderr or ""))
+            _ok, _why = ((False, _skip_reason_force) if a.force else
+                         xgear_cache.explain("motion_conform", root=msrc))
+            if _ok:
+                print(f"[READY 5/6] SKIP モーション in-place conform — {_why}", flush=True)
+                mark("motion_conform(skip)", 0.0, _why)
+            else:
+                print(f"[READY 5/6] 実行 モーション in-place conform — 理由: {_why}", flush=True)
+                r_m = run([sys.executable, mconf, "--out", msrc], timeout=900)
+                _d = time.time() - _t0
+                mark("motion_conform", _d)
+                print(f"[READY 5/6] {'OK ' if r_m.returncode == 0 else '🔴 '}モーション in-place conform "
+                      f"({_d:.0f}s) → {msrc}", flush=True)
+                if r_m.returncode != 0:
+                    fail_with_log("5/6", "motion conform", (r_m.stdout or "") + (r_m.stderr or ""))
+                _ran.add("motion_conform")
             os.environ["XG_MOTION_SRC"] = msrc
         wanted = [w.strip() for w in a.content.split(",") if w.strip()]
         base_scripts = F2_CONTENT if a.field == "f2" else CONTENT_SCRIPTS
@@ -424,6 +495,14 @@ def main():
             sub_no = sub_step_label(i, len(scripts))
             staged = os.path.join(STAGE_DIR, s)
             _sh.copy2(os.path.join(REPO, "tools", "ue", s), staged)
+            # ---- v53 §3a: ①内容ハッシュ ②成果物の実読検査 ③理由の印字 -----------------
+            _ok, _why = ((False, _skip_reason_force) if a.force else
+                         xgear_cache.explain(s, staged_dir=msrc, ran_this_session=_ran))
+            if _ok:
+                print(f"[READY {sub_no}] SKIP {s} — {_why}", flush=True)
+                mark(s + "(skip)", 0.0, _why)
+                continue
+            print(f"[READY {sub_no}] 実行 {s} — 理由: {_why}", flush=True)
             # 初回インポート（8K テクスチャ×13体）は低メモリ機で 20 分超 → 60 分まで許容
             note = "（初回は UE 再ビルド/シェーダーで数分〜数十分沈黙します）" if i == 0 else ""
             print(f"[READY {sub_no}] 開始 {s}（上限 3600s / 30s ごとに生存表示）{note}", flush=True)
@@ -445,6 +524,13 @@ def main():
             if rc != 0 or bad or not done:
                 fail_with_log(sub_no, f"content {s}", out)
             print(f"[READY {sub_no}] OK  {s} ({dur:.0f}s)", flush=True)
+            _ran.add(s)
+        # ---- v53 §3: 受領書は **実際に走ったものだけ** 書く（走っていない工程の受領書を
+        #      他工程の副作用で書き換えると、「上書きされた成果物を誰も直さない」経路ができる）
+        for s in sorted(_ran):
+            _root = msrc if s == "motion_conform" else xgear_cache.CONTENT
+            _ok2, _msg = xgear_cache.write_receipt(s, staged_dir=msrc, root=_root)
+            print(f"[READY 5/6] {'受領書' if _ok2 else '⚠ 受領書なし'} {s} — {_msg}", flush=True)
         step(5, f"content {'+'.join(scripts) if scripts else '(フィルタ該当なし)'}", True,
              "/ " + " ".join(f"{t}={d:.0f}s" for t, d in _DURATIONS if t.endswith(".py")))
 

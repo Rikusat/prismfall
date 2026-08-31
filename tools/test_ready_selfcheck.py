@@ -127,6 +127,34 @@ def main():
         else:
             print("[READY-TEST] 陰性対照(BuildTag): ✅ 版を 1 つずらすと不一致を検出する")
 
+    # ---- ⑥ v53 §3: 省略キャッシュの宣言表（不具合34/52 を三度掘らないための入口検査）----
+    # 🔴 「変更 → 必ず走る」を守るには、まず**宣言表そのもの**が健全である必要がある。
+    #    宣言に無いスクリプト・成果物 0 件・非決定的ダイジェストは、すべて silent skip の芽。
+    sys.path.insert(0, os.path.join(REPO, "tools"))
+    try:
+        import xgear_cache as _xc
+        miss_in = [s for s in ns.get("F2_CONTENT", []) if s not in _xc.INPUTS]
+        miss_art = [s for s in ns.get("F2_CONTENT", []) if s not in _xc.ARTIFACTS]
+        if miss_in:
+            fails.append(f"xgear_cache.INPUTS に宣言の無い content: {miss_in}"
+                         "（宣言漏れ = その工程の入力変更を検知できない）")
+        if miss_art:
+            fails.append(f"xgear_cache.ARTIFACTS に宣言の無い content: {miss_art}"
+                         "（宣言漏れ = 成果物検査が効かない）")
+        # 陰性対照: 存在しない入力を混ぜたらダイジェストが必ず変わること（検出力の証明）
+        d0, _ = _xc.input_digest("14_import_ui_thumbs.py")
+        _old = _xc.INPUTS["14_import_ui_thumbs.py"]
+        _xc.INPUTS["14_import_ui_thumbs.py"] = _old + ["data/*.txt"]
+        d1, _ = _xc.input_digest("14_import_ui_thumbs.py")
+        _xc.INPUTS["14_import_ui_thumbs.py"] = _old
+        if d0 == d1:
+            fails.append("陰性対照(cache): 入力集合を変えてもダイジェストが変わらない")
+        else:
+            print("[READY-TEST] 省略キャッシュ: ✅ 宣言表 OK / 陰性対照 = 入力が変われば "
+                  "ダイジェストも変わる（内容ハッシュが効いている）")
+    except Exception as e:  # noqa: BLE001
+        fails.append(f"xgear_cache の読込に失敗: {e!r}")
+
     if fails:
         print("\n🔴 FAIL:")
         for x in fails:

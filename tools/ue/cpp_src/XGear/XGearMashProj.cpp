@@ -145,8 +145,10 @@ void AXGearMashProj::Tick(float Dt)
 			P->ApplyMash(Fw, Shooter.IsValid() ? *Shooter->GetName() : TEXT("?"));
 			Pushed.Add(P);
 			++NPushed;
+			// v53 §4b: 石像壁の着弾は**石片**が散る（火花ではない = 材が語る素材の違い）
 			AXGearShardBurst::SpawnBurst(GetWorld(), P->GetActorLocation(),
-			                             FLinearColor(0.9f, 0.9f, 1.2f), 0.6f);
+			                             FLinearColor(0.9f, 0.9f, 1.2f), 0.6f, nullptr, 35.f, 1.f,
+			                             EXGearSparkKind::Stone);
 		}
 	}
 	if (NPushed > 0)
@@ -157,7 +159,8 @@ void AXGearMashProj::Tick(float Dt)
 	if (LifeT >= LifeMax)
 	{
 		AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(),
-		                             FLinearColor(0.8f, 0.8f, 1.0f), 0.6f);
+		                             FLinearColor(0.8f, 0.8f, 1.0f), 0.6f, nullptr, 35.f, 1.f,
+		                             EXGearSparkKind::Stone);
 		UE_LOG(LogTemp, Log, TEXT("[MASH] 壁消滅（射程 %.0fm 到達・押しのけ計 %d 機）"),
 		       V51::WallRangeM, Pushed.Num());
 		Destroy();

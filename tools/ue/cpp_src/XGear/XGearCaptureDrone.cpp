@@ -257,7 +257,9 @@ void AXGearCaptureDrone::BurstBalloon(AXGearPawn* By)
 	if (ShieldHits > 0)
 	{
 		--ShieldHits;
-		AXGearShardBurst::SpawnBurst(GetWorld(), GetBalloonLoc() + FVector(0, 0, 120.f), Tint, 0.25f);
+		// v53 §4b: シールドは電磁的な吸収 = 電弧
+		AXGearShardBurst::SpawnBurst(GetWorld(), GetBalloonLoc() + FVector(0, 0, 120.f), Tint, 0.25f,
+		                             nullptr, 35.f, 1.f, EXGearSparkKind::Arc);
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[TURF] シールド吸収（残 %d / by %s / 主 %s）— 傘を剥がしてからバルーンを撃て"),
 		       ShieldHits, By ? *By->GetName() : TEXT("?"),
@@ -275,7 +277,10 @@ void AXGearCaptureDrone::BurstBalloon(AXGearPawn* By)
 		return;
 	}
 	bBalloonBurst = true;
-	AXGearShardBurst::SpawnBurst(GetWorld(), GetBalloonLoc(), Tint, 0.5f);
+	// v53 §4b: 膜が弾ける散片（ゴムは熱を持たない = 傘色のまま）+ 接触点の短い閃光
+	//   （閃光は ScaleK ≥ 0.15 で自動的に付く光条 4 本 = 球にならない形）
+	AXGearShardBurst::SpawnBurst(GetWorld(), GetBalloonLoc(), Tint, 0.5f, nullptr, 35.f, 1.f,
+	                             EXGearSparkKind::Membrane);
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[NET] 🔴 バルーン破裂（by %s%s / 獲物の主 %s%s）→ ドローン失速 → PE 落下（中立化・妨害者に得点なし）"),
 	       By ? *By->GetName() : TEXT("?"),

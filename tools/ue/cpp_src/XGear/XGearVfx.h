@@ -19,6 +19,15 @@ class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 
+// 🔴 v53 §4a（docs/52）: **衝突の質で散り方を変える**。
+//   Shard  = 従来の結晶片の雲（執行・撃破。呼び出し 40 箇所の既定 = 挙動不変）
+//   Impact = 正面衝突: 前方への大きな飛散（円錐を絞り・速く・多く）
+//   Graze  = 擦過（かすり）: 接触線に沿った**細く長い**火花（薄い扇 + 粒を伸ばす）
+//   Stone  = 石片（マッシュ壁は石像なので火花ではなく破片。熱を持たない）
+//   Arc    = 電弧（ネット捕獲成立のスパーク。冷めずに高周波で明滅する）
+//   Membrane = 膜片（バルーン破裂。ゴム膜は熱を持たない = 傘色のまま散る）
+enum class EXGearSparkKind : uint8 { Shard, Impact, Graze, Stone, Arc, Membrane };
+
 UCLASS()
 class XGEAR5_API AXGearShardBurst : public AActor
 {
@@ -32,12 +41,20 @@ public:
 	// v43 §6c: ConeDir 指定で**円錐散布**（衝突法線方向へ散る火花）。nullptr = 従来の全球（既存呼び出し不変）。
 	//   CountMul = 量の段階（相対速度 3 段 = docs/43 §6c）。新規ライトは足さない（v30 規約 = 既存 Flash のみ）。
 	void Init(const FLinearColor& Color, float ScaleMul, const FVector* ConeDir = nullptr,
-	          float ConeHalfDeg = 35.f, float CountMul = 1.f);
+	          float ConeHalfDeg = 35.f, float CountMul = 1.f,
+	          EXGearSparkKind Kind = EXGearSparkKind::Shard);
 
 	// 便利スポーン（VisualV8 off / マテリアル不在なら何もしない）。戻り = 発火したか
 	static bool SpawnBurst(UWorld* World, const FVector& Loc, const FLinearColor& Color,
 	                       float ScaleMul = 1.f, const FVector* ConeDir = nullptr,
-	                       float ConeHalfDeg = 35.f, float CountMul = 1.f);
+	                       float ConeHalfDeg = 35.f, float CountMul = 1.f,
+	                       EXGearSparkKind Kind = EXGearSparkKind::Shard);
+
+	// v53 §4c: 同時多発の上限。生存中のバーストの数（[VFX] の抑制記録に使う）
+	static int32 LiveBursts();
+	static void LogVfxVerification();   // ラン終了時: 上限に何回当たったか（silent cap 禁止）
+
+	virtual void EndPlay(const EEndPlayReason::Type R) override;
 
 private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Shards;
@@ -47,9 +64,16 @@ private:
 	TArray<FVector> Vel;       // cm/s
 	TArray<FRotator> SpinRate; // deg/s
 	TArray<float> BaseScale;
+	TArray<uint8> Bounces;     // v53 §4a: 路面で跳ねた回数（上限 SparkBounceMax）
 	float LifeT = 0.f;
 	float ScaleK = 1.f;
 	float FlashK = 1.f;   // v39 §0c: Flash 点光の強度係数（小破片ほど閃も小さく = マズル抑制）
+	// v53 §4a
+	bool bV53 = false;            // 新経路（材あり + xgear.V53 1）。false = v52 と完全同一
+	int32 NRay = 0;               // 先頭 N 個 = 接触点の閃光（球にならない光条）
+	float GroundLocalZ = -1e9f;   // 路面（ローカル Z）。トレース不発なら -∞ = 跳ねない
+	float ShardLifeSec = 2.f;
+	float ShardLongK = 1.f;       // 擦過の「細く長い」= 粒の伸長倍率（Tick の再スケールにも効かせる）
 };
 
 UCLASS(ClassGroup = (XGear))

@@ -26,6 +26,8 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	// v53 §1a: 手動実走（スモークでない）でも帰属レポートを出し、計測が触った可視性を必ず戻す
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 	// v8（docs/21）: 動画準拠ビジュアルのマスターゲート。
 	//   xgear.VisualV8 = -1(既定: XGear_F1 / XGear_Handling のみ ON) / 0 = OFF / 1 = ON。
@@ -39,6 +41,10 @@ public:
 	// （実測: "SpawnActor failed because of collision"）。必ずスポーンさせ、位置は自動調整に任せる。
 	virtual APawn* SpawnDefaultPawnAtTransform_Implementation(AController* NewPlayer,
 	                                                          const FTransform& SpawnTransform) override;
+
+	// v53 §1a: 性能の帰属を**区間別**に切る名前（F-1/F-2 = 幕名 開拓/群雄/王の刻）。
+	//   「6 分の平均」では収斂後の重さが薄まる。区間で切ると床がどこで生まれるかが 1 ランで出る。
+	virtual FString PerfSectionName() const { return TEXT("-"); }
 
 protected:
 	// スモーク終了直前のフック（VS/F1 は最終サマリをここで出す）

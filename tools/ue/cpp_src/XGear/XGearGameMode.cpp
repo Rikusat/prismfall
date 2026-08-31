@@ -17,6 +17,8 @@
 #include "XGearSemtex.h"                  // v35 セムテックス（docs/35 §6 の検証行）
 #include "XGearHUD.h"
 #include "XGearPawn.h"
+#include "XGearPerf.h"                   // v53 §1a: カテゴリ別 A/B 帰属 + 床の発生条件
+#include "XGearVfx.h"                    // v53 §4c: 火花の上限の検証行
 
 // A-3 無人スモーク: >0 で N 実秒後に自動終了（-game -nullrhi -unattended 用）
 static float GXGearSmokeSec = 0.f;
@@ -128,6 +130,15 @@ void AXGearGameMode::BeginPlay()
 	}
 }
 
+void AXGearGameMode::EndPlay(const EEndPlayReason::Type Reason)
+{
+	// v53 §1a: 手動実走でも [PERFACT]/[PERFFLOOR] を残す。同時に、計測ハーネスが隠した
+	//   コンポーネントを**必ず**元へ戻す（途中で閉じても世界が壊れたままにならない）。
+	XGearPerf::Report(GetWorld());
+	AXGearShardBurst::LogVfxVerification();
+	Super::EndPlay(Reason);
+}
+
 void AXGearGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -213,6 +224,9 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 		}
 	}
 
+	// ---- v53 §1a: カテゴリ別 A/B 帰属 + 床の発生条件（既定は床の記録のみ・A/B は明示起動）----
+	XGearPerf::Tick(GetWorld(), DeltaSeconds, *PerfSectionName());
+
 	if (GXGearSmokeSec <= 0.f || bSmokeDone)
 	{
 		return;
@@ -275,6 +289,8 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 			       G, R, U,
 			       MaxT == U ? TEXT("GPU") : (MaxT == R ? TEXT("描画スレッド") : TEXT("ゲームスレッド")));
 		}
+		XGearPerf::Report(GetWorld());   // v53 §1a: [PERFACT] 区間別 / [PERFFLOOR] 床の文脈
+		AXGearShardBurst::LogVfxVerification();   // v53 §4c: 火花の上限に触れたか（silent cap 禁止）
 		UE_LOG(LogTemp, Warning, TEXT("[SMOKE] NaNResets: %d（0 が条件）"), GXGearNaNResetCount);
 		UE_LOG(LogTemp, Warning, TEXT("[SMOKE] end t=%.0fs map=%s — RequestExit"),
 		       GXGearSmokeSec, *GetWorld()->GetMapName());

@@ -54,6 +54,7 @@
 #include "XGearPickup.h"
 #include "XGearShowcaseActor.h"
 #include "XGearTuning.h"
+#include "XGearPerf.h"   // v53: XGearV53() 一括ロールバックゲート
 #include "XGearVfx.h"
 #include "XGearVSGameMode.h"
 #include "XGearWarden.h"
@@ -924,13 +925,31 @@ void AXGearPawn::OnWallBounce(float VnMps, bool bObject)
 		{
 			GetWorld()->GetWorldSettings()->SetTimeDilation(0.05f);
 			GXGearHitStopUntilReal = GetWorld()->GetRealTimeSeconds() + HND_ObjHitStop;
-			for (int32 i = 0; i < 6; ++i)
+			// 🔴 v53 §4b: ここは長らく **DrawDebugLine で描かれた製品エフェクト**だった
+			//   （CLAUDE.md §8「デバッグ線の常時描画は禁止」に実質抵触・鏡面床にも映らない）。
+			//   物にこすった = **擦過**なので、進行方向を接触線として Graze 火花へ置き換える。
+			//   xgear.V53 0 では旧デバッグ線に戻る（見えの一括ロールバックの一部）。
+			if (XGearV53())
 			{
-				const FVector Dir = FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f),
-				                            FMath::FRandRange(0.2f, 1.f)).GetSafeNormal();
-				DrawDebugLine(GetWorld(), GetActorLocation(),
-				              GetActorLocation() + Dir * FMath::FRandRange(60.f, 160.f),
-				              FColor(255, 230, 140), false, 0.18f, 0, 3.f);
+				FVector Line = GetVelocity().GetSafeNormal();
+				if (Line.IsNearlyZero()) { Line = GetActorForwardVector(); }
+				AXGearShardBurst::SpawnBurst(GetWorld(),
+				                             GetActorLocation() + Line * 0.6f * M2CM,
+				                             FLinearColor(1.f, 0.90f, 0.55f),
+				                             0.16f, &Line, V53::GrazeFanDeg,
+				                             FMath::Clamp(VnMps / 8.f, 0.4f, 1.2f),
+				                             EXGearSparkKind::Graze);
+			}
+			else
+			{
+				for (int32 i = 0; i < 6; ++i)
+				{
+					const FVector Dir = FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f),
+					                            FMath::FRandRange(0.2f, 1.f)).GetSafeNormal();
+					DrawDebugLine(GetWorld(), GetActorLocation(),
+					              GetActorLocation() + Dir * FMath::FRandRange(60.f, 160.f),
+					              FColor(255, 230, 140), false, 0.18f, 0, 3.f);
+				}
 			}
 		}
 		UE_LOG(LogTemp, Log, TEXT("[HND] obj反発 v_n=%.1fm/s e_n=%.2f RPMn→%.2f"),
@@ -3087,7 +3106,11 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			P2->RPMn = FMath::Max(0.f, P2->RPMn - BLADE_MeleeRpmChip);
 			// 🔴 v42 §1c: SLOW（0.70・2.0s）をデバフ族（最強1本 = min）で付与（docs/31 §2.1）。HP は不削。
 			P2->ApplyTurfSlow(BLADE_MeleeSlowMul, BLADE_MeleeSlowSec, TEXT("BLADE"));
-			AXGearShardBurst::SpawnBurst(GetWorld(), P2->GetActorLocation(), GetTintColor(), 0.45f);
+			{
+				FVector HitDir = ToN;   // v53 §4a: 打点の法線方向へ飛散（Impact）
+				AXGearShardBurst::SpawnBurst(GetWorld(), P2->GetActorLocation(), GetTintColor(),
+				                             0.45f, &HitDir, 30.f, 1.f, EXGearSparkKind::Impact);
+			}
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[BLADE] 薙ぎ払い命中 → %s（%.1fm・%.0f° / KB %.0fm/s / SLOW ×%.2f/%.1fs / "
 			            "HP %.0f→%.0f 不変 / RPMn %.3f→%.3f / by %s）"),
@@ -6520,10 +6543,13 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 		const FLinearColor MixCol = (GetTintColor() + OtherPawn->GetTintColor()) * 0.5f;
 		const FVector MidLoc = (GetActorLocation() + OtherPawn->GetActorLocation()) * 0.5f;
 		FVector ConeAxis = AwayFromWinner + FVector(0.f, 0.f, 0.55f);   // やや上向き = チェイスカムで読める
+		// v53 §4a: Clash は**正面衝突**（Impact）= 円錐を絞って前方へ大きく飛散させる。
+		//   量・大きさの 3 段（docs/43 §6c）は不変 — 変えるのは散り方と冷え方だけ。
 		AXGearShardBurst::SpawnBurst(GetWorld(), MidLoc, MixCol,
 		                             0.10f + 0.10f * Tier,          // 大きさ 3 段（0.2/0.3/0.4）
 		                             &ConeAxis, 38.f,
-		                             0.35f + 0.35f * Tier);         // 量 3 段（×0.7/1.05/1.4）
+		                             0.35f + 0.35f * Tier,          // 量 3 段（×0.7/1.05/1.4）
+		                             EXGearSparkKind::Impact);
 		// カメラ微振動（4 frame ≈ 0.07s・**提示のみ** = 既存 ShakeTimer の間借り。挙動・照準は不変）
 		const float ShakeSec = 0.05f + 0.01f * Tier;
 		ShakeTimer = FMath::Max(ShakeTimer, ShakeSec);
@@ -7346,9 +7372,14 @@ void AXGearPawn::TryBlade(const TCHAR* Why)
 		ApplyPushback(BladeAimDir, BLADE_LungeImpulse);   // 踏み込み（前進インパルス）
 	}
 	// 空振りでも出る音（命中と独立 = 診断 b）。火花は控えめ（弧トレイルが主役 = 火花が視覚を奪わない）
-	AXGearShardBurst::SpawnBurst(GetWorld(),
-	                             GetActorLocation() + BladeAimDir * 1.2f * M2CM + FVector(0, 0, 40.f),
-	                             GetTintColor(), 0.3f);
+	// v53 §4b: 刃の**通過線に沿った**火花（擦過型の流用）= カーソル方向を接触線として渡す
+	{
+		FVector BladeLine = BladeAimDir;
+		AXGearShardBurst::SpawnBurst(GetWorld(),
+		                             GetActorLocation() + BladeAimDir * 1.2f * M2CM + FVector(0, 0, 40.f),
+		                             GetTintColor(), 0.3f, &BladeLine, V53::GrazeFanDeg, 1.f,
+		                             EXGearSparkKind::Graze);
+	}
 	PlayFeedbackThump(0.6f, 520.f, TEXT("BLADE-swing"));   // 薙ぎ払いの whoosh（空振りでも鳴る）
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[BLADE] %s 前方薙ぎ払い発動（%s / 扇 %.0f°・半径 %.1fm・%.2fs 走査・KB %.0f・チップ %.2f・E-%.0f / "

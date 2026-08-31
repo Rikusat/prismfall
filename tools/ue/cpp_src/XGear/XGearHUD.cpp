@@ -17,6 +17,7 @@
 #include "XGearGameMode.h"
 #include "XGearMob.h"
 #include "XGearOrb.h"
+#include "XGearPerf.h"                       // v53 §1a: HUD カテゴリの A/B
 #include "XGearPawn.h"
 #include "XGearTuning.h"
 #include "XGearVSGameMode.h"
@@ -777,6 +778,12 @@ void AXGearHUD::DrawWarnings(AXGearPawn* P)
 void AXGearHUD::DrawHUD()
 {
 	Super::DrawHUD();
+	// v53 §1a: 帰属ハーネス（xgear.PerfCat）が HUD カテゴリを計測している間だけ描画を止める。
+	//   既定 0 では常に false = Ric の実走・通常ランの見た目は一切変わらない。
+	if (XGearPerf::IsHudSuppressed())
+	{
+		return;
+	}
 	if (!AXGearGameMode::VisualV8Enabled(GetWorld()))
 	{
 		return;   // VSlice/V0: 何も描かない（既存の AddOnScreenDebugMessage HUD が従来どおり）
