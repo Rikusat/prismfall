@@ -4159,7 +4159,7 @@ void AXGearF1GameMode::TickV43(float Dt)
 							(Kinds[i] == EXGearSparkKind::Graze) ? &Line : &Norm, 35.f, 1.f, Kinds[i]);
 					}
 					UE_LOG(LogTemp, Warning,
-					       TEXT("[SPARKTEST] t=%.1fs 火花 6 種を眼前 7m に整列（%s / %s / %s / %s / %s / %s）"
+					       TEXT("[SPARKTEST] t=%.1fs 火花 6 種を眼前 6m・横 2.6m 間隔に整列（%s / %s / %s / %s / %s / %s）"
 					            " V53=%d — 温度遷移・バウンド・散り方の差を同構図で比較する"),
 					       T, Names[0], Names[1], Names[2], Names[3], Names[4], Names[5],
 					       XGearV53() ? 1 : 0);
