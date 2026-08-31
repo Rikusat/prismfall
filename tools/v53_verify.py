@@ -93,6 +93,21 @@ STEPS = [
                "--lookdev-sec", "360", "--shots", "330", "--force-attack", "0",
                "--exec-extra", "xgear.V53 0"]],
      "floor_v53off"),
+    # 🔴 6 分の実戦ランは**確率的すぎて 1〜2ms を分解できない**（1 本ずつの A/B では
+    #    幕ごとに ±5fps 動く）。火花の増分だけを測るには**シーンを止めて**、
+    #    火花だけが繰り返し起きる状態を作る（SparkTest + hold-at）。
+    ("sparkcost", "火花の増分（カメラ固定 + SparkTest 反復・v53 ON）",
+     [READY + ["--kill", "--skip-build", "--skip-content", "--field", "f2", "--lookdev",
+               "--lookdev-sec", "150", "--shots", "140", "--force-attack", "0",
+               "--spark-test", "20", "--hold-at", "10;0;120;270;140",
+               "--exec-extra", "xgear.AutoPilot 0, xgear.GuardianFreeze 1"]],
+     "sparkcost_on"),
+    ("sparkcost0", "火花の増分（同上・xgear.V53 0）— 差が火花だけになる構図",
+     [READY + ["--kill", "--skip-build", "--skip-content", "--field", "f2", "--lookdev",
+               "--lookdev-sec", "150", "--shots", "140", "--force-attack", "0",
+               "--spark-test", "20", "--hold-at", "10;0;120;270;140",
+               "--exec-extra", "xgear.AutoPilot 0, xgear.GuardianFreeze 1, xgear.V53 0"]],
+     "sparkcost_off"),
     ("econ", "経済シム ×2（軽量化が試合の挙動に影響していないこと）",
      [[PY, os.path.join(REPO, "tools", "xgear_econ_check.py"), "--run", "2", "--label", "v53"]],
      "econ"),
@@ -137,10 +152,35 @@ def main():
                 rc_all = r.returncode
                 for l in (r.stderr or "").splitlines()[-15:]:
                     print("  ! " + l, flush=True)
-        # UE ログを保存（後で読み返せるように）
+        # 🔴 UE ログは**ゲート行だけ**を抜いて保存する。
+        #    6 分ランの生ログは 10〜20MB あり、そのまま git に足すと
+        #    「バイナリは git に入れない」（docs/13 §16 / 5MiB 規約）に抵触する。
+        #    判定に使う行は決まっているので、抜いた方が読み返しやすくもある。
+        GATE_TAGS = ("[PERFACT]", "[PERFFLOOR]", "[PERFW]", "[PERFCAT]", "[VFX]", "[FEAT]",
+                     "[ITEM-MAP]", "[ECON-APPROACH]", "[SESSION]", "[SMOKE]", "[PERF]",
+                     "[PERF2]", "[GEAR] v53", "[SPARKTEST]", "[BENCH-CHK]", "[GLOW",
+                     "=== XGear cpp")
+        # タグごとに上限を掛ける（[FEAT] は 1 ラン 9000 行超で、そのままだと 1.7MB になる）。
+        CAP = 60
         if os.path.exists(UE_LOG):
             try:
-                shutil.copy2(UE_LOG, os.path.join(OUT, f"ue_{logname}.log"))
+                seen = {}
+                with open(UE_LOG, encoding="utf-8", errors="replace") as fi:
+                    lines = []
+                    for line in fi:
+                        for t in GATE_TAGS:
+                            if t in line:
+                                n = seen.get(t, 0)
+                                if n < CAP:
+                                    lines.append(line)
+                                seen[t] = n + 1
+                                break
+                with open(os.path.join(OUT, f"gates_{logname}.log"), "w",
+                          encoding="utf-8") as fo:
+                    fo.writelines(lines)
+                    for t, n in sorted(seen.items()):
+                        if n > CAP:
+                            fo.write(f"（{t} は {n} 行中 先頭 {CAP} 行のみ保存）" + chr(10))
             except OSError:
                 pass
         # 🔴 実写は**版ごとに分けて**残す。同じフォルダに撮り続けると v53 と v52 の絵が

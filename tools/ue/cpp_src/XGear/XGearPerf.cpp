@@ -165,6 +165,9 @@ static TMap<FString, int32> SavedCVar;
 static TArray<FFloorRec> Floors;
 static TArray<FSecAgg> Sections;
 static FCensus Cx;
+static double ArtifactUntil = -1.0;   // 計器由来フレームの抑止期限（NoteArtifact が伸ばす）
+static int32 ArtifactSkipped = 0;
+static FString ArtifactLastWhy;
 static double CensusT = 0.0;
 static double FloorLogT = 0.0;
 static bool bReported = false;
@@ -173,10 +176,6 @@ bool IsHudSuppressed()
 {
 	return bHudSuppressed;
 }
-
-static double ArtifactUntil = -1.0;
-static int32 ArtifactSkipped = 0;
-static FString ArtifactLastWhy;
 
 void NoteArtifact(const TCHAR* Why, float SuppressSec)
 {
@@ -379,6 +378,11 @@ void Tick(UWorld* World, float DeltaSeconds, const TCHAR* Section)
 	const double GameMs = FPlatformTime::ToMilliseconds(GGameThreadTime);
 
 	// ---- 区間別（幕）集計: 平均でなく**分布**を持つ（床は平均に映らない）--------------
+	//   🔴 計器由来のフレームは [PERFFLOOR] と**同じ基準で**除外する。
+	//   除外しないと「[PERFACT] の床 400.0ms / [PERFFLOOR] の最悪 215.6ms」のように
+	//   同じラン・同じ「床」の語で**二つの数字**が出て、どちらを信じるか分からなくなる。
+	const bool bArtifactFrame = (FPlatformTime::Seconds() < ArtifactUntil);
+	if (!bArtifactFrame)
 	{
 		FSecAgg& S = SecFor(Section);
 		++S.N;
@@ -409,7 +413,7 @@ void Tick(UWorld* World, float DeltaSeconds, const TCHAR* Section)
 			       *Floors[0].Section, *Floors[0].Cx.Brief());
 		}
 		// 計器由来のフレームは床に数えない（除外件数は Report に必ず出す = 黙って良く見せない）
-		if (FPlatformTime::Seconds() < ArtifactUntil)
+		if (bArtifactFrame)
 		{
 			if (Ms > 33.f)
 			{

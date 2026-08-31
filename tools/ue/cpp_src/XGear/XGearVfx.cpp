@@ -24,6 +24,15 @@ static const TCHAR* GlowMatPath = TEXT("/Game/XGear/Materials/M_XG_Glow.M_XG_Glo
 //   = 「材が無いマップでは挙動不変」という本作の既存規律をそのまま踏襲する。
 static const TCHAR* SparkMatPath = TEXT("/Game/XGear/Materials/M_XG_Spark.M_XG_Spark");
 
+// v53 §4c: 火花の粒数の一括スケール（見えと fps のトレードを **1 コマンド**で渡す）。
+//   火花は「演出を足す」側なので、fps を食う。どこまで食ってよいかは Ric の裁定であり、
+//   CC が勝手に決める値ではない。既定 1.0 = 設計どおり / 0.5 = 半分 / 0 = 粒なし（閃光のみ）。
+static float GXGearSparkQuality = 1.f;
+static FAutoConsoleVariableRef CVarXGearSparkQuality(
+	TEXT("xgear.SparkQuality"), GXGearSparkQuality,
+	TEXT("v53 §4: 火花の粒数スケール（1=設計どおり / 0.5=半分 / 0=粒なし）。見えと fps のトレード"),
+	ECVF_Cheat);
+
 // v53 §4c: 同時多発の上限。**silent cap は silent pass と同じ罪**なので必ず数えて最後に出す。
 static int32 GLiveBursts = 0;
 static int32 GBurstHalved = 0;   // 粒数を半減した回数
@@ -103,8 +112,9 @@ void AXGearShardBurst::LogVfxVerification()
 	//   （Ric が「火花が出ない」と感じたとき、原因が上限かどうかをログで即断できるようにする）。
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[VFX] v53 火花の上限: 要求 %d 回 / 半減 %d 回（soft %d）/ 不発 %d 回（hard %d）"
-	            " — 0/0 なら上限に一度も触れていない"),
-	       GBurstTotal, GBurstHalved, V53::BurstSoftMax, GBurstDropped, V53::BurstHardMax);
+	            " / 粒数スケール %.2f（xgear.SparkQuality）— 0/0 なら上限に一度も触れていない"),
+	       GBurstTotal, GBurstHalved, V53::BurstSoftMax, GBurstDropped, V53::BurstHardMax,
+	       GXGearSparkQuality);
 }
 
 void AXGearShardBurst::EndPlay(const EEndPlayReason::Type R)
@@ -134,6 +144,11 @@ bool AXGearShardBurst::SpawnBurst(UWorld* World, const FVector& Loc, const FLine
 		{
 			++GBurstHalved;
 			CountMul *= 0.5f;
+		}
+		CountMul *= FMath::Clamp(GXGearSparkQuality, 0.f, 2.f);
+		if (CountMul <= 0.f)
+		{
+			return false;   // xgear.SparkQuality 0 = 粒を出さない（閃光も含めて発火しない）
 		}
 	}
 	FActorSpawnParameters SP;
@@ -417,7 +432,8 @@ void UXGearTrailComponent::BeginPlay()
 	Mid->SetScalarParameterValue(TEXT("LifeSec"), V50::TrailLifeSec);
 	// v53 §2: 軌跡の軽量化（期限切れの早期打切り + 60m 超のストランド段階化）も
 	//   一括ロールバックの対象にする。0 = v52 の材そのまま（画素一致の契約を材でも守る）
-	Mid->SetScalarParameterValue(TEXT("V53K"), XGearV53() ? 1.f : 0.f);
+	LastV53K = XGearV53() ? 1.f : 0.f;
+	Mid->SetScalarParameterValue(TEXT("V53K"), LastV53K);
 	Ribbon = NewObject<UInstancedStaticMeshComponent>(GetOwner(), TEXT("TrailRibbon"));
 	Ribbon->NumCustomDataFloats = 3;   // [0]=経路距離[m] / [1]=発生時刻 / [2]=セグメント長[m]
 	Ribbon->RegisterComponent();
@@ -479,6 +495,17 @@ void UXGearTrailComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	if (!bReady)
 	{
 		return;
+	}
+	// 🔴 v53: `xgear.V53` は**実行中に切り替わりうる**（Ric が往復して見比べる想定）。
+	//   材のパラメータは BeginPlay で 1 度入れただけだと追従しないので、変化を監視して入れ直す。
+	//   「戻すのに起動し直しが要る」ロールバックは、Ric の手元では戻らないのと同じ。
+	{
+		const float WantV53 = XGearV53() ? 1.f : 0.f;
+		if (Mid && LastV53K != WantV53)
+		{
+			LastV53K = WantV53;
+			Mid->SetScalarParameterValue(TEXT("V53K"), WantV53);
+		}
 	}
 	// v50: TrailFx 0 = 無軌跡（トグルで即時消灯・復帰）
 	if (GXGearTrailFx == 0)

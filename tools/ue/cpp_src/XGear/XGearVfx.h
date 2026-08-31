@@ -103,6 +103,7 @@ private:
 	float AccT = 0.f;
 	int32 Head = 0;
 	bool bReady = false;
+	float LastV53K = -1.f;   // v53: xgear.V53 の実行時トグルに材を追従させる
 };
 
 // 🔴 v50.3: 機体オーラ（v50 導入 → v50.2 帯型再設計 → **v50.3 全撤去** = Ric 裁定）。
