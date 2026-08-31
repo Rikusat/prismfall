@@ -18,6 +18,7 @@
 #include "XGearMob.h"
 #include "XGearOrb.h"
 #include "XGearPerf.h"                       // v53 §1a: HUD カテゴリの A/B
+#include "XGearShell.h"                      // v54 §1: シェル表示中は試合 HUD を描かない
 #include "XGearPawn.h"
 #include "XGearTuning.h"
 #include "XGearVSGameMode.h"
@@ -783,6 +784,21 @@ void AXGearHUD::DrawHUD()
 	if (XGearPerf::IsHudSuppressed())
 	{
 		return;
+	}
+	// 🔴 v54 §1: シェル（TITLE / LOBBY 等）を見ている間は試合 HUD を描かない。
+	//   xgear.Shell 0 では ShellEnabled() が false なので**従来どおり常に描く**。
+	if (AXGearShell::ShellEnabled())
+	{
+		if (const AXGearF1GameMode* SGM = GetWorld() ? GetWorld()->GetAuthGameMode<AXGearF1GameMode>() : nullptr)
+		{
+			if (const AXGearShell* Sh = SGM->Shell())
+			{
+				if (!Sh->IsMatchLive())
+				{
+					return;
+				}
+			}
+		}
 	}
 	if (!AXGearGameMode::VisualV8Enabled(GetWorld()))
 	{

@@ -50,11 +50,24 @@ protected:
 
 	bool bSessionEnded = false;      // 不具合16: 終了画面表示中（派生の Tick が集計を止める判定に使う）
 
+	// 🔴 v54 §1: シェル（フロントエンド）が MATCH に入るまでセッション時計を止める。
+	//   メニューを見ている間に 6:00 が焼けないようにするための**唯一の**試合側フック。
+	//   既定 false = 従来どおり（シェル無効時・VSlice/V0 では何も変わらない）。
+	virtual bool IsSessionHeld() const { return false; }
+
+	// v54 §1: 試合終了をシェルへ通知（true = シェルが RESULT を出したので旧終了画面は出さない）。
+	//   既定 false = 従来どおり（VSlice/V0 は影響なし）。
+	virtual bool NotifySessionEndToShell() { return false; }
+
 private:
 	void EnterSessionEnd();          // 凍結 + 終了画面へ
 	void TickSessionEnd(float Dt);   // 終了画面の描画 + Enter/Esc 待ち
 
 	float SessionT = 0.f;
+
+protected:
+	bool bShellOwnsEnd = false;   // v54: RESULT をシェルが持っている（旧終了画面を抑止）
+private:
 	float NextSummaryT = 0.f;
 	bool bFinalized = false;
 	TMap<FString, int32> Counts;

@@ -177,6 +177,13 @@ void AXGearVSGameMode::Tick(float DeltaSeconds)
 		}
 		return;
 	}
+	// 🔴 v54 §1: シェルが MATCH に入るまでは時計を進めない（docs/53 §1）。
+	//   ここを止めるだけで、幕・湧き・王の刻など**時刻から導かれるもの全部**が一緒に待つ。
+	//   経済も判定も生態も 1 行も触らずに「試合はまだ始まっていない」を表現できる（§0a）。
+	if (IsSessionHeld())
+	{
+		return;
+	}
 	SessionT += DeltaSeconds;
 	const float Limit = GXGearSessionSecOverride > 0.f ? GXGearSessionSecOverride : SessionLimitSec();
 	if (SessionT >= NextSummaryT && (Limit <= 0.f || SessionT < Limit))
@@ -210,11 +217,23 @@ void AXGearVSGameMode::EnterSessionEnd()
 	{
 		P->bSessionFrozen = true;   // 入力だけ止める（世界は生かす = 背景で徘徊が続く画になる）
 	}
+	// 🔴 v54 §1: シェルが有効なら**旧終了画面ではなく RESULT 画面**へ遷移する（docs/53 §3e）。
+	//   シェル無効（xgear.Shell 0）なら従来どおり Enter/Esc の終了画面（v7.1 不具合16）。
+	//   分岐はここ 1 箇所 = 「暗黙のフラグで遷移しない」（§1）を守る。
+	if (NotifySessionEndToShell())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[SESSION] end → シェルの RESULT へ（v54）"));
+		return;
+	}
 	UE_LOG(LogTemp, Warning, TEXT("[SESSION] end → 終了画面（Enter=再スタート / Esc=終了）"));
 }
 
 void AXGearVSGameMode::TickSessionEnd(float /*Dt*/)
 {
+	if (bShellOwnsEnd)
+	{
+		return;   // v54: RESULT 画面がシェル側にあるので旧終了画面は何もしない
+	}
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC)
 	{

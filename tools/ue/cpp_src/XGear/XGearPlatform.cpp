@@ -1,0 +1,247 @@
+#include "XGearPlatform.h"
+
+#include "HAL/IConsoleManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+
+// 🔴 このファイルは**具象実装が現れてよい唯一の場所**（docs/53 §4 の grep 検証の対象外にする）。
+//    Steam を載せる日は、ここの 3 つの `Get*()` が返す実体を差し替えるだけで済む。
+
+// ---------------------------------------------------------------- 疑似マッチの bot 名簿
+// LOBBY を「本物のマッチメイキングに見える」ようにするための名前（docs/53 §3c）。
+// 後で実プレイヤーに変わっても**画面側は変更不要**、が §2b の設計意図。
+static const TCHAR* GBotNames[] = {
+	TEXT("VESPER"), TEXT("KLIO"), TEXT("NOX"), TEXT("HARROW"),
+	TEXT("SABLE"), TEXT("ORRERY"), TEXT("QUILL"), TEXT("MIRE"),
+	TEXT("ASHEN"), TEXT("TALON"), TEXT("VYRE"), TEXT("CINDER"),
+};
+
+// ---------------------------------------------------------------- §2a ローカル実装
+class FXGearLocalPlatform final : public IXGearPlatform
+{
+public:
+	virtual FString GetLocalPlayerName() const override { return XGearSettings().PlayerName; }
+	virtual FString GetLocalPlayerAvatarId() const override { return TEXT("AVATAR_DEFAULT"); }
+
+	virtual void UnlockAchievement(const TCHAR* Id) override
+	{
+		if (Unlocked.Contains(Id))
+		{
+			return;   // 実績は一度きり（Steam の挙動に合わせておく = 差し替え時に驚かない）
+		}
+		Unlocked.Add(Id);
+		UE_LOG(LogTemp, Warning, TEXT("[PLATFORM] 実績解除 %s（backend=%s / 現在は no-op）"),
+		       Id, BackendName());
+	}
+
+	virtual void SubmitStat(const TCHAR* Id, float Value) override
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[PLATFORM] 統計 %s = %.2f（backend=%s / 現在は no-op）"),
+		       Id, Value, BackendName());
+	}
+
+	virtual void SetRichPresence(const TCHAR* Key, const TCHAR* Value) override
+	{
+		UE_LOG(LogTemp, Log, TEXT("[PLATFORM] プレゼンス %s=%s（backend=%s / 現在は no-op）"),
+		       Key, Value, BackendName());
+	}
+
+	// §2d: 現在は常に false。Steam 実装では `SteamUtils()->IsOverlayEnabled()` 等に差し替わる。
+	//   呼ぶ側は**今から**「true なら入力を握らない」で書いておく（後から書き足さない）。
+	virtual bool IsOverlayActive() const override { return false; }
+	virtual const TCHAR* BackendName() const override { return TEXT("LOCAL"); }
+
+private:
+	TSet<FString> Unlocked;
+};
+
+// ---------------------------------------------------------------- §2b ローカル（疑似）マッチ
+class FXGearLocalSession final : public IXGearSession
+{
+public:
+	virtual void RequestMatch(const TCHAR* ModeId) override
+	{
+		Mode = ModeId;
+		Roster.Reset();
+		bSearching = true;
+		SeatT = 0.f;
+		NextSeatAt = 0.35f;
+		// 自分は最初から着席している（自分の枠は強調 = docs/53 §3c）
+		FXGearRosterEntry Me;
+		Me.Name = XGearPlatform().GetLocalPlayerName();
+		Me.AvatarId = XGearPlatform().GetLocalPlayerAvatarId();
+		Me.bLocal = true;
+		Me.bReady = true;
+		Roster.Add(Me);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SESSION] マッチ要求 mode=%s（backend=%s / 疑似マッチ = bot 充填 %d 人）"),
+		       ModeId, BackendName(), Desired);
+	}
+
+	virtual void CancelMatch() override
+	{
+		bSearching = false;
+		Roster.Reset();
+		UE_LOG(LogTemp, Warning, TEXT("[SESSION] マッチ取消（backend=%s）"), BackendName());
+	}
+
+	virtual void StartMatch() override
+	{
+		bSearching = false;
+		UE_LOG(LogTemp, Warning, TEXT("[SESSION] マッチ開始 roster=%d/%d（backend=%s）"),
+		       Roster.Num(), Desired, BackendName());
+	}
+
+	// 「1 人ずつ枠に入る（0.4〜0.9s 間隔）」= docs/53 §3c の演出。実装は疑似だが、
+	//   Steam ロビーでも「参加通知が来るたびに 1 席増える」で同じ形になる。
+	virtual void TickSession(float Dt) override
+	{
+		if (!bSearching || Roster.Num() >= Desired)
+		{
+			return;
+		}
+		SeatT += Dt;
+		if (SeatT < NextSeatAt)
+		{
+			return;
+		}
+		SeatT = 0.f;
+		NextSeatAt = FMath::FRandRange(0.40f, 0.90f);
+		FXGearRosterEntry E;
+		const int32 Idx = (Roster.Num() - 1) % UE_ARRAY_COUNT(GBotNames);
+		E.Name = GBotNames[Idx];
+		E.AvatarId = TEXT("AVATAR_DEFAULT");
+		E.bReady = true;
+		Roster.Add(E);
+		UE_LOG(LogTemp, Log, TEXT("[SESSION] 着席 %s（%d/%d）"), *E.Name, Roster.Num(), Desired);
+		if (Roster.Num() >= Desired)
+		{
+			bSearching = false;
+			UE_LOG(LogTemp, Warning, TEXT("[SESSION] MATCH FOUND（%d/%d 充足）"), Roster.Num(), Desired);
+		}
+	}
+
+	virtual const TArray<FXGearRosterEntry>& GetRoster() const override { return Roster; }
+	virtual int32 DesiredPlayers() const override { return Desired; }
+	virtual bool IsSearching() const override { return bSearching; }
+	virtual const TCHAR* BackendName() const override { return TEXT("LOCAL"); }
+
+private:
+	TArray<FXGearRosterEntry> Roster;
+	FString Mode;
+	bool bSearching = false;
+	float SeatT = 0.f;
+	float NextSeatAt = 0.5f;
+	// 7 = F-1 の実プレイ人数（bot 6 + 自分）。試合側の値は触らない（§0a）ので定数で持つ。
+	static constexpr int32 Desired = 7;
+};
+
+// ---------------------------------------------------------------- §2c ローカル設定ストア
+class FXGearLocalSettingsStore final : public IXGearSettingsStore
+{
+	// 🔴 保存形式は **key=value の素のテキスト**。JSON にしないのは、
+	//   ① 設定が 4 項目しかない ② Json モジュール依存を足すと Build.cs が動く
+	//   ③ **形式は §2c の関心事ではない**（関心事は「保存先の決め方を抽象の向こうに置く」こと）
+	//   から。Steam Cloud 実装でも同じ文字列をそのまま置けばよい。
+public:
+	virtual bool Load(FXGearSettings& Out) override
+	{
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *Path()))
+		{
+			return false;
+		}
+		TArray<FString> Lines;
+		Text.ParseIntoArrayLines(Lines);
+		for (const FString& L : Lines)
+		{
+			FString K, V;
+			if (!L.Split(TEXT("="), &K, &V))
+			{
+				continue;
+			}
+			K = K.TrimStartAndEnd();
+			V = V.TrimStartAndEnd();
+			if (K == TEXT("playerName")) { Out.PlayerName = V; }
+			else if (K == TEXT("masterVolume")) { Out.MasterVolume = FCString::Atof(*V); }
+			else if (K == TEXT("qualityPreset")) { Out.QualityPreset = FCString::Atoi(*V); }
+			else if (K == TEXT("borderless")) { Out.bBorderless = (FCString::Atoi(*V) != 0); }
+		}
+		return true;
+	}
+
+	virtual bool Save(const FXGearSettings& In) override
+	{
+		const FString NL = TEXT("\n");
+		const FString Text =
+			TEXT("playerName=") + In.PlayerName + NL
+			+ FString::Printf(TEXT("masterVolume=%.3f"), In.MasterVolume) + NL
+			+ FString::Printf(TEXT("qualityPreset=%d"), In.QualityPreset) + NL
+			+ FString::Printf(TEXT("borderless=%d"), In.bBorderless ? 1 : 0) + NL;
+		return FFileHelper::SaveStringToFile(Text, *Path());
+	}
+
+	virtual FString DescribeLocation() const override
+	{
+		return FString::Printf(TEXT("ローカル: %s"), *Path());
+	}
+
+private:
+	// 🔴 保存先の決定はこの 1 関数に閉じている。Steam Cloud 実装はここを差し替えるだけ。
+	static FString Path() { return FPaths::ProjectSavedDir() / TEXT("XGearSettings.txt"); }
+};
+
+// ---------------------------------------------------------------- 実体とアクセサ
+static FXGearLocalPlatform GPlatformImpl;
+static FXGearLocalSession GSessionImpl;
+static FXGearLocalSettingsStore GStoreImpl;
+static FXGearSettings GSettings;
+static bool GSettingsLoaded = false;
+
+IXGearPlatform& XGearPlatform() { return GPlatformImpl; }
+IXGearSession& XGearSession() { return GSessionImpl; }
+IXGearSettingsStore& XGearSettingsStore() { return GStoreImpl; }
+
+FXGearSettings& XGearSettings()
+{
+	if (!GSettingsLoaded)
+	{
+		GSettingsLoaded = true;
+		const bool bOk = GStoreImpl.Load(GSettings);
+		UE_LOG(LogTemp, Warning, TEXT("[PLATFORM] 設定 %s（%s）: name=%s vol=%.2f 画質=%d 枠なし=%d"),
+		       bOk ? TEXT("読込") : TEXT("既定を使用"), *GStoreImpl.DescribeLocation(),
+		       *GSettings.PlayerName, GSettings.MasterVolume, GSettings.QualityPreset,
+		       GSettings.bBorderless ? 1 : 0);
+	}
+	return GSettings;
+}
+
+void XGearSaveSettings()
+{
+	const bool bOk = GStoreImpl.Save(XGearSettings());
+	UE_LOG(LogTemp, Warning, TEXT("[PLATFORM] 設定 保存 %s（%s）"),
+	       bOk ? TEXT("OK") : TEXT("🔴 失敗"), *GStoreImpl.DescribeLocation());
+}
+
+void IXGearPlatform::LogCatalog()
+{
+	// docs/53 §4:「実績・統計 ID の一覧をログ出力（後日 Steam へ登録するため）」
+	static const TCHAR* Ach[] = {
+		XGearAch::FirstCapture, XGearAch::FirstSteal, XGearAch::CaptureXL, XGearAch::CaptureGold,
+		XGearAch::ComebackWin, XGearAch::SurviveKing, XGearAch::FirstMatch};
+	static const TCHAR* Stat[] = {
+		XGearStat::Matches, XGearStat::Captures, XGearStat::Steals, XGearStat::Downs,
+		XGearStat::BestScore, XGearStat::BestRank};
+	FString A, S;
+	for (const TCHAR* X : Ach) { A += FString::Printf(TEXT("%s%s"), A.IsEmpty() ? TEXT("") : TEXT(" "), X); }
+	for (const TCHAR* X : Stat) { S += FString::Printf(TEXT("%s%s"), S.IsEmpty() ? TEXT("") : TEXT(" "), X); }
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PLATFORM] 実績 %d 件: %s"), (int32)UE_ARRAY_COUNT(Ach), *A);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PLATFORM] 統計 %d 件: %s"), (int32)UE_ARRAY_COUNT(Stat), *S);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PLATFORM] backend=%s / session=%s / 設定=%s"
+	            " — Steamworks SDK は未導入（docs/53 §2: インターフェースだけ先に切る）"),
+	       XGearPlatform().BackendName(), XGearSession().BackendName(),
+	       *XGearSettingsStore().DescribeLocation());
+}

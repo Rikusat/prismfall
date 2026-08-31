@@ -253,6 +253,13 @@ def main():
                     help="v11.2: この秒数で自機を Guardian の真後ろ 12m に置く（背後知覚の検証治具）")
     ap.add_argument("--respawn-test", type=int, default=0,
                     help=">0 = N 回連続リスポーン検収リグ（xgear.RespawnTest へ）")
+    # 🔴 v54 §0b: 開発フローの保護。Ric は検証のたびに ready を走らせるので、
+    #    **毎回 4 画面をクリックさせない**。--nomenu でシェルを飛ばして直接試合へ。
+    ap.add_argument("--nomenu", action="store_true",
+                    help="v54 §0b: シェル（TITLE/MODE/LOBBY）を飛ばして直接試合へ（xgear.Shell 0）")
+    ap.add_argument("--shell", action="store_true",
+                    help="v54: 無人ラン（--smoke/--lookdev）でも**シェルを有効**にする"
+                         "（既定は無効 = v53 までの検証リグを一切壊さないため）")
     ap.add_argument("--spark-test", type=float, default=0.0,
                     help="v53 §4: この実秒から火花 6 種を眼前に整列して 1.5s ごとに再発火"
                          "（xgear.SparkTest。--exec-extra 'xgear.V53 0' と組で before/after）")
@@ -554,6 +561,10 @@ def main():
             os.remove(old)
         exec_cmds = (f"xgear.AutoPilot 1, xgear.SmokeSec {a.lookdev_sec}, "
                      f"xgear.ShotSec {a.shots}")
+        # 🔴 v54: 無人ランは**既定でシェルを飛ばす**。そうしないと v53 までに積み上げた
+        #    30 以上の検証（bench/econ/glow/版間/床）が全部タイトル画面で止まる。
+        if not a.shell:
+            exec_cmds += ", xgear.Shell 0"
         if a.tower_bot:
             exec_cmds += ", xgear.APMode 3"
         if a.lap_bot:
@@ -603,6 +614,8 @@ def main():
             print("  [SHOT] " + p, flush=True)
     elif a.smoke:
         exec_cmds = f"xgear.AutoPilot 1, xgear.SmokeSec {a.smoke_sec}"
+        if not a.shell:
+            exec_cmds += ", xgear.Shell 0"   # v54: 無人ランは既定でシェルを飛ばす
         if a.tower_bot:
             exec_cmds += ", xgear.APMode 3"
         if a.lap_bot:
@@ -638,9 +651,13 @@ def main():
         step(6, f"無人スモーク {a.smoke_sec}s 完了 ({dur:.0f}s)"
                 f"（ログ = Saved/Logs/XGear5.log → tools/xgear_log.py で判定）", True)
     else:
-        subprocess.Popen([ED, UPROJECT, a.map, "-game", "-windowed",
-                          "-ResX=1600", "-ResY=900", "-log"])
-        step(6, f"{a.map.rsplit(chr(47),1)[-1]} 起動（-game 1600x900）。遊んで体感をどうぞ — ログは CC が自読します", True)
+        # v54 §0b: --nomenu = シェルを飛ばして直接試合（Ric の日常の検証パス）
+        launch = [ED, UPROJECT, a.map, "-game", "-windowed", "-ResX=1600", "-ResY=900", "-log"]
+        if a.nomenu:
+            launch.append("-ExecCmds=xgear.Shell 0")
+        subprocess.Popen(launch)
+        step(6, f"{a.map.rsplit(chr(47),1)[-1]} 起動（-game 1600x900{' / シェル飛ばし' if a.nomenu else ' / タイトルから'}）。"
+                f"遊んで体感をどうぞ — ログは CC が自読します", True)
 
     if _DURATIONS:
         print("[READY] 所要秒: " + " / ".join(f"{t}={d:.0f}s" for t, d in _DURATIONS), flush=True)

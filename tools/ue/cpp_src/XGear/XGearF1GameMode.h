@@ -48,6 +48,11 @@ public:
 	{
 		return NestPhase >= 2 ? (PhaseName() + TEXT("(統合)")) : PhaseName();
 	}
+
+	// 🔴 v54 §1: シェルが MATCH に入るまでセッション時計を保留（docs/53 §1 / §0a を守る唯一の作用）
+	virtual bool IsSessionHeld() const override;
+	virtual bool NotifySessionEndToShell() override;
+	class AXGearShell* Shell() const { return ShellActor; }
 	bool IsInAnyJurisdiction(const FVector& LocCm) const;   // スコア ×1.5 の判定（管轄拡大にも追従）
 	int32 RankOf(const class AXGearPawn* P) const;           // 順位（AI 込み）
 	int32 RankTotal() const;
@@ -238,6 +243,7 @@ private:
 	float RespawnTestT = 0.f;
 	// ===== v12 セッション構造 =====
 	ESesPhase CurPhase = ESesPhase::Gather;
+	UPROPERTY() TObjectPtr<class AXGearShell> ShellActor = nullptr;   // v54 §1 フロントエンド
 	float JurMulNow = 1.f;
 	float ConvergeLogT = 0.f;
 	bool bChordWarned[2] = {false, false};

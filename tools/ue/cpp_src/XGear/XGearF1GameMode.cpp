@@ -9,6 +9,7 @@
 #include "XGearPawn.h"
 #include "XGearTuning.h"
 #include "XGearPerf.h"   // v53: XGearV53()
+#include "XGearShell.h"   // v54 §1: フロントエンドの状態機械
 #include "XGearVfx.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -466,6 +467,19 @@ void AXGearF1GameMode::BeginPlay()
 
 	UE_LOG(LogTemp, Warning, TEXT("=== XGearF1GameMode ACTIVE === roamBots=%d session=%.0fs（v7.1: 終了画面あり / F-1 計測系）"),
 	       F1RoamBotCount, F1SessionSec);
+
+	// 🔴 v54 §1: フロントエンドのシェルを生成（docs/53）。
+	//   ここで**状態は決めない** — 武装はシェルの初回 Tick（-ExecCmds の cvar は
+	//   BeginPlay より後に評価されるため。本作で何度も踏んだ罠）。
+	{
+		FActorSpawnParameters SP2;
+		SP2.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ShellActor = GetWorld()->SpawnActor<AXGearShell>(AXGearShell::StaticClass(),
+		                                                 FVector::ZeroVector, FRotator::ZeroRotator, SP2);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FEAT] v54 シェル生成 %s（xgear.Shell の既定 = 製品パス / 0 で直接試合 = §0b）"),
+		       ShellActor ? TEXT("OK") : TEXT("🔴 失敗"));
+	}
 
 	// 🔴 v53 §2（床の根治）: ロースター 7 機のメッシュを**レベル開始時に**読み切って常駐させる。
 	//   ここで呼ぶ理由 =「読み込み中に読む」。試合中に初めて呼ぶと、その 1 フレームが
@@ -1851,6 +1865,30 @@ void AXGearF1GameMode::AppendScreenSummary(TArray<FString>& Out) const
 }
 
 // ===================== v12 進行・経済層の実装（docs/26 §7a）==============================
+
+// 🔴 v54 §1: シェルが MATCH に入るまでセッション時計を保留する（docs/53 §1）。
+//   これがシェルから試合への**唯一の**作用（もう 1 つは bSessionFrozen = 既存概念の再利用）。
+//   シェル無効（xgear.Shell 0）なら常に false = v53 までと完全に同じ挙動。
+bool AXGearF1GameMode::IsSessionHeld() const
+{
+	if (!AXGearShell::ShellEnabled())
+	{
+		return false;
+	}
+	return ShellActor && !ShellActor->IsMatchLive();
+}
+
+// v54 §1: 試合終了 → シェルの RESULT（docs/53 §3e）。シェル無効なら false = 旧終了画面のまま。
+bool AXGearF1GameMode::NotifySessionEndToShell()
+{
+	if (!AXGearShell::ShellEnabled() || !ShellActor)
+	{
+		return false;
+	}
+	bShellOwnsEnd = true;
+	ShellActor->NotifyMatchEnded();
+	return true;
+}
 
 FString AXGearF1GameMode::PhaseName() const
 {

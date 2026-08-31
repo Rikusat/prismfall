@@ -1,0 +1,122 @@
+// XGearShell — v54 §1: フロントエンドの状態機械（正典 = docs/53 §1）
+//
+//   Boot → TITLE → MODE_SELECT → LOBBY(疑似マッチ) → GEAR_SELECT → MATCH(既存) → RESULT → TITLE
+//
+// 🔴 設計上の約束（docs/53 §1）:
+//   ・遷移は **`Transition()` の 1 箇所だけ**が状態を書き換える（暗黙のフラグで遷移しない）。
+//     どの遷移も理由つきで [SHELL] に出るので、後から「なぜここに来たか」が読める。
+//   ・**Esc = 一段戻る**。MATCH 中は既存の挙動に触らない（§0a 不可侵）。
+//   ・全画面で **フォーカスの取得と返還**（docs/13 §21）。返さない UI は WASD を殺す（不具合54）。
+//
+// 🔴 §0b 開発フローの保護（最重要）:
+//   `xgear.Shell 0` / `ready --nomenu` で **シェルを丸ごと飛ばして直接試合へ入る**。
+//   Ric は検証のたびに ready を走らせるので、毎回 4 画面をクリックさせない。
+//   既存の無人リグ（smoke / lookdev / econ / bench）も **既定で Shell 0** にしてある
+//   （そうしないと v53 までに積み上げた 30 以上の検証が全部止まる）。
+//
+// 🔴 §0a 不可侵: 試合そのものには触れない。シェルが試合に対してすることは 2 つだけ —
+//   ① 試合が始まるまで**セッション時計を進めない**（6:00 をメニューで焼かない）
+//   ② シェル表示中は**機体を凍結**（既存 `bSessionFrozen` の再利用 = 新しい概念を作らない）
+//   経済・判定・生態・王・巣・profile は 1 行も触っていない。
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "XGearShell.generated.h"
+
+class UXGearShellScreen;
+class UXGearTitleScreen;
+class UXGearModeSelectScreen;
+class UXGearLobbyScreen;
+class UXGearResultScreen;
+class UXGearSettingsScreen;
+
+UENUM()
+enum class EXGearShellState : uint8
+{
+	Boot,
+	Title,
+	ModeSelect,
+	Lobby,
+	GearSelect,
+	Match,
+	Result,
+	Settings,
+};
+
+// モードの registry（docs/53 §3b:「将来の追加が 1 行で済む registry 方式」）
+struct FXGearModeDef
+{
+	const TCHAR* Id;
+	const TCHAR* Name;
+	const TCHAR* Blurb;      // 一行説明
+	const TCHAR* Players;    // プレイ人数
+	const TCHAR* Duration;   // 想定時間
+	bool bAvailable;         // false = COMING SOON（製品感のための枠）
+};
+
+UCLASS()
+class XGEAR5_API AXGearShell : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AXGearShell();
+	virtual void Tick(float Dt) override;
+	virtual void EndPlay(const EEndPlayReason::Type R) override;
+
+	// ---- 試合側が見る唯一の窓（これ以外でシェルの内部状態を参照しない）----
+	// MATCH に入っているか。false の間は HUD を出さず、セッション時計も進めない。
+	bool IsMatchLive() const { return State == EXGearShellState::Match; }
+	// シェルが有効か（xgear.Shell 0 なら false = 従来どおり最初から試合）
+	static bool ShellEnabled();
+
+	// ---- 画面からのコールバック（各画面は「何が起きたか」だけを伝える）----
+	void RequestStart();            // TITLE: START
+	void RequestSettings();         // TITLE: SETTINGS
+	void RequestQuit();             // TITLE: QUIT
+	void RequestMode(int32 Idx);    // MODE_SELECT: カード選択
+	void RequestBack();             // Esc / 戻る
+	void RequestRematch();          // RESULT: もう一度
+	void RequestToTitle();          // RESULT: タイトルへ
+	void NotifyMatchEnded();        // 試合側から: 6:00 終了 → RESULT へ
+
+	static const TArray<FXGearModeDef>& Modes();
+	int32 SelectedMode() const { return ModeIdx; }
+
+	// 🔴 検証リグ（docs/53 §4）: 全画面を実クリック経路で叩き、試合で WASD が生きるかを機械証明する。
+	//   xgear.ShellFocusTest <秒> で武装（v48.1 の RespawnWasdTest と同じ思想 = 合成でなく実経路）。
+	void RigClickAllScreens();
+
+private:
+	// ---- 状態機械（Enter/Tick/Exit を状態ごとに分ける = 明示的な状態クラス相当）----
+	void Transition(EXGearShellState To, const TCHAR* Why);
+	void EnterState(EXGearShellState S);
+	void ExitState(EXGearShellState S);
+	void TickState(EXGearShellState S, float Dt);
+	static const TCHAR* StateName(EXGearShellState S);
+
+	// ---- 画面の生成/破棄（C++ 構築 UMG・.uasset なし = v42.1 の方式）----
+	template <typename T> T* ShowScreen(TSubclassOf<UXGearShellScreen> Cls, int32 Z);
+	void HideScreen();
+
+	// ---- 試合側への最小の作用（§0a を守るための 2 つだけ）----
+	void SetPawnsFrozen(bool bFrozen);
+	void BeginMatch();
+
+	// 🔴 docs/13 §21: 画面を閉じた／操作した直後にフォーカスをビューポートへ返す。
+	void ReturnFocusToViewport(const TCHAR* Why);
+
+	UPROPERTY() TObjectPtr<UXGearShellScreen> Screen = nullptr;
+
+	EXGearShellState State = EXGearShellState::Boot;
+	int32 ModeIdx = 0;
+	float StateT = 0.f;
+	float CountdownT = -1.f;      // LOBBY: MATCH FOUND → 3 秒
+	bool bArmed = false;          // 初回 Tick で武装（-ExecCmds は BeginPlay より後 = 既知の罠）
+	bool bEscLatch = false;
+	int32 RigPhase = -1;
+	float RigT = 0.f;
+	float RigWasdT = -1.f;   // MATCH 到達後の W 合成計時（>=0 = 計測中）
+	bool bRigDone = false;   // リグは一度きり（再武装させない）
+};

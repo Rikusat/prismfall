@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v53 (2026-08-31 docs/52: 軽量化と演出の磨き — §1計測([PERFCAT]カテゴリ別A/B・[PERFFLOOR]床の文脈・[PERFACT]区間別) §3起動軽量化(省略の三条件=内容ハッシュ+成果物の実読検査+silent skip禁止/--force/--cold) §2ランタイム軽量化(床60fps) §4火花の物理化(温度遷移・バウンド・正面/擦過・接触閃光) / 一括ロールバック xgear.V53 0");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v54 (2026-09-01 docs/53: フロントエンド骨組みと Steam 抽象層 — §1状態機械(Boot→TITLE→MODE→LOBBY→GEAR→MATCH→RESULT・Transitionが唯一の書換点) §0b skip経路(xgear.Shell 0 / ready --nomenu・無人リグは既定でShell 0) §2抽象層(IXGearPlatform/IXGearSession/設定永続化・SteamworksSDKなし・実績/統計IDのみ定義) §3画面(TITLE/MODE_SELECT/LOBBY/GEAR_SELECT/RESULT/SETTINGS・C++構築UMG) / フォーカス返還は基底の HandleButton で構造保証(docs/13 §21)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
