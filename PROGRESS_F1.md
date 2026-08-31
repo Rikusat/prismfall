@@ -3770,3 +3770,58 @@ glb 機（registry mesh ≠ STD_PROXY）は**外殻の無彩色 PBR を差し替
 🔴 不可侵（docs/53 §0a）= **試合そのものに一切触れない**（経済・判定・生態・王・巣・profile は不変）。
 シェルが試合に対してすることは **2 つだけ** = ①MATCH に入るまでセッション時計を進めない
 ②シェル表示中は機体を凍結（既存 `bSessionFrozen` の再利用 = 新しい概念を作らない）。
+
+### v54 実装（完了 / 2026-09-01）
+
+**§1 状態機械（器と逃げ道を最初に = docs/53 §5）** — `AXGearShell`
+- `Boot → TITLE → MODE_SELECT → LOBBY → GEAR_SELECT → MATCH → RESULT`。
+  🔴 **`Transition(To, Why)` が状態を書き換える唯一の関数**（暗黙のフラグで遷移しない = §1a）。
+  全遷移が理由つきで `[SHELL]` に出る。Esc = 一段戻る。
+- 武装は**初回 Tick**（BeginPlay ではない）。`-ExecCmds` の cvar は BeginPlay より後に
+  評価されるため（本作で繰り返し踏んだ罠）。
+- **§0b 逃げ道**: `xgear.Shell 0` / `ready --nomenu`。
+  🔴 **無人リグ（`--smoke` / `--lookdev`）は既定で `xgear.Shell 0`** —
+  そうしないと v53 までの検証 30 本以上が全部タイトル画面で止まる。`--shell` で明示有効化。
+- 画面の直行: `xgear.ShellGoto <1..7>`。ツアー速度: `xgear.ShellTour <秒>`。
+
+**§0a 不可侵の守り方（触った点は 2 つだけ）**
+- `AXGearVSGameMode::IsSessionHeld()`（新規 virtual・既定 false）= MATCH 前は `SessionT` を
+  進めない。**1 箇所**で幕・湧き・王の刻など時刻から導かれるもの全部が揃って待つ。
+- `bSessionFrozen` の再利用（不具合16 の終了画面の経路。PE・アイテム・bot が揃って無視する）。
+- 経済・スコア表・判定値・PE 生態・王・巣・profile・浮上速度・ネット Lv は**不変**。
+
+**§2 抽象層（Steamworks SDK は入れない）** — `XGearPlatform.h/.cpp`
+- `IXGearPlatform`（名前/アバター/実績/統計/プレゼンス/オーバーレイ）
+  `IXGearSession`（**ロスターの供給源の抽象化** = 今 bot 名簿・後 実プレイヤーで画面側は不変）
+  `IXGearSettingsStore`（保存先の決定を 1 関数に閉じる = Steam Cloud へ差し替え可能）
+- 実績 7 / 統計 6 の ID を先に定義し、**呼ぶ場所は本番と同じ**にして no-op を埋めた
+  （RESULT で実際に発火）。毎起動でカタログをログ出力 = 後日 Steam へ登録する材料。
+- 🔴 検査 `tools/test_platform_abstraction.py`: 具象クラスの隔離 / Steam 痕跡なし /
+  アクセサ経由 / **陰性対照** → ALL PASS。
+  ⚠ UE テンプレ Build.cs の Steam **説明コメント**で偽陽性を出したので、C# もコメント除去して見る。
+
+**§3 画面（C++ 構築 UMG・.uasset なし = v42.1 の方式）** — `XGearShellWidgets.h/.cpp`
+- TITLE / MODE_SELECT（registry・COMING SOON ×2）/ LOBBY（1 人ずつ着席・自分の枠を強調）/
+  GEAR_SELECT 統合 / RESULT（「もう一度」を大きく）/ SETTINGS。
+- 共通言語 = 結晶ファセットのブラケット（四隅）/ 十二宮の装飾円（0.055 rad/s）/
+  暗い半透明 + シアン発光 / **出現イージング**（0.45s ease-out + 26px せり上がり）/ Traffic 光条。
+- RESULT の名前は **LOBBY と同じロスター**から採る（内部名 `XGearPawn_3` を製品画面に出さない）。
+
+**🔴 docs/13 §21 を基底クラスで構造保証**
+- 全ボタンが `MkButton()` → 基底 `HandleButton()` を通り、**派生の反応より先に**
+  フォーカスをビューポートへ返す。v48.1 は 1 箇所に書いたが、画面が 6 枚になると
+  「各画面で書く」規律は必ず破れる → **書き忘れられない場所へ移した**。
+
+**検証（docs/53 §4）**
+- 完全ループ実証 + 戻り経路（Esc）実測。
+- `xgear.ShellFocusTest` = 実クリック経路（`SetKeyboardFocus()` で窃取してから押す）→
+  MATCH 到達後に Slate へ W を流して **9.8〜10.1 m/s ✅**。
+  **[FOCUS-RECLAIM] 0 件 / [MOVE-RECLAIM] 0 件**。
+- **[FEAT] 画面実在ゲート**（全画面）: TITLE 3 / MODE_SELECT 3 / LOBBY 1 / RESULT 2 /
+  SETTINGS 3 ボタン・viewport=1 ✅。ボタン 0 個 = 操作不能なので 🔴 判定。
+- **ベンチ 8/8 ALL PASS**（Shell 0 の既定で v53 の検証基盤が無傷）・NaN 0。
+- 実写 6 枚 = `assets/preview/F1/v54/`。報告 = `REPORT_v54.txt`。
+
+**[F] 裁定待ち** — F-1 タイトル背景の題材（結晶の峡谷/王の蓋/走路）・F-2 ロゴ・
+F-3 下地の濃さ・F-4 RESULT の個人別スタッツ（**捕獲の帰属記録 = 試合側に触るので保留**）・
+F-5 COMING SOON 枠。

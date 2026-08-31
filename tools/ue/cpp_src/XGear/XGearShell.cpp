@@ -118,6 +118,17 @@ T* AXGearShell::ShowScreen(TSubclassOf<UXGearShellScreen> Cls, int32 Z)
 	W->Attach(this);
 	W->AddToViewport(Z);
 	Screen = W;
+	// 🔴 docs/53 §4「UI 実在ゲート（[FEAT]）に全画面を追加」。
+	//   「生成した」ではなく **「中身が組まれた」** を主張する（v39 §0 実在ゲートの系譜 =
+	//   生成ログは出るのに画が無い、を作らない）。ボタン 0 個の画面は操作不能なので 🔴。
+	{
+		W->ForceLayoutPrepass();   // RebuildWidget を確実に走らせてから数える
+		const int32 NB = W->ButtonCount();
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FEAT] v54 画面実在 %s: ボタン %d 個 / viewport=%d %s"),
+		       StateName(State), NB, W->IsInViewport() ? 1 : 0,
+		       (NB > 0 && W->IsInViewport()) ? TEXT("✅") : TEXT("🔴 操作できない画面"));
+	}
 	// シェル表示中はカーソルを出す。§2d: オーバーレイが出ているときは入力を握らない。
 	if (!XGearPlatform().IsOverlayActive())
 	{

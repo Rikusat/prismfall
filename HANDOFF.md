@@ -925,3 +925,43 @@ assets/gn_trees/GN_Blade_shoulder_review.png
    **通常ランでは skel が在るので露見しない = 冷ランでしか出ない類の欠陥。**
    受領書の**成果物件数**（12: 23 件）が唯一の手がかりだったので、
    **件数が減ったら rc=0 でも中身を見ること。**
+
+---
+
+## v54（2026-09-01）— フロントエンド骨組みと Steam 抽象層（docs/53 / Ric 不在中の自立実行）
+
+**主題 = 試合の外側（シェル）。** 試合そのもの（ゲームプレイ・経済・判定・生態・王・巣・profile）は
+**不可侵**として 1 行も触っていない。
+
+### 一言で
+- 起動すると **TITLE → MODE_SELECT → LOBBY → GEAR_SELECT → 試合 → RESULT** が回る。
+- **Steamworks SDK は入れていない。** インターフェースだけ先に切ってあり、
+  Steam を載せる日に触るのは `XGearPlatform.cpp` の 1 ファイル。
+- 実写 6 枚 = `assets/preview/F1/v54/`。詳細 = `REPORT_v54.txt`。
+
+### 🔴 次のセッションが知っておくべきこと
+1. **検証したいだけの回は `py -3 tools/xgear_ready.py --nomenu`**（＝ `xgear.Shell 0`）。
+   毎回 4 画面クリックさせない。**無人リグ（--smoke / --lookdev）は既定で Shell 0** にしてある —
+   そうしないと v53 までの検証 30 本以上が**全部タイトル画面で止まる**。
+   シェル込みで見たいときだけ `--shell`。
+2. **任意の画面を実機で直接見る: `xgear.ShellGoto <1..7>`**
+   （1=TITLE 2=MODE_SELECT 3=LOBBY 4=GEAR_SELECT 5=MATCH 6=RESULT 7=SETTINGS）。
+3. 🔴 **フォーカス返還は基底クラスが構造保証している**（`UXGearShellScreen::HandleButton`）。
+   新しい画面を足すときは **`MkButton()` で配線するだけ**でよく、
+   各画面に `SetAllUserFocusToGameViewport()` を書いてはいけない（二重管理になる）。
+   壊れていないことの証明 = `xgear.ShellFocusTest` +
+   **[FOCUS-RECLAIM] / [MOVE-RECLAIM] が 0 件**。
+4. 🔴 **シェルが試合に触る点は 2 箇所だけ。増やさないこと。**
+   ① `AXGearVSGameMode::IsSessionHeld()`（MATCH 前はセッション時計を進めない。
+      これ 1 箇所で幕・湧き・王の刻が揃って待つ）
+   ② 既存の `bSessionFrozen` の再利用（新しい凍結概念を作らない）。
+5. **抽象層を直接触らないこと。** `FXGearLocal*` は `XGearPlatform.cpp` の中だけ。
+   使う側は `XGearPlatform()` / `XGearSession()` / `XGearSettingsStore()` のアクセサ経由。
+   検査 = `py -3 tools/test_platform_abstraction.py`（陰性対照つき）。
+   ⚠ **UE のテンプレ Build.cs には Steam の説明コメントが最初から入っている** ——
+   素の grep は必ず誤検出する（C# もコメント除去してから見ること）。
+6. **RESULT の名前は LOBBY と同じロスターから採る。** 内部名（`XGearPawn_3`）を
+   製品画面に出すと世界が切れる。新しい画面でも `XGearSession().GetRoster()` を使うこと。
+7. **リグに「ボタン0 = 前進」を決め打ちさせない。** LOBBY のボタン0 は CANCEL で、
+   押すと MODE_SELECT ↔ LOBBY を**永久に往復する**（実測で踏んだ）。
+   画面ごとに `RigAdvanceButton()`（-1 = 押さない）を宣言する。
