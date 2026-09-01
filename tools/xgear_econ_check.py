@@ -234,6 +234,12 @@ def main():
             try:
                 rc = subprocess.run(
                     [sys.executable, os.path.join(REPO, "tools", "xgear_ready.py"),
+                     # 🔴 --kill を付ける（v55 で踏んだ）: 残存 UE があると ready は
+                     #   「起動中 → ビルドを中止」で **rc=2 を返して 3 秒で終わる**。
+                     #   econ はラン後に taskkill するのに**ラン前に掃除していなかった**ので、
+                     #   前ランの残骸や終了不能プロセスが 1 つあるだけで全ランが空振りし、
+                     #   しかも「奪取 0 回」という**もっともらしい 0** が出て気づきにくい。
+                     "--kill",
                      "--smoke", f"--smoke-sec={a.sec}", "--skip-build", "--skip-content",
                      # v43 §8 較正③: プレイヤー機も agent 脳（7 機対称 = 計器を揃える）
                      "--exec-extra=xgear.EconSim 1" + (", " + a.extra if a.extra else "")],
