@@ -17,6 +17,13 @@
 
 using namespace XGearTuning;
 
+// v55 §3: シールド耐久（既定 = docs/54 の 3）。A/B 用に cvar 化 —
+//   経済シムで「2 発のとき / 3 発のとき」を同一ビルドで比較するため。
+static int32 GXGearShieldHits = XGearTuning::V55::ShieldHits3;
+static FAutoConsoleVariableRef CVarXGearShieldHits(
+	TEXT("xgear.ShieldHits"), GXGearShieldHits,
+	TEXT("シールドが吸収する被弾数（既定 3 = docs/54 §3 / 2 = v54 まで）"), ECVF_Default);
+
 // registry: data/capture_drones.txt（blade_shots.txt と同形式 = id | 表示名 | mesh）
 UStaticMesh* AXGearCaptureDrone::ResolveDroneMesh(bool& bOutGlb)
 {
@@ -212,7 +219,15 @@ void AXGearCaptureDrone::EndShieldVisual()
 
 void AXGearCaptureDrone::AttachShield(AXGearTurfBall* Pod)
 {
-	ShieldHits = TURF_ShieldHits;
+	// 🔴 v55 §3（docs/54・Ric 指定）: 2 → 3 発。「1 発で割れる心もとなさ」の解消。
+	//   ※ 事前確認の結論 = **仕様(2) と実機(2) は食い違っていなかった**（帳簿で実証）。
+	//     体感が「1 発」だった真因は数ではなく **残数が読めないこと**だったので、
+	//     3 発化と同時に色遷移（下の RefreshShieldVisual）を入れる。これが本命。
+	// 🔴 A/B のために cvar 化する。docs/54 §3 は「3 発は守りが強くなるため、
+	//   経済シムで**奪取発生数の減少幅**を確認せよ」と要求している。
+	//   版をまたいだ比較では他の変更が混ざるので、**同じビルドで 2 と 3 を振る**のが正しい。
+	ShieldHits = FMath::Clamp(GXGearShieldHits, 1, 9);
+	ShieldMax = ShieldHits;
 	ShieldT = TURF_ShieldSec;
 	ShieldPod = Pod;
 	// 🔴 v51 §2（docs/50）: 吊られた PE を包む**正球**バブル（サイズ = PE 差し渡し ×1.25・
@@ -236,15 +251,46 @@ void AXGearCaptureDrone::AttachShield(AXGearTurfBall* Pod)
 		Bubble->SetUsingAbsoluteScale(true);
 		const float SpanM = Held.IsValid() ? FMath::Max(1.2f, Held->GameplaySpanM()) : 2.0f;
 		const float RCm = SpanM * V51::BubbleK * 0.5f * M2CM;
-		Bubble->SetWorldScale3D(FVector(RCm / 50.f));   // 等方 = 正球
+		BubbleScale = FVector(RCm / 50.f);
+		Bubble->SetWorldScale3D(BubbleScale);   // 等方 = 正球
 		Bubble->SetWorldLocation(GetHeldLoc());
+		RefreshShieldVisual();   // v55 §3: 展開時は残 3 = 自機色
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[TURF] バブル展開: PE 差し渡し %.2fm × %.2f = 球径 %.2fm（正球 = 等方スケール）"),
 		       SpanM, V51::BubbleK, SpanM * V51::BubbleK);
 	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[TURF] 吸着 → シールド展開（%d 発 / %.0fs / CD %.0fs / 主 %s）— 獲る・守る・奪うの三角"),
+	       TEXT("[TURF] 吸着 → シールド展開（%d 発 / %.0fs / CD %.0fs / 主 %s）"
+	            "— 残数は**色で読める**（3=自機色 / 2=黄 / 1=赤+明滅 = R-3 の情報版）"),
 	       ShieldHits, ShieldT, TURF_CDSec, Owner.IsValid() ? *Owner->GetName() : TEXT("?"));
+}
+
+// ---- 🔴 v55 §3: 残数の色遷移（docs/54 §3 の表）------------------------------------------
+//   残 3 = 自機色（濃く・安定） / 残 2 = 黄へ / 残 1 = 赤へ + 明滅（危険） / 0 = 破裂（既存）
+//   🔴 これは「情報」であって「強さ」ではない。判定値は一切変えていない。
+//     事前確認の結論どおり、数は元から仕様どおり（2 発）出ていた。
+//     欠けていたのは**残数を知る手段**で、それが体感「1 発で割れる」の正体だった。
+const TCHAR* AXGearCaptureDrone::ShieldTierName(int32 Left)
+{
+	return (Left >= 3) ? TEXT("自機色（安定）") : (Left == 2) ? TEXT("黄") : TEXT("赤+明滅（危険）");
+}
+
+void AXGearCaptureDrone::RefreshShieldVisual()
+{
+	if (!BubbleMid)
+	{
+		return;
+	}
+	FLinearColor C = Tint;
+	if (ShieldHits == 2)
+	{
+		C = FLinearColor(1.35f, 1.05f, 0.18f);        // 黄
+	}
+	else if (ShieldHits <= 1)
+	{
+		C = FLinearColor(1.60f, 0.22f, 0.14f);        // 赤（明滅は Tick）
+	}
+	BubbleMid->SetVectorParameterValue(TEXT("BubbleTint"), C);
 }
 
 void AXGearCaptureDrone::BurstBalloon(AXGearPawn* By)
@@ -260,16 +306,19 @@ void AXGearCaptureDrone::BurstBalloon(AXGearPawn* By)
 		// v53 §4b: シールドは電磁的な吸収 = 電弧
 		AXGearShardBurst::SpawnBurst(GetWorld(), GetBalloonLoc() + FVector(0, 0, 120.f), Tint, 0.25f,
 		                             nullptr, 35.f, 1.f, EXGearSparkKind::Arc);
+		ShieldFlashT = V55::ShieldFlashSec;   // §3 被弾の**波紋**（「効いた」を返す）
+		RefreshShieldVisual();
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[TURF] シールド吸収（残 %d / by %s / 主 %s）— 傘を剥がしてからバルーンを撃て"),
-		       ShieldHits, By ? *By->GetName() : TEXT("?"),
+		       TEXT("[TURF] シールド吸収（残 %d/%d = %s / by %s / 主 %s）— 傘を剥がしてからバルーンを撃て"),
+		       ShieldHits, ShieldMax, ShieldTierName(ShieldHits),
+		       By ? *By->GetName() : TEXT("?"),
 		       Owner.IsValid() ? *Owner->GetName() : TEXT("?"));
 		if (ShieldHits <= 0)
 		{
 			EndShieldVisual();
 			if (AXGearTurfBall* Pod = ShieldPod.Get())
 			{
-				Pod->PodFizzle(TEXT("撃ち切り（2 発吸収）"));
+				Pod->PodFizzle(TEXT("撃ち切り"));
 			}
 			ShieldPod = nullptr;
 			ShieldT = 0.f;
@@ -313,6 +362,31 @@ void AXGearCaptureDrone::Tick(float Dt)
 	if (Bubble && Held.IsValid())
 	{
 		Bubble->SetWorldLocation(GetHeldLoc());   // v51 §2: 吊られた PE に正確追従
+	}
+	// ---- v55 §3: 残 1 の明滅 + 被弾の波紋（膨らんで戻る衝撃波）----------------------------
+	if (ShieldHits > 0 && BubbleMid && Bubble)
+	{
+		float K = 1.f;
+		if (ShieldHits <= 1)
+		{
+			K = 0.55f + 0.45f * FMath::Abs(FMath::Sin(GetWorld()->GetTimeSeconds()
+			                                          * PI * V55::ShieldBlinkHz));
+		}
+		if (ShieldFlashT > 0.f)
+		{
+			ShieldFlashT -= Dt;
+			const float F = FMath::Clamp(ShieldFlashT / V55::ShieldFlashSec, 0.f, 1.f);
+			K += 1.7f * F;                                              // 白く抜ける一瞬
+			Bubble->SetWorldScale3D(BubbleScale * (1.f + 0.11f * F));   // 波紋 = 膨らんで戻る
+			if (ShieldFlashT <= 0.f)
+			{
+				Bubble->SetWorldScale3D(BubbleScale);
+			}
+		}
+		FLinearColor C = Tint;
+		if (ShieldHits == 2) { C = FLinearColor(1.35f, 1.05f, 0.18f); }
+		else if (ShieldHits <= 1) { C = FLinearColor(1.60f, 0.22f, 0.14f); }
+		BubbleMid->SetVectorParameterValue(TEXT("BubbleTint"), C * K);
 	}
 	if (ShieldHits > 0)
 	{

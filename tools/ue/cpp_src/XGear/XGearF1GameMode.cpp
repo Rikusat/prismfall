@@ -4065,18 +4065,22 @@ void AXGearF1GameMode::TickPodTest(float Dt)
 			PodTestT = 2.f;
 		}
 		break;
-	case 2:   // 被弾1（吸収・残1）
-	case 3:   // 被弾2（吸収・撃ち切り）
-	case 4:   // 被弾3（本当に破裂）
+	// 🔴 v55 §3: 耐久 3 発化に追従（3 吸収 + 1 破裂 = **4 打**）。
+	//   打数を増やし忘れると「3 発目で破裂しない」= 帳簿が途中で終わり、
+	//   仕様変更を検査が追えなくなる（v49 のリグが生態改訂に置き去りにされたのと同じ型）。
+	case 2:   // 被弾1（吸収・残2 = 黄）
+	case 3:   // 被弾2（吸収・残1 = 赤+明滅）
+	case 4:   // 被弾3（吸収・撃ち切り）
+	case 5:   // 被弾4（本当に破裂）
 		if (AXGearCaptureDrone* D = MyDrone())
 		{
 			D->BurstBalloon(P);   // リグでは撃ち手 = 自分（帰属は帳簿に無関係）
-			PodTestPhase = (PodTestPhase == 4) ? 9 : PodTestPhase + 1;
+			PodTestPhase = (PodTestPhase == 5) ? 9 : PodTestPhase + 1;
 			PodTestT = 1.2f;
 			if (PodTestPhase == 9)
 			{
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[TURF] PodTest 完了: 展開→吸収→吸収(撃ち切り)→破裂 の帳簿を上のログで検収"));
+				       TEXT("[TURF] PodTest 完了: 展開→吸収(黄)→吸収(赤)→吸収(撃ち切り)→破裂 の帳簿を上のログで検収"));
 			}
 		}
 		else

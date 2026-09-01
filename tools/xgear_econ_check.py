@@ -206,6 +206,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", type=int, default=0, help="この本数だけ 6 分無人ランを回して解析")
     ap.add_argument("--label", default="econ")
+    # v55 §3: 同一ビルドで A/B するための追加 cvar（例: "xgear.ShieldHits 2"）
+    ap.add_argument("--extra", default="", help="追加の cvar を exec-extra に足す")
     ap.add_argument("--sec", type=int, default=375, help="1 ランの秒数（総枠 360 + 余白）")
     ap.add_argument("--parse", nargs="*", default=[], help="既存ログの解析のみ")
     a = ap.parse_args()
@@ -226,7 +228,7 @@ def main():
                     [sys.executable, os.path.join(REPO, "tools", "xgear_ready.py"),
                      "--smoke", f"--smoke-sec={a.sec}", "--skip-build", "--skip-content",
                      # v43 §8 較正③: プレイヤー機も agent 脳（7 機対称 = 計器を揃える）
-                     "--exec-extra=xgear.EconSim 1"],
+                     "--exec-extra=xgear.EconSim 1" + (", " + a.extra if a.extra else "")],
                     cwd=REPO, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     timeout=a.sec + 240)
                 rc_code = rc.returncode

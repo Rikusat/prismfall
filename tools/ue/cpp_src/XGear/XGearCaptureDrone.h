@@ -42,6 +42,14 @@ public:
 	// v51 §2（docs/50）: 吊られた PE を包む**正球**バブル（球面 UV 乱流・自機色・おせんべい禁止）
 	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Bubble;
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> BubbleMid;
+	// 🔴 v55 §3（docs/54）: 残数を**色で読ませる**（R-3「強さは可視化」の情報版）。
+	//   撃つ側も守る側も「あと何発か」を知る手段が無かったのが、
+	//   「1 発で割れる」という体感の真因だった（数は元から 2 発あった）。
+	int32 ShieldMax = 0;
+	float ShieldFlashT = 0.f;   // 被弾の波紋（一瞬の衝撃波）
+	FVector BubbleScale = FVector::OneVector;   // 波紋で膨らませる基準スケール
+	void RefreshShieldVisual();
+	static const TCHAR* ShieldTierName(int32 Left);
 	void EndShieldVisual();
 	bool IsBalloonLive() const { return bActive && !bBalloonBurst; }
 	class AXGearPawn* GetOwnerPawn() const { return Owner.Get(); }   // v49 §6: E の吸着先判定
