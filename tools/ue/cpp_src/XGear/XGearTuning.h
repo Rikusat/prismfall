@@ -631,6 +631,45 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float ActiveClaimSec = 8.f;  // 沈静させた者の優先権
 		constexpr float TargetRM     = 1.1f;   // 的の判定半径[m]（バルーン文法）
 	}
+	// ================= 🔴 v55（docs/54）= 王の蓋 / 残骸粒 / シールド =================
+	// 🔴 ここも**見えと読みやすさ**が主。判定値に触るのは §3 の耐久（2→3）だけで、
+	//    それは docs/54 §3 で Ric が明示的に指定した値（本書記載は承認済み）。
+	namespace V55
+	{
+		// ---- §1 王の蓋（docs/54 §1b の三層。すべて閉じた立体 = 裏面が原理的に無い）----
+		constexpr float LidOuterRM    = 62.f;   // 外環の外半径（旧「差し渡し 120m」を継承）
+		constexpr float LidRingWM     = 13.f;   // 外環の幅（径方向）
+		constexpr float LidRingHM     = 7.0f;   // 🔴 外環の**厚み**（一枚絵との決定的な違い）
+		constexpr int32 LidRingSegs   = 12;     // 十二宮
+		constexpr float LidTickWM     = 3.4f;   // 目盛り彫りの幅
+		constexpr float LidTickDropM  = 4.2f;   // 目盛りが**下面から**突き出す量（下面が「表」）
+		constexpr int32 LidIrisBlades = 8;      // 虹彩の枚数
+		constexpr float LidIrisRM     = 31.f;   // 虹彩板の長さ
+		constexpr float LidIrisClosedRM = 13.f; // 🔴 閉時の中心半径。板長 31 の内端が中心を越える
+		                                        //   = **開口を本当に塞ぐ**（初版は内端 29m で
+		                                        //     筒 23m を塞げず、閉じても穴が開いていた）
+		constexpr float LidIrisOpenM  = 27.f;   // 開時に外へ退く距離（内端 24.5m > 筒 23m）
+		constexpr float LidIrisThkM   = 3.4f;   // 虹彩の厚み
+		constexpr float LidTubeRM     = 23.f;   // 筒の内半径
+		constexpr int32 LidTubeStaves = 16;     // 筒の縦桟（**内面**が見える = 奥行き）
+		constexpr float LidTubeLenM   = 58.f;   // 筒の長さ（上へ）
+		constexpr float LidEyeRecessM = 45.f;   // 🔴 眼は開口面でなく**筒の奥**（覗いている感の芯）
+		constexpr float LidEyeIrisRM  = 13.0f;  // 眼の虹彩の半径
+		constexpr float LidEyePupilRM = 4.6f;   // 瞳の半径
+		constexpr float LidEyeTrackM  = 6.2f;   // 瞳が追従でずれる最大量（眼球ごと回さない）
+		constexpr float LidSpinDps    = 0.55f;  // 外環の微速回転（§1e「静止画にしない」）
+		constexpr float LidBlinkSec   = 11.0f;  // まばたきの間隔（長間隔）
+		constexpr float LidOpenRate   = 0.28f;  // 開閉の追従速度
+		constexpr float LidGazeRateM  = 26.f;   // 光条の足元が動く速さ[m/s]
+		constexpr float LidShaftRM    = 11.f;   // 光条が地面で広がる半径（太いと画面を塞ぐ）
+		// §1d トーン: 血の赤を避け **琥珀〜金〜白金**（王 = 怪物ではなく君主）
+		constexpr float EyeAmberR = 2.55f, EyeAmberG = 1.42f, EyeAmberB = 0.44f;
+
+		// ---- §3 シールドの 3 段化（docs/54 §3・Ric 指定）----
+		constexpr int32 ShieldHits3   = 3;      // 2 → 3（1 発で割れる心もとなさの解消）
+		constexpr float ShieldFlashSec= 0.35f;  // 被弾の波紋（一瞬の衝撃波）
+		constexpr float ShieldBlinkHz = 5.0f;   // 残 1 の明滅
+	}
 	// ================= 🔴 v53（docs/52）= 軽量化と演出の磨き =================
 	// 🔴 ここは**見えのみ**を触る。判定値（半径・ダメージ・スコア・浮上速度）は一切含めない。
 	//    火花は当たり判定を持たない純粋な提示層なので、価値階層 4「破壊の美」に属し、

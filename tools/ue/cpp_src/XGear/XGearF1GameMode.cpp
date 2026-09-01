@@ -41,6 +41,7 @@
 #include "XGearSemtex.h"
 #include "XGearMashProj.h"    // v48 §4: マッシュリグ
 #include "XGearCaptureDrone.h"   // v49 §6: ポッド帳簿リグ（BurstBalloon / IsBalloonLive）
+#include "XGearKingLid.h"       // v55 §1: 立体 3 層の王の蓋（docs/54）
 #include "XGearMovementComponent.h"   // v49 §2b.2: 脱出リグの初速付与
 #include "XGearTendril.h"
 #include "XGearTurfBall.h"                     // v39 §0b [FEAT] 監査: 既知大型クラスの除外
@@ -276,6 +277,18 @@ static float GXGearMashTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearMashTest(
 	TEXT("xgear.MashTest"), GXGearMashTest,
 	TEXT("v48 リグ: この秒にマッシュ命中を実測（硬直+押出+HP 不変+FLIP 同時 1 本。0=無効）"), ECVF_Cheat);
+
+// 🔴 v55 §1 一括ロールバック（v53 の xgear.V53 と同じ流儀）:
+//    0 にすると旧・一枚絵の扉に戻る。**新旧を並べて比べられる**ことが検収の前提。
+static int32 GXGearLidV55 = 1;
+static FAutoConsoleVariableRef CVarXGearLidV55(
+	TEXT("xgear.LidV55"), GXGearLidV55,
+	TEXT("1 = v55 の立体 3 層の蓋（既定）/ 0 = v54 までの一枚絵の扉（比較用）"), ECVF_Default);
+// §1e タイトル背景の 3 案（眼の露出度・光条の強さ）。0=控えめ 1=標準 2=強い
+static int32 GXGearLidPreset = 1;
+static FAutoConsoleVariableRef CVarXGearLidPreset(
+	TEXT("xgear.LidPreset"), GXGearLidPreset,
+	TEXT("王の蓋の見え 3 案（0=控えめ / 1=標準 / 2=強い）— docs/54 §1e"), ECVF_Default);
 
 static float GXGearKingLidAlt = 240.f;
 static FAutoConsoleVariableRef CVarXGearKingLidAlt(
@@ -838,6 +851,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	}
 	TickNestEscape(DeltaSeconds);   // v49 §2b.2: 脱出可能性リグ（xgear.NestEscapeTest）
 	TickPodTest(DeltaSeconds);      // v49 §6: ポッド帳簿リグ（xgear.PodTest）
+	TickLidShot(DeltaSeconds);      // v55 §1e: 蓋の実写リグ（xgear.LidShot）
 	TickBounty(DeltaSeconds);       // v32 §3: 賞金首（1位 60s 連続 = 隠せない金）
 	TickRevengeRing();              // v32 §5: リベンジマーク（自分にしか見えない赤い細環）
 	TickStealTest(DeltaSeconds);    // v32 §2: スティール検証リグ（v38 §3 で休止 = 粒化）
@@ -2515,6 +2529,42 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 			}
 		}
 		GateStage = 4;   // 資産が無ければ以後何もしない（探し続けない）
+		// 🔴 v55 §1（docs/54）: 一枚絵の扉をやめ、**立体 3 層**の蓋を組む。
+		//    旧実装は片面の板だったので、角度によって裏面が見えた（Ric 実見）。
+		//    閉じた立体だけで組めば、裏面は**原理的に存在しない** = 構造で保証する。
+		if (GXGearLidV55 != 0)
+		{
+			AXGearKingLid* NewLid = AXGearKingLid::SpawnLid(GetWorld(), GXGearKingLidAlt);
+			if (NewLid)
+			{
+				NewLid->SetPreset(GXGearLidPreset);
+				LidActor = NewLid;
+				if (!bLidGazeDone)
+				{
+					bLidGazeDone = true;
+					if (APlayerController* GzPC = GetWorld()->GetFirstPlayerController())
+					{
+						if (AXGearPawn* GzP = Cast<AXGearPawn>(GzPC->GetPawn()))
+						{
+							GzP->StartLidGaze();
+							UE_LOG(LogTemp, Warning,
+							       TEXT("[KING] 注視カメラ開始（%.1fs・キャンセル可・操作非凍結 = §18.9 例外）"),
+							       V51::LidGazeSec);
+						}
+					}
+					Announce(1, TEXT("天が閉じた"));
+				}
+				GateStage = 1;
+				GateT = 0.f;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[KING] 蓋 出現（v55 = 立体 3 層 / alt=%.0fm / 案 %d）— "
+				            "外環・虹彩・筒。**下面が表**で、裏面が見える経路は作っていない"),
+				       GXGearKingLidAlt, GXGearLidPreset);
+				return;
+			}
+			UE_LOG(LogTemp, Error,
+			       TEXT("[KING] 🔴 v55 の蓋を組めなかった → 旧・一枚絵の扉へ退避（見えは劣るが出はする）"));
+		}
 		if (!Gate)
 		{
 			UE_LOG(LogTemp, Warning,
@@ -2716,6 +2766,11 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 		const float K = FMath::Clamp(GateT / KING_GateOpenSec, 0.f, 1.f);
 		const float Ease = 1.f - FMath::Square(1.f - K);   // ease-out（重い石扉の減速）
 		const float OffCm = (KING_GateAjarM + (KING_GateOpenM - KING_GateAjarM) * Ease) * M2CM;
+		// v55: 立体の蓋は「虹彩が外へ退く」= 見えの担当はアクタ側。時刻はここが持つ（不可侵）
+		if (AXGearKingLid* L = LidActor.Get())
+		{
+			L->SetOpenAmount(Ease);
+		}
 		const FVector Base(0.f, 0.f, GXGearKingLidAlt * M2CM);   // v48 §3: 蓋に追従
 		if (AActor* AL = GateActor.Get())
 		{
@@ -2842,6 +2897,17 @@ void AXGearF1GameMode::SpawnKingEye()
 		return;
 	}
 	bEyeSpawned = true;
+	// 🔴 v55 §1c: 眼は**筒の奥**に既に座っている（蓋の一部）。ここでは「開眼」を命じるだけ。
+	//    別アクタを空に浮かべると、平面の頃と同じで「奥行きが無い目玉」に戻る。
+	if (AXGearKingLid* L = LidActor.Get())
+	{
+		L->SetEyeReveal(1.f);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] 🔴 開眼（v55 = 筒の奥・退避 %.0fm）— 覗いている感は**奥行き**で作る。"
+		            "以後 t=%.0fs から視線の光条が 1 位を舐める（**告知であって判定ではない**）"),
+		       V55::LidEyeRecessM, KING_GazeStartSec);
+		return;
+	}
 	UStaticMesh* EM = nullptr;
 	UMaterialInterface* EMat = nullptr;
 	TArray<FAssetData> Found;
@@ -2917,6 +2983,30 @@ void AXGearF1GameMode::SpawnKingEye()
 
 void AXGearF1GameMode::TickEye(float Dt)
 {
+	// 🔴 v55: 蓋がある場合、眼は蓋の一部。ここは**標的を渡すだけ**で、
+	//    瞳の追従・光条の描画は蓋アクタが持つ（見えの責務を 1 箇所に集める）。
+	if (AXGearKingLid* L = LidActor.Get())
+	{
+		const AXGearPawn* G = GazeTarget.Get();
+		FVector Ground = FVector::ZeroVector;
+		if (G)
+		{
+			Ground = G->GetActorLocation();
+			Ground.Z = 0.f;
+		}
+		L->SetGaze(Ground, G != nullptr);
+		L->SetPreset(GXGearLidPreset);
+		if (!bEyeLogged && G)
+		{
+			bEyeLogged = true;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KING] 視線の光条 開始（標的 = 1 位 %s）— 地面を舐める。"
+			            "🔴 これは**王の告知**であって判定ではない（Guardian の視線コーン＝捕食判定とは別物・"
+			            "色で分ける = 王は琥珀〜金 / Guardian は紫・捕捉赤）"),
+			       *G->GetName());
+		}
+		return;
+	}
 	AActor* A = EyeActor.Get();
 	if (!A || bKingFxHidden)   // v30: OFF 中は注視・明滅の更新も止める（隠れた灯を毎フレーム触らない）
 	{
@@ -3774,6 +3864,116 @@ void AXGearF1GameMode::TickNests(float Dt)
 
 // v49 §6 検証リグ: ポッド帳簿 — 獲物を寄せてネット → E → 被弾 3 連で
 //   「展開（2 発/12s）→ 吸収（残1）→ 吸収（撃ち切り）→ 破裂」を決定論再現する
+// ================= v55 §1e: 王の蓋の実写リグ ==========================================
+// 🔴 docs/54 §4 が要求する実写は 6 枚（裏面検査 3 角度 + タイトル背景 3 案）。
+//    hold-at は 1 ラン 1 地点しか置けないので、素直にやると 6 ラン = 10 分以上かかる。
+//    → **決まった時刻に決まった構図へ移す**リグにして 1 ラン 6 枚にする。
+//      （v53 の SparkTest と同じ思想 = 実戦の偶発は二度と同じ絵を出さないので検査にならない）
+static float GXGearLidShot = 0.f;
+static FAutoConsoleVariableRef CVarXGearLidShot(
+	TEXT("xgear.LidShot"), GXGearLidShot,
+	TEXT("rig: この実秒から蓋の実写構図を 6 段で回す（0=無効）— docs/54 §1e/§4"), ECVF_Default);
+
+namespace
+{
+	struct FLidShotStep
+	{
+		const TCHAR* Name;
+		float X, Y;      // 機体の位置[m]
+		float Pitch;     // 撮影カメラの仰角
+		int32 Preset;    // §1e の案
+	};
+	// 🔴 前半 3 段 = **裏面が見えないこと**の検査（docs/54 §4）。
+	//    後半 3 段 = タイトル背景の 3 案（Ric が選ぶ）。構図は同じにして**差分だけ**を見せる。
+	//   🔴 位置は**実写で通ることを確かめた 3 点だけ**を使う。
+	//     最初 235m を案の構図に選んだら 2 枚とも**真っ黒**だった（カメラが構造物の内側に入る）。
+	//     「出ていない」のか「見えていない」のかを毎回疑う羽目になるので、
+	//     検証済みの構図を使い回す（v25 §15.5「画角の幾何で持つ」の運用版）。
+	const FLidShotStep kLidShots[] = {
+		{ TEXT("A 真下（裏面検査）"),                   0.f, 0.f, 84.f, 1 },
+		{ TEXT("B 斜め下（裏面検査）"),               150.f, 0.f, 52.f, 1 },
+		{ TEXT("C 遠景（裏面検査）"),                 430.f, 0.f, 26.f, 1 },
+		{ TEXT("案1 真下・控えめ（蓋が覆う / 眼を潜ませる）"), 0.f, 0.f, 84.f, 0 },
+		{ TEXT("案2 斜め下・標準（構造と空の両方）"),  150.f, 0.f, 52.f, 1 },
+		{ TEXT("案3 遠景・強い（世界の中の蓋 / ロゴの余白が大きい）"), 430.f, 0.f, 26.f, 2 },
+	};
+	constexpr int32 kLidShotCount = UE_ARRAY_COUNT(kLidShots);
+	constexpr float kLidShotHold = 6.f;   // 1 段の保持（撮影は各段の中央で撮る）
+}
+
+void AXGearF1GameMode::TickLidShot(float Dt)
+{
+	if (GXGearLidShot <= 0.f)
+	{
+		return;
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (LidShotStep < 0)
+	{
+		if (Now < GXGearLidShot)
+		{
+			return;
+		}
+		LidShotStep = 0;
+		LidShotT = 0.f;
+	}
+	else
+	{
+		LidShotT += Dt;
+		if (LidShotT < kLidShotHold)
+		{
+			return;
+		}
+		LidShotT = 0.f;
+		++LidShotStep;
+	}
+	if (LidShotStep >= kLidShotCount)
+	{
+		GXGearLidShot = 0.f;
+		if (APlayerController* EPC = GetWorld()->GetFirstPlayerController())
+		{
+			if (APawn* EP = EPC->GetPawn()) { EP->SetActorHiddenInGame(false); }
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[KING] 蓋の実写リグ 完了（%d 段）"), kLidShotCount);
+		return;
+	}
+	const FLidShotStep& S = kLidShots[LidShotStep];
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P)
+	{
+		return;
+	}
+	// 🔴 機体を隠す。仰角 86° では**スプリングアームのカメラが機体の真下に回り込み、
+	//    自分の機体で蓋が完全に隠れる**（実写で踏んだ = 最初の 6 枚は自機のアップだった）。
+	//    「見えない」を「実装が無い」と取り違えないための措置（v25 §15.5 の教訓と同型）。
+	P->SetActorHiddenInGame(true);
+	// 機体を構図の位置へ。**蓋の中心（0,0）を向かせる**ので、どの段でも蓋が画面中央に来る。
+	const FVector To(-S.X, -S.Y, 0.f);
+	P->SetActorLocation(FVector(S.X * M2CM, S.Y * M2CM, P->GetActorLocation().Z));
+	P->SetActorRotation(FRotator(0.f, To.Rotation().Yaw, 0.f));
+	if (GEngine)
+	{
+		GEngine->Exec(GetWorld(), *FString::Printf(TEXT("xgear.CamPitch %.1f"), S.Pitch));
+	}
+	GXGearLidPreset = S.Preset;
+	if (AXGearKingLid* L = LidActor.Get())
+	{
+		L->SetPreset(S.Preset);
+		// 🔴 撮影リグは**開いた状態**を撮る。docs/54 §1a「目が覗いている感を必ず出す」の検収であり、
+		//    かつ裏面検査は**開口がある状態が最悪ケース**（閉じていれば覗く隙間が無い）。
+		//    王のスケジュールは触らない — ここは見えを直接命じるリグ経路（実プレイでは通らない）。
+		L->SetForceOpen(true);
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[KING] 蓋の実写 段%d: %s（位置 %.0f,%.0f m / 仰角 %.0f° / 案 %d）"),
+	       LidShotStep, S.Name, S.X, S.Y, S.Pitch, S.Preset);
+	if (AXGearKingLid* L2 = LidActor.Get())
+	{
+		L2->LogSeenFrom(P->GetActorLocation());
+	}
+}
+
 void AXGearF1GameMode::TickPodTest(float Dt)
 {
 	if (GXGearPodTest <= 0.f || PodTestPhase >= 9)
@@ -3811,14 +4011,21 @@ void AXGearF1GameMode::TickPodTest(float Dt)
 	{
 	case 0:   // 獲物を目前へ寄せてネット
 	{
+		// 🔴 v55 §3: **いちばん大きい** PE を選ぶ。
+		//   旧実装は `GameplaySpanM() < 3.f` で最小の PE を掴んでいたが、
+		//   docs/47 §5 で浮上所要が S5s↔XL20s に広がった結果、
+		//   **リグの打鍵（1.2s 間隔）が終わる前に浮上が完了して得点 → ドローン消滅**し、
+		//   帳簿が phase 3 で必ず 🔴 になる = 計器が「2 発ある」を証明できない状態だった。
+		//   （v49 当時は浮上差が小さく通っていた = 後の生態改訂で**静かに壊れた**検査）
 		AXGearMob* Prey = nullptr;
+		float BestSpan = -1.f;
 		for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
 		{
 			if (Mi->MobState != EMobState::Dead && Mi->MobState != EMobState::Return
-			    && !Mi->IsLevitating() && Mi->GameplaySpanM() < 3.f)
+			    && !Mi->IsLevitating() && Mi->GameplaySpanM() > BestSpan)
 			{
+				BestSpan = Mi->GameplaySpanM();
 				Prey = *Mi;
-				break;
 			}
 		}
 		if (!Prey)
@@ -3830,7 +4037,9 @@ void AXGearF1GameMode::TickPodTest(float Dt)
 		Prey->SetActorLocation(FVector(Spot.X, Spot.Y, P->GetActorLocation().Z));
 		const FVector Aim = (Prey->GetActorLocation() - P->GetActorLocation()).GetSafeNormal2D();
 		P->TryLaunchNet(TEXT("v49 PodTest"), &Aim);
-		UE_LOG(LogTemp, Warning, TEXT("[TURF] PodTest: 獲物を寄せてネット（%s）"), *Prey->ModelKey);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[TURF] PodTest: 獲物を寄せてネット（%s / 差し渡し %.2fm = 帳簿が回りきる大物を選ぶ）"),
+		       *Prey->ModelKey, Prey->GameplaySpanM());
 		PodTestPhase = 1;
 		PodTestT = 3.0f;
 		break;

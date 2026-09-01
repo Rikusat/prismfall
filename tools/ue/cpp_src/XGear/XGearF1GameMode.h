@@ -127,6 +127,10 @@ public:
 	int32 PodTestPhase = 0;
 	float PodTestT = 0.f;
 	void TickPodTest(float Dt);
+	// v55 §1e: 蓋の実写リグ（裏面検査 3 角度 + タイトル背景 3 案 を **1 ラン**で撮る）
+	void TickLidShot(float Dt);
+	int32 LidShotStep = -1;
+	float LidShotT = 0.f;
 
 	// ===== 🔴 v43 三幕の生態（docs/43 §2a）: 幕ごとの湧き構成 + ラストゴールド + [ECON] 計測 =====
 	// PE の respawn 時に呼ばれ、幕の目標構成（S/M/L/XL 比率）への不足級から次の種を決める。
@@ -322,7 +326,10 @@ private:
 	bool bGazeLogged = false;
 	bool bGateTestDone = false;
 	TWeakObjectPtr<AActor> GateActor;      // 左半分（マスク MaskDir −1）
-	TWeakObjectPtr<AActor> GateActorR;     // v29: 右半分（+1）。退避時は非表示
+	TWeakObjectPtr<AActor> GateActorR;
+	// 🔴 v55 §1（docs/54）: 立体 3 層の王の蓋。旧・一枚絵の扉（GateActor/GateActorR）を置換する。
+	//    schedule は一切触らない — 本アクタは「見え」だけを持ち、開閉も開眼も**既存の段階機械**が命じる。
+	TWeakObjectPtr<class AXGearKingLid> LidActor;     // v29: 右半分（+1）。退避時は非表示
 	bool bGateMasked = false;              // v29: マスク成立か（不成立 = 片開き退避）
 	int32 GateStage = 0;        // 0 未出現 / 1 出現(Ajar) / 2 シーム / 3 開扉中 / 4 開扉完了（維持）
 	// ---- v25 王の目（扉の破砕から出現し、1 位を注視する）----

@@ -490,6 +490,27 @@ return tanh(col * 1.2) * 0.55;
          ("flowSpd", _sparam("FlowSpd", 2.2))])
     unreal.log("✅ v51 material: M_XG_Bubble（PE を包む正球バブル）")
 
+    # 🔴 v55 §1c-2（docs/54）: 王の視線の**光条**。
+    #   眼から地上へ届く柔らかいコーン。1 位を追って地面を舐める。
+    #   🔴 これは**告知**であって判定ではない（Guardian の視線コーン＝捕食判定とは別物）。
+    #     混同を避けるため色で分ける = 王は琥珀〜金 / Guardian は紫・捕捉赤。
+    #   加算・アンリット・両面（make_custom_mat の既定）= 光の柱として重なり、蓋を隠さない。
+    #   🔴 §2.1「恐怖・演出のために公平性を売らない」: 1 位が見上げたとき画面を白く飛ばさないよう、
+    #     既定の強さは**盤面が読める**範囲に抑える（実写で確認する）。
+    KING_SHAFT_HLSL = """
+float along = saturate(uv.y);
+float body  = 0.30 + 0.70 * pow(1.0 - along, 1.3);
+float foot  = pow(saturate(along), 6.0) * 0.55;
+float shimmer = 0.88 + 0.12 * sin(uv.x * 16.0 + tm * 1.4);
+return tint.rgb * (body + foot) * shimmer * strength;
+"""
+    make_custom_mat(
+        "M_XG_KingShaft", KING_SHAFT_HLSL,
+        [("uv", _texcoord), ("tm", _time),
+         ("tint", _vparam("ShaftTint", (0.62, 0.40, 0.14, 1.0))),
+         ("strength", _sparam("ShaftStrength", 0.30))])
+    unreal.log("✅ v55 material: M_XG_KingShaft（王の視線の光条 = 告知）")
+
     m_zone = {z: make_simple_mat(f"M_F1_Ore2_{z}", (0.02, 0.02, 0.03), 0.3,
                                  emis_rgb=ZONE_HUE[z], emis_k=2.8) for z in ZONE_HUE}
 
