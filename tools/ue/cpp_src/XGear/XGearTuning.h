@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v54 (2026-09-01 docs/53: フロントエンド骨組みと Steam 抽象層 — §1状態機械(Boot→TITLE→MODE→LOBBY→GEAR→MATCH→RESULT・Transitionが唯一の書換点) §0b skip経路(xgear.Shell 0 / ready --nomenu・無人リグは既定でShell 0) §2抽象層(IXGearPlatform/IXGearSession/設定永続化・SteamworksSDKなし・実績/統計IDのみ定義) §3画面(TITLE/MODE_SELECT/LOBBY/GEAR_SELECT/RESULT/SETTINGS・C++構築UMG) / フォーカス返還は基底の HandleButton で構造保証(docs/13 §21)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v55 (2026-09-01 docs/54: 王の蓋/残骸粒/シールド — §1王の蓋=一枚絵→立体3層(外環12+目盛12/虹彩扉8/筒の桟16/眼=虹彩+瞳+奥・板0枚=裏面が原理的に無い・眼は筒の奥45m・視線の光条は告知であって判定ではない・琥珀〜金・xgear.LidV55 0でロールバック) §2残骸粒の接地(不具合59=重力も接地も無かった・実測+2.9m浮き・実バウンズ底面・XG_DECKのみを地面・xgear.DebrisGround 0が陰性対照)+SHARD_01受入経路 §3シールド3発+残数の色遷移(3=自機色/2=黄/1=赤+明滅)+波紋 / 🔴未完=§3経済シムA/B(UEゾンビでビルド不能・3発は未検証の既定)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
