@@ -10,7 +10,16 @@ import sys
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # cp932 コンソールで絵文字が落ちる対策
 
-LOG = sys.argv[1] if len(sys.argv) > 1 else r"C:\UE\XGear5\Saved\Logs\XGear5.log"
+# 🔴 docs/13 §14 の構造対策: 読むログを決め打ちにしない（v55 で実際に古いログを読んだ）
+import os as _os
+try:
+    import sys as _sys
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    from xgear_livelog import live_log as _live_log
+except Exception:   # noqa: BLE001
+    _live_log = None
+LOG = (sys.argv[1] if len(sys.argv) > 1
+       else (_live_log() if _live_log else r"C:\UE\XGear5\Saved\Logs\XGear5.log"))
 
 # docs/18 定数（XGearTuning.h と同値 / チェック側の帯）
 DASH_DV = 8.0          # v27 docs/18 §4.1b          # HND_DashDv

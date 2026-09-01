@@ -23,6 +23,14 @@ import time
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# 🔴 docs/13 §14 の構造対策: 読むログを決め打ちにしない（v55 で実際に古いログを読んだ）
+import os as _os
+try:
+    import sys as _sys
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    from xgear_livelog import live_log as _live_log
+except Exception:   # noqa: BLE001
+    _live_log = None
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 OUT_DIR = os.path.join(REPO, "data", "econ_sim")
 OVERTURN_PTS = 600.0   # XL(150) + ラストゴールド(XL150×3=450・v44 較正 = 経済拡大への追従)
@@ -238,7 +246,9 @@ def main():
                            capture_output=True, timeout=30)
             time.sleep(3)
             dst = os.path.join(OUT_DIR, f"{a.label}_run{i + 1}.log")
-            shutil.copy2(UE_LOG, dst)
+            # 🔴 ランごとに**そのとき書かれたログ**を採る（決め打ちだと前ランを複製する）
+            src_log = _live_log(quiet=True) if _live_log else UE_LOG
+            shutil.copy2(src_log, dst)
             # ハング/不完全ラン（[SMOKE] end なし）は解析対象から外す（黙って混ぜない）
             with open(dst, encoding="utf-8", errors="replace") as _f:
                 _done = "[SMOKE] end" in _f.read()
