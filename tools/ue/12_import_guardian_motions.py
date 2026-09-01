@@ -135,6 +135,20 @@ def hard_delete(path, why):
     return False
 
 
+# 🔴 v55.1 §注記: **このスクリプトは 1 セッションで全部を取り込もうとすると落ちることがある。**
+#   実測した壊れ方: 段2 の import 中に
+#     Assertion failed: Value->IsA<UTexture>()
+#     「Expecting a UTexture! Name(InterchangeTexture2DFactoryNode_0)
+#       TextureParameter(NormalTexture) Material(M_Default)」
+#   で **UE ごと落ちる**（エディタのプロセスは 6GB 級まで膨らんでいた）。
+#   性質:
+#     ・落ちる位置は**実行のたびに先へ進む**（= 特定アセットの壊れではない）
+#     ・`--fresh-motions`（完全な作り直し）でも再現する
+#     ・検証を通ったモーションは段2 で skip されるので、**再実行は必ず前進する**
+#   → 運用: **完走するまで繰り返す**。新しいエディタで走るたびに残りが減り、必ず終わる。
+#     （v55.1 では 2 パスで 14 本すべて揃った）
+#   → 未解明: なぜ 1 セッション内で累積して落ちるのか。エンジン側の Interchange の問題で、
+#     `import_materials=False` では**直らないことを実測で確認済み**。
 def make_pipeline(*, want_mesh, want_anim, skeleton=None, asset_name=None):
     """Interchange の汎用パイプラインを目的別に構成（設定は全て読み戻して検証する）"""
     p = unreal.InterchangeGenericAssetsPipeline()
@@ -155,6 +169,37 @@ def make_pipeline(*, want_mesh, want_anim, skeleton=None, asset_name=None):
 
     setp(mp, "import_skeletal_meshes", want_mesh)
     setp(mp, "import_static_meshes", False)
+    # v55.1 **作業量の削減**（🔴 これは根治ではない。下の「実測で否定された」を読むこと）:
+    #   アニメだけの取り込みでマテリアル/テクスチャを作らせない。
+    #   これまで段2（アニメ）でも texture/material パイプラインが既定 ON のままで、
+    #   同じ素体の色・法線・ORM を**モーションの数だけ**翻訳し直していた。
+    #   その過程で作られる InterchangeTexture2DFactoryNode がマテリアルの
+    #   TextureParameter に結び付いた状態になり、
+    #     Assertion failed: Value->IsA<UTexture>()
+    #     「Expecting a UTexture! Name(InterchangeTexture2DFactoryNode_0)
+    #       TextureParameter(NormalTexture) Material(M_Default)」
+    #   で **UE ごと落ちる**（v55.1 実測。--fresh-motions でも再現 = 資産の壊れではない）。
+    #   アニメは骨のトラックだけ要るので、素体（段1）以外では両方 OFF にする。
+    #
+    #   🔴 **実測で否定された（正直な記録）**:
+    #     `XG_MOTION_REIMPORT_ANIM=1` で 14 本を 1 セッションに再取り込みしたところ、
+    #     `import_materials=False` が**効いている状態でも同じ assert で落ちた**。
+    #     つまりこの設定は**クラッシュの原因ではない**。
+    #     さらに `texture_pipeline` は**このエンジンに存在しない**（setp が 🔴 で記録）ので、
+    #     テクスチャ側は そもそも制御できていない。
+    #   → **効く対策は「1 セッションあたりの作業量を減らすこと」**（下の §注記）。
+    #     本設定は「アニメに材は要らない」という筋の通った作業削減として残すが、
+    #     **クラッシュ対策として数えてはいけない**。
+    #   ⚠ プロパティ名はエンジン版で変わりうるので setp（失敗を checks に残す）で試みる。
+    for _pipe_name, _prop in (("texture_pipeline", "import_textures"),
+                              ("material_pipeline", "import_materials")):
+        try:
+            _sub = p.get_editor_property(_pipe_name)
+        except Exception as _e:   # noqa: BLE001
+            checks.append("%s=🔴%s" % (_pipe_name, type(_e).__name__))
+            continue
+        if _sub is not None:
+            setp(_sub, _prop, want_mesh)
     setp(ap, "import_animations", want_anim)
     setp(ap, "import_bone_tracks", want_anim)
     setp(csp, "import_only_animations", (want_anim and not want_mesh))
@@ -426,6 +471,21 @@ def stage2(key, mid, glb, dest, skel_path):
         log("段2 既存が検証 NG %s（%s）→ 作り直す" % (mid, detail))
         hard_delete(anim_p, "段2 検証 NG のため再生成")
     skel = eal.load_asset(skel_path)
+    # 🔴 v55.1: 段1 が非同期で走らせたアセット（テクスチャ・スキンメッシュ）の
+    #   コンパイルを**待ってから**段2 に入る。
+    #   実測した壊れ方: 段2（look_around）の import 中に
+    #     Assertion failed: Value->IsA<UTexture>()
+    #     「Expecting a UTexture! Name(InterchangeTexture2DFactoryNode_0)
+    #       TextureParameter(NormalTexture) Material(M_Default)」
+    #   で **UE ごと落ちる**。段1 が作ったテクスチャがまだ factory node のままの状態で
+    #   材が参照しにいくレース。--fresh-motions（完全な作り直し）でも再現したので、
+    #   資産の壊れではなく**タイミング**である。
+    #   ⚠ この関数が無いエンジン構成もありうるので、無ければ黙って進む（待てないだけで害はない）。
+    try:
+        unreal.AssetCompilingManager.get().finish_all_compilation()
+        log("段2 前: 非同期コンパイルの完了を待機 OK（v55.1 = テクスチャ未完成での材参照を避ける）")
+    except Exception as e:   # noqa: BLE001
+        log("段2 前: コンパイル待機は利用不可（%s）— そのまま進む" % type(e).__name__)
     log("段2 開始 %s（skeleton 明示 = %s）" % (mid, skel_path))
     new = run_import(glb, dest, make_pipeline(want_mesh=False, want_anim=True, skeleton=skel,
                                              asset_name="A_%s_%s" % (key, mid)))

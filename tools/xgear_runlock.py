@@ -65,6 +65,26 @@ def read_lock():
         return None
 
 
+def ue_running() -> str:
+    """UE が生きていればその名前を返す（空文字 = 居ない）。
+
+    🔴 ロックの持ち主（ready の PID）が死んでいても、**その子の UE は生き残る**。
+      実測: シェルの timeout で ready を殺したら UnrealEditor-Cmd がインポートを
+      続行し、ロックだけが stale になった。この状態で次の ready を通すと、
+      **まさに禁じたはずの二重起動**が起きる（ロックが嘘をつく）。
+      → 持ち主の生死だけでなく、**UE 実体の有無**も見る。
+    """
+    for name in ("UnrealEditor-Cmd.exe", "UnrealEditor.exe"):
+        try:
+            r = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {name}", "/NH"],
+                               capture_output=True, text=True, timeout=20)
+            if name in (r.stdout or ""):
+                return name
+        except Exception:   # noqa: BLE001
+            pass
+    return ""
+
+
 def acquire(what: str, quiet: bool = False) -> bool:
     """取れたら True。既に走っていれば False（呼び手が終了する）。"""
     cur = read_lock()
@@ -80,6 +100,19 @@ def acquire(what: str, quiet: bool = False) -> bool:
                 print("       → 終わるまで待つか、そちらを止めてから再実行してください", flush=True)
                 print("       （UE を 2 つ同時に走らせるとアセットが壊れます = v55.1 の事故）",
                       flush=True)
+            return False
+        # 🔴 持ち主が死んでいても、**孤児の UE が作業を続けていることがある**。
+        #   その最中に奪うと二重起動になるので、UE 実体が居る間は奪わない。
+        orphan = ue_running()
+        if orphan:
+            if not quiet:
+                print("🔴 [LOCK] ロックの持ち主は居ませんが、**UE がまだ動いています** — 開始しません",
+                      flush=True)
+                print(f"       残っている UE : {orphan}", flush=True)
+                print(f"       元の工程       : {cur.get('what', '?')}（{cur.get('when', '?')} 開始）",
+                      flush=True)
+                print("       → その UE が終わるまで待つか、明示的に終了させてください", flush=True)
+                print("       （作業中の UE を殺すとアセットが半端に書かれて壊れます）", flush=True)
             return False
         if not quiet:
             print(f"[LOCK] 前回のロックは持ち主（PID {pid}）が居ないので奪います（stale）", flush=True)

@@ -1024,3 +1024,37 @@ assets/gn_trees/GN_Blade_shoulder_review.png
    同型の事故: v49 の PodTest リグが docs/47 §5 の生態改訂に置き去りにされ、
    **毎回 🔴 で終わっていた**（v55 で発見・修理）。
 10. **蓋の一括ロールバック = `xgear.LidV55 0`** / 粒の陰性対照 = `xgear.DebrisGround 0`。
+
+---
+
+## v55.1（2026-09-02）— ready が 10_build_f2 で失敗した件 / 同時実行の禁止
+
+### 🔴 最重要: **UE を 2 つ同時に走らせない**（docs/13 §23）
+CC の背景検証と Ric の手元 `ready` が重なり、Content のアセットが掴まれて
+`create_asset -> None`（AttributeError）と `XGear_F2.umap` 保存失敗を同時に起こした。
+**壊れ方が原因を指さない**（スタックはマテリアル生成を指すので、そこを延々調べてしまう）。
+- 対策 = `tools/xgear_runlock.py`。`ready` が入口で取る → 全リグが自動的に対象。
+  既に走っていれば**待たずに拒否**（「何が・いつから・PID」+ 終了コード **3**）。
+- 🔴 **ロックは「持ち主の PID」だけを見てはいけない。**
+  シェルの timeout で ready を殺しても **UnrealEditor-Cmd は生き残って作業を続ける**。
+  持ち主が死んで stale に見えるのに UE は動いている = そこで奪うと二重起動になる。
+  → **UE 実体の有無も見る**（`ue_running()`）。
+- 🔴 **安全装置が事故を起こさないこと。** cp932 コンソールで絵文字を print して
+  `UnicodeEncodeError` で親プロセスを殺した（実測）。ロック機構は stdout を整えてから使う。
+
+### 🔴 `12_import_guardian_motions.py` は 1 セッションで全部やると落ちる（未解明）
+- 症状: 段2 の import 中に `Assertion failed: Value->IsA<UTexture>()`
+  （`Expecting a UTexture! InterchangeTexture2DFactoryNode_0 / NormalTexture / M_Default`）で
+  **UE ごと落ちる**。エディタは 6GB 級まで膨らむ。
+- 性質: **落ちる位置は実行のたびに先へ進む**（特定アセットの壊れではない）/
+  `--fresh-motions` でも再現 / 検証を通ったモーションは skip されるので**再実行は必ず前進**。
+- 🔴 **運用 = 完走するまで繰り返す。** 新しいエディタで走るたび残りが減り、必ず終わる
+  （v55.1 は 2 パスで 14 本 = KEEPER 5 / WARDEN 4 / LANCER 5 が揃った）。
+- ⚠ **`XG_MOTION_REIMPORT_ANIM=1`（全アニメ強制再取り込み）は使わないこと。**
+  1 セッションに 14 本を詰め込むので必ず落ち、**途中で消えたアニメが復元されないまま残る**
+  （実測で LANCER が 5→4 に減った）。
+- ❌ **否定された仮説**: 「アニメ取り込みでテクスチャ/マテリアルを作るのが原因」。
+  `import_materials=False` が効いた状態でも**同じ assert で落ちた**。
+  なお `texture_pipeline` は**このエンジンに存在しない**（設定不能）。
+  当該設定は「アニメに材は要らない」という作業削減として残してあるが、
+  **クラッシュ対策として数えてはいけない**。
