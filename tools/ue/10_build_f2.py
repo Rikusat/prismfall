@@ -366,8 +366,23 @@ return col * col * 6.0 * fade;
         """
         path = f"{MAT_DIR}/{name}"
         if eal.does_asset_exist(path):
-            eal.delete_asset(path)
+            if not eal.delete_asset(path):
+                # 🔴 v55.1: 削除できない = 誰かが掴んでいる（UE の二重起動が最有力）。
+                #   ここで止めないと create_asset が None を返し、**使う場所まで None が伝播して**
+                #   `'NoneType' has no attribute 'set_editor_property'` で落ちる。
+                #   スタックはマテリアル生成を指すので、原因（衝突）に辿り着けない。
+                raise RuntimeError(
+                    f"🔴 {name}: 既存アセットを削除できません（誰かが掴んでいます）。"
+                    " UE が二重に起動していないか確認してください（docs/13 §23 / 実行ロック）。"
+                    f" path={path}")
         m = at.create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+        if m is None:
+            # 🔴 silent None の禁止: 「作れなかった」をその場で言う。
+            raise RuntimeError(
+                f"🔴 {name}: create_asset が None を返しました（作成できていません）。"
+                " 既存アセットのロック / パス不正 / ファクトリ失敗のいずれか。"
+                " UE の二重起動を最初に疑うこと（docs/13 §23）。"
+                f" path={path}")
         if not opaque_lit:
             m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
             m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)

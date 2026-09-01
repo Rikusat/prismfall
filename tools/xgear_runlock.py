@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""xgear_runlock.py — 🔴 ready / 検証リグ / 冷ラン の**同時実行を禁止する**（v55.1 制定）
+
+## なぜ要るか（実際に起きた事故 / 2026-09-01）
+
+CC が背景で経済シムを回している最中に、Ric が手元で `ready` を叩いた。
+UE が**同時に 2 つ**走り、Content のアセットが掴まれた状態になった結果:
+
+  1. `eal.delete_asset()` が効かず `at.create_asset()` が **None** を返し、
+     `AttributeError: 'NoneType' object has no attribute 'set_editor_property'`
+  2. `XGear_F2.umap` の保存が「Error moving file … to .tmp」で失敗
+
+どちらも**「v55 の新コードが壊れた」ようにしか見えない**が、真因は衝突である。
+実際 line 449 は v50 から在る `M_XG_Traffic` で、v55 で足した材には**到達すらしていなかった**。
+
+🔴 この事故の質が悪いのは、**壊れ方が原因を指さないこと**。
+   スタックトレースはマテリアル生成を指すので、そこを何時間でも調べられてしまう。
+
+## 規約
+- UE に触る工程（ready 本体 / 検証リグ / 冷ラン）は**必ずこのロックを取る**。
+- 既に誰かが走っていれば **開始せず即座に拒否**し、
+  **「何が・いつから・PID」** を表示する（黙って待たない / 黙って壊れない）。
+- ロックの持ち主が既に死んでいれば **stale と判定して奪う**（表示はする）。
+  ロックファイルが残って永久に始められない、を作らない。
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+
+# 🔴 ロック機構が**呼び手を巻き込んで落ちない**ようにする。
+#   cp932 コンソールで 🔴 を print すると UnicodeEncodeError になり、
+#   「ロックを取ろうとしただけ」で親プロセスが死ぬ（実測で踏んだ）。
+#   ロックは安全装置なので、安全装置自身が事故を起こしてはいけない。
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:   # noqa: BLE001
+        pass
+
+LOCK_PATH = r"C:\UE\XGear5\Saved\xgear_run.lock"
+
+
+def _alive(pid: int) -> bool:
+    """PID が生きているか（Windows / tasklist で確認）。"""
+    if pid <= 0:
+        return False
+    try:
+        r = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"],
+                           capture_output=True, text=True, timeout=20)
+        return str(pid) in (r.stdout or "")
+    except Exception:   # noqa: BLE001
+        return True   # 判定できないときは「生きている」= 安全側（勝手に奪わない）
+
+
+def read_lock():
+    try:
+        with open(LOCK_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:   # noqa: BLE001
+        return None
+
+
+def acquire(what: str, quiet: bool = False) -> bool:
+    """取れたら True。既に走っていれば False（呼び手が終了する）。"""
+    cur = read_lock()
+    if cur:
+        pid = int(cur.get("pid", 0))
+        if _alive(pid):
+            if not quiet:
+                el = time.time() - float(cur.get("t", 0))
+                print("🔴 [LOCK] 既に UE 工程が実行中です — 開始しません", flush=True)
+                print(f"       実行中 : {cur.get('what', '?')}", flush=True)
+                print(f"       PID    : {pid}", flush=True)
+                print(f"       開始   : {cur.get('when', '?')}（経過 {el / 60.0:.1f} 分）", flush=True)
+                print("       → 終わるまで待つか、そちらを止めてから再実行してください", flush=True)
+                print("       （UE を 2 つ同時に走らせるとアセットが壊れます = v55.1 の事故）",
+                      flush=True)
+            return False
+        if not quiet:
+            print(f"[LOCK] 前回のロックは持ち主（PID {pid}）が居ないので奪います（stale）", flush=True)
+    os.makedirs(os.path.dirname(LOCK_PATH), exist_ok=True)
+    with open(LOCK_PATH, "w", encoding="utf-8") as f:
+        json.dump({"pid": os.getpid(), "what": what, "t": time.time(),
+                   "when": time.strftime("%Y-%m-%d %H:%M:%S")}, f, ensure_ascii=False)
+    return True
+
+
+def release() -> None:
+    """自分が持っているときだけ外す（他人のロックを消さない）。"""
+    cur = read_lock()
+    if cur and int(cur.get("pid", 0)) == os.getpid():
+        try:
+            os.remove(LOCK_PATH)
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    cur = read_lock()
+    if not cur:
+        print("[LOCK] 空き")
+    else:
+        print(f"[LOCK] {cur.get('what')} / PID {cur.get('pid')} / {cur.get('when')} / "
+              f"生存={_alive(int(cur.get('pid', 0)))}")

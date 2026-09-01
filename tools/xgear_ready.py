@@ -282,6 +282,19 @@ def main():
     ap.add_argument("--exec-extra", default="",
                     help="ExecCmds へ追記する任意 CVar（例 'xgear.GuardianOneShot 0'。検証リグ用）")
     a = ap.parse_args()
+
+    # 🔴 v55.1: **同時実行の禁止**（docs/13 §23）。
+    #   CC の背景検証と Ric の手元 ready が重なって UE が 2 つ走り、
+    #   Content のアセットが掴まれて `create_asset -> None` と umap 保存失敗を起こした。
+    #   壊れ方が原因を指さない（スタックはマテリアル生成を指す）ので、**構造で禁じる**。
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from xgear_runlock import acquire as _lock_acquire, release as _lock_release
+    _what = "ready " + " ".join(sys.argv[1:]) if len(sys.argv) > 1 else "ready"
+    if not _lock_acquire(_what):
+        sys.exit(3)
+    import atexit
+    atexit.register(_lock_release)
+
     # 🔴 v53 §3b: 冷ランは短縮しない。--cold は「全部焼く」の単一入口（言い忘れの余地を無くす）
     if a.cold:
         a.force = True
