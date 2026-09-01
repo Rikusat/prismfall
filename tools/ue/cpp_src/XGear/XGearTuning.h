@@ -665,6 +665,17 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		// §1d トーン: 血の赤を避け **琥珀〜金〜白金**（王 = 怪物ではなく君主）
 		constexpr float EyeAmberR = 2.55f, EyeAmberG = 1.42f, EyeAmberB = 0.44f;
 
+		// ---- §2a 残骸粒の接地（docs/54・不具合59）----
+		//   「散布 → 落ちる → 跳ねる → 止まる」を最小限の物理感で。**必ず地面で止まる**ことが要件。
+		constexpr float DebrisGravMps2 = 13.0f;  // 落下（火花より重い = 破片の質量感）
+		constexpr float DebrisBounceK  = 0.34f;  // 跳ね返り係数（1 回跳ねて落ち着く程度）
+		constexpr float DebrisFrictK   = 0.55f;  // 接地時の水平減衰（転がって止まる）
+		constexpr float DebrisScatMps  = 4.2f;   // 散布の初速（執行点から飛散）
+		constexpr float DebrisScatUpK  = 0.75f;  // 上向き成分
+		constexpr float DebrisRestMps  = 0.45f;  // これ以下は静止とみなす
+		constexpr float DebrisSettleSec= 0.20f;  // 静止判定の保持時間
+		constexpr float DebrisGapTolCm = 12.0f;  // 🔴 検査の許容: 底面と地面の差（浮遊/埋没 0 の定義）
+
 		// ---- §3 シールドの 3 段化（docs/54 §3・Ric 指定）----
 		constexpr int32 ShieldHits3   = 3;      // 2 → 3（1 発で割れる心もとなさの解消）
 		constexpr float ShieldFlashSec= 0.35f;  // 被弾の波紋（一瞬の衝撃波）

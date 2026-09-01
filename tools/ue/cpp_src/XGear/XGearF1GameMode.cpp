@@ -852,6 +852,14 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickNestEscape(DeltaSeconds);   // v49 §2b.2: 脱出可能性リグ（xgear.NestEscapeTest）
 	TickPodTest(DeltaSeconds);      // v49 §6: ポッド帳簿リグ（xgear.PodTest）
 	TickLidShot(DeltaSeconds);      // v55 §1e: 蓋の実写リグ（xgear.LidShot）
+	// 🔴 v55 §2a: 粒の接地は**常設**で数える。不具合59 は「見た目の欠陥」なので、
+	//   リグを回した時だけ測ると、通常ランでの退行に気づけない（v53 の [PERFFLOOR] と同じ思想）。
+	DebrisAuditT += DeltaSeconds;
+	if (DebrisAuditT >= 20.f)
+	{
+		DebrisAuditT = 0.f;
+		LogDebrisGrounding(TEXT("定期"));
+	}
 	TickBounty(DeltaSeconds);       // v32 §3: 賞金首（1位 60s 連続 = 隠せない金）
 	TickRevengeRing();              // v32 §5: リベンジマーク（自分にしか見えない赤い細環）
 	TickStealTest(DeltaSeconds);    // v32 §2: スティール検証リグ（v38 §3 で休止 = 粒化）
@@ -4883,9 +4891,76 @@ AXGearOrb* AXGearF1GameMode::SpawnOrbAt(const FVector& Loc, const FString& Tag, 
 		// v25: 定期湧きは廃止したので、残る全てのオーブは**一度きり**（v31 RAIN = オーブ雨も同様）
 		O->bOneShot = (Tag == TEXT("DROP") || Tag == TEXT("SEED") || Tag == TEXT("RAIN"));
 		O->FinishSpawning(TF);
+		// 🔴 v55 §2a（docs/54・不具合59）: 「執行点から飛散 → 転がって停止」の物理感。
+		//   方位は**決定論的に散らす**（乱数を毎回引くと同じ検査が再現しない = 検査できない散らばりになる）。
+		{
+			static int32 ScatterSeq = 0;
+			const float Th = FMath::DegreesToRadians(float((ScatterSeq * 137) % 360));
+			const float Sp = V55::DebrisScatMps * (0.55f + 0.45f * float((ScatterSeq * 31) % 7) / 6.f);
+			++ScatterSeq;
+			O->LaunchScatter(FVector(FMath::Cos(Th) * Sp, FMath::Sin(Th) * Sp,
+			                         Sp * V55::DebrisScatUpK) * M2CM);
+		}
 		return O;
 	}
 	return nullptr;
+}
+
+// 🔴 v55 §2a: **全散布点**の接地を機械判定する（docs/54 §4「浮遊・埋没 0」）。
+//   Ric の所見は「空中に浮いている」= 目視。目視で直したかは目視でしか確かめられない…では
+//   同じ穴に落ちるので、**底面と地面の差を全粒ぶん数える**。
+//   ⚠ 静止していない粒（落下中）は判定対象外 — 落ちている途中は浮いていて当然。
+//     ただし「いつまでも静止しない粒」も欠陥なので、未静止数も併記する。
+void AXGearF1GameMode::LogDebrisGrounding(const TCHAR* Why)
+{
+	int32 N = 0, NSettled = 0, NFloat = 0, NBuried = 0;
+	float WorstFloat = 0.f, WorstBuried = 0.f;
+	for (TActorIterator<AXGearOrb> It(GetWorld()); It; ++It)
+	{
+		AXGearOrb* O = *It;
+		if (!O)
+		{
+			continue;
+		}
+		// 🔴 落ちている**途中**の粒は判定対象外 — 落下中に浮いているのは当然。
+		//   ただし「いつまでも静止しない」も欠陥なので、齢 3s を超えたものだけを母数にする。
+		if (O->AgeSec() < 3.f)
+		{
+			continue;
+		}
+		++N;
+		if (!O->IsSettled())
+		{
+			continue;
+		}
+		++NSettled;
+		const float Gap = O->GroundGapCm();
+		if (Gap > V55::DebrisGapTolCm)
+		{
+			++NFloat;
+			WorstFloat = FMath::Max(WorstFloat, Gap);
+		}
+		else if (Gap < -V55::DebrisGapTolCm)
+		{
+			++NBuried;
+			WorstBuried = FMath::Min(WorstBuried, Gap);
+		}
+	}
+	// 🔴 **何も検査しなかったときに ✅ を出さない。**
+	//   初版は「静止した粒だけ測る」ため、粒が 1 つも静止しない状態（= まさに不具合59）でも
+	//   「浮遊 0 ✅」を返した。陰性対照を掛けて初めて気づいた
+	//   （CLAUDE.md §6「silent pass は silent cap より危険」の実例をまた作っていた）。
+	const bool bNothingChecked = (N > 0 && NSettled == 0);
+	const TCHAR* Verdict =
+		bNothingChecked ? TEXT("🔴 1 つも静止していない = 検査できていない（浮いたままの疑い）")
+		: (N == 0)      ? TEXT("—（粒なし）")
+		: (NFloat == 0 && NBuried == 0) ? TEXT("✅")
+		                               : TEXT("🔴 不具合59 未解決");
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[FEAT] v55 粒の接地（%s）: 全 %d / 静止 %d / **浮遊 %d（最悪 +%.1fcm）/ "
+	            "埋没 %d（最悪 %.1fcm）** 許容 ±%.0fcm %s"),
+	       Why, N, NSettled, NFloat, WorstFloat, NBuried, WorstBuried, V55::DebrisGapTolCm,
+	       Verdict);
 }
 
 void AXGearF1GameMode::SpawnMineAt(const FVector& Loc, const FString& Tag)

@@ -83,6 +83,15 @@ KEYS = [
     #   ※ 未到着のままここを解禁しない（欠落ゲート XG_ALLOW_MISSING_GLB を黙らせない = docs/13 §16）
     # "ITEM_SPEED_01",
     # "ITEM_NET_01",
+    # 🔴 v55 §2b: 残骸粒の破片（Ric 生成・後日配置 = docs/54 §2b）。
+    #   raw = assets/ai_models/debris_shard/SHARD_01.glb
+    #   規格 = **0.18m conform** / 原点 = 重心 / tris ≤8,000（最大 16 個 × 複数執行 = 同時多数）/
+    #        PBR / **無彩色発光**（色はランタイム注入）/ 出荷 uasset 実測 / AddToRoot
+    #   到着 → 検品 → ai_processed へ → 下 1 行を解禁。
+    #   ※ 未到着のままここを解禁しない（欠落ゲート XG_ALLOW_MISSING_GLB を黙らせない = docs/13 §16）
+    #   ※ ランタイム側（XGearOrb）は**既に SHARD_01 を先に探す**ので、
+    #     インポートさえ通れば C++ の変更なしで三角錐から差し替わる。
+    # "SHARD_01",
     # 🔴 v48 §4: マッシュ（Ric 生成・原色維持 = 赤/白が識別色・無彩色規約の対象外〔台帳明記〕。
     # verbatim 複製 = 寸法はランタイム正規化 MashSpanM が担う = semtex と同法）
     "ITEM_MASH_02",   # v51 §6b: 石像へ再作成（旧 01 は Ric 削除済み）

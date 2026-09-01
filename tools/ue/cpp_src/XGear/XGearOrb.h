@@ -29,6 +29,21 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
 
+	// ---- 🔴 v55 §2a（docs/54・不具合59）: 粒の接地 ----------------------------------
+	//   Ric「空中に浮いている」。実装を読んだら**重力も接地も無かった** —
+	//   生成された Z のまま、拾われるまで空中で自転し続ける。
+	//   v47 §3-2 と同型の是正 = **実バウンズ底面**で地面に着け、埋没も浮遊も 0 にする。
+	//   （原点が中心のメッシュも底面のメッシュも同じ規則で着く = 資産が変わっても壊れない）
+	float GroundZAt(float X, float Y, FVector* OutNormal = nullptr) const;
+	float GroundOffsetCm() const;
+	// 検査用: 底面と地面の差[cm]（+ = 浮いている / − = 埋まっている）
+	float GroundGapCm() const;
+	bool IsSettled() const { return bSettled; }
+	float AgeSec() const { return Age; }   // 落下中を「欠陥」と数えないための齢
+
+	// 散布の初速（執行点から飛散 → 転がって停止 の物理感）
+	void LaunchScatter(const FVector& Vel);
+
 	// 生成側（GameMode）が付ける区分。ログと配置意図の突合用
 	UPROPERTY(EditAnywhere, Category = "XGear")
 	FString SpawnTag = TEXT("DROP");     // DROP（執行ドロップ）/ RAIN（オーブ雨）
@@ -40,6 +55,16 @@ public:
 	// 🔴 v25: **拾われたら消える**（復活しない）。粒は常に one-shot（v38 §3）
 	UPROPERTY(EditAnywhere, Category = "XGear")
 	bool bOneShot = true;
+
+private:
+	FVector FallVel = FVector::ZeroVector;   // 落下・跳ねの速度
+	bool bSettled = false;                   // 静止したか
+	bool bLaidDown = false;                  // 静止時の据え付け済みか
+	float VarSpin = 0.f, VarPitch = 0.f;     // §2b 個体ごとの向きのばらつき
+	float SettleT = 0.f;
+	float Age = 0.f;
+
+public:
 
 	// 🔴 v38 §3: この粒の進化寄与（orb-unit）。執行ドロップは総価値 = 旧オーブ数 / 粒数 = 小数。
 	//   RAIN・リグは既定 1.0（旧オーブ 1 個ぶん）。経済の連続性は「山の総価値」で担保する。

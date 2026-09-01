@@ -129,6 +129,9 @@ public:
 	void TickPodTest(float Dt);
 	// v55 §1e: 蓋の実写リグ（裏面検査 3 角度 + タイトル背景 3 案 を **1 ラン**で撮る）
 	void TickLidShot(float Dt);
+	// v55 §2a: 粒の接地の機械判定（docs/54 §4「浮遊・埋没 0」）
+	void LogDebrisGrounding(const TCHAR* Why);
+	float DebrisAuditT = 0.f;
 	int32 LidShotStep = -1;
 	float LidShotT = 0.f;
 

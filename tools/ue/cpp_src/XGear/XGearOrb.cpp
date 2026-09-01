@@ -13,6 +13,16 @@
 
 using namespace XGearTuning;
 
+// 🔴 陰性対照（docs/13 §12.1 ①）: 0 = v54 までの挙動（重力も接地も無い = 生成 Z のまま浮く）。
+//   「浮遊 0」が出たとき、それが**直ったから**なのか**測れていないから**なのかを区別できないと、
+//   0.0cm という出来すぎた値を信じる根拠が無い（CLAUDE.md §6「出来すぎた値はまず計測系を疑う」）。
+//   OFF にして 🔴 が出ることを実際に見せるのが、この検査に検出力がある証拠になる。
+static int32 GXGearDebrisGround = 1;
+static FAutoConsoleVariableRef CVarXGearDebrisGround(
+	TEXT("xgear.DebrisGround"), GXGearDebrisGround,
+	TEXT("1 = v55 の粒の接地（既定）/ 0 = 陰性対照（不具合59 の再現 = 空中に浮いたまま）"),
+	ECVF_Default);
+
 AXGearOrb::AXGearOrb()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -50,11 +60,55 @@ void AXGearOrb::BeginPlay()
 	//   球 + 強エミッシブは至近/群れでブルームして「巨大光球」に見えた（census は幾何 0.36m を
 	//   「小さい」と報告したが Ric が見るのはブルーム = 検査対象と体感対象のズレ = 不具合42 の型）。
 	//   破片形状 + **低エミッシブ**（DEBRIS_GlowK 低減）で「残骸のような小さい粒」に是正する。
-	if (UStaticMesh* Cone = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")))
+	// 🔴 v55 §2b（docs/54）: 破片モデルの**受け入れ経路を先に用意する**。
+	//   Ric「三角錐で稚拙」= 現行は /Engine/BasicShapes/Cone のプロキシ。
+	//   SHARD_01 が入った瞬間に**C++ を触らずに**差し替わるようにしておく（発注 → 到着 → 即反映）。
+	//   同時多数（最大 16 個 × 複数執行）なので、**一度だけ読んで AddToRoot で常駐**させる
+	//   （v53 §2 の教訓: スポーン経路の同期ロードは床を作る）。
+	static UStaticMesh* GShard = nullptr;
+	static bool GShardTried = false;
+	if (!GShardTried)
 	{
-		Mesh->SetStaticMesh(Cone);
-		// 細長い破片（縦 = 2R・幅 = R）。球のような塊感を出さない
-		Mesh->SetWorldScale3D(FVector(DEBRIS_RadiusM, DEBRIS_RadiusM, DEBRIS_RadiusM * 2.f));
+		GShardTried = true;
+		GShard = LoadObject<UStaticMesh>(
+			nullptr, TEXT("/Game/XGear/AI/SHARD_01/StaticMeshes/SHARD_01.SHARD_01"));
+		if (GShard)
+		{
+			GShard->AddToRoot();
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FEAT] v55 残骸粒のモデル: %s"),
+		       GShard ? TEXT("SHARD_01 ✅（受領済み・常駐）")
+		              : TEXT("SHARD_01 未着 → 三角錐プロキシで代替（docs/54 §2b の発注待ち）"));
+	}
+	if (UStaticMesh* M = GShard ? GShard
+	                            : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")))
+	{
+		Mesh->SetStaticMesh(M);
+		if (GShard)
+		{
+			// 実測バウンズから 0.18m へ正規化（docs/54 §2b の conform 規格）。
+			//   定数から導かず実測で割る = 王の眼で踏んだ取り違えを繰り返さない（docs/05 §7）。
+			const FVector Ext = GShard->GetBounds().BoxExtent;
+			const float RawM = 2.f * FMath::Max3(Ext.X, Ext.Y, Ext.Z) / M2CM;
+			const float K = (RawM > 0.001f) ? (DEBRIS_RadiusM * 2.f / RawM) : 1.f;
+			Mesh->SetWorldScale3D(FVector(K));
+		}
+		else
+		{
+			// 細長い破片（縦 = 2R・幅 = R）。球のような塊感を出さない
+			Mesh->SetWorldScale3D(FVector(DEBRIS_RadiusM, DEBRIS_RadiusM, DEBRIS_RadiusM * 2.f));
+		}
+		// 🔴 §2b「同じ形が並ばないようにする」: 個体ごとに回転 ±全周・スケール ±20%。
+		//   決定論的（連番）にするのは、実写と検査が**再現する**ようにするため。
+		{
+			static int32 VarSeq = 0;
+			const int32 V = VarSeq++;
+			VarSpin = float((V * 73) % 360);
+			VarPitch = float((V * 47) % 360);
+			const float SK = 0.8f + 0.4f * (float((V * 29) % 11) / 10.f);
+			Mesh->SetWorldScale3D(Mesh->GetComponentScale() * SK);
+		}
 		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(
 				this, FLinearColor(0.35f, 0.95f, 1.0f), DEBRIS_GlowK))
 		{
@@ -74,6 +128,97 @@ void AXGearOrb::BeginPlay()
 	}
 	// v38 §3: BeginPlay では告知しない（DROP は多数の粒 = 白柱を各粒で出すと林立する）。
 	//   全域告知は執行閃光 + 白柱（GameMode）/ RAIN は First 粒だけ Announce() を明示呼びする。
+
+	// 🔴 v55 §2a（不具合59）: 生成直後に**必ず地面の上に置く**。
+	//   これまでは生成 Z のまま空中で自転し続けていた（重力も接地も無かった）。
+	//   まず地面に載せてから散布の初速を与える = どこから落ちても最後は地面に着く。
+	if (GXGearDebrisGround != 0)
+	{
+		const FVector L = GetActorLocation();
+		const float GZ = GroundZAt(L.X, L.Y);
+		SetActorLocation(FVector(L.X, L.Y, FMath::Max(L.Z, GZ + GroundOffsetCm())));
+	}
+	else
+	{
+		bSettled = true;   // 陰性対照: 落とさず、その場で「静止した」ことにする（= 空中で固まる）
+	}
+}
+
+// ---- 🔴 v55 §2a: 接地の三点セット（v47 §3-2 / XGearMob と同じ規則）----------------------
+float AXGearOrb::GroundZAt(float X, float Y, FVector* OutNormal) const
+{
+	// 🔴 「地面」は **XG_DECK タグの実デッキのみ**（v48.2 不具合54.1 と同じ規約）。
+	//   素のトレースだと、粒の上に**機体や PE が立っているだけ**でその天面を地面と誤認し、
+	//   「54cm 埋まっている」と報告する（実測で踏んだ = 検査が動く物に反応していた）。
+	//   浮遊構造物・天空の蓋を拾わないためでもある。
+	TArray<FHitResult> Hits;
+	FCollisionQueryParams P(SCENE_QUERY_STAT(OrbGround), false, this);
+	if (GetWorld()->LineTraceMultiByChannel(Hits, FVector(X, Y, GetActorLocation().Z + 800.f),
+	                                        FVector(X, Y, GetActorLocation().Z - 4000.f),
+	                                        ECC_Visibility, P))
+	{
+		for (const FHitResult& H : Hits)
+		{
+			const AActor* A = H.GetActor();
+			if (A && A->ActorHasTag(FName(TEXT("XG_DECK"))))
+			{
+				if (OutNormal)
+				{
+					*OutNormal = H.ImpactNormal;
+				}
+				return H.ImpactPoint.Z;
+			}
+		}
+		// デッキが見つからない構図（旧マップ等）は最初のヒットへ退避（黙って 0 を返さない）
+		if (OutNormal)
+		{
+			*OutNormal = Hits[0].ImpactNormal;
+		}
+		return Hits[0].ImpactPoint.Z;
+	}
+	if (OutNormal)
+	{
+		*OutNormal = FVector::UpVector;
+	}
+	return GetActorLocation().Z - 100.f;
+}
+
+// 🔴 原点 − メッシュ底面（現在スケール込みの**実バウンズ**）。
+//   ピボットが中心でも底面でも「底面が地面に着く」が普遍に成り立つ = 資産差し替えに強い。
+//   docs/54 §2b の SHARD_01.glb が来ても、この規則のまま正しく着く。
+float AXGearOrb::GroundOffsetCm() const
+{
+	if (Mesh && Mesh->GetStaticMesh())
+	{
+		const FBoxSphereBounds B = Mesh->Bounds;
+		const float BottomZ = B.Origin.Z - B.BoxExtent.Z;
+		return GetActorLocation().Z - BottomZ + 2.f;   // +2cm クリアランス（Z ファイト回避）
+	}
+	return DEBRIS_RadiusM * M2CM;
+}
+
+float AXGearOrb::GroundGapCm() const
+{
+	const FVector L = GetActorLocation();
+	const float GZ = GroundZAt(L.X, L.Y);
+	float BottomZ = L.Z - DEBRIS_RadiusM * M2CM;
+	if (Mesh && Mesh->GetStaticMesh())
+	{
+		const FBoxSphereBounds B = Mesh->Bounds;
+		BottomZ = B.Origin.Z - B.BoxExtent.Z;
+	}
+	return BottomZ - GZ;   // + = 浮いている / − = 埋まっている
+}
+
+void AXGearOrb::LaunchScatter(const FVector& Vel)
+{
+	if (GXGearDebrisGround == 0)
+	{
+		return;   // 陰性対照: 散布もしない（= v54 までの「生成 Z のまま浮く」を忠実に再現する）
+	}
+	FallVel = Vel;
+	bSettled = false;
+	SettleT = 0.f;
 }
 
 void AXGearOrb::Announce()
@@ -99,6 +244,7 @@ void AXGearOrb::SetEnvLightDim(float K)
 void AXGearOrb::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	Age += DeltaSeconds;
 	// 寿命（拾われなければ消える）。吸着中（HomingTo 有効）は止める = 「吸い寄せ中に消えた」を防ぐ
 	if (LifeSec > 0.f && !HomingTo.IsValid())
 	{
@@ -112,9 +258,58 @@ void AXGearOrb::Tick(float DeltaSeconds)
 		}
 	}
 
+	// ---- 🔴 v55 §2a（不具合59）: 落ちて・跳ねて・止まる -----------------------------------
+	//   要件は「必ず地面へ落ちて静止すること」。派手な物理は要らないので、
+	//   鉛直の重力 + 1 回跳ねる程度の反発 + 水平摩擦だけで作る（軽い = 同時多数でも安い）。
+	//   吸着中（HomingTo 有効）は自機へ吸い寄せられるので落下は止める。
+	if (GXGearDebrisGround != 0 && !bSettled && !HomingTo.IsValid())
+	{
+		FallVel.Z -= V55::DebrisGravMps2 * M2CM * DeltaSeconds;
+		FVector NewLoc = GetActorLocation() + FallVel * DeltaSeconds;
+		const float GZ = GroundZAt(NewLoc.X, NewLoc.Y);
+		const float RestZ = GZ + GroundOffsetCm();
+		if (NewLoc.Z <= RestZ)
+		{
+			NewLoc.Z = RestZ;
+			if (FallVel.Z < 0.f)
+			{
+				FallVel.Z = -FallVel.Z * V55::DebrisBounceK;   // 跳ねる
+			}
+			FallVel.X *= V55::DebrisFrictK;                   // 転がって減speed
+			FallVel.Y *= V55::DebrisFrictK;
+			if (FallVel.Size() / M2CM < V55::DebrisRestMps)
+			{
+				SettleT += DeltaSeconds;
+				if (SettleT >= V55::DebrisSettleSec)
+				{
+					// 🔴 静止の確定は**実バウンズ底面で置き直す**。
+					//   速度が小さいだけの「ほぼ静止」で放置すると 1〜2cm 浮いたまま固まる。
+					bSettled = true;
+					FallVel = FVector::ZeroVector;
+					NewLoc.Z = GroundZAt(NewLoc.X, NewLoc.Y) + GroundOffsetCm();
+				}
+			}
+			else
+			{
+				SettleT = 0.f;
+			}
+		}
+		SetActorLocation(NewLoc);
+	}
+
 	// 見た目の自転（小さく回る残骸）
-	Spin += DeltaSeconds * 120.f;
-	Mesh->SetRelativeRotation(FRotator(0.f, Spin, 22.f));
+	//   🔴 静止したら回転も止める。地面に落ちた破片が回り続けるのは「置かれている」に見えない。
+	if (!bSettled || HomingTo.IsValid())
+	{
+		Spin += DeltaSeconds * 120.f;
+		Mesh->SetRelativeRotation(FRotator(0.f, Spin, 22.f));
+	}
+	else if (!bLaidDown)
+	{
+		// 静止した瞬間に**個体ごとの向き**で寝かせる（同じ形・同じ向きが並ばない = §2b）
+		bLaidDown = true;
+		Mesh->SetRelativeRotation(FRotator(VarPitch * 0.25f, VarSpin, 74.f));
+	}
 
 	if (PillarTimer > 0.f)
 	{
@@ -168,6 +363,10 @@ void AXGearOrb::Tick(float DeltaSeconds)
 		if (DistM > DEBRIS_PickupRM * 1.4f)
 		{
 			HomingTo = nullptr;   // 相手が離れすぎた → 中立へ（別の掃除機に譲る）
+			// v55 §2a: 吸い寄せ途中で放り出された粒は**空中に取り残される** → 落とし直す
+			bSettled = false;
+			SettleT = 0.f;
+			FallVel = FVector::ZeroVector;
 		}
 		else
 		{
