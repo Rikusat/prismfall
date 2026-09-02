@@ -631,6 +631,43 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float ActiveClaimSec = 8.f;  // 沈静させた者の優先権
 		constexpr float TargetRM     = 1.1f;   // 的の判定半径[m]（バルーン文法）
 	}
+	// ================= 🔴 v57（docs/57）= ルナ・マータ / なすりつけ =================
+	// 🔴 設計の核（Ric）=「一人では逃げられない」。逃走でも撃退でも解決せず、
+	//    **誰かに押し付けることでしか助からない**（蟲毒の壺の主題）。
+	//    死の経路は執行のみ（不変）。ルナ・マータは Guardian と同格の執行者。
+	namespace V57
+	{
+		// ---- §1 視線（1 位追尾を廃止 → ランダム巡回）----
+		constexpr float GazePatrolMps   = 26.f;  // 巡回時に光条の足元が動く速さ[m/s]
+		constexpr float GazePatrolHoldS = 1.2f;  // 次の巡回先を決めるまでの間
+		constexpr float GazeCatchRM     = 7.0f;  // この距離に入ると捕捉（MARKED）
+		constexpr float MarkGraceSec    = 20.f;  // 🔴 猶予。§2b.2 の検算値（最遅機体でも 15.0s で到達）
+		constexpr float MarkStickMps    = 34.f;  // 捕捉後の追従速度（張り付く = 振り切れない）
+		constexpr float MarkRecatchSec  = 4.0f;  // 執行/なすりつけ後、次に捕捉するまでの最短間隔
+		constexpr float MarkPillarHM    = 55.f;  // 標的の頭上の光柱の高さ[m]
+		constexpr float MarkPillarRM    = 1.1f;  // 同 太さ（細い = 狩場柱の撤去とは別物）
+
+		// ---- §2 なすりつけ ----
+		constexpr float XferRM          = 8.0f;  // 条件A: この半径に
+		constexpr float XferHoldSec     = 0.8f;  //         この秒数 留まると移る
+		constexpr float XferImmuneSec   = 3.0f;  // 渡した側の免疫（即座に返らない）
+		constexpr float XferSlideSec    = 0.4f;  // 光条が滑って移る演出の尺
+
+		// ---- §3 ルナ・マータ ----
+		constexpr float LunaAltMinM     = 6.0f;  // 遊泳高度（地形無視）
+		constexpr float LunaAltMaxM     = 12.0f;
+		constexpr float LunaSpeedK      = 0.92f; // 標的の最高速に対する比（**わずかに遅い**）
+		constexpr float LunaSpawnDistM  = 90.f;  // 出現位置（遠方から泳いで来る）
+		constexpr float LunaDiveSec     = 1.6f;  // 降下して執行するまで
+		constexpr float LunaDiveRM      = 4.5f;  // 執行の到達半径
+		constexpr float LunaSpanM       = 3.2f;  // 見かけの差し渡し（Guardian と区別できる大きさ）
+		constexpr float LunaSwimRate    = 1.0f;  // swim の再生速度（執行の突進では上げる）
+		constexpr float LunaDiveRate    = 2.4f;  // 突進時の再生速度（専用モーション無し = §3）
+
+		// ---- §4 AI ----
+		constexpr float BotFleeRM       = 26.f;  // 非標的 bot が標的から取る距離
+		constexpr float BotSeekRM       = 60.f;  // 標的 bot が「なすりつけ先」を探す半径
+	}
 	// ================= 🔴 v56（docs/55）= タイトル / ルナ・マータ / 修復三件 =================
 	namespace V56
 	{

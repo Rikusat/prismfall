@@ -50,7 +50,12 @@ SRC_DIR = os.environ.get("XG_MOTION_SRC") or os.path.join(REPO, "assets", "ai_pr
 # 🔴 v52（docs/51 §2b）: **活性 PE も同じ二段取り込みに乗せる**（受け入れ経路の汎用化）。
 #    ソースを増やすだけで新種別が通る = 個体名も種別名も C++/本スクリプトに持たない。
 SRC_SETS = [(SRC_DIR, "SEN_"),
-            (os.path.join(REPO, "assets", "ai_processed", "pe_active_motions"), "PE_ACT_")]
+            (os.path.join(REPO, "assets", "ai_processed", "pe_active_motions"), "PE_ACT_"),
+            # 🔴 v57 §5（docs/57）: ルナ・マータ。**この 1 行だけで載る**
+            #   （設計どおり「ソースを増やすだけで新種別が通る」）。
+            #   置き場は Guardian と同じステージングにしてある = conform が既に掛かるため
+            #   （swim は Hip に前進が焼き込まれており in-place 化が要る / 実測 119.5%）。
+            (SRC_DIR, "LUNA_")]
 TABLE_SRC = os.path.join(REPO, "data", "guardian_motions.txt")
 AI_ROOT = "/Game/XGear/AI"
 UE_CONTENT = r"C:\UE\XGear5\Content"

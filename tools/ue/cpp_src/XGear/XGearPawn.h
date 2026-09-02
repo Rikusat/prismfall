@@ -216,6 +216,15 @@ public:
 	int32 NetLevel = 1;
 	float NetRiseMps() const;             // このネット Lv の基準浮上速度（NetRiseByLv）
 	// 🔴 v40 §2/§3: 機体トレードオフ profile（速度/ネット/射撃 = 合計 9）。リスポーンで選択・AI にも割当
+	// 🔴 v57 §1（docs/57）: **MARKED** = 王の視線に捕まっている状態。
+	//   死の経路は執行のみ（不変）なので、これ自体は HP を削らない。
+	//   「猶予が尽きるとルナ・マータが降りてくる」という**予告つきの死**である（§2b.2）。
+	bool  bMarked = false;
+	float MarkLeftSec = 0.f;    // 残り猶予（HUD が読む）
+	float MarkImmuneSec = 0.f;  // なすりつけ直後の免疫（即座に返らない）
+	bool  IsMarked() const { return bMarked; }
+	float MarkLeft() const { return MarkLeftSec; }
+
 	int32 ProfileIdx = 4;    // v44 §5: 既定 = 均衡（行 4。行順 = 実寸ランクになったため 0 は韋駄天）
 	int32 PendingProfileIdx = 4;   // v44 §5: 既定 = 均衡（行 4）          // v40 §3: リスポーン待機中に選んだ次の機体（無選択 = 前回のまま）
 	bool bSelectPrevKeys[8] = {};         // 数字キー 1〜7 の押下エッジ
