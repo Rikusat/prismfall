@@ -91,6 +91,10 @@ KEYS = [
     #   ※ 未到着のままここを解禁しない（欠落ゲート XG_ALLOW_MISSING_GLB を黙らせない = docs/13 §16）
     #   ※ ランタイム側（XGearOrb）は**既に SHARD_01 を先に探す**ので、
     #     インポートさえ通れば C++ の変更なしで三角錐から差し替わる。
+    # 🔴 v56: **生 glb は到着済み**（assets/ai_models/debris_shard/SHARD_01.glb・台帳登録済み）。
+    #   ただし解禁は **ai_processed/SHARD_01_ai.glb（検品・conform 済み）**が要る。
+    #   検品を通さずここを解禁すると ready が 02 で落ちる（実測）ので、
+    #   **検品を通してから**解禁すること = v57 の作業。
     # "SHARD_01",
     # 🔴 v48 §4: マッシュ（Ric 生成・原色維持 = 赤/白が識別色・無彩色規約の対象外〔台帳明記〕。
     # verbatim 複製 = 寸法はランタイム正規化 MashSpanM が担う = semtex と同法）

@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 143,
-  "total_bytes": 8434261996
+  "count": 144,
+  "total_bytes": 8437369004
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -395,6 +395,14 @@
    "sha256": "77a39df20a408493af49e54bfe27588089d2c25015e39485371cd289b2f1e29b",
    "head_sha256": "374da7ef457cabb96653adaaf2473126f610073ce156e8410277717aca0a3fb8",
    "tail_sha256": "1ed5915fe5d5bd6633e88dc64503933b377531c37106d284049651b92b43aaf1",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/debris_shard/SHARD_01.glb": {
+   "bytes": 3107008,
+   "sha256": "19914043b69ea14370770dedd54971fc60223683294d3d35ee824fbf412e8aaa",
+   "head_sha256": "a5b1574462b480252c45139919a6653515ea446d7a7b5bd89012046534347757",
+   "tail_sha256": "33ab41288045a48a084839377d577ac4ee1b9fc62c9de504e5a050eb20a1b62a",
    "class": "archive",
    "recover": "ai_studio"
   },
