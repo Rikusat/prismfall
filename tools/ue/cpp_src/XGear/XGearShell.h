@@ -68,6 +68,14 @@ public:
 	// ---- 試合側が見る唯一の窓（これ以外でシェルの内部状態を参照しない）----
 	// MATCH に入っているか。false の間は HUD を出さず、セッション時計も進めない。
 	bool IsMatchLive() const { return State == EXGearShellState::Match; }
+	bool IsGearSelectState() const { return State == EXGearShellState::GearSelect; }
+	// 🔴 v56 §5（不具合61）: **「機体選択の窓が開いているか」の唯一の判定**。
+	//   これまで HUD・描画・入力の 3 箇所が独立に `GetTimeSeconds() < 8` を持っていた。
+	//   シェル導入前は「起動 = 試合開始」だったので偶然正しかったが、
+	//   シェルが試合開始を 20〜30 秒先へずらした結果、**3 つとも同時に false** になり
+	//   「画面も出ない・キーも効かない」= 導線が切れた。
+	//   時刻ではなく**状態**で判定する（同じ前提を 3 箇所に書かない）。
+	static bool GearSelectOpen(const UWorld* W);
 	// シェルが有効か（xgear.Shell 0 なら false = 従来どおり最初から試合）
 	static bool ShellEnabled();
 
@@ -125,6 +133,11 @@ private:
 	// §4「どの画面からでも試合に入れる」の最後の 1 本 = RESULT の「もう一度」。
 	//   遷移ログだけでは**死んだ試合**に入っても ✅ に見えるので、再入場後に
 	//   セッション時計が実際に進むかを測る（silent pass を作らない）。
+	// §5 probe（不具合61）: 機体選択が**効いたか**を測る
+	int32 GearProbePhase = -1;
+	float GearProbeT = 0.f;
+	int32 GearProbeBefore = -1;
+	int32 GearProbeWant = -1;
 	int32 RematchPhase = -1;
 	float RematchT = 0.f;
 	float RematchT0 = -1.f;

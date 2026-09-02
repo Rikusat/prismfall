@@ -10,6 +10,7 @@
 #include "XGearPawn.h"
 #include "XGearPlatform.h"
 #include "XGearShellWidgets.h"
+#include "GameFramework/PlayerInput.h"   // v56 §5: FInputKeyParams（実入力の入口）
 #include "XGearVSGameMode.h"   // §4 リマッチ probe: セッション時計が進むかを測る
 
 // ---------------------------------------------------------------- cvar（§0b の逃げ道）
@@ -28,6 +29,16 @@ static bool GXGearRematchProbeResume = false;
 // 🔴 ラッチ。無いと再読込のたびに MatchEntries が 1 に戻って probe が再武装し、
 //    「もう一度」を永久に押し続ける（実測で踏んだ）。証明は 1 回で足りる。
 static bool GXGearRematchProbeDone = false;
+
+// 🔴 v56 §5 probe（不具合61）: GEAR_SELECT で**実際に別の機体へ変わるか**を測る。
+//   遷移ログ（LOBBY→GEAR_SELECT→MATCH）は導線が切れていても同じ絵を出す。
+//   v54 の RESULT（遷移は正常なのに死んだ試合に入る）と同型なので、
+//   「画面が出た」でも「キーを送った」でもなく、**ProfileIdx が変わったか**を主張する。
+static int32 GXGearGearPickTest = 0;
+static FAutoConsoleVariableRef CVarXGearGearPickTest(
+	TEXT("xgear.GearPickTest"), GXGearGearPickTest,
+	TEXT("1 = GEAR_SELECT で数字キーを実経路で送り、機体が実際に変わったかを測る（v56 §5）"),
+	ECVF_Default);
 
 static int32 GXGearShellRematchTest = 0;
 static FAutoConsoleVariableRef CVarXGearShellRematchTest(
@@ -55,6 +66,19 @@ static FAutoConsoleVariableRef CVarXGearShellGoto(
 	TEXT("xgear.ShellGoto"), GXGearShellGoto,
 	TEXT("v54: 指定の画面へ直接遷移（1=TITLE 2=MODE_SELECT 3=LOBBY 4=GEAR_SELECT "
 	     "5=MATCH 6=RESULT 7=SETTINGS / -1=使わない）。実写と目視確認のため"), ECVF_Cheat);
+
+bool AXGearShell::GearSelectOpen(const UWorld* W)
+{
+	if (!W || !ShellEnabled())
+	{
+		return false;   // xgear.Shell 0 = シェル無し → 従来の「起動 8 秒窓」に委ねる
+	}
+	for (TActorIterator<AXGearShell> It(const_cast<UWorld*>(W)); It; ++It)
+	{
+		return It->IsGearSelectState();
+	}
+	return false;
+}
 
 bool AXGearShell::ShellEnabled()
 {
@@ -234,8 +258,16 @@ void AXGearShell::EnterState(EXGearShellState S)
 		break;
 	case EXGearShellState::GearSelect:
 		// 🔴 既存の機体選択（HUD 側）をフローに組み込む（docs/53 §3d）。
-		//   試合中のリスポーン選択は**現行のまま**なので、ここでは HUD に「試合前選択」を出させる。
+		//   v56 §5: ここは HideScreen するだけで、**実際に出すのは HUD の DrawGearSelect**。
+		//   v54 はその接続が無く（HUD が MATCH 以外で早期 return / 描画も入力も「起動 8 秒窓」）、
+		//   16 秒何も出ないまま MATCH へ抜けていた = 不具合61。
+		//   接続は `AXGearShell::GearSelectOpen()` に一本化した。
 		HideScreen();
+		GearProbePhase = -1;
+		GearProbeT = 0.f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FEAT] v56 機体選択の窓を開く（%.0fs / HUD 側が描く / "
+		            "判定は時刻ではなく状態 = GearSelectOpen）"), 16.f);
 		break;
 	case EXGearShellState::Match:
 		HideScreen();
@@ -375,6 +407,75 @@ void AXGearShell::Tick(float Dt)
 		bEscLatch = bEsc;
 	}
 
+	// ---- §5 probe: 機体選択が**効いたか** ------------------------------------------------
+	if (GXGearGearPickTest != 0 && State == EXGearShellState::GearSelect)
+	{
+		APlayerController* GPC = GetWorld()->GetFirstPlayerController();
+		AXGearPawn* GP = GPC ? Cast<AXGearPawn>(GPC->GetPawn()) : nullptr;
+		if (GP)
+		{
+			GearProbeT += Dt;
+			if (GearProbePhase < 0 && GearProbeT >= 1.2f)
+			{
+				GearProbePhase = 0;
+				GearProbeBefore = GP->PendingProfileIdx;
+				// **今と違う**機体を狙う（同じ番号を押しても「変わらない」ので検査にならない）
+				GearProbeWant = (GearProbeBefore + 1) % FMath::Min(7, XGearProfiles::Num());
+				if (FSlateApplication::IsInitialized())
+				{
+					static const FKey Nk[7] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
+					                           EKeys::Five, EKeys::Six, EKeys::Seven};
+					const uint32 Codes[7] = {0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37};
+					// 🔴 KeyCode を 0 にすると viewport が弾き、PlayerInput に届かない
+					//   （実測: IsInputKeyDown が 0000000 のまま）。VK を両方に入れる。
+					FKeyEvent KE(Nk[GearProbeWant], FModifierKeysState(), 0, false,
+					             Codes[GearProbeWant], Codes[GearProbeWant]);
+					FSlateApplication::Get().ProcessKeyDownEvent(KE);
+				}
+				// 🔴 「効かない」の原因を**名指しする**ための計器。
+				//   ゲートは 3 つある（状態 / 死亡 / 起動 8 秒窓）ので、どれが閉じているのかと、
+				//   そもそもキーが PlayerInput に届いているのかを分けて出す。
+				static const FKey Nk2[7] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
+				                            EKeys::Five, EKeys::Six, EKeys::Seven};
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[SHELL-RIG] 機体選択 probe: 現在 %d → キー '%d' を実経路で送信"
+				            "（gate: GearSelectOpen=%d / bDying=%d / 起動窓=%d / "
+				            "凍結=%d / KeyDown=%d）"),
+				       GearProbeBefore, GearProbeWant + 1,
+				       AXGearShell::GearSelectOpen(GetWorld()) ? 1 : 0,
+				       GP->IsDying() ? 1 : 0,
+				       GetWorld()->GetTimeSeconds() < 8.f ? 1 : 0,
+				       GP->bSessionFrozen ? 1 : 0,
+				       GPC->IsInputKeyDown(Nk2[GearProbeWant]) ? 1 : 0);
+			}
+			else if (GearProbePhase == 0)
+			{
+				// 🔴 押しっぱなしにする。1 回だけ InputKey を投げても、
+				//   PlayerInput は毎フレーム更新されるので**次の Tick には消えている**
+				//   （機体側は IsInputKeyDown で polling している = 押下の瞬間に居合わせない）。
+				static const FKey NkH[7] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
+				                            EKeys::Five, EKeys::Six, EKeys::Seven};
+				GPC->InputKey(FInputKeyParams(NkH[GearProbeWant], IE_Pressed, 1.0, false));
+			}
+			if (GearProbePhase == 0 && GearProbeT >= 2.2f)
+			{
+				GearProbePhase = 1;
+				{
+					static const FKey Nk[7] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
+					                           EKeys::Five, EKeys::Six, EKeys::Seven};
+					GPC->InputKey(FInputKeyParams(Nk[GearProbeWant], IE_Released, 0.0, false));
+				}
+				const int32 After = GP->PendingProfileIdx;
+				const bool bOK = (After == GearProbeWant) && (After != GearProbeBefore);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[FEAT] v56 機体選択の反映: %d → %d（狙い %d）%s"),
+				       GearProbeBefore, After, GearProbeWant,
+				       bOK ? TEXT("✅ 選択が効いている")
+				           : TEXT("🔴 選択が反映されない（不具合61 未解決）"));
+			}
+		}
+	}
+
 	// ---- §4 リマッチ probe: 「もう一度」が**生きた試合**へ戻すか ----------------------
 	//   🔴 遷移ログ（RESULT → LOBBY → … → MATCH）は死んだ試合に入っても同じ絵を出す。
 	//      「入れた」ではなく **「時計が進んでいる」** を主張する（silent pass を作らない）。
@@ -480,17 +581,21 @@ void AXGearShell::RigClickAllScreens()
 		//   v48.1 と同じ流儀で **Slate の実ルーティング**に W を流し、1.5s 後の速度を測る。
 		if (RigPhase >= 0)
 		{
-			if (RigWasdT < 0.f)
-			{
-				RigWasdT = 0.f;
-				if (FSlateApplication::IsInitialized())
+				if (RigWasdT < 0.f)
 				{
-					FKeyEvent KE(EKeys::W, FModifierKeysState(), 0, false, 0x57, 0x11);
-					FSlateApplication::Get().ProcessKeyDownEvent(KE);
+					RigWasdT = 0.f;
+					// 🔴 v56: **AutoPilot を切ってから測る。**
+					//   v54 の「9.8 m/s ✅ 走れる」は **bot AI が動かしていただけ**で、
+					//   合成キーは一度も効いていなかった（AutoPilot 0 にすると 0.2 m/s = 🔴）。
+					//   計器が自分の入力ではなく**別の駆動源**を測っていた典型。
+					if (GEngine)
+					{
+						GEngine->Exec(GetWorld(), TEXT("xgear.AutoPilot 0"));
+					}
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[SHELL-RIG] MATCH 到達 → AutoPilot 0 にして W を実入力"
+					            "（v54 は bot に動かされていた）。1.5s 後の速度で判定"));
 				}
-				UE_LOG(LogTemp, Warning,
-				       TEXT("[SHELL-RIG] MATCH 到達 → W を合成（Slate 実経路）。1.5s 後の速度で判定"));
-			}
 		}
 		return;
 	}

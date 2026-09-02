@@ -52,6 +52,7 @@
 #include "XGearMob.h"
 #include "XGearMovementComponent.h"
 #include "XGearPickup.h"
+#include "XGearShell.h"   // v56 §5: 機体選択の窓（不具合61）
 #include "XGearShowcaseActor.h"
 #include "XGearTuning.h"
 #include "XGearPerf.h"   // v53: XGearV53() 一括ロールバックゲート
@@ -3011,12 +3012,34 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	// 🔴 v40 §3: リスポーン待機中（bDying）+ 開始窓（<8s）に**次の機体を選ぶ**（数字キー 1〜N）。
 	//   死んでいる 15s を作戦会議に（docs/27 §15）。無選択なら PendingProfileIdx は前回のまま = 前回機体。
 	if (Cast<APlayerController>(GetController())
-	    && (bDying || GetWorld()->GetTimeSeconds() < 8.f))
+	    && (bDying || GetWorld()->GetTimeSeconds() < 8.f
+	        || AXGearShell::GearSelectOpen(GetWorld())))   // v56 §5: シェルの選択窓（不具合61）
 	{
 		if (APlayerController* SPC = Cast<APlayerController>(GetController()))
 		{
 			static const FKey NumKeys[7] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
 			                                EKeys::Five, EKeys::Six, EKeys::Seven};
+			// v56 §5 診断: この経路が**実際に回っているか**を 1 秒ごとに 1 行だけ出す。
+			//   「ゲートは開いた」と「毎フレーム polling している」は別のことなので分けて測る。
+			{
+				static float SDiagT = -100.f;
+				const float NowS = GetWorld()->GetTimeSeconds();
+				if (NowS - SDiagT >= 1.0f)
+				{
+					SDiagT = NowS;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[PROFILE] 選択 polling 中（pending=%d / 凍結=%d / "
+					            "1..7 の押下 = %d%d%d%d%d%d%d）"),
+					       PendingProfileIdx, bSessionFrozen ? 1 : 0,
+					       SPC->IsInputKeyDown(NumKeys[0]) ? 1 : 0,
+					       SPC->IsInputKeyDown(NumKeys[1]) ? 1 : 0,
+					       SPC->IsInputKeyDown(NumKeys[2]) ? 1 : 0,
+					       SPC->IsInputKeyDown(NumKeys[3]) ? 1 : 0,
+					       SPC->IsInputKeyDown(NumKeys[4]) ? 1 : 0,
+					       SPC->IsInputKeyDown(NumKeys[5]) ? 1 : 0,
+					       SPC->IsInputKeyDown(NumKeys[6]) ? 1 : 0);
+				}
+			}
 			const int32 N = FMath::Min(7, XGearProfiles::Num());
 			for (int32 i = 0; i < N; ++i)
 			{

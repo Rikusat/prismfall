@@ -528,8 +528,11 @@ void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 	{
 		return;
 	}
+	// v56 §5: シェルの GEAR_SELECT 中は**状態で**開く（時刻窓に頼らない）。
+	//   xgear.Shell 0（シェル無し）では従来どおり「起動 8 秒窓」で開く = 旧経路は不変。
 	const bool bStartWin = GetWorld() && GetWorld()->GetTimeSeconds() < 8.f;
-	const bool bShow = P->IsDying() || bStartWin;
+	const bool bShellPick = AXGearShell::GearSelectOpen(GetWorld());
+	const bool bShow = P->IsDying() || bStartWin || bShellPick;
 	if (!bShow)
 	{
 		if (GearSelWidget.IsValid())   // 窓外: widget を外す（プレイ中は非表示）
@@ -793,6 +796,16 @@ void AXGearHUD::DrawHUD()
 		{
 			if (const AXGearShell* Sh = SGM->Shell())
 			{
+				// 🔴 v56 §5（不具合61）: **GEAR_SELECT の間は素通りさせない。**
+				//   v54 でシェルを足したとき「MATCH 以外は HUD を描かない」にしたため、
+				//   機体選択の窓（HUD 側に実装がある）ごと消えていた。
+				//   遷移ログは LOBBY→GEAR_SELECT→MATCH と正しく出るので気づけなかった
+				//   = v54 の RESULT と同じ「ログは正しいのに機能していない」型。
+				if (Sh->IsGearSelectState())
+				{
+					DrawGearSelect(Cast<AXGearPawn>(GetOwningPawn()));
+					return;   // 選択窓だけ描く（試合 HUD は出さない）
+				}
 				if (!Sh->IsMatchLive())
 				{
 					return;
