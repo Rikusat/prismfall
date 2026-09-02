@@ -205,8 +205,16 @@ def report(runs, label):
     print("-" * 100)
     print(f"[ECON-SIM] 集計: 先頭交代 平均 {lc_avg:.1f} 回（≥2 のラン {lc_pass}/{n}）"
           f" / 終盤 90s 逆転可能率 {ot_rate:.0f}% / 奪取成立 平均 {steal_avg:.1f} 回/試合（目安 ≥1）")
-    ok = lc_avg >= 2.0 and ot_rate >= 60.0
-    print(f"[ECON-SIM] 判定: {'✅ 合格（波と逆転の装置が機能）' if ok else '🔴 未達 — §2/§3 の数値を反復すること'}")
+    # 🔴 v56 横展開監査: **自分で「目安 ≥1」と印字している指標を、判定に入れていなかった。**
+    #   実際 v56 で 奪取成立 0.0 回のまま「✅ 合格」を返した（= 類型 D の空振り合格）。
+    #   奪い合い（docs/46 §3）は経済の柱の 1 つなので、0 なら緑にしてはいけない。
+    #   ただし「波と逆転」の合否とは別の軸なので、**別々に出して両方を判定に含める**。
+    wave_ok = lc_avg >= 2.0 and ot_rate >= 60.0
+    steal_ok = steal_avg >= 1.0
+    ok = wave_ok and steal_ok
+    print(f"[ECON-SIM] 判定: 波と逆転 {'✅' if wave_ok else '🔴'}"
+          f" / 奪い合い {'✅' if steal_ok else '🔴 奪取成立が目安 ≥1 に届いていない'}"
+          f" → {'✅ 合格' if ok else '🔴 未達 — §2/§3 の数値を反復すること'}")
     return ok
 
 

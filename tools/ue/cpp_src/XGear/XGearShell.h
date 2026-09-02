@@ -141,6 +141,7 @@ private:
 	float RigT = 0.f;
 	float RigWasdT = -1.f;   // MATCH 到達後の W 合成計時（>=0 = 計測中）
 	bool bRigDone = false;
+	bool bWasdArmed = false;   // v56: 静止を確認してから測る（慣性の混入を断つ）
 	// §4「どの画面からでも試合に入れる」の最後の 1 本 = RESULT の「もう一度」。
 	//   遷移ログだけでは**死んだ試合**に入っても ✅ に見えるので、再入場後に
 	//   セッション時計が実際に進むかを測る（silent pass を作らない）。

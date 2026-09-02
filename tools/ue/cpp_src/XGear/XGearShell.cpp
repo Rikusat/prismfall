@@ -512,17 +512,6 @@ void AXGearShell::Tick(float Dt)
 				GearProbeBefore = GP->PendingProfileIdx;
 				// **今と違う**機体を狙う（同じ番号を押しても「変わらない」ので検査にならない）
 				GearProbeWant = (GearProbeBefore + 1) % FMath::Min(7, XGearProfiles::Num());
-				if (FSlateApplication::IsInitialized())
-				{
-					static const FKey Nk[7] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
-					                           EKeys::Five, EKeys::Six, EKeys::Seven};
-					const uint32 Codes[7] = {0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37};
-					// 🔴 KeyCode を 0 にすると viewport が弾き、PlayerInput に届かない
-					//   （実測: IsInputKeyDown が 0000000 のまま）。VK を両方に入れる。
-					FKeyEvent KE(Nk[GearProbeWant], FModifierKeysState(), 0, false,
-					             Codes[GearProbeWant], Codes[GearProbeWant]);
-					FSlateApplication::Get().ProcessKeyDownEvent(KE);
-				}
 				// 🔴 「効かない」の原因を**名指しする**ための計器。
 				//   ゲートは 3 つある（状態 / 死亡 / 起動 8 秒窓）ので、どれが閉じているのかと、
 				//   そもそもキーが PlayerInput に届いているのかを分けて出す。
@@ -637,26 +626,50 @@ void AXGearShell::Tick(float Dt)
 		}
 		if (RigWasdT >= 0.f)
 		{
-			RigWasdT += Dt;
-			if (RigWasdT >= 1.5f)
+			APlayerController* WPC = GetWorld()->GetFirstPlayerController();
+			APawn* WP = WPC ? WPC->GetPawn() : nullptr;
+			const float SpNow = WP ? WP->GetVelocity().Size2D() / 100.f : 0.f;
+			// 🔴 v56: **慣性が混ざらないよう、止まってから押す。**
+			//   AutoPilot を切った直後はまだ bot の速度が残っており、
+			//   そのまま 1.5s 後を測ると「減衰した bot の速度」を
+			//   自分の入力の成果として読んでしまう（実際に 5.0 m/s を ✅ と報告しかけた）。
+			if (!bWasdArmed)
 			{
-				if (FSlateApplication::IsInitialized())
+				if (SpNow < 0.5f)
 				{
-					FKeyEvent KE(EKeys::W, FModifierKeysState(), 0, false, 0x57, 0x11);
-					FSlateApplication::Get().ProcessKeyUpEvent(KE);
+					bWasdArmed = true;
+					RigWasdT = 0.f;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[SHELL-RIG] 静止を確認（%.2f m/s）→ ここから W を実入力"), SpNow);
 				}
-				float Sp = 0.f;
-				if (APlayerController* WPC = GetWorld()->GetFirstPlayerController())
+				else
 				{
-					if (APawn* WP = WPC->GetPawn()) { Sp = WP->GetVelocity().Size2D() / 100.f; }
+					RigWasdT = 0.f;   // 止まるまで測り始めない
 				}
-				UE_LOG(LogTemp, Warning,
-				       TEXT("[FEAT] v54 シェル通過後の移動入力: 1.5s 後速度 %.1f m/s %s"
-				            "（全画面をクリック経路で通過 → 試合。docs/13 §21 の全画面適用）"),
-				       Sp, Sp > 1.f ? TEXT("✅ 走れる") : TEXT("🔴 WASD 死亡（不具合54 型の再来）"));
-				RigWasdT = -1.f;
-				RigPhase = -1;
-				bRigDone = true;
+			}
+			else
+			{
+				RigWasdT += Dt;
+				// 実入力の入口で**押し続ける**（1 回では PlayerInput が毎フレーム更新して消える）
+				if (WPC)
+				{
+					WPC->InputKey(FInputKeyParams(EKeys::W, IE_Pressed, 1.0, false));
+				}
+				if (RigWasdT >= 1.5f)
+				{
+					if (WPC)
+					{
+						WPC->InputKey(FInputKeyParams(EKeys::W, IE_Released, 0.0, false));
+					}
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[FEAT] v56 シェル通過後の移動入力: 静止から 1.5s で %.1f m/s %s"
+					            "（AutoPilot 0・実入力・慣性なし = 自分の W だけの結果）"),
+					       SpNow, SpNow > 1.f ? TEXT("✅ 走れる")
+					                          : TEXT("🔴 WASD 死亡（不具合54 型の再来）"));
+					RigWasdT = -1.f;
+					RigPhase = -1;
+					bRigDone = true;
+				}
 			}
 		}
 	}

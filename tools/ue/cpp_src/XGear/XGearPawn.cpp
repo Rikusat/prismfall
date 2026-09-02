@@ -1,3 +1,4 @@
+#include "GameFramework/PlayerInput.h"
 #include "XGearPawn.h"
 
 #include "Camera/CameraComponent.h"
@@ -2231,12 +2232,24 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		const int32 SoakMax = 27;      // 9 変種 × 3 周 = 27 サイクル（>20 要件）
 		const double NowS = GetWorld()->GetTimeSeconds();
 		const int32 Var = SoakCycle % 9;
+		// 🔴 v56 横展開: **この合成は届いていなかった。**
+		//   `FSlateApplication::ProcessKeyDownEvent` は -nullrhi の無人ランでは
+		//   実体の viewport ウィジェットが無く、**PlayerInput に到達しない**（v56 で実測）。
+		//   さらに AutoPilot（無人ランの既定 ON）が機体を動かすので、
+		//   速度は出る = **✅ が出続ける**。つまり不具合54 の恒久ゲートは、
+		//   bot の走行を「WASD が生きている」と読み替えていた。
+		//   → 実入力の入口（viewport が内部で呼ぶのと同じ）で**押し続け**、
+		//     測る前に AutoPilot を切る。
 		auto SoakSynthW = [&](bool bDown)
 		{
-			if (!FSlateApplication::IsInitialized()) { return; }
-			FKeyEvent KE(EKeys::W, FModifierKeysState(), 0, false, 0x57, 0x11);
-			if (bDown) { FSlateApplication::Get().ProcessKeyDownEvent(KE); }
-			else { FSlateApplication::Get().ProcessKeyUpEvent(KE); }
+			APlayerController* KPC = Cast<APlayerController>(GetController());
+			if (!KPC) { return; }
+			if (bDown && GEngine)
+			{
+				GEngine->Exec(GetWorld(), TEXT("xgear.AutoPilot 0"));
+			}
+			KPC->InputKey(FInputKeyParams(EKeys::W, bDown ? IE_Pressed : IE_Released,
+			                              bDown ? 1.0 : 0.0, false));
 		};
 		auto SoakClick = [&](int32 Mode)
 		{
@@ -2345,12 +2358,24 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		static double RwT = 0.0;
 		const double NowRw = GetWorld()->GetTimeSeconds();
 		const float SesRw = float(GetWorld()->GetTimeSeconds());   // LeanTest と同じ時計（world 秒）
+		// 🔴 v56 横展開: **この合成は届いていなかった。**
+		//   `FSlateApplication::ProcessKeyDownEvent` は -nullrhi の無人ランでは
+		//   実体の viewport ウィジェットが無く、**PlayerInput に到達しない**（v56 で実測）。
+		//   さらに AutoPilot（無人ランの既定 ON）が機体を動かすので、
+		//   速度は出る = **✅ が出続ける**。つまり不具合54 の恒久ゲートは、
+		//   bot の走行を「WASD が生きている」と読み替えていた。
+		//   → 実入力の入口（viewport が内部で呼ぶのと同じ）で**押し続け**、
+		//     測る前に AutoPilot を切る。
 		auto SynthW = [&](bool bDown)
 		{
-			if (!FSlateApplication::IsInitialized()) { return; }
-			FKeyEvent KE(EKeys::W, FModifierKeysState(), 0, false, 0x57, 0x11);
-			if (bDown) { FSlateApplication::Get().ProcessKeyDownEvent(KE); }
-			else { FSlateApplication::Get().ProcessKeyUpEvent(KE); }
+			APlayerController* KPC = Cast<APlayerController>(GetController());
+			if (!KPC) { return; }
+			if (bDown && GEngine)
+			{
+				GEngine->Exec(GetWorld(), TEXT("xgear.AutoPilot 0"));
+			}
+			KPC->InputKey(FInputKeyParams(EKeys::W, bDown ? IE_Pressed : IE_Released,
+			                              bDown ? 1.0 : 0.0, false));
 		};
 		if (RwPhase == 0 && SesRw >= GXGearRespawnWasdTest)
 		{
@@ -2386,7 +2411,11 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			SynthW(true);
 			UE_LOG(LogTemp, Warning, TEXT("[RWASD] P2: 復帰 → W 合成（Slate 実経路）"));
 		}
-		else if (RwPhase == 3 && NowRw - RwT > 1.5)
+		else if (RwPhase == 3 || RwPhase == 6)
+		{
+			SynthW(true);   // 押しっぱなし（1 回では次の Tick に消える）
+		}
+		if (RwPhase == 3 && NowRw - RwT > 1.5)
 		{
 			SynthW(false);
 			const float Sp = GetVelocity().Size2D() / M2CM;
@@ -2404,7 +2433,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			SynthW(true);
 			UE_LOG(LogTemp, Warning, TEXT("[RWASD] P4: 無選択復帰 → W 合成"));
 		}
-		else if (RwPhase == 6 && NowRw - RwT > 1.5)
+		if (RwPhase == 6 && NowRw - RwT > 1.5)
 		{
 			SynthW(false);
 			const float Sp = GetVelocity().Size2D() / M2CM;
