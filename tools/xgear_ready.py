@@ -486,6 +486,21 @@ def main():
         #    AI 生成クリップは前進が Hip ボーンに焼き込まれており（walk 体高比 144.7% / run 282.6%）、
         #    位置を C++ が動かす本作では二重前進 = 「動いて元の場所に戻る」になる（実測 17.6m の往復）。
         #    リポジトリの原本（82MB×5）は触らず、Saved 配下へ conform 済みの複製を作って読ませる。
+        # 🔴 v57 §5: ルナ・マータの受領物を **Guardian の取込規約へ正規化**してから conform する。
+        #   受領物は `luna_mater/rig/<素体>.glb` と `luna_mater/swim/swim.glb` で、
+        #   Guardian の `rig/<モーション>/` とは構造が違う（docs/57 §5）。
+        #   luna_intake は**パス名ではなくアニメの有無**で素体/モーションを判定するので、
+        #   両構造に当たり、追加モーションは**置くだけ**で載る（コード変更不要）。
+        #   原本は無加工（読むだけ）。
+        _luna = os.path.join(REPO, "tools", "luna_intake.py")
+        if os.path.exists(_luna):
+            _rl = run([sys.executable, _luna], timeout=300)
+            for _l in (_rl.stdout or "").splitlines():
+                if "🔴" in _l or "完了" in _l:
+                    print("  " + _l, flush=True)
+            if _rl.returncode != 0:
+                fail_with_log("5/6", "luna intake", (_rl.stdout or "") + (_rl.stderr or ""))
+
         mconf = os.path.join(REPO, "tools", "conform_motion_inplace.py")
         msrc = os.path.join(os.path.dirname(UPROJECT), "Saved", "motion_conform")
         # 🔴 v53 §3: 省略は「三条件」を満たす場合だけ。理由は必ず印字する（silent skip 禁止）。

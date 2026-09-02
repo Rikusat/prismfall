@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 144,
-  "total_bytes": 8437369004
+  "count": 148,
+  "total_bytes": 8450013500
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -574,6 +574,22 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/luna_mater/rig/A_single_tall_slender_humanoid_guardian_figure_for_Rigged_Prism_56821b2e.glb": {
+   "bytes": 3031676,
+   "sha256": "4c4420fccbcfba3113a28c582d29d67e7a509fd9c4c3e5acd395c214cf71874d",
+   "head_sha256": "e8a2aaf51da38ea730533e9d8cca6b2b0b4c2109be3797d62a7d13cf6e240eb0",
+   "tail_sha256": "9c9683dccfbcec61f9d5914fcf4a25b9fc1489aafa68dd3c9a91c20038361454",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/luna_mater/swim/swim.glb": {
+   "bytes": 3290572,
+   "sha256": "91ef854d3f693b2268ddec9c8de08eccecd06c38e61c1cdcd846a744376555ce",
+   "head_sha256": "bab3cc929326fcfe63295442e5531b44cca3a07cf3b11c2b0e287b3c093544e4",
+   "tail_sha256": "a1bec99de6d86b52867de789e8cf3945f8f50ce9e6be2b687cbb4debda8a53f8",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/pe_active/Hell_Hound/rig/walk/Hell_hound_walk.glb": {
    "bytes": 59333816,
    "sha256": "2449b6941efee6602f8f158b1ad82550e9708ad61eb3298bdb073e8171572b8a",
@@ -896,6 +912,22 @@
    "tail_sha256": "1ed5915fe5d5bd6633e88dc64503933b377531c37106d284049651b92b43aaf1",
    "class": "build",
    "recover": "conform"
+  },
+  "assets/ai_processed/guardian_motions/LUNA_01_rig.glb": {
+   "bytes": 3031676,
+   "sha256": "4c4420fccbcfba3113a28c582d29d67e7a509fd9c4c3e5acd395c214cf71874d",
+   "head_sha256": "e8a2aaf51da38ea730533e9d8cca6b2b0b4c2109be3797d62a7d13cf6e240eb0",
+   "tail_sha256": "9c9683dccfbcec61f9d5914fcf4a25b9fc1489aafa68dd3c9a91c20038361454",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/LUNA_01_swim.glb": {
+   "bytes": 3290572,
+   "sha256": "91ef854d3f693b2268ddec9c8de08eccecd06c38e61c1cdcd846a744376555ce",
+   "head_sha256": "bab3cc929326fcfe63295442e5531b44cca3a07cf3b11c2b0e287b3c093544e4",
+   "tail_sha256": "a1bec99de6d86b52867de789e8cf3945f8f50ce9e6be2b687cbb4debda8a53f8",
+   "class": "build",
+   "recover": "motion"
   },
   "assets/ai_processed/guardian_motions/SEN_CORE_KEEPER_dive.glb": {
    "bytes": 79873860,
