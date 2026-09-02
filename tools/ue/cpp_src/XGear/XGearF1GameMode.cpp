@@ -5958,33 +5958,12 @@ void AXGearF1GameMode::FireEvent(int32 Type, int32 Idx)
 		bEvtHasLoc = true;
 		EvtActiveUntil = HuntUntil;
 		SetAttract(HuntLoc, TEXT("狩場"));
-		// 予告の光 = PE の橙系（新しい色は使わない）。細柱 = 全域から視認
-		if (UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr,
-		                                               TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
-		{
-			FActorSpawnParameters SP;
-			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			AStaticMeshActor* Pl = GetWorld()->SpawnActor<AStaticMeshActor>(
-				AStaticMeshActor::StaticClass(), HuntLoc + FVector(0, 0, 45.f * M2CM),
-				FRotator::ZeroRotator, SP);
-			if (Pl)
-			{
-				Pl->SetMobility(EComponentMobility::Movable);
-				if (UStaticMeshComponent* MC = Pl->GetStaticMeshComponent())
-				{
-					MC->SetStaticMesh(Cyl);
-					MC->SetWorldScale3D(FVector(1.1f, 1.1f, 90.f));
-					MC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-					MC->SetCastShadow(false);
-					if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(
-							Pl, FLinearColor(1.8f, 0.75f, 0.15f), 2.2f))
-					{
-						MC->SetMaterial(0, Mid);
-					}
-				}
-				HuntPillar = Pl;
-			}
-		}
+		// 🔴 v56 §2（Ric 指示）: **光の柱は撤去した。**
+		//   「光の柱は不要。**光の集まりのみで狩場だとユーザーは分かる**」。
+		//   狩場の可読性は **PE の集積（階級発光の集まり）と巣リング**が担う
+		//   （docs/49 §3 で狩場 = ガーディアンの巣になり、そこに獲物が集まる設計になった時点で、
+		//     柱は「同じことを二度言う」装置になっていた）。
+		//   ここで柱を建てないことが撤去の実体。census（HuntPillar 常に無効）で検証する。
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[EVENT] 発火 HUNT_GROUND t=%.0fs — 狩場 発生予告 at (%.0f,%.0f)m（%.0fs 後に集結 / 持続 %.0fs / 中立 = 順位と無関係）"),
 		       T, HuntLoc.X / M2CM, HuntLoc.Y / M2CM, V44::HuntNoticeSec, V44::HuntDurSec);

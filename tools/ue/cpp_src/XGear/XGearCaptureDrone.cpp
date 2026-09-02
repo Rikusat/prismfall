@@ -141,6 +141,20 @@ void AXGearCaptureDrone::Setup(AXGearMob* InHeld, AXGearPawn* InOwner)
 	BalloonZCm = BodyTopCm + DRONE_BalloonRM * M2CM * DRONE_BalloonSeatK;
 
 	// バルーン（上部の的・自機色より明るく = 「ここを撃て」が遠目に分かる = §2b.2 可読性）
+	// 🔴 v56 §4（Ric 指示）: **速度減衰バルーン（的）は四足リグの活性 PE だけに付ける。**
+	//   「止まっている PE に的は不要」。二足・静止 PE に的を付けると、
+	//   撃つ理由が無い相手にまで的が付き、**的の意味（狙う価値がある）が薄まる**。
+	//   判定は「活性 PE か否か」の 1 つに閉じる（見た目の分岐を増やさない）。
+	const bool bWantBalloon = Held.IsValid() && Held->IsActivePE();
+	if (!bWantBalloon)
+	{
+		Balloon->SetVisibility(false);
+		bBalloonBurst = true;   // 的が無い = 撃ち落とし対象にならない（判定も外す）
+		UE_LOG(LogTemp, Log,
+		       TEXT("[NET] バルーンなし（活性 PE ではない = %s）— 的は活性のみ（v56 §4）"),
+		       Held.IsValid() ? *Held->ModelKey : TEXT("?"));
+	}
+	if (bWantBalloon)
 	if (UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
 	{
 		Balloon->SetStaticMesh(Sph);
@@ -152,6 +166,11 @@ void AXGearCaptureDrone::Setup(AXGearMob* InHeld, AXGearPawn* InOwner)
 		{
 			Balloon->SetMaterial(0, BMid);   // 的の示し（過剰ブルームを避ける）
 		}
+		// 🔴 §4 の**陽性側**も必ず出す。「付かない」だけを記録すると、
+		//   全部付かなくなっていても census が緑に見える（片側だけの検査は嘘をつく）。
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[NET] バルーンあり（活性 PE = %s）— 的は活性のみ（v56 §4）"),
+		       Held.IsValid() ? *Held->ModelKey : TEXT("?"));
 	}
 
 	// 吊り網（本体 → PE の光条・毎 Tick 端点を合わせる）
