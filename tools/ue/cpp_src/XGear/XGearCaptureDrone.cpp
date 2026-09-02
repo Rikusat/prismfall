@@ -141,20 +141,19 @@ void AXGearCaptureDrone::Setup(AXGearMob* InHeld, AXGearPawn* InOwner)
 	BalloonZCm = BodyTopCm + DRONE_BalloonRM * M2CM * DRONE_BalloonSeatK;
 
 	// バルーン（上部の的・自機色より明るく = 「ここを撃て」が遠目に分かる = §2b.2 可読性）
-	// 🔴 v56 §4（Ric 指示）: **速度減衰バルーン（的）は四足リグの活性 PE だけに付ける。**
-	//   「止まっている PE に的は不要」。二足・静止 PE に的を付けると、
-	//   撃つ理由が無い相手にまで的が付き、**的の意味（狙う価値がある）が薄まる**。
-	//   判定は「活性 PE か否か」の 1 つに閉じる（見た目の分岐を増やさない）。
-	const bool bWantBalloon = Held.IsValid() && Held->IsActivePE();
-	if (!bWantBalloon)
-	{
-		Balloon->SetVisibility(false);
-		bBalloonBurst = true;   // 的が無い = 撃ち落とし対象にならない（判定も外す）
-		UE_LOG(LogTemp, Log,
-		       TEXT("[NET] バルーンなし（活性 PE ではない = %s）— 的は活性のみ（v56 §4）"),
-		       Held.IsValid() ? *Held->ModelKey : TEXT("?"));
-	}
-	if (bWantBalloon)
+	// 🔴 v56.1 取り違えの是正（Ric 裁定）: **ここに §4 を当てたのは誤りだった。**
+	//   「的」には**別物が 2 つ**ある:
+	//     ① 沈静化の的 = **地上の活性 PE の上**（AXGearMob::ActiveTargetComp / docs/51 §2）
+	//        … Ric の §4「止まっている PE に的は不要」が指していたのはこちら。
+	//        こちらは `IsActiveTargetLive() = bActivePE && !bTargetPopped` で
+	//        **元から活性 PE 限定**であり、そもそも何もする必要が無かった。
+	//     ② 撃墜の的 = **捕獲ドローンの上・輸送中**（この Balloon / docs/39 §2a）
+	//        … Ric 自身が設計した**奪取動線の中核**（撃ち落とし → 奪取権 8s / docs/46 §3）。
+	//   私は §4 を ② に当てた。結果、バルーンの 97% が消え、
+	//   **撃墜 71 回 → 0〜3 回 / 奪取成立 4 回 → 0 回**（実測 3 ラン）で
+	//   奪い合いの経済が丸ごと止まった。
+	//   → ② は **全ての捕獲で必ず付く**（活性・非活性を問わない / PE のフラグに依存しない）。
+	//     地上の的（①）は §4 どおり活性のみのまま = 二足・静止 PE には付かない。
 	if (UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
 	{
 		Balloon->SetStaticMesh(Sph);
@@ -166,11 +165,13 @@ void AXGearCaptureDrone::Setup(AXGearMob* InHeld, AXGearPawn* InOwner)
 		{
 			Balloon->SetMaterial(0, BMid);   // 的の示し（過剰ブルームを避ける）
 		}
-		// 🔴 §4 の**陽性側**も必ず出す。「付かない」だけを記録すると、
-		//   全部付かなくなっていても census が緑に見える（片側だけの検査は嘘をつく）。
+		// v56.1: **輸送中の的は捕獲したら必ず付く**（PE の活性に依存しない）。
+		//   ここが欠けると docs/46 §3 の「撃ち落とし → 奪取」の入口が塞がる。
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[NET] バルーンあり（活性 PE = %s）— 的は活性のみ（v56 §4）"),
-		       Held.IsValid() ? *Held->ModelKey : TEXT("?"));
+		       TEXT("[NET] 輸送バルーン付与（%s / 活性=%d）— 撃墜の的は**全捕獲で必ず**付く"
+		            "（奪取動線 docs/39 §2a・46 §3）"),
+		       Held.IsValid() ? *Held->ModelKey : TEXT("?"),
+		       (Held.IsValid() && Held->IsActivePE()) ? 1 : 0);
 	}
 
 	// 吊り網（本体 → PE の光条・毎 Tick 端点を合わせる）

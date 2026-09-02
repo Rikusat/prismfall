@@ -132,6 +132,7 @@ public:
 	void TickDebrisShot(float Dt);   // v56 §3: 粒の実写リグ
 	// v55 §2a: 粒の接地の機械判定（docs/54 §4「浮遊・埋没 0」）
 	void LogDebrisGrounding(const TCHAR* Why);
+	void LogTargetSeparation(const TCHAR* Why);   // v56.1: ①地上の的 / ②輸送の的 を別々に数える
 	float DebrisAuditT = 0.f;
 	int32 LidShotStep = -1;
 	float LidShotT = 0.f;

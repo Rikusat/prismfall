@@ -290,6 +290,13 @@ static FAutoConsoleVariableRef CVarXGearLidPreset(
 	TEXT("xgear.LidPreset"), GXGearLidPreset,
 	TEXT("王の蓋の見え 3 案（0=控えめ / 1=標準 / 2=強い）— docs/54 §1e"), ECVF_Default);
 
+// v56.1: 活性 PE の生成スイッチ（1 = 既定 / 0 = 生まれない = ①の的が 0 になる）
+static int32 GXGearActivePE = 1;
+static FAutoConsoleVariableRef CVarXGearActivePE(
+	TEXT("xgear.ActivePE"), GXGearActivePE,
+	TEXT("1 = 活性 PE あり（既定）/ 0 = 無し。①地上の的 と ②輸送の的 の独立を示す A/B 用"),
+	ECVF_Default);
+
 static float GXGearKingLidAlt = 240.f;
 static FAutoConsoleVariableRef CVarXGearKingLidAlt(
 	TEXT("xgear.KingLidAlt"), GXGearKingLidAlt,
@@ -860,6 +867,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	{
 		DebrisAuditT = 0.f;
 		LogDebrisGrounding(TEXT("定期"));
+		LogTargetSeparation(TEXT("定期"));
 	}
 	TickBounty(DeltaSeconds);       // v32 §3: 賞金首（1位 60s 連続 = 隠せない金）
 	TickRevengeRing();              // v32 §5: リベンジマーク（自分にしか見えない赤い細環）
@@ -3678,6 +3686,14 @@ void AXGearF1GameMode::TickActivePE(float Dt)
 	{
 		if (It->IsActivePE() && It->MobState != EMobState::Dead) { ++NLive; }
 	}
+	// 🔴 v56.1: **①地上の的 と ②輸送の的 が独立であることの A/B 用スイッチ。**
+	//   0 にすると活性 PE が生まれない = ①が 0 になる。
+	//   このとき②（捕獲ドローンのバルーン）が**変わらない**ことを示せば、
+	//   両者が波及し合わない別エンティティであることの機械証明になる。
+	if (GXGearActivePE == 0)
+	{
+		return;
+	}
 	// 同時 1〜3 体（幕の進行で増える = 中盤の密度を上げる）
 	const int32 Want = FMath::Clamp(
 		V52::ActiveMin + int32((T - V52::ActiveFromSec) / 90.f), V52::ActiveMin, V52::ActiveMax);
@@ -4956,6 +4972,32 @@ AXGearOrb* AXGearF1GameMode::SpawnOrbAt(const FVector& Loc, const FString& Tag, 
 //   同じ穴に落ちるので、**底面と地面の差を全粒ぶん数える**。
 //   ⚠ 静止していない粒（落下中）は判定対象外 — 落ちている途中は浮いていて当然。
 //     ただし「いつまでも静止しない粒」も欠陥なので、未静止数も併記する。
+// 🔴 v56.1: **「的」は 2 つある。別々に数える。**
+//   ① 地上の的 = 活性 PE の上（AXGearMob::ActiveTargetComp / docs/51 §2）— 活性のみ
+//   ② 輸送の的 = 捕獲ドローンの上（AXGearCaptureDrone::Balloon / docs/39 §2a）— 全捕獲
+//   v56 で私はこの 2 つを取り違え、Ric の「§4 地上の的は活性のみ」を②に当てて
+//   奪取経済を止めた。**合算で数えていたら気づけない**（類型 C）。
+void AXGearF1GameMode::LogTargetSeparation(const TCHAR* Why)
+{
+	int32 NGround = 0, NGroundNonActive = 0, NTransport = 0;
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		if (It->MobState == EMobState::Dead) { continue; }
+		if (It->IsActiveTargetLive()) { ++NGround; }
+		if (!It->IsActivePE() && It->IsActiveTargetLive()) { ++NGroundNonActive; }
+	}
+	for (TActorIterator<AXGearCaptureDrone> It(GetWorld()); It; ++It)
+	{
+		if (It->IsBalloonLive()) { ++NTransport; }
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[FEAT] v56.1 的の分離（%s）: ①地上（活性 PE）%d 体〔非活性に付いた数 %d = 0 が条件〕"
+	            " / ②輸送（捕獲ドローン）%d 基 ｜ 活性 PE 生成 %s %s"),
+	       Why, NGround, NGroundNonActive, NTransport,
+	       GXGearActivePE ? TEXT("ON") : TEXT("OFF（A/B）"),
+	       (NGroundNonActive == 0) ? TEXT("✅") : TEXT("🔴 地上の的が非活性 PE に付いている"));
+}
+
 void AXGearF1GameMode::LogDebrisGrounding(const TCHAR* Why)
 {
 	int32 N = 0, NSettled = 0, NFloat = 0, NBuried = 0;
