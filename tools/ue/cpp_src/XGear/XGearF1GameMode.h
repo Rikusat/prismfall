@@ -129,6 +129,7 @@ public:
 	void TickPodTest(float Dt);
 	// v55 §1e: 蓋の実写リグ（裏面検査 3 角度 + タイトル背景 3 案 を **1 ラン**で撮る）
 	void TickLidShot(float Dt);
+	void TickDebrisShot(float Dt);   // v56 §3: 粒の実写リグ
 	// v55 §2a: 粒の接地の機械判定（docs/54 §4「浮遊・埋没 0」）
 	void LogDebrisGrounding(const TCHAR* Why);
 	float DebrisAuditT = 0.f;
@@ -450,7 +451,9 @@ private:
 	void SpawnChordWalls(int32 Idx, bool bBlocking);
 	void CloseChord(int32 Idx);
 	void SpawnEconomy();            // オーブ / 機雷の初期配置
-	class AXGearOrb* SpawnOrbAt(const FVector& Loc, const FString& Tag, float LifeSec = 0.f);
+	// v56 §3: SizeM = 粒の見かけの大きさ[m]（0 = 既定）。執行元の evo で決まる。
+	class AXGearOrb* SpawnOrbAt(const FVector& Loc, const FString& Tag, float LifeSec = 0.f,
+	                            float SizeM = 0.f);
 public:
 	// 🔴 v25「ミイラ取りがミイラになる」: 執行地点にオーブを落とす。
 	//    強化したければ**誰かが執行された現場**へ行くしかない = 漁夫の利に物理的な危険を伴わせる

@@ -852,6 +852,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickNestEscape(DeltaSeconds);   // v49 §2b.2: 脱出可能性リグ（xgear.NestEscapeTest）
 	TickPodTest(DeltaSeconds);      // v49 §6: ポッド帳簿リグ（xgear.PodTest）
 	TickLidShot(DeltaSeconds);      // v55 §1e: 蓋の実写リグ（xgear.LidShot）
+	TickDebrisShot(DeltaSeconds);   // v56 §3: 粒の実写リグ（xgear.DebrisShot）
 	// 🔴 v55 §2a: 粒の接地は**常設**で数える。不具合59 は「見た目の欠陥」なので、
 	//   リグを回した時だけ測ると、通常ランでの退行に気づけない（v53 の [PERFFLOOR] と同じ思想）。
 	DebrisAuditT += DeltaSeconds;
@@ -3909,6 +3910,40 @@ namespace
 	constexpr float kLidShotHold = 6.f;   // 1 段の保持（撮影は各段の中央で撮る）
 }
 
+// v56 §3: 粒の実写リグ。**執行と同じドロップを自機の眼前に起こす**。
+//   実戦の執行はどこで起きるか分からず、カメラが向いている保証が無い
+//   （= 「出ていない」のか「写っていない」のかが判らない = v25 §15.5 の型）。
+static float GXGearDebrisShot = 0.f;
+static FAutoConsoleVariableRef CVarXGearDebrisShot(
+	TEXT("xgear.DebrisShot"), GXGearDebrisShot,
+	TEXT("rig: この実秒に自機の眼前へ執行ドロップを起こす（v56 §3 の実写）"), ECVF_Default);
+
+void AXGearF1GameMode::TickDebrisShot(float Dt)
+{
+	if (GXGearDebrisShot <= 0.f || GetWorld()->GetTimeSeconds() < GXGearDebrisShot)
+	{
+		return;
+	}
+	GXGearDebrisShot = 0.f;
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P)
+	{
+		return;
+	}
+	const FVector At = P->GetActorLocation() + P->GetActorForwardVector() * 6.f * M2CM;
+	DropOrbsAt(At, 3, TEXT("v56 粒の実写リグ"));   // evo3 = 最大サイズ・最多数で撮る
+	// 🔴 実写のための構図も**リグが決める**（毎回同じ絵が撮れないと検査にならない）。
+	//   自機を隠して見下ろす = 粒が確実に画角へ入る（v55 の蓋リグと同じ流儀）。
+	P->SetActorHiddenInGame(true);
+	if (GEngine)
+	{
+		GEngine->Exec(GetWorld(), TEXT("xgear.CamPitch -32"));
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[ORB] v56 実写リグ: 自機の 6m 前方へ執行ドロップ（evo3）+ 自機を隠して見下ろす"));
+}
+
 void AXGearF1GameMode::TickLidShot(float Dt)
 {
 	if (GXGearLidShot <= 0.f)
@@ -4883,7 +4918,8 @@ void AXGearF1GameMode::CloseChord(int32 Idx)
 // 🔴 実測: SpawnActor は **BeginPlay をその場で走らせる**ため、後から SpawnTag を代入しても
 //    ログには既定値が出る（v12 初回ランで JURBOUND が CHORD と記録された）。
 //    → SpawnActorDeferred で **タグを設定してから FinishSpawning** する。
-AXGearOrb* AXGearF1GameMode::SpawnOrbAt(const FVector& Loc, const FString& Tag, float LifeSec)
+AXGearOrb* AXGearF1GameMode::SpawnOrbAt(const FVector& Loc, const FString& Tag, float LifeSec,
+                                        float SizeM)
 {
 	const FTransform TF(FRotator::ZeroRotator, Loc);
 	if (AXGearOrb* O = GetWorld()->SpawnActorDeferred<AXGearOrb>(
@@ -4892,6 +4928,7 @@ AXGearOrb* AXGearF1GameMode::SpawnOrbAt(const FVector& Loc, const FString& Tag, 
 	{
 		O->SpawnTag = Tag;
 		O->LifeSec = LifeSec;
+		O->SizeM = SizeM;   // v56 §3: BeginPlay 前に入れる（Deferred の意味）
 		// v25: 定期湧きは廃止したので、残る全てのオーブは**一度きり**（v31 RAIN = オーブ雨も同様）
 		O->bOneShot = (Tag == TEXT("DROP") || Tag == TEXT("SEED") || Tag == TEXT("RAIN"));
 		O->FinishSpawning(TF);
@@ -4919,6 +4956,12 @@ void AXGearF1GameMode::LogDebrisGrounding(const TCHAR* Why)
 {
 	int32 N = 0, NSettled = 0, NFloat = 0, NBuried = 0;
 	float WorstFloat = 0.f, WorstBuried = 0.f;
+	// 🔴 v56 §3: **種別ごと**に数える。v55 の census は全 AXGearOrb をまとめて数えていたので、
+	//   「執行ドロップ（DROP）が出ているか」を単独では一度も測っていなかった
+	//   （RAIN/SEED が居れば数は埋まる）。数えている対象を分けないと、
+	//   「粒はある」と「執行の粒はある」が混ざる。
+	int32 NDrop = 0, NRain = 0, NOther = 0;
+	float MinSizeM = 1e9f, MaxSizeM = 0.f;
 	for (TActorIterator<AXGearOrb> It(GetWorld()); It; ++It)
 	{
 		AXGearOrb* O = *It;
@@ -4933,6 +4976,14 @@ void AXGearF1GameMode::LogDebrisGrounding(const TCHAR* Why)
 			continue;
 		}
 		++N;
+		if (O->SpawnTag == TEXT("DROP")) { ++NDrop; }
+		else if (O->SpawnTag == TEXT("RAIN")) { ++NRain; }
+		else { ++NOther; }
+		{
+			const float SzM = O->VisualSizeM();
+			MinSizeM = FMath::Min(MinSizeM, SzM);
+			MaxSizeM = FMath::Max(MaxSizeM, SzM);
+		}
 		if (!O->IsSettled())
 		{
 			continue;
@@ -4960,11 +5011,21 @@ void AXGearF1GameMode::LogDebrisGrounding(const TCHAR* Why)
 		: (N == 0)      ? TEXT("—（粒なし）")
 		: (NFloat == 0 && NBuried == 0) ? TEXT("✅")
 		                               : TEXT("🔴 不具合59 未解決");
+	// 🔴 v56 §3: **見えるか**も併記する。「在る・接地している」は真でも、
+	//   0.18m は 20m 先で視直径 0.5° = 数ピクセルで**人間には見えない**（不具合60 の正体）。
+	const float SeeDeg = (MaxSizeM > 0.f)
+		? 2.f * FMath::RadiansToDegrees(FMath::Atan2(MaxSizeM * 0.5f, V56::DebrisSeeDistM))
+		: 0.f;
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[FEAT] v55 粒の接地（%s）: 全 %d / 静止 %d / **浮遊 %d（最悪 +%.1fcm）/ "
-	            "埋没 %d（最悪 %.1fcm）** 許容 ±%.0fcm %s"),
-	       Why, N, NSettled, NFloat, WorstFloat, NBuried, WorstBuried, V55::DebrisGapTolCm,
-	       Verdict);
+	       TEXT("[FEAT] v56 粒（%s）: 全 %d〔DROP %d / RAIN %d / 他 %d〕/ 静止 %d / "
+	            "浮遊 %d（最悪 +%.1fcm）/ 埋没 %d（最悪 %.1fcm）%s ｜ "
+	            "大きさ %.2f〜%.2fm → %.0fm 先で視直径 %.2f° %s"),
+	       Why, N, NDrop, NRain, NOther, NSettled,
+	       NFloat, WorstFloat, NBuried, WorstBuried, Verdict,
+	       (MinSizeM > 1e8f ? 0.f : MinSizeM), MaxSizeM, V56::DebrisSeeDistM, SeeDeg,
+	       (N == 0) ? TEXT("")
+	                : (SeeDeg >= V56::DebrisSeeMinDeg ? TEXT("✅ 見える")
+	                                                  : TEXT("🔴 小さすぎて見えない")));
 }
 
 void AXGearF1GameMode::SpawnMineAt(const FVector& Loc, const FString& Tag)
@@ -4999,7 +5060,7 @@ void AXGearF1GameMode::DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHA
 			: ORB_DropSpreadM * M2CM * (0.35f + 0.65f * float(i % 3) / 2.f);
 		if (AXGearOrb* D = SpawnOrbAt(
 				FVector(Loc.X + R * FMath::Cos(A), Loc.Y + R * FMath::Sin(A), Loc.Z + 0.6f * M2CM),
-				TEXT("DROP"), ORB_DropLifeSec))
+				TEXT("DROP"), ORB_DropLifeSec, V56::DebrisSizeForEvo(EvoStage)))
 		{
 			D->SetWorth(WorthEach);
 		}

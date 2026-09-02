@@ -43,6 +43,10 @@ public:
 
 	// 散布の初速（執行点から飛散 → 転がって停止 の物理感）
 	void LaunchScatter(const FVector& Vel);
+	// v56 §3: 個体の見かけの大きさ[m]（執行された機体の evo で決まる）。
+	//   BeginPlay より**前**に入れる必要があるので SpawnActorDeferred の間に設定する。
+	float SizeM = 0.f;   // 0 = 既定（DEBRIS_RadiusM）
+	float VisualSizeM() const;   // 実際に使われている見かけの大きさ[m]
 
 	// 生成側（GameMode）が付ける区分。ログと配置意図の突合用
 	UPROPERTY(EditAnywhere, Category = "XGear")

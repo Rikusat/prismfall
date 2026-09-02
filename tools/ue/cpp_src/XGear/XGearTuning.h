@@ -631,6 +631,26 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float ActiveClaimSec = 8.f;  // 沈静させた者の優先権
 		constexpr float TargetRM     = 1.1f;   // 的の判定半径[m]（バルーン文法）
 	}
+	// ================= 🔴 v56（docs/55）= タイトル / ルナ・マータ / 修復三件 =================
+	namespace V56
+	{
+		// ---- §3 残骸粒（不具合60）----
+		// 🔴 なぜ大きくするのか: v55 の粒は **0.18m**。20m 先では視直径 0.5° = 数ピクセルで、
+		//   「在る・接地している」が真でも**人間には見えない**。
+		//   v55 の census は存在と接地を正しく測っており嘘は無かったが、
+		//   **見えるかどうかは誰も測っていなかった**（docs/13 §17.1「検査対象 ≠ 体感対象」）。
+		//   Ric 指示 = 0.35〜0.5m 級。執行された機体の evo が大きいほど残骸も大きい（R-3 の系譜）。
+		constexpr float DebrisSizeEvo1 = 0.35f;
+		constexpr float DebrisSizeEvo2 = 0.42f;
+		constexpr float DebrisSizeEvo3 = 0.50f;
+		inline float DebrisSizeForEvo(int32 Evo)
+		{
+			return (Evo <= 1) ? DebrisSizeEvo1 : (Evo == 2 ? DebrisSizeEvo2 : DebrisSizeEvo3);
+		}
+		// 検査: 「見える」の下限。執行点から 20m の距離で確保したい視直径[度]
+		constexpr float DebrisSeeDistM   = 20.f;
+		constexpr float DebrisSeeMinDeg  = 0.9f;
+	}
 	// ================= 🔴 v55（docs/54）= 王の蓋 / 残骸粒 / シールド =================
 	// 🔴 ここも**見えと読みやすさ**が主。判定値に触るのは §3 の耐久（2→3）だけで、
 	//    それは docs/54 §3 で Ric が明示的に指定した値（本書記載は承認済み）。

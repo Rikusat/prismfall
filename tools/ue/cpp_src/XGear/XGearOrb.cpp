@@ -7,6 +7,7 @@
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
+#include "XGearMob.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
 #include "XGearVfx.h"   // XGearMakeGlowMid（粒のエミッシブ = 自機色ではなく進化色）
@@ -97,7 +98,9 @@ void AXGearOrb::BeginPlay()
 		else
 		{
 			// 細長い破片（縦 = 2R・幅 = R）。球のような塊感を出さない
-			Mesh->SetWorldScale3D(FVector(DEBRIS_RadiusM, DEBRIS_RadiusM, DEBRIS_RadiusM * 2.f));
+			//   v56 §3: 大きさは執行元の evo で決まる（SizeM）。0 = 従来値。
+			const float RM = (SizeM > 0.f) ? SizeM : DEBRIS_RadiusM;
+			Mesh->SetWorldScale3D(FVector(RM, RM, RM * 2.f));
 		}
 		// 🔴 §2b「同じ形が並ばないようにする」: 個体ごとに回転 ±全周・スケール ±20%。
 		//   決定論的（連番）にするのは、実写と検査が**再現する**ようにするため。
@@ -157,17 +160,34 @@ float AXGearOrb::GroundZAt(float X, float Y, FVector* OutNormal) const
 	                                        FVector(X, Y, GetActorLocation().Z - 4000.f),
 	                                        ECC_Visibility, P))
 	{
+		// 🔴 v56 §3: 「地面」= **その粒が実際に載っている面**。
+		//   v55 は XG_DECK だけを地面としたが、粒が大きくなると（0.35〜0.5m）
+		//   段差・小物の上に載った個体が「30cm 浮いている」と誤報告された。
+		//   一方で**動く物（機体・PE・他の粒）の天面**を地面と誤認するのは避けたい
+		//   （v55 で実際に -54cm の誤報告を出した）。
+		//   → **動く物だけを除外し、残りの最初のヒットを地面とする。**
 		for (const FHitResult& H : Hits)
 		{
 			const AActor* A = H.GetActor();
-			if (A && A->ActorHasTag(FName(TEXT("XG_DECK"))))
+			if (!A)
 			{
-				if (OutNormal)
-				{
-					*OutNormal = H.ImpactNormal;
-				}
-				return H.ImpactPoint.Z;
+				continue;
 			}
+			// 🔴 除外するのは**動き続ける物**だけ（機体・PE）。
+			//   他の粒は**静止して積まれている**ので、その上に載るのは正当な接地である。
+			//   ここを除外すると、粒が粒の上に載っただけで「20〜27cm 浮いている」と
+			//   誤報告される（実測: 差が粒の大きさの 0.6 倍にきれいに比例していた
+			//   = 段差ではなく**積み重なり**だと分かった）。
+			//   自分自身はクエリ側で既に除外済み。
+			if (A->IsA(AXGearPawn::StaticClass()) || A->IsA(AXGearMob::StaticClass()))
+			{
+				continue;
+			}
+			if (OutNormal)
+			{
+				*OutNormal = H.ImpactNormal;
+			}
+			return H.ImpactPoint.Z;
 		}
 		// デッキが見つからない構図（旧マップ等）は最初のヒットへ退避（黙って 0 を返さない）
 		if (OutNormal)
@@ -194,14 +214,19 @@ float AXGearOrb::GroundOffsetCm() const
 		const float BottomZ = B.Origin.Z - B.BoxExtent.Z;
 		return GetActorLocation().Z - BottomZ + 2.f;   // +2cm クリアランス（Z ファイト回避）
 	}
-	return DEBRIS_RadiusM * M2CM;
+	return ((SizeM > 0.f) ? SizeM : DEBRIS_RadiusM) * M2CM;
+}
+
+float AXGearOrb::VisualSizeM() const
+{
+	return (SizeM > 0.f) ? SizeM : DEBRIS_RadiusM;
 }
 
 float AXGearOrb::GroundGapCm() const
 {
 	const FVector L = GetActorLocation();
 	const float GZ = GroundZAt(L.X, L.Y);
-	float BottomZ = L.Z - DEBRIS_RadiusM * M2CM;
+	float BottomZ = L.Z - ((SizeM > 0.f) ? SizeM : DEBRIS_RadiusM) * M2CM;
 	if (Mesh && Mesh->GetStaticMesh())
 	{
 		const FBoxSphereBounds B = Mesh->Bounds;
@@ -309,6 +334,15 @@ void AXGearOrb::Tick(float DeltaSeconds)
 		// 静止した瞬間に**個体ごとの向き**で寝かせる（同じ形・同じ向きが並ばない = §2b）
 		bLaidDown = true;
 		Mesh->SetRelativeRotation(FRotator(VarPitch * 0.25f, VarSpin, 74.f));
+		// 🔴 v56: **寝かせたあとに置き直す。**
+		//   接地は「バウンズ底面」で決めているのに、寝かせる回転（roll 74°）を
+		//   置いたあとに掛けていたため、バウンズが変わって底面が浮いた。
+		//   粒を 0.18m → 0.35〜0.5m に大きくしたことで、この誤差が
+		//   許容 12cm を超えて表面化した（実測: 浮きが大きさの約 0.6 倍にきれいに比例）。
+		//   = **順序の誤り**。回転 → 再接地の順にする。
+		Mesh->UpdateBounds();
+		const FVector L2 = GetActorLocation();
+		SetActorLocation(FVector(L2.X, L2.Y, GroundZAt(L2.X, L2.Y) + GroundOffsetCm()));
 	}
 
 	if (PillarTimer > 0.f)
