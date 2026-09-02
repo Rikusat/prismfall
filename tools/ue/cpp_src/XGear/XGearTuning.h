@@ -677,6 +677,13 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float DebrisGapTolCm = 12.0f;  // 🔴 検査の許容: 底面と地面の差（浮遊/埋没 0 の定義）
 
 		// ---- §3 シールドの 3 段化（docs/54 §3・Ric 指定）----
+		// 🔴 **裁定済み（Ric 2026-09-02 / docs/54 §3a）。自由なチューニング値ではない。**
+		//   根拠 = **色の 3 段と耐久の 3 発は不可分**。2 にすると展開した瞬間から「黄」になり、
+		//   プレイヤーは「安定（自機色）」を一度も見ない = 残数が読めない問題の是正が薄まる。
+		//   経済 A/B（v55・各 4 本）は 奪取 2.0 対 3.8 で**どちらも合格**だが n=4 で有意差なし
+		//   → 経済ではなく**色の設計整合**で決めた、という構造の裁定。
+		//   ⚠ ここを変えるなら **ShieldTierName と RefreshShieldVisual の段も同時に書き直すこと**
+		//     （表と耐久はセット）。A/B は `xgear.ShieldHits` で再ビルドなしにできる。
 		constexpr int32 ShieldHits3   = 3;      // 2 → 3（1 発で割れる心もとなさの解消）
 		constexpr float ShieldFlashSec= 0.35f;  // 被弾の波紋（一瞬の衝撃波）
 		constexpr float ShieldBlinkHz = 5.0f;   // 残 1 の明滅
