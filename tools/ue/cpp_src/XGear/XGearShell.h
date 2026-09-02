@@ -76,6 +76,17 @@ public:
 	//   「画面も出ない・キーも効かない」= 導線が切れた。
 	//   時刻ではなく**状態**で判定する（同じ前提を 3 箇所に書かない）。
 	static bool GearSelectOpen(const UWorld* W);
+	// 🔴 v56 §1c: タイトル背景 = **王の蓋を真下から見上げた構図**。
+	//   v55 で 3 案を作ったのに Ric のタイトルが変わらなかった真因はここ:
+	//   蓋は**王のスケジュール（試合 t=60）**が生む一方、シェルは MATCH まで
+	//   セッション時計を止めている（v54 §0a）。つまりタイトルでは**時計が動かない =
+	//   蓋が永久に生まれない**。`xgear.LidPreset` は存在しない蓋の見えを変えていた。
+	//   → タイトル専用に蓋を建て、離れるときに畳む（試合側の蓋には触らない）。
+	void EnsureTitleLid();
+	void DropTitleLid();
+	TWeakObjectPtr<class AXGearKingLid> TitleLid;
+	FVector TitleCamSave = FVector::ZeroVector;
+	bool bTitleCamSaved = false;
 	// シェルが有効か（xgear.Shell 0 なら false = 従来どおり最初から試合）
 	static bool ShellEnabled();
 

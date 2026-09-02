@@ -51,6 +51,11 @@ protected:
 	virtual void OnButton(int32 Idx) {}     // 派生がここで反応する（フォーカスは基底が返し済み）
 	virtual const TCHAR* ScreenName() const { return TEXT("SHELL"); }
 	virtual bool WantZodiac() const { return true; }
+	// 🔴 v56 §1b: **全面の下地（青幕）を出すか。**
+	//   Ric「薄い青の幕は不要 → 削除」。タイトルは**世界を見せる画面**なので、
+	//   世界の上に半透明の板を敷くと、そこで世界観の提示が死ぬ。
+	//   メニュー系（文字を読ませる画面）では従来どおり敷く。
+	virtual bool WantInk() const { return true; }
 	virtual bool WantStreaks() const { return true; }
 
 	UTextBlock* MkText(const TCHAR* Name, int32 Size, const FLinearColor& Col);
@@ -88,6 +93,7 @@ protected:
 	virtual void BuildScreen() override;
 	virtual void OnButton(int32 Idx) override;
 	virtual const TCHAR* ScreenName() const override { return TEXT("TITLE"); }
+	virtual bool WantInk() const override { return false; }   // v56 §1b: 青幕を敷かない
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& G, const FSlateRect& Cull,
 	                          FSlateWindowElementList& Out, int32 Layer,
 	                          const FWidgetStyle& Style, bool bParentEnabled) const override;

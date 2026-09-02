@@ -11,6 +11,7 @@
 #include "XGearPlatform.h"
 #include "XGearShellWidgets.h"
 #include "GameFramework/PlayerInput.h"   // v56 §5: FInputKeyParams（実入力の入口）
+#include "XGearKingLid.h"
 #include "XGearVSGameMode.h"   // §4 リマッチ probe: セッション時計が進むかを測る
 
 // ---------------------------------------------------------------- cvar（§0b の逃げ道）
@@ -91,7 +92,8 @@ bool AXGearShell::ShellEnabled()
 const TArray<FXGearModeDef>& AXGearShell::Modes()
 {
 	static TArray<FXGearModeDef> M = {
-		{TEXT("SURVIVAL_RUSH"), TEXT("SURVIVAL RUSH"),
+		// 🔴 v56 §1a: **PRISMFALL はゲームモード名**（タイトルは X-GEAR）。
+		{TEXT("PRISMFALL"), TEXT("PRISMFALL"),
 		 TEXT("光る獲物を狩り、奪い、王の刻を生き残る"), TEXT("7 PLAYERS"), TEXT("6:00"), true},
 		{TEXT("TIME_ATTACK"), TEXT("TIME ATTACK"),
 		 TEXT("単独走行での最速記録"), TEXT("1 PLAYER"), TEXT("--:--"), false},
@@ -128,6 +130,11 @@ const TCHAR* AXGearShell::StateName(EXGearShellState S)
 //    理由を必ず添える = 後から「なぜここに来たか」がログで読める。
 void AXGearShell::Transition(EXGearShellState To, const TCHAR* Why)
 {
+	// v56 §1c: タイトルを離れるときは蓋を畳み、カメラと機体を戻す
+	if (State == EXGearShellState::Title && To != EXGearShellState::Title)
+	{
+		DropTitleLid();
+	}
 	if (To == State)
 	{
 		return;
@@ -210,6 +217,89 @@ void AXGearShell::ReturnFocusToViewport(const TCHAR* Why)
 }
 
 // ---------------------------------------------------------------- 試合への最小の作用（§0a）
+// v56 §1c: 蓋の案は F1GameMode 側の cvar なので、コンソール変数から読む
+//   （static をヘッダへ引き出すより、値の持ち主を 1 つに保つ）
+static int32 XGearLidPresetNow()
+{
+	if (IConsoleVariable* CV = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.LidPreset")))
+	{
+		return CV->GetInt();
+	}
+	return 1;
+}
+
+// 🔴 v56 §1c: タイトル背景の「王の顕現」。
+//   蓋は本来**王のスケジュール（試合 t=60）**が生むが、シェルは MATCH まで
+//   セッション時計を止めているので、タイトルでは永久に生まれない。
+//   ここでタイトル専用の蓋を建て、離れるときに畳む（試合側の蓋には触らない = §0a）。
+void AXGearShell::EnsureTitleLid()
+{
+	if (TitleLid.IsValid())
+	{
+		return;
+	}
+	// 🔴 タイトルは**高度を下げて迫らせる**（試合の 240m のままだと視直径 28° で小さい）。
+	//   §1c「画面の大半を蓋の下面が占める」= 130m で約 50°。
+	//   これはタイトル専用の見えであり、試合の蓋（240m）には触らない。
+	AXGearKingLid* L = AXGearKingLid::SpawnLid(GetWorld(), 130.f);
+	if (!L)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[SHELL] 🔴 タイトルの蓋を建てられない"));
+		return;
+	}
+	TitleLid = L;
+	L->SetPreset(XGearLidPresetNow());
+	L->SetForceOpen(true);          // 開いた蓋＝奥の眼が見える（§1c「眼を必ず出す」）
+	// 真下から見上げる構図: 機体を中心（0,0）へ寄せ、隠し、カメラを上へ向ける。
+	//   機体はタイトル中どのみち凍結されているので、動かしても試合に影響しない。
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (APawn* P = PC->GetPawn())
+		{
+			if (!bTitleCamSaved)
+			{
+				TitleCamSave = P->GetActorLocation();
+				bTitleCamSaved = true;
+			}
+			P->SetActorLocation(FVector(0.f, 0.f, TitleCamSave.Z));
+			P->SetActorHiddenInGame(true);
+		}
+	}
+	if (GEngine)
+	{
+		// 仰角は 88°（ほぼ真上）。84° だとスプリングアームの後退分だけ蓋が画面の隅へ寄る。
+		GEngine->Exec(GetWorld(), TEXT("xgear.CamPitch 88"));
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[FEAT] v56 タイトル背景: 王の蓋を建てて真下から見上げる（案 %d / 青幕なし）"),
+	       XGearLidPresetNow());
+}
+
+void AXGearShell::DropTitleLid()
+{
+	if (AXGearKingLid* L = TitleLid.Get())
+	{
+		L->Destroy();
+	}
+	TitleLid = nullptr;
+	if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+	{
+		if (APawn* P = PC->GetPawn())
+		{
+			P->SetActorHiddenInGame(false);
+			if (bTitleCamSaved)
+			{
+				P->SetActorLocation(TitleCamSave);
+			}
+		}
+	}
+	bTitleCamSaved = false;
+	if (GEngine)
+	{
+		GEngine->Exec(GetWorld(), TEXT("xgear.CamPitch -999"));   // 撮影上書きを解除
+	}
+}
+
 void AXGearShell::SetPawnsFrozen(bool bFrozen)
 {
 	// 既存の `bSessionFrozen` を再利用する（新しい概念を作らない）。
@@ -246,6 +336,7 @@ void AXGearShell::EnterState(EXGearShellState S)
 	{
 	case EXGearShellState::Title:
 		SetPawnsFrozen(true);
+		EnsureTitleLid();   // v56 §1c: 王の顕現（青幕なし・真下から見上げる）
 		ShowScreen<UXGearTitleScreen>(UXGearTitleScreen::StaticClass(), 60);
 		break;
 	case EXGearShellState::ModeSelect:

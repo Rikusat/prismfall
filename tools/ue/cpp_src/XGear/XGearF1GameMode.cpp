@@ -2606,7 +2606,11 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 					       V51::LidGazeSec);
 				}
 			}
-			Announce(1, TEXT("天が閉じた"));
+			// 🔴 v56 §1e（Ric 指示）: **アングルが切り替わることを文字で言う。**
+			//   カメラが勝手に動くのは docs/13 §18.9 の承認済み例外だが、
+			//   何も言わずに動くと「操作を奪われた」と読まれる。
+			//   「王が目を開いた」= 世界の出来事として提示し、視点移動の理由にする。
+			Announce(1, TEXT("王が目を開いた"));
 		}
 		A->SetMobility(EComponentMobility::Movable);
 		// 🔴 v48.2（不具合54.1 真因）: 「当たり判定なし」を**物理で保証** — StaticMeshActor 既定は

@@ -87,12 +87,15 @@ TSharedRef<SWidget> UXGearShellScreen::RebuildWidget()
 		bBuilt = true;
 		Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Root"));
 		WidgetTree->RootWidget = Root;
-		// 暗い半透明の下地（共通言語）
-		UBorder* Ink = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Ink"));
-		Ink->SetBrushColor(kInk);
-		Ink->SetVisibility(ESlateVisibility::HitTestInvisible);
-		PlaceAt(Ink, FVector2D(0.5f, 0.5f), FVector2D(0, 0), FVector2D(4000, 2400),
-		        FVector2D(0.5f, 0.5f));
+		// 暗い半透明の下地（共通言語）。v56 §1b: TITLE では敷かない（青幕の削除）
+		if (WantInk())
+		{
+			UBorder* Ink = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Ink"));
+			Ink->SetBrushColor(kInk);
+			Ink->SetVisibility(ESlateVisibility::HitTestInvisible);
+			PlaceAt(Ink, FVector2D(0.5f, 0.5f), FVector2D(0, 0), FVector2D(4000, 2400),
+			        FVector2D(0.5f, 0.5f));
+		}
 		BuildScreen();
 	}
 	return Super::RebuildWidget();
@@ -216,14 +219,16 @@ int32 UXGearShellScreen::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 // ================================================================ §3a TITLE
 void UXGearTitleScreen::BuildScreen()
 {
-	// 🔴 §7-1 の裁定: ゲーム名 = PRISMFALL / プレイヤーの機体 = X-GEAR
+	// 🔴 v56 §1a 改題（Ric 裁定・確定）: **ゲームタイトル = X-GEAR**。
+	//   docs/53 §7-1 の推奨（ゲーム名 = PRISMFALL）は**誤り**だった。
+	//   PRISMFALL は**ゲームモード名**へ回す（MODE_SELECT のカード）。
 	Logo = MkText(TEXT("Logo"), 72, FLinearColor(0.97f, 0.99f, 1.f));
-	Logo->SetText(FText::FromString(TEXT("PRISMFALL")));
+	Logo->SetText(FText::FromString(TEXT("X-GEAR")));
 	PlaceAt(Logo, FVector2D(0.30f, 0.40f), FVector2D(0, 0), FVector2D(900, 100),
 	        FVector2D(0.5f, 0.5f));
 
 	Sub = MkText(TEXT("Sub"), 13, kDim);
-	Sub->SetText(FText::FromString(TEXT("X-GEAR  /  FREE FALL - OPEN WORLD ARENA")));
+	Sub->SetText(FText::FromString(TEXT("FREE FALL - OPEN WORLD ARENA")));
 	PlaceAt(Sub, FVector2D(0.30f, 0.40f), FVector2D(0, 58), FVector2D(900, 24),
 	        FVector2D(0.5f, 0.5f));
 
