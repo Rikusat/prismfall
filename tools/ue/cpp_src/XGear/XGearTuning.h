@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v57 (2026-09-05 docs/57: ルナ・マータ/なすりつけ — §1視線=1位追尾を廃止・巡回+王が乱択で目を留める→光条が滑走(34m/s)→MARKED(猶予20s・頭上に琥珀柱=本人には見せない) §2なすりつけ=接近8m/0.8s or Clash即時・免疫3s・猶予リセット(唯一の解除手段) §3ルナ・マータ=遠方90mから泳来・高度6〜12m地形無視・VMaxEff×0.92・猶予切れ→降下(swim×2.4)→ExecuteKill §4AI両側(標的は寄る/非標的はCaution≥0.35が逃げる) §5 LUNA_01取込(SRC_SETSへ1行・swim in-place化) §6消灯で切れない(実データ)・フレアで逸れない(構造=参照0件) / SHARD_01解禁(8,893tris=11%超過を同法で受理) / 粒の自己修復(支えが消えた粒を2sごと再接地)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v58 (2026-09-05 docs/57追補+Ric指示: §1ルナ不在の切断点2つ=固定種(毎試合同じ犠牲者列・プレイヤーは8番目で届かない)+マーク生涯が視線ゲート内 → 種は開始時に混ぜる(xgear.KingSeedでリグ固定)・TickMarkedLife独立・未捕捉優先・xgear.MarkPlayerリグ §2バルーン=quad profile+rig実在必須(二足は構造的に不可・census常設) §3 HELLHOUND=144万trisで取込停止・再出力要請(受入側は準備完了) §4タイトル動態(横切り25〜40s・不規則まばたき・カーソル微追従15%/0.8s遅延・[FEAT]位置変化)+MARKED HUD(縮むリング+脈動音)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く

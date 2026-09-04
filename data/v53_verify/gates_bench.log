@@ -1,10 +1,10 @@
-[2026.09.04-14.41.18:584][  0]LogTemp: Warning: [PERF] 軽量描画を適用（VSM/Lumen off）— 戻すなら xgear.HighQuality 1
-[2026.09.04-14.41.18:584][  0]LogTemp: Warning: === XGear cpp v56 (2026-09-03 docs/55: 修復五件+偽証明の横展開監査 — §1改題=タイトルX-GEAR/PRISMFALLはモード名・タイトルは青幕なし+専用の蓋130m仰角88°(試合の蓋240mとは別) §2狩場の光柱を撤去(PEの集積と巣リングで読ませる) §3粒=evo連動0.35/0.42/0.50m(検査は存在と接地だけを測り「見えるか」を測っていなかった)+種別内訳と視直径 §4🔴的の取り違えを是正=①地上の的(活性PE/沈静)と②輸送の的(捕獲ドローン/撃墜→奪取)は別物・②は全捕獲で必ず付く §5機体選択=GearSelectOpenに一本化(時刻でなく状態)+UI/入力/反映の3段証明 / 🔴docs/56=偽証明の4類型(別駆動源/存在≠可視/合算/空振り合格)・リグの合成キーは実入力InputKeyへ・静止してから測る === map=XGear_Handling
-[2026.09.04-14.41.18:584][  0]LogTemp: Warning: [FEAT] 機能フラグ: 近接ブレード=キー'V'(有効 1)/半径 5.0m / ショット近接チップ=1 / CamPreset=0 / 残骸粒吸着 4.0m / マズル火花 0.06（PE静穏は [MOB]・turf PE は [TURF] 行）
-[2026.09.04-14.41.18:624][  0]LogTemp: Warning: [GEAR] v53 §2 常駐化: ロースター 7/7 機を固定（リスポーンの同期ロードを消す。0 なら xgear.V53 0 = v52 挙動）— [PERFFLOOR] 400ms の主因への処置
-[2026.09.04-14.41.18:916][  1]LogTemp: Warning: [SMOKE] start sec=100 map=XGear_Handling（実秒計時 / 終了時に自動 exit）
-[2026.09.04-14.42.58:917][848]LogTemp: Warning: [PERF] avg frame 0.5ms（1998 fps 相当 / 284848 フレーム）— 判定なし（-nullrhi = 描画していない。性能は実 RHI ランでのみ判る）
-[2026.09.04-14.42.58:917][848]LogTemp: Warning: [PERF2] game 0.0ms / render 0.0ms / GPU 0.0ms → **GPU 律速**（目標 16.7ms）
-[2026.09.04-14.42.58:917][848]LogTemp: Warning: [VFX] v53 火花の上限: 要求 4 回 / 半減 0 回（soft 16）/ 不発 0 回（hard 28） / 粒数スケール 1.00（xgear.SparkQuality）— 0/0 なら上限に一度も触れていない
-[2026.09.04-14.42.58:917][848]LogTemp: Warning: [SMOKE] NaNResets: 0（0 が条件）
-[2026.09.04-14.42.58:917][848]LogTemp: Warning: [SMOKE] end t=100s map=XGear_Handling — RequestExit
+[2026.09.04-18.10.28:369][  0]LogTemp: Warning: [PERF] 軽量描画を適用（VSM/Lumen off）— 戻すなら xgear.HighQuality 1
+[2026.09.04-18.10.28:369][  0]LogTemp: Warning: === XGear cpp v57 (2026-09-05 docs/57: ルナ・マータ/なすりつけ — §1視線=1位追尾を廃止・巡回+王が乱択で目を留める→光条が滑走(34m/s)→MARKED(猶予20s・頭上に琥珀柱=本人には見せない) §2なすりつけ=接近8m/0.8s or Clash即時・免疫3s・猶予リセット(唯一の解除手段) §3ルナ・マータ=遠方90mから泳来・高度6〜12m地形無視・VMaxEff×0.92・猶予切れ→降下(swim×2.4)→ExecuteKill §4AI両側(標的は寄る/非標的はCaution≥0.35が逃げる) §5 LUNA_01取込(SRC_SETSへ1行・swim in-place化) §6消灯で切れない(実データ)・フレアで逸れない(構造=参照0件) / SHARD_01解禁(8,893tris=11%超過を同法で受理) / 粒の自己修復(支えが消えた粒を2sごと再接地) === map=XGear_Handling
+[2026.09.04-18.10.28:369][  0]LogTemp: Warning: [FEAT] 機能フラグ: 近接ブレード=キー'V'(有効 1)/半径 5.0m / ショット近接チップ=1 / CamPreset=0 / 残骸粒吸着 4.0m / マズル火花 0.06（PE静穏は [MOB]・turf PE は [TURF] 行）
+[2026.09.04-18.10.28:413][  0]LogTemp: Warning: [GEAR] v53 §2 常駐化: ロースター 7/7 機を固定（リスポーンの同期ロードを消す。0 なら xgear.V53 0 = v52 挙動）— [PERFFLOOR] 400ms の主因への処置
+[2026.09.04-18.10.28:689][  1]LogTemp: Warning: [SMOKE] start sec=100 map=XGear_Handling（実秒計時 / 終了時に自動 exit）
+[2026.09.04-18.12.08:691][470]LogTemp: Warning: [PERF] avg frame 0.5ms（1999 fps 相当 / 287470 フレーム）— 判定なし（-nullrhi = 描画していない。性能は実 RHI ランでのみ判る）
+[2026.09.04-18.12.08:691][470]LogTemp: Warning: [PERF2] game 0.0ms / render 0.0ms / GPU 0.0ms → **GPU 律速**（目標 16.7ms）
+[2026.09.04-18.12.08:691][470]LogTemp: Warning: [VFX] v53 火花の上限: 要求 5 回 / 半減 0 回（soft 16）/ 不発 0 回（hard 28） / 粒数スケール 1.00（xgear.SparkQuality）— 0/0 なら上限に一度も触れていない
+[2026.09.04-18.12.08:691][470]LogTemp: Warning: [SMOKE] NaNResets: 0（0 が条件）
+[2026.09.04-18.12.08:691][470]LogTemp: Warning: [SMOKE] end t=100s map=XGear_Handling — RequestExit
