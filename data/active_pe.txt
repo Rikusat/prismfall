@@ -9,7 +9,7 @@
 #   → KEY = PE_ACT_<フォルダ名の大文字・非英数は _>（例: Hell_Hound → PE_ACT_HELL_HOUND）
 #
 # 形式（| 区切り・# 行はコメント・空行可）:
-#   key | display | class | speed_mul | target_h | span_m | enabled
+#   key | display | class | speed_mul | target_h | span_m | enabled | quad
 #
 #   key       : 上記 KEY。UE 資産 = /Game/XGear/AI/<KEY>/skel/SK_<KEY>・A_<KEY>_<motion>
 #   display   : 表示名（ログ用。PE の NAME 表示は v51 で禁止 = 画面には出さない）
@@ -18,11 +18,19 @@
 #   target_h  : 個体上部の的の高さ[m]（バルーン文法。ショットで破裂 → 沈静）
 #   span_m    : conform 後の差し渡し[m]（級に合わせる）
 #   enabled   : 1 = 出る / 0 = 定義のみ（受け入れ済みで未解禁）
+#   quad      : 🔴 v58 §2（Ric 定義）= 四足歩行フラグ。**バルーン（沈静の的）は quad=1 のみ**。
+#               二足・静止 PE は必ず無し。quad=0 の行はこの版では活性化しない。
+#               さらに rig（SK_<KEY>）が実在しない限り活性化しない（二足の元メッシュに
+#               的が浮く v52〜57 の欠陥の根治）。
 #
 # ---- v52 第1体（Ric 生成・四足型 quadruped:walk）--------------------------------------
-PE_ACT_HELL_HOUND | Hell Hound | M | 2.5 | 2.2 | 3.0 | 1
+# 🔴 v58: 正典名 HELLHOUND（Ric 指定）へ改名。四足第一号。
+#   資産は**再出力待ち**（2026-09-05 配置分は 1,441,560 tris = 前回クラッシュと同じ 144 万 →
+#   取込前ゲート glb_inspect で停止・Ric へ再出力要請済み。届いたら ingest → 自動解禁）。
+PE_ACT_HELLHOUND | Hellhound | M | 2.5 | 2.2 | 3.0 | 1 | 1
 
 # ---- 汎用性の実証（docs/51 §2b「1 行で登場」）: 同一 rig を別 KEY で登場させるダミー個体。
 #      受け入れ経路が**個体名に依存しない**ことの機械証明。Ric の次の個体が届いたら
 #      この行を消して本物の行に置き換えるだけでよい。
-PE_ACT_DUMMY_ALPHA | Dummy Alpha | S | 3.0 | 1.8 | 2.2 | 1
+# v58: 汎用性実証ダミーは役目を終えたので無効化（quad=0 でもあり活性化対象外）
+PE_ACT_DUMMY_ALPHA | Dummy Alpha | S | 3.0 | 1.8 | 2.2 | 0 | 0

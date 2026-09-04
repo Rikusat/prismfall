@@ -104,6 +104,9 @@ public:
 	{
 		FString Key, Display, ClassStr;
 		float SpeedMul = 2.5f, TargetHM = 2.2f, SpanM = 3.0f;
+		// 🔴 v58 §2（Ric 定義）: バルーン（沈静の的）は**四足歩行 PE の明示フラグのみ**。
+		//   「素早く動き射撃が当てにくい → 的を撃って沈静化させる」UX の対象だけが持つ。
+		bool bQuadrupedTarget = false;
 	};
 	TArray<FActivePEDef> ActivePEDefs;
 	bool bActiveRegLoaded = false;
@@ -334,7 +337,14 @@ private:
 	float GazeDiagT = 0.f;                   // 5s 診断
 	TWeakObjectPtr<class AXGearPawn> GazePick;  // 王が目を留めた相手（光条が向かっている）
 	float GazePickT = 0.f;                   // 次に目を留めるまで / 追跡の経過
-	FRandomStream KingRand = FRandomStream(20260903);   // 決定論（検査が再現するため）
+	// 🔴 v58 §1（不具合62 の切断点）: 種を**固定にしてはいけなかった**。
+	//   固定種 = 毎試合同じ犠牲者列。実測列 5,3,3,6,6,5,4,0,… で**プレイヤー(0)は 8 番目**、
+	//   1 試合の捕捉エピソードは 3〜6 回 → プレイヤーは**数学的に一度も選ばれない**。
+	//   「乱択」と主張しながら固定順列を配っていた（docs/56 類型 A の変種）。
+	//   既定 = 起動ごとに異なる種（BeginPlay で混ぜる）。リグ = xgear.KingSeed で固定可。
+	FRandomStream KingRand = FRandomStream(20260903);   // BeginPlay で再初期化される
+	// §1e: その試合で一度でも MARKED になった機体（未捕捉優先の重み付けに使う）
+	TSet<TWeakObjectPtr<class AXGearPawn>> MarkedOnce;
 	TWeakObjectPtr<class AStaticMeshActor> MarkPillar;  // 標的の頭上の光柱（他者への可読）
 	TWeakObjectPtr<class AXGearPawn> XferCand;          // §2 条件A: 8m 圏の相手（0.8s の追尾）
 	float XferHoldT = 0.f;
@@ -343,6 +353,7 @@ private:
 	void ClearMarked(class AXGearPawn* P, const TCHAR* Why);   // なすりつけ/執行の後始末
 	void ExecuteMarked(class AXGearPawn* P);
 	void TickMarkPillar(float Dt);           // 光柱を標的へ追従させる
+	void TickMarkedLife(float Dt);           // v58: マークの生涯（開始ゲートから独立）
 	// §2 なすりつけ（XGearPawn の Clash 側からも呼ばれる）
 public:
 	// v57 §2: XGearPawn の Clash 解決からも呼ばれる（条件B）ため public

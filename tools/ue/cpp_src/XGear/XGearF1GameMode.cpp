@@ -291,6 +291,17 @@ static FAutoConsoleVariableRef CVarXGearLidPreset(
 	TEXT("xgear.LidPreset"), GXGearLidPreset,
 	TEXT("王の蓋の見え 3 案（0=控えめ / 1=標準 / 2=強い）— docs/54 §1e"), ECVF_Default);
 
+// v58 §1: 乱択の種。0 = 起動ごとに異なる（既定・製品）/ >0 = 固定（リグの再現用）
+static int32 GXGearKingSeed = 0;
+static FAutoConsoleVariableRef CVarXGearKingSeed(
+	TEXT("xgear.KingSeed"), GXGearKingSeed,
+	TEXT("王の乱択の種。0 = 起動ごとに異なる（既定）/ >0 = 固定（検査の再現用）"), ECVF_Default);
+// v58 §1b: この実秒にプレイヤー機を強制捕捉（Ric 条件の再現リグ）
+static float GXGearMarkPlayer = 0.f;
+static FAutoConsoleVariableRef CVarXGearMarkPlayer(
+	TEXT("xgear.MarkPlayer"), GXGearMarkPlayer,
+	TEXT("rig: この実秒にプレイヤー機を強制 MARKED（プレイヤー視点の実在証明用）"), ECVF_Default);
+
 // v56.1: 活性 PE の生成スイッチ（1 = 既定 / 0 = 生まれない = ①の的が 0 になる）
 static int32 GXGearActivePE = 1;
 static FAutoConsoleVariableRef CVarXGearActivePE(
@@ -861,7 +872,21 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickPodTest(DeltaSeconds);      // v49 §6: ポッド帳簿リグ（xgear.PodTest）
 	TickLidShot(DeltaSeconds);      // v55 §1e: 蓋の実写リグ（xgear.LidShot）
 	TickDebrisShot(DeltaSeconds);   // v56 §3: 粒の実写リグ（xgear.DebrisShot）
+	TickMarkedLife(DeltaSeconds);   // v58 §1: マークの生涯（視線の開始ゲートから独立）
 	TickMarkPillar(DeltaSeconds);   // v57 §1: 標的の頭上の光柱（他者への可読）
+	// v58 §1b: プレイヤー強制捕捉リグ（Ric 条件の再現 = プレイヤー視点で実在を証明する）
+	if (GXGearMarkPlayer > 0.f && GetWorld()->GetTimeSeconds() >= GXGearMarkPlayer)
+	{
+		GXGearMarkPlayer = 0.f;
+		if (APlayerController* MpPC = GetWorld()->GetFirstPlayerController())
+		{
+			if (AXGearPawn* MpP = Cast<AXGearPawn>(MpPC->GetPawn()))
+			{
+				bGazeActive = true;
+				SetMarked(MpP, TEXT("MarkPlayer リグ = プレイヤー視点の実在証明"));
+			}
+		}
+	}
 	// 🔴 v55 §2a: 粒の接地は**常設**で数える。不具合59 は「見た目の欠陥」なので、
 	//   リグを回した時だけ測ると、通常ランでの退行に気づけない（v53 の [PERFFLOOR] と同じ思想）。
 	DebrisAuditT += DeltaSeconds;
@@ -2268,6 +2293,7 @@ void AXGearF1GameMode::SetMarked(AXGearPawn* P, const TCHAR* Why)
 	P->bMarked = true;
 	P->MarkLeftSec = V57::MarkGraceSec;
 	GazeTarget = P;
+	MarkedOnce.Add(P);   // v58 §1e: 未捕捉優先の母集団管理
 	XferCand = nullptr;
 	XferHoldT = 0.f;
 	// §3: 執行の実体を召喚（§2b.2 の三段予告の三段目。遠方から泳いで来る）
@@ -2418,6 +2444,94 @@ void AXGearF1GameMode::TickMarkPillar(float Dt)
 		+ FVector(0, 0, (V57::MarkPillarHM * 0.5f + 6.f) * M2CM));
 }
 
+// 🔴 v58 §1: **マークの生涯は視線の開始ゲート（T >= GazeAt）に依存しない。**
+//   v57 は 張り付き・条件A・猶予・降下 のすべてを開始ゲートの内側に置いていた。
+//   リグ（t=20 に強制捕捉）で「出現とマークだけ起きて、猶予が永遠に減らない」を実測し発覚。
+//   実試合でも、位相を跨いでマークが残った場合に生涯が凍る欠陥だった。
+void AXGearF1GameMode::TickMarkedLife(float Dt)
+{
+	if (AXGearPawn* G = GazeTarget.Get())
+	{
+		if (GazeLoc.IsNearlyZero())
+		{
+			GazeLoc = G->GetActorLocation();
+		}
+		// 🔴 捕捉後は**張り付く**（振り切れない）。逃走では解決しない = §0 の核。
+		const FVector To = G->GetActorLocation() - GazeLoc;
+		const float Step = V57::MarkStickMps * M2CM * Dt;
+		GazeLoc += (To.Size2D() <= Step) ? FVector(To.X, To.Y, 0.f)
+		                                 : To.GetSafeNormal2D() * Step;
+		GazeLoc.Z = G->GetActorLocation().Z;
+		// ---- §2 条件A: 他機体の 8m 圏に 0.8s 留まると視線が移る ----
+		{
+			AXGearPawn* Near = nullptr;
+			float ND = 1e18f;
+			for (TActorIterator<AXGearPawn> Ni(GetWorld()); Ni; ++Ni)
+			{
+				AXGearPawn* O = *Ni;
+				if (O == G || O->IsDying() || O->bSessionFrozen || O->MarkImmuneSec > 0.f)
+				{
+					continue;
+				}
+				const float D = FVector::DistSquared2D(O->GetActorLocation(),
+				                                       G->GetActorLocation());
+				if (D < ND)
+				{
+					ND = D;
+					Near = O;
+				}
+			}
+			if (Near && FMath::Sqrt(ND) <= V57::XferRM * M2CM)
+			{
+				XferHoldT = (XferCand.Get() == Near) ? XferHoldT + Dt : 0.f;
+				XferCand = Near;
+				if (XferHoldT >= V57::XferHoldSec)
+				{
+					TryMarkTransfer(G, Near, TEXT("接近 8m/0.8s"));
+				}
+			}
+			else
+			{
+				XferCand = nullptr;
+				XferHoldT = 0.f;
+			}
+		}
+		// ---- 猶予: 尽きたら**ルナ・マータが降りて刈る**（docs/57 §3 の字義）----
+		//   即死ではない: 降下の所要 + 到達までの距離が最後の逃げ幅になる。
+		if (AXGearPawn* G2 = GazeTarget.Get())
+		{
+			if (G2->IsDying())
+			{
+				ClearMarked(G2, TEXT("標的死亡（執行済み = ルナ or Guardian）"));
+			}
+			else
+			{
+				G2->MarkLeftSec = FMath::Max(0.f, G2->MarkLeftSec - Dt);
+				if (G2->MarkLeftSec <= 0.f)
+				{
+					if (AXGearLunaMater* L = Luna.Get())
+					{
+						L->BeginDive();   // 冪等（既に降下中なら何もしない）
+					}
+					else
+					{
+						// 🔴 退避: 実体が無くても**死の経路は保つ**（執行のみ = 不変）。
+						//   ただし必ず名指しで報告する（silent fallback にしない）。
+						UE_LOG(LogTemp, Error,
+						       TEXT("[LUNA] 🔴 実体が居ないまま猶予切れ → 直接執行（%s）"),
+						       *G2->GetName());
+						ExecuteMarked(G2);
+					}
+				}
+			}
+		}
+		// 製品テレグラフ（Guardian の予測リングと同じ例外扱い = CLAUDE.md §8）
+		DrawDebugCircle(GetWorld(), GazeLoc + FVector(0, 0, 12.f), KING_GazeRM * M2CM, 40,
+		                FColor(255, 190, 60), false, -1.f, 0, 6.f,
+		                FVector(1, 0, 0), FVector(0, 1, 0), false);
+	}
+}
+
 void AXGearF1GameMode::TickKing(float Dt)
 {
 	const float Rem = SessionRemaining();
@@ -2438,6 +2552,16 @@ void AXGearF1GameMode::TickKing(float Dt)
 		if (!bGazeActive)
 		{
 			bGazeActive = true;
+			// 🔴 v58 §1: 種を**ここで**混ぜる（固定種 = 毎試合同じ犠牲者列、の是正）。
+			//   リグは xgear.KingSeed で従来どおり再現できる。
+			const int32 Seed = (GXGearKingSeed > 0)
+				? GXGearKingSeed
+				: int32(FPlatformTime::Cycles() & 0x7fffffff);
+			KingRand.Initialize(Seed);
+			MarkedOnce.Empty();
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[MARK] 乱択の種 = %d（%s）— 固定種の犠牲者列は不具合62 の切断点だった"),
+			       Seed, GXGearKingSeed > 0 ? TEXT("リグ固定") : TEXT("起動ごとに変わる"));
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[KING] 視線 開始（t=%.0fs）— 王は全員を等しく襲わない。**常に 1 位を襲う**"), T);
 		}
@@ -2527,23 +2651,28 @@ void AXGearF1GameMode::TickKing(float Dt)
 				if (GazePickT <= 0.f)
 				{
 					// 乱択（生存・非凍結・非免疫から等確率 = 順位と無関係）
-					TArray<AXGearPawn*> Cands;
+					// 🔴 v58 §1e（docs/57 §1 追補）: **その試合でまだ捕捉されていない機体を優先**。
+					//   全機体が公平に一度は経験し、「プレイヤーが一度も選ばれない試合」を
+					//   構造的に無くす（乱択の趣旨 = 運で選ばれる、は未捕捉プール内で維持）。
+					TArray<AXGearPawn*> Fresh, Seen;
 					for (TActorIterator<AXGearPawn> Ci(GetWorld()); Ci; ++Ci)
 					{
 						if (!Ci->IsDying() && !Ci->bSessionFrozen && Ci->MarkImmuneSec <= 0.f)
 						{
-							Cands.Add(*Ci);
+							(MarkedOnce.Contains(*Ci) ? Seen : Fresh).Add(*Ci);
 						}
 					}
+					TArray<AXGearPawn*>& Cands = Fresh.Num() > 0 ? Fresh : Seen;
 					if (Cands.Num() > 0)
 					{
 						AXGearPawn* Pk = Cands[KingRand.RandRange(0, Cands.Num() - 1)];
 						GazePick = Pk;
 						GazePickT = 0.f;
 						UE_LOG(LogTemp, Warning,
-						       TEXT("[MARK] 王が目を留めた（%s / 候補 %d 機から乱択）"
+						       TEXT("[MARK] 王が目を留めた（%s / 未捕捉 %d・経験済 %d から%s）"
 						            "— 光条が向かう。逃げ切れはしない"),
-						       *Pk->GetName(), Cands.Num());
+						       *Pk->GetName(), Fresh.Num(), Seen.Num(),
+						       Fresh.Num() > 0 ? TEXT("未捕捉優先で乱択") : TEXT("乱択"));
 					}
 					else
 					{
@@ -2562,86 +2691,6 @@ void AXGearF1GameMode::TickKing(float Dt)
 				       GazePick.IsValid() ? *GazePick->GetName() : TEXT("なし"),
 				       FMath::Max(0.f, GazePickT), MarkRecatchT);
 			}
-		}
-		if (AXGearPawn* G = GazeTarget.Get())
-		{
-			if (GazeLoc.IsNearlyZero())
-			{
-				GazeLoc = G->GetActorLocation();
-			}
-			// 🔴 捕捉後は**張り付く**（振り切れない）。逃走では解決しない = §0 の核。
-			const FVector To = G->GetActorLocation() - GazeLoc;
-			const float Step = V57::MarkStickMps * M2CM * Dt;
-			GazeLoc += (To.Size2D() <= Step) ? FVector(To.X, To.Y, 0.f)
-			                                 : To.GetSafeNormal2D() * Step;
-			GazeLoc.Z = G->GetActorLocation().Z;
-			// ---- §2 条件A: 他機体の 8m 圏に 0.8s 留まると視線が移る ----
-			{
-				AXGearPawn* Near = nullptr;
-				float ND = 1e18f;
-				for (TActorIterator<AXGearPawn> Ni(GetWorld()); Ni; ++Ni)
-				{
-					AXGearPawn* O = *Ni;
-					if (O == G || O->IsDying() || O->bSessionFrozen || O->MarkImmuneSec > 0.f)
-					{
-						continue;
-					}
-					const float D = FVector::DistSquared2D(O->GetActorLocation(),
-					                                       G->GetActorLocation());
-					if (D < ND)
-					{
-						ND = D;
-						Near = O;
-					}
-				}
-				if (Near && FMath::Sqrt(ND) <= V57::XferRM * M2CM)
-				{
-					XferHoldT = (XferCand.Get() == Near) ? XferHoldT + Dt : 0.f;
-					XferCand = Near;
-					if (XferHoldT >= V57::XferHoldSec)
-					{
-						TryMarkTransfer(G, Near, TEXT("接近 8m/0.8s"));
-					}
-				}
-				else
-				{
-					XferCand = nullptr;
-					XferHoldT = 0.f;
-				}
-			}
-			// ---- 猶予: 尽きたら**ルナ・マータが降りて刈る**（docs/57 §3 の字義）----
-			//   即死ではない: 降下の所要 + 到達までの距離が最後の逃げ幅になる。
-			if (AXGearPawn* G2 = GazeTarget.Get())
-			{
-				if (G2->IsDying())
-				{
-					ClearMarked(G2, TEXT("標的死亡（執行済み = ルナ or Guardian）"));
-				}
-				else
-				{
-					G2->MarkLeftSec = FMath::Max(0.f, G2->MarkLeftSec - Dt);
-					if (G2->MarkLeftSec <= 0.f)
-					{
-						if (AXGearLunaMater* L = Luna.Get())
-						{
-							L->BeginDive();   // 冪等（既に降下中なら何もしない）
-						}
-						else
-						{
-							// 🔴 退避: 実体が無くても**死の経路は保つ**（執行のみ = 不変）。
-							//   ただし必ず名指しで報告する（silent fallback にしない）。
-							UE_LOG(LogTemp, Error,
-							       TEXT("[LUNA] 🔴 実体が居ないまま猶予切れ → 直接執行（%s）"),
-							       *G2->GetName());
-							ExecuteMarked(G2);
-						}
-					}
-				}
-			}
-			// 製品テレグラフ（Guardian の予測リングと同じ例外扱い = CLAUDE.md §8）
-			DrawDebugCircle(GetWorld(), GazeLoc + FVector(0, 0, 12.f), KING_GazeRM * M2CM, 40,
-			                FColor(255, 190, 60), false, -1.f, 0, 6.f,
-			                FVector(1, 0, 0), FVector(0, 1, 0), false);
 		}
 	}
 
@@ -3977,6 +4026,8 @@ void AXGearF1GameMode::LoadActivePERegistry()
 		D.SpeedMul = FCString::Atof(*C[3].TrimStartAndEnd());
 		D.TargetHM = FCString::Atof(*C[4].TrimStartAndEnd());
 		D.SpanM = FCString::Atof(*C[5].TrimStartAndEnd());
+		// v58 §2: 列 8（quad）。旧 7 列の行は quad=0 として読む（後方互換 = 黙って昇格しない）
+		D.bQuadrupedTarget = (C.Num() >= 8) && FCString::Atoi(*C[7].TrimStartAndEnd()) != 0;
 		if (FCString::Atoi(*C[6].TrimStartAndEnd()) != 0)
 		{
 			ActivePEDefs.Add(D);
@@ -4039,6 +4090,29 @@ void AXGearF1GameMode::TickActivePE(float Dt)
 			continue;
 		}
 		const FActivePEDef& D = ActivePEDefs[ActivePickIdx++ % ActivePEDefs.Num()];
+		// 🔴 v58 §2（不具合 = 二足にバルーン）: 活性化は**四足 profile + rig 実在**が条件。
+		//   v52〜57 は「rig 未取込 → 現行メッシュのまま活性化（的は有効）」で、
+		//   二足の元メッシュに的が浮いた。Ric 定義では的 = 四足の沈静 UX 専用なので、
+		//   rig が無ければ**活性化そのものをしない**（見た目も的も出さない・🔴 で名指し）。
+		if (!D.bQuadrupedTarget)
+		{
+			return;   // 四足でない profile は的の対象外（この版では活性化しない）
+		}
+		const FString SkP = FString::Printf(
+			TEXT("/Game/XGear/AI/%s/skel/SK_%s.SK_%s"), *D.Key, *D.Key, *D.Key);
+		if (!LoadObject<USkeletalMesh>(nullptr, *SkP))
+		{
+			static bool bRigMissLogged = false;
+			if (!bRigMissLogged)
+			{
+				bRigMissLogged = true;
+				UE_LOG(LogTemp, Error,
+				       TEXT("[ACTIVE] 🔴 %s の rig 未取込 → 活性化しない（二足へ的を付けない = v58 §2。"
+				            "資産が届いたら自動で解禁される）"),
+				       *D.Key);
+			}
+			return;
+		}
 		M->MakeActivePE(D.Key, D.SpeedMul, D.TargetHM, D.SpanM);
 		Announce(2, TEXT("活性個体が現れた"));
 		break;
@@ -5308,22 +5382,27 @@ AXGearOrb* AXGearF1GameMode::SpawnOrbAt(const FVector& Loc, const FString& Tag, 
 void AXGearF1GameMode::LogTargetSeparation(const TCHAR* Why)
 {
 	int32 NGround = 0, NGroundNonActive = 0, NTransport = 0;
+	int32 NGroundNoRig = 0;   // v58 §2: rig の無い個体に的が付いた数（= 二足バルーン。0 が条件）
 	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
 	{
 		if (It->MobState == EMobState::Dead) { continue; }
 		if (It->IsActiveTargetLive()) { ++NGround; }
 		if (!It->IsActivePE() && It->IsActiveTargetLive()) { ++NGroundNonActive; }
+		// v58 §2: 的が生きているのに rig（ActiveSkel）が無い = 二足の元メッシュに的が浮いている
+		if (It->IsActiveTargetLive() && !It->HasActiveRig()) { ++NGroundNoRig; }
 	}
 	for (TActorIterator<AXGearCaptureDrone> It(GetWorld()); It; ++It)
 	{
 		if (It->IsBalloonLive()) { ++NTransport; }
 	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[FEAT] v56.1 的の分離（%s）: ①地上（活性 PE）%d 体〔非活性に付いた数 %d = 0 が条件〕"
+	       TEXT("[FEAT] v58 的の分離（%s）: ①地上（活性 PE）%d 体〔非活性 %d・**rig 無し %d** = どちらも 0 が条件〕"
 	            " / ②輸送（捕獲ドローン）%d 基 ｜ 活性 PE 生成 %s %s"),
-	       Why, NGround, NGroundNonActive, NTransport,
+	       Why, NGround, NGroundNonActive, NGroundNoRig, NTransport,
 	       GXGearActivePE ? TEXT("ON") : TEXT("OFF（A/B）"),
-	       (NGroundNonActive == 0) ? TEXT("✅") : TEXT("🔴 地上の的が非活性 PE に付いている"));
+	       (NGroundNonActive == 0 && NGroundNoRig == 0)
+		       ? TEXT("✅")
+		       : TEXT("🔴 二足/静止 PE に的が付いている（v58 §2 違反）"));
 }
 
 void AXGearF1GameMode::LogDebrisGrounding(const TCHAR* Why)

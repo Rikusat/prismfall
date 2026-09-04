@@ -71,6 +71,7 @@ public:
 	bool IsSedated() const { return SedateT > 0.f; }
 	FVector GetActiveTargetLoc() const;      // 的の world 位置（ショットの判定点）
 	bool IsActiveTargetLive() const { return bActivePE && !bTargetPopped; }
+	bool HasActiveRig() const { return ActiveSkel != nullptr; }   // v58 §2: 二足バルーン census 用
 	void PopActiveTarget(class AXGearPawn* By);   // 的破裂 → 沈静 + 優先権
 	FString ActivePEKey;                     // registry の KEY（ログ・資産解決）
 	bool bActivePE = false;

@@ -85,6 +85,12 @@ public:
 	void EnsureTitleLid();
 	void DropTitleLid();
 	TWeakObjectPtr<class AXGearKingLid> TitleLid;
+	// v58 §4a: タイトルのガーディアン横切り（周期 25〜40s・CFG）
+	TWeakObjectPtr<class AActor> TitleCrosser;
+	float TitleCrossT = 12.f;      // 初回は早めに 1 度見せる
+	FVector TitleCrossDir = FVector::ZeroVector;
+	FRandomStream TitleRand = FRandomStream(11);
+	void TickTitleCross(float Dt);
 	FVector TitleCamSave = FVector::ZeroVector;
 	bool bTitleCamSaved = false;
 	// シェルが有効か（xgear.Shell 0 なら false = 従来どおり最初から試合）

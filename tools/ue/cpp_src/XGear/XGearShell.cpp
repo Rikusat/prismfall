@@ -11,6 +11,10 @@
 #include "XGearPlatform.h"
 #include "XGearShellWidgets.h"
 #include "GameFramework/PlayerInput.h"   // v56 §5: FInputKeyParams（実入力の入口）
+
+#include "XGearTuning.h"
+
+using namespace XGearTuning;
 #include "XGearKingLid.h"
 #include "XGearVSGameMode.h"   // §4 リマッチ probe: セッション時計が進むかを測る
 
@@ -232,6 +236,84 @@ static int32 XGearLidPresetNow()
 //   蓋は本来**王のスケジュール（試合 t=60）**が生むが、シェルは MATCH まで
 //   セッション時計を止めているので、タイトルでは永久に生まれない。
 //   ここでタイトル専用の蓋を建て、離れるときに畳む（試合側の蓋には触らない = §0a）。
+// ---- v58 §4a: タイトルのガーディアン横切り ------------------------------------------------
+//   docs/53 の「生きた背景」。SEN の rig が画面手前を横切る = 世界が動いている提示。
+//   周期 25〜40s（CFG）。**演出専用アクタ**で、ゲームの Guardian には一切触らない。
+void AXGearShell::TickTitleCross(float Dt)
+{
+	if (State != EXGearShellState::Title)
+	{
+		if (AActor* C = TitleCrosser.Get())
+		{
+			C->Destroy();
+		}
+		TitleCrosser = nullptr;
+		return;
+	}
+	if (AActor* C = TitleCrosser.Get())
+	{
+		C->AddActorWorldOffset(TitleCrossDir * V58::TitleCrossSpeedM * M2CM * Dt);
+		if (FVector::Dist2D(C->GetActorLocation(), FVector::ZeroVector)
+		    > 140.f * M2CM)
+		{
+			C->Destroy();
+			TitleCrosser = nullptr;
+			TitleCrossT = TitleRand.FRandRange(V58::TitleCrossMinSec, V58::TitleCrossMaxSec);
+		}
+		return;
+	}
+	TitleCrossT -= Dt;
+	if (TitleCrossT > 0.f)
+	{
+		return;
+	}
+	// プレイヤー（タイトルカメラ）の前方を横切る線分を張る
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	APawn* P = PC ? PC->GetPawn() : nullptr;
+	if (!P)
+	{
+		return;
+	}
+	USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr,
+		TEXT("/Game/XGear/AI/SEN_CORE_KEEPER/skel/SK_SEN_CORE_KEEPER.SK_SEN_CORE_KEEPER"));
+	UAnimSequence* Walk = LoadObject<UAnimSequence>(nullptr,
+		TEXT("/Game/XGear/AI/SEN_CORE_KEEPER/skel/A_SEN_CORE_KEEPER_walk.A_SEN_CORE_KEEPER_walk"));
+	if (!SK)
+	{
+		TitleCrossT = 30.f;   // 資産なし → 静かに諦める（タイトルは壊さない）
+		return;
+	}
+	const FVector Base = P->GetActorLocation();
+	const FVector Right = FVector(0.f, 1.f, 0.f);
+	const FVector At = Base + FVector(V58::TitleCrossDistM * M2CM, -70.f * M2CM, 0.f);
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AActor* C = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), At, FRotator(0, 90, 0), SP);
+	if (!C)
+	{
+		return;
+	}
+	USceneComponent* RootC = NewObject<USceneComponent>(C, TEXT("CrossRoot"));
+	C->SetRootComponent(RootC);
+	RootC->RegisterComponent();
+	C->SetActorLocation(At);
+	C->SetActorEnableCollision(false);
+	USkeletalMeshComponent* SkC = NewObject<USkeletalMeshComponent>(C, TEXT("CrossSkel"));
+	SkC->SetupAttachment(RootC);
+	SkC->RegisterComponent();
+	SkC->SetSkeletalMesh(SK);
+	SkC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SkC->SetCastShadow(false);
+	if (Walk)
+	{
+		SkC->PlayAnimation(Walk, true);
+	}
+	TitleCrossDir = Right;
+	TitleCrosser = C;
+	UE_LOG(LogTemp, Log, TEXT("[SHELL] タイトル横切り: SEN_CORE_KEEPER walk（次回まで %0.f〜%.0fs）"),
+	       V58::TitleCrossMinSec, V58::TitleCrossMaxSec);
+}
+
 void AXGearShell::EnsureTitleLid()
 {
 	if (TitleLid.IsValid())
@@ -498,6 +580,7 @@ void AXGearShell::Tick(float Dt)
 		bEscLatch = bEsc;
 	}
 
+	TickTitleCross(Dt);   // v58 §4a: タイトルのガーディアン横切り
 	// ---- §5 probe: 機体選択が**効いたか** ------------------------------------------------
 	if (GXGearGearPickTest != 0 && State == EXGearShellState::GearSelect)
 	{

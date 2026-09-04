@@ -92,6 +92,11 @@ private:
 	float EyeShown = 0.f;
 	float SpinT = 0.f;        // §1e 微速の回転
 	float BlinkT = 0.f;       // 長間隔のまばたき
+	float BlinkNext = 11.f;   // v58 §4b: 不規則な間隔（8〜15s 乱数）
+	FVector2D EyeFollow = FVector2D::ZeroVector;   // v58: カーソル微追従（遅延つき）
+	FRandomStream EyeRand = FRandomStream(7);
+	float EyeProbeT = 0.f;
+	FVector2D EyeProbePrev = FVector2D::ZeroVector;   // v58 §4b [FEAT]
 	float GazeT = 0.f;
 	bool  bGazeOn = false;
 	FVector GazeGround = FVector::ZeroVector;

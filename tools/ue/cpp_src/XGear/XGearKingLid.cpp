@@ -489,13 +489,15 @@ void AXGearKingLid::Tick(float Dt)
 	EyeShown = FMath::FInterpConstantTo(EyeShown, EyeK, Dt, 0.7f);
 	BlinkT += Dt;
 	float Blink = 1.f;
-	if (BlinkT >= LidBlinkSec)
+	// v58 §4b: まばたきは**不規則**（8〜15s 乱数。等間隔は生き物に見えない）
+	if (BlinkT >= BlinkNext)
 	{
-		const float B = BlinkT - LidBlinkSec;
+		const float B = BlinkT - BlinkNext;
 		Blink = FMath::Clamp(FMath::Abs(B - 0.14f) / 0.14f, 0.06f, 1.f);   // 0.28s で閉じて開く
 		if (B >= 0.28f)
 		{
 			BlinkT = 0.f;
+			BlinkNext = EyeRand.FRandRange(V58::EyeBlinkMinS, V58::EyeBlinkMaxS);
 		}
 	}
 	// §1e 3 案: 眼の露出度（0=控えめ / 1=標準 / 2=強い）
@@ -517,7 +519,35 @@ void AXGearKingLid::Tick(float Dt)
 	if (EyePupil)
 	{
 		FVector Off = FVector::ZeroVector;
-		if (bGazeOn)
+		// v58 §4b: タイトル（ForceOpen）では **緩慢な自律ドリフト + カーソル微追従**。
+		//   完全追従は禁止（docs/58: 10〜20%・遅延つき）— 「見られている気がする」の量に留める。
+		if (bForceOpen)
+		{
+			const float Tm = GetWorld()->GetTimeSeconds();
+			FVector2D Drift(FMath::Sin(Tm * 0.23f) + 0.5f * FMath::Sin(Tm * 0.071f + 1.7f),
+			                FMath::Cos(Tm * 0.17f) + 0.5f * FMath::Sin(Tm * 0.093f + 0.4f));
+			Drift *= V58::EyeDriftAmpM * 0.5f;
+			FVector2D CursorTgt = FVector2D::ZeroVector;
+			if (APlayerController* CPC = GetWorld()->GetFirstPlayerController())
+			{
+				float MX, MY;
+				int32 VX, VY;
+				CPC->GetViewportSize(VX, VY);
+				if (CPC->GetMousePosition(MX, MY) && VX > 0 && VY > 0)
+				{
+					// 画面座標 → 蓋のローカル XY（見上げ構図なので画面 X→世界 Y / 画面 Y→世界 X）
+					CursorTgt.X = ((MY / VY) - 0.5f) * 2.f * V55::LidEyeTrackM * V58::EyeFollowK * 10.f;
+					CursorTgt.Y = ((MX / VX) - 0.5f) * 2.f * V55::LidEyeTrackM * V58::EyeFollowK * 10.f;
+					CursorTgt = CursorTgt.ClampAxes(-V55::LidEyeTrackM * V58::EyeFollowK * 10.f,
+					                                 V55::LidEyeTrackM * V58::EyeFollowK * 10.f) * 0.1f;
+				}
+			}
+			// 遅延（0.8s 級）: 一次遅れで滑らかに
+			EyeFollow = FMath::Vector2DInterpTo(EyeFollow, CursorTgt, Dt,
+			                                    1.f / FMath::Max(0.1f, V58::EyeFollowLagS));
+			Off = FVector(Drift.X + EyeFollow.X, Drift.Y + EyeFollow.Y, 0.f) * M2CM;
+		}
+		else if (bGazeOn)
 		{
 			GazeShown = FMath::VInterpConstantTo(GazeShown, GazeGround, Dt, LidGazeRateM * M2CM);
 			const FVector D = (GazeShown - EyeWorldLoc());
@@ -530,6 +560,24 @@ void AXGearKingLid::Tick(float Dt)
 		}
 		EyePupil->SetRelativeLocation(FVector(Off.X, Off.Y,
 		                                      (LidEyeRecessM * M2CM) - 1.6f * M2CM));
+		// 🔴 v58 §4b [FEAT] 位置変化検査: 「動かした」ではなく**動いている**を数字で主張する。
+		//   4s ごとに瞳オフセットを標本化し、直近標本との差を出す（0 が続く = 死んだ目）。
+		if (bForceOpen)
+		{
+			EyeProbeT += Dt;
+			if (EyeProbeT >= 4.f)
+			{
+				EyeProbeT = 0.f;
+				const FVector2D Now2(Off.X / M2CM, Off.Y / M2CM);
+				const float DeltaM = (Now2 - EyeProbePrev).Size();
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[FEAT] v58 眼の動態: 瞳 (%.2f, %.2f)m / 4s 変位 %.2fm %s"),
+				       Now2.X, Now2.Y, DeltaM,
+				       (DeltaM > 0.05f) ? TEXT("✅ 生きている")
+				                        : TEXT("🔴 静止（死んだ目 = v58 §4b 違反）"));
+				EyeProbePrev = Now2;
+			}
+		}
 	}
 
 	// ---- 視線の光条（コーン: 眼が頂点・地面が底面）----

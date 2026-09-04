@@ -519,6 +519,39 @@ void AXGearHUD::DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* 
 
 // 🔴 v40 §3: リスポーン/開始の機体選択パネル（名 + 三軸バー・数字キーで選択・選択中を強調）
 //   死んでいる 15s を作戦会議に（docs/27 §15）。無選択なら PendingProfileIdx は前回のまま = 前回機体。
+// ---- 🔴 v58 §4c: MARKED HUD（最小構成 / docs/58 指示）--------------------------------
+//   縮むリング（残り猶予に比例）+ 「MARKED」+ 脈動音。**方向ヒントは出さない**
+//   （どこから来るかを教えない = 探して見上げる、が §2b.2 の三段予告の読み方）。
+void AXGearHUD::DrawMarked(AXGearPawn* P)
+{
+	if (!P || !P->IsMarked() || !Canvas)
+	{
+		MarkPulseT = 0.f;
+		return;
+	}
+	const float CX = Canvas->SizeX * 0.5f;
+	const float CY = Canvas->SizeY * 0.42f;
+	const float K = FMath::Clamp(P->MarkLeft() / XGearTuning::V57::MarkGraceSec, 0.f, 1.f);
+	const float R = FMath::Lerp(XGearTuning::V58::MarkHudRMin, XGearTuning::V58::MarkHudRMax, K);
+	// 残りが減るほど赤へ・脈動が詰まる（読める緊張。数値は出さない = 最小構成）
+	const FColor C = FColor(255, uint8(120 + 100 * K), uint8(60 + 80 * K));
+	DrawRing(CX, CY, R, C, 0.85f, 48);
+	DrawRing(CX, CY, R + 2.f, C, 0.35f, 48);
+	UFont* F = GEngine->GetMediumFont();
+	float TW = 0.f, TH = 0.f;
+	Canvas->TextSize(F, TEXT("MARKED"), TW, TH);
+	DrawText(TEXT("MARKED"), FLinearColor(C), CX - TW * 0.5f, CY - R - TH - 6.f, F);
+	// 脈動音（残 5s で間隔が半分に詰まる）
+	MarkPulseT += GetWorld()->GetDeltaSeconds();
+	const float Interval = (P->MarkLeft() <= 5.f)
+		? XGearTuning::V58::MarkHudPulseS * 0.5f : XGearTuning::V58::MarkHudPulseS;
+	if (MarkPulseT >= Interval)
+	{
+		MarkPulseT = 0.f;
+		P->PlayFeedbackThump(0.35f, 340.f, TEXT("MARKED 脈動"));
+	}
+}
+
 void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 {
 	// 🔴 v42.1 F-2（docs/42 §3 / Ric 裁定 B 段階移行）: 機体選択画面のみ UMG 化。
@@ -922,6 +955,7 @@ void AXGearHUD::DrawHUD()
 	DrawWarnings(P);
 	DrawShotGauge(P);    // v35 §3（docs/36）: スピードメーター型 射撃ゲージ
 	DrawCrosshair(P);    // v35 §1: カーソル照準の照星（画面中央 = 弾の飛ぶ先の真実）
+	DrawMarked(P);       // v58 §4c: MARKED の最小 HUD（縮むリング + 脈動音 + 文字）
 	DrawGearSelect(P);   // 🔴 v40 §3: リスポーン/開始の機体選択（名 + 三軸バー・数字キーで選択）
 
 	// 🔴 検証（Ric 要求「無人ランで全 UI 要素が正しい値を表示することをログと突合」）:

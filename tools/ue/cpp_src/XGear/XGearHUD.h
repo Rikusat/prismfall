@@ -51,6 +51,8 @@ private:
 	void DrawShotGauge(AXGearPawn* P);      // v35 §3: スピードメーター型 射撃ゲージ（docs/36）
 	void DrawCrosshair(AXGearPawn* P);      // v35 §1: カーソル照準の照星（画面中央）
 	void DrawGearSelect(AXGearPawn* P);     // v40 §3: リスポーン/開始の機体選択（名 + 三軸バー）
+	void DrawMarked(AXGearPawn* P);         // v58 §4c: MARKED 最小 HUD
+	float MarkPulseT = 0.f;
 	void DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* Name,
 	                    float ReadyFrac, bool bActive, const FColor& Tint,
 	                    float RejectFlash = 0.f, int32 RejectReason = 0);   // v41.1: 拒否明滅（赤/橙）

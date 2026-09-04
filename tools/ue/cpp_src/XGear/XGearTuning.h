@@ -635,6 +635,24 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// 🔴 設計の核（Ric）=「一人では逃げられない」。逃走でも撃退でも解決せず、
 	//    **誰かに押し付けることでしか助からない**（蟲毒の壺の主題）。
 	//    死の経路は執行のみ（不変）。ルナ・マータは Guardian と同格の執行者。
+	namespace V58
+	{
+		// §4a タイトルのガーディアン横切り（docs/53 の生きた背景・意図した演出）
+		constexpr float TitleCrossMinSec = 25.f;
+		constexpr float TitleCrossMaxSec = 40.f;
+		constexpr float TitleCrossDistM  = 46.f;   // カメラ前方の横切り距離
+		constexpr float TitleCrossSpeedM = 6.5f;   // 歩行速度（walk の雰囲気）
+		// §4b 眼の動態（完全追従は禁止 = カーソルへは 10〜20% だけ・遅れて）
+		constexpr float EyeFollowK      = 0.15f;   // カーソル追従率（10〜20% の中庸）
+		constexpr float EyeFollowLagS   = 0.8f;    // 追従の遅延（即応させない）
+		constexpr float EyeDriftAmpM    = 2.6f;    // 自律ドリフトの振幅（瞳のずれ[m]）
+		constexpr float EyeBlinkMinS    = 8.f;     // まばたき間隔（不規則）
+		constexpr float EyeBlinkMaxS    = 15.f;
+		// §4c MARKED HUD（最小構成: 縮むリング + 脈動音 + 文字。方向ヒント無し）
+		constexpr float MarkHudRMax     = 150.f;   // リング開始半径[px]
+		constexpr float MarkHudRMin     = 34.f;    // 猶予 0 での半径[px]
+		constexpr float MarkHudPulseS   = 1.0f;    // 脈動音の間隔（残 5s で 0.5s に詰まる）
+	}
 	namespace V57
 	{
 		// ---- §1 視線（1 位追尾を廃止 → ランダム巡回）----
