@@ -71,8 +71,10 @@ void AXGearOrb::BeginPlay()
 	if (!GShardTried)
 	{
 		GShardTried = true;
+		// v57: 実パス = 02 の取込規約（<KEY>/<KEY>_ai/StaticMeshes/<KEY>_ai）。
+		//   semtex/mash と同じ形（v55 の想定パスは実装前の当て推量だった）。
 		GShard = LoadObject<UStaticMesh>(
-			nullptr, TEXT("/Game/XGear/AI/SHARD_01/StaticMeshes/SHARD_01.SHARD_01"));
+			nullptr, TEXT("/Game/XGear/AI/SHARD_01/SHARD_01_ai/StaticMeshes/SHARD_01_ai.SHARD_01_ai"));
 		if (GShard)
 		{
 			GShard->AddToRoot();
