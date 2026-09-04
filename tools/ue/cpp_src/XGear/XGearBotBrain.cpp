@@ -188,6 +188,72 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 	// docs/19 §7 + v14 好敵手化: COLLECT / HUNT / FLEE。性格は **archetype で決定論化**。
 	const FVector MyLoc = P->GetActorLocation();
 
+	// ---- 🔴 v57 §4（docs/57）: なすりつけの対称性。**片側だけでは成立しない** ----
+	//   標的になった bot が寄らなければ「bot が刈られるだけの的」になり、
+	//   非標的が逃げなければ「なすりつけ放題」になる。両方が居て初めて緊張が生まれる。
+	{
+		AXGearPawn* MarkedP = nullptr;
+		for (TActorIterator<AXGearPawn> Mi(GetWorld()); Mi; ++Mi)
+		{
+			if (Mi->IsMarked() && !Mi->IsDying())
+			{
+				MarkedP = *Mi;
+				break;
+			}
+		}
+		if (MarkedP == P)
+		{
+			// 標的: **最寄りの機体へ向かい、なすりつけを試みる**（免疫中の相手は狙わない）
+			AXGearPawn* Near = nullptr;
+			float ND = 1e18f;
+			for (TActorIterator<AXGearPawn> Ni(GetWorld()); Ni; ++Ni)
+			{
+				AXGearPawn* O = *Ni;
+				if (O == P || O->IsDying() || O->bSessionFrozen || O->MarkImmuneSec > 0.f)
+				{
+					continue;
+				}
+				const float D = FVector::DistSquared2D(O->GetActorLocation(), MyLoc);
+				if (D < ND)
+				{
+					ND = D;
+					Near = O;
+				}
+			}
+			if (Near && FMath::Sqrt(ND) <= V57::BotSeekRM * M2CM * 4.f)
+			{
+				if (!bMarkSeekLogged)
+				{
+					bMarkSeekLogged = true;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[MARK] bot %s（標的）→ %s へ寄る（なすりつけ狙い / %.0fm）"),
+					       *P->GetName(), *Near->GetName(), FMath::Sqrt(ND) / M2CM);
+				}
+				FVector To = Near->GetActorLocation() - MyLoc;
+				To.Z = 0.f;
+				P->SetBotDrive(HumanizeDir(P, To.GetSafeNormal(), Dt), false, false);
+				return;
+			}
+		}
+		else
+		{
+			bMarkSeekLogged = false;
+			// 非標的: 距離を取る。🔴 **完全回避ではない**（docs/57 §4「型による」）—
+			//   慎重（Caution）が低い攻性の型は狩りを続け、なすりつけを食らいうる。
+			if (MarkedP && Caution >= 0.35f)
+			{
+				const float D = FVector::Dist2D(MarkedP->GetActorLocation(), MyLoc);
+				if (D <= V57::BotFleeRM * M2CM)
+				{
+					FVector Away = MyLoc - MarkedP->GetActorLocation();
+					Away.Z = 0.f;
+					P->SetBotDrive(HumanizeDir(P, Away.GetSafeNormal(), Dt), false, false);
+					return;
+				}
+			}
+		}
+	}
+
 	// 管轄判定。🔴 v31 是正: 旧実装は F-1 の解析幾何（120m×3方位・半径 70）を**ハードコード**して
 	// いたため、F-2 の実巣（(0,120)/(0,0)/(205,25)）と食い違い、拡大 ×2.8 にも追従していなかった
 	// （= ボットが誤った盤面認識で FLEE/COLLECT を決めていた）。実 Warden を単一真実源にする。

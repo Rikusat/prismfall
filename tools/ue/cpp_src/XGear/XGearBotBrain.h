@@ -74,6 +74,7 @@ private:
 	FVector HumanizeDir(class AXGearPawn* P, const FVector& Want, float Dt);
 	FVector JitterAim(const FVector& Aim);
 	bool bArchLogged = false;
+	bool bMarkSeekLogged = false;   // v57 §4: 標的時の寄りログ（一度きり）
 	bool bParaPushLogged = false;
 	bool bOrbSeekLogged = false;
 	bool bEvtReactLogged = false;   // v31: 事件吸引の一度きりログ（吸引が切れたらリセット）

@@ -42,6 +42,7 @@
 #include "XGearMashProj.h"    // v48 §4: マッシュリグ
 #include "XGearCaptureDrone.h"   // v49 §6: ポッド帳簿リグ（BurstBalloon / IsBalloonLive）
 #include "XGearKingLid.h"       // v55 §1: 立体 3 層の王の蓋（docs/54）
+#include "XGearLunaMater.h"     // v57 §3: ルナ・マータ（docs/57）
 #include "XGearMovementComponent.h"   // v49 §2b.2: 脱出リグの初速付与
 #include "XGearTendril.h"
 #include "XGearTurfBall.h"                     // v39 §0b [FEAT] 監査: 既知大型クラスの除外
@@ -860,6 +861,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickPodTest(DeltaSeconds);      // v49 §6: ポッド帳簿リグ（xgear.PodTest）
 	TickLidShot(DeltaSeconds);      // v55 §1e: 蓋の実写リグ（xgear.LidShot）
 	TickDebrisShot(DeltaSeconds);   // v56 §3: 粒の実写リグ（xgear.DebrisShot）
+	TickMarkPillar(DeltaSeconds);   // v57 §1: 標的の頭上の光柱（他者への可読）
 	// 🔴 v55 §2a: 粒の接地は**常設**で数える。不具合59 は「見た目の欠陥」なので、
 	//   リグを回した時だけ測ると、通常ランでの退行に気づけない（v53 の [PERFFLOOR] と同じ思想）。
 	DebrisAuditT += DeltaSeconds;
@@ -2254,6 +2256,159 @@ bool AXGearF1GameMode::TrySpawnTendril()
 	return false;
 }
 
+// ---- 🔴 v57 §1（docs/57）: MARKED の付与・解除・執行・頭上の光柱 ----------------------
+//   死の経路は執行のみ（不変）。MARKED は「予告つきの死」であり、
+//   §2b.2 の三段（光条が降りる → MARKED 表示 → ルナ・マータ出現）で必ず気づける。
+void AXGearF1GameMode::SetMarked(AXGearPawn* P, const TCHAR* Why)
+{
+	if (!P || P->IsMarked())
+	{
+		return;
+	}
+	P->bMarked = true;
+	P->MarkLeftSec = V57::MarkGraceSec;
+	GazeTarget = P;
+	XferCand = nullptr;
+	XferHoldT = 0.f;
+	// §3: 執行の実体を召喚（§2b.2 の三段予告の三段目。遠方から泳いで来る）
+	Luna = AXGearLunaMater::Summon(GetWorld(), P);
+	Announce(1, TEXT("王の視線が降りた"));
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[MARK] 🔴 捕捉 → %s（%s / 猶予 %.0fs）— 逃げても解決しない。**誰かに渡せ**"),
+	       *P->GetName(), Why, V57::MarkGraceSec);
+	// 頭上の光柱（他者への可読 = docs/57 §1。§2 で撤去した狩場柱とは別物 = 唯一許される柱）
+	if (!MarkPillar.IsValid())
+	{
+		if (UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr,
+		                                               TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+		{
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			AStaticMeshActor* Pl = GetWorld()->SpawnActor<AStaticMeshActor>(
+				AStaticMeshActor::StaticClass(),
+				P->GetActorLocation() + FVector(0, 0, V57::MarkPillarHM * 0.5f * M2CM),
+				FRotator::ZeroRotator, SP);
+			if (Pl)
+			{
+				Pl->SetMobility(EComponentMobility::Movable);
+				Pl->SetActorEnableCollision(false);
+				if (UStaticMeshComponent* MC = Pl->GetStaticMeshComponent())
+				{
+					MC->SetStaticMesh(Cyl);
+					MC->SetWorldScale3D(FVector(V57::MarkPillarRM, V57::MarkPillarRM,
+					                            V57::MarkPillarHM));
+					MC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					MC->SetCastShadow(false);
+					if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(
+							Pl, FLinearColor(2.1f, 1.35f, 0.42f), 1.6f))   // 琥珀 = 王の系譜
+					{
+						MC->SetMaterial(0, Mid);
+					}
+				}
+				MarkPillar = Pl;
+			}
+		}
+	}
+}
+
+void AXGearF1GameMode::ClearMarked(AXGearPawn* P, const TCHAR* Why)
+{
+	if (P)
+	{
+		P->bMarked = false;
+		P->MarkLeftSec = 0.f;
+	}
+	if (GazeTarget.Get() == P)
+	{
+		GazeTarget = nullptr;
+	}
+	MarkRecatchT = V57::MarkRecatchSec;
+	GazePick = nullptr;
+	GazePickT = KingRand.FRandRange(V57::MarkPickMinSec, V57::MarkPickMaxSec);
+	// ルナの後始末: Approach 中なら退去（Dive/Leave は自分で完結する）
+	if (AXGearLunaMater* L = Luna.Get())
+	{
+		// Dive/Leave 中は自分で完結する（執行→上昇→消滅）。ここで消すと演出が切れる
+		if (!L->IsBusy())
+		{
+			L->Dismiss(Why);
+			Luna = nullptr;
+		}
+	}
+	if (AActor* Pl = MarkPillar.Get())
+	{
+		Pl->Destroy();
+	}
+	MarkPillar = nullptr;
+	UE_LOG(LogTemp, Log, TEXT("[MARK] 解除（%s / %s）→ 視線は巡回へ復帰"),
+	       P ? *P->GetName() : TEXT("?"), Why);
+}
+
+// 🔴 v57 §2: なすりつけ。**本作で初めて「他人を差し出すことでしか助からない」機構。**
+//   経路 = A: 接近 8m/0.8s（TickKing 内で追尾）/ B: Clash 即時（XGearPawn の Clash 解決から）。
+void AXGearF1GameMode::TryMarkTransfer(AXGearPawn* From, AXGearPawn* To, const TCHAR* Route)
+{
+	if (!From || !To || From == To || !From->IsMarked())
+	{
+		return;
+	}
+	if (To->IsDying() || To->bSessionFrozen || To->MarkImmuneSec > 0.f)
+	{
+		return;
+	}
+	// 渡す側の後始末（光柱は GazeTarget 追従なので自動で移る = 「滑って移る」は
+	//   MarkStickMps の追従が担う。8m ≈ 0.24s で滑る = docs/57 §2 の 0.4s 級）
+	From->bMarked = false;
+	From->MarkLeftSec = 0.f;
+	From->MarkImmuneSec = V57::XferImmuneSec;   // 即座に返らない
+	// 受ける側 = 猶予リセット（docs/57 §2）
+	To->bMarked = true;
+	To->MarkLeftSec = V57::MarkGraceSec;
+	GazeTarget = To;
+	XferCand = nullptr;
+	XferHoldT = 0.f;
+	if (AXGearLunaMater* L = Luna.Get())
+	{
+		L->SetQuarry(To, Route);   // 消えずに新標的へ泳ぐ
+	}
+	Announce(1, TEXT("視線が移った"));
+	++MarkXferCount;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[MARK] 🔴 なすりつけ成立 #%d（%s）: %s → %s（免疫 %.0fs / 新猶予 %.0fs）"
+	            "— 生き延びるために他人を差し出した"),
+	       MarkXferCount, Route, *From->GetName(), *To->GetName(),
+	       V57::XferImmuneSec, V57::MarkGraceSec);
+}
+
+void AXGearF1GameMode::ExecuteMarked(AXGearPawn* P)
+{
+	if (!P)
+	{
+		return;
+	}
+	ClearMarked(P, TEXT("執行"));
+	// 死の経路 = 執行のみ（既存の執行と同じ入口を使う。新しい死に方を作らない）
+	P->ExecuteKill(nullptr);
+	Announce(1, TEXT("王が刈り取った"));
+}
+
+void AXGearF1GameMode::TickMarkPillar(float Dt)
+{
+	AActor* Pl = MarkPillar.Get();
+	AXGearPawn* P = GazeTarget.Get();
+	if (!Pl)
+	{
+		return;
+	}
+	if (!P || !P->IsMarked())
+	{
+		Pl->Destroy();
+		MarkPillar = nullptr;
+		return;
+	}
+	Pl->SetActorLocation(P->GetActorLocation() + FVector(0, 0, V57::MarkPillarHM * 0.5f * M2CM));
+}
+
 void AXGearF1GameMode::TickKing(float Dt)
 {
 	const float Rem = SessionRemaining();
@@ -2277,26 +2432,127 @@ void AXGearF1GameMode::TickKing(float Dt)
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[KING] 視線 開始（t=%.0fs）— 王は全員を等しく襲わない。**常に 1 位を襲う**"), T);
 		}
-		TArray<FRankRow> Rows;
-		GetRanking(Rows, nullptr);
-		AXGearPawn* Top = Rows.Num() > 0 ? const_cast<AXGearPawn*>(Rows[0].Pawn) : nullptr;
-		// ヒステリシス: 1 位で居続けた者だけが標的になる（順位のばたつきで視線が飛ばない）
-		if (Top != GazeCand.Get())
+		// 🔴 v57 §1（docs/57）: **1 位追尾を廃止し、ランダム巡回へ。**
+		//   理由（Ric 設計）: 1 位固定だと「富める者がさらに追われる」圧にしかならず、
+		//   逆転設計と噛み合わない。**運で選ばれる災厄**にすると、
+		//   誰にでも降りかかるので盤面全体が動く（docs/57 §0）。
+		//   ここは「巡回 → 捕捉 → 猶予」の状態機械であり、**時刻ではなく状態**で進む。
+		MarkRecatchT = FMath::Max(0.f, MarkRecatchT - Dt);
+		AXGearPawn* Marked = GazeTarget.Get();
+		if (Marked && !Marked->IsMarked())
 		{
-			GazeCand = Top;
-			GazeCandT = 0.f;
+			Marked = nullptr;   // 何かの理由で MARKED が解けていたら巡回へ戻す
+			GazeTarget = nullptr;
 		}
-		else
+		if (!Marked)
 		{
-			GazeCandT += Dt;
-		}
-		if (Top && GazeCandT >= KING_GazeSwitchSec && Top != GazeTarget.Get())
-		{
-			UE_LOG(LogTemp, Warning,
-			       TEXT("[KING] 視線 乗り換え → %s（1 位 / スコア %.0f）旧 %s"),
-			       *Top->GetName(), Rows[0].Score,
-			       GazeTarget.IsValid() ? *GazeTarget->GetName() : TEXT("なし"));
-			GazeTarget = Top;
+			// ---- 巡回: 走路に**沿って**舐める（docs/57 §1「フィールドを見回す」）----
+			//   🔴 初版は「ランダムな一点へ直線で移動」にしたら、200s のランで捕捉 0 だった。
+			//   直線 = 弦なので、足元はほぼ**内野**（誰も居ない）を横切り、
+			//   機体が居る走路上に滞在する時間がほとんど無い（幾何の欠陥）。
+			//   → 弧長でパラメトライズし、走路の上を滑らせる。ときどき向きを変え/跳ぶ。
+			// 🔴 巡回の代入は**目を留めていない間だけ**。
+			//   初版は追跡中も毎 Tick `GazeLoc = 走路上の点` が走り、追跡の一歩を
+			//   打ち消していた（1 変数に書き手が 2 人 → 光条が誰にも追いつけず、
+			//   300s のランで「目を留めた」12 回・捕捉 0 の実測）。
+			if (!GazePick.IsValid())
+			{
+				if (GazePatrolHold > 0.f)
+				{
+					GazePatrolHold -= Dt;
+					if (GazePatrolHold <= 0.f)
+					{
+						if (KingRand.FRand() < 0.30f)
+						{
+							GazePatrolS = KingRand.FRand() * XGLoopPerimM();   // 跳ぶ（見回す）
+						}
+						else if (KingRand.FRand() < 0.5f)
+						{
+							GazePatrolDir = -GazePatrolDir;                    // 折り返す
+						}
+						GazePatrolHold = 0.f;
+					}
+				}
+				else
+				{
+					GazePatrolS += GazePatrolDir * V57::GazePatrolMps * Dt;
+					if (KingRand.FRand() < Dt / 7.f)   // 平均 7s ごとに一瞬止まる
+					{
+						GazePatrolHold = V57::GazePatrolHoldS;
+					}
+				}
+				const FVector2D P2 = XGLoopPointM(GazePatrolS);
+				GazeLoc = FVector(P2.X * M2CM, P2.Y * M2CM, 0.f);
+			}
+			// ---- 🔴 捕捉 = 「王が目を留める」（docs/57 §0「運で選ばれる」の実体）----
+			//   初版は「巡回中に偶然 7m 圏へ入ったら捕捉」にしたが、
+			//   agent は走路外（管轄・狩場）を回るため最寄りが中央値 105m で、
+			//   **240s のランで捕捉 0**（実測）。偶然の交差はこのフィールドでは成立しない。
+			//   → 巡回の合間に**乱択で 1 機に目を留め**、光条がそこへ**滑って行く**。
+			//     光条は最速機より速い（MarkStickMps 34 > RUSH 12.5×1.12）ので必ず追いつくが、
+			//     **見えてから捕まるまで 2〜4s ある** = §2b.2 の三段予告の一段目が成立する。
+			if (AXGearPawn* Pick = GazePick.Get())
+			{
+				// 光条が目を留めた相手へ滑って行く
+				GazePickT += Dt;
+				const FVector To = Pick->GetActorLocation() - GazeLoc;
+				const float Step = V57::MarkStickMps * M2CM * Dt;
+				GazeLoc += (To.Size2D() <= Step) ? FVector(To.X, To.Y, 0.f)
+				                                 : To.GetSafeNormal2D() * Step;
+				if (Pick->IsDying() || Pick->bSessionFrozen || Pick->MarkImmuneSec > 0.f
+				    || GazePickT > V57::MarkChaseMaxSec)
+				{
+					GazePick = nullptr;   // 相手が消えた/安全弁 → 巡回へ
+				}
+				else if (FVector::Dist2D(Pick->GetActorLocation(), GazeLoc)
+				         <= V57::GazeCatchRM * M2CM)
+				{
+					SetMarked(Pick, TEXT("王が目を留めた"));
+					Marked = Pick;
+					GazePick = nullptr;
+				}
+			}
+			else if (MarkRecatchT <= 0.f)
+			{
+				GazePickT -= Dt;
+				if (GazePickT <= 0.f)
+				{
+					// 乱択（生存・非凍結・非免疫から等確率 = 順位と無関係）
+					TArray<AXGearPawn*> Cands;
+					for (TActorIterator<AXGearPawn> Ci(GetWorld()); Ci; ++Ci)
+					{
+						if (!Ci->IsDying() && !Ci->bSessionFrozen && Ci->MarkImmuneSec <= 0.f)
+						{
+							Cands.Add(*Ci);
+						}
+					}
+					if (Cands.Num() > 0)
+					{
+						AXGearPawn* Pk = Cands[KingRand.RandRange(0, Cands.Num() - 1)];
+						GazePick = Pk;
+						GazePickT = 0.f;
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[MARK] 王が目を留めた（%s / 候補 %d 機から乱択）"
+						            "— 光条が向かう。逃げ切れはしない"),
+						       *Pk->GetName(), Cands.Num());
+					}
+					else
+					{
+						GazePickT = 2.f;
+					}
+				}
+			}
+			// 5s 診断（docs/56: どのゲートが閉じているかを名指しできる形）
+			GazeDiagT += Dt;
+			if (GazeDiagT >= 5.f)
+			{
+				GazeDiagT = 0.f;
+				UE_LOG(LogTemp, Log,
+				       TEXT("[MARK] 巡回中 S=%.0fm 目留め=%s 次の目留め %.1fs 再捕捉待ち %.1fs"),
+				       FMath::Fmod(GazePatrolS, XGLoopPerimM()),
+				       GazePick.IsValid() ? *GazePick->GetName() : TEXT("なし"),
+				       FMath::Max(0.f, GazePickT), MarkRecatchT);
+			}
 		}
 		if (AXGearPawn* G = GazeTarget.Get())
 		{
@@ -2304,12 +2560,75 @@ void AXGearF1GameMode::TickKing(float Dt)
 			{
 				GazeLoc = G->GetActorLocation();
 			}
-			// 追尾は機体より遅い = **振り切れる**（回避可能性の担保）
+			// 🔴 捕捉後は**張り付く**（振り切れない）。逃走では解決しない = §0 の核。
 			const FVector To = G->GetActorLocation() - GazeLoc;
-			const float Step = KING_GazeFollowMps * M2CM * Dt;
+			const float Step = V57::MarkStickMps * M2CM * Dt;
 			GazeLoc += (To.Size2D() <= Step) ? FVector(To.X, To.Y, 0.f)
 			                                 : To.GetSafeNormal2D() * Step;
 			GazeLoc.Z = G->GetActorLocation().Z;
+			// ---- §2 条件A: 他機体の 8m 圏に 0.8s 留まると視線が移る ----
+			{
+				AXGearPawn* Near = nullptr;
+				float ND = 1e18f;
+				for (TActorIterator<AXGearPawn> Ni(GetWorld()); Ni; ++Ni)
+				{
+					AXGearPawn* O = *Ni;
+					if (O == G || O->IsDying() || O->bSessionFrozen || O->MarkImmuneSec > 0.f)
+					{
+						continue;
+					}
+					const float D = FVector::DistSquared2D(O->GetActorLocation(),
+					                                       G->GetActorLocation());
+					if (D < ND)
+					{
+						ND = D;
+						Near = O;
+					}
+				}
+				if (Near && FMath::Sqrt(ND) <= V57::XferRM * M2CM)
+				{
+					XferHoldT = (XferCand.Get() == Near) ? XferHoldT + Dt : 0.f;
+					XferCand = Near;
+					if (XferHoldT >= V57::XferHoldSec)
+					{
+						TryMarkTransfer(G, Near, TEXT("接近 8m/0.8s"));
+					}
+				}
+				else
+				{
+					XferCand = nullptr;
+					XferHoldT = 0.f;
+				}
+			}
+			// ---- 猶予: 尽きたら**ルナ・マータが降りて刈る**（docs/57 §3 の字義）----
+			//   即死ではない: 降下の所要 + 到達までの距離が最後の逃げ幅になる。
+			if (AXGearPawn* G2 = GazeTarget.Get())
+			{
+				if (G2->IsDying())
+				{
+					ClearMarked(G2, TEXT("標的死亡（執行済み = ルナ or Guardian）"));
+				}
+				else
+				{
+					G2->MarkLeftSec = FMath::Max(0.f, G2->MarkLeftSec - Dt);
+					if (G2->MarkLeftSec <= 0.f)
+					{
+						if (AXGearLunaMater* L = Luna.Get())
+						{
+							L->BeginDive();   // 冪等（既に降下中なら何もしない）
+						}
+						else
+						{
+							// 🔴 退避: 実体が無くても**死の経路は保つ**（執行のみ = 不変）。
+							//   ただし必ず名指しで報告する（silent fallback にしない）。
+							UE_LOG(LogTemp, Error,
+							       TEXT("[LUNA] 🔴 実体が居ないまま猶予切れ → 直接執行（%s）"),
+							       *G2->GetName());
+							ExecuteMarked(G2);
+						}
+					}
+				}
+			}
 			// 製品テレグラフ（Guardian の予測リングと同じ例外扱い = CLAUDE.md §8）
 			DrawDebugCircle(GetWorld(), GazeLoc + FVector(0, 0, 12.f), KING_GazeRM * M2CM, 40,
 			                FColor(255, 190, 60), false, -1.f, 0, 6.f,

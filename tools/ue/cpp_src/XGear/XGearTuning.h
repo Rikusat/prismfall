@@ -644,6 +644,9 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float MarkGraceSec    = 20.f;  // 🔴 猶予。§2b.2 の検算値（最遅機体でも 15.0s で到達）
 		constexpr float MarkStickMps    = 34.f;  // 捕捉後の追従速度（張り付く = 振り切れない）
 		constexpr float MarkRecatchSec  = 4.0f;  // 執行/なすりつけ後、次に捕捉するまでの最短間隔
+		constexpr float MarkPickMinSec  = 8.0f;  // 巡回中、王が次に「目を留める」までの間隔
+		constexpr float MarkPickMaxSec  = 14.f;  //（乱択 = 運で選ばれる / docs/57 §0）
+		constexpr float MarkChaseMaxSec = 12.f;  // 光条が追いつくまでの上限（安全弁。実際は 2〜4s）
 		constexpr float MarkPillarHM    = 55.f;  // 標的の頭上の光柱の高さ[m]
 		constexpr float MarkPillarRM    = 1.1f;  // 同 太さ（細い = 狩場柱の撤去とは別物）
 

@@ -324,6 +324,32 @@ private:
 	float LastMinGapM = 999.f;
 	float KingLogT = 0.f;
 	TWeakObjectPtr<class AXGearPawn> GazeTarget;
+	// ---- 🔴 v57 §1（docs/57）: 視線の状態機械（巡回 → 捕捉 → 猶予）----
+	//   GazeCand/GazeCandT は旧・1 位追尾のヒステリシス（v57 で廃止・残置は互換のため）
+	FVector GazeAim = FVector::ZeroVector;   // 巡回の目標点（走路上）
+	float GazePatrolHold = 0.f;              // 次の巡回先を決めるまでの間
+	float MarkRecatchT = 0.f;                // 執行/なすりつけ後の再捕捉間隔
+	float GazePatrolS = 0.f;                 // 巡回の弧長位置[m]（走路に沿って舐める）
+	float GazePatrolDir = 1.f;               // 巡回の向き（±1）
+	float GazeDiagT = 0.f;                   // 5s 診断
+	TWeakObjectPtr<class AXGearPawn> GazePick;  // 王が目を留めた相手（光条が向かっている）
+	float GazePickT = 0.f;                   // 次に目を留めるまで / 追跡の経過
+	FRandomStream KingRand = FRandomStream(20260903);   // 決定論（検査が再現するため）
+	TWeakObjectPtr<class AStaticMeshActor> MarkPillar;  // 標的の頭上の光柱（他者への可読）
+	TWeakObjectPtr<class AXGearPawn> XferCand;          // §2 条件A: 8m 圏の相手（0.8s の追尾）
+	float XferHoldT = 0.f;
+	TWeakObjectPtr<class AXGearLunaMater> Luna;         // §3: 執行の実体
+	void SetMarked(class AXGearPawn* P, const TCHAR* Why);
+	void ClearMarked(class AXGearPawn* P, const TCHAR* Why);   // なすりつけ/執行の後始末
+	void ExecuteMarked(class AXGearPawn* P);
+	void TickMarkPillar(float Dt);           // 光柱を標的へ追従させる
+	// §2 なすりつけ（XGearPawn の Clash 側からも呼ばれる）
+public:
+	// v57 §2: XGearPawn の Clash 解決からも呼ばれる（条件B）ため public
+	void TryMarkTransfer(class AXGearPawn* From, class AXGearPawn* To, const TCHAR* Route);
+	int32 MarkXferCount = 0;    // なすりつけ成立数（経済シムが読む）
+private:
+
 	TWeakObjectPtr<class AXGearPawn> GazeCand;
 	float GazeCandT = 0.f;
 	FVector GazeLoc = FVector::ZeroVector;

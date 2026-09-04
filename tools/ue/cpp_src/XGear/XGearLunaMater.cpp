@@ -1,0 +1,189 @@
+#include "XGearLunaMater.h"
+
+#include "Animation/AnimSequence.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "XGearPawn.h"
+#include "XGearTuning.h"
+
+using namespace XGearTuning;
+
+static const TCHAR* kLunaSK = TEXT("/Game/XGear/AI/LUNA_01/skel/SK_LUNA_01.SK_LUNA_01");
+static const TCHAR* kLunaSwim = TEXT("/Game/XGear/AI/LUNA_01/skel/A_LUNA_01_swim.A_LUNA_01_swim");
+
+AXGearLunaMater::AXGearLunaMater()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("LunaRoot"));
+	// 空中の執行者。地形無視 = 当たり判定を持たない（v48.2: 天空要素はトレースを受けさせない）
+	SetActorEnableCollision(false);
+}
+
+AXGearLunaMater* AXGearLunaMater::Summon(UWorld* W, AXGearPawn* Quarry)
+{
+	if (!W || !Quarry)
+	{
+		return nullptr;
+	}
+	for (TActorIterator<AXGearLunaMater> It(W); It; ++It)
+	{
+		It->SetQuarry(Quarry, TEXT("再召喚"));
+		return *It;
+	}
+	// 出現は**遠方**（docs/57 §3「遠方から泳いで来る」= 突然隣に湧かない）
+	const FVector At = Quarry->GetActorLocation()
+		+ FVector(V57::LunaSpawnDistM * M2CM, 0.f,
+		          (V57::LunaAltMinM + V57::LunaAltMaxM) * 0.5f * M2CM);
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AXGearLunaMater* L = W->SpawnActor<AXGearLunaMater>(
+		AXGearLunaMater::StaticClass(), At, FRotator::ZeroRotator, SP);
+	if (L)
+	{
+		L->QuarryPawn = Quarry;
+	}
+	return L;
+}
+
+void AXGearLunaMater::BeginPlay()
+{
+	Super::BeginPlay();
+	USkeletalMesh* SK = LoadObject<USkeletalMesh>(nullptr, kLunaSK);
+	UAnimSequence* Swim = LoadObject<UAnimSequence>(nullptr, kLunaSwim);
+	if (SK)
+	{
+		Skel = NewObject<USkeletalMeshComponent>(this, TEXT("LunaSkel"));
+		Skel->SetupAttachment(RootComponent);
+		Skel->RegisterComponent();
+		Skel->SetSkeletalMesh(SK);
+		Skel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Skel->SetCastShadow(false);
+		// 寸法は**実測バウンズから** conform（定数を信じない = 王の眼の取り違えの再発防止）
+		const float RawM = FMath::Max(0.05f, SK->GetBounds().BoxExtent.GetMax() * 2.f / M2CM);
+		Skel->SetWorldScale3D(FVector(V57::LunaSpanM / RawM));
+		if (Swim)
+		{
+			Skel->PlayAnimation(Swim, true);
+			Skel->SetPlayRate(V57::LunaSwimRate);
+		}
+		bAssetOk = (Swim != nullptr);
+	}
+	// 眼の灯（琥珀 = 王の系譜。docs/57 §3「眼のモチーフ」）
+	if (UPointLightComponent* Lit = NewObject<UPointLightComponent>(this, TEXT("LunaEye")))
+	{
+		Lit->SetupAttachment(RootComponent);
+		Lit->RegisterComponent();
+		Lit->SetRelativeLocation(FVector(0.f, 0.f, 0.6f * M2CM));
+		Lit->SetIntensity(9000.f);
+		Lit->SetAttenuationRadius(22.f * M2CM);
+		Lit->SetLightColor(FLinearColor(1.0f, 0.72f, 0.30f).ToFColor(true));
+		Lit->SetCastShadows(false);
+		EyeLit = Lit;
+	}
+	// 🔴 [LUNA] 実在ゲート: 「召喚した」ではなく **rig とアニメが載ったか**を主張する
+	//   （v39 §0 の系譜。rc=0 でも取り込まれていなかった前科が本版の §5 にすらある）
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[LUNA] 出現: SK=%s swim=%s span=%.1fm 速度比 ×%.2f — 空中を泳いで追う"
+	            "（管轄に縛られない = 王の直臣）%s"),
+	       SK ? TEXT("✅") : TEXT("🔴 無い"), bAssetOk ? TEXT("✅") : TEXT("🔴 無い"),
+	       V57::LunaSpanM, V57::LunaSpeedK,
+	       (SK && bAssetOk) ? TEXT("") : TEXT("→ プロキシ挙動（見た目なしでも追跡と執行は成立）"));
+}
+
+void AXGearLunaMater::SetQuarry(AXGearPawn* NewQuarry, const TCHAR* Why)
+{
+	QuarryPawn = NewQuarry;
+	State = ELunaState::Approach;
+	if (Skel)
+	{
+		Skel->SetPlayRate(V57::LunaSwimRate);
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[LUNA] 乗り換え → %s（%s）— 消えずに泳いで向かう"),
+	       NewQuarry ? *NewQuarry->GetName() : TEXT("?"), Why);
+}
+
+void AXGearLunaMater::BeginDive()
+{
+	if (State == ELunaState::Dive)
+	{
+		return;
+	}
+	State = ELunaState::Dive;
+	if (Skel)
+	{
+		Skel->SetPlayRate(V57::LunaDiveRate);   // 突進 = swim の増速（専用モーション無し / §3）
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[LUNA] 🔴 降下開始（swim ×%.1f）— 猶予は尽きた"), V57::LunaDiveRate);
+}
+
+void AXGearLunaMater::Dismiss(const TCHAR* Why)
+{
+	UE_LOG(LogTemp, Log, TEXT("[LUNA] 退去（%s）"), Why);
+	Destroy();
+}
+
+void AXGearLunaMater::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	AXGearPawn* Q = QuarryPawn.Get();
+	if (State == ELunaState::Leave)
+	{
+		LeaveT += Dt;
+		AddActorWorldOffset(FVector(0.f, 0.f, 9.f * M2CM * Dt));   // 昇って消える
+		if (LeaveT > 2.2f)
+		{
+			Dismiss(TEXT("執行完了"));
+		}
+		return;
+	}
+	if (!Q || Q->IsDying() || !Q->IsMarked())
+	{
+		// 標的が消えた/解除された。MARKED の管理者（GameMode）が新標的をくれるまで漂う。
+		//   一定時間もらえなければ GameMode 側の TickLuna が Dismiss する。
+		return;
+	}
+
+	const FVector QLoc = Q->GetActorLocation();
+	const float SpeedCm = FMath::Max(4.f, Q->VMaxEff()) * V57::LunaSpeedK * M2CM;
+
+	if (State == ELunaState::Approach)
+	{
+		// 高度 6〜12m を漂いながら水平で追う（地形無視 = 高度は標的の z 基準）
+		AltPhase += Dt * 0.7f;
+		const float Alt = FMath::Lerp(V57::LunaAltMinM, V57::LunaAltMaxM,
+		                              0.5f + 0.5f * FMath::Sin(AltPhase));
+		const FVector Want(QLoc.X, QLoc.Y, QLoc.Z + Alt * M2CM);
+		const FVector To = Want - GetActorLocation();
+		const float Step = SpeedCm * Dt;
+		AddActorWorldOffset(To.Size() <= Step ? To : To.GetSafeNormal() * Step);
+	}
+	else if (State == ELunaState::Dive)
+	{
+		// 降下 = 3 次元で標的へ直進（速度も突進側 = LunaDiveRate 比で上げる）
+		const FVector To = QLoc - GetActorLocation();
+		const float Step = SpeedCm * V57::LunaDiveRate * Dt;
+		AddActorWorldOffset(To.Size() <= Step ? To : To.GetSafeNormal() * Step);
+		if (FVector::Dist(GetActorLocation(), QLoc) <= V57::LunaDiveRM * M2CM)
+		{
+			// 🔴 執行 = 既存の死の入口（新しい死に方を作らない）。帰属は「王」= nullptr。
+			UE_LOG(LogTemp, Warning, TEXT("[LUNA] 🔴 執行 → %s（降下到達）"), *Q->GetName());
+			Q->ExecuteKill(nullptr);
+			State = ELunaState::Leave;
+			LeaveT = 0.f;
+			if (Skel)
+			{
+				Skel->SetPlayRate(V57::LunaSwimRate);
+			}
+		}
+	}
+	// 向き = 進行方向（泳ぎの説得力。回頭は緩やか）
+	const FVector Fwd = (QLoc - GetActorLocation()).GetSafeNormal2D();
+	if (!Fwd.IsNearlyZero())
+	{
+		const FRotator Want(0.f, Fwd.Rotation().Yaw, 0.f);
+		SetActorRotation(FMath::RInterpTo(GetActorRotation(), Want, Dt, 3.5f));
+	}
+}

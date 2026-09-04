@@ -3037,6 +3037,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	PreyAlarmT = FMath::Max(0.f, PreyAlarmT - DeltaSeconds);           // v46 §3b-3: 獲物警報
 	DashHoverT = FMath::Max(0.f, DashHoverT - DeltaSeconds);           // v47 §4-2: 空中ホバー窓
 	RejectSoundCd = FMath::Max(0.f, RejectSoundCd - DeltaSeconds); // v41.1: 拒否音の間引き
+	MarkImmuneSec = FMath::Max(0.f, MarkImmuneSec - DeltaSeconds); // v57 §2: なすりつけ免疫
 	BladeLungeT = FMath::Max(0.f, BladeLungeT - DeltaSeconds);     // v42 §1②: 薙ぎの傾き動作の減衰
 	// 🔴 v40 §3: リスポーン待機中（bDying）+ 開始窓（<8s）に**次の機体を選ぶ**（数字キー 1〜N）。
 	//   死んでいる 15s を作戦会議に（docs/27 §15）。無選択なら PendingProfileIdx は前回のまま = 前回機体。
@@ -6545,6 +6546,13 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 	if (Winner)
 	{
 		Winner->ApplyClashKnockback(-AwayFromWinner, KbSpeedMps * KbWinnerRatio);
+	}
+	// 🔴 v57 §2 条件B: **Clash で視線が即時移る**（攻めの報酬 = docs/57 §2）。
+	//   どちらが MARKED でも成立する（TryMarkTransfer が中で判定するので両方向を呼ぶ）。
+	if (AXGearF1GameMode* MkGM = AXGearF1GameMode::Get(GetWorld()))
+	{
+		MkGM->TryMarkTransfer(this, OtherPawn, TEXT("Clash 即時"));
+		MkGM->TryMarkTransfer(OtherPawn, this, TEXT("Clash 即時"));
 	}
 
 	// docs/18 §6: クラッシュ反動（v2 機体のみ / ヒットストップ + 回頭 + 速度損失）
