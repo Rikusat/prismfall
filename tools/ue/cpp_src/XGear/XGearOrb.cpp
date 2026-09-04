@@ -331,7 +331,25 @@ void AXGearOrb::Tick(float DeltaSeconds)
 		Spin += DeltaSeconds * 120.f;
 		Mesh->SetRelativeRotation(FRotator(0.f, Spin, 22.f));
 	}
-	else if (!bLaidDown)
+	else if (bSettled)
+	{
+		// 🔴 v57: **静止は永続ではない。** 粒は粒の上に載ることがあり（積み重なりは正当な接地）、
+		//   下の粒が回収/消滅すると上の粒が宙に残る（実測: 22 粒バーストで 浮遊 +45.6cm が 1 個）。
+		//   2s ごとに接地を再検査し、浮いていたら落とし直す（自己修復）。
+		ResettleT += DeltaSeconds;
+		if (ResettleT >= 2.f)
+		{
+			ResettleT = 0.f;
+			if (GroundGapCm() > V55::DebrisGapTolCm)
+			{
+				bSettled = false;
+				bLaidDown = false;
+				SettleT = 0.f;
+				FallVel = FVector::ZeroVector;   // その場から素直に落ちる
+			}
+		}
+	}
+	if (bSettled && !bLaidDown)
 	{
 		// 静止した瞬間に**個体ごとの向き**で寝かせる（同じ形・同じ向きが並ばない = §2b）
 		bLaidDown = true;

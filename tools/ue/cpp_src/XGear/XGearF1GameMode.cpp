@@ -2284,14 +2284,21 @@ void AXGearF1GameMode::SetMarked(AXGearPawn* P, const TCHAR* Why)
 		{
 			FActorSpawnParameters SP;
 			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			// 🔴 基部を +6m 浮かせる: 柱は**他者への可読装置**であって、
+			//   標的本人の視界を潰す装置ではない。実測で、標的の追跡カメラが柱の発光に
+			//   呑まれて**画面全体がピンク一色**になった（§2.1 違反・docs/13 §19 の型）。
 			AStaticMeshActor* Pl = GetWorld()->SpawnActor<AStaticMeshActor>(
 				AStaticMeshActor::StaticClass(),
-				P->GetActorLocation() + FVector(0, 0, V57::MarkPillarHM * 0.5f * M2CM),
+				P->GetActorLocation()
+					+ FVector(0, 0, (V57::MarkPillarHM * 0.5f + 6.f) * M2CM),
 				FRotator::ZeroRotator, SP);
 			if (Pl)
 			{
 				Pl->SetMobility(EComponentMobility::Movable);
 				Pl->SetActorEnableCollision(false);
+				// 🔴 本人からは見えない（bOwnerNoSee）。柱は「自分が狙われている」の表示ではなく
+				//   「あいつが狙われている」の表示。本人には HUD の猶予表示と光条が既にある。
+				Pl->SetOwner(P);
 				if (UStaticMeshComponent* MC = Pl->GetStaticMeshComponent())
 				{
 					MC->SetStaticMesh(Cyl);
@@ -2299,6 +2306,7 @@ void AXGearF1GameMode::SetMarked(AXGearPawn* P, const TCHAR* Why)
 					                            V57::MarkPillarHM));
 					MC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 					MC->SetCastShadow(false);
+					MC->SetOwnerNoSee(true);   // v57: 標的本人の画面には出さない
 					if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(
 							Pl, FLinearColor(2.1f, 1.35f, 0.42f), 1.6f))   // 琥珀 = 王の系譜
 					{
@@ -2406,7 +2414,8 @@ void AXGearF1GameMode::TickMarkPillar(float Dt)
 		MarkPillar = nullptr;
 		return;
 	}
-	Pl->SetActorLocation(P->GetActorLocation() + FVector(0, 0, V57::MarkPillarHM * 0.5f * M2CM));
+	Pl->SetActorLocation(P->GetActorLocation()
+		+ FVector(0, 0, (V57::MarkPillarHM * 0.5f + 6.f) * M2CM));
 }
 
 void AXGearF1GameMode::TickKing(float Dt)

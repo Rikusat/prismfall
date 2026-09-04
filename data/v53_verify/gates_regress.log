@@ -1,120 +1,121 @@
-[2026.09.02-13.33.47:517][  0]LogTemp: Warning: [PERF] 軽量描画を適用（VSM/Lumen off）— 戻すなら xgear.HighQuality 1
-[2026.09.02-13.33.47:518][  0]LogTemp: Warning: [FEAT] v54 シェル生成 OK（xgear.Shell の既定 = 製品パス / 0 で直接試合 = §0b）
-[2026.09.02-13.33.47:556][  0]LogTemp: Warning: [GEAR] v53 §2 常駐化: ロースター 7/7 機を固定（リスポーンの同期ロードを消す。0 なら xgear.V53 0 = v52 挙動）— [PERFFLOOR] 400ms の主因への処置
-[2026.09.02-13.33.47:560][  0]LogTemp: Warning: === XGear cpp v55 (2026-09-01 docs/54: 王の蓋/残骸粒/シールド — §1王の蓋=一枚絵→立体3層(外環12+目盛12/虹彩扉8/筒の桟16/眼=虹彩+瞳+奥・板0枚=裏面が原理的に無い・眼は筒の奥45m・視線の光条は告知であって判定ではない・琥珀〜金・xgear.LidV55 0でロールバック) §2残骸粒の接地(不具合59=重力も接地も無かった・実測+2.9m浮き・実バウンズ底面・XG_DECKのみを地面・xgear.DebrisGround 0が陰性対照)+SHARD_01受入経路 §3シールド3発+残数の色遷移(3=自機色/2=黄/1=赤+明滅)+波紋 / 🔴未完=§3経済シムA/B(UEゾンビでビルド不能・3発は未検証の既定) === map=XGear_F2
-[2026.09.02-13.33.47:560][  0]LogTemp: Warning: [FEAT] 機能フラグ: 近接ブレード=キー'V'(有効 1)/半径 5.0m / ショット近接チップ=1 / CamPreset=0 / 残骸粒吸着 4.0m / マズル火花 0.06（PE静穏は [MOB]・turf PE は [TURF] 行）
-[2026.09.02-13.33.47:562][  0]LogTemp: Warning: [ITEM-MAP] スポット生成 v52: 走路中心線の周長 866m を 6 等分 ± 縁寄り 12m （旧 = F-1 中立リング r=80m 固定 = 不具合58 の真因）
-[2026.09.02-13.33.47:562][  0]LogTemp: Warning: [FEAT] レベル名検査 v50.1: XGear_F2 ✅ 正典（正典 = XGear_F2 / docs/25・§2.0b）
-[2026.09.02-13.33.47:563][  0]LogTemp: Warning: [FEAT] レベル名検査 v50.1: XGear_F2 ✅ 正典（正典 = XGear_F2 / docs/25・§2.0b）
-[2026.09.02-13.33.47:563][  0]LogTemp: Warning: [FEAT] レベル名検査 v50.1: XGear_F2 ✅ 正典（正典 = XGear_F2 / docs/25・§2.0b）
-[2026.09.02-13.33.49:389][  1]LogTemp: Warning: [SMOKE] start sec=40 map=XGear_F2（実秒計時 / 終了時に自動 exit）
-[2026.09.02-13.33.49:389][  1]LogTemp: Warning: [FEAT] BallFix 段階=2 適用: 前照灯強度×0.55/光条×0.30（A・機体+PE）+ Bloom 1.500→0.400（B・PP 1基）
-[2026.09.02-13.33.49:391][  1]LogTemp: Warning: [FEAT] v54 設定の往復: 保存 → 読み戻し ✅ 一致（name=PILOT vol=0.80 quality=1 borderless=1） / 保存先 = ローカル: ../../../../../../UE/XGear5/Saved/XGearSettings.txt
-[2026.09.02-13.33.49:391][  1]LogTemp: Warning: [SESSION] マッチ開始 roster=0/7（backend=LOCAL）
-[2026.09.02-13.33.49:511][  1]LogTemp: Warning: [FEAT] UI 実在検査 v42.1 F-2: 機体選択 UMG widget 生成=1 / ビューポート在=1（選択=VANGUARD / HUD本体はCanvas維持）
-[2026.09.02-13.33.50:755][ 35]LogTemp: Warning: [SESSION] 経済オブジェクト配置: オーブ 0 個（✅ SEED 全廃 = v33 §4。発生源は執行ドロップ + オーブ雨のみ）/ 機雷 0 個（✅ v46.1 全撤去 = 球体禁止法）/ 寄生 0 個（外周ループ）
-[2026.09.02-13.33.51:251][ 70]LogTemp: Warning: [SESSION] v43 三幕 6:00 時間割: 脈動39 / 消灯1+扉45 / シーム54 / 弦1予告60 / 弦1封鎖90 / 柱110 / 視線135 / 弦2予告141 / 弦2封鎖165 / 取り込み190 / 管轄拡大200 / 第三幕+巣統合240 / ラストゴールド300（総枠 360s 不変）
-[2026.09.02-13.33.51:251][ 70]LogTemp: Warning: [SESSION] 衝突監査 OK: 離散事象の最小間隔 6.0s（脈動↔消灯1+扉 / ≥5s = 事象を 1 つずつ立てる）
-[2026.09.02-13.33.52:314][145]LogTemp: Warning: [ITEM-MAP] t=3s semtex at(108,7) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
-[2026.09.02-13.33.52:314][145]LogTemp: Warning: [ITEM-MAP] t=3s semtex at(65,132) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
-[2026.09.02-13.33.52:314][145]LogTemp: Warning: [ITEM-MAP] t=3s semtex at(-76,107) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
-[2026.09.02-13.33.52:314][145]LogTemp: Warning: [ITEM-MAP] t=3s 加速 at(108,29) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.33.52:314][145]LogTemp: Warning: [ITEM-MAP] t=3s 加速 at(43,132) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.33.52:314][145]LogTemp: Warning: [ITEM-MAP] t=3s ネット at(-95,97) z=30cm 走路中心まで 11m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.33.52:314][145]LogTemp: Warning: [ITEM-MAP] t=3s ネット at(-132,-29) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.33.52:314][145]LogTemp: Warning: [ITEM-MAP] t=3s マッシュ at(-43,-108) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.33.52:314][145]LogTemp: Warning: [ITEM-MAP] t=3s マッシュ at(102,-120) z=30cm 走路中心まで 11m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.33.52:314][145]LogTemp: Warning: [ITEM-MAP] t=3s 集計: 9 個 — 走路上 9 / 走路外 0 / 埋没 0 / 不可視 0 ✅ 全個体が走路上で可視 = 会える
-[2026.09.02-13.33.52:314][145]LogTemp: Warning: [FEAT] t=3.0s UI 実在検査 v42.1 F-2: 機体選択 UMG widget 1 件 / ビューポート在 1（開始窓・不具合27型なし）
-[2026.09.02-13.33.58:374][564]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 42.71m at (120,72,-0)m
-[2026.09.02-13.33.58:374][564]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.90m at (116,86,-0)m
-[2026.09.02-13.33.58:374][564]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.97m at (109,98,-0)m
-[2026.09.02-13.33.58:374][564]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.97m at (98,109,-0)m
-[2026.09.02-13.33.58:374][564]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.90m at (86,116,-0)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 42.71m at (72,120,-0)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 42.71m at (-72,120,-0)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.90m at (-86,116,-0)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.97m at (-98,109,-0)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.97m at (-109,98,-0)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.90m at (-116,86,-0)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 42.71m at (-120,72,-0)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] t=9s 定期 census: 大型可視アクタ 298 件（金 PE 等含む）
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] t=9s 入力パス: ビューポート・キーボードフォーカス=1 / カーソル表示=1 （フォーカス 0 = キー入力がゲームに届かない = ブレード等キー技が不発の疑い）
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=330000lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(0,0,1)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(12,79,3)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(-41,42,1)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(-64,-52,1)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(8,-89,1)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(32,-37,1)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(77,48,0)m
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] ブルーム源候補（>10万lm 可視光）7 件 = 球体の正体は多くがこの光のブルーム（メッシュ形状ではない・形状で数えると取り逃す）
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] 前照灯実在 v47 §2: 実効 330000lm / cone 11.0°-21.0° / 光条 0.96 / 可視=1 / BallFix=2 ✅ 前照灯は生きている
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] 世界照明 fog: density=0.0070 falloff=0.22 色=(0.10,0.06,0.24) volumetric=0（07 意図: 0.0110/0.22/(0.10,0.06,0.24)）✅
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] 世界照明 skylight: 強度=0.20（07 意図: 0.80）✅
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] 世界照明 sun: 強度=0.25lux 回転=(p-18,y40)
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] 世界照明 PPV: EV=1.00(override 1) bloom=0.40(override 1) 露出法override=1
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] v45 球メッシュ census: 正規 10（ 天球×1 XGearSemtexPickup×3 XGearItemPickup×6）/ 残置 0 ✅ = テスト球・置き忘れなし（レベル配置込み）
-[2026.09.02-13.33.58:375][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=330000lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(0,0,1)m
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(12,79,3)m
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(-41,42,1)m
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(-64,-52,1)m
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(8,-89,1)m
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(32,-37,1)m
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(77,48,0)m
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] ブルーム源候補（>10万lm 可視光）7 件 = 球体の正体は多くがこの光のブルーム（メッシュ形状ではない・形状で数えると取り逃す）
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 前照灯実在 v47 §2: 実効 330000lm / cone 11.0°-21.0° / 光条 0.96 / 可視=1 / BallFix=2 ✅ 前照灯は生きている
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 世界照明 fog: density=0.0070 falloff=0.22 色=(0.10,0.06,0.24) volumetric=0（07 意図: 0.0110/0.22/(0.10,0.06,0.24)）✅
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 世界照明 skylight: 強度=0.20（07 意図: 0.80）✅
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 世界照明 sun: 強度=0.25lux 回転=(p-18,y40)
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 世界照明 PPV: EV=1.00(override 1) bloom=0.40(override 1) 露出法override=1
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] v45 球メッシュ census: 正規 10（ 天球×1 XGearSemtexPickup×3 XGearItemPickup×6）/ 残置 0 ✅ = テスト球・置き忘れなし（レベル配置込み）
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=330000lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(0,0,1)m
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(12,79,3)m
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(-41,42,1)m
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(-64,-52,1)m
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(8,-89,1)m
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(32,-37,1)m
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(77,48,0)m
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] ブルーム源候補（>10万lm 可視光）7 件 = 球体の正体は多くがこの光のブルーム（メッシュ形状ではない・形状で数えると取り逃す）
-[2026.09.02-13.33.58:376][564]LogTemp: Warning: [FEAT] 前照灯実在 v47 §2: 実効 330000lm / cone 11.0°-21.0° / 光条 0.96 / 可視=1 / BallFix=2 ✅ 前照灯は生きている
-[2026.09.02-13.33.59:383][606]LogTemp: Warning: [ITEM-MAP] t=10 三側 semtex at(108,7) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
-[2026.09.02-13.33.59:383][606]LogTemp: Warning: [ITEM-MAP] t=10 三側 semtex at(65,132) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
-[2026.09.02-13.33.59:383][606]LogTemp: Warning: [ITEM-MAP] t=10 三側 semtex at(-76,107) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
-[2026.09.02-13.33.59:383][606]LogTemp: Warning: [ITEM-MAP] t=10 三側 加速 at(108,29) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.33.59:383][606]LogTemp: Warning: [ITEM-MAP] t=10 三側 加速 at(43,132) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.33.59:383][606]LogTemp: Warning: [ITEM-MAP] t=10 三側 ネット at(-95,97) z=30cm 走路中心まで 11m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.33.59:383][606]LogTemp: Warning: [ITEM-MAP] t=10 三側 ネット at(-132,-29) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.33.59:383][606]LogTemp: Warning: [ITEM-MAP] t=10 三側 マッシュ at(-43,-108) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.33.59:383][606]LogTemp: Warning: [ITEM-MAP] t=10 三側 マッシュ at(102,-120) z=30cm 走路中心まで 11m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.33.59:383][606]LogTemp: Warning: [ITEM-MAP] t=10 三側 集計: 9 個 — 走路上 9 / 走路外 0 / 埋没 0 / 不可視 0 ✅ 全個体が走路上で可視 = 会える
-[2026.09.02-13.33.59:383][606]LogTemp: Warning: [SESSION] t=10 実態 census: 残骸粒 0 個（SEED 0 / DROP 0 / RAIN 0 / 他 0）✅ 開始時のフィールドは空（v34 §5 ゲート） ※ v38 §3: 巨大光球は撤廃（粒 = 0.18m 球・点光なし）
-[2026.09.02-13.34.00:425][658]LogTemp: Warning: [ECON-APPROACH] t=011 窓平均 +0.000 m/s（n=1）/ マッチ平均 +0.000 m/s（n=1）/ 除外 tp=0 hunt=0 ✅ 機体方向成分 ≈0 = 接近なし
-[2026.09.02-13.34.12:691][239]LogTemp: Warning: [ITEM-MAP] t=23s semtex at(108,7) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
-[2026.09.02-13.34.12:691][239]LogTemp: Warning: [ITEM-MAP] t=23s semtex at(65,132) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
-[2026.09.02-13.34.12:691][239]LogTemp: Warning: [ITEM-MAP] t=23s semtex at(-76,107) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
-[2026.09.02-13.34.12:691][239]LogTemp: Warning: [ITEM-MAP] t=23s 加速 at(108,29) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.34.12:691][239]LogTemp: Warning: [ITEM-MAP] t=23s 加速 at(43,132) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.34.12:691][239]LogTemp: Warning: [ITEM-MAP] t=23s ネット at(-95,97) z=30cm 走路中心まで 11m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.34.12:691][239]LogTemp: Warning: [ITEM-MAP] t=23s ネット at(-132,-29) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.34.12:691][239]LogTemp: Warning: [ITEM-MAP] t=23s マッシュ at(-43,-108) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.34.12:691][239]LogTemp: Warning: [ITEM-MAP] t=23s マッシュ at(102,-120) z=30cm 走路中心まで 11m〔走路上〕 地面差 30cm 可視=1
-[2026.09.02-13.34.12:691][239]LogTemp: Warning: [ITEM-MAP] t=23s 集計: 9 個 — 走路上 9 / 走路外 0 / 埋没 0 / 不可視 0 ✅ 全個体が走路上で可視 = 会える
-[2026.09.02-13.34.19:686][616]LogTemp: Warning: [PERFW] t=30s frame 18.6ms（54 fps）game 8.0 / render 21.6 / GPU 17.5 / hitch>33ms 6 / >100ms 5
-[2026.09.02-13.34.20:747][673]LogTemp: Warning: [ECON-APPROACH] t=031 窓平均 +0.015 m/s（n=1）/ マッチ平均 +0.008 m/s（n=2）/ 除外 tp=0 hunt=0 ✅ 機体方向成分 ≈0 = 接近なし
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [PERF] avg frame 19.0ms（53 fps 相当 / 2085 フレーム）⚠ 60fps 未達
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [PERF2] game 7.8ms / render 21.4ms / GPU 18.1ms → **描画スレッド 律速**（目標 16.7ms）
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [PERFACT] 区間 開拓: 2077 frame / 平均 18.85ms (53 fps) / p50 ≤20 / p95 ≤24 / p99 ≤26 / 床 400.0ms (2 fps)
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [PERFFLOOR] #1 t=9.2s 216.4ms (5 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花7 弾0 ドローン4 アイテム6
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [PERFFLOOR] #2 t=12.5s 36.7ms (27 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花4 弾0 ドローン3 アイテム6
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [PERFFLOOR] #3 t=33.6s 36.5ms (27 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花5 弾0 ドローン4 アイテム6
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [PERFFLOOR] #4 t=8.4s 26.5ms (38 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花7 弾0 ドローン5 アイテム6
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [PERFFLOOR] #5 t=15.3s 25.3ms (40 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花7 弾0 ドローン2 アイテム6
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [PERFFLOOR] #6 t=38.8s 24.9ms (40 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花4 弾0 ドローン4 アイテム6
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [PERFFLOOR] #7 t=8.4s 24.7ms (40 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花7 弾0 ドローン5 アイテム6
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [PERFFLOOR] #8 t=37.7s 24.7ms (40 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花8 弾0 ドローン4 アイテム6
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [PERFFLOOR] 床の最悪 = 216.4ms（5 fps）/ 8 件の文脈を上に列挙（中央値ではなく床で判定する = docs/52 §2）
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [PERFFLOOR] 計器由来として除外した >33ms フレーム 1 件（直近の理由 = スクリーンショット取得）— スクショ取得や可視性トグルは**ゲームの床ではない**。v53 実測でここが床の上位を占めていた = 計器が自分を測っていた
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [VFX] v53 火花の上限: 要求 95 回 / 半減 0 回（soft 16）/ 不発 0 回（hard 28） / 粒数スケール 1.00（xgear.SparkQuality）— 0/0 なら上限に一度も触れていない
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [SMOKE] NaNResets: 0（0 が条件）
-[2026.09.02-13.34.29:399][ 85]LogTemp: Warning: [SMOKE] end t=40s map=XGear_F2 — RequestExit
-（[FEAT] は 9099 行中 先頭 60 行のみ保存）
+[2026.09.04-15.55.51:996][  0]LogTemp: Warning: [PERF] 軽量描画を適用（VSM/Lumen off）— 戻すなら xgear.HighQuality 1
+[2026.09.04-15.55.51:996][  0]LogTemp: Warning: [FEAT] v54 シェル生成 OK（xgear.Shell の既定 = 製品パス / 0 で直接試合 = §0b）
+[2026.09.04-15.55.52:064][  0]LogTemp: Warning: [GEAR] v53 §2 常駐化: ロースター 7/7 機を固定（リスポーンの同期ロードを消す。0 なら xgear.V53 0 = v52 挙動）— [PERFFLOOR] 400ms の主因への処置
+[2026.09.04-15.55.52:067][  0]LogTemp: Warning: === XGear cpp v56 (2026-09-03 docs/55: 修復五件+偽証明の横展開監査 — §1改題=タイトルX-GEAR/PRISMFALLはモード名・タイトルは青幕なし+専用の蓋130m仰角88°(試合の蓋240mとは別) §2狩場の光柱を撤去(PEの集積と巣リングで読ませる) §3粒=evo連動0.35/0.42/0.50m(検査は存在と接地だけを測り「見えるか」を測っていなかった)+種別内訳と視直径 §4🔴的の取り違えを是正=①地上の的(活性PE/沈静)と②輸送の的(捕獲ドローン/撃墜→奪取)は別物・②は全捕獲で必ず付く §5機体選択=GearSelectOpenに一本化(時刻でなく状態)+UI/入力/反映の3段証明 / 🔴docs/56=偽証明の4類型(別駆動源/存在≠可視/合算/空振り合格)・リグの合成キーは実入力InputKeyへ・静止してから測る === map=XGear_F2
+[2026.09.04-15.55.52:067][  0]LogTemp: Warning: [FEAT] 機能フラグ: 近接ブレード=キー'V'(有効 1)/半径 5.0m / ショット近接チップ=1 / CamPreset=0 / 残骸粒吸着 4.0m / マズル火花 0.06（PE静穏は [MOB]・turf PE は [TURF] 行）
+[2026.09.04-15.55.52:069][  0]LogTemp: Warning: [ITEM-MAP] スポット生成 v52: 走路中心線の周長 866m を 6 等分 ± 縁寄り 12m （旧 = F-1 中立リング r=80m 固定 = 不具合58 の真因）
+[2026.09.04-15.55.52:069][  0]LogTemp: Warning: [FEAT] レベル名検査 v50.1: XGear_F2 ✅ 正典（正典 = XGear_F2 / docs/25・§2.0b）
+[2026.09.04-15.55.52:069][  0]LogTemp: Warning: [FEAT] レベル名検査 v50.1: XGear_F2 ✅ 正典（正典 = XGear_F2 / docs/25・§2.0b）
+[2026.09.04-15.55.52:069][  0]LogTemp: Warning: [FEAT] レベル名検査 v50.1: XGear_F2 ✅ 正典（正典 = XGear_F2 / docs/25・§2.0b）
+[2026.09.04-15.55.53:435][  1]LogTemp: Warning: [SMOKE] start sec=40 map=XGear_F2（実秒計時 / 終了時に自動 exit）
+[2026.09.04-15.55.53:435][  1]LogTemp: Warning: [FEAT] BallFix 段階=2 適用: 前照灯強度×0.55/光条×0.30（A・機体+PE）+ Bloom 1.500→0.400（B・PP 1基）
+[2026.09.04-15.55.53:437][  1]LogTemp: Warning: [FEAT] v54 設定の往復: 保存 → 読み戻し ✅ 一致（name=PILOT vol=0.80 quality=1 borderless=1） / 保存先 = ローカル: ../../../../../../UE/XGear5/Saved/XGearSettings.txt
+[2026.09.04-15.55.53:437][  1]LogTemp: Warning: [SESSION] マッチ開始 roster=0/7（backend=LOCAL）
+[2026.09.04-15.55.53:500][  1]LogTemp: Warning: [FEAT] UI 実在検査 v42.1 F-2: 機体選択 UMG widget 生成=1 / ビューポート在=1（選択=VANGUARD / HUD本体はCanvas維持）
+[2026.09.04-15.55.54:640][ 34]LogTemp: Warning: [SESSION] 経済オブジェクト配置: オーブ 0 個（✅ SEED 全廃 = v33 §4。発生源は執行ドロップ + オーブ雨のみ）/ 機雷 0 個（✅ v46.1 全撤去 = 球体禁止法）/ 寄生 0 個（外周ループ）
+[2026.09.04-15.55.55:138][ 70]LogTemp: Warning: [SESSION] v43 三幕 6:00 時間割: 脈動39 / 消灯1+扉45 / シーム54 / 弦1予告60 / 弦1封鎖90 / 柱110 / 視線135 / 弦2予告141 / 弦2封鎖165 / 取り込み190 / 管轄拡大200 / 第三幕+巣統合240 / ラストゴールド300（総枠 360s 不変）
+[2026.09.04-15.55.55:138][ 70]LogTemp: Warning: [SESSION] 衝突監査 OK: 離散事象の最小間隔 6.0s（脈動↔消灯1+扉 / ≥5s = 事象を 1 つずつ立てる）
+[2026.09.04-15.55.56:212][147]LogTemp: Warning: [ITEM-MAP] t=3s semtex at(108,7) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
+[2026.09.04-15.55.56:212][147]LogTemp: Warning: [ITEM-MAP] t=3s semtex at(65,132) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
+[2026.09.04-15.55.56:212][147]LogTemp: Warning: [ITEM-MAP] t=3s semtex at(-76,107) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
+[2026.09.04-15.55.56:212][147]LogTemp: Warning: [ITEM-MAP] t=3s 加速 at(108,29) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.55.56:212][147]LogTemp: Warning: [ITEM-MAP] t=3s 加速 at(43,132) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.55.56:212][147]LogTemp: Warning: [ITEM-MAP] t=3s ネット at(-95,97) z=30cm 走路中心まで 11m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.55.56:212][147]LogTemp: Warning: [ITEM-MAP] t=3s ネット at(-132,-29) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.55.56:212][147]LogTemp: Warning: [ITEM-MAP] t=3s マッシュ at(-43,-108) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.55.56:212][147]LogTemp: Warning: [ITEM-MAP] t=3s マッシュ at(102,-120) z=30cm 走路中心まで 11m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.55.56:212][147]LogTemp: Warning: [ITEM-MAP] t=3s 集計: 9 個 — 走路上 9 / 走路外 0 / 埋没 0 / 不可視 0 ✅ 全個体が走路上で可視 = 会える
+[2026.09.04-15.55.56:212][147]LogTemp: Warning: [FEAT] t=3.0s UI 実在検査 v42.1 F-2: 機体選択 UMG widget 1 件 / ビューポート在 1（開始窓・不具合27型なし）
+[2026.09.04-15.56.02:273][574]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 42.71m at (120,72,-0)m
+[2026.09.04-15.56.02:273][574]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.90m at (116,86,-0)m
+[2026.09.04-15.56.02:273][574]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.97m at (109,98,-0)m
+[2026.09.04-15.56.02:273][574]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.97m at (98,109,-0)m
+[2026.09.04-15.56.02:273][574]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.90m at (86,116,-0)m
+[2026.09.04-15.56.02:273][574]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 42.71m at (72,120,-0)m
+[2026.09.04-15.56.02:273][574]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 42.71m at (-72,120,-0)m
+[2026.09.04-15.56.02:273][574]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.90m at (-86,116,-0)m
+[2026.09.04-15.56.02:273][574]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.97m at (-98,109,-0)m
+[2026.09.04-15.56.02:273][574]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.97m at (-109,98,-0)m
+[2026.09.04-15.56.02:273][574]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 45.90m at (-116,86,-0)m
+[2026.09.04-15.56.02:273][574]LogTemp: Warning: [FEAT] t=9s 大型可視: class=StaticMeshActor mesh=Cube 42.71m at (-120,72,-0)m
+[2026.09.04-15.56.02:273][574]LogTemp: Warning: [FEAT] t=9s 定期 census: 大型可視アクタ 296 件（金 PE 等含む）
+[2026.09.04-15.56.02:273][574]LogTemp: Warning: [FEAT] t=9s 入力パス: ビューポート・キーボードフォーカス=1 / カーソル表示=1 （フォーカス 0 = キー入力がゲームに届かない = ブレード等キー技が不発の疑い）
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=330000lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(0,0,1)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(12,79,3)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(-41,42,1)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(-64,-52,1)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(9,-89,1)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(32,-37,1)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(77,46,0)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] ブルーム源候補（>10万lm 可視光）7 件 = 球体の正体は多くがこの光のブルーム（メッシュ形状ではない・形状で数えると取り逃す）
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 前照灯実在 v47 §2: 実効 330000lm / cone 11.0°-21.0° / 光条 0.96 / 可視=1 / BallFix=2 ✅ 前照灯は生きている
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 世界照明 fog: density=0.0070 falloff=0.22 色=(0.10,0.06,0.24) volumetric=0（07 意図: 0.0110/0.22/(0.10,0.06,0.24)）✅
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 世界照明 skylight: 強度=0.20（07 意図: 0.80）✅
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 世界照明 sun: 強度=0.25lux 回転=(p-18,y40)
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 世界照明 PPV: EV=1.00(override 1) bloom=0.40(override 1) 露出法override=1
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] v45 球メッシュ census: 正規 14（ 天球×1 XGearSemtexPickup×3 XGearItemPickup×6 XGearCaptureDrone×4）/ 残置 0 ✅ = テスト球・置き忘れなし（レベル配置込み）
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=330000lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(0,0,1)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(12,79,3)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(-41,42,1)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(-64,-52,1)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(9,-89,1)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(32,-37,1)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(77,46,0)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] ブルーム源候補（>10万lm 可視光）7 件 = 球体の正体は多くがこの光のブルーム（メッシュ形状ではない・形状で数えると取り逃す）
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 前照灯実在 v47 §2: 実効 330000lm / cone 11.0°-21.0° / 光条 0.96 / 可視=1 / BallFix=2 ✅ 前照灯は生きている
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 世界照明 fog: density=0.0070 falloff=0.22 色=(0.10,0.06,0.24) volumetric=0（07 意図: 0.0110/0.22/(0.10,0.06,0.24)）✅
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 世界照明 skylight: 強度=0.20（07 意図: 0.80）✅
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 世界照明 sun: 強度=0.25lux 回転=(p-18,y40)
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 世界照明 PPV: EV=1.00(override 1) bloom=0.40(override 1) 露出法override=1
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] v45 球メッシュ census: 正規 14（ 天球×1 XGearSemtexPickup×3 XGearItemPickup×6 XGearCaptureDrone×4）/ 残置 0 ✅ = テスト球・置き忘れなし（レベル配置込み）
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=330000lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(0,0,1)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(12,79,3)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(-41,42,1)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(-64,-52,1)m
+[2026.09.04-15.56.02:274][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(9,-89,1)m
+[2026.09.04-15.56.02:275][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(32,-37,1)m
+[2026.09.04-15.56.02:275][574]LogTemp: Warning: [FEAT] 🔆 ブルーム源候補: class=XGearPawn comp=Headlight 強度=115500lm col=(R=0.846873,G=0.879622,B=1.000000,A=1.000000) at(77,46,0)m
+[2026.09.04-15.56.02:275][574]LogTemp: Warning: [FEAT] ブルーム源候補（>10万lm 可視光）7 件 = 球体の正体は多くがこの光のブルーム（メッシュ形状ではない・形状で数えると取り逃す）
+[2026.09.04-15.56.02:275][574]LogTemp: Warning: [FEAT] 前照灯実在 v47 §2: 実効 330000lm / cone 11.0°-21.0° / 光条 0.96 / 可視=1 / BallFix=2 ✅ 前照灯は生きている
+[2026.09.04-15.56.03:274][615]LogTemp: Warning: [ITEM-MAP] t=10 三側 semtex at(108,7) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
+[2026.09.04-15.56.03:274][615]LogTemp: Warning: [ITEM-MAP] t=10 三側 semtex at(65,132) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
+[2026.09.04-15.56.03:274][615]LogTemp: Warning: [ITEM-MAP] t=10 三側 semtex at(-76,107) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
+[2026.09.04-15.56.03:274][615]LogTemp: Warning: [ITEM-MAP] t=10 三側 加速 at(108,29) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.56.03:274][615]LogTemp: Warning: [ITEM-MAP] t=10 三側 加速 at(43,132) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.56.03:274][615]LogTemp: Warning: [ITEM-MAP] t=10 三側 ネット at(-95,97) z=30cm 走路中心まで 11m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.56.03:274][615]LogTemp: Warning: [ITEM-MAP] t=10 三側 ネット at(-132,-29) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.56.03:274][615]LogTemp: Warning: [ITEM-MAP] t=10 三側 マッシュ at(-43,-108) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.56.03:274][615]LogTemp: Warning: [ITEM-MAP] t=10 三側 マッシュ at(102,-120) z=30cm 走路中心まで 11m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.56.03:274][615]LogTemp: Warning: [ITEM-MAP] t=10 三側 集計: 9 個 — 走路上 9 / 走路外 0 / 埋没 0 / 不可視 0 ✅ 全個体が走路上で可視 = 会える
+[2026.09.04-15.56.03:274][615]LogTemp: Warning: [SESSION] t=10 実態 census: 残骸粒 0 個（SEED 0 / DROP 0 / RAIN 0 / 他 0）✅ 開始時のフィールドは空（v34 §5 ゲート） ※ v38 §3: 巨大光球は撤廃（粒 = 0.18m 球・点光なし）
+[2026.09.04-15.56.04:299][666]LogTemp: Warning: [ECON-APPROACH] t=011 窓平均 +0.000 m/s（n=1）/ マッチ平均 +0.000 m/s（n=1）/ 除外 tp=0 hunt=0 ✅ 機体方向成分 ≈0 = 接近なし
+[2026.09.04-15.56.14:494][178]LogTemp: Warning: [ECON-APPROACH] t=021 窓平均 +0.000 m/s（n=1）/ マッチ平均 +0.000 m/s（n=2）/ 除外 tp=0 hunt=0 ✅ 機体方向成分 ≈0 = 接近なし
+[2026.09.04-15.56.16:479][281]LogTemp: Warning: [ITEM-MAP] t=23s semtex at(108,7) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
+[2026.09.04-15.56.16:479][281]LogTemp: Warning: [ITEM-MAP] t=23s semtex at(65,132) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
+[2026.09.04-15.56.16:479][281]LogTemp: Warning: [ITEM-MAP] t=23s semtex at(-76,107) z=42cm 走路中心まで 12m〔走路上〕 地面差 42cm 可視=1
+[2026.09.04-15.56.16:479][281]LogTemp: Warning: [ITEM-MAP] t=23s 加速 at(108,29) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.56.16:479][281]LogTemp: Warning: [ITEM-MAP] t=23s 加速 at(43,132) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.56.16:479][281]LogTemp: Warning: [ITEM-MAP] t=23s ネット at(-95,97) z=30cm 走路中心まで 11m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.56.16:479][281]LogTemp: Warning: [ITEM-MAP] t=23s ネット at(-132,-29) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.56.16:479][281]LogTemp: Warning: [ITEM-MAP] t=23s マッシュ at(-43,-108) z=30cm 走路中心まで 12m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.56.16:480][281]LogTemp: Warning: [ITEM-MAP] t=23s マッシュ at(102,-120) z=30cm 走路中心まで 11m〔走路上〕 地面差 30cm 可視=1
+[2026.09.04-15.56.16:480][281]LogTemp: Warning: [ITEM-MAP] t=23s 集計: 9 個 — 走路上 9 / 走路外 0 / 埋没 0 / 不可視 0 ✅ 全個体が走路上で可視 = 会える
+[2026.09.04-15.56.23:476][631]LogTemp: Warning: [PERFW] t=30s frame 18.4ms（54 fps）game 8.5 / render 21.1 / GPU 17.4 / hitch>33ms 8 / >100ms 4
+[2026.09.04-15.56.24:499][686]LogTemp: Warning: [ECON-APPROACH] t=031 窓平均 +0.000 m/s（n=1）/ マッチ平均 +0.000 m/s（n=3）/ 除外 tp=0 hunt=0 ✅ 機体方向成分 ≈0 = 接近なし
+[2026.09.04-15.56.33:445][227]LogTemp: Warning: [PERF] avg frame 18.0ms（56 fps 相当 / 2227 フレーム）⚠ 60fps 未達
+[2026.09.04-15.56.33:445][227]LogTemp: Warning: [PERF2] game 8.4ms / render 19.9ms / GPU 17.1ms → **描画スレッド 律速**（目標 16.7ms）
+[2026.09.04-15.56.33:445][227]LogTemp: Warning: [PERFACT] 区間 開拓: 2213 frame / 平均 17.79ms (56 fps) / p50 ≤20 / p95 ≤22 / p99 ≤24 / 床 400.0ms (2 fps)
+[2026.09.04-15.56.33:445][227]LogTemp: Warning: [PERFFLOOR] #1 t=9.1s 212.9ms (5 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花7 弾0 ドローン4 アイテム6
+[2026.09.04-15.56.33:446][227]LogTemp: Warning: [PERFFLOOR] #2 t=26.9s 38.6ms (26 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花6 弾0 ドローン5 アイテム6
+[2026.09.04-15.56.33:446][227]LogTemp: Warning: [PERFFLOOR] #3 t=9.6s 36.6ms (27 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花7 弾0 ドローン4 アイテム6
+[2026.09.04-15.56.33:446][227]LogTemp: Warning: [PERFFLOOR] #4 t=25.5s 35.6ms (28 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花2 弾0 ドローン4 アイテム6
+[2026.09.04-15.56.33:446][227]LogTemp: Warning: [PERFFLOOR] #5 t=22.2s 33.1ms (30 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花4 弾0 ドローン1 アイテム6
+[2026.09.04-15.56.33:446][227]LogTemp: Warning: [PERFFLOOR] #6 t=24.1s 29.4ms (34 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花2 弾0 ドローン3 アイテム6
+[2026.09.04-15.56.33:446][227]LogTemp: Warning: [PERFFLOOR] #7 t=15.2s 24.5ms (41 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花7 弾0 ドローン2 アイテム6
+[2026.09.04-15.56.33:446][227]LogTemp: Warning: [PERFFLOOR] #8 t=22.7s 23.8ms (42 fps) 区間 開拓 / 機体7 PE20 スケルタル3 火花1 弾0 ドローン1 アイテム6
+[2026.09.04-15.56.33:446][227]LogTemp: Warning: [PERFFLOOR] 床の最悪 = 212.9ms（5 fps）/ 8 件の文脈を上に列挙（中央値ではなく床で判定する = docs/52 §2）
+[2026.09.04-15.56.33:446][227]LogTemp: Warning: [PERFFLOOR] 計器由来として除外した >33ms フレーム 1 件（直近の理由 = スクリーンショット取得）— スクショ取得や可視性トグルは**ゲームの床ではない**。v53 実測でここが床の上位を占めていた = 計器が自分を測っていた
+[2026.09.04-15.56.33:446][227]LogTemp: Warning: [VFX] v53 火花の上限: 要求 99 回 / 半減 0 回（soft 16）/ 不発 0 回（hard 28） / 粒数スケール 1.00（xgear.SparkQuality）— 0/0 なら上限に一度も触れていない
+[2026.09.04-15.56.33:446][227]LogTemp: Warning: [SMOKE] NaNResets: 0（0 が条件）
+[2026.09.04-15.56.33:446][227]LogTemp: Warning: [SMOKE] end t=40s map=XGear_F2 — RequestExit
+（[FEAT] は 9100 行中 先頭 60 行のみ保存）

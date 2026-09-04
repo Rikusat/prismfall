@@ -67,6 +67,7 @@ private:
 	float VarSpin = 0.f, VarPitch = 0.f;     // §2b 個体ごとの向きのばらつき
 	float SettleT = 0.f;
 	float Age = 0.f;
+	float ResettleT = 0.f;   // v57: 静止後の接地再検査（支えが消えた粒の自己修復）
 
 public:
 
