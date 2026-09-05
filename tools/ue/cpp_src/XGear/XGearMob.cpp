@@ -207,11 +207,22 @@ float AXGearMob::GroundZ(float X, float Y, FVector* OutNormal) const
 //   ピボット位置（中心/底面）が資産ごとに違っても「底面が地面に着く」が普遍で成り立つ。
 float AXGearMob::GroundOffsetCm() const
 {
-	if (Mesh && Mesh->GetStaticMesh())
+	// 🔴 v59 §2（不具合64）: rig 適用後は **Mesh が隠され ActiveSkel が本体**になる。
+	//   旧実装は隠した Mesh のバウンズで底面を測っていたため、rig の実体（3.00m 四足）
+	//   とオフセットがズレて**半身浮く**（Ric「宙に浮いている」）。
+	//   本体（ActiveSkel があればそれ・無ければ Mesh）の実バウンズ底面で測る。
+	const USceneComponent* Body = (bActivePE && ActiveSkel) ? (USceneComponent*)ActiveSkel
+	                                                        : (USceneComponent*)Mesh;
+	if (const UStaticMeshComponent* SMC = Cast<UStaticMeshComponent>(Body);
+	    SMC && SMC->GetStaticMesh())
 	{
-		const FBoxSphereBounds B = Mesh->Bounds;   // ワールド（スケール済み）
-		const float BottomZ = B.Origin.Z - B.BoxExtent.Z;
-		return GetActorLocation().Z - BottomZ + 4.f;   // +4cm クリアランス（Z ファイト回避）
+		const FBoxSphereBounds B = SMC->Bounds;
+		return GetActorLocation().Z - (B.Origin.Z - B.BoxExtent.Z) + 4.f;
+	}
+	if (const USkeletalMeshComponent* SkC = Cast<USkeletalMeshComponent>(Body); SkC)
+	{
+		const FBoxSphereBounds B = SkC->Bounds;
+		return GetActorLocation().Z - (B.Origin.Z - B.BoxExtent.Z) + 4.f;
 	}
 	return 60.f;
 }
@@ -225,6 +236,25 @@ void AXGearMob::SnapToGround(const TCHAR* Why)
 
 void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt, float StopDistM)
 {
+	// 🔴 v59 §2: 活性 PE が**実際に動いているか**を 3s ごとに 1 行で出す（不具合64 の再発検知）。
+	//   「WANDER 遷移した」ではなく「座標が変わった」を主張する（docs/56 存在≠機能）。
+	if (bActivePE)
+	{
+		ActiveMoveDiagT += Dt;
+		if (ActiveMoveDiagT >= 3.f)
+		{
+			const float MovedM = FVector::Dist2D(GetActorLocation(), ActiveMoveDiagPrev) / M2CM;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[ACTIVE] %s 3s 移動 %.1fm %s（沈静=%d / 速度倍 ×%.1f）"),
+			       *ModelKey, MovedM,
+			       (MovedM > 1.0f) ? TEXT("✅ 動いている")
+			                       : (SedateT > 0.f ? TEXT("（沈静中 = 意図どおり鈍い）")
+			                                        : TEXT("🔴 動いていない（不具合64）")),
+			       SedateT > 0.f ? 1 : 0, ActiveSpeedMul);
+			ActiveMoveDiagPrev = GetActorLocation();
+			ActiveMoveDiagT = 0.f;
+		}
+	}
 	MoveMps *= TurfSpeedMulNow();   // v27 TURF SLOW（docs/31。数式・AI は不変 = 速度だけ落ちる）
 	// 🔴 v52 §2: 活性 PE の速度層 — **全移動経路が通る 1 箇所**で掛ける（構造的保証）。
 	//   活性 = ×ActiveSpeedMul（2〜3 倍で活発に動き回る）/ 沈静 = ×0.25（撃たれて鈍る）
@@ -1028,9 +1058,19 @@ void AXGearMob::MakeActivePE(const FString& ActKey, float SpeedMul, float Target
 			ActiveSkel->PlayAnimation(Anim, true);
 		}
 		if (Mesh) { Mesh->SetHiddenInGame(true); }   // 静的 → rig へ（見た目の二重を避ける）
+		// 🔴 v59 §2: rig でバウンズが変わった → **再接地**（さもないと旧オフセットのまま浮く）。
+		ActiveSkel->UpdateBounds();
+		SnapToGround(TEXT("rig 適用後の再接地（v59 §2）"));
+		const float GapCm = [&]() {
+			const FBoxSphereBounds B = ActiveSkel->Bounds;
+			const float GZ = GroundZ(GetActorLocation().X, GetActorLocation().Y);
+			return (B.Origin.Z - B.BoxExtent.Z) - GZ;
+		}();
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[ACTIVE] %s rig 適用: SK 実測 %.2fm → conform %.2fm / 速度 ×%.1f"),
-		       *ActKey, RawM, SpanM, ActiveSpeedMul);
+		       TEXT("[ACTIVE] %s rig 適用: SK 実測 %.2fm → conform %.2fm / 速度 ×%.1f / "
+		            "**接地ギャップ %.1fcm** %s"),
+		       *ActKey, RawM, SpanM, ActiveSpeedMul, GapCm,
+		       (FMath::Abs(GapCm) < 15.f) ? TEXT("✅ 接地") : TEXT("🔴 浮遊/埋没（不具合64）"));
 	}
 	else
 	{
@@ -1311,11 +1351,18 @@ void AXGearMob::Tick(float DeltaSeconds)
 		// 徘徊（SENTRY: v=0 は不動）。静穏時 = 滞在+微動（wander 6m・0.6m/s = turf SLOW でさらに鈍る）
 		// 🔴 v47 §5c 階級別の動き（Ric 指定）: S=停止 / M=微動 / L=低速徘徊 / XL=活発。
 		//   価値と難度の一本線 — 高 PE は当てにくく、吊られても長く晒される。
-		const float ClassMoveK = V47::ClassMoveMul[ClassIdx()];
-		if (Spec->VMove > 0.f && ClassMoveK > 0.f)
+		// 🔴 v59 §2: **活性 PE は class 抑制（M=0.25 等）を受けない。**
+		//   docs/52 §2「rig で活発に動き回る」。class 別の停止/微動は**通常 PE の生態**であって、
+		//   活性個体（HELLHOUND）は ActiveSpeedMul で速く・広く徘徊する（Ric「動き回っている想定」）。
+		const float ClassMoveK = bActivePE ? 1.0f : V47::ClassMoveMul[ClassIdx()];
+		if ((Spec->VMove > 0.f || bActivePE) && ClassMoveK > 0.f)
 		{
-			const float WanderREff = GXGearPECalm ? MOB_CalmWanderRM : Spec->WanderR;
-			const float WanderVEff = (GXGearPECalm ? MOB_CalmMoveMps : Spec->VMove * 0.5f) * ClassMoveK;
+			// 活性は徘徊半径も広い（その場でうろつくのではなく走り回る）
+			const float WanderREff = bActivePE ? 14.f
+			                       : (GXGearPECalm ? MOB_CalmWanderRM : Spec->WanderR);
+			const float BaseV = bActivePE ? FMath::Max(Spec->VMove, 4.5f)
+			                  : (GXGearPECalm ? MOB_CalmMoveMps : Spec->VMove * 0.5f);
+			const float WanderVEff = BaseV * ClassMoveK;
 			if (MobState == EMobState::Idle)
 			{
 				WanderWait -= Dt;
@@ -1332,7 +1379,9 @@ void AXGearMob::Tick(float DeltaSeconds)
 				MoveGround(WanderTarget, WanderVEff, Dt);
 				if (FVector::Dist2D(GetActorLocation(), WanderTarget) < 150.f)
 				{
-					WanderWait = FMath::FRandRange(MOB_WanderWaitMin, MOB_WanderWaitMax);
+					// 活性はほとんど止まらない（走り回る）。通常は従来どおり滞在。
+					WanderWait = bActivePE ? FMath::FRandRange(0.2f, 0.8f)
+					                       : FMath::FRandRange(MOB_WanderWaitMin, MOB_WanderWaitMax);
 					SetMobState(EMobState::Idle);
 				}
 			}

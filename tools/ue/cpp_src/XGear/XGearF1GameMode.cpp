@@ -43,6 +43,7 @@
 #include "XGearCaptureDrone.h"   // v49 §6: ポッド帳簿リグ（BurstBalloon / IsBalloonLive）
 #include "XGearKingLid.h"       // v55 §1: 立体 3 層の王の蓋（docs/54）
 #include "XGearLunaMater.h"     // v57 §3: ルナ・マータ（docs/57）
+#include "XGearShotProj.h"    // v59 §1: 弾体スロットの正体検査
 #include "XGearMovementComponent.h"   // v49 §2b.2: 脱出リグの初速付与
 #include "XGearTendril.h"
 #include "XGearTurfBall.h"                     // v39 §0b [FEAT] 監査: 既知大型クラスの除外
@@ -493,12 +494,65 @@ float AXGearF1GameMode::SessionLimitSec() const
 // v53 §2: 機体ロースターの実寸ランク表（定義 = XGearPawn.cpp）。初回呼び出しで 7 機を読み込む
 const FString& XGearSizeRankKey(int32 Rank, float* OutSpanM);
 
+// 🔴 v59 §1: 視覚スロットの正体検査（恒久ゲート / docs/59）。
+//   各スロットが載せる StaticMesh を**実際に解決**し、正典キーと照合して名指しでログする。
+//   照合の要点 = メッシュのパスに**期待するキーが含まれるか**（存在ではなく正体）。
+void AXGearF1GameMode::LogVisualSlotIdentity()
+{
+	auto Check = [&](const TCHAR* Slot, const FString& Path, const TCHAR* WantKey,
+	                 const TCHAR* ForbidKey)
+	{
+		UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, *Path);
+		const FString Got = SM ? SM->GetPathName() : FString(TEXT("(nullptr)"));
+		const bool bWant = SM && Got.Contains(WantKey);
+		const bool bForbid = (ForbidKey && *ForbidKey) && Got.Contains(ForbidKey);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FEAT] v59 スロット正体 %-10s = %s ｜ 期待「%s」%s / 禁止「%s」%s"),
+		       Slot, SM ? *FPaths::GetCleanFilename(Got) : TEXT("(nullptr)"),
+		       WantKey, bWant ? TEXT("✅") : TEXT("🔴 不一致"),
+		       (ForbidKey && *ForbidKey) ? ForbidKey : TEXT("—"),
+		       bForbid ? TEXT("🔴 混入") : TEXT("✅"));
+	};
+	// 弾体・近接ブレード = 同じ ResolveShotMesh（BLADE_01）。SHARD_01 の混入を禁止する。
+	{
+		bool bGlb = false;
+		UStaticMesh* Shot = XGearShot::ResolveShotMesh(bGlb);
+		const FString Got = Shot ? Shot->GetPathName() : FString(TEXT("(nullptr)"));
+		const bool bWant = Shot && Got.Contains(TEXT("BLADE_01"));
+		const bool bForbid = Got.Contains(TEXT("SHARD_01"));
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FEAT] v59 スロット正体 %-10s = %s ｜ 期待「BLADE_01」%s / 禁止「SHARD_01」%s"),
+		       TEXT("弾体/ブレード"), Shot ? *FPaths::GetCleanFilename(Got) : TEXT("(nullptr)"),
+		       bWant ? TEXT("✅") : TEXT("🔴 不一致（不具合63 の退行）"),
+		       bForbid ? TEXT("🔴 混入") : TEXT("✅"));
+	}
+	Check(TEXT("残骸粒"),
+	      TEXT("/Game/XGear/AI/SHARD_01/SHARD_01_ai/StaticMeshes/SHARD_01_ai.SHARD_01_ai"),
+	      TEXT("SHARD_01"), TEXT("BLADE_01"));
+	Check(TEXT("セムテックス"),
+	      TEXT("/Game/XGear/AI/SEMTEX_01_std/SEMTEX_01_std_ai/StaticMeshes/SEMTEX_01_std_ai.SEMTEX_01_std_ai"),
+	      TEXT("SEMTEX_01"), TEXT(""));
+	Check(TEXT("マッシュ"),
+	      TEXT("/Game/XGear/AI/ITEM_MASH_02/ITEM_MASH_02_ai/StaticMeshes/ITEM_MASH_02_ai.ITEM_MASH_02_ai"),
+	      TEXT("ITEM_MASH_02"), TEXT(""));
+	// バルーン・ドローンは BasicShapes（Sphere）を使うコード生成物なので正体はコード側で固定。
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[FEAT] v59 スロット正体 %-10s = /Engine/BasicShapes/Sphere（コード生成・混線不可）"),
+	       TEXT("バルーン"));
+}
+
 void AXGearF1GameMode::BeginPlay()
 {
 	Super::BeginPlay();   // VS の ACTIVE バナー + 追尾機 0 体（ChaserCount override）
 
 	UE_LOG(LogTemp, Warning, TEXT("=== XGearF1GameMode ACTIVE === roamBots=%d session=%.0fs（v7.1: 終了画面あり / F-1 計測系）"),
 	       F1RoamBotCount, F1SessionSec);
+
+	// 🔴 v59 §1（不具合63 の恒久ゲート）: **視覚スロットの正体検査。**
+	//   「何かが出ている」では通らない。各スロットが**どのメッシュを載せているか**を
+	//   実際に解決して名指しでログし、正典と照合する（存在 ≠ 正体）。
+	//   弾体が SHARD_01 になっていた退行のような「スロットの混線」を毎起動で検知する。
+	LogVisualSlotIdentity();
 
 	// 🔴 v54 §1: フロントエンドのシェルを生成（docs/53）。
 	//   ここで**状態は決めない** — 武装はシェルの初回 Tick（-ExecCmds の cvar は
@@ -4475,9 +4529,14 @@ void AXGearF1GameMode::TickHoundTest(float Dt)
 		GXGearHoundTest = GetWorld()->GetTimeSeconds() + 1.f;   // 活性化を待つ
 		return;
 	}
+	const bool bPhoto = (GXGearHoundTest >= 100.f);   // ≥100 = 撮影モード（自機を隠す）
 	GXGearHoundTest = 0.f;
+	if (bPhoto)
+	{
+		P->SetActorHiddenInGame(true);   // Hound を自機で隠さない（実写の常道）
+	}
 	// 眼前へ寄せてピン（AI 移動を一瞬止める）→ 的へ 1 発
-	// 12m 正面へ寄せる（沈静の実写と実測の両用。撮影の構図は SunLux 等の外部リグに委ねる）。
+	// 12m 正面へ寄せる（沈静の実写と実測の両用）。
 	const FVector Spot = P->GetActorLocation() + P->GetActorForwardVector() * 12.f * M2CM;
 	Hound->SetActorLocation(FVector(Spot.X, Spot.Y, Hound->GetActorLocation().Z));
 	const bool bBefore = Hound->IsSedated();

@@ -131,6 +131,7 @@ public:
 	float PodTestT = 0.f;
 	void TickPodTest(float Dt);
 	void TickHoundTest(float Dt);   // v58.1: 活性 PE 沈静の実写
+	void LogVisualSlotIdentity();   // v59 §1: 視覚スロットの正体検査（恒久ゲート）
 	// v55 §1e: 蓋の実写リグ（裏面検査 3 角度 + タイトル背景 3 案 を **1 ラン**で撮る）
 	void TickLidShot(float Dt);
 	void TickDebrisShot(float Dt);   // v56 §3: 粒の実写リグ

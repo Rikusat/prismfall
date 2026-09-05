@@ -78,6 +78,8 @@ public:
 	bool bTargetPopped = false;
 	float ActiveSpeedMul = 1.f;
 	float SedateT = 0.f;
+	float ActiveMoveDiagT = 0.f;
+	FVector ActiveMoveDiagPrev = FVector::ZeroVector;   // v59 §2: 活性移動診断
 	UPROPERTY() TObjectPtr<class UStaticMeshComponent> ActiveTargetComp;
 	UPROPERTY() TObjectPtr<class USkeletalMeshComponent> ActiveSkel;   // rig（あれば差し替え）
 
