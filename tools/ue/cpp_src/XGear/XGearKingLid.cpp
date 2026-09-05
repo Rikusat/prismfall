@@ -407,6 +407,20 @@ FVector AXGearKingLid::EyeWorldLoc() const
 	return GetActorLocation() + FVector(0.f, 0.f, LidEyeRecessM * M2CM);
 }
 
+void AXGearKingLid::SetForceOpen(bool bOn)
+{
+	bForceOpen = bOn;
+	// 🔴 v59 §5: タイトルでは虹彩を拡大し、大きくした瞳ドリフト（~50px）が
+	//   虹彩からはみ出さないようにする（瞳の可動域を確保）。ゲーム内の蓋は等倍のまま。
+	if (bOn && EyeIris && !bTitleIrisScaled)
+	{
+		bTitleIrisScaled = true;
+		EyeIris->SetWorldScale3D(EyeIris->GetComponentScale()
+		                         * FVector(XGearTuning::V58::EyeTitleIrisK,
+		                                   XGearTuning::V58::EyeTitleIrisK, 1.f));
+	}
+}
+
 void AXGearKingLid::SetOpenAmount(float K01)
 {
 	OpenK = FMath::Clamp(K01, 0.f, 1.f);
@@ -524,9 +538,10 @@ void AXGearKingLid::Tick(float Dt)
 		if (bForceOpen)
 		{
 			const float Tm = GetWorld()->GetTimeSeconds();
-			FVector2D Drift(FMath::Sin(Tm * 0.23f) + 0.5f * FMath::Sin(Tm * 0.071f + 1.7f),
-			                FMath::Cos(Tm * 0.17f) + 0.5f * FMath::Sin(Tm * 0.093f + 0.4f));
-			Drift *= V58::EyeDriftAmpM * 0.5f;
+			const float W = 2.f * PI / V58::EyeDriftPeriodS;   // v59 §5: 周期で回す（遅く）
+			FVector2D Drift(FMath::Sin(Tm * W) + 0.4f * FMath::Sin(Tm * W * 0.37f + 1.7f),
+			                FMath::Cos(Tm * W * 0.8f) + 0.4f * FMath::Sin(Tm * W * 0.5f + 0.4f));
+			Drift *= V58::EyeDriftAmpM * 0.7f;   // v59 §5: 2.6→12m（~50px = 明確に読める）
 			FVector2D CursorTgt = FVector2D::ZeroVector;
 			if (APlayerController* CPC = GetWorld()->GetFirstPlayerController())
 			{
@@ -560,22 +575,44 @@ void AXGearKingLid::Tick(float Dt)
 		}
 		EyePupil->SetRelativeLocation(FVector(Off.X, Off.Y,
 		                                      (LidEyeRecessM * M2CM) - 1.6f * M2CM));
-		// 🔴 v58 §4b [FEAT] 位置変化検査: 「動かした」ではなく**動いている**を数字で主張する。
-		//   4s ごとに瞳オフセットを標本化し、直近標本との差を出す（0 が続く = 死んだ目）。
+		// 🔴 v59 §5 [FEAT] 位置変化検査: **画面ピクセル**で主張する（= Ric が見る量）。
+		//   v58 は「4s 変位 0.38〜2.19m ✅」と出したが Ric には静止に見えた。
+		//   130m 上空の蓋・45m 奥の瞳では、m の変位は視角ほぼ 0 で screen 上は数 px。
+		//   → 瞳のワールド位置を**スクリーン投影**し、px の変位で合否を出す。
+		//   合格閾値 = 12px/2s（連続キャプチャで移動が読める量）。
 		if (bForceOpen)
 		{
 			EyeProbeT += Dt;
-			if (EyeProbeT >= 4.f)
+			if (EyeProbeT >= 2.f)
 			{
 				EyeProbeT = 0.f;
 				const FVector2D Now2(Off.X / M2CM, Off.Y / M2CM);
 				const float DeltaM = (Now2 - EyeProbePrev).Size();
-				UE_LOG(LogTemp, Warning,
-				       TEXT("[FEAT] v58 眼の動態: 瞳 (%.2f, %.2f)m / 4s 変位 %.2fm %s"),
-				       Now2.X, Now2.Y, DeltaM,
-				       (DeltaM > 0.05f) ? TEXT("✅ 生きている")
-				                        : TEXT("🔴 静止（死んだ目 = v58 §4b 違反）"));
 				EyeProbePrev = Now2;
+
+				// 瞳の**ワールド位置**をスクリーンへ投影して px 変位を測る
+				FVector2D NowPx(-1.f, -1.f);
+				float DeltaPx = -1.f;
+				if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+				{
+					const FVector PupilW = EyePupil->GetComponentLocation();
+					if (PC->ProjectWorldLocationToScreen(PupilW, NowPx))
+					{
+						if (EyeProbePxPrev.X >= 0.f)
+						{
+							DeltaPx = (NowPx - EyeProbePxPrev).Size();
+						}
+						EyeProbePxPrev = NowPx;
+					}
+				}
+				const bool bAlive = (DeltaPx >= 12.f);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[FEAT] v59 眼の動態: 瞳 (%.1f,%.1f)m 変位 %.2fm ｜ 画面 (%.0f,%.0f)px "
+				            "/ 2s 変位 **%.1fpx** %s"),
+				       Now2.X, Now2.Y, DeltaM, NowPx.X, NowPx.Y, DeltaPx,
+				       (DeltaPx < 0.f) ? TEXT("（投影不可・計測待ち）")
+				                       : (bAlive ? TEXT("✅ 画面で読める")
+				                                 : TEXT("🔴 画面上ほぼ静止（Ric が見る量で不足）")));
 			}
 		}
 	}

@@ -299,6 +299,11 @@ static FAutoConsoleVariableRef CVarXGearKingSeed(
 	TEXT("王の乱択の種。0 = 起動ごとに異なる（既定）/ >0 = 固定（検査の再現用）"), ECVF_Default);
 // v58 §1b: この実秒にプレイヤー機を強制捕捉（Ric 条件の再現リグ）
 static float GXGearMarkPlayer = 0.f;
+// v59 §4: 各試合の第1回捕捉を必ずプレイヤーにする（単独プレイ期・既定 ON / マルチで 0）
+static int32 GXGearMarkPlayerFirst = 1;
+static FAutoConsoleVariableRef CVarXGearMarkPlayerFirst(
+	TEXT("xgear.MarkPlayerFirst"), GXGearMarkPlayerFirst,
+	TEXT("1 = 各試合の第1回 MARKED を必ずプレイヤー（単独プレイ期・既定）/ 0 = 乱択のみ"), ECVF_Default);
 static FAutoConsoleVariableRef CVarXGearMarkPlayer(
 	TEXT("xgear.MarkPlayer"), GXGearMarkPlayer,
 	TEXT("rig: この実秒にプレイヤー機を強制 MARKED（プレイヤー視点の実在証明用）"), ECVF_Default);
@@ -2349,6 +2354,7 @@ void AXGearF1GameMode::SetMarked(AXGearPawn* P, const TCHAR* Why)
 	P->MarkLeftSec = V57::MarkGraceSec;
 	GazeTarget = P;
 	MarkedOnce.Add(P);   // v58 §1e: 未捕捉優先の母集団管理
+	if (P->IsPlayerControlled()) { bPlayerMarkedOnce = true; }   // v59 §4: 第1回プレイヤー確定は一度きり
 	XferCand = nullptr;
 	XferHoldT = 0.f;
 	// §3: 執行の実体を召喚（§2b.2 の三段予告の三段目。遠方から泳いで来る）
@@ -2718,16 +2724,38 @@ void AXGearF1GameMode::TickKing(float Dt)
 						}
 					}
 					TArray<AXGearPawn*>& Cands = Fresh.Num() > 0 ? Fresh : Seen;
-					if (Cands.Num() > 0)
+					// 🔴 v59 §4（docs/57 §1 追補・承認済み）: **各試合の第 1 回捕捉は必ずプレイヤー機**。
+					//   単独プレイ期はプレイヤーが主人公 = この機構を必ず一度は体験させる。
+					//   4 度「実機で出ない」を踏んだ以上、確率に委ねない一度を作る。
+					//   xgear.MarkPlayerFirst 0 で無効（将来のマルチ）。以後は未捕捉優先の乱択。
+					AXGearPawn* Pk = nullptr;
+					if (GXGearMarkPlayerFirst != 0 && !bPlayerMarkedOnce)
 					{
-						AXGearPawn* Pk = Cands[KingRand.RandRange(0, Cands.Num() - 1)];
+						for (TActorIterator<AXGearPawn> Pi(GetWorld()); Pi; ++Pi)
+						{
+							if (Pi->IsPlayerControlled() && !Pi->IsDying()
+							    && !Pi->bSessionFrozen && Pi->MarkImmuneSec <= 0.f)
+							{
+								Pk = *Pi;
+								break;
+							}
+						}
+					}
+					if (!Pk && Cands.Num() > 0)
+					{
+						Pk = Cands[KingRand.RandRange(0, Cands.Num() - 1)];
+					}
+					if (Pk)
+					{
+						const bool bFirstPlayer = Pk->IsPlayerControlled() && !bPlayerMarkedOnce;
 						GazePick = Pk;
 						GazePickT = 0.f;
 						UE_LOG(LogTemp, Warning,
-						       TEXT("[MARK] 王が目を留めた（%s / 未捕捉 %d・経験済 %d から%s）"
+						       TEXT("[MARK] 王が目を留めた（%s / 未捕捉 %d・経験済 %d / %s）"
 						            "— 光条が向かう。逃げ切れはしない"),
 						       *Pk->GetName(), Fresh.Num(), Seen.Num(),
-						       Fresh.Num() > 0 ? TEXT("未捕捉優先で乱択") : TEXT("乱択"));
+						       bFirstPlayer ? TEXT("🔴 第1回 = プレイヤー確定（§4）")
+						                    : (Fresh.Num() > 0 ? TEXT("未捕捉優先") : TEXT("乱択")));
 					}
 					else
 					{

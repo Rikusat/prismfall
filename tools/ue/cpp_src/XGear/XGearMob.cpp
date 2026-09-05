@@ -244,13 +244,20 @@ void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt, float Sto
 		if (ActiveMoveDiagT >= 3.f)
 		{
 			const float MovedM = FVector::Dist2D(GetActorLocation(), ActiveMoveDiagPrev) / M2CM;
+			// 🔴 v59 §2（docs/56 類型A）: **再配置を「走行」と誤認しない。**
+			//   Respec（狩場ローテ）や王の移送は一瞬で数十 m 飛ぶ。歩行上限
+			//   （実効速度 × 経過 × 余裕）を超えた変位は瞬間移動として除外する。
+			const float WalkCapM = FMath::Max(Spec ? Spec->VMove : 4.5f, 4.5f)
+			                       * ActiveSpeedMul * ActiveMoveDiagT * V59::ActiveWalkMarginK;
+			const bool bTeleport = (MovedM > WalkCapM);
+			const TCHAR* Verdict =
+			    bTeleport      ? TEXT("↝ 再配置（狩場ローテ/移送・走行判定から除外）")
+			    : (MovedM > 1.0f) ? TEXT("✅ 走り回っている")
+			    : (SedateT > 0.f)  ? TEXT("（沈静中 = 意図どおり鈍い）")
+			                       : TEXT("🔴 動いていない（不具合64）");
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[ACTIVE] %s 3s 移動 %.1fm %s（沈静=%d / 速度倍 ×%.1f）"),
-			       *ModelKey, MovedM,
-			       (MovedM > 1.0f) ? TEXT("✅ 動いている")
-			                       : (SedateT > 0.f ? TEXT("（沈静中 = 意図どおり鈍い）")
-			                                        : TEXT("🔴 動いていない（不具合64）")),
-			       SedateT > 0.f ? 1 : 0, ActiveSpeedMul);
+			       TEXT("[ACTIVE] %s 3s 移動 %.1fm（歩行上限 %.1fm）%s（沈静=%d / 速度倍 ×%.1f）"),
+			       *ModelKey, MovedM, WalkCapM, Verdict, SedateT > 0.f ? 1 : 0, ActiveSpeedMul);
 			ActiveMoveDiagPrev = GetActorLocation();
 			ActiveMoveDiagT = 0.f;
 		}
@@ -635,6 +642,7 @@ void AXGearMob::RigMoveHome(const FVector& LocCm)
 	SpawnLoc = LocCm;
 	WanderTarget = LocCm;
 	SetActorLocation(LocCm);
+	ActiveMoveDiagPrev = LocCm;   // v59 §2: 移送は走行に数えない（基準を今の位置へ）
 	if (MobState == EMobState::Return)
 	{
 		SetMobState(EMobState::Idle);   // 既に Return に落ちていた個体も的に戻す
@@ -893,12 +901,14 @@ void AXGearMob::RespecModel(const FString& NewKey, const FVector* NewLocCm)
 		SnapToGround(TEXT("Respec 中央湧き"));   // v44 §3-2: 新寸法の実バウンズで接地
 		SpawnLoc = GetActorLocation();
 		WanderTarget = SpawnLoc;
+		ActiveMoveDiagPrev = SpawnLoc;   // v59 §2: 移送は走行に数えない
 	}
 	else
 	{
 		SetActorLocation(SpawnLoc);
 		SnapToGround(TEXT("Respec 巣"));
 		SpawnLoc = GetActorLocation();
+		ActiveMoveDiagPrev = SpawnLoc;   // v59 §2: 移送は走行に数えない
 	}
 	SetActorHiddenInGame(false);
 	SetActorEnableCollision(true);
@@ -1096,6 +1106,19 @@ void AXGearMob::MakeActivePE(const FString& ActKey, float SpeedMul, float Target
 			ActiveTargetComp->SetMaterial(0, Mid);   // PE 固有色（マゼンタ系 = 的の識別）
 		}
 	}
+	// 🔴 v59 §2: 活性化直後から**走り出す**（起動直後の静止サンプルを作らない）。
+	//   待ち 0・その場で最初の徘徊目標を引いて Wander へ。診断の基準も今の位置へ。
+	WanderWait = 0.f;
+	{
+		const float Ang = FMath::FRandRange(0.f, 2.f * PI);
+		const float R = FMath::FRandRange(6.f, V59::ActiveWanderRM) * M2CM;
+		WanderTarget = GetActorLocation() + FVector(FMath::Cos(Ang) * R, FMath::Sin(Ang) * R, 0.f);
+	}
+	SetMobState(EMobState::Wander);
+	ActiveMoveDiagPrev = GetActorLocation();
+	ActiveMoveDiagT = 0.f;
+	ActiveStuckPrev = GetActorLocation();
+	ActiveStuckT = 0.f;
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[ACTIVE] 活性 PE 登場 %s（%s / 速度 ×%.1f / 的 高さ %.1fm・半径 %.1fm / 級 ×%.1f）"),
 	       *ActKey, *ModelKey, ActiveSpeedMul, TargetHM, V52::TargetRM, V52::ActiveScoreMul);
@@ -1317,7 +1340,11 @@ void AXGearMob::Tick(float DeltaSeconds)
 		// 近接 aggro（前方 120° 円錐 = aggro_r / 全周 = ×0.5）
 		// v36（docs/37 §4）: 静穏化 = aggro/追跡を持たない（脅威ではなくフィールドの獲物）。
 		// 取り込まれた者（王の演出）は TickThrall 別系のまま = 維持
-		if (!GXGearPECalm)
+		// 🔴 v59 §2（不具合64 の真因）: **活性 PE は aggro/追跡しない。**
+		//   静止プレイヤーを aggro → Chase で足元に居座る（Chase 中は MoveGround を呼ぶが
+		//   対象が動かないので純移動 0）→ ~9s 静止 → 見失い/リーシュで Return → 徘徊、を反復。
+		//   活性 PE は狩る側ではなく**走り回る獲物**（player がその的を撃つ）= 追跡を持たせない。
+		if (!GXGearPECalm && !bActivePE)
 		{
 			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 			{
@@ -1358,7 +1385,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 		if ((Spec->VMove > 0.f || bActivePE) && ClassMoveK > 0.f)
 		{
 			// 活性は徘徊半径も広い（その場でうろつくのではなく走り回る）
-			const float WanderREff = bActivePE ? 14.f
+			const float WanderREff = bActivePE ? V59::ActiveWanderRM
 			                       : (GXGearPECalm ? MOB_CalmWanderRM : Spec->WanderR);
 			const float BaseV = bActivePE ? FMath::Max(Spec->VMove, 4.5f)
 			                  : (GXGearPECalm ? MOB_CalmMoveMps : Spec->VMove * 0.5f);
@@ -1370,13 +1397,50 @@ void AXGearMob::Tick(float DeltaSeconds)
 				{
 					const float Ang = FMath::FRandRange(0.f, 2.f * PI);
 					const float R = FMath::FRandRange(0.f, WanderREff) * M2CM;
-					WanderTarget = SpawnLoc + FVector(FMath::Cos(Ang) * R, FMath::Sin(Ang) * R, 0.f);
+					// 🔴 v59 §2: 活性 PE は**現在地基準**で次の目標を引く（固定 SpawnLoc の周回でなく
+					//   歩いた先から更に歩く = 地面を走り回る）。通常 PE は従来どおり SpawnLoc 係留。
+					//   ただし家（SpawnLoc）から離れすぎたら家寄りへ引く = 遠い壁へ突っ込んで
+					//   詰まるのを防ぎ、開けた巣内を走り回らせる（不具合64 の予防）。
+					FVector Anchor = bActivePE ? GetActorLocation() : SpawnLoc;
+					if (bActivePE &&
+					    FVector::Dist2D(GetActorLocation(), SpawnLoc) > WanderREff * M2CM * 1.5f)
+					{
+						Anchor = SpawnLoc;   // 遠出しすぎ → 家の周りへ戻して走る
+					}
+					WanderTarget = Anchor + FVector(FMath::Cos(Ang) * R, FMath::Sin(Ang) * R, 0.f);
 					SetMobState(EMobState::Wander);
 				}
 			}
 			else
 			{
 				MoveGround(WanderTarget, WanderVEff, Dt);
+				// 🔴 v59 §2 詰まり脱出（不具合64 の決定論的封鎖）: Wander 中は走っているはず。
+				//   1.5s で純移動が乏しければ壁/カプセルに詰まっている → **家方向へ向け直し +
+				//   小ナッジで剥がす**。詰まりが 1 診断窓（3s）を超えて続くことは構造的に無い。
+				if (bActivePE)
+				{
+					ActiveStuckT += Dt;
+					if (ActiveStuckT >= 1.5f)
+					{
+						const float StepM = FVector::Dist2D(GetActorLocation(), ActiveStuckPrev) / M2CM;
+						if (StepM < 0.6f && SedateT <= 0.f)
+						{
+							FVector Away = SpawnLoc - GetActorLocation();
+							Away.Z = 0.f;
+							if (Away.SizeSquared() < 1.f) { Away = GetActorForwardVector() * -1.f; }
+							Away = Away.GetSafeNormal();
+							WanderTarget = GetActorLocation() + Away * (WanderREff * M2CM);
+							FVector Nudge = GetActorLocation() + Away * 40.f;   // 壁/カプセルから剥がす
+							Nudge.Z = GroundZ(Nudge.X, Nudge.Y) + GroundOffsetCm();
+							SetActorLocation(Nudge);
+							UE_LOG(LogTemp, Warning,
+							       TEXT("[ACTIVE] %s 詰まり脱出（1.5s 純移動 %.2fm）→ 家方向へ再ターゲット"),
+							       *ModelKey, StepM);
+						}
+						ActiveStuckPrev = GetActorLocation();
+						ActiveStuckT = 0.f;
+					}
+				}
 				if (FVector::Dist2D(GetActorLocation(), WanderTarget) < 150.f)
 				{
 					// 活性はほとんど止まらない（走り回る）。通常は従来どおり滞在。

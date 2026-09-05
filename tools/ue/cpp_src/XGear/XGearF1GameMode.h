@@ -347,6 +347,7 @@ private:
 	FRandomStream KingRand = FRandomStream(20260903);   // BeginPlay で再初期化される
 	// §1e: その試合で一度でも MARKED になった機体（未捕捉優先の重み付けに使う）
 	TSet<TWeakObjectPtr<class AXGearPawn>> MarkedOnce;
+	bool bPlayerMarkedOnce = false;   // v59 §4: 第1回プレイヤー確定を消費したか
 	TWeakObjectPtr<class AStaticMeshActor> MarkPillar;  // 標的の頭上の光柱（他者への可読）
 	TWeakObjectPtr<class AXGearPawn> XferCand;          // §2 条件A: 8m 圏の相手（0.8s の追尾）
 	float XferHoldT = 0.f;

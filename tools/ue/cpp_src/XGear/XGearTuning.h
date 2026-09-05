@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v58 (2026-09-05 docs/57追補+Ric指示: §1ルナ不在の切断点2つ=固定種(毎試合同じ犠牲者列・プレイヤーは8番目で届かない)+マーク生涯が視線ゲート内 → 種は開始時に混ぜる(xgear.KingSeedでリグ固定)・TickMarkedLife独立・未捕捉優先・xgear.MarkPlayerリグ §2バルーン=quad profile+rig実在必須(二足は構造的に不可・census常設) §3 HELLHOUND=144万trisで取込停止・再出力要請(受入側は準備完了) §4タイトル動態(横切り25〜40s・不規則まばたき・カーソル微追従15%/0.8s遅延・[FEAT]位置変化)+MARKED HUD(縮むリング+脈動音)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v59 (2026-09-05 差し戻し: §1弾体スロット正体ゲート=毎起動[FEAT]で弾体/ブレード=BLADE_01・SHARD_01混入禁止を名指し照合(退行の恒久検知) §2 HELLHOUND浮遊/不動の根治=ActiveSkel実バウンズ底面吸着+rig後再接地+活性はclass抑制なしで広く徘徊(WanderR22m/待ち0.2〜0.8s) §3大PEバルーン=活性PE(quad+rig)のみ・輸送(ドローン)は別物で削除せず[F] §4第1回捕捉は必ずプレイヤー(xgear.MarkPlayerFirst・将来マルチはOFF)+有機3ランで強制なし選出を実証 §5眼の動態=画面ピクセルで測る(45m奥の2.6mは~11px=静止に見えた)→振幅12m/虹彩×1.9で~50px・ProjectWorldLocationToScreenで[FEAT]px検査)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -644,14 +644,28 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float TitleCrossSpeedM = 6.5f;   // 歩行速度（walk の雰囲気）
 		// §4b 眼の動態（完全追従は禁止 = カーソルへは 10〜20% だけ・遅れて）
 		constexpr float EyeFollowK      = 0.15f;   // カーソル追従率（10〜20% の中庸）
-		constexpr float EyeFollowLagS   = 0.8f;    // 追従の遅延（即応させない）
-		constexpr float EyeDriftAmpM    = 2.6f;    // 自律ドリフトの振幅（瞳のずれ[m]）
+		constexpr float EyeFollowLagS   = 1.6f;    // 🔴 v59 §5: 追従の遅延を倍に（0.8→1.6 = より緩慢に）
+		// 🔴 v59 §5: 振幅は**画面ピクセルで効く量**にする（Ric が見る量）。
+		//   45m 奥の瞳で 2.6m は視角 0.85°≈11px = 静止に見えた（実測 Ric 所見）。
+		//   タイトルの蓋（130m 上空）で明確に読める ≈50px を狙い 12m へ拡大。
+		//   眼の虹彩径 13m を超えないよう、下の EyeIrisScale で虹彩ごと拡大する。
+		constexpr float EyeDriftAmpM    = 12.0f;   // 自律ドリフトの振幅（2.6→12・~50px）
+		constexpr float EyeDriftPeriodS = 9.0f;    // ドリフトの周期（遅く = 生き物の目線移動）
+		constexpr float EyeTitleIrisK   = 1.9f;    // タイトルでは虹彩を拡大（瞳の可動域を確保）
 		constexpr float EyeBlinkMinS    = 8.f;     // まばたき間隔（不規則）
 		constexpr float EyeBlinkMaxS    = 15.f;
 		// §4c MARKED HUD（最小構成: 縮むリング + 脈動音 + 文字。方向ヒント無し）
 		constexpr float MarkHudRMax     = 150.f;   // リング開始半径[px]
 		constexpr float MarkHudRMin     = 34.f;    // 猶予 0 での半径[px]
 		constexpr float MarkHudPulseS   = 1.0f;    // 脈動音の間隔（残 5s で 0.5s に詰まる）
+	}
+	namespace V59
+	{
+		// 🔴 §2 活性 PE の走り回り（不具合64）。現在地から広く徘徊 = 「地面を走り回る四足」。
+		constexpr float ActiveWanderRM  = 22.f;    // 徘徊半径（現在地基準・広く走る）
+		// 診断の正直さ（docs/56 類型A = 再配置を「走行」と誤認しない）:
+		//   3s の実移動が「歩行上限×余裕」を超えたら再配置（Respec/王の移送）と判定して除外。
+		constexpr float ActiveWalkMarginK = 1.6f;  // 歩行上限の余裕係数（速度×経過×これ を超え = 瞬間移動）
 	}
 	namespace V57
 	{

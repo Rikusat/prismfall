@@ -80,6 +80,8 @@ public:
 	float SedateT = 0.f;
 	float ActiveMoveDiagT = 0.f;
 	FVector ActiveMoveDiagPrev = FVector::ZeroVector;   // v59 §2: 活性移動診断
+	float ActiveStuckT = 0.f;                           // v59 §2: 詰まり脱出タイマ
+	FVector ActiveStuckPrev = FVector::ZeroVector;      // v59 §2: 詰まり判定の基準位置
 	UPROPERTY() TObjectPtr<class UStaticMeshComponent> ActiveTargetComp;
 	UPROPERTY() TObjectPtr<class USkeletalMeshComponent> ActiveSkel;   // rig（あれば差し替え）
 

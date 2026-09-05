@@ -52,7 +52,7 @@ public:
 	// 🔴 撮影リグ専用。true の間は開閉・開眼を 1 に**固定**する。
 	//   これが無いと、王の段階機械が毎 Tick SetOpenAmount(Ease) で上書きするので
 	//   リグの「開けろ」が 1 フレームで消える（実写で踏んだ = 閉じた蓋ばかり撮れていた）。
-	void SetForceOpen(bool bOn) { bForceOpen = bOn; }
+	void SetForceOpen(bool bOn);   // v59 §5: 虹彩拡大を伴う（実装は .cpp）
 
 	float AltM() const { return LidAltM; }
 	FVector EyeWorldLoc() const;
@@ -97,6 +97,7 @@ private:
 	FRandomStream EyeRand = FRandomStream(7);
 	float EyeProbeT = 0.f;
 	FVector2D EyeProbePrev = FVector2D::ZeroVector;   // v58 §4b [FEAT]
+	FVector2D EyeProbePxPrev = FVector2D(-1.f, -1.f);   // v59 §5 [FEAT] 画面 px 変位
 	float GazeT = 0.f;
 	bool  bGazeOn = false;
 	FVector GazeGround = FVector::ZeroVector;
@@ -104,4 +105,5 @@ private:
 	int32 Preset = 0;
 	bool  bBuilt = false;
 	bool  bForceOpen = false;
+	bool  bTitleIrisScaled = false;   // v59 §5
 };
