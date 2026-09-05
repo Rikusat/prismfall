@@ -255,9 +255,18 @@ void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt, float Sto
 			    : (MovedM > 1.0f) ? TEXT("✅ 走り回っている")
 			    : (SedateT > 0.f)  ? TEXT("（沈静中 = 意図どおり鈍い）")
 			                       : TEXT("🔴 動いていない（不具合64）");
+			// 🔴 v60 §3: フットスライドの検査 = 歩行アニメ rate が実速に**追従**しているか。
+			//   固定 rate=1.0 なら変速で滑る。rate が速度と比例（≈avgSpeed/基準）なら脚が接地に同期。
+			const float AvgMps = (bTeleport ? 0.f : MovedM / FMath::Max(0.1f, ActiveMoveDiagT));
+			const float ExpRate = FMath::Clamp(AvgMps / V60::ActiveAnimRefMps, 0.35f, 3.0f);
+			const float ActRate = ActiveSkel ? ActiveSkel->GetPlayRate() : -1.f;
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[ACTIVE] %s 3s 移動 %.1fm（歩行上限 %.1fm）%s（沈静=%d / 速度倍 ×%.1f）"),
-			       *ModelKey, MovedM, WalkCapM, Verdict, SedateT > 0.f ? 1 : 0, ActiveSpeedMul);
+			       TEXT("[ACTIVE] %s 3s 移動 %.1fm（歩行上限 %.1fm）%s（沈静=%d / 速度倍 ×%.1f）"
+			            " ｜ 脚同期: 平均 %.1fm/s → 期待rate %.2f / 実rate %.2f %s"),
+			       *ModelKey, MovedM, WalkCapM, Verdict, SedateT > 0.f ? 1 : 0, ActiveSpeedMul,
+			       AvgMps, ExpRate, ActRate,
+			       (ActRate > 0.f && !bTeleport) ? TEXT("= 脚が接地速度に追従（フットスライド解消）")
+			                                     : TEXT(""));
 			ActiveMoveDiagPrev = GetActorLocation();
 			ActiveMoveDiagT = 0.f;
 		}
@@ -294,6 +303,15 @@ void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt, float Sto
 		FVector NewLoc = GetActorLocation() + D.GetSafeNormal() * StepCm;
 		NewLoc.Z = GroundZ(NewLoc.X, NewLoc.Y, &GroundN) + GroundOffsetCm();   // v44 §3-2: 固定 100cm → 実バウンズ
 		SetActorLocation(NewLoc);
+	}
+	// 🔴 v60 §3（不具合64 = フットスライド「氷の上を滑る」）: 歩行アニメの**再生速度を
+	//   実移動速度に同期**する。固定 rate=1.0 のままだと、変速で走る本体（3.7〜31m/3s）に
+	//   対し脚の運びが一定 = 接地速度と脚速が乖離して滑って見える。rate = 実速/基準速。
+	if (bActivePE && ActiveSkel)
+	{
+		const float AnimSpdMps = (DistM > StopDistM) ? MoveMps : 0.f;
+		const float Rate = FMath::Clamp(AnimSpdMps / V60::ActiveAnimRefMps, 0.35f, 3.0f);
+		ActiveSkel->SetPlayRate(Rate);
 	}
 	// v9 タスク4: 接地姿勢 = 傾斜に沿う（法線 Z + 進行ヨー。slerp = 同値でも NaN 安全 / §4-17）
 	const FVector Fwd = FRotator(0.f, NewYaw, 0.f).Vector();

@@ -3475,7 +3475,8 @@ void AXGearF1GameMode::TickEye(float Dt)
 			Ground = G->GetActorLocation();
 			Ground.Z = 0.f;
 		}
-		L->SetGaze(Ground, G != nullptr);
+		// v60 §2: 標的が自機なら光条コーンを本人に出さない（画面が琥珀に染まるのを止める）
+		L->SetGaze(Ground, G != nullptr, G && G->IsPlayerControlled());
 		L->SetPreset(GXGearLidPreset);
 		if (!bEyeLogged && G)
 		{

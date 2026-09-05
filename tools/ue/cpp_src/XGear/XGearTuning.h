@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v59 (2026-09-05 差し戻し: §1弾体スロット正体ゲート=毎起動[FEAT]で弾体/ブレード=BLADE_01・SHARD_01混入禁止を名指し照合(退行の恒久検知) §2 HELLHOUND浮遊/不動の根治=ActiveSkel実バウンズ底面吸着+rig後再接地+活性はclass抑制なしで広く徘徊(WanderR22m/待ち0.2〜0.8s) §3大PEバルーン=活性PE(quad+rig)のみ・輸送(ドローン)は別物で削除せず[F] §4第1回捕捉は必ずプレイヤー(xgear.MarkPlayerFirst・将来マルチはOFF)+有機3ランで強制なし選出を実証 §5眼の動態=画面ピクセルで測る(45m奥の2.6mは~11px=静止に見えた)→振幅12m/虹彩×1.9で~50px・ProjectWorldLocationToScreenで[FEAT]px検査)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v60 (2026-09-06 全件差し戻し: Ric実機=v59一致(古ビルド仮説=白/系統根=検査が実描画=Ric視点を見ていない) §1眼(不具合65)=タイトル蓋130m近距離に240m用巨大ルーメンを浴びせブルームが眼形を呑む→タイトル専用減光(縁灯×0.10/眼灯×0.22/虹彩emis×0.42)=暗いsocketに読める眼 §2ルナ(不具合62 5度目)=機構は実機で動作(第1回プレイヤー→出現→執行)も光柱/光条が本人視界を染め+ルナ画角外=Ric視点キャプチャで実測して是正 §3 HELLHOUND(不具合64継続)=接地4cm+走行するがフットスライド→歩行アニメ再生速度を実移動速度に同期(rate=実速/6.0) 系統=[FEAT]実描画キャプチャ検査を追加しリグ/内部値✅を完了条件から外す)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -649,7 +649,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		//   45m 奥の瞳で 2.6m は視角 0.85°≈11px = 静止に見えた（実測 Ric 所見）。
 		//   タイトルの蓋（130m 上空）で明確に読める ≈50px を狙い 12m へ拡大。
 		//   眼の虹彩径 13m を超えないよう、下の EyeIrisScale で虹彩ごと拡大する。
-		constexpr float EyeDriftAmpM    = 12.0f;   // 自律ドリフトの振幅（2.6→12・~50px）
+		constexpr float EyeDriftAmpM    = 8.0f;    // 🔴 v60: 12→8（大きい瞳が虹彩内に収まる範囲・~35px）
 		constexpr float EyeDriftPeriodS = 9.0f;    // ドリフトの周期（遅く = 生き物の目線移動）
 		constexpr float EyeTitleIrisK   = 1.9f;    // タイトルでは虹彩を拡大（瞳の可動域を確保）
 		constexpr float EyeBlinkMinS    = 8.f;     // まばたき間隔（不規則）
@@ -666,6 +666,20 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		// 診断の正直さ（docs/56 類型A = 再配置を「走行」と誤認しない）:
 		//   3s の実移動が「歩行上限×余裕」を超えたら再配置（Respec/王の移送）と判定して除外。
 		constexpr float ActiveWalkMarginK = 1.6f;  // 歩行上限の余裕係数（速度×経過×これ を超え = 瞬間移動）
+	}
+	namespace V60
+	{
+		// 🔴 §1 タイトルの蓋（130m = 近距離）専用の減光（不具合65: ブルームが眼の形を呑む）。
+		//   ゲーム内 240m 用の巨大ルーメンを近距離で浴びると白飛び → 歯車の円盤に見える。
+		//   下は「暗い socket に光る眼」= 眼として読める明度（docs/54 §1d / 46 §1c）。
+		constexpr float TitleRimLightK = 0.10f;   // 縁灯 5e6×1.25 → ×0.10（socket を暗く）
+		constexpr float TitleEyeLightK = 0.05f;   // 🔴 眼の灯 2.2e6 → ×0.05（芯を洗わない = 暗い瞳が読める）
+		constexpr float TitleEyeEmisK  = 0.55f;   // 眼虹彩 emis2.55 → ×0.55（琥珀の環）
+		constexpr float TitlePupilScaleK = 2.6f;  // 🔴 瞳を拡大（4.6m→~12m）= 芯に**暗い瞳**が読める（虹彩 24.7m 内）
+		constexpr float TitleEyeBackK  = 0.18f;   // 奥の眼球(KING_EYE_01 34m)の主張を落とす（環の外の淡い暈）
+		// 🔴 §3 活性 PE 歩行アニメの接地同期（フットスライド根治）。rate = 実速 / これ（clamp 0.35〜3.0）。
+		//   走行 ~11m/s で rate≈1.8（速い四足の運び）。脚速が接地速度に比例 = 氷上滑りが消える。
+		constexpr float ActiveAnimRefMps = 6.0f;
 	}
 	namespace V57
 	{

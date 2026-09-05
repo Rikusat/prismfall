@@ -32,10 +32,17 @@ AXGearLunaMater* AXGearLunaMater::Summon(UWorld* W, AXGearPawn* Quarry)
 		It->SetQuarry(Quarry, TEXT("再召喚"));
 		return *It;
 	}
-	// 出現は**遠方**（docs/57 §3「遠方から泳いで来る」= 突然隣に湧かない）
+	// 出現は**遠方**（docs/57 §3「遠方から泳いで来る」= 突然隣に湧かない）。
+	// 🔴 v60 §2（不具合62 = Luna が見えない）: 固定 +X でなく**標的の正面**へ湧かせる。
+	//   標的の視界（チェイスカムは機体の向き）に入る方向から泳いで来る = 「Luna が泳いで見える」。
+	//   標的が静止で向きが取れない場合のみ +X にフォールバック。
+	FVector Fwd = Quarry->GetActorForwardVector();
+	Fwd.Z = 0.f;
+	Fwd = Fwd.GetSafeNormal();
+	if (Fwd.IsNearlyZero()) { Fwd = FVector(1.f, 0.f, 0.f); }
 	const FVector At = Quarry->GetActorLocation()
-		+ FVector(V57::LunaSpawnDistM * M2CM, 0.f,
-		          (V57::LunaAltMinM + V57::LunaAltMaxM) * 0.5f * M2CM);
+		+ Fwd * (V57::LunaSpawnDistM * M2CM)
+		+ FVector(0.f, 0.f, (V57::LunaAltMinM + V57::LunaAltMaxM) * 0.5f * M2CM);
 	FActorSpawnParameters SP;
 	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	AXGearLunaMater* L = W->SpawnActor<AXGearLunaMater>(
@@ -148,6 +155,32 @@ void AXGearLunaMater::Tick(float Dt)
 
 	const FVector QLoc = Q->GetActorLocation();
 	const float SpeedCm = FMath::Max(4.f, Q->VMaxEff()) * V57::LunaSpeedK * M2CM;
+
+	// 🔴 v60 §2 [FEAT] Luna 可視の実描画検査（docs/56: 内部の出現ログでなく Ric 視点で見えるか）:
+	//   標的が自機のとき、Luna のワールド位置を**スクリーン投影**し「画面内に居るか」を主張する。
+	//   出現 SK✅ だけでは「在る」の証明であって「見える」の証明ではない（不具合62 の系統）。
+	if (Q->IsPlayerControlled())
+	{
+		LunaSeeT += Dt;
+		if (LunaSeeT >= 1.0f)
+		{
+			LunaSeeT = 0.f;
+			if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+			{
+				FVector2D SP(-1.f, -1.f);
+				int32 VX = 0, VY = 0;
+				PC->GetViewportSize(VX, VY);
+				const bool bProj = PC->ProjectWorldLocationToScreen(GetActorLocation(), SP);
+				const bool bOn = bProj && SP.X >= 0.f && SP.X <= VX && SP.Y >= 0.f && SP.Y <= VY;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[FEAT] v60 §2 Luna 可視: 画面 (%.0f,%.0f)/(%d,%d) 距離 %.0fm 状態 %s → %s"),
+				       SP.X, SP.Y, VX, VY, FVector::Dist(GetActorLocation(), QLoc) / M2CM,
+				       (State == ELunaState::Dive) ? TEXT("降下") : TEXT("接近"),
+				       bOn ? TEXT("✅ 画面内 = 泳ぐルナが見える")
+				           : TEXT("🔴 画角外 = 見えない（不具合62）"));
+			}
+		}
+	}
 
 	if (State == ELunaState::Approach)
 	{

@@ -65,5 +65,6 @@ private:
 	ELunaState State = ELunaState::Approach;
 	float AltPhase = 0.f;     // 高度のゆらぎ（6〜12m の間を漂う）
 	float LeaveT = 0.f;
+	float LunaSeeT = 0.f;     // v60 §2 [FEAT] Luna 可視の実描画検査の間隔
 	bool bAssetOk = false;    // SK/anim が載ったか（[LUNA] 実在ゲートが読む）
 };

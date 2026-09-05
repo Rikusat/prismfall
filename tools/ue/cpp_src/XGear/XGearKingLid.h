@@ -47,7 +47,7 @@ public:
 	//      いつ開くか・いつ眼が出るかは既存の段階機械が決める。
 	void SetOpenAmount(float K01);                       // 0=閉 / 1=全開（虹彩が退く）
 	void SetEyeReveal(float K01);                        // 0=閉眼 / 1=開眼
-	void SetGaze(const FVector& GroundLoc, bool bOn);    // 視線の光条 + 瞳の追従
+	void SetGaze(const FVector& GroundLoc, bool bOn, bool bTargetLocal = false);   // 視線の光条 + 瞳の追従
 	void SetPreset(int32 P);                             // §1e 3 案（眼の露出度・光条の強さ）
 	// 🔴 撮影リグ専用。true の間は開閉・開眼を 1 に**固定**する。
 	//   これが無いと、王の段階機械が毎 Tick SetOpenAmount(Ease) で上書きするので
@@ -84,6 +84,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> ShaftMid = nullptr;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> RingMids;
 	UPROPERTY() TObjectPtr<UPointLightComponent> EyeLit = nullptr;
+	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> RimLits;   // v60 §1: タイトルで減光する縁灯
 
 	float LidAltM = 240.f;
 	float OpenK = 0.f;        // 目標
@@ -100,6 +101,7 @@ private:
 	FVector2D EyeProbePxPrev = FVector2D(-1.f, -1.f);   // v59 §5 [FEAT] 画面 px 変位
 	float GazeT = 0.f;
 	bool  bGazeOn = false;
+	bool  bGazeTargetLocal = false;   // v60 §2: 標的が自機 = 光条を本人視界に出さない（染め防止）
 	FVector GazeGround = FVector::ZeroVector;
 	FVector GazeShown = FVector::ZeroVector;
 	int32 Preset = 0;

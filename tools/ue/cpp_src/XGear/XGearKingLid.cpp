@@ -288,6 +288,7 @@ AXGearKingLid* AXGearKingLid::SpawnLid(UWorld* W, float AltM)
 		RL->SetLightColor(FLinearColor(1.0f, 0.78f, 0.46f).ToFColor(true));   // 琥珀（§1d）
 		RL->SetCastShadows(false);
 		RL->SetLightingChannels(false, false, true);
+		L->RimLits.Add(RL);   // v60 §1: タイトルで減光するため保持
 	}
 
 	// 眼の灯（ch2 = 眼だけを照らす。盤面には 1 ルクスも漏らさない）
@@ -410,14 +411,61 @@ FVector AXGearKingLid::EyeWorldLoc() const
 void AXGearKingLid::SetForceOpen(bool bOn)
 {
 	bForceOpen = bOn;
-	// 🔴 v59 §5: タイトルでは虹彩を拡大し、大きくした瞳ドリフト（~50px）が
-	//   虹彩からはみ出さないようにする（瞳の可動域を確保）。ゲーム内の蓋は等倍のまま。
-	if (bOn && EyeIris && !bTitleIrisScaled)
+	if (bOn && !bTitleIrisScaled)
 	{
 		bTitleIrisScaled = true;
-		EyeIris->SetWorldScale3D(EyeIris->GetComponentScale()
-		                         * FVector(XGearTuning::V58::EyeTitleIrisK,
-		                                   XGearTuning::V58::EyeTitleIrisK, 1.f));
+		// 🔴 v59 §5: タイトルでは虹彩を拡大し、大きくした瞳ドリフト（~50px）が
+		//   虹彩からはみ出さないようにする（瞳の可動域を確保）。ゲーム内の蓋は等倍のまま。
+		if (EyeIris)
+		{
+			EyeIris->SetWorldScale3D(EyeIris->GetComponentScale()
+			                         * FVector(XGearTuning::V58::EyeTitleIrisK,
+			                                   XGearTuning::V58::EyeTitleIrisK, 1.f));
+		}
+		// 🔴 v60 §1: 芯に**大きな暗い瞳**を作る（4.6m→~14m）。眼が眼に読める決め手 =
+		//   琥珀の虹彩の中に暗い瞳が silhouette すること（Ric「目の形をしていない」への答え）。
+		if (EyePupil)
+		{
+			EyePupil->SetWorldScale3D(EyePupil->GetComponentScale()
+			                          * FVector(XGearTuning::V60::TitlePupilScaleK,
+			                                    XGearTuning::V60::TitlePupilScaleK, 1.f));
+		}
+		// 奥の眼球（KING_EYE_01 34m の琥珀塊）を縮めて**瞳の後ろに隠す**（環の外の淡い暈のみ残す）。
+		//   = 巨大な glow 塊が芯を埋めて「歯車の中心が光る」に見えるのを止める。
+		if (EyeBack)
+		{
+			EyeBack->SetWorldScale3D(EyeBack->GetComponentScale() * XGearTuning::V60::TitleEyeBackK);
+		}
+		// 🔴 v60 §1（不具合65 の真因）: タイトルの蓋は **130m = 近い**。ゲーム内 240m 用に
+		//   較正した巨大ルーメン（縁灯 5e6×1.25×3 + 眼 2.2e6 + 眼虹彩 emis2.55）を近距離で
+		//   浴びせると**ブルームが形を呑み、金の円盤（歯車）にしか見えない**（docs/46 §1c）。
+		//   → タイトル専用に**減光**して「暗い socket に光る眼」= 眼として読める明度にする
+		//     （docs/54 §1d「暗い中に構造の輪郭が読める」）。ゲーム内の蓋は不変。
+		using namespace XGearTuning::V60;
+		for (UPointLightComponent* RL : RimLits)
+		{
+			if (RL) { RL->SetIntensity(RL->Intensity * TitleRimLightK); }
+		}
+		if (EyeLit) { EyeLit->SetIntensity(EyeLit->Intensity * TitleEyeLightK); }
+		if (IrisMid)
+		{
+			// 眼の虹彩 = 琥珀の**環**として読める明度へ（白飛びさせない → 暗い瞳が芯に読める）
+			IrisMid->SetVectorParameterValue(
+				TEXT("GlowColor"),
+				FLinearColor(V55::EyeAmberR * TitleEyeEmisK, V55::EyeAmberG * TitleEyeEmisK,
+				             V55::EyeAmberB * TitleEyeEmisK));
+		}
+		// 中層の虹彩板（歯車に見える主因）の自発光も落として socket を暗くする
+		//   （主因は縁灯 = 上で減光済み。これは念押し。MID を必ず確保して設定する）
+		for (UStaticMeshComponent* Bl : IrisBlades)
+		{
+			if (!Bl) { continue; }
+			if (UMaterialInstanceDynamic* M = Bl->CreateAndSetMaterialInstanceDynamic(0))
+			{
+				M->SetVectorParameterValue(TEXT("GlowColor"),
+				                           FLinearColor(0.10f, 0.068f, 0.030f));
+			}
+		}
 	}
 }
 
@@ -431,9 +479,10 @@ void AXGearKingLid::SetEyeReveal(float K01)
 	EyeK = FMath::Clamp(K01, 0.f, 1.f);
 }
 
-void AXGearKingLid::SetGaze(const FVector& GroundLoc, bool bOn)
+void AXGearKingLid::SetGaze(const FVector& GroundLoc, bool bOn, bool bTargetLocal)
 {
 	bGazeOn = bOn;
+	bGazeTargetLocal = bTargetLocal;
 	GazeGround = GroundLoc;
 	if (GazeShown.IsNearlyZero())
 	{
@@ -620,7 +669,13 @@ void AXGearKingLid::Tick(float Dt)
 	// ---- 視線の光条（コーン: 眼が頂点・地面が底面）----
 	if (GazeCone)
 	{
-		const bool bShow = bGazeOn && EyeShown > 0.25f;
+		// 🔴 v60 §2（不具合62 = 視界不良「光柱で画面が染まる」の真因）: 光条コーンは
+		//   眼（240m 上）を頂点・標的の足元を底面とする漏斗。標的**本人**はその底面の中心に
+		//   立つので、加算材のコーンが視界全体を琥珀に染める（= Ric の「染まる」）。
+		//   コーンは「あいつが狙われている」の**他者向け告知**。単独プレイでは標的が自機なら
+		//   見る他者は居ない（bot に画面は無い）ので、**自機が標的のときはコーンを出さない**
+		//   （本人には MARKED HUD + 正面から泳来する Luna が予告）。bot が標的なら従来どおり出す。
+		const bool bShow = bGazeOn && EyeShown > 0.25f && !bGazeTargetLocal;
 		GazeCone->SetVisibility(bShow);
 		if (bShow)
 		{
