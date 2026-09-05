@@ -25,8 +25,9 @@
 #
 # ---- v52 第1体（Ric 生成・四足型 quadruped:walk）--------------------------------------
 # 🔴 v58: 正典名 HELLHOUND（Ric 指定）へ改名。四足第一号。
-#   資産は**再出力待ち**（2026-09-05 配置分は 1,441,560 tris = 前回クラッシュと同じ 144 万 →
-#   取込前ゲート glb_inspect で停止・Ric へ再出力要請済み。届いたら ingest → 自動解禁）。
+#   ✅ v58.1: 低ポリ再生成版を受領・取込（Hell_hound_walk_re.glb = **25,599 tris**・bone 57・
+#   walk 1 本/174ch。生成設定 20k に対し実出力 25.6k = 同法帯〔semtex 29,918 等〕の内側で受理。
+#   旧 144 万 tris は隔離記録 assets/quarantine/README.md・加工済み複製も除去）。
 PE_ACT_HELLHOUND | Hellhound | M | 2.5 | 2.2 | 3.0 | 1 | 1
 
 # ---- 汎用性の実証（docs/51 §2b「1 行で登場」）: 同一 rig を別 KEY で登場させるダミー個体。

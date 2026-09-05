@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 151,
-  "total_bytes": 8455307935
+  "count": 149,
+  "total_bytes": 8291036400
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -590,11 +590,11 @@
    "class": "archive",
    "recover": "ai_studio"
   },
-  "assets/ai_models/pe_active/Hell_Hound/rig/walk/Hell_hound_walk.glb": {
-   "bytes": 59333816,
-   "sha256": "2449b6941efee6602f8f158b1ad82550e9708ad61eb3298bdb073e8171572b8a",
-   "head_sha256": "842e26f1494fdc2c57d147e55694113ff46ba8301de5efbf4cfd6605144e2941",
-   "tail_sha256": "7da96820b093d7e40449ca90a5ece53521e8b73371e85737a86e514538db4374",
+  "assets/ai_models/pe_active/Hell_Hound/rig/Hell_hound_walk_re.glb": {
+   "bytes": 5305780,
+   "sha256": "4bb3503035552c5cba7e8cef115d3f1a43d7146e7f4a972f04b09e7c86e4df4a",
+   "head_sha256": "03ac9c927822b601874949605b30589091883b2065bde5fc5f545bef03646dfc",
+   "tail_sha256": "13f1a91dd6447c8cfb30eac945b07c918af0651f7b7417a251d8d20e75efed8d",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -1185,19 +1185,19 @@
    "class": "build",
    "recover": "motion"
   },
-  "assets/ai_processed/pe_active_motions/PE_ACT_HELL_HOUND_rig.glb": {
-   "bytes": 59333816,
-   "sha256": "2449b6941efee6602f8f158b1ad82550e9708ad61eb3298bdb073e8171572b8a",
-   "head_sha256": "842e26f1494fdc2c57d147e55694113ff46ba8301de5efbf4cfd6605144e2941",
-   "tail_sha256": "7da96820b093d7e40449ca90a5ece53521e8b73371e85737a86e514538db4374",
+  "assets/ai_processed/pe_active_motions/PE_ACT_HELLHOUND_rig.glb": {
+   "bytes": 5305780,
+   "sha256": "4bb3503035552c5cba7e8cef115d3f1a43d7146e7f4a972f04b09e7c86e4df4a",
+   "head_sha256": "03ac9c927822b601874949605b30589091883b2065bde5fc5f545bef03646dfc",
+   "tail_sha256": "13f1a91dd6447c8cfb30eac945b07c918af0651f7b7417a251d8d20e75efed8d",
    "class": "build",
    "recover": "conform"
   },
-  "assets/ai_processed/pe_active_motions/PE_ACT_HELL_HOUND_walk.glb": {
-   "bytes": 59333816,
-   "sha256": "2449b6941efee6602f8f158b1ad82550e9708ad61eb3298bdb073e8171572b8a",
-   "head_sha256": "842e26f1494fdc2c57d147e55694113ff46ba8301de5efbf4cfd6605144e2941",
-   "tail_sha256": "7da96820b093d7e40449ca90a5ece53521e8b73371e85737a86e514538db4374",
+  "assets/ai_processed/pe_active_motions/PE_ACT_HELLHOUND_walk.glb": {
+   "bytes": 5305780,
+   "sha256": "4bb3503035552c5cba7e8cef115d3f1a43d7146e7f4a972f04b09e7c86e4df4a",
+   "head_sha256": "03ac9c927822b601874949605b30589091883b2065bde5fc5f545bef03646dfc",
+   "tail_sha256": "13f1a91dd6447c8cfb30eac945b07c918af0651f7b7417a251d8d20e75efed8d",
    "class": "build",
    "recover": "conform"
   },
@@ -1208,22 +1208,6 @@
    "tail_sha256": "621de6ac61cb27235f58df3178649836f3dd0312baccf3ac182e8c1bc9b08c14",
    "class": "build",
    "recover": "ai_studio"
-  },
-  "assets/preview/F1/v57/01_mark_pillar_others_view.png": {
-   "bytes": 1116680,
-   "sha256": "965e1cd687d72321395df39f2a7f006dd2bf36bc3baf995357e1e4fad615b286",
-   "head_sha256": "b46778a66ac1431e5c9acbde77581d75bd0e7752adbb7f8ad5fe46951f7fe5c8",
-   "tail_sha256": "50226a7082bfd442f8bc82ce34bc5ad7a6874b0993c982106ec608c336551fa7",
-   "class": "archive",
-   "recover": "unknown"
-  },
-  "assets/preview/F1/v57/02_field_during_mark.png": {
-   "bytes": 1070747,
-   "sha256": "15b2079af86950865b3d2e57c700c936399d0a391034ee5e5ac789ebfc937360",
-   "head_sha256": "a1dfe54f835c6c73ea5c30d9680bc8efe88d9219735de7f64f6163a3ad6f516a",
-   "tail_sha256": "399f16b808248e742729e967f85c97223df1d4b1ca761b77a0f7198f367f59b0",
-   "class": "archive",
-   "recover": "unknown"
   },
   "assets/quarantine/field_f1_bozu/field.glb": {
    "bytes": 60179212,

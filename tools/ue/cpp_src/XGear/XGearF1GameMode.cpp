@@ -870,6 +870,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	}
 	TickNestEscape(DeltaSeconds);   // v49 §2b.2: 脱出可能性リグ（xgear.NestEscapeTest）
 	TickPodTest(DeltaSeconds);      // v49 §6: ポッド帳簿リグ（xgear.PodTest）
+	TickHoundTest(DeltaSeconds);    // v58.1: HELLHOUND 沈静リグ（xgear.HoundTest）
 	TickLidShot(DeltaSeconds);      // v55 §1e: 蓋の実写リグ（xgear.LidShot）
 	TickDebrisShot(DeltaSeconds);   // v56 §3: 粒の実写リグ（xgear.DebrisShot）
 	TickMarkedLife(DeltaSeconds);   // v58 §1: マークの生涯（視線の開始ゲートから独立）
@@ -4437,6 +4438,56 @@ void AXGearF1GameMode::TickLidShot(float Dt)
 	{
 		L2->LogSeenFrom(P->GetActorLocation());
 	}
+}
+
+// 🔴 v58.1: HELLHOUND 沈静リグ（Ric「素早く動く → 的を撃つ → 沈静 → 捕獲」の実写）。
+//   bot は的を撃たない（射撃は妨害の道具で AI が優先度を持たない）ため、
+//   実戦では沈静が自然発生しにくい。リグでプレイヤーに的を撃たせて一連を証明する。
+static float GXGearHoundTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearHoundTest(
+	TEXT("xgear.HoundTest"), GXGearHoundTest,
+	TEXT("rig: 活性 PE を眼前に寄せ、的を撃って沈静を実証（素早い→撃つ→沈静→捕獲）"), ECVF_Default);
+
+void AXGearF1GameMode::TickHoundTest(float Dt)
+{
+	if (GXGearHoundTest <= 0.f || GetWorld()->GetTimeSeconds() < GXGearHoundTest)
+	{
+		return;
+	}
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P)
+	{
+		return;
+	}
+	// 眼前の活性 PE を探す（無ければ待つ）
+	AXGearMob* Hound = nullptr;
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		if (It->IsActiveTargetLive())
+		{
+			Hound = *It;
+			break;
+		}
+	}
+	if (!Hound)
+	{
+		GXGearHoundTest = GetWorld()->GetTimeSeconds() + 1.f;   // 活性化を待つ
+		return;
+	}
+	GXGearHoundTest = 0.f;
+	// 眼前へ寄せてピン（AI 移動を一瞬止める）→ 的へ 1 発
+	// 12m 正面へ寄せる（沈静の実写と実測の両用。撮影の構図は SunLux 等の外部リグに委ねる）。
+	const FVector Spot = P->GetActorLocation() + P->GetActorForwardVector() * 12.f * M2CM;
+	Hound->SetActorLocation(FVector(Spot.X, Spot.Y, Hound->GetActorLocation().Z));
+	const bool bBefore = Hound->IsSedated();
+	const FVector Aim = (Hound->GetActiveTargetLoc() - P->GetActorLocation()).GetSafeNormal();
+	P->TryFireShot(TEXT("HoundTest 的撃ち"), &Aim);
+	// 判定は次 Tick 群でログに出る（PopActiveTarget → SedateT）。ここでは撃ったことを記録。
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[ACTIVE] HoundTest: %s の的へ射撃（沈静前=%d / 速度倍 ×%.1f）"
+	            "— 命中で SedateT 起動 = 素早い→撃つ→沈静→捕獲の一連"),
+	       *Hound->ModelKey, bBefore ? 1 : 0, 2.5f);
 }
 
 void AXGearF1GameMode::TickPodTest(float Dt)

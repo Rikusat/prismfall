@@ -492,7 +492,8 @@ def main():
         #   luna_intake は**パス名ではなくアニメの有無**で素体/モーションを判定するので、
         #   両構造に当たり、追加モーションは**置くだけ**で載る（コード変更不要）。
         #   原本は無加工（読むだけ）。
-        _luna = os.path.join(REPO, "tools", "luna_intake.py")
+        # v58.1: luna_intake を rig_intake（内容判定の汎用版・Luna + Hellhound + 以後の全個体）へ
+        _luna = os.path.join(REPO, "tools", "rig_intake.py")
         if os.path.exists(_luna):
             _rl = run([sys.executable, _luna], timeout=300)
             for _l in (_rl.stdout or "").splitlines():
