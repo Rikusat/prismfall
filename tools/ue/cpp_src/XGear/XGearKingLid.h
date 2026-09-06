@@ -52,7 +52,9 @@ public:
 	// 🔴 撮影リグ専用。true の間は開閉・開眼を 1 に**固定**する。
 	//   これが無いと、王の段階機械が毎 Tick SetOpenAmount(Ease) で上書きするので
 	//   リグの「開けろ」が 1 フレームで消える（実写で踏んだ = 閉じた蓋ばかり撮れていた）。
-	void SetForceOpen(bool bOn);   // v59 §5: 虹彩拡大を伴う（実装は .cpp）
+	// 🔴 v61 §1: v56 承認済みビジュアルへ完全復帰。タイトル専用の減光/虹彩拡大/瞳拡大は**全撤去**
+	//   （v42.1 承認規約違反の是正）。SetForceOpen は v56 と同じく**フラグを立てるだけ**。
+	void SetForceOpen(bool bOn) { bForceOpen = bOn; }
 
 	float AltM() const { return LidAltM; }
 	FVector EyeWorldLoc() const;

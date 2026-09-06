@@ -167,28 +167,45 @@ void AXGearLunaMater::Tick(float Dt)
 			LunaSeeT = 0.f;
 			if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 			{
-				FVector2D SP(-1.f, -1.f);
+				FVector2D SP(-1.f, -1.f), SPtop(-1.f, -1.f);
 				int32 VX = 0, VY = 0;
 				PC->GetViewportSize(VX, VY);
-				const bool bProj = PC->ProjectWorldLocationToScreen(GetActorLocation(), SP);
+				const FVector C = GetActorLocation();
+				const bool bProj = PC->ProjectWorldLocationToScreen(C, SP);
+				// 🔴 v61 §2: 「見える」だけでなく**標的視点の占有 px**を測る（Ric が見る量）。
+				//   本体の上端（+span）も投影し、画面上の高さ px を占有量とする。
+				//   🔴 上端が画面上端より上（Y<0）でも**投影高さの絶対値**を採る = 大きく迫って
+				//   画面からはみ出すほど占有大（旧: Y<0 で 0 とする穴で「大きいのに 0px」の誤検出）。
+				const bool bTop = PC->ProjectWorldLocationToScreen(
+					C + FVector(0, 0, V57::LunaSpanM * M2CM), SPtop);
+				const float OccPx = (bProj && bTop) ? FMath::Abs(SP.Y - SPtop.Y) : 0.f;
 				const bool bOn = bProj && SP.X >= 0.f && SP.X <= VX && SP.Y >= 0.f && SP.Y <= VY;
+				const bool bBig = OccPx >= V57::LunaMinOccPx;   // 占有 px 閾値（Ric が見る量）
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[FEAT] v60 §2 Luna 可視: 画面 (%.0f,%.0f)/(%d,%d) 距離 %.0fm 状態 %s → %s"),
-				       SP.X, SP.Y, VX, VY, FVector::Dist(GetActorLocation(), QLoc) / M2CM,
+				       TEXT("[FEAT] v61 §2 Luna 可視: 画面 (%.0f,%.0f)/(%d,%d) 距離 %.0fm **占有 %.0fpx** 状態 %s → %s"),
+				       SP.X, SP.Y, VX, VY, FVector::Dist(C, QLoc) / M2CM, OccPx,
 				       (State == ELunaState::Dive) ? TEXT("降下") : TEXT("接近"),
-				       bOn ? TEXT("✅ 画面内 = 泳ぐルナが見える")
-				           : TEXT("🔴 画角外 = 見えない（不具合62）"));
+				       (bOn && bBig) ? TEXT("✅ 画面内 + 占有十分 = 泳ぐルナがはっきり見える")
+				       : bOn          ? TEXT("△ 画面内だが小さい（占有不足）")
+				                      : TEXT("🔴 画角外 = 見えない（不具合62）"));
 			}
 		}
 	}
 
 	if (State == ELunaState::Approach)
 	{
-		// 高度 6〜12m を漂いながら水平で追う（地形無視 = 高度は標的の z 基準）
 		AltPhase += Dt * 0.7f;
 		const float Alt = FMath::Lerp(V57::LunaAltMinM, V57::LunaAltMaxM,
 		                              0.5f + 0.5f * FMath::Sin(AltPhase));
-		const FVector Want(QLoc.X, QLoc.Y, QLoc.Z + Alt * M2CM);
+		// 🔴 v61 §2: 標的の**真上**でなく、視線方向（機体の前方）に**水平の保持距離**を置いて
+		//   斜め前上に留まる。真上（低高度×至近）は前方チェイスカムの画角外 = 見えない（不具合62）。
+		//   低高度 × 水平 12m で「斜め上を泳ぐ大きなルナ」が標的視点に大きく写る（占有 px を稼ぐ）。
+		FVector FwdT = Q->GetActorForwardVector();
+		FwdT.Z = 0.f;
+		FwdT = FwdT.GetSafeNormal();
+		if (FwdT.IsNearlyZero()) { FwdT = FVector(1.f, 0.f, 0.f); }
+		const FVector Want = QLoc + FwdT * (V57::LunaHoldDistM * M2CM)
+		                     + FVector(0.f, 0.f, Alt * M2CM);
 		const FVector To = Want - GetActorLocation();
 		const float Step = SpeedCm * Dt;
 		AddActorWorldOffset(To.Size() <= Step ? To : To.GetSafeNormal() * Step);

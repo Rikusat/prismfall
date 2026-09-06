@@ -540,10 +540,21 @@ void AXGearF1GameMode::LogVisualSlotIdentity()
 	Check(TEXT("マッシュ"),
 	      TEXT("/Game/XGear/AI/ITEM_MASH_02/ITEM_MASH_02_ai/StaticMeshes/ITEM_MASH_02_ai.ITEM_MASH_02_ai"),
 	      TEXT("ITEM_MASH_02"), TEXT(""));
-	// バルーン・ドローンは BasicShapes（Sphere）を使うコード生成物なので正体はコード側で固定。
+	// 🔴 v61 §4（Ric 裁定 = バルーン B 確定）: バルーンは**別物 2 種**。両者を別スロットとして登録し、
+	//   色と寸で視覚的に区別されることを毎起動で主張する（混同の再発防止）。両者ともコード生成の
+	//   Sphere だが、**色・寸・所有クラス・用途が別**なので「正体」は別スロット。
+	//     ① 輸送/撃墜バルーン（AXGearCaptureDrone::Balloon / docs/39 §2a）= **捕獲者色（Tint）**・
+	//        半径 DRONE_BalloonRM 0.55m・全捕獲に付く（奪取動線の的）。
+	//     ② 沈静バルーン（AXGearMob::ActiveTargetComp / docs/51 §2）= **PE 固有色（マゼンタ 2.0,0.5,1.6）**・
+	//        半径 TargetRM 1.1m（②は①の約 2 倍 = 別寸）・活性 PE(HELLHOUND)限定。
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[FEAT] v59 スロット正体 %-10s = /Engine/BasicShapes/Sphere（コード生成・混線不可）"),
-	       TEXT("バルーン"));
+	       TEXT("[FEAT] v61 スロット正体 %-14s = Sphere / **捕獲者色 Tint** r=%.2fm（docs/39 §2a 輸送撃墜・全捕獲）"),
+	       TEXT("バルーン(輸送)"), XGearTuning::DRONE_BalloonRM);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[FEAT] v61 スロット正体 %-14s = Sphere / **PE色 マゼンタ(2.0,0.5,1.6)** r=%.2fm（docs/51 §2 沈静・活性PE限定）"),
+	       TEXT("バルーン(沈静)"), XGearTuning::V52::TargetRM);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[FEAT] v61 スロット正体 バルーン区別: 輸送=捕獲者色 r0.55 / 沈静=マゼンタ r1.1（色×寸で別物 ✅）"));
 }
 
 void AXGearF1GameMode::BeginPlay()

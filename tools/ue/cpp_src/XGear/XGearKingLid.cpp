@@ -408,66 +408,8 @@ FVector AXGearKingLid::EyeWorldLoc() const
 	return GetActorLocation() + FVector(0.f, 0.f, LidEyeRecessM * M2CM);
 }
 
-void AXGearKingLid::SetForceOpen(bool bOn)
-{
-	bForceOpen = bOn;
-	if (bOn && !bTitleIrisScaled)
-	{
-		bTitleIrisScaled = true;
-		// 🔴 v59 §5: タイトルでは虹彩を拡大し、大きくした瞳ドリフト（~50px）が
-		//   虹彩からはみ出さないようにする（瞳の可動域を確保）。ゲーム内の蓋は等倍のまま。
-		if (EyeIris)
-		{
-			EyeIris->SetWorldScale3D(EyeIris->GetComponentScale()
-			                         * FVector(XGearTuning::V58::EyeTitleIrisK,
-			                                   XGearTuning::V58::EyeTitleIrisK, 1.f));
-		}
-		// 🔴 v60 §1: 芯に**大きな暗い瞳**を作る（4.6m→~14m）。眼が眼に読める決め手 =
-		//   琥珀の虹彩の中に暗い瞳が silhouette すること（Ric「目の形をしていない」への答え）。
-		if (EyePupil)
-		{
-			EyePupil->SetWorldScale3D(EyePupil->GetComponentScale()
-			                          * FVector(XGearTuning::V60::TitlePupilScaleK,
-			                                    XGearTuning::V60::TitlePupilScaleK, 1.f));
-		}
-		// 奥の眼球（KING_EYE_01 34m の琥珀塊）を縮めて**瞳の後ろに隠す**（環の外の淡い暈のみ残す）。
-		//   = 巨大な glow 塊が芯を埋めて「歯車の中心が光る」に見えるのを止める。
-		if (EyeBack)
-		{
-			EyeBack->SetWorldScale3D(EyeBack->GetComponentScale() * XGearTuning::V60::TitleEyeBackK);
-		}
-		// 🔴 v60 §1（不具合65 の真因）: タイトルの蓋は **130m = 近い**。ゲーム内 240m 用に
-		//   較正した巨大ルーメン（縁灯 5e6×1.25×3 + 眼 2.2e6 + 眼虹彩 emis2.55）を近距離で
-		//   浴びせると**ブルームが形を呑み、金の円盤（歯車）にしか見えない**（docs/46 §1c）。
-		//   → タイトル専用に**減光**して「暗い socket に光る眼」= 眼として読める明度にする
-		//     （docs/54 §1d「暗い中に構造の輪郭が読める」）。ゲーム内の蓋は不変。
-		using namespace XGearTuning::V60;
-		for (UPointLightComponent* RL : RimLits)
-		{
-			if (RL) { RL->SetIntensity(RL->Intensity * TitleRimLightK); }
-		}
-		if (EyeLit) { EyeLit->SetIntensity(EyeLit->Intensity * TitleEyeLightK); }
-		if (IrisMid)
-		{
-			// 眼の虹彩 = 琥珀の**環**として読める明度へ（白飛びさせない → 暗い瞳が芯に読める）
-			IrisMid->SetVectorParameterValue(
-				TEXT("GlowColor"),
-				FLinearColor(V55::EyeAmberR * TitleEyeEmisK, V55::EyeAmberG * TitleEyeEmisK,
-				             V55::EyeAmberB * TitleEyeEmisK));
-		}
-		// 中層の虹彩板（歯車に見える主因）の自発光も落として socket を暗くする
-		//   （主因は縁灯 = 上で減光済み。これは念押し。MID を必ず確保して設定する）
-		for (UStaticMeshComponent* Bl : IrisBlades)
-		{
-			if (!Bl) { continue; }
-			if (UMaterialInstanceDynamic* M = Bl->CreateAndSetMaterialInstanceDynamic(0))
-			{
-				M->SetVectorParameterValue(TEXT("GlowColor"),
-				                           FLinearColor(0.10f, 0.068f, 0.030f));
-			}
-		}
-	}
-}
+// 🔴 v61 §1: SetForceOpen は v56 と同じくフラグを立てるだけ（実装はヘッダ inline へ戻した）。
+//   タイトル専用の減光/虹彩拡大/瞳拡大/奥眼球縮小は**全て撤去** = v56 承認済みの見えに完全復帰。
 
 void AXGearKingLid::SetOpenAmount(float K01)
 {
@@ -582,34 +524,15 @@ void AXGearKingLid::Tick(float Dt)
 	if (EyePupil)
 	{
 		FVector Off = FVector::ZeroVector;
-		// v58 §4b: タイトル（ForceOpen）では **緩慢な自律ドリフト + カーソル微追従**。
-		//   完全追従は禁止（docs/58: 10〜20%・遅延つき）— 「見られている気がする」の量に留める。
+		// 🔴 v61 §1: タイトル = v56 承認済みの見えを**変えずに**、瞳の位置だけゆっくり動かす。
+		//   材・ルーメン・形状は一切触らない（v42.1 承認規約）。カーソル追従（v58）は撤去 = v56 に無い挙動。
+		//   単一 sin・小振幅（瞳が虹彩内に収まる）・長周期。眼球ごとは回さない（瞳がずれる）。
 		if (bForceOpen)
 		{
 			const float Tm = GetWorld()->GetTimeSeconds();
-			const float W = 2.f * PI / V58::EyeDriftPeriodS;   // v59 §5: 周期で回す（遅く）
-			FVector2D Drift(FMath::Sin(Tm * W) + 0.4f * FMath::Sin(Tm * W * 0.37f + 1.7f),
-			                FMath::Cos(Tm * W * 0.8f) + 0.4f * FMath::Sin(Tm * W * 0.5f + 0.4f));
-			Drift *= V58::EyeDriftAmpM * 0.7f;   // v59 §5: 2.6→12m（~50px = 明確に読める）
-			FVector2D CursorTgt = FVector2D::ZeroVector;
-			if (APlayerController* CPC = GetWorld()->GetFirstPlayerController())
-			{
-				float MX, MY;
-				int32 VX, VY;
-				CPC->GetViewportSize(VX, VY);
-				if (CPC->GetMousePosition(MX, MY) && VX > 0 && VY > 0)
-				{
-					// 画面座標 → 蓋のローカル XY（見上げ構図なので画面 X→世界 Y / 画面 Y→世界 X）
-					CursorTgt.X = ((MY / VY) - 0.5f) * 2.f * V55::LidEyeTrackM * V58::EyeFollowK * 10.f;
-					CursorTgt.Y = ((MX / VX) - 0.5f) * 2.f * V55::LidEyeTrackM * V58::EyeFollowK * 10.f;
-					CursorTgt = CursorTgt.ClampAxes(-V55::LidEyeTrackM * V58::EyeFollowK * 10.f,
-					                                 V55::LidEyeTrackM * V58::EyeFollowK * 10.f) * 0.1f;
-				}
-			}
-			// 遅延（0.8s 級）: 一次遅れで滑らかに
-			EyeFollow = FMath::Vector2DInterpTo(EyeFollow, CursorTgt, Dt,
-			                                    1.f / FMath::Max(0.1f, V58::EyeFollowLagS));
-			Off = FVector(Drift.X + EyeFollow.X, Drift.Y + EyeFollow.Y, 0.f) * M2CM;
+			const float W = 2.f * PI / V61::EyeDriftPeriodS;
+			const FVector2D Drift(FMath::Sin(Tm * W), FMath::Cos(Tm * W * 0.8f));
+			Off = FVector(Drift.X, Drift.Y, 0.f) * V61::EyeDriftAmpM * M2CM;
 		}
 		else if (bGazeOn)
 		{

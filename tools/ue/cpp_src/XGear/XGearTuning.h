@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v60 (2026-09-06 全件差し戻し: Ric実機=v59一致(古ビルド仮説=白/系統根=検査が実描画=Ric視点を見ていない) §1眼(不具合65)=タイトル蓋130m近距離に240m用巨大ルーメンを浴びせブルームが眼形を呑む→タイトル専用減光(縁灯×0.10/眼灯×0.22/虹彩emis×0.42)=暗いsocketに読める眼 §2ルナ(不具合62 5度目)=機構は実機で動作(第1回プレイヤー→出現→執行)も光柱/光条が本人視界を染め+ルナ画角外=Ric視点キャプチャで実測して是正 §3 HELLHOUND(不具合64継続)=接地4cm+走行するがフットスライド→歩行アニメ再生速度を実移動速度に同期(rate=実速/6.0) 系統=[FEAT]実描画キャプチャ検査を追加しリグ/内部値✅を完了条件から外す)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v61 (2026-09-06 差し戻し: §1タイトルの眼=v60の減光/大瞳/socketはv56承認ビジュアルの無断改変(v42.1違反)→**v56へ完全復帰**(SetForceOpen=フラグのみ・タイトル専用の減光/虹彩拡大/瞳拡大/奥眼球縮小を全撤去)+動きは見た目を変えず瞳の位置だけ緩慢ドリフト(材/ルーメン/形状不変・カーソル追従撤去)→画素比較で復帰証明+タイトルを凍結基準に登録 §2ルナ=小さすぎ高すぎ→conform見直し8〜10m級/遊泳高度2.5〜4m(CFG)+標的視点の占有px §3 HELLHOUND=refSpeed見積を廃し焼込Hip歩幅で同期(rate=実速÷(歩幅÷周期)) §4バルーンB確定=輸送撃墜=捕獲者色/沈静=PE色で区別・両者を別スロット登録)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -677,9 +677,21 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float TitleEyeEmisK  = 0.55f;   // 眼虹彩 emis2.55 → ×0.55（琥珀の環）
 		constexpr float TitlePupilScaleK = 2.6f;  // 🔴 瞳を拡大（4.6m→~12m）= 芯に**暗い瞳**が読める（虹彩 24.7m 内）
 		constexpr float TitleEyeBackK  = 0.18f;   // 奥の眼球(KING_EYE_01 34m)の主張を落とす（環の外の淡い暈）
-		// 🔴 §3 活性 PE 歩行アニメの接地同期（フットスライド根治）。rate = 実速 / これ（clamp 0.35〜3.0）。
-		//   走行 ~11m/s で rate≈1.8（速い四足の運び）。脚速が接地速度に比例 = 氷上滑りが消える。
-		constexpr float ActiveAnimRefMps = 6.0f;
+		// 🔴 v61 §3: refSpeed の**見積を廃し、歩幅を資産から導出**（tools 側 FK 計測・在庫の数値）。
+		//   walk_re.glb は root 前進 0（in-place）で歩幅は脚 FK にある。完全 FK で足の前進振幅を実測:
+		//   世界歩幅 0.277m / 周期 2.567s = **歩幅速度 0.108 m/s**（= rate1.0 の接地速度）。
+		//   rate = 実速 / これ（歩幅÷周期）。🔴 走行 11.25m/s では rate=104（clamp 3.0）= **walk は
+		//   ~100× 遅い**。脚が接地に追いつかず、rate では**フットスライドを根絶できない**（歩容の限界）。
+		//   → [F] quadruped:run が必須（本値は best-effort。sedate 等の低速では意味を持つ）。
+		constexpr float ActiveAnimRefMps = 0.108f;
+	}
+	namespace V61
+	{
+		// 🔴 §1 タイトルの眼 = v56 承認済みビジュアルへ完全復帰（v60 §1 の減光/大瞳/socket は全撤去）。
+		//   「動き」は**見た目を変えずに**足すだけ = 瞳の位置がゆっくり動く（材・ルーメン・形状は不変）。
+		//   振幅は瞳(4.6m) が v56 虹彩(13m) から出ない範囲（中心可動 ≤ 8.4m）。単一 sin で ×1.4 増幅なし。
+		constexpr float EyeDriftAmpM    = 7.0f;    // 瞳中心の可動振幅[m]（虹彩内に収まる・位置のみ）
+		constexpr float EyeDriftPeriodS = 13.0f;   // 周期（ゆっくり = 生き物の目線移動）
 	}
 	namespace V57
 	{
@@ -703,13 +715,17 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float XferSlideSec    = 0.4f;  // 光条が滑って移る演出の尺
 
 		// ---- §3 ルナ・マータ ----
-		constexpr float LunaAltMinM     = 6.0f;  // 遊泳高度（地形無視）
-		constexpr float LunaAltMaxM     = 12.0f;
+		// 🔴 v61 §2（Ric: 小さすぎ・高すぎ）: 高度を下げ機体に近づける（現行 6〜12m → 2.5〜4m）。
+		constexpr float LunaAltMinM     = 2.5f;  // 遊泳高度（地形無視・機体に近い）
+		constexpr float LunaAltMaxM     = 4.0f;
 		constexpr float LunaSpeedK      = 0.92f; // 標的の最高速に対する比（**わずかに遅い**）
 		constexpr float LunaSpawnDistM  = 90.f;  // 出現位置（遠方から泳いで来る）
 		constexpr float LunaDiveSec     = 1.6f;  // 降下して執行するまで
 		constexpr float LunaDiveRM      = 4.5f;  // 執行の到達半径
-		constexpr float LunaSpanM       = 3.2f;  // 見かけの差し渡し（Guardian と区別できる大きさ）
+		// 🔴 v61 §2（Ric: 小さすぎ）: Guardian 同格（11〜12m）へ近づける。現行 3.2m → 9.0m 級（8〜10m・CFG）。
+		constexpr float LunaSpanM       = 9.0f;  // 見かけの差し渡し（Guardian 同格の威圧・標的視点で占有 px 大）
+		constexpr float LunaMinOccPx    = 45.f;  // v61 §2: 標的視点で「はっきり見える」占有 px の下限
+		constexpr float LunaHoldDistM   = 12.f;  // v61 §2: 標的の前方に保つ水平距離（真上=画角外を避ける）
 		constexpr float LunaSwimRate    = 1.0f;  // swim の再生速度（執行の突進では上げる）
 		constexpr float LunaDiveRate    = 2.4f;  // 突進時の再生速度（専用モーション無し = §3）
 
