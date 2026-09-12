@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v62 (2026-09-12 docs/58: §1不具合4件を実描画で同定してから直す(§1完了まで§3/§4不着手) §1a弾体SHARD3度目=ゲートがregistry値を見て描画物を見ていない→xgear.ShotHoldで弾を静止させ飛行中の描画を実RHIで画素同定→LogVisualSlotIdentityを描画メッシュ実体(頂点数/バウンズ)照合へ §1b HELLHOUNDバルーン欠落+ネット無判定→判定をActiveSkel実バウンズへ §1cセムテックス不爆+意匠(docs/55§7ケース/棒全廃・本体内部発光・拡大) §1dマッシュ不在+G枠常時表示 §2浮上勾配/大PE存在感 §3外縁封鎖 §4王の降臨(宝珠)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v62-2 (2026-09-12 docs/58 続: §4王の降臨(AXGearKing/宝珠10=3発で割る→落下→金XL捕獲Mob→高得点・視線8s高速巡回→王自身の執行ExecuteKill・KING_01=19485tris静的16m conform・退去/蓋全開/6:00帰還) + B-0弾体=エネルギー弾(流線発光楕円体+曳光0.65m・面取りなし・ShotEnergy既定1・BLADE_01退役・ゲート幾何6.9) + §2b大PE存在感(足元光環脈動+結晶回転・柱球禁止) + §3外縁封鎖(4:00出現→3段縮小→5:00最小36m→降臨・外側RPM急減衰=執行のみ・紫の光壁) ‖ 第1段: §1不具合4件を実描画で同定してから直す(§1完了まで§3/§4不着手) §1a弾体SHARD3度目=ゲートがregistry値を見て描画物を見ていない→xgear.ShotHoldで弾を静止させ飛行中の描画を実RHIで画素同定→LogVisualSlotIdentityを描画メッシュ実体(頂点数/バウンズ)照合へ §1b HELLHOUNDバルーン欠落+ネット無判定→判定をActiveSkel実バウンズへ §1cセムテックス不爆+意匠(docs/55§7ケース/棒全廃・本体内部発光・拡大) §1dマッシュ不在+G枠常時表示 §2浮上勾配/大PE存在感 §3外縁封鎖 §4王の降臨(宝珠)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -1568,6 +1568,70 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float BotOrbSeekRM       = 90.f;   // 粒回収の索敵半径（AGENT_OrbSeekR より広く = §5-3）
 	}
 
+	// ================= 🔴 v62 §4 ラスボス「王の降臨」（docs/58 §4）=================
+	//   5:00 = ラストゴールド廃止 → 王降臨（30s）→ ボス戦（30s）→ 6:00 帰還。
+	//   宝珠を 3 発で割る → 落下 → ネット捕獲 → 高得点（既存の撃つ/獲る動詞のまま）。
+	//   王の視線 高速巡回・猶予 8s・切れたら王自身が執行。KING_01 = 静的・手続きアニメ。
+	//   🔴 高度は「見上げ画角が狭い」制約（docs/13 §15.5）で**低く**取る = 宝珠が撃てること優先。
+	namespace V62K
+	{
+		constexpr float KingSpanM        = 16.0f;   // 本体の差し渡し[m]（ランタイム正規化の目標 = 不具合36 同法）
+		constexpr float KingSkyAltM      = 180.0f;  // 降臨開始高度（天空の蓋の高さ帯）
+		constexpr float KingHoverAltM    = 34.0f;   // ホバー高度（本体中心。低く = 宝珠が画角/射程に入る）
+		constexpr float KingDescendSec   = 30.0f;   // 降臨演出（5:00→5:30）
+		constexpr float KingReturnSec    = 8.0f;    // 帰還上昇（6:00 の蓋閉じ）
+		constexpr float KingBobAmpM      = 1.6f;    // 浮遊の上下動 振幅[m]
+		constexpr float KingBobPeriodS   = 5.0f;    // 浮遊の周期[s]
+		constexpr float KingCrownSpinDeg = 7.0f;    // 冠（本体）の回転[deg/s]
+		// ---- 宝珠（結晶ノード）----
+		constexpr int32 KingOrbN         = 10;      // 8〜12（共有標的）
+		constexpr int32 KingOrbHp        = 3;       // ショット 3 発で割れる
+		constexpr float KingOrbRadiusM   = 19.0f;   // 周回半径[m]（本体中心から）
+		constexpr float KingOrbVSpreadM  = 13.0f;   // 周回の上下ばらつき[m]（低い宝珠 = 撃てる）
+		constexpr float KingOrbSpinDegS  = 5.0f;    // 周回角速度[deg/s]。🔴 弾速 55m/s・射程 66m で
+		//   飛行 ~1s 中に宝珠が動きすぎると当たらない → 荘厳にゆっくり周回（半径19m で ~1.7m/s）
+		constexpr float KingOrbSpanM     = 1.9f;    // 宝珠の大きさ[m]（PE 級・結晶メッシュ流用）
+		constexpr float KingOrbHitMulM   = 1.7f;    // 命中判定の甘さ（大きく光る共有標的 = 撃ちやすく）
+		constexpr float KingOrbFallMps   = 14.0f;   // 割れた後の落下速度[m/s]
+		// 割れて落ちた宝珠 = この型の金 Mob として着地 → 既存のネット捕獲/浮上得点をそのまま使う
+		// （XL 級 CrusherTitan・MakeGold ×3 = ラストゴールドと同格の高得点・独占しにくい複数個）
+		// ---- 王の視線（執行）----
+		constexpr float KingGazeGraceSec = 8.0f;    // 猶予（なすりつけ可能だが短い）
+		constexpr float KingGazeCycleSec = 3.0f;    // 標的の高速巡回（再選択間隔）
+		constexpr float KingGazeReachM   = 130.0f;  // 視線が届く範囲（外縁封鎖リング相当）
+		constexpr float KingOrbShootRM   = 50.0f;   // bot が宝珠を撃つ距離（弾の射程 66m 内 = 届く距離で撃つ）
+		constexpr float KingSeekRingM    = 24.0f;   // ボス戦で bot が王を囲む半径（宝珠が射程内に入る位置）
+	}
+
+	// ================= 🔴 v62 §2b 大 PE の存在感（docs/58 §2b・柱/球は禁止・メッシュの形を保つ）=========
+	namespace V62P
+	{
+		constexpr float BigPeSpanThreshM = 2.4f;   // これ以上 = 大 PE（L/XL・V43 ClassMaxSpan[1] と同値）
+		constexpr float BigPeSpinDegS    = 8.0f;   // 結晶のゆっくりした回転[deg/s]
+		constexpr float BigPeRingRadMul  = 1.55f;  // 足元の光の環 半径 = span × これ（地面のみ）
+		constexpr float BigPePulseHz     = 0.55f;  // 脈動の速さ[Hz]
+		constexpr float BigPePulseAmpL   = 0.35f;  // L 級の脈動振幅
+		constexpr float BigPePulseAmpXL  = 0.55f;  // XL 級の脈動振幅（級で拡大）
+		constexpr float BigPeRingGlowK   = 1.3f;   // 足元リングの基準発光（至近ブルームは glow_check で確認）
+	}
+
+	// ================= 🔴 v62 §3 終盤の外縁封鎖（docs/58 §3・Ric 設計）=================
+	//   4:00 出現 → 3 段縮小（各 20s・予告 5s）→ 5:00 最小固定 → §4 王の降臨。
+	//   外側 = RPM 急減衰（失速→執行の既存導線）+ 王の視線に即捕捉されやすい = 場所が殺す文法。
+	//   光の壁（紫・地面から立ち上がる薄い帯）。通過可能だが外側は死地（§2b.2）。
+	namespace V62R
+	{
+		constexpr float RingStartSec   = 240.0f;  // 4:00 出現（統合巣完成と同時）
+		constexpr float RingFixSec     = 300.0f;  // 5:00 最小固定 → 王の降臨
+		constexpr float RingStartRM    = 108.0f;  // 出現半径（アリーナ外縁）
+		constexpr float RingMinRM      = 36.0f;   // 最小半径（統合巣を包む程度）
+		constexpr int32 RingStages     = 3;       // 3 段縮小
+		constexpr float RingTelegraphS = 5.0f;    // 各段の縮小予告[s]（縮む前に壁が脈動）
+		constexpr float RingWallHM     = 16.0f;   // 光の壁の高さ[m]（地面から立ち上がる帯）
+		constexpr float RingRpmShockPS = 0.30f;   // 外側の RPM 急減衰（毎秒のショック量 = 失速へ押す）
+		constexpr float RingWallGlowK  = 1.6f;    // 壁の発光（紫・translucent 加算）
+	}
+
 	// ================= 🔴 v45 turf v2「狩場の私有化」（docs/45 §6 / docs/31 v5）=================
 	namespace V45
 	{
@@ -1835,6 +1899,14 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float SHOT_RpmCost     = 0.035f;  // 1 発 = RPMn 3.5%（帯 3〜4%）
 	constexpr float SHOT_Dmg         = 100.f;   // 小型(HP120)2 発 / 大型(HP400-500)4-5 発 目安
 	constexpr float SHOT_LenM        = 0.9f;    // 弾体の統一規格（§1b conform 目標・uasset 実測で検算）
+	// 🔴 v62 B-0（Ric 裁定）: 弾体 = エネルギー弾へ。飛行中の BLADE_01（結晶の刃）が「弾」と読めず
+	//   結晶破片に見えた（幾何照合は正しかった = 意匠の問題）。発光する細長い流線弾（面取りなし）+ 短い曳光。
+	//   自機色 tint・エミッシブのみ（新規ライト禁止・球体禁止法）。射程花火/機体差射程/弾倉は不変。
+	constexpr float SHOT_EnergyLenM  = 0.9f;    // エネルギー弾の全長[m]（長軸 = SHOT_LenM 維持）
+	constexpr float SHOT_EnergyDiaM  = 0.13f;   // 直径[m]（長軸比 0.9/0.13 ≈ 6.9 = 指定 6〜9 帯）
+	constexpr float SHOT_EnergyGlowK = 4.2f;    // 発光の強さ（自機色 tint・新規ライト無し）
+	constexpr float SHOT_TracerLenM  = 0.65f;   // 短い曳光[m]（0.4〜0.8 帯・弾の後方に減光して伸びる）
+	constexpr float SHOT_TracerGlowK = 1.8f;    // 曳光の発光（弾より弱く = 尾を引く）
 	constexpr float SHOT_HitRM       = 1.0f;    // 命中判定半径（m）。V1f 実測: 誘導弾の最接近が
 	                                             // 0.60-0.68m に密集（旧 0.6 の直上で全弾棄却 = 掠り）。
 	                                             // 刃の実寸 0.9m + z 残差を踏まえ 1.0 へ是正

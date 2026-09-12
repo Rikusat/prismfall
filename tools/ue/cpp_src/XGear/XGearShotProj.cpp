@@ -11,6 +11,7 @@
 #include "Misc/Paths.h"
 #include "UObject/ConstructorHelpers.h"
 #include "XGearCaptureDrone.h"   // v39 §2: バルーン被弾（浮上撃墜の唯一の的）
+#include "XGearKing.h"           // 🔴 v62 §4: 王の宝珠（共有標的・3 発で割る）
 #include "XGearMob.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
@@ -26,6 +27,14 @@ static int32 GXGearShotTintMode = 0;
 static FAutoConsoleVariableRef CVarXGearShotTintMode(
 	TEXT("xgear.ShotTintMode"), GXGearShotTintMode,
 	TEXT("v34.1 実写 A/B: 0=自機色グロー置換（既定）/ 1=取込マテリアルのまま"), ECVF_Cheat);
+
+// 🔴 v62 B-0（Ric 裁定）: 弾体 = エネルギー弾（発光する流線弾 + 短い曳光）へ。1=エネルギー弾（既定）/
+//   0=BLADE_01（A/B 実写用。既定はエネルギー弾）。BLADE_01 はスロットから退役（アセット/台帳は保持）。
+static int32 GXGearShotEnergy = 1;
+static FAutoConsoleVariableRef CVarXGearShotEnergy(
+	TEXT("xgear.ShotEnergy"), GXGearShotEnergy,
+	TEXT("v62 B-0: 1=エネルギー弾（既定・流線発光+曳光）/ 0=BLADE_01 結晶刃（A/B 実写）"), ECVF_Default);
+namespace XGearShot { int32 ShotEnergyMode() { return GXGearShotEnergy; } }
 
 // 🔴 v62 §1a（不具合63・3度目）実描画同定リグ: >0 で弾を発射点に**静止・不消滅**にする。
 //   55m/s で飛ぶ弾は 1 フレームで通り過ぎて撮れない。静止させて**飛行中の描画そのもの**を
@@ -171,6 +180,17 @@ AXGearShotProj::AXGearShotProj()
 	{
 		Body->SetStaticMesh(Cone.Object);
 	}
+	// 🔴 v62 B-0: 短い曳光（エネルギー弾の尾）。既定は非表示（ShotEnergy=1 の Init で有効化）。
+	Tracer = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Tracer"));
+	Tracer->SetupAttachment(Root);
+	Tracer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Tracer->SetCastShadow(false);
+	Tracer->SetVisibility(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sph(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (Sph.Succeeded())
+	{
+		Tracer->SetStaticMesh(Sph.Object);
+	}
 }
 
 void AXGearShotProj::Init(AXGearPawn* InShooter, const FVector& Dir, const FLinearColor& InTint)
@@ -178,39 +198,60 @@ void AXGearShotProj::Init(AXGearPawn* InShooter, const FVector& Dir, const FLine
 	Shooter = InShooter;
 	Tint = InTint;
 	Vel = Dir.GetSafeNormal() * SHOT_Mps * M2CM;
-	bool bGlb = false;
-	if (UStaticMesh* SM = XGearShot::ResolveShotMesh(bGlb); SM && bGlb)
+	if (GXGearShotEnergy != 0)
 	{
-		Body->SetStaticMesh(SM);
-		// §1b: 最長軸を SHOT_LenM へ正規化（資産無加工 = Transform のみ補正）
-		const FVector Span = SM->GetBounds().BoxExtent * 2.f / M2CM;
-		const float MaxAxis = FMath::Max3(Span.X, Span.Y, Span.Z);
-		if (MaxAxis > 0.01f)
+		// 🔴 v62 B-0: エネルギー弾 = **発光する流線弾**（球を長軸へ引き伸ばした楕円体 = 面取りなし）+
+		//   短い曳光。自機色 tint・エミッシブのみ（新規ライト無し・球体禁止法は glow_check で確認）。
+		if (UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
 		{
-			Body->SetRelativeScale3D(FVector(SHOT_LenM / MaxAxis));
+			Body->SetStaticMesh(Sph);
 		}
-		FVector LongAxis = FVector::XAxisVector;
-		if (Span.Y >= Span.X && Span.Y >= Span.Z)
+		Body->SetRelativeRotation(FRotator::ZeroRotator);
+		// Sphere.Sphere = 1m 径 → 直径 EnergyDiaM(0.13) × 全長 EnergyLenM(0.9) = 長軸比 ~6.9（6〜9 帯）
+		Body->SetRelativeScale3D(FVector(SHOT_EnergyDiaM, SHOT_EnergyDiaM, SHOT_EnergyLenM));
+		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, SHOT_EnergyGlowK))
 		{
-			LongAxis = FVector::YAxisVector;
+			Body->SetMaterial(0, Mid);
 		}
-		else if (Span.Z >= Span.X && Span.Z >= Span.Y)
+		// 曳光: 後方へ減光して伸びる尾（弾より細く・弱く・長め）
+		Tracer->SetVisibility(true);
+		Tracer->SetRelativeScale3D(FVector(SHOT_EnergyDiaM * 0.7f, SHOT_EnergyDiaM * 0.7f, SHOT_TracerLenM));
+		Tracer->SetRelativeLocation(
+			FVector(0.f, 0.f, -(SHOT_EnergyLenM * 0.5f + SHOT_TracerLenM * 0.5f) * M2CM));
+		if (UMaterialInstanceDynamic* TMid = XGearMakeGlowMid(this, Tint, SHOT_TracerGlowK))
 		{
-			LongAxis = FVector::ZAxisVector;
+			Tracer->SetMaterial(0, TMid);
 		}
-		Body->SetRelativeRotation(FQuat::FindBetweenNormals(LongAxis, FVector::ZAxisVector));
 	}
 	else
 	{
-		Body->SetRelativeScale3D(FVector(0.10f, 0.10f, SHOT_LenM));
-	}
-	if (GXGearShotTintMode == 0)
-	{
-		// v37 不具合41a: グロー 2.2 → SHOT_GlowK（3.2）— チェイスカムからは弾が尻向き
-		//（全長 0.9m が端面 0.1m に短縮して見える）ため、輝度で存在を立てる
-		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, SHOT_GlowK))
+		// A/B（既定でない）: 旧 BLADE_01（結晶の刃）。退役前の比較用に残す。
+		Tracer->SetVisibility(false);
+		bool bGlb = false;
+		if (UStaticMesh* SM = XGearShot::ResolveShotMesh(bGlb); SM && bGlb)
 		{
-			Body->SetMaterial(0, Mid);
+			Body->SetStaticMesh(SM);
+			const FVector Span = SM->GetBounds().BoxExtent * 2.f / M2CM;
+			const float MaxAxis = FMath::Max3(Span.X, Span.Y, Span.Z);
+			if (MaxAxis > 0.01f)
+			{
+				Body->SetRelativeScale3D(FVector(SHOT_LenM / MaxAxis));
+			}
+			FVector LongAxis = FVector::XAxisVector;
+			if (Span.Y >= Span.X && Span.Y >= Span.Z) { LongAxis = FVector::YAxisVector; }
+			else if (Span.Z >= Span.X && Span.Z >= Span.Y) { LongAxis = FVector::ZAxisVector; }
+			Body->SetRelativeRotation(FQuat::FindBetweenNormals(LongAxis, FVector::ZAxisVector));
+		}
+		else
+		{
+			Body->SetRelativeScale3D(FVector(0.10f, 0.10f, SHOT_LenM));
+		}
+		if (GXGearShotTintMode == 0)
+		{
+			if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, Tint, SHOT_GlowK))
+			{
+				Body->SetMaterial(0, Mid);
+			}
 		}
 	}
 	SetActorRotation(FRotationMatrix::MakeFromZ(Vel).Rotator());
@@ -301,6 +342,15 @@ void AXGearShotProj::Tick(float Dt)
 			AM->PopActiveTarget(Shooter.Get());
 			AXGearShardBurst::SpawnBurst(GetWorld(), AM->GetActiveTargetLoc(),
 			                             FLinearColor(2.0f, 0.5f, 1.6f), 0.6f);
+			Destroy();
+			return;
+		}
+	}
+	// ---- 🔴 v62 §4: 王の宝珠（結晶ノード）= 共有標的。ショット 3 発で割る（docs/58 §4b）----
+	for (TActorIterator<AXGearKing> Ki(GetWorld()); Ki; ++Ki)
+	{
+		if (Ki->TryShootOrb(A, B, Shooter.Get()))
+		{
 			Destroy();
 			return;
 		}

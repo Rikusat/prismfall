@@ -1,0 +1,110 @@
+// XGearKing.h — 🔴 v62 §4 ラスボス「王の降臨」（docs/58 §4）
+//
+// 5:00 = ラストゴールド廃止 → 天空の蓋が開き**王（KING_01・静的）が降臨**（30s）→ ボス戦（30s）
+//   → 6:00 帰還（蓋が閉じる）。この間 PE・Guardian・Luna はフィールドから退去（光になって消える）。
+//
+// 得点（玉入れではない）: 王の周囲を**宝珠（結晶ノード）**が周回。**ショット 3 発で割る** →
+//   落下 → **ネットで捕獲** → 高得点（既存の「撃つ・獲る・撃ち落とす・奪う」動詞のまま）。
+//   割れた宝珠は**金 XL 級の捕獲 Mob**として着地 = 既存の捕獲経済（浮上→25m→得点）をそのまま使う。
+//
+// 執行: 王の視線が**高速巡回**（猶予 8s）。切れたら**王自身が執行**（降下する眼の光条）。
+//   稼ぐ者ほど王に近づき、見られる = 蟲毒の終幕。
+//
+// 手続きアニメ（リグなし）: 降臨（Z 補間）・浮遊（bob）・冠回転・眼の追従（瞳＋光）は
+//   蓋の眼（XGearKingLid）の作法を流用。本体寸法は SM バウンズからランタイム正規化（不具合36 同法）。
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "XGearKing.generated.h"
+
+class UStaticMeshComponent;
+class UPointLightComponent;
+class UMaterialInstanceDynamic;
+class AXGearKing;
+class AXGearPawn;
+
+// ---- 宝珠（結晶ノード）: 王を周回し、ショット 3 発で割れる ----
+UCLASS()
+class XGEAR5_API AXGearKingOrb : public AActor
+{
+	GENERATED_BODY()
+public:
+	AXGearKingOrb();
+	void InitOrb(AXGearKing* InKing, UStaticMesh* Crystal, float InPhaseDeg, float InVPhaseDeg);
+	bool IsLive() const { return bLive && !bBroken; }
+	FVector OrbLoc() const { return GetActorLocation(); }
+	float HitRM() const;
+	// ショット命中。HP を 1 減らし、0 になったら true（= 割れた）。
+	bool TakeShot(AActor* Shooter);
+	virtual void Tick(float Dt) override;
+
+protected:
+	virtual void BeginPlay() override;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mesh = nullptr;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Mid = nullptr;
+	TWeakObjectPtr<AXGearKing> King;
+	float PhaseDeg = 0.f;      // 周回角
+	float VPhaseDeg = 0.f;     // 上下ばらつきの位相
+	float Hp = 3.f;
+	float PulseT = 0.f;
+	bool bLive = false;
+	bool bBroken = false;
+};
+
+UENUM()
+enum class EKingPhase : uint8 { Descend, Boss, Return, Done };
+
+UCLASS()
+class XGEAR5_API AXGearKing : public AActor
+{
+	GENERATED_BODY()
+public:
+	AXGearKing();
+	// CenterGround = アリーナ中央の地面。SkyAltM から降臨し HoverAltM でホバー。
+	static AXGearKing* SpawnKing(UWorld* W, const FVector& CenterGround);
+	void BeginReturn();                 // 6:00: 天へ戻る（蓋が閉じる）
+	bool IsBossActive() const { return Phase == EKingPhase::Boss; }
+	FVector BodyLoc() const { return GetActorLocation(); }
+	int32 LiveOrbCount() const;
+	// bot の狙撃用: From に最も近い生存宝珠の位置。無ければ false。
+	bool NearestOrbLoc(const FVector& From, FVector& OutLoc) const;
+
+	// ショットが宝珠に当たったか（XGearShotProj が全 King を走査して呼ぶ）。当たれば true。
+	bool TryShootOrb(const FVector& A, const FVector& B, AActor* Shooter);
+	// 宝珠が割れた → 落下する金 XL 捕獲 Mob を地面に生成（既存のネット捕獲経済へ接続）。
+	void OnOrbBroken(AXGearKingOrb* Orb);
+
+	virtual void Tick(float Dt) override;
+
+protected:
+	virtual void BeginPlay() override;
+	void SpawnOrbs();
+	void UpdateGaze(float Dt);          // 高速巡回 → mark → 猶予 → 王自身が執行
+	void ExecuteMarked();               // 光条による焼灼（ExecuteKill 流用）
+
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Body = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Pupil = nullptr;   // 眼: 追従する光の瞳
+	UPROPERTY() TObjectPtr<UPointLightComponent> EyeLit = nullptr;  // 眼の発光（追従）
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BodyMid = nullptr;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PupilMid = nullptr;
+	UPROPERTY() TArray<TObjectPtr<AXGearKingOrb>> Orbs;
+
+	EKingPhase Phase = EKingPhase::Descend;
+	FVector CenterGroundW = FVector::ZeroVector;
+	float SkyZCm = 0.f;
+	float HoverZCm = 0.f;
+	float PhaseT = 0.f;        // 現フェーズ経過
+	float LifeT = 0.f;         // 降臨からの総経過
+	float BobT = 0.f;
+	float EyeSpanCm = 200.f;   // 眼まわりの寸法（バウンズ由来）
+
+	// 視線（執行）
+	TWeakObjectPtr<AXGearPawn> Marked;
+	float GraceLeft = 0.f;     // 残り猶予（<=0 で執行）
+	float CycleT = 0.f;        // 再選択タイマ
+	FVector GazeLoc = FVector::ZeroVector;   // 瞳が追う点（なめらか）
+	bool bOrbsSpawned = false;
+	int32 OrbsBroken = 0;      // 割れた宝珠の総数（経済の帳簿）
+	int32 Executions = 0;      // 王の執行回数（帳簿）
+};

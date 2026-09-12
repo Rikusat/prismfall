@@ -149,6 +149,13 @@ private:
 	double GoldUntil = -1.0;
 	UPROPERTY() TObjectPtr<class UStaticMeshComponent> GoldPillar = nullptr;   // 個体に追従する金の柱
 	void EndGold(bool bKilled);
+	// 🔴 v62 §2b（docs/58）: 大 PE の存在感（柱・球は禁止・メッシュの形を保つ）。
+	//   足元の薄い光の環（地面のみ・級で脈動振幅拡大）+ 結晶のゆっくりした回転。唸りは音（未実装 = [Q]）。
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> FootRing = nullptr;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> FootRingMid = nullptr;
+	float PresenceT = 0.f;
+	void SetupPresence();      // 大 PE のみ足元リングを構築
+	void TickPresence(float Dt);
 	// ---- v32 タスク0: PE 光球の是正（docs/32 §1）----
 	float MobGlowBaseLm() const;   // 現在の身分（通常/thrall/金）の基準強度
 	float NearDimK() const;        // 近距離の強度上限（観測者が近いほど絞る = 光暈が本体を食わない）

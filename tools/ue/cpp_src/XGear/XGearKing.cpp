@@ -1,0 +1,482 @@
+// XGearKing.cpp — 🔴 v62 §4 ラスボス「王の降臨」（docs/58 §4）実装
+#include "XGearKing.h"
+
+#include "XGearTuning.h"
+#include "XGearMob.h"
+#include "XGearPawn.h"
+#include "XGearVfx.h"
+
+#include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "AssetRegistry/IAssetRegistry.h"
+
+using namespace XGearTuning;
+
+// 🔴 v62 §4 検査（docs/56 類型A = 別駆動源）: 視線を切ると執行が止まることの陰性対照。
+//   1 = 視線の捕捉を停止（mark を作らない）→ 執行 0 になるはず（= 執行は視線駆動であって単独タイマーでない）。
+static int32 GXGearKingGazeOff = 0;
+static FAutoConsoleVariableRef CVarXGearKingGazeOff(
+	TEXT("xgear.KingGazeOff"), GXGearKingGazeOff,
+	TEXT("v62 §4 陰性対照: 1=王の視線捕捉を停止（執行が視線駆動である証明用）"), ECVF_Cheat);
+
+static UStaticMesh* LoadAIMesh(const TCHAR* Path)
+{
+	TArray<FAssetData> Found;
+	if (IAssetRegistry* AR = IAssetRegistry::Get())
+	{
+		AR->GetAssetsByPath(FName(Path), Found, true);
+	}
+	for (const FAssetData& A : Found)
+	{
+		if (A.AssetClassPath.GetAssetName() == FName(TEXT("StaticMesh")))
+		{
+			return Cast<UStaticMesh>(A.GetAsset());
+		}
+	}
+	return nullptr;
+}
+
+// ============================================================================
+//  AXGearKingOrb — 宝珠（結晶ノード）
+// ============================================================================
+AXGearKingOrb::AXGearKingOrb()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("OrbMesh"));
+	SetRootComponent(Mesh);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // 判定は射線トレース（バルーンと同法）
+	Mesh->SetCastShadow(false);
+	Hp = float(V62K::KingOrbHp);
+}
+
+void AXGearKingOrb::InitOrb(AXGearKing* InKing, UStaticMesh* Crystal, float InPhaseDeg, float InVPhaseDeg)
+{
+	King = InKing;
+	PhaseDeg = InPhaseDeg;
+	VPhaseDeg = InVPhaseDeg;
+	Hp = float(V62K::KingOrbHp);
+	if (Crystal && Mesh)
+	{
+		Mesh->SetStaticMesh(Crystal);
+		const FVector Ext = Crystal->GetBounds().BoxExtent;
+		const float Raw = 2.f * FMath::Max3(Ext.X, Ext.Y, Ext.Z);
+		const float S = (Raw > 1.f) ? (V62K::KingOrbSpanM * M2CM / Raw) : 1.f;
+		Mesh->SetWorldScale3D(FVector(S));
+	}
+	// 結晶の発光（宝珠 = 共有標的。見えて撃てること）。無彩色 glb に色をランタイム注入。
+	Mid = XGearMakeGlowMid(this, FLinearColor(1.7f, 1.35f, 2.2f), 2.0f);
+	if (Mid && Mesh) { Mesh->SetMaterial(0, Mid); }
+	bLive = true;
+}
+
+float AXGearKingOrb::HitRM() const
+{
+	return FMath::Max(1.0f, V62K::KingOrbSpanM * V62K::KingOrbHitMulM);
+}
+
+bool AXGearKingOrb::TakeShot(AActor* Shooter)
+{
+	if (!IsLive()) { return false; }
+	Hp -= 1.f;
+	// 命中の閃光（接触点。球体禁止法 = glow でなく火花）
+	AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(),
+	                             FLinearColor(2.2f, 1.8f, 2.6f), 0.3f);
+	if (Hp <= 0.f)
+	{
+		bBroken = true;
+		if (AXGearKing* K = King.Get()) { K->OnOrbBroken(this); }
+		return true;
+	}
+	// まだ割れない: ひび（発光を強める = GlowColor を上げる）
+	if (Mid) { Mid->SetVectorParameterValue(TEXT("GlowColor"), FLinearColor(1.7f, 1.35f, 2.2f) * 3.4f); }
+	return false;
+}
+
+void AXGearKingOrb::BeginPlay()
+{
+	Super::BeginPlay();
+}
+
+void AXGearKingOrb::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	AXGearKing* K = King.Get();
+	if (!bLive || bBroken || !K) { return; }
+	PhaseDeg = FMath::Fmod(PhaseDeg + V62K::KingOrbSpinDegS * Dt, 360.f);
+	PulseT += Dt;
+	const FVector C = K->BodyLoc();
+	const float A = FMath::DegreesToRadians(PhaseDeg);
+	const float R = V62K::KingOrbRadiusM * M2CM;
+	const float Vz = FMath::Sin(FMath::DegreesToRadians(VPhaseDeg) + PulseT * 0.6f)
+		* V62K::KingOrbVSpreadM * M2CM;
+	SetActorLocation(C + FVector(FMath::Cos(A) * R, FMath::Sin(A) * R, Vz));
+	AddActorLocalRotation(FRotator(40.f * Dt, 70.f * Dt, 0.f));
+	if (Mid)
+	{
+		const float P = 0.5f + 0.5f * FMath::Sin(PulseT * 3.0f);
+		Mid->SetVectorParameterValue(TEXT("GlowColor"), FLinearColor(1.7f, 1.35f, 2.2f) * (1.6f + 0.8f * P));
+	}
+}
+
+// ============================================================================
+//  AXGearKing — 王（ボス本体）
+// ============================================================================
+AXGearKing::AXGearKing()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("KingBody"));
+	SetRootComponent(Body);
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // 本体は射線を止めない（宝珠が的）
+	Body->SetCastShadow(false);
+
+	Pupil = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("KingPupil"));
+	Pupil->SetupAttachment(Body);
+	Pupil->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Pupil->SetCastShadow(false);
+
+	EyeLit = CreateDefaultSubobject<UPointLightComponent>(TEXT("KingEyeLit"));
+	EyeLit->SetupAttachment(Body);
+	EyeLit->SetIntensity(0.f);
+	EyeLit->SetAttenuationRadius(2600.f);
+	EyeLit->SetLightColor(FLinearColor(1.0f, 0.72f, 0.30f));   // 琥珀（王 = 君主・血の赤を避ける docs/54 §1d）
+	EyeLit->SetCastShadows(false);
+}
+
+AXGearKing* AXGearKing::SpawnKing(UWorld* W, const FVector& CenterGround)
+{
+	if (!W) { return nullptr; }
+	const FVector Start(CenterGround.X, CenterGround.Y,
+	                    CenterGround.Z + V62K::KingSkyAltM * M2CM);
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AXGearKing* K = W->SpawnActor<AXGearKing>(AXGearKing::StaticClass(),
+	                                          Start, FRotator::ZeroRotator, SP);
+	if (K)
+	{
+		K->CenterGroundW = CenterGround;
+		K->SkyZCm = Start.Z;
+		K->HoverZCm = CenterGround.Z + V62K::KingHoverAltM * M2CM;
+	}
+	return K;
+}
+
+void AXGearKing::BeginPlay()
+{
+	Super::BeginPlay();
+	// 本体メッシュ（KING_01・静的）。バウンズからランタイム正規化（不具合36 同法）。
+	if (UStaticMesh* SM = LoadAIMesh(TEXT("/Game/XGear/AI/KING_01")))
+	{
+		Body->SetStaticMesh(SM);
+		const FVector Ext = SM->GetBounds().BoxExtent;
+		const float Raw = 2.f * FMath::Max(Ext.X, Ext.Y);
+		const float S = (Raw > 1.f) ? (V62K::KingSpanM * M2CM / Raw) : 1.f;
+		Body->SetWorldScale3D(FVector(S));
+		EyeSpanCm = FMath::Max(80.f, V62K::KingSpanM * M2CM * 0.18f);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] 本体ロード KING_01 実測差し渡し %.1fm → conform %.1fm（×%.3f）"),
+		       Raw / M2CM, V62K::KingSpanM, S);
+	}
+	else
+	{
+		// プロキシ先行（アセット未取込でも挙動を成立させる = docs/58 §4e）。
+		if (UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
+		{
+			Body->SetStaticMesh(Cube);
+			Body->SetWorldScale3D(FVector(V62K::KingSpanM));
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] 🔴 KING_01 未取込 → プロキシ（Cube）で降臨（content 取込で本体へ差し替わる）"));
+	}
+	BodyMid = XGearMakeGlowMid(this, FLinearColor(1.0f, 0.78f, 0.42f), 1.1f);   // 琥珀〜金
+	if (BodyMid) { Body->SetMaterial(0, BodyMid); }
+
+	// 眼: 追従する光の瞳（蓋の眼の作法を流用 = 瞳＋発光）。
+	if (UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
+	{
+		Pupil->SetStaticMesh(Sph);
+		Pupil->SetWorldScale3D(FVector(EyeSpanCm / 100.f * 0.6f));
+	}
+	PupilMid = XGearMakeGlowMid(this, FLinearColor(2.2f, 1.5f, 0.6f), 3.0f);
+	if (PupilMid) { Pupil->SetMaterial(0, PupilMid); }
+	GazeLoc = CenterGroundW;
+}
+
+void AXGearKing::SpawnOrbs()
+{
+	if (bOrbsSpawned) { return; }
+	bOrbsSpawned = true;
+	UStaticMesh* Crystal = LoadAIMesh(TEXT("/Game/XGear/AI/SHARD_01"));
+	if (!Crystal) { Crystal = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")); }
+	const int32 N = V62K::KingOrbN;
+	for (int32 i = 0; i < N; ++i)
+	{
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AXGearKingOrb* Orb = GetWorld()->SpawnActor<AXGearKingOrb>(
+			AXGearKingOrb::StaticClass(), BodyLoc(), FRotator::ZeroRotator, SP);
+		if (Orb)
+		{
+			Orb->InitOrb(this, Crystal, 360.f * float(i) / float(N), 90.f * float(i));
+			Orbs.Add(Orb);
+		}
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[KING] 宝珠 %d 個 周回開始（3 発で割る → 落下 → ネット捕獲 → 高得点）"),
+	       Orbs.Num());
+}
+
+int32 AXGearKing::LiveOrbCount() const
+{
+	int32 N = 0;
+	for (const AXGearKingOrb* O : Orbs) { if (O && O->IsLive()) { ++N; } }
+	return N;
+}
+
+bool AXGearKing::NearestOrbLoc(const FVector& From, FVector& OutLoc) const
+{
+	float Best = 1e18f;
+	bool bFound = false;
+	for (const AXGearKingOrb* O : Orbs)
+	{
+		if (!O || !O->IsLive()) { continue; }
+		const float D = FVector::DistSquared(O->OrbLoc(), From);
+		if (D < Best) { Best = D; OutLoc = O->OrbLoc(); bFound = true; }
+	}
+	return bFound;
+}
+
+bool AXGearKing::TryShootOrb(const FVector& A, const FVector& B, AActor* Shooter)
+{
+	if (Phase != EKingPhase::Boss) { return false; }
+	AXGearKingOrb* Best = nullptr;
+	float BestHitD = 1e9f;
+	float ClosestD = 1e9f;
+	for (AXGearKingOrb* O : Orbs)
+	{
+		if (!O || !O->IsLive()) { continue; }
+		const float D = FMath::PointDistToSegment(O->OrbLoc(), A, B) / M2CM;
+		ClosestD = FMath::Min(ClosestD, D);
+		if (D <= SHOT_HitRM + O->HitRM() && D < BestHitD)
+		{
+			BestHitD = D;
+			Best = O;
+		}
+	}
+	// 診断: 弾が宝珠にどれだけ近づけているか（0 命中の切り分け = docs/56 存在≠命中）
+	static float sMinApproach = 1e9f;
+	if (ClosestD < sMinApproach)
+	{
+		sMinApproach = ClosestD;
+		if (ClosestD < 8.f)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KING] 診断: 弾の宝珠最接近 %.1fm（判定閾 %.1fm）"),
+			       ClosestD, SHOT_HitRM + V62K::KingOrbSpanM * V62K::KingOrbHitMulM);
+		}
+	}
+	if (Best)
+	{
+		Best->TakeShot(Shooter);
+		return true;
+	}
+	return false;
+}
+
+void AXGearKing::OnOrbBroken(AXGearKingOrb* Orb)
+{
+	if (!Orb) { return; }
+	// 割れた宝珠 = 落下 → 地面に**金 XL 級の捕獲 Mob**として着地（既存のネット捕獲経済へ）。
+	const FVector OrbW = Orb->OrbLoc();
+	FVector Land(OrbW.X, OrbW.Y, CenterGroundW.Z);
+	{
+		FHitResult H;
+		FCollisionObjectQueryParams OQ(ECC_WorldStatic);
+		FCollisionQueryParams QP(SCENE_QUERY_STAT(XGearKingOrbLand), false, this);
+		if (GetWorld()->LineTraceSingleByObjectType(
+				H, OrbW + FVector(0, 0, 100.f), OrbW - FVector(0, 0, V62K::KingSkyAltM * M2CM), OQ, QP))
+		{
+			Land.Z = H.ImpactPoint.Z;
+		}
+	}
+	// 落下の軌跡（宝珠 → 地面）を火花で示す（球体禁止法 = 接触点の閃光）
+	AXGearShardBurst::SpawnBurst(GetWorld(), OrbW, FLinearColor(2.0f, 1.6f, 2.4f), 0.5f);
+	++OrbsBroken;
+	const FTransform Tf(FRotator::ZeroRotator, Land);
+	if (AXGearMob* M = GetWorld()->SpawnActorDeferred<AXGearMob>(
+			AXGearMob::StaticClass(), Tf, nullptr, nullptr,
+			ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn))
+	{
+		M->ModelKey = TEXT("MON_CRUSHER_TITAN");   // XL 級（150 点級）
+		M->FinishSpawning(Tf);
+		M->RespecModel(TEXT("MON_CRUSHER_TITAN"), &Land);
+		M->MakeGoldPermanent();                    // 金 ×3 = ラストゴールドと同格・独占しにくい複数個
+		AXGearShardBurst::SpawnBurst(GetWorld(), Land + FVector(0, 0, 80.f),
+		                             FLinearColor(2.4f, 1.9f, 0.7f), 0.6f);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] 宝珠 割れる → 落下 (%.0f,%.0f)m → 金 XL 捕獲 Mob 着地（ネットで獲れ = 高得点）"
+		            " / 残り宝珠 %d"),
+		       Land.X / M2CM, Land.Y / M2CM, LiveOrbCount());
+	}
+	Orb->Destroy();
+}
+
+void AXGearKing::BeginReturn()
+{
+	if (Phase == EKingPhase::Return || Phase == EKingPhase::Done) { return; }
+	Phase = EKingPhase::Return;
+	PhaseT = 0.f;
+	// 宝珠を退去（王とともに天へ）
+	for (AXGearKingOrb* O : Orbs) { if (O) { O->Destroy(); } }
+	Orbs.Reset();
+	Marked = nullptr;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[KING] 帰還開始 — 王は天へ戻る（蓋が閉じる）/ 帳簿: 宝珠 割れ %d / 王の執行 %d 回"),
+	       OrbsBroken, Executions);
+}
+
+void AXGearKing::UpdateGaze(float Dt)
+{
+	// 陰性対照: 視線を切ると mark を作らない = 執行が起きない（docs/56 類型A の証明）。
+	if (GXGearKingGazeOff != 0)
+	{
+		Marked = nullptr;
+		GazeLoc = FMath::VInterpTo(GazeLoc, CenterGroundW, Dt, 6.f);
+		return;
+	}
+	// 高速巡回: mark が無ければ CycleT ごとに射程内の生存プレイヤーから 1 体を選ぶ。
+	if (!Marked.IsValid() || Marked->IsDying())
+	{
+		Marked = nullptr;
+		CycleT += Dt;
+		if (CycleT >= V62K::KingGazeCycleSec)
+		{
+			CycleT = 0.f;
+			TArray<AXGearPawn*> Cand;
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+			{
+				AXGearPawn* P = *It;
+				if (!P || P->IsDying()) { continue; }
+				if (FVector::Dist2D(P->GetActorLocation(), BodyLoc()) / M2CM <= V62K::KingGazeReachM)
+				{
+					Cand.Add(P);
+				}
+			}
+			if (Cand.Num() > 0)
+			{
+				Marked = Cand[FMath::RandRange(0, Cand.Num() - 1)];
+				GraceLeft = V62K::KingGazeGraceSec;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[KING] 視線捕捉 %s — 猶予 %.0fs（なすりつけよ・切れれば王が執行）"),
+				       *Marked->GetName(), GraceLeft);
+			}
+		}
+	}
+	else
+	{
+		GraceLeft -= Dt;
+		if (GraceLeft <= 0.f)
+		{
+			ExecuteMarked();
+		}
+	}
+	// 瞳の追従（なめらか）。標的が無ければアリーナ中央を舐める。
+	const FVector Want = Marked.IsValid() ? Marked->GetActorLocation() : CenterGroundW;
+	GazeLoc = FMath::VInterpTo(GazeLoc, Want, Dt, 6.f);
+}
+
+void AXGearKing::ExecuteMarked()
+{
+	AXGearPawn* P = Marked.Get();
+	Marked = nullptr;
+	GraceLeft = 0.f;
+	if (!P || P->IsDying()) { return; }
+	// 光条による焼灼（Luna 不在 = 王自身が執行）。ExecuteKill を流用（HP=0 → シャード → respawn）。
+	AXGearShardBurst::SpawnBurst(GetWorld(), P->GetActorLocation(),
+	                             FLinearColor(2.4f, 1.2f, 0.4f), 0.9f);
+	P->ExecuteKill(this);
+	++Executions;
+	UE_LOG(LogTemp, Warning, TEXT("[KING] 🔴 猶予切れ → 王が執行 %s（降下する眼の光条）"), *P->GetName());
+}
+
+void AXGearKing::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	LifeT += Dt;
+	PhaseT += Dt;
+	BobT += Dt;
+	// 冠（本体）の微速回転
+	AddActorLocalRotation(FRotator(0.f, V62K::KingCrownSpinDeg * Dt, 0.f));
+
+	switch (Phase)
+	{
+	case EKingPhase::Descend:
+	{
+		const float K = FMath::Clamp(PhaseT / V62K::KingDescendSec, 0.f, 1.f);
+		const float Ke = 1.f - FMath::Square(1.f - K);   // ease-out（重々しく降りる）
+		const FVector L = GetActorLocation();
+		SetActorLocation(FVector(L.X, L.Y, FMath::Lerp(SkyZCm, HoverZCm, Ke)));
+		if (K >= 1.f)
+		{
+			Phase = EKingPhase::Boss;
+			PhaseT = 0.f;
+			SpawnOrbs();
+			UE_LOG(LogTemp, Warning, TEXT("[KING] 降臨完了 → ボス戦（宝珠が的・視線が巡回）"));
+		}
+		break;
+	}
+	case EKingPhase::Boss:
+	{
+		// 浮遊（bob）
+		const FVector L = GetActorLocation();
+		const float Bob = FMath::Sin(BobT / V62K::KingBobPeriodS * 2.f * PI) * V62K::KingBobAmpM * M2CM;
+		SetActorLocation(FVector(L.X, L.Y, HoverZCm + Bob));
+		UpdateGaze(Dt);
+		break;
+	}
+	case EKingPhase::Return:
+	{
+		const float K = FMath::Clamp(PhaseT / V62K::KingReturnSec, 0.f, 1.f);
+		const FVector L = GetActorLocation();
+		SetActorLocation(FVector(L.X, L.Y, FMath::Lerp(HoverZCm, SkyZCm, K)));
+		if (K >= 1.f)
+		{
+			Phase = EKingPhase::Done;
+			SetActorHiddenInGame(true);
+		}
+		break;
+	}
+	default:
+		break;
+	}
+
+	// 眼（瞳＋光）の追従: 本体の前下に瞳を出し、GazeLoc の方向へずらす。
+	if (Phase == EKingPhase::Boss || Phase == EKingPhase::Descend)
+	{
+		const FVector Bl = BodyLoc();
+		FVector Dir = (GazeLoc - Bl); Dir.Z = FMath::Min(Dir.Z, -1.f);
+		Dir = Dir.GetSafeNormal();
+		const FVector EyeW = Bl + FVector(0, 0, -EyeSpanCm * 0.2f) + Dir * EyeSpanCm * 1.1f;
+		if (Pupil) { Pupil->SetWorldLocation(EyeW); }
+		if (EyeLit)
+		{
+			EyeLit->SetWorldLocation(EyeW);
+			const bool bMarked = Marked.IsValid();
+			EyeLit->SetIntensity(bMarked ? 90000.f : 42000.f);
+			// 執行が近いほど瞳が鋭く（猶予の可視化 = 情報であって計器の嘘ではない）
+			EyeLit->SetLightColor(bMarked && GraceLeft < 3.f
+				? FLinearColor(1.0f, 0.5f, 0.18f) : FLinearColor(1.0f, 0.72f, 0.30f));
+		}
+		if (PupilMid)
+		{
+			PupilMid->SetVectorParameterValue(TEXT("GlowColor"),
+				FLinearColor(2.2f, 1.5f, 0.6f) * (Marked.IsValid() ? 4.2f : 2.6f));
+		}
+	}
+	else if (EyeLit)
+	{
+		EyeLit->SetIntensity(0.f);
+	}
+}

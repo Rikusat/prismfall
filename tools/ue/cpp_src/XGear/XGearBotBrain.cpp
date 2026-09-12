@@ -10,6 +10,7 @@ XGEAR5_API bool XGearIsThrallActive();
 #include "XGearF1GameMode.h"
 #include "XGearFlare.h"   // v32 §6 フレア（偽の光に騙される側）
 #include "XGearCaptureDrone.h"   // v43 §5-1: 撃ち落とし（敵対者の浮上ドローン）
+#include "XGearKing.h"           // 🔴 v62 §4: ボス戦の宝珠狙撃（共有標的）
 #include "XGearMob.h"            // v43 §5-2: 級選択（ネット pt に応じた獲物）
 #include "XGearOrb.h"
 #include "XGearPickup.h"
@@ -389,6 +390,38 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 	//   FLEE 中は撃たない（命が先）。RPM 残量ゲート = 失速圏へ自分から落ちない（>0.55）。
 	BotShootCd -= Dt;
 	BotNetCd -= Dt;
+	// ---- 🔴 v62 §4: ボス戦中は**宝珠（共有標的）**を最優先で撃つ（撃つ→割る→落ちる→獲る）----
+	if (AgentState != 2 && BotShootCd <= 0.f && P->RPMn > 0.55f)
+	{
+		for (TActorIterator<AXGearKing> Ki(GetWorld()); Ki; ++Ki)
+		{
+			if (!Ki->IsBossActive()) { continue; }
+			FVector OrbW;
+			if (Ki->NearestOrbLoc(MyLoc, OrbW)
+			    && FVector::Dist(OrbW, MyLoc) / M2CM < V62K::KingOrbShootRM)
+			{
+				// 宝珠は狙って撃つ標的 = ジッタなしで精密に狙う（動く的への命中率を確保）
+				const FVector Aim = (OrbW - (MyLoc + FVector(0.f, 0.f, 60.f))).GetSafeNormal();
+				if (P->TryFireShot(TEXT("v62 宝珠"), &Aim))
+				{
+					BotShootCd = V43::BotShootCdSec * 2.f / float(FMath::Max(1, P->ProfileShotAxis()));
+					static bool bOrbShotLogged = false;
+					if (!bOrbShotLogged)
+					{
+						bOrbShotLogged = true;
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[KING] agent %s が宝珠を狙撃（%.0fm）— ボス戦の共有標的（撃つ→割る→獲る）"),
+						       *P->GetName(), FVector::Dist(OrbW, MyLoc) / M2CM);
+					}
+				}
+				else
+				{
+					BotShootCd = 0.6f;
+				}
+			}
+			break;
+		}
+	}
 	if (AgentState != 2 && BotShootCd <= 0.f && P->RPMn > 0.55f)
 	{
 		AXGearCaptureDrone* TgtD = nullptr;
@@ -655,6 +688,19 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 			bOrbSeekLogged = true;
 			UE_LOG(LogTemp, Warning, TEXT("[ORB] agent %s(%s) がオーブを狙う（%.0fm / greed %.2f）"),
 			       *P->GetName(), ArchetypeName(), Best / M2CM * AGENT_GreedOrbMul, Greed);
+		}
+		// 🔴 v62 §4: ボス戦中、近い獲物（落ちた宝珠 = 金 XL）が無ければ王を囲みに行く（宝珠を射程へ）。
+		if (Best > 1e17f && AgentState != 2)
+		{
+			for (TActorIterator<AXGearKing> Ki(GetWorld()); Ki; ++Ki)
+			{
+				if (!Ki->IsBossActive()) { continue; }
+				const FVector Kc = Ki->BodyLoc();
+				FVector Rad = FVector(MyLoc.X - Kc.X, MyLoc.Y - Kc.Y, 0.f).GetSafeNormal();
+				if (Rad.IsNearlyZero()) { Rad = FVector(1.f, 0.f, 0.f); }
+				Goal = FVector(Kc.X, Kc.Y, MyLoc.Z) + Rad * V62K::KingSeekRingM * M2CM;
+				break;
+			}
 		}
 		bCharge = (AgentState == 2 && P->RPMn < 0.6f);   // FLEE 中は失速圏から抜ける
 		// v49 §5-2: 決めた目標を 0.6〜1.2s 保持（ピクピク切替の禁止 + 走査の間引き）

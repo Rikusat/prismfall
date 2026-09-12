@@ -103,6 +103,11 @@ KEYS = [
     # 🔴 v48 §4: マッシュ（Ric 生成・原色維持 = 赤/白が識別色・無彩色規約の対象外〔台帳明記〕。
     # verbatim 複製 = 寸法はランタイム正規化 MashSpanM が担う = semtex と同法）
     "ITEM_MASH_02",   # v51 §6b: 石像へ再作成（旧 01 は Ric 削除済み）
+    # 🔴 v62 §4: 王（ボス本体）。docs/58 §4「王の降臨」。Ric 再出力 = **19,485 tris・静的・リグなし**
+    #   （初版 1.5M は取込不可で [F] 再出力 → 16k 級で受領）。verbatim 複製 = 寸法/軸はランタイム
+    #   正規化（AXGearKing が SM バウンズから目標 span へスケール = semtex/mash と同法・不具合36）。
+    #   降臨/浮遊/眼追従/冠回転は手続きアニメ（蓋の眼 XGearKingLid を流用）。宝珠は結晶メッシュ流用。
+    "KING_01",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}

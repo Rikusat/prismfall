@@ -930,6 +930,7 @@ void AXGearMob::RespecModel(const FString& NewKey, const FVector* NewLocCm)
 			SetActorScale3D(FVector(Want / Asset));
 		}
 	}
+	SetupPresence();   // 🔴 v62 §2b: 大 PE（L/XL）なら足元の光の環を新寸法で構築/更新
 	// 巣ごと移送（王の刻の中央バイアス = RigMoveHome と同じ流儀。Return 素通りを作らない）
 	if (NewLocCm)
 	{
@@ -1200,8 +1201,71 @@ void AXGearMob::PopActiveTarget(AXGearPawn* By)
 	       By ? *By->GetName() : TEXT("?"));
 }
 
+// 🔴 v62 §2b（docs/58）: 大 PE の存在感。足元の光の環を構築（柱・球は禁止・地面のみ）。
+void AXGearMob::SetupPresence()
+{
+	if (GameplaySpanM() < V62P::BigPeSpanThreshM)
+	{
+		if (FootRing) { FootRing->SetVisibility(false); }
+		return;
+	}
+	if (!FootRing)
+	{
+		if (UStaticMesh* Disc = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+		{
+			FootRing = NewObject<UStaticMeshComponent>(this, TEXT("FootRing"));
+			FootRing->SetupAttachment(RootComponent);
+			FootRing->RegisterComponent();
+			FootRing->SetStaticMesh(Disc);
+			FootRing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			FootRing->SetCastShadow(false);
+			FootRing->SetUsingAbsoluteScale(true);
+			FootRingMid = XGearMakeGlowMid(this, FLinearColor(1.4f, 1.2f, 1.0f), V62P::BigPeRingGlowK);
+			if (FootRingMid) { FootRing->SetMaterial(0, FootRingMid); }
+		}
+	}
+	if (FootRing)
+	{
+		FootRing->SetVisibility(true);
+		const float DiaCm = GameplaySpanM() * V62P::BigPeRingRadMul * 2.f * M2CM;
+		FootRing->SetWorldScale3D(FVector(DiaCm / 100.f, DiaCm / 100.f, 0.05f));   // 平たい円盤（地面）
+	}
+}
+
+// 大 PE のみ: 結晶のゆっくりした回転 + 足元リングの脈動（級で振幅拡大）+ 接地。柱・球は作らない。
+void AXGearMob::TickPresence(float Dt)
+{
+	const float Span = GameplaySpanM();
+	if (Span < V62P::BigPeSpanThreshM || MobState == EMobState::Dead || IsLevitating())
+	{
+		if (FootRing && FootRing->IsVisible()) { FootRing->SetVisibility(false); }
+		return;
+	}
+	if (!FootRing) { SetupPresence(); }
+	PresenceT += Dt;
+	// 結晶のゆっくりした回転（静的メッシュのみ = 形を保つ。活性 PE は歩行アニメが担う）
+	if (Mesh && !bActivePE)
+	{
+		Mesh->AddLocalRotation(FRotator(0.f, V62P::BigPeSpinDegS * Dt, 0.f));
+	}
+	if (FootRing)
+	{
+		if (!FootRing->IsVisible()) { FootRing->SetVisibility(true); }
+		const FVector L = GetActorLocation();
+		FootRing->SetWorldLocation(FVector(L.X, L.Y, L.Z + 4.f));   // 地面（接地済み Actor の足元）
+		const float Amp = (Span >= V43::ClassMaxSpan[2]) ? V62P::BigPePulseAmpXL : V62P::BigPePulseAmpL;
+		const float P = 0.5f + 0.5f * FMath::Sin(PresenceT * V62P::BigPePulseHz * 2.f * PI);
+		if (FootRingMid)
+		{
+			FootRingMid->SetVectorParameterValue(TEXT("GlowColor"),
+			                                     FLinearColor(1.4f, 1.2f, 1.0f) * (0.85f + Amp * P));
+		}
+	}
+}
+
 void AXGearMob::Tick(float DeltaSeconds)
 {
+	TickPresence(DeltaSeconds);   // 🔴 v62 §2b: 大 PE の存在感（足元リング脈動 + 結晶回転）
 	// v52 §2: 沈静の時限（明けたら活発に戻る = 撃ち直しの余地。的は戻らない = 一度きりの好機）
 	if (SedateT > 0.f)
 	{

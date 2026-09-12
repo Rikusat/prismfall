@@ -375,6 +375,21 @@ private:
 	// 🔴 v55 §1（docs/54）: 立体 3 層の王の蓋。旧・一枚絵の扉（GateActor/GateActorR）を置換する。
 	//    schedule は一切触らない — 本アクタは「見え」だけを持ち、開閉も開眼も**既存の段階機械**が命じる。
 	TWeakObjectPtr<class AXGearKingLid> LidActor;     // v29: 右半分（+1）。退避時は非表示
+	// 🔴 v62 §4（docs/58）: ラスボス「王の降臨」。5:00 = ラストゴールド置換 → 降臨 → ボス戦 → 6:00 帰還。
+	TWeakObjectPtr<class AXGearKing> KingBoss;
+	bool bV62KingDone = false;             // 王降臨を一度だけ
+	bool bKingReign = false;               // 王の治世（PE/Guardian/Luna 退去・新規湧き停止）
+	bool bV62KingReturned = false;         // 帰還を一度だけ
+	void TickKingBoss(float Dt);           // 降臨/帰還の駆動 + 退去
+	void KingBanish();                     // PE/Guardian/Luna をフィールドから退去（光になって消える）
+	// 🔴 v62 §3（docs/58）: 終盤の外縁封鎖（4:00 出現 → 3 段縮小 → 5:00 最小固定 → 降臨）。
+	TWeakObjectPtr<AActor> RingWall;       // 光の壁（外縁・紫）
+	TWeakObjectPtr<class UMaterialInstanceDynamic> RingWallMid;
+	float RingRadiusM = -1.f;              // 現在の封鎖半径[m]（-1 = 未出現）
+	bool bRingActive = false;
+	int32 RingStageLogged = -1;            // 段の予告ログを一度ずつ
+	void TickRingClosure(float Dt);
+	float RingRadiusAt(float T) const;     // 時刻 → 封鎖半径（3 段・予告つき）
 	bool bGateMasked = false;              // v29: マスク成立か（不成立 = 片開き退避）
 	int32 GateStage = 0;        // 0 未出現 / 1 出現(Ajar) / 2 シーム / 3 開扉中 / 4 開扉完了（維持）
 	// ---- v25 王の目（扉の破砕から出現し、1 位を注視する）----

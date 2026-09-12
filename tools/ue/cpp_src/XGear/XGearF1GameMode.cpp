@@ -42,6 +42,7 @@
 #include "XGearMashProj.h"    // v48 §4: マッシュリグ
 #include "XGearCaptureDrone.h"   // v49 §6: ポッド帳簿リグ（BurstBalloon / IsBalloonLive）
 #include "XGearKingLid.h"       // v55 §1: 立体 3 層の王の蓋（docs/54）
+#include "XGearKing.h"          // 🔴 v62 §4: ラスボス「王の降臨」（docs/58 §4）
 #include "XGearLunaMater.h"     // v57 §3: ルナ・マータ（docs/57）
 #include "XGearShotProj.h"    // v59 §1: 弾体スロットの正体検査
 #include "XGearMovementComponent.h"   // v49 §2b.2: 脱出リグの初速付与
@@ -189,6 +190,16 @@ static FAutoConsoleVariableRef CVarXGearPinGearKey(
 // v18 タスク4: 扉 案D の技術検証リグ（>0 の秒に 1 度だけプロキシ 2 枚を出す）
 // v18 検証リグ: 王を早く始める / 触手を濃くする（**実プレイの既定は不変**）。
 //    8 分待たずに検証でき、通路保証 8m を**限界まで追い込める**ようにするため。
+// 🔴 v62 §4: ラスボス「王の降臨」。KingBoss 1 = 5:00 にラストゴールドを置換し王が降臨（既定）/
+//   0 = 旧ラストゴールドのまま。KingBossNow >0 = テスト用にこの秒で降臨（実描画の再現）。
+static int32 GXGearKingBoss = 1;
+static FAutoConsoleVariableRef CVarXGearKingBoss(
+	TEXT("xgear.KingBoss"), GXGearKingBoss,
+	TEXT("v62 §4: 1=5:00 に王が降臨（ラストゴールド置換・既定）/ 0=旧ラストゴールド"), ECVF_Default);
+static float GXGearKingBossNow = 0.f;
+static FAutoConsoleVariableRef CVarXGearKingBossNow(
+	TEXT("xgear.KingBossNow"), GXGearKingBossNow,
+	TEXT("v62 §4 テスト: この秒に王を降臨させる（0 = 設計値 300s）。実描画の再現用"), ECVF_Cheat);
 static float GXGearKingTestSec = 0.f;   // >0 = この秒から王を始める（触手/視線）
 static float GXGearKingDensity = 1.f;   // 触手の目標本数の倍率
 static FAutoConsoleVariableRef CVarXGearKingTestSec(
@@ -522,6 +533,21 @@ void AXGearF1GameMode::LogVisualSlotIdentity()
 	//   （バウンズの形）**で照合する。BLADE_01_std = **細長い弾**（長軸 ~0.9m・長軸比 ≥ 3）。
 	//   SHARD 系の**塊**（長軸比 ~1〜1.5）が「BLADE_01」パスで来ても幾何で弾く
 	//   （旧ゲートはパス文字列だけを見て「登録は BLADE」で ✅ = 描画物を見ていなかった）。
+	if (XGearShot::ShotEnergyMode() != 0)
+	{
+		// 🔴 v62 B-0: エネルギー弾（既定）。描画実体 = ランタイム構築の**流線楕円体**（球を長軸へ引き伸ばし・
+		//   面取りなし・エミッシブ）。幾何は構築値で機械証明（BLADE_01 = 結晶刃はスロット退役）。
+		const float LoM = SHOT_EnergyLenM;
+		const float Ratio = (SHOT_EnergyDiaM > 0.001f) ? (SHOT_EnergyLenM / SHOT_EnergyDiaM) : 0.f;
+		const bool bGeomBullet = (Ratio >= 6.0f && Ratio <= 9.5f) && (LoM >= 0.6f);   // 指定 6〜9 帯
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FEAT] v62 B-0 スロット正体 弾体 = エネルギー弾（流線発光+曳光 %.2fm）｜ 長軸 %.2fm / "
+		            "長軸比 %.1f → %s（BLADE_01 は退役・アセット/台帳は保持）"),
+		       SHOT_TracerLenM, LoM, Ratio,
+		       bGeomBullet ? TEXT("✅ 描画実体=細長い発光弾(ENERGY)・面取りなし")
+		                   : TEXT("🔴 幾何が指定(比6〜9)から外れた"));
+	}
+	else
 	{
 		bool bGlb = false;
 		UStaticMesh* Shot = XGearShot::ResolveShotMesh(bGlb);
@@ -931,12 +957,17 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickGateKing(DeltaSeconds);     // v20 王: 天の扉（v31: 60s = 消灯1 と同時）
 	TickEye(DeltaSeconds);          // v25 王: 目（扉の奥に現れ 1 位を注視）
 	TickPulse(DeltaSeconds);        // v20 王: 管轄の床が呼吸する（M-2）
-	TickThrall(DeltaSeconds);       // v21 王: 終盤に PE/徘徊機体が取り込まれる（M-3。v31: 240s）
+	if (!bKingReign) { TickThrall(DeltaSeconds); }   // v21 王: 終盤に PE/徘徊機体が取り込まれる（M-3）
 	TickEvents(DeltaSeconds);       // v31 タスク4: 割り込み事件スケジューラ（[EVENT]）
 	TickPressure(DeltaSeconds);     // v31 タスク5: 無圧時間率（計測のみ / [PRESSURE]）
 	TickV43(DeltaSeconds);          // 🔴 v43: 三幕の生態 + ラストゴールド + [ECON]（docs/43 §2）
-	TickNests(DeltaSeconds);        // 🔴 v49 §3b: 巣の収斂（1:30 這い → 4:00 統合・[NEST]）
-	TickActivePE(DeltaSeconds);     // 🔴 v52 §2: 活性 PE（第二幕から 1〜3 体・[ACTIVE]）
+	TickRingClosure(DeltaSeconds);  // 🔴 v62 §3: 外縁封鎖（4:00 出現 → 3 段縮小 → 5:00 最小 → 降臨）
+	TickKingBoss(DeltaSeconds);     // 🔴 v62 §4: 王の降臨（5:00 = ラストゴールド置換 → ボス戦 → 6:00 帰還）
+	if (!bKingReign)   // 王の治世中は PE/Guardian の生態を止める（フィールドから退去 = docs/58 §4a）
+	{
+		TickNests(DeltaSeconds);        // 🔴 v49 §3b: 巣の収斂（1:30 這い → 4:00 統合・[NEST]）
+		TickActivePE(DeltaSeconds);     // 🔴 v52 §2: 活性 PE（第二幕から 1〜3 体・[ACTIVE]）
+	}
 	// v52 §1: アイテム到達可能性の時系列監査（20s・地図の素）
 	if (SessionTime() > 0.f)
 	{
@@ -4142,6 +4173,181 @@ void AXGearF1GameMode::LoadActivePERegistry()
 	       ActivePEDefs.Num() ? *ActivePEDefs[0].Key : TEXT("—"));
 }
 
+// 🔴 v62 §4（docs/58）: ラスボス「王の降臨」の駆動。5:00 = ラストゴールド置換 → 降臨 → ボス戦 → 6:00 帰還。
+void AXGearF1GameMode::TickKingBoss(float Dt)
+{
+	if (GXGearMatchPreset == 0) { return; }   // 旧 8 分モードに王の降臨はない
+	if (GXGearKingBoss == 0 && GXGearKingBossNow <= 0.f) { return; }
+	const float T = SessionTime();
+	const float KingAt = (GXGearKingBossNow > 0.f) ? GXGearKingBossNow : V43::LastGoldSec;
+	// ---- 降臨（5:00）----
+	if (!bV62KingDone && T >= KingAt)
+	{
+		bV62KingDone = true;
+		bV43LastGoldDone = true;   // ラストゴールドは出さない（置換）
+		bKingReign = true;
+		// アリーナ中央の地面 Z を実測（前提から導かず独立実測 = docs/05 §7）
+		FVector Center(0.f, 0.f, 0.f);
+		{
+			FHitResult H;
+			FCollisionObjectQueryParams OQ(ECC_WorldStatic);
+			FCollisionQueryParams QP(SCENE_QUERY_STAT(XGearKingGround), false, this);
+			if (GetWorld()->LineTraceSingleByObjectType(
+					H, FVector(0, 0, 20000.f), FVector(0, 0, -20000.f), OQ, QP))
+			{
+				Center.Z = H.ImpactPoint.Z;
+			}
+		}
+		KingBoss = AXGearKing::SpawnKing(GetWorld(), Center);
+		KingBanish();
+		if (AXGearKingLid* L = LidActor.Get()) { L->SetForceOpen(true); }   // 蓋が全開 = 降臨の穴
+		Announce(3, TEXT("王が降りた"));
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] 🔴 降臨 t=%.0fs（ラストゴールド廃止 → 王）: 中央地面 z%.0fcm / 30s 降臨 → ボス戦"),
+		       T, Center.Z);
+	}
+	// ---- 帰還（6:00）: 蓋が閉じ、王は天へ戻る ----
+	if (bV62KingDone && !bV62KingReturned && T >= SessionLimitSec() - V62K::KingReturnSec)
+	{
+		bV62KingReturned = true;
+		if (AXGearKing* K = KingBoss.Get()) { K->BeginReturn(); }
+		if (AXGearKingLid* L = LidActor.Get()) { L->SetForceOpen(false); }
+	}
+}
+
+// 王の治世: PE・Guardian（巣）・Luna をフィールドから退去（光になって消える = docs/58 §4a）。
+void AXGearF1GameMode::KingBanish()
+{
+	int32 NPe = 0;
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		AXGearMob* M = *It;
+		if (!M || M->MobState == EMobState::Dead) { continue; }
+		if (M->IsLevitating()) { continue; }   // 捕獲中の 1 体は最後の得点を許す（落とさない）
+		AXGearShardBurst::SpawnBurst(GetWorld(), M->GetActorLocation() + FVector(0, 0, 80.f),
+		                             FLinearColor(1.4f, 1.9f, 2.4f), 0.4f);   // 光になって消える
+		M->Destroy();
+		++NPe;
+	}
+	if (AXGearLunaMater* L = Luna.Get()) { L->Dismiss(TEXT("王の降臨（Luna 退去）")); }
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[KING] 退去: PE/Guardian %d 体が光になって消える + Luna 退去（フィールドは王のもの）"), NPe);
+}
+
+// 🔴 v62 §3（docs/58）: 時刻 → 封鎖半径。4:00 出現 → 3 段（各 20s・先頭 5s は予告で縮まない）→ 5:00 最小。
+float AXGearF1GameMode::RingRadiusAt(float T) const
+{
+	if (T < V62R::RingStartSec) { return -1.f; }
+	if (T >= V62R::RingFixSec) { return V62R::RingMinRM; }
+	const float StageLen = (V62R::RingFixSec - V62R::RingStartSec) / float(V62R::RingStages);
+	const float Into = T - V62R::RingStartSec;
+	const int32 Stage = FMath::Clamp(int32(Into / StageLen), 0, V62R::RingStages - 1);
+	const float StageT = Into - float(Stage) * StageLen;
+	const float RPrev = FMath::Lerp(V62R::RingStartRM, V62R::RingMinRM, float(Stage) / float(V62R::RingStages));
+	const float RTarget =
+		FMath::Lerp(V62R::RingStartRM, V62R::RingMinRM, float(Stage + 1) / float(V62R::RingStages));
+	if (StageT < V62R::RingTelegraphS) { return RPrev; }   // 予告中は縮まない（5s の警告）
+	const float K = (StageT - V62R::RingTelegraphS) / (StageLen - V62R::RingTelegraphS);
+	return FMath::Lerp(RPrev, RTarget, FMath::Clamp(K, 0.f, 1.f));
+}
+
+void AXGearF1GameMode::TickRingClosure(float Dt)
+{
+	if (GXGearMatchPreset == 0) { return; }   // 旧 8 分に外縁封鎖はない
+	const float T = SessionTime();
+	const float R = RingRadiusAt(T);
+	if (R < 0.f) { return; }   // 4:00 前
+	if (!bRingActive)
+	{
+		bRingActive = true;
+		FVector Center(0.f, 0.f, 0.f);
+		{
+			FHitResult H;
+			FCollisionObjectQueryParams OQ(ECC_WorldStatic);
+			FCollisionQueryParams QP(SCENE_QUERY_STAT(XGearRingGround), false, this);
+			if (GetWorld()->LineTraceSingleByObjectType(
+					H, FVector(0, 0, 20000.f), FVector(0, 0, -20000.f), OQ, QP))
+			{
+				Center.Z = H.ImpactPoint.Z;
+			}
+		}
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AActor* Wall = GetWorld()->SpawnActor<AActor>(
+				AActor::StaticClass(), Center, FRotator::ZeroRotator, SP))
+		{
+			USceneComponent* Root = NewObject<USceneComponent>(Wall, TEXT("RingRoot"));
+			Wall->SetRootComponent(Root);
+			Root->RegisterComponent();
+			UStaticMeshComponent* Cyl = NewObject<UStaticMeshComponent>(Wall, TEXT("RingWall"));
+			Cyl->SetupAttachment(Root);
+			Cyl->RegisterComponent();
+			if (UStaticMesh* C = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+			{
+				Cyl->SetStaticMesh(C);
+			}
+			Cyl->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Cyl->SetCastShadow(false);
+			if (UMaterialInstanceDynamic* Mid =
+			        XGearMakeGlowMid(Wall, FLinearColor(1.6f, 0.4f, 2.4f), V62R::RingWallGlowK))
+			{
+				Cyl->SetMaterial(0, Mid);
+				RingWallMid = Mid;
+			}
+			RingWall = Wall;
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[RING] 🔴 外縁封鎖リング出現 t=%.0fs 半径 %.0fm（3 段で縮小 → 5:00 最小 %.0fm → 王の降臨）"),
+		       T, R, V62R::RingMinRM);
+		Announce(2, TEXT("外縁が封鎖され始めた"));
+	}
+	RingRadiusM = R;
+	// 光の壁の追従（半径 R = Cylinder 直径 2R・地面から高さ RingWallHM で立ち上げる）
+	if (AActor* Wall = RingWall.Get())
+	{
+		if (UStaticMeshComponent* Cyl = Wall->FindComponentByClass<UStaticMeshComponent>())
+		{
+			const float ScaleXY = R * 2.f;   // Cylinder native 径 1m → 直径 2R m = 半径 R m
+			Cyl->SetWorldScale3D(FVector(ScaleXY, ScaleXY, V62R::RingWallHM));
+			const FVector L = Wall->GetActorLocation();
+			Cyl->SetWorldLocation(FVector(L.X, L.Y, L.Z + V62R::RingWallHM * 0.5f * M2CM));
+		}
+		// 予告の脈動（各段の先頭 5s = 縮小予告）
+		if (RingWallMid.IsValid())
+		{
+			const float StageLen = (V62R::RingFixSec - V62R::RingStartSec) / float(V62R::RingStages);
+			const float StageT = FMath::Fmod(T - V62R::RingStartSec, StageLen);
+			const bool bTelegraph = (T < V62R::RingFixSec) && (StageT < V62R::RingTelegraphS);
+			const float P = bTelegraph ? (0.55f + 0.6f * FMath::Abs(FMath::Sin(T * 6.f))) : 1.f;
+			RingWallMid->SetVectorParameterValue(
+				TEXT("GlowColor"), FLinearColor(1.6f, 0.4f, 2.4f) * V62R::RingWallGlowK * P);
+		}
+	}
+	// 外側の機体: RPM 急減衰（= 失速 → 執行の既存導線。死の経路は執行のみ = 不変）
+	const FVector Center = RingWall.IsValid() ? RingWall->GetActorLocation() : FVector::ZeroVector;
+	int32 NOut = 0;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearPawn* P = *It;
+		if (!P || P->IsDying()) { continue; }
+		const float DM = FVector::Dist2D(P->GetActorLocation(), Center) / M2CM;
+		if (DM > RingRadiusM)
+		{
+			P->ApplyRpmShock(V62R::RingRpmShockPS * Dt);   // 場所が殺す（HP は削らない = 執行のみ）
+			++NOut;
+		}
+	}
+	const float StageLen = (V62R::RingFixSec - V62R::RingStartSec) / float(V62R::RingStages);
+	const int32 Stage = FMath::Clamp(int32((T - V62R::RingStartSec) / StageLen), 0, V62R::RingStages - 1);
+	if (Stage != RingStageLogged && T < V62R::RingFixSec)
+	{
+		RingStageLogged = Stage;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[RING] 段 %d/%d 半径 %.0fm（外側 %d 機が RPM 急減衰 = 場所が殺す・壁は光で読める）"),
+		       Stage + 1, V62R::RingStages, R, NOut);
+	}
+}
+
 void AXGearF1GameMode::TickActivePE(float Dt)
 {
 	if (!GXGearMatchPreset || IsSessionEnded())
@@ -5348,7 +5554,8 @@ void AXGearF1GameMode::TickV43(float Dt)
 	}
 
 	// ---- §2b ラストゴールド: 300s に金の L 級 1 体が中央に確定湧き（全域告知・×3 = 210 点）----
-	if (!bV43LastGoldDone && T >= V43::LastGoldSec)
+	// 🔴 v62 §4: 王の降臨（既定）はこれを置換する（docs/58 §4a）。KingBoss 0 のときだけ旧挙動。
+	if (GXGearKingBoss == 0 && GXGearKingBossNow <= 0.f && !bV43LastGoldDone && T >= V43::LastGoldSec)
 	{
 		bV43LastGoldDone = true;
 		AXGearMob* Pick = nullptr;

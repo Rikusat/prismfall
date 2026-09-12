@@ -35,6 +35,8 @@ namespace XGearShot
 	void LogVerification(float SessionSec);
 	// スロット方式: registry = data/blade_shots.txt（BLADE_01 受け入れ済み glb を継続使用 = docs/36 §1）
 	UStaticMesh* ResolveShotMesh(bool& bOutGlb);
+	// 🔴 v62 B-0: 1=エネルギー弾（既定）/ 0=BLADE_01（A/B）。ゲート（§1a）と弾体で共有。
+	int32 ShotEnergyMode();
 }
 
 UCLASS()
@@ -54,6 +56,7 @@ public:
 
 private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Tracer = nullptr;   // 🔴 v62 B-0: 短い曳光（エネルギー弾）
 	TWeakObjectPtr<AXGearPawn> Shooter;
 	FLinearColor Tint = FLinearColor::White;
 	FVector Vel = FVector::ZeroVector;
