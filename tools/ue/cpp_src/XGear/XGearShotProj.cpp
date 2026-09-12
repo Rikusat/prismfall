@@ -27,6 +27,14 @@ static FAutoConsoleVariableRef CVarXGearShotTintMode(
 	TEXT("xgear.ShotTintMode"), GXGearShotTintMode,
 	TEXT("v34.1 実写 A/B: 0=自機色グロー置換（既定）/ 1=取込マテリアルのまま"), ECVF_Cheat);
 
+// 🔴 v62 §1a（不具合63・3度目）実描画同定リグ: >0 で弾を発射点に**静止・不消滅**にする。
+//   55m/s で飛ぶ弾は 1 フレームで通り過ぎて撮れない。静止させて**飛行中の描画そのもの**を
+//   Ric 条件（実 RHI）で撮り、弾体が BLADE か SHARD かを画素で同定する（ログ/registry は証拠にしない）。
+static int32 GXGearShotHold = 0;
+static FAutoConsoleVariableRef CVarXGearShotHold(
+	TEXT("xgear.ShotHold"), GXGearShotHold,
+	TEXT("v62 §1a: >0 で弾を発射点に静止・不消滅（飛行中の描画を撮る同定リグ）"), ECVF_Cheat);
+
 namespace XGearShot
 {
 FShotStats& Stats()
@@ -212,6 +220,23 @@ void AXGearShotProj::Init(AXGearPawn* InShooter, const FVector& Dir, const FLine
 void AXGearShotProj::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	// 🔴 v62 §1a 同定リグ: 静止・不消滅（飛行中の描画をそのまま撮る）。動き/寿命/命中を止める。
+	//   ShotHold >= 2 で**大きく拡大**（発射点で巨大化 → 形が画素で読める = BLADE か SHARD か）。
+	if (GXGearShotHold != 0)
+	{
+		if (!bHoldScaled)
+		{
+			bHoldScaled = true;
+			if (Body) { Body->SetWorldScale3D(Body->GetComponentScale() * 8.f); }  // 8倍 = 形が読める
+			// ShotHold >= 2: 発射者（機体）を隠して弾だけを孤立させる（背景から分離して同定）
+			if (GXGearShotHold >= 2 && Shooter.IsValid())
+			{
+				Shooter->SetActorHiddenInGame(true);
+			}
+		}
+		AddActorLocalRotation(FRotator(0.f, SHOT_SpinDps * Dt, 0.f));   // 自転だけ（きらめきの確認）
+		return;
+	}
 	LifeT += Dt;
 	// 🔴 v47 §6（Ric 鉄則）: 射程 = 寿命 × 機体の射撃 pt（1pt ×0.70 / 3pt ×1.00 / 5pt ×1.30）。
 	//   射程花火（下）がそのまま射程差の可視化になる（砲手は遠く・運び屋は近くで散る）

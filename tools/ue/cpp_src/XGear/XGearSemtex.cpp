@@ -127,33 +127,27 @@ void AXGearSemtexPickup::Tick(float Dt)
 		const float MaxAxis = FMath::Max3(Span.X, Span.Y, Span.Z);
 		if (MaxAxis > 0.01f)
 		{
+			// 🔴 v62 §1c（Ric「小さい」）: 表示を拡大（SMTX_BodySpanM を大きく較正）。
 			Body->SetWorldScale3D(FVector(SMTX_BodySpanM / MaxAxis));
 		}
-		// 🔴 v47 §3a（Ric 裁定）: 本体は**黒球+信管のまま**（glb の無彩色材を尊重・蛍光上書きを廃止）。
-		//   光は**ケース内の下方光**が本体を照らし上げてシルエットを作る（光源感は下光が正解 =
-		//   良参照。NG = 緑の無地箱 = assets/reference/items/semtex_display_ng.jpg の表示は削除）。
+		// 🔴 v62 §1c（docs/55 §7）: v47 の「黒球のまま」を撤回し、**本体が内部から蛍光黄緑に発光**。
+		//   ケースを介した下光でなく、本体そのものが光る（ケース全廃と一体）。
+		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(
+				this, FLinearColor(0.55f, 1.6f, 0.20f), 1.6f))   // 蛍光黄緑（内部発光の芯）
+		{
+			Body->SetMaterial(0, Mid);
+		}
 	}
 	// 明滅 = 拾えるもの（docs/16 §2d-3 の第三リズム。v42 §4: 緑に統一 = 拾得の色語彙）。
 	//   緑の下光 + 回転が主。明滅は弱めて併存（実写で「回転+緑光に一本化」も検討 = REPORT で提案）。
 	const float S = 0.5f + 0.5f * FMath::Sin(T * 2.f * PI * SMTX_BlinkHz);
 	Blink->SetIntensity(400.f + 1600.f * S);   // v35 の 600+3200 から弱化（緑下光を主役に）
-	// 🔴 v42 §4: ゆっくり回転（アイテム感）+ 透明箱（薄い緑ガラス・展示ケース）
+	// 🔴 v62 §1c（docs/55 §7 = Ric 設計・今回必ず消化）: **ケース（展示枠）を全廃**。
+	//   本体が内部から蛍光黄緑に発光する意匠へ（ケース・棒＝サイリウムは撤去）。
 	Spin += SMTX_ItemSpinDps * Dt;
 	Body->SetRelativeRotation(FRotator(0.f, Spin, 0.f));
-	if (Case)
-	{
-		// 🔴 v47 §3a 改（実写所見）: 不透明材の Cube では「透明な箱」が構造的に作れない
-		//   （中身が見えない = NG 無地箱の残存）。→ **面を持たない 12 エッジ枠**へ（中身は構造的に
-		//   見える・エッジのみ薄発光）。ソリッドの Case は非表示にして枠だけ建てる。
-		Case->SetVisibility(false);
-		if (CaseBars.Num() == 0)
-		{
-			XGearBuildShowcaseFrame(this, Case, SMTX_CaseSpanM,
-			                        FLinearColor(0.15f, 0.9f, 0.35f), 0.5f, CaseBars);
-		}
-		Case->SetWorldScale3D(FVector(0.02f));            // 桟のアンカー（自身は見えない）
-		Case->SetWorldRotation(FRotator::ZeroRotator);    // 枠は静止（展示ケース）= 中の弾体だけ回る
-	}
+	if (Case) { Case->SetVisibility(false); }
+	for (UStaticMeshComponent* Bar : CaseBars) { if (Bar) { Bar->SetVisibility(false); } }
 
 	// 拾得 = 接触（保持 1 まで。満杯は素通り = 光で満杯表示は HUD 側）
 	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
@@ -205,9 +199,14 @@ void AXGearSemtexProj::Init(AXGearPawn* InThrower, const FVector& Dir2D, float R
 		? FVector(Body->GetStaticMesh()->GetBounds().BoxExtent * 2.f / M2CM) : FVector(1.f);
 	const float MaxAxis = FMath::Max3(Span.X, Span.Y, Span.Z);
 	Body->SetWorldScale3D(FVector(SMTX_BodySpanM / FMath::Max(0.01f, MaxAxis)));
-	// 🔴 v48 §1（Ric 裁定）: 投擲者色の発光上書きを**廃止** — ただの光る球体は球体禁止法違反。
-	//   SEMTEX_01 glb の黒球+信管がそのまま回転しながら飛ぶ（材 = 資産のまま・点滅加速は
-	//   既存の可視トグルが担う）。「誰が」はマズル火花と軌道起点が語る。
+	// 🔴 v62 §1c（docs/55 §7）: 投擲体も**本体が内部から蛍光黄緑に発光**（v48 の無発光を撤回）。
+	//   SEMTEX_01 の形（黒球+信管）を保ったまま内部発光 = 球体禁止法対象外（形が球でない・意匠が語る）。
+	//   点滅加速は既存の可視トグルが担う（着地後の予告）。
+	if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(
+			this, FLinearColor(0.55f, 1.6f, 0.20f), 1.6f))
+	{
+		Body->SetMaterial(0, Mid);
+	}
 	// 45° 固定の放物線: v0 = sqrt(g·R)（同高着地の理想式）。着地 z = 発射点の接地面
 	const float G = 980.f;
 	const float RCm = RangeM * M2CM;
@@ -218,6 +217,7 @@ void AXGearSemtexProj::Init(AXGearPawn* InThrower, const FVector& Dir2D, float R
 	// 地面 z: 発射点直下をトレース（着地判定と光マーカーの基準。自分と投擲者は無視）
 	FHitResult Hit;
 	const FVector S0 = GetActorLocation();
+	ThrowZ0Cm = S0.Z;           // v62 §1c: 深追い防止の基準（原点より大きく下は地下 = 見えない）
 	GroundZCm = S0.Z - 300.f;   // トレース不成立時の保守値（発射点の 3m 下 = 即時爆発を作らない）
 	FCollisionQueryParams TraceP(SCENE_QUERY_STAT(XGearSmtxGround), false, this);
 	if (InThrower)
@@ -248,9 +248,16 @@ void AXGearSemtexProj::Tick(float Dt)
 		Body->AddLocalRotation(FRotator(0.f, 540.f * Dt, 220.f * Dt));
 	}
 	FlightT += Dt;
-	Vel.Z -= 980.f * Dt;
-	SetActorLocation(GetActorLocation() + Vel * Dt);
-	FlightRemain -= Dt;
+	// 🔴 v62 §1c 真因: 重力積分と位置更新は **飛行中(!bLanded) のみ**。着地後も積分していたため、
+	//   実地面トレースで z0 に着地させても Vel に重力が乗り続け、2.0s の時限中に自由落下 →
+	//   ~19.6m 落ちて地下で爆発（実測 z-1888cm ≒ ½·980·2²）= Ric「投擲しても爆発しない」の芯。
+	//   （旧実装の GroundZCm ズレ・深追いクランプは対症。ここが病巣。着地後は静止させる。）
+	if (!bLanded)
+	{
+		Vel.Z -= 980.f * Dt;
+		SetActorLocation(GetActorLocation() + Vel * Dt);
+		FlightRemain -= Dt;
+	}
 	if (FlightT < 0.15f)
 	{
 		return;   // アーミング猶予（発射フレームの接地誤判定を構造的に殺す。最短投 0.9s 滞空に影響なし）
@@ -267,14 +274,53 @@ void AXGearSemtexProj::Tick(float Dt)
 	}
 	// 🔴 v45 §3b（docs/35 改訂・Ric 指定）: 着地**即爆を廃止** → 蛍光黄緑の点滅（次第に加速）→
 	//   SMTX_FuseSec で時限爆発。点滅の加速 = 「もうすぐ弾ける」の予告（§2b.2）。
-	if (!bLanded && GetActorLocation().Z <= GroundZCm + SMTX_BodySpanM * 0.5f * M2CM)
+	// 🔴 v62 §1c（不具合67 の根治）: 着地は**投擲時の GroundZCm（発射点直下トレース）でなく、
+	//   降下中に現在地の**実地面をトレース**して決める。旧実装は GroundZCm が実地面と 19m ズレて
+	//   **地下 19m で爆発 → 見えない = Ric「投擲しても爆発しない」**の真因だった（実測 z-1896cm）。
+	// 🔴 v62 §1c 追補: 深追い防止クランプ。トレースの Look は 1 tick 分（~1.6m）しか見ないので、
+	//   穴/縁の上に投げると地面に当たらず**下界の床（実測 z-1900cm）まで落ちてそこで弾ける = 見えない**。
+	//   投擲原点より 4m 以上落ちても未着地なら、その場で強制着地（= 地上付近で必ず弾ける）。
+	if (!bLanded && GetActorLocation().Z < ThrowZ0Cm - 400.f)
 	{
 		bLanded = true;
 		FuseT = 0.f;
 		Vel = FVector::ZeroVector;
-		SetActorLocation(FVector(GetActorLocation().X, GetActorLocation().Y,
-		                         GroundZCm + SMTX_BodySpanM * 0.5f * M2CM));
-		UE_LOG(LogTemp, Log, TEXT("[SMTX] 着地 → 時限 %.1fs（点滅加速 = 予告）"), SMTX_FuseSec);
+		GroundZCm = GetActorLocation().Z;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SMTX] 🔴 原点より深追い（z%.0fcm < 原点%.0f-4m）→ 強制着地（地下爆発の封鎖）"),
+		       GetActorLocation().Z, ThrowZ0Cm);
+	}
+	if (!bLanded && Vel.Z < 0.f)
+	{
+		FHitResult H;
+		FCollisionObjectQueryParams OQ(ECC_WorldStatic);
+		FCollisionQueryParams QP(SCENE_QUERY_STAT(XGearSmtxLand), false, this);
+		if (Thrower.IsValid()) { QP.AddIgnoredActor(Thrower.Get()); }
+		const FVector Cur = GetActorLocation();
+		const float Look = FMath::Abs(Vel.Z) * Dt + SMTX_BodySpanM * M2CM + 20.f;
+		if (GetWorld()->LineTraceSingleByObjectType(
+				H, Cur + FVector(0, 0, 15.f), Cur + FVector(0, 0, -Look), OQ, QP))
+		{
+			bLanded = true;
+			FuseT = 0.f;
+			Vel = FVector::ZeroVector;
+			GroundZCm = H.ImpactPoint.Z;
+			SetActorLocation(FVector(Cur.X, Cur.Y, H.ImpactPoint.Z + SMTX_BodySpanM * 0.5f * M2CM));
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SMTX] 着地（実地面トレース z%.0fcm）→ 時限 %.1fs（点滅加速 = 予告）"),
+			       H.ImpactPoint.Z, SMTX_FuseSec);
+		}
+	}
+	// フォールバック: トレースが一度も当たらない（穴の上等）まま予測滞空を大きく超過 →
+	//   その場で強制着地（投げたら必ず弾ける = 不爆を作らない）。
+	if (!bLanded && FlightRemain <= -0.4f)
+	{
+		bLanded = true;
+		FuseT = 0.f;
+		Vel = FVector::ZeroVector;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SMTX] 🔴 実地面トレース未着地のまま予測超過 → その場で強制着地（z%.0fcm）"),
+		       GetActorLocation().Z);
 	}
 	if (bLanded)
 	{

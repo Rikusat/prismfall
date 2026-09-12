@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v61 (2026-09-06 差し戻し: §1タイトルの眼=v60の減光/大瞳/socketはv56承認ビジュアルの無断改変(v42.1違反)→**v56へ完全復帰**(SetForceOpen=フラグのみ・タイトル専用の減光/虹彩拡大/瞳拡大/奥眼球縮小を全撤去)+動きは見た目を変えず瞳の位置だけ緩慢ドリフト(材/ルーメン/形状不変・カーソル追従撤去)→画素比較で復帰証明+タイトルを凍結基準に登録 §2ルナ=小さすぎ高すぎ→conform見直し8〜10m級/遊泳高度2.5〜4m(CFG)+標的視点の占有px §3 HELLHOUND=refSpeed見積を廃し焼込Hip歩幅で同期(rate=実速÷(歩幅÷周期)) §4バルーンB確定=輸送撃墜=捕獲者色/沈静=PE色で区別・両者を別スロット登録)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v62 (2026-09-12 docs/58: §1不具合4件を実描画で同定してから直す(§1完了まで§3/§4不着手) §1a弾体SHARD3度目=ゲートがregistry値を見て描画物を見ていない→xgear.ShotHoldで弾を静止させ飛行中の描画を実RHIで画素同定→LogVisualSlotIdentityを描画メッシュ実体(頂点数/バウンズ)照合へ §1b HELLHOUNDバルーン欠落+ネット無判定→判定をActiveSkel実バウンズへ §1cセムテックス不爆+意匠(docs/55§7ケース/棒全廃・本体内部発光・拡大) §1dマッシュ不在+G枠常時表示 §2浮上勾配/大PE存在感 §3外縁封鎖 §4王の降臨(宝珠)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -484,7 +484,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float SMTX_FuseSec     = 2.0f;  // 着地から爆発まで（CFG）
 	constexpr float SMTX_FuseHz0     = 2.0f;  // 点滅の初期周波数
 	constexpr float SMTX_FuseHz1     = 10.f;  // 爆発直前の周波数（加速 = §2b.2 の予告）
-	constexpr float SMTX_BodySpanM   = 0.85f;  // v48 §1: 0.6→0.85（「小さい」の是正。40m で何かある・15m でセムテックスだ）  // 弾体の見た目差し渡し【暫定裁定 V35-1: docs/35 に
+	constexpr float SMTX_BodySpanM   = 1.40f;  // v62 §1c: 0.85→1.40（Ric「小さい」の再是正・拡大 + 本体内部発光）  // 弾体の見た目差し渡し【暫定裁定 V35-1: docs/35 に
 	                                          // 寸法規格なし → 機体より小さく読める帯で仮置き】
 	// 🔴 v42 §4: フィールド拾得のアイテム化（透明箱 + 緑の下光 + ゆっくり回転 = アイテムの視覚文法）。緑=拾得（docs/16）
 	constexpr float SMTX_ItemSpinDps = 8.0f;  // ゆっくり回転（6〜10°/s の中）
@@ -1549,8 +1549,11 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float ClassPts[4]        = {12.f, 30.f, 70.f, 150.f}; // S/M/L/XL
 		// 浮上所要[s]（25m 線・[級][ネットLv-1]）。**表の値と実測の一致**が検証要件（見た目=判定の経済版）
 		// 🔴 v44 §3-3（docs/44 が上書き）: サイズ差を体感域へ拡大 — 小物は掠め取り・大物は長く空に晒す
-		constexpr float RiseSec[4][3] = {{5.f, 3.5f, 2.5f}, {9.f, 6.f, 4.5f},
-		                                {14.f, 9.f, 7.f}, {20.f, 13.f, 10.f}};
+		// 🔴 v62 §2a（docs/58）: 浮上勾配を **S4/M8/L15/XL24s（基準=ネットLv1）** へ再設定 = サイズ差を
+		//   さらに体感域へ（小=掠め取り 4s / XL=空に 24s 晒す = 撃ち落とし・奪取の的 = 蟲毒のリスク）。
+		//   ネット Lv2/Lv3 は各級の基準から比例短縮（net の利得比は不変）。CFG = ここが単一真実源。
+		constexpr float RiseSec[4][3] = {{4.f, 2.8f, 2.0f}, {8.f, 5.3f, 4.0f},
+		                                {15.f, 9.6f, 7.5f}, {24.f, 15.6f, 12.f}};
 		// ---- 幕別の湧き構成（§2a: 目標比率 S/M/L/XL・CFG。同時 20 体の表を比率化）----
 		constexpr float Comp[3][4] = {{0.70f, 0.30f, 0.00f, 0.00f},    // 開拓   S14/M6
 		                              {0.40f, 0.40f, 0.17f, 0.03f},    // 群雄   S8/M8/L4(稀XL)

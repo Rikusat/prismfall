@@ -234,6 +234,24 @@ void AXGearMob::SnapToGround(const TCHAR* Why)
 	SetActorLocation(FVector(L.X, L.Y, GZ + GroundOffsetCm()));
 }
 
+void AXGearMob::GetCaptureSphere(FVector& OutCenterW, float& OutRadiusCm) const
+{
+	// 🔴 v62 §1b: 描画実体で判定する。活性 PE は ActiveSkel（隠した静的 Mesh でなく本体）の
+	//   ワールド実バウンズを使う。網が「見えている四足」に当たる（不具合66 の根治）。
+	const UPrimitiveComponent* Body =
+		(bActivePE && ActiveSkel) ? (const UPrimitiveComponent*)ActiveSkel
+		                          : (const UPrimitiveComponent*)Mesh;
+	if (Body)
+	{
+		const FBoxSphereBounds B = Body->Bounds;   // ワールド（スケール済み）
+		OutCenterW = B.Origin;
+		OutRadiusCm = FMath::Max3(B.BoxExtent.X, B.BoxExtent.Y, B.BoxExtent.Z);
+		if (OutRadiusCm > 1.f) { return; }
+	}
+	OutCenterW = GetActorLocation();
+	OutRadiusCm = GetSimpleCollisionRadius();
+}
+
 void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt, float StopDistM)
 {
 	// 🔴 v59 §2: 活性 PE が**実際に動いているか**を 3s ごとに 1 行で出す（不具合64 の再発検知）。
@@ -1124,6 +1142,14 @@ void AXGearMob::MakeActivePE(const FString& ActKey, float SpeedMul, float Target
 			ActiveTargetComp->SetMaterial(0, Mid);   // PE 固有色（マゼンタ系 = 的の識別）
 		}
 	}
+	// 🔴 v62 §1b（不具合66 = バルーン欠落）: **個体ごとに**バルーンの生成経路を記録する。
+	//   欠落個体があれば条件（rig 有無・的の高さ・登場経路）を名指しできる。
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[ACTIVE] %s バルーン生成: %s / rig=%s / 的高さ %.1fm / span %.1fm（欠落なら条件をここで特定）"),
+	       *GetName(),
+	       ActiveTargetComp ? TEXT("✅ 有") : TEXT("🔴 無（欠落 = 不具合66）"),
+	       (bActivePE && ActiveSkel) ? TEXT("有") : TEXT("無"),
+	       TargetHM, SpanM);
 	// 🔴 v59 §2: 活性化直後から**走り出す**（起動直後の静止サンプルを作らない）。
 	//   待ち 0・その場で最初の徘徊目標を引いて Wander へ。診断の基準も今の位置へ。
 	WanderWait = 0.f;

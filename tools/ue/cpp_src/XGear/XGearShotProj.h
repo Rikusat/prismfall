@@ -58,5 +58,6 @@ private:
 	FLinearColor Tint = FLinearColor::White;
 	FVector Vel = FVector::ZeroVector;
 	float LifeT = 0.f;
+	bool bHoldScaled = false;    // v62 §1a: ShotHold 拡大を 1 度だけ
 	TSet<uint32> PassedGuards;   // 陰性対照の edge 検知（1 体 1 回）
 };

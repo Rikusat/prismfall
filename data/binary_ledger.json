@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 149,
-  "total_bytes": 8291036400
+  "count": 154,
+  "total_bytes": 8428574060
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -558,6 +558,14 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/king/KING_01.glb": {
+   "bytes": 45499804,
+   "sha256": "5af6cbebf8636603abff2c6e893f6de259fcdd4b8687de1bee8b607c416569a7",
+   "head_sha256": "b83927f574ac848093c00b94d404c46446e6314018db7ee8b466f091b7f30287",
+   "tail_sha256": "9bf3a634640d710fc8c02345cd555c522e7488fc72215c708b938bd46ded08c7",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/king_eye/king_eye.glb": {
    "bytes": 63145132,
    "sha256": "8458bc47a666c188f66cb4f8b95c4040d3bdb5f6d453816199d5362e3b751330",
@@ -595,6 +603,22 @@
    "sha256": "4bb3503035552c5cba7e8cef115d3f1a43d7146e7f4a972f04b09e7c86e4df4a",
    "head_sha256": "03ac9c927822b601874949605b30589091883b2065bde5fc5f545bef03646dfc",
    "tail_sha256": "13f1a91dd6447c8cfb30eac945b07c918af0651f7b7417a251d8d20e75efed8d",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/pe_active/prism_deer/Animation_presetquadrupedwalk_Animated_Prism_26bdcb0b.glb": {
+   "bytes": 3642812,
+   "sha256": "5e92f8eb8a8a2ef06e5f22919bbbfda91b745fe34cc4f0245160abf501d62e69",
+   "head_sha256": "27afb26597dc77289f6954e5cd8402de53de3865682d3d13756129d41b618c7e",
+   "tail_sha256": "6250e5cc56432859a69f412cbfca3e06d1323171572241e64977f4c6bb08de39",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/pe_active/small_Spider/Animation_presetquadrupedwalk_Animated_Prism_7fcbe9bf.glb": {
+   "bytes": 81109420,
+   "sha256": "7aa5d3a9dc1316a890536eeb4812a5b44bdb8fe84481e12a1162da7b5babad4e",
+   "head_sha256": "04b8789e3f15d45d61f5e4eafa8ea8d32e5c3e46611ac6a4cea5930e22c11220",
+   "tail_sha256": "5da9e6b60886e98f160f1be58219dfc4def19cefd9e72c5241c9230a8419addb",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -1198,6 +1222,22 @@
    "sha256": "4bb3503035552c5cba7e8cef115d3f1a43d7146e7f4a972f04b09e7c86e4df4a",
    "head_sha256": "03ac9c927822b601874949605b30589091883b2065bde5fc5f545bef03646dfc",
    "tail_sha256": "13f1a91dd6447c8cfb30eac945b07c918af0651f7b7417a251d8d20e75efed8d",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/pe_active_motions/PE_ACT_PRISM_DEER_rig.glb": {
+   "bytes": 3642812,
+   "sha256": "5e92f8eb8a8a2ef06e5f22919bbbfda91b745fe34cc4f0245160abf501d62e69",
+   "head_sha256": "27afb26597dc77289f6954e5cd8402de53de3865682d3d13756129d41b618c7e",
+   "tail_sha256": "6250e5cc56432859a69f412cbfca3e06d1323171572241e64977f4c6bb08de39",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/pe_active_motions/PE_ACT_PRISM_DEER_walk.glb": {
+   "bytes": 3642812,
+   "sha256": "5e92f8eb8a8a2ef06e5f22919bbbfda91b745fe34cc4f0245160abf501d62e69",
+   "head_sha256": "27afb26597dc77289f6954e5cd8402de53de3865682d3d13756129d41b618c7e",
+   "tail_sha256": "6250e5cc56432859a69f412cbfca3e06d1323171572241e64977f4c6bb08de39",
    "class": "build",
    "recover": "conform"
   },

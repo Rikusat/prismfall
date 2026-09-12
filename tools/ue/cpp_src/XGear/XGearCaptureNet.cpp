@@ -311,13 +311,19 @@ void AXGearCaptureNet::Tick(float Dt)
 		{
 			continue;
 		}
-		const float D = FMath::PointDistToSegment(M->GetActorLocation(), A, B) / M2CM;
+		// 🔴 v62 §1b: 判定は**描画実体の球**（活性 PE は ActiveSkel 実バウンズ）。
+		//   旧: GetActorLocation + SimpleCollisionRadius = rig 後は隠した静的 Mesh の小プロキシを
+		//   測って網が当たらなかった（不具合66）。
+		FVector HitC;
+		float HitRCm;
+		M->GetCaptureSphere(HitC, HitRCm);
+		const float D = FMath::PointDistToSegment(HitC, A, B) / M2CM;
 		if (D < MinPeDistM)
 		{
 			MinPeDistM = D;
 			MinPeName = M->GetName();
 		}
-		const float CapR = M->GetSimpleCollisionRadius() / M2CM;
+		const float CapR = HitRCm / M2CM;
 		if (D <= NET_HitRM + CapR)
 		{
 			StartDeploy(M);

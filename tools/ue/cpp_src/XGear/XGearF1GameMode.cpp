@@ -518,18 +518,27 @@ void AXGearF1GameMode::LogVisualSlotIdentity()
 		       (ForbidKey && *ForbidKey) ? ForbidKey : TEXT("—"),
 		       bForbid ? TEXT("🔴 混入") : TEXT("✅"));
 	};
-	// 弾体・近接ブレード = 同じ ResolveShotMesh（BLADE_01）。SHARD_01 の混入を禁止する。
+	// 🔴 v62 §1a（不具合63・3度目 = 存在≠正体の根治）: 弾体はパスでなく**描画メッシュの実体
+	//   （バウンズの形）**で照合する。BLADE_01_std = **細長い弾**（長軸 ~0.9m・長軸比 ≥ 3）。
+	//   SHARD 系の**塊**（長軸比 ~1〜1.5）が「BLADE_01」パスで来ても幾何で弾く
+	//   （旧ゲートはパス文字列だけを見て「登録は BLADE」で ✅ = 描画物を見ていなかった）。
 	{
 		bool bGlb = false;
 		UStaticMesh* Shot = XGearShot::ResolveShotMesh(bGlb);
 		const FString Got = Shot ? Shot->GetPathName() : FString(TEXT("(nullptr)"));
-		const bool bWant = Shot && Got.Contains(TEXT("BLADE_01"));
-		const bool bForbid = Got.Contains(TEXT("SHARD_01"));
+		const bool bPathOk = Shot && Got.Contains(TEXT("BLADE_01")) && !Got.Contains(TEXT("SHARD_01"));
+		const FVector Ext = Shot ? Shot->GetBounds().BoxExtent : FVector::ZeroVector;
+		const float LoM = Ext.GetMax() * 2.f / M2CM;   // 長軸[m]
+		const float SmM = Ext.GetMin() * 2.f / M2CM;   // 短軸[m]
+		const float Ratio = (SmM > 0.001f) ? (LoM / SmM) : 0.f;
+		const bool bGeomBlade = (Ratio >= 3.0f) && (LoM >= 0.6f);   // 細長い弾の幾何
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[FEAT] v59 スロット正体 %-10s = %s ｜ 期待「BLADE_01」%s / 禁止「SHARD_01」%s"),
-		       TEXT("弾体/ブレード"), Shot ? *FPaths::GetCleanFilename(Got) : TEXT("(nullptr)"),
-		       bWant ? TEXT("✅") : TEXT("🔴 不一致（不具合63 の退行）"),
-		       bForbid ? TEXT("🔴 混入") : TEXT("✅"));
+		       TEXT("[FEAT] v62 スロット正体 弾体/ブレード = %s ｜ 長軸 %.2fm / 長軸比 %.1f → %s（パス %s）"),
+		       Shot ? *FPaths::GetCleanFilename(Got) : TEXT("(nullptr)"), LoM, Ratio,
+		       (bPathOk && bGeomBlade) ? TEXT("✅ 描画実体=細長い弾(BLADE)")
+		                               : (bPathOk ? TEXT("🔴 パスは BLADE だが幾何が弾でない(SHARD 塊疑い)")
+		                                          : TEXT("🔴 SHARD 混入")),
+		       bPathOk ? TEXT("✅") : TEXT("🔴"));
 	}
 	Check(TEXT("残骸粒"),
 	      TEXT("/Game/XGear/AI/SHARD_01/SHARD_01_ai/StaticMeshes/SHARD_01_ai.SHARD_01_ai"),

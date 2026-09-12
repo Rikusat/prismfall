@@ -700,12 +700,15 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	               P->BladeMeleeCd <= 0.f ? 1.f : 1.f - P->BladeMeleeCd / XGearTuning::BLADE_MeleeCdSec,
 	               P->BladeMeleeActiveT > 0.f, FColor(200, 240, 255), RejF(TEXT("V")), RR);
 	X += S + G;
-	// v35 docs/35: G = セムテックス（保持中のみ点灯 = 「光で満杯表示」）
-	// 🔴 v48 §4: G = **保持アイテムの使用**（セムテックス「ボム/触」/ マッシュ「マッシュ」/ 空「持物」）
+	// 🔴 v62 §1d（不具合68 = 「射出ボタンが無い」の是正）: G の枠を**常時表示**して存在を知らせる。
+	//   未所持でも「G マッシュ(未)」= このボタンでマッシュ/ボムを撃つ、と分かる（取得で点灯）。
+	//   docs/58 §1d「未取得でも HUD に枠を常時表示し、取得で点灯」。
 	DrawActionIcon(X, Y, TEXT("G"),
-	               P->bMashHeld ? TEXT("マッシュ") : (P->bSemtexHeld ? TEXT("ボム/触") : TEXT("持物")),
-	               (P->bSemtexHeld || P->bMashHeld) ? 1.f : 0.f, P->SemtexChargeT > 0.f,
-	               P->bMashHeld ? FColor(255, 120, 110) : FColor(235, 235, 235),
+	               P->bMashHeld ? TEXT("マッシュ")
+	                            : (P->bSemtexHeld ? TEXT("ボム/触") : TEXT("マッシュ(未)")),
+	               (P->bSemtexHeld || P->bMashHeld) ? 1.f : 0.28f, P->SemtexChargeT > 0.f,
+	               P->bMashHeld ? FColor(255, 120, 110)
+	                            : (P->bSemtexHeld ? FColor(235, 235, 235) : FColor(150, 150, 150)),
 	               RejF(TEXT("G")), RR);
 	X += S + G;
 	DrawActionIcon(X, Y, TEXT("E"), TEXT("シールド"),   // v49 §6: turf 転生（縄張り → 輸送護衛）

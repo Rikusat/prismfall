@@ -77,6 +77,7 @@ private:
 	float FlightT = 0.f;          // 実測滞空（爆発時に予測と突合 = 計器）
 	bool bMarkerOut = false;
 	float GroundZCm = 0.f;
+	float ThrowZ0Cm = 0.f;        // v62 §1c: 投擲原点 Z（深追い防止のクランプ基準）
 	// v45 §3b 時限爆発
 	bool bLanded = false;
 	float FuseT = 0.f;

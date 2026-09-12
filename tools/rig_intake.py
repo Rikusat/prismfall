@@ -55,6 +55,12 @@ ENTRIES = [
      "PE_ACT_HELLHOUND",   # 🔴 正典名 HELLHOUND（Ric 指定）。フォルダ名から導出しない
      os.path.join(REPO, "assets", "ai_processed", "pe_active_motions"),
      True),    # 12 が repo 直読みするので、複製側をここで in-place 化する
+    # 🔴 v62 §5（Ric 配置・四足第2/3体）: prism_deer は 16,410 tris で受理。
+    #    small_Spider は **1,897,400 tris** = 上限超過で [F] 再出力要請中（取込対象外）。
+    (os.path.join(REPO, "assets", "ai_models", "pe_active", "prism_deer"),
+     "PE_ACT_PRISM_DEER",   # 正典名 PRISM_DEER（フォルダ名から）
+     os.path.join(REPO, "assets", "ai_processed", "pe_active_motions"),
+     True),
 ]
 
 

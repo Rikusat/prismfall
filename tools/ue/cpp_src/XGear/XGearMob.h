@@ -49,6 +49,10 @@ public:
 	bool IsLevitating() const { return bLevitating; }
 	// ゲームプレイ寸法[m]（捕獲判定・スコアの分子。リグの境界 A/B 用オーバーライド対応）
 	float GameplaySpanM() const;
+	// 🔴 v62 §1b: 捕獲/命中の判定球 = **描画実体**（活性 PE は ActiveSkel 実バウンズ・
+	//   それ以外は Mesh 実バウンズ）。GetActorLocation + SimpleCollisionRadius だと rig 適用後に
+	//   隠した静的 Mesh の小さいプロキシを測って網が当たらない（v60 §2 の浮遊と同根）。
+	void GetCaptureSphere(FVector& OutCenterW, float& OutRadiusCm) const;
 	int32 ClassIdx() const;   // v47 §5b/§5c: 級 0=S..3=XL（V43 境界）
 	// リグ専用: 境界 A/B（2.19 vs 2.21 級）のために寸法を強制する（0 = 無効・製品挙動不変）
 	void RigSetSpanOverride(float SpanM);

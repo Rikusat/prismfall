@@ -30,6 +30,15 @@
 #   旧 144 万 tris は隔離記録 assets/quarantine/README.md・加工済み複製も除去）。
 PE_ACT_HELLHOUND | Hellhound | M | 2.5 | 2.2 | 3.0 | 1 | 1
 
+# ---- v62 §5 第2体（Ric 配置・PRISM_DEER = L 級・角の量感・大きく遅い・浮上が遅い）----
+#   tris 16,410 / bone 34 / walk 1 本。大は遅い（docs/44 §5 実寸ランク）ので速度 2.5→2.0。
+#   span 3.0(M)→4.0(L)・的 2.2→3.2。浮上時間は §2a の級表（L）が担う。
+PE_ACT_PRISM_DEER | Prism Deer | L | 2.0 | 3.2 | 4.0 | 1 | 1
+
+# ---- v62 §5 第3体（Ric 配置・SMALL_SPIDER = S 級）: 🔴 tris 1,897,400 = 上限超過 →
+#   [F] Ric へ再出力要請（≤10万目安・現行は Interchange クラッシュ確実）。届いたら下行を有効化:
+# PE_ACT_SMALL_SPIDER | Small Spider | S | 3.0 | 1.6 | 2.2 | 1 | 1
+
 # ---- 汎用性の実証（docs/51 §2b「1 行で登場」）: 同一 rig を別 KEY で登場させるダミー個体。
 #      受け入れ経路が**個体名に依存しない**ことの機械証明。Ric の次の個体が届いたら
 #      この行を消して本物の行に置き換えるだけでよい。
