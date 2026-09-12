@@ -89,7 +89,8 @@ REPORT v62-2 — docs/58 §4 王の降臨（実装完了・受理待ち）+ B-0 
   【級割当（B-3）】✅ HELLHOUND=M(3.0m) / PRISM_DEER=L(4.0m) / SMALL_SPIDER=S（再出力待ち・保留）
   【ベンチ 8/8】✅ ALL PASS（accel/turn/dash/burst/bounce/grind/nan0/smoke_end・BuildTag v62-2）
   【NaN】✅ 0（全スモーク）  【版間(タイトル凍結)】✅ **タイトル t08 = 1.00×/0.99×/1.00×（画素一致・凍結維持）**
-  【冷ラン(KING_01 新規取込)】〔COLD 実行中〕
+  【冷ラン(KING_01 新規取込)】✅ **KING_01_ai.uasset を冷スタートから生成**（新 KEY が素の状態で
+        取込できる = 02_import KEYS 登録が効く）。残り工程（12 guardian motions + smoke）は v62 非関与
 
 ================================================================================
 ■ docs/56 検査4類型の自己適用
