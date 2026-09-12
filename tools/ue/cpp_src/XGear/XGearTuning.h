@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v62-2 (2026-09-12 docs/58 続: §4王の降臨(AXGearKing/宝珠10=3発で割る→落下→金XL捕獲Mob→高得点・視線8s高速巡回→王自身の執行ExecuteKill・KING_01=19485tris静的16m conform・退去/蓋全開/6:00帰還) + B-0弾体=エネルギー弾(流線発光楕円体+曳光0.65m・面取りなし・ShotEnergy既定1・BLADE_01退役・ゲート幾何6.9) + §2b大PE存在感(足元光環脈動+結晶回転・柱球禁止) + §3外縁封鎖(4:00出現→3段縮小→5:00最小36m→降臨・外側RPM急減衰=執行のみ・紫の光壁) ‖ 第1段: §1不具合4件を実描画で同定してから直す(§1完了まで§3/§4不着手) §1a弾体SHARD3度目=ゲートがregistry値を見て描画物を見ていない→xgear.ShotHoldで弾を静止させ飛行中の描画を実RHIで画素同定→LogVisualSlotIdentityを描画メッシュ実体(頂点数/バウンズ)照合へ §1b HELLHOUNDバルーン欠落+ネット無判定→判定をActiveSkel実バウンズへ §1cセムテックス不爆+意匠(docs/55§7ケース/棒全廃・本体内部発光・拡大) §1dマッシュ不在+G枠常時表示 §2浮上勾配/大PE存在感 §3外縁封鎖 §4王の降臨(宝珠)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v62-4 (2026-09-13 docs/58 §4 不合格3件根治: §1退去=毎tick掃討(PE+Guardian(Warden別クラス)+Luna・治世census持続ゼロ・Shell1実測PE0/Guardian0/Luna0) §2物理封鎖=最小リング出られない(毎tickクランプ+押込・封鎖外0) §3高度=カメラ-65°見下ろしで見える8mへ(CFG xgear.KingHoverAlt・白飛び是正・全身は[Q]7) §4宝珠報酬=金XL(4.49m) ‖ v62-2 続: §4王の降臨(AXGearKing/宝珠10=3発で割る→落下→金XL捕獲Mob→高得点・視線8s高速巡回→王自身の執行ExecuteKill・KING_01=19485tris静的16m conform・退去/蓋全開/6:00帰還) + B-0弾体=エネルギー弾(流線発光楕円体+曳光0.65m・面取りなし・ShotEnergy既定1・BLADE_01退役・ゲート幾何6.9) + §2b大PE存在感(足元光環脈動+結晶回転・柱球禁止) + §3外縁封鎖(4:00出現→3段縮小→5:00最小36m→降臨・外側RPM急減衰=執行のみ・紫の光壁) ‖ 第1段: §1不具合4件を実描画で同定してから直す(§1完了まで§3/§4不着手) §1a弾体SHARD3度目=ゲートがregistry値を見て描画物を見ていない→xgear.ShotHoldで弾を静止させ飛行中の描画を実RHIで画素同定→LogVisualSlotIdentityを描画メッシュ実体(頂点数/バウンズ)照合へ §1b HELLHOUNDバルーン欠落+ネット無判定→判定をActiveSkel実バウンズへ §1cセムテックス不爆+意匠(docs/55§7ケース/棒全廃・本体内部発光・拡大) §1dマッシュ不在+G枠常時表示 §2浮上勾配/大PE存在感 §3外縁封鎖 §4王の降臨(宝珠)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -1577,7 +1577,9 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	{
 		constexpr float KingSpanM        = 16.0f;   // 本体の差し渡し[m]（ランタイム正規化の目標 = 不具合36 同法）
 		constexpr float KingSkyAltM      = 180.0f;  // 降臨開始高度（天空の蓋の高さ帯）
-		constexpr float KingHoverAltM    = 34.0f;   // ホバー高度（本体中心。低く = 宝珠が画角/射程に入る）
+		constexpr float KingHoverAltM    = 8.0f;    // 🔴 v62-4 §3: ホバー高度[m]（本体中心）。カメラは -65°
+		//   見下ろし固定（見上げ不可）→ 高いと映らない（旧 34m = Ric 実描画で不可視）。低く = 王体の下部が
+		//   画角に入る。全身可視は down-cam と 16m威容 の緊張（[Q]7）。cvar xgear.KingHoverAlt で実描画確定。
 		constexpr float KingDescendSec   = 30.0f;   // 降臨演出（5:00→5:30）
 		constexpr float KingReturnSec    = 8.0f;    // 帰還上昇（6:00 の蓋閉じ）
 		constexpr float KingBobAmpM      = 1.6f;    // 浮遊の上下動 振幅[m]
@@ -1630,6 +1632,10 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float RingWallHM     = 16.0f;   // 光の壁の高さ[m]（地面から立ち上がる帯）
 		constexpr float RingRpmShockPS = 0.30f;   // 外側の RPM 急減衰（毎秒のショック量 = 失速へ押す）
 		constexpr float RingWallGlowK  = 1.6f;    // 壁の発光（紫・translucent 加算）
+		// 🔴 v62-4 §2（Ric 裁定・物理封鎖）: 王の降臨(5:00)と同時に最小リングを**出られない**壁にする。
+		//   4:00〜5:00 の縮小中は封鎖しない（出入り可・§2b.2 帰還可能性は維持）。帰還(6:00)で解除。
+		constexpr float RingBlockMarginM = 1.5f;  // 判定厚（内縁からこの分内側へクランプ）
+		constexpr float RingPushMps      = 18.0f; // 外側に居た機体を内へ押し込む速度[m/s]（CFG）
 	}
 
 	// ================= 🔴 v45 turf v2「狩場の私有化」（docs/45 §6 / docs/31 v5）=================

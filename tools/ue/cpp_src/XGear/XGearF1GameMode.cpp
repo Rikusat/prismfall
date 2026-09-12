@@ -2401,6 +2401,11 @@ void AXGearF1GameMode::SetMarked(AXGearPawn* P, const TCHAR* Why)
 	{
 		return;
 	}
+	// 🔴 v62-4 §1: 王の治世中は既存のマーク/Luna 召喚を止める（王の視線が執行を担う = Luna 退去の維持）。
+	if (bKingReign)
+	{
+		return;
+	}
 	P->bMarked = true;
 	P->MarkLeftSec = V57::MarkGraceSec;
 	GazeTarget = P;
@@ -4225,25 +4230,109 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		const FVector RC = RingWall.IsValid() ? RingWall->GetActorLocation() : FVector::ZeroVector;
 		K->SetOuterInfo(RC, bRingActive ? RingRadiusM : -1.f);
 	}
+	// 🔴 v62-4 §1: 治世中は**毎 tick 掃討**（一度きりでは再充填・Guardian 漏れ = 不合格1）。
+	if (bKingReign)
+	{
+		KingBanish();   // PE/Guardian/Luna を持続的にゼロへ（金 XL 獲物は残す）
+		// 🔴 v62-4 §2（Ric 裁定・物理封鎖）: 最小リングは**出られない**。外側の機体は内へ押し込む
+		//   （閉じ込め即死の禁止 = 殺さず押す・弦封鎖の対称形）。降臨(5:00)〜帰還(6:00) の間のみ。
+		{
+			const FVector C = RingWall.IsValid() ? RingWall->GetActorLocation() : FVector::ZeroVector;
+			const float Rin = FMath::Max(10.f, RingRadiusM) - V62R::RingBlockMarginM;   // 内縁[m]
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+			{
+				AXGearPawn* P = *It;
+				if (!P || P->IsDying()) { continue; }
+				const FVector L = P->GetActorLocation();
+				const float DM = FVector::Dist2D(L, C) / M2CM;
+				if (DM > Rin)
+				{
+					FVector Out = FVector(L.X - C.X, L.Y - C.Y, 0.f).GetSafeNormal();
+					if (Out.IsNearlyZero()) { Out = FVector(1.f, 0.f, 0.f); }
+					// 押し込み: 内向きへ RingPushMps で寄せ、内縁を越えないハードクランプ（= 出られない）。
+					const float StepCm = V62R::RingPushMps * M2CM * Dt;
+					const float NewDM = FMath::Max(0.f, DM - StepCm / M2CM);
+					const float ClampDM = FMath::Min(NewDM, Rin);   // 内縁で頭打ち
+					const FVector NL = C + Out * (ClampDM * M2CM);
+					P->SetActorLocation(FVector(NL.X, NL.Y, L.Z));
+				}
+			}
+		}
+		// 持続ゼロの機械証明（10s ごと census。「退去イベント」でなく「治世中の在庫」を測る = docs/56）
+		KingReignCensusT -= Dt;
+		if (KingReignCensusT <= 0.f)
+		{
+			KingReignCensusT = 10.f;
+			int32 NPe = 0, NGuard = 0, NReward = 0;
+			for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+			{
+				if (!It->IsValidLowLevelFast() || It->MobState == EMobState::Dead) { continue; }
+				if (It->bKingOrbReward) { ++NReward; }
+				else if (!It->IsLevitating()) { ++NPe; }
+			}
+			for (TActorIterator<AXGearWarden> Wi(GetWorld()); Wi; ++Wi)
+			{
+				if (Wi->IsValidLowLevelFast() && !Wi->IsHidden()) { ++NGuard; }
+			}
+			const bool bLuna = Luna.IsValid();
+			// §2 封鎖の実測: 最小リング外に居る機体数（押し込みが効いていれば 0 = 出られない）
+			const FVector C = RingWall.IsValid() ? RingWall->GetActorLocation() : FVector::ZeroVector;
+			const float Rout = FMath::Max(10.f, RingRadiusM);
+			int32 NOutside = 0;
+			for (TActorIterator<AXGearPawn> Pi(GetWorld()); Pi; ++Pi)
+			{
+				if (Pi->IsValidLowLevelFast() && !Pi->IsDying()
+				    && FVector::Dist2D(Pi->GetActorLocation(), C) / M2CM > Rout + 0.5f)
+				{
+					++NOutside;
+				}
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KING] 治世 census t=%.0fs: 生態PE %d / Guardian %d / Luna %d（%s）| 王の獲物 %d | "
+			            "封鎖外の機体 %d（%s・最小R %.0fm）"),
+			       T, NPe, NGuard, bLuna ? 1 : 0,
+			       (NPe == 0 && NGuard == 0 && !bLuna) ? TEXT("✅ 場は空") : TEXT("🔴 残存"), NReward,
+			       NOutside, (NOutside == 0) ? TEXT("✅ 出られない") : TEXT("🔴 外に居る"), Rout);
+		}
+	}
 }
 
-// 王の治世: PE・Guardian（巣）・Luna をフィールドから退去（光になって消える = docs/58 §4a）。
+// 王の治世: PE・Guardian（Warden）・Luna をフィールドから退去（光になって消える = docs/58 §4a）。
+// 🔴 v62-4: **毎 tick の掃討**（一度きりでは湧き/リサイクルで再充填され、Guardian は別クラスで漏れた
+//   = 不合格1 の真因）。PE(AXGearMob)・**Guardian(AXGearWarden)**・Luna を持続的にゼロへ。
+//   王の宝珠の金 XL 捕獲 Mob（bKingOrbReward）と浮上輸送中は**残す**（王の獲物）。
 void AXGearF1GameMode::KingBanish()
 {
-	int32 NPe = 0;
+	int32 NPe = 0, NGuard = 0;
 	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
 	{
 		AXGearMob* M = *It;
 		if (!M || M->MobState == EMobState::Dead) { continue; }
-		if (M->IsLevitating()) { continue; }   // 捕獲中の 1 体は最後の得点を許す（落とさない）
+		if (M->bKingOrbReward || M->IsLevitating()) { continue; }   // 王の獲物・輸送中は残す
 		AXGearShardBurst::SpawnBurst(GetWorld(), M->GetActorLocation() + FVector(0, 0, 80.f),
-		                             FLinearColor(1.4f, 1.9f, 2.4f), 0.4f);   // 光になって消える
+		                             FLinearColor(1.4f, 1.9f, 2.4f), 0.4f);
 		M->Destroy();
 		++NPe;
 	}
-	if (AXGearLunaMater* L = Luna.Get()) { L->Dismiss(TEXT("王の降臨（Luna 退去）")); }
-	UE_LOG(LogTemp, Warning,
-	       TEXT("[KING] 退去: PE/Guardian %d 体が光になって消える + Luna 退去（フィールドは王のもの）"), NPe);
+	// 🔴 Guardian = AXGearWarden（AXGearMob とは別クラス = 前回の掃討漏れ）。隠す + 挙動/判定を止める。
+	for (TActorIterator<AXGearWarden> Wi(GetWorld()); Wi; ++Wi)
+	{
+		AXGearWarden* W = *Wi;
+		if (!W || W->IsHidden()) { continue; }
+		AXGearShardBurst::SpawnBurst(GetWorld(), W->GetActorLocation() + FVector(0, 0, 120.f),
+		                             FLinearColor(1.4f, 1.9f, 2.4f), 0.6f);
+		W->SetActorHiddenInGame(true);
+		W->SetActorEnableCollision(false);
+		W->SetActorTickEnabled(false);   // 巡回/執行を止める = 光になって消える
+		++NGuard;
+	}
+	if (AXGearLunaMater* L = Luna.Get()) { L->Dismiss(TEXT("王の降臨（Luna 退去）")); Luna = nullptr; }
+	if (NPe > 0 || NGuard > 0)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] 退去: PE %d + Guardian(Warden) %d が光になって消える + Luna 退去（治世 = 場は空）"),
+		       NPe, NGuard);
+	}
 }
 
 // 🔴 v62 §3（docs/58）: 時刻 → 封鎖半径。4:00 出現 → 3 段（各 20s・先頭 5s は予告で縮まない）→ 5:00 最小。

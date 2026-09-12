@@ -30,6 +30,13 @@ static FAutoConsoleVariableRef CVarXGearKingOuterBias(
 	TEXT("xgear.KingOuterBias"), GXGearKingOuterBias,
 	TEXT("v62 §3 [Q]2: 1=封鎖外側の機体を視線最優先（既定）/ 0=ランダム（陰性対照）"), ECVF_Default);
 
+// 🔴 v62-4 §3（Ric 裁定・王の高度是正）: カメラは -65° 見下ろし固定（見上げ不可）。高い王は原理的に
+//   映らない → **低くホバーさせる**。CFG（実描画で確定・Ric 最終）。既定は「見える高さ」へ是正。
+static float GXGearKingHoverAlt = -1.f;   // -1 = 設計値 V62K::KingHoverAltM を使う
+static FAutoConsoleVariableRef CVarXGearKingHoverAlt(
+	TEXT("xgear.KingHoverAlt"), GXGearKingHoverAlt,
+	TEXT("v62-4 §3: 王のホバー高度[m]（-1=設計値）。-65° 見下ろしカメラで全身が入る低さへ"), ECVF_Default);
+
 static UStaticMesh* LoadAIMesh(const TCHAR* Path)
 {
 	TArray<FAssetData> Found;
@@ -166,7 +173,8 @@ AXGearKing* AXGearKing::SpawnKing(UWorld* W, const FVector& CenterGround)
 	{
 		K->CenterGroundW = CenterGround;
 		K->SkyZCm = Start.Z;
-		K->HoverZCm = CenterGround.Z + V62K::KingHoverAltM * M2CM;
+		const float HoverM = (GXGearKingHoverAlt >= 0.f) ? GXGearKingHoverAlt : V62K::KingHoverAltM;
+		K->HoverZCm = CenterGround.Z + HoverM * M2CM;
 	}
 	return K;
 }
@@ -198,8 +206,14 @@ void AXGearKing::BeginPlay()
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[KING] 🔴 KING_01 未取込 → プロキシ（Cube）で降臨（content 取込で本体へ差し替わる）"));
 	}
-	BodyMid = XGearMakeGlowMid(this, FLinearColor(1.0f, 0.78f, 0.42f), 1.1f);   // 琥珀〜金
-	if (BodyMid) { Body->SetMaterial(0, BodyMid); }
+	// 🔴 v62-4 §3: 取込メッシュの素マテリアル（白）が形を白飛びさせていた → **全スロット**を琥珀 glow へ
+	//   置換（球体禁止法 = glow が形を呑まないよう控えめ 0.9）。
+	BodyMid = XGearMakeGlowMid(this, FLinearColor(1.0f, 0.72f, 0.34f), 0.9f);   // 琥珀〜金（控えめ）
+	if (BodyMid)
+	{
+		const int32 NumMat = Body->GetNumMaterials();
+		for (int32 mi = 0; mi < FMath::Max(1, NumMat); ++mi) { Body->SetMaterial(mi, BodyMid); }
+	}
 
 	// 眼: 追従する光の瞳（蓋の眼の作法を流用 = 瞳＋発光）。
 	if (UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
@@ -317,6 +331,7 @@ void AXGearKing::OnOrbBroken(AXGearKingOrb* Orb)
 			ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn))
 	{
 		M->ModelKey = TEXT("MON_CRUSHER_TITAN");   // XL 級（150 点級）
+		M->bKingOrbReward = true;                  // 🔴 v62-4: 退去掃討の対象外（王の獲物として残す）
 		M->FinishSpawning(Tf);
 		M->RespecModel(TEXT("MON_CRUSHER_TITAN"), &Land);
 		M->MakeGoldPermanent();                    // 金 ×3 = ラストゴールドと同格・独占しにくい複数個
@@ -486,7 +501,7 @@ void AXGearKing::Tick(float Dt)
 		{
 			EyeLit->SetWorldLocation(EyeW);
 			const bool bMarked = Marked.IsValid();
-			EyeLit->SetIntensity(bMarked ? 90000.f : 42000.f);
+			EyeLit->SetIntensity(bMarked ? 9000.f : 4500.f);   // v62-4 §3: 白飛び是正（旧 90000 = 形を呑む）
 			// 執行が近いほど瞳が鋭く（猶予の可視化 = 情報であって計器の嘘ではない）
 			EyeLit->SetLightColor(bMarked && GraceLeft < 3.f
 				? FLinearColor(1.0f, 0.5f, 0.18f) : FLinearColor(1.0f, 0.72f, 0.30f));
