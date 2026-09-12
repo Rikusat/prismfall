@@ -3921,7 +3921,10 @@ void AXGearF1GameMode::V43RespawnSpec(AXGearMob* Mob, FString& OutKey, FVector& 
 		//   小（S/M）= 管轄外（安全地帯に安い獲物）/ 大（L/XL）= 管轄内に稀（危険地帯に高い獲物）。
 		//   収斂（v49 §3b）で巣が統合されると大物の湧き場所が中央へ集約 = 終盤の凝縮が強まる。
 		const bool bBig = (BestCls >= 2);
-		const float NestP = bMerged ? (bBig ? 0.85f : 0.25f)
+		// 🔴 v62 §3 [Q]3（docs/58 §3）: **封鎖後は統合巣 100%**（散在 0 = 85/15 の残置を根絶 = 壺が閉じる）。
+		//   封鎖前は従来（統合 85/25 / 統合前 V52 級別）。
+		const float NestP = bRingActive ? 1.0f
+		                  : bMerged ? (bBig ? 0.85f : 0.25f)
 		                            : (bBig ? V52::BigInNestK : V52::SmallInNestK);
 		if (FMath::FRand() < NestP)
 		{
@@ -4200,6 +4203,9 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		}
 		KingBoss = AXGearKing::SpawnKing(GetWorld(), Center);
 		KingBanish();
+		// テスト（KingBossNow 前倒し）時は封鎖を併存させ、[Q]2 外側視線を測れるようにする。
+		//   65m = 機体が内/外に混在する測定用半径（本番の最小 36m だと殆どが外側で OFF/ON 差が出ない）。
+		if (GXGearKingBossNow > 0.f) { bRingActive = true; RingRadiusM = 65.f; }
 		if (AXGearKingLid* L = LidActor.Get()) { L->SetForceOpen(true); }   // 蓋が全開 = 降臨の穴
 		Announce(3, TEXT("王が降りた"));
 		UE_LOG(LogTemp, Warning,
@@ -4212,6 +4218,12 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		bV62KingReturned = true;
 		if (AXGearKing* K = KingBoss.Get()) { K->BeginReturn(); }
 		if (AXGearKingLid* L = LidActor.Get()) { L->SetForceOpen(false); }
+	}
+	// 🔴 v62 §3 [Q]2: 封鎖リングの中心/半径を王へ渡す（外側の機体を視線が最優先する）。
+	if (AXGearKing* K = KingBoss.Get())
+	{
+		const FVector RC = RingWall.IsValid() ? RingWall->GetActorLocation() : FVector::ZeroVector;
+		K->SetOuterInfo(RC, bRingActive ? RingRadiusM : -1.f);
 	}
 }
 

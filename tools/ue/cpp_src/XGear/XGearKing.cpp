@@ -23,6 +23,13 @@ static FAutoConsoleVariableRef CVarXGearKingGazeOff(
 	TEXT("xgear.KingGazeOff"), GXGearKingGazeOff,
 	TEXT("v62 §4 陰性対照: 1=王の視線捕捉を停止（執行が視線駆動である証明用）"), ECVF_Cheat);
 
+// 🔴 v62 §3 [Q]2（docs/58 §3）: 封鎖外側の機体を視線が最優先（外に居る=見られやすい圧・RPM 減衰と併存）。
+//   1 = 外側最優先（既定）/ 0 = 従来のランダム巡回（OFF/ON で被視認差を実測する陰性対照）。
+static int32 GXGearKingOuterBias = 1;
+static FAutoConsoleVariableRef CVarXGearKingOuterBias(
+	TEXT("xgear.KingOuterBias"), GXGearKingOuterBias,
+	TEXT("v62 §3 [Q]2: 1=封鎖外側の機体を視線最優先（既定）/ 0=ランダム（陰性対照）"), ECVF_Default);
+
 static UStaticMesh* LoadAIMesh(const TCHAR* Path)
 {
 	TArray<FAssetData> Found;
@@ -333,8 +340,10 @@ void AXGearKing::BeginReturn()
 	Orbs.Reset();
 	Marked = nullptr;
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[KING] 帰還開始 — 王は天へ戻る（蓋が閉じる）/ 帳簿: 宝珠 割れ %d / 王の執行 %d 回"),
-	       OrbsBroken, Executions);
+	       TEXT("[KING] 帰還開始 — 王は天へ戻る（蓋が閉じる）/ 帳簿: 宝珠 割れ %d / 王の執行 %d 回 / "
+	            "視線 外側 %d・内側 %d（[Q]2 = 外側最優先 %s）"),
+	       OrbsBroken, Executions, MarksOutside, MarksInside,
+	       GXGearKingOuterBias ? TEXT("ON") : TEXT("OFF"));
 }
 
 void AXGearKing::UpdateGaze(float Dt)
@@ -354,23 +363,36 @@ void AXGearKing::UpdateGaze(float Dt)
 		if (CycleT >= V62K::KingGazeCycleSec)
 		{
 			CycleT = 0.f;
-			TArray<AXGearPawn*> Cand;
+			TArray<AXGearPawn*> Cand;      // 射程内 全候補
+			TArray<AXGearPawn*> Outside;   // 封鎖外側（[Q]2 = 最優先）
 			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 			{
 				AXGearPawn* P = *It;
 				if (!P || P->IsDying()) { continue; }
-				if (FVector::Dist2D(P->GetActorLocation(), BodyLoc()) / M2CM <= V62K::KingGazeReachM)
+				if (FVector::Dist2D(P->GetActorLocation(), BodyLoc()) / M2CM > V62K::KingGazeReachM)
 				{
-					Cand.Add(P);
+					continue;
+				}
+				Cand.Add(P);
+				if (OuterRingRM > 0.f
+				    && FVector::Dist2D(P->GetActorLocation(), OuterCenter) / M2CM > OuterRingRM)
+				{
+					Outside.Add(P);   // 封鎖外側 = 見られやすい
 				}
 			}
-			if (Cand.Num() > 0)
+			// [Q]2（docs/58 §3）: 外側が居れば最優先で捕捉（重み最大化）。OuterBias 0 = ランダム（陰性対照）。
+			const bool bUseOuter = (GXGearKingOuterBias != 0) && (Outside.Num() > 0);
+			TArray<AXGearPawn*>& Pool = bUseOuter ? Outside : Cand;
+			if (Pool.Num() > 0)
 			{
-				Marked = Cand[FMath::RandRange(0, Cand.Num() - 1)];
+				Marked = Pool[FMath::RandRange(0, Pool.Num() - 1)];
 				GraceLeft = V62K::KingGazeGraceSec;
+				const bool bMarkOutside = (OuterRingRM > 0.f)
+					&& (FVector::Dist2D(Marked->GetActorLocation(), OuterCenter) / M2CM > OuterRingRM);
+				if (bMarkOutside) { ++MarksOutside; } else { ++MarksInside; }
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[KING] 視線捕捉 %s — 猶予 %.0fs（なすりつけよ・切れれば王が執行）"),
-				       *Marked->GetName(), GraceLeft);
+				       TEXT("[KING] 視線捕捉 %s（%s）— 猶予 %.0fs（なすりつけよ・切れれば王が執行）"),
+				       *Marked->GetName(), bMarkOutside ? TEXT("封鎖外側=最優先") : TEXT("内側"), GraceLeft);
 			}
 		}
 	}

@@ -74,6 +74,8 @@ public:
 	bool TryShootOrb(const FVector& A, const FVector& B, AActor* Shooter);
 	// 宝珠が割れた → 落下する金 XL 捕獲 Mob を地面に生成（既存のネット捕獲経済へ接続）。
 	void OnOrbBroken(AXGearKingOrb* Orb);
+	// 🔴 v62 §3 [Q]2（docs/58 §3）: 封鎖リングの中心/半径を渡す（外側の機体を視線が最優先する）。
+	void SetOuterInfo(const FVector& Center, float RingRM) { OuterCenter = Center; OuterRingRM = RingRM; }
 
 	virtual void Tick(float Dt) override;
 
@@ -107,4 +109,9 @@ protected:
 	bool bOrbsSpawned = false;
 	int32 OrbsBroken = 0;      // 割れた宝珠の総数（経済の帳簿）
 	int32 Executions = 0;      // 王の執行回数（帳簿）
+	// 🔴 v62 §3 [Q]2: 封鎖外側の優先。OuterRingRM > 0 のとき外側の機体を最優先で捕捉。
+	FVector OuterCenter = FVector::ZeroVector;
+	float OuterRingRM = -1.f;
+	int32 MarksOutside = 0;    // 外側を捕捉した回数（OFF/ON の被視認差の実測）
+	int32 MarksInside = 0;     // 内側を捕捉した回数
 };
