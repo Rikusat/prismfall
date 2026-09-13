@@ -4230,6 +4230,15 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		const FVector RC = RingWall.IsValid() ? RingWall->GetActorLocation() : FVector::ZeroVector;
 		K->SetOuterInfo(RC, bRingActive ? RingRadiusM : -1.f);
 	}
+	// 🔴 v62-4a [Q]7=(c): 王の刻（降臨〜帰還前）のみ、プレイヤーのカメラ仰角操作を許可する。
+	//   帰還（bV62KingReturned）で不許可 → 各機の -65° 固定へ補間復帰（王だけが見上げる対象）。
+	{
+		const bool bElev = bKingReign && !bV62KingReturned;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			if (It->IsValidLowLevelFast()) { It->SetBossElevAllowed(bElev); }
+		}
+	}
 	// 🔴 v62-4 §1: 治世中は**毎 tick 掃討**（一度きりでは再充填・Guardian 漏れ = 不合格1）。
 	if (bKingReign)
 	{

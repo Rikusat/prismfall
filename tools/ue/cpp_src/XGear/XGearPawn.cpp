@@ -3986,9 +3986,26 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 		else if (LidGazeT < 0.6f) { K = FMath::Max(0.f, LidGazeT / 0.6f); }
 		LidPitch = V51::LidGazePitch * FMath::SmoothStep(0.f, 1.f, K);
 	}
+	// 🔴 v62-4a [Q]7=(c)（Ric 裁定）: 王の刻のみカメラ仰角を許可（-65° 固定 → -65°〜-15°）。
+	//   許可中はマウス Y で仰角を操作（累積）。不許可（帰還後）は -65° へ**補間**復帰（カット禁止）。
+	//   降臨で強制変更はしない = 操作可能になるだけ。ヨー・走行・射線は不変。
+	if (bBossElevAllowed)
+	{
+		if (APlayerController* BPC = Cast<APlayerController>(GetController()))
+		{
+			float bdx = 0.f, bdy = 0.f;
+			BPC->GetInputMouseDelta(bdx, bdy);
+			BossCamPitchOff = FMath::Clamp(BossCamPitchOff + (-bdy) * V62K::KingCamPitchSens,
+			                               0.f, V62K::KingCamPitchMaxDeg);
+		}
+	}
+	else if (BossCamPitchOff > 0.f)
+	{
+		BossCamPitchOff = FMath::Max(0.f, BossCamPitchOff - V62K::KingCamPitchReturnDps * Dt);
+	}
 	const float Pitch = (GXGearCamPitch > -900.f)
 		? GXGearCamPitch
-		: PresetPitch + LeanPitch + LidPitch
+		: PresetPitch + LeanPitch + LidPitch + BossCamPitchOff
 		  + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
 	// ドリフトバンクも CamV2 でのみ
 	const float RollTgt = (bDyn && bHndDrifting) ? -HndSteer * CAM_DriftBankDeg : 0.f;

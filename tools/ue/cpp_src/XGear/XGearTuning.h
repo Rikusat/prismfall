@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v62-4 (2026-09-13 docs/58 §4 不合格3件根治: §1退去=毎tick掃討(PE+Guardian(Warden別クラス)+Luna・治世census持続ゼロ・Shell1実測PE0/Guardian0/Luna0) §2物理封鎖=最小リング出られない(毎tickクランプ+押込・封鎖外0) §3高度=カメラ-65°見下ろしで見える8mへ(CFG xgear.KingHoverAlt・白飛び是正・全身は[Q]7) §4宝珠報酬=金XL(4.49m) ‖ v62-2 続: §4王の降臨(AXGearKing/宝珠10=3発で割る→落下→金XL捕獲Mob→高得点・視線8s高速巡回→王自身の執行ExecuteKill・KING_01=19485tris静的16m conform・退去/蓋全開/6:00帰還) + B-0弾体=エネルギー弾(流線発光楕円体+曳光0.65m・面取りなし・ShotEnergy既定1・BLADE_01退役・ゲート幾何6.9) + §2b大PE存在感(足元光環脈動+結晶回転・柱球禁止) + §3外縁封鎖(4:00出現→3段縮小→5:00最小36m→降臨・外側RPM急減衰=執行のみ・紫の光壁) ‖ 第1段: §1不具合4件を実描画で同定してから直す(§1完了まで§3/§4不着手) §1a弾体SHARD3度目=ゲートがregistry値を見て描画物を見ていない→xgear.ShotHoldで弾を静止させ飛行中の描画を実RHIで画素同定→LogVisualSlotIdentityを描画メッシュ実体(頂点数/バウンズ)照合へ §1b HELLHOUNDバルーン欠落+ネット無判定→判定をActiveSkel実バウンズへ §1cセムテックス不爆+意匠(docs/55§7ケース/棒全廃・本体内部発光・拡大) §1dマッシュ不在+G枠常時表示 §2浮上勾配/大PE存在感 §3外縁封鎖 §4王の降臨(宝珠)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v62-4a (2026-09-13 [Q]7=(c) 王の刻限定カメラ仰角(-65°固定→-65〜-15°操作可・マウスY・降臨で強制せず・帰還で補間復帰・照準/走行不変・CFG KingCamPitch*) + docs/56§1b 在庫測定の原理昇格(イベント✅≠状態・census で持続を測る) + [Q]6 match-time 基準(docs/58冒頭) + docs/59 候補台帳 ‖ v62-4: §1退去=毎tick掃討(PE+Guardian(Warden別クラス)+Luna・治世census持続ゼロ・Shell1実測PE0/Guardian0/Luna0) §2物理封鎖=最小リング出られない(毎tickクランプ+押込・封鎖外0) §3高度=カメラ-65°見下ろしで見える8mへ(CFG xgear.KingHoverAlt・白飛び是正・全身は[Q]7) §4宝珠報酬=金XL(4.49m) ‖ v62-2 続: §4王の降臨(AXGearKing/宝珠10=3発で割る→落下→金XL捕獲Mob→高得点・視線8s高速巡回→王自身の執行ExecuteKill・KING_01=19485tris静的16m conform・退去/蓋全開/6:00帰還) + B-0弾体=エネルギー弾(流線発光楕円体+曳光0.65m・面取りなし・ShotEnergy既定1・BLADE_01退役・ゲート幾何6.9) + §2b大PE存在感(足元光環脈動+結晶回転・柱球禁止) + §3外縁封鎖(4:00出現→3段縮小→5:00最小36m→降臨・外側RPM急減衰=執行のみ・紫の光壁) ‖ 第1段: §1不具合4件を実描画で同定してから直す(§1完了まで§3/§4不着手) §1a弾体SHARD3度目=ゲートがregistry値を見て描画物を見ていない→xgear.ShotHoldで弾を静止させ飛行中の描画を実RHIで画素同定→LogVisualSlotIdentityを描画メッシュ実体(頂点数/バウンズ)照合へ §1b HELLHOUNDバルーン欠落+ネット無判定→判定をActiveSkel実バウンズへ §1cセムテックス不爆+意匠(docs/55§7ケース/棒全廃・本体内部発光・拡大) §1dマッシュ不在+G枠常時表示 §2浮上勾配/大PE存在感 §3外縁封鎖 §4王の降臨(宝珠)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -1601,6 +1601,11 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float KingGazeGraceSec = 8.0f;    // 猶予（なすりつけ可能だが短い）
 		constexpr float KingGazeCycleSec = 3.0f;    // 標的の高速巡回（再選択間隔）
 		constexpr float KingGazeReachM   = 130.0f;  // 視線が届く範囲（外縁封鎖リング相当）
+		// 🔴 v62-4a [Q]7=(c)（Ric 裁定）: 王の刻のみカメラ仰角を許可（-65° 固定 → -65°〜-15°）。
+		//   王だけが「見上げる対象」= カメラ規約の例外（格の表現）。降臨で強制せず操作可になるだけ・帰還で復帰。
+		constexpr float KingCamPitchMaxDeg   = 50.0f;  // ピッチ offset 上限（-65+50 = -15°）
+		constexpr float KingCamPitchSens     = 0.22f;  // マウス Y → 仰角の感度
+		constexpr float KingCamPitchReturnDps = 55.0f; // 帰還時の -65° 復帰速度[deg/s]（補間・カット禁止）
 		constexpr float KingOrbShootRM   = 50.0f;   // bot が宝珠を撃つ距離（弾の射程 66m 内 = 届く距離で撃つ）
 		constexpr float KingSeekRingM    = 24.0f;   // ボス戦で bot が王を囲む半径（宝珠が射程内に入る位置）
 	}

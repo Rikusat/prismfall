@@ -487,6 +487,10 @@ public:
 	void SetChasedByWarden(AActor* Warden, bool bChased);
 	void TakeClashDamage(float HpAmount);          // §2.2 適用（pvp_damage_floor で 0 には落ちない）
 	void ExecuteKill(AActor* Executor);            // WARDEN の執行（HP=0 → シャード散布 → respawn）
+	// 🔴 v62-4a [Q]7=(c): 王の刻のみカメラ仰角を許可（GameMode が bKingReign 中に true）。
+	void SetBossElevAllowed(bool bAllowed) { bBossElevAllowed = bAllowed; }
+	float BossCamPitchOff = 0.f;   // 仰角 offset（0〜KingCamPitchMaxDeg・-65 に加算）
+	bool bBossElevAllowed = false;
 	void GrantCrystal();                            // §9 crystal_*
 	void GrantShard();                              // docs/15 §3（drop 読み替え）
 
