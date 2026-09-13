@@ -25,10 +25,12 @@ static FAutoConsoleVariableRef CVarXGearKingGazeOff(
 
 // 🔴 v62 §3 [Q]2（docs/58 §3）: 封鎖外側の機体を視線が最優先（外に居る=見られやすい圧・RPM 減衰と併存）。
 //   1 = 外側最優先（既定）/ 0 = 従来のランダム巡回（OFF/ON で被視認差を実測する陰性対照）。
-static int32 GXGearKingOuterBias = 1;
+// 🔴 v62-7（Ric 裁定）: §3 外縁封鎖の撤廃に伴い**既定 0（外側優先なし = ランダム巡回）**へ退役
+//   （封鎖リングが無い以上「外側」の概念が消滅）。1 = 旧挙動（ロールバック・§3 復活時のみ意味を持つ）。
+static int32 GXGearKingOuterBias = 0;
 static FAutoConsoleVariableRef CVarXGearKingOuterBias(
 	TEXT("xgear.KingOuterBias"), GXGearKingOuterBias,
-	TEXT("v62 §3 [Q]2: 1=封鎖外側の機体を視線最優先（既定）/ 0=ランダム（陰性対照）"), ECVF_Default);
+	TEXT("v62-7: 0=ランダム巡回（既定・§3 撤廃）/ 1=封鎖外側優先（旧・§3 復活時のみ）"), ECVF_Default);
 
 // 🔴 v62-4 §3（Ric 裁定・王の高度是正）: カメラは -65° 見下ろし固定（見上げ不可）。高い王は原理的に
 //   映らない → **低くホバーさせる**。CFG（実描画で確定・Ric 最終）。既定は「見える高さ」へ是正。

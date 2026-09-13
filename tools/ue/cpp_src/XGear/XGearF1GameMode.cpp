@@ -206,6 +206,15 @@ static int32 GXGearRingBreakTest = 0;
 static FAutoConsoleVariableRef CVarXGearRingBreakTest(
 	TEXT("xgear.RingBreakTest"), GXGearRingBreakTest,
 	TEXT("v62-5 §1: 1=治世中に bot を外向きへ強制突撃（封鎖の能動検証）"), ECVF_Cheat);
+// 🔴 v62-7（Ric 裁定）: §3 外縁封鎖の**全撤廃**（リング/縮小/カーテン/外側RPM減衰/物理封鎖/視線外側優先）。
+//   王+宝珠+金XL が中央誘因として機能し、機体は強制なしで王の周りに集まる → 強制封鎖は不要だった。
+//   既定 0 = 撤廃（退役）。1 = 旧 §3 を復活（ロールバック用・台帳保持）。コード/資産は削除しない。
+static int32 GXGearRingClosure = 0;
+static FAutoConsoleVariableRef CVarXGearRingClosure(
+	TEXT("xgear.RingClosure"), GXGearRingClosure,
+	TEXT("v62-7: 0=§3 外縁封鎖を撤廃（既定・王の中央誘因で足りる）/ 1=旧 §3 復活（ロールバック）"),
+	ECVF_Default);
+XGEAR5_API int32 XGearRingClosureOn() { return GXGearRingClosure; }
 static float GXGearKingTestSec = 0.f;   // >0 = この秒から王を始める（触手/視線）
 static float GXGearKingDensity = 1.f;   // 触手の目標本数の倍率
 static FAutoConsoleVariableRef CVarXGearKingTestSec(
@@ -3949,9 +3958,11 @@ void AXGearF1GameMode::V43RespawnSpec(AXGearMob* Mob, FString& OutKey, FVector& 
 		//   小（S/M）= 管轄外（安全地帯に安い獲物）/ 大（L/XL）= 管轄内に稀（危険地帯に高い獲物）。
 		//   収斂（v49 §3b）で巣が統合されると大物の湧き場所が中央へ集約 = 終盤の凝縮が強まる。
 		const bool bBig = (BestCls >= 2);
-		// 🔴 v62 §3 [Q]3（docs/58 §3）: **封鎖後は統合巣 100%**（散在 0 = 85/15 の残置を根絶 = 壺が閉じる）。
-		//   封鎖前は従来（統合 85/25 / 統合前 V52 級別）。
-		const float NestP = bRingActive ? 1.0f
+		// 🔴 v62 §3 [Q]3: **終盤は統合巣 100%**（散在 0 = 85/15 の残置を根絶 = 中央集約）。
+		//   🔴 v62-7: 駆動源を封鎖リング(撤廃)から **match-time 窓（240〜300s）**へ移す。プレイヤーから
+		//   見える挙動は不変（4:00〜5:00 は中央 100%・5:00 以降は退去が引き継ぐ）= ゲーム感の変更なし。
+		const bool bLateNest = (SessionTime() >= V62R::RingStartSec && SessionTime() < V62R::RingFixSec);
+		const float NestP = bLateNest ? 1.0f
 		                  : bMerged ? (bBig ? 0.85f : 0.25f)
 		                            : (bBig ? V52::BigInNestK : V52::SmallInNestK);
 		if (FMath::FRand() < NestP)
@@ -4289,6 +4300,8 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		}
 		// 🔴 v62-4 §2（Ric 裁定・物理封鎖）: 最小リングは**出られない**。外側の機体は内へ押し込む
 		//   （閉じ込め即死の禁止 = 殺さず押す・弦封鎖の対称形）。降臨(5:00)〜帰還(6:00) の間のみ。
+		// 🔴 v62-7: §3 撤廃で**封鎖しない**（王の中央誘因で足りる = 強制で閉じ込めない）。
+		if (GXGearRingClosure != 0)
 		{
 			const FVector C = RingWall.IsValid() ? RingWall->GetActorLocation() : FVector::ZeroVector;
 			const float Rin = FMath::Max(10.f, RingRadiusM) - V62R::RingBlockMarginM;   // 内縁[m]
@@ -4358,13 +4371,18 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 					if (bPlayer) { bPlayerOut = true; }   // 🔴 走査対象にプレイヤーを明示的に含める
 				}
 			}
+			// 🔴 v62-7: §3 撤廃時は「封鎖」概念が消滅。**外周へ出た機数と最遠距離**を出し、制限なしを実測
+			//   （旧 RingBreakTest の陰性対照 = 誰でも自由に外へ出られること）。§3 復活時のみ「出られない」判定。
+			(void)bPlayerOut;
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[KING] 治世 census t=%.0fs: 生態PE %d / Guardian %d / Luna %d（%s）| 王の獲物 %d | "
-			            "封鎖外 %d（%s）最遠 %.0fm/R%.0fm｜走査 bot%d+player%d（player外=%s）"),
+			       TEXT("[KING] 治世 census t=%.0fs: 生態PE %d / Guardian %d / Luna %d（%s）| 王の獲物 %d | %s "
+			            "最遠 %.0fm・R%.0fm｜走査 bot%d+player%d"),
 			       T, NPe, NGuard, bLuna ? 1 : 0,
 			       (NPe == 0 && NGuard == 0 && !bLuna) ? TEXT("✅ 場は空") : TEXT("🔴 残存"), NReward,
-			       NOutside, (NOutside == 0) ? TEXT("✅ 出られない") : TEXT("🔴 外に居る"), MaxDM, Rout,
-			       NBot, NPlayer, bPlayerOut ? TEXT("🔴 YES") : TEXT("✅ NO"));
+			       (GXGearRingClosure == 0)
+			           ? *FString::Printf(TEXT("封鎖なし（v62-7 撤廃）・外周 %d 機が自由に移動"), NOutside)
+			           : (NOutside == 0 ? TEXT("封鎖外 0（✅ 出られない）") : TEXT("封鎖外あり（🔴 外に居る）")),
+			       MaxDM, Rout, NBot, NPlayer);
 			// 🔴 v62-5 [PERFW-KING]: 王の刻の frame 実測（0 でなく数字で出す = Ric 指示）。
 			const float AvgFps = (ReignFrameAccum > 0.001f) ? (float(ReignFrameN) / ReignFrameAccum) : 0.f;
 			UE_LOG(LogTemp, Warning,
@@ -4433,6 +4451,7 @@ float AXGearF1GameMode::RingRadiusAt(float T) const
 
 void AXGearF1GameMode::TickRingClosure(float Dt)
 {
+	if (GXGearRingClosure == 0) { return; }    // 🔴 v62-7: §3 全撤廃（既定）= リング/カーテン/減衰を出さない
 	if (GXGearMatchPreset == 0) { return; }   // 旧 8 分に外縁封鎖はない
 	const float T = SessionTime();
 	const float R = RingRadiusAt(T);
