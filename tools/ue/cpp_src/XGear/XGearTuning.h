@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v62-4a (2026-09-13 [Q]7=(c) 王の刻限定カメラ仰角(-65°固定→-65〜-15°操作可・マウスY・降臨で強制せず・帰還で補間復帰・照準/走行不変・CFG KingCamPitch*) + docs/56§1b 在庫測定の原理昇格(イベント✅≠状態・census で持続を測る) + [Q]6 match-time 基準(docs/58冒頭) + docs/59 候補台帳 ‖ v62-4: §1退去=毎tick掃討(PE+Guardian(Warden別クラス)+Luna・治世census持続ゼロ・Shell1実測PE0/Guardian0/Luna0) §2物理封鎖=最小リング出られない(毎tickクランプ+押込・封鎖外0) §3高度=カメラ-65°見下ろしで見える8mへ(CFG xgear.KingHoverAlt・白飛び是正・全身は[Q]7) §4宝珠報酬=金XL(4.49m) ‖ v62-2 続: §4王の降臨(AXGearKing/宝珠10=3発で割る→落下→金XL捕獲Mob→高得点・視線8s高速巡回→王自身の執行ExecuteKill・KING_01=19485tris静的16m conform・退去/蓋全開/6:00帰還) + B-0弾体=エネルギー弾(流線発光楕円体+曳光0.65m・面取りなし・ShotEnergy既定1・BLADE_01退役・ゲート幾何6.9) + §2b大PE存在感(足元光環脈動+結晶回転・柱球禁止) + §3外縁封鎖(4:00出現→3段縮小→5:00最小36m→降臨・外側RPM急減衰=執行のみ・紫の光壁) ‖ 第1段: §1不具合4件を実描画で同定してから直す(§1完了まで§3/§4不着手) §1a弾体SHARD3度目=ゲートがregistry値を見て描画物を見ていない→xgear.ShotHoldで弾を静止させ飛行中の描画を実RHIで画素同定→LogVisualSlotIdentityを描画メッシュ実体(頂点数/バウンズ)照合へ §1b HELLHOUNDバルーン欠落+ネット無判定→判定をActiveSkel実バウンズへ §1cセムテックス不爆+意匠(docs/55§7ケース/棒全廃・本体内部発光・拡大) §1dマッシュ不在+G枠常時表示 §2浮上勾配/大PE存在感 §3外縁封鎖 §4王の降臨(宝珠)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v62-5 (2026-09-13 最終リング突破根治(四度目の空振り): §1 census/クランプは AXGearPawn 走査=bot+player両方(player明示)・保持を TeleportPhysics+外向き速度打ち消しでロバスト化(高速でも出られない)・RingBreakTest で bot を外向き35m/s 突撃させ能動検証(封鎖外0/最遠63m/R65m) + §2 APEX式ウォールカーテン(RingWallHM 42m・縮小追従・両面要件・docs59 C-3クローズ) + §3 王の黄変=v62-4全スロット琥珀置換の副作用→原テクスチャ保持(暗青緑の結晶体・再着色せず) ‖ v62-4a: [Q]7=(c) 王の刻限定カメラ仰角(-65°固定→-65〜-15°操作可・マウスY・降臨で強制せず・帰還で補間復帰・照準/走行不変・CFG KingCamPitch*) + docs/56§1b 在庫測定の原理昇格(イベント✅≠状態・census で持続を測る) + [Q]6 match-time 基準(docs/58冒頭) + docs/59 候補台帳 ‖ v62-4: §1退去=毎tick掃討(PE+Guardian(Warden別クラス)+Luna・治世census持続ゼロ・Shell1実測PE0/Guardian0/Luna0) §2物理封鎖=最小リング出られない(毎tickクランプ+押込・封鎖外0) §3高度=カメラ-65°見下ろしで見える8mへ(CFG xgear.KingHoverAlt・白飛び是正・全身は[Q]7) §4宝珠報酬=金XL(4.49m) ‖ v62-2 続: §4王の降臨(AXGearKing/宝珠10=3発で割る→落下→金XL捕獲Mob→高得点・視線8s高速巡回→王自身の執行ExecuteKill・KING_01=19485tris静的16m conform・退去/蓋全開/6:00帰還) + B-0弾体=エネルギー弾(流線発光楕円体+曳光0.65m・面取りなし・ShotEnergy既定1・BLADE_01退役・ゲート幾何6.9) + §2b大PE存在感(足元光環脈動+結晶回転・柱球禁止) + §3外縁封鎖(4:00出現→3段縮小→5:00最小36m→降臨・外側RPM急減衰=執行のみ・紫の光壁) ‖ 第1段: §1不具合4件を実描画で同定してから直す(§1完了まで§3/§4不着手) §1a弾体SHARD3度目=ゲートがregistry値を見て描画物を見ていない→xgear.ShotHoldで弾を静止させ飛行中の描画を実RHIで画素同定→LogVisualSlotIdentityを描画メッシュ実体(頂点数/バウンズ)照合へ §1b HELLHOUNDバルーン欠落+ネット無判定→判定をActiveSkel実バウンズへ §1cセムテックス不爆+意匠(docs/55§7ケース/棒全廃・本体内部発光・拡大) §1dマッシュ不在+G枠常時表示 §2浮上勾配/大PE存在感 §3外縁封鎖 §4王の降臨(宝珠)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -1634,9 +1634,11 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float RingMinRM      = 36.0f;   // 最小半径（統合巣を包む程度）
 		constexpr int32 RingStages     = 3;       // 3 段縮小
 		constexpr float RingTelegraphS = 5.0f;    // 各段の縮小予告[s]（縮む前に壁が脈動）
-		constexpr float RingWallHM     = 16.0f;   // 光の壁の高さ[m]（地面から立ち上がる帯）
+		// 🔴 v62-5 §2（Ric 裁定・APEX 式ウォールカーテン）: 高い光のカーテン（縮小が遠くから読める・
+		//   内外どちらからも壁として読める = C-3 backface 解消）。4:00 出現・3 段縮小追従・6:00 解除。
+		constexpr float RingWallHM     = 42.0f;   // カーテンの高さ[m]（見上げ = 王の刻の仰角で読める）
 		constexpr float RingRpmShockPS = 0.30f;   // 外側の RPM 急減衰（毎秒のショック量 = 失速へ押す）
-		constexpr float RingWallGlowK  = 1.6f;    // 壁の発光（紫・translucent 加算）
+		constexpr float RingWallGlowK  = 2.4f;    // カーテンの発光（紫〜桃・視認性最優先・新規ライト無し）
 		// 🔴 v62-4 §2（Ric 裁定・物理封鎖）: 王の降臨(5:00)と同時に最小リングを**出られない**壁にする。
 		//   4:00〜5:00 の縮小中は封鎖しない（出入り可・§2b.2 帰還可能性は維持）。帰還(6:00)で解除。
 		constexpr float RingBlockMarginM = 1.5f;  // 判定厚（内縁からこの分内側へクランプ）

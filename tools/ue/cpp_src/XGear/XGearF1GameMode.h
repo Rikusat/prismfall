@@ -381,6 +381,9 @@ private:
 	bool bKingReign = false;               // 王の治世（PE/Guardian/Luna 退去・新規湧き停止）
 	bool bV62KingReturned = false;         // 帰還を一度だけ
 	float KingReignCensusT = 0.f;          // v62-4: 治世中の在庫 census 間隔
+	float ReignFrameAccum = 0.f;           // v62-5: 王の刻の frame 時間積算（[PERFW-KING] の分子）
+	int32 ReignFrameN = 0;
+	float ReignWorstMs = 0.f;
 	void TickKingBoss(float Dt);           // 降臨/帰還の駆動 + 退去
 	void KingBanish();                     // PE/Guardian/Luna をフィールドから退去（毎 tick 掃討）
 	// 🔴 v62 §3（docs/58）: 終盤の外縁封鎖（4:00 出現 → 3 段縮小 → 5:00 最小固定 → 降臨）。

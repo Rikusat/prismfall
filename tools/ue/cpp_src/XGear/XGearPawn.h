@@ -489,6 +489,8 @@ public:
 	void ExecuteKill(AActor* Executor);            // WARDEN の執行（HP=0 → シャード散布 → respawn）
 	// 🔴 v62-4a [Q]7=(c): 王の刻のみカメラ仰角を許可（GameMode が bKingReign 中に true）。
 	void SetBossElevAllowed(bool bAllowed) { bBossElevAllowed = bAllowed; }
+	// 🔴 v62-5 §1: 封鎖のロバスト化（外向き速度を消して SetActorLocation が movement に負けないように）。
+	class UXGearMovementComponent* GetXGearMovement() const { return Movement; }
 	float BossCamPitchOff = 0.f;   // 仰角 offset（0〜KingCamPitchMaxDeg・-65 に加算）
 	bool bBossElevAllowed = false;
 	void GrantCrystal();                            // §9 crystal_*

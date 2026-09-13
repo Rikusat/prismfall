@@ -200,6 +200,12 @@ static float GXGearKingBossNow = 0.f;
 static FAutoConsoleVariableRef CVarXGearKingBossNow(
 	TEXT("xgear.KingBossNow"), GXGearKingBossNow,
 	TEXT("v62 §4 テスト: この秒に王を降臨させる（0 = 設計値 300s）。実描画の再現用"), ECVF_Cheat);
+// 🔴 v62-5 §1 検証リグ（四度目の空振り是正）: 治世中、bot を毎 tick **外向きへ強制ダッシュ**させ、
+//   封鎖が高速移動でも通過不可かを能動的に実測する（無人ランで「誰も試さないから 0」を作らない）。
+static int32 GXGearRingBreakTest = 0;
+static FAutoConsoleVariableRef CVarXGearRingBreakTest(
+	TEXT("xgear.RingBreakTest"), GXGearRingBreakTest,
+	TEXT("v62-5 §1: 1=治世中に bot を外向きへ強制突撃（封鎖の能動検証）"), ECVF_Cheat);
 static float GXGearKingTestSec = 0.f;   // >0 = この秒から王を始める（触手/視線）
 static float GXGearKingDensity = 1.f;   // 触手の目標本数の倍率
 static FAutoConsoleVariableRef CVarXGearKingTestSec(
@@ -4242,7 +4248,28 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 	// 🔴 v62-4 §1: 治世中は**毎 tick 掃討**（一度きりでは再充填・Guardian 漏れ = 不合格1）。
 	if (bKingReign)
 	{
+		// 🔴 v62-5: 王の刻の負荷を frame 時間で実測（[PERFW-KING] = カーテン+掃討+クランプ+突撃の同時域）。
+		ReignFrameAccum += Dt;
+		++ReignFrameN;
+		ReignWorstMs = FMath::Max(ReignWorstMs, Dt * 1000.f);
 		KingBanish();   // PE/Guardian/Luna を持続的にゼロへ（金 XL 獲物は残す）
+		// 🔴 v62-5 §1 検証リグ: bot を外向きへ強制ダッシュ（封鎖の能動検証 = 誰かが実際に突破を試みる）。
+		if (GXGearRingBreakTest != 0)
+		{
+			const FVector Cb = RingWall.IsValid() ? RingWall->GetActorLocation() : FVector::ZeroVector;
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+			{
+				AXGearPawn* P = *It;
+				if (!P || P->IsPlayerControlled() || P->IsDying()) { continue; }
+				FVector Out = FVector(P->GetActorLocation().X - Cb.X, P->GetActorLocation().Y - Cb.Y, 0.f)
+					.GetSafeNormal();
+				if (Out.IsNearlyZero()) { Out = FVector(1.f, 0.f, 0.f); }
+				if (UXGearMovementComponent* MC = P->GetXGearMovement())
+				{
+					MC->AddVelocityCms(Out * 3500.f * Dt);   // 外向きへ 35m/s 級の強制加速（押込 18 を超過）
+				}
+			}
+		}
 		// 🔴 v62-4 §2（Ric 裁定・物理封鎖）: 最小リングは**出られない**。外側の機体は内へ押し込む
 		//   （閉じ込め即死の禁止 = 殺さず押す・弦封鎖の対称形）。降臨(5:00)〜帰還(6:00) の間のみ。
 		{
@@ -4263,7 +4290,18 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 					const float NewDM = FMath::Max(0.f, DM - StepCm / M2CM);
 					const float ClampDM = FMath::Min(NewDM, Rin);   // 内縁で頭打ち
 					const FVector NL = C + Out * (ClampDM * M2CM);
-					P->SetActorLocation(FVector(NL.X, NL.Y, L.Z));
+					// 🔴 v62-5 §1: **プレイヤーの高速移動でも通過不可**にする。SetActorLocation は
+					//   movement component の内部位置に負けうる（bot は遅く露呈しなかった = 四度目の空振り）。
+					//   → ①TeleportPhysics で確実に移す ②**外向き速度成分を打ち消す**（ダッシュ/ブースト吸収）。
+					P->SetActorLocation(FVector(NL.X, NL.Y, L.Z), false, nullptr, ETeleportType::TeleportPhysics);
+					const float OutVel = FVector::DotProduct(P->GetVelocity(), Out);   // cm/s
+					if (OutVel > 0.f)
+					{
+						if (UXGearMovementComponent* MC = P->GetXGearMovement())
+						{
+							MC->AddVelocityCms(-Out * OutVel);   // 外向き成分だけ相殺（接線速度は残す）
+						}
+					}
 				}
 			}
 		}
@@ -4287,21 +4325,36 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 			// §2 封鎖の実測: 最小リング外に居る機体数（押し込みが効いていれば 0 = 出られない）
 			const FVector C = RingWall.IsValid() ? RingWall->GetActorLocation() : FVector::ZeroVector;
 			const float Rout = FMath::Max(10.f, RingRadiusM);
-			int32 NOutside = 0;
+			int32 NOutside = 0, NBot = 0, NPlayer = 0;
+			float MaxDM = 0.f;
+			bool bPlayerOut = false;
 			for (TActorIterator<AXGearPawn> Pi(GetWorld()); Pi; ++Pi)
 			{
-				if (Pi->IsValidLowLevelFast() && !Pi->IsDying()
-				    && FVector::Dist2D(Pi->GetActorLocation(), C) / M2CM > Rout + 0.5f)
+				if (!Pi->IsValidLowLevelFast() || Pi->IsDying()) { continue; }
+				const bool bPlayer = Pi->IsPlayerControlled();
+				if (bPlayer) { ++NPlayer; } else { ++NBot; }
+				const float DM = FVector::Dist2D(Pi->GetActorLocation(), C) / M2CM;
+				MaxDM = FMath::Max(MaxDM, DM);
+				if (DM > Rout + 0.5f)
 				{
 					++NOutside;
+					if (bPlayer) { bPlayerOut = true; }   // 🔴 走査対象にプレイヤーを明示的に含める
 				}
 			}
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[KING] 治世 census t=%.0fs: 生態PE %d / Guardian %d / Luna %d（%s）| 王の獲物 %d | "
-			            "封鎖外の機体 %d（%s・最小R %.0fm）"),
+			            "封鎖外 %d（%s）最遠 %.0fm/R%.0fm｜走査 bot%d+player%d（player外=%s）"),
 			       T, NPe, NGuard, bLuna ? 1 : 0,
 			       (NPe == 0 && NGuard == 0 && !bLuna) ? TEXT("✅ 場は空") : TEXT("🔴 残存"), NReward,
-			       NOutside, (NOutside == 0) ? TEXT("✅ 出られない") : TEXT("🔴 外に居る"), Rout);
+			       NOutside, (NOutside == 0) ? TEXT("✅ 出られない") : TEXT("🔴 外に居る"), MaxDM, Rout,
+			       NBot, NPlayer, bPlayerOut ? TEXT("🔴 YES") : TEXT("✅ NO"));
+			// 🔴 v62-5 [PERFW-KING]: 王の刻の frame 実測（0 でなく数字で出す = Ric 指示）。
+			const float AvgFps = (ReignFrameAccum > 0.001f) ? (float(ReignFrameN) / ReignFrameAccum) : 0.f;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PERFW-KING] t=%.0fs 王の刻 %d frame / 平均 %.0f fps / 最悪 %.1fms（%s）"),
+			       T, ReignFrameN, AvgFps, ReignWorstMs,
+			       (AvgFps >= 55.f) ? TEXT("✅ 60fps 帯") : (AvgFps >= 30.f ? TEXT("⚠ 30〜") : TEXT("🔴 <30")));
+			ReignFrameAccum = 0.f; ReignFrameN = 0; ReignWorstMs = 0.f;
 		}
 	}
 }

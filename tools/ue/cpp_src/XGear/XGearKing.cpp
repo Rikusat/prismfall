@@ -206,14 +206,12 @@ void AXGearKing::BeginPlay()
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[KING] 🔴 KING_01 未取込 → プロキシ（Cube）で降臨（content 取込で本体へ差し替わる）"));
 	}
-	// 🔴 v62-4 §3: 取込メッシュの素マテリアル（白）が形を白飛びさせていた → **全スロット**を琥珀 glow へ
-	//   置換（球体禁止法 = glow が形を呑まないよう控えめ 0.9）。
-	BodyMid = XGearMakeGlowMid(this, FLinearColor(1.0f, 0.72f, 0.34f), 0.9f);   // 琥珀〜金（控えめ）
-	if (BodyMid)
-	{
-		const int32 NumMat = Body->GetNumMaterials();
-		for (int32 mi = 0; mi < FMath::Max(1, NumMat); ++mi) { Body->SetMaterial(mi, BodyMid); }
-	}
+	// 🔴 v62-5 §3（Ric 調査・王の黄変の是正）: v62-4 は全スロットを琥珀 glow に**置換**していた
+	//   → KING_01 のベイク済みテクスチャ（Ric の意匠色）を覆い隠していた（= 黄変の主因＝副作用 (ii)）。
+	//   → **原資産のマテリアルを保持**（勝手な再着色をしない）。白飛びは EyeLit 減光（既対応）で抑える。
+	//   BodyMid は瞳/演出用に生成だけしておき、Body には**適用しない**（原色を尊重）。
+	BodyMid = XGearMakeGlowMid(this, FLinearColor(1.0f, 0.72f, 0.34f), 0.9f);
+	// （Body->SetMaterial は行わない = KING_01 の原テクスチャがそのまま出る）
 
 	// 眼: 追従する光の瞳（蓋の眼の作法を流用 = 瞳＋発光）。
 	if (UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
