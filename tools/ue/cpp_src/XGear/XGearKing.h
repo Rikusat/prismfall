@@ -31,7 +31,8 @@ class XGEAR5_API AXGearKingOrb : public AActor
 	GENERATED_BODY()
 public:
 	AXGearKingOrb();
-	void InitOrb(AXGearKing* InKing, UStaticMesh* Crystal, float InPhaseDeg, float InVPhaseDeg);
+	void InitOrb(AXGearKing* InKing, UStaticMesh* Crystal, bool bKeepMaterial,
+	             float InPhaseDeg, float InVPhaseDeg);
 	bool IsLive() const { return bLive && !bBroken; }
 	FVector OrbLoc() const { return GetActorLocation(); }
 	float HitRM() const;

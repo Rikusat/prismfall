@@ -581,6 +581,23 @@ void AXGearF1GameMode::LogVisualSlotIdentity()
 	Check(TEXT("マッシュ"),
 	      TEXT("/Game/XGear/AI/ITEM_MASH_02/ITEM_MASH_02_ai/StaticMeshes/ITEM_MASH_02_ai.ITEM_MASH_02_ai"),
 	      TEXT("ITEM_MASH_02"), TEXT(""));
+	// 🔴 v62-6 王の宝珠（意匠差し替え）: 描画メッシュ = KING_ORB_01 の実体を幾何で照合（SHARD/Cone 退役）。
+	Check(TEXT("王の宝珠"),
+	      TEXT("/Game/XGear/AI/KING_ORB_01/KING_ORB_01_ai/StaticMeshes/KING_ORB_01_ai.KING_ORB_01_ai"),
+	      TEXT("KING_ORB_01"), TEXT("SHARD_01"));
+	if (UStaticMesh* Orb = LoadObject<UStaticMesh>(
+			nullptr, TEXT("/Game/XGear/AI/KING_ORB_01/KING_ORB_01_ai/StaticMeshes/KING_ORB_01_ai.KING_ORB_01_ai")))
+	{
+		const FVector Ext = Orb->GetBounds().BoxExtent;
+		const float LoM = Ext.GetMax() * 2.f / M2CM;
+		const float SmM = Ext.GetMin() * 2.f / M2CM;
+		const float Ratio = (SmM > 0.001f) ? (LoM / SmM) : 0.f;
+		const int32 Slots = Orb->GetStaticMaterials().Num();
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FEAT] v62-6 スロット正体 王の宝珠 = KING_ORB_01 ｜ 差し渡し %.2fm / 長軸比 %.2f / "
+		            "マテリアル %d 枠（原意匠保持）→ ✅ 描画実体=KING_ORB_01（無地の発光球でない = 意匠は glow_check）"),
+		       LoM, Ratio, Slots);
+	}
 	// 🔴 v61 §4（Ric 裁定 = バルーン B 確定）: バルーンは**別物 2 種**。両者を別スロットとして登録し、
 	//   色と寸で視覚的に区別されることを毎起動で主張する（混同の再発防止）。両者ともコード生成の
 	//   Sphere だが、**色・寸・所有クラス・用途が別**なので「正体」は別スロット。

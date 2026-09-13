@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 155,
-  "total_bytes": 8403783704
+  "count": 157,
+  "total_bytes": 8411462240
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -566,6 +566,14 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/king/KING_ORB_01.glb": {
+   "bytes": 3839268,
+   "sha256": "4b01231329c9fbcf7cc4845f85e1d44118fb2a235065363a26f0f9dee75090b1",
+   "head_sha256": "7c9b91cf8462dbb1b57062d258e00f6c4f3a77ff9aa944a41fcd9b5a5f04c6a7",
+   "tail_sha256": "a8c0a38652020f2ddf7d3041ecc9ffc939cd489b7513958e3bd9774ccfb6757e",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/king_eye/king_eye.glb": {
    "bytes": 63145132,
    "sha256": "8458bc47a666c188f66cb4f8b95c4040d3bdb5f6d453816199d5362e3b751330",
@@ -764,6 +772,14 @@
    "class": "build",
    "recover": "conform",
    "from": "assets/ai_models/gate_of_the_king.glb"
+  },
+  "assets/ai_processed/KING_ORB_01_ai.glb": {
+   "bytes": 3839268,
+   "sha256": "4b01231329c9fbcf7cc4845f85e1d44118fb2a235065363a26f0f9dee75090b1",
+   "head_sha256": "7c9b91cf8462dbb1b57062d258e00f6c4f3a77ff9aa944a41fcd9b5a5f04c6a7",
+   "tail_sha256": "a8c0a38652020f2ddf7d3041ecc9ffc939cd489b7513958e3bd9774ccfb6757e",
+   "class": "build",
+   "recover": "conform"
   },
   "assets/ai_processed/KING_PILLAR_01_ai.glb": {
    "bytes": 68173640,

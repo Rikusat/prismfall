@@ -108,6 +108,10 @@ KEYS = [
     #   正規化（AXGearKing が SM バウンズから目標 span へスケール = semtex/mash と同法・不具合36）。
     #   降臨/浮遊/眼追従/冠回転は手続きアニメ（蓋の眼 XGearKingLid を流用）。宝珠は結晶メッシュ流用。
     "KING_01",
+    # 🔴 v62-6 §受け入れ: 王の宝珠（意匠差し替え）。Ric 生成 = 18,806 tris・静的・リグなし。
+    #   AXGearKingOrb の描画メッシュを本資産へ（現行の SHARD/Cone 流用は退役・台帳保持）。
+    #   verbatim 複製 = 寸法はランタイム正規化（KingOrbSpanM が担う = KING_01 と同法）。
+    "KING_ORB_01",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}

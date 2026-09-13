@@ -67,7 +67,8 @@ AXGearKingOrb::AXGearKingOrb()
 	Hp = float(V62K::KingOrbHp);
 }
 
-void AXGearKingOrb::InitOrb(AXGearKing* InKing, UStaticMesh* Crystal, float InPhaseDeg, float InVPhaseDeg)
+void AXGearKingOrb::InitOrb(AXGearKing* InKing, UStaticMesh* Crystal, bool bKeepMaterial,
+                            float InPhaseDeg, float InVPhaseDeg)
 {
 	King = InKing;
 	PhaseDeg = InPhaseDeg;
@@ -81,9 +82,17 @@ void AXGearKingOrb::InitOrb(AXGearKing* InKing, UStaticMesh* Crystal, float InPh
 		const float S = (Raw > 1.f) ? (V62K::KingOrbSpanM * M2CM / Raw) : 1.f;
 		Mesh->SetWorldScale3D(FVector(S));
 	}
-	// 結晶の発光（宝珠 = 共有標的。見えて撃てること）。無彩色 glb に色をランタイム注入。
-	Mid = XGearMakeGlowMid(this, FLinearColor(1.7f, 1.35f, 2.2f), 2.0f);
-	if (Mid && Mesh) { Mesh->SetMaterial(0, Mid); }
+	// 🔴 v62-6: KING_ORB_01（Ric 意匠 = 結晶格子+割れ目+シアン発光がベイク済み）は**原マテリアル保持**
+	//   （King §3 と同じ = glow で形を食わない）。fallback（無彩色 SHARD/Cone）のときだけ glow を注入。
+	if (bKeepMaterial)
+	{
+		Mid = nullptr;   // 原テクスチャをそのまま出す（割れ目/格子が読める）
+	}
+	else
+	{
+		Mid = XGearMakeGlowMid(this, FLinearColor(1.7f, 1.35f, 2.2f), 2.0f);
+		if (Mid && Mesh) { Mesh->SetMaterial(0, Mid); }
+	}
 	bLive = true;
 }
 
@@ -228,8 +237,14 @@ void AXGearKing::SpawnOrbs()
 {
 	if (bOrbsSpawned) { return; }
 	bOrbsSpawned = true;
-	UStaticMesh* Crystal = LoadAIMesh(TEXT("/Game/XGear/AI/SHARD_01"));
+	// 🔴 v62-6: 宝珠の意匠 = KING_ORB_01（Ric 生成）。現行の SHARD/Cone 流用は退役（fallback に残す）。
+	UStaticMesh* Crystal = LoadAIMesh(TEXT("/Game/XGear/AI/KING_ORB_01"));
+	const bool bKeepMat = (Crystal != nullptr);   // KING_ORB_01 が在れば原マテリアル保持
+	if (!Crystal) { Crystal = LoadAIMesh(TEXT("/Game/XGear/AI/SHARD_01")); }
 	if (!Crystal) { Crystal = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")); }
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[KING] 宝珠メッシュ = %s"),
+	       bKeepMat ? TEXT("KING_ORB_01（原意匠・原マテリアル保持）") : TEXT("fallback（SHARD/Cone + glow）"));
 	const int32 N = V62K::KingOrbN;
 	for (int32 i = 0; i < N; ++i)
 	{
@@ -239,7 +254,7 @@ void AXGearKing::SpawnOrbs()
 			AXGearKingOrb::StaticClass(), BodyLoc(), FRotator::ZeroRotator, SP);
 		if (Orb)
 		{
-			Orb->InitOrb(this, Crystal, 360.f * float(i) / float(N), 90.f * float(i));
+			Orb->InitOrb(this, Crystal, bKeepMat, 360.f * float(i) / float(N), 90.f * float(i));
 			Orbs.Add(Orb);
 		}
 	}
