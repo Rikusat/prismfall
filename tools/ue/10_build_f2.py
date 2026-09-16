@@ -127,7 +127,17 @@ CRY_LANDMARKS = [  # (sid, x, y, 全高m, zone)
 #    正しく上から差すと全体が 1.7〜5.8 倍明るくなるため、**暗いステージ×発光体が主役**の基調を
 #    保つよう sun / skylight / fog を再調整した（実測は docs/16 §8o）。
 #    走行面（= 遊ぶ場所）は v11.2 と同値（×1.00）、空と遠景だけが少し読めるようになる。
-SKY = dict(sun_intensity=0.25, sun_color=(0.78, 0.70, 1.00), sun_pitch=-18.0, sun_yaw=40.0,
+# 🔴 v62-8 §3（Ric 裁定「絶対監視者」）: **月（太陽）相当のワールドライトを削除**。
+#    狙い = 光源をガーディアンの視線ライトに集約し、「常に見られている」をステージの光で語る。
+#    実装 = DirectionalLight は**アクタを残したまま強度 0**（= 削除と同義の見え）。
+#      理由: 実行時 `xgear.SunLux 0.25` で**再ビルドなしに戻せる**（A/B が 1 コマンド）。
+#      [FEAT] 世界照明 sun のログが 0.00lux を出す = 削除の機械証明。
+#    🔴 SkyLight は**残す**（0.20）。これは「月」ではない —
+#      方向を持たず画面に光源として写らない**環境光**であり、§3 の 🔴 必須条項
+#      「王・PE・自機が全時間帯で読めること」の**床**である。ここを 0 にすると
+#      自機（前照灯は前方を照らすので自分を照らさない）が読めなくなる。
+#      ノブ = `xgear.SkyLight`（Ric が 1 コマンドで詰められる）。
+SKY = dict(sun_intensity=0.0, sun_color=(0.78, 0.70, 1.00), sun_pitch=-18.0, sun_yaw=40.0,
            skylight_intensity=0.20, fog_density=0.007, fog_color=(0.10, 0.06, 0.24),
            fog_height_falloff=0.22, exposure_ev=1.0, bloom=1.5,
            exposure_ev_physical_fallback=10.5,
@@ -142,6 +152,12 @@ SKY = dict(sun_intensity=0.25, sun_color=(0.78, 0.70, 1.00), sun_pitch=-18.0, su
            vol_near_fade=200.0)             # cm = 2m（自機の真上で霧が白飛びしない）
 PURPLE = (0.55, 0.20, 1.00)
 MAGENTA = (0.75, 0.18, 0.95)
+# 🔴 v62-8 §3: 装飾点光（ゲート 3 + ゾーン 3 + ランドマーク 6 = 12 灯）の強度。
+#   「光源をガーディアンの視線ライトに集約」= これらは主役を降りる。
+#   ただし**撤去はしない**: ランドマークは走路の道標であり、消すと現在地が読めなくなる
+#   （§3 の 🔴 必須条項に触れる）。減光で「視線ライトが最も明るい」を成立させる。
+#   撤去の可否は REPORT の [Q] で Ric へ（= C++ 側 V62L::LandmarkLm と同値を保つこと）。
+LANDMARK_LM = 1200.0
 
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -455,6 +471,12 @@ return col * col * 6.0 * fade;
     def _wpos(m, y):
         return mel.create_material_expression(m, unreal.MaterialExpressionWorldPosition, -700, y)
 
+    def _vnormal(m, y):
+        return mel.create_material_expression(m, unreal.MaterialExpressionVertexNormalWS, -700, y)
+
+    def _camvec(m, y):
+        return mel.create_material_expression(m, unreal.MaterialExpressionCameraVectorWS, -700, y)
+
     def _campos(m, y):
         return mel.create_material_expression(m, unreal.MaterialExpressionCameraPositionWS, -700, y)
 
@@ -527,6 +549,40 @@ return tanh(col * 1.2) * 0.55;
          ("tint", _vparam("BubbleTint", (0.35, 0.55, 2.0, 1.0))),
          ("flowSpd", _sparam("FlowSpd", 2.2))])
     unreal.log("✅ v51 material: M_XG_Bubble（PE を包む正球バブル）")
+
+    # 🔴 v62-8 §1（docs/13 §25 円盤禁止法）: 大 PE の存在感を**足元の円盤から体積へ**移す材。
+    #   旧実装は Cylinder を Z=0.05 に潰して地面に敷いていた（= 寝た発光楕円 = 本法の違反そのもの）。
+    #   本材は **PE 自身のメッシュ形状**に ×1.02 で被せる薄い外殻に貼り、
+    #   フレネル（縁で強い）× 高さ階調（下ほど濃い）× 斑 で「内側から滲む」を作る。
+    #   - 面ではなく**立体の輪郭**なので、どの角度から見ても円盤にならない（構造的に適法）。
+    #   - 加算・アンリット・**片面**（two_sided=False）+ 深度テスト有効 = 手前の殻だけが出る
+    #     → 中身（原アセットのベイク意匠）が透けて残る = 「光が形を食わない」（§19）。
+    #   - 級による振幅拡大は C++ が Gain を毎 Tick 流し込む（docs/58 §2b の「級で振幅拡大は維持」）。
+    BLEED_HLSL = """
+float3 N = normalize(nrm);
+float3 V = normalize(camv);
+float f = saturate(1.0 - saturate(dot(N, V)));
+float rim = pow(f, max(rimK, 0.25));
+// 階調: 下ほど濃く滲む（足元リングが伝えていた「地面との関係」を体積で置換）
+float h = saturate((wpos.z - objp.z) / max(spanCm, 1.0) + 0.5);
+float grad = 0.30 + 0.70 * pow(1.0 - h, 1.5);
+// 斑: 面で均一に光らせない（平坦な白飛び = 円盤の質感になるのを避ける）
+float mot = 0.82 + 0.18 * sin(wpos.z * 0.035 + tm * 1.6);
+return tint.rgb * rim * grad * mot * gain;
+"""
+    m_bleed = make_custom_mat(
+        "M_XG_Bleed", BLEED_HLSL,
+        [("nrm", _vnormal), ("camv", _camvec), ("wpos", _wpos), ("objp", _objpos),
+         ("tm", _time),
+         ("tint", _vparam("GlowColor", (1.30, 1.05, 0.80, 1.0))),
+         ("gain", _sparam("Gain", 0.55)),
+         ("rimK", _sparam("RimK", 2.2)),
+         ("spanCm", _sparam("SpanCm", 300.0))])
+    # 片面（手前の殻のみ）= 裏面の加算で全体が膨らんで塊になるのを防ぐ
+    m_bleed.set_editor_property("two_sided", False)
+    mel.recompile_material(m_bleed)
+    eal.save_asset(f"{MAT_DIR}/M_XG_Bleed")
+    unreal.log("✅ v62-8 material: M_XG_Bleed（大 PE の内側から滲む発光 = 足元円盤の置換）")
 
     # 🔴 v55 §1c-2（docs/54）: 王の視線の**光条**。
     #   眼から地上へ届く柔らかいコーン。1 位を追って地面を舐める。
@@ -1283,7 +1339,7 @@ return col * gain;
                                             unreal.Rotator(0, 0, 0))
             li.set_actor_label(label + "_light")
             lc = li.get_editor_property("point_light_component")
-            try_props(lc, [("intensity", 4000.0),   # v10.3: 12000 → 4000（床アルベド 5.5 倍化で過剰照度）
+            try_props(lc, [("intensity", LANDMARK_LM),   # v62-8 §3: 4000 → 1200（視線ライトへ集約）
                            ("light_color", unreal.Color(r=int(MAGENTA[0] * 255), g=int(MAGENTA[1] * 255),
                                         b=int(MAGENTA[2] * 255), a=255)),
                            ("attenuation_radius", 4500.0), ("cast_shadows", False)], label)
@@ -1334,7 +1390,7 @@ return col * gain;
                                         unreal.Rotator(0, 0, 0))
         li.set_actor_label(f"F2_ZONE_{z}_light")
         lc = li.get_editor_property("point_light_component")
-        try_props(lc, [("intensity", 4000.0),   # v10.3: 12000 → 4000（床アルベド 5.5 倍化で過剰照度）
+        try_props(lc, [("intensity", LANDMARK_LM),   # v62-8 §3: 4000 → 1200（視線ライトへ集約）
                        ("light_color", unreal.Color(r=int(hue[0] * 255), g=int(hue[1] * 255),
                                         b=int(hue[2] * 255), a=255)),
                        ("attenuation_radius", 2400.0), ("cast_shadows", False)], z)
@@ -1403,7 +1459,7 @@ return col * gain;
                                             unreal.Rotator(0, 0, 0))
             li.set_actor_label(f"F2_SLOT_{sid}_light")
             lc = li.get_editor_property("point_light_component")
-            try_props(lc, [("intensity", 4000.0),   # v10.3: 12000 → 4000（床アルベド 5.5 倍化で過剰照度）
+            try_props(lc, [("intensity", LANDMARK_LM),   # v62-8 §3: 4000 → 1200（視線ライトへ集約）
                            ("light_color", unreal.Color(r=int(hue[0] * 255), g=int(hue[1] * 255),
                                         b=int(hue[2] * 255), a=255)),
                            ("attenuation_radius", 2400.0), ("cast_shadows", False)], sid)

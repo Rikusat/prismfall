@@ -267,6 +267,18 @@ public:
 	float LidGazeT = 0.f;
 	void StartLidGaze() { LidGazeT = V51LidGazeTotal(); }
 	static float V51LidGazeTotal();
+	// 🔴 v62-8 §5（docs/13 §18.9 の 2 件目の例外・Ric 裁定）: 王の降臨の注視カメラ。
+	//   蓋の注視と違い**ヨーも回す** — 王は中央に降りるので、向いていない機体にピッチだけ足すと
+	//   「空を見上げるだけ」になる（v25 の画角外の穴と同型）。
+	//   1 回・操作非凍結・マウス/R/T で即キャンセル・cvar `xgear.KingGazeCam`（秒 / 0 = 無効）。
+	float KingGazeT = 0.f;
+	FVector KingGazeAtW = FVector::ZeroVector;
+	float KingGazePeakPct = 0.f;      // 演出中に王が画面で占めた最大占有率[%]（情報 = 距離の文脈）
+	// 🔴 合否はこちら: 視線方向と王の方向の**角度差の最小値**[deg]。
+	//   占有率を閾値にすると幾何的に達成不能になる（降臨開始時の王は 180m 上空 = 中央でも ~0.4%）。
+	float KingGazeMinErrDeg = 999.f;
+	void StartKingGaze(const FVector& AtW);
+	static float V62KingGazeTotal();
 	// v49 §2b.2 脱出可能性リグ（GameMode が設定 → AutoPilot 最優先で指定方向へ全速+ブースト）
 	float RigDriveT = 0.f;
 	FVector RigDriveDir = FVector::ZeroVector;
@@ -279,6 +291,10 @@ public:
 	float MashPushT = 0.f;      // 押出の残り
 	FVector MashPushDir = FVector::ZeroVector;
 	void ApplyMash(const FVector& PushDir, const TCHAR* By);
+	// 🔴 v62-8 §6: 保持アイテムの**使用**（プレイヤーの G キーも bot もこの 1 本を通す）。
+	//   bot 専用の複製を作らない = docs/56 類型A（別の駆動源の混入）の構造的封鎖。
+	bool UseHeldMash(const FVector& DirW, const TCHAR* Why);
+	bool UseHeldSemtex(float RangeM, const FVector& DirW, const TCHAR* Why);
 	float SemtexChargeT = 0.f;            // G 長押しの累積（15→40m の飛距離調整）
 	bool bPrevGKey = false;
 	// ===== v35 転倒 FLIP（docs/35 §2 = 第三の行動阻害。HP は削らない）=====

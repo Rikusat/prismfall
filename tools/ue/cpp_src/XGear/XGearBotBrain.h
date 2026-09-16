@@ -84,6 +84,13 @@ private:
 	float BotNetCd = 0.f;           // §5-2 ネット射出の間引き（CD 中の連打で CdRefusals を汚さない）
 	bool bShootLogged = false;      // 撃ち落としの一度きりログ
 	bool bPreyLogged = false;       // 級選択の一度きりログ
+	// ---- 🔴 v62-8 §6: bot の保持アイテム / 近接の使用（docs/43 §5 で「保留」としていた分の解禁）----
+	//   使用間隔は 1 本にまとめる（同時に複数を撃たない = 体感が壊れない）。
+	float BotItemCd = 0.f;
+	bool bItemSeekLogged = false;   // 「拾いに向かう」の一度きりログ
+	//   帳簿は**種別ごと**に数える（合算しない = docs/56 類型C）。
+	//   🔴 0 件は ✅ にしない（類型D）— 集計は XGearF1GameMode の [BOT-ITEM] 総括が 0 件を 🔴 と言う。
+	void LogBotItem(class AXGearPawn* P, const TCHAR* Item, class AXGearPawn* Tgt, float DistM);
 
 public:
 

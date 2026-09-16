@@ -114,6 +114,12 @@ private:
 
 // 共有ヘルパ（Vfx 内部 + Pawn の underglow が使う）
 UMaterialInstanceDynamic* XGearMakeGlowMid(UObject* Outer, const FLinearColor& Color, float GlowK);
+// 🔴 v62-8 §1（docs/13 §25 円盤禁止法）: 「内側から滲む発光」の MID。
+//   M_XG_Bleed = フレネル縁 × 高さ階調 × 斑 の**加算・片面**材。**メッシュ自身の形**に被せて使う
+//   （面を敷かない = どの角度でも円盤にならない）。材が無いマップでは nullptr =
+//   呼び出し側は静かに無効化（「材が無いマップでは挙動不変」の既存規律）。
+XGEAR5_API class UMaterialInstanceDynamic* XGearMakeBleedMid(UObject* Outer, const FLinearColor& Color,
+                                                             float SpanCm, float Gain);
 // 🔴 v47 §3a: 透明ショーケース = **12 本のエッジ桟**（不透明材では「透明な箱」が作れない事の解 =
 //   面を持たない枠。中身は構造的に見える・エッジのみ薄発光）。Span[m] の立方枠を Parent 直下に生成。
 // 🔴 v52（v51 [F] 承認済み）: スケルタルの**距離別更新間引き（URO）を強める**。

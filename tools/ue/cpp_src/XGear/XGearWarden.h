@@ -271,5 +271,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<class USpotLightComponent> GazeSpot;
 	UPROPERTY(Transient) TObjectPtr<class UDecalComponent> GazeDecal;
 	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> GazeMid;
+	// 🔴 v62-8 §3「絶対監視者」: 眼から伸びる**光条コーン**（= どこから照らされているかが読める）。
+	//   デカールは光源を持てないので原理的にそれを語れず、かつ地面に貼る平面 = docs/13 §25 に抵触する。
+	UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> GazeBeam;
+	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> BeamMid;
 	bool bGazeRed = false;   // 捕捉（Gaze/Chase/Attack + Target）= 赤 / 通常 = 紫
 };

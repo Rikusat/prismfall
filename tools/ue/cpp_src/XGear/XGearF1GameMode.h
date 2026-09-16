@@ -263,6 +263,13 @@ private:
 	bool bChordWarned[2] = {false, false};
 	bool bChordClosed[2] = {false, false};
 	TArray<TWeakObjectPtr<AActor>> ChordWalls[2];
+	bool bChordWallRetireLogged = false;   // v62-8 §3: 撤廃の同定ログを 1 回だけ出す
+	// 🔴 v62-8 §3 必須条項の計器: 太陽を消した後も「王・PE・自機が読める」かを**被写体ごと**に測る。
+	//   フレーム全体の明るさは証拠にならない（docs/56 類型B: 在る ≠ 見える）。
+	//   被写体の**スクリーン投影の占有 px** と、その被写体が**自前の光**を持っているかを併記する。
+	float ReadProbeT = 0.f;
+	void LogReadability();
+	bool bPeNearTestDone = false;   // v62-8 §1 至近リグ（xgear.PeNearTest）の発火済みフラグ
 	bool bEconomySpawned = false;
 	bool bCenterOrbSpawned = false;
 	int32 SeedOrbs = 0;   // v25: 供給の保険（開始時の最小配置数）

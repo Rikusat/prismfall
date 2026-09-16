@@ -39,6 +39,18 @@ static FAutoConsoleVariableRef CVarXGearKingHoverAlt(
 	TEXT("xgear.KingHoverAlt"), GXGearKingHoverAlt,
 	TEXT("v62-4 §3: 王のホバー高度[m]（-1=設計値）。-65° 見下ろしカメラで全身が入る低さへ"), ECVF_Default);
 
+// 🔴 v62-8 §2（Ric 裁定）: 宝珠の破壊可能数 = 1（旧 3）。cvar で A/B（-1 = 設計値 = 1）。
+//   1 発化の意図 = 30s のボス戦で宝珠が実際に割れる回数を増やす（docs/59 C-2 = bot の破壊率が低い）。
+static int32 GXGearKingOrbHp = -1;
+static FAutoConsoleVariableRef CVarXGearKingOrbHp(
+	TEXT("xgear.KingOrbHp"), GXGearKingOrbHp,
+	TEXT("v62-8 §2: 宝珠を割るのに要するショット数（-1=設計値 1 / 3=旧仕様）"), ECVF_Default);
+
+static int32 KingOrbHpEff()
+{
+	return (GXGearKingOrbHp > 0) ? GXGearKingOrbHp : V62K::KingOrbHp;
+}
+
 static UStaticMesh* LoadAIMesh(const TCHAR* Path)
 {
 	TArray<FAssetData> Found;
@@ -66,7 +78,7 @@ AXGearKingOrb::AXGearKingOrb()
 	SetRootComponent(Mesh);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // 判定は射線トレース（バルーンと同法）
 	Mesh->SetCastShadow(false);
-	Hp = float(V62K::KingOrbHp);
+	Hp = float(KingOrbHpEff());
 }
 
 void AXGearKingOrb::InitOrb(AXGearKing* InKing, UStaticMesh* Crystal, bool bKeepMaterial,
@@ -75,7 +87,7 @@ void AXGearKingOrb::InitOrb(AXGearKing* InKing, UStaticMesh* Crystal, bool bKeep
 	King = InKing;
 	PhaseDeg = InPhaseDeg;
 	VPhaseDeg = InVPhaseDeg;
-	Hp = float(V62K::KingOrbHp);
+	Hp = float(KingOrbHpEff());
 	if (Crystal && Mesh)
 	{
 		Mesh->SetStaticMesh(Crystal);
@@ -224,6 +236,39 @@ void AXGearKing::BeginPlay()
 	BodyMid = XGearMakeGlowMid(this, FLinearColor(1.0f, 0.72f, 0.34f), 0.9f);
 	// （Body->SetMaterial は行わない = KING_01 の原テクスチャがそのまま出る）
 
+	// 🔴 v62-8 §3（必須条項「王が全時間帯で読めること」）: 太陽を消したので、原マテリアル保持の
+	//   KING_01 は外光を失う。**シアンの滲む外殻**（M_XG_Bleed ×1.015）を被せて輪郭と体積だけを
+	//   立てる — 意匠は覆わない（加算・片面・フレネル縁なので中身が透けて残る = docs/13 §19）。
+	//   Ric の指定色「暗青緑の結晶体 + シアン」に従い、縁だけがシアンに滲む。
+	if (Body && Body->GetStaticMesh())
+	{
+		BodyBleed = NewObject<UStaticMeshComponent>(this, TEXT("KingBodyBleed"));
+		BodyBleed->SetupAttachment(Body);
+		BodyBleed->RegisterComponent();
+		BodyBleed->SetStaticMesh(Body->GetStaticMesh());
+		BodyBleed->SetRelativeScale3D(FVector(1.015f));
+		BodyBleed->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		BodyBleed->SetCastShadow(false);
+		BodyBleed->SetReceivesDecals(false);
+		BodyBleedMid = XGearMakeBleedMid(this, FLinearColor(0.32f, 1.35f, 1.55f),
+		                                 V62K::KingSpanM * M2CM, 0.85f);
+		if (BodyBleedMid)
+		{
+			const int32 NM = FMath::Max(1, BodyBleed->GetNumMaterials());
+			for (int32 i = 0; i < NM; ++i) { BodyBleed->SetMaterial(i, BodyBleedMid); }
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KING] v62-8 §3 本体の可読性: シアンの滲む外殻を付与（×1.015・材=M_XG_Bleed）"
+			            " — 太陽 0 でも王が読める（意匠は原マテリアル保持のまま透ける）"));
+		}
+		else
+		{
+			BodyBleed->SetVisibility(false);
+			UE_LOG(LogTemp, Error,
+			       TEXT("[KING] 🔴 M_XG_Bleed 不在 → 王の滲む外殻なし。太陽 0 の版では王が暗い可能性"
+			            "（10_build_f2.py を実行すること）"));
+		}
+	}
+
 	// 眼: 追従する光の瞳（蓋の眼の作法を流用 = 瞳＋発光）。
 	if (UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
 	{
@@ -260,8 +305,9 @@ void AXGearKing::SpawnOrbs()
 			Orbs.Add(Orb);
 		}
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[KING] 宝珠 %d 個 周回開始（3 発で割る → 落下 → ネット捕獲 → 高得点）"),
-	       Orbs.Num());
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[KING] 宝珠 %d 個 周回開始（%d 発で割る → 落下 → ネット捕獲 → 高得点 / v62-8 §2）"),
+	       Orbs.Num(), KingOrbHpEff());
 }
 
 int32 AXGearKing::LiveOrbCount() const
@@ -353,9 +399,9 @@ void AXGearKing::OnOrbBroken(AXGearKingOrb* Orb)
 		AXGearShardBurst::SpawnBurst(GetWorld(), Land + FVector(0, 0, 80.f),
 		                             FLinearColor(2.4f, 1.9f, 0.7f), 0.6f);
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[KING] 宝珠 割れる → 落下 (%.0f,%.0f)m → 金 XL 捕獲 Mob 着地（ネットで獲れ = 高得点）"
-		            " / 残り宝珠 %d"),
-		       Land.X / M2CM, Land.Y / M2CM, LiveOrbCount());
+		       TEXT("[KING] 宝珠 割れる（%d 発）→ 落下 (%.0f,%.0f)m → KING_DROP = 金 XL 捕獲 Mob 着地"
+		            "（提灯発光 = 内側から滲む・外殻の意匠は保持 / ネットで獲れ = 高得点）/ 残り宝珠 %d"),
+		       KingOrbHpEff(), Land.X / M2CM, Land.Y / M2CM, LiveOrbCount());
 	}
 	Orb->Destroy();
 }

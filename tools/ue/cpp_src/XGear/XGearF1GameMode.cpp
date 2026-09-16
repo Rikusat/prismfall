@@ -38,6 +38,8 @@
 #include "XGearItemPickup.h"   // v44 §6: 加速・ネットの拾得アイテム
 #include "XGearPickup.h"       // v45.1: クリスタル撤去の機械証明（t=10 ゲート + 球 census）
 #include "Components/SpotLightComponent.h"   // v47 §2: 前照灯実在ゲート
+#include "Components/DecalComponent.h"       // v62-8 §1: デカール census（貼る表現の全数列挙）
+#include "Camera/PlayerCameraManager.h"      // v62-8 §3: [READ] の角半径計算（FOV）
 #include "XGearSemtex.h"
 #include "XGearMashProj.h"    // v48 §4: マッシュリグ
 #include "XGearCaptureDrone.h"   // v49 §6: ポッド帳簿リグ（BurstBalloon / IsBalloonLive）
@@ -215,6 +217,22 @@ static FAutoConsoleVariableRef CVarXGearRingClosure(
 	TEXT("v62-7: 0=§3 外縁封鎖を撤廃（既定・王の中央誘因で足りる）/ 1=旧 §3 復活（ロールバック）"),
 	ECVF_Default);
 XGEAR5_API int32 XGearRingClosureOn() { return GXGearRingClosure; }
+extern float GXGearKingGazeCam;   // v62-8 §5: 注視カメラの保持秒（XGearPawn.cpp が所有）
+XGEAR5_API void XGearBotItemSummary();   // v62-8 §6: bot のアイテム使用の総括（BotBrain が所有）
+XGEAR5_API float XGearPeDensity();       // v62-8 §6: PE 密度の実効値（XGearMob.cpp が所有・clamp 済み）
+// 🔴 v62-8 §1 至近リグ（docs/13 §20.6 の義務）: この秒に「最も近い大 PE の 4m 手前」へ移して静止。
+static float GXGearPeNearTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearPeNearTest(
+	TEXT("xgear.PeNearTest"), GXGearPeNearTest,
+	TEXT("v62-8 §1: この秒に最大の大 PE の 4m 手前で静止（至近 glow_check のリグ / 0=無効）"),
+	ECVF_Cheat);
+// 🔴 v62-8 §3（Ric 裁定「蛍光色の壁を削除」）: 弦封鎖壁の退役トグル。既定 0 = 撤廃。
+//   v62-7 の外縁封鎖撤廃と同じ系譜（強制封鎖の家具を畳む）。1 = 旧挙動（弦が閉じる）。
+static int32 GXGearChordWall = 0;
+static FAutoConsoleVariableRef CVarXGearChordWall(
+	TEXT("xgear.ChordWall"), GXGearChordWall,
+	TEXT("v62-8 §3: 0=弦封鎖壁（蛍光ピンクの板）を撤廃（既定）/ 1=旧挙動へロールバック"),
+	ECVF_Default);
 static float GXGearKingTestSec = 0.f;   // >0 = この秒から王を始める（触手/視線）
 static float GXGearKingDensity = 1.f;   // 触手の目標本数の倍率
 static FAutoConsoleVariableRef CVarXGearKingTestSec(
@@ -1414,6 +1432,126 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 				       NReg, *RegS, NRes,
 				       NRes == 0 ? TEXT(" ✅ = テスト球・置き忘れなし（レベル配置込み）") : *ResList);
 			}
+			// 🔴 v62-8 §1（docs/13 §25 円盤禁止法）: **平面発光 census**。
+			//   球 census は縦横比で球だけを見るので、**寝た円盤は素通りしていた**（§2b 足元リングが
+			//   9 版生き残った理由）。ここでは幾何で「面」を名指しする。
+			//   判定（画素ゲート --discs の厚み条件と同型 = 面と線を厚みで分ける）:
+			//     ① 可視 StaticMesh で、**基底マテリアルが発光系**（MID は GetBaseMaterial で親を見る）
+			//     ② 水平の**短辺** a = min(Ex,Ey) ≥ 0.35m 半径相当 = 「線」ではなく「面」
+			//     ③ 厚み Ez ≤ a × 0.30 = 潰れている
+			//     ④ 地上帯（z < 3m）= 空中は docs/13 §20.5 の例外帯（バルーン等）
+			//   → 走路デッキ・エッジライン（細い帯 = ②で落ちる）は撃たない。
+			//   加えて **UDecalComponent を全数列挙**する（デカールは「貼る」表現そのものなので、
+			//   メッシュ幾何では捕まらない。§3 の視線ライト再設計と対で見る）。
+			{
+				int32 NDisc = 0, NDecal = 0, NSkip = 0;
+				FString DiscList, DecalList;
+				static const TCHAR* GlowKeys[] = {TEXT("Glow"), TEXT("Bleed"), TEXT("Emis"),
+				                                  TEXT("Line"), TEXT("Shaft"), TEXT("Pillar"),
+				                                  TEXT("Spark"), TEXT("Bubble"), TEXT("Traffic"),
+				                                  TEXT("ChordWall"), TEXT("Gaze")};
+				for (TActorIterator<AActor> Di2(GetWorld()); Di2; ++Di2)
+				{
+					AActor* DA = *Di2;
+					if (!DA) { continue; }
+					const FString Cls = DA->GetClass()->GetName();
+					TArray<UDecalComponent*> DCs;
+					DA->GetComponents<UDecalComponent>(DCs);
+					for (UDecalComponent* DC : DCs)
+					{
+						if (!DC || !DC->IsVisible()) { continue; }
+						++NDecal;
+						const FVector DS = DC->DecalSize;
+						DecalList += FString::Printf(TEXT(" / %s(%s) %.1f×%.1f×%.1fm z=%.1fm"),
+						                             *Cls, *DC->GetName(), DS.X / M2CM, DS.Y / M2CM,
+						                             DS.Z / M2CM, DC->GetComponentLocation().Z / M2CM);
+					}
+					TArray<UStaticMeshComponent*> SMCs3;
+					DA->GetComponents<UStaticMeshComponent>(SMCs3);
+					for (UStaticMeshComponent* SC3 : SMCs3)
+					{
+						if (!SC3 || !SC3->GetStaticMesh() || !SC3->IsVisible()) { continue; }
+						// 🔴 ワールド AABB（Bounds.BoxExtent）で短辺を測ってはならない —
+						//   **斜めに置かれた細い帯**（走路の角アークのエッジライン）は AABB が
+						//   7m×7m に膨らみ「短辺 7.5m の面」に化ける（初版で 64 件の偽陽性を実測）。
+						//   → 形の判定は**スケール済みローカル範囲**で行う（回転不変）。
+						//     ソートした 3 軸 a≤b≤c について
+						//       板    = a ≪ b かつ b が実質的な大きさ（2 軸が大きく 1 軸が薄い）
+						//       線/帯 = a ≈ b ≪ c（2 軸が小さい）→ b の下限で落ちる
+						//   「寝ているか」だけはワールドの Z 範囲で見る（ヨー回転で不変）。
+						const FVector LE = SC3->GetStaticMesh()->GetBounds().BoxExtent
+							* SC3->GetComponentScale();
+						float ax[3] = {FMath::Abs(LE.X), FMath::Abs(LE.Y), FMath::Abs(LE.Z)};
+						for (int32 i2 = 0; i2 < 2; ++i2)
+						{
+							for (int32 j2 = i2 + 1; j2 < 3; ++j2)
+							{
+								if (ax[j2] < ax[i2]) { Swap(ax[i2], ax[j2]); }
+							}
+						}
+						const float a = ax[0] / M2CM;    // 最薄軸[m]（半幅）
+						const float b = ax[1] / M2CM;    // 中間軸[m]（半幅）= 「面」かどうかを決める
+						const float hz = SC3->Bounds.BoxExtent.Z / M2CM;   // 寝ているか（ワールド Z）
+						const float ZM = SC3->GetComponentLocation().Z / M2CM;
+						if (b < 0.35f || a > b * 0.30f) { continue; }   // 線・帯・立体 = 対象外
+						if (hz > b * 0.35f) { continue; }               // 立っている板（壁）= 円盤ではない
+						if (ZM >= 3.0f) { ++NSkip; continue; }          // 空中 = §20.5 の例外帯
+						UMaterialInterface* MI = SC3->GetMaterial(0);
+						UMaterialInterface* Base = MI ? MI->GetBaseMaterial() : nullptr;
+						const FString MatN = Base ? Base->GetName() : FString();
+						bool bGlow = false;
+						for (const TCHAR* K : GlowKeys)
+						{
+							if (MatN.Contains(K)) { bGlow = true; break; }
+						}
+						if (!bGlow) { continue; }   // 発光していない平板（走路デッキ等）は本法の対象外
+						++NDisc;
+						DiscList += FString::Printf(
+							TEXT(" / 🔴 %s(%s) 材=%s 面%.2fm 厚み%.2fm 寝%.2fm z=%.1fm at(%.0f,%.0f)m"),
+							*Cls, *SC3->GetName(), *MatN, b * 2.f, a * 2.f, hz * 2.f, ZM,
+							DA->GetActorLocation().X / M2CM, DA->GetActorLocation().Y / M2CM);
+					}
+				}
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[FEAT] v62-8 平面発光 census: 地上の平たい発光面 %d 件%s"
+				            "（空中の平板 %d 件は §20.5 例外帯 = 対象外）"),
+				       NDisc,
+				       NDisc == 0 ? TEXT(" ✅ = 円盤なし（docs/13 §25）") : *DiscList, NSkip);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[FEAT] v62-8 デカール census: %d 件%s"),
+				       NDecal, NDecal == 0 ? TEXT("（貼る表現なし）") : *DecalList);
+				// 🔴 v62-8 §1 の置換ゲート: 円盤が 0 なだけでは足りない（撤去しただけかもしれない）。
+				//   **大 PE が実際に滲む外殻を持っているか**を同じ行で主張する（撤去 ≠ 置換）。
+				int32 NBigPe = 0, NShell = 0, NRingLeft = 0;
+				for (TActorIterator<AXGearMob> Mi3(GetWorld()); Mi3; ++Mi3)
+				{
+					AXGearMob* M3 = *Mi3;
+					if (!M3 || M3->MobState == EMobState::Dead) { continue; }
+					if (M3->GameplaySpanM() < V62P::BigPeSpanThreshM || M3->IsActivePE()) { continue; }
+					++NBigPe;
+					if (M3->HasBleedShell()) { ++NShell; }
+					if (M3->HasFootRingDisc()) { ++NRingLeft; }
+				}
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[FEAT] v62-8 §1 大 PE の存在感: 対象 %d 体 / 滲む外殻 %d 体 / 足元円盤 %d 体 → %s"),
+				       NBigPe, NShell, NRingLeft,
+				       (NBigPe == 0) ? TEXT("⚠ 対象 0 体 = 判定不能（この時点に大 PE が居ない）")
+				       : (NRingLeft == 0 && NShell == NBigPe)
+				           ? TEXT("✅ 全数が外殻へ置換（撤去だけで終わっていない）")
+				           : TEXT("🔴 置換されていない個体がある"));
+				// 🔴 v62-8 §6 の実効値ゲート（docs/13 §17.3「cvar 値 ≠ クランプ後の実効値」）:
+				//   密度は clamp を通した**実効値**を出す（silent cap を作らない）。
+				int32 NAlivePe = 0;
+				for (TActorIterator<AXGearMob> Mi2(GetWorld()); Mi2; ++Mi2)
+				{
+					if (Mi2->MobState != EMobState::Dead) { ++NAlivePe; }
+				}
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[FEAT] v62-8 §6 進行密度: PE 密度 実効 ×%.2f（再湧き %.1fs → %.1fs）"
+				            " / この時点で生存 PE %d 体"),
+				       XGearPeDensity(), F1EnemyRespawnSec * V44::MobRespawnMul,
+				       F1EnemyRespawnSec * V44::MobRespawnMul / XGearPeDensity(), NAlivePe);
+			}
 		}
 		// 残骸粒の実寸を確認（§3 の縮小 = 破片が小さいことの証明）。
 		// 🔴 v41.1: **粒（Mesh=Cone）だけを測る**。Pillar は ORB_RAIN の出現告知柱（ORB_PillarHM=90m・
@@ -1957,6 +2095,7 @@ void AXGearF1GameMode::LogSummary(bool /*bFinal*/)
 	       GXGearHndBurstCount, GXGearHndDashCount, GXGearHndBounceCount, GXGearHndGrindSec);
 	UE_LOG(LogTemp, Warning, TEXT("F1-8 [MOB] PE撃破=%d | 機体状態 COLLECT=%d HUNT=%d FLEE=%d"),
 	       MobKills, AgCollect, AgHunt, AgFlee);
+	XGearBotItemSummary();   // 🔴 v62-8 §6: bot のアイテム使用（0 件は 🔴 = 空振りを ✅ にしない）
 	// 参考帯（暫定 / docs/16 §8b — 貼り付け1回で判定できるよう帯をサマリに同梱）
 	UE_LOG(LogTemp, Warning,
 	       TEXT("参考帯: F1-1 侵入≥3/5分 | F1-2 中立:管轄 ≈ 40:60 | F1-3 回避 40〜70%% かつ")
@@ -4247,6 +4386,24 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		if (GXGearKingBossNow > 0.f) { bRingActive = true; RingRadiusM = 65.f; }
 		if (AXGearKingLid* L = LidActor.Get()) { L->SetForceOpen(true); }   // 蓋が全開 = 降臨の穴
 		Announce(3, TEXT("王が降りた"));
+		// 🔴 v62-8 §5（Ric 裁定 / docs/13 §18.9 の 2 件目の例外）: 降臨の瞬間だけ王を注視する。
+		//   「操作を奪う時間は最小限」= 保持 1.6s（蓋の 2.2s より短い）・**入力は凍結しない**・
+		//   マウス/R/T で即キャンセル・セッション 1 回。ヨーも回す（王は中央 = 向いていないと空を見る）。
+		if (AXGearKing* KG = KingBoss.Get())
+		{
+			if (APlayerController* KPC = GetWorld()->GetFirstPlayerController())
+			{
+				if (AXGearPawn* KP = Cast<AXGearPawn>(KPC->GetPawn()))
+				{
+					KP->StartKingGaze(KG->BodyLoc());
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[KING] 注視カメラ開始（保持 %.1fs・包絡 %.1fs×2・操作非凍結・"
+					            "キャンセル可 = docs/13 §18.9 例外 2 件目 / xgear.KingGazeCam 0 で無効）"),
+					       (GXGearKingGazeCam >= 0.f) ? GXGearKingGazeCam : V62K::KingGazeCamSec,
+					       V62K::KingGazeCamEnvSec);
+				}
+			}
+		}
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[KING] 🔴 降臨 t=%.0fs（ラストゴールド廃止 → 王）: 中央地面 z%.0fcm / 30s 降臨 → ボス戦"),
 		       T, Center.Z);
@@ -5801,8 +5958,148 @@ void AXGearF1GameMode::TickV43(float Dt)
 	}
 }
 
+// 🔴 v62-8 §3 の必須条項の計器（[READ]）: 太陽（方向光）を削除したあと、
+//   **王・PE・自機が読めるか**を被写体ごとに測る。
+//   docs/56 類型B への対処 = 「フレームが黒くない」ではなく「**その被写体が画面上で何 px を占め、
+//   自前の光を持っているか**」を主張する（Luna 可視ゲート v60 §2 と同じ作法）。
+//   🔴 これは可視性の**必要条件**であり十分条件ではない。最終判定は実描画（lookdev 実写）を私が見る。
+void AXGearF1GameMode::LogReadability()
+{
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!PC) { return; }
+	int32 VX = 0, VY = 0;
+	PC->GetViewportSize(VX, VY);
+	if (VX <= 0 || VY <= 0) { return; }
+	const float ScrPx = float(VX) * float(VY);
+	FVector CamL = FVector::ZeroVector;
+	FRotator CamR = FRotator::ZeroRotator;
+	PC->GetPlayerViewPoint(CamL, CamR);
+
+	// 被写体の占有率[%]（上端が画面外でも見かけ径で測る = v61 の是正）。
+	// 🔴 「半径方向へずらした点を投影して見かけ径にする」やり方は**使わない** —
+	//   カメラ平面の近く・背後では投影が暴れ、実測で 6m の番人が 22m で 0.00%、31m で 107.67%
+	//   という互いに矛盾する値を出した（= 計器が壊れている。docs/13 §12「計器は自分を測る」）。
+	//   代わりに **FOV から角半径**で求める（投影の特異点に依存しない・単調）。
+	const float FovDeg = (PC->PlayerCameraManager)
+		? PC->PlayerCameraManager->GetFOVAngle() : 90.f;
+	const float HalfFovRad = FMath::DegreesToRadians(FMath::Clamp(FovDeg, 10.f, 170.f) * 0.5f);
+	const FVector CamFwd = CamR.Vector();
+	auto Occupy = [&](const FVector& W, float RadiusCm, bool& bOnScreen) -> float
+	{
+		bOnScreen = false;
+		const FVector To = W - CamL;
+		const float Fwd = FVector::DotProduct(To, CamFwd);
+		if (Fwd <= 1.f) { return 0.f; }   // 背後・カメラ平面上 = 測らない（0 を「小さい」と読ませない）
+		FVector2D C2(-1.f, -1.f);
+		if (PC->ProjectWorldLocationToScreen(W, C2))
+		{
+			bOnScreen = C2.X >= 0.f && C2.Y >= 0.f && C2.X <= float(VX) && C2.Y <= float(VY);
+		}
+		const float D = FMath::Max(1.f, To.Size());
+		const float ThetaR = FMath::Atan2(FMath::Min(RadiusCm, D * 0.99f), D);   // 角半径[rad]
+		const float RPx = (ThetaR / HalfFovRad) * (float(VX) * 0.5f);
+		return FMath::Min(100.f, PI * RPx * RPx / ScrPx * 100.f);
+	};
+
+	auto Line = [&](const TCHAR* Who, AActor* A, float RadiusCm, const TCHAR* Light)
+	{
+		if (!A) { return; }
+		bool bOn = false;
+		const float Pct = Occupy(A->GetActorLocation(), RadiusCm, bOn);
+		const float DistM = FVector::Dist(CamL, A->GetActorLocation()) / M2CM;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[READ] t=%.0fs %s: 距離 %.0fm / 画面占有 %.2f%% / %s / 自前の光=%s"),
+		       SessionLimitSec() - SessionRemaining(), Who, DistM, Pct,
+		       bOn ? TEXT("画面内") : TEXT("⚠ 画面外（この構図では判定不能）"), Light);
+	};
+
+	// ① 自機（前照灯は前方を照らすので自分は照らさない = アンダーグローと環境光が担う）
+	AXGearPawn* Me = Cast<AXGearPawn>(PC->GetPawn());
+	Line(TEXT("自機"), Me, Me ? Me->SweepRadiusM() * M2CM : 100.f,
+	     TEXT("アンダーグロー+前照灯（環境光=SkyLight が床）"));
+	// ② 最も近い PE（階級発光 = 自前の点光 MobGlow を持つ）
+	{
+		AXGearMob* Near = nullptr;
+		float Best = TNumericLimits<float>::Max();
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			AXGearMob* M = *It;
+			if (!M || M->MobState == EMobState::Dead) { continue; }
+			const float D = FVector::Dist(CamL, M->GetActorLocation());
+			if (D < Best) { Best = D; Near = M; }
+		}
+		Line(TEXT("最近 PE"), Near, Near ? Near->GameplaySpanM() * 0.5f * M2CM : 100.f,
+		     TEXT("階級発光（MobGlow 点光 + エミッシブ）"));
+	}
+	// ③ 王（KING_01 は原マテリアル保持 = 外光依存 → v62-8 でシアンの滲む外殻を付与）
+	for (TActorIterator<AXGearKing> It(GetWorld()); It; ++It)
+	{
+		Line(TEXT("王"), *It, V62K::KingSpanM * 0.5f * M2CM,
+		     TEXT("シアンの滲む外殻（M_XG_Bleed）+ 眼の点光"));
+		break;
+	}
+	// ④ ガーディアン（= この版で唯一の方向光の持ち主）
+	for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+	{
+		AXGearWarden* G = *It;
+		if (!G) { continue; }
+		Line(TEXT("ガーディアン"), G, 600.f, TEXT("視線スポット + 光条コーン（唯一の方向光）"));
+		break;
+	}
+	// ⑤ 🔴 v62-8 §1 の**置換**ゲート（通時）: 起動時の census だけでは
+	//   「その時点に大 PE が居ない」で ⚠ 判定不能に終わる（実測でそうなった）。
+	//   大 PE は幕が進むほど増えるので、[READ] と同じ 5s 刻みで通時に測る。
+	{
+		int32 NBigPe = 0, NShell = 0, NRingLeft = 0;
+		for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
+		{
+			AXGearMob* M = *Mi;
+			if (!M || M->MobState == EMobState::Dead) { continue; }
+			if (M->GameplaySpanM() < V62P::BigPeSpanThreshM || M->IsActivePE()) { continue; }
+			++NBigPe;
+			if (M->HasBleedShell()) { ++NShell; }
+			if (M->HasFootRingDisc()) { ++NRingLeft; }
+		}
+		if (NBigPe > 0)   // 対象 0 体のときは黙る（⚠ を毎 5s 出しても情報がない）
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[READ] t=%.0fs 大 PE の存在感: 対象 %d 体 / 滲む外殻 %d 体 / 足元円盤 %d 体 → %s"),
+			       SessionLimitSec() - SessionRemaining(), NBigPe, NShell, NRingLeft,
+			       (NRingLeft == 0 && NShell == NBigPe)
+			           ? TEXT("✅ 全数が外殻へ置換（撤去だけで終わっていない）")
+			           : TEXT("🔴 置換されていない個体がある"));
+		}
+	}
+}
+
 void AXGearF1GameMode::SpawnChordWalls(int32 Idx, bool bBlocking)
 {
+	// 🔴 v62-8 §3（Ric 裁定）: **蛍光色の壁 = この弦封鎖壁**を削除する。
+	//   同定（推測でなく名指し / docs/46 §1 の作法）— Ric の「ピンクの板状オブジェクト」の 4 属性一致:
+	//     ① 壁である        … 弦封鎖壁（AStaticMeshActor・Tag=XG_WALL/XG_NOCLIMB）
+	//     ② 板状である      … Cube を厚み 0.5m（予告）/ 1.6m（封鎖）× 高さ 7.0m × 幅 25m に潰した板
+	//     ③ ピンクである    … M_XG_ChordWall = emissive (1.00, 0.12, 0.30) × 3.0（10_build_f2.py:780）
+	//     ④ 蛍光色に光る    … 加えて WarnLight = 同色の点光 5000lm（予告）/ 9000lm（封鎖）
+	//   この 4 条件を同時に満たすオブジェクトは本作にこれ 1 種しかない（他のマゼンタは
+	//   ゲートの点光と Zone C の色で、いずれも「板」ではない）。
+	//   撤退の整合: v62-7 が外縁封鎖を全撤廃して「場所が殺す」→「王が引き寄せる」へ文法を変えたので、
+	//   残っていた強制封鎖の家具を消すのは**同じ裁定の続き**である。
+	//   🔴 失われる機能 = **弦の封鎖そのもの**（t≈SES_Chord1/2Sec で弦が閉じ、弦内の機体を外周へ
+	//   押し出す挙動）。ロールバックは `xgear.ChordWall 1`（コード・材・定数は台帳保持）。
+	if (GXGearChordWall == 0)
+	{
+		if (!bChordWallRetireLogged)
+		{
+			bChordWallRetireLogged = true;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SESSION] 🔴 v62-8 §3 弦封鎖壁を撤廃（= Ric 指摘の「蛍光色のピンクの板」）: "
+			            "同定 = AStaticMeshActor + Cube 板（%.1f×%.1f×%.1fm）× 材 M_XG_ChordWall"
+			            "（emissive 1.00/0.12/0.30 ×3.0）+ 同色点光 5000/9000lm、位置 ±%.0fm の弦入口。"
+			            "失われる機能 = 弦の封鎖と押し出し（ロールバック = xgear.ChordWall 1）"),
+			       CHORD_HalfWM * 2.f, 1.6f, CHORD_WallHM, CHORD_GateAtM);
+		}
+		return;
+	}
 	// Idx 0 = 南北の弦（x≈0 を Y 方向に走る）/ Idx 1 = 東西の弦（y≈0 を X 方向に走る）
 	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	UMaterialInterface* WallMat = LoadObject<UMaterialInterface>(
@@ -6600,7 +6897,62 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 	const float CloseAt[2] = {MSec(V43::SES_Chord1Sec, SES_Chord1Sec, V30::SES_Chord1Sec),
 	                          MSec(V43::SES_Chord2Sec, SES_Chord2Sec, V30::SES_Chord2Sec)};
 	const float WarnLead[2] = {SES_CloseWarnSec, MSec(SES_CloseWarn2Sec, SES_CloseWarn2Sec, SES_CloseWarnSec)};
-	for (int32 i = 0; i < 2; ++i)
+	// 🔴 v62-8 §1 の至近リグ（docs/13 §20.6 の義務: 新しい発光演出を足したら、それを**再現的に
+	//   発火させるリグを同時に作り** `--near` / `--discs` / `--spheres` を掛ける）。
+	//   実戦の偶発では同じ絵が二度出ないので検査にならない。
+	//   xgear.PeNearTest <秒> = その秒に「最も近い大 PE の 4m 手前・そちらを向いて静止」へ移し、
+	//   同時刻のスクショで滲む外殻を**至近**で判読できるかを測る。1 回だけ。
+	if (GXGearPeNearTest > 0.f && !bPeNearTestDone && T >= GXGearPeNearTest)
+	{
+		bPeNearTestDone = true;
+		AXGearMob* Big = nullptr;
+		float BestSpan = 0.f;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			AXGearMob* M = *It;
+			if (!M || M->MobState == EMobState::Dead || M->IsActivePE()) { continue; }
+			if (M->GameplaySpanM() < V62P::BigPeSpanThreshM) { continue; }
+			if (M->GameplaySpanM() > BestSpan) { BestSpan = M->GameplaySpanM(); Big = M; }
+		}
+		APlayerController* NPC = GetWorld()->GetFirstPlayerController();
+		AXGearPawn* NP = NPC ? Cast<AXGearPawn>(NPC->GetPawn()) : nullptr;
+		if (Big && NP)
+		{
+			const FVector C = Big->GetActorLocation();
+			const FVector Dir = FVector(1.f, 0.f, 0.f);   // 決定論的な方角（再現性のため固定）
+			const FVector At = C - Dir * 4.f * M2CM;
+			NP->SetActorLocation(FVector(At.X, At.Y, C.Z + 80.f), false, nullptr,
+			                     ETeleportType::TeleportPhysics);
+			NP->SetActorRotation(FRotator(0.f, Dir.Rotation().Yaw, 0.f));
+			NPC->SetControlRotation(FRotator(0.f, Dir.Rotation().Yaw, 0.f));
+			NP->DebugHoldAt(NP->GetActorLocation(), 30.f);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GALLERY] v62-8 至近リグ: 大 PE %s（%.2fm 級）の 4m 手前で静止 → "
+			            "同時刻ショットに `--near`（形を呑む白飛び）と `--discs` を掛ける"),
+			       *Big->ModelKey, BestSpan);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GALLERY] 🔴 v62-8 至近リグ: 大 PE が居ない（t=%.0fs）→ 判定不能。"
+			            "指定秒を遅らせること（幕が進むと L/XL が増える）"), T);
+		}
+	}
+
+	// 🔴 v62-8 §3 必須条項の計器: 5s ごとに「王・PE・自機・ガーディアンが読めるか」を被写体ごとに出す。
+	//   太陽を消した版なので、これが通時で出続けることが「全時間帯で読める」の主張の土台になる
+	//   （幕1・幕3・王の刻の各時点が同じ計器で並ぶ）。最終判定は実描画（lookdev 実写の目視）。
+	ReadProbeT += Dt;
+	if (ReadProbeT >= 5.f)
+	{
+		ReadProbeT = 0.f;
+		LogReadability();
+	}
+
+	// 🔴 v62-8 §3: 弦封鎖壁の撤廃（xgear.ChordWall 0 = 既定）では、**予告も封鎖も押し出しも行わない**。
+	//   壁を出さずに封鎖フラグだけ立てると「見えない壁」と「理由のない押し出し」になる（最悪の状態）
+	//   ので、封鎖の系列ごと止める。ロールバックは xgear.ChordWall 1 で全段が復活する。
+	for (int32 i = 0; GXGearChordWall != 0 && i < 2; ++i)
 	{
 		if (!bChordWarned[i] && T >= CloseAt[i] - WarnLead[i])
 		{

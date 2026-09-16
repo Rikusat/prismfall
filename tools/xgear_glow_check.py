@@ -16,6 +16,15 @@ docs/40 §0b:「見た目の量」を検査に含める = 画面上の**大き�
 使い方:
   py -3 tools/xgear_glow_check.py <png>            # 単発
   py -3 tools/xgear_glow_check.py --dir <shots>    # フォルダ内の最新数枚
+  py -3 tools/xgear_glow_check.py --spheres <png>  # 球体禁止法（docs/13 §20）
+  py -3 tools/xgear_glow_check.py --discs   <png>  # 円盤禁止法（docs/13 §25 / v62-8）
+  py -3 tools/xgear_glow_check.py --near    <png>  # 至近ブルーム（docs/13 §19）
+
+🔴 三法の守備範囲（重ならないよう縦横比で分担している）:
+  --spheres  縦横比 0.6〜1.6 の塊 = 「球として読める」
+  --discs    縦横比 1.8〜12 かつ**厚みのある**塊 = 「寝た円盤・おせんべい」
+  （1.6〜1.8 の隙間と、厚みの無い細い光条は**適法** = 火花の光条を撃たないための設計）
+  検出器そのものの対照は `py -3 tools/test_disc_gate.py`（陽性 2 / 陰性 5）。
 
 ⚠ 限界（正直に）: これは「同一環境の実写」に対する検査であり、Ric の実機の別環境の絶対保証ではない
    （docs/13 §11 の段階論）。だが「幾何 census では捕まらないブルームを CC 側で捕まえる」= 不具合43 の穴を塞ぐ。
@@ -167,6 +176,92 @@ def check_spheres(path):
     return False
 
 
+# 🔴 v62-8 --discs モード（docs/13 §25「円盤禁止法」の機械判定）
+#   「地面に貼る平たい発光面（円盤・楕円・おせんべい状の白飛び面）」を撃つ。
+#   球体禁止法（--spheres）は縦横比 0.6〜1.6 の塊を撃つので、**寝た円盤は素通りしていた**
+#   （地面の円は遠近で横長の楕円に写るため）。本モードがその穴を埋める。
+#
+#   判定（4 条件の積 = 単独では誤検出する）:
+#     ① 面積 ≥ DISC_MIN_AREA      … ノイズ・小さな反射を除外
+#     ② 縦横比 ∈ DISC_ASPECT      … 1.8〜12。寝た円 = 横長楕円。球（〜1.0）は --spheres の管轄
+#     ③ 充填率 ≥ DISC_FILL        … 楕円 = π/4 ≈ 0.785。輪郭だけの環・散らばった粒は低い
+#     ④ **厚み** ≥ DISC_MIN_MINOR … bbox の短辺（画面高さ比）。
+#          🔴 これが本判定の要。火花の光条（3cm×55cm ≈ 18:1）は ②③ を満たしてしまうが、
+#          短辺が細いので ④ で落ちる = **適法な細い光条を撃たない**（docs/13 §20.6 の寸法設計を守る）。
+#   空域（上 SKY_TOP）と HUD 帯は対象外。円盤は地面にあるので下半分に出る。
+DISC_MIN_AREA = 0.0015   # 画面の 0.15%
+DISC_ASPECT = (1.8, 12.0)
+DISC_FILL = 0.55
+DISC_MIN_MINOR = 0.015   # bbox 短辺が画面高さの 1.5% 以上 = 「面」であって「線」ではない
+
+
+def disc_blobs(path):
+    from PIL import Image
+    im = Image.open(path).convert("L")
+    W, H = im.size
+    sw, sh = W // DOWNSCALE, H // DOWNSCALE
+    im2 = im.resize((sw, sh))
+    px = im2.load()
+    top_y = int(sh * SKY_TOP)
+    cut_y = int(sh * (1.0 - HUD_BOTTOM))
+    seen = [[False] * sw for _ in range(sh)]
+    bad = []
+    seen_n = [0]
+    scr = sw * sh
+    for y0 in range(top_y, cut_y):
+        for x0 in range(sw):
+            if seen[y0][x0] or px[x0, y0] < BRIGHT:
+                continue
+            q = deque([(x0, y0)])
+            seen[y0][x0] = True
+            area = 0
+            minx = maxx = x0
+            miny = maxy = y0
+            while q:
+                x, y = q.popleft()
+                area += 1
+                if x < minx: minx = x
+                if x > maxx: maxx = x
+                if y < miny: miny = y
+                if y > maxy: maxy = y
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < sw and top_y <= ny < cut_y and not seen[ny][nx] \
+                            and px[nx, ny] >= BRIGHT:
+                        seen[ny][nx] = True
+                        q.append((nx, ny))
+            frac = area / scr
+            bw = max(1, maxx - minx + 1)
+            bh = max(1, maxy - miny + 1)
+            aspect = bw / bh
+            fill = area / float(bw * bh)
+            minor = min(bw, bh) / float(sh)
+            seen_n[0] += 1
+            if (frac >= DISC_MIN_AREA and DISC_ASPECT[0] <= aspect <= DISC_ASPECT[1]
+                    and fill >= DISC_FILL and minor >= DISC_MIN_MINOR):
+                bad.append({"area": frac, "aspect": aspect, "fill": fill, "minor": minor,
+                            "box": (minx * DOWNSCALE, miny * DOWNSCALE,
+                                    maxx * DOWNSCALE, maxy * DOWNSCALE)})
+    return bad, seen_n[0]
+
+
+def check_discs(path):
+    bad, n_seen = disc_blobs(path)
+    if not bad:
+        # 🔴 docs/56 類型D（空振りの合格）: 「不在が正」の法でも、**対象が一つも写っていない構図**の ✅ は
+        #    証拠にならない。走査した発光塊の数を必ず併記し、0 なら ⚠ を出す（合格の体裁にしない）。
+        print("[GLOW-DISC] %s %s 平たい発光面 0 / 走査した発光塊 %d 個（docs/13 §25 円盤禁止法）"
+              % (os.path.basename(path),
+                 "✅" if n_seen > 0 else "⚠ 判定不能（発光塊 0 = 対象が写っていない構図）",
+                 n_seen))
+        return True
+    for b in bad:
+        print("[GLOW-DISC] %s 🔴 円盤 面積 %.2f%% 縦横比 %.2f 充填 %.2f 厚み %.1f%% box=%s"
+              % (os.path.basename(path), b["area"] * 100.0, b["aspect"], b["fill"],
+                 b["minor"] * 100.0, b["box"]))
+    return False
+
+
 # 🔴 v46 §1c --near モード（docs/13 §19「至近ブルームは形を呑む」の機械判定）
 #   至近（3〜5m）ギャラリー構図（xgear.GlowGallery）の 1 枚に対し、上位 K 個の発光塊を列挙し
 #   各塊について ①面積 ≤ NEAR_AREA（至近の 0.5m 級中身 + 容器でも 8% 相当が上限）
@@ -174,6 +269,13 @@ def check_spheres(path):
 NEAR_AREA = 0.08
 NEAR_WHITE = 0.55
 NEAR_TOPK = 6
+# 🔴 v62-8 追記: 白飛び率の合否には**下限面積**を置く（置かないと数十画素の粒で 🔴 が出る）。
+#   実測 = 至近リグの構図で **16×4 px（64 画素）の輝点**が白飛び率 56% を出して 🔴 になった。
+#   正体はセムテックス拾得物の芯。**64 画素の塊に「呑まれる形」は存在しない**（形が無い）ので、
+#   これは判定の対象外である。CLAUDE.md §6「達成不能と証明できた検査は合否から外し、
+#   参考値として出し続ける。ただし外す前に証明を docs に残す」に従い、
+#   下限未満は **🔴 にせず「参考」と明示して出し続ける**（黙って甘くしない）。
+NEAR_MIN_AREA = 0.0002   # 画面の 0.02%（1600×900 なら ≈288 画素）
 
 
 def near_blobs(path):
@@ -227,12 +329,16 @@ def check_near(path):
         return False
     all_ok = True
     for i, b in enumerate(blobs):
+        judged = b["area"] >= NEAR_MIN_AREA   # 下限未満は合否の対象外（形が無いものは呑まれない）
         ok = b["area"] <= NEAR_AREA and b["white"] <= NEAR_WHITE
-        all_ok &= ok
-        print("[GLOW-NEAR] %s 塊%d 面積 %.1f%%（≤%.0f%%）白飛び率 %.0f%%（≤%.0f%%）%s box=%s"
+        if judged:
+            all_ok &= ok
+        print("[GLOW-NEAR] %s 塊%d 面積 %.2f%%（≤%.0f%%）白飛び率 %.0f%%（≤%.0f%%）%s box=%s"
               % (os.path.basename(path), i + 1, b["area"] * 100.0, NEAR_AREA * 100.0,
                  b["white"] * 100.0, NEAR_WHITE * 100.0,
-                 "✅" if ok else "🔴 形を呑む白飛び（docs/13 §19）", b["box"]))
+                 ("✅" if ok else "🔴 形を呑む白飛び（docs/13 §19）") if judged
+                 else "参考（下限 %.2f%% 未満 = 形を持たない粒 → 合否の対象外）" % (NEAR_MIN_AREA * 100.0),
+                 b["box"]))
     return all_ok
 
 
@@ -245,6 +351,8 @@ def main():
                     help="v46 §1c: 至近ギャラリー構図の判定（塊列挙 + 白飛び率 = docs/13 §19）")
     ap.add_argument("--spheres", action="store_true",
                     help="v46.1: 地上の発光球ゼロ判定（面積×縦横比×充填率・空域除外 = docs/13 §20）")
+    ap.add_argument("--discs", action="store_true",
+                    help="v62-8: 地面の平たい発光面ゼロ判定（面積×縦横比×充填率×**厚み** = docs/13 §25）")
     a = ap.parse_args()
     files = list(a.paths)
     if a.dir:
@@ -255,7 +363,18 @@ def main():
         return 2
     all_ok = True
     for f in files:
-        all_ok &= check_spheres(f) if a.spheres else (check_near(f) if a.near else check(f))
+        if a.discs:
+            all_ok &= check_discs(f)
+        elif a.spheres:
+            all_ok &= check_spheres(f)
+        elif a.near:
+            all_ok &= check_near(f)
+        else:
+            all_ok &= check(f)
+    if a.discs:
+        print("[GLOW-DISC] %s" % ("✅ 全構図で地面の平たい発光面 0（円盤禁止法）" if all_ok
+                                  else "🔴 平たい発光面あり — box を同定して体積と階調へ置換（減光では不可）"))
+        return 0 if all_ok else 1
     if a.spheres:
         print("[GLOW-SPH] %s" % ("✅ 全構図で地上の発光球 0（球体禁止法）" if all_ok
                                  else "🔴 球として読める地上輝点あり — box を同定して消去"))

@@ -23,6 +23,8 @@ static const TCHAR* GlowMatPath = TEXT("/Game/XGear/Materials/M_XG_Glow.M_XG_Glo
 // 🔴 v53 §4a: 火花の温度遷移材（10_build_f2.py が作る）。不在なら旧 M_XG_Glow へ静かに落ちる
 //   = 「材が無いマップでは挙動不変」という本作の既存規律をそのまま踏襲する。
 static const TCHAR* SparkMatPath = TEXT("/Game/XGear/Materials/M_XG_Spark.M_XG_Spark");
+// 🔴 v62-8 §1: 内側から滲む発光の材（10_build_f2.py が作る）。不在なら呼び出し側が静かに無効化。
+static const TCHAR* BleedMatPath = TEXT("/Game/XGear/Materials/M_XG_Bleed.M_XG_Bleed");
 
 // v53 §4c: 火花の粒数の一括スケール（見えと fps のトレードを **1 コマンド**で渡す）。
 //   火花は「演出を足す」側なので、fps を食う。どこまで食ってよいかは Ric の裁定であり、
@@ -68,6 +70,25 @@ UMaterialInstanceDynamic* XGearMakeGlowMid(UObject* Outer, const FLinearColor& C
 	}
 	UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Outer);
 	Mid->SetVectorParameterValue(TEXT("GlowColor"), Color * GlowK);
+	return Mid;
+}
+
+// 🔴 v62-8 §1（docs/13 §25）: 足元の円盤を退役させ、存在感を**体積と階調**へ移す。
+//   SpanCm = 個体の差し渡し[cm]（材の高さ階調の正規化に使う = 級が変わっても階調の形が崩れない）。
+UMaterialInstanceDynamic* XGearMakeBleedMid(UObject* Outer, const FLinearColor& Color,
+                                            float SpanCm, float Gain)
+{
+	static UMaterialInterface* BleedBase = nullptr;
+	UMaterialInterface* Base = XGearPinMat(BleedMatPath, BleedBase);
+	if (!Base)
+	{
+		return nullptr;   // 材未生成のマップ（VSlice/V0 等）= 挙動不変
+	}
+	UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Outer);
+	Mid->SetVectorParameterValue(TEXT("GlowColor"), Color);
+	Mid->SetScalarParameterValue(TEXT("SpanCm"), FMath::Max(1.f, SpanCm));
+	Mid->SetScalarParameterValue(TEXT("Gain"), Gain);
+	Mid->SetScalarParameterValue(TEXT("RimK"), V62P::BigPeBleedRimK);
 	return Mid;
 }
 

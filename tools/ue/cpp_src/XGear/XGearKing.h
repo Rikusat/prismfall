@@ -91,6 +91,11 @@ protected:
 	UPROPERTY() TObjectPtr<UPointLightComponent> EyeLit = nullptr;  // 眼の発光（追従）
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BodyMid = nullptr;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PupilMid = nullptr;
+	// 🔴 v62-8 §3: 太陽（方向光）を削除したので、王の本体を**自ら読ませる**必要がある
+	//   （KING_01 は原マテリアル保持 = ベイクされた被写体で、外光が無いと沈む）。
+	//   M_XG_Bleed の外殻でシアンの滲みを与える = 意匠は覆わず輪郭と体積だけが立つ（§1 と同じ文法）。
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> BodyBleed = nullptr;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BodyBleedMid = nullptr;
 	UPROPERTY() TArray<TObjectPtr<AXGearKingOrb>> Orbs;
 
 	EKingPhase Phase = EKingPhase::Descend;

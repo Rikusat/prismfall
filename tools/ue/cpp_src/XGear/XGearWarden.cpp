@@ -13,6 +13,7 @@
 #include "Components/DecalComponent.h"       // v50.1 視線デカール
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"                // v62-8 §3: 光条コーン（Engine/BasicShapes/Cone）
 #include "DrawDebugHelpers.h"
 #include "EngineUtils.h"                 // TActorIterator（v10 捕食: 最遅選定）
 #include "Engine/World.h"
@@ -39,11 +40,18 @@ static FAutoConsoleVariableRef CVarXGearGuardianOneShot(
 	TEXT("xgear.GuardianOneShot"), GXGearGuardianOneShot,
 	TEXT("1 = territorial guardian heavy hit executes outright (default), 0 = legacy 250 dmg + floor"));
 
-// v49 §4: 視線ライトの個別トグル（既定 1。0 = 消灯 = PERFW の A/B と Ric 検収用）
-static int32 GXGearGuardianEye = 1;
+// v49 §4: 視線ライトの個別トグル
+// 🔴 v62-8 §3（Ric 裁定「絶対監視者」）: 既定を **3 = 実スポット + 光条コーン**へ。
+//   理由 2 つ:
+//     ① デカール（v50.1 既定 1）は**地面に貼る平たい発光面**であり docs/13 §25 円盤禁止法に抵触する。
+//     ② Ric の要求は「**どこから照らされているかが分かること**」。デカールは光源を持たないので
+//        原理的にこれを語れない。実ライト + 眼から伸びる光条コーンだけがそれを語れる。
+//   太陽を消して唯一の方向光になるので強度・到達も強化する（V62L::GazeLm / GazeReachMul）。
+static int32 GXGearGuardianEye = 3;
 static FAutoConsoleVariableRef CVarXGearGuardianEye(
 	TEXT("xgear.GuardianEye"), GXGearGuardianEye,
-	TEXT("v50.1: 0=OFF / 1=デカール投射（既定 = 60fps 回復）/ 2=旧スポット 3 灯（A/B 比較用）"),
+	TEXT("0=OFF / 1=旧デカール（退役・円盤禁止法に抵触）/ 2=旧スポット / "
+	     "3=v62-8 実スポット+光条コーン（既定・絶対監視者）"),
 	ECVF_Cheat);
 
 // 検証リグ専用（docs/25 §8d）: 1 = Guardian は索敵しない（巡回のみ）。
@@ -221,12 +229,53 @@ void AXGearWarden::BeginPlay()
 			Sp->SetRelativeRotation(FRotator(-GRD_RearHalfDeg * 0.9f, 0.f, 0.f));
 			Sp->SetOuterConeAngle(GRD_RearHalfDeg);          // = 前方扇 ±60°
 			Sp->SetInnerConeAngle(GRD_RearHalfDeg * 0.55f);
-			Sp->SetAttenuationRadius(AggroR() * M2CM);       // = 発見距離 50m
-			Sp->SetIntensity(V49::EyeLm);
+			// 🔴 v62-8 §3: 太陽を消したので、これが世界の**唯一の方向光**になる。
+			//   到達は判定（AggroR）より少し広く = 「光に入った = 見られているが、まだ捕まっていない」。
+			//   判定は不変（R-3: 見た目=判定 の輪郭は AggroR のまま = 光の減衰の途中に境界がある）。
+			Sp->SetAttenuationRadius(AggroR() * V62L::GazeReachMul * M2CM);
+			Sp->SetIntensity(GXGearGuardianEye == 3 ? V62L::GazeLm : V49::EyeLm);
 			Sp->SetLightColor(FColor(170, 100, 255));        // 通常 = 紫（捕捉で赤へ）
 			Sp->SetCastShadows(false);
+			Sp->SetVolumetricScatteringIntensity(V62L::GazeVolScatter);   // vol_fog ON のとき束が見える
 			GazeSpot = Sp;
-			Sp->SetVisibility(false);   // v50.1: 旧スポットは A/B 用（xgear.GuardianEye 2）
+			Sp->SetVisibility(GXGearGuardianEye == 2 || GXGearGuardianEye == 3);
+
+			// 🔴 v62-8 §3: 「どこから照らされているか」を語る**光条コーン**。
+			//   王の視線光条（M_XG_KingShaft / 加算・アンリット・両面）と同じ描画モデルを流用する
+			//   — 不透明材で作ると「中身の詰まった円錐」になって画面を塞ぐ（docs/54 で踏んだ穴）。
+			//   コーンは**立体**なので docs/13 §25（円盤禁止法）に抵触しない。色は Guardian の紫/赤
+			//   （王の琥珀〜金とは色で分ける = 告知と判定の混同を避ける既存規約 = docs/54 §1d）。
+			if (UStaticMesh* ConeSM = LoadObject<UStaticMesh>(nullptr,
+					TEXT("/Engine/BasicShapes/Cone.Cone")))
+			{
+				if (UMaterialInterface* ShaftM = LoadObject<UMaterialInterface>(
+						nullptr, TEXT("/Game/XGear/Materials/M_XG_KingShaft.M_XG_KingShaft")))
+				{
+					BeamMid = UMaterialInstanceDynamic::Create(ShaftM, this);
+					BeamMid->SetVectorParameterValue(TEXT("ShaftTint"),
+						FLinearColor(0.62f, 0.36f, 1.f));
+					BeamMid->SetScalarParameterValue(TEXT("ShaftStrength"), V62L::BeamStrength);
+					UStaticMeshComponent* Bm = NewObject<UStaticMeshComponent>(this, TEXT("GazeBeam"));
+					Bm->SetupAttachment(RootComponent);
+					Bm->RegisterComponent();
+					Bm->SetStaticMesh(ConeSM);
+					Bm->SetMaterial(0, BeamMid);
+					Bm->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					Bm->SetCastShadow(false);
+					Bm->SetReceivesDecals(false);
+					Bm->SetUsingAbsoluteLocation(true);
+					Bm->SetUsingAbsoluteRotation(true);
+					Bm->SetUsingAbsoluteScale(true);
+					Bm->SetVisibility(GXGearGuardianEye == 3);
+					GazeBeam = Bm;
+				}
+				else
+				{
+					UE_LOG(LogTemp, Error,
+					       TEXT("[GRD-EYE] 🔴 M_XG_KingShaft が無い（10_build_f2.py 未実行）→ 光条は出さない"
+					            "（不透明材で代用すると画面を塞ぐので出さない方を選ぶ）"));
+				}
+			}
 			// v50.1: 既定 = デカール投射（動的ライト 3 灯の除去 = 60fps 回復の主レバー）。
 			//   コーン角・到達は判定定数から**構築的に一致**（半角 cos をパラメータ化・footprint = AggroR）
 			if (UMaterialInterface* GzMat = LoadObject<UMaterialInterface>(
@@ -252,9 +301,16 @@ void AXGearWarden::BeginPlay()
 				if (SkelMesh) { SkelMesh->SetReceivesDecals(false); }
 			}
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[GRD-EYE] %s 視線: コーン ±%.0f°（= 前方即aggro扇）/ 到達 %.0fm（= AggroR）"
-			            " / 紫→捕捉=赤 / 既定=デカール（GuardianEye 2=旧スポット） — R-3 構築的一致"),
-			       *GetName(), GRD_RearHalfDeg, AggroR());
+			       TEXT("[GRD-EYE] %s 視線: 扇 ±%.0f°（= 前方即aggro扇 = 判定そのもの）/ 判定到達 %.0fm"
+			            "（= AggroR）/ 照射到達 %.0fm（×%.2f = 予告）/ 紫→捕捉=赤 / 形態=%s"
+			            " / 光条=%s — R-3 構築的一致（v62-8 §3 絶対監視者）"),
+			       *GetName(), GRD_RearHalfDeg, AggroR(), AggroR() * V62L::GazeReachMul,
+			       V62L::GazeReachMul,
+			       GXGearGuardianEye == 3 ? TEXT("実スポット+光条（既定）")
+			                              : (GXGearGuardianEye == 2 ? TEXT("旧スポット")
+			                                 : (GXGearGuardianEye == 1 ? TEXT("旧デカール（退役）")
+			                                    : TEXT("OFF"))),
+			       GazeBeam ? TEXT("有") : TEXT("無（M_XG_KingShaft 不在）"));
 		}
 	}
 }
@@ -1518,16 +1574,52 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		TrySwapToSkeletal();      // 不具合25: 準備できたら静的 → スケルタルへ
 	}
 
-	// v49 §4 / v50.1: 視線の表示形態（0=OFF / 1=デカール既定 / 2=旧スポット）と色（捕捉=赤）
-	if (GazeSpot && GazeSpot->IsVisible() != (GXGearGuardianEye == 2))
+	// v49 §4 / v50.1 / 🔴 v62-8 §3: 視線の表示形態
+	//   0=OFF / 1=旧デカール（退役）/ 2=旧スポット / 3=実スポット+光条コーン（既定）
+	// 🔴 v62-8 §3 の事故と是正: 視線を実ライト（46,000lm）にしたため、**シェル（タイトル画面）の
+	//   構図にまで光が漏れた** — 版間比較で凍結済みタイトルが **平均輝度 1.36×** に化けた
+	//   （docs/13 §24「Ric 承認済みビジュアルは凍結」の違反。画素ゲートが即日で捕まえた）。
+	//   タイトルは UI 状態であって試合ではないので、**MATCH に入るまで視線ライトを点けない**。
+	//   （HUD やセッション時計が IsSessionHeld で止まるのと同じ扱い = シェルの唯一の窓を使う）
+	bool bShellHold = false;
+	if (const AXGearF1GameMode* ShGm = AXGearF1GameMode::Get(GetWorld()))
 	{
-		GazeSpot->SetVisibility(GXGearGuardianEye == 2);
+		bShellHold = ShGm->IsSessionHeld();
+	}
+	const bool bSpotOn = !bShellHold && (GXGearGuardianEye == 2 || GXGearGuardianEye == 3);
+	if (GazeSpot && GazeSpot->IsVisible() != bSpotOn)
+	{
+		GazeSpot->SetVisibility(bSpotOn);
+		GazeSpot->SetIntensity(GXGearGuardianEye == 3 ? V62L::GazeLm : V49::EyeLm);
 	}
 	if (GazeDecal && GazeDecal->IsVisible() != (GXGearGuardianEye == 1))
 	{
 		GazeDecal->SetVisibility(GXGearGuardianEye == 1);
 	}
-	if (GazeSpot || GazeDecal)
+	// 光条コーン: 眼から前方へ伸ばす（= 光源の位置が読める）。王の光条と同じ置き方。
+	if (GazeBeam)
+	{
+		const bool bBeamOn = !bShellHold && (GXGearGuardianEye == 3);
+		if (GazeBeam->IsVisible() != bBeamOn) { GazeBeam->SetVisibility(bBeamOn); }
+		if (bBeamOn)
+		{
+			const float ReachCm = AggroR() * V62L::GazeReachMul * M2CM;
+			const FVector Eye = GetActorLocation() + FVector(0.f, 0.f, V49::EyeHeightM * M2CM);
+			// スポットと同じ向き（前方をやや下へ = 地面の扇が feet→到達 に伸びる）
+			const FRotator Aim(-GRD_RearHalfDeg * 0.9f, GetActorRotation().Yaw, 0.f);
+			const FVector Dir = Aim.Vector();
+			const float RadCm = ReachCm * FMath::Tan(FMath::DegreesToRadians(GRD_RearHalfDeg))
+				* V62L::BeamRadMul;
+			// 🔴 Engine の Cone は **+Z 側が尖端**。照射方向へ +Z を向けると
+			//   「遠くで尖り、眼の側で広がる」= 光源の向きが逆に読める。
+			//   → 局所 +Z を **-Dir** へ向け、尖端を眼の側に置く（遠くへ広がる = 光の出方と一致）。
+			GazeBeam->SetWorldRotation(FRotationMatrix::MakeFromZ(-Dir).Rotator());
+			GazeBeam->SetWorldLocation(Eye + Dir * (ReachCm * 0.5f));
+			GazeBeam->SetWorldScale3D(FVector(RadCm * 2.f / 100.f, RadCm * 2.f / 100.f,
+			                                  ReachCm / 100.f));
+		}
+	}
+	if (GazeSpot || GazeDecal || GazeBeam)
 	{
 		const bool bRed = Target.IsValid()
 			&& (State == EWardenState::Gaze || State == EWardenState::Chase
@@ -1543,6 +1635,11 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			if (GazeMid)
 			{
 				GazeMid->SetVectorParameterValue(TEXT("GazeTint"),
+					bRed ? FLinearColor(1.f, 0.22f, 0.16f) : FLinearColor(0.62f, 0.36f, 1.f));
+			}
+			if (BeamMid)   // v62-8: 光条も同じ色の言語に従う（紫 → 捕捉で赤）
+			{
+				BeamMid->SetVectorParameterValue(TEXT("ShaftTint"),
 					bRed ? FLinearColor(1.f, 0.22f, 0.16f) : FLinearColor(0.62f, 0.36f, 1.f));
 			}
 			UE_LOG(LogTemp, Log, TEXT("[GRD-EYE] %s %s"), *GetName(),

@@ -14,6 +14,8 @@ XGEAR5_API bool XGearIsThrallActive();
 #include "XGearMob.h"            // v43 §5-2: 級選択（ネット pt に応じた獲物）
 #include "XGearOrb.h"
 #include "XGearPickup.h"
+#include "XGearItemPickup.h"   // 🔴 v62-8 §6: 保持アイテム（マッシュ）を拾いに行く
+#include "XGearSemtex.h"       // 🔴 v62-8 §6: セムテックスの拾得物
 #include "XGearTuning.h"
 
 using namespace XGearTuning;
@@ -122,6 +124,52 @@ static FAutoConsoleVariableRef CVarXGearBotHuman(
 	TEXT("xgear.BotHuman"), GXGearBotHuman,
 	TEXT("v49 §5: 1=操舵レート制限+目標ヒステリシス+照準偏差（既定）/ 0=旧来（即時反応の対照群）"),
 	ECVF_Cheat);
+
+// 🔴 v62-8 §6（Ric「ライバル機体の高度化」）: bot の保持アイテム / 近接の使用。
+//   既定 ON だが**技量は低く**始める（Ric 指示「攻撃的な既定値を置かない」）。
+//   xgear.BotItems 0 = 完全に旧挙動（射撃・ネットのみ = v62-7 と同一）。
+static int32 GXGearBotItems = 1;
+static FAutoConsoleVariableRef CVarXGearBotItems(
+	TEXT("xgear.BotItems"), GXGearBotItems,
+	TEXT("v62-8 §6: 1=bot がセムテックス/マッシュ/近接ブレードも使う（既定）/ 0=旧挙動（射撃・ネットのみ）"),
+	ECVF_Default);
+static float GXGearBotItemSkill = -1.f;
+static FAutoConsoleVariableRef CVarXGearBotItemSkill(
+	TEXT("xgear.BotItemSkill"), GXGearBotItemSkill,
+	TEXT("v62-8 §6: bot のアイテム技量 0..1（-1=設計値 0.35 = 控えめ）。難度の単一ノブ"),
+	ECVF_Default);
+
+// [BOT-ITEM] の帳簿（種別ごと = 合算しない / docs/56 類型C）。
+// 🔴 0 件を ✅ にしない（類型D）ため、セッション終了時に総数 0 なら 🔴 を出す（XGearBotItemSummary）。
+namespace XGearBotItemLedger
+{
+	static int32 NBlade = 0, NMash = 0, NSemtex = 0;
+}
+
+XGEAR5_API void XGearBotItemSummary()
+{
+	const int32 Total = XGearBotItemLedger::NBlade + XGearBotItemLedger::NMash
+		+ XGearBotItemLedger::NSemtex;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[BOT-ITEM] 総括: ブレード %d / マッシュ %d / セムテックス %d = 計 %d 回（技量 %.2f）%s"),
+	       XGearBotItemLedger::NBlade, XGearBotItemLedger::NMash, XGearBotItemLedger::NSemtex, Total,
+	       (GXGearBotItemSkill >= 0.f) ? GXGearBotItemSkill : V62B::ItemSkill0,
+	       GXGearBotItems == 0
+	           ? TEXT("（xgear.BotItems 0 = 意図的に無効 = 対照群）")
+	           : (Total > 0 ? TEXT("✅ bot がアイテムを使った")
+	                        : TEXT("🔴 0 回 = 機構が届いていない（空振りを ✅ にしない = docs/56 類型D）")));
+}
+
+void UXGearBotBrain::LogBotItem(AXGearPawn* P, const TCHAR* Item, AXGearPawn* Tgt, float DistM)
+{
+	if (FCString::Strcmp(Item, TEXT("ブレード")) == 0) { ++XGearBotItemLedger::NBlade; }
+	else if (FCString::Strcmp(Item, TEXT("マッシュ")) == 0) { ++XGearBotItemLedger::NMash; }
+	else { ++XGearBotItemLedger::NSemtex; }
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[BOT-ITEM] %s(%s) が %s を使用 → 対象 %s（%.0fm・攻撃性 %.2f・技量 %.2f）"),
+	       *P->GetName(), ArchetypeName(), Item, Tgt ? *Tgt->GetName() : TEXT("?"), DistM,
+	       Aggression, (GXGearBotItemSkill >= 0.f) ? GXGearBotItemSkill : V62B::ItemSkill0);
+}
 
 // 操舵フィルタ: 要求方位 Want へ**スプリング+減衰の角速度**で回頭（レート上限つき）。
 // 物理は不変 — SetBotDrive へ渡す**入力方位**だけが滑らかになる。臨界未満の減衰 = 過操舵→揺り戻し。
@@ -498,6 +546,52 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		}
 	}
 
+	// 🔴 v62-8 §6（Ric 指示「ライバル機体の高度化 = 既存アイテムの bot 利用」）:
+	//   保持アイテム（セムテックス / マッシュ）と近接ブレードを bot も使う。
+	//   🔴 プレイヤーと**同じ関数**を通す（UseHeldSemtex / UseHeldMash / TryBlade）=
+	//     bot 専用の複製を作らない（docs/56 類型A: 別の駆動源の混入を構造で封じる）。
+	//   🔴 既定は意図的に弱い（Ric 実走で上げる前提）。攻撃性の低い型はほぼ使わない。
+	if (GXGearBotItems != 0 && Rival)
+	{
+		const float Skill = FMath::Clamp(
+			(GXGearBotItemSkill >= 0.f) ? GXGearBotItemSkill : V62B::ItemSkill0, 0.f, 1.f);
+		const float CdK = FMath::Lerp(1.6f, 0.7f, Skill);   // 技量が低いほど間隔が長い
+		const float Aggr = Aggression;   // 型の攻撃性（AgentPersona 由来 = 臆病な型は使わない）
+		BotItemCd = FMath::Max(0.f, BotItemCd - Dt);
+		if (BotItemCd <= 0.f)
+		{
+			const FVector ToRival = (Rival->GetActorLocation() - MyLoc);
+			const FVector Aim = JitterAim(ToRival.GetSafeNormal2D());
+			// ① 近接ブレード（間合いが詰まった時だけ・攻撃型のみ）
+			if (Aggr >= V62B::BladeAggroMin && RivalD <= V62B::BladeRangeM)
+			{
+				P->TryBlade(TEXT("v62-8 bot 近接"));
+				BotItemCd = V62B::BladeCdSec * CdK;
+				LogBotItem(P, TEXT("ブレード"), Rival, RivalD);
+			}
+			// ② マッシュ（妨害 = 押しのけ。射程の 8 割以内で撃つ = 外さない距離）
+			else if (P->bMashHeld && Aggr >= V62B::MashAggroMin
+			         && RivalD <= V48::MashRangeM * V62B::MashRangeK)
+			{
+				if (P->UseHeldMash(Aim, TEXT("v62-8 bot")))
+				{
+					BotItemCd = V62B::MashCdSec * CdK;
+					LogBotItem(P, TEXT("マッシュ"), Rival, RivalD);
+				}
+			}
+			// ③ セムテックス（放物線 = 投擲距離を相手との距離で決める。攻撃型のみ）
+			else if (P->bSemtexHeld && Aggr >= V62B::SemtexAggroMin
+			         && RivalD >= SMTX_ThrowMinM && RivalD <= SMTX_ThrowMaxM)
+			{
+				if (P->UseHeldSemtex(RivalD, Aim, TEXT("v62-8 bot")))
+				{
+					BotItemCd = V62B::SemtexCdSec * CdK;
+					LogBotItem(P, TEXT("セムテックス"), Rival, RivalD);
+				}
+			}
+		}
+	}
+
 	// 目標決定
 	FVector Goal = MyLoc + P->GetActorForwardVector() * 500.f;
 	bool bCharge = false;
@@ -574,6 +668,39 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 			{
 				UE_LOG(LogTemp, Log, TEXT("[MOB] agent %s(%s) HUNT Burst! → %s"),
 				       *P->GetName(), ArchetypeName(), *Rival->GetName());
+			}
+		}
+	}
+	// 🔴 v62-8 §6: **保持アイテムを拾いに行く**（これが無いと bot は永久に手ぶら）。
+	//   実測（420s 無人ラン）: bot のアイテム使用はブレード 29 / マッシュ 0 / セムテックス 0。
+	//   拾得判定そのものは全 AXGearPawn を見ており bot を弾いていない — 弾いていたのは
+	//   **拾いに行く動機**が無かったこと。「使う機構」だけ足しても弾が無ければ 0 回で終わる
+	//   （= docs/56 類型D「空振りの合格」を自分で作りかけた）。
+	//   優先度は HUNT より下・FLEE より下（逃げている時に寄り道しない）。
+	else if (AgentState != 2 && !P->bSemtexHeld && !P->bMashHeld && GXGearBotItems != 0)
+	{
+		AActor* Want = nullptr;
+		float WantD = V62B::ItemSeekRM;
+		for (TActorIterator<AXGearItemPickup> Ii(GetWorld()); Ii; ++Ii)
+		{
+			if (Ii->Kind() != EXGearItemKind::Mash) { continue; }   // 保持枠のアイテムだけ
+			const float D = FVector::Dist2D(Ii->GetActorLocation(), MyLoc) / M2CM;
+			if (D < WantD) { WantD = D; Want = *Ii; }
+		}
+		for (TActorIterator<AXGearSemtexPickup> Si(GetWorld()); Si; ++Si)
+		{
+			const float D = FVector::Dist2D(Si->GetActorLocation(), MyLoc) / M2CM;
+			if (D < WantD) { WantD = D; Want = *Si; }
+		}
+		if (Want)
+		{
+			Goal = Want->GetActorLocation();
+			if (!bItemSeekLogged)
+			{
+				bItemSeekLogged = true;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[BOT-ITEM] agent %s(%s) が保持アイテムを拾いに向かう（%s %.0fm）"),
+				       *P->GetName(), ArchetypeName(), *Want->GetClass()->GetName(), WantD);
 			}
 		}
 	}

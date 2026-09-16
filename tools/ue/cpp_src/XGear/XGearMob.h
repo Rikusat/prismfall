@@ -149,13 +149,22 @@ private:
 	double GoldUntil = -1.0;
 	UPROPERTY() TObjectPtr<class UStaticMeshComponent> GoldPillar = nullptr;   // 個体に追従する金の柱
 	void EndGold(bool bKilled);
-	// 🔴 v62 §2b（docs/58）: 大 PE の存在感（柱・球は禁止・メッシュの形を保つ）。
-	//   足元の薄い光の環（地面のみ・級で脈動振幅拡大）+ 結晶のゆっくりした回転。唸りは音（未実装 = [Q]）。
-	UPROPERTY() TObjectPtr<class UStaticMeshComponent> FootRing = nullptr;
+	// 🔴 v62 §2b（docs/58）→ **v62-8 §1 改訂**（docs/13 §25 円盤禁止法）: 大 PE の存在感。
+	//   旧 = 足元の薄い光の環（地面に敷く円盤 = 違法・退役）。
+	//   新 = **メッシュ自身に被せる薄い外殻**（内側から滲む発光 = 体積と階調）+ 結晶のゆっくりした回転。
+	//   級による脈動振幅の拡大は維持。唸りは音（未実装 = docs/59 C-4）。
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> BleedShell = nullptr;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> BleedMid = nullptr;
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> FootRing = nullptr;      // 退役（ロールバック用）
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> FootRingMid = nullptr;
 	float PresenceT = 0.f;
-	void SetupPresence();      // 大 PE のみ足元リングを構築
+	void SetupPresence();      // 大 PE のみ存在感の表現を構築
 	void TickPresence(float Dt);
+public:
+	// [FEAT] 円盤 census 用（docs/13 §25）: この個体が今「地面の円盤」を出しているか
+	bool HasFootRingDisc() const { return FootRing != nullptr && FootRing->IsVisible(); }
+	bool HasBleedShell() const { return BleedShell != nullptr && BleedShell->IsVisible(); }
+private:
 	// ---- v32 タスク0: PE 光球の是正（docs/32 §1）----
 	float MobGlowBaseLm() const;   // 現在の身分（通常/thrall/金）の基準強度
 	float NearDimK() const;        // 近距離の強度上限（観測者が近いほど絞る = 光暈が本体を食わない）

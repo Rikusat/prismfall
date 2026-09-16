@@ -27,6 +27,28 @@ using namespace XGearTuning;
 
 XGEAR5_API bool XGearMatchV43();   // v43 三幕（XGearF1GameMode.cpp の xgear.MatchPreset）
 
+// 🔴 v62-8 §1（docs/13 §25 円盤禁止法）: 大 PE の「足元の光の環」= 地面に敷いた発光円盤の**退役トグル**。
+//   既定 0 = 撤廃（存在感は M_XG_Bleed の外殻 = 体積と階調が担う）。1 = 旧円盤へロールバック。
+//   コード・定数は台帳保持（v62-7 の xgear.RingClosure と同じ退役作法）。
+static int32 GXGearBigPeFootRing = 0;
+static FAutoConsoleVariableRef CVarXGearBigPeFootRing(
+	TEXT("xgear.BigPeFootRing"), GXGearBigPeFootRing,
+	TEXT("v62-8 §1: 0=足元の光の環を撤廃（既定・円盤禁止法） / 1=旧円盤へロールバック"), ECVF_Cheat);
+
+// 🔴 v62-8 §6（Ric「PE の増加: 湧き量・同時存在数の引き上げ」）: PE 密度の単一ノブ。
+//   再湧き間隔を 1/密度 にする = 稼働率（同時に生きている個体数）が上がる。
+//   既定 1.15（控えめ = 「攻撃的な既定値を置かない」）。1.0 = v62-7 と完全一致（対照群）。
+static float GXGearPeDensity = -1.f;
+static FAutoConsoleVariableRef CVarXGearPeDensity(
+	TEXT("xgear.PeDensity"), GXGearPeDensity,
+	TEXT("v62-8 §6: PE 密度倍率（-1=設計値 1.15 / 1.0=v62-7 と同一 / 上限 2.0）"), ECVF_Default);
+
+XGEAR5_API float XGearPeDensity()
+{
+	const float D = (GXGearPeDensity > 0.f) ? GXGearPeDensity : V62B::PeDensity0;
+	return FMath::Clamp(D, 1.0f, 2.0f);   // silent cap にしない: 上限は明示（[FEAT] が値を出す）
+}
+
 // bMobAI フラグ（v7 隔離方針）: 0 で FSM を止め静的 PE に退化（VSlice/V0 には Mob を置かないので通常触らない）
 static int32 GXGearMobAI = 1;
 static FAutoConsoleVariableRef CVarXGearMobAI(
@@ -1201,60 +1223,134 @@ void AXGearMob::PopActiveTarget(AXGearPawn* By)
 	       By ? *By->GetName() : TEXT("?"));
 }
 
-// 🔴 v62 §2b（docs/58）: 大 PE の存在感。足元の光の環を構築（柱・球は禁止・地面のみ）。
+// 🔴 v62-8 §1（docs/13 §25 円盤禁止法）: 大 PE の存在感。
+//   旧 v62 §2b は「足元の光の環」= Cylinder を Z=0.05 に潰して地面へ敷いていた。
+//   Ric 実走でこれが**平たい発光楕円**として読めた（法の違反そのもの）。
+//   新実装 = **メッシュ自身に ×1.02 で被せる薄い外殻**（M_XG_Bleed = フレネル縁 × 高さ階調 × 斑）。
+//   面を敷かないので、どの角度から見ても円盤にならない（構造的な適法性）。
+//   ロールバック = `xgear.BigPeFootRing 1`（旧円盤を復活。台帳保持・既定 0 = 退役）。
 void AXGearMob::SetupPresence()
 {
-	if (GameplaySpanM() < V62P::BigPeSpanThreshM)
+	const float Span = GameplaySpanM();
+	if (Span < V62P::BigPeSpanThreshM)
 	{
 		if (FootRing) { FootRing->SetVisibility(false); }
+		if (BleedShell) { BleedShell->SetVisibility(false); }
 		return;
 	}
-	if (!FootRing)
+	if (GXGearBigPeFootRing != 0)
 	{
-		if (UStaticMesh* Disc = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+		// ---- 退役経路（ロールバック専用・既定では通らない）----
+		if (!FootRing)
 		{
-			FootRing = NewObject<UStaticMeshComponent>(this, TEXT("FootRing"));
-			FootRing->SetupAttachment(RootComponent);
-			FootRing->RegisterComponent();
-			FootRing->SetStaticMesh(Disc);
-			FootRing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			FootRing->SetCastShadow(false);
-			FootRing->SetUsingAbsoluteScale(true);
-			FootRingMid = XGearMakeGlowMid(this, FLinearColor(1.4f, 1.2f, 1.0f), V62P::BigPeRingGlowK);
-			if (FootRingMid) { FootRing->SetMaterial(0, FootRingMid); }
+			if (UStaticMesh* Disc = LoadObject<UStaticMesh>(nullptr,
+					TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+			{
+				FootRing = NewObject<UStaticMeshComponent>(this, TEXT("FootRing"));
+				FootRing->SetupAttachment(RootComponent);
+				FootRing->RegisterComponent();
+				FootRing->SetStaticMesh(Disc);
+				FootRing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				FootRing->SetCastShadow(false);
+				FootRing->SetUsingAbsoluteScale(true);
+				FootRingMid = XGearMakeGlowMid(this, FLinearColor(1.4f, 1.2f, 1.0f), V62P::BigPeRingGlowK);
+				if (FootRingMid) { FootRing->SetMaterial(0, FootRingMid); }
+			}
 		}
+		if (FootRing)
+		{
+			FootRing->SetVisibility(true);
+			const float DiaCm = Span * V62P::BigPeRingRadMul * 2.f * M2CM;
+			FootRing->SetWorldScale3D(FVector(DiaCm / 100.f, DiaCm / 100.f, 0.05f));
+		}
+		return;
 	}
-	if (FootRing)
+	// ---- 既定経路: 内側から滲む発光（体積と階調）----
+	// 🔴 活性 PE（スケルタル rig）は対象外 — 静的外殻が歩行に追従できないため。
+	//   活性 PE の存在感は歩行アニメ自体が担う（旧実装のコメントと同じ論理）。
+	if (bActivePE || !Mesh || !Mesh->GetStaticMesh())
 	{
-		FootRing->SetVisibility(true);
-		const float DiaCm = GameplaySpanM() * V62P::BigPeRingRadMul * 2.f * M2CM;
-		FootRing->SetWorldScale3D(FVector(DiaCm / 100.f, DiaCm / 100.f, 0.05f));   // 平たい円盤（地面）
+		if (BleedShell) { BleedShell->SetVisibility(false); }
+		return;
+	}
+	if (!BleedShell)
+	{
+		BleedShell = NewObject<UStaticMeshComponent>(this, TEXT("BleedShell"));
+		BleedShell->SetupAttachment(Mesh);   // メッシュ直下 = 回転・スケールを共有（形に追従）
+		BleedShell->RegisterComponent();
+		BleedShell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		BleedShell->SetCastShadow(false);
+		BleedShell->SetReceivesDecals(false);
+	}
+	BleedShell->SetStaticMesh(Mesh->GetStaticMesh());   // **同一形状**（球でも円盤でもない = 本体の輪郭）
+	BleedShell->SetRelativeScale3D(FVector(V62P::BigPeBleedScale));
+	// 🔴 v62-8 §2: KING_DROP（割れた宝珠の着地点）は**提灯**として強く・琥珀〜金で。
+	//   外殻（原アセットのベイク意匠）はそのまま残り、光は縁から滲むだけ = 形を食わない。
+	const bool bLantern = bKingOrbReward;
+	const FLinearColor Tint = bLantern
+		? FLinearColor(V62K::KingDropTintR, V62K::KingDropTintG, V62K::KingDropTintB)
+		: FLinearColor(1.30f, 1.05f, 0.80f);
+	const float Gain0 = bLantern ? V62K::KingDropBleedGain
+		: ((Span >= V43::ClassMaxSpan[2]) ? V62P::BigPeBleedGainXL : V62P::BigPeBleedGainL);
+	BleedMid = XGearMakeBleedMid(this, Tint, Span * M2CM, Gain0);
+	if (BleedMid)
+	{
+		const int32 N = FMath::Max(1, BleedShell->GetNumMaterials());
+		for (int32 i = 0; i < N; ++i)
+		{
+			BleedShell->SetMaterial(i, BleedMid);   // 全スロットを滲み材で置換（外殻は形だけ借りる）
+		}
+		BleedShell->SetVisibility(true);
+	}
+	else
+	{
+		// 材未生成のマップ = 表現なし（挙動不変）。円盤へ勝手に戻らない（それが法違反だから）。
+		BleedShell->SetVisibility(false);
 	}
 }
 
-// 大 PE のみ: 結晶のゆっくりした回転 + 足元リングの脈動（級で振幅拡大）+ 接地。柱・球は作らない。
+// 大 PE のみ: 結晶のゆっくりした回転 + 滲みの脈動（級で振幅拡大）。柱・球・円盤は作らない。
 void AXGearMob::TickPresence(float Dt)
 {
 	const float Span = GameplaySpanM();
-	if (Span < V62P::BigPeSpanThreshM || MobState == EMobState::Dead || IsLevitating())
+	if (Span < V62P::BigPeSpanThreshM || MobState == EMobState::Dead)
 	{
 		if (FootRing && FootRing->IsVisible()) { FootRing->SetVisibility(false); }
+		if (BleedShell && BleedShell->IsVisible()) { BleedShell->SetVisibility(false); }
 		return;
 	}
-	if (!FootRing) { SetupPresence(); }
+	// 🔴 v62-8: 吊り上げ中（浮上）は **足元の円盤だけ**を消す。
+	//   滲みの外殻は**物自身の光**なので、吊られていても消してはならない
+	//   （旧実装は「地面の環」だったので浮上で消すのが正しかった = 前提が変わった）。
+	if (IsLevitating() && FootRing && FootRing->IsVisible()) { FootRing->SetVisibility(false); }
+	if (!FootRing && !BleedShell) { SetupPresence(); }
+	// 🔴 RespecModel（王の宝珠 → CRUSHER_TITAN 等）でメッシュが差し替わったら外殻も追従させる。
+	//   これを忘れると「外殻だけ前の形」= 形が二重に見える（存在≠一致 の型）。
+	else if (BleedShell && Mesh && BleedShell->GetStaticMesh() != Mesh->GetStaticMesh())
+	{
+		SetupPresence();
+	}
 	PresenceT += Dt;
 	// 結晶のゆっくりした回転（静的メッシュのみ = 形を保つ。活性 PE は歩行アニメが担う）
 	if (Mesh && !bActivePE)
 	{
 		Mesh->AddLocalRotation(FRotator(0.f, V62P::BigPeSpinDegS * Dt, 0.f));
 	}
-	if (FootRing)
+	const float Amp = (Span >= V43::ClassMaxSpan[2]) ? V62P::BigPePulseAmpXL : V62P::BigPePulseAmpL;
+	const float P = 0.5f + 0.5f * FMath::Sin(PresenceT * V62P::BigPePulseHz * 2.f * PI);
+	if (BleedShell && BleedMid)
+	{
+		if (!BleedShell->IsVisible()) { BleedShell->SetVisibility(true); }
+		const float Gain0 = bKingOrbReward
+			? V62K::KingDropBleedGain
+			: ((Span >= V43::ClassMaxSpan[2]) ? V62P::BigPeBleedGainXL : V62P::BigPeBleedGainL);
+		BleedMid->SetScalarParameterValue(TEXT("Gain"), Gain0 * (0.85f + Amp * P));
+	}
+	if (FootRing)   // 退役経路のみ
 	{
 		if (!FootRing->IsVisible()) { FootRing->SetVisibility(true); }
 		const FVector L = GetActorLocation();
-		FootRing->SetWorldLocation(FVector(L.X, L.Y, L.Z + 4.f));   // 地面（接地済み Actor の足元）
-		const float Amp = (Span >= V43::ClassMaxSpan[2]) ? V62P::BigPePulseAmpXL : V62P::BigPePulseAmpL;
-		const float P = 0.5f + 0.5f * FMath::Sin(PresenceT * V62P::BigPePulseHz * 2.f * PI);
+		FootRing->SetWorldLocation(FVector(L.X, L.Y, L.Z + 4.f));
 		if (FootRingMid)
 		{
 			FootRingMid->SetVectorParameterValue(TEXT("GlowColor"),
@@ -1411,7 +1507,12 @@ void AXGearMob::Tick(float DeltaSeconds)
 	switch (MobState)
 	{
 	case EMobState::Dead:
-		if (StateT >= Spec->Respawn * V44::MobRespawnMul)   // v44 §3-1: 間隔短縮（母数 30 の稼働率）
+		// 🔴 v62-8 §6: PE 密度の単一ノブ。**同時存在数は上限で決まっていない** —
+		//   （配置母数）×（再湧き間隔）×（捕獲速度）の創発値なので、間隔を縮めることが
+		//   「湧き量」と「同時存在数」の両方を同時に上げる唯一の安全な手である。
+		//   配置母数の増加はレベル再ビルド + census 設計値の更新を伴うので本版では触らない（[Q] へ）。
+		//   既定 1.15 = 控えめに +15%。クランプ [1.0, 2.0] で暴走を構造的に止める。
+		if (StateT >= Spec->Respawn * V44::MobRespawnMul / XGearPeDensity())
 		{
 			// 🔴 v43 §2a: respawn は幕の生態へ（不足級の種に入れ替わる。preset0 = 従来 in-place）
 			if (AXGearF1GameMode* GM43 = AXGearF1GameMode::Get(GetWorld()))

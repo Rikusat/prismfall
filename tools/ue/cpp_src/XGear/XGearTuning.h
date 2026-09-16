@@ -11,7 +11,7 @@ namespace XGearTuning
 	// 🔴 ビルドタグ: 起動ログ1行 + プレイヤー HUD に常時表示。
 	//    「今のバイナリに修正が入っているか」を実行時に確認するためのもの（Ric 指定 / D-3 切り分け用）。
 	//    コードを変えたら必ず上げること。
-	inline const TCHAR* BuildTag = TEXT("XGear cpp v62-7 (2026-09-13 §3 外縁封鎖の全撤廃(Ric裁定): 王+宝珠+金XL の中央誘因で足りる→リング/3段縮小/カーテン/外側RPM減衰/物理封鎖クランプ/KingOuterBias を退役(xgear.RingClosure 既定0・台帳保持ロールバック可)・PE湧き統合巣100%は駆動源を bRingActive→match-time窓(240-300s)へ(挙動不変)・実測=[RING]0件/外周175m自由移動/退去ゼロ維持/PERFW-KING 76-78fps(最悪212→17-29ms軽量化)・docs58§3廃止/§4d封鎖ゲート撤回・終盤=場所が殺す→王が引き寄せる ‖ v62-6: KING_ORB_01 受け入れ(王の宝珠意匠差し替え・18806tris静的): AXGearKingOrb の描画メッシュを SHARD/Cone→KING_ORB_01(原マテリアル保持=結晶格子/割れ目/シアン発光が読める・King§3同法)・周回/3発破壊/落下→金XL は不変・LogVisualSlotIdentity 幾何照合更新(差し渡し1.0m/比1.16/原意匠)・glow_check ✅(発光塊1.1%=無地球でない) ‖ v62-5: 最終リング突破根治(四度目の空振り): §1 census/クランプは AXGearPawn 走査=bot+player両方(player明示)・保持を TeleportPhysics+外向き速度打ち消しでロバスト化(高速でも出られない)・RingBreakTest で bot を外向き35m/s 突撃させ能動検証(封鎖外0/最遠63m/R65m) + §2 APEX式ウォールカーテン(RingWallHM 42m・縮小追従・両面要件・docs59 C-3クローズ) + §3 王の黄変=v62-4全スロット琥珀置換の副作用→原テクスチャ保持(暗青緑の結晶体・再着色せず) ‖ v62-4a: [Q]7=(c) 王の刻限定カメラ仰角(-65°固定→-65〜-15°操作可・マウスY・降臨で強制せず・帰還で補間復帰・照準/走行不変・CFG KingCamPitch*) + docs/56§1b 在庫測定の原理昇格(イベント✅≠状態・census で持続を測る) + [Q]6 match-time 基準(docs/58冒頭) + docs/59 候補台帳 ‖ v62-4: §1退去=毎tick掃討(PE+Guardian(Warden別クラス)+Luna・治世census持続ゼロ・Shell1実測PE0/Guardian0/Luna0) §2物理封鎖=最小リング出られない(毎tickクランプ+押込・封鎖外0) §3高度=カメラ-65°見下ろしで見える8mへ(CFG xgear.KingHoverAlt・白飛び是正・全身は[Q]7) §4宝珠報酬=金XL(4.49m) ‖ v62-2 続: §4王の降臨(AXGearKing/宝珠10=3発で割る→落下→金XL捕獲Mob→高得点・視線8s高速巡回→王自身の執行ExecuteKill・KING_01=19485tris静的16m conform・退去/蓋全開/6:00帰還) + B-0弾体=エネルギー弾(流線発光楕円体+曳光0.65m・面取りなし・ShotEnergy既定1・BLADE_01退役・ゲート幾何6.9) + §2b大PE存在感(足元光環脈動+結晶回転・柱球禁止) + §3外縁封鎖(4:00出現→3段縮小→5:00最小36m→降臨・外側RPM急減衰=執行のみ・紫の光壁) ‖ 第1段: §1不具合4件を実描画で同定してから直す(§1完了まで§3/§4不着手) §1a弾体SHARD3度目=ゲートがregistry値を見て描画物を見ていない→xgear.ShotHoldで弾を静止させ飛行中の描画を実RHIで画素同定→LogVisualSlotIdentityを描画メッシュ実体(頂点数/バウンズ)照合へ §1b HELLHOUNDバルーン欠落+ネット無判定→判定をActiveSkel実バウンズへ §1cセムテックス不爆+意匠(docs/55§7ケース/棒全廃・本体内部発光・拡大) §1dマッシュ不在+G枠常時表示 §2浮上勾配/大PE存在感 §3外縁封鎖 §4王の降臨(宝珠)");
+	inline const TCHAR* BuildTag = TEXT("XGear cpp v62-8 (2026-09-14 §1 円盤禁止法の制定と施行(docs/13 §25): 足元の光の環(Cylinder Z=0.05 を地面に敷く=Ric実走で平たい発光楕円)を退役→**メッシュ自身に被せる×1.02の薄い外殻**(M_XG_Bleed=フレネル縁×高さ階調×斑・加算片面=中身が透ける)へ置換・級で振幅拡大は維持・ロールバック xgear.BigPeFootRing 1 / 機械ゲート=glow_check --discs(面積×縦横比×**厚み**の積・厚みで面と線を分けるので火花の光条を撃たない)+ tools/test_disc_gate.py 陽性2/陰性5 の対照 + 平面発光 census(幾何で名指し・**ローカル範囲で回転不変**に測る=初版のワールドAABBは斜めの帯を面と誤判定して64件の偽陽性)+デカール census ‖ §2 KING_DROP 提灯発光(割れた宝珠の着地点=金XL Mob を琥珀〜金で内側から滲ませる・外殻の意匠は保持・新規ライトなし)+ 宝珠 KingOrbHp 3→**1**(cvar xgear.KingOrbHp) ‖ §3 ワールドライティング再設計「絶対監視者」: 太陽(sun_intensity 0.25→**0**・cvar xgear.SunLux で即復帰)と蛍光ピンクの弦封鎖壁(=同定: AStaticMeshActor+Cube板25×1.6×7m+M_XG_ChordWall emissive1.00/0.12/0.30×3.0+同色点光5000/9000lm)を削除(xgear.ChordWall 0)・装飾点光12灯を4000→1200lm・**ガーディアンの視線=実スポット+光条コーン**(xgear.GuardianEye 既定3・到達=AggroR×1.35・旧デカールは円盤禁止法に抵触で退役)・SkyLight 0.20 は可読性の床として保持・王にシアンの滲む外殻(原マテリアル保持のまま読める)・計器 READ=被写体ごとの画面占有px ‖ §4 ブースト段差の根治(計測先行): 計器 STEP-STOP=接触0.25s後の残速度で「止まった」を定義・tools/xgear_step_check.py が段高帯×措置の表を出す・是正2点=正面必登の下限0.05→-0.05m / カロムを擦過限定(正面の鏡面反射=速度の逆転を止める)・A/B cvar xgear.BoostStepFix ‖ §5 王の降臨の注視カメラ(docs/13 §18.9b 例外2件目・保持1.6s・ピッチ+**ヨー**を幾何算出・操作非凍結・即キャンセル・cvar xgear.KingGazeCam 0=無効・完了条件=王の画面占有最大≥1.0%) ‖ §6 進行密度: bot がセムテックス/マッシュ/近接ブレードも使う(プレイヤーと同一関数 UseHeldSemtex/UseHeldMash/TryBlade=別駆動源を作らない・攻撃性と技量で門・xgear.BotItems/BotItemSkill 既定は控えめ・BOT-ITEM は0件を🔴)+ PE密度 ×1.15(xgear.PeDensity・再湧き間隔 1/密度・clamp[1,2]) ‖ 旧 v62-7: §3 外縁封鎖の全撤廃(Ric裁定): 王+宝珠+金XL の中央誘因で足りる→リング/3段縮小/カーテン/外側RPM減衰/物理封鎖クランプ/KingOuterBias を退役(xgear.RingClosure 既定0・台帳保持ロールバック可)・PE湧き統合巣100%は駆動源を bRingActive→match-time窓(240-300s)へ(挙動不変)・実測=[RING]0件/外周175m自由移動/退去ゼロ維持/PERFW-KING 76-78fps(最悪212→17-29ms軽量化)・docs58§3廃止/§4d封鎖ゲート撤回・終盤=場所が殺す→王が引き寄せる ‖ v62-6: KING_ORB_01 受け入れ(王の宝珠意匠差し替え・18806tris静的): AXGearKingOrb の描画メッシュを SHARD/Cone→KING_ORB_01(原マテリアル保持=結晶格子/割れ目/シアン発光が読める・King§3同法)・周回/3発破壊/落下→金XL は不変・LogVisualSlotIdentity 幾何照合更新(差し渡し1.0m/比1.16/原意匠)・glow_check ✅(発光塊1.1%=無地球でない) ‖ v62-5: 最終リング突破根治(四度目の空振り): §1 census/クランプは AXGearPawn 走査=bot+player両方(player明示)・保持を TeleportPhysics+外向き速度打ち消しでロバスト化(高速でも出られない)・RingBreakTest で bot を外向き35m/s 突撃させ能動検証(封鎖外0/最遠63m/R65m) + §2 APEX式ウォールカーテン(RingWallHM 42m・縮小追従・両面要件・docs59 C-3クローズ) + §3 王の黄変=v62-4全スロット琥珀置換の副作用→原テクスチャ保持(暗青緑の結晶体・再着色せず) ‖ v62-4a: [Q]7=(c) 王の刻限定カメラ仰角(-65°固定→-65〜-15°操作可・マウスY・降臨で強制せず・帰還で補間復帰・照準/走行不変・CFG KingCamPitch*) + docs/56§1b 在庫測定の原理昇格(イベント✅≠状態・census で持続を測る) + [Q]6 match-time 基準(docs/58冒頭) + docs/59 候補台帳 ‖ v62-4: §1退去=毎tick掃討(PE+Guardian(Warden別クラス)+Luna・治世census持続ゼロ・Shell1実測PE0/Guardian0/Luna0) §2物理封鎖=最小リング出られない(毎tickクランプ+押込・封鎖外0) §3高度=カメラ-65°見下ろしで見える8mへ(CFG xgear.KingHoverAlt・白飛び是正・全身は[Q]7) §4宝珠報酬=金XL(4.49m) ‖ v62-2 続: §4王の降臨(AXGearKing/宝珠10=3発で割る→落下→金XL捕獲Mob→高得点・視線8s高速巡回→王自身の執行ExecuteKill・KING_01=19485tris静的16m conform・退去/蓋全開/6:00帰還) + B-0弾体=エネルギー弾(流線発光楕円体+曳光0.65m・面取りなし・ShotEnergy既定1・BLADE_01退役・ゲート幾何6.9) + §2b大PE存在感(足元光環脈動+結晶回転・柱球禁止) + §3外縁封鎖(4:00出現→3段縮小→5:00最小36m→降臨・外側RPM急減衰=執行のみ・紫の光壁) ‖ 第1段: §1不具合4件を実描画で同定してから直す(§1完了まで§3/§4不着手) §1a弾体SHARD3度目=ゲートがregistry値を見て描画物を見ていない→xgear.ShotHoldで弾を静止させ飛行中の描画を実RHIで画素同定→LogVisualSlotIdentityを描画メッシュ実体(頂点数/バウンズ)照合へ §1b HELLHOUNDバルーン欠落+ネット無判定→判定をActiveSkel実バウンズへ §1cセムテックス不爆+意匠(docs/55§7ケース/棒全廃・本体内部発光・拡大) §1dマッシュ不在+G枠常時表示 §2浮上勾配/大PE存在感 §3外縁封鎖 §4王の降臨(宝珠)");
 
 // v11.1（不具合23）: モーション再生の機械証明。ボーンの実移動量で「動いている」を判定する
 constexpr float ANIM_ProofSec   = 0.6f;    // 測定間隔（v11.2: 2.0 → 0.6。walk/run は切替が速く
@@ -1587,7 +1587,30 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float KingCrownSpinDeg = 7.0f;    // 冠（本体）の回転[deg/s]
 		// ---- 宝珠（結晶ノード）----
 		constexpr int32 KingOrbN         = 10;      // 8〜12（共有標的）
-		constexpr int32 KingOrbHp        = 3;       // ショット 3 発で割れる
+		// 🔴 v62-8 §2（Ric 裁定）: 破壊可能数 = **1**（旧 3 発）。cvar `xgear.KingOrbHp` で A/B 可。
+		//   意図 = 30s のボス戦で宝珠が実際に割れる回数を増やす（docs/59 C-2 = bot の破壊率が低い）。
+		constexpr int32 KingOrbHp        = 1;       // ショット 1 発で割れる（v62-8・旧 3）
+		// ---- v62-8 §2: KING_DROP（割れた宝珠の着地点 = 金 XL 捕獲 Mob）の提灯発光 ----
+		//   「オブジェクト内側から明るく発光（内部光源の滲み・提灯の文法）。外殻の形とテクスチャは残す」
+		//   実装 = M_XG_Bleed の外殻（フレネル縁 × 高さ階調）を**琥珀〜金**で強めに。新規ライトは足さない
+		//   （§3 が光源をガーディアンの視線へ集約する版なので、光源は増やさない）。
+		constexpr float KingDropBleedGain = 1.25f;  // 提灯の明るさ（大 PE 既定 0.70 より強い = 「明るく」）
+		constexpr float KingDropTintR     = 1.60f;  // 琥珀〜金（王の色。血の赤を避ける = docs/54 §1d）
+		constexpr float KingDropTintG     = 1.22f;
+		constexpr float KingDropTintB     = 0.55f;
+		// ---- 🔴 v62-8 §5: 降臨時の注視カメラ（docs/13 §18.9 の 2 件目の例外・Ric 裁定）----
+		//   「操作を奪う時間は最小限」= 蓋の注視（2.2s）より短く。入力は凍結しない・即キャンセル可。
+		//   蓋の注視と違い**ヨーも回す**必要がある: 王は中央に降りるので、中央を向いていない
+		//   プレイヤーにピッチだけ足すと**空を見上げるだけ**になる（v25 の「画角外」と同型の穴）。
+		constexpr float KingGazeCamSec    = 1.6f;   // 保持[s]（前後に 0.5s の立ち上がり/戻り）
+		constexpr float KingGazeCamEnvSec = 0.5f;   // 立ち上がり・戻りの包絡[s]
+		// 🔴 仰角の上限。初版 46° は**実測で足りなかった**（ずれ 最小 24.5° / 閾 12° で 🔴）:
+		//   降臨の開始時点で王は高度 180m・中央。走路（r≈120m）から見上げる角は atan(180/120) ≈ **56°**、
+		//   中央へ寄れば 70° を超える。46° でクランプすると「幾何から算出する」意味が消える。
+		//   → 78°（ほぼ真上まで許す）。1.6s の演出なのでこの間に自機が画面から外れるのは許容する
+		//     （「王を見上げる」ことがこの演出の目的そのもの）。
+		constexpr float KingGazeCamPitchMax = 78.f; // 仰角の上限[deg]（幾何から算出した値をここでクランプ）
+		constexpr float KingGazeCamYawMax = 120.f;  // ヨーの回転量の上限[deg]（背後は回さない = 酔い対策）
 		constexpr float KingOrbRadiusM   = 19.0f;   // 周回半径[m]（本体中心から）
 		constexpr float KingOrbVSpreadM  = 13.0f;   // 周回の上下ばらつき[m]（低い宝珠 = 撃てる）
 		constexpr float KingOrbSpinDegS  = 5.0f;    // 周回角速度[deg/s]。🔴 弾速 55m/s・射程 66m で
@@ -1608,18 +1631,109 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float KingCamPitchReturnDps = 55.0f; // 帰還時の -65° 復帰速度[deg/s]（補間・カット禁止）
 		constexpr float KingOrbShootRM   = 50.0f;   // bot が宝珠を撃つ距離（弾の射程 66m 内 = 届く距離で撃つ）
 		constexpr float KingSeekRingM    = 24.0f;   // ボス戦で bot が王を囲む半径（宝珠が射程内に入る位置）
+		// 🔴 v62-8 §5 の合否閾値は**角度**で持つ（占有率では持たない）。
+		//   理由 = 降臨の開始時点で王は高度 180m・差し渡し 16m なので、**完璧に中央に框めても
+		//   画面占有は ~0.4%** にしかならない（実測 0.26%）。「占有 1.0% 以上」は幾何的に達成不能で、
+		//   演出の失敗ではなく**閾値の設計ミス**だった（v62-8 で実測して気づき、角度へ置き換えた）。
+		constexpr float KingGazeCamErrDeg = 12.f;   // 視線方向と王の方向のずれ（最小値）がこれ以内なら框めた
 	}
 
 	// ================= 🔴 v62 §2b 大 PE の存在感（docs/58 §2b・柱/球は禁止・メッシュの形を保つ）=========
+	//   🔴 v62-8 §1 改訂（docs/13 §25 円盤禁止法）: **足元の光の環を退役**。
+	//     旧実装（Cylinder を Z=0.05 に潰して地面 +4cm に敷く）は Ric 実走で
+	//     「平たい発光楕円」として読めた = 本法の違反そのもの。
+	//     置換 = **メッシュ自身に被せる ×1.02 の薄い外殻**（M_XG_Bleed = フレネル縁 × 高さ階調 × 斑）。
+	//     「存在感は面積ではなく体積と階調で出す」。級による振幅拡大（PulseAmpL/XL）は**維持**。
 	namespace V62P
 	{
 		constexpr float BigPeSpanThreshM = 2.4f;   // これ以上 = 大 PE（L/XL・V43 ClassMaxSpan[1] と同値）
 		constexpr float BigPeSpinDegS    = 8.0f;   // 結晶のゆっくりした回転[deg/s]
-		constexpr float BigPeRingRadMul  = 1.55f;  // 足元の光の環 半径 = span × これ（地面のみ）
 		constexpr float BigPePulseHz     = 0.55f;  // 脈動の速さ[Hz]
 		constexpr float BigPePulseAmpL   = 0.35f;  // L 級の脈動振幅
 		constexpr float BigPePulseAmpXL  = 0.55f;  // XL 級の脈動振幅（級で拡大）
-		constexpr float BigPeRingGlowK   = 1.3f;   // 足元リングの基準発光（至近ブルームは glow_check で確認）
+		// ---- v62-8: 内側から滲む発光（外殻シェル）----
+		constexpr float BigPeBleedScale  = 1.02f;  // メッシュに被せる倍率（z ファイト回避 + 薄い滲み帯）
+		constexpr float BigPeBleedGainL  = 0.50f;  // L 級の基準ゲイン（脈動はこれに Amp を掛ける）
+		constexpr float BigPeBleedGainXL = 0.70f;  // XL 級の基準ゲイン（級で存在感を拡大）
+		constexpr float BigPeBleedRimK   = 2.2f;   // フレネル指数（大 = 縁に寄る = 中身が透ける）
+		// ---- 退役値（xgear.BigPeFootRing 1 で旧実装へロールバックする時だけ使う）----
+		constexpr float BigPeRingRadMul  = 1.55f;  // 旧 足元の光の環 半径 = span × これ
+		constexpr float BigPeRingGlowK   = 1.3f;   // 旧 足元リングの基準発光
+	}
+
+	// ================= 🔴 v62-8 §6 進行密度（bot のアイテム使用 + PE 増加）=================
+	//   Ric 指示: 「🔴 上記2件は体感バランスの核なので、値は控えめから開始し Ric 実走で調整する前提。
+	//   攻撃的な既定値を置かない」。したがって**全て CFG** で、既定は意図的に弱い。
+	namespace V62B
+	{
+		// ---- bot のアイテム使用 ----
+		//   既存の射撃・ネットは既に使う（v43 §5）。足りないのは**保持アイテムと近接**。
+		//   使用の条件は「間合い × 性格（攻撃性）× クールダウン × 技量スカラ」の積。
+		constexpr float ItemSkill0     = 0.35f;  // 既定の技量[0..1]（xgear.BotItemSkill で上書き）
+		constexpr float SemtexAggroMin = 0.55f;  // これ以上の攻撃性の型だけがセムテックスを投げる
+		constexpr float SemtexCdSec    = 6.0f;   // 投擲の間隔[s]（技量で短縮）
+		constexpr float MashAggroMin   = 0.45f;  // マッシュ（妨害）はやや広い型が使う
+		constexpr float MashCdSec      = 5.0f;
+		constexpr float MashRangeK     = 0.80f;  // 射程の何割まで撃つか（外さない距離で撃つ）
+		constexpr float BladeAggroMin  = 0.70f;  // 近接は攻撃型だけ
+		constexpr float BladeRangeM    = 5.0f;   // 扇の半径（V41 と同値の間合い）
+		constexpr float BladeCdSec     = 3.0f;
+		// 🔴 拾いに行く距離[m]。これが無いと bot は永久に手ぶらで「使う機構」が空回りする
+		//   （実測: 420s 無人ランで マッシュ 0 / セムテックス 0 = 弾が無かった）。
+		constexpr float ItemSeekRM     = 55.0f;
+		// ---- PE 増加（控えめ）----
+		//   🔴 同時存在数は**上限で決まっていない = 湧きスロット数 × 再湧き間隔 × 捕獲速度の創発値**。
+		//   したがって「同時存在数を上げる」= 再湧きを速める + 上限を明示的に持つ、の 2 点で表す。
+		constexpr float PeDensity0     = 1.15f;  // 既定の密度倍率（1.0 = v62-7 と同一・控えめに +15%）
+		constexpr int32 PeAliveCapAdd  = 4;      // 同時存在の明示上限の上乗せ（暴走の歯止め）
+	}
+
+	// ================= 🔴 v62-8 §4 ブースト中の段差停止の根治 =================
+	//   Ric 実走: 「Shift ブースト中、小さな段差で必ず停止する」。
+	//   🔴 Ric の指示どおり **計測 → 同定 → 根治** の順で扱う（推測で直さない）:
+	//     計器 = [STEP-STOP]（接触の 0.25s 後の残速度を測る = 「止まった」を速度で定義する）
+	//     リグ = xgear.BoostStepTest（0.1〜1.5m の階段へブーストで正面突入し、段高ごとに通過/停止を表にする）
+	//   同定された 2 つの機構（どちらも**ブースト中にだけ**効くので「ブーストで悪化する」の指紋と一致）:
+	//     ① 正面必登の下限 `RiseM > 0.05f`
+	//        … 接触高が 5cm 未満の**最も小さい段**が必登の保護から**外れる**。
+	//     ② 地形カロム（v50.3 で全静的物へ拡大）の**正面反射**
+	//        … 鏡面反射 NewH = Vt + N·Vn は、正面（Vt≈0）では**速度がそのまま逆向き**になる。
+	//        擦過では「受け流し」だが、正面では「跳ね返し」= 体感は急停止（むしろ後退）。
+	//        非ブースト時はこの枝に入らない（速度ゲート）ので、**ブーストの方が悪い**が成立する。
+	namespace V62S
+	{
+		constexpr float StopSampleSec = 0.25f;  // 接触から残速度を測るまでの時間[s]
+		constexpr float StopLossK     = 0.55f;  // 残速度がこの倍率未満なら「止まった」とみなす
+		constexpr float StopAbsMps    = 4.0f;   // または残速度がこれ未満なら「止まった」[m/s]
+		constexpr float FrontalMinM   = -0.05f; // 正面必登の下限（① の是正。負まで許して 0 段差を拾う）
+		constexpr float HeadOnDeg     = 35.0f;  // これ以内の進入角を「正面」とする（V51::FrontalDeg と同値）
+		// 階段リグ（段高[m]）: 実走で問題になる帯を跨ぐ。表は [STEP-TEST] が出す
+		constexpr float TestStepsM[7] = {0.10f, 0.20f, 0.30f, 0.50f, 0.80f, 1.10f, 1.50f};
+		constexpr float TestSpacingM  = 26.0f;  // 段の間隔[m]（ブーストの再加速に足りる距離）
+		constexpr float TestFirstAtM  = 40.0f;  // 1 段目までの助走[m]
+	}
+
+	// ================= 🔴 v62-8 §3 ワールドライティングの再設計「絶対監視者」=================
+	//   Ric 裁定: 蛍光色の壁と**月（太陽）相当のワールドライト**を削除し、
+	//   **光源をガーディアンの視線ライトに集約**して「常に見られている」をステージの光で語る。
+	//   🔴 必須条項: 削除後も **王・PE・自機が全時間帯で読める**こと（暗くて見えないのは不可）。
+	//
+	//   実装の骨: ①方向のある光（太陽）を 0 にする ②方向のない環境光（SkyLight）は
+	//   **可読性の床として残す**（これは「月」ではない = 光源として画面に写らない）
+	//   ③ガーディアンの視線を**実スポット + 光条コーン**へ戻す（デカールは「どこから照らされて
+	//   いるか」を語れず、かつ地面に貼る平たい発光面 = docs/13 §25 に抵触する）。
+	namespace V62L
+	{
+		// 視線スポット（眼から出る実ライト）。v49 の EyeLm より強く・遠くへ。
+		constexpr float GazeLm         = 46000.f;  // 強度[lm]（v49 EyeLm の強化版・唯一の方向光なので強い）
+		constexpr float GazeReachMul   = 1.35f;    // 到達 = AggroR × これ（照らす範囲 > 判定範囲 = 予告）
+		constexpr float GazeVolScatter = 2.2f;     // ボリューメトリック散乱（vol_fog ON 時のみ効く）
+		// 光条コーン（M_XG_KingShaft を流用 = 加算・アンリット・両面。**立体**なので §25 適法）
+		constexpr float BeamStrength   = 0.055f;   // 光条の濃さ（王の光条 0.085 より控えめ = 主張しすぎない）
+		constexpr float BeamRadMul     = 1.00f;    // 光条の半径 = 到達 × tan(半角) × これ
+		// 判定との構築的一致（R-3）: 照らす扇の角度は判定扇そのものを使う（GRD_RearHalfDeg）。
+		// 到達だけ GazeReachMul 倍に広げる = 「光の中に入った = まだ捕まっていないが見られている」
+		constexpr float LandmarkLm     = 1200.f;   // 装飾点光の減光後の強度[lm]（旧 4000 / [Q] 撤去可否）
 	}
 
 	// ================= 🔴 v62 §3 終盤の外縁封鎖（docs/58 §3・Ric 設計）=================

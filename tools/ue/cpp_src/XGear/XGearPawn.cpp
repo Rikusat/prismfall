@@ -3697,18 +3697,7 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 				AimDirW = WDir.GetSafeNormal();
 			}
 		}
-		FActorSpawnParameters SPM;
-		SPM.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		if (AXGearMashProj* MP = GetWorld()->SpawnActor<AXGearMashProj>(
-				AXGearMashProj::StaticClass(),
-				GetActorLocation() + FVector(0, 0, 80.f) + AimDirW * 150.f,
-				AimDirW.Rotation(), SPM))
-		{
-			MP->Init(this, AimDirW);
-			bMashHeld = false;
-			UE_LOG(LogTemp, Warning, TEXT("[MASH] 射出 %s → カーソル方向（直進 %.0fm/s・射程 %.0fm）"),
-			       *GetName(), V48::MashProjMps, V48::MashRangeM);
-		}
+		UseHeldMash(AimDirW, TEXT("キー"));
 	}
 	else if (bG)
 	{
@@ -3727,15 +3716,7 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	{
 		const float RangeM = FMath::Lerp(SMTX_ThrowMinM, SMTX_ThrowMaxM,
 		                                 SemtexChargeT / SMTX_ChargeSec);
-		FActorSpawnParameters SPX;
-		SPX.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		if (AXGearSemtexProj* Proj = GetWorld()->SpawnActor<AXGearSemtexProj>(
-				AXGearSemtexProj::StaticClass(),
-				GetActorLocation() + FVector(0, 0, 80.f), FRotator::ZeroRotator, SPX))
-		{
-			Proj->Init(this, GetActorForwardVector(), RangeM);   // 前方のみ = docs/35（§9 差別化）
-			bSemtexHeld = false;
-		}
+		UseHeldSemtex(RangeM, GetActorForwardVector(), TEXT("キー"));   // 前方のみ = docs/35（§9 差別化）
 		SemtexChargeT = 0.f;
 	}
 	else if (!bG)
@@ -3967,7 +3948,86 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 			                               : TEXT("🔴 演出がカメラを回している — 未特定の強制注視が残存"));
 		}
 	}
-	const float Yaw = BaseYaw + LookYawOffset + (bRearView ? 180.f : 0.f);
+	// 🔴 v62-8 §5: 王の降臨の注視（ピッチ + **ヨー**）。包絡は蓋の注視と同型（sin ではなく SmoothStep）。
+	//   幾何から必要な仰角とヨー差を毎フレーム算出する = 王がどこに降りても框まる（定数で決め打ちしない）。
+	float KingGazePitch = 0.f, KingGazeYaw = 0.f;
+	if (KingGazeT > 0.f)
+	{
+		KingGazeT -= Dt;
+		const float Total = V62KingGazeTotal();
+		const float Env = V62K::KingGazeCamEnvSec;
+		const float El = Total - KingGazeT;
+		float K = 1.f;
+		if (El < Env) { K = El / Env; }
+		else if (KingGazeT < Env) { K = FMath::Max(0.f, KingGazeT / Env); }
+		K = FMath::SmoothStep(0.f, 1.f, K);
+		const FVector Me = GetActorLocation();
+		const FVector D = KingGazeAtW - Me;
+		const float HDist = FMath::Max(1.f, D.Size2D());
+		// 必要仰角（カメラは見下ろし基底なので「加算する上向き量」として渡す）
+		const float WantUpDeg = FMath::RadiansToDegrees(FMath::Atan2(FMath::Max(0.f, D.Z), HDist));
+		KingGazePitch = FMath::Min(WantUpDeg, V62K::KingGazeCamPitchMax) * K;
+		// ヨー差（最短回り）。背後へ大きく振り回さない（酔い対策 = 上限でクランプ）
+		const float WantYaw = FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X));
+		const float DeltaYaw = FMath::UnwindDegrees(WantYaw - (BaseYaw + LookYawOffset));
+		KingGazeYaw = FMath::Clamp(DeltaYaw, -V62K::KingGazeCamYawMax, V62K::KingGazeCamYawMax) * K;
+		// 🔴 「タイマが回った」ではなく「**王が画面を占めた**」を証拠にする（docs/56 類型B）。
+		if (APlayerController* GPC = Cast<APlayerController>(GetController()))
+		{
+			int32 VX = 0, VY = 0;
+			GPC->GetViewportSize(VX, VY);
+			FVector2D C2(0.f, 0.f);
+			// 🔴 見かけ径は **FOV から角半径**で求める（オフセット点の投影はカメラ平面近くで暴れ、
+			//   実測で 0.00% と 107.67% を同時に出した = 計器が壊れる。[READ] と同じ式に揃える）
+			FVector CamL2 = FVector::ZeroVector;
+			FRotator CamR2 = FRotator::ZeroRotator;
+			GPC->GetPlayerViewPoint(CamL2, CamR2);
+			const float FovDeg2 = GPC->PlayerCameraManager
+				? GPC->PlayerCameraManager->GetFOVAngle() : 90.f;
+			const float HalfFov2 = FMath::DegreesToRadians(
+				FMath::Clamp(FovDeg2, 10.f, 170.f) * 0.5f);
+			const FVector To2 = KingGazeAtW - CamL2;
+			const float Fwd2 = FVector::DotProduct(To2, CamR2.Vector());
+			if (VX > 0 && VY > 0 && Fwd2 > 1.f && GPC->ProjectWorldLocationToScreen(KingGazeAtW, C2))
+			{
+				const float D2 = FMath::Max(1.f, To2.Size());
+				const float R2 = FMath::Min(V62K::KingSpanM * 0.5f * M2CM, D2 * 0.99f);
+				const float RPx = (FMath::Atan2(R2, D2) / HalfFov2) * (float(VX) * 0.5f);
+				const float Pct = FMath::Min(100.f,
+					PI * RPx * RPx / (float(VX) * float(VY)) * 100.f);
+				const bool bOn = C2.X >= 0.f && C2.Y >= 0.f && C2.X <= float(VX) && C2.Y <= float(VY);
+				if (bOn) { KingGazePeakPct = FMath::Max(KingGazePeakPct, Pct); }
+			}
+			// 🔴 合否は**画角の中心からのずれ（角度）**で取る。
+			//   占有率を閾値にした初版は誤りだった: 降臨の開始時点で王は高度 180m・差し渡し 16m なので、
+			//   **完璧に中央に框めても占有は ~0.4%** にしかならない（実測 0.26%）。
+			//   「1.0% 以上」は幾何的に達成不能な閾値であり、演出の失敗ではなく**閾値の設計ミス**だった。
+			//   演出の目的は「王を画面に入れて見せる」ことなので、**視線方向と王の方向の角度差**で測る。
+			//   占有率は情報として併記する（距離の文脈）。
+			const float AngErr = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(
+				FVector::DotProduct(CamR2.Vector(), To2.GetSafeNormal()), -1.f, 1.f)));
+			KingGazeMinErrDeg = FMath::Min(KingGazeMinErrDeg, AngErr);
+			if (KingGazeT <= 0.f)
+			{
+				// 🔴 「外した」だけでなく**何が足りなかったか**を出す（クランプが原因なら即分かる）
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[KING] 注視カメラ終了: 王の方向とのずれ 最小 %.1f°（閾 %.0f°）/ 画面占有 最大 %.2f%%"
+				            "（距離の文脈・閾値にはしない）/ 必要仰角 %.0f°（上限 %.0f°%s）"
+				            " / 必要ヨー差 %.0f°（上限 %.0f°%s）→ %s"
+				            " — 仰角/ヨーは幾何から算出・操作非凍結・キャンセル可（docs/13 §18.9b）"),
+				       KingGazeMinErrDeg, V62K::KingGazeCamErrDeg, KingGazePeakPct,
+				       WantUpDeg, V62K::KingGazeCamPitchMax,
+				       (WantUpDeg > V62K::KingGazeCamPitchMax) ? TEXT(" = 🔴 クランプで不足") : TEXT(""),
+				       FMath::Abs(DeltaYaw), V62K::KingGazeCamYawMax,
+				       (FMath::Abs(DeltaYaw) > V62K::KingGazeCamYawMax)
+				           ? TEXT(" = 🔴 クランプで不足") : TEXT(""),
+				       (KingGazeMinErrDeg <= V62K::KingGazeCamErrDeg)
+				           ? TEXT("✅ 王を框めた")
+				           : TEXT("🔴 框めていない = 演出が目的を達していない"));
+			}
+		}
+	}
+	const float Yaw = BaseYaw + LookYawOffset + KingGazeYaw + (bRearView ? 180.f : 0.f);
 	// v25 撮影リグ: 天の扉（仰角 25〜43°）と目は**既定のほぼ水平カメラ（-1°）では画角外**。
 	//    「実見できなかった」を実装の不在と取り違えないために、撮影時だけ見上げる。
 	//    既定 -999 = 無効 = 実プレイ経路は完全に不変。
@@ -4005,7 +4065,7 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	}
 	const float Pitch = (GXGearCamPitch > -900.f)
 		? GXGearCamPitch
-		: PresetPitch + LeanPitch + LidPitch + BossCamPitchOff
+		: PresetPitch + LeanPitch + LidPitch + KingGazePitch + BossCamPitchOff
 		  + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
 	// ドリフトバンクも CamV2 でのみ
 	const float RollTgt = (bDyn && bHndDrifting) ? -HndSteer * CAM_DriftBankDeg : 0.f;
@@ -6065,6 +6125,67 @@ float AXGearPawn::V51LidGazeTotal()
 	return V51::LidGazeSec + 1.2f;   // 立ち上がり 0.6 + 保持 + 戻り 0.6
 }
 
+// 🔴 v62-8 §5: 王の降臨の注視カメラ（docs/13 §18.9 の 2 件目の例外）
+float GXGearKingGazeCam = -1.f;   // 秒（-1 = 設計値 / 0 = 無効）。GameMode からも読む
+static FAutoConsoleVariableRef CVarXGearKingGazeCam(
+	TEXT("xgear.KingGazeCam"), GXGearKingGazeCam,
+	TEXT("v62-8 §5: 王の降臨の注視カメラの保持秒（-1=設計値 1.6s / 0=無効）。操作は凍結しない"),
+	ECVF_Default);
+
+float AXGearPawn::V62KingGazeTotal()
+{
+	const float Hold = (GXGearKingGazeCam >= 0.f) ? GXGearKingGazeCam : V62K::KingGazeCamSec;
+	return (Hold <= 0.f) ? 0.f : Hold + V62K::KingGazeCamEnvSec * 2.f;
+}
+
+// 🔴 v62-8 §6: 保持アイテムの**使用**を bot からも呼べる 1 本の経路にする。
+//   docs/56 類型A（別の駆動源の混入）への構造的な対処 = プレイヤーの G キーも bot も
+//   **この同じ関数**を通す。bot 専用の複製を作らない（作れば「bot では出るが実機では出ない」が生まれる）。
+bool AXGearPawn::UseHeldMash(const FVector& DirW, const TCHAR* Why)
+{
+	if (!bMashHeld || !GetWorld()) { return false; }
+	const FVector Dir = DirW.IsNearlyZero() ? GetActorForwardVector() : DirW.GetSafeNormal();
+	FActorSpawnParameters SPM;
+	SPM.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AXGearMashProj* MP = GetWorld()->SpawnActor<AXGearMashProj>(
+		AXGearMashProj::StaticClass(),
+		GetActorLocation() + FVector(0, 0, 80.f) + Dir * 150.f, Dir.Rotation(), SPM);
+	if (!MP) { return false; }
+	MP->Init(this, Dir);
+	bMashHeld = false;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[MASH] 射出 %s（%s）→ 直進 %.0fm/s・射程 %.0fm"),
+	       *GetName(), Why ? Why : TEXT("?"), V48::MashProjMps, V48::MashRangeM);
+	return true;
+}
+
+bool AXGearPawn::UseHeldSemtex(float RangeM, const FVector& DirW, const TCHAR* Why)
+{
+	if (!bSemtexHeld || !GetWorld()) { return false; }
+	const FVector Dir = DirW.IsNearlyZero() ? GetActorForwardVector() : DirW.GetSafeNormal2D();
+	FActorSpawnParameters SPX;
+	SPX.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AXGearSemtexProj* Proj = GetWorld()->SpawnActor<AXGearSemtexProj>(
+		AXGearSemtexProj::StaticClass(),
+		GetActorLocation() + FVector(0, 0, 80.f), FRotator::ZeroRotator, SPX);
+	if (!Proj) { return false; }
+	Proj->Init(this, Dir, FMath::Clamp(RangeM, SMTX_ThrowMinM, SMTX_ThrowMaxM));
+	bSemtexHeld = false;
+	UE_LOG(LogTemp, Warning, TEXT("[SMTX] 投擲 %s（%s）→ 飛距離 %.0fm"),
+	       *GetName(), Why ? Why : TEXT("?"), RangeM);
+	return true;
+}
+
+void AXGearPawn::StartKingGaze(const FVector& AtW)
+{
+	const float Total = V62KingGazeTotal();
+	if (Total <= 0.f) { return; }   // xgear.KingGazeCam 0 = 無効（演出を入れない選択肢を残す）
+	KingGazeT = Total;
+	KingGazeAtW = AtW;
+	KingGazePeakPct = 0.f;
+	KingGazeMinErrDeg = 999.f;
+}
+
 void AXGearPawn::PollInput(float Dt)
 {
 	MoveInputWorld = FVector::ZeroVector;
@@ -6112,12 +6233,18 @@ void AXGearPawn::PollInput(float Dt)
 	// カメラヨー（マウス X）
 	float Dx = 0.f, Dy = 0.f;
 	PC->GetInputMouseDelta(Dx, Dy);
-	// v51 §3: 注視カメラの即キャンセル（プレイヤー主権 = マウス操作 / R / T で復帰）
-	if (LidGazeT > 0.f && (FMath::Abs(Dx) > 0.15f || FMath::Abs(Dy) > 0.15f
-	    || PC->IsInputKeyDown(EKeys::R) || PC->IsInputKeyDown(EKeys::T)))
+	// v51 §3 / v62-8 §5: 注視カメラの即キャンセル（プレイヤー主権 = マウス操作 / R / T で復帰）
+	const bool bGazeCancel = FMath::Abs(Dx) > 0.15f || FMath::Abs(Dy) > 0.15f
+		|| PC->IsInputKeyDown(EKeys::R) || PC->IsInputKeyDown(EKeys::T);
+	if (LidGazeT > 0.f && bGazeCancel)
 	{
 		LidGazeT = FMath::Min(LidGazeT, 0.4f);   // 短い戻り包絡で即復帰
-		UE_LOG(LogTemp, Log, TEXT("[KING] 注視キャンセル（プレイヤー入力 = 主権優先）"));
+		UE_LOG(LogTemp, Log, TEXT("[KING] 蓋の注視キャンセル（プレイヤー入力 = 主権優先）"));
+	}
+	if (KingGazeT > 0.f && bGazeCancel)
+	{
+		KingGazeT = FMath::Min(KingGazeT, V62K::KingGazeCamEnvSec * 0.8f);
+		UE_LOG(LogTemp, Log, TEXT("[KING] 降臨の注視キャンセル（プレイヤー入力 = 主権優先）"));
 	}
 	AddControllerYawInput(Dx * 1.5f);
 

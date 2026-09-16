@@ -90,6 +90,7 @@ void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	if (AXGearPawn* GearPawn = Cast<AXGearPawn>(PawnOwner); GearPawn && GearPawn->bHandlingV2)
 	{
 		TickHandlingV2(GearPawn, DeltaTime);
+		TickStopWatch(DeltaTime);   // v62-8 §4: 接触の 0.25s 後の残速度を判定（分岐の外 = 必ず通る）
 		return;
 	}
 
@@ -287,6 +288,61 @@ static FAutoConsoleVariableRef CVarXGearFeelPreset(
 	TEXT("v43 §7: 0=現行（既定・不変）/ 1=A滑らか（γ+0.20）/ 2=Bキビキビ（ヨー×1.10 グリップ×1.15）/ 3=C重厚（加速×0.88 グリップ×1.10）"),
 	ECVF_Cheat);
 
+// 🔴 v62-8 §4: ブースト中の段差停止の是正。0 = v62-7 と**画素・数値一致**（A/B の陰性対照）。
+//   是正内容は 2 点だけ（XGearTuning.h V62S のコメントに機構を記述）:
+//     ① 正面必登の下限 0.05m → -0.05m（最小の段が保護から漏れる穴）
+//     ② 地形カロムを**擦過限定**にする（正面はカロムしない = 鏡面反射による速度の逆転を止める）
+static int32 GXGearBoostStepFix = 1;
+static FAutoConsoleVariableRef CVarXGearBoostStepFix(
+	TEXT("xgear.BoostStepFix"), GXGearBoostStepFix,
+	TEXT("v62-8 §4: 1=ブースト段差の是正（既定）/ 0=v62-7 挙動（A/B の陰性対照）"), ECVF_Default);
+
+// 🔴 v62-8 §4-③（[STEP-STOP] 実測由来・**既定 OFF**）: 正面必登の門を `bAssist`（ブースト or >8m/s）へ広げる。
+//   実測 = 措置別の停止率で **物体反発 4/4 = 100%**、その全てが**ブーストなしの >8m/s**（bot）だった。
+//   しかし既定にすると壁反発が **262 → 8 件**（ベンチ実測・97% 減）になり、
+//   v9.1 設計変更7「ぶつかっても止まらないエアライド感」の手触りを置き換えてしまう。
+//   Ric の申告は「**ブースト中**に止まる」なので、ここを既定で広げるのは申告を超える → [Q] 裁定待ち。
+static int32 GXGearFrontalClimbAssist = 0;
+static FAutoConsoleVariableRef CVarXGearFrontalClimbAssist(
+	TEXT("xgear.FrontalClimbAssist"), GXGearFrontalClimbAssist,
+	TEXT("v62-8 §4③: 0=正面必登はブースト時のみ（既定・手触り不変）/ 1=>8m/s でも必登（壁反発が激減）"),
+	ECVF_Default);
+
+// 🔴 v62-8 §4 の計器: 接触を控える（プレイヤーかつブースト中のみ = Ric が体感している条件に限る）
+void UXGearMovementComponent::NoteContact(const FHitResult& Hit, float EntryMps, float RiseM,
+                                          float EntryDeg, const TCHAR* Action)
+{
+	if (StopWatchT >= 0.f) { return; }   // 直前の計測中は上書きしない（1 接触 1 判定）
+	StopWatchT   = 0.f;
+	StopEntryMps = EntryMps;
+	StopRiseM    = RiseM;
+	StopEntryDeg = EntryDeg;
+	StopAction   = Action;
+	StopWhat     = Hit.GetActor()
+		? FString::Printf(TEXT("%s(%s)"), *Hit.GetActor()->GetClass()->GetName(),
+		                  *Hit.GetActor()->GetActorLabel())
+		: FString(TEXT("?"));
+}
+
+void UXGearMovementComponent::TickStopWatch(float Dt)
+{
+	if (StopWatchT < 0.f) { return; }
+	StopWatchT += Dt;
+	if (StopWatchT < V62S::StopSampleSec) { return; }
+	const float NowMps = Velocity.Size2D() / M2CM;
+	const bool bStopped = (NowMps < StopEntryMps * V62S::StopLossK)
+		|| (NowMps < V62S::StopAbsMps);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[STEP-STOP] %s%s 段高 %.2fm 進入角 %.0f° 措置=%s ｜ 進入 %.1f → %.1fs後 %.1f m/s（×%.2f）%s"),
+	       (GetOwner() && Cast<APlayerController>(Cast<APawn>(GetOwner())
+	            ? Cast<APawn>(GetOwner())->GetController() : nullptr)) ? TEXT("自機 ") : TEXT("bot "),
+	       *StopWhat, StopRiseM, StopEntryDeg, StopAction ? StopAction : TEXT("?"),
+	       StopEntryMps, V62S::StopSampleSec, NowMps,
+	       StopEntryMps > 0.1f ? NowMps / StopEntryMps : 0.f,
+	       bStopped ? TEXT("🔴 止まった") : TEXT("✅ 走り続けた"));
+	StopWatchT = -1.f;
+}
+
 void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 {
 	// ---- docs/18 §2〜3・§5: 車両相対の縦横力学 ------------------------------------
@@ -407,6 +463,22 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	//   水平速度を保存して上昇アシストで乗せる（従来 = 壁反発 or VectorPlaneProject が速度を削る
 	//   = 躓きの機構そのもの）。登れない高さ・境界壁・Pawn は従来どおり。
 	float StepRiseM = 0.f;
+	// 🔴 v62-8 §4 の計器: 接触の**進入速度**を控える（分岐の前 = どの措置でも同じ分母で測る）
+	const float StopEntry = Velocity.Size2D() / M2CM;
+	// 🔴 プレイヤー限定にしない: 無人ランでも表が埋まるようにする（docs/56 類型D「空振りの合格」対策 —
+	//   誰も試さないから 0 件 ✅ になる穴を構造で塞ぐ）。bot も同じ機構で走るので標本になる。
+	// 🔴 実測で穴を 1 つ潰した: `IsBoostOn()` だけを分母にすると **bot はブーストを踏まないので標本 0**
+	//   になる（420s 無人ランで [STEP-STOP] が 0 行だった）。
+	//   段差アシストの分母そのもの（bAssist = ブースト or >8m/s）に合わせる = 症状の条件と一致する。
+	const bool bStopProbe = Hit.IsValidBlockingHit()
+		&& (P->IsBoostOn() || Velocity.Size2D() > 8.f * M2CM);
+	const float StopRise = Hit.IsValidBlockingHit()
+		? (Hit.ImpactPoint.Z - GroundZ()) / M2CM : 0.f;
+	const float StopDeg = (Hit.IsValidBlockingHit() && Velocity.Size2D() > 1.f)
+		? FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(
+			FVector(Velocity.X, Velocity.Y, 0.f).GetSafeNormal(),
+			FVector(-Hit.Normal.X, -Hit.Normal.Y, 0.f).GetSafeNormal()), -1.f, 1.f)))
+		: 0.f;
 	// v49 §1 追補（実測 = STEP-Z 171 点）: 起伏帯は短波長の波面が連続し、天面クリアランス検査
 	//   （CanStepOver）は連続上り波で常に不成立 → **地形（XG_DECK）の上向き波面はブースト中
 	//   常に登坂扱い**（速度保存）。壁（XG_WALL）・Pawn・人工物は従来判定のまま。
@@ -421,7 +493,19 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	//   天面クリアランスに依らず**必登**（上限 2.5m・除外 = 弦封鎖壁 XG_NOCLIMB / 境界 XG_WALL /
 	//   王の顕現物〔AXGearTendril 等は XG_NOCLIMB 付与〕/ 機体）。
 	bool bFrontal = false;
-	if (Hit.IsValidBlockingHit() && P->IsBoostOn() && !bClimbable)
+	// 🔴 v62-8 §4-③（[STEP-STOP] 112 標本の実測から）: 正面必登の門が `IsBoostOn()` **だけ**だったため、
+	//   ブーストを踏まずに >8m/s で走っている機体（bot・惰性のプレイヤー）は必登の保護を受けられず、
+	//   1.3〜1.7m の景観（F2_SCN_06〜12）へ ±35° 内で正面から入っても**物体反発**へ落ちていた。
+	//   実測 = 措置別の停止率 **物体反発 4/4 = 100%** / 段差乗越え 2/95 = 2%。
+	//   他の枝は全て `bAssist`（ブースト or >8m/s）を分母にしているので、ここも揃える。
+	//   🔴 ただし**既定は変えない**（`xgear.FrontalClimbAssist` 既定 0 = ブースト時のみ）。
+	//   理由 = ベンチで既定にした版を測ったら **壁反発 262 件 → 8 件**（97% 減）になった。
+	//   壁反発は v9.1 設計変更7「ぶつかっても止まらないエアライド感」の一部であり**設計された手触り**で、
+	//   それを bot の標本を根拠に全面的に置き換えるのは Ric の申告（= **ブースト中**の停止）を超える。
+	//   → 機構は用意し、既定は保守的に。切り替えは 1 コマンド（[Q] で裁定を仰ぐ）。
+	const bool bFrontalGate = (GXGearBoostStepFix != 0 && GXGearFrontalClimbAssist != 0)
+		? bAssist : P->IsBoostOn();
+	if (Hit.IsValidBlockingHit() && bFrontalGate && !bClimbable)
 	{
 		const AActor* HA = Hit.GetActor();
 		const bool bExcl = HA && (HA->ActorHasTag(FName(TEXT("XG_WALL")))
@@ -433,8 +517,12 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 			const float EntryDeg = FMath::RadiansToDegrees(
 				FMath::Acos(FMath::Clamp(FVector::DotProduct(Vd, Nh), -1.f, 1.f)));
 			const float RiseM = (Hit.ImpactPoint.Z - GroundZ()) / M2CM;
+			// 🔴 v62-8 §4-① : 下限 0.05m は**最も小さい段**を必登の保護から漏らしていた
+			//   （接触高が 5cm 未満 = ほぼ平らな縁で、まさに Ric の「小さな段差」）。
+			//   漏れた先はカロムの正面反射（= 跳ね返し）なので体感は急停止だった。
+			const float FrontalMin = (GXGearBoostStepFix != 0) ? V62S::FrontalMinM : 0.05f;
 			bFrontal = EntryDeg <= V51::FrontalDeg && RiseM <= V51::FrontalMaxM
-				&& RiseM > 0.05f;
+				&& RiseM > FrontalMin;
 			if (bFrontal && Cast<APlayerController>(P->GetController())
 			    && GetWorld()->GetTimeSeconds() - StepKeepLogT > 1.f)
 			{
@@ -481,6 +569,11 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	{
 		Velocity.Z = FMath::Max(Velocity.Z,
 			(bFrontal ? V51::FrontalVzMps : V49::StepClimbVz) * M2CM);
+		if (bStopProbe)
+		{
+			NoteContact(Hit, StopEntry, StopRise, StopDeg,
+			            bFrontal ? TEXT("正面必登") : (bTerrainWave ? TEXT("地形波面") : TEXT("段差乗越え")));
+		}
 		if (Cast<APlayerController>(P->GetController())
 		    && GetWorld()->GetTimeSeconds() - StepKeepLogT > 1.f)
 		{
@@ -505,7 +598,16 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 		//   **境界壁 XG_WALL・機体以外の全静的物**は完全弾性カロム（速度の大きさ保存の鏡面反射）。
 		//   1.3m 超を登らせない判断は不変 — 止まらず滑走で受け流す（v9.1 エアライド教義の完成形）。
 		//   壁研ぎ・境界壁反発の読み合いは XG_WALL と非アシスト時に温存。
-		if ((P->IsBoostOn() || SpeedH > 8.f * M2CM) && VnCms > 0.f && Hit.GetActor()
+		// 🔴 v62-8 §4-② : カロムは**擦過**のための機構である。正面（進入角 ≤ 35°）では
+		//   鏡面反射 NewH = Vt + N·Vn が **Vt≈0 のため速度をそのまま逆向きにする** —
+		//   受け流しではなく跳ね返しになり、体感は急停止（むしろ後退）になる。
+		//   → 正面はカロムに入れず、下の「接線保存（研ぎ/投影）」へ落とす。
+		//   非ブースト時はこの枝自体に入らない（速度ゲート）ので、これが
+		//   「ブーストの方が悪い」の指紋だった。
+		const float CaromIncDeg = (SpeedH > 1.f)
+			? FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(VnCms / SpeedH, 0.f, 1.f))) : 90.f;
+		const bool bHeadOn = (GXGearBoostStepFix != 0) && (CaromIncDeg >= (90.f - V62S::HeadOnDeg));
+		if ((P->IsBoostOn() || SpeedH > 8.f * M2CM) && VnCms > 0.f && !bHeadOn && Hit.GetActor()
 		    && !Hit.GetActor()->ActorHasTag(FName(TEXT("XG_WALL")))
 		    && !Hit.GetActor()->IsA<APawn>())
 		{
@@ -524,6 +626,7 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 				       Hit.GetActor() ? *Hit.GetActor()->GetActorLabel() : TEXT("?"),
 				       Velocity.Size2D() / M2CM, Hit.Normal.Z);
 			}
+			if (bStopProbe) { NoteContact(Hit, StopEntry, StopRise, StopDeg, TEXT("カロム")); }
 			UpdateComponentVelocity();
 			return;
 		}
@@ -570,6 +673,11 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 			Velocity.X = NewH.X;
 			Velocity.Y = NewH.Y;
 			P->OnWallBounce(VnCms / M2CM, !bIsWall);
+			if (bStopProbe)
+			{
+				NoteContact(Hit, StopEntry, StopRise, StopDeg,
+				            bIsWall ? TEXT("境界壁反発") : TEXT("物体反発"));
+			}
 			if (GXGearHndBenchMv)
 			{
 				UE_LOG(LogTemp, Log, TEXT("[BENCH] bounce_in=%.2f bounce_out=%.2f e_expect=%.2f"),
@@ -581,6 +689,7 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	{
 		SlideAlongSurface(Velocity * Dt, 1.f - Hit.Time, Hit.Normal, Hit, true);
 		Velocity = FVector::VectorPlaneProject(Velocity, Hit.Normal);
+		if (bStopProbe) { NoteContact(Hit, StopEntry, StopRise, StopDeg, TEXT("投影")); }
 	}
 	UpdateComponentVelocity();
 }

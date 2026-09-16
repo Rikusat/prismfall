@@ -32,4 +32,18 @@ private:
 	bool CanStepOver(const FHitResult& Hit, float& OutRiseM, const TCHAR** OutWhy = nullptr) const;
 	float StepKeepLogT = -10.f;   // [STEP] 接触帳簿のレート制限（プレイヤーのみ・1s）
 	float StepFailLogT = -10.f;   // v50.3 [STEP-FAIL] のレート制限（0.5s）
+
+	// 🔴 v62-8 §4 の計器 [STEP-STOP]: Ric の「段差で**必ず停止する**」を**速度で定義して測る**。
+	//   接触の瞬間に entry を控え、V62S::StopSampleSec 後の残速度と比べる。
+	//   落ち込みが StopLossK 未満 or 残速度が StopAbsMps 未満なら「止まった」と主張する。
+	//   これがないと「乗り越えたが遅くなった」「跳ね返された」を区別できない（体感の正体が分からない）。
+	void NoteContact(const FHitResult& Hit, float EntryMps, float RiseM, float EntryDeg,
+	                 const TCHAR* Action);
+	void TickStopWatch(float Dt);
+	float   StopWatchT   = -1.f;      // >=0 = 計測中の経過[s]
+	float   StopEntryMps = 0.f;
+	float   StopRiseM    = 0.f;
+	float   StopEntryDeg = 0.f;
+	FString StopWhat;
+	const TCHAR* StopAction = nullptr;
 };
