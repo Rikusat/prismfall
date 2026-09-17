@@ -95,7 +95,81 @@ private:
 	//   🔴 0 件は ✅ にしない（類型D）— 集計は XGearF1GameMode の [BOT-ITEM] 総括が 0 件を 🔴 と言う。
 	void LogBotItem(class AXGearPawn* P, const TCHAR* Item, class AXGearPawn* Tgt, float DistM);
 
+	// ================= 🔴 v62-10 C-16 観測: [BOT-HUNT] テレメトリ =================
+	//   docs/59 C-16「bot の狩りが中盤で止まる」の**同定用**。本版は観測のみ —
+	//   🔴 ここで作る値は**一切、判断に使わない**（観測が被写体を動かさない）。
+	//
+	//   測る対象は「決めたはずの枝」ではなく「**その tick に実際に目標を決めた枝**」である。
+	//   TickAgent には早期 return が 3 本ある（なすりつけ / 逃走 / フレア）ので、
+	//   本体を TickAgentInner に分け、**どの経路で抜けても必ず**テレメトリが走る形にした
+	//   （フラグの置き忘れで「測っていない tick」が生まれるのを構造で防ぐ = docs/56 類型D）。
 public:
+	enum class EGoalSrc : uint8
+	{
+		None = 0,
+		MarkSeek,        // なすりつけ（標的）— 早期 return
+		MarkFlee,        // 標的から距離を取る — 早期 return
+		Flare,           // 偽の光を追う — 早期 return
+		Para,            // 寄生の押し付け
+		Event,           // 事件吸引（金PE / 執行閃光 / オーブ雨）
+		Hunt,            // HUNT = 対人（側面接近）
+		ItemSeek,        // 保持アイテムを拾いに行く（実際にアイテムが在った）
+		ItemSeekBlind,   // 🔴 同じ枝に入ったが**アイテムが無く**目標が既定（前方 5m）のまま
+		GoalCache,       // v49 目標キャッシュ
+		CollectPe,       // COLLECT: PE（獲物）を目標にした
+		CollectPickup,   // COLLECT: 拾得物
+		CollectOrb,      // COLLECT: 粒（オーブ）
+		CollectKing,     // COLLECT: ボス戦の王の囲み
+		CollectNone,     // 🔴 COLLECT 枝に入ったが候補が 1 つも無く既定のまま
+		Max,
+	};
+	static const TCHAR* GoalSrcName(EGoalSrc S);
+
+	bool     HuntIsHuntingNow() const { return bDbgHuntingNow; }
+	float    HuntNoHuntSec() const { return DbgNoHuntSec; }
+	float    HuntNoHuntMaxSec() const { return DbgNoHuntMaxSec; }
+	EGoalSrc HuntGoalSrc() const { return DbgGoalSrc; }
+	// 集計は静的帳簿を持たず、各 brain の実測を GameMode が足す（リセット忘れの嘘を構造で断つ）
+	void AppendHuntTotals(double& OutHuntSec, double& OutNoHuntSec,
+	                      double* OutSrcSec, float& OutMaxStreak) const;
+
+private:
+	void TickAgentInner(class AXGearPawn* P, float Dt);
+	void TickHuntTelemetry(class AXGearPawn* P, float Dt);
+
+	EGoalSrc DbgGoalSrc = EGoalSrc::None;
+	EGoalSrc DbgGoalSrcPrev = EGoalSrc::None;
+	// 🔴 CACHE は「COLLECT が選んだ目標へ向かい続けている」状態であって、別の目的ではない。
+	//   CACHE を独立の枝として数えると、**PE へ向かっている秒が「狩っていない」に落ちる**
+	//   （選定は 0.6〜1.2s に 1 回しか走らないので、その 1 tick 以外は全部 CACHE になる）。
+	//   → キャッシュは**その目標を選んだ枝を継承**して数える。
+	EGoalSrc DbgCacheSrc = EGoalSrc::None;
+	int32    DbgStatePrev = -1;
+	FString  DbgTarget;                  // 「種別:名前@距離」= 標的の同定（種別を落とさない）
+	FString  DbgRival;
+	float    DbgRivalD = -1.f;
+	double   DbgNetAtPeT = -1.0e9;       // 直近に PE へネットを射出した時刻（観測用の刻印）
+	FVector  DbgPrevLoc = FVector::ZeroVector;
+	bool     bDbgLocInit = false;
+	float    DbgMovedWinM = 0.f;         // 直近 1s の移動距離
+	float    DbgMovedTotalM = 0.f;
+	float    DbgHuntLogT = 0.f;
+	bool     bDbgHuntingNow = false;
+	float    DbgNoHuntSec = 0.f;         // 「狩っていない」の連続秒（docs/56 §1b = 持続状態の在庫）
+	float    DbgNoHuntMaxSec = 0.f;
+	double   DbgSrcSec[int32(EGoalSrc::Max)] = {};   // 枝ごとの占有秒（試合全体のヒストグラム）
+	double   DbgHuntSecTotal = 0.0, DbgNoHuntSecTotal = 0.0;
+	// 🔴 **実選定コードが吐いた数**（テレメトリ側で門を書き写さない = 別駆動源を作らない）。
+	//   bDbgPreyScanRan=false の秒は「選定そのものが走っていない」= それ自体が所見である。
+	bool     bDbgPreyScanRan = false;
+	bool     bDbgCollectRan = false;   // COLLECT 枝そのものが走ったか（FLEE 除外と区別する）
+	int32    DbgPreyPass = 0;
+	int32    DbgRejDead = 0, DbgRejLev = 0, DbgRejApex = 0, DbgRejFar = 0;
+	float    DbgPreyBestDM = -1.f;
+
+public:
+	// BotBrain が PE へネットを撃った瞬間にだけ刻む（別駆動源と混ざらない = docs/56 類型A）
+	void NoteNetAtPe();
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
 	                           FActorComponentTickFunction* ThisTickFunction) override;

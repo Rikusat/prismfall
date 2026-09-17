@@ -254,6 +254,9 @@ public:
 	// 🔴 v43 §6b: 捕獲完了バナー（級と点を大きく 0.8s = スコア獲得の瞬間が読める）
 	float CaptureBannerT = 0.f;
 	FString CaptureBannerText;
+	// 🔴 v62-10 C-16 観測: 最後に PE を得点へ変えた時刻（NotifyMobKill の単一地点が刻む）。
+	//   -1 = まだ一度も無い。**観測専用**（判断に使わない = 挙動不変）。
+	double LastPeScoreT = -1.0;
 	// 🔴 v46 §3b-3 獲物警報: 自分のドローンのバルーンが撃たれた（音 + HUD 明滅。守るか捨てるか）
 	float PreyAlarmT = 0.f;
 	// v48.2 不具合54.1: [FOCUS] テレメトリ + 番犬の状態

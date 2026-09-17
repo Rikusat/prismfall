@@ -2096,6 +2096,36 @@ void AXGearF1GameMode::LogSummary(bool /*bFinal*/)
 	UE_LOG(LogTemp, Warning, TEXT("F1-8 [MOB] PE撃破=%d | 機体状態 COLLECT=%d HUNT=%d FLEE=%d"),
 	       MobKills, AgCollect, AgHunt, AgFlee);
 	XGearBotItemSummary();   // 🔴 v62-8 §6: bot のアイテム使用（0 件は 🔴 = 空振りを ✅ にしない）
+	// 🔴 v62-10 C-16: 狩り/無狩りの**通時の在庫**と、目標を決めた枝の占有秒。
+	//   ここが本版の主証拠 — 「どの枝が bot の時間を食っているか」を秒で名指しする。
+	{
+		double HuntSec = 0.0, NoHuntSec = 0.0;
+		double SrcSec[int32(UXGearBotBrain::EGoalSrc::Max)] = {};
+		float MaxStreak = 0.f;
+		int32 NBot = 0;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			const UXGearBotBrain* Br = It->FindComponentByClass<UXGearBotBrain>();
+			if (!Br || !Br->bAgentMode) { continue; }
+			++NBot;
+			Br->AppendHuntTotals(HuntSec, NoHuntSec, SrcSec, MaxStreak);
+		}
+		const double Tot = HuntSec + NoHuntSec;
+		FString Hist;
+		for (int32 i = 1; i < int32(UXGearBotBrain::EGoalSrc::Max); ++i)
+		{
+			if (SrcSec[i] <= 0.05) { continue; }
+			Hist += FString::Printf(TEXT("%s %.0fs(%.0f%%) ｜ "),
+			                        UXGearBotBrain::GoalSrcName(UXGearBotBrain::EGoalSrc(i)),
+			                        SrcSec[i], Tot > 0 ? 100.0 * SrcSec[i] / Tot : 0.0);
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[BOT-HUNT] 総括 t=%.0fs 機体 %d 機: 狩っている %.0fs (%.0f%%) / 狩っていない %.0fs (%.0f%%)"
+		            " ｜ 無狩り最長連続 %.0fs"),
+		       SessionTime(), NBot, HuntSec, Tot > 0 ? 100.0 * HuntSec / Tot : 0.0,
+		       NoHuntSec, Tot > 0 ? 100.0 * NoHuntSec / Tot : 0.0, MaxStreak);
+		UE_LOG(LogTemp, Warning, TEXT("[BOT-HUNT] 枝の占有秒（合算 %.0fs）: %s"), Tot, *Hist);
+	}
 	// 参考帯（暫定 / docs/16 §8b — 貼り付け1回で判定できるよう帯をサマリに同梱）
 	UE_LOG(LogTemp, Warning,
 	       TEXT("参考帯: F1-1 侵入≥3/5分 | F1-2 中立:管轄 ≈ 40:60 | F1-3 回避 40〜70%% かつ")
@@ -3975,6 +4005,9 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, boo
 	       bStealClaim ? TEXT("（奪取 ×1.25）") : TEXT(""));
 	// 🔴 v49 §6（docs/49 / docs/31 v6）: みかじめ料（80/20）は縄張りごと全廃 — 得点は全額本人へ
 	Killer->AddScore(Pts, bGold ? TEXT("PE(金)") : (bThrall ? TEXT("PE(取込)") : TEXT("PE")));
+	// 🔴 v62-10 C-16 観測: 「最後に PE を得点へ変えた時刻」を刻むのは**この 1 地点だけ**
+	//   （= 得点が動いた地点。網の命中や捕獲開始では刻まない = 狩りの成立で定義する）。
+	Killer->LastPeScoreT = GetWorld()->GetTimeSeconds();
 	// 🔴 v43 §6b: 捕獲完了バナー（級と点を大きく 0.8s。人間にだけ = bot は読まない）
 	if (bCapture && Killer->IsPlayerControlled())
 	{
@@ -5682,6 +5715,44 @@ void AXGearF1GameMode::TickV43(float Dt)
 		}
 		V47PrevLeader = Lead;
 	}
+		// 🔴 v62-10 C-16 観測: **「狩っていない」を持続状態として census**（docs/56 §1b）。
+		//   「捕獲イベントが N 件あった」では「その間ずっと狩っていたか」を証明できない。
+		//   10s ごとに **その瞬間の在庫**（狩っている機数 / 無狩り連続秒 / 枝の内訳）を出す。
+		{
+			int32 NHunt = 0, NBot = 0;
+			float WorstStreak = 0.f;
+			FString WorstWho(TEXT("-"));
+			TMap<FString, int32> SrcHist;
+			for (AXGearPawn* P : Ps)
+			{
+				const UXGearBotBrain* Br = P->FindComponentByClass<UXGearBotBrain>();
+				if (!Br || !Br->bAgentMode) { continue; }
+				++NBot;
+				if (Br->HuntIsHuntingNow()) { ++NHunt; }
+				if (Br->HuntNoHuntSec() > WorstStreak)
+				{
+					WorstStreak = Br->HuntNoHuntSec();
+					WorstWho = P->GetName();
+				}
+				SrcHist.FindOrAdd(UXGearBotBrain::GoalSrcName(Br->HuntGoalSrc())) += 1;
+			}
+			FString Hist;
+			for (const TPair<FString, int32>& Kv : SrcHist)
+			{
+				Hist += FString::Printf(TEXT("%s=%d "), *Kv.Key, Kv.Value);
+			}
+			int32 NPeAlive = 0, NPeLev = 0;
+			for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
+			{
+				if (Mi->MobState == EMobState::Dead || Mi->GameplaySpanM() > 10.f) { continue; }
+				++NPeAlive;
+				if (Mi->IsLevitating()) { ++NPeLev; }
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[BOT-HUNT-CENSUS] t=%03.0f 狩っている %d/%d 機 ｜ 無狩り最長連続 %.0fs(%s) ｜ "
+			            "PE 在庫 %d(浮上 %d) ｜ 枝の在庫: %s"),
+			       T, NHunt, NBot, WorstStreak, *WorstWho, NPeAlive, NPeLev, *Hist);
+		}
 		// 🔴 v45.1（裁定 案B 条件2）: Energy 収支の実計器。クリスタル撤去で経済が痩せないかを
 		//   受動回復だけの世界で実測する（agent は Energy チートなし = BotWorstCase 専用のため有効。
 		//   [REJECT] は EconSim で発火抑止済み = 拒否数は計器にならない。残量の分布を直接見る）

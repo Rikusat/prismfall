@@ -245,7 +245,220 @@ FVector UXGearBotBrain::JitterAim(const FVector& Aim)
 	return (Aim + (Axis1 * FMath::Cos(A) + Axis2 * FMath::Sin(A)) * FMath::Tan(M)).GetSafeNormal();
 }
 
+// =====================================================================================
+// 🔴 v62-10 C-16 観測: [BOT-HUNT] テレメトリ（docs/59 C-16 / 本版は**同定まで**）
+//   設計の 3 点（docs/56 の 4 問に先に答える）:
+//     ① 他の駆動源は？ … 「狩っている」の材料は BotBrain が撃った網 / 自分のドローン /
+//        NotifyMobKill の刻印の 3 つだけ。AutoPilot・リグ・プレイヤー入力は混ざらない。
+//     ② 在る vs 効く・見える？ … 枝を「入った」で数えず、**その枝が目標を実際に動かしたか**
+//        （ItemSeek と ItemSeekBlind / Collect* と CollectNone）で分けて数える。
+//     ③ 合算していないか？ … 枝ごとに秒を持つ。狩り/非狩りも別勘定（合算 ✅ を作らない）。
+//     ④ 0 件のときは？ … 「狩っていない」は 0 件ではなく**秒数**で出る（在庫 = docs/56 §1b）。
+//   陰性対照 = xgear.BotHuntLog 0 で完全に黙る（計器が被写体を動かしていないことの確認に使う）。
+// =====================================================================================
+static int32 GXGearBotHuntLog = 1;
+static FAutoConsoleVariableRef CVarXGearBotHuntLog(
+	TEXT("xgear.BotHuntLog"), GXGearBotHuntLog,
+	TEXT("v62-10 C-16: 1=[BOT-HUNT] 毎秒テレメトリ（既定）/ 0=沈黙（陰性対照）"),
+	ECVF_Default);
+
+// 「狩っている」の定義（観測の単一真実源 — レポートもこの定義で読む）:
+//   ① その秒の目標決定が PE を指した（CollectPe）
+//   ② 直近 BotHuntNetWindowSec 以内に PE へ網を撃った
+//   ③ 自分の捕獲ドローン（浮上中の獲物）が生きている
+//   いずれでもない秒を「狩っていない」として**連続秒で**積む（イベント計数にしない）。
+static constexpr float BotHuntNetWindowSec = 3.0f;
+
+// 🔴 集計は**静的な帳簿を持たない**。各 brain が自分の実測をそのまま渡し、GameMode が
+//   走査して足す（版をまたいで値が残る / リセット忘れで嘘をつく、の両方を構造で断つ）。
+void UXGearBotBrain::AppendHuntTotals(double& OutHuntSec, double& OutNoHuntSec,
+                                      double* OutSrcSec, float& OutMaxStreak) const
+{
+	OutHuntSec += DbgHuntSecTotal;
+	OutNoHuntSec += DbgNoHuntSecTotal;
+	for (int32 i = 0; i < int32(EGoalSrc::Max); ++i) { OutSrcSec[i] += DbgSrcSec[i]; }
+	OutMaxStreak = FMath::Max(OutMaxStreak, DbgNoHuntMaxSec);
+}
+
+const TCHAR* UXGearBotBrain::GoalSrcName(EGoalSrc S)
+{
+	switch (S)
+	{
+	case EGoalSrc::None:          return TEXT("NONE");
+	case EGoalSrc::MarkSeek:      return TEXT("MARK_SEEK");
+	case EGoalSrc::MarkFlee:      return TEXT("MARK_FLEE");
+	case EGoalSrc::Flare:         return TEXT("FLARE");
+	case EGoalSrc::Para:          return TEXT("PARA");
+	case EGoalSrc::Event:         return TEXT("EVENT");
+	case EGoalSrc::Hunt:          return TEXT("HUNT");
+	case EGoalSrc::ItemSeek:      return TEXT("ITEMSEEK");
+	case EGoalSrc::ItemSeekBlind: return TEXT("ITEMSEEK_空振り");
+	case EGoalSrc::GoalCache:     return TEXT("CACHE");
+	case EGoalSrc::CollectPe:     return TEXT("COLLECT_PE");
+	case EGoalSrc::CollectPickup: return TEXT("COLLECT_拾得");
+	case EGoalSrc::CollectOrb:    return TEXT("COLLECT_粒");
+	case EGoalSrc::CollectKing:   return TEXT("COLLECT_王");
+	case EGoalSrc::CollectNone:   return TEXT("COLLECT_候補0");
+	default:                      return TEXT("?");
+	}
+}
+
+void UXGearBotBrain::NoteNetAtPe()
+{
+	if (GetWorld()) { DbgNetAtPeT = GetWorld()->GetTimeSeconds(); }
+}
+
+void UXGearBotBrain::TickHuntTelemetry(AXGearPawn* P, float Dt)
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	const double Now = W->GetTimeSeconds();
+	// 🔴 時間軸は **SessionTime（試合時計）** で出す。Shell 1 経路では world 時刻が
+	//   シェル分（約 60s）先行しており、[ECON] は SessionTime で出ている —
+	//   別の時計で出した行を並べると「t≈170s に何が起きたか」を取り違える
+	//   （v62-3 で実際に Shell 0/1 の時計の起点違いを踏んでいる）。両方を出す。
+	AXGearF1GameMode* TGM = AXGearF1GameMode::Get(W);
+	const float SesT = TGM ? TGM->SessionTime() : -1.f;
+
+	// 🔴 計器の欠陥を 1 件、自分で見つけて塞いだ（v62-10 初回ランで実測）:
+	//   Shell 1 経路では **MATCH 開始の約 26s 前から bot が Tick している**（TITLE/LOBBY 中）。
+	//   そこを数えると「無狩り連続 97s」が t=71s の時点で出る = 試合時計より長い在庫という
+	//   ありえない値になり、しかも**それらしく見える**（docs/56 の「出来すぎ値をまず疑う」の逆側）。
+	//   → 試合が始まる前は積まない・出さない。窓の外は測定対象ではない。
+	if (SesT <= 0.f)
+	{
+		DbgPrevLoc = P->GetActorLocation();
+		bDbgLocInit = true;
+		DbgStatePrev = AgentState;
+		DbgGoalSrcPrev = DbgGoalSrc;
+		bDbgPreyScanRan = false;
+		bDbgCollectRan = false;
+		return;
+	}
+
+	// 移動距離（1s 窓 + 累積）。「止まっている」と「走り回っているが獲物へ行かない」を分ける。
+	const FVector Loc = P->GetActorLocation();
+	if (bDbgLocInit)
+	{
+		const float Step = FVector::Dist2D(Loc, DbgPrevLoc) / M2CM;
+		DbgMovedWinM += Step;
+		DbgMovedTotalM += Step;
+	}
+	DbgPrevLoc = Loc;
+	bDbgLocInit = true;
+
+	// 「狩っている」の判定（上の定義そのまま）
+	const bool bDroneLive = (P->FindMyLiveDrone() != nullptr);
+	const bool bNetRecent = (Now - DbgNetAtPeT) <= BotHuntNetWindowSec;
+	bDbgHuntingNow = (DbgGoalSrc == EGoalSrc::CollectPe) || bNetRecent || bDroneLive;
+	if (bDbgHuntingNow)
+	{
+		DbgHuntSecTotal += Dt;
+		DbgNoHuntSec = 0.f;
+	}
+	else
+	{
+		DbgNoHuntSecTotal += Dt;
+		DbgNoHuntSec += Dt;
+		DbgNoHuntMaxSec = FMath::Max(DbgNoHuntMaxSec, DbgNoHuntSec);
+	}
+	DbgSrcSec[int32(DbgGoalSrc)] += Dt;
+
+	// 状態遷移（AgentState と**枝**の両方。C-16 で効くのは枝の遷移である）
+	if (GXGearBotHuntLog && (DbgStatePrev != AgentState || DbgGoalSrcPrev != DbgGoalSrc))
+	{
+		auto StName = [](int32 V) -> const TCHAR*
+		{
+			switch (V) { case 0: return TEXT("COLLECT"); case 1: return TEXT("HUNT");
+			             case 2: return TEXT("FLEE"); }
+			return TEXT("?");
+		};
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[BOT-HUNT] 遷移 t=%.1f %s(%s) 状態 %s→%s ｜ 枝 %s→%s ｜ 目標 %s ｜ 相手 %s/%.0fm"),
+		       SesT, *P->GetName(), ArchetypeName(),
+		       StName(DbgStatePrev), StName(AgentState),
+		       GoalSrcName(DbgGoalSrcPrev), GoalSrcName(DbgGoalSrc),
+		       DbgTarget.IsEmpty() ? TEXT("-") : *DbgTarget,
+		       DbgRival.IsEmpty() ? TEXT("-") : *DbgRival, DbgRivalD);
+		DbgStatePrev = AgentState;
+		DbgGoalSrcPrev = DbgGoalSrc;
+	}
+
+	// ---- 毎秒の 1 行 ----
+	DbgHuntLogT -= Dt;
+	if (DbgHuntLogT > 0.f) { return; }
+	DbgHuntLogT += 1.f;
+	if (DbgHuntLogT < 0.f) { DbgHuntLogT = 1.f; }   // 大きなヒッチで貯めない
+
+	// 🔴 独立の PE 走査（**門を書き写さない**）: 生きている PE の最寄り距離だけを素で測る。
+	//   上の DbgRej* は「実選定コードが弾いた理由」= 別の問い。両方を同じ行に並べて出す
+	//   （片方だけだと「候補が無い」と「選定が走っていない」を取り違える）。
+	float NearAliveM = -1.f; FString NearKey(TEXT("-")); int32 NAliveAll = 0, NLev = 0;
+	for (TActorIterator<AXGearMob> Mi(W); Mi; ++Mi)
+	{
+		AXGearMob* M = *Mi;
+		if (M->MobState == EMobState::Dead) { continue; }
+		if (M->GameplaySpanM() > 10.f) { continue; }   // APEX は獲物ではない（級表の外）
+		++NAliveAll;
+		if (M->IsLevitating()) { ++NLev; }
+		const float DM = FVector::Dist2D(M->GetActorLocation(), Loc) / M2CM;
+		if (NearAliveM < 0.f || DM < NearAliveM) { NearAliveM = DM; NearKey = M->ModelKey; }
+	}
+
+	if (GXGearBotHuntLog)
+	{
+		const TCHAR* StN = (AgentState == 1) ? TEXT("HUNT")
+		                 : (AgentState == 2) ? TEXT("FLEE") : TEXT("COLLECT");
+		FString Sel;
+		if (!bDbgCollectRan)
+		{
+			// 🔴 これ自体が所見: COLLECT（獲物選定を含む枝）がその秒に**一度も走っていない**
+			Sel = TEXT("未実行(枝がCOLLECTへ到達せず)");
+		}
+		else if (!bDbgPreyScanRan)
+		{
+			// 設計どおり（逃走中は獲物を探さない）。構造欠陥と混ぜない。
+			Sel = TEXT("除外(FLEE=設計どおり獲物を探さない)");
+		}
+		else
+		{
+			Sel = FString::Printf(TEXT("通過%d 最寄%.0fm 除外[死/帰還%d 浮上%d APEX%d 圏外%d]"),
+			                      DbgPreyPass, DbgPreyBestDM, DbgRejDead, DbgRejLev,
+			                      DbgRejApex, DbgRejFar);
+		}
+		const double LastPe = P->LastPeScoreT;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[BOT-HUNT] t=%06.1f wt=%.1f %s(%s) 状態=%s 枝=%s 目標=%s ｜ 獲物選定=%s ｜ "
+		            "PE生存=%d(浮上%d) 最寄PE=%.0fm(%s) ｜ 網CD=%.1f/%.1f ドローン=%d ｜ "
+		            "最終PE得点=%s 移動=%.1fm/s 累積=%.0fm ｜ 狩=%d 無狩り連続=%.0fs スコア=%.0f evo%d"),
+		       SesT, Now, *P->GetName(), ArchetypeName(), StN, GoalSrcName(DbgGoalSrc),
+		       DbgTarget.IsEmpty() ? TEXT("-") : *DbgTarget, *Sel,
+		       NAliveAll, NLev, NearAliveM, *NearKey,
+		       P->NetCdT, BotNetCd, bDroneLive ? 1 : 0,
+		       (LastPe < 0.0) ? TEXT("なし") : *FString::Printf(TEXT("%.0fs前"), Now - LastPe),
+		       DbgMovedWinM, DbgMovedTotalM,
+		       bDbgHuntingNow ? 1 : 0, DbgNoHuntSec, P->Score, P->EvoStage);
+	}
+	DbgMovedWinM = 0.f;
+	// 次の秒は「選定が走ったか」を改めて測る（前の秒の結果を引きずらない）
+	bDbgPreyScanRan = false;
+	bDbgCollectRan = false;
+}
+
+// 🔴 v62-10 C-16 観測: TickAgent は**観測の外殻**になった（判断は TickAgentInner が持つ）。
+//   早期 return が 3 本あるので、外殻に分けないと「測っていない tick」が生まれる（docs/56 類型D）。
+//   ここで挙動は一切変えていない — Inner は v62-9 の TickAgent と同一の制御フローである。
 void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
+{
+	DbgGoalSrc = EGoalSrc::None;
+	DbgTarget.Reset();
+	DbgRival.Reset();
+	DbgRivalD = -1.f;
+	TickAgentInner(P, Dt);
+	TickHuntTelemetry(P, Dt);
+}
+
+void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 {
 	// docs/19 §7 + v14 好敵手化: COLLECT / HUNT / FLEE。性格は **archetype で決定論化**。
 	const FVector MyLoc = P->GetActorLocation();
@@ -293,6 +506,9 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 				}
 				FVector To = Near->GetActorLocation() - MyLoc;
 				To.Z = 0.f;
+				DbgGoalSrc = EGoalSrc::MarkSeek;
+				DbgTarget = FString::Printf(TEXT("PAWN:%s@%.0fm"), *Near->GetName(),
+				                            FMath::Sqrt(ND) / M2CM);
 				P->SetBotDrive(HumanizeDir(P, To.GetSafeNormal(), Dt), false, false);
 				return;
 			}
@@ -309,6 +525,8 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 				{
 					FVector Away = MyLoc - MarkedP->GetActorLocation();
 					Away.Z = 0.f;
+					DbgGoalSrc = EGoalSrc::MarkFlee;
+					DbgTarget = FString::Printf(TEXT("AWAY:%s@%.0fm"), *MarkedP->GetName(), D);
 					P->SetBotDrive(HumanizeDir(P, Away.GetSafeNormal(), Dt), false, false);
 					return;
 				}
@@ -373,6 +591,10 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 			++HumSwitchN;
 		}
 	}
+
+	// 観測（v62-10 C-16）: ロック解決後の「実際の相手」を控える。判断には使わない。
+	DbgRival = Rival ? Rival->GetName() : FString(TEXT("-"));
+	DbgRivalD = Rival ? RivalD : -1.f;
 
 	// 状態判定（1s ごと・**抽選をやめてしきい値で決める** = 外形から読める）
 	DecideT -= Dt;
@@ -547,6 +769,7 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		{
 			const FVector Aim = JitterAim((NetTgt->GetActorLocation() - MyLoc).GetSafeNormal2D());
 			P->TryLaunchNet(TEXT("v43 agent 機会ネット"), &Aim);
+			NoteNetAtPe();   // v62-10 観測: 「PE へ網を撃った」の刻印（判断には使わない）
 			BotNetCd = 0.5f;
 			if (!bPreyLogged)
 			{
@@ -639,6 +862,8 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 	if (P->HasParasite() && Rival && RivalD < AGENT_ParaPushR && AgentState != 2)
 	{
 		Goal = Rival->GetActorLocation();
+		DbgGoalSrc = EGoalSrc::Para;
+		DbgTarget = FString::Printf(TEXT("PAWN:%s@%.0fm"), *Rival->GetName(), RivalD);
 		bCharge = P->RPMn < 0.9f;
 		if (!bParaPushLogged)
 		{
@@ -650,6 +875,9 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 	else if (bAttract)
 	{
 		Goal = EvtLoc;
+		DbgGoalSrc = EGoalSrc::Event;
+		DbgTarget = FString::Printf(TEXT("EVENT:attract@%.0fm"),
+		                            FVector::Dist2D(EvtLoc, MyLoc) / M2CM);
 		bCharge = P->RPMn < 0.9f;   // 事件は速い者勝ち（交差点に遅れて着く者は残飯を拾う）
 		if (!bEvtReactLogged)
 		{
@@ -693,6 +921,8 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 			}
 			FVector ToF = Goal - MyLoc;
 			ToF.Z = 0.f;
+			DbgGoalSrc = EGoalSrc::Flare;
+			DbgTarget = FString::Printf(TEXT("FLARE:%s@%.0fm"), *Fooled->GetName(), FooledD);
 			P->SetBotDrive(HumanizeDir(P, ToF.GetSafeNormal(), Dt), bCharge || bSpin, bBrake);
 			return;
 		}
@@ -701,6 +931,8 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		const FVector Away = (MyLoc - Rival->GetActorLocation()).GetSafeNormal2D();
 		Goal = Rival->GetActorLocation()
 			+ Away.RotateAngleAxis(AGENT_ApproachAngle, FVector::UpVector) * 150.f;
+		DbgGoalSrc = EGoalSrc::Hunt;
+		DbgTarget = FString::Printf(TEXT("PAWN:%s@%.0fm"), *Rival->GetName(), RivalD);
 		bCharge = P->RPMn < 0.9f;
 		if (RivalD < AGENT_BurstRange)
 		{
@@ -732,6 +964,11 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 			const float D = FVector::Dist2D(Si->GetActorLocation(), MyLoc) / M2CM;
 			if (D < WantD) { WantD = D; Want = *Si; }
 		}
+		// 🔴 v62-10 観測: **この枝は「アイテムが無くても入る」**。無かった tick を
+		//   ItemSeekBlind として分けて数える（在った tick と合算しない = docs/56 類型C）。
+		DbgGoalSrc = Want ? EGoalSrc::ItemSeek : EGoalSrc::ItemSeekBlind;
+		DbgTarget = Want ? FString::Printf(TEXT("ITEM:%s@%.0fm"), *Want->GetName(), WantD)
+		                 : FString(TEXT("-:既定(前方5m)"));
 		if (Want)
 		{
 			Goal = Want->GetActorLocation();
@@ -749,6 +986,12 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		// v49 §5-2: 目標キャッシュ中 — 前回の獲物へ向かい続ける（獲物は動かない = 位置再利用で足る）
 		HumGoalT -= Dt;
 		Goal = HumGoal;
+		// 🔴 継承（DbgCacheSrc のコメント参照）: この tick は「COLLECT が選んだ獲物へ
+		//   向かい続けている」であって別の目的ではない。継承しないと狩りを過小に数える
+		//   （選定は 0.6〜1.2s に 1 回しか走らないので、他の tick は全部ここに落ちる）。
+		DbgGoalSrc = (DbgCacheSrc != EGoalSrc::None) ? DbgCacheSrc : EGoalSrc::GoalCache;
+		DbgTarget = FString::Printf(TEXT("CACHE→%s:%.0fm(残%.1fs)"), GoalSrcName(DbgCacheSrc),
+		                            FVector::Dist2D(HumGoal, MyLoc) / M2CM, HumGoalT);
 		bCharge = (AgentState == 2 && P->RPMn < 0.6f);
 	}
 	else
@@ -763,21 +1006,40 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 		//   好み級 = ネット pt 1-2 → S/M・3 → M/L・4-5 → L/XL。好みは距離を割り引く（読める個性）。
 		AXGearMob* PreyBest = nullptr;
 		float PreyBestW = 1e18f;
+		// 🔴 v62-10 観測: 獲物選定の**実コードが弾いた理由**をここで数える（テレメトリ側に
+		//   門を書き写さない = 別駆動源を作らない / docs/56 類型A）。走らなかった秒は
+		//   bDbgPreyScanRan=false のままになり、「選定が走っていない」こと自体が所見になる。
+		// 🔴 「走らなかった」を 1 語にまとめない（v62-10 初回ランで実際に取り違えかけた）:
+		//   ・枝がここへ到達しなかった  … 構造の問題（COLLECT 自体が実行されていない）
+		//   ・到達したが FLEE で獲物ループを飛ばした … 設計どおり（逃走中は狩らない）
+		//   同じ「未実行」で出すと、正常な逃走を構造欠陥に見せる（逆も同じく起きる）。
+		bDbgCollectRan = true;
+		bDbgPreyScanRan = (AgentState != 2);
+		DbgPreyPass = 0;
+		DbgRejDead = DbgRejLev = DbgRejApex = DbgRejFar = 0;
+		DbgPreyBestDM = -1.f;
 		if (AgentState != 2)
 		{
 			const int32 NetPt = P->ProfileNetAxis();
 			for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
 			{
 				AXGearMob* M = *Mi;
-				if (M->MobState == EMobState::Dead || M->MobState == EMobState::Return
-				    || M->IsLevitating())
+				if (M->MobState == EMobState::Dead || M->MobState == EMobState::Return)
 				{
+					++DbgRejDead;
+					continue;
+				}
+				if (M->IsLevitating())
+				{
+					++DbgRejLev;
 					continue;
 				}
 				const float Span = M->GameplaySpanM();
-				if (Span > 10.f) { continue; }   // APEX は獲物ではない
+				if (Span > 10.f) { ++DbgRejApex; continue; }   // APEX は獲物ではない
 				const float DM = FVector::Dist2D(M->GetActorLocation(), MyLoc) / M2CM;
-				if (DM > V43::BotPreySeekRM) { continue; }
+				if (DM > V43::BotPreySeekRM) { ++DbgRejFar; continue; }
+				++DbgPreyPass;
+				if (DbgPreyBestDM < 0.f || DM < DbgPreyBestDM) { DbgPreyBestDM = DM; }
 				int32 Cls = 3;
 				for (int32 c = 0; c < 3; ++c) { if (Span < V43::ClassMaxSpan[c]) { Cls = c; break; } }
 				const bool bPrefer = (NetPt <= 2) ? (Cls <= 1) : (NetPt == 3) ? (Cls == 1 || Cls == 2)
@@ -798,10 +1060,17 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 				}
 			}
 		}
+		// 観測: COLLECT 枝の中で**最終的に何が勝ったか**を追う（候補ゼロなら CollectNone のまま）
+		EGoalSrc CollectSrc = EGoalSrc::CollectNone;
+		FString CollectTgt(TEXT("-:既定(前方5m)"));
 		if (PreyBest)
 		{
 			Best = PreyBestW;
 			Goal = PreyBest->GetActorLocation();
+			CollectSrc = EGoalSrc::CollectPe;
+			CollectTgt = FString::Printf(TEXT("PE:%s(%.2fm級)@%.0fm"), *PreyBest->ModelKey,
+			                             PreyBest->GameplaySpanM(),
+			                             FVector::Dist2D(PreyBest->GetActorLocation(), MyLoc) / M2CM);
 		}
 		for (TActorIterator<AXGearPickup> It(GetWorld()); It; ++It)
 		{
@@ -824,6 +1093,9 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 				Best = D;
 				Goal = It->GetActorLocation();
 				bBestIsOrb = false;
+				CollectSrc = EGoalSrc::CollectPickup;
+				CollectTgt = FString::Printf(TEXT("PICKUP:%s@%.0fm"), *It->GetName(),
+				                             FVector::Dist2D(It->GetActorLocation(), MyLoc) / M2CM);
 			}
 		}
 		for (TActorIterator<AXGearOrb> It(GetWorld()); It; ++It)
@@ -848,6 +1120,8 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 				Best = D;
 				Goal = It->GetActorLocation();
 				bBestIsOrb = true;
+				CollectSrc = EGoalSrc::CollectOrb;
+				CollectTgt = FString::Printf(TEXT("ORB:%s@%.0fm"), *It->GetName(), DM);
 			}
 		}
 		if (bBestIsOrb && !bOrbSeekLogged)
@@ -866,9 +1140,15 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 				FVector Rad = FVector(MyLoc.X - Kc.X, MyLoc.Y - Kc.Y, 0.f).GetSafeNormal();
 				if (Rad.IsNearlyZero()) { Rad = FVector(1.f, 0.f, 0.f); }
 				Goal = FVector(Kc.X, Kc.Y, MyLoc.Z) + Rad * V62K::KingSeekRingM * M2CM;
+				CollectSrc = EGoalSrc::CollectKing;
+				CollectTgt = FString::Printf(TEXT("KING:囲み@%.0fm"),
+				                             FVector::Dist2D(Goal, MyLoc) / M2CM);
 				break;
 			}
 		}
+		DbgGoalSrc = CollectSrc;
+		DbgTarget = CollectTgt;
+		DbgCacheSrc = CollectSrc;   // 次の CACHE tick が継承する「何を選んだか」
 		bCharge = (AgentState == 2 && P->RPMn < 0.6f);   // FLEE 中は失速圏から抜ける
 		// v49 §5-2: 決めた目標を 0.6〜1.2s 保持（ピクピク切替の禁止 + 走査の間引き）
 		HumGoal = Goal;
