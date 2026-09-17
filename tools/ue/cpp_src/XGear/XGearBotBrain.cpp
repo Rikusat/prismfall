@@ -143,32 +143,45 @@ static FAutoConsoleVariableRef CVarXGearBotItemSkill(
 // 🔴 0 件を ✅ にしない（類型D）ため、セッション終了時に総数 0 なら 🔴 を出す（XGearBotItemSummary）。
 namespace XGearBotItemLedger
 {
-	static int32 NBlade = 0, NMash = 0, NSemtex = 0;
+	static int32 NBlade = 0, NMash = 0, NSemtex = 0, NPod = 0;
 }
 
 XGEAR5_API void XGearBotItemSummary()
 {
-	const int32 Total = XGearBotItemLedger::NBlade + XGearBotItemLedger::NMash
+	const int32 NAtk = XGearBotItemLedger::NBlade + XGearBotItemLedger::NMash
 		+ XGearBotItemLedger::NSemtex;
+	const int32 NPod = XGearBotItemLedger::NPod;
+	// 🔴 種別ごとに数える（合算しない = docs/56 類型C）。0 件は ✅ にしない（類型D）。
+	//   v62-9 [Q]6 で**シールドポッド（防御）**が加わったので、表示だけでなく**判定も分ける** —
+	//   合算のままだと「攻撃が多いだけで守りが 0」でも「計 N 回 ✅」と読めてしまう。
+	//   🔴 ただし防御の 0 は 🔴 ではなく **⚠ 判定不能**: bot が捕獲ドローンを飛ばし、かつ
+	//   それが脅威に晒される場面が**その試合で一度も無かった**可能性が現実にあるため
+	//   （攻撃の 0 は「間合いに敵が居なかった」が考えにくいので 🔴 のまま）。
+	const TCHAR* AtkV = (GXGearBotItems == 0) ? TEXT("（無効 = 対照群）")
+		: (NAtk > 0 ? TEXT("✅") : TEXT("🔴 0 回 = 機構が届いていない（docs/56 類型D）"));
+	const TCHAR* PodV = (GXGearBotItems == 0) ? TEXT("（無効 = 対照群）")
+		: (NPod > 0 ? TEXT("✅")
+		            : TEXT("⚠ 0 回 = 判定不能（守るべきドローンが脅威に晒される場面が無かった可能性）"));
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[BOT-ITEM] 総括: ブレード %d / マッシュ %d / セムテックス %d = 計 %d 回（技量 %.2f）%s"),
-	       XGearBotItemLedger::NBlade, XGearBotItemLedger::NMash, XGearBotItemLedger::NSemtex, Total,
+	       TEXT("[BOT-ITEM] 総括（技量 %.2f）: 攻撃 %d 回 %s = ブレード %d / マッシュ %d / セムテックス %d"
+	            " ｜ 防御 %d 回 %s = シールドポッド"),
 	       (GXGearBotItemSkill >= 0.f) ? GXGearBotItemSkill : V62B::ItemSkill0,
-	       GXGearBotItems == 0
-	           ? TEXT("（xgear.BotItems 0 = 意図的に無効 = 対照群）")
-	           : (Total > 0 ? TEXT("✅ bot がアイテムを使った")
-	                        : TEXT("🔴 0 回 = 機構が届いていない（空振りを ✅ にしない = docs/56 類型D）")));
+	       NAtk, AtkV, XGearBotItemLedger::NBlade, XGearBotItemLedger::NMash,
+	       XGearBotItemLedger::NSemtex, NPod, PodV);
 }
 
 void UXGearBotBrain::LogBotItem(AXGearPawn* P, const TCHAR* Item, AXGearPawn* Tgt, float DistM)
 {
 	if (FCString::Strcmp(Item, TEXT("ブレード")) == 0) { ++XGearBotItemLedger::NBlade; }
 	else if (FCString::Strcmp(Item, TEXT("マッシュ")) == 0) { ++XGearBotItemLedger::NMash; }
+	else if (FCString::Strcmp(Item, TEXT("シールドポッド")) == 0) { ++XGearBotItemLedger::NPod; }
 	else { ++XGearBotItemLedger::NSemtex; }
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[BOT-ITEM] %s(%s) が %s を使用 → 対象 %s（%.0fm・攻撃性 %.2f・技量 %.2f）"),
-	       *P->GetName(), ArchetypeName(), Item, Tgt ? *Tgt->GetName() : TEXT("?"), DistM,
-	       Aggression, (GXGearBotItemSkill >= 0.f) ? GXGearBotItemSkill : V62B::ItemSkill0);
+	       TEXT("[BOT-ITEM] %s(%s) が %s を使用 → %s %s（%.0fm・攻撃性 %.2f・慎重さ %.2f・技量 %.2f）"),
+	       *P->GetName(), ArchetypeName(), Item,
+	       Tgt ? TEXT("対象") : TEXT("自分の獲物を守る（最寄りの敵）"),
+	       Tgt ? *Tgt->GetName() : TEXT(""), DistM,
+	       Aggression, Caution, (GXGearBotItemSkill >= 0.f) ? GXGearBotItemSkill : V62B::ItemSkill0);
 }
 
 // 操舵フィルタ: 要求方位 Want へ**スプリング+減衰の角速度**で回頭（レート上限つき）。
@@ -551,6 +564,33 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 	//   🔴 プレイヤーと**同じ関数**を通す（UseHeldSemtex / UseHeldMash / TryBlade）=
 	//     bot 専用の複製を作らない（docs/56 類型A: 別の駆動源の混入を構造で封じる）。
 	//   🔴 既定は意図的に弱い（Ric 実走で上げる前提）。攻撃性の低い型はほぼ使わない。
+	// 🔴 v62-9 [Q]6（Ric 裁定 = 解禁）: **シールドポッド**は防御なので Rival の有無に依らず判断する。
+	//   攻撃 3 種と同作法（プレイヤーと同一関数 `TryLaunchTurf` / 性格と間合いの門 / [BOT-ITEM] 帳簿）だが、
+	//   門は**攻撃性ではなく慎重さ**で取る（臆病な型ほど自分の獲物を守る動機がある）。
+	//   「撃たれている」ではなく「**撃たれうる**」で判断する = 1 発で剥がれるので事後では遅い。
+	if (GXGearBotItems != 0)
+	{
+		BotPodCd = FMath::Max(0.f, BotPodCd - Dt);
+		if (BotPodCd <= 0.f && Caution >= V62B::PodCautionMin)
+		{
+			float NearestM = 0.f;
+			if (P->IsMyDroneThreatened(NearestM))
+			{
+				const int32 TurfBefore = P->TurfActive;
+				P->TryLaunchTurf(TEXT("v62-9 bot 護衛"));
+				BotPodCd = V62B::PodCdSec;
+				if (P->TurfActive > TurfBefore)   // 実際に出た時だけ数える（拒否を成功にしない）
+				{
+					LogBotItem(P, TEXT("シールドポッド"), nullptr, NearestM);
+				}
+			}
+			else
+			{
+				// 脅威なしでも再評価は間引く（毎 Tick 全 pawn を走査しない）
+				BotPodCd = V62B::PodCdSec * 0.25f;
+			}
+		}
+	}
 	if (GXGearBotItems != 0 && Rival)
 	{
 		const float Skill = FMath::Clamp(

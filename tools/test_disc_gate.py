@@ -76,32 +76,81 @@ def build_cases(out_dir):
     return cases
 
 
+def build_near_cases(out_dir):
+    """`--near`（至近ブルーム = docs/13 §19）の対照。
+
+    🔴 v62-9 で `--near` に**下限面積 0.02%** を入れた（数十画素の粒で 🔴 が出ていたため）。
+    **ゲートを緩めたので、緩めた後も本物の違反を撃てることを証明する**
+    （CLAUDE.md §6「外す前に証明を docs に残す」の実行部分。文章だけで済ませない）。
+    """
+    from PIL import Image, ImageDraw
+
+    def canvas():
+        return Image.new("L", (W, H), 12)
+
+    def save(im, name):
+        p = os.path.join(out_dir, name)
+        im.save(p)
+        return p
+
+    cases = []
+
+    # 陽性: 形を呑む白飛び = 大きな塊が芯まで真っ白（面積も白飛び率も閾値超え）
+    im = canvas(); d = ImageDraw.Draw(im)
+    d.ellipse([560, 300, 1040, 700], fill=255)      # 面積 ≈13% / 白飛び率 100%
+    cases.append((save(im, "near_pos_blowout.png"), True, "形を呑む白飛び（大きく芯まで白い）"))
+
+    # 陰性: **芯が白くない**（縁だけ明るい = 形が読める滲み = v62-9 の外殻が作る絵）。
+    #   面積は閾（8%）の内側に収める — ここを超えると「白飛び率」ではなく「面積」で撃たれ、
+    #   何を検証しているのか分からなくなる（初版でこれを踏んだ）。
+    im = canvas(); d = ImageDraw.Draw(im)
+    for r, v in ((150, 236), (120, 240), (90, 244), (60, 248)):
+        d.ellipse([800 - r, 500 - r * 4 // 5, 800 + r, 500 + r * 4 // 5], fill=v)
+    cases.append((save(im, "near_neg_rim.png"), False, "縁が明るく芯は白くない（形が読める）"))
+
+    # 陰性: 下限未満の粒（16×4 px）= 形を持たないので合否の対象外（v62-9 の是正点そのもの）
+    im = canvas(); d = ImageDraw.Draw(im)
+    d.rectangle([464, 584, 480, 588], fill=255)
+    cases.append((save(im, "near_neg_speck.png"), False, "16×4px の粒（下限未満 = 対象外）"))
+
+    return cases
+
+
 def main():
     try:
         import PIL  # noqa: F401
     except ImportError:
         print("[DISC-CTRL] 🔴 Pillow が無い — py -3 -m pip install pillow")
         return 2
-    with tempfile.TemporaryDirectory(prefix="disc_ctrl_") as tmp:
-        cases = build_cases(tmp)
-        n_fail = 0
+    n_fail = 0
+
+    def run_set(tmp, cases, mode, tag, note):
+        nonlocal n_fail
+        local_fail = 0
+        print("===== %s =====" % tag)
         for path, should_fire, label in cases:
-            r = subprocess.run([sys.executable, GLOW, "--discs", path],
+            r = subprocess.run([sys.executable, GLOW, mode, path],
                                capture_output=True, text=True,
                                encoding="utf-8", errors="replace")
             fired = (r.returncode == 1)
             ok = (fired == should_fire)
-            n_fail += 0 if ok else 1
-            print("%s %-26s 期待=%s / 実際=%s"
+            local_fail += 0 if ok else 1
+            print("%s %-34s 期待=%s / 実際=%s"
                   % ("✅" if ok else "🔴", label,
                      "撃つ" if should_fire else "撃たない",
                      "撃った" if fired else "撃たない"))
             for ln in (r.stdout or "").strip().splitlines():
                 print("      " + ln)
-        print()
-        print("[DISC-CTRL] %s（陽性 2 / 陰性 5）"
-              % ("✅ 対照 全一致 = 円盤だけを撃つ" if n_fail == 0
-                 else "🔴 %d 件 不一致 = 検出器が信用できない" % n_fail))
+        n_fail += local_fail
+        print("%s %s\n" % (tag, "✅ 対照 全一致 = %s" % note if local_fail == 0
+                           else "🔴 %d 件 不一致 = 検出器が信用できない" % local_fail))
+
+    with tempfile.TemporaryDirectory(prefix="glow_ctrl_") as tmp:
+        run_set(tmp, build_cases(tmp), "--discs", "[DISC-CTRL]（陽性 2 / 陰性 5）",
+                "円盤だけを撃つ")
+        # 🔴 v62-9: `--near` は下限面積を入れて**緩めた**ので、緩めた後も本物を撃てることを示す
+        run_set(tmp, build_near_cases(tmp), "--near", "[NEAR-CTRL]（陽性 1 / 陰性 2）",
+                "形を呑む白飛びだけを撃つ（粒では撃たない）")
         return 1 if n_fail else 0
 
 

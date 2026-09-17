@@ -207,6 +207,14 @@ public:
 	int32 TurfActive = 0;     float TurfCdT = 0.f;
 	// v37: LaunchRMOverride ≥0 = 低伸距離の直接指定（0 = 在地真上 = リグ互換）/ -1 = CFG
 	void TryLaunchTurf(const TCHAR* Why, float LaunchRMOverride = -1.f);
+	// 🔴 v62-9 [Q]6（Ric 裁定 = bot のシールドポッド解禁）: **「自分の浮上ドローン」を返す唯一の窓**。
+	//   v62-8 まで TryLaunchTurf が内部でイテレートしていたため、bot 側から同じ問いを立てられなかった
+	//   （= 「自分の捕獲ドローンが撃たれている」を bot が知る参照が無い、が未着手の理由だった）。
+	//   参照を 1 本ここへ出し、**プレイヤーの E も bot も同じ関数**を通す（別駆動源を作らない）。
+	class AXGearCaptureDrone* FindMyLiveDrone() const;
+	// そのドローンが「撃たれうる状況」か = 敵がショット射程内に居る（守る理由がある）。
+	//   被弾の記録ではなく**脅威の存在**で判断する（撃たれてからでは遅い = ポッドは予防の道具）。
+	bool IsMyDroneThreatened(float& OutNearestEnemyM) const;
 	// v34: ブレードシュート → v35: 押し出す銃（docs/36 §1。DirOverride = リグ/AutoPilot の決定論照準）
 	bool TryFireShot(const TCHAR* Why, const FVector* DirOverride = nullptr);
 	// ===== v35 電磁ネット（docs/36 §2 = 狩り・収入の動詞）=====

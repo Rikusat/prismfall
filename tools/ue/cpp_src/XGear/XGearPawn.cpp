@@ -7763,6 +7763,40 @@ void AXGearPawn::ApplyMash(const FVector& PushDir, const TCHAR* By)
 	       *GetName(), By, V48::MashStunSec, V48::MashPushM, V48::MashPushSec, Before, HP);
 }
 
+// 🔴 v62-9 [Q]6（Ric 裁定）: 「自分の浮上ドローン」を返す唯一の窓。
+//   プレイヤーの E（TryLaunchTurf）も bot の判断もここを通す = 別駆動源を作らない（docs/56 類型A）。
+AXGearCaptureDrone* AXGearPawn::FindMyLiveDrone() const
+{
+	if (!GetWorld()) { return nullptr; }
+	for (TActorIterator<AXGearCaptureDrone> Di(GetWorld()); Di; ++Di)
+	{
+		if (Di->IsBalloonLive() && Di->GetOwnerPawn() == this)
+		{
+			return *Di;
+		}
+	}
+	return nullptr;
+}
+
+// 「撃たれうる状況か」= 自分以外の機体がバルーンのショット射程内に居る。
+//   被弾してから守るのでは遅い（1 発で剥がれる）ので、**脅威の存在**で判断する。
+bool AXGearPawn::IsMyDroneThreatened(float& OutNearestEnemyM) const
+{
+	OutNearestEnemyM = TNumericLimits<float>::Max();
+	const AXGearCaptureDrone* D = FindMyLiveDrone();
+	if (!D) { return false; }
+	if (D->HasShield()) { return false; }   // 既に守られている = 撃つ理由がない
+	const FVector B = D->GetBalloonLoc();
+	for (TActorIterator<AXGearPawn> Pi(GetWorld()); Pi; ++Pi)
+	{
+		const AXGearPawn* P = *Pi;
+		if (!P || P == this || P->IsDying()) { continue; }
+		OutNearestEnemyM = FMath::Min(OutNearestEnemyM,
+		                              FVector::Dist(P->GetActorLocation(), B) / M2CM);
+	}
+	return OutNearestEnemyM <= V62B::PodThreatRM;
+}
+
 void AXGearPawn::TryLaunchTurf(const TCHAR* Why, float LaunchRMOverride)
 {
 	if (bDying)
@@ -7794,15 +7828,8 @@ void AXGearPawn::TryLaunchTurf(const TCHAR* Why, float LaunchRMOverride)
 	}
 	// 🔴 v49 §6 転生（docs/49 / docs/31 v6）: E = **シールドポッド** — 自分の浮上ドローンにのみ吸着。
 	//   ドローン不在なら消費せず拒否（v41.1 の拒否 FB で体感を返す）
-	AXGearCaptureDrone* MyDrone = nullptr;
-	for (TActorIterator<AXGearCaptureDrone> Di(GetWorld()); Di; ++Di)
-	{
-		if (Di->IsBalloonLive() && Di->GetOwnerPawn() == this)
-		{
-			MyDrone = *Di;
-			break;
-		}
-	}
+	// 🔴 v62-9 [Q]6: 探索を `FindMyLiveDrone()` へ括り出した（bot が同じ問いを立てられるように）。
+	AXGearCaptureDrone* MyDrone = FindMyLiveDrone();
 	if (!MyDrone)
 	{
 		UE_LOG(LogTemp, Log, TEXT("[TURF] 拒否: 浮上ドローンなし（シールドの守り先がない）%s"), *GetName());

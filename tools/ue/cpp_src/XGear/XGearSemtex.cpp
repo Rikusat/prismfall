@@ -130,10 +130,44 @@ void AXGearSemtexPickup::Tick(float Dt)
 			// 🔴 v62 §1c（Ric「小さい」）: 表示を拡大（SMTX_BodySpanM を大きく較正）。
 			Body->SetWorldScale3D(FVector(SMTX_BodySpanM / MaxAxis));
 		}
-		// 🔴 v62 §1c（docs/55 §7）: v47 の「黒球のまま」を撤回し、**本体が内部から蛍光黄緑に発光**。
-		//   ケースを介した下光でなく、本体そのものが光る（ケース全廃と一体）。
-		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(
-				this, FLinearColor(0.55f, 1.6f, 0.20f), 1.6f))   // 蛍光黄緑（内部発光の芯）
+		// 🔴 v62-9 [Q]8（Ric 裁定 (b) = 継ぎ目・亀裂の意匠を強め、球に見えなくする）
+		//   v62-8 §1 の走査で「至近では蛍光黄緑の**球**として読める」ことが実写で判明した。
+		//   真因 = **`M_XG_Glow` の一様エミッシブで全スロットを塗り潰していた**こと。
+		//   SEMTEX_01_std は Color / NormalGL / ORM のベイク済みテクスチャ（= 継ぎ目・亀裂）を
+		//   持っているのに、それを上書きして無地の光る玉にしていた。
+		//   → **原マテリアル保持**（v62-5 王の黄変 → v62-6 王の宝珠と同じ作法）。
+		//     「内部から発光し継ぎ目・亀裂から漏れる」（docs/55 §7）は
+		//     **M_XG_Bleed の外殻**（フレネル縁 × 高さ階調・加算片面 = 中身が透ける）が担う。
+		//   fallback（球プロキシ）のときだけ従来の glow 注入に落ちる = 挙動不変。
+		const bool bRealGlb = Body->GetStaticMesh()
+			&& Body->GetStaticMesh()->GetName().Contains(TEXT("SEMTEX"));
+		if (bRealGlb)
+		{
+			if (!Bleed)
+			{
+				Bleed = NewObject<UStaticMeshComponent>(this, TEXT("SmtxBleed"));
+				Bleed->SetupAttachment(Body);
+				Bleed->RegisterComponent();
+				Bleed->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Bleed->SetCastShadow(false);
+				Bleed->SetReceivesDecals(false);
+			}
+			Bleed->SetStaticMesh(Body->GetStaticMesh());
+			Bleed->SetRelativeScale3D(FVector(1.02f));
+			if (UMaterialInstanceDynamic* BMid = XGearMakeBleedMid(
+					this, FLinearColor(0.55f, 1.65f, 0.22f),   // 蛍光黄緑（漏れる光）
+					SMTX_BodySpanM * M2CM, 0.85f))
+			{
+				const int32 NM = FMath::Max(1, Bleed->GetNumMaterials());
+				for (int32 i = 0; i < NM; ++i) { Bleed->SetMaterial(i, BMid); }
+				Bleed->SetVisibility(true);
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SMTX] v62-9 [Q]8 意匠: 原マテリアル保持（継ぎ目・亀裂のベイクを出す）"
+			            " + 滲む外殻 ×1.02（内部から漏れる光）= 無地の球にしない"));
+		}
+		else if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(
+				this, FLinearColor(0.55f, 1.6f, 0.20f), 1.6f))   // fallback（球プロキシ）のみ
 		{
 			Body->SetMaterial(0, Mid);
 		}

@@ -52,6 +52,10 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> GreenLight;   // 下からの緑ライト
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> CaseMid = nullptr;
 	UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> CaseBars;   // v47 §3a: 12 エッジ枠
+	// 🔴 v62-9 [Q]8: 「本体が内部から発光し継ぎ目・亀裂から漏れる」（docs/55 §7）の実体。
+	//   本体は**原マテリアル保持**（ベイクの継ぎ目・亀裂を出す）にし、漏れる光はこの外殻が担う。
+	//   v62-8 まで一様エミッシブで塗り潰していたため「無地の蛍光黄緑の球」に見えていた。
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Bleed = nullptr;
 	float T = 0.f;
 	float Spin = 0.f;
 };
