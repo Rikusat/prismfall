@@ -7,6 +7,7 @@
 #include "XGearPawn.h"
 
 XGEAR5_API bool XGearIsThrallActive();
+bool XGearBotFix11();   // v62-11: C-16/19/20 の根治ノブ（0 = v62-10 挙動 = 陰性対照）
 #include "XGearF1GameMode.h"
 #include "XGearFlare.h"   // v32 §6 フレア（偽の光に騙される側）
 #include "XGearCaptureDrone.h"   // v43 §5-1: 撃ち落とし（敵対者の浮上ドローン）
@@ -262,6 +263,15 @@ static FAutoConsoleVariableRef CVarXGearBotHuntLog(
 	TEXT("v62-10 C-16: 1=[BOT-HUNT] 毎秒テレメトリ（既定）/ 0=沈黙（陰性対照）"),
 	ECVF_Default);
 
+// 🔴 v62-11: C-16 / C-19 / C-20 の根治（Ric 裁定 3 件）の一括ノブ。
+//   0 = v62-10 の挙動に**完全に戻る** = 陰性対照。これで「直った」を A/B で見せる。
+static int32 GXGearBotFix11 = 1;
+static FAutoConsoleVariableRef CVarXGearBotFix11(
+	TEXT("xgear.BotFix11"), GXGearBotFix11,
+	TEXT("v62-11: 1=C-16/19/20 の根治を有効（既定）/ 0=v62-10 の挙動（取り込みで HUNT 固定・"
+	     "アイテム枝が空振りでも入る・事件吸引が到達後も続く）= 陰性対照"),
+	ECVF_Default);
+
 // 「狩っている」の定義（観測の単一真実源 — レポートもこの定義で読む）:
 //   ① その秒の目標決定が PE を指した（CollectPe）
 //   ② 直近 BotHuntNetWindowSec 以内に PE へ網を撃った
@@ -307,6 +317,8 @@ void UXGearBotBrain::NoteNetAtPe()
 {
 	if (GetWorld()) { DbgNetAtPeT = GetWorld()->GetTimeSeconds(); }
 }
+
+bool XGearBotFix11() { return GXGearBotFix11 != 0; }
 
 void UXGearBotBrain::TickHuntTelemetry(AXGearPawn* P, float Dt)
 {
@@ -607,13 +619,25 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 		const float FleeHpn = AGENT_FleeHpn + (Caution - 0.5f) * 0.20f;
 		// 🔴 v21 M-3: 王に取り込まれた徘徊機体は **archetype に関わらず FLEE を捨てる**。
 		//    「逃げ回っていたものが逃げなくなる」= 終盤に狩る側/狩られる側が反転する。
-		if (XGearIsThrallActive())
+		//
+		// 🔴🔴 v62-11 [Q]1（Ric 裁定 = (a)・C-16 の根治）:
+		//    v62-10 まで**ここで `AgentState = 1`（HUNT 固定）**にしていた。その結果
+		//    archetype も距離も HP も見ずに毎秒 HUNT へ倒れ、目標決定の枝は
+		//    `AgentState == 1 && Rival` が COLLECT より上位なので、**獲物選定のコードが
+		//    t=190s 以降 1 度も実行されなくなっていた**（実測 = 選定実行率 0.0% / 5 ラン一致）。
+		//    v21 M-3 の設計意図は「**逃げ回っていたものが逃げなくなる**」であって
+		//    「狩りをやめる」ではない。→ **取り込みを効かせる先は FLEE の門だけ**にする。
+		//    ・取り込み中は FLEE へ遷移しない（= 意図どおり「逃げなくなる」）
+		//    ・HUNT / COLLECT の判定は**通常どおり**回る（= 狩りが戻る）
+		//    これは新しい設計判断を足していない — 実装を設計意図に一致させただけである。
+		const bool bThrallNoFlee = XGearIsThrallActive();
+		if (!XGearBotFix11() && bThrallNoFlee)
 		{
-			AgentState = 1;   // HUNT 固定
+			AgentState = 1;   // v62-10 の挙動（陰性対照 = xgear.BotFix11 0）
 		}
-		else if (P->HPn() < FleeHpn || P->IsVulnerable())
+		else if (!bThrallNoFlee && (P->HPn() < FleeHpn || P->IsVulnerable()))
 		{
-			AgentState = 2;   // FLEE
+			AgentState = 2;   // FLEE（🔴 取り込み中はこの枝に入らない = FLEE を捨てる）
 		}
 		// v27 TURF BLIND: 徘徊機体の目 = 視認距離 ×BlindMul（docs/31 §2 表）
 		else if (Rival && RivalD < AGENT_HuntR * P->BlindMul() && P->RPMn >= AGENT_HuntRpmMin
@@ -660,7 +684,38 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 	// v31 タスク3: 事件吸引（金PE / 執行閃光 / オーブ雨）。COLLECT 偏重の archetype も**必ず反応**
 	// する（Ric「徘徊機体の腰を上げる」）。FLEE と至近戦闘（<25m の HUNT）だけは事件より命を優先。
 	FVector EvtLoc = FVector::ZeroVector;
-	const bool bAttract = F1GM && F1GM->GetAttract(EvtLoc)
+	const bool bEvtLive = (F1GM && F1GM->GetAttract(EvtLoc));
+	// 🔴 v62-11 [Q]3（Ric 裁定 = (a)・C-20 の根治）: **到達（≤8m）したら吸引を打ち切る**。
+	//   v62-10 まで吸引は「140m 以内 × 18s」だけが条件で、**着いた後も吸引が続いていた**ため、
+	//   bot は事件位置に着いてそこで止まり、その間 COLLECT が走らなかった（占有 15〜29%）。
+	//   消化済みは**個体ごとに**持つ（吸引は GameMode 側の共有状態なので、そこには触らない）。
+	if (!bEvtLive)
+	{
+		bEvtDone = false;   // 事件が終わった → 次の事件には改めて反応する
+	}
+	else if (XGearBotFix11())
+	{
+		const float EvtDM = FVector::Dist2D(EvtLoc, MyLoc) / M2CM;
+		// 吸引点が大きく動いた = **別の事件**が立った → 消化済みを解除
+		if (bEvtDone && FVector::Dist2D(EvtDoneLoc, EvtLoc) / M2CM > V62B::EvtNewRM)
+		{
+			bEvtDone = false;
+		}
+		if (!bEvtDone && EvtDM <= V62B::EvtArriveRM)
+		{
+			bEvtDone = true;
+			EvtDoneLoc = EvtLoc;
+			if (!bEvtDoneLogged)
+			{
+				bEvtDoneLogged = true;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[EVENT] agent %s(%s) が事件へ到達（%.1fm ≤ %.0fm）→ 吸引を打ち切り"
+				            "狩りへ戻る（v62-11 [Q]3）"),
+				       *P->GetName(), ArchetypeName(), EvtDM, V62B::EvtArriveRM);
+			}
+		}
+	}
+	const bool bAttract = bEvtLive && !bEvtDone
 		&& FVector::Dist2D(EvtLoc, MyLoc) / M2CM <= EVT_ReactRM
 		&& AgentState != 2 && !(AgentState == 1 && RivalD < 25.f);
 	if (!bAttract)
@@ -855,6 +910,58 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 		}
 	}
 
+	// 🔴 v62-11 [Q]2（Ric 裁定 = (a)・C-19 の根治）: 保持アイテムの枝は
+	//   **アイテムが実在するときだけ**入る。
+	//   v62-10 までは `else if (… && BotItems)` が「55m 以内にアイテムが無くても成立」し、
+	//   `Want == nullptr` のとき目標が既定（前方 5m）のまま = **ただ直進していた**。
+	//   枝は else-if の連鎖なので、そこで止まると COLLECT（獲物選定）に落ちない
+	//   （占有 240〜489 bot-秒 = 11〜23%）。
+	//   → **走査を枝の前へ出し、見つかったかどうかを枝の条件にする**（見つからなければ COLLECT へ）。
+	//   走査は毎 tick やらずキャッシュする。ただし 🔴 **対象が消滅 / 圏外なら即座に再走査**する
+	//   （そうしないと「拾われたアイテムを追い続ける」= 別の空振りを作る）。
+	AActor* ItemWant = nullptr;
+	float ItemWantD = 0.f;
+	if (AgentState != 2 && !P->bSemtexHeld && !P->bMashHeld && GXGearBotItems != 0)
+	{
+		ItemScanT -= Dt;
+		AActor* Cached = ItemWantCache.Get();
+		// 🔴 走査は**間隔のみ**で回す（`|| !Cached` を条件に足さない）。足すと
+		//   「近くにアイテムが無い」ときに毎 tick 全アクタ走査する = 最も多い状態が最も重くなる。
+		//   代償 = 新しく湧いたアイテムに気づくまで最大 ItemScanSec の遅れ（取りこぼしではない）。
+		if (ItemScanT <= 0.f)
+		{
+			ItemScanT = V62B::ItemScanSec;
+			AActor* Found = nullptr;
+			float BestD = V62B::ItemSeekRM;
+			for (TActorIterator<AXGearItemPickup> Ii(GetWorld()); Ii; ++Ii)
+			{
+				if (Ii->Kind() != EXGearItemKind::Mash) { continue; }   // 保持枠のアイテムだけ
+				const float D = FVector::Dist2D(Ii->GetActorLocation(), MyLoc) / M2CM;
+				if (D < BestD) { BestD = D; Found = *Ii; }
+			}
+			for (TActorIterator<AXGearSemtexPickup> Si(GetWorld()); Si; ++Si)
+			{
+				const float D = FVector::Dist2D(Si->GetActorLocation(), MyLoc) / M2CM;
+				if (D < BestD) { BestD = D; Found = *Si; }
+			}
+			ItemWantCache = Found;
+			Cached = Found;
+		}
+		if (Cached)
+		{
+			const float D = FVector::Dist2D(Cached->GetActorLocation(), MyLoc) / M2CM;
+			if (D <= V62B::ItemSeekRM)
+			{
+				ItemWant = Cached;
+				ItemWantD = D;
+			}
+			else
+			{
+				ItemWantCache = nullptr;   // 圏外へ出た = 次の走査で拾い直す
+			}
+		}
+	}
+
 	// 目標決定
 	FVector Goal = MyLoc + P->GetActorForwardVector() * 500.f;
 	bool bCharge = false;
@@ -949,35 +1056,27 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 	//   **拾いに行く動機**が無かったこと。「使う機構」だけ足しても弾が無ければ 0 回で終わる
 	//   （= docs/56 類型D「空振りの合格」を自分で作りかけた）。
 	//   優先度は HUNT より下・FLEE より下（逃げている時に寄り道しない）。
-	else if (AgentState != 2 && !P->bSemtexHeld && !P->bMashHeld && GXGearBotItems != 0)
+	// 🔴 v62-11 [Q]2: 枝の条件が **`ItemWant`（実在するアイテム）**になった（走査は上で済ませた）。
+	//   `xgear.BotFix11 0` のときだけ v62-10 の「空振りでも入る」条件に戻る（陰性対照）。
+	else if (XGearBotFix11()
+	             ? (ItemWant != nullptr)
+	             : (AgentState != 2 && !P->bSemtexHeld && !P->bMashHeld && GXGearBotItems != 0))
 	{
-		AActor* Want = nullptr;
-		float WantD = V62B::ItemSeekRM;
-		for (TActorIterator<AXGearItemPickup> Ii(GetWorld()); Ii; ++Ii)
+		// 🔴 v62-10 観測の名残: 是正後は ItemSeekBlind に入り得ない（枝の条件が実在を要求する）。
+		//   枝名は残す = **BotFix11 0 で空振りが復活することを同じ計器で見せられる**
+		//   （新旧を別の計器で測ると比較が成立しない）。
+		DbgGoalSrc = ItemWant ? EGoalSrc::ItemSeek : EGoalSrc::ItemSeekBlind;
+		DbgTarget = ItemWant ? FString::Printf(TEXT("ITEM:%s@%.0fm"), *ItemWant->GetName(), ItemWantD)
+		                     : FString(TEXT("-:既定(前方5m)"));
+		if (ItemWant)
 		{
-			if (Ii->Kind() != EXGearItemKind::Mash) { continue; }   // 保持枠のアイテムだけ
-			const float D = FVector::Dist2D(Ii->GetActorLocation(), MyLoc) / M2CM;
-			if (D < WantD) { WantD = D; Want = *Ii; }
-		}
-		for (TActorIterator<AXGearSemtexPickup> Si(GetWorld()); Si; ++Si)
-		{
-			const float D = FVector::Dist2D(Si->GetActorLocation(), MyLoc) / M2CM;
-			if (D < WantD) { WantD = D; Want = *Si; }
-		}
-		// 🔴 v62-10 観測: **この枝は「アイテムが無くても入る」**。無かった tick を
-		//   ItemSeekBlind として分けて数える（在った tick と合算しない = docs/56 類型C）。
-		DbgGoalSrc = Want ? EGoalSrc::ItemSeek : EGoalSrc::ItemSeekBlind;
-		DbgTarget = Want ? FString::Printf(TEXT("ITEM:%s@%.0fm"), *Want->GetName(), WantD)
-		                 : FString(TEXT("-:既定(前方5m)"));
-		if (Want)
-		{
-			Goal = Want->GetActorLocation();
+			Goal = ItemWant->GetActorLocation();
 			if (!bItemSeekLogged)
 			{
 				bItemSeekLogged = true;
 				UE_LOG(LogTemp, Warning,
 				       TEXT("[BOT-ITEM] agent %s(%s) が保持アイテムを拾いに向かう（%s %.0fm）"),
-				       *P->GetName(), ArchetypeName(), *Want->GetClass()->GetName(), WantD);
+				       *P->GetName(), ArchetypeName(), *ItemWant->GetClass()->GetName(), ItemWantD);
 			}
 		}
 	}

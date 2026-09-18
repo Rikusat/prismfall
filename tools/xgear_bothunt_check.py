@@ -51,7 +51,8 @@ RE_CENSUS = re.compile(
     r" 無狩り最長連続 (?P<streak>[\d.]+)s\((?P<who>\S+?)\) " + SEP +
     r" PE 在庫 (?P<pe>\d+)\(浮上 (?P<lev>\d+)\) " + SEP + r" 枝の在庫: (?P<hist>.*)")
 
-RE_TOTAL = re.compile(r"\[BOT-HUNT\] 総括 t=(?P<t>[\d.]+)s 機体 (?P<n>\d+) 機: "
+RE_TOTAL = re.compile(r"\[BOT-HUNT\] 総括 t=(?P<t>[\d.]+)s 機体 (?P<n>\d+) 機"
+                      r"(?: BotFix11=(?P<fix>\d))?: "
                       r"狩っている (?P<h>[\d.]+)s \((?P<hp>[\d.]+)%\) / "
                       r"狩っていない (?P<nh>[\d.]+)s \((?P<nhp>[\d.]+)%\)"
                       r" " + SEP + r" 無狩り最長連続 (?P<streak>[\d.]+)s")
@@ -186,6 +187,27 @@ def main():
             h = hunt[b]
             line += f"   {h[1]:>4d}/{h[0]:<4d}  {100.0*ran/max(1,len(sub)):>5.1f}%"
             print(line)
+
+        # ---- ①c 状態の分布（🔴 v62-11 [Q]1 の検収 = 「FLEE を捨てる」だけになったか）----
+        #   取り込み（t=190）以降に期待される形:
+        #     FLEE = 0（= 逃げなくなる = v21 M-3 の演出が成立）
+        #     かつ COLLECT > 0（= 狩りが戻った）
+        #   v62-10（= xgear.BotFix11 0）は FLEE=0 だが **COLLECT も 0**（全部 HUNT）。
+        #   FLEE=0 だけでは新旧を区別できない —**両方**を並べて初めて判定できる。
+        print(f"\n  ---- ①c 状態の分布（{a.bucket:.0f}s バケット・bot-秒）----")
+        print("   t      COLLECT    HUNT    FLEE  ｜ 判定（t>190 = 取り込み後）")
+        for b in sorted(buckets):
+            sub = [r for r in rows if int(float(r["t"]) // a.bucket) * a.bucket == b]
+            c = Counter(r["st"] for r in sub)
+            verdict = ""
+            if b >= 190:
+                if c["FLEE"] == 0 and c["COLLECT"] > 0:
+                    verdict = "✅ FLEE 破棄 かつ 狩り(COLLECT)が在る"
+                elif c["FLEE"] == 0:
+                    verdict = "🔴 FLEE 破棄だが COLLECT 0 = HUNT 固定（v62-10 の形）"
+                else:
+                    verdict = "🔴 FLEE が出ている = 演出が成立していない"
+            print(f"{b:>5.0f}  {c['COLLECT']:>9d} {c['HUNT']:>7d} {c['FLEE']:>7d}  ｜ {verdict}")
 
         # ---- ①b 枝ごとの平均速度（「止まっている」と「走っているが狩らない」を分ける）----
         print("\n  ---- ①b 枝ごとの平均速度 [m/s]（走っているのに狩らない、を見分ける）----")

@@ -91,6 +91,17 @@ private:
 	//   （攻撃の CD に守りが引きずられると「守りたいのに撃てない」が起きる）
 	float BotPodCd = 0.f;
 	bool bItemSeekLogged = false;   // 「拾いに向かう」の一度きりログ
+	// ---- 🔴 v62-11 C-19/C-20 の根治（Ric 裁定 [Q]2 / [Q]3）----
+	//   [Q]2: 保持アイテムの走査結果。**枝の条件が「実在するか」になった**ので、
+	//     走査は目標決定の**前**で済ませる（枝に入ってから探すと、無かった時に
+	//     既定の目標〔前方 5m〕のまま止まって COLLECT に落ちない = C-19）。
+	TWeakObjectPtr<AActor> ItemWantCache;
+	float ItemScanT = 0.f;
+	//   [Q]3: 事件吸引の「消化済み」を**個体ごとに**持つ（吸引自体は GameMode の共有状態）。
+	//     到達（≤EvtArriveRM）したらこの事件への吸引を打ち切り、狩りへ戻る。
+	bool bEvtDone = false;
+	bool bEvtDoneLogged = false;
+	FVector EvtDoneLoc = FVector::ZeroVector;
 	//   帳簿は**種別ごと**に数える（合算しない = docs/56 類型C）。
 	//   🔴 0 件は ✅ にしない（類型D）— 集計は XGearF1GameMode の [BOT-ITEM] 総括が 0 件を 🔴 と言う。
 	void LogBotItem(class AXGearPawn* P, const TCHAR* Item, class AXGearPawn* Tgt, float DistM);

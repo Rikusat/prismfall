@@ -2119,10 +2119,15 @@ void AXGearF1GameMode::LogSummary(bool /*bFinal*/)
 			                        UXGearBotBrain::GoalSrcName(UXGearBotBrain::EGoalSrc(i)),
 			                        SrcSec[i], Tot > 0 ? 100.0 * SrcSec[i] / Tot : 0.0);
 		}
+		// 🔴 v62-11: **ランが自分の設定を名乗る**。cvar 名はログに出ないので、
+		//   これが無いと解析側はファイル名から設定を推測することになる（= 別の駆動源の混入と
+		//   同じ過ち / docs/56 類型A）。A/B の対照は**ログ自身が言う**こと。
+		extern bool XGearBotFix11();
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[BOT-HUNT] 総括 t=%.0fs 機体 %d 機: 狩っている %.0fs (%.0f%%) / 狩っていない %.0fs (%.0f%%)"
-		            " ｜ 無狩り最長連続 %.0fs"),
-		       SessionTime(), NBot, HuntSec, Tot > 0 ? 100.0 * HuntSec / Tot : 0.0,
+		       TEXT("[BOT-HUNT] 総括 t=%.0fs 機体 %d 機 BotFix11=%d: 狩っている %.0fs (%.0f%%)"
+		            " / 狩っていない %.0fs (%.0f%%) ｜ 無狩り最長連続 %.0fs"),
+		       SessionTime(), NBot, XGearBotFix11() ? 1 : 0,
+		       HuntSec, Tot > 0 ? 100.0 * HuntSec / Tot : 0.0,
 		       NoHuntSec, Tot > 0 ? 100.0 * NoHuntSec / Tot : 0.0, MaxStreak);
 		UE_LOG(LogTemp, Warning, TEXT("[BOT-HUNT] 枝の占有秒（合算 %.0fs）: %s"), Tot, *Hist);
 	}
