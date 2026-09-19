@@ -396,8 +396,16 @@ void AXGearKing::OnOrbBroken(AXGearKingOrb* Orb)
 		M->FinishSpawning(Tf);
 		M->RespecModel(TEXT("MON_CRUSHER_TITAN"), &Land);
 		M->MakeGoldPermanent();                    // 金 ×3 = ラストゴールドと同格・独占しにくい複数個
+		// 🔴 v62-12 §3: 着地の瞬間を**派手に**（Ric 裁定 = ライト感が足りない）。
+		//   全球の大きい一撃 + 上向き円錐の粒 = 「割れて散り、光が舞い上がる」。
+		//   🔴 新規ライトは足さない（既存 ShardBurst の Flash のみ = v30 規約）。
 		AXGearShardBurst::SpawnBurst(GetWorld(), Land + FVector(0, 0, 80.f),
-		                             FLinearColor(2.4f, 1.9f, 0.7f), 0.6f);
+		                             FLinearColor(2.4f, 1.9f, 0.7f), 1.15f, nullptr, 35.f, 2.2f);
+		{
+			FVector Up(0.f, 0.f, 1.f);
+			AXGearShardBurst::SpawnBurst(GetWorld(), Land + FVector(0, 0, 40.f),
+			                             FLinearColor(2.4f, 1.9f, 0.7f), 0.55f, &Up, 24.f, 1.6f);
+		}
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[KING] 宝珠 割れる（%d 発）→ 落下 (%.0f,%.0f)m → KING_DROP = 金 XL 捕獲 Mob 着地"
 		            "（提灯発光 = 内側から滲む・外殻の意匠は保持 / ネットで獲れ = 高得点）/ 残り宝珠 %d"),

@@ -760,6 +760,43 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 			break;
 		}
 	}
+	// ---- 🔴 v62-12 §4: 空中の加速/ネットアイテムを**撃ち落とす**（AI 対称性 = docs/43 §5）----
+	//   🔴 これが無いと「空中に的を置いた」だけで**誰も撃たない** = 機構が 0 回で終わる
+	//     （v62-8 で踏んだ「使う機構だけ足しても弾が無ければ 0 回」と同型）。
+	//   落とした後の取得は既存の接触経路に乗る（別の駆動源を作らない）。
+	if (AgentState != 2 && BotShootCd <= 0.f && P->RPMn > 0.55f)
+	{
+		AXGearItemPickup* TgtI = nullptr;
+		float BestID = V62B::ItemSeekRM;
+		for (TActorIterator<AXGearItemPickup> Ii(GetWorld()); Ii; ++Ii)
+		{
+			if (!Ii->IsAirborne()) { continue; }
+			const float D = FVector::Dist(Ii->AirHitCenter(), MyLoc) / M2CM;
+			if (D < BestID) { BestID = D; TgtI = *Ii; }
+		}
+		if (TgtI)
+		{
+			const FVector Aim = JitterAim((TgtI->AirHitCenter()
+				- (MyLoc + FVector(0.f, 0.f, 60.f))).GetSafeNormal());
+			if (P->TryFireShot(TEXT("v62-12 空中アイテム"), &Aim))
+			{
+				BotShootCd = V43::BotShootCdSec * 2.0f
+					/ float(FMath::Max(1, P->ProfileShotAxis()));
+				if (!bAirItemShotLogged)
+				{
+					bAirItemShotLogged = true;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[BOT-ITEM] agent %s(%s) が空中アイテムを狙撃（%.0fm）"
+					            "— 撃って落として拾う導線に bot も乗る"),
+					       *P->GetName(), ArchetypeName(), BestID);
+				}
+			}
+			else
+			{
+				BotShootCd = 0.7f;
+			}
+		}
+	}
 	if (AgentState != 2 && BotShootCd <= 0.f && P->RPMn > 0.55f)
 	{
 		AXGearCaptureDrone* TgtD = nullptr;

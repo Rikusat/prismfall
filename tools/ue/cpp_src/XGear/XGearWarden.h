@@ -146,6 +146,9 @@ private:
 	const TCHAR* TargetLostReason(AXGearPawn* T) const;
 	float PatrolR() const;
 	float AggroR() const;
+	// 🔴 v62-12 §2: 視線ライトの到達[cm]。**判定（AggroR）とは独立の見えの値**
+	//   （cvar xgear.GazeReach で上書き・-2 以下で v62-8 の AggroR×1.35 へロールバック）
+	float GazeReachCm() const;
 	// 🔴 不具合28 要求1: 遷移には**必ず理由を添える**。理由なき遷移ログは往復の解析に使えない。
 	void SetState(EWardenState NewState, const TCHAR* Why);
 	void MoveTowards(const FVector& TargetLoc, float SpeedMps, float Dt);

@@ -1016,6 +1016,12 @@ void AXGearTurfBall::Tick(float Dt)
 		TickShieldPod(Dt);
 		return;
 	}
+	// 🔴 v62-12 §5: 護衛球（盗みの応酬）は縄張り FSM を通さない専用の相
+	if (bStealGuard)
+	{
+		TickStealGuard(Dt);
+		return;
+	}
 	// 🔴 v45 §6c（docs/31 v5）: 段階成長 = **時間 + 主の捕獲数**の単純式（吸収合体は廃止）。
 	AliveSec += Dt;
 	{
@@ -1222,6 +1228,69 @@ void AXGearTurfBall::Tick(float Dt)
 			O->TurfActive = FMath::Max(0, O->TurfActive - 1);
 		}
 		Destroy();
+		break;
+	}
+}
+
+// ================= 🔴 v62-12 §5: 盗みの応酬（護衛球）=================
+//   シールド射出者の真下に置かれ、横取りに来た機体を押しのける。
+//   🔴 **死の経路 = 執行のみ は不変** — HP を一切削らない。効果は押し出しと減速だけで、
+//     どちらも既存の族（KB / TurfSlow）に載せる。新しい死因を作らない。
+void AXGearTurfBall::MakeStealGuard(AXGearPawn* Master)
+{
+	bStealGuard = true;
+	GuardMaster = Master;
+	GuardCdT = 0.f;
+	if (Pillar) { Pillar->SetVisibility(false); }   // 光柱は「格」の告知 = 護衛球は掲げない
+}
+
+void AXGearTurfBall::TickStealGuard(float Dt)
+{
+	AliveSec += Dt;
+	PhaseT += Dt;
+	GuardCdT = FMath::Max(0.f, GuardCdT - Dt);
+	// 主が消えた / 主のシールドが尽きた = 護衛の意味が無いので退場（残り続けて場を汚さない）
+	AXGearPawn* M = GuardMaster.Get();
+	if (!M || M->IsDying() || AliveSec > TURF_ShieldSec)
+	{
+		if (M) { M->TurfActive = FMath::Max(0, M->TurfActive - 1); }
+		Destroy();
+		return;
+	}
+	if (GuardCdT > 0.f)
+	{
+		return;
+	}
+	// 半径内の**他機**へ反撃（主は対象外 = 自分の球に弾かれない）
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearPawn* P = *It;
+		if (P == M || P->IsDying() || P->bSessionFrozen)
+		{
+			continue;
+		}
+		const FVector Here = GetActorLocation();
+		const float D = FVector::Dist2D(P->GetActorLocation(), Here) / M2CM;
+		if (D > V62M::TurfGuardRM)
+		{
+			continue;
+		}
+		FVector Push = (P->GetActorLocation() - Here);
+		Push.Z = 0.f;
+		Push = Push.GetSafeNormal();
+		if (Push.IsNearlyZero()) { Push = FVector(1.f, 0.f, 0.f); }
+		// 🔴 HP は削らない。押し出し + 減速のみ（既存の族に載せる = 新しい死因を作らない）
+		P->ApplyPushback(Push, V62M::TurfGuardKB);
+		P->ApplyTurfSlow(V62M::TurfGuardSlow, V62M::TurfGuardSlowSec, TEXT("護衛球"));
+		GuardCdT = V62M::TurfGuardCd;
+		++GuardHits;
+		if (GuardHits <= 3)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[TURF] v62-12 §5 応酬 #%d: %s が %s を押しのけた（%.1fm / 押出 %.0fm/s / "
+			            "減速 ×%.2f / HP 不変）"),
+			       GuardHits, *GetName(), *P->GetName(), D, V62M::TurfGuardKB, V62M::TurfGuardSlow);
+		}
 		break;
 	}
 }

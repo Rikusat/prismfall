@@ -252,6 +252,11 @@ private:
 	float AppliedSunLux = -1.f;
 	float AppliedEV = -999.f;
 	float AppliedSkyLight = -1.f;
+	// 🔴 v62-12 §1 ライト漸増（暗い立ち上がりを保ったまま幕の進行で明るさを戻す）
+	float LightRampT = 0.f;          // 適用の間引きタイマ
+	float RampAppliedSun = -1.f;     // 直近に適用した太陽強度（同値の set を弾く）
+	float RampAppliedLm = -1.f;      // 直近に適用した装飾点光の lm
+	bool  bRampLogged = false;
 	double HoldAtStartReal = -1.0;
 	int32 RespawnTestDone = 0;       // v9.1 検収リグ（xgear.RespawnTest）
 	float RespawnTestT = 0.f;

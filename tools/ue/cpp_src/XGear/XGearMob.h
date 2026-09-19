@@ -171,6 +171,9 @@ private:
 	void UpdateMobLights();        // 毎 Tick の一元更新（thrall 脈動もここに統合）
 
 	void SetMobState(EMobState S);
+	// 🔴 v62-12 §3: KING_DROP（割れた宝珠の着地点）の「舞い散る」演出。
+	//   既存 ShardBurst を上向き円錐で小刻みに撒くだけ = **新規ライト 0・新規描画物 0**。
+	void TickKingDropAura(float Dt);
 	AXGearPawn* TopHate() const;
 	// v8.1 不具合17: StopDistM = 接触維持距離（この距離で停止・向きだけ追従。0 = 従来）
 	void MoveGround(const FVector& To, float MoveMps, float Dt, float StopDistM = 0.f);
@@ -205,6 +208,8 @@ public:
 	// §3b-1 奪取マーク: バルーンを撃墜した者の 8s 優先権。窓内に自分が捕獲（網成立）= 得点 +25%。
 	//   妨害への直接得点は依然なし（撃墜そのものは 0 点 = 既裁定）。権利は「撃った者」に付く。
 	TWeakObjectPtr<AXGearPawn> StealMarkBy;
+	float DropAuraT = 0.f;          // v62-12 §3: 舞い散りの間引きタイマ
+	bool  bDropAuraLogged = false;
 	double StealMarkUntil = 0.0;
 	bool bStealClaimCapture = false;   // 捕獲成立時にマーク一致だったか（得点確定時に ×1.25）
 	float CargoPts = 0.f;              // §3b-2 空の価値 = 浮上中の潜在得点（全員に見せる）

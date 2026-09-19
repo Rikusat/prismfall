@@ -7867,4 +7867,25 @@ void AXGearPawn::TryLaunchTurf(const TCHAR* Why, float LaunchRMOverride)
 		// v37 SE 差別化（docs/35 §4b）: turf = 射出時に低いトン（semtex は射出音なし）
 		PlayFeedbackThump(0.4f, 320.f, TEXT("シールドポッド射出"));
 	}
+	// ================= 🔴 v62-12 §5（Ric 裁定）: 盗みの応酬 =================
+	//   シールド射出と**同時に**、射出者の真下へもう 1 つ turfball を置く。
+	//   これが「横取りに来た機体」へ反撃する = 獲物を守る側にも牙がある。
+	//   🔴 死の経路 = 執行のみ は**不変**。反撃は HP を削らず、押し出しと減速だけ
+	//     （FLIP/MASH の阻害族ではなく、既存の TurfSlow と同じ族に載せる）。
+	{
+		FActorSpawnParameters GP;
+		GP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AXGearTurfBall* Guard = GetWorld()->SpawnActor<AXGearTurfBall>(
+				AXGearTurfBall::StaticClass(),
+				GetActorLocation() + FVector(0.f, 0.f, 40.f), FRotator::ZeroRotator, GP))
+		{
+			++TurfActive;
+			Guard->Setup(this, D, FVector::ZeroVector, 0.f);   // 在地 = 真下
+			Guard->MakeStealGuard(this);                        // 反撃する個体にする
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[TURF] v62-12 §5 盗みの応酬: %s の真下に護衛球を配置"
+			            "（半径 %.0fm / 押出 %.0fm/s / 減速 ×%.2f・HP は削らない）"),
+			       *GetName(), V62M::TurfGuardRM, V62M::TurfGuardKB, V62M::TurfGuardSlow);
+		}
+	}
 }

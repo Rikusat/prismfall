@@ -98,6 +98,14 @@ static FAutoConsoleVariableRef CVarXGearSunHaloK(
 	TEXT("xgear.SunHaloK"), GXGearSunHaloK,
 	TEXT("v42.1 F-1: 太陽 halo（Mie 散乱）の倍率（1.0=従来の巨大 halo / 0.25=既定・弱め / 0.1=ほぼ光の方向のみ）"),
 	ECVF_Default);
+// 🔴 v62-12 §1: ライティングの時間経過（既定 1 / 0 = v62-11 の固定の暗さ = 陰性対照）
+static int32 GXGearRampShadowLog = 0;
+static int32 GXGearLightRamp = 1;
+static FAutoConsoleVariableRef CVarXGearLightRamp(
+	TEXT("xgear.LightRamp"), GXGearLightRamp,
+	TEXT("v62-12 §1: 1=幕の進行で明るさを v62-7 帯へ漸増（既定）/ 0=v62-11 の固定の暗さ"),
+	ECVF_Default);
+
 static float GXGearSkyLight = -1.f;
 static FAutoConsoleVariableRef CVarXGearSkyLight(
 	TEXT("xgear.SkyLight"), GXGearSkyLight,
@@ -783,6 +791,14 @@ void AXGearF1GameMode::SpawnItemPickupKind(int32 Kind)
 		const EXGearItemKind K = (Kind == 0) ? EXGearItemKind::Boost
 		                         : (Kind == 1) ? EXGearItemKind::Net : EXGearItemKind::Mash;
 		I->SetKind(K);
+		// 🔴 v62-12 §4（Ric 裁定）: 加速 / ネットは**空中の的**として出す（撃つ → 落ちる → 拾う）。
+		//   マッシュ・セムテックスは保持アイテムなので従来どおり地面に置く（文法を混ぜない）。
+		//   診断の結論 = 地面の 0.5m 箱（z=30cm）は v62-8 の暗さで**在っても見つからない**
+		//   （census は「在る」と「可視フラグ」しか見ておらず、見つけられるかを測っていなかった）。
+		if (Kind == 0 || Kind == 1)
+		{
+			I->MakeAirborne(Loc.Z);
+		}
 		I->OnItemPicked.BindLambda([this, Kind]()
 		{
 			// v48: (時刻, 種) を素直に持つ（旧 = 符号エンコードの 2 種制限を廃止）
@@ -1699,6 +1715,77 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			       BF == 0 ? TEXT("= v42.1 完全復帰（ロールバック）") : TEXT(""));
 		}
 	}
+	// ================= 🔴 v62-12 §1 ライティングの時間経過（Ric 実走裁定）=================
+	//   暗い立ち上がりは**維持**したまま、試合の経過とともに v62-7 以前の明るさ帯へ戻す。
+	//   🔴 「カット禁止で補間」= 段で切り替えず SmoothStep で連続に上げる。
+	//   動かすもの = 太陽（方向光）と装飾点光（道標）の 2 つだけ。
+	//   🔴 SkyLight は**動かさない** — 可読性の床（docs/13 §25.3 / [Q]4 追認）。
+	//      時間で動かすと「床」でなくなるので、明るさの戻しは方向光と道標で行う。
+	//   🔴 手動 cvar（xgear.SunLux）が明示指定されている間は**漸増を譲る**
+	//      （Ric が A/B している最中に勝手に上書きしない = リグ優先）。
+	if (GXGearLightRamp != 0 && GXGearSunLux < 0.f && !IsSessionHeld())
+	{
+		LightRampT -= DeltaSeconds;
+		if (LightRampT <= 0.f)
+		{
+			LightRampT = V62M::RampApplySec;
+			const float T = SessionTime();
+			const float U = FMath::Clamp((T - V62M::RampStartSec)
+				/ FMath::Max(1.f, V62M::RampEndSec - V62M::RampStartSec), 0.f, 1.f);
+			const float K = U * U * (3.f - 2.f * U);   // SmoothStep = 端で速度 0 = 段に見えない
+			const float WantSun = FMath::Lerp(V62M::SunLuxStart, V62M::SunLuxEnd, K);
+			const float WantLm  = FMath::Lerp(V62M::LandmarkStart, V62M::LandmarkEnd, K);
+			if (!FMath::IsNearlyEqual(WantSun, RampAppliedSun, 0.002f))
+			{
+				RampAppliedSun = WantSun;
+				for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+				{
+					if (ULightComponent* DC = It->GetLightComponent())
+					{
+						DC->SetIntensity(WantSun);
+						// 🔴 v62-12 §1 の性能是正（A/B で同定）: 太陽を点け直すと
+						//   **シーン全体の動的シャドウが復活**して 3〜8ms 食う（実測）。
+						//   v62-8 で太陽 0 にして以降、床はシャドウ無しの前提で出来ていた。
+						//   明るさ（Ric 裁定）は**そのまま**で、影だけ落とす:
+						//   この世界の陰影は視線ライト・前照灯・装飾点光が既に作っており、
+						//   太陽の役目は「全体の底上げ」なので影を伴う必要がない。
+						DC->SetCastShadows(false);
+						if (GXGearRampShadowLog == 0)
+						{
+							GXGearRampShadowLog = 1;
+							UE_LOG(LogTemp, Warning,
+							       TEXT("[LOOK] v62-12 §1: 漸増する太陽は**影を落とさない**"
+							            "（明るさは裁定どおり / 影の復活は 3〜8ms 食うと A/B で実測）"));
+						}
+					}
+				}
+			}
+			if (!FMath::IsNearlyEqual(WantLm, RampAppliedLm, 5.f))
+			{
+				RampAppliedLm = WantLm;
+				// 装飾点光 = レベルに置かれた F2_*_light（12 灯）。名前で拾う
+				//   （Guardian の視線スポットや王の光は PointLight ではないので巻き込まない）
+				for (TActorIterator<APointLight> It(GetWorld()); It; ++It)
+				{
+					if (!It->GetName().Contains(TEXT("F2_"))) { continue; }
+					if (ULightComponent* PC = It->GetLightComponent())
+					{
+						PC->SetIntensity(WantLm);
+					}
+				}
+			}
+			if (!bRampLogged && K >= 1.f)
+			{
+				bRampLogged = true;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[LOOK] v62-12 §1 ライト漸増 完了 t=%.0fs: 太陽 %.2f→%.2f / 道標 %.0f→%.0f lm"
+				            "（%.0f〜%.0fs を SmoothStep で補間・SkyLight は床なので不動）"),
+				       T, V62M::SunLuxStart, WantSun, V62M::LandmarkStart, WantLm,
+				       V62M::RampStartSec, V62M::RampEndSec);
+			}
+		}
+	}
+
 	if (GXGearSkyLight >= 0.f && !FMath::IsNearlyEqual(GXGearSkyLight, AppliedSkyLight, 0.001f))
 	{
 		AppliedSkyLight = GXGearSkyLight;

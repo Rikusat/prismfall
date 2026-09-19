@@ -1359,9 +1359,48 @@ void AXGearMob::TickPresence(float Dt)
 	}
 }
 
+// ================= 🔴 v62-12 §3: KING_DROP の「舞い散る」演出（Ric 裁定）=================
+//   現状は「提灯発光（内側から滲む）」だけで**動きが無い**ため、ライト感が足りない。
+//   足すもの: ①破片が散る ②光の粒が舞う（上へ流れる）③拾得までの間も動き続ける。
+//   🔴 守るもの: 円盤禁止（平たい発光面を置かない）/ 球体禁止（無地の玉を置かない）/
+//      **新規ライトを足さない**（既存 ShardBurst の Flash のみ・v30 規約）。
+//   実装 = 既存の火花系を**上向きの円錐**で小刻みに撒く。新しい描画物を作らないので
+//   glow_check（至近/中距離）の性質は変わらない（火花は「線」= 円盤ゲートの対象外）。
+void AXGearMob::TickKingDropAura(float Dt)
+{
+	if (!bKingOrbReward || MobState == EMobState::Dead || IsLevitating())
+	{
+		return;
+	}
+	DropAuraT -= Dt;
+	if (DropAuraT > 0.f)
+	{
+		return;
+	}
+	DropAuraT = 1.f / FMath::Max(0.05f, V62M::DropPulseHz);
+	// 上向き円錐 = 「光の粒が舞い上がる」。半径は DropShardRM 内にランダムで散らす。
+	const float Ang = FMath::FRandRange(0.f, 2.f * PI);
+	const float Rad = FMath::FRandRange(0.f, V62M::DropShardRM) * M2CM;
+	const FVector At = GetActorLocation()
+		+ FVector(FMath::Cos(Ang) * Rad, FMath::Sin(Ang) * Rad, 30.f);
+	FVector Up(0.f, 0.f, 1.f);
+	AXGearShardBurst::SpawnBurst(GetWorld(), At,
+		FLinearColor(V62K::KingDropTintR, V62K::KingDropTintG, V62K::KingDropTintB),
+		0.34f, &Up, 26.f, 0.45f);
+	if (!bDropAuraLogged)
+	{
+		bDropAuraLogged = true;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] v62-12 §3 KING_DROP 舞い散る演出 開始（%.1fHz / 半径 %.1fm / 上向き円錐・"
+		            "新規ライトなし = 既存 ShardBurst のみ）"),
+		       V62M::DropPulseHz, V62M::DropShardRM);
+	}
+}
+
 void AXGearMob::Tick(float DeltaSeconds)
 {
 	TickPresence(DeltaSeconds);   // 🔴 v62 §2b: 大 PE の存在感（足元リング脈動 + 結晶回転）
+	TickKingDropAura(DeltaSeconds);   // 🔴 v62-12 §3: KING_DROP の舞い散り（該当個体のみ）
 	// v52 §2: 沈静の時限（明けたら活発に戻る = 撃ち直しの余地。的は戻らない = 一度きりの好機）
 	if (SedateT > 0.f)
 	{

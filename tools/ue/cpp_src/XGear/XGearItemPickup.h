@@ -35,6 +35,22 @@ public:
 	virtual void Tick(float Dt) override;
 	void SetKind(EXGearItemKind K);
 	EXGearItemKind Kind() const { return ItemKind; }
+
+	// ================= 🔴 v62-12 §4（Ric 裁定）: 射撃で落として拾う =================
+	//   真因（診断）= 退役でも湧き停止でもなかった。**在るが読めない**。
+	//   実測 = census「加速 2/2・ネット 2/2」/ [ITEM-MAP]「走路上・可視=1」で**全時間帯に在った**。
+	//   しかし箱は **0.5m・z=30cm**、v62-8 の暗さ（太陽 0）では地面の小箱は見つけられない。
+	//   `可視=` は**コンポーネントの可視フラグ**であって「Ric に見つけられるか」ではない
+	//   （docs/56 類型B / §1f = 欠陥の定義に一致する量を測っていなかった）。
+	//   → 是正 = **空中に出して的にする**。空を背景にすれば silhouette が立ち、
+	//     「撃つ → 落ちる → 拾う」という**能動的な関与**が要る = 見つける以前に気づく。
+	void MakeAirborne(float GroundZ);          // 空中の的として出す
+	bool IsAirborne() const { return AirState == EAirState::Hover; }
+	bool IsFalling() const { return AirState == EAirState::Fall; }
+	// ショットが当たった = 落下開始（当たったら true。既に落下/接地なら false）
+	bool NotifyShotDown();
+	FVector AirHitCenter() const;              // 空中判定の中心（被弾判定に使う）
+	static float AirHitRadiusCm();
 	FSimpleDelegate OnItemPicked;   // GameMode が再湧き 50s を予約（セムテックスと同じ運用）
 
 private:
@@ -46,4 +62,10 @@ private:
 	bool bCaseMidPending = false;   // v47 §7: ショーケース材の初回 Tick 適用
 	UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> CaseBars;   // v47 §3a: 12 エッジ枠
 	float T = 0.f;
+	// 🔴 v62-12 §4: 空中 → 落下 → 接地 の 3 状態（Ground = 従来どおり接触で拾える）
+	enum class EAirState : uint8 { Ground, Hover, Fall };
+	EAirState AirState = EAirState::Ground;
+	float TargetGroundZ = 0.f;   // 落下の着地面
+	float GroundSinceT = -1.f;   // 接地した時刻（寿命の起点）
+	float HoverPhase = 0.f;
 };

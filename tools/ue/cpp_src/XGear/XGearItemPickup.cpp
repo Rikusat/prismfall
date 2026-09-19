@@ -212,6 +212,46 @@ void AXGearItemPickup::Tick(float Dt)
 	// ゆっくり回転（統一文法）
 	Spin += SMTX_ItemSpinDps * Dt;
 	SetActorRotation(FRotator(0.f, Spin, 0.f));
+
+	// ================= 🔴 v62-12 §4: 空中 → 落下 → 接地 =================
+	if (AirState == EAirState::Hover)
+	{
+		// 空に浮いて**動いている**（止まった点は背景に溶ける）。上下の揺れ + 自転は上の Spin。
+		HoverPhase += Dt;
+		const FVector L = GetActorLocation();
+		SetActorLocation(FVector(L.X, L.Y,
+			TargetGroundZ + (V62M::ItemAirHM + 0.35f * FMath::Sin(HoverPhase * 1.6f)) * M2CM));
+		return;   // 🔴 空中は**接触で拾えない**（撃ち落とさないと手に入らない）
+	}
+	if (AirState == EAirState::Fall)
+	{
+		const FVector L = GetActorLocation();
+		const float NextZ = L.Z - V62M::ItemFallMps * M2CM * Dt;
+		if (NextZ <= TargetGroundZ + 30.f)
+		{
+			SetActorLocation(FVector(L.X, L.Y, TargetGroundZ + 30.f));
+			AirState = EAirState::Ground;
+			GroundSinceT = T;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[ITEM] v62-12 §4 着地 %s at(%.0f,%.0f) — 接触で拾える（寿命 %.0fs）"),
+			       (ItemKind == EXGearItemKind::Boost) ? TEXT("加速") : TEXT("ネット"),
+			       L.X / M2CM, L.Y / M2CM, V62M::ItemGroundLife);
+		}
+		else
+		{
+			SetActorLocation(FVector(L.X, L.Y, NextZ));
+			return;   // 落下中も拾えない（着くまでが「落とした」の演出）
+		}
+	}
+	// 接地後の寿命（拾われないまま残り続けない = 次の的が出る余地を作る）
+	if (GroundSinceT >= 0.f && (T - GroundSinceT) > V62M::ItemGroundLife)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[ITEM] v62-12 §4 消滅（接地から %.0fs 拾われず）"),
+		       V62M::ItemGroundLife);
+		OnItemPicked.ExecuteIfBound();   // 再湧きを予約（GameMode 側の同じ窓を通す）
+		Destroy();
+		return;
+	}
 	// 拾得 = 接触（バフは自己強化・同種は残時間更新・異種は併存 = docs/31 §2.1 追記）
 	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 	{
@@ -264,3 +304,31 @@ void AXGearItemPickup::Tick(float Dt)
 		return;
 	}
 }
+
+// ================= 🔴 v62-12 §4: 空中の的としての API =================
+void AXGearItemPickup::MakeAirborne(float GroundZ)
+{
+	AirState = EAirState::Hover;
+	TargetGroundZ = GroundZ;
+	GroundSinceT = -1.f;
+	const FVector L = GetActorLocation();
+	SetActorLocation(FVector(L.X, L.Y, GroundZ + V62M::ItemAirHM * M2CM));
+}
+
+bool AXGearItemPickup::NotifyShotDown()
+{
+	if (AirState != EAirState::Hover)
+	{
+		return false;   // 既に落下中 / 接地済み = 二度撃っても意味を持たせない
+	}
+	AirState = EAirState::Fall;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[ITEM] v62-12 §4 撃墜 %s at(%.0f,%.0f) → 落下開始（%.0fm/s）"),
+	       (ItemKind == EXGearItemKind::Boost) ? TEXT("加速") : TEXT("ネット"),
+	       GetActorLocation().X / M2CM, GetActorLocation().Y / M2CM, V62M::ItemFallMps);
+	return true;
+}
+
+FVector AXGearItemPickup::AirHitCenter() const { return GetActorLocation(); }
+
+float AXGearItemPickup::AirHitRadiusCm() { return V62M::ItemAirRM * M2CM; }

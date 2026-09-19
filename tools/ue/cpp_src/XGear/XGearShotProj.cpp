@@ -11,6 +11,7 @@
 #include "Misc/Paths.h"
 #include "UObject/ConstructorHelpers.h"
 #include "XGearCaptureDrone.h"   // v39 §2: バルーン被弾（浮上撃墜の唯一の的）
+#include "XGearItemPickup.h"   // 🔴 v62-12 §4: 空中アイテムの撃墜
 #include "XGearKing.h"           // 🔴 v62 §4: 王の宝珠（共有標的・3 発で割る）
 #include "XGearMob.h"
 #include "XGearPawn.h"
@@ -351,6 +352,27 @@ void AXGearShotProj::Tick(float Dt)
 	{
 		if (Ki->TryShootOrb(A, B, Shooter.Get()))
 		{
+			Destroy();
+			return;
+		}
+	}
+	// ---- 🔴 v62-12 §4: 空中の加速/ネットアイテム = 撃って落とす的（docs/44 §6 の入手経路の改訂）----
+	//   バルーン・宝珠と**同じ文法**（ショットで撃つ → 落ちる → 拾う）に揃える。
+	//   🔴 得点は動かない（これは入手経路であって収入ではない）。
+	for (TActorIterator<AXGearItemPickup> Ii(GetWorld()); Ii; ++Ii)
+	{
+		AXGearItemPickup* IP = *Ii;
+		if (!IP->IsAirborne())
+		{
+			continue;
+		}
+		const float D = FMath::PointDistToSegment(IP->AirHitCenter(), A, B) / M2CM;
+		if (D <= SHOT_HitRM + V62M::ItemAirRM)
+		{
+			if (IP->NotifyShotDown() && Shooter.IsValid())
+			{
+				Shooter->PlayFeedbackThump(0.45f, 820.f, TEXT("アイテム撃墜"));
+			}
 			Destroy();
 			return;
 		}

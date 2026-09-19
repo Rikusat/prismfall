@@ -47,6 +47,14 @@ static FAutoConsoleVariableRef CVarXGearGuardianOneShot(
 //     ② Ric の要求は「**どこから照らされているかが分かること**」。デカールは光源を持たないので
 //        原理的にこれを語れない。実ライト + 眼から伸びる光条コーンだけがそれを語れる。
 //   太陽を消して唯一の方向光になるので強度・到達も強化する（V62L::GazeLm / GazeReachMul）。
+// 🔴 v62-12 §2: 視線ライトの到達[m]。負 = v62-8 の挙動（AggroR × GazeReachMul）へロールバック。
+static float GXGearGazeReach = -1.f;
+static FAutoConsoleVariableRef CVarXGearGazeReach(
+	TEXT("xgear.GazeReach"), GXGearGazeReach,
+	TEXT("v62-12 §2: 視線ライトの到達[m]（既定 -1 = CFG V62M::GazeReachM 14m / "
+	     "-2 以下 = v62-8 の AggroR×1.35 へロールバック）"),
+	ECVF_Default);
+
 static int32 GXGearGuardianEye = 3;
 static FAutoConsoleVariableRef CVarXGearGuardianEye(
 	TEXT("xgear.GuardianEye"), GXGearGuardianEye,
@@ -98,6 +106,16 @@ AXGearWarden::AXGearWarden()
 // F-1 の per-instance 上書き（0 = VSlice 既定 = XGearTuning 定数）
 float AXGearWarden::PatrolR() const { return PatrolRadiusM > 0.f ? PatrolRadiusM : WardenPatrolRadiusM; }
 float AXGearWarden::AggroR() const { return AggroRangeM > 0.f ? AggroRangeM : WardenAggroRangeM; }
+
+// 🔴 v62-12 §2: 視線ライトの到達[cm]。**判定（AggroR）とは独立の見えの値**になった。
+//   -2 以下 = v62-8 の挙動（AggroR × GazeReachMul）へロールバック。
+//   -1（既定）= CFG の固定値 V62M::GazeReachM。正 = その値[m]。
+float AXGearWarden::GazeReachCm() const
+{
+	if (GXGearGazeReach <= -2.f) { return AggroR() * V62L::GazeReachMul * M2CM; }
+	const float M = (GXGearGazeReach >= 0.f) ? GXGearGazeReach : V62M::GazeReachM;
+	return M * M2CM;
+}
 // v12: 収束期の管轄拡大（docs/26 §7a Q1）。0 or 未設定は 1.0 = 従来どおり
 static float GXGearJurMul = 1.f;
 void XGearSetJurisdictionMul(float M) { GXGearJurMul = FMath::Max(1.f, M); }
@@ -227,13 +245,22 @@ void AXGearWarden::BeginPlay()
 			Sp->RegisterComponent();
 			Sp->SetRelativeLocation(FVector(0.f, 0.f, V49::EyeHeightM * M2CM));
 			Sp->SetRelativeRotation(FRotator(-GRD_RearHalfDeg * 0.9f, 0.f, 0.f));
-			Sp->SetOuterConeAngle(GRD_RearHalfDeg);          // = 前方扇 ±60°
-			Sp->SetInnerConeAngle(GRD_RearHalfDeg * 0.55f);
-			// 🔴 v62-8 §3: 太陽を消したので、これが世界の**唯一の方向光**になる。
-			//   到達は判定（AggroR）より少し広く = 「光に入った = 見られているが、まだ捕まっていない」。
-			//   判定は不変（R-3: 見た目=判定 の輪郭は AggroR のまま = 光の減衰の途中に境界がある）。
-			Sp->SetAttenuationRadius(AggroR() * V62L::GazeReachMul * M2CM);
-			Sp->SetIntensity(GXGearGuardianEye == 3 ? V62L::GazeLm : V49::EyeLm);
+			// 🔴 v62-12 §2（Ric 実走裁定 = 範囲が広すぎる → 大幅に縮小）
+			//   v62-8 まで: 角 ±GRD_RearHalfDeg(60°) / 到達 AggroR × 1.35。
+			//   v62-12 から: 角 V62M::GazeConeDeg(34°) / 到達 **V62M::GazeReachM(14m) 固定**
+			//   = 「足元より少し先」。強度も範囲相応に落とす（白飛び回避）。
+			//
+			//   🔴 **失う性質を明記する（R-3 = 見た目 = 判定）**:
+			//   v49/v62-8 は到達を AggroR より**広く**取ることで「**光の外 = 死角**」を
+			//   成立させていた。14m 固定に縮めると **AggroR（判定）の方が広くなる**ので、
+			//   **光の外に居ても捕食判定には入る**。つまり「光 = 判定の輪郭」は崩れる。
+			//   判定値（AggroR）は**一切変えていない** — 変わったのは見えだけである。
+			//   保つ性質 = 「**どこから照らされているか**が読める」（光源の位置と向き）。
+			//   ロールバック = `xgear.GazeReach <m>`（負で v62-8 の AggroR×1.35 に戻る）。
+			Sp->SetOuterConeAngle(V62M::GazeConeDeg);
+			Sp->SetInnerConeAngle(V62M::GazeConeDeg * 0.55f);
+			Sp->SetAttenuationRadius(GazeReachCm());
+			Sp->SetIntensity(GXGearGuardianEye == 3 ? V62M::GazeLmNear : V49::EyeLm);
 			Sp->SetLightColor(FColor(170, 100, 255));        // 通常 = 紫（捕捉で赤へ）
 			Sp->SetCastShadows(false);
 			Sp->SetVolumetricScatteringIntensity(V62L::GazeVolScatter);   // vol_fog ON のとき束が見える
@@ -301,11 +328,13 @@ void AXGearWarden::BeginPlay()
 				if (SkelMesh) { SkelMesh->SetReceivesDecals(false); }
 			}
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[GRD-EYE] %s 視線: 扇 ±%.0f°（= 前方即aggro扇 = 判定そのもの）/ 判定到達 %.0fm"
-			            "（= AggroR）/ 照射到達 %.0fm（×%.2f = 予告）/ 紫→捕捉=赤 / 形態=%s"
-			            " / 光条=%s — R-3 構築的一致（v62-8 §3 絶対監視者）"),
-			       *GetName(), GRD_RearHalfDeg, AggroR(), AggroR() * V62L::GazeReachMul,
-			       V62L::GazeReachMul,
+			       // 🔴 v62-12 §2: ログも**実際に設定した値**を出す（旧ログは ±60°/×1.35 を
+			       //   固定文字列で書いていたため、コードを縮めてもログだけ古い値を言い続けた
+			       //   = 「ログは正しいが描画が違う」を自分で作る形。実値を印字する）。
+			       TEXT("[GRD-EYE] %s 視線: 照射扇 ±%.0f° / **照射到達 %.0fm** ｜ 判定扇 ±%.0f° / "
+			            "判定到達 %.0fm（= AggroR・**不変**）/ 紫→捕捉=赤 / 形態=%s"
+			            " / 光条=%s — 🔴 v62-12 §2 で照射 < 判定になった（光の外でも判定には入る）"),
+			       *GetName(), V62M::GazeConeDeg, GazeReachCm() / M2CM, GRD_RearHalfDeg, AggroR(),
 			       GXGearGuardianEye == 3 ? TEXT("実スポット+光条（既定）")
 			                              : (GXGearGuardianEye == 2 ? TEXT("旧スポット")
 			                                 : (GXGearGuardianEye == 1 ? TEXT("旧デカール（退役）")
@@ -1590,7 +1619,20 @@ void AXGearWarden::Tick(float DeltaSeconds)
 	if (GazeSpot && GazeSpot->IsVisible() != bSpotOn)
 	{
 		GazeSpot->SetVisibility(bSpotOn);
-		GazeSpot->SetIntensity(GXGearGuardianEye == 3 ? V62L::GazeLm : V49::EyeLm);
+		// 🔴 v62-12 §2: 縮小後の強度（V62M::GazeLmNear）。ここが v62-8 の GazeLm のままだと
+		//   「範囲を縮めたのに可視トグルで元の強度に戻る」= 生成時と tick で値が食い違う。
+		GazeSpot->SetIntensity(GXGearGuardianEye == 3 ? V62M::GazeLmNear : V49::EyeLm);
+	}
+	// 🔴 v62-12 §2: 到達を実行時 cvar に追従させる（Ric が 1 コマンドで詰められる）。
+	if (GazeSpot)
+	{
+		const float WantCm = GazeReachCm();
+		if (!FMath::IsNearlyEqual(GazeSpot->AttenuationRadius, WantCm, 1.f))
+		{
+			GazeSpot->SetAttenuationRadius(WantCm);
+			GazeSpot->SetOuterConeAngle(V62M::GazeConeDeg);
+			GazeSpot->SetInnerConeAngle(V62M::GazeConeDeg * 0.55f);
+		}
 	}
 	if (GazeDecal && GazeDecal->IsVisible() != (GXGearGuardianEye == 1))
 	{
@@ -1603,12 +1645,15 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		if (GazeBeam->IsVisible() != bBeamOn) { GazeBeam->SetVisibility(bBeamOn); }
 		if (bBeamOn)
 		{
-			const float ReachCm = AggroR() * V62L::GazeReachMul * M2CM;
+			// 🔴 v62-12 §2: 光条コーンも**スポットと同じ到達・同じ角**にする。
+			//   ここを AggroR×1.35 のままにすると「ライトは 14m・光条は 40m」と
+			//   **同じ物が 2 つの長さで描かれる**（どこから照らされているかが読めなくなる）。
+			const float ReachCm = GazeReachCm() * V62M::BeamLenMul;
 			const FVector Eye = GetActorLocation() + FVector(0.f, 0.f, V49::EyeHeightM * M2CM);
 			// スポットと同じ向き（前方をやや下へ = 地面の扇が feet→到達 に伸びる）
 			const FRotator Aim(-GRD_RearHalfDeg * 0.9f, GetActorRotation().Yaw, 0.f);
 			const FVector Dir = Aim.Vector();
-			const float RadCm = ReachCm * FMath::Tan(FMath::DegreesToRadians(GRD_RearHalfDeg))
+			const float RadCm = ReachCm * FMath::Tan(FMath::DegreesToRadians(V62M::GazeConeDeg))
 				* V62L::BeamRadMul;
 			// 🔴 Engine の Cone は **+Z 側が尖端**。照射方向へ +Z を向けると
 			//   「遠くで尖り、眼の側で広がる」= 光源の向きが逆に読める。

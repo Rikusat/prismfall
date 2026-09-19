@@ -109,6 +109,9 @@ public:
 	// 🔴 v49 §6 転生（docs/49）: シールドポッド — 自分の浮上ドローンへ吸着し傘を展開。
 	//   設定されると旧 FSM（縄張り）へは進まない（縄張り機能は全廃 = docs/31 v6）
 	void SetShieldTarget(class AXGearCaptureDrone* D);
+	// 🔴 v62-12 §5（Ric 裁定 = 盗みの応酬）: 射出者の真下に置き、横取りに来た機体へ反撃する個体にする。
+	//   🔴 死の経路 = 執行のみ は不変 — 反撃は **HP を削らない**（押し出しと減速だけ）。
+	void MakeStealGuard(class AXGearPawn* Master);
 	void PodFizzle(const TCHAR* Why);
 	void TickShieldPod(float Dt);
 	TWeakObjectPtr<class AXGearCaptureDrone> SeekDrone;
@@ -145,7 +148,13 @@ private:
 	EPhase Phase = EPhase::Ascend;
 	int32 Stage = 1;
 	int32 OwnerCaps = 0;      // v45 §6: 主の捕獲数（段階成長の分子）
-	float AliveSec = 0.f;     // v45 §6: 成長時間
+	float AliveSec = 0.f;              // v45 §6: 成長時間
+	// 🔴 v62-12 §5: 盗みの応酬（護衛球）
+	bool bStealGuard = false;
+	float GuardCdT = 0.f;
+	TWeakObjectPtr<class AXGearPawn> GuardMaster;
+	int32 GuardHits = 0;
+	void TickStealGuard(float Dt);
 	TSet<uint32> Contributors;            // 🔴 インスタンス単位（アクタと共に消える）
 	TSet<uint32> SeenInside;              // 侵入検知の edge 用
 	TSet<uint32> SeenImmune;              // 免疫スキップの edge 用
