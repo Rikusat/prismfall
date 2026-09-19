@@ -65,6 +65,10 @@ public:
 	// CenterGround = アリーナ中央の地面。SkyAltM から降臨し HoverAltM でホバー。
 	static AXGearKing* SpawnKing(UWorld* W, const FVector& CenterGround);
 	void BeginReturn();                 // 6:00: 天へ戻る（蓋が閉じる）
+	// 🔴 v62-13 §2: 王本体の発現の注視カメラ（寄り）。1 回目（降臨の告知）は撤廃した。
+	void StartBossRevealCam();
+	void TickBossRevealCam(float Dt);
+
 	bool IsBossActive() const { return Phase == EKingPhase::Boss; }
 	FVector BodyLoc() const { return GetActorLocation(); }
 	int32 LiveOrbCount() const;
@@ -102,7 +106,10 @@ protected:
 	FVector CenterGroundW = FVector::ZeroVector;
 	float SkyZCm = 0.f;
 	float HoverZCm = 0.f;
-	float PhaseT = 0.f;        // 現フェーズ経過
+	float PhaseT = 0.f;
+	// v62-13 §2: 発現の寄りカメラ
+	TWeakObjectPtr<class ACameraActor> RevealCam;
+	float RevealCamT = 0.f;        // 現フェーズ経過
 	float LifeT = 0.f;         // 降臨からの総経過
 	float BobT = 0.f;
 	float EyeSpanCm = 200.f;   // 眼まわりの寸法（バウンズ由来）

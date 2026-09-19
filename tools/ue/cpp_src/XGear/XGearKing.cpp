@@ -1,6 +1,8 @@
 // XGearKing.cpp — 🔴 v62 §4 ラスボス「王の降臨」（docs/58 §4）実装
 #include "XGearKing.h"
 
+#include "Camera/CameraActor.h"   // 🔴 v62-13 §2: 発現の寄りカメラ
+
 #include "XGearTuning.h"
 #include "XGearMob.h"
 #include "XGearPawn.h"
@@ -513,6 +515,7 @@ void AXGearKing::Tick(float Dt)
 	LifeT += Dt;
 	PhaseT += Dt;
 	BobT += Dt;
+	TickBossRevealCam(Dt);   // 🔴 v62-13 §2: 発現の寄りカメラ（保持の満了 / 入力で即復帰）
 	// 冠（本体）の微速回転
 	AddActorLocalRotation(FRotator(0.f, V62K::KingCrownSpinDeg * Dt, 0.f));
 
@@ -530,6 +533,11 @@ void AXGearKing::Tick(float Dt)
 			PhaseT = 0.f;
 			SpawnOrbs();
 			UE_LOG(LogTemp, Warning, TEXT("[KING] 降臨完了 → ボス戦（宝珠が的・視線が巡回）"));
+			// 🔴 v62-13 §2（Ric 実走裁定）: **2 回目の注視 = ここ**（王本体の発現）。
+			//   1 回目（降臨の告知）は撤廃した — 高空の王は框めても小さくしか写らないため。
+			//   ここでは**王に寄ったカメラ**（16m = 視角 53°・FOV 90° の約 6 割）を出し、
+			//   威容が画面を占める状態にする。操作を奪う時間は最小限・入力で即キャンセル。
+			StartBossRevealCam();
 		}
 		break;
 	}
@@ -584,5 +592,93 @@ void AXGearKing::Tick(float Dt)
 	else if (EyeLit)
 	{
 		EyeLit->SetIntensity(0.f);
+	}
+}
+
+// ================= 🔴 v62-13 §2: 王本体の発現の注視カメラ（寄り）=================
+//   v62-8 の注視は**向きだけ**を変える実装だったので、高空 180m の王は框めても
+//   占有 0.26% にしかならなかった（= 見せたいものが見えていない）。
+//   本節は **ViewTarget を王の傍に置いたカメラへ差し替える**（寄る）。
+//   規約（v62-9 [Q]1 の裁定を踏襲）:
+//     ・保持は最小限（V62N::KingGaze2HoldSec 1.8s）
+//     ・入力は凍結しない。**何か入力があれば即キャンセル**して自機へ戻す
+//     ・カット禁止 = 往復とも V62N::KingGaze2LerpSec で補間
+//     ・cvar `xgear.KingRevealCam 0` で完全無効
+// 🔴 v62-13 §2: 発現の寄りカメラの ON/OFF（既定 1 / 0 = カメラを一切動かさない）
+int32 GXGearKingRevealCam = 1;
+static FAutoConsoleVariableRef CVarXGearKingRevealCam(
+	TEXT("xgear.KingRevealCam"), GXGearKingRevealCam,
+	TEXT("v62-13 §2: 1=王本体の発現で寄りカメラ（既定）/ 0=無効（カメラを動かさない）"),
+	ECVF_Default);
+
+void AXGearKing::StartBossRevealCam()
+{
+	if (GXGearKingRevealCam == 0) { return; }
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC) { return; }
+	APawn* P = PC->GetPawn();
+	if (!P) { return; }
+
+	const FVector KingC = BodyLoc();
+	// 🔴 プレイヤーの側に置く（王を挟んで反対側に回り込むと、切り替わった瞬間に
+	//   自分がどこを向いていたか判らなくなる = 酔いと迷子の原因）。
+	FVector Away = (P->GetActorLocation() - KingC);
+	Away.Z = 0.f;
+	Away = Away.GetSafeNormal();
+	if (Away.IsNearlyZero()) { Away = FVector(1.f, 0.f, 0.f); }
+	const FVector CamPos = KingC + Away * V62N::KingGaze2DistM * M2CM
+		+ FVector(0.f, 0.f, V62N::KingGaze2RiseM * M2CM);
+	// 🔴 向きは**幾何から算出**（定数で決め打ちしない = v62-8 §5 と同じ作法）。
+	//   王の中心を見る = 高度が変わっても全身が框に入る。
+	const FRotator Look = (KingC - CamPos).Rotation();
+
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACameraActor* Cam = GetWorld()->SpawnActor<ACameraActor>(
+		ACameraActor::StaticClass(), CamPos, Look, SP);
+	if (!Cam) { return; }
+	RevealCam = Cam;
+	RevealCamT = V62N::KingGaze2HoldSec;
+	PC->SetViewTargetWithBlend(Cam, V62N::KingGaze2LerpSec, EViewTargetBlendFunction::VTBlend_EaseInOut, 2.f);
+	// 見かけの大きさを**その場で計算して記録**する（「寄った」を主張でなく数字で持つ）。
+	const float D = FMath::Max(1.f, (KingC - CamPos).Size()) / M2CM;
+	const float AngDeg = FMath::RadiansToDegrees(2.f * FMath::Atan2(V62K::KingSpanM * 0.5f, D));
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[KING] v62-13 §2 発現の注視カメラ（**寄り**）: 距離 %.1fm / 見かけ %.0f°"
+	            "（差し渡し %.0fm）/ 保持 %.1fs / 補間 %.2fs / 入力で即キャンセル"
+	            " — 1 回目（降臨の告知）は撤廃済み"),
+	       D, AngDeg, V62K::KingSpanM, V62N::KingGaze2HoldSec, V62N::KingGaze2LerpSec);
+}
+
+void AXGearKing::TickBossRevealCam(float Dt)
+{
+	if (RevealCamT <= 0.f) { return; }
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC) { RevealCamT = 0.f; return; }
+	// 入力で即キャンセル（v62-9 [Q]1 = 明示キーを足さず「触ったら戻る」）
+	bool bCancel = false;
+	if (APawn* P = PC->GetPawn())
+	{
+		if (const AXGearPawn* XP = Cast<AXGearPawn>(P))
+		{
+			bCancel = XP->HasRecentInput();
+		}
+	}
+	RevealCamT -= Dt;
+	if (RevealCamT <= 0.f || bCancel)
+	{
+		RevealCamT = 0.f;
+		if (APawn* P = PC->GetPawn())
+		{
+			PC->SetViewTargetWithBlend(P, V62N::KingGaze2LerpSec,
+			                           EViewTargetBlendFunction::VTBlend_EaseInOut, 2.f);
+		}
+		if (ACameraActor* C = RevealCam.Get())
+		{
+			C->SetLifeSpan(V62N::KingGaze2LerpSec + 0.5f);   // 補間が終わってから消す
+		}
+		RevealCam = nullptr;
+		UE_LOG(LogTemp, Warning, TEXT("[KING] v62-13 §2 注視カメラ終了（%s）"),
+		       bCancel ? TEXT("入力で即キャンセル") : TEXT("保持時間の満了"));
 	}
 }

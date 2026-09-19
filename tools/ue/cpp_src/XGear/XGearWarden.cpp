@@ -55,6 +55,14 @@ static FAutoConsoleVariableRef CVarXGearGazeReach(
 	     "-2 以下 = v62-8 の AggroR×1.35 へロールバック）"),
 	ECVF_Default);
 
+// 🔴 v62-13 §1（Ric 実走裁定）: 光条コーンは**既定で出さない**（形として読めるため退役）。
+//   1 = 旧コーンを復活（比較用。機構は残す = 「消した」を A/B で見せられるようにする）。
+static int32 GXGearGazeBeam = 0;
+static FAutoConsoleVariableRef CVarXGearGazeBeam(
+	TEXT("xgear.GazeBeam"), GXGearGazeBeam,
+	TEXT("v62-13 §1: 0=光条コーンなし（既定・車のヘッドライト化）/ 1=v62-12 の光条コーンを復活"),
+	ECVF_Default);
+
 static int32 GXGearGuardianEye = 3;
 static FAutoConsoleVariableRef CVarXGearGuardianEye(
 	TEXT("xgear.GuardianEye"), GXGearGuardianEye,
@@ -267,41 +275,54 @@ void AXGearWarden::BeginPlay()
 			GazeSpot = Sp;
 			Sp->SetVisibility(GXGearGuardianEye == 2 || GXGearGuardianEye == 3);
 
-			// 🔴 v62-8 §3: 「どこから照らされているか」を語る**光条コーン**。
-			//   王の視線光条（M_XG_KingShaft / 加算・アンリット・両面）と同じ描画モデルを流用する
-			//   — 不透明材で作ると「中身の詰まった円錐」になって画面を塞ぐ（docs/54 で踏んだ穴）。
-			//   コーンは**立体**なので docs/13 §25（円盤禁止法）に抵触しない。色は Guardian の紫/赤
-			//   （王の琥珀〜金とは色で分ける = 告知と判定の混同を避ける既存規約 = docs/54 §1d）。
-			if (UStaticMesh* ConeSM = LoadObject<UStaticMesh>(nullptr,
-					TEXT("/Engine/BasicShapes/Cone.Cone")))
+			// ================= 🔴 v62-13 §1（Ric 実走裁定）: 光条コーンを**退役** =================
+			//   Ric 実描画: 光条が**三角錐の「形」として読め、チープに見える**。
+			//   裁定 = 車のヘッドライトのような光にする。すなわち
+			//   **「光の到達」は照らされた床・被写体の明るさで語り、空間中に光の形を置かない**。
+			//
+			//   🔴 v62-8 の判断の誤りを明示しておく: 当時「コーンは**立体**なので円盤禁止法に
+			//   抵触しない」と書いた。抵触はしていないが、**禁止の趣旨を外していた** —
+			//   球体禁止・円盤禁止の本質は「幾何プリミティブの輪郭が読める物を光として置かない」
+			//   であって、次元の数ではない。錐は円盤より立体的だが、**形として読める点は同じ**。
+			//   → docs/13 に一般形を追記（「光を幾何形〔錐・板・帯〕として置かない。光は当たった面で語る」）。
+			//
+			//   置き換え = **実スポットの減衰と接地の照り返しだけ**で表現する。
+			//   ごく薄い空気散乱（VolumetricScatteringIntensity）は残すが、輪郭が出ない量に絞る。
+			//   ロールバック = `xgear.GazeBeam 1`（旧コーンを復活。比較用に機構は残す）。
+			if (GXGearGazeBeam != 0)
 			{
-				if (UMaterialInterface* ShaftM = LoadObject<UMaterialInterface>(
-						nullptr, TEXT("/Game/XGear/Materials/M_XG_KingShaft.M_XG_KingShaft")))
+				if (UStaticMesh* ConeSM = LoadObject<UStaticMesh>(nullptr,
+						TEXT("/Engine/BasicShapes/Cone.Cone")))
 				{
-					BeamMid = UMaterialInstanceDynamic::Create(ShaftM, this);
-					BeamMid->SetVectorParameterValue(TEXT("ShaftTint"),
-						FLinearColor(0.62f, 0.36f, 1.f));
-					BeamMid->SetScalarParameterValue(TEXT("ShaftStrength"), V62L::BeamStrength);
-					UStaticMeshComponent* Bm = NewObject<UStaticMeshComponent>(this, TEXT("GazeBeam"));
-					Bm->SetupAttachment(RootComponent);
-					Bm->RegisterComponent();
-					Bm->SetStaticMesh(ConeSM);
-					Bm->SetMaterial(0, BeamMid);
-					Bm->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-					Bm->SetCastShadow(false);
-					Bm->SetReceivesDecals(false);
-					Bm->SetUsingAbsoluteLocation(true);
-					Bm->SetUsingAbsoluteRotation(true);
-					Bm->SetUsingAbsoluteScale(true);
-					Bm->SetVisibility(GXGearGuardianEye == 3);
-					GazeBeam = Bm;
+					if (UMaterialInterface* ShaftM = LoadObject<UMaterialInterface>(
+							nullptr, TEXT("/Game/XGear/Materials/M_XG_KingShaft.M_XG_KingShaft")))
+					{
+						BeamMid = UMaterialInstanceDynamic::Create(ShaftM, this);
+						BeamMid->SetVectorParameterValue(TEXT("ShaftTint"),
+							FLinearColor(0.62f, 0.36f, 1.f));
+						BeamMid->SetScalarParameterValue(TEXT("ShaftStrength"), V62L::BeamStrength);
+						UStaticMeshComponent* Bm = NewObject<UStaticMeshComponent>(this, TEXT("GazeBeam"));
+						Bm->SetupAttachment(RootComponent);
+						Bm->RegisterComponent();
+						Bm->SetStaticMesh(ConeSM);
+						Bm->SetMaterial(0, BeamMid);
+						Bm->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+						Bm->SetCastShadow(false);
+						Bm->SetReceivesDecals(false);
+						Bm->SetUsingAbsoluteLocation(true);
+						Bm->SetUsingAbsoluteRotation(true);
+						Bm->SetUsingAbsoluteScale(true);
+						Bm->SetVisibility(GXGearGuardianEye == 3);
+						GazeBeam = Bm;
+					}
 				}
-				else
-				{
-					UE_LOG(LogTemp, Error,
-					       TEXT("[GRD-EYE] 🔴 M_XG_KingShaft が無い（10_build_f2.py 未実行）→ 光条は出さない"
-					            "（不透明材で代用すると画面を塞ぐので出さない方を選ぶ）"));
-				}
+			}
+			else
+			{
+				// 🔴 車のヘッドライト化: 空気散乱を「形が出ない量」へ絞る。
+				//   0 にはしない — 完全に 0 だと光源の存在が闇に溶けて「どこから照らされているか」
+				//   が読めなくなる（裁定が保てと言っている性質を自分で壊す）。
+				Sp->SetVolumetricScatteringIntensity(V62N::GazeVolScatterSoft);
 			}
 			// v50.1: 既定 = デカール投射（動的ライト 3 灯の除去 = 60fps 回復の主レバー）。
 			//   コーン角・到達は判定定数から**構築的に一致**（半角 cos をパラメータ化・footprint = AggroR）
@@ -333,13 +354,17 @@ void AXGearWarden::BeginPlay()
 			       //   = 「ログは正しいが描画が違う」を自分で作る形。実値を印字する）。
 			       TEXT("[GRD-EYE] %s 視線: 照射扇 ±%.0f° / **照射到達 %.0fm** ｜ 判定扇 ±%.0f° / "
 			            "判定到達 %.0fm（= AggroR・**不変**）/ 紫→捕捉=赤 / 形態=%s"
-			            " / 光条=%s — 🔴 v62-12 §2 で照射 < 判定になった（光の外でも判定には入る）"),
+			            " / 光条メッシュ=%s / 空気散乱=%.2f"
+			            " — v62-12 §2 で照射 < 判定（光の外でも判定には入る）"
+			            " / 🔴 v62-13 §1 で光を**幾何形として置かない**（当たった面で語る）"),
 			       *GetName(), V62M::GazeConeDeg, GazeReachCm() / M2CM, GRD_RearHalfDeg, AggroR(),
-			       GXGearGuardianEye == 3 ? TEXT("実スポット+光条（既定）")
+			       GXGearGuardianEye == 3 ? TEXT("実スポット（ヘッドライト型・既定）")
 			                              : (GXGearGuardianEye == 2 ? TEXT("旧スポット")
 			                                 : (GXGearGuardianEye == 1 ? TEXT("旧デカール（退役）")
 			                                    : TEXT("OFF"))),
-			       GazeBeam ? TEXT("有") : TEXT("無（M_XG_KingShaft 不在）"));
+			       // 🔴 実体の有無をそのまま言う（「退役した」と書いて実は生きている、を作らない）
+			       GazeBeam ? TEXT("🔴 有（xgear.GazeBeam 1 = 旧表現）") : TEXT("無（退役・既定）"),
+			       GazeSpot ? GazeSpot->VolumetricScatteringIntensity : -1.f);
 		}
 	}
 }

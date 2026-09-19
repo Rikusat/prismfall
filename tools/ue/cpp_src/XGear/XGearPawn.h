@@ -283,12 +283,16 @@ public:
 	//   「空を見上げるだけ」になる（v25 の画角外の穴と同型）。
 	//   1 回・操作非凍結・マウス/R/T で即キャンセル・cvar `xgear.KingGazeCam`（秒 / 0 = 無効）。
 	float KingGazeT = 0.f;
+	double GazeCancelStamp = -1.0;   // v62-13 §2: 直近のキャンセル入力時刻
 	FVector KingGazeAtW = FVector::ZeroVector;
 	float KingGazePeakPct = 0.f;      // 演出中に王が画面で占めた最大占有率[%]（情報 = 距離の文脈）
 	// 🔴 合否はこちら: 視線方向と王の方向の**角度差の最小値**[deg]。
 	//   占有率を閾値にすると幾何的に達成不能になる（降臨開始時の王は 180m 上空 = 中央でも ~0.4%）。
 	float KingGazeMinErrDeg = 999.f;
 	void StartKingGaze(const FVector& AtW);
+	// 🔴 v62-13 §2: 注視カメラのキャンセル入力があったか（王の寄りカメラが読む）。
+	//   判定条件は PollInput の bGazeCancel **ただ 1 本**（別の判定を書かない）。
+	bool HasRecentInput() const;
 	static float V62KingGazeTotal();
 	// v49 §2b.2 脱出可能性リグ（GameMode が設定 → AutoPilot 最優先で指定方向へ全速+ブースト）
 	float RigDriveT = 0.f;

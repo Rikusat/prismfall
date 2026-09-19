@@ -6176,6 +6176,12 @@ bool AXGearPawn::UseHeldSemtex(float RangeM, const FVector& DirW, const TCHAR* W
 	return true;
 }
 
+// 🔴 v62-13 §2: 直近に「注視をキャンセルする入力」があったか（王の寄りカメラが読む唯一の窓）
+bool AXGearPawn::HasRecentInput() const
+{
+	return GetWorld() && (GetWorld()->GetTimeSeconds() - GazeCancelStamp) < 0.25;
+}
+
 void AXGearPawn::StartKingGaze(const FVector& AtW)
 {
 	const float Total = V62KingGazeTotal();
@@ -6246,6 +6252,10 @@ void AXGearPawn::PollInput(float Dt)
 		KingGazeT = FMath::Min(KingGazeT, V62K::KingGazeCamEnvSec * 0.8f);
 		UE_LOG(LogTemp, Log, TEXT("[KING] 降臨の注視キャンセル（プレイヤー入力 = 主権優先）"));
 	}
+	// 🔴 v62-13 §2: 発現の注視（寄りカメラ）のキャンセルも**同じ条件**を使う。
+	//   別の判定を書くと「マウスでは戻るが R では戻らない」のような食い違いが生まれる
+	//   （判定は 1 本 = docs/56 類型A「別の駆動源を作らない」の入力版）。
+	if (bGazeCancel) { GazeCancelStamp = GetWorld()->GetTimeSeconds(); }
 	AddControllerYawInput(Dx * 1.5f);
 
 	// WASD（カメラ相対 / docs/02 §1c.5 KBM 副系）

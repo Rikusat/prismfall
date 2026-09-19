@@ -4511,24 +4511,11 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		if (GXGearKingBossNow > 0.f) { bRingActive = true; RingRadiusM = 65.f; }
 		if (AXGearKingLid* L = LidActor.Get()) { L->SetForceOpen(true); }   // 蓋が全開 = 降臨の穴
 		Announce(3, TEXT("王が降りた"));
-		// 🔴 v62-8 §5（Ric 裁定 / docs/13 §18.9 の 2 件目の例外）: 降臨の瞬間だけ王を注視する。
-		//   「操作を奪う時間は最小限」= 保持 1.6s（蓋の 2.2s より短い）・**入力は凍結しない**・
-		//   マウス/R/T で即キャンセル・セッション 1 回。ヨーも回す（王は中央 = 向いていないと空を見る）。
-		if (AXGearKing* KG = KingBoss.Get())
-		{
-			if (APlayerController* KPC = GetWorld()->GetFirstPlayerController())
-			{
-				if (AXGearPawn* KP = Cast<AXGearPawn>(KPC->GetPawn()))
-				{
-					KP->StartKingGaze(KG->BodyLoc());
-					UE_LOG(LogTemp, Warning,
-					       TEXT("[KING] 注視カメラ開始（保持 %.1fs・包絡 %.1fs×2・操作非凍結・"
-					            "キャンセル可 = docs/13 §18.9 例外 2 件目 / xgear.KingGazeCam 0 で無効）"),
-					       (GXGearKingGazeCam >= 0.f) ? GXGearKingGazeCam : V62K::KingGazeCamSec,
-					       V62K::KingGazeCamEnvSec);
-				}
-			}
-		}
+		// 🔴 v62-13 §2（Ric 実走裁定）: **1 回目（降臨の告知）の注視カメラは撤廃**。
+		//   理由 = 降臨の瞬間、王はまだ高空（180m）に居て、向きを変えても**小さくしか写らない**
+		//   （v62-8 の実測で「完璧に框めても占有 0.26%」= 見せたいものが見えていなかった）。
+		//   代わりに **2 回目 = 王本体の発現（降臨完了 → ボス戦）**で、**王に寄ったカメラ**を出す。
+		//   実装は AXGearKing 側（Phase → Boss の遷移点）。ここでは告知のみ残す。
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[KING] 🔴 降臨 t=%.0fs（ラストゴールド廃止 → 王）: 中央地面 z%.0fcm / 30s 降臨 → ボス戦"),
 		       T, Center.Z);
