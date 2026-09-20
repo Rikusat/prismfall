@@ -1338,10 +1338,46 @@ bool AXGearTurfBall::TryAbsorb(AXGearTurfBall* Incoming)
 	++FuseStage;
 	FuseFlashT = V62P::FuseFlashSec;
 	// 🔴 「2 つが 1 つになった」と**見て分かる**こと（Ric 要件）:
-	//   ①吸収の閃光 ②本体が一回り大きくなる ③光が強まる
+	//   ①吸収の閃光 ②**意匠そのものが変わる**（TURF_FUSED_01）③一回り大きい ④光が強まる
 	if (Body)
 	{
-		Body->SetWorldScale3D(Body->GetComponentScale() * V62P::FuseScaleMul);
+		// 🔴 v62-15 §1: 融合の姿は**専用資産**へ差し替える（プロキシの拡大で済ませない）。
+		//   材は**資産のまま**（再着色しない = King §3 同法）。寸法はランタイム正規化。
+		static bool bFusedTried = false;
+		static UStaticMesh* FusedSM = nullptr;
+		if (!bFusedTried)
+		{
+			bFusedTried = true;
+			FusedSM = LoadObject<UStaticMesh>(nullptr,
+				TEXT("/Game/XGear/AI/TURF_FUSED_01/TURF_FUSED_01_ai/StaticMeshes/TURF_FUSED_01_ai.TURF_FUSED_01_ai"));
+			if (FusedSM)
+			{
+				FusedSM->AddToRoot();   // 不具合39 規約: プロセス寿命キャッシュは GC ルート固定
+				const FVector Sp = FusedSM->GetBounds().BoxExtent * 2.f / M2CM;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[TURF] v62-15 TURF_FUSED_01 uasset 実測 資産寸=(%.2f, %.2f, %.2f)m"
+				            " → ランタイム正規化"), Sp.X, Sp.Y, Sp.Z);
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[TURF] v62-15 TURF_FUSED_01 なし → プロキシ拡大で続行（02 の取込を確認）"));
+			}
+		}
+		if (FusedSM)
+		{
+			Body->SetStaticMesh(FusedSM);
+			// 材は資産のまま = 上書きしない（Mid を当てない）
+			const float SpanM = FMath::Max(0.05f,
+				FusedSM->GetBounds().BoxExtent.GetMax() * 2.f / M2CM);
+			// 寸法は通常 turf と**同じ単一真実源**（TURF_BodySpanM）に融合倍率を掛ける
+			const float WantM = TURF_BodySpanM * V62P::FuseScaleMul;
+			Body->SetWorldScale3D(FVector(WantM / SpanM));
+		}
+		else
+		{
+			Body->SetWorldScale3D(Body->GetComponentScale() * V62P::FuseScaleMul);
+		}
 	}
 	if (Light)
 	{

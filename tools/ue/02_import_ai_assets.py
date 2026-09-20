@@ -77,12 +77,16 @@ KEYS = [
     # 検品 = tris 29,983〔規格 25k 超過 → Nanite に逃げず PERFW 実測で採否 = semtex/net_ball と同法〕・
     # 無彩色白・matrix 個体 ×1.8926 を conform で 1.0m へ焼き・上面マウント/下向きアームは規約位置で算出）
     "DRONE_01_std",
-    # 🔴 v46 §4: フィールドアイテム 2 種の**受け入れ枠**（Ric 生成・後日配置 = docs/46 §4）。
-    #   raw = assets/ai_models/item_speed/ITEM_SPEED_01.glb / item_net/ITEM_NET_01.glb。
-    #   到着 → 検品（0.5m conform / tris ≤15k / 無彩色）→ ai_processed へ → 下 2 行を解禁。
-    #   ※ 未到着のままここを解禁しない（欠落ゲート XG_ALLOW_MISSING_GLB を黙らせない = docs/13 §16）
-    # "ITEM_SPEED_01",
-    # "ITEM_NET_01",
+    # 🔴 v62-15 §1: フィールドアイテム 3 種（Ric 配置済み・v62-14 で検品 → 本版で取込）。
+    #   raw = assets/ai_models/items/{boost,net,turf}/。**v46 §4 の受け入れ枠をここで解禁**した
+    #   （旧枠は `item_speed/ITEM_SPEED_01` を想定していたが、実際に届いたのは
+    #     `items/boost/ITEM_BOOST_01` = パスも名も違う。枠のコメントは実態へ書き換える）。
+    #   検品（v62-14）= tris 15,250 / 14,527 / 14,744（上限 20k 内）・skin/bone/anim 0（静的）・
+    #   最大辺 1.0（正規化済み）→ **verbatim 複製**（寸法はランタイム正規化が担う = KING_01 と同法）。
+    #   🔴 原マテリアル保持（Tripo 焼き込みの単一スロット。勝手に再着色しない = King §3 同法）。
+    "ITEM_BOOST_01",   # 加速（v62-12 §4 = 空中に出て撃たれて落ちる）
+    "ITEM_NET_01",     # ネット強化（同上）
+    "TURF_FUSED_01",   # 強化 turfball（v62-14 §3 = 融合後の姿）
     # 🔴 v55 §2b: 残骸粒の破片（Ric 生成・後日配置 = docs/54 §2b）。
     #   raw = assets/ai_models/debris_shard/SHARD_01.glb
     #   規格 = **0.18m conform** / 原点 = 重心 / tris ≤8,000（最大 16 個 × 複数執行 = 同時多数）/

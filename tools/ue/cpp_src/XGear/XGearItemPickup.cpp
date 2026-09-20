@@ -42,6 +42,10 @@ AXGearItemPickup::AXGearItemPickup()
 // 🔴 v46 §4 受け入れ経路: 中身の 3D（Ric 生成の glb → 02 KEYS → uasset）。到着までは
 //   エンジンプロキシで続行 — ただし [ITEM] 起動ログで機械判別（「黙ってプロキシ」を踏まない）。
 //   規格 = 0.5m conform / 原点=重心 / tris ≤15k / 無彩色発光（色は容器の蛍光黄緑が担う）。
+// 🔴 v62-15 §1: 受け入れ枠（v46 §4）を実資産で解禁した。
+//   旧枠は `ITEM_SPEED_01` を想定していたが、届いたのは **ITEM_BOOST_01**（名もパスも違う）。
+//   **ログ名も含めて実名へ揃える**（プロキシ残置ゼロ = 「登録・マテリアル・ログ名・非表示アクタ」）。
+//   材は**資産のまま**（Tripo 焼き込み = 継ぎ目・面が読める。King §3 と同法で再着色しない）。
 static UStaticMesh* ResolveItemContentMesh(EXGearItemKind K)
 {
 	static bool bLoaded[3] = {false, false, false};
@@ -53,7 +57,7 @@ static UStaticMesh* ResolveItemContentMesh(EXGearItemKind K)
 	}
 	bLoaded[I] = true;
 	const TCHAR* P = (I == 0)
-		? TEXT("/Game/XGear/AI/ITEM_SPEED_01/ITEM_SPEED_01_ai/StaticMeshes/ITEM_SPEED_01_ai.ITEM_SPEED_01_ai")
+		? TEXT("/Game/XGear/AI/ITEM_BOOST_01/ITEM_BOOST_01_ai/StaticMeshes/ITEM_BOOST_01_ai.ITEM_BOOST_01_ai")
 		: (I == 1)
 		? TEXT("/Game/XGear/AI/ITEM_NET_01/ITEM_NET_01_ai/StaticMeshes/ITEM_NET_01_ai.ITEM_NET_01_ai")
 		: TEXT("/Game/XGear/AI/ITEM_MASH_02/ITEM_MASH_02_ai/StaticMeshes/ITEM_MASH_02_ai.ITEM_MASH_02_ai");
@@ -63,7 +67,7 @@ static UStaticMesh* ResolveItemContentMesh(EXGearItemKind K)
 		const FVector Span = SM->GetBounds().BoxExtent * 2.f / M2CM;
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[ITEM] glb 中身 %s uasset 実測 資産寸=(%.2f, %.2f, %.2f)m → ランタイム正規化 0.5m"),
-		       I == 0 ? TEXT("ITEM_SPEED_01") : (I == 1 ? TEXT("ITEM_NET_01") : TEXT("ITEM_MASH_02")), Span.X, Span.Y, Span.Z);
+		       I == 0 ? TEXT("ITEM_BOOST_01") : (I == 1 ? TEXT("ITEM_NET_01") : TEXT("ITEM_MASH_02")), Span.X, Span.Y, Span.Z);
 		Cached[I] = SM;
 		return SM;
 	}

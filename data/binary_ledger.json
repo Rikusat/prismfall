@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 157,
-  "total_bytes": 8411462240
+  "count": 163,
+  "total_bytes": 8429754944
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -558,6 +558,30 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/items/boost/ITEM_BOOST_01.glb": {
+   "bytes": 2136128,
+   "sha256": "b8ffb01228ef285cb309471603a48e8e4b740278e16d4af353410f9a5f76212d",
+   "head_sha256": "7162657830103d76fe4dd4a04bcdc59e3013ba181c9ae18cf9cec5d2dae7214e",
+   "tail_sha256": "c10737439b99212e1e90396b198b69ec3ad640e45e3a10547e8c815a668ab285",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/items/net/ITEM_NET_01.glb": {
+   "bytes": 4602836,
+   "sha256": "4dacb4447e9bab36d9549a85e650f2b679763ea63de4f32587d78af81e230715",
+   "head_sha256": "d785fce7aa672024975da9451540e6b393ada5ce7be5fcf447c9c8e2b235182d",
+   "tail_sha256": "7ac7fa4860d40c4241dfd138cad9d10ddfddcffc7a2cffce58079ebe87fc003f",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/items/turf/TURF_FUSED_01.glb": {
+   "bytes": 2407388,
+   "sha256": "4a5c9ac24adceda420c2e7bcbb74d39a7894c8b5768d1bbc69d03fd6d987d122",
+   "head_sha256": "55d5febb716b6e763a2f32eeef9ac600215760b04932471211fea53428dda118",
+   "tail_sha256": "cf94379dc1197159d3d973ef5cfa4739cd17696c2d088c429e47e876b7cd6d05",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/king/KING_01.glb": {
    "bytes": 10354724,
    "sha256": "2b719eac8d8f50764aab17d928ba1143e4cf094b371b1dd146051561a21f7fb9",
@@ -740,11 +764,27 @@
    "class": "build",
    "recover": "conform"
   },
+  "assets/ai_processed/ITEM_BOOST_01_ai.glb": {
+   "bytes": 2136128,
+   "sha256": "b8ffb01228ef285cb309471603a48e8e4b740278e16d4af353410f9a5f76212d",
+   "head_sha256": "7162657830103d76fe4dd4a04bcdc59e3013ba181c9ae18cf9cec5d2dae7214e",
+   "tail_sha256": "c10737439b99212e1e90396b198b69ec3ad640e45e3a10547e8c815a668ab285",
+   "class": "build",
+   "recover": "conform"
+  },
   "assets/ai_processed/ITEM_MASH_02_ai.glb": {
    "bytes": 58752480,
    "sha256": "466e8e1c530c0230d878488e40f5b52ed7c30b355ab404d152b80937adb388db",
    "head_sha256": "2e81618edb4e8eed014b106782f3f6bf2604bfa41fc87e4f5a2f7093fd42d835",
    "tail_sha256": "36e4352d1f2bcabd37cf96ae47b57f484782fcb9395408b1c95ace4c7782ec6c",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/ITEM_NET_01_ai.glb": {
+   "bytes": 4602836,
+   "sha256": "4dacb4447e9bab36d9549a85e650f2b679763ea63de4f32587d78af81e230715",
+   "head_sha256": "d785fce7aa672024975da9451540e6b393ada5ce7be5fcf447c9c8e2b235182d",
+   "tail_sha256": "7ac7fa4860d40c4241dfd138cad9d10ddfddcffc7a2cffce58079ebe87fc003f",
    "class": "build",
    "recover": "conform"
   },
@@ -958,6 +998,14 @@
    "sha256": "2b147b95f849806f73ddbef4dcc026d4f6c45179eda91ccd3cf2cdf484b11e0c",
    "head_sha256": "31717162b9bd4c0ddb9e2237986edb416e1ad2eb12709c75cc82412cc8425710",
    "tail_sha256": "5895287d390769165179834ad8eddc5494916f36e8473fd54a18342004a379f3",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/TURF_FUSED_01_ai.glb": {
+   "bytes": 2407388,
+   "sha256": "4a5c9ac24adceda420c2e7bcbb74d39a7894c8b5768d1bbc69d03fd6d987d122",
+   "head_sha256": "55d5febb716b6e763a2f32eeef9ac600215760b04932471211fea53428dda118",
+   "tail_sha256": "cf94379dc1197159d3d973ef5cfa4739cd17696c2d088c429e47e876b7cd6d05",
    "class": "build",
    "recover": "conform"
   },

@@ -616,6 +616,47 @@ void AXGearF1GameMode::LogVisualSlotIdentity()
 	Check(TEXT("マッシュ"),
 	      TEXT("/Game/XGear/AI/ITEM_MASH_02/ITEM_MASH_02_ai/StaticMeshes/ITEM_MASH_02_ai.ITEM_MASH_02_ai"),
 	      TEXT("ITEM_MASH_02"), TEXT(""));
+	// 🔴 v62-15 §1: アイテム 3 種（Ric 配置 → 本版で取込）。**パス照合 + 幾何照合値の記録**。
+	//   禁止キーに旧プロキシ／旧枠の名を入れる = 「解禁したのに古い物が来ている」を機械で弾く。
+	Check(TEXT("加速"),
+	      TEXT("/Game/XGear/AI/ITEM_BOOST_01/ITEM_BOOST_01_ai/StaticMeshes/ITEM_BOOST_01_ai.ITEM_BOOST_01_ai"),
+	      TEXT("ITEM_BOOST_01"), TEXT("ITEM_SPEED_01"));
+	Check(TEXT("ネット強化"),
+	      TEXT("/Game/XGear/AI/ITEM_NET_01/ITEM_NET_01_ai/StaticMeshes/ITEM_NET_01_ai.ITEM_NET_01_ai"),
+	      TEXT("ITEM_NET_01"), TEXT("NET_BALL_01"));
+	Check(TEXT("強化turf"),
+	      TEXT("/Game/XGear/AI/TURF_FUSED_01/TURF_FUSED_01_ai/StaticMeshes/TURF_FUSED_01_ai.TURF_FUSED_01_ai"),
+	      TEXT("TURF_FUSED_01"), TEXT("TURF_01_std"));
+	// 🔴 幾何照合値（差し渡し・長軸比・材スロット）を**実測して記録**する。
+	//   パスが合っていても中身が別物、を防ぐ（v62 §1a 不具合63 の一般形）。
+	{
+		const TCHAR* Ps[3] = {
+			TEXT("/Game/XGear/AI/ITEM_BOOST_01/ITEM_BOOST_01_ai/StaticMeshes/ITEM_BOOST_01_ai.ITEM_BOOST_01_ai"),
+			TEXT("/Game/XGear/AI/ITEM_NET_01/ITEM_NET_01_ai/StaticMeshes/ITEM_NET_01_ai.ITEM_NET_01_ai"),
+			TEXT("/Game/XGear/AI/TURF_FUSED_01/TURF_FUSED_01_ai/StaticMeshes/TURF_FUSED_01_ai.TURF_FUSED_01_ai")};
+		const TCHAR* Ns[3] = {TEXT("ITEM_BOOST_01"), TEXT("ITEM_NET_01"), TEXT("TURF_FUSED_01")};
+		for (int32 i = 0; i < 3; ++i)
+		{
+			UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, Ps[i]);
+			if (!M)
+			{
+				UE_LOG(LogTemp, Error,
+				       TEXT("[FEAT] v62-15 幾何照合 %s = 🔴 uasset 不在（02 の取込が通っていない）"), Ns[i]);
+				continue;
+			}
+			const FVector Ext = M->GetBounds().BoxExtent;
+			const float LoM = Ext.GetMax() * 2.f / M2CM;
+			const float SmM = Ext.GetMin() * 2.f / M2CM;
+			const float Ratio = (SmM > 0.001f) ? (LoM / SmM) : 0.f;
+			// 🔴 球体禁止法の一次判定（形でなく比で見る）: 縦横比 0.85〜1.18 の「まん丸」を疑う。
+			//   最終判定は至近 4m の実写（C-18 の轍を踏まない = 機械だけで ✅ にしない）。
+			const bool bBallish = (Ratio >= 0.85f && Ratio <= 1.18f);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FEAT] v62-15 幾何照合 %-14s 差し渡し %.3fm / 長軸比 %.2f / 材スロット %d%s"),
+			       Ns[i], LoM, Ratio, M->GetStaticMaterials().Num(),
+			       bBallish ? TEXT(" ⚠ 比が球域（至近実写で継ぎ目が読めるか要確認）") : TEXT(""));
+		}
+	}
 	// 🔴 v62-6 王の宝珠（意匠差し替え）: 描画メッシュ = KING_ORB_01 の実体を幾何で照合（SHARD/Cone 退役）。
 	Check(TEXT("王の宝珠"),
 	      TEXT("/Game/XGear/AI/KING_ORB_01/KING_ORB_01_ai/StaticMeshes/KING_ORB_01_ai.KING_ORB_01_ai"),
@@ -5665,11 +5706,26 @@ void AXGearF1GameMode::TickV43(float Dt)
 					{
 						INet->SetKind(EXGearItemKind::Net);
 					}
-					// v46.1: 機雷は製品から全撤去（球体禁止法）→ ギャラリーからも除外（3 種構成）
+					// 🔴 v62-15 §2: **強化 turfball（TURF_FUSED_01）もギャラリーへ**。
+					//   至近 4m で 3 種そろって「光る球に見えないか」を同じ構図で判定するため
+					//   （C-18 = セムテックスの「継ぎ目は読めるが外形が丸い」を繰り返さない）。
+					if (AXGearTurfBall* TF = GetWorld()->SpawnActor<AXGearTurfBall>(
+							AXGearTurfBall::StaticClass(), SpotAt(2.4f), FRotator::ZeroRotator, GSP))
+					{
+						bool bOk = false;
+						const TArray<FTurfDef>& Ds = XGearTurf::Registry(bOk);
+						if (bOk && Ds.Num())
+						{
+							TF->Setup(nullptr, Ds[0], FVector::ZeroVector, 0.f);
+						}
+						TF->MakeStealGuard(nullptr);   // 縄張り FSM を通さずその場に置く
+						TF->TryAbsorb(nullptr);        // 融合させて **TURF_FUSED_01 の姿**にする
+					}
+					// v46.1: 機雷は製品から全撤去（球体禁止法）→ ギャラリーからも除外
 					UE_LOG(LogTemp, Warning,
-					       TEXT("[GALLERY] 至近 4m に整列: semtex / item加速 / itemネット"
+					       TEXT("[GALLERY] 至近 4m に整列: semtex / item加速 / itemネット / **強化turf**"
 					            "（同時刻ショット → glow_check --near で「形を呑む白飛び」を機械判定 / "
-					            "turf・ドローンは各専用リグが担う = docs/13 §19 / 機雷は v46.1 撤去済み）"));
+					            "ドローンは専用リグが担う = docs/13 §19 / 機雷は v46.1 撤去済み）"));
 				}
 			}
 		}
