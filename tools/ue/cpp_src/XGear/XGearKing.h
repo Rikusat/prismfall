@@ -109,7 +109,8 @@ protected:
 	float PhaseT = 0.f;
 	// v62-13 §2: 発現の寄りカメラ
 	TWeakObjectPtr<class ACameraActor> RevealCam;
-	float RevealCamT = 0.f;        // 現フェーズ経過
+	float RevealCamT = 0.f;
+	bool  bRevealStarted = false;   // v62-14 §4: 降臨開始で 1 回だけ注視を始める        // 現フェーズ経過
 	float LifeT = 0.f;         // 降臨からの総経過
 	float BobT = 0.f;
 	float EyeSpanCm = 200.f;   // 眼まわりの寸法（バウンズ由来）

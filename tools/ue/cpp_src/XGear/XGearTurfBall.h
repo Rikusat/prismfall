@@ -112,6 +112,14 @@ public:
 	// 🔴 v62-12 §5（Ric 裁定 = 盗みの応酬）: 射出者の真下に置き、横取りに来た機体へ反撃する個体にする。
 	//   🔴 死の経路 = 執行のみ は不変 — 反撃は **HP を削らない**（押し出しと減速だけ）。
 	void MakeStealGuard(class AXGearPawn* Master);
+	// 🔴 v62-14 §3（Ric 裁定 = 縄張りの共犯関係）: 同じ縄張り内で射出された個体を**吸収**し、
+	//   攻撃機構を備えた強化 turfball になる。吸収できたら true（呼び手は新個体を捨てる）。
+	//   🔴 死の経路 = 執行のみ は不変（強化しても HP は削らない）。
+	bool TryAbsorb(class AXGearTurfBall* Incoming);
+	bool IsFused() const { return FuseStage > 0; }
+	// v62-14 §3: ドローン随伴のシールドポッドか（縄張りではないので融合の host にしない）
+	bool IsShieldPod() const { return SeekDrone.IsValid() || bPodAttached; }
+	float GuardRangeM() const;   // 反撃半径（通常 / 強化で変わる = 値の出口を 1 本にする）
 	void PodFizzle(const TCHAR* Why);
 	void TickShieldPod(float Dt);
 	TWeakObjectPtr<class AXGearCaptureDrone> SeekDrone;
@@ -154,6 +162,9 @@ private:
 	float GuardCdT = 0.f;
 	TWeakObjectPtr<class AXGearPawn> GuardMaster;
 	int32 GuardHits = 0;
+	// v62-14 §3: 融合
+	int32 FuseStage = 0;        // 0 = 通常 / 1..FuseMaxStage = 強化
+	float FuseFlashT = 0.f;     // 吸収の閃光（読み取りの合図）
 	void TickStealGuard(float Dt);
 	TSet<uint32> Contributors;            // 🔴 インスタンス単位（アクタと共に消える）
 	TSet<uint32> SeenInside;              // 侵入検知の edge 用

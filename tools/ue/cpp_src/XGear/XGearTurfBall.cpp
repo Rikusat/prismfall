@@ -1242,6 +1242,12 @@ void AXGearTurfBall::MakeStealGuard(AXGearPawn* Master)
 	GuardMaster = Master;
 	GuardCdT = 0.f;
 	if (Pillar) { Pillar->SetVisibility(false); }   // 光柱は「格」の告知 = 護衛球は掲げない
+	// 🔴 v62-14 §2（Ric 実走裁定 = **空中滞在が正**）: 護衛球も通常 turf と同じ高さへ上げる。
+	//   真因（コードで確定）= v62-12 §5 の護衛球は `TickStealGuard` で早期 return しており、
+	//   通常 turf が通る **Ascend 相（BaseZCm + HeightM まで上昇）を丸ごと飛ばしていた**。
+	//   そのため「敵の発射機由来 = 空中 / 自機のシールド随伴 = 地面」という差異が出ていた。
+	//   → 射出者の真下という **水平位置は v62-12 §5 のまま**、そこで**空中に留まる**。
+	BaseZCm = GetActorLocation().Z;
 }
 
 void AXGearTurfBall::TickStealGuard(float Dt)
@@ -1249,6 +1255,13 @@ void AXGearTurfBall::TickStealGuard(float Dt)
 	AliveSec += Dt;
 	PhaseT += Dt;
 	GuardCdT = FMath::Max(0.f, GuardCdT - Dt);
+	// 🔴 v62-14 §2: 空中へ上げる（通常 turf の Ascend と**同じ式・同じ高さ**を使う =
+	//   「敵のは浮くのに自分のは浮かない」を構造的に消す。別の上げ方を書かない）。
+	{
+		FVector L = GetActorLocation();
+		L.Z = FMath::FInterpTo(L.Z, BaseZCm + St().HeightM * M2CM, Dt, 6.f);
+		SetActorLocation(L);
+	}
 	// 主が消えた / 主のシールドが尽きた = 護衛の意味が無いので退場（残り続けて場を汚さない）
 	AXGearPawn* M = GuardMaster.Get();
 	if (!M || M->IsDying() || AliveSec > TURF_ShieldSec)
@@ -1271,7 +1284,7 @@ void AXGearTurfBall::TickStealGuard(float Dt)
 		}
 		const FVector Here = GetActorLocation();
 		const float D = FVector::Dist2D(P->GetActorLocation(), Here) / M2CM;
-		if (D > V62M::TurfGuardRM)
+		if (D > GuardRangeM())
 		{
 			continue;
 		}
@@ -1280,9 +1293,13 @@ void AXGearTurfBall::TickStealGuard(float Dt)
 		Push = Push.GetSafeNormal();
 		if (Push.IsNearlyZero()) { Push = FVector(1.f, 0.f, 0.f); }
 		// 🔴 HP は削らない。押し出し + 減速のみ（既存の族に載せる = 新しい死因を作らない）
-		P->ApplyPushback(Push, V62M::TurfGuardKB);
-		P->ApplyTurfSlow(V62M::TurfGuardSlow, V62M::TurfGuardSlowSec, TEXT("護衛球"));
-		GuardCdT = V62M::TurfGuardCd;
+		// 🔴 v62-14 §3: 強化個体は**攻撃が増す**（押出・減速・手数）。HP は依然として削らない。
+		const bool bF = IsFused();
+		P->ApplyPushback(Push, bF ? V62P::FusedGuardKB : V62M::TurfGuardKB);
+		P->ApplyTurfSlow(bF ? V62P::FusedSlow : V62M::TurfGuardSlow,
+		                 bF ? V62P::FusedSlowSec : V62M::TurfGuardSlowSec,
+		                 bF ? TEXT("強化護衛球") : TEXT("護衛球"));
+		GuardCdT = bF ? V62P::FusedGuardCd : V62M::TurfGuardCd;
 		++GuardHits;
 		if (GuardHits <= 3)
 		{
@@ -1293,4 +1310,50 @@ void AXGearTurfBall::TickStealGuard(float Dt)
 		}
 		break;
 	}
+}
+
+// ================= 🔴 v62-14 §3: 融合強化（縄張りの共犯関係）=================
+float AXGearTurfBall::GuardRangeM() const
+{
+	return IsFused() ? V62P::FusedGuardRM : V62M::TurfGuardRM;
+}
+
+bool AXGearTurfBall::TryAbsorb(AXGearTurfBall* Incoming)
+{
+	// Incoming は「吸われる個体」（未生成なら nullptr 可 = 射出を吸収に振り替える経路）
+	if (!IsValid(this))
+	{
+		return false;
+	}
+	if (FuseStage >= V62P::FuseMaxStage)
+	{
+		return false;   // 上限（CFG・初期は 1 段）に達している = これ以上は吸わない
+	}
+	// 同じ**縄張りの内**か（既存個体の範囲で判定する = 「縄張り内で射出した」の定義そのもの）
+	if (Incoming)
+	{
+		const float D = FVector::Dist2D(Incoming->GetActorLocation(), GetActorLocation()) / M2CM;
+		if (D > StageRangeM() * V62P::FuseRangeMul) { return false; }
+	}
+	++FuseStage;
+	FuseFlashT = V62P::FuseFlashSec;
+	// 🔴 「2 つが 1 つになった」と**見て分かる**こと（Ric 要件）:
+	//   ①吸収の閃光 ②本体が一回り大きくなる ③光が強まる
+	if (Body)
+	{
+		Body->SetWorldScale3D(Body->GetComponentScale() * V62P::FuseScaleMul);
+	}
+	if (Light)
+	{
+		LightIEff *= 1.5f;
+		Light->SetIntensity(LightIEff);
+	}
+	AXGearShardBurst::SpawnBurst(GetWorld(), GetActorLocation(),
+	                             FLinearColor(1.4f, 0.9f, 2.2f), 0.6f, nullptr, 40.f, 1.4f);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[TURF] v62-14 §3 融合: %s が %s を吸収 → 強化 %d 段"
+	            "（反撃 %.0fm / 押出 %.0fm/s / 減速 ×%.2f / CD %.1fs・**HP は削らない**）"),
+	       *GetName(), Incoming ? *Incoming->GetName() : TEXT("射出分"), FuseStage,
+	       V62P::FusedGuardRM, V62P::FusedGuardKB, V62P::FusedSlow, V62P::FusedGuardCd);
+	return true;
 }

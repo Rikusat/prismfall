@@ -523,6 +523,12 @@ void AXGearKing::Tick(float Dt)
 	{
 	case EKingPhase::Descend:
 	{
+		// 🔴 v62-14 §4: **上空から出てくるところ**を注視し、降下の軌跡を追う。
+		if (!bRevealStarted)
+		{
+			bRevealStarted = true;
+			StartBossRevealCam();
+		}
 		const float K = FMath::Clamp(PhaseT / V62K::KingDescendSec, 0.f, 1.f);
 		const float Ke = 1.f - FMath::Square(1.f - K);   // ease-out（重々しく降りる）
 		const FVector L = GetActorLocation();
@@ -533,11 +539,13 @@ void AXGearKing::Tick(float Dt)
 			PhaseT = 0.f;
 			SpawnOrbs();
 			UE_LOG(LogTemp, Warning, TEXT("[KING] 降臨完了 → ボス戦（宝珠が的・視線が巡回）"));
-			// 🔴 v62-13 §2（Ric 実走裁定）: **2 回目の注視 = ここ**（王本体の発現）。
+			// 🔴 v62-14 §4（Ric 裁定）: 注視は**降臨の開始**で始まり降下を追尾する（下の Descend 参照）。
+			//   ここ（降臨完了）での開始は v62-13 の実装。上空から出てくる所を見せられないので移した。
+			// 🔴 v62-13 §2: （旧）2 回目の注視 = ここ（王本体の発現）。
 			//   1 回目（降臨の告知）は撤廃した — 高空の王は框めても小さくしか写らないため。
 			//   ここでは**王に寄ったカメラ**（16m = 視角 53°・FOV 90° の約 6 割）を出し、
 			//   威容が画面を占める状態にする。操作を奪う時間は最小限・入力で即キャンセル。
-			StartBossRevealCam();
+			// StartBossRevealCam();   // v62-14 §4 で降臨開始へ移動
 		}
 		break;
 	}
@@ -663,6 +671,21 @@ void AXGearKing::TickBossRevealCam(float Dt)
 		{
 			bCancel = XP->HasRecentInput();
 		}
+	}
+	// 🔴 v62-14 §4: **降下を追尾する**（王は降りるので、固定カメラだと framing から外れる）。
+	//   距離・向きの決め方は開始時と**同じ式**を使う（別の framing ロジックを書かない）。
+	if (ACameraActor* C = RevealCam.Get())
+	{
+		const FVector KingC = BodyLoc();
+		FVector Away = C->GetActorLocation() - KingC;
+		Away.Z = 0.f;
+		Away = Away.GetSafeNormal();
+		if (Away.IsNearlyZero()) { Away = FVector(1.f, 0.f, 0.f); }
+		const FVector Want = KingC + Away * V62N::KingGaze2DistM * M2CM
+			+ FVector(0.f, 0.f, V62N::KingGaze2RiseM * M2CM);
+		// 追従は補間（カットしない・王の落下に貼り付きすぎない）
+		C->SetActorLocation(FMath::VInterpTo(C->GetActorLocation(), Want, Dt, 3.5f));
+		C->SetActorRotation((KingC - C->GetActorLocation()).Rotation());
 	}
 	RevealCamT -= Dt;
 	if (RevealCamT <= 0.f || bCancel)

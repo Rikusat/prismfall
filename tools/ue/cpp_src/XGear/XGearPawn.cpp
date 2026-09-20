@@ -7883,6 +7883,40 @@ void AXGearPawn::TryLaunchTurf(const TCHAR* Why, float LaunchRMOverride)
 	//   🔴 死の経路 = 執行のみ は**不変**。反撃は HP を削らず、押し出しと減速だけ
 	//     （FLIP/MASH の阻害族ではなく、既存の TurfSlow と同じ族に載せる）。
 	{
+		// 🔴 v62-14 §3（Ric 裁定 = 縄張りの共犯関係）: **同じ縄張り内なら既存個体へ吸収させる**。
+		//   新しい球を増やすのではなく、既に在る縄張りが**濃くなる**。
+		//   吸収できたらここで終える（護衛球は増やさない = 場が球だらけにならない）。
+		{
+			AXGearTurfBall* Host = nullptr;
+			float BestD = 1e18f;
+			for (TActorIterator<AXGearTurfBall> Ti(GetWorld()); Ti; ++Ti)
+			{
+				AXGearTurfBall* B = *Ti;
+				// 🔴 v62-14 §3 の絞り込み（実測で是正）: 初版は**シールドポッドまで吸収対象**にしたため、
+				//   ほぼ全ての射出が融合に化けて **護衛球が一度も出なくなった**（実測 融合 74 / 護衛 0）。
+				//   Ric の「同じ**縄張り**内」= 地上/滞空して縄張りを張っている個体のこと。
+				//   ドローンに随伴中のポッドは縄張りではないので host にしない。
+				if (!B || !B->IsConsumable()) { continue; }
+				if (B->IsShieldPod()) { continue; }
+				const float HostD = FVector::Dist2D(B->GetActorLocation(), GetActorLocation()) / M2CM;
+				if (HostD <= B->StageRangeM() * V62P::FuseRangeMul && HostD < BestD)
+				{
+					BestD = HostD; Host = B;
+				}
+			}
+			if (Host)
+			{
+				// 吸収の入力側は「射出しようとした個体」= まだ生成していないので this を渡さない。
+				// Host 側で段階を上げ、視覚（閃光・拡大・増光）で「2 つが 1 つ」を見せる。
+				if (Host->TryAbsorb(nullptr))
+				{
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[TURF] v62-14 §3 縄張り内の射出 → 既存個体へ吸収（%.1fm / 護衛球は増やさない）"),
+					       BestD);
+					return;
+				}
+			}
+		}
 		FActorSpawnParameters GP;
 		GP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (AXGearTurfBall* Guard = GetWorld()->SpawnActor<AXGearTurfBall>(
