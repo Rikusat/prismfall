@@ -149,6 +149,9 @@ private:
 	// 🔴 v62-12 §2: 視線ライトの到達[cm]。**判定（AggroR）とは独立の見えの値**
 	//   （cvar xgear.GazeReach で上書き・-2 以下で v62-8 の AggroR×1.35 へロールバック）
 	float GazeReachCm() const;
+	// v62-16 宿題C: 足跡ログの重複抑止（実効値が変わった時だけ出す）
+	float LoggedFootPitch = -1.f;
+	float LoggedFootReach = -1.f;
 	// 🔴 不具合28 要求1: 遷移には**必ず理由を添える**。理由なき遷移ログは往復の解析に使えない。
 	void SetState(EWardenState NewState, const TCHAR* Why);
 	void MoveTowards(const FVector& TargetLoc, float SpeedMps, float Dt);

@@ -49,6 +49,17 @@ static FAutoConsoleVariableRef CVarXGearGuardianOneShot(
 //        原理的にこれを語れない。実ライト + 眼から伸びる光条コーンだけがそれを語れる。
 //   太陽を消して唯一の方向光になるので強度・到達も強化する（V62L::GazeLm / GazeReachMul）。
 // 🔴 v62-12 §2: 視線ライトの到達[m]。負 = v62-8 の挙動（AggroR × GazeReachMul）へロールバック。
+// 🔴 v62-16 宿題C: 視線の**軸俯角**の倍率。床の足跡の遠端を決めるのはここ（半径ではない）。
+//   0 以下 = CFG 既定（V62Q::GazePitchMul）。大きいほど深く（= 足跡が手前に来る）。
+//   幾何（取付高 6.0m・半頂角 ±38°）:
+//     倍率 1.15（現行）→ 軸 62.1° → 足跡の遠端 **13.4m**
+//     倍率 1.35（v62-12/14 承認帯・±42°/到達14m）→ 軸 72.9° → 遠端 **10.0m**
+//     倍率 1.40 + 到達 20m → 軸 75.6° → 遠端 **7.8m**（案B）
+static float GXGearGazePitch = 0.f;
+static FAutoConsoleVariableRef CVarXGearGazePitch(
+	TEXT("xgear.GazePitch"), GXGearGazePitch,
+	TEXT("v62-16 視線の軸俯角の倍率（0以下=CFG既定 1.15）。大きいほど深く = 足跡が手前に来る"),
+	ECVF_Default);
 static float GXGearGazeReach = -1.f;
 static FAutoConsoleVariableRef CVarXGearGazeReach(
 	TEXT("xgear.GazeReach"), GXGearGazeReach,
@@ -141,6 +152,12 @@ float AXGearWarden::AggroR() const { return AggroRangeM > 0.f ? AggroRangeM : Wa
 float XGearGazeLm()
 {
 	return (GXGearGazeLm >= 0.f) ? GXGearGazeLm : V62Q::GazeLmStage;
+}
+
+// v62-16 宿題C: 軸俯角の実効倍率（cvar > CFG）
+static float XGearGazePitchMul()
+{
+	return (GXGearGazePitch > 0.f) ? GXGearGazePitch : XGearTuning::V62Q::GazePitchMul;
 }
 
 float AXGearWarden::GazeReachCm() const
@@ -279,7 +296,7 @@ void AXGearWarden::BeginPlay()
 			Sp->SetRelativeLocation(FVector(0.f, 0.f, V49::EyeHeightM * M2CM));
 						// 🔴 v62-16 ■1: 軸を**深く**して床を狙う（-54° → -62°）。
 			//   浅い軸のままだとコーン上端が減衰内に床を持てず、光が空中で消える。
-			Sp->SetRelativeRotation(FRotator(-GRD_RearHalfDeg * 0.9f * V62Q::GazePitchMul, 0.f, 0.f));
+			Sp->SetRelativeRotation(FRotator(-GRD_RearHalfDeg * 0.9f * XGearGazePitchMul(), 0.f, 0.f));
 			// 🔴 v62-12 §2（Ric 実走裁定 = 範囲が広すぎる → 大幅に縮小）
 			//   v62-8 まで: 角 ±GRD_RearHalfDeg(60°) / 到達 AggroR × 1.35。
 			//   v62-12 から: 角 V62M::GazeConeDeg(34°) / 到達 **V62M::GazeReachM(14m) 固定**
@@ -374,6 +391,29 @@ void AXGearWarden::BeginPlay()
 				// v50.2: 自身のメッシュはデカールを**受けない**（二重の保険）
 				if (Mesh) { Mesh->SetReceivesDecals(false); }
 				if (SkelMesh) { SkelMesh->SetReceivesDecals(false); }
+			}
+			// 🔴 v62-16 宿題C: **床の足跡**を幾何で出す（Ric 裁定「足元より先くらい・とにかく狭く」の対象）。
+			//   足跡を決めるのは減衰半径ではなく**軸俯角**である。
+			//   取付高 h・軸俯角 p・半頂角 c のとき、俯角 a のレイは水平距離 h/tan(a) で接地する
+			//   （ただしレイ長 h/sin(a) が到達を超えたら**床に届かない**）。
+			{
+				const float H = XGearTuning::V49::EyeHeightM;
+				const float P = XGearTuning::GRD_RearHalfDeg * 0.9f * XGearGazePitchMul();
+				const float C = XGearTuning::V62Q::GazeConeDeg;
+				const float ReachM = GazeReachCm() / M2CM;
+				auto Ground = [H, ReachM](float ADeg) -> float
+				{
+					if (ADeg <= 0.5f) { return -1.f; }                     // 水平以上 = 接地しない
+					const float R = H / FMath::Sin(FMath::DegreesToRadians(ADeg));
+					if (R > ReachM) { return -2.f; }                        // 減衰で打ち切り
+					return H / FMath::Tan(FMath::DegreesToRadians(ADeg));
+				};
+				const float Near = Ground(P + C), Axis = Ground(P), Far = Ground(P - C);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[GRD-EYE-FOOT] %s 床の足跡: 近端 %.1fm / 軸 %.1fm / **遠端 %.1fm**"
+				            "（取付高 %.1fm・軸俯角 %.1f°・半頂角 ±%.0f°・到達 %.0fm）"
+				            " — 負値 = -1 水平以上 / -2 減衰で床に届かず"),
+				       *GetName(), Near, Axis, Far, H, P, C, ReachM);
 			}
 			UE_LOG(LogTemp, Warning,
 			       // 🔴 v62-12 §2: ログも**実際に設定した値**を出す（旧ログは ±60°/×1.35 を
@@ -1606,7 +1646,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		if (GRigOwner.Get() == this)
 		{
 			const FVector Me = GetActorLocation();
-			const FRotator Aim(-GRD_RearHalfDeg * 0.9f * V62Q::GazePitchMul, GetActorRotation().Yaw, 0.f);
+			const FRotator Aim(-GRD_RearHalfDeg * 0.9f * XGearGazePitchMul(), GetActorRotation().Yaw, 0.f);
 			const FVector Dir = Aim.Vector();
 			// 背後やや上から、照射先（足元〜到達）を見下ろす
 			const FVector CamP = Me - Dir * 9.f * M2CM + FVector(0.f, 0.f, 6.f * M2CM);
@@ -1729,6 +1769,35 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		{
 			GazeSpot->SetIntensity(XGearGazeLm());
 		}
+		// 🔴 v62-16 宿題C: 軸俯角も実行時 cvar に追従させ、**実効値が変わったら足跡を出し直す**。
+		//   構築時に 1 回だけ出すログは -ExecCmds 適用前に確定してしまい、
+		//   「cvar を入れたのにログが旧値を言い続ける」= v62-12 で直したのと同じ形を再生産する。
+		const float PitchNow = GRD_RearHalfDeg * 0.9f * XGearGazePitchMul();
+		const float ReachNow = GazeReachCm() / M2CM;
+		if (!FMath::IsNearlyEqual(GazeSpot->GetRelativeRotation().Pitch, -PitchNow, 0.05f))
+		{
+			GazeSpot->SetRelativeRotation(FRotator(-PitchNow, 0.f, 0.f));
+		}
+		if (!FMath::IsNearlyEqual(LoggedFootPitch, PitchNow, 0.05f)
+		    || !FMath::IsNearlyEqual(LoggedFootReach, ReachNow, 0.5f))
+		{
+			LoggedFootPitch = PitchNow;
+			LoggedFootReach = ReachNow;
+			const float H = V49::EyeHeightM;
+			const float C = V62Q::GazeConeDeg;
+			auto Ground = [H, ReachNow](float ADeg) -> float
+			{
+				if (ADeg <= 0.5f) { return -1.f; }
+				const float R = H / FMath::Sin(FMath::DegreesToRadians(ADeg));
+				if (R > ReachNow) { return -2.f; }
+				return H / FMath::Tan(FMath::DegreesToRadians(ADeg));
+			};
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GRD-EYE-FOOT] %s **実効** 床の足跡: 近端 %.1fm / 軸 %.1fm / **遠端 %.1fm**"
+			            "（取付高 %.1fm・軸俯角 %.1f°・半頂角 ±%.0f°・到達 %.0fm）"),
+			       *GetName(), Ground(PitchNow + C), Ground(PitchNow), Ground(PitchNow - C),
+			       H, PitchNow, C, ReachNow);
+		}
 	}
 	if (GazeDecal && GazeDecal->IsVisible() != (GXGearGuardianEye == 1))
 	{
@@ -1747,7 +1816,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			const float ReachCm = GazeReachCm() * V62M::BeamLenMul;
 			const FVector Eye = GetActorLocation() + FVector(0.f, 0.f, V49::EyeHeightM * M2CM);
 			// スポットと同じ向き（前方をやや下へ = 地面の扇が feet→到達 に伸びる）
-			const FRotator Aim(-GRD_RearHalfDeg * 0.9f * V62Q::GazePitchMul, GetActorRotation().Yaw, 0.f);
+			const FRotator Aim(-GRD_RearHalfDeg * 0.9f * XGearGazePitchMul(), GetActorRotation().Yaw, 0.f);
 			const FVector Dir = Aim.Vector();
 			const float RadCm = ReachCm * FMath::Tan(FMath::DegreesToRadians(V62Q::GazeConeDeg))
 				* V62L::BeamRadMul;
