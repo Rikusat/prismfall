@@ -34,7 +34,9 @@ AXGearItemPickup::AXGearItemPickup()
 	GreenLight->SetupAttachment(Case);
 	GreenLight->SetRelativeLocation(FVector(0, 0, -14.f));   // v47 §7: ケース内・下方（照らし上げ = §3a 同文法）
 	GreenLight->SetIntensity(SMTX_GreenLm);
-	GreenLight->SetAttenuationRadius(7.f * M2CM);
+	// 🔴 v62-16 ■2: 減衰 7m のままでは **空中 12m の的が地面を一切照らせない**
+	//   （v62-12 §4 で空中へ出したとき、この半径を直し忘れていた = ■2 の真因）。
+	GreenLight->SetAttenuationRadius(V62Q::ItemLightRM * M2CM);
 	GreenLight->SetLightColor(FColor(170, 255, 60));   // 蛍光黄緑 = 拾得（v45）
 	GreenLight->SetCastShadows(false);
 }
@@ -94,7 +96,8 @@ void AXGearItemPickup::SetKind(EXGearItemKind K)
 		//   40m の色識別は保ちつつ、至近で「白い点」に化けるのを避ける（docs/13 §19）
 		if (K != EXGearItemKind::Mash)
 		{
-			GreenLight->SetIntensity(SMTX_GreenLm * V52::ItemColorLmK);
+			// 🔴 v62-16 ■2: 距離が伸びた分だけ底上げする（光源の法則 = 地面を色で照らす）
+			GreenLight->SetIntensity(SMTX_GreenLm * V52::ItemColorLmK * V62Q::ItemLightLmK);
 		}
 		UE_LOG(LogTemp, Log, TEXT("[ITEM] 色 v52: %s = (%d,%d,%d)"),
 		       (K == EXGearItemKind::Net) ? TEXT("ネット/赤")

@@ -140,13 +140,13 @@ float AXGearWarden::AggroR() const { return AggroRangeM > 0.f ? AggroRangeM : Wa
 // 🔴 v62-14 §1: 視線の強度は**この 1 本**から取る（生成と tick で別の値を書かない）。
 float XGearGazeLm()
 {
-	return (GXGearGazeLm >= 0.f) ? GXGearGazeLm : V62P::GazeLmStage;
+	return (GXGearGazeLm >= 0.f) ? GXGearGazeLm : V62Q::GazeLmStage;
 }
 
 float AXGearWarden::GazeReachCm() const
 {
 	if (GXGearGazeReach <= -2.f) { return AggroR() * V62L::GazeReachMul * M2CM; }
-	const float M = (GXGearGazeReach >= 0.f) ? GXGearGazeReach : V62M::GazeReachM;
+	const float M = (GXGearGazeReach >= 0.f) ? GXGearGazeReach : V62Q::GazeReachM;
 	return M * M2CM;
 }
 // v12: 収束期の管轄拡大（docs/26 §7a Q1）。0 or 未設定は 1.0 = 従来どおり
@@ -277,7 +277,9 @@ void AXGearWarden::BeginPlay()
 			Sp->SetupAttachment(RootComponent);
 			Sp->RegisterComponent();
 			Sp->SetRelativeLocation(FVector(0.f, 0.f, V49::EyeHeightM * M2CM));
-			Sp->SetRelativeRotation(FRotator(-GRD_RearHalfDeg * 0.9f, 0.f, 0.f));
+						// 🔴 v62-16 ■1: 軸を**深く**して床を狙う（-54° → -62°）。
+			//   浅い軸のままだとコーン上端が減衰内に床を持てず、光が空中で消える。
+			Sp->SetRelativeRotation(FRotator(-GRD_RearHalfDeg * 0.9f * V62Q::GazePitchMul, 0.f, 0.f));
 			// 🔴 v62-12 §2（Ric 実走裁定 = 範囲が広すぎる → 大幅に縮小）
 			//   v62-8 まで: 角 ±GRD_RearHalfDeg(60°) / 到達 AggroR × 1.35。
 			//   v62-12 から: 角 V62M::GazeConeDeg(34°) / 到達 **V62M::GazeReachM(14m) 固定**
@@ -290,8 +292,8 @@ void AXGearWarden::BeginPlay()
 			//   判定値（AggroR）は**一切変えていない** — 変わったのは見えだけである。
 			//   保つ性質 = 「**どこから照らされているか**が読める」（光源の位置と向き）。
 			//   ロールバック = `xgear.GazeReach <m>`（負で v62-8 の AggroR×1.35 に戻る）。
-			Sp->SetOuterConeAngle(V62P::GazeConeDeg);
-			Sp->SetInnerConeAngle(V62P::GazeConeDeg * V62P::GazeInnerMul);
+			Sp->SetOuterConeAngle(V62Q::GazeConeDeg);
+			Sp->SetInnerConeAngle(V62Q::GazeConeDeg * V62P::GazeInnerMul);
 			Sp->SetAttenuationRadius(GazeReachCm());
 			Sp->SetIntensity(GXGearGuardianEye == 3 ? XGearGazeLm() : V49::EyeLm);
 			Sp->SetLightColor(FColor(170, 100, 255));        // 通常 = 紫（捕捉で赤へ）
@@ -347,7 +349,7 @@ void AXGearWarden::BeginPlay()
 				// 🔴 車のヘッドライト化: 空気散乱を「形が出ない量」へ絞る。
 				//   0 にはしない — 完全に 0 だと光源の存在が闇に溶けて「どこから照らされているか」
 				//   が読めなくなる（裁定が保てと言っている性質を自分で壊す）。
-				Sp->SetVolumetricScatteringIntensity(V62P::GazeVolScatterSoft);
+				Sp->SetVolumetricScatteringIntensity(V62Q::GazeVolScatter);
 			}
 			// v50.1: 既定 = デカール投射（動的ライト 3 灯の除去 = 60fps 回復の主レバー）。
 			//   コーン角・到達は判定定数から**構築的に一致**（半角 cos をパラメータ化・footprint = AggroR）
@@ -382,7 +384,7 @@ void AXGearWarden::BeginPlay()
 			            " / 光条メッシュ=%s / 空気散乱=%.2f"
 			            " — v62-12 §2 で照射 < 判定（光の外でも判定には入る）"
 			            " / 🔴 v62-13 §1 で光を**幾何形として置かない**（当たった面で語る）"),
-			       *GetName(), V62P::GazeConeDeg, GazeReachCm() / M2CM, GRD_RearHalfDeg, AggroR(),
+			       *GetName(), V62Q::GazeConeDeg, GazeReachCm() / M2CM, GRD_RearHalfDeg, AggroR(),
 			       GXGearGuardianEye == 3 ? TEXT("実スポット（ヘッドライト型・既定）")
 			                              : (GXGearGuardianEye == 2 ? TEXT("旧スポット")
 			                                 : (GXGearGuardianEye == 1 ? TEXT("旧デカール（退役）")
@@ -1604,7 +1606,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		if (GRigOwner.Get() == this)
 		{
 			const FVector Me = GetActorLocation();
-			const FRotator Aim(-GRD_RearHalfDeg * 0.9f, GetActorRotation().Yaw, 0.f);
+			const FRotator Aim(-GRD_RearHalfDeg * 0.9f * V62Q::GazePitchMul, GetActorRotation().Yaw, 0.f);
 			const FVector Dir = Aim.Vector();
 			// 背後やや上から、照射先（足元〜到達）を見下ろす
 			const FVector CamP = Me - Dir * 9.f * M2CM + FVector(0.f, 0.f, 6.f * M2CM);
@@ -1718,8 +1720,8 @@ void AXGearWarden::Tick(float DeltaSeconds)
 		if (!FMath::IsNearlyEqual(GazeSpot->AttenuationRadius, WantCm, 1.f))
 		{
 			GazeSpot->SetAttenuationRadius(WantCm);
-			GazeSpot->SetOuterConeAngle(V62P::GazeConeDeg);
-			GazeSpot->SetInnerConeAngle(V62P::GazeConeDeg * V62P::GazeInnerMul);
+			GazeSpot->SetOuterConeAngle(V62Q::GazeConeDeg);
+			GazeSpot->SetInnerConeAngle(V62Q::GazeConeDeg * V62P::GazeInnerMul);
 		}
 		// v62-14 §1: 強度の掃引を即反映（xgear.GazeLm）
 		if (GXGearGuardianEye == 3
@@ -1745,9 +1747,9 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			const float ReachCm = GazeReachCm() * V62M::BeamLenMul;
 			const FVector Eye = GetActorLocation() + FVector(0.f, 0.f, V49::EyeHeightM * M2CM);
 			// スポットと同じ向き（前方をやや下へ = 地面の扇が feet→到達 に伸びる）
-			const FRotator Aim(-GRD_RearHalfDeg * 0.9f, GetActorRotation().Yaw, 0.f);
+			const FRotator Aim(-GRD_RearHalfDeg * 0.9f * V62Q::GazePitchMul, GetActorRotation().Yaw, 0.f);
 			const FVector Dir = Aim.Vector();
-			const float RadCm = ReachCm * FMath::Tan(FMath::DegreesToRadians(V62P::GazeConeDeg))
+			const float RadCm = ReachCm * FMath::Tan(FMath::DegreesToRadians(V62Q::GazeConeDeg))
 				* V62L::BeamRadMul;
 			// 🔴 Engine の Cone は **+Z 側が尖端**。照射方向へ +Z を向けると
 			//   「遠くで尖り、眼の側で広がる」= 光源の向きが逆に読める。
