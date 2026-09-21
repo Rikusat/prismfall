@@ -342,6 +342,107 @@ def check_near(path):
     return all_ok
 
 
+# ===== 🔴 v62-16 宿題B --ball モード（ゲートの穴を塞ぐ）==========================
+# 由来: v62-16 で「白飛び閾値より下で**一様に明るい無地の球**」が
+#   --near（白飛び率 ≥250 で測る）も --discs（平面で測る）も **✅ で通り抜けた**。
+#   実物 = 自機の前照灯が路面に作る光溜まり（実測 97x100px・比 0.97・白飛び率は閾値未満）。
+#   → 「白飛びしているか」ではなく「**形を持っているか**」を直接測る指標が要る。
+#
+# 判定の三本立て（すべて満たしたら 🔴 = 無地の球）:
+#   ① 円形     縦横比が 1 付近（BALL_AR_LO〜HI）
+#   ② 充填     外接楕円に対してよく詰まっている（= 縁がギザギザな自然物ではない）
+#   ③ 無地     **内部のエッジ密度が低い**。テクスチャ・継ぎ目・面のある実物は内部に
+#              階調の段差を持つ。ブルームの光溜まりは滑らかな放射勾配しか持たない。
+#   ※ ③ が本モードの核心。①② だけなら球状の実物（宝珠等）を誤検出する。
+BALL_BRIGHT   = 200    # 「明るい」の閾値（🔴 白飛び 250 より**下**に置く = 穴を塞ぐ位置）
+BALL_MIN_W    = 45     # これ未満は粒（合否の対象外）
+BALL_MAX_W    = 400    # これ超は全画面の閃光・幕（別事象）
+BALL_AR_LO    = 0.85
+BALL_AR_HI    = 1.18
+BALL_FILL_MIN = 0.72   # 外接楕円 (π/4·w·h) に対する充填率
+BALL_EDGE_MAX = 0.060  # 内部エッジ密度の上限（これ以下 = 無地）
+BALL_EDGE_T   = 14     # 3x3 の (max-min) がこれを超えたらエッジ画素
+
+
+def ball_blobs(path):
+    from PIL import Image
+    im = Image.open(path).convert("L")
+    W, H = im.size
+    px = im.load()
+    cut_y = int(H * (1.0 - HUD_BOTTOM))     # HUD は除外（--near と同じ作法）
+    step = 2
+    seen = set()
+    out = []
+    for y0 in range(0, cut_y, step):
+        for x0 in range(0, W, step):
+            if (x0, y0) in seen or px[x0, y0] < BALL_BRIGHT:
+                continue
+            q = deque([(x0, y0)])
+            seen.add((x0, y0))
+            comp = []
+            while q:
+                x, y = q.popleft()
+                comp.append((x, y))
+                for dx, dy in ((step, 0), (-step, 0), (0, step), (0, -step)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < W and 0 <= ny < cut_y and (nx, ny) not in seen \
+                            and px[nx, ny] >= BALL_BRIGHT:
+                        seen.add((nx, ny))
+                        q.append((nx, ny))
+            if len(comp) < 20:
+                continue
+            xs = [p[0] for p in comp]
+            ys = [p[1] for p in comp]
+            minx, maxx, miny, maxy = min(xs), max(xs), min(ys), max(ys)
+            w, h = maxx - minx + 1, maxy - miny + 1
+            if not (BALL_MIN_W <= w <= BALL_MAX_W):
+                continue
+            ar = w / float(max(1, h))
+            area_px = len(comp) * step * step
+            ellipse = 3.14159 / 4.0 * w * h
+            fill = area_px / ellipse if ellipse > 0 else 0.0
+            # ③ 内部エッジ密度 — 外縁のブルーム勾配を拾わないよう内側だけ見る
+            cx, cy = (minx + maxx) / 2.0, (miny + maxy) / 2.0
+            rx, ry = w * 0.35, h * 0.35
+            edge = tot = 0
+            for (x, y) in comp:
+                if rx <= 0 or ry <= 0:
+                    break
+                if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 > 1.0:
+                    continue
+                if x <= 0 or y <= 0 or x >= W - 1 or y >= H - 1:
+                    continue
+                vals = [px[x + dx, y + dy] for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+                tot += 1
+                if max(vals) - min(vals) > BALL_EDGE_T:
+                    edge += 1
+            dens = (edge / tot) if tot else 1.0    # 内部が取れない = 判定しない側へ倒す
+            out.append({"w": w, "h": h, "ar": ar, "fill": fill, "edge": dens,
+                        "tot": tot, "box": (minx, miny, maxx, maxy)})
+    out.sort(key=lambda b: -(b["w"] * b["h"]))
+    return out[:6]
+
+
+def check_ball(path):
+    blobs = ball_blobs(path)
+    if not blobs:
+        print("[GLOW-BALL] %s 候補 0（%dpx 級の明塊なし）" % (os.path.basename(path), BALL_MIN_W))
+        return True
+    ok_all = True
+    for i, b in enumerate(blobs):
+        bad = (BALL_AR_LO <= b["ar"] <= BALL_AR_HI
+               and b["fill"] >= BALL_FILL_MIN
+               and b["edge"] <= BALL_EDGE_MAX
+               and b["tot"] >= 30)          # 内部標本が少なすぎるものは判定しない
+        ok_all &= not bad
+        print("[GLOW-BALL] %s 塊%d %dx%dpx 比 %.2f 充填 %.2f **内部エッジ %.3f**（≤%.3f で無地）%s box=%s"
+              % (os.path.basename(path), i + 1, b["w"], b["h"], b["ar"], b["fill"],
+                 b["edge"], BALL_EDGE_MAX,
+                 " 🔴 無地の球" if bad else " ✅ 形あり/非球",
+                 b["box"]))
+    return ok_all
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("paths", nargs="*")
@@ -353,6 +454,8 @@ def main():
                     help="v46.1: 地上の発光球ゼロ判定（面積×縦横比×充填率・空域除外 = docs/13 §20）")
     ap.add_argument("--discs", action="store_true",
                     help="v62-8: 地面の平たい発光面ゼロ判定（面積×縦横比×充填率×**厚み** = docs/13 §25）")
+    ap.add_argument("--ball", action="store_true",
+                    help="v62-16 宿題B: **無地の球**ゼロ判定（円形×充填×内部エッジ密度 = 白飛び未満の穴を塞ぐ）")
     a = ap.parse_args()
     files = list(a.paths)
     if a.dir:
@@ -363,7 +466,9 @@ def main():
         return 2
     all_ok = True
     for f in files:
-        if a.discs:
+        if a.ball:
+            all_ok &= check_ball(f)
+        elif a.discs:
             all_ok &= check_discs(f)
         elif a.spheres:
             all_ok &= check_spheres(f)
@@ -371,6 +476,10 @@ def main():
             all_ok &= check_near(f)
         else:
             all_ok &= check(f)
+    if a.ball:
+        print("[GLOW-BALL] %s" % ("✅ 全構図で無地の球 0（形を持たない明塊なし）" if all_ok
+                                  else "🔴 無地の球あり — box を同定し、光源なら強度/コーンで peak を下げる（docs/13 §25y）"))
+        return 0 if all_ok else 1
     if a.discs:
         print("[GLOW-DISC] %s" % ("✅ 全構図で地面の平たい発光面 0（円盤禁止法）" if all_ok
                                   else "🔴 平たい発光面あり — box を同定して体積と階調へ置換（減光では不可）"))

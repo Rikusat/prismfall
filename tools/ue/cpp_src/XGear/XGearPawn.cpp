@@ -170,6 +170,13 @@ static FAutoConsoleVariableRef CVarXGearHlCone(
 	TEXT("xgear.HeadlightCone"), GXGearHlCone,
 	TEXT("v11.2 前照灯の外コーン角[deg]（0 = CFG 既定 21。内コーンは外の 0.52 倍で追従）"),
 	ECVF_Default);
+// 🔴 v62-16 宿題A: 前照灯の基準光量を測定値（9,000lm）へ。0 = v62-15 以前（600,000lm）へ即復帰。
+//   同定の経緯と測定表は XGearTuning.h の V62Q::HeadlightLm を見ること。
+static int32 GXGearHeadlightV62 = 1;
+static FAutoConsoleVariableRef CVarXGearHeadlightV62(
+	TEXT("xgear.HeadlightV62"), GXGearHeadlightV62,
+	TEXT("v62-16 前照灯の基準光量: 1=測定値 9000lm（球が出ない）/ 0=旧 600000lm（球が出る）"),
+	ECVF_Default);
 static float GXGearHlVol = -1.f;
 static FAutoConsoleVariableRef CVarXGearHlVol(
 	TEXT("xgear.HeadlightVol"), GXGearHlVol,
@@ -3450,7 +3457,10 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	if (Headlight)
 	{
 		const bool bMe = IsPlayerControlled();
-		float WantLm = (GXGearHlLm > 0.f ? GXGearHlLm : HL_Lm) * (bMe ? 1.f : HL_BotMul);
+		// 🔴 v62-16 宿題A: 基準光量を測定値へ（球の正体 = 前照灯の光溜まりの白飛び）。
+		//   `xgear.HeadlightV62 0` で v62-15 以前（HL_Lm 600,000）へ即復帰。
+		const float BaseHlLm = (GXGearHeadlightV62 != 0) ? V62Q::HeadlightLm : HL_Lm;
+		float WantLm = (GXGearHlLm > 0.f ? GXGearHlLm : BaseHlLm) * (bMe ? 1.f : HL_BotMul);
 		float WantOuter = GXGearHlCone > 0.f ? GXGearHlCone : HL_OuterDeg;
 		float WantVol = GXGearHlVol >= 0.f ? GXGearHlVol : (bMe ? HL_VolScatter : HL_VolScatterBot);
 		// 🔴 v42.2 BallFix: 強度↓ + コーン絞りで路面中央照度を維持 + 光条↓（0=OFF なら素通り = 完全復帰）
