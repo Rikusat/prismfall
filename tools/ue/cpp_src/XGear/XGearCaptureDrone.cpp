@@ -446,6 +446,13 @@ void AXGearCaptureDrone::Tick(float Dt)
 	Hook->SetWorldScale3D(FVector(0.05f, 0.05f, Len / 100.f));
 }
 
+// v62-16 ■3: 吊り先が生きているか。孤児（= 得点/撃墜の後始末が漏れた状態）の判定に使う。
+bool AXGearCaptureDrone::HasLiveHeld() const
+{
+	const AXGearMob* M = Held.Get();
+	return bActive && M != nullptr && M->IsLevitating();
+}
+
 void AXGearCaptureDrone::Despawn(bool bScored)
 {
 	EndShieldVisual();   // v51 §2: バブルの後始末（得点到達/撃墜どちらの消滅でも）

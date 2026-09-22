@@ -132,6 +132,11 @@ void AXGearShowcaseActor::Tick(float DeltaSeconds)
 			Health = HealthMax;
 			SetActorHiddenInGame(false);
 			SetActorEnableCollision(true);
+			// 🔴 v62-16 ■3: **位置と状態を戻さずに表示だけ戻していた**（捕獲 PE の空中残留の真因）。
+			//   AXGearMob は独自の FSM と SpawnLoc を持つのに、親のこのタイマーが
+			//   「得点した 25m の空中」でそのまま可視に戻していた（状態は Dead のまま）。
+			//   派生に復帰処理を委ねる（既定は何もしない = 他の showcase の挙動は不変）。
+			OnShowcaseRespawn();
 		}
 		return;
 	}

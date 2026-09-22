@@ -4584,6 +4584,55 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		}
 	}
 	// 🔴 v62-4 §1: 治世中は**毎 tick 掃討**（一度きりでは再充填・Guardian 漏れ = 不合格1）。
+	// 🔴 v62-16 ■3: 捕獲 PE の空中残留 census（1s 毎・試合中のみ）。
+	//   Ric 所見「捕獲した PE が空中に残る」を**推測で直さず**、まず症状を名指しできる形で測る。
+	//   反例（docs/56 §1c）= 同時捕獲 / 王の刻の退去と重なる / 浮上中にネットが切れる。
+	CapAirCensusT -= Dt;
+	if (CapAirCensusT <= 0.f && !IsSessionHeld())
+	{
+		CapAirCensusT = 1.0f;
+		int32 NAir = 0, NOrphan = 0;
+		FString Detail;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			AXGearMob* M = *It;
+			if (!M || M->IsHidden()) { continue; }                 // 隠れている = 見えないので症状ではない
+			if (M->IsLevitating() || M->IsFallingCapture()) { continue; }   // 正当に空中に居る
+			const float AirM = (M->GetActorLocation().Z - M->GetCaptureGroundZ()) / M2CM;
+			if (AirM < 4.f) { continue; }
+			++NAir;
+			if (Detail.Len() < 260)
+			{
+				// 🔴 v62-16 ■3 第2次: 親タイマー説は**外れた**（復帰是正 0 件）。
+				//   推測で 2 度目を当てないため、判別材料を出す:
+				//   死亡からの経過 / 親の再出現タイマー / 王の獲物か / 取り込みか / メッシュ可視。
+				Detail += FString::Printf(
+					TEXT(" [%s %s +%.1fm 状態=%d 死後%.0fs 親T=%.1f 王獲物=%d 取込=%d メッシュ可視=%d]"),
+					*M->GetName(), *M->ModelKey, AirM, int32(M->MobState),
+					M->SecondsSinceDeath(), M->GetShowcaseRespawnTimer(),
+					M->bKingOrbReward ? 1 : 0, M->IsThrall() ? 1 : 0,
+					M->IsMeshVisibleForDiag() ? 1 : 0);
+			}
+		}
+		for (TActorIterator<AXGearCaptureDrone> It(GetWorld()); It; ++It)
+		{
+			AXGearCaptureDrone* D = *It;
+			if (!D || D->IsHidden()) { continue; }
+			if (D->HasLiveHeld()) { continue; }                     // 吊り先が生きている = 正常
+			++NOrphan;
+			if (Detail.Len() < 320)
+			{
+				Detail += FString::Printf(TEXT(" [drone %s 吊り先なし]"), *D->GetName());
+			}
+		}
+		CapAirWorst = FMath::Max(CapAirWorst, NAir + NOrphan);
+		if (NAir + NOrphan > 0)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[CAP-AIR] 🔴 t=%.0fs 空中残留 PE=%d / 孤児ドローン=%d（最悪 %d）%s"),
+			       SessionTime(), NAir, NOrphan, CapAirWorst, *Detail);
+		}
+	}
 	if (bKingReign)
 	{
 		// 🔴 v62-5: 王の刻の負荷を frame 時間で実測（[PERFW-KING] = カーテン+掃討+クランプ+突撃の同時域）。

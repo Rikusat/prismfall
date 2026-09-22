@@ -46,7 +46,16 @@ public:
 	// ---- v38 §4 捕獲浮上（docs/38 §4）: 網に包まれ上昇 → 25m で得点 / ショットで撃墜 → 中立 ----
 	void StartLevitation(AXGearPawn* Capturer);   // 捕獲成立 = 上昇開始（AI バイパス・捕獲者色に光る）
 	void KnockDownLevitation(AXGearPawn* By);      // ショット命中 = 網が裂け落下 → 中立（妨害者に得点なし）
+	// v62-16 ■3: 親の再出現タイマーを mob 自身の復帰へ配線する（空中残留の根治）
+	virtual void OnShowcaseRespawn() override;
+	// v62-16 ■3 第2次: 診断用
+	float SecondsSinceDeath() const;
+	bool IsMeshVisibleForDiag() const;
+	double DeadAtT = -1.0;
 	bool IsLevitating() const { return bLevitating; }
+	// v62-16 ■3: 空中残留 census 用（落下中と接地基準 Z）
+	bool IsFallingCapture() const { return bFalling; }
+	float GetCaptureGroundZ() const { return SpawnLoc.Z; }
 	// ゲームプレイ寸法[m]（捕獲判定・スコアの分子。リグの境界 A/B 用オーバーライド対応）
 	float GameplaySpanM() const;
 	// 🔴 v62 §1b: 捕獲/命中の判定球 = **描画実体**（活性 PE は ActiveSkel 実バウンズ・

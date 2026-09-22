@@ -466,9 +466,46 @@ void AXGearMob::TakeMobDamage(float HpAmount, const FVector& AttackerLoc)
 	}
 }
 
+// 🔴 v62-16 ■3: 親（AXGearShowcaseActor）の再出現タイマーで表示が戻るときの復帰処理。
+//   親は SetActorHiddenInGame(false) しかしないので、**得点した 25m の空中で可視に戻っていた**
+//   （状態は Dead のまま = 「死んでいるのに浮いている PE」が試合中に最大 21 体積み上がった）。
+//   ここで mob 自身の復帰契約（位置 = SpawnLoc / 接地 / HP / Idle / 捕獲状態の解除）を満たす。
+//   反例（docs/56 §1c）への効き: 同時捕獲・王の刻の退去重複・浮上中のネット切れ のいずれで
+//   Dead に入っても、復帰は必ずこの 1 本を通るので取り残されない。
+float AXGearMob::SecondsSinceDeath() const
+{
+	return (DeadAtT < 0.0) ? -1.f : float(GetWorld()->GetTimeSeconds() - DeadAtT);
+}
+
+bool AXGearMob::IsMeshVisibleForDiag() const
+{
+	if (const USceneComponent* R = GetRootComponent())
+	{
+		return R->IsVisible() && !R->bHiddenInGame;
+	}
+	return true;
+}
+
+void AXGearMob::OnShowcaseRespawn()
+{
+	bLevitating = false;
+	bFalling = false;
+	LevitateBy = nullptr;
+	CaptureBy = nullptr;
+	MobHealth = Spec ? Spec->Hp : MobHealth;
+	SetActorLocation(SpawnLoc);
+	SnapToGround(TEXT("親タイマー復帰"));
+	SetActorEnableCollision(true);
+	SetMobState(EMobState::Idle);
+	UE_LOG(LogTemp, Log,
+	       TEXT("[CAP-AIR] 復帰是正 %s（%s）= 親タイマーの表示復帰を接地・Idle へ配線"),
+	       *GetName(), *ModelKey);
+}
+
 void AXGearMob::DieMob()
 {
 	SetMobState(EMobState::Dead);
+	DeadAtT = GetWorld()->GetTimeSeconds();   // v62-16 ■3 第2次: 死後経過の診断用
 	// 🔴 v31 で発見した既存欠陥（不具合33）: 撃破者 = TopHate() を **Hate.Empty() の後**に
 	//    読んでいたため常に null → NotifyMobKill が早期 return し、**PE 撃破のスコアが
 	//    誰にも入っていなかった**（v25「PE = スコア源」が silent に不成立）。先に確定する。

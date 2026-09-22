@@ -61,6 +61,10 @@ public:
 	static UStaticMesh* ResolveDroneMesh(bool& bOutGlb);
 
 private:
+	// v62-16 ■3: 吊り先が生きているか（孤児ドローンの検出）
+public:
+	bool HasLiveHeld() const;
+protected:
 	TWeakObjectPtr<AXGearMob> Held;
 	TWeakObjectPtr<AXGearPawn> Owner;
 	FLinearColor Tint = FLinearColor(0.3f, 0.7f, 1.f);

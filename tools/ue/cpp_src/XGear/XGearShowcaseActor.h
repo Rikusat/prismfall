@@ -80,5 +80,12 @@ private:
 	float ElapsedSec = 0.f;
 	float BaseZ = 0.f;
 	float Health = 0.f;
+	// 🔴 v62-16 ■3: 親のタイマーで表示が戻るとき、派生が位置/状態を戻すためのフック。
+	//   既定は何もしない（従来挙動と同一）。
+	virtual void OnShowcaseRespawn() {}
+public:
+	// v62-16 ■3 第2次: 診断用（親の再出現タイマーの実値）
+	float GetShowcaseRespawnTimer() const { return RespawnTimer; }
+protected:
 	float RespawnTimer = 0.f;
 };
