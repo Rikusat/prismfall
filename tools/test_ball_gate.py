@@ -49,6 +49,12 @@ NEGATIVE = [
     ("assets/reference/items/item_net_01_near.png",   "ITEM_NET_01 至近（承認済み・幾何比 1.16 の球域 ⚠ が出ていた個体）"),
     ("assets/reference/items/v62_15_gallery_near.png", "v62-15 至近ギャラリー 3 種（承認済み）"),
     ("assets/reference/items/semtex_v62_9_near4m.png", "SEMTEX_01 至近 4m（承認済み）"),
+    # 🔴 v62-16 継続2 §3: 引き継ぎで「未検証」と書いた 2 件を実機で撮って追加した。
+    #   KING_ORB_01 は**球状の承認済みアセット**（幾何比 1.16）= 本ゲートが最も誤爆しやすい個体。
+    #   ギャラリー構図には turf ball（面のある緑球）とエネルギー弾の光条が同時に写る。
+    ("tests/fixtures/glow/ball_neg_king_orb_t320.png", "KING_ORB_01 王の刻 t=320（球状の承認済み = 誤爆しやすい）"),
+    ("tests/fixtures/glow/ball_neg_king_orb_t340.png", "KING_ORB_01 王の刻 t=340"),
+    ("tests/fixtures/glow/ball_neg_glow_gallery.png",  "発光ギャラリー（turf ball の面 + エネルギー弾の光条）"),
 ]
 
 
