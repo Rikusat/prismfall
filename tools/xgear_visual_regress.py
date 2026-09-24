@@ -95,13 +95,33 @@ def main():
     print("[VIS-REG] 見た目の非回帰検証  基準 =「%s」（%d 枚）" % (meta["label"], len(meta["shots"])))
     ng = []
     compared = 0
+    # 🔴 v62-18: **時刻で照合する**（ファイル名の完全一致をやめた）。
+    #   由来 = 3 版連続でこのゲートが「比較 0 組」になっていた。真因は**添字**である:
+    #   基準の 2 枚はどちらも `shot_00_`（t08.0 / t16.0）= **1 ショットずつ 2 回**走らせて作った。
+    #   ところが 1 ランで 2 枚撮ると `shot_00_` と `shot_01_` になるので、
+    #   `shot_01_t16.0.png` は `shot_00_t16.0.png` と**永久に一致しない**。
+    #   添字は「何枚要求したか」で変わる脆い鍵なので、**t<秒> を鍵にする**。
+    import re as _re
+    def _tkey(name):
+        m = _re.search(r"_t([\d.]+)\.png$", name)
+        return m.group(1) if m else None
+    ref_by_t = {}
+    for k, v in meta["shots"].items():
+        tk = _tkey(k)
+        if tk:
+            ref_by_t[tk] = (k, v)
     for s in shots:
         b = os.path.basename(s)
-        if b not in meta["shots"]:
-            print("   ⚠ %-22s 基準に同名が無い（--shots を基準と揃えること）" % b)
+        tk = _tkey(b)
+        if tk is None or tk not in ref_by_t:
+            print("   ⚠ %-22s 基準に同じ**時刻**が無い（基準 = %s）"
+                  % (b, ", ".join(sorted(ref_by_t)) or "なし"))
             continue
+        ref_name, ref = ref_by_t[tk]
         compared += 1
-        cur, ref = stats(s), meta["shots"][b]
+        cur = stats(s)
+        if ref_name != b:
+            print("   📌 %-22s ← 基準 %s（時刻 t%s で照合）" % (b, ref_name, tk))
 
         def ratio(k):
             return cur[k] / max(0.01, ref[k])

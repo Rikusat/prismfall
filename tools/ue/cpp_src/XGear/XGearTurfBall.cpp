@@ -4,6 +4,7 @@
 #include "XGearCaptureDrone.h"   // v49 §6 シールドポッド（転生）
 
 #include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"   // v62-18 §2(a): 範囲ライト
 #include "Components/StaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"   // v42 §5: 範囲の点線リング
 #include "Engine/StaticMesh.h"
@@ -1241,6 +1242,38 @@ void AXGearTurfBall::MakeStealGuard(AXGearPawn* Master)
 	bStealGuard = true;
 	GuardMaster = Master;
 	GuardCdT = 0.f;
+	// 🔴 v62-18 §2(a)（Ric 裁定・順序指定）: **範囲を先に読めるようにする。**
+	//   融合の条件を先に緩めると「なぜ融合したか分からない」状態になり、
+	//   共犯関係という設計意図が伝わらない。→ まず床を照らして範囲を見せる。
+	//   真下向きスポットの**接地円がそのまま反撃半径** = 見た目 = 判定（R-3）。
+	//   発光する円盤メッシュは円盤禁止法（docs/13 §25）違反なので使わない。
+	if (!RangeLight)
+	{
+		RangeLight = NewObject<USpotLightComponent>(this, TEXT("TurfRangeLight"));
+		RangeLight->SetupAttachment(RootComponent);
+		RangeLight->RegisterComponent();
+		RangeLight->SetCastShadows(false);
+	}
+	{
+		using namespace XGearTuning;
+		const float ZCm = V62P::RangeLightZM * M2CM;
+		RangeLight->SetRelativeLocation(FVector(0.f, 0.f, ZCm));
+		RangeLight->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));   // 真下
+		const float R = GuardRangeM();
+		const float Outer = FMath::RadiansToDegrees(FMath::Atan2(R, V62P::RangeLightZM));
+		RangeLight->SetOuterConeAngle(FMath::Clamp(Outer, 5.f, 78.f));
+		RangeLight->SetInnerConeAngle(FMath::Clamp(Outer * V62P::RangeLightInner, 3.f, 77.f));
+		RangeLight->SetAttenuationRadius((V62P::RangeLightZM + R + 2.f) * M2CM);
+		RangeLight->SetIntensity(V62P::RangeLightLm);
+		// 🔴 所有者の機体色で染める = 「誰の縄張りか」が光で読める（Ric 指定）
+		RangeLight->SetLightColor(Master ? Master->GetTintColor().ToFColor(true)
+		                                 : FColor(150, 190, 255));
+		RangeLight->SetVisibility(true);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[TURF] v62-18 §2(a) 範囲ライト: 半径 %.1fm（扇 ±%.1f° / 原点 +%.1fm / %.0flm）"
+		            " = 接地円が反撃半径そのもの"),
+		       R, Outer, V62P::RangeLightZM, V62P::RangeLightLm);
+	}
 	if (Pillar) { Pillar->SetVisibility(false); }   // 光柱は「格」の告知 = 護衛球は掲げない
 	// 🔴 v62-14 §2（Ric 実走裁定 = **空中滞在が正**）: 護衛球も通常 turf と同じ高さへ上げる。
 	//   真因（コードで確定）= v62-12 §5 の護衛球は `TickStealGuard` で早期 return しており、

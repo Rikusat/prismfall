@@ -1901,6 +1901,13 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float FuseRangeMul     = 1.0f;   // 吸収される距離 = 既存個体の StageRangeM × これ
 		//   強化後に**追加される**攻撃（控えめから = Ric 指示）
 		constexpr float FusedGuardRM     = 10.0f;  // 反撃半径[m]（通常 7m → 10m）
+
+		// 🔴 v62-18 §2(a): 縄張り範囲の可視化（実ライトで床を照らす）。
+		//   投射原点をボールより上に置き、真下向きの扇の接地円が**そのまま反撃半径**になる。
+		//   ＝ **見た目 = 判定**（R-3）。半頂角は実行時に atan(R / 高さ) で解く。
+		constexpr float RangeLightZM   = 7.0f;    // 投射原点の高さ[m]（ボールからの相対）
+		constexpr float RangeLightLm   = 9000.f;  // 光量（床が読める程度・白飛びさせない）
+		constexpr float RangeLightInner = 0.72f;  // 内コーン比（縁を少し立てて輪郭を読ませる）
 		constexpr float FusedGuardKB     = 13.0f;  // 押し出し[m/s]（通常 9 → 13）
 		constexpr float FusedGuardCd     = 1.2f;   // 反撃の間隔[s]（通常 1.6 → 1.2 = 手数が増える）
 		constexpr float FusedSlow        = 0.70f;  // 減速倍率（通常 0.82 → 0.70 = 強い）

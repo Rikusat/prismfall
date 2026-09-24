@@ -192,6 +192,11 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Beam;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> Light;
+	// 🔴 v62-18 §2(a): **縄張りの範囲を地面の光で読ませる**（Ric 裁定）。
+	//   条件を緩める前に、まず「どこまでが自分の範囲か」を画面で読めるようにする。
+	//   真下向きスポットで**実際に床を照らす**（発光円盤メッシュは §25 違反なので使わない）。
+	//   色は所有者の機体色 = 「誰の縄張りか」が光で読める。
+	UPROPERTY() TObjectPtr<class USpotLightComponent> RangeLight;
 	// v29 改訂2: 高度を下げた分の遠方告知 = **細い光柱**（段階で長く・強く）。
 	// 🔴 デスボックスの閃光（白・一瞬→太柱短時間）と混同しない差別化 = 自機色・細・定常（docs/16）
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Pillar;

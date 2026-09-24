@@ -205,6 +205,8 @@ public:
 	float TurfSlowMul = 1.f;  double TurfSlowUntil = 0.0;
 	float TurfBlindMul = 1.f; double TurfBlindUntil = 0.0;
 	int32 TurfActive = 0;     float TurfCdT = 0.f;
+	bool bFuseTestFired = false;   // v62-18: 融合強制リグ
+	float FuseTestSecondT = -1.f;
 	// v37: LaunchRMOverride ≥0 = 低伸距離の直接指定（0 = 在地真上 = リグ互換）/ -1 = CFG
 	void TryLaunchTurf(const TCHAR* Why, float LaunchRMOverride = -1.f);
 	// 🔴 v62-9 [Q]6（Ric 裁定 = bot のシールドポッド解禁）: **「自分の浮上ドローン」を返す唯一の窓**。

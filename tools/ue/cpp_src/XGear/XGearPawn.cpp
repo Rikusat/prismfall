@@ -366,6 +366,14 @@ static FAutoConsoleVariableRef CVarXGearBladeSwingTest(
 // 🔴 v42 §0 球体の同定（5版継続）: カーソル位置からワールドへライントレース → 当たったアクタの
 //   クラス名・キー・実寸・発光を**その場でログ**（推測でなく同定・docs/42 §0c・docs/13 §17.4）。
 //   > 0 の秒に 1 回発火。カーソル trace に加え、前方コーンの大型アクタも列挙（自己同定用の候補）。
+// 🔴 v62-18 §2 未取得C の回収: **融合を「手動操作」で個別に強制して撃つ**リグ。
+//   無人ランの偶発発火（bot が偶然条件を満たした回数）を根拠にしない = docs/56 類型A の残りを潰す。
+//   この秒に **E を 2 回**（間隔 FuseTestGapSec）同じ場所で撃つ = Ric が融合を狙う操作そのもの。
+static float GXGearFuseTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearFuseTest(
+	TEXT("xgear.FuseTest"), GXGearFuseTest,
+	TEXT("v62-18 検証: この秒に E を 2 回撃って融合を強制（0=無効）"), ECVF_Cheat);
+
 static float GXGearWhatIsThat = 0.f;
 static FAutoConsoleVariableRef CVarXGearWhatIsThat(
 	TEXT("xgear.WhatIsThat"), GXGearWhatIsThat,
@@ -2890,6 +2898,24 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		}
 	}
 	// 🔴 v42 §0: カーソルの先を同定（球体問題の決着）。指定秒に 1 回発火。
+	// 🔴 v62-18 §2: 融合の強制リグ（自機のみ・1 回だけ）
+	if (GXGearFuseTest > 0.f && Cast<APlayerController>(GetController()))
+	{
+		const float TNow = float(GetWorld()->GetTimeSeconds());
+		if (!bFuseTestFired && TNow >= GXGearFuseTest)
+		{
+			bFuseTestFired = true;
+			TryLaunchTurf(TEXT("FuseTest 1 発目"));
+			FuseTestSecondT = TNow + 1.2f;   // 1 発目が滞空・縄張りを張るまで待つ
+			UE_LOG(LogTemp, Warning, TEXT("[FUSETEST] 1 発目を射出（1.2s 後に同じ場所で 2 発目）"));
+		}
+		if (FuseTestSecondT > 0.f && TNow >= FuseTestSecondT)
+		{
+			FuseTestSecondT = -1.f;
+			TryLaunchTurf(TEXT("FuseTest 2 発目"));
+			UE_LOG(LogTemp, Warning, TEXT("[FUSETEST] 2 発目を射出（融合が起きれば [TURF] に出る）"));
+		}
+	}
 	if (GXGearWhatIsThat > 0.f && Cast<APlayerController>(GetController()))
 	{
 		static bool bWitDone = false;
