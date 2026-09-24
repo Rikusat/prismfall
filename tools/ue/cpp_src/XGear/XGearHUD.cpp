@@ -650,13 +650,17 @@ static void DrawCaptureBanner(AXGearHUD* H, UCanvas* Canvas, AXGearPawn* P)
 	{
 		return;
 	}
-	const float K = FMath::Clamp(P->CaptureBannerT / 0.8f, 0.f, 1.f);
+	using namespace XGearTuning;
+	const float K = FMath::Clamp(P->CaptureBannerT / V62Q::ScorePopSec, 0.f, 1.f);
 	UFont* FL = GEngine->GetLargeFont() ? GEngine->GetLargeFont() : GEngine->GetSmallFont();
 	float TW = 0.f, TH = 0.f;
 	H->GetTextSize(P->CaptureBannerText, TW, TH, FL);
-	const float Scale = 1.25f + 0.35f * FMath::Square(K);   // 出現直後がわずかに大きい = ポップ
+	// 🔴 v62-16 ■4: **数値が主役**（級名は落とした）。大きく出て、わずかに上がりながら消える。
+	//   照準（画面中央）を覆わないよう、中央のやや上に置く = CoD 系の作法。
+	const float Scale = V62Q::ScorePopScale + 0.45f * FMath::Square(K);
 	const float X = Canvas->SizeX * 0.5f - TW * Scale * 0.5f;
-	const float Y = Canvas->SizeY * 0.30f;
+	const float Rise = (1.f - K) * V62Q::ScorePopRisePx;   // 消えながら上へ
+	const float Y = Canvas->SizeY * V62Q::ScorePopYFrac - Rise;
 	FLinearColor C(1.f, 0.86f, 0.35f, FMath::Min(1.f, K * 2.f));   // 金系 = 獲得の色
 	H->DrawText(P->CaptureBannerText, C, X, Y, FL, Scale);
 }

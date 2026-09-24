@@ -1828,6 +1828,13 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float ScoreCountMul    = 1.6f;  // 柱として読めるだけの密度
 		constexpr float ShotDownConeDeg  = 78.f;  // 撃墜 = 広い扇 → 四方へ散る
 		constexpr float ShotDownCountMul = 1.0f;
+
+		// 🔴 v62-16 ■4: 中央スコア表示（CoD 風）。**数値のみ・短く・視界を塞がない**。
+		//   照準は画面中央（0.50）なので、そこを覆わない 0.40 に置く。
+		constexpr float ScorePopSec     = 0.9f;   // 表示時間（短く出て消える）
+		constexpr float ScorePopScale   = 1.60f;  // 基準倍率（数値が主役）
+		constexpr float ScorePopYFrac   = 0.40f;  // 画面高さ比（照準 0.50 を覆わない）
+		constexpr float ScorePopRisePx  = 26.f;   // 消えながら上へ動く量
 	}
 
 	// ================= 🔴 v62-14（Ric 実走裁定）=================

@@ -4157,9 +4157,12 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, boo
 	// 🔴 v43 §6b: 捕獲完了バナー（級と点を大きく 0.8s。人間にだけ = bot は読まない）
 	if (bCapture && Killer->IsPlayerControlled())
 	{
-		Killer->CaptureBannerT = 0.8f;
-		Killer->CaptureBannerText = FString::Printf(
-			TEXT("%s級 捕獲  +%.0f"), V43ClassName(Cls), Pts);
+		// 🔴 v62-16 ■4（Ric 裁定）: **出すのは得点の数値のみ**。
+		//   ■5 でネームタグを消す版なので、HUD を増やす方向に流れない。
+		//   級名・「捕獲」の語は落とす（級は PE の実寸と浮上時間が既に語っている = R-3）。
+		//   初期は**捕獲得点のみ**（PE 撃破・宝珠・金XL へ広げるかは [Q]）。
+		Killer->CaptureBannerT = V62Q::ScorePopSec;
+		Killer->CaptureBannerText = FString::Printf(TEXT("+%.0f"), Pts);
 	}
 	// 🔴 v47 §8: XL・金の捕獲完了は全員へ（「RIVAL が XL を確保」= 状況判断の材料）
 	if (bCapture && (Cls == 3 || bGold))
