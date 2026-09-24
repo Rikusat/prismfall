@@ -531,8 +531,11 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float MashHitRM     = 1.6f;    // 命中判定半径（機体のみ）
 		// §5 配分（同時数）: セムテックス 3 / 加速 2 / ネット 2 / マッシュ 2・再湧き 40〜50s
 		constexpr int32 SmtxCount     = 3;
-		constexpr int32 MashCount     = 2;
-		constexpr float ItemRespawnSec = 45.f;   // 40〜50 の中央
+		// 🔴 v62-16 ■7（Ric 裁定）: マッシュの供給増 = **1 セッション 3〜5 個**の取得を狙う。
+		//   実測（200s ラン）= 拾得 **2 件** → 360s 換算 3.6 件で下限ぎりぎりだった。
+		//   同時数 2→3・再湧き 45→36s で供給を上げる。上限 5 を超えるなら戻す（下の実測で確認）。
+		constexpr int32 MashCount     = 3;
+		constexpr float ItemRespawnSec = 36.f;   // v62-16 ■7: 45 → 36（供給増）
 	}
 
 	// ================= 🔴 v49 段差乗越え / 狩場の巣（docs/49）=================

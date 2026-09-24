@@ -819,6 +819,18 @@ void AXGearHUD::DrawWarnings(AXGearPawn* P)
 }
 
 // ================= エントリ ==========================================================
+// 🔴 v62-16 ■5（Ric 裁定）: ネームタグの秘匿。
+//   GUARDIAN = 既定 0（秘匿）。PE は v51 §4 で既に名前なし。
+//   機体（ENEMY X-GEAR）は **[Q] 未裁定**のため既定 1（現状維持）。
+static int32 GXGearNameTagGuardian = 0;
+static FAutoConsoleVariableRef CVarXGearNameTagGuardian(
+	TEXT("xgear.NameTagGuardian"), GXGearNameTagGuardian,
+	TEXT("v62-16 ■5: GUARDIAN の名札 1=出す / 0=秘匿（既定）"), ECVF_Default);
+static int32 GXGearNameTagGear = 1;
+static FAutoConsoleVariableRef CVarXGearNameTagGear(
+	TEXT("xgear.NameTagGear"), GXGearNameTagGear,
+	TEXT("v62-16 ■5 [Q]: 敵機の名札 1=出す（既定・未裁定）/ 0=秘匿"), ECVF_Default);
+
 void AXGearHUD::DrawHUD()
 {
 	Super::DrawHUD();
@@ -894,8 +906,14 @@ void AXGearHUD::DrawHUD()
 		{
 			continue;   // v14 A-1: 消灯中はネームプレートも消える（情報を漏らさない）
 		}
-		DrawPlate(A->GetActorLocation() + FVector(0, 0, 180.f), PlateName(A, TEXT("ENEMY X-GEAR")),
-		          WarnC(), A->HPn());                        // 敵機 = 赤（参考画像の表記）
+		// 🔴 v62-16 ■5: 機体の名札は **[Q] = 未裁定**のため既定 ON のまま残す。
+		//   Ric 裁定待ち: 敵機の位置まで光で読ませるか、名札を残すか。
+		//   `xgear.NameTagGear 0` で消せる（裁定が出たら既定を変える）。
+		if (GXGearNameTagGear != 0)
+		{
+			DrawPlate(A->GetActorLocation() + FVector(0, 0, 180.f), PlateName(A, TEXT("ENEMY X-GEAR")),
+			          WarnC(), A->HPn());                    // 敵機 = 赤（参考画像の表記）
+		}
 	}
 	for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
 	{
@@ -903,10 +921,17 @@ void AXGearHUD::DrawHUD()
 		{
 			continue;
 		}
-		const FVector PlateAt(It->GetActorLocation().X, It->GetActorLocation().Y,
-		                      It->VisibleTopZCm() + 150.f);
-		DrawPlate(PlateAt, PlateName(*It, TEXT("GUARDIAN")),
-		          FColor(190, 110, 255), -1.f);              // Guardian = 紫・HP バー無し（不滅の圧）
+		// 🔴 v62-16 ■5（Ric 裁定）: **GUARDIAN の名札は秘匿**（既定 0）。
+		//   PE は v51 §4 で既に名前なし。これで「どこに何が居るか」は**光だけ**が語る:
+		//   Guardian = 紫の視線ライト（足跡 7.8m）と巣リング / PE = 階級発光（S橙→XL白熱）。
+		//   `xgear.NameTagGuardian 1` で復帰可。
+		if (GXGearNameTagGuardian != 0)
+		{
+			const FVector PlateAt(It->GetActorLocation().X, It->GetActorLocation().Y,
+			                      It->VisibleTopZCm() + 150.f);
+			DrawPlate(PlateAt, PlateName(*It, TEXT("GUARDIAN")),
+			          FColor(190, 110, 255), -1.f);          // Guardian = 紫・HP バー無し（不滅の圧）
+		}
 	}
 	// 🔴 v47 §5b: ▲ポイントプレートは**削除**（v46 §3b-2 の撤回・Ric 指定）。
 	//   値は PE の**階級発光**（S橙→XL白熱 = 世界が語る）が地上でも空でも担う。
