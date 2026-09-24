@@ -646,9 +646,26 @@ void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 // 🔴 v43 §6b: 捕獲完了バナー（級と点を大きく 0.8s・中央上 = スコア獲得の瞬間の演出）
 static void DrawCaptureBanner(AXGearHUD* H, UCanvas* Canvas, AXGearPawn* P)
 {
+	// 🔴 v62-16 仕上げ ■4: 描画経路に到達しているかを確定させる（docs/56 類型B = 在る vs 効く）。
 	if (!P || P->CaptureBannerT <= 0.f || P->CaptureBannerText.IsEmpty())
 	{
+		static double sLastNo = 0.0;
+		if (P && P->CaptureBannerT > 0.f && FPlatformTime::Seconds() - sLastNo > 1.0)
+		{
+			sLastNo = FPlatformTime::Seconds();
+			UE_LOG(LogTemp, Warning, TEXT("[SCOREPOP] 描画スキップ: T=%.2f 文字列空=%d"),
+			       P->CaptureBannerT, P->CaptureBannerText.IsEmpty() ? 1 : 0);
+		}
 		return;
+	}
+	{
+		static double sLastYes = 0.0;
+		if (FPlatformTime::Seconds() - sLastYes > 0.2)
+		{
+			sLastYes = FPlatformTime::Seconds();
+			UE_LOG(LogTemp, Warning, TEXT("[SCOREPOP] 描画到達: %s T=%.2f"),
+			       *P->CaptureBannerText, P->CaptureBannerT);
+		}
 	}
 	using namespace XGearTuning;
 	const float K = FMath::Clamp(P->CaptureBannerT / V62Q::ScorePopSec, 0.f, 1.f);

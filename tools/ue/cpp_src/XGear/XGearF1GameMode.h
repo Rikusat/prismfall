@@ -396,6 +396,8 @@ private:
 	// 🔴 v62-16 ■3: 捕獲 PE の空中残留の census（推測せず症状そのものを測る）。
 	//   測るもの = ①浮上でも落下でもないのに空中に居る可視 PE ②吊り先を失った捕獲ドローン。
 	float CapAirCensusT = 0.f;
+	float PopShotT = 0.f;          // v62-16 ■4: 遅延スクショ
+	FString PopShotName;
 	int32 CapAirWorst = 0;                 // 1 試合の最悪同時残留数
 	float ReignFrameAccum = 0.f;           // v62-5: 王の刻の frame 時間積算（[PERFW-KING] の分子）
 	int32 ReignFrameN = 0;

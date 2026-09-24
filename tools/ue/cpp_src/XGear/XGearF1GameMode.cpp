@@ -42,7 +42,8 @@
 #include "Camera/PlayerCameraManager.h"      // v62-8 §3: [READ] の角半径計算（FOV）
 #include "XGearSemtex.h"
 #include "XGearMashProj.h"    // v48 §4: マッシュリグ
-#include "XGearCaptureDrone.h"   // v49 §6: ポッド帳簿リグ（BurstBalloon / IsBalloonLive）
+#include "XGearCaptureDrone.h"
+#include "UnrealClient.h"   // v62-16 ■4: FScreenshotRequest   // v49 §6: ポッド帳簿リグ（BurstBalloon / IsBalloonLive）
 #include "XGearKingLid.h"       // v55 §1: 立体 3 層の王の蓋（docs/54）
 #include "XGearKing.h"          // 🔴 v62 §4: ラスボス「王の降臨」（docs/58 §4）
 #include "XGearLunaMater.h"     // v57 §3: ルナ・マータ（docs/57）
@@ -376,6 +377,12 @@ static FAutoConsoleVariableRef CVarXGearKingLidAlt(
 //   カメラが動く承認済み例外（docs/13 §18.9）は**王の降臨追従だけ**に絞る。
 // 🔴 v62-16 ■10: PE 湧きの完全ランダム化。0 = 従来の階級バイアス（docs/49 §3・docs/51 §3）。
 //   終盤の収斂（統合巣）は本トグルの対象外 = 常に有効。
+// 🔴 v62-16 仕上げ ■4: 得点確定と同フレームでスクショを撮る検証リグ（既定 0）。
+static int32 GXGearScorePopShot = 0;
+static FAutoConsoleVariableRef CVarXGearScorePopShot(
+	TEXT("xgear.ScorePopShot"), GXGearScorePopShot,
+	TEXT("v62-16 ■4 検証: 捕獲得点の確定フレームでスクショ 1=撮る / 0=撮らない（既定）"), ECVF_Cheat);
+
 static int32 GXGearPESpawnRandom = 1;
 static FAutoConsoleVariableRef CVarXGearPESpawnRandom(
 	TEXT("xgear.PESpawnRandom"), GXGearPESpawnRandom,
@@ -4170,6 +4177,25 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, boo
 		//   初期は**捕獲得点のみ**（PE 撃破・宝珠・金XL へ広げるかは [Q]）。
 		Killer->CaptureBannerT = V62Q::ScorePopSec;
 		Killer->CaptureBannerText = FString::Printf(TEXT("+%.0f"), Pts);
+		// 🔴 v62-16 仕上げ ■4: **得点確定と同フレーム**でスクショを要求する。
+		//   前版は 4s 間隔で撮って 0.9s の表示を捉えられず、金系画素の検出も
+		//   MARKED の橙を拾った偽陽性だった。→ 撮る瞬間を機構側から決める。
+		//   判定は**数値の読み取り**（期待文字列を併記してログに出す）。
+		if (GXGearScorePopShot != 0)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SCOREPOP] 撮影要求 期待文字列=\"%s\"（%d 文字 / うち数字 %d）"),
+			       *Killer->CaptureBannerText, Killer->CaptureBannerText.Len(),
+			       Killer->CaptureBannerText.Len() - 1);
+			// 🔴 実績のある経路（XGearGameMode の [SHOT]）と**同じ 3 引数版**を使う。
+			//   初版は bShowUI=false で HUD を除外して撮り（字形塊 0）、
+			//   次に 1 引数版 true にしたが XGearAuto に出ず、拾えたのは火花だった。
+			//   = 同じ問題を 2 度踏んだので、**動いていると分かっている呼び方に揃える**。
+			// 🔴 同フレーム要求だと**バナー描画前のフレーム末**で処理され、HUD は写るのに
+			//   中央スコアだけ写らなかった（実写で確認）。→ 0.3s 遅らせて表示の**中間**で撮る。
+			PopShotT = 0.30f;
+			PopShotName = Killer->CaptureBannerText;
+		}
 	}
 	// 🔴 v47 §8: XL・金の捕獲完了は全員へ（「RIVAL が XL を確保」= 状況判断の材料）
 	if (bCapture && (Cls == 3 || bGold))
@@ -4618,6 +4644,20 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 	// 🔴 v62-16 ■3: 捕獲 PE の空中残留 census（1s 毎・試合中のみ）。
 	//   Ric 所見「捕獲した PE が空中に残る」を**推測で直さず**、まず症状を名指しできる形で測る。
 	//   反例（docs/56 §1c）= 同時捕獲 / 王の刻の退去と重なる / 浮上中にネットが切れる。
+	// 🔴 v62-16 仕上げ ■4: 遅延スクショ（表示の中間で撮る）
+	if (PopShotT > 0.f)
+	{
+		PopShotT -= Dt;
+		if (PopShotT <= 0.f)
+		{
+			static int32 PopShotIdx = 0;
+			const FString PopFile = FPaths::ProjectSavedDir()
+				/ FString::Printf(TEXT("Screenshots/XGearAuto/pop_%02d_%s.png"),
+				                  PopShotIdx++, *PopShotName.Replace(TEXT("+"), TEXT("p")));
+			FScreenshotRequest::RequestScreenshot(PopFile, /*bInShowUI=*/true,
+			                                      /*bAddFilenameSuffix=*/false);
+		}
+	}
 	CapAirCensusT -= Dt;
 	if (CapAirCensusT <= 0.f && !IsSessionHeld())
 	{

@@ -70,7 +70,10 @@ public:
 	bool IsLevitating() const { return bLevitating; }
 	// v62-16 ■3: 空中残留 census 用（落下中と接地基準 Z）
 	bool IsFallingCapture() const { return bFalling; }
-	float GetCaptureGroundZ() const { return SpawnLoc.Z; }
+	// 🔴 v62-16 仕上げ ■3a: 基準を **実接地トレース**へ。
+	//   旧実装は SpawnLoc.Z（=「湧いた地点の地面」）だったので、
+	//   高い地形へ移動した**生きた PE** が「空中に居る」と数えられていた（census の偽陽性）。
+	float GetCaptureGroundZ() const;
 	// ゲームプレイ寸法[m]（捕獲判定・スコアの分子。リグの境界 A/B 用オーバーライド対応）
 	float GameplaySpanM() const;
 	// 🔴 v62 §1b: 捕獲/命中の判定球 = **描画実体**（活性 PE は ActiveSkel 実バウンズ・

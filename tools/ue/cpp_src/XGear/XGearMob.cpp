@@ -473,6 +473,22 @@ void AXGearMob::TakeMobDamage(float HpAmount, const FVector& AttackerLoc)
 //   ここで mob 自身の復帰契約（位置 = SpawnLoc / 接地 / HP / Idle / 捕獲状態の解除）を満たす。
 //   反例（docs/56 §1c）への効き: 同時捕獲・王の刻の退去重複・浮上中のネット切れ のいずれで
 //   Dead に入っても、復帰は必ずこの 1 本を通るので取り残されない。
+// 🔴 v62-16 仕上げ ■3a: 真下へレイを落として**その場の地面**を得る。
+//   取れなかった時だけ SpawnLoc.Z に落ちる（= 旧挙動を保険として残す）。
+float AXGearMob::GetCaptureGroundZ() const
+{
+	const FVector From = GetActorLocation();
+	FHitResult Hit;
+	FCollisionQueryParams Q;
+	Q.AddIgnoredActor(this);
+	if (GetWorld() && GetWorld()->LineTraceSingleByChannel(
+			Hit, From, From - FVector(0.f, 0.f, 20000.f), ECC_Visibility, Q))
+	{
+		return Hit.ImpactPoint.Z;
+	}
+	return SpawnLoc.Z;
+}
+
 float AXGearMob::SecondsSinceDeath() const
 {
 	return (DeadAtT < 0.0) ? -1.f : float(GetWorld()->GetTimeSeconds() - DeadAtT);
