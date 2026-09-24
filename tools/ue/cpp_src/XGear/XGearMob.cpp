@@ -491,6 +491,12 @@ static FAutoConsoleVariableRef CVarXGearCapAirGuard(
 	ECVF_Default);
 bool XGearCapAirGuard() { return GXGearCapAirGuard != 0; }
 
+// 🔴 v62-16 ■10: PE の階級発光の**半径**も階級で変える（光が規模を語る）。0 = 従来の 6m 固定。
+static int32 GXGearMobGlowScale = 1;
+static FAutoConsoleVariableRef CVarXGearMobGlowScale(
+	TEXT("xgear.MobGlowScale"), GXGearMobGlowScale,
+	TEXT("v62-16 ■10: 階級で減衰半径を変える 1=変える（既定）/ 0=6m 固定"), ECVF_Default);
+
 int32 AXGearMob::DiagUnhideDumps = 0;
 
 // 🔴 v62-16 継続4 ■1: 解除の**呼び出し元**を名指しする。
@@ -770,6 +776,12 @@ void AXGearMob::RestoreMobGlowColor()
 			FColor(255, 95, 35),     // L 赤橙
 			FColor(255, 242, 215)};  // XL 白熱（白金）
 		MobGlow->SetLightColor(ClassCol[ClassIdx()]);
+		// 🔴 v62-16 ■10: 半径も階級で変える（= 照らす床の広さが規模を語る）。
+		//   `xgear.MobGlowScale 0` で従来の 6m 固定へ復帰。
+		if (GXGearMobGlowScale != 0)
+		{
+			MobGlow->SetAttenuationRadius(V47::ClassGlowRM[ClassIdx()] * M2CM);
+		}
 	}
 }
 

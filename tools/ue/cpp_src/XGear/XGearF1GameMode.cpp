@@ -374,6 +374,13 @@ static FAutoConsoleVariableRef CVarXGearKingLidAlt(
 
 // 🔴 v62-16 ■6（Ric 裁定）: 蓋出現（t=60）の注視カメラ。**既定 0 = 撤去**。
 //   カメラが動く承認済み例外（docs/13 §18.9）は**王の降臨追従だけ**に絞る。
+// 🔴 v62-16 ■10: PE 湧きの完全ランダム化。0 = 従来の階級バイアス（docs/49 §3・docs/51 §3）。
+//   終盤の収斂（統合巣）は本トグルの対象外 = 常に有効。
+static int32 GXGearPESpawnRandom = 1;
+static FAutoConsoleVariableRef CVarXGearPESpawnRandom(
+	TEXT("xgear.PESpawnRandom"), GXGearPESpawnRandom,
+	TEXT("v62-16 ■10: PE 湧き 1=完全ランダム（既定）/ 0=従来の階級バイアス"), ECVF_Default);
+
 static int32 GXGearLidGazeCam = 0;
 static FAutoConsoleVariableRef CVarXGearLidGazeCam(
 	TEXT("xgear.LidGazeCam"), GXGearLidGazeCam,
@@ -4283,7 +4290,15 @@ void AXGearF1GameMode::V43RespawnSpec(AXGearMob* Mob, FString& OutKey, FVector& 
 		//   🔴 v62-7: 駆動源を封鎖リング(撤廃)から **match-time 窓（240〜300s）**へ移す。プレイヤーから
 		//   見える挙動は不変（4:00〜5:00 は中央 100%・5:00 以降は退去が引き継ぐ）= ゲーム感の変更なし。
 		const bool bLateNest = (SessionTime() >= V62R::RingStartSec && SessionTime() < V62R::RingFixSec);
+		// 🔴 v62-16 ■10（Ric 裁定）: **PE 湧きの完全ランダム化**。
+		//   従来は「巣に寄せる確率」が階級と時期で決まっていた（docs/49 §3 の 70/30 /
+		//   docs/51 §3 の 小=管轄外・大=管轄内）。結果、**どこに何が出るかが読めてしまい**、
+		//   探索が「知識の再生」になっていた。裁定 = 巣バイアスを外し、場全体へ一様に撒く。
+		//   ⚠ 終盤の収斂（bLateNest = 統合巣へ集める docs/49 §3b）は**壊さない**
+		//   （「壺が閉じる」は世界設計の背骨であり、ランダム化の対象ではない）。
+		//   `xgear.PESpawnRandom 0` で従来の階級バイアスへ復帰。
 		const float NestP = bLateNest ? 1.0f
+		                  : (GXGearPESpawnRandom != 0) ? V62Q::PENestP
 		                  : bMerged ? (bBig ? 0.85f : 0.25f)
 		                            : (bBig ? V52::BigInNestK : V52::SmallInNestK);
 		if (FMath::FRand() < NestP)

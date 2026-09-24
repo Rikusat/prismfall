@@ -54,6 +54,14 @@ AXGearOrb::AXGearOrb()
 	Glow->SetCastShadows(false);
 }
 
+// 🔴 v62-16 ■9: 粒の実ライト。0 = v62-15 の見え（emissive のみ）へ復帰。
+static int32 GXGearOrbLit = 1;
+static FAutoConsoleVariableRef CVarXGearOrbLit(
+	TEXT("xgear.OrbLit"), GXGearOrbLit,
+	TEXT("v62-16 ■9: 近い粒に実ライトを付ける 1=付ける（既定）/ 0=emissive のみ"), ECVF_Default);
+static bool XGearOrbLitEnabled() { return GXGearOrbLit != 0; }
+static int32 GXGearOrbLitCount = 0;   // v62-16 ■9: のべ点灯回数（発火の確認）
+
 void AXGearOrb::BeginPlay()
 {
 	Super::BeginPlay();
@@ -272,6 +280,49 @@ void AXGearOrb::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
+	// 🔴 v62-16 ■9: 近い粒だけ**実ライト**にする（docs/13 §25y 要件① = 光は当たった面で語る）。
+	//   全粒に付けると v38 §3 が避けたライト律速に戻るので、**自機からの距離で上限 N 個**に絞る。
+	//   判定・経済には一切触れていない（見えだけ）。`xgear.OrbLit 0` で v62-15 の見えへ復帰。
+	OrbLitT -= DeltaSeconds;
+	if (OrbLitT <= 0.f)
+	{
+		OrbLitT = 0.25f;   // 4Hz で足りる（粒も自機もそこまで速く動かない）
+		bool bWantLit = false;
+		if (XGearOrbLitEnabled())
+		{
+			if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+			{
+				if (const APawn* MyPawn = PC->GetPawn())
+				{
+					const float D = FVector::Dist(GetActorLocation(), MyPawn->GetActorLocation()) / M2CM;
+					if (D <= XGearTuning::V62Q::OrbLitRangeM)
+					{
+						// 自分より近い粒がいくつあるかを数え、上限内なら点ける（= 最も近い N 個）
+						int32 Nearer = 0;
+						for (TActorIterator<AXGearOrb> It(GetWorld()); It; ++It)
+						{
+							if (*It == this) { continue; }
+							const float D2 = FVector::Dist(It->GetActorLocation(),
+							                               MyPawn->GetActorLocation()) / M2CM;
+							if (D2 < D && ++Nearer >= XGearTuning::V62Q::OrbLitMax) { break; }
+						}
+						bWantLit = (Nearer < XGearTuning::V62Q::OrbLitMax);
+					}
+				}
+			}
+		}
+		if (Glow && Glow->IsVisible() != bWantLit)
+		{
+			Glow->SetVisibility(bWantLit);
+			Glow->SetIntensity(bWantLit ? XGearTuning::V62Q::OrbLightLm : 0.f);
+			Glow->SetAttenuationRadius(XGearTuning::V62Q::OrbLightRM * M2CM);
+			// 🔴 v62-16 ■9: **機構が発火したか**を先に測る（docs/56: 在る vs 効く）。
+			//   A/B で床が 1.00x だったとき、「弱い」のか「一度も点いていない」のかを分けるため。
+			if (bWantLit) { ++GXGearOrbLitCount; }
+			UE_LOG(LogTemp, Log, TEXT("[ORB-LIT] %s → %s（のべ点灯 %d）"),
+			       *GetName(), bWantLit ? TEXT("点灯") : TEXT("消灯"), GXGearOrbLitCount);
+		}
+	}
 	// 寿命（拾われなければ消える）。吸着中（HomingTo 有効）は止める = 「吸い寄せ中に消えた」を防ぐ
 	if (LifeSec > 0.f && !HomingTo.IsValid())
 	{
