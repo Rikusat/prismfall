@@ -372,6 +372,13 @@ static FAutoConsoleVariableRef CVarXGearKingLidAlt(
 	TEXT("xgear.KingLidAlt"), GXGearKingLidAlt,
 	TEXT("v48 §3: 蓋（扉+目）の高度[m]（A/B 較正用。既定 240）"), ECVF_Default);
 
+// 🔴 v62-16 ■6（Ric 裁定）: 蓋出現（t=60）の注視カメラ。**既定 0 = 撤去**。
+//   カメラが動く承認済み例外（docs/13 §18.9）は**王の降臨追従だけ**に絞る。
+static int32 GXGearLidGazeCam = 0;
+static FAutoConsoleVariableRef CVarXGearLidGazeCam(
+	TEXT("xgear.LidGazeCam"), GXGearLidGazeCam,
+	TEXT("v62-16 ■6: 蓋出現時の注視カメラ 1=出す / 0=撤去（既定）"),
+	ECVF_Default);
 static float GXGearGlowGallery = 0.f;
 static FAutoConsoleVariableRef CVarXGearGlowGallery(
 	TEXT("xgear.GlowGallery"), GXGearGlowGallery,
@@ -3409,7 +3416,11 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 				if (!bLidGazeDone)
 				{
 					bLidGazeDone = true;
-					if (APlayerController* GzPC = GetWorld()->GetFirstPlayerController())
+					// 🔴 v62-16 ■6（Ric 裁定）: **蓋出現（t=60）の注視カメラは撤去**。
+					//   カメラが動く承認済み例外は**王の降臨追従だけ**に絞る。
+					//   `xgear.LidGazeCam 1` で復帰可（既定 0 = 撤去）。アナウンスは残す。
+					if (APlayerController* GzPC = (GXGearLidGazeCam != 0)
+						? GetWorld()->GetFirstPlayerController() : nullptr)
 					{
 						if (AXGearPawn* GzP = Cast<AXGearPawn>(GzPC->GetPawn()))
 						{
@@ -3454,7 +3465,9 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 		if (!bLidGazeDone)
 		{
 			bLidGazeDone = true;
-			if (APlayerController* GzPC = GetWorld()->GetFirstPlayerController())
+			// 🔴 v62-16 ■6（Ric 裁定）: 蓋出現の注視カメラは撤去（`xgear.LidGazeCam 1` で復帰）。
+			if (APlayerController* GzPC = (GXGearLidGazeCam != 0)
+				? GetWorld()->GetFirstPlayerController() : nullptr)
 			{
 				if (AXGearPawn* GzP = Cast<AXGearPawn>(GzPC->GetPawn()))
 				{
