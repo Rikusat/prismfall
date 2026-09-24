@@ -348,7 +348,9 @@ void AXGearCaptureDrone::BurstBalloon(AXGearPawn* By)
 	bBalloonBurst = true;
 	// v53 §4b: 膜が弾ける散片（ゴムは熱を持たない = 傘色のまま）+ 接触点の短い閃光
 	//   （閃光は ScaleK ≥ 0.15 で自動的に付く光条 4 本 = 球にならない形）
-	AXGearShardBurst::SpawnBurst(GetWorld(), GetBalloonLoc(), Tint, 0.5f, nullptr, 35.f, 1.f,
+	// 🔴 v62-16 ■4: 撃墜 = **発散**（広いコーンで四方へ散る）。得点の「収束上昇」と対になる。
+	AXGearShardBurst::SpawnBurst(GetWorld(), GetBalloonLoc(), Tint, 0.5f, nullptr,
+	                             XGearTuning::V62Q::ShotDownConeDeg, XGearTuning::V62Q::ShotDownCountMul,
 	                             EXGearSparkKind::Membrane);
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[NET] 🔴 バルーン破裂（by %s%s / 獲物の主 %s%s）→ ドローン失速 → PE 落下（中立化・妨害者に得点なし）"),

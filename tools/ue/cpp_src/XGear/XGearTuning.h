@@ -1821,6 +1821,13 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		//   ＝ 光量を落としても**路面の被照射はほぼ減らない**（飽和していただけ）。
 		//      前照灯の機能（進行方向を光で示す = v47 §2）は保たれる。
 		constexpr float HeadlightLm   = 9000.f;  // 基準光量（BallFix 段階倍率はこの後に掛かる）
+
+		// 🔴 v62-16 ■4: 得点と撃墜を**動きの向き**で読み分ける（色ではなく形 = R-3 可視化）。
+		//   既存の SpawnBurst(ConeDir, ConeHalfDeg, CountMul) だけで作る = 新規 VFX 系を足さない。
+		constexpr float ScoreConeDeg     = 16.f;  // 得点 = 狭い上向き扇 → 収束して立ち上がる
+		constexpr float ScoreCountMul    = 1.6f;  // 柱として読めるだけの密度
+		constexpr float ShotDownConeDeg  = 78.f;  // 撃墜 = 広い扇 → 四方へ散る
+		constexpr float ShotDownCountMul = 1.0f;
 	}
 
 	// ================= 🔴 v62-14（Ric 実走裁定）=================

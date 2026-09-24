@@ -1592,7 +1592,14 @@ void AXGearMob::Tick(float DeltaSeconds)
 				       Cap ? Cap->EffNetLevel() : 0,
 				       FMath::Abs(ActualSec - LevitateExpectSec) <= 0.5f ? TEXT("✅") : TEXT("🔴 表とズレ"));
 			}
-			AXGearShardBurst::SpawnBurst(GetWorld(), L, LevitateTint, 1.4f);
+			// 🔴 v62-16 ■4: 得点と撃墜を**動きの向き**で分ける（色ではなく形で読ませる = R-3）。
+			//   得点 = **収束上昇**（狭い上向きコーン = 一本の柱として立ち上がる）。
+			//   撃墜 = **発散**（広いコーンで散る）= XGearCaptureDrone::NotifyShotDown 側。
+			{
+				const FVector Up(0.f, 0.f, 1.f);
+				AXGearShardBurst::SpawnBurst(GetWorld(), L, LevitateTint, 1.4f,
+				                             &Up, V62Q::ScoreConeDeg, V62Q::ScoreCountMul);
+			}
 			bLevitating = false;
 			SetActorEnableCollision(true);
 			CaptureBy = Cap;   // DieMob が捕獲者へ帰属（NotifyMobKill が加点）
