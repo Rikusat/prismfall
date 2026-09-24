@@ -20,6 +20,9 @@ enum class EMobState : uint8
 	Idle, Wander, Alert, Chase, Windup, Active, Recover, Return, Dead,
 };
 
+// v62-16 継続4: 契約の保険（既定 OFF = 真因が直ったことの陰性対照）
+XGEAR5_API bool XGearCapAirGuard();
+
 UCLASS()
 class XGEAR5_API AXGearMob : public AXGearShowcaseActor
 {
@@ -55,9 +58,15 @@ public:
 	//   生成後に追加される描画物（ActiveSkel = 四足リグ / BleedShell = 大PE の ×1.02 外殻）が
 	//   死亡処理で隠れているかを名指しで見る。
 	FString DescribePrimitivesForDiag() const;
+
+	// 🔴 v62-16 継続4 ■1: **逆向きに取る**。解除地点に印を付ける方式では印のない経路が出ないので、
+	//   AActor の virtual をここで受けて「Dead なのに false で呼ばれた」瞬間に**呼び出し元を記録**する。
+	virtual void SetActorHiddenInGame(bool bNewHidden) override;
+	static int32 DiagUnhideDumps;   // スタック採取の回数上限（ログ爆発の抑止）
 	double DeadAtT = -1.0;
 	bool bDiagWasHiddenAtDeath = false;   // v62-16 継続3: 死亡時に hidden が立ったか
 	bool bDiagReportedUnhide = false;     // 同: 解除ログの重複抑止
+	bool bDiagPEHideApplied = false;      // v62-16 継続4: xgear.PEHide の遷移検出
 	bool IsLevitating() const { return bLevitating; }
 	// v62-16 ■3: 空中残留 census 用（落下中と接地基準 Z）
 	bool IsFallingCapture() const { return bFalling; }

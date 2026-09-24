@@ -13,7 +13,8 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
-#include "XGearCaptureDrone.h"   // v39 §2: 捕獲ドローン（浮上開始で PE を吊る）
+#include "XGearCaptureDrone.h"
+#include "Misc/AssertionMacros.h"   // v62-16 継続4: DumpStackTraceToLog   // v39 §2: 捕獲ドローン（浮上開始で PE を吊る）
 #include "XGearF1GameMode.h"
 #include "XGearTurfBall.h"   // v45 §6: 縄張り判定（私有化経済）
 #include "XGearPawn.h"
@@ -480,6 +481,38 @@ float AXGearMob::SecondsSinceDeath() const
 // 🔴 v62-16 継続3 ■1-②: 全 PrimitiveComponent の可視を名指しで列挙する。
 //   「描画されているか」は **actor の hidden フラグではなく、個々の描画物** が持つ。
 //   前回はルート（衝突カプセル）を見て「メッシュ可視=0」という無意味な出力を作った。
+// 🔴 v62-16 継続4 ■2: 契約（Dead なら描画しない）の保険。**既定 0 = 陰性対照**。
+//   真因（v30 トグル）を直した後、契約を外した状態で残留 0 になることを示すため。
+//   0 で残留 0 が確認できたので、保険として 1 に戻せる（xgear.CapAirGuard 1）。
+static int32 GXGearCapAirGuard = 0;
+static FAutoConsoleVariableRef CVarXGearCapAirGuard(
+	TEXT("xgear.CapAirGuard"), GXGearCapAirGuard,
+	TEXT("v62-16 ■3 の保険: 1=Dead な PE を強制的に隠す / 0=切る（既定 = 真因が直った証明）"),
+	ECVF_Default);
+bool XGearCapAirGuard() { return GXGearCapAirGuard != 0; }
+
+int32 AXGearMob::DiagUnhideDumps = 0;
+
+// 🔴 v62-16 継続4 ■1: 解除の**呼び出し元**を名指しする。
+//   前版は解除地点に印を付けたが、それでは「印のない第 4 の経路」は永遠に出てこない。
+//   AActor::SetActorHiddenInGame は virtual なので、ここで全呼び出しを受けられる。
+void AXGearMob::SetActorHiddenInGame(bool bNewHidden)
+{
+	const bool bSuspect = (!bNewHidden && MobState == EMobState::Dead && bDiagWasHiddenAtDeath);
+	Super::SetActorHiddenInGame(bNewHidden);
+	if (bSuspect && DiagUnhideDumps < 6)
+	{
+		++DiagUnhideDumps;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[CAP-AIR] 🔴 第4経路 候補: Dead なのに hidden=false で呼ばれた %s（%s）死後 %.1fs"
+		            " — 以下が呼び出し元のスタック（%d/6）"),
+		       *GetName(), *ModelKey, SecondsSinceDeath(), DiagUnhideDumps);
+#if !UE_BUILD_SHIPPING
+		FDebug::DumpStackTraceToLog(ELogVerbosity::Warning);
+#endif
+	}
+}
+
 FString AXGearMob::DescribePrimitivesForDiag() const
 {
 	FString Out;
@@ -1467,7 +1500,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 	if (MobState == EMobState::Dead)
 	{
 		const bool bNowHidden = IsHidden();
-		if (bDiagWasHiddenAtDeath && !bNowHidden)
+		if (bDiagWasHiddenAtDeath && !bNowHidden && XGearCapAirGuard())
 		{
 			// 🔴 v62-16 継続3 ■1: **不変条件の強制** —「Dead な PE は描画されない」。
 			//   解除の発信源は RespecModel(68) / Dead復帰(46) の 2 つを名指しできたが、
@@ -1507,8 +1540,22 @@ void AXGearMob::Tick(float DeltaSeconds)
 	}
 	// Showcase の巡回/respawn Tick はスキップ（Mob は自前 FSM）— AActor::Tick のみ通す
 	AActor::Tick(DeltaSeconds);
-	// v30 切り分けトグル（同値なら早期 return する API なので毎フレームでも安価）
-	SetActorHiddenInGame(GXGearPEHide != 0);
+	// 🔴 v62-16 継続4 ■1: **この 1 行が「捕獲後 PE の空中残留」の真因だった。**
+	//   v30 の切り分けトグルが、毎 tick **無条件に** hidden を上書きしていた。
+	//   既定 0 なので毎フレーム SetActorHiddenInGame(false) を呼び、DieMob の隠しを
+	//   即座に打ち消していた（死後 0.0s で解除・毎フレーム再発 = 実測と完全に一致）。
+	//   元コメント「同値なら早期 return するので安価」は**別の駆動源がいない前提**で書かれており、
+	//   死亡による隠しという第二の駆動源が来た瞬間に破綻した（docs/56 類型A）。
+	//   → トグルは**遷移時だけ**作用させ、**Dead を解除しない**。
+	if (GXGearPEHide != 0)
+	{
+		if (!bDiagPEHideApplied) { bDiagPEHideApplied = true; SetActorHiddenInGame(true); }
+	}
+	else if (bDiagPEHideApplied)
+	{
+		bDiagPEHideApplied = false;
+		if (MobState != EMobState::Dead) { SetActorHiddenInGame(false); }
+	}
 	UpdateMobLights();   // v32 タスク0: 近距離の強度上限（毎 Tick 一元更新）
 	if (!Spec || !GXGearMobAI)
 	{

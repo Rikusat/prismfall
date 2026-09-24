@@ -4606,7 +4606,7 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 			//   死亡後に tick を止められた個体には届かない（最悪 21→7 で止まった理由）。
 			//   この census は GameMode の tick で**毎秒必ず**走るので、取りこぼしをここで閉じる。
 			//   Dead な PE が描画されてよい理由は無い = 定義上正しい不変条件。
-			if (M->MobState == EMobState::Dead)
+			if (M->MobState == EMobState::Dead && XGearCapAirGuard())
 			{
 				M->SetActorHiddenInGame(true);
 				M->SetActorEnableCollision(false);
