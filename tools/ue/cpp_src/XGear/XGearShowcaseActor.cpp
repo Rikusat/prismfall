@@ -130,6 +130,7 @@ void AXGearShowcaseActor::Tick(float DeltaSeconds)
 		if (RespawnTimer <= 0.f)
 		{
 			Health = HealthMax;
+			UE_LOG(LogTemp, Warning, TEXT("[CAP-AIR] 解除元=親RespawnTimer %s"), *GetName());
 			SetActorHiddenInGame(false);
 			SetActorEnableCollision(true);
 			// 🔴 v62-16 ■3: **位置と状態を戻さずに表示だけ戻していた**（捕獲 PE の空中残留の真因）。

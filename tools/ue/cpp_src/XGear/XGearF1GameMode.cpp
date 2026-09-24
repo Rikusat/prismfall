@@ -4591,7 +4591,7 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 	if (CapAirCensusT <= 0.f && !IsSessionHeld())
 	{
 		CapAirCensusT = 1.0f;
-		int32 NAir = 0, NOrphan = 0;
+		int32 NAir = 0, NOrphan = 0, NEnforced = 0;
 		FString Detail;
 		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
 		{
@@ -4601,17 +4601,28 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 			const float AirM = (M->GetActorLocation().Z - M->GetCaptureGroundZ()) / M2CM;
 			if (AirM < 4.f) { continue; }
 			++NAir;
-			if (Detail.Len() < 260)
+			// 🔴 v62-16 継続3 ■1: **契約のバックストップ**。
+			//   mob 側の Tick ガードは「その mob が tick している」ことが前提で、
+			//   死亡後に tick を止められた個体には届かない（最悪 21→7 で止まった理由）。
+			//   この census は GameMode の tick で**毎秒必ず**走るので、取りこぼしをここで閉じる。
+			//   Dead な PE が描画されてよい理由は無い = 定義上正しい不変条件。
+			if (M->MobState == EMobState::Dead)
+			{
+				M->SetActorHiddenInGame(true);
+				M->SetActorEnableCollision(false);
+				++NEnforced;
+			}
 			{
 				// 🔴 v62-16 ■3 第2次: 親タイマー説は**外れた**（復帰是正 0 件）。
 				//   推測で 2 度目を当てないため、判別材料を出す:
 				//   死亡からの経過 / 親の再出現タイマー / 王の獲物か / 取り込みか / メッシュ可視。
 				Detail += FString::Printf(
-					TEXT(" [%s %s +%.1fm 状態=%d 死後%.0fs 親T=%.1f 王獲物=%d 取込=%d メッシュ可視=%d]"),
+					TEXT(" [%s %s +%.1fm 状態=%d 死後%.0fs 親T=%.1f 王獲物=%d 取込=%d 描画物:%d"),
 					*M->GetName(), *M->ModelKey, AirM, int32(M->MobState),
 					M->SecondsSinceDeath(), M->GetShowcaseRespawnTimer(),
 					M->bKingOrbReward ? 1 : 0, M->IsThrall() ? 1 : 0,
-					M->IsMeshVisibleForDiag() ? 1 : 0);
+					0);
+				Detail += M->DescribePrimitivesForDiag();
 			}
 		}
 		for (TActorIterator<AXGearCaptureDrone> It(GetWorld()); It; ++It)
@@ -4629,8 +4640,8 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		if (NAir + NOrphan > 0)
 		{
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[CAP-AIR] 🔴 t=%.0fs 空中残留 PE=%d / 孤児ドローン=%d（最悪 %d）%s"),
-			       SessionTime(), NAir, NOrphan, CapAirWorst, *Detail);
+			       TEXT("[CAP-AIR] 🔴 t=%.0fs 空中残留 PE=%d / 孤児ドローン=%d / 契約で閉じた=%d（最悪 %d）%s"),
+			       SessionTime(), NAir, NOrphan, NEnforced, CapAirWorst, *Detail);
 		}
 	}
 	if (bKingReign)

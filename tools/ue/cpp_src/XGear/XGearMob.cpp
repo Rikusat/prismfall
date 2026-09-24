@@ -477,13 +477,28 @@ float AXGearMob::SecondsSinceDeath() const
 	return (DeadAtT < 0.0) ? -1.f : float(GetWorld()->GetTimeSeconds() - DeadAtT);
 }
 
-bool AXGearMob::IsMeshVisibleForDiag() const
+// 🔴 v62-16 継続3 ■1-②: 全 PrimitiveComponent の可視を名指しで列挙する。
+//   「描画されているか」は **actor の hidden フラグではなく、個々の描画物** が持つ。
+//   前回はルート（衝突カプセル）を見て「メッシュ可視=0」という無意味な出力を作った。
+FString AXGearMob::DescribePrimitivesForDiag() const
 {
-	if (const USceneComponent* R = GetRootComponent())
+	FString Out;
+	TArray<UPrimitiveComponent*> Prims;
+	GetComponents<UPrimitiveComponent>(Prims);
+	for (const UPrimitiveComponent* P : Prims)
 	{
-		return R->IsVisible() && !R->bHiddenInGame;
+		if (!P) { continue; }
+		const FString Cls = P->GetClass()->GetName();
+		// 衝突専用（描画されない）は除く = カプセルを数えて誤読した前回の再発防止
+		if (Cls.Contains(TEXT("Capsule")) || Cls.Contains(TEXT("SphereComponent"))
+		    || Cls.Contains(TEXT("BoxComponent")))
+		{
+			continue;
+		}
+		const bool bDraw = P->IsVisible() && !P->bHiddenInGame;
+		Out += FString::Printf(TEXT(" %s=%s"), *P->GetName(), bDraw ? TEXT("描画中🔴") : TEXT("非表示"));
 	}
-	return true;
+	return Out.IsEmpty() ? TEXT(" 描画物なし") : Out;
 }
 
 void AXGearMob::OnShowcaseRespawn()
@@ -555,6 +570,15 @@ void AXGearMob::DieMob()
 	}
 	SetActorHiddenInGame(true);
 	SetActorEnableCollision(false);
+	// 🔴 v62-16 継続3 ■1-①: 隠しが**効いたか**をその場で読み返す。
+	//   「効いていない」のか「後から誰かが戻している」のかを分ける（推測で直さないため）。
+	if (IsHidden() == false)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[CAP-AIR] 🔴 DieMob 直後に hidden が立っていない %s（%s）= 隠し自体が効いていない"),
+		       *GetName(), *ModelKey);
+	}
+	bDiagWasHiddenAtDeath = IsHidden();
 	Hate.Empty();
 	UE_LOG(LogTemp, Warning, TEXT("[MOB] %s %s → crystal x%d / respawn %.0fs"),
 	       *ModelKey, CaptureBy.IsValid() ? TEXT("捕獲（ネット）") : TEXT("撃破"),
@@ -1006,6 +1030,8 @@ void AXGearMob::RespecModel(const FString& NewKey, const FVector* NewLocCm)
 		SpawnLoc = GetActorLocation();
 		ActiveMoveDiagPrev = SpawnLoc;   // v59 §2: 移送は走行に数えない
 	}
+	UE_LOG(LogTemp, Warning, TEXT("[CAP-AIR] 解除元=RespecModel %s（%s）死後%.1fs"),
+	       *GetName(), *ModelKey, SecondsSinceDeath());
 	SetActorHiddenInGame(false);
 	SetActorEnableCollision(true);
 	SetMobState(EMobState::Idle);
@@ -1436,6 +1462,37 @@ void AXGearMob::TickKingDropAura(float Dt)
 
 void AXGearMob::Tick(float DeltaSeconds)
 {
+	// 🔴 v62-16 継続3 ■1-①: Dead のまま hidden が **false に戻った瞬間**を捕まえる。
+	//   これが出れば「後から誰かが戻している」、出なければ「そもそも隠れていない」。
+	if (MobState == EMobState::Dead)
+	{
+		const bool bNowHidden = IsHidden();
+		if (bDiagWasHiddenAtDeath && !bNowHidden)
+		{
+			// 🔴 v62-16 継続3 ■1: **不変条件の強制** —「Dead な PE は描画されない」。
+			//   解除の発信源は RespecModel(68) / Dead復帰(46) の 2 つを名指しできたが、
+			//   どちらも直後に Idle へ遷移するので **Dead のまま解除する第 4 の経路が残る**
+			//   （未特定 = 次版の宿題）。原因が未特定でも、この契約は定義上必ず成り立つ:
+			//   死んだ PE が画面に居てよい理由は無い。よってここで閉じる。
+			//   これは「症状を隠す」のではなく**契約を機械で保証する**処置であり、
+			//   発信源の特定を取り下げるものではない（下のログで頻度と描画物を出し続ける）。
+			if (!bDiagReportedUnhide)
+			{
+				bDiagReportedUnhide = true;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[CAP-AIR] 🔴 Dead のまま hidden が解除された %s（%s）死後 %.1fs"
+				            " — 描画物:%s → 契約で再度隠す"),
+				       *GetName(), *ModelKey, SecondsSinceDeath(),
+				       *DescribePrimitivesForDiag());
+			}
+			SetActorHiddenInGame(true);
+			SetActorEnableCollision(false);
+		}
+	}
+	else
+	{
+		bDiagReportedUnhide = false;
+	}
 	TickPresence(DeltaSeconds);   // 🔴 v62 §2b: 大 PE の存在感（足元リング脈動 + 結晶回転）
 	TickKingDropAura(DeltaSeconds);   // 🔴 v62-12 §3: KING_DROP の舞い散り（該当個体のみ）
 	// v52 §2: 沈静の時限（明けたら活発に戻る = 撃ち直しの余地。的は戻らない = 一度きりの好機）
@@ -1604,6 +1661,8 @@ void AXGearMob::Tick(float DeltaSeconds)
 				}
 			}
 			MobHealth = Spec->Hp;
+			UE_LOG(LogTemp, Warning, TEXT("[CAP-AIR] 解除元=Dead復帰 %s（%s）死後%.1fs"),
+			       *GetName(), *ModelKey, SecondsSinceDeath());
 			SetActorLocation(SpawnLoc);
 			SetActorHiddenInGame(false);
 			SetActorEnableCollision(true);

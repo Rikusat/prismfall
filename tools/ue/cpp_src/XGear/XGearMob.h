@@ -50,8 +50,14 @@ public:
 	virtual void OnShowcaseRespawn() override;
 	// v62-16 ■3 第2次: 診断用
 	float SecondsSinceDeath() const;
-	bool IsMeshVisibleForDiag() const;
+	// 🔴 v62-16 継続3 ■1-②: ルートではなく**全 PrimitiveComponent** を列挙して可視を記録する。
+	//   前回の計器はルート（衝突カプセル）を見ており、カプセルは元来描画されないので無意味だった。
+	//   生成後に追加される描画物（ActiveSkel = 四足リグ / BleedShell = 大PE の ×1.02 外殻）が
+	//   死亡処理で隠れているかを名指しで見る。
+	FString DescribePrimitivesForDiag() const;
 	double DeadAtT = -1.0;
+	bool bDiagWasHiddenAtDeath = false;   // v62-16 継続3: 死亡時に hidden が立ったか
+	bool bDiagReportedUnhide = false;     // 同: 解除ログの重複抑止
 	bool IsLevitating() const { return bLevitating; }
 	// v62-16 ■3: 空中残留 census 用（落下中と接地基準 Z）
 	bool IsFallingCapture() const { return bFalling; }
