@@ -1627,6 +1627,10 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float KingOrbSpanM     = 1.9f;    // 宝珠の大きさ[m]（PE 級・結晶メッシュ流用）
 		constexpr float KingOrbHitMulM   = 1.7f;    // 命中判定の甘さ（大きく光る共有標的 = 撃ちやすく）
 		constexpr float KingOrbFallMps   = 14.0f;   // 割れた後の落下速度[m/s]
+		// 🔴 v62-17 §2: 宝珠の実ライト（v62-16 までライトが**無かった**）。
+		//   8〜12 個が周回するので 1 個は控えめに。合算で「王の周りが明るい」を作る。
+		constexpr float KingOrbLm        = 5200.f;  // 1 個あたりの光量
+		constexpr float KingOrbLightRM   = 9.0f;    // 減衰半径[m]（周囲の面を照らす）
 		// 割れて落ちた宝珠 = この型の金 Mob として着地 → 既存のネット捕獲/浮上得点をそのまま使う
 		// （XL 級 CrusherTitan・MakeGold ×3 = ラストゴールドと同格の高得点・独占しにくい複数個）
 		// ---- 王の視線（執行）----
@@ -1758,7 +1762,15 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float DropShardLife = 2.6f;    // 破片の寿命[s]（着地の瞬間に散る分）
 
 		// ---- §4 加速・ネット強化アイテム（射撃で落として拾う）----
-		constexpr float ItemAirHM     = 12.0f;   // 出現高度[m]（撃ち上げる的 = 空中/高所）
+		// 🔴 v62-17 §2（Ric 実走で「空中出現が確認できなかった」の同定）:
+		//   **12m は画角の外だった。** チェイスカメラは pitch -11°・高さ 2.1m・FOV 85°
+		//   （縦 ≈54.5° → 画面上端は水平から **+16.3°**）。
+		//   高度 12m = カメラより 9.9m 上 → 画面に入るのは水平距離 **34m 以上**のときだけ。
+		//   交戦距離（10〜25m）では**常に画面の上に外れていた**（docs/13 §15.5 の画角の幾何と同型）。
+		//   → 交戦距離 15m で画面内に入る高さへ: 15·tan(16.3°) ≈ 4.4m + カメラ高 2.1m ≈ 6.5m。
+		//   余裕を見て **6.0m**（15m 先で仰角 13.4° = 上端 16.3° の内側）。
+		//   `xgear.ItemAirH <m>` で Ric が実走で詰められる（12 に戻せば旧挙動）。
+		constexpr float ItemAirHM     = 6.0f;    // 出現高度[m]（撃ち上げる的 = 画角内に入る高さ）
 		constexpr float ItemFallMps   = 9.0f;    // 撃たれた後の落下速度[m/s]
 		constexpr float ItemAirRM     = 1.1f;    // 空中の被弾判定半径[m]（撃ちやすさ = CFG）
 		constexpr int32 ItemAirMax    = 3;       // 同時に空へ出る数（加速/ネット 合算）

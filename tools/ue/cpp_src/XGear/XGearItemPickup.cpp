@@ -12,6 +12,18 @@
 
 using namespace XGearTuning;
 
+// 🔴 v62-17 §2: 空中出現の高度を Ric が実走で詰められるように（0 以下 = CFG 既定 6.0m）。
+//   12m は画角の外だった（pitch -11°・FOV 85° → 画面上端 +16.3° → 34m 以遠でしか映らない）。
+static float GXGearItemAirH = 0.f;
+static FAutoConsoleVariableRef CVarXGearItemAirH(
+	TEXT("xgear.ItemAirH"), GXGearItemAirH,
+	TEXT("v62-17: アイテムの空中出現高度[m]（0 = CFG 既定 6.0 / 12 で v62-16 以前）"),
+	ECVF_Default);
+static float XGearItemAirHM()
+{
+	return (GXGearItemAirH > 0.f) ? GXGearItemAirH : XGearTuning::V62M::ItemAirHM;
+}
+
 AXGearItemPickup::AXGearItemPickup()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -227,7 +239,7 @@ void AXGearItemPickup::Tick(float Dt)
 		HoverPhase += Dt;
 		const FVector L = GetActorLocation();
 		SetActorLocation(FVector(L.X, L.Y,
-			TargetGroundZ + (V62M::ItemAirHM + 0.35f * FMath::Sin(HoverPhase * 1.6f)) * M2CM));
+			TargetGroundZ + (XGearItemAirHM() + 0.35f * FMath::Sin(HoverPhase * 1.6f)) * M2CM));
 		return;   // 🔴 空中は**接触で拾えない**（撃ち落とさないと手に入らない）
 	}
 	if (AirState == EAirState::Fall)
@@ -319,7 +331,7 @@ void AXGearItemPickup::MakeAirborne(float GroundZ)
 	TargetGroundZ = GroundZ;
 	GroundSinceT = -1.f;
 	const FVector L = GetActorLocation();
-	SetActorLocation(FVector(L.X, L.Y, GroundZ + V62M::ItemAirHM * M2CM));
+	SetActorLocation(FVector(L.X, L.Y, GroundZ + XGearItemAirHM() * M2CM));
 }
 
 bool AXGearItemPickup::NotifyShotDown()

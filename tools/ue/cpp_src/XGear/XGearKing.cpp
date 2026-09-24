@@ -80,6 +80,19 @@ AXGearKingOrb::AXGearKingOrb()
 	SetRootComponent(Mesh);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // 判定は射線トレース（バルーンと同法）
 	Mesh->SetCastShadow(false);
+	// 🔴 v62-17 §2（Ric 実走「宝珠の光感が確認できなかった」の是正）:
+	//   **宝珠にはライトが 1 つも無かった**（メッシュのみ = 自発光だけ）。
+	//   v62-16 ■9「オーブ光量」で私が直したのは `AXGearOrb` = **残骸粒**であり、
+	//   `AXGearKingOrb` = **宝珠**とは別クラスだった（名前の衝突で取り違えた）。
+	//   docs/13 §25y 要件①「実ライトで面を照らす」に従い、実ライトを付ける。
+	//   8〜12 個が周回するので 1 個あたりは控えめに（律速と白飛びの両方を避ける）。
+	//   `xgear.KingOrbLm <lm>` で実走調整（0 = CFG 既定）。
+	OrbLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("KingOrbLight"));
+	OrbLight->SetupAttachment(Mesh);
+	OrbLight->SetIntensity(XGearTuning::V62K::KingOrbLm);
+	OrbLight->SetAttenuationRadius(XGearTuning::V62K::KingOrbLightRM * 100.f);
+	OrbLight->SetLightColor(FColor(255, 214, 140));   // 琥珀〜金（docs/54 §1d の王のトーン）
+	OrbLight->SetCastShadows(false);
 	Hp = float(KingOrbHpEff());
 }
 

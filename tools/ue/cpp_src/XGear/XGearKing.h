@@ -31,6 +31,7 @@ class XGEAR5_API AXGearKingOrb : public AActor
 	GENERATED_BODY()
 public:
 	AXGearKingOrb();
+	UPROPERTY() TObjectPtr<class UPointLightComponent> OrbLight;
 	void InitOrb(AXGearKing* InKing, UStaticMesh* Crystal, bool bKeepMaterial,
 	             float InPhaseDeg, float InVPhaseDeg);
 	bool IsLive() const { return bLive && !bBroken; }

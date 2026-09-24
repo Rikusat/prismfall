@@ -681,6 +681,27 @@ def main():
                 f"（ログ = Saved/Logs/XGear5.log → tools/xgear_log.py で判定）", True)
     else:
         # v54 §0b: --nomenu = シェルを飛ばして直接試合（Ric の日常の検証パス）
+        # 🔴 v62-17 §1（恒久ゲート）: **Ric が古い版を実走してしまう経路を塞ぐ。**
+        #   起動直前に「実行バイナリの時刻」と「HEAD コミットの時刻」を比べ、古ければ 🔴 を出す。
+        #   由来 = v62-16 の 3 機能が実走で見えず、まず「何版が動いていたか」から
+        #   調べ直す羽目になった。以後は**起動時に分かる**ようにする。
+        try:
+            import datetime as _dt
+            _dll = os.path.join(os.path.dirname(UPROJECT), "Binaries", "Win64",
+                                "UnrealEditor-XGear5.dll")
+            _bt = os.path.getmtime(_dll) if os.path.exists(_dll) else 0.0
+            _ht = float(subprocess.run(["git", "log", "-1", "--format=%ct"], cwd=REPO,
+                                       capture_output=True, text=True).stdout.strip() or 0)
+            _fmt = lambda t: _dt.datetime.fromtimestamp(t).strftime("%m-%d %H:%M:%S") if t else "?"
+            if _bt and _ht and _bt < _ht - 60:
+                print(f"[READY] 🔴 **実行バイナリが HEAD より古い** "
+                      f"(dll {_fmt(_bt)} < HEAD {_fmt(_ht)}) — "
+                      f"この起動では最新の変更が**動いていない可能性がある**。"
+                      f"--skip-build を外して再実行すること", flush=True)
+            else:
+                print(f"[READY] 版の同一性 ✅ dll {_fmt(_bt)} / HEAD {_fmt(_ht)}", flush=True)
+        except Exception as _e:   # noqa: BLE001
+            print(f"[READY] ⚠ 版の同一性を判定できなかった（{_e}）= 合格にしない", flush=True)
         launch = [ED, UPROJECT, a.map, "-game", "-windowed", "-ResX=1600", "-ResY=900", "-log"]
         if a.nomenu:
             launch.append("-ExecCmds=xgear.Shell 0")
