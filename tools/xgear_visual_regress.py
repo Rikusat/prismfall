@@ -63,9 +63,22 @@ def save_baseline(label, conditions=""):
         print("🔴 スクショが無い — 先に ready --lookdev --shots で撮ること")
         return 1
     os.makedirs(BASE_DIR, exist_ok=True)
-    for f in glob.glob(os.path.join(BASE_DIR, "*")):
+    # 🔴 v62-20: **旧基準を退避してから消す。**
+    #   ここは BASE_DIR を**全削除**するので、BASE_DIR の中に置いたバックアップも道連れになる
+    #   （v62-20 で実際に旧 v61 基準の控えを失った）。退避先は BASE_DIR の**外**にする。
+    prev = glob.glob(os.path.join(BASE_DIR, "*"))
+    if prev:
+        bak = BASE_DIR.rstrip("\/") + "_prev"
+        os.makedirs(bak, exist_ok=True)
+        for f in glob.glob(os.path.join(bak, "*")):
+            os.remove(f)
+        for f in prev:
+            shutil.copy2(f, os.path.join(bak, os.path.basename(f)))
+        print("[VIS-REG] 旧基準を退避: %s（%d 件）" % (bak, len(prev)))
+    for f in prev:
         os.remove(f)
-    meta = {"label": label, "shots": {}}
+    # 🔴 v62-20: 撮影条件を基準と**同じファイル**に持たせる（条件の無い基準は再現できない）。
+    meta = {"label": label, "conditions": {"*": conditions}, "shots": {}}
     for s in shots:
         b = os.path.basename(s)
         shutil.copy2(s, os.path.join(BASE_DIR, b))
@@ -126,6 +139,11 @@ def main():
     #     ・基準は v61 製で、その後の**承認済み**ライティング変更（v62-8 再設計 / v62-12 時間進行）を
     #       含まない → 現行がどれだけ正しくても**構造的に落ちる**。
     #   → 条件を基準に持たせ、無ければ「判定不能」と明示する（✅ にしない = docs/56）。
+    # 🔴 v62-20（Ric 裁定）: **仮基準は合否を出さない。** Ric が実描画で承認するまで ⚠（参考値）。
+    _prov = "仮基準" in meta.get("label", "")
+    if _prov:
+        print("   ⚠ **仮基準**（Ric 実描画の承認待ち）= 以下は**参考値**であり合否ではない。")
+        print("      承認されたらラベルから「仮基準」を外して確定させること。")
     _cond = meta.get("conditions", {})
     if not _cond:
         print("   ⚠ 基準に**撮影条件が記録されていない**（shell の有無・exec-extra）。")
