@@ -57,7 +57,7 @@ def stats(path):
     }
 
 
-def save_baseline(label):
+def save_baseline(label, conditions=""):
     shots = sorted(glob.glob(os.path.join(SHOT_DIR, "*.png")))
     if not shots:
         print("🔴 スクショが無い — 先に ready --lookdev --shots で撮ること")
@@ -80,7 +80,16 @@ def main():
     if "--save-baseline" in sys.argv:
         i = sys.argv.index("--save-baseline")
         label = sys.argv[i + 1] if len(sys.argv) > i + 1 else "(ラベルなし)"
-        return save_baseline(label)
+        # 🔴 v62-19: 撮影条件を**必ず**添える（無いと再現できない = 本ゲートが壊れていた真因）。
+        cond = ""
+        if "--conditions" in sys.argv:
+            j = sys.argv.index("--conditions")
+            cond = sys.argv[j + 1] if len(sys.argv) > j + 1 else ""
+        if not cond:
+            print("🔴 `--conditions \"<撮影条件>\"` が要る（例 \"--nomenu / exec-extra なし\"）。")
+            print("   条件の無い基準は再現できず、v62-19 まで 4 版にわたりゲートを壊していた。")
+            return 2
+        return save_baseline(label, cond)
 
     if not os.path.exists(META):
         print("🔴 基準が無い — 見た目が正しいと確認できた版で --save-baseline を実行すること")
@@ -110,9 +119,23 @@ def main():
         tk = _tkey(k)
         if tk:
             ref_by_t[tk] = (k, v)
+    # 🔴 v62-19: **撮影条件が基準に記録されていない**ことが、この ゲートの構造欠陥だった。
+    #   実測で判明したこと:
+    #     ・基準の t=08 は**タイトル**（シェル ON）、t=16 は**試合中**（シェル OFF）の画だった
+    #       = 2 枚は**別々の条件**で撮られており、1 ランでは原理的に再現できない。
+    #     ・基準は v61 製で、その後の**承認済み**ライティング変更（v62-8 再設計 / v62-12 時間進行）を
+    #       含まない → 現行がどれだけ正しくても**構造的に落ちる**。
+    #   → 条件を基準に持たせ、無ければ「判定不能」と明示する（✅ にしない = docs/56）。
+    _cond = meta.get("conditions", {})
+    if not _cond:
+        print("   ⚠ 基準に**撮影条件が記録されていない**（shell の有無・exec-extra）。")
+        print("      → 同じ条件で撮れている保証が無いので、以下の合否は**参考値**として読むこと。")
+        print("      → 基準を取り直すときは `conditions` を必ず書くこと（v62-19 で追加した欄）。")
     for s in shots:
         b = os.path.basename(s)
         tk = _tkey(b)
+        if tk and tk in _cond:
+            print("   📋 t%s の基準条件 = %s" % (tk, _cond[tk]))
         if tk is None or tk not in ref_by_t:
             print("   ⚠ %-22s 基準に同じ**時刻**が無い（基準 = %s）"
                   % (b, ", ".join(sorted(ref_by_t)) or "なし"))
