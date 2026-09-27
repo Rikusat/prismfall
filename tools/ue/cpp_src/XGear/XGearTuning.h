@@ -1876,6 +1876,57 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float PENestP       = 0.40f;
 	}
 
+	// ================= 🔴 v63（docs/60 §1・§2 / Ric 裁定）=================
+	//   執行報酬（キルストリーク）+ セムテックス改。
+	//   🔴 [Q]1〜5 は docs/60 の**初期値のまま**実装する（自己裁定で変えない = Ric 指示）。
+	namespace V63
+	{
+		// ---- §1.2 落下と取得 ----
+		constexpr float KS_GroundLifeSec = 20.f;   // 地上滞在（docs/60 §1.2 初期 20s）
+		constexpr float KS_PickupRM      = 2.2f;   // 接触取得（Debris と同じ作法 = 誰でも拾える [Q]1 初期）
+		constexpr float KS_Light4WayLm   = 6000.f; // 4WayGun = 赤（docs/60 §1.2 初期色）
+		constexpr float KS_LightFoxLm    = 6000.f; // フォックスハウンド = 橙
+		constexpr float KS_LightRM       = 8.0f;   // 実ライトで**周囲の地面を照らす**（光源の法則）
+		constexpr float KS_Weight4Way    = 0.50f;  // 種別抽選 50:50（CFG）
+		constexpr float KS_BodySpanM     = 0.5f;   // プロキシの差し渡し（意匠は後日 Ric 生成）
+
+		// ---- §1.3 4WayGun ----
+		constexpr float GUN_DurSec       = 6.0f;   // 持続（初期 6s）
+		constexpr float GUN_IntervalSec  = 0.35f;  // 連射間隔（CFG）
+		constexpr float GUN_ParalyzeSec  = 1.6f;   // 麻痺の持続
+		constexpr float GUN_ParalyzeMul  = 0.55f;  // 麻痺の減速倍率（HP は削らない = 初期 0）
+		constexpr float GUN_ParalyzeCapS = 4.0f;   // 重ねがけは**延長のみ**・上限（強度は加算しない）
+		constexpr float GUN_ShakeSec     = 0.5f;   // 視界不良（turf のめまい感を流用）
+
+		// ---- §1.4 フォックスハウンド ----
+		constexpr float FOX_SpeedMul     = 1.3f;   // 機体の最高速（ブースト時）×これ
+		//   🔴 下限: VMaxEff() は**その瞬間の実効最高速**なので、召喚者が失速していると 0 になる。
+		//   実測で「走行 0.0m/s = 狐が一歩も動かない」を踏んだ。ここで床を張る。
+		constexpr float FOX_SpeedFloorMps = 9.0f;
+		constexpr float FOX_LifeSec      = 15.f;   // 寿命（または追突 3 回の早い方）
+		constexpr int32 FOX_MaxRams      = 3;
+		constexpr float FOX_BodySpanM    = 1.2f;   // 実寸（正規化の基準）
+		constexpr float FOX_SeekRM       = 45.f;   // 標的の探索半径
+		constexpr float FOX_RamRM        = 2.2f;   // 追突の成立距離
+		constexpr float FOX_ChaseMaxSec  = 5.0f;   // 🔴 枝1 の終了条件（追跡の超過・docs/43 §5a）
+		constexpr float FOX_CaptureRM    = 3.5f;   // PE 自動捕獲の成立距離
+		constexpr float FOX_CaptureMaxS  = 6.0f;   // 🔴 枝2 の終了条件
+		constexpr float FOX_PatrolRM     = 9.0f;   // 枝3 = 召喚者の周囲を巡回する半径
+		constexpr float FOX_LightLm      = 5200.f; // 🔴 召喚者の識別 = **機体色の実ライトで足元を照らす**
+		constexpr float FOX_LightRM      = 6.0f;   //   （資産に発光線が無いため。円盤/幾何形は不可）
+		constexpr float FOX_LightZM      = 1.6f;   //   投射原点（真下向きスポットの高さ）
+		constexpr float FOX_FlipSec      = 2.5f;   // 追突で倒す時間（既存 flip を流用）
+
+		// ---- §2 セムテックス改（docs/60 §2）----
+		constexpr float SMTX_RangeMul    = 2.0f;   // 投擲距離 ×2（高い放物線）
+		constexpr float SMTX_ArcMul      = 1.7f;   // 弧の高さ（「弧が見える」= Ric 要件）
+		constexpr float SMTX_FuseSec     = 1.0f;   // 着地後の導火（初期 1.0s）
+		constexpr float SMTX_BlastMul    = 1.5f;   // 爆発範囲 ×1.5
+		constexpr float SMTX_MarkLm      = 7000.f; // 🔴 着地点の予兆 = **実ライトで地面を照らす**
+		constexpr float SMTX_MarkRM      = 6.0f;   //   （円盤デカール・幾何形は不可）
+		constexpr float SMTX_MarkZM      = 5.0f;   //   投射原点
+	}
+
 	// ================= 🔴 v62-14（Ric 実走裁定）=================
 	namespace V62P
 	{

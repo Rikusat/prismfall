@@ -1,6 +1,8 @@
 // XGearSemtex.cpp — v35 セムテックス（正典 = docs/35）
 #include "XGearSemtex.h"
 
+#include "Components/SpotLightComponent.h"   // v63 §2: 着地予兆の実ライト
+
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -241,13 +243,24 @@ void AXGearSemtexProj::Init(AXGearPawn* InThrower, const FVector& Dir2D, float R
 	{
 		Body->SetMaterial(0, Mid);
 	}
-	// 45° 固定の放物線: v0 = sqrt(g·R)（同高着地の理想式）。着地 z = 発射点の接地面
+	// 🔴 v63（docs/60 §2）: **投擲距離 ×2 の高い放物線**（参考 = マリオカートのボム兵）。
+	//   角度を 45° から上げると、同じ距離でも**弧が高くなって見える**（Ric 要件「弧が見えること」）。
+	//   射程の式は 45° 専用ではないので、一般形 R = v0²·sin(2θ)/g を解き直す:
+	//       v0 = sqrt(g·R / sin(2θ))
+	//   θ は ArcMul から作る（1.0 = 45° / 1.7 = 約 62°）。溜めは無く即投（docs/60 §2）。
 	const float G = 980.f;
-	const float RCm = RangeM * M2CM;
-	const float V0 = FMath::Sqrt(G * RCm);
+	const float RCm = RangeM * V63::SMTX_RangeMul * M2CM;
+	const float Th = FMath::Clamp(PI / 4.f * V63::SMTX_ArcMul, PI / 6.f, PI * 0.42f);
+	const float S2 = FMath::Max(0.05f, FMath::Sin(2.f * Th));
+	const float V0 = FMath::Sqrt(G * RCm / S2);
 	const FVector F = Dir2D.GetSafeNormal2D();
-	Vel = F * V0 * FMath::Cos(PI / 4.f) + FVector(0, 0, V0 * FMath::Sin(PI / 4.f));
-	FlightRemain = 2.f * V0 * FMath::Sin(PI / 4.f) / G;   // 同高滞空時間
+	Vel = F * V0 * FMath::Cos(Th) + FVector(0, 0, V0 * FMath::Sin(Th));
+	FlightRemain = 2.f * V0 * FMath::Sin(Th) / G;   // 同高滞空時間
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[SMTX] v63 投擲: 射程 %.1fm（×%.1f）/ 角 %.0f° / 頂点 %.1fm / 滞空 %.2fs "
+	            "— **弧が見える**高い放物線"),
+	       RCm / M2CM, V63::SMTX_RangeMul, FMath::RadiansToDegrees(Th),
+	       FMath::Square(V0 * FMath::Sin(Th)) / (2.f * G) / M2CM, FlightRemain);
 	// 地面 z: 発射点直下をトレース（着地判定と光マーカーの基準。自分と投擲者は無視）
 	FHitResult Hit;
 	const FVector S0 = GetActorLocation();
@@ -304,10 +317,36 @@ void AXGearSemtexProj::Tick(float Dt)
 			+ FVector(Vel.X, Vel.Y, 0.f) * FMath::Max(0.f, FlightRemain);
 		AXGearShardBurst::SpawnBurst(GetWorld(), FVector(Land.X, Land.Y, GroundZCm + 30.f),
 		                             Tint, 0.35f);
-		UE_LOG(LogTemp, Log, TEXT("[SMTX] 着地予告マーカー（%.2fs 前）"), SMTX_LandMarkSec);
+		// 🔴 v63（docs/60 §2）: 着地点を**実ライトで照らす**（円盤デカール・幾何形は不可）。
+		//   真下向きスポットの接地円 = 爆発範囲そのもの（見た目 = 判定 / R-3）。
+		LandPredict = FVector(Land.X, Land.Y, GroundZCm);
+		if (!LandMark)
+		{
+			LandMark = NewObject<USpotLightComponent>(this, TEXT("SmtxLandMark"));
+			LandMark->SetupAttachment(RootComponent);
+			LandMark->RegisterComponent();
+			LandMark->SetCastShadows(false);
+		}
+		LandMark->SetWorldLocation(LandPredict + FVector(0.f, 0.f, V63::SMTX_MarkZM * M2CM));
+		LandMark->SetWorldRotation(FRotator(-90.f, 0.f, 0.f));
+		{
+			const float R = SMTX_RadiusM * V63::SMTX_BlastMul;
+			const float Outer = FMath::RadiansToDegrees(FMath::Atan2(R, V63::SMTX_MarkZM));
+			LandMark->SetOuterConeAngle(FMath::Clamp(Outer, 5.f, 78.f));
+			LandMark->SetInnerConeAngle(FMath::Clamp(Outer * 0.72f, 3.f, 77.f));
+			LandMark->SetAttenuationRadius((V63::SMTX_MarkZM + R + 2.f) * M2CM);
+			LandMark->SetIntensity(V63::SMTX_MarkLm);
+			LandMark->SetLightColor(FColor(140, 255, 60));   // 蛍光黄緑 = セムテックスの色
+			LandMark->SetVisibility(true);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SMTX] 着地予兆 = **実ライト**（%.0flm / 接地円 %.1fm = 爆発範囲 ×%.1f）"
+			            " at (%.0f,%.0f)m — %.2fs 前"),
+			       V63::SMTX_MarkLm, R, V63::SMTX_BlastMul,
+			       LandPredict.X / M2CM, LandPredict.Y / M2CM, SMTX_LandMarkSec);
+		}
 	}
 	// 🔴 v45 §3b（docs/35 改訂・Ric 指定）: 着地**即爆を廃止** → 蛍光黄緑の点滅（次第に加速）→
-	//   SMTX_FuseSec で時限爆発。点滅の加速 = 「もうすぐ弾ける」の予告（§2b.2）。
+	//   V63::SMTX_FuseSec で時限爆発。点滅の加速 = 「もうすぐ弾ける」の予告（§2b.2）。
 	// 🔴 v62 §1c（不具合67 の根治）: 着地は**投擲時の GroundZCm（発射点直下トレース）でなく、
 	//   降下中に現在地の**実地面をトレース**して決める。旧実装は GroundZCm が実地面と 19m ズレて
 	//   **地下 19m で爆発 → 見えない = Ric「投擲しても爆発しない」**の真因だった（実測 z-1896cm）。
@@ -342,7 +381,7 @@ void AXGearSemtexProj::Tick(float Dt)
 			SetActorLocation(FVector(Cur.X, Cur.Y, H.ImpactPoint.Z + SMTX_BodySpanM * 0.5f * M2CM));
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[SMTX] 着地（実地面トレース z%.0fcm）→ 時限 %.1fs（点滅加速 = 予告）"),
-			       H.ImpactPoint.Z, SMTX_FuseSec);
+			       H.ImpactPoint.Z, V63::SMTX_FuseSec);
 		}
 	}
 	// フォールバック: トレースが一度も当たらない（穴の上等）まま予測滞空を大きく超過 →
@@ -360,7 +399,7 @@ void AXGearSemtexProj::Tick(float Dt)
 	{
 		FuseT += Dt;
 		// 点滅の加速（Hz0 → Hz1 へ線形。蛍光黄緑 = 拾得色の言語）
-		const float K = FMath::Clamp(FuseT / SMTX_FuseSec, 0.f, 1.f);
+		const float K = FMath::Clamp(FuseT / V63::SMTX_FuseSec, 0.f, 1.f);
 		const float Hz = FMath::Lerp(SMTX_FuseHz0, SMTX_FuseHz1, K * K);
 		BlinkPhase += Hz * Dt;
 		const float S = 0.5f + 0.5f * FMath::Sin(BlinkPhase * 2.f * PI);
@@ -368,7 +407,7 @@ void AXGearSemtexProj::Tick(float Dt)
 		{
 			B2->SetVisibility(S > 0.35f);   // 明滅（見えたり消えたり = 点滅の文法）
 		}
-		if (FuseT >= SMTX_FuseSec)
+		if (FuseT >= V63::SMTX_FuseSec)
 		{
 			Explode();
 		}
@@ -398,7 +437,7 @@ void AXGearSemtexProj::Explode()
 			P->PlayFeedbackThump(FMath::Lerp(0.9f, 0.35f, D / 24.f), 95.f,
 			                     TEXT("セムテックス爆発（近傍）"));
 		}
-		if (D <= SMTX_RadiusM)
+		if (D <= SMTX_RadiusM * V63::SMTX_BlastMul)
 		{
 			const bool bSelf = (P == Thrower.Get());
 			P->StartFlip(bSelf ? TEXT("自爆") : TEXT("被爆"));
@@ -410,7 +449,7 @@ void AXGearSemtexProj::Explode()
 			}
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[SMTX] 転倒 → %s（距離 %.2fm ≤ r%.0fm%s / HP 不変 = 場所が殺す文法）"),
-			       *P->GetName(), D, SMTX_RadiusM, bSelf ? TEXT("・**自爆**") : TEXT(""));
+			       *P->GetName(), D, SMTX_RadiusM * V63::SMTX_BlastMul, bSelf ? TEXT("・**自爆**") : TEXT(""));
 		}
 	}
 	UE_LOG(LogTemp, Warning,

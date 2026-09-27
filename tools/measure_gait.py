@@ -43,6 +43,26 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_DIR = os.path.join(REPO, "assets", "ai_processed", "guardian_motions")
 GUARD_HEIGHT_M = 12.0        # XGearTuning::GuardHeightM
 FOOT_KEYS = ("Foot", "Toe", "Ball")
+# 🔴 v63: Tripo 出力の四足は骨名が `tripo::0_Right_Limb_3` 形式で、上の語を一つも含まない。
+#   （実際に foxhound_walk.glb が「足ボーンなし → 対象外」で弾かれた）
+#   末端セグメント = 各肢の**最大 index**を足とみなす。肢ごとに段数が違っても効く
+#   （実測: 前肢 0..3 の 4 段 / 後肢 0..1 の 2 段）。
+import re as _re
+_LIMB = _re.compile(r"(\d+)_(Right|Left)_Limb_(\d+)$")
+
+
+def _tripo_feet(names):
+    """Tripo 四足リグの末端（= 接地する足）の index を返す。該当なしなら []"""
+    best = {}
+    for i, n in enumerate(names):
+        m = _LIMB.search(n)
+        if not m:
+            continue
+        limb = (m.group(1), m.group(2))          # (前後, 左右)
+        seg = int(m.group(3))
+        if limb not in best or seg > best[limb][0]:
+            best[limb] = (seg, i)
+    return [v[1] for v in best.values()]
 
 COMPONENT = {5120: ("b", 1), 5121: ("B", 1), 5122: ("h", 2),
              5123: ("H", 2), 5125: ("I", 4), 5126: ("f", 4)}
@@ -201,10 +221,25 @@ class Rig:
                 best, bd = ni, d
         if best is not None and bd > 1e-4:
             return best
-        for key in ("Hip", "Pelvis"):
+        for key in ("Hip", "Pelvis", "Root"):
             for i, n in enumerate(self.names):
                 if key in n:
                     return i
+        # 🔴 v63: ここで `return 0` していたため、**in-place クリップ**（前進が焼かれていない）で
+        #   ノード 0（= たまたま先頭の葉ボーン。実測では `tripo::Head_2`）を体の根と誤認し、
+        #   サブツリーが 1 件になって足が 1 本も入らず「対象外」になっていた。
+        #   → 骨格の**最上位関節**（他のどの joint の子でもない joint）を選ぶ。
+        joints = set()
+        for sk in self.js.get("skins", []):
+            joints.update(sk.get("joints", []))
+        if joints:
+            child = set()
+            for nd in self.nodes:
+                child.update(nd.get("children", []))
+            tops = [j for j in joints if j not in child] or                    [j for j in joints if all(j not in self.nodes[k].get("children", [])
+                                             for k in joints)]
+            if tops:
+                return min(tops)
         return 0
 
     def subtree(self, i):
@@ -252,6 +287,11 @@ def analyze(path, scale_hint=None, samples=90, debug=False):
 
     feet = [i for i, n in enumerate(rig.names) if any(k in n for k in FOOT_KEYS)]
     if not feet:
+        feet = _tripo_feet(rig.names)   # v63: Tripo 命名へのフォールバック
+    # 🔴 v63: 足は**体の根のサブツリー内**に限る（frames はそこしか持っていない）。
+    #   絞らないと KeyError で落ちる（実際に踏んだ）。
+    feet = [f for f in feet if f in frames[0]]
+    if not feet:
         return None
 
     # ---- ① root motion（体の前進）: 最も根に近い並進アニメの正味変位 -------------
@@ -274,7 +314,13 @@ def analyze(path, scale_hint=None, samples=90, debug=False):
     hipi = next((i for i, n in enumerate(rig.names) if "Hip" in n),
                 next((i for i, n in enumerate(rig.names) if "Pelvis" in n), None))
     if hipi is None:
-        return None
+        # 🔴 v63: Tripo 四足は Hip/Pelvis を持たず `tripo::Root` / `tripo::Spine_0` になる。
+        #   体の根は既に `locomotion_root()` が求めているので、それへ落とす
+        #   （「体の基準 = root ボーン」という定義は変えていない = 意味は同じ）。
+        hipi = body
+        if debug:
+            print("  [gait] Hip/Pelvis 無し → locomotion_root(%s) を体の基準にする"
+                  % rig.names[hipi])
     # 進行軸 = Hip が最も動いた水平軸（root motion のある原本ならこれが前方）
     fwd = max(hor, key=lambda a: abs(frames[-1][hipi][a] - frames[0][hipi][a]))
     sgn = 1.0 if frames[-1][hipi][fwd] >= frames[0][hipi][fwd] else -1.0

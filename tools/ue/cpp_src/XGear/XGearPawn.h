@@ -15,6 +15,10 @@
 #include "GameFramework/Pawn.h"
 #include "XGearPawn.generated.h"
 
+// v63（docs/60 §1）: 執行報酬の種別。**下層型つき**で前方宣言する
+//   （UENUM 側が uint8 なので、付けないと UHT 生成ヘッダと食い違って C3433 になる）。
+enum class EXGearKsKind : uint8;
+
 class UCapsuleComponent;
 class UStaticMeshComponent;
 class USpringArmComponent;
@@ -205,6 +209,7 @@ public:
 	float TurfSlowMul = 1.f;  double TurfSlowUntil = 0.0;
 	float TurfBlindMul = 1.f; double TurfBlindUntil = 0.0;
 	int32 TurfActive = 0;     float TurfCdT = 0.f;
+	int32 KsTestStage = 0;         // v63: 検証リグの段
 	bool bFuseTestFired = false;   // v62-18: 融合強制リグ
 	float FuseTestSecondT = -1.f;
 	// v37: LaunchRMOverride ≥0 = 低伸距離の直接指定（0 = 在地真上 = リグ互換）/ -1 = CFG
@@ -315,6 +320,17 @@ public:
 	float SemtexChargeT = 0.f;            // G 長押しの累積（15→40m の飛距離調整）
 	bool bPrevGKey = false;
 	// ===== v35 転倒 FLIP（docs/35 §2 = 第三の行動阻害。HP は削らない）=====
+	// 🔴 v63（docs/60 §1）: 執行報酬。**取得した瞬間に自動発動する**（発動操作は無い）。
+	void GrantKillstreak(EXGearKsKind Kind);
+	// §1.3 4WayGun の被弾効果 = 麻痺（減速 + 視界不良）。**HP は削らない**（初期 0）。
+	//   重ねがけは**延長のみ**で強度は加算しない（上限 GUN_ParalyzeCapS）。
+	void ApplyParalyze(float Sec, const TCHAR* Why);
+	void FireKillstreakBolt(const FVector& Dir);   // v63 §1.3: 4 方向の 1 発
+	bool IsParalyzed() const { return ParalyzeT > 0.f; }
+	float ParalyzeT = 0.f;
+	float GunT = 0.f;        // 4WayGun の残り持続
+	float GunFireT = 0.f;    // 次弾までの時間
+	int32 GunShots = 0;      // 検証用（撃った弾数）
 	void StartFlip(const TCHAR* Why);
 	bool IsFlipped() const { return FlipT > 0.f; }
 	float FlipT = 0.f;

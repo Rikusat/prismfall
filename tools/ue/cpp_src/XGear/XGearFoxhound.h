@@ -1,0 +1,60 @@
+// XGearFoxhound.h — 🔴 v63（docs/60 §1.4）: 自立型実行マシン「フォックスハウンド」
+//
+// 行動は優先順（各枝は docs/43 §5a に従い**終了条件を持つ**）:
+//   1. 近くの機体（召喚者以外）へ超高速で追突 → 相手はひっくり返る（既存 flip を流用）
+//      終了条件: 追突成立 / 標的喪失 / 追跡が FOX_ChaseMaxSec を超過
+//   2. 近くの PE を自動で捕獲（既存のネット捕獲経路。**得点は召喚者へ**）
+//      終了条件: 捕獲成立 / 標的喪失 / FOX_CaptureMaxS 超過
+//   3. 標的が無ければ召喚者の周囲を巡回
+//
+// 🔴 死の経路は不変: **狐は執行しない**（HP を削らない。倒れた機体を執行できるのは既存の経路のみ）
+// 🔴 識別: 資産に発光線が無いので、**機体色の実ライトで足元を照らす**（1 体 1 灯）。
+//    円盤メッシュ・幾何形の光は不可（docs/13 §25 / §25z）
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "XGearFoxhound.generated.h"
+
+class AXGearPawn;
+class AXGearMob;
+
+UCLASS()
+class XGEAR5_API AXGearFoxhound : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AXGearFoxhound();
+	virtual void Tick(float Dt) override;
+
+	void Setup(AXGearPawn* InOwner);
+
+	// 枝（ログと検証で名前を出すため公開）
+	enum class EBranch : uint8 { Ram, Capture, Patrol };
+	static const TCHAR* BranchName(EBranch B);
+
+protected:
+	virtual void BeginPlay() override;
+
+	UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Skel = nullptr;
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Proxy = nullptr;
+	// 🔴 召喚者の識別 = 機体色で足元を照らす実ライト（真下向きスポット）
+	UPROPERTY() TObjectPtr<class USpotLightComponent> OwnerLight = nullptr;
+
+	TWeakObjectPtr<AXGearPawn> Master;
+	TWeakObjectPtr<AXGearPawn> RamTarget;
+	TWeakObjectPtr<AXGearMob>  CapTarget;
+
+	EBranch Branch = EBranch::Patrol;
+	float LifeT = 0.f;
+	float BranchT = 0.f;       // 現在の枝の経過（終了条件の分母）
+	int32 Rams = 0;
+	float PatrolPhase = 0.f;
+	float SpeedMps = 0.f;      // 召喚時に解決（機体の最高速 × FOX_SpeedMul）
+
+	void ResolveSpeed();   // v63: 速度を毎 tick 解決（失速中の 0 固定を防ぐ）
+	void SetBranch(EBranch B, const TCHAR* Why);
+	void Retire(const TCHAR* Why);
+	float StepToward(const FVector& Tgt, float Dt);   // 戻り = 到達距離[m]
+};

@@ -434,6 +434,19 @@ void AXGearShotProj::Tick(float Dt)
 		const float D = FMath::PointDistToSegment(P->GetActorLocation(), A, B) / M2CM;
 		if (D <= SHOT_GearHitRM)
 		{
+			// 🔴 v63 §1.3: 4WayGun の弾は**麻痺だけ**（ノックバックも HP も RPM も動かさない）。
+			//   `P == Shooter` は上で弾いているので、**自分には当たらない**のは構造で保証される。
+			if (bKillstreakParalyze)
+			{
+				P->ApplyParalyze(XGearTuning::V63::GUN_ParalyzeSec, TEXT("4WayGun"));
+				// 🔴 v63: **射手名を必ず併記**する。検査側が「全 gunner の集合」と突き合わせると
+				//   他人への命中を自傷と誤判定する（実測で 23 件の偽陽性を出した）。
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[KS-BOLT] 命中 射手=%s → 標的=%s を麻痺（%.1fm）"),
+				       Shooter.IsValid() ? *Shooter->GetName() : TEXT("?"), *P->GetName(), D);
+				Destroy();
+				return;
+			}
 			const FVector Ray = Vel.GetSafeNormal2D();   // 射線方向 = 撃たれてきた方向の反対へ飛ぶ
 			// v36（docs/37 §3）: 近接の有効打 — 飛行距離 ≤12m は全力 + RPM チップ小 /
 			// 遠方は減衰（12→40m で 1.0→0.3 線形・最小 ×0.3）= 遠距離狙撃の否定

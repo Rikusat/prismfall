@@ -43,6 +43,7 @@
 #include "XGearSemtex.h"
 #include "XGearMashProj.h"    // v48 §4: マッシュリグ
 #include "XGearCaptureDrone.h"
+#include "XGearKillstreak.h"   // v63 §1
 #include "UnrealClient.h"   // v62-16 ■4: FScreenshotRequest   // v49 §6: ポッド帳簿リグ（BurstBalloon / IsBalloonLive）
 #include "XGearKingLid.h"       // v55 §1: 立体 3 層の王の蓋（docs/54）
 #include "XGearKing.h"          // 🔴 v62 §4: ラスボス「王の降臨」（docs/58 §4）
@@ -6722,6 +6723,26 @@ void AXGearF1GameMode::DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHA
 	            "at (%.0f,%.0f)m — 近づいて吸い集める（巨大光球は撤廃 = docs/38 §3）"),
 	       N, Why, EvoStage, Units, WorthEach, ORB_DropLifeSec, Loc.X / M2CM, Loc.Y / M2CM);
 	// v31 タスク3: 執行閃光には COLLECT 偏重の徘徊機体も**必ず反応**する（腰を上げる）
+	// 🔴 v63（docs/60 §1.2）: **執行するたびに Debris と一緒に 1 個**落ちる。
+	//   種別は 50:50 で抽選（CFG）。[Q]1 初期 = **誰でも拾える**（Debris と同じ作法）。
+	//   census は種別を分けて数える（docs/56 §1f = 合算しない）。
+	{
+		const bool b4 = (FMath::FRand() < V63::KS_Weight4Way);
+		const EXGearKsKind K = b4 ? EXGearKsKind::FourWayGun : EXGearKsKind::Foxhound;
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AXGearKillstreak* KS = GetWorld()->SpawnActor<AXGearKillstreak>(
+				AXGearKillstreak::StaticClass(),
+				Loc + FVector(0.f, 0.f, 0.8f * M2CM), FRotator::ZeroRotator, SP))
+		{
+			KS->Setup(K);
+			++(b4 ? KsDrop4Way : KsDropFox);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KS-CENSUS] 執行 %d 回目 → 落下 のべ 4WayGun %d / フォックスハウンド %d"
+			            "（**種別を分けて計上** = 合算しない）"),
+			       ++KsExecCount, KsDrop4Way, KsDropFox);
+		}
+	}
 	SetAttract(Loc, TEXT("執行閃光"));
 
 	// ---- v29 改訂4: 執行の閃光（Ric「フィールド全体へ場所を知らしめ、機体が群がることを誘導」）----

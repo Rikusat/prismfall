@@ -61,6 +61,13 @@ ENTRIES = [
      "PE_ACT_PRISM_DEER",   # 正典名 PRISM_DEER（フォルダ名から）
      os.path.join(REPO, "assets", "ai_processed", "pe_active_motions"),
      True),
+    # 🔴 v63（docs/60 §1.4 / Ric 配置）: 執行報酬の召喚体フォックスハウンド。
+    #   PE ではなく**召喚体**なので Luna と同じステージング（guardian_motions）へ置く
+    #   = conform が掛かる経路に乗る。素体 24,476 tris / 骨 24 / アニメ = quadruped:walk。
+    (os.path.join(REPO, "assets", "ai_models", "killstreak", "foxhound"),
+     "FOX_01",
+     os.path.join(REPO, "assets", "ai_processed", "guardian_motions"),
+     False),
 ]
 
 
@@ -112,8 +119,24 @@ def plan(src: str, key: str):
                 out.append((p, f"{key}_{m}.glb", "モーション", r))
             else:
                 out.append((p, f"{key}_rig.glb", "素体", r))
+    # 🔴 v63: **素体は「アニメが無いこと」ではなく「骨があること」で選ぶ。**
+    #   実際に踏んだ事故: foxhound.glb は**アニメ 0 本 かつ 骨 0 本**だったため
+    #   「素体」に分類され、UE が **StaticMesh** として取り込んだ
+    #   （SK_FOX_01 も A_FOX_01_walk も生成されず、C++ 側は黙ってプロキシへ落ちた）。
+    #   12 の段1 は import_animations=False で読むので、**アニメ入りでも素体になれる**。
+    #   → 骨 0 の素体しか無いときは、骨のあるモーション glb を素体に**差し替える**。
+    base = [(i, r) for i, (_p, _n, k, r) in enumerate(out) if k.startswith("素体")]
+    boned = [(i, r) for i, (_p, _n, k, r) in enumerate(out)
+             if k == "モーション" and r["bones"] > 0]
+    if base and boned and all(r["bones"] == 0 for _i, r in base):
+        bi = base[0][0]
+        mp, _mn, _mk, mr = out[boned[0][0]]
+        print(f"⚠ {key}: 素体 glb が**骨 0 本** → UE が StaticMesh として取り込んでしまう。"
+              f" 骨 {mr['bones']} 本のモーション glb を素体に差し替える"
+              f"（{os.path.basename(mp)} → {key}_rig.glb）")
+        out[bi] = (mp, f"{key}_rig.glb", "素体（骨ありへ差し替え）", mr)
     # 素体が無ければ最初のモーションが兼ねる（12 の段1 は import_animations=False で読む）
-    if out and not any(k == "素体" for _p, _n, k, _r in out):
+    if out and not any(k.startswith("素体") for _p, _n, k, _r in out):
         p0, _n0, _k0, r0 = out[0]
         out.append((p0, f"{key}_rig.glb", "素体（モーション兼用）", r0))
     return out

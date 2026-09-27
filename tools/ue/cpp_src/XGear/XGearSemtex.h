@@ -80,6 +80,10 @@ private:
 	float FlightRemain = 0.f;     // 予測残り秒（着地マーカーの発火に使う）
 	float FlightT = 0.f;          // 実測滞空（爆発時に予測と突合 = 計器）
 	bool bMarkerOut = false;
+	// 🔴 v63（docs/60 §2）: 着地点の予兆は **実ライトで地面を照らす**。
+	//   円盤デカール・幾何形は不可（docs/13 §25 / §25z）。
+	UPROPERTY() TObjectPtr<class USpotLightComponent> LandMark = nullptr;
+	FVector LandPredict = FVector::ZeroVector;
 	float GroundZCm = 0.f;
 	float ThrowZ0Cm = 0.f;        // v62 §1c: 投擲原点 Z（深追い防止のクランプ基準）
 	// v45 §3b 時限爆発

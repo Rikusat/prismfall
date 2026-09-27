@@ -396,6 +396,10 @@ private:
 	// 🔴 v62-16 ■3: 捕獲 PE の空中残留の census（推測せず症状そのものを測る）。
 	//   測るもの = ①浮上でも落下でもないのに空中に居る可視 PE ②吊り先を失った捕獲ドローン。
 	float CapAirCensusT = 0.f;
+	// 🔴 v63（docs/60 §1.2）: 執行報酬の帳簿。**種別を分けて数える**（合算しない = docs/56 §1f）。
+	int32 KsExecCount = 0;   // 執行の回数（= 落下すべき個数）
+	int32 KsDrop4Way = 0;
+	int32 KsDropFox = 0;
 	float PopShotT = 0.f;          // v62-16 ■4: 遅延スクショ
 	FString PopShotName;
 	int32 CapAirWorst = 0;                 // 1 試合の最悪同時残留数

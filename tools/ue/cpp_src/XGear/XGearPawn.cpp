@@ -37,7 +37,9 @@
 #include "XGearBotBrain.h"   // v32 §6 フレア連携リグ（追尾機の配置）
 #include "XGearCaptureNet.h"   // v35 電磁ネット（docs/36 §2）
 #include "XGearClashDummy.h"
-#include "XGearShotProj.h"   // v34 ブレードシュート → v35 押し出す銃 → v38 ショット（docs/38 §0）
+#include "XGearShotProj.h"
+#include "XGearKillstreak.h"  // v63 §1
+#include "XGearFoxhound.h"   // v63 §1.4   // v34 ブレードシュート → v35 押し出す銃 → v38 ショット（docs/38 §0）
 #include "XGearCaptureDrone.h"   // v39 §2: バルーン被弾リグ（ドローンの的座標を読む）
 #include "XGearSemtex.h"
 #include "XGearMashProj.h"   // v48 §4: マッシュ弾
@@ -373,6 +375,14 @@ static float GXGearFuseTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearFuseTest(
 	TEXT("xgear.FuseTest"), GXGearFuseTest,
 	TEXT("v62-18 検証: この秒に E を 2 回撃って融合を強制（0=無効）"), ECVF_Cheat);
+
+// 🔴 v63 検証リグ: 反例を**空振りさせない**ための強制。無人ランでは執行が偶発なので、
+//   「終了条件 4 種が全部出た」「両種の発動を実写で撮れた」を確実にするために使う。
+//   この秒に **4WayGun → 3s 後に狐 → 6s 後にセムテックス投擲** を自機で起こす。
+static float GXGearKsTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearKsTest(
+	TEXT("xgear.KsTest"), GXGearKsTest,
+	TEXT("v63 検証: この秒に 4WayGun → 狐 → セムテックスを順に強制（0=無効）"), ECVF_Cheat);
 
 static float GXGearWhatIsThat = 0.f;
 static FAutoConsoleVariableRef CVarXGearWhatIsThat(
@@ -2898,6 +2908,31 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		}
 	}
 	// 🔴 v42 §0: カーソルの先を同定（球体問題の決着）。指定秒に 1 回発火。
+	// 🔴 v63 検証リグ: 執行報酬 2 種 + セムテックスを順に強制（自機のみ）
+	if (GXGearKsTest > 0.f && Cast<APlayerController>(GetController()))
+	{
+		const float TNow = float(GetWorld()->GetTimeSeconds());
+		if (KsTestStage == 0 && TNow >= GXGearKsTest)
+		{
+			KsTestStage = 1;
+			UE_LOG(LogTemp, Warning, TEXT("[KS-TEST] 段1: 4WayGun を強制付与"));
+			GrantKillstreak(EXGearKsKind::FourWayGun);
+		}
+		else if (KsTestStage == 1 && TNow >= GXGearKsTest + 8.f)
+		{
+			KsTestStage = 2;
+			UE_LOG(LogTemp, Warning, TEXT("[KS-TEST] 段2: フォックスハウンドを強制召喚"));
+			GrantKillstreak(EXGearKsKind::Foxhound);
+		}
+		else if (KsTestStage == 2 && TNow >= GXGearKsTest + 26.f)
+		{
+			KsTestStage = 3;
+			UE_LOG(LogTemp, Warning, TEXT("[KS-TEST] 段3: セムテックスを強制投擲（弧と予兆）"));
+			// 保持していなくても検証できるよう、直接投擲経路を叩く
+			UseHeldSemtex(XGearTuning::SMTX_ThrowMaxM,
+			              GetActorForwardVector().GetSafeNormal2D(), TEXT("KsTest"));
+		}
+	}
 	// 🔴 v62-18 §2: 融合の強制リグ（自機のみ・1 回だけ）
 	if (GXGearFuseTest > 0.f && Cast<APlayerController>(GetController()))
 	{
@@ -3067,6 +3102,30 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	BladeMeleeCd = FMath::Max(0.f, BladeMeleeCd - DeltaSeconds);
 	RejectFlashT = FMath::Max(0.f, RejectFlashT - DeltaSeconds);   // v41.1: 拒否明滅の減衰
 	CaptureBannerT = FMath::Max(0.f, CaptureBannerT - DeltaSeconds);   // v43 §6b: 捕獲バナー
+	// ---- 🔴 v63（docs/60 §1.3）: 4WayGun ----
+	ParalyzeT = FMath::Max(0.f, ParalyzeT - DeltaSeconds);
+	if (GunT > 0.f)
+	{
+		using namespace XGearTuning;
+		GunT -= DeltaSeconds;
+		GunFireT -= DeltaSeconds;
+		if (GunFireT <= 0.f)
+		{
+			GunFireT = V63::GUN_IntervalSec;
+			// 🔴 [Q]2 初期 = **機体基準**（機体の向きに追従して回る）。ワールド基準ではない。
+			const FRotator R = GetActorRotation();
+			for (int32 i = 0; i < 4; ++i)
+			{
+				const FVector Dir = FRotator(0.f, R.Yaw + 90.f * i, 0.f).Vector();
+				FireKillstreakBolt(Dir);
+				++GunShots;
+			}
+		}
+		if (GunT <= 0.f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[KS] 4WayGun 終了 %s（発射 %d 発）"), *GetName(), GunShots);
+		}
+	}
 	PreyAlarmT = FMath::Max(0.f, PreyAlarmT - DeltaSeconds);           // v46 §3b-3: 獲物警報
 	DashHoverT = FMath::Max(0.f, DashHoverT - DeltaSeconds);           // v47 §4-2: 空中ホバー窓
 	RejectSoundCd = FMath::Max(0.f, RejectSoundCd - DeltaSeconds); // v41.1: 拒否音の間引き
@@ -7757,6 +7816,77 @@ void AXGearPawn::LogBounceVerification()
 }
 
 // ---- v35 転倒 FLIP（docs/35 §2 = 第三の行動阻害。HP は 1 も削らない）--------------------
+// ================= 🔴 v63（docs/60 §1）: 執行報酬 =================
+// **取得した瞬間に自動発動する**（発動操作は無い = docs/60 §1.1）。
+// §1.3 の 1 発。**弾は v62 B-0 のエネルギー弾（自機色）を流用**し、新規ライトは作らない。
+//   命中効果は麻痺のみ（HP 不削）。対象は**他の機体のみ**（PE・Guardian・王には無効 = 初期）。
+//   🔴 **自分には当たらない**（Shooter を除外する）。
+void AXGearPawn::FireKillstreakBolt(const FVector& Dir)
+{
+	using namespace XGearTuning;
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	// 🔴 v63 診断: 「撃っているのに当たらない」を **在る vs 効く** で分ける（docs/56 類型B）。
+	//   生成の成否を数える（GunShots は呼び出し回数であって生成数ではない = 自分の計器の穴）。
+	static int32 sSpawnOk = 0, sSpawnNg = 0;
+	if (AXGearShotProj* B = GetWorld()->SpawnActor<AXGearShotProj>(
+			AXGearShotProj::StaticClass(),
+			GetActorLocation() + Dir * 1.4f * M2CM + FVector(0.f, 0.f, 40.f),
+			FRotator::ZeroRotator, SP))
+	{
+		B->Init(this, Dir, GetTintColor());
+		B->bKillstreakParalyze = true;   // 命中時に麻痺だけ与える（HP を削らない）
+		if (((++sSpawnOk) % 64) == 1)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[KS-BOLT] 生成 のべ %d / 失敗 のべ %d"), sSpawnOk, sSpawnNg);
+		}
+	}
+	else
+	{
+		++sSpawnNg;
+	}
+}
+
+void AXGearPawn::GrantKillstreak(EXGearKsKind Kind)
+{
+	using namespace XGearTuning;
+	if (Kind == EXGearKsKind::FourWayGun)
+	{
+		GunT = V63::GUN_DurSec;
+		GunFireT = 0.f;
+		GunShots = 0;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KS] 発動 4WayGun %s（持続 %.1fs / 間隔 %.2fs / **機体基準**の水平 4 方向 "
+		            "= [Q]2 初期値 / 麻痺のみ・HP は削らない）"),
+		       *GetName(), V63::GUN_DurSec, V63::GUN_IntervalSec);
+	}
+	else
+	{
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FVector At = GetActorLocation() + GetActorForwardVector() * 2.f * M2CM;
+		if (AXGearFoxhound* F = GetWorld()->SpawnActor<AXGearFoxhound>(
+				AXGearFoxhound::StaticClass(), At, GetActorRotation(), SP))
+		{
+			F->Setup(this);
+		}
+	}
+}
+
+// §1.3 被弾効果 = 麻痺（減速 + 視界不良）。**HP は削らない**。
+// 🔴 重ねがけは**延長のみ**（強度は加算しない = docs/60 §1.3）。上限は CFG。
+void AXGearPawn::ApplyParalyze(float Sec, const TCHAR* Why)
+{
+	using namespace XGearTuning;
+	const float Before = ParalyzeT;
+	ParalyzeT = FMath::Min(ParalyzeT + Sec, V63::GUN_ParalyzeCapS);
+	ApplyTurfSlow(V63::GUN_ParalyzeMul, ParalyzeT, TEXT("4WayGun 麻痺"));
+	ShakeTimer = FMath::Max(ShakeTimer, V63::GUN_ShakeSec);   // 視界不良（turf のめまい感を流用）
+	UE_LOG(LogTemp, Log,
+	       TEXT("[KS] 麻痺 %s（%s / %.2fs → %.2fs・上限 %.1fs / 減速 ×%.2f / HP 不削）"),
+	       *GetName(), Why, Before, ParalyzeT, V63::GUN_ParalyzeCapS, V63::GUN_ParalyzeMul);
+}
+
 void AXGearPawn::StartFlip(const TCHAR* Why)
 {
 	if (bDying)

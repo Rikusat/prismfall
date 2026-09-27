@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 163,
-  "total_bytes": 8429754944
+  "count": 167,
+  "total_bytes": 8451084604
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -582,6 +582,22 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/killstreak/foxhound/foxhound.glb": {
+   "bytes": 4755692,
+   "sha256": "37f068e6fc75e899a81c34aefb20c06e1ff661d69a0e107e25e27df628f43035",
+   "head_sha256": "a3b1c80ee55ca76be56c26f670adeb455a31c44fc9ac016ca50a45b1f87673ac",
+   "tail_sha256": "88d43966d7a743c7768d953f4e45b50af19d3c224a0d6931cb8d23f37664e4ec",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/killstreak/foxhound/foxhound_walk.glb": {
+   "bytes": 5524656,
+   "sha256": "fe05003d3ab067b7b9b3bc57f2368b7f76a5cf0af5b27811cd8fe23915abfd3d",
+   "head_sha256": "fd39ef6b173061b205b59aae0ac639bab397097c84966e9c3ee548b5bed7f6a6",
+   "tail_sha256": "eebcd72d6e0fa4ab66eb316ab7226426c56dd7cdbcfd8ac67bc9e5261807f92d",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/king/KING_01.glb": {
    "bytes": 10354724,
    "sha256": "2b719eac8d8f50764aab17d928ba1143e4cf094b371b1dd146051561a21f7fb9",
@@ -1016,6 +1032,22 @@
    "tail_sha256": "1ed5915fe5d5bd6633e88dc64503933b377531c37106d284049651b92b43aaf1",
    "class": "build",
    "recover": "conform"
+  },
+  "assets/ai_processed/guardian_motions/FOX_01_rig.glb": {
+   "bytes": 5524656,
+   "sha256": "fe05003d3ab067b7b9b3bc57f2368b7f76a5cf0af5b27811cd8fe23915abfd3d",
+   "head_sha256": "fd39ef6b173061b205b59aae0ac639bab397097c84966e9c3ee548b5bed7f6a6",
+   "tail_sha256": "eebcd72d6e0fa4ab66eb316ab7226426c56dd7cdbcfd8ac67bc9e5261807f92d",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/FOX_01_walk.glb": {
+   "bytes": 5524656,
+   "sha256": "fe05003d3ab067b7b9b3bc57f2368b7f76a5cf0af5b27811cd8fe23915abfd3d",
+   "head_sha256": "fd39ef6b173061b205b59aae0ac639bab397097c84966e9c3ee548b5bed7f6a6",
+   "tail_sha256": "eebcd72d6e0fa4ab66eb316ab7226426c56dd7cdbcfd8ac67bc9e5261807f92d",
+   "class": "build",
+   "recover": "motion"
   },
   "assets/ai_processed/guardian_motions/LUNA_01_rig.glb": {
    "bytes": 3031676,

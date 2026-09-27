@@ -48,6 +48,11 @@ public:
 	AXGearShotProj();
 	// Dir = 射出方向（カーソル照準 = 射手が解決して渡す。v35 で誘導パラメータは廃止）
 	void Init(AXGearPawn* InShooter, const FVector& Dir, const FLinearColor& InTint);
+
+	// 🔴 v63（docs/60 §1.3）: 4WayGun の弾。命中時に**麻痺だけ**を与える（KB も HP も無し）。
+	//   対象は**他の機体のみ**（PE・Guardian・王には無効 = 初期）。自分には当たらない
+	//   （下の対機体ループが Shooter を除外しているので構造で保証される）。
+	bool bKillstreakParalyze = false;
 	virtual void Tick(float Dt) override;
 	// v37 不具合40 横展開: 計器も 3D（GetSafeNormal2D は仰角を捨てる = 実弾道 pitch が常に 0 に
 	// 見え、修正の検証すら盲る。producer/期待/計器の三者から平面化を同時に消すこと）
