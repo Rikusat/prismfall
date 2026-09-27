@@ -1915,6 +1915,17 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float FOX_LightLm      = 5200.f; // 🔴 召喚者の識別 = **機体色の実ライトで足元を照らす**
 		constexpr float FOX_LightRM      = 6.0f;   //   （資産に発光線が無いため。円盤/幾何形は不可）
 		constexpr float FOX_LightZM      = 1.6f;   //   投射原点（真下向きスポットの高さ）
+		// 🔴 v63b（Ric 指示）: **新規ライトは足さない。既存 1 灯の向きだけ変える。**
+		//   v63a の所見 = 識別光（接地円）は明確だが、**狐の体は暗所の通常距離で判読できない**。
+		//   召喚された狐が見えないのは**対抗の余地を奪う**ので是正する。
+		//   真下（-90°）から**後方やや上に引いて斜めに**落とすと、同じ 1 灯で
+		//   ①体の背・側面を掠めて形を出し ②前方の床も照らせる（光源の法則 §25y）。
+		//   🔴 実測で -58° は**改悪**だった（接地円 193px → 16px）。光が広がって薄くなり、
+		//   体も見えないままだった。→ 真下寄りに戻しつつ、体を掠める分だけ傾ける。
+		constexpr float FOX_LightPitchDeg = -74.f;  // 真下 -90° → 斜め -74°（妥協点）
+		constexpr float FOX_LightBackM    = 0.8f;   // 体の**後方**へ引く距離[m]（1.7 は引きすぎ）
+		constexpr float FOX_LightUpM      = 1.7f;   // 体より上へ[m]
+		constexpr float FOX_LightConeDeg  = 40.f;   // 扇（広げすぎると薄くなる = 実測）
 		constexpr float FOX_FlipSec      = 2.5f;   // 追突で倒す時間（既存 flip を流用）
 
 		// 🔴 v63a（Ric 方針転換）: **モーションは UE 側で手続き的に作る。**
@@ -1932,6 +1943,24 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float GAIT_PhaseRL     = 0.55f;  // 後左（対角歩容へ寄せる）
 		constexpr float GAIT_PhaseRR     = 0.05f;  // 後右
 		constexpr float GAIT_MaxHipDeg   = 42.f;   // 股の振り角の上限（破綻防止）
+
+		// 🔴 v63b（Ric 裁定）: **滞空相のある歩容（gallop / bound）へ。**
+		//   v63a は「歩幅を可動域に合わせる」方式で滑りは 5〜9% まで落ちたが、
+		//   歩幅 0.22m × 11.7m/s = **毎秒 53 周期**になり「走り」に見えなかった。
+		//   歩幅を伸ばす方向では解決しない（可動域が足りない）。
+		//   → **周期を 4〜6Hz に固定し、接地相を短くする**。
+		//     接地相は「可動域を使い切る時間」= 可動域 / 速度 で決まる（速いほど短い）。
+		//     残りは**滞空相**で、体は空を運ばれる = 歩幅で距離を稼がなくてよい。
+		//   🔴 滑りは**接地相にのみ**発生するので、接地時間 × 滑り速度で評価する。
+		constexpr float GAIT_HzMin       = 4.0f;   // 周期の下限[Hz]
+		constexpr float GAIT_HzMax       = 6.0f;   // 周期の上限[Hz]
+		constexpr float GAIT_HzRefMps    = 12.0f;  // この速度で HzMax に達する
+		constexpr float GAIT_ReachUseK   = 0.90f;  // 可動域の使用率（端で詰まらせない）
+		constexpr float GAIT_DutyMax     = 0.35f;  // 接地比の上限（gallop = 短い接地）
+		constexpr float GAIT_DutyMin     = 0.06f;  // 接地比の下限（速くても最低限は着く）
+		constexpr float GAIT_BoundPhase  = 0.30f;  // 前肢と後肢の位相差（bound = 前後で揃える）
+		constexpr float GAIT_TuckDeg     = 26.f;   // 滞空中に脚を畳む角
+		constexpr float GAIT_BodyBobM    = 0.10f;  // 滞空相の上下動（走りに見せる）
 
 		// 不死鳥（v63a = 取込と骨の手続き制御の成立まで。役割は docs/62 起案まで実装しない）
 		constexpr float PHX_FlapHz       = 2.2f;   // 羽ばたきの周期[Hz]

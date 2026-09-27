@@ -79,7 +79,10 @@ protected:
 		bool bWasStance = false;   // v63a: 遊脚→接地の不連続を滑りに数えない
 	};
 	TArray<FLeg> Legs;
-	float GaitStrideM = 1.1f;   // v63a: 可動域から決めた実効歩幅
+	// 🔴 v63b: gallop（滞空相のある歩容）。歩幅ではなく**可動域**を持つ。
+	float ReachCm = 30.f;       // 最も厳しい脚の前後可動域
+	float GaitPhase = 0.f;      // 周期位相（時間で進む。滞空相があるため）
+	float LastHz = 0.f; float LastDuty = 0.f; float StanceSec = 0.f;
 	float TravelM = 0.f;         // 走行距離（位相の分母）
 	float GaitLogT = 0.f;
 	// 検証: 接地中の足の対地速度（0 に近いほど滑っていない）

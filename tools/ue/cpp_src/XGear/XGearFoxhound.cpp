@@ -63,14 +63,15 @@ void AXGearFoxhound::Setup(AXGearPawn* InOwner)
 
 	if (OwnerLight)
 	{
-		const float R = V63::FOX_LightRM;
-		const float Z = V63::FOX_LightZM;
-		OwnerLight->SetRelativeLocation(FVector(0.f, 0.f, Z * M2CM));
-		OwnerLight->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));   // 真下 = 接地円が読める
-		const float Outer = FMath::RadiansToDegrees(FMath::Atan2(R, Z));
-		OwnerLight->SetOuterConeAngle(FMath::Clamp(Outer, 5.f, 78.f));
-		OwnerLight->SetInnerConeAngle(FMath::Clamp(Outer * 0.72f, 3.f, 77.f));
-		OwnerLight->SetAttenuationRadius((Z + R + 2.f) * M2CM);
+		// 🔴 v63b: **同じ 1 灯**を、真下から「後方やや上・斜め前方」へ振り直す。
+		//   ① 体の背・側面を掠めて**形を出す** ② 前方の床も照らして識別円を残す。
+		//   新規ライトは足していない（Ric 指示）。円盤メッシュ・幾何形も使わない。
+		OwnerLight->SetRelativeLocation(FVector(-V63::FOX_LightBackM * M2CM, 0.f,
+		                                        V63::FOX_LightUpM * M2CM));
+		OwnerLight->SetRelativeRotation(FRotator(V63::FOX_LightPitchDeg, 0.f, 0.f));
+		OwnerLight->SetOuterConeAngle(V63::FOX_LightConeDeg);
+		OwnerLight->SetInnerConeAngle(V63::FOX_LightConeDeg * 0.66f);
+		OwnerLight->SetAttenuationRadius((V63::FOX_LightUpM + V63::FOX_LightRM + 4.f) * M2CM);
 		OwnerLight->SetIntensity(V63::FOX_LightLm);
 		OwnerLight->SetLightColor(InOwner ? InOwner->GetTintColor().ToFColor(true)
 		                                  : FColor(255, 150, 40));
@@ -214,24 +215,19 @@ void AXGearFoxhound::SetupGaitBones()
 		}
 		Legs.Add(L);
 	}
-	// 🔴 v63a: **歩幅はリグの可動域から決める**（CFG の希望値をそのまま使わない）。
-	//   接地中に足が体基準で戻る距離 = Duty × Stride。これが
-	//   「股の振り角の上限で動かせる距離 = 2 × MaxDeg / DegPerCm」を**超えるとクランプされ、
-	//   その分がそのまま滑りになる**（実測: 必要 66cm に対し前脚 31cm / 後脚 7cm しか動かず
-	//   滑り 6〜9m/s が残った）。→ 最も制約の厳しい脚に歩幅を合わせる。
-	GaitStrideM = V63::GAIT_StrideM;
+	// 🔴 v63b: **歩幅ではなく「可動域」を持つ。**周期は速度から決め、接地相は
+	//   「可動域を使い切る時間」= 可動域 / 速度。残りは滞空相（体は空を運ばれる）。
+	ReachCm = 1e9f;
 	for (const FLeg& L : Legs)
 	{
 		if (L.DegPerCm <= 0.f) { continue; }
-		const float ReachCm = 2.f * V63::GAIT_MaxHipDeg / L.DegPerCm;   // 前後に動かせる全幅
-		const float MaxStrideM = (ReachCm / M2CM) / FMath::Max(0.05f, V63::GAIT_Duty);
-		GaitStrideM = FMath::Min(GaitStrideM, MaxStrideM);
+		ReachCm = FMath::Min(ReachCm, 2.f * V63::GAIT_MaxHipDeg / L.DegPerCm);
 	}
-	GaitStrideM = FMath::Max(GaitStrideM, 0.05f);
+	ReachCm = FMath::Clamp(ReachCm * V63::GAIT_ReachUseK, 2.f, 200.f);
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[GAIT] 歩幅を可動域から決定: 希望 %.2fm → **採用 %.2fm**"
-	            "（接地中の足の戻り %.1fcm ≤ 各脚の可動域）"),
-	       V63::GAIT_StrideM, GaitStrideM, GaitStrideM * V63::GAIT_Duty * M2CM);
+	       TEXT("[GAIT] 可動域（最も厳しい脚）= **%.1fcm** / 周期 %.1f〜%.1fHz / 接地比 %.2f〜%.2f"
+	            " — 接地相は「可動域 ÷ 速度」で決まり、残りは**滞空相**"),
+	       ReachCm, V63::GAIT_HzMin, V63::GAIT_HzMax, V63::GAIT_DutyMin, V63::GAIT_DutyMax);
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[GAIT] 手続き歩容を構成: 脚 %d 本（歩幅 %.2fm / 接地比 %.2f / 位相 %.2f,%.2f,%.2f,%.2f）"
 	            " — **位相は走行距離で進む** = どの速度でも接地足の対地速度 0"),
@@ -248,27 +244,39 @@ void AXGearFoxhound::TickGait(float Dt)
 	{
 		return;
 	}
-	const float StrideCm = GaitStrideM * M2CM;
+	// ---- 周期: 速度で 4〜6Hz。位相は**時間**で進む（滞空相があるので距離では決まらない）----
+	const float Sp = FMath::Max(0.01f, SpeedMps);
+	const float Hz = FMath::Lerp(V63::GAIT_HzMin, V63::GAIT_HzMax,
+	                             FMath::Clamp(Sp / V63::GAIT_HzRefMps, 0.f, 1.f));
+	GaitPhase = FMath::Frac(GaitPhase + Hz * Dt);
+	// ---- 接地比: 「可動域を使い切る時間」÷ 周期。速いほど短い = gallop ----
+	const float ContactSec = (ReachCm / M2CM) / Sp;            // 可動域を掃く時間[s]
+	const float Duty = FMath::Clamp(ContactSec * Hz, V63::GAIT_DutyMin, V63::GAIT_DutyMax);
+	LastHz = Hz; LastDuty = Duty;
+
 	for (FLeg& L : Legs)
 	{
-		const float Phi = FMath::Frac(TravelM / FMath::Max(0.01f, GaitStrideM) + L.Phase);
-		const bool bStance = (Phi < V63::GAIT_Duty);
-		float FootX;   // 体基準の前後位置[cm]（+ が前）
-		float Lift = 0.f;
+		if (L.DegPerCm <= 0.f) { continue; }
+		const float Phi = FMath::Frac(GaitPhase + L.Phase);
+		const bool bStance = (Phi < Duty);
+		float Deg;
 		if (bStance)
 		{
-			FootX = 0.5f * V63::GAIT_Duty * StrideCm - Phi * StrideCm;
+			// 🔴 接地中は**体が進んだ分だけ足を下げる** = 対地速度 0（構造で保証）。
+			//   u: 0→1 で足が +Reach/2 → −Reach/2 へ。u は**位相**で進むが、
+			//   Duty が「可動域 ÷ 速度 × Hz」なので、結果として距離に比例する。
+			const float u = Phi / FMath::Max(1e-4f, Duty);
+			const float FootX = (0.5f - u) * ReachCm;
+			Deg = FootX * L.DegPerCm * L.AxisSign;
 		}
 		else
 		{
-			const float u = (Phi - V63::GAIT_Duty) / FMath::Max(0.01f, 1.f - V63::GAIT_Duty);
-			FootX = FMath::Lerp(-0.5f * V63::GAIT_Duty * StrideCm,
-			                     0.5f * V63::GAIT_Duty * StrideCm, u);
-			Lift = FMath::Sin(u * PI) * V63::GAIT_LiftM * M2CM;   // 遊脚は持ち上げる
+			// 滞空相: 脚を畳んで前へ送る（走りの絵）。接地していないので滑りは発生しない。
+			const float u = (Phi - Duty) / FMath::Max(1e-4f, 1.f - Duty);
+			const float FootX = FMath::Lerp(-0.5f * ReachCm, 0.5f * ReachCm, u);
+			const float Tuck = FMath::Sin(u * PI) * V63::GAIT_TuckDeg;
+			Deg = FootX * L.DegPerCm * L.AxisSign + Tuck * L.AxisSign;
 		}
-		// 🔴 較正値で「前後 cm → 角度」へ写す（軸も符号も資産から実測したもの）
-		if (L.DegPerCm <= 0.f) { continue; }
-		float Deg = FootX * L.DegPerCm * L.AxisSign;
 		Deg = FMath::Clamp(Deg, -V63::GAIT_MaxHipDeg, V63::GAIT_MaxHipDeg);
 		FRotator R = L.RefHipRot;
 		if (L.AxisIdx == 0) { R.Pitch += Deg; }
@@ -278,26 +286,34 @@ void AXGearFoxhound::TickGait(float Dt)
 		X.SetRotation(FQuat(R));
 		Skel->SetBoneTransformByName(L.Hip, X, EBoneSpaces::ComponentSpace);
 
-		// ---- 検証: 接地中の足の**対地速度**を実測（0 に近いほど滑っていない）----
+		// ---- 検証: 接地中だけ足の対地速度を測る（滞空中は測らない = 定義どおり）----
 		const FVector FW = Skel->GetBoneLocationByName(L.Foot, EBoneSpaces::WorldSpace);
 		if (L.bHadFoot && bStance && L.bWasStance && Dt > 1e-4f)
 		{
 			const float Slip = FVector::Dist2D(FW, L.LastFootW) / M2CM / Dt;
 			SlipSum += Slip; ++SlipN; SlipMax = FMath::Max(SlipMax, Slip);
+			StanceSec += Dt;
 		}
 		L.LastFootW = FW;
 		L.bHadFoot = true;
 		L.bWasStance = bStance;
+	}
+	// 滞空相の上下動（走りに見せる。接地判定には影響しない見えだけの量）
+	if (Skel)
+	{
+		const float Bob = FMath::Sin(GaitPhase * 2.f * PI) * V63::GAIT_BodyBobM * M2CM;
+		Skel->SetRelativeLocation(FVector(0.f, 0.f, Bob));
 	}
 	GaitLogT -= Dt;
 	if (GaitLogT <= 0.f && SlipN > 0)
 	{
 		GaitLogT = 2.0f;
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[GAIT] 走行 %.1fm/s / 接地足の**対地速度** 平均 %.3fm/s・最大 %.3fm/s"
-		            "（標本 %d / 0 に近いほど滑っていない）"),
-		       SpeedMps, SlipSum / SlipN, SlipMax, SlipN);
-		SlipSum = 0.f; SlipN = 0; SlipMax = 0.f;
+		       TEXT("[GAIT] 走行 %.1fm/s / **%.1fHz・接地比 %.2f**（接地 %.0fms/周期）/ "
+		            "接地足の対地速度 平均 %.3fm/s・最大 %.3fm/s（標本 %d / 接地のべ %.2fs）"),
+		       SpeedMps, LastHz, LastDuty, LastDuty / FMath::Max(0.01f, LastHz) * 1000.f,
+		       SlipSum / SlipN, SlipMax, SlipN, StanceSec);
+		SlipSum = 0.f; SlipN = 0; SlipMax = 0.f; StanceSec = 0.f;
 	}
 }
 
