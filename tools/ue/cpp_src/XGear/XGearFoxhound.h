@@ -37,7 +37,10 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
-	UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Skel = nullptr;
+	// 🔴 v63a: **手続き姿勢制御には `UPoseableMeshComponent` を使う。**
+	//   `USkeletalMeshComponent` には `SetBoneTransformByName` が無く、
+	//   AnimBP 無しで骨を直接動かす正規の経路がこれ（v63a のビルドで実際に踏んだ）。
+	UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Skel = nullptr;
 	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Proxy = nullptr;
 	// 🔴 召喚者の識別 = 機体色で足元を照らす実ライト（真下向きスポット）
 	UPROPERTY() TObjectPtr<class USpotLightComponent> OwnerLight = nullptr;
@@ -54,6 +57,33 @@ protected:
 	float SpeedMps = 0.f;      // 召喚時に解決（機体の最高速 × FOX_SpeedMul）
 
 	void ResolveSpeed();   // v63: 速度を毎 tick 解決（失速中の 0 固定を防ぐ）
+
+	// 🔴 v63a: **手続き歩容**（クリップを使わない）。
+	//   位相は**進んだ距離**で進める → どの速度でも接地足の対地速度が 0 になる（構造で保証）。
+	void TickGait(float Dt);
+	void SetupGaitBones();
+	struct FLeg
+	{
+		FName Hip;        // Limb_0（股/肩）= 振る骨
+		FName Foot;       // 末端（接地する骨）
+		float Phase = 0.f;
+		float LegLenCm = 30.f;
+		FRotator RefHipRot = FRotator::ZeroRotator;
+		// 🔴 v63a: **軸を決め打ちしない。**リグの規約は資産ごとに違うので、
+		//   「どの軸をどちら向きに回すと足が前後に動くか」を起動時に**実測して較正**する。
+		int32 AxisIdx = 0;      // 0=Pitch / 1=Yaw / 2=Roll
+		float AxisSign = 1.f;
+		float DegPerCm = 0.f;   // 1cm の前後移動に必要な角度（実測）
+		FVector LastFootW = FVector::ZeroVector;
+		bool bHadFoot = false;
+		bool bWasStance = false;   // v63a: 遊脚→接地の不連続を滑りに数えない
+	};
+	TArray<FLeg> Legs;
+	float GaitStrideM = 1.1f;   // v63a: 可動域から決めた実効歩幅
+	float TravelM = 0.f;         // 走行距離（位相の分母）
+	float GaitLogT = 0.f;
+	// 検証: 接地中の足の対地速度（0 に近いほど滑っていない）
+	float SlipSum = 0.f; int32 SlipN = 0; float SlipMax = 0.f;
 	void SetBranch(EBranch B, const TCHAR* Why);
 	void Retire(const TCHAR* Why);
 	float StepToward(const FVector& Tgt, float Dt);   // 戻り = 到達距離[m]

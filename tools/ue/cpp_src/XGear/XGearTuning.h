@@ -1917,6 +1917,27 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float FOX_LightZM      = 1.6f;   //   投射原点（真下向きスポットの高さ）
 		constexpr float FOX_FlipSec      = 2.5f;   // 追突で倒す時間（既存 flip を流用）
 
+		// 🔴 v63a（Ric 方針転換）: **モーションは UE 側で手続き的に作る。**
+		//   ai 3D studio のプリセットに縛られない（run は存在せず walk のみ / Avian は 0 件）。
+		//   核心 = **位相を「時間」ではなく「進んだ距離」で進める**。
+		//     φ = frac(走行距離 / StrideLen + 脚ごとの位相差)
+		//     接地中の足の体基準 X = A − φ·StrideLen  →  d(足X)/d(距離) = −1
+		//   ＝ 体が進んだ分だけ足が後ろへ下がるので、**どの速度でも対地速度 0**。
+		//   クリップの歩幅に合わせる方式（v63）はここで撤回する。
+		constexpr float GAIT_StrideM     = 1.10f;  // 1 歩の歩幅[m]（脚長から決めた既定）
+		constexpr float GAIT_Duty        = 0.60f;  // 接地比（四足の walk 相当）
+		constexpr float GAIT_LiftM       = 0.18f;  // 遊脚の持ち上げ[m]
+		constexpr float GAIT_PhaseFL     = 0.00f;  // 前左
+		constexpr float GAIT_PhaseFR     = 0.50f;  // 前右
+		constexpr float GAIT_PhaseRL     = 0.55f;  // 後左（対角歩容へ寄せる）
+		constexpr float GAIT_PhaseRR     = 0.05f;  // 後右
+		constexpr float GAIT_MaxHipDeg   = 42.f;   // 股の振り角の上限（破綻防止）
+
+		// 不死鳥（v63a = 取込と骨の手続き制御の成立まで。役割は docs/62 起案まで実装しない）
+		constexpr float PHX_FlapHz       = 2.2f;   // 羽ばたきの周期[Hz]
+		constexpr float PHX_FlapDeg      = 34.f;   // 翼の振り角
+		constexpr float PHX_BodySpanM    = 1.6f;
+
 		// ---- §2 セムテックス改（docs/60 §2）----
 		constexpr float SMTX_RangeMul    = 2.0f;   // 投擲距離 ×2（高い放物線）
 		constexpr float SMTX_ArcMul      = 1.7f;   // 弧の高さ（「弧が見える」= Ric 要件）

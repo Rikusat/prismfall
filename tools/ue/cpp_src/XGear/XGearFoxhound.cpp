@@ -3,7 +3,8 @@
 
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
-#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -38,7 +39,7 @@ AXGearFoxhound::AXGearFoxhound()
 	Proxy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Proxy->SetCastShadow(false);
 
-	Skel = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("FoxSkel"));
+	Skel = CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("FoxSkel"));
 	Skel->SetupAttachment(Proxy);
 	Skel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Skel->SetCastShadow(false);
@@ -89,39 +90,25 @@ void AXGearFoxhound::BeginPlay()
 	{
 		if (USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, kFoxSK))
 		{
-			Skel->SetSkeletalMesh(M);
+			Skel->SetSkinnedAssetAndUpdate(M, true);
 			const FVector Ext = M->GetBounds().BoxExtent;
 			const float Span = FMath::Max(FMath::Max(Ext.X, Ext.Y), Ext.Z) * 2.f / M2CM;
 			if (Span > 0.01f)
 			{
 				Skel->SetWorldScale3D(FVector(V63::FOX_BodySpanM / Span));
 			}
-			if (UAnimSequence* A = LoadObject<UAnimSequence>(nullptr, kFoxWalk))
-			{
-				Skel->PlayAnimation(A, true);
-				// 🔴 実測（tools/measure_gait.py）: この walk の地面速度は **0.10 m/s**。
-				//   狐は SpeedMps（10m/s 級）で走るので、レートで合わせると **~100×** になる。
-				//   絵として破綻するので**上限で留め**、**滑りは残ることを認めて報告**する。
-				//   本質的な解は `quadruped:run` の再出力（docs/59 C-5）。
-				const float Want = FMath::Max(SpeedMps, V63::FOX_SpeedFloorMps) / 0.10f;
-				const float Rate = FMath::Clamp(Want, 1.f, 4.0f);
-				if (UAnimSingleNodeInstance* SN = Skel->GetSingleNodeInstance())
-				{
-					SN->SetPlayRate(Rate);
-				}
-				UE_LOG(LogTemp, Warning,
-				       TEXT("[FOX] 🔴 歩様の乖離: walk の地面速度 0.10m/s に対し走行 %.1fm/s "
-				            "= **×%.0f** 必要。レートは %.2f で上限クランプ（絵の破綻回避）→ "
-				            "**接地滑りが残る**。根治は quadruped:run の再出力（docs/59 C-5）"),
-				       SpeedMps, Want, Rate);
-			}
+			// 🔴 v63a（Ric 方針転換）: **クリップ再生をやめ、手続き歩容へ**。
+			//   v63 は walk クリップのレートを合わせる方式で、実測 0.10m/s に対し走行 11.7m/s =
+			//   ×90〜117 必要 → 上限 4.0 でクランプし**滑りが残っていた**。
+			//   手続き歩容は位相を**距離**で進めるので、速度に依らず滑らない（構造で保証）。
+			SetupGaitBones();
 		}
 		else
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[FOX] ⚠ SK_FOX_01 が無い → プロキシで走る（取込を確認）"));
 		}
 	}
-	if (Proxy && !Proxy->GetStaticMesh() && (!Skel || !Skel->GetSkeletalMeshAsset()))
+	if (Proxy && !Proxy->GetStaticMesh() && (!Skel || !Skel->GetSkinnedAsset()))
 	{
 		if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
 		{
@@ -131,6 +118,187 @@ void AXGearFoxhound::BeginPlay()
 		}
 	}
 	SetBranch(EBranch::Patrol, TEXT("召喚直後"));
+}
+
+// 🔴 v63a: 骨を名前で拾い、脚長を参照ポーズから実測する。
+void AXGearFoxhound::SetupGaitBones()
+{
+	Legs.Reset();
+	if (!Skel || !Skel->GetSkinnedAsset())
+	{
+		return;
+	}
+	// 🔴 v63a: **UE 側の実際の骨名を先に出す**（glb のノード名と一致する保証がない。
+	//   実際に `tripo::` の `:` が変換されて 1 本も引けなかった）。名前で決め打ちしない。
+	{
+		FString All;
+		const int32 NB = Skel->GetNumBones();
+		for (int32 i = 0; i < NB; ++i)
+		{
+			All += Skel->GetBoneName(i).ToString() + TEXT(" ");
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[GAIT] UE 側の骨 %d 本: %s"), NB, *All);
+	}
+	// Tripo 四足の命名: 前肢 `0_{Right|Left}_Limb_0..3` / 後肢 `1_{Right|Left}_Limb_0..1`
+	struct FDef { const TCHAR* Hip; const TCHAR* Foot; float Ph; };
+	const FDef Defs[4] = {
+		{ TEXT("tripo::0_Left_Limb_0"),  TEXT("tripo::0_Left_Limb_3"),  V63::GAIT_PhaseFL },
+		{ TEXT("tripo::0_Right_Limb_0"), TEXT("tripo::0_Right_Limb_3"), V63::GAIT_PhaseFR },
+		{ TEXT("tripo::1_Left_Limb_0"),  TEXT("tripo::1_Left_Limb_1"),  V63::GAIT_PhaseRL },
+		{ TEXT("tripo::1_Right_Limb_0"), TEXT("tripo::1_Right_Limb_1"), V63::GAIT_PhaseRR },
+	};
+	for (const FDef& D : Defs)
+	{
+		FLeg L;
+		L.Hip = FName(D.Hip);
+		L.Foot = FName(D.Foot);
+		L.Phase = D.Ph;
+		// 🔴 v63a: 接頭辞（`tripo::` 等）の変換に左右されないよう**末尾一致で解決**する。
+		auto Resolve = [this](const FName& Want) -> FName
+		{
+			if (Skel->GetBoneIndex(Want) != INDEX_NONE) { return Want; }
+			FString Tail = Want.ToString();
+			int32 Cut = INDEX_NONE;
+			if (Tail.FindLastChar(TEXT(':'), Cut)) { Tail = Tail.Mid(Cut + 1); }
+			const int32 NB = Skel->GetNumBones();
+			for (int32 i = 0; i < NB; ++i)
+			{
+				const FString N = Skel->GetBoneName(i).ToString();
+				if (N.EndsWith(Tail)) { return Skel->GetBoneName(i); }
+			}
+			return NAME_None;
+		};
+		L.Hip = Resolve(L.Hip);
+		L.Foot = Resolve(L.Foot);
+		const int32 hi = (L.Hip == NAME_None) ? INDEX_NONE : Skel->GetBoneIndex(L.Hip);
+		const int32 fi = (L.Foot == NAME_None) ? INDEX_NONE : Skel->GetBoneIndex(L.Foot);
+		if (hi == INDEX_NONE || fi == INDEX_NONE)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[GAIT] ⚠ 骨が無い: %s / %s — 歩容を組めない"),
+			       *L.Hip.ToString(), *L.Foot.ToString());
+			continue;
+		}
+		L.LegLenCm = FMath::Max(5.f,
+			FVector::Dist(Skel->GetBoneLocationByName(L.Hip, EBoneSpaces::WorldSpace), Skel->GetBoneLocationByName(L.Foot, EBoneSpaces::WorldSpace)));
+		L.RefHipRot = Skel->GetBoneTransformByName(L.Hip, EBoneSpaces::ComponentSpace).Rotator();
+		// ---- 🔴 軸の自己較正: 各軸に +12° 入れて、足が**機体前方**へどれだけ動くかを測る ----
+		{
+			const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
+			const FVector Base = Skel->GetBoneLocationByName(L.Foot, EBoneSpaces::WorldSpace);
+			float BestD = 0.f;
+			for (int32 ax = 0; ax < 3; ++ax)
+			{
+				FRotator R = L.RefHipRot;
+				if (ax == 0) { R.Pitch += 12.f; } else if (ax == 1) { R.Yaw += 12.f; } else { R.Roll += 12.f; }
+				FTransform X = Skel->GetBoneTransformByName(L.Hip, EBoneSpaces::ComponentSpace);
+				X.SetRotation(FQuat(R));
+				Skel->SetBoneTransformByName(L.Hip, X, EBoneSpaces::ComponentSpace);
+				const FVector P = Skel->GetBoneLocationByName(L.Foot, EBoneSpaces::WorldSpace);
+				const float FwdD = FVector::DotProduct(P - Base, Fwd);   // 前方成分[cm]
+				if (FMath::Abs(FwdD) > FMath::Abs(BestD))
+				{
+					BestD = FwdD; L.AxisIdx = ax;
+				}
+			}
+			// 復帰
+			FTransform X0 = Skel->GetBoneTransformByName(L.Hip, EBoneSpaces::ComponentSpace);
+			X0.SetRotation(FQuat(L.RefHipRot));
+			Skel->SetBoneTransformByName(L.Hip, X0, EBoneSpaces::ComponentSpace);
+			L.AxisSign = (BestD >= 0.f) ? 1.f : -1.f;
+			L.DegPerCm = (FMath::Abs(BestD) > 0.1f) ? (12.f / FMath::Abs(BestD)) : 0.f;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GAIT] 較正 %s: 軸=%s 符号=%+.0f / +12° で足が前方へ %.2fcm → %.3f°/cm"),
+			       *L.Hip.ToString(),
+			       L.AxisIdx == 0 ? TEXT("Pitch") : (L.AxisIdx == 1 ? TEXT("Yaw") : TEXT("Roll")),
+			       L.AxisSign, BestD, L.DegPerCm);
+		}
+		Legs.Add(L);
+	}
+	// 🔴 v63a: **歩幅はリグの可動域から決める**（CFG の希望値をそのまま使わない）。
+	//   接地中に足が体基準で戻る距離 = Duty × Stride。これが
+	//   「股の振り角の上限で動かせる距離 = 2 × MaxDeg / DegPerCm」を**超えるとクランプされ、
+	//   その分がそのまま滑りになる**（実測: 必要 66cm に対し前脚 31cm / 後脚 7cm しか動かず
+	//   滑り 6〜9m/s が残った）。→ 最も制約の厳しい脚に歩幅を合わせる。
+	GaitStrideM = V63::GAIT_StrideM;
+	for (const FLeg& L : Legs)
+	{
+		if (L.DegPerCm <= 0.f) { continue; }
+		const float ReachCm = 2.f * V63::GAIT_MaxHipDeg / L.DegPerCm;   // 前後に動かせる全幅
+		const float MaxStrideM = (ReachCm / M2CM) / FMath::Max(0.05f, V63::GAIT_Duty);
+		GaitStrideM = FMath::Min(GaitStrideM, MaxStrideM);
+	}
+	GaitStrideM = FMath::Max(GaitStrideM, 0.05f);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[GAIT] 歩幅を可動域から決定: 希望 %.2fm → **採用 %.2fm**"
+	            "（接地中の足の戻り %.1fcm ≤ 各脚の可動域）"),
+	       V63::GAIT_StrideM, GaitStrideM, GaitStrideM * V63::GAIT_Duty * M2CM);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[GAIT] 手続き歩容を構成: 脚 %d 本（歩幅 %.2fm / 接地比 %.2f / 位相 %.2f,%.2f,%.2f,%.2f）"
+	            " — **位相は走行距離で進む** = どの速度でも接地足の対地速度 0"),
+	       Legs.Num(), V63::GAIT_StrideM, V63::GAIT_Duty,
+	       V63::GAIT_PhaseFL, V63::GAIT_PhaseFR, V63::GAIT_PhaseRL, V63::GAIT_PhaseRR);
+}
+
+// 🔴 v63a: 位相 φ = frac(走行距離 / 歩幅 + 脚位相)。
+//   接地中（φ < Duty）の足の体基準 X = A − φ·StrideLen なので
+//   d(足X)/d(距離) = −1 → **体が進んだ分だけ足が下がる = 対地速度 0**（速度に依らない）。
+void AXGearFoxhound::TickGait(float Dt)
+{
+	if (Legs.Num() == 0 || !Skel)
+	{
+		return;
+	}
+	const float StrideCm = GaitStrideM * M2CM;
+	for (FLeg& L : Legs)
+	{
+		const float Phi = FMath::Frac(TravelM / FMath::Max(0.01f, GaitStrideM) + L.Phase);
+		const bool bStance = (Phi < V63::GAIT_Duty);
+		float FootX;   // 体基準の前後位置[cm]（+ が前）
+		float Lift = 0.f;
+		if (bStance)
+		{
+			FootX = 0.5f * V63::GAIT_Duty * StrideCm - Phi * StrideCm;
+		}
+		else
+		{
+			const float u = (Phi - V63::GAIT_Duty) / FMath::Max(0.01f, 1.f - V63::GAIT_Duty);
+			FootX = FMath::Lerp(-0.5f * V63::GAIT_Duty * StrideCm,
+			                     0.5f * V63::GAIT_Duty * StrideCm, u);
+			Lift = FMath::Sin(u * PI) * V63::GAIT_LiftM * M2CM;   // 遊脚は持ち上げる
+		}
+		// 🔴 較正値で「前後 cm → 角度」へ写す（軸も符号も資産から実測したもの）
+		if (L.DegPerCm <= 0.f) { continue; }
+		float Deg = FootX * L.DegPerCm * L.AxisSign;
+		Deg = FMath::Clamp(Deg, -V63::GAIT_MaxHipDeg, V63::GAIT_MaxHipDeg);
+		FRotator R = L.RefHipRot;
+		if (L.AxisIdx == 0) { R.Pitch += Deg; }
+		else if (L.AxisIdx == 1) { R.Yaw += Deg; }
+		else { R.Roll += Deg; }
+		FTransform X = Skel->GetBoneTransformByName(L.Hip, EBoneSpaces::ComponentSpace);
+		X.SetRotation(FQuat(R));
+		Skel->SetBoneTransformByName(L.Hip, X, EBoneSpaces::ComponentSpace);
+
+		// ---- 検証: 接地中の足の**対地速度**を実測（0 に近いほど滑っていない）----
+		const FVector FW = Skel->GetBoneLocationByName(L.Foot, EBoneSpaces::WorldSpace);
+		if (L.bHadFoot && bStance && L.bWasStance && Dt > 1e-4f)
+		{
+			const float Slip = FVector::Dist2D(FW, L.LastFootW) / M2CM / Dt;
+			SlipSum += Slip; ++SlipN; SlipMax = FMath::Max(SlipMax, Slip);
+		}
+		L.LastFootW = FW;
+		L.bHadFoot = true;
+		L.bWasStance = bStance;
+	}
+	GaitLogT -= Dt;
+	if (GaitLogT <= 0.f && SlipN > 0)
+	{
+		GaitLogT = 2.0f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[GAIT] 走行 %.1fm/s / 接地足の**対地速度** 平均 %.3fm/s・最大 %.3fm/s"
+		            "（標本 %d / 0 に近いほど滑っていない）"),
+		       SpeedMps, SlipSum / SlipN, SlipMax, SlipN);
+		SlipSum = 0.f; SlipN = 0; SlipMax = 0.f;
+	}
 }
 
 void AXGearFoxhound::SetBranch(EBranch B, const TCHAR* Why)
@@ -168,7 +336,10 @@ float AXGearFoxhound::StepToward(const FVector& Tgt, float Dt)
 	if (D > 0.05f)
 	{
 		const FVector Dir = To.GetSafeNormal();
-		SetActorLocation(L + Dir * SpeedMps * M2CM * Dt);
+		const FVector NewL = L + Dir * SpeedMps * M2CM * Dt;
+		// 🔴 v63a: 歩容の位相は**実際に進んだ距離**で進める（時間ではない）。
+		TravelM += FVector::Dist2D(NewL, L) / M2CM;
+		SetActorLocation(NewL);
 		SetActorRotation(FRotator(0.f, Dir.Rotation().Yaw, 0.f));
 	}
 	return D;
@@ -180,6 +351,7 @@ void AXGearFoxhound::Tick(float Dt)
 	LifeT += Dt;
 	BranchT += Dt;
 	ResolveSpeed();   // v63: 召喚者の速度に追従（失速中の 0 固定を防ぐ）
+	TickGait(Dt);     // v63a: 手続き歩容（位相は下の StepToward が積む TravelM で進む）
 
 	AXGearPawn* M = Master.Get();
 	if (!M || M->IsDying())

@@ -58,7 +58,9 @@ SRC_SETS = [(SRC_DIR, "SEN_"),
             (SRC_DIR, "LUNA_"),
             # 🔴 v63（docs/60 §1.4）: フォックスハウンド。**この 1 行だけで載る**
             #   （Luna と同じく「ソースを増やすだけで新種別が通る」）。
-            (SRC_DIR, "FOX_")]
+            (SRC_DIR, "FOX_"),
+            # 🔴 v63a: 不死鳥（骨のみ）。**この 1 行だけで載る**
+            (SRC_DIR, "PHX_")]
 TABLE_SRC = os.path.join(REPO, "data", "guardian_motions.txt")
 AI_ROOT = "/Game/XGear/AI"
 UE_CONTENT = r"C:\UE\XGear5\Content"

@@ -68,6 +68,12 @@ ENTRIES = [
      "FOX_01",
      os.path.join(REPO, "assets", "ai_processed", "guardian_motions"),
      False),
+    # 🔴 v63a（Ric 配置）: 不死鳥。**骨のみ**（アニメ 0 本）= 手続き制御で動かす。
+    #   本版は取込と骨の手続き制御の成立まで（役割は docs/62 起案まで実装しない）。
+    (os.path.join(REPO, "assets", "ai_models", "killstreak", "phenix"),
+     "PHX_01",
+     os.path.join(REPO, "assets", "ai_processed", "guardian_motions"),
+     False),
 ]
 
 

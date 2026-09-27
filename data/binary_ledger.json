@@ -43,7 +43,7 @@
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
   "count": 167,
-  "total_bytes": 8451084604
+  "total_bytes": 8464245128
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -582,19 +582,19 @@
    "class": "archive",
    "recover": "ai_studio"
   },
-  "assets/ai_models/killstreak/foxhound/foxhound.glb": {
-   "bytes": 4755692,
-   "sha256": "37f068e6fc75e899a81c34aefb20c06e1ff661d69a0e107e25e27df628f43035",
-   "head_sha256": "a3b1c80ee55ca76be56c26f670adeb455a31c44fc9ac016ca50a45b1f87673ac",
-   "tail_sha256": "88d43966d7a743c7768d953f4e45b50af19d3c224a0d6931cb8d23f37664e4ec",
+  "assets/ai_models/killstreak/foxhound/foxhound_rig.glb": {
+   "bytes": 5502344,
+   "sha256": "9c79fa2180bb2a678ca1f2d943ba50e756bd421bc26c3e3244fd9da3d000ad9b",
+   "head_sha256": "578d59489e6bdd17cd8bc4f9623afa58c640f1f3b641af9b0493c40b4bc94581",
+   "tail_sha256": "bdd7d969e7faa431d0d508974c9985e28a2128b90d9d32eb51aa31224442e474",
    "class": "archive",
    "recover": "ai_studio"
   },
-  "assets/ai_models/killstreak/foxhound/foxhound_walk.glb": {
-   "bytes": 5524656,
-   "sha256": "fe05003d3ab067b7b9b3bc57f2368b7f76a5cf0af5b27811cd8fe23915abfd3d",
-   "head_sha256": "fd39ef6b173061b205b59aae0ac639bab397097c84966e9c3ee548b5bed7f6a6",
-   "tail_sha256": "eebcd72d6e0fa4ab66eb316ab7226426c56dd7cdbcfd8ac67bc9e5261807f92d",
+  "assets/ai_models/killstreak/phenix/phenix_rig.glb": {
+   "bytes": 11742748,
+   "sha256": "3c5beee5dd8d7cca2f9cc0fe83648d3c48baf2e932809dd06c1515262f608a0b",
+   "head_sha256": "c6c003dfb95613f7b904878cd021ae264978ad1c267918e113bcb5cfe499392d",
+   "tail_sha256": "32f8e05f8795b23ef7633eda4bdf4ad8da6e8ea9ae268d35104941a8a28d09d4",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -1034,18 +1034,10 @@
    "recover": "conform"
   },
   "assets/ai_processed/guardian_motions/FOX_01_rig.glb": {
-   "bytes": 5524656,
-   "sha256": "fe05003d3ab067b7b9b3bc57f2368b7f76a5cf0af5b27811cd8fe23915abfd3d",
-   "head_sha256": "fd39ef6b173061b205b59aae0ac639bab397097c84966e9c3ee548b5bed7f6a6",
-   "tail_sha256": "eebcd72d6e0fa4ab66eb316ab7226426c56dd7cdbcfd8ac67bc9e5261807f92d",
-   "class": "build",
-   "recover": "motion"
-  },
-  "assets/ai_processed/guardian_motions/FOX_01_walk.glb": {
-   "bytes": 5524656,
-   "sha256": "fe05003d3ab067b7b9b3bc57f2368b7f76a5cf0af5b27811cd8fe23915abfd3d",
-   "head_sha256": "fd39ef6b173061b205b59aae0ac639bab397097c84966e9c3ee548b5bed7f6a6",
-   "tail_sha256": "eebcd72d6e0fa4ab66eb316ab7226426c56dd7cdbcfd8ac67bc9e5261807f92d",
+   "bytes": 5502344,
+   "sha256": "9c79fa2180bb2a678ca1f2d943ba50e756bd421bc26c3e3244fd9da3d000ad9b",
+   "head_sha256": "578d59489e6bdd17cd8bc4f9623afa58c640f1f3b641af9b0493c40b4bc94581",
+   "tail_sha256": "bdd7d969e7faa431d0d508974c9985e28a2128b90d9d32eb51aa31224442e474",
    "class": "build",
    "recover": "motion"
   },
@@ -1062,6 +1054,14 @@
    "sha256": "91ef854d3f693b2268ddec9c8de08eccecd06c38e61c1cdcd846a744376555ce",
    "head_sha256": "bab3cc929326fcfe63295442e5531b44cca3a07cf3b11c2b0e287b3c093544e4",
    "tail_sha256": "a1bec99de6d86b52867de789e8cf3945f8f50ce9e6be2b687cbb4debda8a53f8",
+   "class": "build",
+   "recover": "motion"
+  },
+  "assets/ai_processed/guardian_motions/PHX_01_rig.glb": {
+   "bytes": 11742748,
+   "sha256": "3c5beee5dd8d7cca2f9cc0fe83648d3c48baf2e932809dd06c1515262f608a0b",
+   "head_sha256": "c6c003dfb95613f7b904878cd021ae264978ad1c267918e113bcb5cfe499392d",
+   "tail_sha256": "32f8e05f8795b23ef7633eda4bdf4ad8da6e8ea9ae268d35104941a8a28d09d4",
    "class": "build",
    "recover": "motion"
   },
