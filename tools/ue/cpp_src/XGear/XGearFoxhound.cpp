@@ -20,6 +20,8 @@ using namespace XGearTuning;
 static const TCHAR* kFoxSK   = TEXT("/Game/XGear/AI/FOX_01/skel/SK_FOX_01.SK_FOX_01");
 static const TCHAR* kFoxWalk = TEXT("/Game/XGear/AI/FOX_01/skel/A_FOX_01_walk.A_FOX_01_walk");
 
+XGEAR5_API bool XGearFoxPatrolOnly();
+
 // 🔴 v64 検証: 狐の速度を上書きして**複数速度**で歩容を測る（0 以下 = 通常解決）。
 //   接地時間 = 可動域 ÷ 速度 なので、低速ほど接地が長くなり**フレーム量子化の影響が消える**。
 static float GXGearFoxSpeed = 0.f;
@@ -485,6 +487,16 @@ void AXGearFoxhound::Tick(float Dt)
 	// ---- 枝3: 巡回（標的が無いとき）+ 次の標的の選定（優先順 = 追突 → 捕獲）--------
 	else
 	{
+		// 🔴 v64a（観察用）: 巡回固定なら標的を探さず、自機の周りを走り続ける
+		if (XGearFoxPatrolOnly())
+		{
+			PatrolPhase += Dt * 1.2f;
+			const FVector C = M->GetActorLocation();
+			const FVector Tgt(C.X + FMath::Cos(PatrolPhase) * V63::FOX_PatrolRM * M2CM,
+			                  C.Y + FMath::Sin(PatrolPhase) * V63::FOX_PatrolRM * M2CM, C.Z);
+			StepToward(Tgt, Dt);
+			return;
+		}
 		// 優先順①: 召喚者以外の機体
 		AXGearPawn* BestP = nullptr;
 		float BestD = V63::FOX_SeekRM;

@@ -1,0 +1,49 @@
+// XGearPhoenix.h — 🔴 v64a: 不死鳥の**羽ばたき（手続き）**。
+//
+// 🔴 本版は**検証用の表示まで**。ゲーム内には召喚しない（役割は docs/62 で起案予定）。
+// 🔴 接地しないので、狐で問題になった「接地足の滑り」は原理的に起きない。
+//
+// 翼の特定は**名前の決め打ちをしない**（Tripo の自動リグは無名骨 `bone_N` が多い）:
+//   ① 各骨の**参照ポーズの world 位置**を見て、**左右（体の横方向）に最も広がる枝**を翼とする
+//   ② 羽ばたきの軸は狐と同じ**自己較正**で決める
+//      （各軸に +12° 入れて、翼端が**上下**にどれだけ動くかを実測）
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "XGearPhoenix.generated.h"
+
+UCLASS()
+class XGEAR5_API AXGearPhoenix : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AXGearPhoenix();
+	virtual void Tick(float Dt) override;
+
+protected:
+	virtual void BeginPlay() override;
+
+	UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Skel = nullptr;
+
+	struct FWing
+	{
+		FName Root;                 // 羽ばたきで回す骨（翼の付け根）
+		FName Tip;                  // 翼端（較正と検証に使う）
+		float Side = 1.f;           // +1 = 右 / -1 = 左
+		int32 AxisIdx = 0;          // 0=Pitch / 1=Yaw / 2=Roll
+		float AxisSign = 1.f;
+		FRotator RefRot = FRotator::ZeroRotator;
+		FVector LastTipW = FVector::ZeroVector;
+		bool bHadTip = false;
+	};
+	TArray<FWing> Wings;
+
+	float FlapPhase = 0.f;
+	float LogT = 0.f;
+	float TipTravelSum = 0.f; int32 TipN = 0; float TipMax = 0.f;
+
+	void SetupWings();
+	void TickFlap(float Dt);
+};

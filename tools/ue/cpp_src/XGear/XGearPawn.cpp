@@ -39,7 +39,8 @@
 #include "XGearClashDummy.h"
 #include "XGearShotProj.h"
 #include "XGearKillstreak.h"  // v63 §1
-#include "XGearFoxhound.h"   // v63 §1.4   // v34 ブレードシュート → v35 押し出す銃 → v38 ショット（docs/38 §0）
+#include "XGearFoxhound.h"
+#include "XGearPhoenix.h"   // v64a: 不死鳥の検証表示   // v63 §1.4   // v34 ブレードシュート → v35 押し出す銃 → v38 ショット（docs/38 §0）
 #include "XGearCaptureDrone.h"   // v39 §2: バルーン被弾リグ（ドローンの的座標を読む）
 #include "XGearSemtex.h"
 #include "XGearMashProj.h"   // v48 §4: マッシュ弾
@@ -383,6 +384,23 @@ static FAutoConsoleVariableRef CVarXGearFuseTest(
 //   狐は 1.2m・非発光・暗所・11.7m/s で、通常の --shots では框に入れ続けられない。
 //   この秒からカメラを狐へ寄せ、**一定距離・一定仰角**で追う（操作は凍結しない）。
 //   0=無効 / >0 = その秒から開始。距離は xgear.FoxCamDist[m]。
+// 🔴 v64a（Ric 実走の準備）: **執行を待たずに狐を出す**／**巡回だけさせる**／**不死鳥を表示**。
+//   Ric が自分の目で観察できるようにするための cvar（既定はどれも無効 = 挙動不変）。
+static int32 GXGearFoxSummon = 0;
+static FAutoConsoleVariableRef CVarXGearFoxSummon(
+	TEXT("xgear.FoxSummon"), GXGearFoxSummon,
+	TEXT("v64a: 1 にすると即座に狐を召喚し 0 へ戻る（何度でも押せる）"), ECVF_Cheat);
+static int32 GXGearFoxPatrolOnly = 0;
+bool XGearFoxPatrolOnly() { return GXGearFoxPatrolOnly != 0; }
+static FAutoConsoleVariableRef CVarXGearFoxPatrolOnly(
+	TEXT("xgear.FoxPatrolOnly"), GXGearFoxPatrolOnly,
+	TEXT("v64a: 1 で狐が標的を追わず**自機の周りを走り続ける**（観察用）"), ECVF_Cheat);
+static int32 GXGearPhxShow = 0;
+static FAutoConsoleVariableRef CVarXGearPhxShow(
+	TEXT("xgear.PhxShow"), GXGearPhxShow,
+	TEXT("v64a: 1 で不死鳥を**検証表示**する（前方 8m・上空 4m。ゲーム内の役割は未実装）"),
+	ECVF_Cheat);
+
 static float GXGearFoxCam = 0.f;
 static FAutoConsoleVariableRef CVarXGearFoxCam(
 	TEXT("xgear.FoxCam"), GXGearFoxCam,
@@ -2925,6 +2943,31 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		}
 	}
 	// 🔴 v42 §0: カーソルの先を同定（球体問題の決着）。指定秒に 1 回発火。
+	// 🔴 v64a: 任意召喚 / 不死鳥の検証表示（自機のみ）
+	if (Cast<APlayerController>(GetController()))
+	{
+		if (GXGearFoxSummon != 0)
+		{
+			GXGearFoxSummon = 0;
+			GrantKillstreak(EXGearKsKind::Foxhound);
+			UE_LOG(LogTemp, Warning, TEXT("[FOX] xgear.FoxSummon で任意召喚（執行を待たない）"));
+		}
+		if (GXGearPhxShow != 0 && !bPhxShown)
+		{
+			bPhxShown = true;
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			const FVector At = GetActorLocation()
+				+ GetActorForwardVector().GetSafeNormal2D() * 8.f * M2CM
+				+ FVector(0.f, 0.f, 4.f * M2CM);
+			if (GetWorld()->SpawnActor<AXGearPhoenix>(AXGearPhoenix::StaticClass(), At,
+			                                          GetActorRotation(), SP))
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[PHX] 検証表示（前方 8m・上空 4m）= **ゲーム内の役割は未実装**"));
+			}
+		}
+	}
 	// 🔴 v64 C-30: 狐追従カメラ（自機のみ・SpringArm を狐へ向ける）
 	if (GXGearFoxCam > 0.f && Cast<APlayerController>(GetController()) && SpringArm && Camera)
 	{

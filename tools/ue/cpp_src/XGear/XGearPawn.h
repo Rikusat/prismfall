@@ -211,6 +211,7 @@ public:
 	int32 TurfActive = 0;     float TurfCdT = 0.f;
 	int32 KsTestStage = 0;         // v63: 検証リグの段
 	bool bFoxCamLogged = false;    // v64 C-30: 狐追従カメラ
+	bool bPhxShown = false;        // v64a: 不死鳥の検証表示は 1 回だけ
 	bool bFuseTestFired = false;   // v62-18: 融合強制リグ
 	float FuseTestSecondT = -1.f;
 	// v37: LaunchRMOverride ≥0 = 低伸距離の直接指定（0 = 在地真上 = リグ互換）/ -1 = CFG

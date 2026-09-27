@@ -31,7 +31,12 @@ class UXGearShellScreen : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	void Attach(AXGearShell* InShell) { Shell = InShell; }
+	// 🔴 v64a: ヘッダ内で `TWeakObjectPtr<AXGearShell> = 生ポインタ` を書いていたが、
+	//   `AXGearShell` はここでは**前方宣言のみ**で不完全型だった。
+	//   ユニティビルドの組分けに救われて通っていただけで、**潜在的な欠陥**である
+	//   （v64a で XGearPhoenix.cpp を足して組分けが変わった瞬間にコンパイルが落ちた）。
+	//   → 実装を .cpp へ出す（ヘッダは宣言だけにする）。
+	void Attach(AXGearShell* InShell);
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& G, const FSlateRect& Cull,
 	                          FSlateWindowElementList& Out, int32 Layer,

@@ -20,6 +20,13 @@
 #include "XGearShell.h"
 #include "XGearTuning.h"
 
+// 🔴 v64a: ヘッダから移した（不完全型のままヘッダで代入していた = 潜在欠陥）。
+void UXGearShellScreen::Attach(AXGearShell* InShell)
+{
+	Shell = InShell;
+}
+
+
 using namespace XGearTuning;
 
 // 参照色（機体選択で確立した語彙 = シアン発光・暗い半透明）
