@@ -1938,10 +1938,13 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float GAIT_StrideM     = 1.10f;  // 1 歩の歩幅[m]（脚長から決めた既定）
 		constexpr float GAIT_Duty        = 0.60f;  // 接地比（四足の walk 相当）
 		constexpr float GAIT_LiftM       = 0.18f;  // 遊脚の持ち上げ[m]
+		// 🔴 v64: **gallop の位相**（前肢 2 本 → 後肢 2 本 の順に接地）。
+		//   v63b は FL0.00 / FR0.50 / RL0.55 / RR0.05 で、これは**対角＝ trot** だった。
+		//   gallop は前肢が揃って着き、少し遅れて後肢が揃って着く。
 		constexpr float GAIT_PhaseFL     = 0.00f;  // 前左
-		constexpr float GAIT_PhaseFR     = 0.50f;  // 前右
-		constexpr float GAIT_PhaseRL     = 0.55f;  // 後左（対角歩容へ寄せる）
-		constexpr float GAIT_PhaseRR     = 0.05f;  // 後右
+		constexpr float GAIT_PhaseFR     = 0.06f;  // 前右（前肢はほぼ揃う）
+		constexpr float GAIT_PhaseRL     = 0.30f;  // 後左（前肢の後）
+		constexpr float GAIT_PhaseRR     = 0.36f;  // 後右
 		constexpr float GAIT_MaxHipDeg   = 42.f;   // 股の振り角の上限（破綻防止）
 
 		// 🔴 v63b（Ric 裁定）: **滞空相のある歩容（gallop / bound）へ。**
@@ -1956,9 +1959,14 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float GAIT_HzMax       = 6.0f;   // 周期の上限[Hz]
 		constexpr float GAIT_HzRefMps    = 12.0f;  // この速度で HzMax に達する
 		constexpr float GAIT_ReachUseK   = 0.90f;  // 可動域の使用率（端で詰まらせない）
-		constexpr float GAIT_DutyMax     = 0.35f;  // 接地比の上限（gallop = 短い接地）
-		constexpr float GAIT_DutyMin     = 0.06f;  // 接地比の下限（速くても最低限は着く）
-		constexpr float GAIT_BoundPhase  = 0.30f;  // 前肢と後肢の位相差（bound = 前後で揃える）
+		// 🔴 v64（Ric 指摘の是正）: **接地比にクランプを掛けない。**
+		//   v63b は DutyMin/Max を入れていたが、これは
+		//   「接地時間 = 可動域 ÷ 実速度」という**滑りゼロの根拠そのものを壊す**。
+		//   クランプで接地を伸ばせば足は体より遅く動き、縮めれば速く動く = どちらも滑りになる。
+		//   → 接地比は **ContactSec × Hz** をそのまま使う。**残りは全て滞空相**。
+		//   上限は 1.0（= 滞空相ゼロ）だけ。低速で 1.0 に張り付くのは「歩いている」状態で正しい。
+		constexpr float GAIT_DutyCeil    = 1.00f;  // 物理的な上限のみ（滞空相ゼロ = 常時接地）
+		constexpr float GAIT_MinSpeedMps = 0.30f;  // これ未満は歩容を止める（立ち止まり）
 		constexpr float GAIT_TuckDeg     = 26.f;   // 滞空中に脚を畳む角
 		constexpr float GAIT_BodyBobM    = 0.10f;  // 滞空相の上下動（走りに見せる）
 

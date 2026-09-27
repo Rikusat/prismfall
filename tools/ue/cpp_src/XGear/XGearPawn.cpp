@@ -379,6 +379,23 @@ static FAutoConsoleVariableRef CVarXGearFuseTest(
 // 🔴 v63 検証リグ: 反例を**空振りさせない**ための強制。無人ランでは執行が偶発なので、
 //   「終了条件 4 種が全部出た」「両種の発動を実写で撮れた」を確実にするために使う。
 //   この秒に **4WayGun → 3s 後に狐 → 6s 後にセムテックス投擲** を自機で起こす。
+// 🔴 v64（docs/59 C-30）: **狐に追従する撮影リグ。**
+//   狐は 1.2m・非発光・暗所・11.7m/s で、通常の --shots では框に入れ続けられない。
+//   この秒からカメラを狐へ寄せ、**一定距離・一定仰角**で追う（操作は凍結しない）。
+//   0=無効 / >0 = その秒から開始。距離は xgear.FoxCamDist[m]。
+static float GXGearFoxCam = 0.f;
+static FAutoConsoleVariableRef CVarXGearFoxCam(
+	TEXT("xgear.FoxCam"), GXGearFoxCam,
+	TEXT("v64 C-30: この秒から狐を框に入れ続ける撮影リグ（0=無効）"), ECVF_Cheat);
+static float GXGearFoxCamDist = 6.0f;
+static FAutoConsoleVariableRef CVarXGearFoxCamDist(
+	TEXT("xgear.FoxCamDist"), GXGearFoxCamDist,
+	TEXT("v64 C-30: 狐追従カメラの距離[m]（至近 3 / 交戦距離 12 等）"), ECVF_Cheat);
+static float GXGearFoxCamPitch = -12.f;
+static FAutoConsoleVariableRef CVarXGearFoxCamPitch(
+	TEXT("xgear.FoxCamPitch"), GXGearFoxCamPitch,
+	TEXT("v64 C-30: 狐追従カメラの仰角[deg]"), ECVF_Cheat);
+
 static float GXGearKsTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearKsTest(
 	TEXT("xgear.KsTest"), GXGearKsTest,
@@ -2908,6 +2925,43 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		}
 	}
 	// 🔴 v42 §0: カーソルの先を同定（球体問題の決着）。指定秒に 1 回発火。
+	// 🔴 v64 C-30: 狐追従カメラ（自機のみ・SpringArm を狐へ向ける）
+	if (GXGearFoxCam > 0.f && Cast<APlayerController>(GetController()) && SpringArm && Camera)
+	{
+		if (float(GetWorld()->GetTimeSeconds()) >= GXGearFoxCam)
+		{
+			AXGearFoxhound* Nearest = nullptr;
+			float BestD = 1e9f;
+			for (TActorIterator<AXGearFoxhound> It(GetWorld()); It; ++It)
+			{
+				const float D = FVector::Dist(It->GetActorLocation(), GetActorLocation());
+				if (D < BestD) { BestD = D; Nearest = *It; }
+			}
+			if (Nearest)
+			{
+				// 狐の**後方やや上**から、一定距離・一定仰角で追う（框に入れ続ける）
+				const FVector FoxL = Nearest->GetActorLocation();
+				const FVector Fwd = Nearest->GetActorForwardVector().GetSafeNormal2D();
+				const float Dist = FMath::Max(1.f, GXGearFoxCamDist) * M2CM;
+				const float Up = Dist * FMath::Tan(FMath::DegreesToRadians(-GXGearFoxCamPitch));
+				const FVector CamL = FoxL - Fwd * Dist + FVector(0.f, 0.f, Up + 60.f);
+				// 🔴 SpringArm がカメラ姿勢を毎 tick 上書きするので、
+				//   **絶対変換**に切り替えてから置く（実測で「置いても効かない」を踏んだ）。
+				Camera->SetUsingAbsoluteLocation(true);
+				Camera->SetUsingAbsoluteRotation(true);
+				Camera->SetWorldLocation(CamL);
+				Camera->SetWorldRotation((FoxL + FVector(0, 0, 40.f) - CamL).Rotation());
+				if (!bFoxCamLogged)
+				{
+					bFoxCamLogged = true;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[FOXCAM] 追従開始: 距離 %.1fm / 仰角 %.0f° "
+					            "— 狐を框に入れ続ける（docs/59 C-30）"),
+					       GXGearFoxCamDist, GXGearFoxCamPitch);
+				}
+			}
+		}
+	}
 	// 🔴 v63 検証リグ: 執行報酬 2 種 + セムテックスを順に強制（自機のみ）
 	if (GXGearKsTest > 0.f && Cast<APlayerController>(GetController()))
 	{

@@ -20,6 +20,13 @@ using namespace XGearTuning;
 static const TCHAR* kFoxSK   = TEXT("/Game/XGear/AI/FOX_01/skel/SK_FOX_01.SK_FOX_01");
 static const TCHAR* kFoxWalk = TEXT("/Game/XGear/AI/FOX_01/skel/A_FOX_01_walk.A_FOX_01_walk");
 
+// 🔴 v64 検証: 狐の速度を上書きして**複数速度**で歩容を測る（0 以下 = 通常解決）。
+//   接地時間 = 可動域 ÷ 速度 なので、低速ほど接地が長くなり**フレーム量子化の影響が消える**。
+static float GXGearFoxSpeed = 0.f;
+static FAutoConsoleVariableRef CVarXGearFoxSpeed(
+	TEXT("xgear.FoxSpeed"), GXGearFoxSpeed,
+	TEXT("v64 検証: 狐の走行速度[m/s] を上書き（0=通常）"), ECVF_Cheat);
+
 const TCHAR* AXGearFoxhound::BranchName(EBranch B)
 {
 	switch (B)
@@ -225,9 +232,11 @@ void AXGearFoxhound::SetupGaitBones()
 	}
 	ReachCm = FMath::Clamp(ReachCm * V63::GAIT_ReachUseK, 2.f, 200.f);
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[GAIT] 可動域（最も厳しい脚）= **%.1fcm** / 周期 %.1f〜%.1fHz / 接地比 %.2f〜%.2f"
-	            " — 接地相は「可動域 ÷ 速度」で決まり、残りは**滞空相**"),
-	       ReachCm, V63::GAIT_HzMin, V63::GAIT_HzMax, V63::GAIT_DutyMin, V63::GAIT_DutyMax);
+	       TEXT("[GAIT] 可動域（最も厳しい脚）= **%.1fcm** / 周期 %.1f〜%.1fHz"
+	            " — **接地時間 = 可動域 ÷ 実速度**（クランプしない）/ 残りは全て**滞空相**"
+	            " / 位相 = gallop（前肢 %.2f,%.2f → 後肢 %.2f,%.2f）"),
+	       ReachCm, V63::GAIT_HzMin, V63::GAIT_HzMax,
+	       V63::GAIT_PhaseFL, V63::GAIT_PhaseFR, V63::GAIT_PhaseRL, V63::GAIT_PhaseRR);
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[GAIT] 手続き歩容を構成: 脚 %d 本（歩幅 %.2fm / 接地比 %.2f / 位相 %.2f,%.2f,%.2f,%.2f）"
 	            " — **位相は走行距離で進む** = どの速度でも接地足の対地速度 0"),
@@ -250,8 +259,23 @@ void AXGearFoxhound::TickGait(float Dt)
 	                             FMath::Clamp(Sp / V63::GAIT_HzRefMps, 0.f, 1.f));
 	GaitPhase = FMath::Frac(GaitPhase + Hz * Dt);
 	// ---- 接地比: 「可動域を使い切る時間」÷ 周期。速いほど短い = gallop ----
+	// 🔴 v64: **接地時間は可動域 ÷ 実速度**。クランプしない（クランプは滑りゼロを壊す）。
+	//   残りは**全て滞空相** = 体が空を運ばれる。距離は足が運ぶのではない。
+	if (Sp < V63::GAIT_MinSpeedMps)
+	{
+		// 立ち止まり: 歩容を止め、参照ポーズへ戻す（位相も進めない）
+		for (FLeg& L : Legs)
+		{
+			FTransform X = Skel->GetBoneTransformByName(L.Hip, EBoneSpaces::ComponentSpace);
+			X.SetRotation(FQuat(L.RefHipRot));
+			Skel->SetBoneTransformByName(L.Hip, X, EBoneSpaces::ComponentSpace);
+			L.bWasStance = false;
+		}
+		LastHz = 0.f; LastDuty = 0.f;
+		return;
+	}
 	const float ContactSec = (ReachCm / M2CM) / Sp;            // 可動域を掃く時間[s]
-	const float Duty = FMath::Clamp(ContactSec * Hz, V63::GAIT_DutyMin, V63::GAIT_DutyMax);
+	const float Duty = FMath::Min(ContactSec * Hz, V63::GAIT_DutyCeil);
 	LastHz = Hz; LastDuty = Duty;
 
 	for (FLeg& L : Legs)
@@ -308,10 +332,22 @@ void AXGearFoxhound::TickGait(float Dt)
 	if (GaitLogT <= 0.f && SlipN > 0)
 	{
 		GaitLogT = 2.0f;
+		// 🔴 v64: **解析値による独立検証**（docs/56 §1d = 同じ量を 2 通りで測る）。
+		//   接地中の足の体基準速度 = Reach × Hz / Duty。Duty = (Reach/Speed)×Hz なので
+		//   これは**厳密に Speed** になるはず → 対地速度 0。フレーム差分に依らない値。
+		{
+			const float FootLocalMps = (ReachCm / M2CM) * LastHz / FMath::Max(1e-4f, LastDuty);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GAIT-A] 解析値: 接地中の足の体基準速度 %.3fm/s vs 走行 %.3fm/s"
+			            " → **比 %.4f**（1.0000 = 対地速度 0 / フレーム差分に依らない）"),
+			       FootLocalMps, SpeedMps, FootLocalMps / FMath::Max(1e-4f, SpeedMps));
+		}
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[GAIT] 走行 %.1fm/s / **%.1fHz・接地比 %.2f**（接地 %.0fms/周期）/ "
-		            "接地足の対地速度 平均 %.3fm/s・最大 %.3fm/s（標本 %d / 接地のべ %.2fs）"),
+		       TEXT("[GAIT] 走行 %.1fm/s / **%.2fHz** / 接地比 %.3f（接地 %.1fms）"
+		            " / **滞空率 %.1f%%** / 接地足の対地速度 平均 %.3fm/s・最大 %.3fm/s"
+		            "（標本 %d / 接地のべ %.2fs）"),
 		       SpeedMps, LastHz, LastDuty, LastDuty / FMath::Max(0.01f, LastHz) * 1000.f,
+		       (1.f - LastDuty) * 100.f,
 		       SlipSum / SlipN, SlipMax, SlipN, StanceSec);
 		SlipSum = 0.f; SlipN = 0; SlipMax = 0.f; StanceSec = 0.f;
 	}
@@ -340,7 +376,9 @@ void AXGearFoxhound::ResolveSpeed()
 {
 	const AXGearPawn* M = Master.Get();
 	const float Base = M ? (M->VMaxEff() / M2CM) : 0.f;
-	SpeedMps = FMath::Max(Base, V63::FOX_SpeedFloorMps) * V63::FOX_SpeedMul;
+	SpeedMps = (GXGearFoxSpeed > 0.f)
+		? GXGearFoxSpeed
+		: FMath::Max(Base, V63::FOX_SpeedFloorMps) * V63::FOX_SpeedMul;
 }
 
 float AXGearFoxhound::StepToward(const FVector& Tgt, float Dt)
