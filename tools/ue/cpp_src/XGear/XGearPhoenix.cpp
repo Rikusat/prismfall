@@ -182,5 +182,19 @@ void AXGearPhoenix::TickFlap(float Dt)
 void AXGearPhoenix::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	// 🔴 v64b: **検証表示なので自機に追従させる。**
+	//   固定位置に湧かせると、自機が 10m/s で走るため 1 秒で框外に出る（実測で踏んだ）。
+	//   ゲーム内の役割（旋回・索敵）は未実装なので、ここは**撮影のための定位**にすぎない。
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (const APawn* P = PC->GetPawn())
+		{
+			const FVector Want = P->GetActorLocation()
+				+ P->GetActorForwardVector().GetSafeNormal2D() * 6.f * M2CM
+				+ FVector(0.f, 0.f, 0.8f * M2CM);
+			SetActorLocation(FMath::VInterpTo(GetActorLocation(), Want, Dt, 6.f));
+			SetActorRotation(FRotator(0.f, P->GetActorRotation().Yaw, 0.f));
+		}
+	}
 	TickFlap(Dt);
 }

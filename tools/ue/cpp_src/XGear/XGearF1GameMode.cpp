@@ -108,6 +108,17 @@ static FAutoConsoleVariableRef CVarXGearLightRamp(
 	TEXT("v62-12 §1: 1=幕の進行で明るさを v62-7 帯へ漸増（既定）/ 0=v62-11 の固定の暗さ"),
 	ECVF_Default);
 
+// 🔴 v64b（[Q]64a-1 = Ric 承認・条件付き）: **形が在るかの検証専用**の一時的な明るさ。
+//   用途 = 羽ばたきが成立しているか / 歩容が gallop か / 意匠が破綻していないか。
+//   🔴 **禁止**: 「暗い場で読めるか」の判定に使わない（可読性は必ず通常の明るさで判定する
+//      = docs/56 §1g・§1k）。既定 0 で**ゲームの見えは一切変えない**（版間ゲートで確認）。
+static int32 GXGearLookBright = 0;
+static FAutoConsoleVariableRef CVarXGearLookBright(
+	TEXT("xgear.LookBright"), GXGearLookBright,
+	TEXT("v64b 検証専用: 1 で空光を一時的に上げ**形**を撮れるようにする（既定 0）。"
+	     "🔴 可読性の判定には使わない"),
+	ECVF_Cheat);
+
 static float GXGearSkyLight = -1.f;
 static FAutoConsoleVariableRef CVarXGearSkyLight(
 	TEXT("xgear.SkyLight"), GXGearSkyLight,
@@ -4658,6 +4669,31 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 			FScreenshotRequest::RequestScreenshot(PopFile, /*bInShowUI=*/true,
 			                                      /*bAddFilenameSuffix=*/false);
 		}
+	}
+	// 🔴 v64b: 検証専用の明るさ。遷移時だけ触る（毎 tick 上書きしない = docs/56 §1i）。
+	if ((GXGearLookBright != 0) != bLookBrightOn)
+	{
+		bLookBrightOn = (GXGearLookBright != 0);
+		for (TActorIterator<ASkyLight> It(GetWorld()); It; ++It)
+		{
+			if (USkyLightComponent* SC = It->GetLightComponent())
+			{
+				if (bLookBrightOn)
+				{
+					LookBrightSaved = SC->Intensity;
+					SC->SetIntensity(8.0f);
+					SC->SetVisibility(true);
+				}
+				else
+				{
+					SC->SetIntensity(LookBrightSaved);
+				}
+				SC->MarkRenderStateDirty();
+			}
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[LOOKBRIGHT] %s — 🔴 **形の検証専用**。可読性の判定には使わない"),
+		       bLookBrightOn ? TEXT("ON（空光を一時的に 8.0 へ）") : TEXT("OFF（元へ戻した）"));
 	}
 	CapAirCensusT -= Dt;
 	if (CapAirCensusT <= 0.f && !IsSessionHeld())

@@ -395,6 +395,8 @@ private:
 	float KingReignCensusT = 0.f;          // v62-4: 治世中の在庫 census 間隔
 	// 🔴 v62-16 ■3: 捕獲 PE の空中残留の census（推測せず症状そのものを測る）。
 	//   測るもの = ①浮上でも落下でもないのに空中に居る可視 PE ②吊り先を失った捕獲ドローン。
+	bool bLookBrightOn = false;    // v64b: 検証専用の明るさ（既定 OFF）
+	float LookBrightSaved = 1.f;
 	float CapAirCensusT = 0.f;
 	// 🔴 v63（docs/60 §1.2）: 執行報酬の帳簿。**種別を分けて数える**（合算しない = docs/56 §1f）。
 	int32 KsExecCount = 0;   // 執行の回数（= 落下すべき個数）
