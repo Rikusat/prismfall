@@ -1546,7 +1546,18 @@ void AXGearMob::Tick(float DeltaSeconds)
 				bNear = FVector::Dist2D(P0->GetActorLocation(), GetActorLocation()) / M2CM <= 25.f;
 			}
 		}
-		if (!bNear) { return; }
+		// 🔴 v67b: 値 2 = **距離を問わず最初の 1 体**を差し替え、以後**自機の前方 6m に固定**する。
+		//   v67 で 25m 条件にしたら差し替え 0 件、無条件にしたら框に一度も入らなかった。
+		//   どちらも「写る/写らない」を**観測できない**ので、框に入ることを**構造で保証**する。
+		//   ＝ 対照の目的（同じ資産が別アクタで写るか）に、個体の徘徊を介在させない。
+		static bool bParkTaken = false;
+		if (GXGearMobPhxSwap == 2)
+		{
+			if (bParkTaken) { return; }
+			bParkTaken = true;
+			bPhxPark = true;
+		}
+		else if (!bNear) { return; }
 		bPhxSwapped = true;
 		if (USkeletalMesh* PM = LoadObject<USkeletalMesh>(
 				nullptr, TEXT("/Game/XGear/AI/PHX_01/skel/SK_PHX_01.SK_PHX_01")))
@@ -1564,6 +1575,20 @@ void AXGearMob::Tick(float DeltaSeconds)
 		else
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CTRL] 🔴 SK_PHX_01 を読めない"));
+		}
+	}
+	// 🔴 v67b: 差し替えた 1 体を**自機の前方 6m・目線の高さ**へ毎 tick 固定する（框を保証）
+	if (bPhxPark && ActiveSkel && GXGearMobPhxSwap == 2)
+	{
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			if (const APawn* Pl = PC->GetPawn())
+			{
+				const FVector Fw = Pl->GetActorForwardVector().GetSafeNormal2D();
+				SetActorLocation(Pl->GetActorLocation() + Fw * 600.f + FVector(0, 0, 120.f),
+				                 false, nullptr, ETeleportType::TeleportPhysics);
+				SetActorRotation((-Fw).Rotation());
+			}
 		}
 	}
 	// 🔴 v67: 差し替えた個体が**框に入っているか**を毎秒出す（撮る瞬間を狙うため）

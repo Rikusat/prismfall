@@ -6,6 +6,8 @@
 #include "Engine/SkinnedAsset.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/SkeletalMesh.h"
+#include "HAL/IConsoleManager.h"
+#include "Rendering/SkeletalMeshRenderData.h"   // v67b C-34: 描画リソースの実在検査
 
 #include "XGearTuning.h"
 
@@ -96,14 +98,20 @@ static const TCHAR* kLunaSK = TEXT("/Game/XGear/AI/LUNA_01/skel/SK_LUNA_01.SK_LU
 AXGearPhoenix::AXGearPhoenix()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	// 🔴 v67b C-34: **メッシュを根にしない**。根にすると `SetRelativeLocation` が
+	//   アクタごと動いてしまい、「アクタ位置に対する幾何のずれ」を吸収できない
+	//   （v67b で実際に踏んだ = 補正しても ずれ 132cm が変わらなかった）。
+	//   → 素の SceneComponent を根に置き、メッシュはその子として オフセットする。
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("PhxRoot"));
+	SetRootComponent(Root);
 	Skel = CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("PhxSkel"));
-	SetRootComponent(Skel);
+	Skel->SetupAttachment(Root);
 	Skel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Skel->SetCastShadow(false);
 
 	// v66 対照: 通常経路（LUNA と同じ USkeletalMeshComponent）
 	SkelStd = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("PhxSkelStd"));
-	SkelStd->SetupAttachment(Skel);
+	SkelStd->SetupAttachment(Root);
 	SkelStd->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	SkelStd->SetCastShadow(false);
 	SkelStd->SetVisibility(false);
@@ -125,14 +133,61 @@ void AXGearPhoenix::BeginPlay()
 	{
 		return;
 	}
+	// 🔴 v67b C-34: `AXGearWarden::SetupSkeletal`（XGearWarden.cpp:549）には
+	//    「**描画できないスケルタルで稼働させない**」防壁があり、そこに
+	//    **全フラグが正常のまま完全に透明になる** 3 条件が実測で列挙されている。
+	//    狐・不死鳥にはこの検査が**無い**（= 透明なまま黙って動く）。
+	//    まず**どれが当たっているかを測る**（推測で直さない）。
+	{
+		FString Why;
+		const FSkeletalMeshRenderData* RD = M->GetResourceForRendering();
+		if (!RD)                             { Why = TEXT("描画リソースが無い（GetResourceForRendering=null）"); }
+		else if (RD->LODRenderData.Num()==0) { Why = TEXT("描画リソース（LOD）が空"); }
+		const float RawH = FMath::Max(M->GetBounds().BoxExtent.Z * 2.f, 1.f);
+		if (Why.IsEmpty() && (RawH < 20.f || RawH > 20000.f))
+		{
+			Why = FString::Printf(TEXT("bounds 異常（raw 高 %.2fm）"), RawH / M2CM);
+		}
+		const bool bNanite = M->GetNaniteSettings().bEnabled;
+		static const IConsoleVariable* CVarSN =
+			IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.AllowSkinnedMeshes"));
+		const int32 AllowSN = CVarSN ? CVarSN->GetInt() : -1;
+		if (Why.IsEmpty() && bNanite && AllowSN == 0)
+		{
+			Why = TEXT("スケルタル Nanite だが r.Nanite.AllowSkinnedMeshes=0（描画されない）");
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[DRAWBAR] %s: LOD数=%d / raw高=%.2fm / Nanite=%d / AllowSkinnedMeshes=%d / "
+		            "コンパイル中=%d / 判定=%s"),
+		       *M->GetName(), RD ? RD->LODRenderData.Num() : -1, RawH / M2CM,
+		       bNanite ? 1 : 0, AllowSN, M->IsCompiling() ? 1 : 0,
+		       Why.IsEmpty() ? TEXT("**描画できる条件は満たしている**") : *Why);
+		if (!Why.IsEmpty())
+		{
+			UE_LOG(LogTemp, Error, TEXT("[DRAWBAR] 🔴 C-34 名指し: %s → %s"), *M->GetName(), *Why);
+		}
+	}
 	const FVector Ext = M->GetBounds().BoxExtent;
 	const float Span = FMath::Max(FMath::Max(Ext.X, Ext.Y), Ext.Z) * 2.f / M2CM;
 	const float Sc = (Span > 0.01f) ? (V63::PHX_BodySpanM / Span) : 1.f;
+	// 🔴 v67b C-34 の真因と是正（対照で確定）:
+	//   取込資産は**幾何が原点から離れている**（このメッシュは原点より上に本体がある）。
+	//   その差は conform 倍率で**掛け算**されるので、倍率が大きいほど形は上へ飛ぶ。
+	//   v65 の「框の中 43/45」は**アクタ位置**を測っていて、**幾何の位置**を測っていなかった。
+	//   カメラは pitch 固定で見上げられない（docs/13 §15.5）ため、
+	//   仰角が上端を超えた形は**一度も画面に映らない**まま、全フラグが正常に見える。
+	//   → 幾何の中心をアクタ原点へ合わせる（飛行体なので中心合わせ）。
+	const float PivotZCm = -M->GetBounds().Origin.Z * Sc;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PIVOT] PHX: 資産の幾何が原点から Z%+.0fcm ずれ → 倍率 ×%.2f で %+.0fcm"
+	            " → **%+.0fcm 補正**して框へ入れる"),
+	       M->GetBounds().Origin.Z, Sc, M->GetBounds().Origin.Z * Sc, PivotZCm);
 	if (bStd)
 	{
 		SkelStd->SetSkeletalMesh(M);
 		SkelStd->SetVisibility(true);
 		SkelStd->SetWorldScale3D(FVector(Sc));
+		SkelStd->SetRelativeLocation(FVector(0.f, 0.f, PivotZCm));
 		Skel->SetVisibility(false);
 	}
 	else
@@ -141,6 +196,7 @@ void AXGearPhoenix::BeginPlay()
 		Skel->SetSkeletalMesh(M, /*bReinitPose=*/true);
 		Skel->SetVisibility(true);
 		Skel->SetWorldScale3D(FVector(Sc));
+		Skel->SetRelativeLocation(FVector(0.f, 0.f, PivotZCm));
 		SkelStd->SetVisibility(false);
 		SetupWings();
 	}

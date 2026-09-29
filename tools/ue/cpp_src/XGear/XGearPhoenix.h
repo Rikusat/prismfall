@@ -26,6 +26,8 @@ protected:
 	float DiagT = 0.f;   // v65 C-34: 描画診断の間引き
 	virtual void BeginPlay() override;
 
+	// 🔴 v67b C-34: メッシュを根にしない（根だと原点ずれを相対で吸収できない）
+	UPROPERTY() TObjectPtr<class USceneComponent> Root = nullptr;
 	UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Skel = nullptr;
 	// 🔴 v66 陰性対照: **経路**を切り替えるためのもう 1 本（LUNA が使っている通常の経路）。
 	//   `xgear.PhxComp 1` のときだけ使う。資産は `xgear.PhxAsset` で切り替える。

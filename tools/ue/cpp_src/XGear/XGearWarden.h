@@ -200,6 +200,8 @@ private:
 	bool IsInRearSector(const AActor* A) const;  // v11.2: 背後扇の判定
 	float FrozenSecFor(EWardenState S) const;    // 凍結値（fit_state=1 のときの目標尺）
 	bool bSkeletal = false;
+	bool bPhxSwapped = false;                    // v67b C-34 対照: SK_PHX_01 へ 1 度だけ差し替え
+	float PhxDiagT = 0.f;                        // v67b: 幾何ログの間引き
 	bool bMotionSuppress = false;                // 再生中モーションがプロシージャル演出を抑制するか
 	FString CurMotionId;
 	// v11.1（不具合23）: 再生の機械証明 — ボーンの実移動量を定期ログ（見た目の主張をしない）

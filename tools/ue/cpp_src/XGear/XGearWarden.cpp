@@ -513,6 +513,26 @@ void AXGearWarden::LoadMotionTable()
 	       GXGearMotionTable.Num(), *Path);
 }
 
+// 🔴 v67b: アクタ種別の対照（0=通常 / 1=Guardian に SK_PHX_01 / 2=1 + 自機前方に固定）
+static int32 GXGearWardenPhxSwap = 0;
+static FAutoConsoleVariableRef CVarXGearWardenPhxSwap(
+	TEXT("xgear.WardenPhxSwap"), GXGearWardenPhxSwap,
+	TEXT("v67b C-34 対照: Guardian の SkelMesh を SK_PHX_01 へ差し替え（2=自機前方に固定）"),
+	ECVF_Cheat);
+
+// 🔴 v67b: 材質を既知の不透明材へ上書きする対照（1 = 上書き）
+static int32 GXGearWardenPhxSwapMat = 0;
+static FAutoConsoleVariableRef CVarXGearWardenPhxSwapMat(
+	TEXT("xgear.WardenPhxSwapMat"), GXGearWardenPhxSwapMat,
+	TEXT("v67b C-34 対照: 差替後の材質を BasicShapeMaterial へ上書き（材質が原因か判定）"),
+	ECVF_Cheat);
+
+// 🔴 v67b: 原点ずれの打ち消し（1 = 補正）。これで姿が出れば C-34 の名前が確定する。
+static int32 GXGearWardenPhxSwapFix = 0;
+static FAutoConsoleVariableRef CVarXGearWardenPhxSwapFix(
+	TEXT("xgear.WardenPhxSwapFix"), GXGearWardenPhxSwapFix,
+	TEXT("v67b C-34: 差替後にバウンズ中心と部品位置の Z 差を打ち消す"), ECVF_Cheat);
+
 void AXGearWarden::SetupSkeletal()
 {
 	LoadMotionTable();
@@ -612,6 +632,12 @@ void AXGearWarden::SetupSkeletal()
 	Mesh->SetHiddenInGame(true);
 	Mesh->SetVisibility(false);
 	bSkeletal = true;
+	// 🔴 v67b アクタ種別の対照（Ric の v67 指示の本体）:
+	//   **確実に写っているアクタ = Guardian** の SkelMesh を SK_PHX_01 へ差し替える。
+	//   活性 PE は 1 試合 1〜3 体で巣から動かず、**框に一度も入らなかった**（v67 実測）ので
+	//   乗り物を変えた。Guardian は常時居て自機へ寄るため、対照が**必ず観測できる**。
+	//     写る   → 資産と経路は健全 = 問題は `AXGearPhoenix/Foxhound` の**アクタの出し方**
+	//     写らない → 資産 SK_PHX_01 が**どのアクタでも描画されない**
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[ANIM] %s スケルタル化 OK（SK=%s / skeleton=%s / raw高 %.2fm → ×%.2f = %.1fm / "
 	            "静的メッシュは非表示）"),
@@ -1635,6 +1661,118 @@ void AXGearWarden::GuardAgainstNaN()
 
 void AXGearWarden::Tick(float DeltaSeconds)
 {
+	// 🔴 v67b: 差し替えた Guardian 1 体を**自機の前方 6m**へ固定する（框を構造で保証）。
+	//   v67 は「差し替えは成立したが框に一度も入らない」で観測できなかった。
+	//   観測できない対照は対照ではないので、framing を運に任せない。
+	if ((GXGearWardenPhxSwap == 2 || GXGearWardenPhxSwap == 3) && bSkeletal)
+	{
+		static TWeakObjectPtr<AXGearWarden> GParked;
+		if (!GParked.IsValid()) { GParked = this; }
+		if (GParked.Get() == this)
+		{
+			// 🔴 差し替えは **Tick で**行う。`SetupSkeletal` は Guardian の spawn 時に走るが、
+			//   `-ExecCmds` の cvar 適用は**その後**なので、そこで見ると必ず 0 に見える
+			//   （= v67b で実際に踏んだ。ログが 1 行も出なかった原因）。
+			//   ＝ 「起動時に読む値」と「起動引数で与える値」の順序は**測ってから使う**。
+			if (GXGearWardenPhxSwap == 2 && !bPhxSwapped)
+			{
+				bPhxSwapped = true;
+				if (USkeletalMesh* PM = LoadObject<USkeletalMesh>(
+						nullptr, TEXT("/Game/XGear/AI/PHX_01/skel/SK_PHX_01.SK_PHX_01")))
+				{
+					SkelMesh->SetSkeletalMesh(PM);
+					const float PRawH = FMath::Max(PM->GetBounds().BoxExtent.Z * 2.f, 1.f);
+					SkelMesh->SetWorldScale3D(FVector((GuardHeightM * M2CM) / PRawH));
+					SkelMesh->SetVisibility(true);
+					SkelMesh->SetHiddenInGame(false);
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[CTRL] **アクタ種別の対照**: Guardian %s の SkelMesh を SK_PHX_01 へ"
+					            " 差し替え — 骨数=%d / 可視=%d / バウンズ半径=%.1fcm / 倍率=%.2f"),
+					       *ModelKey, SkelMesh->GetNumBones(), SkelMesh->IsVisible() ? 1 : 0,
+					       SkelMesh->Bounds.SphereRadius, (GuardHeightM * M2CM) / PRawH);
+					// 🔴 v67b: census は「材質 1/1 有効」と言うが、**有効 ≠ 描かれる**。
+					//   不透明度 0 / 未コンパイル / 対応しないブレンドだと、
+					//   全フラグ正常のまま**完全に透明**になる（docs/56 類型B の材質版）。
+					//   → 材質の中身を名指しし、値 4 で**既知の不透明材へ差し替えて**対照を取る。
+					for (int32 mi = 0; mi < SkelMesh->GetNumMaterials(); ++mi)
+					{
+						UMaterialInterface* MI = SkelMesh->GetMaterial(mi);
+						const UMaterial* Base = MI ? MI->GetMaterial() : nullptr;
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[CTRL] 材質[%d] = %s / 基材=%s / ブレンド=%d / 陰影=%d / "
+						            "両面=%d / スケルタル可=%d"),
+						       mi, MI ? *MI->GetName() : TEXT("🔴 null"),
+						       Base ? *Base->GetName() : TEXT("🔴 null"),
+						       Base ? (int32)Base->GetBlendMode() : -1,
+						       Base ? (int32)Base->GetShadingModels().GetFirstShadingModel() : -1,
+						       Base ? (Base->TwoSided ? 1 : 0) : -1,
+						       MI ? (MI->CheckMaterialUsage_Concurrent(MATUSAGE_SkeletalMesh) ? 1 : 0) : -1);
+					}
+					if (GXGearWardenPhxSwapMat != 0)
+					{
+						if (UMaterialInterface* Basic = LoadObject<UMaterialInterface>(nullptr,
+								TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+						{
+							for (int32 mi = 0; mi < SkelMesh->GetNumMaterials(); ++mi)
+							{
+								SkelMesh->SetMaterial(mi, Basic);
+							}
+							UE_LOG(LogTemp, Warning,
+							       TEXT("[CTRL] 🔬 材質を既知の不透明材（BasicShapeMaterial）へ上書き"
+							            " — ここで**姿が出れば材質が原因**"));
+						}
+					}
+				}
+				else
+				{
+					UE_LOG(LogTemp, Error, TEXT("[CTRL] 🔴 SK_PHX_01 を読めない"));
+				}
+			}
+			if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+			{
+				if (const APawn* Pl = PC->GetPawn())
+				{
+					const FVector Fw = Pl->GetActorForwardVector().GetSafeNormal2D();
+					SetActorLocation(Pl->GetActorLocation() + Fw * 600.f,
+					                 false, nullptr, ETeleportType::TeleportPhysics);
+					SetActorRotation((-Fw).Rotation());
+					// 🔴 v67b 是正の証明: 幾何の中心が原点から **Z+7.2m** 離れているため、
+					//   部品は框の中でも**形は框の上**に在る（= 一度も写らない）。
+					//   → バウンズ中心と部品位置の Z 差を**打ち消す**。ここで姿が出れば確定。
+					if (GXGearWardenPhxSwapFix != 0 && SkelMesh->GetSkeletalMeshAsset())
+					{
+						const float DzCm = SkelMesh->Bounds.Origin.Z
+							- SkelMesh->GetComponentLocation().Z;
+						SkelMesh->SetRelativeLocation(
+							FVector(0.f, 0.f, -Capsule->GetScaledCapsuleHalfHeight() - DzCm));
+					}
+					// 🔴 v67b: **形がどこに在るか**を測る。可視でもバウンズ「半径」正常でも、
+					//   原点から離れた所に幾何が在れば框の外＝写らない。
+					//   差替の有無で同じ量を出し、**同じ計器で**比べる（陽性対照 = 値 3）。
+					PhxDiagT -= DeltaSeconds;
+					if (PhxDiagT <= 0.f)
+					{
+						PhxDiagT = 5.f;
+						const FBoxSphereBounds B = SkelMesh->Bounds;
+						const FVector Cam = Pl->GetActorLocation() + FVector(0, 0, 210.f);
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[CTRL-GEO] %s 資産=%s / 部品位置=(%.0f,%.0f,%.0f) / "
+						            "バウンズ中心=(%.0f,%.0f,%.0f) / ずれ=%.0fcm / 半径=%.0fcm / "
+						            "カメラ〜中心=%.1fm"),
+						       *ModelKey,
+						       SkelMesh->GetSkeletalMeshAsset()
+						           ? *SkelMesh->GetSkeletalMeshAsset()->GetName() : TEXT("null"),
+						       SkelMesh->GetComponentLocation().X,
+						       SkelMesh->GetComponentLocation().Y,
+						       SkelMesh->GetComponentLocation().Z,
+						       B.Origin.X, B.Origin.Y, B.Origin.Z,
+						       FVector::Dist(B.Origin, SkelMesh->GetComponentLocation()),
+						       B.SphereRadius, FVector::Dist(B.Origin, Cam) / 100.f);
+					}
+				}
+			}
+		}
+	}
 	// 🔴 v62-14 §1 検証リグ（計測専用・製品挙動に影響しない）:
 	//   最初の territorial ガーディアンの**背後**にカメラを置き、照射方向を框へ入れる。
 	//   これが無いと「視線が床を照らしているか」を撮れない（巡回するので framing できない）。

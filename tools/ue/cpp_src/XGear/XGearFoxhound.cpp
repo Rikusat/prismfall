@@ -9,6 +9,8 @@
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "HAL/IConsoleManager.h"
+#include "Rendering/SkeletalMeshRenderData.h"   // v67b C-34: 描画リソースの実在検査
 #include "EngineUtils.h"
 
 #include "XGearMob.h"
@@ -56,6 +58,75 @@ static float GXGearFoxSpeed = 0.f;
 static FAutoConsoleVariableRef CVarXGearFoxSpeed(
 	TEXT("xgear.FoxSpeed"), GXGearFoxSpeed,
 	TEXT("v64 検証: 狐の走行速度[m/s] を上書き（0=通常）"), ECVF_Cheat);
+
+// 🔴 v67b C-34 census（Ric 指示）: **全スケルタル資産**を同じ 3 条件で測って並べる。
+//   比較の要点 = SEN_*（Guardian = **Ric が見えていると承認済み**）と
+//   FOX/PHX/LUNA（**一度も見えていない**）で**どの列が違うか**。
+//   違う列があれば、それが C-34 の名前である（推測でなく対照で名指しする）。
+static void XGearSkelCensus()
+{
+	static const TCHAR* kAll[] = {
+		// 見えている側（対照の陽性）
+		TEXT("/Game/XGear/AI/SEN_CORE_KEEPER/skel/SK_SEN_CORE_KEEPER.SK_SEN_CORE_KEEPER"),
+		TEXT("/Game/XGear/AI/SEN_CRUSHER_WARDEN/skel/SK_SEN_CRUSHER_WARDEN.SK_SEN_CRUSHER_WARDEN"),
+		TEXT("/Game/XGear/AI/SEN_VOID_LANCER/skel/SK_SEN_VOID_LANCER.SK_SEN_VOID_LANCER"),
+		// 実走での見えが不明（Ric 確認事項）
+		TEXT("/Game/XGear/AI/PE_ACT_HELL/skel/SK_PE_ACT_HELL.SK_PE_ACT_HELL"),
+		TEXT("/Game/XGear/AI/PE_ACT_HELLHOUND/skel/SK_PE_ACT_HELLHOUND.SK_PE_ACT_HELLHOUND"),
+		TEXT("/Game/XGear/AI/PE_ACT_PRISM_DEER/skel/SK_PE_ACT_PRISM_DEER.SK_PE_ACT_PRISM_DEER"),
+		TEXT("/Game/XGear/AI/LUNA_01/skel/SK_LUNA_01.SK_LUNA_01"),
+		// 一度も見えていない側（対照の陰性）
+		TEXT("/Game/XGear/AI/FOX_01/skel/SK_FOX_01.SK_FOX_01"),
+		TEXT("/Game/XGear/AI/PHX_01/skel/SK_PHX_01.SK_PHX_01"),
+	};
+	static const IConsoleVariable* CVarSN =
+		IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.AllowSkinnedMeshes"));
+	const int32 AllowSN = CVarSN ? CVarSN->GetInt() : -1;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[SKELCENSUS] ==== 全スケルタル資産 %d 件 / r.Nanite.AllowSkinnedMeshes=%d ===="),
+	       (int32)UE_ARRAY_COUNT(kAll), AllowSN);
+	for (const TCHAR* P : kAll)
+	{
+		USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, P);
+		if (!M)
+		{
+			UE_LOG(LogTemp, Error, TEXT("[SKELCENSUS] 🔴 読込失敗: %s"), P);
+			continue;
+		}
+		const FSkeletalMeshRenderData* RD = M->GetResourceForRendering();
+		const int32 NLod   = RD ? RD->LODRenderData.Num() : -1;
+		const int32 NVerts = (RD && NLod > 0) ? RD->LODRenderData[0].GetNumVertices() : -1;
+		const int32 NBones = M->GetRefSkeleton().GetNum();
+		const float RawH   = M->GetBounds().BoxExtent.Z * 2.f / M2CM;
+		const bool  bNan   = M->GetNaniteSettings().bEnabled;
+		const int32 NMat   = M->GetMaterials().Num();
+		// 材質が 1 枠も**有効でない**と、全フラグ正常のまま透明になる
+		int32 NMatValid = 0;
+		for (const FSkeletalMaterial& SM : M->GetMaterials())
+		{
+			if (SM.MaterialInterface) { ++NMatValid; }
+		}
+		FString Why;
+		if (NLod < 0)                       { Why = TEXT("描画リソースが無い"); }
+		else if (NLod == 0)                 { Why = TEXT("LOD が空"); }
+		else if (NVerts <= 0)               { Why = TEXT("LOD0 の頂点が 0"); }
+		else if (RawH < 0.2f || RawH > 200.f){ Why = FString::Printf(TEXT("bounds 異常 %.2fm"), RawH); }
+		else if (bNan && AllowSN == 0)      { Why = TEXT("スケルタル Nanite × AllowSkinnedMeshes=0"); }
+		else if (NMatValid == 0)            { Why = TEXT("有効な材質が 0 枠"); }
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SKELCENSUS] %-24s LOD=%d 頂点=%7d 骨=%3d raw高=%6.2fm Nanite=%d "
+		            "材質=%d/%d コンパイル中=%d → %s"),
+		       *M->GetName(), NLod, NVerts, NBones, RawH, bNan ? 1 : 0,
+		       NMatValid, NMat, M->IsCompiling() ? 1 : 0,
+		       Why.IsEmpty() ? TEXT("描画できる条件は満たす") : *Why);
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[SKELCENSUS] ==== 終 ===="));
+}
+
+static FAutoConsoleCommand CmdXGearSkelCensus(
+	TEXT("xgear.SkelCensus"),
+	TEXT("v67b C-34: 全スケルタル資産の描画可能条件を並べて比較する"),
+	FConsoleCommandDelegate::CreateStatic(&XGearSkelCensus));
 
 const TCHAR* AXGearFoxhound::BranchName(EBranch B)
 {
@@ -135,11 +206,55 @@ void AXGearFoxhound::BeginPlay()
 			//   バウンズも材質も正常なまま一度も描画されない**（v64a〜v65 の症状そのもの）。
 			//   `SetSkeletalMesh(M, /*bReinitPose=*/true)` が Poseable の正規の入口。
 			Skel->SetSkeletalMesh(M, /*bReinitPose=*/true);
+			// 🔴 v67b C-34: Warden の防壁（XGearWarden.cpp:549）と同じ 3 条件を測る。
+			//    「全フラグが正常のまま完全に透明」になる既知の型がここに列挙されている。
+			{
+				FString Why;
+				const FSkeletalMeshRenderData* RD = M->GetResourceForRendering();
+				if (!RD)                             { Why = TEXT("描画リソースが無い（GetResourceForRendering=null）"); }
+				else if (RD->LODRenderData.Num()==0) { Why = TEXT("描画リソース（LOD）が空"); }
+				const float RawH = FMath::Max(M->GetBounds().BoxExtent.Z * 2.f, 1.f);
+				if (Why.IsEmpty() && (RawH < 20.f || RawH > 20000.f))
+				{
+					Why = FString::Printf(TEXT("bounds 異常（raw 高 %.2fm）"), RawH / M2CM);
+				}
+				const bool bNanite = M->GetNaniteSettings().bEnabled;
+				static const IConsoleVariable* CVarSN =
+					IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.AllowSkinnedMeshes"));
+				const int32 AllowSN = CVarSN ? CVarSN->GetInt() : -1;
+				if (Why.IsEmpty() && bNanite && AllowSN == 0)
+				{
+					Why = TEXT("スケルタル Nanite だが r.Nanite.AllowSkinnedMeshes=0（描画されない）");
+				}
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[DRAWBAR] %s: LOD数=%d / raw高=%.2fm / Nanite=%d / AllowSkinnedMeshes=%d / "
+				            "コンパイル中=%d / 判定=%s"),
+				       *M->GetName(), RD ? RD->LODRenderData.Num() : -1, RawH / M2CM,
+				       bNanite ? 1 : 0, AllowSN, M->IsCompiling() ? 1 : 0,
+				       Why.IsEmpty() ? TEXT("**描画できる条件は満たしている**") : *Why);
+				if (!Why.IsEmpty())
+				{
+					UE_LOG(LogTemp, Error, TEXT("[DRAWBAR] 🔴 C-34 名指し: %s → %s"), *M->GetName(), *Why);
+				}
+			}
 			const FVector Ext = M->GetBounds().BoxExtent;
 			const float Span = FMath::Max(FMath::Max(Ext.X, Ext.Y), Ext.Z) * 2.f / M2CM;
 			if (Span > 0.01f)
 			{
-				Skel->SetWorldScale3D(FVector(V63::FOX_BodySpanM / Span));
+				const float Sc = V63::FOX_BodySpanM / Span;
+				Skel->SetWorldScale3D(FVector(Sc));
+				// 🔴 v67b C-34 の真因と是正（Guardian 差替の対照で確定）:
+				//   取込資産は**幾何が原点から離れており**、その差は conform 倍率で掛け算される。
+				//   アクタ位置は框の中でも**形は框の外**に在る、という状態になる
+				//   （カメラは pitch 固定で見上げられない = docs/13 §15.5）。
+				//   狐は**接地する**ので、中心ではなく**足元**を原点へ合わせる。
+				const FVector BO = M->GetBounds().Origin;
+				const float FootZCm = (-BO.Z + Ext.Z) * Sc;
+				Skel->SetRelativeLocation(FVector(0.f, 0.f, FootZCm));
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[PIVOT] FOX: 資産の幾何が原点から Z%+.0fcm ずれ / 半高 %.0fcm /"
+				            " 倍率 ×%.2f → **足元を原点へ %+.0fcm 補正**"),
+				       BO.Z, Ext.Z, Sc, FootZCm);
 			}
 			// 🔴 v63a（Ric 方針転換）: **クリップ再生をやめ、手続き歩容へ**。
 			//   v63 は walk クリップのレートを合わせる方式で、実測 0.10m/s に対し走行 11.7m/s =
