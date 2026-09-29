@@ -65,6 +65,8 @@ public:
 	static int32 DiagUnhideDumps;   // スタック採取の回数上限（ログ爆発の抑止）
 	double DeadAtT = -1.0;
 	bool bDiagWasHiddenAtDeath = false;   // v62-16 継続3: 死亡時に hidden が立ったか
+	float PhxFrustT = 0.f;         // v67: 框判定の間引き
+	bool bPhxSwapped = false;      // v67: アクタ種別の対照（1 回だけ差し替える）
 	bool bDiagReportedUnhide = false;     // 同: 解除ログの重複抑止
 	bool bDiagPEHideApplied = false;      // v62-16 継続4: xgear.PEHide の遷移検出
 	bool IsLevitating() const { return bLevitating; }

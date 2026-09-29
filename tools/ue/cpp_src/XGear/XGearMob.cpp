@@ -513,6 +513,16 @@ static FAutoConsoleVariableRef CVarXGearMobGlowScale(
 	TEXT("xgear.MobGlowScale"), GXGearMobGlowScale,
 	TEXT("v62-16 ■10: 階級で減衰半径を変える 1=変える（既定）/ 0=6m 固定"), ECVF_Default);
 
+// 🔴 v67（Ric 指示）: **アクタ種別を変数にした対照。**
+//   確実に写っている `AXGearMob` の `ActiveSkel`（狐・不死鳥と**同じ取込経路**の
+//   スケルタル資産）を `SK_PHX_01` に差し替える。
+//     写る    → 問題は**私のアクタ（AXGearFoxhound / AXGearPhoenix）の出し方**
+//     写らない → 資産 / 取込の問題
+static int32 GXGearMobPhxSwap = 0;
+static FAutoConsoleVariableRef CVarXGearMobPhxSwap(
+	TEXT("xgear.MobPhxSwap"), GXGearMobPhxSwap,
+	TEXT("v67 対照: 1 で活性 PE の ActiveSkel を SK_PHX_01 に差し替える"), ECVF_Cheat);
+
 int32 AXGearMob::DiagUnhideDumps = 0;
 
 // 🔴 v62-16 継続4 ■1: 解除の**呼び出し元**を名指しする。
@@ -1523,6 +1533,74 @@ void AXGearMob::TickKingDropAura(float Dt)
 
 void AXGearMob::Tick(float DeltaSeconds)
 {
+	// 🔴 v67 対照: ActiveSkel を SK_PHX_01 へ差し替え、**同じ資産が別アクタで写るか**を見る
+	// 🔴 v67 改: **自機の近く（25m 以内）へ来た個体**を差し替える。
+	//   最初に見つけた 3 体を差し替えたところ、巣から動かず**一度も框に入らなかった**（実測）。
+	if (GXGearMobPhxSwap != 0 && ActiveSkel && !bPhxSwapped)
+	{
+		bool bNear = false;
+		if (const APlayerController* PC0 = GetWorld()->GetFirstPlayerController())
+		{
+			if (const APawn* P0 = PC0->GetPawn())
+			{
+				bNear = FVector::Dist2D(P0->GetActorLocation(), GetActorLocation()) / M2CM <= 25.f;
+			}
+		}
+		if (!bNear) { return; }
+		bPhxSwapped = true;
+		if (USkeletalMesh* PM = LoadObject<USkeletalMesh>(
+				nullptr, TEXT("/Game/XGear/AI/PHX_01/skel/SK_PHX_01.SK_PHX_01")))
+		{
+			ActiveSkel->SetSkeletalMesh(PM);
+			ActiveSkel->SetVisibility(true);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[CTRL] **アクタ種別の対照**: %s（%s）の ActiveSkel を SK_PHX_01 へ差し替え"
+			            " — 可視=%d / 骨数=%d / バウンズ半径=%.1fcm / 実位置=(%.0f,%.0f,%.0f)"),
+			       *GetName(), *ModelKey, ActiveSkel->IsVisible() ? 1 : 0,
+			       ActiveSkel->GetNumBones(), ActiveSkel->Bounds.SphereRadius,
+			       ActiveSkel->GetComponentLocation().X, ActiveSkel->GetComponentLocation().Y,
+			       ActiveSkel->GetComponentLocation().Z);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CTRL] 🔴 SK_PHX_01 を読めない"));
+		}
+	}
+	// 🔴 v67: 差し替えた個体が**框に入っているか**を毎秒出す（撮る瞬間を狙うため）
+	if (bPhxSwapped && ActiveSkel && GXGearMobPhxSwap != 0)
+	{
+		PhxFrustT -= DeltaSeconds;
+		if (PhxFrustT <= 0.f)
+		{
+			PhxFrustT = 1.0f;
+			if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+			{
+				if (const APawn* Pl = PC->GetPawn())
+				{
+					const FVector Rel = ActiveSkel->GetComponentLocation()
+						- (Pl->GetActorLocation() + FVector(0, 0, 210.f));
+					const FVector Fw = Pl->GetActorForwardVector().GetSafeNormal2D();
+					const float Fd = FVector::DotProduct(FVector(Rel.X, Rel.Y, 0.f), Fw) / 100.f;
+					const float Sd = FVector::DotProduct(FVector(Rel.X, Rel.Y, 0.f),
+						FVector::CrossProduct(FVector::UpVector, Fw)) / 100.f;
+					const float D2 = FMath::Sqrt(Fd * Fd + Sd * Sd);
+					const float Ev = FMath::RadiansToDegrees(
+						FMath::Atan2(Rel.Z / 100.f, FMath::Max(0.01f, D2)));
+					const float Yw = FMath::RadiansToDegrees(FMath::Atan2(Sd, Fd));
+					const bool bIn = (Fd > 0.f) && FMath::Abs(Yw) <= 42.5f
+						&& Ev <= 16.3f && Ev >= -38.3f && D2 < 60.f;
+					if (bIn)
+					{
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[CTRL] 差替個体が**框の中**: %s 距離 %.1fm / 仰角 %+.1f° /"
+						            " 方位 %+.1f° → 画面 x%.0f%% y%.0f%%"),
+						       *GetName(), D2, Ev, Yw,
+						       50.f + Yw / 42.5f * 50.f, 50.f - (Ev + 11.f) / 27.3f * 50.f);
+					}
+				}
+			}
+		}
+	}
 	// 🔴 v62-16 継続3 ■1-①: Dead のまま hidden が **false に戻った瞬間**を捕まえる。
 	//   これが出れば「後から誰かが戻している」、出なければ「そもそも隠れていない」。
 	if (MobState == EMobState::Dead)
