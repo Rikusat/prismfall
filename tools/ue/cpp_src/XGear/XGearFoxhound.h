@@ -35,6 +35,7 @@ public:
 	static const TCHAR* BranchName(EBranch B);
 
 protected:
+	float DiagT = 0.f;   // v65 C-34: 描画診断の間引き
 	virtual void BeginPlay() override;
 
 	// 🔴 v63a: **手続き姿勢制御には `UPoseableMeshComponent` を使う。**

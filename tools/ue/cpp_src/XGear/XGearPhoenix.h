@@ -23,6 +23,7 @@ public:
 	virtual void Tick(float Dt) override;
 
 protected:
+	float DiagT = 0.f;   // v65 C-34: 描画診断の間引き
 	virtual void BeginPlay() override;
 
 	UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Skel = nullptr;

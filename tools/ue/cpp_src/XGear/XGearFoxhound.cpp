@@ -5,6 +5,7 @@
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Animation/AnimInstance.h"
 #include "Components/PoseableMeshComponent.h"
+#include "Engine/SkinnedAsset.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -13,6 +14,33 @@
 #include "XGearMob.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
+
+// 🔴 v65（docs/59 C-34）: **描画されていない**の同定。推測で直さず、まず名指しする。
+//   症状 = アクタは生きて骨も動くのに、メッシュが一度も写らない（狐・不死鳥の 2 体で同じ）。
+//   第一容疑 = **AnimBP を持たない `UPoseableMeshComponent` はバウンズが更新されず、
+//   カリングで画面外扱いになる**（骨を動かしてもバウンズが原点のままなら症状と一致する）。
+static void XGearDiagPoseable(const TCHAR* Tag, class UPoseableMeshComponent* P, AActor* Owner)
+{
+	if (!P)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[DRAWDIAG] %s: コンポーネントが無い"), Tag);
+		return;
+	}
+	const FBoxSphereBounds B = P->Bounds;
+	const FVector S = P->GetComponentScale();
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[DRAWDIAG] %s: 資産=%s / IsVisible=%d / bHiddenInGame=%d / ActorHidden=%d"
+	            " / Bounds中心=(%.0f,%.0f,%.0f) 半径=%.1fcm / Scale=(%.3f,%.3f,%.3f)"
+	            " / 骨数=%d / 実位置=(%.0f,%.0f,%.0f)"),
+	       Tag,
+	       P->GetSkinnedAsset() ? *P->GetSkinnedAsset()->GetName() : TEXT("**なし**"),
+	       P->IsVisible() ? 1 : 0, P->bHiddenInGame ? 1 : 0,
+	       (Owner && Owner->IsHidden()) ? 1 : 0,
+	       B.Origin.X, B.Origin.Y, B.Origin.Z, B.SphereRadius,
+	       S.X, S.Y, S.Z, P->GetNumBones(),
+	       P->GetComponentLocation().X, P->GetComponentLocation().Y, P->GetComponentLocation().Z);
+}
+
 
 using namespace XGearTuning;
 
@@ -100,7 +128,13 @@ void AXGearFoxhound::BeginPlay()
 	{
 		if (USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, kFoxSK))
 		{
-			Skel->SetSkinnedAssetAndUpdate(M, true);
+			// 🔴 v65（C-34 の根治）: **`UPoseableMeshComponent` 専用の API を使う。**
+			//   `SetSkinnedAssetAndUpdate` は SkinnedMeshComponent 共通の入口で、
+			//   **Poseable の `BoneSpaceTransforms`（ポーズバッファ）を初期化しない**。
+			//   その結果 GetNumBones() は参照スケルトンから返るのに**描く姿勢が無く、
+			//   バウンズも材質も正常なまま一度も描画されない**（v64a〜v65 の症状そのもの）。
+			//   `SetSkeletalMesh(M, /*bReinitPose=*/true)` が Poseable の正規の入口。
+			Skel->SetSkeletalMesh(M, /*bReinitPose=*/true);
 			const FVector Ext = M->GetBounds().BoxExtent;
 			const float Span = FMath::Max(FMath::Max(Ext.X, Ext.Y), Ext.Z) * 2.f / M2CM;
 			if (Span > 0.01f)
@@ -407,7 +441,9 @@ void AXGearFoxhound::Tick(float Dt)
 	LifeT += Dt;
 	BranchT += Dt;
 	ResolveSpeed();   // v63: 召喚者の速度に追従（失速中の 0 固定を防ぐ）
-	TickGait(Dt);     // v63a: 手続き歩容（位相は下の StepToward が積む TravelM で進む）
+	TickGait(Dt);     // v63a: 手続き歩容（位相は StepToward が積む TravelM で進む）
+	DiagT -= Dt;
+	if (DiagT <= 0.f) { DiagT = 2.0f; XGearDiagPoseable(TEXT("FOX"), Skel, this); }
 
 	AXGearPawn* M = Master.Get();
 	if (!M || M->IsDying())

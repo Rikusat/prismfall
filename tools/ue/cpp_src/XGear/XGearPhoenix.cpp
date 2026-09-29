@@ -2,11 +2,79 @@
 #include "XGearPhoenix.h"
 
 #include "Components/PoseableMeshComponent.h"
+#include "Engine/SkinnedAsset.h"
+#include "Materials/MaterialInterface.h"
 #include "Engine/SkeletalMesh.h"
 
 #include "XGearTuning.h"
 
+// 🔴 v65（docs/59 C-34）: **描画されていない**の同定。推測で直さず、まず名指しする。
+//   症状 = アクタは生きて骨も動くのに、メッシュが一度も写らない（狐・不死鳥の 2 体で同じ）。
+//   第一容疑 = **AnimBP を持たない `UPoseableMeshComponent` はバウンズが更新されず、
+//   カリングで画面外扱いになる**（骨を動かしてもバウンズが原点のままなら症状と一致する）。
+static void XGearDiagPoseable(const TCHAR* Tag, class UPoseableMeshComponent* P, AActor* Owner)
+{
+	if (!P)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[DRAWDIAG] %s: コンポーネントが無い"), Tag);
+		return;
+	}
+	const FBoxSphereBounds B = P->Bounds;
+	const FVector S = P->GetComponentScale();
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[DRAWDIAG] %s: 資産=%s / IsVisible=%d / bHiddenInGame=%d / ActorHidden=%d"
+	            " / Bounds中心=(%.0f,%.0f,%.0f) 半径=%.1fcm / Scale=(%.3f,%.3f,%.3f)"
+	            " / 骨数=%d / 実位置=(%.0f,%.0f,%.0f)"),
+	       Tag,
+	       P->GetSkinnedAsset() ? *P->GetSkinnedAsset()->GetName() : TEXT("**なし**"),
+	       P->IsVisible() ? 1 : 0, P->bHiddenInGame ? 1 : 0,
+	       (Owner && Owner->IsHidden()) ? 1 : 0,
+	       B.Origin.X, B.Origin.Y, B.Origin.Z, B.SphereRadius,
+	       S.X, S.Y, S.Z, P->GetNumBones(),
+	       P->GetComponentLocation().X, P->GetComponentLocation().Y, P->GetComponentLocation().Z);
+	// 🔴 v65: 材質と LOD も出す（材が無ければ描画されない）
+	{
+		FString Mats;
+		for (int32 i = 0; i < P->GetNumMaterials(); ++i)
+		{
+			UMaterialInterface* MI = P->GetMaterial(i);
+			Mats += FString::Printf(TEXT("[%d]%s "), i, MI ? *MI->GetName() : TEXT("**null**"));
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[DRAWDIAG] %s 材質 %d 枠: %s / LOD=%d"),
+		       Tag, P->GetNumMaterials(), *Mats, P->GetPredictedLODLevel());
+	}
+	// 🔴 v65: **画角の幾何**で「框に入っているか」を出す（docs/13 §15.5）。
+	//   カメラは pitch -11°・縦半画角 27.3° → 画面は水平から +16.3°〜-38.3°、左右 ±42.5°。
+	if (const APlayerController* PC = Owner ? Owner->GetWorld()->GetFirstPlayerController() : nullptr)
+	{
+		if (const APawn* Pl = PC->GetPawn())
+		{
+			const FVector Rel = P->GetComponentLocation() - (Pl->GetActorLocation() + FVector(0, 0, 210.f));
+			const FVector Fw = Pl->GetActorForwardVector().GetSafeNormal2D();
+			const float Fd = FVector::DotProduct(FVector(Rel.X, Rel.Y, 0.f), Fw) / 100.f;
+			const float Side = FVector::DotProduct(FVector(Rel.X, Rel.Y, 0.f),
+			                                       FVector::CrossProduct(FVector::UpVector, Fw)) / 100.f;
+			const float Dist2D = FMath::Sqrt(Fd * Fd + Side * Side);
+			const float Elev = FMath::RadiansToDegrees(FMath::Atan2(Rel.Z / 100.f, FMath::Max(0.01f, Dist2D)));
+			const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(Side, Fd));
+			const bool bIn = (Fd > 0.f) && FMath::Abs(Yaw) <= 42.5f && Elev <= 16.3f && Elev >= -38.3f;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[DRAWDIAG] %s 画角: 前方 %.1fm / 横 %+.1fm / 距離 %.1fm / 仰角 %+.1f° / 方位 %+.1f°"
+			            " → **%s**（上端 +16.3° / 下端 -38.3° / 左右 ±42.5°）"),
+			       Tag, Fd, Side, Dist2D, Elev, Yaw, bIn ? TEXT("框の中") : TEXT("🔴 框の外"));
+		}
+	}
+}
+
+
 using namespace XGearTuning;
+
+// 🔴 v65: 2 択の切り分け — **骨操作が潰しているのか / 描画側の問題か**。
+//   1 = 骨を一切触らない（参照ポーズのまま）。これで出るなら原因は骨操作。
+static int32 GXGearPhxNoPose = 0;
+static FAutoConsoleVariableRef CVarXGearPhxNoPose(
+	TEXT("xgear.PhxNoPose"), GXGearPhxNoPose,
+	TEXT("v65 切り分け: 1 = 骨を触らない（参照ポーズ）"), ECVF_Cheat);
 
 static const TCHAR* kPhxSK = TEXT("/Game/XGear/AI/PHX_01/skel/SK_PHX_01.SK_PHX_01");
 
@@ -25,7 +93,13 @@ void AXGearPhoenix::BeginPlay()
 	if (USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, kPhxSK))
 	{
 		// 🔴 原マテリアル保持（塗り替えない）。新規の発光表現も足さない。
-		Skel->SetSkinnedAssetAndUpdate(M, true);
+		// 🔴 v65（C-34 の根治）: **`UPoseableMeshComponent` 専用の API を使う。**
+			//   `SetSkinnedAssetAndUpdate` は SkinnedMeshComponent 共通の入口で、
+			//   **Poseable の `BoneSpaceTransforms`（ポーズバッファ）を初期化しない**。
+			//   その結果 GetNumBones() は参照スケルトンから返るのに**描く姿勢が無く、
+			//   バウンズも材質も正常なまま一度も描画されない**（v64a〜v65 の症状そのもの）。
+			//   `SetSkeletalMesh(M, /*bReinitPose=*/true)` が Poseable の正規の入口。
+			Skel->SetSkeletalMesh(M, /*bReinitPose=*/true);
 		const FVector Ext = M->GetBounds().BoxExtent;
 		const float Span = FMath::Max(FMath::Max(Ext.X, Ext.Y), Ext.Z) * 2.f / M2CM;
 		if (Span > 0.01f)
@@ -137,6 +211,7 @@ void AXGearPhoenix::SetupWings()
 
 void AXGearPhoenix::TickFlap(float Dt)
 {
+	if (GXGearPhxNoPose != 0) { return; }   // v65: 骨を触らない（切り分け）
 	if (Wings.Num() == 0 || !Skel)
 	{
 		return;
@@ -197,4 +272,6 @@ void AXGearPhoenix::Tick(float Dt)
 		}
 	}
 	TickFlap(Dt);
+	DiagT -= Dt;
+	if (DiagT <= 0.f) { DiagT = 2.0f; XGearDiagPoseable(TEXT("PHX"), Skel, this); }
 }
