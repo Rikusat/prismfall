@@ -2,6 +2,7 @@
 #include "XGearPhoenix.h"
 
 #include "Components/PoseableMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkinnedAsset.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/SkeletalMesh.h"
@@ -76,7 +77,21 @@ static FAutoConsoleVariableRef CVarXGearPhxNoPose(
 	TEXT("xgear.PhxNoPose"), GXGearPhxNoPose,
 	TEXT("v65 切り分け: 1 = 骨を触らない（参照ポーズ）"), ECVF_Cheat);
 
-static const TCHAR* kPhxSK = TEXT("/Game/XGear/AI/PHX_01/skel/SK_PHX_01.SK_PHX_01");
+// 🔴 v66（Ric 指示）: **陰性対照で「資産固有か経路固有か」を確定させる。**
+//   仮説は立てない。資産と経路を**独立に**切り替え、4 象限を埋める。
+//     PhxAsset 0=PHX_01 / 1=LUNA_01（既に画面に出ている資産）
+//     PhxComp  0=UPoseableMeshComponent（狐・不死鳥の経路）/ 1=USkeletalMeshComponent（LUNA の経路）
+static int32 GXGearPhxAsset = 0;
+static FAutoConsoleVariableRef CVarXGearPhxAsset(
+	TEXT("xgear.PhxAsset"), GXGearPhxAsset,
+	TEXT("v66 対照: 0=SK_PHX_01 / 1=SK_LUNA_01"), ECVF_Cheat);
+static int32 GXGearPhxComp = 0;
+static FAutoConsoleVariableRef CVarXGearPhxComp(
+	TEXT("xgear.PhxComp"), GXGearPhxComp,
+	TEXT("v66 対照: 0=Poseable（狐・不死鳥の経路）/ 1=SkeletalMesh（LUNA の経路）"), ECVF_Cheat);
+
+static const TCHAR* kPhxSK  = TEXT("/Game/XGear/AI/PHX_01/skel/SK_PHX_01.SK_PHX_01");
+static const TCHAR* kLunaSK = TEXT("/Game/XGear/AI/LUNA_01/skel/SK_LUNA_01.SK_LUNA_01");
 
 AXGearPhoenix::AXGearPhoenix()
 {
@@ -85,32 +100,49 @@ AXGearPhoenix::AXGearPhoenix()
 	SetRootComponent(Skel);
 	Skel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Skel->SetCastShadow(false);
+
+	// v66 対照: 通常経路（LUNA と同じ USkeletalMeshComponent）
+	SkelStd = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("PhxSkelStd"));
+	SkelStd->SetupAttachment(Skel);
+	SkelStd->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SkelStd->SetCastShadow(false);
+	SkelStd->SetVisibility(false);
 }
 
 void AXGearPhoenix::BeginPlay()
 {
 	Super::BeginPlay();
-	if (USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, kPhxSK))
+	// 🔴 v66 対照: 資産と経路を独立に選ぶ（仮説を立てず 4 象限を埋める）
+	const TCHAR* Path = (GXGearPhxAsset != 0) ? kLunaSK : kPhxSK;
+	const bool bStd = (GXGearPhxComp != 0);
+	USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, Path);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[CTRL] 対照: 資産=%s（%s）/ 経路=%s"),
+	       (GXGearPhxAsset != 0) ? TEXT("LUNA_01") : TEXT("PHX_01"),
+	       M ? TEXT("読込 OK") : TEXT("🔴 読込 失敗"),
+	       bStd ? TEXT("SkeletalMesh（LUNA の経路）") : TEXT("Poseable（狐・不死鳥の経路）"));
+	if (!M)
 	{
-		// 🔴 原マテリアル保持（塗り替えない）。新規の発光表現も足さない。
-		// 🔴 v65（C-34 の根治）: **`UPoseableMeshComponent` 専用の API を使う。**
-			//   `SetSkinnedAssetAndUpdate` は SkinnedMeshComponent 共通の入口で、
-			//   **Poseable の `BoneSpaceTransforms`（ポーズバッファ）を初期化しない**。
-			//   その結果 GetNumBones() は参照スケルトンから返るのに**描く姿勢が無く、
-			//   バウンズも材質も正常なまま一度も描画されない**（v64a〜v65 の症状そのもの）。
-			//   `SetSkeletalMesh(M, /*bReinitPose=*/true)` が Poseable の正規の入口。
-			Skel->SetSkeletalMesh(M, /*bReinitPose=*/true);
-		const FVector Ext = M->GetBounds().BoxExtent;
-		const float Span = FMath::Max(FMath::Max(Ext.X, Ext.Y), Ext.Z) * 2.f / M2CM;
-		if (Span > 0.01f)
-		{
-			Skel->SetWorldScale3D(FVector(V63::PHX_BodySpanM / Span));
-		}
-		SetupWings();
+		return;
+	}
+	const FVector Ext = M->GetBounds().BoxExtent;
+	const float Span = FMath::Max(FMath::Max(Ext.X, Ext.Y), Ext.Z) * 2.f / M2CM;
+	const float Sc = (Span > 0.01f) ? (V63::PHX_BodySpanM / Span) : 1.f;
+	if (bStd)
+	{
+		SkelStd->SetSkeletalMesh(M);
+		SkelStd->SetVisibility(true);
+		SkelStd->SetWorldScale3D(FVector(Sc));
+		Skel->SetVisibility(false);
 	}
 	else
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[PHX] 🔴 SK_PHX_01 が無い（取込を確認）"));
+		// 🔴 原マテリアル保持（塗り替えない）。新規の発光表現も足さない。
+		Skel->SetSkeletalMesh(M, /*bReinitPose=*/true);
+		Skel->SetVisibility(true);
+		Skel->SetWorldScale3D(FVector(Sc));
+		SkelStd->SetVisibility(false);
+		SetupWings();
 	}
 }
 
