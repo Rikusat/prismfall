@@ -61,6 +61,24 @@ static FAutoConsoleVariableRef CVarXGearFoxSpeed(
 	TEXT("xgear.FoxSpeed"), GXGearFoxSpeed,
 	TEXT("v64 検証: 狐の走行速度[m/s] を上書き（0=通常）"), ECVF_Cheat);
 
+// 🔴 v68 C-30 撮影リグ: 狐を自機の斜め前に固定して**既存カメラの框に入れる**
+//   （カメラを動かす方式は実視点に届かなかった = 本ファイル Tick のコメント参照）
+static int32 GXGearFoxPark = 0;
+static FAutoConsoleVariableRef CVarXGearFoxPark(
+	TEXT("xgear.FoxPark"), GXGearFoxPark,
+	TEXT("v68 C-30: 狐を自機の斜め前に固定（歩容は距離駆動なので本物のまま）"), ECVF_Cheat);
+static float GXGearFoxParkFwdM = 7.0f;
+static FAutoConsoleVariableRef CVarXGearFoxParkFwdM(
+	TEXT("xgear.FoxParkFwd"), GXGearFoxParkFwdM, TEXT("v68: 固定位置の前方[m]"), ECVF_Cheat);
+// 🔴 v68 陰性対照: 狐の識別光の倍率（1.0 = 製品どおり / 0 = 消灯して本体だけ見る）
+static float GXGearFoxLightMul = 1.0f;
+static FAutoConsoleVariableRef CVarXGearFoxLightMul(
+	TEXT("xgear.FoxLightMul"), GXGearFoxLightMul,
+	TEXT("v68 切り分け: 狐の識別光の倍率（既定 1.0 = 製品不変 / 0 = 消灯）"), ECVF_Cheat);
+static float GXGearFoxParkSideM = 3.0f;
+static FAutoConsoleVariableRef CVarXGearFoxParkSideM(
+	TEXT("xgear.FoxParkSide"), GXGearFoxParkSideM, TEXT("v68: 固定位置の横[m]"), ECVF_Cheat);
+
 // 🔴 v67b C-34 census（Ric 指示）: **全スケルタル資産**を同じ 3 条件で測って並べる。
 //   比較の要点 = SEN_*（Guardian = **Ric が見えていると承認済み**）と
 //   FOX/PHX/LUNA（**一度も見えていない**）で**どの列が違うか**。
@@ -251,7 +269,10 @@ void AXGearFoxhound::Setup(AXGearPawn* InOwner)
 		OwnerLight->SetOuterConeAngle(V63::FOX_LightConeDeg);
 		OwnerLight->SetInnerConeAngle(V63::FOX_LightConeDeg * 0.66f);
 		OwnerLight->SetAttenuationRadius((V63::FOX_LightUpM + V63::FOX_LightRM + 4.f) * M2CM);
-		OwnerLight->SetIntensity(V63::FOX_LightLm);
+		// 🔴 v68 切り分け: 自前の識別光（5200lm）が**本体を白飛びで呑んでいないか**を測る。
+		//   v63b で「接地円は写るのに本体が写らない」と記録されており、同型の疑いがある。
+		//   これは**陰性対照用の倍率**であり、既定 1.0 = 製品挙動は不変。
+		OwnerLight->SetIntensity(V63::FOX_LightLm * GXGearFoxLightMul);
 		OwnerLight->SetLightColor(InOwner ? InOwner->GetTintColor().ToFColor(true)
 		                                  : FColor(255, 150, 40));
 	}
@@ -609,6 +630,57 @@ void AXGearFoxhound::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	LifeT += Dt;
+	// 🔴 v68 C-30（撮影リグ）: **カメラを狐へ向けるのではなく、狐をカメラの前へ置く。**
+	//   v68 で追従カメラを作ったが、SpringArm / view target 連鎖が姿勢を取り戻してしまい
+	//   **実視点は一度も狐を向かなかった**（実測: 位置ズレ 0.0m なのに yaw 106°、
+	//   実視点は毎フレーム (0.0, 8.5) で固定）。一方 v67b の Guardian 撮影で
+	//   「**被写体を既存カメラの前に置く**」は実証済みなので、そちらを使う。
+	//   🔴 歩容は**距離で駆動**しているので、自機の前に固定された狐は
+	//      自機の速度でワールドを進む = **歩容は本物のまま**（静止させない）。
+	if (GXGearFoxPark != 0)
+	{
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			if (const APawn* Pl = PC->GetPawn())
+			{
+				const FVector Fw = Pl->GetActorForwardVector().GetSafeNormal2D();
+				const FVector Rt = FVector::CrossProduct(FVector::UpVector, Fw);
+				// 斜め前に置き、**横から見た姿勢**にする（脚の動きは横から最も読める）
+				const FVector P = Pl->GetActorLocation() + Fw * (GXGearFoxParkFwdM * M2CM)
+					+ Rt * (GXGearFoxParkSideM * M2CM);
+				// 🔴 Z を据え置くと、自機が別の高さの地形へ移った瞬間に狐が**地面の下**へ入る
+				//   （= 可視・バウンズ・framing は全て正常なのに画に出ない）。
+				//   自機の高さに合わせる（接地合わせ済みなので原点 = 足元）。
+				SetActorLocation(FVector(P.X, P.Y, Pl->GetActorLocation().Z),
+				                 false, nullptr, ETeleportType::TeleportPhysics);
+				SetActorRotation(Fw.Rotation());
+				// 🔴 置いたと言うだけでなく、**框に入っているかを幾何で**出す（docs/56 §1l）。
+				ParkLogT -= Dt;
+				if (ParkLogT <= 0.f)
+				{
+					ParkLogT = 1.0f;
+					const FBox Bx = GetComponentsBoundingBox(true);
+					const FVector Aim = Bx.IsValid ? Bx.GetCenter() : GetActorLocation();
+					const FVector Cam = Pl->GetActorLocation() + FVector(0, 0, 210.f);
+					const FVector R = Aim - Cam;
+					const float Fd = FVector::DotProduct(FVector(R.X, R.Y, 0.f), Fw) / M2CM;
+					const float Sd = FVector::DotProduct(FVector(R.X, R.Y, 0.f), Rt) / M2CM;
+					const float D2 = FMath::Sqrt(Fd * Fd + Sd * Sd);
+					const float Ev = FMath::RadiansToDegrees(
+						FMath::Atan2(R.Z / M2CM, FMath::Max(0.01f, D2)));
+					const float Yw = FMath::RadiansToDegrees(FMath::Atan2(Sd, Fd));
+					const bool bIn = (Fd > 0.f) && FMath::Abs(Yw) <= 42.5f
+						&& Ev <= 16.3f && Ev >= -38.3f;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[FOXPARK] 幾何中心 Z=%.0f 全高 %.2fm / 前方 %.1fm 横 %+.1fm"
+					            " / 仰角 %+.1f° 方位 %+.1f° → **%s** / 自機 %.1fm/s"),
+					       Aim.Z, (Bx.Max.Z - Bx.Min.Z) / M2CM, Fd, Sd, Ev, Yw,
+					       bIn ? TEXT("框の中") : TEXT("🔴 框の外"),
+					       Pl->GetVelocity().Size() / M2CM);
+				}
+			}
+		}
+	}
 	BranchT += Dt;
 	ResolveSpeed();   // v63: 召喚者の速度に追従（失速中の 0 固定を防ぐ）
 	TickGait(Dt);     // v63a: 手続き歩容（位相は StepToward が積む TravelM で進む）
@@ -622,7 +694,11 @@ void AXGearFoxhound::Tick(float Dt)
 		return;
 	}
 	// 寿命 = 15s または追突 3 回の早い方（docs/60 §1.4）
-	if (LifeT >= V63::FOX_LifeSec)
+	// 🔴 v68 C-30: `xgear.FoxPatrolOnly 1`（**検証リグ**）のときは寿命で退去しない。
+	//   15s では追従カメラが框を確立する前に消えてしまい、**撮影そのものが成立しない**
+	//   （v68 で実際に踏んだ = FoxCam 20 の時点で狐は既に退去していた）。
+	//   🔴 製品挙動は不変（既定 0 のときは従来どおり 15s で退去する）。
+	if (LifeT >= V63::FOX_LifeSec && !XGearFoxPatrolOnly())
 	{
 		Retire(TEXT("寿命"));
 		return;

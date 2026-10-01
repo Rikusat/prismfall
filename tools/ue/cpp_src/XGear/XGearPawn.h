@@ -211,6 +211,9 @@ public:
 	int32 TurfActive = 0;     float TurfCdT = 0.f;
 	int32 KsTestStage = 0;         // v63: 検証リグの段
 	bool bFoxCamLogged = false;    // v64 C-30: 狐追従カメラ
+	float FoxCamLogT = 0.f;        // v68 C-30: 幾何 framing ログの間引き
+	FVector FoxCamPrevPos = FVector::ZeroVector;   // v68: 狐の実変位（GetVelocity を信じない）
+	bool FoxCamPrevValid = false;
 	bool bPhxShown = false;        // v64a: 不死鳥の検証表示は 1 回だけ
 	bool bFuseTestFired = false;   // v62-18: 融合強制リグ
 	float FuseTestSecondT = -1.f;

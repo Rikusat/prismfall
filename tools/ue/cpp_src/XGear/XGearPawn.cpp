@@ -2987,13 +2987,27 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				const FVector Fwd = Nearest->GetActorForwardVector().GetSafeNormal2D();
 				const float Dist = FMath::Max(1.f, GXGearFoxCamDist) * M2CM;
 				const float Up = Dist * FMath::Tan(FMath::DegreesToRadians(-GXGearFoxCamPitch));
-				const FVector CamL = FoxL - Fwd * Dist + FVector(0.f, 0.f, Up + 60.f);
+				// 🔴 v68 C-30（Ric 指示）: **狙うのはアクタ位置+決め打ちではなく、
+				//   実際に描かれている幾何の中心**（docs/56 §1l）。
+				//   v65 はアクタ位置を測って「框の中」と言い、幾何はその上に在って映らなかった。
+				//   接地合わせ（−43cm）の後は**足元が原点**なので、胴は必ず原点より上に在る。
+				//   定数で当てず、毎 tick バウンズから取る（倍率や資産が変わっても追従する）。
+				const FBox FoxBox = Nearest->GetComponentsBoundingBox(/*bNonColliding=*/true);
+				const FVector AimAt = FoxBox.IsValid ? FoxBox.GetCenter()
+				                                     : (FoxL + FVector(0, 0, 40.f));
+				const FVector CamL = AimAt - Fwd * Dist + FVector(0.f, 0.f, Up);
 				// 🔴 SpringArm がカメラ姿勢を毎 tick 上書きするので、
 				//   **絶対変換**に切り替えてから置く（実測で「置いても効かない」を踏んだ）。
+				// 🔴 v68: それでも**向きは効かなかった**（実測 = 位置ズレ 0.0m なのに yaw 106°、
+				//   実視点は毎フレーム (yaw 0.0, pitch 8.5) で固定 = 別の供給源）。
+				//   `SpringArm->bUsePawnControlRotation = false` も試したが効かず、
+				//   🔴 **共有のカメラ設定を壊すだけだったので戻した**（通常のチェイスカメラに
+				//   影響する変更を、採用しないリグのために残さない）。
+				//   → 採用方式は `xgear.FoxPark`（被写体を框へ置く / v67b で実証済み）。
 				Camera->SetUsingAbsoluteLocation(true);
 				Camera->SetUsingAbsoluteRotation(true);
 				Camera->SetWorldLocation(CamL);
-				Camera->SetWorldRotation((FoxL + FVector(0, 0, 40.f) - CamL).Rotation());
+				Camera->SetWorldRotation((AimAt - CamL).Rotation());
 				if (!bFoxCamLogged)
 				{
 					bFoxCamLogged = true;
@@ -3001,6 +3015,63 @@ void AXGearPawn::Tick(float DeltaSeconds)
 					       TEXT("[FOXCAM] 追従開始: 距離 %.1fm / 仰角 %.0f° "
 					            "— 狐を框に入れ続ける（docs/59 C-30）"),
 					       GXGearFoxCamDist, GXGearFoxCamPitch);
+				}
+				// 🔴 v68: framing は**幾何で**検証する（アクタ位置では検証しない = v65 の轍）。
+				//   バウンズの**上端と下端の両方**が画角に収まっているかを毎秒出す。
+				FoxCamLogT -= DeltaSeconds;
+				if (FoxCamLogT <= 0.f && FoxBox.IsValid)
+				{
+					FoxCamLogT = 1.0f;
+					const FVector Look = (AimAt - CamL).GetSafeNormal();
+					auto ElevOf = [&](float Z)
+					{
+						const FVector R = FVector(AimAt.X, AimAt.Y, Z) - CamL;
+						const float Fd = FVector::DotProduct(R, Look);
+						const FVector Perp = R - Look * Fd;
+						const float S = (Perp.Z >= 0.f) ? Perp.Size() : -Perp.Size();
+						return FMath::RadiansToDegrees(FMath::Atan2(S, FMath::Max(1.f, Fd)));
+					};
+					const float ETop = ElevOf(FoxBox.Max.Z);
+					const float EBot = ElevOf(FoxBox.Min.Z);
+					const float HalfV = 27.3f;   // 縦半画角（docs/13 §15.5）
+					const bool bIn = FMath::Abs(ETop) <= HalfV && FMath::Abs(EBot) <= HalfV;
+					// 🔴 v68: **置いたつもりの位置ではなく、実際に描画に使われている視点**を測る。
+					//   「framing は合っているのに画に狐が居ない」= 視点が別物という型
+					//   （docs/56 類型A: 別の駆動源）。ここを測らないと永久に割れない。
+					FVector VPos = FVector::ZeroVector; FRotator VRot = FRotator::ZeroRotator;
+					if (APlayerController* PC2 = Cast<APlayerController>(GetController()))
+					{
+						PC2->GetPlayerViewPoint(VPos, VRot);
+					}
+					const float ViewErrM = FVector::Dist(VPos, CamL) / M2CM;
+					// 🔴 v68: **位置が合っていても向きが合っているとは限らない。**
+					//   実測でそうだった（ズレ 0.0m なのに狐が框の右端に居た）。
+					//   位置だけ測って「効いている」と言うのは片側検査である（docs/13 §12）。
+					const FRotator WantRot = (AimAt - CamL).Rotation();
+					const float ViewYawErr = FMath::Abs(
+						FRotator::NormalizeAxis(VRot.Yaw - WantRot.Yaw));
+					const float ViewPitchErr = FMath::Abs(
+						FRotator::NormalizeAxis(VRot.Pitch - WantRot.Pitch));
+					// 🔴 狐は SetActorLocation で動くので GetVelocity() は 0 を返しうる。
+					//   実変位から出す（計器が自分を測らないように）。
+					const float MovedMps = (FoxCamPrevValid && DeltaSeconds > 1e-4f)
+						? FVector::Dist(Nearest->GetActorLocation(), FoxCamPrevPos) / M2CM / 1.0f
+						: -1.f;
+					FoxCamPrevPos = Nearest->GetActorLocation(); FoxCamPrevValid = true;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[FOXCAM] 幾何 framing: 狙点=バウンズ中心 / 全高 %.2fm /"
+					            " 上端 %+.1f° 下端 %+.1f°（縦半画角 ±%.1f°）→ **%s** /"
+					            " カメラ〜狐 %.1fm / 狐の実変位 %.1fm/s /"
+					            " 🔴 実視点ズレ 位置 **%.1fm** 向き **yaw %.1f° pitch %.1f°**"
+					            " / 実視点 (yaw %.1f pitch %.1f) ←→ 狙い (yaw %.1f pitch %.1f)"
+					            " / SpringArm 実回転 (pitch %.1f yaw %.1f)"),
+					       (FoxBox.Max.Z - FoxBox.Min.Z) / M2CM, ETop, EBot, HalfV,
+					       bIn ? TEXT("框の中") : TEXT("🔴 框の外"),
+					       FVector::Dist(CamL, AimAt) / M2CM, MovedMps,
+					       ViewErrM, ViewYawErr, ViewPitchErr,
+					       VRot.Yaw, VRot.Pitch, WantRot.Yaw, WantRot.Pitch,
+					       SpringArm->GetComponentRotation().Pitch,
+					       SpringArm->GetComponentRotation().Yaw);
 				}
 			}
 		}

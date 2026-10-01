@@ -53,6 +53,7 @@ protected:
 	EBranch Branch = EBranch::Patrol;
 	float LifeT = 0.f;
 	float BranchT = 0.f;       // 現在の枝の経過（終了条件の分母）
+	float ParkLogT = 0.f;      // v68 C-30: 固定撮影リグの framing ログ間引き
 	int32 Rams = 0;
 	float PatrolPhase = 0.f;
 	float SpeedMps = 0.f;      // 召喚時に解決（機体の最高速 × FOX_SpeedMul）
