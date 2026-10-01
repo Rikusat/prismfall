@@ -68,8 +68,8 @@ void AXGearLunaMater::BeginPlay()
 		Skel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Skel->SetCastShadow(false);
 		// 寸法は**実測バウンズから** conform（定数を信じない = 王の眼の取り違えの再発防止）
-		const float RawM = FMath::Max(0.05f, SK->GetBounds().BoxExtent.GetMax() * 2.f / M2CM);
-		Skel->SetWorldScale3D(FVector(V57::LunaSpanM / RawM));
+		// 🔴 v67b: conform は唯一の入口を通す（docs/56 §1l）。ルナは空を泳ぐので中心合わせ。
+		XGearConformMesh(Skel, SK, V57::LunaSpanM, EXGearConformAnchor::Center, TEXT("LUNA"));
 		if (Swim)
 		{
 			Skel->PlayAnimation(Swim, true);

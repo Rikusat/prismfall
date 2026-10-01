@@ -167,27 +167,13 @@ void AXGearPhoenix::BeginPlay()
 			UE_LOG(LogTemp, Error, TEXT("[DRAWBAR] 🔴 C-34 名指し: %s → %s"), *M->GetName(), *Why);
 		}
 	}
-	const FVector Ext = M->GetBounds().BoxExtent;
-	const float Span = FMath::Max(FMath::Max(Ext.X, Ext.Y), Ext.Z) * 2.f / M2CM;
-	const float Sc = (Span > 0.01f) ? (V63::PHX_BodySpanM / Span) : 1.f;
-	// 🔴 v67b C-34 の真因と是正（対照で確定）:
-	//   取込資産は**幾何が原点から離れている**（このメッシュは原点より上に本体がある）。
-	//   その差は conform 倍率で**掛け算**されるので、倍率が大きいほど形は上へ飛ぶ。
-	//   v65 の「框の中 43/45」は**アクタ位置**を測っていて、**幾何の位置**を測っていなかった。
-	//   カメラは pitch 固定で見上げられない（docs/13 §15.5）ため、
-	//   仰角が上端を超えた形は**一度も画面に映らない**まま、全フラグが正常に見える。
-	//   → 幾何の中心をアクタ原点へ合わせる（飛行体なので中心合わせ）。
-	const float PivotZCm = -M->GetBounds().Origin.Z * Sc;
-	UE_LOG(LogTemp, Warning,
-	       TEXT("[PIVOT] PHX: 資産の幾何が原点から Z%+.0fcm ずれ → 倍率 ×%.2f で %+.0fcm"
-	            " → **%+.0fcm 補正**して框へ入れる"),
-	       M->GetBounds().Origin.Z, Sc, M->GetBounds().Origin.Z * Sc, PivotZCm);
+	// 🔴 v67b C-34 の是正（対照で確定）: conform は唯一の入口を通す（docs/56 §1l）。
+	//   不死鳥は**飛行する**ので中心合わせ。根が素の SceneComponent なので相対で吸収できる。
 	if (bStd)
 	{
 		SkelStd->SetSkeletalMesh(M);
 		SkelStd->SetVisibility(true);
-		SkelStd->SetWorldScale3D(FVector(Sc));
-		SkelStd->SetRelativeLocation(FVector(0.f, 0.f, PivotZCm));
+		XGearConformMesh(SkelStd, M, V63::PHX_BodySpanM, EXGearConformAnchor::Center, TEXT("PHX"));
 		Skel->SetVisibility(false);
 	}
 	else
@@ -195,8 +181,7 @@ void AXGearPhoenix::BeginPlay()
 		// 🔴 原マテリアル保持（塗り替えない）。新規の発光表現も足さない。
 		Skel->SetSkeletalMesh(M, /*bReinitPose=*/true);
 		Skel->SetVisibility(true);
-		Skel->SetWorldScale3D(FVector(Sc));
-		Skel->SetRelativeLocation(FVector(0.f, 0.f, PivotZCm));
+		XGearConformMesh(Skel, M, V63::PHX_BodySpanM, EXGearConformAnchor::Center, TEXT("PHX"));
 		SkelStd->SetVisibility(false);
 		SetupWings();
 	}

@@ -11,6 +11,8 @@
 #include "Engine/SkeletalMesh.h"
 #include "HAL/IConsoleManager.h"
 #include "Rendering/SkeletalMeshRenderData.h"   // v67b C-34: 描画リソースの実在検査
+#include "Components/PrimitiveComponent.h"      // v67b: 原点ずれの全数census
+#include "Engine/Engine.h"
 #include "EngineUtils.h"
 
 #include "XGearMob.h"
@@ -128,6 +130,75 @@ static FAutoConsoleCommand CmdXGearSkelCensus(
 	TEXT("v67b C-34: 全スケルタル資産の描画可能条件を並べて比較する"),
 	FConsoleCommandDelegate::CreateStatic(&XGearSkelCensus));
 
+// 🔴 v67b: 原点ずれの分布を見る**診断**（🔴 ゲートではない）。
+//
+//   最初これを「同型の横展開ゲート」として書いたが、**誤りだったので格下げした**。
+//   実測で判ったこと: 原点ずれは**それ単体では欠陥ではない**。
+//     ・接地する生物は原点が足元 → 中心は必ず上にずれる（Guardian 中心 +516cm = 正しい）
+//     ・アイテム・地形は中心が原点 → 底は必ず下にずれる（semtex 底 -50cm = 正しい）
+//   中心で判定したら Guardian と PE を、底で判定したら地形とアイテムを違反と呼んだ
+//   （**535 部品中 260 件**が「違反」= ほぼ全部が正しい物）。
+//   🔴 **計器が自分の前提を測っていた**（docs/56 §1l の一般形そのもの）。
+//
+//   欠陥になるのは **配置コードの前提と資産の流儀が食い違ったとき**だけであり、
+//   それは世界を走査しても読めない（契約はコードの側にある）。
+//   → 構造で防ぐのは `XGearConformMesh`（XGearTuning.h）。本 census は**分布を見る目**に留める。
+//   🔴 両側で出す（docs/13 §12）= 件数だけでなく**走査した分母**も必ず出す。
+static void XGearPivotCensus()
+{
+	UWorld* W = nullptr;
+	for (const FWorldContext& C : GEngine->GetWorldContexts())
+	{
+		if (C.World() && C.World()->IsGameWorld()) { W = C.World(); break; }
+	}
+	if (!W)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[PIVOT-CENSUS] 🔴 ゲームワールドが取れない"));
+		return;
+	}
+	int32 NScan = 0, NFlag = 0, NSkip = 0;
+	for (TActorIterator<AActor> It(W); It; ++It)
+	{
+		TArray<UPrimitiveComponent*> Prims;
+		It->GetComponents<UPrimitiveComponent>(Prims);
+		for (UPrimitiveComponent* P : Prims)
+		{
+			if (!P || !P->IsVisible()) { continue; }
+			const float R = P->Bounds.SphereRadius;
+			if (R < 20.f) { ++NSkip; continue; }   // 小物（粒・火花）は対象外
+			++NScan;
+			// 🔴 v67b 自己訂正: 最初は**中心**のずれで判定したが、それは誤りだった。
+			//   接地する個体は原点が足元にあるのが**正しい**ので、中心は必ず上に出る。
+			//   実際に Guardian（12m・中心 +516cm）と PE を誤検知した = **見えている物を
+			//   違反と呼んだ**。計器が自分の前提を測っていた（docs/56 §1l 一般形）。
+			//   正しい不変量は「**幾何の底が原点に在るか**」である:
+			//     接地体: 底 ≈ 原点（足元基準）→ 配置コードの「原点=足元」の前提と合う
+			//     PHX:    底が原点より +41cm 浮いていた → 前提と食い違う = C-34 の署名
+			const float BottomDz =
+				(P->Bounds.Origin.Z - P->Bounds.BoxExtent.Z) - P->GetComponentLocation().Z;
+			const float Ratio = FMath::Abs(BottomDz) / FMath::Max(1.f, R);
+			if (Ratio > 0.25f && FMath::Abs(BottomDz) > 40.f)
+			{
+				++NFlag;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[PIVOT-CENSUS] ⚠ %s / %s: **幾何の底**が原点から Z%+.0fcm"
+				            "（半径 %.0fcm の %.0f%%）— 配置の前提と食い違う疑い"),
+				       *It->GetName(), *P->GetName(), BottomDz, R, Ratio * 100.f);
+			}
+		}
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PIVOT-CENSUS] 走査 %d 部品（半径20cm未満は対象外 %d）/ 底ずれの大きい物 %d 件"
+	            " — 🔴 **これはゲートではない**（原点ずれ単体は欠陥ではない。"
+	            "contract は `XGearConformMesh` 側で担保する = docs/56 §1l）"),
+	       NScan, NSkip, NFlag);
+}
+
+static FAutoConsoleCommand CmdXGearPivotCensus(
+	TEXT("xgear.PivotCensus"),
+	TEXT("v67b: 描画部品の幾何が原点からどれだけ離れているかを全数census（docs/56 §1l）"),
+	FConsoleCommandDelegate::CreateStatic(&XGearPivotCensus));
+
 const TCHAR* AXGearFoxhound::BranchName(EBranch B)
 {
 	switch (B)
@@ -237,25 +308,9 @@ void AXGearFoxhound::BeginPlay()
 					UE_LOG(LogTemp, Error, TEXT("[DRAWBAR] 🔴 C-34 名指し: %s → %s"), *M->GetName(), *Why);
 				}
 			}
-			const FVector Ext = M->GetBounds().BoxExtent;
-			const float Span = FMath::Max(FMath::Max(Ext.X, Ext.Y), Ext.Z) * 2.f / M2CM;
-			if (Span > 0.01f)
-			{
-				const float Sc = V63::FOX_BodySpanM / Span;
-				Skel->SetWorldScale3D(FVector(Sc));
-				// 🔴 v67b C-34 の真因と是正（Guardian 差替の対照で確定）:
-				//   取込資産は**幾何が原点から離れており**、その差は conform 倍率で掛け算される。
-				//   アクタ位置は框の中でも**形は框の外**に在る、という状態になる
-				//   （カメラは pitch 固定で見上げられない = docs/13 §15.5）。
-				//   狐は**接地する**ので、中心ではなく**足元**を原点へ合わせる。
-				const FVector BO = M->GetBounds().Origin;
-				const float FootZCm = (-BO.Z + Ext.Z) * Sc;
-				Skel->SetRelativeLocation(FVector(0.f, 0.f, FootZCm));
-				UE_LOG(LogTemp, Warning,
-				       TEXT("[PIVOT] FOX: 資産の幾何が原点から Z%+.0fcm ずれ / 半高 %.0fcm /"
-				            " 倍率 ×%.2f → **足元を原点へ %+.0fcm 補正**"),
-				       BO.Z, Ext.Z, Sc, FootZCm);
-			}
+			// 🔴 v67b C-34 の是正（Guardian 差替の対照で確定）: conform は唯一の入口を通す。
+			//   狐は**接地する**ので足元合わせ（docs/56 §1l）。
+			XGearConformMesh(Skel, M, V63::FOX_BodySpanM, EXGearConformAnchor::Feet, TEXT("FOX"));
 			// 🔴 v63a（Ric 方針転換）: **クリップ再生をやめ、手続き歩容へ**。
 			//   v63 は walk クリップのレートを合わせる方式で、実測 0.10m/s に対し走行 11.7m/s =
 			//   ×90〜117 必要 → 上限 4.0 でクランプし**滑りが残っていた**。

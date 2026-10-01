@@ -2422,3 +2422,59 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float EXEC_ColumnHM      = 60.f;   // 白・太・短時間（turf の自機色・細い定常柱と差別化）
 	constexpr float EXEC_ColumnSec     = 3.0f;
 }
+
+// ============================================================================
+// 🔴 v67b: conform（取込資産を実寸へ合わせる）の**唯一の入口**（docs/56 §1l）
+// ============================================================================
+// C-34 の真因は「原点が離れている資産を倍率で拡大し、形が框の外へ飛んだ」ことだった。
+// 真因そのものより重いのは、**同じ誤りを新しい呼び出し側で何度でも作れた**ことである。
+//
+// 🔴 原点ずれは**それ単体では欠陥ではない**（実測で確認した）:
+//    接地する生物は原点が足元にあるのが正しく、アイテムや地形は中心が原点で正しい。
+//    欠陥になるのは **配置コードの前提と資産の流儀が食い違ったとき**だけ。
+//    → だから世界を走査する census では判定できない（実測 535 部品中 260 件が
+//      「違反」に見えたが、ほぼ全部が正しい物だった = 計器が自分の前提を測っていた）。
+//
+// 🔴 ゆえに**規約ではなく構造で**防ぐ: conform は必ずこの関数を通し、
+//    呼び出し側に**どちらの流儀で置きたいか（Anchor）を必ず書かせる**。
+//    引数なので「忘れる」ことができない。
+enum class EXGearConformAnchor : uint8
+{
+	Feet,     // 足元をアクタ原点へ（接地する個体）
+	Center,   // 中心をアクタ原点へ（飛行・浮遊する個体）
+};
+
+// Comp に載っている Mesh の最大差し渡しが TargetSpanM になるよう等倍スケールし、
+// Anchor に応じて**原点ずれを打ち消す相対位置**まで入れる。
+// 🔴 Comp が RootComponent だと相対移動がアクタごと動いて吸収できないため、
+//    その場合は**補正せず 🔴 を出す**（v67b で実際に踏んだ罠）。
+// 🔴 TComp/TMesh は**生ポインタでも TObjectPtr でも**受けられるよう値で取る
+//   （TObjectPtr を T* に推論させようとすると C2672 になる = v67b で踏んだ）。
+template <typename TComp, typename TMesh>
+inline void XGearConformMesh(TComp Comp, TMesh Mesh, float TargetSpanM,
+                             EXGearConformAnchor Anchor, const TCHAR* Tag)
+{
+	if (!Comp || !Mesh) { return; }
+	const FBoxSphereBounds B = Mesh->GetBounds();
+	const float SpanM = FMath::Max(FMath::Max(B.BoxExtent.X, B.BoxExtent.Y), B.BoxExtent.Z)
+		* 2.f / 100.f;
+	const float Sc = (SpanM > 0.01f) ? (TargetSpanM / SpanM) : 1.f;
+	Comp->SetWorldScale3D(FVector(Sc));
+
+	if (Comp->GetOwner() && Comp->GetOwner()->GetRootComponent() == Comp)
+	{
+		UE_LOG(LogTemp, Error,
+		       TEXT("[CONFORM] 🔴 %s: メッシュが RootComponent なので原点ずれを吸収できない。"
+		            "素の USceneComponent を根に置くこと（docs/56 §1l-3）"), Tag);
+		return;
+	}
+	const float AnchorZ = (Anchor == EXGearConformAnchor::Feet)
+		? (-B.Origin.Z + B.BoxExtent.Z) * Sc   // 底をアクタ原点へ
+		: (-B.Origin.Z) * Sc;                  // 中心をアクタ原点へ
+	Comp->SetRelativeLocation(FVector(0.f, 0.f, AnchorZ));
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[CONFORM] %s: 差し渡し %.2fm → ×%.2f / 幾何の原点ずれ Z%+.0fcm →"
+	            " **%s合わせで %+.0fcm 補正**"),
+	       Tag, SpanM, Sc, B.Origin.Z,
+	       (Anchor == EXGearConformAnchor::Feet) ? TEXT("足元") : TEXT("中心"), AnchorZ);
+}
