@@ -42,6 +42,8 @@ protected:
 	//   `USkeletalMeshComponent` には `SetBoneTransformByName` が無く、
 	//   AnimBP 無しで骨を直接動かす正規の経路がこれ（v63a のビルドで実際に踏んだ）。
 	UPROPERTY() TObjectPtr<class UPoseableMeshComponent> Skel = nullptr;
+	// 🔴 v69: 根は**素の SceneComponent**（不死鳥と同じ）。Proxy は子へ降ろした。
+	UPROPERTY() TObjectPtr<class USceneComponent> Root = nullptr;
 	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Proxy = nullptr;
 	// 🔴 召喚者の識別 = 機体色で足元を照らす実ライト（真下向きスポット）
 	UPROPERTY() TObjectPtr<class USpotLightComponent> OwnerLight = nullptr;

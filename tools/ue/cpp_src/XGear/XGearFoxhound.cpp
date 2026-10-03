@@ -70,6 +70,13 @@ static FAutoConsoleVariableRef CVarXGearFoxPark(
 static float GXGearFoxParkFwdM = 7.0f;
 static FAutoConsoleVariableRef CVarXGearFoxParkFwdM(
 	TEXT("xgear.FoxParkFwd"), GXGearFoxParkFwdM, TEXT("v68: 固定位置の前方[m]"), ECVF_Cheat);
+// 🔴 v69 対照（Ric 承認）: Skel の親の種別（0=素の SceneComponent = 不死鳥と同じ / 1=StaticMesh）
+static int32 GXGearFoxSkelParent = 0;
+static FAutoConsoleVariableRef CVarXGearFoxSkelParent(
+	TEXT("xgear.FoxSkelParent"), GXGearFoxSkelParent,
+	TEXT("v69 対照: 狐の Skel の親 0=SceneComponent（不死鳥と同じ）/ 1=StaticMeshComponent"),
+	ECVF_Cheat);
+
 // 🔴 v68 陰性対照: 狐の識別光の倍率（1.0 = 製品どおり / 0 = 消灯して本体だけ見る）
 static float GXGearFoxLightMul = 1.0f;
 static FAutoConsoleVariableRef CVarXGearFoxLightMul(
@@ -212,6 +219,75 @@ static void XGearPivotCensus()
 	       NScan, NSkip, NFlag);
 }
 
+// 🔴 v69（Ric 指示）: 根の種別が無関係と判った後は、**推測で容疑を立てず、
+//   写る例（不死鳥）と写らない例（狐）の差分を列挙してから選ぶ**。
+//   同じ型（UPoseableMeshComponent）同士を、**同じ計器で一列に並べて**出す。
+//   🔴 `SceneProxy` は「レンダラがこの部品を知っているか」そのもの。ここが null なら
+//      可視フラグが何であろうと**一度も描かれない**（在る vs 描かれるの境目）。
+static void XGearMeshDiff()
+{
+	UWorld* W = nullptr;
+	for (const FWorldContext& C : GEngine->GetWorldContexts())
+	{
+		if (C.World() && C.World()->IsGameWorld()) { W = C.World(); break; }
+	}
+	if (!W) { UE_LOG(LogTemp, Error, TEXT("[MESHDIFF] 🔴 ワールドが取れない")); return; }
+
+	auto Dump = [](const TCHAR* Tag, UPoseableMeshComponent* P)
+	{
+		if (!P) { UE_LOG(LogTemp, Warning, TEXT("[MESHDIFF] %s: 居ない"), Tag); return; }
+		AActor* O = P->GetOwner();
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[MESHDIFF] %-4s 資産=%-12s | SceneProxy=%s | 登録=%d 描画状態=%d"
+		            " | 可視=%d 隠=%d アクタ隠=%d | 所有者だけ見える=%d 所有者に見えない=%d"
+		            " | 静的描画=%d | 骨=%d 材=%d LOD=%d | 半径=%.0fcm 倍率=%.2f"
+		            " | 最終描画 %.2fs 前 | 親=%s(%s)"),
+		       Tag,
+		       P->GetSkinnedAsset() ? *P->GetSkinnedAsset()->GetName() : TEXT("なし"),
+		       P->SceneProxy ? TEXT("**有**") : TEXT("🔴 **無**"),
+		       P->IsRegistered() ? 1 : 0, P->IsRenderStateCreated() ? 1 : 0,
+		       P->IsVisible() ? 1 : 0, P->bHiddenInGame ? 1 : 0,
+		       (O && O->IsHidden()) ? 1 : 0,
+		       P->bOnlyOwnerSee ? 1 : 0, P->bOwnerNoSee ? 1 : 0,
+		       P->bRenderStatic ? 1 : 0,
+		       P->GetNumBones(), P->GetNumMaterials(), P->GetPredictedLODLevel(),
+		       P->Bounds.SphereRadius, P->GetComponentScale().X,
+		       P->GetWorld() ? (P->GetWorld()->TimeSeconds - P->GetLastRenderTime()) : -1.f,
+		       P->GetAttachParent() ? *P->GetAttachParent()->GetName() : TEXT("なし"),
+		       P->GetAttachParent() ? *P->GetAttachParent()->GetClass()->GetName() : TEXT("-"));
+	};
+
+	UPoseableMeshComponent* FoxP = nullptr;
+	UPoseableMeshComponent* PhxP = nullptr;
+	for (TActorIterator<AActor> It(W); It; ++It)
+	{
+		const FString N = It->GetClass()->GetName();
+		TArray<UPoseableMeshComponent*> Ps;
+		It->GetComponents<UPoseableMeshComponent>(Ps);
+		for (UPoseableMeshComponent* P : Ps)
+		{
+			if (N.Contains(TEXT("Foxhound"))) { FoxP = P; }
+			else if (N.Contains(TEXT("Phoenix"))) { PhxP = P; }
+		}
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[MESHDIFF] ==== 写る例と写らない例を同じ計器で並べる ===="));
+	Dump(TEXT("PHX"), PhxP);
+	Dump(TEXT("FOX"), FoxP);
+	UE_LOG(LogTemp, Warning, TEXT("[MESHDIFF] ==== 終（差がある列が次の容疑） ===="));
+}
+
+static FAutoConsoleCommand CmdXGearMeshDiff(
+	TEXT("xgear.MeshDiff"),
+	TEXT("v69: 不死鳥（写る）と狐（写らない）の描画属性を一列に並べて差分を出す"),
+	FConsoleCommandDelegate::CreateStatic(&XGearMeshDiff));
+
+// 🔴 `-ExecCmds` は t=0 に走るので、**まだ狐も不死鳥も湧いていない**（実測で両方「居ない」）。
+//   → 時刻を指定して**生きている最中に**撮れるようにする。
+static float GXGearMeshDiffAt = 0.f;
+static FAutoConsoleVariableRef CVarXGearMeshDiffAt(
+	TEXT("xgear.MeshDiffAt"), GXGearMeshDiffAt,
+	TEXT("v69: この秒に MeshDiff を自動実行（0=しない）"), ECVF_Cheat);
+
 static FAutoConsoleCommand CmdXGearPivotCensus(
 	TEXT("xgear.PivotCensus"),
 	TEXT("v67b: 描画部品の幾何が原点からどれだけ離れているかを全数census（docs/56 §1l）"),
@@ -231,13 +307,22 @@ AXGearFoxhound::AXGearFoxhound()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
+	// 🔴 v69 対照（Ric 承認）: 写る不死鳥と写らない狐の**唯一の実測差分 = Skel の親の種別**。
+	//   不死鳥 … Skel の親は**素の USceneComponent** → ✅ 写る
+	//   狐     … Skel の親は **UStaticMeshComponent（Proxy）** → 🔴 写らない
+	//   → 素の根を**常に**作り、`xgear.FoxSkelParent` で親だけを振る（根の種別は固定）。
+	//   🔴 `CreateDefaultSubobject` は CDO と実体で**同じ呼び方**でなければならないので、
+	//      cvar で生成を分岐させない（分岐は BeginPlay の付け替えで行う）。
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("FoxRoot"));
+	SetRootComponent(Root);
+
 	Proxy = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FoxProxy"));
-	SetRootComponent(Proxy);
+	Proxy->SetupAttachment(Root);
 	Proxy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Proxy->SetCastShadow(false);
 
 	Skel = CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("FoxSkel"));
-	Skel->SetupAttachment(Proxy);
+	Skel->SetupAttachment(Root);
 	Skel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Skel->SetCastShadow(false);
 
@@ -245,7 +330,7 @@ AXGearFoxhound::AXGearFoxhound()
 	//   1 体 1 灯の真下向きスポットで足元を照らす = 「誰の狐か」が床で読める。
 	//   発光する円盤メッシュ（§25）・幾何形の光（§25z）は使わない。
 	OwnerLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("FoxOwnerLight"));
-	OwnerLight->SetupAttachment(Proxy);
+	OwnerLight->SetupAttachment(Root);
 	OwnerLight->SetCastShadows(false);
 }
 
@@ -286,6 +371,22 @@ void AXGearFoxhound::Setup(AXGearPawn* InOwner)
 void AXGearFoxhound::BeginPlay()
 {
 	Super::BeginPlay();
+	// 🔴 v69 対照: Skel の親を振る。既定 0 = 素の SceneComponent（不死鳥と同じ構成）。
+	//   1 = UStaticMeshComponent（v68 までの狐の構成）。
+	//   🔴 ラベルを信じず、**実際に何に付いたか**をログへ出す（v66 の取り違えの再発防止）。
+	if (Skel && Root && Proxy)
+	{
+		USceneComponent* Want = (GXGearFoxSkelParent != 0)
+			? static_cast<USceneComponent*>(Proxy) : static_cast<USceneComponent*>(Root);
+		Skel->AttachToComponent(Want, FAttachmentTransformRules::KeepRelativeTransform);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[CTRL] v69 狐の対照: Skel の親 = **%s**（実測 %s / クラス %s）"),
+		       (GXGearFoxSkelParent != 0) ? TEXT("StaticMeshComponent（旧構成）")
+		                                  : TEXT("SceneComponent（不死鳥と同じ）"),
+		       Skel->GetAttachParent() ? *Skel->GetAttachParent()->GetName() : TEXT("なし"),
+		       Skel->GetAttachParent() ? *Skel->GetAttachParent()->GetClass()->GetName()
+		                               : TEXT("なし"));
+	}
 	// 🔴 意匠は**原マテリアル保持**（塗り替えない = King §3 同法 / Ric 指示）
 	if (Skel)
 	{
@@ -630,6 +731,16 @@ void AXGearFoxhound::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	LifeT += Dt;
+	// 🔴 v69: 指定時刻に差分ダンプ（両方が生きている最中に撮る）
+	{
+		static bool bDiffDone = false;
+		if (!bDiffDone && GXGearMeshDiffAt > 0.f
+		    && float(GetWorld()->GetTimeSeconds()) >= GXGearMeshDiffAt)
+		{
+			bDiffDone = true;
+			XGearMeshDiff();
+		}
+	}
 	// 🔴 v68 C-30（撮影リグ）: **カメラを狐へ向けるのではなく、狐をカメラの前へ置く。**
 	//   v68 で追従カメラを作ったが、SpringArm / view target 連鎖が姿勢を取り戻してしまい
 	//   **実視点は一度も狐を向かなかった**（実測: 位置ズレ 0.0m なのに yaw 106°、
@@ -643,7 +754,13 @@ void AXGearFoxhound::Tick(float Dt)
 		{
 			if (const APawn* Pl = PC->GetPawn())
 			{
-				const FVector Fw = Pl->GetActorForwardVector().GetSafeNormal2D();
+				// 🔴 v69: **機体の向きではなくカメラの向き**で置く。
+				//   機体は `bUseControllerRotationYaw=false` で**移動方向**を向くが、
+				//   SpringArm は**コントロール回転**で後ろへ伸びる。両者は一致しない。
+				//   機体前方で置くと、カメラから見た位置が毎回ずれる（v69 で実測: 前方 -4m に
+				//   置いたのに方位 +159°）。框に入れたいのだから**カメラの基準**で置く。
+				const FVector Fw = FRotator(0.f, PC->GetControlRotation().Yaw, 0.f)
+					.Vector().GetSafeNormal2D();
 				const FVector Rt = FVector::CrossProduct(FVector::UpVector, Fw);
 				// 斜め前に置き、**横から見た姿勢**にする（脚の動きは横から最も読める）
 				const FVector P = Pl->GetActorLocation() + Fw * (GXGearFoxParkFwdM * M2CM)

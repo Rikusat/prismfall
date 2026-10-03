@@ -92,6 +92,12 @@ static FAutoConsoleVariableRef CVarXGearPhxComp(
 	TEXT("xgear.PhxComp"), GXGearPhxComp,
 	TEXT("v66 対照: 0=Poseable（狐・不死鳥の経路）/ 1=SkeletalMesh（LUNA の経路）"), ECVF_Cheat);
 
+// 🔴 v69 逆向き対照: 不死鳥の Skel の親（0=SceneComponent / 1=StaticMeshComponent）
+static int32 GXGearPhxSkelParent = 0;
+static FAutoConsoleVariableRef CVarXGearPhxSkelParent(
+	TEXT("xgear.PhxSkelParent"), GXGearPhxSkelParent,
+	TEXT("v69 逆向き対照: 不死鳥の Skel の親 0=SceneComponent / 1=StaticMeshComponent"), ECVF_Cheat);
+
 static const TCHAR* kPhxSK  = TEXT("/Game/XGear/AI/PHX_01/skel/SK_PHX_01.SK_PHX_01");
 static const TCHAR* kLunaSK = TEXT("/Game/XGear/AI/LUNA_01/skel/SK_LUNA_01.SK_LUNA_01");
 
@@ -109,6 +115,14 @@ AXGearPhoenix::AXGearPhoenix()
 	Skel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Skel->SetCastShadow(false);
 
+	// 🔴 v69 逆向き対照（Ric 指示「両方向で挟めば確定する」）:
+	//   不死鳥の Skel を **UStaticMeshComponent 配下**へ移して、写らなくなるかを見る。
+	//   狐側（SceneComponent 化）と合わせて、両方向で挟む。
+	ProxySM = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PhxProxySM"));
+	ProxySM->SetupAttachment(Root);
+	ProxySM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ProxySM->SetCastShadow(false);
+
 	// v66 対照: 通常経路（LUNA と同じ USkeletalMeshComponent）
 	SkelStd = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("PhxSkelStd"));
 	SkelStd->SetupAttachment(Root);
@@ -121,6 +135,21 @@ void AXGearPhoenix::BeginPlay()
 {
 	Super::BeginPlay();
 	// 🔴 v66 対照: 資産と経路を独立に選ぶ（仮説を立てず 4 象限を埋める）
+	// 🔴 v69 逆向き対照: Skel の親を StaticMeshComponent へ移す（1 のときだけ）。
+	//   ラベルでなく**実際に何に付いたか**をログに出す（v66 の取り違えの再発防止）。
+	if (Skel && Root && ProxySM)
+	{
+		USceneComponent* Want = (GXGearPhxSkelParent != 0)
+			? static_cast<USceneComponent*>(ProxySM) : static_cast<USceneComponent*>(Root);
+		Skel->AttachToComponent(Want, FAttachmentTransformRules::KeepRelativeTransform);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[CTRL] v69 不死鳥の逆向き対照: Skel の親 = **%s**（実測 %s / クラス %s）"),
+		       (GXGearPhxSkelParent != 0) ? TEXT("StaticMeshComponent（狐の旧構成）")
+		                                  : TEXT("SceneComponent（本来の構成）"),
+		       Skel->GetAttachParent() ? *Skel->GetAttachParent()->GetName() : TEXT("なし"),
+		       Skel->GetAttachParent() ? *Skel->GetAttachParent()->GetClass()->GetName()
+		                               : TEXT("なし"));
+	}
 	const TCHAR* Path = (GXGearPhxAsset != 0) ? kLunaSK : kPhxSK;
 	const bool bStd = (GXGearPhxComp != 0);
 	USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, Path);

@@ -32,6 +32,7 @@ protected:
 	// 🔴 v66 陰性対照: **経路**を切り替えるためのもう 1 本（LUNA が使っている通常の経路）。
 	//   `xgear.PhxComp 1` のときだけ使う。資産は `xgear.PhxAsset` で切り替える。
 	//   これで「資産 × 経路」の 4 象限が 1 つのアクタで埋まる。
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> ProxySM = nullptr;  // v69 逆向き対照
 	UPROPERTY() TObjectPtr<class USkeletalMeshComponent> SkelStd = nullptr;
 
 	struct FWing
