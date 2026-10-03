@@ -1,5 +1,6 @@
 // XGearKing.cpp — 🔴 v62 §4 ラスボス「王の降臨」（docs/58 §4）実装
 #include "XGearKing.h"
+#include "XGearCrownbearer.h"   // v73 docs/62 §3: 欠片の host
 
 #include "Camera/CameraActor.h"   // 🔴 v62-13 §2: 発現の寄りカメラ
 
@@ -53,6 +54,8 @@ static int32 KingOrbHpEff()
 	return (GXGearKingOrbHp > 0) ? GXGearKingOrbHp : V62K::KingOrbHp;
 }
 
+// 🔴 v73: 冠持ち（docs/62 §3）も同じ資産ローダを使う（経路を増やさない）
+UStaticMesh* XGearLoadAIMeshShared(const TCHAR* Dir);
 static UStaticMesh* LoadAIMesh(const TCHAR* Path)
 {
 	TArray<FAssetData> Found;
@@ -125,6 +128,23 @@ void AXGearKingOrb::InitOrb(AXGearKing* InKing, UStaticMesh* Crystal, bool bKeep
 	bLive = true;
 }
 
+// 🔴 v73 / docs/62 §3.3: 冠の欠片。**宝珠と同じ機構**で、host と周回半径だけが違う。
+void AXGearKingOrb::InitShard(AXGearCrownbearer* InCrown, UStaticMesh* Crystal, bool bKeepMaterial,
+                              float InPhaseDeg, float InVPhaseDeg, float InRadiusM)
+{
+	InitOrb(nullptr, Crystal, bKeepMaterial, InPhaseDeg, InVPhaseDeg);
+	Crown = InCrown;
+	OrbitRM = InRadiusM;
+	// 🔴 docs/62 §3.3: 冠の欠片は**射撃 1 発**で落ちる（王の宝珠は 3 発）。
+	//   機構は同じでも**仕様が違う**ので、ここで明示的に上書きする。
+	Hp = float(V73::CrownShardHp);
+}
+
+UStaticMesh* XGearLoadAIMeshShared(const TCHAR* Dir)
+{
+	return LoadAIMesh(Dir);
+}
+
 float AXGearKingOrb::HitRM() const
 {
 	return FMath::Max(1.0f, V62K::KingOrbSpanM * V62K::KingOrbHitMulM);
@@ -140,7 +160,8 @@ bool AXGearKingOrb::TakeShot(AActor* Shooter)
 	if (Hp <= 0.f)
 	{
 		bBroken = true;
-		if (AXGearKing* K = King.Get()) { K->OnOrbBroken(this); }
+		if (AXGearKing* K2 = King.Get()) { K2->OnOrbBroken(this); }
+		else if (AXGearCrownbearer* C2 = Crown.Get()) { C2->OnShardBroken(this); }
 		return true;
 	}
 	// まだ割れない: ひび（発光を強める = GlowColor を上げる）
@@ -156,13 +177,15 @@ void AXGearKingOrb::BeginPlay()
 void AXGearKingOrb::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	// 🔴 v73: host は王か冠持ち。中心だけが違い、挙動は共通（機構を分岐させない）。
 	AXGearKing* K = King.Get();
-	if (!bLive || bBroken || !K) { return; }
+	AActor* HostA = K ? static_cast<AActor*>(K) : static_cast<AActor*>(Crown.Get());
+	if (!bLive || bBroken || !HostA) { return; }
 	PhaseDeg = FMath::Fmod(PhaseDeg + V62K::KingOrbSpinDegS * Dt, 360.f);
 	PulseT += Dt;
-	const FVector C = K->BodyLoc();
+	const FVector C = HostA->GetActorLocation();
 	const float A = FMath::DegreesToRadians(PhaseDeg);
-	const float R = V62K::KingOrbRadiusM * M2CM;
+	const float R = (OrbitRM > 0.f ? OrbitRM : V62K::KingOrbRadiusM) * M2CM;
 	const float Vz = FMath::Sin(FMath::DegreesToRadians(VPhaseDeg) + PulseT * 0.6f)
 		* V62K::KingOrbVSpreadM * M2CM;
 	SetActorLocation(C + FVector(FMath::Cos(A) * R, FMath::Sin(A) * R, Vz));

@@ -413,7 +413,12 @@ private:
 	int32 ReignFrameN = 0;
 	float ReignWorstMs = 0.f;
 	void TickKingBoss(float Dt);           // 降臨/帰還の駆動 + 退去
-	void KingBanish();                     // PE/Guardian/Luna をフィールドから退去（毎 tick 掃討）
+	void KingBanish();
+	// 🔴 v73 docs/62 §3: 中ボス 冠持ち
+	void TickCrownbearer(float Dt);
+	void CrownBanish();                 // 雑魚 PE のみ退去（Guardian・Luna は残す）
+	TWeakObjectPtr<class AXGearCrownbearer> CrownBoss;
+	bool bCrownDone = false;                     // PE/Guardian/Luna をフィールドから退去（毎 tick 掃討）
 	// 🔴 v62 §3（docs/58）: 終盤の外縁封鎖（4:00 出現 → 3 段縮小 → 5:00 最小固定 → 降臨）。
 	TWeakObjectPtr<AActor> RingWall;       // 光の壁（外縁・紫）
 	TWeakObjectPtr<class UMaterialInstanceDynamic> RingWallMid;

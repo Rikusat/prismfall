@@ -46,7 +46,8 @@
 #include "XGearKillstreak.h"   // v63 §1
 #include "UnrealClient.h"   // v62-16 ■4: FScreenshotRequest   // v49 §6: ポッド帳簿リグ（BurstBalloon / IsBalloonLive）
 #include "XGearKingLid.h"       // v55 §1: 立体 3 層の王の蓋（docs/54）
-#include "XGearKing.h"          // 🔴 v62 §4: ラスボス「王の降臨」（docs/58 §4）
+#include "XGearKing.h"
+#include "XGearCrownbearer.h"   // v73 docs/62 §3          // 🔴 v62 §4: ラスボス「王の降臨」（docs/58 §4）
 #include "XGearLunaMater.h"     // v57 §3: ルナ・マータ（docs/57）
 #include "XGearShotProj.h"    // v59 §1: 弾体スロットの正体検査
 #include "XGearMovementComponent.h"   // v49 §2b.2: 脱出リグの初速付与
@@ -219,6 +220,12 @@ static int32 GXGearKingBoss = 1;
 static FAutoConsoleVariableRef CVarXGearKingBoss(
 	TEXT("xgear.KingBoss"), GXGearKingBoss,
 	TEXT("v62 §4: 1=5:00 に王が降臨（ラストゴールド置換・既定）/ 0=旧ラストゴールド"), ECVF_Default);
+// 🔴 v73 docs/62 §3: 中ボスの前倒し（検証用。0 = 2:00 の本番時刻）
+static float GXGearCrownNow = 0.f;
+static FAutoConsoleVariableRef CVarXGearCrownNow(
+	TEXT("xgear.CrownNow"), GXGearCrownNow,
+	TEXT("v73 docs/62 §3: この秒に冠持ちを出す（0=2:00）"), ECVF_Cheat);
+
 static float GXGearKingBossNow = 0.f;
 static FAutoConsoleVariableRef CVarXGearKingBossNow(
 	TEXT("xgear.KingBossNow"), GXGearKingBossNow,
@@ -1102,6 +1109,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickPressure(DeltaSeconds);     // v31 タスク5: 無圧時間率（計測のみ / [PRESSURE]）
 	TickV43(DeltaSeconds);          // 🔴 v43: 三幕の生態 + ラストゴールド + [ECON]（docs/43 §2）
 	TickRingClosure(DeltaSeconds);  // 🔴 v62 §3: 外縁封鎖（4:00 出現 → 3 段縮小 → 5:00 最小 → 降臨）
+	TickCrownbearer(DeltaSeconds);  // 🔴 v73 docs/62 §3: 中ボス 冠持ち（2:00〜3:00）
 	TickKingBoss(DeltaSeconds);     // 🔴 v62 §4: 王の降臨（5:00 = ラストゴールド置換 → ボス戦 → 6:00 帰還）
 	if (!bKingReign)   // 王の治世中は PE/Guardian の生態を止める（フィールドから退去 = docs/58 §4a）
 	{
@@ -4599,6 +4607,61 @@ void AXGearF1GameMode::LoadActivePERegistry()
 	UE_LOG(LogTemp, Warning, TEXT("[ACTIVE] registry: 有効 %d 個体（%s）"),
 	       ActivePEDefs.Num(),
 	       ActivePEDefs.Num() ? *ActivePEDefs[0].Key : TEXT("—"));
+}
+
+// 🔴 v73 / docs/62 §3: 中ボス「冠持ち（CROWNBEARER）」の駆動。
+//   出現 2:00 / 退去 3:00（60s）。🔴 **退去するのは雑魚 PE のみ**で、
+//   ガーディアンと Luna は残す（監視者は常在 = §3.4。KingBanish とは別物）。
+void AXGearF1GameMode::TickCrownbearer(float Dt)
+{
+	if (GXGearMatchPreset == 0) { return; }   // 旧 8 分モードに中ボスはない
+	const float T = SessionTime();
+	const float At = (GXGearCrownNow > 0.f) ? GXGearCrownNow : V73::CrownAppearSec;
+	if (!bCrownDone && T >= At)
+	{
+		bCrownDone = true;
+		FVector Center(0.f, 0.f, 0.f);
+		{
+			FHitResult H;
+			FCollisionObjectQueryParams OQ(ECC_WorldStatic);
+			FCollisionQueryParams QP(SCENE_QUERY_STAT(XGearCrownGround), false, this);
+			if (GetWorld()->LineTraceSingleByObjectType(
+					H, FVector(0, 0, 20000.f), FVector(0, 0, -20000.f), OQ, QP))
+			{
+				Center.Z = H.ImpactPoint.Z;
+			}
+		}
+		CrownBoss = AXGearCrownbearer::Spawn(GetWorld(), Center);
+		CrownBanish();
+		Announce(3, TEXT("冠持ちが現れた"));
+	}
+}
+
+// 🔴 §3.4: **雑魚 PE だけ**を退去させる。ガーディアン・Luna は触らない。
+//   （KingBanish は Guardian も隠すので流用できない = 別関数にした理由）
+void AXGearF1GameMode::CrownBanish()
+{
+	int32 NPe = 0, NGuardKept = 0, NLunaKept = 0;
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		AXGearMob* M = *It;
+		if (!M || M->MobState == EMobState::Dead) { continue; }
+		if (M->bKingOrbReward || M->IsLevitating()) { continue; }   // 報酬・輸送中は残す
+		M->Destroy();
+		++NPe;
+	}
+	for (TActorIterator<AXGearWarden> Wi(GetWorld()); Wi; ++Wi)
+	{
+		if (*Wi && !Wi->IsHidden()) { ++NGuardKept; }
+	}
+	for (TActorIterator<AXGearLunaMater> Li(GetWorld()); Li; ++Li)
+	{
+		if (*Li) { ++NLunaKept; }
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[CROWN-CENSUS] 退去: 雑魚 PE **%d 体**を退去 / 🔴 ガーディアン **%d 体は残存** /"
+	            " Luna **%d 体は残存**（§3.4 = 監視者は常在。種別を分けて計上）"),
+	       NPe, NGuardKept, NLunaKept);
 }
 
 // 🔴 v62 §4（docs/58）: ラスボス「王の降臨」の駆動。5:00 = ラストゴールド置換 → 降臨 → ボス戦 → 6:00 帰還。

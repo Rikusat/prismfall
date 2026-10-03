@@ -12,7 +12,8 @@
 #include "UObject/ConstructorHelpers.h"
 #include "XGearCaptureDrone.h"   // v39 §2: バルーン被弾（浮上撃墜の唯一の的）
 #include "XGearItemPickup.h"   // 🔴 v62-12 §4: 空中アイテムの撃墜
-#include "XGearKing.h"           // 🔴 v62 §4: 王の宝珠（共有標的・3 発で割る）
+#include "XGearKing.h"
+#include "XGearCrownbearer.h"   // v73 docs/62 §3           // 🔴 v62 §4: 王の宝珠（共有標的・3 発で割る）
 #include "XGearMob.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
@@ -351,6 +352,15 @@ void AXGearShotProj::Tick(float Dt)
 	for (TActorIterator<AXGearKing> Ki(GetWorld()); Ki; ++Ki)
 	{
 		if (Ki->TryShootOrb(A, B, Shooter.Get()))
+		{
+			Destroy();
+			return;
+		}
+	}
+	// ---- 🔴 v73 / docs/62 §3.3: **冠の欠片**も同じ文法（射撃 1 発で落ちる）----
+	for (TActorIterator<AXGearCrownbearer> Cb(GetWorld()); Cb; ++Cb)
+	{
+		if (Cb->TryShootShard(A, B, Shooter.Get()))
 		{
 			Destroy();
 			return;

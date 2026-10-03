@@ -11,7 +11,8 @@ bool XGearBotFix11();   // v62-11: C-16/19/20 の根治ノブ（0 = v62-10 挙�
 #include "XGearF1GameMode.h"
 #include "XGearFlare.h"   // v32 §6 フレア（偽の光に騙される側）
 #include "XGearCaptureDrone.h"   // v43 §5-1: 撃ち落とし（敵対者の浮上ドローン）
-#include "XGearKing.h"           // 🔴 v62 §4: ボス戦の宝珠狙撃（共有標的）
+#include "XGearKing.h"
+#include "XGearCrownbearer.h"   // v73 docs/62 §3           // 🔴 v62 §4: ボス戦の宝珠狙撃（共有標的）
 #include "XGearMob.h"            // v43 §5-2: 級選択（ネット pt に応じた獲物）
 #include "XGearOrb.h"
 #include "XGearPickup.h"
@@ -728,6 +729,30 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 	//   FLEE 中は撃たない（命が先）。RPM 残量ゲート = 失速圏へ自分から落ちない（>0.55）。
 	BotShootCd -= Dt;
 	BotNetCd -= Dt;
+	// ---- 🔴 v73 / docs/62 §3: **冠の欠片**も同じく共有標的として撃つ ----
+	//   🔴 §3 の要求「**撃てるのは Ric だけ**になっていないこと」= bot が自力で剥がせること。
+	if (AgentState != 2 && BotShootCd <= 0.f && P->RPMn > 0.55f)
+	{
+		for (TActorIterator<AXGearCrownbearer> Cb(GetWorld()); Cb; ++Cb)
+		{
+			FVector ShW;
+			if (Cb->NearestShardLoc(MyLoc, ShW)
+			    && FVector::Dist(ShW, MyLoc) / M2CM < V62K::KingOrbShootRM)
+			{
+				const FVector Aim = (ShW - (MyLoc + FVector(0.f, 0.f, 60.f))).GetSafeNormal();
+				if (P->TryFireShot(TEXT("v73 冠の欠片"), &Aim))
+				{
+					BotShootCd = V43::BotShootCdSec * 2.f / float(FMath::Max(1, P->ProfileShotAxis()));
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[CROWN] agent %s が冠の欠片を狙撃（%.0fm）"
+					            "— 🔴 bot も剥がせる（撃てるのが人間だけになっていない）"),
+					       *P->GetName(), FVector::Dist(ShW, MyLoc) / M2CM);
+				}
+				else { BotShootCd = 0.6f; }
+			}
+			break;
+		}
+	}
 	// ---- 🔴 v62 §4: ボス戦中は**宝珠（共有標的）**を最優先で撃つ（撃つ→割る→落ちる→獲る）----
 	if (AgentState != 2 && BotShootCd <= 0.f && P->RPMn > 0.55f)
 	{

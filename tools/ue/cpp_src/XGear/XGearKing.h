@@ -23,6 +23,7 @@ class UPointLightComponent;
 class UMaterialInstanceDynamic;
 class AXGearKing;
 class AXGearPawn;
+class AXGearCrownbearer;   // v73 docs/62 §3
 
 // ---- 宝珠（結晶ノード）: 王を周回し、ショット 3 発で割れる ----
 UCLASS()
@@ -34,6 +35,10 @@ public:
 	UPROPERTY() TObjectPtr<class UPointLightComponent> OrbLight;
 	void InitOrb(AXGearKing* InKing, UStaticMesh* Crystal, bool bKeepMaterial,
 	             float InPhaseDeg, float InVPhaseDeg);
+	// 🔴 v73 / docs/62 §3.3: 冠の欠片も**同じ宝珠機構**を使う（射撃で割れ → 捕獲へ）。
+	//   host を 2 種（王 / 冠持ち）に一般化する。周回半径だけ外から与える。
+	void InitShard(class AXGearCrownbearer* InCrown, UStaticMesh* Crystal, bool bKeepMaterial,
+	               float InPhaseDeg, float InVPhaseDeg, float InRadiusM);
 	bool IsLive() const { return bLive && !bBroken; }
 	FVector OrbLoc() const { return GetActorLocation(); }
 	float HitRM() const;
@@ -46,6 +51,8 @@ protected:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mesh = nullptr;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Mid = nullptr;
 	TWeakObjectPtr<AXGearKing> King;
+	TWeakObjectPtr<class AXGearCrownbearer> Crown;   // v73: 冠持ちが host のとき
+	float OrbitRM = -1.f;                            // v73: >0 なら周回半径を上書き
 	float PhaseDeg = 0.f;      // 周回角
 	float VPhaseDeg = 0.f;     // 上下ばらつきの位相
 	float Hp = 3.f;

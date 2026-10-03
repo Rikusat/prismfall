@@ -2433,6 +2433,23 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float EXEC_ColumnSec     = 3.0f;
 }
 
+// 🔴 v73 / docs/62 §3「冠持ち（CROWNBEARER）」の CFG（全数値は控えめから）
+namespace V73
+{
+	constexpr float CrownSpanM        = 6.0f;    // §3.1 寸法 6m（王 16m の従属を寸法で示す）
+	constexpr float CrownHoverAltM    = 5.0f;    // 浮遊高度[m]
+	constexpr float CrownAppearSec    = 120.0f;  // §3.2 出現 match 2:00
+	constexpr float CrownDurSec       = 60.0f;   // §3.2 継続 60s → 3:00 退去（取込 3:10 と重ならない）
+	constexpr int32 CrownShardN       = 3;
+	constexpr int32 CrownShardHp      = 1;      // §3.3 **射撃 1 発**で落ちる（宝珠は 3 発）       // §3.3 冠の欠片 3 つ
+	constexpr float CrownShardRadiusM = 7.0f;    // 欠片の周回半径[m]（本体 6m の外周）
+	constexpr float CrownSpinDegS     = 12.0f;   // 本体の自転[deg/s]
+	constexpr float CrownLitLm        = 9000.f;  // 本体を読ませる実ライト（幾何形の光は置かない）
+	constexpr float CrownLitRM        = 22.0f;
+	// §3.5 欠片 = **金L 級**（王の宝珠は XL = MON_CRUSHER_TITAN）
+	inline const TCHAR* CrownShardModelKey = TEXT("MON_SHARD_GOLEM");
+}
+
 // ============================================================================
 // 🔴 v67b: conform（取込資産を実寸へ合わせる）の**唯一の入口**（docs/56 §1l）
 // ============================================================================
