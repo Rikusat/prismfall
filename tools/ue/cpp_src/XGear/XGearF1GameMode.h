@@ -418,7 +418,8 @@ private:
 	void TickCrownbearer(float Dt);
 	void CrownBanish();                 // 雑魚 PE のみ退去（Guardian・Luna は残す）
 	TWeakObjectPtr<class AXGearCrownbearer> CrownBoss;
-	bool bCrownDone = false;                     // PE/Guardian/Luna をフィールドから退去（毎 tick 掃討）
+	bool bCrownDone = false;
+	float CrownAttractT = 0.f;   // v74: 在場中の誘引の間引き                     // PE/Guardian/Luna をフィールドから退去（毎 tick 掃討）
 	// 🔴 v62 §3（docs/58）: 終盤の外縁封鎖（4:00 出現 → 3 段縮小 → 5:00 最小固定 → 降臨）。
 	TWeakObjectPtr<AActor> RingWall;       // 光の壁（外縁・紫）
 	TWeakObjectPtr<class UMaterialInstanceDynamic> RingWallMid;

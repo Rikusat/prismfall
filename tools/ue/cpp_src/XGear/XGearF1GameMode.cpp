@@ -4617,6 +4617,16 @@ void AXGearF1GameMode::TickCrownbearer(float Dt)
 	if (GXGearMatchPreset == 0) { return; }   // 旧 8 分モードに中ボスはない
 	const float T = SessionTime();
 	const float At = (GXGearCrownNow > 0.f) ? GXGearCrownNow : V73::CrownAppearSec;
+	// 在場中は誘引を維持する（1 回きりだと減衰して散る = v73 の「寄らない」状態に戻る）
+	if (bCrownDone && CrownBoss.IsValid())
+	{
+		CrownAttractT -= Dt;
+		if (CrownAttractT <= 0.f)
+		{
+			CrownAttractT = 5.f;
+			SetAttract(CrownBoss->BodyLoc(), TEXT("冠持ち（継続）"));
+		}
+	}
 	if (!bCrownDone && T >= At)
 	{
 		bCrownDone = true;
@@ -4633,6 +4643,11 @@ void AXGearF1GameMode::TickCrownbearer(float Dt)
 		}
 		CrownBoss = AXGearCrownbearer::Spawn(GetWorld(), Center);
 		CrownBanish();
+		// 🔴 v74 / C-35: 中ボスは §3.2 の「**中盤の山**」。雑魚 PE を退去させた以上、
+		//   **機体がここへ集まらないと経済が止まる**。v73 実測では bot の狙撃が
+		//   1 ラン 1 回しか起きず（寄っていなかった）、0〜1/3 しか剥がれなかった。
+		//   → 執行閃光と**同じ既存の誘引機構**で中央へ寄せる（新しい経路を作らない）。
+		SetAttract(Center, TEXT("冠持ち"));
 		Announce(3, TEXT("冠持ちが現れた"));
 	}
 }

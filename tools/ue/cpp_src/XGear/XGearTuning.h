@@ -2442,12 +2442,28 @@ namespace V73
 	constexpr float CrownDurSec       = 60.0f;   // §3.2 継続 60s → 3:00 退去（取込 3:10 と重ならない）
 	constexpr int32 CrownShardN       = 3;
 	constexpr int32 CrownShardHp      = 1;      // §3.3 **射撃 1 発**で落ちる（宝珠は 3 発）       // §3.3 冠の欠片 3 つ
-	constexpr float CrownShardRadiusM = 7.0f;    // 欠片の周回半径[m]（本体 6m の外周）
+	// 🔴 v74 / C-35 の是正（Ric 裁定 = 案2 主・案3 従）:
+	//   v73 実測で 60s に剥がせたのは 2 ラン続けて **1/3** だけだった。
+	//   その 60s は雑魚 PE が退去している時間帯なので、供給が金L 1 個では経済が止まる。
+	//   🔴 **判定半径（案1）は触らない**（他の射撃との整合が崩れる）。
+	//   🔴 **PE 退去の範囲（案4）も触らない**（中ボスの存在意義そのもの）。
+	//   → **的を近く・遅くする**ことで当てやすくする（案2）。
+	// 🔴 v74 の実測経過（目安 = 「60s で 3 個すべて剥がせる」）:
+	//     v73  半径 7.0 / 角速度 5.0 / 誘引なし → **1/3**（60s 経過で退去）
+	//     v74a 半径 3.5 / 角速度 2.5 / 誘引あり → **3/3 を 8.3s** = **行き過ぎ**
+	//          （効いた主因は**誘引**だった。中ボスへ機体が集まるようになった）
+	//     v74b 半径 6.0 / 角速度 4.5 / 誘引あり → 下記で再測
+	//   🔴 判定半径（案1）と PE 退去範囲（案4）は**最後まで触っていない**。
+	//     v74c 半径 7.0 / 角速度 5.0（**v73 と同値**）/ 誘引あり → 下記で再測
+	//   🔴 = 「**変える量は最小に**」。誘引が主因と判った以上、的の寸法は元に戻して確かめる。
+	constexpr float CrownShardRadiusM = 7.0f;
+	constexpr float CrownShardSpinDegS = 5.0f;
 	constexpr float CrownSpinDegS     = 12.0f;   // 本体の自転[deg/s]
 	constexpr float CrownLitLm        = 9000.f;  // 本体を読ませる実ライト（幾何形の光は置かない）
 	constexpr float CrownLitRM        = 22.0f;
 	// §3.5 欠片 = **金L 級**（王の宝珠は XL = MON_CRUSHER_TITAN）
-	inline const TCHAR* CrownShardModelKey = TEXT("MON_SHARD_GOLEM");
+	// 🔴 v74（案3 従）: 60s で 3 個という供給に見合う価値へ。金L 級 → **金XL 級相当**。
+	inline const TCHAR* CrownShardModelKey = TEXT("MON_CRUSHER_TITAN");
 }
 
 // ============================================================================

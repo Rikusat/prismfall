@@ -167,7 +167,7 @@ void AXGearCrownbearer::OnShardBroken(AXGearKingOrb* Shard)
 {
 	if (!Shard) { return; }
 	++ShardsBroken;
-	// 🔴 §3.5: 欠片は**金L 級**の得点源（王の宝珠は金XL）。既存のネット捕獲経済へ接続する。
+	// 🔴 §3.5 + v74 C-35: 欠片は**金XL 級**の得点源（60s で 3 個という供給に見合う価値へ）。
 	const FVector W = Shard->OrbLoc();
 	FVector Land(W.X, W.Y, CenterGroundW.Z);
 	{
@@ -185,14 +185,14 @@ void AXGearCrownbearer::OnShardBroken(AXGearKingOrb* Shard)
 			AXGearMob::StaticClass(), Tf, nullptr, nullptr,
 			ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn))
 	{
-		M->ModelKey = V73::CrownShardModelKey;     // L 級
+		M->ModelKey = V73::CrownShardModelKey;     // 🔴 v74: XL 級（C-35 の是正・案3）
 		M->bKingOrbReward = true;                  // 退去掃討の対象外（冠持ちの獲物として残す）
 		M->FinishSpawning(Tf);
 		M->RespecModel(V73::CrownShardModelKey, &Land);
 		M->MakeGoldPermanent();                    // 金 = 中盤の山（§3.5）
 	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[CROWN] 🔴 **冠の欠片を剥いだ** %d/%d — 落下 → 金L 級の捕獲対象として着地"
+	       TEXT("[CROWN] 🔴 **冠の欠片を剥いだ** %d/%d — 落下 → **金XL 級**の捕獲対象として着地"
 	            "（ネット捕獲で回収 = 既存経路）at (%.0f,%.0f)m"),
 	       ShardsBroken, V73::CrownShardN, Land.X / M2CM, Land.Y / M2CM);
 

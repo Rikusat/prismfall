@@ -181,7 +181,9 @@ void AXGearKingOrb::Tick(float Dt)
 	AXGearKing* K = King.Get();
 	AActor* HostA = K ? static_cast<AActor*>(K) : static_cast<AActor*>(Crown.Get());
 	if (!bLive || bBroken || !HostA) { return; }
-	PhaseDeg = FMath::Fmod(PhaseDeg + V62K::KingOrbSpinDegS * Dt, 360.f);
+	// 🔴 v74: 周回角速度も host 別（冠持ちは遅い = 当てやすい / C-35 の是正）
+	const float SpinDegS = Crown.IsValid() ? V73::CrownShardSpinDegS : V62K::KingOrbSpinDegS;
+	PhaseDeg = FMath::Fmod(PhaseDeg + SpinDegS * Dt, 360.f);
 	PulseT += Dt;
 	const FVector C = HostA->GetActorLocation();
 	const float A = FMath::DegreesToRadians(PhaseDeg);
