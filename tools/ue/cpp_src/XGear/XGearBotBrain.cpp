@@ -740,6 +740,7 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 			    && FVector::Dist(ShW, MyLoc) / M2CM < V62K::KingOrbShootRM)
 			{
 				const FVector Aim = (ShW - (MyLoc + FVector(0.f, 0.f, 60.f))).GetSafeNormal();
+				Cb->NoteShotAttempt();   // 🔴 v75 §2: 試行を数える（命中率の分母）
 				if (P->TryFireShot(TEXT("v73 冠の欠片"), &Aim))
 				{
 					BotShootCd = V43::BotShootCdSec * 2.f / float(FMath::Max(1, P->ProfileShotAxis()));

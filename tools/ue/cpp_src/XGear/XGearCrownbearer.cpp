@@ -159,7 +159,25 @@ bool AXGearCrownbearer::TryShootShard(const FVector& A, const FVector& B, AActor
 			       ClosestD, SHOT_HitRM + V62K::KingOrbSpanM * V62K::KingOrbHitMulM);
 		}
 	}
-	if (Best) { Best->TakeShot(Shooter); return true; }
+	if (Best)
+	{
+		++HitN;
+		// 🔴 v75 §2: **競合の census**。同じ欠片を直前と別の機体が狙ったら競合 1 回。
+		//   「どの欠片を狙うか / 横取り」が起きているかを、推測でなく数で出す。
+		if (Best == LastHitShard.Get() && Shooter && Shooter != LastHitBy.Get())
+		{
+			++ContestN;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[CROWN-CENSUS] 競合: 同じ欠片を %s → **%s** が続けて撃った"
+			            "（横取り/取り合い のべ %d 回）"),
+			       LastHitBy.IsValid() ? *LastHitBy->GetName() : TEXT("不明"),
+			       *Shooter->GetName(), ContestN);
+		}
+		LastHitShard = Best;
+		LastHitBy = Shooter;
+		Best->TakeShot(Shooter);
+		return true;
+	}
 	return false;
 }
 
@@ -223,9 +241,14 @@ void AXGearCrownbearer::Retire(const TCHAR* Why)
 		if (O) { O->Destroy(); }
 	}
 	Shards.Reset();
+	// 🔴 v75 §2: **分母を必ず併記する**（v74 の教訓 =「当たらない」を論じる前に「撃っているか」）。
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[CROWN] **退去**（終了条件: %s / 経過 %.1fs / 剥がされた欠片 %d/%d）"),
-	       Why, LifeT, ShardsBroken, V73::CrownShardN);
+	       TEXT("[CROWN] **退去**（終了条件: %s / 経過 **%.1fs** / 剥がされた欠片 **%d/%d**）"
+	            " ‖ 分母: 狙撃 **%d 回** / 命中 **%d 回** / 命中率 **%.0f%%** /"
+	            " 欠片 1 つあたり %d 発 / 競合 **%d 回**"),
+	       Why, LifeT, ShardsBroken, V73::CrownShardN,
+	       ShotN, HitN, ShotN > 0 ? 100.f * float(HitN) / float(ShotN) : 0.f,
+	       V73::CrownShardHp, ContestN);
 	if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
 	{
 		F1->Announce(2, TEXT("冠持ちが去った"));
