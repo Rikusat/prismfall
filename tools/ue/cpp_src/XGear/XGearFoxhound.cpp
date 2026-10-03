@@ -13,6 +13,7 @@
 #include "Rendering/SkeletalMeshRenderData.h"   // v67b C-34: 描画リソースの実在検査
 #include "Components/PrimitiveComponent.h"      // v67b: 原点ずれの全数census
 #include "Engine/Engine.h"
+#include "Camera/PlayerCameraManager.h"   // v70: 描画カメラの真実源
 #include "EngineUtils.h"
 
 #include "XGearMob.h"
@@ -754,16 +755,21 @@ void AXGearFoxhound::Tick(float Dt)
 		{
 			if (const APawn* Pl = PC->GetPawn())
 			{
-				// 🔴 v69: **機体の向きではなくカメラの向き**で置く。
-				//   機体は `bUseControllerRotationYaw=false` で**移動方向**を向くが、
-				//   SpringArm は**コントロール回転**で後ろへ伸びる。両者は一致しない。
-				//   機体前方で置くと、カメラから見た位置が毎回ずれる（v69 で実測: 前方 -4m に
-				//   置いたのに方位 +159°）。框に入れたいのだから**カメラの基準**で置く。
-				const FVector Fw = FRotator(0.f, PC->GetControlRotation().Yaw, 0.f)
-					.Vector().GetSafeNormal2D();
+				// 🔴 v70: **実際に描画しているカメラ**を基準に置く（Ric 承認 = 4〜6m へ寄せる）。
+				//   v69 は「コントロール回転の向き」まで直したが、**原点が自機のまま**だった。
+				//   カメラは自機の 9m 後方（SpringArm 900cm）にあるので、
+				//   「自機の前方 6m」は**カメラからは 15m**。だから小さくしか写らなかった。
+				//   → 原点も向きも `PlayerCameraManager` から取る（描画の真実源）。
+				FVector CamL = Pl->GetActorLocation(); FRotator CamR = FRotator::ZeroRotator;
+				if (const APlayerCameraManager* CM = PC->PlayerCameraManager)
+				{
+					CamL = CM->GetCameraLocation();
+					CamR = CM->GetCameraRotation();
+				}
+				const FVector Fw = FRotator(0.f, CamR.Yaw, 0.f).Vector().GetSafeNormal2D();
 				const FVector Rt = FVector::CrossProduct(FVector::UpVector, Fw);
-				// 斜め前に置き、**横から見た姿勢**にする（脚の動きは横から最も読める）
-				const FVector P = Pl->GetActorLocation() + Fw * (GXGearFoxParkFwdM * M2CM)
+				// 🔴 ParkFwd は**カメラからの距離**（自機からではない）。4〜6m で読める大きさ。
+				const FVector P = CamL + Fw * (GXGearFoxParkFwdM * M2CM)
 					+ Rt * (GXGearFoxParkSideM * M2CM);
 				// 🔴 Z を据え置くと、自機が別の高さの地形へ移った瞬間に狐が**地面の下**へ入る
 				//   （= 可視・バウンズ・framing は全て正常なのに画に出ない）。
@@ -778,8 +784,10 @@ void AXGearFoxhound::Tick(float Dt)
 					ParkLogT = 1.0f;
 					const FBox Bx = GetComponentsBoundingBox(true);
 					const FVector Aim = Bx.IsValid ? Bx.GetCenter() : GetActorLocation();
-					const FVector Cam = Pl->GetActorLocation() + FVector(0, 0, 210.f);
-					const FVector R = Aim - Cam;
+					// 🔴 v70: framing も**実カメラ基準**で測る。
+					//   v69 はここを自機基準で測っていたため、正しく置けている狐を
+					//   「🔴 框の外（方位 +159°）」と報告していた = **計器の側が間違っていた**。
+					const FVector R = Aim - CamL;
 					const float Fd = FVector::DotProduct(FVector(R.X, R.Y, 0.f), Fw) / M2CM;
 					const float Sd = FVector::DotProduct(FVector(R.X, R.Y, 0.f), Rt) / M2CM;
 					const float D2 = FMath::Sqrt(Fd * Fd + Sd * Sd);
@@ -788,12 +796,27 @@ void AXGearFoxhound::Tick(float Dt)
 					const float Yw = FMath::RadiansToDegrees(FMath::Atan2(Sd, Fd));
 					const bool bIn = (Fd > 0.f) && FMath::Abs(Yw) <= 42.5f
 						&& Ev <= 16.3f && Ev >= -38.3f;
+					// 画面に占める高さ（縦半画角 27.3° / 900px 想定）= 読めるかの目安
+					const float HDeg = FMath::RadiansToDegrees(
+						2.f * FMath::Atan2((Bx.Max.Z - Bx.Min.Z) * 0.5f,
+						                   FMath::Max(1.f, D2 * M2CM)));
+					// 🔴 v70: **自分のカメラ模型を検算する**。狐と自機の両方を同じ式で測り、
+				//   「自機がどこに写るはず」と実画を突き合わせられるようにする
+				//   （v69 は自機基準の式を信じて 框の外 と誤report した）。
+					const FVector PR = Pl->GetActorLocation() - CamL;
+					const float PFd = FVector::DotProduct(FVector(PR.X, PR.Y, 0.f), Fw) / M2CM;
+					const float PYw = FMath::RadiansToDegrees(
+						FMath::Atan2(FVector::DotProduct(FVector(PR.X, PR.Y, 0.f), Rt), PFd * M2CM));
 					UE_LOG(LogTemp, Warning,
-					       TEXT("[FOXPARK] 幾何中心 Z=%.0f 全高 %.2fm / 前方 %.1fm 横 %+.1fm"
-					            " / 仰角 %+.1f° 方位 %+.1f° → **%s** / 自機 %.1fm/s"),
+					       TEXT("[FOXPARK] 幾何中心 Z=%.0f 全高 %.2fm / **カメラから** 前方 %.1fm"
+					            " 横 %+.1fm / 仰角 %+.1f° 方位 %+.1f° → **%s**"
+					            " / 画面占有 高さ %.1f° ≒ **%.0f px**（900px 中）/ 狐 %.1fm/s"
+					            " ‖ 検算: カメラ=(%.0f,%.0f,%.0f) / 自機はカメラの前方 %.1fm"
+					            " 方位 %+.1f°（自機が框の中央付近に写るはず）"),
 					       Aim.Z, (Bx.Max.Z - Bx.Min.Z) / M2CM, Fd, Sd, Ev, Yw,
 					       bIn ? TEXT("框の中") : TEXT("🔴 框の外"),
-					       Pl->GetVelocity().Size() / M2CM);
+					       HDeg, HDeg / 54.6f * 900.f, SpeedMps,
+					       CamL.X, CamL.Y, CamL.Z, PFd, PYw);
 				}
 			}
 		}
