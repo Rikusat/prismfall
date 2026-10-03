@@ -4181,7 +4181,19 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, boo
 	//   （= 得点が動いた地点。網の命中や捕獲開始では刻まない = 狩りの成立で定義する）。
 	Killer->LastPeScoreT = GetWorld()->GetTimeSeconds();
 	// 🔴 v43 §6b: 捕獲完了バナー（級と点を大きく 0.8s。人間にだけ = bot は読まない）
-	if (bCapture && Killer->IsPlayerControlled())
+	// 🔴 v71 / docs/62 §4（C-24 根治）: 判定を `IsPlayerControlled()` から
+	//   **HUD が描くのと同一の参照**（`XGearLocalViewPawn`）へ統一する。
+	//   真因 = 両者が別の機体を指しうること（docs/56 類型A）。
+	//   食い違いが起きたら**黙って外さずログに出す**（再発を見えるようにする）。
+	AXGearPawn* ViewP = XGearLocalViewPawn(GetWorld());
+	if (bCapture && Killer->IsPlayerControlled() && Killer != ViewP)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SCOREPOP] 🔴 参照の食い違い: 得点者=%s / HUD が描く機体=%s"
+		            " — これが C-24 の真因（docs/62 §4）"),
+		       *Killer->GetName(), ViewP ? *ViewP->GetName() : TEXT("なし"));
+	}
+	if (bCapture && ViewP != nullptr && Killer == ViewP)
 	{
 		// 🔴 v62-16 ■4（Ric 裁定）: **出すのは得点の数値のみ**。
 		//   ■5 でネームタグを消す版なので、HUD を増やす方向に流れない。
@@ -6732,7 +6744,8 @@ void AXGearF1GameMode::SpawnMineAt(const FVector& Loc, const FString& Tag)
 // 🔴 v25 経済の再設計（Ric 指示）: オーブは**執行のドロップ**。定期湧きは廃止した。
 //    設計意図 = 「強化したければ誰かが執行された現場へ行くしかない。
 //    執行が起きた場所には Guardian が居る = 死体に近づくと自分も死ぬ」（docs/27 §2c の完成形）
-void AXGearF1GameMode::DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHAR* Why)
+void AXGearF1GameMode::DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHAR* Why,
+                                  EXGearKsKind KsDropKind)
 {
 	// 🔴 v38 §3 粒化: 巨大光球 1〜2 個 → **残骸粒 evo 比例（6/10/16）**。
 	//   総価値（orb-unit）は旧オーブ数（1/1/2）を維持し、粒 1 個 = 総価値/粒数 の小数 worth。
@@ -6763,8 +6776,10 @@ void AXGearF1GameMode::DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHA
 	//   種別は 50:50 で抽選（CFG）。[Q]1 初期 = **誰でも拾える**（Debris と同じ作法）。
 	//   census は種別を分けて数える（docs/56 §1f = 合算しない）。
 	{
-		const bool b4 = (FMath::FRand() < V63::KS_Weight4Way);
-		const EXGearKsKind K = b4 ? EXGearKsKind::FourWayGun : EXGearKsKind::Foxhound;
+		// 🔴 v71 / docs/62 §1.1: **抽選を廃止**。落ちるのは**執行者が装備している 1 種**。
+		//   [F] 「その機体」は執行者/被執行者どちらとも読めるが、装備は本人の選択なので
+		//   **執行者の装備が報酬として実体化する**と解した（Ric 裁定で反転可）。
+		const EXGearKsKind K = KsDropKind;
 		FActorSpawnParameters SP;
 		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (AXGearKillstreak* KS = GetWorld()->SpawnActor<AXGearKillstreak>(
@@ -6772,11 +6787,15 @@ void AXGearF1GameMode::DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHA
 				Loc + FVector(0.f, 0.f, 0.8f * M2CM), FRotator::ZeroRotator, SP))
 		{
 			KS->Setup(K);
-			++(b4 ? KsDrop4Way : KsDropFox);
+			// 🔴 種別を分けて計上（docs/56 §1f = 合算しない）。不死鳥枠も独立に数える。
+			if (K == EXGearKsKind::FourWayGun)    { ++KsDrop4Way; }
+			else if (K == EXGearKsKind::Foxhound) { ++KsDropFox; }
+			else                                  { ++KsDropPhx; }
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[KS-CENSUS] 執行 %d 回目 → 落下 のべ 4WayGun %d / フォックスハウンド %d"
-			            "（**種別を分けて計上** = 合算しない）"),
-			       ++KsExecCount, KsDrop4Way, KsDropFox);
+			            " / 不死鳥 %d（**種別を分けて計上** = 合算しない / 合計 %d = 執行数と一致すべき）"),
+			       ++KsExecCount, KsDrop4Way, KsDropFox, KsDropPhx,
+			       KsDrop4Way + KsDropFox + KsDropPhx);
 		}
 	}
 	SetAttract(Loc, TEXT("執行閃光"));

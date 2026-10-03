@@ -632,6 +632,64 @@ static FAutoConsoleVariableRef CVarXGearBallFix(
 	TEXT("xgear.BallFix"), GXGearBallFix,
 	TEXT("球体是正 A+B: 0=OFF(v42.1完全復帰) / 1=弱 / 2=中(既定) / 3=強。前照灯強度↓+コーン絞りで路面照度維持+光条↓+ブルーム↓"),
 	ECVF_Default);
+// 🔴 v71 / docs/62 §4（C-24 根治）: HUD と得点者判定が**同じ機体**を指すための唯一の入口。
+//   ここを通さずに `IsPlayerControlled()` 等で各自が判定すると、
+//   「バナーは立っているのに HUD は別の機体を描いている」が再発する（docs/56 類型A）。
+// 🔴 v71 / docs/62 §1: キルストリーク装備枠。
+//   §1.3 初期装備 = 4WayGun / 解放 = 狐（追尾）・不死鳥（索敵）。
+//   解放状況の保存は docs/53 §2 待ちなので、本版は **全解放（CFG）**で運用する。
+static int32 GXGearKsAllUnlocked = 1;
+static FAutoConsoleVariableRef CVarXGearKsAllUnlocked(
+	TEXT("xgear.KsAllUnlocked"), GXGearKsAllUnlocked,
+	TEXT("v71 docs/62 §1.3: 1=全解放（保存未実装の間の既定）/ 0=初期装備のみ"), ECVF_Cheat);
+// 自機の装備（機体選択画面から選ぶ。-1 = 推奨に従う）
+static int32 GXGearKsEquip = -1;
+static FAutoConsoleVariableRef CVarXGearKsEquip(
+	TEXT("xgear.KsEquip"), GXGearKsEquip,
+	TEXT("v71 docs/62 §1: 自機の装備 0=4WayGun 1=Foxhound 2=Phoenix / -1=推奨"), ECVF_Cheat);
+
+// 🔴 §1.4 推奨（**強制ではない**。個性の示唆）。profile の Id で引く。
+//
+// 🔴 [F] docs とコードの不一致（Ric 裁定を要する）:
+//   docs/62 §1.4 は SHADE・CHASER・HAULER・VANGUARD・BASTION を挙げるが、
+//   **実在する profile は BALANCE / GUNNER / RANGER / SCOUT / SPRINTER / WARDEN** で、
+//   重なるのは GUNNER だけだった（実測）。docs の名前だけで書くと推奨が**一度も出ない**。
+//   → docs の名前は**そのまま残した上で**、実在 profile には**役割の意図**で写した:
+//        速い/索敵系（SPRINTER・SCOUT）  → 不死鳥（索敵）   ← SHADE・CHASER の意図
+//        重い/前衛系（WARDEN・RANGER）   → 狐（追尾）       ← HAULER・VANGUARD の意図
+//        射撃/万能系（GUNNER・BALANCE）  → 4WayGun（面制圧）← GUNNER・BASTION の意図
+//   🔴 これは**暫定の写像**。正しい機体名は Ric に確認する（勝手に docs を書き換えない）。
+// 🔴 v71: 装備は**使う時点で解決する**。`ApplyProfile` は BeginPlay(t=0) に走るが、
+//   `-ExecCmds` の cvar 適用は**その後**なので、そこで固めると cvar が効かない
+//   （v67b の Warden で踏んだのと同じ順序の罠）。
+int32 GXGearKsAllUnlockedRef() { return GXGearKsAllUnlocked; }
+int32 GXGearKsEquipRef() { return GXGearKsEquip; }
+int32 XGearKsRecommendFor(const FString& ProfileId)
+{
+	// docs/62 §1.4 の名前（将来 profile 名が揃ったときはこちらが効く）
+	if (ProfileId.Contains(TEXT("SHADE")) || ProfileId.Contains(TEXT("CHASER")))    { return 2; }
+	if (ProfileId.Contains(TEXT("HAULER")) || ProfileId.Contains(TEXT("VANGUARD"))) { return 1; }
+	if (ProfileId.Contains(TEXT("BASTION")))                                        { return 0; }
+	// 実在 profile への暫定写像（上記 [F]）
+	if (ProfileId.Contains(TEXT("SPRINTER")) || ProfileId.Contains(TEXT("SCOUT")))  { return 2; }
+	if (ProfileId.Contains(TEXT("WARDEN")) || ProfileId.Contains(TEXT("RANGER")))   { return 1; }
+	return 0;   // GUNNER・BALANCE ほか
+}
+const TCHAR* XGearKsKindLabel(int32 K)
+{
+	switch (K) { case 1: return TEXT("フォックスハウンド"); case 2: return TEXT("不死鳥"); default: return TEXT("4WayGun"); }
+}
+
+AXGearPawn* XGearLocalViewPawn(const UWorld* W)
+{
+	if (!W) { return nullptr; }
+	if (APlayerController* PC = W->GetFirstPlayerController())
+	{
+		return Cast<AXGearPawn>(PC->GetPawn());
+	}
+	return nullptr;
+}
+
 int32 XGearBallFixStage() { return FMath::Clamp(GXGearBallFix, 0, 3); }
 // BallFix 適用: 基準(強度lm, 外コーン°) → 段階適用後の値。
 // 🔴 v47 §2（不具合53 の真因）: v42.3 の「コーンを絞って on-axis 照度を保つ」は誤りだった —
@@ -3083,8 +3141,12 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		if (KsTestStage == 0 && TNow >= GXGearKsTest)
 		{
 			KsTestStage = 1;
-			UE_LOG(LogTemp, Warning, TEXT("[KS-TEST] 段1: 4WayGun を強制付与"));
-			GrantKillstreak(EXGearKsKind::FourWayGun);
+			// 🔴 v71 / docs/62 §1: リグも**装備枠**を通す（固定種別を叩かない）。
+			//   そうしないと「装備が効いているか」をリグで検証できない。
+			extern const TCHAR* XGearKsKindLabel(int32);
+			UE_LOG(LogTemp, Warning, TEXT("[KS-TEST] 段1: **装備中の %s** を強制付与"),
+			       XGearKsKindLabel(static_cast<int32>(EffectiveKs())));
+			GrantKillstreak(EffectiveKs());
 		}
 		else if (KsTestStage == 1 && TNow >= GXGearKsTest + 8.f)
 		{
@@ -4933,8 +4995,12 @@ void AXGearPawn::ExecuteKill(AActor* Executor)
 	//    大物ほど大きな餌（evo 段階に比例）= 蟲毒的。
 	if (AXGearF1GameMode* F1D = AXGearF1GameMode::Get(GetWorld()))
 	{
+		// 🔴 v71 / docs/62 §1.1: 落ちる種別は**執行者の装備**（抽選は廃止）。
+		//   執行者が Pawn でない（王・Guardian）場合は初期装備 4WayGun を落とす。
+		const AXGearPawn* ExecP = Cast<AXGearPawn>(Executor);
 		F1D->DropOrbsAt(GetActorLocation(), EvoStage,
-		                Executor ? *Executor->GetName() : TEXT("不明"));
+		                Executor ? *Executor->GetName() : TEXT("不明"),
+		                ExecP ? ExecP->EffectiveKs() : static_cast<EXGearKsKind>(0));
 	}
 	AXGearVSGameMode* GM = AXGearVSGameMode::Get(GetWorld());
 	if (GM)
@@ -7461,6 +7527,40 @@ void AXGearPawn::ApplyProfile(int32 Idx, const TCHAR* Why)
 	OrbTotalF = 0.f;
 	NetLevel = FMath::Min(1, ProfileNetCapLv());   // 開始 Lv1（上限は profile が決める）
 	const XGearProfiles::FProfile& P = XGearProfiles::Get(ProfileIdx);
+	// 🔴 v71 / docs/62 §1: **装備枠 1 つ**を確定する。
+	//   自機 = `xgear.KsEquip`（-1 なら §1.4 の推奨に従う）/ bot = 抽選（§1 指示）。
+	//   🔴 推奨は**強制ではない**。cvar が立っていればそちらが勝つ。
+	//   解放は保存未実装のため `xgear.KsAllUnlocked`（既定 1 = 全解放）で代用する。
+	{
+		extern int32 XGearKsRecommendFor(const FString&);
+		extern const TCHAR* XGearKsKindLabel(int32);
+		extern int32 GXGearKsAllUnlockedRef();
+		extern int32 GXGearKsEquipRef();
+		const int32 Rec = XGearKsRecommendFor(P.Id);
+		int32 Pick;
+		if (IsPlayerControlled())
+		{
+			Pick = (GXGearKsEquipRef() >= 0) ? GXGearKsEquipRef() : Rec;
+		}
+		else
+		{
+			// bot も 1 つ持つ（抽選でよい = 指示）。決定論にするため profile と名前で振る
+			Pick = FMath::Abs(static_cast<int32>(GetFName().GetNumber()) + ProfileIdx) % 3;
+		}
+		if (GXGearKsAllUnlockedRef() == 0) { Pick = 0; }   // 未解放なら初期装備のみ
+		Pick = FMath::Clamp(Pick, 0, 2);
+		EquippedKs = static_cast<EXGearKsKind>(Pick);
+		KsRecommend = Rec;   // 推奨は profile に紐づくのでここで保持（再解決時に使う）
+		if (!bKsEquipLogged || true)
+		{
+			bKsEquipLogged = true;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[BOT-ITEM] %s（%s / profile %s）装備=**%s** / 推奨=%s%s"),
+			       *GetName(), IsPlayerControlled() ? TEXT("自機") : TEXT("bot"),
+			       *P.Id, XGearKsKindLabel(Pick), XGearKsKindLabel(Rec),
+			       (Pick != Rec) ? TEXT("（推奨と異なる = 強制していない証拠）") : TEXT(""));
+		}
+	}
 	// 🔴 v44 §5: 見た目=性能 — profile 行 i ↔ 実寸ランク i の機体キーを**結合**（リグの機体固定中は従来）
 	{
 		extern int32 GXGearPinGearKey;
@@ -8015,6 +8115,17 @@ void AXGearPawn::FireKillstreakBolt(const FVector& Dir)
 	}
 }
 
+// 🔴 v71 / docs/62 §1: 装備の**実効値**。自機は cvar を毎回読む（順序に依存させない）。
+EXGearKsKind AXGearPawn::EffectiveKs() const
+{
+	extern int32 GXGearKsAllUnlockedRef();
+	extern int32 GXGearKsEquipRef();
+	if (!IsPlayerControlled()) { return EquippedKs; }
+	int32 Pick = (GXGearKsEquipRef() >= 0) ? GXGearKsEquipRef() : KsRecommend;
+	if (GXGearKsAllUnlockedRef() == 0) { Pick = 0; }
+	return static_cast<EXGearKsKind>(FMath::Clamp(Pick, 0, 2));
+}
+
 void AXGearPawn::GrantKillstreak(EXGearKsKind Kind)
 {
 	using namespace XGearTuning;
@@ -8027,6 +8138,19 @@ void AXGearPawn::GrantKillstreak(EXGearKsKind Kind)
 		       TEXT("[KS] 発動 4WayGun %s（持続 %.1fs / 間隔 %.2fs / **機体基準**の水平 4 方向 "
 		            "= [Q]2 初期値 / 麻痺のみ・HP は削らない）"),
 		       *GetName(), V63::GUN_DurSec, V63::GUN_IntervalSec);
+	}
+	else if (Kind == EXGearKsKind::Phoenix)
+	{
+		// 🔴 v71 / docs/62 §2: 監視鴉 = **光で所在を暴く**（ダメージ・デバフなし）。
+		//   上空 25m へ上がり、召喚者の周囲を旋回しながら敵機 1 体を照らす。
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FVector At = GetActorLocation() + FVector(0.f, 0.f, V63::PHX_AltM * M2CM);
+		if (AXGearPhoenix* Ph = GetWorld()->SpawnActor<AXGearPhoenix>(
+				AXGearPhoenix::StaticClass(), At, GetActorRotation(), SP))
+		{
+			Ph->BeginRole(this);
+		}
 	}
 	else
 	{

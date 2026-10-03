@@ -3,6 +3,9 @@
 
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/SpotLightComponent.h"   // v71 docs/62 §2: 照射は実ライト
+#include "EngineUtils.h"
+#include "XGearPawn.h"
 #include "Engine/SkinnedAsset.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/SkeletalMesh.h"
@@ -359,11 +362,16 @@ void AXGearPhoenix::TickFlap(float Dt)
 void AXGearPhoenix::Tick(float Dt)
 {
 	Super::Tick(Dt);
-	// 🔴 v64b: **検証表示なので自機に追従させる。**
-	//   固定位置に湧かせると、自機が 10m/s で走るため 1 秒で框外に出る（実測で踏んだ）。
-	//   ゲーム内の役割（旋回・索敵）は未実装なので、ここは**撮影のための定位**にすぎない。
-	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	// 🔴 v71 / docs/62 §2: **役割を実装した**（監視鴉 = 光で所在を暴く）。
+	//   召喚されている間は上空 25m を旋回し、敵機 1 体を上空から照らす。
+	//   ダメージ・減速は持たない（効果は**被発見のみ**）。
+	if (bRoleActive)
 	{
+		TickRole(Dt);
+	}
+	else if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		// 役割が立っていないとき（`xgear.PhxShow` の検証表示）は従来どおり自機の前へ
 		if (const APawn* P = PC->GetPawn())
 		{
 			const FVector Want = P->GetActorLocation()
@@ -376,4 +384,129 @@ void AXGearPhoenix::Tick(float Dt)
 	TickFlap(Dt);
 	DiagT -= Dt;
 	if (DiagT <= 0.f) { DiagT = 2.0f; XGearDiagPoseable(TEXT("PHX"), Skel, this); }
+}
+
+// ============================================================================
+// 🔴 v71 / docs/62 §2: 監視鴉の役割（索敵）
+// ============================================================================
+// 原則 = **光によって敵の所在を暴く**。ダメージもデバフも持たない（§2.1）。
+// 🔴 照らされた側にも「照らされている」と分かること（自分の足元が明るくなる = §2.2）
+//    → だから**真下へ向けた実スポットライト**で地面を照らす。幾何形の光・円盤は使わない
+//      （docs/13 §25z / §20 / §25）。発光色は**召喚者の機体色**。
+// 各枝に終了条件を持つ（docs/43 §5a）: 標的喪失 / 持続切れ / 召喚者消滅。
+void AXGearPhoenix::BeginRole(AXGearPawn* InOwner)
+{
+	Master = InOwner;
+	bRoleActive = true;
+	RoleT = 0.f;
+	OrbitPhase = 0.f;
+	Target = nullptr;
+	if (!Spot)
+	{
+		Spot = NewObject<USpotLightComponent>(this, TEXT("PhxSpot"));
+		Spot->SetupAttachment(Root);
+		Spot->RegisterComponent();
+		Spot->SetCastShadows(false);
+		Spot->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));   // 真下へ
+		Spot->SetOuterConeAngle(V63::PHX_SpotOuterDeg);
+		Spot->SetInnerConeAngle(V63::PHX_SpotOuterDeg * 0.6f);
+		Spot->SetAttenuationRadius(V63::PHX_SpotRM * M2CM);
+		Spot->SetIntensity(0.f);
+	}
+	if (Spot && InOwner)
+	{
+		Spot->SetLightColor(InOwner->GetTintColor().ToFColor(true));
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PHX] 召喚 by %s — 上空 %.0fm を旋回し、敵機 1 体を照らす"
+	            "（持続 %.0fs / 効果は被発見のみ = ダメージ・減速なし）"),
+	       InOwner ? *InOwner->GetName() : TEXT("不明"), V63::PHX_AltM, V63::PHX_DurSec);
+}
+
+void AXGearPhoenix::EndRole(const TCHAR* Why)
+{
+	if (!bRoleActive) { return; }
+	bRoleActive = false;
+	if (Spot) { Spot->SetIntensity(0.f); }
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PHX] 枝 照射 → 退去（**終了条件: %s** / 経過 %.1fs / 照射のべ %.1fs）"),
+	       Why, RoleT, LitSec);
+	Destroy();
+}
+
+void AXGearPhoenix::TickRole(float Dt)
+{
+	RoleT += Dt;
+	AXGearPawn* M = Master.Get();
+	// --- 終了条件 1: 召喚者の消滅（docs/60 §1.4 と同じ扱い = 帰属先が無い）---
+	if (!M || M->IsDying())
+	{
+		EndRole(TEXT("召喚者消滅"));
+		return;
+	}
+	// --- 終了条件 2: 持続切れ ---
+	if (RoleT >= V63::PHX_DurSec)
+	{
+		EndRole(TEXT("持続切れ"));
+		return;
+	}
+	// --- 旋回（手続き。召喚者の周囲・高度 25m）---
+	OrbitPhase += V63::PHX_OrbitDegPerS * Dt;
+	const float Rad = FMath::DegreesToRadians(OrbitPhase);
+	const FVector Center = M->GetActorLocation();
+	const FVector Want = Center
+		+ FVector(FMath::Cos(Rad), FMath::Sin(Rad), 0.f) * (V63::PHX_OrbitRM * M2CM)
+		+ FVector(0.f, 0.f, V63::PHX_AltM * M2CM);
+	SetActorLocation(FMath::VInterpTo(GetActorLocation(), Want, Dt, 3.f));
+	// 進行方向を向く（旋回の接線）
+	SetActorRotation(FRotator(0.f, OrbitPhase + 90.f, 0.f));
+
+	// --- 標的: 同時 1 体。失っていれば探す ---
+	AXGearPawn* T = Target.Get();
+	if (T && (T->IsDying()
+	          || FVector::Dist2D(T->GetActorLocation(), Center) / M2CM > V63::PHX_LoseRM))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[PHX] 枝 照射: 標的喪失 %s（%.0fm 超）→ 探索へ"),
+		       *T->GetName(), V63::PHX_LoseRM);
+		T = nullptr; Target = nullptr;
+	}
+	if (!T)
+	{
+		float Best = V63::PHX_SeekRM;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			AXGearPawn* C = *It;
+			if (!C || C == M || C->IsDying()) { continue; }
+			const float D = FVector::Dist2D(C->GetActorLocation(), Center) / M2CM;
+			if (D < Best) { Best = D; T = C; }
+		}
+		if (T)
+		{
+			Target = T;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PHX] 枝 探索 → 照射（終了条件: 標的喪失）: %s を %.0fm で捕捉"),
+			       *T->GetName(), Best);
+		}
+	}
+	// --- 照射: 標的の**真上**へ灯を置き、真下へ落とす（足元が明るくなる = §2.2）---
+	if (T && Spot)
+	{
+		Spot->SetWorldLocation(T->GetActorLocation() + FVector(0.f, 0.f, V63::PHX_AltM * M2CM));
+		Spot->SetWorldRotation(FRotator(-90.f, 0.f, 0.f));
+		Spot->SetIntensity(V63::PHX_SpotLm);
+		LitSec += Dt;
+		LitLogT -= Dt;
+		if (LitLogT <= 0.f)
+		{
+			LitLogT = 2.0f;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PHX] 照射中: 標的=%s / 灯 %.0flm を高度 %.0fm から真下へ"
+			            " / 残り %.1fs / 🔴 効果は被発見のみ（HP・速度は不変）"),
+			       *T->GetName(), V63::PHX_SpotLm, V63::PHX_AltM, V63::PHX_DurSec - RoleT);
+		}
+	}
+	else if (Spot)
+	{
+		Spot->SetIntensity(0.f);
+	}
 }

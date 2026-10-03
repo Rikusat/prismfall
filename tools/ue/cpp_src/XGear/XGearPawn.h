@@ -326,6 +326,13 @@ public:
 	bool bPrevGKey = false;
 	// ===== v35 転倒 FLIP（docs/35 §2 = 第三の行動阻害。HP は削らない）=====
 	// 🔴 v63（docs/60 §1）: 執行報酬。**取得した瞬間に自動発動する**（発動操作は無い）。
+	// 🔴 v71 / docs/62 §1: **キルストリーク装備枠 1 つ**（機体に固定しない）。
+	//   執行報酬として落ちるのは、この 1 種のみ（§1.1 で「2 種から抽選」は廃止）。
+	//   解放状況の保存は docs/53 §2 待ちのため、本版は**全解放（CFG）**で運用する。
+	EXGearKsKind EquippedKs = static_cast<EXGearKsKind>(0);   // 既定 = 4WayGun（§1.3 初期装備）
+	bool bKsEquipLogged = false;
+	int32 KsRecommend = 0;              // §1.4 推奨（profile 由来）
+	EXGearKsKind EffectiveKs() const;   // 🔴 実効装備（cvar を毎回読む = 順序に依存しない）
 	void GrantKillstreak(EXGearKsKind Kind);
 	// §1.3 4WayGun の被弾効果 = 麻痺（減速 + 視界不良）。**HP は削らない**（初期 0）。
 	//   重ねがけは**延長のみ**で強度は加算しない（上限 GUN_ParalyzeCapS）。
@@ -748,3 +755,9 @@ private:
 	static float AngleFactorOf(const FXGearClashParty& Attacker, const FXGearClashParty& Defender);
 	static float PowerOf(const FXGearClashParty& Self, float AngleFactor, float SpinRelative);
 };
+
+// 🔴 v71 / docs/62 §4（C-24 の根治）: **HUD が描く対象と得点者の判定を同一の参照に統一する。**
+//   真因 = NotifyMobKill は `Killer->IsPlayerControlled()` でバナーを立てていたが、
+//   HUD は `GetOwningPawn()` を描いており、**両者が別の機体を指しうる**（docs/56 類型A）。
+//   → 「画面を所有している機体」を返す**唯一の入口**をここに置き、両側がこれだけを使う。
+XGEAR5_API class AXGearPawn* XGearLocalViewPawn(const class UWorld* W);

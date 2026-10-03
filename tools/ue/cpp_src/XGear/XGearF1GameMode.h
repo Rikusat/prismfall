@@ -12,6 +12,9 @@
 #include "XGearVSGameMode.h"
 #include "XGearF1GameMode.generated.h"
 
+// v71 docs/62 §1: 下層型つきで前方宣言する（UENUM が uint8 のため。付けないと C3433）
+enum class EXGearKsKind : uint8;
+
 UCLASS()
 class XGEAR5_API AXGearF1GameMode : public AXGearVSGameMode
 {
@@ -402,6 +405,7 @@ private:
 	int32 KsExecCount = 0;   // 執行の回数（= 落下すべき個数）
 	int32 KsDrop4Way = 0;
 	int32 KsDropFox = 0;
+	int32 KsDropPhx = 0;   // v71: 不死鳥枠（種別を分けて計上）
 	float PopShotT = 0.f;          // v62-16 ■4: 遅延スクショ
 	FString PopShotName;
 	int32 CapAirWorst = 0;                 // 1 試合の最悪同時残留数
@@ -541,7 +545,9 @@ private:
 public:
 	// 🔴 v25「ミイラ取りがミイラになる」: 執行地点にオーブを落とす。
 	//    強化したければ**誰かが執行された現場**へ行くしかない = 漁夫の利に物理的な危険を伴わせる
-	void DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHAR* Why);
+	// 🔴 v71 / docs/62 §1.1: 落ちる種別は**執行者の装備**（抽選を廃止）
+	void DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHAR* Why,
+	                EXGearKsKind KsDropKind = static_cast<EXGearKsKind>(0));
 private:
 	void SpawnMineAt(const FVector& Loc, const FString& Tag);
 	void TickLaps(float Dt);

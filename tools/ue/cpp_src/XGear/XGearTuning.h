@@ -1974,6 +1974,16 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float PHX_FlapHz       = 2.2f;   // 羽ばたきの周期[Hz]
 		constexpr float PHX_FlapDeg      = 34.f;   // 翼の振り角
 		constexpr float PHX_BodySpanM    = 1.6f;
+		// 🔴 v71 / docs/62 §2 不死鳥（監視鴉）= **光で所在を暴く**。ダメージ・デバフなし。
+		constexpr float PHX_AltM         = 25.0f;  // 旋回高度（§2.2）
+		constexpr float PHX_OrbitRM      = 18.0f;  // 召喚者まわりの旋回半径
+		constexpr float PHX_OrbitDegPerS = 42.f;   // 旋回角速度
+		constexpr float PHX_DurSec       = 20.0f;  // 持続（§2.2）
+		constexpr float PHX_SeekRM       = 70.0f;  // 標的を探す半径
+		constexpr float PHX_LoseRM       = 95.0f;  // 標的喪失（枝の終了条件）
+		constexpr float PHX_SpotLm       = 42000.f;// 照射（実ライト。足元が明るくなる強さ）
+		constexpr float PHX_SpotOuterDeg = 26.f;
+		constexpr float PHX_SpotRM       = 42.0f;  // 減衰半径（25m 上空 → 地面まで届く）
 
 		// ---- §2 セムテックス改（docs/60 §2）----
 		constexpr float SMTX_RangeMul    = 2.0f;   // 投擲距離 ×2（高い放物線）

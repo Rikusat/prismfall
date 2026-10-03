@@ -899,7 +899,21 @@ void AXGearHUD::DrawHUD()
 
 	APawn* Own = GetOwningPawn();
 	const FVector Eye = Own ? Own->GetActorLocation() : FVector::ZeroVector;
-	AXGearPawn* P = Cast<AXGearPawn>(Own);
+	// 🔴 v71 / docs/62 §4（C-24 根治）: 得点者の判定と**同一の入口**で解決する。
+	//   以前は HUD だけ `GetOwningPawn()` を見ており、GameMode 側の判定と
+	//   別の機体を指しうる状態だった（docs/56 類型A）。食い違いは黙らせず出す。
+	AXGearPawn* P = XGearLocalViewPawn(GetWorld());
+	if (P != Cast<AXGearPawn>(Own))
+	{
+		static double sLastMis = 0.0;
+		if (FPlatformTime::Seconds() - sLastMis > 2.0)
+		{
+			sLastMis = FPlatformTime::Seconds();
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SCOREPOP] 🔴 HUD 側の食い違い: GetOwningPawn=%s / 統一参照=%s"),
+			       Own ? *Own->GetName() : TEXT("なし"), P ? *P->GetName() : TEXT("なし"));
+		}
+	}
 	AActor* Lock = P ? P->GetLockTarget() : nullptr;
 
 	// --- ネームプレート（docs/21 G-6: 種別色分け / v8.1: ロック対象は ▶名前◀） ---
@@ -993,6 +1007,20 @@ void AXGearHUD::DrawHUD()
 		DrawBar(24.f, Canvas->SizeY - 70.f, 170.f, 7.f, P->HPn(),
 		        P->HPn() < 0.35f ? WarnC() : FColor(90, 230, 120), FColor(15, 15, 20, 200));
 		DrawWarnings(P);
+	// 🔴 v71 / docs/62 §4: 「撮影要求 7 / 描画到達 0」だったので、
+	//   **この行まで来ているのか**を先に測る（来ていないなら原因は上流の早期 return）。
+	{
+		static double sLastReach = 0.0;
+		if (FPlatformTime::Seconds() - sLastReach > 2.0)
+		{
+			sLastReach = FPlatformTime::Seconds();
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SCOREPOP] HUD 描画経路に到達: P=%s / CaptureBannerT=%.2f / 文字列=\"%s\""),
+			       P ? *P->GetName() : TEXT("**null**"),
+			       P ? P->CaptureBannerT : -1.f,
+			       P ? *P->CaptureBannerText : TEXT(""));
+		}
+	}
 	DrawCaptureBanner(this, Canvas, P);   // v43 §6b 捕獲バナー
 		return;
 	}

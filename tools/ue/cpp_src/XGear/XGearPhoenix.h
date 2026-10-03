@@ -52,6 +52,21 @@ protected:
 	float LogT = 0.f;
 	float TipTravelSum = 0.f; int32 TipN = 0; float TipMax = 0.f;
 
+	// 🔴 v71 / docs/62 §2: 監視鴉の役割（索敵 = 光で所在を暴く。ダメージ・デバフなし）
+public:
+	void BeginRole(class AXGearPawn* InOwner);   // 取得で召喚 → 上空 25m を旋回
+protected:
+	void TickRole(float Dt);
+	void EndRole(const TCHAR* Why);              // 枝の終了条件（標的喪失/持続切れ/召喚者消滅）
+	bool bRoleActive = false;
+	float RoleT = 0.f;          // 経過（持続 20s）
+	float OrbitPhase = 0.f;     // 旋回角
+	float LitSec = 0.f;         // 照射のべ秒（実測）
+	float LitLogT = 0.f;
+	TWeakObjectPtr<class AXGearPawn> Master;
+	TWeakObjectPtr<class AXGearPawn> Target;     // 同時照射は 1 体
+	UPROPERTY() TObjectPtr<class USpotLightComponent> Spot = nullptr;
+
 	void SetupWings();
 	void TickFlap(float Dt);
 };
