@@ -649,31 +649,16 @@ static FAutoConsoleVariableRef CVarXGearKsEquip(
 	TEXT("v71 docs/62 §1: 自機の装備 0=4WayGun 1=Foxhound 2=Phoenix / -1=推奨"), ECVF_Cheat);
 
 // 🔴 §1.4 推奨（**強制ではない**。個性の示唆）。profile の Id で引く。
-//
-// 🔴 [F] docs とコードの不一致（Ric 裁定を要する）:
-//   docs/62 §1.4 は SHADE・CHASER・HAULER・VANGUARD・BASTION を挙げるが、
-//   **実在する profile は BALANCE / GUNNER / RANGER / SCOUT / SPRINTER / WARDEN** で、
-//   重なるのは GUNNER だけだった（実測）。docs の名前だけで書くと推奨が**一度も出ない**。
-//   → docs の名前は**そのまま残した上で**、実在 profile には**役割の意図**で写した:
-//        速い/索敵系（SPRINTER・SCOUT）  → 不死鳥（索敵）   ← SHADE・CHASER の意図
-//        重い/前衛系（WARDEN・RANGER）   → 狐（追尾）       ← HAULER・VANGUARD の意図
-//        射撃/万能系（GUNNER・BALANCE）  → 4WayGun（面制圧）← GUNNER・BASTION の意図
-//   🔴 これは**暫定の写像**。正しい機体名は Ric に確認する（勝手に docs を書き換えない）。
-// 🔴 v71: 装備は**使う時点で解決する**。`ApplyProfile` は BeginPlay(t=0) に走るが、
-//   `-ExecCmds` の cvar 適用は**その後**なので、そこで固めると cvar が効かない
-//   （v67b の Warden で踏んだのと同じ順序の罠）。
+//   docs/62 §1.4（**v72 でディレクター裁定により実在名へ訂正済み**）:
+//     SCOUT・SPRINTER → 不死鳥（索敵） / WARDEN・BALANCE → 狐（追尾）
+//     GUNNER・RANGER  → 4WayGun（面制圧）
 int32 GXGearKsAllUnlockedRef() { return GXGearKsAllUnlocked; }
 int32 GXGearKsEquipRef() { return GXGearKsEquip; }
 int32 XGearKsRecommendFor(const FString& ProfileId)
 {
-	// docs/62 §1.4 の名前（将来 profile 名が揃ったときはこちらが効く）
-	if (ProfileId.Contains(TEXT("SHADE")) || ProfileId.Contains(TEXT("CHASER")))    { return 2; }
-	if (ProfileId.Contains(TEXT("HAULER")) || ProfileId.Contains(TEXT("VANGUARD"))) { return 1; }
-	if (ProfileId.Contains(TEXT("BASTION")))                                        { return 0; }
-	// 実在 profile への暫定写像（上記 [F]）
-	if (ProfileId.Contains(TEXT("SPRINTER")) || ProfileId.Contains(TEXT("SCOUT")))  { return 2; }
-	if (ProfileId.Contains(TEXT("WARDEN")) || ProfileId.Contains(TEXT("RANGER")))   { return 1; }
-	return 0;   // GUNNER・BALANCE ほか
+	if (ProfileId.Contains(TEXT("SCOUT")) || ProfileId.Contains(TEXT("SPRINTER"))) { return 2; }
+	if (ProfileId.Contains(TEXT("WARDEN")) || ProfileId.Contains(TEXT("BALANCE")))  { return 1; }
+	return 0;   // GUNNER・RANGER
 }
 const TCHAR* XGearKsKindLabel(int32 K)
 {

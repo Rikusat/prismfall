@@ -1007,23 +1007,27 @@ void AXGearHUD::DrawHUD()
 		DrawBar(24.f, Canvas->SizeY - 70.f, 170.f, 7.f, P->HPn(),
 		        P->HPn() < 0.35f ? WarnC() : FColor(90, 230, 120), FColor(15, 15, 20, 200));
 		DrawWarnings(P);
-	// 🔴 v71 / docs/62 §4: 「撮影要求 7 / 描画到達 0」だったので、
-	//   **この行まで来ているのか**を先に測る（来ていないなら原因は上流の早期 return）。
+		DrawCaptureBanner(this, Canvas, P);   // v43 §6b 捕獲バナー（フォールバック側）
+		return;
+	}
+	// 🔴 v72 / C-24 の**真因**（v71 の結論を訂正する）:
+	//   canvas HUD は**走っていた**。`DrawCaptureBanner` の呼び出しが
+	//   **`GXGearHudV17 == 0` のフォールバック分岐の中にしか無く**、その直後に return
+	//   していたため、**既定の v17 HUD では一度も描かれなかった**。
+	//   ＝ docs/56 類型B（在る vs 効く）の分岐版。「HUD が走っていない」ではなく
+	//     「走っているが、その行に**到達しない枝**に置かれていた」。
+	//   → 通常経路でも描く。到達を測るログも通常経路へ移す。
 	{
 		static double sLastReach = 0.0;
-		if (FPlatformTime::Seconds() - sLastReach > 2.0)
+		if (P && P->CaptureBannerT > 0.f && FPlatformTime::Seconds() - sLastReach > 0.5)
 		{
 			sLastReach = FPlatformTime::Seconds();
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[SCOREPOP] HUD 描画経路に到達: P=%s / CaptureBannerT=%.2f / 文字列=\"%s\""),
-			       P ? *P->GetName() : TEXT("**null**"),
-			       P ? P->CaptureBannerT : -1.f,
-			       P ? *P->CaptureBannerText : TEXT(""));
+			       TEXT("[SCOREPOP] HUD 描画経路に到達（v17 通常経路）: P=%s / T=%.2f / 文字列=\"%s\""),
+			       *P->GetName(), P->CaptureBannerT, *P->CaptureBannerText);
 		}
 	}
-	DrawCaptureBanner(this, Canvas, P);   // v43 §6b 捕獲バナー
-		return;
-	}
+	DrawCaptureBanner(this, Canvas, P);   // 🔴 v72: 通常経路でも描く（C-24 の是正）
 	DrawStatusPanel(P);
 	DrawSessionBar(P);
 	DrawRadar(P);

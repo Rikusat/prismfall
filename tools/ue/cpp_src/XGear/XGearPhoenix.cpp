@@ -101,6 +101,21 @@ static FAutoConsoleVariableRef CVarXGearPhxSkelParent(
 	TEXT("xgear.PhxSkelParent"), GXGearPhxSkelParent,
 	TEXT("v69 逆向き対照: 不死鳥の Skel の親 0=SceneComponent / 1=StaticMeshComponent"), ECVF_Cheat);
 
+// 🔴 v72 §3: 床 400.0ms の A/B 用。灯の強度倍率（1.0 = 製品 / 0 = 消灯）。
+//   「照射が原因か」を**消して測る**ための対照であり、既定は製品値のまま。
+// 🔴 v72 §4 撮影リグ: 照射先を**召喚者自身**にする（1 = 自機を照らす）。
+//   「照らされた側の足元が明るくなる」(docs/62 §2.2) を**カメラの前で**示すためのもの。
+//   🔴 製品挙動ではない（既定 0）。敵を照らす本来の挙動は不変。
+static int32 GXGearPhxLightSelf = 0;
+static FAutoConsoleVariableRef CVarXGearPhxLightSelf(
+	TEXT("xgear.PhxLightSelf"), GXGearPhxLightSelf,
+	TEXT("v72 §4 撮影: 1=召喚者自身を照らす（照らされる側の足元を撮る）"), ECVF_Cheat);
+
+static float GXGearPhxLightMul = 1.0f;
+static FAutoConsoleVariableRef CVarXGearPhxLightMul(
+	TEXT("xgear.PhxLightMul"), GXGearPhxLightMul,
+	TEXT("v72 §3: 不死鳥の灯の倍率（1.0=製品 / 0=消灯。床の A/B 用）"), ECVF_Cheat);
+
 static const TCHAR* kPhxSK  = TEXT("/Game/XGear/AI/PHX_01/skel/SK_PHX_01.SK_PHX_01");
 static const TCHAR* kLunaSK = TEXT("/Game/XGear/AI/LUNA_01/skel/SK_LUNA_01.SK_LUNA_01");
 
@@ -462,8 +477,10 @@ void AXGearPhoenix::TickRole(float Dt)
 	SetActorRotation(FRotator(0.f, OrbitPhase + 90.f, 0.f));
 
 	// --- 標的: 同時 1 体。失っていれば探す ---
+	// 🔴 v72 §4 撮影リグ: 自機を標的に差し替える（既定 0 = 製品挙動）
+	if (GXGearPhxLightSelf != 0) { Target = M; }
 	AXGearPawn* T = Target.Get();
-	if (T && (T->IsDying()
+	if (GXGearPhxLightSelf == 0 && T && (T->IsDying()
 	          || FVector::Dist2D(T->GetActorLocation(), Center) / M2CM > V63::PHX_LoseRM))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[PHX] 枝 照射: 標的喪失 %s（%.0fm 超）→ 探索へ"),
@@ -493,7 +510,7 @@ void AXGearPhoenix::TickRole(float Dt)
 	{
 		Spot->SetWorldLocation(T->GetActorLocation() + FVector(0.f, 0.f, V63::PHX_AltM * M2CM));
 		Spot->SetWorldRotation(FRotator(-90.f, 0.f, 0.f));
-		Spot->SetIntensity(V63::PHX_SpotLm);
+		Spot->SetIntensity(V63::PHX_SpotLm * GXGearPhxLightMul);
 		LitSec += Dt;
 		LitLogT -= Dt;
 		if (LitLogT <= 0.f)
