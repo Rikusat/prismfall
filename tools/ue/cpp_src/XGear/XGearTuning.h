@@ -2437,10 +2437,16 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 // 🔴 v78 §1: 溜め込みの可視化 =「床を照らす」→「**機体が光る**」へ変更
 namespace V78
 {
-	constexpr float HoardEmissiveAdd = 2.2f;   // 満量で基準の 3.2 倍まで（1 + 2.2）
-	constexpr float HoardPulseFrom   = 0.55f;  // この K から脈動を始める（高 pt 帯のみ）
-	constexpr float HoardPulseHz     = 1.6f;
-	constexpr float HoardPulseAmp    = 0.28f;
+	// 🔴 v79 の実測で判ったこと: 機体の明部は**基準 ×12 の時点で飽和**している
+	//   （gear95 が 232〜234 で一定）。したがって **上へ振っても一切見えない**。
+	//   → 脈動は **下へ振る**（基準から谷を作る）。
+	//     ・0pt は K=0 で脈動しないので**基準のまま = ベースライン不変**
+	//     ・高 pt ほど谷が深く・速くなる = 遠くからでも「脈打っている」と読める
+	constexpr float HoardEmissiveAdd = 0.0f;   // 🔴 上方向は使わない（飽和して無意味）
+	constexpr float HoardPulseFrom   = 0.25f;  // この K から脈動を始める
+	constexpr float HoardPulseHzLo   = 0.9f;   // K=最小のときの周期
+	constexpr float HoardPulseHzHi   = 2.4f;   // K=1 のときの周期（速いほど「溜めている」）
+	constexpr float HoardPulseDepth  = 0.80f;  // 🔴 谷の深さ（K=1 で基準の 20% まで落ちる）
 }
 
 // 🔴 v77 / docs/63: オーブ経済とキルストリーク・ツリー

@@ -429,6 +429,15 @@ static FAutoConsoleVariableRef CVarXGearKsTest(
 // 🔴 v78 §2: 床 394.5ms の A/B 用。溜め込みライトの倍率（1=v77 のまま / 0=消灯）。
 //   🔴 本ライトは §1 で**廃止**するが、廃止前に**寄与を測って**から消す
 //   （「消したら直った」で終わらせず、原因を数字で残す）。
+// 🔴 v79 §1 検証: 並べ替えの反映を無人ランで示すリグ。
+//   例 `xgear.StoreSwap 15` = 段1 と段5 を入れ替える（1 始まり）。
+//   🔴 キー打鍵は無人ランで押せないため**入口はリグだが、
+//     呼ぶ先は B/Q/E と同じ `StoreSwap`**（ロジックは実経路）。
+static int32 GXGearStoreSwap = 0;
+static FAutoConsoleVariableRef CVarXGearStoreSwap(
+	TEXT("xgear.StoreSwap"), GXGearStoreSwap,
+	TEXT("v79: 2 桁で段を入替（例 15 = 段1↔段5）/ 0=無効"), ECVF_Cheat);
+
 static float GXGearHoardLitMul = 1.f;
 static FAutoConsoleVariableRef CVarXGearHoardLitMul(
 	TEXT("xgear.HoardLitMul"), GXGearHoardLitMul,
@@ -3172,13 +3181,18 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			HoardLit = nullptr;
 		}
 		HoardK = FMath::Clamp(KsPtCur / V77::HoardFullPt, 0.f, 1.f);
-		// 高 pt 帯だけ脈動（遠くからも「溜めている」と読める / 低 pt では静か）
+		// 🔴 v79: 脈動は**下へ振る**（上は飽和して見えない = 実測）。
+		//   振幅・周期とも pt に比例させ、溜め込むほど**深く速く**脈打つ。
 		float Pulse = 1.f;
 		if (HoardK > V78::HoardPulseFrom)
 		{
-			HoardPulseT += DeltaSeconds * V78::HoardPulseHz * 2.f * PI;
-			const float A = (HoardK - V78::HoardPulseFrom) / FMath::Max(0.01f, 1.f - V78::HoardPulseFrom);
-			Pulse = 1.f + V78::HoardPulseAmp * A * FMath::Sin(HoardPulseT);
+			const float A = (HoardK - V78::HoardPulseFrom)
+				/ FMath::Max(0.01f, 1.f - V78::HoardPulseFrom);
+			const float Hz = FMath::Lerp(V78::HoardPulseHzLo, V78::HoardPulseHzHi, A);
+			HoardPulseT += DeltaSeconds * Hz * 2.f * PI;
+			// sin を 0..1 にして「基準 → 谷」へ落とす（1 を超えない = 飽和側へ行かない）
+			const float S01 = 0.5f + 0.5f * FMath::Sin(HoardPulseT);
+			Pulse = 1.f - V78::HoardPulseDepth * A * S01;
 		}
 		HoardEmissiveMul = (1.f + V78::HoardEmissiveAdd * HoardK) * Pulse;
 		// 🔴 v78 実測の是正: エミッシブの適用は `TickStealth`（消灯処理）の中にしかなく、
@@ -3199,6 +3213,23 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				// 🔴 「書いた」ではなく「**入っている**」を読み戻して確かめる（docs/56 類型B）。
 				float ReadBack = -1.f;
 				if (GearMid) { ReadBack = GearMid->K2_GetScalarParameterValue(TEXT("GearEmissiveMul")); }
+				// 🔴 v79 §1: **測定窓を推測で置かない**。自機を画面へ射影して座標を出す。
+				//   v78/v79 の A/B はすべて窓が路面のストライプと HUD 文字を見ており、
+				//   そこから出た「飽和が真因」も含めて**結論が無効**だった。
+				if (APlayerController* PC2 = Cast<APlayerController>(GetController()))
+				{
+					FVector2D SP;
+					int32 VX = 0, VY = 0;
+					PC2->GetViewportSize(VX, VY);
+					if (PC2->ProjectWorldLocationToScreen(GetActorLocation(), SP))
+					{
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[KSPT-WIN] 自機の画面座標 = (%.0f, %.0f) / 画面 %dx%d"
+						            " → 正規化 (%.3f, %.3f)"),
+						       SP.X, SP.Y, VX, VY,
+						       VX ? SP.X / float(VX) : -1.f, VY ? SP.Y / float(VY) : -1.f);
+					}
+				}
 				UE_LOG(LogTemp, Warning,
 				       TEXT("[KSPT] 溜め込み発光（機体）: 現在 %.2fpt → K=%.2f →"
 				            " **エミッシブ ×%.2f**（脈動 ×%.2f / 基準 ×%.1f）"
@@ -3216,6 +3247,22 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		const float G = GXGearKsPtGive;
 		GXGearKsPtGive = 0.f;
 		AddKsPt(G, TEXT("xgear.KsPtGive"));
+	}
+	// 🔴 pt 付与の**後**に並べ替えを処理する（使用可否を同じ tick で示すため）
+	// 🔴 v79: ストア並べ替えのリグ（押すたびに 1 回）
+	if (GXGearStoreSwap > 0 && Cast<APlayerController>(GetController()))
+	{
+		const int32 Code = GXGearStoreSwap;
+		GXGearStoreSwap = 0;
+		StoreSwap(Code / 10 - 1, Code % 10 - 1, TEXT("xgear.StoreSwap"));
+		// 🔴 反映の実測: 入替後の「段 → 中身 → 使用可否」を全段ぶん出す
+		for (int32 i = 0; i < V77::TierN; ++i)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[STORE] 反映確認 段%d: コスト **%.0fpt** / 中身 **%s** / 現在 %.2fpt → %s"),
+			       i + 1, KsTierCostEff(i), XGearKsTierName(KsTierKind[i]), KsPtCur,
+			       (KsPtCur >= KsTierCostEff(i)) ? TEXT("**使用可**") : TEXT("使用不可"));
+		}
 	}
 	// 🔴 v76: 即時発動（実走用）。押すたびに 1 回だけ発動して自分で 0 へ戻す。
 	if (GXGearKsNow != 0 && Cast<APlayerController>(GetController()))
@@ -4099,6 +4146,36 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	// v35 docs/35: **G = セムテックス**（長押し = 飛距離調整 15〜40m / 離す = 投擲）
 	// 🔴 v48 §4: **G = 保持アイテムの使用に統一**（セムテックス/マッシュは同じ保持枠・1 個）。
 	//   マッシュ = 押した瞬間にカーソル方向へ直進射出（放物線のセムテックスと軌道で差別化）。
+	// 🔴 v79 / docs/63 §5: **ストア（B）**。タイトルからもゲーム中からも開く。
+	//   🔴 **開いている間も試合は進む**（時間を止めない = §5）。
+	//   操作: B 開閉 / 1〜5 でカーソル / Q・E で左右の段と入れ替え。
+	//   🔴 タグは増やさない。ストアは**自機の情報に限る**。
+	if (PC->WasInputKeyJustPressed(EKeys::B))
+	{
+		bStoreOpen = !bStoreOpen;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[STORE] %s（🔴 時間は止めない = 開いている間も試合は進む）"),
+		       bStoreOpen ? TEXT("開いた") : TEXT("閉じた"));
+	}
+	if (bStoreOpen)
+	{
+		static const FKey NumK2[5] = { EKeys::One, EKeys::Two, EKeys::Three,
+		                               EKeys::Four, EKeys::Five };
+		for (int32 i = 0; i < V77::TierN; ++i)
+		{
+			if (PC->WasInputKeyJustPressed(NumK2[i])) { StoreCursor = i; }
+		}
+		if (PC->WasInputKeyJustPressed(EKeys::Q) && StoreCursor > 0)
+		{
+			StoreSwap(StoreCursor, StoreCursor - 1, TEXT("ストア Q"));
+			--StoreCursor;
+		}
+		if (PC->WasInputKeyJustPressed(EKeys::E) && StoreCursor < V77::TierN - 1)
+		{
+			StoreSwap(StoreCursor, StoreCursor + 1, TEXT("ストア E"));
+			++StoreCursor;
+		}
+	}
 	// 🔴 v77 / docs/63 §1・§3.2: **ブレード(V)・マッシュ(G) は廃止**し、
 	//   両者はキルストリーク・ツリーの最下段へ移した。
 	//   G は**ツリーの統一発射キー**になる（在庫がある限り連打できる = §3.2）。
@@ -4108,7 +4185,7 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		{
 			static const FKey NumK[5] = { EKeys::One, EKeys::Two, EKeys::Three,
 			                              EKeys::Four, EKeys::Five };
-			if (PC->WasInputKeyJustPressed(NumK[i]) && KsTierSel != i)
+			if (!bStoreOpen && PC->WasInputKeyJustPressed(NumK[i]) && KsTierSel != i)
 			{
 				KsTierSel = i;
 				UE_LOG(LogTemp, Warning, TEXT("[KSPT] 段を %d に切替（%s / コスト %.0fpt）"),
@@ -8309,7 +8386,7 @@ bool AXGearPawn::TryFireTier(int32 Tier, const TCHAR* Why)
 	KsPtCur -= Cost;
 	KsPtSpent += Cost;
 	++KsFireN;
-	const int32 Kind = V77::TierKind[Ti];
+	const int32 Kind = KsTierKind[Ti];   // 🔴 v79: ストアの並べ替えを反映
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[KSPT] %s **段%d 発射**（%s / コスト %.1fpt%s）→ 残り **%.2fpt**（%s）"),
 	       *GetName(), Ti + 1, XGearKsTierName(Kind), Cost,
@@ -8324,6 +8401,21 @@ bool AXGearPawn::TryFireTier(int32 Tier, const TCHAR* Why)
 	default: GrantKillstreak(static_cast<EXGearKsKind>(2)); break;  // 不死鳥
 	}
 	return true;
+}
+
+// 🔴 v79 / docs/63 §5: ストアの並べ替え。段 A と段 B の中身を入れ替える。
+//   🔴 コストは**段に紐づく**ので、入れ替えると使用可否がそのまま変わる（= 検証点）。
+void AXGearPawn::StoreSwap(int32 A, int32 B, const TCHAR* Why)
+{
+	using namespace XGearTuning;
+	if (A < 0 || B < 0 || A >= V77::TierN || B >= V77::TierN || A == B) { return; }
+	const int32 Tmp = KsTierKind[A];
+	KsTierKind[A] = KsTierKind[B];
+	KsTierKind[B] = Tmp;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[STORE] 並べ替え: 段%d(%.0fpt)=**%s** ↔ 段%d(%.0fpt)=**%s**（%s）"),
+	       A + 1, float(V77::TierCost[A]), XGearKsTierName(KsTierKind[A]),
+	       B + 1, float(V77::TierCost[B]), XGearKsTierName(KsTierKind[B]), Why);
 }
 
 // §2.3 執行されると**現在 pt の半分**を死体オーブとして落とす（溜め込みは賭け）

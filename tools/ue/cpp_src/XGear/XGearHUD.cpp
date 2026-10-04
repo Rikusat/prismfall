@@ -1030,6 +1030,7 @@ void AXGearHUD::DrawHUD()
 			       *P->GetName(), P->CaptureBannerT, *P->CaptureBannerText);
 		}
 	}
+	DrawStore(P);        // 🔴 v79 docs/63 §5: ストア（B で開閉・時間は止めない）
 	DrawCaptureBanner(this, Canvas, P);   // 🔴 v72: 通常経路でも描く（C-24 の是正）
 	DrawStatusPanel(P);
 	DrawSessionBar(P);
@@ -1097,6 +1098,40 @@ static int32 GXGearGaugePos = 1;   // 0=中央下部 / 1=右下（既定）/ 2=�
 static FAutoConsoleVariableRef CVarXGearGaugePos(
 	TEXT("xgear.GaugePos"), GXGearGaugePos,
 	TEXT("v40 §1 射撃ゲージの配置: 0=中央下部(旧) / 1=右下(既定) / 2=左下 / 3=右中"), ECVF_Cheat);
+
+// 🔴 v79 / docs/63 §5: ストア。段への割り当て（並べ替え）を行う。
+//   🔴 **開いている間も試合は進む**（時間を止めない）。
+//   🔴 タグは増やさない — 出すのは**自機の段構成だけ**で、他機の情報は一切出さない。
+void AXGearHUD::DrawStore(AXGearPawn* P)
+{
+	using namespace XGearTuning;
+	if (!P || !P->bStoreOpen || !Canvas) { return; }
+	UFont* F = GEngine->GetSmallFont();
+	const float W = 300.f, RowH = 20.f;
+	const float H = RowH * (V77::TierN + 2) + 12.f;
+	const float X = Canvas->SizeX * 0.5f - W * 0.5f;
+	const float Y = Canvas->SizeY * 0.28f;
+	DrawRect(FLinearColor(FColor(10, 12, 18, 215)), X, Y, W, H);
+	DrawText(TEXT("STORE  —  1〜5 選択 / Q・E 入替 / B 閉じる"),
+	         FLinearColor(FColor(255, 215, 120)), X + 10.f, Y + 6.f, F);
+	DrawText(TEXT("（試合は進行中）"), FLinearColor(FColor(150, 160, 180)),
+	         X + 10.f, Y + 6.f + RowH, F);
+	for (int32 i = 0; i < V77::TierN; ++i)
+	{
+		const float RY = Y + 8.f + RowH * (i + 2);
+		const bool bCur = (P->StoreCursor == i);
+		const bool bUsable = (P->KsPtCur >= P->KsTierCostEff(i));
+		if (bCur)
+		{
+			DrawRect(FLinearColor(FColor(40, 60, 90, 180)), X + 6.f, RY - 2.f, W - 12.f, RowH);
+		}
+		const FString Row = FString::Printf(TEXT("%s 段%d   %2dpt   %s"),
+			bCur ? TEXT("▶") : TEXT("  "), i + 1, V77::TierCost[i],
+			XGearKsTierName(P->KsTierKind[i]));
+		DrawText(Row, FLinearColor(bUsable ? FColor(255, 235, 170) : FColor(120, 128, 145)),
+		         X + 10.f, RY, F);
+	}
+}
 
 void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 {
@@ -1204,7 +1239,7 @@ void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 		float PW = 0.f, PH = 0.f;
 		GetTextSize(PtS, PW, PH, F);
 		const FString SelS = FString::Printf(TEXT("%d. %s"),
-			P->KsTierSel + 1, XGearKsTierName(V77::TierKind[P->KsTierSel]));
+			P->KsTierSel + 1, XGearKsTierName(P->KsTierKind[P->KsTierSel]));
 		float SW = 0.f, SH = 0.f;
 		GetTextSize(SelS, SW, SH, F);
 		const float TopY = CY - RP - 14.f - PH - SH;

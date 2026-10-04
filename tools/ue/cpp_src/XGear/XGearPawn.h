@@ -340,6 +340,13 @@ public:
 	float KsPtCur = 0.f;        // 現在 pt
 	float KsPtTotal = 0.f;      // 累計 pt（減らない）
 	int32 KsTierSel = 0;        // §3.2 選択中の段（既定 = 直前に選んだ段 / §7）
+	// 🔴 v79 / docs/63 §5: **段への割り当てはプレイヤーが決める**（ストアで並べ替え）。
+	//   コストは**段に紐づく**ので、ここを入れ替えると「安い段に強い物」も作れる。
+	//   既定は §3.1 のセオリー（ブレード 2 → マッシュ 5 → 4WayGun 8 → 狐 10 → 不死鳥 15）。
+	int32 KsTierKind[5] = { 0, 1, 2, 3, 4 };
+	bool bStoreOpen = false;    // §5 ストア（🔴 開いていても時間は止めない）
+	int32 StoreCursor = 0;      // 並べ替えのカーソル
+	void StoreSwap(int32 A, int32 B, const TCHAR* Why);
 	float RevengeT = 0.f;       // §4(a) 報復割引の残り秒
 	// 収支の census（🔴 種別を分けて計上・合算で隠さない）
 	float KsPtGained = 0.f;     // 獲得のべ

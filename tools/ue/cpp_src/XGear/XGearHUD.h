@@ -48,6 +48,7 @@ private:
 	void DrawRanking(AXGearPawn* P);        // 右下: 上位3 + 自分（**Guardian を含めない** = Ric 裁定）
 	void DrawActionBar(AXGearPawn* P);      // 左下: Shift/Space/C/E/R/B と CD
 	void DrawWarnings(AXGearPawn* P);       // 中央下: VULNERABLE 等（R-3 の死守分）
+	void DrawStore(class AXGearPawn* P);   // v79 docs/63 §5
 	void DrawShotGauge(AXGearPawn* P);      // v35 §3: スピードメーター型 射撃ゲージ（docs/36）
 	void DrawCrosshair(AXGearPawn* P);      // v35 §1: カーソル照準の照星（画面中央）
 	void DrawGearSelect(AXGearPawn* P);     // v40 §3: リスポーン/開始の機体選択（名 + 三軸バー）
