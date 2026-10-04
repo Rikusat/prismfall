@@ -355,8 +355,12 @@ public:
 	void NoteKsReceived();                        // §4(a) 受けた側に割引を付ける
 	int32 KsBurstShots() const;                   // §6.3 累計 pt → 2〜5 連
 	float KsSpeedMul() const;                     // §6.2 累計 pt → 最大 +8%
-	UPROPERTY() TObjectPtr<class UPointLightComponent> HoardLit = nullptr;   // §6.1
+	UPROPERTY() TObjectPtr<class UPointLightComponent> HoardLit = nullptr;   // v77 の床ライト（v78 で廃止）
 	float HoardLogT = 0.f;
+	// 🔴 v78 §1: 溜め込みは**機体のエミッシブ**で語る（床ではない）
+	float HoardK = 0.f;              // 現在 pt / 満量
+	float HoardEmissiveMul = 1.f;    // 機体エミッシブの倍率（脈動込み）
+	float HoardPulseT = 0.f;
 	void GrantKillstreak(EXGearKsKind Kind);
 	// §1.3 4WayGun の被弾効果 = 麻痺（減速 + 視界不良）。**HP は削らない**（初期 0）。
 	//   重ねがけは**延長のみ**で強度は加算しない（上限 GUN_ParalyzeCapS）。

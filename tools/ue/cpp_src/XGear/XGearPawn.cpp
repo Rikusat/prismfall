@@ -426,6 +426,14 @@ static FAutoConsoleVariableRef CVarXGearKsTest(
 //     `xgear.KsEquip 1`（狐）/ `2`（不死鳥）→ `xgear.KsNow 1`
 //   `xgear.KsTest` は**セッション秒の指定**で実走中には使いにくかった（時刻を待つ必要がある）。
 // 🔴 v77: 実走・検証用の pt 付与（Ric 実走手順にも使う）。既定 0 = 何もしない。
+// 🔴 v78 §2: 床 394.5ms の A/B 用。溜め込みライトの倍率（1=v77 のまま / 0=消灯）。
+//   🔴 本ライトは §1 で**廃止**するが、廃止前に**寄与を測って**から消す
+//   （「消したら直った」で終わらせず、原因を数字で残す）。
+static float GXGearHoardLitMul = 1.f;
+static FAutoConsoleVariableRef CVarXGearHoardLitMul(
+	TEXT("xgear.HoardLitMul"), GXGearHoardLitMul,
+	TEXT("v78 §2: 溜め込みライトの倍率（床の A/B 用・1=v77 / 0=消灯）"), ECVF_Cheat);
+
 static float GXGearKsPtGive = 0.f;
 static FAutoConsoleVariableRef CVarXGearKsPtGive(
 	TEXT("xgear.KsPtGive"), GXGearKsPtGive,
@@ -3151,37 +3159,54 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	// 🔴 v63 検証リグ: 執行報酬 2 種 + セムテックスを順に強制（自機のみ）
 	// 🔴 v77 / docs/63 §4(a): 報復割引の減衰
 	if (RevengeT > 0.f) { RevengeT = FMath::Max(0.f, RevengeT - DeltaSeconds); }
-	// 🔴 v77 / docs/63 §6.1: **溜め込みの可視化**（現在 pt 連動 = 例外）。
-	//   実ライトで足元を照らす。🔴 円盤メッシュ・幾何形の光は使わない（docs/13 §25/§25z）。
-	//   溜め込んでいる機体は**光で狙われる**（§4c）= 情報は光で語る。
+	// 🔴 v78 §1（Ric 裁定）: **溜め込みの可視化は「床を照らす」から「機体が光る」へ変更**。
+	//   v77 は実ライトで足元を照らしたが、床は既に多数の光源で混んでおり
+	//   13,067lm 出しても画は **1.01 倍**（= 埋もれる）。
+	//   🔴 伝えたいのは「この機体は多く持っている」という**機体の属性**なので、
+	//     床ではなく**機体自身のエミッシブ**を強める（自機色）。高 pt 帯では脈動を足す。
+	//   🔴 球体・円盤・幾何形の光は使わない（docs/13 §20/§25/§25z）= 既存の機体材質を強めるだけ。
 	{
-		if (!HoardLit)
+		if (HoardLit)   // v77 の床ライトは廃止（残骸を残さない）
 		{
-			HoardLit = NewObject<UPointLightComponent>(this, TEXT("HoardLit"));
-			HoardLit->SetupAttachment(RootComponent);
-			HoardLit->RegisterComponent();
-			HoardLit->SetCastShadows(false);
-			HoardLit->SetAttenuationRadius(V77::HoardRM * M2CM);
-			// 🔴 v77 実測の是正: 初版は Z−40cm に置いたが、そこは**地面より下**で
-			//   13,067lm 出していても画が 0.99 倍（= 何も照らしていなかった）。
-			//   機体の**上**に置き、周囲の床へ光を落とす（= 足元が明るくなる / §6.1）。
-			HoardLit->SetRelativeLocation(FVector(0.f, 0.f, 90.f));
+			HoardLit->DestroyComponent();
+			HoardLit = nullptr;
 		}
-		const float K = FMath::Clamp(KsPtCur / V77::HoardFullPt, 0.f, 1.f);
-		const float Lm = FMath::Lerp(V77::HoardLmAtZero, V77::HoardLmAtFull, K);
-		HoardLit->SetIntensity(Lm);
-		HoardLit->SetLightColor(GetTintColor().ToFColor(true));
-		// 🔴 「付けた」ではなく「**効いている**」を測る（docs/56 類型B）。
+		HoardK = FMath::Clamp(KsPtCur / V77::HoardFullPt, 0.f, 1.f);
+		// 高 pt 帯だけ脈動（遠くからも「溜めている」と読める / 低 pt では静か）
+		float Pulse = 1.f;
+		if (HoardK > V78::HoardPulseFrom)
+		{
+			HoardPulseT += DeltaSeconds * V78::HoardPulseHz * 2.f * PI;
+			const float A = (HoardK - V78::HoardPulseFrom) / FMath::Max(0.01f, 1.f - V78::HoardPulseFrom);
+			Pulse = 1.f + V78::HoardPulseAmp * A * FMath::Sin(HoardPulseT);
+		}
+		HoardEmissiveMul = (1.f + V78::HoardEmissiveAdd * HoardK) * Pulse;
+		// 🔴 v78 実測の是正: エミッシブの適用は `TickStealth`（消灯処理）の中にしかなく、
+		//   **通常時は一度も走っていなかった**（倍率 ×2.37 を出しても画素は 1.00 倍）。
+		//   = docs/56 類型B「在る vs 効く」。値を作る所と**適用する所**は別物である。
+		//   → 毎 tick ここで適用する（消灯中は TickStealth 側が 0 を書くので競合しない）。
+		if (GearMid && !IsStealth())
+		{
+			GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"),
+			                                 GXGearGearEmissiveMul * HoardEmissiveMul);
+		}
 		if (IsPlayerControlled())
 		{
 			HoardLogT -= DeltaSeconds;
 			if (HoardLogT <= 0.f)
 			{
 				HoardLogT = 3.f;
+				// 🔴 「書いた」ではなく「**入っている**」を読み戻して確かめる（docs/56 類型B）。
+				float ReadBack = -1.f;
+				if (GearMid) { ReadBack = GearMid->K2_GetScalarParameterValue(TEXT("GearEmissiveMul")); }
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[KSPT] 溜め込み発光: 現在 %.2fpt → K=%.2f → **%.0flm**"
-				            " / 半径 %.0fm / 可視=%d"),
-				       KsPtCur, K, Lm, V77::HoardRM, HoardLit->IsVisible() ? 1 : 0);
+				       TEXT("[KSPT] 溜め込み発光（機体）: 現在 %.2fpt → K=%.2f →"
+				            " **エミッシブ ×%.2f**（脈動 ×%.2f / 基準 ×%.1f）"
+				            " ‖ GearMid=%s / 読み戻し **%.2f** / Body材=%s"),
+				       KsPtCur, HoardK, HoardEmissiveMul, Pulse, GXGearGearEmissiveMul,
+				       GearMid ? TEXT("有") : TEXT("🔴 無"), ReadBack,
+				       (Body && Body->GetMaterial(0)) ? *Body->GetMaterial(0)->GetName()
+				                                      : TEXT("🔴 無"));
 			}
 		}
 	}
@@ -5755,8 +5780,9 @@ void AXGearPawn::TickStealth(float Dt)
 	}
 	if (GearMid)
 	{
+		// 🔴 v78 §1: 溜め込み（現在 pt）を**機体のエミッシブ**へ乗せる。
 		GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"),
-		                                 bNow ? 0.f : GXGearGearEmissiveMul * FlareK);
+		                                 bNow ? 0.f : GXGearGearEmissiveMul * FlareK * HoardEmissiveMul);
 	}
 }
 

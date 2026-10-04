@@ -2434,6 +2434,15 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 }
 
 // 🔴 v73 / docs/62 §3「冠持ち（CROWNBEARER）」の CFG（全数値は控えめから）
+// 🔴 v78 §1: 溜め込みの可視化 =「床を照らす」→「**機体が光る**」へ変更
+namespace V78
+{
+	constexpr float HoardEmissiveAdd = 2.2f;   // 満量で基準の 3.2 倍まで（1 + 2.2）
+	constexpr float HoardPulseFrom   = 0.55f;  // この K から脈動を始める（高 pt 帯のみ）
+	constexpr float HoardPulseHz     = 1.6f;
+	constexpr float HoardPulseAmp    = 0.28f;
+}
+
 // 🔴 v77 / docs/63: オーブ経済とキルストリーク・ツリー
 namespace V77
 {
