@@ -80,7 +80,8 @@ private:
 	bool bEvtReactLogged = false;   // v31: 事件吸引の一度きりログ（吸引が切れたらリセット）
 	bool bFlareFooledLogged = false;   // v32 §6: 「偽の光を追った」の一度きりログ
 	// ---- 🔴 v43 §5 AI 対称性（docs/43 §5。bot 同士 Clash・ブレード・セムテックスは**保留のまま**）----
-	float BotShootCd = 0.f;         // §5-1 撃ち落としの試行間隔（射撃 pt に比例で短縮）
+	float BotShootCd = 0.f;
+	float BotKsCd = 0.f;   // v77: ツリー発射の間引き（連打の抑制でなく log 抑制）         // §5-1 撃ち落としの試行間隔（射撃 pt に比例で短縮）
 	float BotNetCd = 0.f;           // §5-2 ネット射出の間引き（CD 中の連打で CdRefusals を汚さない）
 	bool bShootLogged = false;      // 撃ち落としの一度きりログ
 	bool bPreyLogged = false;       // 級選択の一度きりログ

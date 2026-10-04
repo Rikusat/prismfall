@@ -729,6 +729,28 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 	//   FLEE 中は撃たない（命が先）。RPM 残量ゲート = 失速圏へ自分から落ちない（>0.55）。
 	BotShootCd -= Dt;
 	BotNetCd -= Dt;
+	// ---- 🔴 v77 / docs/63 §3.2: bot も**同じ経済**でツリーを使う ----
+	//   在庫（pt）がある限り撃てる。bot は「使える最上位」を選ぶ素直な方針にする。
+	//   🔴 温存しきらないのが設計の狙い（§4 = カウンター誘発）なので、
+	//     溜まったら使う bot が居ることで、人間側にも使う動機が生まれる。
+	if (AgentState != 2 && BotKsCd <= 0.f)
+	{
+		int32 Best = -1;
+		for (int32 i = V77::TierN - 1; i >= 0; --i)
+		{
+			if (P->KsPtCur >= P->KsTierCostEff(i)) { Best = i; break; }
+		}
+		if (Best >= 0)
+		{
+			P->KsTierSel = Best;
+			if (P->TryFireTier(Best, TEXT("bot")))
+			{
+				BotKsCd = V77::BotKsCdSec;
+			}
+		}
+	}
+	BotKsCd -= Dt;
+
 	// ---- 🔴 v73 / docs/62 §3: **冠の欠片**も同じく共有標的として撃つ ----
 	//   🔴 §3 の要求「**撃てるのは Ric だけ**になっていないこと」= bot が自力で剥がせること。
 	if (AgentState != 2 && BotShootCd <= 0.f && P->RPMn > 0.55f)

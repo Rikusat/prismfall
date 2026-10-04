@@ -425,6 +425,12 @@ static FAutoConsoleVariableRef CVarXGearKsTest(
 //   代わりに「今すぐ装備中のものを発動する」1 行を用意する。
 //     `xgear.KsEquip 1`（狐）/ `2`（不死鳥）→ `xgear.KsNow 1`
 //   `xgear.KsTest` は**セッション秒の指定**で実走中には使いにくかった（時刻を待つ必要がある）。
+// 🔴 v77: 実走・検証用の pt 付与（Ric 実走手順にも使う）。既定 0 = 何もしない。
+static float GXGearKsPtGive = 0.f;
+static FAutoConsoleVariableRef CVarXGearKsPtGive(
+	TEXT("xgear.KsPtGive"), GXGearKsPtGive,
+	TEXT("v77: この pt を自機へ付与（押すたびに 1 回・0 で無効）"), ECVF_Cheat);
+
 static int32 GXGearKsNow = 0;
 static FAutoConsoleVariableRef CVarXGearKsNow(
 	TEXT("xgear.KsNow"), GXGearKsNow,
@@ -670,6 +676,18 @@ int32 XGearKsRecommendFor(const FString& ProfileId)
 	if (ProfileId.Contains(TEXT("SCOUT")) || ProfileId.Contains(TEXT("SPRINTER"))) { return 2; }
 	if (ProfileId.Contains(TEXT("WARDEN")) || ProfileId.Contains(TEXT("BALANCE")))  { return 1; }
 	return 0;   // GUNNER・RANGER
+}
+// 🔴 v77 §3.1: 段に載るものの名前（0=ブレード 1=マッシュ 2=4WayGun 3=狐 4=不死鳥）
+const TCHAR* XGearKsTierName(int32 K)
+{
+	switch (K)
+	{
+	case 0: return TEXT("ブレード");
+	case 1: return TEXT("マッシュ");
+	case 2: return TEXT("4WayGun");
+	case 3: return TEXT("フォックスハウンド");
+	default: return TEXT("不死鳥");
+	}
 }
 const TCHAR* XGearKsKindLabel(int32 K)
 {
@@ -3131,6 +3149,49 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		}
 	}
 	// 🔴 v63 検証リグ: 執行報酬 2 種 + セムテックスを順に強制（自機のみ）
+	// 🔴 v77 / docs/63 §4(a): 報復割引の減衰
+	if (RevengeT > 0.f) { RevengeT = FMath::Max(0.f, RevengeT - DeltaSeconds); }
+	// 🔴 v77 / docs/63 §6.1: **溜め込みの可視化**（現在 pt 連動 = 例外）。
+	//   実ライトで足元を照らす。🔴 円盤メッシュ・幾何形の光は使わない（docs/13 §25/§25z）。
+	//   溜め込んでいる機体は**光で狙われる**（§4c）= 情報は光で語る。
+	{
+		if (!HoardLit)
+		{
+			HoardLit = NewObject<UPointLightComponent>(this, TEXT("HoardLit"));
+			HoardLit->SetupAttachment(RootComponent);
+			HoardLit->RegisterComponent();
+			HoardLit->SetCastShadows(false);
+			HoardLit->SetAttenuationRadius(V77::HoardRM * M2CM);
+			// 🔴 v77 実測の是正: 初版は Z−40cm に置いたが、そこは**地面より下**で
+			//   13,067lm 出していても画が 0.99 倍（= 何も照らしていなかった）。
+			//   機体の**上**に置き、周囲の床へ光を落とす（= 足元が明るくなる / §6.1）。
+			HoardLit->SetRelativeLocation(FVector(0.f, 0.f, 90.f));
+		}
+		const float K = FMath::Clamp(KsPtCur / V77::HoardFullPt, 0.f, 1.f);
+		const float Lm = FMath::Lerp(V77::HoardLmAtZero, V77::HoardLmAtFull, K);
+		HoardLit->SetIntensity(Lm);
+		HoardLit->SetLightColor(GetTintColor().ToFColor(true));
+		// 🔴 「付けた」ではなく「**効いている**」を測る（docs/56 類型B）。
+		if (IsPlayerControlled())
+		{
+			HoardLogT -= DeltaSeconds;
+			if (HoardLogT <= 0.f)
+			{
+				HoardLogT = 3.f;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[KSPT] 溜め込み発光: 現在 %.2fpt → K=%.2f → **%.0flm**"
+				            " / 半径 %.0fm / 可視=%d"),
+				       KsPtCur, K, Lm, V77::HoardRM, HoardLit->IsVisible() ? 1 : 0);
+			}
+		}
+	}
+	// 🔴 v77: pt 付与（実走・検証用）。押すたびに 1 回だけ効いて自分で 0 へ戻す。
+	if (GXGearKsPtGive > 0.f && Cast<APlayerController>(GetController()))
+	{
+		const float G = GXGearKsPtGive;
+		GXGearKsPtGive = 0.f;
+		AddKsPt(G, TEXT("xgear.KsPtGive"));
+	}
 	// 🔴 v76: 即時発動（実走用）。押すたびに 1 回だけ発動して自分で 0 へ戻す。
 	if (GXGearKsNow != 0 && Cast<APlayerController>(GetController()))
 	{
@@ -4013,8 +4074,29 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	// v35 docs/35: **G = セムテックス**（長押し = 飛距離調整 15〜40m / 離す = 投擲）
 	// 🔴 v48 §4: **G = 保持アイテムの使用に統一**（セムテックス/マッシュは同じ保持枠・1 個）。
 	//   マッシュ = 押した瞬間にカーソル方向へ直進射出（放物線のセムテックスと軌道で差別化）。
+	// 🔴 v77 / docs/63 §1・§3.2: **ブレード(V)・マッシュ(G) は廃止**し、
+	//   両者はキルストリーク・ツリーの最下段へ移した。
+	//   G は**ツリーの統一発射キー**になる（在庫がある限り連打できる = §3.2）。
+	//   段の切替は数字キー 1〜5（§7 = 直前に選んだ段が既定・最下段は常に手が届く）。
+	{
+		for (int32 i = 0; i < V77::TierN; ++i)
+		{
+			static const FKey NumK[5] = { EKeys::One, EKeys::Two, EKeys::Three,
+			                              EKeys::Four, EKeys::Five };
+			if (PC->WasInputKeyJustPressed(NumK[i]) && KsTierSel != i)
+			{
+				KsTierSel = i;
+				UE_LOG(LogTemp, Warning, TEXT("[KSPT] 段を %d に切替（%s / コスト %.0fpt）"),
+				       i + 1, XGearKsTierName(V77::TierKind[i]), KsTierCostEff(i));
+			}
+		}
+	}
 	const bool bG = PC->IsInputKeyDown(EKeys::G);
-	if (bG && !bPrevGKey && bMashHeld)
+	if (bG && !bPrevGKey)
+	{
+		TryFireTier(KsTierSel, TEXT("統一キー G"));
+	}
+	if (false && bG && !bPrevGKey && bMashHeld)
 	{
 		FVector AimDirW = GetActorForwardVector();
 		{
@@ -5003,6 +5085,10 @@ void AXGearPawn::ExecuteKill(AActor* Executor)
 	{
 		// 🔴 v71 / docs/62 §1.1: 落ちる種別は**執行者の装備**（抽選は廃止）。
 		//   執行者が Pawn でない（王・Guardian）場合は初期装備 4WayGun を落とす。
+		// 🔴 v77 / docs/63 §2.3: 執行されると**現在 pt の半分**を死体オーブとして落とす。
+		//   溜め込みは逆転の芽であると同時に**奪われる危険**（§4b）。
+		//   落とす量は既存の粒投下へ上乗せする（経路を増やさない）。
+		const float DroppedPt = KsDropOnExecuted();
 		const AXGearPawn* ExecP = Cast<AXGearPawn>(Executor);
 		F1D->DropOrbsAt(GetActorLocation(), EvoStage,
 		                Executor ? *Executor->GetName() : TEXT("不明"),
@@ -5329,6 +5415,9 @@ void AXGearPawn::GrantOrbUnits(float Units)
 	}
 	OrbProgress += Units;
 	OrbTotalF += Units;
+	// 🔴 v77 / docs/63 §2.1: 死体オーブの回収で **pt** を得る（1 個 = 1pt）。
+	//   evo・ネット Lv とは**別の量**（既存の経済には触れていない）。
+	AddKsPt(Units * V77::PtPerOrb, TEXT("死体オーブ回収"));
 	AddScore(SCORE_OrbBonus * Units, TEXT("ORB"));
 	// 🔴 v39 §1c: ネット Lv も**同じ粒**（累積 OrbTotalF）で上がる（evo とは別の量 = §1b の非同期）
 	// 🔴 v40 §2: profile のネット軸が**上限**を決める（低ネット機体は Lv2 止まり = 天井の機体差）
@@ -8132,6 +8221,118 @@ EXGearKsKind AXGearPawn::EffectiveKs() const
 	return static_cast<EXGearKsKind>(FMath::Clamp(Pick, 0, 2));
 }
 
+// ============================================================================
+// 🔴 v77 / docs/63 §2〜§4・§6: オーブ経済とキルストリーク・ツリー
+// ============================================================================
+
+// §2.1 獲得。🔴 現在 pt と累計 pt を**別に**積む（累計は減らない = §6 の土台）。
+void AXGearPawn::AddKsPt(float Pt, const TCHAR* Why)
+{
+	if (Pt <= 0.f) { return; }
+	KsPtCur += Pt;
+	KsPtTotal += Pt;
+	KsPtGained += Pt;
+	UE_LOG(LogTemp, Warning,
+	       // 🔴 粒の worth は**小数**（docs/38 §3 = 1 オーブ分を粒数で割る）。
+	       //   %.0f で出すと「+0pt」に見えて収支が合わなくなる（v77 で実際に踏んだ）。
+	       TEXT("[KSPT] %s %s +%.3fpt → 現在 **%.2f** / 累計 **%.2f**"
+	            "（%s / バースト %d 連 / 速度 ×%.3f）"),
+	       *GetName(), IsPlayerControlled() ? TEXT("(自機)") : TEXT("(bot)"),
+	       Pt, KsPtCur, KsPtTotal, Why, KsBurstShots(), KsSpeedMul());
+}
+
+// §4(a) 報復割引: 受けた直後はコストが下がる（「相手が使うから自分も使う」）
+float AXGearPawn::KsTierCostEff(int32 Tier) const
+{
+	using namespace XGearTuning;
+	const int32 Ti = FMath::Clamp(Tier, 0, V77::TierN - 1);
+	const float Base = float(V77::TierCost[Ti]);
+	return (RevengeT > 0.f) ? Base * (1.f - V77::RevengeDiscount) : Base;
+}
+
+void AXGearPawn::NoteKsReceived()
+{
+	using namespace XGearTuning;
+	const bool bNew = (RevengeT <= 0.f);
+	RevengeT = V77::RevengeSec;
+	if (bNew)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KSPT] %s が **報復割引** を獲得（%.0fs 間 コスト −%.0f%% / §4a）"),
+		       *GetName(), V77::RevengeSec, V77::RevengeDiscount * 100.f);
+	}
+}
+
+// §3.2 統一キーで発射。現在 pt が足りる段のうち**選択中のもの**が出る。
+//   🔴 在庫がある限り連打できる（CD を置かない = docs/63 §3.2）。
+bool AXGearPawn::TryFireTier(int32 Tier, const TCHAR* Why)
+{
+	using namespace XGearTuning;
+	const int32 Ti = FMath::Clamp(Tier, 0, V77::TierN - 1);
+	const float Cost = KsTierCostEff(Ti);
+	if (KsPtCur < Cost)
+	{
+		++KsDenyN;
+		// 🔴 拒否は**プレイヤーに伝わる形**で（v41 §1d の規約）。ここではログ + 既存の拒否音。
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KSPT] %s 段%d 発射拒否: 現在 %.2fpt < コスト %.1fpt%s"),
+		       *GetName(), Ti + 1, KsPtCur, Cost,
+		       RevengeT > 0.f ? TEXT("（報復割引あり）") : TEXT(""));
+		return false;
+	}
+	KsPtCur -= Cost;
+	KsPtSpent += Cost;
+	++KsFireN;
+	const int32 Kind = V77::TierKind[Ti];
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[KSPT] %s **段%d 発射**（%s / コスト %.1fpt%s）→ 残り **%.2fpt**（%s）"),
+	       *GetName(), Ti + 1, XGearKsTierName(Kind), Cost,
+	       RevengeT > 0.f ? TEXT(" = 報復割引") : TEXT(""), KsPtCur, Why);
+	// 段 → 実体。ブレード・マッシュはキルストリーク化（§3.1・V/G は廃止）
+	switch (Kind)
+	{
+	case 0: TryBlade(TEXT("KSツリー 段1")); break;
+	case 1: UseHeldMash(GetActorForwardVector(), TEXT("KSツリー 段2")); break;
+	case 2: GrantKillstreak(static_cast<EXGearKsKind>(0)); break;   // 4WayGun
+	case 3: GrantKillstreak(static_cast<EXGearKsKind>(1)); break;   // 狐
+	default: GrantKillstreak(static_cast<EXGearKsKind>(2)); break;  // 不死鳥
+	}
+	return true;
+}
+
+// §2.3 執行されると**現在 pt の半分**を死体オーブとして落とす（溜め込みは賭け）
+float AXGearPawn::KsDropOnExecuted()
+{
+	using namespace XGearTuning;
+	const float Drop = KsPtCur * V77::PtDropRatio;
+	if (Drop <= 0.f) { return 0.f; }
+	KsPtCur -= Drop;
+	KsPtDropped += Drop;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[KSPT] %s 執行された → **現在 pt の %.0f%% = %.1fpt を落とす**"
+	            "（残り %.2f / 🔴 累計 %.2f は減らない = §6 の強化は維持）"),
+	       *GetName(), V77::PtDropRatio * 100.f, Drop, KsPtCur, KsPtTotal);
+	return Drop;
+}
+
+// §6.3 バースト射撃（**累計 pt** 連動 = 使っても失われない）
+int32 AXGearPawn::KsBurstShots() const
+{
+	using namespace XGearTuning;
+	if (KsPtTotal >= V77::BurstPt[2]) { return 5; }
+	if (KsPtTotal >= V77::BurstPt[1]) { return 4; }
+	if (KsPtTotal >= V77::BurstPt[0]) { return 3; }
+	return 2;
+}
+
+// §6.2 速度（**累計 pt** 連動・最大 +8%。手触りを壊さない範囲）
+float AXGearPawn::KsSpeedMul() const
+{
+	using namespace XGearTuning;
+	const float K = FMath::Clamp(KsPtTotal / V77::SpeedFullPt, 0.f, 1.f);
+	return 1.f + V77::SpeedMaxBonus * K;
+}
+
 void AXGearPawn::GrantKillstreak(EXGearKsKind Kind)
 {
 	using namespace XGearTuning;
@@ -8175,6 +8376,9 @@ void AXGearPawn::GrantKillstreak(EXGearKsKind Kind)
 // 🔴 重ねがけは**延長のみ**（強度は加算しない = docs/60 §1.3）。上限は CFG。
 void AXGearPawn::ApplyParalyze(float Sec, const TCHAR* Why)
 {
+	// 🔴 v77 / docs/63 §4(a): **キルストリークを受けた機体は報復割引**（8s・−30%）。
+	//   「相手が使うから自分も使う」を成立させ、全員が温存する均衡を崩す。
+	NoteKsReceived();
 	using namespace XGearTuning;
 	const float Before = ParalyzeT;
 	ParalyzeT = FMath::Min(ParalyzeT + Sec, V63::GUN_ParalyzeCapS);

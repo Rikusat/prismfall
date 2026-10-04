@@ -2434,6 +2434,36 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 }
 
 // 🔴 v73 / docs/62 §3「冠持ち（CROWNBEARER）」の CFG（全数値は控えめから）
+// 🔴 v77 / docs/63: オーブ経済とキルストリーク・ツリー
+namespace V77
+{
+	// §2.1 獲得（死体オーブ 1 個 = 1pt / 冠の欠片など上位は 3pt）
+	constexpr float PtPerOrb        = 1.0f;
+	constexpr float PtPerCrownShard = 3.0f;
+	// §2.3 執行されると**現在 pt の半分**を死体オーブとして落とす
+	constexpr float PtDropRatio     = 0.50f;
+	// §3.1 段は 5 つ。コストは**段に紐づく**（並べ替えは v78 ストア）
+	constexpr int32 TierN           = 5;
+	constexpr int32 TierCost[5]     = { 2, 5, 8, 10, 15 };
+	// §3.1 初期の並び（セオリー）: ブレード 2 → マッシュ 5 → 4WayGun 8 → 狐 10 → 不死鳥 15
+	//   0=ブレード 1=マッシュ 2=4WayGun 3=狐 4=不死鳥
+	constexpr int32 TierKind[5]     = { 0, 1, 2, 3, 4 };
+	// §4(a) 報復割引: キルストリークを受けた機体は一定時間コストが下がる
+	constexpr float RevengeDiscount = 0.30f;
+	constexpr float RevengeSec      = 8.0f;
+	// §6.1 発光（**現在 pt** 連動 = 例外）。実ライトで足元を照らす（円盤・幾何光は不可）
+	constexpr float HoardLmAtZero   = 0.f;
+	constexpr float HoardLmAtFull   = 14000.f;
+	constexpr float HoardFullPt     = 15.f;    // この pt で最大
+	constexpr float HoardRM         = 7.0f;
+	// §6.2 速度（**累計 pt** 連動・最大 +8%）
+	constexpr float SpeedMaxBonus   = 0.08f;
+	constexpr float SpeedFullPt     = 60.f;
+	// §6.3 バースト射撃（**累計 pt** 連動・2 → 3 → 4 → 5 連）
+	constexpr float BurstPt[3]      = { 15.f, 35.f, 60.f };   // 3連/4連/5連の閾
+	constexpr float BotKsCdSec      = 2.0f;   // bot の発射間隔（連打そのものは pt が許す限り可）
+}
+
 // 🔴 v76 不合格②: 空中アイテムのバルーン（PE の捕獲ドローンと同じ作法）
 namespace V76
 {

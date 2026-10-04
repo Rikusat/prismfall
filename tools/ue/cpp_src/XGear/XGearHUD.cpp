@@ -1,5 +1,8 @@
 #include "XGearHUD.h"
 
+
+// v77 docs/63 §3.1: 段に載るものの名前（XGearPawn.cpp に実体）
+extern const TCHAR* XGearKsTierName(int32 K);
 #include "XGearF1GameMode.h"
 
 #include "Engine/Canvas.h"
@@ -1149,6 +1152,65 @@ void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 	float TW = 0.f, TH = 0.f;
 	GetTextSize(V, TW, TH, F);
 	DrawText(V, FLinearColor(Face), CX - TW * 0.5f, CY + 12.f, F);
+
+	// ========================================================================
+	// 🔴 v77 / docs/63 §7: **射撃メーターと pt ゲージを一つの計器にまとめる**
+	// ========================================================================
+	//   表示するもの = 現在 pt / 次の段までの残量 / 使用可能な段 / 選択中の段。
+	//   🔴 タグは増やさない（光源の法則）。計器は**自機の情報に限る**。
+	//   🔴 既定の選択は「使用可能な最上位」ではなく**直前に選んだ段**（§7 = 緊急射出への配慮）。
+	{
+		// 外周リング = pt の溜まり（射撃の内弧と同心 = 一つの計器に見えること）
+		const float RP = R + 10.f;
+		const float PtK = FMath::Clamp(P->KsPtCur / float(V77::TierCost[V77::TierN - 1]), 0.f, 1.f);
+		const int32 NSeg = 36;
+		for (int32 i = 0; i < NSeg; ++i)
+		{
+			const float F0 = float(i) / NSeg;
+			const float Ang = FMath::DegreesToRadians(A0 - Sweep * F0);
+			const FVector2D D2(FMath::Cos(Ang), -FMath::Sin(Ang));
+			const bool bFill = (F0 <= PtK);
+			DrawLine(CX + D2.X * RP, CY + D2.Y * RP,
+			         CX + D2.X * (RP + (bFill ? 6.f : 3.f)), CY + D2.Y * (RP + (bFill ? 6.f : 3.f)),
+			         FLinearColor(bFill ? FColor(255, 215, 120) : FColor(70, 80, 100)), 2.f);
+		}
+		// 段の刻み（使用可能 = 明るい / 不足 = 暗い / 選択中 = 自機色で長い）
+		for (int32 i = 0; i < V77::TierN; ++i)
+		{
+			const float Cost = P->KsTierCostEff(i);
+			const float F0 = FMath::Clamp(Cost / float(V77::TierCost[V77::TierN - 1]), 0.f, 1.f);
+			const float Ang = FMath::DegreesToRadians(A0 - Sweep * F0);
+			const FVector2D D2(FMath::Cos(Ang), -FMath::Sin(Ang));
+			const bool bUsable = (P->KsPtCur >= Cost);
+			const bool bSel = (P->KsTierSel == i);
+			const float L = bSel ? 14.f : 9.f;
+			const FColor C = bSel ? P->GetTintColor().ToFColor(true)
+			                      : (bUsable ? FColor(255, 225, 150) : FColor(80, 85, 100));
+			DrawLine(CX + D2.X * (RP - 2.f), CY + D2.Y * (RP - 2.f),
+			         CX + D2.X * (RP + L), CY + D2.Y * (RP + L), FLinearColor(C), bSel ? 3.f : 2.f);
+		}
+		// 数値 = 現在 pt と「次の段まで」。選択中の段の名前も 1 行だけ出す（タグは増やさない）
+		int32 NextCost = -1;
+		for (int32 i = 0; i < V77::TierN; ++i)
+		{
+			const float Cost = P->KsTierCostEff(i);
+			if (P->KsPtCur < Cost) { NextCost = FMath::CeilToInt(Cost); break; }
+		}
+		const FString PtS = (NextCost > 0)
+			? FString::Printf(TEXT("%.0f pt  (次 %d)"), P->KsPtCur, NextCost)
+			: FString::Printf(TEXT("%.0f pt  MAX"), P->KsPtCur);
+		// 🔴 v77: 文字は**計器の上**へ置く。下に置くとランキング欄に重なった（実写で確認）。
+		//   計器は自機の情報に限る（§7）ので、他の HUD と場所を争わせない。
+		float PW = 0.f, PH = 0.f;
+		GetTextSize(PtS, PW, PH, F);
+		const FString SelS = FString::Printf(TEXT("%d. %s"),
+			P->KsTierSel + 1, XGearKsTierName(V77::TierKind[P->KsTierSel]));
+		float SW = 0.f, SH = 0.f;
+		GetTextSize(SelS, SW, SH, F);
+		const float TopY = CY - RP - 14.f - PH - SH;
+		DrawText(PtS, FLinearColor(FColor(255, 215, 120)), CX - PW * 0.5f, TopY, F);
+		DrawText(SelS, FLinearColor(P->GetTintColor()), CX - SW * 0.5f, TopY + PH, F);
+	}
 }
 
 void AXGearHUD::DrawCrosshair(AXGearPawn* P)

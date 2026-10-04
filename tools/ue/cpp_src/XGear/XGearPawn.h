@@ -333,6 +333,30 @@ public:
 	bool bKsEquipLogged = false;
 	int32 KsRecommend = 0;              // §1.4 推奨（profile 由来）
 	EXGearKsKind EffectiveKs() const;   // 🔴 実効装備（cvar を毎回読む = 順序に依存しない）
+
+	// ===== 🔴 v77 / docs/63: オーブ経済とツリー =====
+	// 🔴 §2.1: **現在 pt（消費で減る）と累計 pt（減らない）を別に持つ**。
+	//   強化（§6.2/6.3）は累計に連動するので、使っても弱くならない（§6 の要）。
+	float KsPtCur = 0.f;        // 現在 pt
+	float KsPtTotal = 0.f;      // 累計 pt（減らない）
+	int32 KsTierSel = 0;        // §3.2 選択中の段（既定 = 直前に選んだ段 / §7）
+	float RevengeT = 0.f;       // §4(a) 報復割引の残り秒
+	// 収支の census（🔴 種別を分けて計上・合算で隠さない）
+	float KsPtGained = 0.f;     // 獲得のべ
+	float KsPtSpent = 0.f;      // 消費のべ
+	float KsPtDropped = 0.f;    // 執行されて落としたのべ
+	int32 KsFireN = 0;          // 発動回数
+	int32 KsDenyN = 0;          // pt 不足で撃てなかった回数
+
+	void AddKsPt(float Pt, const TCHAR* Why);     // §2.1 獲得
+	float KsTierCostEff(int32 Tier) const;        // §4(a) 割引込みのコスト
+	bool TryFireTier(int32 Tier, const TCHAR* Why);  // §3.2 発射（統一キー）
+	float KsDropOnExecuted();                     // §2.3 半分を落とす（戻り = 落とした pt）
+	void NoteKsReceived();                        // §4(a) 受けた側に割引を付ける
+	int32 KsBurstShots() const;                   // §6.3 累計 pt → 2〜5 連
+	float KsSpeedMul() const;                     // §6.2 累計 pt → 最大 +8%
+	UPROPERTY() TObjectPtr<class UPointLightComponent> HoardLit = nullptr;   // §6.1
+	float HoardLogT = 0.f;
 	void GrantKillstreak(EXGearKsKind Kind);
 	// §1.3 4WayGun の被弾効果 = 麻痺（減速 + 視界不良）。**HP は削らない**（初期 0）。
 	//   重ねがけは**延長のみ**で強度は加算しない（上限 GUN_ParalyzeCapS）。
