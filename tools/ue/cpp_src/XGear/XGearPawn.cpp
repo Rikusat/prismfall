@@ -3209,26 +3209,43 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			HoardLogT -= DeltaSeconds;
 			if (HoardLogT <= 0.f)
 			{
-				HoardLogT = 3.f;
+				HoardLogT = 1.0f;
 				// 🔴 「書いた」ではなく「**入っている**」を読み戻して確かめる（docs/56 類型B）。
 				float ReadBack = -1.f;
 				if (GearMid) { ReadBack = GearMid->K2_GetScalarParameterValue(TEXT("GearEmissiveMul")); }
 				// 🔴 v79 §1: **測定窓を推測で置かない**。自機を画面へ射影して座標を出す。
 				//   v78/v79 の A/B はすべて窓が路面のストライプと HUD 文字を見ており、
 				//   そこから出た「飽和が真因」も含めて**結論が無効**だった。
+				// 🔴 v80 §1: **アクタ原点ではなく、描画される幾何（バウンズ）の中心**を射影する。
+				//   v79 は原点を射影して窓を置いたが機体が入らなかった（C-34 と同型）。
+				//   併せて **IMMUNITY（リスポーン無敵 = 機体が隠れる）**も出し、
+				//   測ってよい瞬間かを窓の側で判定できるようにする。
 				if (APlayerController* PC2 = Cast<APlayerController>(GetController()))
 				{
-					FVector2D SP;
 					int32 VX = 0, VY = 0;
 					PC2->GetViewportSize(VX, VY);
-					if (PC2->ProjectWorldLocationToScreen(GetActorLocation(), SP))
-					{
-						UE_LOG(LogTemp, Warning,
-						       TEXT("[KSPT-WIN] 自機の画面座標 = (%.0f, %.0f) / 画面 %dx%d"
-						            " → 正規化 (%.3f, %.3f)"),
-						       SP.X, SP.Y, VX, VY,
-						       VX ? SP.X / float(VX) : -1.f, VY ? SP.Y / float(VY) : -1.f);
-					}
+					// 🔴 `GetComponentsBoundingBox` は無効な箱を返した（実測 IsValid=0）。
+					//   測りたいのは**機体 Body の描画バウンズ**そのものなので直接使う。
+					const FBoxSphereBounds BS = Body ? Body->Bounds : FBoxSphereBounds(ForceInit);
+					const FVector BCtr = BS.Origin;
+					const float BTopZ = BS.Origin.Z + BS.BoxExtent.Z;
+					const bool bHasB = (BS.SphereRadius > 1.f);
+					FVector2D SPo, SPb, SPt;
+					const bool bO = PC2->ProjectWorldLocationToScreen(GetActorLocation(), SPo);
+					const bool bB = bHasB && PC2->ProjectWorldLocationToScreen(BCtr, SPb);
+					const bool bT = bHasB && PC2->ProjectWorldLocationToScreen(
+							FVector(BCtr.X, BCtr.Y, BTopZ), SPt);
+					const float PxH = (bB && bT) ? FMath::Abs(SPb.Y - SPt.Y) * 2.f : -1.f;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[KSPT-WIN] t=%.1f 原点=(%.0f,%.0f) / **幾何中心=(%.0f,%.0f)**"
+					            " 正規化(%.3f,%.3f) / 画面上の高さ≒**%.0fpx** / 画面 %dx%d"
+					            " / 🔴 IMMUNITY=%d（1 のとき機体は隠れる = 測らない）"),
+					       GetWorld()->GetTimeSeconds(),
+					       bO ? SPo.X : -1.f, bO ? SPo.Y : -1.f,
+					       bB ? SPb.X : -1.f, bB ? SPb.Y : -1.f,
+					       (bB && VX) ? SPb.X / float(VX) : -1.f,
+					       (bB && VY) ? SPb.Y / float(VY) : -1.f,
+					       PxH, VX, VY, IsImmune() ? 1 : 0);
 				}
 				UE_LOG(LogTemp, Warning,
 				       TEXT("[KSPT] 溜め込み発光（機体）: 現在 %.2fpt → K=%.2f →"
