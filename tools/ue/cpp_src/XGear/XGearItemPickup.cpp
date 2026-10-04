@@ -332,6 +332,40 @@ void AXGearItemPickup::MakeAirborne(float GroundZ)
 	GroundSinceT = -1.f;
 	const FVector L = GetActorLocation();
 	SetActorLocation(FVector(L.X, L.Y, GroundZ + XGearItemAirHM() * M2CM));
+	AttachBalloon();
+}
+
+// 🔴 v76 不合格②（Ric 裁定）: 空中出現には**必ずバルーンを付ける**。
+//   PE（捕獲ドローン XGearCaptureDrone）と同じ作法・同じ文法で揃える:
+//   本体の上に浮かぶ球 / 色は種別色 / 明るさは**本体の形を食わない**よう抑える
+//   （v41 §2 の反省 = 白飛びで本体が消えてはならない）。
+void AXGearItemPickup::AttachBalloon()
+{
+	if (Balloon) { return; }   // 二重付与しない
+	Balloon = NewObject<UStaticMeshComponent>(this, TEXT("ItemBalloon"));
+	Balloon->SetupAttachment(RootComponent);
+	Balloon->RegisterComponent();
+	Balloon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Balloon->SetCastShadow(false);
+	if (UStaticMesh* Sph = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")))
+	{
+		Balloon->SetStaticMesh(Sph);
+		Balloon->SetRelativeScale3D(FVector(V76::ItemBalloonRM * 2.f));
+		Balloon->SetRelativeLocation(FVector(0.f, 0.f, V76::ItemBalloonUpM * M2CM));
+		// 色 = 種別色（ネット赤 / 加速青 = v52 §1 の色分けに従う）
+		const FLinearColor C = (ItemKind == EXGearItemKind::Net)
+			? FLinearColor(1.6f, 0.25f, 0.25f) : FLinearColor(0.25f, 0.6f, 1.7f);
+		if (UMaterialInstanceDynamic* BMid = XGearMakeGlowMid(this, C, V76::ItemBalloonGlow))
+		{
+			Balloon->SetMaterial(0, BMid);
+		}
+	}
+	// 🔴 種別を分けて census（docs/56 §1f = 合算しない）。「出現数 = バルーン数」を照合する。
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[ITEM-BALLOON] %s にバルーン付与（半径 %.2fm / 上 %.2fm）"
+	            "— 🔴 空中出現には**必ず**付く（PE と同じ作法）"),
+	       (ItemKind == EXGearItemKind::Net) ? TEXT("ネット") : TEXT("加速"),
+	       V76::ItemBalloonRM, V76::ItemBalloonUpM);
 }
 
 bool AXGearItemPickup::NotifyShotDown()

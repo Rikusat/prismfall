@@ -419,6 +419,17 @@ static FAutoConsoleVariableRef CVarXGearKsTest(
 	TEXT("xgear.KsTest"), GXGearKsTest,
 	TEXT("v63 検証: この秒に 4WayGun → 狐 → セムテックスを順に強制（0=無効）"), ECVF_Cheat);
 
+// 🔴 v76 不合格①: **実走でキルストリークを確認できる最小の手段**。
+//   原因 = 機体選択画面に装備枠を**一度も描いていなかった**（HUD 内の参照 0 件）。
+//   🔴 選択 UI は作り込まない（docs/63 のツリー制に置き換わるため）。
+//   代わりに「今すぐ装備中のものを発動する」1 行を用意する。
+//     `xgear.KsEquip 1`（狐）/ `2`（不死鳥）→ `xgear.KsNow 1`
+//   `xgear.KsTest` は**セッション秒の指定**で実走中には使いにくかった（時刻を待つ必要がある）。
+static int32 GXGearKsNow = 0;
+static FAutoConsoleVariableRef CVarXGearKsNow(
+	TEXT("xgear.KsNow"), GXGearKsNow,
+	TEXT("v76: 1 = 今すぐ装備中のキルストリークを発動（自機のみ・押すたびに 1 回）"), ECVF_Cheat);
+
 static float GXGearWhatIsThat = 0.f;
 static FAutoConsoleVariableRef CVarXGearWhatIsThat(
 	TEXT("xgear.WhatIsThat"), GXGearWhatIsThat,
@@ -3120,6 +3131,16 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		}
 	}
 	// 🔴 v63 検証リグ: 執行報酬 2 種 + セムテックスを順に強制（自機のみ）
+	// 🔴 v76: 即時発動（実走用）。押すたびに 1 回だけ発動して自分で 0 へ戻す。
+	if (GXGearKsNow != 0 && Cast<APlayerController>(GetController()))
+	{
+		GXGearKsNow = 0;
+		extern const TCHAR* XGearKsKindLabel(int32);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KS] 🔴 xgear.KsNow → **装備中の %s** を即時発動（実走確認用）"),
+		       XGearKsKindLabel(static_cast<int32>(EffectiveKs())));
+		GrantKillstreak(EffectiveKs());
+	}
 	if (GXGearKsTest > 0.f && Cast<APlayerController>(GetController()))
 	{
 		const float TNow = float(GetWorld()->GetTimeSeconds());

@@ -44,7 +44,8 @@ public:
 	//   （docs/56 類型B / §1f = 欠陥の定義に一致する量を測っていなかった）。
 	//   → 是正 = **空中に出して的にする**。空を背景にすれば silhouette が立ち、
 	//     「撃つ → 落ちる → 拾う」という**能動的な関与**が要る = 見つける以前に気づく。
-	void MakeAirborne(float GroundZ);          // 空中の的として出す
+	void MakeAirborne(float GroundZ);
+	void AttachBalloon();   // v76: 空中出現の的（PE と同じ作法）          // 空中の的として出す
 	bool IsAirborne() const { return AirState == EAirState::Hover; }
 	bool IsFalling() const { return AirState == EAirState::Fall; }
 	// ショットが当たった = 落下開始（当たったら true。既に落下/接地なら false）
@@ -61,6 +62,10 @@ private:
 	float Spin = 0.f;
 	bool bCaseMidPending = false;   // v47 §7: ショーケース材の初回 Tick 適用
 	UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> CaseBars;   // v47 §3a: 12 エッジ枠
+	// 🔴 v76 不合格②（Ric 裁定）: 空中出現したアイテムには**必ずバルーンを付ける**。
+	//   PE（捕獲ドローン）と**同じ作法**: 本体の上に浮かぶ球 = 所在と撃墜の的。
+	//   欠けると「撃つ → 落ちる → 拾う」の入口が塞がる（docs/39 §2a と同型）。
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Balloon = nullptr;
 	float T = 0.f;
 	// 🔴 v62-12 §4: 空中 → 落下 → 接地 の 3 状態（Ground = 従来どおり接触で拾える）
 	enum class EAirState : uint8 { Ground, Hover, Fall };

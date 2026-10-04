@@ -2434,6 +2434,14 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 }
 
 // 🔴 v73 / docs/62 §3「冠持ち（CROWNBEARER）」の CFG（全数値は控えめから）
+// 🔴 v76 不合格②: 空中アイテムのバルーン（PE の捕獲ドローンと同じ作法）
+namespace V76
+{
+	constexpr float ItemBalloonRM   = 0.55f;  // 球の半径[m]（ドローンの的より少し小さい）
+	constexpr float ItemBalloonUpM  = 0.95f;  // 本体上面からの持ち上げ[m]
+	constexpr float ItemBalloonGlow = 1.8f;   // 🔴 本体の形を食わない明るさ（v41 §2 の反省）
+}
+
 namespace V73
 {
 	constexpr float CrownSpanM        = 6.0f;    // §3.1 寸法 6m（王 16m の従属を寸法で示す）
