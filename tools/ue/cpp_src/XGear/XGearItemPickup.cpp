@@ -1,6 +1,13 @@
 // XGearItemPickup.cpp — v44 §6 拾得アイテム（加速・ネット / docs/44 §6）
 #include "XGearItemPickup.h"
 
+// 🔴 v86 §1: 高度 census のトグル（既定 ON = 不具合の再発を黙らせない）
+static int32 GXGearItemAltCensus = 1;
+static FAutoConsoleVariableRef CVarXGearItemAltCensus(
+	TEXT("xgear.ItemAltCensus"), GXGearItemAltCensus,
+	TEXT("v86 §1: 空中アイテムの高度を時系列で census（1=ON）"), ECVF_Cheat);
+bool XGearItemAltCensus() { return GXGearItemAltCensus != 0; }
+
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -232,6 +239,30 @@ void AXGearItemPickup::Tick(float Dt)
 	Spin += SMTX_ItemSpinDps * Dt;
 	SetActorRotation(FRotator(0.f, Spin, 0.f));
 
+	// 🔴 v86 §1: **「浮いている」を持続状態として測る**（docs/56 §1b）。
+	//   v76 の検証は census（出現数 = バルーン数）だけで、**高度を測っていなかった**。
+	//   付いているのに浮いていなければ機能していないのと同じ。
+	//   → 状態・実高度・目標高度・バルーンの有無を**時系列で**出す。
+	if (XGearItemAltCensus())
+	{
+		AltLogT -= Dt;
+		if (AltLogT <= 0.f)
+		{
+			AltLogT = 1.0f;
+			const float NowZ = GetActorLocation().Z;
+			const float WantZ = TargetGroundZ + XGearItemAirHM() * M2CM;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[ITEM-ALT] t=%.1f %s 状態=%s / 実高度 **%.2fm**（地面から %.2fm）"
+			            " / 目標 %.2fm / 差 **%+.2fm** / バルーン=%d"),
+			       T, (ItemKind == EXGearItemKind::Boost) ? TEXT("加速")
+			          : (ItemKind == EXGearItemKind::Net ? TEXT("ネット") : TEXT("その他")),
+			       (AirState == EAirState::Hover) ? TEXT("**滞空**")
+			          : (AirState == EAirState::Fall ? TEXT("落下") : TEXT("🔴 接地")),
+			       NowZ / M2CM, (NowZ - TargetGroundZ) / M2CM, WantZ / M2CM,
+			       (NowZ - WantZ) / M2CM, Balloon ? 1 : 0);
+		}
+	}
+
 	// ================= 🔴 v62-12 §4: 空中 → 落下 → 接地 =================
 	if (AirState == EAirState::Hover)
 	{
@@ -251,6 +282,21 @@ void AXGearItemPickup::Tick(float Dt)
 			SetActorLocation(FVector(L.X, L.Y, TargetGroundZ + 30.f));
 			AirState = EAirState::Ground;
 			GroundSinceT = T;
+			// 🔴 v86 §1: **着地したらバルーンを外す**。
+			//   バルーンは「空に在る = 撃って落とせ」という的の印なので、
+			//   地面に着いた個体に残っていると「空中アイテムが落ちたまま」に見える
+			//   （Ric 実描画の不具合。実測 = 接地なのにバルーン付きが 加速 41 / ネット 40 件）。
+			//   🔴 v76 の census は「出現数 = バルーン数」しか見ておらず、
+			//     **外れるべき時に外れているか**を測っていなかった（docs/56 §1b）。
+			if (Balloon)
+			{
+				Balloon->DestroyComponent();
+				Balloon = nullptr;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[ITEM-BALLOON] 着地につきバルーンを外した %s"
+				            " — 的の印は**空に在る間だけ**"),
+				       (ItemKind == EXGearItemKind::Boost) ? TEXT("加速") : TEXT("ネット"));
+			}
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[ITEM] v62-12 §4 着地 %s at(%.0f,%.0f) — 接触で拾える（寿命 %.0fs）"),
 			       (ItemKind == EXGearItemKind::Boost) ? TEXT("加速") : TEXT("ネット"),

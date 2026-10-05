@@ -718,23 +718,35 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	               P->NetCdT <= 0.f ? 1.f : 1.f - P->NetCdT / XGearTuning::NET_CdSec,
 	               P->NetCdT > 0.f, FColor(120, 255, 190), RejF(TEXT("右クリック")), RR);
 	X += S + G;
-	// 🔴 v39 §0c 不具合42: 近接ブレード（V）のアイコンが**HUD に無かった** = Ric が「存在しない」と
-	//   判断した一因（入力バインドは生きていた）。CD 満/展開中で状態を示す + v41.1 拒否明滅
-	DrawActionIcon(X, Y, TEXT("V"), TEXT("近接刃"),
-	               P->BladeMeleeCd <= 0.f ? 1.f : 1.f - P->BladeMeleeCd / XGearTuning::BLADE_MeleeCdSec,
-	               P->BladeMeleeActiveT > 0.f, FColor(200, 240, 255), RejF(TEXT("V")), RR);
-	X += S + G;
-	// 🔴 v62 §1d（不具合68 = 「射出ボタンが無い」の是正）: G の枠を**常時表示**して存在を知らせる。
-	//   未所持でも「G マッシュ(未)」= このボタンでマッシュ/ボムを撃つ、と分かる（取得で点灯）。
-	//   docs/58 §1d「未取得でも HUD に枠を常時表示し、取得で点灯」。
-	DrawActionIcon(X, Y, TEXT("G"),
-	               P->bMashHeld ? TEXT("マッシュ")
-	                            : (P->bSemtexHeld ? TEXT("ボム/触") : TEXT("マッシュ(未)")),
-	               (P->bSemtexHeld || P->bMashHeld) ? 1.f : 0.28f, P->SemtexChargeT > 0.f,
-	               P->bMashHeld ? FColor(255, 120, 110)
-	                            : (P->bSemtexHeld ? FColor(235, 235, 235) : FColor(150, 150, 150)),
-	               RejF(TEXT("G")), RR);
-	X += S + G;
+	// 🔴 v86 §2: **V（近接刃）と G（マッシュ）の枠を削除**した。
+	//   docs/63 §1 で両者は廃止され、キルストリーク・ツリーの最下段へ移設済み。
+	//   v77 で「廃止」と書いたが**表示も入力バインドも残っており、押せば発動していた**
+	//   （Ric 実描画で指摘）。表示を消すだけでなく**入力経路も切った**（XGearPawn 側）。
+	// 🔴 代わりに**現行の操作**を出す: 統一発射キー G と、段の選択（1〜6）。
+	//   「廃止したものを消す」だけでなく「**新しい操作が読める**」ことが要件（§2）。
+	{
+		using namespace XGearTuning;
+		const int32 Sel = FMath::Clamp(P->KsTierSel, 0, V77::TierN - 1);
+		const float Cost = P->KsTierCostEff(Sel);
+		const bool bUsable = (P->KsPtCur >= Cost);
+		// G = ツリーの統一発射。選択中の段とコストを出す（足りなければ暗い）
+		DrawActionIcon(X, Y, TEXT("G"),
+		               *FString::Printf(TEXT("%s %.0fpt"),
+		                                XGearKsTierName(P->KsTierKind[Sel]), Cost),
+		               bUsable ? 1.f : 0.28f, false,
+		               bUsable ? FColor(255, 215, 120) : FColor(140, 140, 150),
+		               RejF(TEXT("G")), RR);
+		X += S + G;
+		// 1〜6 = 段の切替（どの段を選んでいるかは計器と上の枠で読める）
+		DrawActionIcon(X, Y, TEXT("1-6"), TEXT("段を選ぶ"),
+		               1.f, false, FColor(200, 220, 255), 0.f, RR);
+		X += S + G;
+		// B = ストア（並べ替え・試合は進む）
+		// 🔴 v86 §3 [F]: docs/63 §5 の「B」は**ブレーキと衝突**するため暫定 Tab（Ric 裁定待ち）
+		DrawActionIcon(X, Y, TEXT("Tab"), TEXT("ストア"),
+		               1.f, P->bStoreOpen, FColor(190, 200, 230), RejF(TEXT("B")), RR);
+		X += S + G;
+	}
 	DrawActionIcon(X, Y, TEXT("E"), TEXT("シールド"),   // v49 §6: turf 転生（縄張り → 輸送護衛）
 	               P->TurfCdT <= 0.f ? 1.f : 1.f - P->TurfCdT / XGearTuning::TURF_CDSec,
 	               P->TurfActive > 0, FColor(120, 200, 255), RejF(TEXT("E")), RR);

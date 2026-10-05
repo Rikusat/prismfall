@@ -70,6 +70,7 @@ private:
 	// 🔴 v62-12 §4: 空中 → 落下 → 接地 の 3 状態（Ground = 従来どおり接触で拾える）
 	enum class EAirState : uint8 { Ground, Hover, Fall };
 	EAirState AirState = EAirState::Ground;
+	float AltLogT = 0.f;   // v86 §1: 高度 census の間引き
 	float TargetGroundZ = 0.f;   // 落下の着地面
 	float GroundSinceT = -1.f;   // 接地した時刻（寿命の起点）
 	float HoverPhase = 0.f;

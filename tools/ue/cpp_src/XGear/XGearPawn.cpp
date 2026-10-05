@@ -4211,7 +4211,11 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	//   🔴 **開いている間も試合は進む**（時間を止めない = §5）。
 	//   操作: B 開閉 / 1〜5 でカーソル / Q・E で左右の段と入れ替え。
 	//   🔴 タグは増やさない。ストアは**自機の情報に限る**。
-	if (PC->WasInputKeyJustPressed(EKeys::B))
+	// 🔴 v86 §3 [F] **キーの衝突**: docs/63 §5 は「ストアは **B**」だが、
+	//   **B は既にブレーキに割り当てられている**（XGearPawn.cpp:4091 / HUD にも「B ブレーキ」）。
+	//   🔴 自己裁定でどちらかを倒さず、ストアを **暫定 Tab** へ退避して報告する。
+	//     正式なキーは Ric の裁定で決める（docs/63 §5 の改訂 or ブレーキの移設）。
+	if (PC->WasInputKeyJustPressed(EKeys::Tab))
 	{
 		bStoreOpen = !bStoreOpen;
 		UE_LOG(LogTemp, Warning,
@@ -4400,10 +4404,15 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		const FString BKeyName = CVarXGearBladeKey.GetValueOnGameThread();
 		// v39 §0a: 製品入力パスの実在証明 — bRigBladeKey（xgear.BladeKeyTest）は**この同じブロック**を
 		//   通す（TryBlade 直呼びではない）。リグ = 機構の証明 / これ = 入力→発動の実在の証明。
-		const bool bBDown = PC->IsInputKeyDown(FKey(FName(*BKeyName))) || bRigBladeKey;
+		// 🔴 v86 §2: **V（近接刃）の入力バインドを外す**（docs/63 §1 でブレードは廃止され、
+		//   キルストリーク・ツリーの最下段へ移設済み = 統一キー G で出す）。
+		//   v77 で「廃止」と書いたが**バインドが残っており、押せば実際に発動していた**
+		//   （Ric 実描画で表示も残存）。表示を消すだけでは不十分なので**経路ごと切る**。
+		//   リグ（xgear.BladeKeyTest）だけは検証用に残す（製品のキーは効かない）。
+		const bool bBDown = bRigBladeKey;
 		if (bBDown && !bPrevBladeKey)
 		{
-			TryBlade(bRigBladeKey ? TEXT("入力パス検証（合成 V）") : TEXT("キー入力"));
+			TryBlade(TEXT("入力パス検証（合成 V / 製品の V は v86 で廃止）"));
 		}
 		bPrevBladeKey = bBDown;
 		// v32 §6 フレア（docs/32。キー既定 F = 未使用枠から選定 / xgear.FlareKey でリマップ可）
