@@ -2435,6 +2435,18 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 
 // 🔴 v73 / docs/62 §3「冠持ち（CROWNBEARER）」の CFG（全数値は控えめから）
 // 🔴 v78 §1: 溜め込みの可視化 =「床を照らす」→「**機体が光る**」へ変更
+// 🔴 v82 §3: セントリーガン。**4WayGun の裏返し**の役割:
+//   4WayGun = 自動・全方位・精度不要 / セントリー = **狙った方向のみ・精度はプレイヤー依存**。
+//   初期値は控えめから（docs/60 §0 の作法）。
+namespace V82
+{
+	constexpr float SENTRY_DurSec      = 7.0f;    // 持続
+	constexpr float SENTRY_IntervalSec = 0.18f;   // 連射間隔（4WayGun 0.35 の倍の速さ・1 方向なので）
+	constexpr float SENTRY_SpanM       = 0.85f;   // 装着時の差し渡し[m]（自機 1.35m に対し従属）
+	constexpr float SENTRY_MountUpM    = 0.55f;   // 機体上面からの装着高[m]
+	constexpr float SENTRY_SpinDegS    = 220.f;   // 砲身の回転[deg/s]（手続き・リグなし）
+}
+
 namespace V78
 {
 	// 🔴 v79 の実測で判ったこと: 機体の明部は**基準 ×12 の時点で飽和**している

@@ -448,6 +448,12 @@ static FAutoConsoleVariableRef CVarXGearKsPtGive(
 	TEXT("xgear.KsPtGive"), GXGearKsPtGive,
 	TEXT("v77: この pt を自機へ付与（押すたびに 1 回・0 で無効）"), ECVF_Cheat);
 
+// 🔴 v82 §3 検証: セントリーガンを即時発動（実走・無人ランの両方で使う）
+static int32 GXGearSentryNow = 0;
+static FAutoConsoleVariableRef CVarXGearSentryNow(
+	TEXT("xgear.SentryNow"), GXGearSentryNow,
+	TEXT("v82: 1 = 今すぐセントリーガンを発動（自機のみ・押すたびに 1 回）"), ECVF_Cheat);
+
 static int32 GXGearKsNow = 0;
 static FAutoConsoleVariableRef CVarXGearKsNow(
 	TEXT("xgear.KsNow"), GXGearKsNow,
@@ -701,7 +707,7 @@ const TCHAR* XGearKsTierName(int32 K)
 	{
 	case 0: return TEXT("ブレード");
 	case 1: return TEXT("マッシュ");
-	case 2: return TEXT("4WayGun");
+	case 2: return TEXT("セントリーガン");   // 🔴 v82 暫定（段3・8pt / 正式は docs 改訂待ち）
 	case 3: return TEXT("フォックスハウンド");
 	default: return TEXT("不死鳥");
 	}
@@ -3281,6 +3287,12 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			       (KsPtCur >= KsTierCostEff(i)) ? TEXT("**使用可**") : TEXT("使用不可"));
 		}
 	}
+	// 🔴 v82: セントリーガンの即時発動（検証・実走用）
+	if (GXGearSentryNow != 0 && Cast<APlayerController>(GetController()))
+	{
+		GXGearSentryNow = 0;
+		GrantSentry();
+	}
 	// 🔴 v76: 即時発動（実走用）。押すたびに 1 回だけ発動して自分で 0 へ戻す。
 	if (GXGearKsNow != 0 && Cast<APlayerController>(GetController()))
 	{
@@ -3490,6 +3502,10 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	CaptureBannerT = FMath::Max(0.f, CaptureBannerT - DeltaSeconds);   // v43 §6b: 捕獲バナー
 	// ---- 🔴 v63（docs/60 §1.3）: 4WayGun ----
 	ParalyzeT = FMath::Max(0.f, ParalyzeT - DeltaSeconds);
+	// 🔴 v82 §3: セントリーガン。**無条件に毎 tick 走らせる**。
+	//   初版は `if (GunT > 0.f)` の直後へ置いてしまい、**4WayGun が動いている間しか
+	//   走らなかった**（v78 の TickStealth と同型 = 値は作られるが適用されない）。
+	TickSentry(DeltaSeconds);
 	if (GunT > 0.f)
 	{
 		using namespace XGearTuning;
@@ -8304,6 +8320,96 @@ void AXGearPawn::LogBounceVerification()
 // §1.3 の 1 発。**弾は v62 B-0 のエネルギー弾（自機色）を流用**し、新規ライトは作らない。
 //   命中効果は麻痺のみ（HP 不削）。対象は**他の機体のみ**（PE・Guardian・王には無効 = 初期）。
 //   🔴 **自分には当たらない**（Shooter を除外する）。
+// 🔴 v82 §3: セントリーガンの付与。自機へ装着する（StaticMesh・リグなし）。
+void AXGearPawn::GrantSentry()
+{
+	using namespace XGearTuning;
+	SentryT = V82::SENTRY_DurSec;
+	SentryFireT = 0.f;
+	SentryShots = 0;
+	if (!SentryMesh)
+	{
+		SentryMesh = NewObject<UStaticMeshComponent>(this, TEXT("SentryMesh"));
+		SentryMesh->SetupAttachment(Body);
+		SentryMesh->RegisterComponent();
+		SentryMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		SentryMesh->SetCastShadow(false);
+	}
+	// 🔴 固定パスで直指定しない。取込先は `SENTRY_01/SENTRY_01_ai/StaticMeshes/SENTRY_01_ai`
+	//   のように**階層が入る**ため、既存資産と同じ「ディレクトリをレジストリで走査する」
+	//   共有ローダを使う（KING_01 / KING_ORB_01 と同法）。
+	extern UStaticMesh* XGearLoadAIMeshShared(const TCHAR* Dir);
+	if (UStaticMesh* SM = XGearLoadAIMeshShared(TEXT("/Game/XGear/AI/SENTRY_01")))
+	{
+		SentryMesh->SetStaticMesh(SM);
+		// 🔴 C-34 の再発防止: **Anchor を明示する**。検品で中心基準（底 Z=-0.500）と判っているので
+		//   **中心合わせ**で装着し、原点ずれ × conform 倍率の罠を踏まない（docs/56 §1l）。
+		const FBoxSphereBounds B = SM->GetBounds();
+		const float Raw = FMath::Max(B.BoxExtent.GetMax() * 2.f, 1.f);
+		const float S = (V82::SENTRY_SpanM * M2CM) / Raw;
+		SentryMesh->SetWorldScale3D(FVector(S));
+		SentryMesh->SetRelativeLocation(
+			FVector(0.f, 0.f, V82::SENTRY_MountUpM * M2CM - B.Origin.Z * S));
+		// 🔴 原マテリアル保持（塗り替えない）。白い発光線は**自機色へ染める**だけに留める。
+		if (UMaterialInstanceDynamic* Mid = XGearMakeGlowMid(this, GetTintColor(), 1.0f))
+		{
+			SentryMesh->SetMaterial(0, Mid);
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SENTRY] 装着 %s: 実測差し渡し %.2fm → conform %.2fm（×%.3f）"
+		            " / 🔴 原点ずれ Z%+.0fcm → **中心合わせ**で装着（Anchor 明示）"),
+		       *GetName(), Raw / M2CM, V82::SENTRY_SpanM, S, B.Origin.Z);
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[SENTRY] 🔴 SENTRY_01 未取込 → メッシュなしで機構のみ稼働"));
+	}
+	SentryMesh->SetVisibility(true);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[SENTRY] 発動 %s（持続 %.1fs / 連射間隔 %.2fs）"
+	            " — 🔴 **エイム方向のみ**へ撃つ（4WayGun の裏返し = 精度はプレイヤー依存）"),
+	       *GetName(), V82::SENTRY_DurSec, V82::SENTRY_IntervalSec);
+}
+
+// 🔴 エイム方向へ一定の連射速度で撃ち続ける。**自動照準ではない**（狙いはプレイヤーの責任）。
+void AXGearPawn::TickSentry(float Dt)
+{
+	using namespace XGearTuning;
+	if (SentryT <= 0.f) { return; }
+	SentryT -= Dt;
+	// 砲身の回転は**手続き**（リグなし）
+	if (SentryMesh) { SentryMesh->AddLocalRotation(FRotator(0.f, V82::SENTRY_SpinDegS * Dt, 0.f)); }
+	SentryFireT -= Dt;
+	if (SentryFireT <= 0.f)
+	{
+		SentryFireT = V82::SENTRY_IntervalSec;
+		// 🔴 **エイム方向**（カーソルレイ）。取れなければ機体前方へ素直に落とす。
+		FVector Dir = GetActorForwardVector();
+		if (APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			float AMX = 0.f, AMY = 0.f;
+			FVector WOrig, WDir;
+			if (GetAimScreenPos(PC, AMX, AMY)
+			    && PC->DeprojectScreenPositionToWorld(AMX, AMY, WOrig, WDir)
+			    && !WDir.IsNearlyZero())
+			{
+				Dir = WDir.GetSafeNormal();
+			}
+		}
+		// bot は機体前方（= 進行方向）を狙いとする。自動照準は入れない
+		//   （§3 の要 =「狙った方向のみ・精度は撃つ側に依存」を bot でも崩さない）。
+		FireKillstreakBolt(Dir);   // 弾は v62-2 のエネルギー弾を流用（自機色・新規ライトなし）
+		++SentryShots;
+	}
+	if (SentryT <= 0.f)
+	{
+		if (SentryMesh) { SentryMesh->SetVisibility(false); }
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SENTRY] 終了 %s（発射 **%d 発** / 持続 %.1fs）"),
+		       *GetName(), SentryShots, V82::SENTRY_DurSec);
+	}
+}
+
 void AXGearPawn::FireKillstreakBolt(const FVector& Dir)
 {
 	using namespace XGearTuning;
@@ -8413,7 +8519,10 @@ bool AXGearPawn::TryFireTier(int32 Tier, const TCHAR* Why)
 	{
 	case 0: TryBlade(TEXT("KSツリー 段1")); break;
 	case 1: UseHeldMash(GetActorForwardVector(), TEXT("KSツリー 段2")); break;
-	case 2: GrantKillstreak(static_cast<EXGearKsKind>(0)); break;   // 4WayGun
+	// 🔴 v82 §3 **暫定**: セントリーガンを段3（8pt）へ置く。
+	//   ⚠ 既存の 4WayGun も 8pt なので**コストが重複している**。
+	//     正式な段構成は docs/63 の改訂を待つ（自己裁定で割り振らない）。
+	case 2: GrantSentry(); break;                                  // 暫定 = セントリーガン
 	case 3: GrantKillstreak(static_cast<EXGearKsKind>(1)); break;   // 狐
 	default: GrantKillstreak(static_cast<EXGearKsKind>(2)); break;  // 不死鳥
 	}

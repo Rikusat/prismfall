@@ -597,10 +597,18 @@ void Report(UWorld* World)
 	}
 	if (Floors.Num() > 0)
 	{
+		// 🔴 v82 §1（Ric 裁定）: **400.0ms は UE の DeltaTime 上限クランプ = 計器の天井**。
+		//   400ms 超のヒッチはすべて 400.0 と出るので、**実測値ではなく飽和**である。
+		//   v71〜v81 はこれを実測値として報告していた（docs/59 C-33 に訂正を記録）。
+		//   → 天井に張り付いたときは **"≥400ms（飽和）"** と明示する。
+		const bool bSat = (Floors[0].Ms >= 399.5f);
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[PERFFLOOR] 床の最悪 = %.1fms（%.0f fps）/ 8 件の文脈を上に列挙"
+		       TEXT("[PERFFLOOR] 床の最悪 = %s%.1fms（%.0f fps）%s/ 8 件の文脈を上に列挙"
 		            "（中央値ではなく床で判定する = docs/52 §2）"),
-		       Floors[0].Ms, 1000.f / FMath::Max(Floors[0].Ms, 0.001f));
+		       bSat ? TEXT("**≥**") : TEXT(""),
+		       Floors[0].Ms, 1000.f / FMath::Max(Floors[0].Ms, 0.001f),
+		       bSat ? TEXT("🔴 **飽和 = UE の DeltaTime 上限クランプ。実測値ではない** ")
+		            : TEXT(""));
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[PERFFLOOR] 計器由来として除外した >33ms フレーム %d 件"
 		            "（直近の理由 = %s）— スクショ取得や可視性トグルは**ゲームの床ではない**。"

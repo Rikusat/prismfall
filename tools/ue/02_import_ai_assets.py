@@ -116,6 +116,15 @@ KEYS = [
     #   AXGearKingOrb の描画メッシュを本資産へ（現行の SHARD/Cone 流用は退役・台帳保持）。
     #   verbatim 複製 = 寸法はランタイム正規化（KingOrbSpanM が担う = KING_01 と同法）。
     "KING_ORB_01",
+    # 🔴 v82 §2 受け入れ: セントリーガン（Ric 配置済み）。raw = assets/ai_models/killstreak/sentry/
+    #   検品（取込前に実測 = Hell_Hound 144 万の前例があるため先に測る）:
+    #     **tris 19,183**（上限 20k 内）/ **skins 0・animations 0 = 静的 → StaticMesh**/
+    #     materials 1 / 最大辺 **0.998**（正規化済み）/ **長軸比 1.74**（球域 0.85〜1.18 の外）/
+    #     bounds 中心 ≒ 原点（0, -0.003, -0.001）・**底 Z = -0.500 = 中心基準の資産**
+    #   → **verbatim 複製**（無加工・寸法はランタイム正規化が担う = KING_01 と同法）。
+    #   🔴 **原マテリアル保持**（塗り替えない）。白い発光線は UE 側で自機色に染める。
+    #   🔴 接地オフセット: 中心基準なので **Anchor=Center** を明示して装着する（C-34 の再発防止）。
+    "SENTRY_01",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}

@@ -347,6 +347,14 @@ public:
 	bool bStoreOpen = false;    // §5 ストア（🔴 開いていても時間は止めない）
 	int32 StoreCursor = 0;      // 並べ替えのカーソル
 	void StoreSwap(int32 A, int32 B, const TCHAR* Why);
+	// ===== 🔴 v82 §3: セントリーガン（装着・エイム方向へ連射）=====
+	//   🔴 4WayGun の裏返し: あちらは自動・全方位・精度不要、こちらは**狙った方向のみ**。
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> SentryMesh = nullptr;
+	float SentryT = 0.f;        // 残り持続
+	float SentryFireT = 0.f;    // 次弾まで
+	int32 SentryShots = 0;      // 発射数（census）
+	void GrantSentry();
+	void TickSentry(float Dt);
 	float RevengeT = 0.f;       // §4(a) 報復割引の残り秒
 	// 収支の census（🔴 種別を分けて計上・合算で隠さない）
 	float KsPtGained = 0.f;     // 獲得のべ
