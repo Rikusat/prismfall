@@ -42,6 +42,7 @@
 #include "XGearFoxhound.h"
 #include "XGearPhoenix.h"   // v64a: 不死鳥の検証表示   // v63 §1.4   // v34 ブレードシュート → v35 押し出す銃 → v38 ショット（docs/38 §0）
 #include "XGearCaptureDrone.h"   // v39 §2: バルーン被弾リグ（ドローンの的座標を読む）
+#include "XGearItemPickup.h"     // v84 §2: 空中アイテムへ照準を向ける検証リグ
 #include "XGearSemtex.h"
 #include "XGearMashProj.h"   // v48 §4: マッシュ弾
 #include "XGearHUD.h"   // v48.1 不具合54 リグ
@@ -449,6 +450,24 @@ static FAutoConsoleVariableRef CVarXGearKsPtGive(
 	TEXT("v77: この pt を自機へ付与（押すたびに 1 回・0 で無効）"), ECVF_Cheat);
 
 // 🔴 v82 §3 検証: セントリーガンを即時発動（実走・無人ランの両方で使う）
+// 🔴 v84 §2 検証リグ: **照準を標的へ向けた状態**を作る（射撃入力は一切与えない）。
+//   v83 の「35 発で 0 件」は**弾の問題ではなく照準の問題**だった
+//   （bot は機体前方を狙っており、そもそも的を狙っていなかった）。
+//   セントリーの効果は「**狙っている対象に当たるか**」で測るので、
+//   狙いだけを作って**セントリーに撃たせる**（自動照準を実装したのではない = リグである）。
+//     1 = 最寄りのバルーン / 2 = 最寄りの空中アイテム
+static int32 GXGearSentryAimTest = 0;
+static FAutoConsoleVariableRef CVarXGearSentryAimTest(
+	TEXT("xgear.SentryAimTest"), GXGearSentryAimTest,
+	TEXT("v84 §2 検証: 照準を 1=バルーン / 2=空中アイテム へ向ける（射撃入力なし）"), ECVF_Cheat);
+
+// 🔴 v84 §2: 時刻指定の発動。`SentryNow` は t≈0 で消費されるが、
+//   その時点では**空中アイテムがまだ湧いていない**ため的が無かった（実測）。
+static float GXGearSentryAt = 0.f;
+static FAutoConsoleVariableRef CVarXGearSentryAt(
+	TEXT("xgear.SentryAt"), GXGearSentryAt,
+	TEXT("v84: この秒にセントリーを発動（0=無効）"), ECVF_Cheat);
+
 static int32 GXGearSentryNow = 0;
 static FAutoConsoleVariableRef CVarXGearSentryNow(
 	TEXT("xgear.SentryNow"), GXGearSentryNow,
@@ -3288,6 +3307,13 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			       i + 1, KsTierCostEff(i), XGearKsTierName(KsTierKind[i]), KsPtCur,
 			       (KsPtCur >= KsTierCostEff(i)) ? TEXT("**使用可**") : TEXT("使用不可"));
 		}
+	}
+	// 🔴 v84: 時刻指定の発動（的が湧いた後に撃たせる）
+	if (GXGearSentryAt > 0.f && Cast<APlayerController>(GetController())
+	    && float(GetWorld()->GetTimeSeconds()) >= GXGearSentryAt)
+	{
+		GXGearSentryAt = 0.f;
+		GrantSentry();
 	}
 	// 🔴 v82: セントリーガンの即時発動（検証・実走用）
 	if (GXGearSentryNow != 0 && Cast<APlayerController>(GetController()))
@@ -8387,6 +8413,63 @@ void AXGearPawn::TickSentry(float Dt)
 		SentryFireT = V82::SENTRY_IntervalSec;
 		// 🔴 **エイム方向**（カーソルレイ）。取れなければ機体前方へ素直に落とす。
 		FVector Dir = GetActorForwardVector();
+		// 🔴 v84 §2 リグ: 照準だけを標的へ向ける（製品挙動ではない・既定 0）。
+		//   ここで作っているのは**プレイヤーが狙っている状態**であり、自動追尾ではない。
+		if (GXGearSentryAimTest != 0)
+		{
+			FVector Tgt; bool bFound = false; float Best = 1e9f;
+			if (GXGearSentryAimTest == 1)
+			{
+				for (TActorIterator<AXGearCaptureDrone> It(GetWorld()); It; ++It)
+				{
+					if (!It->IsBalloonLive()) { continue; }
+					const FVector L = It->GetBalloonLoc();
+					const float D = FVector::Dist(L, GetActorLocation());
+					if (D < Best) { Best = D; Tgt = L; bFound = true; }
+				}
+			}
+			else
+			{
+				for (TActorIterator<AXGearItemPickup> It(GetWorld()); It; ++It)
+				{
+					if (!It->IsAirborne()) { continue; }
+					const FVector L = It->AirHitCenter();
+					const float D = FVector::Dist(L, GetActorLocation());
+					if (D < Best) { Best = D; Tgt = L; bFound = true; }
+				}
+			}
+			// 🔴 **射程内の的だけを狙う**。初版は 135m 先を狙って「0 件」になったが、
+			//   それは**弾が届いていない**だけで、照準の検証になっていなかった
+			//   （届かない的を狙って外れを数えるのは検査ではない）。
+			const float RangeM = SHOT_Mps * SHOT_LifeSec;
+			if (bFound && Best / M2CM > RangeM)
+			{
+				static float sOorT = 0.f;
+				sOorT -= Dt;
+				if (sOorT <= 0.f)
+				{
+					sOorT = 2.0f;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[SENTRY-AIM] 🔴 最寄りの的が **%.0fm** = 射程 %.0fm の外 → 狙わない"
+					            "（届かない的で外れを数えない）"), Best / M2CM, RangeM);
+				}
+				bFound = false;
+			}
+			if (bFound)
+			{
+				Dir = (Tgt - (GetActorLocation() + FVector(0.f, 0.f, 40.f))).GetSafeNormal();
+				static float sLogT = 0.f;
+				sLogT -= Dt;
+				if (sLogT <= 0.f)
+				{
+					sLogT = 1.0f;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[SENTRY-AIM] 照準を**%s**へ向けた（%.0fm）— 射撃入力は与えていない"),
+					       (GXGearSentryAimTest == 1) ? TEXT("バルーン") : TEXT("空中アイテム"),
+					       Best / M2CM);
+				}
+			}
+		}
 		if (APlayerController* PC = Cast<APlayerController>(GetController()))
 		{
 			float AMX = 0.f, AMY = 0.f;
