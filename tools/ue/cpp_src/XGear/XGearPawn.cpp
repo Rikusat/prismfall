@@ -703,12 +703,14 @@ int32 XGearKsRecommendFor(const FString& ProfileId)
 // 🔴 v77 §3.1: 段に載るものの名前（0=ブレード 1=マッシュ 2=4WayGun 3=狐 4=不死鳥）
 const TCHAR* XGearKsTierName(int32 K)
 {
+	// 🔴 v83 docs/63 §3.1 改訂: 6 段（2/4/6/8/11/15pt）
 	switch (K)
 	{
 	case 0: return TEXT("ブレード");
 	case 1: return TEXT("マッシュ");
-	case 2: return TEXT("セントリーガン");   // 🔴 v82 暫定（段3・8pt / 正式は docs 改訂待ち）
-	case 3: return TEXT("フォックスハウンド");
+	case 2: return TEXT("セントリーガン");
+	case 3: return TEXT("4WayGun");
+	case 4: return TEXT("フォックスハウンド");
 	default: return TEXT("不死鳥");
 	}
 }
@@ -4192,8 +4194,8 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	}
 	if (bStoreOpen)
 	{
-		static const FKey NumK2[5] = { EKeys::One, EKeys::Two, EKeys::Three,
-		                               EKeys::Four, EKeys::Five };
+		static const FKey NumK2[6] = { EKeys::One, EKeys::Two, EKeys::Three,
+		                               EKeys::Four, EKeys::Five, EKeys::Six };
 		for (int32 i = 0; i < V77::TierN; ++i)
 		{
 			if (PC->WasInputKeyJustPressed(NumK2[i])) { StoreCursor = i; }
@@ -4216,8 +4218,8 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	{
 		for (int32 i = 0; i < V77::TierN; ++i)
 		{
-			static const FKey NumK[5] = { EKeys::One, EKeys::Two, EKeys::Three,
-			                              EKeys::Four, EKeys::Five };
+			static const FKey NumK[6] = { EKeys::One, EKeys::Two, EKeys::Three,
+			                              EKeys::Four, EKeys::Five, EKeys::Six };
 			if (!bStoreOpen && PC->WasInputKeyJustPressed(NumK[i]) && KsTierSel != i)
 			{
 				KsTierSel = i;
@@ -8425,6 +8427,22 @@ void AXGearPawn::FireKillstreakBolt(const FVector& Dir)
 	{
 		B->Init(this, Dir, GetTintColor());
 		B->bKillstreakParalyze = true;   // 命中時に麻痺だけ与える（HP を削らない）
+		// 🔴 v83 §2: 発射源の種別を弾へ刻む（印を足すだけ・挙動は変えない）。
+		//   セントリー稼働中なら 2、そうでなければ 4WayGun = 1。
+		B->SrcKind = (SentryT > 0.f) ? 2 : 1;
+		// 🔴 v83 §2: **印が実際に載っているか**を生成側で数える。
+		//   命中が 0 のときでも「種別を区別できている」ことを示せるようにする
+		//   （命中数だけ見ると 0 件で ✅ になり、空振りの合格になる = docs/56 類型D）。
+		{
+			static int32 sSrc[3] = {};
+			++sSrc[FMath::Clamp(B->SrcKind, 0, 2)];
+			if (((sSrc[0] + sSrc[1] + sSrc[2]) % 32) == 1)
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[SHOT-ATTR] 弾に刻んだ種別のべ: 通常 %d / **4WayGun %d** / **セントリー %d**"),
+				       sSrc[0], sSrc[1], sSrc[2]);
+			}
+		}
 		if (((++sSpawnOk) % 64) == 1)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[KS-BOLT] 生成 のべ %d / 失敗 のべ %d"), sSpawnOk, sSpawnNg);
@@ -8519,12 +8537,10 @@ bool AXGearPawn::TryFireTier(int32 Tier, const TCHAR* Why)
 	{
 	case 0: TryBlade(TEXT("KSツリー 段1")); break;
 	case 1: UseHeldMash(GetActorForwardVector(), TEXT("KSツリー 段2")); break;
-	// 🔴 v82 §3 **暫定**: セントリーガンを段3（8pt）へ置く。
-	//   ⚠ 既存の 4WayGun も 8pt なので**コストが重複している**。
-	//     正式な段構成は docs/63 の改訂を待つ（自己裁定で割り振らない）。
-	case 2: GrantSentry(); break;                                  // 暫定 = セントリーガン
-	case 3: GrantKillstreak(static_cast<EXGearKsKind>(1)); break;   // 狐
-	default: GrantKillstreak(static_cast<EXGearKsKind>(2)); break;  // 不死鳥
+	case 2: GrantSentry(); break;                                   // セントリー（6pt）
+	case 3: GrantKillstreak(static_cast<EXGearKsKind>(0)); break;   // 4WayGun（8pt）
+	case 4: GrantKillstreak(static_cast<EXGearKsKind>(1)); break;   // 狐（11pt）
+	default: GrantKillstreak(static_cast<EXGearKsKind>(2)); break;  // 不死鳥（15pt）
 	}
 	return true;
 }

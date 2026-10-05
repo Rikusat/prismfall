@@ -195,6 +195,32 @@ AXGearShotProj::AXGearShotProj()
 	}
 }
 
+// 🔴 v83 §2: 発射源の名前と、**種別ごとの撃墜 census**。
+const TCHAR* AXGearShotProj::SrcName(int32 K)
+{
+	switch (K) { case 1: return TEXT("4WayGun"); case 2: return TEXT("セントリー");
+	             default: return TEXT("通常射撃"); }
+}
+
+// 落としたものを**発射源 × 対象**で数える（合算で隠さない）。
+namespace
+{
+	int32 GKnock[3][3] = {};   // [SrcKind][0=バルーン 1=加速 2=ネット]
+	void NoteKnock(int32 Src, int32 Tgt)
+	{
+		Src = FMath::Clamp(Src, 0, 2); Tgt = FMath::Clamp(Tgt, 0, 2);
+		++GKnock[Src][Tgt];
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SHOT-ATTR] **%s** が **%s** を落とした ‖ のべ "
+		            "通常[バ%d 加%d ネ%d] / 4Way[バ%d 加%d ネ%d] / セントリー[バ%d 加%d ネ%d]"),
+		       AXGearShotProj::SrcName(Src),
+		       (Tgt == 0) ? TEXT("バルーン") : (Tgt == 1 ? TEXT("加速アイテム") : TEXT("ネットアイテム")),
+		       GKnock[0][0], GKnock[0][1], GKnock[0][2],
+		       GKnock[1][0], GKnock[1][1], GKnock[1][2],
+		       GKnock[2][0], GKnock[2][1], GKnock[2][2]);
+	}
+}
+
 void AXGearShotProj::Init(AXGearPawn* InShooter, const FVector& Dir, const FLinearColor& InTint)
 {
 	Shooter = InShooter;
@@ -379,9 +405,14 @@ void AXGearShotProj::Tick(float Dt)
 		const float D = FMath::PointDistToSegment(IP->AirHitCenter(), A, B) / M2CM;
 		if (D <= SHOT_HitRM + V62M::ItemAirRM)
 		{
-			if (IP->NotifyShotDown() && Shooter.IsValid())
+			if (IP->NotifyShotDown())
 			{
-				Shooter->PlayFeedbackThump(0.45f, 820.f, TEXT("アイテム撃墜"));
+				// 🔴 v83 §2: **誰の何が落としたか**を種別ごとに記録（合算しない）
+				NoteKnock(SrcKind, (IP->Kind() == EXGearItemKind::Net) ? 2 : 1);
+				if (Shooter.IsValid())
+				{
+					Shooter->PlayFeedbackThump(0.45f, 820.f, TEXT("アイテム撃墜"));
+				}
 			}
 			Destroy();
 			return;
@@ -399,6 +430,7 @@ void AXGearShotProj::Tick(float Dt)
 		{
 			++XGearShot::Stats().Shootdowns;
 			Dr->BurstBalloon(Shooter.Get());   // 破裂 → PE 落下・中立化（妨害者に得点なし）
+			NoteKnock(SrcKind, 0);   // 🔴 v83 §2: バルーンを落とした発射源を記録
 			if (Shooter.IsValid())
 			{
 				Shooter->PlayFeedbackThump(0.5f, 700.f, TEXT("バルーン破裂"));

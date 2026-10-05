@@ -53,6 +53,11 @@ public:
 	//   対象は**他の機体のみ**（PE・Guardian・王には無効 = 初期）。自分には当たらない
 	//   （下の対機体ループが Shooter を除外しているので構造で保証される）。
 	bool bKillstreakParalyze = false;
+	// 🔴 v83 §2: **発射源の種別**（0=通常射撃 / 1=4WayGun / 2=セントリー）。
+	//   既存の射撃の挙動は変えない — **印を足すだけ**。
+	//   これで「何が何を落としたか」を種別ごとに計上できる（合算で隠さない = docs/56 §1f）。
+	int32 SrcKind = 0;
+	static const TCHAR* SrcName(int32 K);
 	virtual void Tick(float Dt) override;
 	// v37 不具合40 横展開: 計器も 3D（GetSafeNormal2D は仰角を捨てる = 実弾道 pitch が常に 0 に
 	// 見え、修正の検証すら盲る。producer/期待/計器の三者から平面化を同時に消すこと）

@@ -343,7 +343,7 @@ public:
 	// 🔴 v79 / docs/63 §5: **段への割り当てはプレイヤーが決める**（ストアで並べ替え）。
 	//   コストは**段に紐づく**ので、ここを入れ替えると「安い段に強い物」も作れる。
 	//   既定は §3.1 のセオリー（ブレード 2 → マッシュ 5 → 4WayGun 8 → 狐 10 → 不死鳥 15）。
-	int32 KsTierKind[5] = { 0, 1, 2, 3, 4 };
+	int32 KsTierKind[6] = { 0, 1, 2, 3, 4, 5 };   // 🔴 v83: 6 段へ（docs/63 §3.1 改訂）
 	bool bStoreOpen = false;    // §5 ストア（🔴 開いていても時間は止めない）
 	int32 StoreCursor = 0;      // 並べ替えのカーソル
 	void StoreSwap(int32 A, int32 B, const TCHAR* Why);

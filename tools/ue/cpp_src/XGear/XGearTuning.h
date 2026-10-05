@@ -2469,12 +2469,17 @@ namespace V77
 	constexpr float PtPerCrownShard = 3.0f;
 	// §2.3 執行されると**現在 pt の半分**を死体オーブとして落とす
 	constexpr float PtDropRatio     = 0.50f;
-	// §3.1 段は 5 つ。コストは**段に紐づく**（並べ替えは v78 ストア）
-	constexpr int32 TierN           = 5;
-	constexpr int32 TierCost[5]     = { 2, 5, 8, 10, 15 };
-	// §3.1 初期の並び（セオリー）: ブレード 2 → マッシュ 5 → 4WayGun 8 → 狐 10 → 不死鳥 15
-	//   0=ブレード 1=マッシュ 2=4WayGun 3=狐 4=不死鳥
-	constexpr int32 TierKind[5]     = { 0, 1, 2, 3, 4 };
+	// 🔴 v83（Ric 裁定 / docs/63 §3.1 改訂）: 段は **6 つ**。コストは**段に紐づく**。
+	//   旧 = 5 段 2/5/8/10/15（4WayGun 8 と セントリー暫定 8 が重複していた）。
+	constexpr int32 TierN           = 6;
+	constexpr int32 TierCost[6]     = { 2, 4, 6, 8, 11, 15 };
+	// §3.1 既定の並び（セオリー）:
+	//   ブレード 2 → マッシュ 4 → **セントリー 6** → 4WayGun 8 → 狐 11 → 不死鳥 15
+	//   🔴 **セントリー（狙った方向・精度依存）を 4WayGun（全方位・精度不要）より下に置く。**
+	//     精度が要る方が先に来ることで、上位ほど「**置くだけで効く**」階段になり、
+	//     ツリーを登る意味が出る（= 上へ行くほど手離れが良くなる）。
+	//   0=ブレード 1=マッシュ 2=セントリー 3=4WayGun 4=狐 5=不死鳥
+	constexpr int32 TierKind[6]     = { 0, 1, 2, 3, 4, 5 };
 	// §4(a) 報復割引: キルストリークを受けた機体は一定時間コストが下がる
 	constexpr float RevengeDiscount = 0.30f;
 	constexpr float RevengeSec      = 8.0f;
