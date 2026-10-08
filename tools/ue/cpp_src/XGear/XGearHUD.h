@@ -56,7 +56,18 @@ private:
 	float MarkPulseT = 0.f;
 	void DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* Name,
 	                    float ReadyFrac, bool bActive, const FColor& Tint,
-	                    float RejectFlash = 0.f, int32 RejectReason = 0);   // v41.1: 拒否明滅（赤/橙）
+	                    float RejectFlash = 0.f, int32 RejectReason = 0,
+	                    int32 Verb = -1, bool bLack = false, float Tile = 0.f);   // v41.1 拒否明滅 / v89 動詞グリフ
+	// 🔴 v89 / docs/64 §3: 動詞アイコンを**手続きで描く**（新規アセットに依存しない）。
+	//   単色のベクタ図形 + 状態色。Verb は EXGearVerb（XGearHUD.cpp 内の enum）。
+	void DrawVerbGlyph(int32 Verb, float CX, float CY, float R, const FColor& C, float A);
+	// 🔴 v89: アイコンの**状態そのもの**を記録する（画素ではなく、描画を駆動している値を測る）。
+	//   経緯 = 画素プローブは枠線とキー文字を拾って状態色を測れず、閾値を 2 度動かしかけた
+	//   （docs/56 §1e「数字を良くする調整」の形）。→ 測る対象を描画の**入力**へ移した。
+	//   0=使用可 / 1=CD中 / 2=資源不足 / 3=選択中
+	int32 HudIconState[16] = {0};
+	int32 HudIconN = 0;
+	float HudStateLogT = 0.f;
 
 	// レーダー座標変換（ワールド cm → レーダー内 px。自機の向きが常に上）
 	bool RadarProject(const FVector& WorldCm, const FVector& SelfCm, float SelfYaw,

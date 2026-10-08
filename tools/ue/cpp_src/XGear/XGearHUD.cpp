@@ -489,24 +489,166 @@ void AXGearHUD::DrawRanking(AXGearPawn* P)
 }
 
 // ================= 左下: アクション ==================================================
+// 🔴 v89 / docs/64 §3.2: **動詞アイコンを手続きで描く**（新規アセットに依存しない）。
+//   参照 `assets/reference/ui/valorant_hud.jpg` から採ったのは**情報設計のみ** —
+//   ①キー文字でなく動詞の図形で表す ②状態は塗りで読ませる ③キー文字は小さく隅に添える。
+//   🔴 意匠は複製していない（形・配色は X-GEAR 独自に起こした / docs/64 §2）。
+enum EXGearVerb : int32
+{
+	VB_Shot = 0, VB_Net, VB_Tier, VB_TierSel, VB_Store,
+	VB_Shield, VB_Blackout, VB_Flare, VB_Lock,
+	VB_Boost, VB_Dash, VB_Brake, VB_Drift,
+	VB_RearView, VB_ViewReset
+};
+
+void AXGearHUD::DrawVerbGlyph(int32 Verb, float CX, float CY, float R, const FColor& C, float A)
+{
+	const FLinearColor L(C.R / 255.f, C.G / 255.f, C.B / 255.f, A);
+	const float W = FMath::Max(1.8f, R * 0.185f);          // 線幅も R に比例 = 画面比で太る
+	auto Ln = [&](float ax, float ay, float bx, float by, float k = 1.f)
+	{
+		DrawLine(CX + ax * R, CY + ay * R, CX + bx * R, CY + by * R, L, W * k);
+	};
+	switch (Verb)
+	{
+	case VB_Shot:        // 射撃 = 弾頭 + 後曳き（右へ飛ぶ）
+		Ln(0.15f, -0.45f, 0.75f, 0.f); Ln(0.75f, 0.f, 0.15f, 0.45f); Ln(0.15f, 0.45f, 0.15f, -0.45f);
+		Ln(-0.80f, -0.30f, -0.15f, -0.30f, 0.7f); Ln(-0.80f, 0.f, -0.25f, 0.f, 0.7f);
+		Ln(-0.80f, 0.30f, -0.15f, 0.30f, 0.7f);
+		break;
+	case VB_Net:         // ネット = 菱形の網目
+		Ln(0.f, -0.80f, 0.80f, 0.f); Ln(0.80f, 0.f, 0.f, 0.80f);
+		Ln(0.f, 0.80f, -0.80f, 0.f); Ln(-0.80f, 0.f, 0.f, -0.80f);
+		Ln(-0.40f, -0.40f, 0.40f, 0.40f, 0.6f); Ln(0.40f, -0.40f, -0.40f, 0.40f, 0.6f);
+		break;
+	case VB_Tier:        // 統一発射 = 射出（上向きの矢 + 発射台の弧）
+		Ln(0.f, -0.80f, -0.45f, -0.10f); Ln(0.f, -0.80f, 0.45f, -0.10f);
+		Ln(0.f, -0.80f, 0.f, 0.35f);
+		Ln(-0.65f, 0.60f, -0.30f, 0.72f, 0.7f); Ln(-0.30f, 0.72f, 0.30f, 0.72f, 0.7f);
+		Ln(0.30f, 0.72f, 0.65f, 0.60f, 0.7f);
+		break;
+	case VB_TierSel:     // 段を選ぶ = 高さの違う 3 本（階段）
+		Ln(-0.60f, 0.70f, -0.60f, 0.10f); Ln(0.f, 0.70f, 0.f, -0.25f); Ln(0.60f, 0.70f, 0.60f, -0.65f);
+		Ln(-0.80f, 0.78f, 0.80f, 0.78f, 0.6f);
+		break;
+	case VB_Store:       // ストア = 品目の格子（2×2）
+		Ln(-0.70f, -0.70f, -0.10f, -0.70f); Ln(-0.70f, -0.10f, -0.10f, -0.10f);
+		Ln(-0.70f, -0.70f, -0.70f, -0.10f); Ln(-0.10f, -0.70f, -0.10f, -0.10f);
+		Ln(0.15f, -0.70f, 0.72f, -0.70f); Ln(0.15f, -0.10f, 0.72f, -0.10f);
+		Ln(0.15f, -0.70f, 0.15f, -0.10f); Ln(0.72f, -0.70f, 0.72f, -0.10f);
+		Ln(-0.70f, 0.18f, -0.10f, 0.18f); Ln(-0.70f, 0.72f, -0.10f, 0.72f);
+		Ln(-0.70f, 0.18f, -0.70f, 0.72f); Ln(-0.10f, 0.18f, -0.10f, 0.72f);
+		Ln(0.15f, 0.18f, 0.72f, 0.18f); Ln(0.15f, 0.72f, 0.72f, 0.72f);
+		Ln(0.15f, 0.18f, 0.15f, 0.72f); Ln(0.72f, 0.18f, 0.72f, 0.72f);
+		break;
+	case VB_Shield:      // シールド = 盾（上辺 + 両肩 + 下の尖り）
+		Ln(-0.62f, -0.55f, 0.62f, -0.55f); Ln(-0.62f, -0.55f, -0.62f, 0.10f);
+		Ln(0.62f, -0.55f, 0.62f, 0.10f); Ln(-0.62f, 0.10f, 0.f, 0.80f); Ln(0.62f, 0.10f, 0.f, 0.80f);
+		break;
+	case VB_Blackout:    // 消灯 = 灯を斜線で断つ
+		DrawRing(CX, CY, R * 0.62f, C, A, 28);
+		Ln(-0.62f, 0.62f, 0.62f, -0.62f, 1.15f);
+		break;
+	case VB_Flare:       // フレア = 偽の光（中心 + 放射 6 本）
+		for (int32 i = 0; i < 6; ++i)
+		{
+			const float Ang = FMath::DegreesToRadians(60.f * i);
+			Ln(FMath::Cos(Ang) * 0.30f, FMath::Sin(Ang) * 0.30f,
+			   FMath::Cos(Ang) * 0.82f, FMath::Sin(Ang) * 0.82f);
+		}
+		DrawRing(CX, CY, R * 0.20f, C, A, 16);
+		break;
+	case VB_Lock:        // ロック = 四隅の括り
+		Ln(-0.75f, -0.42f, -0.75f, -0.75f); Ln(-0.75f, -0.75f, -0.42f, -0.75f);
+		Ln(0.42f, -0.75f, 0.75f, -0.75f); Ln(0.75f, -0.75f, 0.75f, -0.42f);
+		Ln(0.75f, 0.42f, 0.75f, 0.75f); Ln(0.75f, 0.75f, 0.42f, 0.75f);
+		Ln(-0.42f, 0.75f, -0.75f, 0.75f); Ln(-0.75f, 0.75f, -0.75f, 0.42f);
+		DrawRing(CX, CY, R * 0.22f, C, A, 16);
+		break;
+	case VB_Boost:       // ブースト = 二重シェブロン（上へ）
+		Ln(-0.62f, 0.15f, 0.f, -0.45f); Ln(0.f, -0.45f, 0.62f, 0.15f);
+		Ln(-0.62f, 0.72f, 0.f, 0.12f); Ln(0.f, 0.12f, 0.62f, 0.72f);
+		break;
+	case VB_Dash:        // ダッシュ = 矢 + 速度線
+		Ln(-0.20f, 0.f, 0.72f, 0.f); Ln(0.72f, 0.f, 0.30f, -0.38f); Ln(0.72f, 0.f, 0.30f, 0.38f);
+		Ln(-0.82f, -0.40f, -0.30f, -0.40f, 0.65f); Ln(-0.82f, 0.40f, -0.30f, 0.40f, 0.65f);
+		break;
+	case VB_Brake:       // ブレーキ = 床に突き当てて止める
+		Ln(0.f, -0.78f, 0.f, 0.18f); Ln(0.f, 0.18f, -0.40f, -0.22f); Ln(0.f, 0.18f, 0.40f, -0.22f);
+		Ln(-0.76f, 0.56f, 0.76f, 0.56f, 1.25f);
+		break;
+	case VB_Drift:       // ドリフト = 弧 + 接線（滑り）
+		for (int32 i = 0; i < 10; ++i)
+		{
+			const float a0 = FMath::DegreesToRadians(200.f + 10.f * i);
+			const float a1 = FMath::DegreesToRadians(200.f + 10.f * (i + 1));
+			Ln(FMath::Cos(a0) * 0.72f, FMath::Sin(a0) * 0.72f,
+			   FMath::Cos(a1) * 0.72f, FMath::Sin(a1) * 0.72f);
+		}
+		Ln(0.20f, 0.72f, 0.85f, 0.30f, 0.75f);
+		break;
+	case VB_RearView:    // 後方視点 = U ターン
+		for (int32 i = 0; i < 10; ++i)
+		{
+			const float a0 = FMath::DegreesToRadians(180.f + 18.f * i);
+			const float a1 = FMath::DegreesToRadians(180.f + 18.f * (i + 1));
+			Ln(FMath::Cos(a0) * 0.55f, FMath::Sin(a0) * 0.55f - 0.10f,
+			   FMath::Cos(a1) * 0.55f, FMath::Sin(a1) * 0.55f - 0.10f);
+		}
+		Ln(-0.55f, -0.10f, -0.55f, 0.62f); Ln(-0.55f, 0.62f, -0.86f, 0.24f);
+		Ln(-0.55f, 0.62f, -0.24f, 0.24f);
+		break;
+	case VB_ViewReset:   // 視点リセット = 照準を中心へ戻す
+		Ln(0.f, -0.82f, 0.f, -0.36f); Ln(0.f, 0.36f, 0.f, 0.82f);
+		Ln(-0.82f, 0.f, -0.36f, 0.f); Ln(0.36f, 0.f, 0.82f, 0.f);
+		DrawRing(CX, CY, R * 0.26f, C, A, 20);
+		break;
+	default: break;
+	}
+}
+
 void AXGearHUD::DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* Name,
                                float ReadyFrac, bool bActive, const FColor& Tint,
-                               float RejectFlash, int32 RejectReason)
+                               float RejectFlash, int32 RejectReason,
+                               int32 Verb, bool bLack, float Tile)
 {
+	using namespace XGearTuning;
 	UFont* F = GEngine->GetSmallFont();
-	const float S = UI_ActionSize;
+	const float S = (Tile > 0.f) ? Tile : UI_ActionSize;
 	DrawRect(FLinearColor(0.02f, 0.03f, 0.05f, UI_PanelAlpha), X, Y, S, S);
-	DrawFrameLine(X, Y, S, S, bActive ? Tint : CyanC(), bActive ? 0.95f : UI_LineAlpha);
-	// CD は**下から満ちる**塗り（リング状より Canvas で安く、視認は同等）= コスト/CD が常に読める
-	if (ReadyFrac < 1.f)
+
+	// 🔴 v89 docs/64 §3.2: 状態を**形と色**で読ませる（使用可 / CD 中 / 資源不足 / 選択中）。
+	//   既存の個別色（動詞の識別色）は「使用可」の色として温存し、状態がそれを上書きする。
+	const bool bCD = (ReadyFrac < 1.f);
+	FColor GC = Tint;
+	if (bActive)    { GC = FColor(V89::ColSelR,  V89::ColSelG,  V89::ColSelB);  }
+	else if (bLack) { GC = FColor(V89::ColLackR, V89::ColLackG, V89::ColLackB); }
+	else if (bCD)   { GC = FColor(V89::ColDimR,  V89::ColDimG,  V89::ColDimB);  }
+	if (HudIconN < 16)
 	{
-		DrawRect(FLinearColor(FColor(0, 0, 0, 165)), X + 1, Y + 1, S - 2, (S - 2) * (1.f - ReadyFrac));
+		HudIconState[HudIconN++] = bActive ? 3 : (bLack ? 2 : (bCD ? 1 : 0));
+	}
+
+	// CD は「残量を**充填**で」= 下から溜まる（黒で覆うのではなく、満ちていく量を描く）
+	if (bCD && !bLack)
+	{
+		const float FH = (S - 2.f) * FMath::Clamp(ReadyFrac, 0.f, 1.f);
+		DrawRect(FLinearColor(FColor(Tint.R, Tint.G, Tint.B, 52)), X + 1, Y + S - 1 - FH, S - 2, FH);
 	}
 	if (bActive)
 	{
-		DrawRect(FLinearColor(FColor(Tint.R, Tint.G, Tint.B, 45)), X + 1, Y + 1, S - 2, S - 2);
+		DrawRect(FLinearColor(FColor(GC.R, GC.G, GC.B, 56)), X + 1, Y + 1, S - 2, S - 2);
 	}
-	// 🔴 v41.1: 拒否明滅（押したのに出ない理由を返す）。CD/前提未達=赤 / 資源不足=橙。太枠 + 下地で明滅。
+	DrawFrameLine(X, Y, S, S, GC, bActive ? 0.95f : (bCD ? 0.45f : 0.80f));
+
+	// 動詞グリフ（手続き描画 / 中央・タイル比）
+	if (Verb >= 0)
+	{
+		DrawVerbGlyph(Verb, X + S * 0.5f, Y + S * 0.46f, S * V89::HudGlyphFrac, GC,
+		              bActive ? 1.f : (bCD ? 0.55f : 0.92f));
+	}
+
+	// 🔴 v41.1: 拒否明滅（押したのに出ない理由）。CD/前提未達=赤 / 資源不足=橙
 	if (RejectFlash > 0.f)
 	{
 		const FColor RC = (RejectReason == 1) ? FColor(255, 170, 60) : FColor(255, 70, 70);
@@ -515,9 +657,21 @@ void AXGearHUD::DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* 
 		DrawFrameLine(X - 1, Y - 1, S + 2, S + 2, RC, FMath::Clamp(RejectFlash, 0.f, 1.f));
 		DrawFrameLine(X, Y, S, S, RC, FMath::Clamp(RejectFlash, 0.f, 1.f));
 	}
-	const FColor TC = (ReadyFrac >= 1.f) ? FColor(225, 235, 250) : FColor(120, 130, 150);
-	DrawText(Key, FLinearColor(bActive ? Tint : TC), X + 5, Y + 4, F);
-	DrawText(Name, FLinearColor(TC), X + 5, Y + S - 14.f, F);
+
+	// 🔴 キー文字は**消さずに隅へ小さく**（覚えるまでの橋渡し / docs/64 §3.2）
+	if (Key && *Key)
+	{
+		const float Pad = S * V89::HudKeyPadFrac;
+		DrawText(Key, FLinearColor(FColor(bCD ? 110 : 170, bCD ? 120 : 185, bCD ? 142 : 210)),
+		         X + Pad, Y + S - Pad - 11.f, F);
+	}
+	// 名札は**既定で出さない**（これが列を詰まらせていた）。G の段名+コストだけが渡してくる
+	if (Name && *Name)
+	{
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Name, TW, TH, F);
+		DrawText(Name, FLinearColor(GC), X + S * 0.5f - TW * 0.5f, Y - TH - 2.f, F);
+	}
 }
 
 // 🔴 v40 §3: リスポーン/開始の機体選択パネル（名 + 三軸バー・数字キーで選択・選択中を強調）
@@ -687,9 +841,23 @@ static void DrawCaptureBanner(AXGearHUD* H, UCanvas* Canvas, AXGearPawn* P)
 
 void AXGearHUD::DrawActionBar(AXGearPawn* P)
 {
-	const float S = UI_ActionSize, G = UI_ActionGap;
+	using namespace XGearTuning;
+	if (!P || !Canvas)
+	{
+		return;
+	}
+	// 🔴 v89 / docs/64 §1「充実さ」: **寸法は画面幅に対する比で定義する**（絶対 px をやめた）。
+	//   旧実装は UI_ActionSize = 54px 固定で、画面が広いほど相対的に縮んでいた。
+	//   行の総幅を画面比で決め、そこから 1 枠の辺長を逆算する ＝ どの解像度でも同じ見かけになる。
+	HudIconN = 0;   // v89: 本フレームの状態記録をリセット
+	const float SW = Canvas->SizeX, SH = Canvas->SizeY;
+	const float Gap = SW * V89::HudGapFrac;
+	const float Sep = SW * V89::HudSepFrac;
+	const float S   = (SW * V89::HudRowWFrac - Gap * (V89::HudN - 1) - Sep * V89::HudSepN)
+	                  / float(V89::HudN);
 	float X = UI_Margin;
-	const float Y = Canvas->SizeY - UI_Margin - S;
+	const float Y = SH - SH * V89::HudBotFrac - S;
+
 	// 🔴 v41.1: 拒否明滅（押したのに出ない理由）。RejF(key) = そのアイコンの明滅強度（0〜1）。
 	auto RejF = [P](const TCHAR* K) -> float
 	{
@@ -697,101 +865,137 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 		           ? FMath::Clamp(P->RejectFlashT / 0.35f, 0.f, 1.f) : 0.f;
 	};
 	const int32 RR = P->RejectReason;
-	// v34 §6（docs/34）: 表記を **Ric が読める言葉**に統一（LMB 等の略語を廃止）。
-	// キー刻印（Shift/Space/C/E/F/R/B）は物理キーの名なので残し、**動作名を日本語**にする。
-	// Spin Burst は接触時自動（v34 §3）になったため専用アイコンは撤去（キーがない）。
-	DrawActionIcon(X, Y, TEXT("Shift"), TEXT("ブースト"),
-	               P->Energy > 1.f ? 1.f : 0.f, P->bHndCharging, CyanC());
-	X += S + G;
-	DrawActionIcon(X, Y, TEXT("Space"), TEXT("ダッシュ"),
-	               P->DashReadyFrac(), P->DashBoostT > 0.f, CyanC(), RejF(TEXT("Space")), RR);
-	X += S + G;
-	// v35 §1（docs/36）: 左クリック = 押し出す銃（カーソル照準・対機体）。Ready = 残弾あり
+	// 群の区切り（読む順序を作る = docs/64 §1「情報は減らさず、読む順序を作る」）
+	//   攻撃 | キルストリーク | 補助 | 機動 | 視点
+	auto Adv = [&](bool bBreak) { X += S + Gap + (bBreak ? Sep : 0.f); };
+	auto Rule = [&]()
+	{
+		DrawLine(X - Gap * 0.5f - Sep * 0.5f, Y + S * 0.18f,
+		         X - Gap * 0.5f - Sep * 0.5f, Y + S * 0.82f,
+		         FLinearColor(CyanC(70)), 1.f);
+	};
+
+	// ── 攻撃 ──────────────────────────────────────────────
 	{
 		const bool bAmmo = P->RPMn > XGearTuning::SentinelAggroThreshold;
-		DrawActionIcon(X, Y, TEXT("左クリック"), TEXT("射撃"), bAmmo ? 1.f : 0.f,
-		               bAmmo && P->ShotFireT > 0.f, AmberC(), RejF(TEXT("左クリック")), RR);
+		DrawActionIcon(X, Y, TEXT("LMB"), TEXT(""), bAmmo ? 1.f : 0.f,
+		               bAmmo && P->ShotFireT > 0.f, AmberC(), RejF(TEXT("左クリック")), RR,
+		               VB_Shot, !bAmmo, S);
 	}
-	X += S + G;
+	Adv(false);
 	// v35 §2（docs/36）: 右クリック = 電磁ネット（狩り = 収入の動詞。CD のみ）
-	DrawActionIcon(X, Y, TEXT("右クリック"), TEXT("ネット"),
+	// 🔴 v89: 旧実装は `NetCdT > 0` を **bActive** に渡していた（v35 当時は「最近撃った」の意）。
+	//   状態を 4 種に分けた本版では bActive = **選択中**なので、CD 中が「選択中」色で出てしまう
+	//   （実測で発覚 = ネット枠が CD 中に紫桃 246,182,255 を出していた）。
+	//   → CD は **CD 色 + 下から満ちる充填**が担う。ここでは選択中を渡さない。
+	DrawActionIcon(X, Y, TEXT("RMB"), TEXT(""),
 	               P->NetCdT <= 0.f ? 1.f : 1.f - P->NetCdT / XGearTuning::NET_CdSec,
-	               P->NetCdT > 0.f, FColor(120, 255, 190), RejF(TEXT("右クリック")), RR);
-	X += S + G;
-	// 🔴 v86 §2: **V（近接刃）と G（マッシュ）の枠を削除**した。
-	//   docs/63 §1 で両者は廃止され、キルストリーク・ツリーの最下段へ移設済み。
-	//   v77 で「廃止」と書いたが**表示も入力バインドも残っており、押せば発動していた**
-	//   （Ric 実描画で指摘）。表示を消すだけでなく**入力経路も切った**（XGearPawn 側）。
-	// 🔴 代わりに**現行の操作**を出す: 統一発射キー G と、段の選択（1〜6）。
-	//   「廃止したものを消す」だけでなく「**新しい操作が読める**」ことが要件（§2）。
+	               false, FColor(120, 255, 190), RejF(TEXT("右クリック")), RR,
+	               VB_Net, false, S);
+	Adv(true); Rule();
+
+	// ── キルストリーク（docs/63 のツリー）────────────────────
 	{
-		using namespace XGearTuning;
 		const int32 Sel = FMath::Clamp(P->KsTierSel, 0, V77::TierN - 1);
 		const float Cost = P->KsTierCostEff(Sel);
 		const bool bUsable = (P->KsPtCur >= Cost);
-		// G = ツリーの統一発射。選択中の段とコストを出す（足りなければ暗い）
+		// G = 統一発射。段名 + コストだけは**名札を出す**（計器と同じ語で視線を繋ぐ）
 		DrawActionIcon(X, Y, TEXT("G"),
 		               *FString::Printf(TEXT("%s %.0fpt"),
 		                                XGearKsTierName(P->KsTierKind[Sel]), Cost),
-		               bUsable ? 1.f : 0.28f, false,
-		               bUsable ? FColor(255, 215, 120) : FColor(140, 140, 150),
-		               RejF(TEXT("G")), RR);
-		X += S + G;
-		// 1〜6 = 段の切替（どの段を選んでいるかは計器と上の枠で読める）
-		DrawActionIcon(X, Y, TEXT("1-6"), TEXT("段を選ぶ"),
-		               1.f, false, FColor(200, 220, 255), 0.f, RR);
-		X += S + G;
-		// B = ストア（並べ替え・試合は進む）
-		// 🔴 v87 §1: 本来の B へ（衝突していたブレーキは左 Ctrl へ移設 = C-42 クローズ）
-		DrawActionIcon(X, Y, TEXT("B"), TEXT("ストア"),
-		               1.f, P->bStoreOpen, FColor(190, 200, 230), RejF(TEXT("B")), RR);
-		X += S + G;
+		               1.f, false, FColor(255, 215, 120), RejF(TEXT("G")), RR,
+		               VB_Tier, !bUsable, S);
+		Adv(false);
+		DrawActionIcon(X, Y, TEXT("1-6"), TEXT(""), 1.f, false, FColor(200, 220, 255), 0.f, RR,
+		               VB_TierSel, false, S);
+		Adv(false);
+		DrawActionIcon(X, Y, TEXT("B"), TEXT(""), 1.f, P->bStoreOpen,
+		               FColor(190, 200, 230), RejF(TEXT("B")), RR, VB_Store, false, S);
+		Adv(true); Rule();
 	}
-	DrawActionIcon(X, Y, TEXT("E"), TEXT("シールド"),   // v49 §6: turf 転生（縄張り → 輸送護衛）
+
+	// ── 補助 ──────────────────────────────────────────────
+	DrawActionIcon(X, Y, TEXT("E"), TEXT(""),   // v49 §6: turf 転生（縄張り → 輸送護衛）
 	               P->TurfCdT <= 0.f ? 1.f : 1.f - P->TurfCdT / XGearTuning::TURF_CDSec,
-	               P->TurfActive > 0, FColor(120, 200, 255), RejF(TEXT("E")), RR);
-	X += S + G;
+	               P->TurfActive > 0, FColor(120, 200, 255), RejF(TEXT("E")), RR,
+	               VB_Shield, false, S);
+	Adv(false);
 	// 消灯は CD 18s と長い → **残りが読めること**が Ric 要求。数字も併記する
 	{
 		const float RF = P->StealthReadyFrac();
-		DrawActionIcon(X, Y, TEXT("C"), TEXT("消灯"), RF, P->IsStealth(), FColor(150, 120, 255),
-		               RejF(TEXT("C")), RR);
+		DrawActionIcon(X, Y, TEXT("C"), TEXT(""), RF, P->IsStealth(), FColor(150, 120, 255),
+		               RejF(TEXT("C")), RR, VB_Blackout, false, S);
 		if (RF < 1.f)
 		{
 			UFont* F = GEngine->GetSmallFont();
-			const FString R = FString::Printf(TEXT("%.0f"), (1.f - RF) * STL_CdSec);
+			const FString Rm = FString::Printf(TEXT("%.0f"), (1.f - RF) * STL_CdSec);
 			float TW = 0.f, TH = 0.f;
-			GetTextSize(R, TW, TH, F);
-			DrawText(R, FLinearColor(FColor(200, 190, 255)), X + S * 0.5f - TW * 0.5f, Y + S * 0.5f - 6.f, F);
+			GetTextSize(Rm, TW, TH, F);
+			DrawText(Rm, FLinearColor(FColor(200, 190, 255)),
+			         X + S * 0.5f - TW * 0.5f, Y + S * 0.74f, F);
 		}
 	}
-	X += S + G;
-	// フレア: 消灯ゲート（v33 §3）— 消灯していない間は CD 満タンでも「撃てない」= 暗色で示す
+	Adv(false);
+	// フレア: 消灯ゲート（v33 §3）— 消灯していない間は CD 満タンでも「撃てない」= 資源不足として示す
 	{
 		const bool bGateOpen = XGearTuning::FLARE_NeedStealth == 0 || P->IsStealth();
 		const float RF = P->FlareCdT <= 0.f ? 1.f : 1.f - P->FlareCdT / XGearTuning::FLARE_CdSec;
-		DrawActionIcon(X, Y, TEXT("F"), TEXT("フレア"), bGateOpen ? RF : 0.f,
-		               bGateOpen && RF >= 1.f, FColor(255, 120, 200), RejF(TEXT("F")), RR);
+		DrawActionIcon(X, Y, TEXT("F"), TEXT(""), bGateOpen ? RF : 1.f,
+		               bGateOpen && RF >= 1.f, FColor(255, 120, 200), RejF(TEXT("F")), RR,
+		               VB_Flare, !bGateOpen, S);
 	}
-	X += S + G;
-	DrawActionIcon(X, Y, TEXT("R"), TEXT("ロック"), 1.f, P->GetLockTarget() != nullptr,
-	               FColor(255, 200, 80));
-	X += S + G;
-	DrawActionIcon(X, Y, TEXT("Alt"), TEXT("ブレーキ"), 1.f, P->bHndBrake, FColor(200, 210, 230));   // v87 §1: B はストアへ（左 Ctrl はドリフトが占有）
-	X += S + G;
-	// 🔴 v88 §1（Ric 裁定 = ①追加）: **実装があって表示がない操作**を表示へ出す。
-	//   v86 の棚卸しは「表示 → 実装」の片側で、逆向き（実装 → 表示）を見ていなかった。
-	//   全入力バインドを機械列挙して洗い出した 3 件 = **Ctrl / T / V**。
-	//   規約 = 「キー表示は現行の操作系と一致しているのが正。実装があって表示がないのは欠落」
-	DrawActionIcon(X, Y, TEXT("Ctrl"), TEXT("ドリフト"), 1.f, P->bHndDrifting,
-	               FColor(200, 210, 230));   // v8.1 設計変更4-3 の「テクニカル」
-	X += S + G;
-	DrawActionIcon(X, Y, TEXT("T"), TEXT("後方視点"), 1.f, P->IsRearView(),
-	               FColor(180, 200, 230));   // v35 移設のまま
-	X += S + G;
-	// V は瞬間発動（押した瞬間に機首へスナップ）なので点灯状態を持たない = 常時 Ready 表示
-	DrawActionIcon(X, Y, TEXT("V"), TEXT("視点リセット"), 1.f, false,
-	               FColor(180, 200, 230));   // v9 タスク6 案Y
+	Adv(false);
+	DrawActionIcon(X, Y, TEXT("R"), TEXT(""), 1.f, P->GetLockTarget() != nullptr,
+	               FColor(255, 200, 80), 0.f, RR, VB_Lock, false, S);
+	Adv(true); Rule();
+
+	// ── 機動 ──────────────────────────────────────────────
+	DrawActionIcon(X, Y, TEXT("Shift"), TEXT(""),
+	               P->Energy > 1.f ? 1.f : 0.f, P->bHndCharging, CyanC(), 0.f, RR,
+	               VB_Boost, P->Energy <= 1.f, S);
+	Adv(false);
+	DrawActionIcon(X, Y, TEXT("Space"), TEXT(""),
+	               P->DashReadyFrac(), P->DashBoostT > 0.f, CyanC(),
+	               RejF(TEXT("Space")), RR, VB_Dash, false, S);
+	Adv(false);
+	// 🔴 v87 §1: B はストアへ移ったのでブレーキは左 Alt（左 Ctrl はドリフトが占有）
+	DrawActionIcon(X, Y, TEXT("Alt"), TEXT(""), 1.f, P->bHndBrake,
+	               FColor(200, 210, 230), 0.f, RR, VB_Brake, false, S);
+	Adv(false);
+	// 🔴 v88 §1: 実装があって表示が無かった 3 件（Ctrl / T / V）。v8.1 §4-3 の「テクニカル」
+	DrawActionIcon(X, Y, TEXT("Ctrl"), TEXT(""), 1.f, P->bHndDrifting,
+	               FColor(200, 210, 230), 0.f, RR, VB_Drift, false, S);
+	Adv(true); Rule();
+
+	// ── 視点 ──────────────────────────────────────────────
+	DrawActionIcon(X, Y, TEXT("T"), TEXT(""), 1.f, P->IsRearView(),
+	               FColor(180, 200, 230), 0.f, RR, VB_RearView, false, S);
+	Adv(false);
+	// V は瞬間発動（押した瞬間に機首へスナップ）なので点灯状態を持たない = 常時 Ready
+	DrawActionIcon(X, Y, TEXT("V"), TEXT(""), 1.f, false,
+	               FColor(180, 200, 230), 0.f, RR, VB_ViewReset, false, S);
+
+	// 🔴 v89 検証: 15 枠の状態を 1Hz で census（画素ではなく**描画の入力**を測る）。
+	//   docs/56 §1b = 持続状態は通時で測る / §3-L = 付くときだけでなく外れるときも測る。
+	HudStateLogT -= GetWorld()->GetDeltaSeconds();
+	if (HudStateLogT <= 0.f)
+	{
+		HudStateLogT = 1.0f;
+		static const TCHAR* SN[4] = { TEXT("使用可"), TEXT("CD中"), TEXT("不足"), TEXT("選択中") };
+		// 🔴 IN は Windows/UE のマクロなので配列名に使えない（v89 でビルドが落ちた）
+		static const TCHAR* ICN[15] = {
+			TEXT("LMB射撃"), TEXT("RMBネット"), TEXT("G段"), TEXT("1-6選択"),
+			TEXT("Bストア"), TEXT("Eシールド"), TEXT("C消灯"), TEXT("Fフレア"), TEXT("Rロック"),
+			TEXT("Shiftブースト"), TEXT("Spaceダッシュ"), TEXT("Altブレーキ"), TEXT("Ctrlドリフト"),
+			TEXT("T後方視点"), TEXT("V視点リセット") };
+		FString L;
+		for (int32 i = 0; i < FMath::Min(HudIconN, 15); ++i)
+		{
+			L += FString::Printf(TEXT("%s=%s "), ICN[i], SN[FMath::Clamp(HudIconState[i], 0, 3)]);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[HUDSTATE] 枠=%d 辺=%.1fpx(画面幅の%.2f%%) | %s"),
+		       HudIconN, S, S / SW * 100.f, *L);
+	}
 }
 
 // ================= 中央下: 警告（R-3 の死守分） ======================================
