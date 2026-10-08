@@ -439,6 +439,14 @@ static FAutoConsoleVariableRef CVarXGearStoreSwap(
 	TEXT("xgear.StoreSwap"), GXGearStoreSwap,
 	TEXT("v79: 2 桁で段を入替（例 15 = 段1↔段5）/ 0=無効"), ECVF_Cheat);
 
+// 🔴 v90 検証リグ: ストアを**製品のキー経路で**動かす（直呼びしない = docs/39 §0a）。
+//   `xgear.StoreTest N` = 試合 N 秒で B を押して開き、↓ で送り、Enter でセットする。
+//   リグが立てるのは「キーが押された」の旗だけで、処理は製品と同じ 1 本を通る。
+static float GXGearStoreTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearStoreTest(
+	TEXT("xgear.StoreTest"), GXGearStoreTest,
+	TEXT("v90: 指定秒にストアを開き、↓×2 → Enter でセットする（無人検証）"), ECVF_Cheat);
+
 static float GXGearHoardLitMul = 1.f;
 static FAutoConsoleVariableRef CVarXGearHoardLitMul(
 	TEXT("xgear.HoardLitMul"), GXGearHoardLitMul,
@@ -4069,6 +4077,68 @@ void AXGearPawn::SetBotDrive(const FVector& MoveDirWorld, bool bInSpinup, bool b
 }
 
 // ---- v7.0 docs/18: 車両相対入力（§8 操作系） ------------------------------------
+// 🔴 v90 / docs/64 §4: ストアの入力（B 開閉 / ↑↓ 送り / Enter セット）。
+//   **人間のキーも検証リグも、この 1 本を通る**（docs/39 §0a = 製品入力パスの実在）。
+//   PollInput の**早期 return より前**で呼ぶので、無人ラン（AutoPilot）でも経路が生きる。
+void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
+{
+	using namespace XGearTuning;
+	if (!PC) { return; }
+	// 🔴 v90 検証リグ: 実時刻で B/↓/Enter の「押された」旗を作る（経路は製品と同一）。
+	bool bRigStoreOpen = false, bRigStoreDown = false, bRigStoreEnter = false;
+	if (GXGearStoreTest > 0.f)
+	{
+		const float Tn = GetWorld()->GetTimeSeconds();
+		const float D = Tn - GXGearStoreTest;
+		if (!bStoreRigOpened && D >= 0.f && D < 0.20f) { bRigStoreOpen = true; bStoreRigOpened = true; }
+		if (bStoreOpen)
+		{
+			StoreRigT += Dt;
+			if (StoreRigStep < 2 && StoreRigT > 0.8f * (StoreRigStep + 1))
+			{
+				bRigStoreDown = true; ++StoreRigStep;
+			}
+			else if (StoreRigStep == 2 && StoreRigT > 2.8f)
+			{
+				bRigStoreEnter = true; ++StoreRigStep;
+			}
+		}
+	}
+	// 🔴 v87 §1: ストアを**本来の B へ戻した**（docs/63 §5 = Ric 指定の承認済み仕様）。
+	//   v86 の Tab は衝突回避の暫定だった。衝突側（ブレーキ）を左 Ctrl へ移設して解消。
+	if (PC->WasInputKeyJustPressed(EKeys::B) || bRigStoreOpen)
+	{
+		bStoreOpen = !bStoreOpen;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[STORE] %s（🔴 時間は止めない = 開いている間も試合は進む）"),
+		       bStoreOpen ? TEXT("開いた") : TEXT("閉じた"));
+	}
+	if (bStoreOpen)
+	{
+		// 🔴 v90 / docs/64 §4: **段切替キー 1〜6 を廃止**（操作が分かりにくい）。
+		//   キルストリークは **G にセットした 1 つのみ**。セットはこのストア画面で行う。
+		//   操作は 2 操作以内 = ↑↓ で選ぶ → Enter でセット →（B で閉じる）。
+		if (PC->WasInputKeyJustPressed(EKeys::Up) || PC->WasInputKeyJustPressed(EKeys::W))
+		{
+			StoreCursor = (StoreCursor + V77::TierN - 1) % V77::TierN;
+		}
+		if (PC->WasInputKeyJustPressed(EKeys::Down) || PC->WasInputKeyJustPressed(EKeys::S)
+		    || bRigStoreDown)
+		{
+			StoreCursor = (StoreCursor + 1) % V77::TierN;
+		}
+		if ((PC->WasInputKeyJustPressed(EKeys::Enter) || bRigStoreEnter) && KsTierSel != StoreCursor)
+		{
+			KsTierSel = StoreCursor;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[STORE] セット: 段%d = %s（コスト %.0fpt / 現在 %.0fpt → %s）"),
+			       KsTierSel + 1, XGearKsTierName(KsTierKind[KsTierSel]),
+			       KsTierCostEff(KsTierSel), KsPtCur,
+			       (KsPtCur >= KsTierCostEff(KsTierSel)) ? TEXT("使用可") : TEXT("不足"));
+		}
+	}
+}
+
 void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 {
 	// v35 転倒 FLIP（docs/35 §2）: 操作不能 = 移動・射出・投擲・消灯すべて不可（自動起床）。
@@ -4222,51 +4292,16 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	//   🔴 **開いている間も試合は進む**（時間を止めない = §5）。
 	//   操作: B 開閉 / 1〜5 でカーソル / Q・E で左右の段と入れ替え。
 	//   🔴 タグは増やさない。ストアは**自機の情報に限る**。
-	// 🔴 v87 §1: ストアを**本来の B へ戻した**（docs/63 §5 = Ric 指定の承認済み仕様）。
-	//   v86 の Tab は衝突回避の暫定だった。衝突側（ブレーキ）を左 Ctrl へ移設して解消。
-	if (PC->WasInputKeyJustPressed(EKeys::B))
-	{
-		bStoreOpen = !bStoreOpen;
-		UE_LOG(LogTemp, Warning,
-		       TEXT("[STORE] %s（🔴 時間は止めない = 開いている間も試合は進む）"),
-		       bStoreOpen ? TEXT("開いた") : TEXT("閉じた"));
-	}
-	if (bStoreOpen)
-	{
-		static const FKey NumK2[6] = { EKeys::One, EKeys::Two, EKeys::Three,
-		                               EKeys::Four, EKeys::Five, EKeys::Six };
-		for (int32 i = 0; i < V77::TierN; ++i)
-		{
-			if (PC->WasInputKeyJustPressed(NumK2[i])) { StoreCursor = i; }
-		}
-		if (PC->WasInputKeyJustPressed(EKeys::Q) && StoreCursor > 0)
-		{
-			StoreSwap(StoreCursor, StoreCursor - 1, TEXT("ストア Q"));
-			--StoreCursor;
-		}
-		if (PC->WasInputKeyJustPressed(EKeys::E) && StoreCursor < V77::TierN - 1)
-		{
-			StoreSwap(StoreCursor, StoreCursor + 1, TEXT("ストア E"));
-			++StoreCursor;
-		}
-	}
+	// 🔴 v90: ストアの入力は **PollStoreInput()** へ移した（この下ではもう扱わない）。
+	//   理由 = 無人ランは AutoPilot がこの関数へ来る前に return するため、
+	//   ここに置くとリグが一度も通らない（v87 で同定した構造）。呼び出しは PollInput の冒頭。
 	// 🔴 v77 / docs/63 §1・§3.2: **ブレード(V)・マッシュ(G) は廃止**し、
 	//   両者はキルストリーク・ツリーの最下段へ移した。
 	//   G は**ツリーの統一発射キー**になる（在庫がある限り連打できる = §3.2）。
 	//   段の切替は数字キー 1〜5（§7 = 直前に選んだ段が既定・最下段は常に手が届く）。
-	{
-		for (int32 i = 0; i < V77::TierN; ++i)
-		{
-			static const FKey NumK[6] = { EKeys::One, EKeys::Two, EKeys::Three,
-			                              EKeys::Four, EKeys::Five, EKeys::Six };
-			if (!bStoreOpen && PC->WasInputKeyJustPressed(NumK[i]) && KsTierSel != i)
-			{
-				KsTierSel = i;
-				UE_LOG(LogTemp, Warning, TEXT("[KSPT] 段を %d に切替（%s / コスト %.0fpt）"),
-				       i + 1, XGearKsTierName(V77::TierKind[i]), KsTierCostEff(i));
-			}
-		}
-	}
+	// 🔴 v90 / docs/64 §4: 試合中の **1〜6 による段切替は廃止**した。
+	//   セットはストア（B）で行い、試合中は **G にセットした 1 つ**だけが出る。
+	//   docs/63 のツリー（段・コスト・pt 消費・報復割引）そのものは**不変**。
 	const bool bG = PC->IsInputKeyDown(EKeys::G);
 	if (bG && !bPrevGKey)
 	{
@@ -5462,6 +5497,9 @@ void AXGearPawn::UpdatePresentation(float Dt)
 	GlobalHitTimer = FMath::Max(0.f, GlobalHitTimer - Dt);
 
 	APlayerController* PC = Cast<APlayerController>(GetController());
+	// 🔴 v90: ストアの入力は**早期 return より前**で処理する。
+	//   bot/AutoPilot の分岐はこの下にあり、そこを通ると製品のキー経路に一度も入らない（v87）。
+	PollStoreInput(PC, Dt);
 	if (!PC)
 	{
 		return;   // 追尾機（bot pawn）には演出を出さない

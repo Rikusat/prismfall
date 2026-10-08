@@ -641,6 +641,22 @@ def main():
         step(6, f"lookdev 完了 ({dur:.0f}s) スクショ {len(shots)} 枚", True)
         for p in shots:
             print("  [SHOT] " + p, flush=True)
+        # 🔴 C-44（v90 / Ric 承認）: **落ちた構図の PNG を次のランで上書きしない**。
+        #   v89 で `--discs` が 1 度だけ 🔴 を出したが、次のランで PNG が消え **box を同定できなかった**。
+        #   ラン単位のフォルダへ複製して残す（検査は従来どおり SHOT_DIR を見る = 既存の呼び出しは不変）。
+        try:
+            import shutil as _sh
+            _arc = os.path.join(SHOT_DIR, "_archive", time.strftime("%Y%m%d_%H%M%S"))
+            os.makedirs(_arc, exist_ok=True)
+            for p in shots:
+                _sh.copy2(p, os.path.join(_arc, os.path.basename(p)))
+            print(f"  [SHOT-ARCHIVE] {len(shots)} 枚を退避 → {_arc}", flush=True)
+            # 古い退避は 40 ラン分だけ残す（ディスクを食い潰さない）
+            _all = sorted(glob.glob(os.path.join(SHOT_DIR, "_archive", "*")))
+            for _old in _all[:-40]:
+                _sh.rmtree(_old, ignore_errors=True)
+        except Exception as _e:   # noqa: BLE001
+            print(f"  [SHOT-ARCHIVE] 🔴 退避に失敗: {_e}", flush=True)
     elif a.smoke:
         exec_cmds = f"xgear.AutoPilot 1, xgear.SmokeSec {a.smoke_sec}"
         if not a.shell:

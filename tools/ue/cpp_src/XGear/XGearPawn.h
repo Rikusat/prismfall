@@ -248,6 +248,10 @@ public:
 	float MarkLeft() const { return MarkLeftSec; }
 
 	int32 ProfileIdx = 4;    // v44 §5: 既定 = 均衡（行 4。行順 = 実寸ランクになったため 0 は韋駄天）
+	// v90 検証リグ（xgear.StoreTest）の進行状態
+	bool  bStoreRigOpened = false;
+	float StoreRigT = 0.f;
+	int32 StoreRigStep = 0;
 	int32 PendingProfileIdx = 4;   // v44 §5: 既定 = 均衡（行 4）          // v40 §3: リスポーン待機中に選んだ次の機体（無選択 = 前回のまま）
 	bool bSelectPrevKeys[8] = {};         // 数字キー 1〜7 の押下エッジ
 	int32 ProfileSpeedAxis() const;       // XGearProfiles::Get(ProfileIdx).Speed
@@ -658,7 +662,9 @@ private:
 	bool bBotBrake = false;
 
 	// ---- v7.0 Handling v2 の内部状態 ----
-	void PollInputV2(APlayerController* PC, float Dt);   // 車両相対（W/S/A/D + LMB/E/Space/Q/Shift/RMB）
+	void PollInputV2(APlayerController* PC, float Dt);
+	// v90 / docs/64 §4: ストア入力（人間のキーも検証リグも同じ 1 本を通る）
+	void PollStoreInput(APlayerController* PC, float Dt);   // 車両相対（W/S/A/D + LMB/E/Space/Q/Shift/RMB）
 	void UpdateCameraV2(float Dt);
 	void AutoPilot(float Dt);                            // A-3 無人スモーク/ベンチ用スクリプト入力
 	void TowerBotPilot(float Dt);                        // F-2 塔登坂実証（docs/25 §6e / APMode 3）

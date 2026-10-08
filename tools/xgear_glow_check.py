@@ -246,6 +246,7 @@ def disc_blobs(path):
 
 
 def check_discs(path):
+    """戻り値 = (ok, judged)。judged=0 は「判定できなかった」= 分母に数えない（C-44）。"""
     bad, n_seen = disc_blobs(path)
     if not bad:
         # 🔴 docs/56 類型D（空振りの合格）: 「不在が正」の法でも、**対象が一つも写っていない構図**の ✅ は
@@ -254,12 +255,12 @@ def check_discs(path):
               % (os.path.basename(path),
                  "✅" if n_seen > 0 else "⚠ 判定不能（発光塊 0 = 対象が写っていない構図）",
                  n_seen))
-        return True
+        return (True, 1 if n_seen > 0 else 0)
     for b in bad:
         print("[GLOW-DISC] %s 🔴 円盤 面積 %.2f%% 縦横比 %.2f 充填 %.2f 厚み %.1f%% box=%s"
               % (os.path.basename(path), b["area"] * 100.0, b["aspect"], b["fill"],
                  b["minor"] * 100.0, b["box"]))
-    return False
+    return (False, 1)
 
 
 # 🔴 v46 §1c --near モード（docs/13 §19「至近ブルームは形を呑む」の機械判定）
@@ -424,10 +425,12 @@ def ball_blobs(path):
 
 
 def check_ball(path):
+    """戻り値 = (ok, judged)。候補 0 は「判定できなかった」= 分母に数えない（C-44）。"""
     blobs = ball_blobs(path)
     if not blobs:
-        print("[GLOW-BALL] %s 候補 0（%dpx 級の明塊なし）" % (os.path.basename(path), BALL_MIN_W))
-        return True
+        print("[GLOW-BALL] %s ⚠ 判定不能（候補 0 = %dpx 級の明塊が写っていない構図）"
+              % (os.path.basename(path), BALL_MIN_W))
+        return (True, 0)
     ok_all = True
     for i, b in enumerate(blobs):
         bad = (BALL_AR_LO <= b["ar"] <= BALL_AR_HI
@@ -440,7 +443,7 @@ def check_ball(path):
                  b["edge"], BALL_EDGE_MAX,
                  " 🔴 無地の球" if bad else " ✅ 形あり/非球",
                  b["box"]))
-    return ok_all
+    return (ok_all, 1)
 
 
 def main():
@@ -448,6 +451,9 @@ def main():
     ap.add_argument("paths", nargs="*")
     ap.add_argument("--dir", default="")
     ap.add_argument("--last", type=int, default=4)
+    # 🔴 C-44（v90）: **分母を伴わない合格を塞ぐ**。判定できた枚数がこの値に満たなければ ✅ を出さない。
+    ap.add_argument("--min-judged", type=int, default=2,
+                    help="C-44: ✅ を出すのに必要な『判定できた枚数』の下限（既定 2）")
     ap.add_argument("--near", action="store_true",
                     help="v46 §1c: 至近ギャラリー構図の判定（塊列挙 + 白飛び率 = docs/13 §19）")
     ap.add_argument("--spheres", action="store_true",
@@ -465,27 +471,38 @@ def main():
         print("[GLOW] 対象 PNG なし")
         return 2
     all_ok = True
+    n_judged = 0           # 🔴 C-44: 判定できた枚数 = **分母**
     for f in files:
         if a.ball:
-            all_ok &= check_ball(f)
+            ok, jd = check_ball(f)
         elif a.discs:
-            all_ok &= check_discs(f)
+            ok, jd = check_discs(f)
         elif a.spheres:
-            all_ok &= check_spheres(f)
+            r = check_spheres(f);  ok, jd = (r, 1) if not isinstance(r, tuple) else r
         elif a.near:
-            all_ok &= check_near(f)
+            r = check_near(f);     ok, jd = (r, 1) if not isinstance(r, tuple) else r
         else:
-            all_ok &= check(f)
+            r = check(f);          ok, jd = (r, 1) if not isinstance(r, tuple) else r
+        all_ok &= ok
+        n_judged += jd
+
+    # 🔴 C-44: 「全構図で 0」は、**判定できた枚数**が足りて初めて言える。
+    #    v89 で 4 枚中 2 枚が判定不能のまま ✅「全構図で 0」が出ていた（docs/56 類型D）。
+    den = "（分母 = 判定できた %d / 走査 %d 枚）" % (n_judged, len(files))
+    if all_ok and n_judged < a.min_judged:
+        print("[GLOW] ⚠ **判定不能** %s — 判定できた枚数が下限 %d に満たないので ✅ を出さない。"
+              " 対象が写る構図で撮り直すこと（C-44 / docs/56 類型D）" % (den, a.min_judged))
+        return 2
     if a.ball:
-        print("[GLOW-BALL] %s" % ("✅ 全構図で無地の球 0（形を持たない明塊なし）" if all_ok
+        print("[GLOW-BALL] %s " % ("✅ 全構図で無地の球 0（形を持たない明塊なし）" + den if all_ok
                                   else "🔴 無地の球あり — box を同定し、光源なら強度/コーンで peak を下げる（docs/13 §25y）"))
         return 0 if all_ok else 1
     if a.discs:
-        print("[GLOW-DISC] %s" % ("✅ 全構図で地面の平たい発光面 0（円盤禁止法）" if all_ok
+        print("[GLOW-DISC] %s " % ("✅ 全構図で地面の平たい発光面 0（円盤禁止法）" + den if all_ok
                                   else "🔴 平たい発光面あり — box を同定して体積と階調へ置換（減光では不可）"))
         return 0 if all_ok else 1
     if a.spheres:
-        print("[GLOW-SPH] %s" % ("✅ 全構図で地上の発光球 0（球体禁止法）" if all_ok
+        print("[GLOW-SPH] %s " % ("✅ 全構図で地上の発光球 0（球体禁止法）" + den if all_ok
                                  else "🔴 球として読める地上輝点あり — box を同定して消去"))
         return 0 if all_ok else 1
     if a.near:
