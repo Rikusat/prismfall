@@ -2439,6 +2439,17 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 //   4WayGun = 自動・全方位・精度不要 / セントリー = **狙った方向のみ・精度はプレイヤー依存**。
 //   初期値は控えめから（docs/60 §0 の作法）。
 // 🔴 v90 / docs/64 §4: ストア全画面。寸法はすべて**画面比**（v89 と同じ原則）。
+namespace V92
+{
+	// 🔴 v92 / docs/64 §4 改訂: ストアの明瞭化。寸法はすべて画面比。
+	constexpr float StoreDimA2     = 0.955f;   // (f) 背景をさらに落とす（文字が読める）
+	constexpr float StoreTopFrac2  = 0.235f;   // (e) HP パネル(〜0.12)の下。実測で切れていたので下げた
+	constexpr float StoreRowHFrac2 = 0.088f;   // 6 行が ALL KEYS 帯の上に収まる上限（実測で逆算）
+	constexpr float StoreKeyBandY  = 0.800f;   // 全キー一覧の帯。アイコン列(0.886〜)の上に収める
+	constexpr float StoreHeadY     = 0.155f;   // STORE 見出し（HP パネルの下）
+	constexpr float StoreKeyBandW  = 0.720f;   // 帯の幅 = 右下のゲージ/順位表を避ける
+}
+
 namespace V90
 {
 	constexpr float StoreDimA        = 0.88f;    // 全画面の暗幕（試合は進行中なので真っ黒にはしない）
@@ -2454,14 +2465,14 @@ namespace V90
 //   現行は UI_ActionSize = 54px 固定で、画面が広いほど相対的に小さくなっていた。
 namespace V89
 {
-	constexpr float HudRowWFrac   = 0.84f;    // アイコン列の総幅 = 画面幅比（右下ゲージと干渉しない上限）
+	constexpr float HudRowWFrac   = 0.330f;   // 🔴 v92: 14 → 6 枠。圧迫を解く    // アイコン列の総幅 = 画面幅比（右下ゲージと干渉しない上限）
 	constexpr float HudGapFrac    = 0.0050f;  // 枠間
 	constexpr float HudSepFrac    = 0.0090f;  // 群の区切り（戦闘 / 機動 / 補助 / 視点 / UI）
 	constexpr float HudBotFrac    = 0.0240f;  // 画面下端からの余白 = 画面**高**比
 	constexpr float HudGlyphFrac  = 0.300f;   // 動詞グリフの半径 = タイル比（タイルの 60% を占める）
 	constexpr float HudKeyPadFrac = 0.070f;   // キー文字の隅余白 = タイル比
-	constexpr int32 HudN          = 14;       // 枠数（v90: 1-6 の枠を廃止して 15 → 14）
-	constexpr int32 HudSepN       = 4;        // 区切りの本数
+	constexpr int32 HudN          = 6;        // 🔴 v92: **状態を持つものだけ** 6 枠（14 → 6）
+	constexpr int32 HudSepN       = 0;        // v92: 6 枠なので群分けは不要
 	// 状態色（承認済みの見え = 紫〜桃・シアンを基調 / docs/00）
 	constexpr uint8 ColReadyR = 120, ColReadyG = 225, ColReadyB = 255;   // 使用可 = シアン
 	constexpr uint8 ColSelR   = 235, ColSelG   = 120, ColSelB   = 255;   // 選択中 = 紫〜桃

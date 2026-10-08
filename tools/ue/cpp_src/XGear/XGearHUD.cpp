@@ -3,6 +3,14 @@
 
 // v77 docs/63 §3.1: 段に載るものの名前（XGearPawn.cpp に実体）
 extern const TCHAR* XGearKsTierName(int32 K);
+extern const TCHAR* XGearKsTierDesc(int32 K);   // v92 / docs/64 §4(b): 一行の効果説明
+
+// v92: DrawActionBar（B ストアの添え書き）から参照するので**ファイル上部**へ移した
+static int32 GXGearGaugePos = 1;   // 0=中央下部 / 1=右下（既定）/ 2=左下 / 3=右中
+static FAutoConsoleVariableRef CVarXGearGaugePos(
+	TEXT("xgear.GaugePos"), GXGearGaugePos,
+	TEXT("v40 §1 射撃ゲージの配置: 0=中央下部(旧) / 1=右下(既定) / 2=左下 / 3=右中"), ECVF_Cheat);
+
 #include "XGearF1GameMode.h"
 
 #include "Engine/Canvas.h"
@@ -846,9 +854,14 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	{
 		return;
 	}
-	// 🔴 v89 / docs/64 §1「充実さ」: **寸法は画面幅に対する比で定義する**（絶対 px をやめた）。
-	//   旧実装は UI_ActionSize = 54px 固定で、画面が広いほど相対的に縮んでいた。
-	//   行の総幅を画面比で決め、そこから 1 枠の辺長を逆算する ＝ どの解像度でも同じ見かけになる。
+	// 🔴 v92 / docs/64 §3 改訂（Ric 実走 = 画面が圧迫されている）: **14 枠 → 6 枠**。
+	//   残す基準 = **状態を持つものだけ**（残量・クールダウン・選択状態があるもの）。
+	//   外した 8 つ（LMB 射撃 / B ストア / Shift ブースト / Space ダッシュ /
+	//   Alt ブレーキ / Ctrl ドリフト / T 後方視点 / V 視点リセット）は
+	//   **常に使えて状態を持たない**ので、枠を占める価値より圧迫の害が勝る。
+	//   🔴 機能は残す。表示から外すだけ。
+	//   🔴 docs/56 §3-N（画面に無い操作は関係者全員にとって存在しない）との衝突は、
+	//      **ストア画面の全キー一覧**で解消する（DrawStore の帯）。
 	HudIconN = 0;   // v89: 本フレームの状態記録をリセット
 	const float SW = Canvas->SizeX, SH = Canvas->SizeY;
 	const float Gap = SW * V89::HudGapFrac;
@@ -858,68 +871,39 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	float X = UI_Margin;
 	const float Y = SH - SH * V89::HudBotFrac - S;
 
-	// 🔴 v41.1: 拒否明滅（押したのに出ない理由）。RejF(key) = そのアイコンの明滅強度（0〜1）。
 	auto RejF = [P](const TCHAR* K) -> float
 	{
 		return (P->RejectFlashT > 0.f && P->RejectKey == K)
 		           ? FMath::Clamp(P->RejectFlashT / 0.35f, 0.f, 1.f) : 0.f;
 	};
 	const int32 RR = P->RejectReason;
-	// 群の区切り（読む順序を作る = docs/64 §1「情報は減らさず、読む順序を作る」）
-	//   攻撃 | キルストリーク | 補助 | 機動 | 視点
-	auto Adv = [&](bool bBreak) { X += S + Gap + (bBreak ? Sep : 0.f); };
-	auto Rule = [&]()
-	{
-		DrawLine(X - Gap * 0.5f - Sep * 0.5f, Y + S * 0.18f,
-		         X - Gap * 0.5f - Sep * 0.5f, Y + S * 0.82f,
-		         FLinearColor(CyanC(70)), 1.f);
-	};
+	auto Adv = [&]() { X += S + Gap; };
 
-	// ── 攻撃 ──────────────────────────────────────────────
-	{
-		const bool bAmmo = P->RPMn > XGearTuning::SentinelAggroThreshold;
-		DrawActionIcon(X, Y, TEXT("LMB"), TEXT(""), bAmmo ? 1.f : 0.f,
-		               bAmmo && P->ShotFireT > 0.f, AmberC(), RejF(TEXT("左クリック")), RR,
-		               VB_Shot, !bAmmo, S);
-	}
-	Adv(false);
-	// v35 §2（docs/36）: 右クリック = 電磁ネット（狩り = 収入の動詞。CD のみ）
-	// 🔴 v89: 旧実装は `NetCdT > 0` を **bActive** に渡していた（v35 当時は「最近撃った」の意）。
-	//   状態を 4 種に分けた本版では bActive = **選択中**なので、CD 中が「選択中」色で出てしまう
-	//   （実測で発覚 = ネット枠が CD 中に紫桃 246,182,255 を出していた）。
-	//   → CD は **CD 色 + 下から満ちる充填**が担う。ここでは選択中を渡さない。
+	// ① ネット（CD を持つ = 収入の動詞）
 	DrawActionIcon(X, Y, TEXT("RMB"), TEXT(""),
 	               P->NetCdT <= 0.f ? 1.f : 1.f - P->NetCdT / XGearTuning::NET_CdSec,
 	               false, FColor(120, 255, 190), RejF(TEXT("右クリック")), RR,
 	               VB_Net, false, S);
-	Adv(true); Rule();
-
-	// ── キルストリーク（docs/63 のツリー）────────────────────
+	Adv();
+	// ② キルストリーク（pt の充足 = 資源不足を持つ / セット中の名が出る）
 	{
 		const int32 Sel = FMath::Clamp(P->KsTierSel, 0, V77::TierN - 1);
 		const float Cost = P->KsTierCostEff(Sel);
 		const bool bUsable = (P->KsPtCur >= Cost);
-		// G = 統一発射。段名 + コストだけは**名札を出す**（計器と同じ語で視線を繋ぐ）
 		DrawActionIcon(X, Y, TEXT("G"),
 		               *FString::Printf(TEXT("%s %.0fpt"),
 		                                XGearKsTierName(P->KsTierKind[Sel]), Cost),
 		               1.f, false, FColor(255, 215, 120), RejF(TEXT("G")), RR,
 		               VB_Tier, !bUsable, S);
-		// 🔴 v90 / docs/64 §4: **1〜6 の枠を外した**（段切替キーの廃止に合わせる）。
-		//   セットはストア（B）で行うので、試合中に選ぶ操作は存在しない。
-		Adv(false);
-		DrawActionIcon(X, Y, TEXT("B"), TEXT(""), 1.f, P->bStoreOpen,
-		               FColor(190, 200, 230), RejF(TEXT("B")), RR, VB_Store, false, S);
-		Adv(true); Rule();
 	}
-
-	// ── 補助 ──────────────────────────────────────────────
-	DrawActionIcon(X, Y, TEXT("E"), TEXT(""),   // v49 §6: turf 転生（縄張り → 輸送護衛）
+	Adv();
+	// ③ シールド（CD / 発動中）
+	DrawActionIcon(X, Y, TEXT("E"), TEXT(""),
 	               P->TurfCdT <= 0.f ? 1.f : 1.f - P->TurfCdT / XGearTuning::TURF_CDSec,
 	               P->TurfActive > 0, FColor(120, 200, 255), RejF(TEXT("E")), RR,
 	               VB_Shield, false, S);
-	Adv(false);
-	// 消灯は CD 18s と長い → **残りが読めること**が Ric 要求。数字も併記する
+	Adv();
+	// ④ 消灯（CD 18s / 発動中）— 残りが読めること（Ric 要求）
 	{
 		const float RF = P->StealthReadyFrac();
 		DrawActionIcon(X, Y, TEXT("C"), TEXT(""), RF, P->IsStealth(), FColor(150, 120, 255),
@@ -934,8 +918,8 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 			         X + S * 0.5f - TW * 0.5f, Y + S * 0.74f, F);
 		}
 	}
-	Adv(false);
-	// フレア: 消灯ゲート（v33 §3）— 消灯していない間は CD 満タンでも「撃てない」= 資源不足として示す
+	Adv();
+	// ⑤ フレア（消灯ゲート = 前提未達を持つ）
 	{
 		const bool bGateOpen = XGearTuning::FLARE_NeedStealth == 0 || P->IsStealth();
 		const float RF = P->FlareCdT <= 0.f ? 1.f : 1.f - P->FlareCdT / XGearTuning::FLARE_CdSec;
@@ -943,57 +927,40 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 		               bGateOpen && RF >= 1.f, FColor(255, 120, 200), RejF(TEXT("F")), RR,
 		               VB_Flare, !bGateOpen, S);
 	}
-	Adv(false);
+	Adv();
+	// ⑥ ロック（選択状態を持つ = 対象の有無）
 	DrawActionIcon(X, Y, TEXT("R"), TEXT(""), 1.f, P->GetLockTarget() != nullptr,
 	               FColor(255, 200, 80), 0.f, RR, VB_Lock, false, S);
-	Adv(true); Rule();
 
-	// ── 機動 ──────────────────────────────────────────────
-	DrawActionIcon(X, Y, TEXT("Shift"), TEXT(""),
-	               P->Energy > 1.f ? 1.f : 0.f, P->bHndCharging, CyanC(), 0.f, RR,
-	               VB_Boost, P->Energy <= 1.f, S);
-	Adv(false);
-	DrawActionIcon(X, Y, TEXT("Space"), TEXT(""),
-	               P->DashReadyFrac(), P->DashBoostT > 0.f, CyanC(),
-	               RejF(TEXT("Space")), RR, VB_Dash, false, S);
-	Adv(false);
-	// 🔴 v87 §1: B はストアへ移ったのでブレーキは左 Alt（左 Ctrl はドリフトが占有）
-	DrawActionIcon(X, Y, TEXT("Alt"), TEXT(""), 1.f, P->bHndBrake,
-	               FColor(200, 210, 230), 0.f, RR, VB_Brake, false, S);
-	Adv(false);
-	// 🔴 v88 §1: 実装があって表示が無かった 3 件（Ctrl / T / V）。v8.1 §4-3 の「テクニカル」
-	DrawActionIcon(X, Y, TEXT("Ctrl"), TEXT(""), 1.f, P->bHndDrifting,
-	               FColor(200, 210, 230), 0.f, RR, VB_Drift, false, S);
-	Adv(true); Rule();
+	// 🔴 v92 §1: **B（ストア）はキルストリーク計器の近くに小さく添える**（発見できること）。
+	//   枠は持たせない（状態を持たないため）が、存在が読めないと誰も開けない。
+	{
+		UFont* F = GEngine->GetSmallFont();
+		const float GX = (GXGearGaugePos == 1) ? SW - SW * 0.094f : SW * 0.5f;
+		const float GY = (GXGearGaugePos == 1) ? SH - SH * 0.055f : SH - SH * 0.038f;
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(TEXT("B  ストア"), TW, TH, F);
+		DrawText(TEXT("B  ストア"), FLinearColor(FColor(205, 215, 240)), GX - TW * 0.5f, GY, F);
+	}
 
-	// ── 視点 ──────────────────────────────────────────────
-	DrawActionIcon(X, Y, TEXT("T"), TEXT(""), 1.f, P->IsRearView(),
-	               FColor(180, 200, 230), 0.f, RR, VB_RearView, false, S);
-	Adv(false);
-	// V は瞬間発動（押した瞬間に機首へスナップ）なので点灯状態を持たない = 常時 Ready
-	DrawActionIcon(X, Y, TEXT("V"), TEXT(""), 1.f, false,
-	               FColor(180, 200, 230), 0.f, RR, VB_ViewReset, false, S);
-
-	// 🔴 v89 検証: 15 枠の状態を 1Hz で census（画素ではなく**描画の入力**を測る）。
-	//   docs/56 §1b = 持続状態は通時で測る / §3-L = 付くときだけでなく外れるときも測る。
+	// 🔴 v89 検証: 枠の状態を 1Hz で census（画素ではなく**描画の入力**を測る）。
 	HudStateLogT -= GetWorld()->GetDeltaSeconds();
 	if (HudStateLogT <= 0.f)
 	{
 		HudStateLogT = 1.0f;
 		static const TCHAR* SN[4] = { TEXT("使用可"), TEXT("CD中"), TEXT("不足"), TEXT("選択中") };
-		// 🔴 IN は Windows/UE のマクロなので配列名に使えない（v89 でビルドが落ちた）
-		static const TCHAR* ICN[14] = {
-			TEXT("LMB射撃"), TEXT("RMBネット"), TEXT("G段"),
-			TEXT("Bストア"), TEXT("Eシールド"), TEXT("C消灯"), TEXT("Fフレア"), TEXT("Rロック"),
-			TEXT("Shiftブースト"), TEXT("Spaceダッシュ"), TEXT("Altブレーキ"), TEXT("Ctrlドリフト"),
-			TEXT("T後方視点"), TEXT("V視点リセット") };   // v90: 1-6 枠の廃止で 15 → 14
+		// v92: 6 枠（状態を持つものだけ）
+		static const TCHAR* ICN[6] = { TEXT("RMBネット"), TEXT("Gキルストリーク"), TEXT("Eシールド"),
+			TEXT("C消灯"), TEXT("Fフレア"), TEXT("Rロック") };
 		FString L;
-		for (int32 i = 0; i < FMath::Min(HudIconN, 14); ++i)
+		for (int32 i = 0; i < FMath::Min(HudIconN, 6); ++i)
 		{
 			L += FString::Printf(TEXT("%s=%s "), ICN[i], SN[FMath::Clamp(HudIconState[i], 0, 3)]);
 		}
-		UE_LOG(LogTemp, Warning, TEXT("[HUDSTATE] 枠=%d 辺=%.1fpx(画面幅の%.2f%%) | %s"),
-		       HudIconN, S, S / SW * 100.f, *L);
+		UE_LOG(LogTemp, Warning, TEXT("[HUDSTATE] 枠=%d 辺=%.1fpx(画面幅の%.2f%%) 列幅=%.0fpx(%.1f%%) | %s"),
+		       HudIconN, S, S / SW * 100.f,
+		       S * V89::HudN + Gap * (V89::HudN - 1),
+		       (S * V89::HudN + Gap * (V89::HudN - 1)) / SW * 100.f, *L);
 	}
 }
 
@@ -1264,7 +1231,11 @@ void AXGearHUD::DrawHUD()
 	DrawStatusPanel(P);
 	DrawSessionBar(P);
 	DrawRadar(P);
-	DrawRanking(P);
+	// 🔴 v92 §2(f): ストアを開いている間は**順位表を伏せる**（ストアの右列と重なって
+	//   どちらも読めなくなっていた = Ric 実走の「分かりにくい」の一因）。
+	//   盤面の可読性（§2.1）は守る: **残り時間と自分の順位は上部のセッションバーに出たまま**なので、
+	//   「時計が狂う」類の情報隠蔽ではない。
+	if (!P->bStoreOpen) { DrawRanking(P); }
 	DrawActionBar(P);
 	DrawWarnings(P);
 	DrawShotGauge(P);    // v35 §3（docs/36）: スピードメーター型 射撃ゲージ
@@ -1323,10 +1294,6 @@ void AXGearHUD::DrawHUD()
 // §2.1 遵守: 表示は RPM の真実のみ（ゲージ残弾 = (RPMn−0.35) ÷ 現 evo 単価 の床値）。
 // 🔴 v40 §1（Ric「ゲージが機体と被って見づらい」）: 中央下部 → 移設。候補を拡張し実写比較。
 //   既定 = 1（右下）= 機体（中央下）・照準（カーソル）・浮上ドローン（上空）と重ならない。
-static int32 GXGearGaugePos = 1;   // 0=中央下部 / 1=右下（既定）/ 2=左下 / 3=右中
-static FAutoConsoleVariableRef CVarXGearGaugePos(
-	TEXT("xgear.GaugePos"), GXGearGaugePos,
-	TEXT("v40 §1 射撃ゲージの配置: 0=中央下部(旧) / 1=右下(既定) / 2=左下 / 3=右中"), ECVF_Cheat);
 
 // 🔴 v79 / docs/63 §5: ストア。段への割り当て（並べ替え）を行う。
 //   🔴 **開いている間も試合は進む**（時間を止めない）。
@@ -1343,135 +1310,228 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 {
 	using namespace XGearTuning;
 	if (!P || !P->bStoreOpen || !Canvas) { return; }
-	// 🔴 v90 / docs/64 §4: **ストアは全画面**。時間は止まらない（開く判断自体が賭けになる）。
-	//   寸法はすべて画面比（v89 と同じ原則 = 絶対 px にしない）。
-	//   参照 `valorant_store.webp` から採ったのは情報設計のみ —
-	//   ①一覧は左・大きく ②中央に「今セットしているもの」③買えないものは灰色+コスト。
-	//   🔴 意匠（配色・書体・装飾）は複製していない。
+	// 🔴 v92 / docs/64 §4 改訂（Ric 実走 = ストアが分かりにくい）:
+	//   (a) 「不足」の赤を 6 行に並べない — コストは**中立色のピル**、買えない行は**暗くするだけ**。
+	//       赤は**1 箇所（あと何 pt か）に集約**する。
+	//   (b) 各キルストリークに**一行の効果説明**を付ける（名前とコストだけにしない）。
+	//   (c) 機体にも**選ぶ理由**（速度 / 網 / 射程の 3 軸バー + 一行）を付ける。
+	//   (d) 中央 EQUIPPED にセット中のものを**大きく**まとめる。
+	//   (e) 見出しを下げて HP パネルとの重なりを解消。
+	//   (f) 背景をさらに落として文字を読めるようにする（ただし「試合は進行中」は目立つまま）。
 	const float SW = Canvas->SizeX, SH = Canvas->SizeY;
 	UFont* FS = GEngine->GetSmallFont();
 	UFont* FM = GEngine->GetMediumFont();
 
-	// 全画面の暗幕（試合は見えるが、ストアが主である程度に落とす）
-	DrawRect(FLinearColor(0.01f, 0.015f, 0.025f, V90::StoreDimA), 0.f, 0.f, SW, SH);
+	// (f) 背景を落とす
+	DrawRect(FLinearColor(0.008f, 0.012f, 0.020f, V92::StoreDimA2), 0.f, 0.f, SW, SH);
 
 	const float MX = SW * V90::StoreMarginXFrac;
-	const float TopY = SH * V90::StoreTopFrac;
-	const float BotY = SH * V90::StoreBotFrac;
+	const float TopY = SH * V92::StoreTopFrac2;          // (e)
 	const float ColGap = SW * V90::StoreColGapFrac;
 	const float ColW = (SW - MX * 2.f - ColGap * 2.f) / 3.f;
 	const float XL = MX, XC = MX + ColW + ColGap, XR = MX + (ColW + ColGap) * 2.f;
 
 	auto Head = [&](float X, const TCHAR* S)
 	{
-		DrawText(S, FLinearColor(FColor(255, 215, 120)), X, TopY - SH * 0.038f, FM);
-		DrawLine(X, TopY - SH * 0.012f, X + ColW, TopY - SH * 0.012f,
+		DrawText(S, FLinearColor(FColor(255, 215, 120)), X, TopY - SH * 0.040f, FM);
+		DrawLine(X, TopY - SH * 0.013f, X + ColW, TopY - SH * 0.013f,
 		         FLinearColor(CyanC(110)), 1.f);
 	};
+	// コストの**中立ピル**（買える / 買えないで色を変えない = 赤を散らさない）
+	auto Pill = [&](float X, float Y, float W, float H, const FString& S, float A)
+	{
+		DrawRect(FLinearColor(FColor(38, 48, 66, (uint8)(220 * A))), X, Y, W, H);
+		DrawFrameLine(X, Y, W, H, FColor(120, 140, 172), 0.55f * A);
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(S, TW, TH, FS);
+		DrawText(S, FLinearColor(FColor((uint8)(210 * A + 40), (uint8)(224 * A + 40),
+		                                (uint8)(245 * A + 40))),
+		         X + W * 0.5f - TW * 0.5f, Y + H * 0.5f - TH * 0.5f, FS);
+	};
 
-	// 見出し（操作は 2 操作以内 = 選ぶ → セット → B で閉じる）
-	DrawText(TEXT("STORE"), FLinearColor(FColor(255, 235, 170)), MX, SH * 0.045f, FM);
-	DrawText(TEXT("クリックでセット　/　↑↓ と Enter でも可　/　B 閉じる　— 🔴 試合は進行中"),
-	         FLinearColor(FColor(170, 180, 205)), MX + SW * 0.075f, SH * 0.050f, FS);
+	// (e) 見出し: HP パネルの下へ。「試合は進行中」は (f) の例外として**明るいまま**
+	DrawText(TEXT("STORE"), FLinearColor(FColor(255, 235, 170)), MX, SH * V92::StoreHeadY, FM);
+	DrawText(TEXT("クリックでセット　/　↑↓ と Enter でも可　/　B 閉じる"),
+	         FLinearColor(FColor(170, 180, 205)), MX + SW * 0.060f, SH * (V92::StoreHeadY + 0.006f), FS);
+	{
+		const FString Live = TEXT("🔴 試合は進行中 — 時間は止まりません");
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Live, TW, TH, FM);
+		DrawRect(FLinearColor(FColor(90, 20, 24, 210)), SW - MX - TW - 16.f,
+		         SH * (V92::StoreHeadY - 0.004f), TW + 16.f, TH + 8.f);
+		DrawText(Live, FLinearColor(FColor(255, 210, 200)), SW - MX - TW - 8.f,
+		         SH * V92::StoreHeadY, FM);
+	}
 
-	// 🔴 v91 / docs/64 §4: マウスのホバー判定。**描いている側が矩形の唯一の真実**を持ち、
-	//   結果を pawn へ書く（入力側で座標を再計算しない = 二重定義を作らない）。
-	float MsX = -1.f, MsY = -1.f;   // v91: 左余白 MX と衝突しない名に
+	// マウスのホバー（HUD が矩形の唯一の真実を持つ = v91）
+	float MsX = -1.f, MsY = -1.f;
 	bool bMouse = false;
 	if (APlayerController* MPC = Cast<APlayerController>(P->GetController()))
 	{
 		bMouse = P->GetAimScreenPos(MPC, MsX, MsY);
 	}
-	// 🔴 v91 検証: 無人ランではカーソルが画面中央から動かないため、
-	//   **当たり判定が一度も行の上に来ない**（＝ 空振りの合格になる / docs/56 類型D）。
-	//   `xgear.StoreHoverX/Y`（0〜1 の画面比）でカーソル位置だけを差し替える。
-	//   🔴 当たり判定そのものは製品と同じ式を通る（バイパスしていない）。
-	//   ⚠ OS のカーソルが本当に効くかは実走で確認する（docs/56 §3-J）。
 	if (GXGearStoreHoverX > 0.f && GXGearStoreHoverY > 0.f)
 	{
-		MsX = SW * GXGearStoreHoverX;
-		MsY = SH * GXGearStoreHoverY;
-		bMouse = true;
+		MsX = SW * GXGearStoreHoverX; MsY = SH * GXGearStoreHoverY; bMouse = true;
 	}
 	P->StoreHoverKs = -1;
 	P->StoreHoverGear = -1;
 
-	// ── 左: キルストリーク一覧（段・コスト・解放状況が一覧で読める）────────
+	// ── 左: キルストリーク一覧（名 + 効果 + コストのピル）──────────────
 	Head(XL, TEXT("KILLSTREAK"));
-	const float RowH = SH * V90::StoreRowHFrac;
-	for (int32 i = 0; i < V77::TierN; ++i)
+	const float RowH = SH * V92::StoreRowHFrac2;
+	for (int32 k = 0; k < V77::TierN; ++k)
 	{
-		const float RY = TopY + RowH * i;
+		const float RY = TopY + RowH * k;
 		if (bMouse && MsX >= XL && MsX <= XL + ColW
-		    && MsY >= RY - RowH * 0.10f && MsY <= RY + RowH * 0.82f)
+		    && MsY >= RY - RowH * 0.08f && MsY <= RY + RowH * 0.84f)
 		{
-			P->StoreHoverKs = i;
+			P->StoreHoverKs = k;
 		}
-		const bool bHov = (P->StoreHoverKs == i);
-		const bool bCur = (P->StoreCursor == i);
-		const bool bSet = (P->KsTierSel == i);
-		const float Cost = P->KsTierCostEff(i);
+		const bool bHov = (P->StoreHoverKs == k);
+		const bool bSet = (P->KsTierSel == k);
+		const float Cost = P->KsTierCostEff(k);
 		const bool bAfford = (P->KsPtCur >= Cost);
-		if (bCur)
-		{
-			DrawRect(FLinearColor(FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB, 46)),
-			         XL, RY - RowH * 0.10f, ColW, RowH * 0.92f);
-		}
-		// ホバーは**白い縁**で示す（選択中の紫桃・セットの ● と役割がぶつからない）
+		// (a) 買えない行は**暗くするだけ**（赤を置かない）
+		const float A = bAfford ? 1.f : 0.42f;
 		if (bHov)
 		{
-			DrawRect(FLinearColor(FColor(235, 245, 255, 26)), XL, RY - RowH * 0.10f, ColW, RowH * 0.92f);
+			DrawRect(FLinearColor(FColor(235, 245, 255, 26)), XL, RY - RowH * 0.08f, ColW, RowH * 0.90f);
 		}
-		DrawFrameLine(XL, RY - RowH * 0.10f, ColW, RowH * 0.92f,
-		              bHov ? FColor(235, 245, 255)
-		                   : (bCur ? FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB) : CyanC()),
-		              bHov ? 1.f : (bCur ? 0.95f : 0.30f));
-		// 🔴 資源不足は**灰色 + コスト表示**で一目で読める（docs/64 §4.2）
-		const FColor NameC = bAfford ? FColor(255, 235, 170) : FColor(118, 126, 143);
-		const FColor CostC = bAfford ? FColor(140, 230, 255) : FColor(118, 126, 143);
-		DrawText(FString::Printf(TEXT("%s%s"), bSet ? TEXT("● ") : TEXT("   "),
-		                         XGearKsTierName(P->KsTierKind[i])),
-		         FLinearColor(NameC), XL + ColW * 0.06f, RY + RowH * 0.12f, FM);
-		DrawText(FString::Printf(TEXT("%.0f pt"), Cost), FLinearColor(CostC),
-		         XL + ColW * 0.70f, RY + RowH * 0.16f, FM);
-		if (!bAfford)
+		else if (bSet)
 		{
-			DrawText(TEXT("不足"), FLinearColor(FColor(V89::ColLackR, V89::ColLackG, V89::ColLackB)),
-			         XL + ColW * 0.88f, RY + RowH * 0.18f, FS);
+			DrawRect(FLinearColor(FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB, 40)),
+			         XL, RY - RowH * 0.08f, ColW, RowH * 0.90f);
 		}
+		DrawFrameLine(XL, RY - RowH * 0.08f, ColW, RowH * 0.90f,
+		              bHov ? FColor(235, 245, 255)
+		                   : (bSet ? FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB) : CyanC()),
+		              bHov ? 1.f : (bSet ? 0.90f : 0.22f));
+		DrawText(FString::Printf(TEXT("%s%s"), bSet ? TEXT("● ") : TEXT("   "),
+		                         XGearKsTierName(P->KsTierKind[k])),
+		         FLinearColor(FColor((uint8)(255 * A), (uint8)(235 * A), (uint8)(180 * A))),
+		         XL + ColW * 0.05f, RY + RowH * 0.08f, FM);
+		// (b) 一行の効果説明
+		DrawText(XGearKsTierDesc(P->KsTierKind[k]),
+		         FLinearColor(FColor((uint8)(165 * A), (uint8)(178 * A), (uint8)(202 * A))),
+		         XL + ColW * 0.05f, RY + RowH * 0.44f, FS);
+		// (a) コストは中立ピル
+		Pill(XL + ColW * 0.80f, RY + RowH * 0.16f, ColW * 0.16f, RowH * 0.34f,
+		     FString::Printf(TEXT("%.0f pt"), Cost), A);
 	}
 
-	// ── 中央: 現在セットしているもの / 現在 pt / 次の段までの残量 ──────────
+	// ── 中央: EQUIPPED（大きく / 効果 / 発射キー / pt の進捗）──────────
 	Head(XC, TEXT("EQUIPPED"));
 	{
 		const int32 Sel = FMath::Clamp(P->KsTierSel, 0, V77::TierN - 1);
 		const float Cost = P->KsTierCostEff(Sel);
 		const bool bUsable = (P->KsPtCur >= Cost);
-		const float CY = TopY + SH * 0.045f;
-		// セット中のものを大きく（画面で一番大きい文字 = 一番見るもの）
-		DrawText(XGearKsTierName(P->KsTierKind[Sel]),
-		         FLinearColor(bUsable ? FColor(255, 235, 170)
-		                              : FColor(V89::ColLackR, V89::ColLackG, V89::ColLackB)),
-		         XC + ColW * 0.06f, CY, FM);
-		DrawText(FString::Printf(TEXT("G で発射 / コスト %.0f pt"), Cost),
-		         FLinearColor(FColor(180, 190, 212)), XC + ColW * 0.06f, CY + SH * 0.040f, FS);
-		// 現在 pt と、セット中のものに届くまでの残量（棒で読ませる）
-		const float BY = CY + SH * 0.085f;
-		const float BW = ColW * 0.88f, BH = SH * 0.022f;
-		DrawBar(XC + ColW * 0.06f, BY, BW, BH,
+		const float CY = TopY + SH * 0.030f;
+		DrawText(XGearKsTierName(P->KsTierKind[Sel]), FLinearColor(FColor(255, 240, 190)),
+		         XC + ColW * 0.05f, CY, FM);
+		DrawText(XGearKsTierDesc(P->KsTierKind[Sel]), FLinearColor(FColor(190, 202, 226)),
+		         XC + ColW * 0.05f, CY + SH * 0.042f, FS);
+		DrawText(TEXT("G キーで発射"), FLinearColor(FColor(140, 230, 255)),
+		         XC + ColW * 0.05f, CY + SH * 0.072f, FM);
+		// pt の進捗（棒はセット中のコストに対する充足。色は中立〜シアン）
+		const float BY = CY + SH * 0.125f;
+		const float BW = ColW * 0.90f, BH = SH * 0.028f;
+		DrawBar(XC + ColW * 0.05f, BY, BW, BH,
 		        Cost > 0.f ? FMath::Clamp(P->KsPtCur / Cost, 0.f, 1.f) : 1.f,
-		        FColor(18, 22, 32), bUsable ? FColor(120, 230, 255)
-		                                    : FColor(V89::ColLackR, V89::ColLackG, V89::ColLackB));
-		DrawText(FString::Printf(TEXT("現在 %.0f pt"), P->KsPtCur),
-		         FLinearColor(FColor(220, 232, 250)), XC + ColW * 0.06f, BY + BH + 4.f, FM);
-		DrawText(bUsable ? TEXT("使用可")
-		                 : *FString::Printf(TEXT("あと %.0f pt"), Cost - P->KsPtCur),
-		         FLinearColor(bUsable ? FColor(130, 235, 190)
-		                              : FColor(V89::ColLackR, V89::ColLackG, V89::ColLackB)),
-		         XC + ColW * 0.52f, BY + BH + 4.f, FM);
+		        FColor(20, 26, 38), FColor(120, 230, 255));
+		DrawText(FString::Printf(TEXT("%.0f / %.0f pt"), P->KsPtCur, Cost),
+		         FLinearColor(FColor(225, 236, 252)), XC + ColW * 0.05f, BY + BH + 6.f, FM);
+		// 🔴 (a) 赤は**ここ 1 箇所だけ**
+		if (!bUsable)
+		{
+			DrawText(FString::Printf(TEXT("あと %.0f pt"), Cost - P->KsPtCur),
+			         FLinearColor(FColor(255, 110, 96)), XC + ColW * 0.52f, BY + BH + 6.f, FM);
+		}
+		else
+		{
+			DrawText(TEXT("使用可"), FLinearColor(FColor(130, 235, 190)),
+			         XC + ColW * 0.52f, BY + BH + 6.f, FM);
+		}
 	}
 
-	// 🔴 v91 検証: ホバーの実測（**実カーソル座標**と、そこから出た index を並べて出す）。
+	// ── 右: 機体（名 + 3 軸バー + 一行）──────────────────────
+	Head(XR, TEXT("GEAR"));
+	{
+		const int32 NProf = FMath::Min(7, XGearProfiles::Num());
+		const float GRowH = SH * V92::StoreRowHFrac2 * 0.82f;
+		for (int32 g = 0; g < NProf; ++g)
+		{
+			const float RY = TopY + GRowH * g;
+			if (bMouse && MsX >= XR && MsX <= XR + ColW
+			    && MsY >= RY - GRowH * 0.08f && MsY <= RY + GRowH * 0.82f)
+			{
+				P->StoreHoverGear = g;
+			}
+			const bool bHov = (P->StoreHoverGear == g);
+			const bool bCur = (P->PendingProfileIdx == g);
+			if (bHov)
+			{
+				DrawRect(FLinearColor(FColor(235, 245, 255, 26)), XR, RY - GRowH * 0.08f, ColW, GRowH * 0.88f);
+			}
+			else if (bCur)
+			{
+				DrawRect(FLinearColor(CyanC(40)), XR, RY - GRowH * 0.08f, ColW, GRowH * 0.88f);
+			}
+			DrawFrameLine(XR, RY - GRowH * 0.08f, ColW, GRowH * 0.88f,
+			              bHov ? FColor(235, 245, 255) : (bCur ? CyanC() : FColor(80, 94, 116)),
+			              bHov ? 1.f : (bCur ? 0.88f : 0.22f));
+			const XGearProfiles::FProfile& Pr = XGearProfiles::Get(g);
+			DrawText(FString::Printf(TEXT("%s%s"), bCur ? TEXT("● ") : TEXT("   "), *Pr.Name),
+			         FLinearColor(bCur ? FColor(225, 242, 255) : FColor(186, 198, 220)),
+			         XR + ColW * 0.05f, RY + GRowH * 0.06f, FM);
+			// 🔴 (c) 選ぶ理由 = 3 軸バー（合計 9 = R-2 の担保が目で読める）
+			const TCHAR* AxN[3] = { TEXT("速"), TEXT("網"), TEXT("射") };
+			const int32 AxV[3] = { Pr.Speed, Pr.Net, Pr.Shot };
+			const FColor AxC[3] = { FColor(120, 230, 255), FColor(130, 235, 190), FColor(255, 200, 120) };
+			for (int32 ax = 0; ax < 3; ++ax)
+			{
+				const float BX = XR + ColW * (0.42f + 0.19f * ax);
+				const float BY2 = RY + GRowH * 0.12f;
+				DrawText(AxN[ax], FLinearColor(FColor(150, 162, 184)), BX, BY2 - GRowH * 0.04f, FS);
+				DrawBar(BX + ColW * 0.035f, BY2, ColW * 0.125f, GRowH * 0.22f,
+				        AxV[ax] / 5.f, FColor(22, 28, 40), AxC[ax]);
+			}
+			if (!Pr.Desc.IsEmpty())
+			{
+				DrawText(Pr.Desc, FLinearColor(FColor(146, 158, 180)),
+				         XR + ColW * 0.05f, RY + GRowH * 0.46f, FS);
+			}
+		}
+		DrawText(TEXT("選んだ機体は **次のリスポーンから** 反映されます"),
+		         FLinearColor(FColor(170, 182, 206)), XR + ColW * 0.05f,
+		         TopY + GRowH * NProf + SH * 0.008f, FS);
+	}
+
+	// 🔴 v92 §1: **全キー一覧**（アイコン列から外した 8 つを含む）。
+	//   docs/56 §3-N =「画面に無い操作は関係者全員にとって存在しない」への対処。
+	//   ここが**キー表示の共有台帳**になる。
+	{
+		const float KY = SH * V92::StoreKeyBandY;
+		const float BandW = SW * V92::StoreKeyBandW;
+		DrawLine(MX, KY - SH * 0.014f, MX + BandW, KY - SH * 0.014f, FLinearColor(CyanC(80)), 1.f);
+		DrawText(TEXT("ALL KEYS"), FLinearColor(FColor(255, 215, 120)), MX, KY - SH * 0.040f, FS);
+		static const TCHAR* K1[7] = { TEXT("W/A/S/D  移動"), TEXT("Shift  ブースト"),
+			TEXT("Space  ダッシュ"), TEXT("Ctrl  ドリフト"), TEXT("Alt  ブレーキ"),
+			TEXT("T  後方視点"), TEXT("V  視点リセット") };
+		static const TCHAR* K2[7] = { TEXT("左クリック  射撃"), TEXT("右クリック  ネット"),
+			TEXT("G  キルストリーク"), TEXT("E  シールド"), TEXT("C  消灯"),
+			TEXT("F  フレア"), TEXT("R  ロック") };
+		for (int32 n = 0; n < 7; ++n)
+		{
+			const float KX = MX + BandW / 7.f * n;
+			DrawText(K1[n], FLinearColor(FColor(168, 180, 204)), KX, KY, FS);
+			DrawText(K2[n], FLinearColor(FColor(168, 180, 204)), KX, KY + SH * 0.026f, FS);
+		}
+		DrawText(TEXT("B  ストア（この画面）"), FLinearColor(FColor(140, 230, 255)),
+		         MX, KY + SH * 0.052f, FS);
+	}
+
+	// v91: ホバーの実測（1Hz）
 	StoreHoverLogT -= GetWorld()->GetDeltaSeconds();
 	if (StoreHoverLogT <= 0.f)
 	{
@@ -1482,7 +1542,7 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 		       bMouse ? 1 : 0, MsX, MsY, SW, SH, P->StoreHoverKs, P->StoreHoverGear);
 	}
 
-	// 🔴 v91: UI 上のポインタ（どこを指しているかが**行の縁と二重に**読める）
+	// UI 上のポインタ
 	if (bMouse)
 	{
 		const float K = SH * 0.014f;
@@ -1490,41 +1550,6 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 		DrawLine(MsX, MsY, MsX + K * 1.3f, MsY + K * 1.5f, FLinearColor(FColor(255, 255, 255, 230)), 2.f);
 		DrawLine(MsX, MsY + K * 1.9f, MsX + K * 1.3f, MsY + K * 1.5f,
 		         FLinearColor(FColor(255, 255, 255, 230)), 2.f);
-	}
-
-	// ── 右: リスポーン時の機体選択 ──────────────────────────
-	Head(XR, TEXT("GEAR"));
-	{
-		const int32 NProf = FMath::Min(7, XGearProfiles::Num());
-		const float GRowH = SH * V90::StoreRowHFrac * 0.86f;
-		for (int32 i = 0; i < NProf && i < 7; ++i)
-		{
-			const float RY = TopY + GRowH * i;
-			if (bMouse && MsX >= XR && MsX <= XR + ColW
-			    && MsY >= RY - GRowH * 0.10f && MsY <= RY + GRowH * 0.80f)
-			{
-				P->StoreHoverGear = i;
-			}
-			const bool bHov = (P->StoreHoverGear == i);
-			const bool bCur = (P->PendingProfileIdx == i);
-			if (bCur)
-			{
-				DrawRect(FLinearColor(CyanC(44)), XR, RY - GRowH * 0.10f, ColW, GRowH * 0.90f);
-			}
-			if (bHov)
-			{
-				DrawRect(FLinearColor(FColor(235, 245, 255, 26)), XR, RY - GRowH * 0.10f, ColW, GRowH * 0.90f);
-			}
-			DrawFrameLine(XR, RY - GRowH * 0.10f, ColW, GRowH * 0.90f,
-			              bHov ? FColor(235, 245, 255) : (bCur ? CyanC() : FColor(90, 104, 126)),
-			              bHov ? 1.f : (bCur ? 0.90f : 0.28f));
-			DrawText(FString::Printf(TEXT("%s%s"), bCur ? TEXT("● ") : TEXT("   "),
-			                         *XGearProfiles::Get(i).Name),
-			         FLinearColor(bCur ? FColor(220, 240, 255) : FColor(150, 162, 184)),
-			         XR + ColW * 0.06f, RY + GRowH * 0.14f, FM);
-		}
-		DrawText(TEXT("次のリスポーンから反映"), FLinearColor(FColor(150, 160, 180)),
-		         XR + ColW * 0.06f, BotY - SH * 0.030f, FS);
 	}
 }
 

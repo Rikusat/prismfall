@@ -728,6 +728,22 @@ int32 XGearKsRecommendFor(const FString& ProfileId)
 	return 0;   // GUNNER・RANGER
 }
 // 🔴 v77 §3.1: 段に載るものの名前（0=ブレード 1=マッシュ 2=4WayGun 3=狐 4=不死鳥）
+// 🔴 v92 / docs/64 §4(b): **名前とコストだけにしない**。何が起きるかを 1 行で。
+//   語は docs/60・62・63 の原文から採る（CC が言い換えない = docs/56 §3-K）。
+const TCHAR* XGearKsTierDesc(int32 K)
+{
+	switch (K)
+	{
+	case 0: return TEXT("前方 130° を薙ぎ払う。当てると弾き飛ばす");
+	case 1: return TEXT("巨大な壁を撃ち出す。機体を押しのけて道を作る");
+	case 2: return TEXT("狙った方向へ自動で連射し続ける。手が射撃から離れる");
+	case 3: return TEXT("水平 4 方向へ 6 秒撃つ。当たると麻痺（HP は削らない）");
+	case 4: return TEXT("追突して転ばせ、PE を自動で捕まえて回る");
+	case 5: return TEXT("上空を旋回し、敵 1 体を照らし続ける（索敵のみ）");
+	default: return TEXT("");
+	}
+}
+
 const TCHAR* XGearKsTierName(int32 K)
 {
 	// 🔴 v83 docs/63 §3.1 改訂: 6 段（2/4/6/8/11/15pt）
