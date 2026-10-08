@@ -158,6 +158,8 @@ public:
 	float ParasiteHateMul() const;
 	// ===== v14 A-1 消灯走行（docs/27 §A-1）=====
 	bool IsStealth() const { return StealthT > 0.f; }
+	// v88 §1: キー表示（実装 → 表示の棚卸し）で T の点灯に要る。bRearView は private のまま
+	bool IsRearView() const { return bRearView; }
 	bool TryStealth(const TCHAR* Why);   // 発動（CD・RPMn の条件を満たすときのみ）
 	void TickStealth(float Dt);          // 時限・発光の停止と復帰・解除フレア
 	float StealthSpeedMul() const;       // 消灯中 = STL_SpeedMul

@@ -778,6 +778,20 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	               FColor(255, 200, 80));
 	X += S + G;
 	DrawActionIcon(X, Y, TEXT("Alt"), TEXT("ブレーキ"), 1.f, P->bHndBrake, FColor(200, 210, 230));   // v87 §1: B はストアへ（左 Ctrl はドリフトが占有）
+	X += S + G;
+	// 🔴 v88 §1（Ric 裁定 = ①追加）: **実装があって表示がない操作**を表示へ出す。
+	//   v86 の棚卸しは「表示 → 実装」の片側で、逆向き（実装 → 表示）を見ていなかった。
+	//   全入力バインドを機械列挙して洗い出した 3 件 = **Ctrl / T / V**。
+	//   規約 = 「キー表示は現行の操作系と一致しているのが正。実装があって表示がないのは欠落」
+	DrawActionIcon(X, Y, TEXT("Ctrl"), TEXT("ドリフト"), 1.f, P->bHndDrifting,
+	               FColor(200, 210, 230));   // v8.1 設計変更4-3 の「テクニカル」
+	X += S + G;
+	DrawActionIcon(X, Y, TEXT("T"), TEXT("後方視点"), 1.f, P->IsRearView(),
+	               FColor(180, 200, 230));   // v35 移設のまま
+	X += S + G;
+	// V は瞬間発動（押した瞬間に機首へスナップ）なので点灯状態を持たない = 常時 Ready 表示
+	DrawActionIcon(X, Y, TEXT("V"), TEXT("視点リセット"), 1.f, false,
+	               FColor(180, 200, 230));   // v9 タスク6 案Y
 }
 
 // ================= 中央下: 警告（R-3 の死守分） ======================================
@@ -1124,7 +1138,7 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 	const float X = Canvas->SizeX * 0.5f - W * 0.5f;
 	const float Y = Canvas->SizeY * 0.28f;
 	DrawRect(FLinearColor(FColor(10, 12, 18, 215)), X, Y, W, H);
-	DrawText(TEXT("STORE  —  1〜5 選択 / Q・E 入替 / B 閉じる"),
+	DrawText(TEXT("STORE  —  1〜6 選択 / Q・E 入替 / B 閉じる"),   // v88 §2: TierN=6 なのに 1〜5 と出ていた（同類の食い違い）
 	         FLinearColor(FColor(255, 215, 120)), X + 10.f, Y + 6.f, F);
 	DrawText(TEXT("（試合は進行中）"), FLinearColor(FColor(150, 160, 180)),
 	         X + 10.f, Y + 6.f + RowH, F);
