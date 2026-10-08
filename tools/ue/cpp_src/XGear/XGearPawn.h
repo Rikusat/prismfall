@@ -248,6 +248,12 @@ public:
 	float MarkLeft() const { return MarkLeftSec; }
 
 	int32 ProfileIdx = 4;    // v44 §5: 既定 = 均衡（行 4。行順 = 実寸ランクになったため 0 は韋駄天）
+	// 🔴 v91 / docs/64 §4: ストアのマウス操作。**HUD が当たり判定を書き、入力が読む**。
+	//   理由 = 行の矩形は Canvas 寸法から決まるので、描いている側が唯一の真実を持つ
+	//   （入力側で座標を再計算すると、二重定義になって必ずズレる）。-1 = どこも指していない。
+	int32 StoreHoverKs = -1;
+	int32 StoreHoverGear = -1;
+
 	// v90 検証リグ（xgear.StoreTest）の進行状態
 	bool  bStoreRigOpened = false;
 	float StoreRigT = 0.f;

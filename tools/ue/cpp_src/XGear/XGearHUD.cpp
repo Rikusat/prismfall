@@ -1331,6 +1331,14 @@ static FAutoConsoleVariableRef CVarXGearGaugePos(
 // 🔴 v79 / docs/63 §5: ストア。段への割り当て（並べ替え）を行う。
 //   🔴 **開いている間も試合は進む**（時間を止めない）。
 //   🔴 タグは増やさない — 出すのは**自機の段構成だけ**で、他機の情報は一切出さない。
+// v91 検証リグ: カーソル位置の差し替え（0〜1 の画面比 / 0 = 無効 = 実カーソル）
+static float GXGearStoreHoverX = 0.f;
+static FAutoConsoleVariableRef CVarXGearStoreHoverX(
+	TEXT("xgear.StoreHoverX"), GXGearStoreHoverX, TEXT("v91: ホバー検証の X（画面比）"), ECVF_Cheat);
+static float GXGearStoreHoverY = 0.f;
+static FAutoConsoleVariableRef CVarXGearStoreHoverY(
+	TEXT("xgear.StoreHoverY"), GXGearStoreHoverY, TEXT("v91: ホバー検証の Y（画面比）"), ECVF_Cheat);
+
 void AXGearHUD::DrawStore(AXGearPawn* P)
 {
 	using namespace XGearTuning;
@@ -1363,8 +1371,30 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 
 	// 見出し（操作は 2 操作以内 = 選ぶ → セット → B で閉じる）
 	DrawText(TEXT("STORE"), FLinearColor(FColor(255, 235, 170)), MX, SH * 0.045f, FM);
-	DrawText(TEXT("↑↓ 選ぶ / Enter セット / B 閉じる　— 🔴 試合は進行中"),
+	DrawText(TEXT("クリックでセット　/　↑↓ と Enter でも可　/　B 閉じる　— 🔴 試合は進行中"),
 	         FLinearColor(FColor(170, 180, 205)), MX + SW * 0.075f, SH * 0.050f, FS);
+
+	// 🔴 v91 / docs/64 §4: マウスのホバー判定。**描いている側が矩形の唯一の真実**を持ち、
+	//   結果を pawn へ書く（入力側で座標を再計算しない = 二重定義を作らない）。
+	float MsX = -1.f, MsY = -1.f;   // v91: 左余白 MX と衝突しない名に
+	bool bMouse = false;
+	if (APlayerController* MPC = Cast<APlayerController>(P->GetController()))
+	{
+		bMouse = P->GetAimScreenPos(MPC, MsX, MsY);
+	}
+	// 🔴 v91 検証: 無人ランではカーソルが画面中央から動かないため、
+	//   **当たり判定が一度も行の上に来ない**（＝ 空振りの合格になる / docs/56 類型D）。
+	//   `xgear.StoreHoverX/Y`（0〜1 の画面比）でカーソル位置だけを差し替える。
+	//   🔴 当たり判定そのものは製品と同じ式を通る（バイパスしていない）。
+	//   ⚠ OS のカーソルが本当に効くかは実走で確認する（docs/56 §3-J）。
+	if (GXGearStoreHoverX > 0.f && GXGearStoreHoverY > 0.f)
+	{
+		MsX = SW * GXGearStoreHoverX;
+		MsY = SH * GXGearStoreHoverY;
+		bMouse = true;
+	}
+	P->StoreHoverKs = -1;
+	P->StoreHoverGear = -1;
 
 	// ── 左: キルストリーク一覧（段・コスト・解放状況が一覧で読める）────────
 	Head(XL, TEXT("KILLSTREAK"));
@@ -1372,6 +1402,12 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 	for (int32 i = 0; i < V77::TierN; ++i)
 	{
 		const float RY = TopY + RowH * i;
+		if (bMouse && MsX >= XL && MsX <= XL + ColW
+		    && MsY >= RY - RowH * 0.10f && MsY <= RY + RowH * 0.82f)
+		{
+			P->StoreHoverKs = i;
+		}
+		const bool bHov = (P->StoreHoverKs == i);
 		const bool bCur = (P->StoreCursor == i);
 		const bool bSet = (P->KsTierSel == i);
 		const float Cost = P->KsTierCostEff(i);
@@ -1381,9 +1417,15 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 			DrawRect(FLinearColor(FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB, 46)),
 			         XL, RY - RowH * 0.10f, ColW, RowH * 0.92f);
 		}
+		// ホバーは**白い縁**で示す（選択中の紫桃・セットの ● と役割がぶつからない）
+		if (bHov)
+		{
+			DrawRect(FLinearColor(FColor(235, 245, 255, 26)), XL, RY - RowH * 0.10f, ColW, RowH * 0.92f);
+		}
 		DrawFrameLine(XL, RY - RowH * 0.10f, ColW, RowH * 0.92f,
-		              bCur ? FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB) : CyanC(),
-		              bCur ? 0.95f : 0.30f);
+		              bHov ? FColor(235, 245, 255)
+		                   : (bCur ? FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB) : CyanC()),
+		              bHov ? 1.f : (bCur ? 0.95f : 0.30f));
 		// 🔴 資源不足は**灰色 + コスト表示**で一目で読める（docs/64 §4.2）
 		const FColor NameC = bAfford ? FColor(255, 235, 170) : FColor(118, 126, 143);
 		const FColor CostC = bAfford ? FColor(140, 230, 255) : FColor(118, 126, 143);
@@ -1429,6 +1471,27 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 		         XC + ColW * 0.52f, BY + BH + 4.f, FM);
 	}
 
+	// 🔴 v91 検証: ホバーの実測（**実カーソル座標**と、そこから出た index を並べて出す）。
+	StoreHoverLogT -= GetWorld()->GetDeltaSeconds();
+	if (StoreHoverLogT <= 0.f)
+	{
+		StoreHoverLogT = 1.0f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[STORE-HOVER] カーソル有効=%d 位置=(%.0f, %.0f) / 画面=(%.0f, %.0f)"
+		            " → ホバー KS=%d GEAR=%d（-1 = どこも指していない）"),
+		       bMouse ? 1 : 0, MsX, MsY, SW, SH, P->StoreHoverKs, P->StoreHoverGear);
+	}
+
+	// 🔴 v91: UI 上のポインタ（どこを指しているかが**行の縁と二重に**読める）
+	if (bMouse)
+	{
+		const float K = SH * 0.014f;
+		DrawLine(MsX, MsY, MsX, MsY + K * 1.9f, FLinearColor(FColor(255, 255, 255, 230)), 2.f);
+		DrawLine(MsX, MsY, MsX + K * 1.3f, MsY + K * 1.5f, FLinearColor(FColor(255, 255, 255, 230)), 2.f);
+		DrawLine(MsX, MsY + K * 1.9f, MsX + K * 1.3f, MsY + K * 1.5f,
+		         FLinearColor(FColor(255, 255, 255, 230)), 2.f);
+	}
+
 	// ── 右: リスポーン時の機体選択 ──────────────────────────
 	Head(XR, TEXT("GEAR"));
 	{
@@ -1437,13 +1500,24 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 		for (int32 i = 0; i < NProf && i < 7; ++i)
 		{
 			const float RY = TopY + GRowH * i;
+			if (bMouse && MsX >= XR && MsX <= XR + ColW
+			    && MsY >= RY - GRowH * 0.10f && MsY <= RY + GRowH * 0.80f)
+			{
+				P->StoreHoverGear = i;
+			}
+			const bool bHov = (P->StoreHoverGear == i);
 			const bool bCur = (P->PendingProfileIdx == i);
 			if (bCur)
 			{
 				DrawRect(FLinearColor(CyanC(44)), XR, RY - GRowH * 0.10f, ColW, GRowH * 0.90f);
 			}
+			if (bHov)
+			{
+				DrawRect(FLinearColor(FColor(235, 245, 255, 26)), XR, RY - GRowH * 0.10f, ColW, GRowH * 0.90f);
+			}
 			DrawFrameLine(XR, RY - GRowH * 0.10f, ColW, GRowH * 0.90f,
-			              bCur ? CyanC() : FColor(90, 104, 126), bCur ? 0.90f : 0.28f);
+			              bHov ? FColor(235, 245, 255) : (bCur ? CyanC() : FColor(90, 104, 126)),
+			              bHov ? 1.f : (bCur ? 0.90f : 0.28f));
 			DrawText(FString::Printf(TEXT("%s%s"), bCur ? TEXT("● ") : TEXT("   "),
 			                         *XGearProfiles::Get(i).Name),
 			         FLinearColor(bCur ? FColor(220, 240, 255) : FColor(150, 162, 184)),

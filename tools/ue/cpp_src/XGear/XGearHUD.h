@@ -68,6 +68,7 @@ private:
 	int32 HudIconState[16] = {0};
 	int32 HudIconN = 0;
 	float HudStateLogT = 0.f;
+	float StoreHoverLogT = 0.f;   // v91: ホバー実測の 1Hz census
 
 	// レーダー座標変換（ワールド cm → レーダー内 px。自機の向きが常に上）
 	bool RadarProject(const FVector& WorldCm, const FVector& SelfCm, float SelfYaw,

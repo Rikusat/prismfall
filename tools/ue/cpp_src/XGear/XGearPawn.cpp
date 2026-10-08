@@ -4085,7 +4085,7 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 	using namespace XGearTuning;
 	if (!PC) { return; }
 	// 🔴 v90 検証リグ: 実時刻で B/↓/Enter の「押された」旗を作る（経路は製品と同一）。
-	bool bRigStoreOpen = false, bRigStoreDown = false, bRigStoreEnter = false;
+	bool bRigStoreOpen = false, bRigStoreDown = false, bRigStoreEnter = false, bRigStoreClick = false;
 	if (GXGearStoreTest > 0.f)
 	{
 		const float Tn = GetWorld()->GetTimeSeconds();
@@ -4102,6 +4102,15 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 			{
 				bRigStoreEnter = true; ++StoreRigStep;
 			}
+			else if (StoreRigStep == 3 && StoreRigT > 4.2f)
+			{
+				// 🔴 クリック経路の検証: **ホバーを作ってから**クリック分岐へ入れる。
+				//   OS のマウス押下はこのハーネスでは合成できないので、
+				//   旗だけをリグが立て、処理は製品と同じ 1 本を通す（docs/39 §0a）。
+				//   ⚠ 「実際にボタンが押されたか」は検査していない = 実走で確認（docs/56 §3-J）。
+				StoreHoverKs = V77::TierN - 1;
+				bRigStoreClick = true; ++StoreRigStep;
+			}
 		}
 	}
 	// 🔴 v87 §1: ストアを**本来の B へ戻した**（docs/63 §5 = Ric 指定の承認済み仕様）。
@@ -4109,6 +4118,7 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 	if (PC->WasInputKeyJustPressed(EKeys::B) || bRigStoreOpen)
 	{
 		bStoreOpen = !bStoreOpen;
+		if (!bStoreOpen) { StoreHoverKs = -1; StoreHoverGear = -1; }   // v91: 閉じたら必ず外す
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[STORE] %s（🔴 時間は止めない = 開いている間も試合は進む）"),
 		       bStoreOpen ? TEXT("開いた") : TEXT("閉じた"));
@@ -4126,6 +4136,32 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 		    || bRigStoreDown)
 		{
 			StoreCursor = (StoreCursor + 1) % V77::TierN;
+		}
+		// 🔴 v91 / docs/64 §4: **クリックで完結するのが主経路**（参照の情報設計どおり）。
+		//   ホバー中の行を左クリック = その場で選択 + セット（1 操作で終わる）。
+		//   Enter 経路は維持（キーボードだけでも完結する）。
+		if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) || bRigStoreClick)
+		{
+			if (StoreHoverKs >= 0 && StoreHoverKs < V77::TierN)
+			{
+				StoreCursor = StoreHoverKs;
+				if (KsTierSel != StoreHoverKs)
+				{
+					KsTierSel = StoreHoverKs;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[STORE] セット（クリック）: 段%d = %s（コスト %.0fpt / 現在 %.0fpt → %s）"),
+					       KsTierSel + 1, XGearKsTierName(KsTierKind[KsTierSel]),
+					       KsTierCostEff(KsTierSel), KsPtCur,
+					       (KsPtCur >= KsTierCostEff(KsTierSel)) ? TEXT("使用可") : TEXT("不足"));
+				}
+			}
+			else if (StoreHoverGear >= 0)
+			{
+				PendingProfileIdx = StoreHoverGear;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[STORE] 機体を選択（クリック）: 行%d — 次のリスポーンから反映"),
+				       PendingProfileIdx);
+			}
 		}
 		if ((PC->WasInputKeyJustPressed(EKeys::Enter) || bRigStoreEnter) && KsTierSel != StoreCursor)
 		{
@@ -4261,7 +4297,10 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	// v35 §1（docs/36）: **左クリック = 押し出す銃**（妨害の動詞。カーソル照準・対機体ノックバック・
 	// PE 無効・HP/RPM 不削）。§5 evo スケーリング: evo3 のみ押しっぱなし自動連射、evo1/2 は
 	// クリックごと（手動連射）。RPM 弾倉・失速圏射出不可は v34 のまま不変。
-	const bool bB = PC->IsInputKeyDown(EKeys::LeftMouseButton);
+	// 🔴 v91: ストアを開いている間、左クリックは **UI のもの**（撃たない）。
+	//   時間は止まらないので不利を背負うが、menu のクリックが暴発するよりは読める
+	//   （「開く判断自体が賭けになる」= docs/64 §4.1 の趣旨とも整合）。
+	const bool bB = PC->IsInputKeyDown(EKeys::LeftMouseButton) && !bStoreOpen;
 	const bool bAutoFire = XGearEvoCombat::Row(EvoStage).bAutoFire;
 	const bool bFireEdge = bAutoFire ? bB : (bB && !bPrevBurst);
 	if (bFireEdge && ShotFireT <= 0.f)
