@@ -742,8 +742,8 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 		               1.f, false, FColor(200, 220, 255), 0.f, RR);
 		X += S + G;
 		// B = ストア（並べ替え・試合は進む）
-		// 🔴 v86 §3 [F]: docs/63 §5 の「B」は**ブレーキと衝突**するため暫定 Tab（Ric 裁定待ち）
-		DrawActionIcon(X, Y, TEXT("Tab"), TEXT("ストア"),
+		// 🔴 v87 §1: 本来の B へ（衝突していたブレーキは左 Ctrl へ移設 = C-42 クローズ）
+		DrawActionIcon(X, Y, TEXT("B"), TEXT("ストア"),
 		               1.f, P->bStoreOpen, FColor(190, 200, 230), RejF(TEXT("B")), RR);
 		X += S + G;
 	}
@@ -777,7 +777,7 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	DrawActionIcon(X, Y, TEXT("R"), TEXT("ロック"), 1.f, P->GetLockTarget() != nullptr,
 	               FColor(255, 200, 80));
 	X += S + G;
-	DrawActionIcon(X, Y, TEXT("B"), TEXT("ブレーキ"), 1.f, P->bHndBrake, FColor(200, 210, 230));
+	DrawActionIcon(X, Y, TEXT("Alt"), TEXT("ブレーキ"), 1.f, P->bHndBrake, FColor(200, 210, 230));   // v87 §1: B はストアへ（左 Ctrl はドリフトが占有）
 }
 
 // ================= 中央下: 警告（R-3 の死守分） ======================================

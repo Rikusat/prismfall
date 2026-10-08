@@ -4088,7 +4088,18 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	// v8.1 設計変更4-3: 役割分担 = Ctrl は「テクニカル」（ドリフト・急旋回の係数キー）/
 	// B は「純ブレーキ」（スロットルを殺して a_brake で停止まで。慣性 = 制動距離は速度に比例）
 	const bool bCtrl = PC->IsInputKeyDown(EKeys::LeftControl);
-	const bool bFullBrake = PC->IsInputKeyDown(EKeys::B);
+	// 🔴 v87 §1（Ric 裁定）: **ブレーキを B → 左 Alt へ移設**。
+	//   B は docs/63 §5 の承認済み仕様で**ストア**に使うため（v86 は暫定 Tab にしていた）。
+	//   🔴 **候補の左 Ctrl は採れない**: 直上の `bCtrl`（v8.1 設計変更4-3 の
+	//     「テクニカル」= ドリフト係数キー）が**既に左 Ctrl を占有**している。
+	//     同一キーにすると `bHndDrifting`（速度 > 0.5·VMax が条件）と純ブレーキ
+	//     （スロットルを殺して停止まで）が**同時に成立**し、押すほど速度が落ちて
+	//     ドリフト条件が自己破壊する = **ドリフト機構が壊れる**。
+	//   → 残る候補 **左 Alt** を採用（全ファイルで未使用 = 棚卸し済み）。
+	//     走行中に押し続ける保持操作なので、WASD に手を置いたまま**親指側で押せる**位置。
+	//     Alt+Tab は OS の切替だが、v87 で Tab の割り当てを外したので**ゲーム内の衝突はない**。
+	//   🔴 **押しやすさの是非は Ric 実走で判定**（手の形は実際に握らないと判らない）。
+	const bool bFullBrake = PC->IsInputKeyDown(EKeys::LeftAlt);
 	bHndBrake = bCtrl || bFullBrake;
 	if (bFullBrake)
 	{
@@ -4211,11 +4222,9 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	//   🔴 **開いている間も試合は進む**（時間を止めない = §5）。
 	//   操作: B 開閉 / 1〜5 でカーソル / Q・E で左右の段と入れ替え。
 	//   🔴 タグは増やさない。ストアは**自機の情報に限る**。
-	// 🔴 v86 §3 [F] **キーの衝突**: docs/63 §5 は「ストアは **B**」だが、
-	//   **B は既にブレーキに割り当てられている**（XGearPawn.cpp:4091 / HUD にも「B ブレーキ」）。
-	//   🔴 自己裁定でどちらかを倒さず、ストアを **暫定 Tab** へ退避して報告する。
-	//     正式なキーは Ric の裁定で決める（docs/63 §5 の改訂 or ブレーキの移設）。
-	if (PC->WasInputKeyJustPressed(EKeys::Tab))
+	// 🔴 v87 §1: ストアを**本来の B へ戻した**（docs/63 §5 = Ric 指定の承認済み仕様）。
+	//   v86 の Tab は衝突回避の暫定だった。衝突側（ブレーキ）を左 Ctrl へ移設して解消。
+	if (PC->WasInputKeyJustPressed(EKeys::B))
 	{
 		bStoreOpen = !bStoreOpen;
 		UE_LOG(LogTemp, Warning,
@@ -6864,7 +6873,7 @@ void AXGearPawn::PollInput(float Dt)
 	if (PC->IsInputKeyDown(EKeys::A)) { In -= FRotationMatrix(YawRot).GetUnitAxis(EAxis::Y); }
 	MoveInputWorld = In.GetClampedToMaxSize(1.f);
 
-	bBraking = PC->IsInputKeyDown(EKeys::LeftControl);
+	bBraking = PC->IsInputKeyDown(EKeys::LeftAlt);   // v87 §1: 製品のブレーキキーを 1 本に揃える（旧系も追従）
 
 	// Space ダッシュ（押した瞬間のみ）
 	const bool bDash = PC->IsInputKeyDown(EKeys::SpaceBar);
