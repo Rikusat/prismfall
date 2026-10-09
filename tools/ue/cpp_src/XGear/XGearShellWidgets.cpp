@@ -7,6 +7,9 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
+
+extern const TCHAR* XGearKsTierName(int32 K);
+extern const TCHAR* XGearKsTierDesc(int32 K);
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "Engine/World.h"
@@ -34,6 +37,8 @@ static const FLinearColor kCyan(0.20f, 0.85f, 1.00f);
 static const FLinearColor kInk(0.04f, 0.06f, 0.10f, 0.86f);
 static const FLinearColor kText(0.92f, 0.96f, 1.00f);
 static const FLinearColor kDim(0.62f, 0.72f, 0.86f);
+// v93: 見出し/強調（承認済みの見え = 金〜琥珀。紫〜桃・シアンと衝突しない）
+static const FLinearColor kAccent(1.00f, 0.84f, 0.47f);
 
 // ---------------------------------------------------------------- 基底: 構築ヘルパ
 void UXGearShellScreen::PlaceAt(UWidget* W, FVector2D Anchor, FVector2D Pos, FVector2D Size,
@@ -45,6 +50,18 @@ void UXGearShellScreen::PlaceAt(UWidget* W, FVector2D Anchor, FVector2D Pos, FVe
 		S->SetAlignment(Align);
 		S->SetPosition(Pos);
 		S->SetSize(Size);
+	}
+}
+
+// 🔴 v93 / docs/64 §5: 画面比で置く（アンカー min/max・オフセット 0）。
+void UXGearShellScreen::PlaceFrac(UWidget* W, FVector2D AMin, FVector2D AMax)
+{
+	if (!W) { return; }
+	if (UCanvasPanelSlot* S = Cast<UCanvasPanelSlot>(W->Slot))
+	{
+		S->SetAnchors(FAnchors(AMin.X, AMin.Y, AMax.X, AMax.Y));
+		S->SetOffsets(FMargin(0.f, 0.f, 0.f, 0.f));
+		S->SetAlignment(FVector2D(0.f, 0.f));
 	}
 }
 
@@ -312,6 +329,24 @@ void UXGearModeSelectScreen::BuildScreen()
 	UTextBlock* Hint = MkText(TEXT("Hint"), 11, kDim.CopyWithNewOpacity(0.7f));
 	Hint->SetText(FText::FromString(TEXT("Esc = 戻る")));
 	PlaceAt(Hint, FVector2D(0.5f, 0.80f), FVector2D(0, 0), FVector2D(400, 22), FVector2D(0.5f, 0.f));
+
+	// 🔴 v93 / docs/64 §5「選択」: **将来の追加枠**を 1 つ出しておく（docs/64 §5.2）。
+	//   「ここに増える」が読めること自体が情報設計（空白は増える余地を語らない）。
+	{
+		const float X = (float(N) - (float(N) - 1.f) * 0.5f) * 350.f;
+		UTextBlock* F = MkText(TEXT("FutureSlot"), 14, kDim);
+		F->SetText(FText::FromString(TEXT("＋\n（今後のモード）")));
+		F->SetJustification(ETextJustify::Center);
+		PlaceAt(F, FVector2D(0.5f, 0.32f), FVector2D(X, 80), FVector2D(320, 60), FVector2D(0.5f, 0.f));
+	}
+
+	// 🔴 docs/64 §5.3: どの画面でも「次にすること」が **1 つだけ**強調されていること。
+	{
+		UTextBlock* NA = MkText(TEXT("ModeNext"), 20, kAccent);
+		NA->SetText(FText::FromString(TEXT("▶  モードを選んでください")));
+		NA->SetJustification(ETextJustify::Center);
+		PlaceAt(NA, FVector2D(0.5f, 0.74f), FVector2D(0, 0), FVector2D(900, 30), FVector2D(0.5f, 0.f));
+	}
 }
 
 void UXGearModeSelectScreen::OnButton(int32 Idx)
@@ -322,31 +357,86 @@ void UXGearModeSelectScreen::OnButton(int32 Idx)
 // ================================================================ §3c LOBBY
 void UXGearLobbyScreen::BuildScreen()
 {
+	// 🔴 v93 / docs/64 §5「集合」: 自機と装備 / 待機部屋 / フレンド の三区画。
+	//   🔴 既存シェルの**状態と遷移は変えていない**（docs/53・54 の構造を壊さない）。
+	//   拡張したのはこの画面の中身だけ。
+	//   寸法は **PlaceFrac（画面比）**で割り付ける（v89 以降の UI 規約）。
+	//   重なりは**区画の比を先に決めて逆算**している（v92 で 5 件出した反省）:
+	//     見出し 0.10〜0.16 / 本体 0.20〜0.78 / 次の一手 0.82〜0.90
+	//     左 0.05〜0.32 ／ 中央 0.355〜0.645 ／ 右 0.68〜0.95（横の隙間 3.5%）
 	Status = MkText(TEXT("Status"), 28, kText);
 	Status->SetText(FText::FromString(TEXT("SEARCHING...")));
 	Status->SetJustification(ETextJustify::Center);
-	PlaceAt(Status, FVector2D(0.5f, 0.13f), FVector2D(0, 0), FVector2D(800, 40), FVector2D(0.5f, 0.f));
+	PlaceAt(Status, FVector2D(0.5f, 0.10f), FVector2D(0, 0), FVector2D(800, 40), FVector2D(0.5f, 0.f));
+	PlaceFrac(Status, FVector2D(0.30f, 0.100f), FVector2D(0.70f, 0.155f));
 
-	// 7 席（docs/53 §3c: アイコン / 名前 / 状態）
+	auto Head = [&](const TCHAR* Nm, const TCHAR* S, float X0, float X1)
+	{
+		UTextBlock* T = MkText(Nm, 15, kAccent);
+		T->SetText(FText::FromString(S));
+		PlaceAt(T, FVector2D(X0, 0.20f), FVector2D(0, 0), FVector2D(300, 22), FVector2D(0.f, 0.f));
+		PlaceFrac(T, FVector2D(X0, 0.200f), FVector2D(X1, 0.235f));
+	};
+
+	// ── 左: 自分の機体と装備（🔴 ストアと同じ情報源を読む = 二重定義にしない）──
+	Head(TEXT("HGear"), TEXT("YOUR GEAR"), 0.05f, 0.32f);
+	MyGear = MkText(TEXT("MyGear"), 20, kText);
+	PlaceAt(MyGear, FVector2D(0.05f, 0.25f), FVector2D(0, 0), FVector2D(320, 28), FVector2D(0.f, 0.f));
+	PlaceFrac(MyGear, FVector2D(0.05f, 0.250f), FVector2D(0.32f, 0.295f));
+	MyAxes = MkText(TEXT("MyAxes"), 13, kDim);
+	PlaceAt(MyAxes, FVector2D(0.05f, 0.30f), FVector2D(0, 0), FVector2D(320, 24), FVector2D(0.f, 0.f));
+	PlaceFrac(MyAxes, FVector2D(0.05f, 0.300f), FVector2D(0.32f, 0.340f));
+	MyKs = MkText(TEXT("MyKs"), 13, kDim);
+	PlaceAt(MyKs, FVector2D(0.05f, 0.35f), FVector2D(0, 0), FVector2D(320, 48), FVector2D(0.f, 0.f));
+	PlaceFrac(MyKs, FVector2D(0.05f, 0.350f), FVector2D(0.32f, 0.430f));
+
+	// ── 中央: 待機部屋（7 席 = 既存のロスター。docs/53 §3c の作法のまま）──
+	Head(TEXT("HRoom"), TEXT("ROOM"), 0.355f, 0.645f);
 	for (int32 i = 0; i < 7; ++i)
 	{
+		const float Y0 = 0.250f + 0.062f * float(i);
 		UBorder* Bd = WidgetTree->ConstructWidget<UBorder>(
 			UBorder::StaticClass(), *FString::Printf(TEXT("Seat%d"), i));
 		Bd->SetBrushColor(FLinearColor(0.06f, 0.09f, 0.14f, 0.55f));
 		Bd->SetVisibility(ESlateVisibility::HitTestInvisible);
-		PlaceAt(Bd, FVector2D(0.5f, 0.28f), FVector2D(0, float(i) * 52.f), FVector2D(520, 44),
-		        FVector2D(0.5f, 0.f));
+		PlaceAt(Bd, FVector2D(0.5f, Y0), FVector2D(0, 0), FVector2D(460, 40), FVector2D(0.5f, 0.f));
+		PlaceFrac(Bd, FVector2D(0.355f, Y0), FVector2D(0.645f, Y0 + 0.052f));
 		Seats.Add(Bd);
 
 		UTextBlock* T = MkText(*FString::Printf(TEXT("SeatT%d"), i), 15, kDim);
 		T->SetText(FText::FromString(TEXT("—")));
-		PlaceAt(T, FVector2D(0.5f, 0.28f), FVector2D(-238, float(i) * 52.f + 12.f),
-		        FVector2D(500, 24), FVector2D(0.f, 0.f));
+		PlaceAt(T, FVector2D(0.5f, Y0), FVector2D(0, 10), FVector2D(440, 24), FVector2D(0.5f, 0.f));
+		PlaceFrac(T, FVector2D(0.370f, Y0 + 0.010f), FVector2D(0.640f, Y0 + 0.050f));
 		SeatTexts.Add(T);
 	}
 
+	// ── 右: フレンド（🔴 通信機能が無いので**枠と表示のみ**。実データは後続）──
+	Head(TEXT("HFriend"), TEXT("FRIENDS"), 0.68f, 0.95f);
+	static const TCHAR* FriendRows[8] = {
+		TEXT("オンライン"), TEXT("   —  （未接続）"),
+		TEXT("他ゲーム中"), TEXT("   —  （未接続）"),
+		TEXT("オフライン"), TEXT("   —  （未接続）"),
+		TEXT(""), TEXT("※ 通信は未実装。枠のみ（docs/53 §2 の抽象層に後日つなぐ）") };
+	for (int32 i = 0; i < 8; ++i)
+	{
+		const float Y0 = 0.250f + 0.046f * float(i);
+		UTextBlock* T = MkText(*FString::Printf(TEXT("Fr%d"), i), (i % 2 == 0) ? 14 : 13,
+		                       (i % 2 == 0) ? kAccent : kDim);
+		T->SetText(FText::FromString(FriendRows[i]));
+		PlaceAt(T, FVector2D(0.68f, Y0), FVector2D(0, 0), FVector2D(320, 22), FVector2D(0.f, 0.f));
+		PlaceFrac(T, FVector2D(0.68f, Y0), FVector2D(0.95f, Y0 + 0.040f));
+		FriendTexts.Add(T);
+	}
+
+	// ── 🔴 次にすること（1 つだけ強調 / docs/64 §5.3）──
+	NextAction = MkText(TEXT("NextAction"), 22, kAccent);
+	NextAction->SetJustification(ETextJustify::Center);
+	PlaceAt(NextAction, FVector2D(0.5f, 0.82f), FVector2D(0, 0), FVector2D(900, 34), FVector2D(0.5f, 0.f));
+	PlaceFrac(NextAction, FVector2D(0.22f, 0.820f), FVector2D(0.78f, 0.870f));
+
 	UButton* B = MkButton(TEXT("Cancel"), TEXT("CANCEL"), 0, 15);
-	PlaceAt(B, FVector2D(0.5f, 0.86f), FVector2D(0, 0), FVector2D(200, 40), FVector2D(0.5f, 0.f));
+	PlaceAt(B, FVector2D(0.5f, 0.90f), FVector2D(0, 0), FVector2D(200, 36), FVector2D(0.5f, 0.f));
+	PlaceFrac(B, FVector2D(0.44f, 0.900f), FVector2D(0.56f, 0.950f));
 }
 
 void UXGearLobbyScreen::OnButton(int32 Idx)
@@ -361,6 +451,52 @@ void UXGearLobbyScreen::NativeTick(const FGeometry& G, float Dt)
 	//    bot 名簿を返すか実プレイヤーを返すかは実装差だけ = 画面側は変更不要。
 	const TArray<FXGearRosterEntry>& R = XGearSession().GetRoster();
 	const int32 Want = XGearSession().DesiredPlayers();
+
+	// 🔴 v93 / docs/64 §5.2: 自分の機体と装備は **ストアと同じ情報源を読む**（二重定義にしない）。
+	//   機体 = `XGearProfiles`（ストアの右列と同一）/ 装備 = pawn の KsTierSel（中央 EQUIPPED と同一）。
+	//   ここで独自の名簿や既定値を持つと、片方を直したときに必ず食い違う（v91 の矩形と同じ原則）。
+	int32 ProfIdx = 0;
+	bool bHasPawn = false;
+	if (AXGearPawn* MyP = XGearLocalViewPawn(GetWorld()))
+	{
+		bHasPawn = true;
+		ProfIdx = FMath::Clamp(MyP->PendingProfileIdx, 0, FMath::Max(0, XGearProfiles::Num() - 1));
+		if (MyKs)
+		{
+			const int32 Sel = FMath::Clamp(MyP->KsTierSel, 0, V77::TierN - 1);
+			MyKs->SetText(FText::FromString(FString::Printf(
+				TEXT("KILLSTREAK  %s  （%.0f pt）\n%s"),
+				XGearKsTierName(MyP->KsTierKind[Sel]), MyP->KsTierCostEff(Sel),
+				XGearKsTierDesc(MyP->KsTierKind[Sel]))));
+		}
+	}
+	else if (MyKs)
+	{
+		MyKs->SetText(FText::FromString(TEXT("KILLSTREAK  —  （試合に入ると決まります）")));
+	}
+	if (XGearProfiles::Num() > 0)
+	{
+		const XGearProfiles::FProfile& Pr = XGearProfiles::Get(ProfIdx);
+		if (MyGear) { MyGear->SetText(FText::FromString(Pr.Name)); }
+		if (MyAxes)
+		{
+			MyAxes->SetText(FText::FromString(FString::Printf(
+				TEXT("速 %d   網 %d   射 %d   （合計 %d）\n%s"),
+				Pr.Speed, Pr.Net, Pr.Shot, Pr.Speed + Pr.Net + Pr.Shot, *Pr.Desc)));
+		}
+	}
+
+	// 🔴 docs/64 §5.3: 「次にすること」は **1 つだけ**強調する。
+	//   未設定・未解放があればそれを優先して出す（視線の通り道に置く）。
+	if (NextAction)
+	{
+		FString Msg;
+		if (!bHasPawn)                      { Msg = TEXT("▶  席が揃うのを待っています"); }
+		else if (Countdown >= 0.f)          { Msg = FString::Printf(TEXT("▶  まもなく出撃（%.0f）"), FMath::Max(0.f, Countdown)); }
+		else if (R.Num() < Want)            { Msg = FString::Printf(TEXT("▶  席が揃うのを待っています（%d / %d）"), R.Num(), Want); }
+		else                                { Msg = TEXT("▶  出撃します"); }
+		NextAction->SetText(FText::FromString(Msg));
+	}
 	for (int32 i = 0; i < SeatTexts.Num(); ++i)
 	{
 		if (!SeatTexts[i]) { continue; }

@@ -67,6 +67,10 @@ protected:
 	UButton* MkButton(const TCHAR* Name, const TCHAR* Label, int32 Idx, int32 FontSize = 20);
 	void PlaceAt(class UWidget* W, FVector2D Anchor, FVector2D Pos, FVector2D Size,
 	             FVector2D Align = FVector2D(0.f, 0.f));
+	// 🔴 v93 / docs/64 §5: **寸法を画面比で定義する**（PlaceAt は絶対 px なので併設）。
+	//   アンカーの min/max を 0〜1 で与え、オフセットを 0 にする = どの解像度でも同じ割付。
+	//   v89 以降の UI 規約（絶対 px にしない）をシェル側にも適用するための入口。
+	void PlaceFrac(class UWidget* W, FVector2D AMin, FVector2D AMax);
 
 	UPROPERTY() TObjectPtr<UCanvasPanel> Root = nullptr;
 	UPROPERTY() TArray<TObjectPtr<UButton>> Buttons;
@@ -139,6 +143,12 @@ private:
 	UPROPERTY() TObjectPtr<UTextBlock> Status = nullptr;
 	UPROPERTY() TArray<TObjectPtr<UBorder>> Seats;
 	UPROPERTY() TArray<TObjectPtr<UTextBlock>> SeatTexts;
+	// 🔴 v93 / docs/64 §5「集合」: 自機と装備 / 待機部屋 / フレンド の三区画
+	UPROPERTY() TObjectPtr<UTextBlock> MyGear = nullptr;      // 自機（ストアと同じ情報源）
+	UPROPERTY() TObjectPtr<UTextBlock> MyAxes = nullptr;      // 3 軸（速 / 網 / 射）
+	UPROPERTY() TObjectPtr<UTextBlock> MyKs = nullptr;        // セット中のキルストリーク
+	UPROPERTY() TObjectPtr<UTextBlock> NextAction = nullptr;  // 🔴 次にすること（1 つだけ）
+	UPROPERTY() TArray<TObjectPtr<UTextBlock>> FriendTexts;   // フレンド（枠のみ・実データは後続）
 	float Countdown = -1.f;
 };
 

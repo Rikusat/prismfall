@@ -728,7 +728,13 @@ void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 	}
 	// v56 §5: シェルの GEAR_SELECT 中は**状態で**開く（時刻窓に頼らない）。
 	//   xgear.Shell 0（シェル無し）では従来どおり「起動 8 秒窓」で開く = 旧経路は不変。
-	const bool bStartWin = GetWorld() && GetWorld()->GetTimeSeconds() < 8.f;
+	// 🔴 v93: **シェルが有効なら「起動 8 秒窓」は使わない**（状態機械が窓を持つ）。
+	//   v56 §5 は「時刻窓に頼らない」と書いたが `||` で**時刻窓が生き残っており**、
+	//   LOBBY を撮った実写で機体選択パネル（大書きの機体名・3 軸・7 機タイル）が
+	//   ロビーの裏に重なって写った（v93 の重なり検査で発見）。
+	//   旧経路（`xgear.Shell 0`）は不変 = 従来どおり 8 秒窓で開く。
+	const bool bStartWin = !AXGearShell::ShellEnabled()
+	                       && GetWorld() && GetWorld()->GetTimeSeconds() < 8.f;
 	const bool bShellPick = AXGearShell::GearSelectOpen(GetWorld());
 	const bool bShow = P->IsDying() || bStartWin || bShellPick;
 	if (!bShow)
@@ -1073,6 +1079,18 @@ void AXGearHUD::DrawHUD()
 				{
 					DrawGearSelect(Cast<AXGearPawn>(GetOwningPawn()));
 					return;   // 選択窓だけ描く（試合 HUD は出さない）
+				}
+				// 🔴 v93: GEAR_SELECT **以外**へ移ったら機体選択 widget を**必ず外す**。
+				//   v56 の撤去コードは DrawGearSelect の中にあるが、ここで早期 return するため
+				//   **その行に到達せず widget が孤児化**していた（LOBBY の実写で
+				//   大書きの機体名・3 軸バーがロビーの裏に残って写った = v93 の重なり検査で発見）。
+				//   docs/56 §3-L =「外れるべき時に外れるか」を測る、の実例。
+				if (GearSelWidget.IsValid())
+				{
+					GearSelWidget->RemoveFromParent();
+					GearSelWidget.Reset();
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[SHELL] 機体選択 widget を撤去（GEAR_SELECT 以外へ移行 / 孤児化の防止）"));
 				}
 				if (!Sh->IsMatchLive())
 				{
