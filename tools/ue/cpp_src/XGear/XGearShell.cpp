@@ -66,6 +66,16 @@ static FAutoConsoleVariableRef CVarXGearShellTour(
 
 // 🔴 任意の画面へ直接飛ぶ（実写用 + Ric が任意の画面を見に行くため）。
 //   -1 = 使わない。0=Boot 1=TITLE 2=MODE 3=LOBBY 4=GEAR 5=MATCH 6=RESULT 7=SETTINGS
+// 🔴 v96 / C-1: 機体選択の窓を **cvar 化**（既定は 16.0 のまま = 挙動は不変）。
+//   実測で「実行 → MATCH 40.81s」のうち **16.00s（39%）がこの窓**だと名指しできた
+//   （3 ラン全てで 16.00/16.01 = 完全に固定）。
+//   🔴 docs/53 §3d は「15〜20s」なので、**既定を動かすのは設計の変更 = 凍結域**。
+//      ここでは**レバーを用意するだけ**にし、値の裁定は Ric に委ねる（[Q]）。
+static float GXGearGearSelectSec = 16.f;
+static FAutoConsoleVariableRef CVarXGearGearSelectSec(
+	TEXT("xgear.GearSelectSec"), GXGearGearSelectSec,
+	TEXT("v96 / C-1: 機体選択の制限時間[秒]（既定 16 = docs/53 §3d の 15〜20s の内側）"), ECVF_Cheat);
+
 static int32 GXGearShellGoto = -1;
 static FAutoConsoleVariableRef CVarXGearShellGoto(
 	TEXT("xgear.ShellGoto"), GXGearShellGoto,
@@ -440,7 +450,7 @@ void AXGearShell::EnterState(EXGearShellState S)
 		GearProbeT = 0.f;
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[FEAT] v56 機体選択の窓を開く（%.0fs / HUD 側が描く / "
-		            "判定は時刻ではなく状態 = GearSelectOpen）"), 16.f);
+		            "判定は時刻ではなく状態 = GearSelectOpen）"), GXGearGearSelectSec);
 		break;
 	case EXGearShellState::Match:
 		HideScreen();
@@ -506,7 +516,7 @@ void AXGearShell::TickState(EXGearShellState S, float Dt)
 	else if (S == EXGearShellState::GearSelect)
 	{
 		// 試合前の機体選択は制限時間つき（docs/53 §3d: 15〜20s / 無選択は前回機体）
-		if (StateT >= 16.f)
+		if (StateT >= GXGearGearSelectSec)
 		{
 			Transition(EXGearShellState::Match, TEXT("機体選択の制限時間"));
 		}
