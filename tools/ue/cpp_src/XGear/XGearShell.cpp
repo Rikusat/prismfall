@@ -516,8 +516,46 @@ void AXGearShell::TickState(EXGearShellState S, float Dt)
 	else if (S == EXGearShellState::GearSelect)
 	{
 		// 試合前の機体選択は制限時間つき（docs/53 §3d: 15〜20s / 無選択は前回機体）
-		if (StateT >= GXGearGearSelectSec)
+		// 🔴 v97 / C-1（Ric 裁定）: **全員が選んだ時点で進む。上限 16s は残す。**
+		//   実測で、この窓が「実行 → MATCH 40.81s」の **39%（16.00s 固定）**を占めていた。
+		//   ソロで 16s 待つ必然は無い。上限を残すので、将来のマルチでは
+		//   「選んでいない人を待つ時間」として docs/27 §15 の意図が保たれる。
+		//
+		// 🔴 **「全員」の定義 = 人間が操作している pawn のみ**（bot は数えない）。
+		//   理由 = bot は UI で選ばず `ApplyProfile` で割り当てられるので、
+		//   「選ぶ / 選んでいない」という状態をそもそも持たない。
+		//   bot を数えに入れると **永遠に揃わない**（= 上限 16s まで必ず待つ）ことになり、
+		//   裁定の意図（ソロなら即座に進む）が実現できない。
+		//   判定は `PendingProfileIdx` の**値**ではなく `bGearChosen` の**旗**で行う
+		//   （値は既定 4 で初期化されるため、値では「選んだ」と「初期値のまま」を区別できない）。
+		int32 NHuman = 0, NChosen = 0;
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator();
+		     It; ++It)
 		{
+			if (const APlayerController* PC = It->Get())
+			{
+				if (const AXGearPawn* GP = Cast<AXGearPawn>(PC->GetPawn()))
+				{
+					++NHuman;
+					if (GP->bGearChosen) { ++NChosen; }
+				}
+			}
+		}
+		const bool bAllChosen = (NHuman > 0 && NChosen >= NHuman);
+		if (bAllChosen)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SHELL] 機体選択: **全員が選んだ**（%d/%d 人）→ 上限 %.0fs を待たずに進む"
+			            "（残り %.1fs を短縮）"),
+			       NChosen, NHuman, GXGearGearSelectSec,
+			       FMath::Max(0.f, GXGearGearSelectSec - StateT));
+			Transition(EXGearShellState::Match, TEXT("全員が選んだ"));
+		}
+		else if (StateT >= GXGearGearSelectSec)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SHELL] 機体選択: 上限 %.0fs に到達（選んだ %d/%d 人 = 未選択は前回機体）"),
+			       GXGearGearSelectSec, NChosen, NHuman);
 			Transition(EXGearShellState::Match, TEXT("機体選択の制限時間"));
 		}
 	}

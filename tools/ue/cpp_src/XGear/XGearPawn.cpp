@@ -3623,6 +3623,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				if (bDown && !bSelectPrevKeys[i])
 				{
 					PendingProfileIdx = i;
+					bGearChosen = true;   // v97 / C-1: 「選んだ」= 明示の状態（初期値と区別する）
 					const XGearProfiles::FProfile& P = XGearProfiles::Get(i);
 					UE_LOG(LogTemp, Warning,
 					       TEXT("[PROFILE] 次の機体を選択 → %s（速度%d/ネット%d/射撃%d）%s"),
@@ -4174,6 +4175,7 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 			else if (StoreHoverGear >= 0)
 			{
 				PendingProfileIdx = StoreHoverGear;
+				bGearChosen = true;   // v97 / C-1: ストアからの選択も「選んだ」に数える
 				UE_LOG(LogTemp, Warning,
 				       TEXT("[STORE] 機体を選択（クリック）: 行%d — 次のリスポーンから反映"),
 				       PendingProfileIdx);

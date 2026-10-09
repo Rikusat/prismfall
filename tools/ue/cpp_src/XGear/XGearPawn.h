@@ -258,6 +258,11 @@ public:
 	bool  bStoreRigOpened = false;
 	float StoreRigT = 0.f;
 	int32 StoreRigStep = 0;
+	// 🔴 v97 / C-1: **「選んだ」を明示の状態として持つ**。
+	//   `PendingProfileIdx` は既定 4（均衡）で初期化されるので、**値だけでは
+	//   「選んだ」と「初期値のまま」を区別できない**（docs/56 §3-L = 状態の有無を測る）。
+	//   シェルはこの旗を見て「全員が選んだ」を判定する。
+	bool bGearChosen = false;
 	int32 PendingProfileIdx = 4;   // v44 §5: 既定 = 均衡（行 4）          // v40 §3: リスポーン待機中に選んだ次の機体（無選択 = 前回のまま）
 	bool bSelectPrevKeys[8] = {};         // 数字キー 1〜7 の押下エッジ
 	int32 ProfileSpeedAxis() const;       // XGearProfiles::Get(ProfileIdx).Speed
