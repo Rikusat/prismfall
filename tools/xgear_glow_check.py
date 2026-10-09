@@ -319,15 +319,33 @@ def near_blobs(path):
                           "box": (minx * DOWNSCALE, miny * DOWNSCALE,
                                   maxx * DOWNSCALE, maxy * DOWNSCALE)})
     blobs.sort(key=lambda b: -b["area"])
-    return blobs[:NEAR_TOPK]
+    # 🔴 C-17（v95）: **文字級の小塊の個数**を、切り捨てる前に数えて返す。
+    #   全画面 UI（機体選択・ストア）のフレームは白文字グリフが大量に出る。
+    #   これを「白飛び」と誤判定していたのが C-17 の実体（実写で同定済み）。
+    n_text = sum(1 for b in blobs if b["area"] < NEAR_MIN_AREA)
+    return blobs[:NEAR_TOPK], n_text
+
+
+# 🔴 C-17（v95）: 全画面 UI のフレームと判定するしきい値（文字級の小塊の個数）。
+#   由来 = リスポーン/機体選択パネルの白文字グリフ（「GUARD」の縦棒・20×40px・面積 0.02%）を
+#   「形を呑む白飛び」と誤判定していた（docs/59 C-17 / 実写で同定済み・推測ではない）。
+#   🔴 処置は **C-44 と同型**: 下限を上げて逃がす（= silent cap）のではなく、
+#      **そのフレームを「判定不能」にして ✅ を出さない**。分母が減るので合格も主張できない。
+NEAR_UI_TEXT_N = 12
 
 
 def check_near(path):
-    blobs = near_blobs(path)
+    """戻り値 = (ok, judged)。judged=0 は分母に数えない（C-44 と同じ契約）。"""
+    blobs, n_text = near_blobs(path)
+    if n_text >= NEAR_UI_TEXT_N:
+        print("[GLOW-NEAR] %s ⚠ **判定不能**（文字級の小塊 %d 個 ≥ %d = 全画面 UI のフレーム）"
+              " — 至近ギャラリー構図で撮り直すこと（C-17 / docs/13 §19）"
+              % (os.path.basename(path), n_text, NEAR_UI_TEXT_N))
+        return (True, 0)
     if not blobs:
-        print("[GLOW-NEAR] %s 発光塊 0 — 対象が写っていない（構図を確認 = 判定不能を ✅ にしない）"
+        print("[GLOW-NEAR] %s ⚠ 判定不能（発光塊 0 = 対象が写っていない構図）"
               % os.path.basename(path))
-        return False
+        return (True, 0)
     all_ok = True
     for i, b in enumerate(blobs):
         judged = b["area"] >= NEAR_MIN_AREA   # 下限未満は合否の対象外（形が無いものは呑まれない）
@@ -340,7 +358,7 @@ def check_near(path):
                  ("✅" if ok else "🔴 形を呑む白飛び（docs/13 §19）") if judged
                  else "参考（下限 %.2f%% 未満 = 形を持たない粒 → 合否の対象外）" % (NEAR_MIN_AREA * 100.0),
                  b["box"]))
-    return all_ok
+    return (all_ok, 1)
 
 
 # ===== 🔴 v62-16 宿題B --ball モード（ゲートの穴を塞ぐ）==========================
@@ -480,7 +498,7 @@ def main():
         elif a.spheres:
             r = check_spheres(f);  ok, jd = (r, 1) if not isinstance(r, tuple) else r
         elif a.near:
-            r = check_near(f);     ok, jd = (r, 1) if not isinstance(r, tuple) else r
+            ok, jd = check_near(f)
         else:
             r = check(f);          ok, jd = (r, 1) if not isinstance(r, tuple) else r
         all_ok &= ok
@@ -506,7 +524,7 @@ def main():
                                  else "🔴 球として読める地上輝点あり — box を同定して消去"))
         return 0 if all_ok else 1
     if a.near:
-        print("[GLOW-NEAR] %s" % ("✅ 至近でも形が読める（白飛びが形を呑んでいない）" if all_ok
+        print("[GLOW-NEAR] %s " % ("✅ 至近でも形が読める（白飛びが形を呑んでいない）" + den if all_ok
                                   else "🔴 至近ブルームが形を呑んでいる — 発光を絞る（docs/13 §19）"))
     else:
         print("[GLOW] %s" % ("✅ すべて大きく光る塊なし" if all_ok
