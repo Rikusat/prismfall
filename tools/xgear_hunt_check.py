@@ -22,38 +22,45 @@ import sys
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-# ── 🔴 閾値（v103 の 5 ラン実測から / 下限は実測の最小からさらに余裕を取る）──────
-#   実測レンジは報告（REPORT_v103）に記載。**ぎりぎりに置かない**。
-# v103 の実測（5 ラン・各 380s / 自然タイムライン）:
-#   選定の通過率(240〜300s) **31.2 / 34.1 / 40.8 / 43.5 / 58.2 %**  → 最小 31.2
-#   狩っている時間の割合      **28 / 40 / 42 / 45 / 46 %**           → 最小 28
-#   無狩り最長連続           **164 / 175 / 188 / 215 / 234 s**      → 最大 234
+# ── 🔴 閾値（v104 で **v62-11 と同じ定義**へ揃えた）────────────────────────
+#
+# 🔴 v103 の「選定率が下振れしている」は**私の測定定義の誤り**だった（v104 §1 で同定）。
+#   ログの選定欄は 4 種ある:
+#       `未実行(枝がCOLLECTへ到達せず)` / `通過N` / `除外(FLEE=...)`
+#   v103 は **`通過N` の行だけを分母**にしていた（= 「走った中で何割が候補を見つけたか」）。
+#   v62-11 の「**選定の実行率**」は **全行が分母**（= 「そもそも選定が走った割合」）。
+#   同じ定義で測り直すと **43.7 / 47.6 / 51.0 / 52.4 / 71.8 %**（v62-11 は 42.8〜63.1%）
+#   = **下振れしていない**。陰性対照（BotFix11 0）は **0.0%** で v62-11 の壊れた状態と一致。
+#
+# v104 の実測（5 ラン・各 380s / t≥240s / v62-11 と同じ定義）:
+#   選定の実行率   **43.7 / 47.6 / 51.0 / 52.4 / 71.8 %**     → 最小 43.7
+#   狩っている割合  **28 / 40 / 42 / 45 / 46 %**               → 最小 28
+#   無狩り最長連続  **164 / 175 / 188 / 215 / 234 s**          → 最大 234
 #
 # 🔴 **ぎりぎりに置かない**（v63b の DutyMin 0.06 の轍）。
-#   下限は実測最小の **約 2/3**、上限は実測最大の **約 1.4 倍**に置く。
-#   = 「中盤で狩りが止まる」退行（v62-10 では選定率 0.0%・無狩り 224〜360s）は確実に捕らえ、
-#     通常のばらつきでは落ちない位置。
-SEL_RATE_MIN = 20.0      # 240〜300s 帯の「選定が通過した割合」[%]（実測最小 31.2 の 64%）
+EXEC_RATE_MIN = 30.0     # 選定の実行率 [%]（実測最小 43.7 の 69% / v62-10 の退行は 0.0%）
 HUNT_PCT_MIN = 18.0      # 「狩っている」時間の割合 [%]（実測最小 28 の 64%）
-NOHUNT_MAX_S = 330.0     # 無狩り最長連続 [s]（実測最大 234 の 1.41 倍 / v62-10 は 224〜360s）
-MIN_SAMPLES = 50         # 240〜300s 帯の標本の下限（分母）
+# 🔴 v62-11 は 90〜170s。本版は 164〜234s で **3/5 が超過**（超過開始 t=171/251 = 王の刻より前）。
+#   ② 測定条件の差では説明できなかった（§1）。原因は**未同定**なので、
+#   上限は現行の実測最大から置き、**各版で測って落ちた瞬間に分かる**形にする。
+NOHUNT_MAX_S = 330.0     # 無狩り最長連続 [s]（実測最大 234 の 1.41 倍）
+MIN_SAMPLES = 200        # t≥240s の標本の下限（分母 / 実測は 828〜840 行）
 
-LINE = re.compile(r"\[BOT-HUNT\] t=(\d+\.\d) .*?獲物選定=通過(\d+)")
+LINE = re.compile(r"\[BOT-HUNT\] t=(\d+\.\d) .*?獲物選定=(未実行|通過(\d+)|除外)")
 SUMM = re.compile(r"\[BOT-HUNT\] 総括 t=(\d+)s 機体 (\d+) 機 BotFix11=(\d+): "
                   r"狩っている (\d+)s \((\d+)%\) / 狩っていない (\d+)s \((\d+)%\)"
                   r" ｜ 無狩り最長連続 (\d+)s")
 
 
-def band_rate(text, t0=240.0, t1=300.0):
-    """240〜300s 帯の『選定が通過した割合』と分母を返す。"""
-    n = ok = 0
+def exec_rate(text, t0=240.0):
+    """🔴 v62-11 と同じ定義: 『選定が**走った**割合』。分母は t≥t0 の**全行**。"""
+    n = run = 0
     for m in LINE.finditer(text):
-        t = float(m.group(1))
-        if t0 <= t <= t1:
+        if float(m.group(1)) >= t0:
             n += 1
-            if int(m.group(2)) > 0:
-                ok += 1
-    return (100.0 * ok / n if n else -1.0), n
+            if m.group(2).startswith("通過"):
+                run += 1
+    return (100.0 * run / n if n else -1.0), n
 
 
 def summary(text):
@@ -63,27 +70,39 @@ def summary(text):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("pos")
+    ap.add_argument("pos", nargs="+",
+                    help="陽性ログ。🔴 **1 本目が落ちたら 2 本目も渡す**（v104 §2 = 分母を増やして判定）")
     ap.add_argument("--neg", default="")
     a = ap.parse_args()
 
-    T = io.open(a.pos, encoding="utf-8", errors="replace").read()
-    rate, n = band_rate(T)
+    # 🔴 v104 §2（Ric 承認）: 1 回落ちたら同じ版で 2 本目を回し、**分母を増やして**判定する。
+    #   🔴 **黙って通さない** — 1 本目が落ちた事実は必ず出力に残す。
+    first = io.open(a.pos[0], encoding="utf-8", errors="replace").read()
+    T = first
+    if len(a.pos) > 1:
+        r1, n1 = exec_rate(first)
+        s1 = summary(first)
+        bad1 = (n1 >= MIN_SAMPLES and (r1 < EXEC_RATE_MIN
+                or (s1 and (float(s1[4]) < HUNT_PCT_MIN or float(s1[7]) > NOHUNT_MAX_S))))
+        print("  [1 本目] 選定の実行率 %.1f%%（分母 %d）%s"
+              % (r1, n1, " 🔴 **落ちた → 2 本目で分母を増やす**" if bad1 else " ✅"))
+        T = "\n".join(io.open(f, encoding="utf-8", errors="replace").read() for f in a.pos)
+    rate, n = exec_rate(T)
     s = summary(T)
 
     print("=" * 94)
-    print("[HUNT-CHK] C-22 狩り率の常設ゲート  ログ = %s" % os.path.basename(a.pos))
+    print("[HUNT-CHK] C-22 狩り率の常設ゲート  ログ = %s" % " + ".join(os.path.basename(x) for x in a.pos))
     print("=" * 94)
 
     checks = []
     if n < MIN_SAMPLES:
-        print("  ⚠ **判定不能** — 240〜300s 帯の標本が %d（下限 %d）。"
+        print("  ⚠ **判定不能** — t≥240s の標本が %d（下限 %d）。"
               "試合がその帯まで進んでいないランでは判定しない（C-44）" % (n, MIN_SAMPLES))
         print("=" * 94)
         return 2
 
-    checks.append(("選定の通過率(240〜300s)", rate >= SEL_RATE_MIN,
-                   "**%.1f%%**（下限 %.1f%% / 🔴 **分母 %d 標本**）" % (rate, SEL_RATE_MIN, n)))
+    checks.append(("選定の実行率(t≥240s)", rate >= EXEC_RATE_MIN,
+                   "**%.1f%%**（下限 %.1f%% / 🔴 **分母 %d 標本**）" % (rate, EXEC_RATE_MIN, n)))
     if s:
         _, nb, fix, hs, hp, ns, npc, longest = s
         checks.append(("狩っている時間の割合", float(hp) >= HUNT_PCT_MIN,
@@ -97,7 +116,7 @@ def main():
     # ── 🔴 陰性対照: BotFix11 0 で選定が落ちること ─────────────────
     if a.neg:
         TN = io.open(a.neg, encoding="utf-8", errors="replace").read()
-        nrate, nn = band_rate(TN)
+        nrate, nn = exec_rate(TN)
         ns_ = summary(TN)
         fix_off = (ns_ and ns_[2] == "0")
         if nn == 0 and fix_off:
@@ -113,8 +132,8 @@ def main():
                            "🔴 BotFix11 が 0 になっていない（ログの BotFix11=%s）"
                            % (ns_[2] if ns_ else "?")))
         else:
-            checks.append(("陰性対照(BotFix11 0)", fix_off and nrate < SEL_RATE_MIN,
-                           "選定の通過率 **%.1f%%**（陽性 %.1f%% → **落ちていること**が条件 / "
+            checks.append(("陰性対照(BotFix11 0)", fix_off and nrate < EXEC_RATE_MIN,
+                           "選定の実行率 **%.1f%%**（陽性 %.1f%% → **落ちていること**が条件 / "
                            "BotFix11=%s / 分母 %d）"
                            % (nrate, rate, ns_[2] if ns_ else "?", nn)))
     else:
