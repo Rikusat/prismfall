@@ -38,6 +38,9 @@ protected:
 private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Body = nullptr;
 	UPROPERTY() TObjectPtr<UPointLightComponent> Lamp = nullptr;
+	// 🔴 v107 §1: **節の継ぎ目に沿って並べる点光**（テクスチャは塗り替えない）。
+	//   這うと光の列が波打ち、動きが遠くから読める。
+	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Segs;
 	UPROPERTY() TWeakObjectPtr<AXGearPawn> Summoner;   // AActor::Owner と衝突するので改名
 	UPROPERTY() TWeakObjectPtr<AXGearPawn> Target;
 

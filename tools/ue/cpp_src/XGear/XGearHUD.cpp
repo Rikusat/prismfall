@@ -1499,9 +1499,45 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 			              bHov ? FColor(235, 245, 255) : (bCur ? CyanC() : FColor(80, 94, 116)),
 			              bHov ? 1.f : (bCur ? 0.88f : 0.22f));
 			const XGearProfiles::FProfile& Pr = XGearProfiles::Get(g);
+			// 🔴 v107 §4: **機体画像の枠**。寸法は画面比（絶対 px にしない）。
+			//   🔴 画像が無い機体（現状 7 機）は**枠だけ描いて「—」**を出す = フォールバック。
+			//   取込先は 14_import_ui_thumbs.py の規約 `/Game/XGear/UI/GearSelect/T_<KEY>`。
+			{
+				const float PW = ColW * V107::GearPortraitWFrac;
+				const float PH = GRowH * 0.78f;
+				const float PX = XR + ColW * 0.03f;
+				const float PY = RY + GRowH * 0.02f;
+				UTexture2D* Tex = nullptr;
+				if (!Pr.Image.IsEmpty())
+				{
+					Tex = LoadObject<UTexture2D>(nullptr,
+						*FString::Printf(TEXT("/Game/XGear/UI/GearSelect/T_%s_portrait.T_%s_portrait"),
+						                 *Pr.Image, *Pr.Image));
+					if (!Tex)
+					{
+						Tex = LoadObject<UTexture2D>(nullptr,
+							*FString::Printf(TEXT("/Game/XGear/UI/GearSelect/T_%s.T_%s"),
+							                 *Pr.Image, *Pr.Image));
+					}
+				}
+				if (Tex)
+				{
+					DrawTexture(Tex, PX, PY, PW, PH, 0.f, 0.f, 1.f, 1.f);
+				}
+				else
+				{
+					DrawRect(FLinearColor(FColor(16, 20, 30, 190)), PX, PY, PW, PH);
+					float TW = 0.f, TH = 0.f;
+					GetTextSize(TEXT("—"), TW, TH, FS);
+					DrawText(TEXT("—"), FLinearColor(FColor(96, 108, 130)),
+					         PX + PW * 0.5f - TW * 0.5f, PY + PH * 0.5f - TH * 0.5f, FS);
+				}
+				DrawFrameLine(PX, PY, PW, PH, bCur ? CyanC() : FColor(80, 94, 116),
+				              bCur ? 0.85f : 0.25f);
+			}
 			DrawText(FString::Printf(TEXT("%s%s"), bCur ? TEXT("● ") : TEXT("   "), *Pr.Name),
 			         FLinearColor(bCur ? FColor(225, 242, 255) : FColor(186, 198, 220)),
-			         XR + ColW * 0.05f, RY + GRowH * 0.06f, FM);
+			         XR + ColW * (0.03f + V107::GearPortraitWFrac + 0.03f), RY + GRowH * 0.06f, FM);
 			// 🔴 (c) 選ぶ理由 = 3 軸バー（合計 9 = R-2 の担保が目で読める）
 			const TCHAR* AxN[3] = { TEXT("速"), TEXT("網"), TEXT("射") };
 			const int32 AxV[3] = { Pr.Speed, Pr.Net, Pr.Shot };
@@ -1517,7 +1553,8 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 			if (!Pr.Desc.IsEmpty())
 			{
 				DrawText(Pr.Desc, FLinearColor(FColor(146, 158, 180)),
-				         XR + ColW * 0.05f, RY + GRowH * 0.46f, FS);
+				         XR + ColW * (0.03f + V107::GearPortraitWFrac + 0.03f),
+				         RY + GRowH * 0.46f, FS);
 			}
 		}
 		DrawText(TEXT("選んだ機体は **次のリスポーンから** 反映されます"),

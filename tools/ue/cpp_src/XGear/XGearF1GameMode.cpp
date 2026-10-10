@@ -488,9 +488,14 @@ static FAutoConsoleVariableRef CVarXGearStealTest(
 FString AXGearF1GameMode::NextGearKey()
 {
 	// v9.2: 新機体 GM_PRISM_01（【暫定裁定】発光設計の基準機）を先頭に。既存 6 機は後続維持
+	// 🔴 v107: 8 機目 **GEAR_08（正典名 SIEGE）** を追加。
+	//   profile（data/gear_profiles.txt）と**本ロースターは別系統**なので、
+	//   片方だけ足すと「profile は 8 機・メッシュは 7 機」になる（= 名と見えが食い違う）。
+	//   🔴 **bot も選べる**（NextGearKey は bot のスポーンにも使われる）= プレイヤー専用にしない。
 	static const TCHAR* Roster[] = {TEXT("GM_PRISM_01"),
 	                                TEXT("GM_EVO_01"), TEXT("GM_EVO_R01"), TEXT("GM_EVO_02"),
-	                                TEXT("GM_EVO_R02"), TEXT("GM_EVO_03"), TEXT("GM_EVO_R03")};
+	                                TEXT("GM_EVO_R02"), TEXT("GM_EVO_03"), TEXT("GM_EVO_R03"),
+	                                TEXT("GEAR_08")};
 	// 🔴 v17: 検収リグ用に**機体を固定できる**ようにする（xgear.PinGearKey / 既定 -1 = 従来の巡回）。
 	//    理由（実測 2026-08-19）: `xgear_visual_regress.py` は同一構図の版間比較で退行を見る道具だが、
 	//    機体が spawn ごとに変わると**主要光源の色と強さが変わる**ため、基準と現在で

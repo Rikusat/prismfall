@@ -153,6 +153,15 @@ KEYS = [
     #   🔴 骨が無いので**這う動きは UE の手続き**で作る（狐の歩容と同じ原則 =
     #     位相を**進んだ距離**で進め、原理的に滑らない構造にする）。
     "CHAIN_01",
+    # 🔴 v107 §2 受け入れ: 8 機目の機体（Ric 配置済み）。raw = assets/ai_models/gear/GEAR_08.glb
+    #   検品（取込前に実測）:
+    #     **tris 23,013**（基準 docs/13 §90 + docs/39・40 = ≤25,000 → **内**）/
+    #     **skins 0・animations 0 = 静的 → StaticMesh**（リグ無し → 手続きで動かす）/
+    #     materials 1（tripo 原マテリアル・**塗り替えない**）/ 最大辺 **0.981**（正規化済み）/
+    #     **長軸比 2.04**（球域 0.85〜1.18 の外 = 至近で球に見える懸念なし）/
+    #     **底 Z = -0.490 = 中心基準** → **Anchor=Center** を明示（C-34 の再発防止）
+    #   正典名 = **SIEGE**（profile の Name 列。glb のファイル名は GEAR_08 のまま = Ric 配置を尊重）
+    "GEAR_08",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}

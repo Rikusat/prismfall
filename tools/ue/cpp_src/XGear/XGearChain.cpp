@@ -34,6 +34,19 @@ AXGearChain::AXGearChain()
 	Lamp->SetIntensity(V106::CHAIN_LightLm);
 	Lamp->SetAttenuationRadius(V106::CHAIN_LightRM * 100.f);
 	Lamp->SetCastShadows(false);
+	// 🔴 v107 §1（Ric 裁定）: 節の継ぎ目に沿って点光を並べる。
+	//   🔴 **原マテリアルは塗り替えない** — 乗せるのは光だけ（狐・不死鳥と同じ扱い）。
+	//   🔴 **円盤・幾何形の光にしない**: 減衰半径を小さく保ち、点を**列**として並べる。
+	for (int32 i = 0; i < V106::CHAIN_SegN; ++i)
+	{
+		UPointLightComponent* S = CreateDefaultSubobject<UPointLightComponent>(
+			*FString::Printf(TEXT("Seg%d"), i));
+		S->SetupAttachment(Body);
+		S->SetIntensity(V106::CHAIN_SegLm);
+		S->SetAttenuationRadius(V106::CHAIN_SegRM * 100.f);
+		S->SetCastShadows(false);
+		Segs.Add(S);
+	}
 }
 
 void AXGearChain::Setup(AXGearPawn* InOwner)
@@ -51,6 +64,11 @@ void AXGearChain::Setup(AXGearPawn* InOwner)
 	{
 		// 召喚者の機体色で染める（狐・不死鳥と同じ）
 		Lamp->SetLightColor(InOwner->GetTintColor());
+		// 節も召喚者の機体色で染める（誰の鎖かが光で読める = 光の言語）
+		for (UPointLightComponent* S : Segs)
+		{
+			if (S) { S->SetLightColor(InOwner->GetTintColor()); }
+		}
 	}
 }
 
@@ -188,6 +206,23 @@ void AXGearChain::Tick(float Dt)
 	const float Phase = TravelM * V106::CHAIN_WaveHz;
 	const float Yaw = Dir.Rotation().Yaw + FMath::Sin(Phase * 2.f * PI) * V106::CHAIN_WaveAmpD;
 	SetActorLocationAndRotation(Loc, FRotator(0.f, Yaw, 0.f));
+
+	// 🔴 v107 §1: 節の光を**胴に沿って**並べ、**位相差**で波打たせる。
+	//   位相は TravelM（進んだ距離）由来なので、速度に依らず**滑らない**。
+	{
+		const float Half = V106::CHAIN_SpanM * 100.f * 0.5f;
+		for (int32 i = 0; i < Segs.Num(); ++i)
+		{
+			if (!Segs[i]) { continue; }
+			const float U = (Segs.Num() > 1) ? (float(i) / float(Segs.Num() - 1)) : 0.5f;
+			const float Along = FMath::Lerp(-Half, Half, U);          // 胴の前後
+			const float Ph = Phase * 2.f * PI - float(i) * V106::CHAIN_SegPhase;
+			const float Side = FMath::Sin(Ph) * FMath::DegreesToRadians(V106::CHAIN_SegWaveD) * Half;
+			Segs[i]->SetRelativeLocation(FVector(Along, Side, 0.f));
+			// 明滅も位相で（列が「流れて」見える = 動きが遠くから読める）
+			Segs[i]->SetIntensity(V106::CHAIN_SegLm * (0.55f + 0.45f * (0.5f + 0.5f * FMath::Cos(Ph))));
+		}
+	}
 
 	// ── 拘束の成立 ───────────────────────────────────────────
 	if (Target.IsValid())

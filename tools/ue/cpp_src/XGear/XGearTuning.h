@@ -2440,9 +2440,18 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 //   初期値は控えめから（docs/60 §0 の作法）。
 // 🔴 v90 / docs/64 §4: ストア全画面。寸法はすべて**画面比**（v89 と同じ原則）。
 // 🔴 v106 / docs/63 §3.1 改訂: **這い寄る鎖**（CHAIN_01）。最上段 19pt。
+// 🔴 v107 §4: 機体選択の**画像枠**。寸法は画面比（絶対 px にしない）。
+namespace V107
+{
+	constexpr float GearPortraitWFrac = 0.24f;   // 画像の幅 = 列幅に対する比
+}
+
 namespace V106
 {
-	constexpr float CHAIN_SpanM     = 2.20f;   // conform の差し渡し[m]（細長い蛇）
+	// 🔴 v107: 2.2m → **3.4m**。v106 の所見「遠距離で蛇の輪郭が取れるか不明・小さめ」への対処。
+	//   機体 1.35m 級に対し **2.5 倍**の長さになり、地を這う列として遠目にも追える。
+	//   （最終判定は Ric 実走 = docs/56 §3-J）
+	constexpr float CHAIN_SpanM     = 3.40f;
 	constexpr float CHAIN_LifeSec   = 12.0f;   // 寿命（またはは拘束 1 回で退去）
 	constexpr float CHAIN_BindSec   = 4.0f;    // 🔴 拘束の持続[s]（移動のみ不可・射撃は可）
 	constexpr float CHAIN_SpeedMps  = 11.0f;   // 這う速さ[m/s]（機体より遅い = 振り切れる）
@@ -2454,6 +2463,15 @@ namespace V106
 	constexpr float CHAIN_LightRM   = 6.0f;
 	constexpr float CHAIN_WaveHz    = 1.6f;    // うねりの周期
 	constexpr float CHAIN_WaveAmpD  = 16.f;    // うねりの振れ幅[deg]
+	// 🔴 v107 §1（Ric 裁定）: **節の継ぎ目に沿って発光を乗せる**。
+	//   原マテリアル保持の原則は「**勝手に再着色しない**」が趣旨であり、
+	//   **召喚者の識別のための光は別**（狐・不死鳥と同じ扱い = 資産に発光線が無いので UE 側で足す）。
+	//   🔴 テクスチャは塗り替えない。**点光を節の位置へ並べる**だけ。
+	constexpr int32 CHAIN_SegN      = 6;       // 節の数（継ぎ目に沿って並べる点光）
+	constexpr float CHAIN_SegLm     = 1500.f;  // 1 節あたりの明るさ
+	constexpr float CHAIN_SegRM     = 2.2f;    // 1 節の減衰半径[m]（小さく保つ = 円盤にしない）
+	constexpr float CHAIN_SegWaveD  = 26.f;    // 節が波打つ振れ幅[deg]（列が波打って動きが読める）
+	constexpr float CHAIN_SegPhase  = 0.55f;   // 節ごとの位相差[rad]
 }
 
 namespace V92
