@@ -1,5 +1,7 @@
 // XGearCrownbearer.cpp — 🔴 v73 / docs/62 §3「冠持ち（CROWNBEARER）」
 #include "XGearCrownbearer.h"
+#include "XGearPawn.h"
+#include "XGearWarden.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -272,9 +274,34 @@ void AXGearCrownbearer::Tick(float Dt)
 	LogT -= Dt;
 	if (LogT <= 0.f)
 	{
-		LogT = 10.f;
+		LogT = 5.f;
+		// 🔴 v99 / D 群の自動検証: この 1 行で **3 つの未測定項目**を測れるようにする。
+		//   ① match 時計（取り込み t≈190s との時系列が重なっていないか）
+		//   ② 雑魚 PE の在庫（退去が通時で成立しているか = docs/56 §1b）
+		//   ③ プレイヤーのスコア（PE 退去中の 60s に**得点が止まっていないか**）
+		//   種別を分けて数える（docs/56 類型C）= 雑魚 PE と Guardian を合算しない。
+		int32 NMob = 0, NWarden = 0;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			if (IsValid(*It) && It->MobState != EMobState::Dead) { ++NMob; }
+		}
+		for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+		{
+			if (IsValid(*It)) { ++NWarden; }
+		}
+		float MatchT = -1.f, Score = -1.f;
+		if (AXGearF1GameMode* GM = AXGearF1GameMode::Get(GetWorld()))
+		{
+			MatchT = GM->SessionTime();
+		}
+		if (AXGearPawn* LP = XGearLocalViewPawn(GetWorld()))
+		{
+			Score = LP->Score;
+		}
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[CROWN] 在場 %.0fs / 残り %.0fs / 生存する欠片 **%d/%d**"),
-		       LifeT, V73::CrownDurSec - LifeT, LiveShardCount(), V73::CrownShardN);
+		       TEXT("[CROWN] 在場 %.0fs / 残り %.0fs / 生存する欠片 **%d/%d**"
+		            " | match=%.0fs 雑魚PE=%d Guardian=%d スコア=%.0f"),
+		       LifeT, V73::CrownDurSec - LifeT, LiveShardCount(), V73::CrownShardN,
+		       MatchT, NMob, NWarden, Score);
 	}
 }

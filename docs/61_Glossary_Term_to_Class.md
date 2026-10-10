@@ -71,6 +71,31 @@ docs の語では **オーブ = 強化オーブ（進化の通貨）**、`AXGear
 
 ---
 
+## 🔴 2b. 機体名は `Name` 列で書く（v99 / 実際に 2 版間違えた）
+
+`data/gear_profiles.txt` は **`Id | Name | 速 | 網 | 射 | 説明 | 画像`**。
+**docs にも報告にも書くのは `Name`（= Ric の語）**。`Id` は内部キーで、**別名**である。
+
+| Id（内部キー） | **Name（Ric の語）** |
+|---|---|
+| SPRINTER | **SPRINTER** |
+| SCOUT | **CHASER** |
+| RANGER | **SHADE** |
+| GUNNER | **GUNNER** |
+| BALANCE | **VANGUARD** |
+| WARDEN | **BASTION** |
+| CARRIER | **HAULER** |
+
+🔴 **実際の事故**: v72 で `Id` 列を読み、`Name` 側の 5 つ（CHASER / SHADE / VANGUARD /
+BASTION / HAULER）を「**実在しない**」と断じて docs を書き換えた（v99 で再訂正）。
+さらに「6 種」と数えたが**行は 7 つ**だった（`CARRIER` を落としていた）。
+= **§1j（Ric の語 ↔ クラス名 ↔ 実体）のデータ列の版**。
+
+⚠ `WARDEN` は紛らわしい: ここでは **BASTION の Id** だが、
+**`AXGearWarden` は Guardian（番人）のクラス**である。**同じ綴りで別物**。
+
+---
+
 ## 3. 🔴 同じクラスで別物になるもの（特に注意）
 
 - **`AXGearTurfBall`** = 縄張り球 / 護衛球（`bStealGuard`）/ シールドポッド（`SeekDrone`）。
