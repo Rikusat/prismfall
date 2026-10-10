@@ -87,7 +87,7 @@
 |-----------|----|------|
 | `source` | `"ai_generated"` \| `"procedural"` | 出自 |
 | `fallback` | `<procedural版の key>` or `null` | AI 版が使えない場合の代替（procedural 側は `null`） |
-| `tris_measured` | int | **実測**ポリ数。🔴 **予算超過でも reject しない** — UE 実測で問題が出た時のリメッシュ判断材料として記録するだけ |
+| `tris_measured` | int | 🔴 **v101 確認（Ric 裁定）= 受け入れの基準はここと docs/39・40（≤25,000）が正。指示文に「≤20k」とあっても正典を優先し [F] で指摘してよい**（v100 で実際に食い違った。CROWNBEARER_01 = 22,970 は**承認・受理**）。**実測**ポリ数。🔴 **予算超過でも reject しない** — UE 実測で問題が出た時のリメッシュ判断材料として記録するだけ |
 | `emission_type` | `"baked_texture"` \| `"material_param"` \| `"none"` | ③の実測結果（AI 版のみ） |
 | `ai_source_file` | `assets/ai_models/...` | 原本パス（AI 版のみ） |
 

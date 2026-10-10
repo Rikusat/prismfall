@@ -355,6 +355,7 @@ public:
 	// 🔴 §2.1: **現在 pt（消費で減る）と累計 pt（減らない）を別に持つ**。
 	//   強化（§6.2/6.3）は累計に連動するので、使っても弱くならない（§6 の要）。
 	float KsPtCur = 0.f;        // 現在 pt
+	float KsLedgerLogT = 0.f;   // v101 / C-48: engine 台帳の 10s census
 	float KsPtTotal = 0.f;      // 累計 pt（減らない）
 	int32 KsTierSel = 0;        // §3.2 選択中の段（既定 = 直前に選んだ段 / §7）
 	// 🔴 v79 / docs/63 §5: **段への割り当てはプレイヤーが決める**（ストアで並べ替え）。

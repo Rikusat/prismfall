@@ -3231,6 +3231,27 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			HoardLit->DestroyComponent();
 			HoardLit = nullptr;
 		}
+		// 🔴 v101 / C-48: **engine 自身の台帳**を 10s ごとに出す（docs/56 §1d = 同じ量を
+		//   独立した 2 通りで測る）。解析側（ログ行の集計）と食い違えば、
+		//   **どちらが壊れているか**を名指しできる。恒等式は 獲得 − 消費 − 落とし = 現在。
+		//   🔴 v100 の仮説「リスポーンで KsPtCur がリセットされる」は**外れ** —
+		//     `KsPtCur` を触るのは AddKsPt / TryFireTier / KsDropOnExecuted の 3 箇所だけで、
+		//     代入（リセット）は 1 つも無い。だから engine 側で恒等式を直接測る。
+		{
+			KsLedgerLogT -= GetWorld()->GetDeltaSeconds();
+			if (KsLedgerLogT <= 0.f && (KsPtGained > 0.f || KsPtSpent > 0.f || KsPtDropped > 0.f))
+			{
+				KsLedgerLogT = 10.f;
+				const float Want = KsPtGained - KsPtSpent - KsPtDropped;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[KSPT-LEDGER] %s 獲得 %.4f − 消費 %.4f − 落とし %.4f = **%.4f**"
+				            " ｜ 実際の現在 **%.4f** ｜ 差 **%+.4f**%s（累計 %.4f）"),
+				       *GetName(), KsPtGained, KsPtSpent, KsPtDropped, Want, KsPtCur,
+				       KsPtCur - Want,
+				       FMath::Abs(KsPtCur - Want) < 0.0005f ? TEXT(" ✅ 一致") : TEXT(" 🔴 **不一致**"),
+				       KsPtTotal);
+			}
+		}
 		HoardK = FMath::Clamp(KsPtCur / V77::HoardFullPt, 0.f, 1.f);
 		// 🔴 v79: 脈動は**下へ振る**（上は飽和して見えない = 実測）。
 		//   振幅・周期とも pt に比例させ、溜め込むほど**深く速く**脈打つ。
@@ -8765,8 +8786,12 @@ float AXGearPawn::KsDropOnExecuted()
 	KsPtCur -= Drop;
 	KsPtDropped += Drop;
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[KSPT] %s 執行された → **現在 pt の %.0f%% = %.1fpt を落とす**"
-	            "（残り %.2f / 🔴 累計 %.2f は減らない = §6 の強化は維持）"),
+	       // 🔴 v101 / C-48: %.1f では**比率を検算できない**（0.45 が「0.4」と出る）。
+	       //   B-e「執行で現在 pt の半分」が測れなかった原因なので %.4f へ上げる。
+	       TEXT("[KSPT] %s 執行された → **現在 pt の %.0f%% = %.4fpt を落とす**"
+	            // 🔴 v101: 残りも %.4f へ（落としだけ精度を上げても**比が検算できない** =
+	            //   0.1042 / 0.10 → 51.03% と出て、丸めなのか実装なのか分からなくなる）。
+	            "（残り %.4f / 🔴 累計 %.4f は減らない = §6 の強化は維持）"),
 	       *GetName(), V77::PtDropRatio * 100.f, Drop, KsPtCur, KsPtTotal);
 	return Drop;
 }

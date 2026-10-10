@@ -50,56 +50,31 @@ drop = re.findall(r"\[KSPT\] (\S+) 執行された → \*\*現在 pt の ([\d\.]
                   r"（残り ([\d\.]+) / 🔴 累計 ([\d\.]+)", T)
 deny = re.findall(r"\[KSPT\] (\S+) 段(\d+) 発射拒否: 現在 ([\d\.]+)pt < コスト ([\d\.]+)pt", T)
 
-if not gain:
-    add("B-a pt の収支", True, "⚠ **判定不能** — [KSPT] の獲得行が 0（pt が一度も入っていない）",
-        judged=False)
-    add("B-d 累計は消費で減らない", True, "⚠ **判定不能** — 累計の系列が無い", judged=False)
+# 🔴 v101 / C-48 の決着: **B-a は engine 自身の台帳を読む**。
+#   v100 の解析側の再集計は**検査の欠陥**だった（実装は正しかった）:
+#     ① 発射行の正規表現が**一度も一致していなかった**（消費が常に 0.00 になる）
+#     ② 落としログが `%.1f` 丸めで、積み上げると大きくずれる
+#   engine 側は `獲得 − 消費 − 落とし = 現在` を 10s ごとに自分で検算して出すので、
+#   解析側は**その結果を読むだけ**にする（docs/56 §1d = 同じ量を独立 2 経路で測る）。
+led = re.findall(r"\[KSPT-LEDGER\] (\S+) 獲得 ([\d\.]+) − 消費 ([\d\.]+) − 落とし ([\d\.]+)"
+                 r" = \*\*([\-\d\.]+)\*\* ｜ 実際の現在 \*\*([\-\d\.]+)\*\* ｜ 差 \*\*([\+\-\d\.]+)\*\*"
+                 r"(.*?)（累計 ([\d\.]+)）", T)
+if led:
+    ng = [x for x in led if "不一致" in x[7]]
+    pawns = set(x[0] for x in led)
+    add("B-a pt の収支", not ng,
+        "engine 台帳 **%d 行 / 機体 %d 体**・**不一致 %d 件**（恒等式 獲得−消費−落とし=現在）"
+        " / 例 獲得 %s − 消費 %s − 落とし %s = %s = 現在 %s"
+        % (len(led), len(pawns), len(ng), led[-1][1], led[-1][2], led[-1][3], led[-1][4], led[-1][5]))
+    tots = {}
+    for x in led:
+        tots.setdefault(x[0], []).append(float(x[8]))
+    mono = all(all(s[i] <= s[i + 1] + 1e-6 for i in range(len(s) - 1)) for s in tots.values())
+    add("B-d 累計は消費で減らない", mono,
+        "累計の系列が単調非減少 %s（%d 体 / engine 台帳）" % ("✅" if mono else "🔴", len(tots)))
 else:
-    # 🔴 v100 の是正: **ログの行順（時系列）で処理する**。
-    #   初版は獲得→発射→落としを**別ループ**で回し、最後に書いた「現在」で突き合わせていた。
-    #   実際は 3 種が交互に起きるので、**最後のループの値**が残って収支が合わなくなる。
-    #   = 計器側の欠陥であって、ゲームの収支ではなかった（docs/56「まず計器を疑う」）。
-    EV = re.compile(
-        r"\[KSPT\] (\S+) \(?(?:自機|bot)\)? \+([\d\.]+)pt → 現在 \*\*([\d\.]+)\*\* / 累計 \*\*([\d\.]+)\*\*"
-        r"|\[KSPT\] (\S+) \*\*段(\d+) 発射\*\*（.+? / コスト ([\d\.]+)pt.*?）→ 残り \*\*([\d\.]+)\*\*"
-        r"|\[KSPT\] (\S+) 執行された → \*\*現在 pt の ([\d\.]+)% = ([\d\.]+)pt を落とす\*\*（残り ([\d\.]+) / 🔴 累計 ([\d\.]+)")
-    per = {}
-    tot_seq = {}
-    bad = []
-    for m in EV.finditer(T):
-        g = m.groups()
-        if g[0]:
-            pn, pt, cur, tot = g[0], float(g[1]), float(g[2]), float(g[3])
-            d = per.setdefault(pn, {"g": 0.0, "s": 0.0, "d": 0.0, "cur": 0.0})
-            d["g"] += pt; d["cur"] = cur
-            tot_seq.setdefault(pn, []).append(tot)
-        elif g[4]:
-            pn, cost, rest = g[4], float(g[6]), float(g[7])
-            d = per.setdefault(pn, {"g": 0.0, "s": 0.0, "d": 0.0, "cur": 0.0})
-            d["s"] += cost; d["cur"] = rest
-        elif g[8]:
-            pn, dp, rest, tot = g[8], float(g[10]), float(g[11]), float(g[12])
-            d = per.setdefault(pn, {"g": 0.0, "s": 0.0, "d": 0.0, "cur": 0.0})
-            d["d"] += dp; d["cur"] = rest
-            tot_seq.setdefault(pn, []).append(tot)
-    # 🔴 ログの丸め（落としは %.1f / 残りは %.2f）があるので許容は落とし件数に比例させる
-    for pn, d in per.items():
-        want = d["g"] - d["s"] - d["d"]
-        tol = 0.06 + 0.05 * max(0, int(round(d["d"] / 0.5)))
-        if abs(want - d["cur"]) > tol:
-            bad.append("%s 期待 %.2f ≠ 実測 %.2f（許容 ±%.2f）" % (pn, want, d["cur"], tol))
-    add("B-a pt の収支", not bad,
-        "機体 %d 体 / 獲得 %.2f・消費 %.2f・落とし %.2f（🔴 **時系列で集計** / 丸め許容込み）%s"
-        % (len(per), sum(d["g"] for d in per.values()), sum(d["s"] for d in per.values()),
-           sum(d["d"] for d in per.values()),
-           "" if not bad else " 🔴 " + " / ".join(bad[:2])))
-
-    mono = all(all(s[i] <= s[i + 1] + 1e-6 for i in range(len(s) - 1))
-               for s in tot_seq.values() if len(s) > 1)
-    have = any(len(s) > 1 for s in tot_seq.values())
-    add("B-d 累計は消費で減らない", mono if have else True,
-        ("累計の系列が単調非減少 %s（%d 体 / 🔴 時系列で検査）" % ("✅" if mono else "🔴", len(tot_seq)))
-        if have else "⚠ 判定不能", judged=have)
+    add("B-a pt の収支", True, "⚠ **判定不能** — [KSPT-LEDGER] が 0 行（旧ビルド）", judged=False)
+    add("B-d 累計は消費で減らない", True, "⚠ 判定不能", judged=False)
 
 # ── B-b: 段のコストが段に紐づく ───────────────────────────────
 refl = re.findall(r"\[STORE\] 反映確認 段(\d+): コスト \*\*([\d\.]+)pt\*\* / 中身 \*\*(.+?)\*\*", T)
@@ -139,7 +114,7 @@ if drop:
     okd = []
     for pn, ratio, dp, rest, tot in drop:
         before = float(dp) + float(rest)
-        okd.append(before > 0 and abs(float(dp) / before - float(ratio) / 100.0) < 0.06)   # ログの丸め（%.1f/%.2f）を許容
+        okd.append(before > 0 and abs(float(dp) / before - float(ratio) / 100.0) < 0.01)   # v101: 落としログを %.4f にしたので厳密に測れる
     add("B-e 執行で現在 pt の %s%%" % drop[0][1], all(okd),
         "落とし %d 件（例 %.2f / 直前 %.2f = %.0f%%）"
         % (len(drop), float(drop[0][2]), float(drop[0][2]) + float(drop[0][3]),
