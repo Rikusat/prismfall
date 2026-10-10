@@ -49,8 +49,11 @@ AXGearCrownbearer* AXGearCrownbearer::Spawn(UWorld* W, const FVector& CenterGrou
 void AXGearCrownbearer::BeginPlay()
 {
 	Super::BeginPlay();
-	// 本体 = 王と同系の結晶意匠。🔴 本版は **KING_01 を 0.38 倍にしたプロキシで先行**（§3.1）。
-	if (UStaticMesh* SM = XGearLoadAIMeshShared(TEXT("/Game/XGear/AI/KING_01")))
+	// 🔴 v100 §4: 本資産 **CROWNBEARER_01** へ差し替え（docs/62 §3.1）。
+	//   v73〜v99 は **KING_01 を 15 倍に拡大したプロキシ**だった（= 王の縮小版に見える懸念）。
+	//   検品: tris 22,970 / skins 0・anim 0（静的）/ 長軸比 1.80（球域の外）/ **中心基準**。
+	//   原マテリアル保持（塗り替えない）。寸法はランタイム正規化（KING_01 と同法）。
+	if (UStaticMesh* SM = XGearLoadAIMeshShared(TEXT("/Game/XGear/AI/CROWNBEARER_01")))
 	{
 		Body->SetStaticMesh(SM);
 		// 🔴 v67 C-34 の教訓: **原点ずれは conform 倍率で掛け算される**。
@@ -63,7 +66,8 @@ void AXGearCrownbearer::BeginPlay()
 		// 幾何の中心をアクタ原点へ（浮遊体なので中心合わせ）
 		Body->SetRelativeLocation(FVector(0.f, 0.f, -B.Origin.Z * S));
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[CROWN] 本体ロード KING_01 実測差し渡し %.1fm → conform %.1fm（×%.3f = 王 %.0fm の %.2f 倍）"
+		       TEXT("[CROWN] 本体ロード **CROWNBEARER_01** 実測差し渡し %.1fm → conform %.1fm"
+		            "（×%.3f = 王 %.0fm の %.2f 倍 / 🔴 **Anchor=Center を明示**）"
 		            " / 🔴 原点ずれ Z%+.0fcm → **中心合わせで %+.0fcm 補正**（docs/56 §1l）"),
 		       Raw / M2CM, V73::CrownSpanM, S, V62K::KingSpanM, V73::CrownSpanM / V62K::KingSpanM,
 		       B.Origin.Z, -B.Origin.Z * S);
@@ -76,7 +80,8 @@ void AXGearCrownbearer::BeginPlay()
 			Body->SetWorldScale3D(FVector(V73::CrownSpanM));
 		}
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[CROWN] 🔴 KING_01 未取込 → プロキシ（Cube）で出現"));
+		       TEXT("[CROWN] 🔴 **CROWNBEARER_01 未取込** → プロキシ（Cube）で出現"
+		            " — 冷ランで取り込むこと（プロキシ残置は docs/13 §17 違反）"));
 	}
 	if (Lit)
 	{
@@ -107,6 +112,24 @@ void AXGearCrownbearer::SpawnShards()
 			             120.f * float(i), V73::CrownShardRadiusM);
 			Shards.Add(O);
 		}
+	}
+	// 🔴 v100 §1: **出現直前の基準値**を 1 本取る。
+	//   v99 は在場中の「雑魚PE 4→4→4」しか無く、**減ったのか / もともと 4 なのか**を
+	//   言えなかった（docs/56 類型D = 比較対象の無い観測）。ここで前を取る。
+	{
+		int32 NMob0 = 0, NWarden0 = 0;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			if (IsValid(*It) && It->MobState != EMobState::Dead) { ++NMob0; }
+		}
+		for (TActorIterator<AXGearWarden> It(GetWorld()); It; ++It)
+		{
+			if (IsValid(*It)) { ++NWarden0; }
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[CROWN] **出現直前の基準値**: 雑魚PE=%d Guardian=%d"
+		            "（docs/62 §3 = 退去は雑魚 PE のみ / Guardian と Luna は残る）"),
+		       NMob0, NWarden0);
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[CROWN] 冠の欠片 %d つを周回させた（半径 %.0fm）"),
 	       Shards.Num(), V73::CrownShardRadiusM);

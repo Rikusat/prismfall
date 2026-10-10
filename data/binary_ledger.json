@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 169,
-  "total_bytes": 8481442608
+  "count": 171,
+  "total_bytes": 8501294640
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -606,6 +606,14 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/king/CROWNBEARER_01.glb": {
+   "bytes": 9926016,
+   "sha256": "1969a4396502c1a109eeba374c8be5b04988166a4b86637b0b9dea54671f43dc",
+   "head_sha256": "a35bbfc8ed9c52bdb413ffdde14c8412ec3ea7653e14df55d155d0ae39735ee5",
+   "tail_sha256": "dfd497b0efb5b4f029c179b15171ee072415b4fd56c244f39a5edcd6823579c9",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/king/KING_01.glb": {
    "bytes": 10354724,
    "sha256": "2b719eac8d8f50764aab17d928ba1143e4cf094b371b1dd146051561a21f7fb9",
@@ -715,6 +723,14 @@
    "sha256": "995a499b9df865b1e73aef4c061369d1c05ae5752af58fcfb2d0ad6292383f42",
    "head_sha256": "8ab0de6f738a6443cf1b7c98227bdb5c32c280bb171f00bc82a3b1826a7db203",
    "tail_sha256": "da72dcaa93f8a15eafdc008620881502ece68f0077fe65f2f6eebb6111601844",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/CROWNBEARER_01_ai.glb": {
+   "bytes": 9926016,
+   "sha256": "1969a4396502c1a109eeba374c8be5b04988166a4b86637b0b9dea54671f43dc",
+   "head_sha256": "a35bbfc8ed9c52bdb413ffdde14c8412ec3ea7653e14df55d155d0ae39735ee5",
+   "tail_sha256": "dfd497b0efb5b4f029c179b15171ee072415b4fd56c244f39a5edcd6823579c9",
    "class": "build",
    "recover": "conform"
   },

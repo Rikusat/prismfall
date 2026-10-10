@@ -697,6 +697,26 @@ void AXGearF1GameMode::LogVisualSlotIdentity()
 			       bBallish ? TEXT(" ⚠ 比が球域（至近実写で継ぎ目が読めるか要確認）") : TEXT(""));
 		}
 	}
+	// 🔴 v100 §4 中ボス CROWNBEARER: 描画メッシュ = CROWNBEARER_01 の実体を幾何で照合。
+	//   禁止キー = **KING_01**（v73〜v99 は王を 15 倍に拡大したプロキシだった = 混入したら 🔴）。
+	Check(TEXT("中ボス"),
+	      TEXT("/Game/XGear/AI/CROWNBEARER_01/CROWNBEARER_01_ai/StaticMeshes/CROWNBEARER_01_ai.CROWNBEARER_01_ai"),
+	      TEXT("CROWNBEARER_01"), TEXT("KING_01"));
+	if (UStaticMesh* Cb = LoadObject<UStaticMesh>(
+			nullptr, TEXT("/Game/XGear/AI/CROWNBEARER_01/CROWNBEARER_01_ai/StaticMeshes/CROWNBEARER_01_ai.CROWNBEARER_01_ai")))
+	{
+		// 🔴 幾何照合値を記録（パス文字列だけでは「正体」を示せない = v62 §1a の教訓）
+		const FBoxSphereBounds B = Cb->GetBounds();
+		const float Lo = FMath::Min3(B.BoxExtent.X, B.BoxExtent.Y, B.BoxExtent.Z);
+		const float Hi = FMath::Max3(B.BoxExtent.X, B.BoxExtent.Y, B.BoxExtent.Z);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FEAT] v100 中ボス 幾何照合: 頂点 %d / tris %d / バウンズ(%.1f, %.1f, %.1f)"
+		            " / 長軸比 %.2f（検品値 = tris 22,970・長軸比 1.80）"),
+		       Cb->GetNumVertices(0),
+		       Cb->GetNumTriangles(0),
+		       B.BoxExtent.X, B.BoxExtent.Y, B.BoxExtent.Z,
+		       Lo > 0.f ? Hi / Lo : -1.f);
+	}
 	// 🔴 v62-6 王の宝珠（意匠差し替え）: 描画メッシュ = KING_ORB_01 の実体を幾何で照合（SHARD/Cone 退役）。
 	Check(TEXT("王の宝珠"),
 	      TEXT("/Game/XGear/AI/KING_ORB_01/KING_ORB_01_ai/StaticMeshes/KING_ORB_01_ai.KING_ORB_01_ai"),
