@@ -1,5 +1,6 @@
 #include "GameFramework/PlayerInput.h"
 #include "XGearPawn.h"
+#include "XGearChain.h"
 
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -481,6 +482,11 @@ static FAutoConsoleVariableRef CVarXGearSentryNow(
 	TEXT("xgear.SentryNow"), GXGearSentryNow,
 	TEXT("v82: 1 = 今すぐセントリーガンを発動（自機のみ・押すたびに 1 回）"), ECVF_Cheat);
 
+// 🔴 v106 検証リグ: 段を製品経路で撃つ（1 始まり / 0 = 無効）
+static int32 GXGearTierNow = 0;
+static FAutoConsoleVariableRef CVarXGearTierNow(
+	TEXT("xgear.TierNow"), GXGearTierNow,
+	TEXT("v106: 段 N（1 始まり）を TryFireTier で発射。7 = 這い寄る鎖"), ECVF_Cheat);
 static int32 GXGearKsNow = 0;
 static FAutoConsoleVariableRef CVarXGearKsNow(
 	TEXT("xgear.KsNow"), GXGearKsNow,
@@ -740,13 +746,16 @@ const TCHAR* XGearKsTierDesc(int32 K)
 	case 3: return TEXT("水平 4 方向へ 6 秒撃つ。当たると麻痺（HP は削らない）");
 	case 4: return TEXT("追突して転ばせ、PE を自動で捕まえて回る");
 	case 5: return TEXT("上空を旋回し、敵 1 体を照らし続ける（索敵のみ）");
+	case 6: return TEXT("地を這って追い、絡みつく。移動だけ止める（撃てる）");
 	default: return TEXT("");
 	}
 }
 
 const TCHAR* XGearKsTierName(int32 K)
 {
-	// 🔴 v83 docs/63 §3.1 改訂: 6 段（2/4/6/8/11/15pt）
+	// 🔴 v106 docs/63 §3.1 改訂: **7 段**（2/4/6/8/11/15/19pt）
+	//   ⚠ v106 で踏んだ: `default` が不死鳥だったため、段7 が**不死鳥の名で出ていた**。
+	//     段を足すときは **default を使わず全 case を書く**（黙って別物の名が出る）。
 	switch (K)
 	{
 	case 0: return TEXT("ブレード");
@@ -754,7 +763,9 @@ const TCHAR* XGearKsTierName(int32 K)
 	case 2: return TEXT("セントリーガン");
 	case 3: return TEXT("4WayGun");
 	case 4: return TEXT("フォックスハウンド");
-	default: return TEXT("不死鳥");
+	case 5: return TEXT("不死鳥");
+	case 6: return TEXT("這い寄る鎖");
+	default: return TEXT("(未定義)");
 	}
 }
 const TCHAR* XGearKsKindLabel(int32 K)
@@ -3366,6 +3377,18 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		GXGearSentryNow = 0;
 		GrantSentry();
 	}
+	// 🔴 v106 検証リグ: 段を**製品経路（TryFireTier）で**撃つ（直呼びしない = docs/39 §0a）。
+	//   `xgear.TierNow N` = 段 N（1 始まり）を発射。pt が足りなければ**拒否ログが出る**
+	//   （= B-f「不足なら出ない」の反例検査にもなる）。
+	if (GXGearTierNow > 0 && Cast<APlayerController>(GetController()))
+	{
+		const int32 Ti = FMath::Clamp(GXGearTierNow - 1, 0, V77::TierN - 1);
+		GXGearTierNow = 0;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KS] 🔴 xgear.TierNow → **段%d（%s / %.0fpt）**を製品経路で発射（現在 %.2fpt）"),
+		       Ti + 1, XGearKsTierName(KsTierKind[Ti]), KsTierCostEff(Ti), KsPtCur);
+		TryFireTier(Ti, TEXT("xgear.TierNow"));
+	}
 	// 🔴 v76: 即時発動（実走用）。押すたびに 1 回だけ発動して自分で 0 へ戻す。
 	if (GXGearKsNow != 0 && Cast<APlayerController>(GetController()))
 	{
@@ -3981,6 +4004,23 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	}
 
 	PollInput(DeltaSeconds);
+	// 🔴 v106: 這い寄る鎖の拘束 = **移動のみ不可・射撃は可**。
+	//   入力を摘んだ**直後**に移動量だけ 0 にする（射撃は PollInput 内で処理済みなので残る）。
+	//   bSessionFrozen の早期 return 方式を使わないのは、あれが**射撃も止める**ため。
+	if (ChainBindT > 0.f)
+	{
+		ChainBindT -= DeltaSeconds;
+		HndThrottle = 0.f;
+		HndSteer = 0.f;
+		bHndDrifting = false;
+		MoveInputWorld = FVector::ZeroVector;
+		BotMoveInput = FVector::ZeroVector;
+		if (ChainBindT <= 0.f)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[CHAIN] %s の拘束が**時間で解けた**（射撃は終始可能だった）"), *GetName());
+		}
+	}
 	UpdateSpinAndEnergy(DeltaSeconds);
 	if (bVSMode)
 	{
@@ -8757,7 +8797,21 @@ bool AXGearPawn::TryFireTier(int32 Tier, const TCHAR* Why)
 	case 2: GrantSentry(); break;                                   // セントリー（6pt）
 	case 3: GrantKillstreak(static_cast<EXGearKsKind>(0)); break;   // 4WayGun（8pt）
 	case 4: GrantKillstreak(static_cast<EXGearKsKind>(1)); break;   // 狐（11pt）
-	default: GrantKillstreak(static_cast<EXGearKsKind>(2)); break;  // 不死鳥（15pt）
+	case 5: GrantKillstreak(static_cast<EXGearKsKind>(2)); break;   // 不死鳥（15pt）
+	default:
+	{
+		// 🔴 v106 / docs/63 §3.1: **這い寄る鎖**（最上段 19pt）。
+		//   拘束は決め手なので安く置かない（牽制として連打されると足を止める価値が失われる）。
+		const FVector At = GetActorLocation() + GetActorForwardVector() * 300.f;
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AXGearChain* C = GetWorld()->SpawnActor<AXGearChain>(
+				AXGearChain::StaticClass(), At, GetActorRotation(), SP))
+		{
+			C->Setup(this);
+		}
+		break;
+	}
 	}
 	return true;
 }

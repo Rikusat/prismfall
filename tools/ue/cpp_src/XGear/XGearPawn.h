@@ -361,7 +361,10 @@ public:
 	// 🔴 v79 / docs/63 §5: **段への割り当てはプレイヤーが決める**（ストアで並べ替え）。
 	//   コストは**段に紐づく**ので、ここを入れ替えると「安い段に強い物」も作れる。
 	//   既定は §3.1 のセオリー（ブレード 2 → マッシュ 5 → 4WayGun 8 → 狐 10 → 不死鳥 15）。
-	int32 KsTierKind[6] = { 0, 1, 2, 3, 4, 5 };   // 🔴 v83: 6 段へ（docs/63 §3.1 改訂）
+	// 🔴 v106: **7 段へ**（docs/63 §3.1 改訂 / 這い寄る鎖 = 19pt）。
+	//   ⚠ v106 で実際に踏んだ: V77::TierN を 7 にしたのに**この配列を 6 のまま**にしており、
+	//     段7 が**範囲外読み**になって「ブレード」が出た。**TierN と長さを必ず揃える。**
+	int32 KsTierKind[7] = { 0, 1, 2, 3, 4, 5, 6 };
 	bool bStoreOpen = false;    // §5 ストア（🔴 開いていても時間は止めない）
 	int32 StoreCursor = 0;      // 並べ替えのカーソル
 	void StoreSwap(int32 A, int32 B, const TCHAR* Why);
@@ -405,6 +408,11 @@ public:
 	float GunFireT = 0.f;    // 次弾までの時間
 	int32 GunShots = 0;      // 検証用（撃った弾数）
 	void StartFlip(const TCHAR* Why);
+	// 🔴 v106 / docs/63 §3.1: 這い寄る鎖の**拘束**。
+	//   **移動のみ不可。射撃は可。** 完全な無力化にしない（抵抗の余地を残す）。
+	//   FLIP（転倒）とは別の状態として持つ — FLIP は行動全般の阻害、こちらは移動だけ。
+	float ChainBindT = 0.f;
+	bool IsChainBound() const { return ChainBindT > 0.f; }
 	bool IsFlipped() const { return FlipT > 0.f; }
 	float FlipT = 0.f;
 	int32 FlipCount = 0;                  // 検収カウンタ

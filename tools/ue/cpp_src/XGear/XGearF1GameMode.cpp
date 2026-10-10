@@ -697,6 +697,22 @@ void AXGearF1GameMode::LogVisualSlotIdentity()
 			       bBallish ? TEXT(" ⚠ 比が球域（至近実写で継ぎ目が読めるか要確認）") : TEXT(""));
 		}
 	}
+	// 🔴 v106 這い寄る鎖: 描画メッシュ = CHAIN_01 の実体を幾何で照合。
+	Check(TEXT("這い寄る鎖"),
+	      TEXT("/Game/XGear/AI/CHAIN_01/CHAIN_01_ai/StaticMeshes/CHAIN_01_ai.CHAIN_01_ai"),
+	      TEXT("CHAIN_01"), TEXT("KING_01"));
+	if (UStaticMesh* Ch = LoadObject<UStaticMesh>(
+			nullptr, TEXT("/Game/XGear/AI/CHAIN_01/CHAIN_01_ai/StaticMeshes/CHAIN_01_ai.CHAIN_01_ai")))
+	{
+		const FBoxSphereBounds B = Ch->GetBounds();
+		const float Lo = FMath::Min3(B.BoxExtent.X, B.BoxExtent.Y, B.BoxExtent.Z);
+		const float Hi = FMath::Max3(B.BoxExtent.X, B.BoxExtent.Y, B.BoxExtent.Z);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FEAT] v106 這い寄る鎖 幾何照合: 頂点 %d / tris %d / バウンズ(%.1f, %.1f, %.1f)"
+		            " / 長軸比 %.2f（検品値 = tris 22,235・長軸比 3.45〔最大/最小〕）"),
+		       Ch->GetNumVertices(0), Ch->GetNumTriangles(0),
+		       B.BoxExtent.X, B.BoxExtent.Y, B.BoxExtent.Z, Lo > 0.f ? Hi / Lo : -1.f);
+	}
 	// 🔴 v100 §4 中ボス CROWNBEARER: 描画メッシュ = CROWNBEARER_01 の実体を幾何で照合。
 	//   禁止キー = **KING_01**（v73〜v99 は王を 15 倍に拡大したプロキシだった = 混入したら 🔴）。
 	Check(TEXT("中ボス"),

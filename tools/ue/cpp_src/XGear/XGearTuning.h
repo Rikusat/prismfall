@@ -2439,6 +2439,23 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 //   4WayGun = 自動・全方位・精度不要 / セントリー = **狙った方向のみ・精度はプレイヤー依存**。
 //   初期値は控えめから（docs/60 §0 の作法）。
 // 🔴 v90 / docs/64 §4: ストア全画面。寸法はすべて**画面比**（v89 と同じ原則）。
+// 🔴 v106 / docs/63 §3.1 改訂: **這い寄る鎖**（CHAIN_01）。最上段 19pt。
+namespace V106
+{
+	constexpr float CHAIN_SpanM     = 2.20f;   // conform の差し渡し[m]（細長い蛇）
+	constexpr float CHAIN_LifeSec   = 12.0f;   // 寿命（またはは拘束 1 回で退去）
+	constexpr float CHAIN_BindSec   = 4.0f;    // 🔴 拘束の持続[s]（移動のみ不可・射撃は可）
+	constexpr float CHAIN_SpeedMps  = 11.0f;   // 這う速さ[m/s]（機体より遅い = 振り切れる）
+	constexpr float CHAIN_HitRM     = 2.0f;    // 絡みつく距離[m]
+	constexpr float CHAIN_SeekRM    = 70.0f;   // 標的の索敵[m]
+	constexpr float CHAIN_ChaseMax  = 8.0f;    // 1 標的への追跡上限[s]（超えたら巡回へ）
+	constexpr float CHAIN_GroundOfs = 0.25f;   // 地を這う高さ[m]
+	constexpr float CHAIN_LightLm   = 2600.f;  // 足元を照らす実ライト（狐・不死鳥と同じ流儀）
+	constexpr float CHAIN_LightRM   = 6.0f;
+	constexpr float CHAIN_WaveHz    = 1.6f;    // うねりの周期
+	constexpr float CHAIN_WaveAmpD  = 16.f;    // うねりの振れ幅[deg]
+}
+
 namespace V92
 {
 	// 🔴 v92 / docs/64 §4 改訂: ストアの明瞭化。寸法はすべて画面比。
@@ -2513,15 +2530,15 @@ namespace V77
 	constexpr float PtDropRatio     = 0.50f;
 	// 🔴 v83（Ric 裁定 / docs/63 §3.1 改訂）: 段は **6 つ**。コストは**段に紐づく**。
 	//   旧 = 5 段 2/5/8/10/15（4WayGun 8 と セントリー暫定 8 が重複していた）。
-	constexpr int32 TierN           = 6;
-	constexpr int32 TierCost[6]     = { 2, 4, 6, 8, 11, 15 };
+	constexpr int32 TierN           = 7;   // 🔴 v106: 這い寄る鎖を最上段へ（6 → 7）
+	constexpr int32 TierCost[7]     = { 2, 4, 6, 8, 11, 15, 19 };
 	// §3.1 既定の並び（セオリー）:
 	//   ブレード 2 → マッシュ 4 → **セントリー 6** → 4WayGun 8 → 狐 11 → 不死鳥 15
 	//   🔴 **セントリー（狙った方向・精度依存）を 4WayGun（全方位・精度不要）より下に置く。**
 	//     精度が要る方が先に来ることで、上位ほど「**置くだけで効く**」階段になり、
 	//     ツリーを登る意味が出る（= 上へ行くほど手離れが良くなる）。
 	//   0=ブレード 1=マッシュ 2=セントリー 3=4WayGun 4=狐 5=不死鳥
-	constexpr int32 TierKind[6]     = { 0, 1, 2, 3, 4, 5 };
+	constexpr int32 TierKind[7]     = { 0, 1, 2, 3, 4, 5, 6 };   // 6 = 這い寄る鎖
 	// §4(a) 報復割引: キルストリークを受けた機体は一定時間コストが下がる
 	constexpr float RevengeDiscount = 0.30f;
 	constexpr float RevengeSec      = 8.0f;

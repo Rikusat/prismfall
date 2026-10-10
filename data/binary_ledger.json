@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 171,
-  "total_bytes": 8501294640
+  "count": 173,
+  "total_bytes": 8521869760
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -582,6 +582,14 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/killstreak/chain/CHAIN_01.glb": {
+   "bytes": 10287560,
+   "sha256": "fe0bb1548e1d666031d3e9a99e43618a6916553e3e0ba1c5fed209afe072c636",
+   "head_sha256": "2c8a6e577fb3ac20ddf8e1a374964c1c0d40811ad3758a6bc2059f8f3752624f",
+   "tail_sha256": "ff556a1d17a3cb07bddffcd96ee4822bf1e2dc40febb5e844c996cbcb8b59e2d",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/killstreak/foxhound/foxhound_rig.glb": {
    "bytes": 5502344,
    "sha256": "9c79fa2180bb2a678ca1f2d943ba50e756bd421bc26c3e3244fd9da3d000ad9b",
@@ -723,6 +731,14 @@
    "sha256": "995a499b9df865b1e73aef4c061369d1c05ae5752af58fcfb2d0ad6292383f42",
    "head_sha256": "8ab0de6f738a6443cf1b7c98227bdb5c32c280bb171f00bc82a3b1826a7db203",
    "tail_sha256": "da72dcaa93f8a15eafdc008620881502ece68f0077fe65f2f6eebb6111601844",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/CHAIN_01_ai.glb": {
+   "bytes": 10287560,
+   "sha256": "fe0bb1548e1d666031d3e9a99e43618a6916553e3e0ba1c5fed209afe072c636",
+   "head_sha256": "2c8a6e577fb3ac20ddf8e1a374964c1c0d40811ad3758a6bc2059f8f3752624f",
+   "tail_sha256": "ff556a1d17a3cb07bddffcd96ee4822bf1e2dc40febb5e844c996cbcb8b59e2d",
    "class": "build",
    "recover": "conform"
   },

@@ -142,6 +142,17 @@ KEYS = [
     #   🔴 **原マテリアル保持**（塗り替えない）。
     #   🔴 接地オフセット: 中心基準なので **Anchor=Center** を明示（C-34 の再発防止）。
     "CROWNBEARER_01",
+    # 🔴 v106 §3 受け入れ: 這い寄る鎖（Ric 配置済み / docs/63 §3.1 改訂）。
+    #   raw = assets/ai_models/killstreak/chain/CHAIN_01.glb
+    #   検品（取込前に実測）:
+    #     **tris 22,235**（基準 docs/13 §90 + docs/39・40 = ≤25,000 → **内**）/
+    #     **skins 0・animations 0 = 静的 → StaticMesh**（Serpentine リグは**無し**）/
+    #     materials 1（tripo 原マテリアル・**塗り替えない**）/ 最大辺 **1.000**（正規化済み）/
+    #     **長軸比 3.45**（細長い = 蛇の輪郭。球域 0.85〜1.18 の外）/
+    #     **底 Z = -0.500 = 中心基準の資産** → **Anchor=Center** を明示（C-34 の再発防止）
+    #   🔴 骨が無いので**這う動きは UE の手続き**で作る（狐の歩容と同じ原則 =
+    #     位相を**進んだ距離**で進め、原理的に滑らない構造にする）。
+    "CHAIN_01",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}
