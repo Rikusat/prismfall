@@ -650,7 +650,16 @@ def main():
             os.makedirs(_arc, exist_ok=True)
             for p in shots:
                 _sh.copy2(p, os.path.join(_arc, os.path.basename(p)))
-            print(f"  [SHOT-ARCHIVE] {len(shots)} 枚を退避 → {_arc}", flush=True)
+            # 🔴 v110: **ログも一緒に退避する**。C-44 でスクショだけを残したが、
+            #   v110 で「落ちた画の正体をログで裏付けられない」= **片側しか残していなかった**
+            #   ことが露見した（docs/56 §3-M = 集合の両側）。画とログは**対で**初めて同定できる。
+            try:
+                _lg = UE_LOG
+                if os.path.exists(_lg):
+                    _sh.copy2(_lg, os.path.join(_arc, "XGear5.log"))
+            except Exception:   # noqa: BLE001
+                pass
+            print(f"  [SHOT-ARCHIVE] {len(shots)} 枚 + ログを退避 → {_arc}", flush=True)
             # 古い退避は 40 ラン分だけ残す（ディスクを食い潰さない）
             _all = sorted(glob.glob(os.path.join(SHOT_DIR, "_archive", "*")))
             for _old in _all[:-40]:
