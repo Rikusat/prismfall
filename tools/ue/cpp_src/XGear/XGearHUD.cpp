@@ -1475,8 +1475,12 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 	// ── 右: 機体（名 + 3 軸バー + 一行）──────────────────────
 	Head(XR, TEXT("GEAR"));
 	{
-		const int32 NProf = FMath::Min(7, XGearProfiles::Num());
-		const float GRowH = SH * V92::StoreRowHFrac2 * 0.82f;
+		// 🔴 v108 で踏んだ: ここが **7 固定**だったため、**8 機目（SIEGE）が UI に出なかった**。
+		//   registry は 8 機を読めていたのに、描く側の上限が古い前提のままだった
+		//   （docs/56 §3-M = 実装 → 表示の片側漏れ）。**registry の数をそのまま使う**。
+		const int32 NProf = FMath::Min(8, XGearProfiles::Num());
+		// 行数が増えた分だけ高さを詰める（列の下端は ALL KEYS 帯の上に収める）
+		const float GRowH = SH * V92::StoreRowHFrac2 * 0.82f * (7.f / FMath::Max(7.f, float(NProf)));
 		for (int32 g = 0; g < NProf; ++g)
 		{
 			const float RY = TopY + GRowH * g;

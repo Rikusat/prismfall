@@ -411,6 +411,7 @@ public:
 	// 🔴 v106 / docs/63 §3.1: 這い寄る鎖の**拘束**。
 	//   **移動のみ不可。射撃は可。** 完全な無力化にしない（抵抗の余地を残す）。
 	//   FLIP（転倒）とは別の状態として持つ — FLIP は行動全般の阻害、こちらは移動だけ。
+	float GearEmisKeyMul = 1.f;   // v108: 機体ごとの発光係数（GEAR_08 だけ抑える）
 	float ChainBindT = 0.f;
 	bool IsChainBound() const { return ChainBindT > 0.f; }
 	bool IsFlipped() const { return FlipT > 0.f; }

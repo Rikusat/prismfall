@@ -2441,6 +2441,14 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 // 🔴 v90 / docs/64 §4: ストア全画面。寸法はすべて**画面比**（v89 と同じ原則）。
 // 🔴 v106 / docs/63 §3.1 改訂: **這い寄る鎖**（CHAIN_01）。最上段 19pt。
 // 🔴 v107 §4: 機体選択の**画像枠**。寸法は画面比（絶対 px にしない）。
+// 🔴 v108 §1: **GEAR_08 だけ発光を抑える**（Ric 裁定 = 実走を待たずに先行対処）。
+//   原本の自発光エメラルド緑が他機より強く、**紫主導の本作で機体色の tint が乗らない**懸念。
+//   🔴 **テクスチャは塗り替えない** — `GearEmissiveMul` の**強度側**で下げる。
+namespace V108
+{
+	constexpr float GEAR08_EmissiveMul = 0.35f;   // 他 7 機 = 1.0 に対する倍率
+}
+
 namespace V107
 {
 	constexpr float GearPortraitWFrac = 0.24f;   // 画像の幅 = 列幅に対する比

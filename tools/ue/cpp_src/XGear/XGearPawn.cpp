@@ -483,6 +483,18 @@ static FAutoConsoleVariableRef CVarXGearSentryNow(
 	TEXT("v82: 1 = 今すぐセントリーガンを発動（自機のみ・押すたびに 1 回）"), ECVF_Cheat);
 
 // 🔴 v106 検証リグ: 段を製品経路で撃つ（1 始まり / 0 = 無効）
+// 🔴 v108 §2 検証リグ: 全 bot の profile を固定（-1 = 無効 = 従来の巡回）
+// 🔴 v108 §2 検証リグ: 実行中に全機の profile を適用し直す（-1 = 無効）
+static int32 GXGearProfileNow = -1;
+static FAutoConsoleVariableRef CVarXGearProfileNow(
+	TEXT("xgear.ProfileNow"), GXGearProfileNow,
+	TEXT("v108: 全機へ profile を適用し直す（0 始まり / -1 = 無効）。7 = SIEGE"), ECVF_Cheat);
+
+int32 GXGearPinProfile = -1;
+static FAutoConsoleVariableRef CVarXGearPinProfile(
+	TEXT("xgear.PinProfile"), GXGearPinProfile,
+	TEXT("v108: 全 bot の機体 profile を固定（0 始まり / -1 = 無効）。7 = SIEGE"), ECVF_Cheat);
+
 static int32 GXGearTierNow = 0;
 static FAutoConsoleVariableRef CVarXGearTierNow(
 	TEXT("xgear.TierNow"), GXGearTierNow,
@@ -981,7 +993,18 @@ void AXGearPawn::BeginPlay()
 		// 🔴 v43 §5: GetUniqueID の mod は衝突して**全員同型**になり得た（実測 = 運び屋 ×3）。
 		//   周回カウンタで 7 型を必ず一巡させる（経済シムの多様性 = 型の対戦が試合展開を作る）
 		static int32 SProfAssign = 0;
-		ApplyProfile(SProfAssign++ % FMath::Max(1, XGearProfiles::Num()), TEXT("AI 決定論割当"));
+		// 🔴 v108 §2 検証リグ: `xgear.PinProfile N`（0 始まり / -1 = 無効）で**全 bot を 1 型に固定**。
+		//   v107 の未達 = 8 機目が無人ランで割り当たらない（bot 7 機で巡回が一周しない）。
+		//   型ごとに 1 ラン回して**順位で**比べる（絶対値ではなく相対 = ご指示）。
+		// ⚠ v108 で踏んだ: **初期スポーンは `-ExecCmds` の適用より 1.5s 早い**
+		//   （実測 = スポーン 03:21:18.116 / cvar 設定 03:21:19.670）。
+		//   なので初回は従来どおり巡回で割り当たり、**リスポーン以降**で固定が効く。
+		//   → リグを使うときは**試合を回して bot が一度死ぬのを待つ**（下の [PROFILE] ログで確認）。
+		extern int32 GXGearPinProfile;
+		const int32 PIdx = (GXGearPinProfile >= 0)
+			? FMath::Clamp(GXGearPinProfile, 0, XGearProfiles::Num() - 1)
+			: (SProfAssign++ % FMath::Max(1, XGearProfiles::Num()));
+		ApplyProfile(PIdx, GXGearPinProfile >= 0 ? TEXT("xgear.PinProfile") : TEXT("AI 決定論割当"));
 	}
 	else
 	{
@@ -3284,8 +3307,11 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		//   → 毎 tick ここで適用する（消灯中は TickStealth 側が 0 を書くので競合しない）。
 		if (GearMid && !IsStealth())
 		{
+			// 🔴 v108: 機体ごとの係数をここにも掛ける。
+			//   忘れると**脈動のたびに元の強さへ戻る**（= 抑えたつもりで抑わっていない）。
 			GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"),
-			                                 GXGearGearEmissiveMul * HoardEmissiveMul);
+			                                 GXGearGearEmissiveMul * HoardEmissiveMul
+			                                 * GearEmisKeyMul);
 		}
 		if (IsPlayerControlled())
 		{
@@ -3376,6 +3402,15 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	{
 		GXGearSentryNow = 0;
 		GrantSentry();
+	}
+	// 🔴 v108 §2 検証リグ: `xgear.ProfileNow N` で**全機に profile を適用し直す**。
+	//   v107/v108 の未達 = 初期スポーンは `-ExecCmds` より 1.5s 早く、
+	//   さらに bot はリスポーンでも巡回側を通るため、8 機目が一度も当たらなかった。
+	//   🔴 **製品と同じ `ApplyProfile`** を呼ぶ（別経路を作らない = docs/39 §0a）。
+	if (GXGearProfileNow >= 0 && ProfileIdx != GXGearProfileNow)
+	{
+		const int32 Want = FMath::Clamp(GXGearProfileNow, 0, XGearProfiles::Num() - 1);
+		ApplyProfile(Want, TEXT("xgear.ProfileNow"));
 	}
 	// 🔴 v106 検証リグ: 段を**製品経路（TryFireTier）で**撃つ（直呼びしない = docs/39 §0a）。
 	//   `xgear.TierNow N` = 段 N（1 始まり）を発射。pt が足りなければ**拒否ログが出る**
@@ -6422,7 +6457,19 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 	if (UMaterialInterface* M0 = Body->GetMaterial(0))
 	{
 		GearMid = UMaterialInstanceDynamic::Create(M0, this);
-		GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"), GXGearGearEmissiveMul);
+		// 🔴 v108 §1: **機体ごとの発光係数**。GEAR_08 は原本の自発光が強いので抑える
+		//   （🔴 テクスチャは塗り替えない = 強度側だけで他機に合わせる）。
+		GearEmisKeyMul = Key.Contains(TEXT("GEAR_08")) ? V108::GEAR08_EmissiveMul : 1.f;
+		GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"),
+		                                 GXGearGearEmissiveMul * GearEmisKeyMul);
+		if (GearEmisKeyMul < 1.f)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[MAT] 🔴 v108 %s の発光を **×%.2f** に抑えた（他 7 機 = ×1.00 / "
+			            "実効 %.2f → %.2f）— テクスチャは塗り替えていない"),
+			       *Key, GearEmisKeyMul, GXGearGearEmissiveMul,
+			       GXGearGearEmissiveMul * GearEmisKeyMul);
+		}
 		Body->SetMaterial(0, GearMid);
 		// 🔴 v10.3（Ric 差し戻し = CC 検証と実機の乖離）: 見た目の変更は**必ずランタイムログで
 		// 機械証明**する。実写スクショは CC 環境の証明にしかならない（docs/13 §11 に正典化）。
