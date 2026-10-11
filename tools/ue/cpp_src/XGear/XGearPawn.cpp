@@ -8059,6 +8059,20 @@ void AXGearPawn::ApplyProfile(int32 Idx, const TCHAR* Why)
 	       *GetName(), *P.Name, Why, P.Speed, P.Net, ProfileNetCapLv(), P.Shot,
 	       P.Speed + P.Net + P.Shot,
 	       IsPlayerControlled() ? TEXT("") : TEXT("〔AI〕"));
+	// ══════════════════════════════════════════════════════════════════
+	// 🔴 v109 §1: **実効値**を 1 行で出す（profile の 1〜5 ではなく、**実際のゲーム量**）。
+	//   由来 = v107/v108 で「3 軸が実挙動と一致するか」を測れなかった。
+	//   設定値を読んでも「効いているか」は分からない（docs/56 §3-P）。
+	//   🔴 **8 機を同条件で並べて順位で確かめる**ための素データをここで出す。
+	{
+		const XGearProfiles::FProfile& PR = XGearProfiles::Get(ProfileIdx);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[GEARMETER] %s profile(速%d 網%d 射%d) → 実効: "
+		            "**VMax %.2f m/s** / **射程 ×%.3f** / **ネットLv上限 %d** / 合計 %d"),
+		       *PR.Name, PR.Speed, PR.Net, PR.Shot,
+		       VMaxEff(), ProfileShotMul(PR.Shot), ProfileNetCapLv(),
+		       PR.Speed + PR.Net + PR.Shot);
+	}
 }
 
 // ---- v35 押し出す銃の被弾側（docs/36 §1）------------------------------------------------
