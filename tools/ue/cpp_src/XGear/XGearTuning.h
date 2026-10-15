@@ -2449,6 +2449,70 @@ namespace V108
 	constexpr float GEAR08_EmissiveMul = 0.35f;   // 他 7 機 = 1.0 に対する倍率
 }
 
+// 🔴 v113 / docs/65（Ric 裁定）: ストアの作り直しとコスト改訂。
+namespace V113
+{
+	// ── §2.1 コスト ────────────────────────────────────────────────
+	// 🔴 **コストは段ではなく、各キルストリーク自身**が持つ（docs/63 §3.1 を改訂）。
+	//   旧 = `V77::TierCost[段] = {2,4,6,8,11,15,19}`。
+	//   🔴 改訂の理由（docs/65 §2.1 / 本注記は CC が書く義務分）:
+	//     docs/63 §1 は「**解放の順番はプレイヤーが決める**」としている。ところがコストを
+	//     段に紐づけると、**並べ替えただけで同じものの値段が変わる**（最上段へ置けば 19pt）。
+	//     それは「順番を決める自由」ではなく「値段を決める作業」になってしまう。
+	//     中身に紐づけば、並べ替えは**順番だけ**を決め、値段は動かない。
+	//   🔴 現行は Ric 裁定により **全て 2pt**。今後 4pt の段をこの表に足していく。
+	constexpr int32 KsKindN = 7;   // 🔴 XGearKsTierName / XGearKsTierDesc の case 数と必ず揃える
+	                               //   （v106 で KsTierKind[6] の範囲外読みを実際に踏んでいる）
+	constexpr int32 KsKindCost[KsKindN] = { 2, 2, 2, 2, 2, 2, 2 };
+	//   0=ブレード 1=マッシュ 2=セントリー 3=4WayGun 4=狐 5=不死鳥 6=這い寄る鎖
+	// 🔴 **検査専用の陰性対照**（既定 0 = 製品値のまま）。
+	//   「4pt を足せる構造になっている」は、実際に 4pt を 1 件通して測らないと示せない
+	//   （docs/56 §3-D = 対象 0 件の ✅ を作らない）。`xgear.KsCostProbe 1` で
+	//   **最上段の中身だけ** 4pt として扱い、「コストが中身に付いて動く」ことを実測する。
+	//   🔴 製品のバランスは一切動かさない（既定 0 / 実走では使わない）。
+	constexpr int32 KsProbeCost = 4;
+
+	constexpr int32 KsCostOf(int32 Kind)
+	{
+		return (Kind >= 0 && Kind < KsKindN) ? KsKindCost[Kind] : KsKindCost[0];
+	}
+	constexpr int32 KsCostMax()
+	{
+		int32 M = 1;
+		for (int32 i = 0; i < KsKindN; ++i) { M = (KsKindCost[i] > M) ? KsKindCost[i] : M; }
+		return M;
+	}
+
+	// ── §1.3・§2.2 ストアのレイアウト ────────────────────────────────
+	// 🔴 寸法は**すべて画面比**（固定 px を置かない = docs/65 §1.2 / v111 のサムネ 96px 固定の轍）。
+	//   帯の上下端は実測から逆算してある（下段の下端 0.750 < ALL KEYS の見出し 0.760）。
+	constexpr float StLeftFrac   = 0.635f;  // 左ペインの幅 = 内容幅比（残りが右ペイン）
+	constexpr float StPaneGap    = 0.030f;  // ペイン間 = 内容幅比
+	constexpr float StHeadUp     = 0.030f;  // 各ブロックの見出しを帯の上へ出す量 = 画面高比
+	constexpr float StRowTop     = 0.215f;  // 上段（装備中の並び）
+	constexpr float StRowH       = 0.090f;  //   → 下端 0.305
+	constexpr float StMidTop     = 0.350f;  // 中央（選択中）/ 右ペイン（機体）の上端
+	constexpr float StMidH       = 0.165f;  //   → 下端 0.515
+	constexpr float StPoolTop    = 0.555f;  // 下段（選べるもの全て）
+	constexpr float StPoolH      = 0.195f;  //   → 下端 0.750
+	constexpr float StRightBot   = 0.750f;  // 右ペイン（機体）の下端
+	// 🔴 増加耐性: セルの**最小**寸法。これを下回るならセルを小さくするのではなく**ページを増やす**。
+	constexpr float StRowMinCW   = 0.055f;  // 上段 1 枠の最小幅 = 画面幅比
+	constexpr float StPoolMinCW  = 0.062f;  // 下段タイルの最小幅 = 画面幅比
+	constexpr float StPoolMinCH  = 0.070f;  // 下段タイルの最小高 = 画面高比
+	constexpr float StGearMinCW  = 0.070f;  // 機体タイルの最小幅 = 画面幅比
+	constexpr float StGearMinCH  = 0.085f;  // 機体タイルの最小高 = 画面高比
+	// セル幅がこの比を下回ったら**表示を落とす**（重ねない = 実測から逆算して解く / v92 の作法）
+	constexpr float StTextFullW  = 0.090f;  // これ以上 = アイコン + 名 + 一行の効果 + コスト
+	constexpr float StTextNameW  = 0.052f;  // これ以上 = アイコン + 名 + コスト
+	constexpr float StCellPad    = 0.090f;  // セル内の余白 = セル短辺比
+	// 🔴 v113: **右上は常設 HUD（レーダー）の予約域**。ストアは全画面だが最前面ではなく、
+	//   DrawStore の後にレーダーが重ねて描かれる（= ストア側が避けるしかない）。
+	//   N=32 のページ表示「◀ 1 / 2 ▶」が実際にここを踏んでいた（[STORE-HUDLAP] が検出）。
+	constexpr float StSafeRightFrac = 0.780f;  // 予約域の左端 = 画面幅比
+	constexpr float StSafeTopFrac   = 0.240f;  // 予約域の下端 = 画面高比
+}
+
 namespace V107
 {
 	constexpr float GearPortraitWFrac = 0.24f;   // 画像の幅 = 列幅に対する比
@@ -2560,7 +2624,10 @@ namespace V77
 	// 🔴 v83（Ric 裁定 / docs/63 §3.1 改訂）: 段は **6 つ**。コストは**段に紐づく**。
 	//   旧 = 5 段 2/5/8/10/15（4WayGun 8 と セントリー暫定 8 が重複していた）。
 	constexpr int32 TierN           = 7;   // 🔴 v106: 這い寄る鎖を最上段へ（6 → 7）
-	constexpr int32 TierCost[7]     = { 2, 4, 6, 8, 11, 15, 19 };
+	// 🔴 v113 / docs/65 §2.1 で**廃止**（コストは段ではなく中身が持つ → `V113::KsKindCost`）。
+	//   🔴 値は履歴として残すが、**どこからも参照しない**（参照が残っていれば
+	//   「旧実装がまだ生きている」ことになるので、grep で 0 件であることを検査に含める）。
+	constexpr int32 TierCost_Retired_v113[7] = { 2, 4, 6, 8, 11, 15, 19 };
 	// §3.1 既定の並び（セオリー）:
 	//   ブレード 2 → マッシュ 4 → **セントリー 6** → 4WayGun 8 → 狐 11 → 不死鳥 15
 	//   🔴 **セントリー（狙った方向・精度依存）を 4WayGun（全方位・精度不要）より下に置く。**

@@ -448,6 +448,26 @@ static FAutoConsoleVariableRef CVarXGearStoreTest(
 	TEXT("xgear.StoreTest"), GXGearStoreTest,
 	TEXT("v90: 指定秒にストアを開き、↓×2 → Enter でセットする（無人検証）"), ECVF_Cheat);
 
+// 🔴 v113 / docs/65 §1.2: **増加耐性の検査は合成データで行う**
+//   （実件数 8 での合格は、増えたときの保証にならない）。
+//   `xgear.StoreSynthN 16` = ストアの 3 つの一覧（段 / キルストリーク / 機体）を
+//   **16 件あるものとして**描く。実データは巻いて（index % 実件数）使う。
+//   🔴 これはレイアウトへ渡す**件数だけ**を差し替えるもので、registry・経済には触らない。
+static int32 GXGearStoreSynthN = 0;
+static FAutoConsoleVariableRef CVarXGearStoreSynthN(
+	TEXT("xgear.StoreSynthN"), GXGearStoreSynthN,
+	TEXT("v113: ストアの一覧を N 件として描く（0=実件数 / 16・32 = 増加耐性の検査）"), ECVF_Cheat);
+int32 XGearStoreSynthN() { return FMath::Clamp(GXGearStoreSynthN, 0, 256); }
+
+// 🔴 v113 / docs/65 §2.1 の**陰性対照**（既定 0 = 製品値 = 全て 2pt）。
+//   「コストが中身に付いて動く」「4pt を足せる構造になっている」は、
+//   実際に 4pt を 1 件通して測らないと示せない（docs/56 §3-D = 対象 0 件の ✅ を作らない）。
+//   1 = 最上段の**中身**だけ 4pt として扱う。🔴 製品のバランスは動かさない。
+static int32 GXGearKsCostProbe = 0;
+static FAutoConsoleVariableRef CVarXGearKsCostProbe(
+	TEXT("xgear.KsCostProbe"), GXGearKsCostProbe,
+	TEXT("v113: 検査専用 — 中身 6（這い寄る鎖）だけ 4pt として扱う（0=製品値）"), ECVF_Cheat);
+
 static float GXGearHoardLitMul = 1.f;
 static FAutoConsoleVariableRef CVarXGearHoardLitMul(
 	TEXT("xgear.HoardLitMul"), GXGearHoardLitMul,
@@ -3380,7 +3400,14 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	{
 		const int32 Code = GXGearStoreSwap;
 		GXGearStoreSwap = 0;
+		// 🔴 v113: **前後の両方**を出す。片側だけだと「中身が段を移動しても定価が変わらない」を
+		//   1 本のログの中で示せず、検査がランをまたいで突き合わせることになる
+		//   （v113 で実際に踏んだ = 突き合わせの側が誤った。docs/56 §1d の素直な適用）。
+		LogKsPriceTable(TEXT("並べ替え前"));
 		StoreSwap(Code / 10 - 1, Code % 10 - 1, TEXT("xgear.StoreSwap"));
+		// 🔴 v113: 並べ替えの後に**価格表**も出す。コストが中身に付いて動いたことが読める
+		//   （旧実装は段に紐づいていたので、同じ段番号なら常に同じ値だった）。
+		LogKsPriceTable(TEXT("並べ替え後"));
 		// 🔴 反映の実測: 入替後の「段 → 中身 → 使用可否」を全段ぶん出す
 		for (int32 i = 0; i < V77::TierN; ++i)
 		{
@@ -4233,7 +4260,9 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 	if (PC->WasInputKeyJustPressed(EKeys::B) || bRigStoreOpen)
 	{
 		bStoreOpen = !bStoreOpen;
-		if (!bStoreOpen) { StoreHoverKs = -1; StoreHoverGear = -1; }   // v91: 閉じたら必ず外す
+		// v91: 閉じたら必ず外す / v113: 下段タイルのホバーも外す
+		if (!bStoreOpen) { StoreHoverKs = -1; StoreHoverGear = -1; StoreHoverPool = -1; }
+		if (bStoreOpen) { LogKsPriceTable(TEXT("ストアを開いた")); }
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[STORE] %s（🔴 時間は止めない = 開いている間も試合は進む）"),
 		       bStoreOpen ? TEXT("開いた") : TEXT("閉じた"));
@@ -4268,6 +4297,33 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 					       KsTierSel + 1, XGearKsTierName(KsTierKind[KsTierSel]),
 					       KsTierCostEff(KsTierSel), KsPtCur,
 					       (KsPtCur >= KsTierCostEff(KsTierSel)) ? TEXT("使用可") : TEXT("不足"));
+				}
+			}
+			// 🔴 v113 / docs/65 §2.2 下段: **選べるもの全て**のタイル。
+			//   クリック = その中身が載っている段を選択中にする（装備中なら必ず 1 つある）。
+			//   🔴 並べ替えそのものは docs/63 §5 の題材で、本版の範囲外（スコープを広げない）。
+			else if (StoreHoverPool >= 0 && StoreHoverPool < V113::KsKindN)
+			{
+				int32 Found = -1;
+				for (int32 i = 0; i < V77::TierN; ++i)
+				{
+					if (KsTierKind[i] == StoreHoverPool) { Found = i; break; }
+				}
+				if (Found >= 0)
+				{
+					StoreCursor = Found;
+					KsTierSel = Found;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[STORE] セット（下段タイル）: **%s** = 段%d（コスト %.0fpt"
+					            " / 現在 %.0fpt → %s）"),
+					       XGearKsTierName(StoreHoverPool), Found + 1, KsTierCostEff(Found),
+					       KsPtCur, (KsPtCur >= KsTierCostEff(Found)) ? TEXT("使用可") : TEXT("不足"));
+				}
+				else
+				{
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[STORE] 🔴 **%s** は装備中の並びに無い（段へ載っていないので選べない）"),
+					       XGearKsTierName(StoreHoverPool));
 				}
 			}
 			else if (StoreHoverGear >= 0)
@@ -8815,12 +8871,39 @@ void AXGearPawn::AddKsPt(float Pt, const TCHAR* Why)
 }
 
 // §4(a) 報復割引: 受けた直後はコストが下がる（「相手が使うから自分も使う」）
+// 🔴 v113 / docs/65 §2.1（Ric 裁定）: **コストは段ではなく各キルストリーク自身**が持つ。
+//   旧 = `V77::TierCost[段]`（= 並べ替えただけで値段が変わっていた。docs/63 §3.1 を改訂）。
+//   新 = `V113::KsKindCost[中身]`。段は「順番」だけを表し、値段は中身に付いて動く。
 float AXGearPawn::KsTierCostEff(int32 Tier) const
 {
 	using namespace XGearTuning;
 	const int32 Ti = FMath::Clamp(Tier, 0, V77::TierN - 1);
-	const float Base = float(V77::TierCost[Ti]);
+	const int32 Kind = FMath::Clamp(KsTierKind[Ti], 0, V113::KsKindN - 1);
+	float Base = float(V113::KsCostOf(Kind));
+	// 検査専用の陰性対照（既定 0）。これが効いている間だけ中身 6 が 4pt になる。
+	if (GXGearKsCostProbe != 0 && Kind == V113::KsKindN - 1)
+	{
+		Base = float(V113::KsProbeCost);
+	}
 	return (RevengeT > 0.f) ? Base * (1.f - V77::RevengeDiscount) : Base;
+}
+
+// 🔴 v113: 価格表の実測ログ（engine が自分の値を出す = v101 の作法）。
+//   「中身 → 定価」を全件出すので、解析側は**読むだけ**で済む。
+void AXGearPawn::LogKsPriceTable(const TCHAR* Why) const
+{
+	using namespace XGearTuning;
+	for (int32 i = 0; i < V77::TierN; ++i)
+	{
+		const int32 Kind = FMath::Clamp(KsTierKind[i], 0, V113::KsKindN - 1);
+		float Base = float(V113::KsCostOf(Kind));
+		if (GXGearKsCostProbe != 0 && Kind == V113::KsKindN - 1) { Base = float(V113::KsProbeCost); }
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KSCOST] %s 段%d ｜ 中身 **%s**（種別 %d）｜ 定価 **%.0fpt**"
+		            " ｜ 実効 **%.2fpt**%s ｜ 陰性対照=%d"),
+		       Why, i + 1, XGearKsTierName(Kind), Kind, Base, KsTierCostEff(i),
+		       (RevengeT > 0.f) ? TEXT("（報復割引中）") : TEXT(""), GXGearKsCostProbe);
+	}
 }
 
 void AXGearPawn::NoteKsReceived()
@@ -8889,7 +8972,9 @@ bool AXGearPawn::TryFireTier(int32 Tier, const TCHAR* Why)
 }
 
 // 🔴 v79 / docs/63 §5: ストアの並べ替え。段 A と段 B の中身を入れ替える。
-//   🔴 コストは**段に紐づく**ので、入れ替えると使用可否がそのまま変わる（= 検証点）。
+// 🔴 v113 / docs/65 §2.1 改訂: コストは**中身に紐づく**ので、入れ替えると
+//   「値段が段と一緒に動く」のではなく「値段が中身に付いて移動する」。
+//   ログは**入れ替えた後の実効コスト**を出す（段の定価表はもう存在しない）。
 void AXGearPawn::StoreSwap(int32 A, int32 B, const TCHAR* Why)
 {
 	using namespace XGearTuning;
@@ -8899,8 +8984,8 @@ void AXGearPawn::StoreSwap(int32 A, int32 B, const TCHAR* Why)
 	KsTierKind[B] = Tmp;
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[STORE] 並べ替え: 段%d(%.0fpt)=**%s** ↔ 段%d(%.0fpt)=**%s**（%s）"),
-	       A + 1, float(V77::TierCost[A]), XGearKsTierName(KsTierKind[A]),
-	       B + 1, float(V77::TierCost[B]), XGearKsTierName(KsTierKind[B]), Why);
+	       A + 1, KsTierCostEff(A), XGearKsTierName(KsTierKind[A]),
+	       B + 1, KsTierCostEff(B), XGearKsTierName(KsTierKind[B]), Why);
 }
 
 // §2.3 執行されると**現在 pt の半分**を死体オーブとして落とす（溜め込みは賭け）

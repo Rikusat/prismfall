@@ -69,6 +69,26 @@ private:
 	int32 HudIconN = 0;
 	float HudStateLogT = 0.f;
 	float StoreHoverLogT = 0.f;   // v91: ホバー実測の 1Hz census
+	// 🔴 v113 / docs/65 §1.3: **重なりは実測から逆算して解く**（v92 の作法）。
+	//   ストアで描いた「インク」（文字 / 画像）の矩形を全部集めて、交差を数える。
+	//   🔴 セルの枠と強調は**領域を厳密に分割**しているので構造的に重ならない
+	//      → 測る対象は「セルからはみ出し得るもの」= 文字と画像だけにしてある。
+	struct FXGearUiBox
+	{
+		float X = 0.f, Y = 0.f, W = 0.f, H = 0.f;
+		FString Tag;
+	};
+	TArray<FXGearUiBox> StoreBoxes;
+	float StoreLayoutLogT = 0.f;
+	// 🔴 v113: ストアは**全画面だが最前面ではない**。DrawStore(1304 行) の**後**に
+	//   HP パネル / セッションバー / レーダー / アクション列 / ゲージが重ねて描かれる。
+	//   → 「ストア内だけ」を測る検査は**Ric が見る量を測れていない**（docs/40 §0 と同型）。
+	//   実際 v113 の初回実写で「試合は進行中」の帯がレーダーに重なっていたのに
+	//   ストア内の重なりは 0 件だった。**常設 HUD も障害物として測る。**
+	//   各描画関数が自分の外形を Next へ入れ、フレーム末に確定させる
+	//   （DrawStore は 1 フレーム前の確定値を読む = 幾何は静的なので一致する）。
+	TArray<FXGearUiBox> HudBlockBoxes, HudBlockNext;
+	void NoteHudBlock(float X, float Y, float W, float H, const TCHAR* Tag);
 
 	// レーダー座標変換（ワールド cm → レーダー内 px。自機の向きが常に上）
 	bool RadarProject(const FVector& WorldCm, const FVector& SelfCm, float SelfYaw,

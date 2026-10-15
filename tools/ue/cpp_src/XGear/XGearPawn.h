@@ -386,6 +386,9 @@ public:
 
 	void AddKsPt(float Pt, const TCHAR* Why);     // §2.1 獲得
 	float KsTierCostEff(int32 Tier) const;        // §4(a) 割引込みのコスト
+	// 🔴 v113 / docs/65 §2.1: 価格表（段 → 中身 → 定価 / 実効）を engine 自身が出す
+	void LogKsPriceTable(const TCHAR* Why) const;
+	int32 StoreHoverPool = -1;   // v113: 下段タイル（選べるもの全て）のホバー中の**中身**
 	bool TryFireTier(int32 Tier, const TCHAR* Why);  // §3.2 発射（統一キー）
 	float KsDropOnExecuted();                     // §2.3 半分を落とす（戻り = 落とした pt）
 	void NoteKsReceived();                        // §4(a) 受けた側に割引を付ける

@@ -6,7 +6,7 @@
 
 B 群（6 項目 / docs/63）:
   B-a pt の収支（獲得・消費・落とした分が一致。**種別を分けて計上**）
-  B-b 段のコストが段に紐づく（ストアで入れ替えると使用可否が変わる）
+  B-b 🔴 **v113 改訂** = コストは**中身**に紐づく（docs/65 §2.1）。判定は xgear_store_check.py S-5 が担当
   B-c 報復割引（受けた直後のコストが −30%）
   B-d 累計連動の強化が消費で減らない（バースト段・速度）
   B-e 執行で**現在 pt の半分**が落ちる
@@ -76,35 +76,54 @@ else:
     add("B-a pt の収支", True, "⚠ **判定不能** — [KSPT-LEDGER] が 0 行（旧ビルド）", judged=False)
     add("B-d 累計は消費で減らない", True, "⚠ 判定不能", judged=False)
 
-# ── B-b: 段のコストが段に紐づく ───────────────────────────────
-refl = re.findall(r"\[STORE\] 反映確認 段(\d+): コスト \*\*([\d\.]+)pt\*\* / 中身 \*\*(.+?)\*\*", T)
-if refl:
-    # 同じ段番号に複数の中身が出ていれば「入れ替えが反映されている」
-    bykind = {}
-    for ti, cost, kind in refl:
-        bykind.setdefault(ti, set()).add(kind)
-    swapped = any(len(v) > 1 for v in bykind.values())
-    # コストは段に紐づく = 同じ段番号なら常に同じコスト
-    bycost = {}
-    for ti, cost, kind in refl:
-        bycost.setdefault(ti, set()).add(cost)
-    stable = all(len(v) == 1 for v in bycost.values())
-    add("B-b コストは段に紐づく", stable,
-        "段ごとのコストが一意 %s / 中身の入れ替わり %s（%d 行）"
-        % ("✅" if stable else "🔴", "あり" if swapped else "なし", len(refl)))
+# ── B-b: 🔴 v113 改訂 — コストは**中身**に紐づく（docs/65 §2.1）────────
+#   旧 = 「同じ段番号なら常に同じコスト」。v113 で**この不変条件は無効**になった
+#   （並べ替えで値段が動くのは「順番を決める自由」ではないという裁定）。
+#   判定本体は xgear_store_check.py の S-5（価格表 [KSCOST] + 段の移動 + 陰性対照）。
+#   🔴 ここで同じ判定を書き直すと**二重実装になって片方だけ古くなる**ので、
+#      本ツールは「入れ替えが反映されていること」だけを見る（経路の実在）。
+#   🔴 「反映された」は**前後の価格表を突き合わせて**測る（v113 で engine が両方出す）。
+#      1 時点の表だけでは「同じ段に別の中身が出た」を観測できない（= 自分で踏んだ）。
+tbl = {}
+for why, ti, kind in re.findall(r"\[KSCOST\] (.+?) 段(\d+) ｜ 中身 \*\*(.+?)\*\*（種別", T):
+    tbl.setdefault(why, {})[int(ti)] = kind
+before, after = tbl.get("並べ替え前"), tbl.get("並べ替え後")
+if before and after:
+    moved = [ti for ti in before if after.get(ti) and after[ti] != before[ti]]
+    add("B-b 並べ替えが反映される", len(moved) >= 2,
+        "**分母 = 前後で比べられた段 %d**（前 %d 行 / 後 %d 行）→ 中身が変わった段 **%d**"
+        "（例 段%s: %s → %s）"
+        "｜ 🔴 コストの帰属は **xgear_store_check.py S-5** が担当（v113 改訂）"
+        % (len(set(before) & set(after)), len(before), len(after), len(moved),
+           moved[0] if moved else "-", before.get(moved[0], "-") if moved else "-",
+           after.get(moved[0], "-") if moved else "-"))
 else:
-    add("B-b コストは段に紐づく", True, "⚠ **判定不能** — [STORE] 反映確認が 0 行", judged=False)
+    add("B-b 並べ替えが反映される", True,
+        "⚠ **判定不能** — [KSCOST] の「並べ替え前/後」が揃っていない"
+        "（`xgear.StoreSwap 17` を流すこと）", judged=False)
 
 # ── B-c: 報復割引（−30%）──────────────────────────────────
-TIER_COST = [2.0, 4.0, 6.0, 8.0, 11.0, 15.0]
-rev_fire = [(int(ti), float(cost)) for _, ti, _, cost, rev, _ in fire if "報復割引" in rev]
-if rev_fire:
-    okr = all(abs(c - TIER_COST[t - 1] * 0.70) < 0.06 for t, c in rev_fire
-              if 1 <= t <= len(TIER_COST))
+# 🔴 v113: 定価表の**ハードコードを廃止**（v106 で 7 段になったのに 6 件のままだった =
+#   段7 の割引が黙って判定から外れていた。docs/56 §3-D の型）。
+#   engine が出す価格表 [KSCOST] から **中身 → 定価** を引く（v101「engine の値を読む」）。
+price = {}
+for kind, base in re.findall(r"\[KSCOST\] .+? 中身 \*\*(.+?)\*\*（種別 \d+）"
+                             r"｜ 定価 \*\*([\d\.]+)pt\*\*", T):
+    price[kind] = float(base)
+rev_fire = [(int(ti), kind, float(cost)) for _, ti, kind, cost, rev, _ in fire
+            if "報復割引" in rev]
+known = [x for x in rev_fire if x[1] in price]
+if known:
+    okr = all(abs(c - price[k] * 0.70) < 0.06 for _, k, c in known)
     add("B-c 報復割引 −30%", okr,
-        "割引発射 %d 件（例 段%d コスト %.1f / 定価 %.1f → 期待 %.1f）"
-        % (len(rev_fire), rev_fire[0][0], rev_fire[0][1],
-           TIER_COST[rev_fire[0][0] - 1], TIER_COST[rev_fire[0][0] - 1] * 0.7))
+        "割引発射 %d 件（**分母 = 定価が判っている %d 件**）/ 例 段%d %s コスト %.2f"
+        " / 定価 %.1f → 期待 %.2f"
+        % (len(rev_fire), len(known), known[0][0], known[0][1], known[0][2],
+           price[known[0][1]], price[known[0][1]] * 0.7))
+elif rev_fire:
+    add("B-c 報復割引 −30%", True,
+        "⚠ **判定不能** — 割引発射 %d 件あるが [KSCOST] 価格表が無く定価を引けない"
+        % len(rev_fire), judged=False)
 else:
     add("B-c 報復割引 −30%", True,
         "⚠ **判定不能** — このランで割引つきの発射が 0 件", judged=False)

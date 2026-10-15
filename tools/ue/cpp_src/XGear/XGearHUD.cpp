@@ -4,6 +4,7 @@
 // v77 docs/63 §3.1: 段に載るものの名前（XGearPawn.cpp に実体）
 extern const TCHAR* XGearKsTierName(int32 K);
 extern const TCHAR* XGearKsTierDesc(int32 K);   // v92 / docs/64 §4(b): 一行の効果説明
+extern int32 XGearStoreSynthN();                // v113 / docs/65 §1.2: 合成件数（0=実件数）
 
 // v92: DrawActionBar（B ストアの添え書き）から参照するので**ファイル上部**へ移した
 static int32 GXGearGaugePos = 1;   // 0=中央下部 / 1=右下（既定）/ 2=左下 / 3=右中
@@ -52,6 +53,16 @@ static FAutoConsoleVariableRef CVarXGearRadarRank1(
 	TEXT("1 = show the rank-1 player on radar (depends on docs/30 ruling K-2), 0 = off (default)"));
 
 static FColor CyanC(uint8 A = 255) { return FColor(UI_CyanR, UI_CyanG, UI_CyanB, A); }
+
+// 🔴 v113 / docs/56: **重なり検査の陰性対照**（既定 0）。
+//   「重なり 0 件」は、検出器が壊れていても同じ値を返す（docs/56 §3-D = 空振りの合格）。
+//   1 = 「試合は進行中」の帯を**v112 までの右端位置**へ戻す。
+//   そこはレーダーの真下であり、実際に踏まれていた位置なので、
+//   **検出器が生きていれば必ず ≥1 件を報告する**（報告しなければ検査の方が壊れている）。
+static int32 GXGearStoreLapProbe = 0;
+static FAutoConsoleVariableRef CVarXGearStoreLapProbe(
+	TEXT("xgear.StoreLapProbe"), GXGearStoreLapProbe,
+	TEXT("v113: 検査専用 — 進行中の帯を旧位置（右端 = レーダーの下）へ戻す陰性対照"), ECVF_Cheat);
 static FColor AmberC(uint8 A = 255) { return FColor(UI_AmberR, UI_AmberG, UI_AmberB, A); }
 static FColor WarnC(uint8 A = 255) { return FColor(UI_WarnR, UI_WarnG, UI_WarnB, A); }
 
@@ -133,6 +144,7 @@ void AXGearHUD::DrawStatusPanel(AXGearPawn* P)
 	const float RowH = 16.f;
 	const float H = 26.f + RowH * 3.f + 22.f;
 	DrawPanel(X, Y, W, H);
+	NoteHudBlock(X, Y, W, H, TEXT("HP パネル"));
 
 	// ヘッダ: ロゴ + X-GEAR（参考画像の 1 行目）
 	DrawRect(FLinearColor(CyanC(60)), X + 8, Y + 8, 10, 10);
@@ -188,6 +200,7 @@ void AXGearHUD::DrawSessionBar(AXGearPawn* P)
 	const float CX = Canvas->SizeX * 0.5f;
 	const float W = 260.f, H = 30.f;
 	DrawPanel(CX - W * 0.5f, UI_Margin - 6.f, W, H);
+	NoteHudBlock(CX - W * 0.5f, UI_Margin - 6.f, W, H, TEXT("セッションバー"));
 
 	const float Rem = VS ? VS->SessionRemaining() : -1.f;
 	const FString T = Rem < 0.f ? FString(TEXT("--:--"))
@@ -280,6 +293,8 @@ void AXGearHUD::DrawRadar(AXGearPawn* P)
 		const float hw = FMath::Sqrt(FMath::Max(UI_RadarR * UI_RadarR - dy * dy, 0.f));
 		DrawRect(FLinearColor(0.02f, 0.03f, 0.05f, UI_PanelAlpha), CX - hw, CY + dy, hw * 2.f, 3.f);
 	}
+	NoteHudBlock(CX - UI_RadarR, CY - UI_RadarR, UI_RadarR * 2.f, UI_RadarR * 2.f,
+	             TEXT("レーダー"));
 	DrawRing(CX, CY, UI_RadarR, CyanC(), UI_LineAlpha);
 	DrawRing(CX, CY, UI_RadarR * 0.66f, CyanC(), 0.18f, 32);
 	DrawRing(CX, CY, UI_RadarR * 0.33f, CyanC(), 0.18f, 28);
@@ -506,7 +521,10 @@ enum EXGearVerb : int32
 	VB_Shot = 0, VB_Net, VB_Tier, VB_TierSel, VB_Store,
 	VB_Shield, VB_Blackout, VB_Flare, VB_Lock,
 	VB_Boost, VB_Dash, VB_Brake, VB_Drift,
-	VB_RearView, VB_ViewReset
+	VB_RearView, VB_ViewReset,
+	// 🔴 v113 / docs/65 §2.2: キルストリーク 7 種のアイコン（**手続きで描く** = 新規アセット不要）。
+	//   32 始まりにして既存の動詞と**番号空間を分ける**（足しても衝突しない）。
+	VB_KS0 = 32
 };
 
 void AXGearHUD::DrawVerbGlyph(int32 Verb, float CX, float CY, float R, const FColor& C, float A)
@@ -606,6 +624,58 @@ void AXGearHUD::DrawVerbGlyph(int32 Verb, float CX, float CY, float R, const FCo
 		Ln(-0.55f, -0.10f, -0.55f, 0.62f); Ln(-0.55f, 0.62f, -0.86f, 0.24f);
 		Ln(-0.55f, 0.62f, -0.24f, 0.24f);
 		break;
+	// ── 🔴 v113: キルストリーク 7 種（VB_KS0 + 中身）─────────────────
+	case VB_KS0 + 0:     // ブレード = 前方の扇 + 2 枚の刃
+		Ln(-0.70f, 0.60f, 0.70f, 0.60f, 0.6f);
+		Ln(-0.75f, -0.10f, -0.30f, -0.60f); Ln(-0.30f, -0.60f, 0.30f, -0.60f);
+		Ln(0.30f, -0.60f, 0.75f, -0.10f);
+		Ln(0.f, 0.45f, -0.35f, -0.35f); Ln(0.f, 0.45f, 0.35f, -0.35f);
+		break;
+	case VB_KS0 + 1:     // マッシュ = 壁 + 押し出す矢
+		Ln(-0.30f, -0.80f, -0.30f, 0.80f); Ln(0.05f, -0.80f, 0.05f, 0.80f);
+		Ln(-0.30f, -0.80f, 0.05f, -0.80f); Ln(-0.30f, 0.80f, 0.05f, 0.80f);
+		Ln(0.25f, 0.f, 0.80f, 0.f, 0.8f); Ln(0.80f, 0.f, 0.52f, -0.24f, 0.8f);
+		Ln(0.80f, 0.f, 0.52f, 0.24f, 0.8f);
+		break;
+	case VB_KS0 + 2:     // セントリーガン = 三脚 + 銃身
+		Ln(-0.65f, 0.78f, 0.f, 0.10f); Ln(0.65f, 0.78f, 0.f, 0.10f);
+		Ln(0.f, 0.78f, 0.f, 0.10f, 0.6f);
+		Ln(-0.32f, -0.22f, 0.26f, -0.22f); Ln(-0.32f, -0.22f, -0.32f, 0.12f);
+		Ln(0.26f, -0.22f, 0.26f, 0.12f); Ln(-0.32f, 0.12f, 0.26f, 0.12f);
+		Ln(0.26f, -0.06f, 0.86f, -0.06f, 0.8f);
+		break;
+	case VB_KS0 + 3:     // 4WayGun = 中心から水平 4 方向
+		Ln(0.f, 0.f, 0.f, -0.82f); Ln(0.f, -0.82f, -0.18f, -0.54f); Ln(0.f, -0.82f, 0.18f, -0.54f);
+		Ln(0.f, 0.f, 0.f, 0.82f);  Ln(0.f, 0.82f, -0.18f, 0.54f);  Ln(0.f, 0.82f, 0.18f, 0.54f);
+		Ln(0.f, 0.f, -0.82f, 0.f); Ln(-0.82f, 0.f, -0.54f, -0.18f); Ln(-0.82f, 0.f, -0.54f, 0.18f);
+		Ln(0.f, 0.f, 0.82f, 0.f);  Ln(0.82f, 0.f, 0.54f, -0.18f);  Ln(0.82f, 0.f, 0.54f, 0.18f);
+		break;
+	case VB_KS0 + 4:     // フォックスハウンド = 走る四足 + 尖った耳
+		Ln(-0.78f, 0.05f, -0.28f, -0.12f); Ln(-0.28f, -0.12f, 0.34f, -0.12f);
+		Ln(0.34f, -0.12f, 0.64f, -0.36f);
+		Ln(0.64f, -0.36f, 0.78f, -0.62f, 0.8f); Ln(0.64f, -0.36f, 0.48f, -0.60f, 0.8f);
+		Ln(-0.28f, -0.12f, -0.44f, 0.56f); Ln(0.06f, -0.12f, -0.02f, 0.62f);
+		Ln(0.30f, -0.12f, 0.44f, 0.56f);
+		Ln(-0.78f, 0.05f, -0.88f, -0.46f, 0.7f);
+		break;
+	case VB_KS0 + 5:     // 不死鳥 = V 字の翼 + 下向きの光条
+		Ln(-0.86f, -0.46f, -0.26f, -0.06f); Ln(-0.26f, -0.06f, 0.26f, -0.06f);
+		Ln(0.26f, -0.06f, 0.86f, -0.46f);
+		Ln(-0.26f, -0.06f, 0.f, 0.26f, 0.7f); Ln(0.26f, -0.06f, 0.f, 0.26f, 0.7f);
+		Ln(0.f, 0.30f, -0.34f, 0.86f, 0.55f); Ln(0.f, 0.30f, 0.f, 0.86f, 0.55f);
+		Ln(0.f, 0.30f, 0.34f, 0.86f, 0.55f);
+		break;
+	case VB_KS0 + 6:     // 這い寄る鎖 = 波打つ環の列（地を這う）
+	{
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const float x = -0.75f + 0.50f * float(i);
+			const float y = (i % 2 == 0) ? -0.18f : 0.22f;
+			Ln(x, y, x + 0.20f, y - 0.22f, 0.8f); Ln(x + 0.20f, y - 0.22f, x + 0.40f, y, 0.8f);
+			Ln(x + 0.40f, y, x + 0.20f, y + 0.22f, 0.8f); Ln(x + 0.20f, y + 0.22f, x, y, 0.8f);
+		}
+		break;
+	}
 	case VB_ViewReset:   // 視点リセット = 照準を中心へ戻す
 		Ln(0.f, -0.82f, 0.f, -0.36f); Ln(0.f, 0.36f, 0.f, 0.82f);
 		Ln(-0.82f, 0.f, -0.36f, 0.f); Ln(0.36f, 0.f, 0.82f, 0.f);
@@ -877,6 +947,7 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	                  / float(V89::HudN);
 	float X = UI_Margin;
 	const float Y = SH - SH * V89::HudBotFrac - S;
+	NoteHudBlock(UI_Margin, Y, SW * V89::HudRowWFrac, S, TEXT("アクション列"));
 
 	auto RejF = [P](const TCHAR* K) -> float
 	{
@@ -1259,6 +1330,9 @@ void AXGearHUD::DrawHUD()
 	DrawWarnings(P);
 	DrawShotGauge(P);    // v35 §3（docs/36）: スピードメーター型 射撃ゲージ
 	DrawCrosshair(P);    // v35 §1: カーソル照準の照星（画面中央 = 弾の飛ぶ先の真実）
+	// 🔴 v113: 常設 HUD の外形を確定（次フレームの DrawStore が障害物として読む）
+	HudBlockBoxes = MoveTemp(HudBlockNext);
+	HudBlockNext.Reset();
 	DrawMarked(P);       // v58 §4c: MARKED の最小 HUD（縮むリング + 脈動音 + 文字）
 	DrawGearSelect(P);   // 🔴 v40 §3: リスポーン/開始の機体選択（名 + 三軸バー・数字キーで選択）
 
@@ -1325,61 +1399,144 @@ static float GXGearStoreHoverY = 0.f;
 static FAutoConsoleVariableRef CVarXGearStoreHoverY(
 	TEXT("xgear.StoreHoverY"), GXGearStoreHoverY, TEXT("v91: ホバー検証の Y（画面比）"), ECVF_Cheat);
 
+// 🔴 v113: 常設 HUD の外形を記録する（ストアとの重なりを測るため）。
+void AXGearHUD::NoteHudBlock(float X, float Y, float W, float H, const TCHAR* Tag)
+{
+	HudBlockNext.Add({ X, Y, W, H, FString(Tag) });
+}
+
+// 🔴 v113 / docs/65 §1.2: **件数を決め打ちしない**。N 件を領域へ「割って」並べる。
+//   セルは領域を**厳密に分割**するので、セル同士は構造的に重ならない。
+//   入り切らないときはセルを潰すのではなく**ページを増やす**（v111 の「8 件で限界」の再発防止）。
+struct FXGearGrid
+{
+	int32 Cols = 1, Rows = 1, PerPage = 1, Pages = 1, Page = 0, First = 0, Count = 0;
+	float CW = 0.f, CH = 0.f;
+	void Cell(int32 Slot, float X, float Y, float& OX, float& OY) const
+	{
+		OX = X + CW * float(Slot % Cols);
+		OY = Y + CH * float(Slot / Cols);
+	}
+};
+static FXGearGrid XGearLayoutGrid(int32 N, float W, float H, float MinCW, float MinCH, int32 Focus)
+{
+	FXGearGrid G;
+	N = FMath::Max(1, N);
+	G.Cols = FMath::Max(1, FMath::FloorToInt(W / FMath::Max(1.f, MinCW)));
+	G.Rows = FMath::Max(1, FMath::FloorToInt(H / FMath::Max(1.f, MinCH)));
+	G.PerPage = G.Cols * G.Rows;
+	G.Pages = FMath::DivideAndRoundUp(N, G.PerPage);
+	G.Page = (Focus >= 0) ? FMath::Clamp(Focus / G.PerPage, 0, G.Pages - 1) : 0;
+	G.First = G.Page * G.PerPage;
+	G.Count = FMath::Clamp(N - G.First, 1, G.PerPage);
+	// 入り切るときはセルを**大きく**する（必要な列数・行数まで縮める）
+	G.Cols = FMath::Min(G.Cols, G.Count);
+	G.Rows = FMath::Max(1, FMath::DivideAndRoundUp(G.Count, G.Cols));
+	G.CW = W / float(G.Cols);
+	G.CH = H / float(G.Rows);
+	return G;
+}
+
 void AXGearHUD::DrawStore(AXGearPawn* P)
 {
 	using namespace XGearTuning;
 	if (!P || !P->bStoreOpen || !Canvas) { return; }
-	// 🔴 v92 / docs/64 §4 改訂（Ric 実走 = ストアが分かりにくい）:
-	//   (a) 「不足」の赤を 6 行に並べない — コストは**中立色のピル**、買えない行は**暗くするだけ**。
-	//       赤は**1 箇所（あと何 pt か）に集約**する。
-	//   (b) 各キルストリークに**一行の効果説明**を付ける（名前とコストだけにしない）。
-	//   (c) 機体にも**選ぶ理由**（速度 / 網 / 射程の 3 軸バー + 一行）を付ける。
-	//   (d) 中央 EQUIPPED にセット中のものを**大きく**まとめる。
-	//   (e) 見出しを下げて HP パネルとの重なりを解消。
-	//   (f) 背景をさらに落として文字を読めるようにする（ただし「試合は進行中」は目立つまま）。
+	// 🔴 v113 / docs/65 §1.3・§2.2 = ストアの作り直し（Ric 実走の 3 件を先に名指しする）:
+	//   ① **左列の文字の重なり** — 7 行 × `StoreRowHFrac2 0.088` を `StoreTopFrac2 0.235` から
+	//      並べると下端が **0.835** になり、ALL KEYS の見出し（**0.760**）と区切り線（0.786）を
+	//      踏んでいた。6 行で逆算した値に 7 段目を足した時点で溢れていた（v106 の波及）。
+	//   ② **右列の画像の潰れ** — 枠が `ColW*0.24 × GRowH*0.78`（比 ≈ **2.4**）で、
+	//      原画 1024² = 比 1.00 を**枠に合わせて引き伸ばしていた**（アスペクト比を見ていない）。
+	//   ③ **8 件で限界の機体列** — `GRowH *= 7/N` と**行を潰すだけ**だったので、
+	//      N=16 で 1 行 ≈ 28px、N=32 で ≈ 14px になり文字が確実に重なる。
+	//
+	//   処置 = 構成を docs/65 §2.2（CoD の情報設計のみ参照・意匠は複製しない）へ:
+	//     **上段** 装備中の並びを横一列（アイコン + コスト / 左 → 右へ段が上がることが矢印で読める）
+	//     **中央** 選択中を大きく（名 / コスト / 一行の効果 / 発射キー）
+	//     **右**   機体（グリッド・**アスペクト比を保つ**）
+	//     **下段** 選べるもの全てをタイルで（装備中に ● の印）
+	//   増加耐性（§1.2）= 寸法は件数で割り、入り切らなければページを増やす。
+	//   検査は**合成データ**（`xgear.StoreSynthN 16 / 32`）で行う。
 	const float SW = Canvas->SizeX, SH = Canvas->SizeY;
 	UFont* FS = GEngine->GetSmallFont();
 	UFont* FM = GEngine->GetMediumFont();
+	StoreBoxes.Reset();
 
-	// (f) 背景を落とす
+	// (f) 背景を落とす（試合は進行中なので真っ黒にはしない）
 	DrawRect(FLinearColor(0.008f, 0.012f, 0.020f, V92::StoreDimA2), 0.f, 0.f, SW, SH);
 
 	const float MX = SW * V90::StoreMarginXFrac;
-	const float TopY = SH * V92::StoreTopFrac2;          // (e)
-	const float ColGap = SW * V90::StoreColGapFrac;
-	const float ColW = (SW - MX * 2.f - ColGap * 2.f) / 3.f;
-	const float XL = MX, XC = MX + ColW + ColGap, XR = MX + (ColW + ColGap) * 2.f;
+	const float AllW = SW - MX * 2.f;
+	const float PaneGap = AllW * V113::StPaneGap;
+	const float LeftW = (AllW - PaneGap) * V113::StLeftFrac;
+	const float RightW = (AllW - PaneGap) - LeftW;
+	const float XL = MX, XR = MX + LeftW + PaneGap;
 
-	auto Head = [&](float X, const TCHAR* S)
+	// 🔴 文字は**測ってから**描く。記録もここで一括して行う（漏れを作らない）。
+	auto TX = [&](const FString& S, const FColor& C, float X, float Y, UFont* F, const TCHAR* Tag)
 	{
-		DrawText(S, FLinearColor(FColor(255, 215, 120)), X, TopY - SH * 0.040f, FM);
-		DrawLine(X, TopY - SH * 0.013f, X + ColW, TopY - SH * 0.013f,
+		if (S.IsEmpty()) { return; }
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(S, TW, TH, F);
+		DrawText(S, FLinearColor(C), X, Y, F);
+		StoreBoxes.Add({ X, Y, TW, TH, FString(Tag) });
+	};
+	// 入らなければ詰める（入らない語を**そのまま描いて重ねる**ことをしない）
+	auto Fit = [&](const FString& S, float MaxW, UFont* F) -> FString
+	{
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(S, TW, TH, F);
+		if (TW <= MaxW) { return S; }
+		FString Out = S;
+		while (Out.Len() > 1)
+		{
+			Out = Out.Left(Out.Len() - 1);
+			const FString Try = Out + TEXT("…");
+			GetTextSize(Try, TW, TH, F);
+			if (TW <= MaxW) { return Try; }
+		}
+		return FString();
+	};
+	auto Head = [&](float X, float W, float BandTop, const TCHAR* S)
+	{
+		TX(Fit(FString(S), W, FS), FColor(255, 215, 120), X, BandTop - SH * V113::StHeadUp, FS, S);
+		DrawLine(X, BandTop - SH * 0.009f, X + W, BandTop - SH * 0.009f,
 		         FLinearColor(CyanC(110)), 1.f);
 	};
-	// コストの**中立ピル**（買える / 買えないで色を変えない = 赤を散らさない）
-	auto Pill = [&](float X, float Y, float W, float H, const FString& S, float A)
+	// コストの**中立ピル**（買える / 買えないで色を変えない = 赤を散らさない / v92 (a)）
+	auto Pill = [&](float X, float Y, float W, float H, const FString& S, float A, const TCHAR* Tag)
 	{
 		DrawRect(FLinearColor(FColor(38, 48, 66, (uint8)(220 * A))), X, Y, W, H);
 		DrawFrameLine(X, Y, W, H, FColor(120, 140, 172), 0.55f * A);
 		float TW = 0.f, TH = 0.f;
 		GetTextSize(S, TW, TH, FS);
-		DrawText(S, FLinearColor(FColor((uint8)(210 * A + 40), (uint8)(224 * A + 40),
-		                                (uint8)(245 * A + 40))),
-		         X + W * 0.5f - TW * 0.5f, Y + H * 0.5f - TH * 0.5f, FS);
+		// 🔴 v113 で判明した**既存の欠陥**: `(uint8)(224*1.0+40)` = 264 が 8 へ**あふれて**いて、
+		//   A=1.0（= 買える）のときピルの文字が **(250, 8, 29) = 赤**になっていた。
+		//   v92 (a)「コストは中立ピル / 赤は 1 箇所に集約」が**実装で裏切られていた**
+		//   （暗い行 A=0.42 ではあふれないので、実写でも気づきにくい）。→ clamp する。
+		const uint8 CR = (uint8)FMath::Clamp(210.f * A + 40.f, 0.f, 255.f);
+		const uint8 CG = (uint8)FMath::Clamp(224.f * A + 40.f, 0.f, 255.f);
+		const uint8 CB = (uint8)FMath::Clamp(245.f * A + 40.f, 0.f, 255.f);
+		TX(S, FColor(CR, CG, CB), X + W * 0.5f - TW * 0.5f, Y + H * 0.5f - TH * 0.5f, FS, Tag);
 	};
 
-	// (e) 見出し: HP パネルの下へ。「試合は進行中」は (f) の例外として**明るいまま**
-	DrawText(TEXT("STORE"), FLinearColor(FColor(255, 235, 170)), MX, SH * V92::StoreHeadY, FM);
-	DrawText(TEXT("クリックでセット　/　↑↓ と Enter でも可　/　B 閉じる"),
-	         FLinearColor(FColor(170, 180, 205)), MX + SW * 0.060f, SH * (V92::StoreHeadY + 0.006f), FS);
+	// ── 見出し（HP パネルの下 / 「試合は進行中」は (f) の例外で明るいまま）─────
+	TX(TEXT("STORE"), FColor(255, 235, 170), MX, SH * V92::StoreHeadY, FM, TEXT("見出し"));
+	TX(TEXT("クリックでセット　/　↑↓ と Enter でも可　/　B 閉じる"), FColor(170, 180, 205),
+	   MX + SW * 0.060f, SH * (V92::StoreHeadY + 0.006f), FS, TEXT("操作ヒント"));
 	{
+		// 🔴 v113: 右端に置くと**レーダー**（右上・DrawStore の後に重ねて描かれる）に
+		//   踏まれていた（初回実写で確認）。画面中央へ移す = 左のヒント（〜0.33）と
+		//   レーダー（0.79〜）のどちらにも当たらない帯。
 		const FString Live = TEXT("🔴 試合は進行中 — 時間は止まりません");
 		float TW = 0.f, TH = 0.f;
 		GetTextSize(Live, TW, TH, FM);
-		DrawRect(FLinearColor(FColor(90, 20, 24, 210)), SW - MX - TW - 16.f,
+		// 陰性対照が立っているときだけ旧位置（右端）へ戻す
+		const float LX = (GXGearStoreLapProbe != 0) ? (SW - MX - TW - 8.f)
+		                                            : (SW * 0.5f - TW * 0.5f);
+		DrawRect(FLinearColor(FColor(90, 20, 24, 210)), LX - 8.f,
 		         SH * (V92::StoreHeadY - 0.004f), TW + 16.f, TH + 8.f);
-		DrawText(Live, FLinearColor(FColor(255, 210, 200)), SW - MX - TW - 8.f,
-		         SH * V92::StoreHeadY, FM);
+		TX(Live, FColor(255, 210, 200), LX, SH * V92::StoreHeadY, FM, TEXT("進行中"));
 	}
 
 	// マウスのホバー（HUD が矩形の唯一の真実を持つ = v91）
@@ -1395,202 +1552,325 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 	}
 	P->StoreHoverKs = -1;
 	P->StoreHoverGear = -1;
+	P->StoreHoverPool = -1;
 
-	// ── 左: キルストリーク一覧（名 + 効果 + コストのピル）──────────────
-	Head(XL, TEXT("KILLSTREAK"));
-	const float RowH = SH * V92::StoreRowHFrac2;
-	for (int32 k = 0; k < V77::TierN; ++k)
+	// 🔴 件数は registry（= 唯一の真実）。合成検査のときだけ N を差し替える。
+	const int32 NTierReal = V77::TierN;
+	const int32 NKindReal = V113::KsKindN;
+	const int32 NGearReal = FMath::Max(1, XGearProfiles::Num());
+	const int32 Synth = XGearStoreSynthN();
+	const int32 NTier = (Synth > 0) ? Synth : NTierReal;
+	const int32 NKind = (Synth > 0) ? Synth : NKindReal;
+	const int32 NGear = (Synth > 0) ? Synth : NGearReal;
+
+	auto PageTag = [&](const FXGearGrid& G, float X, float Y, float W, const TCHAR* Tag)
 	{
-		const float RY = TopY + RowH * k;
-		if (bMouse && MsX >= XL && MsX <= XL + ColW
-		    && MsY >= RY - RowH * 0.08f && MsY <= RY + RowH * 0.84f)
+		if (G.Pages <= 1) { return; }
+		const FString S = FString::Printf(TEXT("◀ %d / %d ▶"), G.Page + 1, G.Pages);
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(S, TW, TH, FS);
+		const float TagY = Y - SH * V113::StHeadUp;
+		float RX = X + W - TW;
+		// 🔴 右上の予約域（レーダー）に入るなら左へ逃がす。
+		//   推測で避けるのではなく、[STORE-HUDLAP] が検出した位置に合わせて予約してある。
+		if (TagY < SH * V113::StSafeTopFrac)
 		{
-			P->StoreHoverKs = k;
+			RX = FMath::Min(RX, SW * V113::StSafeRightFrac - TW);
 		}
-		const bool bHov = (P->StoreHoverKs == k);
-		const bool bSet = (P->KsTierSel == k);
-		const float Cost = P->KsTierCostEff(k);
-		const bool bAfford = (P->KsPtCur >= Cost);
-		// (a) 買えない行は**暗くするだけ**（赤を置かない）
-		const float A = bAfford ? 1.f : 0.42f;
-		if (bHov)
+		TX(S, FColor(150, 215, 255), RX, TagY, FS, Tag);
+	};
+
+	// ══ 上段: 装備中の並び（横一列 / 左 → 右へ段が上がる）══════════════
+	const float RowY = SH * V113::StRowTop, RowH = SH * V113::StRowH;
+	Head(XL, AllW, RowY, TEXT("LOADOUT — 装備中の並び（左 → 右へ段が上がる）"));
+	const FXGearGrid GR = XGearLayoutGrid(NTier, AllW, RowH, SW * V113::StRowMinCW, RowH,
+	                                      P->KsTierSel);
+	PageTag(GR, XL, RowY, AllW, TEXT("上段ページ"));
+	for (int32 s = 0; s < GR.Count; ++s)
+	{
+		const int32 Idx = GR.First + s;
+		const int32 Tr = Idx % NTierReal;                     // 合成時は実データを巻く
+		const int32 Kind = FMath::Clamp(P->KsTierKind[Tr], 0, V113::KsKindN - 1);
+		float CX = 0.f, CY = 0.f;
+		GR.Cell(s, XL, RowY, CX, CY);
+		const float Pad = FMath::Min(GR.CW, GR.CH) * V113::StCellPad;
+		const float IW = GR.CW - Pad * 2.f, IH = GR.CH - Pad * 2.f;
+		if (bMouse && MsX >= CX && MsX <= CX + GR.CW && MsY >= CY && MsY <= CY + GR.CH)
 		{
-			DrawRect(FLinearColor(FColor(235, 245, 255, 26)), XL, RY - RowH * 0.08f, ColW, RowH * 0.90f);
+			P->StoreHoverKs = Tr;
 		}
-		else if (bSet)
-		{
-			DrawRect(FLinearColor(FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB, 40)),
-			         XL, RY - RowH * 0.08f, ColW, RowH * 0.90f);
-		}
-		DrawFrameLine(XL, RY - RowH * 0.08f, ColW, RowH * 0.90f,
+		const bool bHov = (P->StoreHoverKs == Tr);
+		const bool bSet = (P->KsTierSel == Tr);
+		const float Cost = P->KsTierCostEff(Tr);
+		const float A = (P->KsPtCur >= Cost) ? 1.f : 0.42f;
+		if (bHov)       { DrawRect(FLinearColor(FColor(235, 245, 255, 26)), CX + Pad, CY + Pad, IW, IH); }
+		else if (bSet)  { DrawRect(FLinearColor(FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB, 44)),
+		                           CX + Pad, CY + Pad, IW, IH); }
+		DrawFrameLine(CX + Pad, CY + Pad, IW, IH,
 		              bHov ? FColor(235, 245, 255)
 		                   : (bSet ? FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB) : CyanC()),
 		              bHov ? 1.f : (bSet ? 0.90f : 0.22f));
-		DrawText(FString::Printf(TEXT("%s%s"), bSet ? TEXT("● ") : TEXT("   "),
-		                         XGearKsTierName(P->KsTierKind[k])),
-		         FLinearColor(FColor((uint8)(255 * A), (uint8)(235 * A), (uint8)(180 * A))),
-		         XL + ColW * 0.05f, RY + RowH * 0.08f, FM);
-		// (b) 一行の効果説明
-		DrawText(XGearKsTierDesc(P->KsTierKind[k]),
-		         FLinearColor(FColor((uint8)(165 * A), (uint8)(178 * A), (uint8)(202 * A))),
-		         XL + ColW * 0.05f, RY + RowH * 0.44f, FS);
-		// (a) コストは中立ピル
-		Pill(XL + ColW * 0.80f, RY + RowH * 0.16f, ColW * 0.16f, RowH * 0.34f,
-		     FString::Printf(TEXT("%.0f pt"), Cost), A);
+		// アイコン（手続き描画 = 新規アセットに依存しない / docs/64 §3）
+		const float GR_ = FMath::Min(IW, IH) * 0.26f;
+		DrawVerbGlyph(32 + Kind, CX + Pad + IW * 0.5f, CY + Pad + IH * 0.36f, GR_,
+		              bSet ? FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB)
+		                   : FColor((uint8)(210 * A), (uint8)(226 * A), (uint8)(248 * A)), 1.f);
+		// コスト（セルの下側）
+		Pill(CX + Pad + IW * 0.16f, CY + Pad + IH * 0.70f, IW * 0.68f, IH * 0.24f,
+		     FString::Printf(TEXT("%.0f pt"), Cost), A, TEXT("上段コスト"));
+		// 段番号（左上の隅・小さく）
+		TX(FString::Printf(TEXT("%d"), Idx + 1), FColor(128, 146, 176),
+		   CX + Pad + IW * 0.06f, CY + Pad + IH * 0.04f, FS, TEXT("段番号"));
+	}
+	// 🔴「左 → 右へ段が上がる」を矢印で読ませる（帯の下端に沿う 1 本 + 昇る目盛）
+	{
+		const float AY = RowY + RowH - 1.f;
+		DrawLine(XL, AY, XL + AllW, AY, FLinearColor(CyanC(90)), 1.f);
+		DrawLine(XL + AllW, AY, XL + AllW - RowH * 0.16f, AY - RowH * 0.10f,
+		         FLinearColor(CyanC(140)), 1.6f);
+		DrawLine(XL + AllW, AY, XL + AllW - RowH * 0.16f, AY + RowH * 0.10f,
+		         FLinearColor(CyanC(140)), 1.6f);
+		for (int32 s = 0; s < GR.Count; ++s)
+		{
+			const float K = (GR.Count > 1) ? float(s) / float(GR.Count - 1) : 1.f;
+			const float TXx = XL + GR.CW * (float(s % GR.Cols) + 0.5f);
+			DrawLine(TXx, AY, TXx, AY - RowH * (0.04f + 0.10f * K), FLinearColor(CyanC(110)), 1.f);
+		}
 	}
 
-	// ── 中央: EQUIPPED（大きく / 効果 / 発射キー / pt の進捗）──────────
-	Head(XC, TEXT("EQUIPPED"));
+	// ══ 中央: 選択中を大きく ══════════════════════════════════════
+	const float MidY = SH * V113::StMidTop, MidH = SH * V113::StMidH;
+	Head(XL, LeftW, MidY, TEXT("SELECTED — 選択中（G で発射）"));
 	{
-		const int32 Sel = FMath::Clamp(P->KsTierSel, 0, V77::TierN - 1);
+		const int32 Sel = FMath::Clamp(P->KsTierSel, 0, NTierReal - 1);
+		const int32 Kind = FMath::Clamp(P->KsTierKind[Sel], 0, V113::KsKindN - 1);
 		const float Cost = P->KsTierCostEff(Sel);
 		const bool bUsable = (P->KsPtCur >= Cost);
-		const float CY = TopY + SH * 0.030f;
-		DrawText(XGearKsTierName(P->KsTierKind[Sel]), FLinearColor(FColor(255, 240, 190)),
-		         XC + ColW * 0.05f, CY, FM);
-		DrawText(XGearKsTierDesc(P->KsTierKind[Sel]), FLinearColor(FColor(190, 202, 226)),
-		         XC + ColW * 0.05f, CY + SH * 0.042f, FS);
-		DrawText(TEXT("G キーで発射"), FLinearColor(FColor(140, 230, 255)),
-		         XC + ColW * 0.05f, CY + SH * 0.072f, FM);
-		// pt の進捗（棒はセット中のコストに対する充足。色は中立〜シアン）
-		const float BY = CY + SH * 0.125f;
-		const float BW = ColW * 0.90f, BH = SH * 0.028f;
-		DrawBar(XC + ColW * 0.05f, BY, BW, BH,
-		        Cost > 0.f ? FMath::Clamp(P->KsPtCur / Cost, 0.f, 1.f) : 1.f,
+		DrawRect(FLinearColor(FColor(14, 20, 32, 190)), XL, MidY, LeftW, MidH);
+		DrawFrameLine(XL, MidY, LeftW, MidH, FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB), 0.70f);
+		// 大きいアイコン（左）
+		const float BigR = MidH * 0.30f;
+		DrawVerbGlyph(32 + Kind, XL + MidH * 0.42f, MidY + MidH * 0.44f, BigR,
+		              FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB), 1.f);
+		const float TXx = XL + MidH * 0.84f;
+		const float TW_ = LeftW - (MidH * 0.84f) - LeftW * 0.04f;
+		TX(Fit(FString(XGearKsTierName(Kind)), TW_, FM), FColor(255, 240, 190),
+		   TXx, MidY + MidH * 0.09f, FM, TEXT("選択中の名"));
+		TX(Fit(FString(XGearKsTierDesc(Kind)), TW_, FS), FColor(190, 202, 226),
+		   TXx, MidY + MidH * 0.31f, FS, TEXT("選択中の効果"));
+		TX(FString::Printf(TEXT("段 %d / %d　｜　G キーで発射"), Sel + 1, NTierReal),
+		   FColor(140, 230, 255), TXx, MidY + MidH * 0.47f, FS, TEXT("選択中の発射キー"));
+		// pt の進捗（棒はセット中のコストに対する充足）
+		const float BY = MidY + MidH * 0.66f;
+		const float BW = TW_ * 0.96f, BH = MidH * 0.15f;
+		DrawBar(TXx, BY, BW, BH, Cost > 0.f ? FMath::Clamp(P->KsPtCur / Cost, 0.f, 1.f) : 1.f,
 		        FColor(20, 26, 38), FColor(120, 230, 255));
-		DrawText(FString::Printf(TEXT("%.0f / %.0f pt"), P->KsPtCur, Cost),
-		         FLinearColor(FColor(225, 236, 252)), XC + ColW * 0.05f, BY + BH + 6.f, FM);
+		TX(FString::Printf(TEXT("%.0f / %.0f pt"), P->KsPtCur, Cost), FColor(225, 236, 252),
+		   TXx, BY + BH + SH * 0.006f, FM, TEXT("pt 進捗"));
 		// 🔴 (a) 赤は**ここ 1 箇所だけ**
 		if (!bUsable)
 		{
-			DrawText(FString::Printf(TEXT("あと %.0f pt"), Cost - P->KsPtCur),
-			         FLinearColor(FColor(255, 110, 96)), XC + ColW * 0.52f, BY + BH + 6.f, FM);
+			TX(FString::Printf(TEXT("あと %.0f pt"), Cost - P->KsPtCur), FColor(255, 110, 96),
+			   TXx + TW_ * 0.52f, BY + BH + SH * 0.006f, FM, TEXT("不足"));
 		}
 		else
 		{
-			DrawText(TEXT("使用可"), FLinearColor(FColor(130, 235, 190)),
-			         XC + ColW * 0.52f, BY + BH + 6.f, FM);
+			TX(TEXT("使用可"), FColor(130, 235, 190), TXx + TW_ * 0.52f, BY + BH + SH * 0.006f,
+			   FM, TEXT("使用可"));
 		}
 	}
 
-	// ── 右: 機体（名 + 3 軸バー + 一行）──────────────────────
-	Head(XR, TEXT("GEAR"));
+	// ══ 右: 機体（グリッド / アスペクト比を保つ）══════════════════════
+	const float GearY = SH * V113::StMidTop;
+	const float GearH = SH * (V113::StRightBot - V113::StMidTop);
+	Head(XR, RightW, GearY, TEXT("GEAR — 次のリスポーンから反映"));
+	const FXGearGrid GG = XGearLayoutGrid(NGear, RightW, GearH, SW * V113::StGearMinCW,
+	                                      SH * V113::StGearMinCH, P->PendingProfileIdx);
+	PageTag(GG, XR, GearY, RightW, TEXT("機体ページ"));
+	int32 PortReal = 0, PortMiss = 0;
+	float PortARErrMax = 0.f;
+	FString PortFirst;
+	for (int32 s = 0; s < GG.Count; ++s)
 	{
-		// 🔴 v108 で踏んだ: ここが **7 固定**だったため、**8 機目（SIEGE）が UI に出なかった**。
-		//   registry は 8 機を読めていたのに、描く側の上限が古い前提のままだった
-		//   （docs/56 §3-M = 実装 → 表示の片側漏れ）。**registry の数をそのまま使う**。
-		// 🔴 v111 §1: 8 の決め打ちもやめる（registry が唯一の真実）。
-		const int32 NProf = XGearProfiles::Num();
-		// 行数が増えた分だけ高さを詰める（列の下端は ALL KEYS 帯の上に収める）
-		const float GRowH = SH * V92::StoreRowHFrac2 * 0.82f
-		                    * (7.f / FMath::Max(7.f, float(NProf)));
-		for (int32 g = 0; g < NProf; ++g)
+		const int32 Idx = GG.First + s;
+		const int32 Gi = Idx % NGearReal;
+		float CX = 0.f, CY = 0.f;
+		GG.Cell(s, XR, GearY, CX, CY);
+		const float Pad = FMath::Min(GG.CW, GG.CH) * V113::StCellPad;
+		const float IW = GG.CW - Pad * 2.f, IH = GG.CH - Pad * 2.f;
+		if (bMouse && MsX >= CX && MsX <= CX + GG.CW && MsY >= CY && MsY <= CY + GG.CH)
 		{
-			const float RY = TopY + GRowH * g;
-			if (bMouse && MsX >= XR && MsX <= XR + ColW
-			    && MsY >= RY - GRowH * 0.08f && MsY <= RY + GRowH * 0.82f)
+			P->StoreHoverGear = Gi;
+		}
+		const bool bHov = (P->StoreHoverGear == Gi);
+		const bool bCur = (P->PendingProfileIdx == Gi);
+		if (bHov)      { DrawRect(FLinearColor(FColor(235, 245, 255, 26)), CX + Pad, CY + Pad, IW, IH); }
+		else if (bCur) { DrawRect(FLinearColor(CyanC(40)), CX + Pad, CY + Pad, IW, IH); }
+		DrawFrameLine(CX + Pad, CY + Pad, IW, IH,
+		              bHov ? FColor(235, 245, 255) : (bCur ? CyanC() : FColor(80, 94, 116)),
+		              bHov ? 1.f : (bCur ? 0.88f : 0.22f));
+		const XGearProfiles::FProfile& Pr = XGearProfiles::Get(Gi);
+		// 🔴 画像は**アスペクト比を保つ**（枠に合わせて潰さない = 不具合②の処置）
+		const float BoxW = IW, BoxH = IH * 0.62f;
+		const float BX = CX + Pad, BY = CY + Pad;
+		UTexture2D* Tex = nullptr;
+		if (!Pr.Image.IsEmpty())
+		{
+			Tex = LoadObject<UTexture2D>(nullptr,
+				*FString::Printf(TEXT("/Game/XGear/UI/GearSelect/T_%s_portrait.T_%s_portrait"),
+				                 *Pr.Image, *Pr.Image));
+			if (!Tex)
 			{
-				P->StoreHoverGear = g;
-			}
-			const bool bHov = (P->StoreHoverGear == g);
-			const bool bCur = (P->PendingProfileIdx == g);
-			if (bHov)
-			{
-				DrawRect(FLinearColor(FColor(235, 245, 255, 26)), XR, RY - GRowH * 0.08f, ColW, GRowH * 0.88f);
-			}
-			else if (bCur)
-			{
-				DrawRect(FLinearColor(CyanC(40)), XR, RY - GRowH * 0.08f, ColW, GRowH * 0.88f);
-			}
-			DrawFrameLine(XR, RY - GRowH * 0.08f, ColW, GRowH * 0.88f,
-			              bHov ? FColor(235, 245, 255) : (bCur ? CyanC() : FColor(80, 94, 116)),
-			              bHov ? 1.f : (bCur ? 0.88f : 0.22f));
-			const XGearProfiles::FProfile& Pr = XGearProfiles::Get(g);
-			// 🔴 v107 §4: **機体画像の枠**。寸法は画面比（絶対 px にしない）。
-			//   🔴 画像が無い機体（現状 7 機）は**枠だけ描いて「—」**を出す = フォールバック。
-			//   取込先は 14_import_ui_thumbs.py の規約 `/Game/XGear/UI/GearSelect/T_<KEY>`。
-			{
-				const float PW = ColW * V107::GearPortraitWFrac;
-				const float PH = GRowH * 0.78f;
-				const float PX = XR + ColW * 0.03f;
-				const float PY = RY + GRowH * 0.02f;
-				UTexture2D* Tex = nullptr;
-				if (!Pr.Image.IsEmpty())
-				{
-					Tex = LoadObject<UTexture2D>(nullptr,
-						*FString::Printf(TEXT("/Game/XGear/UI/GearSelect/T_%s_portrait.T_%s_portrait"),
-						                 *Pr.Image, *Pr.Image));
-					if (!Tex)
-					{
-						Tex = LoadObject<UTexture2D>(nullptr,
-							*FString::Printf(TEXT("/Game/XGear/UI/GearSelect/T_%s.T_%s"),
-							                 *Pr.Image, *Pr.Image));
-					}
-				}
-				if (Tex)
-				{
-					DrawTexture(Tex, PX, PY, PW, PH, 0.f, 0.f, 1.f, 1.f);
-				}
-				else
-				{
-					DrawRect(FLinearColor(FColor(16, 20, 30, 190)), PX, PY, PW, PH);
-					float TW = 0.f, TH = 0.f;
-					GetTextSize(TEXT("—"), TW, TH, FS);
-					DrawText(TEXT("—"), FLinearColor(FColor(96, 108, 130)),
-					         PX + PW * 0.5f - TW * 0.5f, PY + PH * 0.5f - TH * 0.5f, FS);
-				}
-				DrawFrameLine(PX, PY, PW, PH, bCur ? CyanC() : FColor(80, 94, 116),
-				              bCur ? 0.85f : 0.25f);
-			}
-			DrawText(FString::Printf(TEXT("%s%s"), bCur ? TEXT("● ") : TEXT("   "), *Pr.Name),
-			         FLinearColor(bCur ? FColor(225, 242, 255) : FColor(186, 198, 220)),
-			         XR + ColW * (0.03f + V107::GearPortraitWFrac + 0.03f), RY + GRowH * 0.06f, FM);
-			// 🔴 (c) 選ぶ理由 = 3 軸バー（合計 9 = R-2 の担保が目で読める）
-			const TCHAR* AxN[3] = { TEXT("速"), TEXT("網"), TEXT("射") };
-			const int32 AxV[3] = { Pr.Speed, Pr.Net, Pr.Shot };
-			const FColor AxC[3] = { FColor(120, 230, 255), FColor(130, 235, 190), FColor(255, 200, 120) };
-			for (int32 ax = 0; ax < 3; ++ax)
-			{
-				const float BX = XR + ColW * (0.42f + 0.19f * ax);
-				const float BY2 = RY + GRowH * 0.12f;
-				DrawText(AxN[ax], FLinearColor(FColor(150, 162, 184)), BX, BY2 - GRowH * 0.04f, FS);
-				DrawBar(BX + ColW * 0.035f, BY2, ColW * 0.125f, GRowH * 0.22f,
-				        AxV[ax] / 5.f, FColor(22, 28, 40), AxC[ax]);
-			}
-			if (!Pr.Desc.IsEmpty())
-			{
-				DrawText(Pr.Desc, FLinearColor(FColor(146, 158, 180)),
-				         XR + ColW * (0.03f + V107::GearPortraitWFrac + 0.03f),
-				         RY + GRowH * 0.46f, FS);
+				Tex = LoadObject<UTexture2D>(nullptr,
+					*FString::Printf(TEXT("/Game/XGear/UI/GearSelect/T_%s.T_%s"),
+					                 *Pr.Image, *Pr.Image));
 			}
 		}
-		DrawText(TEXT("選んだ機体は **次のリスポーンから** 反映されます"),
-		         FLinearColor(FColor(170, 182, 206)), XR + ColW * 0.05f,
-		         TopY + GRowH * NProf + SH * 0.008f, FS);
+		if (Tex)
+		{
+			const float SrcW = FMath::Max(1.f, Tex->GetSurfaceWidth());
+			const float SrcH = FMath::Max(1.f, Tex->GetSurfaceHeight());
+			const float AR = SrcW / SrcH;
+			float DW = BoxW, DH = BoxW / AR;
+			if (DH > BoxH) { DH = BoxH; DW = BoxH * AR; }
+			const float DX = BX + (BoxW - DW) * 0.5f, DY = BY + (BoxH - DH) * 0.5f;
+			DrawTexture(Tex, DX, DY, DW, DH, 0.f, 0.f, 1.f, 1.f);
+			StoreBoxes.Add({ DX, DY, DW, DH, FString::Printf(TEXT("画像:%s"), *Pr.Name) });
+			++PortReal;
+			const float ARErr = FMath::Abs(DW / FMath::Max(1.f, DH) - AR);
+			if (ARErr > PortARErrMax) { PortARErrMax = ARErr; }
+			if (PortFirst.IsEmpty())
+			{
+				PortFirst = FString::Printf(TEXT("%s 原 %.0fx%.0f(比 %.3f) → 描画 %.0fx%.0f(比 %.3f)"),
+				                            *Pr.Name, SrcW, SrcH, AR, DW, DH, DW / FMath::Max(1.f, DH));
+			}
+		}
+		else
+		{
+			DrawRect(FLinearColor(FColor(16, 20, 30, 190)), BX, BY, BoxW, BoxH);
+			DrawFrameLine(BX, BY, BoxW, BoxH, FColor(80, 94, 116), 0.25f);
+			float TW2 = 0.f, TH2 = 0.f;
+			GetTextSize(TEXT("—"), TW2, TH2, FS);
+			TX(TEXT("—"), FColor(96, 108, 130), BX + BoxW * 0.5f - TW2 * 0.5f,
+			   BY + BoxH * 0.5f - TH2 * 0.5f, FS, TEXT("画像なし"));
+			++PortMiss;
+		}
+		// 名前（セル幅に合わせて詰める）
+		const FString NameS = FString::Printf(TEXT("%s%s"), bCur ? TEXT("● ") : TEXT(""), *Pr.Name);
+		const bool bWide = (GG.CW >= SW * V113::StTextNameW);
+		if (bWide)
+		{
+			TX(Fit(NameS, IW, FS), bCur ? FColor(225, 242, 255) : FColor(186, 198, 220),
+			   BX, BY + BoxH + IH * 0.03f, FS, TEXT("機体名"));
+			// 🔴 (c) 選ぶ理由 = 3 軸バー（合計 9 = R-2 の担保が目で読める）
+			const int32 AxV[3] = { Pr.Speed, Pr.Net, Pr.Shot };
+			const FColor AxC[3] = { FColor(120, 230, 255), FColor(130, 235, 190),
+			                        FColor(255, 200, 120) };
+			const float BarY = BY + BoxH + IH * 0.21f;
+			const float BarH = IH * 0.045f;
+			for (int32 ax = 0; ax < 3; ++ax)
+			{
+				DrawBar(BX, BarY + BarH * 1.8f * float(ax), IW, BarH, AxV[ax] / 5.f,
+				        FColor(22, 28, 40), AxC[ax]);
+			}
+		}
+	}
+
+	// ══ 下段: 選べるもの全てをタイルで（● = 装備中）════════════════════
+	const float PoolY = SH * V113::StPoolTop, PoolH = SH * V113::StPoolH;
+	Head(XL, LeftW, PoolY, TEXT("ALL KILLSTREAKS — 選べるもの全て（● = 装備中）"));
+	const FXGearGrid GP = XGearLayoutGrid(NKind, LeftW, PoolH, SW * V113::StPoolMinCW,
+	                                      SH * V113::StPoolMinCH, -1);
+	PageTag(GP, XL, PoolY, LeftW, TEXT("下段ページ"));
+	for (int32 s = 0; s < GP.Count; ++s)
+	{
+		const int32 Idx = GP.First + s;
+		const int32 Kind = Idx % NKindReal;
+		float CX = 0.f, CY = 0.f;
+		GP.Cell(s, XL, PoolY, CX, CY);
+		const float Pad = FMath::Min(GP.CW, GP.CH) * V113::StCellPad;
+		const float IW = GP.CW - Pad * 2.f, IH = GP.CH - Pad * 2.f;
+		if (bMouse && MsX >= CX && MsX <= CX + GP.CW && MsY >= CY && MsY <= CY + GP.CH)
+		{
+			P->StoreHoverPool = Kind;
+		}
+		// 装備中か（= 段のどこかに載っているか）
+		int32 OnTier = -1;
+		for (int32 i = 0; i < NTierReal; ++i)
+		{
+			if (P->KsTierKind[i] == Kind) { OnTier = i; break; }
+		}
+		const bool bHov = (P->StoreHoverPool == Kind);
+		const bool bSel = (OnTier >= 0 && P->KsTierSel == OnTier);
+		const float Cost = float(V113::KsCostOf(Kind));
+		if (bHov)      { DrawRect(FLinearColor(FColor(235, 245, 255, 26)), CX + Pad, CY + Pad, IW, IH); }
+		else if (bSel) { DrawRect(FLinearColor(FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB, 36)),
+		                          CX + Pad, CY + Pad, IW, IH); }
+		DrawFrameLine(CX + Pad, CY + Pad, IW, IH,
+		              bHov ? FColor(235, 245, 255)
+		                   : (bSel ? FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB)
+		                           : FColor(80, 94, 116)),
+		              bHov ? 1.f : (bSel ? 0.88f : 0.22f));
+		// セル幅で**表示の段を落とす**（詰めて重ねない）
+		const bool bFull = (GP.CW >= SW * V113::StTextFullW);
+		const bool bName = (GP.CW >= SW * V113::StTextNameW);
+		const float GRad = FMath::Min(IW, IH) * (bName ? 0.22f : 0.30f);
+		const float GcX = bName ? (CX + Pad + IW * 0.13f) : (CX + Pad + IW * 0.5f);
+		const float GcY = bName ? (CY + Pad + IH * 0.30f) : (CY + Pad + IH * 0.38f);
+		DrawVerbGlyph(32 + Kind, GcX, GcY, GRad,
+		              bSel ? FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB)
+		                   : FColor(206, 220, 242), 1.f);
+		if (bName)
+		{
+			const FString NameS = FString::Printf(TEXT("%s%s"), (OnTier >= 0) ? TEXT("● ") : TEXT(""),
+			                                      XGearKsTierName(Kind));
+			const float NX = CX + Pad + IW * 0.27f;
+			TX(Fit(NameS, IW * 0.72f, FS), (OnTier >= 0) ? FColor(255, 235, 180)
+			                                             : FColor(150, 162, 184),
+			   NX, CY + Pad + IH * 0.14f, FS, TEXT("下段:名"));
+			if (bFull)
+			{
+				TX(Fit(FString(XGearKsTierDesc(Kind)), IW * 0.72f, FS), FColor(146, 158, 180),
+				   NX, CY + Pad + IH * 0.44f, FS, TEXT("下段:効果"));
+			}
+		}
+		Pill(CX + Pad + IW * (bName ? 0.27f : 0.16f), CY + Pad + IH * 0.72f,
+		     IW * (bName ? 0.34f : 0.68f), IH * 0.22f,
+		     FString::Printf(TEXT("%.0f pt"), Cost), 1.f, TEXT("下段コスト"));
 	}
 
 	// 🔴 v92 §1: **全キー一覧**（アイコン列から外した 8 つを含む）。
 	//   docs/56 §3-N =「画面に無い操作は関係者全員にとって存在しない」への対処。
-	//   ここが**キー表示の共有台帳**になる。
 	{
 		const float KY = SH * V92::StoreKeyBandY;
 		const float BandW = SW * V92::StoreKeyBandW;
 		DrawLine(MX, KY - SH * 0.014f, MX + BandW, KY - SH * 0.014f, FLinearColor(CyanC(80)), 1.f);
-		DrawText(TEXT("ALL KEYS"), FLinearColor(FColor(255, 215, 120)), MX, KY - SH * 0.040f, FS);
-		static const TCHAR* K1[7] = { TEXT("W/A/S/D  移動"), TEXT("Shift  ブースト"),
+		TX(TEXT("ALL KEYS"), FColor(255, 215, 120), MX, KY - SH * 0.040f, FS, TEXT("ALLKEYS 見出し"));
+		static const TCHAR* K1[] = { TEXT("W/A/S/D  移動"), TEXT("Shift  ブースト"),
 			TEXT("Space  ダッシュ"), TEXT("Ctrl  ドリフト"), TEXT("Alt  ブレーキ"),
 			TEXT("T  後方視点"), TEXT("V  視点リセット") };
-		static const TCHAR* K2[7] = { TEXT("左クリック  射撃"), TEXT("右クリック  ネット"),
+		static const TCHAR* K2[] = { TEXT("左クリック  射撃"), TEXT("右クリック  ネット"),
 			TEXT("G  キルストリーク"), TEXT("E  シールド"), TEXT("C  消灯"),
 			TEXT("F  フレア"), TEXT("R  ロック") };
-		for (int32 n = 0; n < 7; ++n)
+		// 🔴 件数を決め打ちしない（配列長から取る = docs/56 §3-Q）
+		const int32 NK = FMath::Max((int32)UE_ARRAY_COUNT(K1), (int32)UE_ARRAY_COUNT(K2));
+		const float KCW = BandW / float(NK);
+		for (int32 n = 0; n < NK; ++n)
 		{
-			const float KX = MX + BandW / 7.f * n;
-			DrawText(K1[n], FLinearColor(FColor(168, 180, 204)), KX, KY, FS);
-			DrawText(K2[n], FLinearColor(FColor(168, 180, 204)), KX, KY + SH * 0.026f, FS);
+			const float KX = MX + KCW * float(n);
+			if (n < (int32)UE_ARRAY_COUNT(K1))
+			{
+				TX(Fit(FString(K1[n]), KCW * 0.96f, FS), FColor(168, 180, 204), KX, KY, FS,
+				   TEXT("ALLKEYS 上"));
+			}
+			if (n < (int32)UE_ARRAY_COUNT(K2))
+			{
+				TX(Fit(FString(K2[n]), KCW * 0.96f, FS), FColor(168, 180, 204), KX,
+				   KY + SH * 0.026f, FS, TEXT("ALLKEYS 下"));
+			}
 		}
-		DrawText(TEXT("B  ストア（この画面）"), FLinearColor(FColor(140, 230, 255)),
-		         MX, KY + SH * 0.052f, FS);
+		TX(TEXT("B  ストア（この画面）"), FColor(140, 230, 255), MX, KY + SH * 0.052f, FS,
+		   TEXT("ALLKEYS B"));
 	}
 
 	// v91: ホバーの実測（1Hz）
@@ -1600,8 +1880,82 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 		StoreHoverLogT = 1.0f;
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[STORE-HOVER] カーソル有効=%d 位置=(%.0f, %.0f) / 画面=(%.0f, %.0f)"
-		            " → ホバー KS=%d GEAR=%d（-1 = どこも指していない）"),
-		       bMouse ? 1 : 0, MsX, MsY, SW, SH, P->StoreHoverKs, P->StoreHoverGear);
+		            " → ホバー KS=%d GEAR=%d POOL=%d（-1 = どこも指していない）"),
+		       bMouse ? 1 : 0, MsX, MsY, SW, SH, P->StoreHoverKs, P->StoreHoverGear,
+		       P->StoreHoverPool);
+	}
+
+	// 🔴 v113 / docs/65 §1.3: **重なりの実測**（1Hz）。
+	//   分母 = 対の総数（C-44 = 分母のない合格を作らない）。
+	StoreLayoutLogT -= GetWorld()->GetDeltaSeconds();
+	if (StoreLayoutLogT <= 0.f)
+	{
+		StoreLayoutLogT = 1.0f;
+		int32 Pairs = 0, Hits = 0;
+		FString Worst;
+		for (int32 i = 0; i < StoreBoxes.Num(); ++i)
+		{
+			for (int32 j = i + 1; j < StoreBoxes.Num(); ++j)
+			{
+				++Pairs;
+				const FXGearUiBox& A = StoreBoxes[i];
+				const FXGearUiBox& B = StoreBoxes[j];
+				const float OX = FMath::Min(A.X + A.W, B.X + B.W) - FMath::Max(A.X, B.X);
+				const float OY = FMath::Min(A.Y + A.H, B.Y + B.H) - FMath::Max(A.Y, B.Y);
+				if (OX > 0.5f && OY > 0.5f)
+				{
+					++Hits;
+					if (Hits <= 3)
+					{
+						Worst += FString::Printf(TEXT(" ｜ %s × %s (%.0fx%.0fpx)"),
+						                         *A.Tag, *B.Tag, OX, OY);
+					}
+				}
+			}
+		}
+		// 🔴 ストア内だけでは**Ric が見る量を測れない**（常設 HUD が後から重なる）。
+		int32 HPairs = 0, HHits = 0;
+		FString HWorst;
+		for (const FXGearUiBox& A : StoreBoxes)
+		{
+			for (const FXGearUiBox& B : HudBlockBoxes)
+			{
+				++HPairs;
+				const float OX = FMath::Min(A.X + A.W, B.X + B.W) - FMath::Max(A.X, B.X);
+				const float OY = FMath::Min(A.Y + A.H, B.Y + B.H) - FMath::Max(A.Y, B.Y);
+				if (OX > 0.5f && OY > 0.5f)
+				{
+					++HHits;
+					if (HHits <= 3)
+					{
+						HWorst += FString::Printf(TEXT(" ｜ %s × %s (%.0fx%.0fpx)"),
+						                          *A.Tag, *B.Tag, OX, OY);
+					}
+				}
+			}
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[STORE-LAYOUT] 画面 %.0fx%.0f ｜ 合成N=%d ｜ 要素 **%d** 件 ｜ 分母 **%d** 対"
+		            " ｜ 重なり **%d** 件%s"),
+		       SW, SH, Synth, StoreBoxes.Num(), Pairs, Hits, *Worst);
+		// 🔴 陰性対照の状態を**行に載せる**。載せないと検査側が
+		//   「対照が 1 件出たから合格」と**通常の標本の失敗を飲み込む**経路ができる。
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[STORE-HUDLAP] 常設 HUD **%d** ブロック ｜ 分母 **%d** 対"
+		            " ｜ 重なり **%d** 件 ｜ 陰性対照=%d%s"),
+		       HudBlockBoxes.Num(), HPairs, HHits, GXGearStoreLapProbe, *HWorst);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[STORE-GRID] 上段 N=%d → %d列x%d行 %dページ(セル %.0fx%.0f) ｜"
+		            " 下段 N=%d → %d列x%d行 %dページ(セル %.0fx%.0f) ｜"
+		            " 機体 N=%d → %d列x%d行 %dページ(セル %.0fx%.0f)"),
+		       NTier, GR.Cols, GR.Rows, GR.Pages, GR.CW, GR.CH,
+		       NKind, GP.Cols, GP.Rows, GP.Pages, GP.CW, GP.CH,
+		       NGear, GG.Cols, GG.Rows, GG.Pages, GG.CW, GG.CH);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[STORE-PORTRAIT] 描いた枠 **%d** 件（実画像 **%d** / 欠落 **%d**）"
+		            " ｜ 比の誤差 最大 **%.4f**（0 = 潰れていない）｜ 例 %s"),
+		       PortReal + PortMiss, PortReal, PortMiss, PortARErrMax,
+		       PortFirst.IsEmpty() ? TEXT("なし") : *PortFirst);
 	}
 
 	// UI 上のポインタ
@@ -1627,6 +1981,7 @@ void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 	default: break;
 	}
 	const float R = 44.f;
+	NoteHudBlock(CX - R * 1.5f, CY - R * 1.5f, R * 3.f, R * 3.f, TEXT("射撃ゲージ"));
 	const float AmmoFrac = FMath::Clamp((P->RPMn - SentinelAggroThreshold)
 	                                    / (HND_BurstCap - SentinelAggroThreshold), 0.f, 1.f);
 	const float Heat = 1.f - AmmoFrac;                             // 針 = 使用量（連射で進む）
@@ -1678,8 +2033,10 @@ void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 	//   🔴 既定の選択は「使用可能な最上位」ではなく**直前に選んだ段**（§7 = 緊急射出への配慮）。
 	{
 		// 外周リング = pt の溜まり（射撃の内弧と同心 = 一つの計器に見えること）
+		// 🔴 v113 / docs/65 §2.1: 正規化は「最上段の値」ではなく**価格表の最高額**
+		//   （コストが中身に付いたので、最上段が最も高いとは限らない）。
 		const float RP = R + 10.f;
-		const float PtK = FMath::Clamp(P->KsPtCur / float(V77::TierCost[V77::TierN - 1]), 0.f, 1.f);
+		const float PtK = FMath::Clamp(P->KsPtCur / float(V113::KsCostMax()), 0.f, 1.f);
 		const int32 NSeg = 36;
 		for (int32 i = 0; i < NSeg; ++i)
 		{
@@ -1695,7 +2052,7 @@ void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 		for (int32 i = 0; i < V77::TierN; ++i)
 		{
 			const float Cost = P->KsTierCostEff(i);
-			const float F0 = FMath::Clamp(Cost / float(V77::TierCost[V77::TierN - 1]), 0.f, 1.f);
+			const float F0 = FMath::Clamp(Cost / float(V113::KsCostMax()), 0.f, 1.f);
 			const float Ang = FMath::DegreesToRadians(A0 - Sweep * F0);
 			const FVector2D D2(FMath::Cos(Ang), -FMath::Sin(Ang));
 			const bool bUsable = (P->KsPtCur >= Cost);
