@@ -29,8 +29,15 @@ mel = unreal.MaterialEditingLibrary
 unreal.log_warning("=== 11_reimport_gears v1 START（軸正規化の反映 + 発光マスク材） ===")
 err = None
 try:
+    # 🔴 v111 §2 の真因: ここが `GM_` で始まる名だけを拾っていたため、
+    #   **GEAR_08 の発光 MIC（MI_GearMask4_GEAR_08）が生成されず**、
+    #   実行時に `LoadPackage: SkipPackage: … does not exist` → **常に消灯**になっていた。
+    #   🔴 係数（v108 の ×0.35）が原因ではない — **適用先そのものが無かった**。
+    #   機体の命名は GM_* と GEAR_* が混在するので、**両方を拾う**。
+    GEAR_PREFIXES = ("GM_", "GEAR_")
     keys = sorted(f.replace("_ai.glb", "") for f in os.listdir(PROC)
-                  if f.startswith("GM_") and f.endswith("_ai.glb"))
+                  if f.startswith(GEAR_PREFIXES) and f.endswith("_ai.glb"))
+    unreal.log_warning(f"[GEAR] 対象 {len(keys)} 機: {', '.join(keys)}")
 
     # ---- ① 機体 glb の再インポート（軸正規化済み・**冪等**） ---------------------------
     # 🔴 罠（実測 2026-08-17）: 既取込の資産へ同一セッションで再インポートを重ねると

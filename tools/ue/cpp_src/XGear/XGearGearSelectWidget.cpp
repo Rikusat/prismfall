@@ -2,6 +2,11 @@
 #include "XGearGearSelectWidget.h"
 #include "Framework/Application/SlateApplication.h"   // v48.1 フォーカス返還
 
+// 🔴 v111 §1: **機体数を決め打ちしない**（registry の数をそのまま使う）。
+//   v108 でストア側（XGearHUD の GEAR 列）だけを直したが、**機体選択画面は別の描画経路**で
+//   `Min(7, ...)` が残っており、**SIEGE が出なかった**（docs/56 §3-M = 同じ型が別の場所に残る）。
+//   v111 で**機械列挙**して 5 箇所を一度に潰した（目視では v86 で 2 版かけて 1 件も出せていない）。
+
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
 #include "Components/CanvasPanel.h"
@@ -88,7 +93,7 @@ TSharedRef<SWidget> UXGearGearSelectWidget::RebuildWidget()
 		PlaceAt(Root, RemainText, FVector2D(0.02f, 0.03f), FVector2D(0, 30), FVector2D(400, 22));
 
 		// ---- ③ 右の斜めカード格子（7 枚・88×66・間隔 8・シア −6°）----
-		const int32 N = FMath::Min(7, XGearProfiles::Num());
+		const int32 N = XGearProfiles::Num();
 		for (int32 i = 0; i < N; ++i)
 		{
 			UButton* B = WidgetTree->ConstructWidget<UButton>(
@@ -103,7 +108,10 @@ TSharedRef<SWidget> UXGearGearSelectWidget::RebuildWidget()
 			                       FLinearColor(0.88f, 0.92f, 0.98f));
 			T->SetJustification(ETextJustify::Center);
 			B->AddChild(T);
-			PlaceAt(Root, B, FVector2D(0.62f, 0.30f), FVector2D(float(i) * 96.f, 0.f),
+			// 🔴 v111 §1: 間隔を**機体数で割る**（96px 固定だと 8 機目が画面外へ出る）。
+			//   使える幅 = 0.62〜0.98 の 36% = 1600px 画面で 576px。
+			const float ThumbStep = (N > 0) ? FMath::Min(96.f, 576.f / float(N)) : 96.f;
+			PlaceAt(Root, B, FVector2D(0.62f, 0.30f), FVector2D(float(i) * ThumbStep, 0.f),
 			        FVector2D(88, 66));
 			B->SetRenderShear(FVector2D(-6.f, 0.f));   // 斜めカード（Apex の格子の傾き）
 			Thumbs.Add(B);
@@ -112,6 +120,7 @@ TSharedRef<SWidget> UXGearGearSelectWidget::RebuildWidget()
 		if (Thumbs.Num() > 0) { Thumbs[0]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb0); }
 		if (Thumbs.Num() > 1) { Thumbs[1]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb1); }
 		if (Thumbs.Num() > 2) { Thumbs[2]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb2); }
+		if (Thumbs.Num() > 7) { Thumbs[7]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb7); }
 		if (Thumbs.Num() > 3) { Thumbs[3]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb3); }
 		if (Thumbs.Num() > 4) { Thumbs[4]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb4); }
 		if (Thumbs.Num() > 5) { Thumbs[5]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb5); }
@@ -138,7 +147,7 @@ void UXGearGearSelectWidget::PickThumb(int32 Idx)
 	{
 		return;
 	}
-	const int32 N = FMath::Min(7, XGearProfiles::Num());
+	const int32 N = XGearProfiles::Num();
 	Idx = FMath::Clamp(Idx, 0, N - 1);
 	if (Idx != P->PendingProfileIdx)
 	{
@@ -164,6 +173,7 @@ void UXGearGearSelectWidget::OnThumb3() { PickThumb(3); }
 void UXGearGearSelectWidget::OnThumb4() { PickThumb(4); }
 void UXGearGearSelectWidget::OnThumb5() { PickThumb(5); }
 void UXGearGearSelectWidget::OnThumb6() { PickThumb(6); }
+void UXGearGearSelectWidget::OnThumb7() { PickThumb(7); }   // v111 §1: 8 機目
 
 void UXGearGearSelectWidget::Refresh(AXGearPawn* P, int32 SelIdx, bool bDying, float RemainSec,
                                      float RemainFrac, UTextureRenderTarget2D* LiveRT)
@@ -174,7 +184,7 @@ void UXGearGearSelectWidget::Refresh(AXGearPawn* P, int32 SelIdx, bool bDying, f
 	}
 	PawnRef = P;
 	RemainFracNow = FMath::Clamp(RemainFrac, 0.f, 1.f);
-	const int32 N = FMath::Min(7, XGearProfiles::Num());
+	const int32 N = XGearProfiles::Num();
 	SelIdx = FMath::Clamp(SelIdx, 0, N - 1);
 	const XGearProfiles::FProfile& Cur = XGearProfiles::Get(SelIdx);
 
@@ -354,7 +364,7 @@ int32 UXGearGearSelectWidget::NativePaint(const FPaintArgs& Args, const FGeometr
 		     FLinearColor(AccentNow.R * 1.6f, AccentNow.G * 1.6f, AccentNow.B * 1.6f, 0.9f), 3.f);
 	}
 	// ③ 選択カードのリング（シアン 2px 枠 = カード格子上の選択状態）
-	if (LastSel >= 0 && LastSel < 7)
+	if (LastSel >= 0 && LastSel < XGearProfiles::Num())
 	{
 		const FVector2D P0(Sz.X * 0.62f + LastSel * 96.f - 4.f, Sz.Y * 0.30f - 4.f);
 		const FVector2D S(96.f, 74.f);

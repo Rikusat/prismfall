@@ -51,6 +51,9 @@ private:
 	UFUNCTION() void OnThumb4();
 	UFUNCTION() void OnThumb5();
 	UFUNCTION() void OnThumb6();
+	// 🔴 v111 §1: 8 機目（SIEGE）のクリック配線。枠は出ていても**押せなければ選べない**
+	//   （docs/56 §3-M = 実装 → 表示は直したが、表示 → 操作が残っていた）。
+	UFUNCTION() void OnThumb7();
 	void PickThumb(int32 Idx);
 
 	UPROPERTY() TObjectPtr<UCanvasPanel> Root = nullptr;

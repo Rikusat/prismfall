@@ -3695,6 +3695,8 @@ void AXGearPawn::Tick(float DeltaSeconds)
 					       SPC->IsInputKeyDown(NumKeys[6]) ? 1 : 0);
 				}
 			}
+			// 🔴 v111 §1: キー 1〜7 の範囲も registry の数に合わせる
+			//   （数字キーは 7 個しかないので、8 機目以降はクリックで選ぶ）。
 			const int32 N = FMath::Min(7, XGearProfiles::Num());
 			for (int32 i = 0; i < N; ++i)
 			{
@@ -6452,7 +6454,16 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 	}
 	else
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[MAT] 🔴 発光 MIC が見つからない: %s"), *MicPath);
+		// 🔴 v111 §2: ここは**「常に消灯」の正体**だった。
+		//   v107 のログに `LoadPackage: SkipPackage: …MI_GearMask4_GEAR_08 … does not exist` が
+		//   出ていたのに、Warning 1 行では気づけなかった（= 黙って消灯していた）。
+		//   真因 = `11_reimport_gears.py` が `GM_` で始まる機体しか拾っておらず、
+		//   **GEAR_08 の MIC が生成されていなかった**（係数 ×0.35 は無関係）。
+		//   → **Error で出す**（他機は全て見つかるので、出たら必ず異常）。
+		UE_LOG(LogTemp, Error,
+		       TEXT("[MAT] 🔴 **発光 MIC が無い = この機体は常に消灯する**: %s"
+		            " — `11_reimport_gears.py` の対象から漏れていないか（v111 §2 の轍）"),
+		       *MicPath);
 	}
 	if (UMaterialInterface* M0 = Body->GetMaterial(0))
 	{

@@ -761,7 +761,8 @@ void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 		}
 	}
 
-	const int32 N = FMath::Min(7, XGearProfiles::Num());
+	// 🔴 v111 §1: 機体数を決め打ちしない（registry の数をそのまま使う）。
+	const int32 N = XGearProfiles::Num();
 	const int32 Sel = FMath::Clamp(P->PendingProfileIdx, 0, N - 1);
 	const float Remain = bStartWin ? (8.f - GetWorld()->GetTimeSeconds()) : P->DyingRemainSec();
 	const float RemainMax = bStartWin ? 8.f : 15.f;
@@ -1478,9 +1479,11 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 		// 🔴 v108 で踏んだ: ここが **7 固定**だったため、**8 機目（SIEGE）が UI に出なかった**。
 		//   registry は 8 機を読めていたのに、描く側の上限が古い前提のままだった
 		//   （docs/56 §3-M = 実装 → 表示の片側漏れ）。**registry の数をそのまま使う**。
-		const int32 NProf = FMath::Min(8, XGearProfiles::Num());
+		// 🔴 v111 §1: 8 の決め打ちもやめる（registry が唯一の真実）。
+		const int32 NProf = XGearProfiles::Num();
 		// 行数が増えた分だけ高さを詰める（列の下端は ALL KEYS 帯の上に収める）
-		const float GRowH = SH * V92::StoreRowHFrac2 * 0.82f * (7.f / FMath::Max(7.f, float(NProf)));
+		const float GRowH = SH * V92::StoreRowHFrac2 * 0.82f
+		                    * (7.f / FMath::Max(7.f, float(NProf)));
 		for (int32 g = 0; g < NProf; ++g)
 		{
 			const float RY = TopY + GRowH * g;

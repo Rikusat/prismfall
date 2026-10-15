@@ -2508,7 +2508,10 @@ namespace V90
 //   現行は UI_ActionSize = 54px 固定で、画面が広いほど相対的に小さくなっていた。
 namespace V89
 {
-	constexpr float HudRowWFrac   = 0.330f;   // 🔴 v92: 14 → 6 枠。圧迫を解く    // アイコン列の総幅 = 画面幅比（右下ゲージと干渉しない上限）
+	// 🔴 v111 §3（Ric 実走 = まだ大きい）: 列幅 **33.0% → 26.0%** / 1 枠の辺 **5.08% → 4.03%**。
+	//   CFG なのでここだけで調整できる。🔴 グリフが潰れないことは実写で確認する
+	//   （小さくして読めなくなったら本末転倒 = 最終判定は実走）。
+	constexpr float HudRowWFrac   = 0.260f;   // アイコン列の総幅 = 画面幅比
 	constexpr float HudGapFrac    = 0.0050f;  // 枠間
 	constexpr float HudSepFrac    = 0.0090f;  // 群の区切り（戦闘 / 機動 / 補助 / 視点 / UI）
 	constexpr float HudBotFrac    = 0.0240f;  // 画面下端からの余白 = 画面**高**比
