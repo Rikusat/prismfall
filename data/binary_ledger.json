@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 176,
-  "total_bytes": 8547053356
+  "count": 177,
+  "total_bytes": 8568038144
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -422,6 +422,14 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/gear/GEAR_09.glb": {
+   "bytes": 11659032,
+   "sha256": "f3942ec446c12f7edc7dc358a88c30e3f0823509154e92f2a804731601e57fcf",
+   "head_sha256": "fb833fdd48dd808e9266a79bddc58a359cec4cb49d502f53e472d43b62954cf2",
+   "tail_sha256": "69f1cb8010be9d6cbc3c551c9276201c84540e6f1bdb0803d4442910145d92c4",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/guardian_keeper/rig/KEEPER_01_rig.glb": {
    "bytes": 79594560,
    "sha256": "ad8f49b14f87f387d23241ee6e53095a46f29d07db4361b303bd4f3a0bd2d4d3",
@@ -771,6 +779,14 @@
    "sha256": "3a6009c5e9b8e12c7beffeb64d684ea6082b6ee561105cf5cd8a827f2d806187",
    "head_sha256": "741b36105a46f5c347e780f4723e1a5a4407f0cbbfe5458d048a77b8b32cb542",
    "tail_sha256": "3bc046293e878396182d2b2ef8a084536d0d44864d19baf3cac2cb8b9f6a72be",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/GEAR_09_ai.glb": {
+   "bytes": 11659032,
+   "sha256": "f3942ec446c12f7edc7dc358a88c30e3f0823509154e92f2a804731601e57fcf",
+   "head_sha256": "fb833fdd48dd808e9266a79bddc58a359cec4cb49d502f53e472d43b62954cf2",
+   "tail_sha256": "69f1cb8010be9d6cbc3c551c9276201c84540e6f1bdb0803d4442910145d92c4",
    "class": "build",
    "recover": "conform"
   },
@@ -1464,14 +1480,6 @@
    "tail_sha256": "a66c7a5515f895e26a395903670287438366b579ae35f25f951232c81477666c",
    "class": "archive",
    "recover": "irreplaceable"
-  },
-  "assets/ui/gear_select/GEAR_08_portrait.png": {
-   "bytes": 2333276,
-   "sha256": "3de7d656326b2a688075362a306c05d1cf2b55f10f5b393b7c0cb466a9707f6c",
-   "head_sha256": "ce33af922fc76ae63dc469bc7a9e6359cb6e8111472f0e48469da3e4467684ae",
-   "tail_sha256": "5608015c403f83e45d687316698ea48f83023faa97913220a1dff0d6120f8752",
-   "class": "archive",
-   "recover": "unknown"
   }
  }
 }

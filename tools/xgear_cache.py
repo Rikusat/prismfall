@@ -57,7 +57,10 @@ INPUTS = {
     "02_import_ai_assets.py": ["assets/ai_processed/*.glb"],
     "10_build_f2.py": ["assets/ai_processed/*.glb", "assets/crystals/ai3d/*.glb",
                        "assets/ai_models/*.glb"],
+    # 🔴 v115: GEAR_* を宣言に足す。これが無いと**新しい機体を置いても工程が省略される**
+    #   （docs/52 §3 = 省略の三条件「内容ハッシュで判定」が、宣言から漏れた資産に効かない）。
     "11_reimport_gears.py": ["assets/ai_processed/GM_*_ai.glb",
+                             "assets/ai_processed/GEAR_*_ai.glb",
                              "assets/ai_processed/emissive_masks/*.png"],
     "12_import_guardian_motions.py": ["data/guardian_motions.txt", "data/active_pe.txt"],
     "13_build_king_gate_mat.py": [],          # 手続きのみ（実質の入力 = 02 の成果物 = 依存で表現）

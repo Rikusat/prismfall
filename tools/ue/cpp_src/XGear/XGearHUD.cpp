@@ -1489,18 +1489,20 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 	StoreBoxes.Reset();
 
 	// (f) 背景を落とす（試合は進行中なので真っ黒にはしない）
-	// 🔴 v114 docs/65 §3 の**対照**（`xgear.VisProbeCtl 1` のときだけ・既定は素通り）:
-	//   ストアに 0.25s のフェードインを**足す**。これは
-	//   「遷移があれば ポップ と言わない」ことの証明（= 常に ポップ と言う検出器は無価値）。
-	//   🔴 既定 0 では `StoreFadeK` は常に 1.0 で、**v113 と画素一致**する。
-	//   ⚠ 初回の実装は **0 へ戻し忘れ**ており、対照を立てても `StoreFadeK` が 1.0 のままで
-	//     フェードが一度も起きなかった（= 対照が空振りしていた）。
+	// 🔴 v115 §1（docs/59 **V-c** の処置）: v114 の対照で使った 0.25s のフェードを**既定**にする。
+	//   v114 の棚卸しで `store:root` は「**B を押すと 1 フレームで全画面が暗転**」= ポップだった
+	//   （docs/65 §3.1「要素が遷移なしで現れ、消える」の典型）。
+	//   🔴 対照（`xgear.VisProbeCtl`）側は**逆向き**に意味を変える:
+	//     1 = フェードあり（既定と同じ）/ **2 = フェードを切る**（= ポップ検出器の**陽性**対照）。
+	//     これで「遷移を切れば ポップ が検出されること」を**是正後も**示し続けられる。
+	//   ⚠ v114 の初回実装は `StoreFadeK` を **0 へ戻し忘れ**ており、対照が空振りしていた。
 	//     **対照が発火しないことを実測で確かめた**ので気づけた — docs/56 §3-S の実演。
 	if (!bStorePrevOpen) { StoreFadeK = 0.f; }
 	bStorePrevOpen = true;
-	StoreFadeK = (XGearVis::Ctl() == 1)
-	             ? FMath::Clamp(StoreFadeK + GetWorld()->GetDeltaSeconds() / 0.25f, 0.f, 1.f)
-	             : 1.f;
+	StoreFadeK = (XGearVis::Ctl() == 2)
+	             ? 1.f   // 対照（陽性）= 遷移を切る → ポップとして検出されること
+	             : FMath::Clamp(StoreFadeK + GetWorld()->GetDeltaSeconds() / V115::StoreFadeSec,
+	                            0.f, 1.f);
 	const float DimA = V92::StoreDimA2 * StoreFadeK;
 	DrawRect(FLinearColor(0.008f, 0.012f, 0.020f, DimA), 0.f, 0.f, SW, SH);
 	XGearVis::Note(TEXT("store:root"), DimA, StoreFadeK, 0.f, 0.f, SW, SH,

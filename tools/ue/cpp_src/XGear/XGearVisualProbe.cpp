@@ -16,7 +16,8 @@ static FAutoConsoleVariableRef CVarVisProbe(
 static int32 GVisProbeCtl = 0;  // 🔴 検査の対照専用（既定 0 = 製品は変わらない）
 static FAutoConsoleVariableRef CVarVisProbeCtl(
 	TEXT("xgear.VisProbeCtl"), GVisProbeCtl,
-	TEXT("v114: 検査の対照 — 1 = ストアに 0.25s のフェードインを足す（ポップ検出器の陰性対照）"),
+	TEXT("v115: 検査の対照 — 1 = フェードあり（既定と同じ・陰性）/ "
+	     "**2 = フェードを切る（陽性 = ポップとして検出されること）**"),
 	ECVF_Cheat);
 
 int32 Ctl() { return GVisProbeCtl; }

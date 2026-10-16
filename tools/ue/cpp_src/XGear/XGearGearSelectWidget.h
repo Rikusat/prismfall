@@ -54,6 +54,8 @@ private:
 	// 🔴 v111 §1: 8 機目（SIEGE）のクリック配線。枠は出ていても**押せなければ選べない**
 	//   （docs/56 §3-M = 実装 → 表示は直したが、表示 → 操作が残っていた）。
 	UFUNCTION() void OnThumb7();
+	// 🔴 v115: 9 機目（CORONA）。ハンドラ数が足りなくなると実行時に 🔴 Error が出る
+	UFUNCTION() void OnThumb8();
 	void PickThumb(int32 Idx);
 
 	UPROPERTY() TObjectPtr<UCanvasPanel> Root = nullptr;

@@ -439,6 +439,13 @@ def main():
     if "--keys" in args:
         keys = args[args.index("--keys") + 1].split(",")
     os.makedirs(PREVIEW, exist_ok=True)
+    # 🔴 v115: ここは **GM_ のみが正しい**。ただし「前方一致の偶然」ではなく**明示**する。
+    #   理由 = 本ツールの出力は **原点 = 接地面中心**（docs/13 §9）だが、
+    #   `GEAR_*`（Tripo 由来の機体）は **Anchor=Center** で受け入れ済みであり（C-34 の明示）、
+    #   かけると**承認済みのアンカーが変わる**（docs/13 §24 = 承認済みビジュアルの凍結）。
+    #   さらに最大辺 0.981 で**既に正規化されて届く**ため、かける必要がない。
+    #   🔴 v111 の真因（`GM_` 前方一致）と**見た目は同じコードだが、ここは意図的**である。
+    #   意図を書かないと、次に走査した者が「同型のバグ」として直してしまう。
     files = sorted(f for f in os.listdir(PROC) if f.startswith("GM_") and f.endswith("_ai.glb"))
     if keys:
         files = [f for f in files if f.replace("_ai.glb", "") in keys]

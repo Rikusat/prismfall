@@ -162,6 +162,16 @@ KEYS = [
     #     **底 Z = -0.490 = 中心基準** → **Anchor=Center** を明示（C-34 の再発防止）
     #   正典名 = **SIEGE**（profile の Name 列。glb のファイル名は GEAR_08 のまま = Ric 配置を尊重）
     "GEAR_08",
+    # 🔴 v115 §2 受け入れ: 9 機目の機体（Ric 配置済み）。raw = assets/ai_models/gear/GEAR_09.glb
+    #   検品（取込前に実測）:
+    #     **tris 21,792**（基準 docs/13 §90 + docs/39・40 = ≤25,000 → **内**）/
+    #     **skins 0・joints 0・animations 0 = 静的 → StaticMesh**（リグ無し）/
+    #     materials 1（tripo 原マテリアル・**塗り替えない**）/ 最大辺 **0.981**（正規化済み）/
+    #     実寸 **0.647 × 0.242 × 0.981m**（GEAR_08 の 0.916 × 0.482 に対し断面 約 1/3 = 細身）/
+    #     **底 Z = -0.490 = 中心基準** → 🔴 **Anchor=Center** を明示（C-34 の再発防止）
+    #   正典名 = **CORONA**（profile の Name 列。glb のファイル名は GEAR_09 のまま = Ric 配置を尊重）
+    #   性能枠 = **3-1-5**（射撃だけが 1/5 に未到達だった = 機械で名指しした唯一の空き軸）
+    "GEAR_09",
 ]
 
 PARAM = {"Color": "BaseColorTex", "ORM": "ORMTex", "NormalGL": "NormalTex"}

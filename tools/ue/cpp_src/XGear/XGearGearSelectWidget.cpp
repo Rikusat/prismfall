@@ -117,14 +117,39 @@ TSharedRef<SWidget> UXGearGearSelectWidget::RebuildWidget()
 			Thumbs.Add(B);
 			ThumbTexts.Add(T);
 		}
-		if (Thumbs.Num() > 0) { Thumbs[0]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb0); }
-		if (Thumbs.Num() > 1) { Thumbs[1]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb1); }
-		if (Thumbs.Num() > 2) { Thumbs[2]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb2); }
-		if (Thumbs.Num() > 7) { Thumbs[7]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb7); }
-		if (Thumbs.Num() > 3) { Thumbs[3]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb3); }
-		if (Thumbs.Num() > 4) { Thumbs[4]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb4); }
-		if (Thumbs.Num() > 5) { Thumbs[5]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb5); }
-		if (Thumbs.Num() > 6) { Thumbs[6]->OnClicked.AddDynamic(this, &UXGearGearSelectWidget::OnThumb6); }
+		// 🔴 v115 §3（docs/56 §3-Q の第 3 段 = **操作**）:
+		//   v111 で「枠は出るのに 8 枠目が押せない」を踏み、`OnThumb7` を**手で足した**。
+		//   だがそれは**1 件の対症療法**で、9 機目でまったく同じことが起きる型だった。
+		//   UMG の `OnClicked` は引数を取らないので添字を渡せず、ハンドラは個数分要る。
+		//   → **配線をループにし、ハンドラ数が足りないときは 🔴 Error で鳴らす**。
+		//     黙って押せない枠が出る（= v111 の絵）ことだけは二度と起こさない。
+		{
+			using FThumbFn = void (UXGearGearSelectWidget::*)();
+			static const FThumbFn Fns[] = {
+				&UXGearGearSelectWidget::OnThumb0, &UXGearGearSelectWidget::OnThumb1,
+				&UXGearGearSelectWidget::OnThumb2, &UXGearGearSelectWidget::OnThumb3,
+				&UXGearGearSelectWidget::OnThumb4, &UXGearGearSelectWidget::OnThumb5,
+				&UXGearGearSelectWidget::OnThumb6, &UXGearGearSelectWidget::OnThumb7,
+				&UXGearGearSelectWidget::OnThumb8,
+			};
+			const int32 NFn = UE_ARRAY_COUNT(Fns);
+			for (int32 i = 0; i < Thumbs.Num() && i < NFn; ++i)
+			{
+				Thumbs[i]->OnClicked.__Internal_AddDynamic(
+					this, Fns[i], FName(*FString::Printf(TEXT("OnThumb%d"), i)));
+			}
+			if (Thumbs.Num() > NFn)
+			{
+				UE_LOG(LogTemp, Error,
+				       TEXT("[GEARSEL] 🔴 **クリック配線が足りない**: サムネ %d 枠に対しハンドラ %d 個。"
+				            "**%d 枠目以降は押せない**。XGearGearSelectWidget に OnThumb%d を足すこと"
+				            "（docs/56 §3-Q = 実装/表示/操作の第 3 段）"),
+				       Thumbs.Num(), NFn, NFn + 1, NFn);
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GEARSEL] サムネ **%d 枠** / クリック配線 **%d 本**（registry %d 機）"),
+			       Thumbs.Num(), FMath::Min(Thumbs.Num(), NFn), XGearProfiles::Num());
+		}
 
 		// ライブ回転小窓（X-GEAR 維持: 実メッシュ = 退行の可視化・左下）
 		Live = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Live"));
@@ -174,6 +199,7 @@ void UXGearGearSelectWidget::OnThumb4() { PickThumb(4); }
 void UXGearGearSelectWidget::OnThumb5() { PickThumb(5); }
 void UXGearGearSelectWidget::OnThumb6() { PickThumb(6); }
 void UXGearGearSelectWidget::OnThumb7() { PickThumb(7); }   // v111 §1: 8 機目
+void UXGearGearSelectWidget::OnThumb8() { PickThumb(8); }   // v115 §3: 9 機目
 
 void UXGearGearSelectWidget::Refresh(AXGearPawn* P, int32 SelIdx, bool bDying, float RemainSec,
                                      float RemainFrac, UTextureRenderTarget2D* LiveRT)

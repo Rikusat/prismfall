@@ -492,10 +492,35 @@ FString AXGearF1GameMode::NextGearKey()
 	//   profile（data/gear_profiles.txt）と**本ロースターは別系統**なので、
 	//   片方だけ足すと「profile は 8 機・メッシュは 7 機」になる（= 名と見えが食い違う）。
 	//   🔴 **bot も選べる**（NextGearKey は bot のスポーンにも使われる）= プレイヤー専用にしない。
+	// 🔴 v115: 9 機目 **GEAR_09（正典名 CORONA）** を追加。
+	//   ⚠ **v107 のこの注記どおりの事故を、v115 で実際に踏みかけた** —
+	//     profile に CORONA を足した時点では**ここが 8 件のまま**で、
+	//     「profile は 9 機・メッシュは 8 機」になっていた（= 名と見えが食い違う）。
+	//     機械列挙は `XGearProfiles::Num()` と `Min(N,...)` を探していたので**ここを拾えなかった**
+	//     （別系統・別の綴り = docs/56 §3-V「同じ条件が他のどこに書かれているか」の盲点）。
+	//   → **下の census で件数の食い違いを毎回鳴らす**ようにした。
 	static const TCHAR* Roster[] = {TEXT("GM_PRISM_01"),
 	                                TEXT("GM_EVO_01"), TEXT("GM_EVO_R01"), TEXT("GM_EVO_02"),
 	                                TEXT("GM_EVO_R02"), TEXT("GM_EVO_03"), TEXT("GM_EVO_R03"),
-	                                TEXT("GEAR_08")};
+	                                TEXT("GEAR_08"), TEXT("GEAR_09")};
+	// 🔴 v115: **別系統どうしの件数を突き合わせる**（1 度だけ）。
+	//   メッシュのロースターと profile は設計上別物だが、**機体を 1 機足すときは両方**要る。
+	//   片方だけ足した状態を「黙って動く」ままにしない。
+	{
+		static bool bRosterCensus = false;
+		if (!bRosterCensus)
+		{
+			bRosterCensus = true;
+			const int32 NMesh = (int32)UE_ARRAY_COUNT(Roster);
+			const int32 NProf = XGearProfiles::Num();
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[ROSTER] メッシュ **%d 件** / profile **%d 件**%s"),
+			       NMesh, NProf,
+			       (NMesh == NProf) ? TEXT("（一致）")
+			                        : TEXT(" ｜ 🔴 **食い違い** — 機体を足したとき片方しか"
+			                               "更新していない疑い（docs/56 §3-V）"));
+		}
+	}
 	// 🔴 v17: 検収リグ用に**機体を固定できる**ようにする（xgear.PinGearKey / 既定 -1 = 従来の巡回）。
 	//    理由（実測 2026-08-19）: `xgear_visual_regress.py` は同一構図の版間比較で退行を見る道具だが、
 	//    機体が spawn ごとに変わると**主要光源の色と強さが変わる**ため、基準と現在で

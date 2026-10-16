@@ -28,7 +28,22 @@ LINE = re.compile(
     r"\[GEARMETER\] (\S+) profile\(速(\d) 網(\d) 射(\d)\) → 実効: "
     r"\*\*VMax ([\d\.]+) m/s\*\* / \*\*射程 ×([\d\.]+)\*\* / \*\*ネットLv上限 (\d)\*\* / 合計 (\d+)")
 
-WANT_N = 8          # 🔴 全機そろって初めて順位を言える
+# 🔴 v115: **ここも決め打ちだった**（9 機目を足したら「分母 9/8 機」と出た）。
+#   検査自身が機体数を持つと、機体が増えるたびに**検査の方が古くなる**。
+#   registry（data/gear_profiles.txt）が唯一の真実 = 製品と同じ出どころから数える。
+def _registry_n():
+    import os as _os
+    rp = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..",
+                       "data", "gear_profiles.txt")
+    try:
+        with io.open(rp, encoding="utf-8") as f:
+            return sum(1 for ln in f
+                       if ln.strip() and not ln.lstrip().startswith("#") and "|" in ln)
+    except OSError:
+        return 0
+
+
+WANT_N = _registry_n()   # 🔴 全機そろって初めて順位を言える（registry の数）
 
 
 def rank_ok(rows, axis_i, eff_i, name):

@@ -531,6 +531,24 @@ def main():
                     fail_with_log("5/6", "motion conform", (r_m.stdout or "") + (r_m.stderr or ""))
                 _ran.add("motion_conform")
             os.environ["XG_MOTION_SRC"] = msrc
+        # 🔴 v115: **発光マスクの生成を工程に入れる**（それまで手動の前提だった）。
+        #   `11_reimport_gears.py` のヘッダは「前提: gen_emissive_mask.py を実行済み」と
+        #   書いてあるだけで、**誰も実行を強制していなかった**。
+        #   その結果 GEAR_08 は mask 無しで MIC が作られ、
+        #   **親材の既定（= GM_EVO_01 のマスク）を着たまま**出荷されていた。
+        #   = docs/13 §16.5「無ければスキップして続行を書かない」の同類（黙って甘くなる経路）。
+        #   純 Python（PIL）なので UE 不要。11 より前に必ず走らせる。
+        if a.field == "f2" and (not a.content or "11" in a.content or "mask" in a.content):
+            _t0 = time.time()
+            r_em = subprocess.run([sys.executable, os.path.join(REPO, "tools", "gen_emissive_mask.py")],
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace")
+            _last = [l for l in (r_em.stdout or "").splitlines() if l.strip()]
+            print(f"[READY 5/6] 発光マスク生成 — {_last[-1] if _last else 'rc=%d' % r_em.returncode}",
+                  flush=True)
+            if r_em.returncode != 0:
+                fail_with_log("5/6", "gen_emissive_mask", (r_em.stdout or "") + (r_em.stderr or ""))
+            mark("gen_emissive_mask.py", time.time() - _t0, "機体の発光マスク（11 の前提）")
+
         wanted = [w.strip() for w in a.content.split(",") if w.strip()]
         base_scripts = F2_CONTENT if a.field == "f2" else CONTENT_SCRIPTS
         scripts = [s for s in base_scripts

@@ -2563,7 +2563,13 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				bSoakOpDone = true;
 				if (Var <= 4) { SoakClick(Var); }
 				// 5=数字キー相当（PendingProfileIdx 直接 = フォーカス移動なし）/ 6=無選択 = 何もしない
-				if (Var == 5) { PendingProfileIdx = (PendingProfileIdx + 1) % 7; }
+				// 🔴 v115 §3: **`% 7` の決め打ちだった**（9 機目は一度も選ばれない）。
+				//   registry が唯一の真実（v111 の `Min(7,...)` と同じ型が、リグ側に残っていた）。
+				if (Var == 5)
+				{
+					PendingProfileIdx = (PendingProfileIdx + 1)
+					                    % FMath::Max(1, XGearProfiles::Num());
+				}
 			}
 			if (bSoakOpDone) { SoakPhase = 3; }
 		}
@@ -3700,8 +3706,11 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	{
 		if (APlayerController* SPC = Cast<APlayerController>(GetController()))
 		{
-			static const FKey NumKeys[7] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
-			                                EKeys::Five, EKeys::Six, EKeys::Seven};
+			// 🔴 v115 §3: **7 本しか無かった**ので 8・9 機目はキーボードで選べなかった
+			//   （v111 は「8 機目はクリックで選ぶ」としたが、機体が増えるたびに
+			//   キーで届かない機体が積み上がる）。**1〜9 まで用意し、上限は registry で切る**。
+			static const FKey NumKeys[9] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
+				EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine};
 			// v56 §5 診断: この経路が**実際に回っているか**を 1 秒ごとに 1 行だけ出す。
 			//   「ゲートは開いた」と「毎フレーム polling している」は別のことなので分けて測る。
 			{
@@ -3725,7 +3734,8 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			}
 			// 🔴 v111 §1: キー 1〜7 の範囲も registry の数に合わせる
 			//   （数字キーは 7 個しかないので、8 機目以降はクリックで選ぶ）。
-			const int32 N = FMath::Min(7, XGearProfiles::Num());
+			// 🔴 v115 §3: 決め打ちをやめ、**用意したキー数**と registry の小さい方で切る。
+			const int32 N = FMath::Min((int32)UE_ARRAY_COUNT(NumKeys), XGearProfiles::Num());
 			for (int32 i = 0; i < N; ++i)
 			{
 				const bool bDown = SPC->IsInputKeyDown(NumKeys[i]);
@@ -6548,13 +6558,26 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 		GearMid = UMaterialInstanceDynamic::Create(M0, this);
 		// 🔴 v108 §1: **機体ごとの発光係数**。GEAR_08 は原本の自発光が強いので抑える
 		//   （🔴 テクスチャは塗り替えない = 強度側だけで他機に合わせる）。
-		GearEmisKeyMul = Key.Contains(TEXT("GEAR_08")) ? V108::GEAR08_EmissiveMul : 1.f;
+		// 🔴 v115: 機体が増えるたびに三項演算子を継ぎ足すと、**9 機目で必ず忘れる**
+		//   （v111 の `Min(7,...)` と同じ型）。表で引く形にしておく。
+		GearEmisKeyMul = 1.f;
+		{
+			struct FEmisOverride { const TCHAR* KeyPart; float Mul; };
+			static const FEmisOverride Overrides[] = {
+				{ TEXT("GEAR_08"), V108::GEAR08_EmissiveMul },
+				{ TEXT("GEAR_09"), V115::GEAR09_EmissiveMul },
+			};
+			for (const FEmisOverride& O : Overrides)
+			{
+				if (Key.Contains(O.KeyPart)) { GearEmisKeyMul = O.Mul; break; }
+			}
+		}
 		GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"),
 		                                 GXGearGearEmissiveMul * GearEmisKeyMul);
 		if (GearEmisKeyMul < 1.f)
 		{
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[MAT] 🔴 v108 %s の発光を **×%.2f** に抑えた（他 7 機 = ×1.00 / "
+			       TEXT("[MAT] 🔴 %s の発光を **×%.2f** に抑えた（既定 ×1.00 / "
 			            "実効 %.2f → %.2f）— テクスチャは塗り替えていない"),
 			       *Key, GearEmisKeyMul, GXGearGearEmissiveMul,
 			       GXGearGearEmissiveMul * GearEmisKeyMul);

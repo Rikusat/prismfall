@@ -68,7 +68,12 @@ try:
     for key in keys:
         png = os.path.join(MASKS, f"{key}_emask.png")
         if not os.path.exists(png):
-            unreal.log_warning(f"[11] {key}: マスク PNG なし（gen_emissive_mask 未実行？）")
+            # 🔴 v115: Warning → **Error**。マスクが無い機体は MIC の EmissiveMask が未設定になり、
+            #   **親材の既定（= 先頭機体のマスク）を着る**。つまり「光らない」ではなく
+            #   「**他機のマスクで光る**」という、目視では気づきにくい壊れ方をする。
+            #   GEAR_08 が実際にこの状態で v107〜v114 を通過していた。
+            unreal.log_error(f"[11] 🔴 {key}: **発光マスクが無い** → MIC は親材の既定マスク"
+                             f"（= 他機のマスク）を着る。`py -3 tools/gen_emissive_mask.py` を走らせること")
             continue
         dest = f"{AI_ROOT}/{key}/masks"
         asset_path = f"{dest}/{key}_emask"

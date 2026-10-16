@@ -152,7 +152,15 @@ def main():
     keys = None
     if "--keys" in sys.argv:
         keys = sys.argv[sys.argv.index("--keys") + 1].split(",")
-    files = sorted(f for f in os.listdir(PROC) if f.startswith("GM_") and f.endswith("_ai.glb"))
+    # 🔴 v115: **v111 §2 と同型の真因がここにも残っていた。**
+    #   v111 は `11_reimport_gears.py` の `startswith("GM_")` だけを直したが、
+    #   **同じ前方一致が 3 箇所**にあり、片側しか潰していなかった（docs/56 §3-M）。
+    #   その結果 GEAR_08 は**自分のマスクを持たず**、MIC の EmissiveMask が未設定のまま
+    #   **親材の既定（= GM_EVO_01 のマスク）を継承**していた。
+    #   🔴 他機のマスクを着ている状態であり、潜在不具合である。
+    GEAR_PREFIXES = ("GM_", "GEAR_")
+    files = sorted(f for f in os.listdir(PROC)
+                   if f.startswith(GEAR_PREFIXES) and f.endswith("_ai.glb"))
     print("=" * 92)
     print("[EMASK] 発光マスク生成（案D: BaseColor の chroma=S×V を Otsu で機体別に分離）")
     res = []

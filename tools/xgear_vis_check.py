@@ -73,8 +73,11 @@ runs = [r for r in (load(p) for p in sys.argv[1:]) if r]
 by_ctl = {}
 for r in runs:
     by_ctl.setdefault(r["ctl"], []).append(r)
-A = by_ctl.get(0, [None])[-1]    # 対照なし（製品そのまま）
-B = by_ctl.get(1, [None])[-1]    # 対照あり（ストアに遷移を足す）
+# 🔴 v115: V-c の是正で**既定にフェードが入った**ので、対照の役割が反転した。
+#   対照 0（製品そのまま）= 遷移**あり** → ポップ 0 が期待（陰性）
+#   対照 2（フェードを切る）= 遷移**なし** → ポップ 1 以上が期待（陽性）
+A = by_ctl.get(0, [None])[-1]    # 製品そのまま（= フェードあり）
+B = by_ctl.get(2, [None])[-1]    # 対照（フェードを切る）
 
 # ── V-4 棚卸しが空振りでない（先に見る = 分母の確認）────────────────
 if A:
@@ -93,15 +96,17 @@ if A and B and KEY in A["rows"] and KEY in B["rows"]:
     a, b = A["rows"][KEY], B["rows"][KEY]
     a_pop, a_soft, a_dA = int(a[4]), int(a[6]), float(a[10])
     b_pop, b_soft, b_dA = int(b[4]), int(b[6]), float(b[10])
-    ok1 = (a_pop >= 1 and a_soft == 0) and (b_pop == 0 and b_soft >= 1)
+    # 🔴 v115: 製品はポップ **0**（V-c で是正）/ 対照はポップ **1 以上**（遷移を切った）
+    ok1 = (a_pop == 0 and a_soft >= 1) and (b_pop >= 1 and b_soft == 0)
     add("V-1 ポップ検出器", ok1,
-        "**同じ要素 %s** ｜ 対照0（遷移なし）= ポップ **%d** / 遷移あり %d / dA %.4f "
-        "→ **陽性** ｜ 対照1（0.25s フェードを足す）= ポップ **%d** / 遷移あり %d / dA %.4f "
-        "→ **陰性** ｜ 分母 = 判定できた生存 %s/%s 回"
+        "**同じ要素 %s** ｜ **製品**（対照0 = V-c 是正後 = 0.25s フェード）= ポップ **%d** / "
+        "遷移あり %d / dA %.4f → **陰性（ポップでない = 是正できている）** ｜ "
+        "**対照2**（フェードを切る）= ポップ **%d** / 遷移あり %d / dA %.4f → **陽性** ｜ "
+        "分母 = 判定できた生存 %s/%s 回"
         % (KEY, a_pop, a_soft, a_dA, b_pop, b_soft, b_dA, a[2], b[2]))
 else:
     add("V-1 ポップ検出器", True,
-        "⚠ **判定不能** — 対照 0 と 1 の**両方**で `%s` の行が要る"
+        "⚠ **判定不能** — 対照 0 と **2** の**両方**で `%s` の行が要る"
         "（`xgear.StoreTest N` でストアを開くこと）" % KEY, judged=False)
 
 # ── V-2 静止検出器（定数の要素 = 静止 / イージングする要素 = 非静止）──────
