@@ -80,6 +80,9 @@ private:
 	};
 	TArray<FXGearUiBox> StoreBoxes;
 	float StoreLayoutLogT = 0.f;
+	// 🔴 v114 docs/65 §3 の対照専用（`xgear.VisProbeCtl 1` 以外では常に 1.0 = v113 と画素一致）
+	float StoreFadeK = 1.f;
+	bool  bStorePrevOpen = false;
 	// 🔴 v113: ストアは**全画面だが最前面ではない**。DrawStore(1304 行) の**後**に
 	//   HP パネル / セッションバー / レーダー / アクション列 / ゲージが重ねて描かれる。
 	//   → 「ストア内だけ」を測る検査は**Ric が見る量を測れていない**（docs/40 §0 と同型）。

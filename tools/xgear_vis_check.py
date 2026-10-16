@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""xgear_vis_check.py — 🔴 見えの三検査（docs/65 §3.3）の常設ゲート（v114）。
+
+  V-1 ポップ検出器が**生きている**   陽性（遷移なし → ポップ）と陰性（遷移あり → ポップでない）が
+                                     **同じ要素**で切り替わること
+  V-2 静止検出器が**生きている**     陽性（定数で描く要素 → 静止）と陰性（イージングする要素 → 非静止）
+  V-3 反応検出器が**生きている**     陽性（B → ストアが出る）と陰性（無関係な静止要素 → 無反応）
+  V-4 棚卸しが**空振りでない**       要素数・総フレームが下限を超えていること
+
+🔴 **本ツールは「検出器が働いているか」を見る。**
+   「ポップが何件あるか」は**合否ではなく台帳**（docs/65 §3.4 = 一度に直さない）。
+   検出器が死んでいれば件数 0 も意味を持たないので、**まず検出器の健全性を証明する**。
+
+🔴 分母を必ず併記する（C-44）。下限に満たなければ ✅ を出さない。
+
+使い方:
+  py -3 tools/xgear_vis_check.py <対照0のログ> <対照1のログ>
+  （対照 = `xgear.VisProbeCtl 0 / 1`。両方が要る = 片側だけでは検出器を証明できない）
+"""
+import io
+import os
+import re
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+MIN_ELEMS = 10        # 棚卸しの要素数の下限（これ未満は「測れていない」）
+MIN_FRAMES = 1500     # 総フレームの下限（≒ 実 RHI で 25s 以上）
+
+ROW = re.compile(
+    r"\[VIS-INV\] (\S+)\s+生存 \*\*(\d+)\*\* 回（判定可 \*\*(\d+)\*\*）/ フレーム (\d+) ｜ "
+    r"\*\*ポップ (\d+)\*\*\(うち試合中 \*\*(\d+)\*\*\) / 遷移あり (\d+) ｜ \*\*静止 (\d+)\*\* ｜ "
+    r"動いたフレーム率 \*\*([\d\.]+)\*\*（最良 ([\d\.]+)）｜ "
+    r"変化 最大 dA ([\d\.]+) dS ([\d\.]+) dPos ([\d\.]+)px dC (\d+) ｜ 遮蔽 (\d+)")
+SUM = re.compile(
+    r"\[VIS-SUM\] ポップ \*\*(\d+) / 分母 (\d+)\*\*（うち\*\*試合中の出現\*\* \*\*(\d+)\*\*）｜ "
+    r"静止 \*\*(\d+) / 分母 (\d+)\*\* ｜ 反応 \*\*(\d+) / 分母 (\d+)\*\* ｜ "
+    r"遮蔽された要素 \*\*(\d+) / (\d+)\*\* ｜ 対照=(\d+)")
+HEAD = re.compile(r"\[VIS-INV\] ===== 見えの棚卸し.*?要素 \*\*(\d+)\*\* 件 / 総フレーム \*\*(\d+)\*\* "
+                  r"｜ 対照=(\d+)")
+REACT_OK = re.compile(r"\[VIS-REACT\] \*\*応えた\*\* 入力 (\S+) → 要素 \*\*(\S+)\*\* が \*\*(\d+) フレーム後")
+REACT_NG = re.compile(r"\[VIS-REACT\] 🔴 \*\*無反応\*\* 入力 (\S+) → 要素 \*\*(\S+)\*\*")
+
+
+def load(path):
+    try:
+        T = io.open(path, encoding="utf-8", errors="replace").read()
+    except OSError as e:
+        print("⚠ 読めないログ: %s (%s)" % (path, e))
+        return None
+    h = HEAD.search(T)
+    if not h:
+        return None
+    rows = {m[0]: m for m in ROW.findall(T)}
+    s = SUM.search(T)
+    return {
+        "path": path, "elems": int(h.group(1)), "frames": int(h.group(2)),
+        "ctl": int(h.group(3)), "rows": rows,
+        "sum": s.groups() if s else None,
+        "react_ok": REACT_OK.findall(T), "react_ng": REACT_NG.findall(T),
+    }
+
+
+checks = []
+
+
+def add(name, ok, detail, judged=True):
+    checks.append((name, ok, detail, judged))
+
+
+runs = [r for r in (load(p) for p in sys.argv[1:]) if r]
+by_ctl = {}
+for r in runs:
+    by_ctl.setdefault(r["ctl"], []).append(r)
+A = by_ctl.get(0, [None])[-1]    # 対照なし（製品そのまま）
+B = by_ctl.get(1, [None])[-1]    # 対照あり（ストアに遷移を足す）
+
+# ── V-4 棚卸しが空振りでない（先に見る = 分母の確認）────────────────
+if A:
+    ok4 = A["elems"] >= MIN_ELEMS and A["frames"] >= MIN_FRAMES
+    add("V-4 棚卸しが空振りでない", ok4,
+        "要素 **%d 件**（下限 %d）/ 総フレーム **%d**（下限 %d）｜ ログ %s"
+        % (A["elems"], MIN_ELEMS, A["frames"], MIN_FRAMES, os.path.basename(A["path"])))
+else:
+    add("V-4 棚卸しが空振りでない", True,
+        "⚠ **判定不能** — 対照 0 のランが無い（🔴 `--lookdev` が要る。"
+        "`--smoke` は -nullrhi で **DrawHUD が走らない** = 総フレーム 0 になる）", judged=False)
+
+# ── V-1 ポップ検出器（同じ要素で陽性・陰性が切り替わる）────────────────
+KEY = "store:root"
+if A and B and KEY in A["rows"] and KEY in B["rows"]:
+    a, b = A["rows"][KEY], B["rows"][KEY]
+    a_pop, a_soft, a_dA = int(a[4]), int(a[6]), float(a[10])
+    b_pop, b_soft, b_dA = int(b[4]), int(b[6]), float(b[10])
+    ok1 = (a_pop >= 1 and a_soft == 0) and (b_pop == 0 and b_soft >= 1)
+    add("V-1 ポップ検出器", ok1,
+        "**同じ要素 %s** ｜ 対照0（遷移なし）= ポップ **%d** / 遷移あり %d / dA %.4f "
+        "→ **陽性** ｜ 対照1（0.25s フェードを足す）= ポップ **%d** / 遷移あり %d / dA %.4f "
+        "→ **陰性** ｜ 分母 = 判定できた生存 %s/%s 回"
+        % (KEY, a_pop, a_soft, a_dA, b_pop, b_soft, b_dA, a[2], b[2]))
+else:
+    add("V-1 ポップ検出器", True,
+        "⚠ **判定不能** — 対照 0 と 1 の**両方**で `%s` の行が要る"
+        "（`xgear.StoreTest N` でストアを開くこと）" % KEY, judged=False)
+
+# ── V-2 静止検出器（定数の要素 = 静止 / イージングする要素 = 非静止）──────
+if A:
+    pos = A["rows"].get("ctl:allkeys_head")     # 文字列・位置・色がすべて定数
+    neg = A["rows"].get("hud:gauge")            # 針が 12/s でイージング
+    if pos and neg:
+        p_still, p_rate = int(pos[7]), float(pos[8])
+        n_still, n_rate, n_dS = int(neg[7]), float(neg[8]), float(neg[11])
+        ok2 = (p_still >= 1 and p_rate == 0.0) and (n_still == 0 and n_rate > 0.0)
+        add("V-2 静止検出器", ok2,
+            "**陽性** ctl:allkeys_head（定数で描く）= 静止 **%d** / 動いたフレーム率 **%.3f** ｜ "
+            "**陰性** hud:gauge（針が 12/s でイージング）= 静止 **%d** / 率 **%.3f** / dS %.4f ｜ "
+            "分母 = 判定できた生存 %s・%s 回"
+            % (p_still, p_rate, n_still, n_rate, n_dS, pos[2], neg[2]))
+    else:
+        add("V-2 静止検出器", True,
+            "⚠ **判定不能** — 陽性(ctl:allkeys_head) と 陰性(hud:gauge) の両方が要る", judged=False)
+else:
+    add("V-2 静止検出器", True, "⚠ **判定不能** — 対照 0 のランが無い", judged=False)
+
+# ── V-3 反応検出器（応える入力 / 無関係な静止要素）──────────────────
+if A:
+    ok_hits = [x for x in A["react_ok"]]
+    ng_hits = [x for x in A["react_ng"]]
+    has_pos = any(e == "store:root" for _, e, _ in ok_hits)
+    has_neg = any(e == "ctl:allkeys_head" for _, e in ng_hits)
+    lat = [int(f) for _, e, f in ok_hits if e == "store:root"]
+    ok3 = has_pos and has_neg
+    add("V-3 反応検出器", ok3,
+        "**陽性** B → store:root が **%s フレーム後**に応えた（%d 件）｜ "
+        "**陰性** 下段クリック → ctl:allkeys_head（無関係な静止要素）= **無反応 %d 件** ｜ "
+        "分母 = 入力 %d 件（応えた %d / 無反応 %d）"
+        % (lat[0] if lat else "-", len(lat),
+           sum(1 for _, e in ng_hits if e == "ctl:allkeys_head"),
+           len(ok_hits) + len(ng_hits), len(ok_hits), len(ng_hits)))
+else:
+    add("V-3 反応検出器", True, "⚠ **判定不能** — 対照 0 のランが無い", judged=False)
+
+# ── 棚卸し（🔴 合否ではない = docs/65 §3.4「一度に直さない」）───────────
+print("=" * 104)
+print("[VIS-CHK] 見えの三検査（docs/65 §3.3）  ログ %d 本" % len(runs))
+print("=" * 104)
+n_j = sum(1 for _, _, _, j in checks if j)
+n_ok = sum(1 for _, ok, _, j in checks if j and ok)
+for name, ok, detail, j in checks:
+    print("  [%s] %-20s %s" % (("PASS" if ok else "FAIL") if j else "----", name, detail))
+
+if A:
+    rows = sorted(A["rows"].values(), key=lambda r: (-int(r[5]), -int(r[7]), r[0]))
+    popm = [r for r in rows if int(r[5]) > 0]
+    still = [r for r in rows if int(r[7]) > 0]
+    print("-" * 104)
+    print("  ── 棚卸し（🔴 **合否ではない**。台帳へ積んで v115 以降で順に処置する）──")
+    print("  **試合中にポップした要素 %d / %d**:" % (len(popm), len(rows)))
+    for r in popm:
+        print("     %-22s 試合中の出現 %s 回 / 生存 %s 回 / dA %s"
+              % (r[0], r[5], r[1], r[10]))
+    print("  **一度も変わらなかった要素 %d / %d**:" % (len(still), len(rows)))
+    for r in still:
+        print("     %-22s 静止 %s 回 / フレーム %s / 動いたフレーム率 %s"
+              % (r[0], r[7], r[3], r[8]))
+    # 🔴 「変化量の下限」を**実測の分布**として出す（決め打ちしない）
+    rates = sorted(set(float(r[8]) for r in rows))
+    nz = [x for x in rates if x > 0.0]
+    print("  **動いたフレーム率の実測分布**（= 下限を決め打ちせず、ここから読む）:")
+    print("     0 のもの %d 件 ｜ 0 超のもの %d 件 → 最小 **%.4f** / 最大 **%.4f**"
+          % (len(rows) - sum(1 for r in rows if float(r[8]) > 0),
+             sum(1 for r in rows if float(r[8]) > 0),
+             nz[0] if nz else -1, nz[-1] if nz else -1))
+
+print("-" * 104)
+print("  🔴 **分母 = 判定できた %d 項目 / 全 %d 項目**（判定不能は合否に数えない）"
+      % (n_j, len(checks)))
+print("  ⚪ 「安っぽいか」は本ツールの対象外 — Ric 実走（docs/65 §3.5 / docs/56 §3-J）")
+if n_j == 0:
+    print("[VIS-CHK] ⚠ **判定不能**（分母 0）")
+    sys.exit(2)
+print("[VIS-CHK] %s (%d/%d)" % ("✅ ALL PASS" if n_ok == n_j
+                                else "🔴 %d 件 FAIL" % (n_j - n_ok), n_ok, n_j))
+print("=" * 104)
+sys.exit(0 if n_ok == n_j else 1)

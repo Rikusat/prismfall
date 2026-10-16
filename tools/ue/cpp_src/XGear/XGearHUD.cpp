@@ -1,4 +1,5 @@
 #include "XGearHUD.h"
+#include "XGearVisualProbe.h"   // 🔴 v114 docs/65 §3: 見えの精査
 
 
 // v77 docs/63 §3.1: 段に載るものの名前（XGearPawn.cpp に実体）
@@ -163,6 +164,9 @@ void AXGearHUD::DrawStatusPanel(AXGearPawn* P)
 		DrawText(Label, FLinearColor(FColor(150, 160, 180)), X + 8, RY - 1, F);
 		const float BX = X + 52.f, BW = W - 52.f - UI_ValueW;
 		DrawBar(BX, RY + 2, BW, UI_BarH, Frac, Fill, FColor(12, 14, 20, 210));
+		// 🔴 v114 docs/65 §3: 実際に描いた Frac を記録（計器は動いているはず）
+		XGearVis::Note(*FString::Printf(TEXT("hud:%s"), Label), 1.f,
+		               FMath::Clamp(Frac, 0.f, 1.f), BX, RY + 2, BW, UI_BarH, Fill);
 		float TW = 0.f, TH = 0.f;
 		GetTextSize(Val, TW, TH, F);
 		DrawText(Val, FLinearColor(FColor(200, 210, 230)), X + W - TW - 8, RY - 1, F);
@@ -201,6 +205,9 @@ void AXGearHUD::DrawSessionBar(AXGearPawn* P)
 	const float W = 260.f, H = 30.f;
 	DrawPanel(CX - W * 0.5f, UI_Margin - 6.f, W, H);
 	NoteHudBlock(CX - W * 0.5f, UI_Margin - 6.f, W, H, TEXT("セッションバー"));
+	// 🔴 v114: スコアは ScoreDisp でカウントアップする = 動いているはずの代表格
+	XGearVis::Note(TEXT("hud:session"), 1.f, ScoreDisp, CX - W * 0.5f, UI_Margin - 6.f, W, H,
+	               FColor(225, 236, 252));
 
 	const float Rem = VS ? VS->SessionRemaining() : -1.f;
 	const FString T = Rem < 0.f ? FString(TEXT("--:--"))
@@ -295,6 +302,10 @@ void AXGearHUD::DrawRadar(AXGearPawn* P)
 	}
 	NoteHudBlock(CX - UI_RadarR, CY - UI_RadarR, UI_RadarR * 2.f, UI_RadarR * 2.f,
 	             TEXT("レーダー"));
+	// 🔴 v114: 自機の向きで中身が回る = 動いているはず（Scale に yaw を正規化して入れる）
+	XGearVis::Note(TEXT("hud:radar"), 1.f, FMath::Fmod(Yaw + 720.f, 360.f) / 360.f,
+	               CX - UI_RadarR, CY - UI_RadarR, UI_RadarR * 2.f, UI_RadarR * 2.f,
+	               FColor(UI_CyanR, UI_CyanG, UI_CyanB));
 	DrawRing(CX, CY, UI_RadarR, CyanC(), UI_LineAlpha);
 	DrawRing(CX, CY, UI_RadarR * 0.66f, CyanC(), 0.18f, 32);
 	DrawRing(CX, CY, UI_RadarR * 0.33f, CyanC(), 0.18f, 28);
@@ -720,11 +731,15 @@ void AXGearHUD::DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* 
 	DrawFrameLine(X, Y, S, S, GC, bActive ? 0.95f : (bCD ? 0.45f : 0.80f));
 
 	// 動詞グリフ（手続き描画 / 中央・タイル比）
+	const float GlyphA = bActive ? 1.f : (bCD ? 0.55f : 0.92f);
 	if (Verb >= 0)
 	{
-		DrawVerbGlyph(Verb, X + S * 0.5f, Y + S * 0.46f, S * V89::HudGlyphFrac, GC,
-		              bActive ? 1.f : (bCD ? 0.55f : 0.92f));
+		DrawVerbGlyph(Verb, X + S * 0.5f, Y + S * 0.46f, S * V89::HudGlyphFrac, GC, GlyphA);
 	}
+	// 🔴 v114 docs/65 §3: 見えの標本（描画は変えない）。
+	//   Scale に ReadyFrac を入れてあるので、**CD の充填が連続量として記録される**。
+	XGearVis::Note(*FString::Printf(TEXT("action:%s"), Key), GlyphA,
+	               FMath::Clamp(ReadyFrac, 0.f, 1.f), X, Y, S, S, GC);
 
 	// 🔴 v41.1: 拒否明滅（押したのに出ない理由）。CD/前提未達=赤 / 資源不足=橙
 	if (RejectFlash > 0.f)
@@ -772,6 +787,8 @@ void AXGearHUD::DrawMarked(AXGearPawn* P)
 	const FColor C = FColor(255, uint8(120 + 100 * K), uint8(60 + 80 * K));
 	DrawRing(CX, CY, R, C, 0.85f, 48);
 	DrawRing(CX, CY, R + 2.f, C, 0.35f, 48);
+	// 🔴 v114 docs/65 §3: リングの半径が猶予に比例して縮む = 連続遷移を持つはず
+	XGearVis::Note(TEXT("hud:marked"), 0.85f, K, CX - R, CY - R, R * 2.f, R * 2.f, C);
 	UFont* F = GEngine->GetMediumFont();
 	float TW = 0.f, TH = 0.f;
 	Canvas->TextSize(F, TEXT("MARKED"), TW, TH);
@@ -1057,6 +1074,10 @@ void AXGearHUD::DrawWarnings(AXGearPawn* P)
 			DrawText(AGm->AnnounceText,
 			         FLinearColor(0.85f, 0.92f, 1.f, A),
 			         (Canvas->SizeX - TW) * 0.5f, 64.f, F);
+			// 🔴 v114: 出るときは? 消えるときは末尾 0.4s フェードがある（出現側を見る）
+			XGearVis::Note(TEXT("hud:announce"), A, 1.f,
+			               (Canvas->SizeX - TW) * 0.5f, 64.f, TW, TH,
+			               FColor(217, 235, 255));
 		}
 	}
 	FString Warn;
@@ -1333,6 +1354,9 @@ void AXGearHUD::DrawHUD()
 	// 🔴 v113: 常設 HUD の外形を確定（次フレームの DrawStore が障害物として読む）
 	HudBlockBoxes = MoveTemp(HudBlockNext);
 	HudBlockNext.Reset();
+	// 🔴 v114 docs/65 §3: **フレームの確定**（在/不在 → 生存区間 → ポップ/静止の判定）。
+	//   DrawHUD の末尾 = 本フレームに描かれたものが出そろった地点。
+	XGearVis::Frame(GetWorld());
 	DrawMarked(P);       // v58 §4c: MARKED の最小 HUD（縮むリング + 脈動音 + 文字）
 	DrawGearSelect(P);   // 🔴 v40 §3: リスポーン/開始の機体選択（名 + 三軸バー・数字キーで選択）
 
@@ -1403,6 +1427,8 @@ static FAutoConsoleVariableRef CVarXGearStoreHoverY(
 void AXGearHUD::NoteHudBlock(float X, float Y, float W, float H, const TCHAR* Tag)
 {
 	HudBlockNext.Add({ X, Y, W, H, FString(Tag) });
+	// 🔴 v114: 見えの精査でも**障害物として数える**（v113 §R の死角 = 後から重なるもの）。
+	XGearVis::NoteBlocker(Tag, X, Y, W, H);
 }
 
 // 🔴 v113 / docs/65 §1.2: **件数を決め打ちしない**。N 件を領域へ「割って」並べる。
@@ -1440,7 +1466,7 @@ static FXGearGrid XGearLayoutGrid(int32 N, float W, float H, float MinCW, float 
 void AXGearHUD::DrawStore(AXGearPawn* P)
 {
 	using namespace XGearTuning;
-	if (!P || !P->bStoreOpen || !Canvas) { return; }
+	if (!P || !P->bStoreOpen || !Canvas) { bStorePrevOpen = false; return; }
 	// 🔴 v113 / docs/65 §1.3・§2.2 = ストアの作り直し（Ric 実走の 3 件を先に名指しする）:
 	//   ① **左列の文字の重なり** — 7 行 × `StoreRowHFrac2 0.088` を `StoreTopFrac2 0.235` から
 	//      並べると下端が **0.835** になり、ALL KEYS の見出し（**0.760**）と区切り線（0.786）を
@@ -1463,7 +1489,22 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 	StoreBoxes.Reset();
 
 	// (f) 背景を落とす（試合は進行中なので真っ黒にはしない）
-	DrawRect(FLinearColor(0.008f, 0.012f, 0.020f, V92::StoreDimA2), 0.f, 0.f, SW, SH);
+	// 🔴 v114 docs/65 §3 の**対照**（`xgear.VisProbeCtl 1` のときだけ・既定は素通り）:
+	//   ストアに 0.25s のフェードインを**足す**。これは
+	//   「遷移があれば ポップ と言わない」ことの証明（= 常に ポップ と言う検出器は無価値）。
+	//   🔴 既定 0 では `StoreFadeK` は常に 1.0 で、**v113 と画素一致**する。
+	//   ⚠ 初回の実装は **0 へ戻し忘れ**ており、対照を立てても `StoreFadeK` が 1.0 のままで
+	//     フェードが一度も起きなかった（= 対照が空振りしていた）。
+	//     **対照が発火しないことを実測で確かめた**ので気づけた — docs/56 §3-S の実演。
+	if (!bStorePrevOpen) { StoreFadeK = 0.f; }
+	bStorePrevOpen = true;
+	StoreFadeK = (XGearVis::Ctl() == 1)
+	             ? FMath::Clamp(StoreFadeK + GetWorld()->GetDeltaSeconds() / 0.25f, 0.f, 1.f)
+	             : 1.f;
+	const float DimA = V92::StoreDimA2 * StoreFadeK;
+	DrawRect(FLinearColor(0.008f, 0.012f, 0.020f, DimA), 0.f, 0.f, SW, SH);
+	XGearVis::Note(TEXT("store:root"), DimA, StoreFadeK, 0.f, 0.f, SW, SH,
+	               FColor(2, 3, 5));
 
 	const float MX = SW * V90::StoreMarginXFrac;
 	const float AllW = SW - MX * 2.f;
@@ -1846,6 +1887,11 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 		const float BandW = SW * V92::StoreKeyBandW;
 		DrawLine(MX, KY - SH * 0.014f, MX + BandW, KY - SH * 0.014f, FLinearColor(CyanC(80)), 1.f);
 		TX(TEXT("ALL KEYS"), FColor(255, 215, 120), MX, KY - SH * 0.040f, FS, TEXT("ALLKEYS 見出し"));
+		// 🔴 v114: **既知の静止要素**（文字列・位置・色がすべて定数）。
+		//   静止検出器の陽性対照であり、同時に反応検出器の**陰性**対照でもある
+		//   （下段タイルのクリックをここに結び付けてある = 応えないことが正しい）。
+		XGearVis::Note(TEXT("ctl:allkeys_head"), 1.f, 1.f, MX, KY - SH * 0.040f,
+		               SW * 0.06f, SH * 0.02f, FColor(255, 215, 120));
 		static const TCHAR* K1[] = { TEXT("W/A/S/D  移動"), TEXT("Shift  ブースト"),
 			TEXT("Space  ダッシュ"), TEXT("Ctrl  ドリフト"), TEXT("Alt  ブレーキ"),
 			TEXT("T  後方視点"), TEXT("V  視点リセット") };
@@ -1982,6 +2028,9 @@ void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 	}
 	const float R = 44.f;
 	NoteHudBlock(CX - R * 1.5f, CY - R * 1.5f, R * 3.f, R * 3.f, TEXT("射撃ゲージ"));
+	// 🔴 v114: 針は実値へ 12/s で追従する = **連続遷移を持つ数少ない要素**（静止検出の陰性対照）
+	XGearVis::Note(TEXT("hud:gauge"), 1.f, FMath::Clamp(GaugeNeedleDisp, 0.f, 1.f),
+	               CX - R * 1.5f, CY - R * 1.5f, R * 3.f, R * 3.f, FColor(120, 230, 255));
 	const float AmmoFrac = FMath::Clamp((P->RPMn - SentinelAggroThreshold)
 	                                    / (HND_BurstCap - SentinelAggroThreshold), 0.f, 1.f);
 	const float Heat = 1.f - AmmoFrac;                             // 針 = 使用量（連射で進む）
@@ -2090,6 +2139,7 @@ void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 void AXGearHUD::DrawCrosshair(AXGearPawn* P)
 {
 	using namespace XGearTuning;
+	// 🔴 v114: 照星はカーソルに追従する = 位置が動くはず（記録は末尾で行う）
 	// v36（docs/37 §2）: 中央固定を廃止 — **カーソル位置**のレティクル（フリーカーソル照準の照星。
 	// OS カーソルと二重に見えるのは意匠（照準の意味づけ = ゲーム側の輪が「武器の口径」を語る））
 	float CX = Canvas->SizeX * 0.5f, CY = Canvas->SizeY * 0.5f;

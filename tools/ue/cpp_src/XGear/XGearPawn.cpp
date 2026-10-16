@@ -1,5 +1,6 @@
 #include "GameFramework/PlayerInput.h"
 #include "XGearPawn.h"
+#include "XGearVisualProbe.h"   // v114 docs/65 §3: 反応検査の起点
 #include "XGearChain.h"
 
 #include "Camera/CameraComponent.h"
@@ -4244,6 +4245,16 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 			{
 				bRigStoreEnter = true; ++StoreRigStep;
 			}
+			else if (StoreRigStep == 4 && StoreRigT > 5.6f)
+			{
+				// 🔴 v114: **反応検出器の陰性対照**を製品経路で踏む。
+				//   下段タイル（選べるもの全て）をホバーしてクリックする。
+				//   結び付けてある `ctl:allkeys_head` は**このクリックと無関係な静止要素**なので、
+				//   **無反応と報告されるのが正しい**（常に「応えた」と言う検出器は無価値）。
+				StoreHoverKs = -1; StoreHoverGear = -1;
+				StoreHoverPool = 0;
+				bRigStoreClick = true; ++StoreRigStep;
+			}
 			else if (StoreRigStep == 3 && StoreRigT > 4.2f)
 			{
 				// 🔴 クリック経路の検証: **ホバーを作ってから**クリック分岐へ入れる。
@@ -4259,6 +4270,8 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 	//   v86 の Tab は衝突回避の暫定だった。衝突側（ブレーキ）を左 Ctrl へ移設して解消。
 	if (PC->WasInputKeyJustPressed(EKeys::B) || bRigStoreOpen)
 	{
+		// 🔴 v114 docs/65 §3 反応検査: **受理したフレーム**を起点に記録する。
+		XGearVis::NoteInput(TEXT("B"), TEXT("store:root"));
 		bStoreOpen = !bStoreOpen;
 		// v91: 閉じたら必ず外す / v113: 下段タイルのホバーも外す
 		if (!bStoreOpen) { StoreHoverKs = -1; StoreHoverGear = -1; StoreHoverPool = -1; }
@@ -4304,6 +4317,11 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 			//   🔴 並べ替えそのものは docs/63 §5 の題材で、本版の範囲外（スコープを広げない）。
 			else if (StoreHoverPool >= 0 && StoreHoverPool < V113::KsKindN)
 			{
+				// 🔴 v114: 反応検出器の**陰性対照**。
+				//   ALL KEYS の見出しは文字列・位置・色がすべて定数で、
+				//   このクリックとは何の関係もない。**応えないと報告されるのが正しい**
+				//   （常に「応えた」と言う検出器は無価値 = docs/56 §3-D）。
+				XGearVis::NoteInput(TEXT("下段クリック(対照)"), TEXT("ctl:allkeys_head"));
 				int32 Found = -1;
 				for (int32 i = 0; i < V77::TierN; ++i)
 				{
@@ -4644,12 +4662,15 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 				}
 			}
 		}
+		// 🔴 v114 docs/65 §3 反応検査: **押した**フレームを起点に（受理でも拒否でも応えるべき）
+		if (bDown && !bStealthKeyPrev) { XGearVis::NoteInput(TEXT("C"), TEXT("action:C")); }
 		bStealthKeyPrev = bDown;
 		// v27 打ち上げ球（docs/31。キー既定 G / xgear.TurfKey）
 		const FString GKeyName = CVarXGearTurfKey.GetValueOnGameThread();
 		const bool bGDown = PC->IsInputKeyDown(FKey(FName(*GKeyName)));
 		if (bGDown && !bTurfKeyPrev)
 		{
+			XGearVis::NoteInput(TEXT("G"), TEXT("action:G"));   // v114 §3 反応検査
 			TryLaunchTurf(TEXT("キー入力"));
 		}
 		bTurfKeyPrev = bGDown;
@@ -4675,6 +4696,7 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		const bool bFDown = PC->IsInputKeyDown(FKey(FName(*FKeyName)));
 		if (bFDown && !bFlareKeyPrev)
 		{
+			XGearVis::NoteInput(TEXT("F"), TEXT("action:F"));   // v114 §3 反応検査
 			TryFlare(TEXT("キー"));
 		}
 		bFlareKeyPrev = bFDown;

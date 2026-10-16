@@ -1,4 +1,5 @@
 #include "XGearGameMode.h"
+#include "XGearVisualProbe.h"   // v114 docs/65 §3
 
 
 #include "Engine/World.h"
@@ -135,6 +136,7 @@ void AXGearGameMode::EndPlay(const EEndPlayReason::Type Reason)
 	// v53 §1a: 手動実走でも [PERFACT]/[PERFFLOOR] を残す。同時に、計測ハーネスが隠した
 	//   コンポーネントを**必ず**元へ戻す（途中で閉じても世界が壊れたままにならない）。
 	XGearPerf::Report(GetWorld());
+	XGearVis::Report();   // v114 docs/65 §3: 見えの棚卸し
 	AXGearShardBurst::LogVfxVerification();
 	Super::EndPlay(Reason);
 }
@@ -292,7 +294,8 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 			       G, R, U,
 			       MaxT == U ? TEXT("GPU") : (MaxT == R ? TEXT("描画スレッド") : TEXT("ゲームスレッド")));
 		}
-		XGearPerf::Report(GetWorld());   // v53 §1a: [PERFACT] 区間別 / [PERFFLOOR] 床の文脈
+		XGearPerf::Report(GetWorld());
+	XGearVis::Report();   // v114 docs/65 §3: 見えの棚卸し   // v53 §1a: [PERFACT] 区間別 / [PERFFLOOR] 床の文脈
 		AXGearShardBurst::LogVfxVerification();   // v53 §4c: 火花の上限に触れたか（silent cap 禁止）
 		UE_LOG(LogTemp, Warning, TEXT("[SMOKE] NaNResets: %d（0 が条件）"), GXGearNaNResetCount);
 		UE_LOG(LogTemp, Warning, TEXT("[SMOKE] end t=%.0fs map=%s — RequestExit"),
