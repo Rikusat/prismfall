@@ -83,6 +83,13 @@ private:
 	// 🔴 v114 docs/65 §3 の対照専用（`xgear.VisProbeCtl 1` 以外では常に 1.0 = v113 と画素一致）
 	float StoreFadeK = 1.f;
 	bool  bStorePrevOpen = false;
+	// 🔴 v116: HERO が**実際にどれだけ大きく描かれたか**を実測して出す
+	//   （「主役にした」を言葉でなく数字で示す = docs/56 §1b）
+	float HeroPortraitW = 0.f, HeroPortraitH = 0.f, HeroPortraitAR = 0.f;
+	float HeroGlyphR = 0.f;
+	float HeroSrcW = 0.f, HeroSrcH = 0.f;
+	FString HeroKeyDbg;
+	float StoreInfoUsedH = 0.f;   // v116: 説明ブロックが実際に使った高さ[px]
 	// 🔴 v113: ストアは**全画面だが最前面ではない**。DrawStore(1304 行) の**後**に
 	//   HP パネル / セッションバー / レーダー / アクション列 / ゲージが重ねて描かれる。
 	//   → 「ストア内だけ」を測る検査は**Ric が見る量を測れていない**（docs/40 §0 と同型）。

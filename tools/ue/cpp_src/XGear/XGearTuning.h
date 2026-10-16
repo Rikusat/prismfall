@@ -2449,6 +2449,48 @@ namespace V108
 	constexpr float GEAR08_EmissiveMul = 0.35f;   // 他 7 機 = 1.0 に対する倍率
 }
 
+// 🔴 v116 / docs/65 §2.2: **選択中を画面の主役にする**（v114 [Q]1 = CoD との最大の差）。
+//   v113 の中央は「アイコン + 文字」で列幅の 1/3 しか占めていなかった。
+//   参照 `assets/reference/ui/cod_killstreak.jpg` では**選択中の大きな絵が画面の右半分**を占め、
+//   名前・コスト・効果はその左に小さく置かれる。🔴 採ったのは**配置と比率だけ**。
+//   🔴 寸法はすべて画面比（固定 px を置かない = docs/65 §1.2）。
+//   🔴 帯の上下端は**実測から逆算**してある（下段の下端 0.752 < ALL KEYS 見出し 0.760）。
+namespace V116
+{
+	// 🔴 **初版は失敗した。実測で 1.57% しか占めておらず「主役」ではなかった。**
+	//   原因 = HERO の帯を横長・薄型（1424×225px）にしたため、
+	//   絵は**高さで頭打ち**になり、幅 911px を一度も使えなかった。
+	//   → **縦に伸ばす**（上段の下から ALL KEYS の上まで）。
+	//     説明文とタイル列は**左の 1 列へ縦に積み**、右を丸ごと絵に明け渡す。
+	//     これが参照画像の比率（右半分が絵・左に説明）に最も近い形になる。
+	constexpr float StRowTop       = 0.235f;  // 上段（装備中）🔴 レーダーの下端(0.224)より下へ
+	constexpr float StRowH         = 0.064f;  //   → 下端 0.299
+	// ── 左の列（説明 → キルストリーク → 機体 を縦に積む）───────────────
+	constexpr float StLeftFrac2    = 0.380f;  //   左列の幅 = 内容幅比
+	constexpr float StHeroGap      = 0.020f;  //   左列と絵の間 = 内容幅比
+	constexpr float StInfoTop      = 0.330f;  //   説明（名前・コスト・効果・キー・pt）
+	constexpr float StInfoH        = 0.150f;  //     → 下端 0.480
+	constexpr float StKsPoolTop    = 0.510f;  //   ALL KILLSTREAKS のタイル
+	constexpr float StKsPoolH      = 0.095f;  //     → 下端 0.605
+	constexpr float StGearPoolTop  = 0.632f;  //   GEAR のタイル
+	constexpr float StGearPoolH    = 0.120f;  //     → 下端 0.752（ALL KEYS 見出し 0.760 の上）
+	// ── 右の HERO（主役）────────────────────────────────────
+	constexpr float StHeroTop      = 0.330f;
+	constexpr float StHeroH        = 0.422f;  //   → 下端 0.752（左列と下端を揃える）
+	// 🔴 線画のグリフは ±0.8R に収まるので、0.48 でも箱（短辺 346px）に余裕がある。
+	//   実測 = 0.43 で画面の 6.14% → 0.48 で約 7.7%。
+	constexpr float StHeroGlyphFrac= 0.480f;  //   グリフ半径 = 箱の短辺比
+	constexpr float StPoolMinCH    = 0.052f;  //   タイルの最小高 = 画面高比
+	// 🔴 左列が narrow になった分、キルストリークのタイルは**専用の最小幅**を持たせる。
+	//   V113::StPoolMinCW(0.062 = 99px)のままだと左列 541px に **5 列**しか入らず、
+	//   7 種が **2 ページ**に割れた（= 全部を一度に見渡せない）。実測から逆算:
+	//   541px ÷ 7 = 77.3px → 0.047（75px）で**7 種が 1 行に収まる**。
+	//   ⚠ 77px では名前が入らない（StTextNameW = 83px）ので、タイルは**アイコン + コスト**。
+	//     名前は**指したときに HERO が出す**（= 主役に名前を言わせる設計と一貫する）。
+	constexpr float StKsMinCW      = 0.047f;
+	constexpr float StGearMinCW2   = 0.050f;  //   機体タイルの最小幅 = 画面幅比
+}
+
 // 🔴 v115: V-c（ストア暗幕のポップ是正）と GEAR_09 の受け入れ。
 namespace V115
 {

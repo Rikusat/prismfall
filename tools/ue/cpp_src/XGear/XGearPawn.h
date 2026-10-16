@@ -389,6 +389,9 @@ public:
 	// 🔴 v113 / docs/65 §2.1: 価格表（段 → 中身 → 定価 / 実効）を engine 自身が出す
 	void LogKsPriceTable(const TCHAR* Why) const;
 	int32 StoreHoverPool = -1;   // v113: 下段タイル（選べるもの全て）のホバー中の**中身**
+	// 🔴 v116: HERO の主役がどちらか（0 = キルストリーク / 1 = 機体）。
+	//   指したものが主役になる = 画面に主役が 2 つ並ばない。
+	int32 StoreFocusGear = 0;
 	bool TryFireTier(int32 Tier, const TCHAR* Why);  // §3.2 発射（統一キー）
 	float KsDropOnExecuted();                     // §2.3 半分を落とす（戻り = 落とした pt）
 	void NoteKsReceived();                        // §4(a) 受けた側に割引を付ける
