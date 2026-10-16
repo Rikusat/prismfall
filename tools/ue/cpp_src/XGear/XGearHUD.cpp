@@ -1896,7 +1896,7 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 
 	Head(XL, KsPoolW, PoolY, TEXT("ALL KILLSTREAKS — 選べるもの全て（● = 装備中）"));
 	const FXGearGrid GP = XGearLayoutGrid(NKind, KsPoolW, PoolH, SW * V116::StKsMinCW,
-	                                      SH * V116::StPoolMinCH, -1);
+	                                      SH * V116::StKsMinCH, -1);
 	PageTag(GP, XL, PoolY, KsPoolW, TEXT("下段ページ"));
 	for (int32 s = 0; s < GP.Count; ++s)
 	{
@@ -1927,23 +1927,30 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 		                   : (bSel ? FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB)
 		                           : FColor(80, 94, 116)),
 		              bHov ? 1.f : (bSel ? 0.88f : 0.22f));
+		// 🔴 v117 §0: **名前を戻した**（V20 未判定のための保険 = ディレクター裁定）。
+		//   🔴 比で縦に並べると必ず重なる（実測 21x3px）ので、**v116 §4e と同じ作法**で
+		//   「文字の実高を測って積む」。1 行目 = 名前（全幅）/ 2 行目 = アイコン + コスト。
 		const bool bName = (GP.CW >= SW * V113::StTextNameW);
-		const float GRad = FMath::Min(IW, IH) * (bName ? 0.26f : 0.32f);
-		const float GcX = bName ? (CX + Pad + IW * 0.16f) : (CX + Pad + IW * 0.5f);
-		const float GcY = CY + Pad + IH * 0.40f;
-		DrawVerbGlyph(32 + Kind, GcX, GcY, GRad,
-		              bSel ? FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB)
-		                   : FColor(206, 220, 242), 1.f);
+		float NW = 0.f, NH = 0.f;
+		GetTextSize(TEXT("0"), NW, NH, FS);
+		float RowY2 = CY + Pad;
 		if (bName)
 		{
 			const FString NameS = FString::Printf(TEXT("%s%s"), (OnTier >= 0) ? TEXT("● ") : TEXT(""),
 			                                      XGearKsTierName(Kind));
-			TX(Fit(NameS, IW * 0.64f, FS), (OnTier >= 0) ? FColor(255, 235, 180)
-			                                             : FColor(150, 162, 184),
-			   CX + Pad + IW * 0.33f, CY + Pad + IH * 0.18f, FS, TEXT("下段:名"));
+			TX(Fit(NameS, IW, FS), (OnTier >= 0) ? FColor(255, 235, 180)
+			                                     : FColor(150, 162, 184),
+			   CX + Pad, RowY2, FS, TEXT("下段:名"));
+			RowY2 += NH * 1.10f;
 		}
-		Pill(CX + Pad + IW * (bName ? 0.33f : 0.16f), CY + Pad + IH * 0.62f,
-		     IW * (bName ? 0.40f : 0.68f), IH * 0.26f,
+		// 2 行目（名前が出ないときはセル中央）
+		const float BandH = FMath::Max(NH, (CY + Pad + IH) - RowY2);
+		const float GRad = FMath::Min(IW * 0.5f, BandH) * (bName ? 0.42f : 0.60f);
+		DrawVerbGlyph(32 + Kind, CX + Pad + IW * 0.11f, RowY2 + BandH * 0.5f, GRad,
+		              bSel ? FColor(V89::ColSelR, V89::ColSelG, V89::ColSelB)
+		                   : FColor(206, 220, 242), 1.f);
+		Pill(CX + Pad + IW * 0.26f, RowY2 + BandH * 0.5f - NH * 0.62f,
+		     IW * 0.40f, NH * 1.24f,
 		     FString::Printf(TEXT("%.0f pt"), Cost), 1.f, TEXT("下段コスト"));
 	}
 

@@ -717,13 +717,20 @@ void AXGearF1GameMode::LogVisualSlotIdentity()
 			const FVector Ext = M->GetBounds().BoxExtent;
 			const float LoM = Ext.GetMax() * 2.f / M2CM;
 			const float SmM = Ext.GetMin() * 2.f / M2CM;
-			const float Ratio = (SmM > 0.001f) ? (LoM / SmM) : 0.f;
+			// 🔴 v117 §1（docs/56 §3-X の遡及走査で発見）:
+			//   旧 = `Ratio = (SmM > 0.001f) ? (LoM / SmM) : 0.f;`
+			//   寸法が取れないと Ratio が **0** になり、`bBallish`（0.85〜1.18）は **false**。
+			//   = **「球ではない」= 球体禁止法を通過**してしまう。
+			//   🔴 測れなかったことが**合格として出る**（docs/56 §3-X）。
+			//   → **測れたかどうかを分けて持つ**。測れなければ「判定不能」と言う。
+			const bool bMeasured = (SmM > 0.001f) && (LoM > 0.001f);
+			const float Ratio = bMeasured ? (LoM / SmM) : -1.f;
 			// 🔴 球体禁止法の一次判定（形でなく比で見る）: 縦横比 0.85〜1.18 の「まん丸」を疑う。
 			//   最終判定は至近 4m の実写（C-18 の轍を踏まない = 機械だけで ✅ にしない）。
-			const bool bBallish = (Ratio >= 0.85f && Ratio <= 1.18f);
+			const bool bBallish = bMeasured && (Ratio >= 0.85f && Ratio <= 1.18f);
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[FEAT] v62-15 幾何照合 %-14s 差し渡し %.3fm / 長軸比 %.2f / 材スロット %d%s"),
-			       Ns[i], LoM, Ratio, M->GetStaticMaterials().Num(),
+			       Ns[i], LoM, bMeasured ? Ratio : -1.f, M->GetStaticMaterials().Num(),
 			       bBallish ? TEXT(" ⚠ 比が球域（至近実写で継ぎ目が読めるか要確認）") : TEXT(""));
 		}
 	}
@@ -773,12 +780,22 @@ void AXGearF1GameMode::LogVisualSlotIdentity()
 		const FVector Ext = Orb->GetBounds().BoxExtent;
 		const float LoM = Ext.GetMax() * 2.f / M2CM;
 		const float SmM = Ext.GetMin() * 2.f / M2CM;
-		const float Ratio = (SmM > 0.001f) ? (LoM / SmM) : 0.f;
+		// 🔴 v117 §1（同じ走査で発見・こちらは **D 類型**）:
+		//   旧実装は **「→ ✅ 描画実体=KING_ORB_01」を書式文字列に直書き**しており、
+		//   **条件を一度も評価していなかった**。寸法が 0 でも ✅ と出る。
+		//   = 「空振りの合格」（docs/56 §3-D）。→ 実際に判定する。
+		const bool bMeasured = (SmM > 0.001f) && (LoM > 0.001f);
+		const float Ratio = bMeasured ? (LoM / SmM) : -1.f;
 		const int32 Slots = Orb->GetStaticMaterials().Num();
+		//   宝珠は意匠つきの球体なので**比では落とさない**（意匠の判定は glow_check）。
+		//   ここで主張できるのは「**実体が在り、寸法が測れ、材スロットを持つ**」までである。
+		const bool bOrbOk = bMeasured && (LoM > 0.3f) && (Slots > 0);
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[FEAT] v62-6 スロット正体 王の宝珠 = KING_ORB_01 ｜ 差し渡し %.2fm / 長軸比 %.2f / "
-		            "マテリアル %d 枠（原意匠保持）→ ✅ 描画実体=KING_ORB_01（無地の発光球でない = 意匠は glow_check）"),
-		       LoM, Ratio, Slots);
+		            "マテリアル %d 枠（原意匠保持）→ %s"),
+		       LoM, Ratio, Slots,
+		       bOrbOk ? TEXT("✅ 実体あり・寸法が測れた（無地の発光球でないことは glow_check が見る）")
+		              : TEXT("🔴 **判定不能** — 寸法が取れないか材スロットが無い"));
 	}
 	// 🔴 v61 §4（Ric 裁定 = バルーン B 確定）: バルーンは**別物 2 種**。両者を別スロットとして登録し、
 	//   色と寸で視覚的に区別されることを毎起動で主張する（混同の再発防止）。両者ともコード生成の

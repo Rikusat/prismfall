@@ -2471,9 +2471,9 @@ namespace V116
 	constexpr float StInfoTop      = 0.330f;  //   説明（名前・コスト・効果・キー・pt）
 	constexpr float StInfoH        = 0.150f;  //     → 下端 0.480
 	constexpr float StKsPoolTop    = 0.510f;  //   ALL KILLSTREAKS のタイル
-	constexpr float StKsPoolH      = 0.095f;  //     → 下端 0.605
-	constexpr float StGearPoolTop  = 0.632f;  //   GEAR のタイル
-	constexpr float StGearPoolH    = 0.120f;  //     → 下端 0.752（ALL KEYS 見出し 0.760 の上）
+	constexpr float StKsPoolH      = 0.100f;  //     → 下端 0.610（2 行 × 45px）
+	constexpr float StGearPoolTop  = 0.647f;  //   GEAR のタイル（見出しが KS の下端を踏まない）
+	constexpr float StGearPoolH    = 0.105f;  //     → 下端 0.752（ALL KEYS 見出し 0.760 の上）
 	// ── 右の HERO（主役）────────────────────────────────────
 	constexpr float StHeroTop      = 0.330f;
 	constexpr float StHeroH        = 0.422f;  //   → 下端 0.752（左列と下端を揃える）
@@ -2487,7 +2487,15 @@ namespace V116
 	//   541px ÷ 7 = 77.3px → 0.047（75px）で**7 種が 1 行に収まる**。
 	//   ⚠ 77px では名前が入らない（StTextNameW = 83px）ので、タイルは**アイコン + コスト**。
 	//     名前は**指したときに HERO が出す**（= 主役に名前を言わせる設計と一貫する）。
-	constexpr float StKsMinCW      = 0.047f;
+	// 🔴 v117 §0（ディレクター裁定）: **名前を戻す。**
+	//   理由 = 新規アイコン 7 種（V20）が**未判定**のため、アイコンだけで通じるかが
+	//   実証されていない。名前は**アイコンが実証されるまでの保険**であり、
+	//   幅の割り切りで消すのは V20 合格後。
+	//   77px（7 列×1 行）では名前が入らないので **4 列 × 2 行**へ:
+	//     541px ÷ 4 = **135px**（StTextNameW 83px を超える = 名前が出る）
+	//     帯 86px ÷ 2 行 = 43px → 最小高を 0.045（40px）にして 2 行を成立させる
+	constexpr float StKsMinCW      = 0.080f;   // 128px → 4 列
+	constexpr float StKsMinCH      = 0.045f;   // 40px  → 2 行（7 種が 1 ページ）
 	constexpr float StGearMinCW2   = 0.050f;  //   機体タイルの最小幅 = 画面幅比
 }
 
