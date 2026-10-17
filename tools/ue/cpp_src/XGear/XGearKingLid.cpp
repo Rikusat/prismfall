@@ -256,7 +256,14 @@ AXGearKingLid* AXGearKingLid::SpawnLid(UWorld* W, float AltM)
 			const FVector Ext = EM->GetBounds().BoxExtent;
 			const float RawSpanCm = 2.f * FMath::Max(Ext.X, Ext.Y);
 			const float WantSpanCm = LidTubeRM * 1.48f * M2CM;   // 筒の内径より少し小さく収める
-			const float S = (RawSpanCm > 1.f) ? (WantSpanCm / RawSpanCm) : 1.f;
+			// 🔴 v118 §1: 挙動は不変。落ちたときだけ鳴らす（王の蓋）
+	if (RawSpanCm <= 1.f)
+	{
+		UE_LOG(LogTemp, Error,
+		       TEXT("[SCALEFAIL] 🔴 **スケールが当たらなかった** 王の蓋(KING_LID) ｜ "
+		            "測った差し渡し **%.2fcm** → **原寸のまま出る**（×1.0）"), RawSpanCm);
+	}
+	const float S = (RawSpanCm > 1.f) ? (WantSpanCm / RawSpanCm) : 1.f;
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[KING] 眼(奥) 実測 raw 差し渡し %.2fm → 筒に収める %.1fm（倍率 %.3f）"),
 			       RawSpanCm / M2CM, WantSpanCm / M2CM, S);

@@ -60,6 +60,15 @@ static FColor CyanC(uint8 A = 255) { return FColor(UI_CyanR, UI_CyanG, UI_CyanB,
 //   1 = 「試合は進行中」の帯を**v112 までの右端位置**へ戻す。
 //   そこはレーダーの真下であり、実際に踏まれていた位置なので、
 //   **検出器が生きていれば必ず ≥1 件を報告する**（報告しなければ検査の方が壊れている）。
+// 🔴 v118 §2 の**陽性対照**（既定 0 = 製品は不変）:
+//   1 = HERO のポートレートを**枠いっぱいに引き伸ばす**（アスペクト比を無視）。
+//   独立経路の検査（画素から測る）が**これを検出できること**を示すために使う。
+//   検出できない検査は「潰れていない」を証明できていない。
+static int32 GXGearStoreStretch = 0;
+static FAutoConsoleVariableRef CVarXGearStoreStretch(
+	TEXT("xgear.StoreStretch"), GXGearStoreStretch,
+	TEXT("v118: 検査の陽性対照 — 1 = HERO を枠いっぱいに伸ばす（比を無視）"), ECVF_Cheat);
+
 static int32 GXGearStoreLapProbe = 0;
 static FAutoConsoleVariableRef CVarXGearStoreLapProbe(
 	TEXT("xgear.StoreLapProbe"), GXGearStoreLapProbe,
@@ -1778,11 +1787,14 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 				const float AR = SrcW / SrcH;
 				float DW = BoxW, DH = BoxW / AR;
 				if (DH > BoxH) { DH = BoxH; DW = BoxH * AR; }
+				// 🔴 v118 §2 陽性対照: 枠いっぱいに伸ばす（比を壊す）
+				if (GXGearStoreStretch != 0) { DW = BoxW; DH = BoxH; }
 				const float DX = BoxX + (BoxW - DW) * 0.5f, DY = BoxY + (BoxH - DH) * 0.5f;
 				DrawTexture(Tex, DX, DY, DW, DH, 0.f, 0.f, 1.f, 1.f);
 				StoreBoxes.Add({ DX, DY, DW, DH, TEXT("HERO:機体画像") });
 				HeroPortraitW = DW; HeroPortraitH = DH; HeroPortraitAR = AR;
 				HeroSrcW = SrcW; HeroSrcH = SrcH; HeroKeyDbg = Pr.Image;
+				HeroRectX = DX; HeroRectY = DY;
 			}
 			else
 			{
@@ -2149,6 +2161,16 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 		       (StoreInfoUsedH > SH * V116::StInfoH)
 		           ? TEXT(" ｜ 🔴 **はみ出している**（次の見出しを踏む）")
 		           : TEXT("（収まっている）"));
+		// 🔴 v118 §2: **描いた矩形そのもの**を出す。画素側の検査はここを見る。
+		//   （検査は描画の計算式を一切経由せず、**スクショの画素**から比を測る）
+		if (HeroPortraitW > 0.f)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[STORE-HEROBOX] key=%s ｜ 矩形 **%.0f,%.0f %.0fx%.0f** ｜ "
+			            "原寸 %.0fx%.0f ｜ 陽性対照(stretch)=%d"),
+			       *HeroKeyDbg, HeroRectX, HeroRectY, HeroPortraitW, HeroPortraitH,
+			       HeroSrcW, HeroSrcH, GXGearStoreStretch);
+		}
 		// 🔴 v116: **HERO がどれだけ画面を占めているか**を実測で出す。
 		//   「主役にした」は言葉では証明できない（docs/56 §1b）。面積比で言う。
 		{

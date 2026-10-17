@@ -102,7 +102,15 @@ void AXGearOrb::BeginPlay()
 			//   定数から導かず実測で割る = 王の眼で踏んだ取り違えを繰り返さない（docs/05 §7）。
 			const FVector Ext = GShard->GetBounds().BoxExtent;
 			const float RawM = 2.f * FMath::Max3(Ext.X, Ext.Y, Ext.Z) / M2CM;
-			const float K = (RawM > 0.001f) ? (DEBRIS_RadiusM * 2.f / RawM) : 1.f;
+			// 🔴 v118 §1: 挙動は不変。落ちたときだけ鳴らす（残骸粒 = 不具合60 の現場）
+		const bool bRawOK = (RawM > 0.001f);
+		if (!bRawOK)
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("[SCALEFAIL] 🔴 **スケールが当たらなかった** 残骸粒(SHARD) ｜ "
+			            "測った差し渡し **%.4fm** → **原寸のまま出る**（×1.0）"), RawM);
+		}
+		const float K = bRawOK ? (DEBRIS_RadiusM * 2.f / RawM) : 1.f;
 			Mesh->SetWorldScale3D(FVector(K));
 		}
 		else

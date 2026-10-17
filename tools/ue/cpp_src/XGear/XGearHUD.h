@@ -89,6 +89,7 @@ private:
 	float HeroGlyphR = 0.f;
 	float HeroSrcW = 0.f, HeroSrcH = 0.f;
 	FString HeroKeyDbg;
+	float HeroRectX = 0.f, HeroRectY = 0.f;   // v118 §2: 画素側の検査が見る矩形
 	float StoreInfoUsedH = 0.f;   // v116: 説明ブロックが実際に使った高さ[px]
 	// 🔴 v113: ストアは**全画面だが最前面ではない**。DrawStore(1304 行) の**後**に
 	//   HP パネル / セッションバー / レーダー / アクション列 / ゲージが重ねて描かれる。

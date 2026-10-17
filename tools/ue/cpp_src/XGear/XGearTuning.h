@@ -2803,7 +2803,22 @@ inline void XGearConformMesh(TComp Comp, TMesh Mesh, float TargetSpanM,
 	const FBoxSphereBounds B = Mesh->GetBounds();
 	const float SpanM = FMath::Max(FMath::Max(B.BoxExtent.X, B.BoxExtent.Y), B.BoxExtent.Z)
 		* 2.f / 100.f;
-	const float Sc = (SpanM > 0.01f) ? (TargetSpanM / SpanM) : 1.f;
+	// 🔴 v118 §1（ディレクター裁定）: **挙動は変えない**（1.0 に落ちる動作はそのまま）。
+	//   ただし**落ちた瞬間に Error を出す**。どこで・何のアセットで落ちたかを名指しできること。
+	//   由来 = docs/56 §3-X の遡及走査（v117）。取得失敗を既定 1.0 で埋めると
+	//   「原寸のまま世界に出る」が**誰にも気づかれない**（寸法検査は鳴るが、
+	//   鳴ったときに原因が「スケールが当たらなかった」だとは判らない）。
+	//   🔴 **一度も発火しなければ論点は消える**（= 台帳を閉じてよい）。
+	const bool bSpanOK = (SpanM > 0.01f);
+	const float Sc = bSpanOK ? (TargetSpanM / SpanM) : 1.f;
+	if (!bSpanOK)
+	{
+		UE_LOG(LogTemp, Error,
+		       TEXT("[SCALEFAIL] 🔴 **スケールが当たらなかった** %s ｜ mesh=%s ｜ "
+		            "測った差し渡し **%.4fm**（> 0.01 が条件）→ **原寸のまま出る**（×1.0）"
+		            " ｜ 目標 %.2fm"),
+		       Tag, *GetNameSafe(Mesh), SpanM, TargetSpanM);
+	}
 	Comp->SetWorldScale3D(FVector(Sc));
 
 	if (Comp->GetOwner() && Comp->GetOwner()->GetRootComponent() == Comp)

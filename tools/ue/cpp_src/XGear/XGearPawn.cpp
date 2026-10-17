@@ -8538,7 +8538,15 @@ void AXGearPawn::TryBlade(const TCHAR* Why)
 		{
 			BladeSlash->SetStaticMesh(BladeSM);
 			const float LenM = BladeSM->GetBounds().BoxExtent.GetMax() * 2.f / M2CM;
-			BladeMeshScale = (LenM > 0.05f) ? BLADE_MeleeMeshM / LenM : 3.0f;
+			// 🔴 v118 §1: 挙動は不変。落ちたときだけ鳴らす。
+		//   🔴 ここだけ既定が **3.0**（1.0 ですらない推測値）なので、発火したら特に目立つ。
+		if (LenM <= 0.05f)
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("[SCALEFAIL] 🔴 **スケールが当たらなかった** 近接ブレード(BLADE) ｜ "
+			            "測った長さ **%.4fm** → **推測値 ×3.0 が当たる**（原寸でもない）"), LenM);
+		}
+		BladeMeshScale = (LenM > 0.05f) ? BLADE_MeleeMeshM / LenM : 3.0f;
 			bBladeMeshIsGlb = bGlb;   // 🔴 v45 §4a: プロキシを「実体」と誤申告しない（bGlb を尊重）
 		}
 	}

@@ -113,6 +113,13 @@ void AXGearCaptureDrone::Setup(AXGearMob* InHeld, AXGearPawn* InOwner)
 		Body->SetStaticMesh(DroneSM);
 		const FVector Span = DroneSM->GetBounds().BoxExtent * 2.f / M2CM;
 		const float MaxAxis = FMath::Max3(Span.X, Span.Y, Span.Z);
+		// 🔴 v118 §1: 挙動は不変。落ちたときだけ鳴らす（捕獲ドローン本体）
+		if (MaxAxis <= 0.01f)
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("[SCALEFAIL] 🔴 **スケールが当たらなかった** 捕獲ドローン(DRONE) ｜ "
+			            "測った最大軸 **%.4f** → **原寸のまま出る**（×1.0）"), MaxAxis);
+		}
 		const float BScale = (MaxAxis > 0.01f ? DRONE_BodyM / MaxAxis : 1.f);
 		Body->SetRelativeScale3D(FVector(BScale));
 		BodyTopCm = DroneSM->GetBounds().BoxExtent.Z * BScale;   // 上面 = 上下半径 × 適用スケール
