@@ -465,7 +465,10 @@ public:
 	float RejectSoundCd = 0.f;       // 低音の間引き（連打/押しっぱなしでスパムしない）
 	FString RejectKey;               // 明滅させるアイコンのキー（HUD の DrawActionIcon ラベルと一致）
 	int32 RejectReason = 0;          // 0=CD(赤) / 1=資源不足〔Energy/RPM〕(橙) / 2=前提未達〔保持0/消灯要〕(赤)
-	void NotifyReject(const TCHAR* IconKey, int32 Reason, const TCHAR* Why);   // 人間プレイヤーのみに返す
+	void NotifyReject(const TCHAR* IconKey, int32 Reason, const TCHAR* Why);
+	// 🔴 v120 §2: 拒否の**理由を短文で**出す（明滅だけでは何が足りないか判らない）
+	FString LastRejectReason;
+	float   LastRejectT = 0.f;   // 人間プレイヤーのみに返す
 	void WhatIsThat();   // 🔴 v42 §0: カーソル→ライントレースで当たったアクタを同定ログ（球体問題の決着）
 	void BallHunt();     // 🔴 緊急診断 v42.2: 球体の再同定（全 orb 無条件列挙 + 前方可視プリミティブを画面投影・サイズ無関係）
 	// v37 不具合41c: 命中フィードバック — 被弾側の一瞬フラッシュ（ロック強調 ×1.8 の既存文法）

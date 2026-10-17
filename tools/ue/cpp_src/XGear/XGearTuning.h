@@ -1905,7 +1905,10 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float FOX_SpeedFloorMps = 9.0f;
 		constexpr float FOX_LifeSec      = 15.f;   // 寿命（または追突 3 回の早い方）
 		constexpr int32 FOX_MaxRams      = 3;
-		constexpr float FOX_BodySpanM    = 1.2f;   // 実寸（正規化の基準）
+		// 🔴 v120 §3（Ric 裁定）: **1.2m → 2.4m（×2）**。
+		//   王 16m / 冠持ち 6m に対して小さすぎ、11.7m/s で走るので視認時間も短い。
+		constexpr float FOX_BodySpanM    = 2.4f;   // 実寸（正規化の基準）
+		constexpr float FOX_SpanBaseM    = 1.2f;   // 🔴 v120 以前の基準（比を保つための分母）
 		constexpr float FOX_SeekRM       = 45.f;   // 標的の探索半径
 		constexpr float FOX_RamRM        = 2.2f;   // 追突の成立距離
 		constexpr float FOX_ChaseMaxSec  = 5.0f;   // 🔴 枝1 の終了条件（追跡の超過・docs/43 §5a）
@@ -1913,8 +1916,11 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float FOX_CaptureMaxS  = 6.0f;   // 🔴 枝2 の終了条件
 		constexpr float FOX_PatrolRM     = 9.0f;   // 枝3 = 召喚者の周囲を巡回する半径
 		constexpr float FOX_LightLm      = 5200.f; // 🔴 召喚者の識別 = **機体色の実ライトで足元を照らす**
-		constexpr float FOX_LightRM      = 6.0f;   //   （資産に発光線が無いため。円盤/幾何形は不可）
-		constexpr float FOX_LightZM      = 1.6f;   //   投射原点（真下向きスポットの高さ）
+		//   🔴 v120 §3: 識別光は**寸法に追従させる**（比を保つ = 大きくした体に光が負けない）。
+		//     接地円 6.0m → **%2.0 倍 = 12.0m** / 投射原点 1.6m → 3.2m。
+		//     🔴 **新規ライトは足していない**（既存 1 灯の半径と高さだけを比で追従させた）。
+		constexpr float FOX_LightRM      = 6.0f * (FOX_BodySpanM / FOX_SpanBaseM);
+		constexpr float FOX_LightZM      = 1.6f * (FOX_BodySpanM / FOX_SpanBaseM);
 		// 🔴 v63b（Ric 指示）: **新規ライトは足さない。既存 1 灯の向きだけ変える。**
 		//   v63a の所見 = 識別光（接地円）は明確だが、**狐の体は暗所の通常距離で判読できない**。
 		//   召喚された狐が見えないのは**対抗の余地を奪う**ので是正する。

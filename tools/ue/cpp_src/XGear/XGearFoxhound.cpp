@@ -19,6 +19,7 @@
 #include "XGearMob.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
+#include "XGearVfx.h"   // v120 §3: 追突の火花（既存 API / 新規ライトなし）
 
 // 🔴 v65（docs/59 C-34）: **描画されていない**の同定。推測で直さず、まず名指しする。
 //   症状 = アクタは生きて骨も動くのに、メッシュが一度も写らない（狐・不死鳥の 2 体で同じ）。
@@ -870,8 +871,24 @@ void AXGearFoxhound::Tick(float Dt)
 				++Rams;
 				// 🔴 死の経路は不変: 狐は**執行しない**。ひっくり返すだけ（HP を削らない）
 				T->StartFlip(TEXT("フォックスハウンドの追突"));
+				// 🔴 v120 §3: **追突の瞬間に何も返していなかった**（ログだけ）。
+				//   docs/65 §3.2「触れば応える」の違反であり、
+				//   迫力の不足は**寸法だけの問題ではなかった**。
+				//   → 既存の火花 API で接触点に閃きを出す。**新規ライトは足さない**
+				//     （SpawnBurst は ISM + コア閃で、灯体を増やさない既存経路）。
+				//   方向 = 狐の進行方向（擦過ではなく正面衝突なので前方飛散 = docs/52 §4）。
+				{
+					const FVector Hit = (GetActorLocation() + T->GetActorLocation()) * 0.5f;
+					const FVector Dir = GetActorForwardVector();
+					AXGearPawn* Ow = Master.Get();
+					const FLinearColor Tint = Ow ? Ow->GetTintColor()
+					                             : FLinearColor(1.f, 0.6f, 0.2f);
+					AXGearShardBurst::SpawnBurst(GetWorld(), Hit, Tint, 0.8f, &Dir,
+					                             28.f, 1.2f);
+				}
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[FOX] 追突成立 → %s が転倒（%d/%d 回目 / HP は削らない = 執行しない）"),
+				       TEXT("[FOX] 追突成立 → %s が転倒（%d/%d 回目 / HP は削らない = 執行しない）"
+				            " ｜ 接触点に火花（新規ライトなし）"),
 				       *T->GetName(), Rams, V63::FOX_MaxRams);
 				RamTarget = nullptr;
 				SetBranch(EBranch::Patrol, TEXT("終了条件: 追突成立"));

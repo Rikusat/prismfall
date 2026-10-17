@@ -3661,6 +3661,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	ShotMuzzleCd = FMath::Max(0.f, ShotMuzzleCd - DeltaSeconds);
 	ShotRegenLockT = FMath::Max(0.f, ShotRegenLockT - DeltaSeconds);
 	NetCdT = FMath::Max(0.f, NetCdT - DeltaSeconds);   // v35 電磁ネット CD（docs/36 §2）
+	LastRejectT = FMath::Max(0.f, LastRejectT - DeltaSeconds);   // v120 §2 拒否理由の表示
 	// ---- v38 §6 近接ブレード: CD 減衰 + 展開中の斬撃（4m 内の機体へ 1 回ずつ KB+チップ）----
 	BladeMeleeCd = FMath::Max(0.f, BladeMeleeCd - DeltaSeconds);
 	RejectFlashT = FMath::Max(0.f, RejectFlashT - DeltaSeconds);   // v41.1: 拒否明滅の減衰
@@ -4544,6 +4545,17 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 	const bool bG = PC->IsInputKeyDown(EKeys::G);
 	if (bG && !bPrevGKey)
 	{
+		// 🔴 v120 §1: **押下そのもの**を記録する。
+		//   v119 までは TryFireTier が「発射」か「拒否」しか出さないため、
+		//   実走ログから **「押していない」と「押したが届いていない」を分けられなかった**
+		//   （docs/56 §3-Q の 3 段 = 実装 / 表示 / **操作**）。
+		//   Ric 実走では発射 0・拒否 0 で、どちらなのか**判定不能**だった。
+		const int32 Sel = FMath::Clamp(KsTierSel, 0, V77::TierN - 1);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KSPRESS] %s **G を押した** → 段%d（%s / コスト %.1fpt）｜ 現在 **%.2fpt**"),
+		       *GetName(), Sel + 1, XGearKsTierName(KsTierKind[Sel]),
+		       KsTierCostEff(Sel), KsPtCur);
+		XGearVis::NoteInput(TEXT("G"), TEXT("action:G"));   // 三検査の反応検査
 		TryFireTier(KsTierSel, TEXT("統一キー G"));
 	}
 	if (false && bG && !bPrevGKey && bMashHeld)
@@ -4680,7 +4692,10 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		const bool bGDown = PC->IsInputKeyDown(FKey(FName(*GKeyName)));
 		if (bGDown && !bTurfKeyPrev)
 		{
-			XGearVis::NoteInput(TEXT("G"), TEXT("action:G"));   // v114 §3 反応検査
+			// 🔴 v120: v114 でここに `"G"` と書いたが、このキーは `xgear.TurfKey`（**既定 E**）。
+			//   変数名が bGDown なのに引きずられた**ラベルの誤り**で、
+			//   反応検査が「G を押した」と言いながら**別のキー**を測っていた。
+			XGearVis::NoteInput(TEXT("E"), TEXT("action:E"));
 			TryLaunchTurf(TEXT("キー入力"));
 		}
 		bTurfKeyPrev = bGDown;
@@ -8982,7 +8997,15 @@ bool AXGearPawn::TryFireTier(int32 Tier, const TCHAR* Why)
 	if (KsPtCur < Cost)
 	{
 		++KsDenyN;
-		// 🔴 拒否は**プレイヤーに伝わる形**で（v41 §1d の規約）。ここではログ + 既存の拒否音。
+		// 🔴 v120 §2（Ric 実走 = 出ない / docs/65 §3.2「触れば応える」の違反）:
+		//   ここは**コメントだけが「ログ + 既存の拒否音」と言っており、実際には
+		//   NotifyReject を一度も呼んでいなかった** = 押しても**何も返らない**。
+		//   v41.1 で全アビリティへ横展開したはずの拒否フィードバックが、
+		//   **キルストリークだけ繋がっていなかった**（docs/56 §3-M = 片側漏れ）。
+		//   理由 1 = 資源不足（HUD は橙で明滅 / 0 は赤 = CD・前提未達）。
+		NotifyReject(TEXT("G"), 1, TEXT("pt 不足"));
+		LastRejectReason = TEXT("pt 不足");
+		LastRejectT = 1.6f;
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[KSPT] %s 段%d 発射拒否: 現在 %.2fpt < コスト %.1fpt%s"),
 		       *GetName(), Ti + 1, KsPtCur, Cost,

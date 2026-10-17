@@ -974,6 +974,22 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	float X = UI_Margin;
 	const float Y = SH - SH * V89::HudBotFrac - S;
 	NoteHudBlock(UI_Margin, Y, SW * V89::HudRowWFrac, S, TEXT("アクション列"));
+	// 🔴 v120 §2: 拒否の**理由を短文で**出す（明滅だけでは「何が足りないか」が判らない）。
+	//   Ric 実走では G を押しても**何も返らなかった**（TryFireTier が NotifyReject を
+	//   呼んでいなかった = docs/65 §3.2「触れば応える」の違反）。
+	//   短文は**アクション列のすぐ上**に 1.6s だけ出す（計器は増やさない）。
+	if (P->LastRejectT > 0.f && !P->LastRejectReason.IsEmpty())
+	{
+		const float A = FMath::Clamp(P->LastRejectT / 0.5f, 0.f, 1.f);
+		const FString Msg = FString::Printf(TEXT("✖ %s"), *P->LastRejectReason);
+		float TWr = 0.f, THr = 0.f;
+		GetTextSize(Msg, TWr, THr, GEngine->GetMediumFont());
+		DrawText(Msg, FLinearColor(1.f, 0.45f, 0.38f, A),
+		         UI_Margin, Y - THr - SH * 0.008f, GEngine->GetMediumFont());
+		// 三検査の対象にする（反応検査が「応えた」と読めるように）
+		XGearVis::Note(TEXT("hud:reject"), A, 1.f, UI_Margin, Y - THr - SH * 0.008f,
+		               TWr, THr, FColor(255, 115, 97));
+	}
 
 	auto RejF = [P](const TCHAR* K) -> float
 	{
