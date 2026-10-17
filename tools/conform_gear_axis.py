@@ -1,7 +1,8 @@
 """
 PRISMFALL v10.2 — 機体 glb の**軸正規化 conform**（docs/13 §9 / 根本課題1）
 
-  py -3 tools/conform_gear_axis.py [--dry] [--keys GM_EVO_01,...] [--force]
+  py -3 tools/conform_gear_axis.py [--dry] [--keys GM_EVO_01,...] [--force] [--rot-only]
+    --rot-only : 回転だけ当て**原点は動かさない**（Anchor=Center の資産用 / GEAR_* も対象）
 
 目的: キー別のランタイム補正（GearMeshRotFix）を撤去し、**conform 段階で全機を統一形式**にする。
 統一形式 = **y-up（盤面法線 = +Y）/ 前方 +X / 原点 = 接地面中心（footprint 重心・底面）**。
@@ -325,7 +326,7 @@ def apply_transform(g, blob, nodes, R, T):
 
 
 # ---------------------------------------------------------------- 本体
-def conform(path, dry=False, force=False):
+def conform(path, dry=False, force=False, rot_only=False):
     key = os.path.basename(path).replace("_ai.glb", "")
     g, blob = read_glb_raw(path)
     prev = (g.get("extras") or {}).get("xg_axis_conform")
@@ -398,6 +399,12 @@ def conform(path, dry=False, force=False):
     oz = sum(v[2] for v in rv) / len(rv)
     oy = min(v[1] for v in rv)
     T = (-ox, -oy, -oz)
+    # 🔴 v119: **回転だけ**を当てる（原点は動かさない）。
+    #   `GEAR_*` は **Anchor=Center** で受け入れ済み（C-34 で明示）なので、
+    #   接地面中心へ動かすと**承認済みのアンカーが変わる**（v115 でこの理由で除外した）。
+    #   向きだけが問題なので、向きだけ直す = docs/13「Transform のみ補正」の最小適用。
+    if rot_only:
+        T = (0.0, 0.0, 0.0)
 
     new_ext = [max(v[k] for v in rv) - min(v[k] for v in rv) for k in range(3)]
     ratio = new_ext[1] / max(new_ext[0], new_ext[2])
@@ -425,9 +432,12 @@ def conform(path, dry=False, force=False):
     g.setdefault("extras", {})["xg_axis_conform"] = {
         "version": "v10.2", "confidence": conf, "normal_frac": round(n_frac, 3),
         "d_normal_pca": round(d_np, 2), "d_normal_mass": round(d_nm, 2),
-        "form": "y-up / forward +X / origin=ground-center", "at": "2026-08-17"}
+        "form": ("y-up / forward +X / origin=KEEP(rot-only)" if rot_only
+                 else "y-up / forward +X / origin=ground-center"),
+        "rot_only": bool(rot_only), "at": "2026-08-17"}
     write_glb_raw(path, g, blob)
-    print("               ✅ 正規化書き込み（y-up / 前方+X / 原点=接地面中心）")
+    print("               ✅ 正規化書き込み（y-up / 前方+X / 原点=%s）"
+          % ("**据え置き**（rot-only）" if rot_only else "接地面中心"))
     return dict(key=key, conf=conf, ratio=ratio, written=True)
 
 
@@ -446,7 +456,12 @@ def main():
     #   さらに最大辺 0.981 で**既に正規化されて届く**ため、かける必要がない。
     #   🔴 v111 の真因（`GM_` 前方一致）と**見た目は同じコードだが、ここは意図的**である。
     #   意図を書かないと、次に走査した者が「同型のバグ」として直してしまう。
-    files = sorted(f for f in os.listdir(PROC) if f.startswith("GM_") and f.endswith("_ai.glb"))
+    rot_only = "--rot-only" in args
+    # 🔴 v119: `--rot-only` のときは **GEAR_* も対象**にする。
+    #   通常実行（原点を接地面中心へ動かす）では従来どおり GM_ のみ = v115 の理由は不変。
+    pref = ("GM_", "GEAR_") if rot_only else ("GM_",)
+    files = sorted(f for f in os.listdir(PROC)
+                   if f.startswith(pref) and f.endswith("_ai.glb"))
     if keys:
         files = [f for f in files if f.replace("_ai.glb", "") in keys]
     print("=" * 96)
@@ -456,7 +471,7 @@ def main():
         src = os.path.join(PROC, f)
         if not dry and not os.path.exists(src + ".preconform"):
             shutil.copy2(src, src + ".preconform")   # 変換前を退避（before レンダ用・.gitignore 対象外だが小さくない点に注意）
-        res.append(conform(src, dry=dry, force=force))
+        res.append(conform(src, dry=dry, force=force, rot_only=rot_only))
     print("-" * 96)
     ok = sum(1 for r in res if r.get("written") or r.get("skipped"))
     print("[AXIS] 完了 %d/%d（要人手 %d）" %

@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 177,
-  "total_bytes": 8568038144
+  "count": 180,
+  "total_bytes": 8640745176
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -775,6 +775,14 @@
    "recover": "conform"
   },
   "assets/ai_processed/GEAR_08_ai.glb": {
+   "bytes": 11425380,
+   "sha256": "98e8cd06a2f0c976f2d5955b428d81eab39ff002c390087d50ef6990c50cc2d8",
+   "head_sha256": "24662c135785305371c4b66b02622ac698590fbe1fa5eeb60aab1864af0977d1",
+   "tail_sha256": "3bc046293e878396182d2b2ef8a084536d0d44864d19baf3cac2cb8b9f6a72be",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/GEAR_08_ai.glb.preconform": {
    "bytes": 11425160,
    "sha256": "3a6009c5e9b8e12c7beffeb64d684ea6082b6ee561105cf5cd8a827f2d806187",
    "head_sha256": "741b36105a46f5c347e780f4723e1a5a4407f0cbbfe5458d048a77b8b32cb542",
@@ -783,6 +791,14 @@
    "recover": "conform"
   },
   "assets/ai_processed/GEAR_09_ai.glb": {
+   "bytes": 11659244,
+   "sha256": "b15b4b63ea838f31e1f0566d5c00afde9a20b80ebd72d038f7eaaf7849620c44",
+   "head_sha256": "f637da18d6c06f48f8bbdbeff8b3bbcb58eaa9835c5f5d661ea82b61a007414d",
+   "tail_sha256": "69f1cb8010be9d6cbc3c551c9276201c84540e6f1bdb0803d4442910145d92c4",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/GEAR_09_ai.glb.preconform": {
    "bytes": 11659032,
    "sha256": "f3942ec446c12f7edc7dc358a88c30e3f0823509154e92f2a804731601e57fcf",
    "head_sha256": "fb833fdd48dd808e9266a79bddc58a359cec4cb49d502f53e472d43b62954cf2",
@@ -1440,6 +1456,14 @@
    "tail_sha256": "474aafff7563f8d0ef735f2ad2c13fe5943b972378c6e3dbe9227e2603a507b4",
    "class": "archive",
    "recover": "unknown"
+  },
+  "assets/reference/bugreports/v119_gear_angle/GEAR_08_09_angle.mp4": {
+   "bytes": 49622408,
+   "sha256": "979be1ff7868b44761d9dfff2ae0133b7a86f76a911085738e026a1e4fdf30a7",
+   "head_sha256": "f778b4794048b9980496938d0bcc69342ec69db88f36a2037889060929975be9",
+   "tail_sha256": "9a00d235907fced9e3980455b83f9bdf33254392be1545c0ec11d75f34b08bc9",
+   "class": "archive",
+   "recover": "irreplaceable"
   },
   "assets/reference/bugs/v12_guardian_anomaly.mp4": {
    "bytes": 69906471,

@@ -42,6 +42,11 @@ assets/crystals/ai3d/*.glb
 # 🔴 実走録画によるバグ報告（v12_guardian_anomaly.mp4 = 70MB は**履歴に残す**裁定済み /
 #    2026-08-19 発見。以後の mp4 は追跡しない）。
 assets/reference/bugs/*.mp4
+# 🔴 v119: 実走録画によるバグ報告の新しい置き場（bugs/ と同じ規約 = mp4 は追跡しない）
+#   台帳（data/binary_ledger.json）には載るので、失えば検知できる。
+assets/reference/bugreports/**/*.mp4
+# 🔴 v119: conform が退避する変換前 glb（11 MB 級）。再生成可能なので追跡しない。
+assets/ai_processed/*.preconform
 # 北極星動画（Kling 生成 / 36MB×2 + 9.7MB）。docs/21・25 が実際に引用しているのは
 # **抽出フレーム** `assets/reference/target/frames_*`（これは追跡する = 設計正典の可読な形）。
 # ⚠ Kling 生成物は再取得の当てが無い唯一の資産 → 外部バックアップは Ric の宿題（docs/13 §16.4）。

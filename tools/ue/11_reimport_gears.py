@@ -44,11 +44,18 @@ try:
     #    テクスチャが "exists but was not able to be loaded" になり材の割当が全滅する。
     #    → **glb が変わった時だけ**再取込する（環境変数 XG_REIMPORT=1 で強制）。
     force_re = os.environ.get("XG_REIMPORT", "") == "1"
+    # 🔴 v119: **強制再取込を鍵で絞れる**ようにする。
+    #   理由 = 上の罠（同一セッションで全機を再取込するとテクスチャが
+    #   "exists but was not able to be loaded" になり材の割当が全滅する）を v119 で実際に踏んだ。
+    #   向きを直したのは GEAR_08 / GEAR_09 の 2 機だけなので、**2 機だけ**入れ替えれば足りる。
+    #   例: `XG_REIMPORT=1 XG_REIMPORT_KEYS=GEAR_08,GEAR_09`
+    force_keys = [k.strip() for k in os.environ.get("XG_REIMPORT_KEYS", "").split(",") if k.strip()]
     n_re, n_skip = 0, 0
     for key in keys:
         has_mesh = any(eal.find_asset_data(p).asset_class_path.asset_name == "StaticMesh"
                        for p in (eal.list_assets(f"{AI_ROOT}/{key}", recursive=True) or []))
-        if has_mesh and not force_re:
+        want_force = force_re and (not force_keys or key in force_keys)
+        if has_mesh and not want_force:
             n_skip += 1
             continue
         src = os.path.join(PROC, f"{key}_ai.glb")
