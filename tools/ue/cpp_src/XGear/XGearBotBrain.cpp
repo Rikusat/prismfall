@@ -141,6 +141,16 @@ static FAutoConsoleVariableRef CVarXGearBotItemSkill(
 	TEXT("v62-8 §6: bot のアイテム技量 0..1（-1=設計値 0.35 = 控えめ）。難度の単一ノブ"),
 	ECVF_Default);
 
+// 🔴 v122: bot の粒索敵半径（0 = CFG 既定）。振って比を測るための cvar。
+static float GBotOrbSeekRM = 0.f;
+static FAutoConsoleVariableRef CVarBotOrbSeekRM(
+	TEXT("xgear.BotOrbSeekRM"), GBotOrbSeekRM,
+	TEXT("v122: bot が粒を索敵する半径[m]（0 = CFG 既定）"), ECVF_Cheat);
+float XGearBotOrbSeekRM()
+{
+	return (GBotOrbSeekRM > 0.f) ? GBotOrbSeekRM : XGearTuning::V43::BotOrbSeekRM;
+}
+
 // [BOT-ITEM] の帳簿（種別ごと = 合算しない / docs/56 類型C）。
 // 🔴 0 件を ✅ にしない（類型D）ため、セッション終了時に総数 0 なら 🔴 を出す（XGearBotItemSummary）。
 namespace XGearBotItemLedger
@@ -1289,8 +1299,14 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 				continue;
 			}
 			const float DM = FVector::Dist2D(It->GetActorLocation(), MyLoc) / M2CM;
-			// 🔴 v43 §5-3: 索敵 AGENT_OrbSeekR → BotOrbSeekRM（90m）。執行現場の粒へ bot も向かう
-			if (DM > V43::BotOrbSeekRM)
+			// 🔴 v43 §5-3: 索敵 AGENT_OrbSeekR → BotOrbSeekRM。執行現場の粒へ bot も向かう
+			// 🔴 v122（ディレクター裁定）: 90m は**人間の知覚と釣り合っていない**。
+			//   人間が粒を認識できるのは**実ライトの届く 18m 前後 + 画面内**なのに、
+			//   bot は 90m から真っ直ぐ向かう = 人間が見る前に掃除が終わる。
+			//   🔴 案 D（claim を自機優先）は**採らない**（マルチで「誰を優先するか」が
+			//   決められず、シングル専用の規則を経済の芯に入れることになる）。
+			//   代わりに**索敵を狭めて特別扱いなしで釣り合わせる** = マルチでも機能する。
+			if (DM > XGearBotOrbSeekRM())
 			{
 				continue;
 			}

@@ -550,6 +550,12 @@ void XGearOrbCensusReport()
 	            "現行の吸着半径 **%.1fm**"),
 	       GOrbSeenP, GOrbTakenP, GOrbTakenBot, GOrbNear4, GOrbNear12, GOrbNear24,
 	       XGearOrbPickupRM());
+	{
+		extern float XGearBotOrbSeekRM();
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ORB-CENSUS] 条件: 吸着半径 **%.1fm** / bot の索敵半径 **%.0fm**"),
+		       XGearOrbPickupRM(), XGearBotOrbSeekRM());
+	}
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[ORB-CENSUS] 内訳: 回収 **%d** / **寿命切れ（取りこぼし）%d** ｜ "
 	            "🔴 **4m以内 ≦ 12m以内 ≦ 24m以内** が成り立たなければ計器を疑う（docs/56 §3-AA）"),
