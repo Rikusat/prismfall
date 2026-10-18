@@ -284,6 +284,8 @@ void AXGearOrb::SetEnvLightDim(float K)
 	}
 }
 
+float XGearOrbPickupRM();   // v121 §4（定義は下）
+
 void AXGearOrb::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -295,6 +297,18 @@ void AXGearOrb::Tick(float DeltaSeconds)
 	if (OrbLitT <= 0.f)
 	{
 		OrbLitT = 0.25f;   // 4Hz で足りる（粒も自機もそこまで速く動かない）
+		// 🔴 v121: **距離の標本は表示 cvar の外**で取る。
+		//   初版は `XGearOrbLitEnabled()` の内側に置いており、`xgear.OrbLit 0`（見えの設定）で
+		//   **計測ごと黙って止まる**状態だった（docs/56 §3-X の親類 = 計測が別の設定に依存）。
+		if (const APlayerController* PC0 = GetWorld()->GetFirstPlayerController())
+		{
+			if (const APawn* MP0 = PC0->GetPawn())
+			{
+				NearestPlayerM = FMath::Min(
+					NearestPlayerM,
+					FVector::Dist(GetActorLocation(), MP0->GetActorLocation()) / M2CM);
+			}
+		}
 		bool bWantLit = false;
 		if (XGearOrbLitEnabled())
 		{
@@ -337,6 +351,7 @@ void AXGearOrb::Tick(float DeltaSeconds)
 		LifeSec -= DeltaSeconds;
 		if (LifeSec <= 0.f)
 		{
+			{ extern void XGearOrbCensusExpire(float); XGearOrbCensusExpire(NearestPlayerM); }
 			UE_LOG(LogTemp, Log, TEXT("[ORB] 粒 消滅 tag=%s（拾われなかった / worth %.2f）"),
 			       *SpawnTag, OrbWorth);
 			Destroy();
@@ -443,7 +458,7 @@ void AXGearOrb::Tick(float DeltaSeconds)
 	if (!Target)
 	{
 		// 未クレーム: PickupRM 内の最寄りの生存機体を claim（先着 = 誰が先に山へ着くか）
-		float BestD = DEBRIS_PickupRM;
+		float BestD = XGearOrbPickupRM();   // v121 §4: A/B 可
 		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 		{
 			AXGearPawn* P = *It;
@@ -473,7 +488,7 @@ void AXGearOrb::Tick(float DeltaSeconds)
 			Collect(Target);
 			return;
 		}
-		if (DistM > DEBRIS_PickupRM * 1.4f)
+		if (DistM > XGearOrbPickupRM() * 1.4f)
 		{
 			HomingTo = nullptr;   // 相手が離れすぎた → 中立へ（別の掃除機に譲る）
 			// v55 §2a: 吸い寄せ途中で放り出された粒は**空中に取り残される** → 落とし直す
@@ -489,6 +504,58 @@ void AXGearOrb::Tick(float DeltaSeconds)
 	}
 }
 
+// 🔴 v121 §4: **自機が粒をどれだけ取りこぼしたか**を測る（bot との非対称を数字で言うため）。
+//   寿命切れ・回収のたびに「自機に最接近した距離」を記録し、ラン終了時に分布を出す。
+//   これが無いと「半径を広げて良くなったか」を**実測で**言えない。
+// 🔴 v121 §4 の A/B: 吸着半径を実行時に上書きする（0 = 製品値 = DEBRIS_PickupRM）。
+//   対照（4m = v120 まで）と並べて初めて「広げて良くなった」を数字で言える。
+static float GOrbPickupRM = 0.f;
+static FAutoConsoleVariableRef CVarOrbPickupRM(
+	TEXT("xgear.OrbPickupRM"), GOrbPickupRM,
+	TEXT("v121: 粒の吸着半径[m] を上書き（0=製品値 12m / 4=v120 までの対照）"), ECVF_Cheat);
+float XGearOrbPickupRM()
+{
+	return (GOrbPickupRM > 0.f) ? GOrbPickupRM : XGearTuning::DEBRIS_PickupRM;
+}
+
+static int32 GOrbSeenP = 0, GOrbTakenP = 0, GOrbTakenBot = 0;
+static int32 GOrbNear4 = 0, GOrbNear12 = 0, GOrbNear24 = 0;
+
+void XGearOrbCensusNote(float NearestPlayerM, bool bTakenByPlayer, bool bTakenByBot)
+{
+	++GOrbSeenP;
+	if (bTakenByPlayer) { ++GOrbTakenP; }
+	if (bTakenByBot)    { ++GOrbTakenBot; }
+	if (NearestPlayerM <= 4.f)  { ++GOrbNear4; }
+	if (NearestPlayerM <= 12.f) { ++GOrbNear12; }
+	if (NearestPlayerM <= 24.f) { ++GOrbNear24; }
+}
+
+// 🔴 v121: **寿命切れ（= 取りこぼし）も数える。**
+//   初版は Collect からしか呼んでおらず、**拾われた粒しか母数に入らなかった**
+//   （= 取りこぼしを測る計器なのに、取りこぼしが見えない / docs/56 §3-D）。
+static int32 GOrbExpired = 0;
+void XGearOrbCensusExpire(float NearestPlayerM)
+{
+	++GOrbExpired;
+	XGearOrbCensusNote(NearestPlayerM, false, false);
+}
+
+void XGearOrbCensusReport()
+{
+	if (GOrbSeenP <= 0) { return; }
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[ORB-CENSUS] 粒 **%d 個**（消滅/回収）｜ 自機が回収 **%d** / bot が回収 **%d** ｜ "
+	            "自機に **4m 以内まで来た %d** / **12m 以内 %d** / 24m 以内 %d ｜ "
+	            "現行の吸着半径 **%.1fm**"),
+	       GOrbSeenP, GOrbTakenP, GOrbTakenBot, GOrbNear4, GOrbNear12, GOrbNear24,
+	       XGearOrbPickupRM());
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[ORB-CENSUS] 内訳: 回収 **%d** / **寿命切れ（取りこぼし）%d** ｜ "
+	            "🔴 **4m以内 ≦ 12m以内 ≦ 24m以内** が成り立たなければ計器を疑う（docs/56 §3-AA）"),
+	       GOrbTakenP + GOrbTakenBot, GOrbExpired);
+}
+
 void AXGearOrb::Collect(AXGearPawn* P)
 {
 	if (!P || P->IsDying())
@@ -498,6 +565,7 @@ void AXGearOrb::Collect(AXGearPawn* P)
 	}
 	// 🔴 v38 §3: 小数価値で進化に寄与（山を掃除すると旧オーブ 1 個ぶん = 経済の連続性）
 	P->GrantOrbUnits(OrbWorth);
+	XGearOrbCensusNote(NearestPlayerM, P->IsPlayerControlled(), !P->IsPlayerControlled());
 	UE_LOG(LogTemp, Log, TEXT("[ORB] %s が粒を吸着回収（%s / worth %.2f）"),
 	       *P->GetName(), *SpawnTag, OrbWorth);
 	Destroy();

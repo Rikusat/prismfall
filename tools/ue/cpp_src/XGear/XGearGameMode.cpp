@@ -137,6 +137,7 @@ void AXGearGameMode::EndPlay(const EEndPlayReason::Type Reason)
 	//   コンポーネントを**必ず**元へ戻す（途中で閉じても世界が壊れたままにならない）。
 	XGearPerf::Report(GetWorld());
 	XGearVis::Report();   // v114 docs/65 §3: 見えの棚卸し
+	{ extern void XGearOrbCensusReport(); XGearOrbCensusReport(); }   // v121 §4
 	AXGearShardBurst::LogVfxVerification();
 	Super::EndPlay(Reason);
 }
@@ -295,7 +296,8 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 			       MaxT == U ? TEXT("GPU") : (MaxT == R ? TEXT("描画スレッド") : TEXT("ゲームスレッド")));
 		}
 		XGearPerf::Report(GetWorld());
-	XGearVis::Report();   // v114 docs/65 §3: 見えの棚卸し   // v53 §1a: [PERFACT] 区間別 / [PERFFLOOR] 床の文脈
+	XGearVis::Report();   // v114 docs/65 §3: 見えの棚卸し
+	{ extern void XGearOrbCensusReport(); XGearOrbCensusReport(); }   // v121 §4   // v53 §1a: [PERFACT] 区間別 / [PERFFLOOR] 床の文脈
 		AXGearShardBurst::LogVfxVerification();   // v53 §4c: 火花の上限に触れたか（silent cap 禁止）
 		UE_LOG(LogTemp, Warning, TEXT("[SMOKE] NaNResets: %d（0 が条件）"), GXGearNaNResetCount);
 		UE_LOG(LogTemp, Warning, TEXT("[SMOKE] end t=%.0fs map=%s — RequestExit"),

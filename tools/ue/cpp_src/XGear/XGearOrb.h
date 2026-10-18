@@ -60,6 +60,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "XGear")
 	bool bOneShot = true;
 
+	// 🔴 v121 §4: 自機への最接近距離（取りこぼしの計測）
+	float NearestPlayerM = 1e9f;
+
 private:
 	FVector FallVel = FVector::ZeroVector;   // 落下・跳ねの速度
 	bool bSettled = false;                   // 静止したか
