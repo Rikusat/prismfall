@@ -1,4 +1,5 @@
 #include "XGearVisualProbe.h"
+#include "XGearData.h"   // 🔴 v124 docs/56 §4
 
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -369,6 +370,20 @@ void Report()
 		       R->ReactHits, R->ReactTries,
 		       R->ReactHits > 0 ? float(R->ReactSumLatency) / float(R->ReactHits) : -1.f,
 		       R->ReactMaxLatency);
+		// 🔴 v124 / docs/56 §4: **検査が読む値は上の文からではなくここから取る。**
+		//   上の行は Ric が読むためのもので、体裁はこれからも変わる。
+		//   v123 はこの行の**列番号を 1 つずらして**読み、実ログに出ていた陽性を
+		//   FAIL と報告しかけた（v117・v122 と合わせて 3 版連続）。
+		XGearData::FRec(TEXT("vis.inv"))
+			.Add(TEXT("key"), R->Key)
+			.Add(TEXT("lives"), R->Lives).Add(TEXT("judged"), Judged)
+			.Add(TEXT("frames"), R->TotalFrames)
+			.Add(TEXT("pop"), R->PopIn).Add(TEXT("popmid"), R->PopInMid)
+			.Add(TEXT("soft"), R->SoftIn).Add(TEXT("still"), R->StillLives)
+			.Add(TEXT("alivefrac"), AliveFrac)
+			.Add(TEXT("maxda"), R->MaxDA).Add(TEXT("maxds"), R->MaxDS)
+			.Add(TEXT("reacthits"), R->ReactHits).Add(TEXT("reacttries"), R->ReactTries)
+			.Emit();
 	}
 
 	// ── 要約（分母を必ず併記 = C-44）──────────────────────────

@@ -113,6 +113,12 @@ public:
 
 	// 判定半径（m）= R_tip × evolution_scale（docs/02 §1c.6）。Burst 中 ×1.2（BULK ×1.4）は cpp 側
 	float SweepRadiusM() const;
+	// 🔴 v124 / docs/66 §5.2: 「旋回で傾かない」を測るための読み取り口。
+	//   見た目の傾きは **3 箇所**に入りうる（アクタ / メッシュ / カメラ）ので全部出せるようにする。
+	float GearMeshRollDeg() const;
+	float CamRollDeg() const { return CamRollSmooth; }
+	float GearBankDeg = 0.f;   // 機体を傾けている入力（唯一の真実源）
+	float GearBankSmooth = 0.f;
 	float CruiseEff() const;
 
 	FXGearClashParty MakeParty() const;

@@ -644,8 +644,6 @@ def main():
             exec_cmds += ", xgear.SimulateProxyRegression 1"
         if a.bot_repeat > 0:
             exec_cmds += f", xgear.BotRepeat {a.bot_repeat}"
-        if a.exec_extra:
-            exec_cmds += f", {a.exec_extra}"
         if a.force_attack > 0:
             exec_cmds += f", xgear.ForceAttackSec {a.force_attack}"
         if a.hold_at:
@@ -660,6 +658,11 @@ def main():
             #      「発動したのに写っていない」になる（docs/13 §15.5 = 画角の幾何）。
             exec_cmds += ", xgear.AutoPilot 0, xgear.PracEntryTest 6, xgear.PracTest 12"
             exec_cmds += f", xgear.PracticeT {a.practice_t:.1f}"
+        # 🔴 v124: `--exec-extra` は**最後**に置く。-ExecCmds は後勝ちなので、
+        #   利用者が明示した値（例 xgear.AutoPilot 1）が既定を上書きできる。
+        #   以前は先頭にあり、--practice の AutoPilot 0 に**黙って潰されていた**。
+        if a.exec_extra:
+            exec_cmds += f", {a.exec_extra}"
         vis = ["-windowed", "-ResX=1280", "-ResY=720"] if a.windowed else ["-RenderOffscreen"]
         print(f"[READY 6/6] 開始 lookdev（実 RHI / shots={a.shots} / forceAttack={a.force_attack}s"
               f" / smoke {a.lookdev_sec}s / 上限 {a.lookdev_sec + 480}s）", flush=True)

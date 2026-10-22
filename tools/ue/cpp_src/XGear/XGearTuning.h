@@ -2338,9 +2338,26 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float VIS_GuardLightRadM = 18.f;
 	constexpr float VIS_PrismLightLm   = 900.f;  // v10.3: 3800 → 900（同上） // PRISM 基準機（v10.1: 6500 → 3800 = MID 発光が主役）
 	// 新機体 conform（Transform のみ = docs/13 検品規律）: raw 全幅 0.978m → GM 帯 1.35m
+	// 🔴 v124 / docs/66 §5.1: **新 2 機が小さい**（Ric 実走）の是正。
+	//   容疑（docs/66 §5.1）は「conform が最長軸で正規化し、放射状の機体は
+	//   最長軸が細い腕なので本体が小さく見える」だったが、**実測で外れた**:
+	//
+	//     既存 7 機の差し渡し（×1.5 後）= 2.04 / 2.32 / 2.40 / **2.67** / 2.75 / 2.94 / 2.94
+	//     新 2 機                       = **1.51 / 1.51**（両方まったく同じ）
+	//
+	//   腕が細いのではなく、**新 2 機だけ別の寸法に conform されていた**
+	//   （raw ≈1.0m。既存は raw 1.36〜1.96m で、PRISM だけ 0.978→1.35 の実測 conform）。
+	//   両方が 1.51 でぴたり一致するのは偶然ではなく、**同じ取込み設定を共有した**しるし。
+	//
+	//   是正 = 既存 7 機の**差し渡しの中央値 2.67m** へ合わせる（1 つの倍率で足りる）:
+	//     2.67 / 1.51 = **1.768**
+	//   資産ごとに conform 寸法を持つのは既存の作法（KING 16m・冠持ち 6m・PRISM 1.35m）。
+	constexpr float GEAR_NewConformMul = 1.768f;   // = 2.67m（既存 7 機の差し渡し中央値）/ 1.51m
 	inline float GearMeshScaleMul(const FString& Key)
 	{
 		if (Key == TEXT("GM_PRISM_01")) { return 1.35f / 0.978f; }   // ≈1.380（実測 conform）
+		// 🔴 v124: 新 2 機は raw ≈1.0m で取り込まれていた（既存帯の外）
+		if (Key == TEXT("GEAR_08") || Key == TEXT("GEAR_09")) { return GEAR_NewConformMul; }
 		return 1.f;
 	}
 

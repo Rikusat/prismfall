@@ -504,6 +504,18 @@ static FAutoConsoleVariableRef CVarXGearKsKind8(
 
 int32 XGearKsKind8Enabled() { return GXGearKsKind8; }
 
+// 🔴 v124 / docs/66 §5.2: **旋回時に機体を傾ける**レバー（既定 0 = 挙動は従来どおり）。
+//   測った結果 =「旋回中に傾いた標本 1/22（それも薙ぎ払いの傾き）/ 直進中 0/26」
+//   = **舵では一切傾かない**ことを確認した。カメラのドリフトバンクも旋回では出ない。
+//   これは新 2 機だけでなく**全 9 機**の性質。
+//   🔴 ただし「傾けるべきか」は手触りの裁定（F 群 = Ric の領土）なので**既定は 0**。
+//      確認部屋で `xgear.GearBank 12` のように振って比べられる形にしてある。
+static float GXGearGearBank = 0.f;
+static FAutoConsoleVariableRef CVarXGearGearBank(
+	TEXT("xgear.GearBank"), GXGearGearBank,
+	TEXT("v124/docs66 §5.2: 旋回時に機体を傾ける最大角[度]（0=従来どおり傾かない / 例 12）"),
+	ECVF_Cheat);
+
 static int32 GXGearPracNoGrant = 0;
 static FAutoConsoleVariableRef CVarXGearPracNoGrant(
 	TEXT("xgear.PracNoGrant"), GXGearPracNoGrant,
@@ -819,7 +831,7 @@ const TCHAR* XGearKsTierDesc(int32 K)
 	case 4: return TEXT("追突して転ばせ、PE を自動で捕まえて回る");
 	case 5: return TEXT("上空を旋回し、敵 1 体を照らし続ける（索敵のみ）");
 	case 6: return TEXT("地を這って追い、絡みつく。移動だけ止める（撃てる）");
-	case 7: return TEXT("増加耐性の検査用（既定では現れない / 中身は未裁定）");
+	case 7: return TEXT("増加耐性の検査用の空き枠。中身は無い（v124 §0 裁定）");
 	default: return TEXT("");
 	}
 }
@@ -838,10 +850,12 @@ const TCHAR* XGearKsTierName(int32 K)
 	case 4: return TEXT("フォックスハウンド");
 	case 5: return TEXT("不死鳥");
 	case 6: return TEXT("這い寄る鎖");
-	// 🔴 v123: 増加耐性の実データ検査用の 8 種目（xgear.KsKind8 1 でのみ現れる）。
-	//   名前を「(未定義)」にしないのが肝 — v106 は default のせいで段7 が
-	//   **不死鳥の名で出ていた**。足したものは必ず自分の名を持つこと。
-	case 7: return TEXT("検査用 8 種目");
+	// 🔴 v124 §0 裁定（Ric）: 8 種目は**明示的なダミー**。**中身は入れない。**
+	//   理由 =「テストの要求から設計を決めない」。増加耐性を測るために
+	//   新しいキルストリークを 1 つ発明すると、**検査の都合が設計に化ける**。
+	//   名前も「それらしい」ものにしない（TEST_SLOT と読んで分かる名にする）。
+	//   v106 の教訓により default には落とさない（足したものは自分の名を持つ）。
+	case 7: return TEXT("TEST_SLOT");
 	default: return TEXT("(未定義)");
 	}
 }
@@ -1283,6 +1297,15 @@ float AXGearPawn::CruiseEff() const
 {
 	// Cruise_eff = Cruise × (0.40 + 0.60 × HPn)  … docs/02 §1.2b（HP=速度を維持する能力）
 	return Cruise * (CruiseHpFloor + CruiseHpSpan * HPn());
+}
+
+// 🔴 v124: メッシュに実際に入っているロール（スピンの Yaw を除いた「傾き」）。
+//   Body の相対回転は Yaw(スピン)∘Fix(軸差) に LungeRoll を合成したものなので、
+//   ここは**合成後の実値**を返す = 画面に出ている傾きそのもの。
+float AXGearPawn::GearMeshRollDeg() const
+{
+	// 🔴 合成後ではなく**傾けている入力**を返す（上のコメント参照）
+	return GearBankDeg;
 }
 
 float AXGearPawn::SweepRadiusM() const
@@ -7439,6 +7462,27 @@ void AXGearPawn::UpdateVisualSpin(float Dt, int32 Dir, float Rpm)
 		                    : (1.f - (El - BLADE_LungeSec) / FMath::Max(BLADE_LungeReturn, 0.01f)); // 戻る
 		LungeRoll = (float)BladeLungeSign * BLADE_LungeRollDeg * FMath::Clamp(R, 0.f, 1.f);
 	}
+	// 🔴 v124: 機体を傾けている**入力そのもの**を控える。
+	//   合成後の Rotator.Roll を読むと、軸差補正（MeshRotFixQuat）との
+	//   オイラー分解で 7〜9° の見かけのロールが出てしまい、
+	//   「傾いている」と誤読する（実際に一度そう読んだ）。
+	//   傾きの真実源はこの 1 変数だけである。
+	// 🔴 v124 / docs/66 §5.2: 舵による傾き（既定 0 = 無効）。
+	//   薙ぎ払いの傾きとは**加算**する（薙ぎながら曲がれば両方乗る）。
+	//   傾きの向きはカメラのドリフトバンクと同じ符号に揃える（画面内で喧嘩しない）。
+	float SteerRoll = 0.f;
+	if (GXGearGearBank > 0.f)
+	{
+		const float Want = -HndSteer * GXGearGearBank;
+		GearBankSmooth = FMath::FInterpTo(GearBankSmooth, Want, Dt, 6.f);
+		SteerRoll = GearBankSmooth;
+	}
+	else
+	{
+		GearBankSmooth = 0.f;
+	}
+	LungeRoll += SteerRoll;
+	GearBankDeg = LungeRoll;
 	// 不具合22（v10.1）: 軸差吸収は Quat 合成（Yaw∘Fix）。z-up 出力機も水平にスピンする
 	Body->SetRelativeRotation(
 		(FRotator(0.f, VisualYawDeg, LungeRoll).Quaternion() * MeshRotFixQuat).Rotator());
@@ -9118,7 +9162,10 @@ int32 AXGearPawn::PracticeEffectProbe(int32 Kind) const
 	//   最初は `default` に落ちていて、鎖の数を数えていた = **別物を測る計器**。
 	//   docs/56 §3-A（別の駆動源の混入）の静的版で、足した種が既存の観測量を
 	//   借りると「他人の成果で合格する」。足したものには必ず自分の観測量を。
-	case 7: return SentryT > 0.f ? 1 : 0;
+	// 🔴 TEST_SLOT は実体を出さないので、観測量は**常に 0**。
+	//   確認部屋のプローブは「増えたか」で判定するため、ここは必ず「出なかった」になる。
+	//   それが正しい（空き枠が何かを出したら、そちらが欠陥）。
+	case 7: return 0;
 	default: return 0;
 	}
 }
@@ -9156,11 +9203,20 @@ void AXGearPawn::PracticeFire(int32 Kind, const TCHAR* Why)
 	       TEXT("[PRACTICE] %s **%s**（%s / pt は消費しない = %.2fpt のまま / 観測量 %d→%d）"),
 	       bOut ? TEXT("発動") : TEXT("🔴 **何も出なかった**"),
 	       XGearKsTierName(K), Why, KsPtCur, Before, After);
-	if (!bOut)
+	// 🔴 v124: TEST_SLOT（8 種目）は**実体を出さないのが正しい**ので 🔴 を出さない。
+	//   ここで一律に Error を出すと「空き枠が仕様どおり空である」ことを欠陥として報告してしまう
+	//   = docs/56 §3-E「正しい物を違反と呼ぶ」。期待値を持たせて切り分ける。
+	const bool bExpectEffect = (K != 7);
+	if (!bOut && bExpectEffect)
 	{
 		UE_LOG(LogTemp, Error,
 		       TEXT("[PRACTICE] 🔴 %s は押しても出ていません（docs/66 §4「7 種すべて」未達）"),
 		       XGearKsTierName(K));
+	}
+	else if (!bOut)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRACTICE] TEST_SLOT は実体なしが仕様（配線だけ通っている = v124 §0 裁定）"));
 	}
 }
 
@@ -9270,9 +9326,14 @@ void AXGearPawn::SpawnTierEntity(int32 Kind, const TCHAR* Why)
 	case 3: GrantKillstreak(static_cast<EXGearKsKind>(0)); break;   // 4WayGun
 	case 4: GrantKillstreak(static_cast<EXGearKsKind>(1)); break;   // 狐
 	case 5: GrantKillstreak(static_cast<EXGearKsKind>(2)); break;   // 不死鳥
-	// 🔴 v123: 8 種目は**中身が未裁定**なので新しい挙動を発明しない。
-	//   既存のセントリーへ写して「配線が通る」ことだけを測る（意匠と効果は [Q]）。
-	case 7: GrantSentry(); break;
+	// 🔴 v124 §0 裁定: TEST_SLOT は**存在するだけ**。実体を出さない。
+	//   v123 は既存のセントリーへ写したが、裁定は「中身は入れない」なので取り下げる。
+	//   → 増加耐性が測りたいのは **registry・名前・意匠・寸法・当たり判定**の経路であって、
+	//     発動の中身ではない。押したことはログに残す（配線が通った証拠はこれで足りる）。
+	case 7:
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KS] TEST_SLOT は増加耐性の検査用の空き枠です（実体なし = v124 §0 裁定）"));
+		break;
 	default:
 	{
 		// 🔴 v106 / docs/63 §3.1: **這い寄る鎖**（最上段）。

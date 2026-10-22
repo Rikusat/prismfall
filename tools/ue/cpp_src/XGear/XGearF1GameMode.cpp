@@ -10,6 +10,7 @@
 #include "XGearTuning.h"
 #include "XGearPerf.h"   // v53: XGearV53()
 #include "XGearShell.h"   // v54 §1: フロントエンドの状態機械
+#include "XGearData.h"    // 🔴 v124 docs/56 §4: 検査が読む値は文から取らない
 #include "XGearVfx.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -108,6 +109,23 @@ static FAutoConsoleVariableRef CVarXGearSunHaloK(
 //   120 / 300 などを入れると**漸増を再現**できる（§3 の「漸増も再現できること」）。
 //   🔴 これは**同じランプ計算に同じ T を入れる**だけなので、
 //      「部屋用の明るさ」という別系統を作らない（別系統 = 見えが試合と乖離する源）。
+// 🔴 v124 / docs/66 §5.2: 確認部屋で**自機の機体を差し替える**。
+//   走行の違和感は「乗ってみないと分からない」ので、9 機を同じ場所で順に走らせる。
+//   空文字 = 差し替えない（既定 = 選択どおり）。
+static FString GXGearPracGear;
+static FAutoConsoleVariableRef CVarXGearPracGear(
+	TEXT("xgear.PracGear"), GXGearPracGear,
+	TEXT("v124/docs66 §5.2: 確認部屋の自機の機体キー（GEAR_08 / GM_EVO_01 等・空=差し替えない）"),
+	ECVF_Cheat);
+
+// 🔴 走行の記録。推測で直さないために、**何が起きているか**を数字で残す。
+//   記録するもの = 速度 / 旋回角速度 / **進行方向と機首の差（これが「前が読めない」の正体の候補）**
+//   / 接地高さ / 旋回時の傾き。docs/66 §5.2 の容疑 3 つを**すべて同じ行で**測る。
+static float GXGearGaitLog = 0.f;
+static FAutoConsoleVariableRef CVarXGearGaitLog(
+	TEXT("xgear.GaitLog"), GXGearGaitLog,
+	TEXT("v124/docs66 §5.2: 走行の記録を出す間隔[s]（0=出さない）"), ECVF_Cheat);
+
 static float GXGearPracticeT = 0.f;
 static FAutoConsoleVariableRef CVarXGearPracticeT(
 	TEXT("xgear.PracticeT"), GXGearPracticeT,
@@ -516,6 +534,91 @@ FString AXGearF1GameMode::NextGearKey()
 	                                TEXT("GM_EVO_01"), TEXT("GM_EVO_R01"), TEXT("GM_EVO_02"),
 	                                TEXT("GM_EVO_R02"), TEXT("GM_EVO_03"), TEXT("GM_EVO_R03"),
 	                                TEXT("GEAR_08"), TEXT("GEAR_09")};
+	// ============ 🔴 v124 / docs/66 §5.1: 9 機の**見かけの大きさ**を同じ条件で測る =========
+	//   Ric 実走の名指し =「新機体が小さい」。容疑 = conform が**最長軸**で正規化しており、
+	//   放射状の機体は最長軸が「細い腕」なので、**見える本体**が小さくなる。
+	//   → 最長軸では測らない。**正面から見た面積（W×H）**と**箱の体積**で並べる。
+	//   🔴 9 機すべてを**同じ式・同じ倍率**で通す（既存の機体則ランクは 7 機しか見ていない）。
+	{
+		static bool bSizeCensus = false;
+		if (!bSizeCensus)
+		{
+			bSizeCensus = true;
+			using namespace XGearTuning;
+			struct FRow { FString Key; float W, D, H, Area, Vol; };
+			TArray<FRow> Rows;
+			for (const TCHAR* K : Roster)
+			{
+				const FString Key(K);
+				const FString Path = FString::Printf(
+					TEXT("/Game/XGear/AI/%s/%s_ai/StaticMeshes/%s_ai.%s_ai"),
+					*Key, *Key, *Key, *Key);
+				FRow R; R.Key = Key;
+				if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *Path))
+				{
+					const FVector E = M->GetBounds().BoxExtent;
+					const float Mul = GearMeshScaleMul(Key) * V9GearScale;
+					R.W = E.X * 2.f / M2CM * Mul;
+					R.D = E.Y * 2.f / M2CM * Mul;
+					R.H = E.Z * 2.f / M2CM * Mul;
+				}
+				else
+				{
+					R.W = R.D = R.H = 0.f;
+					UE_LOG(LogTemp, Error, TEXT("[GEARSIZE] 🔴 %s のメッシュ不在（%s）"),
+					       *Key, *Path);
+				}
+				// 🔴 「見かけの大きさ」= **横 × 高さ**（正面のシルエット）。
+				//   最長軸 1 本では、細い腕を伸ばしただけの機体が「大きい」と出る。
+				R.Area = R.W * R.H;
+				R.Vol  = R.W * R.D * R.H;
+				Rows.Add(R);
+				XGearData::FRec(TEXT("gear.size"))
+					.Add(TEXT("key"), R.Key).Add(TEXT("w"), R.W).Add(TEXT("d"), R.D)
+					.Add(TEXT("h"), R.H).Add(TEXT("area"), R.Area).Add(TEXT("vol"), R.Vol)
+					.Add(TEXT("span"), FMath::Max3(R.W, R.D, R.H))
+					.Add(TEXT("mul"), GearMeshScaleMul(R.Key))
+					.Emit();
+			}
+			// 人向け: 面積の中央値と、そこからの隔たり
+			TArray<float> Areas, Spans;
+			for (const FRow& R : Rows)
+			{
+				if (R.Area <= 0.f) { continue; }
+				Areas.Add(R.Area);
+				// 🔴 既存 7 機だけで「帯」を作る（新 2 機を帯の計算に入れると、
+				//   外れている当人が帯を引き下げて**外れていないことになる**）。
+				if (!R.Key.StartsWith(TEXT("GEAR_0"))) { Spans.Add(FMath::Max(R.W, R.D)); }
+			}
+			Areas.Sort();
+			Spans.Sort();
+			const float Med = Areas.Num() ? Areas[Areas.Num() / 2] : 0.f;
+			const float SpanLo = Spans.Num() ? Spans[0] : 0.f;
+			const float SpanHi = Spans.Num() ? Spans.Last() : 0.f;
+			for (const FRow& R : Rows)
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[GEARSIZE]   %-12s 横 %.2f ｜ 奥 %.2f ｜ 高 %.2f ｜ "
+				            "**正面の面積 %.3f m²** ｜ 中央比 **%.2fx**%s"),
+				       *R.Key, R.W, R.D, R.H, R.Area,
+				       Med > 0.f ? R.Area / Med : 0.f,
+				       // 🔴 合否は「面積が小さい」ではなく「**既存帯の外**」で出す。
+				       //   SPRINTER（網1・最小最速）や CORONA（網1）は**小さいのが設計**で、
+				       //   面積の小ささ自体は欠陥ではない（docs/44 §5 見た目 = 性能）。
+				       //   欠陥は「ロースターと違う寸法に conform されている」こと。
+				       (SpanHi > 0.f && (FMath::Max(R.W, R.D) < SpanLo * 0.98f
+				                         || FMath::Max(R.W, R.D) > SpanHi * 1.02f))
+				           ? TEXT(" 🔴 **既存帯の外**") : TEXT(""));
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[GEARSIZE] 🔴 9 機の見かけの大きさ ｜ **正面の面積 = 横×高** ｜ "
+			            "中央値 **%.3f m²** ｜ 既存 7 機の差し渡し帯 **%.2f〜%.2fm** ｜ "
+			            "🔴 最長軸では測っていない"
+			            "（細い腕を伸ばしただけの機体が「大きい」と出るため）"),
+			       Med, SpanLo, SpanHi);
+		}
+	}
+
 	// 🔴 v115: **別系統どうしの件数を突き合わせる**（1 度だけ）。
 	//   メッシュのロースターと profile は設計上別物だが、**機体を 1 機足すときは両方**要る。
 	//   片方だけ足した状態を「黙って動く」ままにしない。
@@ -4405,6 +4508,14 @@ void AXGearF1GameMode::SetupPracticeRoom()
 		UE_LOG(LogTemp, Error, TEXT("[PRACTICE] 🔴 自機が見つからないので的を置けません"));
 		return;
 	}
+	// 🔴 v124 §5.2: 指定があれば自機の機体を差し替える（走行を 9 機で比べるため）
+	if (!GXGearPracGear.IsEmpty())
+	{
+		Me->SetGearModel(GXGearPracGear);
+		UE_LOG(LogTemp, Warning, TEXT("[PRACTICE] 自機の機体を **%s** へ差し替え（走行の比較用）"),
+		       *GXGearPracGear);
+	}
+
 	const FVector C = Me->GetActorLocation();
 	// 🔴 的は**正面の扇**に置く（環状にしない）。
 	//   最初は全周に置いたが、チェイスカメラは前しか見ないので
@@ -4495,6 +4606,51 @@ void AXGearF1GameMode::TickPracticeRoom(float Dt)
 	{
 		if (MobSpanM(It->ModelKey) <= 10.f && It->MobHpFrac() > 0.f) { ++NMob; }
 	}
+	// ---- 🔴 v124 / docs/66 §5.2: 走行の記録（名指しの材料）----
+	if (GXGearGaitLog > 0.f)
+	{
+		PracGaitT -= Dt;
+		if (PracGaitT <= 0.f)
+		{
+			PracGaitT = GXGearGaitLog;
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+			{
+				if (!It->IsPlayerControlled()) { continue; }
+				const FVector V = It->GetVelocity();
+				const float Sp = V.Size2D() / 100.f;
+				const FRotator Rot = It->GetActorRotation();
+				// 🔴 容疑①「前が読めない」= **進んでいる向き**と**機首の向き**の差。
+				//   放射状の形でも、この差が 0 なら形の問題であって挙動の問題ではない。
+				float DriftDeg = 0.f;
+				if (Sp > 0.5f)
+				{
+					DriftDeg = FMath::Abs(FMath::FindDeltaAngleDegrees(
+						Rot.Yaw, FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X))));
+				}
+				// 容疑②「旋回時の傾きが無い」= ロール
+				// 容疑③「接地高さ」= 足元から地面まで
+				const float YawRate = FMath::Abs(FMath::FindDeltaAngleDegrees(PracPrevYaw, Rot.Yaw))
+				                      / FMath::Max(0.001f, GXGearGaitLog);
+				PracPrevYaw = Rot.Yaw;
+				XGearData::FRec(TEXT("gait"))
+					.Add(TEXT("key"), It->GearModelKey)
+					.Add(TEXT("spd"), Sp)
+					.Add(TEXT("yawrate"), YawRate)
+					.Add(TEXT("drift"), DriftDeg)
+					.Add(TEXT("roll"), Rot.Roll)
+					.Add(TEXT("pitch"), Rot.Pitch)
+					// 🔴 「傾かない」を**正しい対象**で測る。
+					//   アクタのロールだけ見ると、見た目の傾きがメッシュ側（Body の相対回転）や
+					//   カメラ側（SpringArm）に入っている場合を取りこぼす
+					//   = docs/56 §3-A「別の駆動源」の静的版。**3 つとも**出す。
+					.Add(TEXT("meshroll"), It->GearMeshRollDeg())
+					.Add(TEXT("camroll"), It->CamRollDeg())
+					.Add(TEXT("z"), It->GetActorLocation().Z / 100.f)
+					.Emit();
+			}
+		}
+	}
+
 	PracLogT -= Dt;
 	if (PracLogT <= 0.f)
 	{

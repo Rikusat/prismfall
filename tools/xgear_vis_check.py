@@ -43,6 +43,23 @@ REACT_OK = re.compile(r"\[VIS-REACT\] \*\*応えた\*\* 入力 (\S+) → 要素 
 REACT_NG = re.compile(r"\[VIS-REACT\] 🔴 \*\*無反応\*\* 入力 (\S+) → 要素 \*\*(\S+)\*\*")
 
 
+# 🔴 v124 / docs/56 §4: **名前で引く**経路。従来の「文を正規表現で読む」は残す
+#   （一度に全部を移すと、移行自体が新しい欠陥の源になる = §4.3）。
+#   P 群（v123 で列番号を取り違えた箇所）だけを先に移す。
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from xgear_data import read as xgdata_read
+except ImportError:
+    xgdata_read = None
+
+
+def load_data(path):
+    """[XGDATA] vis.inv を key -> dict で返す（位置に依存しない）。"""
+    if xgdata_read is None:
+        return {}
+    return {r["key"]: r for r in xgdata_read(path, "vis.inv") if "key" in r}
+
+
 def load(path):
     try:
         T = io.open(path, encoding="utf-8", errors="replace").read()
@@ -59,6 +76,7 @@ def load(path):
         "ctl": int(h.group(3)), "rows": rows,
         "sum": s.groups() if s else None,
         "react_ok": REACT_OK.findall(T), "react_ng": REACT_NG.findall(T),
+        "data": load_data(path),
     }
 
 
@@ -158,13 +176,13 @@ else:
 #   🔴 ストアと**同じ 3 つの問い**をボタン列にも当てる。
 #      ポップ = 入室で 1 フレームで出ていないか / 静止 = 発動中に状態行が動くか /
 #      反応 = 触れば見た目が変わるか。
-if A and B and "prac:bar" in A["rows"] and "prac:bar" in B["rows"]:
-    a, b = A["rows"]["prac:bar"], B["rows"]["prac:bar"]
-    # 🔴 列番号は V-1 と**同じものを使う**（[4]=ポップ [6]=遷移あり）。
-    #   最初に [5]（= うち試合中）を読んでしまい、両方 0 で FAIL と報告しかけた。
-    #   実ログには陽性 ポップ 1 がちゃんと出ていた = **計器側の読み違い**（v117/v122 と同型）。
-    a_pop, a_soft = int(a[4]), int(a[6])
-    b_pop, b_soft = int(b[4]), int(b[6])
+if A and B and "prac:bar" in A.get("data", {}) and "prac:bar" in B.get("data", {}):
+    # 🔴 v124 / docs/56 §4: **名前で引く**（列番号で引かない）。
+    #   v123 はここで [5]（= うち試合中）を [4]（= ポップ）と取り違え、
+    #   実ログに出ていた陽性を FAIL と報告しかけた。列番号は文の体裁に依存する。
+    a, b = A["data"]["prac:bar"], B["data"]["prac:bar"]
+    a_pop, a_soft = a["pop"], a["soft"]
+    b_pop, b_soft = b["pop"], b["soft"]
     ok4 = (a_pop == 0 and a_soft >= 1) and (b_pop >= 1 and b_soft == 0)
     add("P-1 部屋の帯 ポップ", ok4,
         "**製品**(対照0 = 漸増) ポップ **%d** / 遷移あり %d → 陰性 ｜ "
@@ -174,9 +192,8 @@ else:
     add("P-1 部屋の帯 ポップ", True,
         "⚠ **判定不能** — 対照 0 と 2 の両方で `prac:bar` の行が要る", judged=False)
 
-if A and "prac:status" in A["rows"]:
-    r = A["rows"]["prac:status"]
-    still, moved = int(r[7]), float(r[8]) if len(r) > 8 else -1.0
+if A and "prac:status" in A.get("data", {}):
+    still = A["data"]["prac:status"]["still"]
     ok5 = (still == 0)
     add("P-2 状態行 非静止", ok5,
         "発動中の状態行（残り時間・対象）が **静止 %d 回**（0 が条件）"
@@ -185,9 +202,8 @@ else:
     add("P-2 状態行 非静止", True,
         "⚠ **判定不能** — `prac:status` の行が要る（確認部屋のランで測ること）", judged=False)
 
-if A and "prac:cell0" in A["rows"]:
-    r = A["rows"]["prac:cell0"]
-    still = int(r[7])
+if A and "prac:cell0" in A.get("data", {}):
+    still = A["data"]["prac:cell0"]["still"]
     ok6 = (still == 0)
     add("P-3 ボタン 反応", ok6,
         "ホバーでボタンの見た目が変わる = **静止 %d 回**（0 が条件）"
