@@ -55,6 +55,14 @@ protected:
 	// 🔴 v71 / docs/62 §2: 監視鴉の役割（索敵 = 光で所在を暴く。ダメージ・デバフなし）
 public:
 	void BeginRole(class AXGearPawn* InOwner);   // 取得で召喚 → 上空 25m を旋回
+
+	// 🔴 v123 / docs/66 §4「発動中の状態が読めること（残り時間・対象・終了）」。
+	//   状態は protected なので**読み取り専用の窓**だけを開ける（挙動は触らない）。
+	bool  PracActive() const { return bRoleActive; }
+	class AXGearPawn* PracMaster() const { return Master.Get(); }
+	class AXGearPawn* PracTarget() const { return Target.Get(); }
+	float PracRoleT()  const { return RoleT; }
+	float PracLitSec() const { return LitSec; }
 protected:
 	void TickRole(float Dt);
 	void EndRole(const TCHAR* Why);              // 枝の終了条件（標的喪失/持続切れ/召喚者消滅）

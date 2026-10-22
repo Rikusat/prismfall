@@ -388,6 +388,27 @@ public:
 	float KsTierCostEff(int32 Tier) const;        // §4(a) 割引込みのコスト
 	// 🔴 v113 / docs/65 §2.1: 価格表（段 → 中身 → 定価 / 実効）を engine 自身が出す
 	void LogKsPriceTable(const TCHAR* Why) const;
+	// 🔴 v123 / docs/66 §4: 確認部屋の発動（**pt を消費しない**）。
+	//   TryFireTier を通さず、段 → 実体の対応だけを共有する（経済の判定を迂回する）。
+	void PracticeFire(int32 Kind, const TCHAR* Why);
+	// 🔴 v123: 種別ごとの観測量（呼べたか ではなく **出たか**）
+	int32 PracticeEffectProbe(int32 Kind) const;
+	// 🔴 v123: HUD が**描いた矩形そのもの**から書き込むホバー（ストアと同じ作法）。
+	//   描く側と押す側で配列を分けない = v111 の「枠は出たのに押せない」を作らない。
+	int32 PracticeHover = -1;
+	int32 PracticeFired = 0;   // 検証用（押して発火した回数）
+	int32 PracRigStep = -1;
+	float PracRigT = 0.f;
+	// 🔴 v123: リグが置いたホバーは**残す**。
+	//   HUD は毎フレーム PracticeHover を -1 に戻すので、リグの指先は
+	//   同じ変数に置くと即座に消える（実際に census が常に「ホバー -1」だった）。
+	//   人の指は数百 ms 留まるので、同じだけ留まる別の値を持つ。
+	int32 PracRigHover = -1;
+	float PracRigHoverT = 0.f;
+	// 🔴 v123: 段 → 実体（試合と確認部屋が**共有する唯一の経路**）
+	void SpawnTierEntity(int32 Kind, const TCHAR* Why);
+	// 発動中の状態（残り時間・対象）を 1 行で返す。空なら何も出ていない
+	FString PracticeStatusLine() const;
 	int32 StoreHoverPool = -1;   // v113: 下段タイル（選べるもの全て）のホバー中の**中身**
 	// 🔴 v116: HERO の主役がどちらか（0 = キルストリーク / 1 = 機体）。
 	//   指したものが主役になる = 画面に主役が 2 つ並ばない。
@@ -582,6 +603,10 @@ public:
 	// ---- 縦切り V1（docs/15 / 柱②③④）----
 	bool IsVulnerable() const { return bVulnerable; }
 	bool IsImmune() const { return ImmunityTimer > 0.f; }
+	// 🔴 v123 / docs/66: 確認部屋でのみ使う無敵の維持。
+	//   試合の死の経路（執行のみ）には触らない — 部屋の自機が執行されると
+	//   リスポーン画面が被さって検証も実写も中断されるため。
+	void PracticeKeepImmune(float Sec) { ImmunityTimer = FMath::Max(ImmunityTimer, Sec); }
 	bool IsDying() const { return bDying; }
 	float DyingRemainSec() const { return DyingTimer; }   // v41 §3: 機体選択画面のリスポーン残り時間表示
 	// v34 §5 不具合38: スポーン（初期/リスポーン）からの経過秒。捕食選定の年齢フィルタ用

@@ -2545,6 +2545,20 @@ namespace V115
 	constexpr float GEAR09_EmissiveMul = 0.35f;
 }
 
+// 🔴 v123 / docs/66 §4: 確認部屋のボタン列。寸法はすべて画面比（固定 px を置かない）。
+namespace V123
+{
+	constexpr float PracBarWFrac     = 0.560f;  // 帯の幅 = 画面幅比
+	constexpr float PracBarHFrac     = 0.095f;  // 帯の高さ = 画面高比
+	constexpr float PracBarYFrac     = 0.760f;  // 帯の上端（アクション列 0.886〜 の上）
+	constexpr float PracCellMinWFrac = 0.058f;  // 1 枠の最小幅（7 種が 1 行に収まる）
+	constexpr float PracCellMinHFrac = 0.042f;  // 1 枠の最小高（増えたら 2 行→ページ）
+	constexpr float PracTargetRM     = 26.f;    // 的を置く半径[m]（近い = 照射が框に入る）
+	constexpr int32 PracDummyN       = 4;       // ダミー機体の数
+	constexpr int32 PracMobN         = 4;       // PE の数（級を散らす）
+	constexpr float PracRespawnSec   = 6.f;     // 倒されたダミーの復帰
+}
+
 // 🔴 v113 / docs/65（Ric 裁定）: ストアの作り直しとコスト改訂。
 namespace V113
 {
@@ -2559,7 +2573,14 @@ namespace V113
 	//   🔴 現行は Ric 裁定により **全て 2pt**。今後 4pt の段をこの表に足していく。
 	constexpr int32 KsKindN = 7;   // 🔴 XGearKsTierName / XGearKsTierDesc の case 数と必ず揃える
 	                               //   （v106 で KsTierKind[6] の範囲外読みを実際に踏んでいる）
-	constexpr int32 KsKindCost[KsKindN] = { 2, 2, 2, 2, 2, 2, 2 };
+	// 🔴 v123 / docs/66 §4「8 種目を足しても壊れないこと」。
+	//   合成件数（xgear.StoreSynthN）は**幅の増加耐性**しか測れない —
+	//   実データで 1 件増やすと registry・名前・意匠・発火の**4 箇所**を同時に通る
+	//   （v116 で GEAR_09 を実データで足して初めて配線漏れが出た前例と同型）。
+	//   🔴 既定は 7 = **製品の経済・ストアは一切変わらない**。
+	//      8 種目が何になるかは**設計の裁定**なので CC は決めない（[Q] で報告）。
+	constexpr int32 KsKindMax = 8;
+	constexpr int32 KsKindCost[KsKindMax] = { 2, 2, 2, 2, 2, 2, 2, 2 };
 	//   0=ブレード 1=マッシュ 2=セントリー 3=4WayGun 4=狐 5=不死鳥 6=這い寄る鎖
 	// 🔴 **検査専用の陰性対照**（既定 0 = 製品値のまま）。
 	//   「4pt を足せる構造になっている」は、実際に 4pt を 1 件通して測らないと示せない
@@ -2570,7 +2591,7 @@ namespace V113
 
 	constexpr int32 KsCostOf(int32 Kind)
 	{
-		return (Kind >= 0 && Kind < KsKindN) ? KsKindCost[Kind] : KsKindCost[0];
+		return (Kind >= 0 && Kind < KsKindMax) ? KsKindCost[Kind] : KsKindCost[0];
 	}
 	constexpr int32 KsCostMax()
 	{

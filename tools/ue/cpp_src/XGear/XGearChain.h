@@ -25,6 +25,13 @@ public:
 	virtual void Tick(float Dt) override;
 	void Setup(AXGearPawn* InOwner);
 
+	// 🔴 v123 / docs/66 §4「発動中の状態が読めること（残り時間・対象・終了）」。
+	//   状態は protected なので**読み取り専用の窓**だけを開ける（挙動は触らない）。
+	AXGearPawn* PracSummoner() const { return Summoner.Get(); }
+	AXGearPawn* PracTarget()   const { return Target.Get(); }
+	float PracLifeT()  const { return LifeT; }
+	float PracBoundT() const { return BoundT; }
+
 	// 🔴 docs/43 §5a: **各行動枝に終了条件を持つ**。
 	//   Seek  → 拘束成立 / 標的喪失 / 追跡超過
 	//   Bound → 拘束の持続切れ（= 1 回で退去）

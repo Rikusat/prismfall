@@ -34,6 +34,13 @@ public:
 	enum class EBranch : uint8 { Ram, Capture, Patrol };
 	static const TCHAR* BranchName(EBranch B);
 
+	// 🔴 v123 / docs/66 §4「発動中の状態が読めること（残り時間・対象・終了）」。
+	//   状態は protected なので**読み取り専用の窓**だけを開ける（挙動は触らない）。
+	class AXGearPawn* PracMaster() const { return Master.Get(); }
+	float   PracLifeT()  const { return LifeT; }
+	EBranch PracBranch() const { return Branch; }
+	int32   PracRams()   const { return Rams; }
+
 protected:
 	float DiagT = 0.f;   // v65 C-34: 描画診断の間引き
 	virtual void BeginPlay() override;

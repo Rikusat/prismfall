@@ -102,6 +102,19 @@ static FAutoConsoleVariableRef CVarXGearSunHaloK(
 	TEXT("v42.1 F-1: 太陽 halo（Mie 散乱）の倍率（1.0=従来の巨大 halo / 0.25=既定・弱め / 0.1=ほぼ光の方向のみ）"),
 	ECVF_Default);
 // 🔴 v62-12 §1: ライティングの時間経過（既定 1 / 0 = v62-11 の固定の暗さ = 陰性対照）
+// 🔴 v123 / docs/66 §3: 確認部屋の**時刻スクラブ**。
+//   部屋のライティングを「試合の時刻 T の状態」そのものにする。
+//   既定 0 = **幕 1 の暗さ**（docs/66 §3「明るい部屋で作らない」）。
+//   120 / 300 などを入れると**漸増を再現**できる（§3 の「漸増も再現できること」）。
+//   🔴 これは**同じランプ計算に同じ T を入れる**だけなので、
+//      「部屋用の明るさ」という別系統を作らない（別系統 = 見えが試合と乖離する源）。
+static float GXGearPracticeT = 0.f;
+static FAutoConsoleVariableRef CVarXGearPracticeT(
+	TEXT("xgear.PracticeT"), GXGearPracticeT,
+	TEXT("v123/docs66 §3: 確認部屋のライティング時刻[s]（0=幕1の暗さ / 120,300 で漸増を再現）"));
+// ログで「いまどの時刻の明るさか」を出すための読み取り口
+static float XGearPracticeLightT() { return GXGearPracticeT; }
+
 static int32 GXGearRampShadowLog = 0;
 static int32 GXGearLightRamp = 1;
 static FAutoConsoleVariableRef CVarXGearLightRamp(
@@ -1048,6 +1061,8 @@ FString AXGearF1GameMode::CurrentZone() const
 
 void AXGearF1GameMode::Tick(float DeltaSeconds)
 {
+	// 🔴 v123 / docs/66 §3: 確認部屋の的（試合には入っていないので Tick の冒頭で面倒を見る）
+	TickPracticeRoom(DeltaSeconds);
 	Super::Tick(DeltaSeconds);   // SessionT 積算 + 60s 中間サマリ + 終了画面（不具合16）
 	if (bSessionEnded)
 	{
@@ -1888,13 +1903,19 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	//      時間で動かすと「床」でなくなるので、明るさの戻しは方向光と道標で行う。
 	//   🔴 手動 cvar（xgear.SunLux）が明示指定されている間は**漸増を譲る**
 	//      （Ric が A/B している最中に勝手に上書きしない = リグ優先）。
-	if (GXGearLightRamp != 0 && GXGearSunLux < 0.f && !IsSessionHeld())
+	// 🔴 v123 / docs/66 §3: 確認部屋でも**同じランプを走らせる**。
+	//   Practice は Match でないので `IsSessionHeld()` が真 = 従来ここは止まっていた。
+	//   止めたままだと「部屋のライティングは試合と同一」を**主張できない**
+	//   （止まった絵 ≠ 試合の絵。docs/56 §1k = 条件を変えた画で判定しない）。
+	//   → 部屋では時刻を `xgear.PracticeT` から採り、**計算は一字も変えない**。
+	const bool bPracLight = ShellActor && ShellActor->IsPracticeLive();
+	if (GXGearLightRamp != 0 && GXGearSunLux < 0.f && (!IsSessionHeld() || bPracLight))
 	{
 		LightRampT -= DeltaSeconds;
 		if (LightRampT <= 0.f)
 		{
 			LightRampT = V62M::RampApplySec;
-			const float T = SessionTime();
+			const float T = bPracLight ? GXGearPracticeT : SessionTime();
 			const float U = FMath::Clamp((T - V62M::RampStartSec)
 				/ FMath::Max(1.f, V62M::RampEndSec - V62M::RampStartSec), 0.f, 1.f);
 			const float K = U * U * (3.f - 2.f * U);   // SmoothStep = 端で速度 0 = 段に見えない
@@ -4357,6 +4378,133 @@ int32 AXGearF1GameMode::V43CurrentAct() const
 	if (T < MSec(V43::SES_Act1EndSec, SES_GatherEndSec, V30::SES_GatherEndSec)) { return 0; }
 	if (T < MSec(V43::SES_Act2EndSec, SES_CompressEndSec, V30::SES_CompressEndSec)) { return 1; }
 	return 2;
+}
+
+// ============ 🔴 v123 / docs/66 §3: 確認部屋の的 ============================
+// 設計の要点（別系統を作らないこと）:
+//   ・PE は**レベルに置かれている 20 体をそのまま使う**。級の散らしは
+//     試合の初期化と**同じ `V43RespawnSpec` → `RespecModel`** を通す。
+//     → 「練習用の的」という第 2 の生態を作らない（作れば必ず試合と乖離する）。
+//   ・時計が止まっている（Practice は Match でない）ので幕1 初期化が走らない。
+//     ここで**一度だけ**同じ処理を手で起こす。
+//   ・bot は**停止したダミー**にする（docs/66 §3.1）。凍結フラグは既存の
+//     `bSessionFrozen` を再利用 — 当たり判定・被弾・麻痺・拘束は生きたまま止まる。
+void AXGearF1GameMode::SetupPracticeRoom()
+{
+	using namespace XGearTuning;
+	if (bPracSetupDone || !GetWorld()) { return; }
+	bPracSetupDone = true;
+
+	AXGearPawn* Me = nullptr;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		if (It->IsPlayerControlled()) { Me = *It; break; }
+	}
+	if (!Me)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[PRACTICE] 🔴 自機が見つからないので的を置けません"));
+		return;
+	}
+	const FVector C = Me->GetActorLocation();
+	// 🔴 的は**正面の扇**に置く（環状にしない）。
+	//   最初は全周に置いたが、チェイスカメラは前しか見ないので
+	//   **半分以上が一度も画面に入らなかった**（docs/13 §15.5 =「出した」は画角の幾何で持つ）。
+	//   ±55° の扇に寄せると、的も不死鳥の照射も框に入る。
+	const FVector F = Me->GetActorForwardVector().GetSafeNormal2D();
+	const float BaseYaw = FMath::Atan2(F.Y, F.X);
+	const float FanRad = FMath::DegreesToRadians(55.f);
+
+	// ---- ① PE: 級を散らす（試合と同じ経路）+ 近くへ寄せる ----
+	int32 NMoved = 0, NResp = 0;
+	int32 Idx = 0;
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		if (MobSpanM(It->ModelKey) > 10.f) { continue; }   // 王・中ボスは対象外
+		FString Key; FVector L; bool bRel = false;
+		V43RespawnSpec(*It, Key, L, bRel);
+		if (Key != It->ModelKey) { It->RespecModel(Key, nullptr); ++NResp; }
+		if (NMoved < V123::PracMobN)
+		{
+			// 自機の周りへ環状に寄せる（26m 圏 = 不死鳥の照射が框に入る距離・§4.1）
+			const float A = BaseYaw + FMath::Lerp(-FanRad, FanRad,
+				float(Idx) / float(FMath::Max(1, V123::PracMobN - 1)));
+			const float R = V123::PracTargetRM * M2CM * 0.75f;
+			FVector To = C + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * R;
+			It->SetActorLocation(To, false, nullptr, ETeleportType::TeleportPhysics);
+			++NMoved; ++Idx;
+		}
+	}
+	int32 Alive[4], Total = 0;
+	V43Census(Alive, Total);
+
+	// ---- ② bot: 停止したダミーとして近くへ ----
+	int32 NDummy = 0;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		if (It->IsPlayerControlled() || NDummy >= V123::PracDummyN) { continue; }
+		// ダミーは PE より内側・扇の内寄りへ（PE と重ならない）
+		const float A = BaseYaw + FMath::Lerp(-FanRad * 0.6f, FanRad * 0.6f,
+			float(NDummy) / float(FMath::Max(1, V123::PracDummyN - 1)));
+		const float R = V123::PracTargetRM * M2CM * 0.45f;
+		It->SetActorLocation(C + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * R,
+		                     false, nullptr, ETeleportType::TeleportPhysics);
+		It->bSessionFrozen = true;   // 🔴 止める。ただし**被弾・麻痺・拘束は生きている**
+		++NDummy;
+	}
+
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PRACTICE] 的を配置: ダミー機体 **%d 機**（停止・被弾は生きている） ｜ "
+	            "PE **%d 体**を %.0fm 圏へ（再構成 %d 体 → S=%d M=%d L=%d XL=%d / %d） ｜ "
+	            "🔴 生態は**試合と同じ V43RespawnSpec** を通した（練習用の別系統は作っていない）"),
+	       NDummy, NMoved, V123::PracTargetRM * 0.75f, NResp,
+	       Alive[0], Alive[1], Alive[2], Alive[3], Total);
+}
+
+// 的の復帰（docs/66 §3.1「倒されたら一定時間で復帰する」）。
+// 🔴 PE の復帰は**試合の仕組みをそのまま使う**（`V43RespawnSpec` が呼ばれる既存経路）。
+//   ここで足すのは**ダミー機体の凍結の維持**だけ — リスポーンで凍結が解けるため。
+void AXGearF1GameMode::TickPracticeRoom(float Dt)
+{
+	using namespace XGearTuning;
+	if (!ShellActor || !ShellActor->IsPracticeLive() || !GetWorld()) { return; }
+	SetupPracticeRoom();
+
+	// 🔴 v123: 確認部屋では**自機は執行されない**。
+	//   実走で実際に踏んだ: 自機は止まっているので RPM が落ちて失速 → Guardian が執行 →
+	//   リスポーン画面が被さり、**キルストリークの検証も §4.1 の実写も中断される**。
+	//   世界（Guardian・PE・ライティング）は**試合のまま**にして、自機の不死だけを与える
+	//   — 部屋の目的は「押せば出る挙動と効果を見る」ことなので、死はその邪魔にしかならない。
+	//   🔴 試合側の死の経路（docs/02 §6.0 執行のみ）には一切触っていない。
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		if (It->IsPlayerControlled()) { It->PracticeKeepImmune(2.f); }
+	}
+
+	int32 NFroze = 0, NAlive = 0, NMob = 0;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		if (It->IsPlayerControlled()) { continue; }
+		++NAlive;
+		if (!It->bSessionFrozen && !It->IsDying())
+		{
+			It->bSessionFrozen = true;   // 復帰後に動き出したものを再び止める
+			++NFroze; ++PracRespawned;
+		}
+	}
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		if (MobSpanM(It->ModelKey) <= 10.f && It->MobHpFrac() > 0.f) { ++NMob; }
+	}
+	PracLogT -= Dt;
+	if (PracLogT <= 0.f)
+	{
+		PracLogT = 5.0f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRACTICE] 的 census: ダミー %d 機（再凍結のべ %d） ｜ PE 生存 %d 体 ｜ "
+		            "ライティング時刻 %.0fs（xgear.PracticeT / 0 = 幕1 の暗さ）"),
+		       NAlive, PracRespawned, NMob, XGearPracticeLightT());
+	}
+	(void)NFroze;
 }
 
 void AXGearF1GameMode::V43Census(int32 OutAlive[4], int32& OutTotal) const

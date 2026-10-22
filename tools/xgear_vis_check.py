@@ -136,15 +136,65 @@ if A:
     has_neg = any(e == "ctl:allkeys_head" for _, e in ng_hits)
     lat = [int(f) for _, e, f in ok_hits if e == "store:root"]
     ok3 = has_pos and has_neg
-    add("V-3 反応検出器", ok3,
-        "**陽性** B → store:root が **%s フレーム後**に応えた（%d 件）｜ "
-        "**陰性** 下段クリック → ctl:allkeys_head（無関係な静止要素）= **無反応 %d 件** ｜ "
-        "分母 = 入力 %d 件（応えた %d / 無反応 %d）"
-        % (lat[0] if lat else "-", len(lat),
-           sum(1 for _, e in ng_hits if e == "ctl:allkeys_head"),
-           len(ok_hits) + len(ng_hits), len(ok_hits), len(ng_hits)))
+    # 🔴 v123: 入力が **0 件**のランで FAIL にしない。
+    #   「対象が無い」と「対象が応えなかった」は別物で、前者は**判定不能**。
+    #   v123 の確認部屋ランはストアを開かないので、ここは常に 0 件だった
+    #   （docs/56 §3-D の裏返し = 0 件で ❌ も、0 件で ✅ と同じくらい嘘）。
+    if not ok_hits and not ng_hits:
+        add("V-3 反応検出器", True,
+            "⚠ **判定不能** — 入力が **0 件**（ストアを開くランでのみ測れる）", judged=False)
+    else:
+        add("V-3 反応検出器", ok3,
+            "**陽性** B → store:root が **%s フレーム後**に応えた（%d 件）｜ "
+            "**陰性** 下段クリック → ctl:allkeys_head（無関係な静止要素）= **無反応 %d 件** ｜ "
+            "分母 = 入力 %d 件（応えた %d / 無反応 %d）"
+            % (lat[0] if lat else "-", len(lat),
+               sum(1 for _, e in ng_hits if e == "ctl:allkeys_head"),
+               len(ok_hits) + len(ng_hits), len(ok_hits), len(ng_hits)))
 else:
     add("V-3 反応検出器", True, "⚠ **判定不能** — 対照 0 のランが無い", judged=False)
+
+# ── V-4〜V-6 確認部屋のボタン列（v123 / docs/66 §4）────────────────────
+#   🔴 ストアと**同じ 3 つの問い**をボタン列にも当てる。
+#      ポップ = 入室で 1 フレームで出ていないか / 静止 = 発動中に状態行が動くか /
+#      反応 = 触れば見た目が変わるか。
+if A and B and "prac:bar" in A["rows"] and "prac:bar" in B["rows"]:
+    a, b = A["rows"]["prac:bar"], B["rows"]["prac:bar"]
+    # 🔴 列番号は V-1 と**同じものを使う**（[4]=ポップ [6]=遷移あり）。
+    #   最初に [5]（= うち試合中）を読んでしまい、両方 0 で FAIL と報告しかけた。
+    #   実ログには陽性 ポップ 1 がちゃんと出ていた = **計器側の読み違い**（v117/v122 と同型）。
+    a_pop, a_soft = int(a[4]), int(a[6])
+    b_pop, b_soft = int(b[4]), int(b[6])
+    ok4 = (a_pop == 0 and a_soft >= 1) and (b_pop >= 1 and b_soft == 0)
+    add("P-1 部屋の帯 ポップ", ok4,
+        "**製品**(対照0 = 漸増) ポップ **%d** / 遷移あり %d → 陰性 ｜ "
+        "**対照2**(遷移を切る) ポップ **%d** / 遷移あり %d → 陽性 ｜ "
+        "🔴 陽性で出て陰性で出ない = 検出器が生きている" % (a_pop, a_soft, b_pop, b_soft))
+else:
+    add("P-1 部屋の帯 ポップ", True,
+        "⚠ **判定不能** — 対照 0 と 2 の両方で `prac:bar` の行が要る", judged=False)
+
+if A and "prac:status" in A["rows"]:
+    r = A["rows"]["prac:status"]
+    still, moved = int(r[7]), float(r[8]) if len(r) > 8 else -1.0
+    ok5 = (still == 0)
+    add("P-2 状態行 非静止", ok5,
+        "発動中の状態行（残り時間・対象）が **静止 %d 回**（0 が条件）"
+        " ｜ 🔴 一度も変わらない状態行は**止まった計器**" % still)
+else:
+    add("P-2 状態行 非静止", True,
+        "⚠ **判定不能** — `prac:status` の行が要る（確認部屋のランで測ること）", judged=False)
+
+if A and "prac:cell0" in A["rows"]:
+    r = A["rows"]["prac:cell0"]
+    still = int(r[7])
+    ok6 = (still == 0)
+    add("P-3 ボタン 反応", ok6,
+        "ホバーでボタンの見た目が変わる = **静止 %d 回**（0 が条件）"
+        " ｜ 🔴 押せるのに触っても変わらないのが最悪（docs/65 §3.2）" % still)
+else:
+    add("P-3 ボタン 反応", True,
+        "⚠ **判定不能** — `prac:cell0` の行が要る", judged=False)
 
 # ── 棚卸し（🔴 合否ではない = docs/65 §3.4「一度に直さない」）───────────
 print("=" * 104)

@@ -42,6 +42,12 @@ enum class EXGearShellState : uint8
 	Match,
 	Result,
 	Settings,
+	// 🔴 v123 / docs/66: 確認部屋（PRACTICE RANGE）。
+	//   **試合には入らない**。Match ではないので `IsMatchLive()` は false のままで、
+	//   `IsSessionHeld()` が真 = **セッション時計は t=0 で止まる**。
+	//   → 幕 1 の暗さが既定になり、**試合と同じレベル・同じライトのまま**になる
+	//     （docs/66 §1「本番と同じ見え」を、作り直さずに**構造で**満たす）。
+	Practice,
 };
 
 // モードの registry（docs/53 §3b:「将来の追加が 1 行で済む registry 方式」）
@@ -68,6 +74,8 @@ public:
 	// ---- 試合側が見る唯一の窓（これ以外でシェルの内部状態を参照しない）----
 	// MATCH に入っているか。false の間は HUD を出さず、セッション時計も進めない。
 	bool IsMatchLive() const { return State == EXGearShellState::Match; }
+	// 🔴 v123: 確認部屋が生きているか（HUD / GameMode が見る）
+	bool IsPracticeLive() const { return State == EXGearShellState::Practice; }
 	bool IsGearSelectState() const { return State == EXGearShellState::GearSelect; }
 	// 🔴 v56 §5（不具合61）: **「機体選択の窓が開いているか」の唯一の判定**。
 	//   これまで HUD・描画・入力の 3 箇所が独立に `GetTimeSeconds() < 8` を持っていた。
@@ -98,7 +106,9 @@ public:
 
 	// ---- 画面からのコールバック（各画面は「何が起きたか」だけを伝える）----
 	void RequestStart();            // TITLE: START
-	void RequestSettings();         // TITLE: SETTINGS
+	void RequestSettings();
+	void RequestPractice();   // v123 / docs/66 §2
+	bool bPracEntryDone = false;         // TITLE: SETTINGS
 	void RequestQuit();             // TITLE: QUIT
 	void RequestMode(int32 Idx);    // MODE_SELECT: カード選択
 	void RequestBack();             // Esc / 戻る

@@ -331,7 +331,14 @@ private:
 	// v46 較正: 除外標本の計数（瞬間移動 = respawn 差分 / 狩場吸引 = 承認済みスポット集結）
 	int32 V46ApproachSkipTp = 0;
 	int32 V46ApproachSkipHunt = 0;
-	void V43Census(int32 OutAlive[4], int32& OutTotal) const;   // 級別の生存数（APEX 除外）
+	void V43Census(int32 OutAlive[4], int32& OutTotal) const;
+	// 🔴 v123 / docs/66 §3: 確認部屋の的。**試合と同じレベル・同じ生態ロジック**を使い、
+	//   近くへ寄せるだけ（別の「練習用 PE」を作らない = 見えが乖離しない）。
+	void SetupPracticeRoom();
+	void TickPracticeRoom(float Dt);
+	int32 PracRespawned = 0;
+	float PracLogT = 0.f;
+	bool  bPracSetupDone = false;   // 級別の生存数（APEX 除外）
 	FString V43PickSpecies(int32 Cls);   // 級 → 種（L はローテーション）
 	TMap<TObjectPtr<AActor>, float> BlkBaseLux;   // 停電前の素の強度（戻す時の真値）
 	float BlkSunLux = -1.f;

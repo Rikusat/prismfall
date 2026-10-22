@@ -256,13 +256,18 @@ void UXGearTitleScreen::BuildScreen()
 	PlaceAt(Sub, FVector2D(0.30f, 0.40f), FVector2D(0, 58), FVector2D(900, 24),
 	        FVector2D(0.5f, 0.5f));
 
-	const TCHAR* Labels[3] = {TEXT("START"), TEXT("SETTINGS"), TEXT("QUIT")};
-	for (int32 i = 0; i < 3; ++i)
+	// 🔴 v123: **件数を決め打ちしない**（docs/65 §1.2 / v111 の `Min(7,...)` と同じ型）。
+	//   PRACTICE を足すので 3 → 4 だが、配列長から回して次に足すときも直さなくて済む形にする。
+	static const TCHAR* Labels[] = {TEXT("START"), TEXT("PRACTICE"), TEXT("SETTINGS"),
+	                                TEXT("QUIT")};
+	const int32 NBtn = (int32)UE_ARRAY_COUNT(Labels);
+	for (int32 i = 0; i < NBtn; ++i)
 	{
 		UButton* B = MkButton(*FString::Printf(TEXT("TBtn%d"), i), Labels[i], i, 22);
 		PlaceAt(B, FVector2D(0.30f, 0.62f), FVector2D(0, float(i) * 62.f), FVector2D(300, 50),
 		        FVector2D(0.5f, 0.f));
 	}
+	UE_LOG(LogTemp, Warning, TEXT("[SHELL] TITLE ボタン **%d 個**（配列長から生成）"), NBtn);
 
 	Ver = MkText(TEXT("Ver"), 10, kDim.CopyWithNewOpacity(0.7f));
 	Ver->SetText(FText::FromString(FString::Printf(TEXT("%s"), BuildTag)));
@@ -273,9 +278,11 @@ void UXGearTitleScreen::OnButton(int32 Idx)
 {
 	AXGearShell* S = Shell.Get();
 	if (!S) { return; }
-	if (Idx == 0) { S->RequestStart(); }
-	else if (Idx == 1) { S->RequestSettings(); }
-	else { S->RequestQuit(); }
+	// 🔴 v123: 上の Labels[] と**同じ並び**で分岐する（添字を合わせる = docs/56 §3-Q の操作段）
+	if (Idx == 0)      { S->RequestStart(); }
+	else if (Idx == 1) { S->RequestPractice(); }
+	else if (Idx == 2) { S->RequestSettings(); }
+	else               { S->RequestQuit(); }
 }
 
 int32 UXGearTitleScreen::NativePaint(const FPaintArgs& Args, const FGeometry& G,

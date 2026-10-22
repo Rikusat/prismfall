@@ -4,6 +4,8 @@
 
 // v77 docs/63 §3.1: 段に載るものの名前（XGearPawn.cpp に実体）
 extern const TCHAR* XGearKsTierName(int32 K);
+// 🔴 v123 / docs/66 §4: 種別の実効件数（8 種目の有無を含む単一真実源）
+extern int32 XGearKsKindNEff();
 extern const TCHAR* XGearKsTierDesc(int32 K);   // v92 / docs/64 §4(b): 一行の効果説明
 extern int32 XGearStoreSynthN();                // v113 / docs/65 §1.2: 合成件数（0=実件数）
 
@@ -1210,7 +1212,10 @@ void AXGearHUD::DrawHUD()
 					UE_LOG(LogTemp, Warning,
 					       TEXT("[SHELL] 機体選択 widget を撤去（GEAR_SELECT 以外へ移行 / 孤児化の防止）"));
 				}
-				if (!Sh->IsMatchLive())
+				// 🔴 v123 / docs/66: 確認部屋では**試合 HUD をそのまま出す**。
+				//   見えを別物にしたら「ここで読めて試合で読めない」を作ってしまう
+				//   （docs/56 §1k / docs/66 §1）。HUD も含めて**本番と同じ**にする。
+				if (!Sh->IsMatchLive() && !Sh->IsPracticeLive())
 				{
 					return;
 				}
@@ -1362,6 +1367,7 @@ void AXGearHUD::DrawHUD()
 			       *P->GetName(), P->CaptureBannerT, *P->CaptureBannerText);
 		}
 	}
+	DrawPracticeBar(P);  // 🔴 v123 docs/66 §4: 確認部屋のキルストリーク・ボタン
 	DrawStore(P);        // 🔴 v79 docs/63 §5: ストア（B で開閉・時間は止めない）
 	DrawCaptureBanner(this, Canvas, P);   // 🔴 v72: 通常経路でも描く（C-24 の是正）
 	DrawStatusPanel(P);
@@ -1456,6 +1462,7 @@ void AXGearHUD::NoteHudBlock(float X, float Y, float W, float H, const TCHAR* Ta
 	XGearVis::NoteBlocker(Tag, X, Y, W, H);
 }
 
+
 // 🔴 v113 / docs/65 §1.2: **件数を決め打ちしない**。N 件を領域へ「割って」並べる。
 //   セルは領域を**厳密に分割**するので、セル同士は構造的に重ならない。
 //   入り切らないときはセルを潰すのではなく**ページを増やす**（v111 の「8 件で限界」の再発防止）。
@@ -1486,6 +1493,144 @@ static FXGearGrid XGearLayoutGrid(int32 N, float W, float H, float MinCW, float 
 	G.CW = W / float(G.Cols);
 	G.CH = H / float(G.Rows);
 	return G;
+}
+
+// ================= v123 / docs/66 §4: 確認部屋のキルストリーク・ボタン ==============
+// 🔴 **pt を消費しない**（経済を迂回する = docs/66 §4）。コスト・CD の検査もしない。
+//   ここは「押せば即座に出る」ための場所であり、経済の検査は試合側が持つ。
+// 🔴 **件数を決め打ちしない**（docs/65 §1.2）: 種別数は `XGearKsKindNEff()` から取る。
+//   `xgear.StoreSynthN` で合成件数に差し替えられる（N=16 で壊れないことを測る）。
+// 🔴 **実装 / 表示 / 操作の 3 段**（docs/56 §3-Q）を 1 箇所で満たす:
+//   描く矩形・当たり判定・発火を**同じループの同じ矩形**から作る
+//   （v111 は「描く側」と「押す側」が別々の配列で、枠は出たのに押せなかった）。
+void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
+{
+	using namespace XGearTuning;
+	if (!P || !Canvas) { return; }
+	const AXGearF1GameMode* GM = AXGearF1GameMode::Get(GetWorld());
+	const AXGearShell* Sh = GM ? GM->Shell() : nullptr;
+	if (!Sh || !Sh->IsPracticeLive())
+	{
+		P->PracticeHover = -1;
+		PracticeFadeK = 0.f;   // 🔴 次の入室で**また漸増する**（v114 §3-S = 対照が一度も発火しない型）
+		return;
+	}
+
+	const float SW = Canvas->SizeX, SH = Canvas->SizeY;
+	UFont* FS = GEngine->GetSmallFont();
+	UFont* FM = GEngine->GetMediumFont();
+
+	const int32 NReal = XGearKsKindNEff();
+	const int32 Synth = XGearStoreSynthN();          // 合成件数（0 = 実件数）
+	const int32 N = (Synth > 0) ? Synth : NReal;
+
+	// 帯は画面下（アクション列の上）。寸法はすべて画面比（固定 px を置かない）
+	const float BandW = SW * V123::PracBarWFrac;
+	const float BandH = SH * V123::PracBarHFrac;
+	const float BX = (SW - BandW) * 0.5f;
+	const float BY = SH * V123::PracBarYFrac;
+	const FXGearGrid G = XGearLayoutGrid(N, BandW, BandH, SW * V123::PracCellMinWFrac,
+	                                     SH * V123::PracCellMinHFrac, -1);
+
+	// 🔴 v123: 帯の出現は**漸増**させる（docs/65 §3.1 ポップ検査）。
+	//   入室の 1 フレームで全部出ると「出た」ではなく「割り込んだ」に見える。
+	//   対照（xgear.VisCtl 2）では遷移を切り、**ポップとして検出されること**を示す。
+	PracticeFadeK = (XGearVis::Ctl() == 2)
+	                ? 1.f
+	                : FMath::Clamp(PracticeFadeK + GetWorld()->GetDeltaSeconds()
+	                               / V115::StoreFadeSec, 0.f, 1.f);
+	XGearVis::Note(TEXT("prac:bar"), PracticeFadeK, PracticeFadeK, BX, BY, BandW, BandH,
+	               FColor(14, 20, 32));
+
+	float TWh = 0.f, THh = 0.f;
+	const FString Head = FString::Printf(
+		TEXT("PRACTICE — クリックで即発動（pt を消費しません）　/　Esc でタイトルへ"));
+	GetTextSize(Head, TWh, THh, FS);
+	DrawText(Head, FLinearColor(FColor(150, 215, 255)), BX, BY - THh - SH * 0.006f, FS);
+
+	float MsX = -1.f, MsY = -1.f;
+	bool bMouse = false;
+	if (APlayerController* MPC = Cast<APlayerController>(P->GetController()))
+	{
+		bMouse = P->GetAimScreenPos(MPC, MsX, MsY);
+		if (GXGearStoreHoverX > 0.f && GXGearStoreHoverY > 0.f)
+		{
+			MsX = SW * GXGearStoreHoverX; MsY = SH * GXGearStoreHoverY; bMouse = true;
+		}
+	}
+	P->PracticeHover = -1;
+
+	for (int32 s = 0; s < G.Count; ++s)
+	{
+		const int32 Idx = G.First + s;
+		const int32 Kind = Idx % NReal;             // 合成時は実データを巻く
+		float CX = 0.f, CY = 0.f;
+		G.Cell(s, BX, BY, CX, CY);
+		const float Pad = FMath::Min(G.CW, G.CH) * V113::StCellPad;
+		const float IW = G.CW - Pad * 2.f, IH = G.CH - Pad * 2.f;
+
+		// 🔴 当たり判定は**この矩形そのもの**（描く側と押す側を分けない）
+		// 🔴 ホバーは**マウス** or **検証リグの指**。どちらも同じ見た目になること
+		//   （リグ専用の別経路を作ると、測っているのは製品の見えではなくなる）。
+		const bool bHov = (bMouse && MsX >= CX && MsX <= CX + G.CW
+		                   && MsY >= CY && MsY <= CY + G.CH)
+		                  || (P->PracRigHover == Kind);
+		if (bHov) { P->PracticeHover = Kind; }
+		// 🔴 反応検査（docs/65 §3.3）: ホバーで**見た目が変わる**ことを標本に残す。
+		//   Alpha にホバー差を入れるので、触れば必ず動く = 無反応なら検出される。
+		if (s == 0)
+		{
+			XGearVis::Note(TEXT("prac:cell0"), bHov ? 1.0f : 0.62f, bHov ? 1.0f : 0.0f,
+			               CX, CY, G.CW, G.CH, FColor(14, 20, 32));
+		}
+
+		DrawRect(FLinearColor(FColor(14, 20, 32, bHov ? 230 : 180)), CX + Pad, CY + Pad, IW, IH);
+		DrawFrameLine(CX + Pad, CY + Pad, IW, IH,
+		              bHov ? FColor(235, 245, 255) : CyanC(), bHov ? 1.f : 0.35f);
+		const float GRad = FMath::Min(IW, IH) * 0.30f;
+		DrawVerbGlyph(32 + Kind, CX + Pad + IW * 0.5f, CY + Pad + IH * 0.36f, GRad,
+		              bHov ? FColor(235, 245, 255) : FColor(206, 220, 242), 1.f);
+		float TW2 = 0.f, TH2 = 0.f;
+		const FString Nm = XGearKsTierName(Kind);
+		GetTextSize(Nm, TW2, TH2, FS);
+		if (TW2 <= IW)
+		{
+			DrawText(Nm, FLinearColor(bHov ? FColor(255, 240, 190) : FColor(170, 184, 208)),
+			         CX + Pad + IW * 0.5f - TW2 * 0.5f, CY + Pad + IH * 0.72f, FS);
+		}
+	}
+
+	// 🔴 発動中の状態（docs/66 §4「残り時間・対象・終了が読める」）
+	const FString St = P->PracticeStatusLine();
+	{
+		if (!St.IsEmpty())
+		{
+			float TW3 = 0.f, TH3 = 0.f;
+			GetTextSize(St, TW3, TH3, FM);
+			DrawText(St, FLinearColor(FColor(255, 235, 170)),
+			         (SW - TW3) * 0.5f, BY - THh - SH * 0.040f, FM);
+		}
+	}
+
+	// 🔴 静止検査（docs/65 §3.2）: 状態行は**発動中に毎フレーム変わる**（残り時間）。
+	//   一度も変わらない = 止まった計器なので、長さを連続量として標本に出す。
+	XGearVis::Note(TEXT("prac:status"), St.IsEmpty() ? 0.f : 1.f, float(St.Len()),
+	               0.f, BY - THh - SH * 0.040f, SW, SH * 0.04f, FColor(255, 235, 170));
+
+	// 🔴 3 段の census（実装 = registry / 表示 = 枠 / 操作 = 配線）を 1 行で出す
+	PracticeLogT -= GetWorld()->GetDeltaSeconds();
+	if (PracticeLogT <= 0.f)
+	{
+		PracticeLogT = 1.0f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRACTICE-BAR] 種別 registry **%d** / 合成N=%d / 描いた枠 **%d**"
+		            " ｜ %d列x%d行 %dページ(セル %.0fx%.0f) ｜ ホバー %d ｜ **発火のべ %d 回**"
+		            " ｜ 🔴 枠と当たり判定は**同じ矩形**（docs/56 §3-Q）"
+		            " ｜ 状態行「%s」"),
+		       NReal, Synth, G.Count, G.Cols, G.Rows, G.Pages, G.CW, G.CH, P->PracticeHover,
+		       P->PracticeFired,
+		       St.IsEmpty() ? TEXT("（発動中なし）") : *St);
+	}
 }
 
 void AXGearHUD::DrawStore(AXGearPawn* P)
@@ -1664,7 +1809,7 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 
 	// 🔴 件数は registry（= 唯一の真実）。合成検査のときだけ N を差し替える。
 	const int32 NTierReal = V77::TierN;
-	const int32 NKindReal = V113::KsKindN;
+	const int32 NKindReal = XGearKsKindNEff();
 	const int32 NGearReal = FMath::Max(1, XGearProfiles::Num());
 	const int32 Synth = XGearStoreSynthN();
 	const int32 NTier = (Synth > 0) ? Synth : NTierReal;
@@ -1699,7 +1844,7 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 	{
 		const int32 Idx = GR.First + s;
 		const int32 Tr = Idx % NTierReal;                     // 合成時は実データを巻く
-		const int32 Kind = FMath::Clamp(P->KsTierKind[Tr], 0, V113::KsKindN - 1);
+		const int32 Kind = FMath::Clamp(P->KsTierKind[Tr], 0, XGearKsKindNEff() - 1);
 		float CX = 0.f, CY = 0.f;
 		GR.Cell(s, XL, RowY, CX, CY);
 		const float Pad = FMath::Min(GR.CW, GR.CH) * V113::StCellPad;
@@ -1773,8 +1918,8 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 	                       ? FMath::Clamp(PrevHoverKs, 0, NTierReal - 1)
 	                       : FMath::Clamp(P->KsTierSel, 0, NTierReal - 1);
 	// 下段タイル（中身）を指しているときは、その中身が載っている段を主役にする
-	int32 HeroKind = FMath::Clamp(P->KsTierKind[HeroTier], 0, V113::KsKindN - 1);
-	if (PrevHoverPool >= 0 && PrevHoverPool < V113::KsKindN)
+	int32 HeroKind = FMath::Clamp(P->KsTierKind[HeroTier], 0, XGearKsKindNEff() - 1);
+	if (PrevHoverPool >= 0 && PrevHoverPool < XGearKsKindNEff())
 	{
 		HeroKind = PrevHoverPool;
 	}

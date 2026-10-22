@@ -80,7 +80,18 @@ static int32 GXGearShellGoto = -1;
 static FAutoConsoleVariableRef CVarXGearShellGoto(
 	TEXT("xgear.ShellGoto"), GXGearShellGoto,
 	TEXT("v54: 指定の画面へ直接遷移（1=TITLE 2=MODE_SELECT 3=LOBBY 4=GEAR_SELECT "
-	     "5=MATCH 6=RESULT 7=SETTINGS / -1=使わない）。実写と目視確認のため"), ECVF_Cheat);
+	     "5=MATCH 6=RESULT 7=SETTINGS 8=PRACTICE / -1=使わない）。実写と目視確認のため"),
+	ECVF_Cheat);
+
+// 🔴 v123 / docs/66 §2: **TITLE の PRACTICE ボタンを実クリックする**リグ。
+//   ShellGoto 8 と分けている理由 = ShellGoto は**合成遷移**で、
+//   「ボタンが実際に押せて繋がっている」の証明にならない（docs/40 §0 = 実キー経路）。
+//   §2 の受け入れは**このリグ**で取る。
+static float GXGearPracEntryTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearPracEntryTest(
+	TEXT("xgear.PracEntryTest"), GXGearPracEntryTest,
+	TEXT("v123/docs66 §2: TITLE の PRACTICE を実クリックする（開始時刻[s]・0=無効）"),
+	ECVF_Cheat);
 
 bool AXGearShell::GearSelectOpen(const UWorld* W)
 {
@@ -132,6 +143,7 @@ const TCHAR* AXGearShell::StateName(EXGearShellState S)
 	case EXGearShellState::Boot:       return TEXT("Boot");
 	case EXGearShellState::Title:      return TEXT("TITLE");
 	case EXGearShellState::ModeSelect: return TEXT("MODE_SELECT");
+	case EXGearShellState::Practice:   return TEXT("PRACTICE");
 	case EXGearShellState::Lobby:      return TEXT("LOBBY");
 	case EXGearShellState::GearSelect: return TEXT("GEAR_SELECT");
 	case EXGearShellState::Match:      return TEXT("MATCH");
@@ -470,6 +482,16 @@ void AXGearShell::EnterState(EXGearShellState S)
 	case EXGearShellState::Settings:
 		ShowScreen<UXGearSettingsScreen>(UXGearSettingsScreen::StaticClass(), 60);
 		break;
+	// 🔴 v123 / docs/66 §2-§3: 確認部屋。
+	//   **BeginMatch() を呼ばない** = 試合に入らない（時計も幕も進まない）。
+	//   画面は消して**世界をそのまま見せる**ので、ライティングは試合と同一。
+	//   自機は通常どおり操作できる（凍結を解く）。
+	case EXGearShellState::Practice:
+		HideScreen();
+		SetPawnsFrozen(false);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRACTICE] 確認部屋へ（試合には入らない / セッション時計は保留 = 幕1 の暗さ）"));
+		break;
 	default:
 		break;
 	}
@@ -477,6 +499,8 @@ void AXGearShell::EnterState(EXGearShellState S)
 
 void AXGearShell::ExitState(EXGearShellState S)
 {
+	// v123: 確認部屋を出たら、タイトルの作法どおり凍結へ戻す（EnterState(Title) が再度掛ける）
+	if (S == EXGearShellState::Practice) { SetPawnsFrozen(true); }
 	if (S == EXGearShellState::Lobby)
 	{
 		if (XGearSession().IsSearching())
@@ -604,7 +628,7 @@ void AXGearShell::Tick(float Dt)
 	}
 
 	// 実写・目視用の直行（毎 Tick 監視。同じ値のまま置いても Transition が同状態を弾く）
-	if (GXGearShellGoto >= 0 && GXGearShellGoto <= 7)
+	if (GXGearShellGoto >= 0 && GXGearShellGoto <= 8)
 	{
 		const EXGearShellState Want = static_cast<EXGearShellState>(GXGearShellGoto);
 		if (Want != State)
@@ -739,6 +763,27 @@ void AXGearShell::Tick(float Dt)
 	// ---- リグ（§4）----
 	// 🔴 一度きり（bRigDone）。ラッチが無いと RigPhase が -1 に戻るたび再武装して
 	//    ログが同じ証明で埋まる（実測で踏んだ）。証明は 1 回で足りる。
+	// 🔴 v123 / docs/66 §2: TITLE の **PRACTICE を実クリック**して部屋へ入る。
+	//   合成遷移（ShellGoto）ではなく、製品のボタン経路を通す。
+	if (GXGearPracEntryTest > 0.f && !bPracEntryDone
+	    && GetWorld()->GetTimeSeconds() >= GXGearPracEntryTest
+	    && State == EXGearShellState::Title && Screen)
+	{
+		bPracEntryDone = true;
+		const int32 NB = Screen->ButtonCount();
+		if (NB > 1)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SHELL-RIG] TITLE の **PRACTICE（ボタン%d / 全%d個）を実クリック**"
+			            "（合成遷移ではない = docs/40 §0 実キー経路）"), 1, NB);
+			Screen->RigClick(1);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("[SHELL-RIG] 🔴 TITLE のボタンが %d 個しかない = PRACTICE が無い"), NB);
+		}
+	}
 	if (GXGearShellFocusTest > 0.f && RigPhase < 0 && !bRigDone
 	    && GetWorld()->GetTimeSeconds() >= GXGearShellFocusTest)
 	{
@@ -871,6 +916,7 @@ void AXGearShell::EndPlay(const EEndPlayReason::Type R)
 // ---------------------------------------------------------------- 画面からのコールバック
 void AXGearShell::RequestStart()    { Transition(EXGearShellState::ModeSelect, TEXT("START")); }
 void AXGearShell::RequestSettings() { Transition(EXGearShellState::Settings, TEXT("SETTINGS")); }
+void AXGearShell::RequestPractice() { Transition(EXGearShellState::Practice, TEXT("PRACTICE")); }
 
 void AXGearShell::RequestQuit()
 {
@@ -902,6 +948,8 @@ void AXGearShell::RequestBack()
 	case EXGearShellState::Settings:   Transition(EXGearShellState::Title, TEXT("Esc")); break;
 	case EXGearShellState::Result:     Transition(EXGearShellState::Title, TEXT("Esc")); break;
 	case EXGearShellState::GearSelect: Transition(EXGearShellState::Lobby, TEXT("Esc")); break;
+	// 🔴 v123 / docs/66 §2: 確認部屋は **Esc でタイトルへ戻る**（試合には入っていない）。
+	case EXGearShellState::Practice:   Transition(EXGearShellState::Title, TEXT("Esc（確認部屋を出る）")); break;
 	default: break;   // TITLE / MATCH では何もしない（MATCH は §0a で触らない）
 	}
 }

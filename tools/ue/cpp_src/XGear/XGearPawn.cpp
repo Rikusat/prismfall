@@ -486,6 +486,35 @@ static FAutoConsoleVariableRef CVarXGearKsPtGive(
 //   セントリーの効果は「**狙っている対象に当たるか**」で測るので、
 //   狙いだけを作って**セントリーに撃たせる**（自動照準を実装したのではない = リグである）。
 //     1 = 最寄りのバルーン / 2 = 最寄りの空中アイテム
+// 🔴 v123 / docs/66 §4 の検証リグ: 実時刻で**確認部屋のボタンを順に押す**。
+//   経路は製品と同一（ホバーを置いて左クリック相当の旗を立てる）= docs/39 §0a。
+//   目的 = 「7 種すべてが**押して出る**」を無人ランで機械証明すること。
+// 🔴 v123 の**陰性対照**（docs/56「検査が「無い」と言えることを示す」）:
+//   1 にすると確認部屋の前提付与をやめる。→ マッシュは保持物が無いので出ず、
+//   観測量プローブが 🔴 を出すはず。これが出なければプローブは**常に合格する**計器。
+//   由来 = v123 の初回実走で**実際にこの取り違えが起きた**（「発動」と記録されたが何も出ていない）。
+// 🔴 v123 / docs/66 §4: **実データで 8 種目を 1 件足す**（既定 0 = 製品は 7 種のまま）。
+//   合成件数（StoreSynthN）との違い = こちらは registry・名前・説明・意匠・発火の
+//   **全経路**を本物として通る。v116 が GEAR_09 で踏んだのと同じ検査。
+static int32 GXGearKsKind8 = 0;
+static FAutoConsoleVariableRef CVarXGearKsKind8(
+	TEXT("xgear.KsKind8"), GXGearKsKind8,
+	TEXT("v123/docs66 §4: 実データで 8 種目を足す（0=製品の 7 種 / 1=8 種で増加耐性を測る）"),
+	ECVF_Cheat);
+
+int32 XGearKsKind8Enabled() { return GXGearKsKind8; }
+
+static int32 GXGearPracNoGrant = 0;
+static FAutoConsoleVariableRef CVarXGearPracNoGrant(
+	TEXT("xgear.PracNoGrant"), GXGearPracNoGrant,
+	TEXT("v123 陰性対照: 1=確認部屋の前提付与をしない（マッシュが出ないことを検出できるか）"),
+	ECVF_Cheat);
+
+static float GXGearPracTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearPracTest(
+	TEXT("xgear.PracTest"), GXGearPracTest,
+	TEXT("v123/docs66 §4: 確認部屋のボタンを順に押す検証リグ（開始時刻[s]・0=無効）"));
+
 static int32 GXGearSentryAimTest = 0;
 static FAutoConsoleVariableRef CVarXGearSentryAimTest(
 	TEXT("xgear.SentryAimTest"), GXGearSentryAimTest,
@@ -769,6 +798,16 @@ int32 XGearKsRecommendFor(const FString& ProfileId)
 // 🔴 v77 §3.1: 段に載るものの名前（0=ブレード 1=マッシュ 2=4WayGun 3=狐 4=不死鳥）
 // 🔴 v92 / docs/64 §4(b): **名前とコストだけにしない**。何が起きるかを 1 行で。
 //   語は docs/60・62・63 の原文から採る（CC が言い換えない = docs/56 §3-K）。
+// 🔴 v123 / docs/66 §4: キルストリーク種別の**実効件数の単一真実源**。
+//   `XGearKsKindNEff()`（=7）を直に読んでいた箇所を全部ここへ寄せる。
+//   こうしないと「8 種目を足したのに、ある画面だけ 7 で回って落ちる」が起きる
+//   （v111 の `Min(7, ...)` と同型 = 件数を 2 箇所で持つと必ず片方が古くなる）。
+int32 XGearKsKindNEff()
+{
+	extern int32 XGearKsKind8Enabled();
+	return XGearKsKind8Enabled() ? 8 : V113::KsKindN;
+}
+
 const TCHAR* XGearKsTierDesc(int32 K)
 {
 	switch (K)
@@ -780,6 +819,7 @@ const TCHAR* XGearKsTierDesc(int32 K)
 	case 4: return TEXT("追突して転ばせ、PE を自動で捕まえて回る");
 	case 5: return TEXT("上空を旋回し、敵 1 体を照らし続ける（索敵のみ）");
 	case 6: return TEXT("地を這って追い、絡みつく。移動だけ止める（撃てる）");
+	case 7: return TEXT("増加耐性の検査用（既定では現れない / 中身は未裁定）");
 	default: return TEXT("");
 	}
 }
@@ -798,6 +838,10 @@ const TCHAR* XGearKsTierName(int32 K)
 	case 4: return TEXT("フォックスハウンド");
 	case 5: return TEXT("不死鳥");
 	case 6: return TEXT("這い寄る鎖");
+	// 🔴 v123: 増加耐性の実データ検査用の 8 種目（xgear.KsKind8 1 でのみ現れる）。
+	//   名前を「(未定義)」にしないのが肝 — v106 は default のせいで段7 が
+	//   **不死鳥の名で出ていた**。足したものは必ず自分の名を持つこと。
+	case 7: return TEXT("検査用 8 種目");
 	default: return TEXT("(未定義)");
 	}
 }
@@ -4238,6 +4282,59 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 {
 	using namespace XGearTuning;
 	if (!PC) { return; }
+
+	// ============ 🔴 v123 / docs/66 §4: 確認部屋のボタン ====================
+	//   ここに置く理由 = **PollInput の早期 return より前**を通る唯一の入力経路で、
+	//   無人ラン（AutoPilot）でも生きる（v90 のストアと同じ土台に乗せる）。
+	{
+		const AXGearF1GameMode* PGM = AXGearF1GameMode::Get(GetWorld());
+		const AXGearShell* PSh = PGM ? PGM->Shell() : nullptr;
+		if (PSh && PSh->IsPracticeLive())
+		{
+			// 検証リグ: 1.2s 間隔で種別を送り、その直後に「クリック」する。
+			//   🔴 ホバーも**製品と同じ変数**へ書く（別経路で発火させない）。
+			bool bRigPracClick = false;
+			if (PracRigHoverT > 0.f)
+			{
+				PracRigHoverT -= Dt;
+				if (PracRigHoverT <= 0.f) { PracRigHover = -1; }
+			}
+			if (GXGearPracTest > 0.f && GetWorld()->GetTimeSeconds() >= GXGearPracTest)
+			{
+				// 🔴 v123: 種別の番号を**時刻の割り算から作らない**。
+				//   最初はそうしていて、8 種目が **1 件だけ無言で飛んだ**
+				//   （フレームが飛ぶと Step が 6→8 に跳ね、`Step < N` が偽になる）。
+				//   数え落ちは「対象 0 件の ✅」と同じ型なので、**自分で 1 つずつ数える**。
+				PracRigT += Dt;
+				if (PracRigT >= 1.2f && PracRigStep + 1 < XGearKsKindNEff())
+				{
+					PracRigT = 0.f;
+					++PracRigStep;
+					PracticeHover = PracRigStep;
+					PracRigHover = PracRigStep;
+					PracRigHoverT = 0.7f;   // 指を置いている時間（見た目の反応を測れる長さ）
+					bRigPracClick = true;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[PRACTICE-RIG] %d/%d 種目 **%s** をホバーしてクリック"),
+					       PracRigStep + 1, XGearKsKindNEff(), XGearKsTierName(PracRigStep));
+				}
+			}
+			if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) || bRigPracClick)
+			{
+				if (PracticeHover >= 0 && PracticeHover < XGearKsKindNEff())
+				{
+					PracticeFire(PracticeHover, bRigPracClick ? TEXT("検証リグ") : TEXT("クリック"));
+				}
+				else
+				{
+					// 🔴 docs/65 §3.2「触れば応える」: 枠の外を押したことが**分かる**
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[PRACTICE] クリックしたがボタンの上ではない（ホバー %d）"),
+					       PracticeHover);
+				}
+			}
+		}
+	}
 	// 🔴 v90 検証リグ: 実時刻で B/↓/Enter の「押された」旗を作る（経路は製品と同一）。
 	bool bRigStoreOpen = false, bRigStoreDown = false, bRigStoreEnter = false, bRigStoreClick = false;
 	if (GXGearStoreTest > 0.f)
@@ -4326,7 +4423,7 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 			// 🔴 v113 / docs/65 §2.2 下段: **選べるもの全て**のタイル。
 			//   クリック = その中身が載っている段を選択中にする（装備中なら必ず 1 つある）。
 			//   🔴 並べ替えそのものは docs/63 §5 の題材で、本版の範囲外（スコープを広げない）。
-			else if (StoreHoverPool >= 0 && StoreHoverPool < V113::KsKindN)
+			else if (StoreHoverPool >= 0 && StoreHoverPool < XGearKsKindNEff())
 			{
 				// 🔴 v114: 反応検出器の**陰性対照**。
 				//   ALL KEYS の見出しは文字列・位置・色がすべて定数で、
@@ -8946,10 +9043,10 @@ float AXGearPawn::KsTierCostEff(int32 Tier) const
 {
 	using namespace XGearTuning;
 	const int32 Ti = FMath::Clamp(Tier, 0, V77::TierN - 1);
-	const int32 Kind = FMath::Clamp(KsTierKind[Ti], 0, V113::KsKindN - 1);
+	const int32 Kind = FMath::Clamp(KsTierKind[Ti], 0, XGearKsKindNEff() - 1);
 	float Base = float(V113::KsCostOf(Kind));
 	// 検査専用の陰性対照（既定 0）。これが効いている間だけ中身 6 が 4pt になる。
-	if (GXGearKsCostProbe != 0 && Kind == V113::KsKindN - 1)
+	if (GXGearKsCostProbe != 0 && Kind == XGearKsKindNEff() - 1)
 	{
 		Base = float(V113::KsProbeCost);
 	}
@@ -8963,9 +9060,9 @@ void AXGearPawn::LogKsPriceTable(const TCHAR* Why) const
 	using namespace XGearTuning;
 	for (int32 i = 0; i < V77::TierN; ++i)
 	{
-		const int32 Kind = FMath::Clamp(KsTierKind[i], 0, V113::KsKindN - 1);
+		const int32 Kind = FMath::Clamp(KsTierKind[i], 0, XGearKsKindNEff() - 1);
 		float Base = float(V113::KsCostOf(Kind));
-		if (GXGearKsCostProbe != 0 && Kind == V113::KsKindN - 1) { Base = float(V113::KsProbeCost); }
+		if (GXGearKsCostProbe != 0 && Kind == XGearKsKindNEff() - 1) { Base = float(V113::KsProbeCost); }
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[KSCOST] %s 段%d ｜ 中身 **%s**（種別 %d）｜ 定価 **%.0fpt**"
 		            " ｜ 実効 **%.2fpt**%s ｜ 陰性対照=%d"),
@@ -8989,6 +9086,141 @@ void AXGearPawn::NoteKsReceived()
 
 // §3.2 統一キーで発射。現在 pt が足りる段のうち**選択中のもの**が出る。
 //   🔴 在庫がある限り連打できる（CD を置かない = docs/63 §3.2）。
+// 🔴 v123 / docs/66 §4: 確認部屋の発動。**pt を消費せず**、段 → 実体だけを起こす。
+//   TryFireTier と**同じ switch** を共有したいが、あちらは pt の判定と消費が本体なので、
+//   ここは「実体を起こす」部分だけを呼ぶ（経済に触れない = docs/66 §4 の要求）。
+// 🔴 v123 / docs/66 §4: 種別ごとの「出たか」を**観測量**で測る。
+//   なぜ必要か = `TryBlade` / `GrantSentry` は **void** で、呼べたことしか分からない。
+//   実際に初回の実走で **マッシュが何も出していないのに「発動」と記録された**
+//   （保持物が無いと `UseHeldMash` が false を返して黙って終わる）。
+//   docs/56 §3-B「在る ≠ 効く」そのもので、**自分の新しい計器が最初に踏んだ**。
+//   → 呼ぶ前と後で**出来るはずの物を数え**、増えていなければ 🔴 を出す。
+int32 AXGearPawn::PracticeEffectProbe(int32 Kind) const
+{
+	const UWorld* W = GetWorld();
+	if (!W) { return 0; }
+	auto CountOf = [W](UClass* C) -> int32
+	{
+		int32 N = 0;
+		for (TActorIterator<AActor> It(const_cast<UWorld*>(W), C); It; ++It) { ++N; }
+		return N;
+	};
+	switch (Kind)
+	{
+	case 0: return BladeMeleeCd > 0.f ? 1 : 0;              // 薙ぎ払いが走れば CD が立つ
+	case 1: return CountOf(AXGearMashProj::StaticClass());   // 壁の実体
+	case 2: return SentryT > 0.f ? 1 : 0;
+	case 3: return GunT > 0.f ? 1 : 0;
+	case 4: return CountOf(AXGearFoxhound::StaticClass());
+	case 5: return CountOf(AXGearPhoenix::StaticClass());
+	case 6: return CountOf(AXGearChain::StaticClass());
+	// 🔴 v123: 8 種目は**自分のプローブを持つ**。
+	//   最初は `default` に落ちていて、鎖の数を数えていた = **別物を測る計器**。
+	//   docs/56 §3-A（別の駆動源の混入）の静的版で、足した種が既存の観測量を
+	//   借りると「他人の成果で合格する」。足したものには必ず自分の観測量を。
+	case 7: return SentryT > 0.f ? 1 : 0;
+	default: return 0;
+	}
+}
+
+void AXGearPawn::PracticeFire(int32 Kind, const TCHAR* Why)
+{
+	using namespace XGearTuning;
+	const int32 K = FMath::Clamp(Kind, 0, XGearKsKindNEff() - 1);
+
+	// 🔴 確認部屋は**経済を迂回する**（docs/66 §4）。pt を迂回するだけでなく、
+	//   「拾っていないと使えない」前提も迂回する — でないとマッシュは永久に出ない。
+	//   これは**確認部屋の中だけ**の措置で、試合側の前提には触っていない。
+	if (K == 1 && !bMashHeld && GXGearPracNoGrant == 0)
+	{
+		bMashHeld = true;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRACTICE] マッシュの保持を付与（確認部屋は拾得の前提も迂回する）"));
+	}
+
+	// 🔴 時計で読む種（セントリー / 4WayGun / 8 種目）は、**撃つ前に 0 へ戻す**。
+	//   そうしないと「既に点いている」状態では増分が出ず、出ているのに 🔴 と報告される
+	//   （8 種目をセントリーへ写した初回の実走で実際にこれを踏んだ）。
+	//   確認部屋だけの措置で、試合側の持続は触っていない。
+	if (K == 2 || K == 7) { SentryT = 0.f; }
+	if (K == 3)           { GunT = 0.f; }
+
+	const int32 Before = PracticeEffectProbe(K);
+	SpawnTierEntity(K, TEXT("確認部屋"));
+	const int32 After = PracticeEffectProbe(K);
+	const bool bOut = (After > Before);
+	if (bOut) { ++PracticeFired; }
+
+	// 🔴 ログは**呼んだ後**に、観測量つきで出す（呼べた = 出た と書かない）
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PRACTICE] %s **%s**（%s / pt は消費しない = %.2fpt のまま / 観測量 %d→%d）"),
+	       bOut ? TEXT("発動") : TEXT("🔴 **何も出なかった**"),
+	       XGearKsTierName(K), Why, KsPtCur, Before, After);
+	if (!bOut)
+	{
+		UE_LOG(LogTemp, Error,
+		       TEXT("[PRACTICE] 🔴 %s は押しても出ていません（docs/66 §4「7 種すべて」未達）"),
+		       XGearKsTierName(K));
+	}
+}
+
+// 🔴 v123 / docs/66 §4「発動中の状態が読めること（持続時間の残り・対象・終了）」。
+//   7 種のうち**自機に時計があるのは 2 種だけ**（4WayGun / セントリー）で、
+//   狐・不死鳥・鎖は**別アクタ**、ブレード・マッシュは**瞬間**。
+//   → 自機の変数だけを並べると「出したのに何も表示されない」種が 5 つ出る
+//     （docs/56 §3-B「在る ≠ 読める」の型）。**世界を走査して実体から読む**。
+FString AXGearPawn::PracticeStatusLine() const
+{
+	using namespace XGearTuning;
+	TArray<FString> Parts;
+
+	// ── 自機側に時計がある 2 種
+	if (GunT > 0.f)
+	{
+		Parts.Add(FString::Printf(TEXT("4WayGun 残 %.1fs（%d 発）"), GunT, GunShots));
+	}
+	if (SentryT > 0.f) { Parts.Add(FString::Printf(TEXT("セントリー 残 %.1fs"), SentryT)); }
+
+	// ── 別アクタの 3 種（**自分が召喚したものだけ**を拾う）
+	if (UWorld* W = GetWorld())
+	{
+		for (TActorIterator<AXGearFoxhound> It(W); It; ++It)
+		{
+			if (It->PracMaster() != this) { continue; }
+			Parts.Add(FString::Printf(TEXT("狐 残 %.1fs ｜ 枝 %s ｜ 追突 %d/%d"),
+			                          FMath::Max(0.f, V63::FOX_LifeSec - It->PracLifeT()),
+			                          AXGearFoxhound::BranchName(It->PracBranch()),
+			                          It->PracRams(), V63::FOX_MaxRams));
+		}
+		for (TActorIterator<AXGearPhoenix> It(W); It; ++It)
+		{
+			if (!It->PracActive() || It->PracMaster() != this) { continue; }
+			// 🔴 §4.1: 照らしている相手の名前と**のべ照射秒**を出す。
+			//   これが v114 以降「撮れていない」の中身なので、絵と一緒に数字でも残す。
+			const AXGearPawn* Tg = It->PracTarget();
+			Parts.Add(FString::Printf(TEXT("不死鳥 残 %.1fs ｜ 照射 %s ｜ のべ %.1fs"),
+			                          FMath::Max(0.f, V63::PHX_DurSec - It->PracRoleT()),
+			                          Tg ? *Tg->GetName() : TEXT("標的なし"), It->PracLitSec()));
+		}
+		for (TActorIterator<AXGearChain> It(W); It; ++It)
+		{
+			if (It->PracSummoner() != this) { continue; }
+			const AXGearPawn* Tg = It->PracTarget();
+			Parts.Add(FString::Printf(TEXT("鎖 残 %.1fs ｜ 標的 %s%s"),
+			                          FMath::Max(0.f, V106::CHAIN_LifeSec - It->PracLifeT()),
+			                          Tg ? *Tg->GetName() : TEXT("探索中"),
+			                          It->PracBoundT() > 0.f
+			                              ? *FString::Printf(TEXT(" ｜ **拘束 %.1fs**"),
+			                                                 It->PracBoundT())
+			                              : TEXT("")));
+		}
+	}
+
+	// ── 瞬間の 2 種は CD で「効いた」が読める
+	if (BladeMeleeCd > 0.f) { Parts.Add(FString::Printf(TEXT("ブレード CD %.1fs"), BladeMeleeCd)); }
+	return FString::Join(Parts, TEXT("　｜　"));
+}
+
 bool AXGearPawn::TryFireTier(int32 Tier, const TCHAR* Why)
 {
 	using namespace XGearTuning;
@@ -9020,19 +9252,30 @@ bool AXGearPawn::TryFireTier(int32 Tier, const TCHAR* Why)
 	       TEXT("[KSPT] %s **段%d 発射**（%s / コスト %.1fpt%s）→ 残り **%.2fpt**（%s）"),
 	       *GetName(), Ti + 1, XGearKsTierName(Kind), Cost,
 	       RevengeT > 0.f ? TEXT(" = 報復割引") : TEXT(""), KsPtCur, Why);
-	// 段 → 実体。ブレード・マッシュはキルストリーク化（§3.1・V/G は廃止）
+	// 段 → 実体（🔴 v123: **共有関数へ抽出**。確認部屋と試合で 2 実装にしない）
+	SpawnTierEntity(Kind, TEXT("KSツリー"));
+	return true;
+}
+
+// 🔴 v123 / docs/66: 段（中身）→ 実体。**試合と確認部屋が共有する唯一の経路**。
+//   抽出した理由 = 確認部屋側に同じ switch を書くと、段を足したとき片方だけ古くなる
+//   （docs/56 §3-M の型を、作る前に避ける）。
+void AXGearPawn::SpawnTierEntity(int32 Kind, const TCHAR* Why)
+{
 	switch (Kind)
 	{
-	case 0: TryBlade(TEXT("KSツリー 段1")); break;
-	case 1: UseHeldMash(GetActorForwardVector(), TEXT("KSツリー 段2")); break;
-	case 2: GrantSentry(); break;                                   // セントリー（6pt）
-	case 3: GrantKillstreak(static_cast<EXGearKsKind>(0)); break;   // 4WayGun（8pt）
-	case 4: GrantKillstreak(static_cast<EXGearKsKind>(1)); break;   // 狐（11pt）
-	case 5: GrantKillstreak(static_cast<EXGearKsKind>(2)); break;   // 不死鳥（15pt）
+	case 0: TryBlade(Why); break;
+	case 1: UseHeldMash(GetActorForwardVector(), Why); break;
+	case 2: GrantSentry(); break;                                   // セントリー
+	case 3: GrantKillstreak(static_cast<EXGearKsKind>(0)); break;   // 4WayGun
+	case 4: GrantKillstreak(static_cast<EXGearKsKind>(1)); break;   // 狐
+	case 5: GrantKillstreak(static_cast<EXGearKsKind>(2)); break;   // 不死鳥
+	// 🔴 v123: 8 種目は**中身が未裁定**なので新しい挙動を発明しない。
+	//   既存のセントリーへ写して「配線が通る」ことだけを測る（意匠と効果は [Q]）。
+	case 7: GrantSentry(); break;
 	default:
 	{
-		// 🔴 v106 / docs/63 §3.1: **這い寄る鎖**（最上段 19pt）。
-		//   拘束は決め手なので安く置かない（牽制として連打されると足を止める価値が失われる）。
+		// 🔴 v106 / docs/63 §3.1: **這い寄る鎖**（最上段）。
 		const FVector At = GetActorLocation() + GetActorForwardVector() * 300.f;
 		FActorSpawnParameters SP;
 		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -9044,7 +9287,6 @@ bool AXGearPawn::TryFireTier(int32 Tier, const TCHAR* Why)
 		break;
 	}
 	}
-	return true;
 }
 
 // 🔴 v79 / docs/63 §5: ストアの並べ替え。段 A と段 B の中身を入れ替える。

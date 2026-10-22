@@ -260,6 +260,12 @@ def main():
     ap.add_argument("--shell", action="store_true",
                     help="v54: 無人ラン（--smoke/--lookdev）でも**シェルを有効**にする"
                          "（既定は無効 = v53 までの検証リグを一切壊さないため）")
+    ap.add_argument("--practice", action="store_true",
+                    help="v123/docs66: 確認部屋の無人検証。TITLE の PRACTICE を**実クリック**で入り"
+                         "（xgear.PracEntryTest）、7 種のボタンを順に押す（xgear.PracTest）。"
+                         "--lookdev と併用（実 RHI = HUD が描かれる）")
+    ap.add_argument("--practice-t", type=float, default=0.0,
+                    help="v123/docs66 §3: 確認部屋のライティング時刻[s]（0=幕1の暗さ / 120,300 で漸増）")
     ap.add_argument("--spark-test", type=float, default=0.0,
                     help="v53 §4: この実秒から火花 6 種を眼前に整列して 1.5s ごとに再発火"
                          "（xgear.SparkTest。--exec-extra 'xgear.V53 0' と組で before/after）")
@@ -610,7 +616,9 @@ def main():
                      f"xgear.ShotSec {a.shots}")
         # 🔴 v54: 無人ランは**既定でシェルを飛ばす**。そうしないと v53 までに積み上げた
         #    30 以上の検証（bench/econ/glow/版間/床）が全部タイトル画面で止まる。
-        if not a.shell:
+        # 🔴 v123: --practice は TITLE から実クリックで入るので**シェルが要る**。
+        #   ここで一本化する（後から xgear.Shell 1 を足して打ち消す形にしない）。
+        if not a.shell and not a.practice:
             exec_cmds += ", xgear.Shell 0"
         if a.tower_bot:
             exec_cmds += ", xgear.APMode 3"
@@ -646,6 +654,12 @@ def main():
             exec_cmds += f", xgear.RespawnTest {a.respawn_test}"
         if a.spark_test > 0:
             exec_cmds += f", xgear.SparkTest {a.spark_test}"
+        if a.practice:
+            # 🔴 入室 t=6s → ボタン掃引 t=12s（入室と的の配置が済んでから押す）。
+            #   🔴 AutoPilot 0 = 自機を止める。動かすと的の環が框から外れ、
+            #      「発動したのに写っていない」になる（docs/13 §15.5 = 画角の幾何）。
+            exec_cmds += ", xgear.AutoPilot 0, xgear.PracEntryTest 6, xgear.PracTest 12"
+            exec_cmds += f", xgear.PracticeT {a.practice_t:.1f}"
         vis = ["-windowed", "-ResX=1280", "-ResY=720"] if a.windowed else ["-RenderOffscreen"]
         print(f"[READY 6/6] 開始 lookdev（実 RHI / shots={a.shots} / forceAttack={a.force_attack}s"
               f" / smoke {a.lookdev_sec}s / 上限 {a.lookdev_sec + 480}s）", flush=True)
