@@ -212,6 +212,24 @@ else:
     add("P-3 ボタン 反応", True,
         "⚠ **判定不能** — `prac:cell0` の行が要る", judged=False)
 
+# ── P-4 舵 → 傾き の応答（v125 / docs/66 §5.2）────────────────────────
+#   🔴 陽性 = 既定（GearBank 12）で傾きが動く / 陰性 = GearBank 0 で一度も動かない。
+#      載せているのは**舵の寄与だけ**なので、薙ぎ払いの傾きは混ざらない。
+if A and "gear:bank" in A.get("data", {}):
+    a = A["data"]["gear:bank"]
+    b = B["data"].get("gear:bank") if (B and B.get("data")) else None
+    still_a = a["still"]
+    ok7 = (still_a == 0)
+    det = ("**製品**(GearBank 12) 静止 **%d** 回 / 動いたフレーム率 **%.3f** → 舵に応えている"
+           % (still_a, a.get("alivefrac", -1)))
+    if b is not None:
+        det += " ｜ **陰性**(対照ラン) 静止 %d 回 / 率 %.3f" % (b["still"], b.get("alivefrac", -1))
+    add("P-4 舵→傾きの応答", ok7,
+        det + " ｜ 🔴 静止 0 が条件（舵を切っても動かなければ傾いていない）")
+else:
+    add("P-4 舵→傾きの応答", True,
+        "⚠ **判定不能** — `gear:bank` の行が要る（確認部屋で走るランで測ること）", judged=False)
+
 # ── 棚卸し（🔴 合否ではない = docs/65 §3.4「一度に直さない」）───────────
 print("=" * 104)
 print("[VIS-CHK] 見えの三検査（docs/65 §3.3）  ログ %d 本" % len(runs))

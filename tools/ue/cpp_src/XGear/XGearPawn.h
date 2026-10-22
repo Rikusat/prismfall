@@ -119,6 +119,17 @@ public:
 	float CamRollDeg() const { return CamRollSmooth; }
 	float GearBankDeg = 0.f;   // 機体を傾けている入力（唯一の真実源）
 	float GearBankSmooth = 0.f;
+	// 🔴 v125: **傾きの 2 つの入力を分けて控える**。
+	//   合計だけ見ると「既定 12° のはずが 27° 出ている」と読めてしまうが、
+	//   超過分は薙ぎ払いの傾き（22°）で、舵の寄与ではない。
+	//   どちらが効いたのかを後から言えるよう、入力ごとに残す。
+	float BankSteerDeg = 0.f;   // 舵による傾き（上限 = xgear.GearBank）
+	float BankLungeDeg = 0.f;   // 薙ぎ払いによる傾き（BLADE_LungeRollDeg）
+	// 🔴 v125 §1 副作用の実測: **地面に貼るものが傾いていないこと**を数字で示す。
+	//   「Capsule に付けてあるから傾かないはず」は**構造の主張**であって実機の主張ではない
+	//   （v123・v124 で 2 度、構造の主張が実機と食い違った）。実値を出して確かめる。
+	float HeadlightRollDeg() const;
+	float CapsuleRollDeg() const;
 	float CruiseEff() const;
 
 	FXGearClashParty MakeParty() const;

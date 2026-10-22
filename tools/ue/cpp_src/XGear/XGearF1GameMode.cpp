@@ -4645,6 +4645,15 @@ void AXGearF1GameMode::TickPracticeRoom(float Dt)
 					//   = docs/56 §3-A「別の駆動源」の静的版。**3 つとも**出す。
 					.Add(TEXT("meshroll"), It->GearMeshRollDeg())
 					.Add(TEXT("camroll"), It->CamRollDeg())
+					// 🔴 v125 §1 副作用: **地面に貼るものと当たり判定は傾かないこと**。
+					//   前照灯は Capsule に付いている（Body ではない）ので傾かないはずだが、
+					//   「はず」で済ませない。実値を出して分母つきで判定する。
+					.Add(TEXT("hlroll"), It->HeadlightRollDeg())
+					.Add(TEXT("caproll"), It->CapsuleRollDeg())
+					.Add(TEXT("sweepr"), It->SweepRadiusM())
+					.Add(TEXT("steer"), It->HndSteer)
+					.Add(TEXT("banksteer"), It->BankSteerDeg)
+					.Add(TEXT("banklunge"), It->BankLungeDeg)
 					.Add(TEXT("z"), It->GetActorLocation().Z / 100.f)
 					.Emit();
 			}

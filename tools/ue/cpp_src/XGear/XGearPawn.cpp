@@ -510,10 +510,12 @@ int32 XGearKsKind8Enabled() { return GXGearKsKind8; }
 //   これは新 2 機だけでなく**全 9 機**の性質。
 //   🔴 ただし「傾けるべきか」は手触りの裁定（F 群 = Ric の領土）なので**既定は 0**。
 //      確認部屋で `xgear.GearBank 12` のように振って比べられる形にしてある。
-static float GXGearGearBank = 0.f;
+// 🔴 v125 §0 裁定（Ric）: **既定 12° で有効化**。量の裁定は実走（RUNBOOK P9）。
+//   0 を入れれば v124 までの「傾かない」挙動へそのまま戻る。
+static float GXGearGearBank = 12.f;
 static FAutoConsoleVariableRef CVarXGearGearBank(
 	TEXT("xgear.GearBank"), GXGearGearBank,
-	TEXT("v124/docs66 §5.2: 旋回時に機体を傾ける最大角[度]（0=従来どおり傾かない / 例 12）"),
+	TEXT("v125/docs66 §5.2: 旋回時に機体を傾ける最大角[度]（既定 12 / 0=v124 までの挙動へ）"),
 	ECVF_Cheat);
 
 static int32 GXGearPracNoGrant = 0;
@@ -1302,6 +1304,19 @@ float AXGearPawn::CruiseEff() const
 // 🔴 v124: メッシュに実際に入っているロール（スピンの Yaw を除いた「傾き」）。
 //   Body の相対回転は Yaw(スピン)∘Fix(軸差) に LungeRoll を合成したものなので、
 //   ここは**合成後の実値**を返す = 画面に出ている傾きそのもの。
+// 🔴 v125: 地面を照らすもの（前照灯）の**ワールド**ロール。
+//   機体が傾いても、地面に落ちる光は傾いてはいけない（光の言語 = 地面の円は地面に貼る）。
+float AXGearPawn::HeadlightRollDeg() const
+{
+	return Headlight ? Headlight->GetComponentRotation().Roll : 0.f;
+}
+
+// 当たり判定の土台（Capsule）のロール。ここが動いたら判定が傾いている。
+float AXGearPawn::CapsuleRollDeg() const
+{
+	return Capsule ? Capsule->GetComponentRotation().Roll : 0.f;
+}
+
 float AXGearPawn::GearMeshRollDeg() const
 {
 	// 🔴 合成後ではなく**傾けている入力**を返す（上のコメント参照）
@@ -7481,8 +7496,10 @@ void AXGearPawn::UpdateVisualSpin(float Dt, int32 Dir, float Rpm)
 	{
 		GearBankSmooth = 0.f;
 	}
+	BankLungeDeg = LungeRoll;    // 薙ぎ払いの寄与（加算前）
+	BankSteerDeg = SteerRoll;    // 舵の寄与
 	LungeRoll += SteerRoll;
-	GearBankDeg = LungeRoll;
+	GearBankDeg = LungeRoll;     // 画面に出ている合計
 	// 不具合22（v10.1）: 軸差吸収は Quat 合成（Yaw∘Fix）。z-up 出力機も水平にスピンする
 	Body->SetRelativeRotation(
 		(FRotator(0.f, VisualYawDeg, LungeRoll).Quaternion() * MeshRotFixQuat).Rotator());

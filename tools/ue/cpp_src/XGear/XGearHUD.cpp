@@ -1367,6 +1367,14 @@ void AXGearHUD::DrawHUD()
 			       *P->GetName(), P->CaptureBannerT, *P->CaptureBannerText);
 		}
 	}
+	// 🔴 v125 §1: **舵 → 傾き**の応答を見えの三検査へ載せる（docs/65 §3.3 反応検査）。
+	//   Scale = 傾き角。舵を切っても一度も動かなければ「静止」として検出される。
+	//   位置・大きさは機体の画面位置ではなく**固定**にする（要素の実在だけを測る）。
+	//   🔴 **舵の寄与だけ**を載せる（合計を載せると、薙ぎ払いの傾きが混ざって
+	//      `xgear.GearBank 0` の陰性対照でも動いてしまう = 検出力が無くなる）。
+	XGearVis::Note(TEXT("gear:bank"), 1.f, FMath::Abs(P->BankSteerDeg),
+	               0.f, 0.f, 1.f, 1.f, FColor(128, 128, 128));
+
 	DrawPracticeBar(P);  // 🔴 v123 docs/66 §4: 確認部屋のキルストリーク・ボタン
 	DrawStore(P);        // 🔴 v79 docs/63 §5: ストア（B で開閉・時間は止めない）
 	DrawCaptureBanner(this, Canvas, P);   // 🔴 v72: 通常経路でも描く（C-24 の是正）
