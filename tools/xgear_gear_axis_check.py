@@ -59,6 +59,13 @@ def conform_mark(key):
 #   → 両者の間は**広く空いている**ので、低い側に寄せて 3.0° とする
 #     （7 機の最大 0.2° の 15 倍の余裕があり、かつ新 2 機の 13.1° より十分低い）
 TILT_MAX = 3.0
+# 🔴 v129 / docs/56 §5.7: 床の台帳（この検査はオフライン = ランの揺らぎを受けない）
+import sys as _s, os as _o
+_s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__)))
+try:
+    from xgear_floor import fmt as floor_fmt
+except ImportError:
+    floor_fmt = lambda k: "床 —"
 
 
 def read_positions(path):
@@ -206,6 +213,7 @@ for r in bad:
     n = r["normal"]
     print("     %-12s tilt **%.2f°** ｜ 法線 (%.3f, %.3f, %.3f)" % (r["key"], r["tilt"], n[0], n[1], n[2]))
 print("  **分母 = 測れた %d / 全 %d 機**" % (len(ok_rows), len(ROSTER)))
+print("  %s ｜ 🔴 オフライン検査 = ランの揺らぎを受けない" % floor_fmt("gearaxis.tilt"))
 print("[GEARAXIS] %s" % ("✅ ALL PASS" if (not bad and len(ok_rows) == len(ROSTER))
                          else "🔴 %d 件が基準外" % len(bad)))
 print("=" * 104)

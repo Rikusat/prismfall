@@ -2516,6 +2516,39 @@ void AXGearF1GameMode::LogSummary(bool /*bFinal*/)
 		       HuntSec, Tot > 0 ? 100.0 * HuntSec / Tot : 0.0,
 		       NoHuntSec, Tot > 0 ? 100.0 * NoHuntSec / Tot : 0.0, MaxStreak);
 		UE_LOG(LogTemp, Warning, TEXT("[BOT-HUNT] 枝の占有秒（合算 %.0fs）: %s"), Tot, *Hist);
+		// 🔴 v129 §3: 候補指標のための**分布**を出す（最大値だけでは床が測れない）。
+		//   最大値は本質的に暴れるので、中央値・90 分位も併せて出し、
+		//   「床がしきい値に対して十分小さい指標」を実測で選べるようにする。
+		{
+			TArray<float> Runs;
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+			{
+				if (UXGearBotBrain* Br = It->FindComponentByClass<UXGearBotBrain>())
+				{
+					Br->AppendNoHuntRuns(Runs);
+				}
+			}
+			Runs.Sort();
+			const int32 N = Runs.Num();
+			auto Q = [&Runs, N](float f) -> float
+			{
+				return N ? Runs[FMath::Clamp(int32(f * (N - 1)), 0, N - 1)] : 0.f;
+			};
+			XGearData::FRec(TEXT("hunt"))
+				.Add(TEXT("t"), (float)SessionTime())
+				.Add(TEXT("bots"), NBot)
+				.Add(TEXT("botfix11"), XGearBotFix11())
+				.Add(TEXT("huntpct"), Tot > 0 ? float(100.0 * HuntSec / Tot) : 0.f)
+				.Add(TEXT("nohunt_max"), MaxStreak)
+				.Add(TEXT("nohunt_n"), N)
+				.Add(TEXT("nohunt_med"), Q(0.50f))
+				.Add(TEXT("nohunt_p90"), Q(0.90f))
+				.Add(TEXT("nohunt_mean"), N ? float(NoHuntSec / N) : 0.f)
+				.Emit();
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[BOT-HUNT] 無狩り区間の分布: **%d 区間** ｜ 中央 %.0fs / 90分位 %.0fs"
+			            " / 最大 %.0fs"), N, Q(0.50f), Q(0.90f), MaxStreak);
+		}
 	}
 	// 参考帯（暫定 / docs/16 §8b — 貼り付け1回で判定できるよう帯をサマリに同梱）
 	UE_LOG(LogTemp, Warning,

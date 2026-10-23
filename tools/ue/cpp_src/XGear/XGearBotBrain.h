@@ -141,10 +141,12 @@ public:
 	bool     HuntIsHuntingNow() const { return bDbgHuntingNow; }
 	float    HuntNoHuntSec() const { return DbgNoHuntSec; }
 	float    HuntNoHuntMaxSec() const { return DbgNoHuntMaxSec; }
+	const TArray<float>& HuntNoHuntRuns() const { return DbgNoHuntRuns; }
 	EGoalSrc HuntGoalSrc() const { return DbgGoalSrc; }
 	// 集計は静的帳簿を持たず、各 brain の実測を GameMode が足す（リセット忘れの嘘を構造で断つ）
 	void AppendHuntTotals(double& OutHuntSec, double& OutNoHuntSec,
 	                      double* OutSrcSec, float& OutMaxStreak) const;
+	void AppendNoHuntRuns(TArray<float>& Out) const;   // v129 §3: 区間の分布
 
 private:
 	void TickAgentInner(class AXGearPawn* P, float Dt);
@@ -170,6 +172,10 @@ private:
 	bool     bDbgHuntingNow = false;
 	float    DbgNoHuntSec = 0.f;         // 「狩っていない」の連続秒（docs/56 §1b = 持続状態の在庫）
 	float    DbgNoHuntMaxSec = 0.f;
+	// 🔴 v129 §3: 無狩り**区間の長さを全部**控える。
+	//   最大値は本質的に暴れる統計で、床がしきい値の 57% を占めてしまった（v128 実測）。
+	//   中央値・分位数を採れるよう、閉じた区間の長さを貯める。
+	TArray<float> DbgNoHuntRuns;
 	double   DbgSrcSec[int32(EGoalSrc::Max)] = {};   // 枝ごとの占有秒（試合全体のヒストグラム）
 	double   DbgHuntSecTotal = 0.0, DbgNoHuntSecTotal = 0.0;
 	// 🔴 **実選定コードが吐いた数**（テレメトリ側で門を書き写さない = 別駆動源を作らない）。

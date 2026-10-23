@@ -301,6 +301,15 @@ void UXGearBotBrain::AppendHuntTotals(double& OutHuntSec, double& OutNoHuntSec,
 	OutMaxStreak = FMath::Max(OutMaxStreak, DbgNoHuntMaxSec);
 }
 
+// 🔴 v129 §3: 無狩り区間の長さを全部返す（最大値以外の統計を採るため）。
+//   開いたままの区間も含める（総括の時点で継続中のものを落とすと、
+//   **いちばん長い区間が消える**ことがある = 片側しか数えない検査）。
+void UXGearBotBrain::AppendNoHuntRuns(TArray<float>& Out) const
+{
+	Out.Append(DbgNoHuntRuns);
+	if (DbgNoHuntSec > 0.f) { Out.Add(DbgNoHuntSec); }
+}
+
 const TCHAR* UXGearBotBrain::GoalSrcName(EGoalSrc S)
 {
 	switch (S)
@@ -377,6 +386,8 @@ void UXGearBotBrain::TickHuntTelemetry(AXGearPawn* P, float Dt)
 	if (bDbgHuntingNow)
 	{
 		DbgHuntSecTotal += Dt;
+		// 🔴 v129: 無狩りが**閉じた**瞬間にその長さを控える（開いたままの分は末尾で足す）
+		if (DbgNoHuntSec > 0.f) { DbgNoHuntRuns.Add(DbgNoHuntSec); }
 		DbgNoHuntSec = 0.f;
 	}
 	else

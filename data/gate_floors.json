@@ -1,0 +1,225 @@
+{
+  "_doc": [
+    "🔴 v129 / docs/56 §5.7: ゲートの『雑音の床』の台帳。",
+    "床は**版の性質ではなく測定の性質**なので、一度測って記録し、定数として使う（Ric 裁定 v129）。",
+    "測り直すのは ①そのゲートの実装を変えたとき ②測っている対象の実装を変えたとき の 2 つだけ。",
+    "",
+    "floor      = 同条件の複数ランにおける最大値−最小値（その指標が『黙っていても動く幅』）",
+    "threshold  = ゲートが使っているしきい値（帯の幅 or 上限/下限までの余裕）",
+    "power      = 検出力 = 陰性対照で動く量 ÷ 床。**1 を下回るゲートは検出力が無い**",
+    "measured   = 床を測った版 / 日付 / 標本数（いつの床かが分かるように）",
+    "🔴 床の推定そのものが標本数に依存する（v129 実測: freeze.mean が 0.001 ↔ 0.054）。複数回測れたら**保守的に大きい方**を採ること。"
+  ],
+  "floors": {
+    "freeze.mean": {
+      "gate": "xgear_visual_regress",
+      "metric": "平均輝度の比",
+      "floor": 0.054,
+      "threshold": 0.25,
+      "floor_pct_of_threshold": 21.6,
+      "power": null,
+      "note": "🔴 床の推定が標本で動いた（v128 で 0.001 / v129 で 0.054）→ **保守的に大きい方**を採用。標本 2 回ぶんなので、次に触るとき 3 回目を足すこと",
+      "measured": {
+        "version": "v128+v129",
+        "date": "2026-10-23",
+        "samples": 6,
+        "how": "同一ラン内 TITLE 3 枚 × 2 ラン（床の推定自体が動いたため保守側を採用）"
+      }
+    },
+    "freeze.bright": {
+      "gate": "xgear_visual_regress",
+      "metric": "発光画素率の比",
+      "floor": 0.008,
+      "threshold": 0.35,
+      "floor_pct_of_threshold": 2.3,
+      "power": null,
+      "note": "同上",
+      "measured": {
+        "version": "v128+v129",
+        "date": "2026-10-23",
+        "samples": 6,
+        "how": "同一ラン内 TITLE 3 枚 × 2 ラン"
+      }
+    },
+    "freeze.top02": {
+      "gate": "xgear_visual_regress",
+      "metric": "上位0.2% 輝度の比",
+      "floor": 0.0,
+      "threshold": 0.2,
+      "floor_pct_of_threshold": 0.0,
+      "power": null,
+      "note": "同上",
+      "measured": {
+        "version": "v128",
+        "date": "2026-10-23",
+        "samples": 3,
+        "how": "同一ラン内 TITLE 3 枚"
+      }
+    },
+    "bench.accel": {
+      "gate": "xgear_bench_check",
+      "metric": "accel_time [s]",
+      "floor": 0.0,
+      "threshold": 0.336,
+      "floor_pct_of_threshold": 0.0,
+      "power": null,
+      "note": "決定論的。単走で信用してよい",
+      "measured": {
+        "version": "v128",
+        "date": "2026-10-23",
+        "samples": 2,
+        "how": "同条件 2 本"
+      }
+    },
+    "bench.turn": {
+      "gate": "xgear_bench_check",
+      "metric": "旋回半径 R [m]",
+      "floor": 0.0,
+      "threshold": 14.5,
+      "floor_pct_of_threshold": 0.0,
+      "power": null,
+      "note": "決定論的。単走で信用してよい",
+      "measured": {
+        "version": "v128",
+        "date": "2026-10-23",
+        "samples": 2,
+        "how": "同条件 2 本"
+      }
+    },
+    "bench.dash": {
+      "gate": "xgear_bench_check",
+      "metric": "Δv 中央値 [m/s]",
+      "floor": 5.19,
+      "threshold": 8.0,
+      "floor_pct_of_threshold": 64.9,
+      "power": null,
+      "note": "🔴 床が期待値の 65%。単走の dash 値はほぼ意味を持たない（v87 の偽 🔴 の正体）",
+      "measured": {
+        "version": "v128",
+        "date": "2026-10-23",
+        "samples": 2,
+        "how": "同条件 2 本"
+      }
+    },
+    "hunt.nohunt_max": {
+      "gate": "xgear_hunt_check",
+      "metric": "無狩り最長連続 [s]",
+      "floor": 198.47,
+      "threshold": 330.0,
+      "floor_pct_of_threshold": 60.1,
+      "power": 0.8,
+      "note": "🔴 **検出力 0.8x = 1 未満**。陰性対照（全面崩壊）でも床を超えない。最大値統計のため本質的に暴れる",
+      "measured": {
+        "version": "v129",
+        "date": "2026-10-23",
+        "samples": 4,
+        "how": "同条件 4 本（380s 無人ラン）"
+      }
+    },
+    "hunt.nohunt_p90": {
+      "gate": "xgear_hunt_check",
+      "metric": "無狩り区間の 90 分位 [s]",
+      "floor": 0.46,
+      "threshold": null,
+      "floor_pct_of_threshold": null,
+      "power": 297.1,
+      "note": "🔴 **候補の最良**。床 0.46s に対し陰性対照で 138s 動く。しきい値は裁定待ち",
+      "measured": {
+        "version": "v129",
+        "date": "2026-10-23",
+        "samples": 2,
+        "how": "同条件 2 本（分布を出したのが v129 のため）"
+      }
+    },
+    "hunt.nohunt_mean": {
+      "gate": "xgear_hunt_check",
+      "metric": "無狩り区間の平均 [s]",
+      "floor": 0.58,
+      "threshold": null,
+      "floor_pct_of_threshold": null,
+      "power": 84.2,
+      "note": "候補の次点",
+      "measured": {
+        "version": "v129",
+        "date": "2026-10-23",
+        "samples": 2,
+        "how": "同条件 2 本"
+      }
+    },
+    "hunt.nohunt_med": {
+      "gate": "xgear_hunt_check",
+      "metric": "無狩り区間の中央値 [s]",
+      "floor": 3.79,
+      "threshold": null,
+      "floor_pct_of_threshold": null,
+      "power": 5.2,
+      "note": "候補。p90・平均に劣る",
+      "measured": {
+        "version": "v129",
+        "date": "2026-10-23",
+        "samples": 2,
+        "how": "同条件 2 本"
+      }
+    },
+    "hunt.huntpct": {
+      "gate": "xgear_hunt_check",
+      "metric": "狩っている時間の割合 [%]",
+      "floor": 8.0,
+      "threshold": 19.76,
+      "floor_pct_of_threshold": 40.5,
+      "power": 3.1,
+      "note": "🔴 床がしきい値余裕の 41%。検出力 3.1x = 全面崩壊は捉えるが、部分的な退行は捉えられない",
+      "measured": {
+        "version": "v129",
+        "date": "2026-10-23",
+        "samples": 4,
+        "how": "同条件 4 本"
+      }
+    },
+    "perf.fps": {
+      "gate": "xgear_perf / [PERFW]",
+      "metric": "t≈360s の fps",
+      "floor": 24.0,
+      "threshold": 60.0,
+      "floor_pct_of_threshold": 40.0,
+      "power": null,
+      "note": "🔴 同条件 4 本で **71 / 81 / 86 / 95 fps**。版間で比べてきた数字が、ラン間で 24fps 振れる",
+      "measured": {
+        "version": "v129",
+        "date": "2026-10-23",
+        "samples": 4,
+        "how": "同条件 4 本（380s 無人ラン）"
+      }
+    },
+    "gearaxis.tilt": {
+      "gate": "xgear_gear_axis_check",
+      "metric": "円盤法線と +Y のずれ [度]",
+      "floor": 0.0,
+      "threshold": 3.0,
+      "floor_pct_of_threshold": 0.0,
+      "power": null,
+      "note": "オフライン検査（アセットのバウンズのみ）= ランの揺らぎを受けない。床は構造的に 0",
+      "measured": {
+        "version": "v129",
+        "date": "2026-10-23",
+        "samples": null,
+        "how": "構造的（ランに依存しない）"
+      }
+    },
+    "vis.still": {
+      "gate": "xgear_vis_check",
+      "metric": "静止回数（0 が条件）",
+      "floor": 0.0,
+      "threshold": 1.0,
+      "floor_pct_of_threshold": 0.0,
+      "power": null,
+      "note": "0/1 の二値判定。陰性対照を各項目が個別に持つ（P-1〜P-4）ので床は不要",
+      "measured": {
+        "version": "v129",
+        "date": "2026-10-23",
+        "samples": null,
+        "how": "構造的（二値 + 個別の陰性対照）"
+      }
+    }
+  }
+}
