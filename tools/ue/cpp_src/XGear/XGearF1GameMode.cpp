@@ -3909,6 +3909,11 @@ void AXGearF1GameMode::TickGateKing(float Dt)
 		GateT = 0.f;
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[KING] 扉 予告: 中央の縦シームが光る（%.1fs）— **開く合図**"), KING_GateSeamDur);
+		// 🔴 v133 §1: 発火を名乗る（上と同じ理由）
+		XGearData::FRec(TEXT("event"))
+			.Add(TEXT("name"), FString(TEXT("扉出現")))
+			.Add(TEXT("at"), (float)SessionTime())
+			.Emit();
 	}
 	// ---- 段階2: シームが光る（可読性のための予告。扉は無害なので §2b.2 の要件外）----
 	if (GateStage == 2)
@@ -7106,6 +7111,15 @@ void AXGearF1GameMode::CloseChord(int32 Idx)
 	ChordWalls[Idx].Empty();
 	SpawnChordWalls(Idx, true);
 	bChordClosed[Idx] = true;
+	// 🔴 v133 §1 / docs/56 §4: **発火も名乗る**（検査に文を読ませない）。
+	//   v133a で時刻表は XGDATA 化したが、**発火側は文のまま**だった。
+	//   そのため検査は `弦1封鎖` を探し、ログの `弦1 封鎖`（HUD の予告カウントダウン）を
+	//   偶然拾うか、拾えずに「発火ログなし」と言っていた（半角スペース 1 個の食い違い）。
+	//   🔴 空白を足す対症療法ではなく、**発火の事実そのものを機械可読にする**。
+	XGearData::FRec(TEXT("event"))
+		.Add(TEXT("name"), FString::Printf(TEXT("弦%d封鎖"), Idx + 1))
+		.Add(TEXT("at"), (float)SessionTime())
+		.Emit();
 
 	// 🔴 閉じ込め即死の禁止（Ric 指示）: 封鎖時に弦内に居た機体は外周側へ押し出す
 	int32 NPush = 0;

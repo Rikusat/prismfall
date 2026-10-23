@@ -65,6 +65,7 @@ FIXED_FALLBACK = {
     "管轄拡大": 246.0,
 }
 FIXED = dict(FIXED_FALLBACK)   # ランから読めたら main() で差し替える
+FIRED_XG = {}       # v133: [XGDATA] event から読んだ発火時刻
 TOL = 3.0
 
 
@@ -112,7 +113,18 @@ def check(log_text):
     # 扉は独自ログ形式（t を持たない）→ 消灯1 と同時仕様なので出現行の有無 + 消灯1 の時刻で代表
     fires["扉出現"] = fires["消灯1"] if "[KING] 扉 出現" in t else None
     for name, want in FIXED.items():
-        got = fires.get(name)
+        # 🔴 v133 §1: [XGDATA] event を**一次情報**とする（文の綴りに依存しない）。
+        got = FIRED_XG.get(name, fires.get(name))
+        # 🔴 v133 §1 / docs/56 §5.9: **撤廃済みの機能を「出ているか」で測らない**。
+        #   弦1/弦2 封鎖は **v62-8 §3 で撤廃**されている（`xgear.ChordWall 0` が既定）。
+        #   壁を出さずに封鎖フラグだけ立てると「見えない壁」になるので系列ごと止めた、が裁定。
+        #   → 既定では**出ないのが正しい**ので、合否に使わない（参考値として残す）。
+        if name in ("弦1封鎖", "弦2封鎖"):
+            add(f"[参考] fixed:{name}", None,
+                (f"実発火 {got:.0f}s" if got is not None else "発火なし")
+                + f"（予定 {want:.0f}s） ｜ 🔴 **v62-8 §3 で撤廃**（xgear.ChordWall 0 が既定）"
+                  "＝ 出ないのが正しい。`xgear.ChordWall 1` で復活")
+            continue
         tol = 12.0 if name == "柱" else TOL
         if got is None:
             add(f"fixed:{name}", False, f"発火ログなし（予定 {want:.0f}s）")
@@ -181,12 +193,18 @@ def check(log_text):
 
 def report(ok, title):
     print(f"==== xgear_v31_check: {title} ====")
+    # 🔴 v133: passed=None は**参考値**（撤廃済みの機能）。分母に入れない。
+    judged = [x for x in ok if x[1] is not None]
     npass = 0
     for name, passed, detail in ok:
-        print(f"  {'✅' if passed else '🔴'} {name:22s} {detail}")
+        mark = "----" if passed is None else ("✅" if passed else "🔴")
+        print(f"  {mark} {name:22s} {detail}")
         npass += 1 if passed else 0
-    print(f"  → {npass}/{len(ok)} PASS")
-    return npass == len(ok)
+    if len(judged) != len(ok):
+        print(f"  🔴 **分母 = 判定した {len(judged)} 項目 / 全 {len(ok)} 項目**"
+              f"（[参考] は撤廃済み = 合否に使わない）")
+    print(f"  → {npass}/{len(judged)} PASS")
+    return npass == len(judged)
 
 
 def main():
@@ -227,6 +245,15 @@ def main():
     else:
         print("[V31-CHK] ⚠ `[XGDATA] schedule` が無い旧ログ。**v31 preset の控え**で判定する"
               "（製品が別 preset なら合否は意味を持たない）")
+    # 🔴 v133 §1: **発火もランから読む**（文を探さない）。
+    #   [XGDATA] event があればそれを一次情報とし、無い事象だけ従来の文探索に落ちる。
+    global FIRED_XG
+    if _xgread is not None:
+        FIRED_XG = {r["name"]: r["at"] for r in (_xgread(log, "event") or [])
+                    if "name" in r and "at" in r}
+        if FIRED_XG:
+            print("[V31-CHK] 🔴 **発火もランから読んだ**（%d 事象）"
+                  "  ← 文の綴りに依存しない（docs/56 §4）" % len(FIRED_XG))
     ok = check(read(log))
     sys.exit(0 if report(ok, log) else 1)
 
