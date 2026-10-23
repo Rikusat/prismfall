@@ -86,6 +86,23 @@ public:
 	int32 ClassIdx() const;   // v47 §5b/§5c: 級 0=S..3=XL（V43 境界）
 	// リグ専用: 境界 A/B（2.19 vs 2.21 級）のために寸法を強制する（0 = 無効・製品挙動不変）
 	void RigSetSpanOverride(float SpanM);
+
+	// ======== 🔴 v132 / docs/67 §4: PE のモーション ==========================
+	//   🔴 手続き的（UE 側）。位相は**進んだ距離**で進めるので原理的に滑らない。
+	//      待機だけは移動ではないので時間で進める（呼吸は歩幅を持たない）。
+	void TickMobMotion(float Dt);
+	float MotionDistM = 0.f;      // 進んだ距離[m]（蟹歩きの位相の分母）
+	float MotionIdleT = 0.f;      // 待機の経過[s]
+	float MotionPhase = 0.f;      // 蟹歩きの位相 0..1（= frac(距離/歩幅)）
+	float MotionAmp = 0.f;        // 現在の振幅係数（体の大きさ比・検査が読む量）
+	bool  bMotionMoving = false;  // 蟹歩き中か（= 待機の陰性対照）
+	FVector MotionPrevLoc = FVector::ZeroVector;
+	bool  bMotionInit = false;
+	float MotionLogT = 0.f;
+	float MotionDev = 0.f;   // 素の姿勢からのずれ（三検査が読む量）
+	FVector MotionBaseScale = FVector::OneVector;   // 素のスケール（戻す先）
+	FRotator MotionBaseRot = FRotator::ZeroRotator;
+	FVector MotionBaseLoc = FVector::ZeroVector;
 	// リグ専用: **巣ごと**移送（SpawnLoc も移す = リーシュ超過 → Return（無敵）を作らない。
 	// V1g の教訓の API 化 — R-B4 で teleport のみの的が Return に入り素通りした実測から）
 	void RigMoveHome(const FVector& LocCm);

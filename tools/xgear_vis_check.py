@@ -255,18 +255,46 @@ if A and "gear:impact" in A.get("data", {}):
     #   確認部屋では自機がダミーや壁に**自然に当たる**ので、「被弾の無いラン」は作れない。
     #   → 対照は **被弾の合間**に取る。`alivefrac`（動いたフレーム率）が 1.0 未満なら、
     #     **揺れていない時間が確かに在る** = 「喰らっていなければ揺れない」の機械版。
+    # 🔴 v132: **一度も喰らっていないラン**では判定しない（分母 0）。
+    #   P-4 の gear:steer と同じ型 — 入力が無いことを欠陥と読まない。
+    hits = A["data"].get("gear:impactn")
+    if hits is not None and hits["still"] != 0:
+        add("P-5 被弾→揺れの応答", True,
+            "⚠ **判定不能** — このランは**一度も被弾していない**（gear:impactn が静止）。"
+            "`xgear.ImpactTest` を回すか、被弾が起きるランで測ること", judged=False)
+        ok8 = None
+    else:
+        af = a.get("alivefrac", -1)
+        ok8 = (a["still"] == 0) and (0.0 < af < 0.95)
     af = a.get("alivefrac", -1)
-    ok8 = (a["still"] == 0) and (0.0 < af < 0.95)
     det = ("**被弾あり** 静止 **%d** 回 / 動いたフレーム率 **%.3f**"
            "（= 残り **%.0f%%** のフレームは揺れていない = 合間の対照）"
            % (a["still"], af, 100.0 * (1.0 - af)))
     if b is not None:
         det += " ｜ 別ラン 率 %.3f" % b.get("alivefrac", -1)
-    add("P-5 被弾→揺れの応答", ok8,
-        det + " ｜ 🔴 条件 = 静止 0（喰らえば揺れる）**かつ** 率 < 0.95（喰らわなければ揺れない）")
+    if ok8 is not None:
+        add("P-5 被弾→揺れの応答", ok8,
+            det + " ｜ 🔴 条件 = 静止 0（喰らえば揺れる）**かつ** 率 < 0.95（喰らわなければ揺れない）")
 else:
     add("P-5 被弾→揺れの応答", True,
         "⚠ **判定不能** — `gear:impact` の行が要る（`xgear.ImpactTest` を回すこと）", judged=False)
+
+# ── P-6 PE が棒立ちでない（v132 / docs/67 §4.3）─────────────────────
+#   🔴 陽性 = 既定で動いている / 陰性 = `xgear.MobMotion 0` で**静止と判定される**。
+#      「棒立ちを廃す」が効いているかは、静止検出器が落とすかどうかで決まる。
+if A and "mob:motion" in A.get("data", {}):
+    a = A["data"]["mob:motion"]
+    b = B["data"].get("mob:motion") if (B and B.get("data")) else None
+    ok9 = (a["still"] == 0)
+    det = ("**製品** 静止 **%d** 回 / 動いたフレーム率 **%.3f** → 棒立ちではない"
+           % (a["still"], a.get("alivefrac", -1)))
+    if b is not None:
+        det += " ｜ **陰性**(MobMotion 0) 静止 %d 回 / 率 %.3f" % (b["still"], b.get("alivefrac", -1))
+    add("P-6 PE が棒立ちでない", ok9,
+        det + " ｜ 🔴 静止 0 が条件（動かなければ棒立ちのまま）")
+else:
+    add("P-6 PE が棒立ちでない", True,
+        "⚠ **判定不能** — `mob:motion` の行が要る（PE が居るランで測ること）", judged=False)
 
 # ── 棚卸し（🔴 合否ではない = docs/65 §3.4「一度に直さない」）───────────
 print("=" * 104)

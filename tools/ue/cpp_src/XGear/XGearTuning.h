@@ -2562,6 +2562,40 @@ namespace V115
 	constexpr float GEAR09_EmissiveMul = 0.35f;
 }
 
+// ======== 🔴 v132 / docs/67 §4: PE のモーション ======================================
+//   🔴 **UE 側で手続き的に作る**（ai 3D studio のモーション生成は使わない = v63a 以降の方針）。
+//   狐の歩容・不死鳥の羽ばたき・鎖の這いと同じ作法。
+//
+//   🔴 **位相を「進んだ距離」で進める** = 原理的に滑らない。
+//      移動の位相 φ = frac(進んだ距離 / 歩幅) なので、速度が変わっても
+//      「1 歩で進む距離」は不変 = 絵と移動が食い違わない（狐 v63a と同じ構造）。
+//      待機は移動ではないので**時間**で進める（呼吸は歩幅を持たない）。
+//
+//   ⚠ PE の判定球は**描画実体のバウンズ**（R-3 見た目 = 判定 / docs/58 §1b）。
+//      よって動かせば判定も動く。**振幅は小さく保ち、変動幅を実測して報告する**。
+namespace V132
+{
+	// ---- 待機（棒立ちを廃す。呼吸・揺らぎ・重心移動）----
+	constexpr float IdleBreathHz    = 0.28f;  // 呼吸（ゆっくり）
+	constexpr float IdleBreathScale = 0.018f; // 呼吸の伸縮（±1.8%）
+	constexpr float IdleSwayHz      = 0.19f;  // 揺らぎ（呼吸と非整数比 = 周期が重ならない）
+	constexpr float IdleSwayDeg     = 1.6f;   // 揺らぎの角度
+	constexpr float IdleShiftHz     = 0.11f;  // 重心移動（いちばん遅い）
+	constexpr float IdleShiftFrac   = 0.012f; // 重心の横移動（体の差し渡しに対する比）
+
+	// ---- 蟹歩き（横移動。亜空間からの出現時に要る）----
+	constexpr float CrabStrideM     = 1.10f;  // 歩幅[m]（この距離で位相が 1 周）
+	constexpr float CrabBobFrac     = 0.035f; // 上下の揺れ（差し渡しに対する比）
+	constexpr float CrabLeanDeg     = 5.0f;   // 進行方向への傾き
+	constexpr float CrabMinMps      = 0.25f;  // これ未満は待機とみなす
+
+	// 🔴 振幅は**体の大きさに比例**させる（S〜XL で同じ絵に見えるように）。
+	//   絶対値で置くと、S では大げさに・XL では気づかれない。
+	constexpr float AmpSpanRefM     = 2.0f;   // この差し渡しを 1.0 とする
+	constexpr float AmpSpanMin      = 0.6f;   // 小さすぎる個体でも下限は保つ
+	constexpr float AmpSpanMax      = 1.8f;
+}
+
 // ======== 🔴 v131 / docs/67 §2: 被弾の揺れ ==========================================
 //   原則（docs/67 §1）= **機体の挙動は被弾を運ぶ**。
 //   機体が揺れたら、それは**何かを喰らった**ことを意味する。例外なく。

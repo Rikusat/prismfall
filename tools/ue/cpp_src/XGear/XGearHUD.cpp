@@ -1387,6 +1387,28 @@ void AXGearHUD::DrawHUD()
 	//   （= 種別ごとの陰性対照「喰らっていなければ揺れない」の機械版）。
 	XGearVis::Note(TEXT("gear:impact"), 1.f, P->ImpactAmpNow,
 	               0.f, 0.f, 1.f, 1.f, FColor(160, 96, 96));
+	// 🔴 v132: **被弾そのもの**も載せる（P-4 の gear:steer と同じ理由）。
+	//   揺れが動かない理由が「欠陥」なのか「一度も喰らっていない」のかを区別する。
+	XGearVis::Note(TEXT("gear:impactn"), 1.f, float(P->ImpactN),
+	               0.f, 0.f, 1.f, 1.f, FColor(96, 64, 64));
+
+	// 🔴 v132 / docs/67 §4.3: **PE が棒立ちでない**ことの静止検査。
+	//   個体を 1 体に固定すると、その個体が死ぬ・遠ざかると Note が止まって偽 FAIL になる。
+	//   → **全個体のずれの最大**を 1 要素として出す（誰か 1 体でも動いていれば非静止）。
+	{
+		float MaxDev = 0.f;
+		int32 NMob = 0;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			++NMob;
+			MaxDev = FMath::Max(MaxDev, It->MotionDev);
+		}
+		if (NMob > 0)
+		{
+			XGearVis::Note(TEXT("mob:motion"), 1.f, MaxDev, 0.f, 0.f, 1.f, 1.f,
+			               FColor(120, 160, 120));
+		}
+	}
 
 	// ======== 🔴 v126 §1: C-39 の再評価 — **自機は框に入るのか** ==================
 	//   C-39（v81 裁定）の根拠 = v80 の実測「`Body->Bounds` 中心が正規化 (0.500, 1.150)

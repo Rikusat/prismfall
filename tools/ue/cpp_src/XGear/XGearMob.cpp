@@ -1,4 +1,6 @@
 #include "XGearMob.h"
+#include "XGearData.h"   // 🔴 v132
+#include "XGearVisualProbe.h"   // 🔴 v132 §4.3 静止検査
 
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
@@ -1444,6 +1446,154 @@ void AXGearMob::SetupPresence()
 }
 
 // 大 PE のみ: 結晶のゆっくりした回転 + 滲みの脈動（級で振幅拡大）。柱・球・円盤は作らない。
+// ======== 🔴 v132 / docs/67 §4: PE のモーション ==============================
+//   内容は 2 つだけ（docs/67 §4.2）:
+//     ・**待機の動き** — 棒立ちを廃す。呼吸・揺らぎ・重心移動を**非整数比の周期**で重ねる
+//       （整数比だと周期が揃って「同じ動きの繰り返し」に見える）
+//     ・**蟹歩き程度の横移動** — 亜空間からの出現時に要る（§3.2 の前提）
+//
+//   🔴 滑らない構造: 蟹歩きの位相 φ = frac(進んだ距離 / 歩幅)。
+//      速度が変わっても「1 歩で進む距離」は不変なので、絵と移動が食い違わない。
+//      （狐 v63a の gallop と同法。あちらは滞空相があるので時間位相だが、
+//        こちらは接地したままの横移動なので**距離位相が正しい**）
+//
+//   ⚠ PE の判定球は描画実体のバウンズ（R-3 見た目 = 判定）。動かせば判定も動くので、
+//      振幅は小さく保ち、**変動幅を実測して報告する**（本版の検証）。
+// 🔴 v132 §3 の陰性対照: **モーションを切る**（既定 1 = 動く）。
+//   「棒立ち = 静止として検出される」ことを示すために要る。
+static int32 GXGearMobMotion = 1;
+static FAutoConsoleVariableRef CVarXGearMobMotion(
+	TEXT("xgear.MobMotion"), GXGearMobMotion,
+	TEXT("v132/docs67 §4: PE のモーション（1=既定 / 0=切る = 棒立ちの陰性対照）"), ECVF_Cheat);
+
+// 🔴 検証用のログ間引き（全個体が毎フレーム出すと読めない）
+static float GXGearMobMotionLog = 0.f;
+static FAutoConsoleVariableRef CVarXGearMobMotionLog(
+	TEXT("xgear.MobMotionLog"), GXGearMobMotionLog,
+	TEXT("v132: PE モーションの記録間隔[s]（0=出さない）"), ECVF_Cheat);
+
+void AXGearMob::TickMobMotion(float Dt)
+{
+	using namespace XGearTuning;
+	USceneComponent* Vis = ActiveSkel ? (USceneComponent*)ActiveSkel : (USceneComponent*)Mesh;
+	if (!Vis || MobState == EMobState::Dead) { return; }
+	// 🔴 v132: 陰性対照でも**記録は続ける**。
+	//   最初は `return` で抜けており、**対照の標本が 0 件**になって比較できなかった
+	//   （= 対照の経路が計器を通らない。docs/56 §3-D の親戚）。
+	//   → 姿勢は戻すが、記録は下まで通す。
+	const bool bMotionOff = (GXGearMobMotion == 0);
+	if (bMotionOff && bMotionInit)
+	{
+		Vis->SetRelativeScale3D(MotionBaseScale);
+		Vis->SetRelativeRotation(MotionBaseRot);
+		Vis->SetRelativeLocation(MotionBaseLoc);
+	}
+
+	// 素の姿勢を一度だけ控える（戻す先 / 二重適用の防止）
+	if (!bMotionInit)
+	{
+		bMotionInit = true;
+		MotionBaseScale = Vis->GetRelativeScale3D();
+		MotionBaseRot = Vis->GetRelativeRotation();
+		MotionBaseLoc = Vis->GetRelativeLocation();
+		MotionPrevLoc = GetActorLocation();
+	}
+
+	// ---- 進んだ距離（= 蟹歩きの位相の分母）----
+	const FVector Now = GetActorLocation();
+	const float StepM = FVector::Dist2D(Now, MotionPrevLoc) / M2CM;
+	MotionPrevLoc = Now;
+	MotionDistM += StepM;
+	const float Mps = (Dt > 1e-4f) ? (StepM / Dt) : 0.f;
+	bMotionMoving = (Mps >= V132::CrabMinMps);
+
+	// ---- 振幅は体の大きさに比例（S〜XL で同じ絵に見えるように）----
+	const float Span = FMath::Max(0.2f, GameplaySpanM());
+	MotionAmp = FMath::Clamp(Span / V132::AmpSpanRefM, V132::AmpSpanMin, V132::AmpSpanMax);
+
+	FVector Scale = MotionBaseScale;
+	FRotator Rot = MotionBaseRot;
+	FVector Loc = MotionBaseLoc;
+
+	if (bMotionOff)
+	{
+		// 対照: 何も足さない（Scale/Rot/Loc は素のまま）
+		MotionPhase = 0.f;
+	}
+	else if (bMotionMoving)
+	{
+		// ---- 蟹歩き: 位相は**距離**で進む（滑らない）----
+		MotionPhase = FMath::Frac(MotionDistM / FMath::Max(0.05f, V132::CrabStrideM));
+		const float W = FMath::Sin(MotionPhase * 2.f * PI);
+		// 上下の揺れ = 1 歩に 2 回（左右の足で 1 回ずつ）
+		const float Bob = FMath::Abs(FMath::Sin(MotionPhase * 2.f * PI))
+		                  * V132::CrabBobFrac * Span * MotionAmp * M2CM;
+		Loc.Z += Bob;
+		// 進行方向へ傾く（横歩きなので roll が主）
+		Rot.Roll += W * V132::CrabLeanDeg * MotionAmp;
+	}
+	else
+	{
+		// ---- 待機: 呼吸・揺らぎ・重心移動（**時間**で進む）----
+		//   3 つの周期を**非整数比**にしてあるので、合成は長く繰り返さない。
+		MotionIdleT += Dt;
+		const float Breath = FMath::Sin(MotionIdleT * V132::IdleBreathHz * 2.f * PI);
+		const float Sway = FMath::Sin(MotionIdleT * V132::IdleSwayHz * 2.f * PI);
+		const float Shift = FMath::Sin(MotionIdleT * V132::IdleShiftHz * 2.f * PI);
+		// 呼吸 = 縦に伸縮（横は逆位相で体積感を出す）
+		Scale.Z *= (1.f + Breath * V132::IdleBreathScale * MotionAmp);
+		Scale.X *= (1.f - Breath * V132::IdleBreathScale * 0.5f * MotionAmp);
+		Scale.Y *= (1.f - Breath * V132::IdleBreathScale * 0.5f * MotionAmp);
+		// 揺らぎ = わずかに前後へ
+		Rot.Pitch += Sway * V132::IdleSwayDeg * MotionAmp;
+		// 重心移動 = 横へゆっくり
+		Loc.Y += Shift * V132::IdleShiftFrac * Span * MotionAmp * M2CM;
+	}
+
+	if (!bMotionOff)
+	{
+		Vis->SetRelativeScale3D(Scale);
+		Vis->SetRelativeRotation(Rot);
+		Vis->SetRelativeLocation(Loc);
+	}
+
+	// ---- 🔴 三検査の静止検査（docs/67 §4.3「棒立ち = 静止 を落とすこと」）----
+	//   🔴 代表 1 体を固定する方式は**やめた**。最初に登録した個体が遠ざかる・死ぬ・
+	//      カリングされると Note が止まり、「動いていない」と誤判定される
+	//      （実測で率 0.000 の偽 FAIL が出た）。
+	//   → **ずれの量を個体に持たせ、GameMode が全個体の最大を 1 要素として出す**。
+	MotionDev = bMotionOff ? 0.f
+		: (FMath::Abs(Loc.Z - MotionBaseLoc.Z)
+		   + FMath::Abs(Rot.Pitch - MotionBaseRot.Pitch)
+		   + FMath::Abs(Rot.Roll - MotionBaseRot.Roll)
+		   + FMath::Abs(Scale.Z - MotionBaseScale.Z) * 100.f);
+
+	// ---- 🔴 記録（滑らない構造の証明 + 判定球の変動幅）----
+	if (GXGearMobMotionLog > 0.f)
+	{
+		MotionLogT -= Dt;
+		if (MotionLogT <= 0.f)
+		{
+			MotionLogT = GXGearMobMotionLog;
+			// 🔴 判定球は描画実体のバウンズ（R-3）。動かした結果どれだけ振れるかを出す。
+			FVector CapC; float CapR = 0.f;
+			GetCaptureSphere(CapC, CapR);
+			XGearData::FRec(TEXT("mobmotion"))
+				.Add(TEXT("who"), GetName()).Add(TEXT("key"), ModelKey)
+				.Add(TEXT("cls"), ClassIdx()).Add(TEXT("span"), Span)
+				.Add(TEXT("moving"), bMotionMoving)
+				.Add(TEXT("dist"), MotionDistM).Add(TEXT("phase"), MotionPhase)
+				.Add(TEXT("amp"), MotionAmp)
+				.Add(TEXT("dz"), Loc.Z - MotionBaseLoc.Z)
+				.Add(TEXT("droll"), Rot.Roll - MotionBaseRot.Roll)
+				.Add(TEXT("dpitch"), Rot.Pitch - MotionBaseRot.Pitch)
+				.Add(TEXT("sz"), Scale.Z / FMath::Max(1e-4f, MotionBaseScale.Z))
+				.Add(TEXT("capr"), CapR / M2CM)
+				.Emit();
+		}
+	}
+}
+
 void AXGearMob::TickPresence(float Dt)
 {
 	const float Span = GameplaySpanM();
@@ -1533,6 +1683,7 @@ void AXGearMob::TickKingDropAura(float Dt)
 
 void AXGearMob::Tick(float DeltaSeconds)
 {
+	TickMobMotion(DeltaSeconds);   // 🔴 v132 / docs/67 §4
 	// 🔴 v67 対照: ActiveSkel を SK_PHX_01 へ差し替え、**同じ資産が別アクタで写るか**を見る
 	// 🔴 v67 改: **自機の近く（25m 以内）へ来た個体**を差し替える。
 	//   最初に見つけた 3 体を差し替えたところ、巣から動かず**一度も框に入らなかった**（実測）。
