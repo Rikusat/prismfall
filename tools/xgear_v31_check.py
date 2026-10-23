@@ -25,8 +25,36 @@ if hasattr(sys.stdout, "reconfigure"):
 
 DEFAULT_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 
-# v31 の設計時刻（XGearTuning.h と同値。ズレたらここも更新 = 突合が仕事をする）
-FIXED = {
+# 🔴 v133a / docs/56 §4: **時刻はランから読む**（書き写さない）。
+#   由来 = この表は **v31 preset の値**（柱 150s）を持ったまま、
+#   製品が走る **v43 preset**（柱 110s）を測って FAIL し続けていた。
+#   しかも本検査は常用ゲートに入っていなかったので、**誰も見ていなかった**（v132 で発見）。
+#   → `[XGDATA] schedule` を優先して読み、無い旧ログでのみ下の表へ落ちる。
+#   🔴 これは「時刻表の更新」ではない。**写しを捨てて源を読む**措置なので、
+#      docs/67 §3.1 で時間構造が変わっても検査は自動的に追従する。
+import os as _o
+import sys as _s
+_s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__)))
+try:
+    from xgear_data import read as _xgread
+except ImportError:
+    _xgread = None
+
+
+def schedule_from_log(path):
+    """ランが名乗った時刻表を返す（無ければ None）。"""
+    if _xgread is None:
+        return None, None
+    recs = _xgread(path, "schedule")
+    if not recs:
+        return None, None
+    d = {r["name"]: r["at"] for r in recs if "name" in r and "at" in r}
+    preset = recs[-1].get("preset")
+    return (d or None), preset
+
+
+# ⚠ 下は**旧ログ用の控え**（v31 preset）。新しいランでは使われない。
+FIXED_FALLBACK = {
     "消灯1": 60.0,
     "扉出現": 60.0,
     "弦1封鎖": 120.0,
@@ -36,6 +64,7 @@ FIXED = {
     "取り込み": 240.0,
     "管轄拡大": 246.0,
 }
+FIXED = dict(FIXED_FALLBACK)   # ランから読めたら main() で差し替える
 TOL = 3.0
 
 
@@ -178,6 +207,26 @@ def main():
         print("  🔴 どちらかのログに [PRESSURE] サマリが無い")
         sys.exit(1)
     log = args[0] if args else DEFAULT_LOG
+    # 🔴 v133a: ランが名乗った時刻表を優先する（写しを使わない）
+    global FIXED
+    sch, preset = schedule_from_log(log)
+    if sch:
+        # 名前の綴りがログ側と表側で違うものを寄せる（扉出現 = シーム / 柱 はそのまま）
+        ALIAS = {"消灯1": "消灯1+扉", "扉出現": "シーム", "弦1封鎖": "弦1封鎖",
+                 "柱": "柱", "視線": "視線", "弦2封鎖": "弦2封鎖",
+                 "取り込み": "取り込み", "管轄拡大": "管轄拡大"}
+        got = {}
+        for k in FIXED_FALLBACK:
+            src = ALIAS.get(k, k)
+            if src in sch:
+                got[k] = sch[src]
+        if got:
+            FIXED = got
+            print("[V31-CHK] 🔴 **時刻表はランから読んだ**（MatchPreset=%s / %d 事象）"
+                  "  ← 検査に書き写さない（docs/56 §4）" % (preset, len(got)))
+    else:
+        print("[V31-CHK] ⚠ `[XGDATA] schedule` が無い旧ログ。**v31 preset の控え**で判定する"
+              "（製品が別 preset なら合否は意味を持たない）")
     ok = check(read(log))
     sys.exit(0 if report(ok, log) else 1)
 

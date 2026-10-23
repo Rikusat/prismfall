@@ -7793,6 +7793,22 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 		}
 		const TArray<FTx>& Tx = TxA;
 		FString Line;
+		// 🔴 v133a / docs/56 §4: **ランが自分の時刻表を名乗る**（v62-11 と同じ趣旨）。
+		//   検査側に時刻を**書き写さない** — 書き写すと、MatchPreset が違う世界や
+		//   時間構造が変わった版で、検査だけが古い世界を測り続ける
+		//   （実際 `xgear_v31_check` は v31 preset の 150s を持ったまま、
+		//     v43 preset（110s）で走る製品を測って FAIL していた）。
+		//   🔴 これは「時刻表の更新」ではない。**写しを捨てて、源を読ませる**措置である。
+		//      §3.1 で時間構造が変わっても、検査は自動的に追従する。
+		for (const FTx& Ev : Tx)
+		{
+			XGearData::FRec(TEXT("schedule"))
+				.Add(TEXT("name"), FString(Ev.Name))
+				.Add(TEXT("at"), Ev.At)
+				.Add(TEXT("preset"), GXGearMatchPreset)
+				.Emit();
+		}
+
 		float MinGap = 1e9f;
 		const TCHAR* MinPair = TEXT("");
 		static FString MinPairBuf;

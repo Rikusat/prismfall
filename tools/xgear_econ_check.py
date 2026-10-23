@@ -184,13 +184,12 @@ def report(runs, label):
         dens = r.get("dens", [])
         d1 = sum(d[0] for d in dens) / len(dens) if dens else -1
         dr = sum(d[1] for d in dens) / len(dens) if dens else -1
-        trib = r.get("tribute", {})
-        top1 = r["final"][0] if r["final"] else ("-", 1.0, 0)
-        t1_trib = trib.get(top1[0], 0.0)
-        t1_ratio = t1_trib / top1[1] * 100 if top1[1] > 0 else 0.0
+        # 🔴 v133a: **「みかじめ料 / 縄張り収入」は退役**（docs/59 C-53）。
+        #   turf の縄張り機能は **v49 §6 でシールドポッドへ転生**し全廃された。
+        #   実ログで `[SCORE] 上納` は**一度も出ない**（死んだ枝）。
+        #   → 表示を外す。正規表現（rx_trib）は**残す**（旧ログを読むとき用・害が無い）。
         print(f"        上位: {fin} / evo: {evo} / 無圧: {r['pressure']}"
               f" / PE密度 1位 {d1:.1f} vs 他 {dr:.1f}（陰性対照: 同分布が期待）"
-              f" / 上納総額 {sum(trib.values()):.0f}・1位の縄張り収入比率 {t1_ratio:.1f}%（独走装置でない ≤20% が目安）"
               f" / 奪取権 {r.get('steal_marks', 0)} 回 → 奪取成立 {r.get('steals', 0)} 回"
               f"（v46 §3b: 撃墜→強奪の動線が回っているか）")
         # v49 §3b: 統合と終盤交差（撃墜の前後分布 = カオスが終盤に立ち上がる幾何の検収）
