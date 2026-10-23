@@ -2,6 +2,7 @@
 #include "XGearPawn.h"
 #include "XGearVisualProbe.h"   // v114 docs/65 §3: 反応検査の起点
 #include "XGearChain.h"
+#include "XGearData.h"   // 🔴 v126 docs/56 §4
 
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -3473,6 +3474,17 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				       GearMid ? TEXT("有") : TEXT("🔴 無"), ReadBack,
 				       (Body && Body->GetMaterial(0)) ? *Body->GetMaterial(0)->GetName()
 				                                      : TEXT("🔴 無"));
+				// 🔴 v126 §1: A3（脈動）/ A4（明るさ）を**名前で引ける形**でも出す。
+				//   これは engine 側の値 = **1 本目の測り方**。
+				//   2 本目は画素（実写）で、両方が一致して初めて「出ている」と言える
+				//   （同じ量を独立 2 経路で測る = docs/56 §1d）。
+				XGearData::FRec(TEXT("hoard"))
+					.Add(TEXT("pt"), KsPtCur).Add(TEXT("k"), HoardK)
+					.Add(TEXT("emis"), HoardEmissiveMul).Add(TEXT("pulse"), Pulse)
+					.Add(TEXT("readback"), ReadBack)
+					.Add(TEXT("mid"), GearMid ? 1 : 0)
+					.Add(TEXT("immune"), IsImmune())
+					.Emit();
 			}
 		}
 	}

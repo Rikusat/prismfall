@@ -53,6 +53,7 @@ private:
 	void DrawPracticeBar(class AXGearPawn* P);
 	float PracticeLogT = 0.f;
 	float PracticeFadeK = 0.f;
+	float FramingLogT = 0.f;
 	void DrawShotGauge(AXGearPawn* P);      // v35 §3: スピードメーター型 射撃ゲージ（docs/36）
 	void DrawCrosshair(AXGearPawn* P);      // v35 §1: カーソル照準の照星（画面中央）
 	void DrawGearSelect(AXGearPawn* P);     // v40 §3: リスポーン/開始の機体選択（名 + 三軸バー）

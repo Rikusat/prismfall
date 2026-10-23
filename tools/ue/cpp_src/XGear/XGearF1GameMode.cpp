@@ -126,6 +126,16 @@ static FAutoConsoleVariableRef CVarXGearGaitLog(
 	TEXT("xgear.GaitLog"), GXGearGaitLog,
 	TEXT("v124/docs66 §5.2: 走行の記録を出す間隔[s]（0=出さない）"), ECVF_Cheat);
 
+// 🔴 v126 §1: 確認部屋の無敵を切るレバー（既定 1 = 無敵）。
+//   v123 で「Guardian に執行されて検証が中断する」ため入れたが、
+//   **測定の前提になってしまった**（全標本が無敵中）ので、切って比べられるようにする。
+//   ⚪ 実装を読むと無敵は HUD の文字だけで、機体は隠れない
+//     （隠れるのは**執行の演出**中）。それを画で確かめるためのレバーでもある。
+static int32 GXGearPracImmune = 1;
+static FAutoConsoleVariableRef CVarXGearPracImmune(
+	TEXT("xgear.PracImmune"), GXGearPracImmune,
+	TEXT("v126: 確認部屋で自機を無敵にするか（1=既定 / 0=切る）"), ECVF_Cheat);
+
 static float GXGearPracticeT = 0.f;
 static FAutoConsoleVariableRef CVarXGearPracticeT(
 	TEXT("xgear.PracticeT"), GXGearPracticeT,
@@ -4588,7 +4598,7 @@ void AXGearF1GameMode::TickPracticeRoom(float Dt)
 	//   🔴 試合側の死の経路（docs/02 §6.0 執行のみ）には一切触っていない。
 	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 	{
-		if (It->IsPlayerControlled()) { It->PracticeKeepImmune(2.f); }
+		if (It->IsPlayerControlled() && GXGearPracImmune != 0) { It->PracticeKeepImmune(2.f); }
 	}
 
 	int32 NFroze = 0, NAlive = 0, NMob = 0;

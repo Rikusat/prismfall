@@ -2565,11 +2565,20 @@ namespace V115
 // 🔴 v123 / docs/66 §4: 確認部屋のボタン列。寸法はすべて画面比（固定 px を置かない）。
 namespace V123
 {
-	constexpr float PracBarWFrac     = 0.560f;  // 帯の幅 = 画面幅比
-	constexpr float PracBarHFrac     = 0.095f;  // 帯の高さ = 画面高比
-	constexpr float PracBarYFrac     = 0.760f;  // 帯の上端（アクション列 0.886〜 の上）
-	constexpr float PracCellMinWFrac = 0.058f;  // 1 枠の最小幅（7 種が 1 行に収まる）
-	constexpr float PracCellMinHFrac = 0.042f;  // 1 枠の最小高（増えたら 2 行→ページ）
+// 🔴 v126 §0 裁定（Ric）: ボタン列を**画面左端の縦 1 列**へ移設。
+//   理由 = 中央下は自機 / 右は速度計と順位表 / **左端が空いている**。
+//   旧配置（中央下の横帯 Y=0.760）は**自機の下半分を隠していた**（v125 で発見）。
+//   確認部屋の存在理由（A 群 = 自機の見え）と衝突していたため最優先で是正する。
+//   🔴 寸法はすべて**画面幅・高さに対する比**（docs/64 §2 = 絶対 px を置かない）。
+	constexpr float PracBarXFrac     = 0.014f;  // 左端からの余白
+	constexpr float PracBarYFrac     = 0.185f;  // 上端から（上段 HUD の下）
+	constexpr float PracBarWFrac     = 0.112f;  // 列の幅
+	constexpr float PracBarHFrac     = 0.600f;  // 列の高さ
+	// 🔴 セル最小幅を**列幅とほぼ同じ**にすることで Cols=1（= 縦 1 列）になる。
+	//   件数が増えたら行が増え、入り切らなければページへ送られる（増加耐性は不変）。
+	constexpr float PracCellMinWFrac = 0.105f;
+	constexpr float PracCellMinHFrac = 0.062f;
+	constexpr float PracStatusYFrac  = 0.150f;  // 発動中の状態行（上部中央）
 	constexpr float PracTargetRM     = 26.f;    // 的を置く半径[m]（近い = 照射が框に入る）
 	constexpr int32 PracDummyN       = 4;       // ダミー機体の数
 	constexpr int32 PracMobN         = 4;       // PE の数（級を散らす）

@@ -118,6 +118,13 @@ public:
 	float GearMeshRollDeg() const;
 	float CamRollDeg() const { return CamRollSmooth; }
 	float GearBankDeg = 0.f;   // 機体を傾けている入力（唯一の真実源）
+	// 🔴 v126 §1（C-39 の再評価）: **描画される幾何**の読み取り口。
+	//   アクタ原点ではなくこれを射影する（v80 は原点を射影して「画面内」と誤読した）。
+	FBoxSphereBounds GearDrawBounds() const
+	{
+		return Body ? Body->Bounds : FBoxSphereBounds(ForceInit);
+	}
+	bool HasGearBody() const { return Body != nullptr; }
 	float GearBankSmooth = 0.f;
 	// 🔴 v125: **傾きの 2 つの入力を分けて控える**。
 	//   合計だけ見ると「既定 12° のはずが 27° 出ている」と読めてしまうが、

@@ -219,13 +219,24 @@ if A and "gear:bank" in A.get("data", {}):
     a = A["data"]["gear:bank"]
     b = B["data"].get("gear:bank") if (B and B.get("data")) else None
     still_a = a["still"]
-    ok7 = (still_a == 0)
+    # 🔴 v126: **舵を切っていないラン**では判定しない（分母 0）。
+    #   傾きが動かない理由が「欠陥」なのか「入力が無い」なのかは、
+    #   舵そのものを見ないと区別できない。
+    steer = A["data"].get("gear:steer")
+    if steer is not None and steer["still"] != 0:
+        add("P-4 舵→傾きの応答", True,
+            "⚠ **判定不能** — このランは**舵を一度も切っていない**（gear:steer が静止）。"
+            "`xgear.AutoPilot 1` などで走るランで測ること", judged=False)
+        ok7 = None
+    else:
+        ok7 = (still_a == 0)
     det = ("**製品**(GearBank 12) 静止 **%d** 回 / 動いたフレーム率 **%.3f** → 舵に応えている"
            % (still_a, a.get("alivefrac", -1)))
     if b is not None:
         det += " ｜ **陰性**(対照ラン) 静止 %d 回 / 率 %.3f" % (b["still"], b.get("alivefrac", -1))
-    add("P-4 舵→傾きの応答", ok7,
-        det + " ｜ 🔴 静止 0 が条件（舵を切っても動かなければ傾いていない）")
+    if ok7 is not None:
+        add("P-4 舵→傾きの応答", ok7,
+            det + " ｜ 🔴 静止 0 が条件（舵を切っても動かなければ傾いていない）")
 else:
     add("P-4 舵→傾きの応答", True,
         "⚠ **判定不能** — `gear:bank` の行が要る（確認部屋で走るランで測ること）", judged=False)

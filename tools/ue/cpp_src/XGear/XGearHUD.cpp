@@ -1,5 +1,6 @@
 #include "XGearHUD.h"
-#include "XGearVisualProbe.h"   // 🔴 v114 docs/65 §3: 見えの精査
+#include "XGearVisualProbe.h"
+#include "XGearData.h"   // 🔴 v126 docs/56 §4: 検査が読む値は文から取らない   // 🔴 v114 docs/65 §3: 見えの精査
 
 
 // v77 docs/63 §3.1: 段に載るものの名前（XGearPawn.cpp に実体）
@@ -1374,6 +1375,73 @@ void AXGearHUD::DrawHUD()
 	//      `xgear.GearBank 0` の陰性対照でも動いてしまう = 検出力が無くなる）。
 	XGearVis::Note(TEXT("gear:bank"), 1.f, FMath::Abs(P->BankSteerDeg),
 	               0.f, 0.f, 1.f, 1.f, FColor(128, 128, 128));
+	// 🔴 v126: **舵そのもの**も載せる。これが無いと
+	//   「舵を切ったのに傾かなかった（= 欠陥）」と
+	//   「そもそも舵を切っていない（= 分母 0）」が区別できない。
+	//   実際に AutoPilot 0 のランで P-4 が FAIL になり、原因は後者だった
+	//   （docs/56 §3-D の裏返し = 0 件で ❌ も、0 件で ✅ と同じくらい嘘）。
+	XGearVis::Note(TEXT("gear:steer"), 1.f, FMath::Abs(P->HndSteer),
+	               0.f, 0.f, 1.f, 1.f, FColor(96, 96, 96));
+
+	// ======== 🔴 v126 §1: C-39 の再評価 — **自機は框に入るのか** ==================
+	//   C-39（v81 裁定）の根拠 = v80 の実測「`Body->Bounds` 中心が正規化 (0.500, 1.150)
+	//   = 画面下端より下」。そこから「自機の見えは自動検証で測れない」が確定した。
+	//   🔴 ところが Ric は確認部屋で「**ボタンが自機の下半分を隠す**」と言っている。
+	//      隠れるものは**写っている**ので、少なくとも一部は框に入っている可能性がある。
+	//   → **中心だけでなく上端・下端も**射影して測り直す。
+	//   🔴 アクタ原点ではなく**描画幾何**（Body->Bounds）で測る
+	//      （v80 の「原点は画面内・幾何は框外」= C-34 と同型の取り違えを繰り返さない）。
+	if (P->HasGearBody() && PlayerOwner && Canvas)
+	{
+		const float SW = Canvas->SizeX, SH = Canvas->SizeY;
+		const FBoxSphereBounds B = P->GearDrawBounds();
+		const FVector C = B.Origin;
+		const FVector E = B.BoxExtent;
+		// 8 隅を射影して**画面上の上端・下端**を取る（中心 1 点では「半分写る」が分からない）
+		float MinY = BIG_NUMBER, MaxY = -BIG_NUMBER, MinX = BIG_NUMBER, MaxX = -BIG_NUMBER;
+		int32 NProj = 0;
+		for (int32 i = 0; i < 8; ++i)
+		{
+			const FVector Corner(C.X + ((i & 1) ? E.X : -E.X),
+			                     C.Y + ((i & 2) ? E.Y : -E.Y),
+			                     C.Z + ((i & 4) ? E.Z : -E.Z));
+			FVector2D SP2;
+			// 🔴 カメラの**後ろ**にある隅は射影が破れて 79.7 のような値を返す
+			//   （実測で 54 標本中 14 件）。中央値なら耐えるが、最大・最小は壊れる。
+			//   → 画面 3 枚ぶんより外の値は「射影が破れた」として捨て、件数を数える。
+			if (PlayerOwner->ProjectWorldLocationToScreen(Corner, SP2, false)
+			    && FMath::Abs(SP2.Y) < SH * 3.f && FMath::Abs(SP2.X) < SW * 3.f)
+			{
+				MinY = FMath::Min(MinY, (float)SP2.Y); MaxY = FMath::Max(MaxY, (float)SP2.Y);
+				MinX = FMath::Min(MinX, (float)SP2.X); MaxX = FMath::Max(MaxX, (float)SP2.X);
+				++NProj;
+			}
+		}
+		FVector2D CS;
+		const bool bCenter = PlayerOwner->ProjectWorldLocationToScreen(C, CS, false);
+		FramingLogT -= GetWorld()->GetDeltaSeconds();
+		if (FramingLogT <= 0.f && NProj > 0)
+		{
+			FramingLogT = 0.5f;
+			// 框に入っている縦方向の割合（0 = 全く写らない / 1 = 全部写る）
+			const float VisTop = FMath::Max(MinY, 0.f);
+			const float VisBot = FMath::Min(MaxY, SH);
+			const float VisFrac = (MaxY > MinY)
+				? FMath::Clamp((VisBot - VisTop) / (MaxY - MinY), 0.f, 1.f) : 0.f;
+			XGearData::FRec(TEXT("selfframe"))
+				.Add(TEXT("key"), P->GearModelKey)
+				.Add(TEXT("nproj"), NProj)   // 8 未満なら射影の破れがあった
+				.Add(TEXT("cy"), bCenter ? float(CS.Y) / SH : -1.f)
+				.Add(TEXT("cx"), bCenter ? float(CS.X) / SW : -1.f)
+				.Add(TEXT("top"), MinY / SH)       // 正規化 = 0 が画面上端 / 1 が下端
+				.Add(TEXT("bot"), MaxY / SH)
+				.Add(TEXT("left"), MinX / SW)
+				.Add(TEXT("right"), MaxX / SW)
+				.Add(TEXT("visfrac"), VisFrac)     // 🔴 これが 0 なら「写らない」= C-39 維持
+				.Add(TEXT("immune"), P->IsImmune())
+				.Emit();
+		}
+	}
 
 	DrawPracticeBar(P);  // 🔴 v123 docs/66 §4: 確認部屋のキルストリーク・ボタン
 	DrawStore(P);        // 🔴 v79 docs/63 §5: ストア（B で開閉・時間は止めない）
@@ -1532,10 +1600,11 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 	const int32 Synth = XGearStoreSynthN();          // 合成件数（0 = 実件数）
 	const int32 N = (Synth > 0) ? Synth : NReal;
 
-	// 帯は画面下（アクション列の上）。寸法はすべて画面比（固定 px を置かない）
+	// 🔴 v126 §0: **画面左端の縦 1 列**（旧 = 中央下の横帯 = 自機を隠していた）。
+	//   寸法はすべて画面比（固定 px を置かない = docs/64 §2）。
 	const float BandW = SW * V123::PracBarWFrac;
 	const float BandH = SH * V123::PracBarHFrac;
-	const float BX = (SW - BandW) * 0.5f;
+	const float BX = SW * V123::PracBarXFrac;
 	const float BY = SH * V123::PracBarYFrac;
 	const FXGearGrid G = XGearLayoutGrid(N, BandW, BandH, SW * V123::PracCellMinWFrac,
 	                                     SH * V123::PracCellMinHFrac, -1);
@@ -1551,10 +1620,14 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 	               FColor(14, 20, 32));
 
 	float TWh = 0.f, THh = 0.f;
-	const FString Head = FString::Printf(
-		TEXT("PRACTICE — クリックで即発動（pt を消費しません）　/　Esc でタイトルへ"));
-	GetTextSize(Head, TWh, THh, FS);
-	DrawText(Head, FLinearColor(FColor(150, 215, 255)), BX, BY - THh - SH * 0.006f, FS);
+	// 縦列なので見出しは 2 行に割る（横幅が狭い = 1 行だと列からはみ出す）
+	const FString Head = TEXT("PRACTICE");
+	const FString Head2 = TEXT("クリックで即発動 / Esc で戻る");
+	GetTextSize(Head, TWh, THh, FM);
+	DrawText(Head, FLinearColor(FColor(150, 215, 255)), BX, BY - THh * 2.f - SH * 0.010f, FM);
+	float TW0 = 0.f, TH0 = 0.f;
+	GetTextSize(Head2, TW0, TH0, FS);
+	DrawText(Head2, FLinearColor(FColor(120, 160, 200)), BX, BY - TH0 - SH * 0.006f, FS);
 
 	float MsX = -1.f, MsY = -1.f;
 	bool bMouse = false;
@@ -1595,16 +1668,22 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 		DrawRect(FLinearColor(FColor(14, 20, 32, bHov ? 230 : 180)), CX + Pad, CY + Pad, IW, IH);
 		DrawFrameLine(CX + Pad, CY + Pad, IW, IH,
 		              bHov ? FColor(235, 245, 255) : CyanC(), bHov ? 1.f : 0.35f);
-		const float GRad = FMath::Min(IW, IH) * 0.30f;
-		DrawVerbGlyph(32 + Kind, CX + Pad + IW * 0.5f, CY + Pad + IH * 0.36f, GRad,
-		              bHov ? FColor(235, 245, 255) : FColor(206, 220, 242), 1.f);
+		// 🔴 v126: 横長のセルになったので **左にアイコン・右に名前**（上下に積まない）。
+		//   名前が入り切らないときだけ中央のアイコンへ退く（件数が増えてセルが
+		//   痩せても「何のボタンか」が消えないようにする = 増加耐性の一部）。
+		const float GRad = FMath::Min(IW * 0.30f, IH * 0.42f);
 		float TW2 = 0.f, TH2 = 0.f;
 		const FString Nm = XGearKsTierName(Kind);
 		GetTextSize(Nm, TW2, TH2, FS);
-		if (TW2 <= IW)
+		const float GCx = CX + Pad + GRad + IW * 0.04f;
+		const bool bNameFits = (TW2 <= IW - (GRad * 2.f + IW * 0.10f));
+		DrawVerbGlyph(32 + Kind, bNameFits ? GCx : (CX + Pad + IW * 0.5f),
+		              CY + Pad + IH * 0.5f, GRad,
+		              bHov ? FColor(235, 245, 255) : FColor(206, 220, 242), 1.f);
+		if (bNameFits)
 		{
 			DrawText(Nm, FLinearColor(bHov ? FColor(255, 240, 190) : FColor(170, 184, 208)),
-			         CX + Pad + IW * 0.5f - TW2 * 0.5f, CY + Pad + IH * 0.72f, FS);
+			         GCx + GRad + IW * 0.05f, CY + Pad + IH * 0.5f - TH2 * 0.5f, FS);
 		}
 	}
 
@@ -1615,8 +1694,10 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 		{
 			float TW3 = 0.f, TH3 = 0.f;
 			GetTextSize(St, TW3, TH3, FM);
+			// 🔴 v126: 列が左へ移ったので、状態行は**上部中央の固定位置**へ。
+			//   列の真上に置くと左へ寄りすぎて長文が画面外へ出る。
 			DrawText(St, FLinearColor(FColor(255, 235, 170)),
-			         (SW - TW3) * 0.5f, BY - THh - SH * 0.040f, FM);
+			         (SW - TW3) * 0.5f, SH * V123::PracStatusYFrac, FM);
 		}
 	}
 
