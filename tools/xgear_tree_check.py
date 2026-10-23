@@ -130,14 +130,43 @@ else:
 
 # ── B-e: 執行で現在 pt の半分 ──────────────────────────────
 if drop:
-    okd = []
+    # 🔴 v131: **pt 0 の機体が執行された件を違反に数えない**（検査の欠陥だった）。
+    #   「現在 pt の 50%」は pt が 0 なら 0 である。それは仕様どおりであって不一致ではない。
+    #   旧実装は `before > 0 and ...` と書いており、before==0 の件を**問答無用で False**に
+    #   していた。27 件中 1 件がそれで、**正しい実装を 🔴 と報告していた**（v131 で実際に出た）。
+    #   → 空虚な件は**分母から外し、件数を明記する**（黙って通さない = docs/56 §3-D）。
+    okd, vacuous = [], 0
     for pn, ratio, dp, rest, tot in drop:
         before = float(dp) + float(rest)
-        okd.append(before > 0 and abs(float(dp) / before - float(ratio) / 100.0) < 0.01)   # v101: 落としログを %.4f にしたので厳密に測れる
-    add("B-e 執行で現在 pt の %s%%" % drop[0][1], all(okd),
-        "落とし %d 件（例 %.2f / 直前 %.2f = %.0f%%）"
-        % (len(drop), float(drop[0][2]), float(drop[0][2]) + float(drop[0][3]),
-           100.0 * float(drop[0][2]) / max(1e-6, float(drop[0][2]) + float(drop[0][3]))))
+        if before <= 1e-9:
+            vacuous += 1          # pt 0 で執行された = 落とすものが無い
+            continue
+        okd.append(abs(float(dp) / before - float(ratio) / 100.0) < 0.01)   # v101: %.4f で厳密に測れる
+    # 🔴 v131: 落ちたときに**落ちた個体**を出す。
+    #   それまでは `drop[0]`（= 先頭 = たいてい正常な例）を表示しており、
+    #   「例 0.50 / 直前 1.00 = 50%」と**正しい値を見せながら FAIL** していた。
+    #   docs/56 §3-E の裏返し = **違反を報告するなら、違反したものを見せる**。
+    judged = [d for d in drop if (float(d[2]) + float(d[3])) > 1e-9]
+    bad = [(pn, ratio, dp, rest) for (pn, ratio, dp, rest, tot), o in zip(judged, okd) if not o]
+    if bad:
+        pn, ratio, dp, rest = bad[0]
+        bef = float(dp) + float(rest)
+        _d = ("🔴 **%d / %d 件が不一致**（最初の不一致 = %s: 落とし %.4f / 直前 %.4f = "
+              "**%.2f%%** ≠ 名乗り %s%%）"
+              % (len(bad), len(drop), pn, float(dp), bef,
+                 100.0 * float(dp) / max(1e-6, bef), ratio))
+    else:
+        _d = ("落とし **%d 件すべて一致**（分母 %d / 例 %.2f / 直前 %.2f = %.0f%%）%s"
+              % (len(okd), len(drop), float(judged[0][2]),
+                 float(judged[0][2]) + float(judged[0][3]),
+                 100.0 * float(judged[0][2])
+                 / max(1e-6, float(judged[0][2]) + float(judged[0][3])),
+                 ("　⚪ うち **pt 0 で執行 %d 件**は落とすものが無いので分母外" % vacuous)
+                 if vacuous else ""))
+    # 🔴 判定できた件が 0 なら ✅ にしない（空振りの合格 = docs/56 類型D）
+    add("B-e 執行で現在 pt の %s%%" % drop[0][1],
+        (all(okd) if okd else None),
+        _d if okd else ("⚠ **判定不能** — 落とし %d 件すべてが pt 0 の執行（分母 0）" % vacuous))
 else:
     add("B-e 執行で現在 pt の半分", True, "⚠ **判定不能** — 執行による落としが 0 件", judged=False)
 

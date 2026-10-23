@@ -340,7 +340,9 @@ private:
 	float PracLogT = 0.f;
 	bool  bPracSetupDone = false;
 	float PracGaitT = 0.f;
-	float PracPrevYaw = 0.f;   // 級別の生存数（APEX 除外）
+	float PracPrevYaw = 0.f;
+	float ImpactRigT = 0.f;
+	int32 ImpactRigStep = -1;   // 級別の生存数（APEX 除外）
 	FString V43PickSpecies(int32 Cls);   // 級 → 種（L はローテーション）
 	TMap<TObjectPtr<AActor>, float> BlkBaseLux;   // 停電前の素の強度（戻す時の真値）
 	float BlkSunLux = -1.f;

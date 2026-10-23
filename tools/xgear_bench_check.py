@@ -49,6 +49,19 @@ if FLOOR_LOG:
         print("⚠ 帰無対照のログが読めない: %s (%s)" % (FLOOR_LOG, e))
 FLOORS = {}   # 指標名 -> 同条件 2 本の差
 
+# 🔴 v131 §0b（Ric 裁定 v130 [Q]1）: dash の主指標を差し替える。
+#   旧 = Δv 中央値（床 3.922 / 検出力 2.1x）
+#   新 = **窓での最高速の増分の最大**（床 0.006 / 検出力 **1168x**）
+#   🔴 差し替え前に**向き**を実測で確認済み（docs/56 §5.8 を自分に適用）:
+#        正常 9.740 / 9.735  ↔  ダッシュを殺す（DashDvMul 0） **3.197**
+#      = 殺すと**減る**。床が小さいだけの「v0 を測っていた指標」ではない。
+#   しきい値 6.0 = 正常 9.74 ↔ 殺した 3.20 の間・**床の 1000 倍**。
+DASH_VPEAK_MIN = 6.0
+try:
+    from xgear_data import read as _xgread
+except ImportError:
+    _xgread = None
+
 def grab(pat, src=None):
     out = []
     for m in re.findall(pat, src if src is not None else text):
@@ -131,10 +144,24 @@ else:
 if dash0 and dash1:
     dvs = sorted(b[0] - a[0] for a, b in zip(dash0, dash1))
     dv = dvs[len(dvs) // 2]
+    # 🔴 v131: 旧主指標は**参考値として残す**（消さない = 過去との接続のため）
     _lo, _hi = DASH_DV * 0.4, DASH_DV * 1.4
-    add("dash", _lo <= dv <= _hi,
-        f"Δv中央値={dv:.2f}（{len(dvs)} 組 {dvs[0]:.2f}〜{dvs[-1]:.2f} / 期待 {DASH_DV:.0f}±）",
-        margin=max(0.0, _lo - dv, dv - _hi))
+    add("[参考] dash Δv", None,
+        f"Δv中央値={dv:.2f}（{len(dvs)} 組 {dvs[0]:.2f}〜{dvs[-1]:.2f} / 期待 {DASH_DV:.0f}±）"
+        f"  ｜ 🔴 **検出力 2.1x = 検査ではない**（v131 で主指標から降格）")
+
+    # 🔴 v131: 新主指標 = 窓での最高速の増分の**最大**
+    _vp = [x["vpeak_gain"] for x in (_xgread(LOG, "dash") or [])] if _xgread else []
+    if _vp:
+        _m = max(_vp)
+        add("🔴 dash 最高速増分(主)", _m >= DASH_VPEAK_MIN,
+            f"**{_m:.3f} m/s**（下限 {DASH_VPEAK_MIN:.1f} / {len(_vp)} 回）"
+            f"  ｜ 床 **0.006** ｜ 検出力 **1168x**"
+            f"  ｜ 向き確認済（殺すと 9.74→3.20）")
+    else:
+        # 🔴 主指標が取れないランで黙って ✅ にしない（docs/56 類型D）
+        add("🔴 dash 最高速増分(主)", False,
+            "🔴 **[XGDATA] dash が無い**（v130 以降のビルドで取り直すこと）")
 else:
     add("dash", False, f"計測行なし v0={len(dash0)} v1={len(dash1)}")
 
@@ -171,19 +198,24 @@ add("nan", all(n == "0" for n in nan) if nan else False,
     f"NaNResets={nan[-1] if nan else '不明'}（0 が条件）")
 add("smoke_end", smoke_end, "[SMOKE] end あり" if smoke_end else "[SMOKE] end なし（完走していない）")
 
-n_ok = sum(1 for _, ok, _ in checks if ok)
+# 🔴 v131: ok=None は**参考値**（降格した旧指標）。分母に入れない。
+judged = [c for c in checks if c[1] is not None]
+n_ok = sum(1 for _, ok, _ in judged if ok)
 print(f"===== xgear_bench_check ({LOG}) =====")
 for name, ok, detail in checks:
     _f = FLOORS.get(name)
     _ftxt = (f"  ｜ **床 {_f:.3f}**" if _f is not None else "  ｜ 床 —")
-    print(f"[BENCH-CHK] {'PASS' if ok else 'FAIL'} {name:10s} {detail}{_ftxt}")
+    print(f"[BENCH-CHK] {'----' if ok is None else ('PASS' if ok else 'FAIL')} {name:20s} {detail}{_ftxt}")
 all_counts = len(accel) + len(turn) + len(dash0) + len(burst) + len(bounce) + len(grind)
 if all_counts == 0:
     print("[BENCH-CHK] 🔴 計測行が 1 本もない — ベンチ未点火（xgear.HndBench/HndBenchMv/AutoPilot を確認）")
     sys.exit(2)
-print(f"[BENCH-CHK] {'✅ ALL PASS' if n_ok == len(checks) else f'🔴 {len(checks) - n_ok} 件 FAIL'} "
-      f"({n_ok}/{len(checks)})")
-sys.exit(0 if n_ok == len(checks) else 1)
+if len(judged) != len(checks):
+    print(f"[BENCH-CHK] 🔴 **分母 = 判定した {len(judged)} 項目 / 全 {len(checks)} 項目**"
+          f"（[参考] は合否に使わない）")
+print(f"[BENCH-CHK] {'✅ ALL PASS' if n_ok == len(judged) else f'🔴 {len(judged) - n_ok} 件 FAIL'} "
+      f"({n_ok}/{len(judged)})")
+sys.exit(0 if n_ok == len(judged) else 1)
 
 
 if _suppressed:

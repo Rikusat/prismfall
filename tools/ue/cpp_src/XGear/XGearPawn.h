@@ -126,6 +126,21 @@ public:
 	}
 	bool HasGearBody() const { return Body != nullptr; }
 	float GearBankSmooth = 0.f;
+
+	// ======== 🔴 v131 / docs/67 §2: 被弾の揺れ ==================================
+	//   🔴 **真実源は入力側の 3 変数だけ**（種別・残り時間・向き）。
+	//      合成後の `Rotator` は読まない — 軸差補正とのオイラー分解で
+	//      7〜9° の見かけの値が出て、v124 で実際に誤読した。
+	void ApplyImpactShake(int32 Kind, const FVector& FromDirW, const TCHAR* Why);
+	int32 ImpactKind = -1;      // 種別（V131::EImpact / -1 = 揺れていない）
+	float ImpactT = 0.f;        // 残り時間[s]
+	float ImpactDur = 0.f;      // 全長[s]（減衰の分母）
+	float ImpactSide = 1.f;     // 向き（+1 / -1。被弾方向から決める）
+	// 揺れの**出力**（毎 tick ここに書き、描画もログもこれだけを読む）
+	float ImpactRollDeg = 0.f;
+	float ImpactPitchDeg = 0.f;
+	float ImpactAmpNow = 0.f;   // 現在の振幅（減衰後）= 検査が読む量
+	int32 ImpactN = 0;          // 受けた回数（検証用）
 	// 🔴 v125: **傾きの 2 つの入力を分けて控える**。
 	//   合計だけ見ると「既定 12° のはずが 27° 出ている」と読めてしまうが、
 	//   超過分は薙ぎ払いの傾き（22°）で、舵の寄与ではない。

@@ -511,12 +511,17 @@ int32 XGearKsKind8Enabled() { return GXGearKsKind8; }
 //   これは新 2 機だけでなく**全 9 機**の性質。
 //   🔴 ただし「傾けるべきか」は手触りの裁定（F 群 = Ric の領土）なので**既定は 0**。
 //      確認部屋で `xgear.GearBank 12` のように振って比べられる形にしてある。
-// 🔴 v125 §0 裁定（Ric）: **既定 12° で有効化**。量の裁定は実走（RUNBOOK P9）。
-//   0 を入れれば v124 までの「傾かない」挙動へそのまま戻る。
-static float GXGearGearBank = 12.f;
+// 🔴 v131 §1 裁定（Ric / docs/67 §1）: **旋回の傾きを撤廃**（既定 12 → **0**）。
+//   理由 = **語彙の共有**。日常（旋回）と例外（被弾）が同じ挙動を使うと、
+//   どちらの意味も運べない。v125 の実走で「挙動への不安」を生んだ。
+//   → 以後、**機体が揺れたら「何かを喰らった」を意味する**（docs/67 §1）。
+//   🔴 機構は残す（cvar で復活可）。`xgear.GearBank 12` で v125〜v130 の挙動へ戻せる。
+//   ⚪ **薙ぎ払いの傾き（BLADE_LungeRollDeg 22°）は別物なので壊さない。**
+//      あれは「自分が振った」であって被弾ではない（v125 の陰性対照で 11.66° が生きていた）。
+static float GXGearGearBank = 0.f;
 static FAutoConsoleVariableRef CVarXGearGearBank(
 	TEXT("xgear.GearBank"), GXGearGearBank,
-	TEXT("v125/docs66 §5.2: 旋回時に機体を傾ける最大角[度]（既定 12 / 0=v124 までの挙動へ）"),
+	TEXT("v131/docs67 §1: 旋回時に機体を傾ける最大角[度]（**既定 0 = 撤廃** / 12 で v125 の挙動）"),
 	ECVF_Cheat);
 
 static int32 GXGearPracNoGrant = 0;
@@ -1341,6 +1346,45 @@ float AXGearPawn::HeadlightRollDeg() const
 float AXGearPawn::CapsuleRollDeg() const
 {
 	return Capsule ? Capsule->GetComponentRotation().Roll : 0.f;
+}
+
+// 🔴 v131 / docs/67 §2: 被弾の揺れの入口。**ここを通らない揺れは存在しない**。
+//   種別ごとに表（V131::Impact）を引くだけで、呼び出し側は強さを決めない
+//   = 「強さだけ変えた表」になるのを構造で防ぐ。
+void AXGearPawn::ApplyImpactShake(int32 Kind, const FVector& FromDirW, const TCHAR* Why)
+{
+	if (Kind < 0 || Kind >= int32(V131::EImpact::Max)) { return; }
+	const V131::FImpactSpec& S = V131::Impact[Kind];
+	// 🔴 弱い揺れが強い揺れを**上書きしない**（持続中に小さいのを受けても消えない）。
+	const bool bStronger = (ImpactT <= 0.f) || (ImpactKind < 0)
+		|| (S.AmpDeg >= V131::Impact[ImpactKind].AmpDeg);
+	if (bStronger)
+	{
+		ImpactKind = Kind;
+		ImpactDur = S.DurSec;
+		ImpactT = S.DurSec;
+	}
+	else
+	{
+		ImpactT = FMath::Max(ImpactT, S.DurSec * 0.5f);
+	}
+	// 向き = 被弾方向が自分の右か左か（横から来たら横へ傾ぐ）
+	const FVector D = FromDirW.GetSafeNormal2D();
+	ImpactSide = D.IsNearlyZero()
+		? 1.f
+		: (FVector::DotProduct(GetActorRightVector(), D) >= 0.f ? 1.f : -1.f);
+	++ImpactN;
+	// 🔴 カメラの揺れは機体に**比例**させる（別系統にしない = 喧嘩しない）
+	ShakeTimer = FMath::Max(ShakeTimer, S.DurSec * V131::ImpactCamK);
+	XGearData::FRec(TEXT("impact"))
+		.Add(TEXT("kind"), Kind).Add(TEXT("name"), FString(V131::ImpactName(Kind)))
+		.Add(TEXT("amp"), S.AmpDeg).Add(TEXT("hz"), S.Hz).Add(TEXT("dur"), S.DurSec)
+		.Add(TEXT("side"), ImpactSide).Add(TEXT("n"), ImpactN)
+		.Add(TEXT("who"), GetName())
+		.Emit();
+	UE_LOG(LogTemp, Log,
+	       TEXT("[IMPACT] %s が **%s** を喰らった（%s / 振幅 %.1f度 %.1fHz %.2fs）"),
+	       *GetName(), V131::ImpactName(Kind), Why ? Why : TEXT("?"), S.AmpDeg, S.Hz, S.DurSec);
 }
 
 float AXGearPawn::GearMeshRollDeg() const
@@ -7547,13 +7591,36 @@ void AXGearPawn::UpdateVisualSpin(float Dt, int32 Dir, float Rpm)
 	{
 		GearBankSmooth = 0.f;
 	}
+	// ======== 🔴 v131 / docs/67 §2: 被弾の揺れを合成 ============================
+	//   🔴 **見た目のみ**。Body（描画メッシュ）にしか入れない。
+	//      Capsule（当たり判定）・Headlight（接地を照らす光）は触らない
+	//      → v125 と同法で実測して示す（687 標本級）。
+	ImpactRollDeg = 0.f;
+	ImpactPitchDeg = 0.f;
+	ImpactAmpNow = 0.f;
+	if (ImpactT > 0.f && ImpactKind >= 0 && ImpactKind < int32(V131::EImpact::Max))
+	{
+		ImpactT = FMath::Max(0.f, ImpactT - Dt);
+		const V131::FImpactSpec& S = V131::Impact[ImpactKind];
+		// 残量 u（1 → 0）。減衰は**補間**でカットしない（docs/65 §3.2）
+		const float U = FMath::Clamp(ImpactT / FMath::Max(0.01f, ImpactDur), 0.f, 1.f);
+		const float Env = FMath::Pow(U, S.Decay);
+		const float Phase = (ImpactDur - ImpactT) * S.Hz * 2.f * PI;
+		ImpactAmpNow = S.AmpDeg * Env;
+		ImpactRollDeg = FMath::Sin(Phase) * ImpactAmpNow * S.RollK * ImpactSide;
+		ImpactPitchDeg = FMath::Cos(Phase) * ImpactAmpNow * S.PitchK;
+		if (ImpactT <= 0.f) { ImpactKind = -1; }
+	}
+
 	BankLungeDeg = LungeRoll;    // 薙ぎ払いの寄与（加算前）
 	BankSteerDeg = SteerRoll;    // 舵の寄与
 	LungeRoll += SteerRoll;
 	GearBankDeg = LungeRoll;     // 画面に出ている合計
 	// 不具合22（v10.1）: 軸差吸収は Quat 合成（Yaw∘Fix）。z-up 出力機も水平にスピンする
+	// 🔴 v131: 被弾の揺れは**ここだけ**に入る（= Body の相対回転 = 見た目）。
 	Body->SetRelativeRotation(
-		(FRotator(0.f, VisualYawDeg, LungeRoll).Quaternion() * MeshRotFixQuat).Rotator());
+		(FRotator(ImpactPitchDeg, VisualYawDeg, LungeRoll + ImpactRollDeg).Quaternion()
+		 * MeshRotFixQuat).Rotator());
 }
 
 float AXGearPawn::AngleFactorOf(const FXGearClashParty& Attacker, const FXGearClashParty& Defender)
@@ -7957,6 +8024,8 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 
 void AXGearPawn::ApplyClashLoss(float Delta, const FVector& KbDirection, float WinnerPower)
 {
+	// 🔴 v131 / docs/67 §2: **単発（中）・最も短い**（衝突の性格）
+	ApplyImpactShake(int32(V131::EImpact::Clash), -KbDirection, TEXT("クラッシュ"));
 	// 敗者: RPMn ロス + ノックバック（§2.2）。HP ダメージは適用しない（スコープ外）
 	RPMn = FMath::Max(0.f, RPMn - KRpmLoss * Delta);
 	ApplyClashKnockback(KbDirection, KKb * WinnerPower * KbSpeedScaleMps);
@@ -8141,6 +8210,8 @@ void AXGearPawn::ApplyTurfSlow(float Mul, float Sec, const FString& Src)
 
 void AXGearPawn::ApplyTurfBlind(float Mul, float Sec, const FString& Src)
 {
+	// 🔴 v131 / docs/67 §2: **ゆっくり大きく傾ぐ**（めまいの性格）
+	ApplyImpactShake(int32(V131::EImpact::Turf), FVector::ZeroVector, *Src);
 	const double Now = GetWorld()->GetTimeSeconds();
 	// 強度は最強の 1 本（min）・時間はリフレッシュ（docs/31 §2.1）
 	TurfBlindMul = (Now < TurfBlindUntil) ? FMath::Min(TurfBlindMul, Mul) : Mul;
@@ -9515,6 +9586,8 @@ void AXGearPawn::GrantKillstreak(EXGearKsKind Kind)
 // 🔴 重ねがけは**延長のみ**（強度は加算しない = docs/60 §1.3）。上限は CFG。
 void AXGearPawn::ApplyParalyze(float Sec, const TCHAR* Why)
 {
+	// 🔴 v131 / docs/67 §2: 被弾の揺れ = **細かく長い震え**（麻痺の性格）
+	ApplyImpactShake(int32(V131::EImpact::Gun), FVector::ZeroVector, Why);
 	// 🔴 v77 / docs/63 §4(a): **キルストリークを受けた機体は報復割引**（8s・−30%）。
 	//   「相手が使うから自分も使う」を成立させ、全員が温存する均衡を崩す。
 	NoteKsReceived();
@@ -9530,6 +9603,16 @@ void AXGearPawn::ApplyParalyze(float Sec, const TCHAR* Why)
 
 void AXGearPawn::StartFlip(const TCHAR* Why)
 {
+	// 🔴 v131 / docs/67 §2: 転倒は**単発の強打**。ただし**原因で性格を分ける**
+	//   （セムテックス = 爆風で煽られる / 狐 = 横から突かれる）。
+	{
+		const FString W(Why ? Why : TEXT(""));
+		const int32 K = W.Contains(TEXT("セムテックス"))
+			? int32(V131::EImpact::Semtex)
+			: (W.Contains(TEXT("追突")) ? int32(V131::EImpact::FoxRam)
+			                            : int32(V131::EImpact::Clash));
+		ApplyImpactShake(K, GetActorForwardVector(), Why);
+	}
 	if (bDying)
 	{
 		return;

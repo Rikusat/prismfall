@@ -131,6 +131,15 @@ static FAutoConsoleVariableRef CVarXGearGaitLog(
 //   **測定の前提になってしまった**（全標本が無敵中）ので、切って比べられるようにする。
 //   ⚪ 実装を読むと無敵は HUD の文字だけで、機体は隠れない
 //     （隠れるのは**執行の演出**中）。それを画で確かめるためのレバーでもある。
+// 🔴 v131 / docs/67 §2.3 の検証リグ: **6 種を順に喰らわせる**。
+//   種別ごとに「喰らった直後は揺れる / 喰らっていない間は揺れない」を
+//   1 本のランで両方観測できるようにする（= 種別ごとの陰性対照）。
+static float GXGearImpactTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearImpactTest(
+	TEXT("xgear.ImpactTest"), GXGearImpactTest,
+	TEXT("v131/docs67 §2: 被弾の揺れ 6 種を 2.5s 間隔で順に起こす（開始時刻[s]・0=無効）"),
+	ECVF_Cheat);
+
 static int32 GXGearPracImmune = 1;
 static FAutoConsoleVariableRef CVarXGearPracImmune(
 	TEXT("xgear.PracImmune"), GXGearPracImmune,
@@ -4649,6 +4658,27 @@ void AXGearF1GameMode::TickPracticeRoom(float Dt)
 	{
 		if (MobSpanM(It->ModelKey) <= 10.f && It->MobHpFrac() > 0.f) { ++NMob; }
 	}
+	// ---- 🔴 v131 / docs/67 §2.3: 被弾の揺れの検証リグ ----
+	//   2.5s 間隔で 6 種を順に。間が空くので「喰らっていない区間」も同じランに入る。
+	if (GXGearImpactTest > 0.f && GetWorld()->GetTimeSeconds() >= GXGearImpactTest)
+	{
+		ImpactRigT += Dt;
+		if (ImpactRigT >= 2.5f && ImpactRigStep + 1 < int32(V131::EImpact::Max))
+		{
+			ImpactRigT = 0.f;
+			++ImpactRigStep;
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+			{
+				if (!It->IsPlayerControlled()) { continue; }
+				// 🔴 **製品と同じ入口**（ApplyImpactShake）を通す。別経路で揺らさない。
+				It->ApplyImpactShake(ImpactRigStep, It->GetActorRightVector(), TEXT("検証リグ"));
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[IMPACT-RIG] %d/%d 種目 **%s** を喰らわせた"),
+			       ImpactRigStep + 1, int32(V131::EImpact::Max),
+			       V131::ImpactName(ImpactRigStep));
+		}
+	}
+
 	// ---- 🔴 v124 / docs/66 §5.2: 走行の記録（名指しの材料）----
 	if (GXGearGaitLog > 0.f)
 	{
@@ -4697,6 +4727,15 @@ void AXGearF1GameMode::TickPracticeRoom(float Dt)
 					.Add(TEXT("steer"), It->HndSteer)
 					.Add(TEXT("banksteer"), It->BankSteerDeg)
 					.Add(TEXT("banklunge"), It->BankLungeDeg)
+					// 🔴 v131 / docs/67 §2.3: 被弾の揺れは**見た目のみ**。
+					//   揺れている最中に hlroll（地面を照らす光）・caproll（当たり判定）・
+					//   sweepr（判定の大きさ）が動かないことを、同じ行で突き合わせる。
+					//   「触っていないから大丈夫」は構造の主張。実値で示す（v125 と同法）。
+					.Add(TEXT("impkind"), It->ImpactKind)
+					.Add(TEXT("impamp"), It->ImpactAmpNow)
+					.Add(TEXT("improll"), It->ImpactRollDeg)
+					.Add(TEXT("imppitch"), It->ImpactPitchDeg)
+					.Add(TEXT("impn"), It->ImpactN)
 					.Add(TEXT("z"), It->GetActorLocation().Z / 100.f)
 					.Emit();
 			}

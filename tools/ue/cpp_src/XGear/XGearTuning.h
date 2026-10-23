@@ -2562,6 +2562,60 @@ namespace V115
 	constexpr float GEAR09_EmissiveMul = 0.35f;
 }
 
+// ======== 🔴 v131 / docs/67 §2: 被弾の揺れ ==========================================
+//   原則（docs/67 §1）= **機体の挙動は被弾を運ぶ**。
+//   機体が揺れたら、それは**何かを喰らった**ことを意味する。例外なく。
+//   （だから v131 で旋回の傾きを撤廃した = 日常と例外が同じ挙動を使わない）
+//
+//   🔴 種別ごとに**揺れ方**を変える。強さだけでなく**向き・周期・減衰**で描き分ける:
+//     単発の衝撃（セムテックス・追突・衝突）= 大きく 1 発 → 速く減衰
+//     持続する震え（麻痺・めまい）        = 小さく細かく → 長く残る
+//     引かれる（鎖）                      = 片側へ傾いたまま低速で揺れる
+namespace V131
+{
+	enum class EImpact : uint8
+	{
+		Gun = 0,     // 4WayGun の麻痺 = 細かい震え
+		Turf,        // turfball のめまい = ゆっくり大きく揺れる
+		Semtex,      // セムテックスの爆発 = 単発の強打
+		FoxRam,      // 狐の追突 = 単発の強打（横方向）
+		Chain,       // 鎖の拘束 = 引かれて傾いたまま
+		Clash,       // 機体同士・壁への衝突 = 単発（中）
+		Max
+	};
+
+	// 振幅[度] / 周期[Hz] / 持続[s] / 減衰の指数（大きいほど早く収まる）/ ロール寄与 / ピッチ寄与
+	struct FImpactSpec { float AmpDeg, Hz, DurSec, Decay, RollK, PitchK; };
+
+	// 🔴 「強さだけを変えた表」にしない。Hz と Decay と軸配分で**性格**を分ける。
+	constexpr FImpactSpec Impact[int32(EImpact::Max)] = {
+		/* Gun    */ { 1.8f, 18.0f, 1.20f, 1.0f, 0.6f, 0.8f },  // 細かく長い震え
+		/* Turf   */ { 5.0f,  2.2f, 2.00f, 0.8f, 1.0f, 0.2f },  // ゆっくり大きく傾ぐ
+		/* Semtex */ {14.0f,  6.0f, 0.70f, 3.0f, 0.7f, 1.0f },  // 単発の強打・速く収まる
+		/* FoxRam */ {11.0f,  5.0f, 0.60f, 3.0f, 1.0f, 0.4f },  // 横からの強打
+		/* Chain  */ { 4.0f,  1.4f, 1.60f, 0.5f, 1.0f, 0.3f },  // 引かれたまま低速
+		/* Clash  */ { 7.0f,  7.0f, 0.45f, 3.5f, 0.8f, 0.8f },  // 単発（中）・最も短い
+	};
+
+	inline const TCHAR* ImpactName(int32 K)
+	{
+		switch (K)
+		{
+		case 0: return TEXT("4WayGun(麻痺)");
+		case 1: return TEXT("turfball(めまい)");
+		case 2: return TEXT("セムテックス");
+		case 3: return TEXT("狐の追突");
+		case 4: return TEXT("鎖の拘束");
+		case 5: return TEXT("衝突");
+		default: return TEXT("(未定義)");
+		}
+	}
+	// 🔴 カメラの揺れは**機体の揺れに比例**させる（別系統にしない = 喧嘩しない）。
+	//   酔いを作らないよう控えめに。最終判定は Ric（docs/67 §2.2）。
+	constexpr float ImpactCamK = 0.35f;
+	constexpr float ImpactCamMaxCm = 9.0f;
+}
+
 // 🔴 v123 / docs/66 §4: 確認部屋のボタン列。寸法はすべて画面比（固定 px を置かない）。
 namespace V123
 {

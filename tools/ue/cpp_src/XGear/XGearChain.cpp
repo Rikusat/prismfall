@@ -232,6 +232,10 @@ void AXGearChain::Tick(float Dt)
 		{
 			// 🔴 **移動のみ不可。射撃は可。**（完全な無力化にしない）
 			Target->ChainBindT = FMath::Max(Target->ChainBindT, V106::CHAIN_BindSec);
+			// 🔴 v131 / docs/67 §2: **引かれて傾いたまま低速で揺れる**（拘束の性格）
+			Target->ApplyImpactShake(int32(V131::EImpact::Chain),
+			                         (GetActorLocation() - Target->GetActorLocation()),
+			                         TEXT("這い寄る鎖の拘束"));
 			BoundT = V106::CHAIN_BindSec;
 			bDidBind = true;
 			UE_LOG(LogTemp, Warning,

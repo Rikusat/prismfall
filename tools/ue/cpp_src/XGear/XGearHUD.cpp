@@ -1382,6 +1382,11 @@ void AXGearHUD::DrawHUD()
 	//   （docs/56 §3-D の裏返し = 0 件で ❌ も、0 件で ✅ と同じくらい嘘）。
 	XGearVis::Note(TEXT("gear:steer"), 1.f, FMath::Abs(P->HndSteer),
 	               0.f, 0.f, 1.f, 1.f, FColor(96, 96, 96));
+	// 🔴 v131 / docs/67 §2.3: **被弾 → 揺れ** の応答を三検査へ載せる。
+	//   Scale = 現在の揺れの振幅。被弾していないときは 0 のまま = 静止として検出される
+	//   （= 種別ごとの陰性対照「喰らっていなければ揺れない」の機械版）。
+	XGearVis::Note(TEXT("gear:impact"), 1.f, P->ImpactAmpNow,
+	               0.f, 0.f, 1.f, 1.f, FColor(160, 96, 96));
 
 	// ======== 🔴 v126 §1: C-39 の再評価 — **自機は框に入るのか** ==================
 	//   C-39（v81 裁定）の根拠 = v80 の実測「`Body->Bounds` 中心が正規化 (0.500, 1.150)

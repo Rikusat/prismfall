@@ -8,7 +8,8 @@
     "threshold  = ゲートが使っているしきい値（帯の幅 or 上限/下限までの余裕）",
     "power      = 検出力 = 陰性対照で動く量 ÷ 床。**1 を下回るゲートは検出力が無い**",
     "measured   = 床を測った版 / 日付 / 標本数（いつの床かが分かるように）",
-    "🔴 床の推定そのものが標本数に依存する（v129 実測: freeze.mean が 0.001 ↔ 0.054）。複数回測れたら**保守的に大きい方**を採ること。"
+    "🔴 床の推定そのものが標本数に依存する（v129 実測: freeze.mean が 0.001 ↔ 0.054）。複数回測れたら**保守的に大きい方**を採ること。",
+    "🔴 v131: 陰性対照を持たない指標には `negative_control: not_needed` と**その理由**を残す。理由が無いと次の版がまた同じ検討をする。"
   ],
   "floors": {
     "freeze.mean": {
@@ -25,7 +26,8 @@
         "samples": 6,
         "how": "同一ラン内 TITLE 3 枚 × 2 ラン（床の推定自体が動いたため保守側を採用）"
       },
-      "power_note": "🔴 陰性対照なし = 検出力は出せない。ただし床がしきい値に対して十分小さい"
+      "power_note": "不要。🔴 **床がしきい値の 22%** で、かつ**陰性対照が構造的に作れない**（「タイトルが壊れた状態」を意図的に作るのは、壊し方を 1 つ決め打ちすることになる）。代わりに**床を保守側へ寄せて**運用する（v128 0.001 ↔ v129 0.054 → 0.054 を採用）",
+      "negative_control": "not_needed"
     },
     "freeze.bright": {
       "gate": "xgear_visual_regress",
@@ -41,7 +43,8 @@
         "samples": 6,
         "how": "同一ラン内 TITLE 3 枚 × 2 ラン"
       },
-      "power_note": "🔴 陰性対照なし = 検出力は出せない。ただし床がしきい値に対して十分小さい"
+      "power_note": "不要。床がしきい値の **2%**。freeze.mean と同じ理由（壊し方を決め打ちしない）",
+      "negative_control": "not_needed"
     },
     "freeze.top02": {
       "gate": "xgear_visual_regress",
@@ -57,7 +60,8 @@
         "samples": 3,
         "how": "同一ラン内 TITLE 3 枚"
       },
-      "power_note": "🔴 陰性対照なし = 検出力は出せない。ただし床がしきい値に対して十分小さい"
+      "power_note": "不要。床 **0.000**。freeze.mean と同じ理由",
+      "negative_control": "not_needed"
     },
     "bench.accel": {
       "gate": "xgear_bench_check",
@@ -73,7 +77,8 @@
         "samples": 2,
         "how": "同条件 2 本"
       },
-      "power_note": "🔴 陰性対照なし = 検出力は出せない。ただし床がしきい値に対して十分小さい"
+      "power_note": "不要。床 **0.000 = 決定論的**。同条件なら必ず同じ値が出るので、差が出た時点でそれは実装の変化である（揺らぎと混ざりようがない）",
+      "negative_control": "not_needed"
     },
     "bench.turn": {
       "gate": "xgear_bench_check",
@@ -89,7 +94,8 @@
         "samples": 2,
         "how": "同条件 2 本"
       },
-      "power_note": "🔴 陰性対照なし = 検出力は出せない。ただし床がしきい値に対して十分小さい"
+      "power_note": "不要。床 **0.000 = 決定論的**。bench.accel と同じ理由",
+      "negative_control": "not_needed"
     },
     "bench.dash": {
       "gate": "xgear_bench_check",
@@ -98,7 +104,7 @@
       "threshold": 8.0,
       "floor_pct_of_threshold": 64.9,
       "power": 2.1,
-      "note": "🔴 床が期待値の 65%。単走の dash 値はほぼ意味を持たない（v87 の偽 🔴 の正体）",
+      "note": "🔴 **v131 で参考値へ降格**（消さない = 過去との接続のため）。検出力 2.1x",
       "measured": {
         "version": "v128",
         "date": "2026-10-23",
@@ -201,7 +207,8 @@
         "samples": 4,
         "how": "同条件 4 本（380s 無人ラン）"
       },
-      "power_note": "🔴 陰性対照なし（性能を意図的に落とす対照を持っていない）= 検出力は出せない"
+      "power_note": "🔴 **v130 で絶対判定（≥60fps）へ移したため不要**。陰性対照は「意図的に重くした状態」になるが、重くする方法（描画 / 生態 / 物理）ごとに落ち方が違うので、1 つ選んでも検出力の代表値にならない。絶対判定なら対照なしで意味を持つ（60 を割ったかどうかだけ）",
+      "negative_control": "not_needed"
     },
     "gearaxis.tilt": {
       "gate": "xgear_gear_axis_check",
@@ -217,7 +224,8 @@
         "samples": null,
         "how": "構造的（ランに依存しない）"
       },
-      "power_note": "🔴 陰性対照は各項目が個別に持つ（構造的に床 0）"
+      "power_note": "🔴 **構造的に不要**。オフライン検査（アセットのバウンズのみを読む）なのでランの揺らぎを受けない。陰性対照は「軸がずれた glb」を用意することになるが、それは**資産の検査であってゲートの検査ではない**",
+      "negative_control": "not_needed"
     },
     "vis.still": {
       "gate": "xgear_vis_check",
@@ -233,22 +241,24 @@
         "samples": null,
         "how": "構造的（二値 + 個別の陰性対照）"
       },
-      "power_note": "🔴 陰性対照は各項目が個別に持つ（構造的に床 0）"
+      "power_note": "🔴 **構造的に不要**。二値判定（静止 0 回が条件）であり、**各項目が個別に陰性対照を持っている**（P-1 は対照2 / P-4 は GearBank 0）。ゲート全体の検出力は、その個別対照の積み上げで担保される",
+      "negative_control": "not_needed"
     },
     "bench.dash_vpeak_max": {
       "gate": "xgear_bench_check",
       "metric": "窓での最高速の増分の**最大** [m/s]",
       "floor": 0.006,
-      "threshold": null,
-      "floor_pct_of_threshold": null,
+      "threshold": 6.0,
+      "floor_pct_of_threshold": 0.1,
       "power": 1168.0,
-      "note": "🔴 **候補の最良**。正常 9.738 ↔ ダッシュ殺 3.197 / 床 0.006。「最大」が効くのは、暴れているのが**bot がどの速度でダッシュしたか**であってダッシュの力ではないため（同じ v0 なら両ランとも 15.98 で再現する）",
+      "note": "🔴 **v131 で主指標に採用**（Ric 裁定 v130 [Q]1）。しきい値 6.0 = 正常 9.74 ↔ ダッシュ殺 3.20 の間・**床の 1000 倍**。🔴 差し替え前に**向き**を実測（殺すと 9.74 → 3.20 = 減る）",
       "measured": {
         "version": "v130",
         "date": "2026-10-23",
         "samples": 2,
         "how": "同条件 2 本 + 陰性対照 1 本（xgear.DashDvMul 0）"
-      }
+      },
+      "power_note": "陰性対照 = xgear.DashDvMul 0（ダッシュを殺す）"
     },
     "bench.dash_gain_max": {
       "gate": "xgear_bench_check",
