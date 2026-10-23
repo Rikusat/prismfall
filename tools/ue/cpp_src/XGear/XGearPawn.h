@@ -616,6 +616,13 @@ public:
 	bool bHndCharging = false;          // 設計変更1: Shift ブースト中（UpdateSpinAndEnergy が書く。
 	                                    // Movement v2 が読み、目標速度と上限を ×HND_ChargeSpeedCap）
 	float DashBoostT = 0.f;             // Dash インパルス残時間（Movement が消費）
+	// 🔴 v130 §2: **ダッシュの量を積分で測る**（Δv という瞬間値が暴れるため = 床 5.19）。
+	//   窓の開始速度・経過距離・経過時間・到達最高速を控え、
+	//   「ダッシュが稼いだ距離」= dist − v0·dur を出す。p90 で解いたのと同じ手。
+	float DashWinV0 = 0.f;      // 窓の開始速度 [m/s]
+	float DashWinDist = 0.f;    // 窓の経過距離 [m]
+	float DashWinT = 0.f;       // 窓の経過時間 [s]
+	float DashWinVMax = 0.f;    // 窓の到達最高速 [m/s]
 
 	// 不具合16: セッション終了後の入力凍結（GameMode が立てる。演出・描画は生かしたまま操作だけ止める）
 	bool bSessionFrozen = false;

@@ -24,7 +24,8 @@
         "date": "2026-10-23",
         "samples": 6,
         "how": "同一ラン内 TITLE 3 枚 × 2 ラン（床の推定自体が動いたため保守側を採用）"
-      }
+      },
+      "power_note": "🔴 陰性対照なし = 検出力は出せない。ただし床がしきい値に対して十分小さい"
     },
     "freeze.bright": {
       "gate": "xgear_visual_regress",
@@ -39,7 +40,8 @@
         "date": "2026-10-23",
         "samples": 6,
         "how": "同一ラン内 TITLE 3 枚 × 2 ラン"
-      }
+      },
+      "power_note": "🔴 陰性対照なし = 検出力は出せない。ただし床がしきい値に対して十分小さい"
     },
     "freeze.top02": {
       "gate": "xgear_visual_regress",
@@ -54,7 +56,8 @@
         "date": "2026-10-23",
         "samples": 3,
         "how": "同一ラン内 TITLE 3 枚"
-      }
+      },
+      "power_note": "🔴 陰性対照なし = 検出力は出せない。ただし床がしきい値に対して十分小さい"
     },
     "bench.accel": {
       "gate": "xgear_bench_check",
@@ -69,7 +72,8 @@
         "date": "2026-10-23",
         "samples": 2,
         "how": "同条件 2 本"
-      }
+      },
+      "power_note": "🔴 陰性対照なし = 検出力は出せない。ただし床がしきい値に対して十分小さい"
     },
     "bench.turn": {
       "gate": "xgear_bench_check",
@@ -84,7 +88,8 @@
         "date": "2026-10-23",
         "samples": 2,
         "how": "同条件 2 本"
-      }
+      },
+      "power_note": "🔴 陰性対照なし = 検出力は出せない。ただし床がしきい値に対して十分小さい"
     },
     "bench.dash": {
       "gate": "xgear_bench_check",
@@ -92,14 +97,15 @@
       "floor": 5.19,
       "threshold": 8.0,
       "floor_pct_of_threshold": 64.9,
-      "power": null,
+      "power": 2.1,
       "note": "🔴 床が期待値の 65%。単走の dash 値はほぼ意味を持たない（v87 の偽 🔴 の正体）",
       "measured": {
         "version": "v128",
         "date": "2026-10-23",
         "samples": 2,
         "how": "同条件 2 本"
-      }
+      },
+      "power_note": "陰性対照 = xgear.DashDvMul 0（ダッシュを殺す）。v130 実測"
     },
     "hunt.nohunt_max": {
       "gate": "xgear_hunt_check",
@@ -108,28 +114,30 @@
       "threshold": 330.0,
       "floor_pct_of_threshold": 60.1,
       "power": 0.8,
-      "note": "🔴 **検出力 0.8x = 1 未満**。陰性対照（全面崩壊）でも床を超えない。最大値統計のため本質的に暴れる",
+      "note": "🔴 **v130 で参考値へ降格**（消さない = 過去との接続のため）。検出力 0.8x = 陰性対照（全面崩壊）でも床を超えない = **検査ではない**",
       "measured": {
         "version": "v129",
         "date": "2026-10-23",
         "samples": 4,
         "how": "同条件 4 本（380s 無人ラン）"
-      }
+      },
+      "power_note": "陰性対照 = xgear.BotFix11 0"
     },
     "hunt.nohunt_p90": {
       "gate": "xgear_hunt_check",
       "metric": "無狩り区間の 90 分位 [s]",
       "floor": 0.46,
-      "threshold": null,
-      "floor_pct_of_threshold": null,
+      "threshold": 60.0,
+      "floor_pct_of_threshold": 0.8,
       "power": 297.1,
-      "note": "🔴 **候補の最良**。床 0.46s に対し陰性対照で 138s 動く。しきい値は裁定待ち",
+      "note": "🔴 **v130 で主指標に採用**（Ric 裁定）。しきい値 60s = 正常 32 ↔ 故障 170 の間・**床の 130 倍**。陰性対照（BotFix11 0）で 170.16s = **FAIL することを実測で確認済み**",
       "measured": {
         "version": "v129",
         "date": "2026-10-23",
         "samples": 2,
         "how": "同条件 2 本（分布を出したのが v129 のため）"
-      }
+      },
+      "power_note": "陰性対照 = xgear.BotFix11 0（獲物選定を殺す）"
     },
     "hunt.nohunt_mean": {
       "gate": "xgear_hunt_check",
@@ -144,7 +152,8 @@
         "date": "2026-10-23",
         "samples": 2,
         "how": "同条件 2 本"
-      }
+      },
+      "power_note": "陰性対照 = xgear.BotFix11 0"
     },
     "hunt.nohunt_med": {
       "gate": "xgear_hunt_check",
@@ -159,7 +168,8 @@
         "date": "2026-10-23",
         "samples": 2,
         "how": "同条件 2 本"
-      }
+      },
+      "power_note": "陰性対照 = xgear.BotFix11 0"
     },
     "hunt.huntpct": {
       "gate": "xgear_hunt_check",
@@ -174,7 +184,8 @@
         "date": "2026-10-23",
         "samples": 4,
         "how": "同条件 4 本"
-      }
+      },
+      "power_note": "陰性対照 = xgear.BotFix11 0。**副指標として維持**（v130 裁定）"
     },
     "perf.fps": {
       "gate": "xgear_perf / [PERFW]",
@@ -183,13 +194,14 @@
       "threshold": 60.0,
       "floor_pct_of_threshold": 40.0,
       "power": null,
-      "note": "🔴 同条件 4 本で **71 / 81 / 86 / 95 fps**。版間で比べてきた数字が、ラン間で 24fps 振れる",
+      "note": "🔴 同条件 4 本で 71 / 81 / 86 / 95 fps。**v130 裁定 = 版間比較をやめ、絶対判定（≥60fps）のみ**にした。床 24fps では版間の差のほとんどが雑音（docs/59 C-51）",
       "measured": {
         "version": "v129",
         "date": "2026-10-23",
         "samples": 4,
         "how": "同条件 4 本（380s 無人ラン）"
-      }
+      },
+      "power_note": "🔴 陰性対照なし（性能を意図的に落とす対照を持っていない）= 検出力は出せない"
     },
     "gearaxis.tilt": {
       "gate": "xgear_gear_axis_check",
@@ -204,7 +216,8 @@
         "date": "2026-10-23",
         "samples": null,
         "how": "構造的（ランに依存しない）"
-      }
+      },
+      "power_note": "🔴 陰性対照は各項目が個別に持つ（構造的に床 0）"
     },
     "vis.still": {
       "gate": "xgear_vis_check",
@@ -219,6 +232,37 @@
         "date": "2026-10-23",
         "samples": null,
         "how": "構造的（二値 + 個別の陰性対照）"
+      },
+      "power_note": "🔴 陰性対照は各項目が個別に持つ（構造的に床 0）"
+    },
+    "bench.dash_vpeak_max": {
+      "gate": "xgear_bench_check",
+      "metric": "窓での最高速の増分の**最大** [m/s]",
+      "floor": 0.006,
+      "threshold": null,
+      "floor_pct_of_threshold": null,
+      "power": 1168.0,
+      "note": "🔴 **候補の最良**。正常 9.738 ↔ ダッシュ殺 3.197 / 床 0.006。「最大」が効くのは、暴れているのが**bot がどの速度でダッシュしたか**であってダッシュの力ではないため（同じ v0 なら両ランとも 15.98 で再現する）",
+      "measured": {
+        "version": "v130",
+        "date": "2026-10-23",
+        "samples": 2,
+        "how": "同条件 2 本 + 陰性対照 1 本（xgear.DashDvMul 0）"
+      }
+    },
+    "bench.dash_gain_max": {
+      "gate": "xgear_bench_check",
+      "metric": "獲得距離 gain の**最大** [m]",
+      "floor": 0.003,
+      "threshold": null,
+      "floor_pct_of_threshold": null,
+      "power": 626.8,
+      "note": "候補の次点。正常 2.336 ↔ ダッシュ殺 0.643",
+      "measured": {
+        "version": "v130",
+        "date": "2026-10-23",
+        "samples": 2,
+        "how": "同条件 2 本 + 陰性対照 1 本"
       }
     }
   }

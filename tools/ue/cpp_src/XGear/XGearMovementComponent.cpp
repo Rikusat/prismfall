@@ -1,4 +1,5 @@
 #include "XGearMovementComponent.h"
+#include "XGearData.h"   // 🔴 v130 docs/56 §4
 
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Pawn.h"
@@ -426,12 +427,44 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	const bool bDashing = P->DashBoostT > 0.f;
 	if (bDashing)
 	{
+		// 🔴 v130 §2: 窓の**開始**を捉える（前フレームが非ダッシュ = 窓が開いた）
+		if (P->DashWinT <= 0.f)
+		{
+			P->DashWinV0 = H.Size() / M2CM;
+			P->DashWinDist = 0.f;
+			P->DashWinVMax = P->DashWinV0;
+		}
 		P->DashBoostT -= Dt;
-		H += Head * (HND_DashDv / HND_DashDur) * M2CM * Dt;
+		// 🔴 v130 §2 陰性対照: ダッシュを殺せるようにする（既定 1 = 挙動は不変）
+		extern float XGearDashDvMul();
+		H += Head * (HND_DashDv * XGearDashDvMul() / HND_DashDur) * M2CM * Dt;
+		// 窓の積分（速度は**この時点の値**を使う = 加算後）
+		const float SpNow = H.Size() / M2CM;
+		P->DashWinDist += SpNow * Dt;
+		P->DashWinT += Dt;
+		P->DashWinVMax = FMath::Max(P->DashWinVMax, SpNow);
 		if (GXGearHndBenchMv && P->DashBoostT <= 0.f)
 		{
-			UE_LOG(LogTemp, Log, TEXT("[BENCH] dash_v1=%.2f"), H.Size() / M2CM);
+			UE_LOG(LogTemp, Log, TEXT("[BENCH] dash_v1=%.2f"), SpNow);
+			// 🔴 ダッシュが**稼いだ距離** = 実距離 − 等速だった場合の距離。
+			//   積分量なので 1 フレームの揺れを均す（Δv は窓の端の 1 点しか見ていない）。
+			const float Flat = P->DashWinV0 * P->DashWinT;
+			XGearData::FRec(TEXT("dash"))
+				.Add(TEXT("v0"), P->DashWinV0).Add(TEXT("v1"), SpNow)
+				.Add(TEXT("dv"), SpNow - P->DashWinV0)
+				.Add(TEXT("dur"), P->DashWinT)
+				.Add(TEXT("dist"), P->DashWinDist)
+				.Add(TEXT("gain"), P->DashWinDist - Flat)     // 🔴 本命の候補
+				.Add(TEXT("vmax"), P->DashWinVMax)
+				.Add(TEXT("vpeak_gain"), P->DashWinVMax - P->DashWinV0)
+				.Add(TEXT("dvmul"), XGearDashDvMul())
+				.Emit();
+			P->DashWinT = 0.f;
 		}
+	}
+	else
+	{
+		P->DashWinT = 0.f;
 	}
 	float CapMul = bDashing ? HND_DashCap : (P->bHndGrinding ? HND_GrindCap : 1.0f);
 	if (P->bHndCharging)

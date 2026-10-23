@@ -96,8 +96,17 @@ def main():
               % ("🔴 " if w else "   ", k, e["floor"],
                  ("%.3f" % th) if th is not None else "—",
                  ("%.0f%%" % pct) if pct is not None else "—",
-                 ("%.1fx" % p) if p is not None else "—",
+                 ("%.1fx" % p) if p is not None else "🔴 無",
                  m.get("version", "?"), m.get("date", "?")))
+    # 🔴 v130 §3: **検出力を出せない指標は「無い」と明示する**（docs/56 §5.8）。
+    #   空欄にすると「測ったが良かった」と「そもそも測れていない」が区別できない。
+    nopow = [(k, fl[k].get("power_note", "陰性対照が無い")) for k in sorted(fl)
+             if fl[k].get("power") is None]
+    if nopow:
+        print("-" * 104)
+        print("  🔴 **検出力を出せない指標（陰性対照が無い）= %d / %d**" % (len(nopow), len(fl)))
+        for k, note in nopow:
+            print("     %-22s %s" % (k, note))
     print("-" * 104)
     if weakly:
         print("  🔴 **検出力が乏しいゲート（報告に明示すること）**:")

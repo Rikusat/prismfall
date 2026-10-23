@@ -43,7 +43,14 @@ HUNT_PCT_MIN = 18.0      # 「狩っている」時間の割合 [%]（実測最�
 # 🔴 v62-11 は 90〜170s。本版は 164〜234s で **3/5 が超過**（超過開始 t=171/251 = 王の刻より前）。
 #   ② 測定条件の差では説明できなかった（§1）。原因は**未同定**なので、
 #   上限は現行の実測最大から置き、**各版で測って落ちた瞬間に分かる**形にする。
-NOHUNT_MAX_S = 330.0     # 無狩り最長連続 [s]（実測最大 234 の 1.41 倍）
+NOHUNT_MAX_S = 330.0     # 無狩り最長連続 [s]（**参考値へ降格** = v129。過去との接続のため残す）
+# 🔴 v130 §0 裁定（Ric）: **主指標は「無狩り区間の 90 分位」**。しきい値 60s。
+#   根拠（v129 の実測 / 同条件 4 本 + 陰性対照 1 本）:
+#     旧主指標「無狩り最長」= 床 198.47s / 検出力 **0.8x** = 陰性対照でも床を超えない
+#     新主指標「無狩り p90」= 床 **0.46s** / 検出力 **297x**（正常 32 ↔ 故障 170）
+#   しきい値 60s は正常 32 と故障 170 の間で、**床の 130 倍**。
+#   = 「ぎりぎりに置かない」（v63b の DutyMin 0.06 の轍）を満たす。
+NOHUNT_P90_MAX_S = 60.0
 MIN_SAMPLES = 200        # t≥240s の標本の下限（分母 / 実測は 828〜840 行）
 
 # 🔴 v129 / docs/56 §5.7: 床は台帳から読む（毎回測らない = 測定の性質だから）
@@ -120,17 +127,14 @@ def main():
                    "**%.1f%%**（下限 %.1f%% / 🔴 **分母 %d 標本**）" % (rate, EXEC_RATE_MIN, n)))
     if s:
         _, nb, fix, hs, hp, ns, npc, longest = s
-        checks.append(("狩っている時間の割合", float(hp) >= HUNT_PCT_MIN,
-                       "**%s%%**（%ss / 下限 %.0f%% / 機体 %s 機・BotFix11=%s）"
-                       % (hp, hs, HUNT_PCT_MIN, nb, fix)))
-        # 🔴 v129: **検出力が無いことを隠さない**（床 198s / しきい値 330s / 検出力 0.8x）。
-        #   陰性対照（BotFix11 0 = 全面崩壊）でも床を超えないので、このまま 🔴 を出しても
-        #   それが退行なのかランの揺らぎなのか判別できない。→ **参考値として出す**。
-        _fw = floor_weak("hunt.nohunt_max")
-        checks.append(("無狩り最長連続", True if _fw else (float(longest) <= NOHUNT_MAX_S),
-                       "**%ss**（上限 %.0fs） ｜ %s%s"
-                       % (longest, NOHUNT_MAX_S, floor_fmt("hunt.nohunt_max"),
-                          ("  🔴 **%s → 合否に使わない（参考値）**" % _fw) if _fw else "")))
+        checks.append(("狩っている時間の割合（副）", float(hp) >= HUNT_PCT_MIN,
+                       "**%s%%**（%ss / 下限 %.0f%% / 機体 %s 機・BotFix11=%s） ｜ %s ｜ 検出力 **3.1x**"
+                       % (hp, hs, HUNT_PCT_MIN, nb, fix, floor_fmt("hunt.huntpct"))))
+        # 🔴 v129 → v130: 旧主指標は**参考値のまま残す**（消さない = 過去との接続のため）。
+        checks.append(("[参考] 無狩り最長連続", None,
+                       "**%ss**（旧しきい値 %.0fs） ｜ %s ｜ 🔴 **検出力 0.8x = 検査ではない**"
+                       "（v130 で主指標から降格）"
+                       % (longest, NOHUNT_MAX_S, floor_fmt("hunt.nohunt_max"))))
 
         # 🔴 v129 §3: **候補指標**（床が十分小さいものを実測で選ぶため）。
         #   現行の「最大値」は床 198s / 検出力 0.8x で、全面崩壊すら床を超えない。
@@ -138,15 +142,24 @@ def main():
             _h = xgdata_read(a.pos[-1], "hunt")
             if _h:
                 x = _h[-1]
-                for _k, _lbl in (("nohunt_p90", "無狩り p90"),
-                                 ("nohunt_mean", "無狩り平均"),
-                                 ("nohunt_med", "無狩り中央")):
+                # 🔴 v130 §0: **主指標 = 無狩り p90**（しきい値 60s）
+                _p90 = float(x.get("nohunt_p90", -1))
+                _e90 = floor_of("hunt.nohunt_p90")
+                checks.append(("🔴 無狩り p90（主）", _p90 >= 0 and _p90 <= NOHUNT_P90_MAX_S,
+                               "**%.2fs**（上限 %.0fs） ｜ %s ｜ 検出力 **%.0fx**"
+                               % (_p90, NOHUNT_P90_MAX_S, floor_fmt("hunt.nohunt_p90"),
+                                  (_e90 or {}).get("power", 0))))
+                # 参考値（主指標の裏づけ。合否には使わない）
+                for _k, _lbl in (("nohunt_mean", "無狩り平均"), ("nohunt_med", "無狩り中央")):
                     _e = floor_of("hunt." + _k)
                     _pw = ("検出力 **%.0fx**" % _e["power"]) if (_e and _e.get("power")) else "—"
-                    checks.append(("[候補] " + _lbl,
-                                   None,   # 🔴 合否を出さない（しきい値が未裁定のため）
+                    checks.append(("[参考] " + _lbl, None,
                                    "**%.2fs** ｜ %s ｜ %s"
                                    % (x.get(_k, -1), floor_fmt("hunt." + _k), _pw)))
+            else:
+                # 🔴 主指標が取れないランで黙って ✅ にしない（docs/56 類型D）
+                checks.append(("🔴 無狩り p90（主）", False,
+                               "🔴 **[XGDATA] hunt が無い**（v129 以降のビルドで取り直すこと）"))
     else:
         checks.append(("総括行", False, "🔴 [BOT-HUNT] 総括 が無い"))
 
@@ -187,7 +200,7 @@ def main():
         print("  [%s] %-24s %s" % (tag, name, detail))
     print("-" * 94)
     if len(judged) != len(checks):
-        print("  🔴 **分母 = 判定した %d 項目 / 全 %d 項目**（[候補] は参考値 = 裁定待ち）"
+        print("  🔴 **分母 = 判定した %d 項目 / 全 %d 項目**（[参考] は合否に使わない）"
               % (len(judged), len(checks)))
     print("[HUNT-CHK] %s (%d/%d)" % ("✅ ALL PASS" if n_ok == len(judged)
                                      else "🔴 %d 件 FAIL" % (len(judged) - n_ok),

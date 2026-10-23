@@ -906,6 +906,14 @@ static FAutoConsoleVariableRef CVarXGearHoardAdd(
 	TEXT("xgear.HoardAdd"), GXGearHoardAdd,
 	TEXT("v127: 溜め込みの発光の上方向（-1=既定 1.0 / 0=v126 までの挙動 / 例 2）"), ECVF_Cheat);
 
+// 🔴 v130 §2 の陰性対照: **ダッシュを殺す**（既定 1 = 挙動は不変）。
+//   候補指標が「安定なだけで鈍い」ものでないことを示すために要る。
+static float GXGearDashDvMul = 1.f;
+static FAutoConsoleVariableRef CVarXGearDashDvMul(
+	TEXT("xgear.DashDvMul"), GXGearDashDvMul,
+	TEXT("v130: ダッシュの加速量の倍率（1=既定 / 0=ダッシュを殺す = 陰性対照）"), ECVF_Cheat);
+float XGearDashDvMul() { return GXGearDashDvMul; }
+
 static int32 GXGearSelfMeshHide = 0;
 static FAutoConsoleVariableRef CVarXGearSelfMeshHide(
 	TEXT("xgear.SelfMeshHide"), GXGearSelfMeshHide,
