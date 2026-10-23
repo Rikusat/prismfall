@@ -30,9 +30,28 @@ VMAX_ASSAULT = 8.0     # HndClass[0].VMax（ベンチ既定機体）
 
 text = open(LOG, encoding="utf-8", errors="replace").read()
 
-def grab(pat):
+# ======== 🔴 v128 / docs/56 §5: **帰無対照（雑音の床）** ==============================
+#   なぜベンチに要るか = このゲートは**過去に偽 🔴 を出している**（v87 の dash。
+#   v1 が終了凍結で汚染され Δv=0.54 → 他 3 組は 9.6 だった）。
+#   帯から外れたと言う前に、**同じ条件で 2 本回したときの差**を知らないと、
+#   「仕様から外れた」と「このランがたまたま荒れた」を取り違える。
+#   使い方: py -3 tools/xgear_bench_check.py <ログ> --floor <同条件の 2 本目>
+FLOOR_LOG = None
+if "--floor" in sys.argv:
+    _i = sys.argv.index("--floor")
+    if _i + 1 < len(sys.argv):
+        FLOOR_LOG = sys.argv[_i + 1]
+floor_text = ""
+if FLOOR_LOG:
+    try:
+        floor_text = open(FLOOR_LOG, encoding="utf-8", errors="replace").read()
+    except OSError as e:
+        print("⚠ 帰無対照のログが読めない: %s (%s)" % (FLOOR_LOG, e))
+FLOORS = {}   # 指標名 -> 同条件 2 本の差
+
+def grab(pat, src=None):
     out = []
-    for m in re.findall(pat, text):
+    for m in re.findall(pat, src if src is not None else text):
         # findall はグループ1個だと str を返す（イテレートすると1文字ずつ float() に入り事故る）
         out.append((float(m),) if isinstance(m, str) else tuple(float(x) for x in m))
     return out
@@ -49,7 +68,45 @@ smoke_end = "[SMOKE] end" in text
 
 checks = []   # (name, ok, detail)
 
-def add(name, ok, detail):
+# 🔴 同じ指標を 2 本目のログからも取り、差を床にする
+if floor_text:
+    _a2 = grab(r"\[BENCH\] accel_time=([\d.]+) expect=([\d.]+) vmax=([\d.]+)", floor_text)
+    _d0b = grab(r"\[BENCH\] dash_v0=([\d.]+)", floor_text)
+    _d1b = grab(r"\[BENCH\] dash_v1=([\d.]+)", floor_text)
+    _t2 = grab(r"\[BENCH\] turn_v=([\d.]+) omega=([\d.]+)deg/s radius=([-\d.]+)", floor_text)
+    if accel and _a2:
+        FLOORS["accel"] = abs(accel[-1][0] - _a2[-1][0])
+    if dash0 and dash1 and _d0b and _d1b:
+        FLOORS["dash"] = abs((dash1[-1][0] - dash0[-1][0]) - (_d1b[-1][0] - _d0b[-1][0]))
+    if turn and _t2:
+        FLOORS["turn"] = abs(turn[-1][2] - _t2[-1][2])
+    print("[BENCH-CHK] 🔴 **帰無対照（同条件 2 本）の床**: %s"
+          % (" / ".join("%s %.3f" % kv for kv in sorted(FLOORS.items())) or "（取れず）"))
+    print("            これを超えない差は「仕様から外れた」とは言えない")
+else:
+    print("[BENCH-CHK] ⚠ **帰無対照なし** — `--floor <同条件の 2 本目>` を渡すと床が出る。"
+          "床なしの 🔴 は参考値（v87 の偽 🔴 はこれで見逃された）")
+
+
+def add(name, ok, detail, margin=None):
+    """margin = 帯からどれだけ外れたか（同じ単位）。床の内側なら 🔴 を出さない。
+
+    🔴 v128 / docs/56 §5: **床を超えない外れは「仕様から外れた」とは言えない。**
+       ただし**黙って通さない** — 理由を書いて通す（silent pass にしない）。
+    """
+    global _suppressed
+    f = FLOORS.get(name)
+    if (not ok) and (f is not None) and (margin is not None) and margin <= f:
+        _suppressed.append((name, margin, f))
+        ok = True
+        detail += f"  ⚠ **帯を {margin:.3f} 外れたが床 {f:.3f} の内側**なので 🔴 にしない"
+    return _add_orig(name, ok, detail)
+
+
+_suppressed = []
+
+
+def _add_orig(name, ok, detail):
     checks.append((name, ok, detail))
 
 # 1) 加速: 実測 accel_time ≈ expect（グリップ/チャージ状態で振れるため ±35%）
@@ -74,8 +131,10 @@ else:
 if dash0 and dash1:
     dvs = sorted(b[0] - a[0] for a, b in zip(dash0, dash1))
     dv = dvs[len(dvs) // 2]
-    add("dash", DASH_DV * 0.4 <= dv <= DASH_DV * 1.4,
-        f"Δv中央値={dv:.2f}（{len(dvs)} 組 {dvs[0]:.2f}〜{dvs[-1]:.2f} / 期待 {DASH_DV:.0f}±）")
+    _lo, _hi = DASH_DV * 0.4, DASH_DV * 1.4
+    add("dash", _lo <= dv <= _hi,
+        f"Δv中央値={dv:.2f}（{len(dvs)} 組 {dvs[0]:.2f}〜{dvs[-1]:.2f} / 期待 {DASH_DV:.0f}±）",
+        margin=max(0.0, _lo - dv, dv - _hi))
 else:
     add("dash", False, f"計測行なし v0={len(dash0)} v1={len(dash1)}")
 
@@ -115,7 +174,9 @@ add("smoke_end", smoke_end, "[SMOKE] end あり" if smoke_end else "[SMOKE] end 
 n_ok = sum(1 for _, ok, _ in checks if ok)
 print(f"===== xgear_bench_check ({LOG}) =====")
 for name, ok, detail in checks:
-    print(f"[BENCH-CHK] {'PASS' if ok else 'FAIL'} {name:10s} {detail}")
+    _f = FLOORS.get(name)
+    _ftxt = (f"  ｜ **床 {_f:.3f}**" if _f is not None else "  ｜ 床 —")
+    print(f"[BENCH-CHK] {'PASS' if ok else 'FAIL'} {name:10s} {detail}{_ftxt}")
 all_counts = len(accel) + len(turn) + len(dash0) + len(burst) + len(bounce) + len(grind)
 if all_counts == 0:
     print("[BENCH-CHK] 🔴 計測行が 1 本もない — ベンチ未点火（xgear.HndBench/HndBenchMv/AutoPilot を確認）")
@@ -123,3 +184,10 @@ if all_counts == 0:
 print(f"[BENCH-CHK] {'✅ ALL PASS' if n_ok == len(checks) else f'🔴 {len(checks) - n_ok} 件 FAIL'} "
       f"({n_ok}/{len(checks)})")
 sys.exit(0 if n_ok == len(checks) else 1)
+
+
+if _suppressed:
+    print("[BENCH-CHK] ⚠ **床の内側だったので 🔴 にしなかった項目**:")
+    for n, m2, f2 in _suppressed:
+        print(f"              {n}: 帯を {m2:.3f} 外れた / 床 {f2:.3f}"
+              "（同条件 2 本でこれだけ動く指標なので、単走では判定できない）")

@@ -149,15 +149,37 @@ def main():
         print("   ⚠ 基準に**撮影条件が記録されていない**（shell の有無・exec-extra）。")
         print("      → 同じ条件で撮れている保証が無いので、以下の合否は**参考値**として読むこと。")
         print("      → 基準を取り直すときは `conditions` を必ず書くこと（v62-19 で追加した欄）。")
+    # ======== 🔴 v128 / docs/56 §5: **帰無対照（雑音の床）** ==========================
+    #   なぜ凍結に要るか = このゲートは**過去に偽 🔴 を出している**（v62-19 / v63a）。
+    #   「基準から外れた」と言う前に、**同じ条件で 2 回撮ったときの差**を知らないと、
+    #   版の違いとランの揺らぎを取り違える。
+    #   🔴 床は**ラン内**で取る（v127 の実測: ラン間は差 294 マスで使い物にならない。
+    #      ラン内は 21 マス）。= 基準に無い時刻の画を同じランの対照として使う。
+    matched, extra = [], []
     for s in shots:
+        tk = _tkey(os.path.basename(s))
+        (matched if (tk and tk in ref_by_t) else extra).append(s)
+    floor = None
+    if matched and extra:
+        base_st = stats(matched[0])
+        worst = {"mean": 0.0, "bright": 0.0, "top02": 0.0}
+        for e in extra:
+            es = stats(e)
+            for k in worst:
+                worst[k] = max(worst[k], abs(es[k] / max(0.01, base_st[k]) - 1.0))
+        floor = worst
+        print("   🔴 **帰無対照（同一ラン内 %d 枚）** 床 = 平均 %.3fx / 発光 %.3fx / 上位 %.3fx"
+              % (len(extra), floor["mean"], floor["bright"], floor["top02"]))
+        print("      （同じ条件で撮り直したときに出る差。これを超えない変化は 🔴 にしない）")
+    else:
+        print("   ⚠ **帰無対照なし** — 基準に無い時刻の画を 1 枚足すと床が取れる"
+              "（例 `--shots \"8;10\"`）。床なしの合否は参考値")
+
+    for s in matched:
         b = os.path.basename(s)
         tk = _tkey(b)
         if tk and tk in _cond:
             print("   📋 t%s の基準条件 = %s" % (tk, _cond[tk]))
-        if tk is None or tk not in ref_by_t:
-            print("   ⚠ %-22s 基準に同じ**時刻**が無い（基準 = %s）"
-                  % (b, ", ".join(sorted(ref_by_t)) or "なし"))
-            continue
         ref_name, ref = ref_by_t[tk]
         compared += 1
         cur = stats(s)
@@ -168,9 +190,25 @@ def main():
             return cur[k] / max(0.01, ref[k])
 
         rm, rb, rt = ratio("mean"), ratio("bright"), ratio("top02")
-        bad = (abs(rm - 1) > TOL_MEAN or abs(rb - 1) > TOL_BRIGHT or abs(rt - 1) > TOL_TOP)
+        # 🔴 v128: 閾値だけでなく**床**も超えたときに初めて 🔴。
+        #   床を超えない変化は「同じ条件で撮り直しても出る差」なので、退行とは言えない。
+        dm, db, dt = abs(rm - 1), abs(rb - 1), abs(rt - 1)
+        fm = floor["mean"] if floor else 0.0
+        fb = floor["bright"] if floor else 0.0
+        ft = floor["top02"] if floor else 0.0
+        bad = ((dm > TOL_MEAN and dm > fm)
+               or (db > TOL_BRIGHT and db > fb)
+               or (dt > TOL_TOP and dt > ft))
+        # 🔴 床に埋もれた「閾値超え」は、黙って通さず**理由を書いて**通す
+        hid = [n for n, d, f in (("平均", dm, fm), ("発光", db, fb), ("上位", dt, ft))
+               if d > ({"平均": TOL_MEAN, "発光": TOL_BRIGHT, "上位": TOL_TOP}[n]) and d <= f]
         print("   %s %-22s 平均 %.2fx / 発光画素 %.2fx / 上位0.2%% %.2fx"
               % ("🔴" if bad else "✅", b, rm, rb, rt))
+        print("        差 平均 %.3f / 発光 %.3f / 上位 %.3f  ←→  **床** %.3f / %.3f / %.3f"
+              % (dm, db, dt, fm, fb, ft))
+        if hid:
+            print("        ⚠ %s は閾値を超えたが**床の内側**なので 🔴 にしない"
+                  "（同じ条件で撮り直しても出る差）" % " / ".join(hid))
         print("        現在 平均 %6.2f 発光 %5.2f%% 上位 %6.2f  ←→  基準 平均 %6.2f 発光 %5.2f%% 上位 %6.2f"
               % (cur["mean"], cur["bright"], cur["top02"],
                  ref["mean"], ref["bright"], ref["top02"]))
