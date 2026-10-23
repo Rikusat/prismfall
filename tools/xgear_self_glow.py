@@ -79,6 +79,10 @@ def main():
     ap.add_argument("--b", required=True, help="条件 B の実写（glob 可）")
     ap.add_argument("--box", default="", help="機体の射影位置 l,t,r,b（正規化・engine の実測値）")
     ap.add_argument("--thresh", type=float, default=4.0, help="差があったとみなす輝度差")
+    ap.add_argument("--hidden", default="",
+                    help="🔴 自機のメッシュを消した実写（xgear.SelfMeshHide 1）。"
+                         "**機体の画素を定義として求める**ために使う（v78 の型を閉じる）")
+    ap.add_argument("--sat", type=float, default=250.0, help="飽和とみなす輝度（0-255）")
     ap.add_argument("--temporal", action="store_true",
                     help="🔴 ラン内の**時間方向のばらつき**で比べる（脈動 = A3 用）。"
                          "ラン間比較はシーンの揺らぎに埋もれるため")
@@ -89,6 +93,72 @@ def main():
     if not fa or not fb:
         print("🔴 実写が見つからない（A %d 枚 / B %d 枚）" % (len(fa), len(fb)))
         return 2
+    # ---- 🔴 飽和モード（v127 §1）: 機体の画素を**引き算で定義**する ----
+    #   v78 は窓の中の明るい画素を機体だと思い込み、実際は路面のストライプを測っていた。
+    #   同じ景色で機体だけを消して引けば、機体の画素は**人の判断なしに**求まる。
+    if a.hidden:
+        fh = sorted(glob.glob(a.hidden))
+        if not fh:
+            print("🔴 非表示の実写が見つからない: %s" % a.hidden)
+            return 2
+        GXS = GYS = 32   # 飽和は細かく見る
+        def pix_stats(files):
+            """全画素の輝度ヒストグラムと格子平均を返す。"""
+            acc = None; hist = [0] * 256; n = 0
+            for f in files:
+                w, h, nch, px = read_png_rgb(f)
+                g = [[0.0] * GXS for _ in range(GYS)]
+                cnt = [[0] * GXS for _ in range(GYS)]
+                for y in range(0, h, 2):
+                    gy = min(GYS - 1, y * GYS // h); base = y * w * nch
+                    for x in range(0, w, 2):
+                        i = base + x * nch
+                        v = 0.2126 * px[i] + 0.7152 * px[i+1] + 0.0722 * px[i+2]
+                        hist[min(255, int(v))] += 1
+                        gx = min(GXS - 1, x * GXS // w)
+                        g[gy][gx] += v; cnt[gy][gx] += 1
+                for r in range(GYS):
+                    for c in range(GXS):
+                        if cnt[r][c]: g[r][c] /= cnt[r][c]
+                if acc is None: acc = [[0.0]*GXS for _ in range(GYS)]
+                for r in range(GYS):
+                    for c in range(GXS): acc[r][c] += g[r][c]
+                n += 1
+            for r in range(GYS):
+                for c in range(GXS): acc[r][c] /= max(1, n)
+            return acc, hist, n
+        GV, HV, nv = pix_stats(fa)      # 機体あり
+        GH, HH, nh = pix_stats(fh)      # 機体なし
+        print("[SELFGLOW-SAT] 機体あり **%d 枚** / 機体なし **%d 枚**（%dx%d 格子）"
+              % (nv, nh, GXS, GYS))
+        # 機体の画素 = 「あり」と「なし」で明るさが増えたマス
+        cells = []
+        for r in range(GYS):
+            for c in range(GXS):
+                d = GV[r][c] - GH[r][c]
+                if d >= a.thresh:
+                    cells.append((d, GV[r][c], (c + 0.5) / GXS, (r + 0.5) / GYS))
+        cells.sort(reverse=True)
+        print("[SELFGLOW-SAT] 🔴 **機体が明るくしたマス = %d / %d**（引き算で定義）"
+              % (len(cells), GXS * GYS))
+        if not cells:
+            print("🔴 機体を消しても明るさが変わらない = **機体が写っていない**")
+            return 2
+        ys = [c[3] for c in cells]
+        print("[SELFGLOW-SAT]   そのマスの位置: y %.3f〜%.3f（中央 %.3f）"
+              % (min(ys), max(ys), sorted(ys)[len(ys)//2]))
+        top = cells[:max(1, len(cells)//10)]
+        print("[SELFGLOW-SAT]   機体マスの明るさ: 最大 **%.1f** / 上位10%%平均 **%.1f** / 中央 %.1f"
+              % (max(c[1] for c in cells), sum(c[1] for c in top)/len(top),
+                 sorted(c[1] for c in cells)[len(cells)//2]))
+        # 🔴 飽和の判定は**画素の分布**で（格子平均は飽和を薄める）
+        satv = sum(HV[int(a.sat):]); sath = sum(HH[int(a.sat):])
+        totv = max(1, sum(HV))
+        print("[SELFGLOW-SAT] 🔴 **飽和画素（輝度 ≥ %.0f）**: 機体あり **%d**（全体の %.3f%%）"
+              " / 機体なし **%d** → **機体による増分 %+d**"
+              % (a.sat, satv, 100.0*satv/totv, sath, satv - sath))
+        return 0
+
     # ---- 🔴 時間方向モード（A3 脈動）----
     #   ラン**間**の比較は、PE の移動や光の揺らぎで 1 枚ごとに景色が変わるため
     #   信号が埋もれる（実測: 同条件 pt0↔pt0 でも差 90 マス = pt0↔pt15 の 80 マスと同等）。

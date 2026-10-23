@@ -894,6 +894,23 @@ void XGearBallFixHeadlight(float& InOutLm, float& InOutOuterDeg, float& InOutVol
 }
 
 // v10.1 設計変更8: 内部発光の強さ（MID の GearEmissiveMul。既定 3.0 = オーバー目に = Ric 指示）
+// 🔴 v127 §1: **自機のメッシュだけを消す**（飽和の測り直し用 / 既定 0 = 消さない）。
+//   なぜ要るか = v78 は窓の中の「明るい画素」を機体だと思い込み、実際は**路面のストライプ**
+//   を測っていた（機体は 1 画素も入っていなかった = C-37 で撤回）。
+//   **同じ景色で機体だけを消して引く**と、機体の画素が**定義として**求まる。
+//   窓の中身を人が判断する余地が無くなる = v78 の型を構造的に閉じる。
+// 🔴 v127 §0: 溜め込みの発光の**上方向の強さ**（既定 = V78::HoardEmissiveAdd）。
+//   -1 = 定数のまま。0 を入れれば v126 までの「上方向なし」へ戻せる。
+static float GXGearHoardAdd = -1.f;
+static FAutoConsoleVariableRef CVarXGearHoardAdd(
+	TEXT("xgear.HoardAdd"), GXGearHoardAdd,
+	TEXT("v127: 溜め込みの発光の上方向（-1=既定 1.0 / 0=v126 までの挙動 / 例 2）"), ECVF_Cheat);
+
+static int32 GXGearSelfMeshHide = 0;
+static FAutoConsoleVariableRef CVarXGearSelfMeshHide(
+	TEXT("xgear.SelfMeshHide"), GXGearSelfMeshHide,
+	TEXT("v127: 自機のメッシュを隠す（1=隠す / 0=既定）。飽和の測り直し用の対照"), ECVF_Cheat);
+
 static float GXGearGearEmissiveMul = 12.0f;   // v10.3 既定（A/B 実測から実用域）
 static FAutoConsoleVariableRef CVarXGearGearEmissiveMul(
 	TEXT("xgear.GearEmissiveMul"), GXGearGearEmissiveMul,
@@ -3410,11 +3427,24 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			const float S01 = 0.5f + 0.5f * FMath::Sin(HoardPulseT);
 			Pulse = 1.f - V78::HoardPulseDepth * A * S01;
 		}
-		HoardEmissiveMul = (1.f + V78::HoardEmissiveAdd * HoardK) * Pulse;
+		const float AddEff = (GXGearHoardAdd >= 0.f) ? GXGearHoardAdd : V78::HoardEmissiveAdd;
+		HoardEmissiveMul = (1.f + AddEff * HoardK) * Pulse;
 		// 🔴 v78 実測の是正: エミッシブの適用は `TickStealth`（消灯処理）の中にしかなく、
 		//   **通常時は一度も走っていなかった**（倍率 ×2.37 を出しても画素は 1.00 倍）。
 		//   = docs/56 類型B「在る vs 効く」。値を作る所と**適用する所**は別物である。
 		//   → 毎 tick ここで適用する（消灯中は TickStealth 側が 0 を書くので競合しない）。
+		// 🔴 v127: 対照のためのメッシュ非表示（自機のみ・既定 0）
+		if (IsPlayerControlled() && Body)
+		{
+			const bool bWantHide = (GXGearSelfMeshHide != 0);
+			if (Body->bHiddenInGame != bWantHide && !bExecHidden)
+			{
+				Body->SetHiddenInGame(bWantHide);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[SELFMESH] 自機のメッシュを **%s**（飽和の測り直しの対照）"),
+				       bWantHide ? TEXT("隠した") : TEXT("戻した"));
+			}
+		}
 		if (GearMid && !IsStealth())
 		{
 			// 🔴 v108: 機体ごとの係数をここにも掛ける。
@@ -3482,6 +3512,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 					.Add(TEXT("pt"), KsPtCur).Add(TEXT("k"), HoardK)
 					.Add(TEXT("emis"), HoardEmissiveMul).Add(TEXT("pulse"), Pulse)
 					.Add(TEXT("readback"), ReadBack)
+					.Add(TEXT("add"), AddEff)
 					.Add(TEXT("mid"), GearMid ? 1 : 0)
 					.Add(TEXT("immune"), IsImmune())
 					.Emit();
