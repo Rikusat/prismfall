@@ -334,6 +334,17 @@ private:
 	void V43Census(int32 OutAlive[4], int32& OutTotal) const;
 	// 🔴 v123 / docs/66 §3: 確認部屋の的。**試合と同じレベル・同じ生態ロジック**を使い、
 	//   近くへ寄せるだけ（別の「練習用 PE」を作らない = 見えが乖離しない）。
+	// 🔴 v134 / docs/67 §3.2-§3.3
+	void TickKingRift(float Dt);
+	void TickKingOnslaught(float Dt);
+	bool  bRiftOpen = false;
+	float RiftWaveT = 0.f;
+	int32 RiftWaveN = 0;
+	float OnslaughtT = 0.f;
+	int32 OnslaughtHits = 0;
+	float KingDoneAtSec = 0.f;
+	UPROPERTY() TObjectPtr<class UPointLightComponent> RiftEdgeLight = nullptr;
+
 	void SetupPracticeRoom();
 	void TickPracticeRoom(float Dt);
 	int32 PracRespawned = 0;

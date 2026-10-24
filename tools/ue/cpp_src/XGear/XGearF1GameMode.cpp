@@ -1330,7 +1330,9 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickV43(DeltaSeconds);          // 🔴 v43: 三幕の生態 + ラストゴールド + [ECON]（docs/43 §2）
 	TickRingClosure(DeltaSeconds);  // 🔴 v62 §3: 外縁封鎖（4:00 出現 → 3 段縮小 → 5:00 最小 → 降臨）
 	TickCrownbearer(DeltaSeconds);  // 🔴 v73 docs/62 §3: 中ボス 冠持ち（2:00〜3:00）
-	TickKingBoss(DeltaSeconds);     // 🔴 v62 §4: 王の降臨（5:00 = ラストゴールド置換 → ボス戦 → 6:00 帰還）
+	TickKingBoss(DeltaSeconds);
+	TickKingRift(DeltaSeconds);        // 🔴 v134 docs/67 §3.2 亜空間
+	TickKingOnslaught(DeltaSeconds);   // 🔴 v134 docs/67 §3.3 猛攻     // 🔴 v62 §4: 王の降臨（5:00 = ラストゴールド置換 → ボス戦 → 6:00 帰還）
 	if (!bKingReign)   // 王の治世中は PE/Guardian の生態を止める（フィールドから退去 = docs/58 §4a）
 	{
 		TickNests(DeltaSeconds);        // 🔴 v49 §3b: 巣の収斂（1:30 這い → 4:00 統合・[NEST]）
@@ -5173,6 +5175,7 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 	if (!bV62KingDone && T >= KingAt)
 	{
 		bV62KingDone = true;
+		KingDoneAtSec = T;   // 🔴 v134: 亜空間・猛攻の基準時刻
 		bV43LastGoldDone = true;   // ラストゴールドは出さない（置換）
 		bKingReign = true;
 		// アリーナ中央の地面 Z を実測（前提から導かず独立実測 = docs/05 §7）
@@ -5449,6 +5452,135 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 // 🔴 v62-4: **毎 tick の掃討**（一度きりでは湧き/リサイクルで再充填され、Guardian は別クラスで漏れた
 //   = 不合格1 の真因）。PE(AXGearMob)・**Guardian(AXGearWarden)**・Luna を持続的にゼロへ。
 //   王の宝珠の金 XL 捕獲 Mob（bKingOrbReward）と浮上輸送中は**残す**（王の獲物）。
+// ======== 🔴 v134 / docs/67 §3.2: 亜空間（ジャックポット）========================
+//   王の周囲に亜空間が開き、PE が波で大量に出現する。終盤の**逆転装置**。
+//   🔴 口は「穴」= **縁だけが光る**（面を光らせない / 球・円盤を置かない）。
+//      出現した PE の位置は**その縁の光**で読める（光源の法則）。
+//   PE は v132 の蟹歩きで出てくる（出現直後は動いているので位相が距離で進む）。
+void AXGearF1GameMode::TickKingRift(float Dt)
+{
+	using namespace XGearTuning;
+	if (!bV62KingDone || bV62KingReturned || !KingBoss.IsValid()) { return; }
+	const float T = SessionTime();
+	if (T < KingDoneAtSec + V134::RiftOpenAfterSec) { return; }
+
+	// ---- 口を開ける（一度だけ）----
+	if (!bRiftOpen)
+	{
+		bRiftOpen = true;
+		RiftWaveT = 0.f;
+		// 🔴 縁の光だけを置く（面は光らせない = §25z）。実ライトなので PE の足元が読める。
+		if (!RiftEdgeLight)
+		{
+			RiftEdgeLight = NewObject<UPointLightComponent>(this, TEXT("RiftEdge"));
+			RiftEdgeLight->SetupAttachment(GetRootComponent());
+			RiftEdgeLight->RegisterComponent();
+		}
+		RiftEdgeLight->SetWorldLocation(KingBoss->GetActorLocation()
+		                                - FVector(0.f, 0.f, 2.f * M2CM));
+		RiftEdgeLight->SetIntensity(V134::RiftEdgeLm);
+		RiftEdgeLight->SetAttenuationRadius(V134::RiftRadiusM * 1.6f * M2CM);
+		RiftEdgeLight->SetLightColor(FLinearColor(0.55f, 0.35f, 1.0f).ToFColor(true));
+		RiftEdgeLight->SetCastShadows(false);
+		Announce(2, TEXT("亜空間が開いた — 獲物が溢れ出す"));
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[RIFT] 亜空間が開いた t=%.0fs（半径 %.0fm / 1 波 %d 体 / 間隔 %.0fs / 上限 %d 波）"
+		            " — 🔴 口は**穴**（縁だけが光る・球や円盤は置かない）"),
+		       T, V134::RiftRadiusM, V134::RiftWaveN, V134::RiftWaveSec, V134::RiftWaveMax);
+	}
+
+	// ---- 波で湧かせる ----
+	RiftWaveT -= Dt;
+	if (RiftWaveT > 0.f || RiftWaveN >= V134::RiftWaveMax) { return; }
+	RiftWaveT = V134::RiftWaveSec;
+	++RiftWaveN;
+	const FVector C = KingBoss->GetActorLocation();
+	int32 Spawned = 0;
+	for (int32 i = 0; i < V134::RiftWaveN; ++i)
+	{
+		const float Ang = 2.f * PI * float(i) / float(V134::RiftWaveN)
+		                  + float(RiftWaveN) * 0.37f;   // 波ごとに位相をずらす
+		const float R = V134::RiftRadiusM * FMath::FRandRange(0.55f, 1.0f) * M2CM;
+		FVector L = C + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * R;
+		// 接地（v47 §3-2 と同法: 浮遊・埋没を作らない）
+		FHitResult H;
+		FCollisionObjectQueryParams OQ(ECC_WorldStatic);
+		if (GetWorld()->LineTraceSingleByObjectType(
+				H, L + FVector(0, 0, 3000.f), L - FVector(0, 0, 3000.f), OQ))
+		{
+			L.Z = H.Location.Z;
+		}
+		int32 Alive[4], Total = 0;
+		V43Census(Alive, Total);
+		int32 Cls = 1;
+		float Def = -1e9f;
+		for (int32 c = 3; c >= 0; --c)
+		{
+			const float D = V43::Comp[V43CurrentAct()][c] * float(Total) - float(Alive[c]);
+			if (D > Def + 0.01f) { Def = D; Cls = c; }
+		}
+		const FString Key = V43PickSpecies(Cls);
+		const FTransform Tf(FRotator::ZeroRotator, L);
+		if (AXGearMob* M = GetWorld()->SpawnActorDeferred<AXGearMob>(
+				AXGearMob::StaticClass(), Tf, nullptr, nullptr,
+				ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn))
+		{
+			M->ModelKey = Key;
+			M->FinishSpawning(Tf);
+			M->RespecModel(Key, &L);
+			++Spawned;
+		}
+	}
+	int32 Alive2[4], Tot2 = 0;
+	V43Census(Alive2, Tot2);
+	XGearData::FRec(TEXT("rift"))
+		.Add(TEXT("wave"), RiftWaveN).Add(TEXT("spawned"), Spawned)
+		.Add(TEXT("alive"), Tot2).Add(TEXT("t"), T)
+		.Emit();
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[RIFT] 第 %d 波 — %d 体が亜空間から出現（場の PE 総数 **%d**）t=%.0fs"),
+	       RiftWaveN, Spawned, Tot2, T);
+}
+
+// ======== 🔴 v134 / docs/67 §3.3: 猛攻 ==========================================
+//   🔴 **攻撃そのものでは死なない。** 与えるのは**揺れ（v131）とデバフ**だけで、
+//      HP は 1 も削らない。動けなくなった機体が既存の経路（視線 8s → 執行）で執行される。
+//      = 猛攻は**執行への導線**であって死因ではない（docs/67 §0 / docs/02 §6.0）。
+void AXGearF1GameMode::TickKingOnslaught(float Dt)
+{
+	using namespace XGearTuning;
+	if (!bV62KingDone || bV62KingReturned || !KingBoss.IsValid()) { return; }
+	const float T = SessionTime();
+	if (T < KingDoneAtSec + V134::OnslaughtFromSec) { return; }
+	OnslaughtT -= Dt;
+	if (OnslaughtT > 0.f) { return; }
+	OnslaughtT = V134::OnslaughtIntervalSec;
+
+	const FVector C = KingBoss->GetActorLocation();
+	int32 NHit = 0;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearPawn* P = *It;
+		if (!P || P->IsDying() || P->IsImmune()) { continue; }
+		const float D = FVector::Dist2D(P->GetActorLocation(), C) / M2CM;
+		if (D > V134::OnslaughtRadiusM) { continue; }
+		// 🔴 HP は触らない。**揺れ + 減速**のみ（v131 の語彙を使う）。
+		P->ApplyImpactShake(int32(V131::EImpact::Semtex),
+		                    (P->GetActorLocation() - C), TEXT("王の猛攻"));
+		P->ApplyTurfSlow(V134::OnslaughtSlowMul, V134::OnslaughtSlowSec, TEXT("王の猛攻"));
+		++NHit;
+		++OnslaughtHits;
+	}
+	if (NHit > 0)
+	{
+		XGearData::FRec(TEXT("onslaught"))
+			.Add(TEXT("t"), T).Add(TEXT("hit"), NHit)
+			.Add(TEXT("total"), OnslaughtHits)
+			.Add(TEXT("hpdelta"), 0.f)   // 🔴 HP は常に 0（反例の一次情報）
+			.Emit();
+	}
+}
+
 void AXGearF1GameMode::KingBanish()
 {
 	int32 NPe = 0, NGuard = 0;
