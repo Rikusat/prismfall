@@ -22,7 +22,12 @@ class XGEAR5_API AXGearF1GameMode : public AXGearVSGameMode
 
 public:
 	// 🔴 v137 / docs/56 §5.13: 亜空間を確認部屋から呼ぶ（王の刻を待たない）
+	// 🔴 v140: 「今開いているか」は**瞬間値**なので観測量に向かない
+	//   （v140 実測: [RIFT] は開いたのに 3.0s 後の再判定で 0→0 = 窓を外した）。
+	//   → **開いた回数**（単調増加）を観測量にする。取りこぼしが原理的に起きない。
+	int32 RiftOpenedCount = 0;
 	void PracticeOpenRift();
+	void PracticeSpawnExtra(int32 E, class AXGearPawn* Me);   // 🔴 v140 docs/66 §4
 	bool IsRiftOpen() const { return bRiftOpen && RiftOpenK > 0.05f; }
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;

@@ -1,0 +1,257 @@
+# -*- coding: utf-8 -*-
+"""xgear_gate_table.py — 🔴 v140 §2: ゲート表を**ログから生成する**（手で書かない）。
+
+  由来 = docs/56 §5.15。v139 で CC が `[GEARAXIS] ✅ ALL PASS（9/9）` を
+  **測る前に**報告へ書いた（そのランでは GEARAXIS が 1 行も出ていなかった）。
+  結果は偶然合っていたが、書いた時点で根拠が無かった。
+  → 表を**人間が書く余地をなくす**。この道具の出力をそのまま貼る。
+
+  🔴 出力は 3 値:
+     ✅ 合格 / ❌ 不合格 / 🔴 未測定（該当行が 0 行 = そもそも測っていない）
+
+  🔴 「未測定」を独立の値にしたことが本体である。
+     従来の表は ✅ か ❌ の 2 値だったので、**測っていないものが ✅ に化けた**
+     （docs/56 類型D「対象 0 件の合格」の、測定そのものが無い版）。
+
+  🔴 不在で合格するゲート（例: [SCALEFAIL] が 0 件）は、**証人（witness）**を要求する。
+     「無い」は「測っていない」と**原理的に区別できない**ため、
+     その検査が走ったことを示す別の行が無ければ 🔴 未測定 とする。
+
+使い方:
+    py -3 tools/xgear_gate_table.py                      # 既定のログ
+    py -3 tools/xgear_gate_table.py --log A.log --also tool_out.txt
+    py -3 tools/xgear_gate_table.py --drop gearaxis      # 陰性対照（行を 1 つ消す）
+"""
+import argparse
+import io
+import json
+import os
+import re
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+ROOT = os.path.dirname(os.path.abspath(os.path.dirname(__file__)))
+DEF_LOG = r'C:\UE\XGear5\Saved\Logs\XGear5.log'
+FLOORS = os.path.join(ROOT, 'data', 'gate_floors.json')
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# ゲート登録簿 — 🔴 ここだけが人間の書く場所。**結果は書かない。探し方だけ書く。**
+# ══════════════════════════════════════════════════════════════════════════
+#   find    : その行を見つける正規表現（1 行も当たらなければ 🔴 未測定）
+#   verdict : 当たった行から ✅/❌ を決める関数（None = 当たれば ✅）
+#   witness : 不在で合格する型のゲートが「検査が走った」ことを示す行
+#   floor   : data/gate_floors.json のキー（床と検出力を併記するため）
+def _num(m, i=1):
+    try:
+        return float(m.group(i))
+    except Exception:
+        return None
+
+
+def v_allpass(lines):
+    ok = any('ALL PASS' in l for l in lines)
+    ng = any(('FAIL' in l and 'ALL PASS' not in l) for l in lines)
+    if ng:
+        return False, 'FAIL を含む'
+    return ok, 'ALL PASS' if ok else '合否行が読めない'
+
+
+def v_zero(pat):
+    def f(lines):
+        vals = []
+        for l in lines:
+            m = re.search(pat, l)
+            if m:
+                vals.append(_num(m))
+        vals = [v for v in vals if v is not None]
+        if not vals:
+            return None, '数値が読めない'
+        mx = max(vals)
+        return (mx == 0), '最大 %g（0 が条件 / 標本 %d）' % (mx, len(vals))
+    return f
+
+
+def v_fps_min(th):
+    def f(lines):
+        vals = []
+        for l in lines:
+            for m in re.finditer(r'(\d+(?:\.\d+)?)\s*fps', l):
+                vals.append(float(m.group(1)))
+        if not vals:
+            return None, 'fps が読めない'
+        lo = min(vals)
+        return (lo >= th), '最小 %.1f fps（≥%g が条件 / 標本 %d）' % (lo, th, len(vals))
+    return f
+
+
+def v_prac_bar(lines):
+    """確認部屋の帯: registry 件数と描いた枠が一致すること（増加耐性）。"""
+    best = None
+    for l in lines:
+        m = re.search(r'registry\s*\**(\d+)\**.*?描いた枠\s*\**(\d+)\**', l)
+        if m:
+            best = (int(m.group(1)), int(m.group(2)), l)
+    if not best:
+        return None, '件数の対が読めない'
+    r, d, l = best
+    col = re.search(r'(\d+)\s*列\s*x\s*(\d+)\s*行', l)
+    shape = ('・%s列x%s行' % col.groups()) if col else ''
+    return (r == d), 'registry %d / 描いた枠 %d%s' % (r, d, shape)
+
+
+def v_prac_fire(lines):
+    """確認部屋のボタン: 押した品目が**観測量で**出ていること。
+
+    🔴 即時行は**暫定**であって合否ではない（遅れて出る品目がある）。
+       暫定を合否として読むと、再判定で出たものまで不合格に数える
+       （v140 で実際にそうなった）。→ 品目ごとに**最後の判定**だけを採る。
+    """
+    verdict = {}   # 品目 -> True/False（後の行が前の行を上書きする）
+    for l in lines:
+        m = re.search(r'\[PRACTICE\]\s*(発動|🔴 \*\*何も出なかった\*\*)\s*\*\*(.+?)\*\*', l)
+        if m:
+            verdict[m.group(2)] = (m.group(1) == '発動')
+            continue
+        # 遅延の確定行（暫定を上書きする）
+        m = re.search(r'\[PRACTICE\]\s*🔴\s*(.+?)\s*は押しても出ていません', l)
+        if m:
+            verdict[m.group(1)] = False
+            continue
+        m = re.search(r'\[PRACTICE\]\s*(.+?)\s*は即時には変化なし', l)
+        if m:
+            verdict.pop(m.group(1), None)   # 暫定を取り下げる（確定行を待つ）
+    fired = [k for k, v in verdict.items() if v]
+    dead = [k for k, v in verdict.items() if not v]
+    if not fired and not dead:
+        return None, '発火行が無い'
+    # TEST_SLOT は「出ないのが正しい」ので不合格に数えない（docs/56 §3-E）
+    real_dead = [d for d in dead if 'TEST_SLOT' not in d]
+    ok = (len(real_dead) == 0)
+    s = '発動 %d 件' % len(fired)
+    if dead:
+        s += ' / 出なかった %d 件（うち TEST_SLOT %d = 仕様）' % (
+            len(dead), len(dead) - len(real_dead))
+    if real_dead:
+        s += ' 🔴 ' + '・'.join(real_dead[:4])
+    return ok, s
+
+
+GATES = [
+    dict(key='gearaxis', title='機体の円盤軸', find=r'\[GEARAXIS\]',
+         verdict=v_allpass, floor='gearaxis.tilt'),
+    dict(key='nan', title='NaN リセット', find=r'NaNResets',
+         verdict=v_zero(r'NaNResets[:：]\s*(\d+)')),
+    dict(key='perfw', title='性能（絶対判定）', find=r'\[PERFW\]',
+         verdict=v_fps_min(60.0), floor='perf.fps'),
+    dict(key='prac_bar', title='確認部屋の帯（増加耐性）', find=r'\[PRACTICE-BAR\]',
+         verdict=v_prac_bar),
+    dict(key='prac_fire', title='確認部屋のボタン（押して出る）', find=r'\[PRACTICE\] (発動|🔴)',
+         verdict=v_prac_fire),
+    dict(key='tree', title='ツリー', find=r'\[TREE-CHK\]|\[TREE\].*(PASS|FAIL)',
+         verdict=v_allpass),
+    # 🔴 不在で合格する型 = 証人を要求する（「無い」≠「測っていない」）
+    dict(key='scalefail', title='機体スケール', find=r'\[SCALEFAIL\]',
+         absent_ok=True,
+         witness=r'\[FEAT\].*スロット正体|\[GEARSIZE\]',
+         witness_name='資産スロットの同定行'),
+]
+
+
+def load_floors():
+    try:
+        with io.open(FLOORS, encoding='utf-8') as f:
+            return json.load(f).get('floors', {})
+    except Exception:
+        return {}
+
+
+def run(sources, drop=None):
+    floors = load_floors()
+    text = []
+    for p in sources:
+        try:
+            with io.open(p, encoding='utf-8', errors='ignore') as f:
+                text.extend(f.read().splitlines())
+        except Exception as e:
+            print('  ⚠ 読めないログ: %s (%s)' % (p, e))
+    rows = []
+    for g in GATES:
+        lines = [l for l in text if re.search(g['find'], l)]
+        # 陰性対照: 指定のゲートの行を**消して**流す（= 未測定が出ることの確認）
+        if drop and drop == g['key']:
+            lines = []
+        if g.get('absent_ok'):
+            wit = [l for l in text if re.search(g['witness'], l)]
+            if not wit:
+                rows.append((g, '🔴 未測定',
+                             '証人（%s）が 0 行 = 検査が走った証拠が無い' % g['witness_name']))
+                continue
+            ok = (len(lines) == 0)
+            rows.append((g, '✅' if ok else '❌',
+                         '%d 件（0 が条件 / 証人 %d 行）' % (len(lines), len(wit))))
+            continue
+        if not lines:
+            rows.append((g, '🔴 未測定', '該当行が **0 行**'))
+            continue
+        ok, why = g['verdict'](lines)
+        if ok is None:
+            rows.append((g, '🔴 未測定', '%s（%d 行は在るが判定できない）' % (why, len(lines))))
+        else:
+            rows.append((g, '✅' if ok else '❌', why))
+    return rows, floors
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--log', default=DEF_LOG)
+    ap.add_argument('--also', nargs='*', default=[])
+    ap.add_argument('--drop', default=None, help='陰性対照: このゲートの行を消して流す')
+    a = ap.parse_args()
+
+    srcs = [a.log] + list(a.also)
+    rows, floors = run(srcs, a.drop)
+
+    W = 104
+    print('=' * W)
+    print('[GATE-TABLE] ゲート表（🔴 ログから生成 / 手で書かない = docs/56 §5.15）')
+    for s in srcs:
+        print('  ソース: %s' % s)
+    if a.drop:
+        print('  🔴 **陰性対照**: ゲート `%s` の行を消して流している' % a.drop)
+    print('=' * W)
+    print('  %-4s %-26s %-10s %s' % ('', 'ゲート', '判定', '根拠（ログから）'))
+    print('-' * W)
+    n_ok = n_ng = n_un = 0
+    for g, verd, why in rows:
+        if verd == '✅':
+            n_ok += 1
+        elif verd == '❌':
+            n_ng += 1
+        else:
+            n_un += 1
+        print('  %-4s %-26s %-10s %s' % ('', g['title'], verd, why))
+        fk = g.get('floor')
+        if fk and fk in floors:
+            f = floors[fk]
+            pw = f.get('power')
+            pw_s = ('検出力 %.1fx' % pw) if isinstance(pw, (int, float)) else '検出力 — （%s）' % (
+                '対照不要' if f.get('negative_control') == 'not_needed' else '未測定')
+            print('  %-4s %-26s %-10s   床 %.3f / しきい値 %s / %s'
+                  % ('', '', '', f.get('floor', 0.0),
+                     f.get('threshold'), pw_s))
+    print('-' * W)
+    print('  **分母 = %d ゲート**  ✅ %d / ❌ %d / 🔴 未測定 %d'
+          % (len(rows), n_ok, n_ng, n_un))
+    if n_un:
+        print('  🔴 **未測定が %d 件ある** — これは合格ではない。'
+              '走らせるか、表から落とす理由を書くこと（docs/56 §5.15）' % n_un)
+    print('[GATE-TABLE] %s' % ('❌ 不合格あり' if n_ng else
+                               ('🔴 未測定あり' if n_un else '✅ 全ゲート合格')))
+    print('=' * W)
+    return 1 if n_ng else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

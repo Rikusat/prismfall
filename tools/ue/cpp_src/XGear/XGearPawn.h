@@ -429,6 +429,10 @@ public:
 	void LogKsPriceTable(const TCHAR* Why) const;
 	// 🔴 v123 / docs/66 §4: 確認部屋の発動（**pt を消費しない**）。
 	//   TryFireTier を通さず、段 → 実体の対応だけを共有する（経済の判定を迂回する）。
+	// 🔴 v140: 遅れて出る品目の再判定（即時 0 を欠陥と書かないため）
+	TArray<int32> PracPendKind;
+	TArray<int32> PracPendBefore;
+	TArray<float> PracPendDue;
 	void PracticeFire(int32 Kind, const TCHAR* Why);
 	// 🔴 v123: 種別ごとの観測量（呼べたか ではなく **出たか**）
 	int32 PracticeEffectProbe(int32 Kind) const;

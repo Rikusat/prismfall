@@ -2582,11 +2582,13 @@ namespace V134
 	//   🔴 口は「**穴**」であって発光する球や円盤ではない（球体禁止・円盤禁止・§25z）。
 	//      → 暗い吸い込み + **縁だけが光る**（面を光らせない）。
 	constexpr float RiftOpenAfterSec = 20.f;  // 降臨完了から何秒後に開くか
-	// 🔴 v139 §4 裁定: 26m（直径 52m）では**縁が framing に入らない**。
-	//   しかも口が自機の 14m 先に開くと、半径 26m は自機を**内側に含んでしまい**、
-	//   「アリーナが裂け目の内側」になって意味が反転していた（実測で確認）。
-	//   → 半径 7m。縁が画面に収まり「穴」として読める。
-	constexpr float RiftRadiusM      = 7.f;   // 口の半径（縁が framing に入る大きさ）
+	// 🔴 v140 §0 裁定: **半径・箇所数の裁定は、亜空間の保留に伴い保留**。
+	//   下の 7m は**決定ではない**（見えが既定 off なので表示に効いていない）。
+	//   ⚪ ただし 26m へは戻さない — v139 で**自機が口の内側に入る**ことを実測した
+	//      （口は自機の 14m 先に開くので、半径 26m では 14 < 26 で内側になる）。
+	//      既知の欠陥へ戻すのは退行なので、保留中は 7m のまま置く。
+	//   再開時に決めること = 半径 6〜8m / 箇所数 3〜5 / 総流量は 1 波 8 体を箇所で割る。
+	constexpr float RiftRadiusM      = 7.f;   // 🔴 保留中の暫定値（裁定ではない）
 	constexpr int32 RiftWaveN        = 8;     // 1 波あたりの PE 体数
 	constexpr float RiftWaveSec      = 14.f;  // 波の間隔
 	constexpr int32 RiftWaveMax      = 6;     // 波の上限（= 最大 48 体の追加）
@@ -2617,7 +2619,12 @@ namespace V134
 	// 🔴 v138: 高度は切り分けで**無関係**と判明（0.35 でも 2.60 でも同じ見え）。
 	//   床の穴として読ませる v135 の裁定どおり地面のすぐ上へ戻す。
 	constexpr float RiftAltM      = 0.35f;  // 口の高度 = 地面のすぐ上
-	constexpr float RiftGroundLm  = 1200.f; // v139 切り分け: 白飛びの容疑で 9000 -> 1200
+	// 🔴 v140 §0 裁定: **1200 は決めない**（v139 は切り分けで動かしただけで裁定ではない）。
+	//   要件は値ではなく **「PE が読めることを亜空間の光に依存させない」** こと
+	//   = PE 自身の光と場の光だけで読めていること。
+	//   → 見えが既定 off になった今、試合は**この光が無い状態で回る**ので、
+	//     依存が残っていれば PE が読めなくなって露見する（= 本版で測る）。
+	constexpr float RiftGroundLm  = 1200.f; // 🔴 保留中の暫定値（裁定ではない / RiftLook 1 の時だけ効く）
 	constexpr float RiftGroundRM  = 34.f;   // 同・到達半径[m]
 
 	// ---- 猛攻 ----
@@ -2728,11 +2735,13 @@ namespace V123
 	constexpr float PracBarXFrac     = 0.014f;  // 左端からの余白
 	constexpr float PracBarYFrac     = 0.185f;  // 上端から（上段 HUD の下）
 	constexpr float PracBarWFrac     = 0.112f;  // 列の幅
-	constexpr float PracBarHFrac     = 0.600f;  // 列の高さ
+	// 🔴 v140: 品目が 9 → 11〜12 件に増えたので列を伸ばす（docs/65 §1.2 増加耐性）。
+	//   生成器が **registry 11 / 描いた枠 9** を捕まえた = 2 件が**押せなかった**。
+	constexpr float PracBarHFrac     = 0.760f;  // 列の高さ
 	// 🔴 セル最小幅を**列幅とほぼ同じ**にすることで Cols=1（= 縦 1 列）になる。
 	//   件数が増えたら行が増え、入り切らなければページへ送られる（増加耐性は不変）。
 	constexpr float PracCellMinWFrac = 0.105f;
-	constexpr float PracCellMinHFrac = 0.062f;
+	constexpr float PracCellMinHFrac = 0.055f;  // 🔴 v140: 12 行まで入る高さ
 	constexpr float PracStatusYFrac  = 0.150f;  // 発動中の状態行（上部中央）
 	constexpr float PracTargetRM     = 26.f;    // 的を置く半径[m]（近い = 照射が框に入る）
 	constexpr int32 PracDummyN       = 4;       // ダミー機体の数

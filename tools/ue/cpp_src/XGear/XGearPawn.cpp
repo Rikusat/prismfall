@@ -47,6 +47,9 @@
 #include "XGearCaptureDrone.h"   // v39 §2: バルーン被弾リグ（ドローンの的座標を読む）
 #include "XGearItemPickup.h"     // v84 §2: 空中アイテムへ照準を向ける検証リグ
 #include "XGearSemtex.h"
+#include "XGearKing.h"          // 🔴 v140: 王の宝珠（確認部屋の品目）
+#include "XGearCrownbearer.h"   // 🔴 v140: 中ボス
+#include "XGearLunaMater.h"     // 🔴 v140: ルナ・マータ
 #include "XGearMashProj.h"   // v48 §4: マッシュ弾
 #include "XGearHUD.h"   // v48.1 不具合54 リグ
 #include "XGearGearSelectWidget.h"   // v48.1 不具合54 リグ
@@ -825,9 +828,60 @@ int32 XGearKsRecommendFor(const FString& ProfileId)
 int32 XGearKsKindNEff()
 {
 	extern int32 XGearKsKind8Enabled();
-	// 🔴 v137: 亜空間（8 番目の添字 = 9 種目）を部屋で押せるようにする。
-	//   試合のストアには出ない（TEST_SLOT と同じく検査/確認用の枠）。
-	return XGearKsKind8Enabled() ? 9 : V113::KsKindN;
+	// 🔴 v140: 亜空間をここから**外した**。v137 で種別 8 に足したため、
+	//   確認部屋だけに置きたいものが**ストアにも出ていた**（経済の品目ではない）。
+	//   → 確認部屋の品目は `XGearPracItemN()`（別の登録簿）が持つ。
+	return XGearKsKind8Enabled() ? 8 : V113::KsKindN;
+}
+
+// ══════════ 🔴 v140 / docs/66 §4: 確認部屋の**品目**登録簿 ══════════
+// 🔴 キルストリーク種別（= 経済に属し、ストアに並び、pt を持つ）とは**別の登録簿**。
+//   v137 で亜空間を種別 8 として足したところ、**ストアにも並んでしまった**。
+//   王の刻の要素（宝珠・ルナ）や中ボスは「買うもの」ではないので、
+//   種別の列に混ぜると**登録簿の意味が壊れる**（件数を 1 つの数で持てなくなる）。
+// 🔴 docs/65 §1.2「件数を決め打ちしない」: 部屋の件数は **種別数 + 追加品目数**で、
+//   どちらが増えても列は同じ式で伸びる（固定 px も固定件数も置かない）。
+const TCHAR* XGearKsTierName(int32 K);   // 下で定義（登録簿がこの上にあるため前方宣言）
+const TCHAR* XGearKsTierDesc(int32 K);
+
+int32 XGearPracExtraN() { return 4; }   // 亜空間 / 中ボス / 王の宝珠 / ルナ・マータ
+
+const TCHAR* XGearPracExtraName(int32 E)
+{
+	switch (E)
+	{
+	case 0: return TEXT("亜空間");
+	case 1: return TEXT("中ボス（冠持ち）");
+	case 2: return TEXT("王の宝珠");
+	case 3: return TEXT("ルナ・マータ");
+	default: return TEXT("(未定義)");   // v106 の教訓: default に実体の名を置かない
+	}
+}
+
+const TCHAR* XGearPracExtraDesc(int32 E)
+{
+	switch (E)
+	{
+	case 0: return TEXT("王の亜空間を開く（機構のみ / 見えは既定 off = v140 §0）");
+	case 1: return TEXT("冠持ちが出る。冠の欠片 3 つを撃って剥がす");
+	case 2: return TEXT("王が降り、宝珠が回る。3 発で割ると落ちる");
+	case 3: return TEXT("王の視線に捕まった状態。上空から泳いで追ってくる");
+	default: return TEXT("");
+	}
+}
+
+int32 XGearPracItemN() { return XGearKsKindNEff() + XGearPracExtraN(); }
+
+const TCHAR* XGearPracItemName(int32 I)
+{
+	const int32 NK = XGearKsKindNEff();
+	return (I < NK) ? XGearKsTierName(I) : XGearPracExtraName(I - NK);
+}
+
+const TCHAR* XGearPracItemDesc(int32 I)
+{
+	const int32 NK = XGearKsKindNEff();
+	return (I < NK) ? XGearKsTierDesc(I) : XGearPracExtraDesc(I - NK);
 }
 
 const TCHAR* XGearKsTierDesc(int32 K)
@@ -842,7 +896,6 @@ const TCHAR* XGearKsTierDesc(int32 K)
 	case 5: return TEXT("上空を旋回し、敵 1 体を照らし続ける（索敵のみ）");
 	case 6: return TEXT("地を這って追い、絡みつく。移動だけ止める（撃てる）");
 	case 7: return TEXT("増加耐性の検査用の空き枠。中身は無い（v124 §0 裁定）");
-	case 8: return TEXT("王の亜空間を開く。PE が明るい内側を背にした影として出る");
 	default: return TEXT("");
 	}
 }
@@ -867,8 +920,6 @@ const TCHAR* XGearKsTierName(int32 K)
 	//   名前も「それらしい」ものにしない（TEST_SLOT と読んで分かる名にする）。
 	//   v106 の教訓により default には落とさない（足したものは自分の名を持つ）。
 	case 7: return TEXT("TEST_SLOT");
-	// 🔴 v137 / docs/56 §5.13: 亜空間を部屋から呼ぶ（王の刻を待たない）
-	case 8: return TEXT("亜空間");
 	default: return TEXT("(未定義)");
 	}
 }
@@ -4444,7 +4495,7 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 				//   （フレームが飛ぶと Step が 6→8 に跳ね、`Step < N` が偽になる）。
 				//   数え落ちは「対象 0 件の ✅」と同じ型なので、**自分で 1 つずつ数える**。
 				PracRigT += Dt;
-				if (PracRigT >= 1.2f && PracRigStep + 1 < XGearKsKindNEff())
+				if (PracRigT >= 1.2f && PracRigStep + 1 < XGearPracItemN())
 				{
 					PracRigT = 0.f;
 					++PracRigStep;
@@ -4454,12 +4505,35 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 					bRigPracClick = true;
 					UE_LOG(LogTemp, Warning,
 					       TEXT("[PRACTICE-RIG] %d/%d 種目 **%s** をホバーしてクリック"),
-					       PracRigStep + 1, XGearKsKindNEff(), XGearKsTierName(PracRigStep));
+					       PracRigStep + 1, XGearPracItemN(), XGearPracItemName(PracRigStep));
 				}
+			}
+			// 🔴 v140: 遅れて出る品目の**再判定**（PracticeFire が積んだもの）
+			for (int32 i = PracPendDue.Num() - 1; i >= 0; --i)
+			{
+				if (GetWorld()->GetTimeSeconds() < PracPendDue[i]) { continue; }
+				const int32 PK = PracPendKind[i];
+				const int32 Now = PracticeEffectProbe(PK);
+				const bool bLate = (Now > PracPendBefore[i]);
+				if (bLate)
+				{
+					++PracticeFired;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[PRACTICE] 発動 **%s**（遅延判定 / 観測量 %d→%d）"),
+					       XGearPracItemName(PK), PracPendBefore[i], Now);
+				}
+				else
+				{
+					UE_LOG(LogTemp, Error,
+					       TEXT("[PRACTICE] 🔴 %s は押しても出ていません"
+					            "（3.0s 猶予のうえで観測量 %d→%d / docs/66 §4 未達）"),
+					       XGearPracItemName(PK), PracPendBefore[i], Now);
+				}
+				PracPendKind.RemoveAt(i); PracPendBefore.RemoveAt(i); PracPendDue.RemoveAt(i);
 			}
 			if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) || bRigPracClick)
 			{
-				if (PracticeHover >= 0 && PracticeHover < XGearKsKindNEff())
+				if (PracticeHover >= 0 && PracticeHover < XGearPracItemN())
 				{
 					PracticeFire(PracticeHover, bRigPracClick ? TEXT("検証リグ") : TEXT("クリック"));
 				}
@@ -9293,6 +9367,39 @@ int32 AXGearPawn::PracticeEffectProbe(int32 Kind) const
 		for (TActorIterator<AActor> It(const_cast<UWorld*>(W), C); It; ++It) { ++N; }
 		return N;
 	};
+	// ══════ 🔴 v140: **追加品目を先に捌く**（種別の switch より前）══════
+	//   ⚠ 当初は switch の後ろに置いていたが、switch の `case 7:`（TEST_SLOT）が
+	//     **添字 7 に来た亜空間を先に捕まえて 0 を返していた**。
+	//     = `bExpectEffect = (K != 7)` と**同じ誤り**（添字のべた書き）が 2 箇所にあった。
+	//     どちらも docs/56 §5.15 の生成器が「出ていない」として捕まえた。
+	//   → 🔴 **登録簿を分けたら、添字で分岐している箇所を全部洗う**こと。
+	const int32 NKindP = XGearKsKindNEff();
+	if (Kind >= NKindP)
+	{
+		const int32 EIdx = Kind - NKindP;
+		switch (EIdx)
+		{
+		case 0:   // 亜空間: 🔴 **開いた回数**（瞬間値ではない = v140 の窓外しの是正）
+			if (const AXGearF1GameMode* G8 = AXGearF1GameMode::Get(GetWorld()))
+			{
+				return G8->RiftOpenedCount;
+			}
+			return 0;
+		case 1: return CountOf(AXGearCrownbearer::StaticClass());
+		case 2:
+		{
+			// 🔴 v140 / docs/61: 冠の欠片と**同じクラス**なので host で分ける。
+			int32 NOrb = 0;
+			for (TActorIterator<AXGearKingOrb> It(GetWorld()); It; ++It)
+			{
+				if (It->IsKingOrb()) { ++NOrb; }
+			}
+			return NOrb;
+		}
+		case 3: return CountOf(AXGearLunaMater::StaticClass());
+		default: return 0;
+		}
+	}
 	switch (Kind)
 	{
 	case 0: return BladeMeleeCd > 0.f ? 1 : 0;              // 薙ぎ払いが走れば CD が立つ
@@ -9310,21 +9417,16 @@ int32 AXGearPawn::PracticeEffectProbe(int32 Kind) const
 	//   確認部屋のプローブは「増えたか」で判定するため、ここは必ず「出なかった」になる。
 	//   それが正しい（空き枠が何かを出したら、そちらが欠陥）。
 	case 7: return 0;
-	// 亜空間は GameMode 側の状態なので、観測量は「開いたか」を GameMode から読む
-	case 8:
-		if (const AXGearF1GameMode* G8 = AXGearF1GameMode::Get(GetWorld()))
-		{
-			return G8->IsRiftOpen() ? 1 : 0;
-		}
-		return 0;
-	default: return 0;
+	default: break;
 	}
+	return 0;
 }
 
 void AXGearPawn::PracticeFire(int32 Kind, const TCHAR* Why)
 {
 	using namespace XGearTuning;
-	const int32 K = FMath::Clamp(Kind, 0, XGearKsKindNEff() - 1);
+	const int32 K = FMath::Clamp(Kind, 0, XGearPracItemN() - 1);
+	const int32 NKind = XGearKsKindNEff();
 
 	// 🔴 確認部屋は**経済を迂回する**（docs/66 §4）。pt を迂回するだけでなく、
 	//   「拾っていないと使えない」前提も迂回する — でないとマッシュは永久に出ない。
@@ -9344,7 +9446,20 @@ void AXGearPawn::PracticeFire(int32 Kind, const TCHAR* Why)
 	if (K == 3)           { GunT = 0.f; }
 
 	const int32 Before = PracticeEffectProbe(K);
-	SpawnTierEntity(K, TEXT("確認部屋"));
+	// 🔴 v140: 品目が種別を超えたら**確認部屋の追加品目**（GameMode が持つ）。
+	//   SpawnTierEntity に 8 以上を渡すと黙って既定へ落ちる（= 無言で別物が出る）ので、
+	//   ここで経路を分ける。どちらの経路も**観測量の前後**で判定する点は同じ。
+	if (K >= NKind)
+	{
+		if (AXGearF1GameMode* GMx = AXGearF1GameMode::Get(GetWorld()))
+		{
+			GMx->PracticeSpawnExtra(K - NKind, this);
+		}
+	}
+	else
+	{
+		SpawnTierEntity(K, TEXT("確認部屋"));
+	}
 	const int32 After = PracticeEffectProbe(K);
 	const bool bOut = (After > Before);
 	if (bOut) { ++PracticeFired; }
@@ -9353,16 +9468,32 @@ void AXGearPawn::PracticeFire(int32 Kind, const TCHAR* Why)
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[PRACTICE] %s **%s**（%s / pt は消費しない = %.2fpt のまま / 観測量 %d→%d）"),
 	       bOut ? TEXT("発動") : TEXT("🔴 **何も出なかった**"),
-	       XGearKsTierName(K), Why, KsPtCur, Before, After);
+	       XGearPracItemName(K), Why, KsPtCur, Before, After);
 	// 🔴 v124: TEST_SLOT（8 種目）は**実体を出さないのが正しい**ので 🔴 を出さない。
 	//   ここで一律に Error を出すと「空き枠が仕様どおり空である」ことを欠陥として報告してしまう
 	//   = docs/56 §3-E「正しい物を違反と呼ぶ」。期待値を持たせて切り分ける。
-	const bool bExpectEffect = (K != 7);
+	// 🔴 v140: 「出ないのが正しい」のは **TEST_SLOT だけ**。
+	//   ⚠ ここは `K != 7` と**添字をべた書き**していて、v140 で登録簿を分けた結果
+	//     **亜空間が添字 7 に来て TEST_SLOT 扱いされた**（= 出ていないのに仕様扱いで
+	//     黙殺され、再判定にも載らなかった）。docs/56 §5.15 の生成器が捕まえた。
+	//   → 添字ではなく**名前**で判定する（登録簿が動いても追従する）。
+	const bool bExpectEffect = (FString(XGearPracItemName(K)) != TEXT("TEST_SLOT"));
 	if (!bOut && bExpectEffect)
 	{
-		UE_LOG(LogTemp, Error,
-		       TEXT("[PRACTICE] 🔴 %s は押しても出ていません（docs/66 §4「7 種すべて」未達）"),
-		       XGearKsTierName(K));
+		// ══════ 🔴 v140: **即時に 🔴 と書かない。遅れて出るものがある** ══════
+		//   v140 の初回実測で亜空間と王の宝珠が「出なかった」と報告されたが、
+		//   どちらも**同じフレームには出ない**ものだった
+		//   （亜空間は次の Tick で開き、宝珠は王の降臨フェーズで湧く）。
+		//   = 欠陥ではなく**観測の窓が効果の遅れに合っていなかった**
+		//     （docs/56 §5.10「標本は周期を解像できること」の遅延版）。
+		//   → 猶予を置いて**もう一度測り**、そこで初めて合否を決める。
+		PracPendKind.Add(K);
+		PracPendBefore.Add(Before);
+		PracPendDue.Add(GetWorld()->GetTimeSeconds() + 3.0f);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRACTICE] %s は即時には変化なし → **3.0s 後に再判定**"
+		            "（遅れて出るものがあるため / 合否はそのときに決める）"),
+		       XGearPracItemName(K));
 	}
 	else if (!bOut)
 	{

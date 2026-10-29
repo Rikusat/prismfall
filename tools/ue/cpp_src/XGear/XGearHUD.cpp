@@ -7,6 +7,9 @@
 extern const TCHAR* XGearKsTierName(int32 K);
 // 🔴 v123 / docs/66 §4: 種別の実効件数（8 種目の有無を含む単一真実源）
 extern int32 XGearKsKindNEff();
+extern int32 XGearPracItemN();            // 🔴 v140: 確認部屋の品目数
+extern const TCHAR* XGearPracItemName(int32 I);
+extern const TCHAR* XGearPracItemDesc(int32 I);
 extern const TCHAR* XGearKsTierDesc(int32 K);   // v92 / docs/64 §4(b): 一行の効果説明
 extern int32 XGearStoreSynthN();                // v113 / docs/65 §1.2: 合成件数（0=実件数）
 
@@ -1623,7 +1626,9 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 	UFont* FS = GEngine->GetSmallFont();
 	UFont* FM = GEngine->GetMediumFont();
 
-	const int32 NReal = XGearKsKindNEff();
+	// 🔴 v140: 部屋は**品目**登録簿から引く（種別 + 追加品目）。
+	//   ストアは従来どおり種別だけを並べる = 登録簿が分かれた。
+	const int32 NReal = XGearPracItemN();
 	const int32 Synth = XGearStoreSynthN();          // 合成件数（0 = 実件数）
 	const int32 N = (Synth > 0) ? Synth : NReal;
 
@@ -1633,8 +1638,14 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 	const float BandH = SH * V123::PracBarHFrac;
 	const float BX = SW * V123::PracBarXFrac;
 	const float BY = SH * V123::PracBarYFrac;
+	// 🔴 v140: Focus に**今指している品目**を渡す（従来は -1 = 常に 1 ページ目）。
+	//   件数が増えてページが割れると、2 ページ目の品目は**存在するのに押せない**
+	//   （docs/56 類型B「在る ≠ 届く」）。生成器が registry 11 / 枠 9 で検出した。
+	//   リグのホバーも人のホバーも同じ変数を通すので、どちらでもページが追う。
+	const int32 Focus = (P->PracRigHover >= 0) ? P->PracRigHover
+	                    : (P->PracticeHover >= 0 ? P->PracticeHover : -1);
 	const FXGearGrid G = XGearLayoutGrid(N, BandW, BandH, SW * V123::PracCellMinWFrac,
-	                                     SH * V123::PracCellMinHFrac, -1);
+	                                     SH * V123::PracCellMinHFrac, Focus);
 
 	// 🔴 v123: 帯の出現は**漸増**させる（docs/65 §3.1 ポップ検査）。
 	//   入室の 1 フレームで全部出ると「出た」ではなく「割り込んだ」に見える。
@@ -1700,7 +1711,7 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 		//   痩せても「何のボタンか」が消えないようにする = 増加耐性の一部）。
 		const float GRad = FMath::Min(IW * 0.30f, IH * 0.42f);
 		float TW2 = 0.f, TH2 = 0.f;
-		const FString Nm = XGearKsTierName(Kind);
+		const FString Nm = XGearPracItemName(Kind);
 		GetTextSize(Nm, TW2, TH2, FS);
 		const float GCx = CX + Pad + GRad + IW * 0.04f;
 		const bool bNameFits = (TW2 <= IW - (GRad * 2.f + IW * 0.10f));

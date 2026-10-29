@@ -40,6 +40,12 @@ public:
 	void InitShard(class AXGearCrownbearer* InCrown, UStaticMesh* Crystal, bool bKeepMaterial,
 	               float InPhaseDeg, float InVPhaseDeg, float InRadiusM);
 	bool IsLive() const { return bLive && !bBroken; }
+	// 🔴 v140 / docs/61: **同じクラスで別物**（王の宝珠 ↔ 冠の欠片）。
+	//   v140 の確認部屋で、冠の欠片 3 個を「王の宝珠 3 個」と数えて
+	//   「宝珠が出ていない（3→3）」という**偽の 🔴** を作った（docs/56 類型C 種別の合算）。
+	//   → host で区別できるようにする。数えるときは必ずどちらかを指定すること。
+	bool IsShard() const { return Crown.IsValid(); }
+	bool IsKingOrb() const { return King.IsValid(); }
 	FVector OrbLoc() const { return GetActorLocation(); }
 	float HitRM() const;
 	// ショット命中。HP を 1 減らし、0 になったら true（= 割れた）。
@@ -72,6 +78,10 @@ public:
 	AXGearKing();
 	// CenterGround = アリーナ中央の地面。SkyAltM から降臨し HoverAltM でホバー。
 	static AXGearKing* SpawnKing(UWorld* W, const FVector& CenterGround);
+	// 🔴 v140: 確認部屋は**前提を迂回する**（pt・拾得の迂回と同じ原則 = docs/66 §4）。
+	//   降臨は 30s かかるので、押してから宝珠が見えるまで 30s 待つことになる。
+	//   試合側の降臨には触れていない（部屋からの入口だけが飛ばす）。
+	void PracticeSkipDescent();
 	void BeginReturn();                 // 6:00: 天へ戻る（蓋が閉じる）
 	// 🔴 v62-13 §2: 王本体の発現の注視カメラ（寄り）。1 回目（降臨の告知）は撤廃した。
 	void StartBossRevealCam();
@@ -95,6 +105,9 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	void SpawnOrbs();
+	// (v140 の PracticeSkipDescent は public 側へ)（pt・拾得の迂回と同じ原則 = docs/66 §4）。
+	//   降臨は 30s かかるので、押してから宝珠が見えるまで 30s 待つことになる。
+	//   試合側の降臨には触れていない（部屋からの入口だけが飛ばす）。
 	void UpdateGaze(float Dt);          // 高速巡回 → mark → 猶予 → 王自身が執行
 	void ExecuteMarked();               // 光条による焼灼（ExecuteKill 流用）
 

@@ -320,6 +320,16 @@ void AXGearKing::BeginPlay()
 	GazeLoc = CenterGroundW;
 }
 
+void AXGearKing::PracticeSkipDescent()
+{
+	if (Phase != EKingPhase::Descend) { return; }
+	Phase = EKingPhase::Boss;
+	PhaseT = 0.f;
+	SpawnOrbs();
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PRACTICE] 王の降臨 30s を飛ばして**ボス相**へ（確認部屋は前提を迂回する）"));
+}
+
 void AXGearKing::SpawnOrbs()
 {
 	if (bOrbsSpawned) { return; }

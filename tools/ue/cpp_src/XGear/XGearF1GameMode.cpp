@@ -162,10 +162,17 @@ static FAutoConsoleVariableRef CVarXGearRiftDiag(
 	TEXT("xgear.RiftDiag"), GXGearRiftDiag,
 	TEXT("v138: 裂け目を既知良好な不透明材で描く（1=切り分け / 0=製品）"), ECVF_Cheat);
 
-static int32 GXGearRiftLook = 1;
+// 🔴 v140 §0 裁定（Ric）: **亜空間のビジュアルを既定 off にする。機構は残す。**
+//   v135〜v139 の 5 版で「何が写っているか」すら名指しできず、その間に
+//   確認部屋 6 件と v131/v132 の実走判定が溜まり続けた（= 滞留の原因になった）。
+//   🔴 止めるのは**見えだけ**。湧き・経済の逆転・性能は**一切触っていない**
+//      （機構が動いていることは v134 で実測済み: 186 発で HP 変化 0・下位 +689）。
+//   再開条件 = 実走の滞留が解け、Ric が「穴が見たい」と言ったとき。
+//   ⚪ `xgear.RiftLook 1` で**いつでも戻せる**（消していない = 撤去ではなく既定の変更）。
+static int32 GXGearRiftLook = 0;
 static FAutoConsoleVariableRef CVarXGearRiftLook(
 	TEXT("xgear.RiftLook"), GXGearRiftLook,
-	TEXT("v135/docs67 §3.2: 亜空間の意匠（1=既定 / 0=切る = 三検査の陰性対照）"), ECVF_Cheat);
+	TEXT("v140 §0: 亜空間の意匠（0=既定 off〔機構は動く〕 / 1=見えを出す）"), ECVF_Cheat);
 
 static float GXGearPracticeT = 0.f;
 static FAutoConsoleVariableRef CVarXGearPracticeT(
@@ -4644,6 +4651,41 @@ void AXGearF1GameMode::SetupPracticeRoom()
 		++NDummy;
 	}
 
+	// ---- ③ 🔴 v140: 拾得物を部屋に湧かせる（turfball / セムテックス）----
+	//   🔴 ボタンにしない（Ric 裁定 v137 [Q]2 ②）= 「拾って使う」が本来の動線。
+	//   ボタンで出すと**拾得の前提そのもの**が検証できない。
+	FActorSpawnParameters PSP;
+	PSP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	int32 NTurf = 0, NSmtx = 0;
+	for (int32 i = 0; i < 2; ++i)
+	{
+		// 自機の正面・手前（拾いに行ける距離 = 歩いて 1〜2 秒）
+		const float A = BaseYaw + FMath::Lerp(-FanRad * 0.35f, FanRad * 0.35f, float(i));
+		const FVector P2 = C + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * (9.f * M2CM);
+		if (AXGearTurfBall* TB = GetWorld()->SpawnActor<AXGearTurfBall>(
+				AXGearTurfBall::StaticClass(), P2 + FVector(0, 0, 1.2f * M2CM),
+				FRotator::ZeroRotator, PSP))
+		{
+			bool bOk = false;
+			const TArray<FTurfDef>& Ds = XGearTurf::Registry(bOk);
+			if (bOk && Ds.Num()) { TB->Setup(nullptr, Ds[0], FVector::ZeroVector, 0.f); }
+			TB->MakeStealGuard(nullptr);   // 縄張り FSM を通さずその場に置く（拾える形）
+			++NTurf;
+		}
+		const FVector P3 = C + FVector(FMath::Cos(A + 0.5f), FMath::Sin(A + 0.5f), 0.f)
+		                   * (11.f * M2CM);
+		if (AXGearSemtexPickup* S = GetWorld()->SpawnActor<AXGearSemtexPickup>(
+				AXGearSemtexPickup::StaticClass(),
+				P3 + FVector(0, 0, SMTX_BodySpanM * 0.5f * M2CM), FRotator::ZeroRotator, PSP))
+		{
+			(void)S; ++NSmtx;
+		}
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PRACTICE] 拾得物を配置: turfball **%d 個** / セムテックス **%d 個**"
+	            "（🔴 ボタンではなく**拾って使う** = 本来の動線 / 9〜11m 圏）"),
+	       NTurf, NSmtx);
+
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[PRACTICE] 的を配置: ダミー機体 **%d 機**（停止・被弾は生きている） ｜ "
 	            "PE **%d 体**を %.0fm 圏へ（再構成 %d 体 → S=%d M=%d L=%d XL=%d / %d） ｜ "
@@ -5572,6 +5614,7 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	if (!bRiftOpen)
 	{
 		bRiftOpen = true;
+		++RiftOpenedCount;   // 🔴 v140: 単調な観測量（瞬間値を測らない）
 		// 🔴 中心を決める。試合では王の足元 / 部屋では**自機の正面 14m**
 		//   （部屋は王が居ないので、置く場所を決めないと原点に開いて框の外になる）
 		RiftCenterW = KingBoss.IsValid() ? KingBoss->GetActorLocation() : FVector::ZeroVector;
@@ -5809,6 +5852,76 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[RIFT] 第 %d 波 — %d 体が亜空間から出現（場の PE 総数 **%d**）t=%.0fs"),
 	       RiftWaveN, Spawned, Tot2, T);
+}
+
+// ══════ 🔴 v140 / docs/66 §4: 確認部屋の追加品目を出す ══════
+// 🔴 「待たないと見られない」要素を部屋から呼ぶ（docs/56 §5.13）。
+//   中ボスは 2:00 の 60 秒窓・宝珠は王の刻・ルナは視線に捕まる必要があり、
+//   どれも**実走の判定が溜まり続ける原因**になっていた（v137 §3 で 6 件を名指し）。
+// ⚪ 試合側の出現条件には触れていない（部屋から**追加の入口**を足しただけ）。
+void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
+{
+	using namespace XGearTuning;
+	if (!GetWorld()) { return; }
+	// 置き場所は**自機の正面**（部屋には王も中央も無いので、決めないと框の外に出る
+	//   = docs/56 §5.11「作る前にカメラから見えるかを確かめる」）
+	const FVector Base = Me ? Me->GetActorLocation() : FVector::ZeroVector;
+	const FVector Fwd  = Me ? Me->GetActorForwardVector().GetSafeNormal2D() : FVector(1,0,0);
+	const FVector Ahead = Base + Fwd * 22.f * M2CM;
+
+	switch (E)
+	{
+	case 0:
+		PracticeOpenRift();
+		break;
+
+	case 1:   // 中ボス（冠持ち）— 冠の欠片を伴う
+	{
+		if (AXGearCrownbearer* Old = CrownBoss.Get()) { Old->Destroy(); }
+		CrownBoss = AXGearCrownbearer::Spawn(GetWorld(), Ahead);
+		int32 NSh = 0;
+		for (TActorIterator<AXGearKingOrb> It(GetWorld()); It; ++It)
+		{
+			if (It->IsShard()) { ++NSh; }      // 🔴 v140: 王の宝珠と混ぜない（docs/61）
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRACTICE] 中ボス（冠持ち）を出した ｜ 冠の欠片 **%d 個**"
+		            "（%d 発で 1 つ剥がれる）"), NSh, V73::CrownShardHp);
+		break;
+	}
+
+	case 2:   // 王の宝珠 — 王を降ろして宝珠を回す
+	{
+		if (AXGearKing* Old = KingBoss.Get()) { Old->Destroy(); }
+		KingBoss = AXGearKing::SpawnKing(GetWorld(), Ahead);
+		if (AXGearKing* Kp = KingBoss.Get()) { Kp->PracticeSkipDescent(); }
+		int32 NOrb = 0;
+		for (TActorIterator<AXGearKingOrb> It(GetWorld()); It; ++It)
+		{
+			if (It->IsKingOrb()) { ++NOrb; }   // 🔴 v140: 冠の欠片と混ぜない（docs/61）
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRACTICE] 王を降ろした ｜ 宝珠 **%d 個**（3 発で割れて落ちる）"), NOrb);
+		break;
+	}
+
+	case 3:   // ルナ・マータ — 視線に捕まった状態を作る
+	{
+		if (AXGearLunaMater* Old = Luna.Get()) { Old->Dismiss(TEXT("確認部屋で出し直し")); }
+		Luna = nullptr;
+		if (Me)
+		{
+			Luna = AXGearLunaMater::Summon(GetWorld(), Me);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PRACTICE] ルナ・マータを呼んだ（自機が標的 = 上空から泳いで追う）"));
+		}
+		break;
+	}
+
+	default:
+		UE_LOG(LogTemp, Error, TEXT("[PRACTICE] 🔴 未定義の追加品目 %d"), E);
+		break;
+	}
 }
 
 // 🔴 v137 / docs/56 §5.13: **確認部屋から亜空間を開く**。
