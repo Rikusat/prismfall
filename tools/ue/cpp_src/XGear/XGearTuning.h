@@ -2599,7 +2599,7 @@ namespace V134
 	constexpr int32 RiftSegN      = 28;     // 裂け目の輪郭の頂点数（多すぎると円に見える）
 	// 🔴 v137 実写で是正: 0.42 では切れ込みが深すぎ、**ばらばらの白い破片**に見えた
 	//   （「穴」ではなく「散らばった欠片」）。縁は不規則でも**つながっている**必要がある。
-	constexpr float RiftJagMin    = 0.74f;  // 半径のゆらぎ（下限比）= 不規則だが連続した裂け目
+	constexpr float RiftJagMin    = 0.74f;  // 半径のゆらぎ（下限比）= 不規則だが連続した裂け目  // 半径のゆらぎ（下限比）= 不規則だが連続した裂け目
 	constexpr float RiftJagMax    = 1.00f;  // 同（上限比）
 	constexpr float RiftJagHz     = 1.7f;   // 縁が**一定の形に落ち着かない**速さ
 	constexpr float RiftOpenSec   = 2.2f;   // 波のたびに開く
@@ -2610,6 +2610,8 @@ namespace V134
 	//   「穴」として一切読めなかった（docs/13 §15.5 =「出した」は画角の幾何で持つ）。
 	//   → **地面のすぐ上**へ置く = 見下ろしの画角に正対し、**床に空いた穴**として読める。
 	//      PE が「明るい内側を背にした影」として這い出す絵も、この向きでしか成立しない。
+	// 🔴 v138: 高度は切り分けで**無関係**と判明（0.35 でも 2.60 でも同じ見え）。
+	//   床の穴として読ませる v135 の裁定どおり地面のすぐ上へ戻す。
 	constexpr float RiftAltM      = 0.35f;  // 口の高度 = 地面のすぐ上
 	constexpr float RiftGroundLm  = 9000.f; // 🔴 裂け目の下の地面を照らす**実ライト**
 	constexpr float RiftGroundRM  = 34.f;   // 同・到達半径[m]

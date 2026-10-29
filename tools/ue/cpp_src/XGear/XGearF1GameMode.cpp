@@ -148,6 +148,20 @@ static FAutoConsoleVariableRef CVarXGearPracImmune(
 	TEXT("v126: 確認部屋で自機を無敵にするか（1=既定 / 0=切る）"), ECVF_Cheat);
 
 // 🔴 v135 §2 の陰性対照: 亜空間の**意匠だけ**を切る（湧きは残す = 別物を測らない）
+// 🔴 v138 §1 の切り分け: 裂け目を**不透明・片面・頂点色を使わない既知良好な材**で描く。
+//   目的 = 「形が壊れている」のか「材の重なりが壊れている」のかを**1 枚で二分する**。
+//   🔴 容疑を 1 つ選んで直すと 4 度目の当て推量になる（v135 向き / v136 材 / v137 ゆらぎ）。
+//     代わりに**変数を 1 つだけ変えて**測る。
+static int32 GXGearRiftMeshOnly = 0;
+static FAutoConsoleVariableRef CVarXGearRiftMeshOnly(
+	TEXT("xgear.RiftMeshOnly"), GXGearRiftMeshOnly,
+	TEXT("v138: 裂け目のメッシュだけ隠す（光は残す）= 白い形の正体の切り分け"), ECVF_Cheat);
+
+static int32 GXGearRiftDiag = 0;
+static FAutoConsoleVariableRef CVarXGearRiftDiag(
+	TEXT("xgear.RiftDiag"), GXGearRiftDiag,
+	TEXT("v138: 裂け目を既知良好な不透明材で描く（1=切り分け / 0=製品）"), ECVF_Cheat);
+
 static int32 GXGearRiftLook = 1;
 static FAutoConsoleVariableRef CVarXGearRiftLook(
 	TEXT("xgear.RiftLook"), GXGearRiftLook,
@@ -5514,6 +5528,21 @@ void AXGearF1GameMode::BuildRiftTear(float OpenK, float JagPhase)
 	const TArray<FProcMeshTangent> Tg;
 	RiftRim->CreateMeshSection_LinearColor(0, VR, IR, Nn, Uv, CR, Tg, false);
 	RiftTear->CreateMeshSection_LinearColor(0, V, I, Nn, Uv, C, Tg, false);
+	// 🔴 v138: 形の実数を出す（画だけで判断しない = 同じ量を 2 通りで測る）。
+	//   頂点 N+1 / 三角 N / 中心は添字 0 を共有、が設計。実数が違えば形の問題。
+	if (GXGearRiftDiag != 0 && RiftDiagLogN < 3)
+	{
+		++RiftDiagLogN;
+		int32 UsesCenter = 0;
+		for (int32 k = 0; k + 2 < I.Num(); k += 3)
+		{
+			if (I[k] == 0 || I[k + 1] == 0 || I[k + 2] == 0) { ++UsesCenter; }
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[RIFT-DIAG] 形の実数: 頂点 **%d**（設計 %d）/ 三角 **%d**（設計 %d）"
+		            " / 中心を共有する三角 **%d**（設計 %d = 全部）"),
+		       V.Num(), N + 1, I.Num() / 3, N, UsesCenter, N);
+	}
 }
 
 // ======== 🔴 v134 / docs/67 §3.2: 亜空間（ジャックポット）========================
@@ -5580,7 +5609,24 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			//   v135 はこれを忘れ、既定マテリアルが頂点色を無視して
 			//   「形はあるが光らない」状態だった（docs/56 類型B）。
 			//   🔴 読み戻して**当たったことを確かめる**（書いた ≠ 効いた）。
-			if (UMaterialInterface* VM = LoadObject<UMaterialInterface>(
+			// 🔴 v138 §1: 切り分けのときは**既知良好な不透明・片面・頂点色なし**の材を使う。
+			//   WorldGridMaterial はエンジン既定で、半透明でも両面でも Unlit でもない。
+			//   = 「材の重なり」の容疑を**丸ごと外した**状態で形だけを見る。
+			if (GXGearRiftDiag != 0)
+			{
+				UMaterialInterface* DM = LoadObject<UMaterialInterface>(
+					nullptr, TEXT("/Engine/EngineMaterials/WorldGridMaterial."
+					              "WorldGridMaterial"));
+				RiftTear->SetMaterial(0, DM);
+				RiftRim->SetMaterial(0, DM);
+				RiftTearMid = nullptr;
+				RiftRimMid = nullptr;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[RIFT-DIAG] 🔴 切り分け: 既知良好な**不透明・片面・頂点色なし**で描く"
+				            "（材=%s）— 連続した面に見えるなら**形は正常**"),
+				       DM ? TEXT("有") : TEXT("🔴 無"));
+			}
+			else if (UMaterialInterface* VM = LoadObject<UMaterialInterface>(
 					nullptr, TEXT("/Game/XGear/Materials/M_XG_VertexEmissive."
 					              "M_XG_VertexEmissive")))
 			{
@@ -5676,6 +5722,16 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	XGearVis::Note(TEXT("rift:tear"), 1.f,
 	               (GXGearRiftLook != 0) ? RiftOpenK : 0.f,
 	               0.f, 0.f, 1.f, 1.f, FColor(240, 240, 255));
+	// 🔴 v138: **メッシュだけ**を隠す対照（光は残す）。
+	//   v137 の対照は「メッシュ + 光」を同時に切っており、
+	//   消えた白い形が**裂け目**なのか**光に照らされた PE**なのかを区別できなかった
+	//   （= 1 つの対照で 2 つ変えた / docs/56 §3-A と同型の自分の誤り）。
+	if (GXGearRiftMeshOnly != 0)
+	{
+		if (RiftTear) { RiftTear->SetVisibility(false); }
+		if (RiftRim) { RiftRim->SetVisibility(false); }
+		return;   // 光はそのまま = PE は照らされ続ける
+	}
 	if (GXGearRiftLook == 0)
 	{
 		// 対照: 意匠を出さない（機構 = 湧きはそのまま = 別物を測らない）
@@ -5696,6 +5752,7 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 		RiftEdgeLight->SetIntensity(V134::RiftEdgeLm * RiftOpenK);
 	}
 	// 🔴 v136: 開き具合で発光も動かす（開ききってから光るのでなく、開きながら明るくなる）
+	// 診断中は MID が無いので触らない（nullptr ガードで素通り）
 	if (RiftTearMid) { RiftTearMid->SetScalarParameterValue(TEXT("EmissiveMul"), 18.f * RiftOpenK); }
 	if (RiftRimMid)  { RiftRimMid->SetScalarParameterValue(TEXT("EmissiveMul"), 9.f * RiftOpenK); }
 
