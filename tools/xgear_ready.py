@@ -59,7 +59,9 @@ F2_MAP = "/Game/XGear/Maps/XGear_F2"
 #    02 は冪等（既存キーは skip）なので列に入れて構わない。
 F2_CONTENT = ["02_import_ai_assets.py", "10_build_f2.py", "11_reimport_gears.py",
               "12_import_guardian_motions.py", "13_build_king_gate_mat.py",
-              "14_import_ui_thumbs.py"]   # v42 §2: 機体選択のヒーロー画像 UI テクスチャ
+              "14_import_ui_thumbs.py",   # v42 §2: 機体選択のヒーロー画像 UI テクスチャ
+              # 🔴 v136 / docs/67 §3.2: 頂点色を発光として読むマスター（亜空間の裂け目ほか）
+              "15_build_vertex_emissive.py"]
 #            F-2（docs/25）+ v10.2 機体再取込 + v11 Guardian モーション
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 SHOT_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"

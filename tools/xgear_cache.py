@@ -65,6 +65,9 @@ INPUTS = {
     "12_import_guardian_motions.py": ["data/guardian_motions.txt", "data/active_pe.txt"],
     "13_build_king_gate_mat.py": [],          # 手続きのみ（実質の入力 = 02 の成果物 = 依存で表現）
     "14_import_ui_thumbs.py": ["assets/ui/gear_select/*"],
+    # 🔴 v136: 入力は**スクリプト自身だけ**（外部資産を読まない純生成の工程）。
+    #   それでも宣言する = 工程を書き換えたら必ず作り直される（= 省略の三条件①）。
+    "15_build_vertex_emissive.py": ["tools/ue/15_build_vertex_emissive.py"],
     # ready の前段（UE を使わない工程）
     "motion_conform": ["assets/ai_processed/guardian_motions/*.glb",
                        "assets/ai_processed/pe_active_motions/*.glb"],
@@ -101,6 +104,7 @@ ARTIFACTS = {
     "12_import_guardian_motions.py": ["AI/*/skel/*.uasset"],
     "13_build_king_gate_mat.py": ["Materials/M_KingGateMask.uasset"],
     "14_import_ui_thumbs.py": ["UI/GearSelect/*.uasset"],
+    "15_build_vertex_emissive.py": ["Materials/M_XG_VertexEmissive.uasset"],
     # motion_conform の成果物は Content ではなく Saved/motion_conform（root を呼び出し側が渡す）
     "motion_conform": ["*.glb"],
 }

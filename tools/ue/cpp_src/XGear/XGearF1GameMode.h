@@ -353,6 +353,8 @@ private:
 	int32 RiftPhase = 0;       // 0=閉じている 1=開く 2=保持 3=閉じる
 	float RiftJagT = 0.f;      // 縁のゆらぎの位相
 	void BuildRiftTear(float OpenK, float JagPhase);
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> RiftTearMid = nullptr;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> RiftRimMid = nullptr;
 
 	void SetupPracticeRoom();
 	void TickPracticeRoom(float Dt);

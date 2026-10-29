@@ -5476,11 +5476,14 @@ void AXGearF1GameMode::BuildRiftTear(float OpenK, float JagPhase)
 	TArray<int32> I, IR;
 	TArray<FLinearColor> C, CR;
 	V.Reserve(N + 1); I.Reserve(N * 3);
-	// 中心（内側 = 白熱）
+	// 🔴 v136: 頂点色が**内側と縁の違いを符号化する**（MID がこれを発光として読む）。
+	//   中心 = **白熱**（1,1,1 を超える値で HDR の白飛びへ = 「別の空間の明るさ」）
+	//   外周 = 王の**シアン**へ落とす = 穴の縁が王の業であることが読める
+	//   🔴 これは単色のパラメータでは描き分けられない（= 流用ではなく専用を作った理由）
 	V.Add(FVector::ZeroVector);
 	C.Add(FLinearColor(1.f, 1.f, 1.f, 1.f));
 	VR.Add(FVector::ZeroVector);
-	CR.Add(FLinearColor(0.f, 0.f, 0.f, 1.f));
+	CR.Add(FLinearColor(0.10f, 0.85f, 1.f, 1.f));
 	for (int32 i = 0; i < N; ++i)
 	{
 		const float A = 2.f * PI * float(i) / float(N);
@@ -5494,10 +5497,11 @@ void AXGearF1GameMode::BuildRiftTear(float OpenK, float JagPhase)
 		const float R = R0 * K;
 		const FVector P(FMath::Cos(A) * R, FMath::Sin(A) * R, 0.f);
 		V.Add(P);
-		C.Add(FLinearColor(1.f, 1.f, 1.f, 1.f));
+		// 外周は白熱からシアンへ落とす（内側ほど明るい = 奥に明るい場所がある）
+		C.Add(FLinearColor(0.55f, 0.92f, 1.f, 1.f));
 		// 縁 = 王のシアン。わずかに外側へ出す（縁取りとして読める幅）
 		VR.Add(P * 1.085f);
-		CR.Add(FLinearColor(0.15f, 0.95f, 1.f, 1.f));
+		CR.Add(FLinearColor(0.05f, 0.80f, 1.f, 1.f));
 	}
 	for (int32 i = 0; i < N; ++i)
 	{
@@ -5549,6 +5553,31 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			RiftTear->SetupAttachment(GetRootComponent());
 			RiftTear->RegisterComponent();
 			RiftTear->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			// 🔴 v136: **頂点色を発光として読む**マスターを当てる。
+			//   v135 はこれを忘れ、既定マテリアルが頂点色を無視して
+			//   「形はあるが光らない」状態だった（docs/56 類型B）。
+			//   🔴 読み戻して**当たったことを確かめる**（書いた ≠ 効いた）。
+			if (UMaterialInterface* VM = LoadObject<UMaterialInterface>(
+					nullptr, TEXT("/Game/XGear/Materials/M_XG_VertexEmissive."
+					              "M_XG_VertexEmissive")))
+			{
+				RiftTearMid = RiftTear->CreateAndSetMaterialInstanceDynamicFromMaterial(0, VM);
+				RiftRimMid = RiftRim->CreateAndSetMaterialInstanceDynamicFromMaterial(0, VM);
+				if (RiftTearMid) { RiftTearMid->SetScalarParameterValue(TEXT("EmissiveMul"), 18.f); }
+				if (RiftRimMid) { RiftRimMid->SetScalarParameterValue(TEXT("EmissiveMul"), 9.f); }
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[RIFT] 頂点発光マスターを適用（tear=%s / rim=%s）"
+				            " — 内側 = 白熱 / 縁 = 王のシアン"),
+				       RiftTearMid ? TEXT("有") : TEXT("🔴 無"),
+				       RiftRimMid ? TEXT("有") : TEXT("🔴 無"));
+			}
+			else
+			{
+				// 🔴 黙って既定マテリアルで続けない（v135 がそれで 1 版を失った）
+				UE_LOG(LogTemp, Error,
+				       TEXT("[RIFT] 🔴 M_XG_VertexEmissive が無い — 裂け目は光りません。"
+				            "`15_build_vertex_emissive.py` を含むコンテンツ工程を回すこと"));
+			}
 			// 🔴 裂け目の下の地面を照らす**実ライト**（円盤メッシュではない = §25z）。
 			//   PE が明るい内側を背にした**影**として読めるのは、この光が地面を作るため。
 			RiftGroundLight = NewObject<USpotLightComponent>(this, TEXT("RiftGround"));
@@ -5643,6 +5672,9 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	{
 		RiftEdgeLight->SetIntensity(V134::RiftEdgeLm * RiftOpenK);
 	}
+	// 🔴 v136: 開き具合で発光も動かす（開ききってから光るのでなく、開きながら明るくなる）
+	if (RiftTearMid) { RiftTearMid->SetScalarParameterValue(TEXT("EmissiveMul"), 18.f * RiftOpenK); }
+	if (RiftRimMid)  { RiftRimMid->SetScalarParameterValue(TEXT("EmissiveMul"), 9.f * RiftOpenK); }
 
 	// ---- 波で湧かせる ----
 	RiftWaveT -= Dt;
