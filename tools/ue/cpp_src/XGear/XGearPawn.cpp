@@ -825,7 +825,9 @@ int32 XGearKsRecommendFor(const FString& ProfileId)
 int32 XGearKsKindNEff()
 {
 	extern int32 XGearKsKind8Enabled();
-	return XGearKsKind8Enabled() ? 8 : V113::KsKindN;
+	// 🔴 v137: 亜空間（8 番目の添字 = 9 種目）を部屋で押せるようにする。
+	//   試合のストアには出ない（TEST_SLOT と同じく検査/確認用の枠）。
+	return XGearKsKind8Enabled() ? 9 : V113::KsKindN;
 }
 
 const TCHAR* XGearKsTierDesc(int32 K)
@@ -840,6 +842,7 @@ const TCHAR* XGearKsTierDesc(int32 K)
 	case 5: return TEXT("上空を旋回し、敵 1 体を照らし続ける（索敵のみ）");
 	case 6: return TEXT("地を這って追い、絡みつく。移動だけ止める（撃てる）");
 	case 7: return TEXT("増加耐性の検査用の空き枠。中身は無い（v124 §0 裁定）");
+	case 8: return TEXT("王の亜空間を開く。PE が明るい内側を背にした影として出る");
 	default: return TEXT("");
 	}
 }
@@ -864,6 +867,8 @@ const TCHAR* XGearKsTierName(int32 K)
 	//   名前も「それらしい」ものにしない（TEST_SLOT と読んで分かる名にする）。
 	//   v106 の教訓により default には落とさない（足したものは自分の名を持つ）。
 	case 7: return TEXT("TEST_SLOT");
+	// 🔴 v137 / docs/56 §5.13: 亜空間を部屋から呼ぶ（王の刻を待たない）
+	case 8: return TEXT("亜空間");
 	default: return TEXT("(未定義)");
 	}
 }
@@ -9305,6 +9310,13 @@ int32 AXGearPawn::PracticeEffectProbe(int32 Kind) const
 	//   確認部屋のプローブは「増えたか」で判定するため、ここは必ず「出なかった」になる。
 	//   それが正しい（空き枠が何かを出したら、そちらが欠陥）。
 	case 7: return 0;
+	// 亜空間は GameMode 側の状態なので、観測量は「開いたか」を GameMode から読む
+	case 8:
+		if (const AXGearF1GameMode* G8 = AXGearF1GameMode::Get(GetWorld()))
+		{
+			return G8->IsRiftOpen() ? 1 : 0;
+		}
+		return 0;
 	default: return 0;
 	}
 }
@@ -9472,6 +9484,13 @@ void AXGearPawn::SpawnTierEntity(int32 Kind, const TCHAR* Why)
 	case 7:
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[KS] TEST_SLOT は増加耐性の検査用の空き枠です（実体なし = v124 §0 裁定）"));
+		break;
+	case 8:
+		// 🔴 v137: 亜空間。**実装と同じ版で部屋から呼べる**ようにする（docs/56 §5.13）
+		if (AXGearF1GameMode* GM8 = AXGearF1GameMode::Get(GetWorld()))
+		{
+			GM8->PracticeOpenRift();
+		}
 		break;
 	default:
 	{

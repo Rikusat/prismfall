@@ -5524,14 +5524,38 @@ void AXGearF1GameMode::BuildRiftTear(float OpenK, float JagPhase)
 void AXGearF1GameMode::TickKingRift(float Dt)
 {
 	using namespace XGearTuning;
-	if (!bV62KingDone || bV62KingReturned || !KingBoss.IsValid()) { return; }
+	// 🔴 v137 / docs/56 §5.13: **確認部屋からも呼べる**ようにする。
+	//   王の刻を待たないと見られない要素は、検証も判定も待たされ続ける
+	//   （v136 で実際に撮れなかった = 開いている 9.8 秒の窓に居合わせなかった）。
+	if (bPracRift)
+	{
+		// 部屋では王が居ないので、**自機の正面**に開く（= 必ず框に入る）
+	}
+	else
+	{
+		if (!bV62KingDone || bV62KingReturned || !KingBoss.IsValid()) { return; }
+		const float T0 = SessionTime();
+		if (T0 < KingDoneAtSec + V134::RiftOpenAfterSec) { return; }
+	}
 	const float T = SessionTime();
-	if (T < KingDoneAtSec + V134::RiftOpenAfterSec) { return; }
 
 	// ---- 口を開ける（一度だけ）----
 	if (!bRiftOpen)
 	{
 		bRiftOpen = true;
+		// 🔴 中心を決める。試合では王の足元 / 部屋では**自機の正面 14m**
+		//   （部屋は王が居ないので、置く場所を決めないと原点に開いて框の外になる）
+		RiftCenterW = KingBoss.IsValid() ? KingBoss->GetActorLocation() : FVector::ZeroVector;
+		if (bPracRift)
+		{
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+			{
+				if (!It->IsPlayerControlled()) { continue; }
+				RiftCenterW = It->GetActorLocation()
+					+ It->GetActorForwardVector().GetSafeNormal2D() * 14.f * M2CM;
+				break;
+			}
+		}
 		RiftWaveT = 0.f;
 		// 🔴 縁の光だけを置く（面は光らせない = §25z）。実ライトなので PE の足元が読める。
 		if (!RiftEdgeLight)
@@ -5540,8 +5564,7 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			RiftEdgeLight->SetupAttachment(GetRootComponent());
 			RiftEdgeLight->RegisterComponent();
 		}
-		RiftEdgeLight->SetWorldLocation(KingBoss->GetActorLocation()
-		                                - FVector(0.f, 0.f, 2.f * M2CM));
+		RiftEdgeLight->SetWorldLocation(RiftCenterW - FVector(0.f, 0.f, 2.f * M2CM));
 		// 🔴 v135: 裂け目の実体（手続きメッシュ 2 枚 = 白熱の内側 + 王のシアンの縁）
 		if (!RiftTear)
 		{
@@ -5591,7 +5614,7 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			RiftGroundLight->SetCastShadows(false);
 		}
 		{
-			const FVector Kc = KingBoss->GetActorLocation();
+			const FVector Kc = RiftCenterW;
 			// 🔴 高度は**地面から**取る（王は浮いているので王の Z を基準にすると宙に浮く）
 			float GroundZ = Kc.Z;
 			{
@@ -5683,7 +5706,7 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	++RiftWaveN;
 	RiftPhase = 1;     // 🔴 波のたびに**開き直す**（開きっぱなしにしない）
 	RiftPhaseT = 0.f;
-	const FVector C = KingBoss->GetActorLocation();
+	const FVector C = RiftCenterW;
 	int32 Spawned = 0;
 	for (int32 i = 0; i < V134::RiftWaveN; ++i)
 	{
@@ -5731,6 +5754,22 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	       RiftWaveN, Spawned, Tot2, T);
 }
 
+// 🔴 v137 / docs/56 §5.13: **確認部屋から亜空間を開く**。
+//   王の刻を待たずに「開く → PE が影として出る → 閉じる」を何度でも見られる。
+//   ⚪ 試合側の挙動には触れない（部屋かどうかで中心の決め方だけが変わる）。
+void AXGearF1GameMode::PracticeOpenRift()
+{
+	bPracRift = true;
+	// 開き直す（連打できる = Ric が何度でも見られる）
+	bRiftOpen = false;
+	RiftWaveN = 0;
+	RiftWaveT = 0.f;
+	RiftPhase = 0;
+	RiftPhaseT = 0.f;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PRACTICE] 亜空間を開く（王の刻を待たない / 自機の正面 14m）"));
+}
+
 // ======== 🔴 v134 / docs/67 §3.3: 猛攻 ==========================================
 //   🔴 **攻撃そのものでは死なない。** 与えるのは**揺れ（v131）とデバフ**だけで、
 //      HP は 1 も削らない。動けなくなった機体が既存の経路（視線 8s → 執行）で執行される。
@@ -5745,7 +5784,7 @@ void AXGearF1GameMode::TickKingOnslaught(float Dt)
 	if (OnslaughtT > 0.f) { return; }
 	OnslaughtT = V134::OnslaughtIntervalSec;
 
-	const FVector C = KingBoss->GetActorLocation();
+	const FVector C = KingBoss.IsValid() ? KingBoss->GetActorLocation() : RiftCenterW;
 	int32 NHit = 0;
 	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 	{

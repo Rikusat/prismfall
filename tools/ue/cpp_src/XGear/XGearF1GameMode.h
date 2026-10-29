@@ -21,6 +21,9 @@ class XGEAR5_API AXGearF1GameMode : public AXGearVSGameMode
 	GENERATED_BODY()
 
 public:
+	// 🔴 v137 / docs/56 §5.13: 亜空間を確認部屋から呼ぶ（王の刻を待たない）
+	void PracticeOpenRift();
+	bool IsRiftOpen() const { return bRiftOpen && RiftOpenK > 0.05f; }
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -336,6 +339,9 @@ private:
 	//   近くへ寄せるだけ（別の「練習用 PE」を作らない = 見えが乖離しない）。
 	// 🔴 v134 / docs/67 §3.2-§3.3
 	void TickKingRift(float Dt);
+
+	bool bPracRift = false;           // 部屋から開いたか
+	FVector RiftCenterW = FVector::ZeroVector;
 	void TickKingOnslaught(float Dt);
 	bool  bRiftOpen = false;
 	float RiftWaveT = 0.f;

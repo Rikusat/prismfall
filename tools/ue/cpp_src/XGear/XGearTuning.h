@@ -2597,7 +2597,9 @@ namespace V134
 	//   🔴 縁は**王のシアン**で縁取る = これが**王の業**であることが読める。
 	//   🔴 PE は明るい内側を**背にした影**として出る = 位置が光で読める（光源の法則）。
 	constexpr int32 RiftSegN      = 28;     // 裂け目の輪郭の頂点数（多すぎると円に見える）
-	constexpr float RiftJagMin    = 0.42f;  // 半径のゆらぎ（下限比）= 不規則な裂け目
+	// 🔴 v137 実写で是正: 0.42 では切れ込みが深すぎ、**ばらばらの白い破片**に見えた
+	//   （「穴」ではなく「散らばった欠片」）。縁は不規則でも**つながっている**必要がある。
+	constexpr float RiftJagMin    = 0.74f;  // 半径のゆらぎ（下限比）= 不規則だが連続した裂け目
 	constexpr float RiftJagMax    = 1.00f;  // 同（上限比）
 	constexpr float RiftJagHz     = 1.7f;   // 縁が**一定の形に落ち着かない**速さ
 	constexpr float RiftOpenSec   = 2.2f;   // 波のたびに開く
@@ -2752,8 +2754,8 @@ namespace V113
 	//   （v116 で GEAR_09 を実データで足して初めて配線漏れが出た前例と同型）。
 	//   🔴 既定は 7 = **製品の経済・ストアは一切変わらない**。
 	//      8 種目が何になるかは**設計の裁定**なので CC は決めない（[Q] で報告）。
-	constexpr int32 KsKindMax = 8;
-	constexpr int32 KsKindCost[KsKindMax] = { 2, 2, 2, 2, 2, 2, 2, 2 };
+	constexpr int32 KsKindMax = 9;   // 🔴 v137: 8=TEST_SLOT / 9=亜空間（確認部屋専用）
+	constexpr int32 KsKindCost[KsKindMax] = { 2, 2, 2, 2, 2, 2, 2, 2, 2 };
 	//   0=ブレード 1=マッシュ 2=セントリー 3=4WayGun 4=狐 5=不死鳥 6=這い寄る鎖
 	// 🔴 **検査専用の陰性対照**（既定 0 = 製品値のまま）。
 	//   「4pt を足せる構造になっている」は、実際に 4pt を 1 件通して測らないと示せない
