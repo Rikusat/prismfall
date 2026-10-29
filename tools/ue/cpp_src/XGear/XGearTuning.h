@@ -2582,7 +2582,11 @@ namespace V134
 	//   🔴 口は「**穴**」であって発光する球や円盤ではない（球体禁止・円盤禁止・§25z）。
 	//      → 暗い吸い込み + **縁だけが光る**（面を光らせない）。
 	constexpr float RiftOpenAfterSec = 20.f;  // 降臨完了から何秒後に開くか
-	constexpr float RiftRadiusM      = 26.f;  // 王を中心とした口の半径
+	// 🔴 v139 §4 裁定: 26m（直径 52m）では**縁が framing に入らない**。
+	//   しかも口が自機の 14m 先に開くと、半径 26m は自機を**内側に含んでしまい**、
+	//   「アリーナが裂け目の内側」になって意味が反転していた（実測で確認）。
+	//   → 半径 7m。縁が画面に収まり「穴」として読める。
+	constexpr float RiftRadiusM      = 7.f;   // 口の半径（縁が framing に入る大きさ）
 	constexpr int32 RiftWaveN        = 8;     // 1 波あたりの PE 体数
 	constexpr float RiftWaveSec      = 14.f;  // 波の間隔
 	constexpr int32 RiftWaveMax      = 6;     // 波の上限（= 最大 48 体の追加）
@@ -2613,7 +2617,7 @@ namespace V134
 	// 🔴 v138: 高度は切り分けで**無関係**と判明（0.35 でも 2.60 でも同じ見え）。
 	//   床の穴として読ませる v135 の裁定どおり地面のすぐ上へ戻す。
 	constexpr float RiftAltM      = 0.35f;  // 口の高度 = 地面のすぐ上
-	constexpr float RiftGroundLm  = 9000.f; // 🔴 裂け目の下の地面を照らす**実ライト**
+	constexpr float RiftGroundLm  = 1200.f; // v139 切り分け: 白飛びの容疑で 9000 -> 1200
 	constexpr float RiftGroundRM  = 34.f;   // 同・到達半径[m]
 
 	// ---- 猛攻 ----
