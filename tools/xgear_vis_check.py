@@ -296,6 +296,23 @@ else:
     add("P-6 PE が棒立ちでない", True,
         "⚠ **判定不能** — `mob:motion` の行が要る（PE が居るランで測ること）", judged=False)
 
+# ── P-7 亜空間の裂け目（v135 / docs/67 §3.2）───────────────────────
+if A and "rift:tear" in A.get("data", {}):
+    a = A["data"]["rift:tear"]
+    b = B["data"].get("rift:tear") if (B and B.get("data")) else None
+    pop = a["pop"]
+    still = a["still"]
+    ok10 = (still == 0) and (pop == 0)
+    det = ("**製品** ポップ **%d**（0 が条件 = 1 フレームで全開しない）/ "
+           "静止 **%d**（0 が条件 = 開閉と縁のゆらぎで動き続ける）/ 率 %.3f"
+           % (pop, still, a.get("alivefrac", -1)))
+    if b is not None:
+        det += " ｜ **陰性**(RiftLook 0) 静止 %d / 率 %.3f" % (b["still"], b.get("alivefrac", -1))
+    add("P-7 亜空間の裂け目", ok10, det)
+else:
+    add("P-7 亜空間の裂け目", True,
+        "⚠ **判定不能** — `rift:tear` の行が要る（王の刻まで走るランで測ること）", judged=False)
+
 # ── 棚卸し（🔴 合否ではない = docs/65 §3.4「一度に直さない」）───────────
 print("=" * 104)
 print("[VIS-CHK] 見えの三検査（docs/65 §3.3）  ログ %d 本" % len(runs))

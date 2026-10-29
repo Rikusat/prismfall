@@ -25,7 +25,11 @@ public class XGear5 : ModuleRules
 			// v26 音（docs/29 / 裁定 S2）: USynthComponent による**手続き型合成**。
 			// 波形素材も .uasset も要らない = v26「バイナリは git に入れない」と両立する。
 			"AudioMixer",
-			"SignalProcessing"
+			"SignalProcessing",
+			// 🔴 v135 / docs/67 §3.2: 亜空間の裂け目。**幾何プリミティブの輪郭を持たない**
+			//   形が要るので、頂点を毎フレーム揺らせる手続きメッシュを使う。
+			//   球・円盤・箱のどれでもない形は、既存の StaticMesh では作れない。
+			"ProceduralMeshComponent"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });

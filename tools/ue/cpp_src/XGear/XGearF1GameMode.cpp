@@ -10,7 +10,9 @@
 #include "XGearTuning.h"
 #include "XGearPerf.h"   // v53: XGearV53()
 #include "XGearShell.h"   // v54 §1: フロントエンドの状態機械
-#include "XGearData.h"    // 🔴 v124 docs/56 §4: 検査が読む値は文から取らない
+#include "XGearData.h"
+#include "XGearVisualProbe.h"   // 🔴 v135 §3.2 三検査
+#include "ProceduralMeshComponent.h"   // 🔴 v135 §3.2 裂け目    // 🔴 v124 docs/56 §4: 検査が読む値は文から取らない
 #include "XGearVfx.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -144,6 +146,12 @@ static int32 GXGearPracImmune = 1;
 static FAutoConsoleVariableRef CVarXGearPracImmune(
 	TEXT("xgear.PracImmune"), GXGearPracImmune,
 	TEXT("v126: 確認部屋で自機を無敵にするか（1=既定 / 0=切る）"), ECVF_Cheat);
+
+// 🔴 v135 §2 の陰性対照: 亜空間の**意匠だけ**を切る（湧きは残す = 別物を測らない）
+static int32 GXGearRiftLook = 1;
+static FAutoConsoleVariableRef CVarXGearRiftLook(
+	TEXT("xgear.RiftLook"), GXGearRiftLook,
+	TEXT("v135/docs67 §3.2: 亜空間の意匠（1=既定 / 0=切る = 三検査の陰性対照）"), ECVF_Cheat);
 
 static float GXGearPracticeT = 0.f;
 static FAutoConsoleVariableRef CVarXGearPracticeT(
@@ -5452,6 +5460,58 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 // 🔴 v62-4: **毎 tick の掃討**（一度きりでは湧き/リサイクルで再充填され、Guardian は別クラスで漏れた
 //   = 不合格1 の真因）。PE(AXGearMob)・**Guardian(AXGearWarden)**・Luna を持続的にゼロへ。
 //   王の宝珠の金 XL 捕獲 Mob（bKingOrbReward）と浮上輸送中は**残す**（王の獲物）。
+// 🔴 v135 / docs/67 §3.2: 裂け目の形を作る。
+//   **幾何プリミティブの輪郭を持たない**ことが要件なので、半径を頂点ごとに
+//   不規則へ振る（円・楕円・多角形のどれにも落ち着かない）。
+//   さらに `JagPhase` で毎フレーム揺らすので、**一定の形に落ち着かない**。
+//   面は三角扇で張るが、外周が不規則なので輪郭はプリミティブにならない。
+void AXGearF1GameMode::BuildRiftTear(float OpenK, float JagPhase)
+{
+	using namespace XGearTuning;
+	if (!RiftTear || !RiftRim) { return; }
+	const int32 N = V134::RiftSegN;
+	const float R0 = V134::RiftRadiusM * M2CM * FMath::Clamp(OpenK, 0.f, 1.f);
+
+	TArray<FVector> V, VR;
+	TArray<int32> I, IR;
+	TArray<FLinearColor> C, CR;
+	V.Reserve(N + 1); I.Reserve(N * 3);
+	// 中心（内側 = 白熱）
+	V.Add(FVector::ZeroVector);
+	C.Add(FLinearColor(1.f, 1.f, 1.f, 1.f));
+	VR.Add(FVector::ZeroVector);
+	CR.Add(FLinearColor(0.f, 0.f, 0.f, 1.f));
+	for (int32 i = 0; i < N; ++i)
+	{
+		const float A = 2.f * PI * float(i) / float(N);
+		// 🔴 半径を頂点ごとに振る。3 つの異なる周波数を重ねるので**周期が揃わない**
+		//   = 「裂け目」に見える（単一周波数だと星形 = 幾何に落ちる）。
+		const float J =
+			  0.55f * FMath::Sin(A * 3.f + JagPhase * 1.0f)
+			+ 0.30f * FMath::Sin(A * 7.f - JagPhase * 1.6f)
+			+ 0.15f * FMath::Sin(A * 13.f + JagPhase * 2.3f);
+		const float K = FMath::Lerp(V134::RiftJagMin, V134::RiftJagMax, (J + 1.f) * 0.5f);
+		const float R = R0 * K;
+		const FVector P(FMath::Cos(A) * R, FMath::Sin(A) * R, 0.f);
+		V.Add(P);
+		C.Add(FLinearColor(1.f, 1.f, 1.f, 1.f));
+		// 縁 = 王のシアン。わずかに外側へ出す（縁取りとして読める幅）
+		VR.Add(P * 1.085f);
+		CR.Add(FLinearColor(0.15f, 0.95f, 1.f, 1.f));
+	}
+	for (int32 i = 0; i < N; ++i)
+	{
+		const int32 A1 = 1 + i, B1 = 1 + ((i + 1) % N);
+		I.Add(0); I.Add(B1); I.Add(A1);
+		IR.Add(0); IR.Add(B1); IR.Add(A1);
+	}
+	const TArray<FVector> Nn;
+	const TArray<FVector2D> Uv;
+	const TArray<FProcMeshTangent> Tg;
+	RiftRim->CreateMeshSection_LinearColor(0, VR, IR, Nn, Uv, CR, Tg, false);
+	RiftTear->CreateMeshSection_LinearColor(0, V, I, Nn, Uv, C, Tg, false);
+}
+
 // ======== 🔴 v134 / docs/67 §3.2: 亜空間（ジャックポット）========================
 //   王の周囲に亜空間が開き、PE が波で大量に出現する。終盤の**逆転装置**。
 //   🔴 口は「穴」= **縁だけが光る**（面を光らせない / 球・円盤を置かない）。
@@ -5478,6 +5538,52 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 		}
 		RiftEdgeLight->SetWorldLocation(KingBoss->GetActorLocation()
 		                                - FVector(0.f, 0.f, 2.f * M2CM));
+		// 🔴 v135: 裂け目の実体（手続きメッシュ 2 枚 = 白熱の内側 + 王のシアンの縁）
+		if (!RiftTear)
+		{
+			RiftRim = NewObject<UProceduralMeshComponent>(this, TEXT("RiftRim"));
+			RiftRim->SetupAttachment(GetRootComponent());
+			RiftRim->RegisterComponent();
+			RiftRim->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			RiftTear = NewObject<UProceduralMeshComponent>(this, TEXT("RiftTear"));
+			RiftTear->SetupAttachment(GetRootComponent());
+			RiftTear->RegisterComponent();
+			RiftTear->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			// 🔴 裂け目の下の地面を照らす**実ライト**（円盤メッシュではない = §25z）。
+			//   PE が明るい内側を背にした**影**として読めるのは、この光が地面を作るため。
+			RiftGroundLight = NewObject<USpotLightComponent>(this, TEXT("RiftGround"));
+			RiftGroundLight->SetupAttachment(GetRootComponent());
+			RiftGroundLight->RegisterComponent();
+			RiftGroundLight->SetIntensity(V134::RiftGroundLm);
+			RiftGroundLight->SetAttenuationRadius(V134::RiftGroundRM * M2CM);
+			RiftGroundLight->SetOuterConeAngle(58.f);
+			RiftGroundLight->SetInnerConeAngle(22.f);
+			RiftGroundLight->SetLightColor(FLinearColor(1.f, 0.98f, 0.94f).ToFColor(true));
+			RiftGroundLight->SetCastShadows(false);
+		}
+		{
+			const FVector Kc = KingBoss->GetActorLocation();
+			// 🔴 高度は**地面から**取る（王は浮いているので王の Z を基準にすると宙に浮く）
+			float GroundZ = Kc.Z;
+			{
+				FHitResult Hg;
+				FCollisionObjectQueryParams OQg(ECC_WorldStatic);
+				if (GetWorld()->LineTraceSingleByObjectType(
+						Hg, Kc + FVector(0, 0, 500.f), Kc - FVector(0, 0, 5000.f), OQg))
+				{
+					GroundZ = Hg.Location.Z;
+				}
+			}
+			const FVector At(Kc.X, Kc.Y, GroundZ + V134::RiftAltM * M2CM);
+			// 口は**水平に寝かせる**（真下の地面へ光を落とす = 蓋と同じ作法）
+			RiftTear->SetWorldLocationAndRotation(At, FRotator::ZeroRotator);
+			RiftRim->SetWorldLocationAndRotation(At - FVector(0, 0, 4.f), FRotator::ZeroRotator);
+			// 穴から**上へ**漏れる光（内側が明るい = 下から照らし上げる）
+			RiftGroundLight->SetWorldLocationAndRotation(
+				At + FVector(0, 0, 6.f), FRotator(90.f, 0.f, 0.f));
+		}
+		RiftPhase = 1;
+		RiftPhaseT = 0.f;
 		RiftEdgeLight->SetIntensity(V134::RiftEdgeLm);
 		RiftEdgeLight->SetAttenuationRadius(V134::RiftRadiusM * 1.6f * M2CM);
 		RiftEdgeLight->SetLightColor(FLinearColor(0.55f, 0.35f, 1.0f).ToFColor(true));
@@ -5489,11 +5595,62 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 		       T, V134::RiftRadiusM, V134::RiftWaveN, V134::RiftWaveSec, V134::RiftWaveMax);
 	}
 
+	// ---- 🔴 v135: 開いて閉じる（常時同じ形で開きっぱなしにしない）----
+	//   減衰も開きも**補間**。カットで切り替えない（docs/65 §3.2）。
+	RiftJagT += Dt * V134::RiftJagHz;
+	RiftPhaseT += Dt;
+	switch (RiftPhase)
+	{
+	case 1:   // 開く
+		RiftOpenK = FMath::Clamp(RiftPhaseT / V134::RiftOpenSec, 0.f, 1.f);
+		if (RiftOpenK >= 1.f) { RiftPhase = 2; RiftPhaseT = 0.f; }
+		break;
+	case 2:   // 保持
+		RiftOpenK = 1.f;
+		if (RiftPhaseT >= V134::RiftHoldSec) { RiftPhase = 3; RiftPhaseT = 0.f; }
+		break;
+	case 3:   // 閉じる
+		RiftOpenK = 1.f - FMath::Clamp(RiftPhaseT / V134::RiftCloseSec, 0.f, 1.f);
+		if (RiftOpenK <= 0.f) { RiftPhase = 0; RiftPhaseT = 0.f; }
+		break;
+	default:  // 閉じている
+		RiftOpenK = 0.f;
+		break;
+	}
+	BuildRiftTear(RiftOpenK, RiftJagT);
+	// 🔴 v135: 三検査（docs/65 §3.3）。Scale = 開き具合。
+	//   ポップ = 1 フレームで全開しない / 静止 = 開閉と縁のゆらぎで動き続ける /
+	//   応える = 波が来たら開く。陰性対照は `xgear.RiftLook 0`（意匠を切る）。
+	XGearVis::Note(TEXT("rift:tear"), 1.f,
+	               (GXGearRiftLook != 0) ? RiftOpenK : 0.f,
+	               0.f, 0.f, 1.f, 1.f, FColor(240, 240, 255));
+	if (GXGearRiftLook == 0)
+	{
+		// 対照: 意匠を出さない（機構 = 湧きはそのまま = 別物を測らない）
+		if (RiftTear) { RiftTear->SetVisibility(false); }
+		if (RiftRim) { RiftRim->SetVisibility(false); }
+		if (RiftGroundLight) { RiftGroundLight->SetIntensity(0.f); }
+		if (RiftEdgeLight) { RiftEdgeLight->SetIntensity(0.f); }
+		return;
+	}
+	if (RiftTear) { RiftTear->SetVisibility(true); }
+	if (RiftRim) { RiftRim->SetVisibility(true); }
+	if (RiftGroundLight)
+	{
+		RiftGroundLight->SetIntensity(V134::RiftGroundLm * RiftOpenK);
+	}
+	if (RiftEdgeLight)
+	{
+		RiftEdgeLight->SetIntensity(V134::RiftEdgeLm * RiftOpenK);
+	}
+
 	// ---- 波で湧かせる ----
 	RiftWaveT -= Dt;
 	if (RiftWaveT > 0.f || RiftWaveN >= V134::RiftWaveMax) { return; }
 	RiftWaveT = V134::RiftWaveSec;
 	++RiftWaveN;
+	RiftPhase = 1;     // 🔴 波のたびに**開き直す**（開きっぱなしにしない）
+	RiftPhaseT = 0.f;
 	const FVector C = KingBoss->GetActorLocation();
 	int32 Spawned = 0;
 	for (int32 i = 0; i < V134::RiftWaveN; ++i)

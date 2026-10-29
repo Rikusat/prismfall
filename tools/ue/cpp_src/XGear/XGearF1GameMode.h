@@ -344,6 +344,15 @@ private:
 	int32 OnslaughtHits = 0;
 	float KingDoneAtSec = 0.f;
 	UPROPERTY() TObjectPtr<class UPointLightComponent> RiftEdgeLight = nullptr;
+	// 🔴 v135 / docs/67 §3.2: 裂け目の意匠
+	UPROPERTY() TObjectPtr<class UProceduralMeshComponent> RiftTear = nullptr;
+	UPROPERTY() TObjectPtr<class UProceduralMeshComponent> RiftRim = nullptr;
+	UPROPERTY() TObjectPtr<class USpotLightComponent> RiftGroundLight = nullptr;
+	float RiftOpenK = 0.f;     // 0=閉 1=開（開閉の補間。カットしない）
+	float RiftPhaseT = 0.f;    // 開→保持→閉 の経過
+	int32 RiftPhase = 0;       // 0=閉じている 1=開く 2=保持 3=閉じる
+	float RiftJagT = 0.f;      // 縁のゆらぎの位相
+	void BuildRiftTear(float OpenK, float JagPhase);
 
 	void SetupPracticeRoom();
 	void TickPracticeRoom(float Dt);

@@ -2588,6 +2588,30 @@ namespace V134
 	constexpr int32 RiftWaveMax      = 6;     // 波の上限（= 最大 48 体の追加）
 	constexpr float RiftEdgeLm       = 4200.f; // 縁の光（PE の位置が読める明るさ）
 
+	// ---- 亜空間の意匠（v135 / docs/67 §3.2）----
+	//   🔴 **「明るい場所への穴」として描く。**
+	//      暗いステージに対して**内側が白熱**している = **明度**で別の空間を語る。
+	//   🔴 白熱を選んだ理由（記録）: 現在の語彙は **紫〜桃（世界）/ シアン（王）/ 金（Legendary）**。
+	//      白熱は**そのどれとも色相で衝突しない**うえ、明度のコントラストなので
+	//      **暗いステージで最も強く読める**。色相を 1 つ増やすと語彙が濁る。
+	//   🔴 縁は**王のシアン**で縁取る = これが**王の業**であることが読める。
+	//   🔴 PE は明るい内側を**背にした影**として出る = 位置が光で読める（光源の法則）。
+	constexpr int32 RiftSegN      = 28;     // 裂け目の輪郭の頂点数（多すぎると円に見える）
+	constexpr float RiftJagMin    = 0.42f;  // 半径のゆらぎ（下限比）= 不規則な裂け目
+	constexpr float RiftJagMax    = 1.00f;  // 同（上限比）
+	constexpr float RiftJagHz     = 1.7f;   // 縁が**一定の形に落ち着かない**速さ
+	constexpr float RiftOpenSec   = 2.2f;   // 波のたびに開く
+	constexpr float RiftHoldSec   = 5.0f;   // 開いている時間
+	constexpr float RiftCloseSec  = 2.6f;   // 閉じる
+	// 🔴 v135 実写で是正: 最初は王のホバー下 7m に**水平**で置いたが、
+	//   チェイスカメラは見下ろしなので**真横から見た板 = 線**にしかならず、
+	//   「穴」として一切読めなかった（docs/13 §15.5 =「出した」は画角の幾何で持つ）。
+	//   → **地面のすぐ上**へ置く = 見下ろしの画角に正対し、**床に空いた穴**として読める。
+	//      PE が「明るい内側を背にした影」として這い出す絵も、この向きでしか成立しない。
+	constexpr float RiftAltM      = 0.35f;  // 口の高度 = 地面のすぐ上
+	constexpr float RiftGroundLm  = 9000.f; // 🔴 裂け目の下の地面を照らす**実ライト**
+	constexpr float RiftGroundRM  = 34.f;   // 同・到達半径[m]
+
 	// ---- 猛攻 ----
 	//   密度は CFG。避けるだけで精一杯になるが、**当たっても死なない**。
 	constexpr float OnslaughtFromSec = 10.f;  // 降臨完了から
