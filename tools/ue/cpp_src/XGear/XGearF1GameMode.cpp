@@ -1338,11 +1338,17 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			}
 			else if (Who == TEXT("gold"))
 			{
+				// 🔴 v151 §1.5: **いちばん大きい金色**を選ぶ（最初に見つけたものではない）。
+				//   最初の 1 体だと 1.35m の蜘蛛が当たり、Ric の参照画（2.6m の SENTRY）と
+				//   **別の個体を比べる**ことになっていた（実測で踏んだ）。
+				float BestSpan = -1.f;
 				for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
 				{
-					if (Mi->IsGolden() && Mi->MobState != EMobState::Dead)
+					if (!Mi->IsGolden() || Mi->MobState == EMobState::Dead) { continue; }
+					const float Sp = Mi->GameplaySpanM();
+					if (Sp > BestSpan)
 					{
-						Tgt = Mi->GetActorLocation(); SpanM2 = Mi->GameplaySpanM(); bFound = true; break;
+						BestSpan = Sp; Tgt = Mi->GetActorLocation(); SpanM2 = Sp; bFound = true;
 					}
 				}
 			}
@@ -1368,7 +1374,9 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 				const float RimR = SpanM2 * 0.5f;
 				const float DistM = (Who == TEXT("rift"))
 					? FMath::Clamp(RimR * 1.25f, 6.f, 18.f)   // 穴 = 縁が収まる最小側
-					: FMath::Clamp(SpanM2 * 3.0f, 8.f, 40.f); // 正面から見る物は従来どおり
+					// 🔴 v151 §1.5: 2.6m の体を 8m から見ると**カメラが中に入る**（実測）。
+					//   参照画（Ric）は体の 6 倍ほど離れた位置から撮られている。
+					: FMath::Clamp(SpanM2 * 6.0f, 12.f, 40.f);
 				APlayerController* FPC = GetWorld()->GetFirstPlayerController();
 				if (AXGearPawn* FP = FPC ? Cast<AXGearPawn>(FPC->GetPawn()) : nullptr)
 				{
@@ -4836,11 +4844,22 @@ void AXGearF1GameMode::SetupPracticeRoom()
 	// 🔴 v144 §2 / docs/56 §5.13: **金色 SENTRY を確認部屋から見られるようにする**。
 	//   待たないと見られない要素は、検証も判定も待たされ続ける。
 	{
+		// 🔴 v151 §1.5: **SENTRY を優先して金色にする**。
+		//   本機能は「金色 SENTRY」であり、Ric の参照画も SENTRY（2.6m）。
+		//   先頭の 2 体を無差別に金色にすると 1.35m の蜘蛛が当たり、
+		//   **参照画と別の個体を比べる**ことになる（実測で踏んだ）。
+		// 🔴 v151 §1.5: 部屋には**必ず金色 SENTRY を 1 体**置く。
+		//   本機能は「金色 SENTRY」で、Ric の参照画も SENTRY（2.60m）。
+		//   部屋の生態は蜘蛛（1.35m）に寄るので、**SENTRY へ作り替えてから**金色にする
+		//   （そうしないと参照画と**別の個体**を比べることになる = 実測で踏んだ）。
 		int32 NG = 0;
 		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
 		{
-			if (MobSpanM(It->ModelKey) > 10.f) { continue; }
-			It->MakeGolden(); ++NG;
+			if (MobSpanM(It->ModelKey) > 10.f || It->IsGolden()) { continue; }
+			FVector L2 = It->GetActorLocation();
+			It->RespecModel(FString(V143::RiftSentryKey), &L2);   // = MON_PRISM_SENTRY
+			It->MakeGolden();
+			++NG;
 			if (NG >= 2) { break; }
 		}
 		UE_LOG(LogTemp, Warning,

@@ -1492,7 +1492,10 @@ void AXGearMob::MakeGolden()
 	const float Span = GameplaySpanM();
 	// ① + ②: 胴体そのものを金色の滲み材へ（= 透けて、内側から光る）
 	if (UMaterialInstanceDynamic* GM = XGearMakeBleedMid(
-			this, FLinearColor(1.60f, 1.18f, 0.42f), Span * M2CM, V144::GoldEmissive))
+			// 🔴 v151 §1.5: ② 色相・彩度を参照画へ寄せる。
+			//   旧 (1.60,1.18,0.42) は**琥珀寄りで彩度が高い**。
+			//   参照画は**芯が白に近いクリーム金**（彩度は低め）。→ 青を持ち上げて淡くする。
+			this, FLinearColor(1.55f, 1.34f, 0.86f), Span * M2CM, V144::GoldEmissive))
 	{
 		GM->SetScalarParameterValue(TEXT("Opacity"), V144::GoldOpacity);
 		const int32 N = FMath::Max(1, Mesh->GetNumMaterials());
@@ -1506,7 +1509,7 @@ void AXGearMob::MakeGolden()
 	GoldLight->SetRelativeLocation(FVector::ZeroVector);
 	GoldLight->SetIntensity(V144::GoldLightLm);
 	GoldLight->SetAttenuationRadius(V144::GoldLightRM * M2CM);
-	GoldLight->SetLightColor(FLinearColor(1.00f, 0.80f, 0.34f));
+	GoldLight->SetLightColor(FLinearColor(1.00f, 0.86f, 0.58f));   // 🔴 v151: 照り返しも淡い金へ
 	GoldLight->SetCastShadows(false);
 
 	UE_LOG(LogTemp, Warning,

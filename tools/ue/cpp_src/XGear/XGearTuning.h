@@ -2598,7 +2598,11 @@ namespace V144
 	// 🔴 v144 §2 / docs/69 §2: **金色 SENTRY の見え**。
 	//   🔴 バグとして実装しない（§2.4）。半透明マテリアル + emissive + **実ライト**で作る。
 	//   「胴体が透明になっている金色に発光している PE」（Ric の記憶）。
-	constexpr float GoldOpacity   = 0.34f;   // 胴体の不透明度（透けて向こうが見える）
+	// ══════ 🔴 v151 §1.5: Ric の参照画（assets/preview/F1/gold_sentry.JPG）へ寄せる ══════
+	//   🔴 docs/69 §2.3「この見えの画像は存在しない」は**撤回**。参照画が基準になった。
+	//   ① 透け方: 参照画の胴体は**向こうが透けていない**（密な光の塊に見える）。
+	//      0.34 は透けすぎ → **0.88**（わずかに奥行きを残すが、実体として読める）
+	constexpr float GoldOpacity   = 0.88f;   // 🔴 v151: 0.34 → 0.88（参照画は透けていない）
 	constexpr float GoldEmissive  = 6.0f;    // 自己発光の強さ
 	constexpr float GoldLightLm   = 2600.f;  // 🔴 **周囲を照らす実ライト**（光源の法則）
 	constexpr float GoldLightRM   = 9.0f;    // 照らす半径[m]
