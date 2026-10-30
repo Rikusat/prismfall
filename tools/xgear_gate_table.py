@@ -138,7 +138,28 @@ def v_prac_fire(lines):
     return ok, s
 
 
+def v_boot(lines):
+    """🔴 v141 §3: **起動する**こと。表の筆頭行。
+
+    v140 の表は ✅ 7 / ❌ 0 / 未測定 0 だったのに、**そのビルドは Ric 環境で起動しなかった**。
+    = 全ゲート合格で起動しないなら、**表の分母が間違っている**（docs/56 §5.19）。
+    """
+    # 完走 = 最終工程（6/6 = 起動）が OK で終わっていること
+    ok = any(re.search(r'\[READY 6/6\]\s*OK', l) for l in lines)
+    ng = [l for l in lines if re.search(r'\[READY[^\]]*\]\s*FAIL', l)]
+    if ng:
+        m = re.search(r'FAIL\s+(.+)$', ng[0])
+        return False, '🔴 %s で落ちた（%d 件）' % (
+            (m.group(1).strip() if m else '不明'), len(ng))
+    if ok:
+        return True, 'xgear_ready が完走した'
+    return None, '完走も失敗も読めない（ready の出力を --also で渡すこと）'
+
+
 GATES = [
+    # 🔴 v141 §3: **筆頭行 = 起動する**。これが無い表は分母が間違っている。
+    dict(key='boot', title='🔴 起動する（筆頭）', find=r'\[READY',
+         verdict=v_boot),
     dict(key='gearaxis', title='機体の円盤軸', find=r'\[GEARAXIS\]',
          verdict=v_allpass, floor='gearaxis.tilt'),
     dict(key='nan', title='NaN リセット', find=r'NaNResets',

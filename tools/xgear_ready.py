@@ -147,7 +147,18 @@ def extract_errors(text, limit=40):
             "例外", "🔴", "error C", "error LNK", "ERROR:",
             "Traceback (most recent call last)", 'File "', "RuntimeError", "TypeError",
             "AttributeError", "AssetCheck")
-    hits = [l.strip() for l in text.splitlines() if any(k in l for k in keys)]
+    # 🔴 v141: **常時出る雑音を除く**。
+    #   `LogAutomationTest: Error: Condition failed` は editor commandlet の
+    #   engine 初期化中に**毎回 8 件**出る（実測: 8/8 ラン・うち 5 ランは成功）。
+    #   成否と無相関なのに、失敗時はこれだけが抽出されるため
+    #   「スクリプト内の assert が 8 回落ちた」と**誤読させた**（v141 の実害）。
+    #   = 抽出器が**容疑者を 1 人も挙げられないときに、通行人を並べていた**。
+    NOISE = ("LogAutomationTest: Error: Condition failed",)
+    lines = [l for l in text.splitlines() if not any(n in l for n in NOISE)]
+    hits = [l.strip() for l in lines if any(k in l for k in keys)]
+    if not hits:
+        hits = ["(Error 級の行なし — 失敗の理由は上の『🔴 真因』行を見てください。"
+                "engine 初期化の常時雑音は除外しています = v141)"]
     return hits[:limit]
 
 
@@ -592,6 +603,25 @@ def main():
                       f" → 資産は保存済みのため継続（不具合23 の既知事象）", flush=True)
                 rc = 0
             if rc != 0 or bad or not done:
+                # 🔴 v141: **なぜ落ちたか**を先に言う。
+                #   v141 の実障害は「スクリプトは成功したが `正常終了` を出していない」
+                #   だったのに、ログ抽出が engine 初期化中の `LogAutomationTest: Error:
+                #   Condition failed`（無関係・8 件）だけを見せたため、
+                #   **スクリプト内の assert が落ちたように見えた**（誤帰属）。
+                if rc == 0 and not bad and not done:
+                    print(f"[READY {sub_no}] 🔴 真因 = **完走の宣言が無い**: {s} は"
+                          f" rc=0・LogPython: Error なしで終わったが、出力に「正常終了」が"
+                          f"ありません。\n"
+                          f"           → スクリプト末尾に `正常終了` を含む行を出すこと"
+                          f"（この行が無い工程は**成功しても必ず FAIL**になります）。\n"
+                          f"           ⚠ 下の Error 抽出は engine 初期化中の雑音を拾うことが"
+                          f"あります。真因はこの行です。", flush=True)
+                elif bad:
+                    print(f"[READY {sub_no}] 🔴 真因 = **スクリプトが例外/エラーを出した**"
+                          f"（LogPython: Error）。下の抽出を見てください。", flush=True)
+                else:
+                    print(f"[READY {sub_no}] 🔴 真因 = **プロセスが rc={rc} で終了**。",
+                          flush=True)
                 fail_with_log(sub_no, f"content {s}", out)
             print(f"[READY {sub_no}] OK  {s} ({dur:.0f}s)", flush=True)
             _ran.add(s)

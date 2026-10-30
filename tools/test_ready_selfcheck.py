@@ -155,6 +155,53 @@ def main():
     except Exception as e:  # noqa: BLE001
         fails.append(f"xgear_cache の読込に失敗: {e!r}")
 
+    # ---- 🔴 v141 ③ content 工程は**完走を宣言する**こと（起動が止まった本体）----
+    #   xgear_ready は `done = ("正常終了" in out)` で完走を判定している。
+    #   この行を出さない工程は、**成功しても必ず FAIL** になる（成否と無関係に落ちる）。
+    #   v141 実障害: 15_build_vertex_emissive.py にこの行が無く、Ric 環境で起動不能。
+    #   CC 側は受領書キャッシュで SKIP され続けたため一度も露見しなかった（§3-V）。
+    #   🔴 20 分走ってから落ちるのではなく、**UE に触る前に名指しで止める**。
+    _no_sentinel = []
+    for s in ns.get("F2_CONTENT", []):
+        if s.startswith("02"):
+            continue   # 02 は runner 側で完走判定を免除されている（冪等な取込）
+        _p = os.path.join(REPO, "tools", "ue", s)
+        try:
+            with open(_p, encoding="utf-8") as _f:
+                _src = _f.read()
+        except Exception:   # noqa: BLE001
+            continue   # 実ファイルの有無は ② が見る
+        # 🔴 v141: **コメントを数えない**。
+        #   最初はファイル全文に部分一致させていたが、陰性対照（宣言を消す）で
+        #   **落ちなかった** — この工程を説明する**コメントの中の語**に当たっていた。
+        #   = 「在る」ではなく「**出している**」を測る必要がある
+        #     （docs/56 類型B の静的版 / 検査自身が別物を測っていた）。
+        _emit = []
+        for _ln in _src.splitlines():
+            _s2 = _ln.strip()
+            if _s2.startswith("#"):
+                continue                       # 行コメントは除外
+            if "正常終了" not in _s2:
+                continue
+            #   ⚠ 出力関数名を列挙しない（`unreal.log`/`print` に限ると、
+            #     ローカルの `log()` 包みを使う 13 を**偽陽性**で落とした）。
+            #     → **呼び出しの形**（丸括弧つき）であれば出力とみなす。
+            if "(" in _s2:
+                # 🔴 v141 真因: `unreal.log`（Display）は**ログファイルには出るが
+                #   stdout には出ない**。runner は stdout を見るので、この形だと
+                #   宣言していても `done` が永久に偽になる（= 成功しても FAIL）。
+                #   → **宣言として数えない**（log_warning / log_error / print / 包み は可）。
+                if "unreal.log(" in _s2:
+                    continue
+                _emit.append(_s2)              # **stdout に届く**出力だけ数える
+        if not _emit:
+            _no_sentinel.append(s)
+    for s in _no_sentinel:
+        fails.append(f"{s} に完走の宣言（「正常終了」を含む行）が無い "
+                     f"→ この工程は成功しても必ず FAIL する")
+    print(f"[READY-TEST] content 工程の完走宣言: "
+          f"{'✅ 全工程が宣言を持つ' if not _no_sentinel else '🔴 ' + ', '.join(_no_sentinel)}")
+
     if fails:
         print("\n🔴 FAIL:")
         for x in fails:
