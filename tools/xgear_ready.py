@@ -308,7 +308,10 @@ def main():
     #   壊れ方が原因を指さない（スタックはマテリアル生成を指す）ので、**構造で禁じる**。
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from xgear_runlock import acquire as _lock_acquire, release as _lock_release
-    _what = "ready " + " ".join(sys.argv[1:]) if len(sys.argv) > 1 else "ready"
+    # 🔴 v145 §4: CC が回しているときは印に "cc" を立てる（環境変数で渡す）。
+    #   Ric 側の ready は、握っているのが CC だと**名指しで**分かる。
+    _what = ("CC: " if os.environ.get("XGEAR_RUN_BY") == "cc" else "") + (
+        "ready " + " ".join(sys.argv[1:]) if len(sys.argv) > 1 else "ready")
     if not _lock_acquire(_what):
         sys.exit(3)
     import atexit

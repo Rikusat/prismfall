@@ -38,6 +38,7 @@
 #include "XGearParasite.h"
 #include "XGearCaptureNet.h"
 #include "XGearMob.h"
+#include "XGearFunnel.h"
 #include "XGearItemPickup.h"   // v44 §6: 加速・ネットの拾得アイテム
 #include "XGearPickup.h"       // v45.1: クリスタル撤去の機械証明（t=10 ゲート + 球 census）
 #include "Components/SpotLightComponent.h"   // v47 §2: 前照灯実在ゲート
@@ -1267,6 +1268,7 @@ FString AXGearF1GameMode::CurrentZone() const
 void AXGearF1GameMode::Tick(float DeltaSeconds)
 {
 	// 🔴 v123 / docs/66 §3: 確認部屋の的（試合には入っていないので Tick の冒頭で面倒を見る）
+	TickFunnel(DeltaSeconds);   // 🔴 v145 §1
 	TickPracticeRoom(DeltaSeconds);
 	Super::Tick(DeltaSeconds);   // SessionT 積算 + 60s 中間サマリ + 終了画面（不具合16）
 	if (bSessionEnded)
@@ -5371,6 +5373,7 @@ void AXGearF1GameMode::CrownBanish()
 		AXGearMob* M = *It;
 		if (!M || M->MobState == EMobState::Dead) { continue; }
 		if (M->bKingOrbReward || M->IsLevitating()) { continue; }   // 報酬・輸送中は残す
+		M->FunnelGone(TEXT("中ボス退去の掃討"));   // 🔴 v145 §1 ⑧
 		M->Destroy();
 		++NPe;
 	}
@@ -5435,6 +5438,7 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 	{
 		bV62KingReturned = true;
 		if (AXGearKing* K = KingBoss.Get()) { K->BeginReturn(); }
+		ReportFunnel(TEXT("王の帰還（王の刻の締め）"));   // 🔴 v145 §1
 		if (AXGearKingLid* L = LidActor.Get()) { L->SetForceOpen(false); }
 	}
 	// 🔴 v62 §3 [Q]2: 封鎖リングの中心/半径を王へ渡す（外側の機体を視線が最優先する）。
@@ -5982,6 +5986,10 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			M->ModelKey = Key;
 			M->FinishSpawning(Tf);
 			M->RespecModel(Key, &L);
+			// 🔴 v145 §1: 漏斗の cohort = 2（王の刻）
+			M->FunnelTag = 2;
+			M->FunnelBornT = GetWorld()->GetTimeSeconds();
+			FunnelAll.Add(M); XGearFunnel::Ring(2, 0);
 			// 🔴 v144 §2: SENTRY の一部を**金色**に（稀 = 当たり）。
 			if (Key == V143::RiftSentryKey
 			    && FMath::RandRange(0, 99) < V144::GoldPct)
@@ -6038,6 +6046,115 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	// 診断中は MID が無いので触らない（nullptr ガードで素通り）
 	if (RiftTearMid) { RiftTearMid->SetScalarParameterValue(TEXT("EmissiveMul"), 18.f * RiftOpenK); }
 	if (RiftRimMid)  { RiftRimMid->SetScalarParameterValue(TEXT("EmissiveMul"), 9.f * RiftOpenK); }
+}
+
+// ══════════ 🔴 v145 §1: 漏斗（どの環で落ちたかを名指しする）══════════
+//   🔴 **容疑を前提にしない。**全部の環で数え、前の環を分母にして歩留まりを出す。
+//   🔴 **陰性対照 = 幕1 の同じ漏斗。**王の刻だけが低い環が、詰まりの場所。
+void AXGearF1GameMode::TickFunnel(float Dt)
+{
+	if (!GetWorld()) { return; }
+	// 🔴 v145: **計器が測る対象を変えてはいけない**（docs/56 = 計器は自分を測る）。
+	//   初版は毎フレーム「全 cohort × 全機体」の距離を取っており、
+	//   性能ゲートが **59fps（≥60 未達）** を出した = 🔴 **計器が試合を遅くしていた**。
+	//   → ①0.25s に 1 回 ②達成済みの環は見ない ③機体の座標を 1 度だけ集める。
+	FunnelAccum += Dt;
+	if (FunnelAccum < 0.25f) { return; }
+	FunnelAccum = 0.f;
+	const float HuntR = NET_RangeM * M2CM;   // 「狩れる距離」= ネットの射程（単一真実源）
+	TArray<FVector> PawnLocs;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		if (!It->bSessionFrozen) { PawnLocs.Add(It->GetActorLocation()); }
+	}
+	for (int32 i = FunnelAll.Num() - 1; i >= 0; --i)
+	{
+		AXGearMob* M = FunnelAll[i].Get();
+		if (!M) { continue; }                     // 破棄済みでも記録は FunnelLog に残す
+		// ② 出現を終えた（接地して狩れる状態）
+		if (!M->bFnEmerged && !M->IsLevitating() && M->MobState != EMobState::Dead)
+		{
+			if (GetWorld()->GetTimeSeconds() - M->FunnelBornT > 1.0)
+			{
+				M->bFnEmerged = true; XGearFunnel::Ring(M->FunnelTag, 1);
+			}
+		}
+		// ③ HuntR 以内に機体が入った
+		if (M->bFnEmerged && !M->bFnNear)
+		{
+			const FVector ML = M->GetActorLocation();
+			for (const FVector& PL : PawnLocs)
+			{
+				if (FVector::DistSquared2D(PL, ML) <= HuntR * HuntR)
+				{
+					M->bFnNear = true; XGearFunnel::Ring(M->FunnelTag, 2); break;
+				}
+			}
+		}
+		// 達成済み・破棄済みは配列から外す（無制限に伸ばさない）
+		if (M->bFnNear || M->MobState == EMobState::Dead) { FunnelAll.RemoveAtSwap(i); }
+	}
+}
+
+// 🔴 v145: **事象の瞬間に数える**（最初は report 時に生存アクタを走査していたが、
+//   TWeakObjectPtr は破棄で null になるため **⑧消えた が原理的に数えられなかった**
+//   = 最も見たい環が落ちる計器だった。docs/56 類型B の計器版）。
+namespace XGearFunnel
+{
+	static int32 N[3][8] = {};
+	static TMap<FString,int32> Gone[3];
+	static TArray<double> Lat[3];
+	void Ring(int32 Cohort, int32 K)
+	{
+		if (Cohort >= 1 && Cohort <= 2 && K >= 0 && K < 8) { ++N[Cohort][K]; }
+	}
+	void GoneWhy(int32 Cohort, const FString& Why)
+	{
+		if (Cohort >= 1 && Cohort <= 2) { ++N[Cohort][7]; Gone[Cohort].FindOrAdd(Why)++; }
+	}
+	void Latency(int32 Cohort, double S)
+	{
+		if (Cohort >= 1 && Cohort <= 2) { Lat[Cohort].Add(S); }
+	}
+}
+
+void AXGearF1GameMode::ReportFunnel(const TCHAR* When)
+{
+	using namespace XGearFunnel;
+	static const TCHAR* Name[8] = { TEXT("①湧いた"), TEXT("②出現完了"), TEXT("③HuntR内"),
+	                                TEXT("④ネット発射"), TEXT("⑤ネット命中"), TEXT("⑥捕獲成立"),
+	                                TEXT("⑦得点計上"), TEXT("⑧消えた") };
+	UE_LOG(LogTemp, Warning, TEXT("[FUNNEL] ===== %s / 🔴 前の環を分母にした歩留まり ====="), When);
+	for (int32 c = 1; c <= 2; ++c)
+	{
+		const TCHAR* CN = (c == 1) ? TEXT("幕1（陰性対照）") : TEXT("王の刻（亜空間）");
+		if (N[c][0] == 0) { UE_LOG(LogTemp, Warning, TEXT("[FUNNEL] %s: 標本 0"), CN); continue; }
+		FString Line;
+		for (int32 k = 0; k < 7; ++k)
+		{
+			const int32 Den = (k == 0) ? N[c][0] : N[c][k - 1];
+			const float Pct = Den > 0 ? 100.f * float(N[c][k]) / float(Den) : 0.f;
+			Line += FString::Printf(TEXT("%s %d (%.0f%%) ｜ "), Name[k], N[c][k], Pct);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[FUNNEL] %s: %s"), CN, *Line);
+		FString G;
+		for (const TPair<FString,int32>& P : Gone[c]) { G += FString::Printf(TEXT("%s=%d "), *P.Key, P.Value); }
+		UE_LOG(LogTemp, Warning, TEXT("[FUNNEL] %s: 🔴 ⑧消えた %d / %d 体（%s）"),
+		       CN, N[c][7], N[c][0], G.IsEmpty() ? TEXT("理由の記録なし") : *G);
+		if (Lat[c].Num())
+		{
+			Lat[c].Sort();
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FUNNEL] %s: 湧いて→点になるまで 中央 %.1fs / 最大 %.1fs（%d 件）"),
+			       CN, Lat[c][Lat[c].Num()/2], Lat[c].Last(), Lat[c].Num());
+		}
+		XGearData::FRec(TEXT("funnel"))
+			.Add(TEXT("cohort"), c).Add(TEXT("born"), N[c][0])
+			.Add(TEXT("emerged"), N[c][1]).Add(TEXT("near"), N[c][2])
+			.Add(TEXT("fired"), N[c][3]).Add(TEXT("hit"), N[c][4])
+			.Add(TEXT("captured"), N[c][5]).Add(TEXT("scored"), N[c][6])
+			.Add(TEXT("gone"), N[c][7]).Emit();
+	}
 }
 
 // ══════ 🔴 v140 / docs/66 §4: 確認部屋の追加品目を出す ══════
@@ -6183,6 +6300,7 @@ void AXGearF1GameMode::KingBanish()
 		if (M->bKingOrbReward || M->IsLevitating()) { continue; }   // 王の獲物・輸送中は残す
 		AXGearShardBurst::SpawnBurst(GetWorld(), M->GetActorLocation() + FVector(0, 0, 80.f),
 		                             FLinearColor(1.4f, 1.9f, 2.4f), 0.4f);
+		M->FunnelGone(TEXT("王の降臨の退去"));   // 🔴 v145 §1 ⑧
 		M->Destroy();
 		++NPe;
 	}
@@ -7563,6 +7681,13 @@ void AXGearF1GameMode::TickV43(float Dt)
 					M->ModelKey = HKey;
 					M->FinishSpawning(HTf);
 					M->RespecModel(HKey, &L);   // メッシュ + 寸法 + 接地（BeginPlay はメッシュを持たない）
+					// 🔴 v145 §1 陰性対照: 幕1 の湧きで同じ漏斗を取る
+					if (SessionTime() < V43::SES_Act1EndSec)
+					{
+						M->FunnelTag = 1;
+						M->FunnelBornT = GetWorld()->GetTimeSeconds();
+						FunnelAll.Add(M); XGearFunnel::Ring(1, 0);
+					}
 					++Spawned;
 				}
 			}

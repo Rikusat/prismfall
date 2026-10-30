@@ -8,6 +8,7 @@
 #include "Misc/Paths.h"
 #include "UObject/ConstructorHelpers.h"
 #include "XGearMob.h"
+#include "XGearFunnel.h"
 #include "XGearPawn.h"
 #include "XGearTuning.h"
 #include "XGearVfx.h"
@@ -363,6 +364,13 @@ void AXGearCaptureNet::StartDeploy(AXGearMob* Target)
 	Phase = 1;
 	PhaseT = 0.f;
 	DeployTarget = Target;
+	// 🔴 v145 §1: ④ネットが自分へ飛んできた / ⑤当たった（包みに入った時点で命中）
+	if (Target && !Target->bFnNetFired)
+	{
+		Target->bFnNetFired = true; Target->bFnNetHit = true;
+		XGearFunnel::Ring(Target->FunnelTag, 3);
+		XGearFunnel::Ring(Target->FunnelTag, 4);
+	}
 	Vel = FVector::ZeroVector;   // その場で展開（スピン停止 = 状態遷移を回転で語る）
 	DeployFw = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 	if (DeployFw.IsNearlyZero())
@@ -472,6 +480,7 @@ void AXGearCaptureNet::ResolveDeploy()
 		//   得点は DieMob → NotifyMobKill が捕獲者へ直接帰属（不具合33 型の切れなし）。
 		//   Pts は「上がりきれば入る潜在得点」の計器（NET 検証行）。ScoreSum = 潜在得点合計。
 		++XGearNet::Stats().Captures;
+		if (!M->bFnCaptured) { M->bFnCaptured = true; XGearFunnel::Ring(M->FunnelTag, 5); }
 		const float Pts = SpanM * SCORE_MobPerSpanM;
 		XGearNet::Stats().ScoreSum += Pts;
 		UE_LOG(LogTemp, Warning,

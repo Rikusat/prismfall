@@ -29,6 +29,22 @@ class XGEAR5_API AXGearMob : public AXGearShowcaseActor
 	GENERATED_BODY()
 
 public:
+	// ══════ 🔴 v145 §1 / docs/56: **漏斗**（どの環で落ちたかを名指しする）══════
+	//   🔴 容疑を 1 つずつ潰す形にしない（v135〜v139 で 5 版を失った方向）。
+	//      鎖の**全部の環**で数え、**前の環を分母**にして歩留まりを出す。
+	//   cohort: 0=対象外 / 1=幕1（陰性対照）/ 2=王の刻（亜空間）
+	int32  FunnelTag = 0;
+	double FunnelBornT = 0.0;      // 湧いた時刻（「湧いてから点になるまで」= 前版の宿題）
+	double FunnelScoredT = -1.0;   // 点になった時刻
+	bool   bFnEmerged = false;     // ② 浮上（出現）を終えた
+	bool   bFnNear    = false;     // ③ HuntR 以内に機体が入った
+	bool   bFnNetFired= false;     // ④ ネットが自分へ飛んできた
+	bool   bFnNetHit  = false;     // ⑤ ネットが当たった
+	bool   bFnCaptured= false;     // ⑥ 捕獲成立
+	bool   bFnScored  = false;     // ⑦ 得点計上
+	FString FnGoneWhy;             // ⑧ 消えた理由（空 = まだ在る）
+	void FunnelGone(const TCHAR* Why);
+
 	// 🔴 v144 §2 / docs/69 §2: **金色 SENTRY**（Ric の記憶の再現）。
 	//   🔴 バグとして実装しない（§2.4）= 半透明 + emissive + **実ライト**で正規に作る。
 	void MakeGolden();

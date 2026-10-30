@@ -1,4 +1,5 @@
 #include "XGearMob.h"
+#include "XGearFunnel.h"
 #include "XGearData.h"   // 🔴 v132
 #include "XGearVisualProbe.h"   // 🔴 v132 §4.3 静止検査
 
@@ -597,6 +598,7 @@ void AXGearMob::DieMob()
 	const bool bWasGold = bGold;
 	if (bGold)
 	{
+		FunnelGone(bFnCaptured ? TEXT("捕獲されて消えた（正常）") : TEXT("撃破（捕獲以外）"));
 		EndGold(/*bKilled=*/true);   // 柱・灯を戻し GameMode へ通知（×5 は NotifyMobKill 側）
 	}
 	AvengeUntil = -1.0;
@@ -655,6 +657,11 @@ void AXGearMob::DieMob()
 		F1->RecordEvent(TEXT("MOB_KILL"));   // v35: 捕獲も同イベント名（版間の経済指標の連続性）
 		// v12（docs/26 §3a）: PE のスコアを帰属先へ（v35 = 捕獲者直接 / 旧 = 最大ヘイト保持者）
 		// v21 M-3:「怖いが美味い」= 取り込まれた個体は得点が高い / v31: 金 = ×5
+		// 🔴 v145 §1: ⑦得点計上（= NotifyMobKill が走った時点）
+		bFnScored = true;
+		FunnelScoredT = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+		XGearFunnel::Ring(FunnelTag, 6);
+		XGearFunnel::Latency(FunnelTag, FunnelScoredT - FunnelBornT);
 		F1->NotifyMobKill(Killer, DropCrystals, bThrall, ModelKey, bWasGold, CaptureBy.IsValid(),
 		                  CaptureBy.IsValid() ? TurfLordAtCapture.Get() : nullptr,    // v45 §6 上納
 		                  CaptureBy.IsValid() && bStealClaimCapture, bActivePE);                 // v46 §3b-1 強奪 ×1.25
@@ -1443,6 +1450,14 @@ void AXGearMob::SetupPresence()
 		// 材未生成のマップ = 表現なし（挙動不変）。円盤へ勝手に戻らない（それが法違反だから）。
 		BleedShell->SetVisibility(false);
 	}
+}
+
+// 🔴 v145 §1: 消えた理由を 1 度だけ記録する（上書きしない = 最初の理由が真因）
+void AXGearMob::FunnelGone(const TCHAR* Why)
+{
+	if (FunnelTag == 0 || !FnGoneWhy.IsEmpty()) { return; }
+	FnGoneWhy = Why;
+	XGearFunnel::GoneWhy(FunnelTag, FnGoneWhy);
 }
 
 // ══════ 🔴 v144 §2 / docs/69 §2: 金色 SENTRY ══════
