@@ -5437,7 +5437,15 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		       T, Center.Z);
 	}
 	// ---- 帰還（6:00）: 蓋が閉じ、王は天へ戻る ----
-	if (bV62KingDone && !bV62KingReturned && T >= SessionLimitSec() - V62K::KingReturnSec)
+	// 🔴 v147 §1 決定実験: 王の刻を別の時刻へ移すとき、**変えるのは時刻だけ**（§5.14）。
+	//   既定の帰還は「セッション終端から逆算」なので、降臨だけ前倒しすると
+	//   **窓の長さも一緒に変わってしまう**（120→352 = 232s / 既定は 60s）。
+	//   → KingBossNow を使うときは、帰還も「降臨 + 既定の窓長」へ合わせる。
+	const float KingWindowSec = SessionLimitSec() - V62K::KingReturnSec - V43::LastGoldSec;
+	const float KingReturnAt = (GXGearKingBossNow > 0.f)
+		? (GXGearKingBossNow + KingWindowSec)
+		: (SessionLimitSec() - V62K::KingReturnSec);
+	if (bV62KingDone && !bV62KingReturned && T >= KingReturnAt)
 	{
 		bV62KingReturned = true;
 		if (AXGearKing* K = KingBoss.Get()) { K->BeginReturn(); }
