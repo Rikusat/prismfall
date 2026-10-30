@@ -29,6 +29,13 @@ class XGEAR5_API AXGearMob : public AXGearShowcaseActor
 	GENERATED_BODY()
 
 public:
+	// 🔴 v144 §2 / docs/69 §2: **金色 SENTRY**（Ric の記憶の再現）。
+	//   🔴 バグとして実装しない（§2.4）= 半透明 + emissive + **実ライト**で正規に作る。
+	void MakeGolden();
+	bool IsGolden() const { return bGolden; }
+	bool bGolden = false;
+	UPROPERTY() TObjectPtr<class UPointLightComponent> GoldLight = nullptr;
+
 	AXGearMob();
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;

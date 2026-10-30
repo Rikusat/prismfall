@@ -727,10 +727,21 @@ def main():
             except Exception:   # noqa: BLE001
                 pass
             print(f"  [SHOT-ARCHIVE] {len(shots)} 枚 + ログを退避 → {_arc}", flush=True)
-            # 古い退避は 40 ラン分だけ残す（ディスクを食い潰さない）
+            # ══════ 🔴 v144 裁定: **退避画を捨てない** ══════
+            #   v143 §4 で「金色 SENTRY の画」を探したとき、退避は **6 日分しか無かった**
+            #   （40 ラン = 当時 10/24 以降）。Ric の記憶にある見えはそれより前で、
+            #   🔴 **探す対象が既に消えていた**。
+            #   → 保持を **40 → 400 ラン**へ。スクショ 1 枚 ≈ 0.6MB・ログ ≈ 2MB なので
+            #     400 ラン ≈ 1GB 程度。**記憶しか残っていない状態を作らない方が高くつかない。**
             _all = sorted(glob.glob(os.path.join(SHOT_DIR, "_archive", "*")))
-            for _old in _all[:-40]:
+            _KEEP = 400
+            _drop = _all[:-_KEEP]
+            for _old in _drop:
                 _sh.rmtree(_old, ignore_errors=True)
+            if _drop:
+                print(f"  [SHOT-ARCHIVE] 保持 {_KEEP} ラン / 破棄 {len(_drop)} ラン", flush=True)
+            else:
+                print(f"  [SHOT-ARCHIVE] 保持 {len(_all)}/{_KEEP} ラン（破棄なし）", flush=True)
         except Exception as _e:   # noqa: BLE001
             print(f"  [SHOT-ARCHIVE] 🔴 退避に失敗: {_e}", flush=True)
     elif a.smoke:

@@ -175,7 +175,9 @@ GATES = [
          verdict=v_allpass, floor='gearaxis.tilt'),
     dict(key='nan', title='NaN リセット', find=r'NaNResets',
          verdict=v_zero(r'NaNResets[:：]\s*(\d+)')),
-    dict(key='perfw', title='性能（絶対判定）', find=r'\[PERFW\]',
+    # 🔴 v144: `[PERFW]` だけを見ていたため **`[PERFW-KING]`（王の刻の実測）を取りこぼしていた**。
+    #   接頭辞で拾う（タグを足したときに黙って未測定にならないように）。
+    dict(key='perfw', title='性能（絶対判定）', find=r'\[PERFW',
          verdict=v_fps_min(60.0), floor='perf.fps'),
     dict(key='prac_bar', title='確認部屋の帯（増加耐性）', find=r'\[PRACTICE-BAR\]',
          verdict=v_prac_bar),

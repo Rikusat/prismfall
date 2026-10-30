@@ -4735,6 +4735,20 @@ void AXGearF1GameMode::SetupPracticeRoom()
 			(void)S; ++NSmtx;
 		}
 	}
+	// 🔴 v144 §2 / docs/56 §5.13: **金色 SENTRY を確認部屋から見られるようにする**。
+	//   待たないと見られない要素は、検証も判定も待たされ続ける。
+	{
+		int32 NG = 0;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			if (MobSpanM(It->ModelKey) > 10.f) { continue; }
+			It->MakeGolden(); ++NG;
+			if (NG >= 2) { break; }
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRACTICE] 金色 SENTRY を **%d 体** 置いた（v144 §2 / 実ライトで周囲を照らす）"), NG);
+	}
+
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[PRACTICE] 拾得物を配置: turfball **%d 個** / セムテックス **%d 個**"
 	            "（🔴 ボタンではなく**拾って使う** = 本来の動線 / 9〜11m 圏）"),
@@ -5930,6 +5944,7 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	const FVector C = RiftCenterW;
 	int32 Spawned = 0;
 	const int32 NPer = RiftWaveNEff();
+	int32 GoldSpawned = 0;
 	for (int32 i = 0; i < NPer; ++i)
 	{
 		const float Ang = 2.f * PI * float(i) / float(FMath::Max(1, NPer))
@@ -5967,6 +5982,13 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			M->ModelKey = Key;
 			M->FinishSpawning(Tf);
 			M->RespecModel(Key, &L);
+			// 🔴 v144 §2: SENTRY の一部を**金色**に（稀 = 当たり）。
+			if (Key == V143::RiftSentryKey
+			    && FMath::RandRange(0, 99) < V144::GoldPct)
+			{
+				M->MakeGolden();
+				++GoldSpawned;
+			}
 			++Spawned;
 		}
 	}
@@ -5978,9 +6000,10 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 		.Emit();
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[RIFT] 第 %d 波 — %d 体が亜空間から出現（場の PE 総数 **%d**）t=%.0fs"
-	            " ｜ 1 波 %d 体（総流量目標 %d / 上限 %d 波）/ SENTRY %d%%"),
+	            " ｜ 1 波 %d 体（総流量目標 %d / 上限 %d 波）/ SENTRY %d%% / 🔴 金色 %d 体"),
 	       RiftWaveN, Spawned, Tot2, T, NPer, V134::RiftTotalTarget, RiftWaveCap(),
-	       (GXGearRiftSentryPct >= 0) ? GXGearRiftSentryPct : V143::RiftSentryPct);
+	       (GXGearRiftSentryPct >= 0) ? GXGearRiftSentryPct : V143::RiftSentryPct,
+	       GoldSpawned);
 
 	// 🔴 v138: **メッシュだけ**を隠す対照（光は残す）。
 	//   v137 の対照は「メッシュ + 光」を同時に切っており、

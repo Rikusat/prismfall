@@ -1445,6 +1445,49 @@ void AXGearMob::SetupPresence()
 	}
 }
 
+// ══════ 🔴 v144 §2 / docs/69 §2: 金色 SENTRY ══════
+//   Ric の記憶 =「胴体が透明になっている金色に発光している PE」。
+//   🔴 **バグとして実装しない**（§2.4）。原因が「材が None で透明」だったとしても
+//      それを仕様にすると、将来材を足した瞬間に壊れる。
+//   → 正規の手段で同じ見えを作る:
+//      ① 胴体に**半透明の滲み材**（BleedShell と同じ材 = 本体の輪郭に沿う）
+//      ② 金色の **emissive**
+//      ③ 🔴 **実ライト**で周囲を照らす（光源の法則 = 自己発光で終わらせない）
+//   🔴 球体禁止法: 金色を**球や円盤として置かない**。
+//      滲みは本体メッシュの形を借り、ライトは PointLight（描画物を足さない）。
+void AXGearMob::MakeGolden()
+{
+	using namespace XGearTuning;
+	if (bGolden || !Mesh) { return; }
+	bGolden = true;
+
+	const float Span = GameplaySpanM();
+	// ① + ②: 胴体そのものを金色の滲み材へ（= 透けて、内側から光る）
+	if (UMaterialInstanceDynamic* GM = XGearMakeBleedMid(
+			this, FLinearColor(1.60f, 1.18f, 0.42f), Span * M2CM, V144::GoldEmissive))
+	{
+		GM->SetScalarParameterValue(TEXT("Opacity"), V144::GoldOpacity);
+		const int32 N = FMath::Max(1, Mesh->GetNumMaterials());
+		for (int32 i = 0; i < N; ++i) { Mesh->SetMaterial(i, GM); }
+	}
+
+	// ③ 🔴 実ライト（周囲を照らす = 光源の法則）
+	GoldLight = NewObject<UPointLightComponent>(this);
+	GoldLight->SetupAttachment(Mesh);
+	GoldLight->RegisterComponent();
+	GoldLight->SetRelativeLocation(FVector::ZeroVector);
+	GoldLight->SetIntensity(V144::GoldLightLm);
+	GoldLight->SetAttenuationRadius(V144::GoldLightRM * M2CM);
+	GoldLight->SetLightColor(FLinearColor(1.00f, 0.80f, 0.34f));
+	GoldLight->SetCastShadows(false);
+
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[GOLD] 金色 SENTRY: %s（差し渡し %.2fm / 不透明度 %.2f / emissive %.1f / "
+	            "🔴 実ライト %.0flm 半径 %.0fm = 周囲を照らす）"),
+	       *ModelKey, Span, V144::GoldOpacity, V144::GoldEmissive,
+	       V144::GoldLightLm, V144::GoldLightRM);
+}
+
 // 大 PE のみ: 結晶のゆっくりした回転 + 滲みの脈動（級で振幅拡大）。柱・球・円盤は作らない。
 // ======== 🔴 v132 / docs/67 §4: PE のモーション ==============================
 //   内容は 2 つだけ（docs/67 §4.2）:
