@@ -25,7 +25,10 @@ public:
 	// 🔴 v140: 「今開いているか」は**瞬間値**なので観測量に向かない
 	//   （v140 実測: [RIFT] は開いたのに 3.0s 後の再判定で 0→0 = 窓を外した）。
 	//   → **開いた回数**（単調増加）を観測量にする。取りこぼしが原理的に起きない。
+	UPROPERTY() TObjectPtr<class UPointLightComponent> PracTestLight = nullptr;  // 🔴 v142 §3 C-58
 	int32 RiftOpenedCount = 0;
+	float RiftOpenedAtSec = 0.f;      // 🔴 v142: 波数の導出に使う
+	int32 RiftWaveCap() const;        // 🔴 v142 §1: 王の刻の長さから導く
 	void PracticeOpenRift();
 	void PracticeSpawnExtra(int32 E, class AXGearPawn* Me);   // 🔴 v140 docs/66 §4
 	bool IsRiftOpen() const { return bRiftOpen && RiftOpenK > 0.05f; }

@@ -1555,9 +1555,15 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		//      併せて「帰還後 6:00〜8:00」も実在しない区間だった（**王の帰還で試合が終わる**）。
 		//   🔴 **王の帰還で終わる構造は変えない。** 収束フェーズは作らない。
 		//   中ボス（2:00）と取り込み（3:10）は**現行のまま** → 3:10〜7:00 が**延びた群雄期**。
-		constexpr float SES_TotalSec       = 540.f;  // 🔴 v134: 6:00 → **9:00**
-		constexpr float SES_Act1EndSec     = 90.f;   // 開拓 0:00–1:30（不変）
-		constexpr float SES_Act2EndSec     = 420.f;  // 🔴 v134: 群雄 1:30–**7:00** / 王の刻 7:00–9:00
+		// ══════ 🔴 v142 §1 / docs/67 §3.1: **総 6:00** ══════
+		//   幕1 0:00–2:00 / 中ボス 2:00–3:00(60s) / 幕2 3:00–4:00 / 王の刻 4:00–6:00(120s)
+		//   🔴 **二つの窓の長さは変えない**（中ボス 60s・王の刻 120s）。
+		//      短縮は**幕2 で吸収**した（9:00 では 3:10–7:00 = 230s あった群雄期が 60s）。
+		//   ⚪ 実装前に機械の現在値を読んだ（報告 (a)）: 総枠 540s / 幕1 90 / 幕2 終 420 /
+		//      中ボス 120（60s）/ 取り込み 190 / 王の刻 420–540（120s）。
+		constexpr float SES_TotalSec       = 360.f;  // 🔴 v142: 9:00 → **6:00**
+		constexpr float SES_Act1EndSec     = 120.f;  // 🔴 v142: 幕1 = 0:00–**2:00**（中ボス出現と同時）
+		constexpr float SES_Act2EndSec     = 240.f;  // 🔴 v142: 王の刻 = **4:00**–6:00（120s = 不変）
 		constexpr float BLK_At1Sec         = 45.f;   // 扉 + 消灯1（同時 = v25 の発見の順序）
 		constexpr float KING_PulseStartSec = 39.f;   // 脈動 = 扉の 6s 前（v31 の 54=60−6 と同じ間合い）
 		constexpr float KING_GateAppearSec = 45.f;   // 扉 = 消灯1 と同時（不変の設計）
@@ -1566,13 +1572,16 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		constexpr float KING_TendrilStartSec = 110.f; // 柱
 		constexpr float KING_GazeStartSec  = 135.f;  // 視線
 		constexpr float SES_Chord2Sec      = 165.f;  // 弦2（予告 24s → 141s = 視線と 6s 離す・監査 ≥6）
-		constexpr float KING_ThrallSec     = 190.f;  // 取り込み
+		// 🔴 v142: 取り込みは**幕2 の頭**（中ボス退去 3:00 の 10s 後）。
+		//   9:00 では 190s（中ボス在場中 120–180 の直後）だったが、
+		//   6:00 では幕2 が 3:00–4:00 しかないので、立て直しの起点に置く。
+		constexpr float KING_ThrallSec     = 190.f;  // 取り込み（3:10 = 中ボス退去 +10s）
 		constexpr float SES_ConvergeFrom   = 200.f;  // 管轄拡大 開始（取り込み 190 と 10s 離す）
-		constexpr float SES_ConvergeTo     = 540.f;  // 🔴 v134: 拡大完了 = 9:00（総時間に追従）
+		constexpr float SES_ConvergeTo     = 360.f;  // 🔴 v142: 拡大完了 = 6:00（総時間に追従）
 		constexpr float EVT_BlackoutMinSec = 205.f;  // 取り込み直後 15s は暗転で隠さない（v21 同型）
 		// 🔴 v62 §4 で**ラストゴールドは王の降臨に置換**された（この定数が降臨時刻を兼ねる）。
 		//   v134: 5:00 → **7:00**（王の刻の開始 = SES_Act2EndSec と同時）。
-		constexpr float LastGoldSec        = 420.f;  // 🔴 v134: 王の降臨 = 7:00
+		constexpr float LastGoldSec        = 240.f;  // 🔴 v142: 王の降臨 = **4:00**（= 王の刻の開始）
 		constexpr float EVT_GoldScoreMul   = 3.f;    // §2b: 金 ×5 → ×3（級表では ×5 が単独で試合を決める）
 		// ---- PE スコア級表（§3: サイズ=価値=リスクの一本線）----
 		constexpr float ClassMaxSpan[3]    = {1.8f, 2.4f, 3.2f};        // S/M/L の上限[m]（以上 = XL）
@@ -2591,7 +2600,15 @@ namespace V134
 	constexpr float RiftRadiusM      = 7.f;   // 🔴 保留中の暫定値（裁定ではない）
 	constexpr int32 RiftWaveN        = 8;     // 1 波あたりの PE 体数
 	constexpr float RiftWaveSec      = 14.f;  // 波の間隔
-	constexpr int32 RiftWaveMax      = 6;     // 波の上限（= 最大 48 体の追加）
+	// 🔴 v142 §1: 波の上限は**べた書きしない**。王の刻の長さから導く。
+	//   6:00 化で王の刻が同じ 120s でも、降臨 30s + 開口待ち 20s を引いた
+	//   残り時間が変わりうるため、定数 6 のままだと**回収不能な波**が出る
+	//   （試合終了間際に湧いた PE は誰も取れない = 出した意味が無い）。
+	//   ⚪ 1 体を捕獲して得点に変えるのに要する時間の見積り。XL の浮上 24s +
+	//      接近/捕獲の余裕。これ以降に湧く波は「出しても回収されない」。
+	constexpr float RiftHarvestSec   = 26.f;  // 最終波が回収されるのに要する時間
+	//   実効の上限は XGearF1GameMode::RiftWaveCap() が計算する（下の定数は安全弁）。
+	constexpr int32 RiftWaveHardMax  = 6;     // 安全弁（これを超えて湧かせない）
 	constexpr float RiftEdgeLm       = 4200.f; // 縁の光（PE の位置が読める明るさ）
 
 	// ---- 亜空間の意匠（v135 / docs/67 §3.2）----

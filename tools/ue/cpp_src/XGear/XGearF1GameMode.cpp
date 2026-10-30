@@ -174,6 +174,26 @@ static FAutoConsoleVariableRef CVarXGearRiftLook(
 	TEXT("xgear.RiftLook"), GXGearRiftLook,
 	TEXT("v140 §0: 亜空間の意匠（0=既定 off〔機構は動く〕 / 1=見えを出す）"), ECVF_Cheat);
 
+// 🔴 v142 §3 / C-58: **破片の名指し**（亜空間を使わない）。
+//   v140 で「全メッシュを切ると破片は消える = 物体である」ところまでは二分できたが、
+//   どの物体かは絞れていなかった。
+//   🔴 切り分けの設計 = **亜空間を使わず**、同じ強さの光を**1 体だけ**に当てる。
+//     1 = PE 1 体 / 2 = ダミー機体 1 体（1 変数ずつ・2 ラン）。
+//   これで同時に「破片は亜空間に固有か」も決まる:
+//     固有でなければ、**亜空間とは無関係な既存欠陥**（球体禁止法の一族）として起票する。
+// 🔴 v142 §3: 画面に**大きく写っている描画物**を全列挙する（クラスを限定しない）。
+//   v139 の列挙はクラス決め打ちで、破片が語彙に無く空振りした（§5.16）。
+static int32 GXGearFrameCensus = 0;
+static FAutoConsoleVariableRef CVarXGearFrameCensus(
+	TEXT("xgear.FrameCensus"), GXGearFrameCensus,
+	TEXT("v142 §3: 画面占有の大きい描画物を全列挙（N=実時刻 N 秒で 1 回）"), ECVF_Cheat);
+
+static int32 GXGearPracLightTest = 0;
+static FAutoConsoleVariableRef CVarXGearPracLightTest(
+	TEXT("xgear.PracLightTest"), GXGearPracLightTest,
+	TEXT("v142 §3: 確認部屋で強い光を 1 体に当てる（0=off / 1=PE / 2=ダミー機体）"),
+	ECVF_Cheat);
+
 static float GXGearPracticeT = 0.f;
 static FAutoConsoleVariableRef CVarXGearPracticeT(
 	TEXT("xgear.PracticeT"), GXGearPracticeT,
@@ -4703,6 +4723,98 @@ void AXGearF1GameMode::TickPracticeRoom(float Dt)
 	if (!ShellActor || !ShellActor->IsPracticeLive() || !GetWorld()) { return; }
 	SetupPracticeRoom();
 
+	// ══════ 🔴 v142 §3: フレーム内の描画物を**全列挙**（クラス非限定）══════
+	// 🔴 v142: 値は「何秒の時点で撮るか」。最初の Tick で撃つと**部屋がまだ空**で、
+	//   「全 1 件」のような**空振りの列挙**になる（実際に 1 回やった）。
+	if (GXGearFrameCensus > 0 && GetWorld()->GetTimeSeconds() >= float(GXGearFrameCensus))
+	{
+		GXGearFrameCensus = 0;   // 1 回だけ
+		APlayerController* PCc = GetWorld()->GetFirstPlayerController();
+		int32 VX = 0, VY = 0;
+		if (PCc) { PCc->GetViewportSize(VX, VY); }
+		struct FEnt { FString Cls; FString Name; float Frac; float Dist; float SX; float SY; };
+		TArray<FEnt> Ents;
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			AActor* A = *It;
+			if (!A || !PCc) { continue; }
+			TArray<UPrimitiveComponent*> Prims;
+			A->GetComponents<UPrimitiveComponent>(Prims);
+			for (UPrimitiveComponent* Pc : Prims)
+			{
+				if (!Pc || !Pc->IsVisible() || !Pc->IsRegistered()) { continue; }
+				const FBoxSphereBounds B = Pc->Bounds;
+				FVector2D S;
+				if (!PCc->ProjectWorldLocationToScreen(B.Origin, S)) { continue; }
+				if (S.X < -VX || S.X > VX * 2 || S.Y < -VY || S.Y > VY * 2) { continue; }
+				const float D = FVector::Dist(B.Origin, PCc->PlayerCameraManager
+				                              ? PCc->PlayerCameraManager->GetCameraLocation()
+				                              : FVector::ZeroVector);
+				if (D < 1.f) { continue; }
+				// 画面に占める大きさの目安 = 半径 / 距離（角半径）
+				const float Frac = (B.SphereRadius / D);
+				Ents.Add({A->GetClass()->GetName(), Pc->GetName(), Frac, D / M2CM,
+				          float(S.X) / float(FMath::Max(1, VX)),
+				          float(S.Y) / float(FMath::Max(1, VY))});
+			}
+		}
+		Ents.Sort([](const FEnt& a, const FEnt& b) { return a.Frac > b.Frac; });
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[FRAMECENSUS] ===== 画面占有の大きい順 上位 18 / 全 %d 件 ====="), Ents.Num());
+		for (int32 i = 0; i < FMath::Min(18, Ents.Num()); ++i)
+		{
+			const FEnt& E = Ents[i];
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FRAMECENSUS] %2d  角半径 %.3f  dist %5.1fm  screen(%+4.0f%%,%+4.0f%%)  "
+			            "%s :: %s"),
+			       i + 1, E.Frac, E.Dist, E.SX * 100.f, E.SY * 100.f, *E.Cls, *E.Name);
+		}
+	}
+
+	// ══════ 🔴 v142 §3 / C-58: 強い光を**1 体だけ**に当てる ══════
+	//   亜空間は一切使わない（口も地面光も出さない）。
+	//   光の強さは v139 で破片を増やした値と同じ 9000 lm（条件を揃える）。
+	if (GXGearPracLightTest != 0 && !PracTestLight)
+	{
+		AActor* Target = nullptr;
+		if (GXGearPracLightTest == 1)
+		{
+			for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+			{
+				if (MobSpanM(It->ModelKey) > 10.f) { continue; }   // 王・中ボスは除く
+				Target = *It; break;
+			}
+		}
+		else
+		{
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+			{
+				if (It->IsPlayerControlled()) { continue; }
+				Target = *It; break;
+			}
+		}
+		if (Target)
+		{
+			PracTestLight = NewObject<UPointLightComponent>(Target);
+			PracTestLight->SetupAttachment(Target->GetRootComponent());
+			PracTestLight->RegisterComponent();
+			PracTestLight->SetRelativeLocation(FVector(0, 0, 2.2f * M2CM));
+			PracTestLight->SetIntensity(9000.f);              // v139 と同じ強さ
+			PracTestLight->SetAttenuationRadius(14.f * M2CM);
+			PracTestLight->SetLightColor(FLinearColor(1.f, 0.92f, 0.80f));
+			PracTestLight->SetCastShadows(false);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[C58] 強い光を **%s** に当てた（%s / 9000lm / 🔴 亜空間は使っていない）"
+			            " — 白い角張った塊が出るかを撮る"),
+			       *Target->GetName(),
+			       GXGearPracLightTest == 1 ? TEXT("PE 1 体") : TEXT("ダミー機体 1 体"));
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error, TEXT("[C58] 🔴 対象が見つからない（%d）"), GXGearPracLightTest);
+		}
+	}
+
 	// 🔴 v123: 確認部屋では**自機は執行されない**。
 	//   実走で実際に踏んだ: 自機は止まっているので RPM が落ちて失速 → Guardian が執行 →
 	//   リスポーン画面が被さり、**キルストリークの検証も §4.1 の実写も中断される**。
@@ -5615,6 +5727,7 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	{
 		bRiftOpen = true;
 		++RiftOpenedCount;   // 🔴 v140: 単調な観測量（瞬間値を測らない）
+		RiftOpenedAtSec = SessionTime();   // 🔴 v142: 波数の導出に使う
 		// 🔴 中心を決める。試合では王の足元 / 部屋では**自機の正面 14m**
 		//   （部屋は王が居ないので、置く場所を決めないと原点に開いて框の外になる）
 		RiftCenterW = KingBoss.IsValid() ? KingBoss->GetActorLocation() : FVector::ZeroVector;
@@ -5732,8 +5845,9 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 		Announce(2, TEXT("亜空間が開いた — 獲物が溢れ出す"));
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[RIFT] 亜空間が開いた t=%.0fs（半径 %.0fm / 1 波 %d 体 / 間隔 %.0fs / 上限 %d 波）"
-		            " — 🔴 口は**穴**（縁だけが光る・球や円盤は置かない）"),
-		       T, V134::RiftRadiusM, V134::RiftWaveN, V134::RiftWaveSec, V134::RiftWaveMax);
+		            " — 上限は**王の刻の長さから導出**（残 %.0fs / 回収猶予 %.0fs）"),
+		       T, V134::RiftRadiusM, V134::RiftWaveN, V134::RiftWaveSec, RiftWaveCap(),
+		       SessionLimitSec() - T, V134::RiftHarvestSec);
 	}
 
 	// ---- 🔴 v135: 開いて閉じる（常時同じ形で開きっぱなしにしない）----
@@ -5801,7 +5915,7 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 
 	// ---- 波で湧かせる ----
 	RiftWaveT -= Dt;
-	if (RiftWaveT > 0.f || RiftWaveN >= V134::RiftWaveMax) { return; }
+	if (RiftWaveT > 0.f || RiftWaveN >= RiftWaveCap()) { return; }
 	RiftWaveT = V134::RiftWaveSec;
 	++RiftWaveN;
 	RiftPhase = 1;     // 🔴 波のたびに**開き直す**（開きっぱなしにしない）
@@ -5922,6 +6036,20 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 		UE_LOG(LogTemp, Error, TEXT("[PRACTICE] 🔴 未定義の追加品目 %d"), E);
 		break;
 	}
+}
+
+// 🔴 v142 §1: 波の上限を**王の刻の長さから導く**（べた書きしない）。
+//   口が開いた時刻から試合終了までのうち、**最終波が回収される猶予**を引いた
+//   範囲にしか波を出さない。終了間際に湧いた PE は誰も取れないので、
+//   「出したが回収されない波」は**出さないのが正しい**。
+//   ⚪ 時間構造（6:00 / 9:00 / preset 0）が変わっても自動で追従する
+//      — docs/56 §4「検査側に時刻を書き写さない」の実装版。
+int32 AXGearF1GameMode::RiftWaveCap() const
+{
+	const float Remain = SessionLimitSec() - RiftOpenedAtSec - V134::RiftHarvestSec;
+	if (Remain < 0.f) { return 0; }
+	const int32 N = 1 + FMath::FloorToInt(Remain / FMath::Max(1.f, V134::RiftWaveSec));
+	return FMath::Clamp(N, 0, V134::RiftWaveHardMax);
 }
 
 // 🔴 v137 / docs/56 §5.13: **確認部屋から亜空間を開く**。
@@ -8361,6 +8489,18 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 			Line += FString::Printf(TEXT("%s%s%.0f"), i ? TEXT(" / ") : TEXT(""), Tx[i].Name, Tx[i].At);
 			for (int32 j = i + 1; j < Tx.Num(); ++j)
 			{
+				// 🔴 v142: **設計上同時**のペアは違反に数えない（docs/56 §3-E
+				//   「正しい物を違反と呼ぶ」）。王の刻は「第三幕の開始 = 王の降臨」であり、
+				//   この 2 つが同時刻なのは**仕様**（docs/58 §4 でラストゴールドは
+				//   王の降臨に置換され、同じ定数が降臨時刻を兼ねている）。
+				//   ⚠ v134 からずっと NG を出し続けていた = **落ち続ける検査**。
+				//      docs/05 §7 の規律どおり、外すのではなく**理由を書いて除外**する。
+				const bool bByDesign =
+					(FString(Tx[i].Name).Contains(TEXT("第三幕"))
+					 && FString(Tx[j].Name).Contains(TEXT("ラストゴールド")))
+					|| (FString(Tx[j].Name).Contains(TEXT("第三幕"))
+					    && FString(Tx[i].Name).Contains(TEXT("ラストゴールド")));
+				if (bByDesign) { continue; }
 				const float G = FMath::Abs(Tx[j].At - Tx[i].At);
 				if (G < MinGap)
 				{
@@ -8370,8 +8510,8 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 				}
 			}
 		}
-		UE_LOG(LogTemp, Warning, TEXT("[SESSION] %s 時間割: %s（総枠 %.0fs 不変）"),
-		       GXGearMatchPreset ? TEXT("v43 三幕 6:00") : (GXGearV31 ? TEXT("v31") : TEXT("v30(対照)")), *Line, SessionLimitSec());
+		UE_LOG(LogTemp, Warning, TEXT("[SESSION] %s 時間割: %s（総枠 %.0fs）"),
+		       GXGearMatchPreset ? TEXT("v43 三幕") : (GXGearV31 ? TEXT("v31") : TEXT("v30(対照)")), *Line, SessionLimitSec());
 		// 合否は v31 のみ（v30 の弦1 240↔消灯 243 = 3s は「壁を見せてから暗くする」意図的ペアの歴史値）
 		if (!GXGearV31)
 		{

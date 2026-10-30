@@ -152,7 +152,18 @@ def v_boot(lines):
         return False, '🔴 %s で落ちた（%d 件）' % (
             (m.group(1).strip() if m else '不明'), len(ng))
     if ok:
-        return True, 'xgear_ready が完走した'
+        # 🔴 v142 §5.23: **どの経路で通ったか**を併記する。
+        #   `--force` の合格は SKIP 経路の保証にならない（逆も真）。
+        n_skip = len([l for l in lines if re.search(r'\[READY[^\]]*\]\s*SKIP', l)])
+        n_run = len([l for l in lines if re.search(r'\[READY[^\]]*\]\s*実行\s', l)])
+        skipped_content = any('content' in l and 'スキップ' in l for l in lines)
+        if skipped_content:
+            how = '🔴 **content 段を丸ごと飛ばしている**（--skip-content = content について何も言っていない）'
+        elif n_skip:
+            how = '⚠ SKIP %d 件 / 実行 %d 件（SKIP 経路）' % (n_skip, n_run)
+        else:
+            how = '✅ SKIP 0 件 / 実行 %d 件（全工程が走った）' % n_run
+        return True, 'xgear_ready が完走した ｜ %s' % how
     return None, '完走も失敗も読めない（ready の出力を --also で渡すこと）'
 
 
@@ -191,15 +202,21 @@ def load_floors():
 def run(sources, drop=None):
     floors = load_floors()
     text = []
+    origin = []          # 🔴 v142 §5.23: 行ごとの出所（合算を見えるようにする）
     for p in sources:
         try:
             with io.open(p, encoding='utf-8', errors='ignore') as f:
-                text.extend(f.read().splitlines())
+                ls = f.read().splitlines()
+            text.extend(ls)
+            origin.extend([os.path.basename(p)] * len(ls))
         except Exception as e:
             print('  ⚠ 読めないログ: %s (%s)' % (p, e))
     rows = []
     for g in GATES:
-        lines = [l for l in text if re.search(g['find'], l)]
+        idxs = [i for i, l in enumerate(text) if re.search(g['find'], l)]
+        lines = [text[i] for i in idxs]
+        srcs = sorted(set(origin[i] for i in idxs)) if idxs else []
+        g = dict(g, _src=('+'.join(srcs) if srcs else '—'))
         # 陰性対照: 指定のゲートの行を**消して**流す（= 未測定が出ることの確認）
         if drop and drop == g['key']:
             lines = []
@@ -253,6 +270,9 @@ def main():
         else:
             n_un += 1
         print('  %-4s %-26s %-10s %s' % ('', g['title'], verd, why))
+        # 🔴 v142 §5.23: 出所を併記（合算が見えるようにする）
+        if len(srcs) > 1:
+            print('  %-4s %-26s %-10s   出所: %s' % ('', '', '', g.get('_src', '—')))
         fk = g.get('floor')
         if fk and fk in floors:
             f = floors[fk]
