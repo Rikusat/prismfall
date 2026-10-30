@@ -6092,6 +6092,28 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 				if (SPC && SPC->ProjectWorldLocationToScreen(Pk, Sk)
 				    && Sk.X >= 0 && Sk.X <= VX && Sk.Y >= 0 && Sk.Y <= VY) { ++InRim; }
 			}
+			// 🔴 v151: 「描いていない」の**その先**を機械から読む（推測しない）。
+			//   可視か / セクションが在るか / 頂点数 / 材が着いているか / バウンズ。
+			const bool bVis = RiftRim && RiftRim->IsVisible();
+			const bool bReg = RiftRim && RiftRim->IsRegistered();
+			const int32 NumSec = RiftRim ? RiftRim->GetNumSections() : -1;
+			int32 NumVert = -1;
+			if (RiftRim && NumSec > 0)
+			{
+				if (const FProcMeshSection* Sec = RiftRim->GetProcMeshSection(0))
+				{
+					NumVert = Sec->ProcVertexBuffer.Num();
+				}
+			}
+			UMaterialInterface* Mi0 = RiftRim ? RiftRim->GetMaterial(0) : nullptr;
+			const FBoxSphereBounds Bd = RiftRim ? RiftRim->Bounds : FBoxSphereBounds();
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[RIFT-COMP] 🔴 縁の実体: 可視=%s / 登録=%s / セクション=%d / "
+			            "頂点=%d / 材=%s / バウンズ半径=%.0fcm / 中心z=%.0f"),
+			       bVis ? TEXT("真") : TEXT("🔴偽"), bReg ? TEXT("真") : TEXT("🔴偽"),
+			       NumSec, NumVert,
+			       Mi0 ? *Mi0->GetName() : TEXT("🔴なし"),
+			       Bd.SphereRadius, Bd.Origin.Z);
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[RIFT-SCR] 口の中心 screen=%s(%.0f%%,%.0f%%) ｜ "
 			            "🔴 **縁 4 点のうち画面内 = %d / 4** ｜ 画面 %dx%d / OpenK %.2f"),
@@ -6167,11 +6189,21 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			M->FunnelBornT = GetWorld()->GetTimeSeconds();
 			FunnelAll.Add(M); XGearFunnel::Ring(2, 0);
 			// 🔴 v144 §2: SENTRY の一部を**金色**に（稀 = 当たり）。
+			// 🔴 v151 §2: **波に金色を必ず 1 体は混ぜる**。
+			//   Ric が受理したのは確認部屋の亜空間ボタンで出た金色だが、
+			//   試合の波には 0 体のことがあった（確率 12% × 8 体では外れる）。
+			//   = **承認されたものがジャックポットに入っていない**。
+			//   → 確率で撒きつつ、**その波で 1 体も出なければ最後の SENTRY を金色にする**。
 			if (Key == V143::RiftSentryKey
 			    && FMath::RandRange(0, 99) < V144::GoldPct)
 			{
 				M->MakeGolden();
 				++GoldSpawned;
+			}
+			else if (Key == V143::RiftSentryKey && i == NPer - 1 && GoldSpawned == 0)
+			{
+				M->MakeGolden();
+				++GoldSpawned;   // 🔴 その波の保証分（0 体の波を作らない）
 			}
 			++Spawned;
 		}

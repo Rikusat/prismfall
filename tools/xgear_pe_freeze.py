@@ -111,7 +111,14 @@ def main():
     if a.register:
         os.makedirs(BASE_DIR, exist_ok=True)
         shots = newest_shots()
-        meta = {"settings": cur, "shots": {}}
+        # 🔴 v151: **撮影条件を基準に同梱する**。
+        #   画はファイル名で突き合わせるので、**別の構図のランで撮った同名の画**と
+        #   比べてしまう（v151 で実際に起きた = 「PE の見えが変わった」と誤報）。
+        #   → 基準に撮影コマンドを書き、検査時に必ず表示する。
+        CAP = ("py -3 tools/xgear_ready.py --skip-content --practice --nomenu --lookdev "
+               "--lookdev-sec 32 --shots \"20\" "
+               "--exec-extra \"xgear.AutoPilot 0, xgear.PracticeT 295, xgear.PracTest 3\"")
+        meta = {"settings": cur, "capture_cmd": CAP, "shots": {}}
         for s in shots:
             b = os.path.basename(s)
             shutil.copy2(s, os.path.join(BASE_DIR, b))
@@ -130,6 +137,9 @@ def main():
         return 1
     meta = json.loads(io.open(META, encoding="utf-8").read())
     base = meta.get("settings", {})
+    if meta.get("capture_cmd"):
+        print("[PE-FREEZE] 🔴 **この構図で撮った画と比べます**（違う構図の画は無意味）:")
+        print("    " + meta["capture_cmd"])
     if a.tamper:
         # 🔴 陰性対照: 1 つだけ値を動かす（実ファイルは触らない）
         k0 = sorted(cur)[0]
