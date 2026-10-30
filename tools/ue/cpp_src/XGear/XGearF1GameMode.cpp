@@ -284,6 +284,15 @@ static FAutoConsoleVariableRef CVarXGearRearTest(
 	ECVF_Default);
 
 // 🔴 v149 §4: 框に入れる器（汎用）
+// 🔴 v150 §3: **撮影のあいだ口を開いたまま保持**する。
+//   口は 2.2s で開いて閉じる（波のたびに開き直す）ので、
+//   撮影時刻が閉じた位相に当たると**何も写らない**。
+//   判定のための保持であって、試合の挙動は変えない（既定 0）。
+static int32 GXGearRiftHold = 0;
+static FAutoConsoleVariableRef CVarXGearRiftHold(
+	TEXT("xgear.RiftHold"), GXGearRiftHold,
+	TEXT("v150 §3: 口を開いたまま保持（撮影用 / 0=既定）"), ECVF_Cheat);
+
 static FString GXGearFrameOn;
 static FAutoConsoleVariableRef CVarXGearFrameOn(
 	TEXT("xgear.FrameOn"), GXGearFrameOn,
@@ -1314,7 +1323,11 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		GXGearFrameOn.Replace(TEXT("\""), TEXT("")).ParseIntoArray(Fp, TEXT(";"), true);
 		const FString Who = Fp.Num() ? Fp[0].TrimStartAndEnd() : FString();
 		const float At = (Fp.Num() >= 2) ? FCString::Atof(*Fp[1]) : 0.f;
-		if (SessionTime() >= At)
+		// 🔴 v150: 確認部屋では SessionTime() が 0 のまま（試合ではないので進まない）。
+		//   そのまま待つと**永久に発火しない**。部屋では実時刻で待つ。
+		const bool bPracNow = ShellActor && ShellActor->IsPracticeLive();
+		const float NowT = bPracNow ? GetWorld()->GetTimeSeconds() : SessionTime();
+		if (NowT >= At)
 		{
 			FVector Tgt = FVector::ZeroVector;
 			float SpanM2 = 2.f;
@@ -1344,7 +1357,18 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			{
 				bFrameOnDone = true;
 				// 画角に**その対象が占める**距離（差し渡しの 3 倍 = 框に収まり、小さすぎない）
-				const float DistM = FMath::Clamp(SpanM2 * 3.0f, 8.f, 40.f);
+				// ══════ 🔴 v150: 框の決め方を **「縁が框に入る距離」** へ ══════
+				//   v149 は「外接球が収まる距離」（差し渡し ×3）で決めていた。
+				//   これは**正面から見る物**には正しいが、**地面の穴**には誤り:
+				//   カメラは -65° の見下ろしなので、遠いほど穴は**潰れて線になる**。
+				//   実測 = 40m では読めず、15m でも読めなかった（v139 と同じ型）。
+				//   → 🔴 **縁の左右が画角に収まる最小の距離**を求める。
+				//      水平画角の半分 ≒ 45°（FOV 90）なので、半径 r の縁が収まるには
+				//      d ≧ r / tan(45°) = r。余裕 1.25 を掛け、穴には**それ以上寄らない**。
+				const float RimR = SpanM2 * 0.5f;
+				const float DistM = (Who == TEXT("rift"))
+					? FMath::Clamp(RimR * 1.25f, 6.f, 18.f)   // 穴 = 縁が収まる最小側
+					: FMath::Clamp(SpanM2 * 3.0f, 8.f, 40.f); // 正面から見る物は従来どおり
 				APlayerController* FPC = GetWorld()->GetFirstPlayerController();
 				if (AXGearPawn* FP = FPC ? Cast<AXGearPawn>(FPC->GetPawn()) : nullptr)
 				{
@@ -1356,15 +1380,15 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 					UE_LOG(LogTemp, Warning,
 					       TEXT("[FRAMEON] 🔴 **%s** を框に入れた t=%.0fs ｜ 対象 (%.0f,%.0f)m / "
 					            "差し渡し %.1fm → 距離 %.0fm / yaw %.0f°（製品カメラ）"),
-					       *Who, SessionTime(), Tgt.X / M2CM, Tgt.Y / M2CM, SpanM2, DistM, Yaw);
+					       *Who, NowT, Tgt.X / M2CM, Tgt.Y / M2CM, SpanM2, DistM, Yaw);
 				}
 			}
-			else if (SessionTime() > At + 30.f)
+			else if (NowT > At + 30.f)
 			{
 				bFrameOnDone = true;
 				UE_LOG(LogTemp, Error,
 				       TEXT("[FRAMEON] 🔴 **%s** が見つからない（t=%.0fs まで待った）"
-				            " — 対象が場に居ないか、名前が違う"), *Who, SessionTime());
+				            " — 対象が場に居ないか、名前が違う"), *Who, NowT);
 			}
 		}
 	}
@@ -5772,26 +5796,34 @@ void AXGearF1GameMode::BuildRiftTear(float OpenK, float JagPhase)
 {
 	using namespace XGearTuning;
 	if (!RiftTear || !RiftRim) { return; }
+	// ══════════ 🔴 v150 §3: 参照 concept/ref/ref_fracture.jpg の**構造**を読む ══════════
+	//   🔴 画素を複製しない。読み取った構造は 3 つ:
+	//     ① 中央は**暗い不規則な穴**（面は光らない = 円盤禁止・§25z）
+	//     ② 縁から**破片が放射状に突き出す**（細長い三角が外へ・上へ）
+	//     ③ 光は**破片の稜線**に乗る（面ではなく、先端が明るい）
+	//
+	//   🔴 v139 の失敗の是正: 旧実装は **Z=0 の平らな円盤**で、中央が**白熱**していた。
+	//      −65° の見下ろしカメラでは「明るい面」にしか見えず、**穴として読めなかった**。
+	//      → 中央を**暗く**し、縁に**立体の破片**を生やす。
+	//        破片は高さを持つので、どの角度からでも**環として縁が立つ** = 穴に見える。
 	const int32 N = V134::RiftSegN;
 	const float R0 = V134::RiftRadiusM * M2CM * FMath::Clamp(OpenK, 0.f, 1.f);
 
 	TArray<FVector> V, VR;
 	TArray<int32> I, IR;
 	TArray<FLinearColor> C, CR;
-	V.Reserve(N + 1); I.Reserve(N * 3);
-	// 🔴 v136: 頂点色が**内側と縁の違いを符号化する**（MID がこれを発光として読む）。
-	//   中心 = **白熱**（1,1,1 を超える値で HDR の白飛びへ = 「別の空間の明るさ」）
-	//   外周 = 王の**シアン**へ落とす = 穴の縁が王の業であることが読める
-	//   🔴 これは単色のパラメータでは描き分けられない（= 流用ではなく専用を作った理由）
+
+	// ---- ① 中央 = **暗い穴**（光らせない）----
+	//   地面より暗いことで「向こうへ抜けている」と読める。
+	//   🔴 白熱させない（v135〜v139 はここを 1,1,1 にしていた = 明るい円盤）。
 	V.Add(FVector::ZeroVector);
-	C.Add(FLinearColor(1.f, 1.f, 1.f, 1.f));
-	VR.Add(FVector::ZeroVector);
-	CR.Add(FLinearColor(0.10f, 0.85f, 1.f, 1.f));
+	C.Add(FLinearColor(0.012f, 0.016f, 0.030f, 1.f));
+	TArray<FVector> Rim;
+	Rim.Reserve(N);
 	for (int32 i = 0; i < N; ++i)
 	{
 		const float A = 2.f * PI * float(i) / float(N);
-		// 🔴 半径を頂点ごとに振る。3 つの異なる周波数を重ねるので**周期が揃わない**
-		//   = 「裂け目」に見える（単一周波数だと星形 = 幾何に落ちる）。
+		// 周期の揃わない 3 波 = 「裂け目」（単一周波数は星形 = 幾何に落ちる）
 		const float J =
 			  0.55f * FMath::Sin(A * 3.f + JagPhase * 1.0f)
 			+ 0.30f * FMath::Sin(A * 7.f - JagPhase * 1.6f)
@@ -5800,19 +5832,46 @@ void AXGearF1GameMode::BuildRiftTear(float OpenK, float JagPhase)
 		const float R = R0 * K;
 		const FVector P(FMath::Cos(A) * R, FMath::Sin(A) * R, 0.f);
 		V.Add(P);
-		// 外周は白熱からシアンへ落とす（内側ほど明るい = 奥に明るい場所がある）
-		C.Add(FLinearColor(0.55f, 0.92f, 1.f, 1.f));
-		// 縁 = 王のシアン。わずかに外側へ出す（縁取りとして読める幅）
-		VR.Add(P * 1.085f);
-		CR.Add(FLinearColor(0.05f, 0.80f, 1.f, 1.f));
+		Rim.Add(P);
+		// 縁へ向かってわずかに持ち上がる（暗いまま・縁だけが後で光る）
+		C.Add(FLinearColor(0.05f, 0.09f, 0.14f, 1.f));
 	}
 	for (int32 i = 0; i < N; ++i)
 	{
 		const int32 A1 = 1 + i, B1 = 1 + ((i + 1) % N);
 		I.Add(0); I.Add(B1); I.Add(A1);
-		IR.Add(0); IR.Add(B1); IR.Add(A1);
 	}
+
+	// ---- ②③ 縁の**破片**（放射状・立体・先端が光る）----
+	//   RiftRim を「縁取りの輪」から「破片の束」へ作り替える。
+	//   🔴 球でも円盤でもない。光は**先端の稜線**に乗る（§25z）。
+	int32 Base = 0;
+	// 🔴 v150 実測の是正: 最初は隣り合う縁の 2 点を底辺にしたが、
+	//   N=29 では隣点の間隔が **0.2m 級**で、**ほぼ線にしか見えなかった**（実写で確認）。
+	//   → 底辺を **3 点ぶん**に広げ、3 つおきに置く（参照の破片は幅がある）。
+	const int32 Step = 3;
+	for (int32 i = 0; i < N; i += Step)
+	{
+		const FVector& P0 = Rim[i];
+		const FVector& P1 = Rim[(i + Step) % N];
+		const FVector Out = P0.GetSafeNormal2D();
+		// 破片の長さ・高さを振る（揃うと花びらに見える）
+		const float Ph = float(i) * 0.7f + JagPhase * 0.5f;
+		const float LenK = 0.55f + 0.75f * (0.5f + 0.5f * FMath::Sin(Ph * 1.7f));
+		const float HiK  = 0.35f + 0.85f * (0.5f + 0.5f * FMath::Sin(Ph * 2.9f + 1.1f));
+		const FVector Tip = P0 + Out * (R0 * LenK) + FVector(0, 0, R0 * HiK);
+		VR.Add(P0);  CR.Add(FLinearColor(0.02f, 0.10f, 0.16f, 1.f));   // 根元 = 暗い
+		VR.Add(P1);  CR.Add(FLinearColor(0.02f, 0.10f, 0.16f, 1.f));
+		VR.Add(Tip); CR.Add((i % 4 == 0)
+			? FLinearColor(0.35f, 2.40f, 3.20f, 1.f)      // 先端 = シアンの白熱
+			: FLinearColor(2.60f, 0.45f, 2.90f, 1.f));    // ときどきマゼンタ（参照の二色）
+		IR.Add(Base + 0); IR.Add(Base + 1); IR.Add(Base + 2);
+		IR.Add(Base + 2); IR.Add(Base + 1); IR.Add(Base + 0);   // 両面
+		Base += 3;
+	}
+
 	const TArray<FVector> Nn;
+
 	const TArray<FVector2D> Uv;
 	const TArray<FProcMeshTangent> Tg;
 	RiftRim->CreateMeshSection_LinearColor(0, VR, IR, Nn, Uv, CR, Tg, false);
@@ -6006,6 +6065,40 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	default:  // 閉じている
 		RiftOpenK = 0.f;
 		break;
+	}
+	// 🔴 v150 §3: 撮影用の保持（試合の挙動は変えない = 既定 0）
+	if (GXGearRiftHold != 0) { RiftOpenK = 1.f; }
+	// 🔴 v150: **框に入っているかを測る**（4 版続けて「写らない」を目で判断していた）。
+	//   口の中心と縁の 4 点を画面へ投影し、**画面内かどうかを数で言う**。
+	//   画面内なのに写らない → 描画の問題 / 画面外 → 框の問題。**推測を終わらせる。**
+	if (GXGearRiftHold != 0 && RiftOpenK > 0.5f)
+	{
+		RiftScrLogT -= Dt;
+		if (RiftScrLogT <= 0.f)
+		{
+			RiftScrLogT = 2.f;
+			APlayerController* SPC = GetWorld()->GetFirstPlayerController();
+			int32 VX = 0, VY = 0;
+			if (SPC) { SPC->GetViewportSize(VX, VY); }
+			FVector2D S0;
+			const bool bC = SPC && SPC->ProjectWorldLocationToScreen(RiftCenterW, S0);
+			int32 InRim = 0;
+			const float RR = V134::RiftRadiusM * M2CM;
+			for (int32 k = 0; k < 4; ++k)
+			{
+				const float A = PI * 0.5f * float(k);
+				FVector2D Sk;
+				const FVector Pk = RiftCenterW + FVector(FMath::Cos(A) * RR, FMath::Sin(A) * RR, 0.f);
+				if (SPC && SPC->ProjectWorldLocationToScreen(Pk, Sk)
+				    && Sk.X >= 0 && Sk.X <= VX && Sk.Y >= 0 && Sk.Y <= VY) { ++InRim; }
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[RIFT-SCR] 口の中心 screen=%s(%.0f%%,%.0f%%) ｜ "
+			            "🔴 **縁 4 点のうち画面内 = %d / 4** ｜ 画面 %dx%d / OpenK %.2f"),
+			       bC ? TEXT("投影可") : TEXT("🔴投影不可"),
+			       VX ? S0.X / VX * 100.f : -1.f, VY ? S0.Y / VY * 100.f : -1.f,
+			       InRim, VX, VY, RiftOpenK);
+		}
 	}
 	BuildRiftTear(RiftOpenK, RiftJagT);
 	// 🔴 v135: 三検査（docs/65 §3.3）。Scale = 開き具合。
@@ -7874,6 +7967,8 @@ void AXGearF1GameMode::TickV43(float Dt)
 					M->ModelKey = HKey;
 					M->FinishSpawning(HTf);
 					M->RespecModel(HKey, &L);   // メッシュ + 寸法 + 接地（BeginPlay はメッシュを持たない）
+					// 🔴 v150 §4 / docs/69 §2.7: **金色を試合全体へ**（稀 = 当たり）。
+					if (FMath::RandRange(0, 99) < V144::GoldPctAll) { M->MakeGolden(); }
 					// 🔴 v145 §1 陰性対照: 幕1 の湧きで同じ漏斗を取る
 					if (SessionTime() < V43::SES_Act1EndSec)
 					{

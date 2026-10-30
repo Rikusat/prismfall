@@ -1482,6 +1482,12 @@ void AXGearMob::MakeGolden()
 	using namespace XGearTuning;
 	if (bGolden || !Mesh) { return; }
 	bGolden = true;
+	// ══════ 🔴 v150 §4: **光そのものを価値の信号にする** ══════
+	//   docs/69 §2.7「金色の光が価値の信号になること。UI やタグで代替しない」。
+	//   🔴 ここで新しい倍率を発明しない — **既存の金 PE（bGold = ×3）に乗せる**。
+	//      docs/61 の型（同じ語で別物）を作らないため。
+	//      = 「金色に見えるものは、実際に金 PE である」が常に成り立つ。
+	MakeGoldPermanent();
 
 	const float Span = GameplaySpanM();
 	// ① + ②: 胴体そのものを金色の滲み材へ（= 透けて、内側から光る）
