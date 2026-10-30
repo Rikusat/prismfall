@@ -2628,8 +2628,9 @@ namespace V144
 	constexpr float GoldLightRM   = 9.0f;    // 照らす半径[m]
 	constexpr int32 GoldPct       = 12;      // 亜空間の SENTRY のうち金色になる割合[%]
 	// 🔴 v150 §4 / docs/69 §2.7: **金色を試合全体へ**（王の刻の亜空間だけに閉じない）。
-	//   初期は低め。CFG = xgear.GoldPctAll。
-	constexpr int32 GoldPctAll    = 4;       // 通常の生態湧きのうち金色になる割合[%]
+	//   🔴 v157 §1 裁定で **撤回**（Ric 実走で不合格 = 小 PE の金色化はしない）。
+	//   定数は 0 で残す（消すと「昔そうだった」が読めなくなる）。
+	constexpr int32 GoldPctAll    = 0;       // 🔴 v157: 4 → 0（金色は王の刻の専有）
 	// 🔴 配点: 金色は**稀なものは当たり**でなければならない。
 	//   実測（v144）= SENTRY 2.60m → L 級 70 点。金色でも同じ 70 点では「当たり」にならない。
 	//   → 🔴 **新しい倍率を作らず、既存の金 PE（EVT_GoldScoreMul = ×3）に乗せる**。

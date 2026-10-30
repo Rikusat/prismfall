@@ -8131,8 +8131,8 @@ void AXGearF1GameMode::TickV43(float Dt)
 					M->ModelKey = HKey;
 					M->FinishSpawning(HTf);
 					M->RespecModel(HKey, &L);   // メッシュ + 寸法 + 接地（BeginPlay はメッシュを持たない）
-					// 🔴 v150 §4 / docs/69 §2.7: **金色を試合全体へ**（稀 = 当たり）。
-					if (FMath::RandRange(0, 99) < V144::GoldPctAll) { M->MakeGolden(); }
+					// 🔴 v157 §1 裁定: **v150 の「金色を試合全体へ」を撤回**（Ric 実走で不合格）。
+					//   金色は王の刻の専有にする。ここでは金色にしない。
 					// 🔴 v145 §1 陰性対照: 幕1 の湧きで同じ漏斗を取る
 					if (SessionTime() < V43::SES_Act1EndSec)
 					{

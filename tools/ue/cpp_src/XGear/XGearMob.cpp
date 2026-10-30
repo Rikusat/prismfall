@@ -1481,6 +1481,16 @@ void AXGearMob::MakeGolden()
 {
 	using namespace XGearTuning;
 	if (bGolden || !Mesh) { return; }
+	// ══════ 🔴 v157 §1 裁定（Ric 実走・不合格項目）══════
+	//   金色は **王の刻のみ / SENTRY メッシュのみ**。
+	//   🔴 入口で弾く（呼び出し側に条件を散らさない = 1 箇所で守る）。
+	//      散らすと「ある経路だけ通る」が必ず起きる（v62-16 の型）。
+	if (!ModelKey.Contains(TEXT("SENTRY")))
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[GOLD] 🔴 金色にしない: **%s** は SENTRY ではない（v157 §1）"), *ModelKey);
+		return;
+	}
 	bGolden = true;
 	// ══════ 🔴 v150 §4: **光そのものを価値の信号にする** ══════
 	//   docs/69 §2.7「金色の光が価値の信号になること。UI やタグで代替しない」。
