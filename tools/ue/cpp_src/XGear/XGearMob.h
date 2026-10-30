@@ -38,6 +38,11 @@ public:
 	//      誕生時刻は**不変なので偽れない**。全個体が必ず持つ。
 	double BornAtSec = -1.0;
 	int32  FunnelTag = 0;
+	// 🔴 v148 §1: **最接近距離**（掛け金の名指しに使う）。
+	//   漏斗の ③ は NET_RangeM(28m) で数えているが、bot の機会ネットは
+	//   V43::BotNetRM(22m) を使う。③100% でも**撃てる距離には来ていない**可能性がある。
+	//   → 推測せず、**実際に何 m まで寄られたか**を測る。
+	float  FnMinDistM = 1e9f;
 	double FunnelBornT = 0.0;      // 湧いた時刻（「湧いてから点になるまで」= 前版の宿題）
 	double FunnelScoredT = -1.0;   // 点になった時刻
 	bool   bFnEmerged = false;     // ② 浮上（出現）を終えた

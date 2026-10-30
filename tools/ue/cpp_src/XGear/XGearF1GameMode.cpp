@@ -6091,19 +6091,25 @@ void AXGearF1GameMode::TickFunnel(float Dt)
 			}
 		}
 		// ③ HuntR 以内に機体が入った
-		if (M->bFnEmerged && !M->bFnNear)
+		if (M->bFnEmerged)
 		{
 			const FVector ML = M->GetActorLocation();
 			for (const FVector& PL : PawnLocs)
 			{
-				if (FVector::DistSquared2D(PL, ML) <= HuntR * HuntR)
+				const float DM = FVector::Dist2D(PL, ML) / M2CM;
+				if (DM < M->FnMinDistM) { M->FnMinDistM = DM; }   // 🔴 v148: 最接近を追う
+				if (!M->bFnNear && DM * M2CM <= HuntR)
 				{
-					M->bFnNear = true; XGearFunnel::Ring(M->FunnelTag, 2); break;
+					M->bFnNear = true; XGearFunnel::Ring(M->FunnelTag, 2);
 				}
 			}
 		}
-		// 達成済み・破棄済みは配列から外す（無制限に伸ばさない）
-		if (M->bFnNear || M->MobState == EMobState::Dead) { FunnelAll.RemoveAtSwap(i); }
+		// 🔴 v148: bFnNear では外さない（最接近を追い続けるため）。死んだものだけ外す。
+		if (M->MobState == EMobState::Dead)
+		{
+			XGearFunnel::MinDist(M->FunnelTag, M->FnMinDistM);
+			FunnelAll.RemoveAtSwap(i);
+		}
 	}
 }
 
@@ -6126,6 +6132,11 @@ namespace XGearFunnel
 	void Latency(int32 Cohort, double S)
 	{
 		if (Cohort >= 1 && Cohort <= 2) { Lat[Cohort].Add(S); }
+	}
+	static TArray<float> Dist[3];
+	void MinDist(int32 Cohort, float M)
+	{
+		if (Cohort >= 1 && Cohort <= 2 && M < 1e8f) { Dist[Cohort].Add(M); }
 	}
 }
 
@@ -6165,6 +6176,30 @@ void AXGearF1GameMode::ReportFunnel(const TCHAR* When)
 		for (const TPair<FString,int32>& P : Gone[c]) { G += FString::Printf(TEXT("%s=%d "), *P.Key, P.Value); }
 		UE_LOG(LogTemp, Warning, TEXT("[FUNNEL] %s: 🔴 ⑧消えた %d / %d 体（%s）"),
 		       CN, N[c][7], N[c][0], G.IsEmpty() ? TEXT("理由の記録なし") : *G);
+		// 🔴 v148 §1: **最接近距離の分布**（掛け金の名指し）。
+		//   bot の機会ネットは V43::BotNetRM(22m) 以内でしか撃たない。
+		//   「寄られているのに撃たれない」のか「そもそも寄られていない」のかを分ける。
+		{
+			TArray<float> D = Dist[c];
+			for (const TWeakObjectPtr<AXGearMob>& W : FunnelAll)   // 生き残りも含める
+			{
+				if (AXGearMob* Mm = W.Get())
+				{
+					if (Mm->FunnelTag == c && Mm->FnMinDistM < 1e8f) { D.Add(Mm->FnMinDistM); }
+				}
+			}
+			if (D.Num())
+			{
+				D.Sort();
+				int32 Within = 0;
+				for (float v : D) { if (v <= V43::BotNetRM) { ++Within; } }
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[FUNNEL] %s: 🔴 最接近 中央 %.1fm / 最小 %.1fm ｜ "
+				            "**bot の射程 %.0fm 以内まで寄られた個体 = %d / %d (%.0f%%)**"),
+				       CN, D[D.Num()/2], D[0], V43::BotNetRM, Within, D.Num(),
+				       100.f * float(Within) / float(D.Num()));
+			}
+		}
 		if (Lat[c].Num())
 		{
 			Lat[c].Sort();

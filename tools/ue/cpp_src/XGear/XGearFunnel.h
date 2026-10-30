@@ -12,4 +12,5 @@ namespace XGearFunnel
 	void Ring(int32 Cohort, int32 K);
 	void GoneWhy(int32 Cohort, const FString& Why);
 	void Latency(int32 Cohort, double S);
+	void MinDist(int32 Cohort, float M);   // 🔴 v148: 最接近距離[m]
 }

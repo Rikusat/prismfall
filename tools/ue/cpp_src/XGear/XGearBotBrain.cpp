@@ -276,6 +276,12 @@ static FAutoConsoleVariableRef CVarXGearBotHuntLog(
 
 // 🔴 v62-11: C-16 / C-19 / C-20 の根治（Ric 裁定 3 件）の一括ノブ。
 //   0 = v62-10 の挙動に**完全に戻る** = 陰性対照。これで「直った」を A/B で見せる。
+// 🔴 v148 §1: 機会ネットの門を 1 つずつ数える
+static int32 GXGearNetGateLog = 0;
+static FAutoConsoleVariableRef CVarXGearNetGateLog(
+	TEXT("xgear.NetGateLog"), GXGearNetGateLog,
+	TEXT("v148 §1: 機会ネットの入口条件を 10s ごとに名指しで出す"), ECVF_Cheat);
+
 static int32 GXGearBotFix11 = 1;
 static FAutoConsoleVariableRef CVarXGearBotFix11(
 	TEXT("xgear.BotFix11"), GXGearBotFix11,
@@ -908,6 +914,34 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 	// ---- 🔴 v43 §5-2 機会主義ネット（較正②）: 射程内の最寄り PE へ状態を問わず射出（FLEE のみ除外）。
 	//   較正①の実測 = AutoPilot プレイヤー 1632 点 vs agent 130 点（gap@270 1805）。原因は
 	//   「プレイヤー機だけ常時ネット」の非対称。**同じ機会**を与える（優先目標の級選択は下の goal が担う）
+	// 🔴 v148 §1: **入口条件を 1 つずつ数える**（容疑を潰す形にしない）。
+	//   王の刻に ④ネット発射 が 0% になる掛け金を名指しするため、
+	//   「どの条件で落ちたか」を全部カウントする。
+	GateLogT -= Dt;
+	if (GXGearNetGateLog && GateLogT <= 0.f)
+	{
+		GateLogT = 10.f;   // 10s ごと
+		const AXGearF1GameMode* GmT = AXGearF1GameMode::Get(GetWorld());
+		const float SesTg = GmT ? GmT->SessionTime() : -1.f;
+		int32 nDead=0,nRet=0,nLev=0,nBig=0,nFar=0,nOk=0;
+		for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
+		{
+			if (Mi->MobState == EMobState::Dead) { ++nDead; continue; }
+			if (Mi->MobState == EMobState::Return) { ++nRet; continue; }
+			if (Mi->IsLevitating()) { ++nLev; continue; }
+			if (Mi->GameplaySpanM() > 10.f) { ++nBig; continue; }
+			if (FVector::Dist2D(Mi->GetActorLocation(), MyLoc) / M2CM >= V43::BotNetRM) { ++nFar; continue; }
+			++nOk;
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[NETGATE] t=%06.1f %s 状態=%d ｜ 門: AgentState!=2 %s / NetCdT %.2f %s / "
+		            "BotNetCd %.2f %s ｜ 候補: 合格 %d ｜ 除外[死%d 帰還%d 浮上%d 巨大%d 圏外%d]"),
+		       SesTg, *P->GetName(), AgentState,
+		       (AgentState != 2) ? TEXT("OK") : TEXT("🔴NG"),
+		       P->NetCdT, (P->NetCdT <= 0.f) ? TEXT("OK") : TEXT("🔴NG"),
+		       BotNetCd, (BotNetCd <= 0.f) ? TEXT("OK") : TEXT("🔴NG"),
+		       nOk, nDead, nRet, nLev, nBig, nFar);
+	}
 	if (AgentState != 2 && P->NetCdT <= 0.f && BotNetCd <= 0.f)
 	{
 		AXGearMob* NetTgt = nullptr;
