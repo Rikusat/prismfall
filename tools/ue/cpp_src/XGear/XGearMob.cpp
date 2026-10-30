@@ -104,6 +104,8 @@ AXGearMob::AXGearMob()
 void AXGearMob::BeginPlay()
 {
 	Super::BeginPlay();
+	// 🔴 v146 §0: 誕生時刻（掃討の除外判定の単一真実源）
+	if (BornAtSec < 0.0 && GetWorld()) { BornAtSec = GetWorld()->GetTimeSeconds(); }
 	for (const FMobSpec& S : MobSpecs)
 	{
 		if (ModelKey == S.Key)
@@ -657,11 +659,16 @@ void AXGearMob::DieMob()
 		F1->RecordEvent(TEXT("MOB_KILL"));   // v35: 捕獲も同イベント名（版間の経済指標の連続性）
 		// v12（docs/26 §3a）: PE のスコアを帰属先へ（v35 = 捕獲者直接 / 旧 = 最大ヘイト保持者）
 		// v21 M-3:「怖いが美味い」= 取り込まれた個体は得点が高い / v31: 金 = ×5
-		// 🔴 v145 §1: ⑦得点計上（= NotifyMobKill が走った時点）
-		bFnScored = true;
-		FunnelScoredT = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
-		XGearFunnel::Ring(FunnelTag, 6);
-		XGearFunnel::Latency(FunnelTag, FunnelScoredT - FunnelBornT);
+		// 🔴 v146 §3: **二重計上を止める**。
+		//   v145 は guard 無しで加算しており、⑦が 192%（23/12）になった
+		//   = 同じ個体が 2 回通っていた。桁で決まらない判定（±10%）には使えない。
+		if (!bFnScored)
+		{
+			bFnScored = true;
+			FunnelScoredT = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+			XGearFunnel::Ring(FunnelTag, 6);
+			XGearFunnel::Latency(FunnelTag, FunnelScoredT - FunnelBornT);
+		}
 		F1->NotifyMobKill(Killer, DropCrystals, bThrall, ModelKey, bWasGold, CaptureBy.IsValid(),
 		                  CaptureBy.IsValid() ? TurfLordAtCapture.Get() : nullptr,    // v45 §6 上納
 		                  CaptureBy.IsValid() && bStealClaimCapture, bActivePE);                 // v46 §3b-1 強奪 ×1.25

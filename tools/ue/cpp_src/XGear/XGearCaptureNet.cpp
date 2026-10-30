@@ -367,6 +367,12 @@ void AXGearCaptureNet::StartDeploy(AXGearMob* Target)
 	// 🔴 v145 §1: ④ネットが自分へ飛んできた / ⑤当たった（包みに入った時点で命中）
 	if (Target && !Target->bFnNetFired)
 	{
+		// 🔴 v146 §3: **後ろの環は前の環を含意する**（漏斗の単調性）。
+		//   ③HuntR内 は 0.25s 間引きの標本なので、標本の合間に捕まると
+		//   「④はあるのに③が無い」= **④が 109%** になる（v145 で実際に出た）。
+		//   → ネットが飛んだ時点で ②③ も満たしたものとして数える。
+		if (!Target->bFnEmerged) { Target->bFnEmerged = true; XGearFunnel::Ring(Target->FunnelTag, 1); }
+		if (!Target->bFnNear)    { Target->bFnNear = true;    XGearFunnel::Ring(Target->FunnelTag, 2); }
 		Target->bFnNetFired = true; Target->bFnNetHit = true;
 		XGearFunnel::Ring(Target->FunnelTag, 3);
 		XGearFunnel::Ring(Target->FunnelTag, 4);

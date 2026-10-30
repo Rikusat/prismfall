@@ -5423,6 +5423,9 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		//   65m = 機体が内/外に混在する測定用半径（本番の最小 36m だと殆どが外側で OFF/ON 差が出ない）。
 		if (GXGearKingBossNow > 0.f) { bRingActive = true; RingRadiusM = 65.f; }
 		if (AXGearKingLid* L = LidActor.Get()) { L->SetForceOpen(true); }   // 蓋が全開 = 降臨の穴
+		// 🔴 v146 §0: 掃討の境界を**ここで固定する**（王の刻の開始 = 降臨の瞬間）。
+		//   以降に生まれた個体（= 亜空間の PE）は掃討の対象外になる。
+		KingHourBeganAtSec = GetWorld()->GetTimeSeconds();
 		Announce(3, TEXT("王が降りた"));
 		// 🔴 v62-13 §2（Ric 実走裁定）: **1 回目（降臨の告知）の注視カメラは撤廃**。
 		//   理由 = 降臨の瞬間、王はまだ高空（180m）に居て、向きを変えても**小さくしか写らない**
@@ -6137,6 +6140,19 @@ void AXGearF1GameMode::ReportFunnel(const TCHAR* When)
 			Line += FString::Printf(TEXT("%s %d (%.0f%%) ｜ "), Name[k], N[c][k], Pct);
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[FUNNEL] %s: %s"), CN, *Line);
+		// 🔴 v146 §3 陰性対照: **どの環も ①湧いた を超えてはならない**。
+		//   v145 は ④109% / ⑦192% を出した（= 同一個体の二重計上と標本の取りこぼし）。
+		//   桁で決まらない判定（±10%）にこの計器を使う前に、**超えないこと**を機械で言う。
+		for (int32 k = 1; k < 7; ++k)
+		{
+			if (N[c][k] > N[c][0])
+			{
+				UE_LOG(LogTemp, Error,
+				       TEXT("[FUNNEL] 🔴 **計器の欠陥**: %s の %s が %d で ①湧いた %d を超えた"
+				            "（二重計上 = この表は信用できない）"),
+				       CN, Name[k], N[c][k], N[c][0]);
+			}
+		}
 		FString G;
 		for (const TPair<FString,int32>& P : Gone[c]) { G += FString::Printf(TEXT("%s=%d "), *P.Key, P.Value); }
 		UE_LOG(LogTemp, Warning, TEXT("[FUNNEL] %s: 🔴 ⑧消えた %d / %d 体（%s）"),
@@ -6293,11 +6309,22 @@ void AXGearF1GameMode::TickKingOnslaught(float Dt)
 void AXGearF1GameMode::KingBanish()
 {
 	int32 NPe = 0, NGuard = 0;
+	int32 NKept = 0;   // 🔴 v146 §1: **残した数**（両側を測る = §3-M）
 	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
 	{
 		AXGearMob* M = *It;
 		if (!M || M->MobState == EMobState::Dead) { continue; }
 		if (M->bKingOrbReward || M->IsLevitating()) { continue; }   // 王の獲物・輸送中は残す
+		// ══════ 🔴 v146 §0 裁定: **王の刻が始まる前から居た個体だけ**を掃く ══════
+		//   v145 の漏斗が名指しした: この掃討が亜空間の 48 体を**全部**消していた。
+		//   🔴 可変のタグで除外しない（タグは落ちる = §5.28）。
+		//      **誕生時刻は不変**なので偽れない。全個体が BeginPlay で必ず持つ。
+		//   ⚪ 意味も通る: 亜空間は**王が開けた穴**なので、王が自分で消すのは筋が通らない。
+		if (M->BornAtSec >= 0.0 && M->BornAtSec >= double(KingHourBeganAtSec))
+		{
+			++NKept;
+			continue;
+		}
 		AXGearShardBurst::SpawnBurst(GetWorld(), M->GetActorLocation() + FVector(0, 0, 80.f),
 		                             FLinearColor(1.4f, 1.9f, 2.4f), 0.4f);
 		M->FunnelGone(TEXT("王の降臨の退去"));   // 🔴 v145 §1 ⑧
@@ -6317,6 +6344,25 @@ void AXGearF1GameMode::KingBanish()
 		++NGuard;
 	}
 	if (AXGearLunaMater* L = Luna.Get()) { L->Dismiss(TEXT("王の降臨（Luna 退去）")); Luna = nullptr; }
+	// 🔴 v146 §1 / docs/56 §3-M: **両側を出す**。
+	//   「消えなくなった」だけを見ると、掃討を丸ごと殺しても合格してしまう。
+	//   消した数（刻の前から居た個体）と 残した数（刻以降に生まれた個体）を**並べる**。
+	// 🔴 v146: 掃討は**毎 Tick 走っている**（v145 の 48/48 全滅の機構）。
+	//   そのまま毎回ログすると 5,700 行の雑音になるので、**変化したときだけ**出す。
+	static int32 LastSwept = -1, LastKept = -1;
+	const bool bChanged = (NPe != LastSwept) || (NKept != LastKept);
+	LastSwept = NPe; LastKept = NKept;
+	if (bChanged)
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[SWEEP] 🔴 両側: **消した %d 体**（王の刻の前から居た）/ **残した %d 体**（刻以降に誕生）"
+	            " ｜ 境界 t=%.0fs（誕生時刻で判定 = 可変タグではない）"),
+	       NPe, NKept, KingHourBeganAtSec);
+	if (bChanged)
+	{
+		XGearData::FRec(TEXT("sweep"))
+			.Add(TEXT("swept"), NPe).Add(TEXT("kept"), NKept)
+			.Add(TEXT("boundary"), KingHourBeganAtSec).Emit();
+	}
 	if (NPe > 0 || NGuard > 0)
 	{
 		UE_LOG(LogTemp, Warning,

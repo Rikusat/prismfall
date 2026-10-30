@@ -32,6 +32,7 @@ public:
 	int32 RiftWaveNEff() const;       // 🔴 v143 §0: 1 波あたり（総流量から導く）
 	// 🔴 v145 §1: 漏斗
 	TArray<TWeakObjectPtr<class AXGearMob>> FunnelAll;
+	float KingHourBeganAtSec = 1e9f;   // 🔴 v146 §0: 掃討の境界（誕生時刻と比べる）
 	float FunnelAccum = 0.f;
 	void TickFunnel(float Dt);
 	void ReportFunnel(const TCHAR* When);

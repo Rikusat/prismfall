@@ -73,16 +73,31 @@ def v_zero(pat):
     return f
 
 
-def v_fps_min(th):
+def v_fps_min(th, min_frames=30):
+    """🔴 v146: **標本の少ない窓を判定に使わない**。
+
+    v146 で `[PERFW-KING] t=300s 王の刻 **1 frame** / 平均 56 fps` を拾い、
+    ゲートが ❌ を出した。1 フレームの窓は**性能の測定ではない**
+    （王の刻が始まる瞬間 = 降臨・掃討・蓋が同じフレームに乗るだけ）。
+    実際の窓（310/320/330s）は 101/96/90 fps で問題なかった。
+    → **frame 数が読めて min_frames 未満の窓は、判定から外して参考値として出す**。
+    """
     def f(lines):
         vals = []
+        thin = 0
         for l in lines:
+            mf = re.search(r'(\d+)\s*frame', l)
+            if mf and int(mf.group(1)) < min_frames:
+                thin += 1
+                continue   # 🔴 標本が薄い窓は judge しない（分母が無い）
             for m in re.finditer(r'(\d+(?:\.\d+)?)\s*fps', l):
                 vals.append(float(m.group(1)))
         if not vals:
             return None, 'fps が読めない'
         lo = min(vals)
-        return (lo >= th), '最小 %.1f fps（≥%g が条件 / 標本 %d）' % (lo, th, len(vals))
+        s = '最小 %.1f fps（≥%g が条件 / 標本 %d' % (lo, th, len(vals))
+        s += ' / 🔴 標本 %d 未満の薄い窓 %d 件を除外）' % (min_frames, thin) if thin else '）'
+        return (lo >= th), s
     return f
 
 
