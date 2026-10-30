@@ -6060,7 +6060,9 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 				RiftTearMid = RiftTear->CreateAndSetMaterialInstanceDynamicFromMaterial(0, VM);
 				RiftRimMid = RiftRim->CreateAndSetMaterialInstanceDynamicFromMaterial(0, VM);
 				if (RiftTearMid) { RiftTearMid->SetScalarParameterValue(TEXT("EmissiveMul"), 18.f); }
-				if (RiftRimMid) { RiftRimMid->SetScalarParameterValue(TEXT("EmissiveMul"), 9.f); }
+				// 🔴 v156 §1: 先端を光らせる（9 では暗かった = v155 実測）
+				if (RiftRimMid) { RiftRimMid->SetScalarParameterValue(TEXT("EmissiveMul"),
+				                                                     V134::RiftTipEmissive); }
 				UE_LOG(LogTemp, Warning,
 				       TEXT("[RIFT] 頂点発光マスターを適用（tear=%s / rim=%s）"
 				            " — 内側 = 白熱 / 縁 = 王のシアン"),
@@ -6121,6 +6123,30 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 		}
 		RiftPhase = 1;
 		RiftPhaseT = 0.f;
+		// ══════ 🔴 v156 §1: **先端の実ライト**（自己発光で終わらせない）══════
+		//   縁に等間隔で置く。🔴 中心に 1 つではなく**縁に沿って**置くことで、
+		//   「環として縁が光る」= 穴の輪郭が地面にも出る（§25z = 幾何形は足さない）。
+		for (int32 i = 0; i < V134::RiftTipLightN; ++i)
+		{
+			if (!RiftTipLights.IsValidIndex(i) || !RiftTipLights[i])
+			{
+				UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+				L->SetupAttachment(GetRootComponent());
+				L->RegisterComponent();
+				L->SetCastShadows(false);
+				if (RiftTipLights.Num() <= i) { RiftTipLights.SetNum(i + 1); }
+				RiftTipLights[i] = L;
+			}
+			UPointLightComponent* L = RiftTipLights[i];
+			const float A = 2.f * PI * float(i) / float(V134::RiftTipLightN);
+			const float R = V134::RiftRadiusM * M2CM * 1.15f;
+			L->SetWorldLocation(RiftCenterW
+				+ FVector(FMath::Cos(A) * R, FMath::Sin(A) * R, V134::RiftRadiusM * 0.7f * M2CM));
+			L->SetIntensity(V134::RiftTipLm * RiftOpenK);
+			L->SetAttenuationRadius(V134::RiftTipRM * M2CM);
+			L->SetLightColor(((i % 2) == 0) ? FLinearColor(0.25f, 0.95f, 1.0f).ToFColor(true)
+			                                : FLinearColor(1.0f, 0.30f, 0.95f).ToFColor(true));
+		}
 		RiftEdgeLight->SetIntensity(V134::RiftEdgeLm);
 		RiftEdgeLight->SetAttenuationRadius(V134::RiftRadiusM * 1.6f * M2CM);
 		RiftEdgeLight->SetLightColor(FLinearColor(0.55f, 0.35f, 1.0f).ToFColor(true));
@@ -6338,6 +6364,7 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 		if (RiftRim) { RiftRim->SetVisibility(false); }
 		if (RiftGroundLight) { RiftGroundLight->SetIntensity(0.f); }
 		if (RiftEdgeLight) { RiftEdgeLight->SetIntensity(0.f); }
+		for (UPointLightComponent* L : RiftTipLights) { if (L) { L->SetIntensity(0.f); } }
 		return;
 	}
 	if (RiftTear) { RiftTear->SetVisibility(true); }
@@ -6352,8 +6379,13 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	}
 	// 🔴 v136: 開き具合で発光も動かす（開ききってから光るのでなく、開きながら明るくなる）
 	// 診断中は MID が無いので触らない（nullptr ガードで素通り）
+	// 🔴 v156 §1: **ここが毎 Tick で上書きしていた**。
+	//   生成時に 26 を入れても、この行が 9 に戻していたので**先端が暗いまま**だった
+	//   （v155 の「77% 描かれるが暗い」の正体）。値は定数から採る（写しを作らない = §5.25）。
+	//   ⚪ 中央（tear）は**暗いのが正しい**（設計①）ので、低いまま据え置く。
 	if (RiftTearMid) { RiftTearMid->SetScalarParameterValue(TEXT("EmissiveMul"), 18.f * RiftOpenK); }
-	if (RiftRimMid)  { RiftRimMid->SetScalarParameterValue(TEXT("EmissiveMul"), 9.f * RiftOpenK); }
+	if (RiftRimMid)  { RiftRimMid->SetScalarParameterValue(TEXT("EmissiveMul"),
+	                                                      V134::RiftTipEmissive * RiftOpenK); }
 }
 
 // ══════════ 🔴 v145 §1: 漏斗（どの環で落ちたかを名指しする）══════════

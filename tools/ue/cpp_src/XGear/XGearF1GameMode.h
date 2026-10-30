@@ -33,6 +33,7 @@ public:
 	// 🔴 v145 §1: 漏斗
 	TArray<TWeakObjectPtr<class AXGearMob>> FunnelAll;
 	float KingHourBeganAtSec = 1e9f;   // 🔴 v146 §0: 掃討の境界（誕生時刻と比べる）
+	UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> RiftTipLights;  // 🔴 v156 §1
 	bool bSoloApplied = false;   // 🔴 v153 撮影用
 	float RiftScrLogT = 0.f;     // 🔴 v150 §3: 框の実測
 	bool bFrameOnDone = false;   // 🔴 v149 §4

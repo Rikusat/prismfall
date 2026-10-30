@@ -1,6 +1,7 @@
 // XGearKing.cpp — 🔴 v62 §4 ラスボス「王の降臨」（docs/58 §4）実装
 #include "XGearKing.h"
-#include "XGearCrownbearer.h"   // v73 docs/62 §3: 欠片の host
+#include "XGearCrownbearer.h"
+#include "XGearF1GameMode.h"   // v73 docs/62 §3: 欠片の host
 
 #include "Camera/CameraActor.h"   // 🔴 v62-13 §2: 発現の寄りカメラ
 
@@ -218,7 +219,11 @@ AXGearKing::AXGearKing()
 	EyeLit = CreateDefaultSubobject<UPointLightComponent>(TEXT("KingEyeLit"));
 	EyeLit->SetupAttachment(Body);
 	EyeLit->SetIntensity(0.f);
-	EyeLit->SetAttenuationRadius(2600.f);
+	// ══════ 🔴 v156 [Q]3 裁定: **輝度ではなく半径で決める** ══════
+	//   旧 2600cm = 26m。王は**高度 20m** に浮くので、地面に届くのは残り 6m 分だけ。
+	//   → 半径 = **高度 + 照らしたい広がり**（20 + 24 = 44m）。
+	//   ⚪ ガーディアンの視線で 3 版溶かした AttenuationRadius の罠と同じ形。
+	EyeLit->SetAttenuationRadius(XGearTuning::V62K::KingLightRM * 100.f);
 	EyeLit->SetLightColor(FLinearColor(1.0f, 0.72f, 0.30f));   // 琥珀（王 = 君主・血の赤を避ける docs/54 §1d）
 	EyeLit->SetCastShadows(false);
 }
@@ -719,6 +724,17 @@ void AXGearKing::StartBossRevealCam()
 	            "（DisableInput を呼んでいない = 移動・射撃は可能）｜ "
 	            "ただし自機が框に無いので**狙いは付けられない** ｜ 保持 %.1fs"),
 	       V62N::KingGaze2HoldSec);
+	// 🔴 v156 §2b: **t=300 より前に終わるか**を実測で言う（主張でなく数字）。
+	if (const AXGearF1GameMode* Gm2 = AXGearF1GameMode::Get(GetWorld()))
+	{
+		const float Now2 = Gm2->SessionTime();
+		const float End2 = Now2 + V62N::KingGaze2LerpSec + V62N::KingGaze2HoldSec;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[DESCENT-T] 🔴 注視の開始 t=%.1fs / 補間 %.1fs + 保持 %.1fs → "
+		            "**終了 t=%.1fs** ｜ 300 より前か = **%s**（はみ出し %.1fs）"),
+		       Now2, V62N::KingGaze2LerpSec, V62N::KingGaze2HoldSec, End2,
+		       (End2 <= 300.f) ? TEXT("はい") : TEXT("🔴 いいえ"), FMath::Max(0.f, End2 - 300.f));
+	}
 	// 見かけの大きさを**その場で計算して記録**する（「寄った」を主張でなく数字で持つ）。
 	const float D = FMath::Max(1.f, (KingC - CamPos).Size()) / M2CM;
 	const float AngDeg = FMath::RadiansToDegrees(2.f * FMath::Atan2(V62K::KingSpanM * 0.5f, D));
