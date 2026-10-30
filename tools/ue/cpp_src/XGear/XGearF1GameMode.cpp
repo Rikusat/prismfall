@@ -159,7 +159,14 @@ static FAutoConsoleVariableRef CVarXGearRiftMeshOnly(
 	TEXT("xgear.RiftMeshOnly"), GXGearRiftMeshOnly,
 	TEXT("v138: 裂け目のメッシュだけ隠す（光は残す）= 白い形の正体の切り分け"), ECVF_Cheat);
 
-static int32 GXGearRiftDiag = 0;
+// ══════ 🔴 v154 §1: **口を既定で見せる**（16 版ぶり）══════
+//   v151 で測った結果 = 本来の材（M_XG_VertexEmissive）は **0 画素**、
+//   既知良好な材では **10.6%**。幾何・框・場所はすべて正しい。
+//   → 🔴 **既知良好な材を既定にして、まず「形」を見てもらう。**
+//   ⚠ これは**診断用の材**（WorldGridMaterial）であり、**質感は未実装**。
+//      判定していただきたいのは **輪郭・大きさ・位置** のみ。
+//      本来の材が 0 画素である件は別途（v154 §2 の census 参照）。
+static int32 GXGearRiftDiag = 1;
 static FAutoConsoleVariableRef CVarXGearRiftDiag(
 	TEXT("xgear.RiftDiag"), GXGearRiftDiag,
 	TEXT("v138: 裂け目を既知良好な不透明材で描く（1=切り分け / 0=製品）"), ECVF_Cheat);
@@ -171,7 +178,9 @@ static FAutoConsoleVariableRef CVarXGearRiftDiag(
 //      （機構が動いていることは v134 で実測済み: 186 発で HP 変化 0・下位 +689）。
 //   再開条件 = 実走の滞留が解け、Ric が「穴が見たい」と言ったとき。
 //   ⚪ `xgear.RiftLook 1` で**いつでも戻せる**（消していない = 撤去ではなく既定の変更）。
-static int32 GXGearRiftLook = 0;
+// 🔴 v154 §1: 口を既定で出す（v140 §0 で off にしたものを戻す）。
+//   止めた理由（見えが決まらず実走が滞留する）は、形を見てもらう段階に入ったので解消。
+static int32 GXGearRiftLook = 1;
 static FAutoConsoleVariableRef CVarXGearRiftLook(
 	TEXT("xgear.RiftLook"), GXGearRiftLook,
 	TEXT("v140 §0: 亜空間の意匠（0=既定 off〔機構は動く〕 / 1=見えを出す）"), ECVF_Cheat);
@@ -6073,6 +6082,14 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			RiftGroundLight->SetInnerConeAngle(22.f);
 			RiftGroundLight->SetLightColor(FLinearColor(1.f, 0.98f, 0.94f).ToFColor(true));
 			RiftGroundLight->SetCastShadows(false);
+			// ══════ 🔴 v154: **16 版の真因** ══════
+			//   口は GameMode に付けている。GameMode は AInfo の子で
+			//   **bHidden = true が既定**（配置物ではないので描かない）。
+			//   🔴 隠れたアクタのコンポーネントは、**コンポーネント側が可視でも描かれない**。
+			//   実測 = [RIFT-OWNER] IsHidden=真 / 可視=真 / 頂点 30 / 材あり / バウンズ正位置。
+			//   → 所有アクタの隠しを外す。GameMode に他の描画物は無いので影響は口だけ。
+			//   ⚪ v139〜v153 の「框」「寄り」「向き」「材」はすべて外れだった。
+			SetActorHiddenInGame(false);
 		}
 		{
 			const FVector Kc = RiftCenterW;
@@ -6082,7 +6099,11 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 				FHitResult Hg;
 				FCollisionObjectQueryParams OQg(ECC_WorldStatic);
 				if (GetWorld()->LineTraceSingleByObjectType(
-						Hg, Kc + FVector(0, 0, 500.f), Kc - FVector(0, 0, 5000.f), OQg))
+						// 🔴 v154: 下向きの探り を **50m → 400m** へ。
+						//   口は**降臨の開始**（t=295）に開くので、そのとき王は
+						//   **高度 180m**（KingSkyAltM）に居る。50m では地面に届かず、
+						//   GroundZ が王の高度のまま = **口が空中 180m に出ていた**（実測 z=18030）。
+						Hg, Kc + FVector(0, 0, 500.f), Kc - FVector(0, 0, 40000.f), OQg))
 				{
 					GroundZ = Hg.Location.Z;
 				}
@@ -6179,6 +6200,17 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			       NumSec, NumVert,
 			       Mi0 ? *Mi0->GetName() : TEXT("🔴なし"),
 			       Bd.SphereRadius, Bd.Origin.Z);
+			// 🔴 v154: **所有アクタが隠れていないか**を読む。
+			//   AInfo（GameMode の基底）は **bHidden = true** が既定で、
+			//   隠れたアクタのコンポーネントは**コンポーネント側が可視でも描かれない**。
+			//   = 「可視=真なのに 0 画素」の説明になりうる。推測せず読む。
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[RIFT-OWNER] 🔴 所有アクタ: %s / IsHidden=%s "
+			            "｜ 縁のバウンズ中心=(%.0f,%.0f,%.0f) ｜ RiftCenterW=(%.0f,%.0f,%.0f)"
+			            " ｜ ⚠ GameMode の GetActorLocation は **private**（= 配置物ではない）"),
+			       *GetName(), IsHidden() ? TEXT("🔴真(隠れている)") : TEXT("偽"),
+			       Bd.Origin.X, Bd.Origin.Y, Bd.Origin.Z,
+			       RiftCenterW.X, RiftCenterW.Y, RiftCenterW.Z);
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[RIFT-SCR] 口の中心 screen=%s(%.0f%%,%.0f%%) ｜ "
 			            "🔴 **縁 4 点のうち画面内 = %d / 4** ｜ 画面 %dx%d / OpenK %.2f"),
