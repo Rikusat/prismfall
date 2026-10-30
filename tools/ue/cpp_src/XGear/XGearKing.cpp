@@ -711,6 +711,14 @@ void AXGearKing::StartBossRevealCam()
 	RevealCam = Cam;
 	RevealCamT = V62N::KingGaze2HoldSec;
 	PC->SetViewTargetWithBlend(Cam, V62N::KingGaze2LerpSec, EViewTargetBlendFunction::VTBlend_EaseInOut, 2.f);
+	// 🔴 v155 §3: **操作を奪っているか**を機械で言う（容疑を推測で書かない）。
+	//   SetViewTargetWithBlend は**視点**を移すだけで、**入力は無効化していない**。
+	//   ただし自機が見えないので、実質**狙えない**。両方を記録する。
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[DESCENT] 🔴 注視カメラ: 視点=カメラへ移動 / **入力は無効化していない**"
+	            "（DisableInput を呼んでいない = 移動・射撃は可能）｜ "
+	            "ただし自機が框に無いので**狙いは付けられない** ｜ 保持 %.1fs"),
+	       V62N::KingGaze2HoldSec);
 	// 見かけの大きさを**その場で計算して記録**する（「寄った」を主張でなく数字で持つ）。
 	const float D = FMath::Max(1.f, (KingC - CamPos).Size()) / M2CM;
 	const float AngDeg = FMath::RadiansToDegrees(2.f * FMath::Atan2(V62K::KingSpanM * 0.5f, D));

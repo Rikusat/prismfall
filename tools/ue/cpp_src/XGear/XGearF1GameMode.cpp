@@ -5603,8 +5603,11 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		//   代わりに **2 回目 = 王本体の発現（降臨完了 → ボス戦）**で、**王に寄ったカメラ**を出す。
 		//   実装は AXGearKing 側（Phase → Boss の遷移点）。ここでは告知のみ残す。
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[KING] 🔴 降臨 t=%.0fs（ラストゴールド廃止 → 王）: 中央地面 z%.0fcm / 30s 降臨 → ボス戦"),
-		       T, Center.Z);
+		       // 🔴 v155 / §5.25: **値を文字列に写さない**。"30s" と書いたまま
+		       //   定数を 5s にしたので、ログだけが古い世界を名乗っていた。
+		       TEXT("[KING] 🔴 降臨 t=%.0fs（ラストゴールド廃止 → 王）: 中央地面 z%.0fcm / "
+		            "**%.0fs 降臨** → ボス戦 / ホバー %.0fm"),
+		       T, Center.Z, V62K::KingDescendSec, V62K::KingHoverAltM);
 	}
 	// ---- 帰還（6:00）: 蓋が閉じ、王は天へ戻る ----
 	// 🔴 v147 §1 決定実験: 王の刻を別の時刻へ移すとき、**変えるのは時刻だけ**（§5.14）。
@@ -6204,6 +6207,17 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			//   AInfo（GameMode の基底）は **bHidden = true** が既定で、
 			//   隠れたアクタのコンポーネントは**コンポーネント側が可視でも描かれない**。
 			//   = 「可視=真なのに 0 画素」の説明になりうる。推測せず読む。
+			// 🔴 v155 §2: **王の下端と口の上端が重なっていないか**を実測する。
+			if (AXGearKing* Kf = KingBoss.Get())
+			{
+				const float KzM = Kf->GetActorLocation().Z / M2CM;
+				const float BottomM = KzM - V62K::KingSpanM * 0.5f;   // 胴の下端
+				const float RiftTopM = (Bd.Origin.Z + Bd.BoxExtent.Z) / M2CM;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[KING-FLOAT] 🔴 王 中心z=%.1fm / 下端=%.1fm ｜ 口の上端=%.1fm ｜ "
+				            "**隙間 %.1fm**（負なら重なっている）｜ ホバー設定 %.1fm"),
+				       KzM, BottomM, RiftTopM, BottomM - RiftTopM, V62K::KingHoverAltM);
+			}
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[RIFT-OWNER] 🔴 所有アクタ: %s / IsHidden=%s "
 			            "｜ 縁のバウンズ中心=(%.0f,%.0f,%.0f) ｜ RiftCenterW=(%.0f,%.0f,%.0f)"
@@ -6286,22 +6300,11 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			M->FunnelBornT = GetWorld()->GetTimeSeconds();
 			FunnelAll.Add(M); XGearFunnel::Ring(2, 0);
 			// 🔴 v144 §2: SENTRY の一部を**金色**に（稀 = 当たり）。
-			// 🔴 v151 §2: **波に金色を必ず 1 体は混ぜる**。
-			//   Ric が受理したのは確認部屋の亜空間ボタンで出た金色だが、
-			//   試合の波には 0 体のことがあった（確率 12% × 8 体では外れる）。
-			//   = **承認されたものがジャックポットに入っていない**。
-			//   → 確率で撒きつつ、**その波で 1 体も出なければ最後の SENTRY を金色にする**。
-			if (Key == V143::RiftSentryKey
-			    && FMath::RandRange(0, 99) < V144::GoldPct)
-			{
-				M->MakeGolden();
-				++GoldSpawned;
-			}
-			else if (Key == V143::RiftSentryKey && i == NPer - 1 && GoldSpawned == 0)
-			{
-				M->MakeGolden();
-				++GoldSpawned;   // 🔴 その波の保証分（0 体の波を作らない）
-			}
+			// ══════ 🔴 v155 §5 裁定: 亜空間の PE は **全て金色** ══════
+			//   「波に 1 体は混ぜる」（v151）は**全部**に置き換わった。
+			//   🔴 配点は既存の 金PE（×3）のまま = 見た目と価値を分けない（§5.30）。
+			M->MakeGolden();
+			++GoldSpawned;
 			++Spawned;
 		}
 	}

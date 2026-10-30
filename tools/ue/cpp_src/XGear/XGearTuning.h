@@ -1637,10 +1637,22 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	{
 		constexpr float KingSpanM        = 16.0f;   // 本体の差し渡し[m]（ランタイム正規化の目標 = 不具合36 同法）
 		constexpr float KingSkyAltM      = 180.0f;  // 降臨開始高度（天空の蓋の高さ帯）
-		constexpr float KingHoverAltM    = 8.0f;    // 🔴 v62-4 §3: ホバー高度[m]（本体中心）。カメラは -65°
+		// ══════ 🔴 v155 §2 裁定: **王を浮かせる**（真下から亜空間が開く）══════
+		//   旧 8m = 差し渡し 16m の**半分** = 胴の下端がちょうど地面。
+		//   真下に口が開く絵にするには、**下端と地面の間に余地**が要る。
+		//   14m なら下端は地上 6m。口（半径 11m）が王の真下に見える。
+		//   🔴 CFG = xgear.KingHoverAlt（既存）。
+		//   🔴 v155 実測の是正: 14m では**口と重なっていた**（隙間 **−2.0m**）。
+		//      口を 11m へ広げた結果、縁の破片が**高さ 8.7m**まで立つため。
+		//      下端 = 中心 − 8m なので、下端が 8.7m + 余裕 3m を超える高さが要る。
+		//      → 20m（下端 12m / 口の上端 8.7m = **隙間 3.3m**）。実測で確かめる。
+		constexpr float KingHoverAltM    = 20.0f;    // 🔴 v62-4 §3: ホバー高度[m]（本体中心）。カメラは -65°
 		//   見下ろし固定（見上げ不可）→ 高いと映らない（旧 34m = Ric 実描画で不可視）。低く = 王体の下部が
 		//   画角に入る。全身可視は down-cam と 16m威容 の緊張（[Q]7）。cvar xgear.KingHoverAlt で実描画確定。
-		constexpr float KingDescendSec   = 30.0f;   // 降臨演出（5:00→5:30）
+		// 🔴 v155 §3 裁定: 降臨を **5 秒程度**へ（旧 30s）。
+		//   王の刻は 60s しかないので、降臨に 30s を使うと**半分が演出**になる。
+		//   ⚪ Ric の注視カメラ（近づいた画）は**残す**。短くするだけ。
+		constexpr float KingDescendSec   = 5.0f;    // 🔴 v155: 30 → 5
 		constexpr float KingReturnSec    = 8.0f;    // 帰還上昇（6:00 の蓋閉じ）
 		constexpr float KingBobAmpM      = 1.6f;    // 浮遊の上下動 振幅[m]
 		constexpr float KingBobPeriodS   = 5.0f;    // 浮遊の周期[s]
@@ -2630,7 +2642,10 @@ namespace V143
 	//      実測: MON_PRISM_SENTRY 差し渡し **2.60m → L 級 70 点** /
 	//            大 PE（MON_CRUSHER_TITAN）**4.49m → XL 150 点**。
 	//      既に 2.1 倍の配点差があるため、**配点は上げていません**（稀 = 当たりは成立）。
-	constexpr int32 RiftSentryPct    = 90;   // 亜空間の湧きのうち SENTRY の割合[%]（大 PE 10%）
+	// ══════ 🔴 v155 §5 裁定: 亜空間の PE は **全て金色 SENTRY** ══════
+	//   🔴 v144 の「大 PE 10%」は**撤回**（Ric 裁定）。
+	//   🔴 配点は既存の 金PE（×3）のまま = **見た目と価値を分けない**（§5.30）。
+	constexpr int32 RiftSentryPct    = 100;  // 🔴 v155: 90 → 100（全て SENTRY）
 	inline const TCHAR* RiftSentryKey = TEXT("MON_PRISM_SENTRY");
 }
 
@@ -2652,7 +2667,14 @@ namespace V134
 	//      （口は自機の 14m 先に開くので、半径 26m では 14 < 26 で内側になる）。
 	//      既知の欠陥へ戻すのは退行なので、保留中は 7m のまま置く。
 	//   再開時に決めること = 半径 6〜8m / 箇所数 3〜5 / 総流量は 1 波 8 体を箇所で割る。
-	constexpr float RiftRadiusM      = 7.f;   // 🔴 保留中の暫定値（裁定ではない）
+	// ══════ 🔴 v155 §4 裁定: **もっと大きくてよい**（Ric 受理）══════
+	//   7m → 11m。🔴 上限の条件は「自機の接近距離で**縁が框に入る**こと」。
+	//   縁が見えなくなると「床がそういう色」に反転する（v139 の轍）。
+	//   → 実測で縁が框に入ることを確かめる（% では判定しない）。
+	//   🔴 v155 実測（確認部屋・同条件）= 縁 4/4 が框に入った標本:
+	//      9m 4/7 ｜ 10m 4/7 ｜ **11m 4/7** ｜ 12m **1/5**（ここで崩れる）
+	//      → 上限は **11m**。12m では縁が框から外れ、v139 の「床がそういう色」へ戻る。
+	constexpr float RiftRadiusM      = 11.f;  // 🔴 v155: 7 → 11（実測した上限）  // 🔴 v155: 7 → 11（CFG）
 	constexpr int32 RiftWaveN        = 8;     // 1 波の既定（実効は RiftWaveNEff() が総流量から導く）
 	constexpr float RiftWaveSec      = 7.f;   // 🔴 v143: 14 → 7（窓が半分 = 間隔で吸収）
 	// 🔴 v142 §1: 波の上限は**べた書きしない**。王の刻の長さから導く。
