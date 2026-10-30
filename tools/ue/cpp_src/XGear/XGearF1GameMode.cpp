@@ -183,6 +183,20 @@ static FAutoConsoleVariableRef CVarXGearRiftLook(
 //     固有でなければ、**亜空間とは無関係な既存欠陥**（球体禁止法の一族）として起票する。
 // 🔴 v142 §3: 画面に**大きく写っている描画物**を全列挙する（クラスを限定しない）。
 //   v139 の列挙はクラス決め打ちで、破片が語彙に無く空振りした（§5.16）。
+// 🔴 v143 §2 / docs/69 §1: 亜空間の SENTRY 比率（CFG）
+static int32 GXGearRiftSentryPct = -1;   // -1 = 既定（V143::RiftSentryPct）
+static FAutoConsoleVariableRef CVarXGearRiftSentryPct(
+	TEXT("xgear.RiftSentryPct"), GXGearRiftSentryPct,
+	TEXT("v143 §2: 亜空間の湧きのうち SENTRY の割合[%]（-1=既定 80）"), ECVF_Cheat);
+
+int32 XGearKingOrbsEnabled();
+// 🔴 v143 §3 / docs/69 §3: ぼんぼり（= 王の宝珠）を出すか。0 = 出さない（既定）
+static int32 GXGearKingOrbs = 0;
+static FAutoConsoleVariableRef CVarXGearKingOrbs(
+	TEXT("xgear.KingOrbs"), GXGearKingOrbs,
+	TEXT("v143 §3: 王の宝珠（ぼんぼり）を出すか（0=出さない〔既定〕/ 1=復帰）"), ECVF_Cheat);
+int32 XGearKingOrbsEnabled() { return GXGearKingOrbs; }
+
 static int32 GXGearFrameCensus = 0;
 static FAutoConsoleVariableRef CVarXGearFrameCensus(
 	TEXT("xgear.FrameCensus"), GXGearFrameCensus,
@@ -794,6 +808,26 @@ APawn* AXGearF1GameMode::SpawnDefaultPawnAtTransform_Implementation(AController*
 	}
 	return P;
 }
+
+// 🔴 v143 §1 / docs/56 §5.25: **ラベルは値から導出する**。
+//   v142 で「v43 三幕 6:00」と書いたまま総枠が 540s になっていた（嘘のラベル）。
+//   手で書ける限り、値を変えたときに**文字列だけが古いまま残る**。
+//   → 幕の境界から毎回組み立てる。嘘がつけない形にする。
+static FString XGearActLabel()
+{
+	const float A1 = XGearTuning::V43::SES_Act1EndSec;
+	const float A2 = XGearTuning::V43::SES_Act2EndSec;
+	const float TT = XGearTuning::V43::SES_TotalSec;
+	auto MS = [](float S) { return FString::Printf(TEXT("%d:%02d"), int32(S) / 60, int32(S) % 60); };
+	return FString::Printf(TEXT("v43 三幕 %s（幕1 %s / 幕2 %s / 王の刻 %s＝%.0fs）"),
+	                       *MS(TT), *MS(A1), *MS(A2), *MS(TT), TT - A2);
+}
+
+// 🔴 v143 §1: 巣統合は**第三幕の境界と設計上同時**（docs/49 §3b =「壺が閉じる瞬間 = 幕替わり」）。
+//   V49::NestMergeSec は 240.f と**別に書かれた写し**で、v143 で幕2 終を 300 へ動かした結果
+//   60s ずれた（機械が「巣統合240」を別事象として報告して露見）。
+//   → **写しを捨てて源を読む**（docs/56 §4 と同じ処置。ラベルの導出と同型）。
+static float XGearNestMergeSec() { return XGearTuning::V43::SES_Act2EndSec; }
 
 float AXGearF1GameMode::SessionLimitSec() const
 {
@@ -5879,6 +5913,75 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	XGearVis::Note(TEXT("rift:tear"), 1.f,
 	               (GXGearRiftLook != 0) ? RiftOpenK : 0.f,
 	               0.f, 0.f, 1.f, 1.f, FColor(240, 240, 255));
+	// ══════ 🔴 v143: **湧きを意匠より先に実行する** ══════
+	//   v140 で  の既定を 0 にしたとき、意匠の早期 return が
+	//   **この湧きブロックより上**にあった。コメントは「機構 = 湧きはそのまま」と
+	//   書いてあったが、**コードは湧く前に return していた**。
+	//   → v140〜v142 の 3 版、亜空間は**1 体も湧かせていなかった**
+	//     （v140 の報告「機構としては動いています」は誤り。実測 = rift 0 件）。
+	//   🔴 コメントの主張をコードが満たしているかは、**実測でしか分からない**。
+	// ---- 波で湧かせる ----
+	RiftWaveT -= Dt;
+	if (RiftWaveT > 0.f || RiftWaveN >= RiftWaveCap()) { return; }
+	RiftWaveT = V134::RiftWaveSec;
+	++RiftWaveN;
+	RiftPhase = 1;     // 🔴 波のたびに**開き直す**（開きっぱなしにしない）
+	RiftPhaseT = 0.f;
+	const FVector C = RiftCenterW;
+	int32 Spawned = 0;
+	const int32 NPer = RiftWaveNEff();
+	for (int32 i = 0; i < NPer; ++i)
+	{
+		const float Ang = 2.f * PI * float(i) / float(FMath::Max(1, NPer))
+		                  + float(RiftWaveN) * 0.37f;   // 波ごとに位相をずらす
+		const float R = V134::RiftRadiusM * FMath::FRandRange(0.55f, 1.0f) * M2CM;
+		FVector L = C + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * R;
+		// 接地（v47 §3-2 と同法: 浮遊・埋没を作らない）
+		FHitResult H;
+		FCollisionObjectQueryParams OQ(ECC_WorldStatic);
+		if (GetWorld()->LineTraceSingleByObjectType(
+				H, L + FVector(0, 0, 3000.f), L - FVector(0, 0, 3000.f), OQ))
+		{
+			L.Z = H.Location.Z;
+		}
+		// 🔴 v143 §2 / docs/69 §1: **SENTRY 主・大 PE 稀**。
+		//   生態の不足クラス補充（= 大 PE が出やすい）を亜空間には適用しない。
+		//   ジャックポットの価値は点の総量ではなく**奪い合いが起きるか**で決まる。
+		const int32 Pct = (GXGearRiftSentryPct >= 0) ? GXGearRiftSentryPct
+		                                             : V143::RiftSentryPct;
+		FString Key;
+		if (FMath::RandRange(0, 99) < Pct)
+		{
+			Key = V143::RiftSentryKey;   // 動く的（追う・読む・横取りする）
+		}
+		else
+		{
+			// 稀に大 PE（L/XL）。ここだけ生態の種選択を使う
+			Key = V43PickSpecies(FMath::RandRange(2, 3));
+		}
+		const FTransform Tf(FRotator::ZeroRotator, L);
+		if (AXGearMob* M = GetWorld()->SpawnActorDeferred<AXGearMob>(
+				AXGearMob::StaticClass(), Tf, nullptr, nullptr,
+				ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn))
+		{
+			M->ModelKey = Key;
+			M->FinishSpawning(Tf);
+			M->RespecModel(Key, &L);
+			++Spawned;
+		}
+	}
+	int32 Alive2[4], Tot2 = 0;
+	V43Census(Alive2, Tot2);
+	XGearData::FRec(TEXT("rift"))
+		.Add(TEXT("wave"), RiftWaveN).Add(TEXT("spawned"), Spawned)
+		.Add(TEXT("alive"), Tot2).Add(TEXT("t"), T)
+		.Emit();
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[RIFT] 第 %d 波 — %d 体が亜空間から出現（場の PE 総数 **%d**）t=%.0fs"
+	            " ｜ 1 波 %d 体（総流量目標 %d / 上限 %d 波）/ SENTRY %d%%"),
+	       RiftWaveN, Spawned, Tot2, T, NPer, V134::RiftTotalTarget, RiftWaveCap(),
+	       (GXGearRiftSentryPct >= 0) ? GXGearRiftSentryPct : V143::RiftSentryPct);
+
 	// 🔴 v138: **メッシュだけ**を隠す対照（光は残す）。
 	//   v137 の対照は「メッシュ + 光」を同時に切っており、
 	//   消えた白い形が**裂け目**なのか**光に照らされた PE**なのかを区別できなかった
@@ -5912,60 +6015,6 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	// 診断中は MID が無いので触らない（nullptr ガードで素通り）
 	if (RiftTearMid) { RiftTearMid->SetScalarParameterValue(TEXT("EmissiveMul"), 18.f * RiftOpenK); }
 	if (RiftRimMid)  { RiftRimMid->SetScalarParameterValue(TEXT("EmissiveMul"), 9.f * RiftOpenK); }
-
-	// ---- 波で湧かせる ----
-	RiftWaveT -= Dt;
-	if (RiftWaveT > 0.f || RiftWaveN >= RiftWaveCap()) { return; }
-	RiftWaveT = V134::RiftWaveSec;
-	++RiftWaveN;
-	RiftPhase = 1;     // 🔴 波のたびに**開き直す**（開きっぱなしにしない）
-	RiftPhaseT = 0.f;
-	const FVector C = RiftCenterW;
-	int32 Spawned = 0;
-	for (int32 i = 0; i < V134::RiftWaveN; ++i)
-	{
-		const float Ang = 2.f * PI * float(i) / float(V134::RiftWaveN)
-		                  + float(RiftWaveN) * 0.37f;   // 波ごとに位相をずらす
-		const float R = V134::RiftRadiusM * FMath::FRandRange(0.55f, 1.0f) * M2CM;
-		FVector L = C + FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * R;
-		// 接地（v47 §3-2 と同法: 浮遊・埋没を作らない）
-		FHitResult H;
-		FCollisionObjectQueryParams OQ(ECC_WorldStatic);
-		if (GetWorld()->LineTraceSingleByObjectType(
-				H, L + FVector(0, 0, 3000.f), L - FVector(0, 0, 3000.f), OQ))
-		{
-			L.Z = H.Location.Z;
-		}
-		int32 Alive[4], Total = 0;
-		V43Census(Alive, Total);
-		int32 Cls = 1;
-		float Def = -1e9f;
-		for (int32 c = 3; c >= 0; --c)
-		{
-			const float D = V43::Comp[V43CurrentAct()][c] * float(Total) - float(Alive[c]);
-			if (D > Def + 0.01f) { Def = D; Cls = c; }
-		}
-		const FString Key = V43PickSpecies(Cls);
-		const FTransform Tf(FRotator::ZeroRotator, L);
-		if (AXGearMob* M = GetWorld()->SpawnActorDeferred<AXGearMob>(
-				AXGearMob::StaticClass(), Tf, nullptr, nullptr,
-				ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn))
-		{
-			M->ModelKey = Key;
-			M->FinishSpawning(Tf);
-			M->RespecModel(Key, &L);
-			++Spawned;
-		}
-	}
-	int32 Alive2[4], Tot2 = 0;
-	V43Census(Alive2, Tot2);
-	XGearData::FRec(TEXT("rift"))
-		.Add(TEXT("wave"), RiftWaveN).Add(TEXT("spawned"), Spawned)
-		.Add(TEXT("alive"), Tot2).Add(TEXT("t"), T)
-		.Emit();
-	UE_LOG(LogTemp, Warning,
-	       TEXT("[RIFT] 第 %d 波 — %d 体が亜空間から出現（場の PE 総数 **%d**）t=%.0fs"),
-	       RiftWaveN, Spawned, Tot2, T);
 }
 
 // ══════ 🔴 v140 / docs/66 §4: 確認部屋の追加品目を出す ══════
@@ -6004,22 +6053,7 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 		break;
 	}
 
-	case 2:   // 王の宝珠 — 王を降ろして宝珠を回す
-	{
-		if (AXGearKing* Old = KingBoss.Get()) { Old->Destroy(); }
-		KingBoss = AXGearKing::SpawnKing(GetWorld(), Ahead);
-		if (AXGearKing* Kp = KingBoss.Get()) { Kp->PracticeSkipDescent(); }
-		int32 NOrb = 0;
-		for (TActorIterator<AXGearKingOrb> It(GetWorld()); It; ++It)
-		{
-			if (It->IsKingOrb()) { ++NOrb; }   // 🔴 v140: 冠の欠片と混ぜない（docs/61）
-		}
-		UE_LOG(LogTemp, Warning,
-		       TEXT("[PRACTICE] 王を降ろした ｜ 宝珠 **%d 個**（3 発で割れて落ちる）"), NOrb);
-		break;
-	}
-
-	case 3:   // ルナ・マータ — 視線に捕まった状態を作る
+	case 2:   // ルナ・マータ — 視線に捕まった状態を作る（🔴 v143: 宝珠を外して繰り上げ）
 	{
 		if (AXGearLunaMater* Old = Luna.Get()) { Old->Dismiss(TEXT("確認部屋で出し直し")); }
 		Luna = nullptr;
@@ -6044,6 +6078,15 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 //   「出したが回収されない波」は**出さないのが正しい**。
 //   ⚪ 時間構造（6:00 / 9:00 / preset 0）が変わっても自動で追従する
 //      — docs/56 §4「検査側に時刻を書き写さない」の実装版。
+// 🔴 v143 §0: **総流量を窓の長さに比例させない**。
+//   波数が減った分だけ 1 波あたりを増やして、総量を目標へ寄せる。
+int32 AXGearF1GameMode::RiftWaveNEff() const
+{
+	const int32 Cap = RiftWaveCap();
+	if (Cap <= 0) { return 0; }
+	return FMath::Max(1, FMath::DivideAndRoundUp(V134::RiftTotalTarget, Cap));
+}
+
 int32 AXGearF1GameMode::RiftWaveCap() const
 {
 	const float Remain = SessionLimitSec() - RiftOpenedAtSec - V134::RiftHarvestSec;
@@ -6381,16 +6424,16 @@ void AXGearF1GameMode::TickNests(float Dt)
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[NEST] 巣 3 拠点 確定: A(%.0f,%.0f) B(%.0f,%.0f) C(%.0f,%.0f)m（這い出し %.0fs → 統合 %.0fs）"),
 		       NestHome[0].X / M2CM, NestHome[0].Y / M2CM, NestHome[1].X / M2CM, NestHome[1].Y / M2CM,
-		       NestHome[2].X / M2CM, NestHome[2].Y / M2CM, V49::NestCrawlStartSec, V49::NestMergeSec);
+		       NestHome[2].X / M2CM, NestHome[2].Y / M2CM, V49::NestCrawlStartSec, XGearNestMergeSec());
 	}
 	const float A = FMath::Clamp((T - V49::NestCrawlStartSec)
-		/ FMath::Max(1.f, V49::NestMergeSec - V49::NestCrawlStartSec), 0.f, 1.f);
+		/ FMath::Max(1.f, XGearNestMergeSec() - V49::NestCrawlStartSec), 0.f, 1.f);
 	if (NestPhase == 0 && A > 0.f)
 	{
 		NestPhase = 1;
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[NEST] 🔴 這い出し開始 t=%.0fs（%.0fs かけて中央へ / 巣リングが動くのが見える = 光の言語）"),
-		       T, V49::NestMergeSec - V49::NestCrawlStartSec);
+		       T, XGearNestMergeSec() - V49::NestCrawlStartSec);
 		Announce(1, TEXT("巣が動き始めた — 中央へ"));
 	}
 	if (NestPhase == 1)
@@ -8457,10 +8500,10 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 			{
 				TxA.Add({ TEXT("巣這い出し"), V49::NestCrawlStartSec });
 			}
-			if (FMath::Abs(V49::NestMergeSec - V43::SES_Act2EndSec) > 1.f)
+			if (FMath::Abs(XGearNestMergeSec() - V43::SES_Act2EndSec) > 1.f)
 			{
 				// 定数を動かして幕境界と同時でなくなったら**独立事象として監査に戻す**（silent 同時扱いを防ぐ）
-				TxA.Add({ TEXT("巣統合"), V49::NestMergeSec });
+				TxA.Add({ TEXT("巣統合"), XGearNestMergeSec() });
 			}
 		}
 		const TArray<FTx>& Tx = TxA;
@@ -8511,7 +8554,7 @@ void AXGearF1GameMode::TickSessionV12(float Dt)
 			}
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[SESSION] %s 時間割: %s（総枠 %.0fs）"),
-		       GXGearMatchPreset ? TEXT("v43 三幕") : (GXGearV31 ? TEXT("v31") : TEXT("v30(対照)")), *Line, SessionLimitSec());
+		       GXGearMatchPreset ? *XGearActLabel() : (GXGearV31 ? TEXT("v31") : TEXT("v30(対照)")), *Line, SessionLimitSec());
 		// 合否は v31 のみ（v30 の弦1 240↔消灯 243 = 3s は「壁を見せてから暗くする」意図的ペアの歴史値）
 		if (!GXGearV31)
 		{

@@ -29,6 +29,7 @@ public:
 	int32 RiftOpenedCount = 0;
 	float RiftOpenedAtSec = 0.f;      // 🔴 v142: 波数の導出に使う
 	int32 RiftWaveCap() const;        // 🔴 v142 §1: 王の刻の長さから導く
+	int32 RiftWaveNEff() const;       // 🔴 v143 §0: 1 波あたり（総流量から導く）
 	void PracticeOpenRift();
 	void PracticeSpawnExtra(int32 E, class AXGearPawn* Me);   // 🔴 v140 docs/66 §4
 	bool IsRiftOpen() const { return bRiftOpen && RiftOpenK > 0.05f; }

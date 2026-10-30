@@ -334,6 +334,21 @@ void AXGearKing::SpawnOrbs()
 {
 	if (bOrbsSpawned) { return; }
 	bOrbsSpawned = true;
+	// ══════ 🔴 v143 §3 / docs/69 §3（Ric 裁定）: **ぼんぼり = 王の宝珠を出さない** ══════
+	//   「亜空間実装によりオブジェクトへの射撃は不要になった」
+	//   🔴 **資産は消していない**（KING_ORB_01 も台帳もそのまま）。参照だけ外す。
+	//      `xgear.KingOrbs 1` で復帰できる（復帰可能にしておく = docs/69 §3.2）。
+	//   🔴 **冠の欠片は無傷**。同じ `AXGearKingOrb` クラスを使うが、
+	//      host が違い（InitShard / Crownbearer）、ここは通らない。
+	//      クラスごと消すと中ボスが死ぬ（docs/69 §3.2 の警告どおり）。
+	extern int32 XGearKingOrbsEnabled();
+	if (XGearKingOrbsEnabled() == 0)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KING] 🔴 v143 §3: 宝珠（ぼんぼり）は**出しません**"
+		            "（射撃→PE の導線は亜空間が置換 / 資産は保持・xgear.KingOrbs 1 で復帰）"));
+		return;
+	}
 	// 🔴 v62-6: 宝珠の意匠 = KING_ORB_01（Ric 生成）。現行の SHARD/Cone 流用は退役（fallback に残す）。
 	UStaticMesh* Crystal = LoadAIMesh(TEXT("/Game/XGear/AI/KING_ORB_01"));
 	const bool bKeepMat = (Crystal != nullptr);   // KING_ORB_01 が在れば原マテリアル保持

@@ -844,7 +844,10 @@ int32 XGearKsKindNEff()
 const TCHAR* XGearKsTierName(int32 K);   // 下で定義（登録簿がこの上にあるため前方宣言）
 const TCHAR* XGearKsTierDesc(int32 K);
 
-int32 XGearPracExtraN() { return 4; }   // 亜空間 / 中ボス / 王の宝珠 / ルナ・マータ
+// 🔴 v143 §3: **王の宝珠を外した**（ぼんぼり削除で実体が出なくなったため）。
+//   撤廃した物を「出ているか」で測り続けると、永久に落ちる検査になる（docs/56 §5.9）。
+//   生成器が実際に ❌ を出して教えてくれた（確認部屋のボタン: 🔴 王の宝珠）。
+int32 XGearPracExtraN() { return 3; }   // 亜空間 / 中ボス / ルナ・マータ
 
 const TCHAR* XGearPracExtraName(int32 E)
 {
@@ -852,8 +855,7 @@ const TCHAR* XGearPracExtraName(int32 E)
 	{
 	case 0: return TEXT("亜空間");
 	case 1: return TEXT("中ボス（冠持ち）");
-	case 2: return TEXT("王の宝珠");
-	case 3: return TEXT("ルナ・マータ");
+	case 2: return TEXT("ルナ・マータ");   // 🔴 v143: 王の宝珠を外して繰り上げ
 	default: return TEXT("(未定義)");   // v106 の教訓: default に実体の名を置かない
 	}
 }
@@ -864,8 +866,7 @@ const TCHAR* XGearPracExtraDesc(int32 E)
 	{
 	case 0: return TEXT("王の亜空間を開く（機構のみ / 見えは既定 off = v140 §0）");
 	case 1: return TEXT("冠持ちが出る。冠の欠片 3 つを撃って剥がす");
-	case 2: return TEXT("王が降り、宝珠が回る。3 発で割ると落ちる");
-	case 3: return TEXT("王の視線に捕まった状態。上空から泳いで追ってくる");
+	case 2: return TEXT("王の視線に捕まった状態。上空から泳いで追ってくる");
 	default: return TEXT("");
 	}
 }
@@ -9386,17 +9387,7 @@ int32 AXGearPawn::PracticeEffectProbe(int32 Kind) const
 			}
 			return 0;
 		case 1: return CountOf(AXGearCrownbearer::StaticClass());
-		case 2:
-		{
-			// 🔴 v140 / docs/61: 冠の欠片と**同じクラス**なので host で分ける。
-			int32 NOrb = 0;
-			for (TActorIterator<AXGearKingOrb> It(GetWorld()); It; ++It)
-			{
-				if (It->IsKingOrb()) { ++NOrb; }
-			}
-			return NOrb;
-		}
-		case 3: return CountOf(AXGearLunaMater::StaticClass());
+		case 2: return CountOf(AXGearLunaMater::StaticClass());   // 🔴 v143 繰り上げ
 		default: return 0;
 		}
 	}
