@@ -33,6 +33,7 @@ public:
 	// 🔴 v145 §1: 漏斗
 	TArray<TWeakObjectPtr<class AXGearMob>> FunnelAll;
 	float KingHourBeganAtSec = 1e9f;   // 🔴 v146 §0: 掃討の境界（誕生時刻と比べる）
+	bool bFrameOnDone = false;   // 🔴 v149 §4
 	float FunnelAccum = 0.f;
 	void TickFunnel(float Dt);
 	void ReportFunnel(const TCHAR* When);

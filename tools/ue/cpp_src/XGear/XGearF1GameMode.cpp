@@ -38,6 +38,7 @@
 #include "XGearParasite.h"
 #include "XGearCaptureNet.h"
 #include "XGearMob.h"
+#include "XGearPhoenix.h"
 #include "XGearFunnel.h"
 #include "XGearItemPickup.h"   // v44 §6: 加速・ネットの拾得アイテム
 #include "XGearPickup.h"       // v45.1: クリスタル撤去の機械証明（t=10 ゲート + 球 census）
@@ -281,6 +282,12 @@ static FAutoConsoleVariableRef CVarXGearRearTest(
 	TEXT("v11.2 背後接近リグ: この秒数で自機を Guardian の**真後ろ 12m**へ置いて固定する"
 	     "（背後知覚 → 振り返り → 感知 の順をログで証明する治具。0 = 無効）"),
 	ECVF_Default);
+
+// 🔴 v149 §4: 框に入れる器（汎用）
+static FString GXGearFrameOn;
+static FAutoConsoleVariableRef CVarXGearFrameOn(
+	TEXT("xgear.FrameOn"), GXGearFrameOn,
+	TEXT("v149 §4: 対象を框に入れる（gold / rift / phoenix[;秒]）"), ECVF_Cheat);
 
 static FString GXGearHoldAt;
 static FAutoConsoleVariableRef CVarXGearHoldAt(
@@ -1297,6 +1304,71 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	}
 
 	// ---- lookdev 汎用ホールド（配置検品用スクショ治具） ----
+	// ══════ 🔴 v149 §4: **框に入れる器**（汎用・一回限りにしない）══════
+	//   3 版連続で「カメラが対象を框に入れられない」ために実写が撮れなかった。
+	//   → **対象を名前で指定すると、製品カメラの框に入る**器にする。
+	//   使い方:  /  / （秒を足すと待ってから）
+	if (!GXGearFrameOn.IsEmpty() && !bFrameOnDone)
+	{
+		TArray<FString> Fp;
+		GXGearFrameOn.Replace(TEXT("\""), TEXT("")).ParseIntoArray(Fp, TEXT(";"), true);
+		const FString Who = Fp.Num() ? Fp[0].TrimStartAndEnd() : FString();
+		const float At = (Fp.Num() >= 2) ? FCString::Atof(*Fp[1]) : 0.f;
+		if (SessionTime() >= At)
+		{
+			FVector Tgt = FVector::ZeroVector;
+			float SpanM2 = 2.f;
+			bool bFound = false;
+			if (Who == TEXT("rift"))
+			{
+				if (bRiftOpen) { Tgt = RiftCenterW; SpanM2 = V134::RiftRadiusM * 2.f; bFound = true; }
+			}
+			else if (Who == TEXT("gold"))
+			{
+				for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
+				{
+					if (Mi->IsGolden() && Mi->MobState != EMobState::Dead)
+					{
+						Tgt = Mi->GetActorLocation(); SpanM2 = Mi->GameplaySpanM(); bFound = true; break;
+					}
+				}
+			}
+			else if (Who == TEXT("phoenix"))
+			{
+				for (TActorIterator<AXGearPhoenix> Pi(GetWorld()); Pi; ++Pi)
+				{
+					Tgt = Pi->GetActorLocation(); SpanM2 = 3.f; bFound = true; break;
+				}
+			}
+			if (bFound)
+			{
+				bFrameOnDone = true;
+				// 画角に**その対象が占める**距離（差し渡しの 3 倍 = 框に収まり、小さすぎない）
+				const float DistM = FMath::Clamp(SpanM2 * 3.0f, 8.f, 40.f);
+				APlayerController* FPC = GetWorld()->GetFirstPlayerController();
+				if (AXGearPawn* FP = FPC ? Cast<AXGearPawn>(FPC->GetPawn()) : nullptr)
+				{
+					const FVector Back = FVector(-1.f, -0.35f, 0.f).GetSafeNormal2D();
+					const FVector Pos = Tgt - Back * DistM * M2CM;
+					const float Yaw = (Tgt - Pos).Rotation().Yaw;
+					FP->SetActorRotation(FRotator(0.f, Yaw, 0.f));
+					FP->DebugHoldAt(FVector(Pos.X, Pos.Y, 300.f), 10.f);
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[FRAMEON] 🔴 **%s** を框に入れた t=%.0fs ｜ 対象 (%.0f,%.0f)m / "
+					            "差し渡し %.1fm → 距離 %.0fm / yaw %.0f°（製品カメラ）"),
+					       *Who, SessionTime(), Tgt.X / M2CM, Tgt.Y / M2CM, SpanM2, DistM, Yaw);
+				}
+			}
+			else if (SessionTime() > At + 30.f)
+			{
+				bFrameOnDone = true;
+				UE_LOG(LogTemp, Error,
+				       TEXT("[FRAMEON] 🔴 **%s** が見つからない（t=%.0fs まで待った）"
+				            " — 対象が場に居ないか、名前が違う"), *Who, SessionTime());
+			}
+		}
+	}
+
 	if (!GXGearHoldAt.IsEmpty() && !bHoldAtDone)
 	{
 		if (HoldAtStartReal < 0.0)
@@ -6074,9 +6146,12 @@ void AXGearF1GameMode::TickFunnel(float Dt)
 	FunnelAccum = 0.f;
 	const float HuntR = NET_RangeM * M2CM;   // 「狩れる距離」= ネットの射程（単一真実源）
 	TArray<FVector> PawnLocs;
+	TArray<bool> PawnIsBot;   // 🔴 v149 §3: 母集団の札
 	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 	{
-		if (!It->bSessionFrozen) { PawnLocs.Add(It->GetActorLocation()); }
+		if (It->bSessionFrozen) { continue; }
+		PawnLocs.Add(It->GetActorLocation());
+		PawnIsBot.Add(!It->IsPlayerControlled());
 	}
 	for (int32 i = FunnelAll.Num() - 1; i >= 0; --i)
 	{
@@ -6094,10 +6169,18 @@ void AXGearF1GameMode::TickFunnel(float Dt)
 		if (M->bFnEmerged)
 		{
 			const FVector ML = M->GetActorLocation();
-			for (const FVector& PL : PawnLocs)
+			for (int32 pi = 0; pi < PawnLocs.Num(); ++pi)
 			{
-				const float DM = FVector::Dist2D(PL, ML) / M2CM;
-				if (DM < M->FnMinDistM) { M->FnMinDistM = DM; }   // 🔴 v148: 最接近を追う
+				const float DM = FVector::Dist2D(PawnLocs[pi], ML) / M2CM;
+				if (DM < M->FnMinDistM) { M->FnMinDistM = DM; }
+				// 🔴 v149 §1/§3: 母集団を分ける
+				if (PawnIsBot[pi])
+				{
+					if (DM < M->FnMinDistBotM) { M->FnMinDistBotM = DM; }
+					// 🔴 §1: **圏内に居て撃たなかった瞬間**があったかを直接測る
+					if (DM <= V43::BotNetRM) { M->bFnBotInRange = true; }
+				}
+				else if (DM < M->FnMinDistOwnM) { M->FnMinDistOwnM = DM; }
 				if (!M->bFnNear && DM * M2CM <= HuntR)
 				{
 					M->bFnNear = true; XGearFunnel::Ring(M->FunnelTag, 2);
@@ -6188,16 +6271,37 @@ void AXGearF1GameMode::ReportFunnel(const TCHAR* When)
 					if (Mm->FunnelTag == c && Mm->FnMinDistM < 1e8f) { D.Add(Mm->FnMinDistM); }
 				}
 			}
+			// 🔴 v149 §1/§3: **bot / 自機 / 全体** を分けて出す。
+			TArray<float> DB, DO;
+			int32 BotInRange = 0, NAll = 0;
+			for (const TWeakObjectPtr<AXGearMob>& W2 : FunnelAll)
+			{
+				AXGearMob* Mm2 = W2.Get();
+				if (!Mm2 || Mm2->FunnelTag != c) { continue; }
+				++NAll;
+				if (Mm2->FnMinDistBotM < 1e8f) { DB.Add(Mm2->FnMinDistBotM); }
+				if (Mm2->FnMinDistOwnM < 1e8f) { DO.Add(Mm2->FnMinDistOwnM); }
+				if (Mm2->bFnBotInRange) { ++BotInRange; }
+			}
+			if (DB.Num()) { DB.Sort(); }
+			if (DO.Num()) { DO.Sort(); }
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FUNNEL] %s: 🔴 最接近を母集団で分ける ｜ "
+			            "**bot** 中央 %s / 最小 %s ｜ **自機** 中央 %s / 最小 %s ｜ "
+			            "🔴 **bot の射程 %.0fm 内に一度でも入った個体 = %d / %d**"),
+			       CN,
+			       DB.Num() ? *FString::Printf(TEXT("%.1fm"), DB[DB.Num()/2]) : TEXT("—"),
+			       DB.Num() ? *FString::Printf(TEXT("%.1fm"), DB[0]) : TEXT("—"),
+			       DO.Num() ? *FString::Printf(TEXT("%.1fm"), DO[DO.Num()/2]) : TEXT("—"),
+			       DO.Num() ? *FString::Printf(TEXT("%.1fm"), DO[0]) : TEXT("—"),
+			       V43::BotNetRM, BotInRange, NAll);
 			if (D.Num())
 			{
 				D.Sort();
-				int32 Within = 0;
-				for (float v : D) { if (v <= V43::BotNetRM) { ++Within; } }
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[FUNNEL] %s: 🔴 最接近 中央 %.1fm / 最小 %.1fm ｜ "
-				            "**bot の射程 %.0fm 以内まで寄られた個体 = %d / %d (%.0f%%)**"),
-				       CN, D[D.Num()/2], D[0], V43::BotNetRM, Within, D.Num(),
-				       100.f * float(Within) / float(D.Num()));
+				       TEXT("[FUNNEL] %s: ⚪ 参考（全体の合算 = v148 までの読み方）"
+				            " 中央 %.1fm / 最小 %.1fm"),
+				       CN, D[D.Num()/2], D[0]);
 			}
 		}
 		if (Lat[c].Num())

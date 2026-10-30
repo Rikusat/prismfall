@@ -42,7 +42,13 @@ public:
 	//   漏斗の ③ は NET_RangeM(28m) で数えているが、bot の機会ネットは
 	//   V43::BotNetRM(22m) を使う。③100% でも**撃てる距離には来ていない**可能性がある。
 	//   → 推測せず、**実際に何 m まで寄られたか**を測る。
-	float  FnMinDistM = 1e9f;
+	// 🔴 v149 §1/§3: **母集団ごとに**取る。混ぜた環の合格は、どの母集団の合格でもない。
+	//   v148 の「③ 48/48・最接近 0.4m」は**自機を含む全機体**で、
+	//   bot だけで見ると全部 圏外だった = 合算が像を歪めていた。
+	float  FnMinDistM    = 1e9f;   // 全体（従来）
+	float  FnMinDistBotM = 1e9f;   // 🔴 bot のみ
+	float  FnMinDistOwnM = 1e9f;   // 🔴 自機のみ
+	bool   bFnBotInRange = false;  // 🔴 bot の射程(22m)内に**一度でも**入ったか
 	double FunnelBornT = 0.0;      // 湧いた時刻（「湧いてから点になるまで」= 前版の宿題）
 	double FunnelScoredT = -1.0;   // 点になった時刻
 	bool   bFnEmerged = false;     // ② 浮上（出現）を終えた
