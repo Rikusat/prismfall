@@ -288,6 +288,17 @@ static FAutoConsoleVariableRef CVarXGearRearTest(
 //   口は 2.2s で開いて閉じる（波のたびに開き直す）ので、
 //   撮影時刻が閉じた位相に当たると**何も写らない**。
 //   判定のための保持であって、試合の挙動は変えない（既定 0）。
+// ══════ 🔴 v153 / [Q]2 承認: **1 体だけ残して他を隠す**（撮影用・既定 off）══════
+//   「他を全部隠す」は v140（破片は物体か）・v151（口は材か）で
+//   **2 回とも一撃で決着させた器**。常設化する。
+//   🔴 **見えは変えない**（材・光・明るさに触れない）。**隠すだけ**。
+//   これで初めて ④ シルエットが測れる（手前の破砕片・大型 PE が抜ける）。
+static int32 GXGearSoloMob = 0;
+static FAutoConsoleVariableRef CVarXGearSoloMob(
+	TEXT("xgear.SoloMob"), GXGearSoloMob,
+	TEXT("v153: 1 体だけ残して他を隠す（0=off / 1=金色を残す / 2=最大の PE を残す）"),
+	ECVF_Cheat);
+
 static int32 GXGearRiftHold = 0;
 static FAutoConsoleVariableRef CVarXGearRiftHold(
 	TEXT("xgear.RiftHold"), GXGearRiftHold,
@@ -4934,6 +4945,41 @@ void AXGearF1GameMode::TickPracticeRoom(float Dt)
 			            "%s :: %s"),
 			       i + 1, E.Frac, E.Dist, E.SX * 100.f, E.SY * 100.f, *E.Cls, *E.Name);
 		}
+	}
+
+	// ══════ 🔴 v153: **1 体だけ残して他を隠す**（撮影用・見えは変えない）══════
+	if (GXGearSoloMob != 0 && !bSoloApplied)
+	{
+		bSoloApplied = true;
+		AXGearMob* Keep = nullptr;
+		float Best = -1.f;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			if (It->MobState == EMobState::Dead) { continue; }
+			const bool bWant = (GXGearSoloMob == 1) ? It->IsGolden() : true;
+			if (!bWant) { continue; }
+			const float Sp = It->GameplaySpanM();
+			if (Sp > Best) { Best = Sp; Keep = *It; }
+		}
+		int32 NHid = 0;
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			if (*It == Keep) { continue; }
+			It->SetActorHiddenInGame(true); ++NHid;
+		}
+		// ダミー機体と破砕片も退ける（手前を塞ぐのはこの 2 つ = 実測）
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			if (!It->IsPlayerControlled()) { It->SetActorHiddenInGame(true); ++NHid; }
+		}
+		for (TActorIterator<AXGearShardBurst> It(GetWorld()); It; ++It)
+		{
+			It->SetActorHiddenInGame(true); ++NHid;
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[SOLO] 🔴 **%s** だけ残して **%d 体/個**を隠した"
+		            "（撮影用 / 🔴 材・光・明るさは触っていない = 隠しただけ）"),
+		       Keep ? *Keep->ModelKey : TEXT("(対象なし)"), NHid);
 	}
 
 	// ══════ 🔴 v142 §3 / C-58: 強い光を**1 体だけ**に当てる ══════
