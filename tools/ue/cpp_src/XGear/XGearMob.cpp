@@ -1125,6 +1125,14 @@ void AXGearMob::RespecModel(const FString& NewKey, const FVector* NewLocCm)
 	UE_LOG(LogTemp, Log, TEXT("[ECON] 生態入れ替え %s → %s（span %.2fm / hp %.0f%s）"),
 	       *OldKey, *ModelKey, MobSpanM(ModelKey), Spec->Hp,
 	       NewLocCm ? TEXT(" / 中央バイアス湧き") : TEXT(""));
+	// ══════ 🔴 v157 §2: **級が決まった直後に階級発光を適用する** ══════
+	//   実測で露見: 半径が**全階級 6.0m**（= 生成時の既定）のままだった。
+	//   原因 = 階級発光を入れる  が
+	//   **撃墜からの復帰でしか呼ばれていなかった**（呼び出し元 1 箇所）。
+	//   → 湧き・種の差し替えで級が決まるここでも呼ぶ。
+	//   ⚪ 値そのもの（V47::ClassGlowLm / ClassGlowRM）は既存のまま。配線だけ直す。
+	RestoreMobGlowColor();
+
 }
 
 void AXGearMob::EndGold(bool bKilled)

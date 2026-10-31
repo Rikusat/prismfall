@@ -302,6 +302,14 @@ static FAutoConsoleVariableRef CVarXGearRearTest(
 //   **2 回とも一撃で決着させた器**。常設化する。
 //   🔴 **見えは変えない**（材・光・明るさに触れない）。**隠すだけ**。
 //   これで初めて ④ シルエットが測れる（手前の破砕片・大型 PE が抜ける）。
+// 🔴 v157 §2: **級が光で読めるか**を実測する（実装済みかどうかを測ってから言う）。
+//   v47 §5b + v62-16 ■10 で色・強度・半径が級別に入っている「はず」なので、
+//   実機の値を級ごとに出す。1 = 1 度だけ出す。
+static int32 GXGearClassLightCensus = 0;
+static FAutoConsoleVariableRef CVarXGearClassLightCensus(
+	TEXT("xgear.ClassLightCensus"), GXGearClassLightCensus,
+	TEXT("v157 §2: PE の級別ライト（色/強度/半径）を実機から列挙"), ECVF_Cheat);
+
 static int32 GXGearSoloMob = 0;
 static FAutoConsoleVariableRef CVarXGearSoloMob(
 	TEXT("xgear.SoloMob"), GXGearSoloMob,
@@ -4953,6 +4961,45 @@ void AXGearF1GameMode::TickPracticeRoom(float Dt)
 			       TEXT("[FRAMECENSUS] %2d  角半径 %.3f  dist %5.1fm  screen(%+4.0f%%,%+4.0f%%)  "
 			            "%s :: %s"),
 			       i + 1, E.Frac, E.Dist, E.SX * 100.f, E.SY * 100.f, *E.Cls, *E.Name);
+		}
+	}
+
+	// ══════ 🔴 v157 §2: 級別ライトの census（実機の値を読む）══════
+	if (GXGearClassLightCensus != 0)
+	{
+		GXGearClassLightCensus = 0;
+		struct FAgg { int32 N=0; float Lm=0; float RM=0; FString Col; FString Key; };
+		FAgg A[4];
+		for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+		{
+			if (It->MobState == EMobState::Dead) { continue; }
+			const int32 c = FMath::Clamp(It->ClassIdx(), 0, 3);
+			// 🔴 v157: **名前で取る**（FindComponentByClass は最初の 1 つ = 別のライトを
+			//   掴みうる）。階級発光は MobGlow という名前の PointLight。
+			UPointLightComponent* G = nullptr;
+			TArray<UPointLightComponent*> Ls;
+			It->GetComponents<UPointLightComponent>(Ls);
+			for (UPointLightComponent* Lp : Ls)
+			{
+				if (Lp && Lp->GetName().Contains(TEXT("MobGlow"))) { G = Lp; break; }
+			}
+			if (!G) { continue; }
+			A[c].N++;
+			A[c].Lm = G->Intensity;
+			A[c].RM = G->AttenuationRadius / M2CM;
+			const FLinearColor LC = G->GetLightColor();
+			A[c].Col = FString::Printf(TEXT("(%.2f,%.2f,%.2f)"), LC.R, LC.G, LC.B);
+			A[c].Key = It->ModelKey;
+		}
+		static const TCHAR* CN[4] = { TEXT("S"), TEXT("M"), TEXT("L"), TEXT("XL") };
+		UE_LOG(LogTemp, Warning, TEXT("[CLASSLIGHT] ===== 級別の実機ライト（光で級が読めるか）====="));
+		for (int32 c = 0; c < 4; ++c)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[CLASSLIGHT] %-2s 個体 %d ｜ 強度 **%.0f lm** / 半径 **%.1fm** / 色 %s ｜ %s"),
+			       CN[c], A[c].N, A[c].Lm, A[c].RM,
+			       A[c].Col.IsEmpty() ? TEXT("—") : *A[c].Col,
+			       A[c].Key.IsEmpty() ? TEXT("—") : *A[c].Key);
 		}
 	}
 
