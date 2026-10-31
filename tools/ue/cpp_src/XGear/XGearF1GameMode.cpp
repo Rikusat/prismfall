@@ -6161,6 +6161,13 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 				}
 			}
 			const FVector At(Kc.X, Kc.Y, GroundZ + V134::RiftAltM * M2CM);
+			// ══════ 🔴 v157 §3: **RiftCenterW も地面へ落とす** ══════
+			//   口は t=295（降臨の開始）に開くので、Kc は**王の高度 180m**。
+			//   メッシュは上の接地トレースで地面に置かれるが、**RiftCenterW は空のまま**で、
+			//   それを見ている FrameOn と RIFT-SCR が**空を狙っていた**
+			//   （実測: 縁 4/4 が画面内 = **0 / 29 標本**）。
+			//   → 口の実体と同じ位置にする（同じ事実を 2 箇所に持たない = §5.28）。
+			RiftCenterW = At;
 			// 口は**水平に寝かせる**（真下の地面へ光を落とす = 蓋と同じ作法）
 			RiftTear->SetWorldLocationAndRotation(At, FRotator::ZeroRotator);
 			RiftRim->SetWorldLocationAndRotation(At - FVector(0, 0, 4.f), FRotator::ZeroRotator);
