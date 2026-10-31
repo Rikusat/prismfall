@@ -942,6 +942,47 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 		       BotNetCd, (BotNetCd <= 0.f) ? TEXT("OK") : TEXT("🔴NG"),
 		       nOk, nDead, nRet, nLev, nBig, nFar);
 	}
+	// ══════════ 🔴 v158 §3: **事象駆動の門**（4 版繰り延べた ④ の名指し）══════════
+	//   これまでは 10 秒ごとの定点観測だったので、**近づいたその瞬間**を撮れていなかった。
+	//   🔴 ここで (a) 候補一覧 と (b) 22m 以内の一覧 を**同じ瞬間に**作って突き合わせる。
+	//      v148「候補 0 が 140 回」と v157「48/48 が射程内」は**既に矛盾している**ので、
+	//      二つが**別の集合を見ている**のかどうかを、個体名で確かめる。
+	//   🔴 名指しだけ。直さない。
+	if (GXGearNetGateLog)
+	{
+		TArray<AXGearMob*> Near;      // (b) 22m 以内に居る個体
+		TArray<AXGearMob*> Cand;      // (a) 門の条件を全部通った個体
+		for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
+		{
+			AXGearMob* M2 = *Mi;
+			if (!M2) { continue; }
+			const float DM = FVector::Dist2D(M2->GetActorLocation(), MyLoc) / M2CM;
+			if (DM < V43::BotNetRM) { Near.Add(M2); }
+			if (M2->MobState == EMobState::Dead || M2->MobState == EMobState::Return
+			    || M2->IsLevitating() || M2->GameplaySpanM() > 10.f) { continue; }
+			if (DM < V43::BotNetRM) { Cand.Add(M2); }
+		}
+		// 🔴 「新しく 22m 以内に入った」瞬間だけ撮る（毎フレーム出さない）
+		for (AXGearMob* M2 : Near)
+		{
+			if (GateSeen.Contains(M2)) { continue; }
+			GateSeen.Add(M2);
+			const AXGearF1GameMode* Gm3 = AXGearF1GameMode::Get(GetWorld());
+			const float SesT3 = Gm3 ? Gm3->SessionTime() : -1.f;
+			const bool bInCand = Cand.Contains(M2);
+			const float DM = FVector::Dist2D(M2->GetActorLocation(), MyLoc) / M2CM;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[NETGATE-EV] t=%06.1f %s ← **%s** が %.1fm に入った ｜ "
+			            "候補一覧に居るか=**%s** ｜ 門: 状態!=FLEE %s / NetCdT %.2f %s / "
+			            "BotNetCd %.2f %s ｜ 22m内 %d 体 / 候補 %d 体"),
+			       SesT3, *P->GetName(), *M2->ModelKey, DM,
+			       bInCand ? TEXT("はい") : TEXT("🔴 いいえ"),
+			       (AgentState != 2) ? TEXT("OK") : TEXT("🔴NG"),
+			       P->NetCdT, (P->NetCdT <= 0.f) ? TEXT("OK") : TEXT("🔴NG"),
+			       BotNetCd, (BotNetCd <= 0.f) ? TEXT("OK") : TEXT("🔴NG"),
+			       Near.Num(), Cand.Num());
+		}
+	}
 	if (AgentState != 2 && P->NetCdT <= 0.f && BotNetCd <= 0.f)
 	{
 		AXGearMob* NetTgt = nullptr;
@@ -960,9 +1001,35 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 				NetTgt = *Mi;
 			}
 		}
+		if (GXGearNetGateLog && !NetTgt)
+		{
+			// 🔴 v158 §3: **呼ばれたが対象が選ばれなかった**（三分の 2 つ目）
+			NetNoTgtN++;
+			if ((NetNoTgtN % 60) == 1)
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[NETFIRE] 🔴 **対象が選ばれなかった** %s（門は通った / 累計 %d 回）"),
+				       *P->GetName(), NetNoTgtN);
+			}
+		}
 		if (NetTgt)
 		{
 			const FVector Aim = JitterAim((NetTgt->GetActorLocation() - MyLoc).GetSafeNormal2D());
+			// 🔴 v158 §3: 三分の 3 つ目 = **成立（撃った）**。対象を名指しで記録する。
+			//   ここまで来れば「呼ばれた・門を通った・対象が選ばれた」。
+			//   それでも漏斗の ④ が 0 なら、**撃った後**（飛翔〜展開）で落ちている。
+			if (GXGearNetGateLog)
+			{
+				NetFiredN++;
+				if ((NetFiredN % 10) == 1)
+				{
+					const AXGearF1GameMode* Gm4 = AXGearF1GameMode::Get(GetWorld());
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[NETFIRE] ✅ **撃った** t=%06.1f %s → **%s**（%.1fm / 累計 %d 発）"),
+					       Gm4 ? Gm4->SessionTime() : -1.f, *P->GetName(),
+					       *NetTgt->ModelKey, NetBestD, NetFiredN);
+				}
+			}
 			P->TryLaunchNet(TEXT("v43 agent 機会ネット"), &Aim);
 			NoteNetAtPe();   // v62-10 観測: 「PE へ網を撃った」の刻印（判断には使わない）
 			BotNetCd = 0.5f;

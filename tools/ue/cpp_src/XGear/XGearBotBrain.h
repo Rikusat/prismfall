@@ -83,7 +83,10 @@ private:
 	float BotShootCd = 0.f;
 	float BotKsCd = 0.f;   // v77: ツリー発射の間引き（連打の抑制でなく log 抑制）         // §5-1 撃ち落としの試行間隔（射撃 pt に比例で短縮）
 	float BotNetCd = 0.f;
-	float GateLogT = 0.f;   // 🔴 v148 §1: 門のログ間引き           // §5-2 ネット射出の間引き（CD 中の連打で CdRefusals を汚さない）
+	float GateLogT = 0.f;
+	TSet<TWeakObjectPtr<class AXGearMob>> GateSeen;   // 🔴 v158 §3
+	int32 NetNoTgtN = 0;
+	int32 NetFiredN = 0;                              // 🔴 v158 §3                              // 🔴 v158 §3   // 🔴 v148 §1: 門のログ間引き           // §5-2 ネット射出の間引き（CD 中の連打で CdRefusals を汚さない）
 	bool bShootLogged = false;      // 撃ち落としの一度きりログ
 	bool bPreyLogged = false;       // 級選択の一度きりログ
 	// ---- 🔴 v62-8 §6: bot の保持アイテム / 近接の使用（docs/43 §5 で「保留」としていた分の解禁）----
