@@ -1019,6 +1019,11 @@ void AXGearMob::MakeGold()
 	}
 	bGold = true;
 	GoldUntil = GetWorld()->GetTimeSeconds() + EVT_GoldDurSec;
+	// ══════ 🔴 v158 §1: **×3 を付けたら、必ず金色の見えも付く** ══════
+	//   呼び出し側に任せない。ここで一緒に付けることで、
+	//   「×3 なのに金色でない個体」が**構造上作れなくなる**（§5.30 を機構で守る）。
+	//   ⚪ MakeGolden は bGolden で二重適用を防いでいるので再入しても安全。
+	MakeGolden();
 	const FColor Gold = FLinearColor(1.0f, 0.78f, 0.18f).ToFColor(true);
 	if (MobGlow)
 	{
@@ -1489,23 +1494,22 @@ void AXGearMob::MakeGolden()
 {
 	using namespace XGearTuning;
 	if (bGolden || !Mesh) { return; }
-	// ══════ 🔴 v157 §1 裁定（Ric 実走・不合格項目）══════
-	//   金色は **王の刻のみ / SENTRY メッシュのみ**。
-	//   🔴 入口で弾く（呼び出し側に条件を散らさない = 1 箇所で守る）。
-	//      散らすと「ある経路だけ通る」が必ず起きる（v62-16 の型）。
-	if (!ModelKey.Contains(TEXT("SENTRY")))
-	{
-		UE_LOG(LogTemp, Warning,
-		       TEXT("[GOLD] 🔴 金色にしない: **%s** は SENTRY ではない（v157 §1）"), *ModelKey);
-		return;
-	}
+	// ══════ 🔴 v158 §0 裁定: v157 の **SENTRY 限定を撤回** ══════
+	//   「×3 なら金色・金色なら ×3」を**例外なく**保つ（§5.30）。
+	//   🔴 王の刻の特別さは**規則ではなく量**で作る
+	//      （外では稀 = 1 体居たら事件 / 王の刻は 48 体で画面が金色になる）。
 	bGolden = true;
 	// ══════ 🔴 v150 §4: **光そのものを価値の信号にする** ══════
 	//   docs/69 §2.7「金色の光が価値の信号になること。UI やタグで代替しない」。
 	//   🔴 ここで新しい倍率を発明しない — **既存の金 PE（bGold = ×3）に乗せる**。
 	//      docs/61 の型（同じ語で別物）を作らないため。
 	//      = 「金色に見えるものは、実際に金 PE である」が常に成り立つ。
-	MakeGoldPermanent();
+	//   🔴 v158: **持続は呼び出し側が決める**（ここで永続化しない）。
+	//      MakeGold()（イベント = 時限）からも呼ばれるようになったので、
+	//      ここで永続化すると**イベントの金が永久金になる**（挙動が変わる）。
+	//      → 価値の付与だけを保証し、永続が要る側（亜空間）は
+	//        MakeGoldPermanent() を明示的に呼ぶ。
+	if (!bGold) { MakeGold(); }
 
 	const float Span = GameplaySpanM();
 	// ① + ②: 胴体そのものを金色の滲み材へ（= 透けて、内側から光る）

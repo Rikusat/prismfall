@@ -6384,6 +6384,7 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			//   「波に 1 体は混ぜる」（v151）は**全部**に置き換わった。
 			//   🔴 配点は既存の 金PE（×3）のまま = 見た目と価値を分けない（§5.30）。
 			M->MakeGolden();
+			M->MakeGoldPermanent();   // 🔴 v158: 亜空間は王の刻のあいだ金色のまま（時限にしない）
 			++GoldSpawned;
 			++Spawned;
 		}
