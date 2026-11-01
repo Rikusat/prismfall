@@ -61,6 +61,9 @@ private:
 	float MarkPulseT = 0.f;
 	// 🔴 v163 §3: 捕捉 1 回につき 1 行だけ「描いた」を出す（毎フレーム出さない）
 	bool  bMarkDrawLogged = false;
+	// 🔴 v165 §2: 過去ステージの一覧（最小の選択画面）
+	void  DrawStageList();
+	int32 StageSel = 0;
 	void DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* Name,
 	                    float ReadyFrac, bool bActive, const FColor& Tint,
 	                    float RejectFlash = 0.f, int32 RejectReason = 0,

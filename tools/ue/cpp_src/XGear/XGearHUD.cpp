@@ -1637,6 +1637,74 @@ static FXGearGrid XGearLayoutGrid(int32 N, float W, float H, float MinCW, float 
 	return G;
 }
 
+// ══════ 🔴 v165 §2: 過去ステージの登録簿（PRACTICE から呼び戻す）══════
+//   Ric 依頼「今までに作成したステージを選べるように。制作インスピレーション用」。
+//   🔴 件数をコードにべた書きしない。**data/stages.txt の行数が唯一の真実**
+//      （docs/65 §1.2 増加耐性）。合成 N は `xgear.StageListN` で水増しして検査する。
+struct FXGearStageRow
+{
+	FString Key, Kind, Name, Path, Note;
+};
+
+static int32 GXGearStageListN = 0;
+static FAutoConsoleVariableRef CVarXGearStageListN(
+	TEXT("xgear.StageListN"), GXGearStageListN,
+	TEXT("v165 §2: 一覧の件数を合成で水増しして増加耐性を検査（0=実データ / 16 / 32）"));
+
+static const TArray<FXGearStageRow>& XGearStages()
+{
+	static TArray<FXGearStageRow> Rows;
+	static bool bLoaded = false;
+	if (!bLoaded)
+	{
+		bLoaded = true;
+		TArray<FString> Lines;
+		const FString Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/stages.txt");
+		if (FFileHelper::LoadFileToStringArray(Lines, *Path))
+		{
+			for (const FString& L : Lines)
+			{
+				if (L.IsEmpty() || L.StartsWith(TEXT("#"))) { continue; }
+				TArray<FString> F;
+				L.ParseIntoArray(F, TEXT("|"), false);
+				if (F.Num() < 4) { continue; }
+				FXGearStageRow R;
+				R.Key = F[0].TrimStartAndEnd(); R.Kind = F[1].TrimStartAndEnd();
+				R.Name = F[2].TrimStartAndEnd(); R.Path = F[3].TrimStartAndEnd();
+				R.Note = (F.Num() > 4) ? F[4].TrimStartAndEnd() : TEXT("");
+				Rows.Add(R);
+			}
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[STAGE-LIST] 登録簿を読んだ: **%d 件**（%s）"),
+		       Rows.Num(), *Path);
+	}
+	return Rows;
+}
+
+// 一覧に出す行（既定 = 遊べる場のみ / 合成 N 指定時は水増し）
+static TArray<FXGearStageRow> XGearStagesShown()
+{
+	TArray<FXGearStageRow> Out;
+	for (const FXGearStageRow& R : XGearStages())
+	{
+		if (R.Kind == TEXT("stage")) { Out.Add(R); }
+	}
+	// 🔴 合成データ: 件数だけを増やして**器が壊れないか**を見る（中身は複製で足りる）
+	if (GXGearStageListN > 0 && Out.Num() > 0)
+	{
+		const int32 Base = Out.Num();
+		while (Out.Num() < GXGearStageListN)
+		{
+			FXGearStageRow R = Out[Out.Num() % Base];
+			R.Name = FString::Printf(TEXT("%s #%d"), *R.Name, Out.Num() + 1);
+			Out.Add(R);
+		}
+		Out.SetNum(GXGearStageListN);
+	}
+	return Out;
+}
+
 // ================= v123 / docs/66 §4: 確認部屋のキルストリーク・ボタン ==============
 // 🔴 **pt を消費しない**（経済を迂回する = docs/66 §4）。コスト・CD の検査もしない。
 //   ここは「押せば即座に出る」ための場所であり、経済の検査は試合側が持つ。
@@ -1645,10 +1713,61 @@ static FXGearGrid XGearLayoutGrid(int32 N, float W, float H, float MinCW, float 
 // 🔴 **実装 / 表示 / 操作の 3 段**（docs/56 §3-Q）を 1 箇所で満たす:
 //   描く矩形・当たり判定・発火を**同じループの同じ矩形**から作る
 //   （v111 は「描く側」と「押す側」が別々の配列で、枠は出たのに押せなかった）。
+// ══════ 🔴 v165 §2: 過去ステージの一覧（最小の選択画面）══════
+//   本版は**列挙 + 最小の選択画面**まで（作り込みはしない / Ric 指示）。
+//   🔴 件数は登録簿から。ページ送りは既存の XGearLayoutGrid（ストアで実証済み）を使う。
+void AXGearHUD::DrawStageList()
+{
+	if (!Canvas) { return; }
+	const TArray<FXGearStageRow> Rows = XGearStagesShown();
+	const float SW = Canvas->SizeX, SH = Canvas->SizeY;
+	const float X = SW * 0.04f, Y = SH * 0.16f;
+	const float W = SW * 0.34f, H = SH * 0.52f;
+	UFont* F = GEngine ? GEngine->GetMediumFont() : nullptr;
+	DrawText(TEXT("STAGE — 過去ステージの呼び戻し"),
+	         FLinearColor(FColor(232, 240, 255)), X, Y - SH * 0.035f, F);
+	if (Rows.Num() == 0)
+	{
+		DrawText(TEXT("🔴 登録簿が空（data/stages.txt）"),
+		         FLinearColor(FColor(255, 120, 120)), X, Y, F);
+		return;
+	}
+	// 🔴 件数をべた書きしない。器がページを決める。
+	const FXGearGrid G = XGearLayoutGrid(Rows.Num(), W, H, SW * 0.16f, SH * 0.055f, StageSel);
+	for (int32 s = 0; s < G.Count; ++s)
+	{
+		const int32 Idx = G.First + s;
+		if (!Rows.IsValidIndex(Idx)) { continue; }
+		float CX = 0.f, CY = 0.f;
+		G.Cell(s, X, Y, CX, CY);
+		const bool bSel = (Idx == StageSel);
+		DrawRect(FLinearColor(bSel ? FColor(60, 110, 150, 150) : FColor(18, 24, 34, 130)),
+		         CX + 2.f, CY + 2.f, G.CW - 4.f, G.CH - 4.f);
+		DrawText(FString::Printf(TEXT("%d. %s"), Idx + 1, *Rows[Idx].Name),
+		         FLinearColor(bSel ? FColor(255, 255, 255) : FColor(190, 205, 226)),
+		         CX + 10.f, CY + G.CH * 0.22f, F);
+	}
+	DrawText(FString::Printf(TEXT("%d 件 / %d ページ（%d列x%d行）  ページ %d/%d"),
+	                         Rows.Num(), G.Pages, G.Cols, G.Rows, G.Page + 1, G.Pages),
+	         FLinearColor(FColor(150, 168, 194)), X, Y + H + 6.f, F);
+	static int32 LastN = -1;
+	if (LastN != Rows.Num())
+	{
+		LastN = Rows.Num();
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[STAGE-LIST] 一覧 **%d 件** / %d ページ（%d列x%d行・1ページ %d 件）"
+		            " ｜ 合成N=%d ｜ 固定 px なし（画面比で配置）%s"),
+		       Rows.Num(), G.Pages, G.Cols, G.Rows, G.PerPage, GXGearStageListN,
+		       (G.Pages >= 1 && G.Count <= G.PerPage) ? TEXT("✅ 器が追随")
+		                                              : TEXT("🔴 器が追随していない"));
+	}
+}
+
 void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 {
 	using namespace XGearTuning;
 	if (!P || !Canvas) { return; }
+	DrawStageList();   // 🔴 v165 §2: 過去ステージの一覧（確認部屋の窓で描く）
 	const AXGearF1GameMode* GM = AXGearF1GameMode::Get(GetWorld());
 	const AXGearShell* Sh = GM ? GM->Shell() : nullptr;
 	if (!Sh || !Sh->IsPracticeLive())

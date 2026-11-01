@@ -1,0 +1,20 @@
+# data/stages.txt — 🔴 v165 §2: PRACTICE から呼び戻せる過去ステージの登録簿
+#
+#   Ric 依頼: 「タイトルの PRACTICE 画面押下後、今までに作成したステージを選べるように。
+#              過去ステージの呼び戻し。制作インスピレーション用」
+#
+# 🔴 何を「ステージ」と数えるか（v165 §2 で列挙して報告した定義）:
+#     含む  = **遊べる場**（機体が走り回れる地形を持つマップ）
+#     含まない = 展示場・テスト治具（場ではなく道具）
+#   種別 stage = 遊べる場 / tool = 道具（既定では一覧に出さない）
+#
+# 🔴 件数をコードにべた書きしない。**この行数が唯一の真実**（docs/65 §1.2 増加耐性）。
+#   合成データでの検査は `xgear.StageListN 16` / `32` で行数を水増しして行う。
+#
+# key | 種別 | 表示名 | マップパス | 註
+XGear_F2|stage|F-2 サーキット（現行の正典）|/Game/XGear/Maps/XGear_F2|docs/25・v24-25 で方向性確定
+XGear_F1|stage|F-1 ソロフィールド|/Game/XGear/Maps/XGear_F1|docs/16・3ガーディアン管轄制の原型
+XGear_VSlice|stage|縦切り V1|/Game/XGear/Maps/XGear_VSlice|docs/15・コアループ4本柱の検証場
+XGear_V0|stage|v0 プロトタイプ|/Game/XGear/Maps/XGear_V0|最初期の試作
+XGear_AssetGallery|tool|アセット展示場|/Game/XGear/Maps/XGear_AssetGallery|場ではなく道具（既定で非表示）
+XGear_Handling|tool|操作感テスト|/Game/XGear/Maps/XGear_Handling|場ではなく道具（既定で非表示）

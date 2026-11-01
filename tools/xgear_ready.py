@@ -466,7 +466,8 @@ def main():
     # v40: gear_profiles.txt（機体トレードオフ = docs/40 §2）
     # v52: active_pe.txt（活性 PE = docs/51 §2b。**1 行足して ready** で新個体が登場する経路）
     for _reg in ("blade_shots.txt", "capture_nets.txt", "evo_combat.txt", "net_balls.txt",
-                 "capture_drones.txt", "gear_profiles.txt", "active_pe.txt"):
+                 "capture_drones.txt", "gear_profiles.txt", "active_pe.txt",
+                 "stages.txt"):   # 🔴 v165 §2: 過去ステージの登録簿
         _reg_src = os.path.join(REPO, "data", _reg)
         if os.path.exists(_reg_src):
             _reg_dst = os.path.join(os.path.dirname(UPROJECT), "Content", "XGear", "Data")
