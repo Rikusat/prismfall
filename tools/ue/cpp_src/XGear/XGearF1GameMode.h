@@ -47,6 +47,11 @@ public:
 	void ReportFunnel(const TCHAR* When);
 	// 🔴 v168 §1: 判定コンソールの**発動回数**（単調増加 = 観測の遅延に負けない / §5.39）
 	int32 PracJudgeTally[4] = {};
+	// 🔴 v173: 候補ボタンごとの**押された回数**（単調増加 / §5.39）。
+	//   ボタンを足したら証拠も同じ版で足す（§5.43）。uasset 不在でも「押せた」は測れる。
+	TArray<int32> EvoCandTally;
+	int32 EvoCandCount(int32 i) const
+	{ return EvoCandTally.IsValidIndex(i) ? EvoCandTally[i] : 0; }
 	int32 PracJudgeCount(int32 E) const
 	{ return (E >= 0 && E < 4) ? PracJudgeTally[E] : 0; }
 	FVector GetRiftCenterW() const { return RiftCenterW; }   // 🔴 v159: 捕獲地点の判定用

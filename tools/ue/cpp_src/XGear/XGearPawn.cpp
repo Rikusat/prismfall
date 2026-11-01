@@ -9739,7 +9739,14 @@ int32 AXGearPawn::PracticeEffectProbe(int32 Kind) const
 				return G9->PracJudgeCount(EIdx - 3);
 			}
 			return 0;
-		default: return 0;
+		default:
+			// 🔴 v173: 候補ボタン（7 以降）= 押された回数で見る。
+			//   uasset が無くても「押せた」ことは測れる（差し替えの成否は [EVO-SWAP] が言う）。
+			if (const AXGearF1GameMode* G10 = AXGearF1GameMode::Get(const_cast<UWorld*>(W)))
+			{
+				return G10->EvoCandCount(EIdx - 7);
+			}
+			return 0;
 		}
 	}
 	switch (Kind)

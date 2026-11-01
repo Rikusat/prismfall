@@ -7106,7 +7106,8 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 			const bool bSwapped = Me->ApplyEvoModel(CFile, CColor);
 			const FVector Z1 = Me->GetActorLocation();
 			const FRotator R1 = Me->GetActorRotation();
-			++PracJudgeTally[3];
+			if (!EvoCandTally.IsValidIndex(Ci)) { EvoCandTally.SetNumZeroed(XGearEvoCandN()); }
+			if (EvoCandTally.IsValidIndex(Ci)) { ++EvoCandTally[Ci]; }
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[EVO-SWAP] %s（%s / 段%d / %s）｜ z %.1f → %.1f cm（**Δ%+.1f**）"
 			            " ｜ 回転 Δ(%.1f, %.1f, %.1f) %s"),
