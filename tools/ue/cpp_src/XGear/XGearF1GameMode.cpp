@@ -7175,10 +7175,17 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 				FVector2D SP;
 				const bool bOk = PC3->ProjectWorldLocationToScreen(
 					Ps[i]->GetActorLocation() + FVector(0, 0, 25.f), SP);
+				// 🔴 v170 §3: **足元の光だまり**の画面座標も出す（胴体はほぼ黒で測れない）。
+				//   識別色は UnderGlow が地面に落とす光に出る。
+				//   ⚠ バルーンは現行 9 機に**存在しない**（新モデル側の部位）ので採れない。
+				FVector2D SPf;
+				const bool bOkF = PC3->ProjectWorldLocationToScreen(
+					Ps[i]->GetActorLocation() - FVector(0, 0, 60.f), SPf);
 				UE_LOG(LogTemp, Warning,
-				       TEXT("[PRAC-PX] 機体%d profile=%d 画面(%.0f, %.0f) %s ｜ 割当色 %s"),
-				       i, Ps[i]->ProfileIdx, SP.X, SP.Y,
-				       bOk ? TEXT("框内") : TEXT("🔴 框外"),
+				       TEXT("[PRAC-PX] 機体%d profile=%d 胴体(%.0f, %.0f) 足元(%.0f, %.0f) %s"
+				            " ｜ 割当色 %s"),
+				       i, Ps[i]->ProfileIdx, SP.X, SP.Y, SPf.X, SPf.Y,
+				       (bOk && bOkF) ? TEXT("框内") : TEXT("🔴 框外"),
 				       *XGearGearHue(Ps[i]->ProfileIdx).ToString());
 			}
 		}
