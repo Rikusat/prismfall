@@ -2743,6 +2743,12 @@ namespace V134
 	//      ①得点 ×1.5（V52::ActiveScoreMul）②スケルタル差し替え + バルーン を伴うため、
 	//      「見えは変えない・速度だけ」（本版の指示）に反する。副作用は報告済み。
 	constexpr float EmergeHasteSec   = 6.0f;   // 出現直後に活動速度で動く時間[s]
+	// 🔴 v167 §2: **速度は上限であって命令ではない。**式だけでは動かなかった（中央 0.11m/s）。
+	//   出現直後は「外へ向かう目標を持ち続ける」= 意思を与える。
+	//   🔴 強制はしない。振れ幅を広く取るので、結果として中心に残る個体も出る（Ric 明言）。
+	constexpr float EmergeBiasDeg    = 70.f;   // 外向きからの振れ幅[±°]（広い = 強制しない）
+	constexpr float EmergeStepMinM   = 8.f;    // 1 歩の目標距離の下限[m]
+	constexpr float EmergeStepMaxM   = 22.f;   // 同上・上限
 	constexpr int32 EmergeGroupMin   = 2;      // 噴出が**同時に**出る体数の下限
 	constexpr int32 EmergeGroupMax   = 4;      // 同上・上限（1 体ずつにしない）
 	constexpr float EmergeSpoutUpMps = 8.0f;   // 噴出の初速（上方）— 11 → 8（滞空を短く）

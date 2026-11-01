@@ -2428,7 +2428,26 @@ void AXGearMob::Tick(float DeltaSeconds)
 					SpdWinT = Now2; SpdWinL = L2;
 				}
 			}
-			if (MobState == EMobState::Idle)
+			// ══════ 🔴 v167 §2: 出現直後は**外へ向かう意思**を持つ ══════
+			//   v166 は速度式だけを変えたが動かなかった（中央 0.11 m/s）。
+			//   理由 = 徘徊の目標が **SpawnLoc 半径 6m** に係留されていて、
+			//   着いたら止まるから。**速度は上限であって命令ではない。**
+			//   → 止まらず、**現在地から**外向きへ次の目標を引き続ける。
+			//   🔴 振れ幅 ±70° と広いので、結果として中心に残る個体も出る（強制しない）。
+			if (bHaste && MobState == EMobState::Idle)
+			{
+				WanderWait = 0.f;
+				const FVector D = EmergeDir.IsNearlyZero()
+					? FVector(1.f, 0.f, 0.f)
+					: EmergeDir.RotateAngleAxis(
+						FMath::FRandRange(-V134::EmergeBiasDeg, V134::EmergeBiasDeg),
+						FVector::UpVector);
+				const float R2 = FMath::FRandRange(V134::EmergeStepMinM,
+				                                   V134::EmergeStepMaxM) * M2CM;
+				WanderTarget = GetActorLocation() + D * R2;
+				SetMobState(EMobState::Wander);
+			}
+			else if (MobState == EMobState::Idle)
 			{
 				WanderWait -= Dt;
 				if (WanderWait <= 0.f)
