@@ -7144,6 +7144,22 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 			Ps[i]->bSessionFrozen = true;
 		}
 		++PracJudgeTally[1];
+		// 🔴 v168 §3: **画面に出た色**を測るために、各機の画面座標を出す。
+		//   割り当て色ではなく**描画後**を測る（割り当て 9 に対し画面 5 しか届いていない）。
+		if (APlayerController* PC3 = GetWorld()->GetFirstPlayerController())
+		{
+			for (int32 i = 0; i < Ps.Num(); ++i)
+			{
+				FVector2D SP;
+				const bool bOk = PC3->ProjectWorldLocationToScreen(
+					Ps[i]->GetActorLocation() + FVector(0, 0, 25.f), SP);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[PRAC-PX] 機体%d profile=%d 画面(%.0f, %.0f) %s ｜ 割当色 %s"),
+				       i, Ps[i]->ProfileIdx, SP.X, SP.Y,
+				       bOk ? TEXT("框内") : TEXT("🔴 框外"),
+				       *XGearGearHue(Ps[i]->ProfileIdx).ToString());
+			}
+		}
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[PRAC-JUDGE] 機体を並置: **%d 機**（自機を除く / 登録簿 %d）"
 		            " ｜ 🔴 自機の識別色（他者から見える色）= %s"),
