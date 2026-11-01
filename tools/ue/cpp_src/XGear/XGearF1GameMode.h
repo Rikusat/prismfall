@@ -390,6 +390,7 @@ private:
 	//   口あり / 口なし を**同じカメラ姿勢で**撮り、距離ごとの画素比を出す。
 	void TickRiftPixel(float Dt);
 	// 🔴 v164 §3: MARKED を**画素で**確かめるリグ（描画関数が走った ≠ 画素がある / §5.31）
+	void ReportFunnelSplit(const TCHAR* When);   // 🔴 v165 §1: PE 漏斗を母集団で分ける
 	void TickMarkShot(float Dt);
 	double MarkShotT0 = -1.0;
 	int32  MarkShotPhase = 0;

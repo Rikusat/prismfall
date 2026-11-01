@@ -2196,6 +2196,9 @@ void AXGearMob::Tick(float DeltaSeconds)
 			bLevitating = false;
 			SetActorEnableCollision(true);
 			CaptureBy = Cap;   // DieMob が捕獲者へ帰属（NotifyMobKill が加点）
+			// 🔴 v165 §1: ⑥ を母集団で分ける（自機が捕ったか）
+			bFnCapOwn = (Cap && Cap->GetController()
+			             && Cap->GetController()->IsPlayerController());
 			DieMob();
 		}
 		return;
@@ -2402,10 +2405,14 @@ void AXGearMob::Tick(float DeltaSeconds)
 					SpdWinMax = FMath::Max(SpdWinMax, Mps);
 					const float GapCm = L2.Z - (GroundZ(L2.X, L2.Y) + GroundOffsetCm());
 					UE_LOG(LogTemp, Warning,
-					       TEXT("[SPD] 母集団=%s %s 実速 **%.2f m/s** / 期待(徘徊) %.2f / VMove %.2f"
-					            " ｜ 差 %+.2f %s ｜ 接地ギャップ %+.0fcm ｜ 出方=%s"),
-					       (FunnelTag == 2) ? TEXT("王の刻(亜空間)") : TEXT("通常PE"),
-					       *ModelKey, Mps, WanderVEff, Spec->VMove, Mps - WanderVEff,
+						TEXT("[SPD] 母集団=%s 状態=**%s** 級=%d %s 実速 **%.2f m/s**"
+						     " / 期待(徘徊) %.2f / VMove %.2f / 係数 %.2f"
+						     " ｜ 差 %+.2f %s ｜ 接地ギャップ %+.0fcm ｜ 出方=%s"),
+						(FunnelTag == 2) ? TEXT("王の刻(亜空間)") : TEXT("通常PE"),
+						// 🔴 v165 §1: 0.15 m/s が**静穏時だけの値か**を確かめるため状態を出す
+						bActivePE ? TEXT("活動") : (GXGearPECalm ? TEXT("静穏") : TEXT("その他")),
+						ClassIdx(), *ModelKey, Mps, WanderVEff, Spec->VMove, ClassMoveK,
+						Mps - WanderVEff,
 					       (FMath::Abs(Mps - WanderVEff) <= 0.35f) ? TEXT("✅ 一致")
 					                                               : TEXT("🔴 ズレ"),
 					       GapCm,

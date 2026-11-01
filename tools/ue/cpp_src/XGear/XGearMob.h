@@ -93,6 +93,11 @@ public:
 	double FunnelScoredT = -1.0;   // 点になった時刻
 	bool   bFnEmerged = false;     // ② 浮上（出現）を終えた
 	bool   bFnNear    = false;     // ③ HuntR 以内に機体が入った
+	// 🔴 v165 §1: ③以降を**母集団ごと**に持つ（混ぜた環はどの母集団の合格でもない）。
+	//   ①②（湧いた・出現した）は母集団に属さないので分けない。
+	bool   bFnNearOwn = false;     // ③ 自機が HuntR 以内へ
+	bool   bFnNearBot = false;     // ③ bot が HuntR 以内へ
+	bool   bFnCapOwn  = false;     // ⑥ 自機が捕獲
 	bool   bFnNetFired= false;     // ④ ネットが自分へ飛んできた
 	bool   bFnNetHit  = false;     // ⑤ ネットが当たった
 	bool   bFnCaptured= false;     // ⑥ 捕獲成立

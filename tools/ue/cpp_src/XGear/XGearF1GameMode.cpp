@@ -5840,6 +5840,7 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		bV62KingReturned = true;
 		if (AXGearKing* K = KingBoss.Get()) { K->BeginReturn(); }
 		ReportFunnel(TEXT("王の帰還（王の刻の締め）"));   // 🔴 v145 §1
+		ReportFunnelSplit(TEXT("王の帰還"));   // 🔴 v165 §1: 母集団別
 		XGearNetFunnel::Report(TEXT("王の帰還（網の漏斗）"));   // 🔴 v159 §1
 		if (AXGearKingLid* L = LidActor.Get()) { L->SetForceOpen(false); }
 	}
@@ -6756,9 +6757,15 @@ void AXGearF1GameMode::TickFunnel(float Dt)
 					if (DM <= V43::BotNetRM) { M->bFnBotInRange = true; }
 				}
 				else if (DM < M->FnMinDistOwnM) { M->FnMinDistOwnM = DM; }
-				if (!M->bFnNear && DM * M2CM <= HuntR)
+				if (DM * M2CM <= HuntR)
 				{
-					M->bFnNear = true; XGearFunnel::Ring(M->FunnelTag, 2);
+					// 🔴 v165 §1: 母集団ごとに記録（③ 以降）
+					if (PawnIsBot[pi]) { M->bFnNearBot = true; }
+					else               { M->bFnNearOwn = true; }
+					if (!M->bFnNear)
+					{
+						M->bFnNear = true; XGearFunnel::Ring(M->FunnelTag, 2);
+					}
 				}
 			}
 		}
@@ -6796,6 +6803,33 @@ namespace XGearFunnel
 	{
 		if (Cohort >= 1 && Cohort <= 2 && M < 1e8f) { Dist[Cohort].Add(M); }
 	}
+}
+
+// ══════ 🔴 v165 §1: PE 漏斗を**自機 / bot で分離**する ══════
+//   ネット漏斗は v159 で分離済みだったが、PE 側は混ざったままだった。
+//   🔴 ①②（湧いた・出現した）は母集団に属さないので分けない。③ 以降だけを分ける。
+//      混ぜた環の合格は、どの母集団の合格でもない（docs/56 / v149 §1）。
+void AXGearF1GameMode::ReportFunnelSplit(const TCHAR* When)
+{
+	int32 NAll = 0, NEmerged = 0;
+	int32 NearOwn = 0, NearBot = 0, CapOwn = 0, CapBot = 0, ScoredAll = 0;
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		const AXGearMob* M = *It;
+		if (!M || M->FunnelTag == 0) { continue; }
+		++NAll;
+		if (M->bFnEmerged) { ++NEmerged; }
+		if (M->bFnNearOwn) { ++NearOwn; }
+		if (M->bFnNearBot) { ++NearBot; }
+		if (M->bFnCaptured) { if (M->bFnCapOwn) { ++CapOwn; } else { ++CapBot; } }
+		if (M->bFnScored) { ++ScoredAll; }
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PE-FUNNEL-SPLIT] %s ｜ 母集団に属さない: ①在 %d → ②出現 %d"
+	            " ｜ **自機** ③近接 %d → ⑥捕獲 %d ｜ **bot** ③近接 %d → ⑥捕獲 %d"
+	            " ｜ ⑦得点(合算) %d ｜ 自機の取り分 %.1f%%"),
+	       When, NAll, NEmerged, NearOwn, CapOwn, NearBot, CapBot, ScoredAll,
+	       (CapOwn + CapBot > 0) ? (100.0f * CapOwn / (CapOwn + CapBot)) : 0.f);
 }
 
 void AXGearF1GameMode::ReportFunnel(const TCHAR* When)
