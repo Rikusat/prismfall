@@ -300,9 +300,16 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		{10.625f, 3.5f, 170.f, 0.40f, 0.40f, 0.75f, 0.85f}, // PHANTOM（8.5→10.625）
 	};
 	// 進化倍率（docs/18 §7 / evo 1..3 → index 0..2）
-	inline const float EvoVmax[3] = {1.00f, 1.06f, 1.12f};
-	inline const float EvoMass[3] = {1.00f, 1.25f, 1.55f};
-	inline const float EvoOmega[3] = {1.00f, 0.92f, 0.85f};
+	// ══════ 🔴 v171 §1（docs/73 §1）: **進化で能力値は変わらない** ══════
+	//   Ric 裁定「進化後の能力値は一定。変わるのは**見た目とアビリティのみ**」。
+	//   🔴 段（EvoStage）は残す。段が駆動していた**能力値だけ**を切る。
+	//      切ったもの = v_max / 角速度 / 質量 / HP / **機体スケール**
+	//      （スケールは当たり判定が変わる = 能力差そのもの。R-3 に反する）
+	//   ⚪ `xgear.EvoFlat 0` で旧値（v170 まで）へ戻せる。
+	inline const float EvoVmaxOld[3]  = {1.00f, 1.06f, 1.12f};
+	inline const float EvoMassOld[3]  = {1.00f, 1.25f, 1.55f};
+	inline const float EvoOmegaOld[3] = {1.00f, 0.92f, 0.85f};
+	inline const float EvoFlat1[3]    = {1.00f, 1.00f, 1.00f};
 	inline const float EvoHp[3] = {1.0f, 1.3f, 1.7f};
 
 	// ================= docs/19 MOB / AGENT 節（v7.0 / bMobAI） ==========================

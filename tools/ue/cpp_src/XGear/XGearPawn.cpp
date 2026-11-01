@@ -1226,11 +1226,17 @@ float AXGearPawn::HPn() const
 }
 
 // ---- docs/18 §7: クラス×進化の実効値 ------------------------------------------
+// 🔴 v171 §1: 段ごとの係数の読み口（定義は下方 / 使用がこれより前に来るため前方宣言）
+const float* XGearEvoVmax();
+const float* XGearEvoMass();
+const float* XGearEvoOmega();
+extern int32 GXGearEvoFlat;
+
 float AXGearPawn::VMaxEff() const
 {
 	// v13 E-1: 寄生中は速度 −15%（凍結値ではなく CFG。失速へ押す圧であり即死ではない）
 	// 🔴 v40 §2: 機体 profile の速度軸を最高速へ乗算（合計一定 = トレードオフ）
-	return HndClass[HndClassIdx].VMax * EvoVmax[FMath::Clamp(EvoStage, 1, 3) - 1]
+	return HndClass[HndClassIdx].VMax * XGearEvoVmax()[FMath::Clamp(EvoStage, 1, 3) - 1]
 		* ProfileSpeedMul(ProfileSpeedAxis())
 		* (ItemBoostActive() ? V44::ItemBoostMul : 1.f)   // v44 §6: 加速アイテム（+15%/20s・自己強化）
 		* DebuffSlowMul() * StealthSpeedMul();   // v27 D-3: 寄生は SLOW 族へ（min 合成・非乗算）。消灯は対価なので従来どおり乗算
@@ -1239,7 +1245,7 @@ float AXGearPawn::Omega0Eff() const
 {
 	// v9.1 設計変更6: ω0 ×1.25（機微性）。v9.2: preset 0 で v8.1 相当
 	extern bool XGearUseV91Handling();
-	return HndClass[HndClassIdx].Omega0Deg * EvoOmega[FMath::Clamp(EvoStage, 1, 3) - 1]
+	return HndClass[HndClassIdx].Omega0Deg * XGearEvoOmega()[FMath::Clamp(EvoStage, 1, 3) - 1]
 		* (XGearUseV91Handling() ? HND_V91OmegaMul : 1.f);
 }
 float AXGearPawn::AAccEff() const
@@ -1252,7 +1258,7 @@ float AXGearPawn::KChargeEff() const { return HndClass[HndClassIdx].KCharge; }
 float AXGearPawn::ENEff() const { return HndClass[HndClassIdx].EN; }
 float AXGearPawn::MassEff() const
 {
-	return HndClass[HndClassIdx].Mass * EvoMass[FMath::Clamp(EvoStage, 1, 3) - 1];
+	return HndClass[HndClassIdx].Mass * XGearEvoMass()[FMath::Clamp(EvoStage, 1, 3) - 1];
 }
 float AXGearPawn::EdgeEff() const { return HndClass[HndClassIdx].Edge; }
 
@@ -3197,6 +3203,31 @@ void AXGearPawn::Tick(float DeltaSeconds)
 					}
 				}
 				ProfileIdx = Save;
+				// ══════ 🔴 v171 §1: **段をまたいでも能力値が変わらない**ことを測る ══════
+				//   v166 の同一性は「機体どうし」。ここは「段どうし」= 別の両側。
+				{
+					const int32 SaveE = EvoStage;
+					float V[3] = {}, O[3] = {}, M[3] = {};
+					float Sc[3] = {};
+					for (int32 e = 1; e <= 3; ++e)
+					{
+						EvoStage = e;
+						V[e - 1] = VMaxEff(); O[e - 1] = Omega0Eff();
+						M[e - 1] = MassEff();  Sc[e - 1] = EvolutionScale;
+					}
+					EvoStage = SaveE;
+					const bool bFlat =
+						FMath::IsNearlyEqual(V[0], V[1], 0.01f) && FMath::IsNearlyEqual(V[1], V[2], 0.01f)
+						&& FMath::IsNearlyEqual(O[0], O[1], 0.01f) && FMath::IsNearlyEqual(O[1], O[2], 0.01f)
+						&& FMath::IsNearlyEqual(M[0], M[1], 0.01f) && FMath::IsNearlyEqual(M[1], M[2], 0.01f)
+						&& FMath::IsNearlyEqual(Sc[0], Sc[1], 0.01f) && FMath::IsNearlyEqual(Sc[1], Sc[2], 0.01f);
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[EVOFLAT] 🔴 段をまたいだ能力値: v_max %.2f/%.2f/%.2f ｜ 角速度 %.1f/%.1f/%.1f"
+					            " ｜ 質量 %.1f/%.1f/%.1f ｜ スケール %.3f/%.3f/%.3f ｜ 一定=%d %s"),
+					       V[0], V[1], V[2], O[0], O[1], O[2], M[0], M[1], M[2],
+					       Sc[0], Sc[1], Sc[2], GXGearEvoFlat,
+					       bFlat ? TEXT("ALL PASS") : TEXT("FAIL 段で能力値が変わる"));
+				}
 				UE_LOG(LogTemp, Warning,
 				       TEXT("[PROFILE] 🔴 v166 同一性ゲート: %d 機 / 基準 V %.2fm/s・Lv %d・KB ×%.2f"
 				            " ｜ 食い違い **%d 件**（0 が条件）%s%s ｜ 一様=%d %s"),
@@ -6312,11 +6343,17 @@ void AXGearPawn::GrantOrbUnits(float Units)
 		{
 			OrbCount = 0;
 			EvoStage = FMath::Clamp(EvoStage + 1, 1, 3);
-			ApplyGearScale(V9GearScale * (1.f + 0.18f * (EvoStage - 1)));   // 大きく・鈍く（agar.io）
-			HP = FMath::Min(HpMax, HP + 60.f);
+			// 🔴 v171 §1: **スケールも HP も段で変えない**（docs/73 §1）。
+			//   スケールは当たり判定が変わる = 能力差そのもの（R-3「強さは可視化」の逆）。
+			if (GXGearEvoFlat == 0)
+			{
+				ApplyGearScale(V9GearScale * (1.f + 0.18f * (EvoStage - 1)));
+				HP = FMath::Min(HpMax, HP + 60.f);
+			}
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[ORB] %s 進化 → evo %d（v_max ×%.2f / mass ×%.2f / 判定 ×%.2f）"),
-			       *GetName(), EvoStage, EvoVmax[EvoStage - 1], EvoMass[EvoStage - 1], EvolutionScale);
+			       *GetName(), EvoStage, XGearEvoVmax()[EvoStage - 1],
+			       XGearEvoMass()[EvoStage - 1], EvolutionScale);
 		}
 		else if (XGearV32Enabled() && EvoStage >= 3 && Need == 0)
 		{
@@ -8590,6 +8627,16 @@ float AXGearPawn::NetRiseMps() const
 //      自動的に同一になる。消費側を 1 つずつ直すと必ず拾い漏れる（docs/56 §3-M）。
 //   🔴 registry（gear_profiles.txt）は**消さない**。他モードでは機体固有値が残る
 //      （docs/72 §1.4）ので `xgear.GearUniform 0` で元の配分へ戻せる。
+// 🔴 v171 §1: 進化で能力値を変えない（docs/73 §1）。0 = 旧値へ戻す。
+int32 GXGearEvoFlat = 1;
+static FAutoConsoleVariableRef CVarXGearEvoFlat(
+	TEXT("xgear.EvoFlat"), GXGearEvoFlat,
+	TEXT("v171 §1: 進化で能力値を変えない（1=一定 / 0=v170 までの段差）"));
+// 段ごとの係数を 1 本の読み口にする（3 箇所に if を書かない = §5.28）
+const float* XGearEvoVmax()  { return GXGearEvoFlat ? XGearTuning::EvoFlat1 : XGearTuning::EvoVmaxOld; }
+const float* XGearEvoMass()  { return GXGearEvoFlat ? XGearTuning::EvoFlat1 : XGearTuning::EvoMassOld; }
+const float* XGearEvoOmega() { return GXGearEvoFlat ? XGearTuning::EvoFlat1 : XGearTuning::EvoOmegaOld; }
+
 int32 GXGearGearUniform = 1;
 static FAutoConsoleVariableRef CVarXGearGearUniform(
 	TEXT("xgear.GearUniform"), GXGearGearUniform,
