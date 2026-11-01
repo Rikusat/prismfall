@@ -838,7 +838,13 @@ void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 	const bool bStartWin = !AXGearShell::ShellEnabled()
 	                       && GetWorld() && GetWorld()->GetTimeSeconds() < 8.f;
 	const bool bShellPick = AXGearShell::GearSelectOpen(GetWorld());
-	const bool bShow = P->IsDying() || bStartWin || bShellPick;
+	// ══════ 🔴 v160 §3 裁定: **執行時の機体選択を出さない** ══════
+	//   執行のたびに選択画面が薄く重なり、**実走の判定を妨げていた**（Ric 実走）。
+	//   🔴 本版は「出さない」だけ。完全な削除と画面の列挙は v161。
+	//   🔴 併せて記録: **試合開始後の機体変更は廃止**（Ric 裁定）。
+	//      機体は**試合開始時に 1 回だけ**選ぶ形になる。
+	//      → 執行（IsDying）での再選択はそもそも要らない。
+	const bool bShow = bStartWin || bShellPick;   // 🔴 P->IsDying() を外した
 	if (!bShow)
 	{
 		if (GearSelWidget.IsValid())   // 窓外: widget を外す（プレイ中は非表示）
