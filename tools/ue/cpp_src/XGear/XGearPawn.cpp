@@ -1,5 +1,6 @@
 #include "GameFramework/PlayerInput.h"
 #include "XGearPawn.h"
+#include "Engine/ObjectLibrary.h"   // 🔴 v174: 名前に依存せずフォルダから拾う
 #include "XGearNetFunnel.h"
 #include "XGearVisualProbe.h"   // v114 docs/65 §3: 反応検査の起点
 #include "XGearChain.h"
@@ -968,6 +969,32 @@ const TCHAR* XGearPracExtraDesc(int32 E)
 		return TEXT("");
 	}
 	}
+}
+
+int32 XGearPracItemN();
+const TCHAR* XGearPracItemName(int32 I);
+
+// ══════ 🔴 v174: **probe の無いボタンを登録できない形にする**（構造で守る）══════
+//   §5.43（ボタンを足したら証拠も足す）を v168・v169・v173 と **3 版連続で踏んだ**。
+//   規約に書いても守れなかったので、**書けなくする**側へ移す
+//   （EXGearPrize が「×3 なのに金色でない」を書けなくしたのと同じ処置）。
+//   起動時に全品目へ probe を 1 度ずつ当て、**観測量を返さない品目**を名指しする。
+//   🔴 返り値が無い = その品目は「出たか」を永久に測れない = ボタンとして未完成。
+void XGearPracAuditProbes(const AXGearPawn* P)
+{
+	if (!P) { return; }
+	TArray<FString> Blind;
+	for (int32 i = 0; i < XGearPracItemN(); ++i)
+	{
+		// TEST_SLOT は「出ないのが正しい」ので除外（仕様）
+		if (FString(XGearPracItemName(i)) == TEXT("TEST_SLOT")) { continue; }
+		if (!P->HasPracProbe(i)) { Blind.Add(FString::Printf(TEXT("%d:%s"), i, XGearPracItemName(i))); }
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PRAC-PROBE] 品目 **%d** / 観測量を持たない品目 **%d 件**%s%s"),
+	       XGearPracItemN(), Blind.Num(),
+	       Blind.Num() ? TEXT(" 🔴 ") : TEXT(" ✅"),
+	       Blind.Num() ? *FString::Join(Blind, TEXT("・")) : TEXT(""));
 }
 
 int32 XGearPracItemN() { return XGearKsKindNEff() + XGearPracExtraN(); }
@@ -8755,31 +8782,60 @@ int32 AXGearPawn::ProfileNetCapLv() const  { return ProfileNetCap(ProfileNetAxis
 //   🔴 uasset が無いときは**黙らない**（docs/13 §12 = silent skip の禁止）。
 bool AXGearPawn::ApplyEvoModel(const FString& FileName, const FString& Color)
 {
-	// `leviathan2.glb` → `LEVIATHAN2`（取り込み時のキー規約に合わせる）
+	// `leviathan2.glb` → `LEVIATHAN2`（取り込みキー）
 	FString Key = FileName;
 	Key.RemoveFromEnd(TEXT(".glb"));
 	Key = Key.ToUpper().Replace(TEXT("-"), TEXT("_"));
-	const FString Path = FString::Printf(
-		TEXT("/Game/XGear/AI/%s.%s"), *Key, *Key);
-	UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *Path);
+
+	// ══════ 🔴 v174: **名前で当てない**（GEAR_08 が他機のマスクを着た型の根治）══════
+	//   取り込み先は `/Game/XGear/AI/<KEY>/` フォルダで、中の StaticMesh の**名前は
+	//   glb 側が決める**。`<KEY>.<KEY>` と決め打つと、名前が違うだけで黙って外れる。
+	//   → **フォルダを列挙して StaticMesh を拾う**。綴りに依存しない。
+	UStaticMesh* M = nullptr;
+	{
+		const FString Dir = FString::Printf(TEXT("/Game/XGear/AI/%s"), *Key);
+		if (UObjectLibrary* Lib = UObjectLibrary::CreateLibrary(
+				UStaticMesh::StaticClass(), false, true))
+		{
+			Lib->AddToRoot();
+			Lib->LoadAssetDataFromPath(Dir);
+			TArray<FAssetData> Found;
+			Lib->GetAssetDataList(Found);
+			if (Found.Num() > 0)
+			{
+				M = Cast<UStaticMesh>(Found[0].GetAsset());
+			}
+			Lib->RemoveFromRoot();
+		}
+	}
 	if (!M)
 	{
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[EVO-SWAP] 🔴 uasset が無い: %s（%s / 色 %s）"
+		       TEXT("[EVO-SWAP] 🔴 uasset が無い: /Game/XGear/AI/%s/（%s / 色 %s）"
 		            " — **まだ取り込んでいない**。黙って見送らない（docs/13 §12）"),
-		       *Path, *FileName, *Color);
+		       *Key, *FileName, *Color);
 		return false;
 	}
-	if (Body)
+	if (!Body) { return false; }
+	Body->SetStaticMesh(M);
+
+	// ══════ 🔴 v174: **足元を揃える**（EVO で固定すべきものは足元）══════
+	//   原本の底面 y は -0.349〜-0.412 とばらついており（6.3cm）、
+	//   同じ actor 原点でメッシュだけ替えると**段をまたいだ瞬間に沈む／浮く**。
+	//   → メッシュの**実バウンズ底面**を読み、Body の相対 Z で打ち消す。
+	//     資産側を直さなくても揃い、今後のモデルにも自動で効く（Anchor=Feet 相当）。
 	{
-		Body->SetStaticMesh(M);   // 🔴 メッシュだけ。Transform は触らない
+		const FBoxSphereBounds B = M->GetBounds();
+		const float BottomLocal = B.Origin.Z - B.BoxExtent.Z;   // ローカル（スケール前）
+		const float S = Body->GetRelativeScale3D().Z;
+		Body->SetRelativeLocation(FVector(0.f, 0.f, -BottomLocal * S));
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[EVO-SWAP] 差し替え %s（%s / 色 %s）= Body のメッシュのみ"),
-		       *Key, *FileName, *Color);
-		return true;
+		       TEXT("[EVO-SWAP] 差し替え **%s**（%s / 色 %s）｜ 足元合わせ 底面 %.1f → 相対Z %+.1f cm"),
+		       *M->GetName(), *FileName, *Color, BottomLocal * S, -BottomLocal * S);
 	}
-	return false;
+	return true;
 }
+
 
 void AXGearPawn::ApplyProfile(int32 Idx, const TCHAR* Why)
 {
@@ -9701,6 +9757,17 @@ void AXGearPawn::NoteKsReceived()
 //   （保持物が無いと `UseHeldMash` が false を返して黙って終わる）。
 //   docs/56 §3-B「在る ≠ 効く」そのもので、**自分の新しい計器が最初に踏んだ**。
 //   → 呼ぶ前と後で**出来るはずの物を数え**、増えていなければ 🔴 を出す。
+// 🔴 v174: この品目に**観測量があるか**（probe が知っているか）。
+//   PracticeEffectProbe の switch が既定へ落ちる = 測れない、を構造で検出する。
+bool AXGearPawn::HasPracProbe(int32 Kind) const
+{
+	const int32 NKind = XGearKsKindNEff();
+	if (Kind < NKind) { return true; }            // キルストリークは全段に観測量がある
+	const int32 E = Kind - NKind;
+	if (E >= 0 && E <= 6) { return true; }        // 亜空間〜散布
+	return (E - 7) >= 0 && (E - 7) < XGearEvoCandN();   // 候補ボタン
+}
+
 int32 AXGearPawn::PracticeEffectProbe(int32 Kind) const
 {
 	const UWorld* W = GetWorld();

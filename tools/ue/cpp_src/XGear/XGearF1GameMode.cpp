@@ -1743,6 +1743,16 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	//   ① 能力が**同一**であること（撤廃できたか）
 	//   ② 識別が**壊れていない**こと（機体が別々か = 誰が誰か分かるか）
 	//   🔴 ②を測らずに①だけ測ると、「全員が同じ見た目」でも合格してしまう。
+	// 🔴 v174: probe の無いボタンを**起動時に名指しする**（§5.43 を構造で守る）
+	if (!bProbeAudited && GetWorld()->GetTimeSeconds() > 4.f)
+	{
+		bProbeAudited = true;
+		extern void XGearPracAuditProbes(const AXGearPawn*);
+		if (const APlayerController* PCp = GetWorld()->GetFirstPlayerController())
+		{
+			XGearPracAuditProbes(Cast<AXGearPawn>(PCp->GetPawn()));
+		}
+	}
 	if (!bRosterChecked && GetWorld()->GetTimeSeconds() > 6.f)
 	{
 		bRosterChecked = true;

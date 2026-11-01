@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 180,
-  "total_bytes": 8640745176
+  "count": 205,
+  "total_bytes": 9128150912
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -654,6 +654,14 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/king/kings_title/title_object.glb": {
+   "bytes": 9926016,
+   "sha256": "1969a4396502c1a109eeba374c8be5b04988166a4b86637b0b9dea54671f43dc",
+   "head_sha256": "a35bbfc8ed9c52bdb413ffdde14c8412ec3ea7653e14df55d155d0ae39735ee5",
+   "tail_sha256": "dfd497b0efb5b4f029c179b15171ee072415b4fd56c244f39a5edcd6823579c9",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/king_eye/king_eye.glb": {
    "bytes": 63145132,
    "sha256": "8458bc47a666c188f66cb4f8b95c4040d3bdb5f6d453816199d5362e3b751330",
@@ -707,6 +715,150 @@
    "sha256": "7aa5d3a9dc1316a890536eeb4812a5b44bdb8fe84481e12a1162da7b5babad4e",
    "head_sha256": "04b8789e3f15d45d61f5e4eafa8ea8d32e5c3e46611ac6a4cea5930e22c11220",
    "tail_sha256": "5da9e6b60886e98f160f1be58219dfc4def19cefd9e72c5241c9230a8419addb",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/paleblue_baloon/leviathan1-1.glb": {
+   "bytes": 11565784,
+   "sha256": "2ddf9c2a5fb6b3d7ec75776fe34132f11e81ca5d97c9f029f8da4f4a424055c4",
+   "head_sha256": "a1e197a2fc043288742529fee2dfa379db7279c571a04abd29bbd2e44a84d959",
+   "tail_sha256": "518a6946eebe8df41aa086a0b383a9604951b965afdc0ccde85e994f38efba62",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/paleblue_baloon/leviathan1.glb": {
+   "bytes": 12714524,
+   "sha256": "029bfab5b7b5917ced8e35e58b5891357e395b49a3db9a85dd9125c56654ec41",
+   "head_sha256": "a8bde4b0d816d410930e0c1381a7ae762bd95b789d9395c614632c69f2435713",
+   "tail_sha256": "113d83ff66cdb770c129be721e709834708c26b18b004a3d469372f9e9dd524f",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/paleblue_baloon/leviathan2-2.glb": {
+   "bytes": 12455104,
+   "sha256": "60b78f81a46e3508f1cb1024283ebd4cddc5dc9c85844766cdb8613b57620cdb",
+   "head_sha256": "d8ad05ae66de2a046fe89c5212e5db6a8adc80f5308b7936af9334a2c59bd605",
+   "tail_sha256": "8fde832c18b170e9a7faf9576995e63e421d7332842f5869c710899d2df4d8c5",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/paleblue_baloon/leviathan2.glb": {
+   "bytes": 12720100,
+   "sha256": "bbe8c0d98d81cfd21f344b5280ef9180ea065bb5e8c57a1555a1a1aecd5d01aa",
+   "head_sha256": "85c79975aad1975e7876c4cb24e5f9b55cd98075480d921339b64c43a7e2a143",
+   "tail_sha256": "409e2a29183d65bfa01a56f74bc418bde5c4ef96f54e50e0883f11411796a86c",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/paleblue_baloon/leviathan3.glb": {
+   "bytes": 12270940,
+   "sha256": "afca914a047e2a793909921be8d7834664d64cda6eca52269b948b4cf4abf2fd",
+   "head_sha256": "031b90f296da6f7fddd98bdcfdf961416b2dca7a8a8b22ccac07b70d90da592a",
+   "tail_sha256": "70298ba70225ca319c09fb143edaa4bb0832a2ea08595527adc9d79d95036191",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/purple_baloon/diisastar_slp/disastar1_slp.glb": {
+   "bytes": 9795360,
+   "sha256": "e3bbfafe7a2ac1fcc8e2864ed8f23c325a6971ee624451fdccba11def0f5baff",
+   "head_sha256": "2531667896f8d757ebd66202968aa1d3d8bbb5c6cbc3eb9c5a818f6b4dc551d5",
+   "tail_sha256": "cfedaf1a5f92ff0899905fe66fb5bdafcee5a5588805560a8229690e9a5a9220",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/purple_baloon/diisastar_slp/disastar2_slp.glb": {
+   "bytes": 10847084,
+   "sha256": "aa24fd4bfe0c23c4cc39683b84b28c7336b940517144c6aa3c21a0eafa0bf587",
+   "head_sha256": "0e5727f35432e7dd987934b34ac1c0ed956267c182b291f348f87afe082155c1",
+   "tail_sha256": "6402ccae3c34c5e32436786bb6b50810e2e3053fceb0378ceb463df7d51e0ad3",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/purple_baloon/diisastar_slp/disastar3_slp.glb": {
+   "bytes": 11822172,
+   "sha256": "5a2c6682e851896e0d10b758d798a32cacddf9621b9ecf7c1aab991912b88cf9",
+   "head_sha256": "b2c9507eea79644616da95fb05258d6f800d0d1473e128441ce2ee674f9a5b01",
+   "tail_sha256": "2c952a466e757743d6793ad147daf68501ac3d6d7da0f3a91a76b4450ad5f864",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/purple_baloon/disastar1.glb": {
+   "bytes": 43291204,
+   "sha256": "ce6f3378ddae4e0507dbfbffd93cfb7797a7762f7a0adf5325f82ff4d6bf7c03",
+   "head_sha256": "8f766ab8bf948bd2747e4b4312444da4310d76e5e9cf9cd5493de6716688f03e",
+   "tail_sha256": "419e03a59ecb8f7fc10823b862c9fd25cf66e151776f3085726be177802889d3",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/purple_baloon/disastar2.glb": {
+   "bytes": 44395632,
+   "sha256": "7ddc9f88d3ea260fcfbe48437e6c76f8d3f1783ad4b4a95615d19c75a47640e9",
+   "head_sha256": "74575535b273983cf3c91967d490199136ca2373acd0d3fa95e54de475fa7156",
+   "tail_sha256": "f7cff70a9b8944063412bd772668ece46bd6a6170102ae176cebb45749a4ec83",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/purple_baloon/disastar3.glb": {
+   "bytes": 45635000,
+   "sha256": "f593796fffc583f364e822053cbb1ffb51a6f0d641fd9f5ff5cc1188f8f1cdfa",
+   "head_sha256": "bd472385083a24bd1c6d44b7fd69243c1fb48d3d867307daae41b84aa04a6ef4",
+   "tail_sha256": "749d4dc501eae22d235afe7dac7176b0c184ced0d0caeb0cc3f3217da85e8e86",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/test1/test1.glb": {
+   "bytes": 6094760,
+   "sha256": "f80b817a9ba13bfef065190d69f07b08b824c54aec46a52bfdacfe96ae6571f0",
+   "head_sha256": "f70bc9e63fa77ba2e49c7472ae95314a51e83ba996ef7dcf5c747f4b0bafba5b",
+   "tail_sha256": "75ad49470fe6f545532bbc41424971f429d0989edd09f411c19945028599cf48",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/winered_baloon/infinity1.glb": {
+   "bytes": 45271956,
+   "sha256": "850c38cbd2c10a835e4f6ad4e4a27943a907c8e7262750bdc92af689e0b2b016",
+   "head_sha256": "623e48ab6cce3a3029de903e3cbf41700b5a2642b73034ad76b630ce1619ad85",
+   "tail_sha256": "7fb94732cf32b399b119d9d679da354671d607706209ed3314e51213ed98e66e",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/winered_baloon/infinity2.glb": {
+   "bytes": 44975188,
+   "sha256": "b9d5940866670f7840b3d3ee6b83f447391c2de144b213d5f311bade421757fd",
+   "head_sha256": "3aa2b841d266eec13309b9d08ba362e8269919eb8b4c1cad39f16c6d6db82a7d",
+   "tail_sha256": "eb219c49044f2df906b5f9b7fb3bd11027a3d0163fd19d1b8dbb4475d4660f0f",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/winered_baloon/infinity3.glb": {
+   "bytes": 44939404,
+   "sha256": "a8f699af012b86a260950e3d58924448a1c8bcc2de48eed9ea1f9164e7de3db1",
+   "head_sha256": "05084ce059edc844d6b27bbeceb9b4c2cb8dba9ce5824f5fac124a8d94359e8a",
+   "tail_sha256": "e74bd0024a79c05b23b5ba1388de1b63e1ca087ed344567171259dfabe376c4e",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/winered_baloon/infinity_slp/infinity1_slp.glb": {
+   "bytes": 11076436,
+   "sha256": "d126e3d44287fc837fb46c384e23fcea3ed9155d5add37d6b5f2c37f259744ba",
+   "head_sha256": "a740c8623622c9458d3ff34a2bc7c881ab9b55b10dae36befc32b8383c198c84",
+   "tail_sha256": "4b6417da2b88fb11d65419acc4996e8363d9deae131fd273a96a737ecb864533",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/winered_baloon/infinity_slp/infinity2_slp.glb": {
+   "bytes": 12264916,
+   "sha256": "5622a030b2ad350eb9b4d70db7c08cb68786e6bab299e160912b016d31266178",
+   "head_sha256": "77a6579c3bfef96d22ca86e0d0ecd5a4173c86ef72d51b823ab7ff91b731d0cf",
+   "tail_sha256": "d98b6d26463d328361c31373c304d25c5d3645b2fb390d6ab90f1b7dd47f90bf",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/winered_baloon/infinity_slp/infinity3_slp.glb": {
+   "bytes": 9932380,
+   "sha256": "ccb3306b87a01c1bf1f47472a530e2e8573593fec652918e0ebe5a70b012e3d8",
+   "head_sha256": "549d5fd3963c228de816a3f40106600a955686b8dab16ea54a7033b644e78121",
+   "tail_sha256": "05cee39791c2bc53ca7ce9d3204f15ac5df7db02023e5ffb594b34cb9b3d4248",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -933,6 +1085,54 @@
    "class": "build",
    "recover": "conform",
    "from": "assets/ai_models/king_pillar/KING_PILLAR_01.glb"
+  },
+  "assets/ai_processed/LEVIATHAN1_ai.glb": {
+   "bytes": 12714736,
+   "sha256": "575827c60f20fb135d96ffd144aea31120ea1226537818ca82c5f3fed7ae4160",
+   "head_sha256": "09a397815859cd9edeba11a9ff52948d67e5fdf3e7fccd2dc789717b0a198a8e",
+   "tail_sha256": "113d83ff66cdb770c129be721e709834708c26b18b004a3d469372f9e9dd524f",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/LEVIATHAN1_ai.glb.preconform": {
+   "bytes": 12714524,
+   "sha256": "029bfab5b7b5917ced8e35e58b5891357e395b49a3db9a85dd9125c56654ec41",
+   "head_sha256": "a8bde4b0d816d410930e0c1381a7ae762bd95b789d9395c614632c69f2435713",
+   "tail_sha256": "113d83ff66cdb770c129be721e709834708c26b18b004a3d469372f9e9dd524f",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/LEVIATHAN2_ai.glb": {
+   "bytes": 12720316,
+   "sha256": "0c4ec543c3659dc9a112754a38d64c3d2f32490884fc195782c6a071530da1a7",
+   "head_sha256": "3ec090f2348fb392d1e09c72401d02fc42407c1d2c186ae5185a808a60634ace",
+   "tail_sha256": "409e2a29183d65bfa01a56f74bc418bde5c4ef96f54e50e0883f11411796a86c",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/LEVIATHAN2_ai.glb.preconform": {
+   "bytes": 12720100,
+   "sha256": "bbe8c0d98d81cfd21f344b5280ef9180ea065bb5e8c57a1555a1a1aecd5d01aa",
+   "head_sha256": "85c79975aad1975e7876c4cb24e5f9b55cd98075480d921339b64c43a7e2a143",
+   "tail_sha256": "409e2a29183d65bfa01a56f74bc418bde5c4ef96f54e50e0883f11411796a86c",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/LEVIATHAN3_ai.glb": {
+   "bytes": 12271160,
+   "sha256": "15e925a05112687aff1db630511d3687d32954173ad99b420b98cb8822a628f3",
+   "head_sha256": "7b1f7e3261c78015296313b3907d036fa1dd032e514e442c46d5015814820a0a",
+   "tail_sha256": "70298ba70225ca319c09fb143edaa4bb0832a2ea08595527adc9d79d95036191",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/LEVIATHAN3_ai.glb.preconform": {
+   "bytes": 12270940,
+   "sha256": "afca914a047e2a793909921be8d7834664d64cda6eca52269b948b4cf4abf2fd",
+   "head_sha256": "031b90f296da6f7fddd98bdcfdf961416b2dca7a8a8b22ccac07b70d90da592a",
+   "tail_sha256": "70298ba70225ca319c09fb143edaa4bb0832a2ea08595527adc9d79d95036191",
+   "class": "build",
+   "recover": "conform"
   },
   "assets/ai_processed/LND_GATE_01_ai.glb": {
    "bytes": 42814936,

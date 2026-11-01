@@ -301,7 +301,9 @@ public:
 	// ══════ 🔴 v173: EVO の入れ替え機構（**これ 1 つだけ**）══════
 	//   確認部屋のチェンジボタンも、試合中の段の進行も、ここを呼ぶ。
 	//   2 つ作ると「部屋では出るのに試合では出ない」が必ず生まれる（§5.28）。
-	bool ApplyEvoModel(const FString& FileName, const FString& Color);   // 戻り = 実際に差し替えたか
+	bool ApplyEvoModel(const FString& FileName, const FString& Color);
+	// 🔴 v174: この品目に観測量があるか（probe 無しのボタンを構造で禁じる）
+	bool HasPracProbe(int32 Kind) const;   // 戻り = 実際に差し替えたか
 	int32 KsEffectTally[12] = {};
 	int32 StoreHoverGear = -1;
 

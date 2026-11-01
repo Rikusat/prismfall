@@ -45,6 +45,9 @@ DST_ROOT = "/Game/XGear/AI"
 MAT = "/Game/XGear/Materials/M_XGear_Crystal"
 
 KEYS = [
+    # 🔴 v174 / docs/73: PRISMFALL の EVO モデル（paleblue_baloon = 段 1/2/3）
+    #   採用は data/evo_models.txt が決める。ここは**取り込む対象**の列。
+    "LEVIATHAN1", "LEVIATHAN2", "LEVIATHAN3",
     # Point Enemy 7
     "MON_CRYSTAL_SPIDER", "MON_SHARD_GOLEM", "MON_SHIELD_CRAB", "MON_PRISM_SENTRY",
     "MON_CRYSTAL_BEHEMOTH", "MON_CRUSHER_TITAN", "MON_APEX_OVERLORD",

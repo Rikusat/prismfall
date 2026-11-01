@@ -470,6 +470,8 @@ def main():
     #   → 対象外にしたものを**必ず名前で列挙する**（silent skip の禁止 / docs/13 §12）。
     #     選びたければ `--keys` で明示する（名前の綴りに依存しない経路）。
     skipped = [f for f in all_glb if f not in files]
+    if keys:
+        skipped = []
     if skipped:
         print("[AXIS] 🔴 **接頭辞 %s に合わず対象外 = %d 件**（黙って飛ばさない）:"
               % ("/".join(pref), len(skipped)))
@@ -477,7 +479,14 @@ def main():
             print("         - %s" % s)
         print("       → 対象にするなら `--keys <名前,...>` で明示すること")
     if keys:
-        files = [f for f in files if f.replace("_ai.glb", "") in keys]
+        # ══════ 🔴 v174: **明示した名前は接頭辞を越える** ══════
+        #   v171 で「対象外を列挙する」ところまでは直したが、`--keys` は
+        #   **接頭辞で絞った後**に適用されていたため、GM_/GEAR_ 以外は
+        #   名前で指定しても**届かなかった**（LEVIATHAN* が 0/0 になった）。
+        #   名前に依存しない入口のはずが、名前に依存したままだった。
+        #   → keys を指定したときは全 glb から選ぶ（人が名指しした = 意図は明示されている）。
+        files = [f for f in all_glb if f.replace("_ai.glb", "") in keys]
+        skipped = []   # 明示指定時は「黙って飛ばした」ものは無い
     print("=" * 96)
     print("[AXIS] 統一形式 = y-up / 前方 +X / 原点 = 接地面中心（docs/13 §9）")
     res = []
