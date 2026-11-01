@@ -327,6 +327,12 @@ static FAutoConsoleVariableRef CVarXGearMarkShot(
 	TEXT("xgear.MarkShot"), GXGearMarkShot,
 	TEXT("v164 §3: 実秒 t に MARKED の画素を撮る（あり/なしを連続フレームで）"));
 
+// 🔴 v169 §2: 判定の並びを逆にする（白飛びが色か位置かを 1 変数で割る）
+int32 GXGearJudgeReverse = 0;
+static FAutoConsoleVariableRef CVarXGearJudgeReverse(
+	TEXT("xgear.JudgeReverse"), GXGearJudgeReverse,
+	TEXT("v169 §2: 9 機の並び順を逆にする（0=既定 / 1=逆）"), ECVF_Cheat);
+
 static float GXGearRiftPixel = 0.f;
 static FAutoConsoleVariableRef CVarXGearRiftPixel(
 	TEXT("xgear.RiftPixel"), GXGearRiftPixel,
@@ -7143,17 +7149,27 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 		{
 			if (*Pi && !Pi->IsPlayerControlled()) { Ps.Add(*Pi); }
 		}
+		// 🔴 v169 §2: `xgear.JudgeReverse 1` で**並び順だけ**を逆にする（1 変数）。
+		//   色が原因なら白飛びは機体について回り、位置が原因なら場所に残る。
+		extern int32 GXGearJudgeReverse;
 		for (int32 i = 0; i < Ps.Num(); ++i)
 		{
-			Ps[i]->SetActorLocation(RowAt(i, Ps.Num()), false, nullptr,
+			const int32 Slot = (GXGearJudgeReverse != 0) ? (Ps.Num() - 1 - i) : i;
+			Ps[i]->SetActorLocation(RowAt(Slot, Ps.Num()), false, nullptr,
 			                        ETeleportType::TeleportPhysics);
 			Ps[i]->bSessionFrozen = true;
 		}
 		++PracJudgeTally[1];
+		// 🔴 v169 §2: **空間を二分する** — 白飛びは「色で決まる」か「位置で決まる」か。
+		//   並べ方を 2 通り（既定順 / 逆順）出して、白く飛ぶ機体が
+		//   **同じ profile について回る**のか **同じ場所に居座る**のかを見る。
+		//   毎回同じ機体 → その機体の光の構成 ／ 毎回違う機体 → 位置・露出。
+		//   🔴 1 ランで半分に割れる。容疑を並べる前にこれをやる。
 		// 🔴 v168 §3: **画面に出た色**を測るために、各機の画面座標を出す。
 		//   割り当て色ではなく**描画後**を測る（割り当て 9 に対し画面 5 しか届いていない）。
 		if (APlayerController* PC3 = GetWorld()->GetFirstPlayerController())
 		{
+			extern int32 GXGearJudgeReverse;
 			for (int32 i = 0; i < Ps.Num(); ++i)
 			{
 				FVector2D SP;
