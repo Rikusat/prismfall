@@ -46,6 +46,7 @@
 #include "Components/SpotLightComponent.h"   // v47 §2: 前照灯実在ゲート
 #include "Components/DecalComponent.h"       // v62-8 §1: デカール census（貼る表現の全数列挙）
 #include "Camera/PlayerCameraManager.h"      // v62-8 §3: [READ] の角半径計算（FOV）
+#include "Kismet/GameplayStatics.h"   // 🔴 v164 §3: 画素リグで時間を止める
 #include "XGearSemtex.h"
 #include "XGearMashProj.h"    // v48 §4: マッシュリグ
 #include "XGearCaptureDrone.h"
@@ -320,6 +321,12 @@ static FAutoConsoleVariableRef CVarXGearSoloMob(
 // ══════ 🔴 v161 §5: 距離×画素のリグ ══════
 //   実秒 t にこの値を置くと、口から 50/30/15/5m の 4 距離 ×（口あり/口なし）= 8 枚を撮る。
 //   🔴 口なしは対照（§5.27）。同じ姿勢で撮るので、差分が「口の画素」になる。
+// 🔴 v164 §3: MARKED の画素リグ（実秒 t に marked あり/なしを連続フレームで 2 枚撮る）
+static float GXGearMarkShot = 0.f;
+static FAutoConsoleVariableRef CVarXGearMarkShot(
+	TEXT("xgear.MarkShot"), GXGearMarkShot,
+	TEXT("v164 §3: 実秒 t に MARKED の画素を撮る（あり/なしを連続フレームで）"));
+
 static float GXGearRiftPixel = 0.f;
 static FAutoConsoleVariableRef CVarXGearRiftPixel(
 	TEXT("xgear.RiftPixel"), GXGearRiftPixel,
@@ -1621,6 +1628,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickHoundTest(DeltaSeconds);    // v58.1: HELLHOUND 沈静リグ（xgear.HoundTest）
 	TickLidShot(DeltaSeconds);      // v55 §1e: 蓋の実写リグ（xgear.LidShot）
 	TickRiftPixel(DeltaSeconds);    // 🔴 v161 §5: 距離×画素の実写リグ（xgear.RiftPixel）
+	TickMarkShot(DeltaSeconds);     // 🔴 v164 §3: MARKED の画素リグ（xgear.MarkShot）
 	// ══════ 🔴 v162 §2a: **戻すスイッチを本当に効く形にする** ══════
 	//   フィールドアイテムの初期配置は t=0（GameMode 初期化）で走るが、
 	//   `-ExecCmds` はその**後**に適用される。実測: 抑止ログ 7 件が全て同一ミリ秒 =
@@ -1710,6 +1718,74 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	//   C++ プログラム構築 = バイナリ widget なし = 「再インポートで消える」事故は原理的に起きないが、経路
 	//   （CreateWidget→AddToViewport）が生きていることを製品起動時に証明する（silent に Canvas へ戻さない）。
 	extern int32 GXGearInMatchGearSelect;   // 🔴 v162 §3（XGearHUD.cpp 定義）
+	// ══════ 🔴 v164 §2: **測れなかった 2 行に証拠を出す** ══════
+	//   `[GEARAXIS]` と `[TREE-CHK]` はゲート表に行があるのに、**それを出すコードが
+	//   どこにも無かった**（全数 grep で 0 件）= 永久に「🔴 未測定」。
+	//   分母に居座って網羅率を下げ、誰も読まない行になっていた。
+	//   🔴 外すのではなく**実装する**（どちらも守っている法が本物だから）:
+	//     GEARAXIS = 円盤禁止法（docs/13 §25）/ TREE-CHK = ツリーの整合（docs/63）
+	extern int32 XGearKsKindNEff();   // 🔴 v164 §2（XGearPawn.cpp 定義）
+	// 🔴 v164 §2: **SessionTime で待たない**。確認部屋はセッション時計を止めるので
+	//   （docs/66「試合には入らない / セッション時計は保留」）、試合の時刻で待つと
+	//   確認部屋のランでは永久に火が点かない = これこそが「未測定 3 件」の正体。
+	//   ゲートの証拠は**どのラン構成でも**出ること。実時間で待つ。
+	if (!bFeatAxisTreeChecked && GetWorld()->GetTimeSeconds() > 3.f)
+	{
+		bFeatAxisTreeChecked = true;
+		// ── 円盤軸 = **回転軸の傾き**（レジストリの床キーが `gearaxis.tilt` = 傾き）。
+		//   🔴 初版はバウンズの長短比で測り 6/7 体 FAIL を出したが、それは誤り。
+		//      機体は元から平たい（ベイゴマ型）ので、寸法で測ると**正しい content が落ちる**。
+		//      docs/67 §1「旋回の傾きは撤廃」= 日常では機体は傾かない、が守るべき性質。
+		//      例外は薙ぎ払いのランジ（BLADE_LungeRollDeg 22°）だけ。
+		int32 NAx = 0, NAxBad = 0;
+		FString AxWorst;
+		float WorstTilt = 0.f;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			const AXGearPawn* P = *It;
+			if (!P) { continue; }
+			++NAx;
+			const FRotator R = P->GetActorRotation();
+			const float Tilt = FMath::Max(FMath::Abs(R.Roll), FMath::Abs(R.Pitch));
+			if (Tilt > WorstTilt) { WorstTilt = Tilt; AxWorst = P->GetName(); }
+			// 薙ぎ払い中（BladeMeleeActiveT > 0）はランジの傾きが正当
+			const float Limit = (P->BladeMeleeActiveT > 0.f)
+				? (BLADE_LungeRollDeg + 8.f) : 12.f;
+			if (Tilt > Limit) { ++NAxBad; }
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[GEARAXIS] 回転軸の傾き（docs/67 §1 = 旋回の傾きは撤廃）: 機体 %d 体 / "
+		            "超過 %d 体 ｜ 最悪 %s %.1f°（上限 12° / ランジ中 %.0f°） %s"),
+		       NAx, NAxBad, *AxWorst, WorstTilt, BLADE_LungeRollDeg + 8.f,
+		       (NAx > 0 && NAxBad == 0) ? TEXT("ALL PASS")
+		                                : (NAx == 0 ? TEXT("FAIL 機体が 0 体 = 測っていない")
+		                                            : TEXT("FAIL 傾いている機体がある")));
+		// ── ツリー: 段の数・中身・コストが解決すること
+		int32 NT = 0, NTBad = 0;
+		FString TBad;
+		if (const APlayerController* PC0 = GetWorld()->GetFirstPlayerController())
+		{
+			if (const AXGearPawn* P0 = Cast<AXGearPawn>(PC0->GetPawn()))
+			{
+				for (int32 i = 0; i < V77::TierN; ++i)
+				{
+					++NT;
+					const int32 K = P0->KsTierKind[i];
+					const float C = P0->KsTierCostEff(i);
+					if (K < 0 || K >= XGearKsKindNEff() || C <= 0.f)
+					{
+						++NTBad;
+						TBad += FString::Printf(TEXT(" 段%d(kind=%d cost=%.1f)"), i + 1, K, C);
+					}
+				}
+			}
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[TREE-CHK] ツリー整合（docs/63）: 段 %d/%d / 壊れた段 %d%s %s"),
+		       NT, V77::TierN, NTBad, *TBad,
+		       (NT == V77::TierN && NTBad == 0) ? TEXT("ALL PASS")
+		                                        : TEXT("FAIL 段が揃っていない"));
+	}
 	if (!bFeatUiChecked && SessionTime() > 3.f && SessionTime() < 7.5f)
 	{
 		bFeatUiChecked = true;
@@ -7489,6 +7565,59 @@ void AXGearF1GameMode::TickDebrisShot(float Dt)
 //     ③ **カメラ→口の実距離を測ってログに出す**（自機ではなくカメラで測る）
 //     ④ 撮る（ファイル名に距離と有無を入れる = 対照の対応が機械で取れる）
 //   🔴 撮影をリグ自身が行うので、--shots の時刻合わせに依存しない（毎回同じ絵）。
+// ══════ 🔴 v164 §3: MARKED を**画素で**確かめる ══════
+//   §5.31: 描画関数が走ったことは画素を意味しない。
+//   同じ姿勢・**連続フレーム**で「MARKED あり / なし」を撮り、差分を測る。
+void AXGearF1GameMode::TickMarkShot(float Dt)
+{
+	if (GXGearMarkShot <= 0.f) { return; }
+	const double Now = FPlatformTime::Seconds();
+	static double ArmT = -1.0;
+	if (ArmT < 0.0) { ArmT = Now; }
+	if (Now - ArmT < double(GXGearMarkShot)) { return; }
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P) { return; }
+	auto Shoot = [&](const TCHAR* Tag)
+	{
+		const FString File = FPaths::ProjectSavedDir()
+			/ FString::Printf(TEXT("Screenshots/XGearAuto/markhud_%s.png"), Tag);
+		FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/true,
+		                                      /*bAddFilenameSuffix=*/false);
+		UE_LOG(LogTemp, Warning, TEXT("[MARK-PX] %s を撮影（marked=%d / 残り %.1fs）→ %s"),
+		       Tag, P->IsMarked() ? 1 : 0, P->MarkLeft(), *File);
+	};
+	if (MarkShotPhase == 0)
+	{
+		MarkShotPhase = 1;
+		// 🔴 v164 §3: **世界を止めてから撮る**。連続フレームでも bot と PE は動くので、
+		//   初回の実測では設計位置 1.78% に対し対照（画面右下）1.21% = **区別できなかった**。
+		//   時間を止めれば 2 枚の差は HUD だけになる（対照が本当に対照になる）。
+		UGameplayStatics::SetGlobalTimeDilation(GetWorld(), 0.0001f);
+		P->bMarked = true;              // 🔴 製品と同じ変数（別経路で描かせない）
+		P->MarkLeftSec = XGearTuning::V57::MarkGraceSec;
+		UE_LOG(LogTemp, Warning, TEXT("[MARK-PX] 開始: MARKED を立てた（製品の変数）"));
+	}
+	else if (MarkShotPhase == 1)
+	{
+		MarkShotPhase = 2;
+		Shoot(TEXT("on"));
+	}
+	else if (MarkShotPhase == 2)
+	{
+		MarkShotPhase = 3;
+		P->bMarked = false;             // 次フレームで対照（世界は止めてある）
+		P->MarkLeftSec = 0.f;
+		Shoot(TEXT("off"));
+	}
+	else if (MarkShotPhase == 3)
+	{
+		MarkShotPhase = 4;
+		UGameplayStatics::SetGlobalTimeDilation(GetWorld(), 1.0f);   // 時間を戻す
+		UE_LOG(LogTemp, Warning, TEXT("[MARK-PX] 完了（時間を戻した）"));
+	}
+}
+
 void AXGearF1GameMode::TickRiftPixel(float Dt)
 {
 	if (GXGearRiftPixel <= 0.f) { return; }

@@ -263,6 +263,11 @@ def main():
     ap.add_argument('--log', default=DEF_LOG)
     ap.add_argument('--also', nargs='*', default=[])
     ap.add_argument('--drop', default=None, help='陰性対照: このゲートの行を消して流す')
+    ap.add_argument('--cmd', default='',
+                    help='🔴 v164 §2: このランを作ったコマンド。表に併記する'
+                         '（同じ版が ✅8/未測定0 にも ✅5/未測定3 にもなる = 分母はコマンドで変わる）')
+    ap.add_argument('--n', type=int, default=1,
+                    help='🔴 v164 §3: 反復ラン数。保証できる故障率の上限 3/n を併記する')
     a = ap.parse_args()
 
     srcs = [a.log] + list(a.also)
@@ -276,7 +281,18 @@ def main():
     if a.drop:
         print('  🔴 **陰性対照**: ゲート `%s` の行を消して流している' % a.drop)
     print('=' * W)
-    print('  %-4s %-26s %-10s %s' % ('', 'ゲート', '判定', '根拠（ログから）'))
+    # 🔴 v164 §3: ゲートは 3 種。行ごとに明記する。
+    #   決定論的 n=1 / 間欠的 n≥20 / 致命的（起動・NaN・凍結）は大きく取るか決定論的に作り直す
+    KINDS = {'boot': '致命的', 'nan': '致命的', 'gearaxis': '決定論的',
+             'perfw': '間欠的', 'prac_bar': '決定論的', 'prac_fire': '間欠的',
+             'tree': '決定論的', 'scalefail': '決定論的'}
+    # 3/n 則: n 回すべて成功したとき、真の故障率はおよそ 3/n を超えないと言える（95%）
+    bound = (3.0 / a.n * 100.0) if a.n > 0 else 100.0
+    if a.cmd:
+        print('  🔴 コマンド: %s' % a.cmd)
+    print('  🔴 反復 n=%d → この表が保証できる故障率の上限 **%.1f%%**（3/n 則）' % (a.n, bound))
+    print('-' * W)
+    print('  %-4s %-26s %-8s %-10s %s' % ('', 'ゲート', '種別', '判定', '根拠（ログから）'))
     print('-' * W)
     n_ok = n_ng = n_un = 0
     for g, verd, why in rows:
@@ -286,7 +302,8 @@ def main():
             n_ng += 1
         else:
             n_un += 1
-        print('  %-4s %-26s %-10s %s' % ('', g['title'], verd, why))
+        print('  %-4s %-26s %-8s %-10s %s'
+              % ('', g['title'], KINDS.get(g['key'], '未分類'), verd, why))
         # 🔴 v142 §5.23: 出所を併記（合算が見えるようにする）
         if len(srcs) > 1:
             print('  %-4s %-26s %-10s   出所: %s' % ('', '', '', g.get('_src', '—')))
@@ -300,8 +317,19 @@ def main():
                   % ('', '', '', f.get('floor', 0.0),
                      f.get('threshold'), pw_s))
     print('-' * W)
+    # 🔴 v164 §2: **分母を 2 通りで数えて突き合わせる**（§1d）。
+    #   登録簿の件数（設計）と、実際に印字した行数（実測）。食い違えば片方が間違っている。
+    #   初版は行数だけで作り、未測定 3 行を取りこぼして「網羅率 100%」と嘘をついた。
+    n_registry = len([g for g in GATES if g['key'] != a.drop])
+    n_printed = len(rows)
+    agree = (n_registry == n_printed)
     print('  **分母 = %d ゲート**  ✅ %d / ❌ %d / 🔴 未測定 %d'
-          % (len(rows), n_ok, n_ng, n_un))
+          % (n_printed, n_ok, n_ng, n_un))
+    print('  🔴 分母の二重計上: 登録簿 **%d** / 印字 **%d** → %s'
+          % (n_registry, n_printed,
+             '✅ 一致' if agree else '🔴 **食い違う = どちらかが間違っている**'))
+    print('  🔴 網羅率 **%.0f%%**（測れた %d / 分母 %d）'
+          % (100.0 * (n_ok + n_ng) / max(1, n_printed), n_ok + n_ng, n_printed))
     if n_un:
         print('  🔴 **未測定が %d 件ある** — これは合格ではない。'
               '走らせるか、表から落とす理由を書くこと（docs/56 §5.15）' % n_un)
