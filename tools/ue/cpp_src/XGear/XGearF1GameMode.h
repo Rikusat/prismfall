@@ -389,6 +389,7 @@ private:
 	// ══════ 🔴 v161 §5: 距離×画素のリグ（xgear.RiftPixel <実秒>）══════
 	//   口あり / 口なし を**同じカメラ姿勢で**撮り、距離ごとの画素比を出す。
 	void TickRiftPixel(float Dt);
+	bool bItemsRestoreDone = false;   // 🔴 v162 §2a: CFG で戻すときの一度きりの配置
 	double RiftPxT0 = -1.0;
 	int32  RiftPxStep = -1;
 	bool   bRiftPxShot = false;

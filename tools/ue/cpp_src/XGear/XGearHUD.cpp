@@ -819,6 +819,20 @@ void AXGearHUD::DrawMarked(AXGearPawn* P)
 	}
 }
 
+// ══════ 🔴 v162 §3（Ric 裁定）: **試合開始後の機体変更を廃止** ══════
+//   機体は**試合開始時に 1 回だけ**選ぶ。したがって試合中に機体選択を描く画面を外す。
+//   🔴 portrait を描いていた画面は 2 つ（v108 の「2 画面」事故の再発防止に列挙する）:
+//     ① 開幕 8s 窓の機体選択パネル（UXGearGearSelectWidget / `xgear.Shell 0` の旧経路）
+//     ② ストア左列最下段「GEAR — 機体」（= リスポーン時機体選択 / docs/64 §4.2）
+//   🔴 シェルの GEAR_SELECT（試合前に 1 回選ぶ画面）は**残す** — これが唯一の選択機会。
+//   🔴 資産（assets/ui/gear_select/*.png → /Game/XGear/UI/GearSelect/T_*）は消していない。
+//   ⚪ `xgear.InMatchGearSelect 1` で戻る。
+int32 GXGearInMatchGearSelect = 0;
+static FAutoConsoleVariableRef CVarXGearInMatchGearSelect(
+	TEXT("xgear.InMatchGearSelect"), GXGearInMatchGearSelect,
+	TEXT("v162 §3: 試合中の機体選択（開幕 8s 窓 / ストアの機体列）。既定 0 = 出さない / 1 = 戻す"));
+
+
 void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 {
 	// 🔴 v42.1 F-2（docs/42 §3 / Ric 裁定 B 段階移行）: 機体選択画面のみ UMG 化。
@@ -835,7 +849,9 @@ void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 	//   LOBBY を撮った実写で機体選択パネル（大書きの機体名・3 軸・7 機タイル）が
 	//   ロビーの裏に重なって写った（v93 の重なり検査で発見）。
 	//   旧経路（`xgear.Shell 0`）は不変 = 従来どおり 8 秒窓で開く。
-	const bool bStartWin = !AXGearShell::ShellEnabled()
+	// 🔴 v162 §3: 開幕 8s 窓は**試合中の選択**なので外す（機体は試合前に 1 回）。
+	const bool bStartWin = (GXGearInMatchGearSelect != 0)
+	                       && !AXGearShell::ShellEnabled()
 	                       && GetWorld() && GetWorld()->GetTimeSeconds() < 8.f;
 	const bool bShellPick = AXGearShell::GearSelectOpen(GetWorld());
 	// ══════ 🔴 v160 §3 裁定: **執行時の機体選択を出さない** ══════
@@ -2040,7 +2056,8 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 	const float VisW = AllW - LeftW2 - AllW * V116::StHeroGap;
 	const float HeroY = SH * V116::StHeroTop, HeroH = SH * V116::StHeroH;
 	const float InfoY = SH * V116::StInfoTop, InfoH = SH * V116::StInfoH;
-	const bool bHeroGear = (P->StoreFocusGear != 0);   // 前フレームの指し先で決まる
+	// 🔴 v162 §3: 機体列を出さない間は機体が主役になることもない
+	const bool bHeroGear = (GXGearInMatchGearSelect != 0) && (P->StoreFocusGear != 0);
 	// 🔴 v116: **主役は「今指しているもの」**。指していなければ「今セットしているもの」。
 	//   初版は常に PendingProfileIdx / KsTierSel を描いており、
 	//   **タイルを指しても主役が変わらなかった**（指す意味が無い = 操作と表示が繋がっていない）。
@@ -2262,8 +2279,11 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 
 	// ── 左列の最下段: 機体のタイル ───────────────────────────
 	const float GearPoolY = SH * V116::StGearPoolTop, GearPoolH = SH * V116::StGearPoolH;
-	Head(GearPoolX, GearPoolW, GearPoolY, TEXT("GEAR — 機体"));
-	const FXGearGrid GG = XGearLayoutGrid(NGear, GearPoolW, GearPoolH, SW * V116::StGearMinCW2,
+	// 🔴 v162 §3: リスポーン時の機体選択を外す（機体は試合開始時に 1 回だけ）。
+	//   件数を 0 にして列ごと描かない（レイアウト器は残す = 戻すときに形が崩れない）。
+	const int32 NGearShown = (GXGearInMatchGearSelect != 0) ? NGear : 0;
+	if (NGearShown > 0) { Head(GearPoolX, GearPoolW, GearPoolY, TEXT("GEAR — 機体")); }
+	const FXGearGrid GG = XGearLayoutGrid(NGearShown, GearPoolW, GearPoolH, SW * V116::StGearMinCW2,
 	                                      SH * V116::StPoolMinCH, P->PendingProfileIdx);
 	PageTag(GG, GearPoolX, GearPoolY, GearPoolW, TEXT("機体ページ"));
 	int32 PortReal = 0, PortMiss = 0, PortNoSize = 0;

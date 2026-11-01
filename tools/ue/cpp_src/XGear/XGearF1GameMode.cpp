@@ -325,6 +325,17 @@ static FAutoConsoleVariableRef CVarXGearRiftPixel(
 	TEXT("xgear.RiftPixel"), GXGearRiftPixel,
 	TEXT("v161 §5: 実秒 t に距離×画素の実写リグを走らせる（50/30/15/5m ×口あり/なし = 8 枚）"));
 
+// ══════ 🔴 v162 §2 削除（docs/70）: 資産もコードも消さず、参照だけ外す ══════
+//   戻すコマンドは docs/70 に記載（王の宝珠を xgear.KingOrbs 1 で戻したのと同じ作法）。
+int32 GXGearFieldItems = 0;
+static FAutoConsoleVariableRef CVarXGearFieldItems(
+	TEXT("xgear.FieldItems"), GXGearFieldItems,
+	TEXT("v162 §2a: フィールドアイテム（加速/ネット/マッシュ）。既定 0 = 出さない / 1 = 戻す"));
+int32 GXGearExecColumn = 0;
+static FAutoConsoleVariableRef CVarXGearExecColumn(
+	TEXT("xgear.ExecColumn"), GXGearExecColumn,
+	TEXT("v162 §2c: 執行後の光の支柱（§25z 違反の幾何光）。既定 0 = 出さない / 1 = 戻す"));
+
 static int32 GXGearRiftHold = 0;
 static FAutoConsoleVariableRef CVarXGearRiftHold(
 	TEXT("xgear.RiftHold"), GXGearRiftHold,
@@ -1219,6 +1230,15 @@ void AXGearF1GameMode::SpawnItemPickupKind(int32 Kind)
 	{
 		Loc = Hit.Location + FVector(0, 0, 30.f);   // v47 §7: 0.5m 箱の接地（底 ≈5cm）
 	}
+	// 🔴 v162 §2a（docs/70 §1）: **フィールドアイテムを出さない**（品質理由の保留）。
+	//   資産（ITEM_BOOST_01 / ITEM_NET_01）もこの関数も残している。参照だけ外した。
+	//   ⚪ `xgear.FieldItems 1` で戻る。
+	if (GXGearFieldItems == 0)
+	{
+		UE_LOG(LogTemp, Log,
+		       TEXT("[ITEM] v162 §2a 保留中のため湧かせない（xgear.FieldItems 1 で戻る / docs/70 §1）"));
+		return;
+	}
 	FActorSpawnParameters SP;
 	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (AXGearItemPickup* I = GetWorld()->SpawnActor<AXGearItemPickup>(
@@ -1579,6 +1599,23 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickHoundTest(DeltaSeconds);    // v58.1: HELLHOUND 沈静リグ（xgear.HoundTest）
 	TickLidShot(DeltaSeconds);      // v55 §1e: 蓋の実写リグ（xgear.LidShot）
 	TickRiftPixel(DeltaSeconds);    // 🔴 v161 §5: 距離×画素の実写リグ（xgear.RiftPixel）
+	// ══════ 🔴 v162 §2a: **戻すスイッチを本当に効く形にする** ══════
+	//   フィールドアイテムの初期配置は t=0（GameMode 初期化）で走るが、
+	//   `-ExecCmds` はその**後**に適用される。実測: 抑止ログ 7 件が全て同一ミリ秒 =
+	//   `xgear.FieldItems 1` を渡しても一度も戻せていなかった。
+	//   docs/70 は「CFG で戻せること」を要件にしているので、**戻せないスイッチは未完成**。
+	//   → 有効化されていて、まだ一度も置いていなければ、ここで 1 回だけ置く。
+	if (GXGearFieldItems != 0 && !bItemsRestoreDone)
+	{
+		bItemsRestoreDone = true;
+		for (int32 i = 0; i < V44::ItemMaxBoost; ++i) { SpawnItemPickupKind(0); }
+		for (int32 i = 0; i < V44::ItemMaxNet; ++i)   { SpawnItemPickupKind(1); }
+		for (int32 i = 0; i < V48::MashCount; ++i)    { SpawnItemPickupKind(2); }
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ITEM] 🔴 v162 §2a 復帰: xgear.FieldItems=1 を検知して配置し直した"
+		            "（加速 %d / ネット %d / マッシュ %d）"),
+		       V44::ItemMaxBoost, V44::ItemMaxNet, V48::MashCount);
+	}
 	TickDebrisShot(DeltaSeconds);   // v56 §3: 粒の実写リグ（xgear.DebrisShot）
 	TickMarkedLife(DeltaSeconds);   // v58 §1: マークの生涯（視線の開始ゲートから独立）
 	TickMarkPillar(DeltaSeconds);   // v57 §1: 標的の頭上の光柱（他者への可読）
@@ -1650,6 +1687,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	//   機体選択 UMG widget が実際にビューポートに在るかを通時に検査し、不具合27 型（UI が実行時に不在）を検出。
 	//   C++ プログラム構築 = バイナリ widget なし = 「再インポートで消える」事故は原理的に起きないが、経路
 	//   （CreateWidget→AddToViewport）が生きていることを製品起動時に証明する（silent に Canvas へ戻さない）。
+	extern int32 GXGearInMatchGearSelect;   // 🔴 v162 §3（XGearHUD.cpp 定義）
 	if (!bFeatUiChecked && SessionTime() > 3.f && SessionTime() < 7.5f)
 	{
 		bFeatUiChecked = true;
@@ -1660,6 +1698,26 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[FEAT] t=%.1fs UI 実在検査 v42.1 F-2: nullrhi のため N/A（HUD 非描画・UMG 実在は real RHI/lookdev で 在1 を確認）"),
 			       SessionTime());
+		}
+		// ══════ 🔴 v162 §3: この検査は**廃止した挙動を要求していた** ══════
+		//   「開始窓（試合中の 8s）に機体選択 widget がビューポートに在ること」を
+		//   合格条件にしていたが、v162 で**試合開始後の機体変更を廃止**した（Ric 裁定）ので、
+		//   在ってはいけない方が正しい。放置すると**正しい実装で ❌ が出続ける**ゲートになる。
+		//   🔴 消さずに**条件を反転**して残す（検査そのものは退行検知として有用）。
+		else if (GXGearInMatchGearSelect == 0)
+		{
+			int32 NVp = 0;
+			for (TObjectIterator<UXGearGearSelectWidget> It; It; ++It)
+			{
+				UXGearGearSelectWidget* W = *It;
+				if (!W || W->IsTemplate() || W->GetWorld() != GetWorld()) { continue; }
+				if (W->IsInViewport()) { ++NVp; }
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[FEAT] t=%.1fs UI 実在検査 v162 §3: 試合中の機体選択は廃止 → "
+			            "ビューポート在 **%d 件**（0 が条件）%s"),
+			       SessionTime(), NVp,
+			       (NVp == 0) ? TEXT("✅") : TEXT("🔴 出てはいけない画面が出ている"));
 		}
 		else
 		{
@@ -9003,6 +9061,15 @@ void AXGearF1GameMode::DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHA
 			}
 			FL->SetLifeSpan(EXEC_FlashSec);
 		}
+		// ══════ 🔴 v162 §2c（docs/70 §3）: **執行後の光の支柱を出さない** ══════
+		//   理由 = これは **幾何形の光**（/Engine/BasicShapes/Cylinder を 1.8×1.8×60m に
+		//   伸ばし、発光マテリアルを貼ったもの）。docs/13 §25z「光を錐・板・帯として置かない」
+		//   に正面から反している。ガーディアンの三角錐が却下されたのと同じ型。
+		//   🔴 **目的（執行の場所を遠くに知らせる）は残っている。**消すのは実装であって
+		//      目的ではないので、同じ場所の**実ライト EXEC_Flash は消していない**
+		//      （2.0e7 lm / 半径 180m / 1.2s = これが「遠くに知らせる」本体）。
+		//   ⚪ `xgear.ExecColumn 1` で戻る。
+		if (GXGearExecColumn != 0)
 		if (AStaticMeshActor* Col = GetWorld()->SpawnActor<AStaticMeshActor>(
 			AStaticMeshActor::StaticClass(), Loc + FVector(0, 0, EXEC_ColumnHM * 0.5f * M2CM),
 			FRotator::ZeroRotator, FSP))
@@ -9024,9 +9091,11 @@ void AXGearF1GameMode::DropOrbsAt(const FVector& Loc, int32 EvoStage, const TCHA
 			Col->SetLifeSpan(EXEC_ColumnSec);
 		}
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[ORB] 執行閃光 at (%.0f,%.0f)m（%.1e lm / 半径 %.0fm %.1fs → 白柱 %.0fm %.1fs）"),
+		       TEXT("[ORB] 執行閃光 at (%.0f,%.0f)m（%.1e lm / 半径 %.0fm %.1fs）｜ 白柱 %s"),
 		       Loc.X / M2CM, Loc.Y / M2CM, EXEC_FlashLm, EXEC_FlashRM, EXEC_FlashSec,
-		       EXEC_ColumnHM, EXEC_ColumnSec);
+		       (GXGearExecColumn != 0)
+		           ? TEXT("あり（xgear.ExecColumn 1）")
+		           : TEXT("🔴 v162 §2c で保留中（§25z = 幾何形の光 / docs/70 §3）"));
 	}
 }
 

@@ -22,6 +22,21 @@ using namespace XGearTuning;
 
 // 🔴 v62 §4 検査（docs/56 類型A = 別駆動源）: 視線を切ると執行が止まることの陰性対照。
 //   1 = 視線の捕捉を停止（mark を作らない）→ 執行 0 になるはず（= 執行は視線駆動であって単独タイマーでない）。
+// ══════ 🔴 v162 §2b（docs/70 §2）: **王の視線の「見え」を出さない** ══════
+//   🔴 消すのは**王の方だけ**。ガーディアンの視線（AXGearWarden の GazeSpot/GazeDecal/
+//      GazeBeam）は Ric が「ステージ内の光源にもなりえる」として明示的に残せと裁定
+//      している（v62-13）ので**触っていない**。
+//   🔴 消すのは**見え**であって機構ではない。巡回 → MARKED → 猶予 → なすりつけ
+//      （docs/57）は不変で、MARKED の警告は HUD 側（DrawMarked = 縮むリング + 脈動音）に
+//      独立して在る。したがって「気づけないまま死ぬ」にはならない。
+//   ⚠ 下の `xgear.KingGazeOff` とは**別の軸**。あちらは機構を止める陰性対照（Cheat）、
+//      こちらは見えだけを止める保留スイッチ。混同しないこと。
+//   ⚪ `xgear.KingGazeLook 1` で戻る。
+int32 GXGearKingGazeLook = 0;
+static FAutoConsoleVariableRef CVarXGearKingGazeLook(
+	TEXT("xgear.KingGazeLook"), GXGearKingGazeLook,
+	TEXT("v162 §2b: 王の視線の見え（瞳＋眼の光）。既定 0 = 出さない / 1 = 戻す（機構は不変）"));
+
 static int32 GXGearKingGazeOff = 0;
 static FAutoConsoleVariableRef CVarXGearKingGazeOff(
 	TEXT("xgear.KingGazeOff"), GXGearKingGazeOff,
@@ -642,6 +657,12 @@ void AXGearKing::Tick(float Dt)
 		break;
 	}
 
+	// 🔴 v162 §2b: 保留中は瞳も眼の光も出さない（機構は不変 = MARKED は HUD で読める）
+	if (GXGearKingGazeLook == 0)
+	{
+		if (Pupil) { Pupil->SetVisibility(false, true); }
+		if (EyeLit) { EyeLit->SetIntensity(0.f); }
+	}
 	// 眼（瞳＋光）の追従: 本体の前下に瞳を出し、GazeLoc の方向へずらす。
 	if (Phase == EKingPhase::Boss || Phase == EKingPhase::Descend)
 	{
@@ -650,7 +671,7 @@ void AXGearKing::Tick(float Dt)
 		Dir = Dir.GetSafeNormal();
 		const FVector EyeW = Bl + FVector(0, 0, -EyeSpanCm * 0.2f) + Dir * EyeSpanCm * 1.1f;
 		if (Pupil) { Pupil->SetWorldLocation(EyeW); }
-		if (EyeLit)
+		if (EyeLit && GXGearKingGazeLook != 0)
 		{
 			EyeLit->SetWorldLocation(EyeW);
 			const bool bMarked = Marked.IsValid();
