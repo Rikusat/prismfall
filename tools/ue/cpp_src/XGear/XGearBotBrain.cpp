@@ -1488,6 +1488,7 @@ void UXGearBotBrain::TickComponent(float DeltaTime, ELevelTick TickType,
 
 	// v49 §5 検証: 角速度分布の before/after（生の要求方位 vs フィルタ後）をセッション終了時に総括
 	AXGearF1GameMode* HumGM = AXGearF1GameMode::Get(GetWorld());
+	// SESSIONTIME-OK: 試合専用（確認部屋では意味を持たない）
 	if (!bHumSummaryDone && HumOutN + HumRawN > 100
 	    && (P->bSessionFrozen || (HumGM && HumGM->SessionTime() > 340.f)))
 	{

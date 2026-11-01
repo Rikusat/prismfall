@@ -1511,6 +1511,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	// v34 §5 是正: 起動 0 ゲートを「実態」でも数える。v33 の [SESSION] 行は SEED 配置数のみで、
 	// 開始 6 秒の執行ドロップ（不具合38 = 捕食選定の即処刑）を見なかった。
 	// 「開始時のフィールドに箱がない」をスポーン保護明けの t=10 に実測で主張する
+	// SESSIONTIME-OK: 試合専用（確認部屋では意味を持たない）
 	if (!bOrbCensusDone && SessionTime() >= 10.f)
 	{
 		bOrbCensusDone = true;
@@ -1678,6 +1679,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickDroneShowTest(DeltaSeconds);    // v40 §4: 複数ドローン同時浮上（遠景の色可読 + PERFW worst）
 	TickWorstTest(DeltaSeconds);    // v32 §7-2: 最悪重なりリグ（[WORST] / cvar>0 のときだけ）
 	TickRevengeTest(DeltaSeconds);  // v32 §5: リベンジ連鎖リグ（[REVENGE] / cvar>0 のときだけ）
+	// SESSIONTIME-OK: 試合専用（確認部屋では意味を持たない）
 	if (!bJurAudited && SessionTime() > 3.f)
 	{
 		AuditJurCoverage();         // v31 タスク2: 管轄 90m の被覆監査（起動時 1 回 / [GRD]）
@@ -1685,7 +1687,9 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	// ---- 不具合27 要求4: **退行の常設検知**（「気づいたら戻っていた」を二度と起こさない）----
 	//   起動から一定秒後に全機体を走査し、初期プロキシのまま残っている個体が居たら 🔴 で落とす。
 	//   🔴 これは「動くこと」ではなく「**以前と同じ見た目であること**」の検査である。
-	if (!bProxyAudited && SessionTime() > 8.f)
+	// 🔴 v165 §3: 退行監査は**どのラン構成でも**走るべき（確認部屋でも見た目は見る）。
+	//   試合時計で待つと確認部屋では永久に火が点かない。実時間へ。
+	if (!bProxyAudited && GetWorld()->GetTimeSeconds() > 8.f)
 	{
 		bProxyAudited = true;
 		int32 NAll = 0, NProxy = 0;
@@ -1786,7 +1790,9 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		       (NT == V77::TierN && NTBad == 0) ? TEXT("ALL PASS")
 		                                        : TEXT("FAIL 段が揃っていない"));
 	}
-	if (!bFeatUiChecked && SessionTime() > 3.f && SessionTime() < 7.5f)
+	// 🔴 v165 §3: UI 実在検査も常設（確認部屋でも「出てはいけない画面」を見る）。
+	if (!bFeatUiChecked && GetWorld()->GetTimeSeconds() > 3.f
+	    && GetWorld()->GetTimeSeconds() < 7.5f)
 	{
 		bFeatUiChecked = true;
 		if (!FApp::CanEverRender())
@@ -2521,6 +2527,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	}
 
 	// ---- v14 下剋上リグ（格上を作って自機にぶつけさせる = D-2 の機械証明） -----------------
+	// SESSIONTIME-OK: 試合専用（確認部屋では意味を持たない）
 	if (GXGearUpsetTest > 0.f && !bUpsetTestDone && SessionTime() >= GXGearUpsetTest)
 	{
 		bUpsetTestDone = true;
@@ -2567,6 +2574,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		ApplyBlackout(0.f);
 	}
 	// ---- v13 寄生移転リグ（自機に寄生 → 徘徊機体へ接触させる） --------------------------
+	// SESSIONTIME-OK: 試合専用（確認部屋では意味を持たない）
 	if (GXGearParaTest > 0.f && !bParaTestDone && SessionTime() >= GXGearParaTest)
 	{
 		bParaTestDone = true;
@@ -2604,6 +2612,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	}
 
 	// ---- v11.2 走行検証リグ（正面 45m に固定 → Guardian が走って寄ってくる） --------------
+	// SESSIONTIME-OK: 試合専用（確認部屋では意味を持たない）
 	if (GXGearChaseTest > 0.f && !bChaseTestDone && SessionTime() >= GXGearChaseTest)
 	{
 		bChaseTestDone = true;
@@ -2637,6 +2646,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	}
 
 	// ---- v11.2 背後接近リグ（docs/24 §8 の検証治具） ------------------------------------
+	// SESSIONTIME-OK: 試合専用（確認部屋では意味を持たない）
 	if (GXGearRearTest > 0.f && !bRearTestDone && SessionTime() >= GXGearRearTest)
 	{
 		bRearTestDone = true;
@@ -7624,6 +7634,11 @@ void AXGearF1GameMode::TickMarkShot(float Dt)
 	if (MarkShotPhase == 0)
 	{
 		MarkShotPhase = 1;
+		// 🔴 v165 §3: 画素計測の**既定手順** = SoloMob + 世界停止。
+		//   動くものがあると対照の差分に残る（v164 実測: 止めないと 1.78% 対 1.21% で
+		//   区別できず、止めたら 1.77% 対 0.25% = 7 倍になった）。
+		//   SoloMob で PE を 1 体に落とし、さらに時間を止める。
+		if (GEngine) { GEngine->Exec(GetWorld(), TEXT("xgear.SoloMob 1")); }
 		// 🔴 v164 §3: **世界を止めてから撮る**。連続フレームでも bot と PE は動くので、
 		//   初回の実測では設計位置 1.78% に対し対照（画面右下）1.21% = **区別できなかった**。
 		//   時間を止めれば 2 枚の差は HUD だけになる（対照が本当に対照になる）。
