@@ -1589,6 +1589,7 @@ void AXGearMob::BeginEmerge(const FVector& Dir, bool bSpout)
 	if (EmergeDir.IsNearlyZero()) { EmergeDir = FVector(1.f, 0.f, 0.f); }
 	bEmergeSpout = bSpout;
 	bDiagEmergeEver = true;   // 🔴 v161 §1: 亜空間の個体であることの印（診断の対象絞り）
+	EmergeHasteT = V134::EmergeHasteSec;   // 🔴 v166 §2
 	EmergeEaseT = 0.f;
 	if (!bSpout)
 	{
@@ -2388,9 +2389,13 @@ void AXGearMob::Tick(float DeltaSeconds)
 			// 活性は徘徊半径も広い（その場でうろつくのではなく走り回る）
 			const float WanderREff = bActivePE ? V59::ActiveWanderRM
 			                       : (GXGearPECalm ? MOB_CalmWanderRM : Spec->WanderR);
-			const float BaseV = bActivePE ? FMath::Max(Spec->VMove, 4.5f)
+			// 🔴 v166 §2: 出現直後だけ**活動時の式**を使う（新しい定数を作らない）。
+			//   bActivePE は立てないので、見た目も得点も変わらない。
+			if (EmergeHasteT > 0.f) { EmergeHasteT -= Dt; }
+			const bool bHaste = (EmergeHasteT > 0.f);
+			const float BaseV = (bActivePE || bHaste) ? FMath::Max(Spec->VMove, 4.5f)
 			                  : (GXGearPECalm ? MOB_CalmMoveMps : Spec->VMove * 0.5f);
-			const float WanderVEff = BaseV * ClassMoveK;
+			const float WanderVEff = BaseV * ((bActivePE || bHaste) ? 1.0f : ClassMoveK);
 			// ══════ 🔴 v161 §4: 実速度（座標の差分）を母集団ごとに出す ══════
 			//   期待値 = WanderVEff（通常 PE の徘徊速度そのもの）。
 			//   亜空間から出た個体も**この同じ式**で動く（= 構造的に同一）ことを数で示す。
@@ -2410,7 +2415,9 @@ void AXGearMob::Tick(float DeltaSeconds)
 						     " ｜ 差 %+.2f %s ｜ 接地ギャップ %+.0fcm ｜ 出方=%s"),
 						(FunnelTag == 2) ? TEXT("王の刻(亜空間)") : TEXT("通常PE"),
 						// 🔴 v165 §1: 0.15 m/s が**静穏時だけの値か**を確かめるため状態を出す
-						bActivePE ? TEXT("活動") : (GXGearPECalm ? TEXT("静穏") : TEXT("その他")),
+						bActivePE ? TEXT("活動")
+						          : (bHaste ? TEXT("出現直後")
+						                    : (GXGearPECalm ? TEXT("静穏") : TEXT("その他"))),
 						ClassIdx(), *ModelKey, Mps, WanderVEff, Spec->VMove, ClassMoveK,
 						Mps - WanderVEff,
 					       (FMath::Abs(Mps - WanderVEff) <= 0.35f) ? TEXT("✅ 一致")

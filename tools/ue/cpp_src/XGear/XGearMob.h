@@ -54,6 +54,7 @@ public:
 	FVector EmergeDir = FVector::ZeroVector;
 	float   EmergeT = -1.f;       // >0 = 出現中（残り秒）
 	float   EmergeEaseT = 0.f;
+	float   EmergeHasteT = 0.f;   // 🔴 v166 §2: >0 = 出現直後の活動速度（見えは変えない）
 	float   EmergeVz = 0.f;       // 噴出の鉛直速度[cm/s]
 	FVector EmergeVxy = FVector::ZeroVector;   // 噴出の水平速度[cm/s]（弾道の一部）
 	int32   EmergeBounces = 0;    // 残りの弾み回数

@@ -2737,6 +2737,12 @@ namespace V134
 	constexpr float AirLossJumpCm    = 100.f;  // 1 フレームでこれ以上 Z が飛んだら報告
 	// 🔴 v161 §2/§3 裁定: 滞空を短く・重力を強く・まとまって出る・弾む。
 	//   這い出るは**自前で動かさない**（通常の徘徊 AI に渡す = 速度が構造的に同一）。
+	// 🔴 v166 §2（[Q]1 承認）: 出現直後の一定時間だけ**活動時の速度**で動く。
+	//   🔴 新しい速度定数は作らない。既にある「活動時の式」max(VMove, 4.5) をそのまま使う。
+	//   ⚠ bActivePE そのものは**立てない**。あれは速度だけでなく
+	//      ①得点 ×1.5（V52::ActiveScoreMul）②スケルタル差し替え + バルーン を伴うため、
+	//      「見えは変えない・速度だけ」（本版の指示）に反する。副作用は報告済み。
+	constexpr float EmergeHasteSec   = 6.0f;   // 出現直後に活動速度で動く時間[s]
 	constexpr int32 EmergeGroupMin   = 2;      // 噴出が**同時に**出る体数の下限
 	constexpr int32 EmergeGroupMax   = 4;      // 同上・上限（1 体ずつにしない）
 	constexpr float EmergeSpoutUpMps = 8.0f;   // 噴出の初速（上方）— 11 → 8（滞空を短く）
