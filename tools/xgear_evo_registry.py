@@ -37,7 +37,12 @@ def main() -> int:
     if not os.path.isdir(root):
         print(f"🔴 フォルダが無い: {root}")
         return 1
-    colors = sorted(d for d in os.listdir(root) if os.path.isdir(os.path.join(root, d)))
+    dirs = sorted(d for d in os.listdir(root) if os.path.isdir(os.path.join(root, d)))
+    # 🔴 絶対規則は**色の組**（`*_baloon`）だけに掛ける。
+    #   実験用フォルダ（test1 等）を同じ規則で裁くと、**正しい物を違反と呼ぶ**
+    #   （docs/56 §3-E）。ただし黙って無視せず「参考」として列挙する。
+    colors = [d for d in dirs if d.endswith("_baloon")]
+    others = [d for d in dirs if d not in colors]
 
     print("=" * 86)
     print("[EVO-REG] EVO モデルの絶対規則（docs/73 §1 / 🔴 1 色につき 3 機）")
@@ -58,14 +63,15 @@ def main() -> int:
             issues.append(f"🔴 件数 {len(files)}（{PER_COLOR} が条件）")
         if nums != list(range(1, PER_COLOR + 1)):
             issues.append(f"🔴 付番 {nums}（1..{PER_COLOR} が条件）")
-        if not c.endswith("_baloon"):
-            issues.append("🔴 綴りが `_baloon` でない")
         if len(stems) > 1:
             issues.append(f"⚠ 語幹が揃っていない {sorted(stems)}")
         print(f"  {c:<20} glb {len(files)} 件 / 付番 {nums} ｜ "
               + ("  ".join(issues) if issues else "✅"))
         if any(i.startswith("🔴") for i in issues):
             bad.append(c)
+    for o in others:
+        n = len([f for f in os.listdir(os.path.join(root, o)) if f.endswith(".glb")])
+        print(f"  {o:<20} glb {n} 件 ｜ ⚪ 参考（`_baloon` でない = 色の組ではない / 規則の対象外）")
     print("-" * 86)
     print(f"  色フォルダ **{len(colors)}** / 期待 1 色あたり **{PER_COLOR} 件**"
           f"（🔴 件数はフォルダの実数から読む = べた書きしない）")
