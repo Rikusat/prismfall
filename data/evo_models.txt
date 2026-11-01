@@ -8,12 +8,12 @@
 #   どれを見ているか分からない比較は比較にならない。
 #
 # 色      | 段 | ファイル名            | 註
-paleblue_baloon|1|leviathian1.glb|🔴 綴り leviath_i_an（Ric へリネーム依頼中）
+paleblue_baloon|1|leviathan1.glb|✅ v173: Ric がリネーム済み（leviathian → leviathan）
 paleblue_baloon|2|leviathan2.glb|
 paleblue_baloon|3|leviathan3.glb|
 # ── 候補（採用していない。チェンジボタンには出すが登録簿の 3 件には数えない）──
-#paleblue_baloon|1|leviathan1-1.glb|候補
-#paleblue_baloon|2|leviathan2-2.glb|候補
+#paleblue_baloon|1|leviathan1-1.glb|候補（未採用 / ボタンでは見られる）
+#paleblue_baloon|2|leviathan2-2.glb|候補（未採用 / ボタンでは見られる）
 #pending winered_baloon
 #pending purple_baloon
 # ── 🔴 再出力待ち（tris 1.4M 級 = Hell_Hound と同桁 / docs/57 §5）──

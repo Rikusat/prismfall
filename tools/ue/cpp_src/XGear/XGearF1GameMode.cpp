@@ -7083,6 +7083,49 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 		}
 		return M;
 	};
+	// ══════ 🔴 v173: 候補の着せ替え（EVO の入れ替え機構をそのまま呼ぶ）══════
+	//   🔴 2 つ作らない。確認部屋のボタンは**既存の入れ替え**を呼ぶだけ。
+	if (E >= 7)
+	{
+		extern int32 XGearEvoCandN();
+		extern FString XGearEvoCandFile(int32);
+		extern FString XGearEvoCandColor(int32);
+		extern int32 XGearEvoCandStage(int32);
+		extern bool XGearEvoCandAdopted(int32);
+		const int32 Ci = E - 7;
+		if (Me && Ci >= 0 && Ci < XGearEvoCandN())
+		{
+			const FString CFile = XGearEvoCandFile(Ci);
+			const FString CColor = XGearEvoCandColor(Ci);
+			const int32 CStage = XGearEvoCandStage(Ci);
+			const bool bAdopted = XGearEvoCandAdopted(Ci);
+			// 🔴 段をまたいだ入れ替えで z が動かないことを測る（飛ぶ・沈む・回るの検出）
+			const FVector Z0 = Me->GetActorLocation();
+			const FRotator R0 = Me->GetActorRotation();
+			Me->EvoStage = FMath::Clamp(CStage, 1, 3);
+			const bool bSwapped = Me->ApplyEvoModel(CFile, CColor);
+			const FVector Z1 = Me->GetActorLocation();
+			const FRotator R1 = Me->GetActorRotation();
+			++PracJudgeTally[3];
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[EVO-SWAP] %s（%s / 段%d / %s）｜ z %.1f → %.1f cm（**Δ%+.1f**）"
+			            " ｜ 回転 Δ(%.1f, %.1f, %.1f) %s"),
+			       *CFile, *CColor, CStage,
+			       bAdopted ? TEXT("採用") : TEXT("候補"),
+			       Z0.Z, Z1.Z, Z1.Z - Z0.Z,
+			       R1.Pitch - R0.Pitch, R1.Yaw - R0.Yaw, R1.Roll - R0.Roll,
+			       // 🔴 差し替えが**起きていない**なら「動かなかった」は意味を持たない。
+			       //   何も起きていないのに ✅ を出すのは空振りの合格（docs/56 §5.49）。
+			       !bSwapped
+			           ? TEXT("🔴 **未測定**（差し替えが起きていない = uasset 不在）")
+			           : ((FMath::Abs(Z1.Z - Z0.Z) < 1.f
+			               && FMath::Abs(R1.Pitch - R0.Pitch) < 1.f
+			               && FMath::Abs(R1.Roll - R0.Roll) < 1.f)
+			                  ? TEXT("✅ 飛ばない・沈まない・回らない")
+			                  : TEXT("🔴 FAIL 入れ替えで動いた")));
+		}
+		return;
+	}
 	switch (E)
 	{
 	case 0:

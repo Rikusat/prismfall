@@ -851,7 +851,64 @@ const TCHAR* XGearKsTierDesc(int32 K);
 // 🔴 v168 §1（Ric 要望）: **判定コンソール**。溜まっている判定を、
 //   確認部屋のボタンだけで下せるようにする（本試合を 6 分回さなくてよい）。
 //   🔴 件数はここが返す値が真実。UI は登録簿から導くので固定 px もべた書きも無い。
-int32 XGearPracExtraN() { return 7; }   // 亜空間 / 中ボス / ルナ / 銀金 / 9機 / 噴出 / 散布
+// ══════ 🔴 v173: EVO 候補の登録簿（確認部屋のチェンジボタンが読む）══════
+//   🔴 件数をべた書きしない。`data/evo_models.txt` の行数が真実。
+//      採用行（そのまま）と候補行（`#` 付き）の**両方**を読む —
+//      候補を見られなければ選べない（Ric 裁定）。
+struct FXGearEvoCand
+{
+	FString Color, File;
+	int32 Stage = 1;
+	bool bAdopted = false;
+};
+const TArray<FXGearEvoCand>& XGearEvoCands()
+{
+	static TArray<FXGearEvoCand> Rows;
+	static bool bLoaded = false;
+	if (!bLoaded)
+	{
+		bLoaded = true;
+		TArray<FString> Lines;
+		const FString Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/evo_models.txt");
+		if (FFileHelper::LoadFileToStringArray(Lines, *Path))
+		{
+			for (FString L : Lines)
+			{
+				L = L.TrimStartAndEnd();
+				const bool bCand = L.StartsWith(TEXT("#")) && L.Contains(TEXT("|"));
+				if (bCand) { L = L.RightChop(1).TrimStart(); }
+				else if (L.IsEmpty() || L.StartsWith(TEXT("#"))) { continue; }
+				TArray<FString> F;
+				L.ParseIntoArray(F, TEXT("|"), false);
+				if (F.Num() < 3 || !F[2].TrimStartAndEnd().EndsWith(TEXT(".glb"))) { continue; }
+				FXGearEvoCand C;
+				C.Color = F[0].TrimStartAndEnd();
+				C.Stage = FCString::Atoi(*F[1].TrimStartAndEnd());
+				C.File = F[2].TrimStartAndEnd();
+				C.bAdopted = !bCand;
+				Rows.Add(C);
+			}
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[EVO-CAND] 登録簿を読んだ: **%d 件**（採用 %d / 候補 %d）"),
+		       Rows.Num(),
+		       [&] { int32 n = 0; for (const auto& R : Rows) { if (R.bAdopted) ++n; } return n; }(),
+		       [&] { int32 n = 0; for (const auto& R : Rows) { if (!R.bAdopted) ++n; } return n; }());
+	}
+	return Rows;
+}
+int32 XGearEvoCandN() { return XGearEvoCands().Num(); }
+// 🔴 v173: 構造体を跨いで共有しない（翻訳単位ローカルのまま）。必要な値だけ関数で出す。
+FString XGearEvoCandFile(int32 i)
+{ return XGearEvoCands().IsValidIndex(i) ? XGearEvoCands()[i].File : FString(); }
+FString XGearEvoCandColor(int32 i)
+{ return XGearEvoCands().IsValidIndex(i) ? XGearEvoCands()[i].Color : FString(); }
+int32 XGearEvoCandStage(int32 i)
+{ return XGearEvoCands().IsValidIndex(i) ? XGearEvoCands()[i].Stage : 1; }
+bool XGearEvoCandAdopted(int32 i)
+{ return XGearEvoCands().IsValidIndex(i) && XGearEvoCands()[i].bAdopted; }
+
+int32 XGearPracExtraN() { return 7 + XGearEvoCandN(); }   // 🔴 v173: 候補ボタンを足す   // 亜空間 / 中ボス / ルナ / 銀金 / 9機 / 噴出 / 散布
 
 const TCHAR* XGearPracExtraName(int32 E)
 {
@@ -865,7 +922,22 @@ const TCHAR* XGearPracExtraName(int32 E)
 	case 4: return TEXT("9 機を並べる");
 	case 5: return TEXT("噴出だけ出す");
 	case 6: return TEXT("散布だけ出す");
-	default: return TEXT("(未定義)");   // v106 の教訓: default に実体の名を置かない
+	default:
+	{
+		// 🔴 v173: ラベルに**ファイル名をそのまま**入れる（番号だけにしない）。
+		//   どれを見ているか分からない比較は比較にならない。
+		const int32 Ci = E - 7;
+		const TArray<FXGearEvoCand>& Cs = XGearEvoCands();
+		if (Cs.IsValidIndex(Ci))
+		{
+			static FString Buf;
+			Buf = FString::Printf(TEXT("%s%s(段%d)"),
+			                      Cs[Ci].bAdopted ? TEXT("採用 ") : TEXT("候補 "),
+			                      *Cs[Ci].File, Cs[Ci].Stage);
+			return *Buf;
+		}
+		return TEXT("(未定義)");   // v106 の教訓: default に実体の名を置かない
+	}
 	}
 }
 
@@ -880,7 +952,21 @@ const TCHAR* XGearPracExtraDesc(int32 E)
 	case 4: return TEXT("9 機を横一列に出す。色で誰が誰か分かるか");
 	case 5: return TEXT("噴出を 1 回出す。連打できる。重さがあるか");
 	case 6: return TEXT("出現直後の散り方を出す。広がり方が良いか");
-	default: return TEXT("");
+	default:
+	{
+		// 🔴 v173: 候補の説明にも**ファイル名**を出す（選ぶための情報）
+		const int32 Ci = E - 7;
+		const TArray<FXGearEvoCand>& Cs = XGearEvoCands();
+		if (Cs.IsValidIndex(Ci))
+		{
+			static FString D;
+			D = FString::Printf(TEXT("%s を段%d として着せ替える（%s）"),
+			                    *Cs[Ci].File, Cs[Ci].Stage,
+			                    Cs[Ci].bAdopted ? TEXT("登録簿で採用中") : TEXT("候補 = 未採用"));
+			return *D;
+		}
+		return TEXT("");
+	}
 	}
 }
 
@@ -8661,6 +8747,39 @@ int32 AXGearPawn::ProfileShotAxis() const
 	                                : XGearProfiles::Get(ProfileIdx).Shot;
 }
 int32 AXGearPawn::ProfileNetCapLv() const  { return ProfileNetCap(ProfileNetAxis()); }
+
+// ══════ 🔴 v173: EVO の入れ替え機構（唯一の口）══════
+//   登録簿のファイル名から uasset を引き、Body のメッシュだけを差し替える。
+//   🔴 **原点も回転も触らない**（GEAR_* は Anchor=Center で受け入れ済み / docs/13 §24）。
+//      触ると段をまたいだ瞬間に「飛ぶ・沈む・回る」が起きる。
+//   🔴 uasset が無いときは**黙らない**（docs/13 §12 = silent skip の禁止）。
+bool AXGearPawn::ApplyEvoModel(const FString& FileName, const FString& Color)
+{
+	// `leviathan2.glb` → `LEVIATHAN2`（取り込み時のキー規約に合わせる）
+	FString Key = FileName;
+	Key.RemoveFromEnd(TEXT(".glb"));
+	Key = Key.ToUpper().Replace(TEXT("-"), TEXT("_"));
+	const FString Path = FString::Printf(
+		TEXT("/Game/XGear/AI/%s.%s"), *Key, *Key);
+	UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *Path);
+	if (!M)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[EVO-SWAP] 🔴 uasset が無い: %s（%s / 色 %s）"
+		            " — **まだ取り込んでいない**。黙って見送らない（docs/13 §12）"),
+		       *Path, *FileName, *Color);
+		return false;
+	}
+	if (Body)
+	{
+		Body->SetStaticMesh(M);   // 🔴 メッシュだけ。Transform は触らない
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[EVO-SWAP] 差し替え %s（%s / 色 %s）= Body のメッシュのみ"),
+		       *Key, *FileName, *Color);
+		return true;
+	}
+	return false;
+}
 
 void AXGearPawn::ApplyProfile(int32 Idx, const TCHAR* Why)
 {
