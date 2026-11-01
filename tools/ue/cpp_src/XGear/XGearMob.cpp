@@ -260,6 +260,7 @@ void AXGearMob::SnapToGround(const TCHAR* Why)
 	const FVector L = GetActorLocation();
 	const float GZ = GroundZ(L.X, L.Y);
 	SetActorLocation(FVector(L.X, L.Y, GZ + GroundOffsetCm()));
+	DiagNoteZ(*FString::Printf(TEXT("SnapToGround(%s)"), Why ? Why : TEXT("?")));
 }
 
 void AXGearMob::GetCaptureSphere(FVector& OutCenterW, float& OutRadiusCm) const
@@ -349,6 +350,7 @@ void AXGearMob::MoveGround(const FVector& To, float MoveMps, float Dt, float Sto
 		FVector NewLoc = GetActorLocation() + D.GetSafeNormal() * StepCm;
 		NewLoc.Z = GroundZ(NewLoc.X, NewLoc.Y, &GroundN) + GroundOffsetCm();   // v44 §3-2: 固定 100cm → 実バウンズ
 		SetActorLocation(NewLoc);
+		DiagNoteZ(TEXT("MoveGround の接地スナップ（AI 移動）"));
 	}
 	// 🔴 v60 §3（不具合64 = フットスライド「氷の上を滑る」）: 歩行アニメの**再生速度を
 	//   実移動速度に同期**する。固定 rate=1.0 のままだと、変速で走る本体（3.7〜31m/3s）に
@@ -848,6 +850,7 @@ void AXGearMob::RigMoveHome(const FVector& LocCm)
 	SpawnLoc = LocCm;
 	WanderTarget = LocCm;
 	SetActorLocation(LocCm);
+	DiagNoteZ(TEXT("配置（Spawn 時）"));
 	ActiveMoveDiagPrev = LocCm;   // v59 §2: 移送は走行に数えない（基準を今の位置へ）
 	if (MobState == EMobState::Return)
 	{
@@ -1139,6 +1142,7 @@ void AXGearMob::RespecModel(const FString& NewKey, const FVector* NewLocCm)
 	if (NewLocCm)
 	{
 		SetActorLocation(*NewLocCm);
+		DiagNoteZ(TEXT("Respec 中央湧き"));
 		SnapToGround(TEXT("Respec 中央湧き"));   // v44 §3-2: 新寸法の実バウンズで接地
 		SpawnLoc = GetActorLocation();
 		WanderTarget = SpawnLoc;
@@ -1523,15 +1527,100 @@ void AXGearMob::FunnelGone(const TCHAR* Why)
 // ══════ 🔴 v160 §1: 出方（這い出る / 噴出）══════
 //   🔴 **射出しない**。横の初速は与えない（噴出は**上方のみ**）。
 //   🔴 這い出るの速度は**通常 PE と同一**（AI の歩行に任せ、ここでは向きだけ与える）。
+// ══════ 🔴 v161 §1: Z を書いた者の名札（空中消失の名指し）══════
+//   🔴 事後の走査では数えられない（§5.29）。**書いた瞬間**に、書いた者の名前で報告する。
+void AXGearMob::DiagNoteZ(const TCHAR* Who)
+{
+	using namespace XGearTuning;
+	const FVector L = GetActorLocation();
+	const float GZ = GroundZ(L.X, L.Y);
+	const float BeforeAirCm = DiagPrevZ - GZ;   // 書く前の高さ
+	const float AfterAirCm  = L.Z - GZ;         // 書いた後の高さ
+	if (DiagPrevZ > -1e8f && bDiagEmergeEver)
+	{
+		const float Jump = L.Z - DiagPrevZ;
+		// 🔴 **空中に居た個体が 1 フレームで落とされた**= Ric の「空中で突然消える」の候補
+		if (BeforeAirCm >= V134::AirLossAirCm && Jump <= -V134::AirLossJumpCm)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[AIRLOSS] 🔴 空中の個体が 1 フレームで落とされた %s（%s）"
+			            "高さ %.0f→%.0fcm（Δ%.0f）**書き手=%s** 出方=%s"),
+			       *GetName(), *ModelKey, BeforeAirCm, AfterAirCm, Jump,
+			       Who ? Who : TEXT("名札なし（クラス外の書き手）"),
+			       bEmergeSpout ? TEXT("噴出") : TEXT("這い出る"));
+		}
+	}
+	DiagPrevZ = L.Z;
+}
+
+// ══════ 🔴 v161 §1: Destroy の唯一の関門。消える瞬間の高さを記録する ══════
+void AXGearMob::EndPlay(const EEndPlayReason::Type Reason)
+{
+	using namespace XGearTuning;
+	if (bDiagEmergeEver && Reason == EEndPlayReason::Destroyed)
+	{
+		const FVector L = GetActorLocation();
+		const float AirCm = L.Z - GroundZ(L.X, L.Y);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[AIRLOSS] 消滅 %s（%s）高さ %.0fcm %s / 理由=%s / 出方=%s / 残 %.2fs"),
+		       *GetName(), *ModelKey, AirCm,
+		       (AirCm >= V134::AirLossAirCm) ? TEXT("🔴 **空中**") : TEXT("接地"),
+		       FnGoneWhy.IsEmpty() ? TEXT("名指しなし（どの既知経路も通っていない）") : *FnGoneWhy,
+		       bEmergeSpout ? TEXT("噴出") : TEXT("這い出る"), FMath::Max(0.f, EmergeT));
+	}
+	Super::EndPlay(Reason);
+}
+
 void AXGearMob::BeginEmerge(const FVector& Dir, bool bSpout)
 {
 	using namespace XGearTuning;
 	EmergeDir = Dir.GetSafeNormal2D();
+	if (EmergeDir.IsNearlyZero()) { EmergeDir = FVector(1.f, 0.f, 0.f); }
 	bEmergeSpout = bSpout;
+	bDiagEmergeEver = true;   // 🔴 v161 §1: 亜空間の個体であることの印（診断の対象絞り）
 	EmergeEaseT = 0.f;
-	EmergeT = bSpout ? V134::EmergeHangSec : V134::EmergeCrawlSec;
-	EmergeVz = bSpout ? (V134::EmergeSpoutUpMps * M2CM) : 0.f;
+	if (!bSpout)
+	{
+		// ══════ 🔴 v161 §3: 這い出る = **口に出て、接地して、すぐ徘徊** ══════
+		//   v160 は自前で AddActorWorldOffset(bSweep=true) していたが、実測で
+		//   **0.5s の実移動が全標本 0cm**（= 掃引が床に阻まれて一歩も出ていない）。
+		//   🔴 凝った這い出し動作は不要（裁定）。通常の徘徊で「蜘蛛の子が散る」は足りる。
+		EmergeT = -1.f;   // Tick では何もしない
+		EmergeVz = 0.f;
+		StartWanderOutward(EmergeDir);
+		return;
+	}
+	// ══════ 🔴 v161 §2: 噴出 = メダルゲームのように**吐き出される** ══════
+	//   滞空は短く、落下は速い。横成分を持つので**着地点が口の真下に固まらない**。
+	//   🔴 射出ではない（撤回済み）: 横は 6m/s 上限の弾道成分で、到達は数 m。
+	EmergeT = V134::EmergeSpoutMaxSec;
+	EmergeVz = V134::EmergeSpoutUpMps * M2CM;
+	EmergeBounces = V134::EmergeBounceMax;
+	{
+		const float OutMps = FMath::FRandRange(0.35f, 1.f) * V134::EmergeSpoutOutMps;
+		const FVector D = EmergeDir.RotateAngleAxis(FMath::FRandRange(-60.f, 60.f),
+		                                            FVector::UpVector);
+		EmergeVxy = D * OutMps * M2CM;
+	}
 }
+
+// ══════ 🔴 v161 §3: 出方の完了 = 接地して通常の徘徊へ ══════
+//   🔴 接地は**既存の SnapToGround() に任せる**。v160 は独自に Hs.Location.Z を
+//      書いていて **GroundOffsetCm() を足し忘れ**、底面が沈んでいた（実測 ギャップ−3〜−5cm /
+//      着地の 1 フレーム落差を 24 件検出）。接地処理をクラス内で 2 本持たない。
+void AXGearMob::StartWanderOutward(const FVector& Dir)
+{
+	using namespace XGearTuning;
+	SnapToGround(TEXT("出方の完了"));
+	const float R = FMath::FRandRange(V134::EmergeWanderMinM, V134::EmergeWanderMaxM) * M2CM;
+	const FVector D = Dir.IsNearlyZero()
+		? FVector(1.f, 0.f, 0.f)
+		: Dir.RotateAngleAxis(FMath::FRandRange(-50.f, 50.f), FVector::UpVector);
+	WanderTarget = GetActorLocation() + D * R;
+	WanderWait = 0.f;
+	SetMobState(EMobState::Wander);   // 🔴 止まらない（すぐ歩き出す）
+}
+
 
 
 void AXGearMob::MakeGolden()
@@ -1823,54 +1912,74 @@ void AXGearMob::TickKingDropAura(float Dt)
 
 void AXGearMob::Tick(float DeltaSeconds)
 {
-	// ══════ 🔴 v160 §1: 出現中の動き（這い出る / 噴出）══════
-	//   🔴 どちらも**横の初速を与えない**。噴出は上方だけで、横はごく弱い流れのみ。
-	if (EmergeT > 0.f)
+	// ══════ 🔴 v161 §2: 噴出の弾道（這い出るは Tick で何もしない）══════
+	//   🔴 這い出るは通常の徘徊 AI が動かす（= 速度が構造的に通常 PE と同一 / §4）。
+	if (EmergeT > 0.f && bEmergeSpout)
 	{
 		using namespace XGearTuning;
-		const float Dt2 = DeltaSeconds;
+		const float Dt2 = FMath::Min(DeltaSeconds, 0.05f);
 		EmergeT -= Dt2;
-		EmergeEaseT = FMath::Min(EmergeEaseT + Dt2, V134::EmergeEaseSec);
-		// 🔴 遷移（カットで現れない = docs/65 §3.2）
-		const float K = FMath::Clamp(EmergeEaseT / FMath::Max(0.01f, V134::EmergeEaseSec), 0.f, 1.f);
-		const float Ease = K * K * (3.f - 2.f * K);
-		if (bEmergeSpout)
+		// 🔴 v161 §1 診断: 0.5s ごとに z / 地表 / 底面補正 / ギャップ / 実移動を出す
 		{
-			// 噴出: 上へ噴き上がり、重力で落ちる。横は**ごく弱い流れ**だけ。
-			EmergeVz -= 980.f * Dt2;
-			const FVector D = EmergeDir * V134::EmergeDriftMps * Ease * Dt2 * M2CM
-			                + FVector(0, 0, EmergeVz * Dt2);
-			AddActorWorldOffset(D, true);
+			const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+			if (DiagEmergeLogT < 0.0) { DiagEmergeLogT = Now; DiagEmergePrevL = GetActorLocation(); }
+			else if (Now - DiagEmergeLogT >= 0.5)
+			{
+				const FVector L1 = GetActorLocation();
+				const float GZ1 = GroundZ(L1.X, L1.Y);
+				const float Off = GroundOffsetCm();
+				const float Gap = L1.Z - (GZ1 + Off);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[EMERGE-Z] %s（%s）噴出 z=%.0f 地表=%.0f 底面補正=%.0f "
+				            "**ギャップ%+.0fcm %s** 0.5s の実移動=%.0fcm 残%.2fs"),
+				       *GetName(), *ModelKey, L1.Z, GZ1, Off, Gap,
+				       (Gap < -15.f) ? TEXT("🔴 埋没") : (Gap > 60.f ? TEXT("空中") : TEXT("✅ 接地")),
+				       FVector::Dist2D(L1, DiagEmergePrevL), EmergeT);
+				DiagEmergeLogT = Now;
+				DiagEmergePrevL = L1;
+			}
+		}
+		// 🔴 重力を強く（落下が速い = 重さが出る）。全て CFG。
+		EmergeVz -= 980.f * V134::EmergeGravityMul * Dt2;
+		FVector L = GetActorLocation();
+		L += (EmergeVxy + FVector(0.f, 0.f, EmergeVz)) * Dt2;
+		const float FloorZ = GroundZ(L.X, L.Y) + GroundOffsetCm();
+		if (L.Z <= FloorZ && EmergeVz < 0.f)
+		{
+			if (EmergeBounces > 0 && EmergeVz < -2.f * M2CM)
+			{
+				// 🔴 弾む（重さが出る）。横は少し殺して転がりに見せる。
+				--EmergeBounces;
+				L.Z = FloorZ;
+				EmergeVz = -EmergeVz * V134::EmergeBounceK;
+				EmergeVxy *= 0.70f;
+				SetActorLocation(L);
+				DiagNoteZ(TEXT("噴出の着地（弾み）"));
+			}
+			else
+			{
+				// 🔴 着地完了 → 接地して**通常の徘徊**へ（カットで止まらない）
+				SetActorLocation(FVector(L.X, L.Y, FloorZ));
+				DiagNoteZ(TEXT("噴出の着地（完了）"));
+				EmergeT = -1.f;
+				EmergeVz = 0.f;
+				EmergeVxy = FVector::ZeroVector;
+				StartWanderOutward(EmergeDir);
+			}
 		}
 		else
 		{
-			// 這い出る: 通常 PE と**同じ速度**でゆっくり外へ（docs の歩行速度を使う）
-			// 🔴 v160 §1 裁定「移動速度は通常 PE と同一」。
-			//   速度は MobSpecs の **VMove**（= 通常の歩行に使う値）から採る。
-			//   ここで別の数値を置くと「出てくる時だけ速い」が再発する。
-			float Mps = 3.0f;
-			for (const FMobSpec& S : MobSpecs)
-			{
-				if (S.Key == ModelKey) { Mps = S.VMove; break; }
-			}
-			AddActorWorldOffset(EmergeDir * Mps * Ease * Dt2 * M2CM, true);
+			SetActorLocation(L);
+			DiagNoteZ(TEXT("噴出の弾道"));
 		}
-		if (EmergeT <= 0.f)
+		if (EmergeT <= 0.f && bEmergeSpout)
 		{
-			// 着地（浮いたまま止めない）。以後は通常の挙動へ戻る。
-			FHitResult Hs;
-			const FVector L0 = GetActorLocation();
-			FCollisionObjectQueryParams OQs(ECC_WorldStatic);
-			if (GetWorld()->LineTraceSingleByObjectType(
-					Hs, L0 + FVector(0, 0, 500.f), L0 - FVector(0, 0, 5000.f), OQs))
-			{
-				SetActorLocation(FVector(L0.X, L0.Y, Hs.Location.Z), false, nullptr,
-				                 ETeleportType::TeleportPhysics);
-			}
+			// 安全弁（空中に取り残さない = Ric「空中で突然消える」の予防）
 			EmergeVz = 0.f;
+			EmergeVxy = FVector::ZeroVector;
+			StartWanderOutward(EmergeDir);
 		}
 	}
-
 	TickMobMotion(DeltaSeconds);   // 🔴 v132 / docs/67 §4
 	// 🔴 v67 対照: ActiveSkel を SK_PHX_01 へ差し替え、**同じ資産が別アクタで写るか**を見る
 	// 🔴 v67 改: **自機の近く（25m 以内）へ来た個体**を差し替える。
@@ -1924,6 +2033,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 			if (const APawn* Pl = PC->GetPawn())
 			{
 				const FVector Fw = Pl->GetActorForwardVector().GetSafeNormal2D();
+				DiagNoteZ(TEXT("v67 診断の引き寄せ"));
 				SetActorLocation(Pl->GetActorLocation() + Fw * 600.f + FVector(0, 0, 120.f),
 				                 false, nullptr, ETeleportType::TeleportPhysics);
 				SetActorRotation((-Fw).Rotation());
@@ -2045,6 +2155,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 		FVector L = GetActorLocation();
 		L.Z += RiseMps * M2CM * Dt;
 		SetActorLocation(L);
+		DiagNoteZ(TEXT("捕獲の浮上（Levitate）"));
 		UpdateLevitateFx();
 		if ((L.Z - LevitateStartZ) / M2CM >= CAP_ScoreLineM)
 		{
@@ -2091,8 +2202,14 @@ void AXGearMob::Tick(float DeltaSeconds)
 			UE_LOG(LogTemp, Log, TEXT("[NET] %s 落下完了 → 中立 Idle（再捕獲可）"), *ModelKey);
 		}
 		SetActorLocation(L);
+		DiagNoteZ(TEXT("撃墜後の落下（bFalling）"));
 		return;
 	}
+	// ══════ 🔴 v161 §2: 噴出中は徘徊 AI を止める ══════
+	//   MoveGround は毎フレーム Z を地表へスナップする（= PE は接地している前提）。
+	//   噴出で空中に居る個体にこれが走ると、弾道の途中で地面へ引き落とされる。
+	//   🔴 浮上（捕獲）と落下は上で処理済みなので、ここで止めても網は効く。
+	if (EmergeT > 0.f && bEmergeSpout) { return; }
 	StateT += Dt;
 	for (int32 i = 0; i < Spec->NumAttacks; ++i)
 	{
@@ -2188,6 +2305,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 			UE_LOG(LogTemp, Warning, TEXT("[CAP-AIR] 解除元=Dead復帰 %s（%s）死後%.1fs"),
 			       *GetName(), *ModelKey, SecondsSinceDeath());
 			SetActorLocation(SpawnLoc);
+			DiagNoteZ(TEXT("巣へ帰還（SpawnLoc へ戻す）"));
 			SetActorHiddenInGame(false);
 			SetActorEnableCollision(true);
 			SetMobState(EMobState::Idle);
@@ -2301,6 +2419,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 							FVector Nudge = GetActorLocation() + Away * 40.f;   // 壁/カプセルから剥がす
 							Nudge.Z = GroundZ(Nudge.X, Nudge.Y) + GroundOffsetCm();
 							SetActorLocation(Nudge);
+							DiagNoteZ(TEXT("詰まり脱出のナッジ"));
 							UE_LOG(LogTemp, Warning,
 							       TEXT("[ACTIVE] %s 詰まり脱出（1.5s 純移動 %.2fm）→ 家方向へ再ターゲット"),
 							       *ModelKey, StepM);

@@ -809,8 +809,17 @@ def main():
         except Exception as _e:   # noqa: BLE001
             print(f"[READY] ⚠ 版の同一性を判定できなかった（{_e}）= 合格にしない", flush=True)
         launch = [ED, UPROJECT, a.map, "-game", "-windowed", "-ResX=1600", "-ResY=900", "-log"]
-        if a.nomenu:
-            launch.append("-ExecCmds=xgear.Shell 0")
+        # 🔴 v161 §1: **この分岐は --exec-extra を黙って捨てていた**（lookdev / smoke に
+        #   しか配線されていなかった）。受け取った旗を黙って無視する経路は docs/13 §12 の
+        #   silent skip そのもので、実害が出た: v161 で `xgear.KingBossNow` を渡したのに
+        #   一度も適用されず、王の刻を前倒しできずに 1 ラン 8 分を無駄にした。
+        #   → ここでも繋ぐ。繋げない状況になったら**黙らず止める**。
+        _ex = ([
+            "xgear.Shell 0"] if a.nomenu else []) + ([a.exec_extra] if a.exec_extra else [])
+        if _ex:
+            launch.append("-ExecCmds=" + ", ".join(_ex))
+            if a.exec_extra:
+                print(f"[READY] --exec-extra を配線: {a.exec_extra}", flush=True)
         subprocess.Popen(launch)
         step(6, f"{a.map.rsplit(chr(47),1)[-1]} 起動（-game 1600x900{' / シェル飛ばし' if a.nomenu else ' / タイトルから'}）。"
                 f"遊んで体感をどうぞ — ログは CC が自読します", True)

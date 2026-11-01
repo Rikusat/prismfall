@@ -2729,12 +2729,22 @@ namespace V134
 	//   ① 這い出る = 自力で口から歩いて出る（速度は**通常 PE と同一**）
 	//   ② 噴出     = 上方へ噴き上がり、滞空してから着地 → 以後は通常の歩行
 	//   🔴 中心から離れる**傾向**は持つが強制しない（中心に残るのも許容 = Ric 明言）。
-	constexpr int32 EmergeSpoutPct   = 35;     // 噴出になる割合[%]（残りは這い出る）
-	constexpr float EmergeSpoutUpMps = 11.f;   // 噴出の初速（**上方のみ**・横の初速は与えない）
-	constexpr float EmergeHangSec    = 1.1f;   // 滞空の目安[s]
-	constexpr float EmergeDriftMps   = 1.6f;   // 噴出中の横流れ（ごく弱い = 射出ではない）
-	constexpr float EmergeCrawlSec   = 2.2f;   // 這い出るのにかける時間[s]
-	constexpr float EmergeEaseSec    = 0.35f;  // 出現 → 出方への遷移（カットで現れない）
+	// ══════ 🔴 v161 §1: 空中消失の計器 ══════
+	constexpr float AirLossAirCm     = 60.f;   // この高さより上を「空中」とみなす
+	constexpr float AirLossJumpCm    = 100.f;  // 1 フレームでこれ以上 Z が飛んだら報告
+	// 🔴 v161 §2/§3 裁定: 滞空を短く・重力を強く・まとまって出る・弾む。
+	//   這い出るは**自前で動かさない**（通常の徘徊 AI に渡す = 速度が構造的に同一）。
+	constexpr int32 EmergeGroupMin   = 2;      // 噴出が**同時に**出る体数の下限
+	constexpr int32 EmergeGroupMax   = 4;      // 同上・上限（1 体ずつにしない）
+	constexpr float EmergeSpoutUpMps = 8.0f;   // 噴出の初速（上方）— 11 → 8（滞空を短く）
+	constexpr float EmergeSpoutOutMps= 6.0f;   // 噴出の**横成分の上限**（着地点を口の真下に固めない）
+	constexpr float EmergeGravityMul = 2.4f;   // 重力の倍率（落下を速くして重さを出す）
+	constexpr float EmergeSpoutMaxSec= 3.0f;   // 安全弁（これを超えたら強制着地）
+	constexpr float EmergeBounceK    = 0.35f;  // 着地の反発係数（弾む）
+	constexpr int32 EmergeBounceMax  = 2;      // 弾む回数の上限
+	constexpr float EmergeWanderMinM = 6.f;    // 出たあと最初に向かう距離の下限[m]
+	constexpr float EmergeWanderMaxM = 18.f;   // 同上・上限
+	constexpr int32 EmergeSpoutPct   = 35;     // 参考値（実際の体数は Group で決まる）
 	constexpr int32 RiftTipLightN    = 4;      // 先端に置く実ライトの数（縁に等間隔）
 	constexpr float RiftTipLm        = 5200.f; // 先端の光の強さ
 	// 🔴 [Q]3 の作法をここにも適用: **半径は「届かせたい距離」から決める**。

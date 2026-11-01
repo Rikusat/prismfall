@@ -55,8 +55,21 @@ public:
 	float   EmergeT = -1.f;       // >0 = 出現中（残り秒）
 	float   EmergeEaseT = 0.f;
 	float   EmergeVz = 0.f;       // 噴出の鉛直速度[cm/s]
+	FVector EmergeVxy = FVector::ZeroVector;   // 噴出の水平速度[cm/s]（弾道の一部）
+	int32   EmergeBounces = 0;    // 残りの弾み回数
 	bool    bEmergeSpout = false; // true = 噴出 / false = 這い出る
 	void BeginEmerge(const FVector& Dir, bool bSpout);
+	// 🔴 v161 §3: 出方が終わったら**通常の徘徊**へ渡す（自前で動かさない）。
+	void StartWanderOutward(const FVector& Dir);
+	// ══════ 🔴 v161 §1: 空中消失を**消える瞬間に**捕まえる（§5.29）══════
+	//   Z を書く全箇所に名札を置き、1 フレームの飛びをその名札ごと報告する。
+	//   名札のない飛び = **クラス外の書き手**（列挙では出てこない経路）。
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	void DiagNoteZ(const TCHAR* Who);
+	float   DiagPrevZ = -1e9f;
+	double  DiagEmergeLogT = -1.0;
+	FVector DiagEmergePrevL = FVector::ZeroVector;
+	bool    bDiagEmergeEver = false;   // 一度でも出方を踏んだ個体か（分母）
 	double BornAtSec = -1.0;
 	int32  FunnelTag = 0;
 	// 🔴 v148 §1: **最接近距離**（掛け金の名指しに使う）。

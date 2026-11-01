@@ -32,7 +32,12 @@ public:
 	int32 RiftWaveNEff() const;       // 🔴 v143 §0: 1 波あたり（総流量から導く）
 	// 🔴 v145 §1: 漏斗
 	TArray<TWeakObjectPtr<class AXGearMob>> FunnelAll;
-	float KingHourBeganAtSec = 1e9f;   // 🔴 v146 §0: 掃討の境界（誕生時刻と比べる）
+	// 🔴 v161 §1（実測で名指し）: **float だったのが空中消失の原因**。
+	//   BornAtSec は double。GetTimeSeconds() の値を float に縮めると**切り上がる**ので、
+	//   境界 70.0065 > 誕生 70.0065（同一フレーム）となり、亜空間の第 1 波が
+	//   「王の刻より前に生まれた」と判定されて毎回全滅していた（実測 差=-0.0000）。
+	//   🔴 誕生時刻と**同じ型**で持つ。ε では直さない（型を揃えれば丸めは起きない）。
+	double KingHourBeganAtSec = 1e9;   // 🔴 v146 §0: 掃討の境界（誕生時刻と比べる）
 	UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> RiftTipLights;  // 🔴 v156 §1
 	bool bSoloApplied = false;   // 🔴 v153 撮影用
 	float RiftScrLogT = 0.f;     // 🔴 v150 §3: 框の実測

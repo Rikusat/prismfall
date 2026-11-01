@@ -5640,14 +5640,14 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 			}
 		}
 		KingBoss = AXGearKing::SpawnKing(GetWorld(), Center);
+		// 🔴 v161 §1: 境界は**掃討より先に**固定する（掃討は境界を見て判定するので、
+		//   後から入れると初回の掃討だけ境界 1e9 = 全部掃く、で走ってしまう）。
+		KingHourBeganAtSec = GetWorld()->GetTimeSeconds();
 		KingBanish();
 		// テスト（KingBossNow 前倒し）時は封鎖を併存させ、[Q]2 外側視線を測れるようにする。
 		//   65m = 機体が内/外に混在する測定用半径（本番の最小 36m だと殆どが外側で OFF/ON 差が出ない）。
 		if (GXGearKingBossNow > 0.f) { bRingActive = true; RingRadiusM = 65.f; }
 		if (AXGearKingLid* L = LidActor.Get()) { L->SetForceOpen(true); }   // 蓋が全開 = 降臨の穴
-		// 🔴 v146 §0: 掃討の境界を**ここで固定する**（王の刻の開始 = 降臨の瞬間）。
-		//   以降に生まれた個体（= 亜空間の PE）は掃討の対象外になる。
-		KingHourBeganAtSec = GetWorld()->GetTimeSeconds();
 		Announce(3, TEXT("王が降りた"));
 		// 🔴 v62-13 §2（Ric 実走裁定）: **1 回目（降臨の告知）の注視カメラは撤廃**。
 		//   理由 = 降臨の瞬間、王はまだ高空（180m）に居て、向きを変えても**小さくしか写らない**
@@ -6345,6 +6345,8 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	const int32 NPer = RiftWaveNEff();
 	int32 GoldSpawned = 0;
 	int32 NSpout = 0, NCrawl = 0;   // 🔴 v160 §1: 出方の内訳
+	// 🔴 v161 §2: 噴出の枠数（2〜4）= **同時に吐き出される体数**
+	const int32 NSpoutQuota = FMath::RandRange(V134::EmergeGroupMin, V134::EmergeGroupMax);
 	for (int32 i = 0; i < NPer; ++i)
 	{
 		const float Ang = 2.f * PI * float(i) / float(FMath::Max(1, NPer))
@@ -6395,8 +6397,11 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			// 🔴 v160 §1: **射出は撤回**。出方を 2 種から選ぶ（這い出る / 噴出）。
 			//   🔴 種別も位置も個体ごとにばらける = 場所と時刻が読めない。
 			{
+				// 🔴 v161 §2: **まとまって出る**（2〜4 体が同時に噴出）。
+				//   v160 は個体ごとに 35% を振っていたので 1 体ずつ散発的に出ていた。
+				//   波の頭で噴出の枠数を決め、その枠に入った個体だけ噴出にする。
 				const FVector Out = (L - C).GetSafeNormal2D();
-				const bool bSpout = (FMath::RandRange(0, 99) < V134::EmergeSpoutPct);
+				const bool bSpout = (i < NSpoutQuota);
 				M->BeginEmerge(Out.IsNearlyZero() ? FVector(1, 0, 0) : Out, bSpout);
 				++(bSpout ? NSpout : NCrawl);
 			}
@@ -6417,8 +6422,10 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	       (GXGearRiftSentryPct >= 0) ? GXGearRiftSentryPct : V143::RiftSentryPct,
 	       GoldSpawned);
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[EMERGE] 出方の内訳 — 這い出る **%d** / 噴出 **%d**（混合比 %d%% / 射出なし）"),
-	       NCrawl, NSpout, V134::EmergeSpoutPct);
+	       TEXT("[EMERGE] 出方の内訳 — 這い出る **%d** / 噴出 **%d**"
+	            "（噴出は**同時に %d 体**＝まとまって出る / 射出なし / 重力×%.1f / 初速 上%.0f 横≤%.0fm/s）"),
+	       NCrawl, NSpout, NSpoutQuota, V134::EmergeGravityMul,
+	       V134::EmergeSpoutUpMps, V134::EmergeSpoutOutMps);
 
 	// 🔴 v138: **メッシュだけ**を隠す対照（光は残す）。
 	//   v137 の対照は「メッシュ + 光」を同時に切っており、
@@ -6870,10 +6877,31 @@ void AXGearF1GameMode::KingBanish()
 		//   🔴 可変のタグで除外しない（タグは落ちる = §5.28）。
 		//      **誕生時刻は不変**なので偽れない。全個体が BeginPlay で必ず持つ。
 		//   ⚪ 意味も通る: 亜空間は**王が開けた穴**なので、王が自分で消すのは筋が通らない。
-		if (M->BornAtSec >= 0.0 && M->BornAtSec >= double(KingHourBeganAtSec))
+		if (M->BornAtSec >= 0.0 && M->BornAtSec >= KingHourBeganAtSec)
 		{
 			++NKept;
 			continue;
+		}
+		// 🔴 v161 §1: **掃かれる個体の 2 つの数を、掃く瞬間に出す**（§5.29）。
+		//   v146 は「誕生時刻は不変なので偽れない」と書いたが、**比べている相手**が
+		//   正しいかは測っていなかった。どちらが原因かは推測しない = 両方印字する。
+		// 🔴 v161: 上限 12 を**初回の掃討（場を空にする正常動作）に食われて**
+		//   測りたい亜空間の個体が 1 件も出なかった。件数で絞るのではなく
+		//   **対象で絞る**（= 出方を踏んだ個体 = 亜空間から出た個体だけ）。
+		if (bKingReign && M->bDiagEmergeEver)
+		{
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[SWEEP-WHY] 🔴 掃く %s（%s）BornAtSec=%.4f / 境界=%.4f / 差=%+.4f"
+				            " ｜ 出方=%s 残%.2fs ｜ 判定=%s"),
+				       *M->GetName(), *M->ModelKey, M->BornAtSec,
+				       KingHourBeganAtSec, M->BornAtSec - KingHourBeganAtSec,
+				       M->EmergeT > 0.f ? (M->bEmergeSpout ? TEXT("噴出") : TEXT("這い出る"))
+				                        : TEXT("出方なし"),
+				       FMath::Max(0.f, M->EmergeT),
+				       (M->BornAtSec < 0.0) ? TEXT("🔴 **誕生時刻が未設定(-1)**")
+				                            : TEXT("🔴 **境界より前に生まれたと判定**"));
+			}
 		}
 		AXGearShardBurst::SpawnBurst(GetWorld(), M->GetActorLocation() + FVector(0, 0, 80.f),
 		                             FLinearColor(1.4f, 1.9f, 2.4f), 0.4f);
@@ -6911,7 +6939,7 @@ void AXGearF1GameMode::KingBanish()
 	{
 		XGearData::FRec(TEXT("sweep"))
 			.Add(TEXT("swept"), NPe).Add(TEXT("kept"), NKept)
-			.Add(TEXT("boundary"), KingHourBeganAtSec).Emit();
+			.Add(TEXT("boundary"), float(KingHourBeganAtSec)).Emit();
 	}
 	if (NPe > 0 || NGuard > 0)
 	{
