@@ -1733,6 +1733,40 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	//   （docs/66「試合には入らない / セッション時計は保留」）、試合の時刻で待つと
 	//   確認部屋のランでは永久に火が点かない = これこそが「未測定 3 件」の正体。
 	//   ゲートの証拠は**どのラン構成でも**出ること。実時間で待つ。
+	// ══════ 🔴 v166 §1: 名簿の両側（docs/72 §1）══════
+	//   ① 能力が**同一**であること（撤廃できたか）
+	//   ② 識別が**壊れていない**こと（機体が別々か = 誰が誰か分かるか）
+	//   🔴 ②を測らずに①だけ測ると、「全員が同じ見た目」でも合格してしまう。
+	if (!bRosterChecked && GetWorld()->GetTimeSeconds() > 6.f)
+	{
+		bRosterChecked = true;
+		TSet<int32> Seen;
+		TSet<FString> Colors;
+		int32 NPawn = 0;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			const AXGearPawn* P = *It;
+			if (!P) { continue; }
+			++NPawn;
+			Seen.Add(P->ProfileIdx);
+			Colors.Add(P->GetTintColor().ToString());
+			// 🔴 v166: 推測で直さない。1 機ずつ出す（profile と実際の色）
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[ROSTER9] 個体 %s profile=%d(%s) 色=%s %s"),
+			       *P->GetName(), P->ProfileIdx,
+			       *XGearProfiles::Get(P->ProfileIdx).Name,
+			       *P->GetTintColor().ToString(),
+			       P->IsPlayerControlled() ? TEXT("= 自機") : TEXT(""));
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ROSTER9] 🔴 v166 名簿: 機体 **%d 機**（設計 %d = bot %d + 自機 1）"
+		            " ｜ 識別: 別プロファイル **%d 種** / 機体色 **%d 種**"
+		            " ｜ %s"),
+		       NPawn, F1RoamBotCount + 1, F1RoamBotCount, Seen.Num(), Colors.Num(),
+		       (NPawn == F1RoamBotCount + 1 && Seen.Num() == NPawn && Colors.Num() == NPawn)
+		           ? TEXT("ALL PASS（9 機 = 9 人 / 全員が別の見え）")
+		           : TEXT("🔴 FAIL 識別が壊れている（同じ見えの機体がある）"));
+	}
 	if (!bFeatAxisTreeChecked && GetWorld()->GetTimeSeconds() > 3.f)
 	{
 		bFeatAxisTreeChecked = true;

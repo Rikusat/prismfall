@@ -41,6 +41,8 @@ namespace XGearProfiles
 }
 
 // 🔴 v42.2 BallFix（球体是正 A+B）: 前照灯ブルーム抑制。0=OFF(v42.1 完全復帰)/1〜3。機体・PE で共用。
+// 🔴 v166 §1: 機体ごとの色相（識別子 / 登録簿 N に追随）
+FLinearColor XGearGearHue(int32 Idx);
 int32 XGearBallFixStage();
 // 基準(強度lm, 外コーン°, 光条) を段階適用後の値へ（コーンを絞って on-axis 照度を保つ）。0 なら素通り。
 void XGearBallFixHeadlight(float& InOutLm, float& InOutOuterDeg, float& InOutVol);

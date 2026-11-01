@@ -1178,7 +1178,14 @@ void AXGearPawn::BeginPlay()
 	}
 	else
 	{
-		ApplyProfile(ProfileIdx, TEXT("開始/リスポーン"));
+		// 🔴 v166 §1: 自機の機体が bot と**衝突していた**（実測: 自機 4 = Pawn_5 と同じ
+		//   VANGUARD → 9 機なのに別プロファイル 8 種）。
+		//   bot は 0..N-2 を巡回で取るので、自機は**最後の 1 枠**を取れば必ず重ならない。
+		//   docs/72 §1「機体は自動割り当て」= 自機も選ばない。
+		extern int32 GXGearGearUniform;
+		const int32 Want = (GXGearGearUniform != 0)
+			? (XGearProfiles::Num() - 1) : ProfileIdx;
+		ApplyProfile(Want, TEXT("開始/リスポーン（v166 自動割当）"));
 	}
 	// v34 §5 不具合38: 初期スポーンにも spawn 免疫を適用（従来はリスポーンのみ = 非対称。
 	// 開始直後の「全員が最遅」を捕食選定が即処刑していた）+ 年齢フィルタの基準時刻
@@ -1477,6 +1484,16 @@ FXGearClashParty AXGearPawn::MakeParty() const
 
 void AXGearPawn::Tick(float DeltaSeconds)
 {
+	// ══════ 🔴 v166 §1: 識別色は**毎 tick で保つ**（docs/72 §1.2）══════
+	//   イベント（生成時 / ApplyProfile 時）で塗る実装は**塗り残した** —
+	//   実測で 9 機中 1 機しか色が変わらなかった（ライトの生成順と代入順が噛み合わない）。
+	//   🔴 「いつ塗るか」を考えるより、**常に正しい値である**ようにする方が壊れない。
+	//      賞金首など一時的な塗り替えは、その後の分岐が上書きするので干渉しない。
+	if (UnderGlow && !IsPlayerControlled() && !bBounty)
+	{
+		const FColor Want = XGearGearHue(ProfileIdx).ToFColor(true);
+		if (UnderGlow->GetLightColor() != Want) { UnderGlow->SetLightColor(Want); }
+	}
 	// v27 ダッシュ較正リグ（docs/18 §4.1b-5）: 予告への反応（遅延つき）を無人で再現する
 	if (GXGearDashEscapeTest && !bWindupDashDone
 	    && GetWorld()->GetTimeSeconds() >= WindupReactAt)
@@ -3140,9 +3157,42 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				       P.Shot, ProfileShotMul(P.Shot), P.Speed + P.Net + P.Shot);
 			}
 			ProfileIdx = Save;
-			UE_LOG(LogTemp, Warning,
-			       TEXT("[PROFILE] A/B 判定: 3 軸が実効値へ到達（速度=VMaxEff / ネット=Lv 上限 / 射撃=KB）"
-			            "・合計は全機体で 9（配分のみ差 = 原則1 と両立）"));
+			extern int32 GXGearGearUniform;   // 🔴 v166 §1（定義は下方）
+			// ══════ 🔴 v166 §1: ゲートを**反転**する（docs/72 §1.4）══════
+			//   旧: 「9 機それぞれの値が実効値へ届く」（配分の差を主張する検査）
+			//   新: 🔴 **「9 機が同一であること」**（差が 0 であることを主張する検査）
+			//   🔴 反転しないと、正しい実装（全機同一）で ❌ が出続ける（docs/56 §5.40）。
+			{
+				float V0 = -1.f, KB0 = -1.f;
+				int32 Lv0 = -1, NDiff = 0;
+				FString Worst;
+				for (int32 i = 0; i < XGearProfiles::Num(); ++i)
+				{
+					ProfileIdx = i;
+					const float V = VMaxEff();
+					const int32 Lv = ProfileNetCapLv();
+					const float KB = ProfileShotMul(ProfileShotAxis());
+					if (i == 0) { V0 = V; Lv0 = Lv; KB0 = KB; }
+					else if (!FMath::IsNearlyEqual(V, V0, 0.01f) || Lv != Lv0
+					         || !FMath::IsNearlyEqual(KB, KB0, 0.01f))
+					{
+						++NDiff;
+						if (Worst.IsEmpty())
+						{
+							Worst = FString::Printf(TEXT("%s(V %.2f/Lv %d/KB %.2f)"),
+							                        *XGearProfiles::Get(i).Name, V, Lv, KB);
+						}
+					}
+				}
+				ProfileIdx = Save;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[PROFILE] 🔴 v166 同一性ゲート: %d 機 / 基準 V %.2fm/s・Lv %d・KB ×%.2f"
+				            " ｜ 食い違い **%d 件**（0 が条件）%s%s ｜ 一様=%d %s"),
+				       XGearProfiles::Num(), V0, Lv0, KB0, NDiff,
+				       Worst.IsEmpty() ? TEXT("") : TEXT(" 例 "), *Worst,
+				       GXGearGearUniform,
+				       NDiff == 0 ? TEXT(" ALL PASS") : TEXT(" FAIL 能力差が残っている"));
+			}
 		}
 	}
 	// ---- 🔴 v40 §0 リグ: 実キー経路の切断点特定（決定論的事実 = キー同値・入力モード・フォーカス）----
@@ -6291,8 +6341,12 @@ void AXGearPawn::SetBounty(bool bOn)
 	// BOUNTY_GlowMul を掛ける — ここでは色だけを塗り替える（thrall 紫化と同じ流儀）
 	if (UnderGlow)
 	{
-		const FLinearColor Faction = IsPlayerControlled() ? FLinearColor(0.25f, 0.55f, 2.0f)
-		                                                  : FLinearColor(2.0f, 0.28f, 0.22f);
+		// 🔴 v166 §1: ここが**識別色を上書きしていた 2 つ目の書き手**。
+		//   同じ事実（機体色）を 2 箇所に書いていたので、片方を直しても塗り戻されていた
+		//   （docs/56 §3-M）。読み口を 1 本にする。
+		const FLinearColor Faction = IsPlayerControlled()
+			? FLinearColor(0.25f, 0.55f, 2.0f)
+			: XGearGearHue(ProfileIdx);
 		UnderGlow->SetLightColor((bOn ? FLinearColor(1.0f, 0.78f, 0.18f) : Faction).ToFColor(true));
 	}
 }
@@ -6654,8 +6708,17 @@ void AXGearPawn::SetupVisualV8()
 		return;
 	}
 	bVisualResolved = true;
-	const FLinearColor Faction = bPlayer ? FLinearColor(0.25f, 0.55f, 2.0f)    // 自機 = 青
-	                                     : FLinearColor(2.0f, 0.28f, 0.22f);   // 敵機 = 赤（docs/21 §2c-8）
+	// ══════ 🔴 v166 §1（docs/72 §1.2）: 機体色は**プレイヤーの識別子** ══════
+	//   実測で壊れていた: 9 機に対し**機体色は 3 種**しか無かった（自機=青 / 敵機=赤 の二値）。
+	//   それでは「誰が誰か分からなくなる」= 能力差を撤廃した目的そのものが達成されない。
+	//   🔴 自機は**青のまま**（一瞬で自分を見つける読みは壊さない）。
+	//      残り 8 機に**別々の色相**を割り当てる（既にフォックスハウンドが
+	//      「誰の狐か」を機体色で示している作法を全体へ = docs/72 §1.2）。
+	//   ⚠ docs/21 §2c-8「敵機 = 赤」と衝突する。9 人 FFA では 8/9 が赤 = 情報 0 なので
+	//      本モードでは識別子を優先した。赤は 8 色のうちの 1 つとして残る。[Q] で上げる。
+	const FLinearColor Faction = bPlayer
+		? FLinearColor(0.25f, 0.55f, 2.0f)                 // 自機 = 青（不変）
+		: XGearGearHue(ProfileIdx);                        // 他機 = 機体ごとの色相
 	// §2c-5 アンダーグロー: 「暗いのに読める」の主装置（床反射とセットで輪郭を裏打ちする）
 	UnderGlow = NewObject<UPointLightComponent>(this, TEXT("UnderGlow"));
 	UnderGlow->SetupAttachment(RootComponent);
@@ -8504,14 +8567,51 @@ float AXGearPawn::NetRiseMps() const
 }
 
 // ---- 🔴 v40 §2 機体トレードオフ profile ------------------------------------------------
-int32 AXGearPawn::ProfileSpeedAxis() const { return XGearProfiles::Get(ProfileIdx).Speed; }
-int32 AXGearPawn::ProfileNetAxis() const   { return XGearProfiles::Get(ProfileIdx).Net; }
-int32 AXGearPawn::ProfileShotAxis() const  { return XGearProfiles::Get(ProfileIdx).Shot; }
+// ══════ 🔴 v166 §1（docs/72 §1）: PRISMFALL では**機体の能力差を撤廃**する ══════
+//   Ric 原文: 「各能力値の差を設けるシステムは不整合」「機体は自動的に割り当て」。
+//   🔴 核心 = **機体はプレイヤーの識別子**。全員が強い機体に偏れば誰が誰か分からなくなる。
+//
+//   🔴 ここが**唯一の門**。3 軸の実効値は全てこの 3 関数から導かれるので、
+//      ここで揃えれば下流（VMaxEff / ネット Lv 上限 / 射撃 KB / 弾倉 / bot の性格）は
+//      自動的に同一になる。消費側を 1 つずつ直すと必ず拾い漏れる（docs/56 §3-M）。
+//   🔴 registry（gear_profiles.txt）は**消さない**。他モードでは機体固有値が残る
+//      （docs/72 §1.4）ので `xgear.GearUniform 0` で元の配分へ戻せる。
+int32 GXGearGearUniform = 1;
+static FAutoConsoleVariableRef CVarXGearGearUniform(
+	TEXT("xgear.GearUniform"), GXGearGearUniform,
+	TEXT("v166 §1: PRISMFALL = 機体の能力差を撤廃（1=全機同一 / 0=registry の配分）"));
+
+// 同一時の値 = BALANCE の 3/3/3（合計 9 の規約を保ったまま、配分の差だけを消す）
+static constexpr int32 XGEAR_UNIFORM_AXIS = 3;
+
+int32 AXGearPawn::ProfileSpeedAxis() const
+{
+	return (GXGearGearUniform != 0) ? XGEAR_UNIFORM_AXIS
+	                                : XGearProfiles::Get(ProfileIdx).Speed;
+}
+int32 AXGearPawn::ProfileNetAxis() const
+{
+	return (GXGearGearUniform != 0) ? XGEAR_UNIFORM_AXIS
+	                                : XGearProfiles::Get(ProfileIdx).Net;
+}
+int32 AXGearPawn::ProfileShotAxis() const
+{
+	return (GXGearGearUniform != 0) ? XGEAR_UNIFORM_AXIS
+	                                : XGearProfiles::Get(ProfileIdx).Shot;
+}
 int32 AXGearPawn::ProfileNetCapLv() const  { return ProfileNetCap(ProfileNetAxis()); }
 
 void AXGearPawn::ApplyProfile(int32 Idx, const TCHAR* Why)
 {
 	ProfileIdx = FMath::Clamp(Idx, 0, XGearProfiles::Num() - 1);
+	// ══════ 🔴 v166 §1: 機体が決まった**その場で**識別色を塗り直す ══════
+	//   ライトは生成時に作られるが、ProfileIdx が入るのは**その後**なので、
+	//   生成時に色を決めると全機が同じ色になる（実測: 9 機で色 3 種しか無かった）。
+	//   = 「在る」と「正しい値が入っている」は別（docs/56 §1b）。
+	if (UnderGlow && !IsPlayerControlled())
+	{
+		UnderGlow->SetLightColor(XGearGearHue(ProfileIdx).ToFColor(true));
+	}
 	// 選択時は evo・ネット Lv をリセット（性能持ち越しなし = §3c / docs/26 Q5 M-1 と両立）
 	EvoStage = 1;
 	OrbCount = 0;
@@ -9029,14 +9129,29 @@ void AXGearPawn::StartHitFlash()
 	PL->SetIntensity(FMath::Max(HitFlashOrig, 1.f) * VIS_LockBoostMul);
 }
 
+// 🔴 v166 §1: 機体ごとの色相。**件数をべた書きしない**（登録簿 N に追随）。
+//   色相環を N 等分するので、機体が増えても必ず別の色になる（docs/65 §1.2 増加耐性）。
+//   自機の青（約 220°）は避けるため、開始位置をずらして配る。
+FLinearColor XGearGearHue(int32 Idx)
+{
+	const int32 N = FMath::Max(1, XGearProfiles::Num());
+	const float Hue = FMath::Fmod(18.f + 360.f * float(Idx % N) / float(N), 360.f);
+	FLinearColor C = FLinearColor::MakeFromHSV8(
+		uint8(Hue / 360.f * 255.f), 200, 255);
+	// 🔴 v166: ここで ×2 すると ToFColor(true) で 255 に飽和し、**別の色相が同じ値へ潰れる**
+	//   （実測: 9 機で色 7 種にしかならなかった）。明るさはライトの Intensity が持つので、
+	//   色は色相のまま返す。
+	return C;
+}
+
 FLinearColor AXGearPawn::GetTintColor() const
 {
-	FLinearColor Col(0.25f, 0.55f, 2.0f);
-	if (UPointLightComponent* PL = FindComponentByClass<UPointLightComponent>())
-	{
-		Col = PL->GetLightColor();
-	}
-	return Col;
+	// 🔴 v166 §1: **UnderGlow を名指しで読む**。
+	//   旧実装は FindComponentByClass で「最初に見つかった点光源」を返していたため、
+	//   前照灯など別のライトを拾い、9 機あるのに**色が 3 種**としか測れなかった
+	//   （識別の検査が、識別子でないものを見ていた）。
+	if (UnderGlow) { return UnderGlow->GetLightColor(); }
+	return FLinearColor(0.25f, 0.55f, 2.0f);
 }
 
 UStaticMesh* AXGearPawn::PreviewBodyMesh() const

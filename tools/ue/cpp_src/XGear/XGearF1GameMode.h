@@ -394,6 +394,7 @@ private:
 	void TickMarkShot(float Dt);
 	double MarkShotT0 = -1.0;
 	int32  MarkShotPhase = 0;
+	bool bRosterChecked = false;   // 🔴 v166 §1: 名簿の両側（同一性 / 識別）
 	bool bFeatAxisTreeChecked = false;   // 🔴 v164 §2: 円盤軸 / ツリーの証拠を 1 回出す
 	bool bItemsRestoreDone = false;   // 🔴 v162 §2a: CFG で戻すときの一度きりの配置
 	double RiftPxT0 = -1.0;

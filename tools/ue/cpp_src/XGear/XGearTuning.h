@@ -201,7 +201,10 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// ポイントエネミー（tier: HP / 撃破時クリスタル drop 数 / FakeRPMn）
 	constexpr float F1EnemyRespawnSec  = 45.f;
 	// 配置数（07 の CFG ミラー。価値テーブル = docs/16 §3.2）
-	constexpr int32 F1RoamBotCount     = 6;      // 中立を徘徊するソロモード機体（暫定解釈 = AI 機体群）
+	// 🔴 v166 §1（docs/72 §1）: **最大 9 人**。bot 8 + 自機 1 = 9。
+	//   🔴 9 機あるのは最大 9 人だから（docs/72 §1.2）。この対応を崩さない。
+	//   7 → 9 の増加耐性は HUD・順位表・レーダーで確認する（docs/65 §1.2）。
+	constexpr int32 F1RoamBotCount     = 8;      // 中立を徘徊するソロモード機体（AI 機体群）
 	constexpr float F1RoamRadiusM      = 150.f;
 
 	// ================= docs/18 HANDLING 節（v7.0 / bHandlingV2 で隔離） =================
