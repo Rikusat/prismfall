@@ -1590,6 +1590,7 @@ void AXGearMob::BeginEmerge(const FVector& Dir, bool bSpout)
 	bEmergeSpout = bSpout;
 	bDiagEmergeEver = true;   // 🔴 v161 §1: 亜空間の個体であることの印（診断の対象絞り）
 	EmergeHasteT = V134::EmergeHasteSec;   // 🔴 v166 §2
+	EmergeAgeT = 0.f;   // 🔴 v168 §2: 出現からの経過
 	EmergeEaseT = 0.f;
 	if (!bSpout)
 	{
@@ -1924,6 +1925,24 @@ void AXGearMob::TickKingDropAura(float Dt)
 
 void AXGearMob::Tick(float DeltaSeconds)
 {
+	// 🔴 v168 §2: 出現からの経過を数え、**既定の齢**で口からの距離を 1 回記録する。
+	if (EmergeAgeT >= 0.f && !bDistSampled)
+	{
+		using namespace XGearTuning;
+		EmergeAgeT += DeltaSeconds;
+		if (EmergeAgeT >= V134::DistSampleSec)
+		{
+			bDistSampled = true;
+			if (const AXGearF1GameMode* G = AXGearF1GameMode::Get(GetWorld()))
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[RIFT-AGE] 出現から %.0fs: 口から **%.1fm**（%s）"),
+				       V134::DistSampleSec,
+				       FVector::Dist2D(GetActorLocation(), G->GetRiftCenterW()) / M2CM,
+				       bEmergeSpout ? TEXT("噴出") : TEXT("這い出る"));
+			}
+		}
+	}
 	// ══════ 🔴 v161 §2: 噴出の弾道（這い出るは Tick で何もしない）══════
 	//   🔴 這い出るは通常の徘徊 AI が動かす（= 速度が構造的に通常 PE と同一 / §4）。
 	if (EmergeT > 0.f && bEmergeSpout)

@@ -5921,6 +5921,36 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		if (AXGearKing* K = KingBoss.Get()) { K->BeginReturn(); }
 		ReportFunnel(TEXT("王の帰還（王の刻の締め）"));   // 🔴 v145 §1
 		ReportFunnelSplit(TEXT("王の帰還"));   // 🔴 v165 §1: 母集団別
+		// ══════ 🔴 v168 §2: **試合で散布が効いているか**を口からの距離で測る ══════
+		//   中央が大きければ「動いている・量が足りない」/ 小さければ「窓が効いていない」。
+		//   処置が正反対になるので、**測ってから直す**。
+		{
+			TArray<float> Ds;
+			for (TActorIterator<AXGearMob> Mi(GetWorld()); Mi; ++Mi)
+			{
+				const AXGearMob* M = *Mi;
+				if (!M || M->FunnelTag != 2 || !M->bDiagEmergeEver) { continue; }
+				Ds.Add(FVector::Dist2D(M->GetActorLocation(), RiftCenterW) / M2CM);
+			}
+			Ds.Sort();
+			if (Ds.Num() > 0)
+			{
+				auto Q = [&](float F) { return Ds[FMath::Clamp(int32(F * (Ds.Num() - 1)), 0, Ds.Num() - 1)]; };
+				int32 NNear = 0;
+				for (float D : Ds) { if (D <= 10.f) { ++NNear; } }
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[RIFT-DIST] 🔴 口からの距離（王の刻の個体 **%d 体**）: "
+				            "中央 **%.1fm** ｜ 最小 %.1f / 25%% %.1f / 75%% %.1f / 最大 %.1f "
+				            "｜ 10m 以内 **%d 体（%.0f%%）** ｜ 口の半径 %.0fm"),
+				       Ds.Num(), Q(0.5f), Ds[0], Q(0.25f), Q(0.75f), Ds.Last(),
+				       NNear, 100.f * NNear / Ds.Num(), V134::RiftRadiusM);
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[RIFT-DIST] 🔴 対象 0 体 — 測れていない（空振りで合格にしない）"));
+			}
+		}
 		XGearNetFunnel::Report(TEXT("王の帰還（網の漏斗）"));   // 🔴 v159 §1
 		if (AXGearKingLid* L = LidActor.Get()) { L->SetForceOpen(false); }
 	}

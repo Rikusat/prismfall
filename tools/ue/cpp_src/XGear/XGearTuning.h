@@ -2742,6 +2742,7 @@ namespace V134
 	//   ⚠ bActivePE そのものは**立てない**。あれは速度だけでなく
 	//      ①得点 ×1.5（V52::ActiveScoreMul）②スケルタル差し替え + バルーン を伴うため、
 	//      「見えは変えない・速度だけ」（本版の指示）に反する。副作用は報告済み。
+	constexpr float DistSampleSec    = 8.0f;   // 🔴 v168 §2: 出現から何秒後の距離を測るか
 	constexpr float EmergeHasteSec   = 6.0f;   // 出現直後に活動速度で動く時間[s]
 	// 🔴 v167 §2: **速度は上限であって命令ではない。**式だけでは動かなかった（中央 0.11m/s）。
 	//   出現直後は「外へ向かう目標を持ち続ける」= 意思を与える。
@@ -2751,9 +2752,12 @@ namespace V134
 	constexpr float EmergeStepMaxM   = 22.f;   // 同上・上限
 	constexpr int32 EmergeGroupMin   = 2;      // 噴出が**同時に**出る体数の下限
 	constexpr int32 EmergeGroupMax   = 4;      // 同上・上限（1 体ずつにしない）
-	constexpr float EmergeSpoutUpMps = 8.0f;   // 噴出の初速（上方）— 11 → 8（滞空を短く）
+	// 🔴 v168 §2（Ric 裁定）: **滞空時間ではなく「高さ」と「落下速度」で重さを出す**。
+	//   初速 ↑ かつ 重力 ↑↑ にすると、高く上がって**速く落ちる** = 重い。
+	//   （初速だけ下げると「低くてふわっと」になり、軽く見えるのが v167 までの形）
+	constexpr float EmergeSpoutUpMps = 13.0f;  // 噴出の初速（上方）8 → 13（高く上げる）
 	constexpr float EmergeSpoutOutMps= 6.0f;   // 噴出の**横成分の上限**（着地点を口の真下に固めない）
-	constexpr float EmergeGravityMul = 2.4f;   // 重力の倍率（落下を速くして重さを出す）
+	constexpr float EmergeGravityMul = 4.2f;   // 重力の倍率 2.4 → 4.2（落下を速く = 重い）
 	constexpr float EmergeSpoutMaxSec= 3.0f;   // 安全弁（これを超えたら強制着地）
 	constexpr float EmergeBounceK    = 0.35f;  // 着地の反発係数（弾む）
 	constexpr int32 EmergeBounceMax  = 2;      // 弾む回数の上限

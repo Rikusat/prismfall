@@ -54,6 +54,11 @@ public:
 	FVector EmergeDir = FVector::ZeroVector;
 	float   EmergeT = -1.f;       // >0 = 出現中（残り秒）
 	float   EmergeEaseT = 0.f;
+	// 🔴 v168 §2: **出現から一定秒後**の口からの距離を 1 回だけ記録する。
+	//   終了時の一括スナップショットだと、直前に湧いた個体が混ざって中央値が下がる
+	//   （= 問いは「N 秒後にどこに居るか」なのに「今どこに居るか」を測っていた）。
+	float   EmergeAgeT = -1.f;
+	bool    bDistSampled = false;
 	float   EmergeHasteT = 0.f;   // 🔴 v166 §2: >0 = 出現直後の活動速度（見えは変えない）
 	float   EmergeVz = 0.f;       // 噴出の鉛直速度[cm/s]
 	FVector EmergeVxy = FVector::ZeroVector;   // 噴出の水平速度[cm/s]（弾道の一部）
