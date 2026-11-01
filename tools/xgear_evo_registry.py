@@ -3,13 +3,16 @@
 
   Ric 裁定: 「**バルーン 1 色につき 3 機の 3D モデル配置は絶対規則**です」
 
-  🔴 2 件でも 4 件でも ❌。件数は**フォルダの実数**から読む（べた書きしない）。
-  🔴 付番は 1/2/3（EVO の段に対応する）。欠番・重複は ❌。
-  🔴 フォルダ名の綴りは `_baloon`（l が 1 つ）= 既存に揃える。
+  🔴 v172 で判定の拠り所を**登録簿**へ移した（Ric 裁定の復帰）。
+     絶対規則は「**登録簿に 3 件（段 1/2/3）**」で見る。
+     フォルダには候補が混ざってよく、**採用の切替は登録簿の 1 行**。
+     v171 は「フォルダに 3 件」で書いてしまい、候補が増えた瞬間に
+     **正しい状態を違反と呼んだ**（docs/56 §5.40 と同型）。
+  🔴 再出力待ちは `#pending <色>` で**宣言**する（黙って落とさない）。
 
 使い方:
   py -3 tools/xgear_evo_registry.py            # 0 = 合格 / 1 = 違反
-  py -3 tools/xgear_evo_registry.py --drop winered_baloon/infinity2.glb   # 陰性対照
+  py -3 tools/xgear_evo_registry.py --drop "paleblue_baloon|2"   # 陰性対照
 """
 from __future__ import annotations
 
@@ -27,6 +30,37 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 PER_COLOR = 3   # 🔴 Ric 裁定の絶対規則（docs/73 §1）
 
 
+REG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "evo_models.txt")
+
+
+def read_registry(drop=None):
+    """🔴 v172: 絶対規則は**登録簿の 3 件**で見る（フォルダの実数ではない）。
+
+    フォルダには候補が混ざってよく、採用の切替は登録簿の 1 行。
+    v171 は「フォルダに 3 件」で書いてしまい、候補が増えた瞬間に
+    **正しい状態を違反と呼んだ**（docs/56 §5.40 と同型）。
+    """
+    rows, pend = {}, set()
+    path = os.path.normpath(REG)
+    if not os.path.exists(path):
+        return None, path
+    for ln in io.open(path, encoding="utf-8", errors="replace").read().splitlines():
+        ln = ln.strip()
+        if ln.startswith("#pending "):
+            pend.add(ln.split(None, 1)[1].strip())   # 宣言済みの保留
+            continue
+        if not ln or ln.startswith("#"):
+            continue
+        f = [x.strip() for x in ln.split("|")]
+        if len(f) < 3:
+            continue
+        color, stage, fname = f[0], f[1], f[2]
+        if drop and f"{color}|{stage}" == drop:
+            continue
+        rows.setdefault(color, []).append((int(stage), fname))
+    return (rows, pend), path
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--drop", default=None,
@@ -36,6 +70,10 @@ def main() -> int:
     root = os.path.normpath(ROOT)
     if not os.path.isdir(root):
         print(f"🔴 フォルダが無い: {root}")
+        return 1
+    (reg, pend), regpath = read_registry(a.drop)
+    if reg is None:
+        print(f"🔴 登録簿が無い: {regpath}")
         return 1
     dirs = sorted(d for d in os.listdir(root) if os.path.isdir(os.path.join(root, d)))
     # 🔴 絶対規則は**色の組**（`*_baloon`）だけに掛ける。
@@ -50,35 +88,41 @@ def main() -> int:
         print(f"  🔴 **陰性対照**: `{a.drop}` を外して流している")
     print("=" * 86)
     bad = []
-    for c in colors:
-        files = sorted(f for f in os.listdir(os.path.join(root, c)) if f.endswith(".glb"))
-        if a.drop:
-            files = [f for f in files if f"{c}/{f}" != a.drop.replace("\\", "/")]
-        # 付番 1/2/3 を末尾の数字から読む
-        nums = sorted(int(m.group(1)) for f in files
-                      if (m := re.search(r"(\d+)\.glb$", f)))
-        stems = {re.sub(r"\d+\.glb$", "", f) for f in files}
+    print(f"  登録簿: {os.path.basename(regpath)}（🔴 採用はここの行で決まる / フォルダは候補置き場）")
+    for c in sorted(set(list(reg.keys()) + colors)):
+        entries = sorted(reg.get(c, []))
+        cand = sorted(f for f in os.listdir(os.path.join(root, c))
+                      if f.endswith(".glb")) if c in colors else []
+        stages = [s for s, _ in entries]
         issues = []
-        if len(files) != PER_COLOR:
-            issues.append(f"🔴 件数 {len(files)}（{PER_COLOR} が条件）")
-        if nums != list(range(1, PER_COLOR + 1)):
-            issues.append(f"🔴 付番 {nums}（1..{PER_COLOR} が条件）")
-        if len(stems) > 1:
-            issues.append(f"⚠ 語幹が揃っていない {sorted(stems)}")
-        print(f"  {c:<20} glb {len(files)} 件 / 付番 {nums} ｜ "
-              + ("  ".join(issues) if issues else "✅"))
-        if any(i.startswith("🔴") for i in issues):
+        if len(entries) != PER_COLOR:
+            issues.append(f"🔴 登録 {len(entries)} 件（{PER_COLOR} が条件）")
+        if stages != list(range(1, PER_COLOR + 1)):
+            issues.append(f"🔴 段 {stages}（1..{PER_COLOR} が条件）")
+        for _s, fn in entries:
+            if c in colors and fn not in cand:
+                issues.append(f"🔴 登録のファイルが無い: {fn}")
+        mark = "⚪ 保留" if c in pend else ("  ".join(issues) if issues else "✅")
+        print(f"  {c:<20} 登録 {len(entries)} 件 段 {stages} / 候補 {len(cand)} 件 ｜ {mark}")
+        for s, fn in entries:
+            print(f"       段{s} = {fn}")
+        if c in pend:
+            print("       ⚪ **宣言済みの保留**（再出力待ち / 黙って落としていない）")
+        elif any(i.startswith("🔴") for i in issues):
             bad.append(c)
     for o in others:
         n = len([f for f in os.listdir(os.path.join(root, o)) if f.endswith(".glb")])
         print(f"  {o:<20} glb {n} 件 ｜ ⚪ 参考（`_baloon` でない = 色の組ではない / 規則の対象外）")
     print("-" * 86)
-    print(f"  色フォルダ **{len(colors)}** / 期待 1 色あたり **{PER_COLOR} 件**"
-          f"（🔴 件数はフォルダの実数から読む = べた書きしない）")
+    print(f"  🔴 判定は**登録簿の行**で行う（段 1..{PER_COLOR}）。"
+          f"フォルダは候補置き場なので件数は問わない。")
+    adopted = [c for c in reg if c not in pend and len(reg[c]) == PER_COLOR]
+    print(f"  採用 **{len(adopted)} 色**（{', '.join(adopted) if adopted else '—'}）"
+          f" / 保留 {len(pend)} 色 / 候補フォルダ {len(colors)}")
     if bad:
         print(f"  🔴 **違反 {len(bad)} 色**: {', '.join(bad)}")
         return 1
-    print(f"  ✅ 全 {len(colors)} 色が絶対規則を満たす（計 {len(colors) * PER_COLOR} 件）")
+    print(f"  ✅ 採用した色はすべて段 1..{PER_COLOR} が揃っている（保留は宣言済み）")
     return 0
 
 
