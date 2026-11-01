@@ -1,5 +1,7 @@
 // XGearCaptureNet.cpp — v35 電磁ネット（正典 = docs/36 §2）
 #include "XGearCaptureNet.h"
+#include "XGearNetFunnel.h"
+#include "XGearF1GameMode.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -208,6 +210,7 @@ AXGearCaptureNet::AXGearCaptureNet()
 	}
 }
 
+// 🔴 v159 §1 環1「飛翔開始」= この Init が走った回数
 void AXGearCaptureNet::Init(AXGearPawn* InShooter, const FVector& Dir, const FLinearColor& InTint,
                             float InNetSizeM)
 {
@@ -290,6 +293,11 @@ void AXGearCaptureNet::Tick(float Dt)
 	LifeT += Dt;
 	if (LifeT >= NET_RangeM / NET_Mps)
 	{
+		// 🔴 v159 §1 環5「外れ消滅」= 寿命切れ Destroy
+		{
+			AXGearPawn* Sh = Shooter.Get();
+			XGearNetFunnel::Ring((Sh && Sh->IsPlayerControlled()) ? 0 : 1, 5);
+		}
 		UE_LOG(LogTemp, Log, TEXT("[NET] 弾消滅（最接近 %s %.2fm = 外れ弾の分布計器）"),
 		       MinPeName.IsEmpty() ? TEXT("なし") : *MinPeName, MinPeDistM < 1e8f ? MinPeDistM : -1.f);
 		Destroy();
@@ -361,6 +369,11 @@ void AXGearCaptureNet::Tick(float Dt)
 // ---- v36（docs/37 §1b）: 網の展開シーケンス ------------------------------------------------
 void AXGearCaptureNet::StartDeploy(AXGearMob* Target)
 {
+	// 🔴 v159 §1 環2「到達」= StartDeploy が呼ばれた回数（網が PE に触れた）
+	{
+		AXGearPawn* Sh = Shooter.Get();
+		XGearNetFunnel::Ring((Sh && Sh->IsPlayerControlled()) ? 0 : 1, 2);
+	}
 	Phase = 1;
 	PhaseT = 0.f;
 	DeployTarget = Target;
@@ -475,9 +488,19 @@ void AXGearCaptureNet::ResolveDeploy()
 	AXGearMob* M = DeployTarget.Get();
 	if (!M || M->MobState == EMobState::Dead)
 	{
+		// 🔴 v159 §1 環6「対象消失」
+		{
+			AXGearPawn* Sh = Shooter.Get();
+			XGearNetFunnel::Ring((Sh && Sh->IsPlayerControlled()) ? 0 : 1, 6);
+		}
 		UE_LOG(LogTemp, Log, TEXT("[NET] 包み中に対象消失 → 霧散（判定なし）"));
 		Destroy();
 		return;
+	}
+	// 🔴 v159 §1 環3「展開」= ResolveDeploy が対象生存で走った
+	{
+		AXGearPawn* Sh = Shooter.Get();
+		XGearNetFunnel::Ring((Sh && Sh->IsPlayerControlled()) ? 0 : 1, 3);
 	}
 	const float SpanM = M->GameplaySpanM();
 	if (bWillCapture)
@@ -486,6 +509,17 @@ void AXGearCaptureNet::ResolveDeploy()
 		//   得点は DieMob → NotifyMobKill が捕獲者へ直接帰属（不具合33 型の切れなし）。
 		//   Pts は「上がりきれば入る潜在得点」の計器（NET 検証行）。ScoreSum = 潜在得点合計。
 		++XGearNet::Stats().Captures;
+		// 🔴 v159 §1 環4「捕獲成立」+ 捕獲の場所（口からの距離）
+		{
+			AXGearPawn* Sh = Shooter.Get();
+			const int32 Co = (Sh && Sh->IsPlayerControlled()) ? 0 : 1;
+			XGearNetFunnel::Ring(Co, 4);
+			if (const AXGearF1GameMode* Gf = AXGearF1GameMode::Get(GetWorld()))
+			{
+				XGearNetFunnel::CapturePlace(Co,
+					FVector::Dist2D(M->GetActorLocation(), Gf->GetRiftCenterW()) / 100.f);
+			}
+		}
 		if (!M->bFnCaptured) { M->bFnCaptured = true; XGearFunnel::Ring(M->FunnelTag, 5); }
 		const float Pts = SpanM * SCORE_MobPerSpanM;
 		XGearNet::Stats().ScoreSum += Pts;

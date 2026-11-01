@@ -40,6 +40,7 @@
 #include "XGearMob.h"
 #include "XGearPhoenix.h"
 #include "XGearFunnel.h"
+#include "XGearNetFunnel.h"
 #include "XGearItemPickup.h"   // v44 §6: 加速・ネットの拾得アイテム
 #include "XGearPickup.h"       // v45.1: クリスタル撤去の機械証明（t=10 ゲート + 球 census）
 #include "Components/SpotLightComponent.h"   // v47 §2: 前照灯実在ゲート
@@ -5670,6 +5671,7 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 		bV62KingReturned = true;
 		if (AXGearKing* K = KingBoss.Get()) { K->BeginReturn(); }
 		ReportFunnel(TEXT("王の帰還（王の刻の締め）"));   // 🔴 v145 §1
+		XGearNetFunnel::Report(TEXT("王の帰還（網の漏斗）"));   // 🔴 v159 §1
 		if (AXGearKingLid* L = LidActor.Get()) { L->SetForceOpen(false); }
 	}
 	// 🔴 v62 §3 [Q]2: 封鎖リングの中心/半径を王へ渡す（外側の機体を視線が最優先する）。
@@ -6441,6 +6443,79 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	if (RiftTearMid) { RiftTearMid->SetScalarParameterValue(TEXT("EmissiveMul"), 18.f * RiftOpenK); }
 	if (RiftRimMid)  { RiftRimMid->SetScalarParameterValue(TEXT("EmissiveMul"),
 	                                                      V134::RiftTipEmissive * RiftOpenK); }
+}
+
+// ══════════ 🔴 v159 §1: 網の漏斗（撃ってから捕まるまで）══════════
+//   🔴 §5.33: 環名の隣に**実際に数えている式**を書く（v158 の名前ずれを繰り返さない）。
+namespace XGearNetFunnel
+{
+	static int32 N[2][7] = {};
+	static TArray<float> Dist[2];
+	static TArray<float> CapPlace[2];
+	void Ring(int32 C, int32 K)
+	{
+		if (C >= 0 && C < 2 && K >= 0 && K < 7) { ++N[C][K]; }
+	}
+	void FireDist(int32 C, float M) { if (C >= 0 && C < 2) { Dist[C].Add(M); } }
+	void CapturePlace(int32 C, float M) { if (C >= 0 && C < 2) { CapPlace[C].Add(M); } }
+
+	static const TCHAR* Name[7] = {
+		TEXT("0発射(TryLaunchNet が spawn)"),
+		TEXT("1飛翔開始(Init で Carrier 生成)"),
+		TEXT("2到達(StartDeploy が呼ばれた)"),
+		TEXT("3展開(ResolveDeploy が対象生存で走った)"),
+		TEXT("4捕獲成立(bWillCapture で Captures 加算)"),
+		TEXT("5外れ消滅(寿命切れ Destroy)"),
+		TEXT("6対象消失(包み中に対象が消えた)") };
+
+	void Report(const TCHAR* When)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[NETFUNNEL] ===== %s / 🔴 環名の隣は**実際に数えている式**（§5.33）====="), When);
+		for (int32 c = 0; c < 2; ++c)
+		{
+			const TCHAR* CN = (c == 0) ? TEXT("自機") : TEXT("bot ");
+			if (N[c][0] == 0 && N[c][2] == 0)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[NETFUNNEL] %s: 標本 0"), CN);
+				continue;
+			}
+			FString L;
+			for (int32 k = 0; k < 5; ++k)
+			{
+				const int32 Den = (k == 0) ? N[c][0] : N[c][k - 1];
+				const float P = Den > 0 ? 100.f * float(N[c][k]) / float(Den) : 0.f;
+				L += FString::Printf(TEXT("%s %d (%.0f%%) ｜ "), Name[k], N[c][k], P);
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[NETFUNNEL] %s: %s"), CN, *L);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[NETFUNNEL] %s: 🔴 %s %d ｜ %s %d"),
+			       CN, Name[5], N[c][5], Name[6], N[c][6]);
+			if (Dist[c].Num())
+			{
+				TArray<float> D = Dist[c]; D.Sort();
+				int32 B[5] = {};   // 0-3 / 3-8 / 8-15 / 15-22 / 22+
+				for (float v : D)
+				{
+					B[v < 3.f ? 0 : v < 8.f ? 1 : v < 15.f ? 2 : v < 22.f ? 3 : 4]++;
+				}
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[NETFUNNEL] %s: 発射距離の分布 [0-3m]%d [3-8m]%d [8-15m]%d "
+				            "[15-22m]%d [22m+]%d ｜ 中央 %.1fm"),
+				       CN, B[0], B[1], B[2], B[3], B[4], D[D.Num()/2]);
+			}
+			if (CapPlace[c].Num())
+			{
+				TArray<float> D = CapPlace[c]; D.Sort();
+				int32 Near = 0;
+				for (float v : D) { if (v <= 20.f) { ++Near; } }
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[NETFUNNEL] %s: 🔴 捕獲の場所 — 口の近く(20m 以内) **%d** / "
+				            "周辺 **%d** ｜ 中央 %.0fm"),
+				       CN, Near, D.Num() - Near, D[D.Num()/2]);
+			}
+		}
+	}
 }
 
 // ══════════ 🔴 v145 §1: 漏斗（どの環で落ちたかを名指しする）══════════

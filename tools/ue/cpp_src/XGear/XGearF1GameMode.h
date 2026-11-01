@@ -40,6 +40,7 @@ public:
 	float FunnelAccum = 0.f;
 	void TickFunnel(float Dt);
 	void ReportFunnel(const TCHAR* When);
+	FVector GetRiftCenterW() const { return RiftCenterW; }   // 🔴 v159: 捕獲地点の判定用
 	void PracticeOpenRift();
 	void PracticeSpawnExtra(int32 E, class AXGearPawn* Me);   // 🔴 v140 docs/66 §4
 	bool IsRiftOpen() const { return bRiftOpen && RiftOpenK > 0.05f; }

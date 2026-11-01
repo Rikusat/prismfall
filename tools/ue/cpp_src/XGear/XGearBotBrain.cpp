@@ -1,4 +1,5 @@
 #include "XGearBotBrain.h"
+#include "XGearNetFunnel.h"
 
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -1030,6 +1031,9 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 					       *NetTgt->ModelKey, NetBestD, NetFiredN);
 				}
 			}
+			// 🔴 v159 §1 環0「発射」+ 発射時の対象距離
+			XGearNetFunnel::Ring(1, 0);
+			XGearNetFunnel::FireDist(1, NetBestD);
 			P->TryLaunchNet(TEXT("v43 agent 機会ネット"), &Aim);
 			NoteNetAtPe();   // v62-10 観測: 「PE へ網を撃った」の刻印（判断には使わない）
 			BotNetCd = 0.5f;

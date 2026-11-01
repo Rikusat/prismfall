@@ -1,5 +1,6 @@
 #include "GameFramework/PlayerInput.h"
 #include "XGearPawn.h"
+#include "XGearNetFunnel.h"
 #include "XGearVisualProbe.h"   // v114 docs/65 §3: 反応検査の起点
 #include "XGearChain.h"
 #include "XGearData.h"   // 🔴 v126 docs/56 §4
@@ -8444,6 +8445,10 @@ void AXGearPawn::TryLaunchNet(const TCHAR* Why, const FVector* DirOverride)
 		GetActorLocation() + Dir * 1.2f * M2CM + FVector(0.f, 0.f, 60.f), FRotator::ZeroRotator, SP);
 	if (Net)
 	{
+		// 🔴 v159 §1 環0「発射」= ここで網が spawn された（自機側）。
+		//   bot 側は BotBrain が撃つ直前に数えている（同じ環・同じ式）。
+		if (IsPlayerControlled()) { XGearNetFunnel::Ring(0, 0); }
+		XGearNetFunnel::Ring((IsPlayerControlled() ? 0 : 1), 1);   // 環1 飛翔開始
 		Net->Init(this, Dir, GetTintColor(), NetSizeM());
 		UE_LOG(LogTemp, Log, TEXT("[NET] 射出 %s（%s / サイズ %.2fm = evo%d / CD %.1fs）"),
 		       *GetName(), Why, NetSizeM(), EvoStage, NET_CdSec);
