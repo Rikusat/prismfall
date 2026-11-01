@@ -1548,13 +1548,20 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			const int32 ExBo = bItemsOn ? V44::ItemMaxBoost : 0;
 			const int32 ExNe = bItemsOn ? V44::ItemMaxNet : 0;
 			const int32 ExMa = bItemsOn ? V48::MashCount : 0;
-			const bool bOkCnt = NSm >= V48::SmtxCount
+			// ══════ 🔴 v164 §1: semtex 2/3 の名指し = **退行ではなく露出、かつ計器側の欠陥** ══════
+			//   実測: `[SMTX] 湧き` は **3 行**出ている。供給は足りている。
+			//   t=10 の census が 2 を見たのは、**その間に 1 個 bot が拾った**ため。
+			//   = 生存数という**減る量**を「供給されたか」の証拠に使っていた（§5.39 と同型）。
+			//   → **湧いた数（単調増加）**で判定し、生存数は情報として併記する。
+			const int32 NSmSpawned = XGearSmtx::Stats().Spawned;
+			const bool bOkCnt = NSmSpawned >= V48::SmtxCount
 				&& (bItemsOn ? (NBo >= ExBo && NNe >= ExNe && NMa >= ExMa)
 				             : (NBo == 0 && NNe == 0 && NMa == 0));
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[FEAT] アイテム実在（両側・v49 §2 / v163 §3 期待値切替）: "
-			            "semtex %d/%d 加速 %d/%d ネット %d/%d マッシュ %d/%d ｜ 状態=%s %s"),
-			       NSm, V48::SmtxCount, NBo, ExBo, NNe, ExNe, NMa, ExMa,
+			       TEXT("[FEAT] アイテム実在（両側・v49 §2 / v163 §3 期待値切替 / v164 §1 供給で判定）: "
+			            "semtex 湧き **%d**/%d（生存 %d = 差は拾われた分）"
+			            " 加速 %d/%d ネット %d/%d マッシュ %d/%d ｜ 状態=%s %s"),
+			       NSmSpawned, V48::SmtxCount, NSm, NBo, ExBo, NNe, ExNe, NMa, ExMa,
 			       bItemsOn ? TEXT("フィールドアイテム有効")
 			                : TEXT("🔴 v162 で保留中（期待 0 / xgear.FieldItems 1 で戻る）"),
 			       bOkCnt ? TEXT("✅ 期待どおり")

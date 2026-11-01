@@ -4497,7 +4497,27 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 				//   （フレームが飛ぶと Step が 6→8 に跳ね、`Step < N` が偽になる）。
 				//   数え落ちは「対象 0 件の ✅」と同じ型なので、**自分で 1 つずつ数える**。
 				PracRigT += Dt;
-				if (PracRigT >= 1.2f && PracRigStep + 1 < XGearPracItemN())
+				// ══════ 🔴 v164 §1: **行動できない状態では押さない** ══════
+				//   名指しの結果 = `[BLADE] 発動拒否（転倒中）= 理由=FlipT`。
+				//   確認部屋のセムテックスで自機が転倒している最中にリグが押し、
+				//   製品は正しく拒否し、ゲートは「出なかった」と読んでいた（3/22）。
+				//   🔴 製品の拒否は正しいので触らない。**押す側の前提**を直す。
+				//   工程は消費せず待つ（スキップすると「押した数」が静かに減る）。
+				if (bDying || FlipT > 0.f)
+				{
+					PracRigT = FMath::Min(PracRigT, 1.2f);   // 次に行動可能になった瞬間に押す
+					static double WarnT = 0.0;
+					const double NowW = GetWorld()->GetTimeSeconds();
+					if (NowW - WarnT > 2.0)
+					{
+						WarnT = NowW;
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[PRACTICE-RIG] 待機: 自機が%s = 押さずに待つ"
+						            "（押しても製品が正しく拒否する / v164 §1）"),
+						       bDying ? TEXT("撃破中") : TEXT("転倒中"));
+					}
+				}
+				else if (PracRigT >= 1.2f && PracRigStep + 1 < XGearPracItemN())
 				{
 					PracRigT = 0.f;
 					++PracRigStep;
@@ -8855,8 +8875,19 @@ void AXGearPawn::NotifyReject(const TCHAR* IconKey, int32 Reason, const TCHAR* W
 
 void AXGearPawn::TryBlade(const TCHAR* Why)
 {
+	// 🔴 v164 §1: **ここが残っていた silent return**。
+	//   すぐ下の注記が「CD 拒否は v40 まで silent return だった = 3 版『確認できない』の主犯」
+	//   と書いているのに、**その 1 つ上の分岐が同じ誤りのまま**だった。
+	//   確認部屋のボタンが 3/22 落ちる残りの原因はここしか残っていない
+	//   （失敗ランには自機のブレード記録が 発動・拒否とも **1 行も無い**）。
+	//   → 理由を名指しして返す。どちらの条件で落ちたかが次のランで確定する。
 	if (bDying || FlipT > 0.f)
 	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[BLADE] %s 発動拒否（%s / %s）= 理由=%s"),
+		       *GetName(), bDying ? TEXT("撃破中") : TEXT("転倒中"), Why,
+		       bDying ? TEXT("bDying") : TEXT("FlipT"));
+		NotifyReject(TEXT("V"), 0, bDying ? TEXT("撃破中") : TEXT("転倒中"));
 		return;
 	}
 	// 🔴 v41 §1c: 発動拒否は必ずログ（診断）+ 🔴 v41.1 §1d: **必ずプレイヤーへ返す**（低音+アイコン明滅）。
