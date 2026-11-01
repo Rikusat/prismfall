@@ -4624,7 +4624,8 @@ AXGearTurfBall* AXGearF1GameMode::TurfAt(const FVector& LocCm) const
 
 void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, bool bThrall,
                                     const FString& MobKey, bool bGold, bool bCapture,
-                                    AXGearPawn* TurfLord, bool bStealClaim, bool bActivePE)
+                                    AXGearPawn* TurfLord, bool bStealClaim, bool bActivePE,
+                                    bool bSilver)
 {
 	// docs/26 §3a「PE 撃破 = tier に比例」。tier の代理値 = drop 数（1〜6）
 	// 【暫定裁定 V12-1】撃破の帰属は **最大ヘイト保持者**（削った者が取る = 蟲毒の漁夫の利と整合）
@@ -4643,7 +4644,9 @@ void AXGearF1GameMode::NotifyMobKill(AXGearPawn* Killer, int32 DropCrystals, boo
 	//   preset 0 = 旧比例式（差し渡し × SCORE_MobPerSpanM・金 ×5）へ完全復帰。thrall ×2 は不変（max 合成）。
 	const float GoldMul = MSec(V43::EVT_GoldScoreMul, EVT_GoldScoreMul, EVT_GoldScoreMul);
 	const float RareMul = FMath::Max(bThrall ? KING_ThrallScoreMul : 1.f,
-	                                 bGold ? GoldMul : 1.f);
+	                                 // 🔴 v160 §2: 金 ×3 / 銀 ×2（等級は Mob が持つ = 取り違えようがない）
+	                                 bGold ? GoldMul
+	                                       : (bSilver ? V134::SilverScoreMul : 1.f));
 	const int32 Cls = V43ClassOfSpan(Span);
 	float Pts = (GXGearMatchPreset ? V43::ClassPts[Cls] : Span * SCORE_MobPerSpanM) * RareMul;
 	// 🔴 v52 §2（docs/51 §2a）: 活性 PE は**級 ×1.5**（撃って沈静させる手間の対価）
@@ -4743,7 +4746,8 @@ float AXGearF1GameMode::MobPtsPreview(const FString& MobKey, bool bThrall, bool 
 {
 	const float Span = MobSpanM(MobKey);
 	const float GoldMul = MSec(V43::EVT_GoldScoreMul, EVT_GoldScoreMul, EVT_GoldScoreMul);
-	const float RareMul = FMath::Max(bThrall ? KING_ThrallScoreMul : 1.f, bGold ? GoldMul : 1.f);
+	const float RareMul = FMath::Max(bThrall ? KING_ThrallScoreMul : 1.f,
+	                                 bGold ? GoldMul : 1.f);   // 🔴 v160: 銀は下の予告では出さない
 	const int32 Cls = V43ClassOfSpan(Span);
 	return (GXGearMatchPreset ? V43::ClassPts[Cls] : Span * SCORE_MobPerSpanM) * RareMul;
 }
@@ -6340,6 +6344,7 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	int32 Spawned = 0;
 	const int32 NPer = RiftWaveNEff();
 	int32 GoldSpawned = 0;
+	int32 NSpout = 0, NCrawl = 0;   // 🔴 v160 §1: 出方の内訳
 	for (int32 i = 0; i < NPer; ++i)
 	{
 		const float Ang = 2.f * PI * float(i) / float(FMath::Max(1, NPer))
@@ -6385,13 +6390,15 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			// ══════ 🔴 v155 §5 裁定: 亜空間の PE は **全て金色** ══════
 			//   「波に 1 体は混ぜる」（v151）は**全部**に置き換わった。
 			//   🔴 配点は既存の 金PE（×3）のまま = 見た目と価値を分けない（§5.30）。
-			M->MakeGolden();
-			M->MakeGoldPermanent();   // 🔴 v158: 亜空間は王の刻のあいだ金色のまま（時限にしない）
-			// 🔴 v159 §2: **蜘蛛の子のように放射状へ散らす**（全フィールドへ）。
+			// 🔴 v160 §2: 等級は 1 箇所で決める（×3 と金色が同時に付く）
+			M->SetPrize(EXGearPrize::Gold, /*bPermanent=*/true);
+			// 🔴 v160 §1: **射出は撤回**。出方を 2 種から選ぶ（這い出る / 噴出）。
+			//   🔴 種別も位置も個体ごとにばらける = 場所と時刻が読めない。
 			{
 				const FVector Out = (L - C).GetSafeNormal2D();
-				const float DistM = FMath::FRandRange(V134::ScatterMinM, V134::ScatterMaxM);
-				M->BeginScatter(Out.IsNearlyZero() ? FVector(1, 0, 0) : Out, DistM);
+				const bool bSpout = (FMath::RandRange(0, 99) < V134::EmergeSpoutPct);
+				M->BeginEmerge(Out.IsNearlyZero() ? FVector(1, 0, 0) : Out, bSpout);
+				++(bSpout ? NSpout : NCrawl);
 			}
 			++GoldSpawned;
 			++Spawned;
@@ -6409,6 +6416,9 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 	       RiftWaveN, Spawned, Tot2, T, NPer, V134::RiftTotalTarget, RiftWaveCap(),
 	       (GXGearRiftSentryPct >= 0) ? GXGearRiftSentryPct : V143::RiftSentryPct,
 	       GoldSpawned);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[EMERGE] 出方の内訳 — 這い出る **%d** / 噴出 **%d**（混合比 %d%% / 射出なし）"),
+	       NCrawl, NSpout, V134::EmergeSpoutPct);
 
 	// 🔴 v138: **メッシュだけ**を隠す対照（光は残す）。
 	//   v137 の対照は「メッシュ + 光」を同時に切っており、
@@ -8331,7 +8341,7 @@ void AXGearF1GameMode::TickV43(float Dt)
 			//   （v44 経済シム実測: 金 210 のままでは終盤 90s の点差を埋められず逆転可能率 33%。
 			//    450/上位スコア ~6500 = 7% = docs/43 §2b「それだけで戴冠しない値」は維持）
 			Pick->RespecModel(TEXT("MON_CRUSHER_TITAN"), &Loc);
-			Pick->MakeGoldPermanent();
+			Pick->SetPrize(EXGearPrize::Silver, /*bPermanent=*/true);   // 🔴 v160 §2: 外は ×2 + 青白
 			SetAttract(Loc, TEXT("ラストゴールド"));
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[EVENT] 🔴 ラストゴールド t=%.0fs: 金の XL 級（%s）が中央 (%.0f,%.0f)m に確定湧き"
@@ -9675,7 +9685,7 @@ void AXGearF1GameMode::FireEvent(int32 Type, int32 Idx)
 		Cands.Sort([](const AXGearMob& A, const AXGearMob& B) { return A.GetName() < B.GetName(); });
 		FRandomStream St(GXGearEventSeed + Idx * 7919);
 		AXGearMob* Pick = Cands[St.RandRange(0, Cands.Num() - 1)];
-		Pick->MakeGold();
+		Pick->SetPrize(EXGearPrize::Silver, /*bPermanent=*/false);   // 🔴 v160 §2: 外は ×2 + 青白
 		GoldMob = Pick;
 		EvtActiveLoc = Pick->GetActorLocation();
 		bEvtHasLoc = true;

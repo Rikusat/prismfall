@@ -2716,11 +2716,25 @@ namespace V134
 	//   出現時に放射状へ散り、全フィールドへ放出される（Ric 指示）。
 	//   散った後は通常 PE と同じ挙動（蟹歩き・待機）。
 	//   🔴 速度・到達距離・形はすべて CFG（狭めたくなったら数値で戻せる）。
-	constexpr float ScatterMps       = 22.f;   // 散開の速度[m/s]
-	constexpr float ScatterMinM      = 30.f;   // 到達距離の下限[m]
-	constexpr float ScatterMaxM      = 150.f;  // 到達距離の上限[m]（= 全フィールド）
-	constexpr float ScatterRiseM     = 6.f;    // 散り際の浮き[m]（口から噴き出す感じ）
-	constexpr float ScatterEaseSec   = 0.35f;  // 出現 → 散開の遷移（カットで飛ばない）
+	// ══════ 🔴 v160 §2 裁定: **王の刻の外は ×2 + 別色** ══════
+	//   金色（×3）は王の刻の専有。外の 2 経路（金イベント / 冠の欠片）は
+	//   **倍率ごと**変える（見た目だけ剥がさない = §5.30）。
+	//   🔴 色は金 (1.00,0.78,0.18) と十分離す → **青白（銀）**。
+	constexpr float SilverScoreMul   = 2.0f;   // 外の賞の倍率
+	inline const FLinearColor SilverTint = FLinearColor(0.62f, 0.86f, 1.00f);  // 青白（銀）
+	constexpr float SilverLightLm    = 2200.f;
+	constexpr float SilverLightRM    = 8.0f;
+	// ══════ 🔴 v160 §1 裁定: **四方向への射出は撤回。初速を与えない** ══════
+	//   出方は 2 種を混ぜる。1 種だと**場所と時刻が読め、ファーストペンギンになる**。
+	//   ① 這い出る = 自力で口から歩いて出る（速度は**通常 PE と同一**）
+	//   ② 噴出     = 上方へ噴き上がり、滞空してから着地 → 以後は通常の歩行
+	//   🔴 中心から離れる**傾向**は持つが強制しない（中心に残るのも許容 = Ric 明言）。
+	constexpr int32 EmergeSpoutPct   = 35;     // 噴出になる割合[%]（残りは這い出る）
+	constexpr float EmergeSpoutUpMps = 11.f;   // 噴出の初速（**上方のみ**・横の初速は与えない）
+	constexpr float EmergeHangSec    = 1.1f;   // 滞空の目安[s]
+	constexpr float EmergeDriftMps   = 1.6f;   // 噴出中の横流れ（ごく弱い = 射出ではない）
+	constexpr float EmergeCrawlSec   = 2.2f;   // 這い出るのにかける時間[s]
+	constexpr float EmergeEaseSec    = 0.35f;  // 出現 → 出方への遷移（カットで現れない）
 	constexpr int32 RiftTipLightN    = 4;      // 先端に置く実ライトの数（縁に等間隔）
 	constexpr float RiftTipLm        = 5200.f; // 先端の光の強さ
 	// 🔴 [Q]3 の作法をここにも適用: **半径は「届かせたい距離」から決める**。

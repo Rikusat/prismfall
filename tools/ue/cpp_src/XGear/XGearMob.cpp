@@ -671,7 +671,7 @@ void AXGearMob::DieMob()
 		}
 		F1->NotifyMobKill(Killer, DropCrystals, bThrall, ModelKey, bWasGold, CaptureBy.IsValid(),
 		                  CaptureBy.IsValid() ? TurfLordAtCapture.Get() : nullptr,    // v45 §6 上納
-		                  CaptureBy.IsValid() && bStealClaimCapture, bActivePE);                 // v46 §3b-1 強奪 ×1.25
+		                  CaptureBy.IsValid() && bStealClaimCapture, bActivePE, IsSilver());                 // v46 §3b-1 強奪 ×1.25
 	}
 	CaptureBy = nullptr;
 }
@@ -1011,6 +1011,35 @@ bool AXGearMob::IsAvenging() const
 // ---- v31 タスク3/4: 金の PE（docs/26 §10 / 新規アセット 0 = 灯の塗り替え + エンジン円柱）--------
 // 🔴 取り込み個体も金になれる（初回実測: 240s 以降は全 PE が thrall で候補が構造的に 0 だった）。
 //    倍率は重ねず max（NotifyMobKill 側）。金の間は灯が金 = 王の紫より事件が前に出る（30s だけ）。
+// ══════ 🔴 v160 §2: **賞の等級**（倍率と見た目を同時に決める唯一の口）══════
+//   🔴 ここを通す限り「×2 なのに金色」「×3 なのに別色」は**書けない**。
+//      呼び出し側は等級を選ぶだけで、倍率も色も付いてくる（§5.30 を構造で保つ）。
+void AXGearMob::SetPrize(EXGearPrize T, bool bPermanent)
+{
+	using namespace XGearTuning;
+	if (Prize == T || MobState == EMobState::Dead) { return; }
+	Prize = T;
+	if (T == EXGearPrize::Gold)
+	{
+		// 金 = ×3 + 金色の見え（王の刻の専有）
+		if (bPermanent) { MakeGoldPermanent(); } else { MakeGold(); }
+		return;
+	}
+	if (T == EXGearPrize::Silver)
+	{
+		// 銀 = ×2 + 青白。🔴 **金色にはしない**（MakeGold/MakeGolden を呼ばない）
+		if (MobGlow)
+		{
+			MobGlow->SetLightColor(V134::SilverTint.ToFColor(true));
+			MobGlow->SetIntensity(V134::SilverLightLm);
+			MobGlow->SetAttenuationRadius(V134::SilverLightRM * M2CM);
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRIZE] 銀 **%s**（×%.0f / 青白 = 王の刻の外の賞 / 金色にはしない）"),
+		       *ModelKey, V134::SilverScoreMul);
+	}
+}
+
 void AXGearMob::MakeGold()
 {
 	if (bGold || MobState == EMobState::Dead)
@@ -1491,13 +1520,19 @@ void AXGearMob::FunnelGone(const TCHAR* Why)
 //   🔴 球体禁止法: 金色を**球や円盤として置かない**。
 //      滲みは本体メッシュの形を借り、ライトは PointLight（描画物を足さない）。
 // ══════ 🔴 v159 §2: 散開（蜘蛛の子のように放射状へ）══════
-void AXGearMob::BeginScatter(const FVector& Dir, float DistM)
+// ══════ 🔴 v160 §1: 出方（這い出る / 噴出）══════
+//   🔴 **射出しない**。横の初速は与えない（噴出は**上方のみ**）。
+//   🔴 這い出るの速度は**通常 PE と同一**（AI の歩行に任せ、ここでは向きだけ与える）。
+void AXGearMob::BeginEmerge(const FVector& Dir, bool bSpout)
 {
 	using namespace XGearTuning;
-	ScatterDir = Dir.GetSafeNormal2D();
-	ScatterT = DistM / FMath::Max(1.f, V134::ScatterMps);
-	ScatterEaseT = 0.f;
+	EmergeDir = Dir.GetSafeNormal2D();
+	bEmergeSpout = bSpout;
+	EmergeEaseT = 0.f;
+	EmergeT = bSpout ? V134::EmergeHangSec : V134::EmergeCrawlSec;
+	EmergeVz = bSpout ? (V134::EmergeSpoutUpMps * M2CM) : 0.f;
 }
+
 
 void AXGearMob::MakeGolden()
 {
@@ -1788,22 +1823,41 @@ void AXGearMob::TickKingDropAura(float Dt)
 
 void AXGearMob::Tick(float DeltaSeconds)
 {
-	// ══════ 🔴 v159 §2: 散開中は放射方向へ流れる（遷移つき）══════
-	if (ScatterT > 0.f)
+	// ══════ 🔴 v160 §1: 出現中の動き（這い出る / 噴出）══════
+	//   🔴 どちらも**横の初速を与えない**。噴出は上方だけで、横はごく弱い流れのみ。
+	if (EmergeT > 0.f)
 	{
 		using namespace XGearTuning;
 		const float Dt2 = DeltaSeconds;
-		ScatterT -= Dt2;
-		ScatterEaseT = FMath::Min(ScatterEaseT + Dt2, V134::ScatterEaseSec);
-		// 🔴 立ち上がりは補間（1 フレームで最高速にしない = docs/65 §3.2）
-		const float K = FMath::Clamp(ScatterEaseT / FMath::Max(0.01f, V134::ScatterEaseSec), 0.f, 1.f);
+		EmergeT -= Dt2;
+		EmergeEaseT = FMath::Min(EmergeEaseT + Dt2, V134::EmergeEaseSec);
+		// 🔴 遷移（カットで現れない = docs/65 §3.2）
+		const float K = FMath::Clamp(EmergeEaseT / FMath::Max(0.01f, V134::EmergeEaseSec), 0.f, 1.f);
 		const float Ease = K * K * (3.f - 2.f * K);
-		const FVector D = ScatterDir * V134::ScatterMps * Ease * Dt2 * M2CM;
-		const float Up = FMath::Sin(FMath::Clamp(1.f - ScatterT, 0.f, 1.f) * PI)
-		                 * V134::ScatterRiseM * Dt2 * M2CM;
-		AddActorWorldOffset(D + FVector(0, 0, Up), true);
-		if (ScatterT <= 0.f)
+		if (bEmergeSpout)
 		{
+			// 噴出: 上へ噴き上がり、重力で落ちる。横は**ごく弱い流れ**だけ。
+			EmergeVz -= 980.f * Dt2;
+			const FVector D = EmergeDir * V134::EmergeDriftMps * Ease * Dt2 * M2CM
+			                + FVector(0, 0, EmergeVz * Dt2);
+			AddActorWorldOffset(D, true);
+		}
+		else
+		{
+			// 這い出る: 通常 PE と**同じ速度**でゆっくり外へ（docs の歩行速度を使う）
+			// 🔴 v160 §1 裁定「移動速度は通常 PE と同一」。
+			//   速度は MobSpecs の **VMove**（= 通常の歩行に使う値）から採る。
+			//   ここで別の数値を置くと「出てくる時だけ速い」が再発する。
+			float Mps = 3.0f;
+			for (const FMobSpec& S : MobSpecs)
+			{
+				if (S.Key == ModelKey) { Mps = S.VMove; break; }
+			}
+			AddActorWorldOffset(EmergeDir * Mps * Ease * Dt2 * M2CM, true);
+		}
+		if (EmergeT <= 0.f)
+		{
+			// 着地（浮いたまま止めない）。以後は通常の挙動へ戻る。
 			FHitResult Hs;
 			const FVector L0 = GetActorLocation();
 			FCollisionObjectQueryParams OQs(ECC_WorldStatic);
@@ -1813,6 +1867,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 				SetActorLocation(FVector(L0.X, L0.Y, Hs.Location.Z), false, nullptr,
 				                 ETeleportType::TeleportPhysics);
 			}
+			EmergeVz = 0.f;
 		}
 	}
 

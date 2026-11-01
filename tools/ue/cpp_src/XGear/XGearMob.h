@@ -20,6 +20,18 @@ enum class EMobState : uint8
 	Idle, Wander, Alert, Chase, Windup, Active, Recover, Return, Dead,
 };
 
+// ══════ 🔴 v160 §2: **賞の等級**（倍率と見た目を 1 つにする）══════
+//   🔴 「×2 なのに金色」「×3 なのに別色」が**書けない**ようにするための型。
+//      等級を渡す口は SetPrize() ひとつだけ（§5.30 を構造で保つ）。
+// 🔴 v160: UENUM にしない（UHT が .generated.h の文脈で拒否する = v156 と同型）。
+//   Blueprint へ出す必要が無いので素の enum class で足りる。
+enum class EXGearPrize : uint8
+{
+	None,
+	Silver,   // ×2 / 青白 — 王の刻の**外**（金イベント・冠の欠片）
+	Gold,     // ×3 / 金   — 王の刻の**専有**（亜空間）
+};
+
 // v62-16 継続4: 契約の保険（既定 OFF = 真因が直ったことの陰性対照）
 XGEAR5_API bool XGearCapAirGuard();
 
@@ -38,10 +50,13 @@ public:
 	//      誕生時刻は**不変なので偽れない**。全個体が必ず持つ。
 	// ══════ 🔴 v159 §2: 散開（蜘蛛の子のように放射状へ）══════
 	//   出現 → 散開 → 通常挙動。🔴 遷移を持つ（カットで飛ばない = docs/65 §3.2）。
-	FVector ScatterDir = FVector::ZeroVector;
-	float   ScatterT = -1.f;      // >0 = 散開中（残り秒）
-	float   ScatterEaseT = 0.f;   // 立ち上がりの補間
-	void BeginScatter(const FVector& Dir, float DistM);
+	// 🔴 v160 §1: 出方は 2 種（這い出る / 噴出）。初速は**噴出の上方のみ**。
+	FVector EmergeDir = FVector::ZeroVector;
+	float   EmergeT = -1.f;       // >0 = 出現中（残り秒）
+	float   EmergeEaseT = 0.f;
+	float   EmergeVz = 0.f;       // 噴出の鉛直速度[cm/s]
+	bool    bEmergeSpout = false; // true = 噴出 / false = 這い出る
+	void BeginEmerge(const FVector& Dir, bool bSpout);
 	double BornAtSec = -1.0;
 	int32  FunnelTag = 0;
 	// 🔴 v148 §1: **最接近距離**（掛け金の名指しに使う）。
@@ -71,6 +86,10 @@ public:
 	void MakeGolden();
 	bool IsGolden() const { return bGolden; }
 	bool bGolden = false;
+	// 🔴 v160 §2: 等級は**ここ 1 箇所**で決める（倍率と見た目が同時に決まる）
+	EXGearPrize Prize = EXGearPrize::None;
+	void SetPrize(EXGearPrize T, bool bPermanent);
+	bool IsSilver() const { return Prize == EXGearPrize::Silver; }
 	UPROPERTY() TObjectPtr<class UPointLightComponent> GoldLight = nullptr;
 
 	AXGearMob();

@@ -232,7 +232,8 @@ void AXGearCrownbearer::OnShardBroken(AXGearKingOrb* Shard)
 		M->bKingOrbReward = true;                  // 退去掃討の対象外（冠持ちの獲物として残す）
 		M->FinishSpawning(Tf);
 		M->RespecModel(V73::CrownShardModelKey, &Land);
-		M->MakeGoldPermanent();                    // 金 = 中盤の山（§3.5）
+		// 🔴 v160 §2: 冠の欠片は**王の刻の外** → 銀（×2 + 青白）。金色にはしない。
+		M->SetPrize(EXGearPrize::Silver, /*bPermanent=*/true);
 	}
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[CROWN] 🔴 **冠の欠片を剥いだ** %d/%d — 落下 → **金XL 級**の捕獲対象として着地"

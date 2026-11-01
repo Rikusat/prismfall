@@ -90,7 +90,8 @@ public:
 	void NotifyMobKill(class AXGearPawn* Killer, int32 DropCrystals, bool bThrall = false,
 	                   const FString& MobKey = FString(), bool bGold = false,
 	                   bool bCapture = false, class AXGearPawn* TurfLord = nullptr,
-	                   bool bStealClaim = false, bool bActivePE = false);
+	                   bool bStealClaim = false, bool bActivePE = false,
+	                   bool bSilver = false);   // 🔴 v160 §2: 銀 = ×2（金と排他）
 	// v46 §3b-2 空の価値: 得点確定と同じ級表・倍率（thrall/金）で潜在得点を先読み（turf/奪取は含めない）
 	float MobPtsPreview(const FString& MobKey, bool bThrall, bool bGold) const;
 	int32 V46Steals = 0;   // v46: 奪取成立数（経済シムの新指標）
