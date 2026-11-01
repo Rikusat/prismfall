@@ -6387,6 +6387,12 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			//   🔴 配点は既存の 金PE（×3）のまま = 見た目と価値を分けない（§5.30）。
 			M->MakeGolden();
 			M->MakeGoldPermanent();   // 🔴 v158: 亜空間は王の刻のあいだ金色のまま（時限にしない）
+			// 🔴 v159 §2: **蜘蛛の子のように放射状へ散らす**（全フィールドへ）。
+			{
+				const FVector Out = (L - C).GetSafeNormal2D();
+				const float DistM = FMath::FRandRange(V134::ScatterMinM, V134::ScatterMaxM);
+				M->BeginScatter(Out.IsNearlyZero() ? FVector(1, 0, 0) : Out, DistM);
+			}
 			++GoldSpawned;
 			++Spawned;
 		}

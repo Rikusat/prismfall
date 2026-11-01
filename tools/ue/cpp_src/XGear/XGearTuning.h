@@ -2712,6 +2712,15 @@ namespace V134
 	//   **破片まで暗い**のは設計③「光は先端だけ」に反する。
 	//   🔴 自己発光で終わらせない = **先端に実ライト**を置き、周囲に届かせる（光源の法則）。
 	//   🔴 球体禁止・円盤禁止・§25z = ライトは PointLight（描画物を足さない）。
+	// ══════ 🔴 v159 §2 裁定: **金 PE を蜘蛛の子のように散らす** ══════
+	//   出現時に放射状へ散り、全フィールドへ放出される（Ric 指示）。
+	//   散った後は通常 PE と同じ挙動（蟹歩き・待機）。
+	//   🔴 速度・到達距離・形はすべて CFG（狭めたくなったら数値で戻せる）。
+	constexpr float ScatterMps       = 22.f;   // 散開の速度[m/s]
+	constexpr float ScatterMinM      = 30.f;   // 到達距離の下限[m]
+	constexpr float ScatterMaxM      = 150.f;  // 到達距離の上限[m]（= 全フィールド）
+	constexpr float ScatterRiseM     = 6.f;    // 散り際の浮き[m]（口から噴き出す感じ）
+	constexpr float ScatterEaseSec   = 0.35f;  // 出現 → 散開の遷移（カットで飛ばない）
 	constexpr int32 RiftTipLightN    = 4;      // 先端に置く実ライトの数（縁に等間隔）
 	constexpr float RiftTipLm        = 5200.f; // 先端の光の強さ
 	// 🔴 [Q]3 の作法をここにも適用: **半径は「届かせたい距離」から決める**。

@@ -36,6 +36,12 @@ public:
 	// 🔴 v146 §0 裁定: 掃討の対象は「**王の刻が始まる前から居た個体**」。
 	//   🔴 可変のタグで除外しない — タグは落ちる（RiftLook と同じ家族 / §5.28）。
 	//      誕生時刻は**不変なので偽れない**。全個体が必ず持つ。
+	// ══════ 🔴 v159 §2: 散開（蜘蛛の子のように放射状へ）══════
+	//   出現 → 散開 → 通常挙動。🔴 遷移を持つ（カットで飛ばない = docs/65 §3.2）。
+	FVector ScatterDir = FVector::ZeroVector;
+	float   ScatterT = -1.f;      // >0 = 散開中（残り秒）
+	float   ScatterEaseT = 0.f;   // 立ち上がりの補間
+	void BeginScatter(const FVector& Dir, float DistM);
 	double BornAtSec = -1.0;
 	int32  FunnelTag = 0;
 	// 🔴 v148 §1: **最接近距離**（掛け金の名指しに使う）。

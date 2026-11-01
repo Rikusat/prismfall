@@ -1490,6 +1490,15 @@ void AXGearMob::FunnelGone(const TCHAR* Why)
 //      ③ 🔴 **実ライト**で周囲を照らす（光源の法則 = 自己発光で終わらせない）
 //   🔴 球体禁止法: 金色を**球や円盤として置かない**。
 //      滲みは本体メッシュの形を借り、ライトは PointLight（描画物を足さない）。
+// ══════ 🔴 v159 §2: 散開（蜘蛛の子のように放射状へ）══════
+void AXGearMob::BeginScatter(const FVector& Dir, float DistM)
+{
+	using namespace XGearTuning;
+	ScatterDir = Dir.GetSafeNormal2D();
+	ScatterT = DistM / FMath::Max(1.f, V134::ScatterMps);
+	ScatterEaseT = 0.f;
+}
+
 void AXGearMob::MakeGolden()
 {
 	using namespace XGearTuning;
@@ -1779,6 +1788,34 @@ void AXGearMob::TickKingDropAura(float Dt)
 
 void AXGearMob::Tick(float DeltaSeconds)
 {
+	// ══════ 🔴 v159 §2: 散開中は放射方向へ流れる（遷移つき）══════
+	if (ScatterT > 0.f)
+	{
+		using namespace XGearTuning;
+		const float Dt2 = DeltaSeconds;
+		ScatterT -= Dt2;
+		ScatterEaseT = FMath::Min(ScatterEaseT + Dt2, V134::ScatterEaseSec);
+		// 🔴 立ち上がりは補間（1 フレームで最高速にしない = docs/65 §3.2）
+		const float K = FMath::Clamp(ScatterEaseT / FMath::Max(0.01f, V134::ScatterEaseSec), 0.f, 1.f);
+		const float Ease = K * K * (3.f - 2.f * K);
+		const FVector D = ScatterDir * V134::ScatterMps * Ease * Dt2 * M2CM;
+		const float Up = FMath::Sin(FMath::Clamp(1.f - ScatterT, 0.f, 1.f) * PI)
+		                 * V134::ScatterRiseM * Dt2 * M2CM;
+		AddActorWorldOffset(D + FVector(0, 0, Up), true);
+		if (ScatterT <= 0.f)
+		{
+			FHitResult Hs;
+			const FVector L0 = GetActorLocation();
+			FCollisionObjectQueryParams OQs(ECC_WorldStatic);
+			if (GetWorld()->LineTraceSingleByObjectType(
+					Hs, L0 + FVector(0, 0, 500.f), L0 - FVector(0, 0, 5000.f), OQs))
+			{
+				SetActorLocation(FVector(L0.X, L0.Y, Hs.Location.Z), false, nullptr,
+				                 ETeleportType::TeleportPhysics);
+			}
+		}
+	}
+
 	TickMobMotion(DeltaSeconds);   // 🔴 v132 / docs/67 §4
 	// 🔴 v67 対照: ActiveSkel を SK_PHX_01 へ差し替え、**同じ資産が別アクタで写るか**を見る
 	// 🔴 v67 改: **自機の近く（25m 以内）へ来た個体**を差し替える。
