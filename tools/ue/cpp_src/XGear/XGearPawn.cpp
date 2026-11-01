@@ -6716,9 +6716,11 @@ void AXGearPawn::SetupVisualV8()
 	//      「誰の狐か」を機体色で示している作法を全体へ = docs/72 §1.2）。
 	//   ⚠ docs/21 §2c-8「敵機 = 赤」と衝突する。9 人 FFA では 8/9 が赤 = 情報 0 なので
 	//      本モードでは識別子を優先した。赤は 8 色のうちの 1 つとして残る。[Q] で上げる。
+	// 🔴 v167 §3: 他機の識別色は**毎 tick の 1 本**が書く。ここでは仮色を置くだけ
+	//   （生成時は ProfileIdx がまだ入っていない = ここで決めても正しくならない）。
 	const FLinearColor Faction = bPlayer
-		? FLinearColor(0.25f, 0.55f, 2.0f)                 // 自機 = 青（不変）
-		: XGearGearHue(ProfileIdx);                        // 他機 = 機体ごとの色相
+		? FLinearColor(0.25f, 0.55f, 2.0f)                 // 自機 = 青（不変・唯一の例外）
+		: FLinearColor(0.5f, 0.5f, 0.5f);                  // 仮（次 tick で識別色へ）
 	// §2c-5 アンダーグロー: 「暗いのに読める」の主装置（床反射とセットで輪郭を裏打ちする）
 	UnderGlow = NewObject<UPointLightComponent>(this, TEXT("UnderGlow"));
 	UnderGlow->SetupAttachment(RootComponent);
@@ -8604,14 +8606,9 @@ int32 AXGearPawn::ProfileNetCapLv() const  { return ProfileNetCap(ProfileNetAxis
 void AXGearPawn::ApplyProfile(int32 Idx, const TCHAR* Why)
 {
 	ProfileIdx = FMath::Clamp(Idx, 0, XGearProfiles::Num() - 1);
-	// ══════ 🔴 v166 §1: 機体が決まった**その場で**識別色を塗り直す ══════
-	//   ライトは生成時に作られるが、ProfileIdx が入るのは**その後**なので、
-	//   生成時に色を決めると全機が同じ色になる（実測: 9 機で色 3 種しか無かった）。
-	//   = 「在る」と「正しい値が入っている」は別（docs/56 §1b）。
-	if (UnderGlow && !IsPlayerControlled())
-	{
-		UnderGlow->SetLightColor(XGearGearHue(ProfileIdx).ToFColor(true));
-	}
+	// 🔴 v167 §3: ここに在った塗りは**撤去**した。
+	//   毎 tick の 1 本だけが識別色を書く（同じ事実を 2 箇所に書かない / docs/56 §5.28）。
+	//   v166 は 3 箇所が書いていて、互いに塗り戻していた。
 	// 選択時は evo・ネット Lv をリセット（性能持ち越しなし = §3c / docs/26 Q5 M-1 と両立）
 	EvoStage = 1;
 	OrbCount = 0;
@@ -9132,10 +9129,25 @@ void AXGearPawn::StartHitFlash()
 // 🔴 v166 §1: 機体ごとの色相。**件数をべた書きしない**（登録簿 N に追随）。
 //   色相環を N 等分するので、機体が増えても必ず別の色になる（docs/65 §1.2 増加耐性）。
 //   自機の青（約 220°）は避けるため、開始位置をずらして配る。
+// 🔴 v167 §3 陰性対照: この index の機体を自機の青へ揃える（-1=無効）。
+//   「9 色が区別できる」検査が**本当に落ちるか**を確かめるためだけの穴。
+int32 GXGearHueClash = -1;
+static FAutoConsoleVariableRef CVarXGearHueClash(
+	TEXT("xgear.HueClash"), GXGearHueClash,
+	TEXT("v167 §3 陰性対照: この機体の色を自機の青へ揃える（-1=無効）"), ECVF_Cheat);
+
 FLinearColor XGearGearHue(int32 Idx)
 {
+	if (GXGearHueClash >= 0 && Idx == GXGearHueClash)
+	{
+		return FLinearColor(0.25f, 0.55f, 2.0f);   // 自機と同じ青 = 見分けられない
+	}
+	// 🔴 v167 §3: **自機の青（約 218°）を避けた弧**に配る。
+	//   v166 は 360° を等分したため 218° が出て、自機の青と**最小距離 0.046**（判別不能）に
+	//   なった。文字列の不一致では「9 種」と出ていたので気づけなかった = 測り方の問題。
+	//   → 青の帯 [193°, 243°] を外した 310° の弧へ等分する。
 	const int32 N = FMath::Max(1, XGearProfiles::Num());
-	const float Hue = FMath::Fmod(18.f + 360.f * float(Idx % N) / float(N), 360.f);
+	const float Hue = FMath::Fmod(248.f + 310.f * float(Idx % N) / float(N), 360.f);
 	FLinearColor C = FLinearColor::MakeFromHSV8(
 		uint8(Hue / 360.f * 255.f), 200, 255);
 	// 🔴 v166: ここで ×2 すると ToFColor(true) で 255 に飽和し、**別の色相が同じ値へ潰れる**

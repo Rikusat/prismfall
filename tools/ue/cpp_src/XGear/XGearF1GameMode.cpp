@@ -1751,6 +1751,16 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			Seen.Add(P->ProfileIdx);
 			Colors.Add(P->GetTintColor().ToString());
 			// 🔴 v166: 推測で直さない。1 機ずつ出す（profile と実際の色）
+			// 🔴 v167 §3: 自機は青で固定なので、**他者から見える自分の色**を本人へ示す。
+			//   （識別子なのに本人だけ知らない、では「誰が自分か」の確認ができない）
+			if (P->IsPlayerControlled())
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[ROSTER9] 🔴 自機の識別色（他者から見える色）= %s ｜ 機体 %s"
+				            " — 自機の表示は青で固定（自分を一瞬で見つける読みを壊さない）"),
+				       *XGearGearHue(P->ProfileIdx).ToString(),
+				       *XGearProfiles::Get(P->ProfileIdx).Name);
+			}
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[ROSTER9] 個体 %s profile=%d(%s) 色=%s %s"),
 			       *P->GetName(), P->ProfileIdx,
@@ -1758,6 +1768,32 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			       *P->GetTintColor().ToString(),
 			       P->IsPlayerControlled() ? TEXT("= 自機") : TEXT(""));
 		}
+		// 🔴 v167 §3: 「別の色か」を**文字列の不一致**で測らない。
+		//   飽和で潰れた色は値が違っても**見分けられない**ことがある。
+		//   全対を回して**最小距離**を出し、閾値で判定する（見分けられるか を測る）。
+		float MinD = 1e9f;
+		FString Pair;
+		{
+			TArray<FLinearColor> Cs;
+			for (TActorIterator<AXGearPawn> I2(GetWorld()); I2; ++I2)
+			{
+				if (*I2) { Cs.Add(I2->GetTintColor()); }
+			}
+			for (int32 x = 0; x < Cs.Num(); ++x)
+			{
+				for (int32 y = x + 1; y < Cs.Num(); ++y)
+				{
+					const float D = FMath::Sqrt(
+						FMath::Square(Cs[x].R - Cs[y].R) + FMath::Square(Cs[x].G - Cs[y].G)
+						+ FMath::Square(Cs[x].B - Cs[y].B));
+					if (D < MinD) { MinD = D; Pair = FString::Printf(TEXT("%d-%d"), x, y); }
+				}
+			}
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[ROSTER9] 🔴 色の見分け: 全対の**最小距離 %.3f**（%s / 0.15 以上が条件）%s"),
+		       MinD, *Pair, (MinD >= 0.15f) ? TEXT("✅ 9 色が区別できる")
+		                                    : TEXT("🔴 FAIL 見分けられない対がある"));
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[ROSTER9] 🔴 v166 名簿: 機体 **%d 機**（設計 %d = bot %d + 自機 1）"
 		            " ｜ 識別: 別プロファイル **%d 種** / 機体色 **%d 種**"
