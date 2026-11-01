@@ -317,6 +317,14 @@ static FAutoConsoleVariableRef CVarXGearSoloMob(
 	TEXT("v153: 1 体だけ残して他を隠す（0=off / 1=金色を残す / 2=最大の PE を残す）"),
 	ECVF_Cheat);
 
+// ══════ 🔴 v161 §5: 距離×画素のリグ ══════
+//   実秒 t にこの値を置くと、口から 50/30/15/5m の 4 距離 ×（口あり/口なし）= 8 枚を撮る。
+//   🔴 口なしは対照（§5.27）。同じ姿勢で撮るので、差分が「口の画素」になる。
+static float GXGearRiftPixel = 0.f;
+static FAutoConsoleVariableRef CVarXGearRiftPixel(
+	TEXT("xgear.RiftPixel"), GXGearRiftPixel,
+	TEXT("v161 §5: 実秒 t に距離×画素の実写リグを走らせる（50/30/15/5m ×口あり/なし = 8 枚）"));
+
 static int32 GXGearRiftHold = 0;
 static FAutoConsoleVariableRef CVarXGearRiftHold(
 	TEXT("xgear.RiftHold"), GXGearRiftHold,
@@ -1570,6 +1578,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickPodTest(DeltaSeconds);      // v49 §6: ポッド帳簿リグ（xgear.PodTest）
 	TickHoundTest(DeltaSeconds);    // v58.1: HELLHOUND 沈静リグ（xgear.HoundTest）
 	TickLidShot(DeltaSeconds);      // v55 §1e: 蓋の実写リグ（xgear.LidShot）
+	TickRiftPixel(DeltaSeconds);    // 🔴 v161 §5: 距離×画素の実写リグ（xgear.RiftPixel）
 	TickDebrisShot(DeltaSeconds);   // v56 §3: 粒の実写リグ（xgear.DebrisShot）
 	TickMarkedLife(DeltaSeconds);   // v58 §1: マークの生涯（視線の開始ゲートから独立）
 	TickMarkPillar(DeltaSeconds);   // v57 §1: 標的の頭上の光柱（他者への可読）
@@ -7390,6 +7399,133 @@ void AXGearF1GameMode::TickDebrisShot(float Dt)
 	}
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[ORB] v56 実写リグ: 自機の 6m 前方へ執行ドロップ（evo3）+ 自機を隠して見下ろす"));
+}
+
+// ══════ 🔴 v161 §5: 距離×画素の実写リグ ══════
+//   8 工程 = 4 距離 ×（口あり / 口なし）。各工程で
+//     ① 自機を口から所定距離へ置き、口を向く
+//     ② 落ち着くまで待つ
+//     ③ **カメラ→口の実距離を測ってログに出す**（自機ではなくカメラで測る）
+//     ④ 撮る（ファイル名に距離と有無を入れる = 対照の対応が機械で取れる）
+//   🔴 撮影をリグ自身が行うので、--shots の時刻合わせに依存しない（毎回同じ絵）。
+void AXGearF1GameMode::TickRiftPixel(float Dt)
+{
+	if (GXGearRiftPixel <= 0.f) { return; }
+	static const float Dists[4] = { 50.f, 30.f, 15.f, 5.f };
+	constexpr float StepSec = 2.6f;
+	const double Now = FPlatformTime::Seconds();
+	if (RiftPxT0 < 0.0)
+	{
+		static double ArmT = -1.0;
+		if (ArmT < 0.0) { ArmT = Now; }
+		if (Now - ArmT < double(GXGearRiftPixel)) { return; }
+		if (!IsRiftOpen())
+		{
+			static double WarnT = 0.0;
+			if (Now - WarnT > 3.0)
+			{
+				WarnT = Now;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[RIFT-PX] 待機中: 口がまだ開いていない（xgear.KingBossNow と"
+				            " xgear.RiftHold 1 を併用すること）"));
+			}
+			return;
+		}
+		RiftPxT0 = Now;
+		RiftPxStep = 0;
+		bRiftPxShot = false;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[RIFT-PX] 開始: 4 距離（50/30/15/5m）。各距離で**口あり→口なしを連続で**撮る"
+		            "（間隔 0.3s = 動く物の差を最小にする）"));
+	}
+	if (RiftPxStep < 0 || RiftPxStep >= 4) { return; }
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P) { return; }
+	const int32 Idx = RiftPxStep;
+	const double El = Now - RiftPxT0 - double(RiftPxStep) * double(StepSec);
+	if (El < 0.0) { return; }
+	// ① 姿勢を**工程中ずっと固定**する（置いた直後に流れると対照が別構図になる）
+	const FVector C = RiftCenterW;
+	const FVector Dir(0.82f, 0.57f, 0.f);
+	FVector To = C + Dir.GetSafeNormal() * Dists[Idx] * M2CM;
+	{
+		FHitResult H;
+		FCollisionObjectQueryParams OQ(ECC_WorldStatic);
+		if (GetWorld()->LineTraceSingleByObjectType(
+				H, To + FVector(0, 0, 8000.f), To - FVector(0, 0, 8000.f), OQ))
+		{
+			To.Z = H.Location.Z + 120.f;
+		}
+	}
+	P->SetActorLocation(To, false, nullptr, ETeleportType::TeleportPhysics);
+	const FRotator Look = (C - To).Rotation();
+	P->SetActorRotation(FRotator(0.f, Look.Yaw, 0.f));
+	if (PC) { PC->SetControlRotation(FRotator(0.f, Look.Yaw, 0.f)); }
+	if (UPrimitiveComponent* Rc = Cast<UPrimitiveComponent>(P->GetRootComponent()))
+	{
+		Rc->SetPhysicsLinearVelocity(FVector::ZeroVector);
+		Rc->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+	}
+	auto Shoot = [&](bool bOn)
+	{
+		FVector CamL = P->GetActorLocation();
+		FRotator CamR = FRotator::ZeroRotator;
+		if (PC && PC->PlayerCameraManager)
+		{
+			CamL = PC->PlayerCameraManager->GetCameraLocation();
+			CamR = PC->PlayerCameraManager->GetCameraRotation();
+		}
+		const float CamDistM = FVector::Dist(CamL, RiftCenterW) / M2CM;
+		const FString File = FPaths::ProjectSavedDir()
+			/ FString::Printf(TEXT("Screenshots/XGearAuto/riftpx_d%02.0f_%s.png"),
+			                  Dists[Idx], bOn ? TEXT("on") : TEXT("off"));
+		FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/true,
+		                                      /*bAddFilenameSuffix=*/false);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[RIFT-PX] 設計距離 %.0fm / **カメラ→口の実距離 %.2fm** / 口=%s"
+		            " / pitch %+.1f° → %s"),
+		       Dists[Idx], CamDistM,
+		       bOn ? TEXT("あり") : TEXT("なし（対照 = 形だけ隠す / ライトは点けたまま）"),
+		       CamR.Pitch, *File);
+	};
+	// ② 落ち着いたら「口あり」→ 0.3s 後に「口なし」を連続で撮る。
+	//   🔴 対照では**形（メッシュ）だけ**を隠し、**ライトは点けたまま**にする。
+	//      ライトごと消した版は、口が照らしている床・霧まで差分に入り、
+	//      53m で「框の幅の 99.9%」= 露出の変化を面積として数えていた（v151 と同型）。
+	// 🔴 対照は**時刻の窓ではなく状態**で撮る。
+	//   窓（El 1.8〜2.1s）方式は、スクショ取得そのものが 400〜800ms のヒッチを作るため
+	//   **窓を丸ごと飛び越えて** 50m の対照が 1 枚も撮れなかった（実測: 8 枚中 7 枚）。
+	//   → 「口ありを撮った次のフレームで対照を撮る」= 飛び越えようがない。
+	//   ⚪ 副次効果: 2 枚が**連続フレーム**になるので、動く物（PE）の差が最小になる。
+	if (El >= 1.5 && RiftPxPhase == 0)
+	{
+		RiftPxPhase = 1;
+		Shoot(/*bOn=*/true);
+	}
+	else if (RiftPxPhase == 1)
+	{
+		RiftPxPhase = 2;
+		if (RiftTear) { RiftTear->SetVisibility(false, true); }
+		if (RiftRim) { RiftRim->SetVisibility(false, true); }
+		Shoot(/*bOn=*/false);
+	}
+	else if (RiftPxPhase == 2)
+	{
+		RiftPxPhase = 3;
+		if (RiftTear) { RiftTear->SetVisibility(true, true); }
+		if (RiftRim) { RiftRim->SetVisibility(true, true); }
+	}
+	if (El >= double(StepSec))
+	{
+		++RiftPxStep;
+		bRiftPxShot = false;
+		RiftPxPhase = 0;
+		if (RiftPxStep >= 4)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[RIFT-PX] 完了（8 枚）。口の表示を戻した"));
+		}
+	}
 }
 
 void AXGearF1GameMode::TickLidShot(float Dt)

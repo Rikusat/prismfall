@@ -386,6 +386,13 @@ private:
 	float RiftJagT = 0.f;
 	int32 RiftDiagLogN = 0;      // 縁のゆらぎの位相
 	void BuildRiftTear(float OpenK, float JagPhase);
+	// ══════ 🔴 v161 §5: 距離×画素のリグ（xgear.RiftPixel <実秒>）══════
+	//   口あり / 口なし を**同じカメラ姿勢で**撮り、距離ごとの画素比を出す。
+	void TickRiftPixel(float Dt);
+	double RiftPxT0 = -1.0;
+	int32  RiftPxStep = -1;
+	bool   bRiftPxShot = false;
+	int32  RiftPxPhase = 0;   // 0=待機 1=口ありを撮った（次フレームで対照）2=済
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> RiftTearMid = nullptr;
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> RiftRimMid = nullptr;
 

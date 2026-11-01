@@ -61,6 +61,12 @@ public:
 	void BeginEmerge(const FVector& Dir, bool bSpout);
 	// 🔴 v161 §3: 出方が終わったら**通常の徘徊**へ渡す（自前で動かさない）。
 	void StartWanderOutward(const FVector& Dir);
+	// ══════ 🔴 v161 §4: **座標の差分で実速度を測る** ══════
+	//   「コード上 VMove を読んでいる」では足りない（在る ≠ 効く）。
+	//   1.0s の窓で 2D 変位を取り、母集団（王の刻 / 通常）を分けて出す。
+	double  SpdWinT = -1.0;
+	FVector SpdWinL = FVector::ZeroVector;
+	float   SpdWinMax = 0.f;
 	// ══════ 🔴 v161 §1: 空中消失を**消える瞬間に**捕まえる（§5.29）══════
 	//   Z を書く全箇所に名札を置き、1 フレームの飛びをその名札ごと報告する。
 	//   名札のない飛び = **クラス外の書き手**（列挙では出てこない経路）。

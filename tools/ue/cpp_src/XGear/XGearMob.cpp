@@ -2376,6 +2376,32 @@ void AXGearMob::Tick(float DeltaSeconds)
 			const float BaseV = bActivePE ? FMath::Max(Spec->VMove, 4.5f)
 			                  : (GXGearPECalm ? MOB_CalmMoveMps : Spec->VMove * 0.5f);
 			const float WanderVEff = BaseV * ClassMoveK;
+			// ══════ 🔴 v161 §4: 実速度（座標の差分）を母集団ごとに出す ══════
+			//   期待値 = WanderVEff（通常 PE の徘徊速度そのもの）。
+			//   亜空間から出た個体も**この同じ式**で動く（= 構造的に同一）ことを数で示す。
+			if (MobState == EMobState::Wander)
+			{
+				const double Now2 = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+				const FVector L2 = GetActorLocation();
+				if (SpdWinT < 0.0) { SpdWinT = Now2; SpdWinL = L2; }
+				else if (Now2 - SpdWinT >= 1.0)
+				{
+					const float Mps = FVector::Dist2D(L2, SpdWinL) / M2CM / float(Now2 - SpdWinT);
+					SpdWinMax = FMath::Max(SpdWinMax, Mps);
+					const float GapCm = L2.Z - (GroundZ(L2.X, L2.Y) + GroundOffsetCm());
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[SPD] 母集団=%s %s 実速 **%.2f m/s** / 期待(徘徊) %.2f / VMove %.2f"
+					            " ｜ 差 %+.2f %s ｜ 接地ギャップ %+.0fcm ｜ 出方=%s"),
+					       (FunnelTag == 2) ? TEXT("王の刻(亜空間)") : TEXT("通常PE"),
+					       *ModelKey, Mps, WanderVEff, Spec->VMove, Mps - WanderVEff,
+					       (FMath::Abs(Mps - WanderVEff) <= 0.35f) ? TEXT("✅ 一致")
+					                                               : TEXT("🔴 ズレ"),
+					       GapCm,
+					       bDiagEmergeEver ? (bEmergeSpout ? TEXT("噴出の着地後") : TEXT("這い出る"))
+					                       : TEXT("—"));
+					SpdWinT = Now2; SpdWinL = L2;
+				}
+			}
 			if (MobState == EMobState::Idle)
 			{
 				WanderWait -= Dt;
