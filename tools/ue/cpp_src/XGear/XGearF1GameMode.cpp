@@ -7024,6 +7024,29 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 	const FVector Fwd  = Me ? Me->GetActorForwardVector().GetSafeNormal2D() : FVector(1,0,0);
 	const FVector Ahead = Base + Fwd * 22.f * M2CM;
 
+	// 🔴 v168 §1: 判定用の並置は**横一列**（framing を固定 = 毎回同じ絵で比べられる）。
+	auto RowAt = [&](int32 i, int32 N) -> FVector
+	{
+		const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal();
+		return Base + Fwd * 16.f * M2CM
+		     + Right * (float(i) - float(N - 1) * 0.5f) * 4.0f * M2CM;
+	};
+	// 🔴 判定用の PE を 1 体置く（亜空間の湧きと同じ作法 = 真実源を二重に持たない）
+	auto MakeJudgeMob = [&](const TCHAR* Key, const FVector& At) -> AXGearMob*
+	{
+		const FTransform Tf(FRotator::ZeroRotator, At);
+		AXGearMob* M = GetWorld()->SpawnActorDeferred<AXGearMob>(
+			AXGearMob::StaticClass(), Tf, nullptr, nullptr,
+			ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (M)
+		{
+			M->ModelKey = Key;
+			M->FinishSpawning(Tf);
+			FVector L2 = At;
+			M->RespecModel(Key, &L2);
+		}
+		return M;
+	};
 	switch (E)
 	{
 	case 0:
@@ -7058,6 +7081,68 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 		break;
 	}
 
+	// ══════ 🔴 v168 §1: 判定コンソール（Ric が確認部屋で判定 → 合格 → 本試合へ）══════
+	case 3:
+	{
+		// (a) 銀(×2・青白) と 金(×3) を並べる — 6 版未確認の判定
+		for (int32 i = 0; i < 2; ++i)
+		{
+			if (AXGearMob* M = MakeJudgeMob(TEXT("MON_CRYSTAL_SPIDER"), RowAt(i, 2)))
+			{
+				M->SetPrize(i == 0 ? EXGearPrize::Silver : EXGearPrize::Gold, true);
+			}
+		}
+		++PracJudgeTally[0];
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRAC-JUDGE] 銀(×2・青白) と 金(×3) を並置（**左=銀 / 右=金**）"));
+		break;
+	}
+	case 4:
+	{
+		// (b) 機体を並べる — 色で誰が誰か分かるか
+		//   🔴 新しく湧かせない。**部屋に居る機体をそのまま並べる**（実物で判定する）。
+		//   🔴 件数は登録簿ではなく**実在数**から出す（在る数で判定する）。
+		TArray<AXGearPawn*> Ps;
+		for (TActorIterator<AXGearPawn> Pi(GetWorld()); Pi; ++Pi)
+		{
+			if (*Pi && !Pi->IsPlayerControlled()) { Ps.Add(*Pi); }
+		}
+		for (int32 i = 0; i < Ps.Num(); ++i)
+		{
+			Ps[i]->SetActorLocation(RowAt(i, Ps.Num()), false, nullptr,
+			                        ETeleportType::TeleportPhysics);
+			Ps[i]->bSessionFrozen = true;
+		}
+		++PracJudgeTally[1];
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRAC-JUDGE] 機体を並置: **%d 機**（自機を除く / 登録簿 %d）"
+		            " ｜ 🔴 自機の識別色（他者から見える色）= %s"),
+		       Ps.Num(), XGearProfiles::Num(),
+		       Me ? *XGearGearHue(Me->ProfileIdx).ToString() : TEXT("?"));
+		break;
+	}
+	case 5:
+	case 6:
+	{
+		// (c)(d) 噴出 / 散布を単体で（連打できる = 1 回 1 体）
+		const bool bSpout = (E == 5);
+		if (AXGearMob* M = MakeJudgeMob(TEXT("MON_PRISM_SENTRY"), Ahead))
+		{
+			M->SetPrize(EXGearPrize::Gold, true);
+			const FVector Out = (Ahead - Base).GetSafeNormal2D();
+			M->BeginEmerge(Out.IsNearlyZero() ? FVector(1, 0, 0) : Out, bSpout);
+			++PracJudgeTally[bSpout ? 2 : 3];
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PRAC-JUDGE] **%s** を 1 体（連打可）｜ 初速 上%.0f/横≤%.0f m/s"
+			            " ・重力×%.1f・跳ね %d 回 ・意思 ±%.0f°/%.0f〜%.0fm/%.1fs"),
+			       bSpout ? TEXT("噴出") : TEXT("散布"),
+			       V134::EmergeSpoutUpMps, V134::EmergeSpoutOutMps,
+			       V134::EmergeGravityMul, V134::EmergeBounceMax,
+			       V134::EmergeBiasDeg, V134::EmergeStepMinM, V134::EmergeStepMaxM,
+			       V134::EmergeHasteSec);
+		}
+		break;
+	}
 	default:
 		UE_LOG(LogTemp, Error, TEXT("[PRACTICE] 🔴 未定義の追加品目 %d"), E);
 		break;

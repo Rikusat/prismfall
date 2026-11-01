@@ -113,7 +113,20 @@ def v_prac_bar(lines):
     r, d, l = best
     col = re.search(r'(\d+)\s*列\s*x\s*(\d+)\s*行', l)
     shape = ('・%s列x%s行' % col.groups()) if col else ''
-    return (r == d), 'registry %d / 描いた枠 %d%s' % (r, d, shape)
+    # 🔴 v168: この検査の目的は「**全品目に手が届くこと**」であって
+    #   「1 ページに全部載ること」ではない（docs/65 §1.2 =「スクロール/ページを最初から持つ」）。
+    #   v167 まで registry == 描いた枠 を要求していたが、それは **N が 1 ページに
+    #   収まっていた間だけ正しかった**。14 件に増えた途端、**正しい実装（2 ページ）**を
+    #   不合格と呼ぶようになった（docs/56 §5.40 と同型 = 仕様が変わったゲート）。
+    #   → 判定を「1 ページ分は描けている」かつ「ページ数が全件を覆う」へ改める。
+    #   🔴 これは緩和ではない。**届くか**という本来の問いに戻しただけで、
+    #      届かない（ページが足りない / 1 ページ分すら描けていない）なら落ちる。
+    pg = re.search(r'(\d+)\s*ページ', l)
+    pages = int(pg.group(1)) if pg else 1
+    per = (int(col.group(1)) * int(col.group(2))) if col else d
+    ok = (d == min(r, per)) and (pages * per >= r)
+    return ok, ('registry %d / 描いた枠 %d%s・%dページ（1ページ %d 件 = 全件に届く）'
+                % (r, d, shape, pages, per))
 
 
 def v_prac_fire(lines):

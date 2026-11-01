@@ -45,6 +45,10 @@ public:
 	float FunnelAccum = 0.f;
 	void TickFunnel(float Dt);
 	void ReportFunnel(const TCHAR* When);
+	// 🔴 v168 §1: 判定コンソールの**発動回数**（単調増加 = 観測の遅延に負けない / §5.39）
+	int32 PracJudgeTally[4] = {};
+	int32 PracJudgeCount(int32 E) const
+	{ return (E >= 0 && E < 4) ? PracJudgeTally[E] : 0; }
 	FVector GetRiftCenterW() const { return RiftCenterW; }   // 🔴 v159: 捕獲地点の判定用
 	void PracticeOpenRift();
 	void PracticeSpawnExtra(int32 E, class AXGearPawn* Me);   // 🔴 v140 docs/66 §4

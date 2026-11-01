@@ -848,7 +848,10 @@ const TCHAR* XGearKsTierDesc(int32 K);
 // 🔴 v143 §3: **王の宝珠を外した**（ぼんぼり削除で実体が出なくなったため）。
 //   撤廃した物を「出ているか」で測り続けると、永久に落ちる検査になる（docs/56 §5.9）。
 //   生成器が実際に ❌ を出して教えてくれた（確認部屋のボタン: 🔴 王の宝珠）。
-int32 XGearPracExtraN() { return 3; }   // 亜空間 / 中ボス / ルナ・マータ
+// 🔴 v168 §1（Ric 要望）: **判定コンソール**。溜まっている判定を、
+//   確認部屋のボタンだけで下せるようにする（本試合を 6 分回さなくてよい）。
+//   🔴 件数はここが返す値が真実。UI は登録簿から導くので固定 px もべた書きも無い。
+int32 XGearPracExtraN() { return 7; }   // 亜空間 / 中ボス / ルナ / 銀金 / 9機 / 噴出 / 散布
 
 const TCHAR* XGearPracExtraName(int32 E)
 {
@@ -857,6 +860,11 @@ const TCHAR* XGearPracExtraName(int32 E)
 	case 0: return TEXT("亜空間");
 	case 1: return TEXT("中ボス（冠持ち）");
 	case 2: return TEXT("ルナ・マータ");   // 🔴 v143: 王の宝珠を外して繰り上げ
+	// 🔴 v168 §1: 判定コンソール（Ric が確認部屋で判定 → 合格 → 本試合へ）
+	case 3: return TEXT("銀と金を並べる");
+	case 4: return TEXT("9 機を並べる");
+	case 5: return TEXT("噴出だけ出す");
+	case 6: return TEXT("散布だけ出す");
 	default: return TEXT("(未定義)");   // v106 の教訓: default に実体の名を置かない
 	}
 }
@@ -868,6 +876,10 @@ const TCHAR* XGearPracExtraDesc(int32 E)
 	case 0: return TEXT("王の亜空間を開く（機構のみ / 見えは既定 off = v140 §0）");
 	case 1: return TEXT("冠持ちが出る。冠の欠片 3 つを撃って剥がす");
 	case 2: return TEXT("王の視線に捕まった状態。上空から泳いで追ってくる");
+	case 3: return TEXT("銀(×2・青白)と金(×3)を隣に出す。見分けられるか");
+	case 4: return TEXT("9 機を横一列に出す。色で誰が誰か分かるか");
+	case 5: return TEXT("噴出を 1 回出す。連打できる。重さがあるか");
+	case 6: return TEXT("出現直後の散り方を出す。広がり方が良いか");
 	default: return TEXT("");
 	}
 }
@@ -9553,6 +9565,14 @@ int32 AXGearPawn::PracticeEffectProbe(int32 Kind) const
 			return 0;
 		case 1: return CountOf(AXGearCrownbearer::StaticClass());
 		case 2: return CountOf(AXGearLunaMater::StaticClass());   // 🔴 v143 繰り上げ
+		// 🔴 v168 §1: 判定コンソール。**発動回数**で見る（実体の存否ではない）。
+		//   並置した機体は元から居る = 存否では「出た」が測れない（§5.39）。
+		case 3: case 4: case 5: case 6:
+			if (const AXGearF1GameMode* G9 = AXGearF1GameMode::Get(const_cast<UWorld*>(W)))
+			{
+				return G9->PracJudgeCount(EIdx - 3);
+			}
+			return 0;
 		default: return 0;
 		}
 	}
