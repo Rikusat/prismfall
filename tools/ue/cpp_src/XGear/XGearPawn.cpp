@@ -861,7 +861,7 @@ const TCHAR* XGearPracExtraName(int32 E)
 	case 1: return TEXT("中ボス（冠持ち）");
 	case 2: return TEXT("ルナ・マータ");   // 🔴 v143: 王の宝珠を外して繰り上げ
 	// 🔴 v168 §1: 判定コンソール（Ric が確認部屋で判定 → 合格 → 本試合へ）
-	case 3: return TEXT("銀と金を並べる");
+	case 3: return TEXT("金SENTRYと通常PE");
 	case 4: return TEXT("9 機を並べる");
 	case 5: return TEXT("噴出だけ出す");
 	case 6: return TEXT("散布だけ出す");
@@ -876,7 +876,7 @@ const TCHAR* XGearPracExtraDesc(int32 E)
 	case 0: return TEXT("王の亜空間を開く（機構のみ / 見えは既定 off = v140 §0）");
 	case 1: return TEXT("冠持ちが出る。冠の欠片 3 つを撃って剥がす");
 	case 2: return TEXT("王の視線に捕まった状態。上空から泳いで追ってくる");
-	case 3: return TEXT("銀(×2・青白)と金(×3)を隣に出す。見分けられるか");
+	case 3: return TEXT("金 SENTRY と 通常 PE を隣に。金は SENTRY だけか");
 	case 4: return TEXT("9 機を横一列に出す。色で誰が誰か分かるか");
 	case 5: return TEXT("噴出を 1 回出す。連打できる。重さがあるか");
 	case 6: return TEXT("出現直後の散り方を出す。広がり方が良いか");

@@ -7114,17 +7114,23 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 	// ══════ 🔴 v168 §1: 判定コンソール（Ric が確認部屋で判定 → 合格 → 本試合へ）══════
 	case 3:
 	{
-		// (a) 銀(×2・青白) と 金(×3) を並べる — 6 版未確認の判定
-		for (int32 i = 0; i < 2; ++i)
+		// 🔴 v169 §1: **金 SENTRY と 通常 PE** の比較（銀は廃止 = docs/73 §6.2）。
+		//   🔴 非 SENTRY に金色は付けない（何度も伝えられている）。
+		//   左 = 通常 PE（非 SENTRY・等級なし）/ 右 = 金 SENTRY（×3）
 		{
-			if (AXGearMob* M = MakeJudgeMob(TEXT("MON_CRYSTAL_SPIDER"), RowAt(i, 2)))
-			{
-				M->SetPrize(i == 0 ? EXGearPrize::Silver : EXGearPrize::Gold, true);
-			}
+			AXGearMob* Nm = MakeJudgeMob(TEXT("MON_CRYSTAL_SPIDER"), RowAt(0, 2));
+			AXGearMob* Gd = MakeJudgeMob(TEXT("MON_PRISM_SENTRY"), RowAt(1, 2));
+			if (Gd) { Gd->SetPrize(EXGearPrize::Gold, true); }
+			++PracJudgeTally[0];
+			// 🔴 両側: 金は SENTRY のみ / 非 SENTRY に金色が付かないこと
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PRAC-JUDGE] 通常 PE と 金 SENTRY を並置（**左=通常(%s)/右=金SENTRY(×3)**）"
+			            " ｜ 両側: SENTRY の金 **%d**（1 が条件）/ 非 SENTRY の金 **%d**（0 が条件）%s"),
+			       Nm ? *Nm->ModelKey : TEXT("?"),
+			       (Gd && Gd->IsGolden()) ? 1 : 0, (Nm && Nm->IsGolden()) ? 1 : 0,
+			       ((Gd && Gd->IsGolden()) && !(Nm && Nm->IsGolden()))
+			           ? TEXT("✅") : TEXT("🔴 FAIL"));
 		}
-		++PracJudgeTally[0];
-		UE_LOG(LogTemp, Warning,
-		       TEXT("[PRAC-JUDGE] 銀(×2・青白) と 金(×3) を並置（**左=銀 / 右=金**）"));
 		break;
 	}
 	case 4:
@@ -8965,7 +8971,10 @@ void AXGearF1GameMode::TickV43(float Dt)
 			//   （v44 経済シム実測: 金 210 のままでは終盤 90s の点差を埋められず逆転可能率 33%。
 			//    450/上位スコア ~6500 = 7% = docs/43 §2b「それだけで戴冠しない値」は維持）
 			Pick->RespecModel(TEXT("MON_CRUSHER_TITAN"), &Loc);
-			Pick->SetPrize(EXGearPrize::Silver, /*bPermanent=*/true);   // 🔴 v160 §2: 外は ×2 + 青白
+			// 🔴 v169 §0（docs/73 §6.2）: **銀（×2）を廃止**。外の 2 経路は**通常 PE（×1）**。
+			//   ×2 は v160 でディレクターが考案したもので Ric が求めたものではない。
+			//   「×2 の個体を通常と呼ぶ」と名前と値が乖離する（§5.30 を壊す）ので、
+			//   値ごと通常へ戻す。🔴 等級を付けない = 金色も付かない。
 			SetAttract(Loc, TEXT("ラストゴールド"));
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[EVENT] 🔴 ラストゴールド t=%.0fs: 金の XL 級（%s）が中央 (%.0f,%.0f)m に確定湧き"
@@ -10320,7 +10329,7 @@ void AXGearF1GameMode::FireEvent(int32 Type, int32 Idx)
 		Cands.Sort([](const AXGearMob& A, const AXGearMob& B) { return A.GetName() < B.GetName(); });
 		FRandomStream St(GXGearEventSeed + Idx * 7919);
 		AXGearMob* Pick = Cands[St.RandRange(0, Cands.Num() - 1)];
-		Pick->SetPrize(EXGearPrize::Silver, /*bPermanent=*/false);   // 🔴 v160 §2: 外は ×2 + 青白
+		// 🔴 v169 §0（docs/73 §6.2）: 銀（×2）を廃止 → **通常 PE（×1）**。等級を付けない。
 		GoldMob = Pick;
 		EvtActiveLoc = Pick->GetActorLocation();
 		bEvtHasLoc = true;

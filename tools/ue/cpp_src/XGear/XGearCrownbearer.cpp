@@ -233,7 +233,7 @@ void AXGearCrownbearer::OnShardBroken(AXGearKingOrb* Shard)
 		M->FinishSpawning(Tf);
 		M->RespecModel(V73::CrownShardModelKey, &Land);
 		// 🔴 v160 §2: 冠の欠片は**王の刻の外** → 銀（×2 + 青白）。金色にはしない。
-		M->SetPrize(EXGearPrize::Silver, /*bPermanent=*/true);
+		// 🔴 v169 §0（docs/73 §6.2）: 銀（×2）を廃止 → **通常 PE（×1）**。等級を付けない。
 	}
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[CROWN] 🔴 **冠の欠片を剥いだ** %d/%d — 落下 → **金XL 級**の捕獲対象として着地"

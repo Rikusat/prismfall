@@ -1799,8 +1799,18 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 	//   リグのホバーも人のホバーも同じ変数を通すので、どちらでもページが追う。
 	const int32 Focus = (P->PracRigHover >= 0) ? P->PracRigHover
 	                    : (P->PracticeHover >= 0 ? P->PracticeHover : -1);
-	const FXGearGrid G = XGearLayoutGrid(N, BandW, BandH, SW * V123::PracCellMinWFrac,
-	                                     SH * V123::PracCellMinHFrac, Focus);
+	// ══════ 🔴 v169 §1（Ric 不合格）: **溢れたら右へミラー展開する** ══════
+	//   v168 は 14 件を 2 ページに割ったが、Ric は「噴出ボタンが無い」と判断した。
+	//   🔴 **ページ送りの存在が読めないなら、届いていないのと同じ。**
+	//   → 列の高さに入る行数を先に出し、足りない分だけ**列を右へ増やす**。
+	//     全品目が同時に見えるのでページという概念自体が消える。
+	//   🔴 件数はべた書きしない。列数は N と行数から導く（増加耐性）。
+	const float CellH = SH * V123::PracCellMinHFrac;
+	const float CellW = SW * V123::PracCellMinWFrac;
+	const int32 RowsFit = FMath::Max(1, FMath::FloorToInt(BandH / FMath::Max(1.f, CellH)));
+	const int32 ColsNeed = FMath::Max(1, FMath::DivideAndRoundUp(N, RowsFit));
+	const float BandW2 = CellW * float(ColsNeed);
+	const FXGearGrid G = XGearLayoutGrid(N, BandW2, BandH, CellW, CellH, Focus);
 
 	// 🔴 v123: 帯の出現は**漸増**させる（docs/65 §3.1 ポップ検査）。
 	//   入室の 1 フレームで全部出ると「出た」ではなく「割り込んだ」に見える。
@@ -1811,6 +1821,7 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 	                               / V115::StoreFadeSec, 0.f, 1.f);
 	XGearVis::Note(TEXT("prac:bar"), PracticeFadeK, PracticeFadeK, BX, BY, BandW, BandH,
 	               FColor(14, 20, 32));
+	//   （帯の下地は 1 列ぶんのまま。セルは下で ColsNeed 列に広がる）
 
 	float TWh = 0.f, THh = 0.f;
 	// 縦列なので見出しは 2 行に割る（横幅が狭い = 1 行だと列からはみ出す）
