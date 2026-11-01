@@ -1538,12 +1538,27 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 				case EXGearItemKind::Mash:  ++NMa; break;
 				}
 			}
-			const bool bOkCnt = NSm >= V48::SmtxCount && NBo >= V44::ItemMaxBoost
-				&& NNe >= V44::ItemMaxNet && NMa >= V48::MashCount;
+			// ══════ 🔴 v163 §3: **削除した機能を要求していたゲート**（2 件目）══════
+			//   v162 でフィールドアイテムを保留した結果、この検査は毎起動
+			//   「🔴 不足 — 湧きが実っていない」を出すようになっていた。
+			//   正しい実装で ❌ が出続けるゲートは、やがて誰も読まなくなる。
+			//   🔴 消さずに**期待値を切り替える**（保留中は 0 が正しい / docs/70 §3b.3 と同型）。
+			//   semtex は保留していないので下限の要求は不変。
+			const bool bItemsOn = (GXGearFieldItems != 0);
+			const int32 ExBo = bItemsOn ? V44::ItemMaxBoost : 0;
+			const int32 ExNe = bItemsOn ? V44::ItemMaxNet : 0;
+			const int32 ExMa = bItemsOn ? V48::MashCount : 0;
+			const bool bOkCnt = NSm >= V48::SmtxCount
+				&& (bItemsOn ? (NBo >= ExBo && NNe >= ExNe && NMa >= ExMa)
+				             : (NBo == 0 && NNe == 0 && NMa == 0));
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[FEAT] アイテム実在（両側・v49 §2）: semtex %d/%d 加速 %d/%d ネット %d/%d マッシュ %d/%d %s"),
-			       NSm, V48::SmtxCount, NBo, V44::ItemMaxBoost, NNe, V44::ItemMaxNet, NMa, V48::MashCount,
-			       bOkCnt ? TEXT("✅ 4 種実在") : TEXT("🔴 不足 — 湧きが実っていない（不具合56）"));
+			       TEXT("[FEAT] アイテム実在（両側・v49 §2 / v163 §3 期待値切替）: "
+			            "semtex %d/%d 加速 %d/%d ネット %d/%d マッシュ %d/%d ｜ 状態=%s %s"),
+			       NSm, V48::SmtxCount, NBo, ExBo, NNe, ExNe, NMa, ExMa,
+			       bItemsOn ? TEXT("フィールドアイテム有効")
+			                : TEXT("🔴 v162 で保留中（期待 0 / xgear.FieldItems 1 で戻る）"),
+			       bOkCnt ? TEXT("✅ 期待どおり")
+			              : TEXT("🔴 期待と食い違う"));
 			// 🔴 v52 §1（不具合58・3 版連続）: **三側化** — 数（両側）に加えて
 			//   「**行ける・見える**」を毎起動主張する。両側検査は「湧いた個体」を数えるだけで
 			//   **座標を一度も見ていなかった**（= Ric が会えない理由を検査が持っていない）。

@@ -9607,7 +9607,17 @@ void AXGearPawn::SpawnTierEntity(int32 Kind, const TCHAR* Why)
 	switch (Kind)
 	{
 	case 0: TryBlade(Why); break;
-	case 1: UseHeldMash(GetActorForwardVector(), Why); break;
+	// 🔴 v163 §3: **キルストリークの段そのものが権利**（拾得物を前提にしない）。
+	//   v162 でフィールドアイテムを止めたら、試合中に `bMashHeld` を立てる経路が
+	//   `XGearItemPickup` だけだったため、**マッシュのキルストリークが黙って死んだ**
+	//   （UseHeldMash は保持が無いと false を返して何も言わずに終わる）。
+	//   = 冠の欠片と王の宝珠の型（片方を消すと、同じ資源に相乗りしていた側も落ちる）。
+	//   docs/63 の裁定「マッシュはツリー最下段へ移す」に従い、段から出すときは
+	//   ここで権利を与える。拾得物が戻っても二重には増えない（bool なので冪等）。
+	case 1:
+		bMashHeld = true;
+		UseHeldMash(GetActorForwardVector(), Why);
+		break;
 	case 2: GrantSentry(); break;                                   // セントリー
 	case 3: GrantKillstreak(static_cast<EXGearKsKind>(0)); break;   // 4WayGun
 	case 4: GrantKillstreak(static_cast<EXGearKsKind>(1)); break;   // 狐

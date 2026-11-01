@@ -792,7 +792,21 @@ void AXGearHUD::DrawMarked(AXGearPawn* P)
 	if (!P || !P->IsMarked() || !Canvas)
 	{
 		MarkPulseT = 0.f;
+		bMarkDrawLogged = false;   // 次の捕捉でまた 1 行出す
 		return;
+	}
+	// ══════ 🔴 v163 §3: **「王に狙われている」が読めているか**を実測する ══════
+	//   v162 で王の視線の見え（瞳＋眼の光）を止めた。情報は光が運ぶ（光源の法則）ので、
+	//   代わりに MARKED が読めていなければ**執行が理不尽になる**。
+	//   → 捕捉のたびに「HUD が実際に描いた」を 1 行出し、[KING] の捕捉件数と突き合わせる。
+	//     描画関数の中で出す = 「出したつもり」ではなく「描いた」を主張する。
+	if (!bMarkDrawLogged)
+	{
+		bMarkDrawLogged = true;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[MARK-HUD] MARKED を描画（縮むリング + 文字 + 脈動音 / 残り猶予 %.1fs）"
+		            " — 王の視線の見えを止めた後の**唯一の告知**"),
+		       P->MarkLeft());
 	}
 	const float CX = Canvas->SizeX * 0.5f;
 	const float CY = Canvas->SizeY * 0.42f;
