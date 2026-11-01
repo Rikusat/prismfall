@@ -6897,7 +6897,8 @@ void AXGearF1GameMode::KingBanish()
 		// 🔴 v161: 上限 12 を**初回の掃討（場を空にする正常動作）に食われて**
 		//   測りたい亜空間の個体が 1 件も出なかった。件数で絞るのではなく
 		//   **対象で絞る**（= 出方を踏んだ個体 = 亜空間から出た個体だけ）。
-		if (bKingReign && M->bDiagEmergeEver)
+		extern int32 GXGearEmergeDiag;
+		if (bKingReign && M->bDiagEmergeEver && GXGearEmergeDiag != 0)
 		{
 			{
 				UE_LOG(LogTemp, Warning,

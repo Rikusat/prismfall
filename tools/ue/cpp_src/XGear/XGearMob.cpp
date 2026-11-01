@@ -1529,8 +1529,19 @@ void AXGearMob::FunnelGone(const TCHAR* Why)
 //   🔴 這い出るの速度は**通常 PE と同一**（AI の歩行に任せ、ここでは向きだけ与える）。
 // ══════ 🔴 v161 §1: Z を書いた者の名札（空中消失の名指し）══════
 //   🔴 事後の走査では数えられない（§5.29）。**書いた瞬間**に、書いた者の名前で報告する。
+// 🔴 v161: 出方まわりの診断ログは**既定 off**。
+//   毎 Z 書き込みの名札判定と毎秒の [SPD] は、30 体規模で 1 ラン数千行になり、
+//   確認部屋のボタン掃引が 3/4 の確率で 1 件取りこぼすようになった
+//   （v160 0/3 → v161 3/4）= **計器が自分の測る対象を変えていた**（v145 と同型）。
+//   診断を取るときだけ `xgear.EmergeDiag 1` で点ける。
+int32 GXGearEmergeDiag = 0;
+static FAutoConsoleVariableRef CVarXGearEmergeDiag(
+	TEXT("xgear.EmergeDiag"), GXGearEmergeDiag,
+	TEXT("v161: 出方の診断ログ（[AIRLOSS]/[EMERGE-Z]/[SPD]/[SWEEP-WHY]）。既定 0"));
+
 void AXGearMob::DiagNoteZ(const TCHAR* Who)
 {
+	if (GXGearEmergeDiag == 0) { return; }
 	using namespace XGearTuning;
 	const FVector L = GetActorLocation();
 	const float GZ = GroundZ(L.X, L.Y);
@@ -1920,6 +1931,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 		const float Dt2 = FMath::Min(DeltaSeconds, 0.05f);
 		EmergeT -= Dt2;
 		// 🔴 v161 §1 診断: 0.5s ごとに z / 地表 / 底面補正 / ギャップ / 実移動を出す
+		if (GXGearEmergeDiag != 0)
 		{
 			const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 			if (DiagEmergeLogT < 0.0) { DiagEmergeLogT = Now; DiagEmergePrevL = GetActorLocation(); }
@@ -2379,7 +2391,7 @@ void AXGearMob::Tick(float DeltaSeconds)
 			// ══════ 🔴 v161 §4: 実速度（座標の差分）を母集団ごとに出す ══════
 			//   期待値 = WanderVEff（通常 PE の徘徊速度そのもの）。
 			//   亜空間から出た個体も**この同じ式**で動く（= 構造的に同一）ことを数で示す。
-			if (MobState == EMobState::Wander)
+			if (MobState == EMobState::Wander && GXGearEmergeDiag != 0)
 			{
 				const double Now2 = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 				const FVector L2 = GetActorLocation();
