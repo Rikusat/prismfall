@@ -23,25 +23,28 @@ import sys
 if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
-# 🔴 ゲートの性質と最低 n。性質は「何が結果を揺らしうるか」で決める。
-#   間欠的 = 実入力 / 発火 / フレーム依存が絡むもの。
-KIND = {
-    "起動する":          ("間欠的", 20),
-    "機体の円盤軸":      ("決定論的", 1),
-    "NaN リセット":      ("決定論的", 1),
-    "性能（絶対判定）":  ("間欠的", 20),
-    "確認部屋の帯":      ("決定論的", 1),
-    "確認部屋のボタン":  ("間欠的", 20),
-    "ツリー":            ("間欠的", 20),
-    "機体スケール":      ("決定論的", 1),
-}
+# 🔴 v164: 種別は **gate_table の KINDS を単一真実源**にする。
+#   初版は同じ分類を 2 本持ち、ツリーが「決定論的（表）/ 間欠的（統計）」と食い違った。
+#   同じ事実を 2 箇所に書くと必ず片方が古くなる（docs/56 §3-M）。
+_KIND_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "xgear_gate_table.py")
+_TITLE2KIND = {}
+try:
+    _src = io.open(_KIND_SRC, encoding="utf-8", errors="replace").read()
+    _kinds = dict(re.findall(r"'(\w+)':\s*'(決定論的|間欠的|致命的)'", _src))
+    for _m in re.finditer(r"dict\(key='(\w+)',\s*title='([^']+)'", _src):
+        if _m.group(1) in _kinds:
+            _TITLE2KIND[_m.group(2).lstrip("🔴 ")] = _kinds[_m.group(1)]
+except OSError:
+    pass
+# 最低 n は種別から導く（決定論的 1 / 間欠的 20 / 致命的 20）
+_NEED = {"決定論的": 1, "間欠的": 20, "致命的": 20}
 
 
 def classify(name):
-    for k, v in KIND.items():
-        if k in name:
-            return v
-    return ("未分類", 20)
+    for title, kind in _TITLE2KIND.items():
+        if title and (title in name or name in title):
+            return (kind, _NEED[kind])
+    return ("🔴 未分類", 20)
 
 
 def main():
