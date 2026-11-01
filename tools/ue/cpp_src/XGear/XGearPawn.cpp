@@ -8876,6 +8876,8 @@ void AXGearPawn::TryBlade(const TCHAR* Why)
 		return;
 	}
 	SpendEnergy(BLADE_MeleeEnergy);
+	// 🔴 v163 §1: **薙ぎ払いが実際に走った**地点で数える（全ゲートを通過した後）。
+	++KsEffectTally[0];
 	BladeMeleeCd = BLADE_MeleeCdSec;   // v41.1 裁定: 攻撃手段は Energy+CD 併用で確定（v27 §A の1資源は回避装置限定）
 	BladeMeleeActiveT = BLADE_MeleeDurSec;
 	BladeMeleeHitSet.Reset();
@@ -9398,8 +9400,14 @@ int32 AXGearPawn::PracticeEffectProbe(int32 Kind) const
 	}
 	switch (Kind)
 	{
-	case 0: return BladeMeleeCd > 0.f ? 1 : 0;              // 薙ぎ払いが走れば CD が立つ
-	case 1: return CountOf(AXGearMashProj::StaticClass());   // 壁の実体
+	// 🔴 v163 §1: 旧 `BladeMeleeCd > 0` は**寿命 3.0s = 観測の遅延 3.0s** で境界に乗り、
+	//   22 ラン中 9 回（41%）落ちていた。発動回数（単調増加）へ差し替える。
+	case 0: return KsEffectTally[0];
+
+	// 🔴 v163 §1: 壁の実体は **寿命 1.14s（32m / 28m/s）< 遅延 3.0s**。
+	//   即時判定が拾えていたので落ちていなかっただけで、ブレードと同じ欠陥。
+	case 1: return KsEffectTally[1];
+
 	case 2: return SentryT > 0.f ? 1 : 0;
 	case 3: return GunT > 0.f ? 1 : 0;
 	case 4: return CountOf(AXGearFoxhound::StaticClass());

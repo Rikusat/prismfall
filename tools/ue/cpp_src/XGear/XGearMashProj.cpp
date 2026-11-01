@@ -64,6 +64,8 @@ AXGearMashProj::AXGearMashProj()
 
 void AXGearMashProj::Init(AXGearPawn* InShooter, const FVector& Dir)
 {
+	// 🔴 v163 §1: **壁が実際に生まれた**地点で数える（呼べた、ではない）。
+	if (InShooter) { ++InShooter->KsEffectTally[1]; }
 	Shooter = InShooter;
 	const FVector D2 = Dir.GetSafeNormal2D();
 	Vel = D2 * V51::WallMps * M2CM;
