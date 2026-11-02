@@ -1127,7 +1127,7 @@ void AXGearWarden::ApplyHeavyTo(AXGearPawn* T, const TCHAR* Why)
 	if (T->IsVulnerable())
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[GRD] %s %s 命中 → 執行（VULNERABLE）"), *GetName(), Why);
-		T->ExecuteKill(this);
+		T->ExecuteKill(this, TEXT("製品:ガーディアン執行"));
 		return;
 	}
 	if (!bTerritorial)
@@ -1141,7 +1141,7 @@ void AXGearWarden::ApplyHeavyTo(AXGearPawn* T, const TCHAR* Why)
 		{
 			F1->NotifyHeavy(true, bInCombat, /*bOneShotKill=*/true);
 		}
-		T->ExecuteKill(this);
+		T->ExecuteKill(this, TEXT("製品:ガーディアン執行"));
 	}
 	else
 	{
@@ -2478,7 +2478,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 			if (bInRange && T->IsVulnerable())
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[WARDEN] %s ATTACK 命中 → 執行"), *GetName());
-				T->ExecuteKill(this);
+				T->ExecuteKill(this, TEXT("製品:ガーディアン執行"));
 			}
 			else if (bInRange && bTerritorial)
 			{
@@ -2494,7 +2494,7 @@ void AXGearWarden::Tick(float DeltaSeconds)
 					{
 						F1->NotifyHeavy(true, bInCombat, /*bOneShotKill=*/true);
 					}
-					T->ExecuteKill(this);
+					T->ExecuteKill(this, TEXT("製品:ガーディアン執行"));
 				}
 				else
 				{

@@ -16,6 +16,12 @@
 //     → Dive（猶予切れ: 降下・swim を 2.4 倍速で回す = 専用モーション無しの突進表現）
 //     → 執行（LunaDiveRM 到達で ExecuteKill）→ Leave（上昇して退去・消滅）
 //   なすりつけ → SetQuarry(新標的) で Approach へ戻る（消えない）。
+//
+// ══════ 🔴 v188（docs/72 §3 / Ric 裁定）: **標識モード**を既定にした ══════
+//   執行を撤廃し、**スコア 1 位に付く標識**になった（`xgear.LunaMark 0` = 既定）。
+//   標識モードでは Dive へ遷移せず、ExecuteKill を呼ばない。= Approach だけで生きる。
+//   上の状態機械と Dive/Leave のコードは**消していない**（`xgear.LunaMark 1` で戻る）。
+//   設定の根拠 = docs/71 §3.4「王もその実行力も殺さない。殺すのは侵略者同士」。
 #pragma once
 
 #include "CoreMinimal.h"
@@ -45,8 +51,11 @@ public:
 	// MARKED の発生側（GameMode）が呼ぶ。既存が居れば standings を保って乗り換える。
 	static AXGearLunaMater* Summon(UWorld* W, AXGearPawn* Quarry);
 
-	void SetQuarry(AXGearPawn* NewQuarry, const TCHAR* Why);   // なすりつけ = 消えずに乗り換え
+	void SetQuarry(AXGearPawn* NewQuarry, const TCHAR* Why);   // なすりつけ/1 位交代 = 消えずに乗り換え
 	void BeginDive();                                          // 猶予切れ（GameMode が命じる）
+	// 🔴 v188: 標識モード（執行しない）。GameMode の TickLunaLeader が毎回宣言する。
+	void SetMarkerMode(bool bOn) { bMarkerMode = bOn; }
+	bool IsMarkerMode() const { return bMarkerMode; }
 	void Dismiss(const TCHAR* Why);                            // 標的消滅などの後始末
 	AXGearPawn* Quarry() const { return QuarryPawn.Get(); }
 	bool IsDiving() const { return State == ELunaState::Dive; }
@@ -67,4 +76,5 @@ private:
 	float LeaveT = 0.f;
 	float LunaSeeT = 0.f;     // v60 §2 [FEAT] Luna 可視の実描画検査の間隔
 	bool bAssetOk = false;    // SK/anim が載ったか（[LUNA] 実在ゲートが読む）
+	bool bMarkerMode = false; // 🔴 v188: 1 位の標識（執行しない）
 };

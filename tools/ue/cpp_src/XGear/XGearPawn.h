@@ -770,7 +770,10 @@ public:
 	// F-1 で複数 Guardian が同時に追うため、追跡者集合で管理（v6.0。単独 Warden の挙動は不変）
 	void SetChasedByWarden(AActor* Warden, bool bChased);
 	void TakeClashDamage(float HpAmount);          // §2.2 適用（pvp_damage_floor で 0 には落ちない）
-	void ExecuteKill(AActor* Executor);            // WARDEN の執行（HP=0 → シャード散布 → respawn）
+	// 執行（HP=0 → シャード散布 → respawn）。🔴 v188: Why = 由来タグ（死の経路 census の分母）。
+	//   Executor は Luna/リグ/GameMode が揃って nullptr なので、由来は**別の引数**で持つ。
+	void ExecuteKill(AActor* Executor, const TCHAR* Why = TEXT("未分類"));
+	static TMap<FString, int32> DeathTally;        // 由来 → 実数（種別を混ぜない）
 	// 🔴 v62-4a [Q]7=(c): 王の刻のみカメラ仰角を許可（GameMode が bKingReign 中に true）。
 	void SetBossElevAllowed(bool bAllowed) { bBossElevAllowed = bAllowed; }
 	// 🔴 v62-5 §1: 封鎖のロバスト化（外向き速度を消して SetActorLocation が movement に負けないように）。

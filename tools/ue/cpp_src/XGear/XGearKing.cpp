@@ -587,7 +587,7 @@ void AXGearKing::ExecuteMarked()
 	// 光条による焼灼（Luna 不在 = 王自身が執行）。ExecuteKill を流用（HP=0 → シャード → respawn）。
 	AXGearShardBurst::SpawnBurst(GetWorld(), P->GetActorLocation(),
 	                             FLinearColor(2.4f, 1.2f, 0.4f), 0.9f);
-	P->ExecuteKill(this);
+	P->ExecuteKill(this, TEXT("製品:王の光条"));
 	++Executions;
 	UE_LOG(LogTemp, Warning, TEXT("[KING] 🔴 猶予切れ → 王が執行 %s（降下する眼の光条）"), *P->GetName());
 }

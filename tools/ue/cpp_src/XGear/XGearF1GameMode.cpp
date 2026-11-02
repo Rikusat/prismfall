@@ -560,6 +560,18 @@ static int32 GXGearKingSeed = 0;
 static FAutoConsoleVariableRef CVarXGearKingSeed(
 	TEXT("xgear.KingSeed"), GXGearKingSeed,
 	TEXT("王の乱択の種。0 = 起動ごとに異なる（既定）/ >0 = 固定（検査の再現用）"), ECVF_Default);
+// ══════ 🔴 v188 §1（docs/72 §3 / Ric 裁定）: ルナ・マータ = 執行者 → **1 位の標識** ══════
+//   旧（v57〜v187）: 王の視線が乱択で捕捉 → MARKED（HUD + 頭上の柱）→ 猶予 → 降下 → **執行**
+//   新（v188）:      スコア 1 位に付く。**執行しない / UI も柱も出さない。**
+//                    情報はルナ自身の姿と光が運ぶ（「1 位がここに居る」= 情報の不利）。
+//   🔴 切り替えは**単一の扉**。SetMarked を通さなければ bMarked が立たず、
+//      HUD（DrawMarked）・頭上の柱・猶予・降下・執行・bot の反応が**まとめて**止まる。
+//      = 機構を 6 箇所で消すのではなく 1 箇所で参照を外す（docs/70「資産もコードも消さない」）。
+static int32 GXGearLunaMark = 0;
+static FAutoConsoleVariableRef CVarXGearLunaMark(
+	TEXT("xgear.LunaMark"), GXGearLunaMark,
+	TEXT("ルナ・マータの役。0 = v188 1 位の標識・執行なし（既定）/ 1 = v187 視線で捕捉して執行（旧挙動）"),
+	ECVF_Default);
 // v58 §1b: この実秒にプレイヤー機を強制捕捉（Ric 条件の再現リグ）
 static float GXGearMarkPlayer = 0.f;
 // v59 §4: 各試合の第1回捕捉を必ずプレイヤーにする（単独プレイ期・既定 ON / マルチで 0）
@@ -1359,6 +1371,13 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);   // SessionT 積算 + 60s 中間サマリ + 終了画面（不具合16）
 	if (bSessionEnded)
 	{
+		// 🔴 v188 §1: 試合が終わった**その 1 回**だけ死の経路を全数で出す
+		//   （ルナ由来 0 件を、他の経路が起きている分母の上で主張する）
+		if (!bDeathCensusDone)
+		{
+			bDeathCensusDone = true;
+			LunaDeathCensus(TEXT("試合終了"));
+		}
 		return;   // 終了画面中はゾーン集計を止める（表示中のサマリと数字がズレないように）
 	}
 
@@ -1657,6 +1676,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickDebrisShot(DeltaSeconds);   // v56 §3: 粒の実写リグ（xgear.DebrisShot）
 	TickMarkedLife(DeltaSeconds);   // v58 §1: マークの生涯（視線の開始ゲートから独立）
 	TickMarkPillar(DeltaSeconds);   // v57 §1: 標的の頭上の光柱（他者への可読）
+	TickLunaLeader(DeltaSeconds);   // 🔴 v188 §1: ルナ = スコア 1 位の標識（docs/72 §3）
 	// v58 §1b: プレイヤー強制捕捉リグ（Ric 条件の再現 = プレイヤー視点で実在を証明する）
 	if (GXGearMarkPlayer > 0.f && GetWorld()->GetTimeSeconds() >= GXGearMarkPlayer)
 	{
@@ -2829,7 +2849,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 					++RespawnTestDone;
 					UE_LOG(LogTemp, Warning, TEXT("[RESPAWNTEST] %d/%d 強制執行 → リスポーン検証"),
 					       RespawnTestDone, GXGearRespawnTest);
-					RP->ExecuteKill(nullptr);
+					RP->ExecuteKill(nullptr, TEXT("リグ:RESPAWNTEST"));
 					if (RespawnTestDone >= GXGearRespawnTest)
 					{
 						UE_LOG(LogTemp, Warning,
@@ -3563,6 +3583,26 @@ void AXGearF1GameMode::SetMarked(AXGearPawn* P, const TCHAR* Why)
 	{
 		return;
 	}
+	// ══════ 🔴 v188 §1: **ここが単一の扉**（docs/72 §3）══════
+	//   MARKED は「予告つきの死」= 執行とその告知の束。執行を撤廃した以上、束ごと通さない。
+	//   この 1 行で止まるもの（= 下流を個別に消さない理由）:
+	//     ① HUD の MARKED（DrawMarked は !IsMarked() で即 return）
+	//     ② 頭上の光柱（この関数の末尾で spawn している。§25z / docs/70 §3）
+	//     ③ 猶予・降下・執行（TickMarkedLife は GazeTarget を見る）
+	//     ④ なすりつけ（TryMarkTransfer は From->IsMarked() を要求する）
+	//     ⑤ bot の反応（XGearBotBrain の IsMarked()）
+	if (GXGearLunaMark == 0)
+	{
+		if (!bLunaMarkOffLogged)
+		{
+			bLunaMarkOffLogged = true;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[LUNA] v188: 捕捉を通さない（%s を MARKED にしない）— ルナは 1 位の標識。"
+			            "止まるもの = HUD MARKED / 頭上の柱 / 猶予 / 降下 / 執行 / なすりつけ / bot 反応"
+			            "（旧挙動は xgear.LunaMark 1）"), *P->GetName());
+		}
+		return;
+	}
 	P->bMarked = true;
 	P->MarkLeftSec = V57::MarkGraceSec;
 	GazeTarget = P;
@@ -3696,7 +3736,7 @@ void AXGearF1GameMode::ExecuteMarked(AXGearPawn* P)
 	}
 	ClearMarked(P, TEXT("執行"));
 	// 死の経路 = 執行のみ（既存の執行と同じ入口を使う。新しい死に方を作らない）
-	P->ExecuteKill(nullptr);
+	P->ExecuteKill(nullptr, TEXT("製品:猶予切れ(視線)"));
 	Announce(1, TEXT("王が刈り取った"));
 }
 
@@ -3716,6 +3756,170 @@ void AXGearF1GameMode::TickMarkPillar(float Dt)
 	}
 	Pl->SetActorLocation(P->GetActorLocation()
 		+ FVector(0, 0, (V57::MarkPillarHM * 0.5f + 6.f) * M2CM));
+}
+
+// ══════════ 🔴 v188 §1（docs/72 §3 / Ric 裁定）: ルナ・マータ = スコア 1 位の標識 ══════════
+//   「1 位がここに居る」という**情報の不利**を与えるのが目的（Ric 原文）。
+//   執行しない / UI を出さない / 柱を置かない。運ぶのはルナ自身の姿と光だけ。
+void AXGearF1GameMode::TickLunaLeader(float Dt)
+{
+	// 🔴 通時の census（docs/40 §0 の「定期 census」の作法）。終了に届かない無人ランでも
+	//   「執行が何件起きたか」が残る。モードに関係なく回す = 旧挙動でも比較できる。
+	DeathCensusT -= Dt;
+	if (DeathCensusT <= 0.f)
+	{
+		DeathCensusT = 60.f;
+		LunaDeathCensus(TEXT("通時 60s"));
+	}
+	if (GXGearLunaMark != 0 || bKingReign)
+	{
+		return;   // 旧挙動（視線で捕捉して執行）/ 王の治世（Luna は退去している）
+	}
+	// 🔴 確認部屋でも**この関数**が標識を付ける（docs/66 §7 / §5.32 = 別経路で湧かせない）。
+	//   部屋はセッション時計の外に居るので、残り時間の門だけでは部屋から判定できない。
+	const bool bPracLive = ShellActor && ShellActor->IsPracticeLive();
+	if (SessionRemaining() < 0.f && !bPracLive)
+	{
+		return;
+	}
+	// 1 位の再評価は 0.5s ごと（毎 tick の全機走査を避ける。入れ替わりの検出には十分）
+	LunaLeaderT -= Dt;
+	if (LunaLeaderT > 0.f)
+	{
+		return;
+	}
+	LunaLeaderT = 0.5f;
+
+	// ---- スコア 1 位（生存・非凍結）。同点は現 1 位を維持 = 標識がぱたつかない ----
+	AXGearPawn* Best = nullptr;
+	int32 NLive = 0;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearPawn* P = *It;
+		if (!P || P->IsDying() || P->bSessionFrozen)
+		{
+			continue;
+		}
+		++NLive;
+		if (!Best || P->Score > Best->Score)
+		{
+			Best = P;
+		}
+	}
+	AXGearPawn* Cur = LunaLeader.Get();
+	if (Cur && !Cur->IsDying() && !Cur->bSessionFrozen && Best
+	    && FMath::IsNearlyEqual(Cur->Score, Best->Score))
+	{
+		Best = Cur;   // 同点なら据え置き
+	}
+	if (!Best)
+	{
+		return;
+	}
+
+	// ---- ルナが居なければ呼ぶ / 1 位が変わったら**乗り換える**（消して出し直さない）----
+	AXGearLunaMater* L = Luna.Get();
+	if (!L)
+	{
+		L = AXGearLunaMater::Summon(GetWorld(), Best);
+		Luna = L;
+		LunaLeader = Best;
+		if (L)
+		{
+			L->SetMarkerMode(true);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[LUNA] v188 標識: 1 位 %s（%.0f 点 / 生存 %d 機）に付いた — 執行しない"),
+			       *Best->GetName(), Best->Score, NLive);
+		}
+		return;
+	}
+	L->SetMarkerMode(true);
+	if (Cur != Best)
+	{
+		// 🔴 「1 位が入れ替わったとき、移動が読める」= 消して湧かせ直すと読めない。
+		//   既にある個体が泳いで移る（docs/57 §3「消えずに新標的へ」と同じ作法）。
+		const float GapM = Cur ? FVector::Dist(Cur->GetActorLocation(), Best->GetActorLocation()) / M2CM
+		                       : 0.f;
+		++LunaSwapCount;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[LUNA] 🔴 1 位交代 #%d: %s(%.0f 点) → %s(%.0f 点) 距離 %.0fm — "
+		            "ルナが泳いで移る（%.1fm/s = %.1fs 級で届く）"),
+		       LunaSwapCount, Cur ? *Cur->GetName() : TEXT("(無し)"), Cur ? Cur->Score : 0.f,
+		       *Best->GetName(), Best->Score, GapM,
+		       FMath::Max(4.f, Best->VMaxEff()) * V57::LunaSpeedK,
+		       GapM / FMath::Max(1.f, FMath::Max(4.f, Best->VMaxEff()) * V57::LunaSpeedK));
+		L->SetQuarry(Best, TEXT("1 位交代"));
+		LunaLeader = Best;
+	}
+
+	// ---- 🔴 読める距離を数で（距離 × 占有 px）----
+	//   Luna 側の [FEAT] は「自機が標的のとき」= 1 位のときしか出ない。
+	//   標識の趣旨は**他人から読める**ことなので、**標的でない自機の視点**から測る。
+	LunaReadT -= Dt;
+	if (LunaReadT <= 0.f)
+	{
+		LunaReadT = 2.0f;
+		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			if (AXGearPawn* Me = Cast<AXGearPawn>(PC->GetPawn()))
+			{
+				const FVector LLoc = L->GetActorLocation();
+				const float DistM = FVector::Dist(Me->GetActorLocation(), LLoc) / M2CM;
+				FVector2D SP(0.f, 0.f), SPtop(0.f, 0.f);
+				int32 VX = 0, VY = 0;
+				PC->GetViewportSize(VX, VY);
+				const bool bA = PC->ProjectWorldLocationToScreen(LLoc, SP);
+				const bool bB = PC->ProjectWorldLocationToScreen(
+					LLoc + FVector(0, 0, V57::LunaSpanM * M2CM), SPtop);
+				const float OccPx = (bA && bB) ? FMath::Abs(SP.Y - SPtop.Y) : -1.f;
+				const bool bOn = bA && SP.X >= 0.f && SP.X <= VX && SP.Y >= 0.f && SP.Y <= VY;
+				// 🔴 同じ量を 2 通りで測る: 投影の実測と、画角からの幾何予測
+				const float FovDeg = PC->PlayerCameraManager
+					? PC->PlayerCameraManager->GetFOVAngle() : 90.f;
+				const float PredPx = (DistM > 0.1f)
+					? (V57::LunaSpanM * 0.5f * VY)
+					  / (DistM * FMath::Tan(FMath::DegreesToRadians(FovDeg * 0.5f)))
+					: -1.f;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[LUNA-READ] 自機 %s（標的=%s）→ ルナ 距離 **%.0fm** 占有 **%.0fpx**"
+				            "（幾何予測 %.0fpx / FOV %.0f° / %dx%d）画面内 %s → %s"),
+				       *Me->GetName(), (Me == Best) ? TEXT("自分") : TEXT("他者"),
+				       DistM, OccPx, PredPx, FovDeg, VX, VY,
+				       bOn ? TEXT("✅") : TEXT("🔴"),
+				       (bOn && OccPx >= V57::LunaMinOccPx) ? TEXT("読める")
+				       : bOn ? TEXT("△ 小さい") : TEXT("画角外"));
+			}
+		}
+	}
+}
+
+// 🔴 v188 §1: **死の経路の census**（ルナ由来 0 件を、分母つきで主張する）
+//   docs/56 類型 C（種別の合算）を避けるため、由来タグごとの実数で出す。
+//   類型 D（空振りの合格）を避けるため、**総件数 0 のときはそう書く**（✅ にしない）。
+void AXGearF1GameMode::LunaDeathCensus(const TCHAR* Tag)
+{
+	int32 Total = 0, Luna2 = 0, Gaze = 0, Prod = 0, Rig = 0;
+	FString Lines;
+	for (const TPair<FString, int32>& It : AXGearPawn::DeathTally)
+	{
+		Total += It.Value;
+		const bool bProd = It.Key.StartsWith(TEXT("製品"));
+		if (bProd) { Prod += It.Value; } else { Rig += It.Value; }
+		if (It.Key.Contains(TEXT("ルナ"))) { Luna2 += It.Value; }
+		if (It.Key.Contains(TEXT("猶予切れ"))) { Gaze += It.Value; }
+		Lines += FString::Printf(TEXT("\n    %-24s %d 件"), *It.Key, It.Value);
+	}
+	// 🔴 分母 = ソースに在る呼び出し箇所（製品 8 / リグ 5 = 13）。実測した版は本文に書く。
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[DEATH] 死の経路 census（%s / xgear.LunaMark=%d）: 総 **%d 件**"
+	            "（製品 %d / リグ %d）%s\n"
+	            "    🔴 ルナ・マータ由来 **%d 件** ／ 猶予切れ(視線)由来 **%d 件** → %s"),
+	       Tag, GXGearLunaMark, Total, Prod, Rig, *Lines, Luna2, Gaze,
+	       (Total == 0)
+	           ? TEXT("⚠ 執行が 1 件も起きていない = **この census は空振り**（判定しない / 類型 D）")
+	       : (Luna2 == 0 && Gaze == 0)
+	           ? TEXT("✅ ルナ由来 0 件（他の経路は起きている = 計器は死んでいない）")
+	           : TEXT("🔴 ルナ由来が残っている"));
 }
 
 // 🔴 v58 §1: **マークの生涯は視線の開始ゲート（T >= GazeAt）に依存しない。**
@@ -3821,7 +4025,11 @@ void AXGearF1GameMode::TickKing(float Dt)
 		? GXGearKingTestSec + 6.f : MSec(V43::KING_GazeStartSec, KING_GazeStartSec, V30::KING_GazeStartSec);
 	const float TendAt = (GXGearKingTestSec > 0.f)
 		? GXGearKingTestSec : MSec(V43::KING_TendrilStartSec, KING_TendrilStartSec, V30::KING_TendrilStartSec);
-	if (T >= GazeAt)
+	// 🔴 v188 §1: 標識モードでは**視線の巡回・捕捉そのものを回さない**。
+	//   SetMarked の扉だけでも執行は起きないが、巡回と「目を留めた」追尾は走り続け、
+	//   捕捉に到達しては弾かれるのを繰り返す = ログが「やっているのに結果が出ない」と嘘をつく
+	//   （docs/70 §2 で見えを撤去済みなので、回しても画面には何も出ない）。
+	if (T >= GazeAt && GXGearLunaMark != 0)
 	{
 		if (!bGazeActive)
 		{
@@ -7217,9 +7425,49 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 		Luna = nullptr;
 		if (Me)
 		{
-			Luna = AXGearLunaMater::Summon(GetWorld(), Me);
-			UE_LOG(LogTemp, Warning,
-			       TEXT("[PRACTICE] ルナ・マータを呼んだ（自機が標的 = 上空から泳いで追う）"));
+			// 🔴 v188 §1（docs/66 §7 = 確認部屋から判定できること）:
+			//   旧: 自機を標的にして呼ぶ（= 執行の予行）
+			//   新: **1 位に付く標識**。1 回押すと「1 位にルナが付く」、
+			//       もう 1 回押すと**別の機体を 1 位にして**「ルナが泳いで移る」を作る。
+			//       = Ric が部屋で「付いているか」「入れ替わりが読めるか」を両方見られる。
+			AXGearPawn* Lead = nullptr;
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+			{
+				if (*It && !It->IsDying() && (!Lead || It->Score > Lead->Score)) { Lead = *It; }
+			}
+			if (PracLunaPress++ % 2 == 1)
+			{
+				// 1 位を**他の機体へ渡す**（スコアを動かすのは部屋の中だけ = 経済に触らない）
+				AXGearPawn* Other = nullptr;
+				for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+				{
+					if (*It && *It != Lead && !It->IsDying()) { Other = *It; break; }
+				}
+				if (Other && Lead)
+				{
+					Other->Score = Lead->Score + 50;
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[PRACTICE] 🔴 1 位を入れ替えた: %s(%.0f 点) → **%s(%.0f 点)**"
+					            " — ルナが泳いで移るのを見てください（消えて湧き直したら不合格）"),
+					       *Lead->GetName(), Lead->Score, *Other->GetName(), Other->Score);
+				}
+				else
+				{
+					// 🔴 空振りを合格にしない（docs/56 類型 D）
+					UE_LOG(LogTemp, Error,
+					       TEXT("[PRACTICE] 🔴 入れ替え相手が居ない（部屋に自機以外の機体が 0）"
+					            " → **入れ替わりは判定できません**。bot を出してから押してください"));
+				}
+			}
+			else
+			{
+				// 標識は TickLunaLeader が 0.5s 以内に 1 位へ付ける（別経路で湧かせない）
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[PRACTICE] ルナ・マータ = **1 位の標識**（執行しない / docs/72 §3）｜"
+				            "いまの 1 位 = %s（%.0f 点）｜もう 1 度押すと 1 位が入れ替わります"),
+				       Lead ? *Lead->GetName() : TEXT("(無し)"), Lead ? Lead->Score : 0.f);
+			}
+			LunaDeathCensus(TEXT("確認部屋"));
 		}
 		break;
 	}
@@ -11667,7 +11915,7 @@ void AXGearF1GameMode::TickRevengeTest(float Dt)
 		//    帰属窓 4.0s を超過 = 自滅扱いでマークが開かなかった（リグ実測）。**毎 tick 強制**する
 		if (P->IsVulnerable())
 		{
-			P->ExecuteKill(nullptr);   // LastStallerPawn（=B）が仇として記録される（製品コード）
+			P->ExecuteKill(nullptr, TEXT("リグ:仇の記録"));   // LastStallerPawn（=B）が仇として記録される（製品コード）
 			RevTestPhase = 2;
 			RevTestT = 0.f;
 			UE_LOG(LogTemp, Warning, TEXT("[REVENGE] リグ: 執行 → 復帰後にマークが開くはず"));

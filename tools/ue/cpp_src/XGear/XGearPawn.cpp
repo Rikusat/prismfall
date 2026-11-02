@@ -3340,7 +3340,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				// 変種 7/8: 阻害中に執行される
 				if (Var == 7) { StartFlip(TEXT("SOAK 変種7")); }
 				if (Var == 8) { ApplyMash(GetActorForwardVector(), TEXT("SOAK 変種8")); }
-				ExecuteKill(nullptr);
+				ExecuteKill(nullptr, TEXT("リグ:SOAK 変種"));
 				bSoakOpDone = false;
 				SoakPhase = 2;
 			}
@@ -3451,7 +3451,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		{
 			if (!bDying && !IsImmune())
 			{
-				ExecuteKill(nullptr);
+				ExecuteKill(nullptr, TEXT("リグ:リスポーン検証"));
 				UE_LOG(LogTemp, Warning, TEXT("[RWASD] P1b: 無敵明け → 執行"));
 			}
 			if (bDying) { RwPhase = 2; }
@@ -3475,7 +3475,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			       TEXT("[FEAT] リスポーン後移動入力（操作あり）: 1.5s 後速度 %.1f m/s %s"),
 			       Sp, Sp > 1.f ? TEXT("✅ 走れる") : TEXT("🔴 WASD 死亡（不具合54 再現）"));
 			RwPhase = 4;
-			ExecuteKill(nullptr);
+			ExecuteKill(nullptr, TEXT("リグ:リスポーン検証"));
 			UE_LOG(LogTemp, Warning, TEXT("[RWASD] P3: 執行 →（操作なし変種）"));
 		}
 		else if (RwPhase == 4 && !bDying)
@@ -4633,7 +4633,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[EVO-KEEP] リグ: 執行経路で自機を殺して respawn をまたぐ"
 			            "（段 %d / 画面 %s）"), EvoStage, *ShownMeshName());
-			ExecuteKill(this);
+			ExecuteKill(this, TEXT("リグ:EVO-KEEP"));
 		}
 	}
 	LastRejectT = FMath::Max(0.f, LastRejectT - DeltaSeconds);   // v120 §2 拒否理由の表示
@@ -6619,12 +6619,20 @@ void AXGearPawn::TakeClashDamage(float HpAmount)
 	KbImmuneTimer = KnockbackImmunitySec;
 }
 
-void AXGearPawn::ExecuteKill(AActor* Executor)
+// 🔴 v188 §1（docs/72 §3.2）: **死の経路の census は「由来つき」でしか成立しない。**
+//   旧 ExecuteKill は呼び出し元を知らず、Executor は Luna/リグ/GameMode が揃って nullptr。
+//   = 「ルナ由来 0 件」を主張しようとすると nullptr を全部まとめて数える**合算**になる
+//     （docs/56 類型 C）。→ 呼び出し元 13 箇所に由来タグを持たせ、種別ごとに数える。
+TMap<FString, int32> AXGearPawn::DeathTally;
+
+void AXGearPawn::ExecuteKill(AActor* Executor, const TCHAR* Why)
 {
 	if (!bVSMode || IsImmune() || bDying)
 	{
 		return;
 	}
+	// 🔴 由来ごとの実数（種別を混ぜない）。免疫/死亡中の空振りは数えない = 起きた執行だけ。
+	++DeathTally.FindOrAdd(FString(Why ? Why : TEXT("未分類")));
 	// 🔴 v25「ミイラ取りがミイラになる」: **執行が起きた地点にオーブが落ちる**。
 	//    Guardian の執行も王（柱）の執行も**この 1 箇所を通る**ので、経路を増やさずに済む。
 	//    大物ほど大きな餌（evo 段階に比例）= 蟲毒的。

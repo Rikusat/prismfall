@@ -117,6 +117,14 @@ void AXGearLunaMater::BeginDive()
 	{
 		return;
 	}
+	// 🔴 v188（docs/72 §3）: 標識モードは降下しない = 執行への入口を閉じる。
+	//   呼ばれた事実は残す（黙って無視すると「なぜ執行されないのか」が追えない / silent skip 禁止）。
+	if (bMarkerMode)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[LUNA] 降下要求を拒否（標識モード = 執行を撤廃・docs/72 §3）"));
+		return;
+	}
 	State = ELunaState::Dive;
 	if (Skel)
 	{
@@ -146,10 +154,15 @@ void AXGearLunaMater::Tick(float Dt)
 		}
 		return;
 	}
-	if (!Q || Q->IsDying() || !Q->IsMarked())
+	// 🔴 v188: 標的の有効条件がモードで違う。
+	//   執行モード（旧）= MARKED である間だけ追う（MARKED は執行の予告だった）
+	//   標識モード（新）= **生きている 1 位**である間ずっと付く（MARKED は立たない）
+	//   🔴 ここを `!Q->IsMarked()` のままにすると、標識モードでは毎 tick 即 return して
+	//      ルナが**湧いたまま動かない**（= 在るが効かない / docs/56 類型 B）。
+	const bool bQuarryOk = Q && !Q->IsDying() && (bMarkerMode ? !Q->bSessionFrozen : Q->IsMarked());
+	if (!bQuarryOk)
 	{
-		// 標的が消えた/解除された。MARKED の管理者（GameMode）が新標的をくれるまで漂う。
-		//   一定時間もらえなければ GameMode 側の TickLuna が Dismiss する。
+		// 標的が消えた/解除された。管理者（GameMode）が新標的をくれるまで漂う。
 		return;
 	}
 
@@ -218,9 +231,19 @@ void AXGearLunaMater::Tick(float Dt)
 		AddActorWorldOffset(To.Size() <= Step ? To : To.GetSafeNormal() * Step);
 		if (FVector::Dist(GetActorLocation(), QLoc) <= V57::LunaDiveRM * M2CM)
 		{
+			// 🔴 v188: 標識モードならここへ来ない（BeginDive で閉じている）。
+			//   二重に閉じるのは、将来 State を別経路から立てられても執行させないため。
+			if (bMarkerMode)
+			{
+				UE_LOG(LogTemp, Error,
+				       TEXT("[LUNA] 🔴 標識モードで降下到達に来た（上流の欠陥）→ 執行せず退去"));
+				State = ELunaState::Leave;
+				LeaveT = 0.f;
+				return;
+			}
 			// 🔴 執行 = 既存の死の入口（新しい死に方を作らない）。帰属は「王」= nullptr。
 			UE_LOG(LogTemp, Warning, TEXT("[LUNA] 🔴 執行 → %s（降下到達）"), *Q->GetName());
-			Q->ExecuteKill(nullptr);
+			Q->ExecuteKill(nullptr, TEXT("製品:ルナ・マータ"));
 			State = ELunaState::Leave;
 			LeaveT = 0.f;
 			if (Skel)

@@ -235,7 +235,7 @@ void AXGearTendril::Tick(float DeltaSeconds)
 		       KING_RootSec + KING_SwellSec, *P->GetName(), *SpawnTag);
 		AXGearShardBurst::SpawnBurst(GetWorld(), P->GetActorLocation(),
 		                             FLinearColor(0.9f, 0.35f, 2.2f), 1.2f);
-		P->ExecuteKill(this);   // 🔴 死の経路は「執行のみ」を維持（HP を削らない）
+		P->ExecuteKill(this, TEXT("製品:王の触手"));   // 🔴 死の経路は「執行のみ」を維持（HP を削らない）
 		bHitLogged = true;
 	}
 }

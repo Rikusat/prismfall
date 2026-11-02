@@ -478,6 +478,17 @@ private:
 	void ExecuteMarked(class AXGearPawn* P);
 	void TickMarkPillar(float Dt);           // 光柱を標的へ追従させる
 	void TickMarkedLife(float Dt);           // v58: マークの生涯（開始ゲートから独立）
+	// ══════ 🔴 v188 §1（docs/72 §3）: ルナ = スコア 1 位の標識 ══════
+	void TickLunaLeader(float Dt);           // 1 位に付く（捕捉・猶予・執行を通さない）
+	void LunaDeathCensus(const TCHAR* Tag);  // 死の経路の全数（由来ごと・ルナ由来 0 件の証明）
+	TWeakObjectPtr<class AXGearPawn> LunaLeader;   // いま 1 位として付いている相手
+	float LunaLeaderT = 0.f;                 // 1 位の再評価の間引き
+	float LunaReadT = 0.f;                   // 読める距離（距離×画素）の間引き
+	int32 LunaSwapCount = 0;                 // 1 位が入れ替わってルナが移った回数
+	bool bLunaMarkOffLogged = false;         // 「捕捉を通さない」は 1 回だけ出す
+	bool bDeathCensusDone = false;           // 試合終了の census は 1 回だけ
+	float DeathCensusT = 0.f;                // 通時の census（終了に届かないランでも出す）
+	int32 PracLunaPress = 0;                 // 確認部屋: 奇数回目で 1 位を入れ替える
 	// §2 なすりつけ（XGearPawn の Clash 側からも呼ばれる）
 public:
 	// v57 §2: XGearPawn の Clash 解決からも呼ばれる（条件B）ため public
