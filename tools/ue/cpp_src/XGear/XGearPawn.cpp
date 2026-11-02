@@ -1037,6 +1037,20 @@ bool XGearEvoCandAdopted(int32 i)
 //     外した = 候補ボタン **XGearEvoCandN() 件**（起動時に [PRAC-DROP] で名前を出す）
 //     残した = 亜空間 / 中ボス / ルナ / 金SENTRYと通常PE / 9機 / 噴出 / 散布 の **7 件**
 //   🔴 `xgear.PracEvoButtons 1` で戻せる（資産もコードも消していない = docs/70 の作法）。
+// 🔴 v182 §2 対照: **足元の光（UnderGlow）だけ**を消す。
+//   3 家族が同じ青に見えるのが「自己発光が届いていない」のか
+//   「青い実ライトが上塗りしている」のかを切り分ける（名指ししてから直す）。
+int32 GXGearUnderGlowOff = 0;
+static FAutoConsoleVariableRef CVarXGearUnderGlowOff(
+	TEXT("xgear.UnderGlowOff"), GXGearUnderGlowOff,
+	TEXT("v182 §2 対照: 1=足元の光を消す（機体の自己発光だけを見る）"));
+
+// 🔴 v182 §1 リグ: 試合中に EVO を着せる（respawn をまたぐ測定用）
+float GXGearEvoWearTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearEvoWearTest(
+	TEXT("xgear.EvoWearTest"), GXGearEvoWearTest,
+	TEXT("v182 §1: この実秒に自機へ採用 EVO を着せる（respawn で段が保たれるかの測定）"));
+
 int32 GXGearPracEvoButtons = 0;
 static FAutoConsoleVariableRef CVarXGearPracEvoButtons(
 	TEXT("xgear.PracEvoButtons"), GXGearPracEvoButtons,
@@ -4450,6 +4464,55 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	ShotMuzzleCd = FMath::Max(0.f, ShotMuzzleCd - DeltaSeconds);
 	ShotRegenLockT = FMath::Max(0.f, ShotRegenLockT - DeltaSeconds);
 	NetCdT = FMath::Max(0.f, NetCdT - DeltaSeconds);   // v35 電磁ネット CD（docs/36 §2）
+	// ══════ 🔴 v182 §1 リグ: 試合中に EVO を着せて respawn をまたぐ ══════
+	//   進化の自然発生（debris を拾う）を待つと計測に時間がかかるので、
+	//   **着せ替えだけ**を製品経路（ApplyEvoModel）で起こす。
+	//   🔴 段・執行・respawn の経路には触らない（測りたいものを作らない）。
+	{
+		extern float GXGearEvoWearTest;
+		static bool bEvoWorn = false;
+		if (GXGearEvoWearTest > 0.f && !bEvoWorn && IsPlayerControlled()
+		    && GetWorld()->GetTimeSeconds() >= GXGearEvoWearTest)
+		{
+			bEvoWorn = true;
+			extern int32 XGearEvoCandN();
+			extern FString XGearEvoCandFile(int32);
+			extern bool XGearEvoCandAdopted(int32);
+			extern int32 XGearEvoCandStage(int32);
+			FString Pick;
+			int32 PickStage = 1;
+			for (int32 i = 0; i < XGearEvoCandN(); ++i)
+			{
+				if (XGearEvoCandAdopted(i)) { Pick = XGearEvoCandFile(i); PickStage = XGearEvoCandStage(i); break; }
+			}
+			if (Pick.IsEmpty())
+			{
+				UE_LOG(LogTemp, Error, TEXT("[EVO-KEEP] 🔴 採用行が無いので着せられない（測定できない）"));
+			}
+			else
+			{
+				EvoStage = FMath::Clamp(PickStage, 1, 3);
+				const bool bOk = ApplyEvoModel(Pick, TEXT("v182 リグ"));
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[EVO-KEEP] 試合中に EVO を着せた: %s（段 %d）→ %s ｜ 画面 %s"),
+				       *Pick, EvoStage, bOk ? TEXT("成功") : TEXT("🔴 失敗"), *ShownMeshName());
+			}
+		}
+		// 🔴 着せた 6 秒後に**製品の執行経路**で殺す（respawn をまたがせる）。
+		//   ⚠ `--respawn-test` は smoke の列に繋がっておらず 0 行だった（v161 と同型の
+		//     「片方の分岐にしか配線されていない」）。ここでは**自分で経路を踏む**。
+		//   🔴 合成の respawn を作らず、ExecuteKill（執行 = 唯一の死の経路）を呼ぶ。
+		static bool bEvoKilled = false;
+		if (GXGearEvoWearTest > 0.f && bEvoWorn && !bEvoKilled && IsPlayerControlled()
+		    && GetWorld()->GetTimeSeconds() >= GXGearEvoWearTest + 6.f)
+		{
+			bEvoKilled = true;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[EVO-KEEP] リグ: 執行経路で自機を殺して respawn をまたぐ"
+			            "（段 %d / 画面 %s）"), EvoStage, *ShownMeshName());
+			ExecuteKill(this);
+		}
+	}
 	LastRejectT = FMath::Max(0.f, LastRejectT - DeltaSeconds);   // v120 §2 拒否理由の表示
 	EvoNoticeT  = FMath::Max(0.f, EvoNoticeT - DeltaSeconds);    // v179 §2b 着せ替えの結果表示
 	// ---- v38 §6 近接ブレード: CD 減衰 + 展開中の斬撃（4m 内の機体へ 1 回ずつ KB+チップ）----
@@ -4919,6 +4982,8 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		AddMovementInput(MoveInputWorld);
 	}
 
+	// 🔴 v182 §2 対照: 足元の光を消す（切り分け専用。既定 0 = 挙動不変）
+	if (UnderGlow && GXGearUnderGlowOff != 0) { UnderGlow->SetIntensity(0.f); }
 	// v11.2: 前照灯の数値ノブを毎 Tick 反映（Ric が F2 コンソールで追い込める）
 	if (Headlight)
 	{
@@ -6625,12 +6690,38 @@ void AXGearPawn::FinishRespawn()
 		GM->RecordEvent(TEXT("RESPAWN"));
 	}
 	// v9 タスク5: リスポーンごとに機体ローテーション（GM 系 6 キー巡回 — テスト効率 + 機体選択の前段）
+	// ══════ 🔴 v182 §1: **respawn で段が保たれるか**を両側で測る ══════
+	//   v181 で名指しした上書き（ApplyProfile / respawn → SetGearModel）は
+	//   INSPECT の中でしか処置していない。試合で執行 → respawn すると
+	//   進化が戻る可能性がある。EVO は製品機能なので、ここで測る。
+	const int32 EvoBefore = EvoStage;
+	const FString MeshBefore = ShownMeshName();
+	const bool bEvoBefore = bEvoModelActive;
 	if (Cast<APlayerController>(GetController()))
 	{
 		if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld()))
 		{
 			SetGearModel(F1->NextGearKey());
 		}
+	}
+	{
+		const FString MeshAfter = ShownMeshName();
+		// 🔴 両側:
+		//   ① 段が保たれたか（EvoStage が変わっていない）
+		//   ② **画面のメッシュ**が段に対応するものか（段だけ残って絵が既定へ戻る = §1i の家族）
+		const bool bStageKept = (EvoStage == EvoBefore);
+		const bool bMeshKept = MeshAfter.Equals(MeshBefore);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[EVO-KEEP] respawn ｜ 段 %d → %d（%s）｜ メッシュ %s → %s（%s）"
+		            " ｜ EVO 着用=%d ｜ %s"),
+		       EvoBefore, EvoStage, bStageKept ? TEXT("保たれた") : TEXT("🔴 戻った"),
+		       *MeshBefore, *MeshAfter, bMeshKept ? TEXT("保たれた") : TEXT("🔴 戻った"),
+		       bEvoBefore ? 1 : 0,
+		       !bEvoBefore
+		           ? TEXT("⚪ 進化前なので対象外（EVO を着ていない）")
+		           : ((bStageKept && bMeshKept)
+		                  ? TEXT("✅ 段も絵も保たれた")
+		                  : TEXT("🔴 **FAIL** 進化が respawn で戻っている")));
 	}
 }
 
@@ -7610,6 +7701,26 @@ const FString& XGearSizeRankKey(int32 Rank, float* OutSpanM)
 	return Order.IsValidIndex(Rank) ? Order[Rank] : Fallback;
 }
 
+// ══════ 🔴 v182 §1: **段を真実源にする** ══════
+//   v181 で上書きの経路を 2 本名指しした（ApplyProfile の v44 §5 / respawn）。
+//   🔴 経路を 1 本ずつ塞ぐ方針は採らない（次の経路が増えたら同じことが起きる）。
+//   代わりに「**上書きされても正しい値が入る**」形にする:
+//   機体メッシュを入れ替える唯一の出口（SetGearModel）の最後で、
+//   **EVO を着ている機体なら段に対応する EVO モデルを貼り直す**。
+//   🔴 着ていない機体（bot・進化前）には一切触らない = 既存の挙動は不変。
+void AXGearPawn::ReassertEvoModel(const TCHAR* Why)
+{
+	if (!bEvoModelActive || EvoModelFile.IsEmpty()) { return; }
+	extern UStaticMesh* XGearEvoFindMesh(const FString&);
+	if (!XGearEvoFindMesh(EvoModelFile)) { return; }   // 未取込なら触らない（黙って既定にしない）
+	const FString Before = ShownMeshName();
+	// 🔴 再帰しないよう、貼り直しは ApplyEvoModel の中身だけを使う（旗は既に立っている）
+	ApplyEvoModel(EvoModelFile, TEXT("再適用"));
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[EVO-KEEP] 段を真実源に再適用（%s）｜ 段 %d ｜ %s → %s"),
+	       Why, EvoStage, *Before, *ShownMeshName());
+}
+
 void AXGearPawn::SetGearModel(const FString& Key)
 {
 	GearModelKey = Key;
@@ -7634,6 +7745,10 @@ void AXGearPawn::SetGearModel(const FString& Key)
 		}
 		UE_LOG(LogTemp, Log, TEXT("[VIS] gear model → %s（ロースター巡回）"), *Key);
 	}
+	// 🔴 v182 §1: **最後に段を真実源として貼り直す**。
+	//   ここが機体メッシュの唯一の出口なので、どの経路から上書きされても
+	//   EVO を着ている機体は正しい絵に戻る（経路を 1 本ずつ塞がない）。
+	ReassertEvoModel(TEXT("SetGearModel"));
 }
 
 void AXGearPawn::ApplyGearScale(float NewScale)
@@ -9239,6 +9354,9 @@ bool AXGearPawn::ApplyEvoModel(const FString& FileName, const FString& Color)
 	}
 	EvoNoticeText = FString::Printf(TEXT("着せ替え: %s"), *FileName);
 	EvoNoticeT = V179::NoticeSec;
+	// 🔴 v182 §1: **段を真実源にするための記録**（どの経路から上書きされても戻せる）
+	bEvoModelActive = true;
+	EvoModelFile = FileName;
 	// ══════ 🔴 v181 §(b): **一致検査** — 画面に出たものが登録簿の指すファイルか ══════
 	//   sha256 は glb の同一性を示すが、**uasset から glb の sha は再計算できない**。
 	//   そこで 2 層で言う:

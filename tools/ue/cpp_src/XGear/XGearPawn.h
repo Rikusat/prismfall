@@ -328,6 +328,11 @@ public:
 	//   Body 自体は protected のまま（HUD に内部を触らせない）。
 	// 🔴 v181: 一致判定は 1 本（ログも画面も同じものを呼ぶ / §5.28）
 	bool ProvMatches(const struct FXGearProv& Pv, float& OutRatioErr, bool& bOutNameOk) const;
+	// ══════ 🔴 v182 §1: 段を真実源にする（上書きされても正しい値が入る）══════
+	//   経路を 1 本ずつ塞ぐのではなく、**唯一の出口で貼り直す**。
+	void ReassertEvoModel(const TCHAR* Why);
+	bool bEvoModelActive = false;   // EVO モデルを着ているか（bot・進化前は false = 不変）
+	FString EvoModelFile;           // 着ている EVO の登録簿ファイル名
 	class UStaticMesh* ShownMesh() const;
 	FString ShownMeshName() const;
 	int32 ShownTris() const;
