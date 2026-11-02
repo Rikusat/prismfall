@@ -64,6 +64,13 @@ private:
 	// v62-16 ■3: 吊り先が生きているか（孤児ドローンの検出）
 public:
 	bool HasLiveHeld() const;
+	// ══════ 🔴 v180 §1: 色の読みを測るための**置き物モード** ══════
+	//   吊る PE が無いと Tick が即 Despawn するので、測定の間だけ追従と消滅を止める。
+	//   🔴 **色の経路には一切触らない**（Tint も材も `Setup()` の製品経路のまま）。
+	//      測っている量そのものに別の駆動源を作らない（docs/56 類型A）。
+	bool bColorRig = false;
+	FVector GetBalloonWorld() const { return GetActorLocation() + FVector(0, 0, BalloonZCm); }
+	FLinearColor ColorRigTint() const { return Tint; }
 protected:
 	TWeakObjectPtr<AXGearMob> Held;
 	TWeakObjectPtr<AXGearPawn> Owner;

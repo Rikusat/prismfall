@@ -415,6 +415,17 @@ private:
 	int32  RiftPxStep = -1;
 	bool   bRiftPxShot = false;
 	int32  RiftPxPhase = 0;   // 0=待機 1=口ありを撮った（次フレームで対照）2=済
+	// ══════ 🔴 v180 §1: 暗所で識別色が読めるかの実写リグ（xgear.ColorRead <実秒>）══════
+	//   世界を止めて 9 機を一列に置き、各機の**バルーン**と**胴体**の画面座標を出す。
+	//   画素は Python（tools/xgear_color_read.py）が測る。
+	//   🔴 陰性対照 = `xgear.ColorReadCtl 1` で既知の 2 体を同じ profile にする
+	//      → 最小の色距離が 0 になること（0 にならなければ計器が壊れている）。
+	void   TickColorRead(float Dt);
+	double ColorReadT0 = -1.0;
+	int32  ColorReadStep = -1;
+	TArray<TWeakObjectPtr<class AXGearCaptureDrone>> ColorRigDrones;
+	FVector ColorReadBase = FVector::ZeroVector;   // 🔴 カメラを留める錨（工程間で動かさない）
+	TArray<FVector> ColorPlaced;                   // 🔴 置いた直後の座標（撮る工程でのズレを測る）
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> RiftTearMid = nullptr;
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> RiftRimMid = nullptr;
 

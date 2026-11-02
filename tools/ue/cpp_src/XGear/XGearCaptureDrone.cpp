@@ -433,6 +433,9 @@ void AXGearCaptureDrone::Tick(float Dt)
 			       Owner.IsValid() ? *Owner->GetName() : TEXT("?"));
 		}
 	}
+	// 🔴 v180 §1: 置き物モード = 吊る PE を持たないので追従も消滅もしない。
+	//   ここで止めるのは**位置と寿命**だけ。色（Tint / 材）は Setup の製品経路のまま。
+	if (bColorRig) { return; }
 	AXGearMob* M = Held.Get();
 	// Mob の浮上が終わった（25m 到達で得点 / 既に撃墜済み）→ ドローンは光になって消える
 	if (!M || !M->IsLevitating())

@@ -1636,6 +1636,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickLidShot(DeltaSeconds);      // v55 §1e: 蓋の実写リグ（xgear.LidShot）
 	TickRiftPixel(DeltaSeconds);    // 🔴 v161 §5: 距離×画素の実写リグ（xgear.RiftPixel）
 	TickMarkShot(DeltaSeconds);     // 🔴 v164 §3: MARKED の画素リグ（xgear.MarkShot）
+	TickColorRead(DeltaSeconds);    // 🔴 v180 §1: 暗所で識別色が読めるか（xgear.ColorRead）
 	// ══════ 🔴 v162 §2a: **戻すスイッチを本当に効く形にする** ══════
 	//   フィールドアイテムの初期配置は t=0（GameMode 初期化）で走るが、
 	//   `-ExecCmds` はその**後**に適用される。実測: 抑止ログ 7 件が全て同一ミリ秒 =
@@ -7990,6 +7991,228 @@ void AXGearF1GameMode::TickMarkShot(float Dt)
 		UGameplayStatics::SetGlobalTimeDilation(GetWorld(), 1.0f);   // 時間を戻す
 		UE_LOG(LogTemp, Warning, TEXT("[MARK-PX] 完了（時間を戻した）"));
 	}
+}
+
+// ══════════ 🔴 v180 §1: 暗所で識別色が読めるか ══════════
+// Ric の問い = 「9 色あるはずが 5 色に見える」。測るのは **CaptureDrone のバルーン**
+// （Ric が見て判定した対象）。胴体は副。
+//
+// 作法（画素計測の既定手順）:
+//   ① **世界を止めてから撮る**（動く物が構図を変えると距離間の比較にならない）
+//   ② **SoloMob**（他の PE の光が框に入らない）
+//   ③ 暗所 = 幕1 の既定ライティング
+//   ④ **陰性対照** = `xgear.ColorReadCtl 1` で既知の 2 体を同じ profile にする
+//      → 最小の色距離が **0** になること。ならなければ計器の側が壊れている（§5.47）。
+//
+// 🔴 色の経路には触っていない。Tint は `Setup()` が `Owner->GetTintColor()` から採る
+//    製品経路のまま。リグが触るのは**位置と寿命**だけ（docs/56 類型A）。
+static float GXGearColorRead = 0.f;
+static FAutoConsoleVariableRef CVarXGearColorRead(
+	TEXT("xgear.ColorRead"), GXGearColorRead,
+	TEXT("v180 §1: 暗所の識別色リグ（起動から N 実秒で開始 / 0=切）"));
+static int32 GXGearColorReadCtl = 0;
+static FAutoConsoleVariableRef CVarXGearColorReadCtl(
+	TEXT("xgear.ColorReadCtl"), GXGearColorReadCtl,
+	TEXT("v180 §1: 陰性対照（1=先頭 2 体を同色にする → 最小色距離 0 が出ること）"));
+
+void AXGearF1GameMode::TickColorRead(float Dt)
+{
+	if (GXGearColorRead <= 0.f) { return; }
+	// 🔴 v180: 工程を**置く / 撮る**に割った。
+	//   1 ラン目は同じフレームで「並べて・ドローンを湧かせて・撮る」をやっており、
+	//   撮れた画はまだ**前のフレームの中身**だった（d=50 の標本が真っ暗な背景だった）。
+	//   v161 §5 で同じ誤りを踏んでいる（置いた直後に撮ると別の絵が写る）。
+	//   → 偶数ステップ = 置く / 奇数ステップ = 座標を出して撮る。
+	static const float Dists[4] = { 30.f, 30.f, 50.f, 50.f };
+	constexpr float StepSec = 1.5f;
+	const double Now = FPlatformTime::Seconds();
+	if (ColorReadT0 < 0.0)
+	{
+		static double ArmT = -1.0;
+		if (ArmT < 0.0) { ArmT = Now; }
+		if (Now - ArmT < double(GXGearColorRead)) { return; }
+		ColorReadT0 = Now;
+		ColorReadStep = 0;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[COLOR-READ] 開始: 2 距離（30m / 50m）× 2 工程（置く → 撮る）｜ 対照=%d"
+		            "（1 = 先頭 2 体を同色にして**その組の色距離 0**が出ることを見る）"),
+		       GXGearColorReadCtl);
+	}
+	if (ColorReadStep < 0 || ColorReadStep >= 4) { return; }
+	const double El = Now - ColorReadT0 - double(ColorReadStep) * double(StepSec);
+	if (El < 0.0) { return; }
+
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* Me = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!Me) { return; }
+	const float D = Dists[ColorReadStep];
+	const bool bPlacePhase = (ColorReadStep % 2) == 0;   // 偶数 = 置く / 奇数 = 撮る
+
+	// ---- ① 世界を止める。②他の PE を框から外す -------------------------------------
+	TArray<AXGearPawn*> Ps;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		if (!*It) { continue; }
+		It->bSessionFrozen = true;
+		if (UPrimitiveComponent* Rc = Cast<UPrimitiveComponent>(It->GetRootComponent()))
+		{
+			Rc->SetPhysicsLinearVelocity(FVector::ZeroVector);
+			Rc->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+		}
+		if (*It != Me) { Ps.Add(*It); }
+	}
+	for (TActorIterator<AXGearMob> It(GetWorld()); It; ++It)
+	{
+		if (*It) { It->SetActorHiddenInGame(true); }   // SoloMob 相当（框から外す）
+	}
+	Ps.Insert(Me, 0);   // 自機を先頭に（9 機ぶん揃える）
+
+	// ---- ③ 並べる。自機は原点、他は +X 方向 D[m] の位置に横一列 ---------------------
+	// ══════ 🔴 **自機（= カメラ）を釘で留める** ══════
+	//   1 ラン目はここを留めておらず、置く工程と撮る工程の間に自機が **220m 動いた**
+	//   （d=30 で (7293,-9805) → d=50 で (-75,12105)）。
+	//   並べた列は前の位置を基準にしているので、撮るときには框の外（x=-774）だった。
+	//   = 「色が沈んでいる」のではなく「**撮る場所が違っていた**」。
+	//   🔴 推測で色を疑う前に、カメラの実姿勢をログに出して名指しした。
+	if (ColorReadBase.IsZero()) { ColorReadBase = Me->GetActorLocation(); }
+	Me->SetActorLocation(ColorReadBase, false, nullptr, ETeleportType::TeleportPhysics);
+	const FVector Base = ColorReadBase;
+	const FVector Fwd(1.f, 0.f, 0.f);
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal();
+	const int32 N = Ps.Num();
+	Me->SetActorRotation(FRotator(0.f, 0.f, 0.f));
+	if (PC) { PC->SetControlRotation(FRotator(0.f, 0.f, 0.f)); }
+
+	// 🔴 陰性対照: 先頭 2 体の profile を**揃える**（色の経路はそのまま = 入力だけ同じにする）
+	//   ⚠ 同じフレームで `ApplyProfile` → `GetTintColor()` を読むと**前の色が出る**
+	//     （毎 tick の識別色書き込みが次のフレームに走るため）。
+	//     1 ラン目でまさにそれが起き、d=30 だけ 2 体の tint が違っていた。
+	//     → 揃えるのは**撮影の前のステップ**で済ませ、ここでは確認だけする。
+	if (GXGearColorReadCtl != 0 && N >= 3)
+	{
+		Ps[2]->ApplyProfile(Ps[1]->ProfileIdx, TEXT("v180 陰性対照"));
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[COLOR-READ] 陰性対照: **i=1 と i=2 を同じ profile(%d) にした**"
+		            " ｜ tint 1=(%.3f,%.3f,%.3f) 2=(%.3f,%.3f,%.3f) %s"),
+		       Ps[1]->ProfileIdx,
+		       Ps[1]->GetTintColor().R, Ps[1]->GetTintColor().G, Ps[1]->GetTintColor().B,
+		       Ps[2]->GetTintColor().R, Ps[2]->GetTintColor().G, Ps[2]->GetTintColor().B,
+		       Ps[1]->GetTintColor().Equals(Ps[2]->GetTintColor(), 0.01f)
+		           ? TEXT("✅ 割当は一致")
+		           : TEXT("🔴 割当がまだ一致していない（次ステップで揃う）"));
+	}
+
+	if (bPlacePhase)
+	{
+		// 既存のリグ用ドローンを片付けてから置き直す（距離を変えるたびに作り直す）
+		for (TWeakObjectPtr<AXGearCaptureDrone>& W : ColorRigDrones)
+		{
+			if (AXGearCaptureDrone* Dr = W.Get()) { Dr->Destroy(); }
+		}
+		ColorRigDrones.Reset();
+
+		for (int32 i = 1; i < N; ++i)   // 自機（i=0）はカメラ側なので置かない
+		{
+			FVector At = Base + Fwd * D * M2CM
+			           + Right * (float(i - 1) - float(N - 2) * 0.5f) * (D * 0.13f) * M2CM;
+			FHitResult H;
+			FCollisionObjectQueryParams OQ(ECC_WorldStatic);
+			if (GetWorld()->LineTraceSingleByObjectType(
+					H, At + FVector(0, 0, 6000.f), At - FVector(0, 0, 6000.f), OQ))
+			{
+				At.Z = H.Location.Z + 120.f;
+			}
+			Ps[i]->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+			Ps[i]->SetActorRotation(FRotator(0.f, 180.f, 0.f));   // こちらを向く
+			// 🔴 バルーンは**製品の Setup** で色が付く（Owner->GetTintColor()）。
+			AXGearCaptureDrone* Dr = GetWorld()->SpawnActor<AXGearCaptureDrone>(
+				AXGearCaptureDrone::StaticClass(), At + FVector(0, 0, 260.f),
+				FRotator::ZeroRotator);
+			if (Dr)
+			{
+				Dr->Setup(nullptr, Ps[i]);
+				Dr->bColorRig = true;
+				ColorRigDrones.Add(Dr);
+			}
+		}
+		// 🔴 置いた直後の座標を控える。撮る工程でこれと比べれば
+		//   「**別の駆動源が動かしたか**」が分かる（docs/56 類型A）。推測で配置を疑わない。
+		ColorPlaced.Reset();
+		for (int32 i = 1; i < N; ++i) { ColorPlaced.Add(Ps[i]->GetActorLocation()); }
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[COLOR-READ] d=%.0fm に **置いた**（%d 機 + ドローン %d）"
+		            " — 撮るのは %0.1fs 後の次工程（同じフレームで撮らない / v161 §5）"),
+		       D, N - 1, ColorRigDrones.Num(), StepSec);
+		++ColorReadStep;
+		return;
+	}
+
+	// ---- ④ 撮る工程: 置いたものは**動かさない**。座標を出して撮るだけ --------------
+	// 🔴 カメラの実姿勢を出す。d=50 でバルーンが x=-774（框外）に落ちたとき、
+	//   「投影が壊れている」のか「カメラが別を向いている」のかを**推測で決めない**ため。
+	{
+		FVector CamL = Me->GetActorLocation();
+		FRotator CamR = FRotator::ZeroRotator;
+		if (PC && PC->PlayerCameraManager)
+		{
+			CamL = PC->PlayerCameraManager->GetCameraLocation();
+			CamR = PC->PlayerCameraManager->GetCameraRotation();
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[COLOR-READ] d=%.0f カメラ 位置(%.0f, %.0f, %.0f) 回転(P%.1f Y%.1f R%.1f)"
+		            " ｜ 自機 位置(%.0f, %.0f, %.0f) Yaw %.1f ｜ 制御 Yaw %.1f"),
+		       D, CamL.X, CamL.Y, CamL.Z, CamR.Pitch, CamR.Yaw, CamR.Roll,
+		       Base.X, Base.Y, Base.Z, Me->GetActorRotation().Yaw,
+		       PC ? PC->GetControlRotation().Yaw : -999.f);
+	}
+	for (int32 i = 1; i < N; ++i)
+	{
+		AXGearCaptureDrone* Dr = ColorRigDrones.IsValidIndex(i - 1)
+			? ColorRigDrones[i - 1].Get() : nullptr;
+		FVector2D SB(-1.f, -1.f), SBody(-1.f, -1.f);
+		bool bOkB = false, bOkBody = false;
+		if (PC && Dr)
+		{
+			bOkB = PC->ProjectWorldLocationToScreen(Dr->GetBalloonWorld(), SB);
+		}
+		if (PC)
+		{
+			bOkBody = PC->ProjectWorldLocationToScreen(
+				Ps[i]->GetActorLocation() + FVector(0, 0, 40.f), SBody);
+		}
+		const FLinearColor T = Ps[i]->GetTintColor();
+		// 🔴 バルーンの**画面上の半径**も出す（Python がその範囲で探す）。
+		//   出さないと「座標が合っているのか、色が沈んでいるのか」を切り分けられない。
+		float RadPx = -1.f;
+		if (PC && Dr && bOkB)
+		{
+			FVector2D SEdge;
+			if (PC->ProjectWorldLocationToScreen(
+					Dr->GetBalloonWorld() + FVector(0, 0, DRONE_BalloonRM * M2CM), SEdge))
+			{
+				RadPx = FMath::Abs(SEdge.Y - SB.Y);
+			}
+		}
+		// 🔴 置いた位置から**動いたか**を同じ行に出す（動いていれば配置の話 = 色ではない）
+		const float Drift = ColorPlaced.IsValidIndex(i - 1)
+			? FVector::Dist(ColorPlaced[i - 1], Ps[i]->GetActorLocation()) / M2CM : -1.f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[COLOR-READ] d=%.0f i=%d profile=%d balloon=(%.0f,%.0f)%s r=%.0f"
+		            " body=(%.0f,%.0f)%s tint=(%.3f,%.3f,%.3f) model=%s drift=%.1fm"),
+		       D, i, Ps[i]->ProfileIdx, SB.X, SB.Y, bOkB ? TEXT("") : TEXT("[框外]"), RadPx,
+		       SBody.X, SBody.Y, bOkBody ? TEXT("") : TEXT("[框外]"),
+		       T.R, T.G, T.B,
+		       Ps[i]->GearModelKey.IsEmpty() ? TEXT("(既定)") : *Ps[i]->GearModelKey, Drift);
+	}
+	const FString File = FPaths::ProjectSavedDir()
+		/ FString::Printf(TEXT("Screenshots/XGearAuto/colorread_d%02.0f_ctl%d.png"),
+		                  D, GXGearColorReadCtl);
+	FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/false,
+	                                      /*bAddFilenameSuffix=*/false);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[COLOR-READ] d=%.0fm を撮影（%d 機 / 対照=%d）→ %s"),
+	       D, N - 1, GXGearColorReadCtl, *File);
+	++ColorReadStep;
 }
 
 void AXGearF1GameMode::TickRiftPixel(float Dt)
