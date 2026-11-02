@@ -1839,6 +1839,11 @@ static FAutoConsoleVariableRef CVarXGearInspectFixYaw(
 
 // 🔴 v185 §1 リグ: 比較 B に着せる添字（-1 = 比較しない）。実写用。
 int32 GXGearInspectCmp = -1;
+// 🔴 v187 §3: 段の割当を 1 回実行する（書き戻しの実走確認用・0 = 何もしない）
+int32 GXGearInspectAssign = 0;
+static FAutoConsoleVariableRef CVarXGearInspectAssign(
+	TEXT("xgear.InspectAssign"), GXGearInspectAssign,
+	TEXT("v187 §3: いま選んでいる候補をこの段へ割り当てる（1/2/3・0 = しない）"));
 static FAutoConsoleVariableRef CVarXGearInspectCmp(
 	TEXT("xgear.InspectCmp"), GXGearInspectCmp,
 	TEXT("v185 §1: INSPECT の比較 B に着せる一覧の添字（-1 = 比較しない）"));
@@ -2262,6 +2267,25 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 	{
 		P->HndThrottle = (InspectMotion == 1) ? V134::IdleFwdK : 0.f;
 		P->HndSteer = (InspectMotion == 2) ? 1.f : 0.f;
+	}
+
+	// 🔴 v187 §3 リグ: 段の割当を 1 回だけ実行（人のボタンと**同じ関数**を通る）。
+	//   「構造で一方向」と書くだけにせず、実際に data/ が書き換わることを示すため。
+	{
+		extern int32 GXGearInspectAssign;
+		extern bool XGearEvoAssignStage(const FString&, int32, FString&);
+		static bool bAssignDone = false;
+		if (GXGearInspectAssign > 0 && !bAssignDone && GXGearInspectAssign <= 3)
+		{
+			bAssignDone = true;
+			const FString F3 = XGearEvoCandFile(FMath::Clamp(InspectSel, 0, NReal - 1));
+			FString Why3;
+			const bool bOk3 = XGearEvoAssignStage(F3, GXGearInspectAssign, Why3);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[EVO-STAGE] リグ: %s を段%d へ → %s%s"),
+			       *F3, GXGearInspectAssign, bOk3 ? TEXT("書き戻した") : TEXT("🔴 失敗: "),
+			       bOk3 ? TEXT("") : *Why3);
+		}
 	}
 
 	// 🔴 v185 §1 リグ: 比較 B を一度だけ立てる（人の「比較に出す」と**同じ関数**を通る）

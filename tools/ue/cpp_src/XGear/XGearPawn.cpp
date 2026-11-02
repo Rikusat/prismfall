@@ -975,10 +975,26 @@ bool XGearEvoAssignStage(const FString& FileName, int32 Stage, FString& OutWhy)
 		{
 			continue;   // ③ 候補行は取り除く（採用行として上に出たので二重にしない）
 		}
+		// ④ 🔴 **同じファイルが他の段にも居たら降ろす**（1 つのファイルが 2 つの段を占めない）。
+		//   実走して分かった: ③ だけだと leviathan2 が段1 と段2 の両方に出た。
+		//   構造を読んだだけでは気づけず、**1 回通して**初めて見えた。
+		if (!bCand && C == Color && Fn == FileName)
+		{
+			Out.Add(FString::Printf(
+				TEXT("#%s|%d|%s|⚪ v187 段%d へ移したので元の段%d から降ろした（消していない）"),
+				*Color, St, *Fn, Stage, St));
+			continue;
+		}
 		Out.Add(Raw);
 	}
 	if (!bPlaced) { OutWhy = TEXT("その色の採用行（段）が見つからない"); return false; }
-	if (!FFileHelper::SaveStringArrayToFile(Out, *Path))
+	// 🔴 v187 §3: **UTF-8 を強制する**。
+	//   既定の `SaveStringArrayToFile` は **UTF-16LE + BOM** で書く。
+	//   実走したら登録簿が UTF-16 になり、UTF-8 で読む Python 側の道具が
+	//   1 行も読めなくなった（= 真実源が壊れた）。
+	//   🔴 「構造で一方向」と書いていただけでは気づけなかった。走らせて分かった。
+	if (!FFileHelper::SaveStringArrayToFile(
+			Out, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
 	{
 		OutWhy = TEXT("登録簿に書けない");
 		return false;
