@@ -1755,7 +1755,9 @@ void AXGearHUD::DrawStageList()
 	         FLinearColor(FColor(232, 240, 255)), X, Y - SH * 0.035f, F);
 	if (Rows.Num() == 0)
 	{
-		DrawText(TEXT("🔴 登録簿が空（data/stages.txt）"),
+		// 🔴 v179: 画面テキストから絵文字を外した（小フォントに無く**豆腐**になる）。
+		//   §2b で実際に豆腐が写っていたので、横展開として 1 件だけ在ったここも直す。
+		DrawText(TEXT("[!] 登録簿が空（data/stages.txt）"),
 		         FLinearColor(FColor(255, 120, 120)), X, Y, F);
 		return;
 	}

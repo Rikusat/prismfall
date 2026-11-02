@@ -63,10 +63,14 @@ def main():
             denom, unmeasured = int(m.group(1)), int(m.group(2))
     runs, tally = set(), {}
     for line in raw:
-        m = re.match(r"(run\d+)\|\s*(.+)", line)
+        # 🔴 v179: `run3|` も `3|` も受ける。
+        #   生成器（xgear_gate_runs.py）は `3|` を書き、本ツールは `run3|` を期待していた
+        #   = **1 行も読めず「表を出さない」**で終わった。片方だけ直すと次にまたズレるので、
+        #   読む側を広げたうえで書く側も `run3|` に揃えた（両方直す）。
+        m = re.match(r"(?:run)?(\d+)\|\s*(.+)", line)
         if not m:
             continue
-        run, body = m.group(1), m.group(2)
+        run, body = "run" + m.group(1), m.group(2)
         # 判定の記号で行を分類（表の整形に依存しないよう記号で拾う）
         if "🔴 未測定" in body:
             verdict = "未測定"

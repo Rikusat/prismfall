@@ -982,11 +982,15 @@ const TCHAR* XGearPracExtraName(int32 E)
 			const FString StageTxt = (Cs[Ci].Stage >= 1)
 				? FString::Printf(TEXT("段%d"), Cs[Ci].Stage) : FString(TEXT("段未定"));
 			// 🔴 v179 §2b: **未取込はラベルで分かる**（押して何も起きないのをやめる）
+			//   ⚠ 当初は `🔴未取込` と書いたが、**画素を見たら 🔴 が豆腐（□□）**だった。
+			//     UE の小フォントに絵文字が無い。ログでは出るので気づけない型（§5.31 の変種）。
+			//     さらに 2 文字ぶん伸びて**枠からはみ出して**いた。
+			//   → 画面のラベルから絵文字を外す（ログには残す）。
 			extern bool XGearEvoCandImported(int32);
 			Buf = FString::Printf(TEXT("%s%s(%s)%s"),
 			                      Cs[Ci].bAdopted ? TEXT("採用 ") : TEXT("候補 "),
 			                      *Cs[Ci].File, *StageTxt,
-			                      XGearEvoCandImported(Ci) ? TEXT("") : TEXT(" 🔴未取込"));
+			                      XGearEvoCandImported(Ci) ? TEXT("") : TEXT(" [未取込]"));
 			return *Buf;
 		}
 		return TEXT("(未定義)");   // v106 の教訓: default に実体の名を置かない
@@ -9106,7 +9110,8 @@ bool AXGearPawn::ApplyEvoModel(const FString& FileName, const FString& Color)
 		            " — **まだ取り込んでいない**。黙って見送らない（docs/13 §12）"),
 		       *Key, *FileName, *Color);
 		// 🔴 v179 §2b: **画面にも出す**。ログだけでは Ric の前で「何も起きない」になる。
-		EvoNoticeText = FString::Printf(TEXT("🔴 %s は**未取込**（uasset が無い）"), *FileName);
+		// 🔴 画面のテキストに絵文字を使わない（小フォントに無く豆腐になる = 上の註）
+		EvoNoticeText = FString::Printf(TEXT("[未取込] %s は取り込まれていません"), *FileName);
 		EvoNoticeT = V179::NoticeSec;
 		NotifyReject(TEXT("EVO"), 0, TEXT("未取込"));
 		return false;
