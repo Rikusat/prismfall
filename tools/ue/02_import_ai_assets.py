@@ -53,6 +53,13 @@ KEYS = [
     #      （60b78f81… / 12,455,104 bytes / tris 10,603）= 幾何としては同一ファイル。
     #      新しい形ではない。ただし 2-2 は未取込だったので**これで初めて見られる**。
     "LEVIATHAN_A",
+    # 🔴 v179 §1: SLP 版（winered_baloon / purple_baloon）。
+    #   🔴 原本（infinity*.glb / disastar*.glb = tris 1.4M 級）は**取り込まない**。
+    #      登録簿も SLP を指す。SLP は tris 7,863〜8,422 で Hell_Hound 級ではない。
+    #   🔴 綴りの報告（直していない）: フォルダは `diisastar_slp`（i が 2 つ）だが
+    #      中のファイルは `disastar*_slp.glb`（i が 1 つ）。キーはファイル名に合わせた。
+    "INFINITY1_SLP", "INFINITY2_SLP", "INFINITY3_SLP",
+    "DISASTAR1_SLP", "DISASTAR2_SLP", "DISASTAR3_SLP",
     # Point Enemy 7
     "MON_CRYSTAL_SPIDER", "MON_SHARD_GOLEM", "MON_SHIELD_CRAB", "MON_PRISM_SENTRY",
     "MON_CRYSTAL_BEHEMOTH", "MON_CRUSHER_TITAN", "MON_APEX_OVERLORD",

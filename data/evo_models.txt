@@ -7,6 +7,11 @@
 # 🔴 ボタンのラベルには**ファイル名をそのまま**入れる（番号だけにしない）。
 #   どれを見ているか分からない比較は比較にならない。
 #
+# 🔴 v179 §0（Ric 指摘・**本版では登録しない = 裁定待ち**）:
+#   paleblue の候補のうち `leviathan_A.glb` と `leviathan2-2.glb` は sha256 一致 =
+#   **同一ファイル**。採用 3 件の段 3 に充てられる別個体が足りない。
+#   🔴 CC は勝手に段を割り当てない。Ric の裁定後にこの表へ 1 行で反映する。
+#
 # 色      | 段 | ファイル名            | 註
 paleblue_baloon|1|leviathan1.glb|✅ v173: Ric がリネーム済み（leviathian → leviathan）
 paleblue_baloon|2|leviathan2.glb|
@@ -18,12 +23,24 @@ paleblue_baloon|3|leviathan3.glb|
 #paleblue_baloon|0|leviathan_A.glb|🔴 v178 取込済（候補 / 段未定）。sha256 が leviathan2-2.glb と一致 = 幾何は同一
 #paleblue_baloon|1|leviathan1-1.glb|候補（未採用 / ボタンでは見られる・**uasset 未取込**）
 #paleblue_baloon|2|leviathan2-2.glb|候補（未採用 / **uasset 未取込**。幾何は leviathan_A と同一）
-#pending winered_baloon
-#pending purple_baloon
-# ── 🔴 再出力待ち（tris 1.4M 級 = Hell_Hound と同桁 / docs/57 §5）──
-#winered_baloon|1|infinity1.glb|🔴 tris 1,461,464 — 再出力待ち
-#winered_baloon|2|infinity2.glb|🔴 tris 1,433,180 — 再出力待ち
-#winered_baloon|3|infinity3.glb|🔴 tris 1,466,679 — 再出力待ち
-#purple_baloon|1|disastar1.glb|🔴 tris 1,411,262 — 再出力待ち
-#purple_baloon|2|disastar2.glb|🔴 tris 1,438,960 — 再出力待ち
-#purple_baloon|3|disastar3.glb|🔴 tris 1,459,355 — 再出力待ち
+# ── 🔴 v179 §1: SLP 版を取り込んだ（原本 1.4M は取り込まない）──
+#   ⚪ v172〜v178 に在った `#pending winered_baloon` / `#pending purple_baloon`
+#      （= 再出力待ちの宣言）は、SLP の受領で**役目を終えたので外した**。
+#      黙って消していない。下の 2 ブロックがその後継である。
+#   🔴 登録簿は **SLP を指す**。採用行へ上げるのは Ric の裁定後。
+#   🔴 綴り（直していない / Ric のリネーム判断待ち）:
+#      フォルダ `diisastar_slp`（i が 2 つ）↔ ファイル `disastar*_slp.glb`（i が 1 つ）
+#winered_baloon|1|infinity1_slp.glb|🔴 v179 取込済（候補）tris 8,084
+#winered_baloon|2|infinity2_slp.glb|🔴 v179 取込済（候補）tris 8,422
+#winered_baloon|3|infinity3_slp.glb|🔴 v179 取込済（候補）tris 7,923
+#purple_baloon|1|disastar1_slp.glb|🔴 v179 取込済（候補）tris 7,863
+#purple_baloon|2|disastar2_slp.glb|🔴 v179 取込済（候補）tris 7,878
+#purple_baloon|3|disastar3_slp.glb|🔴 v179 取込済（候補）tris 8,189
+# ── 🔴 原本（取り込まない / tris 1.4M 級 = Hell_Hound と同桁 / docs/57 §5）──
+#   🔴 ボタンには出るが uasset が無いので「**未取込**」と表示される（v179 §2b）。
+#winered_baloon|1|infinity1.glb|🔴 原本 tris 1,461,464 — 取り込まない（SLP を使う）
+#winered_baloon|2|infinity2.glb|🔴 原本 tris 1,433,180 — 取り込まない（SLP を使う）
+#winered_baloon|3|infinity3.glb|🔴 原本 tris 1,466,679 — 取り込まない（SLP を使う）
+#purple_baloon|1|disastar1.glb|🔴 原本 tris 1,411,262 — 取り込まない（SLP を使う）
+#purple_baloon|2|disastar2.glb|🔴 原本 tris 1,438,960 — 取り込まない（SLP を使う）
+#purple_baloon|3|disastar3.glb|🔴 原本 tris 1,459,355 — 取り込まない（SLP を使う）

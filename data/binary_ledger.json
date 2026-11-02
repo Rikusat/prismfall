@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 208,
-  "total_bytes": 9165516936
+  "count": 220,
+  "total_bytes": 9296998140
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -926,6 +926,54 @@
    "class": "build",
    "recover": "conform"
   },
+  "assets/ai_processed/DISASTAR1_SLP_ai.glb": {
+   "bytes": 9795876,
+   "sha256": "3298245c7138cb3c245702a91568c304144c583488e1f46e8871339b6d58cb7f",
+   "head_sha256": "3ac82ef9c290b8776adc851a2c9a803981e042199c88d22a584a8b902dc7cd29",
+   "tail_sha256": "cfedaf1a5f92ff0899905fe66fb5bdafcee5a5588805560a8229690e9a5a9220",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/DISASTAR1_SLP_ai.glb.preconform": {
+   "bytes": 9795596,
+   "sha256": "9e2296af57e004b789a0e96a5389b9e6eb1fc3f9e4b208be760836919a9fd929",
+   "head_sha256": "a2ad226c82d46a939dba8d148543da7ddfbc172bbcbf040eeb31dca0e4e3ffa8",
+   "tail_sha256": "cfedaf1a5f92ff0899905fe66fb5bdafcee5a5588805560a8229690e9a5a9220",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/DISASTAR2_SLP_ai.glb": {
+   "bytes": 10847600,
+   "sha256": "7a129d4aae0ac9f2a0b9542c92e7f7ef131247afa9af570b958d0e8fe6d1f650",
+   "head_sha256": "340821cd6f0aa1bf29f7e703a424a3d6cc4708903226f28ea0e653f8b94015a1",
+   "tail_sha256": "6402ccae3c34c5e32436786bb6b50810e2e3053fceb0378ceb463df7d51e0ad3",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/DISASTAR2_SLP_ai.glb.preconform": {
+   "bytes": 10847320,
+   "sha256": "55b6cabed64850f5753fb4ecae32f17efdfbc8e5e091f8e90c3250f3bf4425a2",
+   "head_sha256": "9957033c7b775191c0b31099644d76eca9fdc0b40ec0e9a4e4df63ef5a9dd85a",
+   "tail_sha256": "6402ccae3c34c5e32436786bb6b50810e2e3053fceb0378ceb463df7d51e0ad3",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/DISASTAR3_SLP_ai.glb": {
+   "bytes": 11822688,
+   "sha256": "39378bb450ea6746c34d24435c34ccc6387db943dae70553e3ba56f276a2b842",
+   "head_sha256": "c994cc490030bc0a732892bc48078d5b6171324fdac348b7c8ef6d02dcc84dbf",
+   "tail_sha256": "2c952a466e757743d6793ad147daf68501ac3d6d7da0f3a91a76b4450ad5f864",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/DISASTAR3_SLP_ai.glb.preconform": {
+   "bytes": 11822408,
+   "sha256": "8922c3d241b5297a0e520b636159dd165e5bf1bdb2fe6d5c102ae525ffe7225a",
+   "head_sha256": "7e4b0b103f594444775328676288c0a04b7c0d5739b7acf14f18c7950ef9015f",
+   "tail_sha256": "2c952a466e757743d6793ad147daf68501ac3d6d7da0f3a91a76b4450ad5f864",
+   "class": "build",
+   "recover": "conform"
+  },
   "assets/ai_processed/DRONE_01_std_ai.glb": {
    "bytes": 3566116,
    "sha256": "97fa118b998b6dd3d16334adcb75d6a9c6394e241f6136ad25cc03efbeec7826",
@@ -1025,6 +1073,54 @@
    "sha256": "dfd04811d71bbbd41cffc2c36ef4af556a56a5dc6f946263a9a0fee2cc479536",
    "head_sha256": "8f2e85ab0b277b622346d8f2f6ecc4534020c7ed9357ac81f805b5e90c20abc2",
    "tail_sha256": "6ca05e85a4b5a12ad26c985e189323ee483c1794c33223c23bf194540d03b592",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/INFINITY1_SLP_ai.glb": {
+   "bytes": 11076948,
+   "sha256": "afc5f45c89c65915b3c4cf688d3df1265ff8195bafe492e28b2c867bf9efb3e9",
+   "head_sha256": "90be5bff5ac4b314f1b2176b50a06780824db8bb28dca6ab682abf728944314a",
+   "tail_sha256": "4b6417da2b88fb11d65419acc4996e8363d9deae131fd273a96a737ecb864533",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/INFINITY1_SLP_ai.glb.preconform": {
+   "bytes": 11076672,
+   "sha256": "a3e78776f5f0c44fd788cd0768f305d9ffe47039cd70700c2b68fd976498bdb6",
+   "head_sha256": "a32aec130564f53a39127566f0fa5bdf93ec6b72ce607ff48bac1a90b36e7e6d",
+   "tail_sha256": "4b6417da2b88fb11d65419acc4996e8363d9deae131fd273a96a737ecb864533",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/INFINITY2_SLP_ai.glb": {
+   "bytes": 12265432,
+   "sha256": "bf7f46d3295b6c011fd978fe87ea9f6454052d70c27cf93c3d8ba49ece53741b",
+   "head_sha256": "9f77b1f22a7f1c34e6318cf7c05d5919ad13b1f15ad7db77f641bf91cd652045",
+   "tail_sha256": "d98b6d26463d328361c31373c304d25c5d3645b2fb390d6ab90f1b7dd47f90bf",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/INFINITY2_SLP_ai.glb.preconform": {
+   "bytes": 12265152,
+   "sha256": "f23d3c99a4d0c17ce8bed43e0394b1f878d21f0d0e5d2d34989b94bbcdae92dd",
+   "head_sha256": "0763eee86697a00733f01e532ce201767cf6fec4b247edafe3baa939cc31b1a2",
+   "tail_sha256": "d98b6d26463d328361c31373c304d25c5d3645b2fb390d6ab90f1b7dd47f90bf",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/INFINITY3_SLP_ai.glb": {
+   "bytes": 9932896,
+   "sha256": "92a06d33cee736c76dec6286c72427bc7dad6af0b74f0ced37a6835857f2ed8c",
+   "head_sha256": "0b3f0d922d8bd6ab1bf5333addcf40d0e4886ad8adf3338dc356f02703affc01",
+   "tail_sha256": "05cee39791c2bc53ca7ce9d3204f15ac5df7db02023e5ffb594b34cb9b3d4248",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/INFINITY3_SLP_ai.glb.preconform": {
+   "bytes": 9932616,
+   "sha256": "bef9643735bd895a5d165f3ea0e32b65d88fd350b82171b3e4d2e3f3bd0de82d",
+   "head_sha256": "d1c09baa156aec1ef9d42bf71b24934ad60c51e5b96f5550dce081f2403eeee3",
+   "tail_sha256": "05cee39791c2bc53ca7ce9d3204f15ac5df7db02023e5ffb594b34cb9b3d4248",
    "class": "build",
    "recover": "conform"
   },
