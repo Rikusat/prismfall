@@ -306,6 +306,25 @@ public:
 	bool HasPracProbe(int32 Kind) const;   // 戻り = 実際に差し替えたか
 	void  ApplyIdleForward();   // 🔴 v176: アイドリング前進の唯一の規則
 	bool  bIdleFwdNow = false;   // 🔴 v175 §1: いまアイドリング前進で動いているか
+	// ══════ 🔴 v178 §1a: 回転中心の補正（水平）══════
+	//   🔴 Body の相対位置を書くのは `SetBodyBaseZ` / `ApplyPivotFix` の 2 本だけ。
+	//      Z = 経路ごとの足元規則（呼び手が決める）／ XY = 回転中心の補正（ここが決める）。
+	//      直に `Body->SetRelativeLocation` を書くと、片方の経路だけ補正が消える（§5.28）。
+	void  SetBodyBaseZ(float Z);        // 足元規則を記録して相対位置を作り直す
+	void  ApplyPivotFix();              // スピン/旋回に追従して水平オフセットを打ち消す
+	void  SamplePivotOrbit(float Dt);   // 軌跡半径の実測（補正の前後で同じ量を測る）
+	float BodyBaseZ = 0.f;              // 経路が決めた足元（cm・相対）
+	FVector2D PivotCentroidLocal = FVector2D::ZeroVector;  // 重心（面積重み・ローカル cm）
+	FVector2D PivotBoundsLocal   = FVector2D::ZeroVector;  // バウンズ中心（ローカル cm）
+	bool  bPivotCentroidMeasured = false;   // 頂点から採れたか（採れなければ 🔴 と言う）
+	// 実測の蓄え（旋回中だけ溜める。中央値を出すので和ではなく標本で持つ）
+	TArray<float> PivotOrbitCentroid, PivotOrbitBounds;
+	float PivotLogT = 0.f;
+	float PivotLastYaw = 0.f, PivotLastVisYaw = 0.f;
+	TWeakObjectPtr<class UStaticMesh> PivotMeshSeen;
+	// 🔴 v178 §1c: 回転速度のスロットル比例（画面と検査に出す実効値）
+	float OmegaThrKNow = 1.f;    // 掛けた係数（下限適用後）
+	float OmegaEffNow = 0.f;     // 実効角速度 °/s（= Omega0Eff × 係数）
 	int32 KsEffectTally[12] = {};
 	int32 StoreHoverGear = -1;
 

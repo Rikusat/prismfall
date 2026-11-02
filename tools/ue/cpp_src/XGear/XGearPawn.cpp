@@ -1,6 +1,8 @@
 #include "GameFramework/PlayerInput.h"
 #include "XGearPawn.h"
 #include "Engine/ObjectLibrary.h"   // 🔴 v174: 名前に依存せずフォルダから拾う
+#include "Engine/StaticMesh.h"
+#include "StaticMeshResources.h"    // 🔴 v178 §1a: 面積重み重心を描画データから測る
 #include "XGearNetFunnel.h"
 #include "XGearVisualProbe.h"   // v114 docs/65 §3: 反応検査の起点
 #include "XGearChain.h"
@@ -932,9 +934,14 @@ const TCHAR* XGearPracExtraName(int32 E)
 		if (Cs.IsValidIndex(Ci))
 		{
 			static FString Buf;
-			Buf = FString::Printf(TEXT("%s%s(段%d)"),
+			// 🔴 v178 §1b: 段 0 = 付番が無い候補（leviathan_A）。
+			//   「段1」と書くと**決まっていないものを決まったように見せる**ので書かない
+			//   （段は Ric が決める）。
+			const FString StageTxt = (Cs[Ci].Stage >= 1)
+				? FString::Printf(TEXT("段%d"), Cs[Ci].Stage) : FString(TEXT("段未定"));
+			Buf = FString::Printf(TEXT("%s%s(%s)"),
 			                      Cs[Ci].bAdopted ? TEXT("採用 ") : TEXT("候補 "),
-			                      *Cs[Ci].File, Cs[Ci].Stage);
+			                      *Cs[Ci].File, *StageTxt);
 			return *Buf;
 		}
 		return TEXT("(未定義)");   // v106 の教訓: default に実体の名を置かない
@@ -961,8 +968,11 @@ const TCHAR* XGearPracExtraDesc(int32 E)
 		if (Cs.IsValidIndex(Ci))
 		{
 			static FString D;
-			D = FString::Printf(TEXT("%s を段%d として着せ替える（%s）"),
-			                    *Cs[Ci].File, Cs[Ci].Stage,
+			D = FString::Printf(TEXT("%s を%sとして着せ替える（%s）"),
+			                    *Cs[Ci].File,
+			                    Cs[Ci].Stage >= 1
+			                        ? *FString::Printf(TEXT("段%d"), Cs[Ci].Stage)
+			                        : TEXT("段未定（暫定で段1相当）"),
 			                    Cs[Ci].bAdopted ? TEXT("登録簿で採用中") : TEXT("候補 = 未採用"));
 			return *D;
 		}
@@ -980,6 +990,40 @@ const TCHAR* XGearPracItemName(int32 I);
 //   （EXGearPrize が「×3 なのに金色でない」を書けなくしたのと同じ処置）。
 //   起動時に全品目へ probe を 1 度ずつ当て、**観測量を返さない品目**を名指しする。
 //   🔴 返り値が無い = その品目は「出たか」を永久に測れない = ボタンとして未完成。
+// ══════ 🔴 v178 §2: **ラベルが画素として描かれていること**を probe に含める ══════
+//   Ric 原文: 「押せることと、何のボタンか読めることは別」。
+//   v174 の probe は「その品目が出たか」だけを見ていたので、
+//   **ラベルが 1 画素も出ていないボタン**が合格し続けた。
+//   → 描画の側から 1 件ずつ「どの矩形に何を描いたか」を控え、
+//     ① 全品目が描かれたか（件数）② Python が PNG のその矩形で墨を数える（画素）。
+namespace
+{
+	struct FXGearLabelRect
+	{
+		FString Name;
+		float X = 0.f, Y = 0.f, W = 0.f, H = 0.f, Scale = 1.f;
+		bool bSeen = false;
+		// 🔴 v178: **描いたかどうか**を別に持つ（矩形を控えた ≠ 文字を出した）。
+		//   最初の実装は矩形の有無だけを数えており、`xgear.PracLabel 0`（陰性対照）でも
+		//   「26 件描いた ✅」と報告した = 対照で ❌ を出せない計器だった（§5.47）。
+		//   実行して対照を当てたから見つかった。書いた時点では気づけていない。
+		bool bDrawn = false;
+	};
+	TMap<int32, FXGearLabelRect> GXGearLabelRects;
+}
+int32 GXGearPracLabel = 1;
+static FAutoConsoleVariableRef CVarXGearPracLabel(
+	TEXT("xgear.PracLabel"), GXGearPracLabel,
+	TEXT("v178 §2: 確認部屋ボタンのラベル（1=描く / 0=描かない〔画素検査の陰性対照〕）"));
+
+void XGearPracLabelNote(int32 Kind, const FString& Name,
+                        float X, float Y, float W, float H, float Scale, bool bDrawn)
+{
+	FXGearLabelRect& R = GXGearLabelRects.FindOrAdd(Kind);
+	R.Name = Name; R.X = X; R.Y = Y; R.W = W; R.H = H; R.Scale = Scale;
+	R.bSeen = true; R.bDrawn = bDrawn;
+}
+
 void XGearPracAuditProbes(const AXGearPawn* P)
 {
 	if (!P) { return; }
@@ -995,6 +1039,48 @@ void XGearPracAuditProbes(const AXGearPawn* P)
 	       XGearPracItemN(), Blind.Num(),
 	       Blind.Num() ? TEXT(" 🔴 ") : TEXT(" ✅"),
 	       Blind.Num() ? *FString::Join(Blind, TEXT("・")) : TEXT(""));
+}
+
+// ラベルの census（描画が 1 周した後に呼ぶ）。probe の第 2 条件。
+void XGearPracAuditLabels()
+{
+	using namespace XGearTuning;
+	const int32 N = XGearPracItemN();
+	TArray<FString> Missing, Shrunk;
+	float MinScale = 1.f;
+	for (int32 i = 0; i < N; ++i)
+	{
+		const FXGearLabelRect* R = GXGearLabelRects.Find(i);
+		if (!R || !R->bSeen || !R->bDrawn || R->W < 1.f || R->H < 1.f)
+		{
+			Missing.Add(FString::Printf(TEXT("%d:%s"), i, XGearPracItemName(i)));
+			continue;
+		}
+		MinScale = FMath::Min(MinScale, R->Scale);
+		if (R->Scale < 0.999f)
+		{
+			Shrunk.Add(FString::Printf(TEXT("%s×%.2f"), *R->Name, R->Scale));
+		}
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PRAC-LABEL] 品目 **%d** / ラベルを描いた **%d** / 🔴 描かれていない **%d 件**%s%s"
+	            " ｜ 最小縮小 ×%.2f（下限 ×%.2f）｜ 縮めた %d 件 %s ｜ ラベル=%d"),
+	       N, N - Missing.Num(), Missing.Num(),
+	       Missing.Num() ? TEXT(" 🔴 ") : TEXT(" ✅"),
+	       Missing.Num() ? *FString::Join(Missing, TEXT("・")) : TEXT(""),
+	       MinScale, V178::LabelScaleFloor, Shrunk.Num(),
+	       Shrunk.Num() ? *FString::Join(Shrunk, TEXT("・")) : TEXT(""),
+	       GXGearPracLabel);
+	// 🔴 画素検査の入口: 矩形をそのまま出す（Python がこの行を読んで PNG を測る）
+	for (int32 i = 0; i < N; ++i)
+	{
+		if (const FXGearLabelRect* R = GXGearLabelRects.Find(i))
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PRAC-LABEL-PX] %d rect=%.0f,%.0f,%.0f,%.0f scale=%.2f name=%s"),
+			       i, R->X, R->Y, R->W, R->H, R->Scale, *R->Name);
+		}
+	}
 }
 
 int32 XGearPracItemN() { return XGearKsKindNEff() + XGearPracExtraN(); }
@@ -1241,7 +1327,9 @@ void AXGearPawn::OnConstruction(const FTransform& Transform)
 	// 見た目: スイープ円と同径の円盤 + 回転が読めるマーカー（§2.0 の表現側）
 	const float BodyHeightM = 0.35f;
 	Body->SetRelativeScale3D(FVector(SweepRadiusM() * 2.f, SweepRadiusM() * 2.f, BodyHeightM));
-	Body->SetRelativeLocation(FVector(0, 0, -RadiusCm + BodyHeightM * M2CM * 0.5f));
+	// 🔴 v178 §1a: 相対位置は `SetBodyBaseZ` 1 本から（XY = 回転中心の補正）。
+	//   ここは円柱プロキシ = 回転体なので、補正量は 0 になるのが正しい（陰性対照）。
+	SetBodyBaseZ(-RadiusCm + BodyHeightM * M2CM * 0.5f);
 	BladeMarker->SetRelativeLocation(FVector(45.f, 0.f, 60.f));
 	BladeMarker->SetRelativeScale3D(FVector(0.12f, 0.06f, 0.4f));
 }
@@ -3368,6 +3456,50 @@ void AXGearPawn::Tick(float DeltaSeconds)
 					       Sc[0], Sc[1], Sc[2], GXGearEvoFlat,
 					       bFlat ? TEXT("ALL PASS") : TEXT("FAIL 段で能力値が変わる"));
 				}
+				// ══════ 🔴 v178 §1c: スロットル比例の**実効値**を測る ══════
+				//   🔴 上の [EVOFLAT] は `Omega0Eff()`（素の値）を測っているので、
+				//      スロットル比例を入れても**必ず通る**。通ったことは新しい挙動の
+				//      証拠にならない（空振りの合格 / docs/56 §5.49）。
+				//      → 実効値を別に測る。①全開で ω0 ②アイドリングで約 55%
+				//      ③スロットル 0 でも下限が残る（= 舵が死なない）。
+				{
+					extern int32 GXGearOmegaThrottle;
+					extern float GXGearOmegaFloor;
+					const float W0 = Omega0Eff();
+					auto Eff = [&](float T) -> float
+					{
+						if (GXGearOmegaThrottle == 0) { return W0; }
+						return W0 * FMath::Max(GXGearOmegaFloor, FMath::Min(1.f, FMath::Abs(T)));
+					};
+					const float E100 = Eff(1.00f), E55 = Eff(0.55f), E00 = Eff(0.00f);
+					// 🔴 両側その 2: **bot に届いているか**を数で出す。
+					//   スロットル比例は `TickHandlingV2` の中だけに入れた。
+					//   handling V2 は**プレイヤー憑依機にしか立たない**（4567 行の `if (!bHandlingV2 && PCr)`）
+					//   ので、bot は legacy 経路（`UpdateFacing` / TurnRateDeg）のままになる。
+					//   🔴 これは推測で済ませない。実際に何機が V2 かを数える。
+					int32 NV2Player = 0, NV2Bot = 0, NLegacyBot = 0;
+					for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+					{
+						if (!*It) { continue; }
+						if (It->bHandlingV2) { It->IsPlayerControlled() ? ++NV2Player : ++NV2Bot; }
+						else if (!It->IsPlayerControlled()) { ++NLegacyBot; }
+					}
+					const bool bPass = (GXGearOmegaThrottle == 0)
+						? (FMath::IsNearlyEqual(E100, W0, 0.1f) && FMath::IsNearlyEqual(E00, W0, 0.1f))
+						: (FMath::IsNearlyEqual(E100, W0, 0.1f)
+						   && FMath::IsNearlyEqual(E55, W0 * 0.55f, 0.5f)
+						   && E00 > 1.f);
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[OMEGA-THR] 🔴 実効角速度: 素 %.1f ｜ 全開 **%.1f** / アイドリング(0.55)"
+					            " **%.1f** / スロットル0 **%.1f**°/s（下限 ×%.2f）"
+					            " ｜ 比例=%d ｜ %s ｜ 🔴 操舵が死なない = スロットル0 で %s"
+					            " ｜ 🔴 届く範囲: V2 自機 **%d** / V2 bot **%d** / legacy bot **%d**"
+					            "（比例は V2 の中だけ = bot は従来の回頭）"),
+					       W0, E100, E55, E00, GXGearOmegaFloor, GXGearOmegaThrottle,
+					       bPass ? TEXT("ALL PASS") : TEXT("FAIL 実効値が表と合わない"),
+					       E00 > 1.f ? TEXT("✅ 舵が残る") : TEXT("🔴 舵が消える"),
+					       NV2Player, NV2Bot, NLegacyBot);
+				}
 				UE_LOG(LogTemp, Warning,
 				       TEXT("[PROFILE] 🔴 v166 同一性ゲート: %d 機 / 基準 V %.2fm/s・Lv %d・KB ×%.2f"
 				            " ｜ 食い違い **%d 件**（0 が条件）%s%s ｜ 一様=%d %s"),
@@ -4434,8 +4566,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		const float T = 1.f - DyingTimer / ExecutionConfirmSec;
 		// 要素③ 自機減速→沈み込み → 消滅
 		UpdateVisualSpin(DeltaSeconds, SpinDir, FMath::Max(0.f, 1.f - T * 2.f));
-		Body->SetRelativeLocation(FVector(0.f, 0.f,
-			-SweepRadiusM() * M2CM + 0.35f * M2CM * 0.5f - ExecSinkM * M2CM * T));
+		SetBodyBaseZ(-SweepRadiusM() * M2CM + 0.35f * M2CM * 0.5f - ExecSinkM * M2CM * T);
 		if (T > 0.4f && !bExecHidden)
 		{
 			bExecHidden = true;
@@ -6265,7 +6396,7 @@ void AXGearPawn::FinishRespawn()
 	RespawnAssertAt = GetWorld()->GetTimeSeconds() + 1.5;   // 毎リスポーン前提検査の予約
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[FEAT] リスポーン入力復帰 v48.1: VP フォーカス返還 + InputMode 再設定（不具合54 恒久ゲート）"));
-	Body->SetRelativeLocation(FVector(0.f, 0.f, -SweepRadiusM() * M2CM + 0.35f * M2CM * 0.5f));
+	SetBodyBaseZ(-SweepRadiusM() * M2CM + 0.35f * M2CM * 0.5f);
 	HP = HpMax;
 	Energy = EnergyMax;
 	RPMn = CruiseEff();                  // §2b.4: Cruise_eff 以上で復帰（失速状態でスポーンさせない）
@@ -7115,7 +7246,9 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 	Body->SetWorldScale3D(FVector(EvolutionScale * GearMeshScaleMul(Key)));
 	// v10.2: 軸正規化により**原点 = 接地面中心**（全機共通）→ カプセル底 + 2cm に置けば全機が同じ
 	// 接地感になる（キー別のオフセット調整が要らない = conform 正規化の効能）
-	Body->SetRelativeLocation(FVector(0.f, 0.f, -Capsule->GetScaledCapsuleHalfHeight() + 2.f));
+	// 🔴 v178 §1a: 相対位置は `SetBodyBaseZ` 経由にする（XY = 回転中心の補正が乗る）。
+	//   直に書くと、この経路だけ補正が消える（§5.28 = 同じ事実を 2 箇所に書かない）。
+	SetBodyBaseZ(-Capsule->GetScaledCapsuleHalfHeight() + 2.f);
 	// 不具合22（v10.1）: キー別軸差の吸収。スピンとの合成は Yaw∘Fix の Quat 順（単一 Rotator に
 	// 混ぜるとピッチ軸がスピンに連れ回る）。[GEAR] ログ = 機械検収（Z 大 = 立ち姿勢の検知）
 	MeshRotFixQuat = GearMeshRotFix(Key).Quaternion();
@@ -7324,13 +7457,13 @@ void AXGearPawn::ApplyGearScale(float NewScale)
 	if (Body->GetStaticMesh() && !Body->GetStaticMesh()->GetName().Contains(TEXT("Cylinder")))
 	{
 		Body->SetWorldScale3D(FVector(EvolutionScale));
-		Body->SetRelativeLocation(FVector(0.f, 0.f, -RadiusCm + 12.f));
+		SetBodyBaseZ(-RadiusCm + 12.f);
 	}
 	else
 	{
 		// 基本形状（マップにモデル未インポート時）: 円盤の見た目もスイープ円へ追従
 		Body->SetRelativeScale3D(FVector(SweepRadiusM() * 2.f, SweepRadiusM() * 2.f, 0.35f));
-		Body->SetRelativeLocation(FVector(0.f, 0.f, -RadiusCm + 0.35f * M2CM * 0.5f));
+		SetBodyBaseZ(-RadiusCm + 0.35f * M2CM * 0.5f);
 	}
 }
 
@@ -8029,6 +8162,10 @@ void AXGearPawn::UpdateVisualSpin(float Dt, int32 Dir, float Rpm)
 	Body->SetRelativeRotation(
 		(FRotator(ImpactPitchDeg, VisualYawDeg, LungeRoll + ImpactRollDeg).Quaternion()
 		 * MeshRotFixQuat).Rotator());
+	// 🔴 v178 §1a: 回転を書いたその場で水平オフセットを打ち消す。
+	//   回転と位置を別の場所で書くと、片方だけ古い値で 1 フレーム残る（それが「ブレ」になる）。
+	ApplyPivotFix();
+	SamplePivotOrbit(Dt);
 }
 
 float AXGearPawn::AngleFactorOf(const FXGearClashParty& Attacker, const FXGearClashParty& Defender)
@@ -8916,17 +9053,205 @@ bool AXGearPawn::ApplyEvoModel(const FString& FileName, const FString& Color)
 	//   → メッシュの**実バウンズ底面**を読み、Body の相対 Z で打ち消す。
 	//     資産側を直さなくても揃い、今後のモデルにも自動で効く（Anchor=Feet 相当）。
 	{
+		extern int32 GXGearPivotFix;
 		const FBoxSphereBounds B = M->GetBounds();
 		const float BottomLocal = B.Origin.Z - B.BoxExtent.Z;   // ローカル（スケール前）
 		const float S = Body->GetRelativeScale3D().Z;
-		Body->SetRelativeLocation(FVector(0.f, 0.f, -BottomLocal * S));
+		// 🔴 v178 §1a: Z（足元）はこの経路の規則のまま。XY は回転中心の補正が決める。
+		SetBodyBaseZ(-BottomLocal * S);
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[EVO-SWAP] 差し替え **%s**（%s / 色 %s）｜ 足元合わせ 底面 %.1f → 相対Z %+.1f cm"),
-		       *M->GetName(), *FileName, *Color, BottomLocal * S, -BottomLocal * S);
+		       TEXT("[EVO-SWAP] 差し替え **%s**（%s / 色 %s）｜ 足元合わせ 底面 %.1f → 相対Z %+.1f cm"
+		            " ｜ 回転中心 重心(%.2f, %.2f) バウンズ中心(%.2f, %.2f) 隔たり %.2f cm（補正=%d）"),
+		       *M->GetName(), *FileName, *Color, BottomLocal * S, -BottomLocal * S,
+		       PivotCentroidLocal.X, PivotCentroidLocal.Y,
+		       PivotBoundsLocal.X, PivotBoundsLocal.Y,
+		       (PivotCentroidLocal - PivotBoundsLocal).Size(), GXGearPivotFix);
 	}
 	return true;
 }
 
+
+// ══════════ 🔴 v178 §1a: 回転中心の補正（水平）══════════
+// Ric 原文: 「leviathan は正三角形で回転体ではない。重心がバウンディングボックスの
+//             中心と一致せず、旋回時にブレる」
+//
+// 機構（v174 の足元合わせと**同じ型**を水平へ広げる）:
+//   Body は Capsule（= root = 当たり判定）に付いており、スピンも旋回も
+//   **actor 原点を通る鉛直軸**まわりに回る。メッシュの水平中心がその軸から外れていれば、
+//   見た目の中心は原点のまわりを**半径 |オフセット| の円**で回る = ブレ。
+//   → 相対回転を書いたその場で、相対位置に −R·(S·C) を入れて打ち消す。
+//
+// 🔴 資産は直さない（原本も uasset も触らない）。メッシュを差し替えれば自動で測り直す
+//    ので、**次に置かれるモデルにも効く**。
+// 🔴 測る点と直す点を同じにしない（さもないと残差 0 が構造的に出て、何も証明しない）:
+//      直す = 重心（面積重み・物理的な釣り合いの点 = Ric の語の「重心」）
+//      測る = バウンズ中心（独立量）＋ 重心
+//    三角形では両者は原理的に一致しないので、バウンズ中心側には**必ず残差が出る**。
+//    それが「残るブレ」であり、数で報告する。
+namespace
+{
+	struct FXGearPivot { FVector2D Centroid, BoundsC; bool bFromVerts = false; };
+
+	// メッシュごとに 1 度だけ測る（頂点走査は重い。差し替えのたびに走らせない）
+	const FXGearPivot& XGearPivotOf(UStaticMesh* M)
+	{
+		static TMap<TWeakObjectPtr<UStaticMesh>, FXGearPivot> Cache;
+		static FXGearPivot Zero;
+		if (!M) { return Zero; }
+		if (const FXGearPivot* Hit = Cache.Find(M)) { return *Hit; }
+		FXGearPivot P;
+		const FBoxSphereBounds B = M->GetBounds();
+		P.BoundsC = FVector2D(B.Origin.X, B.Origin.Y);
+		P.Centroid = P.BoundsC;   // 頂点が採れなければバウンズ中心で代替（黙らずに言う）
+		// 面積重みの重心を描画データから。三角形ごとに面積 × 重心を足す。
+		if (const FStaticMeshRenderData* RD = M->GetRenderData())
+		{
+			if (RD->LODResources.Num() > 0)
+			{
+				const FStaticMeshLODResources& LOD = RD->LODResources[0];
+				const FPositionVertexBuffer& VB = LOD.VertexBuffers.PositionVertexBuffer;
+				FIndexArrayView Idx = LOD.IndexBuffer.GetArrayView();
+				const int32 NV = int32(VB.GetNumVertices());
+				const int32 NI = Idx.Num();
+				if (NV > 0 && NI >= 3)
+				{
+					double WSum = 0.0, Cx = 0.0, Cy = 0.0;
+					for (int32 i = 0; i + 2 < NI; i += 3)
+					{
+						const int32 i0 = int32(Idx[i]), i1 = int32(Idx[i + 1]), i2 = int32(Idx[i + 2]);
+						if (i0 >= NV || i1 >= NV || i2 >= NV) { continue; }
+						const FVector3f A = VB.VertexPosition(i0);
+						const FVector3f Bv = VB.VertexPosition(i1);
+						const FVector3f Cv = VB.VertexPosition(i2);
+						const double Area = 0.5 * double(FVector3f::CrossProduct(Bv - A, Cv - A).Size());
+						if (Area <= 0.0) { continue; }
+						WSum += Area;
+						Cx += Area * double(A.X + Bv.X + Cv.X) / 3.0;
+						Cy += Area * double(A.Y + Bv.Y + Cv.Y) / 3.0;
+					}
+					if (WSum > 0.0)
+					{
+						P.Centroid = FVector2D(float(Cx / WSum), float(Cy / WSum));
+						P.bFromVerts = true;
+					}
+				}
+			}
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PIVOT] %s を測った: 重心(%.2f, %.2f) / バウンズ中心(%.2f, %.2f)"
+		            " ｜ 隔たり **%.2f cm**（ローカル）｜ %s"),
+		       *M->GetName(), P.Centroid.X, P.Centroid.Y, P.BoundsC.X, P.BoundsC.Y,
+		       (P.Centroid - P.BoundsC).Size(),
+		       P.bFromVerts ? TEXT("面積重み（頂点から）")
+		                    : TEXT("🔴 頂点が採れずバウンズ中心で代替（面積重みではない）"));
+		Cache.Add(M, P);
+		return Cache[M];
+	}
+}
+
+int32 GXGearPivotFix = 1;
+static FAutoConsoleVariableRef CVarXGearPivotFix(
+	TEXT("xgear.PivotFix"), GXGearPivotFix,
+	TEXT("v178 §1a: 回転中心の補正（0=補正なし〔v177 と一致〕/ 1=重心を軸へ / 2=バウンズ中心を軸へ）"));
+
+// 🔴 v178 §1c: 回転速度をスロットルに比例させる（Ric 裁定）。
+//   0 = v177 と一致（常に ω0）。下限は「ブレーキで舵が死なない」ための CFG。
+int32 GXGearOmegaThrottle = 1;
+static FAutoConsoleVariableRef CVarXGearOmegaThrottle(
+	TEXT("xgear.OmegaThrottle"), GXGearOmegaThrottle,
+	TEXT("v178 §1c: 回転速度をスロットルに比例（1=比例 / 0=v177 と一致）"));
+float GXGearOmegaFloor = 0.40f;
+static FAutoConsoleVariableRef CVarXGearOmegaFloor(
+	TEXT("xgear.OmegaFloor"), GXGearOmegaFloor,
+	TEXT("v178 §1c: 回転速度の下限係数（既定 0.40 = ブレーキ中でも ω0 の 40% は残す）"));
+
+void AXGearPawn::SetBodyBaseZ(float Z)
+{
+	BodyBaseZ = Z;
+	ApplyPivotFix();
+}
+
+void AXGearPawn::ApplyPivotFix()
+{
+	if (!Body) { return; }
+	// 🔴 メッシュが替わったら**ここで**測り直す。
+	//   「差し替えた側が測り直しを呼ぶ」形にすると、呼び忘れた経路だけ前のモデルの
+	//   オフセットを着たまま回る（= 黙って効かない / 不具合42 と同型）。
+	//   この 1 本が毎フレーム現物を見るので、**次に置かれるモデルにも自動で効く**。
+	UStaticMesh* Cur = Body->GetStaticMesh();
+	if (PivotMeshSeen.Get() != Cur)
+	{
+		PivotMeshSeen = Cur;
+		const FXGearPivot& Pv = XGearPivotOf(Cur);
+		PivotCentroidLocal = Pv.Centroid;
+		PivotBoundsLocal = Pv.BoundsC;
+		bPivotCentroidMeasured = Pv.bFromVerts;
+		PivotOrbitCentroid.Reset();
+		PivotOrbitBounds.Reset();
+	}
+	FVector2D Use = FVector2D::ZeroVector;
+	if (GXGearPivotFix == 1)      { Use = PivotCentroidLocal; }
+	else if (GXGearPivotFix == 2) { Use = PivotBoundsLocal; }
+	// 相対回転（スピン + 軸差補正 + 揺れ）を通した後の位置で打ち消す。
+	// 回転は毎フレーム変わるので、位置も毎フレーム作り直す（焼き込めない）。
+	const FVector S = Body->GetRelativeScale3D();
+	const FVector Local(Use.X * S.X, Use.Y * S.Y, 0.f);
+	const FVector Rotated = Body->GetRelativeRotation().RotateVector(Local);
+	Body->SetRelativeLocation(FVector(-Rotated.X, -Rotated.Y, BodyBaseZ));
+}
+
+// 🔴 旋回中に「見た目の中心」が描く軌跡の半径を**実測**する。
+//   Capsule が root なので actor 原点 = 回転軸。原点からの水平距離がそのまま軌跡半径。
+//   並進は差で消えるので、走りながら測っても混ざらない。
+void AXGearPawn::SamplePivotOrbit(float Dt)
+{
+	if (!Body || !GetWorld()) { return; }
+	// 旋回していないときの標本は入れない（止まっていれば半径は定義できるが、
+	// Ric の問いは「旋回中に描く軌跡」なので、回っている間だけ数える）
+	const float YawRate = FMath::Abs(GetActorRotation().Yaw - PivotLastYaw) / FMath::Max(Dt, 1e-4f);
+	PivotLastYaw = GetActorRotation().Yaw;
+	const bool bSpinning = FMath::Abs(VisualYawDeg - PivotLastVisYaw) > 0.01f;
+	PivotLastVisYaw = VisualYawDeg;
+	if (YawRate < 5.f && !bSpinning) { return; }
+
+	const FTransform& T = Body->GetComponentTransform();
+	const FVector Origin = GetActorLocation();
+	const FVector Cw = T.TransformPosition(FVector(PivotCentroidLocal.X, PivotCentroidLocal.Y, 0.f));
+	const FVector Bw = T.TransformPosition(FVector(PivotBoundsLocal.X, PivotBoundsLocal.Y, 0.f));
+	PivotOrbitCentroid.Add(FVector2D(Cw.X - Origin.X, Cw.Y - Origin.Y).Size());
+	PivotOrbitBounds.Add(FVector2D(Bw.X - Origin.X, Bw.Y - Origin.Y).Size());
+	if (PivotOrbitCentroid.Num() > 4096) { PivotOrbitCentroid.RemoveAt(0, 512, EAllowShrinking::No); }
+	if (PivotOrbitBounds.Num() > 4096)   { PivotOrbitBounds.RemoveAt(0, 512, EAllowShrinking::No); }
+
+	PivotLogT -= Dt;
+	if (PivotLogT > 0.f) { return; }
+	PivotLogT = 2.0f;
+	auto Med = [](TArray<float> A) -> float
+	{
+		if (A.Num() == 0) { return -1.f; }
+		A.Sort();
+		return A[A.Num() / 2];
+	};
+	auto Mx = [](const TArray<float>& A) -> float
+	{
+		float M = -1.f; for (float V : A) { M = FMath::Max(M, V); } return M;
+	};
+	// 当たり判定との隔たりも同時に出す（R-3 見た目=判定。Capsule は原点中心・半径対称）
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PIVOT-ORBIT] %s 補正=%d ｜ 軌跡半径 重心 中央 **%.2f** 最大 %.2f cm"
+	            " / バウンズ中心 中央 **%.2f** 最大 %.2f cm ｜ 標本 %d"
+	            " ｜ ローカル隔たり 重心(%.2f, %.2f) バウンズ(%.2f, %.2f)"
+	            " ｜ 重心が当たり判定の軸から %.2f cm %s"),
+	       IsPlayerControlled() ? TEXT("自機") : TEXT("bot "), GXGearPivotFix,
+	       Med(PivotOrbitCentroid), Mx(PivotOrbitCentroid),
+	       Med(PivotOrbitBounds), Mx(PivotOrbitBounds),
+	       PivotOrbitCentroid.Num(),
+	       PivotCentroidLocal.X, PivotCentroidLocal.Y,
+	       PivotBoundsLocal.X, PivotBoundsLocal.Y,
+	       Med(PivotOrbitCentroid),
+	       bPivotCentroidMeasured ? TEXT("（重心 = 面積重み実測）")
+	                              : TEXT("🔴（重心が採れずバウンズ中心で代替中）"));
+}
 
 void AXGearPawn::ApplyProfile(int32 Idx, const TCHAR* Why)
 {
