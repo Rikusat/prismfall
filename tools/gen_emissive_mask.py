@@ -158,9 +158,15 @@ def main():
     #   その結果 GEAR_08 は**自分のマスクを持たず**、MIC の EmissiveMask が未設定のまま
     #   **親材の既定（= GM_EVO_01 のマスク）を継承**していた。
     #   🔴 他機のマスクを着ている状態であり、潜在不具合である。
-    GEAR_PREFIXES = ("GM_", "GEAR_")
-    files = sorted(f for f in os.listdir(PROC)
-                   if f.startswith(GEAR_PREFIXES) and f.endswith("_ai.glb"))
+    #   🔴 v182: **4 度目**（v111 / v115 / v119 / v182）。前方一致をここに書くのをやめ、
+    #     判定を `tools/xgear_gear_keys.py` の 1 本へ寄せた。
+    #     新しい家族（LEVIATHAN* / INFINITY*_SLP / DISASTAR*_SLP）は命名が違うので
+    #     前方一致から漏れ、**自分のマスクを持たず他機のマスクを着ていた**
+    #     （= Ric 実走「infinity / disastar が leviathan と同じ光」の正体）。
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import xgear_gear_keys as _gk
+    _keys, _skipped = _gk.gear_keys(verbose=True)
+    files = ["%s_ai.glb" % k for k in _keys]
     print("=" * 92)
     print("[EMASK] 発光マスク生成（案D: BaseColor の chroma=S×V を Otsu で機体別に分離）")
     res = []

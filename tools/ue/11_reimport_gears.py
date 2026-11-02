@@ -34,10 +34,34 @@ try:
     #   実行時に `LoadPackage: SkipPackage: … does not exist` → **常に消灯**になっていた。
     #   🔴 係数（v108 の ×0.35）が原因ではない — **適用先そのものが無かった**。
     #   機体の命名は GM_* と GEAR_* が混在するので、**両方を拾う**。
-    GEAR_PREFIXES = ("GM_", "GEAR_")
-    keys = sorted(f.replace("_ai.glb", "") for f in os.listdir(PROC)
-                  if f.startswith(GEAR_PREFIXES) and f.endswith("_ai.glb"))
+    # 🔴 v182: **4 度目の同型事故**（v111 / v115 / v119 / v182）。
+    #   前方一致をここに書くのをやめ、判定を data/evo_models.txt + 旧命名の
+    #   1 本（tools/xgear_gear_keys.py と同じ規則）へ寄せる。
+    #   新しい家族（LEVIATHAN* / INFINITY*_SLP / DISASTAR*_SLP）は命名が違うので
+    #   前方一致から漏れ、**MIC が作られず親材の既定マスク（他機のマスク）を着ていた**
+    #   = Ric 実走「infinity / disastar が leviathan と同じ光」の正体。
+    LEGACY_PREFIXES = ("GM_", "GEAR_")
+    _reg = set()
+    _regpath = os.path.join(REPO, "data", "evo_models.txt")
+    if os.path.exists(_regpath):
+        for _line in open(_regpath, encoding="utf-8", errors="replace"):
+            _s = _line.strip()
+            _cand = _s.startswith("#") and "|" in _s
+            if _cand:
+                _s = _s[1:].strip()
+            elif not _s or _s.startswith("#"):
+                continue
+            _f = _s.split("|")
+            if len(_f) < 3 or not _f[2].strip().endswith(".glb"):
+                continue
+            _reg.add(os.path.splitext(_f[2].strip())[0].upper().replace("-", "_"))
+    _all = sorted(f.replace("_ai.glb", "") for f in os.listdir(PROC) if f.endswith("_ai.glb"))
+    keys = [k for k in _all if k.startswith(LEGACY_PREFIXES) or k in _reg]
+    _skipped = [k for k in _all if k not in keys]
     unreal.log_warning(f"[GEAR] 対象 {len(keys)} 機: {', '.join(keys)}")
+    # 🔴 対象外は**必ず名前で列挙する**（silent skip の禁止 / docs/13 §12）
+    unreal.log_warning(f"[GEAR] 🔴 機体として扱わなかったもの {len(_skipped)} 件: "
+                       f"{', '.join(_skipped) if _skipped else '（無し）'}")
 
     # ---- ① 機体 glb の再インポート（軸正規化済み・**冪等**） ---------------------------
     # 🔴 罠（実測 2026-08-17）: 既取込の資産へ同一セッションで再インポートを重ねると

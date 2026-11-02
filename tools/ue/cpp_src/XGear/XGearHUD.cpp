@@ -1825,6 +1825,11 @@ void AXGearHUD::DrawStageList()
 //   選択（見るもの）と適用（着せたもの）を**別々に記録**する。
 //   混ぜると「選んだ名前」と「画面のもの」が食い違っていても気づけない（= Ric の所見の正体）。
 float GXGearInspectTest = 0.f;
+// 🔴 v182: 一覧を送る間隔（実写のため既定より伸ばせる）
+float GXGearInspectStep = 0.8f;
+static FAutoConsoleVariableRef CVarXGearInspectStep(
+	TEXT("xgear.InspectStep"), GXGearInspectStep,
+	TEXT("v182: INSPECT リグが一覧を送る間隔[秒]（既定 0.8。実写では 3 等に伸ばす）"));
 static FAutoConsoleVariableRef CVarXGearInspectTest(
 	TEXT("xgear.InspectTest"), GXGearInspectTest,
 	TEXT("v181: INSPECT の一覧を順に選ぶ検証リグ（開始時刻[s]・0=無効）"));
@@ -2122,7 +2127,8 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 		if (GXGearInspectTest > 0.f && GetWorld()->GetTimeSeconds() >= GXGearInspectTest)
 		{
 			InspectRigT += Dt;
-			if (InspectRigT >= 0.8f && InspectRigStep < NReal)
+			extern float GXGearInspectStep;
+			if (InspectRigT >= FMath::Max(0.2f, GXGearInspectStep) && InspectRigStep < NReal)
 			{
 				InspectRigT = 0.f;
 				InspectPick(P, InspectRigStep, TEXT("リグ"));

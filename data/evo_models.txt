@@ -13,21 +13,20 @@
 #   🔴 CC は勝手に段を割り当てない。Ric の裁定後にこの表へ 1 行で反映する。
 #
 # 色      | 段 | ファイル名            | 註
-# 🔴 v181（Ric 裁定）: 採用を **leviathan1-1 / leviathan2-2** へ差し替えた。
-#   段 3 は **#pending**（空席）。leviathan_A は leviathan2-2 と sha256 一致 = 同一なので
-#   段 3 には充てられない。🔴 段 3 は Ric が INSPECT コンソールで見て決める。
-#   ⚪ 旧採用（leviathan1/2/3）は**消さず候補へ降ろした**（資産もコードも消さない）。
-paleblue_baloon|1|leviathan1-1.glb|🔴 v181 採用（段1）
-paleblue_baloon|2|leviathan2-2.glb|🔴 v181 採用（段2）
-#pending paleblue_baloon 段3（空席 / Ric が INSPECT で決める）
+# 🔴 v182（Ric 裁定）: 採用 = **leviathan2 / leviathan_A / leviathan3**。
+#   段は**暫定で番号順**（2 → A → 3）。🔴 **順番は Ric が INSPECT で入れ替えて決める**。
+#   leviathan1-1 / leviathan2-2 は候補へ戻した（leviathan_A = leviathan2-2 と同一ファイル）。
+#   ⚪ 降ろしたものは**消していない**（資産もコードも消さない）。
+paleblue_baloon|1|leviathan2.glb|🔴 v182 採用（段は**暫定で番号順** 2 → A → 3。順番は Ric が INSPECT で決める）
+paleblue_baloon|2|leviathan_A.glb|🔴 v182 採用（暫定 段2）
+paleblue_baloon|3|leviathan3.glb|🔴 v182 採用（暫定 段3）
 # ── 候補（採用していない。INSPECT の一覧には出すが登録簿の採用件数には数えない）──
 # 🔴 v178: 段 0 = **段の付番が無い**（未定）。ラベルに「段未定」と出る。
 #   着せ替えは段 1 相当で行う（EvoStage は 1〜3 にしか置けない）が、
 #   **採用するなら段を Ric が決める**。段 0 のまま採用行へ上げてはいけない。
-#paleblue_baloon|1|leviathan1.glb|⚪ v181 で採用から降ろした（旧 段1 / 消していない）
-#paleblue_baloon|2|leviathan2.glb|⚪ v181 で採用から降ろした（旧 段2 / 消していない）
-#paleblue_baloon|3|leviathan3.glb|⚪ v181 で採用から降ろした（旧 段3 / 消していない）
-#paleblue_baloon|0|leviathan_A.glb|🔴 sha256 が leviathan2-2.glb と一致 = **同一ファイル**（段3 に充てられない）
+#paleblue_baloon|1|leviathan1.glb|⚪ 候補（消していない）
+#paleblue_baloon|1|leviathan1-1.glb|⚪ v182 で候補へ戻した（v181 は採用だった）
+#paleblue_baloon|2|leviathan2-2.glb|⚪ v182 で候補へ戻した。🔴 leviathan_A.glb と **sha256 一致 = 同一ファイル**
 # ── 🔴 v179 §1: SLP 版を取り込んだ（原本 1.4M は取り込まない）──
 #   ⚪ v172〜v178 に在った `#pending winered_baloon` / `#pending purple_baloon`
 #      （= 再出力待ちの宣言）は、SLP の受領で**役目を終えたので外した**。
