@@ -1037,6 +1037,17 @@ bool XGearEvoCandAdopted(int32 i)
 //     外した = 候補ボタン **XGearEvoCandN() 件**（起動時に [PRAC-DROP] で名前を出す）
 //     残した = 亜空間 / 中ボス / ルナ / 金SENTRYと通常PE / 9機 / 噴出 / 散布 の **7 件**
 //   🔴 `xgear.PracEvoButtons 1` で戻せる（資産もコードも消していない = docs/70 の作法）。
+// ══════ 🔴 v184 §1: 材の 3 因子を**1 つずつ**単離する（§5.14 = 対照は変数 1 つ）══════
+//   名指しで決まらなかったので単離へ進む（v184 時点で材・マスク・テクスチャ・sRGB は
+//   3 家族とも正しいと実測済み。それでも infinity/disastar の色相が画面に出ない）。
+//     1 = Mask を 1.0（全面発光）にする  → 色相が出れば「マスクが選ぶ場所」の問題
+//     2 = Mul を 1.0 にする             → 色相が出れば「強度で飽和」の問題
+//     3 = 基本色を既知の赤に差し替える     → 赤が出れば経路は生きている
+int32 GXGearEmisIso = 0;
+static FAutoConsoleVariableRef CVarXGearEmisIso(
+	TEXT("xgear.EmisIso"), GXGearEmisIso,
+	TEXT("v184 §1: 発光の 3 因子を単離（0=通常 / 1=Mask→白 / 2=Mul→1 / 3=基本色→赤）"));
+
 // 🔴 v182 §2 対照: **足元の光（UnderGlow）だけ**を消す。
 //   3 家族が同じ青に見えるのが「自己発光が届いていない」のか
 //   「青い実ライトが上塗りしている」のかを切り分ける（名指ししてから直す）。
@@ -7603,6 +7614,34 @@ void AXGearPawn::ApplyGearMaterial(const FString& Key)
 		}
 		GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"),
 		                                 GXGearGearEmissiveMul * GearEmisKeyMul);
+		// 🔴 v184 §1: 単離（既定 0 = 何もしない = 挙動不変）
+		if (GXGearEmisIso != 0)
+		{
+			if (GXGearEmisIso == 1)
+			{
+				if (UTexture* W = LoadObject<UTexture>(
+						nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture")))
+				{
+					GearMid->SetTextureParameterValue(TEXT("EmissiveMask"), W);
+				}
+			}
+			else if (GXGearEmisIso == 2)
+			{
+				GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"), 1.f);
+			}
+			else if (GXGearEmisIso == 3)
+			{
+				// 既知の赤（エンジン既定の単色を使い、資産を増やさない）
+				if (UTexture* W = LoadObject<UTexture>(
+						nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture")))
+				{
+					GearMid->SetTextureParameterValue(TEXT("BaseTex"), W);
+				}
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[EMIS-ISO] %s 単離=%d を適用（1=Mask白 / 2=Mul=1 / 3=基本色=白）"),
+			       *Key, GXGearEmisIso);
+		}
 		if (GearEmisKeyMul < 1.f)
 		{
 			UE_LOG(LogTemp, Warning,
@@ -9600,14 +9639,32 @@ FString AXGearPawn::ShownMaterialInfo() const
 	UMaterialInterface* MI = B->GetMaterial(0);
 	if (!MI) { return TEXT("(材が無い)"); }
 	FString Out = FString::Printf(TEXT("材=%s"), *MI->GetName());
-	UTexture* Tex = nullptr;
-	if (MI->GetTextureParameterValue(FName(TEXT("BaseColorTex")), Tex) && Tex)
+	// 🔴 v184: **パラメータ名を決め打たない**。v183 は `BaseColorTex` だけを引いて
+	//   「パラメータ無し」と報告したが、実際の名前は `BaseTex` だった（= 計器の誤り）。
+	//   名前の候補を順に試し、**どの名前で引けたか**も一緒に出す。
+	//   🔴 引けなかったときは候補を列挙する（黙って空欄にしない）。
+	static const TCHAR* BaseNames[] = { TEXT("BaseTex"), TEXT("BaseColorTex"),
+	                                    TEXT("BaseColor"), TEXT("Albedo") };
+	bool bFound = false;
+	for (const TCHAR* N : BaseNames)
 	{
-		Out += FString::Printf(TEXT(" / BaseColorTex=%s"), *Tex->GetPathName());
+		UTexture* Tex = nullptr;
+		if (MI->GetTextureParameterValue(FName(N), Tex) && Tex)
+		{
+			// 🔴 v184: **sRGB と圧縮設定も出す**。
+			//   色が沈む/転ぶ典型は「色テクスチャが linear 扱いで取り込まれている」こと。
+			//   名前の違い（Color_* / tripo_node_*_BaseColor）で取込側の推定が外れうる。
+			const UTexture2D* T2 = Cast<UTexture2D>(Tex);
+			Out += FString::Printf(TEXT(" / %s=%s[sRGB=%d comp=%d %dx%d]"), N, *Tex->GetName(),
+			                       Tex->SRGB ? 1 : 0, int32(Tex->CompressionSettings),
+			                       T2 ? T2->GetSizeX() : -1, T2 ? T2->GetSizeY() : -1);
+			bFound = true;
+			break;
+		}
 	}
-	else
+	if (!bFound)
 	{
-		Out += TEXT(" / BaseColorTex=🔴(パラメータ無し = この材は BaseColorTex を持たない)");
+		Out += TEXT(" / 基本色=🔴(どの候補名でも引けない: BaseTex/BaseColorTex/BaseColor/Albedo)");
 	}
 	UTexture* Msk = nullptr;
 	if (MI->GetTextureParameterValue(FName(TEXT("EmissiveMask")), Msk) && Msk)
