@@ -7547,6 +7547,21 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 	// 🔴 v10.3（乖離の真因 / [MAT] ログで確定）: 11_reimport_gears がアセットへ設定した材が
 	// 実行時に反映されず、glTF 由来の元材（tripo_material_… / 親 MI_Default_Opaque）のままだった。
 	// → **コンポーネント側で MIC をロードして差す**（アセット割当の成否に依存しない確実な経路）
+	// 🔴 v183 §1: 材の適用は **1 本**（ApplyGearMesh も ApplyEvoModel もここを通る）。
+	//   v182 まで ApplyEvoModel は**メッシュだけ**を差し替えて材に触っていなかったため、
+	//   EVO モデルは**既定機（GM_EVO_01）の MID とマスク**を着たままだった
+	//   = 3 家族が同じ光に見えた正体（実測 `MID_MI_GearMask4_GM_EVO_01_0`）。
+	ApplyGearMaterial(Key);
+	BladeMarker->SetHiddenInGame(true);
+}
+
+// ══════ 🔴 v183 §1: 機体の**材**を適用する唯一の口 ══════
+//   メッシュを差し替えても材は付いてこない（component の材オーバーライドは残る）。
+//   v182 まで ApplyEvoModel がこれを呼んでいなかったので、
+//   **全家族が既定機 GM_EVO_01 の MID とマスクを着ていた**（実測で同定）。
+void AXGearPawn::ApplyGearMaterial(const FString& Key)
+{
+	if (!Body) { return; }
 	const FString MicName = FString(GearMaskMICPrefix) + Key + GearMaskMICSuffix;
 	const FString MicPath = FString(GearMaskMICDir) + MicName + TEXT(".") + MicName;
 	UMaterialInterface* MaskMIC = LoadObject<UMaterialInterface>(nullptr, *MicPath);
@@ -7617,7 +7632,6 @@ void AXGearPawn::ApplyGearMesh(const FString& Key, bool bWarnIfMissing)
 		       (bDefaultMat || !MaskTex) ? TEXT("🔴 発光経路が成立していない")
 		                                 : TEXT("OK（発光経路 = マスク材）"));
 	}
-	BladeMarker->SetHiddenInGame(true);
 }
 
 // 🔴 v44 §5 機体則「小は速く・網弱 / 大は遅く・網強」: 7 ロースター機を**実メッシュのバウンズ**で
@@ -9412,6 +9426,12 @@ bool AXGearPawn::ApplyEvoModel(const FString& FileName, const FString& Color)
 	}
 	if (!Body) { return false; }
 	Body->SetStaticMesh(M);
+	// 🔴 v183 §1: **材も一緒に差し替える**（メッシュだけでは既定機の材が残る）。
+	ApplyGearMaterial(Key);
+	// 🔴 材を差し替えた**後**に出す。
+	//   初版はこの行を関数の手前に置いており、**差し替え前の材**を報告していた
+	//   （= 1 手遅れ。計器が自分の処置を見ていなかった / §5.31 の変種）。
+	UE_LOG(LogTemp, Warning, TEXT("[PROV-TEX] %s ｜ %s"), *FileName, *ShownMaterialInfo());
 
 	// ══════ 🔴 v174: **足元を揃える**（EVO で固定すべきものは足元）══════
 	//   原本の底面 y は -0.349〜-0.412 とばらついており（6.3cm）、
@@ -9566,6 +9586,48 @@ bool AXGearPawn::ProvMatches(const FXGearProv& Pv, float& OutRatioErr, bool& bOu
 	OutRatioErr = FMath::Max3(FMath::Abs(U[0] - Q[0]), FMath::Abs(U[1] - Q[1]),
 	                          FMath::Abs(U[2] - Q[2]));
 	return bOutNameOk && OutRatioErr <= 0.05f;
+}
+
+// ══════ 🔴 v183 §1: **画面のメッシュが読んでいる材とテクスチャの実体** ══════
+//   v182 で 3 家族が同じ青紫になった。マスクも MIC も作ったのに色相が出ない。
+//   🔴 容疑を並べる前に、**一番上流**を見る: そのメッシュは何の材を着ていて、
+//      その材はどのテクスチャを読んでいるのか。
+//      infinity が leviathan のテクスチャを読んでいれば、ここで分かる。
+FString AXGearPawn::ShownMaterialInfo() const
+{
+	const UStaticMeshComponent* B = Body;
+	if (!B) { return TEXT("(Body 無し)"); }
+	UMaterialInterface* MI = B->GetMaterial(0);
+	if (!MI) { return TEXT("(材が無い)"); }
+	FString Out = FString::Printf(TEXT("材=%s"), *MI->GetName());
+	UTexture* Tex = nullptr;
+	if (MI->GetTextureParameterValue(FName(TEXT("BaseColorTex")), Tex) && Tex)
+	{
+		Out += FString::Printf(TEXT(" / BaseColorTex=%s"), *Tex->GetPathName());
+	}
+	else
+	{
+		Out += TEXT(" / BaseColorTex=🔴(パラメータ無し = この材は BaseColorTex を持たない)");
+	}
+	UTexture* Msk = nullptr;
+	if (MI->GetTextureParameterValue(FName(TEXT("EmissiveMask")), Msk) && Msk)
+	{
+		Out += FString::Printf(TEXT(" / EmissiveMask=%s"), *Msk->GetName());
+	}
+	else
+	{
+		Out += TEXT(" / EmissiveMask=🔴(無し)");
+	}
+	float Mul = -1.f;
+	if (MI->GetScalarParameterValue(FName(TEXT("GearEmissiveMul")), Mul))
+	{
+		Out += FString::Printf(TEXT(" / GearEmissiveMul=%.2f"), Mul);
+	}
+	else
+	{
+		Out += TEXT(" / GearEmissiveMul=🔴(無し)");
+	}
+	return Out;
 }
 
 // 🔴 v181: 出所表示のための読み口（描画メッシュの実体）。

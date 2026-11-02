@@ -333,6 +333,10 @@ public:
 	void ReassertEvoModel(const TCHAR* Why);
 	bool bEvoModelActive = false;   // EVO モデルを着ているか（bot・進化前は false = 不変）
 	FString EvoModelFile;           // 着ている EVO の登録簿ファイル名
+	// 🔴 v183 §1: 画面のメッシュが読んでいる材とテクスチャの実体（上流の同定）
+	FString ShownMaterialInfo() const;
+	// 🔴 v183 §1: 機体の材を適用する唯一の口（メッシュ差し替えと必ず対で呼ぶ）
+	void ApplyGearMaterial(const FString& Key);
 	class UStaticMesh* ShownMesh() const;
 	FString ShownMeshName() const;
 	int32 ShownTris() const;
