@@ -31,6 +31,52 @@ REG = os.path.join(REPO, "data", "evo_models.txt")
 LEGACY_PREFIXES = ("GM_", "GEAR_")
 
 
+# ══════ 🔴 v186: 家族色相の**唯一の表**（名前で分岐するコードを書かない）══════
+#   docs/73 §2.1 の裁定「機体はテクスチャが正。登録簿はその他」に基づき、
+#   **どの色相を発光させるか**を家族名から引く。4 家族目は**この表に 1 行**で足せる。
+#   🔴 ここが単一真実源。マスク生成も一致ゲートもこの表を読む（§5.28）。
+FAMILY_HUE = {
+    "winered_baloon":  350.0,   # 深紅
+    "purple_baloon":   285.0,   # 紫
+    "paleblue_baloon": 205.0,   # 淡青
+}
+
+
+def registry_rows():
+    """登録簿の行（色・段・ファイル・採用）。採用行と候補行の両方。"""
+    rows = []
+    if not os.path.exists(REG):
+        return rows
+    for line in _io.open(REG, encoding="utf-8", errors="replace"):
+        s = line.strip()
+        cand = s.startswith("#") and "|" in s
+        if cand:
+            s = s[1:].strip()
+        elif not s or s.startswith("#"):
+            continue
+        f = s.split("|")
+        if len(f) < 3 or not f[2].strip().endswith(".glb"):
+            continue
+        rows.append(dict(color=f[0].strip(), stage=int(f[1].strip() or 0),
+                         file=f[2].strip(), adopted=not cand))
+    return rows
+
+
+def family_of(key):
+    """キー → 家族名（登録簿から）。旧 9 機は None（= 家族を持たない）。"""
+    for r in registry_rows():
+        k = os.path.splitext(r["file"])[0].upper().replace("-", "_")
+        if k == key:
+            return r["color"]
+    return None
+
+
+def is_legacy(key):
+    """🔴 **承認済み資産**か（docs/13 §24 = 承認済みビジュアルの凍結）。
+    旧命名（GM_* / GEAR_*）= 承認済み。マスクを**作り直さない**。"""
+    return key.startswith(LEGACY_PREFIXES)
+
+
 def registry_keys():
     """登録簿が指す全キー（採用行 + 候補行）。C++ の ApplyEvoModel と同じ導出。"""
     out = set()

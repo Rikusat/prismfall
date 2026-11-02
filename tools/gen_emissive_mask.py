@@ -31,6 +31,23 @@ PREV = os.path.join(REPO, "assets", "preview", "F1", "emissive_masks")
 MAXDIM = 2048
 COV_LO, COV_HI = 0.03, 0.60      # 被覆率ガード
 RAMP = 18                        # しきい値まわりのソフトランプ（0-255 スケール）
+# ══════ 🔴 v186: **家族色相で絞る**（新資産のみ。承認済みは作り直さない）══════
+#   v184 の単離で、潰している因子は「マスクが選ぶ場所」と決まった
+#   （マスクを外すと infinity の色相が期待 350 に対し 354.9 で一致した）。
+#   旧式（chroma = S×V + Otsu）は「光る = 明るい」を仮定しており、
+#   **暗い飽和色（深紅）を落とし、明るい低彩度（金属）を拾って**いた。
+#   新式は **色相の近さ** と **彩度** だけで選ぶ（明るさを条件にしない）。
+HUE_WIDTH = 50.0                 # 家族色相からの許容（度）。CFG
+HUE_SAT_MIN = 60                 # 0-255。絶対の下限（これ未満は何があっても発光させない）。CFG
+HUE_RAMP = 12.0                  # 色相の縁をやわらげる幅（度）
+# 🔴 彩度のしきい値は**決め打たない**。色相の窓に入った画素のうち
+#   「彩度が高い側 = 装飾・ジェム」を取る**分位点**で決める（Otsu と同じ自己校正の発想）。
+#   ±50°/床 60 の決め打ちでは infinity が 96.8% 被覆 = 全身が光り「個性」にならなかった。
+#   🔴 目安 25%（Ric 指示）。明るさは条件に入れない（暗い深紅が通ること）。
+HUE_COV_TARGET = 0.25
+# 🔴 陰性対照（既定 0）: 家族色相を 180° ずらす。被覆が**別の場所**へ移ること。
+#   移らなければ、このマスクは色相を見ていない（= 検査が成立していない / §5.47）。
+HUE_SHIFT_CTL = float(__import__("os").environ.get("XG_HUE_SHIFT", "0"))
 # 🔴 v184: **彩度の床**。chroma = S×V だけだと「明るいが彩度の低い金属」も通る。
 #   本ツールの意図は「結晶・ジェム（高彩度**かつ**明るい）だけ」なので、S 側も要求する。
 #   実測の根拠（v184 §1 の単離）: マスクを外す（全面発光）と infinity の色相が
@@ -115,7 +132,75 @@ def percentile_threshold(hist, keep_frac):
     return 255
 
 
+def gen_by_hue(key, base, fam_hue):
+    """🔴 v186: 家族色相の近傍 かつ 彩度が一定以上。**明るさは条件にしない**。
+    （暗い深紅が通ること = Ric 指示）。色は塗らない — 何色で光るかはテクスチャのまま。"""
+    hsv = base.convert("HSV")
+    h, s_, _v = hsv.split()
+    hp = h.load()
+    sp = s_.load()
+    W, H = base.size
+    out = Image.new("L", (W, H), 0)
+    op = out.load()
+    ctr = ((fam_hue + HUE_SHIFT_CTL) % 360.0) / 360.0 * 255.0
+    half = HUE_WIDTH / 360.0 * 255.0
+    ramp = HUE_RAMP / 360.0 * 255.0
+
+    # ① 色相の窓に入る画素の**彩度ヒストグラム**を作る（1 パス目）
+    hist = [0] * 256
+    nwin = 0
+    for y in range(H):
+        for x in range(W):
+            d = abs(hp[x, y] - ctr)
+            if d > 127.5:
+                d = 255.0 - d
+            if d > half + ramp:
+                continue
+            sv = sp[x, y]
+            if sv < HUE_SAT_MIN:
+                continue
+            hist[sv] += 1
+            nwin += 1
+    # ② 画像全体に対して目標被覆になる彩度のしきい値を求める（自己校正）
+    want = int(W * H * HUE_COV_TARGET)
+    sat_t = HUE_SAT_MIN
+    acc = 0
+    for v in range(255, HUE_SAT_MIN - 1, -1):
+        acc += hist[v]
+        if acc >= want:
+            sat_t = v
+            break
+    # ③ 2 パス目で焼く
+    nlit = 0
+    for y in range(H):
+        for x in range(W):
+            sv = sp[x, y]
+            if sv < sat_t - RAMP:
+                continue
+            d = abs(hp[x, y] - ctr)
+            if d > 127.5:
+                d = 255.0 - d
+            if d > half + ramp:
+                continue
+            kh = 1.0 if d <= half else (half + ramp - d) / ramp
+            ks = 1.0 if sv >= sat_t else (sv - (sat_t - RAMP)) / max(1, RAMP)
+            val = int(255 * kh * ks)
+            if val > 0:
+                op[x, y] = val
+                if val >= 128:
+                    nlit += 1
+    return out, nlit / float(W * H), sat_t, nwin / float(W * H)
+
+
 def gen(key, path):
+    # ══════ 🔴 v186: **承認済み資産は作り直さない**（docs/13 §24 を構造で）══════
+    #   旧命名（GM_* / GEAR_*）= Ric 承認済みの見え。ここで**早期 return** するので、
+    #   新アルゴリズムを足しても承認済みのマスクは 1 画素も変わらない。
+    #   🔴 黙って飛ばさない: 飛ばしたことを必ず出す（docs/13 §12）。
+    import xgear_gear_keys as _gk
+    if _gk.is_legacy(key):
+        print("%-14s ⚪ 承認済み（docs/13 §24）→ **作り直さない**（既存マスクを保持）" % key)
+        return {"key": key, "skipped": True, "cov": 0.0}
     g, blob = read_glb(path)
     base, tname = base_color_image(g, blob)
     if base is None:
@@ -123,6 +208,18 @@ def gen(key, path):
         return None
     if max(base.size) > MAXDIM:
         base = base.resize((min(base.width, MAXDIM), min(base.height, MAXDIM)), Image.BILINEAR)
+    # 🔴 v186: 家族色相が引ければ**新式**（色相 + 彩度）。引けなければ旧式へ退避。
+    fam = _gk.family_of(key)
+    fam_hue = _gk.FAMILY_HUE.get(fam) if fam else None
+    if fam_hue is not None:
+        mask, cov, sat_t, winf = gen_by_hue(key, base, fam_hue)
+        os.makedirs(OUT, exist_ok=True)
+        mp = os.path.join(OUT, f"{key}_emask.png")
+        mask.save(mp)
+        print("%-14s 家族=%-16s 色相中心=%5.1f±%.0f 彩度しきい=%3d（自己校正）"
+              " 窓内=%5.1f%%  発光被覆=%5.1f%%"
+              % (key, fam, fam_hue, HUE_WIDTH, sat_t, winf * 100, cov * 100))
+        return {"key": key, "cov": cov, "how": "家族色相", "t": 0}
     hsv = base.convert("HSV")
     _h, s, v = hsv.split()
     chroma = ImageChops.multiply(s, v)          # = S×V/255（C 実装）
