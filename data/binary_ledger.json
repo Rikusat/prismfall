@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 220,
-  "total_bytes": 9296998140
+  "count": 224,
+  "total_bytes": 9345041344
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -1190,6 +1190,22 @@
    "recover": "conform",
    "from": "assets/ai_models/king_pillar/KING_PILLAR_01.glb"
   },
+  "assets/ai_processed/LEVIATHAN1_1_ai.glb": {
+   "bytes": 11566264,
+   "sha256": "91e144b971bda456217a2afd9670782f65a82b7a501d2697037c2561ec286e40",
+   "head_sha256": "dcb00c56d706ab06775fbca556fc94848e15435d8320153c35e2ca52566bb346",
+   "tail_sha256": "518a6946eebe8df41aa086a0b383a9604951b965afdc0ccde85e994f38efba62",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/LEVIATHAN1_1_ai.glb.preconform": {
+   "bytes": 11566020,
+   "sha256": "81b6c92e83900e30d4c73fcab02209a49ab1bc52c83518dc57abe2972572c11b",
+   "head_sha256": "95751ddb5bd7d6be97d2c140367b0a4704a630f10112ade46acad75240fbcd0a",
+   "tail_sha256": "518a6946eebe8df41aa086a0b383a9604951b965afdc0ccde85e994f38efba62",
+   "class": "build",
+   "recover": "conform"
+  },
   "assets/ai_processed/LEVIATHAN1_ai.glb": {
    "bytes": 12714736,
    "sha256": "575827c60f20fb135d96ffd144aea31120ea1226537818ca82c5f3fed7ae4160",
@@ -1203,6 +1219,22 @@
    "sha256": "029bfab5b7b5917ced8e35e58b5891357e395b49a3db9a85dd9125c56654ec41",
    "head_sha256": "a8bde4b0d816d410930e0c1381a7ae762bd95b789d9395c614632c69f2435713",
    "tail_sha256": "113d83ff66cdb770c129be721e709834708c26b18b004a3d469372f9e9dd524f",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/LEVIATHAN2_2_ai.glb": {
+   "bytes": 12455580,
+   "sha256": "f11a9f3b7f854e05d10c7d2558be9e430d659895d926997a7aa3dc1422e11fe1",
+   "head_sha256": "c1419d3a4a7e3e1bdbbfb2076109b47097b5c2a8827abd5c6554f97f44e1d036",
+   "tail_sha256": "8fde832c18b170e9a7faf9576995e63e421d7332842f5869c710899d2df4d8c5",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/LEVIATHAN2_2_ai.glb.preconform": {
+   "bytes": 12455340,
+   "sha256": "3b418297f3bdbd02d24b15dc6dc5c589894d40f3167805f0a486c7206f53b2a5",
+   "head_sha256": "be30b77b3e3d1cec579d8e264cd005497c5f72eca6785708eb4dfaba424c9bac",
+   "tail_sha256": "8fde832c18b170e9a7faf9576995e63e421d7332842f5869c710899d2df4d8c5",
    "class": "build",
    "recover": "conform"
   },

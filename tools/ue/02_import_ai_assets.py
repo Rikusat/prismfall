@@ -53,6 +53,10 @@ KEYS = [
     #      （60b78f81… / 12,455,104 bytes / tris 10,603）= 幾何としては同一ファイル。
     #      新しい形ではない。ただし 2-2 は未取込だったので**これで初めて見られる**。
     "LEVIATHAN_A",
+    # 🔴 v181（Ric 裁定）: 採用が leviathan1-1 / leviathan2-2 へ移ったので取り込む。
+    #   🔴 出所台帳（data/model_provenance.json）が「採用なのに未取込」を検出して分かった。
+    #      登録簿を書き換えただけでは uasset は生えない（= 採用と取込は別の事実）。
+    "LEVIATHAN1_1", "LEVIATHAN2_2",
     # 🔴 v179 §1: SLP 版（winered_baloon / purple_baloon）。
     #   🔴 原本（infinity*.glb / disastar*.glb = tris 1.4M 級）は**取り込まない**。
     #      登録簿も SLP を指す。SLP は tris 7,863〜8,422 で Hell_Hound 級ではない。
