@@ -7713,6 +7713,30 @@ void AXGearPawn::StartKingGaze(const FVector& AtW)
 	KingGazeMinErrDeg = 999.f;
 }
 
+// ══════ 🔴 v176: アイドリング前進の**唯一の規則** ══════
+//   v175 は PollInput の**末尾**に置いたが、そこは**誰も到達しない**（実測 0 件）。
+//   bot は `!PC` で 7738 の return を通り、自動運転は 7752 で返るため、
+//   末尾まで来るのは「実キーを持つ人間」だけ。無人ランには人間が居ない。
+//   🔴 さらに docs/72 §2.3 は「**bot に効く**」を要求している =
+//      末尾に置くこと自体が設計として誤りだった。
+//   → 入力が確定した**全ての経路**から、この 1 つの関数を呼ぶ（規則を 3 つに割らない）。
+void AXGearPawn::ApplyIdleForward()
+{
+	extern int32 GXGearIdleFwd;
+	using namespace XGearTuning;
+	// 🔴 「操作できない状態」では前進しない（既存の停止理由を壊さない）。
+	//    凍結 / 撃破 / 転倒 / 検証ホールド は return のままの意味を保つ。
+	const bool bCannotAct = bSessionFrozen || bDying || FlipT > 0.f || DebugHoldTimer > 0.f;
+	// 🔴 逆キーのブレーキは前進に優先する（既存仕様）。
+	const bool bIdle = (GXGearIdleFwd != 0) && !bCannotAct && !bBraking
+	                   && MoveInputWorld.IsNearlyZero();
+	bIdleFwdNow = bIdle;
+	if (bIdle)
+	{
+		MoveInputWorld = GetActorForwardVector().GetSafeNormal2D() * V134::IdleFwdK;
+	}
+}
+
 void AXGearPawn::PollInput(float Dt)
 {
 	MoveInputWorld = FVector::ZeroVector;
@@ -7735,6 +7759,7 @@ void AXGearPawn::PollInput(float Dt)
 		// bot（XGearBotBrain 駆動）: SetBotDrive の値を採用
 		MoveInputWorld = BotMoveInput;
 		bBraking = bBotBrake;
+		ApplyIdleForward();   // 🔴 v176: bot にも効かせる（docs/72 §2.3）
 		return;
 	}
 
@@ -7746,9 +7771,11 @@ void AXGearPawn::PollInput(float Dt)
 			// 🔴 v43 §8: 経済シムはプレイヤー機も agent 脳（SetBotDrive）= 7 機対称の計器
 			MoveInputWorld = BotMoveInput;
 			bBraking = bBotBrake;
+			ApplyIdleForward();   // 🔴 v176
 			return;
 		}
 		AutoPilot(Dt);
+		ApplyIdleForward();   // 🔴 v176
 		return;
 	}
 	if (bHandlingV2)
@@ -7816,16 +7843,8 @@ void AXGearPawn::PollInput(float Dt)
 	//   🔴 全機同一の係数（docs/72 §2.2 = PRISMFALL に機体固有値は無い）。
 	//   🔴 凍結・撃破・転倒・ブレーキ中は進めない（既存の停止理由を壊さない）。
 	//   ⚪ `xgear.IdleFwd 0` で v174 までの挙動へ戻せる。
-	if (GXGearIdleFwd != 0 && MoveInputWorld.IsNearlyZero() && !bBraking
-	    && !bSessionFrozen && !bDying && FlipT <= 0.f && DebugHoldTimer <= 0.f)
-	{
-		MoveInputWorld = GetActorForwardVector().GetSafeNormal2D() * V134::IdleFwdK;
-		bIdleFwdNow = true;
-	}
-	else
-	{
-		bIdleFwdNow = false;
-	}
+	// 🔴 v176: **なぜ点かないか**を推測しない。条件を 1 つずつ出す。
+	ApplyIdleForward();   // 🔴 v176: 人間のキー経路も同じ 1 つの規則を通す
 }
 
 void AXGearPawn::UpdateSpinAndEnergy(float Dt)

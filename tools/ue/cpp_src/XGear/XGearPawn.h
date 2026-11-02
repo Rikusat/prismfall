@@ -304,6 +304,7 @@ public:
 	bool ApplyEvoModel(const FString& FileName, const FString& Color);
 	// 🔴 v174: この品目に観測量があるか（probe 無しのボタンを構造で禁じる）
 	bool HasPracProbe(int32 Kind) const;   // 戻り = 実際に差し替えたか
+	void  ApplyIdleForward();   // 🔴 v176: アイドリング前進の唯一の規則
 	bool  bIdleFwdNow = false;   // 🔴 v175 §1: いまアイドリング前進で動いているか
 	int32 KsEffectTally[12] = {};
 	int32 StoreHoverGear = -1;
