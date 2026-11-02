@@ -48,6 +48,11 @@ KEYS = [
     # 🔴 v174 / docs/73: PRISMFALL の EVO モデル（paleblue_baloon = 段 1/2/3）
     #   採用は data/evo_models.txt が決める。ここは**取り込む対象**の列。
     "LEVIATHAN1", "LEVIATHAN2", "LEVIATHAN3",
+    # 🔴 v178 §1b: leviathan_A（段の付番が無い = **候補**。段は Ric が決める）
+    #   🔴 実測の報告: `leviathan_A.glb` は `leviathan2-2.glb` と **sha256 が一致**
+    #      （60b78f81… / 12,455,104 bytes / tris 10,603）= 幾何としては同一ファイル。
+    #      新しい形ではない。ただし 2-2 は未取込だったので**これで初めて見られる**。
+    "LEVIATHAN_A",
     # Point Enemy 7
     "MON_CRYSTAL_SPIDER", "MON_SHARD_GOLEM", "MON_SHIELD_CRAB", "MON_PRISM_SENTRY",
     "MON_CRYSTAL_BEHEMOTH", "MON_CRUSHER_TITAN", "MON_APEX_OVERLORD",

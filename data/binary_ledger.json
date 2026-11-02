@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 205,
-  "total_bytes": 9128150912
+  "count": 208,
+  "total_bytes": 9165516936
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -758,6 +758,14 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/prismfall_gears/paleblue_baloon/leviathan_A.glb": {
+   "bytes": 12455104,
+   "sha256": "60b78f81a46e3508f1cb1024283ebd4cddc5dc9c85844766cdb8613b57620cdb",
+   "head_sha256": "d8ad05ae66de2a046fe89c5212e5db6a8adc80f5308b7936af9334a2c59bd605",
+   "tail_sha256": "8fde832c18b170e9a7faf9576995e63e421d7332842f5869c710899d2df4d8c5",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/prismfall_gears/purple_baloon/diisastar_slp/disastar1_slp.glb": {
    "bytes": 9795360,
    "sha256": "e3bbfafe7a2ac1fcc8e2864ed8f23c325a6971ee624451fdccba11def0f5baff",
@@ -1131,6 +1139,22 @@
    "sha256": "afca914a047e2a793909921be8d7834664d64cda6eca52269b948b4cf4abf2fd",
    "head_sha256": "031b90f296da6f7fddd98bdcfdf961416b2dca7a8a8b22ccac07b70d90da592a",
    "tail_sha256": "70298ba70225ca319c09fb143edaa4bb0832a2ea08595527adc9d79d95036191",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/LEVIATHAN_A_ai.glb": {
+   "bytes": 12455580,
+   "sha256": "f11a9f3b7f854e05d10c7d2558be9e430d659895d926997a7aa3dc1422e11fe1",
+   "head_sha256": "c1419d3a4a7e3e1bdbbfb2076109b47097b5c2a8827abd5c6554f97f44e1d036",
+   "tail_sha256": "8fde832c18b170e9a7faf9576995e63e421d7332842f5869c710899d2df4d8c5",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/LEVIATHAN_A_ai.glb.preconform": {
+   "bytes": 12455340,
+   "sha256": "3b418297f3bdbd02d24b15dc6dc5c589894d40f3167805f0a486c7206f53b2a5",
+   "head_sha256": "be30b77b3e3d1cec579d8e264cd005497c5f72eca6785708eb4dfaba424c9bac",
+   "tail_sha256": "8fde832c18b170e9a7faf9576995e63e421d7332842f5869c710899d2df4d8c5",
    "class": "build",
    "recover": "conform"
   },

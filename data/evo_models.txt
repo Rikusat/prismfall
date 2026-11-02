@@ -12,8 +12,12 @@ paleblue_baloon|1|leviathan1.glb|✅ v173: Ric がリネーム済み（leviathia
 paleblue_baloon|2|leviathan2.glb|
 paleblue_baloon|3|leviathan3.glb|
 # ── 候補（採用していない。チェンジボタンには出すが登録簿の 3 件には数えない）──
-#paleblue_baloon|1|leviathan1-1.glb|候補（未採用 / ボタンでは見られる）
-#paleblue_baloon|2|leviathan2-2.glb|候補（未採用 / ボタンでは見られる）
+# 🔴 v178: 段 0 = **段の付番が無い**（未定）。ラベルに「段未定」と出る。
+#   着せ替えは段 1 相当で行う（EvoStage は 1〜3 にしか置けない）が、
+#   **採用するなら段を Ric が決める**。段 0 のまま採用行へ上げてはいけない。
+#paleblue_baloon|0|leviathan_A.glb|🔴 v178 取込済（候補 / 段未定）。sha256 が leviathan2-2.glb と一致 = 幾何は同一
+#paleblue_baloon|1|leviathan1-1.glb|候補（未採用 / ボタンでは見られる・**uasset 未取込**）
+#paleblue_baloon|2|leviathan2-2.glb|候補（未採用 / **uasset 未取込**。幾何は leviathan_A と同一）
 #pending winered_baloon
 #pending purple_baloon
 # ── 🔴 再出力待ち（tris 1.4M 級 = Hell_Hound と同桁 / docs/57 §5）──
