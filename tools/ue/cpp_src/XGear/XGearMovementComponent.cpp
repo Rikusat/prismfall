@@ -367,12 +367,15 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	//      スロットルで揺れる値をゲートに混ぜない（ゲートが間欠的になるのを防ぐ）。
 	//      係数はスロットルだけの関数 = 全機共通なので、同一性は構造的に保たれる。
 	//   🔴 `xgear.OmegaThrottle 0` で v177 と一致（1 変数で戻せる）。
+	//   🔴 v179 §2a（Ric 裁定）: 比例を**累乗**へ。ω = ω0 × throttle^n。
+	//      全開は 1.0^n = 1 なので **225 は不変**。アイドリング 0.55^2.0 ≈ 0.3025 → **68**。
+	//      n は CFG（`xgear.OmegaPow`）。1.0 にすれば v178 の線形に戻る。
 	extern int32 GXGearOmegaThrottle;
-	extern float GXGearOmegaFloor;
+	extern float XGearOmegaThrK(float);
 	float ThrK = 1.f;
 	if (GXGearOmegaThrottle != 0)
 	{
-		ThrK = FMath::Max(GXGearOmegaFloor, FMath::Min(1.f, FMath::Abs(P->HndThrottle)));
+		ThrK = XGearOmegaThrK(P->HndThrottle);
 		Omega *= ThrK;
 	}
 	P->OmegaThrKNow = ThrK;
