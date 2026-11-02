@@ -1827,12 +1827,80 @@ void AXGearHUD::DrawStageList()
 float GXGearInspectTest = 0.f;
 // 🔴 v182: 一覧を送る間隔（実写のため既定より伸ばせる）
 float GXGearInspectStep = 0.8f;
+// 🔴 v185 §1 リグ: 比較 B に着せる添字（-1 = 比較しない）。実写用。
+int32 GXGearInspectCmp = -1;
+static FAutoConsoleVariableRef CVarXGearInspectCmp(
+	TEXT("xgear.InspectCmp"), GXGearInspectCmp,
+	TEXT("v185 §1: INSPECT の比較 B に着せる一覧の添字（-1 = 比較しない）"));
 static FAutoConsoleVariableRef CVarXGearInspectStep(
 	TEXT("xgear.InspectStep"), GXGearInspectStep,
 	TEXT("v182: INSPECT リグが一覧を送る間隔[秒]（既定 0.8。実写では 3 等に伸ばす）"));
 static FAutoConsoleVariableRef CVarXGearInspectTest(
 	TEXT("xgear.InspectTest"), GXGearInspectTest,
 	TEXT("v181: INSPECT の一覧を順に選ぶ検証リグ（開始時刻[s]・0=無効）"));
+
+// 🔴 v185 §1: **比較 2 体**。B 体は部屋に居る機体を借りる（被写体を新造しない / §5.32）。
+//   同じ框・同じ幕で並べるため、A の真横（右 3.2m）に置いて同じ向きにする。
+void AXGearHUD::InspectSetCompare(AXGearPawn* P, int32 K)
+{
+	extern FString XGearEvoCandFile(int32);
+	if (!P || !GetWorld()) { return; }
+	if (K < 0)
+	{
+		if (AXGearPawn* Old = InspectPartner.Get()) { Old->SetActorHiddenInGame(true); }
+		InspectPartner = nullptr;
+		InspectCmpIdx = -1;
+		UE_LOG(LogTemp, Warning, TEXT("[INSPECT-CMP] 比較を消した"));
+		return;
+	}
+	AXGearPawn* B = InspectPartner.Get();
+	if (!B)
+	{
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			if (*It && *It != P) { B = *It; break; }
+		}
+	}
+	if (!B)
+	{
+		UE_LOG(LogTemp, Error,
+		       TEXT("[INSPECT-CMP] 🔴 借りられる機体が居ない = 比較できない（黙って続けない）"));
+		return;
+	}
+	InspectPartner = B;
+	B->SetActorHiddenInGame(false);
+	B->bSessionFrozen = true;
+	const FVector Right = FVector::CrossProduct(FVector::UpVector,
+	                                            P->GetActorForwardVector()).GetSafeNormal2D();
+	// 🔴 実写で 3 度外した（3.2m 重なる / 右 6.5m は出所パネルの裏 / 左 5.5m は一覧の裏）。
+	//   → **кропで当てるのをやめ、画面座標を測って置く**。
+	//     空いている帯は x = 一覧の右端 〜 出所パネルの左端。その中へ 2 体を対称に置く。
+	//   触るのは**位置だけ**（照明・材には触らない = docs/68 §3.3）。
+	const FVector Axis = P->GetActorLocation();
+	B->SetActorLocation(Axis + Right * 180.f, false, nullptr, ETeleportType::TeleportPhysics);
+	P->SetActorLocation(Axis - Right * 180.f, false, nullptr, ETeleportType::TeleportPhysics);
+	// 🔴 置いた結果を**画面座標で**出す（推測で詰めない）。
+	if (APlayerController* CPC = Cast<APlayerController>(P->GetController()))
+	{
+		FVector2D SA, SB;
+		const bool bA = CPC->ProjectWorldLocationToScreen(P->GetActorLocation(), SA);
+		const bool bB = CPC->ProjectWorldLocationToScreen(B->GetActorLocation(), SB);
+		const float W = Canvas ? Canvas->SizeX : 1600.f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[INSPECT-CMP] 画面座標 A=(%.0f)%s B=(%.0f)%s ｜ 正規化 A=%.3f B=%.3f"
+		            " ｜ 空き帯 = 一覧の右端 0.274 〜 出所パネルの左端 0.620"),
+		       SA.X, bA ? TEXT("") : TEXT("[框外]"), SB.X, bB ? TEXT("") : TEXT("[框外]"),
+		       SA.X / W, SB.X / W);
+	}
+	B->SetActorRotation(P->GetActorRotation());
+	const FString F = XGearEvoCandFile(K);
+	const bool bOk = B->ApplyEvoModel(F, TEXT("INSPECT 比較"));
+	InspectCmpIdx = bOk ? K : -1;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[INSPECT-CMP] B 体 = %s（%s）→ %s ｜ 画面 **%s** ｜ A = %s"),
+	       *B->GetName(), *F, bOk ? TEXT("成功") : TEXT("🔴 失敗（未取込）"),
+	       *B->ShownMeshName(), *P->ShownMeshName());
+}
 
 void AXGearHUD::InspectPick(AXGearPawn* P, int32 K, const TCHAR* Why)
 {
@@ -1909,6 +1977,9 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 		{ TEXT("段1"),        2 }, { TEXT("段2"),         3 }, { TEXT("段3"), 4 },
 		{ TEXT("静止"),       5 }, { TEXT("前進"),        6 }, { TEXT("旋回"), 7 },
 		{ TEXT("回転 自動/手動"), 8 },
+		// 🔴 v185 §1: 比較 2 体 + 段の入れ替え（3 版未着手だったもの）
+		{ TEXT("比較に出す/消す"), 9 },
+		{ TEXT("段1へ割当"),  10 }, { TEXT("段2へ割当"), 11 }, { TEXT("段3へ割当"), 12 },
 	};
 	const int32 NCtl = (int32)UE_ARRAY_COUNT(Ctls);
 	{
@@ -1968,11 +2039,29 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 					InspectMotion = Ctls[i].Id - 5;
 					UE_LOG(LogTemp, Warning, TEXT("[INSPECT] 挙動: %s"), Ctls[i].Label);
 					break;
-				default:
+				case 8:
 					bInspectAutoTurn = !bInspectAutoTurn;
 					UE_LOG(LogTemp, Warning, TEXT("[INSPECT] 回転 = %s"),
 					       bInspectAutoTurn ? TEXT("自動") : TEXT("手動"));
 					break;
+				case 9:
+					InspectSetCompare(P, (InspectCmpIdx >= 0) ? -1 : InspectSel);
+					break;
+				default:
+				{
+					// 🔴 段の入れ替え: **登録簿へ書き戻す**（真実源は登録簿のまま）
+					extern bool XGearEvoAssignStage(const FString&, int32, FString&);
+					const int32 WantStage = Ctls[i].Id - 9;   // 10→1 / 11→2 / 12→3
+					const FString F2 = XGearEvoCandFile(FMath::Clamp(InspectSel, 0, NReal - 1));
+					FString Why2;
+					const bool bOk2 = XGearEvoAssignStage(F2, WantStage, Why2);
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[EVO-STAGE] INSPECT: %s を段%d へ → %s%s"
+					            " ｜ 🔴 一覧の再読込は次回起動（登録簿が真実源）"),
+					       *F2, WantStage, bOk2 ? TEXT("書き戻した") : TEXT("🔴 失敗: "),
+					       bOk2 ? TEXT("") : *Why2);
+					break;
+				}
 				}
 			}
 		}
@@ -2023,7 +2112,9 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 	// ---- 右: 🔴 出所の常時表示（本版の主たる成果物）-----------------------------
 	{
 		const float PX = SW * 0.620f, PY = SH * 0.105f;
-		const float PW = SW * 0.366f, PH = SH * 0.520f;
+		const float PW = SW * 0.366f;
+		// 🔴 v185: 比較中は 2 体ぶん入るので縦に伸ばす（件数で高さを決める = 固定 px にしない）
+		const float PH = SH * ((InspectCmpIdx >= 0) ? 0.830f : 0.520f);
 		DrawRect(FLinearColor(FColor(8, 12, 18, 215)), PX, PY, PW, PH);
 		DrawFrameLine(PX, PY, PW, PH, CyanC(), 0.5f);
 		DrawText(TEXT("出所（この画面に出ているモデルの素性）"),
@@ -2039,6 +2130,7 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 		const bool bGeomOk = P->ProvMatches(Pv, RatioErr, bNameOk);
 
 		TArray<FString> L;
+		if (InspectCmpIdx >= 0) { L.Add(TEXT("────── A（左の機体）──────")); }
 		L.Add(FString::Printf(TEXT("選択 : %s"), *File));
 		L.Add(FString::Printf(TEXT("適用 : %s"),
 		                      (InspectApplied >= 0)
@@ -2084,6 +2176,31 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 			L.Add(bGeomOk ? FString(TEXT("一致 : OK  この glb のメッシュが出ている"))
 			              : FString(TEXT("一致 : FAIL  別のメッシュを描いている")));
 		}
+		// 🔴 v185 §1: **比較中は B 体の出所も同じ枠に出す**（2 体ぶん）。
+		//   どちらが A でどちらが B かを必ず書く（並べただけでは区別できない）。
+		if (InspectCmpIdx >= 0)
+		{
+			AXGearPawn* B = InspectPartner.Get();
+			const FString BF = XGearEvoCandFile(FMath::Clamp(InspectCmpIdx, 0, NReal - 1));
+			const FXGearProv& BPv = XGearProvOf(BF);
+			float BErr = -1.f; bool BName = false;
+			const bool BOk = B ? B->ProvMatches(BPv, BErr, BName) : false;
+			L.Add(TEXT("────── B（右の機体）──────"));
+			L.Add(FString::Printf(TEXT("B 選択 : %s"), *BF));
+			L.Add(FString::Printf(TEXT("B 原本 : %s"),
+			                      BPv.Source.IsEmpty() ? TEXT("(不明)") : *BPv.Source));
+			L.Add(FString::Printf(TEXT("B sha256 : %s"),
+			                      BPv.SourceSha.IsEmpty() ? TEXT("(不明)") : *BPv.SourceSha.Left(32)));
+			L.Add(FString::Printf(TEXT("B 段 : %s / %s"),
+			                      BPv.Stage >= 1.0 ? *FString::Printf(TEXT("%d"), int32(BPv.Stage))
+			                                       : TEXT("未定"),
+			                      BPv.bAdopted ? TEXT("採用") : TEXT("候補")));
+			L.Add(FString::Printf(TEXT("B 画面のメッシュ : %s"),
+			                      B ? *B->ShownMeshName() : TEXT("(B 体が無い)")));
+			L.Add(FString::Printf(TEXT("B 一致 : %s"),
+			                      !BPv.bValid ? TEXT("未測定")
+			                                  : (BOk ? TEXT("OK") : TEXT("FAIL 別のメッシュ"))));
+		}
 		for (int32 i = 0; i < L.Num(); ++i)
 		{
 			const bool bHot = (i == L.Num() - 1);
@@ -2117,6 +2234,17 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 	{
 		P->HndThrottle = (InspectMotion == 1) ? V134::IdleFwdK : 0.f;
 		P->HndSteer = (InspectMotion == 2) ? 1.f : 0.f;
+	}
+
+	// 🔴 v185 §1 リグ: 比較 B を一度だけ立てる（人の「比較に出す」と**同じ関数**を通る）
+	{
+		extern int32 GXGearInspectCmp;
+		static bool bCmpArmed = false;
+		if (GXGearInspectCmp >= 0 && !bCmpArmed && GXGearInspectCmp < NReal)
+		{
+			bCmpArmed = true;
+			InspectSetCompare(P, GXGearInspectCmp);
+		}
 	}
 
 	// ---- 検証リグ: 一覧を順に選ぶ ------------------------------------------------
@@ -2154,12 +2282,13 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 		       TEXT("[INSPECT-BAR] 登録簿 **%d**（採用 %d / 取込済み %d）｜ 合成N=%d"
 		            " ｜ 描いた枠 **%d**（%d列x%d行 %dページ・セル %.0fx%.0f）"
 		            " ｜ 操作 %d 個 ｜ 選択 %d / 適用 %d ｜ 幕=%.0f 段=%d 挙動=%d 回転=%s"
-		            " ｜ 出所 %s ｜ 🔴 枠と当たり判定は同じ矩形"),
+		            " ｜ 出所 %s ｜ 比較 B=%d（実体 %d）｜ 🔴 枠と当たり判定は同じ矩形"),
 		       NReal, NAdp, NImp, Synth, G.Count, G.Cols, G.Rows, G.Pages, G.CW, G.CH,
 		       NCtl, InspectSel, InspectApplied,
 		       XGearPracticeLightT(), P->EvoStage, InspectMotion,
 		       bInspectAutoTurn ? TEXT("自動") : TEXT("手動"),
-		       Pv2.bValid ? *Pv2.Key : TEXT("🔴 台帳に無い"));
+		       Pv2.bValid ? *Pv2.Key : TEXT("🔴 台帳に無い"),
+		       InspectCmpIdx, InspectPartner.IsValid() ? 1 : 0);
 	}
 }
 

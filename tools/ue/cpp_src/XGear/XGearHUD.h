@@ -65,8 +65,13 @@ private:
 	bool  bInspectAutoTurn = true;
 	int32 InspectMotion = 0;     // 0=静止 1=前進 2=旋回
 	int32 InspectCtlHover = -1;  // 操作列のホバー
+	// ══════ 🔴 v185 §1: 比較 2 体 + 段の入れ替え ══════
+	//   B 体は**部屋に居る機体を借りる**（新しい被写体を作らない / §5.32）。
+	int32 InspectCmpIdx = -1;    // B に着せた添字（-1 = 比較していない）
+	TWeakObjectPtr<class AXGearPawn> InspectPartner;
 	// 🔴 選ぶ動作は 1 本（人のクリックも検証リグもここを通る）
 	void  InspectPick(class AXGearPawn* P, int32 K, const TCHAR* Why);
+	void  InspectSetCompare(class AXGearPawn* P, int32 K);   // 🔴 v185 §1 比較 2 体
 	float InspectRigT = 0.f;
 	int32 InspectRigStep = 0;
 	float PracticeLogT = 0.f;

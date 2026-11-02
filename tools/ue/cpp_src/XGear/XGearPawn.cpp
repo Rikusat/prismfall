@@ -903,6 +903,88 @@ const TArray<FXGearEvoCand>& XGearEvoCands()
 }
 int32 XGearEvoCandN() { return XGearEvoCands().Num(); }
 
+// ══════ 🔴 v185 §1: **段の入れ替え**（INSPECT から登録簿へ書き戻す）══════
+//   Ric:「段の入れ替え: INSPECT で段 1/2/3 の割当を変えられること。登録簿に書き戻す」
+//   🔴 真実源は登録簿のまま。コンソールは**登録簿を書き換える**のであって、
+//      別の場所に順番を覚えない（§5.28）。
+//   規則（単純・可逆）:
+//     ① 指定の色の **段 N の採用行**を、選んだファイルへ差し替える
+//     ② それまで段 N だったファイルは **候補行（# 付き）へ降ろす**（消さない）
+//     ③ 選んだファイルが候補行に居たら、その候補行は取り除く（二重に出さない）
+//   🔴 書き戻し先は Content のコピー（ゲームが読む実体）。
+//      `xgear_ready.py` が **Content の方が新しければ data/ へ戻す**（loud）。
+bool XGearEvoAssignStage(const FString& FileName, int32 Stage, FString& OutWhy)
+{
+	Stage = FMath::Clamp(Stage, 1, 3);
+	const FString Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/evo_models.txt");
+	TArray<FString> Lines;
+	if (!FFileHelper::LoadFileToStringArray(Lines, *Path))
+	{
+		OutWhy = TEXT("登録簿が読めない");
+		return false;
+	}
+	// 選んだファイルの色を調べる（登録簿の行から）
+	FString Color;
+	for (const FString& L0 : Lines)
+	{
+		FString L = L0.TrimStartAndEnd();
+		if (L.StartsWith(TEXT("#"))) { L = L.RightChop(1).TrimStart(); }
+		TArray<FString> F;
+		L.ParseIntoArray(F, TEXT("|"), false);
+		if (F.Num() >= 3 && F[2].TrimStartAndEnd() == FileName) { Color = F[0].TrimStartAndEnd(); break; }
+	}
+	if (Color.IsEmpty()) { OutWhy = TEXT("登録簿に無いファイル"); return false; }
+
+	FString Demoted;
+	TArray<FString> Out;
+	bool bPlaced = false;
+	for (const FString& Raw : Lines)
+	{
+		const FString T = Raw.TrimStartAndEnd();
+		const bool bCand = T.StartsWith(TEXT("#")) && T.Contains(TEXT("|"));
+		FString Body = bCand ? T.RightChop(1).TrimStart() : T;
+		TArray<FString> F;
+		Body.ParseIntoArray(F, TEXT("|"), false);
+		const bool bRow = (F.Num() >= 3 && F[2].TrimStartAndEnd().EndsWith(TEXT(".glb")));
+		if (!bRow) { Out.Add(Raw); continue; }
+		const FString C = F[0].TrimStartAndEnd();
+		const int32 St = FCString::Atoi(*F[1].TrimStartAndEnd());
+		const FString Fn = F[2].TrimStartAndEnd();
+		const FString Note = (F.Num() > 3) ? F[3] : FString();
+		if (!bCand && C == Color && St == Stage)
+		{
+			// ① ここを選んだファイルへ差し替え、② 元の住人は候補へ降ろす
+			Demoted = Fn;
+			Out.Add(FString::Printf(TEXT("%s|%d|%s|🔴 v185 INSPECT で段%d へ割当"),
+			                        *Color, Stage, *FileName, Stage));
+			if (Fn != FileName)
+			{
+				Out.Add(FString::Printf(TEXT("#%s|%d|%s|⚪ v185 INSPECT で段%d から降ろした（消していない）"),
+				                        *Color, St, *Fn, Stage));
+			}
+			bPlaced = true;
+			continue;
+		}
+		if (bCand && Fn == FileName)
+		{
+			continue;   // ③ 候補行は取り除く（採用行として上に出たので二重にしない）
+		}
+		Out.Add(Raw);
+	}
+	if (!bPlaced) { OutWhy = TEXT("その色の採用行（段）が見つからない"); return false; }
+	if (!FFileHelper::SaveStringArrayToFile(Out, *Path))
+	{
+		OutWhy = TEXT("登録簿に書けない");
+		return false;
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[EVO-STAGE] 登録簿を書き戻した: %s を **段%d** へ（色 %s / 降ろした %s）"
+	            " ｜ %s ｜ 🔴 data/ への反映は ready が Content の方が新しければ行う"),
+	       *FileName, Stage, *Color,
+	       Demoted.IsEmpty() ? TEXT("なし") : *Demoted, *Path);
+	return true;
+}
+
 // ══════ 🔴 v179 §2b: 「取り込まれているか」を**引く口を 1 本**にする ══════
 //   Ric が infinity のボタンを押して**何も起きなかった**。ログには
 //   「uasset が無い」と出ていたが、**画面には何も出ていなかった**。
