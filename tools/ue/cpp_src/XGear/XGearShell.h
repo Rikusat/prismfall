@@ -99,6 +99,13 @@ public:
 	FVector TitleCrossDir = FVector::ZeroVector;
 	FRandomStream TitleRand = FRandomStream(11);
 	void TickTitleCross(float Dt);
+	// ══════ 🔴 v180 §2: タイトルの「神の祭壇」— アングル候補を撮る ══════
+	//   docs/71 = 王はその地に棲みつく**神**。祭壇はその依り代として置く。
+	//   🔴 本版は**候補を出すところまで**。採用の 1 枚は Ric が選ぶ。
+	void TickTitleAngles(float Dt);
+	TWeakObjectPtr<class AActor> TitleAltar;
+	double TitleAngT0 = -1.0;
+	int32  TitleAngStep = -1;
 	FVector TitleCamSave = FVector::ZeroVector;
 	bool bTitleCamSaved = false;
 	// シェルが有効か（xgear.Shell 0 なら false = 従来どおり最初から試合）

@@ -261,8 +261,129 @@ static int32 XGearLidPresetNow()
 // ---- v58 §4a: タイトルのガーディアン横切り ------------------------------------------------
 //   docs/53 の「生きた背景」。SEN の rig が画面手前を横切る = 世界が動いている提示。
 //   周期 25〜40s（CFG）。**演出専用アクタ**で、ゲームの Guardian には一切触らない。
+// ══════════ 🔴 v180 §2: タイトルの「神の祭壇」— アングル候補 6 枚 ══════════
+//   docs/71 = 王は**その地に棲みつく神**。祭壇はその依り代として prismfall の地に置く。
+//   🔴 本版は**候補を出すところまで**。採用の 1 枚は Ric が選ぶ。
+//
+//   🔴 資産の報告（直していない）: Ric が置いた
+//      `assets/ai_models/king/kings_title/title_object.glb` は
+//      `assets/ai_models/king/CROWNBEARER_01.glb`（中ボス）と **sha256 が一致**する
+//      （1969a439… / 9,926,016 bytes / tris 22,970）= **同じファイル**。
+//      別の意匠のつもりなら置き直しが要る。ここでは取込済みの同一 uasset を使う
+//      （同じ中身を 2 つ取り込まない）。🔴 どちらを引いたかは必ずログに出す。
+static float GXGearTitleAngles = 0.f;
+static FAutoConsoleVariableRef CVarXGearTitleAngles(
+	TEXT("xgear.TitleAngles"), GXGearTitleAngles,
+	TEXT("v180 §2: タイトルの祭壇アングル候補を N 実秒後から 6 枚撮る（0=切）"));
+
+void AXGearShell::TickTitleAngles(float Dt)
+{
+	if (GXGearTitleAngles <= 0.f) { return; }
+	if (State != EXGearShellState::Title) { return; }
+	struct FAng { const TCHAR* Name; float Yaw, DistM, HeightM, Pitch, SpanM; };
+	static const FAng A[6] = {
+		{ TEXT("A_shomen"),  0.f,  22.f,  3.0f,  10.f, 14.f },   // 真正面・見上げ
+		{ TEXT("B_naname"), 45.f,  26.f,  2.0f,   6.f, 14.f },   // 斜め 45°・低く
+		{ TEXT("C_mashita"), 0.f,  12.f,  1.0f,  34.f, 14.f },   // 真下から・仰角大
+		{ TEXT("D_hiki"),   20.f,  55.f,  8.0f,   2.f, 14.f },   // 引き・地平に小さく
+		{ TEXT("E_fukan"),  70.f,  30.f, 22.0f, -22.f, 14.f },   // 俯瞰・見下ろす
+		{ TEXT("F_yori"),  200.f,  10.f,  4.0f,   8.f, 14.f },   // 寄り・意匠を見せる
+	};
+	constexpr float StepSec = 1.6f;
+	const double Now = FPlatformTime::Seconds();
+	if (TitleAngT0 < 0.0)
+	{
+		static double ArmT = -1.0;
+		if (ArmT < 0.0) { ArmT = Now; }
+		if (Now - ArmT < double(GXGearTitleAngles)) { return; }
+		TitleAngT0 = Now;
+		TitleAngStep = 0;
+		UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr,
+			TEXT("/Game/XGear/AI/KINGS_TITLE_01/KINGS_TITLE_01_ai/StaticMeshes/"
+			     "KINGS_TITLE_01_ai.KINGS_TITLE_01_ai"));
+		const TCHAR* Which = TEXT("KINGS_TITLE_01");
+		if (!SM)
+		{
+			SM = LoadObject<UStaticMesh>(nullptr,
+				TEXT("/Game/XGear/AI/CROWNBEARER_01/CROWNBEARER_01_ai/StaticMeshes/"
+				     "CROWNBEARER_01_ai.CROWNBEARER_01_ai"));
+			Which = TEXT("CROWNBEARER_01（= title_object.glb と中身が同一）");
+		}
+		if (!SM)
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("[TITLE-ANG] 🔴 祭壇のメッシュが引けない。候補を撮らずに止める"
+			            "（黙って続けない）"));
+			GXGearTitleAngles = 0.f;
+			return;
+		}
+		AActor* Al = GetWorld()->SpawnActor<AActor>(
+			AActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
+		if (!Al) { GXGearTitleAngles = 0.f; return; }
+		UStaticMeshComponent* MC = NewObject<UStaticMeshComponent>(Al);
+		Al->SetRootComponent(MC);
+		MC->RegisterComponent();
+		MC->SetStaticMesh(SM);
+		MC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		// 実バウンズから目標 span へ正規化（素寸に依存しない = KING_01 と同法）
+		const FBoxSphereBounds B = SM->GetBounds();
+		const float Span = FMath::Max(1.f, FMath::Max3(B.BoxExtent.X, B.BoxExtent.Y,
+		                                               B.BoxExtent.Z) * 2.f);
+		const float S = A[0].SpanM * M2CM / Span;
+		MC->SetWorldScale3D(FVector(S));
+		Al->SetActorLocation(FVector(0.f, 0.f, -(B.Origin.Z - B.BoxExtent.Z) * S));
+		TitleAltar = Al;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[TITLE-ANG] 祭壇を建てた: **%s** ｜ 素寸 %.2fm → ×%.3f = %.1fm"
+		            " ｜ 6 案を撮る（採用の 1 枚は Ric が選ぶ）"),
+		       Which, Span / M2CM, S, A[0].SpanM);
+	}
+	// 🔴 **向けてから撮る**（同じフレームで向けて撮ると、カメラが前の向きのまま写る）。
+	//   1 ラン目は 6 案中 **4 案が祭壇を外した**。外れたのは方位 45/70/200° の案で、
+	//   方位 0/20° の案だけ写っていた = **カメラが yaw に追従していない**と分かる。
+	//   §1 の色リグで踏んだのと同じ型（置く / 撮るを割る）。
+	if (TitleAngStep < 0 || TitleAngStep >= 12) { return; }
+	const double El = Now - TitleAngT0 - double(TitleAngStep) * double(StepSec);
+	if (El < 0.0) { return; }
+	const bool bAimPhase = (TitleAngStep % 2) == 0;
+	const FAng& G = A[TitleAngStep / 2];
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	APawn* P = PC ? PC->GetPawn() : nullptr;
+	if (!P) { return; }
+	const float R = FMath::DegreesToRadians(G.Yaw);
+	const FVector At(FMath::Cos(R) * G.DistM * M2CM, FMath::Sin(R) * G.DistM * M2CM,
+	                 G.HeightM * M2CM);
+	P->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+	const float LookYaw = FMath::RadiansToDegrees(FMath::Atan2(-At.Y, -At.X));
+	P->SetActorRotation(FRotator(0.f, LookYaw, 0.f));
+	if (PC) { PC->SetControlRotation(FRotator(0.f, LookYaw, 0.f)); }
+	if (GEngine)
+	{
+		GEngine->Exec(GetWorld(), *FString::Printf(TEXT("xgear.CamPitch %.0f"), G.Pitch));
+	}
+	if (bAimPhase)
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[TITLE-ANG] 案 %d/6 **%s** へ向けた（撮るのは %.1fs 後）"),
+		       TitleAngStep / 2 + 1, G.Name, StepSec);
+		++TitleAngStep;
+		return;
+	}
+	const FString File = FPaths::ProjectSavedDir()
+		/ FString::Printf(TEXT("Screenshots/XGearAuto/titleangle_%d_%s.png"),
+		                  TitleAngStep / 2, G.Name);
+	FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/true,
+	                                      /*bAddFilenameSuffix=*/false);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[TITLE-ANG] 案 %d/6 **%s**（方位 %.0f° / 距離 %.0fm / 高さ %.1fm"
+	            " / 仰角 %.0f°）→ %s"),
+	       TitleAngStep / 2 + 1, G.Name, G.Yaw, G.DistM, G.HeightM, G.Pitch, *File);
+	++TitleAngStep;
+}
+
 void AXGearShell::TickTitleCross(float Dt)
 {
+	TickTitleAngles(Dt);   // 🔴 v180 §2（タイトル中のみ動く / 既定は切）
 	if (State != EXGearShellState::Title)
 	{
 		if (AActor* C = TitleCrosser.Get())
