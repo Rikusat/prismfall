@@ -916,7 +916,13 @@ int32 XGearEvoCandN() { return XGearEvoCands().Num(); }
 bool XGearEvoAssignStage(const FString& FileName, int32 Stage, FString& OutWhy)
 {
 	Stage = FMath::Clamp(Stage, 1, 3);
-	const FString Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/evo_models.txt");
+	// ══════ 🔴 v186 §3: 書き戻しは **data/ へ**（流れを一方向にする）══════
+	//   v185 は Content のコピーへ書いていた。Content は ready が data/ から**生成**するので、
+	//   そこへ書くと「生成物を編集して、次の生成で消える」= 真実源が 2 つになる（§5.28）。
+	//   → 書き戻し先は**リポジトリの data/**。Content は常に data/ から作られる。
+	//   🔴 リポジトリの場所は cvar（環境が変わっても追える / 既定は現行の作業場所）。
+	extern FString GXGearRepoDir;
+	const FString Path = GXGearRepoDir / TEXT("data/evo_models.txt");
 	TArray<FString> Lines;
 	if (!FFileHelper::LoadFileToStringArray(Lines, *Path))
 	{
@@ -978,8 +984,9 @@ bool XGearEvoAssignStage(const FString& FileName, int32 Stage, FString& OutWhy)
 		return false;
 	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[EVO-STAGE] 登録簿を書き戻した: %s を **段%d** へ（色 %s / 降ろした %s）"
-	            " ｜ %s ｜ 🔴 data/ への反映は ready が Content の方が新しければ行う"),
+	       TEXT("[EVO-STAGE] 登録簿（**data/**）を書き戻した: %s を **段%d** へ"
+	            "（色 %s / 降ろした %s）｜ %s"
+	            " ｜ 🔴 Content は次の ready が data/ から作り直す（流れは一方向）"),
 	       *FileName, Stage, *Color,
 	       Demoted.IsEmpty() ? TEXT("なし") : *Demoted, *Path);
 	return true;
@@ -1143,6 +1150,13 @@ float GXGearEvoWearTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearEvoWearTest(
 	TEXT("xgear.EvoWearTest"), GXGearEvoWearTest,
 	TEXT("v182 §1: この実秒に自機へ採用 EVO を着せる（respawn で段が保たれるかの測定）"));
+
+// 🔴 v186 §3: リポジトリの場所（登録簿の書き戻し先）。
+//   Content は生成物なので書かない。data/ が真実源（§5.28）。
+FString GXGearRepoDir = TEXT("C:/Users/佐藤　陸/prismfall/prismfall");
+static FAutoConsoleVariableRef CVarXGearRepoDir(
+	TEXT("xgear.RepoDir"), GXGearRepoDir,
+	TEXT("v186 §3: 登録簿（data/evo_models.txt）があるリポジトリの場所"));
 
 int32 GXGearPracEvoButtons = 0;
 static FAutoConsoleVariableRef CVarXGearPracEvoButtons(

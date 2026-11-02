@@ -1877,8 +1877,8 @@ void AXGearHUD::InspectSetCompare(AXGearPawn* P, int32 K)
 	//     空いている帯は x = 一覧の右端 〜 出所パネルの左端。その中へ 2 体を対称に置く。
 	//   触るのは**位置だけ**（照明・材には触らない = docs/68 §3.3）。
 	const FVector Axis = P->GetActorLocation();
-	B->SetActorLocation(Axis + Right * 180.f, false, nullptr, ETeleportType::TeleportPhysics);
-	P->SetActorLocation(Axis - Right * 180.f, false, nullptr, ETeleportType::TeleportPhysics);
+	B->SetActorLocation(Axis + Right * 260.f, false, nullptr, ETeleportType::TeleportPhysics);
+	P->SetActorLocation(Axis - Right * 260.f, false, nullptr, ETeleportType::TeleportPhysics);
 	// 🔴 置いた結果を**画面座標で**出す（推測で詰めない）。
 	if (APlayerController* CPC = Cast<APlayerController>(P->GetController()))
 	{
@@ -2068,6 +2068,10 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 	}
 
 	// ---- 左: 一覧（登録簿の全件。採用 / 候補 / 未取込 の区別つき）----------------
+	// 🔴 v186 §2: **比較中は一覧と出所パネルを畳み、框を画面いっぱいにする**。
+	//   v185 は 2 体の**位置**を 4 度動かして外した（右はパネルの裏 / 左は一覧の裏）。
+	//   位置探しをやめ、**邪魔をどかす**（構造で解く）。出所は下に細く 2 体ぶん。
+	const bool bCmp = (InspectCmpIdx >= 0);
 	const float BX = SW * 0.014f, BY = SH * 0.105f;
 	const float BW = SW * 0.260f, BH = SH * 0.840f;
 	const float CellH = SH * 0.042f, CellW = SW * 0.260f;
@@ -2075,7 +2079,7 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 	const int32 ColsNeed = FMath::Max(1, FMath::DivideAndRoundUp(N, RowsFit));
 	const FXGearGrid G = XGearLayoutGrid(N, CellW * float(ColsNeed), BH, CellW, CellH,
 	                                     InspectSel);
-	for (int32 s = 0; s < G.Count; ++s)
+	for (int32 s = 0; s < G.Count && !bCmp; ++s)   // 🔴 比較中は一覧を描かない（框を空ける）
 	{
 		const int32 Idx = G.First + s;
 		const int32 K = Idx % NReal;
@@ -2111,10 +2115,12 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 
 	// ---- 右: 🔴 出所の常時表示（本版の主たる成果物）-----------------------------
 	{
-		const float PX = SW * 0.620f, PY = SH * 0.105f;
-		const float PW = SW * 0.366f;
+		// 🔴 v186 §2: 比較中は**下に細く**（框を空ける）。通常は従来どおり右。
+		const float PX = bCmp ? SW * 0.014f : SW * 0.620f;
+		const float PY = bCmp ? SH * 0.700f : SH * 0.105f;
+		const float PW = bCmp ? SW * 0.972f : SW * 0.366f;
 		// 🔴 v185: 比較中は 2 体ぶん入るので縦に伸ばす（件数で高さを決める = 固定 px にしない）
-		const float PH = SH * ((InspectCmpIdx >= 0) ? 0.830f : 0.520f);
+		const float PH = SH * (bCmp ? 0.285f : 0.520f);
 		DrawRect(FLinearColor(FColor(8, 12, 18, 215)), PX, PY, PW, PH);
 		DrawFrameLine(PX, PY, PW, PH, CyanC(), 0.5f);
 		DrawText(TEXT("出所（この画面に出ているモデルの素性）"),
@@ -2217,8 +2223,17 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 			GetTextSize(L[i], tw2, th2, FS);
 			const float sc2 = FMath::Max(0.55f,
 			                             FMath::Min(1.f, (PW - 26.f) / FMath::Max(1.f, tw2)));
-			DrawText(L[i], FLinearColor(Col), PX + 12.f,
-			         PY + 34.f + float(i) * (SH * 0.0335f), FS, sc2);
+			// 🔴 比較中は 2 列（左 = A / 右 = B）。下に細い帯なので縦に積まない。
+			float LX2 = PX + 12.f;
+			float LY2 = PY + 30.f + float(i) * (SH * 0.0335f);
+			if (bCmp)
+			{
+				const int32 Half = (L.Num() + 1) / 2;
+				const bool bRight = (i >= Half);
+				LX2 = PX + 12.f + (bRight ? PW * 0.5f : 0.f);
+				LY2 = PY + 26.f + float(bRight ? i - Half : i) * (SH * 0.0300f);
+			}
+			DrawText(L[i], FLinearColor(Col), LX2, LY2, FS, sc2);
 		}
 	}
 
