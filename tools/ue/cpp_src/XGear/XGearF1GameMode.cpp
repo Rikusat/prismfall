@@ -226,7 +226,7 @@ static FAutoConsoleVariableRef CVarXGearPracticeT(
 	TEXT("xgear.PracticeT"), GXGearPracticeT,
 	TEXT("v123/docs66 §3: 確認部屋のライティング時刻[s]（0=幕1の暗さ / 120,300 で漸増を再現）"));
 // ログで「いまどの時刻の明るさか」を出すための読み取り口
-static float XGearPracticeLightT() { return GXGearPracticeT; }
+float XGearPracticeLightT() { return GXGearPracticeT; }   // 🔴 v181: INSPECT も読む（真実源は 1 つ）
 
 static int32 GXGearRampShadowLog = 0;
 static int32 GXGearLightRamp = 1;
@@ -5221,7 +5221,18 @@ void AXGearF1GameMode::SetupPracticeRoom()
 void AXGearF1GameMode::TickPracticeRoom(float Dt)
 {
 	using namespace XGearTuning;
-	if (!ShellActor || !ShellActor->IsPracticeLive() || !GetWorld()) { return; }
+	// 🔴 v181 §(c): **INSPECT でも自機の不死を効かせる**（同じ仕組みを使う / §5.32）。
+	//   実測で名指しした連鎖:
+	//     [INSPECT] 着せ替え成功 → 2 秒後 [B3] 要素⑤発火: 黒フェード → respawn
+	//     → respawn が SetGearModel(NextGearKey()) を呼ぶ → ApplyGearMesh
+	//     → **見ていたモデルが profile 既定（GM_EVO_01）へ戻る**
+	//   = 「押した名前と画面のものが食い違う」の正体。見ている間に死なせない。
+	//   🔴 試合側の死の経路（docs/02 §6.0 執行のみ）には一切触っていない。
+	const bool bInspectNow = ShellActor && ShellActor->IsInspectLive();
+	if (!ShellActor || (!ShellActor->IsPracticeLive() && !bInspectNow) || !GetWorld())
+	{
+		return;
+	}
 	SetupPracticeRoom();
 
 	// ══════ 🔴 v142 §3: フレーム内の描画物を**全列挙**（クラス非限定）══════

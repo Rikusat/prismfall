@@ -468,7 +468,10 @@ def main():
     for _reg in ("blade_shots.txt", "capture_nets.txt", "evo_combat.txt", "net_balls.txt",
                  "capture_drones.txt", "gear_profiles.txt", "active_pe.txt",
                  "stages.txt",      # 🔴 v165 §2: 過去ステージの登録簿
-                 "evo_models.txt"): # 🔴 v173: EVO 候補の登録簿（チェンジボタンが読む）
+                 "evo_models.txt",  # 🔴 v173: EVO 候補の登録簿（チェンジボタンが読む）
+                 # 🔴 v181: モデルの**出所台帳**（INSPECT が「何を見ているか」を出す）。
+                 #   登録簿から `tools/xgear_model_provenance.py` が作り直す生成物。
+                 "model_provenance.txt"):
         _reg_src = os.path.join(REPO, "data", _reg)
         if os.path.exists(_reg_src):
             _reg_dst = os.path.join(os.path.dirname(UPROJECT), "Content", "XGear", "Data")

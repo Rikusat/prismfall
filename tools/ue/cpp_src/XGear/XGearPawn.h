@@ -15,6 +15,20 @@
 #include "GameFramework/Pawn.h"
 #include "XGearPawn.generated.h"
 
+// ══════ 🔴 v181: モデルの出所（docs/68 §0b「何を見ているかが画面で分かる」）══════
+//   🔴 真実源は `data/evo_models.txt` → `tools/xgear_model_provenance.py` が作る台帳。
+//      C++ に出所をべた書きしない（§5.28）。
+struct FXGearProv
+{
+	FString Key, File, Source, SourceSha, Processed, ProcessedSha, UassetPath, Color;
+	double  Stage = 0.0, Tris = 0.0, Verts = 0.0;
+	float   SpanX = 0.f, SpanY = 0.f, SpanZ = 0.f;   // 🔴 取込を跨いで保たれる量（比で使う）
+	bool    bAdopted = false;
+	bool    bValid = false;
+};
+const FXGearProv& XGearProvOf(const FString& FileName);
+int32 XGearProvN();
+
 // v63（docs/60 §1）: 執行報酬の種別。**下層型つき**で前方宣言する
 //   （UENUM 側が uint8 なので、付けないと UHT 生成ヘッダと食い違って C3433 になる）。
 enum class EXGearKsKind : uint8;
@@ -310,6 +324,14 @@ public:
 	//   🔴 Body の相対位置を書くのは `SetBodyBaseZ` / `ApplyPivotFix` の 2 本だけ。
 	//      Z = 経路ごとの足元規則（呼び手が決める）／ XY = 回転中心の補正（ここが決める）。
 	//      直に `Body->SetRelativeLocation` を書くと、片方の経路だけ補正が消える（§5.28）。
+	// 🔴 v181: 画面に出ている**描画メッシュの実体**を外から読む口（INSPECT の出所表示）。
+	//   Body 自体は protected のまま（HUD に内部を触らせない）。
+	// 🔴 v181: 一致判定は 1 本（ログも画面も同じものを呼ぶ / §5.28）
+	bool ProvMatches(const struct FXGearProv& Pv, float& OutRatioErr, bool& bOutNameOk) const;
+	class UStaticMesh* ShownMesh() const;
+	FString ShownMeshName() const;
+	int32 ShownTris() const;
+	int32 ShownVerts() const;
 	void  SetBodyBaseZ(float Z);        // 足元規則を記録して相対位置を作り直す
 	void  ApplyPivotFix();              // スピン/旋回に追従して水平オフセットを打ち消す
 	void  SamplePivotOrbit(float Dt);   // 軌跡半径の実測（補正の前後で同じ量を測る）

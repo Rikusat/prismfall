@@ -258,8 +258,12 @@ void UXGearTitleScreen::BuildScreen()
 
 	// 🔴 v123: **件数を決め打ちしない**（docs/65 §1.2 / v111 の `Min(7,...)` と同じ型）。
 	//   PRACTICE を足すので 3 → 4 だが、配列長から回して次に足すときも直さなくて済む形にする。
-	static const TCHAR* Labels[] = {TEXT("START"), TEXT("PRACTICE"), TEXT("SETTINGS"),
-	                                TEXT("QUIT")};
+	//   🔴 v181 / docs/68 §0b.1: **INSPECT をタイトルから直接**。
+	//   🔴 基底 `MkButton` が別々に配線できるのは **6 個まで**（index 5 以上は全部 OnBtn5）。
+	//      ここは 5 個なので収まっているが、**7 個目を足すと黙ってクリックが混ざる**。
+	//      足すときは基底の配線を先に増やすこと（v181 で名指しした既知の限界）。
+	static const TCHAR* Labels[] = {TEXT("START"), TEXT("PRACTICE"), TEXT("INSPECT"),
+	                                TEXT("SETTINGS"), TEXT("QUIT")};
 	const int32 NBtn = (int32)UE_ARRAY_COUNT(Labels);
 	for (int32 i = 0; i < NBtn; ++i)
 	{
@@ -281,7 +285,8 @@ void UXGearTitleScreen::OnButton(int32 Idx)
 	// 🔴 v123: 上の Labels[] と**同じ並び**で分岐する（添字を合わせる = docs/56 §3-Q の操作段）
 	if (Idx == 0)      { S->RequestStart(); }
 	else if (Idx == 1) { S->RequestPractice(); }
-	else if (Idx == 2) { S->RequestSettings(); }
+	else if (Idx == 2) { S->RequestInspect(); }    // 🔴 v181 / docs/68 §0b.1
+	else if (Idx == 3) { S->RequestSettings(); }
 	else               { S->RequestQuit(); }
 }
 

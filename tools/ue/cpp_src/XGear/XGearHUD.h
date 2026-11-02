@@ -51,6 +51,24 @@ private:
 	void DrawStore(class AXGearPawn* P);   // v79 docs/63 §5
 	// 🔴 v123 / docs/66 §4: 確認部屋のキルストリーク・ボタン（pt を消費しない）
 	void DrawPracticeBar(class AXGearPawn* P);
+	// ══════ 🔴 v181 / docs/68 §0b: モデル確認コンソール（INSPECT）══════
+	//   一覧 + **出所の常時表示** + 操作列。UMG ではなくここで描く理由:
+	//   基底 `MkButton` は別々に配線できるのが 6 個までで（index 5 以上が全部 OnBtn5）、
+	//   18 件の一覧が作れない。確認部屋の帯・ストアで実証済みの
+	//   「格子 + カーソル当たり判定」を使う（§5.32 = 在るものを使う）。
+	void DrawInspect(class AXGearPawn* P);
+	int32 InspectSel = 0;        // 一覧の選択
+	int32 InspectHover = -1;
+	int32 InspectApplied = -1;   // 🔴 実際に着せた添字（選択 ≠ 適用 を必ず区別する）
+	float InspectLogT = 0.f;
+	float InspectTurnDeg = 0.f;  // ターンテーブル角
+	bool  bInspectAutoTurn = true;
+	int32 InspectMotion = 0;     // 0=静止 1=前進 2=旋回
+	int32 InspectCtlHover = -1;  // 操作列のホバー
+	// 🔴 選ぶ動作は 1 本（人のクリックも検証リグもここを通る）
+	void  InspectPick(class AXGearPawn* P, int32 K, const TCHAR* Why);
+	float InspectRigT = 0.f;
+	int32 InspectRigStep = 0;
 	float PracticeLogT = 0.f;
 	float PracticeFadeK = 0.f;
 	float FramingLogT = 0.f;

@@ -87,6 +87,13 @@ static FAutoConsoleVariableRef CVarXGearShellGoto(
 //   ShellGoto 8 と分けている理由 = ShellGoto は**合成遷移**で、
 //   「ボタンが実際に押せて繋がっている」の証明にならない（docs/40 §0 = 実キー経路）。
 //   §2 の受け入れは**このリグ**で取る。
+// 🔴 v181 / docs/68 §0b: INSPECT の実クリック入口リグ
+static float GXGearInspectEntryTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearInspectEntryTest(
+	TEXT("xgear.InspectEntryTest"), GXGearInspectEntryTest,
+	TEXT("v181/docs68 §0b: TITLE の INSPECT を実クリックする（開始時刻[s]・0=無効）"),
+	ECVF_Cheat);
+
 static float GXGearPracEntryTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearPracEntryTest(
 	TEXT("xgear.PracEntryTest"), GXGearPracEntryTest,
@@ -144,6 +151,7 @@ const TCHAR* AXGearShell::StateName(EXGearShellState S)
 	case EXGearShellState::Title:      return TEXT("TITLE");
 	case EXGearShellState::ModeSelect: return TEXT("MODE_SELECT");
 	case EXGearShellState::Practice:   return TEXT("PRACTICE");
+	case EXGearShellState::Inspect:    return TEXT("INSPECT");
 	case EXGearShellState::Lobby:      return TEXT("LOBBY");
 	case EXGearShellState::GearSelect: return TEXT("GEAR_SELECT");
 	case EXGearShellState::Match:      return TEXT("MATCH");
@@ -613,6 +621,37 @@ void AXGearShell::EnterState(EXGearShellState S)
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[PRACTICE] 確認部屋へ（試合には入らない / セッション時計は保留 = 幕1 の暗さ）"));
 		break;
+	// ══════ 🔴 v181 / docs/68 §0b: INSPECT（モデル確認コンソール）══════
+	//   確認部屋と同じ土台に乗せる（BeginMatch を呼ばない = 時計も幕も進まない）。
+	//   🔴 照明は**試合の設定をそのまま**（docs/68 §3.3「真実源を二重に持たない」）。
+	//      幕の切替は既存の `xgear.PracticeT` を使い、INSPECT 専用の照明を作らない。
+	//   画面（一覧・出所・操作列）は **HUD が描く**。
+	//   🔴 UMG のボタンにしないのは、基底 `MkButton` が**別々に配線できるのが 6 個まで**で
+	//      （index 5 以上が全部 OnBtn5 に落ちる）、18 件の一覧が作れないため。
+	//      確認部屋の帯・ストアで実証済みの「格子 + カーソル当たり判定」を使う（§5.32）。
+	case EXGearShellState::Inspect:
+		HideScreen();
+		SetPawnsFrozen(true);   // 被写体は止めて見る（挙動の再生はコンソール側が駆動する）
+		// 🔴 被写体を**大きく**見る（docs/68 §0b.1）。
+		//   触るのは**カメラの位置と機体の回転だけ**（§3.3「照明は試合の設定のまま」）。
+		//   露出・ライト・ポスプロには一切触れていない。
+		if (GEngine)
+		{
+			GEngine->Exec(GetWorld(), TEXT("xgear.CamPitch -6"));
+			GEngine->Exec(GetWorld(), TEXT("xgear.CamPreset 0"));
+		}
+		if (APlayerController* IPC = GetWorld()->GetFirstPlayerController())
+		{
+			if (APawn* IP = IPC->GetPawn())
+			{
+				IP->SetActorHiddenInGame(false);   // タイトルで隠していたら戻す
+				IPC->SetControlRotation(FRotator(0.f, 0.f, 0.f));
+			}
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[INSPECT] モデル確認コンソールへ（試合にも確認部屋にも入らない"
+		            " / セッション時計は保留 = 幕1 の暗さ / 照明は試合の設定のまま）"));
+		break;
 	default:
 		break;
 	}
@@ -622,6 +661,7 @@ void AXGearShell::ExitState(EXGearShellState S)
 {
 	// v123: 確認部屋を出たら、タイトルの作法どおり凍結へ戻す（EnterState(Title) が再度掛ける）
 	if (S == EXGearShellState::Practice) { SetPawnsFrozen(true); }
+	if (S == EXGearShellState::Inspect) { SetPawnsFrozen(true); }   // 🔴 v181
 	if (S == EXGearShellState::Lobby)
 	{
 		if (XGearSession().IsSearching())
@@ -749,7 +789,9 @@ void AXGearShell::Tick(float Dt)
 	}
 
 	// 実写・目視用の直行（毎 Tick 監視。同じ値のまま置いても Transition が同状態を弾く）
-	if (GXGearShellGoto >= 0 && GXGearShellGoto <= 8)
+	// 🔴 v181: INSPECT（= 9）まで広げた。件数をべた書きしない形が望ましいが、
+	//   ここは enum の添字なので上限だけを enum の最後に合わせる。
+	if (GXGearShellGoto >= 0 && GXGearShellGoto <= int32(EXGearShellState::Inspect))
 	{
 		const EXGearShellState Want = static_cast<EXGearShellState>(GXGearShellGoto);
 		if (Want != State)
@@ -905,6 +947,28 @@ void AXGearShell::Tick(float Dt)
 			       TEXT("[SHELL-RIG] 🔴 TITLE のボタンが %d 個しかない = PRACTICE が無い"), NB);
 		}
 	}
+	// ══════ 🔴 v181 / docs/68 §0b: INSPECT の**実クリック**入口リグ ══════
+	//   `xgear.ShellGoto 9` は**合成遷移**なので「ボタンが繋がっている」の証明にならない
+	//   （docs/40 §0 = 実キー経路）。確認部屋の PracEntryTest と同じ作法で実クリックする。
+	if (GXGearInspectEntryTest > 0.f && !bInspectEntryDone
+	    && GetWorld()->GetTimeSeconds() >= GXGearInspectEntryTest
+	    && State == EXGearShellState::Title && Screen)
+	{
+		bInspectEntryDone = true;
+		const int32 NB = Screen->ButtonCount();
+		if (NB > 2)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SHELL-RIG] TITLE の **INSPECT（ボタン%d / 全%d個）を実クリック**"
+			            "（合成遷移ではない = docs/40 §0 実キー経路）"), 2, NB);
+			Screen->RigClick(2);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("[SHELL-RIG] 🔴 TITLE のボタンが %d 個しかない = INSPECT が無い"), NB);
+		}
+	}
 	if (GXGearShellFocusTest > 0.f && RigPhase < 0 && !bRigDone
 	    && GetWorld()->GetTimeSeconds() >= GXGearShellFocusTest)
 	{
@@ -1038,6 +1102,18 @@ void AXGearShell::EndPlay(const EEndPlayReason::Type R)
 void AXGearShell::RequestStart()    { Transition(EXGearShellState::ModeSelect, TEXT("START")); }
 void AXGearShell::RequestSettings() { Transition(EXGearShellState::Settings, TEXT("SETTINGS")); }
 void AXGearShell::RequestPractice() { Transition(EXGearShellState::Practice, TEXT("PRACTICE")); }
+// 🔴 v181 / docs/68 §0b.1: タイトルから**直接** INSPECT へ（試合にも確認部屋にも入らない）
+void AXGearShell::RequestInspect() { Transition(EXGearShellState::Inspect, TEXT("INSPECT")); }
+// 🔴 v181: 「いま INSPECT か」を引く唯一の口（状態を 2 箇所に持たない / §5.28）
+bool XGearInspectLive(const UWorld* W)
+{
+	if (!W) { return false; }
+	for (TActorIterator<AXGearShell> It(const_cast<UWorld*>(W)); It; ++It)
+	{
+		return It->IsInspectLive();
+	}
+	return false;
+}
 
 void AXGearShell::RequestQuit()
 {
@@ -1071,6 +1147,7 @@ void AXGearShell::RequestBack()
 	case EXGearShellState::GearSelect: Transition(EXGearShellState::Lobby, TEXT("Esc")); break;
 	// 🔴 v123 / docs/66 §2: 確認部屋は **Esc でタイトルへ戻る**（試合には入っていない）。
 	case EXGearShellState::Practice:   Transition(EXGearShellState::Title, TEXT("Esc（確認部屋を出る）")); break;
+	case EXGearShellState::Inspect:    Transition(EXGearShellState::Title, TEXT("Esc（INSPECT を出る）")); break;
 	default: break;   // TITLE / MATCH では何もしない（MATCH は §0a で触らない）
 	}
 }

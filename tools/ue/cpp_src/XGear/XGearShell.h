@@ -48,6 +48,12 @@ enum class EXGearShellState : uint8
 	//   → 幕 1 の暗さが既定になり、**試合と同じレベル・同じライトのまま**になる
 	//     （docs/66 §1「本番と同じ見え」を、作り直さずに**構造で**満たす）。
 	Practice,
+	// ══════ 🔴 v181 / docs/68 §0b: モデル確認コンソール（INSPECT）══════
+	//   Ric「機体の確認を PRACTICE 部屋で行うのは限界がありました」
+	//   **試合にも確認部屋にも入らない**。Practice と同じく `IsSessionHeld()` 真 =
+	//   セッション時計は t=0 で止まる → 幕 1 の暗さが既定（試合と同じライトのまま）。
+	//   🔴 照明を複製しない（docs/68 §3.3）。幕の切替は既存の `xgear.PracticeT` を使う。
+	Inspect,
 };
 
 // モードの registry（docs/53 §3b:「将来の追加が 1 行で済む registry 方式」）
@@ -76,6 +82,9 @@ public:
 	bool IsMatchLive() const { return State == EXGearShellState::Match; }
 	// 🔴 v123: 確認部屋が生きているか（HUD / GameMode が見る）
 	bool IsPracticeLive() const { return State == EXGearShellState::Practice; }
+	// 🔴 v181 / docs/68 §0b: INSPECT（モデル確認コンソール）が開いているか。
+	//   HUD はこの 1 本を見て描く（状態を 2 箇所に持たない / §5.28）。
+	bool IsInspectLive() const { return State == EXGearShellState::Inspect; }
 	bool IsGearSelectState() const { return State == EXGearShellState::GearSelect; }
 	// 🔴 v56 §5（不具合61）: **「機体選択の窓が開いているか」の唯一の判定**。
 	//   これまで HUD・描画・入力の 3 箇所が独立に `GetTimeSeconds() < 8` を持っていた。
@@ -115,7 +124,9 @@ public:
 	void RequestStart();            // TITLE: START
 	void RequestSettings();
 	void RequestPractice();   // v123 / docs/66 §2
-	bool bPracEntryDone = false;         // TITLE: SETTINGS
+	void RequestInspect();    // 🔴 v181 / docs/68 §0b.1（タイトルから直接飛ぶ）
+	bool bPracEntryDone = false;
+	bool bInspectEntryDone = false;   // 🔴 v181: INSPECT 実クリックリグ         // TITLE: SETTINGS
 	void RequestQuit();             // TITLE: QUIT
 	void RequestMode(int32 Idx);    // MODE_SELECT: カード選択
 	void RequestBack();             // Esc / 戻る

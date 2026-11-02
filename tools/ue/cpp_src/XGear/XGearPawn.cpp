@@ -1,5 +1,6 @@
 #include "GameFramework/PlayerInput.h"
 #include "XGearPawn.h"
+#include "Algo/Sort.h"
 #include "Engine/ObjectLibrary.h"   // 🔴 v174: 名前に依存せずフォルダから拾う
 #include "Engine/StaticMesh.h"
 #include "StaticMeshResources.h"    // 🔴 v178 §1a: 面積重み重心を描画データから測る
@@ -943,6 +944,80 @@ bool XGearEvoCandImported(int32 i)
 	return XGearEvoCands().IsValidIndex(i)
 	       && XGearEvoFindMesh(XGearEvoCands()[i].File) != nullptr;
 }
+
+// ══════════ 🔴 v181: モデルの**出所台帳**（docs/68 §0b）══════════
+//   Ric: 「そもそも参照先フォルダパスから呼び出しているかもわからない」
+//   → 画面に「**何を見ているか**」を出すための読み口。
+//   🔴 真実源を二重に持たない（§5.28）: 台帳は `tools/xgear_model_provenance.py` が
+//      **登録簿から毎回作り直す**。ここは読むだけで、C++ に出所をべた書きしない。
+const FXGearProv& XGearProvOf(const FString& FileName)
+{
+	static TMap<FString, FXGearProv> Map;
+	static FXGearProv Empty;
+	static bool bLoaded = false;
+	if (!bLoaded)
+	{
+		bLoaded = true;
+		// 🔴 形式は他の登録簿と同じ**パイプ区切り**（JSON にすると Json モジュール依存が増え、
+		//   実際にリンクで落ちた）。在る形式に合わせる = §5.32。
+		TArray<FString> Lines;
+		const FString Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/model_provenance.txt");
+		if (!FFileHelper::LoadFileToStringArray(Lines, *Path))
+		{
+			// 🔴 黙って空で続けない。出所が出せないことを言う（docs/13 §12）
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PROV] 🔴 出所台帳が無い: %s"
+			            " — `py -3 tools/xgear_model_provenance.py` を回すこと。"
+			            "**出所は「不明」と表示する**（黙って空欄にしない）"), *Path);
+			return Empty;
+		}
+		for (const FString& Raw : Lines)
+		{
+			const FString L = Raw.TrimStartAndEnd();
+			if (L.IsEmpty() || L.StartsWith(TEXT("#"))) { continue; }
+			TArray<FString> F;
+			L.ParseIntoArray(F, TEXT("|"), false);
+			if (F.Num() < 11) { continue; }
+			FXGearProv P;
+			P.Key          = F[0].TrimStartAndEnd();
+			P.File         = F[1].TrimStartAndEnd();
+			P.bAdopted     = F[2].TrimStartAndEnd() == TEXT("1");
+			P.Stage        = FCString::Atod(*F[3]);
+			P.Tris         = FCString::Atod(*F[4]);
+			P.Verts        = FCString::Atod(*F[5]);
+			P.SourceSha    = F[6].TrimStartAndEnd();
+			P.ProcessedSha = F[7].TrimStartAndEnd();
+			P.Source       = F[8].TrimStartAndEnd();
+			P.Processed    = F[9].TrimStartAndEnd();
+			P.UassetPath   = F[10].TrimStartAndEnd();
+			if (F.Num() >= 14)
+			{
+				P.SpanX = FCString::Atof(*F[11]);
+				P.SpanY = FCString::Atof(*F[12]);
+				P.SpanZ = FCString::Atof(*F[13]);
+			}
+			if (P.Processed == TEXT("-")) { P.Processed.Empty(); }
+			if (P.ProcessedSha == TEXT("-")) { P.ProcessedSha.Empty(); }
+			if (P.Source == TEXT("-")) { P.Source.Empty(); }
+			P.bValid = true;
+			Map.Add(P.Key, P);
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PROV] 出所台帳を読んだ: **%d 件**（真実源 = data/evo_models.txt）"),
+		       Map.Num());
+	}
+	FString Key = FileName;
+	Key.RemoveFromEnd(TEXT(".glb"));
+	Key = Key.ToUpper().Replace(TEXT("-"), TEXT("_"));
+	if (const FXGearProv* H = Map.Find(Key)) { return *H; }
+	return Empty;
+}
+int32 XGearProvN()
+{
+	// 台帳を読ませてから件数を返す（読む前に 0 を返して「空」と誤読させない）
+	XGearProvOf(TEXT("__warm__"));
+	return XGearEvoCandN();
+}
 // 🔴 v173: 構造体を跨いで共有しない（翻訳単位ローカルのまま）。必要な値だけ関数で出す。
 FString XGearEvoCandFile(int32 i)
 { return XGearEvoCands().IsValidIndex(i) ? XGearEvoCands()[i].File : FString(); }
@@ -953,7 +1028,23 @@ int32 XGearEvoCandStage(int32 i)
 bool XGearEvoCandAdopted(int32 i)
 { return XGearEvoCands().IsValidIndex(i) && XGearEvoCands()[i].bAdopted; }
 
-int32 XGearPracExtraN() { return 7 + XGearEvoCandN(); }   // 🔴 v173: 候補ボタンを足す   // 亜空間 / 中ボス / ルナ / 銀金 / 9機 / 噴出 / 散布
+// ══════ 🔴 v181 / docs/68 §0b.1: 確認部屋から**機体の確認を外した** ══════
+//   Ric「機体の確認を PRACTICE 部屋で行うのは限界がありました」
+//   → 候補の着せ替えボタン（v173 で足した分）は **INSPECT へ移した**。
+//     部屋はキルストリーク・PE・ボスに専念する。
+//   🔴 **登録簿は残す**（消さない）。INSPECT が同じ登録簿を読む。
+//   🔴 列挙してから外した（何を外したかを言わずに消さない / docs/13 §12）:
+//     外した = 候補ボタン **XGearEvoCandN() 件**（起動時に [PRAC-DROP] で名前を出す）
+//     残した = 亜空間 / 中ボス / ルナ / 金SENTRYと通常PE / 9機 / 噴出 / 散布 の **7 件**
+//   🔴 `xgear.PracEvoButtons 1` で戻せる（資産もコードも消していない = docs/70 の作法）。
+int32 GXGearPracEvoButtons = 0;
+static FAutoConsoleVariableRef CVarXGearPracEvoButtons(
+	TEXT("xgear.PracEvoButtons"), GXGearPracEvoButtons,
+	TEXT("v181: 確認部屋に候補の着せ替えボタンを出す（0=出さない〔既定・INSPECT へ移設〕/ 1=v180 まで）"));
+int32 XGearPracExtraN()
+{
+	return 7 + ((GXGearPracEvoButtons != 0) ? XGearEvoCandN() : 0);
+}
 
 const TCHAR* XGearPracExtraName(int32 E)
 {
@@ -1088,6 +1179,23 @@ void XGearPracAuditProbes(const AXGearPawn* P)
 	       XGearPracItemN(), Blind.Num(),
 	       Blind.Num() ? TEXT(" 🔴 ") : TEXT(" ✅"),
 	       Blind.Num() ? *FString::Join(Blind, TEXT("・")) : TEXT(""));
+
+	// 🔴 v181: 確認部屋から**外したもの**を名指しで出す（黙って消さない / docs/13 §12）
+	{
+		extern int32 GXGearPracEvoButtons;
+		extern int32 XGearEvoCandN();
+		extern FString XGearEvoCandFile(int32);
+		TArray<FString> Dropped;
+		if (GXGearPracEvoButtons == 0)
+		{
+			for (int32 i = 0; i < XGearEvoCandN(); ++i) { Dropped.Add(XGearEvoCandFile(i)); }
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRAC-DROP] 確認部屋から外した候補ボタン **%d 件**（INSPECT へ移設 / "
+		            "登録簿は残す / `xgear.PracEvoButtons 1` で戻る）: %s"),
+		       Dropped.Num(),
+		       Dropped.Num() ? *FString::Join(Dropped, TEXT("・")) : TEXT("（無し = 戻してある）"));
+	}
 
 	// ══════ 🔴 v179 §2b: 取込済み / 未取込を**起動時に名指しで**出す ══════
 	//   probe の第 3 条件 = 「押したら**どちらかが必ず読める**」。
@@ -9111,13 +9219,79 @@ bool AXGearPawn::ApplyEvoModel(const FString& FileName, const FString& Color)
 		       *Key, *FileName, *Color);
 		// 🔴 v179 §2b: **画面にも出す**。ログだけでは Ric の前で「何も起きない」になる。
 		// 🔴 画面のテキストに絵文字を使わない（小フォントに無く豆腐になる = 上の註）
-		EvoNoticeText = FString::Printf(TEXT("[未取込] %s は取り込まれていません"), *FileName);
+		// ══════ 🔴 v181 §(c): **失敗したとき画面に何が残っているか**を言う ══════
+		//   Ric の所見「infinity3 → leviathan」の正体はここである可能性が高い。
+		//   差し替えに失敗すると**前のモデルがそのまま残る**ので、
+		//   押した名前（infinity3）と画面のもの（直前に着た leviathan）が食い違う。
+		//   🔴 推測で終わらせない。**画面に残っているメッシュの実名**をログと画面に出す。
+		const FString StillOn = ShownMeshName();
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PROV-MATCH] 要求 **%s** → 🔴 **未取込のため差し替わらず**、"
+		            "画面には **%s** が残っている ｜ "
+		            "= 押した名前と画面のものが食い違う（v181 §(c) の正体）"),
+		       *FileName, *StillOn);
+		EvoNoticeText = FString::Printf(
+			TEXT("[未取込] %s は取り込まれていません（画面は %s のまま）"),
+			*FileName, *StillOn);
 		EvoNoticeT = V179::NoticeSec;
 		NotifyReject(TEXT("EVO"), 0, TEXT("未取込"));
 		return false;
 	}
 	EvoNoticeText = FString::Printf(TEXT("着せ替え: %s"), *FileName);
 	EvoNoticeT = V179::NoticeSec;
+	// ══════ 🔴 v181 §(b): **一致検査** — 画面に出たものが登録簿の指すファイルか ══════
+	//   sha256 は glb の同一性を示すが、**uasset から glb の sha は再計算できない**。
+	//   そこで 2 層で言う:
+	//     層① 台帳の sha256（登録簿が指すファイルの同一性。Python が実測）
+	//     層② 画面のメッシュが**その glb 由来か**
+	//
+	//   🔴 層② の指標として **tris を使うのは誤りだった**（v181 で実測して捨てた）:
+	//      取込（Nanite / LOD / 溶接）が三角形数を**変える**。12/12 すべてで減っており
+	//      （比 0.49〜0.89）、既知の正しい組でも必ず落ちる = 同一性ではなく
+	//      **取込の挙動**を測っていた。落ち続ける検査は信用を失う（CLAUDE.md §6）。
+	//      → 取込を跨いで保たれる量に替える:
+	//        (a) **uasset 名 = `<KEY>_ai`**（取込が glb のファイル名から作る = 由来の直接の証拠）
+	//        (b) **バウンズの比**（スケール不変。取込で x:y:z の比は変わらない）
+	//      tris は**情報として併記**する（隠さない。取込の減り方が分かる）。
+	{
+		const FXGearProv& Pv = XGearProvOf(FileName);
+		const int32 UTris = M->GetNumTriangles(0);
+		const int32 UVerts = M->GetNumVertices(0);
+		const FString WantName = Pv.bValid ? (Pv.Key + TEXT("_ai")) : FString();
+		const bool bNameOk = Pv.bValid && M->GetName().Equals(WantName, ESearchCase::IgnoreCase);
+		// バウンズ比（長辺で正規化して比較）
+		const FVector E3 = M->GetBounds().BoxExtent * 2.f;
+		const float UMax = FMath::Max3(E3.X, E3.Y, E3.Z);
+		const FVector PSpan(Pv.SpanX, Pv.SpanY, Pv.SpanZ);
+		const float PMax = FMath::Max3(PSpan.X, PSpan.Y, PSpan.Z);
+		float RatioErr = -1.f;
+		if (UMax > KINDA_SMALL_NUMBER && PMax > KINDA_SMALL_NUMBER)
+		{
+			// 🔴 軸は conform で入れ替わる（y-up 化）ので、**ソートした比**で比べる。
+			float U[3] = { E3.X / UMax, E3.Y / UMax, E3.Z / UMax };
+			float Q[3] = { PSpan.X / PMax, PSpan.Y / PMax, PSpan.Z / PMax };
+			Algo::Sort(U); Algo::Sort(Q);
+			RatioErr = FMath::Max3(FMath::Abs(U[0] - Q[0]), FMath::Abs(U[1] - Q[1]),
+			                       FMath::Abs(U[2] - Q[2]));
+		}
+		const bool bShapeOk = (RatioErr >= 0.f && RatioErr <= 0.05f);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PROV-MATCH] 要求 **%s** → 画面のメッシュ **%s**（期待 %s）｜ 台帳 %s"
+		            " ｜ sha256(原本) %s ｜ 名前 %s ｜ バウンズ比 誤差 %.3f %s"
+		            " ｜ tris 台帳 %.0f / uasset %d（取込で ×%.2f）"
+		            " ｜ verts 台帳 %.0f / uasset %d ｜ %s"),
+		       *FileName, *M->GetName(), Pv.bValid ? *WantName : TEXT("—"),
+		       Pv.bValid ? *Pv.Key : TEXT("🔴 台帳に無い"),
+		       Pv.bValid ? *Pv.SourceSha.Left(16) : TEXT("—"),
+		       bNameOk ? TEXT("OK") : TEXT("🔴 NG"),
+		       RatioErr, bShapeOk ? TEXT("OK") : TEXT("🔴 NG"),
+		       Pv.Tris, UTris, Pv.Tris > 0.0 ? double(UTris) / Pv.Tris : 0.0,
+		       Pv.Verts, UVerts,
+		       !Pv.bValid ? TEXT("🔴 **未測定**（台帳が無いので一致を言えない）")
+		                  : ((bNameOk && bShapeOk)
+		                         ? TEXT("✅ 一致（この glb から来たメッシュが出ている）")
+		                         : TEXT("🔴 **FAIL 不一致** = 別のメッシュを描いている")));
+	}
 	if (!Body) { return false; }
 	Body->SetStaticMesh(M);
 
@@ -9251,6 +9425,39 @@ float XGearOmegaThrK(float Throttle)
 	const float T = FMath::Min(1.f, FMath::Abs(Throttle));
 	return FMath::Max(GXGearOmegaFloor, FMath::Pow(T, FMath::Max(0.01f, GXGearOmegaPow)));
 }
+
+// 🔴 v181: **一致の判定はこの 1 本**（[PROV-MATCH] ログも INSPECT の画面も同じものを呼ぶ）。
+//   v181 の途中で、ログだけ新しい指標に直して**画面が古い指標のまま**になった（§5.28 を自分で踏んだ）。
+//   指標 = ① uasset 名 = <KEY>_ai ② バウンズ比（ソート済み・スケール不変）。
+//   🔴 tris は使わない（取込が ×0.49〜0.89 に変える = 同一性ではなく取込を測ってしまう）。
+bool AXGearPawn::ProvMatches(const FXGearProv& Pv, float& OutRatioErr, bool& bOutNameOk) const
+{
+	OutRatioErr = -1.f;
+	bOutNameOk = false;
+	const UStaticMesh* M = ShownMesh();
+	if (!Pv.bValid || !M) { return false; }
+	bOutNameOk = M->GetName().Equals(Pv.Key + TEXT("_ai"), ESearchCase::IgnoreCase);
+	const FVector E3 = M->GetBounds().BoxExtent * 2.f;
+	const float UMax = FMath::Max3(E3.X, E3.Y, E3.Z);
+	const FVector PSpan(Pv.SpanX, Pv.SpanY, Pv.SpanZ);
+	const float PMax = FMath::Max3(PSpan.X, PSpan.Y, PSpan.Z);
+	if (UMax <= KINDA_SMALL_NUMBER || PMax <= KINDA_SMALL_NUMBER) { return false; }
+	float U[3] = { E3.X / UMax, E3.Y / UMax, E3.Z / UMax };
+	float Q[3] = { PSpan.X / PMax, PSpan.Y / PMax, PSpan.Z / PMax };
+	Algo::Sort(U); Algo::Sort(Q);
+	OutRatioErr = FMath::Max3(FMath::Abs(U[0] - Q[0]), FMath::Abs(U[1] - Q[1]),
+	                          FMath::Abs(U[2] - Q[2]));
+	return bOutNameOk && OutRatioErr <= 0.05f;
+}
+
+// 🔴 v181: 出所表示のための読み口（描画メッシュの実体）。
+UStaticMesh* AXGearPawn::ShownMesh() const { return Body ? Body->GetStaticMesh() : nullptr; }
+FString AXGearPawn::ShownMeshName() const
+{ const UStaticMesh* M = ShownMesh(); return M ? M->GetName() : FString(TEXT("(メッシュ無し)")); }
+int32 AXGearPawn::ShownTris() const
+{ const UStaticMesh* M = ShownMesh(); return M ? M->GetNumTriangles(0) : -1; }
+int32 AXGearPawn::ShownVerts() const
+{ const UStaticMesh* M = ShownMesh(); return M ? M->GetNumVertices(0) : -1; }
 
 void AXGearPawn::SetBodyBaseZ(float Z)
 {
@@ -9388,7 +9595,27 @@ void AXGearPawn::ApplyProfile(int32 Idx, const TCHAR* Why)
 		}
 	}
 	// 🔴 v44 §5: 見た目=性能 — profile 行 i ↔ 実寸ランク i の機体キーを**結合**（リグの機体固定中は従来）
+	// ══════ 🔴 v181 §(c): **ここが「押した名前と画面のものが食い違う」の正体** ══════
+	//   実測（INSPECT の実写とログ）:
+	//     06:54:56 [EVO-SWAP] 差し替え DISASTAR3_SLP_ai   ← 着せ替えは成功している
+	//     06:54:58 [GEAR] GM_EVO_01 …                      ← 2 秒後に**上書きされた**
+	//   経路 = ApplyProfile → v44 §5（GearModelKey != 実寸ランクのキー）→ SetGearModel
+	//          → ApplyGearMesh → Body のメッシュが profile 既定へ戻る。
+	//   🔴 これは**未取込かどうかと無関係**で、EVO の着せ替え**全件**に起きる。
+	//      Ric の「infinity3 → leviathan」も、この上書きで説明がつく。
+	//   処置（本版は INSPECT の中だけ）: 見ている間は上書きしない。
+	//   🔴 試合側の挙動には触れていない（v44 §5 はそのまま）。
+	//      試合中にも同じ上書きが起きるかは**別途測る**（v182 へ明示的に送る）。
 	{
+		extern bool XGearInspectLive(const UWorld*);
+		if (XGearInspectLive(GetWorld()))
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PROV-MATCH] INSPECT 中なので v44 §5 の機体キー再適用を**見送った**"
+			            "（見ているモデルを上書きしない / 試合側は不変）"));
+		}
+		else
+		{
 		extern int32 GXGearPinGearKey;
 		if (GXGearPinGearKey < 0)
 		{
@@ -9398,6 +9625,7 @@ void AXGearPawn::ApplyProfile(int32 Idx, const TCHAR* Why)
 			{
 				SetGearModel(MKey);
 			}
+		}
 		}
 	}
 	UE_LOG(LogTemp, Warning,

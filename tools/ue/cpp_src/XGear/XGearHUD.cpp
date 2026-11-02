@@ -1281,7 +1281,9 @@ void AXGearHUD::DrawHUD()
 				// 🔴 v123 / docs/66: 確認部屋では**試合 HUD をそのまま出す**。
 				//   見えを別物にしたら「ここで読めて試合で読めない」を作ってしまう
 				//   （docs/56 §1k / docs/66 §1）。HUD も含めて**本番と同じ**にする。
-				if (!Sh->IsMatchLive() && !Sh->IsPracticeLive())
+				// 🔴 v181 / docs/68 §0b: INSPECT も通す（ここで弾くと console が描けない）。
+				//   ただし INSPECT では**試合 HUD を重ねない**（下で console だけ描いて返す）。
+				if (!Sh->IsMatchLive() && !Sh->IsPracticeLive() && !Sh->IsInspectLive())
 				{
 					return;
 				}
@@ -1535,6 +1537,17 @@ void AXGearHUD::DrawHUD()
 		}
 	}
 
+	// 🔴 v181 docs/68 §0b: モデル確認コンソール。
+	//   INSPECT のときは**これだけ**描いて返す（試合 HUD を重ねると細部が見えない）。
+	{
+		const AXGearF1GameMode* IGM = AXGearF1GameMode::Get(GetWorld());
+		const AXGearShell* ISh = IGM ? IGM->Shell() : nullptr;
+		if (ISh && ISh->IsInspectLive())
+		{
+			DrawInspect(P);
+			return;
+		}
+	}
 	DrawPracticeBar(P);  // 🔴 v123 docs/66 §4: 確認部屋のキルストリーク・ボタン
 	DrawStore(P);        // 🔴 v79 docs/63 §5: ストア（B で開閉・時間は止めない）
 	DrawCaptureBanner(this, Canvas, P);   // 🔴 v72: 通常経路でも描く（C-24 の是正）
@@ -1789,6 +1802,358 @@ void AXGearHUD::DrawStageList()
 		       Rows.Num(), G.Pages, G.Cols, G.Rows, G.PerPage, GXGearStageListN,
 		       (G.Pages >= 1 && G.Count <= G.PerPage) ? TEXT("✅ 器が追随")
 		                                              : TEXT("🔴 器が追随していない"));
+	}
+}
+
+// ══════════════ 🔴 v181 / docs/68 §0b: モデル確認コンソール（INSPECT）══════════════
+//
+//   Ric:「機体の確認を PRACTICE 部屋で行うのは限界がありました。
+//         簡単に 3D モデルの挙動や細部を確認できるコンソールを作成してください」
+//   Ric:「そもそも参照先フォルダパスから呼び出しているかもわからない」
+//
+//   🔴 **本画面の主たる成果物は「出所の常時表示」である。**
+//      フルパス / sha256 / tris / 取込状態 / 段 が、見ている間ずっと読めること。
+//
+//   不変条:
+//   - 🔴 §5.28 真実源を二重に持たない。登録簿（data/evo_models.txt）が唯一の真実で、
+//        ここは**読むだけ**。件数も出所も登録簿 → 出所台帳から引く（べた書きしない）。
+//   - 🔴 §5.32 在るものを使う: 着せ替えは `ApplyEvoModel`、幕は `xgear.PracticeT`、
+//        格子は `XGearLayoutGrid`。二つ目を作らない。
+//   - 🔴 黙って別のものを出さない: 未取込は「未取込」と出し、**画面に残っているメッシュ名**も出す。
+//   - 🔴 UI の文言に絵文字を入れない（v179 で豆腐になった）。
+// 🔴 v181: **選ぶ動作はこの 1 本**（人のクリックも検証リグもここを通る / §5.28）。
+//   選択（見るもの）と適用（着せたもの）を**別々に記録**する。
+//   混ぜると「選んだ名前」と「画面のもの」が食い違っていても気づけない（= Ric の所見の正体）。
+float GXGearInspectTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearInspectTest(
+	TEXT("xgear.InspectTest"), GXGearInspectTest,
+	TEXT("v181: INSPECT の一覧を順に選ぶ検証リグ（開始時刻[s]・0=無効）"));
+
+void AXGearHUD::InspectPick(AXGearPawn* P, int32 K, const TCHAR* Why)
+{
+	extern FString XGearEvoCandFile(int32);
+	if (!P) { return; }
+	InspectSel = K;
+	const FString F = XGearEvoCandFile(K);
+	const bool bOk = P->ApplyEvoModel(F, TEXT("INSPECT"));
+	// 🔴 失敗したら **適用中の添字を更新しない**（画面は前のままなので、そう記録する）
+	if (bOk) { InspectApplied = K; }
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[INSPECT] 選択 %d **%s**（%s）→ 適用 %s ｜ 適用中の添字 %d ｜ 画面 **%s**"),
+	       K, *F, Why, bOk ? TEXT("成功") : TEXT("🔴 失敗（未取込）"),
+	       InspectApplied, *P->ShownMeshName());
+}
+
+void AXGearHUD::DrawInspect(AXGearPawn* P)
+{
+	using namespace XGearTuning;
+	if (!P || !Canvas) { return; }
+	const AXGearF1GameMode* GM = AXGearF1GameMode::Get(GetWorld());
+	const AXGearShell* Sh = GM ? GM->Shell() : nullptr;
+	if (!Sh || !Sh->IsInspectLive())
+	{
+		InspectHover = -1;
+		InspectCtlHover = -1;
+		return;
+	}
+	extern float XGearPracticeLightT();
+	extern int32 XGearEvoCandN();
+	extern FString XGearEvoCandFile(int32);
+	extern bool XGearEvoCandImported(int32);
+	extern bool XGearEvoCandAdopted(int32);
+	extern int32 XGearEvoCandStage(int32);
+
+	const float SW = Canvas->SizeX, SH = Canvas->SizeY;
+	UFont* FS = GEngine->GetSmallFont();
+	UFont* FM = GEngine->GetMediumFont();
+	const float Dt = GetWorld()->GetDeltaSeconds();
+
+	// 🔴 件数は登録簿から。合成 N（xgear.StoreSynthN）でも壊れないこと（docs/65 §1.2）
+	const int32 NReal = FMath::Max(1, XGearEvoCandN());
+	const int32 Synth = XGearStoreSynthN();
+	const int32 N = (Synth > 0) ? Synth : NReal;
+
+	// ---- 見出し ---------------------------------------------------------------
+	DrawRect(FLinearColor(FColor(6, 9, 14, 190)), 0.f, 0.f, SW, SH * 0.085f);
+	DrawText(TEXT("INSPECT - モデル確認コンソール"), FLinearColor(FColor(150, 215, 255)),
+	         SW * 0.016f, SH * 0.016f, FM);
+	DrawText(TEXT("左: 一覧をクリック / 上: 幕と段と挙動 / 右: 出所（Esc でタイトルへ）"),
+	         FLinearColor(FColor(130, 160, 196)), SW * 0.016f, SH * 0.050f, FS);
+
+	// ---- カーソル -------------------------------------------------------------
+	float MsX = -1.f, MsY = -1.f;
+	bool bMouse = false;
+	bool bClick = false;
+	if (APlayerController* MPC = Cast<APlayerController>(P->GetController()))
+	{
+		bMouse = P->GetAimScreenPos(MPC, MsX, MsY);
+		if (GXGearStoreHoverX > 0.f && GXGearStoreHoverY > 0.f)
+		{
+			MsX = SW * GXGearStoreHoverX; MsY = SH * GXGearStoreHoverY; bMouse = true;
+		}
+		bClick = MPC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
+	}
+	InspectHover = -1;
+	InspectCtlHover = -1;
+
+	// ---- 操作列（幕 / 段 / 挙動 / 回転）----------------------------------------
+	//   🔴 幕は既存の `xgear.PracticeT` を動かすだけ（照明を複製しない / docs/68 §3.3）
+	struct FCtl { const TCHAR* Label; int32 Id; };
+	static const FCtl Ctls[] = {
+		{ TEXT("幕1 (暗)"),   0 }, { TEXT("王の刻 (明)"), 1 },
+		{ TEXT("段1"),        2 }, { TEXT("段2"),         3 }, { TEXT("段3"), 4 },
+		{ TEXT("静止"),       5 }, { TEXT("前進"),        6 }, { TEXT("旋回"), 7 },
+		{ TEXT("回転 自動/手動"), 8 },
+	};
+	const int32 NCtl = (int32)UE_ARRAY_COUNT(Ctls);
+	{
+		const float CW = SW * 0.085f, CH = SH * 0.040f;
+		const float CX0 = SW * 0.300f, CY0 = SH * 0.012f;
+		for (int32 i = 0; i < NCtl; ++i)
+		{
+			const float cx = CX0 + CW * float(i % 5);
+			const float cy = CY0 + CH * 1.15f * float(i / 5);
+			const bool bHov = bMouse && MsX >= cx && MsX <= cx + CW - 4.f
+			                  && MsY >= cy && MsY <= cy + CH - 4.f;
+			if (bHov) { InspectCtlHover = i; }
+			DrawRect(FLinearColor(FColor(14, 20, 32, bHov ? 235 : 170)), cx, cy, CW - 4.f, CH - 4.f);
+			DrawFrameLine(cx, cy, CW - 4.f, CH - 4.f,
+			              bHov ? FColor(235, 245, 255) : CyanC(), bHov ? 1.f : 0.35f);
+			float tw = 0.f, th = 0.f;
+			GetTextSize(Ctls[i].Label, tw, th, FS);
+			const float sc = FMath::Max(0.55f, FMath::Min(1.f, (CW - 14.f) / FMath::Max(1.f, tw)));
+			DrawText(Ctls[i].Label,
+			         FLinearColor(bHov ? FColor(255, 240, 190) : FColor(186, 202, 226)),
+			         cx + 7.f, cy + (CH - 4.f - th * sc) * 0.5f, FS, sc);
+			if (bHov && bClick)
+			{
+				switch (Ctls[i].Id)
+				{
+				case 0: case 1:
+					if (GEngine)
+					{
+						GEngine->Exec(GetWorld(), Ctls[i].Id == 0 ? TEXT("xgear.PracticeT 0")
+						                                          : TEXT("xgear.PracticeT 300"));
+					}
+					UE_LOG(LogTemp, Warning, TEXT("[INSPECT] 幕を切替: %s"), Ctls[i].Label);
+					break;
+				case 2: case 3: case 4:
+				{
+					// 🔴 段の切替も既存の入れ替え機構を通す（2 つ作らない）
+					const int32 Want = Ctls[i].Id - 1;
+					const FVector Z0 = P->GetActorLocation();
+					const FRotator R0 = P->GetActorRotation();
+					P->EvoStage = Want;
+					const FString F = XGearEvoCandFile(FMath::Clamp(InspectSel, 0, NReal - 1));
+					const bool bOk = P->ApplyEvoModel(F, TEXT("INSPECT"));
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[INSPECT] 段 %d へ（%s）｜ z %.1f→%.1f（Δ%+.1f）"
+					            " 回転 Δ(%.1f, %.1f) ｜ %s"),
+					       Want, *F, Z0.Z, P->GetActorLocation().Z,
+					       P->GetActorLocation().Z - Z0.Z,
+					       P->GetActorRotation().Pitch - R0.Pitch,
+					       P->GetActorRotation().Roll - R0.Roll,
+					       !bOk ? TEXT("🔴 未測定（差し替えが起きていない）")
+					            : ((FMath::Abs(P->GetActorLocation().Z - Z0.Z) < 1.f)
+					                   ? TEXT("✅ 飛ばない・沈まない・回らない")
+					                   : TEXT("🔴 FAIL 入れ替えで動いた")));
+					break;
+				}
+				case 5: case 6: case 7:
+					InspectMotion = Ctls[i].Id - 5;
+					UE_LOG(LogTemp, Warning, TEXT("[INSPECT] 挙動: %s"), Ctls[i].Label);
+					break;
+				default:
+					bInspectAutoTurn = !bInspectAutoTurn;
+					UE_LOG(LogTemp, Warning, TEXT("[INSPECT] 回転 = %s"),
+					       bInspectAutoTurn ? TEXT("自動") : TEXT("手動"));
+					break;
+				}
+			}
+		}
+	}
+
+	// ---- 左: 一覧（登録簿の全件。採用 / 候補 / 未取込 の区別つき）----------------
+	const float BX = SW * 0.014f, BY = SH * 0.105f;
+	const float BW = SW * 0.260f, BH = SH * 0.840f;
+	const float CellH = SH * 0.042f, CellW = SW * 0.260f;
+	const int32 RowsFit = FMath::Max(1, FMath::FloorToInt(BH / FMath::Max(1.f, CellH)));
+	const int32 ColsNeed = FMath::Max(1, FMath::DivideAndRoundUp(N, RowsFit));
+	const FXGearGrid G = XGearLayoutGrid(N, CellW * float(ColsNeed), BH, CellW, CellH,
+	                                     InspectSel);
+	for (int32 s = 0; s < G.Count; ++s)
+	{
+		const int32 Idx = G.First + s;
+		const int32 K = Idx % NReal;
+		float CX = 0.f, CY = 0.f;
+		G.Cell(s, BX, BY, CX, CY);
+		const bool bHov = bMouse && MsX >= CX && MsX <= CX + G.CW
+		                  && MsY >= CY && MsY <= CY + G.CH;
+		if (bHov) { InspectHover = K; }
+		const bool bSel = (K == InspectSel);
+		const bool bImp = XGearEvoCandImported(K);
+		const bool bAdp = XGearEvoCandAdopted(K);
+		DrawRect(FLinearColor(FColor(14, 20, 32, bSel ? 240 : (bHov ? 215 : 165))),
+		         CX + 2.f, CY + 2.f, G.CW - 6.f, G.CH - 5.f);
+		DrawFrameLine(CX + 2.f, CY + 2.f, G.CW - 6.f, G.CH - 5.f,
+		              bSel ? FColor(255, 232, 150)
+		                   : (bHov ? FColor(235, 245, 255) : CyanC()),
+		              bSel ? 1.f : (bHov ? 0.8f : 0.3f));
+		// 🔴 ラベルは落とさない（v178 §2）。入らなければ縮める。絵文字は入れない。
+		const FString Nm = FString::Printf(TEXT("%s %s%s"),
+		                                   bAdp ? TEXT("[採用]") : TEXT("[候補]"),
+		                                   *XGearEvoCandFile(K),
+		                                   bImp ? TEXT("") : TEXT(" [未取込]"));
+		float tw = 0.f, th = 0.f;
+		GetTextSize(Nm, tw, th, FS);
+		const float Avail = G.CW - 18.f;
+		const float sc = FMath::Max(0.55f, FMath::Min(1.f, Avail / FMath::Max(1.f, tw)));
+		DrawText(Nm,
+		         FLinearColor(!bImp ? FColor(235, 150, 150)
+		                            : (bSel ? FColor(255, 240, 190) : FColor(182, 198, 222))),
+		         CX + 9.f, CY + (G.CH - 5.f - th * sc) * 0.5f, FS, sc);
+		if (bHov && bClick) { InspectPick(P, K, TEXT("クリック")); }
+	}
+
+	// ---- 右: 🔴 出所の常時表示（本版の主たる成果物）-----------------------------
+	{
+		const float PX = SW * 0.620f, PY = SH * 0.105f;
+		const float PW = SW * 0.366f, PH = SH * 0.520f;
+		DrawRect(FLinearColor(FColor(8, 12, 18, 215)), PX, PY, PW, PH);
+		DrawFrameLine(PX, PY, PW, PH, CyanC(), 0.5f);
+		DrawText(TEXT("出所（この画面に出ているモデルの素性）"),
+		         FLinearColor(FColor(150, 215, 255)), PX + 12.f, PY + 10.f, FS);
+
+		const int32 ShowIdx = (InspectApplied >= 0) ? InspectApplied : InspectSel;
+		const FString File = XGearEvoCandFile(FMath::Clamp(ShowIdx, 0, NReal - 1));
+		const FXGearProv& Pv = XGearProvOf(File);
+		const int32 UTris = P->ShownTris();
+		const int32 UVerts = P->ShownVerts();
+		// 🔴 判定は pawn 側の 1 本を呼ぶ（画面とログで指標がずれない / §5.28）
+		float RatioErr = -1.f; bool bNameOk = false;
+		const bool bGeomOk = P->ProvMatches(Pv, RatioErr, bNameOk);
+
+		TArray<FString> L;
+		L.Add(FString::Printf(TEXT("選択 : %s"), *File));
+		L.Add(FString::Printf(TEXT("適用 : %s"),
+		                      (InspectApplied >= 0)
+		                          ? *XGearEvoCandFile(InspectApplied)
+		                          : TEXT("(まだ着せていない)")));
+		L.Add(FString::Printf(TEXT("キー : %s"), Pv.bValid ? *Pv.Key : TEXT("(台帳に無い)")));
+		L.Add(FString::Printf(TEXT("原本 : %s"),
+		                      Pv.Source.IsEmpty() ? TEXT("(不明)") : *Pv.Source));
+		L.Add(FString::Printf(TEXT("sha256(原本) : %s"),
+		                      Pv.SourceSha.IsEmpty() ? TEXT("(不明)") : *Pv.SourceSha.Left(32)));
+		L.Add(FString::Printf(TEXT("            %s"),
+		                      Pv.SourceSha.Len() > 32 ? *Pv.SourceSha.Mid(32) : TEXT("")));
+		L.Add(FString::Printf(TEXT("取込 glb : %s"),
+		                      Pv.Processed.IsEmpty() ? TEXT("[未取込]") : *Pv.Processed));
+		L.Add(FString::Printf(TEXT("uasset : %s"),
+		                      Pv.UassetPath.IsEmpty() ? TEXT("(不明)") : *Pv.UassetPath));
+		L.Add(FString::Printf(TEXT("段 : %s / %s"),
+		                      Pv.Stage >= 1.0 ? *FString::Printf(TEXT("%d"), int32(Pv.Stage))
+		                                      : TEXT("未定"),
+		                      Pv.bAdopted ? TEXT("採用") : TEXT("候補")));
+		L.Add(FString::Printf(TEXT("名前 : %s（期待 %s_ai）"),
+		                      bNameOk ? TEXT("OK") : TEXT("NG"),
+		                      Pv.bValid ? *Pv.Key : TEXT("?")));
+		L.Add(FString::Printf(TEXT("バウンズ比 : 誤差 %.3f（0.05 以内が条件）"), RatioErr));
+		L.Add(FString::Printf(TEXT("tris : 台帳 %d / 画面 %d（取込で x%.2f・判定には使わない）"),
+		                      int32(Pv.Tris), UTris,
+		                      Pv.Tris > 0.0 ? double(UTris) / Pv.Tris : 0.0));
+		L.Add(FString::Printf(TEXT("verts: 台帳 %d / 画面 %d"), int32(Pv.Verts), UVerts));
+		L.Add(FString::Printf(TEXT("画面のメッシュ : %s"), *P->ShownMeshName()));
+		// 🔴 判定は **3 状態**。まだ着せていないものを「FAIL」と呼ばない
+		//   （それは不一致ではなく「比べるものがまだ無い」= 未測定である / §3-D）。
+		if (!Pv.bValid)
+		{
+			L.Add(TEXT("一致 : 未測定（出所台帳が無い）"));
+		}
+		else if (InspectApplied < 0 || InspectApplied != ShowIdx)
+		{
+			L.Add(FString::Printf(
+				TEXT("一致 : 未測定（まだ着せていない。画面は %s のまま）"), *P->ShownMeshName()));
+		}
+		else
+		{
+			L.Add(bGeomOk ? FString(TEXT("一致 : OK  この glb のメッシュが出ている"))
+			              : FString(TEXT("一致 : FAIL  別のメッシュを描いている")));
+		}
+		for (int32 i = 0; i < L.Num(); ++i)
+		{
+			const bool bHot = (i == L.Num() - 1);
+			FColor Col = FColor(190, 206, 228);
+			if (bHot)
+			{
+				const bool bPending = (InspectApplied < 0 || InspectApplied != ShowIdx);
+				Col = !Pv.bValid ? FColor(255, 200, 120)
+				                 : (bPending ? FColor(230, 210, 150)
+				                             : (bGeomOk ? FColor(150, 235, 170)
+				                                        : FColor(255, 140, 140)));
+			}
+			float tw2 = 0.f, th2 = 0.f;
+			GetTextSize(L[i], tw2, th2, FS);
+			const float sc2 = FMath::Max(0.55f,
+			                             FMath::Min(1.f, (PW - 26.f) / FMath::Max(1.f, tw2)));
+			DrawText(L[i], FLinearColor(Col), PX + 12.f,
+			         PY + 34.f + float(i) * (SH * 0.0335f), FS, sc2);
+		}
+	}
+
+	// ---- 挙動の再生（ターンテーブル / 前進 / 旋回）-------------------------------
+	//   🔴 値は試合のものを使う（ここで別の速度を作らない）。
+	if (bInspectAutoTurn) { InspectTurnDeg = FMath::Fmod(InspectTurnDeg + 22.f * Dt, 360.f); }
+	P->bSessionFrozen = (InspectMotion == 0);
+	if (InspectMotion == 0)
+	{
+		P->SetActorRotation(FRotator(0.f, InspectTurnDeg, 0.f));
+	}
+	else
+	{
+		P->HndThrottle = (InspectMotion == 1) ? V134::IdleFwdK : 0.f;
+		P->HndSteer = (InspectMotion == 2) ? 1.f : 0.f;
+	}
+
+	// ---- 検証リグ: 一覧を順に選ぶ ------------------------------------------------
+	//   🔴 **人のクリックと同じ `InspectPick` を通す**（リグ専用の別経路を作らない）。
+	//      別経路で発火させると、測っているのは製品の導線ではなくなる（docs/39 §0a）。
+	{
+		extern float GXGearInspectTest;
+		if (GXGearInspectTest > 0.f && GetWorld()->GetTimeSeconds() >= GXGearInspectTest)
+		{
+			InspectRigT += Dt;
+			if (InspectRigT >= 0.8f && InspectRigStep < NReal)
+			{
+				InspectRigT = 0.f;
+				InspectPick(P, InspectRigStep, TEXT("リグ"));
+				++InspectRigStep;
+			}
+		}
+	}
+
+	// ---- census（1 秒に 1 行）----------------------------------------------------
+	InspectLogT -= Dt;
+	if (InspectLogT <= 0.f)
+	{
+		InspectLogT = 1.0f;
+		const int32 ShowIdx = (InspectApplied >= 0) ? InspectApplied : InspectSel;
+		const FXGearProv& Pv2 = XGearProvOf(XGearEvoCandFile(FMath::Clamp(ShowIdx, 0, NReal - 1)));
+		int32 NImp = 0, NAdp = 0;
+		for (int32 i = 0; i < NReal; ++i)
+		{
+			if (XGearEvoCandImported(i)) { ++NImp; }
+			if (XGearEvoCandAdopted(i)) { ++NAdp; }
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[INSPECT-BAR] 登録簿 **%d**（採用 %d / 取込済み %d）｜ 合成N=%d"
+		            " ｜ 描いた枠 **%d**（%d列x%d行 %dページ・セル %.0fx%.0f）"
+		            " ｜ 操作 %d 個 ｜ 選択 %d / 適用 %d ｜ 幕=%.0f 段=%d 挙動=%d 回転=%s"
+		            " ｜ 出所 %s ｜ 🔴 枠と当たり判定は同じ矩形"),
+		       NReal, NAdp, NImp, Synth, G.Count, G.Cols, G.Rows, G.Pages, G.CW, G.CH,
+		       NCtl, InspectSel, InspectApplied,
+		       XGearPracticeLightT(), P->EvoStage, InspectMotion,
+		       bInspectAutoTurn ? TEXT("自動") : TEXT("手動"),
+		       Pv2.bValid ? *Pv2.Key : TEXT("🔴 台帳に無い"));
 	}
 }
 
