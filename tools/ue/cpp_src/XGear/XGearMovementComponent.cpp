@@ -359,6 +359,24 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 	const float SpFrac = FMath::Min(Sp / VMax, 1.f);
 	float Omega = P->HndSteer * P->Omega0Eff() * (1.f - HND_KV * SpFrac)
 		* (1.f + (bV91 ? HND_LowSpdTurnBonus : 0.f) * (1.f - SpFrac));
+	// ══════ 🔴 v178 §1c: 回転速度をスロットルに比例させる（Ric 裁定）══════
+	//   全開 225 / アイドリング（0.55）で約 124°/s。
+	//   🔴 下限を置く。ブレーキでスロットルが落ちたときに**操舵が死なない**こと
+	//      （下限が無いと T=0 で ω=0 = 舵が全く効かない状態が作れてしまう）。
+	//   🔴 ここで掛ける = `Omega0Eff()` は素のまま。9 機同一ゲートは素の値を測るので、
+	//      スロットルで揺れる値をゲートに混ぜない（ゲートが間欠的になるのを防ぐ）。
+	//      係数はスロットルだけの関数 = 全機共通なので、同一性は構造的に保たれる。
+	//   🔴 `xgear.OmegaThrottle 0` で v177 と一致（1 変数で戻せる）。
+	extern int32 GXGearOmegaThrottle;
+	extern float GXGearOmegaFloor;
+	float ThrK = 1.f;
+	if (GXGearOmegaThrottle != 0)
+	{
+		ThrK = FMath::Max(GXGearOmegaFloor, FMath::Min(1.f, FMath::Abs(P->HndThrottle)));
+		Omega *= ThrK;
+	}
+	P->OmegaThrKNow = ThrK;
+	P->OmegaEffNow = FMath::Abs(P->Omega0Eff() * ThrK);   // 画面と判定に出す実効値
 	if (FMath::Abs(P->HndSteer) > 0.05f)
 	{
 		const float Gyro = (FMath::Sign(P->HndSteer) == P->SpinDir) ? (1.f + HND_GyroBias)

@@ -798,11 +798,14 @@ void AXGearHUD::DrawIdleFwd(AXGearPawn* P)
 	UFont* F = GEngine ? GEngine->GetMediumFont() : nullptr;
 	const float X = Canvas->SizeX * 0.5f, Y = Canvas->SizeY * 0.80f;
 	const bool bOn = P->bIdleFwdNow;
-	const FString S = bOn
-		? FString::Printf(TEXT("IDLE FWD 到達（スロットル %.2f / 速度 %.1f m/s）"),
-		                  P->HndThrottle, P->GetVelocity().Size2D() / 100.f)
-		: FString::Printf(TEXT("IDLE FWD 未到達（スロットル %.2f / 速度 %.1f m/s）"),
-		                  P->HndThrottle, P->GetVelocity().Size2D() / 100.f);
+	// 🔴 v178 §1c: **回転速度も同じ 1 行に出す**（docs/66 §7 = 確認部屋で判定できること）。
+	//   スロットルを変えながら ω が付いてくるか・ブレーキで死なないかが、
+	//   この 1 行だけで分かる（自動ランでは判定できない / §5.53）。
+	const FString S = FString::Printf(
+		TEXT("IDLE FWD %s（スロットル %.2f / 速度 %.1f m/s / 旋回 %.0f°/s ×%.2f）"),
+		bOn ? TEXT("到達") : TEXT("未到達"),
+		P->HndThrottle, P->GetVelocity().Size2D() / 100.f,
+		P->OmegaEffNow, P->OmegaThrKNow);
 	float TW = 0.f, TH = 0.f;
 	GetTextSize(S, TW, TH, F);
 	DrawRect(FLinearColor(FColor(0, 0, 0, 170)), X - TW * 0.5f - 8.f, Y - 4.f, TW + 16.f, TH + 8.f);
@@ -1904,15 +1907,33 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 		const FString Nm = XGearPracItemName(Kind);
 		GetTextSize(Nm, TW2, TH2, FS);
 		const float GCx = CX + Pad + GRad + IW * 0.04f;
-		const bool bNameFits = (TW2 <= IW - (GRad * 2.f + IW * 0.10f));
-		DrawVerbGlyph(32 + Kind, bNameFits ? GCx : (CX + Pad + IW * 0.5f),
-		              CY + Pad + IH * 0.5f, GRad,
+		// ══════ 🔴 v178 §2: **ラベルを落とさない**（Ric 不合格 = 空白に見えた）══════
+		//   v173 は「ラベルで出ています」と報告したが、ログの文字列を見て書いたもので
+		//   画素を見ていなかった（§5.31）。実際の仕掛けはここ:
+		//   入り切らないときは**文字を描かずアイコンだけ**にしていた。
+		//   候補のラベル（`候補 leviathan2-2.glb(段2)`）は幅を超えるので、
+		//   **生成されてはいたが 1 画素も描かれていなかった**。
+		//   🔴 押せること（当たり判定）と、何のボタンか読めること（画素）は別。
+		//   → 落とさず、入る大きさまで縮める。縮小の下限も置く（読めなくなる前に止める）。
+		const float AvailW = IW - (GRad * 2.f + IW * 0.10f);
+		const float RawScale = (TW2 > 1.f) ? FMath::Min(1.f, AvailW / TW2) : 1.f;
+		const float Scale = FMath::Max(RawScale, V178::LabelScaleFloor);
+		DrawVerbGlyph(32 + Kind, GCx, CY + Pad + IH * 0.5f, GRad,
 		              bHov ? FColor(235, 245, 255) : FColor(206, 220, 242), 1.f);
-		if (bNameFits)
+		const float LX = GCx + GRad + IW * 0.05f;
+		const float LY = CY + Pad + IH * 0.5f - TH2 * Scale * 0.5f;
+		extern int32 GXGearPracLabel;
+		const bool bDrawLabel = (GXGearPracLabel != 0);   // 0 = 画素検査の陰性対照
+		if (bDrawLabel)
 		{
 			DrawText(Nm, FLinearColor(bHov ? FColor(255, 240, 190) : FColor(170, 184, 208)),
-			         GCx + GRad + IW * 0.05f, CY + Pad + IH * 0.5f - TH2 * 0.5f, FS);
+			         LX, LY, FS, Scale);
 		}
+		// 🔴 画素で確かめるための矩形を控える（Python 側が PNG のこの矩形を測る）。
+		//   「描いたつもり」ではなく「この矩形に墨があるか」で合否を出す。
+		//   🔴 矩形を控えたことと**文字を出したこと**を分けて渡す（控えただけで ✅ にしない）。
+		extern void XGearPracLabelNote(int32, const FString&, float, float, float, float, float, bool);
+		XGearPracLabelNote(Kind, Nm, LX, LY, TW2 * Scale, TH2 * Scale, Scale, bDrawLabel);
 	}
 
 	// 🔴 発動中の状態（docs/66 §4「残り時間・対象・終了が読める」）
@@ -1947,6 +1968,10 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 		       NReal, Synth, G.Count, G.Cols, G.Rows, G.Pages, G.CW, G.CH, P->PracticeHover,
 		       P->PracticeFired,
 		       St.IsEmpty() ? TEXT("（発動中なし）") : *St);
+		// 🔴 v178 §2: ラベルの census（描画が 1 周した**後**に数える）。
+		//   probe の第 2 条件 = 「何のボタンか読める」。件数と矩形を出し、画素は Python が測る。
+		extern void XGearPracAuditLabels();
+		XGearPracAuditLabels();
 	}
 }
 
