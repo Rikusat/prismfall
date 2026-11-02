@@ -7728,6 +7728,19 @@ void AXGearPawn::ApplyIdleForward()
 	//    凍結 / 撃破 / 転倒 / 検証ホールド は return のままの意味を保つ。
 	const bool bCannotAct = bSessionFrozen || bDying || FlipT > 0.f || DebugHoldTimer > 0.f;
 	// 🔴 逆キーのブレーキは前進に優先する（既存仕様）。
+	// ══════ 🔴 v177: **人間の経路は別の言葉で走っている** ══════
+	//   v176 は `MoveInputWorld` だけを見ていたが、人間（handling V2）は
+	//   `HndThrottle`（W/S）で走る。MoveInputWorld は V2 では使われない。
+	//   → 同じ 1 つの規則が、経路ごとの**言葉**で前進を表す（規則は割らない）。
+	if (bHandlingV2)
+	{
+		// 🔴 S（後退）とブレーキは前進に優先する（既存仕様）。
+		const bool bIdleV2 = (GXGearIdleFwd != 0) && !bCannotAct && !bHndBrake
+		                     && FMath::IsNearlyZero(HndThrottle);
+		bIdleFwdNow = bIdleV2;
+		if (bIdleV2) { HndThrottle = V134::IdleFwdK; }
+		return;
+	}
 	const bool bIdle = (GXGearIdleFwd != 0) && !bCannotAct && !bBraking
 	                   && MoveInputWorld.IsNearlyZero();
 	bIdleFwdNow = bIdle;
@@ -7781,6 +7794,11 @@ void AXGearPawn::PollInput(float Dt)
 	if (bHandlingV2)
 	{
 		PollInputV2(PC, Dt);
+		// ══════ 🔴 v177: **ここが人間の経路**。v176 はこの分岐を数えていなかった ══════
+		//   v175 で「5 箇所」と数えたが、実際はここを含めて 6 箇所あり、
+		//   しかも**人間が通るのはここだけ**だった（他の 3 経路は bot / 台本）。
+		//   自動ランの ✅ は人間の経路を 1 度も通っていなかった（§5.53）。
+		ApplyIdleForward();
 		return;
 	}
 
@@ -8805,6 +8823,11 @@ float AXGearPawn::NetRiseMps() const
 // 🔴 v171 §1: 進化で能力値を変えない（docs/73 §1）。0 = 旧値へ戻す。
 // 🔴 v175 §1: アイドリング前進（docs/72 §2）。0 = v174 までの挙動。
 int32 GXGearIdleFwd = 1;
+// 🔴 v177: 到達を画面に出す（Ric が 1 回走れば分かる形）
+int32 GXGearIdleFwdHud = 1;
+static FAutoConsoleVariableRef CVarXGearIdleFwdHud(
+	TEXT("xgear.IdleFwdHud"), GXGearIdleFwdHud,
+	TEXT("v177: アイドリング前進の到達を画面に表示（1=出す / 0=消す）"));
 static FAutoConsoleVariableRef CVarXGearIdleFwd(
 	TEXT("xgear.IdleFwd"), GXGearIdleFwd,
 	TEXT("v175 §1: 入力が無くても前進する（1=する / 0=しない）"));

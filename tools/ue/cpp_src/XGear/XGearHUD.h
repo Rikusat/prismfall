@@ -57,7 +57,8 @@ private:
 	void DrawShotGauge(AXGearPawn* P);      // v35 §3: スピードメーター型 射撃ゲージ（docs/36）
 	void DrawCrosshair(AXGearPawn* P);      // v35 §1: カーソル照準の照星（画面中央）
 	void DrawGearSelect(AXGearPawn* P);     // v40 §3: リスポーン/開始の機体選択（名 + 三軸バー）
-	void DrawMarked(AXGearPawn* P);         // v58 §4c: MARKED 最小 HUD
+	void DrawMarked(AXGearPawn* P);
+	void DrawIdleFwd(AXGearPawn* P);   // 🔴 v177: 前進の到達を画面に出す         // v58 §4c: MARKED 最小 HUD
 	float MarkPulseT = 0.f;
 	// 🔴 v163 §3: 捕捉 1 回につき 1 行だけ「描いた」を出す（毎フレーム出さない）
 	bool  bMarkDrawLogged = false;

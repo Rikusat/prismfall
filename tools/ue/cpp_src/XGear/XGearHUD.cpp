@@ -787,6 +787,29 @@ void AXGearHUD::DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* 
 // ---- 🔴 v58 §4c: MARKED HUD（最小構成 / docs/58 指示）--------------------------------
 //   縮むリング（残り猶予に比例）+ 「MARKED」+ 脈動音。**方向ヒントは出さない**
 //   （どこから来るかを教えない = 探して見上げる、が §2b.2 の三段予告の読み方）。
+// ══════ 🔴 v177: アイドリング前進の**到達を画面に出す** ══════
+//   自動ランでは永久に分からない（自機が台本だから / §5.53）。
+//   Ric が 1 回走れば「呼ばれているか」が分かる形にする。
+//   🔴 これは診断表示であり製品 HUD ではない（`xgear.IdleFwdHud 0` で消える）。
+void AXGearHUD::DrawIdleFwd(AXGearPawn* P)
+{
+	extern int32 GXGearIdleFwdHud;
+	if (!P || !Canvas || GXGearIdleFwdHud == 0) { return; }
+	UFont* F = GEngine ? GEngine->GetMediumFont() : nullptr;
+	const float X = Canvas->SizeX * 0.5f, Y = Canvas->SizeY * 0.80f;
+	const bool bOn = P->bIdleFwdNow;
+	const FString S = bOn
+		? FString::Printf(TEXT("IDLE FWD 到達（スロットル %.2f / 速度 %.1f m/s）"),
+		                  P->HndThrottle, P->GetVelocity().Size2D() / 100.f)
+		: FString::Printf(TEXT("IDLE FWD 未到達（スロットル %.2f / 速度 %.1f m/s）"),
+		                  P->HndThrottle, P->GetVelocity().Size2D() / 100.f);
+	float TW = 0.f, TH = 0.f;
+	GetTextSize(S, TW, TH, F);
+	DrawRect(FLinearColor(FColor(0, 0, 0, 170)), X - TW * 0.5f - 8.f, Y - 4.f, TW + 16.f, TH + 8.f);
+	DrawText(S, FLinearColor(bOn ? FColor(120, 255, 150) : FColor(255, 140, 140)),
+	         X - TW * 0.5f, Y, F);
+}
+
 void AXGearHUD::DrawMarked(AXGearPawn* P)
 {
 	if (!P || !P->IsMarked() || !Canvas)
@@ -1531,6 +1554,7 @@ void AXGearHUD::DrawHUD()
 	//   DrawHUD の末尾 = 本フレームに描かれたものが出そろった地点。
 	XGearVis::Frame(GetWorld());
 	DrawMarked(P);       // v58 §4c: MARKED の最小 HUD（縮むリング + 脈動音 + 文字）
+	DrawIdleFwd(P);      // 🔴 v177: アイドリング前進の到達（Ric が 1 回走れば分かる）
 	DrawGearSelect(P);   // 🔴 v40 §3: リスポーン/開始の機体選択（名 + 三軸バー・数字キーで選択）
 
 	// 🔴 検証（Ric 要求「無人ランで全 UI 要素が正しい値を表示することをログと突合」）:
