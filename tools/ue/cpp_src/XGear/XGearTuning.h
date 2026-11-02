@@ -2941,6 +2941,17 @@ namespace V123
 	constexpr float PracRespawnSec   = 6.f;     // 倒されたダミーの復帰
 }
 
+// 🔴 v178 §2: ボタンのラベルを**落とさない**（Ric 不合格 = 空白に見えた）。
+namespace V178
+{
+	// 入り切らないラベルは縮めて描く。縮小の下限 = ここ。
+	//   🔴 下限を割るほど長いラベルが来たら、縮めずに**溢れたまま描く**。
+	//      読めないより、はみ出していても在る方がよい（空白は「無い」に見える）。
+	constexpr float LabelScaleFloor = 0.55f;
+	// 画素検査で「墨がある」と見なす最小の非背景画素割合（矩形あたり）
+	constexpr float LabelInkMinFrac = 0.004f;
+}
+
 // 🔴 v113 / docs/65（Ric 裁定）: ストアの作り直しとコスト改訂。
 namespace V113
 {
