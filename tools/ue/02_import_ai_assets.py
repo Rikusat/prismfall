@@ -56,8 +56,8 @@ KEYS = [
     # 🔴 v179 §1: SLP 版（winered_baloon / purple_baloon）。
     #   🔴 原本（infinity*.glb / disastar*.glb = tris 1.4M 級）は**取り込まない**。
     #      登録簿も SLP を指す。SLP は tris 7,863〜8,422 で Hell_Hound 級ではない。
-    #   🔴 綴りの報告（直していない）: フォルダは `diisastar_slp`（i が 2 つ）だが
-    #      中のファイルは `disastar*_slp.glb`（i が 1 つ）。キーはファイル名に合わせた。
+    #   ✅ v180 §3: フォルダの綴りを `disastar_slp` へ直した（ファイル名は元から正しい）。
+    #      キーはファイル名に合わせてある（`DISASTAR*_SLP`）ので取り込みは不変。
     "INFINITY1_SLP", "INFINITY2_SLP", "INFINITY3_SLP",
     "DISASTAR1_SLP", "DISASTAR2_SLP", "DISASTAR3_SLP",
     # Point Enemy 7

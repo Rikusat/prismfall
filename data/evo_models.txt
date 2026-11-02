@@ -28,8 +28,8 @@ paleblue_baloon|3|leviathan3.glb|
 #      （= 再出力待ちの宣言）は、SLP の受領で**役目を終えたので外した**。
 #      黙って消していない。下の 2 ブロックがその後継である。
 #   🔴 登録簿は **SLP を指す**。採用行へ上げるのは Ric の裁定後。
-#   🔴 綴り（直していない / Ric のリネーム判断待ち）:
-#      フォルダ `diisastar_slp`（i が 2 つ）↔ ファイル `disastar*_slp.glb`（i が 1 つ）
+#   ✅ v180 §3: 綴りを直した（`diisastar_slp` → `disastar_slp`）。
+#      ファイル名（`disastar*_slp.glb`）は元から正しかったので触っていない。
 #winered_baloon|1|infinity1_slp.glb|🔴 v179 取込済（候補）tris 8,084
 #winered_baloon|2|infinity2_slp.glb|🔴 v179 取込済（候補）tris 8,422
 #winered_baloon|3|infinity3_slp.glb|🔴 v179 取込済（候補）tris 7,923

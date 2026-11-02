@@ -766,30 +766,6 @@
    "class": "archive",
    "recover": "ai_studio"
   },
-  "assets/ai_models/prismfall_gears/purple_baloon/diisastar_slp/disastar1_slp.glb": {
-   "bytes": 9795360,
-   "sha256": "e3bbfafe7a2ac1fcc8e2864ed8f23c325a6971ee624451fdccba11def0f5baff",
-   "head_sha256": "2531667896f8d757ebd66202968aa1d3d8bbb5c6cbc3eb9c5a818f6b4dc551d5",
-   "tail_sha256": "cfedaf1a5f92ff0899905fe66fb5bdafcee5a5588805560a8229690e9a5a9220",
-   "class": "archive",
-   "recover": "ai_studio"
-  },
-  "assets/ai_models/prismfall_gears/purple_baloon/diisastar_slp/disastar2_slp.glb": {
-   "bytes": 10847084,
-   "sha256": "aa24fd4bfe0c23c4cc39683b84b28c7336b940517144c6aa3c21a0eafa0bf587",
-   "head_sha256": "0e5727f35432e7dd987934b34ac1c0ed956267c182b291f348f87afe082155c1",
-   "tail_sha256": "6402ccae3c34c5e32436786bb6b50810e2e3053fceb0378ceb463df7d51e0ad3",
-   "class": "archive",
-   "recover": "ai_studio"
-  },
-  "assets/ai_models/prismfall_gears/purple_baloon/diisastar_slp/disastar3_slp.glb": {
-   "bytes": 11822172,
-   "sha256": "5a2c6682e851896e0d10b758d798a32cacddf9621b9ecf7c1aab991912b88cf9",
-   "head_sha256": "b2c9507eea79644616da95fb05258d6f800d0d1473e128441ce2ee674f9a5b01",
-   "tail_sha256": "2c952a466e757743d6793ad147daf68501ac3d6d7da0f3a91a76b4450ad5f864",
-   "class": "archive",
-   "recover": "ai_studio"
-  },
   "assets/ai_models/prismfall_gears/purple_baloon/disastar1.glb": {
    "bytes": 43291204,
    "sha256": "ce6f3378ddae4e0507dbfbffd93cfb7797a7762f7a0adf5325f82ff4d6bf7c03",
@@ -811,6 +787,30 @@
    "sha256": "f593796fffc583f364e822053cbb1ffb51a6f0d641fd9f5ff5cc1188f8f1cdfa",
    "head_sha256": "bd472385083a24bd1c6d44b7fd69243c1fb48d3d867307daae41b84aa04a6ef4",
    "tail_sha256": "749d4dc501eae22d235afe7dac7176b0c184ced0d0caeb0cc3f3217da85e8e86",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/purple_baloon/disastar_slp/disastar1_slp.glb": {
+   "bytes": 9795360,
+   "sha256": "e3bbfafe7a2ac1fcc8e2864ed8f23c325a6971ee624451fdccba11def0f5baff",
+   "head_sha256": "2531667896f8d757ebd66202968aa1d3d8bbb5c6cbc3eb9c5a818f6b4dc551d5",
+   "tail_sha256": "cfedaf1a5f92ff0899905fe66fb5bdafcee5a5588805560a8229690e9a5a9220",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/purple_baloon/disastar_slp/disastar2_slp.glb": {
+   "bytes": 10847084,
+   "sha256": "aa24fd4bfe0c23c4cc39683b84b28c7336b940517144c6aa3c21a0eafa0bf587",
+   "head_sha256": "0e5727f35432e7dd987934b34ac1c0ed956267c182b291f348f87afe082155c1",
+   "tail_sha256": "6402ccae3c34c5e32436786bb6b50810e2e3053fceb0378ceb463df7d51e0ad3",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/purple_baloon/disastar_slp/disastar3_slp.glb": {
+   "bytes": 11822172,
+   "sha256": "5a2c6682e851896e0d10b758d798a32cacddf9621b9ecf7c1aab991912b88cf9",
+   "head_sha256": "b2c9507eea79644616da95fb05258d6f800d0d1473e128441ce2ee674f9a5b01",
+   "tail_sha256": "2c952a466e757743d6793ad147daf68501ac3d6d7da0f3a91a76b4450ad5f864",
    "class": "archive",
    "recover": "ai_studio"
   },
