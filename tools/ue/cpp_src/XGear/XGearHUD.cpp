@@ -1827,6 +1827,16 @@ void AXGearHUD::DrawStageList()
 float GXGearInspectTest = 0.f;
 // 🔴 v182: 一覧を送る間隔（実写のため既定より伸ばせる）
 float GXGearInspectStep = 0.8f;
+// ══════ 🔴 v187: 計測のためにターンテーブルを止める ══════
+//   ISO 条件を比べたのに値が run ごとに揺れた（leviathan が 幕1 で 差 8.3 ↔ 78.2）。
+//   原因は**自分で入れた回転**: 撮る瞬間の向きが run ごとに違い、
+//   カメラに向く面が変われば発光画素の色も変わる。= **対照の変数が 1 つではなかった**。
+//   → 計測時は角度を固定する（既定 -1 = 回し続ける = 挙動不変）。
+float GXGearInspectFixYaw = -1.f;
+static FAutoConsoleVariableRef CVarXGearInspectFixYaw(
+	TEXT("xgear.InspectFixYaw"), GXGearInspectFixYaw,
+	TEXT("v187: INSPECT の被写体をこの角度で固定する（-1 = 回し続ける）"));
+
 // 🔴 v185 §1 リグ: 比較 B に着せる添字（-1 = 比較しない）。実写用。
 int32 GXGearInspectCmp = -1;
 static FAutoConsoleVariableRef CVarXGearInspectCmp(
@@ -2239,7 +2249,10 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 
 	// ---- 挙動の再生（ターンテーブル / 前進 / 旋回）-------------------------------
 	//   🔴 値は試合のものを使う（ここで別の速度を作らない）。
-	if (bInspectAutoTurn) { InspectTurnDeg = FMath::Fmod(InspectTurnDeg + 22.f * Dt, 360.f); }
+	// 🔴 v187: 角度固定が指定されていれば回さない（計測の変数を 1 つにする）
+	extern float GXGearInspectFixYaw;
+	if (GXGearInspectFixYaw >= 0.f) { InspectTurnDeg = GXGearInspectFixYaw; }
+	else if (bInspectAutoTurn) { InspectTurnDeg = FMath::Fmod(InspectTurnDeg + 22.f * Dt, 360.f); }
 	P->bSessionFrozen = (InspectMotion == 0);
 	if (InspectMotion == 0)
 	{

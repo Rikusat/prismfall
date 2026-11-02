@@ -17,6 +17,7 @@ PRISMFALL v10.2 — 発光マスクの**オフライン生成**（根本課題2 
 
 import io as _io
 import json
+import math
 import os
 import struct
 import sys
@@ -132,6 +133,29 @@ def percentile_threshold(hist, keep_frac):
     return 255
 
 
+def dominant_hue_of(base):
+    """テクスチャの主色相（彩度重みの円平均）。🔴 マスクを使わない = 鶏と卵にしない。"""
+    hsv = base.convert("HSV")
+    h, s_, _v = hsv.split()
+    hp = h.load()
+    sp = s_.load()
+    W, H = base.size
+    sx = sy = t = 0.0
+    for y in range(0, H, 4):
+        for x in range(0, W, 4):
+            sv = sp[x, y]
+            if sv < HUE_SAT_MIN:
+                continue
+            a = hp[x, y] / 255.0 * 2.0 * math.pi
+            w = sv / 255.0
+            sx += w * math.cos(a)
+            sy += w * math.sin(a)
+            t += w
+    if t <= 0.0:
+        return None
+    return math.degrees(math.atan2(sy, sx)) % 360.0
+
+
 def gen_by_hue(key, base, fam_hue):
     """🔴 v186: 家族色相の近傍 かつ 彩度が一定以上。**明るさは条件にしない**。
     （暗い深紅が通ること = Ric 指示）。色は塗らない — 何色で光るかはテクスチャのまま。"""
@@ -142,7 +166,15 @@ def gen_by_hue(key, base, fam_hue):
     W, H = base.size
     out = Image.new("L", (W, H), 0)
     op = out.load()
-    ctr = ((fam_hue + HUE_SHIFT_CTL) % 360.0) / 360.0 * 255.0
+    # ══════ 🔴 v187: 窓の中心は **テクスチャの実測色相**（docs/73 §2.1「機体はテクスチャが正」）══════
+    #   登録簿の家族色相は**ゲート**（配置ミスの検出）に使い、**選択の中心には使わない**。
+    #   実測: leviathan/infinity は家族中心とテクスチャが 1〜2° しか違わないが、
+    #         **disastar は 21〜26° ずれていた**（家族 285 / テクスチャ 259〜264）。
+    #   そのため ±50° の窓が violet 側へ寄り、本体の色を外していた
+    #   （幕1 で disastar だけ 差 91.5 だった理由）。
+    tex_hue = dominant_hue_of(base)
+    ctr_deg = (tex_hue if tex_hue is not None else fam_hue) + HUE_SHIFT_CTL
+    ctr = (ctr_deg % 360.0) / 360.0 * 255.0
     half = HUE_WIDTH / 360.0 * 255.0
     ramp = HUE_RAMP / 360.0 * 255.0
 
@@ -189,7 +221,7 @@ def gen_by_hue(key, base, fam_hue):
                 op[x, y] = val
                 if val >= 128:
                     nlit += 1
-    return out, nlit / float(W * H), sat_t, nwin / float(W * H)
+    return out, nlit / float(W * H), sat_t, nwin / float(W * H), ctr_deg % 360.0
 
 
 def gen(key, path):
@@ -212,13 +244,15 @@ def gen(key, path):
     fam = _gk.family_of(key)
     fam_hue = _gk.FAMILY_HUE.get(fam) if fam else None
     if fam_hue is not None:
-        mask, cov, sat_t, winf = gen_by_hue(key, base, fam_hue)
+        mask, cov, sat_t, winf, ctr_used = gen_by_hue(key, base, fam_hue)
         os.makedirs(OUT, exist_ok=True)
         mp = os.path.join(OUT, f"{key}_emask.png")
         mask.save(mp)
-        print("%-14s 家族=%-16s 色相中心=%5.1f±%.0f 彩度しきい=%3d（自己校正）"
-              " 窓内=%5.1f%%  発光被覆=%5.1f%%"
-              % (key, fam, fam_hue, HUE_WIDTH, sat_t, winf * 100, cov * 100))
+        dg = abs(ctr_used - fam_hue) % 360.0
+        dg = min(dg, 360.0 - dg)
+        print("%-14s 家族=%-16s 中心=%5.1f（テクスチャ実測 / 家族 %5.1f・差 %4.1f）"
+              "±%.0f 彩度%3d 窓内=%5.1f%% 被覆=%5.1f%%"
+              % (key, fam, ctr_used, fam_hue, dg, HUE_WIDTH, sat_t, winf * 100, cov * 100))
         return {"key": key, "cov": cov, "how": "家族色相", "t": 0}
     hsv = base.convert("HSV")
     _h, s, v = hsv.split()
