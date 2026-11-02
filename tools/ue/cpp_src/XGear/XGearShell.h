@@ -112,6 +112,7 @@ public:
 	//   docs/71 = 王はその地に棲みつく**神**。祭壇はその依り代として置く。
 	//   🔴 本版は**候補を出すところまで**。採用の 1 枚は Ric が選ぶ。
 	void TickTitleAngles(float Dt);
+	void EnsureTitleAltar();   // 🔴 v182 §3a: 案 C の祭壇（タイトル専用）
 	TWeakObjectPtr<class AActor> TitleAltar;
 	double TitleAngT0 = -1.0;
 	int32  TitleAngStep = -1;

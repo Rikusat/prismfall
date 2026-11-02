@@ -284,6 +284,50 @@ static FAutoConsoleVariableRef CVarXGearTitleAngles(
 	TEXT("xgear.TitleAngles"), GXGearTitleAngles,
 	TEXT("v180 §2: タイトルの祭壇アングル候補を N 実秒後から 6 枚撮る（0=切）"));
 
+// 🔴 v182 §3a: タイトルの祭壇を建てる（v180 のアングルリグと**同じ建て方**を共有）。
+//   🔴 資産は取込済みの CROWNBEARER_01（= title_object.glb と同一ファイル）。
+//      KINGS_TITLE_01 が取り込まれたらそちらが優先される。どちらを引いたかは必ず出す。
+void AXGearShell::EnsureTitleAltar()
+{
+	if (TitleAltar.IsValid()) { return; }
+	UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr,
+		TEXT("/Game/XGear/AI/KINGS_TITLE_01/KINGS_TITLE_01_ai/StaticMeshes/"
+		     "KINGS_TITLE_01_ai.KINGS_TITLE_01_ai"));
+	const TCHAR* Which = TEXT("KINGS_TITLE_01");
+	if (!SM)
+	{
+		SM = LoadObject<UStaticMesh>(nullptr,
+			TEXT("/Game/XGear/AI/CROWNBEARER_01/CROWNBEARER_01_ai/StaticMeshes/"
+			     "CROWNBEARER_01_ai.CROWNBEARER_01_ai"));
+		Which = TEXT("CROWNBEARER_01（= title_object.glb と中身が同一）");
+	}
+	if (!SM)
+	{
+		UE_LOG(LogTemp, Error,
+		       TEXT("[TITLE-ANG] 🔴 祭壇のメッシュが引けない（黙って続けない）"));
+		return;
+	}
+	AActor* Al = GetWorld()->SpawnActor<AActor>(
+		AActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator);
+	if (!Al) { return; }
+	UStaticMeshComponent* MC = NewObject<UStaticMeshComponent>(Al);
+	Al->SetRootComponent(MC);
+	MC->RegisterComponent();
+	MC->SetStaticMesh(SM);
+	MC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	const FBoxSphereBounds B = SM->GetBounds();
+	const float Span = FMath::Max(1.f, FMath::Max3(B.BoxExtent.X, B.BoxExtent.Y,
+	                                               B.BoxExtent.Z) * 2.f);
+	const float S = 14.f * M2CM / Span;
+	MC->SetWorldScale3D(FVector(S));
+	Al->SetActorLocation(FVector(0.f, 0.f, -(B.Origin.Z - B.BoxExtent.Z) * S));
+	TitleAltar = Al;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[TITLE-ANG] 🔴 v182 §3a 案 C を採用: 祭壇 **%s** を建てた"
+	            "（素寸 %.2fm → ×%.3f = 14.0m / 距離 12m / 仰角 34°）"),
+	       Which, Span / M2CM, S);
+}
+
 void AXGearShell::TickTitleAngles(float Dt)
 {
 	if (GXGearTitleAngles <= 0.f) { return; }
@@ -498,10 +542,17 @@ void AXGearShell::EnsureTitleLid()
 			P->SetActorHiddenInGame(true);
 		}
 	}
+	// ══════ 🔴 v182 §3a: タイトルの構図を **案 C** に確定（Ric 承認・3 版繰り延べ）══════
+	//   案 C = 真下から / 距離 12m / 仰角 34°。被写体は **CROWNBEARER_01 のまま**
+	//   （v180 で実測: `title_object.glb` は CROWNBEARER_01.glb と sha256 一致 = 同一ファイル）。
+	//   🔴 ボタンは増やしていない（C-67: MkButton は 6 個目で壊れる。タイトルは 5 個のまま）。
+	//   🔴 これにより **TITLE の凍結は ❌ になる**。理由を明記して再登録する（v152 の作法）:
+	//      理由 = 「王の蓋だけ」から「神の祭壇 + 蓋」へ**意図して**構図を変えたため。
+	EnsureTitleAltar();
 	if (GEngine)
 	{
-		// 仰角は 88°（ほぼ真上）。84° だとスプリングアームの後退分だけ蓋が画面の隅へ寄る。
-		GEngine->Exec(GetWorld(), TEXT("xgear.CamPitch 88"));
+		// 🔴 案 C の仰角。88°（ほぼ真上 = v56 の蓋のみ構図）から 34° へ。
+		GEngine->Exec(GetWorld(), TEXT("xgear.CamPitch 34"));
 	}
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[FEAT] v56 タイトル背景: 王の蓋を建てて真下から見上げる（案 %d / 青幕なし）"),
@@ -515,6 +566,9 @@ void AXGearShell::DropTitleLid()
 		L->Destroy();
 	}
 	TitleLid = nullptr;
+	// 🔴 v182 §3a: 祭壇も一緒に畳む（タイトル専用。試合側へ持ち込まない）
+	if (AActor* Al = TitleAltar.Get()) { Al->Destroy(); }
+	TitleAltar = nullptr;
 	if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
 	{
 		if (APawn* P = PC->GetPawn())
