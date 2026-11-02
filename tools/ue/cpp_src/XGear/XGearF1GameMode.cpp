@@ -1753,6 +1753,47 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			XGearPracAuditProbes(Cast<AXGearPawn>(PCp->GetPawn()));
 		}
 	}
+	// 🔴 v175 §1: **入力なしの実速度**を座標で測り、全機同一かを見る。
+	//   bot も自機も同じ関数（PollInput）を通るので、同じ計器で測れる。
+	if (GetWorld()->GetTimeSeconds() > 8.f)
+	{
+		IdleSpdT += DeltaSeconds;
+		if (IdleSpdT >= 1.0f)
+		{
+			IdleSpdT = 0.f;
+			TArray<float> V;
+			int32 NIdle = 0;
+			for (TActorIterator<AXGearPawn> Pi(GetWorld()); Pi; ++Pi)
+			{
+				AXGearPawn* P = *Pi;
+				if (!P) { continue; }
+				const FVector L = P->GetActorLocation();
+				const int32 Id = P->GetUniqueID();
+				if (float* Prev = IdlePrevZ.Find(Id))
+				{
+					const float Mps = FVector::Dist2D(L, IdlePrevLoc[Id]) / M2CM;
+					if (P->bIdleFwdNow) { V.Add(Mps); ++NIdle; }
+				}
+				IdlePrevZ.Add(Id, L.Z);
+				IdlePrevLoc.Add(Id, L);
+			}
+			// 🔴 v175: **1 機でも出す**。bot は脳が入力を出すので、入力なしになるのは
+			//   自機だけ。「2 機以上」を条件にすると、唯一起きる構成で火が点かない
+			//   （docs/56 §5.43 と同じ型を自分でまた書いていた）。
+			if (V.Num() >= 1)
+			{
+				V.Sort();
+				const float Lo = V[0], Hi = V.Last(), Md = V[V.Num() / 2];
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[IDLE-FWD] 入力なしで前進 **%d 機** ｜ 実速 中央 **%.2f m/s**"
+				            " / 範囲 %.2f〜%.2f ｜ %s"),
+				       NIdle, Md, Lo, Hi,
+				       (V.Num() < 2) ? TEXT("⚪ 1 機のみ（全機同一は VMaxEff の同一性ゲートで担保）")
+				                     : ((Hi - Lo < 0.20f) ? TEXT("✅ 全機同一")
+				                                          : TEXT("🔴 FAIL 機体差がある")));
+			}
+		}
+	}
 	if (!bRosterChecked && GetWorld()->GetTimeSeconds() > 6.f)
 	{
 		bRosterChecked = true;

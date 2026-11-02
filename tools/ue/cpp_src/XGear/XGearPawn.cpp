@@ -1345,6 +1345,8 @@ const float* XGearEvoMass();
 const float* XGearEvoOmega();
 extern int32 GXGearEvoFlat;
 
+extern int32 GXGearIdleFwd;
+
 float AXGearPawn::VMaxEff() const
 {
 	// v13 E-1: 寄生中は速度 −15%（凍結値ではなく CFG。失速へ押す圧であり即死ではない）
@@ -1550,6 +1552,31 @@ float AXGearPawn::CapsuleRollDeg() const
 void AXGearPawn::ApplyImpactShake(int32 Kind, const FVector& FromDirW, const TCHAR* Why)
 {
 	if (Kind < 0 || Kind >= int32(V131::EImpact::Max)) { return; }
+	// 🔴 v175 §1: **揺れの原因を全数で数える**（docs/67 §2 = 揺れは被弾のみを運ぶ）。
+	//   アイドリング前進で壁擦りが増えるので、壁由来の揺れが 1 件でも出たら語彙が壊れる。
+	//   ここが唯一の入口なので、ここで数えれば漏れない。
+	{
+		static TMap<FString, int32> Causes;
+		const FString W = Why ? FString(Why) : FString(TEXT("(無名)"));
+		++Causes.FindOrAdd(W);
+		static double LastLog = 0.0;
+		const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+		if (Now - LastLog > 20.0)
+		{
+			LastLog = Now;
+			FString S;
+			int32 Wall = 0;
+			for (const auto& KV : Causes)
+			{
+				S += FString::Printf(TEXT("%s=%d "), *KV.Key, KV.Value);
+				if (KV.Key.Contains(TEXT("壁")) || KV.Key.Contains(TEXT("Wall"))
+				    || KV.Key.Contains(TEXT("障害"))) { Wall += KV.Value; }
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SHAKE-CAUSE] 揺れの原因（全数）: %s｜ 🔴 壁・障害物由来 **%d 件**（0 が条件）%s"),
+			       *S, Wall, Wall == 0 ? TEXT("✅") : TEXT("🔴 FAIL 語彙が壊れている"));
+		}
+	}
 	const V131::FImpactSpec& S = V131::Impact[Kind];
 	// 🔴 弱い揺れが強い揺れを**上書きしない**（持続中に小さいのを受けても消えない）。
 	const bool bStronger = (ImpactT <= 0.f) || (ImpactKind < 0)
@@ -7783,6 +7810,22 @@ void AXGearPawn::PollInput(float Dt)
 		SpinFlipTimer = SpinFlipCooldown;
 	}
 	bPrevFlip = bFlip;
+
+	// ══════ 🔴 v175 §1（docs/72 §2）: **アイドリング前進** ══════
+	//   入力が無い場合も前方向へ進み続ける。逆キーを押し続けない限り止まらない。
+	//   🔴 全機同一の係数（docs/72 §2.2 = PRISMFALL に機体固有値は無い）。
+	//   🔴 凍結・撃破・転倒・ブレーキ中は進めない（既存の停止理由を壊さない）。
+	//   ⚪ `xgear.IdleFwd 0` で v174 までの挙動へ戻せる。
+	if (GXGearIdleFwd != 0 && MoveInputWorld.IsNearlyZero() && !bBraking
+	    && !bSessionFrozen && !bDying && FlipT <= 0.f && DebugHoldTimer <= 0.f)
+	{
+		MoveInputWorld = GetActorForwardVector().GetSafeNormal2D() * V134::IdleFwdK;
+		bIdleFwdNow = true;
+	}
+	else
+	{
+		bIdleFwdNow = false;
+	}
 }
 
 void AXGearPawn::UpdateSpinAndEnergy(float Dt)
@@ -8741,6 +8784,12 @@ float AXGearPawn::NetRiseMps() const
 //   🔴 registry（gear_profiles.txt）は**消さない**。他モードでは機体固有値が残る
 //      （docs/72 §1.4）ので `xgear.GearUniform 0` で元の配分へ戻せる。
 // 🔴 v171 §1: 進化で能力値を変えない（docs/73 §1）。0 = 旧値へ戻す。
+// 🔴 v175 §1: アイドリング前進（docs/72 §2）。0 = v174 までの挙動。
+int32 GXGearIdleFwd = 1;
+static FAutoConsoleVariableRef CVarXGearIdleFwd(
+	TEXT("xgear.IdleFwd"), GXGearIdleFwd,
+	TEXT("v175 §1: 入力が無くても前進する（1=する / 0=しない）"));
+
 int32 GXGearEvoFlat = 1;
 static FAutoConsoleVariableRef CVarXGearEvoFlat(
 	TEXT("xgear.EvoFlat"), GXGearEvoFlat,
