@@ -2952,6 +2952,21 @@ namespace V178
 	constexpr float LabelInkMinFrac = 0.004f;
 }
 
+// 🔴 v179: SLP の取り込み / 回転の累乗 / 未取込の表示。
+namespace V179
+{
+	// §2b 着せ替えの結果（成功 / 🔴 未取込）を画面に出す秒数
+	constexpr float NoticeSec = 3.0f;
+	// §2a 回転のスロットル累乗（Ric 裁定）。
+	//   ω = ω0 × throttle^n。全開 1.0^n = 1 で 225 は不変。
+	//   0.55^2.0 = 0.3025 → 225 × 0.3025 ≈ **68.1**（Ric の表「約 68」と一致）。
+	constexpr float OmegaThrPow = 2.0f;
+	// 下限。ブレーキでスロットルが落ちても舵が死なない範囲。
+	//   v178 は 0.40（90°/s）。累乗で中域が下がるので下限も下げる。
+	//   0.20 → 45°/s（90° 曲がるのに 2.0s）。CFG で動かせる。
+	constexpr float OmegaThrFloor = 0.20f;
+}
+
 // 🔴 v113 / docs/65（Ric 裁定）: ストアの作り直しとコスト改訂。
 namespace V113
 {

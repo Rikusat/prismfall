@@ -325,6 +325,9 @@ public:
 	// 🔴 v178 §1c: 回転速度のスロットル比例（画面と検査に出す実効値）
 	float OmegaThrKNow = 1.f;    // 掛けた係数（下限適用後）
 	float OmegaEffNow = 0.f;     // 実効角速度 °/s（= Omega0Eff × 係数）
+	// 🔴 v179 §2b: 着せ替えの結果を**画面に出す**（未取込を黙って終わらせない）
+	FString EvoNoticeText;
+	float   EvoNoticeT = 0.f;
 	int32 KsEffectTally[12] = {};
 	int32 StoreHoverGear = -1;
 

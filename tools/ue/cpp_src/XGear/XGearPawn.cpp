@@ -901,6 +901,48 @@ const TArray<FXGearEvoCand>& XGearEvoCands()
 	return Rows;
 }
 int32 XGearEvoCandN() { return XGearEvoCands().Num(); }
+
+// ══════ 🔴 v179 §2b: 「取り込まれているか」を**引く口を 1 本**にする ══════
+//   Ric が infinity のボタンを押して**何も起きなかった**。ログには
+//   「uasset が無い」と出ていたが、**画面には何も出ていなかった**。
+//   黙って終わる経路は、この企画で何度も時間を溶かしている（docs/13 §12）。
+//   → ラベル・押下時の表示・probe の 3 つが**同じ 1 本**を見る。
+//   🔴 キャッシュする（毎フレーム UObjectLibrary を走らせない）。
+//      ただし**取り込みはランタイム中に増えない**ので、キャッシュで取りこぼさない。
+UStaticMesh* XGearEvoFindMesh(const FString& FileName)
+{
+	FString Key = FileName;
+	Key.RemoveFromEnd(TEXT(".glb"));
+	Key = Key.ToUpper().Replace(TEXT("-"), TEXT("_"));
+	static TMap<FString, TWeakObjectPtr<UStaticMesh>> Cache;
+	static TSet<FString> Missing;
+	if (Missing.Contains(Key)) { return nullptr; }
+	if (TWeakObjectPtr<UStaticMesh>* Hit = Cache.Find(Key))
+	{
+		if (Hit->IsValid()) { return Hit->Get(); }
+	}
+	UStaticMesh* M = nullptr;
+	// 🔴 v174: 名前で当てない。フォルダを列挙して StaticMesh を拾う
+	//   （取り込み名は glb 側が決めるので、決め打つと綴り違いで黙って外れる）。
+	const FString Dir = FString::Printf(TEXT("/Game/XGear/AI/%s"), *Key);
+	if (UObjectLibrary* Lib = UObjectLibrary::CreateLibrary(
+			UStaticMesh::StaticClass(), false, true))
+	{
+		Lib->AddToRoot();
+		Lib->LoadAssetDataFromPath(Dir);
+		TArray<FAssetData> Found;
+		Lib->GetAssetDataList(Found);
+		if (Found.Num() > 0) { M = Cast<UStaticMesh>(Found[0].GetAsset()); }
+		Lib->RemoveFromRoot();
+	}
+	if (M) { Cache.Add(Key, M); } else { Missing.Add(Key); }
+	return M;
+}
+bool XGearEvoCandImported(int32 i)
+{
+	return XGearEvoCands().IsValidIndex(i)
+	       && XGearEvoFindMesh(XGearEvoCands()[i].File) != nullptr;
+}
 // 🔴 v173: 構造体を跨いで共有しない（翻訳単位ローカルのまま）。必要な値だけ関数で出す。
 FString XGearEvoCandFile(int32 i)
 { return XGearEvoCands().IsValidIndex(i) ? XGearEvoCands()[i].File : FString(); }
@@ -939,9 +981,12 @@ const TCHAR* XGearPracExtraName(int32 E)
 			//   （段は Ric が決める）。
 			const FString StageTxt = (Cs[Ci].Stage >= 1)
 				? FString::Printf(TEXT("段%d"), Cs[Ci].Stage) : FString(TEXT("段未定"));
-			Buf = FString::Printf(TEXT("%s%s(%s)"),
+			// 🔴 v179 §2b: **未取込はラベルで分かる**（押して何も起きないのをやめる）
+			extern bool XGearEvoCandImported(int32);
+			Buf = FString::Printf(TEXT("%s%s(%s)%s"),
 			                      Cs[Ci].bAdopted ? TEXT("採用 ") : TEXT("候補 "),
-			                      *Cs[Ci].File, *StageTxt);
+			                      *Cs[Ci].File, *StageTxt,
+			                      XGearEvoCandImported(Ci) ? TEXT("") : TEXT(" 🔴未取込"));
 			return *Buf;
 		}
 		return TEXT("(未定義)");   // v106 の教訓: default に実体の名を置かない
@@ -1039,6 +1084,30 @@ void XGearPracAuditProbes(const AXGearPawn* P)
 	       XGearPracItemN(), Blind.Num(),
 	       Blind.Num() ? TEXT(" 🔴 ") : TEXT(" ✅"),
 	       Blind.Num() ? *FString::Join(Blind, TEXT("・")) : TEXT(""));
+
+	// ══════ 🔴 v179 §2b: 取込済み / 未取込を**起動時に名指しで**出す ══════
+	//   probe の第 3 条件 = 「押したら**どちらかが必ず読める**」。
+	//   取込済み → 機体が変わる ／ 未取込 → ラベルと中央上に「未取込」と出る。
+	//   🔴 ここが 0 件 / 0 件になる（= 候補が 1 つも無い）状態を ✅ にしない。
+	{
+		extern int32 XGearEvoCandN();
+		extern FString XGearEvoCandFile(int32);
+		extern bool XGearEvoCandImported(int32);
+		TArray<FString> In, Out;
+		for (int32 i = 0; i < XGearEvoCandN(); ++i)
+		{
+			(XGearEvoCandImported(i) ? In : Out).Add(XGearEvoCandFile(i));
+		}
+		const int32 N = XGearEvoCandN();
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[EVO-IMPORT] 登録簿 **%d 件** / 取込済み **%d** / 🔴 未取込 **%d**"
+		            " ｜ 取込済み: %s ｜ 未取込（ラベルに「🔴未取込」と出る）: %s ｜ %s"),
+		       N, In.Num(), Out.Num(),
+		       In.Num() ? *FString::Join(In, TEXT("・")) : TEXT("（無し）"),
+		       Out.Num() ? *FString::Join(Out, TEXT("・")) : TEXT("（無し）"),
+		       N == 0 ? TEXT("🔴 FAIL 候補が 0 件（空振りの合格にしない）")
+		              : TEXT("✅ 全件がどちらかに分類されている"));
+	}
 }
 
 // ラベルの census（描画が 1 周した後に呼ぶ）。probe の第 2 条件。
@@ -3465,11 +3534,14 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				{
 					extern int32 GXGearOmegaThrottle;
 					extern float GXGearOmegaFloor;
+					extern float GXGearOmegaPow;
+					extern float XGearOmegaThrK(float);
 					const float W0 = Omega0Eff();
+					// 🔴 v179: 係数は**走りと同じ 1 本**を呼ぶ（式を書き写さない）。
+					//   書き写すと「ゲートは累乗・走りは線形」が作れてしまう。
 					auto Eff = [&](float T) -> float
 					{
-						if (GXGearOmegaThrottle == 0) { return W0; }
-						return W0 * FMath::Max(GXGearOmegaFloor, FMath::Min(1.f, FMath::Abs(T)));
+						return (GXGearOmegaThrottle == 0) ? W0 : W0 * XGearOmegaThrK(T);
 					};
 					const float E100 = Eff(1.00f), E55 = Eff(0.55f), E00 = Eff(0.00f);
 					// 🔴 両側その 2: **bot に届いているか**を数で出す。
@@ -3484,18 +3556,23 @@ void AXGearPawn::Tick(float DeltaSeconds)
 						if (It->bHandlingV2) { It->IsPlayerControlled() ? ++NV2Player : ++NV2Bot; }
 						else if (!It->IsPlayerControlled()) { ++NLegacyBot; }
 					}
+					// 🔴 期待値は**表から導く**（べた書きしない）。n を変えたら期待値も追う。
+					const float Want55 = W0 * FMath::Max(GXGearOmegaFloor,
+						FMath::Pow(0.55f, FMath::Max(0.01f, GXGearOmegaPow)));
 					const bool bPass = (GXGearOmegaThrottle == 0)
 						? (FMath::IsNearlyEqual(E100, W0, 0.1f) && FMath::IsNearlyEqual(E00, W0, 0.1f))
 						: (FMath::IsNearlyEqual(E100, W0, 0.1f)
-						   && FMath::IsNearlyEqual(E55, W0 * 0.55f, 0.5f)
+						   && FMath::IsNearlyEqual(E55, Want55, 0.5f)
 						   && E00 > 1.f);
 					UE_LOG(LogTemp, Warning,
 					       TEXT("[OMEGA-THR] 🔴 実効角速度: 素 %.1f ｜ 全開 **%.1f** / アイドリング(0.55)"
-					            " **%.1f** / スロットル0 **%.1f**°/s（下限 ×%.2f）"
+					            " **%.1f**（表の期待 %.1f）/ スロットル0 **%.1f**°/s"
+					            "（累乗 n=%.2f・下限 ×%.2f）"
 					            " ｜ 比例=%d ｜ %s ｜ 🔴 操舵が死なない = スロットル0 で %s"
 					            " ｜ 🔴 届く範囲: V2 自機 **%d** / V2 bot **%d** / legacy bot **%d**"
 					            "（比例は V2 の中だけ = bot は従来の回頭）"),
-					       W0, E100, E55, E00, GXGearOmegaFloor, GXGearOmegaThrottle,
+					       W0, E100, E55, Want55, E00, GXGearOmegaPow, GXGearOmegaFloor,
+					       GXGearOmegaThrottle,
 					       bPass ? TEXT("ALL PASS") : TEXT("FAIL 実効値が表と合わない"),
 					       E00 > 1.f ? TEXT("✅ 舵が残る") : TEXT("🔴 舵が消える"),
 					       NV2Player, NV2Bot, NLegacyBot);
@@ -4262,6 +4339,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	ShotRegenLockT = FMath::Max(0.f, ShotRegenLockT - DeltaSeconds);
 	NetCdT = FMath::Max(0.f, NetCdT - DeltaSeconds);   // v35 電磁ネット CD（docs/36 §2）
 	LastRejectT = FMath::Max(0.f, LastRejectT - DeltaSeconds);   // v120 §2 拒否理由の表示
+	EvoNoticeT  = FMath::Max(0.f, EvoNoticeT - DeltaSeconds);    // v179 §2b 着せ替えの結果表示
 	// ---- v38 §6 近接ブレード: CD 減衰 + 展開中の斬撃（4m 内の機体へ 1 回ずつ KB+チップ）----
 	BladeMeleeCd = FMath::Max(0.f, BladeMeleeCd - DeltaSeconds);
 	RejectFlashT = FMath::Max(0.f, RejectFlashT - DeltaSeconds);   // v41.1: 拒否明滅の減衰
@@ -9016,34 +9094,25 @@ bool AXGearPawn::ApplyEvoModel(const FString& FileName, const FString& Color)
 	Key = Key.ToUpper().Replace(TEXT("-"), TEXT("_"));
 
 	// ══════ 🔴 v174: **名前で当てない**（GEAR_08 が他機のマスクを着た型の根治）══════
-	//   取り込み先は `/Game/XGear/AI/<KEY>/` フォルダで、中の StaticMesh の**名前は
-	//   glb 側が決める**。`<KEY>.<KEY>` と決め打つと、名前が違うだけで黙って外れる。
-	//   → **フォルダを列挙して StaticMesh を拾う**。綴りに依存しない。
-	UStaticMesh* M = nullptr;
-	{
-		const FString Dir = FString::Printf(TEXT("/Game/XGear/AI/%s"), *Key);
-		if (UObjectLibrary* Lib = UObjectLibrary::CreateLibrary(
-				UStaticMesh::StaticClass(), false, true))
-		{
-			Lib->AddToRoot();
-			Lib->LoadAssetDataFromPath(Dir);
-			TArray<FAssetData> Found;
-			Lib->GetAssetDataList(Found);
-			if (Found.Num() > 0)
-			{
-				M = Cast<UStaticMesh>(Found[0].GetAsset());
-			}
-			Lib->RemoveFromRoot();
-		}
-	}
+	//   🔴 v179 §2b: 引き当ては `XGearEvoFindMesh` の 1 本へ寄せた。
+	//      ラベル（未取込の表示）・押下・probe が**同じ口**を見るため
+	//      （2 つあると「ラベルは取込済みと言うのに押すと出ない」が起きる）。
+	extern UStaticMesh* XGearEvoFindMesh(const FString&);
+	UStaticMesh* M = XGearEvoFindMesh(FileName);
 	if (!M)
 	{
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[EVO-SWAP] 🔴 uasset が無い: /Game/XGear/AI/%s/（%s / 色 %s）"
 		            " — **まだ取り込んでいない**。黙って見送らない（docs/13 §12）"),
 		       *Key, *FileName, *Color);
+		// 🔴 v179 §2b: **画面にも出す**。ログだけでは Ric の前で「何も起きない」になる。
+		EvoNoticeText = FString::Printf(TEXT("🔴 %s は**未取込**（uasset が無い）"), *FileName);
+		EvoNoticeT = V179::NoticeSec;
+		NotifyReject(TEXT("EVO"), 0, TEXT("未取込"));
 		return false;
 	}
+	EvoNoticeText = FString::Printf(TEXT("着せ替え: %s"), *FileName);
+	EvoNoticeT = V179::NoticeSec;
 	if (!Body) { return false; }
 	Body->SetStaticMesh(M);
 
@@ -9160,10 +9229,23 @@ int32 GXGearOmegaThrottle = 1;
 static FAutoConsoleVariableRef CVarXGearOmegaThrottle(
 	TEXT("xgear.OmegaThrottle"), GXGearOmegaThrottle,
 	TEXT("v178 §1c: 回転速度をスロットルに比例（1=比例 / 0=v177 と一致）"));
-float GXGearOmegaFloor = 0.40f;
+float GXGearOmegaFloor = V179::OmegaThrFloor;
 static FAutoConsoleVariableRef CVarXGearOmegaFloor(
 	TEXT("xgear.OmegaFloor"), GXGearOmegaFloor,
-	TEXT("v178 §1c: 回転速度の下限係数（既定 0.40 = ブレーキ中でも ω0 の 40% は残す）"));
+	TEXT("v179 §2a: 回転速度の下限係数（既定 0.20 = ブレーキ中でも ω0 の 20% は残す / v178 は 0.40）"));
+// 🔴 v179 §2a（Ric 裁定）: 比例 → **累乗**。n は CFG（1.0 で v178 の線形）。
+float GXGearOmegaPow = V179::OmegaThrPow;
+static FAutoConsoleVariableRef CVarXGearOmegaPow(
+	TEXT("xgear.OmegaPow"), GXGearOmegaPow,
+	TEXT("v179 §2a: 回転速度のスロットル累乗 n（既定 2.0 / 1.0 = v178 の線形）"));
+
+// 🔴 **係数の規則はこの 1 本**（movement も実効値ゲートもここを呼ぶ）。
+//   2 箇所に式を書くと、片方だけ累乗になって「ゲートは通るが走りは線形」になる（§5.28）。
+float XGearOmegaThrK(float Throttle)
+{
+	const float T = FMath::Min(1.f, FMath::Abs(Throttle));
+	return FMath::Max(GXGearOmegaFloor, FMath::Pow(T, FMath::Max(0.01f, GXGearOmegaPow)));
+}
 
 void AXGearPawn::SetBodyBaseZ(float Z)
 {
@@ -10181,6 +10263,10 @@ bool AXGearPawn::HasPracProbe(int32 Kind) const
 	if (Kind < NKind) { return true; }            // キルストリークは全段に観測量がある
 	const int32 E = Kind - NKind;
 	if (E >= 0 && E <= 6) { return true; }        // 亜空間〜散布
+	// 🔴 v179 §2b: 候補ボタンの観測量は**取込済みかどうかで別物**だが、
+	//   どちらにも在る: 取込済み → 差し替えが起きる（EvoCandTally）/
+	//   未取込 → ラベルと中央上に「🔴未取込」が読める（EvoNotice）。
+	//   = **押して何も返らないボタンは存在しない**。
 	return (E - 7) >= 0 && (E - 7) < XGearEvoCandN();   // 候補ボタン
 }
 
@@ -10394,6 +10480,8 @@ FString AXGearPawn::PracticeStatusLine() const
 
 	// ── 瞬間の 2 種は CD で「効いた」が読める
 	if (BladeMeleeCd > 0.f) { Parts.Add(FString::Printf(TEXT("ブレード CD %.1fs"), BladeMeleeCd)); }
+	// 🔴 v179 §2b: 着せ替えの結果（成功 / 未取込）。押して**何も出ない**をやめる。
+	if (EvoNoticeT > 0.f) { Parts.Add(EvoNoticeText); }
 	return FString::Join(Parts, TEXT("　｜　"));
 }
 
