@@ -388,6 +388,28 @@ def main():
     print("[READY 3/6] 入口の自己検査 OK（ラベル生成 / content 列 / 固定長 / BuildTag の陳腐化）",
           flush=True)
 
+    # ══════ 🔴 v190 §3: EVO の絶対規則（docs/73 §4「1 色につき 3 機」）をここで回す ══════
+    #   **これが v190 で見つかった穴の本体**:
+    #     規則を検査する道具（tools/xgear_evo_registry.py）は v170 から在り、
+    #     yellow_baloon が未登録のときちゃんと rc=1 を返していた。
+    #     🔴 **しかしどこからも呼ばれていなかった**（grep で呼び出し 0 件）。
+    #     だから v189 の「全 8 ゲート 100%」には最初から入っていなかった。
+    #   = 「ゲートが甘かった」のではなく「**ゲートが回っていなかった**」。
+    #   → ready に組み込み、判定行をゲート表が読む（docs/56 §5.15）。
+    #   🔴 落としてもビルドは止めない（資産の受け入れ待ちは正常な途中状態なので、
+    #      止めると Ric が開発できなくなる）。**ゲート表で ❌ として出す。**
+    _t_er = time.time()
+    _er = run([sys.executable, os.path.join(REPO, "tools", "xgear_evo_registry.py")],
+              timeout=120, cwd=REPO)
+    mark("evo_rule", time.time() - _t_er)
+    _bad = [l for l in (_er.stdout or "").splitlines() if "🔴 **違反" in l]
+    print("[EVO-REG] 判定 %s ｜ %s"
+          % ("✅ 違反 0 色" if _er.returncode == 0 else "🔴 違反あり",
+             (_bad[0].strip() if _bad else "—")), flush=True)
+    for _l in (_er.stdout or "").splitlines():
+        if _l.startswith("  ") and ("登録" in _l or "採用 **" in _l):
+            print("  " + _l.strip(), flush=True)
+
     # 🔴 v26: バイナリ台帳の突合（Ric 裁定 2026-08-20 = バイナリは git に入れない / docs/13 §16）。
     #    glb は git に無いので、**在ることを誰も保証しない**状態になった。
     #    しかも 02_import は glb が無いと「MISSING」と言って続行する設計なので、

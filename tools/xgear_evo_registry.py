@@ -102,6 +102,22 @@ def main() -> int:
         for _s, fn in entries:
             if c in colors and fn not in cand:
                 issues.append(f"🔴 登録のファイルが無い: {fn}")
+        # ══════ 🔴 v190 §3: **フォルダの実数も読む**（docs/73 §4）══════
+        #   登録簿だけを見ていると、**置かれているのに登録されていない色**が
+        #   「登録 0 件」としてしか現れない。それ自体は ❌ になるが、
+        #   docs/73 §4 は「各色フォルダに glb が 3 件・付番 1/2/3」とも言っている。
+        #   両方を見れば、「登録を忘れた」と「資産がまだ 3 件ない」を**区別できる**。
+        #   🔴 件数はべた書きせず、フォルダの実数から数える（増加耐性）。
+        if c in colors:
+            nums = set()
+            for fn in cand:
+                m = re.search(r"(\d+)(?:-\d+)?\.glb$", fn)
+                if m:
+                    nums.add(int(m.group(1)))
+            want = set(range(1, PER_COLOR + 1))
+            if not want.issubset(nums):
+                issues.append(f"🔴 フォルダの付番 {sorted(nums)}"
+                              f"（{sorted(want)} が揃っていること / 実数 {len(cand)} 件）")
         mark = "⚪ 保留" if c in pend else ("  ".join(issues) if issues else "✅")
         print(f"  {c:<20} 登録 {len(entries)} 件 段 {stages} / 候補 {len(cand)} 件 ｜ {mark}")
         for s, fn in entries:

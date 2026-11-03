@@ -166,6 +166,24 @@ def v_prac_fire(lines):
     return ok, s
 
 
+def v_evo_rule(lines):
+    """🔴 v190 §3: docs/73 §4 の絶対規則。ready が出す判定行を読む。
+
+    🔴 「違反 0 色」でしか ✅ にしない。資産の受け入れ待ちは**正常な途中状態**だが、
+       それは ❌（= まだ揃っていない）として表に出す。✅ に偽装しない。
+    """
+    hit = [l for l in lines if '[EVO-REG] 判定' in l]
+    if not hit:
+        return None, '判定行が無い（ready が回していない）'
+    l = hit[-1]
+    ok = '✅ 違反 0 色' in l
+    m = re.search(r'違反 (\d+) 色\*\*: (.+?)\s*$', l)
+    if ok:
+        return True, '違反 0 色（採用した色はすべて段 1..3 が揃っている）'
+    return False, ('🔴 違反 %s 色: %s' % (m.group(1), m.group(2).strip())
+                   if m else '🔴 違反あり')
+
+
 def v_boot(lines):
     """🔴 v141 §3: **起動する**こと。表の筆頭行。
 
@@ -213,6 +231,12 @@ GATES = [
          verdict=v_prac_fire),
     dict(key='tree', title='ツリー', find=r'\[TREE-CHK\]|\[TREE\].*(PASS|FAIL)',
          verdict=v_allpass),
+    # ══════ 🔴 v190 §3: EVO の絶対規則（docs/73 §4「1 色につき 3 機」）══════
+    #   この検査は v170 から在り、未登録の色をちゃんと ❌ にしていた。
+    #   🔴 **表に載っていなかったので、一度も回っていなかった**（v189 の 8 ゲートに不在）。
+    #   = 「甘いゲート」ではなく「**在るのに呼ばれないゲート**」。ここに載せて初めてゲートになる。
+    dict(key='evorule', title='EVO 絶対規則（1 色 3 機）', find=r'\[EVO-REG\] 判定',
+         verdict=v_evo_rule),
     # 🔴 不在で合格する型 = 証人を要求する（「無い」≠「測っていない」）
     dict(key='scalefail', title='機体スケール', find=r'\[SCALEFAIL\]',
          absent_ok=True,
@@ -296,7 +320,7 @@ def main():
     print('=' * W)
     # 🔴 v164 §3: ゲートは 3 種。行ごとに明記する。
     #   決定論的 n=1 / 間欠的 n≥20 / 致命的（起動・NaN・凍結）は大きく取るか決定論的に作り直す
-    KINDS = {'boot': '致命的', 'nan': '致命的', 'gearaxis': '決定論的',
+    KINDS = {'boot': '致命的', 'nan': '致命的', 'gearaxis': '決定論的', 'evorule': '決定論的',
              'perfw': '間欠的', 'prac_bar': '決定論的', 'prac_fire': '間欠的',
              'tree': '決定論的', 'scalefail': '決定論的'}
     # 3/n 則: n 回すべて成功したとき、真の故障率はおよそ 3/n を超えないと言える（95%）
