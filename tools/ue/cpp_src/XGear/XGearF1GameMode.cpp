@@ -568,6 +568,13 @@ static FAutoConsoleVariableRef CVarXGearKingSeed(
 //      HUD（DrawMarked）・頭上の柱・猶予・降下・執行・bot の反応が**まとめて**止まる。
 //      = 機構を 6 箇所で消すのではなく 1 箇所で参照を外す（docs/70「資産もコードも消さない」）。
 // 🔴 v189 §1（docs/72 §4）: 開始の亜空間出現演出。0 = 出さない（陰性対照・変更前の框）
+// 🔴 v192 §3: 開始演出の注視カメラ（案A）。**確認部屋でのみ**効く（許可制 / docs/66 §7）。
+//   0 = 入れない（既定 = 本試合は不変）/ >0 = 部屋での見下ろし角[度]
+static float GXGearStartRiftCam = 0.f;
+static FAutoConsoleVariableRef CVarXGearStartRiftCam(
+	TEXT("xgear.StartRiftCam"), GXGearStartRiftCam,
+	TEXT("v192 §3: 開始演出の注視カメラ（確認部屋のみ）。0 = 無効（既定）/ 例 22 = 22° 見下ろす"),
+	ECVF_Cheat);
 static int32 GXGearStartRift = 1;
 static FAutoConsoleVariableRef CVarXGearStartRift(
 	TEXT("xgear.StartRift"), GXGearStartRift,
@@ -6903,7 +6910,8 @@ void AXGearF1GameMode::TickStartRifts(float Dt)
 	//   演出が出ているときだけ測ると、A/B が取れない（= 床が演出のせいか、
 	//   それとも起動直後のレベル読み込み/シェーダのせいかを分離できない）。
 	//   窓 = セッション開始から 開+保持+閉 の長さぶん。
-	if (!bStartRiftFloorDone && !IsSessionHeld() && SessionRemaining() >= 0.f)
+	const bool bPracFloor = ShellActor && ShellActor->IsPracticeLive();
+	if (!bStartRiftFloorDone && (bPracFloor || (!IsSessionHeld() && SessionRemaining() >= 0.f)))
 	{
 		const float WinSec = V134::RiftOpenSec + V134::RiftHoldSec + V134::RiftCloseSec;
 		StartRiftFloorT += Dt;
@@ -7976,7 +7984,25 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 		bStartRiftDone = false;
 		StartRiftPhase = 0;
 		StartRiftOpenK = 0.f;
-		TickStartRifts(0.f);   // 同じ tick で開く（押した直後の観測量が動く）
+		// 🔴 v192 §2: 部屋での再生は**ロードと重ならない窓**で測れる。
+		//   押すたびに床の計器を巻き戻して、その回だけの窓を測り直す。
+		StartRiftWorstDt = 0.f;
+		StartRiftFrameN = 0;
+		StartRiftArtifactN = 0;
+		StartRiftFloorT = 0.f;
+		bStartRiftFloorDone = false;
+		TickStartRifts(0.f);
+		// 🔴 v192 §3（案A・許可制）: **部屋でだけ**カメラを 2.5s 見下ろさせる。
+		//   自分の口は足元なので、通常のチェイスカメラでは下端の外（v189: y=949/900）。
+		//   本試合には入れない（この分岐は確認部屋の再生ボタンの中にしかない）。
+		if (GXGearStartRiftCam > 0.f && Me)
+		{
+			Me->StartRiftGaze(V51::LidGazeSec, GXGearStartRiftCam);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[START-RIFT] 注視カメラ（案A・確認部屋のみ）: %.1fs / 見下ろし %.0f°"
+			            " ｜ 操作は奪わない・即キャンセル可（v51 §3 と同型）"),
+			       V51::LidGazeSec, GXGearStartRiftCam);
+		}   // 同じ tick で開く（押した直後の観測量が動く）
 		// 🔴 観測量は「押した回数」ではなく「**口が開いた**回数」。
 		//   押した回数で数えると、0 口でもボタンのゲートが通ってしまう（在る ≠ 効く / 類型 B）。
 		//   実際に初版はそれで ✅ になり、ログだけが「口 0 個」と言っていた。

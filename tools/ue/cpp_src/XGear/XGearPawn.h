@@ -718,6 +718,11 @@ public:
 	// UE 実光学の自己検証用（不具合14 / xgear.ForceAttackSec）: 指定位置に Sec 秒ホールド
 	// （テレポート + 速度ゼロ + 入力無視）。Guardian の windup→執行を確実にフレームへ収めるための治具。
 	void DebugHoldAt(const FVector& Loc, float Sec);
+	// 🔴 v192 §3: 開始演出の注視（案A・確認部屋のみ）。下向きに 2.5s パンして足元を框へ。
+	void StartRiftGaze(float Sec, float PitchDeg)
+	{ RiftGazeT = Sec; RiftGazePitchDeg = PitchDeg; }
+	float RiftGazeT = 0.f;
+	float RiftGazePitchDeg = 22.f;
 
 	// ---- 縦切り V1（docs/15 / 柱②③④）----
 	bool IsVulnerable() const { return bVulnerable; }

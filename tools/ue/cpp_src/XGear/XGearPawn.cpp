@@ -5999,6 +5999,23 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	// v38 §2: 基底 CAM_V10Pitch → PresetPitch（preset 0 は v10 と同値 = 既定は完全不変）
 	// v51 §3: 蓋の注視（承認済み例外 = docs/13 §18.9）。sin 包絡で上方へパンして戻る。
 	//   操作は奪わない（ヨー・走行は生きたまま）。マウス/R/T で即キャンセル（PollInputV2 側）
+	// ══════ 🔴 v192 §3: 開始演出の注視カメラ（案A）— **確認部屋だけ**（許可制 / docs/66 §7）══════
+	//   自分の口は足元に開くので、通常のチェイスカメラでは画面の下端の外に出る
+	//   （v189 実測: 投影 (800, **949**) / 画面 1600x900 = 49px 下）。
+	//   → 開始の 2.5s だけ**下向き**にパンして足元を框に入れる。
+	//   作法は v51 §3（承認済み例外）と同型: sin 包絡・操作を奪わない・即キャンセル可。
+	//   🔴 本試合には入れない。`xgear.StartRiftCam 1` + 確認部屋でのみ効く。
+	float RiftPitch = 0.f;
+	if (RiftGazeT > 0.f)
+	{
+		RiftGazeT -= Dt;
+		const float Total = XGearTuning::V51::LidGazeSec;
+		const float El = Total - RiftGazeT;
+		float K = 1.f;
+		if (El < 0.5f) { K = El / 0.5f; }
+		else if (RiftGazeT < 0.5f) { K = FMath::Max(0.f, RiftGazeT / 0.5f); }
+		RiftPitch = -RiftGazePitchDeg * FMath::SmoothStep(0.f, 1.f, K);   // 負 = 見下ろす
+	}
 	float LidPitch = 0.f;
 	if (LidGazeT > 0.f)
 	{
@@ -6030,7 +6047,7 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	const float Pitch = (GXGearCamPitch > -900.f)
 		? GXGearCamPitch
 		: PresetPitch + LeanPitch + LidPitch + KingGazePitch + BossCamPitchOff
-		  + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f);
+		  + ((HndThrottle < -0.1f && !bRearView) ? 4.f : 0.f) + RiftPitch;
 	// ドリフトバンクも CamV2 でのみ
 	const float RollTgt = (bDyn && bHndDrifting) ? -HndSteer * CAM_DriftBankDeg : 0.f;
 	CamRollSmooth = FMath::FInterpTo(CamRollSmooth, RollTgt, Dt, 5.f);
