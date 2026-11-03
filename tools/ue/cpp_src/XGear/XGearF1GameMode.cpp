@@ -1126,6 +1126,13 @@ void AXGearF1GameMode::BeginPlay()
 {
 	Super::BeginPlay();   // VS の ACTIVE バナー + 追尾機 0 体（ChaserCount override）
 
+	// 🔴 v188 §1: 死の経路の集計は **static** なので、エディタで 2 試合目を始めると
+	//   1 試合目の件数が残り、census が**試合をまたいだ合計**になる
+	//   （CC の無人ランは毎回別プロセスなので気づけない種類の穴 = 類型 C の親戚）。
+	//   → 試合の頭で明示的に空にする。
+	AXGearPawn::DeathTally.Empty();
+	bDeathCensusDone = false;
+
 	UE_LOG(LogTemp, Warning, TEXT("=== XGearF1GameMode ACTIVE === roamBots=%d session=%.0fs（v7.1: 終了画面あり / F-1 計測系）"),
 	       F1RoamBotCount, F1SessionSec);
 
