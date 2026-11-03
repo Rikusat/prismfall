@@ -1,6 +1,15 @@
 """
 PRISMFALL v1.1 — AI 生成 GLB の検品フロー ①〜⑤（Blender 内で実行 / docs/13 §4）
 
+🔴 **v190 の注意書き — これは機体の取込経路では「ない」。**
+   本ファイルは Blender 内で動く**開発初期の検品道具**で、`xgear_ready.py` からは
+   **一度も呼ばれていない**（ready の工程に Blender 依存は 0 件 = v190 で確認）。
+   機体（prismfall_gears 配下）の取込は **Blender 不要**の経路を通る:
+     conform_static_front.py → conform_gear_axis.py → gen_emissive_mask.py
+       → ue/02_import_ai_assets.py → ue/11_reimport_gears.py
+   v190 で CC がこの docstring を読んで「取込には Blender が要る」と**誤って結論**し、
+   1 版ぶん足止めした。同じ誤りを繰り返さないための注記（docs/56 §5.80）。
+
   uv run --no-project python tools/bmcp.py tools/ai_intake.py
 
 JOBS を編集して実行。confirmed=True のジョブだけ assets/ai_processed/{key}_ai.glb へ再エクスポート。

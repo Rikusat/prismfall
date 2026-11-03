@@ -18,7 +18,8 @@
 #include "XGearSemtex.h"                  // v35 セムテックス（docs/35 §6 の検証行）
 #include "XGearHUD.h"
 #include "XGearF1GameMode.h"
-#include "XGearLunaMater.h"               // v188 §2: 被写体矩形（ルナも被写体のひとつ）
+#include "XGearLunaMater.h"
+#include "XGearMob.h"               // v190 §2: 金 SENTRY を被写体に加える               // v188 §2: 被写体矩形（ルナも被写体のひとつ）
 #include "XGearPawn.h"
 #include "EngineUtils.h"                  // v188 §2: TActorIterator（被写体の列挙）
 
@@ -124,6 +125,16 @@ void XGearLogSubjectRects(UWorld* W, const FString& File)
 	{
 		XGearLogOneRect(PC, *It, TEXT("luna"), File, VX, VY);
 		break;
+	}
+	// 🔴 v190 §2: 金 SENTRY（tempest の発光と**同一框・同一露出**で比べるため）。
+	//   別々に撮って比べると露出が揃わない。同じ 1 枚の中で両方の矩形を出す。
+	for (TActorIterator<AXGearMob> It(W); It; ++It)
+	{
+		if (*It && It->IsGolden())
+		{
+			XGearLogOneRect(PC, *It, TEXT("mob_gold"), File, VX, VY);
+			break;
+		}
 	}
 	// 🔴 v189 §1: 開始の亜空間の口（コンポーネントなのでバウンズで出す）。
 	//   自機の口が框に入っているかを、画素の側から確かめるため。
