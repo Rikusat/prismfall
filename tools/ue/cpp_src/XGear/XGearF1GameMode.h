@@ -433,6 +433,9 @@ private:
 	int32 StartRiftPhase = 0;    // 0=未 1=開く 2=保持 3=閉じる 4=終了
 	int32 StartRiftN = 0;        // 開いた口の数（= 出場機体数。べた書きしない）
 	bool bStartRiftDone = false;
+public:
+	int32 StartRiftPlayCount = 0;   // 🔴 v189: 確認部屋から再生した回数（単調増加 / §5.39）
+private:
 	float StartRiftScrT = 0.f;
 	// ══════ 🔴 v161 §5: 距離×画素のリグ（xgear.RiftPixel <実秒>）══════
 	//   口あり / 口なし を**同じカメラ姿勢で**撮り、距離ごとの画素比を出す。

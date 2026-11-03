@@ -6854,7 +6854,10 @@ void AXGearF1GameMode::TickStartRifts(float Dt)
 	// ---- 開く（試合開始の直前。シェルが MATCH へ入るまで時計は保留されている）----
 	if (StartRiftPhase == 0)
 	{
-		if (IsSessionHeld() || SessionRemaining() < 0.f)
+		// 🔴 確認部屋は試合の時計の外に居る（docs/66 §7 = 部屋から判定できること）。
+		//   ルナ（v188）と同じ扱いにしないと、部屋では**押しても 0 口**になる。
+		const bool bPracLive = ShellActor && ShellActor->IsPracticeLive();
+		if ((IsSessionHeld() || SessionRemaining() < 0.f) && !bPracLive)
 		{
 			return;
 		}
@@ -7707,14 +7710,19 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 	};
 	// ══════ 🔴 v173: 候補の着せ替え（EVO の入れ替え機構をそのまま呼ぶ）══════
 	//   🔴 2 つ作らない。確認部屋のボタンは**既存の入れ替え**を呼ぶだけ。
-	if (E >= 7)
+	// 🔴 v189 §1: **この門は switch より前にある**。開始演出を case 7 に足したとき、
+	//   ここが E >= 7 のままだったので case 7 に**到達しなかった**
+	//   （ボタンは出て、ラベルも描かれ、押せるのに何も起きない = v188 の型。
+	//     「確認部屋のボタン（押して出る）」ゲートが 🔴 開始演出 で捕まえた）。
+	//   → 候補の開始番号を 8 へずらす（XGearPracExtraN も 8 + に合わせてある）。
+	if (E >= 8)
 	{
 		extern int32 XGearEvoCandN();
 		extern FString XGearEvoCandFile(int32);
 		extern FString XGearEvoCandColor(int32);
 		extern int32 XGearEvoCandStage(int32);
 		extern bool XGearEvoCandAdopted(int32);
-		const int32 Ci = E - 7;
+		const int32 Ci = E - 8;
 		if (Me && Ci >= 0 && Ci < XGearEvoCandN())
 		{
 			const FString CFile = XGearEvoCandFile(Ci);
@@ -7870,6 +7878,36 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 			}
 			LunaDeathCensus(TEXT("確認部屋"));
 			LunaReadTable(TEXT("確認部屋"));
+		}
+		break;
+	}
+
+	// 🔴 v189 §1（docs/66 §7）: 開始演出をもう一度開く。
+	//   別経路で作らない — **製品の TickStartRifts をもう一度走らせる**だけ（§5.32）。
+	case 7:
+	{
+		for (UProceduralMeshComponent* M : StartRiftTear) { if (M) { M->DestroyComponent(); } }
+		for (UProceduralMeshComponent* M : StartRiftRim) { if (M) { M->DestroyComponent(); } }
+		for (UPointLightComponent* L : StartRiftLights) { if (L) { L->DestroyComponent(); } }
+		StartRiftTear.Reset(); StartRiftRim.Reset(); StartRiftLights.Reset();
+		bStartRiftDone = false;
+		StartRiftPhase = 0;
+		StartRiftOpenK = 0.f;
+		TickStartRifts(0.f);   // 同じ tick で開く（押した直後の観測量が動く）
+		// 🔴 観測量は「押した回数」ではなく「**口が開いた**回数」。
+		//   押した回数で数えると、0 口でもボタンのゲートが通ってしまう（在る ≠ 効く / 類型 B）。
+		//   実際に初版はそれで ✅ になり、ログだけが「口 0 個」と言っていた。
+		if (StartRiftTear.Num() > 0) { ++StartRiftPlayCount; }
+		if (StartRiftTear.Num() > 0)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PRACTICE] 開始演出を再生（成功 %d 回目）— 口 **%d 個**（機体数の実数から）"),
+			       StartRiftPlayCount, StartRiftTear.Num());
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("[PRACTICE] 🔴 開始演出が **0 口** = 開いていない（押しても出ていない）"));
 		}
 		break;
 	}

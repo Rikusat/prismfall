@@ -1180,7 +1180,7 @@ static FAutoConsoleVariableRef CVarXGearPracEvoButtons(
 	TEXT("v181: 確認部屋に候補の着せ替えボタンを出す（0=出さない〔既定・INSPECT へ移設〕/ 1=v180 まで）"));
 int32 XGearPracExtraN()
 {
-	return 7 + ((GXGearPracEvoButtons != 0) ? XGearEvoCandN() : 0);
+	return 8 + ((GXGearPracEvoButtons != 0) ? XGearEvoCandN() : 0);   // 🔴 v189: 開始演出を 1 つ足した
 }
 
 const TCHAR* XGearPracExtraName(int32 E)
@@ -1195,6 +1195,7 @@ const TCHAR* XGearPracExtraName(int32 E)
 	case 4: return TEXT("9 機を並べる");
 	case 5: return TEXT("噴出だけ出す");
 	case 6: return TEXT("散布だけ出す");
+	case 7: return TEXT("開始演出");   // 🔴 v189 §1（docs/72 §4）
 	default:
 	{
 		// 🔴 v173: ラベルに**ファイル名をそのまま**入れる（番号だけにしない）。
@@ -1237,6 +1238,7 @@ const TCHAR* XGearPracExtraDesc(int32 E)
 	case 4: return TEXT("9 機を横一列に出す。色で誰が誰か分かるか");
 	case 5: return TEXT("噴出を 1 回出す。連打できる。重さがあるか");
 	case 6: return TEXT("出現直後の散り方を出す。広がり方が良いか");
+	case 7: return TEXT("試合開始の亜空間をもう一度開く。機体数ぶん同時に開く");
 	default:
 	{
 		// 🔴 v173: 候補の説明にも**ファイル名**を出す（選ぶための情報）
@@ -10898,12 +10900,20 @@ int32 AXGearPawn::PracticeEffectProbe(int32 Kind) const
 				return G9->PracJudgeCount(EIdx - 3);
 			}
 			return 0;
+		// 🔴 v189 §1: 開始演出 = **再生した回数**（瞬間値ではない / §5.39）。
+		//   口は 9.8s で閉じるので「今あるか」では窓を外す（v140 の亜空間と同じ型）。
+		case 7:
+			if (const AXGearF1GameMode* GA = AXGearF1GameMode::Get(const_cast<UWorld*>(W)))
+			{
+				return GA->StartRiftPlayCount;
+			}
+			return 0;
 		default:
 			// 🔴 v173: 候補ボタン（7 以降）= 押された回数で見る。
 			//   uasset が無くても「押せた」ことは測れる（差し替えの成否は [EVO-SWAP] が言う）。
 			if (const AXGearF1GameMode* G10 = AXGearF1GameMode::Get(const_cast<UWorld*>(W)))
 			{
-				return G10->EvoCandCount(EIdx - 7);
+				return G10->EvoCandCount(EIdx - 8);   // 🔴 v189: 開始演出を 7 に入れたぶんずらす
 			}
 			return 0;
 		}
