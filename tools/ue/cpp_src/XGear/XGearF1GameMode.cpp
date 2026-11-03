@@ -6926,7 +6926,7 @@ void AXGearF1GameMode::TickStartRifts(float Dt)
 			bStartRiftFloorDone = true;
 			const float WorstMs = StartRiftWorstDt * 1000.f;
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[PERFW-RIFT] 開始の窓（%.1fs）の床: 最悪 **%.1fms（%.0f fps）**"
+			       TEXT("[RIFTFLOOR] 開始の窓（%.1fs）の床: 最悪 **%.1fms（%.0f fps）**"
 			            " / 標本 %d フレーム / 🔴 演出 **%s**（口 %d / ライト %d）"
 			            " ｜ 計器由来として外した >200ms %d 件 → %s"),
 			       WinSec, WorstMs, (StartRiftWorstDt > 0.f) ? 1.f / StartRiftWorstDt : 0.f,
