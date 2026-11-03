@@ -886,19 +886,19 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/prismfall_gears/yellow_baloon/tempest2.glb": {
+   "bytes": 12147980,
+   "sha256": "954dd16ad11d70dc948271eef0a57060a6e7763b14df4a4adb4b35d618940322",
+   "head_sha256": "ac01b0a90854576d7e95f5f6f75100861d003c7227551811fb2452f992af3a86",
+   "tail_sha256": "b0b1ffa55ddc03cd6e8c292511722145d037c2ec76d4645de4c45ae864dbc569",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/prismfall_gears/yellow_baloon/tempest3.glb": {
    "bytes": 12208276,
    "sha256": "9a25d64f1f2150309b0d7155aad61542233d265f32fd813d1470f40825522097",
    "head_sha256": "802870a20498651c44056174e5207af2e0b0e13080a685a3ae975e0282bbc3ce",
    "tail_sha256": "6ad9c80e642f13b4a55dc24ea083d455a05c635bf5c32dac0b9ea29d76e001b5",
-   "class": "archive",
-   "recover": "ai_studio"
-  },
-  "assets/ai_models/prismfall_gears/yellow_baloon/tenpest2.glb": {
-   "bytes": 12147980,
-   "sha256": "954dd16ad11d70dc948271eef0a57060a6e7763b14df4a4adb4b35d618940322",
-   "head_sha256": "ac01b0a90854576d7e95f5f6f75100861d003c7227551811fb2452f992af3a86",
-   "tail_sha256": "b0b1ffa55ddc03cd6e8c292511722145d037c2ec76d4645de4c45ae864dbc569",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -1497,6 +1497,22 @@
    "class": "build",
    "recover": "conform"
   },
+  "assets/ai_processed/TEMPEST2_ai.glb": {
+   "bytes": 12148456,
+   "sha256": "afc7c44b3fdf91bcd5f9cb4ca1032a7f8d16bf04b32adcfe114b63af3dce8b97",
+   "head_sha256": "e4ece73961fa700e3756940b4676c5c34026c439a7d47f0412f12e4a7a582b15",
+   "tail_sha256": "b0b1ffa55ddc03cd6e8c292511722145d037c2ec76d4645de4c45ae864dbc569",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/TEMPEST2_ai.glb.preconform": {
+   "bytes": 12148216,
+   "sha256": "bd3d47b4d29fa2dcb32c9aac3cfc1af97e064a8eadbf32fdec843d80ced13803",
+   "head_sha256": "56a44ea40ecda7a796fdedbd2002e89cd4567734cb3fdb3f55df9e596c669538",
+   "tail_sha256": "b0b1ffa55ddc03cd6e8c292511722145d037c2ec76d4645de4c45ae864dbc569",
+   "class": "build",
+   "recover": "conform"
+  },
   "assets/ai_processed/TEMPEST3_ai.glb": {
    "bytes": 12208752,
    "sha256": "da033c2835b5752aebae8be0bc86b860b2fc0efeeaea3bd589801cc399ec7623",
@@ -1510,22 +1526,6 @@
    "sha256": "a849e7850e00f52beb5944185de074e0f51400d14f05e12a20c72526406e669a",
    "head_sha256": "91091629ce522fb3ea2ea850661de207ca14394823a434c83f3508f6759eec11",
    "tail_sha256": "6ad9c80e642f13b4a55dc24ea083d455a05c635bf5c32dac0b9ea29d76e001b5",
-   "class": "build",
-   "recover": "conform"
-  },
-  "assets/ai_processed/TENPEST2_ai.glb": {
-   "bytes": 12148456,
-   "sha256": "afc7c44b3fdf91bcd5f9cb4ca1032a7f8d16bf04b32adcfe114b63af3dce8b97",
-   "head_sha256": "e4ece73961fa700e3756940b4676c5c34026c439a7d47f0412f12e4a7a582b15",
-   "tail_sha256": "b0b1ffa55ddc03cd6e8c292511722145d037c2ec76d4645de4c45ae864dbc569",
-   "class": "build",
-   "recover": "conform"
-  },
-  "assets/ai_processed/TENPEST2_ai.glb.preconform": {
-   "bytes": 12148216,
-   "sha256": "bd3d47b4d29fa2dcb32c9aac3cfc1af97e064a8eadbf32fdec843d80ced13803",
-   "head_sha256": "56a44ea40ecda7a796fdedbd2002e89cd4567734cb3fdb3f55df9e596c669538",
-   "tail_sha256": "b0b1ffa55ddc03cd6e8c292511722145d037c2ec76d4645de4c45ae864dbc569",
    "class": "build",
    "recover": "conform"
   },

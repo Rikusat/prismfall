@@ -794,6 +794,10 @@ public:
 protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCapsuleComponent> Capsule;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
+public:
+	// 🔴 v191: 被写体矩形で**機体メッシュだけ**を囲むため（付随物を含めない）
+	UStaticMeshComponent* BodyMesh() const { return Body; }
+private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> BladeMarker;
 	// v40 §0 斬撃リング（360°）は v41 で薙ぎ払いに置換。BladeRing は非表示のまま残置（参照維持）。
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> BladeRing;

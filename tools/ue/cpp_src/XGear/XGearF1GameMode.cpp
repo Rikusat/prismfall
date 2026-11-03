@@ -6847,6 +6847,37 @@ void AXGearF1GameMode::PlaceRiftSet(const FXGearRiftSet& S, const FVector& At)
 void AXGearF1GameMode::TickStartRifts(float Dt)
 {
 	using namespace XGearTuning;
+	// 🔴 v191 §3③: 床のサンプラは**演出の有無に関わらず同じ窓で**回す。
+	//   演出が出ているときだけ測ると、A/B が取れない（= 床が演出のせいか、
+	//   それとも起動直後のレベル読み込み/シェーダのせいかを分離できない）。
+	//   窓 = セッション開始から 開+保持+閉 の長さぶん。
+	if (!bStartRiftFloorDone && !IsSessionHeld() && SessionRemaining() >= 0.f)
+	{
+		const float WinSec = V134::RiftOpenSec + V134::RiftHoldSec + V134::RiftCloseSec;
+		StartRiftFloorT += Dt;
+		if (Dt > 0.f)
+		{
+			++StartRiftFrameN;
+			if (Dt > 0.200f) { ++StartRiftArtifactN; }
+			else if (Dt > StartRiftWorstDt) { StartRiftWorstDt = Dt; }
+		}
+		if (StartRiftFloorT >= WinSec)
+		{
+			bStartRiftFloorDone = true;
+			const float WorstMs = StartRiftWorstDt * 1000.f;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PERFW-RIFT] 開始の窓（%.1fs）の床: 最悪 **%.1fms（%.0f fps）**"
+			            " / 標本 %d フレーム / 🔴 演出 **%s**（口 %d / ライト %d）"
+			            " ｜ 計器由来として外した >200ms %d 件 → %s"),
+			       WinSec, WorstMs, (StartRiftWorstDt > 0.f) ? 1.f / StartRiftWorstDt : 0.f,
+			       StartRiftFrameN,
+			       (GXGearStartRift != 0) ? TEXT("あり") : TEXT("なし（陰性対照）"),
+			       StartRiftN, StartRiftN * (1 + V134::RiftTipLightN), StartRiftArtifactN,
+			       (StartRiftFrameN < 30) ? TEXT("⚠ 標本不足（判定しない）")
+			       : (WorstMs <= 16.7f) ? TEXT("✅ 床 60fps 以上")
+			                            : TEXT("🔴 床が 60fps を割る"));
+		}
+	}
 	if (GXGearStartRift == 0 || bStartRiftDone)
 	{
 		return;
@@ -7715,14 +7746,14 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 	//   （ボタンは出て、ラベルも描かれ、押せるのに何も起きない = v188 の型。
 	//     「確認部屋のボタン（押して出る）」ゲートが 🔴 開始演出 で捕まえた）。
 	//   → 候補の開始番号を 8 へずらす（XGearPracExtraN も 8 + に合わせてある）。
-	if (E >= 8)
+	if (E >= 9)   // 🔴 v191: 金と並置を 8 に入れたぶんずらす
 	{
 		extern int32 XGearEvoCandN();
 		extern FString XGearEvoCandFile(int32);
 		extern FString XGearEvoCandColor(int32);
 		extern int32 XGearEvoCandStage(int32);
 		extern bool XGearEvoCandAdopted(int32);
-		const int32 Ci = E - 8;
+		const int32 Ci = E - 9;
 		if (Me && Ci >= 0 && Ci < XGearEvoCandN())
 		{
 			const FString CFile = XGearEvoCandFile(Ci);
@@ -7909,6 +7940,53 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 			UE_LOG(LogTemp, Error,
 			       TEXT("[PRACTICE] 🔴 開始演出が **0 口** = 開いていない（押しても出ていない）"));
 		}
+		break;
+	}
+
+	// 🔴 v191 §1（案A）: tempest を**別の機体に着せて**金 SENTRY と横に並べる。
+	//   自機を被写体にすると、チェイスカメラ至近でバウンズの隅が裏に回り
+	//   被写体矩形が reliable=0 になる（v190 実測 0/10 枚）。だから**自機は使わない**。
+	//   並置は判定コンソールと同じ RowAt（框を固定 = 毎回同じ絵で比べられる）。
+	case 8:
+	{
+		const FString Key = GXGearPracGear.IsEmpty() ? TEXT("TEMPEST1") : GXGearPracGear;
+		AXGearPawn* Stand = nullptr;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			if (*It && *It != Me && !It->IsDying()) { Stand = *It; break; }
+		}
+		if (!Stand)
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("[PRACTICE] 🔴 並べる相手の機体が居ない（自機以外 0）→ 判定できません"));
+			break;
+		}
+		Stand->bSessionFrozen = true;                 // 動かさない（框を固定するため）
+		Stand->SetActorLocation(RowAt(0, 2));
+		Stand->SetActorRotation((Base - RowAt(0, 2)).GetSafeNormal2D().Rotation());
+		Stand->SetGearModel(Key);
+		// 🔴 v191: 金は**機体のすぐ右**へ置く。RowAt だけだと PE は歩いて框から出る
+		//   （実測: 投影 x=-2315 = 画面の左外。stand は clipped=0 で framing に居た）。
+		//   置いた直後に位置を押さえ、動かないようにしてから撮る。
+		const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal();
+		const FVector GoldAt = RowAt(0, 2) + Right * 3.0f * M2CM;
+		AXGearMob* Gd = MakeJudgeMob(TEXT("MON_PRISM_SENTRY"), GoldAt);
+		if (Gd)
+		{
+			Gd->SetPrize(EXGearPrize::Gold, true);
+			Gd->SetActorLocation(GoldAt);
+			Gd->SetActorTickEnabled(false);   // 歩かせない（静止した比較なので）
+		}
+		GoldPairStand = Stand;
+		++GoldPairCount;
+		// 🔴 v191: 並置は**静止した比較**なので、押した位置に自機を留める。
+		//   留めないと自機が走り去り、RowAt で固定したはずの框から 2 体とも外へ出る
+		//   （実測: reliable=1 なのに矩形が画面外 = 6/6 で採れなかった原因）。
+		if (Me) { Me->DebugHoldAt(Base, 30.f); }
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRACTICE] 金と並べた（%d 回目）｜ 左 = %s が **%s** を着用 / 右 = 金 SENTRY"
+		            " ｜ 🔴 自機は被写体にしない（v190 で 0/10 枚だった理由）"),
+		       GoldPairCount, *Stand->GetName(), *Key);
 		break;
 	}
 

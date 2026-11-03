@@ -434,9 +434,18 @@ private:
 	int32 StartRiftN = 0;        // 開いた口の数（= 出場機体数。べた書きしない）
 	bool bStartRiftDone = false;
 public:
-	int32 StartRiftPlayCount = 0;   // 🔴 v189: 確認部屋から再生した回数（単調増加 / §5.39）
+	int32 StartRiftPlayCount = 0;
+	int32 GoldPairCount = 0;        // 🔴 v191 §1: 金と並べた回数（観測量）
+	// 🔴 v191 §1: 金と並べた「tempest を着た機体」。被写体矩形に出すため外から読む。
+	TWeakObjectPtr<class AXGearPawn> GoldPairStand;
+	class AXGearPawn* GoldPairStandPawn() const { return GoldPairStand.Get(); }   // 🔴 v189: 確認部屋から再生した回数（単調増加 / §5.39）
 private:
 	float StartRiftScrT = 0.f;
+	float StartRiftWorstDt = 0.f;   // 🔴 v191 §3③: 演出窓だけの最悪フレーム
+	int32 StartRiftFrameN = 0;
+	int32 StartRiftArtifactN = 0;   // >200ms = スクショ等の計器由来
+	float StartRiftFloorT = 0.f;    // 床を測る窓の経過
+	bool bStartRiftFloorDone = false;
 	// ══════ 🔴 v161 §5: 距離×画素のリグ（xgear.RiftPixel <実秒>）══════
 	//   口あり / 口なし を**同じカメラ姿勢で**撮り、距離ごとの画素比を出す。
 	void TickRiftPixel(float Dt);

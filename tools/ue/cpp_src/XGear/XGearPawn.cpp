@@ -1180,7 +1180,7 @@ static FAutoConsoleVariableRef CVarXGearPracEvoButtons(
 	TEXT("v181: 確認部屋に候補の着せ替えボタンを出す（0=出さない〔既定・INSPECT へ移設〕/ 1=v180 まで）"));
 int32 XGearPracExtraN()
 {
-	return 8 + ((GXGearPracEvoButtons != 0) ? XGearEvoCandN() : 0);   // 🔴 v189: 開始演出を 1 つ足した
+	return 9 + ((GXGearPracEvoButtons != 0) ? XGearEvoCandN() : 0);   // 🔴 v191: 金と並置を足した
 }
 
 const TCHAR* XGearPracExtraName(int32 E)
@@ -1196,6 +1196,7 @@ const TCHAR* XGearPracExtraName(int32 E)
 	case 5: return TEXT("噴出だけ出す");
 	case 6: return TEXT("散布だけ出す");
 	case 7: return TEXT("開始演出");   // 🔴 v189 §1（docs/72 §4）
+	case 8: return TEXT("金と並べる");   // 🔴 v191 §1（tempest vs 金 SENTRY）
 	default:
 	{
 		// 🔴 v173: ラベルに**ファイル名をそのまま**入れる（番号だけにしない）。
@@ -1239,6 +1240,7 @@ const TCHAR* XGearPracExtraDesc(int32 E)
 	case 5: return TEXT("噴出を 1 回出す。連打できる。重さがあるか");
 	case 6: return TEXT("出現直後の散り方を出す。広がり方が良いか");
 	case 7: return TEXT("試合開始の亜空間をもう一度開く。機体数ぶん同時に開く");
+	case 8: return TEXT("tempest を着た機体と金 SENTRY を横に並べる。同じ框で色を比べる");
 	default:
 	{
 		// 🔴 v173: 候補の説明にも**ファイル名**を出す（選ぶための情報）
@@ -10908,12 +10910,19 @@ int32 AXGearPawn::PracticeEffectProbe(int32 Kind) const
 				return GA->StartRiftPlayCount;
 			}
 			return 0;
+		// 🔴 v191 §1: 金との並置 = **並べた回数**（単調増加 / §5.39）
+		case 8:
+			if (const AXGearF1GameMode* GB = AXGearF1GameMode::Get(const_cast<UWorld*>(W)))
+			{
+				return GB->GoldPairCount;
+			}
+			return 0;
 		default:
 			// 🔴 v173: 候補ボタン（7 以降）= 押された回数で見る。
 			//   uasset が無くても「押せた」ことは測れる（差し替えの成否は [EVO-SWAP] が言う）。
 			if (const AXGearF1GameMode* G10 = AXGearF1GameMode::Get(const_cast<UWorld*>(W)))
 			{
-				return G10->EvoCandCount(EIdx - 8);   // 🔴 v189: 開始演出を 7 に入れたぶんずらす
+				return G10->EvoCandCount(EIdx - 9);   // 🔴 v191: 金と並置を 8 に入れたぶんずらす
 			}
 			return 0;
 		}

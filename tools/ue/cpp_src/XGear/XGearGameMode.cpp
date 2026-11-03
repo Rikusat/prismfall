@@ -126,6 +126,23 @@ void XGearLogSubjectRects(UWorld* W, const FString& File)
 		XGearLogOneRect(PC, *It, TEXT("luna"), File, VX, VY);
 		break;
 	}
+	// 🔴 v191 §1: 金と並べた「tempest を着た機体」（自機ではない = 隅が裏に回らない）
+	if (AXGearF1GameMode* F1s = AXGearF1GameMode::Get(W))
+	{
+		if (AXGearPawn* St = F1s->GoldPairStandPawn())
+		{
+			// 🔴 v191: **アクタ全体ではなく機体メッシュのバウンズ**で測る。
+			//   GetActorBounds は付随物（軌跡・オーラ・刃の掃過リング等）まで含むので、
+			//   それがカメラの裏まで伸びて reliable=0 になっていた（実測 11619px の外れ値）。
+			//   比べたいのは**機体の発光**なので、Body だけを囲むのが正しい。
+			if (UStaticMeshComponent* Bd = St->BodyMesh())
+			{
+				const FBoxSphereBounds B = Bd->Bounds;
+				XGearLogBoundsRectPublic(PC, B.Origin, B.BoxExtent, TEXT("gear_stand"),
+				                         File, VX, VY);
+			}
+		}
+	}
 	// 🔴 v190 §2: 金 SENTRY（tempest の発光と**同一框・同一露出**で比べるため）。
 	//   別々に撮って比べると露出が揃わない。同じ 1 枚の中で両方の矩形を出す。
 	for (TActorIterator<AXGearMob> It(W); It; ++It)
