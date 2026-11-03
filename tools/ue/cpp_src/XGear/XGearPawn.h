@@ -517,6 +517,13 @@ public:
 	//   人の指は数百 ms 留まるので、同じだけ留まる別の値を持つ。
 	int32 PracRigHover = -1;
 	float PracRigHoverT = 0.f;
+	// 🔴 v196 §2 census: HUD が当たり判定に使った指の位置（描いた矩形と同じ座標系）
+	float PracMouseX = -1.f, PracMouseY = -1.f;
+	bool  bPracMouse = false;
+	// 🔴 v196 §2 census リグ: STAGE 窓のセルを順に押す（xgear.StageClickTest）
+	int32 StageClickRigStep = -1;    // -1 = 未開始 / -2 = 終了
+	int32 StageClickRigPhase = 0;
+	float StageClickRigT = 0.f;
 	// 🔴 v123: 段 → 実体（試合と確認部屋が**共有する唯一の経路**）
 	void SpawnTierEntity(int32 Kind, const TCHAR* Why);
 	// 発動中の状態（残り時間・対象）を 1 行で返す。空なら何も出ていない

@@ -144,6 +144,8 @@ public:
 	// 🔴 検証リグ（docs/53 §4）: 全画面を実クリック経路で叩き、試合で WASD が生きるかを機械証明する。
 	//   xgear.ShellFocusTest <秒> で武装（v48.1 の RespawnWasdTest と同じ思想 = 合成でなく実経路）。
 	void RigClickAllScreens();
+	// 🔴 v196 §2 census (c): いま出ている UMG 画面のボタン数（-1 = 画面なし）。部屋では -1 のはず。
+	int32 ScreenButtonCount() const;
 
 private:
 	// ---- 状態機械（Enter/Tick/Exit を状態ごとに分ける = 明示的な状態クラス相当）----

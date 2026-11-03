@@ -542,6 +542,11 @@ static float GXGearPracTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearPracTest(
 	TEXT("xgear.PracTest"), GXGearPracTest,
 	TEXT("v123/docs66 §4: 確認部屋のボタンを順に押す検証リグ（開始時刻[s]・0=無効）"));
+// 🔴 v196 §2 census: STAGE 窓（v165）のセルを順に「指で」押し、誰が受けたかを [PRAC-CLICK] に出す。
+static float GXGearStageClickTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearStageClickTest(
+	TEXT("xgear.StageClickTest"), GXGearStageClickTest,
+	TEXT("v196 §2 census: 確認部屋の STAGE 窓のセルを順に押す（開始時刻[s]・0=無効）"));
 
 static int32 GXGearSentryAimTest = 0;
 static FAutoConsoleVariableRef CVarXGearSentryAimTest(
@@ -1438,10 +1443,12 @@ int32 XGearPracItemN() { return XGearKsKindNEff() + XGearPracExtraN(); }
 int32 GXGearRoomButtons = 0;
 static FAutoConsoleVariableRef CVarXGearRoomButtons(
 	TEXT("xgear.RoomButtons"), GXGearRoomButtons,
-	TEXT("v195 §3: 確認部屋のボタン。0 = 合格済みの確認専用を隠す（既定）/ 1 = 全部出す"));
+	TEXT("v195 §3: 確認部屋のボタン。0 = 合格済みの確認専用を隠す（既定）/ 1 = 全部出す"
+	     " / 2 = 列を丸ごと隠す（v196 census の陰性対照）"));
 
 bool XGearPracItemHidden(int32 I)
 {
+	if (GXGearRoomButtons == 2) { return true; }    // 🔴 v196 §2 census 陰性対照: 列を丸ごと隠す
 	if (GXGearRoomButtons != 0) { return false; }
 	const int32 NK = XGearKsKindNEff();
 	if (I < NK) { return false; }   // キルストリーク種別 = 恒常（部屋の本来の用 = docs/66 §4）
@@ -5361,6 +5368,54 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 					       PracRigStep + 1, XGearPracVisibleN(), XGearPracItemName(KindR), KindR);
 				}
 			}
+			// ══════ 🔴 v196 §2 census リグ: STAGE 窓のセルを順に押す ══════
+			//   指の位置は**製品と同じ変数**（xgear.StoreHoverX/Y = HUD の当たり判定が読む）に置き、
+			//   クリックも製品と同じ 1 本（下の LMB 判定）を通す。別経路で発火させない。
+			if (GXGearStageClickTest > 0.f && StageClickRigStep != -2
+			    && GetWorld()->GetTimeSeconds() >= GXGearStageClickTest)
+			{
+				extern float GXGearStoreHoverX, GXGearStoreHoverY;
+				AXGearHUD* CH = Cast<AXGearHUD>(PC->GetHUD());
+				TArray<FVector2D> Pts;
+				const int32 NP = CH ? CH->StageCensusPoints(Pts) : 0;
+				StageClickRigT += Dt;
+				if (StageClickRigStep == -1)
+				{
+					if (NP > 0)
+					{
+						StageClickRigStep = 0; StageClickRigPhase = 0; StageClickRigT = 0.f;
+						GXGearStoreHoverX = Pts[0].X; GXGearStoreHoverY = Pts[0].Y;
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[STAGE-CLICK-RIG] 開始: %d 点（セル1 左1/4 / セル1 右3/4 / 以降セル中央）"), NP);
+					}
+				}
+				else if (StageClickRigStep < NP)
+				{
+					if (StageClickRigPhase == 0 && StageClickRigT >= 0.5f)
+					{
+						StageClickRigPhase = 1;
+						bRigPracClick = true;
+						UE_LOG(LogTemp, Warning,
+						       TEXT("[STAGE-CLICK-RIG] 点 %d/%d を押す（画面比 %.3f,%.3f）"),
+						       StageClickRigStep + 1, NP, Pts[StageClickRigStep].X, Pts[StageClickRigStep].Y);
+					}
+					else if (StageClickRigPhase == 1 && StageClickRigT >= 1.5f)
+					{
+						++StageClickRigStep; StageClickRigPhase = 0; StageClickRigT = 0.f;
+						if (StageClickRigStep < NP)
+						{
+							GXGearStoreHoverX = Pts[StageClickRigStep].X;
+							GXGearStoreHoverY = Pts[StageClickRigStep].Y;
+						}
+						else
+						{
+							GXGearStoreHoverX = 0.f; GXGearStoreHoverY = 0.f;
+							StageClickRigStep = -2;
+							UE_LOG(LogTemp, Warning, TEXT("[STAGE-CLICK-RIG] 終了: %d 点を押した"), NP);
+						}
+					}
+				}
+			}
 			// 🔴 v140: 遅れて出る品目の**再判定**（PracticeFire が積んだもの）
 			for (int32 i = PracPendDue.Num() - 1; i >= 0; --i)
 			{
@@ -5386,6 +5441,26 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 			}
 			if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) || bRigPracClick)
 			{
+				// 🔴 v196 §2 census: このクリックを**誰が受けたか**を 1 行で出す（推測で直さない）。
+				//   (a) 列の矩形の上なら列が受ける / (b) STAGE のセルの上でも受け手が無い /
+				//   (c) 部屋に UMG 画面は無い（MkButton 0 個）= 上限は関係しない。
+				{
+					AXGearHUD* CH2 = Cast<AXGearHUD>(PC->GetHUD());
+					bool bInWin = false;
+					const int32 Cell = CH2 ? CH2->StageCensusAt(PracMouseX, PracMouseY, bInWin) : -1;
+					const bool bBtn = (PracticeHover >= 0 && PracticeHover < XGearPracItemN());
+					const FString Taker = bBtn
+						? FString::Printf(TEXT("ボタン列 → PracticeFire(%s)"), XGearPracItemName(PracticeHover))
+						: (Cell >= 0 ? TEXT("🔴 無し（STAGE のセルの上だが、選択の入力段が無い）")
+						             : TEXT("無し（どの矩形の上でもない）"));
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[PRAC-CLICK] 由来=%s 位置=(%.0f,%.0f)%s ｜ STAGE 窓 %s / セル %d"
+					            " ｜ ボタン列 ホバー %d ｜ 受け手 = %s ｜ UMG ボタン %d 個（部屋は Canvas 格子）"),
+					       bRigPracClick ? TEXT("リグ") : TEXT("マウス"), PracMouseX, PracMouseY,
+					       bPracMouse ? TEXT("") : TEXT("(位置なし)"),
+					       bInWin ? TEXT("内") : TEXT("外"), Cell + 1, PracticeHover, *Taker,
+					       PSh->ScreenButtonCount());
+				}
 				if (PracticeHover >= 0 && PracticeHover < XGearPracItemN())
 				{
 					PracticeFire(PracticeHover, bRigPracClick ? TEXT("検証リグ") : TEXT("クリック"));

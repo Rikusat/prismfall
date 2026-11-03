@@ -234,6 +234,11 @@ void AXGearShell::HideScreen()
 	}
 }
 
+int32 AXGearShell::ScreenButtonCount() const
+{
+	return Screen ? Screen->ButtonCount() : -1;
+}
+
 void AXGearShell::ReturnFocusToViewport(const TCHAR* Why)
 {
 	if (FSlateApplication::IsInitialized())

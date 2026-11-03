@@ -1710,10 +1710,10 @@ void AXGearHUD::DrawHUD()
 //   🔴 **開いている間も試合は進む**（時間を止めない）。
 //   🔴 タグは増やさない — 出すのは**自機の段構成だけ**で、他機の情報は一切出さない。
 // v91 検証リグ: カーソル位置の差し替え（0〜1 の画面比 / 0 = 無効 = 実カーソル）
-static float GXGearStoreHoverX = 0.f;
+float GXGearStoreHoverX = 0.f;   // v196: census リグ（XGearPawn.cpp）からも置く
 static FAutoConsoleVariableRef CVarXGearStoreHoverX(
 	TEXT("xgear.StoreHoverX"), GXGearStoreHoverX, TEXT("v91: ホバー検証の X（画面比）"), ECVF_Cheat);
-static float GXGearStoreHoverY = 0.f;
+float GXGearStoreHoverY = 0.f;
 static FAutoConsoleVariableRef CVarXGearStoreHoverY(
 	TEXT("xgear.StoreHoverY"), GXGearStoreHoverY, TEXT("v91: ホバー検証の Y（画面比）"), ECVF_Cheat);
 
@@ -1729,6 +1729,37 @@ void AXGearHUD::NoteHudBlock(float X, float Y, float W, float H, const TCHAR* Ta
 //   書式 = `[HUD-RECT] why=<理由> canvas=WxH n=<件数> | <名> x,y,w,h | ...`（px・整数）。
 //   Python（xgear_glow_check / xgear_rift_pixel / xgear_hud_pixel）はこの行だけを読む。
 //   🔴 件数 0 のときも行を出す（「出なかった」と「HUD が無かった」を区別する / 類型 D）。
+// ══════ 🔴 v196 §2 census: STAGE 窓のセル当たり（計器）══════
+int32 AXGearHUD::StageCensusAt(float X, float Y, bool& bInWin) const
+{
+	auto In = [&](const FXGearUiBox& B)
+	{
+		return B.W > 0.f && X >= B.X && X <= B.X + B.W && Y >= B.Y && Y <= B.Y + B.H;
+	};
+	bInWin = In(StageWinBox);
+	for (int32 i = 0; i < StageCellBoxes.Num(); ++i)
+	{
+		if (In(StageCellBoxes[i])) { return i; }
+	}
+	return -1;
+}
+
+int32 AXGearHUD::StageCensusPoints(TArray<FVector2D>& Out) const
+{
+	Out.Reset();
+	if (StageCellBoxes.Num() == 0 || LastCanvasW <= 0.f || LastCanvasH <= 0.f) { return 0; }
+	const FXGearUiBox& C0 = StageCellBoxes[0];
+	// セル1 の左 1/4 = 列と重なる側 / 右 3/4 = 列の外（同じセルで対照を作る）
+	Out.Add(FVector2D((C0.X + C0.W * 0.25f) / LastCanvasW, (C0.Y + C0.H * 0.5f) / LastCanvasH));
+	Out.Add(FVector2D((C0.X + C0.W * 0.75f) / LastCanvasW, (C0.Y + C0.H * 0.5f) / LastCanvasH));
+	for (int32 i = 1; i < StageCellBoxes.Num(); ++i)
+	{
+		const FXGearUiBox& C = StageCellBoxes[i];
+		Out.Add(FVector2D((C.X + C.W * 0.5f) / LastCanvasW, (C.Y + C.H * 0.5f) / LastCanvasH));
+	}
+	return Out.Num();
+}
+
 void AXGearHUD::LogHudRects(const TCHAR* Why)
 {
 	FString L;
@@ -1873,12 +1904,22 @@ void AXGearHUD::DrawStageList()
 	}
 	// 🔴 件数をべた書きしない。器がページを決める。
 	const FXGearGrid G = XGearLayoutGrid(Rows.Num(), W, H, SW * 0.16f, SH * 0.055f, StageSel);
+	// 🔴 v196 §2 census: 窓とセルの矩形を控える（押された点がどのセルか、を同じ矩形で言う）
+	StageCellBoxes.Reset();
+	StageWinBox.X = X; StageWinBox.Y = Y; StageWinBox.W = W; StageWinBox.H = H;
+	StageWinBox.Tag = TEXT("窓");
 	for (int32 s = 0; s < G.Count; ++s)
 	{
 		const int32 Idx = G.First + s;
 		if (!Rows.IsValidIndex(Idx)) { continue; }
 		float CX = 0.f, CY = 0.f;
 		G.Cell(s, X, Y, CX, CY);
+		{
+			FXGearUiBox CB;
+			CB.X = CX; CB.Y = CY; CB.W = G.CW; CB.H = G.CH;
+			CB.Tag = FString::Printf(TEXT("セル%d"), Idx + 1);
+			StageCellBoxes.Add(CB);
+		}
 		const bool bSel = (Idx == StageSel);
 		DrawRect(FLinearColor(bSel ? FColor(60, 110, 150, 150) : FColor(18, 24, 34, 130)),
 		         CX + 2.f, CY + 2.f, G.CW - 4.f, G.CH - 4.f);
@@ -1893,6 +1934,20 @@ void AXGearHUD::DrawStageList()
 	if (LastN != Rows.Num())
 	{
 		LastN = Rows.Num();
+		// 🔴 v196 §2 census: 矩形と「入力段の有無」を 1 行で。この窓は v165 で列挙 + 表示まで
+		//   （作り込みはしない / Ric 指示）で止まっており、**選択の入力段（クリック → 入室）は書かれていない**
+		//   （StageSel を書く箇所 = 0）。= docs/56 §3-Q の 3 段（実装 / 表示 / 操作）のうち操作段が無い。
+		{
+			FString RL;
+			for (const FXGearUiBox& B : StageCellBoxes)
+			{
+				RL += FString::Printf(TEXT(" | %s %.0f,%.0f,%.0f,%.0f"), *B.Tag, B.X, B.Y, B.W, B.H);
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[STAGE-LIST] 矩形（v196 census）: 窓 %.0f,%.0f,%.0f,%.0f%s"
+			            " ｜ 🔴 選択の入力段 = **未配線**（v165 = 列挙 + 表示まで / StageSel を書く所 0）"),
+			       X, Y, W, H, *RL);
+		}
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[STAGE-LIST] 一覧 **%d 件** / %d ページ（%d列x%d行・1ページ %d 件）"
 		            " ｜ 合成N=%d ｜ 固定 px なし（画面比で配置）%s"),
@@ -2497,6 +2552,45 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 	const int32 ColsNeed = FMath::Max(1, FMath::DivideAndRoundUp(N, RowsFit));
 	const float BandW2 = CellW * float(ColsNeed);
 	const FXGearGrid G = XGearLayoutGrid(N, BandW2, BandH, CellW, CellH, Focus);
+	// ══════ 🔴 v196 §2 census (a): 列と STAGE 窓の**重なり**を矩形から出す ══════
+	//   描画順は 窓 → 列（列が上）。当たり判定は列にしか無い。重なった領域のクリックは列が受ける。
+	PracColBox.X = BX; PracColBox.Y = BY; PracColBox.W = BandW2; PracColBox.H = BandH;
+	if (!bPracColLogged)
+	{
+		bPracColLogged = true;
+		auto Ov = [](const FXGearUiBox& A, const FXGearUiBox& B)
+		{
+			const float IX = FMath::Max(0.f, FMath::Min(A.X + A.W, B.X + B.W) - FMath::Max(A.X, B.X));
+			const float IY = FMath::Max(0.f, FMath::Min(A.Y + A.H, B.Y + B.H) - FMath::Max(A.Y, B.Y));
+			return IX * IY;
+		};
+		if (NReal <= 0)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PRAC-COL] 列なし（xgear.RoomButtons 2 = 陰性対照 / 見える品目 0）"
+			            " ｜ STAGE 窓 %.0f,%.0f,%.0f,%.0f は列と重ならない"),
+			       StageWinBox.X, StageWinBox.Y, StageWinBox.W, StageWinBox.H);
+		}
+		else
+		{
+			const float WinA = FMath::Max(1.f, StageWinBox.W * StageWinBox.H);
+			const float ColA = FMath::Max(1.f, PracColBox.W * PracColBox.H);
+			const float OvW = Ov(PracColBox, StageWinBox);
+			FString CL;
+			for (const FXGearUiBox& B : StageCellBoxes)
+			{
+				CL += FString::Printf(TEXT(" %s=%.0f%%"), *B.Tag,
+				                      100.f * Ov(PracColBox, B) / FMath::Max(1.f, B.W * B.H));
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PRAC-COL] 矩形（v196 census）: 列 %.0f,%.0f,%.0f,%.0f（%d 列 x %d 行・見える品目 %d）"
+			            " ｜ STAGE 窓 %.0f,%.0f,%.0f,%.0f との重なり **%.0f%%（窓の面積比）/ %.0f%%（列の面積比）**"
+			            " ｜ セルごと（列に隠れる面積比）:%s ｜ 描画順 窓→列（列が上）/ 当たり判定は列のみ"),
+			       PracColBox.X, PracColBox.Y, PracColBox.W, PracColBox.H, G.Cols, G.Rows, NReal,
+			       StageWinBox.X, StageWinBox.Y, StageWinBox.W, StageWinBox.H,
+			       100.f * OvW / WinA, 100.f * OvW / ColA, *CL);
+		}
+	}
 
 	// 🔴 v123: 帯の出現は**漸増**させる（docs/65 §3.1 ポップ検査）。
 	//   入室の 1 フレームで全部出ると「出た」ではなく「割り込んだ」に見える。
@@ -2530,8 +2624,11 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 		}
 	}
 	P->PracticeHover = -1;
+	// 🔴 v196 §2 census: 指の位置（HUD が当たり判定に使った同じ座標）を pawn へ渡す
+	P->PracMouseX = MsX; P->PracMouseY = MsY; P->bPracMouse = bMouse;
 
-	for (int32 s = 0; s < G.Count; ++s)
+	// 🔴 v196: 見える品目 0（陰性対照 RoomButtons 2）のときは列を描かない（Idx % 0 を踏まない）
+	for (int32 s = 0; s < ((NReal > 0) ? G.Count : 0); ++s)
 	{
 		const int32 Idx = G.First + s;
 		const int32 Kind = XGearPracVisibleKind(Idx % NReal);   // 合成時は実データを巻く
@@ -2624,7 +2721,8 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 		            " ｜ %d列x%d行 %dページ(セル %.0fx%.0f) ｜ ホバー %d ｜ **発火のべ %d 回**"
 		            " ｜ 🔴 枠と当たり判定は**同じ矩形**（docs/56 §3-Q）"
 		            " ｜ 状態行「%s」"),
-		       NReal, NHidden, Synth, G.Count, G.Cols, G.Rows, G.Pages, G.CW, G.CH, P->PracticeHover,
+		       NReal, NHidden, Synth, (NReal > 0) ? G.Count : 0, G.Cols, G.Rows, G.Pages, G.CW, G.CH,
+		       P->PracticeHover,
 		       P->PracticeFired,
 		       St.IsEmpty() ? TEXT("（発動中なし）") : *St);
 		// 🔴 v178 §2: ラベルの census（描画が 1 周した**後**に数える）。

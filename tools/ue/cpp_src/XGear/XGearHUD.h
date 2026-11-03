@@ -133,6 +133,12 @@ private:
 	//   各描画関数が自分の外形を Next へ入れ、フレーム末に確定させる
 	//   （DrawStore は 1 フレーム前の確定値を読む = 幾何は静的なので一致する）。
 	TArray<FXGearUiBox> HudBlockBoxes, HudBlockNext;
+	// 🔴 v196 §2 census: STAGE 窓（v165）の窓・セルの矩形と、確認部屋のボタン列の矩形。
+	//   「クリックが効かない」を推測で直さず、**どの矩形の上を押して誰が受けたか**を測る計器。
+	TArray<FXGearUiBox> StageCellBoxes;
+	FXGearUiBox StageWinBox;
+	FXGearUiBox PracColBox;
+	bool bPracColLogged = false;
 	void NoteHudBlock(float X, float Y, float W, float H, const TCHAR* Tag);
 	// 🔴 v195 §1: 時計ブロックの実幅（板 260px と下 2 行の文字幅の最大）。矩形は実寸で控える
 	float SessionBlockW = 260.f;
@@ -141,6 +147,10 @@ private:
 public:
 	// 🔴 v195 §1: 残った常設 HUD の実矩形を [HUD-RECT] として出す（計器の除外矩形の真実源）
 	void LogHudRects(const TCHAR* Why);
+	// 🔴 v196 §2 census: (X,Y) が STAGE 窓のどのセルの上か（-1 = どのセルでもない）。
+	int32 StageCensusAt(float X, float Y, bool& bInWin) const;
+	// 🔴 v196 §2 census リグ: 押す点（画面比）= セル1 の左 1/4（列と重なる側）/ 右 3/4 / 以降は各セル中央
+	int32 StageCensusPoints(TArray<FVector2D>& Out) const;
 
 private:
 
