@@ -1377,6 +1377,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		{
 			bDeathCensusDone = true;
 			LunaDeathCensus(TEXT("試合終了"));
+			LunaReadTable(TEXT("試合終了"));
 		}
 		return;   // 終了画面中はゾーン集計を止める（表示中のサマリと数字がズレないように）
 	}
@@ -3770,6 +3771,7 @@ void AXGearF1GameMode::TickLunaLeader(float Dt)
 	{
 		DeathCensusT = 60.f;
 		LunaDeathCensus(TEXT("通時 60s"));
+		LunaReadTable(TEXT("通時 60s"));
 	}
 	if (GXGearLunaMark != 0 || bKingReign)
 	{
@@ -3782,6 +3784,10 @@ void AXGearF1GameMode::TickLunaLeader(float Dt)
 	{
 		return;
 	}
+	// 🔴 読める距離の計測は**この下の early-return より前**で回す。
+	//   初版はこれを関数末尾に置き、0.5s の間引きに阻まれて 220s で標本 4 本しか出なかった。
+	TickLunaRead(Dt, Luna.Get(), LunaLeader.Get());
+
 	// 1 位の再評価は 0.5s ごと（毎 tick の全機走査を避ける。入れ替わりの検出には十分）
 	LunaLeaderT -= Dt;
 	if (LunaLeaderT > 0.f)
@@ -3812,7 +3818,10 @@ void AXGearF1GameMode::TickLunaLeader(float Dt)
 	{
 		Best = Cur;   // 同点なら据え置き
 	}
-	if (!Best)
+	// 🔴 「1 位」は誰かが得点して初めて意味を持つ。t=0 は全員 0 点の同点なので、
+	//   ここを素通りさせると**任意の 1 機**に標識が付く（= 1 位でないものに付く = 嘘の情報）。
+	//   出現時刻は docs/72 §3 に記述がない → 「1 位が生まれた瞬間」を採り [Q] で確認する。
+	if (!Best || Best->Score <= 0.f)
 	{
 		return;
 	}
@@ -3851,46 +3860,145 @@ void AXGearF1GameMode::TickLunaLeader(float Dt)
 		L->SetQuarry(Best, TEXT("1 位交代"));
 		LunaLeader = Best;
 	}
-
-	// ---- 🔴 読める距離を数で（距離 × 占有 px）----
-	//   Luna 側の [FEAT] は「自機が標的のとき」= 1 位のときしか出ない。
-	//   標識の趣旨は**他人から読める**ことなので、**標的でない自機の視点**から測る。
-	LunaReadT -= Dt;
-	if (LunaReadT <= 0.f)
+	// 🔴 両側の片側（「1 位に付いていること」）を**分母つきで**主張する。
+	//   交代ログだけでは「移った」しか言えず、「ずっと付いている」は言えない。
+	//   再評価のたびに不変条件（ルナの標的 == 現在の 1 位）を突き合わせ、破れを数える。
+	++LunaFollowN;
+	if (L->Quarry() != Best)
 	{
-		LunaReadT = 2.0f;
-		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
-		{
-			if (AXGearPawn* Me = Cast<AXGearPawn>(PC->GetPawn()))
-			{
-				const FVector LLoc = L->GetActorLocation();
-				const float DistM = FVector::Dist(Me->GetActorLocation(), LLoc) / M2CM;
-				FVector2D SP(0.f, 0.f), SPtop(0.f, 0.f);
-				int32 VX = 0, VY = 0;
-				PC->GetViewportSize(VX, VY);
-				const bool bA = PC->ProjectWorldLocationToScreen(LLoc, SP);
-				const bool bB = PC->ProjectWorldLocationToScreen(
-					LLoc + FVector(0, 0, V57::LunaSpanM * M2CM), SPtop);
-				const float OccPx = (bA && bB) ? FMath::Abs(SP.Y - SPtop.Y) : -1.f;
-				const bool bOn = bA && SP.X >= 0.f && SP.X <= VX && SP.Y >= 0.f && SP.Y <= VY;
-				// 🔴 同じ量を 2 通りで測る: 投影の実測と、画角からの幾何予測
-				const float FovDeg = PC->PlayerCameraManager
-					? PC->PlayerCameraManager->GetFOVAngle() : 90.f;
-				const float PredPx = (DistM > 0.1f)
-					? (V57::LunaSpanM * 0.5f * VY)
-					  / (DistM * FMath::Tan(FMath::DegreesToRadians(FovDeg * 0.5f)))
-					: -1.f;
-				UE_LOG(LogTemp, Warning,
-				       TEXT("[LUNA-READ] 自機 %s（標的=%s）→ ルナ 距離 **%.0fm** 占有 **%.0fpx**"
-				            "（幾何予測 %.0fpx / FOV %.0f° / %dx%d）画面内 %s → %s"),
-				       *Me->GetName(), (Me == Best) ? TEXT("自分") : TEXT("他者"),
-				       DistM, OccPx, PredPx, FovDeg, VX, VY,
-				       bOn ? TEXT("✅") : TEXT("🔴"),
-				       (bOn && OccPx >= V57::LunaMinOccPx) ? TEXT("読める")
-				       : bOn ? TEXT("△ 小さい") : TEXT("画角外"));
-			}
-		}
+		++LunaFollowMiss;
+		UE_LOG(LogTemp, Error,
+		       TEXT("[LUNA] 🔴 標的が 1 位でない: ルナ=%s / 1 位=%s（破れ %d / 標本 %d）"),
+		       L->Quarry() ? *L->Quarry()->GetName() : TEXT("(無し)"), *Best->GetName(),
+		       LunaFollowMiss, LunaFollowN);
 	}
+
+}
+
+// 🔴 v188 §1: **読める距離を数で（距離 × 占有 px）**
+//   Luna 側の [FEAT] は「自機が標的のとき」= 1 位のときしか出ない。
+//   標識の趣旨は**他人から読める**ことなので、**標的でない自機の視点**から測る。
+//
+//   🔴 初版は自分の計器を 2 つ壊していた（実測で名指しし、両方直した）:
+//     ① **標本が 4 本しか出なかった**。1 位の再評価（0.5s）の early-return より
+//        後ろで `LunaReadT -= Dt` を引いていたため、2.0s ぶん減らすのに実 62s かかった。
+//        → 間引きは**関数の冒頭**で、毎 tick 引く。
+//     ② **幾何予測が水平 FOV を使っていた**。UE の GetFOVAngle() は**水平**なので、
+//        縦方向の px を出すには**縦 FOV**（アスペクトで変換）が要る。
+//        81m で 実測 72px 対 予測 42px の食い違いが出て、縦 FOV に直すと 74.6px で一致。
+//        = 食い違っていたのは**予測側**だった（同じ量を 2 通りで測ったから分かった）。
+//     ③ 画角外のとき `ProjectWorldLocationToScreen` の Y はもう透視投影ではない。
+//        その値を「占有 px」として出すと**距離とともに増える嘘**になる（227m で 78px）。
+//        → 画角外は**測れないと書く**（数字を出さない）。
+void AXGearF1GameMode::TickLunaRead(float Dt, AXGearLunaMater* L, AXGearPawn* Lead)
+{
+	LunaReadT -= Dt;
+	if (LunaReadT > 0.f || !L)
+	{
+		return;
+	}
+	LunaReadT = 2.0f;
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* Me = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!Me)
+	{
+		return;
+	}
+	const FVector LLoc = L->GetActorLocation();
+	const float DistM = FVector::Dist(Me->GetActorLocation(), LLoc) / M2CM;
+	FVector2D SP(0.f, 0.f), SPtop(0.f, 0.f);
+	int32 VX = 0, VY = 0;
+	PC->GetViewportSize(VX, VY);
+	const bool bA = PC->ProjectWorldLocationToScreen(LLoc, SP);
+	const bool bB = PC->ProjectWorldLocationToScreen(
+		LLoc + FVector(0, 0, V57::LunaSpanM * M2CM), SPtop);
+	// 🔴 画面内の判定を先に行う。画角外の投影 Y は透視投影ではないので px を名乗らせない。
+	const bool bOn = bA && bB && SP.X >= 0.f && SP.X <= VX && SP.Y >= 0.f && SP.Y <= VY;
+	const float OccPx = bOn ? FMath::Abs(SP.Y - SPtop.Y) : -1.f;
+	// 🔴 同じ量を 2 通りで測る: 投影の実測と、画角からの幾何予測（縦 FOV で）
+	const float FovH = PC->PlayerCameraManager ? PC->PlayerCameraManager->GetFOVAngle() : 90.f;
+	const float Aspect = (VY > 0) ? float(VX) / float(VY) : 1.7778f;
+	const float TanV = FMath::Tan(FMath::DegreesToRadians(FovH * 0.5f)) / FMath::Max(0.01f, Aspect);
+	const float PredPx = (DistM > 0.1f)
+		? (V57::LunaSpanM * VY) / (2.f * DistM * FMath::Max(0.001f, TanV)) : -1.f;
+	// 距離帯ごとに実測を溜める（1 本の標本で「読める距離」を名乗らない）
+	const int32 Bin = (DistM < 40.f) ? 0 : (DistM < 80.f) ? 1 : (DistM < 120.f) ? 2
+	                : (DistM < 160.f) ? 3 : (DistM < 220.f) ? 4 : 5;
+	++LunaReadN[Bin];
+	// 外れた軸の内訳（横だけ = 向いていないだけ / 縦を含む = カメラが見上げられない疑い）
+	if (!bOn)
+	{
+		if (SP.Y < 0.f || SP.Y > VY) { ++LunaOffVert; } else { ++LunaOffHoriz; }
+	}
+	if (bOn)
+	{
+		++LunaReadOnN[Bin];
+		LunaReadPxSum[Bin] += OccPx;
+		LunaReadPxMin[Bin] = (LunaReadOnN[Bin] == 1) ? OccPx : FMath::Min(LunaReadPxMin[Bin], OccPx);
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[LUNA-READ] 自機 %s（標的=%s）→ ルナ 距離 **%.0fm** ｜ %s ｜ 帯 %d"),
+	       *Me->GetName(), (Me == Lead) ? TEXT("自分") : TEXT("他者"), DistM,
+	       bOn ? *FString::Printf(
+	                 TEXT("占有 **%.0fpx**（幾何予測 %.0fpx / 差 %.0f%% / 縦FOV %.0f° / %dx%d）→ %s"),
+	                 OccPx, PredPx, 100.f * FMath::Abs(OccPx - PredPx) / FMath::Max(1.f, PredPx),
+	                 2.f * FMath::RadiansToDegrees(FMath::Atan(TanV)), VX, VY,
+	                 (OccPx >= V57::LunaMinOccPx) ? TEXT("読める") : TEXT("△ 小さい"))
+	          // 🔴 画角外の**理由を分ける**。「横を向いている（自然）」と
+	          //   「頭上にあってカメラが見上げられない（欠陥）」は別の話なので、
+	          //   どちらなのかを推測せず軸で名指しする（カメラは pitch 固定 = CLAUDE.md §8）。
+	          : *FString::Printf(
+	                 TEXT("🔴 画角外 = **占有は測れない**（幾何予測なら %.0fpx 相当）"
+	                      " ｜ 投影 (%.0f,%.0f)/(%d,%d) 外れた軸 = %s%s｜仰角 %.1f°"),
+	                 PredPx, SP.X, SP.Y, VX, VY,
+	                 (!bA || SP.X < 0.f || SP.X > VX) ? TEXT("横") : TEXT(""),
+	                 (SP.Y < 0.f || SP.Y > VY) ? TEXT("縦") : TEXT(""),
+	                 FMath::RadiansToDegrees(FMath::Atan2(
+	                     LLoc.Z - Me->GetActorLocation().Z,
+	                     FMath::Max(1.f, FVector::Dist2D(LLoc, Me->GetActorLocation()))))),
+	       Bin);
+}
+
+// 🔴 距離 × 画素の表（1 本の標本で「読める」と言わないための分母つき集計）
+void AXGearF1GameMode::LunaReadTable(const TCHAR* Tag)
+{
+	static const TCHAR* Lbl[6] = { TEXT("  〜40m"), TEXT(" 40〜80m"), TEXT(" 80〜120m"),
+	                               TEXT("120〜160m"), TEXT("160〜220m"), TEXT("220m〜") };
+	FString S;
+	int32 TotN = 0, TotOn = 0;
+	for (int32 i = 0; i < 6; ++i)
+	{
+		TotN += LunaReadN[i];
+		TotOn += LunaReadOnN[i];
+		S += (LunaReadOnN[i] > 0)
+			? FString::Printf(TEXT("\n    %s  標本 %3d（画面内 %3d）平均 **%5.0fpx** 最小 %5.0fpx %s"),
+			                  Lbl[i], LunaReadN[i], LunaReadOnN[i],
+			                  LunaReadPxSum[i] / LunaReadOnN[i], LunaReadPxMin[i],
+			                  (LunaReadPxMin[i] >= V57::LunaMinOccPx) ? TEXT("✅ 読める")
+			                                                          : TEXT("△ 最小が閾値未満"))
+			: FString::Printf(TEXT("\n    %s  標本 %3d（画面内   0）— 🔴 測れていない（画角外のみ）"),
+			                  Lbl[i], LunaReadN[i]);
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[LUNA-READ-TABLE] 読める距離（%s / 閾値 %.0fpx / span %.1fm）"
+	            "総標本 **%d**（うち画面内 **%d** = %.0f%%）%s"),
+	       Tag, V57::LunaMinOccPx, V57::LunaSpanM, TotN, TotOn,
+	       (TotN > 0) ? 100.f * TotOn / TotN : 0.f, *S);
+	// 🔴 両側の片側: 「1 位に付いている」= 不変条件の破れ（分母つき）
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[LUNA-FOLLOW] 不変条件（ルナの標的 == 現在の 1 位）: 標本 **%d** / 破れ **%d**"
+	            " ｜ 1 位交代 **%d 回**（すべて乗り換え = 消して湧き直していない）→ %s"),
+	       LunaFollowN, LunaFollowMiss, LunaSwapCount,
+	       (LunaFollowN == 0) ? TEXT("⚠ 標本 0 = 空振り（判定しない）")
+	       : (LunaFollowMiss == 0) ? TEXT("✅ 常に 1 位に付いていた") : TEXT("🔴 破れあり"));
+	// 🔴 画角外の内訳。横だけなら「そちらを向いていない」= 自然。
+	//   縦が多いなら「頭上に居てカメラが見上げられない」= 標識が届かない欠陥の疑い。
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[LUNA-READ-TABLE] 画角外の内訳: **横に外れ %d** / **縦に外れ %d** → %s"),
+	       LunaOffHoriz, LunaOffVert,
+	       (LunaOffVert > LunaOffHoriz)
+	           ? TEXT("🔴 縦が優勢 = 高度が画角から出ている（カメラは pitch 固定）")
+	           : TEXT("横が優勢 = 観測者がそちらを向いていないだけ（高度の問題ではない）"));
 }
 
 // 🔴 v188 §1: **死の経路の census**（ルナ由来 0 件を、分母つきで主張する）
@@ -7468,6 +7576,7 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 				       Lead ? *Lead->GetName() : TEXT("(無し)"), Lead ? Lead->Score : 0.f);
 			}
 			LunaDeathCensus(TEXT("確認部屋"));
+			LunaReadTable(TEXT("確認部屋"));
 		}
 		break;
 	}

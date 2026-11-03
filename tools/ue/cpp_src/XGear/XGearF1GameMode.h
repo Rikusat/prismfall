@@ -481,6 +481,17 @@ private:
 	// ══════ 🔴 v188 §1（docs/72 §3）: ルナ = スコア 1 位の標識 ══════
 	void TickLunaLeader(float Dt);           // 1 位に付く（捕捉・猶予・執行を通さない）
 	void LunaDeathCensus(const TCHAR* Tag);  // 死の経路の全数（由来ごと・ルナ由来 0 件の証明）
+	// 読める距離（距離 × 占有 px）。間引きは呼ばれた側の冒頭で引く（early-return の後ろに置かない）
+	void TickLunaRead(float Dt, class AXGearLunaMater* L, class AXGearPawn* Lead);
+	void LunaReadTable(const TCHAR* Tag);    // 距離帯ごとの分母つき集計
+	int32 LunaReadN[6] = { 0, 0, 0, 0, 0, 0 };      // 距離帯の標本数
+	int32 LunaReadOnN[6] = { 0, 0, 0, 0, 0, 0 };    // うち画面内（= 占有を測れた）
+	float LunaReadPxSum[6] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
+	float LunaReadPxMin[6] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
+	int32 LunaOffHoriz = 0;                  // 画角外の内訳: 横に外れた（向いていない）
+	int32 LunaOffVert = 0;                   // 画角外の内訳: 縦に外れた（見上げられない疑い）
+	int32 LunaFollowN = 0;                   // 不変条件の標本数（ルナの標的 == 1 位）
+	int32 LunaFollowMiss = 0;                // そのうち破れた数（0 が条件）
 	TWeakObjectPtr<class AXGearPawn> LunaLeader;   // いま 1 位として付いている相手
 	float LunaLeaderT = 0.f;                 // 1 位の再評価の間引き
 	float LunaReadT = 0.f;                   // 読める距離（距離×画素）の間引き

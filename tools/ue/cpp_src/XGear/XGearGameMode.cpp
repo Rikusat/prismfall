@@ -17,9 +17,103 @@
 #include "XGearCaptureNet.h"              // v35 電磁ネット（docs/36 §7 の検証行）
 #include "XGearSemtex.h"                  // v35 セムテックス（docs/35 §6 の検証行）
 #include "XGearHUD.h"
+#include "XGearLunaMater.h"               // v188 §2: 被写体矩形（ルナも被写体のひとつ）
 #include "XGearPawn.h"
+#include "EngineUtils.h"                  // v188 §2: TActorIterator（被写体の列挙）
+
 #include "XGearPerf.h"                   // v53 §1a: カテゴリ別 A/B 帰属 + 床の発生条件
 #include "XGearVfx.h"                    // v53 §4c: 火花の上限の検証行
+
+// ══════════ 🔴 v188 §2: 被写体の投影矩形（計測の切り抜きを被写体へ固定する）══════════
+//   なぜ矩形を**UE 側**が出すのか: Python 側は画面に何が写っているかを知らない。
+//   知らないまま「だいたい真ん中」を切ると、明るい幕では背景を拾う（docs/56 §5.72）。
+//   被写体の在処を知っているのはレンダラだけなので、**レンダラに聞く**。
+//
+//   出し方の要点:
+//     ・実バウンズの 8 隅を投影して min/max を取る（中心 1 点では大きさが出ない）
+//     ・**スクショのファイル名に紐付ける**（時刻で突き合わせない = 1 手遅れが起きない）
+//     ・画面外に出た隅があれば `clipped=1` と書く（切り抜きが被写体の一部を欠く合図）
+//     ・正規化座標でも出す（解像度が変わっても Python 側が読み替えなくてよい）
+static void XGearLogOneRect(APlayerController* PC, AActor* A, const TCHAR* Label,
+                            const FString& File, int32 VX, int32 VY)
+{
+	if (!PC || !A)
+	{
+		return;
+	}
+	FVector Org = FVector::ZeroVector, Ext = FVector::ZeroVector;
+	A->GetActorBounds(/*bOnlyCollidingComponents=*/false, Org, Ext);
+	if (Ext.IsNearlyZero())
+	{
+		return;
+	}
+	float MinX = 1e9f, MinY = 1e9f, MaxX = -1e9f, MaxY = -1e9f;
+	int32 NOk = 0, NClip = 0;
+	for (int32 c = 0; c < 8; ++c)
+	{
+		const FVector Corner = Org + FVector((c & 1) ? Ext.X : -Ext.X,
+		                                     (c & 2) ? Ext.Y : -Ext.Y,
+		                                     (c & 4) ? Ext.Z : -Ext.Z);
+		FVector2D SP(0.f, 0.f);
+		if (!PC->ProjectWorldLocationToScreen(Corner, SP))
+		{
+			++NClip;   // カメラの裏 = 投影が透視でない（この隅は信用しない）
+			continue;
+		}
+		++NOk;
+		MinX = FMath::Min(MinX, float(SP.X)); MaxX = FMath::Max(MaxX, float(SP.X));
+		MinY = FMath::Min(MinY, float(SP.Y)); MaxY = FMath::Max(MaxY, float(SP.Y));
+		if (SP.X < 0.f || SP.X > VX || SP.Y < 0.f || SP.Y > VY) { ++NClip; }
+	}
+	// 🔴 **隅が 1 つでもカメラの裏にあると、この矩形は使えない。**
+	//   裏の点の投影は透視投影ではないので、min/max を取ると桁違いの値が混ざる
+	//   （実測: 画面比 **4155%** 幅の矩形が出た）。[LUNA-READ] で直したのと同じ誤りで、
+	//   「投影に失敗した点を無視して残りで囲む」が間違い — 残りだけでは被写体を囲めない。
+	//   → 8 隅すべてが前方にあるときだけ reliable=1。欠けたら数値は出すが使わせない。
+	const bool bReliable = (NOk == 8);
+	if (NOk == 0)
+	{
+		MinX = MinY = MaxX = MaxY = 0.f;   // 初期値（±1e9）を数字として出さない
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[SUBJECT-RECT] file=%s label=%s x=%.0f y=%.0f w=%.0f h=%.0f "
+	            "nx=%.4f ny=%.4f nw=%.4f nh=%.4f vp=%dx%d clipped=%d corners=%d reliable=%d%s"),
+	       *FPaths::GetCleanFilename(File), Label,
+	       MinX, MinY, MaxX - MinX, MaxY - MinY,
+	       MinX / FMath::Max(1, VX), MinY / FMath::Max(1, VY),
+	       (MaxX - MinX) / FMath::Max(1, VX), (MaxY - MinY) / FMath::Max(1, VY),
+	       VX, VY, NClip, NOk, bReliable ? 1 : 0,
+	       bReliable ? TEXT("")
+	                 : TEXT("  🔴 隅がカメラの裏 = この矩形で切ってはいけない"));
+}
+
+// 撮影の瞬間に、画面に居るはずの被写体をまとめて出す。
+//   🔴 「何を被写体とするか」をここに集約する（Python 側に被写体の知識を持たせない / §5.28）。
+void XGearLogSubjectRects(UWorld* W, const FString& File)
+{
+	APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
+	if (!PC)
+	{
+		return;
+	}
+	int32 VX = 0, VY = 0;
+	PC->GetViewportSize(VX, VY);
+	if (VX <= 0 || VY <= 0)
+	{
+		return;
+	}
+	// 自機（= INSPECT / 確認部屋で「見ている機体」そのもの）
+	if (AXGearPawn* Me = Cast<AXGearPawn>(PC->GetPawn()))
+	{
+		XGearLogOneRect(PC, Me, TEXT("gear_self"), File, VX, VY);
+	}
+	// ルナ・マータ（v188 §1 の標識が「読めるか」の実写はこの矩形で切る）
+	for (TActorIterator<AXGearLunaMater> It(W); It; ++It)
+	{
+		XGearLogOneRect(PC, *It, TEXT("luna"), File, VX, VY);
+		break;
+	}
+}
 
 // A-3 無人スモーク: >0 で N 実秒後に自動終了（-game -nullrhi -unattended 用）
 static float GXGearSmokeSec = 0.f;
@@ -147,6 +241,12 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	// ---- 不具合14: 自動スクリーンショット（実 RHI の無人ラン用） ----
+	// ══════ 🔴 v188 §2: 計測の切り抜きを**被写体へ固定する** ══════
+	//   固定矩形は明るい幕で背景を拾う（docs/56 §5.72 / 王の刻の disastar が橙の背景を拾い
+	//   hue 86.3 と誤報した。v169 の結晶・v183 の場の光に続き 3 度目）。
+	//   → 計器が「被写体はどこか」を**推測しない**。レンダラに聞く:
+	//     撮影の**その瞬間**に被写体のバウンズを投影し、**スクショのファイル名に紐付けて**出す。
+	//     時刻での突き合わせをやめたので、ズレようがない（1 手遅れの矩形が出ない）。
 	if (!GXGearShotSec.IsEmpty())
 	{
 		if (ShotStartReal < 0.0)
@@ -170,6 +270,7 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 				/ FString::Printf(TEXT("Screenshots/XGearAuto/shot_%02d_t%04.1f.png"),
 				                  ShotCount++, ShotTimes[NextShotIdx]);
 			FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/true, /*bAddFilenameSuffix=*/false);
+			XGearLogSubjectRects(GetWorld(), File);   // 🔴 v188 §2: 被写体矩形（撮影と同じ瞬間）
 			// 🔴 v53: スクショ取得は 400ms 級のヒッチを作る。**それはゲームの床ではない**
 			//   （[PERFFLOOR] の上位 3 件がスクショ時刻と一致していた = 計器が自分を測っていた）
 			XGearPerf::NoteArtifact(TEXT("スクリーンショット取得"), 0.8f);
