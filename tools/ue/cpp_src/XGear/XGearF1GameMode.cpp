@@ -8008,11 +8008,14 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 		//   本試合には入れない（この分岐は確認部屋の再生ボタンの中にしかない）。
 		if (GXGearStartRiftCam > 0.f && Me)
 		{
-			Me->StartRiftGaze(V51::LidGazeSec, GXGearStartRiftCam);
+			// 🔴 v194 §2: 持続を**演出の長さ**に合わせる（2.2s では 3 標本目以降で戻り、
+			//   9 標本中 1 標本しか框に入らなかった = v193 実測）。
+			const float GazeSec = V134::RiftOpenSec + V134::RiftHoldSec + V134::RiftCloseSec;
+			Me->StartRiftGaze(GazeSec, GXGearStartRiftCam);
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[START-RIFT] 注視カメラ（案A・確認部屋のみ）: %.1fs / 見下ろし %.0f°"
 			            " ｜ 操作は奪わない・即キャンセル可（v51 §3 と同型）"),
-			       V51::LidGazeSec, GXGearStartRiftCam);
+			       GazeSec, GXGearStartRiftCam);
 		}   // 同じ tick で開く（押した直後の観測量が動く）
 		// 🔴 観測量は「押した回数」ではなく「**口が開いた**回数」。
 		//   押した回数で数えると、0 口でもボタンのゲートが通ってしまう（在る ≠ 効く / 類型 B）。

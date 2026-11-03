@@ -6009,7 +6009,8 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	if (RiftGazeT > 0.f)
 	{
 		RiftGazeT -= Dt;
-		const float Total = XGearTuning::V51::LidGazeSec;
+		// 🔴 v194 §2: 総尺は**開始時に渡された値**を使う（2.2s 固定だと早く戻る）
+		const float Total = FMath::Max(0.1f, RiftGazeTotal);
 		const float El = Total - RiftGazeT;
 		float K = 1.f;
 		if (El < 0.5f) { K = El / 0.5f; }

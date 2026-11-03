@@ -720,7 +720,8 @@ public:
 	void DebugHoldAt(const FVector& Loc, float Sec);
 	// 🔴 v192 §3: 開始演出の注視（案A・確認部屋のみ）。下向きに 2.5s パンして足元を框へ。
 	void StartRiftGaze(float Sec, float PitchDeg)
-	{ RiftGazeT = Sec; RiftGazePitchDeg = PitchDeg; }
+	{ RiftGazeT = Sec; RiftGazeTotal = Sec; RiftGazePitchDeg = PitchDeg; }
+	float RiftGazeTotal = 2.2f;
 	float RiftGazeT = 0.f;
 	float RiftGazePitchDeg = 22.f;
 
