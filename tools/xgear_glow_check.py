@@ -11,7 +11,7 @@ docs/40 §0b:「見た目の量」を検査に含める = 画面上の**大き�
   ・4 近傍の連結成分の**最大の面積（画素数 / 画面画素数）**で測る（= 球のような「塊」を捕まえる）
   ・面積が THRESH_AREA（既定 6%）を超え、かつ**縦横比が球状**（0.4〜2.5）なら 🔴（大きく光る球）
     → 縦長の光柱（turf 柱・執行白柱）は縦横比で除外し誤検出しない（面積でなく形で区別）
-  ・HUD 帯（下 15%）は除外（ゲージ・アイコンの発光を誤検出しない）
+  ・HUD は**要素の実矩形**で除外する（🔴 v195 §1: 帯〔下 15%〕は廃止。[HUD-RECT] をログから読む）
 
 使い方:
   py -3 tools/xgear_glow_check.py <png>            # 単発
@@ -47,8 +47,23 @@ BRIGHT = 235          # 明るい画素の輝度閾値
 THRESH_AREA = 0.06    # 最大連結成分の面積（画面比）がこれを超え、かつ球状なら 🔴
 ASPECT_LO = 0.4       # 縦横比がこの範囲なら「球状」（外は柱・帯 = 除外）
 ASPECT_HI = 2.5
-HUD_BOTTOM = 0.15     # 下 15% は HUD（除外）
+# 🔴 v195 §1: HUD の除外は**帯（下 15%）ではなく要素の実矩形**（[HUD-RECT] をログから読む）。
+#   試合中 HUD は照準と時計だけになった（docs/74 §2.5 / docs/70 §5）。帯を残すと**世界の光を除外**する。
+#   矩形が読めないときは 🔴 停止（黙って帯へ落ちない）。合成画像の自己検査は --no-hud を明示する。
+#   ⚪ 面積の分母は帯を除いた 85% から**全画面**へ変わった（閾値は画面比のまま = 6% 等）。
+HUD_PAD = 2           # 矩形の外周に足す余白[px]（文字のアンチエイリアス）
+HUD_RECTS = None      # None = 未解決 / [] = HUD 無し / [(x, y, w, h), ...] px
 DOWNSCALE = 4         # 連結成分探索は縮小して高速化（塊の大きさ判定には十分）
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from xgear_hudrect import DEF_LOG as HUD_LOG, read_hud_rects, describe as hud_describe, mask as hud_mask_of  # noqa: E402
+
+
+def hud_mask(sw, sh, scale):
+    """縮小格子 (sw×sh) 上の HUD 除外マスク（True = HUD）。scale = 元画像 px / 格子 1 目盛り。"""
+    if HUD_RECTS is None:
+        raise RuntimeError("HUD_RECTS 未解決（main が [HUD-RECT] を読む前に呼ばれた）")
+    return hud_mask_of(HUD_RECTS, sw, sh, scale, HUD_PAD)
 
 
 def largest_bright_blob(path):
@@ -58,14 +73,15 @@ def largest_bright_blob(path):
     sw, sh = W // DOWNSCALE, H // DOWNSCALE
     im = im.resize((sw, sh))
     px = im.load()
-    cut_y = int(sh * (1.0 - HUD_BOTTOM))   # これより下は HUD
+    cut_y = sh                              # v195: 帯は廃止。HUD は hud で除外
+    hud = hud_mask(sw, sh, DOWNSCALE)
     seen = [[False] * sw for _ in range(sh)]
     best_area = 0
     best_box = None
     scr = sw * cut_y
     for y0 in range(cut_y):
         for x0 in range(sw):
-            if seen[y0][x0] or px[x0, y0] < BRIGHT:
+            if seen[y0][x0] or hud[y0][x0] or px[x0, y0] < BRIGHT:
                 continue
             q = deque([(x0, y0)])
             seen[y0][x0] = True
@@ -81,7 +97,7 @@ def largest_bright_blob(path):
                 if y > maxy: maxy = y
                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                     nx, ny = x + dx, y + dy
-                    if 0 <= nx < sw and 0 <= ny < cut_y and not seen[ny][nx] and px[nx, ny] >= BRIGHT:
+                    if 0 <= nx < sw and 0 <= ny < cut_y and not seen[ny][nx] and not hud[ny][nx] and px[nx, ny] >= BRIGHT:
                         seen[ny][nx] = True
                         q.append((nx, ny))
             if area > best_area:
@@ -126,13 +142,14 @@ def sphere_blobs(path):
     im2 = im.resize((sw, sh))
     px = im2.load()
     top_y = int(sh * SKY_TOP)
-    cut_y = int(sh * (1.0 - HUD_BOTTOM))
+    cut_y = sh                              # v195: 帯は廃止。HUD は hud で除外
+    hud = hud_mask(sw, sh, DOWNSCALE)
     seen = [[False] * sw for _ in range(sh)]
     bad = []
     scr = sw * sh
     for y0 in range(top_y, cut_y):
         for x0 in range(sw):
-            if seen[y0][x0] or px[x0, y0] < BRIGHT:
+            if seen[y0][x0] or hud[y0][x0] or px[x0, y0] < BRIGHT:
                 continue
             q = deque([(x0, y0)])
             seen[y0][x0] = True
@@ -148,7 +165,7 @@ def sphere_blobs(path):
                 if y > maxy: maxy = y
                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                     nx, ny = x + dx, y + dy
-                    if 0 <= nx < sw and top_y <= ny < cut_y and not seen[ny][nx] \
+                    if 0 <= nx < sw and top_y <= ny < cut_y and not seen[ny][nx] and not hud[ny][nx] \
                             and px[nx, ny] >= BRIGHT:
                         seen[ny][nx] = True
                         q.append((nx, ny))
@@ -203,14 +220,15 @@ def disc_blobs(path):
     im2 = im.resize((sw, sh))
     px = im2.load()
     top_y = int(sh * SKY_TOP)
-    cut_y = int(sh * (1.0 - HUD_BOTTOM))
+    cut_y = sh                              # v195: 帯は廃止。HUD は hud で除外
+    hud = hud_mask(sw, sh, DOWNSCALE)
     seen = [[False] * sw for _ in range(sh)]
     bad = []
     seen_n = [0]
     scr = sw * sh
     for y0 in range(top_y, cut_y):
         for x0 in range(sw):
-            if seen[y0][x0] or px[x0, y0] < BRIGHT:
+            if seen[y0][x0] or hud[y0][x0] or px[x0, y0] < BRIGHT:
                 continue
             q = deque([(x0, y0)])
             seen[y0][x0] = True
@@ -226,7 +244,7 @@ def disc_blobs(path):
                 if y > maxy: maxy = y
                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                     nx, ny = x + dx, y + dy
-                    if 0 <= nx < sw and top_y <= ny < cut_y and not seen[ny][nx] \
+                    if 0 <= nx < sw and top_y <= ny < cut_y and not seen[ny][nx] and not hud[ny][nx] \
                             and px[nx, ny] >= BRIGHT:
                         seen[ny][nx] = True
                         q.append((nx, ny))
@@ -286,13 +304,14 @@ def near_blobs(path):
     sw, sh = W // DOWNSCALE, H // DOWNSCALE
     im2 = im.resize((sw, sh))
     px = im2.load()
-    cut_y = int(sh * (1.0 - HUD_BOTTOM))
+    cut_y = sh                              # v195: 帯は廃止。HUD は hud で除外
+    hud = hud_mask(sw, sh, DOWNSCALE)
     seen = [[False] * sw for _ in range(sh)]
     blobs = []
     scr = sw * cut_y
     for y0 in range(cut_y):
         for x0 in range(sw):
-            if seen[y0][x0] or px[x0, y0] < BRIGHT:
+            if seen[y0][x0] or hud[y0][x0] or px[x0, y0] < BRIGHT:
                 continue
             q = deque([(x0, y0)])
             seen[y0][x0] = True
@@ -311,7 +330,7 @@ def near_blobs(path):
                 if y > maxy: maxy = y
                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                     nx, ny = x + dx, y + dy
-                    if 0 <= nx < sw and 0 <= ny < cut_y and not seen[ny][nx] \
+                    if 0 <= nx < sw and 0 <= ny < cut_y and not seen[ny][nx] and not hud[ny][nx] \
                             and px[nx, ny] >= BRIGHT:
                         seen[ny][nx] = True
                         q.append((nx, ny))
@@ -388,13 +407,14 @@ def ball_blobs(path):
     im = Image.open(path).convert("L")
     W, H = im.size
     px = im.load()
-    cut_y = int(H * (1.0 - HUD_BOTTOM))     # HUD は除外（--near と同じ作法）
+    cut_y = H                               # v195: 帯は廃止。HUD は hud で除外（--near と同じ作法）
+    hud = hud_mask(W, H, 1)
     step = 2
     seen = set()
     out = []
     for y0 in range(0, cut_y, step):
         for x0 in range(0, W, step):
-            if (x0, y0) in seen or px[x0, y0] < BALL_BRIGHT:
+            if (x0, y0) in seen or hud[y0][x0] or px[x0, y0] < BALL_BRIGHT:
                 continue
             q = deque([(x0, y0)])
             seen.add((x0, y0))
@@ -404,7 +424,7 @@ def ball_blobs(path):
                 comp.append((x, y))
                 for dx, dy in ((step, 0), (-step, 0), (0, step), (0, -step)):
                     nx, ny = x + dx, y + dy
-                    if 0 <= nx < W and 0 <= ny < cut_y and (nx, ny) not in seen \
+                    if 0 <= nx < W and 0 <= ny < cut_y and (nx, ny) not in seen and not hud[ny][nx] \
                             and px[nx, ny] >= BALL_BRIGHT:
                         seen.add((nx, ny))
                         q.append((nx, ny))
@@ -480,7 +500,24 @@ def main():
                     help="v62-8: 地面の平たい発光面ゼロ判定（面積×縦横比×充填率×**厚み** = docs/13 §25）")
     ap.add_argument("--ball", action="store_true",
                     help="v62-16 宿題B: **無地の球**ゼロ判定（円形×充填×内部エッジ密度 = 白飛び未満の穴を塞ぐ）")
+    # 🔴 v195 §1: HUD の除外矩形は [HUD-RECT]（ログ）から。無ければ停止。合成画像は --no-hud を明示。
+    ap.add_argument("--log", default=HUD_LOG, help="v195: [HUD-RECT] を読む UE ログ")
+    ap.add_argument("--no-hud", action="store_true",
+                    help="v195: HUD 除外なし（合成画像の自己検査専用。実写に使わない）")
     a = ap.parse_args()
+    global HUD_RECTS
+    if a.no_hud:
+        HUD_RECTS = []
+        print("[GLOW] HUD 除外なし（--no-hud = 合成画像の自己検査。実写では使わない）")
+    else:
+        R = read_hud_rects(a.log)
+        if R is None:
+            print("🔴 [GLOW] [HUD-RECT] 行がログに無い（%s）= 除外矩形を決められないので停止する"
+                  "（黙って帯へ落ちない / docs/13 §12）。v195 以降のビルドで撮ったランのログを --log で渡すこと"
+                  % a.log)
+            return 2
+        HUD_RECTS = R["rects"]
+        print("[GLOW] HUD 除外 = 要素の実矩形 %d 件（余白 %dpx）｜ %s" % (len(HUD_RECTS), HUD_PAD, hud_describe(R)))
     files = list(a.paths)
     if a.dir:
         files += sorted(glob.glob(os.path.join(a.dir, "*.png")),

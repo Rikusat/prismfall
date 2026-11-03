@@ -6,7 +6,8 @@
   🔴 口なしの対照つき（docs/56 §5.27）。同じカメラ姿勢で「口あり / 口なし」を 2 枚撮り、
      **差分**を口の画素とする。地形・空・紫の霧は対照で打ち消される。
   🔴 HUD は除外する（v151/v154 で「HUD の差分を対象の面積として数えた」前例がある）。
-     下 15%（ゲージ）と 上 12%（時計・スコア）を測定矩形から外す。
+     🔴 v195 §1: 帯（下 15% / 上 12%）ではなく**要素の実矩形**（[HUD-RECT] をログから読む）で外す。
+     帯を残すと世界の光まで除外する。行が無ければ停止（黙って帯へ落ちない）。
   🔴 撮影コマンドをこのファイルに埋める（器は使う場所で 1 回使ってから完成と呼ぶ）。
 
 撮影:
@@ -28,9 +29,10 @@ import os
 import sys
 
 SHOT_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
-HUD_BOTTOM = 0.15   # 下 15% = ゲージ帯（除外）
-HUD_TOP = 0.12      # 上 12% = 時計・スコア（除外）
+HUD_PAD = 2         # 🔴 v195: 除外は [HUD-RECT] の実矩形 + 余白（帯は廃止）
 DIFF_TH = 14        # この輝度差を超えた画素を「口の画素」と数える
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from xgear_hudrect import DEF_LOG as HUD_LOG, read_hud_rects, describe as hud_describe, mask as hud_mask  # noqa: E402
 DISTS = (50, 30, 15, 5)
 
 CAPTURE_CMD = (
@@ -50,6 +52,14 @@ def main() -> int:
     except ImportError:
         print("🔴 PIL が無い（py -3 -m pip install pillow）")
         return 2
+    # 🔴 v195 §1: HUD の除外矩形をログから読む（無ければ停止）
+    log_path = sys.argv[sys.argv.index("--log") + 1] if "--log" in sys.argv else HUD_LOG
+    HR = read_hud_rects(log_path)
+    if HR is None:
+        print("🔴 [RIFT-PX] [HUD-RECT] 行がログに無い（%s）= 除外矩形を決められないので停止する"
+              "（黙って帯へ落ちない / docs/13 §12）" % log_path)
+        return 2
+    print("  HUD 除外 = 要素の実矩形 %d 件（余白 %dpx）｜ %s" % (len(HR["rects"]), HUD_PAD, hud_describe(HR)))
 
     rows = []
     missing = []
@@ -64,15 +74,17 @@ def main() -> int:
             print(f"🔴 {d}m: 寸法が違う {a.size} vs {b.size} = 比較しない")
             continue
         W, H = a.size
-        y0, y1 = int(H * HUD_TOP), int(H * (1.0 - HUD_BOTTOM))
+        hud = hud_mask(HR["rects"], W, H, 1.0, HUD_PAD)   # v195: 帯ではなく実矩形
         pa, pb = a.load(), b.load()
         n_hit = 0
         n_tot = 0
         peak = 0
         # 口の画素の広がり（框の中でどこに出たか）
         xs, ys = [], []
-        for y in range(y0, y1, 2):
+        for y in range(0, H, 2):
             for x in range(0, W, 2):
+                if hud[y][x]:
+                    continue
                 n_tot += 1
                 ra, ga, ba = pa[x, y]
                 rb, gb, bb = pb[x, y]
@@ -105,7 +117,7 @@ def main() -> int:
 
     print("=" * 78)
     print("[RIFT-PX] 亜空間の口 — 距離 × 画素（口あり − 口なしの差分 / HUD 除外）")
-    print(f"  測定矩形 = 上 {HOLD(HUD_TOP)} 〜 下 {HOLD(1.0 - HUD_BOTTOM)}（HUD 帯を外した）")
+    print(f"  測定 = 全画面から HUD の実矩形 {len(HR['rects'])} 件を外した（v195 §1 / 帯は廃止）")
     print(f"  判定 = 輝度差 ≥ {DIFF_TH} を口の画素と数える")
     print("=" * 78)
     print(f"  {'距離':>6} {'口の画素比':>11} {'該当/標本':>14} {'最大輝度差':>10} "

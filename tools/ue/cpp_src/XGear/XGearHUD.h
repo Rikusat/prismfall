@@ -134,6 +134,15 @@ private:
 	//   （DrawStore は 1 フレーム前の確定値を読む = 幾何は静的なので一致する）。
 	TArray<FXGearUiBox> HudBlockBoxes, HudBlockNext;
 	void NoteHudBlock(float X, float Y, float W, float H, const TCHAR* Tag);
+	// 🔴 v195 §1: 時計ブロックの実幅（板 260px と下 2 行の文字幅の最大）。矩形は実寸で控える
+	float SessionBlockW = 260.f;
+	float LastCanvasW = 0.f, LastCanvasH = 0.f;   // v195 §1: 直前に描いた canvas 寸法（[HUD-RECT] 用）
+
+public:
+	// 🔴 v195 §1: 残った常設 HUD の実矩形を [HUD-RECT] として出す（計器の除外矩形の真実源）
+	void LogHudRects(const TCHAR* Why);
+
+private:
 
 	// レーダー座標変換（ワールド cm → レーダー内 px。自機の向きが常に上）
 	bool RadarProject(const FVector& WorldCm, const FVector& SelfCm, float SelfYaw,

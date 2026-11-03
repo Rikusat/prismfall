@@ -22,6 +22,7 @@
 #include "XGearMob.h"               // v190 §2: 金 SENTRY を被写体に加える               // v188 §2: 被写体矩形（ルナも被写体のひとつ）
 #include "XGearPawn.h"
 #include "EngineUtils.h"                  // v188 §2: TActorIterator（被写体の列挙）
+#include "GameFramework/WorldSettings.h"   // v195 §1: HUD あり/なし 撮影の時間伸縮
 
 #include "XGearPerf.h"                   // v53 §1a: カテゴリ別 A/B 帰属 + 床の発生条件
 #include "XGearVfx.h"                    // v53 §4c: 火花の上限の検証行
@@ -186,6 +187,16 @@ void XGearLogSubjectRects(UWorld* W, const FString& File)
 	}
 }
 
+// 🔴 v195 §1: HUD 除外矩形の陰性対照。T 実秒で**世界を止め**（時間伸縮 0.0001）、
+//   HUD あり → HUD なし（bShowHUD=0）を連続フレームで撮る。差分 = HUD の画素。
+//   Python（xgear_hud_pixel.py）が [HUD-RECT] の矩形の**外**に差分が残らないことを数える。
+//   世界を止めるのは、2 枚の間で物（PE・機体・火花）が動いて差分に混ざらないようにするため。
+//   ⚠ pause は使わない（GameMode の Tick が止まると位相が進まず、戻せなくなる）。
+static float GXGearHudPixel = 0.f;
+static FAutoConsoleVariableRef CVarXGearHudPixel(
+	TEXT("xgear.HudPixel"), GXGearHudPixel,
+	TEXT("v195 §1: >0 = この実秒で HUD あり/なし の 2 枚を連続撮影（hudpx_on/off.png）"));
+
 // A-3 無人スモーク: >0 で N 実秒後に自動終了（-game -nullrhi -unattended 用）
 static float GXGearSmokeSec = 0.f;
 static FAutoConsoleVariableRef CVarXGearSmokeSec(
@@ -347,6 +358,78 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 			XGearPerf::NoteArtifact(TEXT("スクリーンショット取得"), 0.8f);
 			UE_LOG(LogTemp, Warning, TEXT("[SHOT] t=%.1fs → %s"), ShotTimes[NextShotIdx], *File);
 			++NextShotIdx;
+		}
+	}
+
+	// ---- 🔴 v195 §1: HUD あり/なし の連続撮影（xgear.HudPixel）----
+	//   位相: 0 = 世界を止め AA/自動露出を切る → 1 = HUD あり（on）→ 2 = HUD なし（off）
+	//         → 3 = HUD なし もう 1 枚（off2 = **世界の揺らぎの対照**）→ 4 = 全部戻す
+	//   🔴 初版は on/off の 2 枚だけで、矩形の外に 28,165 画素の差分が出た。正体は HUD ではなく
+	//      **発光路面と機体のブルームが TAA/露出で毎フレーム揺れる**ぶん（時間伸縮 0.0001 でも揺れる）。
+	//      → 撮影の間だけ AA と自動露出を切り、さらに off を 2 枚撮って「HUD 無しでも出る差分」を
+	//        同じ計器で測る（= 陰性対照）。判定は Python 側（xgear_hud_pixel.py）。
+	if (GXGearHudPixel > 0.f && HudPxPhase < 5)
+	{
+		if (HudPxArmT < 0.0) { HudPxArmT = FPlatformTime::Seconds(); }
+		const double ElH = FPlatformTime::Seconds() - HudPxArmT;
+		APlayerController* HPC = GetWorld()->GetFirstPlayerController();
+		AHUD* HH = HPC ? HPC->GetHUD() : nullptr;
+		AWorldSettings* WS = GetWorld()->GetWorldSettings();
+		IConsoleVariable* CvAA = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod"));
+		IConsoleVariable* CvEye = IConsoleManager::Get().FindConsoleVariable(TEXT("r.EyeAdaptationQuality"));
+		if (HH && WS && ElH >= double(GXGearHudPixel))
+		{
+			auto ShootH = [&](const TCHAR* Tag)
+			{
+				const FString File = FPaths::ProjectSavedDir()
+					/ FString::Printf(TEXT("Screenshots/XGearAuto/hudpx_%s.png"), Tag);
+				FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/true,
+				                                      /*bAddFilenameSuffix=*/false);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[HUD-PX] %s → %s（bShowHUD=%d / 時間伸縮 %.4f / AA=%d 露出=%d）"),
+				       Tag, *File, HH->bShowHUD ? 1 : 0, WS->GetEffectiveTimeDilation(),
+				       CvAA ? CvAA->GetInt() : -1, CvEye ? CvEye->GetInt() : -1);
+			};
+			if (HudPxPhase == 0)
+			{
+				WS->SetTimeDilation(0.0001f);   // 世界を止める（2 枚の間で物が動かない）
+				HudPxAASaved = CvAA ? CvAA->GetInt() : -1;
+				HudPxEyeSaved = CvEye ? CvEye->GetInt() : -1;
+				if (CvAA) { CvAA->Set(0, ECVF_SetByConsole); }     // TAA/TSR のジッタを止める
+				if (CvEye) { CvEye->Set(0, ECVF_SetByConsole); }   // 自動露出の遷移を止める
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[HUD-PX] 準備: 時間伸縮 0.0001 / AA %d→0 / 露出 %d→0（次のフレームから撮る）"),
+				       HudPxAASaved, HudPxEyeSaved);
+				HudPxPhase = 1;
+			}
+			else if (HudPxPhase == 1)
+			{
+				if (AXGearHUD* XH = Cast<AXGearHUD>(HH)) { XH->LogHudRects(TEXT("hudpx")); }
+				ShootH(TEXT("on"));
+				HudPxPhase = 2;
+			}
+			else if (HudPxPhase == 2)
+			{
+				HH->bShowHUD = false;   // canvas HUD（DrawHUD）を描かない
+				ShootH(TEXT("off"));
+				HudPxPhase = 3;
+			}
+			else if (HudPxPhase == 3)
+			{
+				ShootH(TEXT("off2"));   // HUD 無しのまま もう 1 枚 = 世界の揺らぎの対照
+				HudPxPhase = 4;
+			}
+			else
+			{
+				HH->bShowHUD = true;
+				if (CvAA && HudPxAASaved >= 0) { CvAA->Set(HudPxAASaved, ECVF_SetByConsole); }
+				if (CvEye && HudPxEyeSaved >= 0) { CvEye->Set(HudPxEyeSaved, ECVF_SetByConsole); }
+				WS->SetTimeDilation(1.0f);
+				HudPxPhase = 5;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[HUD-PX] 完了: HUD / AA %d / 露出 %d / 時間伸縮 1.0 を戻した"),
+				       HudPxAASaved, HudPxEyeSaved);
+			}
 		}
 	}
 

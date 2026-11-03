@@ -209,13 +209,21 @@ def v_boot(lines):
             how = '⚠ SKIP %d 件 / 実行 %d 件（SKIP 経路）' % (n_skip, n_run)
         else:
             how = '✅ SKIP 0 件 / 実行 %d 件（全工程が走った）' % n_run
-        return True, 'xgear_ready が完走した ｜ %s' % how
+        # 🔴 v195 §1(a): **製品起動直後の HUD CFG の実値**を起動行に併記する。
+        #   v194 の既定 0 が製品起動で効いていたかは、推測ではなく [HUD-CFG] 行（BeginPlay）で言う。
+        cfg = [l for l in lines if '[HUD-CFG]' in l]
+        mh = re.search(r'xgear\.HudLegacy=(\d+)', cfg[-1]) if cfg else None
+        hud = ('🔴 HUD-CFG 行なし（起動直後の値を読めていない）' if not cfg
+               else ('HudLegacy=%s（起動直後の実値 / 0 = 撤廃が効いている）' % mh.group(1) if mh
+                     else '🔴 HUD-CFG 行はあるが値が読めない'))
+        return True, 'xgear_ready が完走した ｜ %s ｜ %s' % (how, hud)
     return None, '完走も失敗も読めない（ready の出力を --also で渡すこと）'
 
 
 GATES = [
     # 🔴 v141 §3: **筆頭行 = 起動する**。これが無い表は分母が間違っている。
-    dict(key='boot', title='🔴 起動する（筆頭）', find=r'\[READY',
+    # 🔴 v195 §1(a): [HUD-CFG]（UE ログ）も拾い、起動行に HudLegacy の実値を併記する
+    dict(key='boot', title='🔴 起動する（筆頭）', find=r'\[READY|\[HUD-CFG\]',
          verdict=v_boot),
     dict(key='gearaxis', title='機体の円盤軸', find=r'\[GEARAXIS\]',
          verdict=v_allpass, floor='gearaxis.tilt'),

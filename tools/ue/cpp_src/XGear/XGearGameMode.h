@@ -59,6 +59,10 @@ private:
 	TArray<float> ShotTimes;
 	int32 NextShotIdx = 0;
 	int32 ShotCount = 0;
+	// 🔴 v195 §1: HUD あり/なし の連続撮影（xgear.HudPixel）。差分 = HUD の画素
+	int32 HudPxPhase = 0;
+	double HudPxArmT = -1.0;
+	int32 HudPxAASaved = -1, HudPxEyeSaved = -1;   // 撮影の間だけ切る AA / 自動露出の元の値
 	// v9: [PERF] 平均フレーム時間（60fps 検証 = field.glb 1.84M tris の実測報告）
 	double FrameAccumSec = 0.0;
 	double PerfGameMs = 0.0, PerfRenderMs = 0.0, PerfGpuMs = 0.0;   // v13: CPU/GPU 律速の切り分け

@@ -59,7 +59,7 @@ NEGATIVE = [
 
 
 def run(path):
-    r = subprocess.run([sys.executable, CHECK, "--ball", path],
+    r = subprocess.run([sys.executable, CHECK, "--no-hud", "--ball", path],   # v195: 合成画像 = HUD 無し
                        capture_output=True, text=True, encoding="utf-8",
                        env=dict(os.environ, PYTHONIOENCODING="utf-8"))
     return r.returncode == 1, (r.stdout or "")

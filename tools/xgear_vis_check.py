@@ -130,19 +130,23 @@ else:
 # ── V-2 静止検出器（定数の要素 = 静止 / イージングする要素 = 非静止）──────
 if A:
     pos = A["rows"].get("ctl:allkeys_head")     # 文字列・位置・色がすべて定数
-    neg = A["rows"].get("hud:gauge")            # 針が 12/s でイージング
+    # 🔴 v195 §1: hud:gauge は撤廃された（docs/70 §5.11）。陰性は**時計**（毎秒変わる）で取る。
+    neg_key = "hud:gauge" if "hud:gauge" in A["rows"] else "hud:clock"
+    neg = A["rows"].get(neg_key)                # 針が 12/s でイージング / 時計が毎秒変わる
     if pos and neg:
         p_still, p_rate = int(pos[7]), float(pos[8])
         n_still, n_rate, n_dS = int(neg[7]), float(neg[8]), float(neg[11])
         ok2 = (p_still >= 1 and p_rate == 0.0) and (n_still == 0 and n_rate > 0.0)
         add("V-2 静止検出器", ok2,
             "**陽性** ctl:allkeys_head（定数で描く）= 静止 **%d** / 動いたフレーム率 **%.3f** ｜ "
-            "**陰性** hud:gauge（針が 12/s でイージング）= 静止 **%d** / 率 **%.3f** / dS %.4f ｜ "
+            "**陰性** %s（%s）= 静止 **%d** / 率 **%.3f** / dS %.4f ｜ "
             "分母 = 判定できた生存 %s・%s 回"
-            % (p_still, p_rate, n_still, n_rate, n_dS, pos[2], neg[2]))
+            % (p_still, p_rate, neg_key,
+               "針が 12/s でイージング" if neg_key == "hud:gauge" else "時計が毎秒変わる",
+               n_still, n_rate, n_dS, pos[2], neg[2]))
     else:
         add("V-2 静止検出器", True,
-            "⚠ **判定不能** — 陽性(ctl:allkeys_head) と 陰性(hud:gauge) の両方が要る", judged=False)
+            "⚠ **判定不能** — 陽性(ctl:allkeys_head) と 陰性(hud:gauge か hud:clock) の両方が要る", judged=False)
 else:
     add("V-2 静止検出器", True, "⚠ **判定不能** — 対照 0 のランが無い", judged=False)
 

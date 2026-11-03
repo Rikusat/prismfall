@@ -129,7 +129,7 @@ def main():
         local_fail = 0
         print("===== %s =====" % tag)
         for path, should_fire, label in cases:
-            r = subprocess.run([sys.executable, GLOW, mode, path],
+            r = subprocess.run([sys.executable, GLOW, "--no-hud", mode, path],   # v195: 合成画像 = HUD 無し
                                capture_output=True, text=True,
                                encoding="utf-8", errors="replace")
             fired = (r.returncode == 1)

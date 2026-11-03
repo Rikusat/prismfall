@@ -62,6 +62,12 @@ MEANING = {
                           "— 対象外", "🔴 検証用（試合では描かれない）"),
     "DrawGearSelect":    ("全画面", "機体選択",
                           "— 対象外", "シェル側の画面"),
+    # 🔴 v195 §1: v193 の census に**無かった**要素（実写 shot_00_t08 で名指し）。
+    #   DrawStageList は DrawPracticeBar の**門の前**で呼ばれ、試合でも左半分に描かれていた。
+    "DrawStageList":     ("左", "過去ステージの一覧（v165 §2）",
+                          "— 対象外", "🔴 v195 §1 で門の後ろへ（確認部屋の窓のみ）。試合では描かれない"),
+    "DrawPlate":         ("世界座標", "敵機の名札 + HP バー",
+                          "△ 一部", "🔴 v195 §1 で既定 0（xgear.NameTagGear）。位置は発光が運ぶ / HP は運べない"),
 }
 
 # 🔴 計器が持つ「HUD 除外矩形」= ソースから引く（下記 RECT_FILES を走査）
@@ -74,8 +80,9 @@ def match_path_calls():
     start = next(i for i, l in enumerate(src) if l.startswith("void AXGearHUD::DrawHUD()"))
     end = next((i for i, l in enumerate(src[start + 1:], start + 1)
                 if l.startswith("void AXGearHUD::")), len(src))
+    # 🔴 v195 §1: DrawPlate は**要素**（名札）なので prim から外す（v193 は原始図形扱いで取りこぼした）
     prim = ("DrawPanel", "DrawFrameLine", "DrawBar", "DrawRing", "DrawText", "DrawRect",
-            "DrawLine", "DrawPlate", "DrawVerbGlyph", "DrawActionIcon", "DrawHUD")
+            "DrawLine", "DrawTexture", "DrawVerbGlyph", "DrawActionIcon", "DrawHUD")
     out = []
     for i in range(start, end):
         for m in re.finditer(r"\b(Draw[A-Z][A-Za-z]*)\s*\(", src[i]):
@@ -93,6 +100,24 @@ def match_path_calls():
             continue
         seen.add(fn)
         uniq.append((fn, ln, txt))
+    # 🔴 v195 §1: **入れ子**も引く。DrawHUD から呼ばれた関数の中で、さらに Draw* を呼ぶもの
+    #   （DrawPracticeBar → DrawStageList）。v193 はここを見ておらず、試合で描かれていた窓を
+    #   「部屋のみ」と分類した（類型 B の census 版 = 在るのに数えない）。
+    for fn, ln, txt in list(uniq):
+        s2 = next((i for i, l in enumerate(src) if l.startswith(f"void AXGearHUD::{fn}(")), None)
+        if s2 is None:
+            continue
+        e2 = next((i for i, l in enumerate(src[s2 + 1:], s2 + 1)
+                   if l.startswith("void AXGearHUD::")), len(src))
+        for i in range(s2, e2):
+            if src[i].lstrip().startswith("//"):
+                continue
+            for m in re.finditer(r"\b(Draw[A-Z][A-Za-z]*)\s*\(", src[i]):
+                f2 = m.group(1)
+                if f2 in prim or f2 == fn or f2 in seen:
+                    continue
+                seen.add(f2)
+                uniq.append((f2, i + 1, (src[i].strip()[:60] + "  ← 入れ子 in " + fn)))
     return uniq
 
 
@@ -149,28 +174,27 @@ def main() -> int:
     print("-" * W)
     print("  🔴 HUD 除外矩形を持つ計器（§5.40 同型全数）:")
     tot = 0
+    n_band = 0
     for f in RECT_FILES:
         p = os.path.join(REPO, "tools", f)
         if not os.path.exists(p):
             print(f"    {f:<28} 🔴 無い")
             continue
         src = io.open(p, encoding="utf-8", errors="replace").read()
-        hits = re.findall(r"^(HUD_[A-Z]+)\s*=\s*([\d.]+)", src, re.M)
-        if not hits:
-            hits = [("(定数なし)", "—")] if "HUD" in src else []
-        for name, val in hits:
-            tot += 1
-            # どの要素に対応するか = 位置から対応づける（判断なので明示）
-            corr = ("下 15% = DrawActionBar / DrawShotGauge / DrawStatusPanel 帯"
-                    if "BOTTOM" in name else
-                    "上 12% = DrawSessionBar / DrawRanking 帯"
-                    if "TOP" in name else "—")
-            print(f"    {f:<28} {name:<12} {val:<6} {corr}")
-        if not hits:
-            print(f"    {f:<28} (矩形定数は無く、本文で 55% 等を直書き)")
-            tot += 1
-    print(f"  → 除外矩形 **{tot} 件**。🔴 これらは「HUD を撤廃したら**不要になる**」ので、"
-          f"撤廃と同じ版で見直すこと（残すと今度は**世界の光を除外**してしまう）")
+        # 🔴 v195 §1: 帯（HUD_BOTTOM / HUD_TOP）か、要素の実矩形（[HUD-RECT] をログから読む）か
+        band = re.findall(r"^(HUD_(?:BOTTOM|TOP))\s*=\s*([\d.]+)", src, re.M)
+        uses_rect = "HUD-RECT" in src or "xgear_hudrect" in src
+        tot += 1
+        if band:
+            n_band += len(band)
+            print(f"    {f:<28} 🔴 帯 " + " / ".join(f"{n}={v}" for n, v in band)
+                  + "（世界の光まで除外する = v195 で廃止の対象）")
+        elif uses_rect:
+            print(f"    {f:<28} ✅ 要素の実矩形（[HUD-RECT] をログから読む / 帯なし）")
+        else:
+            print(f"    {f:<28} ⚪ 本文で上 55% を直書き（ライティング比較の帯 = HUD 除外ではなく"
+                  f"「ライティングが効く帯」の選択。v195 は据え置き = [F]）")
+    print(f"  → 計器 **{tot} 件** / 🔴 帯が残る **{n_band} 件**（0 が条件 / v195 §1）")
     return 0
 
 

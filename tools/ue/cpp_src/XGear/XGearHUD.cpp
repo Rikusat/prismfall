@@ -157,11 +157,21 @@ void AXGearHUD::DrawPlate(const FVector& WorldPos, const FString& Name, const FC
 //   🔴 **残す 2 件** = DrawCrosshair（撤廃すると狙えない）/ DrawSessionBar（時計は光にできない）。
 //   🔴 資産もコードも消さない。**参照を外し、CFG で戻せること**（docs/70）。
 //     `xgear.HudLegacy 1` で 4 件とも元どおり描く（既定 0 = 撤廃後）。
+// ══════════ 🔴 v195 §1（Ric 判定 v194 = HUD 不合格「試合に UI が出ている」）══════════
+//   残り **全部**を同じ門で外す: DrawRadar / DrawActionBar / DrawWarnings（build tag 含む）/
+//   DrawShotGauge / DrawCaptureBanner / 敵機の名札（DrawPlate）/ LOCK ▶ の画面端表示。
+//   残すのは**照準と時計の 2 件だけ**。戻すコマンドは同じ `xgear.HudLegacy 1`（docs/70 §5.6〜）。
+//   🔴 名札は v62-16 ■5 で [Q] 未裁定のまま既定 1 だったが、「全撤廃」の指示が上位なので
+//      既定を 0 へ（`xgear.NameTagGear 1` で単独で戻る = 1 変数の対照 / docs/56 §5.14）。
 int32 GXGearHudLegacy = 0;
 static FAutoConsoleVariableRef CVarXGearHudLegacy(
 	TEXT("xgear.HudLegacy"), GXGearHudLegacy,
-	TEXT("v194 §1: 撤廃した試合中 HUD 4 件を戻す。0 = 撤廃（既定）/ 1 = 旧 HUD"),
+	TEXT("v194 §1 / v195 §1: 撤廃した試合中 HUD を戻す。0 = 撤廃（既定 = 照準と時計のみ）/ 1 = 旧 HUD 全部"),
 	ECVF_Default);
+// 🔴 v195 §1: 残った要素の**実矩形**を 1 Hz でログに出す（[HUD-RECT]）。
+//   計器（glow_check / rift_pixel）の除外は、帯（下 15% / 上 12%）ではなく**この矩形**を読む。
+//   帯のままだと「世界の光」まで除外してしまう（v194 §1-c の理由が消えた今、帯は残せない）。
+float GXGearHudRectLogT = 0.f;
 
 void AXGearHUD::DrawStatusPanel(AXGearPawn* P)
 {
@@ -233,12 +243,25 @@ void AXGearHUD::DrawSessionBar(AXGearPawn* P)
 	const float CX = Canvas->SizeX * 0.5f;
 	const float W = 260.f, H = 30.f;
 	DrawPanel(CX - W * 0.5f, UI_Margin - 6.f, W, H);
-	NoteHudBlock(CX - W * 0.5f, UI_Margin - 6.f, W, H, TEXT("セッションバー"));
+	// 🔴 v195 §1: 矩形は**要素の実寸**で控える = 板 + 下の 2 行（幕名 / 予告）まで。
+	//   予告文は 260px より長くなり得るので、幅は実測の最大で取る（固定 px を信じない）。
+	{
+		UFont* Fm = GEngine->GetSmallFont();
+		float ThM = 0.f, TwM = 0.f;
+		GetTextSize(TEXT("Hg"), TwM, ThM, Fm);
+		const float ExtentW = FMath::Max(W, SessionBlockW);
+		const float ExtentH = (UI_Margin + H + 16.f + ThM + 2.f) - (UI_Margin - 6.f);
+		NoteHudBlock(CX - ExtentW * 0.5f, UI_Margin - 6.f, ExtentW, ExtentH, TEXT("時計"));
+		SessionBlockW = W;   // 下で描く文字の幅で更新する（次フレームの矩形に反映）
+	}
 	// 🔴 v114: スコアは ScoreDisp でカウントアップする = 動いているはずの代表格
 	XGearVis::Note(TEXT("hud:session"), 1.f, ScoreDisp, CX - W * 0.5f, UI_Margin - 6.f, W, H,
 	               FColor(225, 236, 252));
 
 	const float Rem = VS ? VS->SessionRemaining() : -1.f;
+	// 🔴 v195 §1: 時計は**毎秒変わる**要素 = 静止検出器の陰性対照（hud:gauge は撤廃された）。
+	XGearVis::Note(TEXT("hud:clock"), 1.f, FMath::Max(0.f, Rem), CX - W * 0.5f, UI_Margin - 6.f,
+	               W, H, FColor(240, 244, 255));
 	const FString T = Rem < 0.f ? FString(TEXT("--:--"))
 	                            : FString::Printf(TEXT("%d:%02d"), int32(Rem) / 60, int32(Rem) % 60);
 	// 参考画像の「12 | 04:32 | 08」= FFA では **自分のスコア | 残時間 | 順位**
@@ -278,6 +301,7 @@ void AXGearHUD::DrawSessionBar(AXGearPawn* P)
 	GetTextSize(Ph, PW, TH, F);
 	DrawText(Ph, FLinearColor(F1->IsConvergePhase() ? FColor(255, 120, 90) : FColor(170, 180, 205)),
 	         CX - PW * 0.5f, UI_Margin + H, F);
+	SessionBlockW = FMath::Max(SessionBlockW, PW + 8.f);
 
 	// 🔴 フェーズ内の重要イベントを時計まわりで予告（Ric 要求）。30s 前から（SES_CloseWarnSec）
 	FString EvName;
@@ -290,6 +314,7 @@ void AXGearHUD::DrawSessionBar(AXGearPawn* P)
 		GetTextSize(E, EW, TH, F);
 		DrawText(E, FLinearColor(FColor(255, uint8(190 * Pulse), 60)), CX - EW * 0.5f,
 		         UI_Margin + H + 16.f, F);
+		SessionBlockW = FMath::Max(SessionBlockW, EW + 8.f);
 	}
 	else if (F1->IsBlackout())
 	{
@@ -317,6 +342,10 @@ bool AXGearHUD::RadarProject(const FVector& WorldCm, const FVector& SelfCm, floa
 
 void AXGearHUD::DrawRadar(AXGearPawn* P)
 {
+	// 🔴 v195 §1 撤廃（docs/70 §5.7）: 周囲の機体・PE の方角は、ルナ（1 位）/ 巣リング /
+	//   PE の階級発光が運ぶ。🔴 **背後の情報は光では運べない**（撤廃で失われる情報として報告）。
+	//   戻すなら `xgear.HudLegacy 1`。コードは消していない。
+	if (GXGearHudLegacy == 0) { return; }
 	UFont* F = GEngine->GetSmallFont();
 	const float CX = Canvas->SizeX - UI_Margin - UI_RadarR;
 	const float CY = UI_Margin + UI_RadarR;
@@ -1005,6 +1034,10 @@ void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 // 🔴 v43 §6b: 捕獲完了バナー（級と点を大きく 0.8s・中央上 = スコア獲得の瞬間の演出）
 static void DrawCaptureBanner(AXGearHUD* H, UCanvas* Canvas, AXGearPawn* P)
 {
+	// 🔴 v195 §1 撤廃（docs/70 §5.10）: 捕獲の成立はバルーンの浮上と破裂で読める。
+	//   🔴 **得点の数値は光では運べない**（撤廃で失われる情報として報告）。
+	//   戻すなら `xgear.HudLegacy 1`。コードは消していない。
+	if (GXGearHudLegacy == 0) { return; }
 	// 🔴 v62-16 仕上げ ■4: 描画経路に到達しているかを確定させる（docs/56 類型B = 在る vs 効く）。
 	if (!P || P->CaptureBannerT <= 0.f || P->CaptureBannerText.IsEmpty())
 	{
@@ -1048,6 +1081,11 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 	{
 		return;
 	}
+	// 🔴 v195 §1 撤廃（docs/70 §5.8）: ネット CD / キルストリーク在庫 / シールド / 消灯 /
+	//   フレア / ロック / 拒否の短文。🔴 **在庫と CD は光では運べない**（失われる情報として報告）。
+	//   拒否の明滅（docs/41 §1d）は**音**（低音）が残るので、拒否されたこと自体は分かる。
+	//   戻すなら `xgear.HudLegacy 1`。コードは消していない。
+	if (GXGearHudLegacy == 0) { return; }
 	// 🔴 v92 / docs/64 §3 改訂（Ric 実走 = 画面が圧迫されている）: **14 枠 → 6 枠**。
 	//   残す基準 = **状態を持つものだけ**（残量・クールダウン・選択状態があるもの）。
 	//   外した 8 つ（LMB 射撃 / B ストア / Shift ブースト / Space ダッシュ /
@@ -1178,6 +1216,12 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 // ================= 中央下: 警告（R-3 の死守分） ======================================
 void AXGearHUD::DrawWarnings(AXGearPawn* P)
 {
+	// 🔴 v195 §1 撤廃（docs/70 §5.9）: 戦況アナウンス / VULNERABLE / 獲物警報 / 王の視線 /
+	//   build tag。失速は回転の見た目と音、捕捉はルナの姿、視線は視線ライトが運ぶ。
+	//   🔴 **アナウンスの文面（誰が何をしたか）と build tag は光では運べない**。
+	//   build tag の役（Ric が古い版を走らせない）は v62-17 §1 の dll/HEAD ゲートと
+	//   タイトル画面の Ver 表示が担う。戻すなら `xgear.HudLegacy 1`。コードは消していない。
+	if (GXGearHudLegacy == 0) { return; }
 	UFont* F = GEngine->GetSmallFont();
 	// 🔴 v47 §8 戦況アナウンス: 画面上部（フェーズ表示の下）に短文 2.5s（優先度キュー = GameMode）
 	if (AXGearF1GameMode* AGm = AXGearF1GameMode::Get(GetWorld()))
@@ -1257,10 +1301,12 @@ static int32 GXGearNameTagGuardian = 0;
 static FAutoConsoleVariableRef CVarXGearNameTagGuardian(
 	TEXT("xgear.NameTagGuardian"), GXGearNameTagGuardian,
 	TEXT("v62-16 ■5: GUARDIAN の名札 1=出す / 0=秘匿（既定）"), ECVF_Default);
-static int32 GXGearNameTagGear = 1;
+// 🔴 v195 §1: 既定 1 → **0**（試合中 UI の全撤廃 = docs/74 §2.5。v193 の census に載っていなかった
+//   要素で、実写で名指しした）。[Q] の裁定そのものは据え置き = 戻すのは 1 変数で済む。
+static int32 GXGearNameTagGear = 0;
 static FAutoConsoleVariableRef CVarXGearNameTagGear(
 	TEXT("xgear.NameTagGear"), GXGearNameTagGear,
-	TEXT("v62-16 ■5 [Q]: 敵機の名札 1=出す（既定・未裁定）/ 0=秘匿"), ECVF_Default);
+	TEXT("v62-16 ■5 [Q] / v195 §1: 敵機の名札 1=出す / 0=秘匿（既定 = 全撤廃）"), ECVF_Default);
 
 void AXGearHUD::DrawHUD()
 {
@@ -1399,7 +1445,9 @@ void AXGearHUD::DrawHUD()
 	//   値は PE の**階級発光**（S橙→XL白熱 = 世界が語る）が地上でも空でも担う。
 
 	// v8.1 設計変更5: ロック対象が画面外のとき、画面端に方向インジケータ
-	if (Lock && Canvas && P)
+	// 🔴 v195 §1 撤廃（docs/70 §5.12）: v193 の census に載っていなかった要素。
+	//   ロック対象の方角は**カメラのソフトロック（R）**が機首で運ぶ。戻すなら `xgear.HudLegacy 1`。
+	if (Lock && Canvas && P && GXGearHudLegacy != 0)
 	{
 		const FVector S = Project(Lock->GetActorLocation() + FVector(0, 0, 200.f));
 		const bool bOff = S.Z <= 0.f || S.X < 0 || S.X > Canvas->SizeX || S.Y < 0 || S.Y > Canvas->SizeY;
@@ -1421,16 +1469,19 @@ void AXGearHUD::DrawHUD()
 	{
 		return;
 	}
+	LastCanvasW = Canvas->SizeX;   // v195 §1: DrawHUD の外（xgear.HudPixel）から呼ばれる LogHudRects 用
+	LastCanvasH = Canvas->SizeY;
 	if (!bUiLogged)
 	{
 		bUiLogged = true;
 		// 無人ランでの突合用（Ric 要求「ログと突合」）。構成と幾何の写しを 1 度だけ出す
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[UI] v17 %s / canvas %.0fx%.0f / radar R=%.0fpx 射程 %.0fm / "
-		            "コース写し LOOP_A=%.0f RC=%.0f（10_build_f2.py と一致すること）/ rank1レーダー=%d"),
+		            "コース写し LOOP_A=%.0f RC=%.0f（10_build_f2.py と一致すること）/ rank1レーダー=%d"
+		            " / 🔴 HudLegacy=%d NameTagGear=%d（HUD が最初に描いた瞬間の実値）"),
 		       GXGearHudV17 ? TEXT("ON") : TEXT("OFF（v10 極小 HUD）"),
 		       float(Canvas->SizeX), float(Canvas->SizeY), UI_RadarR, UI_RadarRangeM,
-		       F2_LoopA, F2_LoopRc, GXGearRadarRank1);
+		       F2_LoopA, F2_LoopRc, GXGearRadarRank1, GXGearHudLegacy, GXGearNameTagGear);
 	}
 	if (GXGearHudV17 == 0)
 	{
@@ -1589,6 +1640,13 @@ void AXGearHUD::DrawHUD()
 	// 🔴 v113: 常設 HUD の外形を確定（次フレームの DrawStore が障害物として読む）
 	HudBlockBoxes = MoveTemp(HudBlockNext);
 	HudBlockNext.Reset();
+	// 🔴 v195 §1: 残った要素の実矩形を 1 Hz で出す（計器の除外矩形 = これを読む / §5.28 = 写さない）。
+	GXGearHudRectLogT -= GetWorld()->GetDeltaSeconds();
+	if (GXGearHudRectLogT <= 0.f)
+	{
+		GXGearHudRectLogT = 1.0f;
+		LogHudRects(TEXT("1Hz"));
+	}
 	// 🔴 v114 docs/65 §3: **フレームの確定**（在/不在 → 生存区間 → ポップ/静止の判定）。
 	//   DrawHUD の末尾 = 本フレームに描かれたものが出そろった地点。
 	XGearVis::Frame(GetWorld());
@@ -1665,6 +1723,22 @@ void AXGearHUD::NoteHudBlock(float X, float Y, float W, float H, const TCHAR* Ta
 	HudBlockNext.Add({ X, Y, W, H, FString(Tag) });
 	// 🔴 v114: 見えの精査でも**障害物として数える**（v113 §R の死角 = 後から重なるもの）。
 	XGearVis::NoteBlocker(Tag, X, Y, W, H);
+}
+
+// 🔴 v195 §1: 直前のフレームで確定した常設 HUD の実矩形を 1 行で出す。
+//   書式 = `[HUD-RECT] why=<理由> canvas=WxH n=<件数> | <名> x,y,w,h | ...`（px・整数）。
+//   Python（xgear_glow_check / xgear_rift_pixel / xgear_hud_pixel）はこの行だけを読む。
+//   🔴 件数 0 のときも行を出す（「出なかった」と「HUD が無かった」を区別する / 類型 D）。
+void AXGearHUD::LogHudRects(const TCHAR* Why)
+{
+	FString L;
+	for (const FXGearUiBox& B : HudBlockBoxes)
+	{
+		L += FString::Printf(TEXT(" | %s %.0f,%.0f,%.0f,%.0f"), *B.Tag, B.X, B.Y, B.W, B.H);
+	}
+	// Canvas は DrawHUD の中でしか有効でない（外から呼ばれると null）ので、最後に描いた寸法を使う
+	UE_LOG(LogTemp, Warning, TEXT("[HUD-RECT] why=%s canvas=%.0fx%.0f n=%d HudLegacy=%d%s"),
+	       Why, LastCanvasW, LastCanvasH, HudBlockBoxes.Num(), GXGearHudLegacy, *L);
 }
 
 
@@ -2371,7 +2445,6 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 {
 	using namespace XGearTuning;
 	if (!P || !Canvas) { return; }
-	DrawStageList();   // 🔴 v165 §2: 過去ステージの一覧（確認部屋の窓で描く）
 	const AXGearF1GameMode* GM = AXGearF1GameMode::Get(GetWorld());
 	const AXGearShell* Sh = GM ? GM->Shell() : nullptr;
 	if (!Sh || !Sh->IsPracticeLive())
@@ -2380,6 +2453,10 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 		PracticeFadeK = 0.f;   // 🔴 次の入室で**また漸増する**（v114 §3-S = 対照が一度も発火しない型）
 		return;
 	}
+	// 🔴 v195 §1: **門の後ろ**で描く。v165 からここより前にあり、確認部屋の窓のはずが
+	//   **本試合でも左半分に描かれていた**（v195 実写 shot_00_t08 で名指し。v193 の census は
+	//   DrawPracticeBar を「部屋のみ」と分類していたので取りこぼした = 類型 B の census 版）。
+	DrawStageList();   // v165 §2: 過去ステージの一覧（確認部屋の窓で描く）
 
 	const float SW = Canvas->SizeX, SH = Canvas->SizeY;
 	UFont* FS = GEngine->GetSmallFont();
@@ -2387,7 +2464,12 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 
 	// 🔴 v140: 部屋は**品目**登録簿から引く（種別 + 追加品目）。
 	//   ストアは従来どおり種別だけを並べる = 登録簿が分かれた。
-	const int32 NReal = XGearPracItemN();
+	extern int32 XGearPracVisibleN();
+	extern int32 XGearPracVisibleKind(int32);
+	// 🔴 v195 §3: 列に出すのは**見える品目**だけ（合格済みの確認専用は xgear.RoomButtons 0 で隠す）。
+	//   登録簿の添字は動かさない: 列の添字（Slot）→ 登録簿の添字（Kind）を XGearPracVisibleKind で写す。
+	const int32 NReal = XGearPracVisibleN();
+	const int32 NHidden = XGearPracItemN() - NReal;
 	const int32 Synth = XGearStoreSynthN();          // 合成件数（0 = 実件数）
 	const int32 N = (Synth > 0) ? Synth : NReal;
 
@@ -2452,7 +2534,7 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 	for (int32 s = 0; s < G.Count; ++s)
 	{
 		const int32 Idx = G.First + s;
-		const int32 Kind = Idx % NReal;             // 合成時は実データを巻く
+		const int32 Kind = XGearPracVisibleKind(Idx % NReal);   // 合成時は実データを巻く
 		float CX = 0.f, CY = 0.f;
 		G.Cell(s, BX, BY, CX, CY);
 		const float Pad = FMath::Min(G.CW, G.CH) * V113::StCellPad;
@@ -2538,11 +2620,11 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 	{
 		PracticeLogT = 1.0f;
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[PRACTICE-BAR] 種別 registry **%d** / 合成N=%d / 描いた枠 **%d**"
+		       TEXT("[PRACTICE-BAR] 種別 registry **%d**（隠し %d） / 合成N=%d / 描いた枠 **%d**"
 		            " ｜ %d列x%d行 %dページ(セル %.0fx%.0f) ｜ ホバー %d ｜ **発火のべ %d 回**"
 		            " ｜ 🔴 枠と当たり判定は**同じ矩形**（docs/56 §3-Q）"
 		            " ｜ 状態行「%s」"),
-		       NReal, Synth, G.Count, G.Cols, G.Rows, G.Pages, G.CW, G.CH, P->PracticeHover,
+		       NReal, NHidden, Synth, G.Count, G.Cols, G.Rows, G.Pages, G.CW, G.CH, P->PracticeHover,
 		       P->PracticeFired,
 		       St.IsEmpty() ? TEXT("（発動中なし）") : *St);
 		// 🔴 v178 §2: ラベルの census（描画が 1 周した**後**に数える）。
@@ -3292,6 +3374,12 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 {
 	using namespace XGearTuning;
+	// 🔴 v195 §1 撤廃（docs/70 §5.6）: 残弾 / 過熱 / pt の溜まり / 選択中の段。
+	//   失速圏の接近は回転と音、pt の溜まりは機体の発光が運ぶ。🔴 **残弾の数値と次の段までの pt は
+	//   光では運べない**（失われる情報として報告）。戻すなら `xgear.HudLegacy 1`。コードは消していない。
+	//   ⚠ 初版（v195 の 1 回目のビルド）はここだけ門を入れ忘れ、[HUD-RECT] に「射撃ゲージ」が残って
+	//     実写で見つかった（= 計器が自分の漏れを捕まえた / docs/56 §5.78「✅ の後に自分のログを読む」）。
+	if (GXGearHudLegacy == 0) { return; }
 	float CX = Canvas->SizeX * 0.5f, CY = Canvas->SizeY - 96.f;   // 0 = 中央下部
 	switch (GXGearGaugePos)
 	{
@@ -3428,6 +3516,8 @@ void AXGearHUD::DrawCrosshair(AXGearPawn* P)
 	}
 	const bool bAmmo = P->RPMn > SentinelAggroThreshold;
 	const FLinearColor C(bAmmo ? FColor(225, 235, 250) : FColor(255, 110, 100));
+	// 🔴 v195 §1: 照準の実矩形（18px 四方 + 線幅ぶん）を控える = 計器の除外矩形
+	NoteHudBlock(CX - 11.f, CY - 11.f, 22.f, 22.f, TEXT("照準"));
 	DrawLine(CX - 9.f, CY, CX - 3.f, CY, C, 1.5f);
 	DrawLine(CX + 3.f, CY, CX + 9.f, CY, C, 1.5f);
 	DrawLine(CX, CY - 9.f, CX, CY - 3.f, C, 1.5f);
