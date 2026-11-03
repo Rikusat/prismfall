@@ -249,6 +249,15 @@ def v_boot(lines):
             stage = '🔴 PRAC-STAGE 行はあるが入室していない'
         else:
             stage = 'ステージ選択なし（試合ラン）'
+        # 🔴 v197 §1: 入室時の明るさ（[PRAC-LIGHT] xgear.PracticeT=N）と入室 +3s のカメラ（[PRAC-CAM] pitch / 距離）を併記
+        pl = [l for l in lines if '[PRAC-LIGHT]' in l]
+        ml = re.search(r'xgear\.PracticeT=(\d+)', pl[-1]) if pl else None
+        pc = [l for l in lines if '[PRAC-CAM]' in l and '+3.0s' in l]
+        mc2 = re.search(r'pitch \*\*(-?[\d.]+)°\*\* / 自機との距離 \*\*([\d.]+)m\*\*', pc[-1]) if pc else None
+        if names:
+            light = ('明るさ T=%s' % ml.group(1)) if ml else '🔴 PRAC-LIGHT 行なし'
+            cam = ('カメラ pitch %s° / 距離 %sm' % (mc2.group(1), mc2.group(2))) if mc2 else '🔴 PRAC-CAM 行なし'
+            stage = '%s ｜ %s ｜ %s' % (stage, light, cam)
         return True, 'xgear_ready が完走した ｜ %s ｜ %s ｜ %s ｜ %s' % (how, hud, hold, stage)
     return None, '完走も失敗も読めない（ready の出力を --also で渡すこと）'
 
@@ -256,7 +265,8 @@ def v_boot(lines):
 GATES = [
     # 🔴 v141 §3: **筆頭行 = 起動する**。これが無い表は分母が間違っている。
     # 🔴 v195 §1(a): [HUD-CFG]（UE ログ）も拾い、起動行に HudLegacy の実値を併記する
-    dict(key='boot', title='🔴 起動する（筆頭）', find=r'\[READY|\[HUD-CFG\]|\[START-HOLD\]|\[PRAC-STAGE\]',
+    dict(key='boot', title='🔴 起動する（筆頭）',
+         find=r'\[READY|\[HUD-CFG\]|\[START-HOLD\]|\[PRAC-STAGE\]|\[PRAC-LIGHT\]|\[PRAC-CAM\]',
          verdict=v_boot),
     dict(key='gearaxis', title='機体の円盤軸', find=r'\[GEARAXIS\]',
          verdict=v_allpass, floor='gearaxis.tilt'),

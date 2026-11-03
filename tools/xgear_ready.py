@@ -598,6 +598,20 @@ def main():
                 fail_with_log("5/6", "gen_emissive_mask", (r_em.stdout or "") + (r_em.stderr or ""))
             mark("gen_emissive_mask.py", time.time() - _t0, "機体の発光マスク（11 の前提）")
 
+        # ══════ 🔴 v197 §1b: F-1 の建材（平坦版 field）を UE の前に生成する（純 Python・一方向工程）══════
+        #   07_build_field.py は平坦版が無ければ**止まる**（黙って原本へ落ちない）。だからここで必ず作る。
+        #   同じ入力・同じ成果物なら --if-needed が SKIP する（理由を印字 = silent skip 禁止）。
+        if a.field == "f1" and (not a.content or "07" in a.content or "field" in a.content):
+            _t0 = time.time()
+            r_fl = subprocess.run([sys.executable, os.path.join(REPO, "tools", "f1_flatten_field.py"),
+                                   "--y0", "0", "--if-needed"],
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace")
+            _last = [l for l in (r_fl.stdout or "").splitlines() if l.strip()]
+            print(f"[READY 5/6] F-1 平坦版 field 生成 — {_last[-1] if _last else 'rc=%d' % r_fl.returncode}",
+                  flush=True)
+            if r_fl.returncode != 0:
+                fail_with_log("5/6", "f1_flatten_field", (r_fl.stdout or "") + (r_fl.stderr or ""))
+            mark("f1_flatten_field.py", time.time() - _t0, "F-1 の建材（07 の前提・v197 §1b）")
         wanted = [w.strip() for w in a.content.split(",") if w.strip()]
         base_scripts = F2_CONTENT if a.field == "f2" else CONTENT_SCRIPTS
         scripts = [s for s in base_scripts

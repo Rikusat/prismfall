@@ -55,6 +55,9 @@ SCHEMA = 3   # 受領書の書式版。上げると全受領書が無効化さ�
 #    広すぎて余計に走るのは、遅いだけで嘘は出ない。安全側はこちら。
 INPUTS = {
     "02_import_ai_assets.py": ["assets/ai_processed/*.glb"],
+    # 🔴 v197 §1b: F-1 の建材 = 平坦版 field（一方向工程の出力）+ cry1。平坦版が変われば 07 は必ず走る。
+    "07_build_field.py": ["assets/ai_processed/field/field_f1_flat.glb", "assets/crystals/ai3d/*.glb",
+                          "data/field_f1_flat.json"],
     "10_build_f2.py": ["assets/ai_processed/*.glb", "assets/crystals/ai3d/*.glb",
                        "assets/ai_models/*.glb"],
     # 🔴 v115: GEAR_* を宣言に足す。これが無いと**新しい機体を置いても工程が省略される**
@@ -78,6 +81,7 @@ STAGED_INPUT = {"12_import_guardian_motions.py": ["*.glb"]}
 
 # 依存 = 「これが走った回は、自分も走る」（上流が資産を入れ直したら下流の前提が変わる）
 DEPENDS_ON = {
+    "07_build_field.py": ["02_import_ai_assets.py"],   # v197: 02 が資産を入れ直したら F1 も建て直す
     "10_build_f2.py": ["02_import_ai_assets.py"],
     "11_reimport_gears.py": ["02_import_ai_assets.py"],
     "13_build_king_gate_mat.py": ["02_import_ai_assets.py"],
@@ -98,6 +102,7 @@ ENV_KEYS = ("XG_REIMPORT", "XG_MOTION_REIMPORT", "XG_MOTION_REIMPORT_ANIM",
 #     （= 不具合51「旧 512 テクスチャが残ったまま」を再現しうる穴）→ 再帰で掴む。
 ARTIFACTS = {
     "02_import_ai_assets.py": ["AI/**/*.uasset"],
+    "07_build_field.py": ["F1/**/*.uasset", "Maps/XGear_F1.umap"],   # v197 §1b
     "10_build_f2.py": ["F2/**/*.uasset", "Maps/XGear_F2.umap", "Materials/*.uasset"],
     "11_reimport_gears.py": ["AI/*/masks/*.uasset", "Materials/M_XG_GearMask4.uasset",
                              "Materials/MI_GearMask4_*.uasset"],

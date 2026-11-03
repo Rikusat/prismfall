@@ -80,6 +80,8 @@ struct FXGearModeDef
 struct FXGearStageRow
 {
 	FString Key, Kind, Name, Path, Note;
+	// 🔴 v197 §1（v196 [F] の裁定）: 入室時の xgear.PracticeT（6 列目 light。-1 = 無し = 0 = 幕1 の暗さ）
+	float LightT = -1.f;
 };
 const TArray<FXGearStageRow>& XGearStages();       // 登録簿の全行（stage + tool）
 TArray<FXGearStageRow> XGearStagesShown();         // 一覧に出す行（stage のみ / 合成 N で水増し）
@@ -150,6 +152,8 @@ public:
 	void RequestInspect();    // 🔴 v181 / docs/68 §0b.1（タイトルから直接飛ぶ）
 	bool bPracEntryDone = false;
 	bool bInspectEntryDone = false;   // 🔴 v181: INSPECT 実クリックリグ         // TITLE: SETTINGS
+	float PracCamLogT = -1.f;         // 🔴 v197 §1 census: 入室後 1s / 3s に [PRAC-CAM]（-1 = 停止）
+	int32 PracCamLogN = 0;
 	void RequestQuit();             // TITLE: QUIT
 	void RequestMode(int32 Idx);    // MODE_SELECT: カード選択
 	void RequestBack();             // Esc / 戻る

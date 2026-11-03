@@ -10,6 +10,12 @@ v3（v9 フィールド刷新 = docs/23）:
   ③スロット = CRY_LANDMARK のみ（cry1.glb ×6 = 中央祭壇 48m / 巣 30m×3 / 中立 20m×2）
   ④グラウンディング（docs/23 §5）= 接地トレース + 埋め込み 0.15m + コンタクトシャドウ
   ⑤ゾーン色ポイントライト（巣）/ 境界ポスト・PE・クリスタル・壁・GameMode は従来を新地形へ再マップ
+
+🔴 v197 §1b（Ric 裁定「完全に坂を無くし、完全に平坦に。外形は変えない」）:
+  建材を **平坦版 assets/ai_processed/field/field_f1_flat.glb**（tools/f1_flatten_field.py の出力・走行面 = z 0・
+  XY と索引はバイト同一・壁と尖塔は残る）に切り替えた。原本 assets/quarantine/field_f1_bozu/field.glb は消さない。
+  戻す = 環境変数 XG_F1_FIELD=orig で原本から構築（一方向工程の逆は「原本で建て直す」）。
+  🔴 平坦版が無ければ**止まる**（黙って原本へ落ちない = docs/13 §16.5。ready --field f1 が先に生成する）。
 """
 
 import json
@@ -106,10 +112,15 @@ try:
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 
     # ---- アセットインポート（field / cry1。冪等 = 既存があれば再利用） ----------------
-    def import_glb(src_path, want_token, dest=F1_DIR, nanite_off=True):
+    def import_glb(src_path, want_token, dest=F1_DIR, nanite_off=True, exact_name=None):
+        # 🔴 v197: exact_name = アセット名の完全一致で既存を探す（"FIELD" が field_f1_flat にも当たるのを防ぐ）
+        def _match(p):
+            if exact_name is not None:
+                return p.rsplit("/", 1)[-1].split(".")[-1].upper() == exact_name.upper()
+            return want_token in p.upper()
         existing = [p for p in (eal.list_assets(dest, recursive=True) or [])
                     if eal.find_asset_data(p).asset_class_path.asset_name == "StaticMesh"
-                    and want_token in p.upper()]
+                    and _match(p)]
         if not existing:
             assert os.path.exists(src_path), f"{src_path} が無い"
             task = unreal.AssetImportTask()
@@ -121,8 +132,9 @@ try:
             at.import_asset_tasks([task])
             existing = [p for p in (eal.list_assets(dest, recursive=True) or [])
                         if eal.find_asset_data(p).asset_class_path.asset_name == "StaticMesh"
-                        and want_token in p.upper()]
+                        and _match(p)]
         assert existing, f"{want_token} StaticMesh のインポートに失敗"
+        unreal.log(f"[07] {want_token}: 使うメッシュ = {existing[0]}")
         m = eal.load_asset(existing[0])
         # 🔴 罠（v9 実測）: UE5.7 は高ポリ glb を **自動で Nanite 化**し、complex トレースが
         # 一切当たらなくなる（配置・接地・移動 GroundZ 全滅）。トレース対象は無効化する
@@ -161,7 +173,20 @@ try:
 
     # 🔴 v50.1 不具合57: field.glb はボツ判定済み → assets/quarantine/field_f1_bozu/ へ隔離。
     #   本スクリプトは考古用（--field f1 明示時のみ）。正典 = 10_build_f2（XGear_F2）。
-    field_mesh = import_glb(os.path.join(REPO, "assets", "quarantine", "field_f1_bozu", "field.glb"), "FIELD")
+    # ══════ 🔴 v197 §1b: 建材 = 平坦版（走行面 z 0）。原本は消さない / 無ければ止まる ══════
+    _orig_glb = os.path.join(REPO, "assets", "quarantine", "field_f1_bozu", "field.glb")
+    _flat_glb = os.path.join(REPO, "assets", "ai_processed", "field", "field_f1_flat.glb")
+    if os.environ.get("XG_F1_FIELD", "flat") == "orig":
+        unreal.log_warning("🔴 XG_F1_FIELD=orig: 平坦化**前**の原本 field.glb で構築する（v197 以前の地形へ戻す経路）")
+        field_mesh = import_glb(_orig_glb, "FIELD", exact_name="field")
+        field_src = "orig(field.glb)"
+    else:
+        assert os.path.exists(_flat_glb), (
+            f"🔴 平坦版が無い: {_flat_glb} → `py -3 tools/f1_flatten_field.py` を先に実行"
+            "（ready --field f1 は自動で回す / 原本へ黙って落ちない）")
+        field_mesh = import_glb(_flat_glb, "FIELD_F1_FLAT", exact_name="field_f1_flat")
+        field_src = "flat(field_f1_flat.glb / v197 §1b)"
+    unreal.log_warning(f"[07] F1_TERRAIN の建材 = {field_src}")
     cry_mesh = import_glb(os.path.join(REPO, "assets", "crystals", "ai3d", "cry1.glb"), "CRY")
     # v9.2 新機体 GM_PRISM_01（【暫定裁定】発光設計の基準機。Pawn の soft-load 規約パスへ。
     # トレース非対象 = Nanite 維持で描画効率優先。conform 係数は C++ GearMeshScaleMul）
@@ -203,7 +228,7 @@ try:
     # デッキ面はオフライン頂点実測で **glb 中心（raw y≈0.003）** と確定（scratch deck_measure）
     # → アクタを z=0 に置くだけでデッキ ≈ z0。ランタイム接地系（ホバー 10m・Mob 8m トレース）と整合。
     fa = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
-    fa.set_actor_label("F1_TERRAIN")        # ラベルは互換のため踏襲（実体 = field.glb）
+    fa.set_actor_label("F1_TERRAIN")        # ラベルは互換のため踏襲（実体 = field.glb / v197 以降は平坦版）
     fa.static_mesh_component.set_static_mesh(field_mesh)
     fa.set_actor_scale3d(unreal.Vector(FIELD_SCALE, FIELD_SCALE, FIELD_SCALE))
     fa.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)

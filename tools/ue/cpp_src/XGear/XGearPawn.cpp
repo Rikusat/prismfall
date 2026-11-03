@@ -10,6 +10,7 @@
 #include "XGearData.h"   // 🔴 v126 docs/56 §4
 
 #include "Camera/CameraComponent.h"
+#include "Camera/CameraActor.h"   // v197 §1 census: 旧マップのカメラアクタ数
 #include "Camera/PlayerCameraManager.h"
 #include "CollisionQueryParams.h"        // FCollisionQueryParams / FCollisionObjectQueryParams（IWYU 明示）
 #include "CollisionShape.h"              // FCollisionShape（IWYU 明示）
@@ -1729,6 +1730,26 @@ void AXGearPawn::OnConstruction(const FTransform& Transform)
 void AXGearPawn::BeginPlay()
 {
 	Super::BeginPlay();
+	SpawnedAtT = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;   // v197 §1b [STALL]: 湧き直後は測らない
+	// ══════ 🔴 v197 §2/§3 census（docs/73 §3.3「作る前に既存の EVO 機構が何をしているかを測る」）══════
+	//   段（EvoStage）の書き手と、発光の書き手を**名指し**で 1 行に出す（プロセスにつき 1 回）。
+	//   ここに書いてあることは grep で確かめた事実であって推測ではない（docs/56 §5.32 在るものを先に測る）。
+	{
+		static bool bEvoCensusLogged = false;
+		if (!bEvoCensusLogged)
+		{
+			bEvoCensusLogged = true;
+			using namespace XGearTuning;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[EVO-CENSUS] 段の書き手: ① GrantOrbUnits（破片 → OrbCount が %d / %d 個で段+1 = **個数**で進む）"
+			            " ② ExecuteKill → ResetEvolution（**段 1 + OrbCount 0** = 執行で段も進み具合も全部失う）"
+			            " ③ ApplyProfile（段 1）④ INSPECT / リグ（EvoStage 直書き）｜ 🔴 生存時間の入口 = **無し** ｜ 🔴 RELIC の入口 = **無し**"
+			            " ｜ 発光の書き手: GearEmissiveMul = 基準 %.1f × 機体係数 × **hoard(pt) 1+%.2f×K**（TickV77 / TickStealth の 2 箇所 = docs/74 §4.3 の pt 由来）"
+			            " ｜ 段による発光倍率 = **無し** ｜ カメラのアーム = 3.2m × (1 + %.2f × (段−1))（段で後退する）"),
+			       ORB_ToEvo2, ORB_ToEvo3, GXGearGearEmissiveMul,
+			       (GXGearHoardAdd >= 0.f) ? GXGearHoardAdd : V78::HoardEmissiveAdd, CAM_ArmEvo);
+		}
+	}
 
 	// 🔴 起動ログ1行のバージョンタグ（Ric 指定 / 実行バイナリの確認用。プロセスにつき1回）
 	static bool bTagLogged = false;
@@ -5108,6 +5129,75 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	BurstCDT = FMath::Max(0.f, BurstCDT - DeltaSeconds);
 	BurstT = FMath::Max(0.f, BurstT - DeltaSeconds);
 	FlipRpmT = FMath::Max(0.f, FlipRpmT - DeltaSeconds);
+	// ══════ 🔴 v197 §1b census: [STALL] 走ろうとして動けない（全機体）══════
+	//   Ric（v196 実走・F-1）: 「凹凸で引っかかる」。速度が落ちた地点を**地図に**するための計器。
+	//   🔴 意図の停止は数えない: スロットル無し / ブレーキ / FLIP / 硬直 / 鎖 / 死 / 無敵 / 凍結 / ストア / 湧き直後 3s。
+	//   数えるのは「スロットル > 0.3 なのに 1 m/s 未満が 1.0s 続いた」だけ（= 引っかかり）。
+	//   正体は前方 4m の 3 段トレース（v49 §1 [STEP] と同じ 0.3 / 0.9 / 1.5m）で名指し、足元の勾配も併記。
+	{
+		const double NowT = GetWorld()->GetTimeSeconds();
+		const bool bEligible = !bDying && !IsImmune() && !bSessionFrozen && ChainBindT <= 0.f
+			&& FlipT <= 0.f && MashStunT <= 0.f && !bStoreOpen && (NowT - SpawnedAtT) > 3.0;
+		const float SpStall = GetVelocity().Size2D() / M2CM;
+		const bool bIntent = !bHndBrake
+			&& (FMath::Abs(HndThrottle) > 0.3f || !BotMoveInput.IsNearlyZero() || !MoveInputWorld.IsNearlyZero());
+		if (bEligible && bIntent && SpStall < 1.0f)
+		{
+			StallT += DeltaSeconds;
+			if (!bStallOpen && StallT >= 1.0f)
+			{
+				bStallOpen = true;
+				StallOpenT = float(NowT);
+				++StallN;
+				const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
+				FString Culprit = TEXT("(前方 4m に接触なし)");
+				bool bContact = false;
+				for (int32 Hi = 0; Hi < 3 && !bContact; ++Hi)
+				{
+					const float Hz = 30.f + Hi * 60.f;
+					FHitResult SH;
+					FCollisionQueryParams SQ(SCENE_QUERY_STAT(XGearStall), false, this);
+					const FVector From = GetActorLocation() + FVector(0, 0, Hz - 100.f);
+					if (GetWorld()->LineTraceSingleByChannel(SH, From, From + Fwd * 4.f * M2CM, ECC_Visibility, SQ)
+					    && SH.GetActor())
+					{
+						bContact = true;
+						Culprit = FString::Printf(TEXT("%s(%s) 高さ%.1fm 距離%.1fm 面法線z=%.2f"),
+						                          *SH.GetActor()->GetClass()->GetName(),
+						                          *SH.GetActor()->GetActorLabel(),
+						                          Hz / 100.f, SH.Distance / M2CM, SH.ImpactNormal.Z);
+					}
+				}
+				if (bContact) { ++StallNContact; }
+				float SlopeDeg = -1.f;
+				{
+					FHitResult GH;
+					FCollisionQueryParams GQ(SCENE_QUERY_STAT(XGearStallGround), false, this);
+					if (GetWorld()->LineTraceSingleByChannel(GH, GetActorLocation(),
+							GetActorLocation() - FVector(0, 0, 6.f * M2CM), ECC_Visibility, GQ))
+					{
+						SlopeDeg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(GH.ImpactNormal.Z, -1.f, 1.f)));
+					}
+				}
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[STALL] #%d %s at(%.1f,%.1f) z=%.0fcm 速度 %.2f m/s スロットル %.2f 連続 %.1fs"
+				            " ｜ 正体=%s ｜ 足元勾配 %.1f° ｜ %s"),
+				       StallN, *GetName(), GetActorLocation().X / M2CM, GetActorLocation().Y / M2CM,
+				       GetActorLocation().Z, SpStall, HndThrottle, StallT, *Culprit, SlopeDeg,
+				       IsPlayerControlled() ? TEXT("自機") : TEXT("bot"));
+			}
+		}
+		else
+		{
+			if (bStallOpen && (SpStall >= 1.5f || !bEligible || !bIntent))
+			{
+				bStallOpen = false;
+				UE_LOG(LogTemp, Log, TEXT("[STALL] #%d %s 解消（%.1fs）"), StallN, *GetName(), NowT - StallOpenT);
+			}
+			if (SpStall >= 1.5f || !bIntent) { StallT = 0.f; }
+			if (bEligible && !bIntent && SpStall < 1.0f) { StallIdleT += DeltaSeconds; }
+		}
+	}
 	if (bHndGrinding)
 	{
 		GXGearHndGrindSec += DeltaSeconds;   // [HND] サマリ（研ぎ滞在秒の合算）
@@ -5129,9 +5219,19 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			bHndResolved = true;
 			if (!bHandlingV2 && PCr)
 			{
+				// ══════ 🔴 v197 §1（Ric 不合格 = 縦切り V1 / v0 で「真上固定」のカメラ）══════
+				//   census（[PRAC-CAM] v197）: (b) が真因 = この自動判定が F1/Handling/F2 だけ ON で、
+				//   旧マップでは HandlingV2 が立たず UpdateCameraV2（チェイスカメラ）が一度も走らない
+				//   → SpringArm は構築時の **-65° / 9m / 制御回転追従** のまま（= 真上に見える）。
+				//   (a) カメラアクタ 0 体・視点 = 自機 / (c) Pawn は同じ AXGearPawn（同じ行で実測）。
+				//   直し方は「旧マップに例外を書く」ではなく「ステージ選択で開いた世界は全部同じ経路」
+				//   （§5.28 = VisualV8 と同じ規則 / v196 edit6）。xgear.PracStageSameCam 0 = v196 の挙動（陰性対照）。
+				extern bool XGearPracStageOpened();
+				extern int32 GXGearPracStageSameCam;
 				const bool bF1Map = GetWorld()->GetMapName().Contains(TEXT("XGear_F1"))
 					|| GetWorld()->GetMapName().Contains(TEXT("XGear_Handling"))
-					|| GetWorld()->GetMapName().Contains(TEXT("XGear_F2"));
+					|| GetWorld()->GetMapName().Contains(TEXT("XGear_F2"))
+					|| (GXGearPracStageSameCam != 0 && XGearPracStageOpened());
 				bHandlingV2 = (GXGearHandlingV2 == 1) || (GXGearHandlingV2 < 0 && bF1Map);
 			}
 			if (bHandlingV2)
@@ -6206,6 +6306,52 @@ static FAutoConsoleVariableRef CVarXGearBotRepeat(
 	TEXT("xgear.BotRepeat"), GXGearBotRepeat,
 	TEXT("tower bot: repeat the climb N times (teleport back to start; 5 = acceptance 5/5)"));
 
+// ══════ 🔴 v197 §1 census: 入室直後のカメラを名指しで測る（推測で直さない / docs/56 §5.21）══════
+//   Ric 判定（v196 実走）: 縦切り V1 / v0 に入室すると「真上固定」のカメラになる。候補 3 つを**同じ 1 行**で測る:
+//   (a) 旧マップの WorldSettings / カメラアクタが自前のカメラを持つ → カメラアクタ数・視点・WorldSettings の GameMode
+//   (b) チェイスカメラ（UpdateCameraV2）の有効化 = HandlingV2 の自動判定が F1/Handling/F2 だけ ON → bHandlingV2
+//   (c) 旧マップの Pawn が別クラスでカメラ部品を持たない → Pawn クラス・SpringArm / Camera の有無
+void AXGearPawn::LogPracticeCamera(const TCHAR* Why) const
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	const float Pitch = SpringArm ? SpringArm->GetComponentRotation().Pitch : -999.f;
+	const float ArmLen = SpringArm ? SpringArm->TargetArmLength / M2CM : -1.f;
+	const float Dist = Camera ? FVector::Dist(Camera->GetComponentLocation(), GetActorLocation()) / M2CM : -1.f;
+	const bool bPawnCtrl = SpringArm ? SpringArm->bUsePawnControlRotation : false;
+	int32 NCamActors = 0;
+	for (TActorIterator<ACameraActor> It(W); It; ++It) { ++NCamActors; }
+	FString ViewTgt = TEXT("(PC 無し)");
+	FString PawnCls = GetClass()->GetName();
+	if (APlayerController* PC = W->GetFirstPlayerController())
+	{
+		AActor* VT = PC->GetViewTarget();
+		ViewTgt = VT ? FString::Printf(TEXT("%s(%s)%s"), *VT->GetClass()->GetName(), *VT->GetName(),
+		                               (VT == this) ? TEXT(" = 自機") : TEXT(" 🔴 自機でない"))
+		             : TEXT("(無し)");
+		if (PC->GetPawn()) { PawnCls = PC->GetPawn()->GetClass()->GetName(); }
+	}
+	FString WsGm = TEXT("(無し)");
+	if (AWorldSettings* WS = W->GetWorldSettings())
+	{
+		WsGm = WS->DefaultGameMode ? WS->DefaultGameMode->GetName() : TEXT("(未設定)");
+	}
+	const AGameModeBase* GM = W->GetAuthGameMode();
+	extern int32 GXGearPracStageSameCam;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PRAC-CAM] %s ｜ map=%s ｜ カメラ pitch **%.1f°** / 自機との距離 **%.2fm**（アーム %.2fm）"
+	            " ｜ (b) HandlingV2=%d（チェイスカメラ UpdateCameraV2 %s / 制御回転追従=%d / xgear.PracStageSameCam=%d）"
+	            " ｜ (a) カメラアクタ %d 体 / 視点 = %s / WorldSettings の GameMode=%s（実 GameMode=%s）"
+	            " ｜ (c) Pawn=%s（SpringArm=%s / Camera=%s）｜ CamPreset=%d"),
+	       Why, *W->GetMapName(), Pitch, Dist, ArmLen,
+	       bHandlingV2 ? 1 : 0,
+	       bHandlingV2 ? TEXT("走る") : TEXT("🔴 走らない = 構築時の -65° / 9m 固定のまま"),
+	       bPawnCtrl ? 1 : 0, GXGearPracStageSameCam,
+	       NCamActors, *ViewTgt, *WsGm, GM ? *GM->GetClass()->GetName() : TEXT("(無し)"),
+	       *PawnCls, SpringArm ? TEXT("有") : TEXT("🔴 無"), Camera ? TEXT("有") : TEXT("🔴 無"),
+	       GXGearCamPreset);
+}
+
 float AXGearPawn::BotNoiseSteer(float BaseSteer) const
 {
 	if (!GXGearBotNoise)
@@ -6883,6 +7029,7 @@ void AXGearPawn::FinishRespawn()
 	//   ApplyProfile が evo/ネット Lv をリセット = 性能持ち越しなし（§3c）
 	ApplyProfile(PendingProfileIdx, TEXT("リスポーン選択"));
 	bDying = false;
+	SpawnedAtT = GetWorld()->GetTimeSeconds();   // v197 §1b [STALL]: 復帰直後は測らない
 	// 🔴 v48.1（不具合54 恒久規約）: リスポーン完了 = **ゲームビューポートへキーボードフォーカスを返す**。
 	//   根治は widget 側の focusable=false だが、将来の UI 追加で同型が再発しないよう
 	//   「復帰時にフォーカスを返す」を構造で保証する（docs/13 §21）。

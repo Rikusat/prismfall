@@ -1175,6 +1175,15 @@ void AXGearF1GameMode::BeginPlay()
 		            "（v196: 0 / 0 / 0.0 が既定 = HUD 撤廃後・開始の注視カメラと留めは保留）"),
 		       GXGearHudLegacy, GXGearStartRiftCam, GXGearStartHoldSec);
 	}
+	// ══════ 🔴 v197 §1b census: F-1 の走行面（実トレース・glb 解析と独立な 2 本目）══════
+	{
+		FString MapName0 = GetWorld()->GetMapName();
+		MapName0.RemoveFromStart(GetWorld()->StreamingLevelsPrefix);
+		if (MapName0.Contains(TEXT("XGear_F1")))
+		{
+			LogF1Grid();
+		}
+	}
 
 	// 🔴 v59 §1（不具合63 の恒久ゲート）: **視覚スロットの正体検査。**
 	//   「何かが出ている」では通らない。各スロットが**どのメッシュを載せているか**を
@@ -1421,6 +1430,22 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickFunnel(DeltaSeconds);   // 🔴 v145 §1
 	TickPracticeRoom(DeltaSeconds);
 	Super::Tick(DeltaSeconds);   // SessionT 積算 + 60s 中間サマリ + 終了画面（不具合16）
+	// 🔴 v197 §1b: [STALL] 集計（30s ごと・全機体。個別のエピソードは Pawn が出す）
+	StallSumT -= DeltaSeconds;
+	if (StallSumT <= 0.f)
+	{
+		StallSumT = 30.f;
+		int32 NP = 0, NEp = 0, NCon = 0;
+		float IdleSum = 0.f;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			++NP; NEp += It->StallN; NCon += It->StallNContact; IdleSum += It->StallIdleT;
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[STALL] 集計 t=%.0fs ｜ 機体 %d ｜ 引っかかり **%d 回**（接触あり %d / 接触なし %d）"
+		            " ｜ 参考: 意図の停止 のべ %.0fs（数えない）"),
+		       GetWorld()->GetTimeSeconds(), NP, NEp, NCon, NEp - NCon, IdleSum);
+	}
 	if (bSessionEnded)
 	{
 		// 🔴 v188 §1: 試合が終わった**その 1 回**だけ死の経路を全数で出す
@@ -5915,6 +5940,71 @@ void AXGearF1GameMode::TickPracticeRoom(float Dt)
 		       NAlive, PracRespawned, NMob, XGearPracticeLightT());
 	}
 	(void)NFroze;
+}
+
+// ══════ 🔴 v197 §1b census: F-1 の走行面を実機のトレースで格子標本 ══════
+//   glb の解析（tools/f1_terrain_census.py）と**独立な 2 本目**（docs/56 §1d = 同じ量を 2 通りで測る）。
+//   10m 格子・r ≤ 205m・上（+300m）から落として XG_DECK（F1_TERRAIN）に最初に当たる点の z と面の傾き。
+//   直す前 = 傾斜の形 / 直した後 = max−min ≤ 1cm（Ric の受入値）。
+void AXGearF1GameMode::LogF1Grid()
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	const float Step = 10.f, RMax = 205.f;
+	int32 N = 0, NMiss = 0, NSlope2 = 0, NSlope5 = 0;
+	float ZMin = 1e9f, ZMax = -1e9f;
+	struct FBand { int32 N = 0; float Sum = 0.f, Min = 1e9f, Max = -1e9f; };
+	FBand Bands[15];
+	TArray<FString> Pts;
+	for (float X = -RMax; X <= RMax + 0.01f; X += Step)
+	{
+		for (float Y = -RMax; Y <= RMax + 0.01f; Y += Step)
+		{
+			const float Rr = FMath::Sqrt(X * X + Y * Y);
+			if (Rr > RMax) { continue; }
+			FHitResult H;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearF1Grid), true);
+			const FVector From(X * M2CM, Y * M2CM, 300.f * M2CM);
+			const FVector To(X * M2CM, Y * M2CM, -300.f * M2CM);
+			bool bHit = false;
+			for (int32 k = 0; k < 8; ++k)
+			{
+				if (!W->LineTraceSingleByChannel(H, From, To, ECC_Visibility, Q)) { break; }
+				AActor* A = H.GetActor();
+				if (A && A->ActorHasTag(FName(TEXT("XG_DECK")))) { bHit = true; break; }
+				if (!A) { break; }
+				Q.AddIgnoredActor(A);
+			}
+			if (!bHit) { ++NMiss; continue; }
+			++N;
+			const float Z = H.ImpactPoint.Z / M2CM;
+			const float Slope = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(H.ImpactNormal.Z, -1.f, 1.f)));
+			ZMin = FMath::Min(ZMin, Z);
+			ZMax = FMath::Max(ZMax, Z);
+			if (Slope > 2.f) { ++NSlope2; }
+			if (Slope > 5.f) { ++NSlope5; }
+			const int32 B = FMath::Clamp(int32(Rr / 15.f), 0, 14);
+			++Bands[B].N; Bands[B].Sum += Z;
+			Bands[B].Min = FMath::Min(Bands[B].Min, Z); Bands[B].Max = FMath::Max(Bands[B].Max, Z);
+			Pts.Add(FString::Printf(TEXT("%.0f,%.0f,%.2f,%.1f"), X, Y, Z, Slope));
+		}
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[F1-GRID] 走行面（実トレース・%.0fm 格子・r ≤ %.0fm・XG_DECK）: 標本 %d（外れ %d）"
+	            " ｜ z min %.2f / max %.2f m ｜ 🔴 max−min = **%.2f m**（目標 ≤ 0.01）｜ 傾き >2° %d 点 / >5° %d 点"),
+	       Step, RMax, N, NMiss, ZMin, ZMax, (N > 0) ? ZMax - ZMin : 0.f, NSlope2, NSlope5);
+	for (int32 b = 0; b < 15; ++b)
+	{
+		if (Bands[b].N == 0) { continue; }
+		UE_LOG(LogTemp, Warning, TEXT("[F1-GRID] 帯 r %3d-%3d m: n %4d / 平均 %7.2f / min %7.2f / max %7.2f m"),
+		       b * 15, b * 15 + 15, Bands[b].N, Bands[b].Sum / Bands[b].N, Bands[b].Min, Bands[b].Max);
+	}
+	for (int32 i = 0; i < Pts.Num(); i += 20)
+	{
+		FString L;
+		for (int32 j = i; j < FMath::Min(i + 20, Pts.Num()); ++j) { L += Pts[j] + TEXT(" "); }
+		UE_LOG(LogTemp, Log, TEXT("[F1-GRIDPT] %s"), *L);
+	}
 }
 
 void AXGearF1GameMode::V43Census(int32 OutAlive[4], int32& OutTotal) const

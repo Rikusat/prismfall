@@ -1,0 +1,42 @@
+{
+ "version": "v197",
+ "src": "assets\\quarantine\\field_f1_bozu\\field.glb",
+ "src_sha256": "4eddf3ae11b7c7906f685a880a39870e459674c0dd1462293da2687c486084f2",
+ "out": "assets\\ai_processed\\field\\field_f1_flat.glb",
+ "out_sha256": "8fd457656b0de746c2e16c5af06dfef6c57d1b1934c261c263a4075ddc820e7a",
+ "scale": 545.4545454545455,
+ "cell_m": 1.0,
+ "rmax_m": 212.0,
+ "step_m": 0.6,
+ "band_lo_m": 2.0,
+ "band_hi_m": 1.5,
+ "y0_m": 0.0,
+ "region_cells": 58649,
+ "valid_cells": 109812,
+ "moved_verts": 174260,
+ "verts": 975955,
+ "tris": 1842852,
+ "deformed_faces": 340186,
+ "degenerate_faces": 0,
+ "check": {
+  "xy_same": true,
+  "idx_same": true,
+  "moved_ok": true,
+  "unmoved_ok": true
+ },
+ "seeds": [
+  [
+   125,
+   135,
+   -0.468558838209984,
+   3748
+  ],
+  [
+   40,
+   60,
+   9.008110754869202,
+   4093
+  ]
+ ],
+ "sec": 5.0
+}

@@ -106,6 +106,11 @@ const TArray<FXGearStageRow>& XGearStages()
 				Rw.Key = F[0].TrimStartAndEnd(); Rw.Kind = F[1].TrimStartAndEnd();
 				Rw.Name = F[2].TrimStartAndEnd(); Rw.Path = F[3].TrimStartAndEnd();
 				Rw.Note = (F.Num() > 4) ? F[4].TrimStartAndEnd() : TEXT("");
+				// 🔴 v197 §1: 6 列目 = 入室時の明るさ（xgear.PracticeT）。空 = -1 = 無し（= 0 = 幕1 の暗さ）
+				if (F.Num() > 5 && !F[5].TrimStartAndEnd().IsEmpty())
+				{
+					Rw.LightT = FCString::Atof(*F[5].TrimStartAndEnd());
+				}
 				Rows.Add(Rw);
 			}
 		}
@@ -189,6 +194,19 @@ static FAutoConsoleVariableRef CVarXGearShellGoto(
 //   「ボタンが実際に押せて繋がっている」の証明にならない（docs/40 §0 = 実キー経路）。
 //   §2 の受け入れは**このリグ**で取る。
 // 🔴 v181 / docs/68 §0b: INSPECT の実クリック入口リグ
+// ══════ 🔴 v197 §1（v196 [F] の裁定 = Ric）: ステージ選択で入る部屋の明るさ ══════
+//   「ステージ選択から VSlice / v0 に入るときだけ既定 PracticeT=300。F-2 / F-1 は既定のまま。CFG で上書き可。」
+//   🔴 どのステージが明るいかはコードにべた書きしない: data/stages.txt の 6 列目（light）が真実源（§5.28）。
+//   -1 = 登録簿に従う / 0 以上 = 全ステージをこの値で上書き（陰性対照 = 0 で v196 の暗さ）。
+static float GXGearPracStageLightT = -1.f;
+static FAutoConsoleVariableRef CVarXGearPracStageLightT(
+	TEXT("xgear.PracStageLightT"), GXGearPracStageLightT,
+	TEXT("v197 §1: ステージ入室時の xgear.PracticeT（-1 = 登録簿 data/stages.txt の light 列 / 0 以上 = 上書き）"));
+// 🔴 v197 §1: ステージ選択で開いた世界は F-2 と同じカメラ経路（HandlingV2 の自動判定）を通す。0 = v196 の挙動（陰性対照）
+int32 GXGearPracStageSameCam = 1;
+static FAutoConsoleVariableRef CVarXGearPracStageSameCam(
+	TEXT("xgear.PracStageSameCam"), GXGearPracStageSameCam,
+	TEXT("v197 §1: 1 = ステージ選択で開いた旧マップでもチェイスカメラ（HandlingV2）を立てる（既定）/ 0 = v196 の挙動（-65° 固定 = 陰性対照）"));
 static float GXGearInspectEntryTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearInspectEntryTest(
 	TEXT("xgear.InspectEntryTest"), GXGearInspectEntryTest,
@@ -971,6 +989,28 @@ void AXGearShell::Tick(float Dt)
 		Transition(EXGearShellState::Title, TEXT("起動"));
 	}
 
+	// ══════ 🔴 v197 §1 census: 入室直後のカメラ（+1.0s / +3.0s = 補間が落ち着いた後）══════
+	if (PracCamLogT >= 0.f && State == EXGearShellState::Practice)
+	{
+		PracCamLogT += Dt;
+		const float Due = (PracCamLogN == 0) ? 1.0f : 3.0f;
+		if (PracCamLogT >= Due)
+		{
+			if (APlayerController* CPC = GetWorld()->GetFirstPlayerController())
+			{
+				if (AXGearPawn* CP = Cast<AXGearPawn>(CPC->GetPawn()))
+				{
+					CP->LogPracticeCamera(PracCamLogN == 0 ? TEXT("入室 +1.0s") : TEXT("入室 +3.0s"));
+				}
+			}
+			if (++PracCamLogN >= 2) { PracCamLogT = -1.f; }
+		}
+	}
+	else if (State != EXGearShellState::Practice)
+	{
+		PracCamLogT = -1.f;
+	}
+
 	// 実写・目視用の直行（毎 Tick 監視。同じ値のまま置いても Transition が同状態を弾く）
 	// 🔴 v181: INSPECT（= 9）まで広げた。件数をべた書きしない形が望ましいが、
 	//   ここは enum の添字なので上限だけを enum の最後に合わせる。
@@ -1328,6 +1368,26 @@ void AXGearShell::EnterPracticeStage(const FXGearStageRow& Row, const TCHAR* Why
 {
 	UE_LOG(LogTemp, Warning, TEXT("[PRAC-STAGE] 入室 **%s**（key=%s / map=%s / %s）"),
 	       *Row.Name, *Row.Key, *Row.Path, Why);
+	// ══════ 🔴 v197 §1: 明るさの既定は登録簿（light 列）から / CFG で上書き。入室のたびに書く ══════
+	//   cvar はプロセス寿命なので、明るい旧ステージから F-2 へ戻ったら F-2 の既定（0）へ戻す = 「F-2 / F-1 は既定のまま」。
+	{
+		const float Want = (GXGearPracStageLightT >= 0.f) ? GXGearPracStageLightT
+		                 : (Row.LightT >= 0.f ? Row.LightT : 0.f);
+		if (GEngine)
+		{
+			GEngine->Exec(GetWorld(), *FString::Printf(TEXT("xgear.PracticeT %.0f"), Want));
+		}
+		extern float XGearPracticeLightT();
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRAC-LIGHT] 入室 **%s**: xgear.PracticeT=%.0f（登録簿 light=%s / CFG xgear.PracStageLightT=%.0f = %s）｜ 読み戻し %.0f"),
+		       *Row.Name, Want,
+		       Row.LightT >= 0.f ? *FString::Printf(TEXT("%.0f"), Row.LightT) : TEXT("無し=0"),
+		       GXGearPracStageLightT,
+		       GXGearPracStageLightT >= 0.f ? TEXT("CFG が勝つ") : TEXT("登録簿に従う"),
+		       XGearPracticeLightT());
+	}
+	PracCamLogT = 0.f;   // 🔴 v197 §1 census: 入室 1s / 3s 後にカメラを測る（[PRAC-CAM]）
+	PracCamLogN = 0;
 	Transition(EXGearShellState::Practice, TEXT("ステージ選択"));
 }
 

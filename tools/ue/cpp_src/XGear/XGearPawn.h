@@ -316,6 +316,16 @@ public:
 	//   確認部屋のチェンジボタンも、試合中の段の進行も、ここを呼ぶ。
 	//   2 つ作ると「部屋では出るのに試合では出ない」が必ず生まれる（§5.28）。
 	bool ApplyEvoModel(const FString& FileName, const FString& Color);
+	// 🔴 v197 §1 census: 入室直後のカメラ（pitch / 自機との距離 / どの経路か）を名指しで出す
+	void LogPracticeCamera(const TCHAR* Why) const;
+	// 🔴 v197 §1b census: [STALL] = 全機体の「走ろうとして動けない」テレメトリ（v49 の [STEP] は自機のみ）
+	float  StallT = 0.f;          // 遅い + スロットルあり の連続秒
+	bool   bStallOpen = false;    // エピソード中
+	float  StallOpenT = 0.f;      // エピソード開始時刻
+	int32  StallN = 0;            // エピソード数（機体ごと）
+	int32  StallNContact = 0;     // うち前方トレースに接触があったもの
+	float  StallIdleT = 0.f;      // 参考: スロットル無しの停止秒（意図の停止 = 数えない）
+	double SpawnedAtT = 0.0;      // 直近の spawn / respawn 時刻（直後 3s は測らない）
 	// 🔴 v174: この品目に観測量があるか（probe 無しのボタンを構造で禁じる）
 	bool HasPracProbe(int32 Kind) const;   // 戻り = 実際に差し替えたか
 	void  ApplyIdleForward();   // 🔴 v176: アイドリング前進の唯一の規則
