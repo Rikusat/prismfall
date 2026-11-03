@@ -7991,6 +7991,17 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 		StartRiftArtifactN = 0;
 		StartRiftFloorT = 0.f;
 		bStartRiftFloorDone = false;
+		// 🔴 v193 §2: **本試合と同じ条件**（自分の口の中に居る）を部屋で作る。
+		//   配置そのものは試合と同じ関数・同じ相対位置（Gears[i] の足元）で、
+		//   部屋専用の配置は書いていない（§5.28）。違っていたのは**測る時刻**:
+		//   口は足元に開くが、自機が走り去ると距離が 0.8m → 6.0m へ伸び、
+		//   案A を切っても框に入ってしまう（v192 実測）。
+		//   → 演出の尺のあいだ自機を留め、**足元 0.8m のまま**撮れるようにする。
+		if (Me)
+		{
+			Me->DebugHoldAt(Me->GetActorLocation(),
+			                V134::RiftOpenSec + V134::RiftHoldSec + V134::RiftCloseSec + 1.0f);
+		}
 		TickStartRifts(0.f);
 		// 🔴 v192 §3（案A・許可制）: **部屋でだけ**カメラを 2.5s 見下ろさせる。
 		//   自分の口は足元なので、通常のチェイスカメラでは下端の外（v189: y=949/900）。

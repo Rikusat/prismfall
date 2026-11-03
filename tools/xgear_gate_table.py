@@ -223,7 +223,12 @@ GATES = [
          verdict=v_zero(r'NaNResets[:：]\s*(\d+)')),
     # 🔴 v144: `[PERFW]` だけを見ていたため **`[PERFW-KING]`（王の刻の実測）を取りこぼしていた**。
     #   接頭辞で拾う（タグを足したときに黙って未測定にならないように）。
-    dict(key='perfw', title='性能（絶対判定）', find=r'\[PERFW',
+    # 🔴 v193 §2: **完全一致**にする（v144 の前方一致は診断まで食っていた）。
+    #   v192 で床の診断を [PERFW-RIFT] と名付けたら、このゲートがそれを
+    #   **製品の fps 判定として読み**、22/22 落ちた（= 嘘の退行）。
+    #   拾いたいのは [PERFW] と [PERFW-KING] の 2 つだけなので、明示的に列挙する。
+    #   🔴 新しい診断タグを足すときに、ここへ勝手に混ざらないことが条件。
+    dict(key='perfw', title='性能（絶対判定）', find=r'\[PERFW\]|\[PERFW-KING\]',
          verdict=v_fps_min(60.0), floor='perf.fps'),
     dict(key='prac_bar', title='確認部屋の帯（増加耐性）', find=r'\[PRACTICE-BAR\]',
          verdict=v_prac_bar),
