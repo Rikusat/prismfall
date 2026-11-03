@@ -395,6 +395,40 @@ private:
 	float RiftJagT = 0.f;
 	int32 RiftDiagLogN = 0;      // 縁のゆらぎの位相
 	void BuildRiftTear(float OpenK, float JagPhase);
+	// ══════ 🔴 v189 §1（docs/72 §4）: 口を**1 箇所で作り、1 箇所で形を作る** ══════
+	//   開始演出は「各機体が自分の亜空間から出る」= 口が**機体数ぶん同時に**要る。
+	//   旧実装は王の口 1 つを前提にした**単数**（部品も中心も状態も 1 組）だった。
+	//   🔴 開始用に別クラス・別マテリアルを作らない（§5.28）。
+	//      部品の生成と形の生成を**引数つきの 1 本**へ括り出し、王も開始も同じものを呼ぶ。
+	struct FXGearRiftSet                      // 口 1 つぶんの部品（王も開始も同じ構成）
+	{
+		class UProceduralMeshComponent* Tear = nullptr;
+		class UProceduralMeshComponent* Rim = nullptr;
+		class UPointLightComponent* Edge = nullptr;
+		class USpotLightComponent* Ground = nullptr;
+		TArray<class UPointLightComponent*> Tips;
+		class UMaterialInstanceDynamic* TearMid = nullptr;
+		class UMaterialInstanceDynamic* RimMid = nullptr;
+	};
+	FXGearRiftSet MakeRiftSet(const TCHAR* Tag);                  // 部品を作る（唯一の入口）
+	void PlaceRiftSet(const FXGearRiftSet& S, const FVector& At); // 地面へ据える（唯一の入口）
+	void BuildRiftTearInto(class UProceduralMeshComponent* TearC,
+	                       class UProceduralMeshComponent* RimC,
+	                       float OpenK, float JagPhase);          // 形を作る（唯一の入口）
+	float RiftGroundZ(const FVector& At) const;                   // 接地の探り（唯一の入口）
+	// ---- 開始演出（docs/72 §4）。同時に開くので**位相は 1 つ**で足りる ----
+	void TickStartRifts(float Dt);
+	UPROPERTY() TArray<TObjectPtr<class UProceduralMeshComponent>> StartRiftTear;
+	UPROPERTY() TArray<TObjectPtr<class UProceduralMeshComponent>> StartRiftRim;
+	UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> StartRiftLights;
+	TArray<FVector> StartRiftCenter;
+	float StartRiftOpenK = 0.f;
+	float StartRiftPhaseT = 0.f;
+	float StartRiftJagT = 0.f;
+	int32 StartRiftPhase = 0;    // 0=未 1=開く 2=保持 3=閉じる 4=終了
+	int32 StartRiftN = 0;        // 開いた口の数（= 出場機体数。べた書きしない）
+	bool bStartRiftDone = false;
+	float StartRiftScrT = 0.f;
 	// ══════ 🔴 v161 §5: 距離×画素のリグ（xgear.RiftPixel <実秒>）══════
 	//   口あり / 口なし を**同じカメラ姿勢で**撮り、距離ごとの画素比を出す。
 	void TickRiftPixel(float Dt);

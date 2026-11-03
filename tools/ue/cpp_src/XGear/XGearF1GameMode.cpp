@@ -6601,10 +6601,20 @@ void AXGearF1GameMode::TickKingBoss(float Dt)
 //   不規則へ振る（円・楕円・多角形のどれにも落ち着かない）。
 //   さらに `JagPhase` で毎フレーム揺らすので、**一定の形に落ち着かない**。
 //   面は三角扇で張るが、外周が不規則なので輪郭はプリミティブにならない。
+// 🔴 v189 §1: 旧シグネチャは**王の口専用**の入口として残す（既存の呼び出しは不変）。
+//   形を作る実体は BuildRiftTearInto 1 本（開始演出も同じものを呼ぶ / §5.28）。
 void AXGearF1GameMode::BuildRiftTear(float OpenK, float JagPhase)
 {
+	BuildRiftTearInto(RiftTear, RiftRim, OpenK, JagPhase);
+}
+
+void AXGearF1GameMode::BuildRiftTearInto(UProceduralMeshComponent* TearC,
+                                         UProceduralMeshComponent* RimC,
+                                         float OpenK, float JagPhase)
+{
 	using namespace XGearTuning;
-	if (!RiftTear || !RiftRim) { return; }
+	// 引数名に Tear/Rim を使わない（本体に同名の局所配列 `Rim` がある）
+	if (!TearC || !RimC) { return; }
 	// ══════════ 🔴 v150 §3: 参照 concept/ref/ref_fracture.jpg の**構造**を読む ══════════
 	//   🔴 画素を複製しない。読み取った構造は 3 つ:
 	//     ① 中央は**暗い不規則な穴**（面は光らない = 円盤禁止・§25z）
@@ -6683,8 +6693,8 @@ void AXGearF1GameMode::BuildRiftTear(float OpenK, float JagPhase)
 
 	const TArray<FVector2D> Uv;
 	const TArray<FProcMeshTangent> Tg;
-	RiftRim->CreateMeshSection_LinearColor(0, VR, IR, Nn, Uv, CR, Tg, false);
-	RiftTear->CreateMeshSection_LinearColor(0, V, I, Nn, Uv, C, Tg, false);
+	RimC->CreateMeshSection_LinearColor(0, VR, IR, Nn, Uv, CR, Tg, false);
+	TearC->CreateMeshSection_LinearColor(0, V, I, Nn, Uv, C, Tg, false);
 	// 🔴 v138: 形の実数を出す（画だけで判断しない = 同じ量を 2 通りで測る）。
 	//   頂点 N+1 / 三角 N / 中心は添字 0 を共有、が設計。実数が違えば形の問題。
 	if (GXGearRiftDiag != 0 && RiftDiagLogN < 3)
@@ -6699,6 +6709,110 @@ void AXGearF1GameMode::BuildRiftTear(float OpenK, float JagPhase)
 		       TEXT("[RIFT-DIAG] 形の実数: 頂点 **%d**（設計 %d）/ 三角 **%d**（設計 %d）"
 		            " / 中心を共有する三角 **%d**（設計 %d = 全部）"),
 		       V.Num(), N + 1, I.Num() / 3, N, UsesCenter, N);
+	}
+}
+
+// ══════════ 🔴 v189 §1（docs/72 §4）: 口の部品を作る**唯一の入口** ══════════
+//   王の口（v154 で所有アクタの隠しを外し、v156 で先端を光らせた = Ric 満点判定）と
+//   開始演出の口は、**同じ資産・同じ照明**でなければならない（違ってよいのは位置・時刻・件数）。
+//   → 生成をここ 1 本に括り、王の口もここを通す。開始用に複製しない（§5.28）。
+AXGearF1GameMode::FXGearRiftSet AXGearF1GameMode::MakeRiftSet(const TCHAR* Tag)
+{
+	using namespace XGearTuning;
+	FXGearRiftSet S;
+	S.Rim = NewObject<UProceduralMeshComponent>(this);
+	S.Rim->SetupAttachment(GetRootComponent());
+	S.Rim->RegisterComponent();
+	S.Rim->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	S.Tear = NewObject<UProceduralMeshComponent>(this);
+	S.Tear->SetupAttachment(GetRootComponent());
+	S.Tear->RegisterComponent();
+	S.Tear->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// 🔴 頂点色を発光として読むマスター。書いた ≠ 効いた なので、着いたことを読み戻して出す。
+	if (UMaterialInterface* VM = LoadObject<UMaterialInterface>(
+			nullptr, TEXT("/Game/XGear/Materials/M_XG_VertexEmissive.M_XG_VertexEmissive")))
+	{
+		S.TearMid = S.Tear->CreateAndSetMaterialInstanceDynamicFromMaterial(0, VM);
+		S.RimMid = S.Rim->CreateAndSetMaterialInstanceDynamicFromMaterial(0, VM);
+		if (S.TearMid) { S.TearMid->SetScalarParameterValue(TEXT("EmissiveMul"), 18.f); }
+		if (S.RimMid) { S.RimMid->SetScalarParameterValue(TEXT("EmissiveMul"), V134::RiftTipEmissive); }
+	}
+	else
+	{
+		// 🔴 黙って既定マテリアルで続けない（v135 がそれで 1 版を失った）
+		UE_LOG(LogTemp, Error,
+		       TEXT("[RIFT] 🔴 M_XG_VertexEmissive が無い — 裂け目は光りません（%s）"), Tag);
+	}
+	S.Edge = NewObject<UPointLightComponent>(this);
+	S.Edge->SetupAttachment(GetRootComponent());
+	S.Edge->RegisterComponent();
+	S.Edge->SetIntensity(V134::RiftEdgeLm);
+	S.Edge->SetAttenuationRadius(V134::RiftRadiusM * 1.6f * M2CM);
+	S.Edge->SetLightColor(FLinearColor(0.55f, 0.35f, 1.0f).ToFColor(true));
+	S.Edge->SetCastShadows(false);
+	// 穴の下の地面を照らす実ライト（円盤メッシュではない = §25z）
+	S.Ground = NewObject<USpotLightComponent>(this);
+	S.Ground->SetupAttachment(GetRootComponent());
+	S.Ground->RegisterComponent();
+	S.Ground->SetIntensity(V134::RiftGroundLm);
+	S.Ground->SetAttenuationRadius(V134::RiftGroundRM * M2CM);
+	S.Ground->SetOuterConeAngle(58.f);
+	S.Ground->SetInnerConeAngle(22.f);
+	S.Ground->SetLightColor(FLinearColor(1.f, 0.98f, 0.94f).ToFColor(true));
+	S.Ground->SetCastShadows(false);
+	// 先端の実ライト（縁に等間隔 = 「環として縁が光る」）
+	for (int32 i = 0; i < V134::RiftTipLightN; ++i)
+	{
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+		L->SetupAttachment(GetRootComponent());
+		L->RegisterComponent();
+		L->SetCastShadows(false);
+		L->SetAttenuationRadius(V134::RiftTipRM * M2CM);
+		L->SetLightColor(((i % 2) == 0) ? FLinearColor(0.25f, 0.95f, 1.0f).ToFColor(true)
+		                                : FLinearColor(1.0f, 0.30f, 0.95f).ToFColor(true));
+		S.Tips.Add(L);
+	}
+	// 🔴 v154 の真因: GameMode は AInfo の子で bHidden 既定 true。
+	//   隠れたアクタのコンポーネントは、コンポーネント側が可視でも描かれない。
+	SetActorHiddenInGame(false);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[RIFT] 部品を作った（%s）: 材 tear=%s rim=%s / 先端ライト %d / 縁 %.0flm"),
+	       Tag, S.TearMid ? TEXT("有") : TEXT("🔴 無"), S.RimMid ? TEXT("有") : TEXT("🔴 無"),
+	       S.Tips.Num(), V134::RiftEdgeLm);
+	return S;
+}
+
+// 接地の探り（王の口が 180m 上空に出た v154 の是正をここ 1 本に持つ）
+float AXGearF1GameMode::RiftGroundZ(const FVector& At) const
+{
+	FHitResult Hg;
+	FCollisionObjectQueryParams OQg(ECC_WorldStatic);
+	if (GetWorld()->LineTraceSingleByObjectType(
+			Hg, At + FVector(0, 0, 500.f), At - FVector(0, 0, 40000.f), OQg))
+	{
+		return Hg.Location.Z;
+	}
+	return At.Z;
+}
+
+// 据える（水平に寝かせる = 見下ろしの画角に正対し「床に空いた穴」として読める）
+void AXGearF1GameMode::PlaceRiftSet(const FXGearRiftSet& S, const FVector& At)
+{
+	using namespace XGearTuning;
+	if (S.Tear) { S.Tear->SetWorldLocationAndRotation(At, FRotator::ZeroRotator); }
+	if (S.Rim) { S.Rim->SetWorldLocationAndRotation(At - FVector(0, 0, 4.f), FRotator::ZeroRotator); }
+	if (S.Ground)
+	{
+		S.Ground->SetWorldLocationAndRotation(At + FVector(0, 0, 6.f), FRotator(90.f, 0.f, 0.f));
+	}
+	if (S.Edge) { S.Edge->SetWorldLocation(At - FVector(0.f, 0.f, 2.f * M2CM)); }
+	for (int32 i = 0; i < S.Tips.Num(); ++i)
+	{
+		if (!S.Tips[i]) { continue; }
+		const float A = 2.f * PI * float(i) / float(FMath::Max(1, S.Tips.Num()));
+		const float R = V134::RiftRadiusM * M2CM * 1.15f;
+		S.Tips[i]->SetWorldLocation(At + FVector(FMath::Cos(A) * R, FMath::Sin(A) * R,
+		                                         V134::RiftRadiusM * 0.7f * M2CM));
 	}
 }
 
@@ -6745,37 +6859,26 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 			}
 		}
 		RiftWaveT = 0.f;
-		// 🔴 縁の光だけを置く（面は光らせない = §25z）。実ライトなので PE の足元が読める。
-		if (!RiftEdgeLight)
-		{
-			RiftEdgeLight = NewObject<UPointLightComponent>(this, TEXT("RiftEdge"));
-			RiftEdgeLight->SetupAttachment(GetRootComponent());
-			RiftEdgeLight->RegisterComponent();
-		}
-		RiftEdgeLight->SetWorldLocation(RiftCenterW - FVector(0.f, 0.f, 2.f * M2CM));
+		// 🔴 縁の光は MakeRiftSet が作る（ここで先に作ると**二重生成**になる / v189 §1）。
 		// 🔴 v135: 裂け目の実体（手続きメッシュ 2 枚 = 白熱の内側 + 王のシアンの縁）
 		if (!RiftTear)
 		{
-			RiftRim = NewObject<UProceduralMeshComponent>(this, TEXT("RiftRim"));
-			RiftRim->SetupAttachment(GetRootComponent());
-			RiftRim->RegisterComponent();
-			RiftRim->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			RiftTear = NewObject<UProceduralMeshComponent>(this, TEXT("RiftTear"));
-			RiftTear->SetupAttachment(GetRootComponent());
-			RiftTear->RegisterComponent();
-			RiftTear->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			// 🔴 v136: **頂点色を発光として読む**マスターを当てる。
-			//   v135 はこれを忘れ、既定マテリアルが頂点色を無視して
-			//   「形はあるが光らない」状態だった（docs/56 類型B）。
-			//   🔴 読み戻して**当たったことを確かめる**（書いた ≠ 効いた）。
-			// 🔴 v138 §1: 切り分けのときは**既知良好な不透明・片面・頂点色なし**の材を使う。
-			//   WorldGridMaterial はエンジン既定で、半透明でも両面でも Unlit でもない。
-			//   = 「材の重なり」の容疑を**丸ごと外した**状態で形だけを見る。
+			// 🔴 v189 §1: 生成は MakeRiftSet 1 本（開始演出と同じ部品・同じ照明 / §5.28）。
+			//   旧実装はここに生成コードを直書きしていたため、開始用を足すと**二重**になった。
+			const FXGearRiftSet S = MakeRiftSet(TEXT("王の刻"));
+			RiftTear = S.Tear;
+			RiftRim = S.Rim;
+			RiftEdgeLight = S.Edge;
+			RiftGroundLight = S.Ground;
+			RiftTearMid = S.TearMid;
+			RiftRimMid = S.RimMid;
+			RiftTipLights.Reset();
+			for (UPointLightComponent* L : S.Tips) { RiftTipLights.Add(L); }
+			// 🔴 切り分け用（xgear.RiftDiag）: 既知良好な不透明・片面・頂点色なしの材で形だけ見る
 			if (GXGearRiftDiag != 0)
 			{
 				UMaterialInterface* DM = LoadObject<UMaterialInterface>(
-					nullptr, TEXT("/Engine/EngineMaterials/WorldGridMaterial."
-					              "WorldGridMaterial"));
+					nullptr, TEXT("/Engine/EngineMaterials/WorldGridMaterial.WorldGridMaterial"));
 				RiftTear->SetMaterial(0, DM);
 				RiftRim->SetMaterial(0, DM);
 				RiftTearMid = nullptr;
@@ -6785,106 +6888,26 @@ void AXGearF1GameMode::TickKingRift(float Dt)
 				            "（材=%s）— 連続した面に見えるなら**形は正常**"),
 				       DM ? TEXT("有") : TEXT("🔴 無"));
 			}
-			else if (UMaterialInterface* VM = LoadObject<UMaterialInterface>(
-					nullptr, TEXT("/Game/XGear/Materials/M_XG_VertexEmissive."
-					              "M_XG_VertexEmissive")))
-			{
-				RiftTearMid = RiftTear->CreateAndSetMaterialInstanceDynamicFromMaterial(0, VM);
-				RiftRimMid = RiftRim->CreateAndSetMaterialInstanceDynamicFromMaterial(0, VM);
-				if (RiftTearMid) { RiftTearMid->SetScalarParameterValue(TEXT("EmissiveMul"), 18.f); }
-				// 🔴 v156 §1: 先端を光らせる（9 では暗かった = v155 実測）
-				if (RiftRimMid) { RiftRimMid->SetScalarParameterValue(TEXT("EmissiveMul"),
-				                                                     V134::RiftTipEmissive); }
-				UE_LOG(LogTemp, Warning,
-				       TEXT("[RIFT] 頂点発光マスターを適用（tear=%s / rim=%s）"
-				            " — 内側 = 白熱 / 縁 = 王のシアン"),
-				       RiftTearMid ? TEXT("有") : TEXT("🔴 無"),
-				       RiftRimMid ? TEXT("有") : TEXT("🔴 無"));
-			}
-			else
-			{
-				// 🔴 黙って既定マテリアルで続けない（v135 がそれで 1 版を失った）
-				UE_LOG(LogTemp, Error,
-				       TEXT("[RIFT] 🔴 M_XG_VertexEmissive が無い — 裂け目は光りません。"
-				            "`15_build_vertex_emissive.py` を含むコンテンツ工程を回すこと"));
-			}
-			// 🔴 裂け目の下の地面を照らす**実ライト**（円盤メッシュではない = §25z）。
-			//   PE が明るい内側を背にした**影**として読めるのは、この光が地面を作るため。
-			RiftGroundLight = NewObject<USpotLightComponent>(this, TEXT("RiftGround"));
-			RiftGroundLight->SetupAttachment(GetRootComponent());
-			RiftGroundLight->RegisterComponent();
-			RiftGroundLight->SetIntensity(V134::RiftGroundLm);
-			RiftGroundLight->SetAttenuationRadius(V134::RiftGroundRM * M2CM);
-			RiftGroundLight->SetOuterConeAngle(58.f);
-			RiftGroundLight->SetInnerConeAngle(22.f);
-			RiftGroundLight->SetLightColor(FLinearColor(1.f, 0.98f, 0.94f).ToFColor(true));
-			RiftGroundLight->SetCastShadows(false);
-			// ══════ 🔴 v154: **16 版の真因** ══════
-			//   口は GameMode に付けている。GameMode は AInfo の子で
-			//   **bHidden = true が既定**（配置物ではないので描かない）。
-			//   🔴 隠れたアクタのコンポーネントは、**コンポーネント側が可視でも描かれない**。
-			//   実測 = [RIFT-OWNER] IsHidden=真 / 可視=真 / 頂点 30 / 材あり / バウンズ正位置。
-			//   → 所有アクタの隠しを外す。GameMode に他の描画物は無いので影響は口だけ。
-			//   ⚪ v139〜v153 の「框」「寄り」「向き」「材」はすべて外れだった。
-			SetActorHiddenInGame(false);
 		}
 		{
+			// 🔴 v189 §1: 接地の探りも据え付けも**唯一の入口**を通す（開始演出と同じ）。
 			const FVector Kc = RiftCenterW;
-			// 🔴 高度は**地面から**取る（王は浮いているので王の Z を基準にすると宙に浮く）
-			float GroundZ = Kc.Z;
-			{
-				FHitResult Hg;
-				FCollisionObjectQueryParams OQg(ECC_WorldStatic);
-				if (GetWorld()->LineTraceSingleByObjectType(
-						// 🔴 v154: 下向きの探り を **50m → 400m** へ。
-						//   口は**降臨の開始**（t=295）に開くので、そのとき王は
-						//   **高度 180m**（KingSkyAltM）に居る。50m では地面に届かず、
-						//   GroundZ が王の高度のまま = **口が空中 180m に出ていた**（実測 z=18030）。
-						Hg, Kc + FVector(0, 0, 500.f), Kc - FVector(0, 0, 40000.f), OQg))
-				{
-					GroundZ = Hg.Location.Z;
-				}
-			}
-			const FVector At(Kc.X, Kc.Y, GroundZ + V134::RiftAltM * M2CM);
-			// ══════ 🔴 v157 §3: **RiftCenterW も地面へ落とす** ══════
-			//   口は t=295（降臨の開始）に開くので、Kc は**王の高度 180m**。
-			//   メッシュは上の接地トレースで地面に置かれるが、**RiftCenterW は空のまま**で、
-			//   それを見ている FrameOn と RIFT-SCR が**空を狙っていた**
-			//   （実測: 縁 4/4 が画面内 = **0 / 29 標本**）。
-			//   → 口の実体と同じ位置にする（同じ事実を 2 箇所に持たない = §5.28）。
+			const FVector At(Kc.X, Kc.Y, RiftGroundZ(Kc) + V134::RiftAltM * M2CM);
+			// 🔴 v157 §3: RiftCenterW も実体と同じ位置へ（同じ事実を 2 箇所に持たない / §5.28）
 			RiftCenterW = At;
-			// 口は**水平に寝かせる**（真下の地面へ光を落とす = 蓋と同じ作法）
-			RiftTear->SetWorldLocationAndRotation(At, FRotator::ZeroRotator);
-			RiftRim->SetWorldLocationAndRotation(At - FVector(0, 0, 4.f), FRotator::ZeroRotator);
-			// 穴から**上へ**漏れる光（内側が明るい = 下から照らし上げる）
-			RiftGroundLight->SetWorldLocationAndRotation(
-				At + FVector(0, 0, 6.f), FRotator(90.f, 0.f, 0.f));
+			FXGearRiftSet Cur;
+			Cur.Tear = RiftTear; Cur.Rim = RiftRim;
+			Cur.Edge = RiftEdgeLight; Cur.Ground = RiftGroundLight;
+			for (UPointLightComponent* L : RiftTipLights) { Cur.Tips.Add(L); }
+			PlaceRiftSet(Cur, At);
 		}
 		RiftPhase = 1;
 		RiftPhaseT = 0.f;
-		// ══════ 🔴 v156 §1: **先端の実ライト**（自己発光で終わらせない）══════
-		//   縁に等間隔で置く。🔴 中心に 1 つではなく**縁に沿って**置くことで、
-		//   「環として縁が光る」= 穴の輪郭が地面にも出る（§25z = 幾何形は足さない）。
-		for (int32 i = 0; i < V134::RiftTipLightN; ++i)
+		// 🔴 v156 §1: 先端の実ライトは MakeRiftSet が作り PlaceRiftSet が置く。
+		//   ここは**開き具合に応じた強度**だけ（位置と色は唯一の入口が持つ）。
+		for (UPointLightComponent* L : RiftTipLights)
 		{
-			if (!RiftTipLights.IsValidIndex(i) || !RiftTipLights[i])
-			{
-				UPointLightComponent* L = NewObject<UPointLightComponent>(this);
-				L->SetupAttachment(GetRootComponent());
-				L->RegisterComponent();
-				L->SetCastShadows(false);
-				if (RiftTipLights.Num() <= i) { RiftTipLights.SetNum(i + 1); }
-				RiftTipLights[i] = L;
-			}
-			UPointLightComponent* L = RiftTipLights[i];
-			const float A = 2.f * PI * float(i) / float(V134::RiftTipLightN);
-			const float R = V134::RiftRadiusM * M2CM * 1.15f;
-			L->SetWorldLocation(RiftCenterW
-				+ FVector(FMath::Cos(A) * R, FMath::Sin(A) * R, V134::RiftRadiusM * 0.7f * M2CM));
-			L->SetIntensity(V134::RiftTipLm * RiftOpenK);
-			L->SetAttenuationRadius(V134::RiftTipRM * M2CM);
-			L->SetLightColor(((i % 2) == 0) ? FLinearColor(0.25f, 0.95f, 1.0f).ToFColor(true)
-			                                : FLinearColor(1.0f, 0.30f, 0.95f).ToFColor(true));
+			if (L) { L->SetIntensity(V134::RiftTipLm * RiftOpenK); }
 		}
 		RiftEdgeLight->SetIntensity(V134::RiftEdgeLm);
 		RiftEdgeLight->SetAttenuationRadius(V134::RiftRadiusM * 1.6f * M2CM);
