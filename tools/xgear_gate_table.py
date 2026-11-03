@@ -213,8 +213,12 @@ def v_boot(lines):
         #   v194 の既定 0 が製品起動で効いていたかは、推測ではなく [HUD-CFG] 行（BeginPlay）で言う。
         cfg = [l for l in lines if '[HUD-CFG]' in l]
         mh = re.search(r'xgear\.HudLegacy=(\d+)', cfg[-1]) if cfg else None
+        # 🔴 v196 §1: 開始の注視カメラ / 留めの既定（0 / 0）も起動直後の実値で併記する
+        mc = re.search(r'xgear\.StartRiftCam=(\d+)', cfg[-1]) if cfg else None
+        ms = re.search(r'xgear\.StartHoldSec=(-?[\d.]+)', cfg[-1]) if cfg else None
         hud = ('🔴 HUD-CFG 行なし（起動直後の値を読めていない）' if not cfg
-               else ('HudLegacy=%s（起動直後の実値 / 0 = 撤廃が効いている）' % mh.group(1) if mh
+               else ('HudLegacy=%s / StartRiftCam=%s / StartHoldSec=%s（起動直後の実値）'
+                     % (mh.group(1), mc.group(1) if mc else '?', ms.group(1) if ms else '?') if mh
                      else '🔴 HUD-CFG 行はあるが値が読めない'))
         # 🔴 v195 追記 §2: 開始の操作ロックの**解除時刻**も起動行に併記する（[START-HOLD] 解除 t=…）
         sh = [l for l in lines if '[START-HOLD]' in l]
@@ -226,19 +230,33 @@ def v_boot(lines):
         if not sh:
             hold = '🔴 START-HOLD 行なし'
         elif any('留めない' in l for l in sh):
-            hold = '操作ロックなし（StartHoldSec 0 = 陰性対照）'
+            hold = '操作ロックなし（StartHoldSec=0 = v196 既定〔保留〕）'
         elif mu:
             hold = '操作ロック解除 t=%ss' % mu
         else:
             hold = '🔴 操作ロックの解除行なし（開始はあるが解けていない）'
-        return True, 'xgear_ready が完走した ｜ %s ｜ %s ｜ %s' % (how, hud, hold)
+        # 🔴 v196 §2: PRACTICE 経由なら**入室したステージ名**（[PRAC-STAGE] 入室 **name**）を起動行に併記する。
+        #   観測量はクリック回数ではなく入室したステージ名（§5.31）。
+        ps = [l for l in lines if '[PRAC-STAGE]' in l]
+        names = []
+        for l in ps:
+            mp = re.search(r'入室 \*\*(.+?)\*\*', l)
+            if mp:
+                names.append(mp.group(1))
+        if names:
+            stage = '入室 = ' + '・'.join(names)
+        elif ps:
+            stage = '🔴 PRAC-STAGE 行はあるが入室していない'
+        else:
+            stage = 'ステージ選択なし（試合ラン）'
+        return True, 'xgear_ready が完走した ｜ %s ｜ %s ｜ %s ｜ %s' % (how, hud, hold, stage)
     return None, '完走も失敗も読めない（ready の出力を --also で渡すこと）'
 
 
 GATES = [
     # 🔴 v141 §3: **筆頭行 = 起動する**。これが無い表は分母が間違っている。
     # 🔴 v195 §1(a): [HUD-CFG]（UE ログ）も拾い、起動行に HudLegacy の実値を併記する
-    dict(key='boot', title='🔴 起動する（筆頭）', find=r'\[READY|\[HUD-CFG\]|\[START-HOLD\]',
+    dict(key='boot', title='🔴 起動する（筆頭）', find=r'\[READY|\[HUD-CFG\]|\[START-HOLD\]|\[PRAC-STAGE\]',
          verdict=v_boot),
     dict(key='gearaxis', title='機体の円盤軸', find=r'\[GEARAXIS\]',
          verdict=v_allpass, floor='gearaxis.tilt'),

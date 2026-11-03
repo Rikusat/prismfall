@@ -31,6 +31,18 @@ pt 獲得が 0 回だった。
 
 - タイトル画面に **PRACTICE** を追加し、そこから遷移する
 - 試合には入らない。終了でタイトルへ戻る
+- 🔴 **v196 §2（Ric 裁定）: PRACTICE → ステージ選択画面（門）→ 入室。部屋の中でステージを変えない。**
+  - 導線 = TITLE → PRACTICE → **STAGE_SELECT**（過去資産の一覧 = `data/stages.txt` の `stage` 行 / `tool` 行は出さない）→ 選んだステージで入室（PRACTICE）
+  - Esc = 部屋 → 選択画面 / 選択画面 → TITLE（非正典マップに居たら正典 XGear_F2 へ再読込してから TITLE）
+  - 🔴 観測量は**入室したステージ名**（`[PRAC-STAGE] 入室 **name**` = `AXGearShell::EnterPracticeStage` の 1 箇所だけが出す）。クリック回数ではない（docs/56 §5.31）
+  - 別マップは `OpenLevel(map, "game=/Script/XGear5.XGearF1GameMode")` で再読込（旧マップの WorldSettings は V0/VS の GameMode = そのままでは部屋が無い）。
+    到着した世界の初回 Tick で TITLE を経ずに部屋へ。現行の見え（VisualV8）も旧マップで ON にする（v196 p2/p3 実測 = OFF だと列が描かれない）
+  - 画面は全画面の UMG（`UXGearStageSelectScreen`）。格子は件数から導く（1 列 8 行まで・超えたら列を増やす / 合成 `xgear.StageListN 16|32` で検査）。
+    マップが無い行は **[未配置]** と表示して入室しない（docs/68 §3.4「無いものは無いと表示」）
+  - 🔴 v165 の「STAGE − 過去ステージの呼び戻し」窓（部屋の左）は**撤去**。census（v196 / commit d3dd836）= 描くだけで入力段が無く、
+    列が窓の 22% を覆ってセル1/3 の左側のクリックはキルストリークを発動していた（マッシュ）。二重に持たない
+  - 旧ステージは幕1 の暗さ（`xgear.PracticeT 0`）だと地形が黒い（VSlice / V0）。`--practice-t 300` / `xgear.PracticeT 300` で明るくなる（v196 実測）
+  - 検証リグ: `xgear.StageEntryTest <s>` + `xgear.StageEntryIdx <n>`（STAGE_SELECT のボタンを実クリック）/ `xgear.ShellEscTest <s>`（Esc 相当）。`ready --practice` は先頭の F-2 を押す
 
 ---
 

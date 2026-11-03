@@ -23,6 +23,7 @@ class UButton;
 class UTextBlock;
 class UBorder;
 class UImage;
+class UXGearBtnRelay;   // v196 / C-67 根治: ボタンごとの中継（配線の上限なし）
 
 // ---------------------------------------------------------------- 基底
 UCLASS()
@@ -46,6 +47,8 @@ public:
 	// リグ用: 実クリック経路（Slate フォーカス窃取込み）を再現する（docs/53 §4）
 	void RigClick(int32 Idx);
 	int32 ButtonCount() const { return Buttons.Num(); }
+	// 🔴 v196 / C-67 根治: 中継オブジェクト（UXGearBtnRelay）からの入口。HandleButton へ渡すだけ。
+	void RelayClick(int32 Idx);
 	// 🔴 リグが押すべき「前進」ボタン。-1 = 押さない（画面が自分で進む）。
 	//   LOBBY のボタン0 は CANCEL なので、押すと MODE_SELECT へ戻って**永久に往復する**
 	//   （実測で踏んだ）。画面の意味はその画面が知っているので、ここで宣言させる。
@@ -75,6 +78,10 @@ protected:
 	UPROPERTY() TObjectPtr<UCanvasPanel> Root = nullptr;
 	UPROPERTY() TArray<TObjectPtr<UButton>> Buttons;
 	UPROPERTY() TArray<TObjectPtr<UTextBlock>> ButtonTexts;
+	// 🔴 v196 / C-67 根治: ボタン 1 個につき中継 1 個（UFUNCTION を持つ UObject）。
+	//   v181 までは基底の UFUNCTION が OnBtn0〜5 の 6 本で、index 5 以上が全部 OnBtn5 に落ちた。
+	//   ステージ選択は登録簿の件数（合成 N=16/32 で検査）なので、上限そのものを無くす。
+	UPROPERTY() TArray<TObjectPtr<UXGearBtnRelay>> Relays;
 	TWeakObjectPtr<AXGearShell> Shell;
 
 	float ShowT = 0.f;     // 出現イージング（docs/53 §3a「静止した UI は安く見える」）
@@ -83,13 +90,8 @@ protected:
 
 private:
 	// 🔴 ここが唯一のクリック入口。フォーカス返還を**構造的に**保証する。
+	//   v196: OnBtn0〜5（6 本の UFUNCTION）は撤去。配線は UXGearBtnRelay::Fire → RelayClick → ここ。
 	void HandleButton(int32 Idx);
-	UFUNCTION() void OnBtn0();
-	UFUNCTION() void OnBtn1();
-	UFUNCTION() void OnBtn2();
-	UFUNCTION() void OnBtn3();
-	UFUNCTION() void OnBtn4();
-	UFUNCTION() void OnBtn5();
 	bool bBuilt = false;
 };
 
@@ -182,4 +184,33 @@ protected:
 private:
 	UPROPERTY() TObjectPtr<UTextBlock> Body = nullptr;
 	void RefreshBody();
+};
+
+// ---------------------------------------------------------------- v196 / C-67 根治: ボタンの中継
+// 🔴 UButton::OnClicked は動的デリゲート（UFUNCTION が要る）。画面に N 本の UFUNCTION を並べると
+//   N が上限になる（C-67）。ボタンごとに中継オブジェクトを 1 つ作れば上限は消える。
+UCLASS()
+class UXGearBtnRelay : public UObject
+{
+	GENERATED_BODY()
+public:
+	int32 Idx = -1;
+	TWeakObjectPtr<UXGearShellScreen> Owner;
+	UFUNCTION() void Fire();
+};
+
+// ---------------------------------------------------------------- v196 §2 STAGE_SELECT（門）
+// 🔴 Ric 裁定: タイトル → PRACTICE → **ステージ選択画面**（過去資産の一覧）→ 入室。部屋の中でステージを変えない。
+//   一覧は data/stages.txt の実数から（件数べた書き無し / 格子は件数から導く）。
+//   docs/68 §3.4「無いものは無いと表示」: マップが無い行は [未配置] と出し、押しても入室しない。
+UCLASS()
+class UXGearStageSelectScreen : public UXGearShellScreen
+{
+	GENERATED_BODY()
+protected:
+	virtual void BuildScreen() override;
+	virtual void OnButton(int32 Idx) override;
+	virtual const TCHAR* ScreenName() const override { return TEXT("STAGE_SELECT"); }
+	// 全画面ツアーのリグ（ShellFocusTest）はここを通らない（TITLE で START を押す）。押すなら明示（StageEntryTest）。
+	virtual int32 RigAdvanceButton() const override { return -1; }
 };

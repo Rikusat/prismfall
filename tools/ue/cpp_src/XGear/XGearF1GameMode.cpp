@@ -572,17 +572,21 @@ static FAutoConsoleVariableRef CVarXGearKingSeed(
 // 🔴 v195 §2（Ric 判定 v194 = 案A 合格）: **既定 1 = 本試合でも効く**。
 //   経路は 1 本（TickStartRifts が口を開いた瞬間に呼ぶ）= 部屋の再生も本試合も同じ行を通る。
 //   角度は V134::RiftCamPitchDeg（40°）。掃引用に `xgear.StartRiftCamDeg` で上書きできる（-1 = 定数）。
-int32 GXGearStartRiftCam = 1;
+// 🔴 v196 §1（Ric 判定 v195 = 不合格・保留）: **既定 0 = 眠らせる（消さない）**。カメラは通常のチェイスへ。
+//   戻す = `xgear.StartRiftCam 1`（docs/70 §6 / docs/72 §4.3）。口の出現演出（9 口・9.8s）は合格済みなので不変。
+int32 GXGearStartRiftCam = 0;
 static FAutoConsoleVariableRef CVarXGearStartRiftCam(
 	TEXT("xgear.StartRiftCam"), GXGearStartRiftCam,
 	TEXT("v195 §2: 開始演出の注視カメラ（案A）。1 = 入れる（既定・本試合と部屋で同じ経路）/ 0 = 無効（陰性対照）"),
 	ECVF_Default);
 // 🔴 v195 追記 §2（Ric 裁定）: 開始演出中は**全機を口に留める**（操作ロック）。操作受付は口が閉じ始める時刻から。
-//   -1 = V134::StartHoldSecDefault（開 + 保持 = 7.2s・既定）/ 0 = 留めない（陰性対照）/ >0 = 秒を明示
-static float GXGearStartHoldSec = -1.f;
+//   -1 = V134::StartHoldSecDefault（開 + 保持 = 7.2s）/ 0 = 留めない / >0 = 秒を明示
+// 🔴 v196 §1（Ric 判定 v195 = 不合格・保留）: **既定 0 = 留めない**（入力は開始直後から受ける）。
+//   コードは残す。戻す = `xgear.StartHoldSec -1`（= 7.2s）または `9.8`（docs/70 §6 / docs/72 §4.3）。
+static float GXGearStartHoldSec = 0.f;
 static FAutoConsoleVariableRef CVarXGearStartHoldSec(
 	TEXT("xgear.StartHoldSec"), GXGearStartHoldSec,
-	TEXT("v195 §2: 開始演出の操作ロック秒。-1 = 口が閉じ始めるまで（7.2s・既定）/ 0 = 留めない（陰性対照）/ >0 = 秒"),
+	TEXT("v195 §2 → v196 保留: 開始演出の操作ロック秒。0 = 留めない（既定・v196）/ -1 = 口が閉じ始めるまで（7.2s）/ >0 = 秒"),
 	ECVF_Default);
 static float GXGearStartRiftCamDeg = -1.f;
 static FAutoConsoleVariableRef CVarXGearStartRiftCamDeg(
@@ -1167,8 +1171,9 @@ void AXGearF1GameMode::BeginPlay()
 	{
 		extern int32 GXGearHudLegacy;
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[HUD-CFG] 起動直後の実値: xgear.HudLegacy=%d / xgear.StartRiftCam=%d（0 = 撤廃後 / 1 = 案A 既定）"),
-		       GXGearHudLegacy, GXGearStartRiftCam);
+		       TEXT("[HUD-CFG] 起動直後の実値: xgear.HudLegacy=%d / xgear.StartRiftCam=%d / xgear.StartHoldSec=%.1f"
+		            "（v196: 0 / 0 / 0.0 が既定 = HUD 撤廃後・開始の注視カメラと留めは保留）"),
+		       GXGearHudLegacy, GXGearStartRiftCam, GXGearStartHoldSec);
 	}
 
 	// 🔴 v59 §1（不具合63 の恒久ゲート）: **視覚スロットの正体検査。**
@@ -1370,10 +1375,15 @@ void AXGearF1GameMode::SpawnSemtexPickup()
 			FString MapName = GetWorld()->GetMapName();
 			MapName.RemoveFromStart(GetWorld()->StreamingLevelsPrefix);
 			const bool bCanonMap = MapName.Contains(TEXT("XGear_F2"));
+			// 🔴 v196 §2: PRACTICE のステージ選択で**意図して**開いた過去ステージは 🔴 ではなく ⚪（黙らせない・名指しする）
+			extern bool XGearPracStageOpened();
+			const bool bPracStage = !bCanonMap && XGearPracStageOpened();
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[FEAT] レベル名検査 v50.1: %s %s（正典 = XGear_F2 / docs/25・§2.0b）"),
 			       *MapName,
-			       bCanonMap ? TEXT("✅ 正典") : TEXT("🔴 非正典マップ — 不具合57 の型（無断切替の禁止）"));
+			       bCanonMap ? TEXT("✅ 正典")
+			       : bPracStage ? TEXT("⚪ 過去ステージ（PRACTICE のステージ選択で意図して開いた = v196 §2 / 試合には入らない）")
+			                    : TEXT("🔴 非正典マップ — 不具合57 の型（無断切替の禁止）"));
 		}
 
 		UE_LOG(LogTemp, Warning, TEXT("[SMTX] 湧き (%.0f, %.0f)（明滅・無彩色 = 拾えるもの）"),
@@ -7020,7 +7030,8 @@ void AXGearF1GameMode::TickStartRifts(float Dt)
 			            " / -1 = 開 %.1f + 保持 %.1f）%s"),
 			       HoldSec > 0.f ? Gears.Num() : 0, HoldSec, GXGearStartHoldSec,
 			       V134::RiftOpenSec, V134::RiftHoldSec,
-			       HoldSec > 0.f ? TEXT("") : TEXT(" ｜ ⚪ 留めない（陰性対照）"));
+			       HoldSec > 0.f ? TEXT("")
+			                     : TEXT(" ｜ ⚪ 留めない（v196 既定 = 保留〔Ric 不合格〕/ 戻す = xgear.StartHoldSec -1）"));
 		}
 		// 🔴 v195 §2: **自機の口の添字を開いた瞬間に固定する**。
 		//   v194 までは標本ごとに「最も近い口」を自機の口としていたが、本試合では自機が

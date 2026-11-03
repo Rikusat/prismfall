@@ -7,6 +7,7 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
+#include "Misc/PackageName.h"   // v196 §2: マップの実在（[未配置] 表示）
 
 extern const TCHAR* XGearKsTierName(int32 K);
 extern const TCHAR* XGearKsTierDesc(int32 K);
@@ -91,17 +92,25 @@ UButton* UXGearShellScreen::MkButton(const TCHAR* Name, const TCHAR* Label, int3
 	while (Buttons.Num() <= Idx) { Buttons.Add(nullptr); ButtonTexts.Add(nullptr); }
 	Buttons[Idx] = B;
 	ButtonTexts[Idx] = T;
-	// 🔴 配線は必ずここを通る（基底の UFUNCTION → HandleButton → フォーカス返還 → OnButton）
-	switch (Idx)
-	{
-	case 0: B->OnClicked.AddDynamic(this, &UXGearShellScreen::OnBtn0); break;
-	case 1: B->OnClicked.AddDynamic(this, &UXGearShellScreen::OnBtn1); break;
-	case 2: B->OnClicked.AddDynamic(this, &UXGearShellScreen::OnBtn2); break;
-	case 3: B->OnClicked.AddDynamic(this, &UXGearShellScreen::OnBtn3); break;
-	case 4: B->OnClicked.AddDynamic(this, &UXGearShellScreen::OnBtn4); break;
-	default: B->OnClicked.AddDynamic(this, &UXGearShellScreen::OnBtn5); break;
-	}
+	// 🔴 配線は必ずここを通る（中継 Fire → RelayClick → HandleButton → フォーカス返還 → OnButton）。
+	//   v196 / C-67 根治: ボタンごとに中継を 1 つ作る = 配線できる個数に上限が無い
+	//   （v181 までは index 5 以上が全部 OnBtn5 に落ちた = 7 個目から黙ってクリックが混ざった）。
+	UXGearBtnRelay* Rl = NewObject<UXGearBtnRelay>(this);
+	Rl->Idx = Idx;
+	Rl->Owner = this;
+	Relays.Add(Rl);
+	B->OnClicked.AddDynamic(Rl, &UXGearBtnRelay::Fire);
 	return B;
+}
+
+void UXGearBtnRelay::Fire()
+{
+	if (UXGearShellScreen* S = Owner.Get()) { S->RelayClick(Idx); }
+}
+
+void UXGearShellScreen::RelayClick(int32 Idx)
+{
+	HandleButton(Idx);
 }
 
 TSharedRef<SWidget> UXGearShellScreen::RebuildWidget()
@@ -139,12 +148,6 @@ void UXGearShellScreen::HandleButton(int32 Idx)
 	OnButton(Idx);
 }
 
-void UXGearShellScreen::OnBtn0() { HandleButton(0); }
-void UXGearShellScreen::OnBtn1() { HandleButton(1); }
-void UXGearShellScreen::OnBtn2() { HandleButton(2); }
-void UXGearShellScreen::OnBtn3() { HandleButton(3); }
-void UXGearShellScreen::OnBtn4() { HandleButton(4); }
-void UXGearShellScreen::OnBtn5() { HandleButton(5); }
 
 // リグ: 実クリックの本質（Slate キーボードフォーカスの移動）を再現してから押す
 void UXGearShellScreen::RigClick(int32 Idx)
@@ -711,4 +714,86 @@ void UXGearSettingsScreen::OnButton(int32 Idx)
 	{
 		Sh->RequestBack();
 	}
+}
+
+// ================================================================ v196 §2 STAGE_SELECT（門）
+void UXGearStageSelectScreen::BuildScreen()
+{
+	UTextBlock* H = MkText(TEXT("H"), 30, kText);
+	H->SetText(FText::FromString(TEXT("PRACTICE  —  STAGE")));
+	H->SetJustification(ETextJustify::Center);
+	PlaceAt(H, FVector2D(0.5f, 0.10f), FVector2D(0, 0), FVector2D(900, 44), FVector2D(0.5f, 0.f));
+	UTextBlock* Sb = MkText(TEXT("Sb"), 13, kDim);
+	Sb->SetText(FText::FromString(TEXT("過去ステージの呼び戻し — 選んだステージで確認部屋に入ります（制作インスピレーション用）")));
+	Sb->SetJustification(ETextJustify::Center);
+	PlaceAt(Sb, FVector2D(0.5f, 0.10f), FVector2D(0, 50), FVector2D(1000, 24), FVector2D(0.5f, 0.f));
+
+	// 🔴 一覧は登録簿の実数から（件数をべた書きしない）。tool 種別は出さない（XGearStagesShown）。
+	const TArray<FXGearStageRow> Rows = XGearStagesShown();
+	const int32 N = Rows.Num();
+	int32 NAll = 0, NTool = 0;
+	for (const FXGearStageRow& Q : XGearStages()) { ++NAll; if (Q.Kind != TEXT("stage")) { ++NTool; } }
+	if (N == 0)
+	{
+		UTextBlock* E = MkText(TEXT("Empty"), 18, FLinearColor(1.f, 0.47f, 0.47f));
+		E->SetText(FText::FromString(TEXT("[!] 登録簿が空（data/stages.txt）= 入れるステージがありません")));
+		E->SetJustification(ETextJustify::Center);
+		PlaceAt(E, FVector2D(0.5f, 0.40f), FVector2D(0, 0), FVector2D(900, 30), FVector2D(0.5f, 0.f));
+		UE_LOG(LogTemp, Error, TEXT("[STAGE-SELECT] 🔴 一覧 0 件（登録簿 %d / tool %d）= 無いものは無いと表示した"),
+		       NAll, NTool);
+	}
+	// 🔴 格子は件数から導く: 1 列 8 行まで、超えたら列を右へ増やす（増加耐性 / 合成 N=16・32 で検査）。
+	//   寸法は画面比（PlaceFrac）。固定 px を置かない（docs/64 §2）。
+	const int32 RowsMax = 8;
+	const int32 Cols = FMath::Max(1, FMath::DivideAndRoundUp(N, RowsMax));
+	const int32 RowsN = FMath::Max(1, FMath::DivideAndRoundUp(N, Cols));
+	const float X0 = 0.18f, X1 = 0.82f, Y0 = 0.22f, Y1 = 0.78f;
+	const float CW = (X1 - X0) / float(Cols), CH = (Y1 - Y0) / float(RowsN);
+	int32 NMissing = 0;
+	for (int32 i = 0; i < N; ++i)
+	{
+		const int32 c = i / RowsN, r = i % RowsN;
+		// 🔴 docs/68 §3.4: 無いものは無いと表示する（マップの実在を**ここで**確かめ、無ければ名指し）
+		const bool bHave = FPackageName::DoesPackageExist(Rows[i].Path);
+		if (!bHave) { ++NMissing; }
+		FString Label = FString::Printf(TEXT("%d.  %s%s"), i + 1, *Rows[i].Name,
+		                                bHave ? TEXT("") : TEXT("   [未配置: マップが無い]"));
+		if (CH >= 0.10f && !Rows[i].Note.IsEmpty())
+		{
+			Label += FString::Printf(TEXT("\n%s"), *Rows[i].Note);   // 註（出典）はセルに余裕があるときだけ
+		}
+		UButton* B = MkButton(*FString::Printf(TEXT("Stage%d"), i), *Label, i, (CH >= 0.10f) ? 18 : 14);
+		PlaceAt(B, FVector2D(X0 + float(c) * CW, Y0 + float(r) * CH), FVector2D(0, 0),
+		        FVector2D(300, 40), FVector2D(0.f, 0.f));
+		PlaceFrac(B, FVector2D(X0 + float(c) * CW + CW * 0.03f, Y0 + float(r) * CH + CH * 0.08f),
+		          FVector2D(X0 + float(c + 1) * CW - CW * 0.03f, Y0 + float(r + 1) * CH - CH * 0.08f));
+		if (!bHave)
+		{
+			B->SetBackgroundColor(FLinearColor(0.09f, 0.05f, 0.05f, 0.70f));
+			if (ButtonTexts.IsValidIndex(i) && ButtonTexts[i])
+			{
+				ButtonTexts[i]->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 0.55f, 0.55f)));
+			}
+		}
+	}
+	// 🔴 docs/64 §5.3: 「次にすること」は 1 つだけ強調
+	UTextBlock* NA = MkText(TEXT("StageNext"), 20, kAccent);
+	NA->SetText(FText::FromString(TEXT("▶  ステージを選んでください")));
+	NA->SetJustification(ETextJustify::Center);
+	PlaceAt(NA, FVector2D(0.5f, 0.82f), FVector2D(0, 0), FVector2D(900, 30), FVector2D(0.5f, 0.f));
+	UTextBlock* Hint = MkText(TEXT("Hint"), 11, kDim.CopyWithNewOpacity(0.7f));
+	Hint->SetText(FText::FromString(TEXT("Esc = タイトルへ戻る   /   部屋の中からは Esc でこの画面へ戻ります")));
+	Hint->SetJustification(ETextJustify::Center);
+	PlaceAt(Hint, FVector2D(0.5f, 0.88f), FVector2D(0, 0), FVector2D(900, 22), FVector2D(0.5f, 0.f));
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[STAGE-SELECT] 一覧 **%d 件**（登録簿 %d / tool %d は出さない / 合成N=%d）"
+	            " ｜ 格子 %d列x%d行（画面比・固定 px なし）｜ 未配置 %d 件%s ｜ ボタン %d 個 = 一覧と同数 %s"),
+	       N, NAll, NTool, FMath::Max(0, N - (NAll - NTool)), Cols, RowsN, NMissing,
+	       NMissing ? TEXT("（[未配置] と表示）") : TEXT(""), ButtonCount(),
+	       (ButtonCount() == N) ? TEXT("✅") : TEXT("🔴"));
+}
+
+void UXGearStageSelectScreen::OnButton(int32 Idx)
+{
+	if (AXGearShell* S = Shell.Get()) { S->RequestStage(Idx); }
 }

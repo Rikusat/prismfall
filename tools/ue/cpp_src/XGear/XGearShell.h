@@ -54,6 +54,13 @@ enum class EXGearShellState : uint8
 	//   セッション時計は t=0 で止まる → 幕 1 の暗さが既定（試合と同じライトのまま）。
 	//   🔴 照明を複製しない（docs/68 §3.3）。幕の切替は既存の `xgear.PracticeT` を使う。
 	Inspect,
+	// ══════ 🔴 v196 §2: PRACTICE のステージ選択（門）══════
+	//   Ric 裁定: タイトル → PRACTICE → **ステージ選択画面**（過去資産の一覧 = data/stages.txt）→ 入室。
+	//   部屋の中でステージを変えない。部屋のボタン列は出さない（全画面・自前の入力フォーカス）。
+	//   v165 の「部屋の窓」は描くだけで入力段が無く（v196 census = StageSel を書く所 0）、
+	//   さらに列と 22% 重なって左側のクリックは列が受けていた（マッシュが発動）。
+	//   enum の末尾に足す（xgear.ShellGoto の番号を動かさない / 10 = STAGE_SELECT）。
+	StageSelect,
 };
 
 // モードの registry（docs/53 §3b:「将来の追加が 1 行で済む registry 方式」）
@@ -66,6 +73,18 @@ struct FXGearModeDef
 	const TCHAR* Duration;   // 想定時間
 	bool bAvailable;         // false = COMING SOON（製品感のための枠）
 };
+
+// ══════ 🔴 v165 §2 → v196 §2: 過去ステージの登録簿（data/stages.txt が唯一の真実）══════
+//   v196 で HUD（部屋の窓）からシェル（選択画面）へ移した。**二重に持たない**。
+//   件数をコードにべた書きしない（docs/65 §1.2）。合成 N = `xgear.StageListN`。
+struct FXGearStageRow
+{
+	FString Key, Kind, Name, Path, Note;
+};
+const TArray<FXGearStageRow>& XGearStages();       // 登録簿の全行（stage + tool）
+TArray<FXGearStageRow> XGearStagesShown();         // 一覧に出す行（stage のみ / 合成 N で水増し）
+// 🔴 v196: この世界は「ステージ選択」で意図して開いた非正典マップか（[FEAT] レベル名検査が読む）
+bool XGearPracStageOpened();
 
 UCLASS()
 class XGEAR5_API AXGearShell : public AActor
@@ -124,7 +143,10 @@ public:
 	// ---- 画面からのコールバック（各画面は「何が起きたか」だけを伝える）----
 	void RequestStart();            // TITLE: START
 	void RequestSettings();
-	void RequestPractice();   // v123 / docs/66 §2
+	void RequestPractice();   // v123 / docs/66 §2 → v196: ステージ選択画面へ
+	// 🔴 v196 §2: ステージ選択画面のボタン = **唯一の入室経路**（人のクリックもリグもここ）
+	void RequestStage(int32 Idx);
+	bool IsCanonMap() const;        // いまのマップが正典（XGear_F2）か
 	void RequestInspect();    // 🔴 v181 / docs/68 §0b.1（タイトルから直接飛ぶ）
 	bool bPracEntryDone = false;
 	bool bInspectEntryDone = false;   // 🔴 v181: INSPECT 実クリックリグ         // TITLE: SETTINGS
@@ -136,6 +158,10 @@ public:
 	// 🔴 試合が一度終わったら、次の試合は**レベル再読込**でしか作れない（§4 の実測）。
 	//   bToLobby = true で再読込後に LOBBY から、false で TITLE から。
 	void ReloadForNextMatch(bool bToLobby, const TCHAR* Why);
+	// 🔴 v196: 任意のマップへ再読込（ステージ選択 / 正典へ戻す）。ReloadForNextMatch もここを通る。
+	void ReloadToMap(const FString& MapPath, const FString& Options, bool bToLobby, const TCHAR* Why);
+	// 🔴 v196: 入室 = **この 1 箇所**だけが [PRAC-STAGE] 入室 を出す（観測量 = 入室したステージ名）
+	void EnterPracticeStage(const FXGearStageRow& Row, const TCHAR* Why);
 	void NotifyMatchEnded();        // 試合側から: 6:00 終了 → RESULT へ
 
 	static const TArray<FXGearModeDef>& Modes();

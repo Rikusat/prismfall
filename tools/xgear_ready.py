@@ -275,7 +275,7 @@ def main():
                          "（既定は無効 = v53 までの検証リグを一切壊さないため）")
     ap.add_argument("--practice", action="store_true",
                     help="v123/docs66: 確認部屋の無人検証。TITLE の PRACTICE を**実クリック**で入り"
-                         "（xgear.PracEntryTest）、7 種のボタンを順に押す（xgear.PracTest）。"
+                         "（xgear.PracEntryTest）、7 種のボタンを順に押す（xgear.PracTest）。v196: PRACTICE → ステージ選択画面 → 先頭のステージを実クリック（xgear.StageEntryTest）。"
                          "--lookdev と併用（実 RHI = HUD が描かれる）")
     ap.add_argument("--practice-t", type=float, default=0.0,
                     help="v123/docs66 §3: 確認部屋のライティング時刻[s]（0=幕1の暗さ / 120,300 で漸増）")
@@ -718,7 +718,9 @@ def main():
             # 🔴 入室 t=6s → ボタン掃引 t=12s（入室と的の配置が済んでから押す）。
             #   🔴 AutoPilot 0 = 自機を止める。動かすと的の環が框から外れ、
             #      「発動したのに写っていない」になる（docs/13 §15.5 = 画角の幾何）。
-            exec_cmds += ", xgear.AutoPilot 0, xgear.PracEntryTest 6, xgear.PracTest 12"
+            # 🔴 v196 §2: PRACTICE → **ステージ選択画面**（門）→ 先頭のステージ（F2 = 現在のマップ = 再読込なし）を
+            #   t=8 に実クリックして入室 → t=12 からボタン掃引（従来どおり）。入室の観測量 = [PRAC-STAGE] 入室 <name>。
+            exec_cmds += ", xgear.AutoPilot 0, xgear.PracEntryTest 6, xgear.StageEntryTest 8, xgear.PracTest 12"
             exec_cmds += f", xgear.PracticeT {a.practice_t:.1f}"
         # 🔴 v124: `--exec-extra` は**最後**に置く。-ExecCmds は後勝ちなので、
         #   利用者が明示した値（例 xgear.AutoPilot 1）が既定を上書きできる。

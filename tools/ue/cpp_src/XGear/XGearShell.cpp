@@ -7,6 +7,9 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/FileHelper.h"     // v196: 登録簿（stages.txt）
+#include "Misc/PackageName.h"    // v196: マップの実在（無いものは無いと表示する）
+#include "Misc/Paths.h"
 #include "XGearPawn.h"
 #include "XGearPlatform.h"
 #include "XGearShellWidgets.h"
@@ -34,6 +37,104 @@ static bool GXGearRematchProbeResume = false;
 // 🔴 ラッチ。無いと再読込のたびに MatchEntries が 1 に戻って probe が再武装し、
 //    「もう一度」を永久に押し続ける（実測で踏んだ）。証明は 1 回で足りる。
 static bool GXGearRematchProbeDone = false;
+
+// ══════ 🔴 v196 §2: ステージ選択（門）が再読込を跨いで運ぶもの ══════
+//   選んだステージの key。到着した世界の初回 Tick で読み、部屋へ入る（[PRAC-STAGE] 入室）。
+static FString GXGearPracStagePendingKey;
+//   「この世界はステージ選択で意図して開いた非正典マップ」。正典へ戻す再読込で false に戻す。
+//   [FEAT] レベル名検査（不具合57 = 無断切替の禁止）が 🔴 ではなく ⚪ を出すために読む。
+static bool GXGearPracStageOpened = false;
+bool XGearPracStageOpened() { return GXGearPracStageOpened; }
+// 🔴 正典マップ（docs/25 §2.0b / [FEAT] レベル名検査 v50.1 と同じ値）。
+static const TCHAR* XGearCanonMapPath = TEXT("/Game/XGear/Maps/XGear_F2");
+// 🔴 どのステージでも**同じ部屋の機構**（シェル / 確認部屋 / HUD の列）が立つよう GameMode を URL で指定する。
+//   旧マップの WorldSettings は V0 / VS の GameMode を持つ（04/06 のビルドスクリプト）= そのままでは部屋が無い。
+static const TCHAR* XGearPracGameModeOpt = TEXT("game=/Script/XGear5.XGearF1GameMode");
+
+static bool XGearIsCurrentMap(const UWorld* W, const FString& Path)
+{
+	if (!W) { return false; }
+	FString M = W->GetMapName();
+	M.RemoveFromStart(W->StreamingLevelsPrefix);
+	return M == FPackageName::GetShortName(Path);
+}
+
+// 🔴 v196 リグ: STAGE_SELECT のボタンを**実クリック**する（合成遷移ではない = docs/40 §0）
+static float GXGearStageEntryTest = 0.f;
+// 🔴 リグのラッチは**プロセス寿命**（actor の member は再読込で作り直され、Esc で選択画面へ戻ると 2 度目を押した = v196 p1 実測）
+static bool GXGearStageEntryDone = false;
+static bool GXGearShellEscDone = false;
+static FAutoConsoleVariableRef CVarXGearStageEntryTest(
+	TEXT("xgear.StageEntryTest"), GXGearStageEntryTest,
+	TEXT("v196 §2: STAGE_SELECT のボタン（xgear.StageEntryIdx）を実クリックする（開始時刻[s]・0=無効）"),
+	ECVF_Cheat);
+static int32 GXGearStageEntryIdx = 0;
+static FAutoConsoleVariableRef CVarXGearStageEntryIdx(
+	TEXT("xgear.StageEntryIdx"), GXGearStageEntryIdx,
+	TEXT("v196 §2: StageEntryTest が押す一覧の添字（既定 0 = 登録簿の先頭）"), ECVF_Cheat);
+// 🔴 v196 リグ: Esc 相当（RequestBack）を 1 回だけ呼ぶ（部屋 → 選択画面へ戻れることの機械証明）
+static float GXGearShellEscTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearShellEscTest(
+	TEXT("xgear.ShellEscTest"), GXGearShellEscTest,
+	TEXT("v196 §2: この時刻[s]に Esc 相当（RequestBack）を 1 回呼ぶ（0=無効）"), ECVF_Cheat);
+
+// ══════ 🔴 v165 §2 → v196 §2: 過去ステージの登録簿 ══════
+//   🔴 件数をコードにべた書きしない。**data/stages.txt の行数が唯一の真実**（docs/65 §1.2）。
+static int32 GXGearStageListN = 0;
+static FAutoConsoleVariableRef CVarXGearStageListN(
+	TEXT("xgear.StageListN"), GXGearStageListN,
+	TEXT("v165 §2: 一覧の件数を合成で水増しして増加耐性を検査（0=実データ / 16 / 32）"));
+
+const TArray<FXGearStageRow>& XGearStages()
+{
+	static TArray<FXGearStageRow> Rows;
+	static bool bLoaded = false;
+	if (!bLoaded)
+	{
+		bLoaded = true;
+		TArray<FString> Lines;
+		const FString Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/stages.txt");
+		if (FFileHelper::LoadFileToStringArray(Lines, *Path))
+		{
+			for (const FString& L : Lines)
+			{
+				if (L.IsEmpty() || L.StartsWith(TEXT("#"))) { continue; }
+				TArray<FString> F;
+				L.ParseIntoArray(F, TEXT("|"), false);
+				if (F.Num() < 4) { continue; }
+				FXGearStageRow Rw;
+				Rw.Key = F[0].TrimStartAndEnd(); Rw.Kind = F[1].TrimStartAndEnd();
+				Rw.Name = F[2].TrimStartAndEnd(); Rw.Path = F[3].TrimStartAndEnd();
+				Rw.Note = (F.Num() > 4) ? F[4].TrimStartAndEnd() : TEXT("");
+				Rows.Add(Rw);
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[STAGE-LIST] 登録簿を読んだ: **%d 件**（%s）"), Rows.Num(), *Path);
+	}
+	return Rows;
+}
+
+TArray<FXGearStageRow> XGearStagesShown()
+{
+	TArray<FXGearStageRow> Out;
+	for (const FXGearStageRow& Rw : XGearStages())
+	{
+		if (Rw.Kind == TEXT("stage")) { Out.Add(Rw); }
+	}
+	// 🔴 合成データ: 件数だけを増やして**器が壊れないか**を見る（中身は複製で足りる）
+	if (GXGearStageListN > 0 && Out.Num() > 0)
+	{
+		const int32 Base = Out.Num();
+		while (Out.Num() < GXGearStageListN)
+		{
+			FXGearStageRow Rw = Out[Out.Num() % Base];
+			Rw.Name = FString::Printf(TEXT("%s #%d"), *Rw.Name, Out.Num() + 1);
+			Out.Add(Rw);
+		}
+		Out.SetNum(GXGearStageListN);
+	}
+	return Out;
+}
 
 // 🔴 v56 §5 probe（不具合61）: GEAR_SELECT で**実際に別の機体へ変わるか**を測る。
 //   遷移ログ（LOBBY→GEAR_SELECT→MATCH）は導線が切れていても同じ絵を出す。
@@ -80,7 +181,7 @@ static int32 GXGearShellGoto = -1;
 static FAutoConsoleVariableRef CVarXGearShellGoto(
 	TEXT("xgear.ShellGoto"), GXGearShellGoto,
 	TEXT("v54: 指定の画面へ直接遷移（1=TITLE 2=MODE_SELECT 3=LOBBY 4=GEAR_SELECT "
-	     "5=MATCH 6=RESULT 7=SETTINGS 8=PRACTICE / -1=使わない）。実写と目視確認のため"),
+	     "5=MATCH 6=RESULT 7=SETTINGS 8=PRACTICE 9=INSPECT 10=STAGE_SELECT / -1=使わない）。実写と目視確認のため"),
 	ECVF_Cheat);
 
 // 🔴 v123 / docs/66 §2: **TITLE の PRACTICE ボタンを実クリックする**リグ。
@@ -152,6 +253,7 @@ const TCHAR* AXGearShell::StateName(EXGearShellState S)
 	case EXGearShellState::ModeSelect: return TEXT("MODE_SELECT");
 	case EXGearShellState::Practice:   return TEXT("PRACTICE");
 	case EXGearShellState::Inspect:    return TEXT("INSPECT");
+	case EXGearShellState::StageSelect: return TEXT("STAGE_SELECT");   // v196 §2
 	case EXGearShellState::Lobby:      return TEXT("LOBBY");
 	case EXGearShellState::GearSelect: return TEXT("GEAR_SELECT");
 	case EXGearShellState::Match:      return TEXT("MATCH");
@@ -674,6 +776,12 @@ void AXGearShell::EnterState(EXGearShellState S)
 	//   **BeginMatch() を呼ばない** = 試合に入らない（時計も幕も進まない）。
 	//   画面は消して**世界をそのまま見せる**ので、ライティングは試合と同一。
 	//   自機は通常どおり操作できる（凍結を解く）。
+	// ══════ 🔴 v196 §2: ステージ選択（門）= 全画面の UMG・自前の入力フォーカス ══════
+	//   部屋のボタン列は IsPracticeLive() が偽なので描かれない（HUD の門の後ろ）。
+	case EXGearShellState::StageSelect:
+		SetPawnsFrozen(true);
+		ShowScreen<UXGearStageSelectScreen>(UXGearStageSelectScreen::StaticClass(), 60);
+		break;
 	case EXGearShellState::Practice:
 		HideScreen();
 		SetPawnsFrozen(false);
@@ -844,13 +952,29 @@ void AXGearShell::Tick(float Dt)
 			Transition(EXGearShellState::Lobby, TEXT("もう一度（レベル再読込 完了）"));
 			return;
 		}
+		// ══════ 🔴 v196 §2: ステージ選択からの再読込で到着した = TITLE を経ずに部屋へ ══════
+		//   観測量は「入室したステージ名」（[PRAC-STAGE] 入室 = EnterPracticeStage の 1 箇所だけが出す）。
+		if (!GXGearPracStagePendingKey.IsEmpty())
+		{
+			const FString Key = GXGearPracStagePendingKey;
+			GXGearPracStagePendingKey.Empty();
+			const FXGearStageRow* Rw = XGearStages().FindByPredicate(
+				[&](const FXGearStageRow& Q) { return Q.Key == Key; });
+			if (Rw)
+			{
+				EnterPracticeStage(*Rw, TEXT("再読込 完了"));
+				return;
+			}
+			UE_LOG(LogTemp, Error,
+			       TEXT("[PRAC-STAGE] 🔴 再読込後に登録簿へ key=%s が無い（入室しない → TITLE）"), *Key);
+		}
 		Transition(EXGearShellState::Title, TEXT("起動"));
 	}
 
 	// 実写・目視用の直行（毎 Tick 監視。同じ値のまま置いても Transition が同状態を弾く）
 	// 🔴 v181: INSPECT（= 9）まで広げた。件数をべた書きしない形が望ましいが、
 	//   ここは enum の添字なので上限だけを enum の最後に合わせる。
-	if (GXGearShellGoto >= 0 && GXGearShellGoto <= int32(EXGearShellState::Inspect))
+	if (GXGearShellGoto >= 0 && GXGearShellGoto <= int32(EXGearShellState::StageSelect))
 	{
 		const EXGearShellState Want = static_cast<EXGearShellState>(GXGearShellGoto);
 		if (Want != State)
@@ -1006,6 +1130,37 @@ void AXGearShell::Tick(float Dt)
 			       TEXT("[SHELL-RIG] 🔴 TITLE のボタンが %d 個しかない = PRACTICE が無い"), NB);
 		}
 	}
+	// ══════ 🔴 v196 §2: STAGE_SELECT のボタンを**実クリック**するリグ ══════
+	//   入室の観測量（[PRAC-STAGE] 入室 <name>）は、このクリックの先で製品の経路が出す。
+	if (GXGearStageEntryTest > 0.f && !GXGearStageEntryDone
+	    && GetWorld()->GetTimeSeconds() >= GXGearStageEntryTest
+	    && State == EXGearShellState::StageSelect && Screen)
+	{
+		GXGearStageEntryDone = true;
+		const int32 NB = Screen->ButtonCount();
+		if (GXGearStageEntryIdx >= 0 && GXGearStageEntryIdx < NB)
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SHELL-RIG] STAGE_SELECT の **ボタン%d（全%d個）を実クリック**（合成遷移ではない）"),
+			       GXGearStageEntryIdx, NB);
+			Screen->RigClick(GXGearStageEntryIdx);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Error,
+			       TEXT("[SHELL-RIG] 🔴 STAGE_SELECT のボタンが %d 個 = 添字 %d は押せない"),
+			       NB, GXGearStageEntryIdx);
+		}
+	}
+	// ══════ 🔴 v196 §2: Esc 相当（RequestBack）を 1 回呼ぶリグ ══════
+	if (GXGearShellEscTest > 0.f && !GXGearShellEscDone
+	    && GetWorld()->GetTimeSeconds() >= GXGearShellEscTest
+	    && State != EXGearShellState::Match && State != EXGearShellState::Boot)
+	{
+		GXGearShellEscDone = true;
+		UE_LOG(LogTemp, Warning, TEXT("[SHELL-RIG] Esc 相当（RequestBack）を %s で呼ぶ"), StateName(State));
+		RequestBack();
+	}
 	// ══════ 🔴 v181 / docs/68 §0b: INSPECT の**実クリック**入口リグ ══════
 	//   `xgear.ShellGoto 9` は**合成遷移**なので「ボタンが繋がっている」の証明にならない
 	//   （docs/40 §0 = 実キー経路）。確認部屋の PracEntryTest と同じ作法で実クリックする。
@@ -1160,7 +1315,52 @@ void AXGearShell::EndPlay(const EEndPlayReason::Type R)
 // ---------------------------------------------------------------- 画面からのコールバック
 void AXGearShell::RequestStart()    { Transition(EXGearShellState::ModeSelect, TEXT("START")); }
 void AXGearShell::RequestSettings() { Transition(EXGearShellState::Settings, TEXT("SETTINGS")); }
-void AXGearShell::RequestPractice() { Transition(EXGearShellState::Practice, TEXT("PRACTICE")); }
+// 🔴 v196 §2（Ric 裁定）: PRACTICE は**ステージ選択画面**へ。部屋へは選んだステージからしか入らない。
+void AXGearShell::RequestPractice() { Transition(EXGearShellState::StageSelect, TEXT("PRACTICE")); }
+
+bool AXGearShell::IsCanonMap() const
+{
+	return XGearIsCurrentMap(GetWorld(), XGearCanonMapPath);
+}
+
+// 🔴 v196 §2: 入室 = ここだけ。観測量は**入室したステージ名**（クリック回数ではない / §5.31）。
+void AXGearShell::EnterPracticeStage(const FXGearStageRow& Row, const TCHAR* Why)
+{
+	UE_LOG(LogTemp, Warning, TEXT("[PRAC-STAGE] 入室 **%s**（key=%s / map=%s / %s）"),
+	       *Row.Name, *Row.Key, *Row.Path, Why);
+	Transition(EXGearShellState::Practice, TEXT("ステージ選択"));
+}
+
+void AXGearShell::RequestStage(int32 Idx)
+{
+	const TArray<FXGearStageRow> Rows = XGearStagesShown();
+	if (!Rows.IsValidIndex(Idx))
+	{
+		UE_LOG(LogTemp, Error, TEXT("[STAGE-SELECT] 🔴 添字 %d は一覧（%d 件）の外"), Idx, Rows.Num());
+		return;
+	}
+	const FXGearStageRow& Rw = Rows[Idx];
+	const bool bHave = FPackageName::DoesPackageExist(Rw.Path);
+	UE_LOG(LogTemp, Warning, TEXT("[STAGE-SELECT] 選択 #%d **%s**（key=%s / map=%s / %s）"),
+	       Idx + 1, *Rw.Name, *Rw.Key, *Rw.Path, bHave ? TEXT("マップあり") : TEXT("🔴 未配置 = 入室しない"));
+	if (!bHave)
+	{
+		return;   // 画面にも [未配置] と出している（docs/68 §3.4 = 無いものは無いと表示する）
+	}
+	UWorld* W = GetWorld();
+	if (XGearIsCurrentMap(W, Rw.Path))
+	{
+		EnterPracticeStage(Rw, TEXT("現在のマップ = 再読込なし"));
+		return;
+	}
+	// 別のマップ = 再読込。到着した世界の初回 Tick（bArmed）で EnterPracticeStage（同じ 1 箇所）を通る。
+	GXGearPracStagePendingKey = Rw.Key;
+	GXGearPracStageOpened = (Rw.Path != XGearCanonMapPath);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[STAGE-SELECT] %s へ再読込（?%s = どのステージでも同じ部屋の機構が立つ）→ 到着後に入室"),
+	       *Rw.Path, XGearPracGameModeOpt);
+	UGameplayStatics::OpenLevel(W, FName(*Rw.Path), true, XGearPracGameModeOpt);
+}
 // 🔴 v181 / docs/68 §0b.1: タイトルから**直接** INSPECT へ（試合にも確認部屋にも入らない）
 void AXGearShell::RequestInspect() { Transition(EXGearShellState::Inspect, TEXT("INSPECT")); }
 // 🔴 v181: 「いま INSPECT か」を引く唯一の口（状態を 2 箇所に持たない / §5.28）
@@ -1204,8 +1404,14 @@ void AXGearShell::RequestBack()
 	case EXGearShellState::Settings:   Transition(EXGearShellState::Title, TEXT("Esc")); break;
 	case EXGearShellState::Result:     Transition(EXGearShellState::Title, TEXT("Esc")); break;
 	case EXGearShellState::GearSelect: Transition(EXGearShellState::Lobby, TEXT("Esc")); break;
-	// 🔴 v123 / docs/66 §2: 確認部屋は **Esc でタイトルへ戻る**（試合には入っていない）。
-	case EXGearShellState::Practice:   Transition(EXGearShellState::Title, TEXT("Esc（確認部屋を出る）")); break;
+	// 🔴 v123 / docs/66 §2 → v196 §2: 確認部屋は **Esc でステージ選択画面へ戻る**（試合には入っていない）。
+	case EXGearShellState::Practice:   Transition(EXGearShellState::StageSelect, TEXT("Esc（確認部屋を出る → ステージ選択へ）")); break;
+	// 🔴 v196 §2: 選択画面の Esc = TITLE。非正典マップに居るなら**正典（XGear_F2）へ戻してから** TITLE
+	//   （F1 の TITLE から START すると非正典の試合に入る = 不具合57 の型を作らない）。
+	case EXGearShellState::StageSelect:
+		if (IsCanonMap()) { Transition(EXGearShellState::Title, TEXT("Esc（ステージ選択を出る）")); }
+		else { ReloadToMap(XGearCanonMapPath, TEXT(""), false, TEXT("Esc（ステージ選択を出る・正典マップへ戻す）")); }
+		break;
 	case EXGearShellState::Inspect:    Transition(EXGearShellState::Title, TEXT("Esc（INSPECT を出る）")); break;
 	default: break;   // TITLE / MATCH では何もしない（MATCH は §0a で触らない）
 	}
@@ -1231,13 +1437,25 @@ void AXGearShell::ReloadForNextMatch(bool bToLobby, const TCHAR* Why)
 {
 	UWorld* W = GetWorld();
 	if (!W) { return; }
+	ReloadToMap(W->GetName(), TEXT(""), bToLobby, Why);
+}
+
+// 🔴 v196: 再読込の 1 本化（もう一度 / タイトルへ / ステージ選択の Esc）。
+void AXGearShell::ReloadToMap(const FString& MapPath, const FString& Options, bool bToLobby, const TCHAR* Why)
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
 	GXGearShellRematchPending = bToLobby;
-	const FString LevelName = W->GetName();
+	if (MapPath == XGearCanonMapPath || Options.IsEmpty())
+	{
+		GXGearPracStageOpened = false;   // 正典（または現在のマップ）へ戻る = 非正典の意図は終わる
+	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[SHELL] %s → レベル再読込（%s）→ 再開は %s。"
+	       TEXT("[SHELL] %s → レベル再読込（%s%s%s）→ 再開は %s。"
 	            "試合の規則には触らず、起動時と同じ道を走らせる"),
-	       Why, *LevelName, bToLobby ? TEXT("LOBBY") : TEXT("TITLE"));
-	UGameplayStatics::OpenLevel(W, FName(*LevelName));
+	       Why, *MapPath, Options.IsEmpty() ? TEXT("") : TEXT(" ?"), *Options,
+	       bToLobby ? TEXT("LOBBY") : TEXT("TITLE"));
+	UGameplayStatics::OpenLevel(W, FName(*MapPath), true, Options);
 }
 
 void AXGearShell::RequestRematch() { ReloadForNextMatch(true, TEXT("もう一度")); }

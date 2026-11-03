@@ -235,6 +235,15 @@ bool AXGearGameMode::VisualV8Enabled(const UWorld* World)
 	{
 		return false;
 	}
+	// 🔴 v196 §2: PRACTICE のステージ選択で開いた過去ステージ（VSlice / V0）は**現行の見え**で描く。
+	//   自動判定（F1 / Handling / F2 のみ ON）のままだと HUD（確認部屋の列）・機体・PE・VFX の 10 箇所が
+	//   旧マップで黙って旧経路へ落ち、部屋に入ったのに列が出なかった（v196 p2/p3 実測 = [PRACTICE-BAR] 0 行）。
+	//   GameMode は URL で F1 に固定しているので、見えも同じ現行版に揃える（部屋は「現行の X-GEAR を旧地形で見る」場）。
+	extern bool XGearPracStageOpened();
+	if (XGearPracStageOpened())
+	{
+		return true;
+	}
 	const FString Map = World->GetMapName();
 	return Map.Contains(TEXT("XGear_F1")) || Map.Contains(TEXT("XGear_Handling"))
 		|| Map.Contains(TEXT("XGear_F2"));   // F-2 サーキット（docs/25）

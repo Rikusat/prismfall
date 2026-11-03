@@ -64,8 +64,9 @@ MEANING = {
                           "— 対象外", "シェル側の画面"),
     # 🔴 v195 §1: v193 の census に**無かった**要素（実写 shot_00_t08 で名指し）。
     #   DrawStageList は DrawPracticeBar の**門の前**で呼ばれ、試合でも左半分に描かれていた。
-    "DrawStageList":     ("左", "過去ステージの一覧（v165 §2）",
-                          "— 対象外", "🔴 v195 §1 で門の後ろへ（確認部屋の窓のみ）。試合では描かれない"),
+    # 🔴 v196 §2: DrawStageList は撤去（選択画面 UXGearStageSelectScreen へ移動）。項は履歴として残す。
+    "DrawStageList":     ("左", "過去ステージの一覧（v165 §2 → v196 で撤去）",
+                          "— 対象外", "v196 §2 で HUD から消えた（ステージ選択画面へ）。census には出ない"),
     "DrawPlate":         ("世界座標", "敵機の名札 + HP バー",
                           "△ 一部", "🔴 v195 §1 で既定 0（xgear.NameTagGear）。位置は発光が運ぶ / HP は運べない"),
 }
