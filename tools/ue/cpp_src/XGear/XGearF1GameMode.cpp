@@ -1691,6 +1691,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickMarkPillar(DeltaSeconds);   // v57 §1: 標的の頭上の光柱（他者への可読）
 	TickLunaLeader(DeltaSeconds);   // 🔴 v188 §1: ルナ = スコア 1 位の標識（docs/72 §3）
 	TickStartRifts(DeltaSeconds);   // 🔴 v189 §1: 開始の亜空間出現演出（docs/72 §4）
+	TickGoldPair(DeltaSeconds);     // 🔴 v192 §1: 金の実座標を読んでから機体を並べる
 	// v58 §1b: プレイヤー強制捕捉リグ（Ric 条件の再現 = プレイヤー視点で実在を証明する）
 	if (GXGearMarkPlayer > 0.f && GetWorld()->GetTimeSeconds() >= GXGearMarkPlayer)
 	{
@@ -6835,6 +6836,57 @@ void AXGearF1GameMode::PlaceRiftSet(const FXGearRiftSet& S, const FVector& At)
 	}
 }
 
+// 🔴 v192 §1: 金 SENTRY の配置が落ち着いてから、その横へ tempest の機体を置く。
+//   PE を動かさないのが肝（動かすと PE 側の配置ロジックに上書きされる = v191 の 0/6）。
+void AXGearF1GameMode::TickGoldPair(float Dt)
+{
+	if (GoldPairPendingT <= 0.f)
+	{
+		return;
+	}
+	GoldPairPendingT -= Dt;
+	if (GoldPairPendingT > 0.f)
+	{
+		return;
+	}
+	AXGearMob* Gd = GoldPairMob.Get();
+	if (!Gd)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[PRACTICE] 🔴 金 SENTRY が消えていた → 並べられない"));
+		return;
+	}
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* Me = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	AXGearPawn* Stand = nullptr;
+	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+	{
+		if (*It && *It != Me && !It->IsDying()) { Stand = *It; break; }
+	}
+	if (!Stand)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[PRACTICE] 🔴 並べる機体が居ない（自機以外 0）"));
+		return;
+	}
+	// 🔴 **金の実座標を読む**（置いた座標ではなく、落ち着いた先）
+	const FVector GLoc = Gd->GetActorLocation();
+	FVector ToMe = Me ? (Me->GetActorLocation() - GLoc).GetSafeNormal2D() : FVector(1, 0, 0);
+	if (ToMe.IsNearlyZero()) { ToMe = FVector(1, 0, 0); }
+	// 金から見て「自機の方向」に対する右手側 3m（= カメラから見て横に並ぶ）
+	const FVector Side = FVector::CrossProduct(FVector::UpVector, ToMe).GetSafeNormal();
+	const FVector StandAt = GLoc + Side * 3.0f * M2CM;
+	Stand->bSessionFrozen = true;
+	Stand->SetActorLocation(StandAt);
+	Stand->SetActorRotation(ToMe.Rotation());
+	Stand->SetGearModel(GoldPairKey);
+	GoldPairStand = Stand;
+	++GoldPairCount;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[PRACTICE] 金と並べた（%d 回目）｜ 金の実座標 (%.0f,%.0f) ← **読んだ値**"
+	            " / %s に **%s** を着せて 3m 横 (%.0f,%.0f) ｜ 距離 %.1fm"),
+	       GoldPairCount, GLoc.X, GLoc.Y, *Stand->GetName(), *GoldPairKey,
+	       StandAt.X, StandAt.Y, FVector::Dist(GLoc, StandAt) / M2CM);
+}
+
 // ══════════ 🔴 v189 §1（docs/72 §4）: 試合開始の亜空間出現演出 ══════════
 //   Ric 裁定「X-GEAR は**各々の亜空間から出現**し捕獲が始まる」。
 //   docs/71 §2: 亜空間 = 王が豊穣を出す裂け目。9 機が 9 つの裂け目から現れる
@@ -7949,44 +8001,27 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 	//   並置は判定コンソールと同じ RowAt（框を固定 = 毎回同じ絵で比べられる）。
 	case 8:
 	{
-		const FString Key = GXGearPracGear.IsEmpty() ? TEXT("TEMPEST1") : GXGearPracGear;
-		AXGearPawn* Stand = nullptr;
-		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		// 🔴 v192 §1（Ric 指示）: **PE を動かさない。**
+		//   v191 は spawn 直後に SetActorLocation で押さえたが、PE 側の配置ロジックが
+		//   その後に走って上書きし、金が框の外（投影 x=-1077）へ出ていた。
+		//   → 順序を**逆**にする: 金を出して**放っておき**、配置が落ち着いてから
+		//     実座標を読み、その 3m 横へ tempest の機体を置く。
+		//   ここでは金を出すだけ。並べるのは GoldPairPendingT 秒後（下の Tick）。
+		AXGearMob* Gd = MakeJudgeMob(TEXT("MON_PRISM_SENTRY"), Ahead);
+		if (!Gd)
 		{
-			if (*It && *It != Me && !It->IsDying()) { Stand = *It; break; }
-		}
-		if (!Stand)
-		{
-			UE_LOG(LogTemp, Error,
-			       TEXT("[PRACTICE] 🔴 並べる相手の機体が居ない（自機以外 0）→ 判定できません"));
+			UE_LOG(LogTemp, Error, TEXT("[PRACTICE] 🔴 金 SENTRY を出せなかった"));
 			break;
 		}
-		Stand->bSessionFrozen = true;                 // 動かさない（框を固定するため）
-		Stand->SetActorLocation(RowAt(0, 2));
-		Stand->SetActorRotation((Base - RowAt(0, 2)).GetSafeNormal2D().Rotation());
-		Stand->SetGearModel(Key);
-		// 🔴 v191: 金は**機体のすぐ右**へ置く。RowAt だけだと PE は歩いて框から出る
-		//   （実測: 投影 x=-2315 = 画面の左外。stand は clipped=0 で framing に居た）。
-		//   置いた直後に位置を押さえ、動かないようにしてから撮る。
-		const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal();
-		const FVector GoldAt = RowAt(0, 2) + Right * 3.0f * M2CM;
-		AXGearMob* Gd = MakeJudgeMob(TEXT("MON_PRISM_SENTRY"), GoldAt);
-		if (Gd)
-		{
-			Gd->SetPrize(EXGearPrize::Gold, true);
-			Gd->SetActorLocation(GoldAt);
-			Gd->SetActorTickEnabled(false);   // 歩かせない（静止した比較なので）
-		}
-		GoldPairStand = Stand;
-		++GoldPairCount;
-		// 🔴 v191: 並置は**静止した比較**なので、押した位置に自機を留める。
-		//   留めないと自機が走り去り、RowAt で固定したはずの框から 2 体とも外へ出る
-		//   （実測: reliable=1 なのに矩形が画面外 = 6/6 で採れなかった原因）。
-		if (Me) { Me->DebugHoldAt(Base, 30.f); }
+		Gd->SetPrize(EXGearPrize::Gold, true);
+		GoldPairMob = Gd;
+		GoldPairPendingT = 1.5f;   // 配置ロジックが落ち着くのを待つ
+		GoldPairKey = GXGearPracGear.IsEmpty() ? TEXT("TEMPEST1") : GXGearPracGear;
+		if (Me) { Me->DebugHoldAt(Base, 60.f); }   // 静止した比較なので自機を留める
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[PRACTICE] 金と並べた（%d 回目）｜ 左 = %s が **%s** を着用 / 右 = 金 SENTRY"
-		            " ｜ 🔴 自機は被写体にしない（v190 で 0/10 枚だった理由）"),
-		       GoldPairCount, *Stand->GetName(), *Key);
+		       TEXT("[PRACTICE] 金 SENTRY を出した → **%.1fs 後**に実座標を読んで %s を横へ置く"
+		            "（🔴 PE は動かさない / v191 の上書きの是正）"),
+		       GoldPairPendingT, *GoldPairKey);
 		break;
 	}
 

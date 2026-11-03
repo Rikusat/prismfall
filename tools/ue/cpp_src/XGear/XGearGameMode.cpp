@@ -131,6 +131,14 @@ void XGearLogSubjectRects(UWorld* W, const FString& File)
 	{
 		if (AXGearPawn* St = F1s->GoldPairStandPawn())
 		{
+			// 🔴 v192 §1 診断: **撮影時点の実座標**を出す（置いた時の値ではない）。
+			//   ログは「3.0m 横に置いた」と言うのに画面では 965px 離れていた。
+			//   置いた後に誰かが動かしているのか、矩形が別物を見ているのかを分ける。
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PAIR-POS] file=%s stand=%s 実座標 (%.0f,%.0f,%.0f)"),
+			       *FPaths::GetCleanFilename(File), *St->GetName(),
+			       St->GetActorLocation().X, St->GetActorLocation().Y,
+			       St->GetActorLocation().Z);
 			// 🔴 v191: **アクタ全体ではなく機体メッシュのバウンズ**で測る。
 			//   GetActorBounds は付随物（軌跡・オーラ・刃の掃過リング等）まで含むので、
 			//   それがカメラの裏まで伸びて reliable=0 になっていた（実測 11619px の外れ値）。
@@ -145,11 +153,28 @@ void XGearLogSubjectRects(UWorld* W, const FString& File)
 	}
 	// 🔴 v190 §2: 金 SENTRY（tempest の発光と**同一框・同一露出**で比べるため）。
 	//   別々に撮って比べると露出が揃わない。同じ 1 枚の中で両方の矩形を出す。
+	// 🔴 v192 §1: **並べた当の金**を優先する。
+	//   旧実装は TActorIterator の**最初の金**を測っており、場に別の金が居ると
+	//   そちらを測っていた（実測: 並べたのは Y=+97m なのに測っていたのは Y=-106m
+	//   = 203m 先の別個体。これが「3m 横に置いたのに画面で 965px 離れる」の正体）。
+	AXGearMob* Paired = nullptr;
+	if (AXGearF1GameMode* F1g = AXGearF1GameMode::Get(W)) { Paired = F1g->GoldPairMobActor(); }
 	for (TActorIterator<AXGearMob> It(W); It; ++It)
 	{
-		if (*It && It->IsGolden())
+		if (*It && (Paired ? (*It == Paired) : It->IsGolden()))
 		{
-			XGearLogOneRect(PC, *It, TEXT("mob_gold"), File, VX, VY);
+			// 🔴 v192 §1: アクタ全体のバウンズは**金のオーラ/柱まで含む**ので、
+			//   2.6m の SENTRY が 9.5m 相当（402px @16m）に見えていた。
+			//   機体側で直したのと同じ誤り。PE は GetCaptureSphere が
+			//   **描画実体**（rig があれば ActiveSkel / 無ければ Mesh）を返すのでそれを使う。
+			FVector Ctr = FVector::ZeroVector;
+			float RadCm = 0.f;
+			It->GetCaptureSphere(Ctr, RadCm);
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[PAIR-POS] file=%s gold=%s 実座標 (%.0f,%.0f,%.0f) 半径 %.0fcm"),
+			       *FPaths::GetCleanFilename(File), *It->GetName(), Ctr.X, Ctr.Y, Ctr.Z, RadCm);
+			XGearLogBoundsRectPublic(PC, Ctr, FVector(RadCm, RadCm, RadCm),
+			                         TEXT("mob_gold"), File, VX, VY);
 			break;
 		}
 	}

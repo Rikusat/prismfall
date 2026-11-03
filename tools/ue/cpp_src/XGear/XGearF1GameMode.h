@@ -418,6 +418,11 @@ private:
 	float RiftGroundZ(const FVector& At) const;                   // 接地の探り（唯一の入口）
 	// ---- 開始演出（docs/72 §4）。同時に開くので**位相は 1 つ**で足りる ----
 	void TickStartRifts(float Dt);
+	// 🔴 v192 §1: 金の配置が落ち着いてから並べる（PE を動かさない）
+	void TickGoldPair(float Dt);
+	TWeakObjectPtr<class AXGearMob> GoldPairMob;
+	float GoldPairPendingT = 0.f;
+	FString GoldPairKey;
 public:
 	// 撮影の瞬間に、開始の口の投影矩形を出す（v188 §2 の被写体矩形と同じ書式）。
 	//   撮影側（XGearGameMode）から呼ぶので public。
@@ -438,7 +443,9 @@ public:
 	int32 GoldPairCount = 0;        // 🔴 v191 §1: 金と並べた回数（観測量）
 	// 🔴 v191 §1: 金と並べた「tempest を着た機体」。被写体矩形に出すため外から読む。
 	TWeakObjectPtr<class AXGearPawn> GoldPairStand;
-	class AXGearPawn* GoldPairStandPawn() const { return GoldPairStand.Get(); }   // 🔴 v189: 確認部屋から再生した回数（単調増加 / §5.39）
+	class AXGearPawn* GoldPairStandPawn() const { return GoldPairStand.Get(); }
+	// 🔴 v192 §1: **並べた当の金**（最初に見つかった金ではない）
+	class AXGearMob* GoldPairMobActor() const { return GoldPairMob.Get(); }   // 🔴 v189: 確認部屋から再生した回数（単調増加 / §5.39）
 private:
 	float StartRiftScrT = 0.f;
 	float StartRiftWorstDt = 0.f;   // 🔴 v191 §3③: 演出窓だけの最悪フレーム
