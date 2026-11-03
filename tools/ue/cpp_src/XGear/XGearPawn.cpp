@@ -1264,6 +1264,10 @@ const TCHAR* XGearPracExtraDesc(int32 E)
 
 int32 XGearPracItemN();
 const TCHAR* XGearPracItemName(int32 I);
+bool XGearPracItemHidden(int32 I);     // 🔴 v195 §3
+int32 XGearPracVisibleN();
+int32 XGearPracVisibleKind(int32 Slot);
+extern int32 GXGearRoomButtons;
 
 // ══════ 🔴 v174: **probe の無いボタンを登録できない形にする**（構造で守る）══════
 //   §5.43（ボタンを足したら証拠も足す）を v168・v169・v173 と **3 版連続で踏んだ**。
@@ -1320,6 +1324,23 @@ void XGearPracAuditProbes(const AXGearPawn* P)
 	       XGearPracItemN(), Blind.Num(),
 	       Blind.Num() ? TEXT(" 🔴 ") : TEXT(" ✅"),
 	       Blind.Num() ? *FString::Join(Blind, TEXT("・")) : TEXT(""));
+	// 🔴 v195 §3: 隠した合格済みボタンを**名指し**で出す（黙って消さない / docs/13 §12）。
+	//   登録簿と PracticeFire の添字は不変。見える列だけを絞っている。
+	{
+		TArray<FString> Hid;
+		for (int32 i = 0; i < XGearPracItemN(); ++i)
+		{
+			if (XGearPracItemHidden(i))
+			{
+				Hid.Add(FString::Printf(TEXT("%d:%s"), i, XGearPracItemName(i)));
+			}
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[PRAC-HIDDEN] 確認部屋で隠した合格済みボタン **%d 件**（登録簿 %d / 見える %d"
+		            " / RoomButtons=%d / `xgear.RoomButtons 1` で全部戻る）: %s"),
+		       Hid.Num(), XGearPracItemN(), XGearPracVisibleN(), GXGearRoomButtons,
+		       Hid.Num() ? *FString::Join(Hid, TEXT("・")) : TEXT("（無し）"));
+	}
 
 	// 🔴 v181: 確認部屋から**外したもの**を名指しで出す（黙って消さない / docs/13 §12）
 	{
@@ -1368,10 +1389,12 @@ void XGearPracAuditLabels()
 {
 	using namespace XGearTuning;
 	const int32 N = XGearPracItemN();
+	const int32 NVis = XGearPracVisibleN();   // 🔴 v195 §3: ラベルは見える品目にしか無い
 	TArray<FString> Missing, Shrunk;
 	float MinScale = 1.f;
 	for (int32 i = 0; i < N; ++i)
 	{
+		if (XGearPracItemHidden(i)) { continue; }   // 隠した品目はラベルが無いのが正しい
 		const FXGearLabelRect* R = GXGearLabelRects.Find(i);
 		if (!R || !R->bSeen || !R->bDrawn || R->W < 1.f || R->H < 1.f)
 		{
@@ -1385,9 +1408,9 @@ void XGearPracAuditLabels()
 		}
 	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[PRAC-LABEL] 品目 **%d** / ラベルを描いた **%d** / 🔴 描かれていない **%d 件**%s%s"
+	       TEXT("[PRAC-LABEL] 品目 **%d**（見える %d） / ラベルを描いた **%d** / 🔴 描かれていない **%d 件**%s%s"
 	            " ｜ 最小縮小 ×%.2f（下限 ×%.2f）｜ 縮めた %d 件 %s ｜ ラベル=%d"),
-	       N, N - Missing.Num(), Missing.Num(),
+	       N, NVis, NVis - Missing.Num(), Missing.Num(),
 	       Missing.Num() ? TEXT(" 🔴 ") : TEXT(" ✅"),
 	       Missing.Num() ? *FString::Join(Missing, TEXT("・")) : TEXT(""),
 	       MinScale, V178::LabelScaleFloor, Shrunk.Num(),
@@ -1406,6 +1429,51 @@ void XGearPracAuditLabels()
 }
 
 int32 XGearPracItemN() { return XGearKsKindNEff() + XGearPracExtraN(); }
+
+// ══════ 🔴 v195 §3（Ric「UI がごちゃついている」）: 合格済みの確認専用ボタンを CFG で非表示 ══════
+//   判定が本試合へ適用済みのもの（docs に記録済み）は確認部屋から**外す**。
+//   登録簿も PracticeFire も不変 = 添字は動かない。**見える列だけ**を絞る。
+//   未判定（中ボス / ルナ / 9 機 / 噴出 / 散布）と恒常（キルストリーク 7 種 + TEST_SLOT）は残す。
+//   `xgear.RoomButtons 1` で全部戻る（Ric が「足りない」と言ったら戻す）。
+int32 GXGearRoomButtons = 0;
+static FAutoConsoleVariableRef CVarXGearRoomButtons(
+	TEXT("xgear.RoomButtons"), GXGearRoomButtons,
+	TEXT("v195 §3: 確認部屋のボタン。0 = 合格済みの確認専用を隠す（既定）/ 1 = 全部出す"));
+
+bool XGearPracItemHidden(int32 I)
+{
+	if (GXGearRoomButtons != 0) { return false; }
+	const int32 NK = XGearKsKindNEff();
+	if (I < NK) { return false; }   // キルストリーク種別 = 恒常（部屋の本来の用 = docs/66 §4）
+	switch (I - NK)
+	{
+	case 0: return true;   // 亜空間        = 王の刻の機構として本試合に適用済み（v137〜 / docs/67 §3.2）
+	case 3: return true;   // 金SENTRYと通常PE = 判定済み（金は SENTRY のみ = C-62 解消 v157 / docs/73 §6.2）
+	case 7: return true;   // 開始演出      = 本試合に適用済み（v189 §1 / docs/72 §4）+ 案A 合格（v194）
+	case 8: return true;   // 金と並べる    = tempest 合格（v194 = 黄のまま採用）
+	default: return false;
+	}
+}
+
+int32 XGearPracVisibleN()
+{
+	int32 N = 0;
+	for (int32 i = 0; i < XGearPracItemN(); ++i) { if (!XGearPracItemHidden(i)) { ++N; } }
+	return N;
+}
+
+// 見える列の添字（Slot）→ 登録簿の添字（Kind）。描く側も押す側（リグ）もこれを通す。
+int32 XGearPracVisibleKind(int32 Slot)
+{
+	int32 S = 0;
+	for (int32 i = 0; i < XGearPracItemN(); ++i)
+	{
+		if (XGearPracItemHidden(i)) { continue; }
+		if (S == Slot) { return i; }
+		++S;
+	}
+	return FMath::Clamp(Slot, 0, XGearPracItemN() - 1);
+}
 
 const TCHAR* XGearPracItemName(int32 I)
 {
@@ -5263,17 +5331,20 @@ void AXGearPawn::PollStoreInput(APlayerController* PC, float Dt)
 						       bDying ? TEXT("撃破中") : TEXT("転倒中"));
 					}
 				}
-				else if (PracRigT >= 1.2f && PracRigStep + 1 < XGearPracItemN())
+				else if (PracRigT >= 1.2f && PracRigStep + 1 < XGearPracVisibleN())
 				{
+					// 🔴 v195 §3: リグは**見えるボタンだけ**を押す（隠した品目を押すと「Ric が見る量」と
+					//   ゲートがずれる = docs/40 §0）。添字は見える列の順 → 登録簿の添字へ写す。
 					PracRigT = 0.f;
 					++PracRigStep;
-					PracticeHover = PracRigStep;
-					PracRigHover = PracRigStep;
+					const int32 KindR = XGearPracVisibleKind(PracRigStep);
+					PracticeHover = KindR;
+					PracRigHover = KindR;
 					PracRigHoverT = 0.7f;   // 指を置いている時間（見た目の反応を測れる長さ）
 					bRigPracClick = true;
 					UE_LOG(LogTemp, Warning,
-					       TEXT("[PRACTICE-RIG] %d/%d 種目 **%s** をホバーしてクリック"),
-					       PracRigStep + 1, XGearPracItemN(), XGearPracItemName(PracRigStep));
+					       TEXT("[PRACTICE-RIG] %d/%d 種目 **%s**（登録簿 #%d）をホバーしてクリック"),
+					       PracRigStep + 1, XGearPracVisibleN(), XGearPracItemName(KindR), KindR);
 				}
 			}
 			// 🔴 v140: 遅れて出る品目の**再判定**（PracticeFire が積んだもの）
@@ -5999,12 +6070,15 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	// v38 §2: 基底 CAM_V10Pitch → PresetPitch（preset 0 は v10 と同値 = 既定は完全不変）
 	// v51 §3: 蓋の注視（承認済み例外 = docs/13 §18.9）。sin 包絡で上方へパンして戻る。
 	//   操作は奪わない（ヨー・走行は生きたまま）。マウス/R/T で即キャンセル（PollInputV2 側）
-	// ══════ 🔴 v192 §3: 開始演出の注視カメラ（案A）— **確認部屋だけ**（許可制 / docs/66 §7）══════
+	// ══════ 🔴 v192 §3: 開始演出の注視カメラ（案A）— v192〜v194 は確認部屋だけ（許可制）══════
 	//   自分の口は足元に開くので、通常のチェイスカメラでは画面の下端の外に出る
 	//   （v189 実測: 投影 (800, **949**) / 画面 1600x900 = 49px 下）。
-	//   → 開始の 2.5s だけ**下向き**にパンして足元を框に入れる。
-	//   作法は v51 §3（承認済み例外）と同型: sin 包絡・操作を奪わない・即キャンセル可。
-	//   🔴 本試合には入れない。`xgear.StartRiftCam 1` + 確認部屋でのみ効く。
+	//   → 演出の尺（9.8s）だけ**下向き**にパンして足元を框に入れる。
+	//   作法は v51 §3（承認済み例外）と同型: sin 包絡・操作を奪わない。
+	//   🔴 v195 §2（Ric 合格）: **本試合にも入る**（既定 `xgear.StartRiftCam 1` / 0 で陰性対照）。
+	//   ⚠ 即キャンセルは**無い**（v192 の文は誤り）: 入力でのキャンセルは PollInput（旧経路）の
+	//     bGazeCancel にしか無く、HandlingV2（製品）は PollInputV2 で早期 return する。
+	//     RiftGazeT を縮める行はどこにも無い = 操作は受けるがカメラは尺いっぱい続く（v195 実測）。
 	float RiftPitch = 0.f;
 	if (RiftGazeT > 0.f)
 	{

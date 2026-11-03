@@ -568,13 +568,20 @@ static FAutoConsoleVariableRef CVarXGearKingSeed(
 //      HUD（DrawMarked）・頭上の柱・猶予・降下・執行・bot の反応が**まとめて**止まる。
 //      = 機構を 6 箇所で消すのではなく 1 箇所で参照を外す（docs/70「資産もコードも消さない」）。
 // 🔴 v189 §1（docs/72 §4）: 開始の亜空間出現演出。0 = 出さない（陰性対照・変更前の框）
-// 🔴 v192 §3: 開始演出の注視カメラ（案A）。**確認部屋でのみ**効く（許可制 / docs/66 §7）。
-//   0 = 入れない（既定 = 本試合は不変）/ >0 = 部屋での見下ろし角[度]
-static float GXGearStartRiftCam = 0.f;
+// 🔴 v192 §3: 開始演出の注視カメラ（案A）。v192〜v194 は確認部屋でのみ（許可制 / docs/66 §7）。
+// 🔴 v195 §2（Ric 判定 v194 = 案A 合格）: **既定 1 = 本試合でも効く**。
+//   経路は 1 本（TickStartRifts が口を開いた瞬間に呼ぶ）= 部屋の再生も本試合も同じ行を通る。
+//   角度は V134::RiftCamPitchDeg（40°）。掃引用に `xgear.StartRiftCamDeg` で上書きできる（-1 = 定数）。
+int32 GXGearStartRiftCam = 1;
 static FAutoConsoleVariableRef CVarXGearStartRiftCam(
 	TEXT("xgear.StartRiftCam"), GXGearStartRiftCam,
-	TEXT("v192 §3: 開始演出の注視カメラ（確認部屋のみ）。0 = 無効（既定）/ 例 22 = 22° 見下ろす"),
-	ECVF_Cheat);
+	TEXT("v195 §2: 開始演出の注視カメラ（案A）。1 = 入れる（既定・本試合と部屋で同じ経路）/ 0 = 無効（陰性対照）"),
+	ECVF_Default);
+static float GXGearStartRiftCamDeg = -1.f;
+static FAutoConsoleVariableRef CVarXGearStartRiftCamDeg(
+	TEXT("xgear.StartRiftCamDeg"), GXGearStartRiftCamDeg,
+	TEXT("v195 §2: 注視の見下ろし角[度]の上書き（掃引用）。-1 = V134::RiftCamPitchDeg（既定 40）"),
+	ECVF_Default);
 static int32 GXGearStartRift = 1;
 static FAutoConsoleVariableRef CVarXGearStartRift(
 	TEXT("xgear.StartRift"), GXGearStartRift,
@@ -1147,6 +1154,15 @@ void AXGearF1GameMode::BeginPlay()
 
 	UE_LOG(LogTemp, Warning, TEXT("=== XGearF1GameMode ACTIVE === roamBots=%d session=%.0fs（v7.1: 終了画面あり / F-1 計測系）"),
 	       F1RoamBotCount, F1SessionSec);
+	// 🔴 v195 §1(a): 製品起動で HUD の CFG が効いているかを**起動直後の実値**で出す（ゲート表の起動行に併記）。
+	//   -ExecCmds は BeginPlay より後に評価されるので、ここは**コンパイル既定 + ini**の値 = Ric の製品起動と同じ。
+	//   HUD が最初に描いた瞬間の値は [UI] 行が別に出す（2 時点で読む = 途中で誰かが変えたら食い違う）。
+	{
+		extern int32 GXGearHudLegacy;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[HUD-CFG] 起動直後の実値: xgear.HudLegacy=%d / xgear.StartRiftCam=%d（0 = 撤廃後 / 1 = 案A 既定）"),
+		       GXGearHudLegacy, GXGearStartRiftCam);
+	}
 
 	// 🔴 v59 §1（不具合63 の恒久ゲート）: **視覚スロットの正体検査。**
 	//   「何かが出ている」では通らない。各スロットが**どのメッシュを載せているか**を
@@ -6982,6 +6998,31 @@ void AXGearF1GameMode::TickStartRifts(float Dt)
 		}
 		StartRiftPhase = 1;
 		StartRiftPhaseT = 0.f;
+		// 🔴 v195 §2: **自機の口の添字を開いた瞬間に固定する**。
+		//   v194 までは標本ごとに「最も近い口」を自機の口としていたが、本試合では自機が
+		//   走り去るので 2 標本目以降に**別の機体の口**へ乗り換えていた（v195 実測 #0→#7）。
+		StartRiftMine = -1;
+		if (APlayerController* MPC = GetWorld()->GetFirstPlayerController())
+		{
+			for (int32 i = 0; i < Gears.Num(); ++i)
+			{
+				if (Gears[i] == MPC->GetPawn()) { StartRiftMine = i; break; }
+			}
+			// 🔴 v195 §2: 案A（Ric 合格）を本試合へ。**ここが唯一の経路**
+			//   （確認部屋の再生ボタンも TickStartRifts を呼ぶので同じ行を通る = 別の実装を書かない）。
+			AXGearPawn* MeG = Cast<AXGearPawn>(MPC->GetPawn());
+			if (GXGearStartRiftCam != 0 && MeG)
+			{
+				const float GazeSec = V134::RiftOpenSec + V134::RiftHoldSec + V134::RiftCloseSec;
+				const float Deg = (GXGearStartRiftCamDeg > 0.f) ? GXGearStartRiftCamDeg
+				                                                 : V134::RiftCamPitchDeg;
+				MeG->StartRiftGaze(GazeSec, Deg);
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[START-RIFT] 注視カメラ（案A・%s）: %.1fs / 見下ろし %.0f°"
+				            " ｜ 操作は奪わない（v51 §3 と同型）｜ 自機の口 = #%d"),
+				       bPracLive ? TEXT("確認部屋") : TEXT("本試合"), GazeSec, Deg, StartRiftMine);
+			}
+		}
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[START-RIFT] 開始の亜空間 **%d 口**が同時に開く（= 出場機体 %d 機・実数から）"
 		            " ｜ 半径 %.0fm / 開 %.1fs 保持 %.1fs 閉 %.1fs（王の刻と同じ定数）"
@@ -7049,13 +7090,18 @@ void AXGearF1GameMode::TickStartRifts(float Dt)
 		{
 			int32 VX = 0, VY = 0;
 			PC->GetViewportSize(VX, VY);
-			// 自機に最も近い口 = 自機の口
-			int32 Mine = -1;
-			float MinD = 1e18f;
-			for (int32 i = 0; i < StartRiftCenter.Num(); ++i)
+			// 🔴 v195 §2: 自機の口 = **開いた瞬間に固定した添字**（最も近い口ではない）。
+			//   添字が取れなかったときだけ従来の「最も近い口」へ落ち、その旨を行に出す。
+			int32 Mine = StartRiftMine;
+			const bool bMineFixed = StartRiftCenter.IsValidIndex(Mine);
+			if (!bMineFixed)
 			{
-				const float D = FVector::DistSquared(StartRiftCenter[i], Me->GetActorLocation());
-				if (D < MinD) { MinD = D; Mine = i; }
+				float MinD = 1e18f;
+				for (int32 i = 0; i < StartRiftCenter.Num(); ++i)
+				{
+					const float D = FVector::DistSquared(StartRiftCenter[i], Me->GetActorLocation());
+					if (D < MinD) { MinD = D; Mine = i; }
+				}
 			}
 			int32 NOn = 0;
 			for (int32 i = 0; i < StartRiftCenter.Num(); ++i)
@@ -7071,12 +7117,17 @@ void AXGearF1GameMode::TickStartRifts(float Dt)
 				&& MineSP.Y >= 0 && MineSP.Y <= VY;
 			const float MineDm = (Mine >= 0)
 				? FVector::Dist(StartRiftCenter[Mine], Me->GetActorLocation()) / M2CM : -1.f;
+			// 🔴 v195 §2: カメラの実 pitch と自機の速度を併記する（「操作を受けるか」を同じ行で読む）
+			const float CamPitch = (PC->PlayerCameraManager)
+				? PC->PlayerCameraManager->GetCameraRotation().Pitch : 0.f;
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[START-RIFT] 框: 口 %d のうち**画面内 %d** ｜ 🔴 自機の口 = #%d"
-			            "（距離 %.1fm / 投影 (%.0f,%.0f)/(%d,%d) → %s）｜ 開き %.2f"),
-			       StartRiftCenter.Num(), NOn, Mine, MineDm, MineSP.X, MineSP.Y, VX, VY,
+			       TEXT("[START-RIFT] 框: 口 %d のうち**画面内 %d** ｜ 🔴 自機の口 = #%d%s"
+			            "（距離 %.1fm / 投影 (%.0f,%.0f)/(%d,%d) → %s）｜ 開き %.2f"
+			            " ｜ カメラ pitch %.1f°（注視 残 %.1fs）｜ 自機 %.1fm/s"),
+			       StartRiftCenter.Num(), NOn, Mine, bMineFixed ? TEXT("") : TEXT("(最近傍)"),
+			       MineDm, MineSP.X, MineSP.Y, VX, VY,
 			       bMineOn ? TEXT("✅ 画面内") : TEXT("🔴 画角外 = 自分の口は見えていない"),
-			       StartRiftOpenK);
+			       StartRiftOpenK, CamPitch, Me->RiftGazeT, Me->GetVelocity().Size2D() / M2CM);
 		}
 	}
 }
@@ -8002,21 +8053,9 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 			Me->DebugHoldAt(Me->GetActorLocation(),
 			                V134::RiftOpenSec + V134::RiftHoldSec + V134::RiftCloseSec + 1.0f);
 		}
-		TickStartRifts(0.f);
-		// 🔴 v192 §3（案A・許可制）: **部屋でだけ**カメラを 2.5s 見下ろさせる。
-		//   自分の口は足元なので、通常のチェイスカメラでは下端の外（v189: y=949/900）。
-		//   本試合には入れない（この分岐は確認部屋の再生ボタンの中にしかない）。
-		if (GXGearStartRiftCam > 0.f && Me)
-		{
-			// 🔴 v194 §2: 持続を**演出の長さ**に合わせる（2.2s では 3 標本目以降で戻り、
-			//   9 標本中 1 標本しか框に入らなかった = v193 実測）。
-			const float GazeSec = V134::RiftOpenSec + V134::RiftHoldSec + V134::RiftCloseSec;
-			Me->StartRiftGaze(GazeSec, GXGearStartRiftCam);
-			UE_LOG(LogTemp, Warning,
-			       TEXT("[START-RIFT] 注視カメラ（案A・確認部屋のみ）: %.1fs / 見下ろし %.0f°"
-			            " ｜ 操作は奪わない・即キャンセル可（v51 §3 と同型）"),
-			       GazeSec, GXGearStartRiftCam);
-		}   // 同じ tick で開く（押した直後の観測量が動く）
+		TickStartRifts(0.f);   // 同じ tick で開く（押した直後の観測量が動く）
+		// 🔴 v195 §2: 注視カメラ（案A）は TickStartRifts が口を開く行で呼ぶ（本試合と同じ 1 本）。
+		//   v192〜v194 はここにだけ分岐があった = 部屋と試合で別の実装になる入口だったので消した。
 		// 🔴 観測量は「押した回数」ではなく「**口が開いた**回数」。
 		//   押した回数で数えると、0 口でもボタンのゲートが通ってしまう（在る ≠ 効く / 類型 B）。
 		//   実際に初版はそれで ✅ になり、ログだけが「口 0 個」と言っていた。

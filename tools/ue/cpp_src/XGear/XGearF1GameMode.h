@@ -438,6 +438,8 @@ private:
 	int32 StartRiftPhase = 0;    // 0=未 1=開く 2=保持 3=閉じる 4=終了
 	int32 StartRiftN = 0;        // 開いた口の数（= 出場機体数。べた書きしない）
 	bool bStartRiftDone = false;
+	// 🔴 v195 §2: 自機の口の添字（開いた瞬間に固定。標本ごとの最近傍では本試合で乗り換える）
+	int32 StartRiftMine = -1;
 public:
 	int32 StartRiftPlayCount = 0;
 	int32 GoldPairCount = 0;        // 🔴 v191 §1: 金と並べた回数（観測量）

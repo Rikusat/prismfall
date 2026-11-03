@@ -490,3 +490,18 @@ v154 で口を既定で見せた結果、**PE の設定は 1 つも変えてい�
 「PE が占める領域だけ」に絞る（框内の矩形 or SoloMob 前提の框）。
 ⚪ 当面の運用 = **口や場に手を入れた版では、理由を書いて再登録する**。
 
+---
+
+### C-67 MkButton は別々に配線できるのが 6 個まで（v181 名指し → ✅ **v195 で閉じる**）
+
+由来: `UXGearShellScreen::MkButton` は index 5 以上が全部 OnBtn5 に落ちる（`XGearShellWidgets.cpp`）。
+v182〜v189 の報告で「タイトルにボタンを足す版で」と持ち越し続けたが、**台帳に行が無かった**
+（本行が初出 = 運用規約〔待ちの解除は元の行で〕の違反を v195 で是正）。
+
+✅ **v195 で閉じる（Ric 指示「残ったボタンが 6 個上限に収まるなら閉じる」）**:
+- MkButton を使う画面 = TITLE（START / PRACTICE / INSPECT / SETTINGS / QUIT = **5 / 6**）・RESULT（2）・
+  SETTINGS（3）・LOBBY の Cancel（1）→ **全画面が 6 以内**
+- 確認部屋の品目列・INSPECT の操作列は **Canvas の格子 + 当たり判定**（MkButton を使わない = 上限の外）。
+  v195 §3 で部屋の列は 16 → 12 件（`xgear.RoomButtons`）。INSPECT の操作列 13 個は恒常なので据え置き
+- 🔴 再開の契機: TITLE に **7 個目**を足すとき。**基底の配線を先に増やす**（`XGearShellWidgets.cpp:262` の註）
+
