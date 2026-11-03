@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 228,
-  "total_bytes": 9394400240
+  "count": 234,
+  "total_bytes": 9468570444
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -1478,6 +1478,54 @@
    "sha256": "19914043b69ea14370770dedd54971fc60223683294d3d35ee824fbf412e8aaa",
    "head_sha256": "a5b1574462b480252c45139919a6653515ea446d7a7b5bd89012046534347757",
    "tail_sha256": "33ab41288045a48a084839377d577ac4ee1b9fc62c9de504e5a050eb20a1b62a",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/TEMPEST1_ai.glb": {
+   "bytes": 12728256,
+   "sha256": "a27d53242f810d43b193bfd8be318bff5144079b29e64acf1d12d374b1525ee3",
+   "head_sha256": "e123d4773ef4ca8f12d1eafaa24ce734c441a9f58a9e218369aebc577d6725ca",
+   "tail_sha256": "3aedea61188f07a07947b677a5cfd3be767c122b5ca9d334d6f24adbefeec65a",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/TEMPEST1_ai.glb.preconform": {
+   "bytes": 12728012,
+   "sha256": "4b64af494716a49e459bb59ec0bc8ab7d92cfd1fdaf4d98e8ccb4081053341d9",
+   "head_sha256": "838e5168f1aae8d1c049e4c3e4b200937e2f02d2932f9020bf9b668213272796",
+   "tail_sha256": "3aedea61188f07a07947b677a5cfd3be767c122b5ca9d334d6f24adbefeec65a",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/TEMPEST3_ai.glb": {
+   "bytes": 12208752,
+   "sha256": "da033c2835b5752aebae8be0bc86b860b2fc0efeeaea3bd589801cc399ec7623",
+   "head_sha256": "e639dbdd3399b2f689c2c818cf10e20fa78f5f0ee283cadbdad07515df48573f",
+   "tail_sha256": "6ad9c80e642f13b4a55dc24ea083d455a05c635bf5c32dac0b9ea29d76e001b5",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/TEMPEST3_ai.glb.preconform": {
+   "bytes": 12208512,
+   "sha256": "a849e7850e00f52beb5944185de074e0f51400d14f05e12a20c72526406e669a",
+   "head_sha256": "91091629ce522fb3ea2ea850661de207ca14394823a434c83f3508f6759eec11",
+   "tail_sha256": "6ad9c80e642f13b4a55dc24ea083d455a05c635bf5c32dac0b9ea29d76e001b5",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/TENPEST2_ai.glb": {
+   "bytes": 12148456,
+   "sha256": "afc7c44b3fdf91bcd5f9cb4ca1032a7f8d16bf04b32adcfe114b63af3dce8b97",
+   "head_sha256": "e4ece73961fa700e3756940b4676c5c34026c439a7d47f0412f12e4a7a582b15",
+   "tail_sha256": "b0b1ffa55ddc03cd6e8c292511722145d037c2ec76d4645de4c45ae864dbc569",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/TENPEST2_ai.glb.preconform": {
+   "bytes": 12148216,
+   "sha256": "bd3d47b4d29fa2dcb32c9aac3cfc1af97e064a8eadbf32fdec843d80ced13803",
+   "head_sha256": "56a44ea40ecda7a796fdedbd2002e89cd4567734cb3fdb3f55df9e596c669538",
+   "tail_sha256": "b0b1ffa55ddc03cd6e8c292511722145d037c2ec76d4645de4c45ae864dbc569",
    "class": "build",
    "recover": "conform"
   },

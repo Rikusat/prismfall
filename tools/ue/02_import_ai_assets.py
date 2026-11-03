@@ -44,26 +44,47 @@ SRC = os.path.join(REPO, "assets", "ai_processed")
 DST_ROOT = "/Game/XGear/AI"
 MAT = "/Game/XGear/Materials/M_XGear_Crystal"
 
-KEYS = [
-    # 🔴 v174 / docs/73: PRISMFALL の EVO モデル（paleblue_baloon = 段 1/2/3）
-    #   採用は data/evo_models.txt が決める。ここは**取り込む対象**の列。
-    "LEVIATHAN1", "LEVIATHAN2", "LEVIATHAN3",
-    # 🔴 v178 §1b: leviathan_A（段の付番が無い = **候補**。段は Ric が決める）
-    #   🔴 実測の報告: `leviathan_A.glb` は `leviathan2-2.glb` と **sha256 が一致**
-    #      （60b78f81… / 12,455,104 bytes / tris 10,603）= 幾何としては同一ファイル。
-    #      新しい形ではない。ただし 2-2 は未取込だったので**これで初めて見られる**。
-    "LEVIATHAN_A",
-    # 🔴 v181（Ric 裁定）: 採用が leviathan1-1 / leviathan2-2 へ移ったので取り込む。
-    #   🔴 出所台帳（data/model_provenance.json）が「採用なのに未取込」を検出して分かった。
-    #      登録簿を書き換えただけでは uasset は生えない（= 採用と取込は別の事実）。
-    "LEVIATHAN1_1", "LEVIATHAN2_2",
-    # 🔴 v179 §1: SLP 版（winered_baloon / purple_baloon）。
-    #   🔴 原本（infinity*.glb / disastar*.glb = tris 1.4M 級）は**取り込まない**。
-    #      登録簿も SLP を指す。SLP は tris 7,863〜8,422 で Hell_Hound 級ではない。
-    #   ✅ v180 §3: フォルダの綴りを `disastar_slp` へ直した（ファイル名は元から正しい）。
-    #      キーはファイル名に合わせてある（`DISASTAR*_SLP`）ので取り込みは不変。
-    "INFINITY1_SLP", "INFINITY2_SLP", "INFINITY3_SLP",
-    "DISASTAR1_SLP", "DISASTAR2_SLP", "DISASTAR3_SLP",
+# ══════════ 🔴 v190 §1b: EVO 機体のキーは**登録簿から導く**（べた書きしない）══════════
+#   これが v190 で見つかった 2 つ目の穴:
+#     v174（leviathan）も v179（SLP）も、**この列に手で 1 行足して**取り込んでいた。
+#     = 新しい色が置かれても、ここを編集しない限り**入力集合に入らない**。
+#     yellow_baloon はまさにそれで、content 工程が「内容ハッシュ一致 = SKIP」と言い続けた
+#     （工程の省略判定は正しく、**yellow を入力として知らなかった**だけ）。
+#   🔴 docs/65 §1.2「件数を決め打ちしない」の違反。資産が増えてもコードを触らない形にする。
+#   → data/evo_models.txt（採用行 + 候補行の両方）からキーを作る。
+#     キー = ファイル名の拡張子を外して大文字化（既存の命名と同じ規則）。
+def _evo_keys_from_registry():
+    """登録簿のファイル名からキー列を作る（採用・候補の両方。取り込みは候補にも要る）。"""
+    import re as _re
+    reg = os.path.join(REPO, "data", "evo_models.txt")
+    out = []
+    if not os.path.exists(reg):
+        unreal.log_warning("[02] 🔴 登録簿が無い: %s" % reg)
+        return out
+    with open(reg, encoding="utf-8", errors="replace") as fh:
+        for ln in fh:
+            ln = ln.strip()
+            if ln.startswith("#pending "):
+                continue
+            body = ln[1:].strip() if ln.startswith("#") else ln   # 候補行（# 始まり）も拾う
+            if not body or "|" not in body:
+                continue
+            fld = [x.strip() for x in body.split("|")]
+            if len(fld) < 3 or not fld[0].endswith("_baloon"):
+                continue
+            fn = fld[2]
+            if not fn.lower().endswith(".glb"):
+                continue
+            # 🔴 原本（tris 1.4M 級）は取り込まない。註に「取り込まない」と書かれた行は飛ばす。
+            if len(fld) > 3 and "取り込まない" in fld[3]:
+                continue
+            key = _re.sub(r"[^A-Za-z0-9]", "_", fn[:-4]).upper()
+            if key not in out:
+                out.append(key)
+    return out
+
+
+KEYS = _evo_keys_from_registry() + [
     # Point Enemy 7
     "MON_CRYSTAL_SPIDER", "MON_SHARD_GOLEM", "MON_SHIELD_CRAB", "MON_PRISM_SENTRY",
     "MON_CRYSTAL_BEHEMOTH", "MON_CRUSHER_TITAN", "MON_APEX_OVERLORD",
