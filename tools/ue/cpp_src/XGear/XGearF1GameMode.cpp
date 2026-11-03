@@ -567,6 +567,11 @@ static FAutoConsoleVariableRef CVarXGearKingSeed(
 //   🔴 切り替えは**単一の扉**。SetMarked を通さなければ bMarked が立たず、
 //      HUD（DrawMarked）・頭上の柱・猶予・降下・執行・bot の反応が**まとめて**止まる。
 //      = 機構を 6 箇所で消すのではなく 1 箇所で参照を外す（docs/70「資産もコードも消さない」）。
+// 🔴 v189 §1（docs/72 §4）: 開始の亜空間出現演出。0 = 出さない（陰性対照・変更前の框）
+static int32 GXGearStartRift = 1;
+static FAutoConsoleVariableRef CVarXGearStartRift(
+	TEXT("xgear.StartRift"), GXGearStartRift,
+	TEXT("試合開始の亜空間出現演出。1 = 出す（既定）/ 0 = 出さない（陰性対照）"), ECVF_Default);
 static int32 GXGearLunaMark = 0;
 static FAutoConsoleVariableRef CVarXGearLunaMark(
 	TEXT("xgear.LunaMark"), GXGearLunaMark,
@@ -1685,6 +1690,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickMarkedLife(DeltaSeconds);   // v58 §1: マークの生涯（視線の開始ゲートから独立）
 	TickMarkPillar(DeltaSeconds);   // v57 §1: 標的の頭上の光柱（他者への可読）
 	TickLunaLeader(DeltaSeconds);   // 🔴 v188 §1: ルナ = スコア 1 位の標識（docs/72 §3）
+	TickStartRifts(DeltaSeconds);   // 🔴 v189 §1: 開始の亜空間出現演出（docs/72 §4）
 	// v58 §1b: プレイヤー強制捕捉リグ（Ric 条件の再現 = プレイヤー視点で実在を証明する）
 	if (GXGearMarkPlayer > 0.f && GetWorld()->GetTimeSeconds() >= GXGearMarkPlayer)
 	{
@@ -3988,18 +3994,31 @@ void AXGearF1GameMode::LunaReadTable(const TCHAR* Tag)
 	{
 		TotN += LunaReadN[i];
 		TotOn += LunaReadOnN[i];
+		// 🔴 v189 §3: **2 つの量を混ぜない**（§5.33 = どちらを測ったかを列名で示す）。
+		//   [A] 気づく機会 = 画角に入っていた割合。カメラが向いていなければ下がる。
+		//       これは**設計の情報**（Ric 判定用）であって、光学の良し悪しではない。
+		//   [B] 見れば読めるか = **框に入っていたときだけ**の占有 px。こちらが光学。
+		//   v188 はこの 2 つを 1 列に並べたので、「84% 画角外」が
+		//   「読めない」の意味に取れてしまった。列を分ければ取り違えようがない。
 		S += (LunaReadOnN[i] > 0)
-			? FString::Printf(TEXT("\n    %s  標本 %3d（画面内 %3d）平均 **%5.0fpx** 最小 %5.0fpx %s"),
-			                  Lbl[i], LunaReadN[i], LunaReadOnN[i],
-			                  LunaReadPxSum[i] / LunaReadOnN[i], LunaReadPxMin[i],
-			                  (LunaReadPxMin[i] >= V57::LunaMinOccPx) ? TEXT("✅ 読める")
-			                                                          : TEXT("△ 最小が閾値未満"))
-			: FString::Printf(TEXT("\n    %s  標本 %3d（画面内   0）— 🔴 測れていない（画角外のみ）"),
-			                  Lbl[i], LunaReadN[i]);
+			? FString::Printf(
+				TEXT("\n    %s  標本 %3d ｜ [A]画角内率 %3.0f%%（%d/%d）"
+				     "｜ [B]框内の占有 平均 %5.0fpx 最小 %5.0fpx → %s"),
+				Lbl[i], LunaReadN[i],
+				100.f * LunaReadOnN[i] / FMath::Max(1, LunaReadN[i]), LunaReadOnN[i], LunaReadN[i],
+				LunaReadPxSum[i] / LunaReadOnN[i], LunaReadPxMin[i],
+				(LunaReadPxMin[i] >= V57::LunaMinOccPx) ? TEXT("✅ 見れば読める")
+				                                        : TEXT("△ 框に入っても閾値未満"))
+			: FString::Printf(
+				TEXT("\n    %s  標本 %3d ｜ [A]画角内率   0%%（0/%d）"
+				     "｜ [B] 🔴 **未測定**（框に一度も入っていないので光学は測れない）"),
+				Lbl[i], LunaReadN[i], LunaReadN[i]);
 	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[LUNA-READ-TABLE] 読める距離（%s / 閾値 %.0fpx / span %.1fm）"
-	            "総標本 **%d**（うち画面内 **%d** = %.0f%%）%s"),
+	       TEXT("[LUNA-READ-TABLE] 🔴 **2 つの量を分けて出す**（%s / 閾値 %.0fpx / span %.1fm）\n"
+	            "    [A] 気づく機会   = 画角内率（カメラが向いていたか = 設計の情報）\n"
+	            "    [B] 見れば読めるか = 框に入っていたときだけの占有 px（光学）\n"
+	            "    総標本 **%d** / 画角内 **%d**（%.0f%%）%s"),
 	       Tag, V57::LunaMinOccPx, V57::LunaSpanM, TotN, TotOn,
 	       (TotN > 0) ? 100.f * TotOn / TotN : 0.f, *S);
 	// 🔴 両側の片側: 「1 位に付いている」= 不変条件の破れ（分母つき）
@@ -6813,6 +6832,189 @@ void AXGearF1GameMode::PlaceRiftSet(const FXGearRiftSet& S, const FVector& At)
 		const float R = V134::RiftRadiusM * M2CM * 1.15f;
 		S.Tips[i]->SetWorldLocation(At + FVector(FMath::Cos(A) * R, FMath::Sin(A) * R,
 		                                         V134::RiftRadiusM * 0.7f * M2CM));
+	}
+}
+
+// ══════════ 🔴 v189 §1（docs/72 §4）: 試合開始の亜空間出現演出 ══════════
+//   Ric 裁定「X-GEAR は**各々の亜空間から出現**し捕獲が始まる」。
+//   docs/71 §2: 亜空間 = 王が豊穣を出す裂け目。9 機が 9 つの裂け目から現れる
+//   = 9 つの文明が次元を超えて来た、が開始演出のまま設定の説明になる（docs/72 §4.2）。
+//
+//   🔴 口は**王の刻と同じ部品・同じ照明**（MakeRiftSet / PlaceRiftSet / BuildRiftTearInto）。
+//      違うのは**位置・時刻・件数**だけ。開く・保つ・閉じるの位相も同じ定数を使う。
+//   🔴 件数は**出場機体の実数**から取る（「9」をべた書きしない / docs/65 §1.2）。
+//      同時に開くので位相は 1 つで足りる（= 状態を機体数ぶん持たない）。
+void AXGearF1GameMode::TickStartRifts(float Dt)
+{
+	using namespace XGearTuning;
+	if (GXGearStartRift == 0 || bStartRiftDone)
+	{
+		return;
+	}
+	// ---- 開く（試合開始の直前。シェルが MATCH へ入るまで時計は保留されている）----
+	if (StartRiftPhase == 0)
+	{
+		if (IsSessionHeld() || SessionRemaining() < 0.f)
+		{
+			return;
+		}
+		// 🔴 件数 = 場に居る機体の実数。陰性対照 = bot を減らせば口も減る。
+		TArray<AXGearPawn*> Gears;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			if (*It && !It->IsDying()) { Gears.Add(*It); }
+		}
+		if (Gears.Num() == 0)
+		{
+			return;   // まだ湧いていない。次の tick で見る（0 件で「開いた」と言わない）
+		}
+		StartRiftN = Gears.Num();
+		StartRiftCenter.Reset();
+		StartRiftTear.Reset();
+		StartRiftRim.Reset();
+		StartRiftLights.Reset();
+		for (int32 i = 0; i < StartRiftN; ++i)
+		{
+			// 各機体は**自分の口**から出る（口 → 機体は 1:1）
+			const FVector P = Gears[i]->GetActorLocation();
+			const FVector At(P.X, P.Y, RiftGroundZ(P) + V134::RiftAltM * M2CM);
+			const FXGearRiftSet S = MakeRiftSet(*FString::Printf(TEXT("開始#%d"), i));
+			PlaceRiftSet(S, At);
+			StartRiftTear.Add(S.Tear);
+			StartRiftRim.Add(S.Rim);
+			StartRiftLights.Add(S.Edge);
+			for (UPointLightComponent* L : S.Tips) { StartRiftLights.Add(L); }
+			StartRiftCenter.Add(At);
+		}
+		StartRiftPhase = 1;
+		StartRiftPhaseT = 0.f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[START-RIFT] 開始の亜空間 **%d 口**が同時に開く（= 出場機体 %d 機・実数から）"
+		            " ｜ 半径 %.0fm / 開 %.1fs 保持 %.1fs 閉 %.1fs（王の刻と同じ定数）"
+		            " ｜ ライト %d（1 口あたり %d）"),
+		       StartRiftN, Gears.Num(), V134::RiftRadiusM, V134::RiftOpenSec, V134::RiftHoldSec,
+		       V134::RiftCloseSec, StartRiftLights.Num(), 1 + V134::RiftTipLightN);
+		Announce(2, TEXT("亜空間が開いた"));
+	}
+
+	// ---- 開く → 保つ → 閉じる（王の刻と同じ補間。カットで切り替えない）----
+	StartRiftJagT += Dt * V134::RiftJagHz;
+	StartRiftPhaseT += Dt;
+	switch (StartRiftPhase)
+	{
+	case 1:
+		StartRiftOpenK = FMath::Clamp(StartRiftPhaseT / V134::RiftOpenSec, 0.f, 1.f);
+		if (StartRiftOpenK >= 1.f) { StartRiftPhase = 2; StartRiftPhaseT = 0.f; }
+		break;
+	case 2:
+		StartRiftOpenK = 1.f;
+		if (StartRiftPhaseT >= V134::RiftHoldSec) { StartRiftPhase = 3; StartRiftPhaseT = 0.f; }
+		break;
+	case 3:
+		StartRiftOpenK = 1.f - FMath::Clamp(StartRiftPhaseT / V134::RiftCloseSec, 0.f, 1.f);
+		if (StartRiftOpenK <= 0.f)
+		{
+			StartRiftPhase = 4;
+			bStartRiftDone = true;
+			// 閉じ切ったら部品を片付ける（開始演出はここで終わり = ライトを残さない）
+			for (UProceduralMeshComponent* M : StartRiftTear) { if (M) { M->DestroyComponent(); } }
+			for (UProceduralMeshComponent* M : StartRiftRim) { if (M) { M->DestroyComponent(); } }
+			for (UPointLightComponent* L : StartRiftLights) { if (L) { L->DestroyComponent(); } }
+			StartRiftTear.Reset();
+			StartRiftRim.Reset();
+			StartRiftLights.Reset();
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[START-RIFT] %d 口が閉じた（部品を片付けた = ライトを残さない）"), StartRiftN);
+			return;
+		}
+		break;
+	default:
+		return;
+	}
+	// 形は**唯一の入口**で作る（王の刻と同じ関数・同じ定数）
+	for (int32 i = 0; i < StartRiftTear.Num(); ++i)
+	{
+		BuildRiftTearInto(StartRiftTear[i], StartRiftRim[i], StartRiftOpenK,
+		                  StartRiftJagT + float(i) * 0.9f);   // 位相を機体ごとにずらす（揃わない）
+	}
+	for (UPointLightComponent* L : StartRiftLights)
+	{
+		if (L) { L->SetIntensity(V134::RiftTipLm * StartRiftOpenK); }
+	}
+
+	// 🔴 「出した」は画角の幾何で持つ（docs/13 §15.5）。
+	//   開始演出は自機の視点でしか見えない。**自機の口が自機のカメラに入っているか**を数で言う。
+	//   自分の口の中から出るなら口は足元〜後方にあり、**後ろは見えない**（§5.27）。
+	StartRiftScrT -= Dt;
+	if (StartRiftScrT <= 0.f && StartRiftOpenK > 0.3f)
+	{
+		StartRiftScrT = 1.0f;
+		APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		AXGearPawn* Me = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+		if (PC && Me)
+		{
+			int32 VX = 0, VY = 0;
+			PC->GetViewportSize(VX, VY);
+			// 自機に最も近い口 = 自機の口
+			int32 Mine = -1;
+			float MinD = 1e18f;
+			for (int32 i = 0; i < StartRiftCenter.Num(); ++i)
+			{
+				const float D = FVector::DistSquared(StartRiftCenter[i], Me->GetActorLocation());
+				if (D < MinD) { MinD = D; Mine = i; }
+			}
+			int32 NOn = 0;
+			for (int32 i = 0; i < StartRiftCenter.Num(); ++i)
+			{
+				FVector2D SP;
+				if (PC->ProjectWorldLocationToScreen(StartRiftCenter[i], SP)
+				    && SP.X >= 0 && SP.X <= VX && SP.Y >= 0 && SP.Y <= VY) { ++NOn; }
+			}
+			FVector2D MineSP(0.f, 0.f);
+			const bool bMineProj = (Mine >= 0)
+				&& PC->ProjectWorldLocationToScreen(StartRiftCenter[Mine], MineSP);
+			const bool bMineOn = bMineProj && MineSP.X >= 0 && MineSP.X <= VX
+				&& MineSP.Y >= 0 && MineSP.Y <= VY;
+			const float MineDm = (Mine >= 0)
+				? FVector::Dist(StartRiftCenter[Mine], Me->GetActorLocation()) / M2CM : -1.f;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[START-RIFT] 框: 口 %d のうち**画面内 %d** ｜ 🔴 自機の口 = #%d"
+			            "（距離 %.1fm / 投影 (%.0f,%.0f)/(%d,%d) → %s）｜ 開き %.2f"),
+			       StartRiftCenter.Num(), NOn, Mine, MineDm, MineSP.X, MineSP.Y, VX, VY,
+			       bMineOn ? TEXT("✅ 画面内") : TEXT("🔴 画角外 = 自分の口は見えていない"),
+			       StartRiftOpenK);
+		}
+	}
+}
+
+// 🔴 v189 §1: 撮影の瞬間に、開始の口の投影矩形を出す（v188 §2 と同じ書式・同じ読み手）。
+//   「口が 9 つ在る」ではなく「**自機の框に写っているのはどれか**」を画素の側から言うため。
+void AXGearF1GameMode::LogStartRiftRects(APlayerController* PC, const FString& File,
+                                         int32 VX, int32 VY)
+{
+	extern void XGearLogBoundsRectPublic(APlayerController*, const FVector&, const FVector&,
+	                                     const TCHAR*, const FString&, int32, int32);
+	if (!PC || StartRiftTear.Num() == 0)
+	{
+		return;
+	}
+	AXGearPawn* Me = Cast<AXGearPawn>(PC->GetPawn());
+	int32 Mine = -1;
+	float MinD = 1e18f;
+	for (int32 i = 0; i < StartRiftCenter.Num(); ++i)
+	{
+		if (!Me) { break; }
+		const float D = FVector::DistSquared(StartRiftCenter[i], Me->GetActorLocation());
+		if (D < MinD) { MinD = D; Mine = i; }
+	}
+	for (int32 i = 0; i < StartRiftTear.Num(); ++i)
+	{
+		UProceduralMeshComponent* M = StartRiftRim.IsValidIndex(i) ? StartRiftRim[i] : nullptr;
+		if (!M) { continue; }
+		const FBoxSphereBounds B = M->Bounds;
+		XGearLogBoundsRectPublic(PC, B.Origin, B.BoxExtent,
+		                         (i == Mine) ? TEXT("rift_mine") : *FString::Printf(TEXT("rift_%d"), i),
+		                         File, VX, VY);
 	}
 }
 

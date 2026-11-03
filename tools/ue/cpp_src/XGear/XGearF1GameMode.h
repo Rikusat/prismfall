@@ -418,6 +418,11 @@ private:
 	float RiftGroundZ(const FVector& At) const;                   // 接地の探り（唯一の入口）
 	// ---- 開始演出（docs/72 §4）。同時に開くので**位相は 1 つ**で足りる ----
 	void TickStartRifts(float Dt);
+public:
+	// 撮影の瞬間に、開始の口の投影矩形を出す（v188 §2 の被写体矩形と同じ書式）。
+	//   撮影側（XGearGameMode）から呼ぶので public。
+	void LogStartRiftRects(class APlayerController* PC, const FString& File, int32 VX, int32 VY);
+private:
 	UPROPERTY() TArray<TObjectPtr<class UProceduralMeshComponent>> StartRiftTear;
 	UPROPERTY() TArray<TObjectPtr<class UProceduralMeshComponent>> StartRiftRim;
 	UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> StartRiftLights;

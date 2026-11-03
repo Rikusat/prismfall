@@ -17,6 +17,7 @@
 #include "XGearCaptureNet.h"              // v35 電磁ネット（docs/36 §7 の検証行）
 #include "XGearSemtex.h"                  // v35 セムテックス（docs/35 §6 の検証行）
 #include "XGearHUD.h"
+#include "XGearF1GameMode.h"
 #include "XGearLunaMater.h"               // v188 §2: 被写体矩形（ルナも被写体のひとつ）
 #include "XGearPawn.h"
 #include "EngineUtils.h"                  // v188 §2: TActorIterator（被写体の列挙）
@@ -34,16 +35,10 @@
 //     ・**スクショのファイル名に紐付ける**（時刻で突き合わせない = 1 手遅れが起きない）
 //     ・画面外に出た隅があれば `clipped=1` と書く（切り抜きが被写体の一部を欠く合図）
 //     ・正規化座標でも出す（解像度が変わっても Python 側が読み替えなくてよい）
-static void XGearLogOneRect(APlayerController* PC, AActor* A, const TCHAR* Label,
-                            const FString& File, int32 VX, int32 VY)
+static void XGearLogBoundsRect(APlayerController* PC, const FVector& Org, const FVector& Ext,
+                               const TCHAR* Label, const FString& File, int32 VX, int32 VY)
 {
-	if (!PC || !A)
-	{
-		return;
-	}
-	FVector Org = FVector::ZeroVector, Ext = FVector::ZeroVector;
-	A->GetActorBounds(/*bOnlyCollidingComponents=*/false, Org, Ext);
-	if (Ext.IsNearlyZero())
+	if (!PC || Ext.IsNearlyZero())
 	{
 		return;
 	}
@@ -87,6 +82,23 @@ static void XGearLogOneRect(APlayerController* PC, AActor* A, const TCHAR* Label
 	                 : TEXT("  🔴 隅がカメラの裏 = この矩形で切ってはいけない"));
 }
 
+// F1GameMode（開始の口 = コンポーネント）から呼ぶための公開ラッパ。
+//   被写体を増やすときに矩形の出し方を書き足さない（書式は 1 箇所 / §5.28）。
+void XGearLogBoundsRectPublic(APlayerController* PC, const FVector& Org, const FVector& Ext,
+                              const TCHAR* Label, const FString& File, int32 VX, int32 VY)
+{
+	XGearLogBoundsRect(PC, Org, Ext, Label, File, VX, VY);
+}
+
+static void XGearLogOneRect(APlayerController* PC, AActor* A, const TCHAR* Label,
+                            const FString& File, int32 VX, int32 VY)
+{
+	if (!PC || !A) { return; }
+	FVector Org = FVector::ZeroVector, Ext = FVector::ZeroVector;
+	A->GetActorBounds(/*bOnlyCollidingComponents=*/false, Org, Ext);
+	XGearLogBoundsRect(PC, Org, Ext, Label, File, VX, VY);
+}
+
 // 撮影の瞬間に、画面に居るはずの被写体をまとめて出す。
 //   🔴 「何を被写体とするか」をここに集約する（Python 側に被写体の知識を持たせない / §5.28）。
 void XGearLogSubjectRects(UWorld* W, const FString& File)
@@ -112,6 +124,12 @@ void XGearLogSubjectRects(UWorld* W, const FString& File)
 	{
 		XGearLogOneRect(PC, *It, TEXT("luna"), File, VX, VY);
 		break;
+	}
+	// 🔴 v189 §1: 開始の亜空間の口（コンポーネントなのでバウンズで出す）。
+	//   自機の口が框に入っているかを、画素の側から確かめるため。
+	if (AXGearF1GameMode* F1 = AXGearF1GameMode::Get(W))
+	{
+		F1->LogStartRiftRects(PC, File, VX, VY);
 	}
 }
 
