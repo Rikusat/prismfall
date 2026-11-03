@@ -5050,6 +5050,20 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	SpinFlipTimer = FMath::Max(0.f, SpinFlipTimer - DeltaSeconds);
 	LastClashFlash = FMath::Max(0.f, LastClashFlash - DeltaSeconds);
 	DebugHoldTimer = FMath::Max(0.f, DebugHoldTimer - DeltaSeconds);
+	// 🔴 v195 追記 §2: 開始の操作ロックが解けた瞬間を 1 行で出す（ゲート表の起動行が読む）。
+	//   自機だけ出す（bot 8 機ぶんは [START-HOLD] 開始 の件数で足りる）。
+	if (bStartHoldArmed && DebugHoldTimer <= 0.f)
+	{
+		bStartHoldArmed = false;
+		if (Cast<APlayerController>(GetController()))
+		{
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[START-HOLD] 解除 t=%.1fs（設定 %.1fs / 実経過 %.1fs / 位置 (%.0f,%.0f)）= ここから操作を受ける"),
+			       StartHoldSetSec, StartHoldSetSec,
+			       (GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.f) - StartHoldBeginReal,
+			       GetActorLocation().X, GetActorLocation().Y);
+		}
+	}
 	SmoothedFrameMs = FMath::Lerp(SmoothedFrameMs, DeltaSeconds * 1000.f, 0.05f);
 	ApplyLookOverrides();   // 不具合14: 明度ノブ（プレイヤーのみ・内部でガード）
 	SetupVisualV8();        // v8: アンダーグロー/軌跡（初回のみ・VisualV8 ゲート内）
@@ -8303,6 +8317,16 @@ void AXGearPawn::DebugHoldAt(const FVector& Loc, float Sec)
 	LookYawOffset = 0.f;
 	UE_LOG(LogTemp, Warning, TEXT("[SHOT] DebugHoldAt (%.0f, %.0f, %.0f) %.1fs（執行演出の撮影用ホールド）"),
 	       Loc.X, Loc.Y, Loc.Z, Sec);
+}
+
+// 🔴 v195 追記 §2（Ric 裁定）: 開始演出の操作ロック。位置は動かさない（口の中に居る = 開いた場所）。
+void AXGearPawn::StartHold(float Sec)
+{
+	DebugHoldTimer = Sec;
+	if (Movement) { Movement->Velocity = FVector::ZeroVector; }
+	bStartHoldArmed = true;
+	StartHoldSetSec = Sec;
+	StartHoldBeginReal = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.f;
 }
 
 void AXGearPawn::ApplyLookOverrides()

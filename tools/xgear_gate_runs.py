@@ -65,6 +65,10 @@ def main() -> int:
     ap.add_argument("--n", type=int, default=22)
     ap.add_argument("--out", default=os.path.join(REPO, "data", "gate_runs.txt"))
     ap.add_argument("--tmp", default=None)
+    # 🔴 v195: 1〜2 本ずつ前景で回すための分割（裏作業にまとめるとメモリ圧で止められる）。
+    #   --start = 最初のラン番号 / --append = 既存の out に追記（run 番号が重ならないよう --start で揃える）
+    ap.add_argument("--start", type=int, default=1)
+    ap.add_argument("--append", action="store_true")
     a = ap.parse_args()
 
     tmpdir = a.tmp or os.path.join(REPO, "_gate_runs_tmp")
@@ -73,17 +77,18 @@ def main() -> int:
     t0 = time.time()
     # 🔴 逐次書き出す。30 分級の反復が途中で落ちても、そこまでの n は残る
     #    （落ちたことも行として残るので「黙って n が減る」が起きない）。
-    open(a.out, "w", encoding="utf-8").close()
-    for i in range(1, a.n + 1):
+    if not a.append:
+        open(a.out, "w", encoding="utf-8").close()
+    for i in range(a.start, a.start + a.n):
         ti = time.time()
         got = one_run(i, tmpdir)
         rows += got
         with open(a.out, "a", encoding="utf-8") as fh:
             fh.write("\n".join(got) + "\n")
-        print("  [%2d/%d] %.0fs（累計 %.0fs / 行 %d）"
-              % (i, a.n, time.time() - ti, time.time() - t0, len(rows)), flush=True)
-    print("[GATE-RUNS] n=%d → %s（%d 行 / %.0f 分）"
-          % (a.n, a.out, len(rows), (time.time() - t0) / 60.0))
+        print("  [run%d] %.0fs（累計 %.0fs / 行 %d）"
+              % (i, time.time() - ti, time.time() - t0, len(rows)), flush=True)
+    print("[GATE-RUNS] n=%d（run%d〜run%d）→ %s（%d 行 / %.0f 分）"
+          % (a.n, a.start, a.start + a.n - 1, a.out, len(rows), (time.time() - t0) / 60.0))
     print("  🔴 コマンド（全反復で同一）: %s" % " ".join(RUN_CMD[2:]))
     shutil.rmtree(tmpdir, ignore_errors=True)
     return 0

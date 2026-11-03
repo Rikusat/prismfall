@@ -378,6 +378,8 @@ Ric:「現在の PRISMFALL 試合中 UI を**全て削除**」→ 本版は **4 
 帯（下 15% / 上 12%）は**廃止**。HUD 自身が毎秒出す `[HUD-RECT]`（照準 22×22px / 時計 = 板 + 下 2 行）を
 計器（`xgear_glow_check.py` / `xgear_rift_pixel.py`）が `tools/xgear_hudrect.py` 経由で読む。
 行が無ければ 🔴 停止（黙って帯へ落ちない / docs/13 §12）。合成画像の自己検査は `--no-hud` を明示する。
-陰性対照 = `xgear.HudPixel <秒>`（世界を止めて HUD あり/なしを連続撮影 → 差分が矩形の**外**に 0 画素）
-+ 陽性対照 = `xgear.HudLegacy 1` で同じ撮影（旧 HUD は矩形の外に出る）。実測は REPORT_v195 §1-d。
+陰性対照 = `xgear.HudPixel <秒>`（世界を止め AA/自動露出を切って HUD あり/なし/なし を連続 3 枚撮影 →
+矩形の**外**の差分を**連結成分 ≥16px の数**で判定。画素の引き算は世界の揺らぎ〔1,100〜2,200px/ラン〕に負けた）
++ 床 = `data/gate_floors.json` の `hudpx.comp16`（対照 off−off2 の最大 9 個 / しきい値 20）
++ 陽性対照 = `xgear.HudLegacy 1` で同じ撮影（旧 HUD = 塊 195 個）。実測は REPORT_v195 §1-d。
 ⚪ `xgear_practice_light.py` の「上 55%」は HUD 除外ではなく**ライティングが効く帯の選択**なので据え置き（[F]）。

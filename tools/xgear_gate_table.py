@@ -216,14 +216,29 @@ def v_boot(lines):
         hud = ('🔴 HUD-CFG 行なし（起動直後の値を読めていない）' if not cfg
                else ('HudLegacy=%s（起動直後の実値 / 0 = 撤廃が効いている）' % mh.group(1) if mh
                      else '🔴 HUD-CFG 行はあるが値が読めない'))
-        return True, 'xgear_ready が完走した ｜ %s ｜ %s' % (how, hud)
+        # 🔴 v195 追記 §2: 開始の操作ロックの**解除時刻**も起動行に併記する（[START-HOLD] 解除 t=…）
+        sh = [l for l in lines if '[START-HOLD]' in l]
+        mu = None
+        for l in sh:
+            m2 = re.search(r'解除 t=([\d.]+)s', l)
+            if m2:
+                mu = m2.group(1)
+        if not sh:
+            hold = '🔴 START-HOLD 行なし'
+        elif any('留めない' in l for l in sh):
+            hold = '操作ロックなし（StartHoldSec 0 = 陰性対照）'
+        elif mu:
+            hold = '操作ロック解除 t=%ss' % mu
+        else:
+            hold = '🔴 操作ロックの解除行なし（開始はあるが解けていない）'
+        return True, 'xgear_ready が完走した ｜ %s ｜ %s ｜ %s' % (how, hud, hold)
     return None, '完走も失敗も読めない（ready の出力を --also で渡すこと）'
 
 
 GATES = [
     # 🔴 v141 §3: **筆頭行 = 起動する**。これが無い表は分母が間違っている。
     # 🔴 v195 §1(a): [HUD-CFG]（UE ログ）も拾い、起動行に HudLegacy の実値を併記する
-    dict(key='boot', title='🔴 起動する（筆頭）', find=r'\[READY|\[HUD-CFG\]',
+    dict(key='boot', title='🔴 起動する（筆頭）', find=r'\[READY|\[HUD-CFG\]|\[START-HOLD\]',
          verdict=v_boot),
     dict(key='gearaxis', title='機体の円盤軸', find=r'\[GEARAXIS\]',
          verdict=v_allpass, floor='gearaxis.tilt'),

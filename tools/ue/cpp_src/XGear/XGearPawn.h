@@ -718,6 +718,13 @@ public:
 	// UE 実光学の自己検証用（不具合14 / xgear.ForceAttackSec）: 指定位置に Sec 秒ホールド
 	// （テレポート + 速度ゼロ + 入力無視）。Guardian の windup→執行を確実にフレームへ収めるための治具。
 	void DebugHoldAt(const FVector& Loc, float Sec);
+	// 🔴 v195 追記 §2（Ric 裁定）: 開始演出中は口に留める（操作ロック）。
+	//   機構は DebugHoldAt と同じ変数（DebugHoldTimer = 全入力経路の門）だが、**製品の経路**なので
+	//   名前と記録を分ける（リグの名で製品を駆動しない / docs/39 §0a）。解除の瞬間に [START-HOLD] 解除 を出す。
+	void StartHold(float Sec);
+	bool  bStartHoldArmed = false;
+	float StartHoldSetSec = 0.f;
+	float StartHoldBeginReal = 0.f;
 	// 🔴 v192 §3: 開始演出の注視（案A・確認部屋のみ）。下向きに 2.5s パンして足元を框へ。
 	void StartRiftGaze(float Sec, float PitchDeg)
 	{ RiftGazeT = Sec; RiftGazeTotal = Sec; RiftGazePitchDeg = PitchDeg; }

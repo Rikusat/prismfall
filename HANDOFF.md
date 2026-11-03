@@ -9,7 +9,7 @@
 > 🔴 **現在地（2026-11-03 / v195）**: v63〜v195 の履歴は **`REPORT_v<NNN>.txt`（最新 = `REPORT_v195.txt`）と
 > `RUNBOOK_Ric.md`（実走チェックリスト）** が持つ。本書の v62 系の記述はそれ以前の履歴。
 > v195 = 試合中 HUD の**全撤廃**（照準・時計のみ / `xgear.HudLegacy 1` で戻る / 除外矩形は `[HUD-RECT]`）/
-> 開始の注視カメラ 案A を本試合へ（`xgear.StartRiftCam` 既定 1・40°・9.8s）/
+> 開始の注視カメラ 案A を本試合へ（`xgear.StartRiftCam` 既定 1・40°・9.8s）+ **開始の操作ロック**（`xgear.StartHoldSec` 既定 -1 = 7.2s）/
 > 確認部屋の合格済みボタン 4 件を非表示（`xgear.RoomButtons 1` で戻る）/ C-67 閉じ。
 > 次の着手点 = Ric の v195 実走判定（RUNBOOK V30〜V32・P19）→ 新 HUD（docs/74 §2.5）。
 

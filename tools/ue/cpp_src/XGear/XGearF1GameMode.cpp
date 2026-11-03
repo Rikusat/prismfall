@@ -577,6 +577,13 @@ static FAutoConsoleVariableRef CVarXGearStartRiftCam(
 	TEXT("xgear.StartRiftCam"), GXGearStartRiftCam,
 	TEXT("v195 §2: 開始演出の注視カメラ（案A）。1 = 入れる（既定・本試合と部屋で同じ経路）/ 0 = 無効（陰性対照）"),
 	ECVF_Default);
+// 🔴 v195 追記 §2（Ric 裁定）: 開始演出中は**全機を口に留める**（操作ロック）。操作受付は口が閉じ始める時刻から。
+//   -1 = V134::StartHoldSecDefault（開 + 保持 = 7.2s・既定）/ 0 = 留めない（陰性対照）/ >0 = 秒を明示
+static float GXGearStartHoldSec = -1.f;
+static FAutoConsoleVariableRef CVarXGearStartHoldSec(
+	TEXT("xgear.StartHoldSec"), GXGearStartHoldSec,
+	TEXT("v195 §2: 開始演出の操作ロック秒。-1 = 口が閉じ始めるまで（7.2s・既定）/ 0 = 留めない（陰性対照）/ >0 = 秒"),
+	ECVF_Default);
 static float GXGearStartRiftCamDeg = -1.f;
 static FAutoConsoleVariableRef CVarXGearStartRiftCamDeg(
 	TEXT("xgear.StartRiftCamDeg"), GXGearStartRiftCamDeg,
@@ -6998,6 +7005,23 @@ void AXGearF1GameMode::TickStartRifts(float Dt)
 		}
 		StartRiftPhase = 1;
 		StartRiftPhaseT = 0.f;
+		// 🔴 v195 追記 §2（Ric 裁定）: **全機を口に留める**（操作ロック）。
+		//   部屋で合格を出した条件（自機が留まる）を本試合へ持ち込む = 別の条件で合格を流用しない。
+		//   bot も留める（全機が口から出る画 / 件数は実数 = 増加耐性）。解除は口が閉じ始める時刻。
+		{
+			const float HoldSec = (GXGearStartHoldSec < 0.f) ? V134::StartHoldSecDefault
+			                                                  : GXGearStartHoldSec;
+			if (HoldSec > 0.f)
+			{
+				for (AXGearPawn* G : Gears) { if (G) { G->StartHold(HoldSec); } }
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[START-HOLD] 開始: %d 機を口に留める **%.1fs**（xgear.StartHoldSec=%.1f"
+			            " / -1 = 開 %.1f + 保持 %.1f）%s"),
+			       HoldSec > 0.f ? Gears.Num() : 0, HoldSec, GXGearStartHoldSec,
+			       V134::RiftOpenSec, V134::RiftHoldSec,
+			       HoldSec > 0.f ? TEXT("") : TEXT(" ｜ ⚪ 留めない（陰性対照）"));
+		}
 		// 🔴 v195 §2: **自機の口の添字を開いた瞬間に固定する**。
 		//   v194 までは標本ごとに「最も近い口」を自機の口としていたが、本試合では自機が
 		//   走り去るので 2 標本目以降に**別の機体の口**へ乗り換えていた（v195 実測 #0→#7）。
@@ -8048,11 +8072,8 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 		//   口は足元に開くが、自機が走り去ると距離が 0.8m → 6.0m へ伸び、
 		//   案A を切っても框に入ってしまう（v192 実測）。
 		//   → 演出の尺のあいだ自機を留め、**足元 0.8m のまま**撮れるようにする。
-		if (Me)
-		{
-			Me->DebugHoldAt(Me->GetActorLocation(),
-			                V134::RiftOpenSec + V134::RiftHoldSec + V134::RiftCloseSec + 1.0f);
-		}
+		// 🔴 v195 追記 §2: 留めるのは製品の StartHold（TickStartRifts の中・全機）に一本化。
+		//   ここに DebugHoldAt を置くと部屋だけ別の条件（10.8s・自機のみ）になる（別の条件で合格を流用しない）。
 		TickStartRifts(0.f);   // 同じ tick で開く（押した直後の観測量が動く）
 		// 🔴 v195 §2: 注視カメラ（案A）は TickStartRifts が口を開く行で呼ぶ（本試合と同じ 1 本）。
 		//   v192〜v194 はここにだけ分岐があった = 部屋と試合で別の実装になる入口だったので消した。

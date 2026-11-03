@@ -274,6 +274,23 @@
         "samples": 2,
         "how": "同条件 2 本 + 陰性対照 1 本"
       }
+    },
+    "hudpx.comp16": {
+      "gate": "xgear_hud_pixel",
+      "metric": "HUD あり−なし の差分のうち、[HUD-RECT] の矩形の外にある連結成分（8 近傍・≥16px）の数",
+      "floor": 9,
+      "threshold": 20,
+      "floor_pct_of_threshold": 45.0,
+      "power": 9.75,
+      "note": "🔴 v195 §1-d。画素数の引き算（on−off − off−off2）は世界の揺らぎ（1,100〜2,200 px/ラン）に負けて符号が揺れた（0 と 360）ので、塊の数で判定する。床 = HUD 無し 2 枚（off−off2）の塊の最大。陽性対照（xgear.HudLegacy 1 = 旧 HUD）は 195 個 = しきい値の 9.75 倍",
+      "measured": {
+        "version": "v195",
+        "date": "2026-11-03",
+        "samples": 3,
+        "how": "xgear.HudPixel 12 の off−off2（世界を止め AA/露出を切った連続 2 フレーム）× 3 ラン = 塊 2 / 9 / 3 個 → 最大 9。しきい値は床の約 2 倍"
+      },
+      "negative_control": "measured",
+      "positive_control": "xgear.HudLegacy 1 → 外側の塊 195 個（上位 22,363 / 11,882 px = レーダー・アクション列）"
     }
   }
 }
