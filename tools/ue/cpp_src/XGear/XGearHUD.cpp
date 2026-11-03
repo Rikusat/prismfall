@@ -152,8 +152,22 @@ void AXGearHUD::DrawPlate(const FVector& WorldPos, const FString& Name, const FC
 }
 
 // ================= 左上: 機体ステータス =============================================
+// ══════════ 🔴 v194 §1（docs/74 §2.5 / Ric 裁定）: 試合中 HUD の撤廃 ══════════
+//   撤廃する 4 件 = DrawIdleFwd / DrawMarked / DrawRanking / DrawStatusPanel。
+//   🔴 **残す 2 件** = DrawCrosshair（撤廃すると狙えない）/ DrawSessionBar（時計は光にできない）。
+//   🔴 資産もコードも消さない。**参照を外し、CFG で戻せること**（docs/70）。
+//     `xgear.HudLegacy 1` で 4 件とも元どおり描く（既定 0 = 撤廃後）。
+int32 GXGearHudLegacy = 0;
+static FAutoConsoleVariableRef CVarXGearHudLegacy(
+	TEXT("xgear.HudLegacy"), GXGearHudLegacy,
+	TEXT("v194 §1: 撤廃した試合中 HUD 4 件を戻す。0 = 撤廃（既定）/ 1 = 旧 HUD"),
+	ECVF_Default);
+
 void AXGearHUD::DrawStatusPanel(AXGearPawn* P)
 {
+	// 🔴 v194 §1 撤廃（docs/74 §2.5）: evo 段は機体の見た目で読める（R-3）。HP/RPM は新 HUD のゲージへ
+	//   戻すなら `xgear.HudLegacy 1`。コードは消していない。
+	if (GXGearHudLegacy == 0) { return; }
 	UFont* F = GEngine->GetSmallFont();
 	const float X = UI_Margin, Y = UI_Margin;
 	const float W = UI_StatusW;
@@ -472,6 +486,9 @@ void AXGearHUD::DrawRadar(AXGearPawn* P)
 // ================= 右下: 順位 ========================================================
 void AXGearHUD::DrawRanking(AXGearPawn* P)
 {
+	// 🔴 v194 §1 撤廃（docs/74 §2.5）: 1 位はルナ・マータが示す（docs/72 §3）。2 位以下は docs/74 §2.5 の新 HUD へ
+	//   戻すなら `xgear.HudLegacy 1`。コードは消していない。
+	if (GXGearHudLegacy == 0) { return; }
 	AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld());
 	if (!F1)
 	{
@@ -793,6 +810,9 @@ void AXGearHUD::DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* 
 //   🔴 これは診断表示であり製品 HUD ではない（`xgear.IdleFwdHud 0` で消える）。
 void AXGearHUD::DrawIdleFwd(AXGearPawn* P)
 {
+	// 🔴 v194 §1 撤廃（docs/74 §2.5）: v177 の検収用。製品の情報ではない（撤廃しても失われる情報なし）
+	//   戻すなら `xgear.HudLegacy 1`。コードは消していない。
+	if (GXGearHudLegacy == 0) { return; }
 	extern int32 GXGearIdleFwdHud;
 	if (!P || !Canvas || GXGearIdleFwdHud == 0) { return; }
 	UFont* F = GEngine ? GEngine->GetMediumFont() : nullptr;
@@ -815,6 +835,9 @@ void AXGearHUD::DrawIdleFwd(AXGearPawn* P)
 
 void AXGearHUD::DrawMarked(AXGearPawn* P)
 {
+	// 🔴 v194 §1 撤廃（docs/74 §2.5）: v188 で既に機構を止めている（情報はルナの姿が運ぶ）
+	//   戻すなら `xgear.HudLegacy 1`。コードは消していない。
+	if (GXGearHudLegacy == 0) { return; }
 	if (!P || !P->IsMarked() || !Canvas)
 	{
 		MarkPulseT = 0.f;
