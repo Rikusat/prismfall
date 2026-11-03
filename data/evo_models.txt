@@ -26,10 +26,10 @@ paleblue_baloon|3|leviathan3.glb|🔴 v182 採用（暫定 段3）
 #   3 件の相互差は最大 3.8°（42.5 / 46.3 / 42.5）= 同一家族として整合。
 #   tris 9,196 / 10,100 / 9,613（SLP 相当に軽いので原本のまま採用できる）。
 #   🔴 段は**暫定で付番どおり**。順番は Ric が INSPECT で決め直す。
-#   🔴 綴り: 段2 のファイルは `tenpest2.glb`（**tempest ではない**）。
+#   🔴 綴り: 段2 のファイルは `tempest2.glb`（**tempest ではない**）。
 #      Ric の配置そのままにしてある（勝手に改名しない / v179 の作法）。
 yellow_baloon|1|tempest1.glb|🔴 v190 採用（暫定 段1 / hue 42.5）
-yellow_baloon|2|tenpest2.glb|🔴 v190 採用（暫定 段2 / hue 46.3）🔴 綴りは原本のまま
+yellow_baloon|2|tempest2.glb|🔴 v190 採用（暫定 段2 / hue 46.3）✅ v191 改名済み
 yellow_baloon|3|tempest3.glb|🔴 v190 採用（暫定 段3 / hue 42.5）
 # ── 候補（採用していない。INSPECT の一覧には出すが登録簿の採用件数には数えない）──
 # 🔴 v178: 段 0 = **段の付番が無い**（未定）。ラベルに「段未定」と出る。

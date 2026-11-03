@@ -37,11 +37,14 @@ sys.path.insert(0, os.path.join(REPO, "tools"))
 # 🔴 家族色は**登録簿の色名**から引く。色名→色相は docs/73 §2 の 3 家族のみ。
 #   🔴 家族名で分岐するコードにしない: ここは「名前 → 期待色相」の**表**であり、
 #      4 家族目は 1 行足すだけ（コードは変えない）。
-FAMILY_HUE = {
-    "winered_baloon":  (350.0, 55.0),   # 深紅（期待色相, 許容±）
-    "purple_baloon":   (285.0, 55.0),   # 紫
-    "paleblue_baloon": (205.0, 55.0),   # 淡青
-}
+# 🔴 v191 §2: 自前の表をやめ、**単一の真実源**から引く（§5.28）。
+#   旧実装はここに (色相, 許容 55.0) を持っており、
+#   ① yellow が無い ② 許容 ±55 が緩すぎて purple の 27〜34° を「OK」と言う
+#   の 2 つを同時に起こしていた（= 26° のずれが 4 版放置された理由）。
+import os as _os
+import sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from xgear_gear_keys import FAMILY_HUE_TOL as FAMILY_HUE   # (期待色相, 許容±)
 
 
 def read_glb(path):
