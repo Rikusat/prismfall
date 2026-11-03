@@ -3773,8 +3773,12 @@ void AXGearF1GameMode::TickLunaLeader(float Dt)
 		LunaDeathCensus(TEXT("通時 60s"));
 		LunaReadTable(TEXT("通時 60s"));
 	}
+	// Dt==0 = 確認部屋からの強制評価。出なかったときに**理由を名指しする**（推測で直さない）。
+	const bool bForced = (Dt <= 0.f);
 	if (GXGearLunaMark != 0 || bKingReign)
 	{
+		if (bForced) { UE_LOG(LogTemp, Error, TEXT("[LUNA] 強制評価が戻った: LunaMark=%d 治世=%d"),
+		                      GXGearLunaMark, bKingReign ? 1 : 0); }
 		return;   // 旧挙動（視線で捕捉して執行）/ 王の治世（Luna は退去している）
 	}
 	// 🔴 確認部屋でも**この関数**が標識を付ける（docs/66 §7 / §5.32 = 別経路で湧かせない）。
@@ -3782,6 +3786,9 @@ void AXGearF1GameMode::TickLunaLeader(float Dt)
 	const bool bPracLive = ShellActor && ShellActor->IsPracticeLive();
 	if (SessionRemaining() < 0.f && !bPracLive)
 	{
+		if (bForced) { UE_LOG(LogTemp, Error,
+		                      TEXT("[LUNA] 強制評価が戻った: 残り %.1fs / 部屋 %d"),
+		                      SessionRemaining(), bPracLive ? 1 : 0); }
 		return;
 	}
 	// 🔴 読める距離の計測は**この下の early-return より前**で回す。
@@ -3792,6 +3799,8 @@ void AXGearF1GameMode::TickLunaLeader(float Dt)
 	LunaLeaderT -= Dt;
 	if (LunaLeaderT > 0.f)
 	{
+		if (bForced) { UE_LOG(LogTemp, Error, TEXT("[LUNA] 強制評価が戻った: 間引き %.2fs"),
+		                      LunaLeaderT); }
 		return;
 	}
 	LunaLeaderT = 0.5f;
@@ -3823,6 +3832,8 @@ void AXGearF1GameMode::TickLunaLeader(float Dt)
 	//   出現時刻は docs/72 §3 に記述がない → 「1 位が生まれた瞬間」を採り [Q] で確認する。
 	if (!Best || Best->Score <= 0.f)
 	{
+		if (bForced) { UE_LOG(LogTemp, Error, TEXT("[LUNA] 強制評価が戻った: 1 位 %s %.0f 点"),
+		                      Best ? *Best->GetName() : TEXT("(無し)"), Best ? Best->Score : 0.f); }
 		return;
 	}
 
@@ -7538,42 +7549,92 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 			//   新: **1 位に付く標識**。1 回押すと「1 位にルナが付く」、
 			//       もう 1 回押すと**別の機体を 1 位にして**「ルナが泳いで移る」を作る。
 			//       = Ric が部屋で「付いているか」「入れ替わりが読めるか」を両方見られる。
-			AXGearPawn* Lead = nullptr;
+			// 🔴 **「1 位」を部屋側で定義し直さない**（§5.28 = 真実源を二重に持たない）。
+			//   初版は部屋で独自に最高得点を探し、製品 TickLunaLeader とは
+			//   **別の答え**を出していた（実測: 部屋 = XGearPawn_4 45 点 /
+			//   製品 = XGearPawn_0 0 点）。差は `bSessionFrozen` —
+			//   部屋では試合側の機体が凍結されており、製品はそれを 1 位に数えない。
+			//   結果、ボタンは「1 位は 45 点の誰某」と表示しながら**何も出さなかった**
+			//   （v188 のゲートが「押して出る」で不合格を出した = 計器が仕事をした）。
+			//   → 部屋は**候補を作る**だけにし、1 位の判定は製品に任せて**読み返す**。
+			TArray<AXGearPawn*> Cand;   // 製品が 1 位候補に数えるもの（= 生存かつ非凍結）
 			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 			{
-				if (*It && !It->IsDying() && (!Lead || It->Score > Lead->Score)) { Lead = *It; }
+				if (*It && !It->IsDying() && !It->bSessionFrozen) { Cand.Add(*It); }
 			}
+			AXGearPawn* Prev = LunaLeader.Get();
 			if (PracLunaPress++ % 2 == 1)
 			{
-				// 1 位を**他の機体へ渡す**（スコアを動かすのは部屋の中だけ = 経済に触らない）
+				// 1 位を**他の機体へ渡す**（得点を動かすのは部屋の中だけ = 経済に触らない）
 				AXGearPawn* Other = nullptr;
-				for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+				for (AXGearPawn* C : Cand)
 				{
-					if (*It && *It != Lead && !It->IsDying()) { Other = *It; break; }
+					if (C != Prev) { Other = C; break; }
 				}
-				if (Other && Lead)
+				// 🔴 部屋は試合側の機体が凍結されているので、候補が自機 1 機しか居ない
+				//   （実測「候補 1 機」）= このままでは**入れ替わりを部屋で判定できない**。
+				//   → 凍結された 1 機を**相手役として解凍する**（部屋の中だけの操作）。
+				//     凍結を外すのは「候補に入れる」ためで、1 位の判定規則は変えていない。
+				if (!Other)
 				{
-					Other->Score = Lead->Score + 50;
+					for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+					{
+						if (*It && *It != Prev && !It->IsDying() && It->bSessionFrozen)
+						{
+							It->bSessionFrozen = false;
+							Other = *It;
+							UE_LOG(LogTemp, Warning,
+							       TEXT("[PRACTICE] 相手役に %s を解凍した"
+							            "（部屋では試合側が凍結 = 候補が自機だけになるため）"),
+							       *Other->GetName());
+							break;
+						}
+					}
+				}
+				if (Other && Prev)
+				{
+					Other->Score = Prev->Score + 50.f;
 					UE_LOG(LogTemp, Warning,
-					       TEXT("[PRACTICE] 🔴 1 位を入れ替えた: %s(%.0f 点) → **%s(%.0f 点)**"
+					       TEXT("[PRACTICE] 1 位を入れ替えます: %s(%.0f 点) → **%s(%.0f 点)**"
 					            " — ルナが泳いで移るのを見てください（消えて湧き直したら不合格）"),
-					       *Lead->GetName(), Lead->Score, *Other->GetName(), Other->Score);
+					       *Prev->GetName(), Prev->Score, *Other->GetName(), Other->Score);
 				}
 				else
 				{
 					// 🔴 空振りを合格にしない（docs/56 類型 D）
 					UE_LOG(LogTemp, Error,
-					       TEXT("[PRACTICE] 🔴 入れ替え相手が居ない（部屋に自機以外の機体が 0）"
-					            " → **入れ替わりは判定できません**。bot を出してから押してください"));
+					       TEXT("[PRACTICE] 🔴 入れ替え相手が居ない（非凍結の機体が %d 機）"
+					            " → **入れ替わりは判定できません**"), Cand.Num());
 				}
+			}
+			else if (Me && Me->Score <= 0.f)
+			{
+				// 🔴 部屋は得点 0 で始まる = 製品の目には「1 位が居ない」。
+				//   押しても何も出ないので、まず**1 位を作る**（自機に与える）。
+				Me->Score = 100.f;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[PRACTICE] 部屋は全員 0 点なので自機を 100 点にした"
+				            "（1 位が居ないと標識は付かない = 仕様どおり）"));
+			}
+			// 🔴 押したその場で出す。ただし**別経路で湧かせない**（§5.32）:
+			//   Summon を直に呼ばず、製品の TickLunaLeader を**今すぐ**評価させる。
+			//   ボタンの観測量（AXGearLunaMater の個数）は押した直後に測られるので、
+			//   0.5s の間引きを待つと「押して何も起きない」と判定される。
+			LunaLeaderT = 0.f;
+			TickLunaLeader(0.f);
+			// 🔴 表示は**製品が決めた 1 位**を読み返す（自前の答えを表示しない）
+			if (AXGearPawn* Now = LunaLeader.Get())
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[PRACTICE] ルナ・マータ = **1 位の標識**（執行しない / docs/72 §3）｜"
+				            "いまの 1 位 = %s（%.0f 点 / 候補 %d 機）｜"
+				            "もう 1 度押すと 1 位が入れ替わります"),
+				       *Now->GetName(), Now->Score, Cand.Num());
 			}
 			else
 			{
-				// 標識は TickLunaLeader が 0.5s 以内に 1 位へ付ける（別経路で湧かせない）
-				UE_LOG(LogTemp, Warning,
-				       TEXT("[PRACTICE] ルナ・マータ = **1 位の標識**（執行しない / docs/72 §3）｜"
-				            "いまの 1 位 = %s（%.0f 点）｜もう 1 度押すと 1 位が入れ替わります"),
-				       Lead ? *Lead->GetName() : TEXT("(無し)"), Lead ? Lead->Score : 0.f);
+				UE_LOG(LogTemp, Error,
+				       TEXT("[PRACTICE] 🔴 標識が付かなかった（候補 %d 機）"), Cand.Num());
 			}
 			LunaDeathCensus(TEXT("確認部屋"));
 			LunaReadTable(TEXT("確認部屋"));
