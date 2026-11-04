@@ -1,0 +1,300 @@
+run1|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run1|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run1|spawn|#1|x=-132.0|y=-7.1|z=1.5|board=✅
+run1|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run1|s3|XGearPawn_5|1
+run1|take|#1|XGearPawn_5|1|3|x=-132.0|y=-7.1|board=✅
+run1|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run1|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run1|spawn|#2|x=-65.0|y=-108.0|z=1.5|board=✅
+run1|s3|XGearPawn_8|1
+run1|take|#2|XGearPawn_8|1|3|x=-65.0|y=-108.0|board=✅
+run1|sum|t=105|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run1|sum|t=135|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run1|spawn|#3|x=65.0|y=132.0|z=1.5|board=✅
+run1|sum|t=165|spawn=3|take=2|s3=2|1:1 ✅|board=2/2
+run2|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run2|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run2|spawn|#1|x=-132.0|y=-7.1|z=1.5|board=✅
+run2|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run2|sum|t=45|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run2|sum|t=75|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run2|sum|t=105|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run2|sum|t=135|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run2|s3|XGearPawn_5|2
+run2|take|#1|XGearPawn_5|2|3|x=-132.0|y=-7.1|board=✅
+run2|sum|t=165|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run3|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run3|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run3|spawn|#1|x=-65.0|y=-108.0|z=1.5|board=✅
+run3|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run3|s3|XGearPawn_5|1
+run3|take|#1|XGearPawn_5|1|3|x=-65.0|y=-108.0|board=✅
+run3|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run3|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run3|spawn|#2|x=-132.0|y=-7.1|z=1.5|board=✅
+run3|s3|XGearPawn_6|2
+run3|take|#2|XGearPawn_6|2|3|x=-132.0|y=-7.1|board=✅
+run3|sum|t=105|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run3|sum|t=135|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run3|spawn|#3|x=-65.0|y=-108.0|z=1.5|board=✅
+run3|s3|XGearPawn_8|2
+run3|take|#3|XGearPawn_8|2|3|x=-65.0|y=-108.0|board=✅
+run3|sum|t=165|spawn=3|take=3|s3=3|1:1 ✅|board=3/3
+run4|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run4|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run4|spawn|#1|x=-132.0|y=-7.1|z=1.5|board=✅
+run4|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run4|s3|XGearPawn_5|1
+run4|take|#1|XGearPawn_5|1|3|x=-132.0|y=-7.1|board=✅
+run4|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run4|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run4|spawn|#2|x=-75.8|y=106.6|z=1.5|board=✅
+run4|sum|t=105|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run4|sum|t=135|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run4|sum|t=165|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run5|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run5|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run5|spawn|#1|x=82.4|y=-129.7|z=1.5|board=✅
+run5|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run5|s3|XGearPawn_7|1
+run5|take|#1|XGearPawn_7|1|3|x=82.4|y=-129.7|board=✅
+run5|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run5|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run5|spawn|#2|x=108.0|y=7.1|z=1.5|board=✅
+run5|sum|t=105|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run5|s3|XGearPawn_4|1
+run5|take|#2|XGearPawn_4|1|3|x=108.0|y=7.1|board=✅
+run5|sum|t=135|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run5|sum|t=165|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run5|spawn|#3|x=82.4|y=-129.7|z=1.5|board=✅
+run6|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run6|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run6|spawn|#1|x=-132.0|y=-7.1|z=1.5|board=✅
+run6|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run6|s3|XGearPawn_5|1
+run6|take|#1|XGearPawn_5|1|3|x=-132.0|y=-7.1|board=✅
+run6|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run6|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run6|spawn|#2|x=108.0|y=7.1|z=1.5|board=✅
+run6|sum|t=105|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run6|s3|XGearPawn_8|2
+run6|take|#2|XGearPawn_8|2|3|x=108.0|y=7.1|board=✅
+run6|sum|t=135|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run6|sum|t=165|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run6|spawn|#3|x=-75.8|y=106.6|z=1.5|board=✅
+run7|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run7|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run7|spawn|#1|x=108.0|y=7.1|z=1.5|board=✅
+run7|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run7|s3|XGearPawn_8|1
+run7|take|#1|XGearPawn_8|1|3|x=108.0|y=7.1|board=✅
+run7|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run7|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run7|spawn|#2|x=-65.0|y=-108.0|z=1.5|board=✅
+run7|s3|XGearPawn_6|1
+run7|take|#2|XGearPawn_6|1|3|x=-65.0|y=-108.0|board=✅
+run7|sum|t=105|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run7|sum|t=135|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run7|spawn|#3|x=-75.8|y=106.6|z=1.5|board=✅
+run7|sum|t=165|spawn=3|take=2|s3=2|1:1 ✅|board=2/2
+run8|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run8|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run8|spawn|#1|x=-132.0|y=-7.1|z=1.5|board=✅
+run8|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run8|s3|XGearPawn_6|1
+run8|take|#1|XGearPawn_6|1|3|x=-132.0|y=-7.1|board=✅
+run8|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run8|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run8|spawn|#2|x=-65.0|y=-108.0|z=1.5|board=✅
+run8|s3|XGearPawn_5|1
+run8|take|#2|XGearPawn_5|1|3|x=-65.0|y=-108.0|board=✅
+run8|sum|t=105|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run8|sum|t=135|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run8|spawn|#3|x=-75.8|y=106.6|z=1.5|board=✅
+run8|sum|t=165|spawn=3|take=2|s3=2|1:1 ✅|board=2/2
+run9|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run9|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run9|spawn|#1|x=-132.0|y=-7.1|z=1.5|board=✅
+run9|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run9|s3|XGearPawn_5|1
+run9|take|#1|XGearPawn_5|1|3|x=-132.0|y=-7.1|board=✅
+run9|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run9|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run9|spawn|#2|x=82.4|y=-129.7|z=1.5|board=✅
+run9|s3|XGearPawn_0|1
+run9|take|#2|XGearPawn_0|1|3|x=82.4|y=-129.7|board=✅
+run9|sum|t=105|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run9|sum|t=135|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run9|spawn|#3|x=-75.8|y=106.6|z=1.5|board=✅
+run9|sum|t=165|spawn=3|take=2|s3=2|1:1 ✅|board=2/2
+run10|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run10|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run10|spawn|#1|x=-132.0|y=-7.1|z=1.5|board=✅
+run10|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run10|s3|XGearPawn_6|1
+run10|take|#1|XGearPawn_6|1|3|x=-132.0|y=-7.1|board=✅
+run10|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run10|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run10|spawn|#2|x=65.0|y=132.0|z=1.5|board=✅
+run10|sum|t=105|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run10|sum|t=135|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run10|sum|t=165|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run11|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run11|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run11|spawn|#1|x=108.0|y=7.1|z=1.5|board=✅
+run11|s3|XGearPawn_8|1
+run11|take|#1|XGearPawn_8|1|3|x=108.0|y=7.1|board=✅
+run11|sum|t=15|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run11|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run11|spawn|#2|x=82.4|y=-129.7|z=1.5|board=✅
+run11|sum|t=75|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run11|sum|t=105|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run11|sum|t=135|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run11|s3|XGearPawn_6|2
+run11|take|#2|XGearPawn_6|2|3|x=82.4|y=-129.7|board=✅
+run11|sum|t=165|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run12|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run12|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run12|spawn|#1|x=-132.0|y=-7.1|z=1.5|board=✅
+run12|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run12|s3|XGearPawn_6|1
+run12|take|#1|XGearPawn_6|1|3|x=-132.0|y=-7.1|board=✅
+run12|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run12|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run12|spawn|#2|x=82.4|y=-129.7|z=1.5|board=✅
+run12|sum|t=105|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run12|s3|XGearPawn_7|2
+run12|take|#2|XGearPawn_7|2|3|x=82.4|y=-129.7|board=✅
+run12|sum|t=135|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run12|sum|t=165|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run12|spawn|#3|x=108.0|y=7.1|z=1.5|board=✅
+run13|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run13|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run13|spawn|#1|x=82.4|y=-129.7|z=1.5|board=✅
+run13|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run13|s3|XGearPawn_7|1
+run13|take|#1|XGearPawn_7|1|3|x=82.4|y=-129.7|board=✅
+run13|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run13|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run13|spawn|#2|x=-75.8|y=106.6|z=1.5|board=✅
+run13|sum|t=105|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run13|sum|t=135|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run13|sum|t=165|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run14|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run14|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run14|spawn|#1|x=-75.8|y=106.6|z=1.5|board=✅
+run14|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run14|sum|t=45|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run14|s3|XGearPawn_3|1
+run14|take|#1|XGearPawn_3|1|3|x=-75.8|y=106.6|board=✅
+run14|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run14|sum|t=105|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run14|spawn|#2|x=65.0|y=132.0|z=1.5|board=✅
+run14|sum|t=135|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run14|sum|t=165|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run15|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run15|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run15|spawn|#1|x=-132.0|y=-7.1|z=1.5|board=✅
+run15|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run15|sum|t=45|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run15|sum|t=75|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run15|sum|t=105|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run15|sum|t=135|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run15|sum|t=165|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run16|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run16|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run16|spawn|#1|x=-75.8|y=106.6|z=1.5|board=✅
+run16|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run16|s3|XGearPawn_3|1
+run16|take|#1|XGearPawn_3|1|3|x=-75.8|y=106.6|board=✅
+run16|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run16|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run16|spawn|#2|x=65.0|y=132.0|z=1.5|board=✅
+run16|sum|t=105|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run16|sum|t=135|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run16|sum|t=165|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run17|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run17|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run17|spawn|#1|x=108.0|y=7.1|z=1.5|board=✅
+run17|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run17|s3|XGearPawn_8|1
+run17|take|#1|XGearPawn_8|1|3|x=108.0|y=7.1|board=✅
+run17|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run17|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run17|spawn|#2|x=-132.0|y=-7.1|z=1.5|board=✅
+run17|sum|t=105|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run17|sum|t=135|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run17|s3|XGearPawn_2|1
+run17|take|#2|XGearPawn_2|1|3|x=-132.0|y=-7.1|board=✅
+run17|sum|t=165|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run18|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run18|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run18|spawn|#1|x=-132.0|y=-7.1|z=1.5|board=✅
+run18|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run18|s3|XGearPawn_6|1
+run18|take|#1|XGearPawn_6|1|3|x=-132.0|y=-7.1|board=✅
+run18|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run18|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run18|spawn|#2|x=-75.8|y=106.6|z=1.5|board=✅
+run18|sum|t=105|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run18|sum|t=135|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run18|sum|t=165|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run19|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run19|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run19|spawn|#1|x=-65.0|y=-108.0|z=1.5|board=✅
+run19|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run19|s3|XGearPawn_6|1
+run19|take|#1|XGearPawn_6|1|3|x=-65.0|y=-108.0|board=✅
+run19|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run19|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run19|spawn|#2|x=-75.8|y=106.6|z=1.5|board=✅
+run19|sum|t=105|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run19|sum|t=135|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run19|sum|t=165|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run20|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run20|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run20|spawn|#1|x=82.4|y=-129.7|z=1.5|board=✅
+run20|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run20|sum|t=45|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run20|s3|XGearPawn_7|1
+run20|take|#1|XGearPawn_7|1|3|x=82.4|y=-129.7|board=✅
+run20|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run20|sum|t=105|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run20|spawn|#2|x=65.0|y=132.0|z=1.5|board=✅
+run20|sum|t=135|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run20|sum|t=165|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run21|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run21|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run21|spawn|#1|x=-132.0|y=-7.1|z=1.5|board=✅
+run21|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run21|s3|XGearPawn_6|1
+run21|take|#1|XGearPawn_6|1|3|x=-132.0|y=-7.1|board=✅
+run21|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run21|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run21|spawn|#2|x=82.4|y=-129.7|z=1.5|board=✅
+run21|sum|t=105|spawn=2|take=1|s3=1|1:1 ✅|board=1/1
+run21|s3|XGearPawn_4|2
+run21|take|#2|XGearPawn_4|2|3|x=82.4|y=-129.7|board=✅
+run21|sum|t=135|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run21|sum|t=165|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run21|spawn|#3|x=-65.0|y=-108.0|z=1.5|board=✅
+run21|s3|XGearPawn_7|2
+run21|take|#3|XGearPawn_7|2|3|x=-65.0|y=-108.0|board=✅
+run22|cfg|Relic=1 RespawnSec=60 F1Towers=1 EvoGlowMul=0
+run22|slot|RELIC_01_ai.RELIC_01_ai|✅|✅
+run22|spawn|#1|x=-132.0|y=-7.1|z=1.5|board=✅
+run22|sum|t=15|spawn=1|take=0|s3=0|1:1 ✅|board=0/0
+run22|s3|XGearPawn_5|1
+run22|take|#1|XGearPawn_5|1|3|x=-132.0|y=-7.1|board=✅
+run22|sum|t=45|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run22|sum|t=75|spawn=1|take=1|s3=1|1:1 ✅|board=1/1
+run22|spawn|#2|x=-65.0|y=-108.0|z=1.5|board=✅
+run22|s3|XGearPawn_6|2
+run22|take|#2|XGearPawn_6|2|3|x=-65.0|y=-108.0|board=✅
+run22|sum|t=105|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run22|sum|t=135|spawn=2|take=2|s3=2|1:1 ✅|board=2/2
+run22|spawn|#3|x=82.4|y=-129.7|z=1.5|board=✅
+run22|sum|t=165|spawn=3|take=2|s3=2|1:1 ✅|board=2/2
+run22|s3|XGearPawn_2|2
+run22|take|#3|XGearPawn_2|2|3|x=82.4|y=-129.7|board=✅
