@@ -200,3 +200,26 @@ docs/73 以降の実装で「段は復活しても維持」。しかし今回の
 | v193 | §2.2 生存ゲージ + §2.4 光量(段で輝度)+ 確認部屋で段を呼ぶ |
 | v194 | §2.1 RELIC の物体と効能(色の裁定後) |
 | v195 | §2.3 効能(ブースト・ふっとばし)+ EVOFLAT の境界 |
+
+---
+
+## 9. 🔴 実装記録（v197 = §2.2 生存ゲージ + §2.4 光量 + §4.3 の棚卸し / CC）
+
+- **§2.2 生存ゲージ** = `EvoGaugeSec`（秒換算の 1 本）。入口 3 つ: **生存** 1s = 1（試合中・生きている間だけ。確認部屋 / INSPECT / 終了後は溜めない）
+  / **破片** 1 unit = `xgear.EvoGaugeDebrisSec`（暫定 20）/ **RELIC** = `AXGearPawn::GrantRelic()`（即・段 3 = ゲージを段 3 の閾値へ。物体・出現・拾得は次版 = 入口だけ）。
+  閾値 `xgear.EvoGaugeSec2` **90** / `xgear.EvoGaugeSec3` **180**（暫定・Ric が体感で決める）。段の書き手 = `SetEvoStage()`（`[EVO-GAUGE]` 行）。
+  v196 までの「破片の個数で段（3 / 5 個）」「執行で段 1」「respawn（ApplyProfile）で段 1」は `xgear.EvoGaugeOn 0` で戻る。
+- **§4.4 執行** = `xgear.EvoDeathRule` **0 = a**（ゲージ 0・段は維持・既定 = ディレクターの読み）/ 1 = b（段 −1）/ 2 = c（段 1）。
+  respawn の ApplyProfile は段を触らない（規則が決める）。陰性対照 = `xgear.EvoKillTest <s>`（bot 1 機だけ執行経路で殺す → その機だけ 0 に戻る）。
+- **§2.4 光量** = `xgear.EvoGlow1/2/3`（暫定 **1.0 / 1.6 / 2.5**）。機体のエミッシブ（`GearEmissiveMul` の書き手 3 箇所 = 初期 / TickV77 / TickStealth）と
+  足元の光だまり（UnderGlow）に同じ倍率。**色相には触らない**（テクスチャ・マスク不変 = `xgear_family_hue.py` 15/15 OK）。
+  🔴 実測の所見（REPORT_v197 §3）: 段 1 が既に飽和域（基準 ×12）なので上方向の倍率は画素に出にくい。読ませるなら段 1 に余白を作る（例 0.4 / 0.7 / 1.0）= [F]（C-74）。
+- **§4.3 pt 由来の自己強化の棚卸し**（`[EVO-CENSUS]` 行）: 発光 = TickV77 / TickStealth の 2 箇所が hoard(pt) を掛けていた → **外した**（既定 `xgear.HoardGlow 0` / docs/70 §7）。
+  ブースト持続を pt から導く経路は**無し**。⚪ ただし **累計 pt → 速度（`KsSpeedMul` = docs/63 §6）/ 連射（`KsBurstShots`）は残っている**
+  = 「自己強化は一切ありません」に照らして外す対象かは **[F]**（C-75・本版は触っていない）。
+- **表示（暫定）** = 左下に段 / ゲージ秒 / 次の段までの秒 + 細いバー（`AXGearHUD::DrawEvoGaugeProv` / `[HUD-RECT]` の 3 件目「EVOゲージ(暫定)」）。
+  HUD 撤廃の作法（照準・時計）に足した暫定 1 件。新 HUD（§2.5）の版で作り直す。
+- **着せ替え**: EVO を着ている機体（確認部屋 / INSPECT / リグ）は段に合わせて同じ家族の段 N モデルへ（登録簿 `data/evo_models.txt`）。
+  本試合の 9 機は許可制（docs/73 §5）のため着せない = **発光だけが段を運ぶ**。
+- 計測（n=22）= `tools/xgear_evo_gauge_runs.py`（正典 F-2 の試合 200s × 22 / bot の段 3 到達秒の分布 / 執行で 0 に戻った回数）。
+
