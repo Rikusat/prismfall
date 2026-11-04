@@ -495,6 +495,8 @@ private:
 	float PracLogT = 0.f;
 	void LogF1Grid();           // 🔴 v197 §1b census: F-1 の走行面を実トレースで格子標本（[F1-GRID]）
 	float StallSumT = 5.f;      // 🔴 v197 §1b: [STALL] 集計（30s ごと）
+	float EvoSumT = 10.f;       // 🔴 v197 §2: [EVO-GAUGE] 集計（30s ごと）
+	bool bEvoKillDone = false;  // 🔴 v197 §2 リグ: xgear.EvoKillTest（1 回だけ）
 	bool  bPracSetupDone = false;
 	float PracGaitT = 0.f;
 	float PracPrevYaw = 0.f;

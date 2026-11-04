@@ -43,6 +43,13 @@ pt 獲得が 0 回だった。
     列が窓の 22% を覆ってセル1/3 の左側のクリックはキルストリークを発動していた（マッシュ）。二重に持たない
   - 旧ステージは幕1 の暗さ（`xgear.PracticeT 0`）だと地形が黒い（VSlice / V0）。`--practice-t 300` / `xgear.PracticeT 300` で明るくなる（v196 実測）
   - 検証リグ: `xgear.StageEntryTest <s>` + `xgear.StageEntryIdx <n>`（STAGE_SELECT のボタンを実クリック）/ `xgear.ShellEscTest <s>`（Esc 相当）。`ready --practice` は先頭の F-2 を押す
+  - 🔴 **v197 §1（Ric 不合格 = 縦切り V1 / v0 で「真上固定」のカメラ）**: census `[PRAC-CAM]`（入室 +1s / +3s に pitch・自機との距離・候補 (a)(b)(c) を同じ行で）。
+    真因 = **(b) HandlingV2 の自動判定が F1 / Handling / F2 だけ ON** → 旧マップでは UpdateCameraV2（チェイスカメラ）が一度も走らず、SpringArm が構築時の **-65° / 9m / 制御回転追従**のまま
+    （陰性対照 `xgear.PracStageSameCam 0` で実測 pitch -65.0° / 距離 9.00m / HandlingV2=0）。(a) カメラアクタ 0 体・視点 = 自機 / (c) 同じ AXGearPawn（SpringArm / Camera あり）。
+    直し = 旧マップに例外を書かず「**ステージ選択で開いた世界は同じ経路**」（`XGearPracStageOpened()` → HandlingV2 ON = VisualV8 と同じ規則・§5.28）。4 ステージとも入室 +3s で **pitch -1.0°**（F-2 と同値）。
+  - 🔴 **v197 §1 明るさ（v196 [F] の Ric 裁定）**: `data/stages.txt` の **6 列目 `light`** = 入室時の `xgear.PracticeT`（VSlice / V0 = 300 / F-2 / F-1 = 空 = 0 = 幕1 の暗さ）。
+    **入室のたびに書く**（明るい旧ステージから F-2 へ戻っても F-2 は幕1 のまま）。CFG `xgear.PracStageLightT`（-1 = 登録簿に従う / 0 以上 = 全ステージを上書き）。`[PRAC-LIGHT]` 行が読み戻しを出す。
+    実測（右半分の平均輝度）: VSlice T=0 で 1.7〜11 → T=300 で 142〜147 / V0 147〜151。⚪ F-1 も T=0 では 0.8〜2.6（裁定は「F-2 / F-1 は既定のまま」なので触っていない = [F]）。
 
 ---
 

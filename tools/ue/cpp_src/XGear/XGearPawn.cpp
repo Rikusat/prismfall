@@ -107,6 +107,57 @@ static FAutoConsoleVariableRef CVarXGearRpmInterpSpeed(
 	TEXT("Client-side RPMn display interpolation speed"));
 
 // v7.0: ハンドリング v2 / 無人スモーク（A-3）
+// ══════ 🔴 v197 §2: 生存ゲージ（docs/74 §2.2）══════
+int32 GXGearEvoGaugeOn = 1;
+static FAutoConsoleVariableRef CVarXGearEvoGaugeOn(
+	TEXT("xgear.EvoGaugeOn"), GXGearEvoGaugeOn,
+	TEXT("v197 §2: 1 = 生存ゲージが段の唯一の入口（既定）/ 0 = v196 まで（破片の個数で段・執行で段 1）"));
+float GXGearEvoGaugeSec2 = 90.f;
+static FAutoConsoleVariableRef CVarXGearEvoGaugeSec2(
+	TEXT("xgear.EvoGaugeSec2"), GXGearEvoGaugeSec2,
+	TEXT("v197 §2: 段 2 までのゲージ[秒換算]（暫定 90 / Ric が体感で決める）"));
+float GXGearEvoGaugeSec3 = 180.f;
+static FAutoConsoleVariableRef CVarXGearEvoGaugeSec3(
+	TEXT("xgear.EvoGaugeSec3"), GXGearEvoGaugeSec3,
+	TEXT("v197 §2: 段 3 までのゲージ[秒換算]（暫定 180）"));
+float GXGearEvoGaugeDebrisSec = 20.f;
+static FAutoConsoleVariableRef CVarXGearEvoGaugeDebrisSec(
+	TEXT("xgear.EvoGaugeDebrisSec"), GXGearEvoGaugeDebrisSec,
+	TEXT("v197 §2: 破片 1 個（1 unit）= ゲージ何秒ぶんか（暫定 20）"));
+int32 GXGearEvoDeathRule = 0;
+static FAutoConsoleVariableRef CVarXGearEvoDeathRule(
+	TEXT("xgear.EvoDeathRule"), GXGearEvoDeathRule,
+	TEXT("v197 §2: 執行されたら 0 = a ゲージ 0・段は維持（既定・docs/74 §4.4）/ 1 = b 段 −1 / 2 = c 段 1"));
+float GXGearEvoKillTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearEvoKillTest(
+	TEXT("xgear.EvoKillTest"), GXGearEvoKillTest,
+	TEXT("v197 §2 リグ: この秒に bot 1 機を執行経路で殺す（ゲージが 0 に戻る / 他の bot は戻らない = 陰性対照）"));
+// ══════ 🔴 v197 §3: 光量 = 段（docs/74 §2.4）— 輝度の倍率だけ。色相は触らない ══════
+float GXGearEvoGlow1 = 1.0f, GXGearEvoGlow2 = 1.6f, GXGearEvoGlow3 = 2.5f;
+static FAutoConsoleVariableRef CVarXGearEvoGlow1(TEXT("xgear.EvoGlow1"), GXGearEvoGlow1,
+	TEXT("v197 §3: 段 1 の発光倍率（暫定 1.0）"));
+static FAutoConsoleVariableRef CVarXGearEvoGlow2(TEXT("xgear.EvoGlow2"), GXGearEvoGlow2,
+	TEXT("v197 §3: 段 2 の発光倍率（暫定 1.6 / 陰性対照 = 1.0）"));
+static FAutoConsoleVariableRef CVarXGearEvoGlow3(TEXT("xgear.EvoGlow3"), GXGearEvoGlow3,
+	TEXT("v197 §3: 段 3 の発光倍率（暫定 2.5 / 陰性対照 = 1.0）"));
+// 🔴 v197 §3（docs/74 §4.3「自己強化は一切ありません」）: v78〜v196 の **pt 由来の発光（hoard）** を外す。
+//   発光を動かす真実源は段のみ。戻す = xgear.HoardGlow 1（docs/70 §7）。
+int32 GXGearHoardGlow = 0;
+static FAutoConsoleVariableRef CVarXGearHoardGlow(
+	TEXT("xgear.HoardGlow"), GXGearHoardGlow,
+	TEXT("v197 §3: 0 = pt 由来の発光（溜め込み hoard）を外す（既定・docs/74 §4.3）/ 1 = v196 までの挙動"));
+// 🔴 v197 §3 計測: INSPECT のカメラ距離（0 = 既定 = 3.2m × 段の後退 / >0 = この距離[m] に固定 = 同一框・距離の系列）
+float GXGearInspectArmM = 0.f;
+static FAutoConsoleVariableRef CVarXGearInspectArmM(
+	TEXT("xgear.InspectArmM"), GXGearInspectArmM,
+	TEXT("v197 §3: INSPECT のカメラのアーム長[m]（0 = 既定 / >0 = 固定。段 1/2/3 を同一框で並べる・距離の系列を撮る）"));
+static TAutoConsoleVariable<FString> CVarXGearInspectArmSeq(
+	TEXT("xgear.InspectArmSeq"), TEXT(""),
+	TEXT("v197 §3: INSPECT のアーム長の系列[m]（例 \"3.2;8;16;32\"）。空 = 使わない。xgear.InspectArmStepSec ごとに次へ"));
+float GXGearInspectArmStepSec = 5.f;
+static FAutoConsoleVariableRef CVarXGearInspectArmStepSec(
+	TEXT("xgear.InspectArmStepSec"), GXGearInspectArmStepSec,
+	TEXT("v197 §3: xgear.InspectArmSeq の 1 段の秒数（既定 5）"));
 static int32 GXGearHandlingV2 = -1;   // -1=auto（F1 のみ on） 0=off 1=on
 static FAutoConsoleVariableRef CVarXGearHandlingV2(
 	TEXT("xgear.HandlingV2"), GXGearHandlingV2,
@@ -1741,13 +1792,17 @@ void AXGearPawn::BeginPlay()
 			bEvoCensusLogged = true;
 			using namespace XGearTuning;
 			UE_LOG(LogTemp, Warning,
-			       TEXT("[EVO-CENSUS] 段の書き手: ① GrantOrbUnits（破片 → OrbCount が %d / %d 個で段+1 = **個数**で進む）"
-			            " ② ExecuteKill → ResetEvolution（**段 1 + OrbCount 0** = 執行で段も進み具合も全部失う）"
-			            " ③ ApplyProfile（段 1）④ INSPECT / リグ（EvoStage 直書き）｜ 🔴 生存時間の入口 = **無し** ｜ 🔴 RELIC の入口 = **無し**"
-			            " ｜ 発光の書き手: GearEmissiveMul = 基準 %.1f × 機体係数 × **hoard(pt) 1+%.2f×K**（TickV77 / TickStealth の 2 箇所 = docs/74 §4.3 の pt 由来）"
-			            " ｜ 段による発光倍率 = **無し** ｜ カメラのアーム = 3.2m × (1 + %.2f × (段−1))（段で後退する）"),
+			       TEXT("[EVO-CENSUS] v196 までの段の書き手: ① GrantOrbUnits（破片 → OrbCount が %d / %d 個で段+1 = 個数）"
+			            " ② ExecuteKill → ResetEvolution（段 1 + OrbCount 0）③ ApplyProfile（respawn でも段 1）④ INSPECT / リグ（直書き）"
+			            " ｜ 生存時間の入口 = 無し ｜ RELIC の入口 = 無し ｜ 発光の書き手 = 基準 %.1f × 機体係数 × hoard(pt) 1+%.2f×K（TickV77 / TickStealth）"
+			            " ｜ 段の発光倍率 = 無し ｜ カメラのアーム = 3.2m × (1 + %.2f × (段−1)) ‖ 🔴 v197 の配線: xgear.EvoGaugeOn=%d"
+			            "（ゲージ 1 本: 生存 1s=1 / 破片 1 個=%.0fs / RELIC=段 3 ｜ 段 2=%.0fs 段 3=%.0fs ｜ 執行の規則=%d）"
+			            " ｜ 発光 = 段 ×%.2f/%.2f/%.2f ｜ hoard(pt)=%s"),
 			       ORB_ToEvo2, ORB_ToEvo3, GXGearGearEmissiveMul,
-			       (GXGearHoardAdd >= 0.f) ? GXGearHoardAdd : V78::HoardEmissiveAdd, CAM_ArmEvo);
+			       (GXGearHoardAdd >= 0.f) ? GXGearHoardAdd : V78::HoardEmissiveAdd, CAM_ArmEvo,
+			       GXGearEvoGaugeOn, GXGearEvoGaugeDebrisSec, GXGearEvoGaugeSec2, GXGearEvoGaugeSec3, GXGearEvoDeathRule,
+			       GXGearEvoGlow1, GXGearEvoGlow2, GXGearEvoGlow3,
+			       GXGearHoardGlow ? TEXT("戻している（xgear.HoardGlow 1）") : TEXT("外した（既定・docs/74 §4.3 / 戻す = xgear.HoardGlow 1）"));
 		}
 	}
 
@@ -4324,7 +4379,8 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			Pulse = 1.f - V78::HoardPulseDepth * A * S01;
 		}
 		const float AddEff = (GXGearHoardAdd >= 0.f) ? GXGearHoardAdd : V78::HoardEmissiveAdd;
-		HoardEmissiveMul = (1.f + AddEff * HoardK) * Pulse;
+		// 🔴 v197 §3（docs/74 §4.3）: pt 由来の発光は既定で外す（段だけが発光を動かす）。xgear.HoardGlow 1 で戻る
+		HoardEmissiveMul = (GXGearHoardGlow != 0) ? (1.f + AddEff * HoardK) * Pulse : 1.f;
 		// 🔴 v78 実測の是正: エミッシブの適用は `TickStealth`（消灯処理）の中にしかなく、
 		//   **通常時は一度も走っていなかった**（倍率 ×2.37 を出しても画素は 1.00 倍）。
 		//   = docs/56 類型B「在る vs 効く」。値を作る所と**適用する所**は別物である。
@@ -4347,7 +4403,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			//   忘れると**脈動のたびに元の強さへ戻る**（= 抑えたつもりで抑わっていない）。
 			GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"),
 			                                 GXGearGearEmissiveMul * HoardEmissiveMul
-			                                 * GearEmisKeyMul);
+			                                 * GearEmisKeyMul * EvoGlowMul());   // v197 §3: 段の倍率
 		}
 		if (IsPlayerControlled())
 		{
@@ -5152,6 +5208,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 				const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
 				FString Culprit = TEXT("(前方 4m に接触なし)");
 				bool bContact = false;
+				float ContactNz = 1.f;
 				for (int32 Hi = 0; Hi < 3 && !bContact; ++Hi)
 				{
 					const float Hz = 30.f + Hi * 60.f;
@@ -5162,6 +5219,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 					    && SH.GetActor())
 					{
 						bContact = true;
+						ContactNz = SH.ImpactNormal.Z;
 						Culprit = FString::Printf(TEXT("%s(%s) 高さ%.1fm 距離%.1fm 面法線z=%.2f"),
 						                          *SH.GetActor()->GetClass()->GetName(),
 						                          *SH.GetActor()->GetActorLabel(),
@@ -5179,11 +5237,15 @@ void AXGearPawn::Tick(float DeltaSeconds)
 						SlopeDeg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(GH.ImpactNormal.Z, -1.f, 1.f)));
 					}
 				}
+				// 分類: 地形の坂・段差（足元の勾配 ≥ 10° = 直す対象）/ 壁（足元は平らで前方に垂直面 = 残すもの）/ 不明
+				const TCHAR* Kind = TEXT("不明");
+				if (SlopeDeg >= 10.f) { ++StallNTerrain; Kind = TEXT("地形の坂・段差"); }
+				else if (bContact && FMath::Abs(ContactNz) < 0.3f) { ++StallNWall; Kind = TEXT("壁（垂直面）"); }
 				UE_LOG(LogTemp, Warning,
 				       TEXT("[STALL] #%d %s at(%.1f,%.1f) z=%.0fcm 速度 %.2f m/s スロットル %.2f 連続 %.1fs"
-				            " ｜ 正体=%s ｜ 足元勾配 %.1f° ｜ %s"),
+				            " ｜ 正体=%s ｜ 足元勾配 %.1f° ｜ 分類=**%s** ｜ %s"),
 				       StallN, *GetName(), GetActorLocation().X / M2CM, GetActorLocation().Y / M2CM,
-				       GetActorLocation().Z, SpStall, HndThrottle, StallT, *Culprit, SlopeDeg,
+				       GetActorLocation().Z, SpStall, HndThrottle, StallT, *Culprit, SlopeDeg, Kind,
 				       IsPlayerControlled() ? TEXT("自機") : TEXT("bot"));
 			}
 		}
@@ -5198,6 +5260,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			if (bEligible && !bIntent && SpStall < 1.0f) { StallIdleT += DeltaSeconds; }
 		}
 	}
+	TickEvoGauge(DeltaSeconds);   // 🔴 v197 §2: 生存の入口（試合中・生きている間だけ溜まる）
 	if (bHndGrinding)
 	{
 		GXGearHndGrindSec += DeltaSeconds;   // [HND] サマリ（研ぎ滞在秒の合算）
@@ -6020,6 +6083,40 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	const float PresetPitch = CAM_PresetPitch[CamP];
 	const float PresetLift = CAM_PresetLift[CamP];
 	float ArmM = PresetArm * (1.f + CAM_ArmEvo * (E - 1));
+	// 🔴 v197 §3 計測: INSPECT では距離を固定できる（段で後退する既定だと 3 段が同一框にならない）。
+	//   xgear.InspectArmSeq "3.2;8;16;32" + xgear.InspectArmStepSec 5 = 入室からの経過で距離を段階的に伸ばす
+	//   （1 ランで「遠くから読める距離」の系列を撮る）。系列中はカメラの衝突プローブを切る（壁に押し戻されない）。
+	bool bInspectArmSeq = false;
+	{
+		extern bool XGearInspectLive(const UWorld*);
+		if (XGearInspectLive(GetWorld()))
+		{
+			const FString Seq = CVarXGearInspectArmSeq.GetValueOnGameThread();
+			if (!Seq.IsEmpty())
+			{
+				static double SeenT = -1.0;
+				static int32 LastIdx = -1;
+				const double NowT = GetWorld()->GetTimeSeconds();
+				if (SeenT < 0.0) { SeenT = NowT; }
+				TArray<FString> Parts;
+				Seq.ParseIntoArray(Parts, TEXT(";"), true);
+				if (Parts.Num() > 0)
+				{
+					const int32 Idx = FMath::Clamp(int32((NowT - SeenT) / FMath::Max(0.5f, GXGearInspectArmStepSec)),
+					                               0, Parts.Num() - 1);
+					const float V = FCString::Atof(*Parts[Idx]);
+					if (V > 0.f) { ArmM = V; bInspectArmSeq = true; }
+					if (Idx != LastIdx)
+					{
+						LastIdx = Idx;
+						UE_LOG(LogTemp, Warning, TEXT("[INSPECT-ARM] t=%.1fs アーム **%.1fm**（系列 %d/%d / 段 %d / 発光 ×%.2f）"),
+						       NowT, V, Idx + 1, Parts.Num(), EvoStage, EvoGlowMul());
+					}
+				}
+			}
+			else if (GXGearInspectArmM > 0.f) { ArmM = GXGearInspectArmM; bInspectArmSeq = true; }
+		}
+	}
 	if (bVulnerable)
 	{
 		ArmM *= CAM_VulnArmMul;   // 圧迫感（既存ビネットと結線 = docs/18 §8）
@@ -6049,7 +6146,7 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	SpringArm->CameraLagSpeed = 1.f / CAM_LagPos;
 	SpringArm->bEnableCameraRotationLag = true;
 	SpringArm->CameraRotationLagSpeed = 1.f / CAM_LagRot;
-	SpringArm->bDoCollisionTest = true;
+	SpringArm->bDoCollisionTest = !bInspectArmSeq;   // v197 §3: 距離の系列中は壁に押し戻されない
 	SpringArm->ProbeSize = CAM_ProbeR * M2CM;
 
 	float BaseYaw = GetActorRotation().Yaw;
@@ -6964,7 +7061,7 @@ void AXGearPawn::ExecuteKill(AActor* Executor, const TCHAR* Why)
 		UE_LOG(LogTemp, Warning, TEXT("[SCORE] %s 執行 −%.0f%%（%.0f → %.0f）"),
 		       *GetName(), DeathScoreLoss * 100.f, Before, Score);
 	}
-	ResetEvolution();                    // v12: evo 1 + オーブ進行度リセット（docs/26 §7a Q4）
+	OnExecutedEvo(TEXT("執行"));         // v197 §2: 規則 a/b/c（xgear.EvoGaugeOn 0 なら v12 の ResetEvolution = 段 1）
 	// v32 §5 リベンジ: 執行に至った失速の起点 Clash の相手を仇として保存（docs/32 §5）。
 	//   Guardian/王のみの執行（Clash 起点なし）は LastStallerPawn が空 = マークなし（仕様）。
 	//   マーク窓はリスポーン後に FinishRespawn が開く。
@@ -7293,6 +7390,20 @@ void AXGearPawn::GrantOrbUnits(float Units)
 		OrbProgress -= 1.f;
 		++OrbCount;
 		++OrbTotal;
+		// ══════ 🔴 v197 §2: 破片は**個数ではなくゲージ**へ（破片 1 個 = xgear.EvoGaugeDebrisSec 秒ぶん）══════
+		//   段の判定はゲージ 1 本（TickEvoGauge と同じ閾値）。個数の閾値（v12〜v196）は xgear.EvoGaugeOn 0 で戻る。
+		if (GXGearEvoGaugeOn != 0)
+		{
+			AddEvoGauge(GXGearEvoGaugeDebrisSec, TEXT("破片"));
+			if (XGearV32Enabled() && EvoStage >= 3)
+			{
+				GlutUntil = GetWorld()->GetTimeSeconds() + GLUT_Sec;
+				++GlutN;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[GLUT] 🔴 %s 過食（evo3 でさらに摂取 / %.0fs / 通算 %d 回）"), *GetName(), GLUT_Sec, GlutN);
+			}
+			continue;
+		}
 		const int32 Need = (EvoStage == 1) ? N2 : (EvoStage == 2 ? N3 : 0);
 		if (Need > 0 && OrbCount >= Need)
 		{
@@ -7353,6 +7464,119 @@ void AXGearPawn::SetBounty(bool bOn)
 			: XGearGearHue(ProfileIdx);
 		UnderGlow->SetLightColor((bOn ? FLinearColor(1.0f, 0.78f, 0.18f) : Faction).ToFColor(true));
 	}
+}
+
+// ══════ 🔴 v197 §2: 生存ゲージ（docs/74 §2.2）══════
+float AXGearPawn::EvoGaugeNeedSec() const
+{
+	return (EvoStage >= 3) ? 0.f : (EvoStage == 2 ? GXGearEvoGaugeSec3 : GXGearEvoGaugeSec2);
+}
+
+float AXGearPawn::EvoGlowMul() const
+{
+	const int32 E = FMath::Clamp(EvoStage, 1, 3);
+	return (E == 1) ? GXGearEvoGlow1 : (E == 2 ? GXGearEvoGlow2 : GXGearEvoGlow3);
+}
+
+// 段の書き手。ゲージ・RELIC・執行の規則はここを通る（INSPECT / リグの直書きは道具なので残す）。
+void AXGearPawn::SetEvoStage(int32 Want, const TCHAR* Why)
+{
+	const int32 Was = EvoStage;
+	EvoStage = FMath::Clamp(Want, 1, 3);
+	const float T = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	if (EvoStage >= 2 && EvoStage2At < 0.f) { EvoStage2At = T; }
+	if (EvoStage >= 3 && EvoStage3At < 0.f) { EvoStage3At = T; }
+	// 着せ替え: EVO を着ている機体だけ、同じ家族の段 N モデルへ（登録簿 data/evo_models.txt）。
+	//   着ていない機体（現行 9 機 = 本試合は許可制で未反映 / docs/73 §5）には触らない = 発光（§3）だけが段を運ぶ。
+	FString Swap = TEXT("着せ替えなし（EVO 未着用）");
+	if (bEvoModelActive && !EvoModelColor.IsEmpty())
+	{
+		extern int32 XGearEvoCandN();
+		extern FString XGearEvoCandFile(int32);
+		extern FString XGearEvoCandColor(int32);
+		extern int32 XGearEvoCandStage(int32);
+		extern bool XGearEvoCandAdopted(int32);
+		FString F;
+		for (int32 i = 0; i < XGearEvoCandN(); ++i)
+		{
+			if (XGearEvoCandAdopted(i) && XGearEvoCandColor(i) == EvoModelColor && XGearEvoCandStage(i) == EvoStage)
+			{
+				F = XGearEvoCandFile(i);
+				break;
+			}
+		}
+		if (!F.IsEmpty() && F != EvoModelFile)
+		{
+			const bool bOk = ApplyEvoModel(F, EvoModelColor);
+			Swap = FString::Printf(TEXT("着せ替え %s → %s"), *F, bOk ? TEXT("成功") : TEXT("🔴 失敗"));
+		}
+		else if (F.IsEmpty())
+		{
+			Swap = FString::Printf(TEXT("🔴 登録簿に %s の段 %d が無い（着せ替えできない）"), *EvoModelColor, EvoStage);
+		}
+		else
+		{
+			Swap = TEXT("同じモデル");
+		}
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[EVO-GAUGE] %s 段 %d → %d（%s）｜ ゲージ %.1fs（生存 %.1f + 破片 %.1f）｜ t=%.1fs ｜ 発光 ×%.2f ｜ %s ｜ %s"),
+	       *GetName(), Was, EvoStage, Why, EvoGaugeSec, EvoGaugeSurvSec, EvoGaugeDebrisSec, T, EvoGlowMul(), *Swap,
+	       IsPlayerControlled() ? TEXT("自機") : TEXT("bot"));
+}
+
+void AXGearPawn::AddEvoGauge(float Sec, const TCHAR* Why)
+{
+	if (GXGearEvoGaugeOn == 0 || Sec <= 0.f) { return; }
+	EvoGaugeSec += Sec;
+	EvoGaugeDebrisSec += Sec;
+	UE_LOG(LogTemp, Log, TEXT("[EVO-GAUGE] %s +%.1fs（%s）→ %.1fs / 次の段まで %.1fs"),
+	       *GetName(), Sec, Why, EvoGaugeSec, FMath::Max(0.f, EvoGaugeNeedSec() - EvoGaugeSec));
+	const int32 Want = (EvoGaugeSec >= GXGearEvoGaugeSec3) ? 3 : (EvoGaugeSec >= GXGearEvoGaugeSec2 ? 2 : 1);
+	if (Want > EvoStage) { SetEvoStage(Want, Why); }
+}
+
+void AXGearPawn::TickEvoGauge(float Dt)
+{
+	if (GXGearEvoGaugeOn == 0 || !bVSMode || bDying) { return; }
+	// 🔴 試合中だけ溜まる（確認部屋 / INSPECT / 終了後は溜めない = セッション時計と同じ門）
+	const AXGearF1GameMode* GM = AXGearF1GameMode::Get(GetWorld());
+	if (!GM || GM->IsSessionHeld() || GM->IsSessionEnded()) { return; }
+	EvoGaugeSec += Dt;
+	EvoGaugeSurvSec += Dt;
+	const int32 Want = (EvoGaugeSec >= GXGearEvoGaugeSec3) ? 3 : (EvoGaugeSec >= GXGearEvoGaugeSec2 ? 2 : 1);
+	if (Want > EvoStage) { SetEvoStage(Want, TEXT("生存")); }
+}
+
+void AXGearPawn::GrantRelic(const TCHAR* Why)
+{
+	// RELIC（docs/74 §2.1）: 即・段 3。本体（物体・出現・拾得）は次版。入口だけ用意する。
+	EvoGaugeSec = FMath::Max(EvoGaugeSec, GXGearEvoGaugeSec3);
+	UE_LOG(LogTemp, Warning, TEXT("[EVO-GAUGE] %s RELIC（%s）→ ゲージ %.1fs = 段 3 へ飛び級"), *GetName(), Why, EvoGaugeSec);
+	if (EvoStage < 3) { SetEvoStage(3, TEXT("RELIC")); }
+}
+
+void AXGearPawn::OnExecutedEvo(const TCHAR* Why)
+{
+	if (GXGearEvoGaugeOn == 0)
+	{
+		ResetEvolution();   // v12〜v196: 段 1 + 進み具合 0
+		return;
+	}
+	const int32 Was = EvoStage;
+	const float GWas = EvoGaugeSec;
+	EvoGaugeSec = 0.f; EvoGaugeSurvSec = 0.f; EvoGaugeDebrisSec = 0.f;
+	OrbCount = 0;
+	++EvoGaugeResets;
+	int32 Want = Was;
+	const TCHAR* Rule = TEXT("a = ゲージ 0・段は維持");
+	if (GXGearEvoDeathRule == 1) { Want = FMath::Max(1, Was - 1); Rule = TEXT("b = 段 −1"); }
+	else if (GXGearEvoDeathRule == 2) { Want = 1; Rule = TEXT("c = 段 1"); }
+	if (Want != Was) { SetEvoStage(Want, TEXT("執行の規則")); }
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[EVO-GAUGE] %s %s → ゲージ %.1fs → **0**（規則 %s: 段 %d → %d）｜ リセット %d 回目 ｜ %s"),
+	       *GetName(), Why, GWas, Rule, Was, EvoStage, EvoGaugeResets,
+	       IsPlayerControlled() ? TEXT("自機") : TEXT("bot"));
 }
 
 void AXGearPawn::ResetEvolution()
@@ -7607,7 +7831,7 @@ void AXGearPawn::TickStealth(float Dt)
 	{
 		UnderGlow->SetIntensity((bNow && !bGoldRemains)
 		                            ? 0.f
-		                            : VIS_UnderGlowIntensity * FlareK * V32GlowMul);
+		                            : VIS_UnderGlowIntensity * FlareK * V32GlowMul * EvoGlowMul());   // v197 §3
 	}
 	if (Trail)
 	{
@@ -7622,8 +7846,11 @@ void AXGearPawn::TickStealth(float Dt)
 	if (GearMid)
 	{
 		// 🔴 v78 §1: 溜め込み（現在 pt）を**機体のエミッシブ**へ乗せる。
+		// 🔴 v197 §3: 段の倍率（EvoGlowMul）と機体係数（GearEmisKeyMul）をここにも掛ける
+		//   （v108 の「忘れると脈動のたびに元へ戻る」と同じ型 = 書き手は 2 箇所とも同じ式でなければならない）
 		GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"),
-		                                 bNow ? 0.f : GXGearGearEmissiveMul * FlareK * HoardEmissiveMul);
+		                                 bNow ? 0.f : GXGearGearEmissiveMul * FlareK * HoardEmissiveMul
+		                                              * GearEmisKeyMul * EvoGlowMul());
 	}
 }
 
@@ -8005,7 +8232,7 @@ void AXGearPawn::ApplyGearMaterial(const FString& Key)
 			}
 		}
 		GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"),
-		                                 GXGearGearEmissiveMul * GearEmisKeyMul);
+		                                 GXGearGearEmissiveMul * GearEmisKeyMul * EvoGlowMul());   // v197 §3
 		// 🔴 v184 §1: 単離（既定 0 = 何もしない = 挙動不変）
 		if (GXGearEmisIso != 0)
 		{
@@ -9812,6 +10039,7 @@ bool AXGearPawn::ApplyEvoModel(const FString& FileName, const FString& Color)
 	// 🔴 v182 §1: **段を真実源にするための記録**（どの経路から上書きされても戻せる）
 	bEvoModelActive = true;
 	EvoModelFile = FileName;
+	EvoModelColor = Color;   // v197 §2: 段が上がったら同じ家族の段 N モデルへ
 	// ══════ 🔴 v181 §(b): **一致検査** — 画面に出たものが登録簿の指すファイルか ══════
 	//   sha256 は glb の同一性を示すが、**uasset から glb の sha は再計算できない**。
 	//   そこで 2 層で言う:
@@ -10193,7 +10421,12 @@ void AXGearPawn::ApplyProfile(int32 Idx, const TCHAR* Why)
 	//   毎 tick の 1 本だけが識別色を書く（同じ事実を 2 箇所に書かない / docs/56 §5.28）。
 	//   v166 は 3 箇所が書いていて、互いに塗り戻していた。
 	// 選択時は evo・ネット Lv をリセット（性能持ち越しなし = §3c / docs/26 Q5 M-1 と両立）
-	EvoStage = 1;
+	// 🔴 v197 §2: respawn もここを通る。段をどうするかは**執行の規則**（xgear.EvoDeathRule）が決めるので、
+	//   ゲージが入口のときは段をここで戻さない（a = 段は維持 / docs/74 §4.4）。ゲージ OFF = v196 までの挙動。
+	if (GXGearEvoGaugeOn == 0)
+	{
+		EvoStage = 1;
+	}
 	OrbCount = 0;
 	OrbProgress = 0.f;
 	OrbTotalF = 0.f;

@@ -324,8 +324,29 @@ public:
 	float  StallOpenT = 0.f;      // エピソード開始時刻
 	int32  StallN = 0;            // エピソード数（機体ごと）
 	int32  StallNContact = 0;     // うち前方トレースに接触があったもの
+	int32  StallNTerrain = 0;     // 分類: 足元の勾配 ≥ 10°（地形の坂・段差 = 直す対象）
+	int32  StallNWall = 0;        // 分類: 足元 0° で前方に垂直面（壁・尖塔・構造物 = 残すもの）
 	float  StallIdleT = 0.f;      // 参考: スロットル無しの停止秒（意図の停止 = 数えない）
 	double SpawnedAtT = 0.0;      // 直近の spawn / respawn 時刻（直後 3s は測らない）
+	// ══════ 🔴 v197 §2: 生存ゲージ（docs/74 §2.2）= 段の唯一の入口。破片 / 生存 / RELIC の 3 口が 1 本のゲージへ ══════
+	//   段（EvoStage）が真実源（§5.28）。ゲージは秒換算 1 本: 生存 1s = 1 / 破片 1 個 = xgear.EvoGaugeDebrisSec 秒 /
+	//   RELIC = 即・段 3（本体は次版。入口だけ）。閾値 = xgear.EvoGaugeSec2 / Sec3（Ric が体感で決める）。
+	//   執行されたら xgear.EvoDeathRule: 0 = a ゲージ 0・段は維持（既定・docs/74 §4.4）/ 1 = b 段 −1 / 2 = c 段 1。
+	float EvoGaugeSec = 0.f;        // ゲージ（秒換算）
+	float EvoGaugeSurvSec = 0.f;    // 内訳: 生存で溜めた秒
+	float EvoGaugeDebrisSec = 0.f;  // 内訳: 破片で溜めた秒
+	int32 EvoGaugeResets = 0;       // 執行で 0 に戻した回数
+	float EvoStage2At = -1.f;       // 段 2 到達時刻（-1 = 未到達）
+	float EvoStage3At = -1.f;       // 段 3 到達時刻（n=22 の分布用）
+	FString EvoModelColor;          // 着ている EVO の家族色（段 → 同じ家族の段 N モデルへ）
+	void TickEvoGauge(float Dt);                      // 生存の入口（毎 tick）+ 閾値判定
+	void AddEvoGauge(float Sec, const TCHAR* Why);    // 破片の入口（GrantOrbUnits から）
+	void GrantRelic(const TCHAR* Why);                // RELIC の入口（即・段 3）
+	void OnExecutedEvo(const TCHAR* Why);             // 執行時の規則 a / b / c
+	void SetEvoStage(int32 Want, const TCHAR* Why);   // 段の書き手（ゲージ・RELIC・執行規則はここを通る）
+	float EvoGaugeNeedSec() const;                    // 次の段までの秒（段 3 = 0）
+	// 🔴 v197 §3: 光量 = 段（docs/74 §2.4）。輝度の倍率だけ（色相は触らない）。xgear.EvoGlow1/2/3
+	float EvoGlowMul() const;
 	// 🔴 v174: この品目に観測量があるか（probe 無しのボタンを構造で禁じる）
 	bool HasPracProbe(int32 Kind) const;   // 戻り = 実際に差し替えたか
 	void  ApplyIdleForward();   // 🔴 v176: アイドリング前進の唯一の規則

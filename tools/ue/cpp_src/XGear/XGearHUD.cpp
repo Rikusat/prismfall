@@ -1637,6 +1637,7 @@ void AXGearHUD::DrawHUD()
 	DrawWarnings(P);
 	DrawShotGauge(P);    // v35 §3（docs/36）: スピードメーター型 射撃ゲージ
 	DrawCrosshair(P);    // v35 §1: カーソル照準の照星（画面中央 = 弾の飛ぶ先の真実）
+	DrawEvoGaugeProv(P); // 🔴 v197 §2: 生存ゲージ（暫定 1 件 = 照準・時計 + これ。[HUD-RECT] に載る）
 	// 🔴 v113: 常設 HUD の外形を確定（次フレームの DrawStore が障害物として読む）
 	HudBlockBoxes = MoveTemp(HudBlockNext);
 	HudBlockNext.Reset();
@@ -1802,6 +1803,46 @@ static FXGearGrid XGearLayoutGrid(int32 N, float W, float H, float MinCW, float 
 //   選択（見るもの）と適用（着せたもの）を**別々に記録**する。
 //   混ぜると「選んだ名前」と「画面のもの」が食い違っていても気づけない（= Ric の所見の正体）。
 float GXGearInspectTest = 0.f;
+// 🔴 v197 §3 リグ: INSPECT でこの段を 1 回適用する（0 = 何もしない）。発光 = 段の計測（同一框・同一露出）用
+int32 GXGearInspectStage = 0;
+// 🔴 v197 §3 計測: INSPECT の HUD（一覧・操作列・出所）を描かない（枠線が発光画素に混ざる）。1 = 隠す（クリックも効かない = 計測専用）
+int32 GXGearInspectHudOff = 0;
+// 🔴 v197 §3 計測: 段の系列（例 "1;3;1;2"）を xgear.InspectStageStepSec ごとに 1 つずつ適用する（同じランの中で段を比べる =
+//   別ランの枚は PE / ドローンが動いて画素が揃わない）。空 = 使わない。
+static TAutoConsoleVariable<FString> CVarXGearInspectStageSeq(
+	TEXT("xgear.InspectStageSeq"), TEXT(""),
+	TEXT("v197 §3: INSPECT で段の系列（例 \"1;3;1;2\"）を順に適用する（xgear.InspectStageStepSec ごと）。空 = 使わない"));
+float GXGearInspectStageStepSec = 3.f;
+static FAutoConsoleVariableRef CVarXGearInspectStageStepSec(
+	TEXT("xgear.InspectStageStepSec"), GXGearInspectStageStepSec,
+	TEXT("v197 §3: xgear.InspectStageSeq の 1 段の秒数（既定 3）"));
+static FAutoConsoleVariableRef CVarXGearInspectHudOff(
+	TEXT("xgear.InspectHudOff"), GXGearInspectHudOff,
+	TEXT("v197 §3: 1 = INSPECT の HUD を描かない（画素計測用。リグと census は動く / 人の操作は効かない）"));
+static FAutoConsoleVariableRef CVarXGearInspectStage(
+	TEXT("xgear.InspectStage"), GXGearInspectStage,
+	TEXT("v197 §3: INSPECT に入ったらこの段（1/2/3）を 1 回適用する（0 = しない）。人のボタンと同じ関数を通る"));
+
+// 段の適用（人のボタンもリグもここ）。段 → EvoStage 直書き + 選択中モデルの着せ直し。
+static void XGearInspectApplyStage(AXGearPawn* P, int32 Want, const FString& F, const TCHAR* Who)
+{
+	if (!P) { return; }
+	const FVector Z0 = P->GetActorLocation();
+	const FRotator R0 = P->GetActorRotation();
+	P->EvoStage = FMath::Clamp(Want, 1, 3);
+	const bool bOk = P->ApplyEvoModel(F, TEXT("INSPECT"));
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[INSPECT] 段 %d へ（%s / %s）｜ 発光 ×%.2f ｜ z %.1f→%.1f（Δ%+.1f）"
+	            " 回転 Δ(%.1f, %.1f) ｜ %s"),
+	       Want, *F, Who, P->EvoGlowMul(), Z0.Z, P->GetActorLocation().Z,
+	       P->GetActorLocation().Z - Z0.Z,
+	       P->GetActorRotation().Pitch - R0.Pitch,
+	       P->GetActorRotation().Roll - R0.Roll,
+	       !bOk ? TEXT("🔴 未測定（差し替えが起きていない）")
+	            : ((FMath::Abs(P->GetActorLocation().Z - Z0.Z) < 1.f)
+	                   ? TEXT("✅ 飛ばない・沈まない・回らない")
+	                   : TEXT("🔴 FAIL 入れ替えで動いた")));
+}
 // 🔴 v182: 一覧を送る間隔（実写のため既定より伸ばせる）
 float GXGearInspectStep = 0.8f;
 // ══════ 🔴 v187: 計測のためにターンテーブルを止める ══════
@@ -1937,7 +1978,10 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 	const int32 NReal = FMath::Max(1, XGearEvoCandN());
 	const int32 Synth = XGearStoreSynthN();
 	const int32 N = (Synth > 0) ? Synth : NReal;
+	const bool bHideHud = (GXGearInspectHudOff != 0);   // v197 §3: 計測時は描かない（論理は動かす）
 
+	if (!bHideHud)
+	{
 	// ---- 見出し ---------------------------------------------------------------
 	DrawRect(FLinearColor(FColor(6, 9, 14, 190)), 0.f, 0.f, SW, SH * 0.085f);
 	DrawText(TEXT("INSPECT - モデル確認コンソール"), FLinearColor(FColor(150, 215, 255)),
@@ -1945,6 +1989,7 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 	DrawText(TEXT("左: 一覧をクリック / 上: 幕と段と挙動 / 右: 出所（Esc でタイトルへ）"),
 	         FLinearColor(FColor(130, 160, 196)), SW * 0.016f, SH * 0.050f, FS);
 
+	}
 	// ---- カーソル -------------------------------------------------------------
 	float MsX = -1.f, MsY = -1.f;
 	bool bMouse = false;
@@ -1977,7 +2022,7 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 	{
 		const float CW = SW * 0.085f, CH = SH * 0.040f;
 		const float CX0 = SW * 0.300f, CY0 = SH * 0.012f;
-		for (int32 i = 0; i < NCtl; ++i)
+		for (int32 i = 0; i < (bHideHud ? 0 : NCtl); ++i)   // v197 §3: 計測時は描かない
 		{
 			const float cx = CX0 + CW * float(i % 5);
 			const float cy = CY0 + CH * 1.15f * float(i / 5);
@@ -2007,24 +2052,9 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 					break;
 				case 2: case 3: case 4:
 				{
-					// 🔴 段の切替も既存の入れ替え機構を通す（2 つ作らない）
-					const int32 Want = Ctls[i].Id - 1;
-					const FVector Z0 = P->GetActorLocation();
-					const FRotator R0 = P->GetActorRotation();
-					P->EvoStage = Want;
-					const FString F = XGearEvoCandFile(FMath::Clamp(InspectSel, 0, NReal - 1));
-					const bool bOk = P->ApplyEvoModel(F, TEXT("INSPECT"));
-					UE_LOG(LogTemp, Warning,
-					       TEXT("[INSPECT] 段 %d へ（%s）｜ z %.1f→%.1f（Δ%+.1f）"
-					            " 回転 Δ(%.1f, %.1f) ｜ %s"),
-					       Want, *F, Z0.Z, P->GetActorLocation().Z,
-					       P->GetActorLocation().Z - Z0.Z,
-					       P->GetActorRotation().Pitch - R0.Pitch,
-					       P->GetActorRotation().Roll - R0.Roll,
-					       !bOk ? TEXT("🔴 未測定（差し替えが起きていない）")
-					            : ((FMath::Abs(P->GetActorLocation().Z - Z0.Z) < 1.f)
-					                   ? TEXT("✅ 飛ばない・沈まない・回らない")
-					                   : TEXT("🔴 FAIL 入れ替えで動いた")));
+					// 🔴 段の切替も既存の入れ替え機構を通す（2 つ作らない）。v197: リグも同じ関数（XGearInspectApplyStage）
+					XGearInspectApplyStage(P, Ctls[i].Id - 1,
+					                       XGearEvoCandFile(FMath::Clamp(InspectSel, 0, NReal - 1)), TEXT("ボタン"));
 					break;
 				}
 				case 5: case 6: case 7:
@@ -2071,7 +2101,7 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 	const int32 ColsNeed = FMath::Max(1, FMath::DivideAndRoundUp(N, RowsFit));
 	const FXGearGrid G = XGearLayoutGrid(N, CellW * float(ColsNeed), BH, CellW, CellH,
 	                                     InspectSel);
-	for (int32 s = 0; s < G.Count && !bCmp; ++s)   // 🔴 比較中は一覧を描かない（框を空ける）
+	for (int32 s = 0; s < G.Count && !bCmp && !bHideHud; ++s)   // 🔴 比較中は一覧を描かない（框を空ける）/ v197 計測時も
 	{
 		const int32 Idx = G.First + s;
 		const int32 K = Idx % NReal;
@@ -2106,6 +2136,7 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 	}
 
 	// ---- 右: 🔴 出所の常時表示（本版の主たる成果物）-----------------------------
+	if (!bHideHud)
 	{
 		// 🔴 v186 §2: 比較中は**下に細く**（框を空ける）。通常は従来どおり右。
 		const float PX = bCmp ? SW * 0.014f : SW * 0.620f;
@@ -2276,6 +2307,48 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 		}
 	}
 
+	// ---- 🔴 v197 §3 リグ: 段を 1 回だけ適用（人のボタンと**同じ関数**を通る）= 同一框で段 1/2/3 を撮る ----
+	{
+		extern int32 GXGearInspectStage;
+		static bool bStageRigDone = false;
+		static double StageRigSeenT = -1.0;
+		if (GXGearInspectStage > 0 && !bStageRigDone)
+		{
+			const double NowT = GetWorld()->GetTimeSeconds();
+			if (StageRigSeenT < 0.0) { StageRigSeenT = NowT; }
+			if (NowT - StageRigSeenT >= 0.5)   // 入室直後の 1 フレームは避ける（一覧の読み込み後）
+			{
+				bStageRigDone = true;
+				XGearInspectApplyStage(P, FMath::Clamp(GXGearInspectStage, 1, 3),
+				                       XGearEvoCandFile(FMath::Clamp(InspectSel, 0, NReal - 1)), TEXT("リグ"));
+			}
+		}
+	}
+	// ---- 🔴 v197 §3 リグ: 段の系列（同じランの中で 1→3→1→2 と切り替えて撮る）----
+	{
+		const FString Seq = CVarXGearInspectStageSeq.GetValueOnGameThread();
+		if (!Seq.IsEmpty())
+		{
+			static double SeqSeenT = -1.0;
+			static int32 SeqLastIdx = -1;
+			const double NowT = GetWorld()->GetTimeSeconds();
+			if (SeqSeenT < 0.0) { SeqSeenT = NowT; }
+			TArray<FString> Parts;
+			Seq.ParseIntoArray(Parts, TEXT(";"), true);
+			if (Parts.Num() > 0)
+			{
+				const int32 Idx = FMath::Clamp(int32((NowT - SeqSeenT) / FMath::Max(0.5f, GXGearInspectStageStepSec)),
+				                               0, Parts.Num() - 1);
+				if (Idx != SeqLastIdx)
+				{
+					SeqLastIdx = Idx;
+					const int32 St = FMath::Clamp(FCString::Atoi(*Parts[Idx]), 1, 3);
+					UE_LOG(LogTemp, Warning, TEXT("[INSPECT-SEQ] t=%.1fs 段の系列 %d/%d → 段 %d"), NowT, Idx + 1, Parts.Num(), St);
+					XGearInspectApplyStage(P, St, XGearEvoCandFile(FMath::Clamp(InspectSel, 0, NReal - 1)), TEXT("系列"));
+				}
+			}
+		}
+	}
 	// ---- 検証リグ: 一覧を順に選ぶ ------------------------------------------------
 	//   🔴 **人のクリックと同じ `InspectPick` を通す**（リグ専用の別経路を作らない）。
 	//      別経路で発火させると、測っているのは製品の導線ではなくなる（docs/39 §0a）。
@@ -3378,6 +3451,34 @@ void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 		DrawText(PtS, FLinearColor(FColor(255, 215, 120)), CX - PW * 0.5f, TopY, F);
 		DrawText(SelS, FLinearColor(P->GetTintColor()), CX - SW * 0.5f, TopY + PH, F);
 	}
+}
+
+// ══════ 🔴 v197 §2: 生存ゲージの暫定表示（docs/74 §2.2 / 新 HUD の EVO ゲージは別版）══════
+//   HUD 撤廃の作法（v195 = 照準・時計の 2 件）を崩さない: 足すのは**この 1 件だけ**。寸法は画面幅の比（docs/64 §1）。
+//   数値 = 段 / ゲージ秒 / 次の段までの秒。ゲージ OFF（xgear.EvoGaugeOn 0）なら描かない。
+void AXGearHUD::DrawEvoGaugeProv(AXGearPawn* P)
+{
+	extern int32 GXGearEvoGaugeOn;
+	if (!P || !Canvas || GXGearEvoGaugeOn == 0) { return; }
+	UFont* F = GEngine->GetSmallFont();
+	const float SW = Canvas->SizeX, SH = Canvas->SizeY;
+	const float W = SW * 0.11f, H = SH * 0.052f;
+	const float X = SW * 0.012f, Y = SH - H - SH * 0.02f;
+	const float Need = P->EvoGaugeNeedSec();
+	const float Frac = (Need > 0.f) ? FMath::Clamp(P->EvoGaugeSec / Need, 0.f, 1.f) : 1.f;
+	DrawRect(FLinearColor(FColor(8, 12, 20, 170)), X, Y, W, H);
+	const FString L1 = FString::Printf(TEXT("EVO %d"), FMath::Clamp(P->EvoStage, 1, 3));
+	const FString L2 = (Need > 0.f) ? FString::Printf(TEXT("%.0f / %.0f s"), P->EvoGaugeSec, Need)
+	                                : FString::Printf(TEXT("MAX  %.0f s"), P->EvoGaugeSec);
+	DrawText(L1, FLinearColor(FColor(232, 240, 255)), X + W * 0.06f, Y + H * 0.10f, F);
+	float TW = 0.f, TH = 0.f;
+	GetTextSize(L2, TW, TH, F);
+	DrawText(L2, FLinearColor(FColor(200, 210, 230)), X + W - TW - W * 0.06f, Y + H * 0.10f, F);
+	const float BX = X + W * 0.06f, BY = Y + H * 0.62f, BW = W * 0.88f, BH = H * 0.22f;
+	DrawRect(FLinearColor(FColor(12, 14, 20, 210)), BX, BY, BW, BH);
+	DrawRect(FLinearColor(Need > 0.f ? FColor(120, 200, 255) : FColor(255, 200, 90)), BX, BY, BW * Frac, BH);
+	NoteHudBlock(X, Y, W, H, TEXT("EVOゲージ(暫定)"));
+	XGearVis::Note(TEXT("hud:evo"), 1.f, P->EvoGaugeSec, X, Y, W, H, FColor(120, 200, 255));
 }
 
 void AXGearHUD::DrawCrosshair(AXGearPawn* P)

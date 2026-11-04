@@ -79,6 +79,7 @@ private:
 	float FramingLogT = 0.f;
 	void DrawShotGauge(AXGearPawn* P);      // v35 §3: スピードメーター型 射撃ゲージ（docs/36）
 	void DrawCrosshair(AXGearPawn* P);      // v35 §1: カーソル照準の照星（画面中央）
+	void DrawEvoGaugeProv(AXGearPawn* P);   // 🔴 v197 §2: 生存ゲージ（暫定 = 既存の枠に数値だけ / 新 HUD の版で作り直す）
 	void DrawGearSelect(AXGearPawn* P);     // v40 §3: リスポーン/開始の機体選択（名 + 三軸バー）
 	void DrawMarked(AXGearPawn* P);
 	void DrawIdleFwd(AXGearPawn* P);   // 🔴 v177: 前進の到達を画面に出す         // v58 §4c: MARKED 最小 HUD

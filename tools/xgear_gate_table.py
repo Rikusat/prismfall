@@ -216,9 +216,14 @@ def v_boot(lines):
         # 🔴 v196 §1: 開始の注視カメラ / 留めの既定（0 / 0）も起動直後の実値で併記する
         mc = re.search(r'xgear\.StartRiftCam=(\d+)', cfg[-1]) if cfg else None
         ms = re.search(r'xgear\.StartHoldSec=(-?[\d.]+)', cfg[-1]) if cfg else None
+        # 🔴 v197 §2/§3: 生存ゲージと光量の既定も起動直後の実値で併記する
+        me = re.search(r'EvoGaugeOn=(\d+) / EvoGaugeSec2=(\d+) / EvoGaugeSec3=(\d+) / EvoGaugeDebrisSec=(\d+)'
+                       r' / EvoDeathRule=(\d+) / EvoGlow=([\d.]+)/([\d.]+)/([\d.]+) / HoardGlow=(\d+)', cfg[-1]) if cfg else None
+        evo = ((' / EvoGauge=%s（段2 %ss / 段3 %ss / 破片 %ss / 執行 %s）/ EvoGlow=%s/%s/%s / HoardGlow=%s'
+                % me.groups()) if me else ' / 🔴 EVO の CFG が読めない')
         hud = ('🔴 HUD-CFG 行なし（起動直後の値を読めていない）' if not cfg
-               else ('HudLegacy=%s / StartRiftCam=%s / StartHoldSec=%s（起動直後の実値）'
-                     % (mh.group(1), mc.group(1) if mc else '?', ms.group(1) if ms else '?') if mh
+               else ('HudLegacy=%s / StartRiftCam=%s / StartHoldSec=%s%s（起動直後の実値）'
+                     % (mh.group(1), mc.group(1) if mc else '?', ms.group(1) if ms else '?', evo) if mh
                      else '🔴 HUD-CFG 行はあるが値が読めない'))
         # 🔴 v195 追記 §2: 開始の操作ロックの**解除時刻**も起動行に併記する（[START-HOLD] 解除 t=…）
         sh = [l for l in lines if '[START-HOLD]' in l]

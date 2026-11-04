@@ -1170,10 +1170,17 @@ void AXGearF1GameMode::BeginPlay()
 	//   HUD が最初に描いた瞬間の値は [UI] 行が別に出す（2 時点で読む = 途中で誰かが変えたら食い違う）。
 	{
 		extern int32 GXGearHudLegacy;
+		extern int32 GXGearEvoGaugeOn; extern float GXGearEvoGaugeSec2, GXGearEvoGaugeSec3, GXGearEvoGaugeDebrisSec;
+		extern int32 GXGearEvoDeathRule; extern float GXGearEvoGlow1, GXGearEvoGlow2, GXGearEvoGlow3;
+		extern int32 GXGearHoardGlow; extern int32 GXGearPracStageSameCam;
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[HUD-CFG] 起動直後の実値: xgear.HudLegacy=%d / xgear.StartRiftCam=%d / xgear.StartHoldSec=%.1f"
-		            "（v196: 0 / 0 / 0.0 が既定 = HUD 撤廃後・開始の注視カメラと留めは保留）"),
-		       GXGearHudLegacy, GXGearStartRiftCam, GXGearStartHoldSec);
+		            "（v196: 0 / 0 / 0.0 が既定 = HUD 撤廃後・開始の注視カメラと留めは保留）"
+		            " / EvoGaugeOn=%d / EvoGaugeSec2=%.0f / EvoGaugeSec3=%.0f / EvoGaugeDebrisSec=%.0f / EvoDeathRule=%d"
+		            " / EvoGlow=%.1f/%.1f/%.1f / HoardGlow=%d / PracStageSameCam=%d（v197 §1〜§3 の既定）"),
+		       GXGearHudLegacy, GXGearStartRiftCam, GXGearStartHoldSec,
+		       GXGearEvoGaugeOn, GXGearEvoGaugeSec2, GXGearEvoGaugeSec3, GXGearEvoGaugeDebrisSec, GXGearEvoDeathRule,
+		       GXGearEvoGlow1, GXGearEvoGlow2, GXGearEvoGlow3, GXGearHoardGlow, GXGearPracStageSameCam);
 	}
 	// ══════ 🔴 v197 §1b census: F-1 の走行面（実トレース・glb 解析と独立な 2 本目）══════
 	{
@@ -1435,16 +1442,67 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	if (StallSumT <= 0.f)
 	{
 		StallSumT = 30.f;
-		int32 NP = 0, NEp = 0, NCon = 0;
+		int32 NP = 0, NEp = 0, NCon = 0, NTer = 0, NWall = 0;
 		float IdleSum = 0.f;
 		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 		{
 			++NP; NEp += It->StallN; NCon += It->StallNContact; IdleSum += It->StallIdleT;
+			NTer += It->StallNTerrain; NWall += It->StallNWall;
 		}
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[STALL] 集計 t=%.0fs ｜ 機体 %d ｜ 引っかかり **%d 回**（接触あり %d / 接触なし %d）"
-		            " ｜ 参考: 意図の停止 のべ %.0fs（数えない）"),
-		       GetWorld()->GetTimeSeconds(), NP, NEp, NCon, NEp - NCon, IdleSum);
+		            " ｜ 分類: **地形の坂・段差 %d** / 壁（垂直面）%d / 不明 %d ｜ 参考: 意図の停止 のべ %.0fs（数えない）"),
+		       GetWorld()->GetTimeSeconds(), NP, NEp, NCon, NEp - NCon, NTer, NWall, NEp - NTer - NWall, IdleSum);
+	}
+	// ══════ 🔴 v197 §2: [EVO-GAUGE] 集計（30s ごと）+ 執行リグ（陰性対照）══════
+	{
+		extern float GXGearEvoKillTest;
+		extern int32 GXGearEvoGaugeOn;
+		if (GXGearEvoGaugeOn != 0 && GXGearEvoKillTest > 0.f && !bEvoKillDone
+		    && GetWorld()->GetTimeSeconds() >= GXGearEvoKillTest)
+		{
+			bEvoKillDone = true;
+			AXGearPawn* Victim = nullptr;
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+			{
+				if (!It->IsPlayerControlled() && !It->IsDying() && !It->IsImmune() && It->EvoGaugeSec > 0.f)
+				{
+					Victim = *It;
+					break;
+				}
+			}
+			if (Victim)
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[EVO-GAUGE] リグ: %s を執行経路で殺す（ゲージ %.1fs / 段 %d）— 他の bot のゲージは 0 に戻らないこと（陰性対照）"),
+				       *Victim->GetName(), Victim->EvoGaugeSec, Victim->EvoStage);
+				Victim->ExecuteKill(nullptr, TEXT("v197 リグ"));
+			}
+			else
+			{
+				UE_LOG(LogTemp, Error, TEXT("[EVO-GAUGE] 🔴 リグ: 殺せる bot が無い（測定できない）"));
+			}
+		}
+		EvoSumT -= DeltaSeconds;
+		if (EvoSumT <= 0.f && GXGearEvoGaugeOn != 0)
+		{
+			EvoSumT = 30.f;
+			int32 NP = 0, NS[4] = {0, 0, 0, 0}, NRes = 0;
+			float GMin = 1e9f, GMax = -1e9f;
+			FString Arr3;
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+			{
+				++NP; ++NS[FMath::Clamp(It->EvoStage, 1, 3)];
+				NRes += It->EvoGaugeResets;
+				GMin = FMath::Min(GMin, It->EvoGaugeSec); GMax = FMath::Max(GMax, It->EvoGaugeSec);
+				if (It->EvoStage3At >= 0.f) { Arr3 += FString::Printf(TEXT("%s:%.0f "), *It->GetName(), It->EvoStage3At); }
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[EVO-GAUGE] 集計 t=%.0fs ｜ 機体 %d ｜ 段1 %d / 段2 %d / 段3 %d ｜ ゲージ min %.0f / max %.0f s"
+			            " ｜ 執行リセット %d 回 ｜ 段3 到達 t: %s"),
+			       GetWorld()->GetTimeSeconds(), NP, NS[1], NS[2], NS[3],
+			       NP ? GMin : 0.f, NP ? GMax : 0.f, NRes, Arr3.IsEmpty() ? TEXT("(無し)") : *Arr3);
+		}
 	}
 	if (bSessionEnded)
 	{
@@ -5956,6 +6014,7 @@ void AXGearF1GameMode::LogF1Grid()
 	struct FBand { int32 N = 0; float Sum = 0.f, Min = 1e9f, Max = -1e9f; };
 	FBand Bands[15];
 	TArray<FString> Pts;
+	TArray<float> Zs, Sl;
 	for (float X = -RMax; X <= RMax + 0.01f; X += Step)
 	{
 		for (float Y = -RMax; Y <= RMax + 0.01f; Y += Step)
@@ -5987,12 +6046,34 @@ void AXGearF1GameMode::LogF1Grid()
 			++Bands[B].N; Bands[B].Sum += Z;
 			Bands[B].Min = FMath::Min(Bands[B].Min, Z); Bands[B].Max = FMath::Max(Bands[B].Max, Z);
 			Pts.Add(FString::Printf(TEXT("%.0f,%.0f,%.2f,%.1f"), X, Y, Z, Slope));
+			Zs.Add(Z); Sl.Add(Slope);
+		}
+	}
+	// 走行面の集計: 最頻の高さ（5cm 刻み）に ±1cm で乗る点の数 + 走行面候補（傾き ≤ 5°・最頻 ±3m）の max−min。
+	//   壁の天面・尖塔・外縁の下層は候補から外れる（= Ric の受入値「Z の max−min ≤ 1cm」は走行面について言う）。
+	float Mode = 0.f; int32 NMode1cm = 0, NDeck = 0; float DMin = 1e9f, DMax = -1e9f;
+	if (Zs.Num() > 0)
+	{
+		TMap<int32, int32> Hist;
+		for (float Z : Zs) { ++Hist.FindOrAdd(FMath::RoundToInt(Z / 0.05f)); }
+		int32 Best = 0, BestN = -1;
+		for (const auto& KV : Hist) { if (KV.Value > BestN) { BestN = KV.Value; Best = KV.Key; } }
+		Mode = Best * 0.05f;
+		for (int32 i = 0; i < Zs.Num(); ++i)
+		{
+			if (FMath::Abs(Zs[i] - Mode) <= 0.01f) { ++NMode1cm; }
+			if (Sl[i] <= 5.f && FMath::Abs(Zs[i] - Mode) <= 3.f)
+			{
+				++NDeck; DMin = FMath::Min(DMin, Zs[i]); DMax = FMath::Max(DMax, Zs[i]);
+			}
 		}
 	}
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[F1-GRID] 走行面（実トレース・%.0fm 格子・r ≤ %.0fm・XG_DECK）: 標本 %d（外れ %d）"
-	            " ｜ z min %.2f / max %.2f m ｜ 🔴 max−min = **%.2f m**（目標 ≤ 0.01）｜ 傾き >2° %d 点 / >5° %d 点"),
-	       Step, RMax, N, NMiss, ZMin, ZMax, (N > 0) ? ZMax - ZMin : 0.f, NSlope2, NSlope5);
+	            " ｜ 全点 z min %.2f / max %.2f m ｜ 傾き >2° %d 点 / >5° %d 点"
+	            " ｜ 最頻の高さ **%.2f m**（±1cm に %d 点 = %.0f%%）｜ 走行面候補（傾き ≤5°・最頻 ±3m）%d 点: 🔴 max−min = **%.3f m**（目標 ≤ 0.01）"),
+	       Step, RMax, N, NMiss, ZMin, ZMax, NSlope2, NSlope5,
+	       Mode, NMode1cm, N ? 100.f * NMode1cm / N : 0.f, NDeck, (NDeck > 0) ? DMax - DMin : 0.f);
 	for (int32 b = 0; b < 15; ++b)
 	{
 		if (Bands[b].N == 0) { continue; }
