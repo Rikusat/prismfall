@@ -1944,10 +1944,11 @@ void AXGearHUD::InspectPick(AXGearPawn* P, int32 K, const TCHAR* Why)
 	const bool bOk = P->ApplyEvoModel(F, TEXT("INSPECT"));
 	// 🔴 失敗したら **適用中の添字を更新しない**（画面は前のままなので、そう記録する）
 	if (bOk) { InspectApplied = K; }
+	// 🔴 v198 §3: 世界時刻を併記（枚〔t=…〕と「そのとき着ていたファイル」を突き合わせるため）
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[INSPECT] 選択 %d **%s**（%s）→ 適用 %s ｜ 適用中の添字 %d ｜ 画面 **%s**"),
+	       TEXT("[INSPECT] 選択 %d **%s**（%s）→ 適用 %s ｜ 適用中の添字 %d ｜ 画面 **%s** ｜ t=%.1fs"),
 	       K, *F, Why, bOk ? TEXT("成功") : TEXT("🔴 失敗（未取込）"),
-	       InspectApplied, *P->ShownMeshName());
+	       InspectApplied, *P->ShownMeshName(), GetWorld() ? GetWorld()->GetTimeSeconds() : -1.f);
 }
 
 void AXGearHUD::DrawInspect(AXGearPawn* P)
@@ -3460,6 +3461,13 @@ void AXGearHUD::DrawEvoGaugeProv(AXGearPawn* P)
 {
 	extern int32 GXGearEvoGaugeOn;
 	if (!P || !Canvas || GXGearEvoGaugeOn == 0) { return; }
+	// 🔴 v198: 確認部屋では描かない（ゲージは試合中しか溜まらない = 試合中 HUD。部屋では 13 件目のボタン「RELIC を出す」と
+	//   左下で重なっていた = v198 p_relic の実写で発見。重なりは矩形で測る作法〔docs/56 §5.86〕どおり [HUD-RECT] に出ていた）
+	{
+		const AXGearF1GameMode* PGM = AXGearF1GameMode::Get(GetWorld());
+		const AXGearShell* PSh = PGM ? PGM->Shell() : nullptr;
+		if (PSh && PSh->IsPracticeLive()) { return; }
+	}
 	UFont* F = GEngine->GetSmallFont();
 	const float SW = Canvas->SizeX, SH = Canvas->SizeY;
 	const float W = SW * 0.11f, H = SH * 0.052f;

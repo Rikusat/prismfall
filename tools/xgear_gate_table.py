@@ -221,6 +221,9 @@ def v_boot(lines):
                        r' / EvoDeathRule=(\d+) / EvoGlow=([\d.]+)/([\d.]+)/([\d.]+) / HoardGlow=(\d+)', cfg[-1]) if cfg else None
         evo = ((' / EvoGauge=%s（段2 %ss / 段3 %ss / 破片 %ss / 執行 %s）/ EvoGlow=%s/%s/%s / HoardGlow=%s'
                 % me.groups()) if me else ' / 🔴 EVO の CFG が読めない')
+        # 🔴 v198: RELIC / F-1 の尖塔 / 段の発光倍率の既定（OFF）も併記
+        mr = re.search(r'Relic=(\d+) / RelicRespawnSec=(\d+) / F1Towers=(\d+) / EvoGlowMul=(\d+)', cfg[-1]) if cfg else None
+        evo += ((' / Relic=%s（再出現 %ss）/ F1Towers=%s / EvoGlowMul=%s' % mr.groups()) if mr else ' / 🔴 RELIC の CFG が読めない')
         hud = ('🔴 HUD-CFG 行なし（起動直後の値を読めていない）' if not cfg
                else ('HudLegacy=%s / StartRiftCam=%s / StartHoldSec=%s%s（起動直後の実値）'
                      % (mh.group(1), mc.group(1) if mc else '?', ms.group(1) if ms else '?', evo) if mh

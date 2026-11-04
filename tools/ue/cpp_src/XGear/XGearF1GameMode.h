@@ -443,6 +443,7 @@ private:
 public:
 	int32 StartRiftPlayCount = 0;
 	int32 GoldPairCount = 0;        // 🔴 v191 §1: 金と並べた回数（観測量）
+	int32 RelicPracCount = 0;       // 🔴 v198 §1: 確認部屋で RELIC を出した回数（観測量・単調増加）
 	// 🔴 v191 §1: 金と並べた「tempest を着た機体」。被写体矩形に出すため外から読む。
 	TWeakObjectPtr<class AXGearPawn> GoldPairStand;
 	class AXGearPawn* GoldPairStandPawn() const { return GoldPairStand.Get(); }
@@ -497,6 +498,19 @@ private:
 	float StallSumT = 5.f;      // 🔴 v197 §1b: [STALL] 集計（30s ごと）
 	float EvoSumT = 10.f;       // 🔴 v197 §2: [EVO-GAUGE] 集計（30s ごと）
 	bool bEvoKillDone = false;  // 🔴 v197 §2 リグ: xgear.EvoKillTest（1 回だけ）
+	// ══════ 🔴 v198 §1: RELIC（docs/74 §2.1）= 1 個ずつ・取られたら CFG 秒後に別の場所 ══════
+	TWeakObjectPtr<class AXGearRelic> RelicLive;
+	double RelicRespawnAt = -1.0;
+	int32 RelicSpawnN = 0;
+	int32 RelicLastSpot = -1;
+	float RelicSumT = 15.f;
+	bool bRelicMapChecked = false, bRelicMapOk = false;
+	void TickRelic(float Dt);
+	void SpawnRelic(const TCHAR* Why);
+	void PracticeSpawnRelic(AXGearPawn* Me);   // 確認部屋 #13「RELIC を出す」
+	// 🔴 v198 §2: F-1 の尖塔の頂上に飾りの RELIC（data/f1_landmarks.txt の行数ぶん）
+	void PlaceF1Towers();
+	int32 F1TowersPlaced = 0;
 	bool  bPracSetupDone = false;
 	float PracGaitT = 0.f;
 	float PracPrevYaw = 0.f;

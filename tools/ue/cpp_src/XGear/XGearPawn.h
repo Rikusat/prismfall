@@ -342,6 +342,7 @@ public:
 	void TickEvoGauge(float Dt);                      // 生存の入口（毎 tick）+ 閾値判定
 	void AddEvoGauge(float Sec, const TCHAR* Why);    // 破片の入口（GrantOrbUnits から）
 	void GrantRelic(const TCHAR* Why);                // RELIC の入口（即・段 3）
+	static int32 RelicStage3N;                        // 🔴 v198: RELIC で段 3 になった数（取得数と 1:1 = 突合の片側）
 	void OnExecutedEvo(const TCHAR* Why);             // 執行時の規則 a / b / c
 	void SetEvoStage(int32 Want, const TCHAR* Why);   // 段の書き手（ゲージ・RELIC・執行規則はここを通る）
 	float EvoGaugeNeedSec() const;                    // 次の段までの秒（段 3 = 0）

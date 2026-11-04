@@ -156,6 +156,12 @@ KEYS = _evo_keys_from_registry() + [
     #   AXGearKingOrb の描画メッシュを本資産へ（現行の SHARD/Cone 流用は退役・台帳保持）。
     #   verbatim 複製 = 寸法はランタイム正規化（KingOrbSpanM が担う = KING_01 と同法）。
     "KING_ORB_01",
+    # 🔴 v198 §1: RELIC（docs/74 §2.1 / Ric 配置 2026-11-04 = assets/ai_models/relic/RELIC_01.glb）。
+    #   検品（glb_inspect / 取込前に実測）= tris 23,544・静的（skin/bone/anim 0）・画像 3（Color/ORM/NormalGL）・
+    #   raw bbox 0.373 × 0.987 × 0.419（最大辺 0.987 ≈ 正規化済み）・原点 ≈ 重心（y −0.059）。
+    #   conform_static_front（回転のみ・BIN 不変）→ verbatim 複製。寸法はランタイム正規化（xgear.RelicSizeM が担う =
+    #   KING_01 / ITEM 同法）。🔴 原マテリアル保持（金 = 資産の色のまま。質感は v201）。接地しない物体 = 浮く。
+    "RELIC_01",
     # 🔴 v82 §2 受け入れ: セントリーガン（Ric 配置済み）。raw = assets/ai_models/killstreak/sentry/
     #   検品（取込前に実測 = Hell_Hound 144 万の前例があるため先に測る）:
     #     **tris 19,183**（上限 20k 内）/ **skins 0・animations 0 = 静的 → StaticMesh**/

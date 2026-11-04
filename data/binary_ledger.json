@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 235,
-  "total_bytes": 9528749676
+  "count": 241,
+  "total_bytes": 9602223668
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -427,6 +427,22 @@
    "sha256": "f3942ec446c12f7edc7dc358a88c30e3f0823509154e92f2a804731601e57fcf",
    "head_sha256": "fb833fdd48dd808e9266a79bddc58a359cec4cb49d502f53e472d43b62954cf2",
    "tail_sha256": "69f1cb8010be9d6cbc3c551c9276201c84540e6f1bdb0803d4442910145d92c4",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian/dele/DELE_01.glb": {
+   "bytes": 12014920,
+   "sha256": "868e101243d1b50db7a2aaa34a8dee11af8affdf02cf5a5cd9611df14bd2636f",
+   "head_sha256": "8af295c35b46d07cf6f0e3c4a2f86eb65e40ae38fd4301f2189c28273587a746",
+   "tail_sha256": "2ef15b6432325f07d328e0d022b687b6d2983b11a363f9830393b163eb1b7aff",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/guardian/dele/DELE_far_01.glb": {
+   "bytes": 11689496,
+   "sha256": "0b620ffbc1c08b9c6bc90f10fddd6c6f17e552084d99344c75bb2260080694be",
+   "head_sha256": "cd82486ed9ea23a9a5d99b4ddf85d7909c499b383bf8a05229545a34019e921f",
+   "tail_sha256": "f2b6a1a046964d0efe3ef5047ffdebf47bebb6991a1e8c376392d6fdf0f23211",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -830,6 +846,22 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/prismfall_gears/white_baloon/dreamer1.glb": {
+   "bytes": 12837316,
+   "sha256": "fde3aa2c55ff6b671eebdfbd4cafc067871216725adf630828f65c6a8d4faf2e",
+   "head_sha256": "a0eb6d42dc859610aa789cd25717c2c6b5517d98981fccafb7d596ef3499eb25",
+   "tail_sha256": "9be008abdcc32f8ed101a71a2f1776d35527f579137d960ebef2d88c9bc1b54b",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/prismfall_gears/white_baloon/dreamer3.glb": {
+   "bytes": 11770840,
+   "sha256": "fba1ab37d464d218b8c5543665f070090bef062c27a58a775f880c94048ea64c",
+   "head_sha256": "72e9888bcf56de33cbfc9e0b48bc90c03b975e27f2fa10c673534e4fbc17d66a",
+   "tail_sha256": "c0e94d77ab83c54f7d7af824e76ab1bab3c634c9351506bd6108411dc8215012",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/prismfall_gears/winered_baloon/infinity1.glb": {
    "bytes": 45271956,
    "sha256": "850c38cbd2c10a835e4f6ad4e4a27943a907c8e7262750bdc92af689e0b2b016",
@@ -899,6 +931,14 @@
    "sha256": "9a25d64f1f2150309b0d7155aad61542233d265f32fd813d1470f40825522097",
    "head_sha256": "802870a20498651c44056174e5207af2e0b0e13080a685a3ae975e0282bbc3ce",
    "tail_sha256": "6ad9c80e642f13b4a55dc24ea083d455a05c635bf5c32dac0b9ea29d76e001b5",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/relic/RELIC_01.glb": {
+   "bytes": 12580592,
+   "sha256": "8991f649087e5c7a317c111555592c9013d17135d5aa8996c80bb154f812fddf",
+   "head_sha256": "1c5d25baa55023c0f49a998f5b9f9486d0d536b94ded6a58879b7071ac2bc525",
+   "tail_sha256": "d5ee35634b2287464a0c9bfc0ea487c170e51fddbbfd6eb180fa23e6a577dc30",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -1419,6 +1459,14 @@
    "sha256": "63c4e3dc552acc61c9eb6e4ff5bfedea84f41d63fe4235d958218be47f472f65",
    "head_sha256": "27797e920092397acd4e2f384259d516cf2d836cdd7b181731f07a535fd5651c",
    "tail_sha256": "f0390196ffccba79417496a6b1f0f50d8a8c5a5667f3d5050455ebdcb32678a6",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/RELIC_01_ai.glb": {
+   "bytes": 12580828,
+   "sha256": "255cfe62950540a99f64e775403ca4386a04c1f8560a79b96404a49a82627774",
+   "head_sha256": "ea324ed39eb3adcb06f90becedc93bdddd243034be813b26e73db98510bdfed4",
+   "tail_sha256": "d5ee35634b2287464a0c9bfc0ea487c170e51fddbbfd6eb180fa23e6a577dc30",
    "class": "build",
    "recover": "conform"
   },

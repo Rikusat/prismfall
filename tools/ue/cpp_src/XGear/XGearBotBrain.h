@@ -97,6 +97,7 @@ private:
 	float BotPodCd = 0.f;
 	bool bItemSeekLogged = false;   // 「拾いに向かう」の一度きりログ
 	bool bAirItemShotLogged = false;   // v62-12 §4: 空中アイテム狙撃の一度きりログ
+	bool bRelicSeekLogged = false;     // v198 §1: RELIC へ向かうの一度きりログ
 	// ---- 🔴 v62-11 C-19/C-20 の根治（Ric 裁定 [Q]2 / [Q]3）----
 	//   [Q]2: 保持アイテムの走査結果。**枝の条件が「実在するか」になった**ので、
 	//     走査は目標決定の**前**で済ませる（枝に入ってから探すと、無かった時に
@@ -132,6 +133,7 @@ public:
 		Hunt,            // HUNT = 対人（側面接近）
 		ItemSeek,        // 保持アイテムを拾いに行く（実際にアイテムが在った）
 		ItemSeekBlind,   // 🔴 同じ枝に入ったが**アイテムが無く**目標が既定（前方 5m）のまま
+		RelicSeek,       // 🔴 v198 §1: RELIC を取りに行く（段 3 未満・実在するときだけ）
 		GoalCache,       // v49 目標キャッシュ
 		CollectPe,       // COLLECT: PE（獲物）を目標にした
 		CollectPickup,   // COLLECT: 拾得物

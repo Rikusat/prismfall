@@ -133,6 +133,11 @@ static FAutoConsoleVariableRef CVarXGearEvoKillTest(
 	TEXT("xgear.EvoKillTest"), GXGearEvoKillTest,
 	TEXT("v197 §2 リグ: この秒に bot 1 機を執行経路で殺す（ゲージが 0 に戻る / 他の bot は戻らない = 陰性対照）"));
 // ══════ 🔴 v197 §3: 光量 = 段（docs/74 §2.4）— 輝度の倍率だけ。色相は触らない ══════
+// 🔴 v198 §3（docs/74 §2.4 訂正）: 光量 = **資産**（付番 1/2/3 の資産そのものの発光量）。段の倍率は既定 OFF（CFG に残す）。
+int32 GXGearEvoGlowMul = 0;
+static FAutoConsoleVariableRef CVarXGearEvoGlowMul(
+	TEXT("xgear.EvoGlowMul"), GXGearEvoGlowMul,
+	TEXT("v198 §3: 1 = 段の発光倍率（xgear.EvoGlow1/2/3）を掛ける（v197 の機構）/ 0 = 掛けない（既定 = 光量は資産が持つ）"));
 float GXGearEvoGlow1 = 1.0f, GXGearEvoGlow2 = 1.6f, GXGearEvoGlow3 = 2.5f;
 static FAutoConsoleVariableRef CVarXGearEvoGlow1(TEXT("xgear.EvoGlow1"), GXGearEvoGlow1,
 	TEXT("v197 §3: 段 1 の発光倍率（暫定 1.0）"));
@@ -1232,7 +1237,7 @@ static FAutoConsoleVariableRef CVarXGearPracEvoButtons(
 	TEXT("v181: 確認部屋に候補の着せ替えボタンを出す（0=出さない〔既定・INSPECT へ移設〕/ 1=v180 まで）"));
 int32 XGearPracExtraN()
 {
-	return 9 + ((GXGearPracEvoButtons != 0) ? XGearEvoCandN() : 0);   // 🔴 v191: 金と並置を足した
+	return 10 + ((GXGearPracEvoButtons != 0) ? XGearEvoCandN() : 0);   // 🔴 v191: 金と並置 / 🔴 v198: RELIC を足した
 }
 
 const TCHAR* XGearPracExtraName(int32 E)
@@ -1249,11 +1254,12 @@ const TCHAR* XGearPracExtraName(int32 E)
 	case 6: return TEXT("散布だけ出す");
 	case 7: return TEXT("開始演出");   // 🔴 v189 §1（docs/72 §4）
 	case 8: return TEXT("金と並べる");   // 🔴 v191 §1（tempest vs 金 SENTRY）
+	case 9: return TEXT("RELIC を出す");   // 🔴 v198 §1（docs/74 §2.1 / 許可制）
 	default:
 	{
 		// 🔴 v173: ラベルに**ファイル名をそのまま**入れる（番号だけにしない）。
 		//   どれを見ているか分からない比較は比較にならない。
-		const int32 Ci = E - 7;
+		const int32 Ci = E - 10;   // 🔴 v198: 候補の開始番号は PracticeSpawnExtra / PracticeEffectProbe と同じ 10（旧 7 は v173 の名残）
 		const TArray<FXGearEvoCand>& Cs = XGearEvoCands();
 		if (Cs.IsValidIndex(Ci))
 		{
@@ -1288,6 +1294,7 @@ const TCHAR* XGearPracExtraDesc(int32 E)
 	case 1: return TEXT("冠持ちが出る。冠の欠片 3 つを撃って剥がす");
 	case 2: return TEXT("王の視線に捕まった状態。上空から泳いで追ってくる");
 	case 3: return TEXT("金 SENTRY と 通常 PE を隣に。金は SENTRY だけか");
+	case 9: return TEXT("RELIC（金の遺物）を正面 12m に。触れると即・段 3 / 段 3 なら何も起きない");
 	case 4: return TEXT("9 機を横一列に出す。色で誰が誰か分かるか");
 	case 5: return TEXT("噴出を 1 回出す。連打できる。重さがあるか");
 	case 6: return TEXT("出現直後の散り方を出す。広がり方が良いか");
@@ -1296,7 +1303,7 @@ const TCHAR* XGearPracExtraDesc(int32 E)
 	default:
 	{
 		// 🔴 v173: 候補の説明にも**ファイル名**を出す（選ぶための情報）
-		const int32 Ci = E - 7;
+		const int32 Ci = E - 10;   // 🔴 v198: 候補の開始番号は PracticeSpawnExtra / PracticeEffectProbe と同じ 10（旧 7 は v173 の名残）
 		const TArray<FXGearEvoCand>& Cs = XGearEvoCands();
 		if (Cs.IsValidIndex(Ci))
 		{
@@ -1797,11 +1804,11 @@ void AXGearPawn::BeginPlay()
 			            " ｜ 生存時間の入口 = 無し ｜ RELIC の入口 = 無し ｜ 発光の書き手 = 基準 %.1f × 機体係数 × hoard(pt) 1+%.2f×K（TickV77 / TickStealth）"
 			            " ｜ 段の発光倍率 = 無し ｜ カメラのアーム = 3.2m × (1 + %.2f × (段−1)) ‖ 🔴 v197 の配線: xgear.EvoGaugeOn=%d"
 			            "（ゲージ 1 本: 生存 1s=1 / 破片 1 個=%.0fs / RELIC=段 3 ｜ 段 2=%.0fs 段 3=%.0fs ｜ 執行の規則=%d）"
-			            " ｜ 発光 = 段 ×%.2f/%.2f/%.2f ｜ hoard(pt)=%s"),
+			            " ｜ 発光 = 段 ×%.2f/%.2f/%.2f（xgear.EvoGlowMul=%d / v198 §3 既定 OFF = 光量は資産）｜ hoard(pt)=%s"),
 			       ORB_ToEvo2, ORB_ToEvo3, GXGearGearEmissiveMul,
 			       (GXGearHoardAdd >= 0.f) ? GXGearHoardAdd : V78::HoardEmissiveAdd, CAM_ArmEvo,
 			       GXGearEvoGaugeOn, GXGearEvoGaugeDebrisSec, GXGearEvoGaugeSec2, GXGearEvoGaugeSec3, GXGearEvoDeathRule,
-			       GXGearEvoGlow1, GXGearEvoGlow2, GXGearEvoGlow3,
+			       GXGearEvoGlow1, GXGearEvoGlow2, GXGearEvoGlow3, GXGearEvoGlowMul,
 			       GXGearHoardGlow ? TEXT("戻している（xgear.HoardGlow 1）") : TEXT("外した（既定・docs/74 §4.3 / 戻す = xgear.HoardGlow 1）"));
 		}
 	}
@@ -7474,6 +7481,7 @@ float AXGearPawn::EvoGaugeNeedSec() const
 
 float AXGearPawn::EvoGlowMul() const
 {
+	if (GXGearEvoGlowMul == 0) { return 1.f; }   // v198 §3: 既定 OFF（光量は資産が持つ）
 	const int32 E = FMath::Clamp(EvoStage, 1, 3);
 	return (E == 1) ? GXGearEvoGlow1 : (E == 2 ? GXGearEvoGlow2 : GXGearEvoGlow3);
 }
@@ -7548,12 +7556,17 @@ void AXGearPawn::TickEvoGauge(float Dt)
 	if (Want > EvoStage) { SetEvoStage(Want, TEXT("生存")); }
 }
 
+int32 AXGearPawn::RelicStage3N = 0;
 void AXGearPawn::GrantRelic(const TCHAR* Why)
 {
-	// RELIC（docs/74 §2.1）: 即・段 3。本体（物体・出現・拾得）は次版。入口だけ用意する。
+	// RELIC（docs/74 §2.1）: 即・段 3（v198 §1 で本体 = AXGearRelic が触れたときに呼ぶ。段 3 なら何も起きない）。
 	EvoGaugeSec = FMath::Max(EvoGaugeSec, GXGearEvoGaugeSec3);
 	UE_LOG(LogTemp, Warning, TEXT("[EVO-GAUGE] %s RELIC（%s）→ ゲージ %.1fs = 段 3 へ飛び級"), *GetName(), Why, EvoGaugeSec);
-	if (EvoStage < 3) { SetEvoStage(3, TEXT("RELIC")); }
+	if (EvoStage < 3)
+	{
+		++RelicStage3N;
+		SetEvoStage(3, TEXT("RELIC"));
+	}
 }
 
 void AXGearPawn::OnExecutedEvo(const TCHAR* Why)
@@ -11428,12 +11441,19 @@ int32 AXGearPawn::PracticeEffectProbe(int32 Kind) const
 				return GB->GoldPairCount;
 			}
 			return 0;
+		// 🔴 v198 §1: RELIC を出した回数（単調増加 / §5.39）
+		case 9:
+			if (const AXGearF1GameMode* GR = AXGearF1GameMode::Get(const_cast<UWorld*>(W)))
+			{
+				return GR->RelicPracCount;
+			}
+			return 0;
 		default:
 			// 🔴 v173: 候補ボタン（7 以降）= 押された回数で見る。
 			//   uasset が無くても「押せた」ことは測れる（差し替えの成否は [EVO-SWAP] が言う）。
 			if (const AXGearF1GameMode* G10 = AXGearF1GameMode::Get(const_cast<UWorld*>(W)))
 			{
-				return G10->EvoCandCount(EIdx - 9);   // 🔴 v191: 金と並置を 8 に入れたぶんずらす
+				return G10->EvoCandCount(EIdx - 10);   // 🔴 v191: 金と並置 / 🔴 v198: RELIC のぶんずらす
 			}
 			return 0;
 		}

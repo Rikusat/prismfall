@@ -1,4 +1,5 @@
 #include "XGearBotBrain.h"
+#include "XGearRelic.h"   // 🔴 v198 §1: RELIC を取りに行く
 #include "XGearNetFunnel.h"
 
 #include "Engine/World.h"
@@ -131,6 +132,15 @@ static FAutoConsoleVariableRef CVarXGearBotHuman(
 // 🔴 v62-8 §6（Ric「ライバル機体の高度化」）: bot の保持アイテム / 近接の使用。
 //   既定 ON だが**技量は低く**始める（Ric 指示「攻撃的な既定値を置かない」）。
 //   xgear.BotItems 0 = 完全に旧挙動（射撃・ネットのみ = v62-7 と同一）。
+// 🔴 v198 §1: bot も RELIC を取りに行く（AI 対称性 = docs/43 §5。これが無いと無人ランで取得 0 = 測れない）
+static int32 GXGearRelicBotSeek = 1;
+static FAutoConsoleVariableRef CVarXGearRelicBotSeek(
+	TEXT("xgear.RelicBotSeek"), GXGearRelicBotSeek,
+	TEXT("v198 §1: 1 = bot が段 3 未満なら範囲内の RELIC へ向かう（既定）/ 0 = 向かわない"));
+static float GXGearRelicBotSeekRM = 80.f;
+static FAutoConsoleVariableRef CVarXGearRelicBotSeekRM(
+	TEXT("xgear.RelicBotSeekRM"), GXGearRelicBotSeekRM,
+	TEXT("v198 §1: bot が RELIC へ向かう範囲[m]（暫定 80）"));
 static int32 GXGearBotItems = 1;
 static FAutoConsoleVariableRef CVarXGearBotItems(
 	TEXT("xgear.BotItems"), GXGearBotItems,
@@ -330,6 +340,7 @@ const TCHAR* UXGearBotBrain::GoalSrcName(EGoalSrc S)
 	case EGoalSrc::Hunt:          return TEXT("HUNT");
 	case EGoalSrc::ItemSeek:      return TEXT("ITEMSEEK");
 	case EGoalSrc::ItemSeekBlind: return TEXT("ITEMSEEK_空振り");
+	case EGoalSrc::RelicSeek:     return TEXT("RELICSEEK");
 	case EGoalSrc::GoalCache:     return TEXT("CACHE");
 	case EGoalSrc::CollectPe:     return TEXT("COLLECT_PE");
 	case EGoalSrc::CollectPickup: return TEXT("COLLECT_拾得");
@@ -1174,6 +1185,19 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 	}
 
 	// 目標決定
+	// ══════ 🔴 v198 §1: RELIC の走査（枝の条件 = 実在するもの / 段 3 未満 / 逃げていない）══════
+	//   終了条件（docs/43 §5a）: 取られる・消える・自分が段 3 になる・範囲外 → 次の tick で枝から出る。
+	AXGearRelic* RelicWant = nullptr;
+	float RelicWantD = 1e9f;
+	if (GXGearRelicBotSeek != 0 && P->EvoStage < 3 && AgentState != 2)
+	{
+		for (TActorIterator<AXGearRelic> Ri(GetWorld()); Ri; ++Ri)
+		{
+			if (!Ri->IsTakeable()) { continue; }
+			const float D = FVector::Dist2D(Ri->GetActorLocation(), MyLoc) / M2CM;
+			if (D < RelicWantD && D <= GXGearRelicBotSeekRM) { RelicWantD = D; RelicWant = *Ri; }
+		}
+	}
 	FVector Goal = MyLoc + P->GetActorForwardVector() * 500.f;
 	bool bCharge = false;
 	// v14 E-1 参加: **寄生を担いだら押し付けに行く**（横インタラクションに AI が入る）
@@ -1203,6 +1227,21 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[EVENT] agent %s(%s) が事件へ反応（%.0fm 先へ向かう）"),
 			       *P->GetName(), ArchetypeName(), FVector::Dist2D(EvtLoc, MyLoc) / M2CM);
+		}
+	}
+	else if (RelicWant)
+	{
+		// 🔴 v198 §1: RELIC = 即・段 3 なので HUNT より上・FLEE / 事件より下（逃げている時・事件の最中は寄り道しない）
+		Goal = RelicWant->GetActorLocation();
+		DbgGoalSrc = EGoalSrc::RelicSeek;
+		DbgTarget = FString::Printf(TEXT("RELIC:#%d@%.0fm"), RelicWant->RelicId, RelicWantD);
+		bCharge = P->RPMn < 0.9f;
+		if (!bRelicSeekLogged)
+		{
+			bRelicSeekLogged = true;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[BOT-RELIC] agent %s(%s) が RELIC #%d へ向かう（%.0fm / 段 %d）— 取れば即・段 3"),
+			       *P->GetName(), ArchetypeName(), RelicWant->RelicId, RelicWantD, P->EvoStage);
 		}
 	}
 	else if (AgentState == 1 && Rival)

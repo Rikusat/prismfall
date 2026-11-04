@@ -10,6 +10,9 @@
 #include "XGearTuning.h"
 #include "XGearPerf.h"   // v53: XGearV53()
 #include "XGearShell.h"   // v54 §1: フロントエンドの状態機械
+#include "XGearRelic.h"   // 🔴 v198 §1: RELIC
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "XGearData.h"
 #include "XGearVisualProbe.h"   // 🔴 v135 §3.2 三検査
 #include "ProceduralMeshComponent.h"   // 🔴 v135 §3.2 裂け目    // 🔴 v124 docs/56 §4: 検査が読む値は文から取らない
@@ -574,6 +577,24 @@ static FAutoConsoleVariableRef CVarXGearKingSeed(
 //   角度は V134::RiftCamPitchDeg（40°）。掃引用に `xgear.StartRiftCamDeg` で上書きできる（-1 = 定数）。
 // 🔴 v196 §1（Ric 判定 v195 = 不合格・保留）: **既定 0 = 眠らせる（消さない）**。カメラは通常のチェイスへ。
 //   戻す = `xgear.StartRiftCam 1`（docs/70 §6 / docs/72 §4.3）。口の出現演出（9 口・9.8s）は合格済みなので不変。
+// ══════ 🔴 v198 §1: RELIC（docs/74 §2.1）══════
+int32 GXGearRelic = 1;
+static FAutoConsoleVariableRef CVarXGearRelic(
+	TEXT("xgear.Relic"), GXGearRelic,
+	TEXT("v198 §1: 1 = 試合中に RELIC が出る（既定）/ 0 = 出さない（陰性対照 = 出現 0・取得 0）"));
+float GXGearRelicRespawnSec = 60.f;
+static FAutoConsoleVariableRef CVarXGearRelicRespawnSec(
+	TEXT("xgear.RelicRespawnSec"), GXGearRelicRespawnSec,
+	TEXT("v198 §1: 取られてから別の場所に出るまでの秒（暫定 60）"));
+float GXGearRelicFirstSec = 10.f;
+static FAutoConsoleVariableRef CVarXGearRelicFirstSec(
+	TEXT("xgear.RelicFirstSec"), GXGearRelicFirstSec,
+	TEXT("v198 §1: 試合開始から最初の RELIC までの秒（暫定 10）"));
+// 🔴 v198 §2: F-1 の尖塔の頂上に飾りの RELIC（DOMINATION 用の配置のみ / PRISMFALL = F-2 には置かない）
+int32 GXGearF1Towers = 1;
+static FAutoConsoleVariableRef CVarXGearF1Towers(
+	TEXT("xgear.F1Towers"), GXGearF1Towers,
+	TEXT("v198 §2: 1 = F-1 入室時に data/f1_landmarks.txt の尖塔ごとに RELIC を置く（既定）/ 0 = 置かない"));
 int32 GXGearStartRiftCam = 0;
 static FAutoConsoleVariableRef CVarXGearStartRiftCam(
 	TEXT("xgear.StartRiftCam"), GXGearStartRiftCam,
@@ -1024,6 +1045,10 @@ void AXGearF1GameMode::LogVisualSlotIdentity()
 	Check(TEXT("マッシュ"),
 	      TEXT("/Game/XGear/AI/ITEM_MASH_02/ITEM_MASH_02_ai/StaticMeshes/ITEM_MASH_02_ai.ITEM_MASH_02_ai"),
 	      TEXT("ITEM_MASH_02"), TEXT(""));
+	// 🔴 v198 §1: RELIC（Ric 配置 2026-11-04 → conform → 02 → 本版で取込）。禁止キー = 宝珠（同じ金の結晶で混線しやすい）
+	Check(TEXT("RELIC"),
+	      TEXT("/Game/XGear/AI/RELIC_01/RELIC_01_ai/StaticMeshes/RELIC_01_ai.RELIC_01_ai"),
+	      TEXT("RELIC_01"), TEXT("KING_ORB_01"));
 	// 🔴 v62-15 §1: アイテム 3 種（Ric 配置 → 本版で取込）。**パス照合 + 幾何照合値の記録**。
 	//   禁止キーに旧プロキシ／旧枠の名を入れる = 「解禁したのに古い物が来ている」を機械で弾く。
 	Check(TEXT("加速"),
@@ -1172,15 +1197,17 @@ void AXGearF1GameMode::BeginPlay()
 		extern int32 GXGearHudLegacy;
 		extern int32 GXGearEvoGaugeOn; extern float GXGearEvoGaugeSec2, GXGearEvoGaugeSec3, GXGearEvoGaugeDebrisSec;
 		extern int32 GXGearEvoDeathRule; extern float GXGearEvoGlow1, GXGearEvoGlow2, GXGearEvoGlow3;
-		extern int32 GXGearHoardGlow; extern int32 GXGearPracStageSameCam;
+		extern int32 GXGearHoardGlow; extern int32 GXGearPracStageSameCam; extern int32 GXGearEvoGlowMul;
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[HUD-CFG] 起動直後の実値: xgear.HudLegacy=%d / xgear.StartRiftCam=%d / xgear.StartHoldSec=%.1f"
 		            "（v196: 0 / 0 / 0.0 が既定 = HUD 撤廃後・開始の注視カメラと留めは保留）"
 		            " / EvoGaugeOn=%d / EvoGaugeSec2=%.0f / EvoGaugeSec3=%.0f / EvoGaugeDebrisSec=%.0f / EvoDeathRule=%d"
-		            " / EvoGlow=%.1f/%.1f/%.1f / HoardGlow=%d / PracStageSameCam=%d（v197 §1〜§3 の既定）"),
+		            " / EvoGlow=%.1f/%.1f/%.1f / HoardGlow=%d / PracStageSameCam=%d（v197 §1〜§3 の既定）"
+		            " / Relic=%d / RelicRespawnSec=%.0f / F1Towers=%d / EvoGlowMul=%d（v198 §1〜§3 の既定）"),
 		       GXGearHudLegacy, GXGearStartRiftCam, GXGearStartHoldSec,
 		       GXGearEvoGaugeOn, GXGearEvoGaugeSec2, GXGearEvoGaugeSec3, GXGearEvoGaugeDebrisSec, GXGearEvoDeathRule,
-		       GXGearEvoGlow1, GXGearEvoGlow2, GXGearEvoGlow3, GXGearHoardGlow, GXGearPracStageSameCam);
+		       GXGearEvoGlow1, GXGearEvoGlow2, GXGearEvoGlow3, GXGearHoardGlow, GXGearPracStageSameCam,
+		       GXGearRelic, GXGearRelicRespawnSec, GXGearF1Towers, GXGearEvoGlowMul);
 	}
 	// ══════ 🔴 v197 §1b census: F-1 の走行面（実トレース・glb 解析と独立な 2 本目）══════
 	{
@@ -1189,6 +1216,7 @@ void AXGearF1GameMode::BeginPlay()
 		if (MapName0.Contains(TEXT("XGear_F1")))
 		{
 			LogF1Grid();
+			PlaceF1Towers();   // 🔴 v198 §2: 尖塔の頂上に飾りの RELIC（F-1 だけ）
 		}
 	}
 
@@ -1504,6 +1532,7 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			       NP ? GMin : 0.f, NP ? GMax : 0.f, NRes, Arr3.IsEmpty() ? TEXT("(無し)") : *Arr3);
 		}
 	}
+	TickRelic(DeltaSeconds);   // 🔴 v198 §1: RELIC の出現・再出現・集計
 	if (bSessionEnded)
 	{
 		// 🔴 v188 §1: 試合が終わった**その 1 回**だけ死の経路を全数で出す
@@ -6088,6 +6117,183 @@ void AXGearF1GameMode::LogF1Grid()
 	}
 }
 
+// ══════ 🔴 v198 §1: RELIC の出現・再出現・集計（docs/74 §2.1 / §4.1）══════
+//   出現 = 正典 F-2 の走路上のスポット（SmtxSpots = 走路の幾何から作る = 盤面内）からランダムに 1 個。
+//   取られたら xgear.RelicRespawnSec 後に別の場所（直前と同じスポットは避ける）。王の刻も続く（セッション中ずっと）。
+//   🔴 出すのは試合中だけ（確認部屋 / INSPECT / 終了後は出さない）。F-1 は §2 の飾り、旧マップは対象外。
+void AXGearF1GameMode::TickRelic(float Dt)
+{
+	UWorld* W = GetWorld();
+	if (!W || GXGearRelic == 0) { return; }
+	if (IsSessionHeld() || IsSessionEnded()) { return; }
+	if (!bRelicMapChecked)
+	{
+		bRelicMapChecked = true;
+		FString Mn = W->GetMapName();
+		Mn.RemoveFromStart(W->StreamingLevelsPrefix);
+		bRelicMapOk = Mn.Contains(TEXT("XGear_F2"));
+		if (!bRelicMapOk)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[RELIC] このマップ（%s）では出さない（正典 F-2 のみ / F-1 は尖塔の飾り）"), *Mn);
+		}
+	}
+	if (!bRelicMapOk) { return; }
+	const double Now = W->GetTimeSeconds();
+	if (RelicRespawnAt < 0.0)
+	{
+		RelicRespawnAt = Now + GXGearRelicFirstSec;
+		UE_LOG(LogTemp, Warning, TEXT("[RELIC] 試合中に出る: 最初は %.0fs 後 / 取られたら %.0fs 後に別の場所（xgear.Relic 1）"),
+		       GXGearRelicFirstSec, GXGearRelicRespawnSec);
+	}
+	if (!RelicLive.IsValid() && Now >= RelicRespawnAt)
+	{
+		SpawnRelic(TEXT("試合"));
+	}
+	RelicSumT -= Dt;
+	if (RelicSumT <= 0.f)
+	{
+		RelicSumT = 30.f;
+		const int32 S3 = AXGearPawn::RelicStage3N;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[RELIC] 集計 t=%.0fs ｜ 出現 %d / 取得 %d（段 3 化 %d = %s）/ 盤面内 %d/%d ｜ 生存中 %s ｜ 次の出現まで %.0fs"),
+		       Now, AXGearRelic::SpawnedTotal, AXGearRelic::TakenTotal, S3,
+		       (S3 == AXGearRelic::TakenTotal) ? TEXT("1:1 ✅") : TEXT("🔴 不一致"),
+		       AXGearRelic::TakenOnBoard, AXGearRelic::TakenTotal,
+		       RelicLive.IsValid() ? TEXT("有") : TEXT("無"),
+		       RelicLive.IsValid() ? 0.f : FMath::Max(0.0, RelicRespawnAt - Now));
+	}
+}
+
+void AXGearF1GameMode::SpawnRelic(const TCHAR* Why)
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	const double Now = W->GetTimeSeconds();
+	if (SmtxSpots.Num() == 0)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[RELIC] 🔴 走路のスポットが無い（SmtxSpots 0）→ 5s 後に再試行"));
+		RelicRespawnAt = Now + 5.0;
+		return;
+	}
+	const int32 N = SmtxSpots.Num();
+	int32 Idx = FMath::RandRange(0, N - 1);
+	if (N > 1 && Idx == RelicLastSpot) { Idx = (Idx + 1) % N; }
+	RelicLastSpot = Idx;
+	const FVector Base = SmtxSpots[Idx];
+	FHitResult H;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearRelicSpot), true);
+	const FVector Up = Base + FVector(0, 0, 100.f * M2CM);
+	const bool bHit = W->LineTraceSingleByChannel(H, Up, Up - FVector(0, 0, 300.f * M2CM), ECC_WorldStatic, Q);
+	extern float GXGearRelicHoverM;
+	const float GroundZ = bHit ? H.ImpactPoint.Z : Base.Z;
+	const FVector Loc(Base.X, Base.Y, GroundZ + GXGearRelicHoverM * M2CM);
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AXGearRelic* Rl = W->SpawnActor<AXGearRelic>(AXGearRelic::StaticClass(), Loc, FRotator::ZeroRotator, SP);
+	if (!Rl)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[RELIC] 🔴 SpawnActor 失敗"));
+		RelicRespawnAt = Now + 5.0;
+		return;
+	}
+	const FString Note = FString::Printf(TEXT("スポット %d/%d ｜ 盤面内=%s（真下 %s / 走行面 z=%.1f）"),
+	                                     Idx + 1, N, bHit ? TEXT("✅") : TEXT("🔴 真下に走行面が無い"),
+	                                     (bHit && H.GetActor()) ? *H.GetActor()->GetActorLabel() : TEXT("無し"),
+	                                     GroundZ / M2CM);
+	if (!Rl->Init(EXGearRelicMode::Pickup, ++RelicSpawnN, Why, *Note))
+	{
+		RelicRespawnAt = Now + 30.0;   // 資産不在（🔴 は Init が出した）
+		return;
+	}
+	Rl->OnTaken.BindLambda([this, W]()
+	{
+		RelicLive.Reset();
+		RelicRespawnAt = W->GetTimeSeconds() + GXGearRelicRespawnSec;
+		UE_LOG(LogTemp, Warning, TEXT("[RELIC] 取られた → %.0fs 後に別の場所へ"), GXGearRelicRespawnSec);
+	});
+	RelicLive = Rl;
+}
+
+// 確認部屋 #13「RELIC を出す」= 自機の正面 12m に 1 個（触れると段 3 / 段 3 なら何も起きない）
+void AXGearF1GameMode::PracticeSpawnRelic(AXGearPawn* Me)
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	const FVector Base = Me ? Me->GetActorLocation() : FVector::ZeroVector;
+	const FVector Fwd = Me ? Me->GetActorForwardVector().GetSafeNormal2D() : FVector(1, 0, 0);
+	const FVector At = Base + Fwd * 12.f * M2CM;
+	FHitResult H;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearRelicPrac), true);
+	const FVector Up = At + FVector(0, 0, 30.f * M2CM);
+	const bool bHit = W->LineTraceSingleByChannel(H, Up, Up - FVector(0, 0, 100.f * M2CM), ECC_WorldStatic, Q);
+	extern float GXGearRelicHoverM;
+	const float GroundZ = bHit ? H.ImpactPoint.Z : Base.Z - 100.f;
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AXGearRelic* Rl = W->SpawnActor<AXGearRelic>(AXGearRelic::StaticClass(),
+		FVector(At.X, At.Y, GroundZ + GXGearRelicHoverM * M2CM), FRotator::ZeroRotator, SP);
+	if (!Rl) { return; }
+	++RelicPracCount;
+	const FString Note = FString::Printf(TEXT("確認部屋 #13 ｜ 自機の正面 12m ｜ 盤面内=%s"), bHit ? TEXT("✅") : TEXT("🔴"));
+	Rl->Init(EXGearRelicMode::Pickup, 900 + RelicPracCount, TEXT("確認部屋"), *Note);
+	Rl->OnTaken.BindLambda([]() { UE_LOG(LogTemp, Warning, TEXT("[RELIC] 確認部屋: 取られた（再出現なし = ボタンでもう一度）")); });
+}
+
+// ══════ 🔴 v198 §2: F-1 の尖塔の頂上に飾りの RELIC（docs/75 §4.11 = DOMINATION の「タワー」の配置のみ）══════
+//   位置は data/f1_landmarks.txt（tools/f1_landmarks.py が平坦化版 glb から census）。件数 = 行数（べた書きしない）。
+//   🔴 各行で実トレース（頂上 +50m → 下）して頂上の高さと突き合わせる（登録簿が地形と食い違っていないか）。
+void AXGearF1GameMode::PlaceF1Towers()
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	if (GXGearF1Towers == 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[F1-TOWER] xgear.F1Towers 0 = 置かない（陰性対照）"));
+		return;
+	}
+	const FString Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/f1_landmarks.txt");
+	TArray<FString> Lines;
+	if (!FFileHelper::LoadFileToStringArray(Lines, *Path))
+	{
+		UE_LOG(LogTemp, Error, TEXT("[F1-TOWER] 🔴 登録簿が無い: %s（tools/f1_landmarks.py → ready で配る）"), *Path);
+		return;
+	}
+	extern float GXGearRelicHoverM;
+	int32 NRows = 0, NPlaced = 0, NMatch = 0;
+	for (const FString& L : Lines)
+	{
+		if (L.IsEmpty() || L.StartsWith(TEXT("#"))) { continue; }
+		TArray<FString> F;
+		L.ParseIntoArray(F, TEXT("|"), false);
+		if (F.Num() < 6) { continue; }
+		++NRows;
+		const int32 Id = FCString::Atoi(*F[0]);
+		const float X = FCString::Atof(*F[2]), Y = FCString::Atof(*F[3]), Top = FCString::Atof(*F[4]);
+		FHitResult H;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearTower), true);
+		const FVector From(X * M2CM, Y * M2CM, (Top + 50.f) * M2CM);
+		const bool bHit = W->LineTraceSingleByChannel(H, From, From - FVector(0, 0, (Top + 60.f) * M2CM), ECC_WorldStatic, Q);
+		const float HitZ = bHit ? H.ImpactPoint.Z / M2CM : -999.f;
+		const bool bMatch = bHit && FMath::Abs(HitZ - Top) <= 3.f;
+		if (bMatch) { ++NMatch; }
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const float PlaceZ = (bHit ? HitZ : Top) + GXGearRelicHoverM + 1.0f;
+		AXGearRelic* Rl = W->SpawnActor<AXGearRelic>(AXGearRelic::StaticClass(),
+			FVector(X * M2CM, Y * M2CM, PlaceZ * M2CM), FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), SP);
+		if (!Rl) { continue; }
+		const FString Note = FString::Printf(TEXT("尖塔 #%d %s ｜ 登録簿の頂上 %.1fm / トレース %s%.1fm（Δ%.1f %s）"),
+		                                     Id, *F[1], Top, bHit ? TEXT("") : TEXT("空振り "), HitZ,
+		                                     bHit ? HitZ - Top : 0.f, bMatch ? TEXT("✅") : TEXT("🔴 ±3m 外"));
+		if (Rl->Init(EXGearRelicMode::Decor, Id, TEXT("F-1 尖塔"), *Note)) { ++NPlaced; }
+	}
+	F1TowersPlaced = NPlaced;
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[F1-TOWER] 配置 **%d 個** = 登録簿 %d 行 %s ｜ トレースが頂上と一致（±3m）**%d/%d** ｜ %s"),
+	       NPlaced, NRows, (NPlaced == NRows) ? TEXT("✅") : TEXT("🔴 不一致（資産不在か）"),
+	       NMatch, NRows, *Path);
+}
+
 void AXGearF1GameMode::V43Census(int32 OutAlive[4], int32& OutTotal) const
 {
 	OutAlive[0] = OutAlive[1] = OutAlive[2] = OutAlive[3] = 0;
@@ -8063,14 +8269,14 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 	//   （ボタンは出て、ラベルも描かれ、押せるのに何も起きない = v188 の型。
 	//     「確認部屋のボタン（押して出る）」ゲートが 🔴 開始演出 で捕まえた）。
 	//   → 候補の開始番号を 8 へずらす（XGearPracExtraN も 8 + に合わせてある）。
-	if (E >= 9)   // 🔴 v191: 金と並置を 8 に入れたぶんずらす
+	if (E >= 10)   // 🔴 v191: 金と並置を 8 に入れたぶんずらす → 🔴 v198: RELIC を 9 に入れたぶんさらにずらす
 	{
 		extern int32 XGearEvoCandN();
 		extern FString XGearEvoCandFile(int32);
 		extern FString XGearEvoCandColor(int32);
 		extern int32 XGearEvoCandStage(int32);
 		extern bool XGearEvoCandAdopted(int32);
-		const int32 Ci = E - 9;
+		const int32 Ci = E - 10;   // v198
 		if (Me && Ci >= 0 && Ci < XGearEvoCandN())
 		{
 			const FString CFile = XGearEvoCandFile(Ci);
@@ -8306,6 +8512,11 @@ void AXGearF1GameMode::PracticeSpawnExtra(int32 E, AXGearPawn* Me)
 		       GoldPairPendingT, *GoldPairKey);
 		break;
 	}
+
+	// ══════ 🔴 v198 §1: #13「RELIC を出す」（許可制 = 部屋で判定 → 本試合は xgear.Relic）══════
+	case 9:
+		PracticeSpawnRelic(Me);
+		break;
 
 	// ══════ 🔴 v168 §1: 判定コンソール（Ric が確認部屋で判定 → 合格 → 本試合へ）══════
 	case 3:

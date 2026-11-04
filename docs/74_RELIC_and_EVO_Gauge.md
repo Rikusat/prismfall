@@ -201,25 +201,26 @@ docs/73 以降の実装で「段は復活しても維持」。しかし今回の
 | v194 | §2.1 RELIC の物体と効能(色の裁定後) |
 | v195 | §2.3 効能(ブースト・ふっとばし)+ EVOFLAT の境界 |
 
----
+### 9.1 v198 = §2.1 RELIC 本体 + §2.4 の訂正（光量 = 資産）+ docs/75 §4.11 の配置（CC）
 
-## 9. 🔴 実装記録（v197 = §2.2 生存ゲージ + §2.4 光量 + §4.3 の棚卸し / CC）
-
-- **§2.2 生存ゲージ** = `EvoGaugeSec`（秒換算の 1 本）。入口 3 つ: **生存** 1s = 1（試合中・生きている間だけ。確認部屋 / INSPECT / 終了後は溜めない）
-  / **破片** 1 unit = `xgear.EvoGaugeDebrisSec`（暫定 20）/ **RELIC** = `AXGearPawn::GrantRelic()`（即・段 3 = ゲージを段 3 の閾値へ。物体・出現・拾得は次版 = 入口だけ）。
-  閾値 `xgear.EvoGaugeSec2` **90** / `xgear.EvoGaugeSec3` **180**（暫定・Ric が体感で決める）。段の書き手 = `SetEvoStage()`（`[EVO-GAUGE]` 行）。
-  v196 までの「破片の個数で段（3 / 5 個）」「執行で段 1」「respawn（ApplyProfile）で段 1」は `xgear.EvoGaugeOn 0` で戻る。
-- **§4.4 執行** = `xgear.EvoDeathRule` **0 = a**（ゲージ 0・段は維持・既定 = ディレクターの読み）/ 1 = b（段 −1）/ 2 = c（段 1）。
-  respawn の ApplyProfile は段を触らない（規則が決める）。陰性対照 = `xgear.EvoKillTest <s>`（bot 1 機だけ執行経路で殺す → その機だけ 0 に戻る）。
-- **§2.4 光量** = `xgear.EvoGlow1/2/3`（暫定 **1.0 / 1.6 / 2.5**）。機体のエミッシブ（`GearEmissiveMul` の書き手 3 箇所 = 初期 / TickV77 / TickStealth）と
-  足元の光だまり（UnderGlow）に同じ倍率。**色相には触らない**（テクスチャ・マスク不変 = `xgear_family_hue.py` 15/15 OK）。
-  🔴 実測の所見（REPORT_v197 §3）: 段 1 が既に飽和域（基準 ×12）なので上方向の倍率は画素に出にくい。読ませるなら段 1 に余白を作る（例 0.4 / 0.7 / 1.0）= [F]（C-74）。
-- **§4.3 pt 由来の自己強化の棚卸し**（`[EVO-CENSUS]` 行）: 発光 = TickV77 / TickStealth の 2 箇所が hoard(pt) を掛けていた → **外した**（既定 `xgear.HoardGlow 0` / docs/70 §7）。
-  ブースト持続を pt から導く経路は**無し**。⚪ ただし **累計 pt → 速度（`KsSpeedMul` = docs/63 §6）/ 連射（`KsBurstShots`）は残っている**
-  = 「自己強化は一切ありません」に照らして外す対象かは **[F]**（C-75・本版は触っていない）。
-- **表示（暫定）** = 左下に段 / ゲージ秒 / 次の段までの秒 + 細いバー（`AXGearHUD::DrawEvoGaugeProv` / `[HUD-RECT]` の 3 件目「EVOゲージ(暫定)」）。
-  HUD 撤廃の作法（照準・時計）に足した暫定 1 件。新 HUD（§2.5）の版で作り直す。
-- **着せ替え**: EVO を着ている機体（確認部屋 / INSPECT / リグ）は段に合わせて同じ家族の段 N モデルへ（登録簿 `data/evo_models.txt`）。
-  本試合の 9 機は許可制（docs/73 §5）のため着せない = **発光だけが段を運ぶ**。
-- 計測（n=22）= `tools/xgear_evo_gauge_runs.py`（正典 F-2 の試合 200s × 22 / bot の段 3 到達秒の分布 / 執行で 0 に戻った回数）。
+- **§2.1 RELIC 本体** = `AXGearRelic`（XGearRelic.h/.cpp）。資産 = `assets/ai_models/relic/RELIC_01.glb`（Ric 配置 2026-11-04）→
+  conform（回転のみ）→ `assets/ai_processed/RELIC_01_ai.glb`（台帳）→ 02 で `/Game/XGear/AI/RELIC_01`（Nanite）。スロット正体 = `[FEAT] v59 スロット正体 RELIC`
+  （期待 RELIC_01 / 禁止 KING_ORB_01）。検品 = tris 23,544・静的・画像 3・最大辺 0.987（≈ 正規化済み）・原点 ≈ 重心。寸法はランタイム `xgear.RelicSizeM`（暫定 1.6）。
+  🔴 質感（透過・内側の芯）は v201。見えは資産の色のまま。UE 側で光の輪・台座・柱・実ライトは足していない（docs/13 §25z）。
+- **出現** = 正典 F-2 の走路上のスポット（SmtxSpots = 走路の幾何から / 盤面内）からランダムに 1 個。最初 `xgear.RelicFirstSec`（10）、
+  取られたら `xgear.RelicRespawnSec`（暫定 60）後に別の場所（直前のスポットは避ける）。試合中ずっと（王の刻も）。`xgear.Relic 0` = 出さない（陰性対照）。
+- **取り方** = 機体が触れる（`xgear.RelicTouchM` 2.4m・ネット不要）→ `GrantRelic()` = 即・段 3（v197 の入口 3）。段 3 の機体が触れたら何も起きない（残る）。
+  突合 = `[RELIC] 取得` の行数（アクタ側）と `[EVO-GAUGE] 段 n → 3（RELIC）` の行数（機体側）が 1:1。取得位置は真下の走行面トレースで「盤面内」を判定。
+- **遷移**（docs/65 §3.2）= 生まれる 0.8s（scale のイージング）/ 居る間は浮いて 30°/s で回る（完全静止なし）/ 取られたら 0.45s で消える。カットなし。
+- **bot** = `xgear.RelicBotSeek 1`（既定）で段 3 未満の bot が 80m 以内の RELIC へ向かう（AI 対称性 docs/43 §5。無人ランで取得 0 にならないため）。
+  枝の終了条件 = 取られる / 消える / 自分が段 3 / 範囲外（docs/43 §5a）。
+- **確認部屋 #13「RELIC を出す」**（許可制 docs/73 §5）= 自機の正面 12m に 1 個。観測量 = 出した回数。
+- **docs/75 §4.11 の配置（配置のみ / DOMINATION は未着手）** = `tools/f1_landmarks.py` が平坦化版 F-1 の glb から尖塔を census（高さ > 20m の面の連結成分・
+  溶接 0.25m・頂上 ≥ 20m・足元 ≤ 40m・鏡映ペア）→ `data/f1_landmarks.txt`（57 行 / ready が Content/XGear/Data へ配る）。F-1 入室時に各尖塔の頂上に
+  飾りの RELIC（同じアクタの Decor モード = 取れない）。`xgear.F1Towers 0` で置かない。F-2 には置かない。実トレースと頂上の一致 57/57。
+- 🔴 **§2.4 の訂正（Ric v197 判定 = 設計の齟齬）**: 光量は**段の倍率ではなく資産（付番 1/2/3）が持つ**。v197 の ×1.0/1.6/2.5 は `xgear.EvoGlowMul 0`（既定 OFF・CFG に残す）。
+  測り方 = INSPECT の一覧リグ（同一框・同一露出・角度固定・HUD なし・アーム 8m）で付番 1/2/3 の発光被覆と平均輝度（`tools/xgear_evo_glow_assets.py`）。
+  実測（REPORT_v198 §3）: **tempest は単調増加でない**（発光画素 2,375 → 1,023 → 1,524 / 窓の平均 136 → 126 → 108）= 資産の側の課題として Ric へ（直さない / C-76）。
+  paleblue（leviathan2 / A / 3 = 暫定の段）も発光画素は単調でない（2,470 → 2,358 → 2,662）。purple / winered = 採用待ちのまま未測定。
+- v197 §3 の白飛び（基準 ×12 / C-74）は v201 の質感の版へ送る（本版は触っていない）。
 
