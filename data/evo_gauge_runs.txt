@@ -1,0 +1,728 @@
+run1|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run1|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run1|reset|XGearPawn_0|執行|gauge=25.4|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run1|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=13|gmax=60|resets=1|arr3=(無し)
+run1|reset|XGearPawn_2|執行|gauge=45.1|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run1|up|XGearPawn_3|1|2|生存|gauge=90.0|surv=50.0|debris=40.0|t=50.0|glow=1.60|bot
+run1|reset|XGearPawn_3|執行|gauge=92.7|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run1|reset|XGearPawn_4|執行|gauge=69.0|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run1|up|XGearPawn_7|1|2|破片|gauge=109.5|surv=69.5|debris=40.0|t=69.5|glow=1.60|bot
+run1|sum|t=70|pawns=9|s1=7|s2=2|s3=0|gmin=0|gmax=110|resets=4|arr3=(無し)
+run1|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run1|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run1|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run1|up|XGearPawn_8|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run1|reset|XGearPawn_0|執行|gauge=68.6|rule=a = ゲージ 0・段は維持|1|1|n=2|自機
+run1|sum|t=100|pawns=9|s1=3|s2=6|s3=0|gmin=2|gmax=140|resets=5|arr3=(無し)
+run1|reset|XGearPawn_4|執行|gauge=42.7|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run1|reset|XGearPawn_5|執行|gauge=122.3|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run1|sum|t=130|pawns=9|s1=3|s2=6|s3=0|gmin=6|gmax=170|resets=7|arr3=(無し)
+run1|reset|XGearPawn_7|執行|gauge=171.4|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run1|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=137.1|glow=1.60|bot
+run1|reset|XGearPawn_3|執行|gauge=103.7|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run1|reset|XGearPawn_5|執行|gauge=20.8|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run1|reset|XGearPawn_8|執行|gauge=150.9|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run1|reset|XGearPawn_4|執行|gauge=42.3|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run1|up|XGearPawn_6|2|3|生存|gauge=180.0|surv=160.0|debris=20.0|t=160.0|glow=2.50|bot
+run1|sum|t=160|pawns=9|s1=2|s2=6|s3=1|gmin=0|gmax=180|resets=12|arr3=XGearPawn_6:160 
+run1|reset|XGearPawn_0|執行|gauge=80.0|rule=a = ゲージ 0・段は維持|1|1|n=3|自機
+run1|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run1|sum|t=190|pawns=9|s1=2|s2=5|s3=2|gmin=10|gmax=210|resets=13|arr3=XGearPawn_1:180 XGearPawn_6:160 
+run2|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run2|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run2|reset|XGearPawn_0|執行|gauge=25.4|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run2|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=13|gmax=40|resets=1|arr3=(無し)
+run2|reset|XGearPawn_5|執行|gauge=66.2|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run2|up|XGearPawn_7|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run2|sum|t=70|pawns=9|s1=8|s2=1|s3=0|gmin=2|gmax=90|resets=2|arr3=(無し)
+run2|reset|XGearPawn_3|執行|gauge=77.8|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run2|up|XGearPawn_4|1|2|破片|gauge=98.1|surv=78.1|debris=20.0|t=78.1|glow=1.60|bot
+run2|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run2|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run2|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run2|up|XGearPawn_8|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run2|reset|XGearPawn_4|執行|gauge=110.6|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run2|reset|XGearPawn_2|執行|gauge=97.7|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run2|sum|t=100|pawns=9|s1=3|s2=6|s3=0|gmin=0|gmax=160|resets=5|arr3=(無し)
+run2|reset|XGearPawn_7|執行|gauge=165.2|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run2|reset|XGearPawn_3|執行|gauge=33.6|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run2|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.4|glow=1.60|自機
+run2|reset|XGearPawn_8|執行|gauge=161.6|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run2|sum|t=130|pawns=9|s1=2|s2=7|s3=0|gmin=6|gmax=130|resets=8|arr3=(無し)
+run2|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=158.2|glow=1.60|bot
+run2|sum|t=160|pawns=9|s1=1|s2=8|s3=0|gmin=36|gmax=160|resets=8|arr3=(無し)
+run2|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run2|up|XGearPawn_6|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run2|sum|t=190|pawns=9|s1=1|s2=6|s3=2|gmin=66|gmax=190|resets=8|arr3=XGearPawn_1:180 XGearPawn_6:180 
+run3|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run3|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run3|reset|XGearPawn_0|執行|gauge=25.3|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run3|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=13|gmax=60|resets=1|arr3=(無し)
+run3|reset|XGearPawn_3|執行|gauge=62.6|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run3|reset|XGearPawn_2|執行|gauge=49.7|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run3|reset|XGearPawn_6|執行|gauge=54.1|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run3|reset|XGearPawn_5|執行|gauge=84.0|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run3|sum|t=70|pawns=9|s1=9|s2=0|s3=0|gmin=4|gmax=70|resets=5|arr3=(無し)
+run3|reset|XGearPawn_4|執行|gauge=77.2|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run3|reset|XGearPawn_8|執行|gauge=88.1|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run3|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run3|up|XGearPawn_7|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run3|up|XGearPawn_3|1|2|生存|gauge=90.0|surv=50.0|debris=40.0|t=94.6|glow=1.60|bot
+run3|reset|XGearPawn_6|執行|gauge=40.4|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run3|sum|t=100|pawns=9|s1=6|s2=3|s3=0|gmin=2|gmax=115|resets=8|arr3=(無し)
+run3|reset|XGearPawn_5|執行|gauge=39.6|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run3|reset|XGearPawn_4|執行|gauge=52.8|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run3|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.3|glow=1.60|自機
+run3|reset|XGearPawn_7|執行|gauge=117.8|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run3|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=121.7|glow=1.60|bot
+run3|up|XGearPawn_3|2|3|生存|gauge=180.0|surv=80.0|debris=100.0|t=124.6|glow=2.50|bot
+run3|reset|XGearPawn_2|執行|gauge=93.1|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run3|sum|t=130|pawns=9|s1=4|s2=4|s3=1|gmin=3|gmax=185|resets=12|arr3=XGearPawn_3:125 
+run3|reset|XGearPawn_3|執行|gauge=189.0|rule=a = ゲージ 0・段は維持|3|3|n=2|bot
+run3|reset|XGearPawn_5|執行|gauge=28.9|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run3|up|XGearPawn_8|1|2|破片|gauge=107.7|surv=47.7|debris=60.0|t=137.9|glow=1.60|bot
+run3|reset|XGearPawn_4|執行|gauge=26.4|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run3|reset|XGearPawn_7|執行|gauge=30.5|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run3|reset|XGearPawn_3|執行|gauge=23.5|rule=a = ゲージ 0・段は維持|3|3|n=3|bot
+run3|sum|t=160|pawns=9|s1=3|s2=5|s3=1|gmin=0|gmax=170|resets=17|arr3=XGearPawn_3:125 
+run3|up|XGearPawn_8|2|3|破片|gauge=191.8|surv=71.8|debris=120.0|t=161.9|glow=2.50|bot
+run3|reset|XGearPawn_8|執行|gauge=218.8|rule=a = ゲージ 0・段は維持|3|3|n=2|bot
+run3|reset|XGearPawn_1|執行|gauge=174.8|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run3|reset|XGearPawn_0|執行|gauge=151.1|rule=a = ゲージ 0・段は維持|2|2|n=2|自機
+run3|reset|XGearPawn_2|執行|gauge=76.2|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run3|reset|XGearPawn_4|執行|gauge=61.3|rule=a = ゲージ 0・段は維持|1|1|n=4|bot
+run3|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=188.5|glow=1.60|bot
+run3|sum|t=190|pawns=9|s1=2|s2=5|s3=2|gmin=4|gmax=92|resets=22|arr3=XGearPawn_3:125 XGearPawn_8:162 
+run3|reset|XGearPawn_3|執行|gauge=30.4|rule=a = ゲージ 0・段は維持|3|3|n=4|bot
+run3|reset|XGearPawn_5|執行|gauge=73.6|rule=a = ゲージ 0・段は維持|1|1|n=4|bot
+run3|reset|XGearPawn_7|執行|gauge=61.9|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run3|reset|XGearPawn_1|執行|gauge=59.7|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run3|reset|XGearPawn_2|執行|gauge=11.5|rule=a = ゲージ 0・段は維持|2|2|n=4|bot
+run3|reset|XGearPawn_4|執行|gauge=31.5|rule=a = ゲージ 0・段は維持|1|1|n=5|bot
+run4|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run4|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run4|reset|XGearPawn_0|執行|gauge=25.3|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run4|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=13|gmax=60|resets=1|arr3=(無し)
+run4|reset|XGearPawn_8|執行|gauge=60.5|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run4|reset|XGearPawn_4|執行|gauge=87.6|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run4|up|XGearPawn_3|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run4|sum|t=70|pawns=9|s1=8|s2=1|s3=0|gmin=0|gmax=90|resets=3|arr3=(無し)
+run4|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run4|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run4|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run4|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run4|up|XGearPawn_7|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run4|reset|XGearPawn_3|執行|gauge=136.0|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run4|sum|t=100|pawns=9|s1=3|s2=6|s3=0|gmin=2|gmax=100|resets=4|arr3=(無し)
+run4|reset|XGearPawn_6|執行|gauge=104.4|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run4|reset|XGearPawn_8|執行|gauge=67.6|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run4|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.4|glow=1.60|自機
+run4|reset|XGearPawn_7|執行|gauge=117.9|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run4|sum|t=130|pawns=9|s1=2|s2=7|s3=0|gmin=10|gmax=170|resets=7|arr3=(無し)
+run4|up|XGearPawn_5|2|3|生存|gauge=180.0|surv=140.0|debris=40.0|t=140.0|glow=2.50|bot
+run4|reset|XGearPawn_3|執行|gauge=43.8|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run4|reset|XGearPawn_5|執行|gauge=208.3|rule=a = ゲージ 0・段は維持|3|3|n=1|bot
+run4|reset|XGearPawn_6|執行|gauge=42.9|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run4|reset|XGearPawn_7|執行|gauge=50.7|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run4|up|XGearPawn_8|1|2|破片|gauge=106.5|surv=46.5|debris=60.0|t=158.6|glow=1.60|bot
+run4|up|XGearPawn_4|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=159.6|glow=1.60|bot
+run4|sum|t=160|pawns=9|s1=0|s2=8|s3=1|gmin=7|gmax=160|resets=11|arr3=XGearPawn_5:140 
+run4|reset|XGearPawn_4|執行|gauge=97.0|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run4|reset|XGearPawn_2|執行|gauge=173.0|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run4|reset|XGearPawn_1|執行|gauge=174.4|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run4|reset|XGearPawn_6|執行|gauge=33.6|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run4|sum|t=190|pawns=9|s1=0|s2=8|s3=1|gmin=3|gmax=163|resets=15|arr3=XGearPawn_5:140 
+run4|reset|XGearPawn_0|執行|gauge=164.4|rule=a = ゲージ 0・段は維持|2|2|n=2|自機
+run4|reset|XGearPawn_2|執行|gauge=18.6|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run5|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run5|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run5|reset|XGearPawn_0|執行|gauge=25.4|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run5|reset|XGearPawn_7|執行|gauge=35.6|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run5|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=2|gmax=40|resets=2|arr3=(無し)
+run5|reset|XGearPawn_4|執行|gauge=40.4|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run5|reset|XGearPawn_6|執行|gauge=47.6|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run5|reset|XGearPawn_3|執行|gauge=83.5|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run5|sum|t=70|pawns=9|s1=9|s2=0|s3=0|gmin=5|gmax=70|resets=5|arr3=(無し)
+run5|up|XGearPawn_2|1|2|破片|gauge=93.4|surv=73.4|debris=20.0|t=73.4|glow=1.60|bot
+run5|reset|XGearPawn_4|執行|gauge=39.7|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run5|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run5|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run5|up|XGearPawn_8|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run5|reset|XGearPawn_7|執行|gauge=73.1|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run5|reset|XGearPawn_3|執行|gauge=29.2|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run5|reset|XGearPawn_2|執行|gauge=119.4|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run5|sum|t=100|pawns=9|s1=5|s2=4|s3=0|gmin=0|gmax=120|resets=9|arr3=(無し)
+run5|reset|XGearPawn_8|執行|gauge=131.2|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run5|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.4|glow=1.60|自機
+run5|reset|XGearPawn_7|執行|gauge=25.2|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run5|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=119.6|glow=1.60|bot
+run5|reset|XGearPawn_5|執行|gauge=164.5|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run5|reset|XGearPawn_3|執行|gauge=33.3|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run5|sum|t=130|pawns=9|s1=3|s2=6|s3=0|gmin=0|gmax=130|resets=13|arr3=(無し)
+run5|reset|XGearPawn_6|執行|gauge=106.2|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run5|reset|XGearPawn_4|執行|gauge=61.8|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run5|reset|XGearPawn_6|執行|gauge=16.8|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run5|sum|t=160|pawns=9|s1=3|s2=6|s3=0|gmin=3|gmax=160|resets=16|arr3=(無し)
+run5|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run5|sum|t=190|pawns=9|s1=3|s2=5|s3=1|gmin=33|gmax=190|resets=16|arr3=XGearPawn_1:180 
+run5|reset|XGearPawn_7|執行|gauge=78.1|rule=a = ゲージ 0・段は維持|1|1|n=4|bot
+run6|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run6|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run6|reset|XGearPawn_0|執行|gauge=24.0|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run6|reset|XGearPawn_4|執行|gauge=37.7|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run6|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=0|gmax=60|resets=2|arr3=(無し)
+run6|up|XGearPawn_3|1|2|生存|gauge=90.0|surv=50.0|debris=40.0|t=50.0|glow=1.60|bot
+run6|reset|XGearPawn_3|執行|gauge=90.4|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run6|reset|XGearPawn_6|執行|gauge=55.6|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run6|sum|t=70|pawns=9|s1=8|s2=1|s3=0|gmin=12|gmax=90|resets=4|arr3=(無し)
+run6|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run6|reset|XGearPawn_7|執行|gauge=82.8|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run6|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run6|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run6|up|XGearPawn_8|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run6|reset|XGearPawn_4|執行|gauge=78.6|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run6|sum|t=100|pawns=9|s1=4|s2=5|s3=0|gmin=0|gmax=120|resets=6|arr3=(無し)
+run6|reset|XGearPawn_5|執行|gauge=104.0|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run6|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=116.1|glow=1.60|自機
+run6|reset|XGearPawn_6|執行|gauge=87.0|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run6|sum|t=130|pawns=9|s1=3|s2=6|s3=0|gmin=3|gmax=150|resets=8|arr3=(無し)
+run6|reset|XGearPawn_2|執行|gauge=150.5|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run6|reset|XGearPawn_3|執行|gauge=123.2|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run6|reset|XGearPawn_0|執行|gauge=126.7|rule=a = ゲージ 0・段は維持|2|2|n=2|自機
+run6|sum|t=160|pawns=9|s1=3|s2=6|s3=0|gmin=5|gmax=160|resets=11|arr3=(無し)
+run6|up|XGearPawn_7|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=174.8|glow=1.60|bot
+run6|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run6|up|XGearPawn_8|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run6|sum|t=190|pawns=9|s1=2|s2=5|s3=2|gmin=35|gmax=190|resets=11|arr3=XGearPawn_1:180 XGearPawn_8:180 
+run6|up|XGearPawn_4|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=190.2|glow=1.60|bot
+run7|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run7|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run7|reset|XGearPawn_3|執行|gauge=19.2|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run7|reset|XGearPawn_0|執行|gauge=45.4|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run7|reset|XGearPawn_4|執行|gauge=36.5|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run7|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=1|gmax=40|resets=3|arr3=(無し)
+run7|reset|XGearPawn_2|執行|gauge=49.6|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run7|reset|XGearPawn_7|執行|gauge=57.6|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run7|reset|XGearPawn_8|執行|gauge=83.4|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run7|reset|XGearPawn_4|執行|gauge=31.4|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run7|sum|t=70|pawns=9|s1=9|s2=0|s3=0|gmin=0|gmax=89|resets=7|arr3=(無し)
+run7|up|XGearPawn_3|1|2|破片|gauge=109.0|surv=49.0|debris=60.0|t=70.2|glow=1.60|bot
+run7|reset|XGearPawn_3|執行|gauge=117.6|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run7|reset|XGearPawn_2|執行|gauge=34.7|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run7|up|XGearPawn_6|1|2|破片|gauge=109.3|surv=89.3|debris=20.0|t=89.3|glow=1.60|bot
+run7|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run7|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run7|sum|t=100|pawns=9|s1=5|s2=4|s3=0|gmin=12|gmax=120|resets=9|arr3=(無し)
+run7|reset|XGearPawn_6|執行|gauge=122.2|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run7|reset|XGearPawn_8|執行|gauge=44.1|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run7|reset|XGearPawn_3|執行|gauge=31.2|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run7|reset|XGearPawn_7|執行|gauge=77.7|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run7|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.4|glow=1.60|自機
+run7|up|XGearPawn_5|2|3|生存|gauge=180.0|surv=120.0|debris=60.0|t=120.0|glow=2.50|bot
+run7|reset|XGearPawn_5|執行|gauge=181.9|rule=a = ゲージ 0・段は維持|3|3|n=1|bot
+run7|up|XGearPawn_4|1|2|破片|gauge=96.8|surv=56.8|debris=40.0|t=128.7|glow=1.60|bot
+run7|sum|t=130|pawns=9|s1=3|s2=5|s3=1|gmin=6|gmax=130|resets=14|arr3=XGearPawn_5:120 
+run7|reset|XGearPawn_0|執行|gauge=107.8|rule=a = ゲージ 0・段は維持|2|2|n=2|自機
+run7|reset|XGearPawn_2|執行|gauge=47.3|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run7|reset|XGearPawn_4|執行|gauge=141.0|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run7|sum|t=160|pawns=9|s1=3|s2=5|s3=1|gmin=5|gmax=160|resets=17|arr3=XGearPawn_5:120 
+run7|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run7|sum|t=190|pawns=9|s1=3|s2=4|s3=2|gmin=35|gmax=190|resets=17|arr3=XGearPawn_1:180 XGearPawn_5:120 
+run8|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run8|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run8|reset|XGearPawn_0|執行|gauge=25.4|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run8|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=13|gmax=60|resets=1|arr3=(無し)
+run8|reset|XGearPawn_7|執行|gauge=45.4|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run8|reset|XGearPawn_8|執行|gauge=52.6|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run8|reset|XGearPawn_2|執行|gauge=78.4|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run8|up|XGearPawn_3|1|2|破片|gauge=105.1|surv=65.1|debris=40.0|t=65.1|glow=1.60|bot
+run8|up|XGearPawn_4|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run8|sum|t=70|pawns=9|s1=7|s2=2|s3=0|gmin=10|gmax=110|resets=4|arr3=(無し)
+run8|reset|XGearPawn_3|執行|gauge=110.5|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run8|reset|XGearPawn_4|執行|gauge=98.7|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run8|reset|XGearPawn_6|執行|gauge=88.7|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run8|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run8|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run8|reset|XGearPawn_5|執行|gauge=95.9|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run8|sum|t=100|pawns=9|s1=5|s2=4|s3=0|gmin=2|gmax=100|resets=8|arr3=(無し)
+run8|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.4|glow=1.60|自機
+run8|reset|XGearPawn_5|執行|gauge=26.7|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run8|sum|t=130|pawns=9|s1=4|s2=5|s3=0|gmin=3|gmax=130|resets=9|arr3=(無し)
+run8|up|XGearPawn_7|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=137.4|glow=1.60|bot
+run8|up|XGearPawn_8|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=144.6|glow=1.60|bot
+run8|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=150.4|glow=1.60|bot
+run8|sum|t=160|pawns=9|s1=1|s2=8|s3=0|gmin=33|gmax=160|resets=9|arr3=(無し)
+run8|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=160.8|glow=1.60|bot
+run8|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run8|sum|t=190|pawns=9|s1=0|s2=8|s3=1|gmin=64|gmax=190|resets=9|arr3=XGearPawn_1:180 
+run8|reset|XGearPawn_0|執行|gauge=167.9|rule=a = ゲージ 0・段は維持|2|2|n=2|自機
+run9|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run9|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run9|reset|XGearPawn_0|執行|gauge=25.6|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run9|reset|XGearPawn_3|執行|gauge=55.7|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run9|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=2|gmax=40|resets=2|arr3=(無し)
+run9|reset|XGearPawn_4|執行|gauge=50.4|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run9|reset|XGearPawn_2|執行|gauge=81.0|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run9|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run9|sum|t=70|pawns=9|s1=8|s2=1|s3=0|gmin=7|gmax=90|resets=4|arr3=(無し)
+run9|reset|XGearPawn_6|執行|gauge=90.3|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run9|up|XGearPawn_8|1|2|破片|gauge=92.7|surv=72.7|debris=20.0|t=72.7|glow=1.60|bot
+run9|reset|XGearPawn_8|執行|gauge=94.1|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run9|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run9|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run9|up|XGearPawn_7|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run9|sum|t=100|pawns=9|s1=4|s2=5|s3=0|gmin=24|gmax=100|resets=6|arr3=(無し)
+run9|reset|XGearPawn_7|執行|gauge=106.8|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run9|reset|XGearPawn_5|執行|gauge=133.6|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run9|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.6|glow=1.60|自機
+run9|up|XGearPawn_3|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=127.7|glow=1.60|bot
+run9|sum|t=130|pawns=9|s1=2|s2=7|s3=0|gmin=14|gmax=130|resets=8|arr3=(無し)
+run9|up|XGearPawn_4|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=142.4|glow=1.60|bot
+run9|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=153.0|glow=1.60|bot
+run9|sum|t=160|pawns=9|s1=0|s2=9|s3=0|gmin=44|gmax=160|resets=8|arr3=(無し)
+run9|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run9|sum|t=190|pawns=9|s1=0|s2=8|s3=1|gmin=74|gmax=190|resets=8|arr3=XGearPawn_1:180 
+run10|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run10|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run10|reset|XGearPawn_0|執行|gauge=25.3|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run10|reset|XGearPawn_7|執行|gauge=35.0|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run10|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=3|gmax=60|resets=2|arr3=(無し)
+run10|reset|XGearPawn_8|執行|gauge=49.7|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run10|reset|XGearPawn_5|執行|gauge=80.3|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run10|reset|XGearPawn_7|執行|gauge=29.1|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run10|up|XGearPawn_3|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run10|up|XGearPawn_4|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run10|sum|t=70|pawns=9|s1=7|s2=2|s3=0|gmin=2|gmax=90|resets=5|arr3=(無し)
+run10|reset|XGearPawn_2|執行|gauge=73.8|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run10|reset|XGearPawn_4|執行|gauge=101.7|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run10|up|XGearPawn_6|1|2|破片|gauge=102.3|surv=82.3|debris=20.0|t=82.3|glow=1.60|bot
+run10|reset|XGearPawn_8|執行|gauge=57.6|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run10|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run10|reset|XGearPawn_3|執行|gauge=116.6|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run10|sum|t=100|pawns=9|s1=5|s2=4|s3=0|gmin=2|gmax=140|resets=9|arr3=(無し)
+run10|reset|XGearPawn_6|執行|gauge=143.1|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run10|reset|XGearPawn_2|執行|gauge=32.2|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run10|up|XGearPawn_5|1|2|破片|gauge=108.4|surv=48.4|debris=60.0|t=110.8|glow=1.60|bot
+run10|reset|XGearPawn_4|執行|gauge=30.6|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run10|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.4|glow=1.60|自機
+run10|reset|XGearPawn_3|執行|gauge=27.9|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run10|sum|t=130|pawns=9|s1=3|s2=6|s3=0|gmin=2|gmax=148|resets=13|arr3=(無し)
+run10|reset|XGearPawn_5|執行|gauge=153.4|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run10|reset|XGearPawn_6|執行|gauge=56.9|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run10|reset|XGearPawn_7|執行|gauge=81.1|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run10|up|XGearPawn_8|1|2|破片|gauge=99.1|surv=59.1|debris=40.0|t=150.5|glow=1.60|bot
+run10|sum|t=160|pawns=9|s1=2|s2=7|s3=0|gmin=9|gmax=160|resets=16|arr3=(無し)
+run10|reset|XGearPawn_8|執行|gauge=111.5|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run10|reset|XGearPawn_0|執行|gauge=144.5|rule=a = ゲージ 0・段は維持|2|2|n=2|自機
+run10|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run10|reset|XGearPawn_1|執行|gauge=180.2|rule=a = ゲージ 0・段は維持|3|3|n=1|bot
+run10|reset|XGearPawn_4|執行|gauge=73.2|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run10|sum|t=190|pawns=9|s1=2|s2=6|s3=1|gmin=0|gmax=80|resets=20|arr3=XGearPawn_1:180 
+run10|up|XGearPawn_2|1|2|破片|gauge=100.3|surv=80.3|debris=20.0|t=190.4|glow=1.60|bot
+run11|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run11|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run11|reset|XGearPawn_0|執行|gauge=25.5|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run11|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=12|gmax=60|resets=1|arr3=(無し)
+run11|reset|XGearPawn_4|執行|gauge=40.4|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run11|reset|XGearPawn_8|執行|gauge=69.8|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run11|up|XGearPawn_3|1|2|破片|gauge=92.2|surv=52.2|debris=40.0|t=52.2|glow=1.60|bot
+run11|sum|t=70|pawns=9|s1=8|s2=1|s3=0|gmin=18|gmax=110|resets=3|arr3=(無し)
+run11|reset|XGearPawn_6|執行|gauge=81.1|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run11|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run11|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run11|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run11|up|XGearPawn_7|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run11|reset|XGearPawn_3|執行|gauge=131.7|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run11|sum|t=100|pawns=9|s1=4|s2=5|s3=0|gmin=6|gmax=100|resets=5|arr3=(無し)
+run11|reset|XGearPawn_7|執行|gauge=101.4|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run11|reset|XGearPawn_6|執行|gauge=44.6|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run11|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.5|glow=1.60|自機
+run11|reset|XGearPawn_2|執行|gauge=147.9|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run11|sum|t=130|pawns=9|s1=3|s2=6|s3=0|gmin=0|gmax=130|resets=8|arr3=(無し)
+run11|up|XGearPawn_4|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=132.4|glow=1.60|bot
+run11|reset|XGearPawn_3|執行|gauge=84.3|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run11|up|XGearPawn_8|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=141.8|glow=1.60|bot
+run11|reset|XGearPawn_7|執行|gauge=43.2|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run11|reset|XGearPawn_5|執行|gauge=176.2|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run11|sum|t=160|pawns=9|s1=1|s2=8|s3=0|gmin=2|gmax=160|resets=11|arr3=(無し)
+run11|reset|XGearPawn_0|執行|gauge=135.5|rule=a = ゲージ 0・段は維持|2|2|n=2|自機
+run11|reset|XGearPawn_3|執行|gauge=25.0|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run11|reset|XGearPawn_2|執行|gauge=66.3|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run11|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=179.6|glow=1.60|bot
+run11|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run11|reset|XGearPawn_7|執行|gauge=35.7|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run11|up|XGearPawn_4|2|3|破片|gauge=182.5|surv=142.5|debris=40.0|t=185.0|glow=2.50|bot
+run11|reset|XGearPawn_2|執行|gauge=9.1|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run11|sum|t=190|pawns=9|s1=0|s2=7|s3=2|gmin=1|gmax=190|resets=16|arr3=XGearPawn_1:180 XGearPawn_4:185 
+run11|reset|XGearPawn_6|執行|gauge=122.3|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run11|reset|XGearPawn_3|執行|gauge=25.0|rule=a = ゲージ 0・段は維持|2|2|n=4|bot
+run11|reset|XGearPawn_4|執行|gauge=189.7|rule=a = ゲージ 0・段は維持|3|3|n=2|bot
+run12|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run12|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run12|reset|XGearPawn_0|執行|gauge=25.2|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run12|reset|XGearPawn_7|執行|gauge=26.3|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run12|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=12|gmax=60|resets=2|arr3=(無し)
+run12|reset|XGearPawn_8|執行|gauge=42.3|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run12|reset|XGearPawn_7|執行|gauge=22.8|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run12|reset|XGearPawn_3|執行|gauge=81.3|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run12|reset|XGearPawn_5|執行|gauge=88.8|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run12|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run12|sum|t=70|pawns=9|s1=8|s2=1|s3=0|gmin=0|gmax=90|resets=6|arr3=(無し)
+run12|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run12|up|XGearPawn_4|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run12|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run12|sum|t=100|pawns=9|s1=5|s2=4|s3=0|gmin=29|gmax=140|resets=6|arr3=(無し)
+run12|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.2|glow=1.60|自機
+run12|reset|XGearPawn_7|執行|gauge=75.6|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run12|up|XGearPawn_2|2|3|破片|gauge=189.2|surv=129.2|debris=60.0|t=129.2|glow=2.50|bot
+run12|sum|t=130|pawns=9|s1=4|s2=4|s3=1|gmin=0|gmax=190|resets=7|arr3=XGearPawn_2:129 
+run12|up|XGearPawn_8|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=134.3|glow=1.60|bot
+run12|reset|XGearPawn_2|執行|gauge=195.3|rule=a = ゲージ 0・段は維持|3|3|n=1|bot
+run12|up|XGearPawn_3|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=153.3|glow=1.60|bot
+run12|sum|t=160|pawns=9|s1=2|s2=6|s3=1|gmin=23|gmax=160|resets=8|arr3=XGearPawn_2:129 
+run12|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=160.8|glow=1.60|bot
+run12|reset|XGearPawn_0|執行|gauge=134.2|rule=a = ゲージ 0・段は維持|2|2|n=2|自機
+run12|reset|XGearPawn_6|執行|gauge=178.3|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run12|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run12|up|XGearPawn_4|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run12|sum|t=190|pawns=9|s1=1|s2=5|s3=3|gmin=10|gmax=190|resets=10|arr3=XGearPawn_1:180 XGearPawn_2:129 XGearPawn_4:180 
+run12|reset|XGearPawn_7|執行|gauge=59.5|rule=a = ゲージ 0・段は維持|1|1|n=4|bot
+run12|reset|XGearPawn_8|執行|gauge=166.6|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run12|reset|XGearPawn_4|執行|gauge=194.4|rule=a = ゲージ 0・段は維持|3|3|n=1|bot
+run13|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run13|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run13|reset|XGearPawn_0|執行|gauge=25.4|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run13|reset|XGearPawn_2|執行|gauge=26.4|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run13|reset|XGearPawn_1|執行|gauge=34.4|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run13|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=4|gmax=60|resets=3|arr3=(無し)
+run13|reset|XGearPawn_7|執行|gauge=71.5|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run13|reset|XGearPawn_2|執行|gauge=33.6|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run13|up|XGearPawn_3|1|2|破片|gauge=102.4|surv=62.4|debris=40.0|t=62.4|glow=1.60|bot
+run13|reset|XGearPawn_8|執行|gauge=67.7|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run13|up|XGearPawn_4|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run13|sum|t=70|pawns=9|s1=7|s2=2|s3=0|gmin=0|gmax=110|resets=6|arr3=(無し)
+run13|reset|XGearPawn_1|執行|gauge=38.0|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run13|reset|XGearPawn_4|執行|gauge=101.7|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run13|up|XGearPawn_6|1|2|破片|gauge=105.1|surv=85.1|debris=20.0|t=85.1|glow=1.60|bot
+run13|reset|XGearPawn_5|執行|gauge=88.5|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run13|reset|XGearPawn_6|執行|gauge=116.2|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run13|up|XGearPawn_3|2|3|破片|gauge=198.0|surv=98.0|debris=100.0|t=98.0|glow=2.50|bot
+run13|sum|t=100|pawns=9|s1=6|s2=2|s3=1|gmin=2|gmax=200|resets=10|arr3=XGearPawn_3:98 
+run13|reset|XGearPawn_3|執行|gauge=202.7|rule=a = ゲージ 0・段は維持|3|3|n=1|bot
+run13|reset|XGearPawn_7|執行|gauge=57.6|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run13|up|XGearPawn_1|1|2|破片|gauge=95.0|surv=35.0|debris=60.0|t=111.5|glow=1.60|bot
+run13|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.4|glow=1.60|自機
+run13|reset|XGearPawn_1|執行|gauge=101.4|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run13|reset|XGearPawn_4|執行|gauge=37.5|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run13|sum|t=130|pawns=9|s1=4|s2=4|s3=1|gmin=7|gmax=103|resets=14|arr3=XGearPawn_3:98 
+run13|reset|XGearPawn_5|執行|gauge=42.4|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run13|up|XGearPawn_8|1|2|破片|gauge=103.4|surv=63.4|debris=40.0|t=133.1|glow=1.60|bot
+run13|reset|XGearPawn_7|執行|gauge=28.1|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run13|reset|XGearPawn_3|執行|gauge=43.4|rule=a = ゲージ 0・段は維持|3|3|n=2|bot
+run13|reset|XGearPawn_8|執行|gauge=139.3|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run13|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=153.9|glow=1.60|bot
+run13|reset|XGearPawn_4|執行|gauge=33.4|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run13|sum|t=160|pawns=9|s1=2|s2=6|s3=1|gmin=1|gmax=133|resets=19|arr3=XGearPawn_3:98 
+run13|reset|XGearPawn_2|執行|gauge=104.0|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run13|reset|XGearPawn_6|執行|gauge=140.3|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run13|sum|t=190|pawns=9|s1=2|s2=6|s3=1|gmin=10|gmax=163|resets=21|arr3=XGearPawn_3:98 
+run13|reset|XGearPawn_3|執行|gauge=40.6|rule=a = ゲージ 0・段は維持|3|3|n=3|bot
+run13|reset|XGearPawn_7|執行|gauge=73.9|rule=a = ゲージ 0・段は維持|1|1|n=4|bot
+run14|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run14|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run14|reset|XGearPawn_4|執行|gauge=19.3|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run14|reset|XGearPawn_0|執行|gauge=25.4|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run14|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=13|gmax=60|resets=2|arr3=(無し)
+run14|reset|XGearPawn_5|執行|gauge=40.0|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run14|reset|XGearPawn_3|執行|gauge=69.3|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run14|reset|XGearPawn_6|執行|gauge=81.1|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run14|up|XGearPawn_7|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run14|up|XGearPawn_8|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run14|sum|t=70|pawns=9|s1=7|s2=2|s3=0|gmin=7|gmax=90|resets=5|arr3=(無し)
+run14|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run14|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run14|sum|t=100|pawns=9|s1=5|s2=4|s3=0|gmin=37|gmax=120|resets=5|arr3=(無し)
+run14|reset|XGearPawn_0|執行|gauge=83.1|rule=a = ゲージ 0・段は維持|1|1|n=2|自機
+run14|up|XGearPawn_4|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=111.4|glow=1.60|bot
+run14|reset|XGearPawn_8|執行|gauge=138.1|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run14|up|XGearPawn_7|2|3|破片|gauge=184.6|surv=124.6|debris=60.0|t=124.6|glow=2.50|bot
+run14|reset|XGearPawn_7|執行|gauge=188.3|rule=a = ゲージ 0・段は維持|3|3|n=1|bot
+run14|sum|t=130|pawns=9|s1=4|s2=4|s3=1|gmin=0|gmax=130|resets=8|arr3=XGearPawn_7:125 
+run14|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=132.0|glow=1.60|bot
+run14|reset|XGearPawn_2|執行|gauge=134.9|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run14|up|XGearPawn_3|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=141.3|glow=1.60|bot
+run14|reset|XGearPawn_2|執行|gauge=5.0|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run14|reset|XGearPawn_1|執行|gauge=142.8|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run14|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=153.1|glow=1.60|bot
+run14|reset|XGearPawn_1|執行|gauge=8.3|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run14|sum|t=160|pawns=9|s1=1|s2=7|s3=1|gmin=16|gmax=139|resets=12|arr3=XGearPawn_7:125 
+run14|reset|XGearPawn_2|執行|gauge=41.5|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run14|sum|t=190|pawns=9|s1=1|s2=7|s3=1|gmin=3|gmax=169|resets=13|arr3=XGearPawn_7:125 
+run14|reset|XGearPawn_3|執行|gauge=147.3|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run15|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run15|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run15|reset|XGearPawn_0|執行|gauge=25.5|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run15|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=12|gmax=60|resets=1|arr3=(無し)
+run15|sum|t=70|pawns=9|s1=9|s2=0|s3=0|gmin=42|gmax=90|resets=1|arr3=(無し)
+run15|up|XGearPawn_3|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run15|reset|XGearPawn_7|執行|gauge=71.9|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run15|reset|XGearPawn_6|執行|gauge=79.4|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run15|up|XGearPawn_4|1|2|破片|gauge=99.7|surv=79.7|debris=20.0|t=79.7|glow=1.60|bot
+run15|reset|XGearPawn_4|執行|gauge=107.9|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run15|up|XGearPawn_8|1|2|破片|gauge=108.2|surv=88.2|debris=20.0|t=88.2|glow=1.60|bot
+run15|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run15|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run15|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run15|sum|t=100|pawns=9|s1=3|s2=6|s3=0|gmin=10|gmax=120|resets=4|arr3=(無し)
+run15|reset|XGearPawn_0|執行|gauge=77.8|rule=a = ゲージ 0・段は維持|1|1|n=2|自機
+run15|reset|XGearPawn_7|執行|gauge=33.4|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run15|reset|XGearPawn_2|執行|gauge=113.8|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run15|reset|XGearPawn_5|執行|gauge=119.6|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run15|reset|XGearPawn_8|執行|gauge=167.6|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run15|sum|t=130|pawns=9|s1=3|s2=6|s3=0|gmin=0|gmax=170|resets=9|arr3=(無し)
+run15|reset|XGearPawn_3|執行|gauge=175.9|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run15|up|XGearPawn_6|1|2|破片|gauge=94.8|surv=54.8|debris=40.0|t=136.2|glow=1.60|bot
+run15|reset|XGearPawn_4|執行|gauge=47.9|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run15|sum|t=160|pawns=9|s1=2|s2=7|s3=0|gmin=20|gmax=160|resets=11|arr3=(無し)
+run15|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run15|reset|XGearPawn_3|執行|gauge=42.9|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run15|up|XGearPawn_6|2|3|生存|gauge=180.0|surv=100.0|debris=80.0|t=181.4|glow=2.50|bot
+run15|reset|XGearPawn_0|執行|gauge=74.2|rule=a = ゲージ 0・段は維持|1|1|n=3|自機
+run15|sum|t=190|pawns=9|s1=2|s2=5|s3=2|gmin=6|gmax=190|resets=13|arr3=XGearPawn_1:180 XGearPawn_6:181 
+run15|reset|XGearPawn_6|執行|gauge=197.5|rule=a = ゲージ 0・段は維持|3|3|n=2|bot
+run15|up|XGearPawn_7|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=199.3|glow=1.60|bot
+run16|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run16|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run16|reset|XGearPawn_0|執行|gauge=25.3|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run16|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=13|gmax=60|resets=1|arr3=(無し)
+run16|reset|XGearPawn_3|執行|gauge=61.5|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run16|reset|XGearPawn_3|執行|gauge=24.5|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run16|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run16|up|XGearPawn_7|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run16|sum|t=70|pawns=9|s1=7|s2=2|s3=0|gmin=0|gmax=90|resets=3|arr3=(無し)
+run16|reset|XGearPawn_4|執行|gauge=76.9|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run16|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run16|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run16|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run16|up|XGearPawn_8|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run16|reset|XGearPawn_6|執行|gauge=94.0|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run16|sum|t=100|pawns=9|s1=3|s2=6|s3=0|gmin=4|gmax=140|resets=5|arr3=(無し)
+run16|reset|XGearPawn_3|執行|gauge=31.7|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run16|reset|XGearPawn_8|執行|gauge=109.3|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run16|reset|XGearPawn_5|執行|gauge=152.6|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run16|reset|XGearPawn_2|執行|gauge=135.8|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run16|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.4|glow=1.60|自機
+run16|reset|XGearPawn_4|執行|gauge=63.7|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run16|sum|t=130|pawns=9|s1=2|s2=7|s3=0|gmin=5|gmax=170|resets=10|arr3=(無し)
+run16|reset|XGearPawn_8|執行|gauge=23.4|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run16|up|XGearPawn_7|2|3|生存|gauge=180.0|surv=140.0|debris=40.0|t=140.0|glow=2.50|bot
+run16|reset|XGearPawn_3|執行|gauge=40.3|rule=a = ゲージ 0・段は維持|1|1|n=4|bot
+run16|reset|XGearPawn_6|執行|gauge=76.8|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run16|reset|XGearPawn_7|執行|gauge=214.2|rule=a = ゲージ 0・段は維持|3|3|n=1|bot
+run16|sum|t=160|pawns=9|s1=2|s2=6|s3=1|gmin=4|gmax=160|resets=14|arr3=XGearPawn_7:140 
+run16|reset|XGearPawn_2|執行|gauge=50.0|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run16|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run16|sum|t=190|pawns=9|s1=2|s2=5|s3=2|gmin=20|gmax=190|resets=15|arr3=XGearPawn_1:180 XGearPawn_7:140 
+run16|reset|XGearPawn_6|執行|gauge=35.8|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run16|reset|XGearPawn_3|執行|gauge=49.3|rule=a = ゲージ 0・段は維持|1|1|n=5|bot
+run16|reset|XGearPawn_4|執行|gauge=72.8|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run17|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run17|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run17|reset|XGearPawn_0|執行|gauge=25.4|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run17|reset|XGearPawn_3|執行|gauge=56.3|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run17|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=2|gmax=40|resets=2|arr3=(無し)
+run17|sum|t=70|pawns=9|s1=9|s2=0|s3=0|gmin=32|gmax=70|resets=2|arr3=(無し)
+run17|reset|XGearPawn_5|執行|gauge=71.1|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run17|up|XGearPawn_7|1|2|破片|gauge=94.5|surv=74.5|debris=20.0|t=74.5|glow=1.60|bot
+run17|reset|XGearPawn_4|執行|gauge=78.8|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run17|reset|XGearPawn_3|執行|gauge=67.5|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run17|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run17|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run17|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run17|up|XGearPawn_8|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run17|reset|XGearPawn_8|執行|gauge=95.1|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run17|sum|t=100|pawns=9|s1=4|s2=5|s3=0|gmin=3|gmax=120|resets=6|arr3=(無し)
+run17|reset|XGearPawn_6|執行|gauge=104.3|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run17|reset|XGearPawn_7|執行|gauge=127.8|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run17|reset|XGearPawn_4|執行|gauge=31.3|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run17|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.4|glow=1.60|自機
+run17|reset|XGearPawn_2|執行|gauge=120.0|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run17|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=50.0|debris=40.0|t=123.1|glow=1.60|bot
+run17|reset|XGearPawn_5|執行|gauge=95.0|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run17|sum|t=130|pawns=9|s1=2|s2=7|s3=0|gmin=0|gmax=130|resets=11|arr3=(無し)
+run17|reset|XGearPawn_6|執行|gauge=30.6|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run17|reset|XGearPawn_7|執行|gauge=53.7|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run17|reset|XGearPawn_8|執行|gauge=74.8|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run17|up|XGearPawn_3|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=157.8|glow=1.60|bot
+run17|reset|XGearPawn_3|執行|gauge=91.4|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run17|sum|t=160|pawns=9|s1=1|s2=8|s3=0|gmin=0|gmax=160|resets=15|arr3=(無し)
+run17|reset|XGearPawn_4|執行|gauge=51.9|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run17|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run17|sum|t=190|pawns=9|s1=1|s2=7|s3=1|gmin=22|gmax=190|resets=16|arr3=XGearPawn_1:180 
+run17|reset|XGearPawn_5|執行|gauge=63.7|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run18|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run18|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run18|reset|XGearPawn_3|執行|gauge=19.8|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run18|reset|XGearPawn_7|執行|gauge=20.0|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run18|reset|XGearPawn_0|執行|gauge=25.5|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run18|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=13|gmax=40|resets=3|arr3=(無し)
+run18|reset|XGearPawn_4|執行|gauge=42.3|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run18|reset|XGearPawn_5|執行|gauge=48.0|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run18|reset|XGearPawn_8|執行|gauge=88.8|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run18|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run18|sum|t=70|pawns=9|s1=8|s2=1|s3=0|gmin=0|gmax=90|resets=6|arr3=(無し)
+run18|reset|XGearPawn_4|執行|gauge=34.7|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run18|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run18|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run18|up|XGearPawn_3|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=91.8|glow=1.60|bot
+run18|up|XGearPawn_7|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=92.0|glow=1.60|bot
+run18|reset|XGearPawn_3|執行|gauge=90.8|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run18|sum|t=100|pawns=9|s1=4|s2=5|s3=0|gmin=5|gmax=160|resets=8|arr3=(無し)
+run18|reset|XGearPawn_2|執行|gauge=100.1|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run18|reset|XGearPawn_4|執行|gauge=21.3|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run18|reset|XGearPawn_5|執行|gauge=57.1|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run18|reset|XGearPawn_8|執行|gauge=82.3|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run18|up|XGearPawn_6|2|3|破片|gauge=194.8|surv=114.8|debris=80.0|t=114.9|glow=2.50|bot
+run18|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.5|glow=1.60|自機
+run18|reset|XGearPawn_6|執行|gauge=197.9|rule=a = ゲージ 0・段は維持|3|3|n=1|bot
+run18|reset|XGearPawn_8|執行|gauge=6.6|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run18|sum|t=130|pawns=9|s1=3|s2=5|s3=1|gmin=6|gmax=168|resets=14|arr3=XGearPawn_6:115 
+run18|up|XGearPawn_7|2|3|生存|gauge=180.0|surv=120.0|debris=60.0|t=142.0|glow=2.50|bot
+run18|reset|XGearPawn_8|執行|gauge=23.6|rule=a = ゲージ 0・段は維持|1|1|n=4|bot
+run18|reset|XGearPawn_5|執行|gauge=64.0|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run18|sum|t=160|pawns=9|s1=3|s2=4|s3=2|gmin=5|gmax=198|resets=16|arr3=XGearPawn_6:115 XGearPawn_7:142 
+run18|reset|XGearPawn_7|執行|gauge=203.4|rule=a = ゲージ 0・段は維持|3|3|n=2|bot
+run18|reset|XGearPawn_3|執行|gauge=122.3|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run18|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run18|reset|XGearPawn_5|執行|gauge=33.0|rule=a = ゲージ 0・段は維持|1|1|n=4|bot
+run18|sum|t=190|pawns=9|s1=3|s2=3|s3=3|gmin=0|gmax=190|resets=19|arr3=XGearPawn_1:180 XGearPawn_6:115 XGearPawn_7:142 
+run18|reset|XGearPawn_8|執行|gauge=43.1|rule=a = ゲージ 0・段は維持|1|1|n=5|bot
+run18|up|XGearPawn_4|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=194.3|glow=1.60|bot
+run18|reset|XGearPawn_3|執行|gauge=37.5|rule=a = ゲージ 0・段は維持|2|2|n=4|bot
+run19|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run19|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run19|reset|XGearPawn_3|執行|gauge=19.1|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run19|reset|XGearPawn_0|執行|gauge=25.7|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run19|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=12|gmax=40|resets=2|arr3=(無し)
+run19|sum|t=70|pawns=9|s1=9|s2=0|s3=0|gmin=42|gmax=90|resets=2|arr3=(無し)
+run19|up|XGearPawn_4|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run19|reset|XGearPawn_3|執行|gauge=53.5|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run19|up|XGearPawn_7|1|2|破片|gauge=96.4|surv=76.4|debris=20.0|t=76.4|glow=1.60|bot
+run19|reset|XGearPawn_8|執行|gauge=82.0|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run19|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run19|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run19|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run19|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run19|reset|XGearPawn_6|執行|gauge=97.1|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run19|sum|t=100|pawns=9|s1=3|s2=6|s3=0|gmin=1|gmax=120|resets=5|arr3=(無し)
+run19|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.7|glow=1.60|自機
+run19|reset|XGearPawn_3|執行|gauge=43.1|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run19|sum|t=130|pawns=9|s1=2|s2=7|s3=0|gmin=8|gmax=170|resets=6|arr3=(無し)
+run19|reset|XGearPawn_6|執行|gauge=33.2|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run19|up|XGearPawn_4|2|3|生存|gauge=180.0|surv=140.0|debris=40.0|t=140.0|glow=2.50|bot
+run19|up|XGearPawn_8|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=154.1|glow=1.60|bot
+run19|reset|XGearPawn_4|執行|gauge=197.5|rule=a = ゲージ 0・段は維持|3|3|n=1|bot
+run19|up|XGearPawn_7|2|3|生存|gauge=180.0|surv=160.0|debris=20.0|t=160.0|glow=2.50|bot
+run19|sum|t=160|pawns=9|s1=1|s2=6|s3=2|gmin=0|gmax=180|resets=8|arr3=XGearPawn_4:140 XGearPawn_7:160 
+run19|reset|XGearPawn_3|執行|gauge=43.1|rule=a = ゲージ 0・段は維持|1|1|n=4|bot
+run19|reset|XGearPawn_5|執行|gauge=178.7|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run19|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run19|up|XGearPawn_2|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run19|up|XGearPawn_8|2|3|生存|gauge=180.0|surv=100.0|debris=80.0|t=184.1|glow=2.50|bot
+run19|sum|t=190|pawns=9|s1=1|s2=3|s3=5|gmin=9|gmax=210|resets=10|arr3=XGearPawn_1:180 XGearPawn_2:180 XGearPawn_4:140 XGearPawn_7:160 XGearPawn_8:184 
+run20|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run20|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run20|reset|XGearPawn_0|執行|gauge=25.5|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run20|reset|XGearPawn_6|執行|gauge=38.9|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run20|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=0|gmax=60|resets=2|arr3=(無し)
+run20|reset|XGearPawn_6|執行|gauge=19.6|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run20|up|XGearPawn_4|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run20|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run20|sum|t=70|pawns=9|s1=7|s2=2|s3=0|gmin=8|gmax=90|resets=3|arr3=(無し)
+run20|reset|XGearPawn_5|執行|gauge=90.1|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run20|reset|XGearPawn_3|執行|gauge=75.8|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run20|reset|XGearPawn_7|執行|gauge=81.7|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run20|up|XGearPawn_8|1|2|破片|gauge=102.7|surv=82.7|debris=20.0|t=82.7|glow=1.60|bot
+run20|reset|XGearPawn_8|執行|gauge=108.4|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run20|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run20|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run20|reset|XGearPawn_6|執行|gauge=32.7|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run20|sum|t=100|pawns=9|s1=4|s2=5|s3=0|gmin=3|gmax=120|resets=8|arr3=(無し)
+run20|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.5|glow=1.60|自機
+run20|up|XGearPawn_3|1|2|生存|gauge=90.0|surv=50.0|debris=40.0|t=127.8|glow=1.60|bot
+run20|sum|t=130|pawns=9|s1=2|s2=7|s3=0|gmin=33|gmax=150|resets=8|arr3=(無し)
+run20|reset|XGearPawn_3|執行|gauge=94.4|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run20|reset|XGearPawn_5|執行|gauge=67.5|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run20|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=50.0|debris=40.0|t=147.2|glow=1.60|bot
+run20|reset|XGearPawn_8|執行|gauge=59.4|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run20|up|XGearPawn_4|2|3|生存|gauge=180.0|surv=160.0|debris=20.0|t=160.0|glow=2.50|bot
+run20|sum|t=160|pawns=9|s1=1|s2=7|s3=1|gmin=8|gmax=180|resets=11|arr3=XGearPawn_4:160 
+run20|up|XGearPawn_7|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=173.7|glow=1.60|bot
+run20|up|XGearPawn_1|2|3|生存|gauge=180.1|surv=180.1|debris=0.0|t=180.1|glow=2.50|bot
+run20|up|XGearPawn_2|2|3|生存|gauge=180.1|surv=180.1|debris=0.0|t=180.1|glow=2.50|bot
+run20|reset|XGearPawn_8|執行|gauge=29.3|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run20|sum|t=190|pawns=9|s1=0|s2=6|s3=3|gmin=7|gmax=210|resets=12|arr3=XGearPawn_1:180 XGearPawn_2:180 XGearPawn_4:160 
+run21|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run21|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run21|reset|XGearPawn_0|執行|gauge=25.0|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run21|reset|XGearPawn_4|執行|gauge=37.2|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run21|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=1|gmax=60|resets=2|arr3=(無し)
+run21|reset|XGearPawn_8|執行|gauge=46.2|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run21|up|XGearPawn_7|1|2|破片|gauge=109.7|surv=49.7|debris=60.0|t=49.7|glow=1.60|bot
+run21|reset|XGearPawn_3|執行|gauge=54.6|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run21|reset|XGearPawn_4|執行|gauge=27.4|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run21|sum|t=70|pawns=9|s1=8|s2=1|s3=0|gmin=1|gmax=130|resets=5|arr3=(無し)
+run21|up|XGearPawn_6|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=70.0|glow=1.60|bot
+run21|reset|XGearPawn_6|執行|gauge=118.2|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run21|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run21|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run21|up|XGearPawn_5|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run21|reset|XGearPawn_7|執行|gauge=150.7|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run21|sum|t=100|pawns=9|s1=4|s2=5|s3=0|gmin=7|gmax=100|resets=7|arr3=(無し)
+run21|reset|XGearPawn_2|執行|gauge=111.5|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run21|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.1|glow=1.60|自機
+run21|sum|t=130|pawns=9|s1=3|s2=6|s3=0|gmin=16|gmax=130|resets=8|arr3=(無し)
+run21|up|XGearPawn_8|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=138.3|glow=1.60|bot
+run21|up|XGearPawn_3|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=146.6|glow=1.60|bot
+run21|reset|XGearPawn_3|執行|gauge=90.9|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run21|reset|XGearPawn_7|執行|gauge=85.9|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run21|up|XGearPawn_4|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=158.6|glow=1.60|bot
+run21|sum|t=160|pawns=9|s1=0|s2=9|s3=0|gmin=0|gmax=160|resets=10|arr3=(無し)
+run21|reset|XGearPawn_2|執行|gauge=72.1|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run21|reset|XGearPawn_1|執行|gauge=178.2|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run21|up|XGearPawn_5|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run21|reset|XGearPawn_6|執行|gauge=124.1|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run21|reset|XGearPawn_5|執行|gauge=188.8|rule=a = ゲージ 0・段は維持|3|3|n=1|bot
+run21|sum|t=190|pawns=9|s1=0|s2=8|s3=1|gmin=0|gmax=163|resets=14|arr3=XGearPawn_5:180 
+run21|reset|XGearPawn_3|執行|gauge=45.9|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run22|cfg|EvoGaugeOn=1 Sec2=90 Sec3=180 DebrisSec=20 DeathRule=0
+run22|sum|t=10|pawns=9|s1=9|s2=0|s3=0|gmin=10|gmax=10|resets=0|arr3=(無し)
+run22|reset|XGearPawn_0|執行|gauge=25.3|rule=a = ゲージ 0・段は維持|1|1|n=1|自機
+run22|reset|XGearPawn_7|執行|gauge=30.4|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run22|sum|t=40|pawns=9|s1=9|s2=0|s3=0|gmin=8|gmax=40|resets=2|arr3=(無し)
+run22|reset|XGearPawn_8|執行|gauge=49.2|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run22|reset|XGearPawn_5|執行|gauge=58.0|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run22|reset|XGearPawn_4|執行|gauge=86.3|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run22|up|XGearPawn_3|1|2|破片|gauge=109.5|surv=69.5|debris=40.0|t=69.5|glow=1.60|bot
+run22|sum|t=70|pawns=9|s1=8|s2=1|s3=0|gmin=2|gmax=110|resets=5|arr3=(無し)
+run22|reset|XGearPawn_6|執行|gauge=72.9|rule=a = ゲージ 0・段は維持|1|1|n=1|bot
+run22|reset|XGearPawn_8|執行|gauge=29.3|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run22|up|XGearPawn_1|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run22|up|XGearPawn_2|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=90.0|glow=1.60|bot
+run22|sum|t=100|pawns=9|s1=6|s2=3|s3=0|gmin=17|gmax=160|resets=7|arr3=(無し)
+run22|up|XGearPawn_3|2|3|破片|gauge=180.4|surv=100.4|debris=80.0|t=100.4|glow=2.50|bot
+run22|reset|XGearPawn_5|執行|gauge=54.9|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run22|up|XGearPawn_0|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=117.3|glow=1.60|自機
+run22|up|XGearPawn_7|1|2|生存|gauge=90.0|surv=90.0|debris=0.0|t=122.4|glow=1.60|bot
+run22|reset|XGearPawn_2|執行|gauge=143.4|rule=a = ゲージ 0・段は維持|2|2|n=1|bot
+run22|sum|t=130|pawns=9|s1=4|s2=4|s3=1|gmin=5|gmax=210|resets=9|arr3=XGearPawn_3:100 
+run22|reset|XGearPawn_6|執行|gauge=75.7|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run22|up|XGearPawn_8|1|2|生存|gauge=90.0|surv=70.0|debris=20.0|t=152.5|glow=1.60|bot
+run22|reset|XGearPawn_4|執行|gauge=85.1|rule=a = ゲージ 0・段は維持|1|1|n=2|bot
+run22|sum|t=160|pawns=9|s1=3|s2=5|s3=1|gmin=5|gmax=240|resets=11|arr3=XGearPawn_3:100 
+run22|reset|XGearPawn_7|執行|gauge=129.7|rule=a = ゲージ 0・段は維持|2|2|n=2|bot
+run22|reset|XGearPawn_3|執行|gauge=256.3|rule=a = ゲージ 0・段は維持|3|3|n=1|bot
+run22|up|XGearPawn_1|2|3|生存|gauge=180.0|surv=180.0|debris=0.0|t=180.0|glow=2.50|bot
+run22|reset|XGearPawn_5|執行|gauge=85.2|rule=a = ゲージ 0・段は維持|1|1|n=3|bot
+run22|reset|XGearPawn_8|執行|gauge=166.3|rule=a = ゲージ 0・段は維持|2|2|n=3|bot
+run22|sum|t=190|pawns=9|s1=3|s2=4|s3=2|gmin=0|gmax=190|resets=15|arr3=XGearPawn_1:180 XGearPawn_3:100 

@@ -1,0 +1,12 @@
+kill1|[EVO-GAUGE] XGearPawn_1 執行 → ゲージ 60.0s → **0**（規則 a = ゲージ 0・段は維持: 段 1 → 1）｜ リセット 1 回目 ｜ bot
+kill1|[EVO-GAUGE] XGearPawn_2 段 1 → 2（生存）｜ ゲージ 90.0s（生存 90.0 + 破片 0.0）｜ t=90.0s ｜ 発光 ×1.60 ｜ 着せ替えなし（EVO
+kill1|[EVO-GAUGE] XGearPawn_5 段 1 → 2（生存）｜ ゲージ 90.0s（生存 70.0 + 破片 20.0）｜ t=70.0s ｜ 発光 ×1.60 ｜ 着せ替えなし（EV
+kill1|[EVO-GAUGE] リグ: XGearPawn_1 を執行経路で殺す（ゲージ 60.0s / 段 1）— 他の bot のゲージは 0 に戻らないこと（陰性対照）
+kill1|[EVO-GAUGE] 集計 t=40s ｜ 機体 9 ｜ 段1 9 / 段2 0 / 段3 0 ｜ ゲージ min 0 / max 40 s ｜ 執行リセット 2 回 ｜ 段3 到達 t: (無し)
+kill1|[EVO-GAUGE] 集計 t=70s ｜ 機体 9 ｜ 段1 8 / 段2 1 / 段3 0 ｜ ゲージ min 8 / max 90 s ｜ 執行リセット 4 回 ｜ 段3 到達 t: (無し)
+kill2|[EVO-GAUGE] XGearPawn_1 執行 → ゲージ 60.0s → **0**（規則 a = ゲージ 0・段は維持: 段 1 → 1）｜ リセット 1 回目 ｜ bot
+kill2|[EVO-GAUGE] XGearPawn_7 段 1 → 2（生存）｜ ゲージ 90.0s（生存 70.0 + 破片 20.0）｜ t=70.0s ｜ 発光 ×1.60 ｜ 着せ替えなし（EV
+kill2|[EVO-GAUGE] XGearPawn_8 段 1 → 2（生存）｜ ゲージ 90.0s（生存 70.0 + 破片 20.0）｜ t=70.0s ｜ 発光 ×1.60 ｜ 着せ替えなし（EV
+kill2|[EVO-GAUGE] リグ: XGearPawn_1 を執行経路で殺す（ゲージ 60.0s / 段 1）— 他の bot のゲージは 0 に戻らないこと（陰性対照）
+kill2|[EVO-GAUGE] 集計 t=40s ｜ 機体 9 ｜ 段1 9 / 段2 0 / 段3 0 ｜ ゲージ min 3 / max 60 s ｜ 執行リセット 2 回 ｜ 段3 到達 t: (無し)
+kill2|[EVO-GAUGE] 集計 t=70s ｜ 機体 9 ｜ 段1 7 / 段2 2 / 段3 0 ｜ ゲージ min 8 / max 90 s ｜ 執行リセット 5 回 ｜ 段3 到達 t: (無し)
