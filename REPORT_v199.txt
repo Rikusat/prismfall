@@ -201,7 +201,10 @@ REPORT_v199.txt — ふっとばし力 = 段（docs/74 §2.3）/ EVOFLAT の境�
   🔴 起動行の併記（距離を除いて 22/22 で同一 = 種類 1）:
      🔴 起動する（筆頭） 致命的 ✅ xgear_ready が完走した ｜ ✅ SKIP 0 件 / 実行 0 件（全工程が走った） ｜ HudLegacy=0 / StartRiftCam=0 / StartHoldSec=0.0 / EvoGauge=1（段2 90s / 段3 180s / 破片 20s / 執行 0）/ EvoGlow=1.0/1.6/2.5 / HoardGlow=0 / Relic=1（再出現 60s）/ F1Towers=1 / EvoGlowMul=0 / EvoKnock=1.00/1.30/1.70（上限 14m/s・壁 6m）/ EvoBoostSec=8.33/11.11/15.28 / EvoFlatProbe=0 / RelicDecorMotion=0（起動直後の実値） ｜ 操作ロックなし（StartHoldSec=0 = v196 既定〔保留〕） ｜ 入室 = F-2 サーキット（現行の正典） ｜ 明るさ T=0 ｜ カメラ pitch -1.0° / 距離 ~m
      （距離 ~m = 衝突プローブと湧き位置で毎ラン変わる量: 2.62〜3.70m / 判定は pitch）
-  = SKIP 0 件 / EVO 絶対規則は 22/22 ❌（purple / winered の SLP が候補のまま = 採用は Ric 裁定 / v195〜v198 と同じ）。✅ に偽装していません。
+  = SKIP 0 件 / EVO 絶対規則のみ 22/22 ❌（違反 5 色 = v198 の 3 色 purple・white・winered + paleblue・yellow）。✅ に偽装していません。
+    🔴 増えた 2 色は本版の変更ではない: data/evo_models.txt の未コミットの INSPECT 割当（11-04 18:12 更新・Ric の作業コピー）で paleblue = 段 1・3 / yellow = 段 3 だけになった（HEAD はどちらも段 1・2・3）。本版は触っていない。段が欠けると着せ替えできない段が出る（Ric 判定）。
+    ⚪ v198 の REPORT は「purple / winered」と書いたが、実際の行は white を含む 3 色だった（訂正）。
+    ⚪ 従来の 9 行（起動・円盤軸・NaN・性能・帯・ボタン・ツリー・EVO 絶対規則・スケール）+ 追加 2 行（EVOFLAT・ブースト持続）= 分母 11。9 行に限ると ✅ 8 / ❌ 1。
   n=22 → 保証できる故障率の上限 13.6%（3/n 則）／ コマンド = tools/xgear_ready.py --skip-content --skip-build --practice --nomenu --lookdev --kill（全反復で同一・4 本ずつ）
   データ = data/gate_runs.txt（264 行）／ 集計 = data/gate_stats_v199.txt ／ ⚪ 実走は亜空間以外。
 
@@ -210,6 +213,7 @@ REPORT_v199.txt — ふっとばし力 = 段（docs/74 §2.3）/ EVOFLAT の境�
 ═══════════════════════════════════════════════════════════════════════════════
   [F] C-79  ブースト持続 8.33/11.11/15.28s（指示 3.0/4.0/5.5s）。docs 優先で実装・CFG 1 行で切替・Ric 裁定。
   [F] 分母 9 → 11（EVOFLAT / EVO-BOOST を表に足した）。従来の 9 行は §4 で同じ条件。
+  [F] EVO 絶対規則の違反が 3 色 → 5 色（§4）。Ric の未コミットの INSPECT 割当による。data/evo_models.txt は触っていない。
   [F] 上の 1 行「切替時点 = §1 完了後」は指示どおり記載。実際の切替時点の状態は注記 (1)(2) のとおり。
   [Q] 拠点 A/B の位置（docs/78 §4.7 未裁定）。案は北側に仮置き。C-2 で決める。
   [Q] C-80 橋の下を 3 ルートとして使うか・壁を足すか減らすか / C-82 管轄の杭 / C-83 中央の結晶とコア資産 / C-84 設計図の数 / C-85 RELIC の寸法。
