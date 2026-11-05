@@ -94,6 +94,8 @@ V 群が **V33 まで** 伸びたので、**1 件で複数の待ちを解くも�
 
 ✅ **Ric 判定（2026-11-05・再起動のあと）: V41 / A19 / A20 / A21 / A22 = 合格**。速度 FOV は現状維持（C-97 は閉じた）。ゲート n=22 は実施済み（`REPORT_v201.txt`）。A22 の合格を受けて ③ 材質の roughness の床を入れた = **A25 を見てください**。
 
+✅ **Ric 裁定（2026-11-06・C-1 の前置き）: A25 = 床の量は 0.35 で確定・走る面（走路・網の単色材）には掛けない（いまの既定のまま）。** 台帳 C-94 は閉じた。PE 凍結の画素側（C-102）と無人ランのマウス（C-106）は次にコードを触る版で直す。ブーストの移し先キー（C-105）は裁定待ち。
+
 カメラ既定 `xgear.CamPreset 4`（戻す = `3` = v200 / `0` = v10）。質感既定 `xgear.LookV 1`（戻す = `xgear.LookV 0`）。並べた枚 = `assets/preview/F1/v201_look_before_after.jpg`（左 変更前 / 中 v201 / 右 ③ の下見）・`assets/preview/F1/v201_cam_room_vs_f2.jpg`。参照画（`concept/ref/ref_look_target.jpg`）と並べた版は `assets/preview/F1/v201_look_with_ref_LOCAL.jpg`（ローカルだけ・未コミット）。
 
 | 順 | 見るもの | 手順 | 合否の基準 |
