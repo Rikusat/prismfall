@@ -15,11 +15,11 @@
     "freeze.mean": {
       "gate": "xgear_visual_regress",
       "metric": "平均輝度の比",
-      "floor": 0.08,
+      "floor": 0.177,
       "threshold": 0.25,
-      "floor_pct_of_threshold": 32.0,
+      "floor_pct_of_threshold": 70.8,
       "power": null,
-      "note": "v200: TITLE を 3 ラン（平均 12.60 / 13.60 / 12.86）→ 床 0.080（保守的に大きい方）。🔴 TITLE は自機のチェイスカメラで描くので、シェルの固定（GXGearCamShellPreset）を外すと 15.3 / 発光 1.80% = 🔴 になる。 / 🔴 床の推定が標本で動いた（v128 で 0.001 / v129 で 0.054）→ **保守的に大きい方**を採用。標本 2 回ぶんなので、次に触るとき 3 回目を足すこと",
+      "note": "v201: TITLE は質感の版を掛けていない（凍結 = GXGearLookTitlePin・[LOOK-CFG] = TITLE 固定中）。3 ラン 平均 12.85 / 15.06 / 13.99 → 床 0.177（しきい値の 71%）。🔴 15.06 の回は TITLE の框に他の機体が写り込んでいた（質感ではない・枚は撮り直しで上書きされ、値は当時の出力）。質感を掛けた場合は 15.90（基準 +28% = 🔴）なので掛けていない（C-95）。 / v200: TITLE を 3 ラン（平均 12.60 / 13.60 / 12.86）→ 床 0.080（保守的に大きい方）。🔴 TITLE は自機のチェイスカメラで描くので、シェルの固定（GXGearCamShellPreset）を外すと 15.3 / 発光 1.80% = 🔴 になる。 / 🔴 床の推定が標本で動いた（v128 で 0.001 / v129 で 0.054）→ **保守的に大きい方**を採用。標本 2 回ぶんなので、次に触るとき 3 回目を足すこと",
       "measured": {
         "version": "v128+v129",
         "date": "2026-10-23",
@@ -27,7 +27,13 @@
         "how": "同一ラン内 TITLE 3 枚 × 2 ラン（床の推定自体が動いたため保守側を採用）"
       },
       "power_note": "不要。🔴 **床がしきい値の 22%** で、かつ**陰性対照が構造的に作れない**（「タイトルが壊れた状態」を意図的に作るのは、壊し方を 1 つ決め打ちすることになる）。代わりに**床を保守側へ寄せて**運用する（v128 0.001 ↔ v129 0.054 → 0.054 を採用）",
-      "negative_control": "not_needed"
+      "negative_control": "not_needed",
+      "measured_v201": {
+        "version": "v201",
+        "date": "2026-11-05",
+        "samples": 3,
+        "how": "`--shell --lookdev-sec 16 --shots 8` を 変更前の設定 1 ラン + v201 2 ラン（うち 1 ランの枚は上書き）。GPU が落ちて 3 ランそろえられなかった"
+      }
     },
     "freeze.bright": {
       "gate": "xgear_visual_regress",
@@ -282,7 +288,7 @@
       "threshold": 20,
       "floor_pct_of_threshold": 45.0,
       "power": 9.75,
-      "note": "v200 で測り直した: 候補 3 の対照（off−off2）= 4 / 6 / 3 → 最大 6（候補 0 = 0 / 0）。本体（矩形の外の塊）= 10 / 6 / 6（候補 0 = 2 / 1）で、自機が大きく写るぶん増えたがしきい値 20 の内。v195 の床 9 より小さいので 9 を据え置く（保守側）。 / 🔴 v195 §1-d。画素数の引き算（on−off − off−off2）は世界の揺らぎ（1,100〜2,200 px/ラン）に負けて符号が揺れた（0 と 360）ので、塊の数で判定する。床 = HUD 無し 2 枚（off−off2）の塊の最大。陽性対照（xgear.HudLegacy 1 = 旧 HUD）は 195 個 = しきい値の 9.75 倍",
+      "note": "v201: リグを直した（AA を切った直後の 1 枚目は縁が半画素ずれ、対照が拾わない塊が自機の縁に出ていた = 候補 4 で 6 → 20 個）。直した後: 本体 4・2・4 個 / 対照（off−off2）最大 2 個（変更前の設定では 本体 1・対照 2）。床 9 は据え置く（保守側）。 / v200 で測り直した: 候補 3 の対照（off−off2）= 4 / 6 / 3 → 最大 6（候補 0 = 0 / 0）。本体（矩形の外の塊）= 10 / 6 / 6（候補 0 = 2 / 1）で、自機が大きく写るぶん増えたがしきい値 20 の内。v195 の床 9 より小さいので 9 を据え置く（保守側）。 / 🔴 v195 §1-d。画素数の引き算（on−off − off−off2）は世界の揺らぎ（1,100〜2,200 px/ラン）に負けて符号が揺れた（0 と 360）ので、塊の数で判定する。床 = HUD 無し 2 枚（off−off2）の塊の最大。陽性対照（xgear.HudLegacy 1 = 旧 HUD）は 195 個 = しきい値の 9.75 倍",
       "measured": {
         "version": "v195",
         "date": "2026-11-03",
@@ -296,16 +302,22 @@
         "date": "2026-11-05",
         "samples": 3,
         "how": "`xgear.HudPixel 12` 候補 3 を 3 ラン（F_hud_c3 / K_hud_c3b / K_hud_c3c）。対照は候補 0 を 2 ラン"
+      },
+      "measured_v201": {
+        "version": "v201",
+        "date": "2026-11-05",
+        "samples": 3,
+        "how": "`xgear.HudPixel 12` を既定で 3 ラン + 変更前の設定で 1 ラン（リグ修正後）"
       }
     },
     "pefreeze.mean": {
       "gate": "xgear_pe_freeze",
       "metric": "基準画との平均輝度の比",
-      "floor": 0.153,
+      "floor": 0.195,
       "threshold": 0.25,
-      "floor_pct_of_threshold": 61.1,
+      "floor_pct_of_threshold": 78.0,
       "power": null,
-      "note": "v200 で基準を登録し直した（旧基準は v194 の HUD 撤廃より前の枚 = 候補 0 でも ❌）。前進を止めないと候補 3 は 14.43〜29.84 と揺れて床が閾値を超える（検出力なし）。",
+      "note": "v201: 3 ラン = 21.93 / 24.65 / 20.58（基準 20.87 に対して +5% / +18% / -1%）。🔴 発光画素率は 2/3 ランで許容 35% の外 = 機体発光の基準 ×12 → ×4 と光源を面にした分。基準（承認画）は登録し直していない（docs/13 §24・C-102）。 / v200 で基準を登録し直した（旧基準は v194 の HUD 撤廃より前の枚 = 候補 0 でも ❌）。前進を止めないと候補 3 は 14.43〜29.84 と揺れて床が閾値を超える（検出力なし）。",
       "measured": {
         "version": "v200",
         "date": "2026-11-05",
@@ -313,7 +325,13 @@
         "how": "tools/xgear_pe_freeze.py の capture_cmd（v200 で `xgear.IdleFwd 0` を足した）を 3 ラン（T_pe_a/b/c）"
       },
       "power_note": "陰性対照 = 撮り方を変えた枚（G_pe_c3）で mean 43% 差 ❌ / 同じ撮り方の 2 枚は ✅",
-      "negative_control": "G_pe_c3"
+      "negative_control": "G_pe_c3",
+      "measured_v201": {
+        "version": "v201",
+        "date": "2026-11-05",
+        "samples": 3,
+        "how": "capture_cmd を既定（v201 の質感・候補 4）で 3 ラン（GA_pe / _b / _c）。基準は v200 のまま"
+      }
     },
     "pefreeze.bright": {
       "gate": "xgear_pe_freeze",
@@ -322,7 +340,7 @@
       "threshold": 0.35,
       "floor_pct_of_threshold": 58.9,
       "power": null,
-      "note": "同上",
+      "note": "v201: 3 ラン = 2.59 / 3.23 / 2.51（基準 4.32 に対して -40% / -25% / -42%）。🔴 発光画素率は 2/3 ランで許容 35% の外 = 機体発光の基準 ×12 → ×4 と光源を面にした分。基準（承認画）は登録し直していない（docs/13 §24・C-102）。 / 同上",
       "measured": {
         "version": "v200",
         "date": "2026-11-05",
@@ -330,16 +348,22 @@
         "how": "tools/xgear_pe_freeze.py の capture_cmd（v200 で `xgear.IdleFwd 0` を足した）を 3 ラン（T_pe_a/b/c）"
       },
       "power_note": "陰性対照 = 撮り方を変えた枚（G_pe_c3）で mean 43% 差 ❌ / 同じ撮り方の 2 枚は ✅",
-      "negative_control": "G_pe_c3"
+      "negative_control": "G_pe_c3",
+      "measured_v201": {
+        "version": "v201",
+        "date": "2026-11-05",
+        "samples": 3,
+        "how": "capture_cmd を既定（v201 の質感・候補 4）で 3 ラン（GA_pe / _b / _c）。基準は v200 のまま"
+      }
     },
     "pefreeze.top02": {
       "gate": "xgear_pe_freeze",
       "metric": "基準画との上位 0.2% 輝度の比",
-      "floor": 0.002,
+      "floor": 0.005,
       "threshold": 0.2,
-      "floor_pct_of_threshold": 1.2,
+      "floor_pct_of_threshold": 2.5,
       "power": null,
-      "note": "同上",
+      "note": "v201: 3 ラン = 240.25 / 239.11 / 239.98（基準 247.50 に対して -3% / -3% / -3%）。🔴 発光画素率は 2/3 ランで許容 35% の外 = 機体発光の基準 ×12 → ×4 と光源を面にした分。基準（承認画）は登録し直していない（docs/13 §24・C-102）。 / 同上",
       "measured": {
         "version": "v200",
         "date": "2026-11-05",
@@ -347,58 +371,81 @@
         "how": "tools/xgear_pe_freeze.py の capture_cmd（v200 で `xgear.IdleFwd 0` を足した）を 3 ラン（T_pe_a/b/c）"
       },
       "power_note": "陰性対照 = 撮り方を変えた枚（G_pe_c3）で mean 43% 差 ❌ / 同じ撮り方の 2 枚は ✅",
-      "negative_control": "G_pe_c3"
+      "negative_control": "G_pe_c3",
+      "measured_v201": {
+        "version": "v201",
+        "date": "2026-11-05",
+        "samples": 3,
+        "how": "capture_cmd を既定（v201 の質感・候補 4）で 3 ラン（GA_pe / _b / _c）。基準は v200 のまま"
+      }
     },
     "cam.horizon_idle": {
       "gate": "xgear_cam_measure",
-      "metric": "hor（入力なしの巡航・[CAM] の射影・%）",
-      "floor": 0.0,
+      "metric": "hor（候補 4・停止〜走行の全部・[CAM] の射影・%）",
+      "floor": 0.2,
       "threshold": null,
       "floor_pct_of_threshold": null,
       "power": null,
-      "note": "ゲート表の行ではない（分母は 11 のまま）。値 中央 38.1%（理想画 地平線 37.9 / 幅 47.4 / 中心 y 69.1）。カメラを触る版の物差し。",
+      "note": "v201: 候補 4（部屋の見えを走行中へ）で測り直した。中央 36.9%（p10 36.9 / p90 37.1）。基準 = 部屋 4・候補 3・壁で実速 0 = 地平線 37.3 / 幅 58.2 / 中心 y 81.4。🔴 v200 の値（入力なしだけ・候補 3）とは母集団が違う: 候補 4 は停止〜走行で構図が動かないので全部を入れた。 / ゲート表の行ではない（分母は 11 のまま）。値 中央 38.1%（理想画 地平線 37.9 / 幅 47.4 / 中心 y 69.1）。カメラを触る版の物差し。",
       "measured": {
-        "version": "v200",
+        "version": "v201",
         "date": "2026-11-05",
-        "samples": 28,
-        "how": "F-2 / F-1 / V1 / V0 の入力なし巡航（速 5.38・衝突なし・段差の過渡を除く）"
+        "samples": 222,
+        "how": "F-2 走行 / F-2 入力なし / 部屋 4 / 部屋 3（候補 4・段差の過渡と衝突を除く）。床 = p90 − p10"
       },
-      "power_note": "陰性対照 = xgear.CamPreset 0（地平線 61.1 / 幅 30.5 / 中心 y 96.8）",
-      "negative_control": "xgear.CamPreset 0"
+      "power_note": "陰性対照 = xgear.CamPreset 3 / 0",
+      "negative_control": "xgear.CamPreset 3（走行 8〜10 m/s: 地平線 39.4 / 幅 30.9 / 中心 y 63.0）"
     },
     "cam.width_idle": {
       "gate": "xgear_cam_measure",
-      "metric": "width（入力なしの巡航・[CAM] の射影・%）",
-      "floor": 2.4,
+      "metric": "width（候補 4・停止〜走行の全部・[CAM] の射影・%）",
+      "floor": 3.0,
       "threshold": null,
       "floor_pct_of_threshold": null,
       "power": null,
-      "note": "ゲート表の行ではない（分母は 11 のまま）。値 中央 41.3%（理想画 地平線 37.9 / 幅 47.4 / 中心 y 69.1）。カメラを触る版の物差し。",
+      "note": "v201: 候補 4（部屋の見えを走行中へ）で測り直した。中央 59.0%（p10 56.7 / p90 59.7）。基準 = 部屋 4・候補 3・壁で実速 0 = 地平線 37.3 / 幅 58.2 / 中心 y 81.4。🔴 v200 の値（入力なしだけ・候補 3）とは母集団が違う: 候補 4 は停止〜走行で構図が動かないので全部を入れた。 / ゲート表の行ではない（分母は 11 のまま）。値 中央 41.3%（理想画 地平線 37.9 / 幅 47.4 / 中心 y 69.1）。カメラを触る版の物差し。",
       "measured": {
-        "version": "v200",
+        "version": "v201",
         "date": "2026-11-05",
-        "samples": 28,
-        "how": "F-2 / F-1 / V1 / V0 の入力なし巡航（速 5.38・衝突なし・段差の過渡を除く）"
+        "samples": 222,
+        "how": "F-2 走行 / F-2 入力なし / 部屋 4 / 部屋 3（候補 4・段差の過渡と衝突を除く）。床 = p90 − p10"
       },
-      "power_note": "陰性対照 = xgear.CamPreset 0（地平線 61.1 / 幅 30.5 / 中心 y 96.8）",
-      "negative_control": "xgear.CamPreset 0"
+      "power_note": "陰性対照 = xgear.CamPreset 3 / 0",
+      "negative_control": "xgear.CamPreset 3（走行 8〜10 m/s: 地平線 39.4 / 幅 30.9 / 中心 y 63.0）"
     },
     "cam.center_y_idle": {
       "gate": "xgear_cam_measure",
-      "metric": "cy（入力なしの巡航・[CAM] の射影・%）",
-      "floor": 2.3,
+      "metric": "cy（候補 4・停止〜走行の全部・[CAM] の射影・%）",
+      "floor": 1.8,
       "threshold": null,
       "floor_pct_of_threshold": null,
       "power": null,
-      "note": "ゲート表の行ではない（分母は 11 のまま）。値 中央 69.4%（理想画 地平線 37.9 / 幅 47.4 / 中心 y 69.1）。カメラを触る版の物差し。",
+      "note": "v201: 候補 4（部屋の見えを走行中へ）で測り直した。中央 81.8%（p10 80.5 / p90 82.3）。基準 = 部屋 4・候補 3・壁で実速 0 = 地平線 37.3 / 幅 58.2 / 中心 y 81.4。🔴 v200 の値（入力なしだけ・候補 3）とは母集団が違う: 候補 4 は停止〜走行で構図が動かないので全部を入れた。 / ゲート表の行ではない（分母は 11 のまま）。値 中央 69.4%（理想画 地平線 37.9 / 幅 47.4 / 中心 y 69.1）。カメラを触る版の物差し。",
       "measured": {
-        "version": "v200",
+        "version": "v201",
         "date": "2026-11-05",
-        "samples": 28,
-        "how": "F-2 / F-1 / V1 / V0 の入力なし巡航（速 5.38・衝突なし・段差の過渡を除く）"
+        "samples": 222,
+        "how": "F-2 走行 / F-2 入力なし / 部屋 4 / 部屋 3（候補 4・段差の過渡と衝突を除く）。床 = p90 − p10"
       },
-      "power_note": "陰性対照 = xgear.CamPreset 0（地平線 61.1 / 幅 30.5 / 中心 y 96.8）",
-      "negative_control": "xgear.CamPreset 0"
+      "power_note": "陰性対照 = xgear.CamPreset 3 / 0",
+      "negative_control": "xgear.CamPreset 3（走行 8〜10 m/s: 地平線 39.4 / 幅 30.9 / 中心 y 63.0）"
+    },
+    "praclight.median": {
+      "gate": "xgear_practice_light",
+      "metric": "試合と部屋の、画面の上 35% の輝度の中央値の差（0-255）",
+      "floor": 0.28,
+      "threshold": 2.0,
+      "floor_pct_of_threshold": 14.0,
+      "power": 2.43,
+      "note": "v201 で判定量を平均（許容 3.0）から中央値（許容 2.0）へ。平均は質感の版で崩れた: 同じ光 0.78 → 3.84（帯の中の明るい物の差が足元の持ち上げで膨らんだ）。中央値: 同じ光 0.07 / 0.28 ✅ / 違う光 4.86 / 6.87 / 16.45。🔴 ただし v201 の 2 組目は同じ光で 8.72 = 🔴: 試合 t=8 の框が開始の裂け目の柱で塞がれていた（構図が揃っていない）。判定量では直らない = 撮り方の問題（docs/59 C-100）。床は構図の揃った 2 組から。",
+      "measured": {
+        "version": "v201",
+        "date": "2026-11-05",
+        "samples": 2,
+        "how": "試合 t=8・部屋 t=20（PracticeT 0）・対照 = 部屋 t=20（PracStageLightT 300）を 変更前 1 組 + v201 2 組（LookV 0・候補 4 の組は GPU が落ちて未測定）"
+      },
+      "power_note": "陰性対照 = 光だけ t=300 の部屋。中央値の差 4.86〜16.45 = しきい値の 2.4 倍以上",
+      "negative_control": "xgear.PracStageLightT 300"
     }
   }
 }

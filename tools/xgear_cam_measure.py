@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import glob
 import io
+import math
 import os
 import re
 import sys
@@ -36,31 +37,73 @@ IDEAL = dict(horizon=REF_POINTS["horizon_y"] / REF_SIZE[1] * 100.0,
              cx=(REF_POINTS["right"][0] + REF_POINTS["left"][0]) / 2.0 / REF_SIZE[0] * 100.0,
              cy=(REF_POINTS["top"][1] + REF_POINTS["right"][1]) / 2.0 / REF_SIZE[1] * 100.0)
 
-RE_CAM = re.compile(
-    r"\[CAM\] t=([\d.]+) map=(\S+) chase=(\d) preset=(\d) 段=(\d) ｜ arm=([\d.]+)m 実距離=([\d.]+)m 奥=(-?[\d.]+)m"
-    r" 上=(-?[\d.]+)m 機体上=(-?[\d.]+)m 衝突=(\d) ｜ 腕=(-?[\d.]+) Lift=(-?[\d.]+) 視線=(-?[\d.]+) ｜ FOV=([\d.]+)"
-    r" ｜ 速=([\d.]+) vmax=([\d.]+) idle=(\d) ｜ 地平線=(-?[\d.]+)% ｜ 幅=(-?[\d.]+)% W=([\d.]+)m"
-    r" 中心=\((-?[\d.]+)%,(-?[\d.]+)%\) 上下=\((-?[\d.]+)%,(-?[\d.]+)%\) IMM=(\d)"
-    r" ｜ 上書き CamPitch=(-?\d+) Rift=(-?[\d.]+) Lid=(-?[\d.]+) King=(-?[\d.]+) Boss=(-?[\d.]+) Lean=(-?[\d.]+)"
-    r" Rear=(\d) Lock=(\d) Vuln=(\d)")
-KEYS = ("t map chase preset stage arm dist back up over hit armp lift view fov sp vmax idle hor width span"
-        " cx cy far near imm campitch rift lid king boss lean rear lock vuln").split()
+# 🔴 v201: [CAM] は項目ごとに読む（1 本の正規表現だと、行に項目を足すたびに全部 0 件になる = 黙って測れなくなる）。
+#   必須の項目が 1 つでも読めない行は捨てずに数える（parse_cam の bad）。任意の項目（v201 で足した分）は無ければ None。
+_F = r"(-?[\d.]+)"
+CAM_FIELDS = [   # (キー, 正規表現, 必須)
+    ("t", r"\[CAM\] t=" + _F, True), ("chase", r" chase=(\d)", True), ("preset", r" preset=(-?\d)", True), ("stage", r" 段=(\d)", True),
+    ("arm", r" arm=" + _F + "m", True), ("dist", r" 実距離=" + _F + "m", True), ("back", r" 奥=" + _F + "m", True),
+    ("up", r" 上=" + _F + "m", True), ("over", r" 機体上=" + _F + "m", True), ("hit", r" 衝突=(\d)", True),
+    ("armp", r" 腕=" + _F, True), ("lift", r" Lift=" + _F, True), ("view", r" 視線=" + _F, True), ("fov", r" FOV=" + _F, True),
+    ("sp", r" 速=" + _F, True), ("vmax", r" vmax=" + _F, True), ("idle", r" idle=(\d)", True),
+    ("hor", r" 地平線=" + _F + "%", True), ("width", r" 幅=" + _F + "%", True), ("span", r" W=" + _F + "m", True),
+    ("imm", r" IMM=(\d)", True), ("campitch", r" CamPitch=(-?\d+)", True), ("rift", r" Rift=" + _F, True), ("lid", r" Lid=" + _F, True),
+    ("king", r" King=" + _F, True), ("boss", r" Boss=" + _F, True), ("lean", r" Lean=" + _F, True), ("rear", r" Rear=(\d)", True),
+    ("lock", r" Lock=(\d)", True), ("vuln", r" Vuln=(\d)", True),
+    # v201 で足した項目（v200 のログには無い）
+    ("height", r" 高さ=" + _F + "m", False), ("lag", r" lag=" + _F + "s", False), ("comp", r" comp=" + _F + r"\(", False),
+    ("compcm", r" comp=[-\d.]+\(" + _F + "cm", False), ("real", r" 実速=" + _F, False),
+    ("fovmin", r" 幅域=" + _F + "-", False), ("fovmax", r" 幅域=[-\d.]+-" + _F, False),
+    # v201 §0 追記: エイムに付随するピッチ
+    ("aimx", r" Aim=\(" + _F + "%", False), ("aimy", r" Aim=\([-\d.]+%," + _F + "%", False), ("aimsrc", r" 源=(-?\d)", False),
+    ("aimp", r" 追従=" + _F, False), ("aimt", r" 目標=" + _F, False), ("topel", r" 上端=" + _F + "度", False),
+    ("d25", r" 25m可視=" + _F + "m", False),
+]
+CAM_FIELDS = [(k, re.compile(p), req) for k, p, req in CAM_FIELDS]
+RE_CAM_MAP = re.compile(r" map=(\S+)")
+RE_CAM_XY = re.compile(r" 中心=\(" + _F + r"%," + _F + r"%\)")
+RE_CAM_FN = re.compile(r" 上下=\(" + _F + r"%," + _F + r"%\)")
+CAM_BAD = [0]   # 必須の項目が読めなかった [CAM] 行の数（0 でないなら計器と道具が食い違っている）
 RE_SHOT = re.compile(r"shot_(\d+)_t([\d.]+)\.png$")
 RE_BLINK = re.compile(r"\[CAM-BLINK\] t=([\d.]+) Body=(\S+)")
+
+
+def parse_cam_line(line):
+    if "[CAM] t=" not in line:
+        return None
+    d = {}
+    for k, rx, req in CAM_FIELDS:
+        m = rx.search(line)
+        if m:
+            d[k] = float(m.group(1))
+        elif req:
+            return False
+        else:
+            d[k] = None
+    mm, mx, mf = RE_CAM_MAP.search(line), RE_CAM_XY.search(line), RE_CAM_FN.search(line)
+    if not (mm and mx and mf):
+        return False
+    d["map"] = mm.group(1)
+    d["cx"], d["cy"] = float(mx.group(1)), float(mx.group(2))
+    d["far"], d["near"] = float(mf.group(1)), float(mf.group(2))
+    return d
 
 
 def parse_cam(path):
     """[CAM] 行を順番どおりに読む（部屋はマップごとに t が巻き戻るので順番を保つ）。"""
     out = []
+    CAM_BAD[0] = 0
     with io.open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
-            m = RE_CAM.search(line)
-            if not m:
+            d = parse_cam_line(line)
+            if d is None:
                 continue
-            d = {}
-            for k, v in zip(KEYS, m.groups()):
-                d[k] = v if k == "map" else float(v)
+            if d is False:
+                CAM_BAD[0] += 1
+                continue
             out.append(d)
+    if CAM_BAD[0]:
+        print("[CAM] 🔴 読めなかった [CAM] 行 %d 本（計器の書式と道具が食い違っている）: %s" % (CAM_BAD[0], path))
     return out
 
 
@@ -369,8 +412,41 @@ def measure_stats(log, label="", t0=3.0, mapname=None, stage=None):
     return cams
 
 
+RE_AIMP = re.compile(r"\[AIM-PITCH\] 位相 (\d) t=([\d.]+) カーソル y=([\d.]+)% 源=(-?\d) ｜ 追従 \+?(-?[\d.]+)度（目標 \+?(-?[\d.]+)）｜ 視線 (-?[\d.]+)度 FOV ([\d.]+)"
+                     r" ｜ 画面上端の仰角 (-?[\d.]+)度 ｜ 25m の点が画面に入る距離 (-?[\d.]+)m.*カメラ高 (-?[\d.]+)m 速 ([\d.]+)")
+
+
+def measure_aim(log, label=""):
+    """🔴 v201 §0 追記: エイム追従のリグ（[AIM-PITCH] 位相）を読み、25m が画面に入る距離を 2 通りで並べる。
+
+    ① エンジンの射影の走査（ログの値）② 式: (25 − カメラ高) / tan(画面上端の仰角)。上端の仰角 = 視線 + 垂直画角/2 でも検算する。
+    """
+    rows = []
+    with io.open(log, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            m = RE_AIMP.search(line)
+            if m:
+                rows.append([float(v) for v in m.groups()])
+    print("[CAM-AIM] %s ｜ [AIM-PITCH] 位相 %d 行" % (label, len(rows)))
+    if not rows:
+        print("[CAM-AIM] 🔴 位相の行が 0 件（リグが走っていない / AutoPilot 1 だと人間の経路を通らない）")
+        return []
+    out = []
+    for ph, t, y, src, follow, tgt, view, fov, topel, d25, camh, sp in rows:
+        vhalf = math.degrees(math.atan(math.tan(math.radians(fov / 2.0)) * 9.0 / 16.0))
+        top2 = view + vhalf
+        d_formula = (25.0 - camh) / math.tan(math.radians(topel)) if topel > 0.5 else float("inf")
+        print("  位相 %d カーソル y=%4.1f%% 源=%d ｜ 追従 +%4.1f°（目標 +%4.1f）｜ 視線 %5.1f° FOV %5.1f ｜ 上端 %5.1f°（視線+画角/2 = %5.1f°）"
+              "｜ 25m が入る距離: 射影 %5.1fm / 式 %5.1fm ｜ 速 %.2f"
+              % (ph, y, src, follow, tgt, view, fov, topel, top2, d25, d_formula, sp))
+        out.append(dict(phase=int(ph), y=y, src=int(src), follow=follow, tgt=tgt, view=view, fov=fov, topel=topel, top2=top2,
+                        d25=d25, d_formula=d_formula, sp=sp))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--aim", action="store_true", help="v201: [AIM-PITCH] の位相を読む（--log と一緒に）")
     ap.add_argument("--stats", action="store_true", help="試合全体の分布（t>=3・IMM を除く）")
     ap.add_argument("--stage", type=int, default=0, help="--stats をこの段に絞る")
     ap.add_argument("--ref")
@@ -385,6 +461,8 @@ def main():
     a = ap.parse_args()
     if a.ref:
         measure_ref(a.ref, a.overlay)
+    if a.log and a.aim:
+        measure_aim(a.log, a.label)
     if a.log and a.stats:
         measure_stats(a.log, a.label, mapname=a.map, stage=a.stage)
     if a.log and a.shots:

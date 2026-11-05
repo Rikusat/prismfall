@@ -326,6 +326,24 @@ public:
 	bool bCamChaseStarted = false;
 	float CamDbgRift = 0.f, CamDbgLid = 0.f, CamDbgKing = 0.f, CamDbgLift = 0.f;
 	int32 CamDbgPreset = -1;   // 実際に使った候補（-1 = チェイスカメラが一度も走っていない）
+	// 🔴 v201 §0: 前後ラグの打ち消し（UXGearSpringArm）の計器
+	float CamDbgCompCm = 0.f, CamDbgLagSec = 0.f, CamDbgLagComp = 0.f, CamDbgFovMin = 0.f, CamDbgFovMax = 0.f, CamDbgHeight = 0.f;
+	float CamRealSpMps = -1.f;
+	// 🔴 v201 §0 追記: エイムに付随するピッチ（カメラ相対・上方向だけ）
+	float AimPitchOff = 0.f, AimPitchTgt = 0.f, CamDbgAimEff = 0.f;
+	float AimDbgXN = -1.f, AimDbgYN = -1.f;
+	int32 AimDbgSrc = -1;
+	bool bAimPitchHumanLogged = false;
+	int32 AimTestPhase = -1;
+	double AimTestT0 = 0.0;
+	bool bAimTestDone = false;
+	void CamSkyReach(float& OutTopElevDeg, float& OutD25M) const;
+	double CamLogPrevT = -1.0;
+	// 🔴 v201 §0: [CAM] の計器が使う自機の位置 = Tick の頭（移動の前）。視点は前フレームの終わりの値なので、同じ瞬間どうしで測る
+	FVector CamInstrLoc0 = FVector::ZeroVector;
+	FVector CamInstrBody0 = FVector::ZeroVector;
+	bool bCamInstr0 = false;
+	FVector CamLogPrevPos = FVector::ZeroVector;
 	// 🔴 v197 §1b census: [STALL] = 全機体の「走ろうとして動けない」テレメトリ（v49 の [STEP] は自機のみ）
 	float  StallT = 0.f;          // 遅い + スロットルあり の連続秒
 	bool   bStallOpen = false;    // エピソード中
@@ -626,7 +644,7 @@ public:
 	// ===== v36 フリーカーソル照準・視点リーン（docs/37 §2）=====
 	// 照準の画面座標: リグは TestCursorPx を注入して**製品照準パイプライン**を検証する
 	// （デプロジェクト → 方向決定 → 弾道。実カーソル取得は実走で Ric が確認）
-	bool GetAimScreenPos(class APlayerController* PC, float& OutX, float& OutY) const;
+	bool GetAimScreenPos(class APlayerController* PC, float& OutX, float& OutY, int32* OutSrc = nullptr) const;
 	FVector2D TestCursorPx = FVector2D(-1.f, -1.f);   // リグ専用（<0 = 実カーソル）
 	float LeanPitch = 0.f;                            // リーンのピッチ・オフセット層
 	bool bCursorInit = false;                         // フリーカーソルの一度きり初期化

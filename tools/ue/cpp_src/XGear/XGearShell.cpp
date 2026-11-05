@@ -684,6 +684,11 @@ void AXGearShell::EnsureTitleLid()
 		extern int32 GXGearCamShellPreset;
 		GXGearCamShellPreset = 0;
 	}
+	// 🔴 v201: TITLE は Ric 承認済みの凍結ビジュアル（docs/13 §24）。質感の版も切り離す（変更前のまま）
+	{
+		extern int32 GXGearLookTitlePin;
+		GXGearLookTitlePin = 1;
+	}
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[FEAT] v56 タイトル背景: 王の蓋を建てて真下から見上げる（案 %d / 青幕なし）"),
 	       XGearLidPresetNow());
@@ -718,6 +723,10 @@ void AXGearShell::DropTitleLid()
 	{
 		extern int32 GXGearCamShellPreset;
 		GXGearCamShellPreset = -1;   // 🔴 v200 §2: 試合の候補へ戻す
+	}
+	{
+		extern int32 GXGearLookTitlePin;
+		GXGearLookTitlePin = 0;      // 🔴 v201: 質感の版も試合の値へ戻す
 	}
 }
 

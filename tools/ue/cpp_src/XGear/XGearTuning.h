@@ -276,8 +276,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	//   **どのコードからも読まれていなかった**（v9.2 以降）= 値を読むと v8 のカメラに見える偽の真実源なので消した。
 	constexpr float CAM_LagPos = 0.12f;
 	constexpr float CAM_LagRot = 0.20f;
-	constexpr float CAM_FovMin = 85.f;
-	constexpr float CAM_FovMax = 100.f;
+	// 🔴 v201 §0: FOV の幅（速度連動の下限・上限）は候補の表へ移した（CAM_PresetFovMin / Max）。真実源は 1 か所。
 	constexpr float CAM_FovDash = 8.f;
 	constexpr float CAM_VulnArmMul = 0.85f;
 	constexpr float CAM_ProbeR = 0.3f;
@@ -1087,13 +1086,81 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	//      3 = 理想画の構図（地平線 38% / 自機の幅 47% / 自機の中心 69%）を**入力なしの巡航**で読む候補 = 既定。
 	//      0 = v10（Ric「100点」）を**完全不変**で保持 = 陰性対照であり戻す CFG（xgear.CamPreset 0）。
 	//      ArmEvo = 段ごとのアーム増。v171 EVOFLAT で機体が段で育たなくなった後も 0.25 が残り、機体が段で**小さく**見えていた。
-	constexpr int32 CAM_PresetCount = 4;
-	constexpr int32 CAM_PresetDefault = 3;
-	constexpr float CAM_PresetPitch[CAM_PresetCount]  = { CAM_V10Pitch, 2.5f, 4.0f, -8.0f };
-	constexpr float CAM_PresetHeightM[CAM_PresetCount] = { CAM_V10HeightM, 0.85f, 1.15f, -0.25f };
-	constexpr float CAM_PresetArmM[CAM_PresetCount]   = { CAM_V10ArmLenM, 3.3f, 3.6f, 1.9f };
-	constexpr float CAM_PresetLift[CAM_PresetCount]   = { CAM_V10ScreenLift, 6.5f, 5.0f, 0.f };
-	constexpr float CAM_PresetArmEvo[CAM_PresetCount] = { 0.25f, 0.25f, 0.25f, 0.f };
+	//   🔴 v201 §0（Ric v200 判定「理想画の比ではなく、PRACTICE 3(V1)・4(V0) の部屋で見えているアングルにする」）:
+	//      4 = 部屋 3/4 の**静止の見え**を走行中へ写す候補 = 既定。
+	//      部屋 3/4 と F-2 は同じ候補 3 だった（プリセット差なし）。違いは状態 = 部屋では約 20 秒で壁に押し付けられて実速 0
+	//      → 位置ラグ 0（距離 1.92m）。F-2 は W で走り続ける → 位置ラグ +1.2m と FOV 99〜100° で自機が 29% まで縮む。
+	//      → 候補 4 は腕・高さ・ピッチを候補 3 のまま、**前後のラグを打ち消し**（LagComp 1）、**FOV を実質固定（87.2〜88.0°）** にする。
+	//        基準 = 部屋 4 の実速 0 の収束（v200 の値・製品の経路: FOV 88.7 / 距離 1.92 → 幅 58.3 / 中心 y 81.5 / 地平線 37.2）。
+	//        🔴 FOV の速度連動は 15° → 0.8°。87〜91° の版は、全速の W（9.8〜11.4 m/s）で幅 53.3%（基準 −5.0）= ±3% の外だった
+	//        （入力なし 56.9 は内）。幅 ∝ 距離⁻¹ × tan(FOV/2)⁻¹ で、停止〜全速の全部を基準の ±3%（相対）に入れられる FOV は 87.1〜88.1° しか無い。
+	//        = docs/18 §8d の保護仕様「アイドル時の機体寄り」（速度で FOV が開く）は候補 4 では働かない（[F]・docs/59 C-97）。ダッシュの +8° は残る。
+	//      3 = v200 の候補（戻す CFG）/ 0 = v10（TITLE・INSPECT が固定で使う）。
+	constexpr int32 CAM_PresetCount = 5;
+	constexpr int32 CAM_PresetDefault = 4;
+	constexpr float CAM_PresetPitch[CAM_PresetCount]  = { CAM_V10Pitch, 2.5f, 4.0f, -8.0f, -8.0f };
+	constexpr float CAM_PresetHeightM[CAM_PresetCount] = { CAM_V10HeightM, 0.85f, 1.15f, -0.25f, -0.25f };
+	constexpr float CAM_PresetArmM[CAM_PresetCount]   = { CAM_V10ArmLenM, 3.3f, 3.6f, 1.9f, 1.9f };
+	constexpr float CAM_PresetLift[CAM_PresetCount]   = { CAM_V10ScreenLift, 6.5f, 5.0f, 0.f, 0.f };
+	constexpr float CAM_PresetArmEvo[CAM_PresetCount] = { 0.25f, 0.25f, 0.25f, 0.f, 0.f };
+	constexpr float CAM_PresetFovMin[CAM_PresetCount] = { 85.f, 85.f, 85.f, 85.f, 87.2f };    // 速度 0 の FOV
+	constexpr float CAM_PresetFovMax[CAM_PresetCount] = { 100.f, 100.f, 100.f, 100.f, 88.0f }; // 最高速の FOV（+ ダッシュ CAM_FovDash）
+	// 前後の位置ラグを打ち消す割合（0 = v10 どおり遅れる / 1 = カメラの前後距離が速度で変わらない）。上下・左右のラグは残す（段差と旋回のなめらかさ）
+	constexpr float CAM_PresetLagComp[CAM_PresetCount] = { 0.f, 0.f, 0.f, 0.f, 1.f };
+	constexpr float CAM_LagCompMaxM = 2.5f;   // 打ち消しの上限（テレポート直後の長い遅れは打ち消さない = 従来どおり滑って追い付く）
+	// ══════ 🔴 v201 §0 追記（Ric 2026-11-05）: エイムに付随するピッチ ══════
+	//   「現在のカメラと機体の位置は維持しつつ、エイムによってアングルが付随し、上空も確認可能になる」
+	//   カメラは**その場で**上へ傾く（アームは回さない = カメラの位置も自機の位置も動かない）。入力 = 照準（カーソルの画面上の高さ）。
+	//   カーソルが StartY より上へ入ると傾き始め、FullY で MaxDeg。下方向は繋がない（既定の構図より下げない）。ヨーも繋がない（v48 §2 のまま）。
+	constexpr float CAM_AimPitchMaxDeg  = 35.f;   // 上方向の上限[度]（暫定 / 0 = 追従なし）
+	constexpr float CAM_AimPitchStartY  = 0.30f;  // 追従が始まるカーソルの高さ（画面上端 = 0）。既定の地平線 38% より少し上 = 地上の的を狙う間は傾かない
+	constexpr float CAM_AimPitchFullY   = 0.05f;  // ここで上限
+	constexpr float CAM_AimPitchInRate  = 6.f;    // 上へ付随する速さ（FInterpTo の速度 = 時定数 約 0.17s）
+	constexpr float CAM_AimPitchBackRate = 4.f;   // 戻る速さ（約 0.25s）
+	constexpr float CAM_ViewPitchMaxDeg = 80.f;   // 視線ピッチの総和の上限（注視カメラ等と重なっても真上を越えない）
+
+	// ══════ 🔴 v201 質感（UE 感の軽減 = docs/77 §2.4）— 版の表。真実源はここ 1 か所 ══════
+	//   順序（Ric 指示）: ① ライト側（specular・反射・露出）→ ② カラーグレーディング → ③ マテリアルの roughness は最後。
+	//   -1 = 触らない。起動中は xgear.Look* で上書きできる。戻す = xgear.LookV 0。
+	namespace V201
+	{
+		// 🔴 v201 質感（UE 感の軽減 = docs/77 §2.4）。順序 = ① ライト側（specular・反射・露出）→ ② グレーディング → ③ 材質の roughness は最後。
+		//   切り分け（REPORT_v201 §1）: F-2 の艶 = (a) 鏡面の金属（roughness 0.05〜0.11）に点光 = 点の照り返し / (b) 鏡面に映る SSR /
+		//   (c) 足元の潰れたトーンカーブ（拡散が読めない）。specular を下げるだけだと金属は黒くなる（拡散を持たない）= 採らない。
+		constexpr int32 LookVDefault = 1;           // 0 = 変更前（xgear.LookV 0 で戻る）
+		// 光源の類ごとの SpecularScale: 前照灯 / Guardian の視線 / 機体光 / PE 光 / 道標 / 太陽 / その他（-1 = 触らない）
+		//   🔴 下げない。×0.25 は同じ框で画面の非発光面の輝度 ×0.53・自機 ×0.73、集中度は 35% → 43% に上がった（黒くなるだけで艶は減らない）。
+		constexpr float LightSpecK[7] = { -1.f, -1.f, -1.f, -1.f, -1.f, -1.f, -1.f };
+		// 光源の類ごとの SoftSourceRadius（cm）の下限（-1 = 類ごとの値は置かない。下の LightSoftAttK が全部の局所光に効く）
+		constexpr float LightSoftRadiusCm[7] = { -1.f, -1.f, -1.f, -1.f, -1.f, -1.f, -1.f };
+		// 光源の類ごとの DiffuseScale（-1 = 触らない）
+		constexpr float LightDiffK[7] = { -1.f, -1.f, -1.f, -1.f, -1.f, -1.f, -1.f };
+		// 🔴 ① ライト側の本命: 局所光（点・スポット）の SoftSourceRadius = k × 届く半径（AttenuationRadius）。
+		//   UE は sinα = soft/距離 を a2 に足す → 届く範囲のどこでも sinα ≥ k = 光の側の粗さの床 ≒ (k²/3)^(1/4) = 0.76√k（k 0.25 → 0.38）。
+		//   点の照り返しが面の光沢になる。拡散の当たり方（光の輪・コーン）は変わらない = 光の言語は動かない。
+		//   実測（同じ框・1 本だけ動かす）: 自機の照り返しの集中度 35% → 14%・非発光面の輝度 ×1.7（黒くならない）。0.15 / 0.25 / 0.40 は同じ帯（15 / 14 / 16%）。
+		constexpr float LightSoftAttK = 0.25f;
+		constexpr float SunSoftAngleDeg = 14.5f;    // 太陽の LightSourceSoftAngle（度）= asin(0.25)。局所光と同じ床
+		// 🔴 ① 反射: 鏡面（roughness ≒ 0 の構造物・床）に映る発光の「液体の照り返し」は SSR（切ると消える）。100 → 30。
+		constexpr float SSRIntensity = 30.f;        // ScreenSpaceReflectionIntensity（0〜100）
+		constexpr float ExposureBiasDelta = -999.f; // 手動露出の世界の露出補正に足す段数（-999 = 触らない）。露出は動かさない
+		// 🔴 ② トーンカーブ: UE 既定の足元（Toe 0.55）は暗部を潰す = 拡散で照らされた面が読めず、照り返しだけが残る。0.45。
+		//   実測（同じ框）: 非発光面の輝度 ×1.6・発光の白飛びは減る（29% → 27%）。0.30 は ×2.6 で暗さの設計を壊す = 採らない。
+		//   ToneCurveAmount 0.7 は発光の白飛び 29% → 50% = 採らない。
+		constexpr float ToneCurveAmount = -1.f;     // フィルミックのトーンカーブの効き（1 = UE 既定）
+		constexpr float ExpandGamut = -1.f;
+		constexpr float FilmSlope = -1.f;
+		constexpr float FilmToe = 0.45f;
+		constexpr float FilmShoulder = -1.f;
+		constexpr float Saturation = -1.f;
+		constexpr float Contrast = -1.f;
+		constexpr float Gamma = -1.f;               // ColorGamma 一様（-1 = 触らない）
+		constexpr float BloomIntensity = -1.f;
+		// 🔴 機体本体の発光の基準（×12・C-74）に掛ける倍率。0.33 = ×4。
+		//   実測（試合の框・自機）: 段 1 の発光面の白飛び 76% → 30%・平均輝度 207 → 159 / 段 3 は 14% → 5%・214 → 204（面積は段 1 の 10.7 倍）
+		//   = 段 3 が段 1 より明るく読める余地（×12 では 207 対 214 で差が出ない）。
+		constexpr float GearEmissiveBaseMul = 0.33f;
+	}
 
 	// ---- v10 タスク2: 前照灯（光量で進行方向を示す。HUD 矢印は使わない = Ric 指示）
 	constexpr float HL_RangeM      = 100.f;  // v10.1: 80 → 100（Ric「光量まだ上げて」= +50% 起点）

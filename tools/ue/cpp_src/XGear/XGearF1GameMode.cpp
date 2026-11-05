@@ -6,6 +6,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "XGearBotBrain.h"
+#include "XGearLook.h"   // 🔴 v201: 質感（光源の類ごとの SpecularScale・切り分けリグ）
 #include "XGearPawn.h"
 #include "XGearTuning.h"
 #include "XGearPerf.h"   // v53: XGearV53()
@@ -1875,6 +1876,8 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 	TickRiftPixel(DeltaSeconds);    // 🔴 v161 §5: 距離×画素の実写リグ（xgear.RiftPixel）
 	TickMarkShot(DeltaSeconds);     // 🔴 v164 §3: MARKED の画素リグ（xgear.MarkShot）
 	TickColorRead(DeltaSeconds);    // 🔴 v180 §1: 暗所で識別色が読めるか（xgear.ColorRead）
+	XGearLook::TickWorld(GetWorld(), DeltaSeconds);   // 🔴 v201: 光源の類ごとの SpecularScale + census
+	XGearLook::TickProbe(this, DeltaSeconds);         // 🔴 v201 §1: 切り分けリグ（xgear.LookProbe）
 	// ══════ 🔴 v162 §2a: **戻すスイッチを本当に効く形にする** ══════
 	//   フィールドアイテムの初期配置は t=0（GameMode 初期化）で走るが、
 	//   `-ExecCmds` はその**後**に適用される。実測: 抑止ログ 7 件が全て同一ミリ秒 =

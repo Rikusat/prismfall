@@ -27,6 +27,9 @@ import io
 import json
 import os
 import re
+import os as _os
+import sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import sys
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -233,12 +236,13 @@ def v_boot(lines):
         #   食い違えば、ハーネスの上書きが製品の値を隠している（v194 の CamPitch 型 / docs/56 §5.53）。
         cc = [l for l in lines if '[CAM-CFG]' in l]
         mcc = re.search(r'CamPreset=(\d+) / arm=([\d.]+)m / 高さ=(-?[\d.]+)m / 腕=(-?[\d.]+)度 / Lift=(-?[\d.]+)度 / 視線=(-?[\d.]+)度'
-                        r' / ArmEvo=([\d.]+) / FOV=(\d+)-(\d+)\+(\d+) / lag=([\d.]+)-([\d.]+) / CamPitch=(-?\d+)', cc[-1]) if cc else None
+                        r' / ArmEvo=([\d.]+) / FOV=(\d+)-(\d+)\+(\d+) / lag=([\d.]+)-([\d.]+)(?: / LagComp=[\d.]+)? / CamPitch=(-?\d+)', cc[-1]) if cc else None
+        mlc = re.search(r' / LagComp=([\d.]+)', cc[-1]) if cc else None
         cam_s = ' / [CAM] 🔴 CAM-CFG 行なし'
         if mcc:
             g = mcc.groups()
             cam_s = (' / [CAM] preset=%s arm=%sm 高さ=%sm 腕=%s° Lift=%s° 視線=%s° ArmEvo=%s FOV=%s-%s+%s lag=%s/%s CamPitch=%s'
-                     % g)
+                     % g) + (' LagComp=%s' % mlc.group(1) if mlc else '')
             cam_rows = [l for l in lines if '[CAM] t=' in l]
             mr1 = re.search(r'preset=(\d) .*視線=(-?[\d.]+) .*CamPitch=(-?\d+)', cam_rows[-1]) if cam_rows else None
             if not mr1:
@@ -247,7 +251,23 @@ def v_boot(lines):
                 cam_s += ' / 🔴 **走行中は preset=%s CamPitch=%s = 起動後に上書きされた**' % (mr1.group(1), mr1.group(3))
             else:
                 cam_s += ' / 走行中も同じ（上書きなし）'
+            # 🔴 v201 §0: 最後の [CAM] の実値（部屋なら部屋で実際に効いている値）= アーム・高さ・腕・FOV・ラグ・速さ・実速 → 3 値
+            if cam_rows:
+                import xgear_cam_measure as _cm
+                _d = _cm.parse_cam_line(cam_rows[-1])
+                if _d:
+                    cam_s += (' / 最後の [CAM]（%s t=%.0f）: arm %.2fm 距離 %.2fm 高さ %s 腕 %.1f° FOV %.1f lag %s comp %s 速 %.2f 実速 %s → 地平線 %.1f%% 幅 %.1f%% 中心y %.1f%%'
+                              % (_d['map'].replace('XGear_', ''), _d['t'], _d['arm'], _d['dist'],
+                                 ('%.2fm' % _d['height']) if _d['height'] is not None else '?', _d['armp'], _d['fov'],
+                                 ('%.2fs' % _d['lag']) if _d['lag'] is not None else '?',
+                                 ('%.2f' % _d['comp']) if _d['comp'] is not None else '?', _d['sp'],
+                                 ('%.2f' % _d['real']) if _d['real'] is not None else '?', _d['hor'], _d['width'], _d['cy']))
+                else:
+                    cam_s += ' / 🔴 最後の [CAM] 行が読めない'
         evo += cam_s
+        # 🔴 v201: 質感の版の実効値（どちらの質感で起動したか）
+        lk = [l for l in lines if '[LOOK-CFG]' in l]
+        evo += (' / [LOOK] ' + lk[-1][lk[-1].index('[LOOK-CFG]') + len('[LOOK-CFG]'):].strip()) if lk else ' / [LOOK] 🔴 LOOK-CFG 行なし'
         hud = ('🔴 HUD-CFG 行なし（起動直後の値を読めていない）' if not cfg
                else ('HudLegacy=%s / StartRiftCam=%s / StartHoldSec=%s%s（起動直後の実値）'
                      % (mh.group(1), mc.group(1) if mc else '?', ms.group(1) if ms else '?', evo) if mh
@@ -329,7 +349,7 @@ GATES = [
     # 🔴 v141 §3: **筆頭行 = 起動する**。これが無い表は分母が間違っている。
     # 🔴 v195 §1(a): [HUD-CFG]（UE ログ）も拾い、起動行に HudLegacy の実値を併記する
     dict(key='boot', title='🔴 起動する（筆頭）',
-         find=r'\[READY|\[HUD-CFG\]|\[CAM-CFG\]|\[CAM\] t=|\[START-HOLD\]|\[PRAC-STAGE\]|\[PRAC-LIGHT\]|\[PRAC-CAM\]',
+         find=r'\[READY|\[HUD-CFG\]|\[CAM-CFG\]|\[CAM\] t=|\[START-HOLD\]|\[PRAC-STAGE\]|\[PRAC-LIGHT\]|\[PRAC-CAM\]|\[LOOK-CFG\]',
          verdict=v_boot),
     dict(key='gearaxis', title='機体の円盤軸', find=r'\[GEARAXIS\]',
          verdict=v_allpass, floor='gearaxis.tilt'),

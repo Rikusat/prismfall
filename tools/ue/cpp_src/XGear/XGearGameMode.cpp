@@ -413,9 +413,20 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 			}
 			else if (HudPxPhase == 1)
 			{
-				if (AXGearHUD* XH = Cast<AXGearHUD>(HH)) { XH->LogHudRects(TEXT("hudpx")); }
-				ShootH(TEXT("on"));
-				HudPxPhase = 2;
+				// 🔴 v201: AA を切った直後の 1 枚目（on）は、まだジッタの残った投影で描かれる。on だけ縁が半画素ずれ、
+				//   on−off の差分に自機の翼の縁が塊で出た（off−off2 には出ない = 対照が拾わない揺らぎ）。
+				//   候補 4 で自機が大きく写り、塊が 6 → 20 個（しきい値 20）になって見つかった。4 フレーム待ってから撮る。
+				static int32 GHudPxSettle = 4;
+				if (GHudPxSettle > 0)
+				{
+					--GHudPxSettle;
+				}
+				else
+				{
+					if (AXGearHUD* XH = Cast<AXGearHUD>(HH)) { XH->LogHudRects(TEXT("hudpx")); }
+					ShootH(TEXT("on"));
+					HudPxPhase = 2;
+				}
 			}
 			else if (HudPxPhase == 2)
 			{

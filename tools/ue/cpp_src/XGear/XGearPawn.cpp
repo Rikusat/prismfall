@@ -5,6 +5,8 @@
 #include "Engine/StaticMesh.h"
 #include "StaticMeshResources.h"    // 🔴 v178 §1a: 面積重み重心を描画データから測る
 #include "XGearNetFunnel.h"
+#include "XGearLook.h"   // 🔴 v201: 質感（カメラのポストプロセス・機体発光の基準）
+#include "XGearSpringArm.h"   // 🔴 v201 §0
 #include "XGearVisualProbe.h"   // v114 docs/65 §3: 反応検査の起点
 #include "XGearChain.h"
 #include "XGearData.h"   // 🔴 v126 docs/56 §4
@@ -232,6 +234,35 @@ static FAutoConsoleVariableRef CVarXGearCamArmEvo(
 static float GXGearCamLagPos = -999.f;
 static FAutoConsoleVariableRef CVarXGearCamLagPos(
 	TEXT("xgear.CamLagPos"), GXGearCamLagPos, TEXT("v200: 位置ラグ[秒]を上書き（-999 = CAM_LagPos）"));
+static float GXGearCamFovMin = -999.f;
+static FAutoConsoleVariableRef CVarXGearCamFovMin(
+	TEXT("xgear.CamFovMin"), GXGearCamFovMin, TEXT("v201: 速度 0 の FOV[度]を上書き（-999 = 候補の値）"));
+static float GXGearCamFovMax = -999.f;
+static FAutoConsoleVariableRef CVarXGearCamFovMax(
+	TEXT("xgear.CamFovMax"), GXGearCamFovMax, TEXT("v201: 最高速の FOV[度]を上書き（-999 = 候補の値）"));
+static float GXGearCamLagComp = -999.f;
+static FAutoConsoleVariableRef CVarXGearCamLagComp(
+	TEXT("xgear.CamLagComp"), GXGearCamLagComp, TEXT("v201: 前後の位置ラグを打ち消す割合 0〜1 を上書き（-999 = 候補の値）"));
+// 🔴 v201 §0 追記: エイムに付随するピッチ（真実源 = XGearTuning.h の CAM_AimPitch*）。0 = 追従なし（陰性対照 = v200 の上空）
+static float GXGearAimPitchMaxDeg = XGearTuning::CAM_AimPitchMaxDeg;
+static FAutoConsoleVariableRef CVarXGearAimPitchMaxDeg(
+	TEXT("xgear.AimPitchMaxDeg"), GXGearAimPitchMaxDeg, TEXT("v201: エイム追従ピッチの上限[度]（既定 35 / 0 = 追従なし）"));
+static float GXGearAimPitchStartY = XGearTuning::CAM_AimPitchStartY;
+static FAutoConsoleVariableRef CVarXGearAimPitchStartY(
+	TEXT("xgear.AimPitchStartY"), GXGearAimPitchStartY, TEXT("v201: 追従が始まるカーソルの高さ（画面上端 = 0 / 既定 0.30）"));
+static float GXGearAimPitchFullY = XGearTuning::CAM_AimPitchFullY;
+static FAutoConsoleVariableRef CVarXGearAimPitchFullY(
+	TEXT("xgear.AimPitchFullY"), GXGearAimPitchFullY, TEXT("v201: 追従が上限になるカーソルの高さ（既定 0.05）"));
+static float GXGearAimPitchInRate = XGearTuning::CAM_AimPitchInRate;
+static FAutoConsoleVariableRef CVarXGearAimPitchInRate(
+	TEXT("xgear.AimPitchInRate"), GXGearAimPitchInRate, TEXT("v201: 上へ付随する速さ（既定 6）"));
+static float GXGearAimPitchBackRate = XGearTuning::CAM_AimPitchBackRate;
+static FAutoConsoleVariableRef CVarXGearAimPitchBackRate(
+	TEXT("xgear.AimPitchBackRate"), GXGearAimPitchBackRate, TEXT("v201: 戻る速さ（既定 4）"));
+// リグ: この世界秒からカーソルを 中央 → 30% → 17.5% → 5% → 中央 と注入し、位相ごとに追従・上端の仰角・25m が画面に入る距離を出す
+static float GXGearAimPitchTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearAimPitchTest(
+	TEXT("xgear.AimPitchTest"), GXGearAimPitchTest, TEXT("v201 リグ: >0 = この世界秒からカーソルの高さを注入して追従を測る（AutoPilot 0 で使う）"));
 // 🔴 v200 §3 計器: 自機の Body を N 秒ごとに隠す（同じランの中の A-B で、自機の画素を射影と独立に測る）。0 = 無効
 static float GXGearCamBodyBlinkSec = 0.f;
 static FAutoConsoleVariableRef CVarXGearCamBodyBlinkSec(
@@ -250,11 +281,13 @@ void XGearLogCamCfg()
 	const int32 C = FMath::Clamp(GXGearCamPreset, 0, CAM_PresetCount - 1);
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[CAM-CFG] 起動直後の実値: CamPreset=%d / arm=%.2fm / 高さ=%.2fm / 腕=%.1f度 / Lift=%.1f度 / 視線=%.1f度 / ArmEvo=%.2f"
-	            " / FOV=%.0f-%.0f+%.0f / lag=%.2f-%.2f / CamPitch=%.0f / StartRiftCam=%d / KingRevealCam=%d / CamV2=%d / HandlingV2=%d / PracStageSameCam=%d"),
+	            " / FOV=%.0f-%.0f+%.0f / lag=%.2f-%.2f / LagComp=%.2f / CamPitch=%.0f / StartRiftCam=%d / KingRevealCam=%d / CamV2=%d / HandlingV2=%d / PracStageSameCam=%d"
+	            " / AimPitch=+%.0f度（カーソル %.2f→%.2f / 速さ %.1f・%.1f）"),
 	       GXGearCamPreset, CAM_PresetArmM[C], CAM_PresetHeightM[C], CAM_PresetPitch[C], CAM_PresetLift[C],
 	       CAM_PresetPitch[C] + CAM_PresetLift[C], CAM_PresetArmEvo[C],
-	       CAM_FovMin, CAM_FovMax, CAM_FovDash, CAM_LagPos, CAM_LagRot, GXGearCamPitch,
-	       GXGearStartRiftCam, GXGearKingRevealCam, XGearUseCamV2() ? 1 : 0, GXGearHandlingV2, GXGearPracStageSameCam);
+	       CAM_PresetFovMin[C], CAM_PresetFovMax[C], CAM_FovDash, CAM_LagPos, CAM_LagRot, CAM_PresetLagComp[C], GXGearCamPitch,
+	       GXGearStartRiftCam, GXGearKingRevealCam, XGearUseCamV2() ? 1 : 0, GXGearHandlingV2, GXGearPracStageSameCam,
+	       GXGearAimPitchMaxDeg, GXGearAimPitchStartY, GXGearAimPitchFullY, GXGearAimPitchInRate, GXGearAimPitchBackRate);
 }
 
 // v9.2 操作性ロールバック二段（Ric 所見「機微感が増して操作性悪化」の切り分け = docs/18 §12g）:
@@ -1691,6 +1724,8 @@ static float GXGearGearEmissiveMul = 12.0f;   // v10.3 既定（A/B 実測から
 static FAutoConsoleVariableRef CVarXGearGearEmissiveMul(
 	TEXT("xgear.GearEmissiveMul"), GXGearGearEmissiveMul,
 	TEXT("gear core/crystal emissive multiplier (design change 8, default 3.0 = intentionally hot)"));
+// 🔴 v201 §2: 本体の白飛び（C-74）を基準ごと見直す入口。書き手 3 か所が同じ値を通る（v108「忘れると脈動で元へ戻る」）
+static float XGearGearEmisBase() { return GXGearGearEmissiveMul * XGearLook::GearEmissiveMul(); }
 
 // v8.1 設計変更5: R = ロックオン。既定 = ソフト（対象マーク + HUD 強調 + カメラ緩バイアス。
 // 機首は自動旋回しない = 位置取りの読み合い（側背面・回転方向）を自動化しない = 蟲毒原則1 保護）。
@@ -1776,7 +1811,7 @@ AXGearPawn::AXGearPawn()
 		BladeArc->SetStaticMesh(Cube.Object);
 	}
 
-	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
+	SpringArm = CreateDefaultSubobject<UXGearSpringArm>(TEXT("SpringArm"));   // 🔴 v201 §0: 前後ラグの打ち消しを持つ差し替え（LagCompFwd 0 = エンジンと同じ）
 	SpringArm->SetupAttachment(Capsule);
 	SpringArm->TargetArmLength = 900.f;
 	// 🔴 65° 見下ろし固定・上下角はプレイヤー操作なし（docs/02 §1c.5）
@@ -2254,6 +2289,14 @@ FXGearClashParty AXGearPawn::MakeParty() const
 
 void AXGearPawn::Tick(float DeltaSeconds)
 {
+	// 🔴 v201 §0 計器: [CAM] は視点（PC->GetPlayerViewPoint = 前フレームの終わり）へ自機を射影する。自機の位置を移動の後に読むと、
+	//   走っている間だけ v×dt 遠く出る（9.8 m/s で 11cm = 幅 −5%・中心 y −2.5）。枚の中のドームは停止と同じ大きさだった = 計器の偏り。
+	if (Body && IsPlayerControlled())
+	{
+		CamInstrLoc0 = GetActorLocation();
+		CamInstrBody0 = Body->Bounds.Origin;
+		bCamInstr0 = true;
+	}
 	// ══════ 🔴 v166 §1: 識別色は**毎 tick で保つ**（docs/72 §1.2）══════
 	//   イベント（生成時 / ApplyProfile 時）で塗る実装は**塗り残した** —
 	//   実測で 9 機中 1 機しか色が変わらなかった（ライトの生成順と代入順が噛み合わない）。
@@ -4435,7 +4478,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 			// 🔴 v108: 機体ごとの係数をここにも掛ける。
 			//   忘れると**脈動のたびに元の強さへ戻る**（= 抑えたつもりで抑わっていない）。
 			GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"),
-			                                 GXGearGearEmissiveMul * HoardEmissiveMul
+			                                 XGearGearEmisBase() * HoardEmissiveMul
 			                                 * GearEmisKeyMul * EvoGlowMul());   // v197 §3: 段の倍率
 		}
 		if (IsPlayerControlled())
@@ -5396,7 +5439,65 @@ void AXGearPawn::Tick(float DeltaSeconds)
 		if (CamLogT <= 0.f)
 		{
 			CamLogT = 1.f;
+			// 🔴 v201 §0: 実速 = この 1 秒で実際に動いた距離（GetVelocity は壁に押し付けられても 5.5 のまま = 「走っている」と読み違える）
+			const double NowT = GetWorld()->GetTimeSeconds();
+			const FVector NowP = GetActorLocation();
+			CamRealSpMps = (CamLogPrevT >= 0.0 && NowT > CamLogPrevT + 1e-3)
+				? float(FVector::Dist2D(NowP, CamLogPrevPos) / M2CM / (NowT - CamLogPrevT)) : -1.f;
+			CamLogPrevT = NowT;
+			CamLogPrevPos = NowP;
 			LogCamFrame();
+		}
+		// ══════ 🔴 v201 §0 追記のリグ: xgear.AimPitchTest ══════
+		//   カーソルの高さを 中央 → 30%（始まりの線）→ 17.5% → 5%（上限）→ 中央 と注入する（GetAimScreenPos の源 1）。
+		//   製品の経路（PollInputV2 → GetAimScreenPos → 追従 → カメラ）をそのまま通す。位相の終わりに実測を 1 行。
+		//   🔴 マウスそのもの（源 2）は無人ランでは通らない = 人の手で確かめる（RUNBOOK A19）。
+		if (GXGearAimPitchTest > 0.f)
+		{
+			static const float AYs[5] = { 0.50f, 0.30f, 0.175f, 0.05f, 0.50f };
+			static const float ADur[5] = { 2.0f, 2.0f, 2.5f, 3.0f, 3.0f };
+			const double NowA = GetWorld()->GetTimeSeconds();
+			APlayerController* APC = Cast<APlayerController>(GetController());
+			int32 AVX = 0, AVY = 0;
+			if (APC) { APC->GetViewportSize(AVX, AVY); }
+			if (AimTestPhase < 0 && !bAimTestDone && NowA >= double(GXGearAimPitchTest) && AVY > 0)
+			{
+				AimTestPhase = 0;
+				AimTestT0 = NowA;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[AIM-PITCH] リグ開始 t=%.1f map=%s: 上限 +%.0f度 / カーソル %.2f→%.2f / 速さ 上 %.1f・戻り %.1f / AutoPilot なら追従しない（人間の経路だけ）"),
+				       NowA, *GetWorld()->GetMapName(), GXGearAimPitchMaxDeg, GXGearAimPitchStartY, GXGearAimPitchFullY,
+				       GXGearAimPitchInRate, GXGearAimPitchBackRate);
+			}
+			if (AimTestPhase >= 0 && AimTestPhase < 5 && AVY > 0)
+			{
+				TestCursorPx = FVector2D(0.5f * AVX, AYs[AimTestPhase] * AVY);
+				if (NowA - AimTestT0 >= double(ADur[AimTestPhase]))
+				{
+					float TopEl = -999.f, D25 = -1.f;
+					CamSkyReach(TopEl, D25);
+					FVector CL2 = FVector::ZeroVector;
+					FRotator CR2 = FRotator::ZeroRotator;
+					if (APC) { APC->GetPlayerViewPoint(CL2, CR2); }
+					UE_LOG(LogTemp, Warning,
+					       TEXT("[AIM-PITCH] 位相 %d t=%.1f カーソル y=%.1f%% 源=%d ｜ 追従 +%.1f度（目標 +%.1f）｜ 視線 %.1f度 FOV %.1f"
+					            " ｜ 画面上端の仰角 %.1f度 ｜ 25m の点が画面に入る距離 %.1fm（射影の走査 / -1 = 150m まで入らない）｜ カメラ高 %.2fm 速 %.2f"),
+					       AimTestPhase, NowA, AYs[AimTestPhase] * 100.f, AimDbgSrc, CamDbgAimEff, AimPitchTgt, CR2.Pitch,
+					       APC && APC->PlayerCameraManager ? APC->PlayerCameraManager->GetFOVAngle() : CamFov,
+					       TopEl, D25,
+					       float(CL2.Z - (GetActorLocation().Z - (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 0.f) - HoverHeightM * M2CM)) / M2CM,
+					       GetVelocity().Size2D() / M2CM);
+					++AimTestPhase;
+					AimTestT0 = NowA;
+					if (AimTestPhase >= 5)
+					{
+						TestCursorPx = FVector2D(-1.f, -1.f);
+						bAimTestDone = true;
+						AimTestPhase = -1;
+						UE_LOG(LogTemp, Warning, TEXT("[AIM-PITCH] リグ終了（カーソルの注入を解除）"));
+					}
+				}
+			}
 		}
 		if (GXGearCamBodyBlinkSec > 0.f && Body)
 		{
@@ -6052,6 +6153,40 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 		const float Spd = CAM_LeanBackSpeed;
 		LookYawOffset = FMath::FInterpTo(LookYawOffset, YawTgt, Dt, Spd);
 		LeanPitch = FMath::FInterpTo(LeanPitch, PitchTgt, Dt, Spd);
+		// ══════ 🔴 v201 §0 追記（Ric 2026-11-05）: エイムに付随するピッチ ══════
+		//   v48 §2 の撤廃（ヨーのリーン・下方向）はそのまま。**上方向のピッチだけ**を、照準の既存の 1 本（GetAimScreenPos =
+		//   リグ注入 → マウス → 中央）から繋ぐ。別の入力は作らない。ここは人間の経路（PollInputV2）= bot / AutoPilot は通らない（§5.53）。
+		//   カメラ側は UpdateCameraV2 がカメラ相対ピッチへ足す（アームは回さない = カメラと機体の位置は動かない）。
+		{
+			float AX = 0.f, AY = 0.f;
+			int32 AVX = 0, AVY = 0, ASrc = 0;
+			PC->GetViewportSize(AVX, AVY);
+			const bool bAimPos = GetAimScreenPos(PC, AX, AY, &ASrc);
+			float AimTgt = 0.f;
+			// 部屋のボタンの上・全画面ストアの間は傾けない（カーソルは UI を指している）
+			const bool bAimOnUi = bStoreOpen || PracticeHover >= 0;
+			if (bAimPos && AVY > 0 && GXGearAimPitchMaxDeg > 0.f && !bAimOnUi)
+			{
+				const float YN = AY / float(AVY);
+				const float K = FMath::Clamp((GXGearAimPitchStartY - YN)
+					/ FMath::Max(0.01f, GXGearAimPitchStartY - GXGearAimPitchFullY), 0.f, 1.f);
+				AimTgt = GXGearAimPitchMaxDeg * FMath::SmoothStep(0.f, 1.f, K);   // 入りと上限で傾きの速度 0 = 段に見えない
+			}
+			AimPitchTgt = AimTgt;
+			AimPitchOff = FMath::FInterpTo(AimPitchOff, AimTgt, Dt,
+			                               (AimTgt > AimPitchOff) ? GXGearAimPitchInRate : GXGearAimPitchBackRate);
+			AimDbgXN = (AVX > 0) ? AX / float(AVX) : -1.f;
+			AimDbgYN = (AVY > 0) ? AY / float(AVY) : -1.f;
+			AimDbgSrc = bAimPos ? ASrc : -1;
+			// 🔴 §5.53: 無人ランはマウスを持たない（源 = 中央 or リグ）。人間の経路（源 = マウス）で追従が動いた最初の 1 回をログに残す
+			if (ASrc == 2 && AimPitchOff > 1.f && !bAimPitchHumanLogged)
+			{
+				bAimPitchHumanLogged = true;
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[AIM-PITCH] 🔴 人間の経路（源 = マウス）で追従が動いた: カーソル y=%.0f%% → 追従 +%.1f度（上限 %.0f）"),
+				       AimDbgYN * 100.f, AimPitchOff, GXGearAimPitchMaxDeg);
+			}
+		}
 		// リグ計器（LeanTest 中のみ 0.5s ごと）: 経路の実測（どこで 0 になるかの切り分け）
 		static double GLeanDbgT = 0.0;
 		if (GXGearLeanTest > 0.f && GetWorld()->GetTimeSeconds() > GLeanDbgT + 0.5)
@@ -6151,6 +6286,10 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	const float PresetPitch = (!bShellCam && GXGearCamBasePitch > -900.f) ? GXGearCamBasePitch : CAM_PresetPitch[CamP];
 	const float PresetLift = (!bShellCam && GXGearCamLift > -900.f) ? GXGearCamLift : CAM_PresetLift[CamP];
 	const float PresetArmEvo = (!bShellCam && GXGearCamArmEvo > -900.f) ? GXGearCamArmEvo : CAM_PresetArmEvo[CamP];
+	const float PresetFovMin = (!bShellCam && GXGearCamFovMin > -900.f) ? GXGearCamFovMin : CAM_PresetFovMin[CamP];
+	const float PresetFovMax = (!bShellCam && GXGearCamFovMax > -900.f) ? GXGearCamFovMax : CAM_PresetFovMax[CamP];
+	const float PresetLagComp = FMath::Clamp((!bShellCam && GXGearCamLagComp > -900.f) ? GXGearCamLagComp : CAM_PresetLagComp[CamP], 0.f, 1.f);
+	CamDbgFovMin = PresetFovMin; CamDbgFovMax = PresetFovMax; CamDbgHeight = PresetHeight;
 	float ArmM = PresetArm * (1.f + PresetArmEvo * (E - 1));
 	// 🔴 v197 §3 計測: INSPECT では距離を固定できる（段で後退する既定だと 3 段が同一框にならない）。
 	//   xgear.InspectArmSeq "3.2;8;16;32" + xgear.InspectArmStepSec 5 = 入室からの経過で距離を段階的に伸ばす
@@ -6209,12 +6348,26 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	CamZoomMul = FMath::FInterpTo(CamZoomMul, ZoomTgt, Dt, CAM_ZoomRate);
 	ArmM *= CamZoomMul;
 	SpringArm->TargetArmLength = ArmM * M2CM;
+	// ══════ 🔴 v201 §0: 前後の位置ラグを打ち消す（候補の LagComp）══════
+	//   SpringArm の位置ラグは「アームの起点」を一次遅れで追う = 定常では 速さ × lag[秒] だけカメラが後ろへ残る（W で +1.2m）。
+	//   これが「走ると自機が遠のいて小さくなる」の半分（残りは FOV）。部屋 3/4 の静止の見えを走行中へ写すには、この前後成分だけを消す。
+	//   上下と左右の遅れは残す（段差の乗り越えと旋回がなめらかなまま）。
+	//   実装 = UXGearSpringArm（エンジンの遅れの内部状態を同じフレームで読んで、前後成分ぶんカメラを前へ出す）。
+	//   🔴 初版は自前の一次遅れで推定した → 機体の位置が 1 フレーム古く、ヒッチの直後に距離が跳ねた（t=60 の枚の直後の [CAM] が 48.5%）。
+	const float LagSec = FMath::Max(0.01f, (GXGearCamLagPos > -900.f) ? GXGearCamLagPos : CAM_LagPos);
+	if (UXGearSpringArm* XArm = Cast<UXGearSpringArm>(SpringArm))
+	{
+		XArm->LagCompFwd = PresetLagComp;
+		XArm->LagCompMaxCm = CAM_LagCompMaxM * M2CM;
+		CamDbgCompCm = XArm->LastCompCm;   // 直前のフレームに打ち消した量
+	}
+	CamDbgLagSec = LagSec; CamDbgLagComp = PresetLagComp;
 	SpringArm->SocketOffset = FVector(0.f, 0.f, PresetHeight * M2CM);   // v38 §2: 候補の高さ
 	SpringArm->bUsePawnControlRotation = false;
 	// 🔴 v200 §2: 構築時の -65° / 9m からラグで降りてくる経路を塞ぐ（実測 t=0.4 で視線 -65° / 距離 8.77m / 収束まで約 1s = 誰も決めていない動き）。
 	//   チェイスカメラの最初の 1 フレームだけラグを掛けず、確定の構図から始める。構築時の値そのものは残す（xgear.PracStageSameCam 0 の陰性対照が使う）。
 	SpringArm->bEnableCameraLag = bCamChaseStarted;
-	SpringArm->CameraLagSpeed = 1.f / FMath::Max(0.01f, (GXGearCamLagPos > -900.f) ? GXGearCamLagPos : CAM_LagPos);
+	SpringArm->CameraLagSpeed = 1.f / LagSec;
 	SpringArm->bEnableCameraRotationLag = bCamChaseStarted;
 	bCamChaseStarted = true;
 	SpringArm->CameraRotationLagSpeed = 1.f / CAM_LagRot;
@@ -6451,7 +6604,7 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	PrevSpMps = SpNow;
 
 	const float Sp = V.Size2D() / M2CM;
-	float Target = FMath::Lerp(CAM_FovMin, CAM_FovMax, FMath::Clamp(Sp / VMaxEff(), 0.f, 1.f));
+	float Target = FMath::Lerp(PresetFovMin, PresetFovMax, FMath::Clamp(Sp / VMaxEff(), 0.f, 1.f));   // v201: 幅は候補の表
 	if (DashBoostT > 0.f)
 	{
 		Target += CAM_FovDash;
@@ -6460,8 +6613,18 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	Camera->SetFieldOfView(CamFov);
 	// v10: ScreenLift = カメラ相対ピッチ（機体を画面下へ沈める。レンズシフトの等価）+ Burst ロール
 	// v38 §2: 候補ごとに ScreenLift を組で再較正（上方視界を広げる候補は沈めを緩める）
+	// 🔴 v201 §0 追記: エイムに付随するピッチ = カメラ相対（その場で上へ傾く）。
+	//   ・TITLE / INSPECT（固定の候補）と xgear.CamPitch の上書き中は足さない（承認済みの構図・撮影リグを動かさない）
+	//   ・王の刻の仰角（BossCamPitchOff = アーム側）とは**足さない** = 大きい方だけが効く（+35 と +50 が重なって真上を越えない）
+	float AimEff = 0.f;
+	if (!bShellCam && GXGearCamPitch <= -900.f)
+	{
+		AimEff = FMath::Max(0.f, AimPitchOff - BossCamPitchOff);
+		AimEff = FMath::Min(AimEff, FMath::Max(0.f, CAM_ViewPitchMaxDeg - (Pitch + PresetLift)));
+	}
+	CamDbgAimEff = AimEff;
 	Camera->SetRelativeRotation(
-		FRotator(PresetLift, 0.f, IsBursting() ? 2.f * SpinDir : 0.f));
+		FRotator(PresetLift + AimEff, 0.f, IsBursting() ? 2.f * SpinDir : 0.f));
 }
 
 // ---- 二種ボット検証（docs/25 §8d / F-2 仕上げで正典化） ----------------------------
@@ -6495,7 +6658,7 @@ void AXGearPawn::LogCamFrame() const
 	const FVector RightV = FRotator(0.f, CR.Yaw, 0.f).RotateVector(FVector::RightVector);
 	FVector2D SH(-1.f, -1.f), SC(-1.f, -1.f), SL(-1.f, -1.f), SR(-1.f, -1.f), SF(-1.f, -1.f), SN(-1.f, -1.f);
 	PC->ProjectWorldLocationToScreen(CL + Flat * 1.0e7, SH, false);
-	const FVector C = Body->Bounds.Origin;
+	const FVector C = bCamInstr0 ? CamInstrBody0 : Body->Bounds.Origin;   // 視点と同じ瞬間（前フレームの終わり）の位置
 	float SpanM = 0.f;
 	if (const UStaticMesh* SM = Body->GetStaticMesh())
 	{
@@ -6508,27 +6671,70 @@ void AXGearPawn::LogCamFrame() const
 	PC->ProjectWorldLocationToScreen(C + RightV * HalfCm, SR, false);
 	const bool bF = PC->ProjectWorldLocationToScreen(C + Flat * HalfCm, SF, false);
 	const bool bN = PC->ProjectWorldLocationToScreen(C - Flat * HalfCm, SN, false);
-	const FVector Me = GetActorLocation();
+	const FVector Me = bCamInstr0 ? CamInstrLoc0 : GetActorLocation();
 	const float BackM = float(FVector::DotProduct(Me - CL, Flat)) / M2CM;
 	const float UpM = float(CL.Z - Me.Z) / M2CM;
 	const float OverBodyM = float(CL.Z - C.Z) / M2CM;
 	const float VXf = float(VX), VYf = float(VY);
+	float TopElevDeg = -999.f, D25M = -1.f;
+	CamSkyReach(TopElevDeg, D25M);
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[CAM] t=%.1f map=%s chase=%d preset=%d 段=%d ｜ arm=%.2fm 実距離=%.2fm 奥=%.2fm 上=%.2fm 機体上=%.2fm 衝突=%d"
-	            " ｜ 腕=%.1f Lift=%.1f 視線=%.1f ｜ FOV=%.1f ｜ 速=%.2f vmax=%.2f idle=%d"
+	            " 高さ=%.2fm lag=%.2fs comp=%.2f(%.0fcm)"
+	            " ｜ 腕=%.1f Lift=%.1f 視線=%.1f ｜ FOV=%.1f 幅域=%.0f-%.0f ｜ 速=%.2f vmax=%.2f idle=%d 実速=%.2f"
 	            " ｜ 地平線=%.1f%% ｜ 幅=%.1f%% W=%.2fm 中心=(%.1f%%,%.1f%%) 上下=(%.1f%%,%.1f%%) IMM=%d"
-	            " ｜ 上書き CamPitch=%.0f Rift=%.1f Lid=%.1f King=%.1f Boss=%.1f Lean=%.1f Rear=%d Lock=%d Vuln=%d"),
+	            " ｜ 上書き CamPitch=%.0f Rift=%.1f Lid=%.1f King=%.1f Boss=%.1f Lean=%.1f Rear=%d Lock=%d Vuln=%d"
+	            " ｜ Aim=(%.0f%%,%.0f%%) 源=%d 追従=%.1f 目標=%.1f 上端=%.1f度 25m可視=%.1fm"),
 	       GetWorld()->GetTimeSeconds(), *GetWorld()->GetMapName(), bHandlingV2 ? 1 : 0, CamDbgPreset, EvoStage,
 	       SpringArm->TargetArmLength / M2CM, float(FVector::Dist(CL, Me)) / M2CM, BackM, UpM, OverBodyM,
 	       SpringArm->IsCollisionFixApplied() ? 1 : 0,
-	       SpringArm->GetComponentRotation().Pitch, CamDbgLift, CR.Pitch, FovNow,
-	       GetVelocity().Size2D() / M2CM, VMaxEff(), bIdleFwdNow ? 1 : 0,
+	       CamDbgHeight, CamDbgLagSec, CamDbgLagComp, CamDbgCompCm,
+	       SpringArm->GetComponentRotation().Pitch, CamDbgLift, CR.Pitch, FovNow, CamDbgFovMin, CamDbgFovMax,
+	       GetVelocity().Size2D() / M2CM, VMaxEff(), bIdleFwdNow ? 1 : 0, CamRealSpMps,
 	       SH.Y / VYf * 100.f,
 	       FMath::Abs(SR.X - SL.X) / VXf * 100.f, SpanM,
 	       bC ? SC.X / VXf * 100.f : -1.f, bC ? SC.Y / VYf * 100.f : -1.f,
 	       bF ? SF.Y / VYf * 100.f : -1.f, bN ? SN.Y / VYf * 100.f : -1.f, IsImmune() ? 1 : 0,
 	       GXGearCamPitch, CamDbgRift, CamDbgLid, CamDbgKing, BossCamPitchOff, LeanPitch, bRearView ? 1 : 0,
-	       LockTarget.IsValid() ? 1 : 0, bVulnerable ? 1 : 0);
+	       LockTarget.IsValid() ? 1 : 0, bVulnerable ? 1 : 0,
+	       AimDbgXN * 100.f, AimDbgYN * 100.f, AimDbgSrc, CamDbgAimEff, AimPitchTgt, TopElevDeg, D25M);
+}
+
+// 🔴 v201 §0 追記の計器: 画面上端の仰角と、高さ 25m（CAP_ScoreLineM = 捕獲の得点線）の点が画面に入る最短距離。
+//   距離は**射影の走査**で出す（自機の正面 d[m]・地面 +25m の点を 0.5m 刻みで射影し、画面内に入る最小の d）。
+//   式（上端の仰角から割る）は道具の側で別に計算して突き合わせる（tools/xgear_cam_measure.py --aim）。
+void AXGearPawn::CamSkyReach(float& OutTopElevDeg, float& OutD25M) const
+{
+	OutTopElevDeg = -999.f;
+	OutD25M = -1.f;
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC) { return; }
+	int32 VX = 0, VY = 0;
+	PC->GetViewportSize(VX, VY);
+	if (VX <= 0 || VY <= 0) { return; }
+	FVector WO = FVector::ZeroVector, WD = FVector::ForwardVector;
+	if (PC->DeprojectScreenPositionToWorld(VX * 0.5f, 0.f, WO, WD))
+	{
+		OutTopElevDeg = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(float(WD.GetSafeNormal().Z), -1.f, 1.f)));
+	}
+	FVector CL = FVector::ZeroVector;
+	FRotator CR = FRotator::ZeroRotator;
+	PC->GetPlayerViewPoint(CL, CR);
+	const FVector FwdH = FRotator(0.f, CR.Yaw, 0.f).Vector();
+	const float GroundZ = float(GetActorLocation().Z) - (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 0.f) - HoverHeightM * M2CM;
+	const FVector Base(GetActorLocation().X, GetActorLocation().Y, GroundZ + CAP_ScoreLineM * M2CM);
+	for (float D = 2.f; D <= 150.f; D += 0.5f)
+	{
+		FVector2D S2(-1.f, -1.f);
+		const FVector Pt = Base + FwdH * D * M2CM;
+		if (FVector::DotProduct(Pt - CL, CR.Vector()) > 1.f
+		    && PC->ProjectWorldLocationToScreen(Pt, S2, false)
+		    && S2.Y >= 0.f && S2.Y <= float(VY) && S2.X >= 0.f && S2.X <= float(VX))
+		{
+			OutD25M = D;
+			break;
+		}
+	}
 }
 
 // ══════ 🔴 v197 §1 census: 入室直後のカメラを名指しで測る（推測で直さない / docs/56 §5.21）══════
@@ -7983,7 +8189,7 @@ void AXGearPawn::TickStealth(float Dt)
 		// 🔴 v197 §3: 段の倍率（EvoGlowMul）と機体係数（GearEmisKeyMul）をここにも掛ける
 		//   （v108 の「忘れると脈動のたびに元へ戻る」と同じ型 = 書き手は 2 箇所とも同じ式でなければならない）
 		GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"),
-		                                 bNow ? 0.f : GXGearGearEmissiveMul * FlareK * HoardEmissiveMul
+		                                 bNow ? 0.f : XGearGearEmisBase() * FlareK * HoardEmissiveMul
 		                                              * GearEmisKeyMul * EvoGlowMul());
 	}
 }
@@ -8366,7 +8572,7 @@ void AXGearPawn::ApplyGearMaterial(const FString& Key)
 			}
 		}
 		GearMid->SetScalarParameterValue(TEXT("GearEmissiveMul"),
-		                                 GXGearGearEmissiveMul * GearEmisKeyMul * EvoGlowMul());   // v197 §3
+		                                 XGearGearEmisBase() * GearEmisKeyMul * EvoGlowMul());   // v197 §3
 		// 🔴 v184 §1: 単離（既定 0 = 何もしない = 挙動不変）
 		if (GXGearEmisIso != 0)
 		{
@@ -8865,7 +9071,8 @@ void AXGearPawn::ApplyLookOverrides()
 	const bool bGamma = GXGearGamma > 0.f;
 	// v27 TURF BLIND（docs/31 §2: プレイヤー = ポストプロセス / ボット = 視認距離 ×mul）
 	const bool bBlind = GetWorld()->GetTimeSeconds() < TurfBlindUntil && TurfBlindMul < 1.f;
-	if (!bEv && !bGamma && !bBlind)
+	const bool bLook = XGearLook::WantsCameraPP();   // 🔴 v201: 質感（トーンカーブ・グレーディング・反射）
+	if (!bEv && !bGamma && !bBlind && !bLook)
 	{
 		Camera->PostProcessBlendWeight = 0.f;   // ノブ未使用 = レベル側 PPV に完全に委ねる
 		return;
@@ -8893,6 +9100,7 @@ void AXGearPawn::ApplyLookOverrides()
 	{
 		S.ColorGamma = FVector4(GXGearGamma, GXGearGamma, GXGearGamma, 1.f);
 	}
+	XGearLook::ApplyCameraPP(S, GetWorld());   // 🔴 v201: 項目ごとに「上書きする / しない」を毎回書く（LookV 0 で残らない）
 }
 
 float AXGearPawn::V51LidGazeTotal()
@@ -11320,16 +11528,20 @@ float AXGearPawn::ShotCostNow() const
 }
 
 // ---- v36 フリーカーソル照準（docs/37 §2）--------------------------------------------------
-bool AXGearPawn::GetAimScreenPos(APlayerController* PC, float& OutX, float& OutY) const
+bool AXGearPawn::GetAimScreenPos(APlayerController* PC, float& OutX, float& OutY, int32* OutSrc) const
 {
+	// 源: 1 = リグ注入 / 2 = マウス（人間）/ 0 = 中央（無人 RenderOffscreen のフォールバック）
+	if (OutSrc) { *OutSrc = 0; }
 	if (TestCursorPx.X >= 0.f)
 	{
 		OutX = TestCursorPx.X;   // リグ注入（製品パイプラインのデプロジェクト以降を検証）
 		OutY = TestCursorPx.Y;
+		if (OutSrc) { *OutSrc = 1; }
 		return true;
 	}
 	if (PC && PC->GetMousePosition(OutX, OutY))
 	{
+		if (OutSrc) { *OutSrc = 2; }
 		return true;
 	}
 	int32 VX = 0, VY = 0;

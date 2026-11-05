@@ -20,9 +20,14 @@ v54・v55 で 2 版続けて「検査は通ったのに実機で壊れていた�
 → 画面の**上側**（空と遠景 = ライティングがいちばん効く帯）だけを比べる。
 🔴 v200: 地平線が 61% → 38% へ動いたので帯を 55% → 35% へ。55% のままだと走路の縁の発光（近いと太い）を拾い、構図の差を明るさの差と読む（docs/77 §3.4）。
 
+🔴 v201: 判定は**中央値**で（平均は参考）。質感の版（トーンの足元 0.55 → 0.45）で暗部が ×1.6〜2 に持ち上がり、
+帯の中の明るい物（バルーン・走路の縁）の差が平均で 0.78 → 3.84 に膨らんで「同じ光」が 🔴 になった。
+中央値は帯の大半（空と遠景）の値 = 光そのもの: 同じ光 0.07 → 0.28 / 違う光（t=300）4.86 → 6.87（変更前 → 変更後）。
+許容 2.0（data/gate_floors.json の praclight.median）。平均の差も出し続ける（崩れた記録 = docs/77 §3.4）。
+
 使い方:
     py -3 tools/xgear_practice_light.py --match match_t8.png --room room_t8.png \
-        [--control room_t300.png] [--tol 3.0]
+        [--control room_t300.png] [--tol 2.0]
 """
 import argparse
 import os
@@ -113,7 +118,7 @@ def main():
     ap.add_argument('--match', required=True, help='試合の実写')
     ap.add_argument('--room', required=True, help='確認部屋の実写（同じ構図・同じ時刻）')
     ap.add_argument('--control', default='', help='🔴 陰性対照 = 時刻を進めた部屋の実写')
-    ap.add_argument('--tol', type=float, default=3.0, help='一致とみなす平均輝度の差（0-255）')
+    ap.add_argument('--tol', type=float, default=2.0, help='一致とみなす**中央値**の差（0-255）。v201 で平均（3.0）から中央値へ')
     ap.add_argument('--top', type=float, default=0.35, help='v200: 比べる帯（画面の上から。地平線より上に置く）')
     a = ap.parse_args()
 
@@ -129,13 +134,14 @@ def main():
               % (M['w'], M['h'], R['w'], R['h']))
         return 2
 
-    d = abs(M['mean'] - R['mean'])
+    d = abs(M['median'] - R['median'])       # 🔴 v201: 判定は中央値（帯の中の明るい物に引かれない）
+    dmean = abs(M['mean'] - R['mean'])
     dhi = abs(M['hi'] - R['hi'])
     print('[PRACLIGHT] 画面上側 %d%%' % int(a.top * 100) + ' / 標本 %d 画素（HUD は除外 = UI の差を輝度の差と読まない）'
           % M['n'])
     print('[PRACLIGHT] 試合  平均 %.2f ｜ 中央 %.2f ｜ 明部 %.2f' % (M['mean'], M['median'], M['hi']))
     print('[PRACLIGHT] 部屋  平均 %.2f ｜ 中央 %.2f ｜ 明部 %.2f' % (R['mean'], R['median'], R['hi']))
-    print('[PRACLIGHT] 差    平均 **%.2f**（許容 %.2f） ｜ 明部 %.2f' % (d, a.tol, dhi))
+    print('[PRACLIGHT] 差    中央 **%.2f**（許容 %.2f） ｜ 平均 %.2f（参考・v200 までの判定量 = 許容 3.00）｜ 明部 %.2f' % (d, a.tol, dmean, dhi))
 
     ok = d <= a.tol
     # 🔴 閾値ぎわは警告（docs/56 §3-Z）
@@ -152,9 +158,9 @@ def main():
             print('🔴 陰性対照の実写が無い: %s' % a.control)
             return 2
         C = luma_stats(a.control, a.top)
-        dc = abs(M['mean'] - C['mean'])
-        print('[PRACLIGHT] 陰性対照（時刻を進めた部屋）平均 %.2f ｜ 試合との差 **%.2f**'
-              % (C['mean'], dc))
+        dc = abs(M['median'] - C['median'])
+        print('[PRACLIGHT] 陰性対照（時刻を進めた部屋）中央 %.2f（平均 %.2f）｜ 試合との中央の差 **%.2f**（平均の差 %.2f）'
+              % (C['median'], C['mean'], dc, abs(M['mean'] - C['mean'])))
         if dc <= a.tol:
             print('🔴 **陰性対照も一致してしまった** = この検査は「いつも一致」と言う計器。')
             print('   （差が出ない構図を測っている可能性 — 判定を信用しないこと）')
