@@ -33,6 +33,8 @@
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Engine/Texture.h"
 #include "Engine/StaticMeshActor.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/StaticMesh.h"                 // v39 §0b [FEAT] 監査: 球体メッシュ名の判定
 #include "Components/StaticMeshComponent.h"    // v39 §0b [FEAT] 監査: 世界サイズの走査
 #include "Materials/MaterialInterface.h"
@@ -595,6 +597,42 @@ int32 GXGearF1Towers = 1;
 static FAutoConsoleVariableRef CVarXGearF1Towers(
 	TEXT("xgear.F1Towers"), GXGearF1Towers,
 	TEXT("v198 §2: 1 = F-1 入室時に data/f1_landmarks.txt の尖塔ごとに RELIC を置く（既定）/ 0 = 置かない"));
+// 🔴 v199 §1/§2 リグ
+static float GXGearKnockTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearKnockTest(
+	TEXT("xgear.KnockTest"), GXGearKnockTest,
+	TEXT("v199 §1 リグ: この秒数から同一条件の衝突（固定 8m/s・敗者は段 1 で静止）を 段1/段2/段3(生存)/段3(RELIC)/壁際/縁/自機が被弾 の 9 回起こす（0=無効）"),
+	ECVF_Default);
+static float GXGearF1RouteWalk = 0.f;
+static FAutoConsoleVariableRef CVarXGearF1RouteWalk(
+	TEXT("xgear.F1RouteWalk"), GXGearF1RouteWalk,
+	TEXT("v199 §3 リグ: F-1 でこの秒数（ワールド時刻）から data/f1_cc_routes.txt の経路を実機で走る（0=無効）"),
+	ECVF_Default);
+static float GXGearF1TowerShot = 0.f;
+static FAutoConsoleVariableRef CVarXGearF1TowerShot(
+	TEXT("xgear.F1TowerShot"), GXGearF1TowerShot,
+	TEXT("v199 §3 リグ: F-1 でこの秒数から 3s ごとに 尖塔 RELIC を望遠で 1 基ずつ → 製品カメラ 2 構図（拠点 A・内環の内側）へ視点を移す（0=無効）"),
+	ECVF_Default);
+static float GXGearF1TowerShotDistM = 70.f;
+static FAutoConsoleVariableRef CVarXGearF1TowerShotDistM(
+	TEXT("xgear.F1TowerShotDistM"), GXGearF1TowerShotDistM,
+	TEXT("v199 §3 リグ: 望遠の撮影距離[m]（コア側から・FOV 25）"),
+	ECVF_Default);
+static int32 GXGearF1TowerLOS = 0;
+static FAutoConsoleVariableRef CVarXGearF1TowerLOS(
+	TEXT("xgear.F1TowerLOS"), GXGearF1TowerLOS,
+	TEXT("v199 §3 census: 1 = 全尖塔について、床の標本点から頂上の RELIC が画角内で見えるかを数える（F-1 入室時・Saved/XGearAuto/f1_tower_los.txt）"),
+	ECVF_Default);
+static float GXGearF1RouteWalkMps = 0.f;
+static FAutoConsoleVariableRef CVarXGearF1RouteWalkMps(
+	TEXT("xgear.F1RouteWalkMps"), GXGearF1RouteWalkMps,
+	TEXT("v199 §3 リグ: 走る速さ[m/s]（0 = 自機の v_max）"),
+	ECVF_Default);
+static float GXGearBoostTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearBoostTest(
+	TEXT("xgear.BoostTest"), GXGearBoostTest,
+	TEXT("v199 §2 リグ: この秒数から Shift ブーストを満タンから枯渇まで 段1/2/3（自機）+ 段3（bot）で計時する（0=無効）"),
+	ECVF_Default);
 int32 GXGearStartRiftCam = 0;
 static FAutoConsoleVariableRef CVarXGearStartRiftCam(
 	TEXT("xgear.StartRiftCam"), GXGearStartRiftCam,
@@ -1198,16 +1236,23 @@ void AXGearF1GameMode::BeginPlay()
 		extern int32 GXGearEvoGaugeOn; extern float GXGearEvoGaugeSec2, GXGearEvoGaugeSec3, GXGearEvoGaugeDebrisSec;
 		extern int32 GXGearEvoDeathRule; extern float GXGearEvoGlow1, GXGearEvoGlow2, GXGearEvoGlow3;
 		extern int32 GXGearHoardGlow; extern int32 GXGearPracStageSameCam; extern int32 GXGearEvoGlowMul;
+		extern float GXGearEvoKnock1, GXGearEvoKnock2, GXGearEvoKnock3, GXGearKnockCapMps, GXGearKnockWallProbeM;
+		extern float GXGearEvoBoostSec1, GXGearEvoBoostSec2, GXGearEvoBoostSec3;
+		extern int32 GXGearEvoFlatProbe; extern int32 GXGearRelicDecorMotion;
 		UE_LOG(LogTemp, Warning,
 		       TEXT("[HUD-CFG] 起動直後の実値: xgear.HudLegacy=%d / xgear.StartRiftCam=%d / xgear.StartHoldSec=%.1f"
 		            "（v196: 0 / 0 / 0.0 が既定 = HUD 撤廃後・開始の注視カメラと留めは保留）"
 		            " / EvoGaugeOn=%d / EvoGaugeSec2=%.0f / EvoGaugeSec3=%.0f / EvoGaugeDebrisSec=%.0f / EvoDeathRule=%d"
 		            " / EvoGlow=%.1f/%.1f/%.1f / HoardGlow=%d / PracStageSameCam=%d（v197 §1〜§3 の既定）"
-		            " / Relic=%d / RelicRespawnSec=%.0f / F1Towers=%d / EvoGlowMul=%d（v198 §1〜§3 の既定）"),
+		            " / Relic=%d / RelicRespawnSec=%.0f / F1Towers=%d / EvoGlowMul=%d（v198 §1〜§3 の既定）"
+		            " / EvoKnock=%.2f/%.2f/%.2f / KnockCapMps=%.0f / KnockWallProbeM=%.0f / EvoBoostSec=%.2f/%.2f/%.2f"
+		            " / EvoFlatProbe=%d / RelicDecorMotion=%d（v199 §1〜§3 の既定）"),
 		       GXGearHudLegacy, GXGearStartRiftCam, GXGearStartHoldSec,
 		       GXGearEvoGaugeOn, GXGearEvoGaugeSec2, GXGearEvoGaugeSec3, GXGearEvoGaugeDebrisSec, GXGearEvoDeathRule,
 		       GXGearEvoGlow1, GXGearEvoGlow2, GXGearEvoGlow3, GXGearHoardGlow, GXGearPracStageSameCam,
-		       GXGearRelic, GXGearRelicRespawnSec, GXGearF1Towers, GXGearEvoGlowMul);
+		       GXGearRelic, GXGearRelicRespawnSec, GXGearF1Towers, GXGearEvoGlowMul,
+		       GXGearEvoKnock1, GXGearEvoKnock2, GXGearEvoKnock3, GXGearKnockCapMps, GXGearKnockWallProbeM,
+		       GXGearEvoBoostSec1, GXGearEvoBoostSec2, GXGearEvoBoostSec3, GXGearEvoFlatProbe, GXGearRelicDecorMotion);
 	}
 	// ══════ 🔴 v197 §1b census: F-1 の走行面（実トレース・glb 解析と独立な 2 本目）══════
 	{
@@ -1216,7 +1261,9 @@ void AXGearF1GameMode::BeginPlay()
 		if (MapName0.Contains(TEXT("XGear_F1")))
 		{
 			LogF1Grid();
-			PlaceF1Towers();   // 🔴 v198 §2: 尖塔の頂上に飾りの RELIC（F-1 だけ）
+			PlaceF1Towers();   // 🔴 v198 §2 / v199 §3: 採用行の尖塔に静止の RELIC（F-1 だけ）
+			LogF1Routes();     // 🔴 v199 §3: 壁・開口・スポークの実トレース census（glb 解析と独立な 2 本目）
+			LogF1TowerLOS();   // 🔴 v199 §3: 全尖塔の見通し census（xgear.F1TowerLOS 1 のときだけ）
 		}
 	}
 
@@ -1533,6 +1580,11 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 		}
 	}
 	TickRelic(DeltaSeconds);   // 🔴 v198 §1: RELIC の出現・再出現・集計
+	TickKnockRig(DeltaSeconds);   // 🔴 v199 §1 リグ（xgear.KnockTest）
+	TickRouteWalk(DeltaSeconds);  // 🔴 v199 §3 リグ（xgear.F1RouteWalk）
+	TickTowerMotion();            // 🔴 v199 §3: 尖塔 RELIC の静止の実測（F-1 のみ・1 回）
+	TickTowerShot();              // 🔴 v199 §3 リグ（xgear.F1TowerShot）
+	TickBoostRig(DeltaSeconds);   // 🔴 v199 §2 リグ（xgear.BoostTest）
 	if (bSessionEnded)
 	{
 		// 🔴 v188 §1: 試合が終わった**その 1 回**だけ死の経路を全数で出す
@@ -6258,8 +6310,15 @@ void AXGearF1GameMode::PlaceF1Towers()
 		UE_LOG(LogTemp, Error, TEXT("[F1-TOWER] 🔴 登録簿が無い: %s（tools/f1_landmarks.py → ready で配る）"), *Path);
 		return;
 	}
-	extern float GXGearRelicHoverM;
-	int32 NRows = 0, NPlaced = 0, NMatch = 0;
+	extern int32 GXGearRelicDecorMotion;
+	extern float GXGearRelicDecorGapM;
+	// 🔴 v199 §3（docs/78 §4.5b・§4.18）: 置くのは**採用行だけ**（tools/f1_cc_layout.py の案）。残りの尖塔には何も置かない。
+	//   配置 = 登録簿の配置X/Y/Z（鏡映ペアは対称軸に対して座標差 0・同じ高さ / 単独の塔は自分の頂上）。Z に RELIC の下端を合わせる（浮かせない）。
+	//   旧形式（採用列なし）の行は 🔴 で止まる（黙って 57 基置く経路を残さない = docs/13 §12）。
+	struct FPlaced { int32 Id; FString RoleStr; float X, Y, Z, ActorZ; };
+	TArray<FPlaced> Placed;
+	int32 NRows = 0, NAdopt = 0, NPlaced = 0, NMatch = 0, NOld = 0;
+	const FCollisionObjectQueryParams TerrainQ(ECC_WorldStatic);
 	for (const FString& L : Lines)
 	{
 		if (L.IsEmpty() || L.StartsWith(TEXT("#"))) { continue; }
@@ -6267,31 +6326,912 @@ void AXGearF1GameMode::PlaceF1Towers()
 		L.ParseIntoArray(F, TEXT("|"), false);
 		if (F.Num() < 6) { continue; }
 		++NRows;
+		if (F.Num() < 15) { ++NOld; continue; }
+		if (FCString::Atoi(*F[10]) != 1) { continue; }
+		++NAdopt;
 		const int32 Id = FCString::Atoi(*F[0]);
-		const float X = FCString::Atof(*F[2]), Y = FCString::Atof(*F[3]), Top = FCString::Atof(*F[4]);
+		const FString RoleStr = F[11];
+		const float ApexX = FCString::Atof(*F[2]), ApexY = FCString::Atof(*F[3]), Top = FCString::Atof(*F[4]);
+		const float X = FCString::Atof(*F[12]), Y = FCString::Atof(*F[13]), Z = FCString::Atof(*F[14]);
+		// 検算は尖塔の頂上の真上から（±3m = v198 と同じ許容。配置点の平均でなく登録簿の頂上で見る）
 		FHitResult H;
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearTower), true);
-		const FVector From(X * M2CM, Y * M2CM, (Top + 50.f) * M2CM);
-		const bool bHit = W->LineTraceSingleByChannel(H, From, From - FVector(0, 0, (Top + 60.f) * M2CM), ECC_WorldStatic, Q);
+		const FVector From(ApexX * M2CM, ApexY * M2CM, (Top + 50.f) * M2CM);
+		const bool bHit = W->LineTraceSingleByObjectType(H, From, From - FVector(0, 0, (Top + 60.f) * M2CM), TerrainQ, Q);
 		const float HitZ = bHit ? H.ImpactPoint.Z / M2CM : -999.f;
 		const bool bMatch = bHit && FMath::Abs(HitZ - Top) <= 3.f;
 		if (bMatch) { ++NMatch; }
 		FActorSpawnParameters SP;
 		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		const float PlaceZ = (bHit ? HitZ : Top) + GXGearRelicHoverM + 1.0f;
+		// 静止物なので向きは決定論（コアの方を向く = 鏡映ペアで対称）。乱数は使わない。
+		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(-Y, -X));
 		AXGearRelic* Rl = W->SpawnActor<AXGearRelic>(AXGearRelic::StaticClass(),
-			FVector(X * M2CM, Y * M2CM, PlaceZ * M2CM), FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), SP);
+			FVector(X * M2CM, Y * M2CM, Z * M2CM), FRotator(0.f, Yaw, 0.f), SP);
 		if (!Rl) { continue; }
-		const FString Note = FString::Printf(TEXT("尖塔 #%d %s ｜ 登録簿の頂上 %.1fm / トレース %s%.1fm（Δ%.1f %s）"),
-		                                     Id, *F[1], Top, bHit ? TEXT("") : TEXT("空振り "), HitZ,
-		                                     bHit ? HitZ - Top : 0.f, bMatch ? TEXT("✅") : TEXT("🔴 ±3m 外"));
-		if (Rl->Init(EXGearRelicMode::Decor, Id, TEXT("F-1 尖塔"), *Note)) { ++NPlaced; }
+		const FString Note = FString::Printf(
+			TEXT("尖塔 #%d %s **%s** ｜ 配置 (%.2f, %.2f, %.2f) ｜ 登録簿の頂上 %.1fm / 頂上の真上からのトレース %s%.1fm（Δ%.1f %s）"),
+			Id, *F[1], *RoleStr, X, Y, Z, Top, bHit ? TEXT("") : TEXT("空振り "), HitZ, bHit ? HitZ - Top : 0.f,
+			bMatch ? TEXT("✅") : TEXT("🔴 ±3m 外"));
+		if (Rl->Init(EXGearRelicMode::Decor, Id, TEXT("CORE CONQUEST 尖塔"), *Note))
+		{
+			Rl->PlaceTipAt((Z + GXGearRelicDecorGapM) * M2CM);
+			++NPlaced;
+			Placed.Add({Id, RoleStr, X, Y, Z, float(Rl->GetActorLocation().Z / M2CM)});
+			TowerRelics.Add(Rl);
+		}
 	}
 	F1TowersPlaced = NPlaced;
+	// 鏡映ペア（sub_L* ↔ sub_R* / base_A ↔ base_B）: Y と Z の差 = 0・X は対称軸の両側（中点 = 軸）。
+	float MaxPairDY = 0.f, MaxPairDZ = 0.f, PairMidX = 0.f;
+	int32 NPairs = 0;
+	for (const FPlaced& A : Placed)
+	{
+		if (A.RoleStr.StartsWith(TEXT("sub_L")) || A.RoleStr == TEXT("base_A"))
+		{
+			const FString Want = (A.RoleStr == TEXT("base_A")) ? FString(TEXT("base_B")) : A.RoleStr.Replace(TEXT("sub_L"), TEXT("sub_R"));
+			for (const FPlaced& B : Placed)
+			{
+				if (B.RoleStr == Want)
+				{
+					++NPairs;
+					PairMidX = (A.X + B.X) * 0.5f;
+					MaxPairDY = FMath::Max(MaxPairDY, FMath::Abs(A.Y - B.Y));
+					MaxPairDZ = FMath::Max(MaxPairDZ, FMath::Abs(A.ActorZ - B.ActorZ));
+				}
+			}
+		}
+	}
+	if (NOld > 0)
+	{
+		UE_LOG(LogTemp, Error, TEXT("[F1-TOWER] 🔴 登録簿が旧形式（配置列なし）の行 %d / %d → その行は置かない（tools/f1_landmarks.py を再実行）"), NOld, NRows);
+	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[F1-TOWER] 配置 **%d 個** = 登録簿 %d 行 %s ｜ トレースが頂上と一致（±3m）**%d/%d** ｜ %s"),
-	       NPlaced, NRows, (NPlaced == NRows) ? TEXT("✅") : TEXT("🔴 不一致（資産不在か）"),
-	       NMatch, NRows, *Path);
+	       TEXT("[F1-TOWER] 配置 **%d 個** = 採用行 %d %s（登録簿 %d 行は全部残す）｜ 頂上の真上のトレースが登録簿と一致（±3m）**%d/%d**"
+	            " ｜ 鏡映ペア %d 組: Y 差 **%.2fm**・Z 差 **%.2fm** %s（中点 X %.2f = 対称軸）｜ 動き設定=%s ｜ %s"),
+	       NPlaced, NAdopt, (NPlaced == NAdopt) ? TEXT("✅") : TEXT("🔴 不一致（資産不在か）"), NRows,
+	       NMatch, NAdopt, NPairs, MaxPairDY, MaxPairDZ, (MaxPairDY <= 0.005f && MaxPairDZ <= 0.005f) ? TEXT("✅") : TEXT("🔴"), PairMidX,
+	       GXGearRelicDecorMotion ? TEXT("🔴 動く（xgear.RelicDecorMotion 1）") : TEXT("静止"), *Path);
+	for (const FPlaced& Pd : Placed)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[F1-TOWER] 採用 #%d %-8s at(%.2f, %.2f) 下端 %.2fm ｜ アクタ Z %.2fm"),
+		       Pd.Id, *Pd.RoleStr, Pd.X, Pd.Y, Pd.Z + GXGearRelicDecorGapM, Pd.ActorZ);
+	}
+}
+
+void AXGearF1GameMode::TickTowerMotion()
+{
+	if (bTowerMotionDone || TowerRelics.Num() == 0 || !GetWorld()) { return; }
+	const float T = GetWorld()->GetTimeSeconds();
+	if (TowerMotionT0 < 0.f)
+	{
+		TowerMotionT0 = T;
+		TowerPose0.Reset();
+		for (const TWeakObjectPtr<AXGearRelic>& R : TowerRelics)
+		{
+			TowerPose0.Add(R.IsValid() ? R->GetActorTransform() : FTransform::Identity);
+		}
+		return;
+	}
+	if (T - TowerMotionT0 < 5.f) { return; }
+	bTowerMotionDone = true;
+	float MaxD = 0.f, MaxYaw = 0.f;
+	int32 NAlive = 0;
+	for (int32 i = 0; i < TowerRelics.Num(); ++i)
+	{
+		const AXGearRelic* R = TowerRelics[i].Get();
+		if (!R) { continue; }
+		++NAlive;
+		MaxD = FMath::Max(MaxD, FVector::Dist(R->GetActorLocation(), TowerPose0[i].GetLocation()) / M2CM);
+		MaxYaw = FMath::Max(MaxYaw, FMath::Abs(FMath::FindDeltaAngleDegrees(TowerPose0[i].Rotator().Yaw, R->GetActorRotation().Yaw)));
+	}
+	const bool bStill = MaxD <= 0.001f && MaxYaw <= 0.01f;
+	UE_LOG(LogTemp, Warning, TEXT("[F1-TOWER] 静止の実測（5s・%d 基・アクタの姿勢を外から比較）: 位置 Δ max **%.4fm** / yaw Δ max **%.2f°** ｜ %s"),
+	       NAlive, MaxD, MaxYaw, bStill ? TEXT("✅ 動いていない") : TEXT("動いている（陰性対照 xgear.RelicDecorMotion 1 なら想定どおり）"));
+}
+
+void AXGearF1GameMode::LogF1TowerLOS()
+{
+	if (GXGearF1TowerLOS == 0 || !GetWorld()) { return; }
+	UWorld* W = GetWorld();
+	TArray<FString> Lines;
+	if (!FFileHelper::LoadFileToStringArray(Lines, *(FPaths::ProjectContentDir() / TEXT("XGear/Data/f1_landmarks.txt"))))
+	{
+		UE_LOG(LogTemp, Error, TEXT("[F1-LOS] 🔴 登録簿が無い"));
+		return;
+	}
+	// 🔴 docs/13 §15.5: 「出した」は画角の幾何で持つ。製品カメラ = pitch −1°・垂直画角 ±29.5° → 上端 +28.5°。
+	//    床の標本 = 尖塔を中心に r 30〜130m の 6 環 × 36 方向 → 高さ 2m から RELIC の中心へ撃つ。
+	//    見える = 遮られない かつ 仰角 ≤ +28.5°。画素 = 1.6m の RELIC の縦（1080p 換算）= 1529 / 距離。
+	const FCollisionObjectQueryParams TerrainQ(ECC_WorldStatic);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearLOS), true);
+	const float MaxEl = FMath::Tan(FMath::DegreesToRadians(28.5f));
+	FString Out = TEXT("# F-1 の尖塔の見通し（UE が書く・手で書かない）: id|床の標本数|遮られない|画角内で見える|見える点の画素 中央値|最大\n");
+	const float Rings[6] = {30.f, 50.f, 70.f, 90.f, 110.f, 130.f};
+	int32 NT = 0;
+	for (const FString& L : Lines)
+	{
+		if (L.IsEmpty() || L.StartsWith(TEXT("#"))) { continue; }
+		TArray<FString> F;
+		L.ParseIntoArray(F, TEXT("|"), false);
+		if (F.Num() < 6) { continue; }
+		const int32 Id = FCString::Atoi(*F[0]);
+		const float X = FCString::Atof(*F[2]), Y = FCString::Atof(*F[3]), Top = FCString::Atof(*F[4]);
+		const FVector C(X * M2CM, Y * M2CM, (Top + 0.8f) * M2CM);
+		int32 NFloor = 0, NClear = 0, NSeen = 0;
+		TArray<float> Px;
+		for (const float RingM : Rings)
+		{
+			for (int32 K = 0; K < 36; ++K)
+			{
+				const float A = FMath::DegreesToRadians(10.f * K);
+				const float PX = X + RingM * FMath::Cos(A), PY = Y + RingM * FMath::Sin(A);
+				const FVector Eye(PX * M2CM, PY * M2CM, 2.f * M2CM);
+				FHitResult G;
+				if (!W->LineTraceSingleByObjectType(G, Eye, Eye - FVector(0, 0, 300.f), TerrainQ, Q) || FMath::Abs(G.ImpactPoint.Z) > 50.f) { continue; }
+				++NFloor;
+				FHitResult B;
+				const FVector Dir = (C - Eye).GetSafeNormal();
+				const float Dist = FVector::Dist(C, Eye);
+				if (W->LineTraceSingleByObjectType(B, Eye, C - Dir * 120.f, TerrainQ, Q)) { continue; }
+				++NClear;
+				const float Hz = FVector::Dist2D(C, Eye);
+				if ((C.Z - Eye.Z) > MaxEl * Hz) { continue; }
+				++NSeen;
+				Px.Add(1529.f / (Dist / M2CM));
+			}
+		}
+		Px.Sort();
+		const float Med = Px.Num() ? Px[Px.Num() / 2] : 0.f;
+		const float Mx = Px.Num() ? Px.Last() : 0.f;
+		Out += FString::Printf(TEXT("%d|%d|%d|%d|%.1f|%.1f\n"), Id, NFloor, NClear, NSeen, Med, Mx);
+		++NT;
+	}
+	const FString Path = FPaths::ProjectSavedDir() / TEXT("XGearAuto/f1_tower_los.txt");
+	FFileHelper::SaveStringToFile(Out, *Path, FFileHelper::EEncodingOptions::ForceUTF8);
+	UE_LOG(LogTemp, Warning, TEXT("[F1-LOS] 尖塔 %d 基の見通し census → %s"), NT, *Path);
+}
+
+void AXGearF1GameMode::TickTowerShot()
+{
+	if (GXGearF1TowerShot <= 0.f || bTowerShotDone || TowerRelics.Num() == 0 || !GetWorld()) { return; }
+	const float T = GetWorld()->GetTimeSeconds();
+	if (T < GXGearF1TowerShot) { return; }
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!PC || !P) { return; }
+	const int32 NR = TowerRelics.Num();
+	const int32 Idx = FMath::FloorToInt((T - GXGearF1TowerShot) / 3.f);
+	if (Idx == TowerShotIdx) { return; }
+	TowerShotIdx = Idx;
+	if (Idx < NR)
+	{
+		AXGearRelic* R = TowerRelics[Idx].Get();
+		if (!R) { return; }
+		const FVector RL = R->GetActorLocation();
+		FVector ToCore = (FVector(100.f, -400.f, RL.Z) - RL).GetSafeNormal2D();
+		if (ToCore.IsNearlyZero()) { ToCore = FVector(1.f, 0.f, 0.f); }
+		const FVector CamPos = RL + ToCore * GXGearF1TowerShotDistM * M2CM - FVector(0.f, 0.f, 4.f * M2CM);
+		if (!TowerCam.IsValid())
+		{
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			TowerCam = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), CamPos, FRotator::ZeroRotator, SP);
+		}
+		if (TowerCam.IsValid())
+		{
+			TowerCam->SetActorLocation(CamPos);
+			TowerCam->SetActorRotation((RL - CamPos).Rotation());
+			if (UCameraComponent* CC = TowerCam->GetCameraComponent()) { CC->SetFieldOfView(25.f); CC->SetConstraintAspectRatio(false); }
+			PC->SetViewTarget(TowerCam.Get());
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[F1-TOWER] 撮影 %d/%d: RELIC #%d at(%.1f,%.1f,%.1f) ｜ 望遠 FOV 25・%.0fm 手前（t=%.1fs）"),
+		       Idx + 1, NR, R->RelicId, RL.X / M2CM, RL.Y / M2CM, RL.Z / M2CM, GXGearF1TowerShotDistM, T);
+		return;
+	}
+	if (Idx - NR < 2)
+	{
+		// 製品カメラ: 自機を置いて視点を戻す（pitch −1° のまま = Ric が見る構図）
+		PC->SetViewTarget(P);
+		const bool bBase = (Idx == NR);
+		const FVector At = bBase ? FVector(-139.f * M2CM, 4.f * M2CM, 132.f) : FVector(-30.f * M2CM, -30.f * M2CM, 132.f);
+		const float Yaw = bBase ? 0.f : 35.f;
+		P->SetActorRotation(FRotator(0.f, Yaw, 0.f));
+		P->DebugHoldAt(At, 4.f);
+		UE_LOG(LogTemp, Warning, TEXT("[F1-TOWER] 撮影（製品カメラ）%s: 自機 at(%.0f,%.0f) yaw %.0f°（t=%.1fs）"),
+		       bBase ? TEXT("拠点 A") : TEXT("内環の内側"), At.X / M2CM, At.Y / M2CM, Yaw, T);
+		return;
+	}
+	bTowerShotDone = true;
+}
+
+void AXGearF1GameMode::LogF1Routes()
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	// 🔴 v199 §3: 環の開口の実トレース census（tools/f1_cc_layout.py の glb 解析と独立な 2 本目 = 同じ量を 2 通りで測る）。
+	//   ① 水平レイ z=0.6m（世界原点中心・2° 刻み）内→外 / 外→内。🔴 trimesh は片面 = 裏から撃つと素通りする。「走れる本数」ではない。
+	//   ② 機体のカプセル（R_tip 0.78m・接地高）を対称軸の中心から押し通す = 走れる本数の静的な見積り（glb の断面と比べる）。
+	float AxisX = 0.f, AxisY = 0.f;
+	{
+		TArray<FString> RL;
+		if (FFileHelper::LoadFileToStringArray(RL, *(FPaths::ProjectContentDir() / TEXT("XGear/Data/f1_cc_routes.txt"))))
+		{
+			for (const FString& L : RL)
+			{
+				TArray<FString> F;
+				L.ParseIntoArray(F, TEXT("|"), false);
+				if (F.Num() == 3 && F[0] == TEXT("axis")) { AxisX = FCString::Atof(*F[1]); AxisY = FCString::Atof(*F[2]); }
+			}
+		}
+	}
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearRoute), true);
+	const FCollisionObjectQueryParams TerrainQ(ECC_WorldStatic);
+	const float Zc = 0.6f * M2CM;
+	auto Blocked = [&](const FVector& A, const FVector& B, float* OutDistM) -> bool
+	{
+		FHitResult H;
+		const bool bHit = W->LineTraceSingleByChannel(H, A, B, ECC_WorldStatic, Q);
+		if (OutDistM) { *OutDistM = bHit ? H.Distance / M2CM : -1.f; }
+		return bHit;
+	};
+	struct FRing { const TCHAR* Name; float R0, R1; };
+	const FRing Rings[2] = {{TEXT("内環"), 80.f, 108.f}, {TEXT("外環"), 150.f, 180.f}};
+	FString RingText;
+	for (const FRing& Rg : Rings)
+	{
+		int32 OpenOut = 0, OpenIn = 0;
+		for (int32 Deg = 0; Deg < 360; Deg += 2)
+		{
+			const float T = FMath::DegreesToRadians(float(Deg));
+			const FVector A(Rg.R0 * FMath::Cos(T) * M2CM, Rg.R0 * FMath::Sin(T) * M2CM, Zc);
+			const FVector B(Rg.R1 * FMath::Cos(T) * M2CM, Rg.R1 * FMath::Sin(T) * M2CM, Zc);
+			if (!Blocked(A, B, nullptr)) { ++OpenOut; }
+			if (!Blocked(B, A, nullptr)) { ++OpenIn; }
+		}
+		RingText += FString::Printf(TEXT("%s r %.0f↔%.0f 素通り 内→外 **%d/180**・外→内 **%d/180** ｜ "), Rg.Name, Rg.R0, Rg.R1, OpenOut, OpenIn);
+	}
+	// ② カプセル（機体の実寸 SweepRadiusM = 1.17m・接地高）
+	const float RCap = 1.17f * M2CM;
+	const float ZCap = (0.15f + 1.17f) * M2CM;
+	const FCollisionShape Shape = FCollisionShape::MakeCapsule(RCap, RCap);
+	FString CapText;
+	for (const FRing& Rg : {FRing{TEXT("内環"), 76.f, 108.f}, FRing{TEXT("外環"), 148.f, 182.f}})
+	{
+		int32 NPass = 0;
+		FString Runs;
+		int32 RunStart = -1;
+		for (int32 Deg = 0; Deg <= 360; Deg += 2)
+		{
+			bool bPass = false;
+			if (Deg < 360)
+			{
+				const float T = FMath::DegreesToRadians(float(Deg));
+				const FVector A((AxisX + Rg.R0 * FMath::Cos(T)) * M2CM, (AxisY + Rg.R0 * FMath::Sin(T)) * M2CM, ZCap);
+				const FVector B((AxisX + Rg.R1 * FMath::Cos(T)) * M2CM, (AxisY + Rg.R1 * FMath::Sin(T)) * M2CM, ZCap);
+				FHitResult H;
+				bPass = !W->SweepSingleByObjectType(H, A, B, FQuat::Identity, TerrainQ, Shape, Q);
+				if (bPass) { ++NPass; }
+			}
+			if (bPass && RunStart < 0) { RunStart = Deg; }
+			if (!bPass && RunStart >= 0)
+			{
+				Runs += FString::Printf(TEXT("%d° "), (RunStart + Deg - 2) / 2);
+				RunStart = -1;
+			}
+		}
+		CapText += FString::Printf(TEXT("%s r %.0f→%.0f **%d/180**（開口の中心 %s）｜ "), Rg.Name, Rg.R0, Rg.R1, NPass, Runs.IsEmpty() ? TEXT("なし ") : *Runs);
+	}
+	FString SpokeText;
+	for (int32 K = 0; K < 8; ++K)
+	{
+		const float Deg = 45.f * K;
+		const float T = FMath::DegreesToRadians(Deg);
+		const FVector C((AxisX + 125.f * FMath::Cos(T)) * M2CM, (AxisY + 125.f * FMath::Sin(T)) * M2CM, Zc);
+		const FVector Perp(-FMath::Sin(T), FMath::Cos(T), 0.f);
+		float D1 = -1.f, D2 = -1.f;
+		const bool bA = Blocked(C - Perp * 25.f * M2CM, C + Perp * 25.f * M2CM, &D1);
+		const bool bB = Blocked(C + Perp * 25.f * M2CM, C - Perp * 25.f * M2CM, &D2);
+		if (bA && bB) { SpokeText += FString::Printf(TEXT("%.0f°:[%+.0f..%+.0f] "), Deg, -25.f + D1, 25.f - D2); }
+		else { SpokeText += FString::Printf(TEXT("%.0f°:なし "), Deg); }
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[F1-ROUTE] 🔴 実トレース census: ① 水平レイ z=0.6m（世界原点中心・片面）%s② 機体のカプセル r1.17m（軸 (%.1f,%.1f) 中心・押し通す）%s③ スポーク（r=125・軸中心・垂直 ±25m の最初の面）: %s"),
+	       *RingText, AxisX, AxisY, *CapText, *SpokeText);
+	// ④ glb に無い当たり（配置物）を全部数えてファイルへ（tools/f1_cc_layout.py が障害に足す / 推測で足さない）
+	{
+		FString Out = TEXT("# F-1 の配置物で機体を止めるもの（UE が書く・手で書かない / F1_TERRAIN は glb 側）\n# ラベル|中心X|中心Y|中心Z|半径X|半径Y|半径Z [m]\n");
+		TMap<FString, int32> ByKind;
+		int32 NAll = 0;
+		for (TActorIterator<AStaticMeshActor> It(W); It; ++It)
+		{
+			UStaticMeshComponent* C = It->GetStaticMeshComponent();
+			if (!C || !C->IsCollisionEnabled() || C->GetCollisionResponseToChannel(ECC_Pawn) != ECR_Block) { continue; }
+			const FString Lb = It->GetActorNameOrLabel();
+			if (Lb == TEXT("F1_TERRAIN")) { continue; }
+			FVector O, E;
+			It->GetActorBounds(true, O, E);
+			Out += FString::Printf(TEXT("%s|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f\n"), *Lb, O.X / M2CM, O.Y / M2CM, O.Z / M2CM, E.X / M2CM, E.Y / M2CM, E.Z / M2CM);
+			FString Kind = Lb;
+			int32 Us = INDEX_NONE;
+			if (Lb.StartsWith(TEXT("F1_")) && Lb.Mid(3).FindChar(TEXT('_'), Us)) { Kind = Lb.Left(3 + Us); }
+			ByKind.FindOrAdd(Kind) += 1;
+			++NAll;
+		}
+		const FString CensusPath = FPaths::ProjectSavedDir() / TEXT("XGearAuto/f1_actor_census.txt");
+		FFileHelper::SaveStringToFile(Out, *CensusPath, FFileHelper::EEncodingOptions::ForceUTF8);
+		FString KindText;
+		for (const TPair<FString, int32>& Kv : ByKind) { KindText += FString::Printf(TEXT("%s %d / "), *Kv.Key, Kv.Value); }
+		UE_LOG(LogTemp, Warning, TEXT("[F1-ROUTE] 配置物の当たり（Pawn を止める StaticMeshActor・F1_TERRAIN を除く）%d 個: %s→ %s"), NAll, *KindText, *CensusPath);
+	}
+}
+
+void AXGearF1GameMode::TickRouteWalk(float Dt)
+{
+	if (GXGearF1RouteWalk <= 0.f || RouteState == 9) { return; }
+	UWorld* W = GetWorld();
+	if (!W || !W->GetMapName().Contains(TEXT("XGear_F1")) || W->GetTimeSeconds() < GXGearF1RouteWalk) { return; }
+	APlayerController* PC = W->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P || P->IsDying())
+	{
+		if (W->GetTimeSeconds() - RouteWaitLogT > 5.f)
+		{
+			RouteWaitLogT = W->GetTimeSeconds();
+			UE_LOG(LogTemp, Warning, TEXT("[F1-WALK] ⚠ 自機が %s → 待つ（経路 %d）"), P ? TEXT("死亡中") : TEXT("無い"), RouteIdx + 1);
+		}
+		if (RouteState >= 2) { RouteState = 1; }   // 走行中に死んだら同じ経路を最初から
+		return;
+	}
+	if (RouteState == 0)
+	{
+		TArray<FString> Lines;
+		const FString Path = FPaths::ProjectContentDir() / TEXT("XGear/Data/f1_cc_routes.txt");
+		if (!FFileHelper::LoadFileToStringArray(Lines, *Path))
+		{
+			UE_LOG(LogTemp, Error, TEXT("[F1-WALK] 🔴 経路ファイルが無い: %s（tools/f1_cc_layout.py → ready で配る）"), *Path);
+			RouteState = 9;
+			return;
+		}
+		for (const FString& L : Lines)
+		{
+			if (L.IsEmpty() || L.StartsWith(TEXT("#"))) { continue; }
+			TArray<FString> F;
+			L.ParseIntoArray(F, TEXT("|"), false);
+			if (F.Num() != 3 || F[0] == TEXT("axis")) { continue; }
+			FRouteWalk Rt;
+			Rt.Name = F[0];
+			Rt.bExpectPass = (F[1] == TEXT("pass"));
+			Rt.bProbe = (F[1] == TEXT("probe"));   // 期待なし = 結果だけ出す（集計に数えない）
+			TArray<FString> Pts;
+			F[2].ParseIntoArray(Pts, TEXT(";"), true);
+			for (const FString& Pt : Pts)
+			{
+				FString XS, YS;
+				if (Pt.Split(TEXT(","), &XS, &YS)) { Rt.Pts.Add(FVector2D(FCString::Atof(*XS), FCString::Atof(*YS))); }
+			}
+			if (Rt.Pts.Num() >= 2) { RouteWalks.Add(Rt); }
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[F1-WALK] 開始 t=%.0fs: 経路 %d 本（%s）を実機で走る（他の機体は止める・速さ %.1fm/s・機体半径 %.2fm）"),
+		       W->GetTimeSeconds(), RouteWalks.Num(), *Path, GXGearF1RouteWalkMps > 0.f ? GXGearF1RouteWalkMps : P->VMaxEff(), P->SweepRadiusM());
+		RouteIdx = 0;
+		RouteState = 1;
+	}
+	// 他の機体は止める（経路の計器に混ざらない）
+	for (TActorIterator<AXGearPawn> It(W); It; ++It)
+	{
+		if (*It != P && !It->IsDying())
+		{
+			It->RigHold(3.f);
+			if (UXGearMovementComponent* OM = It->GetXGearMovement()) { OM->Velocity = FVector::ZeroVector; }
+		}
+	}
+	if (RouteIdx >= RouteWalks.Num())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[F1-WALK] 集計: 走れるはずの経路 **%d/%d 完走** ｜ 止まるはずの経路（陰性対照）**%d/%d 止まった** ｜ %s"),
+		       RouteOkPass, RouteNPass, RouteOkStop, RouteNStop,
+		       (RouteOkPass == RouteNPass && RouteOkStop == RouteNStop) ? TEXT("✅ glb の断面と実機が一致") : TEXT("🔴 食い違いあり"));
+		RouteState = 9;
+		return;
+	}
+	const FRouteWalk& Rt = RouteWalks[RouteIdx];
+	const float Speed = GXGearF1RouteWalkMps > 0.f ? GXGearF1RouteWalkMps : P->VMaxEff();
+	if (RouteState == 1)
+	{
+		const float ZBody = (0.15f + P->SweepRadiusM()) * M2CM;
+		P->DebugHoldAt(FVector(Rt.Pts[0].X * M2CM, Rt.Pts[0].Y * M2CM, ZBody), 5.f);
+		const FVector2D D0 = (Rt.Pts[1] - Rt.Pts[0]).GetSafeNormal();
+		P->SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(D0.Y, D0.X)), 0.f));
+		RouteT = 0.f; RouteWp = 1; RouteDist = 0.f; RouteSlowT = 0.f; RouteStillT = 0.f; RouteMaxZ = -1e9f; RouteMinZ = 1e9f;
+		RouteLast = RouteStillAt = P->GetActorLocation();
+		RouteWait = 0.3f;
+		RouteState = 2;
+		return;
+	}
+	if (RouteState == 2)
+	{
+		RouteWait -= Dt;
+		if (RouteWait <= 0.f) { RouteState = 3; RouteLast = RouteStillAt = P->GetActorLocation(); }
+		return;
+	}
+	P->RigHold(3.f);
+	const FVector L = P->GetActorLocation();
+	const float Moved = FVector::Dist2D(L, RouteLast) / M2CM;
+	RouteDist += Moved;
+	if (Dt > 0.f && Moved < 0.6f * Speed * Dt) { RouteSlowT += Dt; }
+	if (Moved > Speed * FMath::Max(Dt, 0.001f) * 3.f + 1.f)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[F1-WALK] ⚠ 跳んだ %s: (%.1f,%.1f,%.1f) → (%.1f,%.1f,%.1f) = %.1fm / Dt %.3fs"),
+		       *Rt.Name, RouteLast.X / M2CM, RouteLast.Y / M2CM, RouteLast.Z / M2CM, L.X / M2CM, L.Y / M2CM, L.Z / M2CM, Moved, Dt);
+	}
+	RouteLast = L;
+	RouteMaxZ = FMath::Max(RouteMaxZ, L.Z / M2CM);
+	RouteMinZ = FMath::Min(RouteMinZ, L.Z / M2CM);
+	RouteT += Dt;
+	RouteStillT += Dt;
+	bool bStopped = false;
+	if (RouteStillT >= 1.0f)
+	{
+		bStopped = FVector::Dist2D(L, RouteStillAt) / M2CM < 1.0f;
+		RouteStillAt = L;
+		RouteStillT = 0.f;
+	}
+	const FVector2D Tgt = Rt.Pts[RouteWp];
+	const FVector2D Here(L.X / M2CM, L.Y / M2CM);
+	if (FVector2D::Distance(Here, Tgt) < 1.5f)
+	{
+		++RouteWp;
+		if (RouteWp >= Rt.Pts.Num())
+		{
+			const bool bOk = Rt.bExpectPass || Rt.bProbe;
+			if (!Rt.bProbe) { if (Rt.bExpectPass) { ++RouteNPass; if (bOk) { ++RouteOkPass; } } else { ++RouteNStop; } }
+			UE_LOG(LogTemp, Warning, TEXT("[F1-WALK] %-18s 期待 %s → %s 完走 **%.1fm / %.1fs**（実効 %.2fm/s）｜ 減速 %.1fs ｜ Z %.2f〜%.2fm"),
+			       *Rt.Name, Rt.bProbe ? TEXT("なし") : (Rt.bExpectPass ? TEXT("pass") : TEXT("stop")), Rt.bProbe ? TEXT("⚪") : (bOk ? TEXT("✅") : TEXT("🔴 止まるはずが抜けた")),
+			       RouteDist, RouteT, RouteDist / FMath::Max(0.01f, RouteT), RouteSlowT, RouteMinZ, RouteMaxZ);
+			++RouteIdx;
+			RouteState = 1;
+			return;
+		}
+	}
+	else if (bStopped || RouteT > 80.f)
+	{
+		const bool bOk = !Rt.bExpectPass || Rt.bProbe;
+		if (!Rt.bProbe) { if (Rt.bExpectPass) { ++RouteNPass; } else { ++RouteNStop; if (bOk) { ++RouteOkStop; } } }
+		UE_LOG(LogTemp, Warning, TEXT("[F1-WALK] %-18s 期待 %s → %s 止まった at(%.1f,%.1f) ｜ 走った %.1fm / %.1fs ｜ 経由点 %d/%d ｜ Z %.2f〜%.2fm"),
+		       *Rt.Name, Rt.bProbe ? TEXT("なし") : (Rt.bExpectPass ? TEXT("pass") : TEXT("stop")), Rt.bProbe ? TEXT("⚪") : (bOk ? TEXT("✅") : TEXT("🔴 走れるはずが止まった")),
+		       Here.X, Here.Y, RouteDist, RouteT, RouteWp, Rt.Pts.Num(), RouteMinZ, RouteMaxZ);
+		++RouteIdx;
+		RouteState = 1;
+		return;
+	}
+	const FVector2D Dir2 = (Rt.Pts[RouteWp] - Here).GetSafeNormal();
+	P->SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(Dir2.Y, Dir2.X)), 0.f));
+	if (UXGearMovementComponent* Mv = P->GetXGearMovement())
+	{
+		Mv->Velocity = FVector(Dir2.X, Dir2.Y, 0.f) * Speed * M2CM;
+	}
+}
+
+void AXGearF1GameMode::TickKnockRig(float Dt)
+{
+	if (GXGearKnockTest <= 0.f || KnockTrial >= KnockTrials) { return; }
+	if (KnockTrial < 0)
+	{
+		if (SessionTime() < GXGearKnockTest) { return; }
+		KnockTrial = 0; KnockPhase = 0; KnockTrialT = 0.f;
+		for (int32 i = 0; i < KnockTrials; ++i)
+		{
+			KnockGiven[i] = KnockBase[i] = KnockWallAt[i] = KnockBelow1[i] = -1.f;
+			for (float& V : KnockV[i]) { V = -1.f; }
+		}
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KNOCK-RIG] 開始 t=%.0fs: 同一条件（同じ場所・同じ向き・打撃 8m/s・敗者は段 1 / RPMn 0.5 / 静止・他の bot は止める）= 段1 / 段2 / 段3(生存) / 段3(RELIC) / 壁際 / 縁 / 自機が被弾 ×3"),
+		       SessionTime());
+	}
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+	if (!P || P->IsDying())
+	{
+		if (SessionTime() - KnockWaitLogT > 5.f)
+		{
+			KnockWaitLogT = SessionTime();
+			UE_LOG(LogTemp, Warning, TEXT("[KNOCK-RIG] ⚠ 自機が %s → 待つ（試行 %d）"), P ? TEXT("死亡中") : TEXT("無い"), KnockTrial + 1);
+		}
+		return;
+	}
+	KnockTrialT += Dt;
+	static const TCHAR* Names[KnockTrials] = {TEXT("段1"), TEXT("段2"), TEXT("段3(生存)"), TEXT("段3(RELIC)"), TEXT("段3 壁際"), TEXT("段3 縁"),
+	                                          TEXT("自機が被弾 段1 背後"), TEXT("自機が被弾 段3 背後"), TEXT("自機が被弾 段3 側面")};
+	const FCollisionObjectQueryParams TerrainQ(ECC_WorldStatic);
+	// 🔴 配置は 3 段（フレームを分ける）: ① bot をよける ② 自機を置く ③ bot を置く。
+	//    自機は前フレームの位置から掃引で接触を見るので、同じフレームで両方動かすと「置いた瞬間に衝突」になる（= 8m/s で当たっていない / v199 リグの実測）。
+	if (KnockPhase == 0 && KnockSetupStep == 1)
+	{
+		AXGearPawn* Pl = bKnockHumanVic ? KnockVic.Get() : KnockHit.Get();
+		if (!Pl) { KnockSetupStep = 0; return; }
+		const FVector At = bKnockHumanVic ? KnockVicAt : KnockHitAt;
+		Pl->DebugHoldAt(At, 9.f);
+		Pl->SetActorRotation(FRotator(0.f, bKnockHumanVic ? KnockFaceYaw : KnockDir.Rotation().Yaw, 0.f));
+		KnockSetupStep = 2;
+		return;
+	}
+	if (KnockPhase == 0 && KnockSetupStep == 2)
+	{
+		AXGearPawn* Bt = bKnockHumanVic ? KnockHit.Get() : KnockVic.Get();
+		AXGearPawn* Hit0 = KnockHit.Get();
+		AXGearPawn* Vic0 = KnockVic.Get();
+		if (!Bt || !Hit0 || !Vic0) { KnockSetupStep = 0; return; }
+		const FVector At = bKnockHumanVic ? KnockHitAt : KnockVicAt;
+		Bt->DebugHoldAt(At, 9.f);
+		Bt->SetActorRotation(FRotator(0.f, bKnockHumanVic ? KnockDir.Rotation().Yaw : KnockFaceYaw, 0.f));
+		Hit0->RPMn = 1.0f;
+		Vic0->RPMn = 0.5f;
+		// 接触時の自動 Burst（自機のみ・Energy があるときだけ）の条件を揃える
+		Hit0->Energy = XGearTuning::EnergyMax;
+		Vic0->Energy = XGearTuning::EnergyMax;
+		KnockStartT = GetWorld()->GetTimeSeconds();
+		KnockFell0 = GXGearNaNResetCount;
+		KnockSetupStep = 0;
+		KnockPhase = 1; KnockTrialT = 0.f;
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KNOCK-RIG] 試行 %d %s: 打撃 %s 段 %d → 敗者 %s 段 %d（%s）｜ 敗者の場所 (%.0f,%.0f)・向き (%.2f,%.2f)・距離 %.2fm"),
+		       KnockTrial + 1, Names[KnockTrial], *Hit0->GetName(), Hit0->EvoStage, *Vic0->GetName(), Vic0->EvoStage,
+		       Vic0->bHandlingV2 ? TEXT("V2 = 人間の経路") : TEXT("legacy = bot の経路"),
+		       KnockVicAt.X / M2CM, KnockVicAt.Y / M2CM, KnockDir.X, KnockDir.Y, FVector::Dist2D(KnockHitAt, KnockVicAt) / M2CM);
+		return;
+	}
+	if (KnockPhase == 0)
+	{
+		AXGearPawn* B = (KnockBot.IsValid() && !KnockBot->IsDying()) ? KnockBot.Get() : nullptr;
+		float BestD = 1e18f;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It && !B; ++It)
+		{
+			if (*It == P || It->IsDying() || It->IsPlayerControlled()) { continue; }
+			const float D = FVector::Dist2D(It->GetActorLocation(), P->GetActorLocation());
+			if (D < BestD) { BestD = D; B = *It; }
+		}
+		if (!B) { return; }   // bot が復帰するまで待つ
+		KnockBot = B;
+		for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
+		{
+			if (*It != P && *It != B && !It->IsDying())
+			{
+				It->RigHold(20.f);
+				if (UXGearMovementComponent* OM = It->GetXGearMovement()) { OM->Velocity = FVector::ZeroVector; }
+			}
+		}
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearKnockRig), true);
+		auto GroundZ = [&](const FVector& At, float& OutZ) -> bool
+		{
+			FHitResult G;
+			if (!GetWorld()->LineTraceSingleByObjectType(G, At + FVector(0, 0, 150.f), At - FVector(0, 0, 800.f), TerrainQ, Q)) { return false; }
+			OutZ = G.ImpactPoint.Z;
+			return true;
+		};
+		auto WallDist = [&](const FVector& At, const FVector& D, float MaxM, FVector* OutHit) -> float
+		{
+			FHitResult H;
+			if (!GetWorld()->LineTraceSingleByObjectType(H, At, At + D * MaxM * M2CM, TerrainQ, Q)) { return -1.f; }
+			if (OutHit) { *OutHit = H.ImpactPoint; }
+			return H.Distance / M2CM;
+		};
+		// 共通の場所 = 走路スポットのうち、飛ぶ先 40m と後ろ 8m が空いている所（最初に 1 回決めて全試行で使う）
+		if (!bKnockSpotReady)
+		{
+			float Best = -1.f;
+			for (const FVector& S0 : SmtxSpots)
+			{
+				float Gz = 0.f;
+				if (!GroundZ(S0, Gz)) { continue; }
+				const FVector At(S0.X, S0.Y, Gz + 40.f);
+				for (int32 K = 0; K < 16; ++K)
+				{
+					const float T = FMath::DegreesToRadians(22.5f * K);
+					const FVector D(FMath::Cos(T), FMath::Sin(T), 0.f);
+					if (WallDist(At, -D, 8.f, nullptr) >= 0.f) { continue; }
+					const float Fr = WallDist(At, D, 40.f, nullptr);
+					const float Free = (Fr < 0.f) ? 40.f : Fr;
+					if (Free > Best) { Best = Free; KnockSpot = S0; KnockSpot.Z = Gz; KnockSpotDir = D; }
+				}
+			}
+			bKnockSpotReady = Best > 0.f;
+			UE_LOG(LogTemp, Warning, TEXT("[KNOCK-RIG] 共通の場所: 走路スポット %d 本 → (%.0f, %.0f) 向き (%.2f,%.2f) ｜ 飛ぶ先の壁 %s"),
+			       SmtxSpots.Num(), KnockSpot.X / M2CM, KnockSpot.Y / M2CM, KnockSpotDir.X, KnockSpotDir.Y,
+			       (Best >= 40.f) ? TEXT("40m 以内に無し") : *FString::Printf(TEXT("%.1fm"), Best));
+			if (!bKnockSpotReady) { KnockTrial = KnockTrials; return; }
+		}
+		const bool bHuman = KnockTrial >= 6;
+		FVector VPos = KnockSpot;
+		FVector Dir = KnockSpotDir;
+		if (KnockTrial == 4)
+		{
+			// 壁際: スポットから 16 方向に 60m 撃ち、最寄りの垂直面の 3m 手前に敗者を置き、壁の方へ飛ばす
+			float BestW = 1e9f;
+			FVector BestHit = FVector::ZeroVector, BestDir = Dir, BestS = KnockSpot;
+			for (const FVector& S0 : SmtxSpots)
+			{
+				float Gz = 0.f;
+				if (!GroundZ(S0, Gz)) { continue; }
+				const FVector At(S0.X, S0.Y, Gz + 40.f);
+				for (int32 K = 0; K < 16; ++K)
+				{
+					const float T = FMath::DegreesToRadians(22.5f * K);
+					const FVector D(FMath::Cos(T), FMath::Sin(T), 0.f);
+					FVector Hit;
+					const float Dw = WallDist(At, D, 60.f, &Hit);
+					if (Dw >= 12.f && Dw < BestW) { BestW = Dw; BestHit = Hit; BestDir = D; BestS = S0; }
+				}
+			}
+			if (BestW < 1e8f)
+			{
+				float Gz = 0.f;
+				const FVector Pre = FVector(BestHit.X, BestHit.Y, BestS.Z) - BestDir * 3.f * M2CM;
+				if (GroundZ(Pre, Gz))
+				{
+					VPos = FVector(Pre.X, Pre.Y, Gz);
+					Dir = BestDir;
+					KnockWallAt[4] = 3.f;
+				}
+			}
+			if (KnockWallAt[4] < 0.f)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[KNOCK-RIG] 🔴 試行 5: 60m 以内に壁が無い = 壁際は未証明のまま"));
+				KnockPhase = 3; KnockTrialT = 0.f;
+				return;
+			}
+		}
+		else if (KnockTrial == 5)
+		{
+			// 縁: 盤面全域（25m 格子の走行面）から 16 方向へ 2m ずつ歩き、壁に当たる前に走行面が切れる所の 3m 手前
+			//   🔴 スポットだけだと「見つからない」は標本の狭さと区別できない（v199 初版）。全域で数える。
+			float BestE = 1e9f;
+			FVector BestDir = Dir, BestPre = KnockSpot;
+			int32 NStart = 0, NRay = 0, NEdge = 0, NWalled = 0;
+			for (float GX = -300.f; GX <= 300.f; GX += 25.f)
+			{
+				for (float GY = -300.f; GY <= 300.f; GY += 25.f)
+				{
+					const FVector S0(GX * M2CM, GY * M2CM, KnockSpot.Z);
+					float Gz0 = 0.f;
+					if (!GroundZ(S0, Gz0)) { continue; }
+					++NStart;
+					for (int32 K = 0; K < 16; ++K)
+					{
+						const float T = FMath::DegreesToRadians(22.5f * K);
+						const FVector D(FMath::Cos(T), FMath::Sin(T), 0.f);
+						FVector Prev(S0.X, S0.Y, Gz0);
+						++NRay;
+						for (float M = 2.f; M <= 60.f; M += 2.f)
+						{
+							if (WallDist(Prev + FVector(0, 0, 40.f), D, 2.f, nullptr) >= 0.f) { ++NWalled; break; }   // 壁 = この方向に縁は無い
+							const FVector Here(S0.X + D.X * M * M2CM, S0.Y + D.Y * M * M2CM, Prev.Z);
+							float Gz = 0.f;
+							if (!GroundZ(Here, Gz))
+							{
+								++NEdge;
+								if (M >= 6.f && M < BestE) { BestE = M; BestDir = D; BestPre = FVector(S0.X, S0.Y, Gz0) + D * (M - 3.f) * M2CM; }
+								break;
+							}
+							Prev = FVector(Here.X, Here.Y, Gz);
+						}
+					}
+				}
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[KNOCK-RIG] 縁の census（盤面全域・25m 格子 × 16 方向・60m まで）: 走行面の起点 %d / レイ %d ｜ 壁に当たった %d ｜ 壁より先に走行面が切れた **%d**"), NStart, NRay, NWalled, NEdge);
+			if (BestE < 1e8f)
+			{
+				float Gz = 0.f;
+				if (GroundZ(BestPre, Gz)) { VPos = FVector(BestPre.X, BestPre.Y, Gz); Dir = BestDir; KnockWallAt[5] = 3.f; }
+			}
+			if (KnockWallAt[5] < 0.f)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[KNOCK-RIG] ⚪ 試行 6: 壁の無い縁が盤面に見つからない = 段 3 でも飛び出す先が無い（縁の上限はこの盤面では発動しない）"));
+				KnockPhase = 3; KnockTrialT = 0.f;
+				return;
+			}
+		}
+		AXGearPawn* Hit = bHuman ? B : P;
+		AXGearPawn* Vic = bHuman ? P : B;
+		// 打撃側の段（段が真実源。RELIC は GrantRelic の入口、生存は SetEvoStage の入口）
+		switch (KnockTrial)
+		{
+		case 0: case 6: Hit->SetEvoStage(1, TEXT("KnockRig")); break;
+		case 1: Hit->SetEvoStage(2, TEXT("KnockRig")); break;
+		case 2: Hit->SetEvoStage(3, TEXT("KnockRig 生存経路")); break;
+		case 3: Hit->SetEvoStage(1, TEXT("KnockRig 戻す")); Hit->GrantRelic(TEXT("KnockRig RELIC 経路")); break;
+		default: Hit->SetEvoStage(3, TEXT("KnockRig")); break;
+		}
+		Vic->SetEvoStage(1, TEXT("KnockRig 敗者"));
+		KnockFaceYaw = Dir.Rotation().Yaw + ((KnockTrial == 8) ? 90.f : 0.f);   // 8 = 自機の真横から当てる
+		const float VicZ = VPos.Z + (0.15f + Vic->SweepRadiusM()) * M2CM;
+		const float HitZ = VPos.Z + (0.15f + Hit->SweepRadiusM()) * M2CM;
+		const float D0 = Hit->SweepRadiusM() + Vic->SweepRadiusM() + 0.15f + 1.2f;
+		KnockVicAt = FVector(VPos.X, VPos.Y, VicZ);
+		KnockHitAt = FVector(VPos.X, VPos.Y, HitZ) - Dir * D0 * M2CM;
+		KnockHit = Hit; KnockVic = Vic; KnockDir = Dir;
+		bKnockHumanVic = bHuman;
+		// ① bot をよける（横へ 40m・空中。自機が通っても掃引に掛からない）
+		const FVector Side(-Dir.Y, Dir.X, 0.f);
+		B->DebugHoldAt(FVector(VPos.X, VPos.Y, VPos.Z + 3000.f) + Side * 40.f * M2CM, 9.f);
+		KnockSetupStep = 1;
+		return;
+	}
+	AXGearPawn* Hit = KnockHit.Get();
+	AXGearPawn* Vic = KnockVic.Get();
+	if (KnockPhase <= 2 && (!Hit || !Vic || Vic->IsDying() || Hit->IsDying()))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[KNOCK-RIG] 🔴 試行 %d: 役を失った → この試行は欠測・次へ"), KnockTrial + 1);
+		KnockPhase = 3; KnockTrialT = 0.f;
+		return;
+	}
+	if (KnockPhase == 1)
+	{
+		// 🔴 先に「衝突が起きたか」を見る（起きた後に敗者の速度を消さない）
+		if (Vic->LastKnockAt > KnockStartT)
+		{
+			const int32 Ti = KnockTrial;
+			KnockGiven[Ti] = Vic->LastKnockGivenMps;
+			KnockBase[Ti] = Vic->LastKnockBaseMps;
+			KnockStage[Ti] = Vic->LastKnockWinnerStage;
+			KnockGuard[Ti] = Vic->LastKnockGuard;
+			KnockDone[Ti] = 1;
+			KnockPos0 = Vic->GetActorLocation();
+			KnockV[Ti][0] = Vic->GetVelocity().Size2D() / M2CM;
+			KnockSample = 1;
+			if (UXGearMovementComponent* Mv = Hit->GetXGearMovement()) { Mv->Velocity = FVector::ZeroVector; }
+			Hit->RigHold(4.f);
+			KnockPhase = 2; KnockTrialT = 0.f;
+			return;
+		}
+		// 同一条件: 接触まで 打撃 8m/s・敗者は静止と向きを保つ（位置は触らない）
+		if (UXGearMovementComponent* Mv = Hit->GetXGearMovement()) { Mv->Velocity = KnockDir * 8.f * M2CM; }
+		Hit->RPMn = 1.0f;
+		Vic->RPMn = 0.5f;
+		if (UXGearMovementComponent* Mv = Vic->GetXGearMovement()) { Mv->Velocity = FVector::ZeroVector; }
+		Vic->SetActorRotation(FRotator(0.f, KnockFaceYaw, 0.f));
+		Hit->SetActorRotation(FRotator(0.f, KnockDir.Rotation().Yaw, 0.f));
+		if (KnockTrialT > 3.5f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[KNOCK-RIG] 🔴 試行 %d: 3.5s 以内に敗者へ付与されなかった（距離 %.2fm・打撃 |v| %.2f）"),
+			       KnockTrial + 1, FVector::Dist2D(Hit->GetActorLocation(), Vic->GetActorLocation()) / M2CM, Hit->GetVelocity().Size2D() / M2CM);
+			KnockPhase = 3; KnockTrialT = 0.f;
+		}
+		return;
+	}
+	if (KnockPhase == 2)
+	{
+		const int32 Ti = KnockTrial;
+		const float VNow = Vic->GetVelocity().Size2D() / M2CM;
+		if (KnockBelow1[Ti] < 0.f && VNow < 1.f) { KnockBelow1[Ti] = KnockTrialT; }
+		static const float SampleAt[5] = {0.f, 0.5f, 1.f, 2.f, 3.f};
+		if (KnockSample < 5 && KnockTrialT >= SampleAt[KnockSample]) { KnockV[Ti][KnockSample++] = VNow; }
+		if (KnockTrialT >= 3.f)
+		{
+			const FVector VL = Vic->GetActorLocation();
+			FHitResult H;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearKnockRig), true, Vic);
+			const bool bGround = GetWorld()->LineTraceSingleByObjectType(H, VL + FVector(0, 0, 100.f), VL - FVector(0, 0, 600.f), TerrainQ, Q);
+			KnockDisp[Ti] = FVector::Dist2D(VL, KnockPos0) / M2CM;
+			KnockBoard[Ti] = (bGround && GXGearNaNResetCount == KnockFell0) ? 1 : 0;
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[KNOCK-RIG] 試行 %d %s: 勝者の段 %d ×%.2f ｜ 基準 %.2f → 付与 **%.2f m/s** ｜ |v| 直後 %.2f / 0.5s %.2f / 1s %.2f / 2s %.2f / 3s %.2f ｜ |v|<1 まで %s ｜ 3s 変位 **%.2fm** ｜ 走行面 %s ｜ 上乗せ %s"),
+			       Ti + 1, Names[Ti], KnockStage[Ti], AXGearPawn::EvoKnockMul(KnockStage[Ti]), KnockBase[Ti], KnockGiven[Ti],
+			       KnockV[Ti][0], KnockV[Ti][1], KnockV[Ti][2], KnockV[Ti][3], KnockV[Ti][4],
+			       KnockBelow1[Ti] >= 0.f ? *FString::Printf(TEXT("%.2fs"), KnockBelow1[Ti]) : TEXT("🔴 3s でも届かず"),
+			       KnockDisp[Ti], KnockBoard[Ti] ? TEXT("✅ あり") : TEXT("🔴 なし（盤外）"),
+			       KnockGuard[Ti] == 0 ? TEXT("あり") : (KnockGuard[Ti] == 1 ? TEXT("なし（壁）") : TEXT("なし（縁）")));
+			KnockPhase = 3; KnockTrialT = 0.f;
+		}
+		return;
+	}
+	// 次の試行へ（ClashPairCooldown 1.8s は観測 3s の間に過ぎている）
+	if (KnockTrialT < 0.5f) { return; }
+	++KnockTrial; KnockPhase = 0; KnockTrialT = 0.f;
+	if (KnockTrial >= KnockTrials)
+	{
+		const bool bMono = KnockGiven[0] > 0.f && KnockGiven[1] > KnockGiven[0] + 0.01f && KnockGiven[2] > KnockGiven[1] + 0.01f;
+		// 🔴 段 3 の同一性は**倍率**（付与 ÷ 基準 = 段が持つ値）で比べる。基準（PWin）は接触時の RPMn で ±1% 揺れる = 段の値ではない
+		const float Mul3 = (KnockBase[2] > 0.f) ? KnockGiven[2] / KnockBase[2] : -1.f;
+		const float Mul3R = (KnockBase[3] > 0.f) ? KnockGiven[3] / KnockBase[3] : -1.f;
+		const bool bSame3 = Mul3 > 0.f && Mul3R > 0.f && FMath::IsNearlyEqual(Mul3, Mul3R, 0.005f);
+		const bool bBaseSame = KnockBase[0] > 0.f && FMath::IsNearlyEqual(KnockBase[0], KnockBase[1], 0.06f)
+		                       && FMath::IsNearlyEqual(KnockBase[1], KnockBase[2], 0.06f) && FMath::IsNearlyEqual(KnockBase[2], KnockBase[3], 0.06f);
+		int32 NBoard = 0, NDone = 0;
+		for (int32 i = 0; i < KnockTrials; ++i) { NBoard += KnockBoard[i]; NDone += KnockDone[i]; }
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KNOCK-RIG] 集計: 付与 段1 **%.2f** / 段2 **%.2f** / 段3(生存) **%.2f** / 段3(RELIC) **%.2f** m/s ｜ 同一条件（基準 %.2f/%.2f/%.2f/%.2f）%s ｜ 単調 %s ｜ 段3 生存=RELIC %s（倍率 ×%.3f / ×%.3f）"
+		            " ｜ 3s 変位 %.2f/%.2f/%.2f/%.2f m"),
+		       KnockGiven[0], KnockGiven[1], KnockGiven[2], KnockGiven[3], KnockBase[0], KnockBase[1], KnockBase[2], KnockBase[3],
+		       bBaseSame ? TEXT("✅") : TEXT("🔴 基準が揃わない"), bMono ? TEXT("✅") : TEXT("❌"), bSame3 ? TEXT("✅") : TEXT("🔴"), Mul3, Mul3R,
+		       KnockDisp[0], KnockDisp[1], KnockDisp[2], KnockDisp[3]);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KNOCK-RIG] 安全: 壁際 付与 %.2f / 基準 %.2f %s ｜ 縁 付与 %.2f / 基準 %.2f %s ｜ 走行面 %d/%d ｜ 自機が被弾: 段1 背後 |v|<1 まで %.2fs・3s 変位 %.2fm ｜ 段3 背後 %.2fs・%.2fm ｜ 段3 側面 %.2fs・%.2fm"),
+		       KnockGiven[4], KnockBase[4],
+		       KnockGiven[4] < 0.f ? TEXT("⚪ 未測定") : ((KnockGuard[4] == 1 && KnockGiven[4] <= KnockBase[4] + 0.01f) ? TEXT("✅ 上乗せなし") : TEXT("🔴")),
+		       KnockGiven[5], KnockBase[5],
+		       KnockGiven[5] < 0.f ? TEXT("⚪ 縁なし（標本）") : ((KnockGuard[5] == 2 && KnockGiven[5] <= KnockBase[5] + 0.01f) ? TEXT("✅ 上乗せなし") : TEXT("🔴")),
+		       NBoard, NDone, KnockBelow1[6], KnockDisp[6], KnockBelow1[7], KnockDisp[7], KnockBelow1[8], KnockDisp[8]);
+	}
+}
+
+void AXGearF1GameMode::TickBoostRig(float Dt)
+{
+	if (GXGearBoostTest <= 0.f || BoostTrial >= 4) { return; }
+	if (BoostTrial < 0)
+	{
+		if (SessionTime() < GXGearBoostTest) { return; }
+		BoostTrial = 0; BoostT0 = -1.f; BoostWaitT = 0.f;
+		UE_LOG(LogTemp, Warning, TEXT("[EVO-BOOST-RIG] 開始 t=%.0fs: Shift ブーストを満タンから枯渇まで計時（段1 / 段2 / 段3 = 自機・V2 経路 / 段3 = bot・legacy 経路）"), SessionTime());
+	}
+	static const TCHAR* Names[4] = {TEXT("自機 段1"), TEXT("自機 段2"), TEXT("自機 段3"), TEXT("bot 段3")};
+	if (BoostT0 < 0.f)
+	{
+		BoostWaitT += Dt;
+		if (BoostWaitT < 1.0f) { return; }
+		APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		AXGearPawn* P = PC ? Cast<AXGearPawn>(PC->GetPawn()) : nullptr;
+		AXGearPawn* X = P;
+		if (BoostTrial == 3)
+		{
+			X = nullptr;
+			float BestD = 1e18f;
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It && P; ++It)
+			{
+				if (*It == P || It->IsDying() || It->IsPlayerControlled()) { continue; }
+				const float D = FVector::Dist2D(It->GetActorLocation(), P->GetActorLocation());
+				if (D < BestD) { BestD = D; X = *It; }
+			}
+		}
+		if (!X || X->IsDying())
+		{
+			// 対象が死んでいる/居ない間は**待つ**（執行された直後に始めると中断になる = v199 初版）
+			BoostWaitT = 0.5f;
+			return;
+		}
+		const int32 Stage = (BoostTrial >= 2) ? 3 : BoostTrial + 1;
+		X->DebugHoldAt(X->GetActorLocation(), 45.f);
+		X->SetEvoStage(Stage, TEXT("BoostRig"));
+		X->Energy = XGearTuning::EnergyMax;
+		X->BoostRigT = 60.f;
+		BoostPawn = X;
+		BoostT0 = GetWorld()->GetTimeSeconds();
+		UE_LOG(LogTemp, Warning, TEXT("[EVO-BOOST-RIG] 試行 %d %s: %s 段 %d ｜ Energy %.0f → 充填開始（設計 %.2fs = EnergyMax / %.2f/s）"),
+		       BoostTrial + 1, Names[BoostTrial], *X->GetName(), X->EvoStage, X->Energy, AXGearPawn::EvoBoostSec(X->EvoStage), X->BoostDrainPerSec());
+		return;
+	}
+	AXGearPawn* X = BoostPawn.Get();
+	const float El = GetWorld()->GetTimeSeconds() - BoostT0;
+	if (!X || X->IsDying())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[EVO-BOOST-RIG] 🔴 試行 %d: 計時中に対象を失った（執行か）→ 同じ段をやり直す"), BoostTrial + 1);
+		BoostT0 = -1.f; BoostWaitT = 0.f;
+		return;
+	}
+	if (X->Energy <= 0.f || El > 40.f)
+	{
+		X->BoostRigT = 0.f;
+		const float Want = AXGearPawn::EvoBoostSec(X->EvoStage);
+		BoostDur[BoostTrial] = (X->Energy <= 0.f) ? El : -1.f;
+		UE_LOG(LogTemp, Warning, TEXT("[EVO-BOOST-RIG] 試行 %d %s: 満タン→枯渇 **%s**（設計 %.2fs・差 %s）｜ 段 %d ｜ %s"),
+		       BoostTrial + 1, Names[BoostTrial],
+		       (X->Energy <= 0.f) ? *FString::Printf(TEXT("%.2fs"), El) : TEXT("🔴 40s で枯渇せず"),
+		       Want, (X->Energy <= 0.f) ? *FString::Printf(TEXT("%+.2fs"), El - Want) : TEXT("—"),
+		       X->EvoStage, X->bHandlingV2 ? TEXT("V2 経路") : TEXT("legacy 経路"));
+		++BoostTrial;
+		BoostT0 = -1.f; BoostWaitT = 0.f;
+		if (BoostTrial >= 4)
+		{
+			const bool bMono = BoostDur[0] > 0.f && BoostDur[1] > BoostDur[0] + 0.1f && BoostDur[2] > BoostDur[1] + 0.1f;
+			float MaxDiff = 0.f;
+			for (int32 i = 0; i < 4; ++i)
+			{
+				if (BoostDur[i] > 0.f) { MaxDiff = FMath::Max(MaxDiff, FMath::Abs(BoostDur[i] - AXGearPawn::EvoBoostSec(i >= 2 ? 3 : i + 1))); }
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[EVO-BOOST-RIG] 集計: 段1 **%.2fs** / 段2 **%.2fs** / 段3 **%.2fs**（自機）/ 段3 bot **%.2fs** ｜ 単調 %s ｜ 設計との差 max %.2fs ｜ bot=自機 %s"),
+			       BoostDur[0], BoostDur[1], BoostDur[2], BoostDur[3], bMono ? TEXT("✅") : TEXT("❌"), MaxDiff,
+			       (BoostDur[2] > 0.f && BoostDur[3] > 0.f && FMath::Abs(BoostDur[2] - BoostDur[3]) <= 0.3f) ? TEXT("✅") : TEXT("🔴"));
+		}
+	}
 }
 
 void AXGearF1GameMode::V43Census(int32 OutAlive[4], int32& OutTotal) const

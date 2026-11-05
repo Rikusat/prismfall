@@ -173,7 +173,8 @@ public:
 	FXGearClashParty MakeParty() const;
 
 	// 敗者側の適用（ノックバック + RPMn ロス。HP は適用しない = スコープ外）
-	void ApplyClashLoss(float Delta, const FVector& KbDirection, float WinnerPower);
+	// 🔴 v199 §1: WinnerStage = 勝者の段（ふっとばし力 = 段 / docs/74 §2.3）。既定 1 = 段 1 の倍率 1.0
+	void ApplyClashLoss(float Delta, const FVector& KbDirection, float WinnerPower, int32 WinnerStage = 1);
 	void ApplyClashKnockback(const FVector& KbDirection, float SpeedMps);
 	void NotifyClashResult(const FString& Text);   // 画面表示用（両当事者へ配る）
 
@@ -348,6 +349,21 @@ public:
 	float EvoGaugeNeedSec() const;                    // 次の段までの秒（段 3 = 0）
 	// 🔴 v197 §3: 光量 = 段（docs/74 §2.4）。輝度の倍率だけ（色相は触らない）。xgear.EvoGlow1/2/3
 	float EvoGlowMul() const;
+	// ══════ 🔴 v199 §1/§2: 段が持つアビリティ（docs/74 §2.3 / §4.2）= ふっとばし力・ブースト持続 ══════
+	//   能力値 4 値（最高速・旋回・質量・HP）は段で変えない（EVOFLAT）。この 2 つだけが段で変わる。
+	static float EvoKnockMul(int32 Stage);   // xgear.EvoKnock1/2/3（暫定 1.0 / 1.3 / 1.7）
+	static float EvoBoostSec(int32 Stage);   // xgear.EvoBoostSec1/2/3 = 満タンからの Shift ブースト持続[s]
+	float BoostDrainPerSec() const;          // = EnergyMax / EvoBoostSec(EvoStage)（走りと同じ 1 本 = ゲートもこれを読む）
+	float LastKnockGivenMps = -1.f;          // 敗者側: 最後に受けた付与速度（上限・壁際の処理後）= リグが読む
+	float LastKnockBaseMps = -1.f;           // 同・段を掛ける前の基準（KKb × PWin × scale = v198 までの値）
+	int32 LastKnockWinnerStage = 0;          // 同・勝者の段
+	float LastKnockWallM = -1.f;             // 同・飛ぶ向きの壁 / 縁までの距離（< 0 = どちらも無し）
+	int32 LastKnockGuard = 0;                // 同・段の上乗せを外した理由（0 なし / 1 壁 / 2 縁）
+	float LastKnockAt = -1.f;                // 同・時刻
+	static int32 KnockN;                     // 付与の通算（リグの衝突検知）
+	float BoostRigT = 0.f;                   // リグ: > 0 の間 Shift ブーストを強制（入力経路に依らず充填を回す）
+	void LogEvoFlat4(const TCHAR* Site);     // 🔴 v199 §2: EVOFLAT の 4 値（v_max / 旋回 / 質量 / HP）を式つきで 1 行に（起動 census とリグで同じ 1 本）
+	void LogEvoBoost();                      // 🔴 v199 §2: [EVO-BOOST] 段ごとの持続秒（段差 ✅/❌）
 	// 🔴 v174: この品目に観測量があるか（probe 無しのボタンを構造で禁じる）
 	bool HasPracProbe(int32 Kind) const;   // 戻り = 実際に差し替えたか
 	void  ApplyIdleForward();   // 🔴 v176: アイドリング前進の唯一の規則
@@ -753,6 +769,7 @@ public:
 	// UE 実光学の自己検証用（不具合14 / xgear.ForceAttackSec）: 指定位置に Sec 秒ホールド
 	// （テレポート + 速度ゼロ + 入力無視）。Guardian の windup→執行を確実にフレームへ収めるための治具。
 	void DebugHoldAt(const FVector& Loc, float Sec);
+	void RigHold(float Sec) { DebugHoldTimer = FMath::Max(DebugHoldTimer, Sec); }   // 🔴 v199 リグ: 位置を動かさず入力だけ止める
 	// 🔴 v195 追記 §2（Ric 裁定）: 開始演出中は口に留める（操作ロック）。
 	//   機構は DebugHoldAt と同じ変数（DebugHoldTimer = 全入力経路の門）だが、**製品の経路**なので
 	//   名前と記録を分ける（リグの名で製品を駆動しない / docs/39 §0a）。解除の瞬間に [START-HOLD] 解除 を出す。

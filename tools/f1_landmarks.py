@@ -7,7 +7,7 @@
     ① 平坦化版 glb（走行面 = y 0）を読み、頂点を 0.25m で溶接（Text-to-3D の glb は同じ位置の頂点が重複している =
        index の連結だけでは 1 本の尖塔が 2〜3 片に割れる = v198 で実測）
     ② 走行面より高い面（三角形の最低高さ > --hcut m）だけを残して連結成分を取る。
-       🔴 hcut は壁の天面（内環 ≈ 19m / 外縁 ≈ 12m）より上に置く（既定 20m）= 壁と繋がった尖塔が壁ごと 1 成分になるのを防ぐ
+       🔴 hcut は環の天面（内環の梁の上面 ≈ 19m / 外縁 ≈ 12m）より上に置く（既定 20m）= 壁と繋がった尖塔が壁ごと 1 成分になるのを防ぐ
     ③ 頂点（最高点）の XY が --merge m 以内の成分は同じ尖塔として併合（割れた破片の救済）
     ④ 尖塔 = 頂上の高さ ≥ --min-h m かつ足元の広がり ≤ --max-foot m（壁・環は広がりで外れる）
     ⑤ 鏡映ペア（docs/76 §20.2 の型）: (−x, y) / (x, −y) に --mirror-tol m 以内の尖塔があれば id を書く。無ければ「—」
@@ -71,7 +71,22 @@ def main():
     ap.add_argument("--mirror-tol", type=float, default=6.0)
     ap.add_argument("--rmax", type=float, default=180.0)
     ap.add_argument("--drop-id", type=int, default=0)
+    # 🔴 v199 §3: 採用列（CORE CONQUEST の配置 = tools/f1_cc_layout.py の生成物）を登録簿へ写す。57 行は全部残す。
+    ap.add_argument("--layout", default=os.path.join(ROOT, "data", "f1_cc_layout.txt"))
+    ap.add_argument("--unadopt-id", type=int, default=0, help="陰性対照: その尖塔の採用を 0 にする（行は残す = 57 行のまま → 配置が 1 減ること）")
     a = ap.parse_args()
+    layout = {}
+    if a.layout and os.path.exists(a.layout):
+        with io.open(a.layout, encoding="utf-8") as fh:
+            for l in fh:
+                l = l.strip()
+                if not l or l.startswith("#"):
+                    continue
+                f = l.split("|")
+                if len(f) >= 5 and int(f[0]) != a.unadopt_id:
+                    layout[int(f[0])] = (f[1], float(f[2]), float(f[3]), float(f[4]))
+    else:
+        print("  🔴 配置ファイルが無い: %s → 採用列は全部 0 で書く（置く尖塔なし = 見える状態で止まる）" % a.layout)
     t0 = time.time()
     g, blob = read_glb(a.glb)
     P, F = collect(g, blob)
@@ -171,14 +186,27 @@ def main():
         fh.write("#   条件: 高さ > %.0fm の面の連結成分（溶接 %.2fm・頂上 %.0fm 以内を併合）/ 頂上 ≥ %.0fm / 足元 ≤ %.0fm。鏡映 = (−X,Y)/(X,−Y) に %.0fm 以内。\n"
                  % (a.hcut, a.weld, a.merge, a.min_h, a.max_foot, a.mirror_tol))
         fh.write("#   🔴 件数はべた書きしない。読む側は行数を数える（xgear.F1Towers）。陰性対照 = --drop-id N で 1 行減らす。\n")
+        if a.unadopt_id:
+            fh.write("#   ⚠ 陰性対照: id %d の採用を 0 にした（行は残す・配置が 1 減ること）\n" % a.unadopt_id)
         if a.drop_id:
             fh.write("#   ⚠ 陰性対照: id %d を除いて書いた（配置数が 1 減ること）\n" % a.drop_id)
-        fh.write("# id|種別|X_m|Y_m|頂上Z_m|根元Z_m|足元m|鏡映X|鏡映Y|註\n")
+        fh.write("#   🔴 v199 §3: 採用 = CORE CONQUEST の RELIC を置く尖塔（1）/ 置かない（0）。役割 = sub_L/sub_R（サブ拠点）relay_T/B/M（中継）。\n")
+        fh.write("#     配置X/Y/Z = 鏡映ペアは対称軸に対して座標差 0・同じ高さ / 単独の塔は自分の頂上（配置ファイル %s / --layout）。読む側は採用行だけを置く。\n"
+                 % os.path.relpath(a.layout, ROOT))
+        fh.write("# id|種別|X_m|Y_m|頂上Z_m|根元Z_m|足元m|鏡映X|鏡映Y|註|採用|役割|配置X_m|配置Y_m|配置Z_m\n")
+        n_adopt = 0
         for c in rows:
             kind = "spire_L" if c["az"] >= 40 else ("spire_M" if c["az"] >= 30 else "spire_S")
-            fh.write("%d|%s|%.1f|%.1f|%.1f|%.1f|%.0f|%s|%s|r=%.0f\n"
+            lay = layout.get(c["id"])
+            if lay:
+                n_adopt += 1
+            fh.write("%d|%s|%.1f|%.1f|%.1f|%.1f|%.0f|%s|%s|r=%.0f|%d|%s|%s|%s|%s\n"
                      % (c["id"], kind, c["ax"], c["ay"], c["az"], c["base"], c["foot"],
-                        str(c["mx"]) if c["mx"] else "—", str(c["my"]) if c["my"] else "—", np.hypot(c["ax"], c["ay"])))
+                        str(c["mx"]) if c["mx"] else "—", str(c["my"]) if c["my"] else "—", np.hypot(c["ax"], c["ay"]),
+                        1 if lay else 0, lay[0] if lay else "—", ("%.2f" % lay[1]) if lay else "—", ("%.2f" % lay[2]) if lay else "—",
+                        ("%.2f" % lay[3]) if lay else "—"))
+        print("  採用列: 配置ファイルの %d 件のうち登録簿に在る %d 件を採用=1 に（残り %d 行は 0）"
+              % (len(layout), n_adopt, len(rows) - n_adopt))
     print("  書いた: %s（%d 行 / 所要 %.1fs）" % (os.path.relpath(a.out, ROOT), len(rows), time.time() - t0))
     for c in spires[:60]:
         print("   #%2d %-7s (%7.1f,%7.1f) 頂上 %5.1f 根元 %4.1f 足元 %2.0fm 鏡映 X=%s Y=%s r=%.0f"

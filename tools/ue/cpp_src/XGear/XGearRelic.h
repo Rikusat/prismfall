@@ -35,6 +35,7 @@ public:
 	// メッシュ・寸法・生まれる遷移を始める。資産が無ければ false（= 出さない）
 	bool Init(EXGearRelicMode M, int32 Id, const TCHAR* Why, const TCHAR* Note);
 	void Vanish(const TCHAR* Why);   // 消える遷移 → Destroy
+	void PlaceTipAt(float TipZCm);   // 🔴 v199 §3: メッシュの下端をこの高さに合わせる（尖塔の頂上に載せる）
 	bool IsTakeable() const { return Mode == EXGearRelicMode::Pickup && Phase == EPhase::Live; }
 	bool IsDecor() const { return Mode == EXGearRelicMode::Decor; }
 
@@ -53,6 +54,8 @@ private:
 	float LifeT = 0.f;
 	float BaseZ = 0.f;
 	float Scale1 = 1.f;   // 正規化後の等倍
+	int32 MotStep = 0;    // 🔴 v199 §3: Pickup の動きの実測（1 回だけ）
+	float MotYaw0 = 0.f, MotZ0 = 0.f;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;
 	TMap<TWeakObjectPtr<AActor>, double> Stage3TouchLogAt;   // 段 3 の機体が触れたときの間引きログ
 };

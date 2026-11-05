@@ -224,6 +224,11 @@ def v_boot(lines):
         # 🔴 v198: RELIC / F-1 の尖塔 / 段の発光倍率の既定（OFF）も併記
         mr = re.search(r'Relic=(\d+) / RelicRespawnSec=(\d+) / F1Towers=(\d+) / EvoGlowMul=(\d+)', cfg[-1]) if cfg else None
         evo += ((' / Relic=%s（再出現 %ss）/ F1Towers=%s / EvoGlowMul=%s' % mr.groups()) if mr else ' / 🔴 RELIC の CFG が読めない')
+        # 🔴 v199 §1〜§3: ふっとばし倍率 / 上限 / ブースト持続 / 陰性対照 / 尖塔 RELIC の静止 の既定も併記
+        mk = re.search(r'EvoKnock=([\d.]+)/([\d.]+)/([\d.]+) / KnockCapMps=(\d+) / KnockWallProbeM=(\d+) / EvoBoostSec=([\d.]+)/([\d.]+)/([\d.]+)'
+                       r' / EvoFlatProbe=(\d+) / RelicDecorMotion=(\d+)', cfg[-1]) if cfg else None
+        evo += ((' / EvoKnock=%s/%s/%s（上限 %sm/s・壁 %sm）/ EvoBoostSec=%s/%s/%s / EvoFlatProbe=%s / RelicDecorMotion=%s' % mk.groups())
+                if mk else ' / 🔴 v199 の CFG が読めない')
         hud = ('🔴 HUD-CFG 行なし（起動直後の値を読めていない）' if not cfg
                else ('HudLegacy=%s / StartRiftCam=%s / StartHoldSec=%s%s（起動直後の実値）'
                      % (mh.group(1), mc.group(1) if mc else '?', ms.group(1) if ms else '?', evo) if mh
@@ -270,6 +275,37 @@ def v_boot(lines):
     return None, '完走も失敗も読めない（ready の出力を --also で渡すこと）'
 
 
+def v_evoflat4(lines):
+    """🔴 v199 §2（docs/74 §4.2）: 段をまたいで**能力値 4 値**（最高速・旋回・質量・HP）が変わらないこと。
+    v171 の [EVOFLAT] は xgear.ProfileTest > 0 のときだけ出ていて、表にも無かった（= 在るのに呼ばれないゲート 2 例目）。
+    v199 から起動 census として毎ランに出る。式は行に書いてある（走りと同じ関数を呼んだ値）。"""
+    ls = [l for l in lines if '[EVOFLAT]' in l and '4 値' in l]
+    if not ls:
+        return None, '🔴 [EVOFLAT] 4 値の行なし（起動 census が出ていない）'
+    l = ls[-1]
+    m = re.search(r'v_max ([\d.]+)/([\d.]+)/([\d.]+).*?旋回 ω0 ([\d.]+)/([\d.]+)/([\d.]+).*?質量 ([\d.]+)/([\d.]+)/([\d.]+).*?HP上限 ([\d.]+)/([\d.]+)/([\d.]+)', l)
+    vals = ('v_max %s/%s/%s ｜ ω0 %s/%s/%s ｜ 質量 %s/%s/%s ｜ HP %s/%s/%s' % m.groups()) if m else '値が読めない'
+    probe = re.search(r'Probe=(\d+)', l)
+    # 🔴 式を併記（docs/74 §4.2）。HP は定数 = 段の経路が無いので測っても情報量ゼロ = 証拠に数えない（自明と明記する）
+    formula = '式 v_max=VMaxEff() / 旋回=Omega0Eff() / 質量=MassEff()（走りと同じ関数を段 1〜3 で呼ぶ）/ HP=HpMax 定数（⚪ 段の経路なし = 自明）'
+    if 'ALL PASS' in l:
+        return True, '4 値とも段で不変（%s）｜ %s%s' % (vals, formula, '〔🔴 Probe=1 なのに ✅ = 陰性対照が効いていない〕' if (probe and probe.group(1) != '0') else '')
+    return False, '🔴 段で能力値が変わる（%s）｜ %s%s' % (vals, formula, '〔陰性対照 Probe=1 = 想定どおり ❌〕' if (probe and probe.group(1) != '0') else '')
+
+
+def v_evoboost(lines):
+    """🔴 v199 §2（docs/74 §4.2）: ブースト持続は段ごとに**違う**こと（同じなら ❌）。走りと同じ BoostDrainPerSec から導いた秒。"""
+    ls = [l for l in lines if '[EVO-BOOST]' in l and '段差' in l]
+    if not ls:
+        return None, '🔴 [EVO-BOOST] の行なし'
+    l = ls[-1]
+    m = re.search(r'段1 \*\*([\d.]+)s\*\*.*?段2 \*\*([\d.]+)s\*\*.*?段3 \*\*([\d.]+)s\*\*', l)
+    vals = ('%s / %s / %s s' % m.groups()) if m else '値が読めない'
+    if '段差 ✅' in l:
+        return True, '段 1 < 2 < 3（%s）' % vals
+    return False, '🔴 段で同じ（%s）' % vals
+
+
 GATES = [
     # 🔴 v141 §3: **筆頭行 = 起動する**。これが無い表は分母が間違っている。
     # 🔴 v195 §1(a): [HUD-CFG]（UE ログ）も拾い、起動行に HudLegacy の実値を併記する
@@ -301,6 +337,12 @@ GATES = [
     #   = 「甘いゲート」ではなく「**在るのに呼ばれないゲート**」。ここに載せて初めてゲートになる。
     dict(key='evorule', title='EVO 絶対規則（1 色 3 機）', find=r'\[EVO-REG\] 判定',
          verdict=v_evo_rule),
+    # ══════ 🔴 v199 §2: EVOFLAT の境界（docs/74 §4.2）= 能力値 4 値は不変 / ブースト持続は段差あり ══════
+    #   分母 9 → 11。[EVOFLAT] は v171 から在ったが xgear.ProfileTest のときだけ出て表にも無かった（在るのに呼ばれないゲート 2 例目）。
+    dict(key='evoflat', title='EVOFLAT（段で能力値 4 値が不変）', find=r'\[EVOFLAT\] 🔴 段をまたいだ能力値 4 値',
+         verdict=v_evoflat4),
+    dict(key='evoboost', title='ブースト持続 = 段（段差あり）', find=r'\[EVO-BOOST\] 🔴 ブースト持続',
+         verdict=v_evoboost),
     # 🔴 不在で合格する型 = 証人を要求する（「無い」≠「測っていない」）
     dict(key='scalefail', title='機体スケール', find=r'\[SCALEFAIL\]',
          absent_ok=True,

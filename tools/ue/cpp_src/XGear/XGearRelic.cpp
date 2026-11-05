@@ -42,6 +42,20 @@ float GXGearRelicTouchM = 2.4f;
 static FAutoConsoleVariableRef CVarXGearRelicTouchM(
 	TEXT("xgear.RelicTouchM"), GXGearRelicTouchM,
 	TEXT("v198 §1: 取れる距離[m]（機体の中心との水平距離。アイテムの 2.2m と同法）"));
+// 🔴 v199 §3（docs/78 §4.5b Ric 裁定）: CORE CONQUEST の尖塔 RELIC（Decor）は**静止**（docs/65 §3.2「居る間は生きている」の明示の例外）。
+//   Pickup（PRISMFALL = F-2）は不変 = 浮いて回る。同じアクタ・モードで分岐（真実源 1 本）。
+int32 GXGearRelicDecorMotion = 0;
+static FAutoConsoleVariableRef CVarXGearRelicDecorMotion(
+	TEXT("xgear.RelicDecorMotion"), GXGearRelicDecorMotion,
+	TEXT("v199 §3: Decor（F-1 尖塔）の RELIC を 1 = 浮いて回す（v198）/ 0 = 静止（既定・docs/78 §4.5b）。Pickup は常に動く"));
+float GXGearRelicDecorSizeM = 1.6f;
+static FAutoConsoleVariableRef CVarXGearRelicDecorSizeM(
+	TEXT("xgear.RelicDecorSizeM"), GXGearRelicDecorSizeM,
+	TEXT("v199 §3: Decor（F-1 尖塔）の RELIC の最大辺[m]（PRISMFALL の xgear.RelicSizeM とは別。既定は同じ 1.6 = Ric が F-1 で見て決める）"));
+float GXGearRelicDecorGapM = -0.15f;
+static FAutoConsoleVariableRef CVarXGearRelicDecorGapM(
+	TEXT("xgear.RelicDecorGapM"), GXGearRelicDecorGapM,
+	TEXT("v199 §3: 尖塔の頂上と RELIC の下端の隙間[m]（負 = 頂上に少し食い込ませる。浮かせない = docs/78 §4.5b）"));
 
 int32 AXGearRelic::SpawnedTotal = 0;
 int32 AXGearRelic::TakenTotal = 0;
@@ -74,19 +88,42 @@ bool AXGearRelic::Init(EXGearRelicMode M, int32 Id, const TCHAR* Why, const TCHA
 	Mesh->SetStaticMesh(SM);
 	const FVector Ext = SM->GetBounds().BoxExtent * 2.f;
 	const float MaxEdgeM = Ext.GetMax() / M2CM;
-	Scale1 = (MaxEdgeM > 0.01f) ? GXGearRelicSizeM / MaxEdgeM : 1.f;
+	const float WantSizeM = (Mode == EXGearRelicMode::Decor) ? GXGearRelicDecorSizeM : GXGearRelicSizeM;
+	Scale1 = (MaxEdgeM > 0.01f) ? WantSizeM / MaxEdgeM : 1.f;
 	Mesh->SetWorldScale3D(FVector(0.01f));   // 生まれる遷移の起点（0 → 等倍）
 	Phase = EPhase::Birth;
 	PhaseT = 0.f;
 	LifeT = 0.f;
+	// 🔴 v199 §3: 静止の Decor は最初から等倍・Tick を止める（姿勢を書く経路そのものが無い = 動かしようがない）
+	const bool bStaticDecor = (Mode == EXGearRelicMode::Decor) && GXGearRelicDecorMotion == 0;
+	if (bStaticDecor)
+	{
+		Mesh->SetWorldScale3D(FVector(Scale1));
+		Phase = EPhase::Live;
+		SetActorTickEnabled(false);
+	}
 	if (Mode == EXGearRelicMode::Pickup) { ++SpawnedTotal; } else { ++DecorTotal; }
 	const FVector L = GetActorLocation();
+	const FString Motion = ((Mode == EXGearRelicMode::Pickup) || GXGearRelicDecorMotion != 0)
+		? FString::Printf(TEXT("浮いて %.0f°/s で回る"), GXGearRelicSpinDps)
+		: FString(TEXT("静止（Tick なし・docs/78 §4.5b・xgear.RelicDecorMotion 0）"));
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[RELIC] %s #%d at(%.1f,%.1f,%.1f) ｜ 寸法 %.2fm（資産 最大辺 %.3fm × %.3f）｜ 生まれる %.2fs → 浮いて %.0f°/s で回る ｜ %s ｜ %s"),
+	       TEXT("[RELIC] %s #%d at(%.1f,%.1f,%.1f) ｜ 寸法 %.2fm（資産 最大辺 %.3fm × %.3f）｜ 生まれる %.2fs → %s ｜ %s ｜ %s"),
 	       (Mode == EXGearRelicMode::Pickup) ? TEXT("出現") : TEXT("飾り（取れない）"),
-	       Id, L.X / M2CM, L.Y / M2CM, L.Z / M2CM, GXGearRelicSizeM, MaxEdgeM, Scale1,
-	       GXGearRelicBirthSec, GXGearRelicSpinDps, Note ? Note : TEXT(""), Why);
+	       Id, L.X / M2CM, L.Y / M2CM, L.Z / M2CM, WantSizeM, MaxEdgeM, Scale1,
+	       bStaticDecor ? 0.f : GXGearRelicBirthSec, *Motion, Note ? Note : TEXT(""), Why);
 	return true;
+}
+
+void AXGearRelic::PlaceTipAt(float TipZCm)
+{
+	if (!Mesh || !Mesh->GetStaticMesh()) { return; }
+	const FBoxSphereBounds B = Mesh->GetStaticMesh()->GetBounds();
+	const float LowerCm = (B.Origin.Z - B.BoxExtent.Z) * Scale1;   // アクタ原点からメッシュ下端まで（符号付き）
+	FVector L = GetActorLocation();
+	L.Z = TipZCm - LowerCm;
+	SetActorLocation(L);
+	BaseZ = L.Z;
 }
 
 void AXGearRelic::Vanish(const TCHAR* Why)
@@ -120,11 +157,33 @@ void AXGearRelic::Tick(float Dt)
 		}
 	}
 	Mesh->SetWorldScale3D(FVector(FMath::Max(0.01f, Scale1 * K)));
-	// 生きている: 浮いてゆっくり回る（docs/65 §3.2「完全静止を許さない」）
-	AddActorWorldRotation(FRotator(0.f, GXGearRelicSpinDps * Dt, 0.f));
+	// 生きている: 浮いてゆっくり回る（docs/65 §3.2「完全静止を許さない」）。
+	// 🔴 v199 §3: Decor（CORE CONQUEST の尖塔）は静止 = docs/78 §4.5b の明示の例外（xgear.RelicDecorMotion 0）。Pickup は不変。
+	if ((Mode == EXGearRelicMode::Pickup) || GXGearRelicDecorMotion != 0)
+	{
+		AddActorWorldRotation(FRotator(0.f, GXGearRelicSpinDps * Dt, 0.f));
+		const FVector L0 = GetActorLocation();
+		const float Bob = GXGearRelicBobM * FMath::Sin(2.f * PI * 0.5f * LifeT) * M2CM;
+		SetActorLocation(FVector(L0.X, L0.Y, BaseZ + Bob));
+	}
 	const FVector L = GetActorLocation();
-	const float Bob = GXGearRelicBobM * FMath::Sin(2.f * PI * 0.5f * LifeT) * M2CM;
-	SetActorLocation(FVector(L.X, L.Y, BaseZ + Bob));
+	// 🔴 v199 §3: Pickup（F-2）の動きを 1 回だけ実測（Decor の静止と対 = 「動きの有無だけ CFG」の両側）
+	if (Mode == EXGearRelicMode::Pickup && MotStep < 2)
+	{
+		if (MotStep == 0 && LifeT >= 2.0f)
+		{
+			MotYaw0 = GetActorRotation().Yaw;
+			MotZ0 = L.Z;
+			MotStep = 1;
+		}
+		else if (MotStep == 1 && LifeT >= 2.5f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[RELIC] 動きの実測 #%d（Pickup）: 0.5s で yaw Δ%.1f° / z Δ%.3fm（設計 %.0f°/s・振幅 %.2fm）"),
+			       RelicId, FMath::Abs(FMath::FindDeltaAngleDegrees(MotYaw0, GetActorRotation().Yaw)),
+			       FMath::Abs(L.Z - MotZ0) / M2CM, GXGearRelicSpinDps, GXGearRelicBobM);
+			MotStep = 2;
+		}
+	}
 
 	if (!IsTakeable() || !GetWorld()) { return; }
 	// 取り方 = 機体が触れる（ネット不要）。段 3 の機体が触れたら何も起きない（残る）。

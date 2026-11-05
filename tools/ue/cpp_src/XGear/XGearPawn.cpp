@@ -1907,6 +1907,9 @@ const float* XGearEvoVmax();
 const float* XGearEvoMass();
 const float* XGearEvoOmega();
 extern int32 GXGearEvoFlat;
+extern int32 GXGearEvoFlatProbe;   // 🔴 v199 §2 陰性対照
+extern float GXGearKnockCapMps;    // 🔴 v199 §1
+extern float GXGearKnockWallProbeM;
 
 extern int32 GXGearIdleFwd;
 
@@ -1915,6 +1918,7 @@ float AXGearPawn::VMaxEff() const
 	// v13 E-1: 寄生中は速度 −15%（凍結値ではなく CFG。失速へ押す圧であり即死ではない）
 	// 🔴 v40 §2: 機体 profile の速度軸を最高速へ乗算（合計一定 = トレードオフ）
 	return HndClass[HndClassIdx].VMax * XGearEvoVmax()[FMath::Clamp(EvoStage, 1, 3) - 1]
+		* ((GXGearEvoFlatProbe != 0) ? (1.f + 0.01f * float(FMath::Clamp(EvoStage, 1, 3) - 1)) : 1.f)   // 🔴 v199 §2 陰性対照: 段ごとに +1%（EVOFLAT が ❌ になること）
 		* ProfileSpeedMul(ProfileSpeedAxis())
 		* (ItemBoostActive() ? V44::ItemBoostMul : 1.f)   // v44 §6: 加速アイテム（+15%/20s・自己強化）
 		* DebuffSlowMul() * StealthSpeedMul();   // v27 D-3: 寄生は SLOW 族へ（min 合成・非乗算）。消灯は対価なので従来どおり乗算
@@ -3906,31 +3910,8 @@ void AXGearPawn::Tick(float DeltaSeconds)
 					}
 				}
 				ProfileIdx = Save;
-				// ══════ 🔴 v171 §1: **段をまたいでも能力値が変わらない**ことを測る ══════
-				//   v166 の同一性は「機体どうし」。ここは「段どうし」= 別の両側。
-				{
-					const int32 SaveE = EvoStage;
-					float V[3] = {}, O[3] = {}, M[3] = {};
-					float Sc[3] = {};
-					for (int32 e = 1; e <= 3; ++e)
-					{
-						EvoStage = e;
-						V[e - 1] = VMaxEff(); O[e - 1] = Omega0Eff();
-						M[e - 1] = MassEff();  Sc[e - 1] = EvolutionScale;
-					}
-					EvoStage = SaveE;
-					const bool bFlat =
-						FMath::IsNearlyEqual(V[0], V[1], 0.01f) && FMath::IsNearlyEqual(V[1], V[2], 0.01f)
-						&& FMath::IsNearlyEqual(O[0], O[1], 0.01f) && FMath::IsNearlyEqual(O[1], O[2], 0.01f)
-						&& FMath::IsNearlyEqual(M[0], M[1], 0.01f) && FMath::IsNearlyEqual(M[1], M[2], 0.01f)
-						&& FMath::IsNearlyEqual(Sc[0], Sc[1], 0.01f) && FMath::IsNearlyEqual(Sc[1], Sc[2], 0.01f);
-					UE_LOG(LogTemp, Warning,
-					       TEXT("[EVOFLAT] 🔴 段をまたいだ能力値: v_max %.2f/%.2f/%.2f ｜ 角速度 %.1f/%.1f/%.1f"
-					            " ｜ 質量 %.1f/%.1f/%.1f ｜ スケール %.3f/%.3f/%.3f ｜ 一定=%d %s"),
-					       V[0], V[1], V[2], O[0], O[1], O[2], M[0], M[1], M[2],
-					       Sc[0], Sc[1], Sc[2], GXGearEvoFlat,
-					       bFlat ? TEXT("ALL PASS") : TEXT("FAIL 段で能力値が変わる"));
-				}
+				// ══════ 🔴 v199 §2: EVOFLAT は 4 値（LogEvoFlat4 = 起動 census と同じ 1 本・式を書き写さない）══════
+				LogEvoFlat4(TEXT("xgear.ProfileTest"));
 				// ══════ 🔴 v178 §1c: スロットル比例の**実効値**を測る ══════
 				//   🔴 上の [EVOFLAT] は `Omega0Eff()`（素の値）を測っているので、
 				//      スロットル比例を入れても**必ず通る**。通ったことは新しい挙動の
@@ -5136,6 +5117,18 @@ void AXGearPawn::Tick(float DeltaSeconds)
 	SpinFlipTimer = FMath::Max(0.f, SpinFlipTimer - DeltaSeconds);
 	LastClashFlash = FMath::Max(0.f, LastClashFlash - DeltaSeconds);
 	DebugHoldTimer = FMath::Max(0.f, DebugHoldTimer - DeltaSeconds);
+	BoostRigT = FMath::Max(0.f, BoostRigT - DeltaSeconds);
+	// 🔴 v199 §2: 起動 census（毎ランで必ず出る = ゲート表が読む。xgear.ProfileTest を要求しない）
+	//   v171 の [EVOFLAT] は xgear.ProfileTest > 0 のときだけ出ていた = 表に無く・ランにも無い（在るのに呼ばれないゲート 2 例目）。
+	{
+		static bool bEvoFlat4Boot = false;
+		if (!bEvoFlat4Boot && IsPlayerControlled() && GetWorld() && GetWorld()->GetTimeSeconds() > 3.f)
+		{
+			bEvoFlat4Boot = true;
+			LogEvoFlat4(TEXT("起動 census"));
+			LogEvoBoost();
+		}
+	}
 	// 🔴 v195 追記 §2: 開始の操作ロックが解けた瞬間を 1 行で出す（ゲート表の起動行が読む）。
 	//   自機だけ出す（bot 8 機ぶんは [START-HOLD] 開始 の件数で足りる）。
 	if (bStartHoldArmed && DebugHoldTimer <= 0.f)
@@ -9005,7 +8998,7 @@ void AXGearPawn::UpdateSpinAndEnergy(float Dt)
 		// ---- docs/18 §2.2 v7.1（設計変更1）/ §4 の v2 モデル（タイマー減算は Tick 共通部） ----
 		// Shift = 持続ブースト: 保持中は RPMn→1.0 充填が g(RPMn) で速度に乗り、さらに Movement v2 が
 		// 目標速度と上限を ×HND_ChargeSpeedCap（bHndCharging 経由）。上限は Energy 枯渇で自然に来る。
-		const bool bCharge = bBotSpinup && Energy > 0.f;   // v2: PollInputV2/AutoPilot が Shift をここへ書く
+		const bool bCharge = (bBotSpinup || BoostRigT > 0.f) && Energy > 0.f;   // v2: PollInputV2/AutoPilot が Shift をここへ書く（BoostRigT = v199 リグの強制）
 		bHndCharging = bCharge;
 		if (bCharge)
 		{
@@ -9017,7 +9010,8 @@ void AXGearPawn::UpdateSpinAndEnergy(float Dt)
 			// 1.0 へ充填（overdrive >1.0 は充填で下げない）
 			RPMn = FMath::Min(RPMn + K * Dt, FMath::Max(1.0f, RPMn));
 			// 🔴 レートは docs/02 §9 の 12/s が正（docs/18 案 6/s は不採用）。DrainMul は持続時間の体感調整枠
-			SpendEnergy(SpinupEnergyCost * HND_ChargeDrainMul * Dt);
+			// 🔴 v199 §2: ブースト持続 = 段（docs/74 §2.3）。消費/s = EnergyMax / xgear.EvoBoostSec[段]。段 1 の既定 = 12/s = v198 までの実値
+			SpendEnergy(BoostDrainPerSec() * Dt);
 		}
 		else if (ShotRegenLockT <= 0.f || RPMn > CruiseEff())
 		{
@@ -9048,15 +9042,16 @@ void AXGearPawn::UpdateSpinAndEnergy(float Dt)
 	}
 
 	APlayerController* PC = Cast<APlayerController>(GetController());
-	const bool bSpinup = ((PC && PC->IsInputKeyDown(EKeys::LeftShift)) || (!PC && bBotSpinup))
-		&& Energy > 0.f && !bSessionFrozen && DebugHoldTimer <= 0.f;
+	const bool bSpinup = Energy > 0.f && (BoostRigT > 0.f   // v199 リグの強制（ホールド中でも充填を回す）
+		|| (((PC && PC->IsInputKeyDown(EKeys::LeftShift)) || (!PC && bBotSpinup))
+		    && !bSessionFrozen && DebugHoldTimer <= 0.f));
 	bHndCharging = false;   // 持続ブーストは v2 経路のみ（legacy = V-0/VSlice の挙動不変）
 
 	if (bSpinup)
 	{
 		// overdrive（Burst 由来 >1.0）はスピンアップで下げない（v2 と同流儀）
 		RPMn = FMath::Min(RPMn + SpinupRpmGain * Dt, FMath::Max(1.f, RPMn));
-		SpendEnergy(SpinupEnergyCost * Dt);
+		SpendEnergy(BoostDrainPerSec() * Dt);   // 🔴 v199 §2: 段の持続（legacy = bot も同じ 1 本 = AI 対称 docs/43 §5）
 	}
 	else if (bBraking)
 	{
@@ -9450,9 +9445,11 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 		OtherPawn->LastPvpClashAt = PvpNow;
 		OtherPawn->LastPvpClashDir = -Away;
 	}
+	const float LoserVBefore = Loser ? Loser->GetVelocity().Size2D() / M2CM : 0.f;
 	if (Loser)
 	{
-		Loser->ApplyClashLoss(Delta, AwayFromWinner, PWin);
+		// 🔴 v199 §1: 勝者の段（RELIC 経由でも生存経由でも同じ EvoStage = 段が真実源）が敗者の付与速度を決める
+		Loser->ApplyClashLoss(Delta, AwayFromWinner, PWin, Winner ? Winner->EvoStage : 1);
 	}
 	if (Winner)
 	{
@@ -9491,6 +9488,23 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 			Recoil(Winner, HND_YawWinner, 1.f - HND_SpeedLossWin, -AwayFromWinner);
 			Recoil(Loser, HND_YawLoser, 1.f - HND_SpeedLossLose, AwayFromWinner);
 		}
+	}
+
+	// 🔴 v199 §1: 付与の 1 行（敗者が受けた量 = リグが読む。反動（HandlingV2 ×0.85）後の |v| も併記 = 実際に残る速度）
+	if (Loser && Loser->LastKnockAt >= 0.f
+	    && FMath::IsNearlyEqual(Loser->LastKnockAt, GetWorld()->GetTimeSeconds(), 0.001f))
+	{
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[KNOCK] 勝者 %s 段 %d ×%.2f → 敗者 %s: 基準 %.2f → 付与 **%.2f m/s**（上限 %.1f / 壁 %s）"
+		            " ｜ 敗者 |v| 前 %.2f → 後 %.2f（反動後）｜ 勝者 |v| %.2f ｜ P %.3f/%.3f AF %.1f/%.1f SpinRel %.2f"),
+		       Winner ? *Winner->GetName() : TEXT("?"), Loser->LastKnockWinnerStage,
+		       AXGearPawn::EvoKnockMul(Loser->LastKnockWinnerStage), *Loser->GetName(),
+		       Loser->LastKnockBaseMps, Loser->LastKnockGivenMps, GXGearKnockCapMps,
+		       (Loser->LastKnockGuard != 0)
+		           ? *FString::Printf(TEXT("%s %.1fm → 段の上乗せなし"), Loser->LastKnockGuard == 2 ? TEXT("縁") : TEXT("壁"), Loser->LastKnockWallM)
+		           : TEXT("なし"),
+		       LoserVBefore, Loser->GetVelocity().Size2D() / M2CM,
+		       Winner ? Winner->GetVelocity().Size2D() / M2CM : 0.f, PMine, PTheirs, AfMine, AfTheirs, SpinRel);
 	}
 
 	// 柱②（縦切り V1 のみ）: ClashPower の結果を適用する（D-1 では算出・表示のみだった）
@@ -9567,13 +9581,59 @@ void AXGearPawn::ResolveClashPair(AActor* Other, const FXGearClashParty& Mine, c
 	}
 }
 
-void AXGearPawn::ApplyClashLoss(float Delta, const FVector& KbDirection, float WinnerPower)
+void AXGearPawn::ApplyClashLoss(float Delta, const FVector& KbDirection, float WinnerPower, int32 WinnerStage)
 {
 	// 🔴 v131 / docs/67 §2: **単発（中）・最も短い**（衝突の性格）
 	ApplyImpactShake(int32(V131::EImpact::Clash), -KbDirection, TEXT("クラッシュ"));
 	// 敗者: RPMn ロス + ノックバック（§2.2）。HP ダメージは適用しない（スコープ外）
 	RPMn = FMath::Max(0.f, RPMn - KRpmLoss * Delta);
-	ApplyClashKnockback(KbDirection, KKb * WinnerPower * KbSpeedScaleMps);
+	// ══════ 🔴 v199 §1: ふっとばし力 = 段（docs/74 §2.3）══════
+	//   基準 = KKb × PWin × scale（v198 までの値）に**勝者の段の倍率**（xgear.EvoKnock1/2/3）を掛ける。
+	//   安全（Ric 指定）: ①上限 xgear.KnockCapMps（段 3 でも盤外へ飛ばさない）
+	//                    ②壁際 = 飛ぶ向き xgear.KnockWallProbeM 以内に WorldStatic が在れば段の上乗せを外す（基準のまま）
+	//                    ③操作不能は足さない（AddVelocity のみ。抗力 1.4/s で 2s 以内に収まる = リグで実測）
+	const float Base = KKb * WinnerPower * KbSpeedScaleMps;
+	float Speed = Base * EvoKnockMul(WinnerStage);
+	if (GXGearKnockCapMps > 0.f) { Speed = FMath::Min(Speed, GXGearKnockCapMps); }
+	float WallM = -1.f;
+	int32 Guard = 0;
+	if (GXGearKnockWallProbeM > 0.f && GetWorld())
+	{
+		// 🔴 地形だけを見る（Object Type = WorldStatic）。Channel で撃つと後ろに居る別の機体を「壁」と数えて段の差が消える。
+		const FCollisionObjectQueryParams TerrainQ(ECC_WorldStatic);
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearKnockWall), false, this);
+		const FVector Dir2 = KbDirection.GetSafeNormal2D();
+		const FVector From = GetActorLocation() + FVector(0.f, 0.f, 30.f);
+		FHitResult H;
+		if (GetWorld()->LineTraceSingleByObjectType(H, From, From + Dir2 * GXGearKnockWallProbeM * M2CM, TerrainQ, Q))
+		{
+			WallM = H.Distance / M2CM;
+			Guard = 1;
+		}
+		else
+		{
+			// 縁: 飛ぶ先に走行面が無ければ、壁と同じく段の上乗せを外す（地形外へ飛ばさない）
+			for (const float StepM : {GXGearKnockWallProbeM * 0.5f, GXGearKnockWallProbeM})
+			{
+				const FVector A = GetActorLocation() + Dir2 * StepM * M2CM + FVector(0.f, 0.f, 150.f);
+				if (!GetWorld()->LineTraceTestByObjectType(A, A - FVector(0.f, 0.f, 800.f), TerrainQ, Q))
+				{
+					WallM = StepM;
+					Guard = 2;
+					break;
+				}
+			}
+		}
+		if (Guard != 0) { Speed = FMath::Min(Speed, Base); }
+	}
+	LastKnockBaseMps = Base;
+	LastKnockGivenMps = Speed;
+	LastKnockWinnerStage = WinnerStage;
+	LastKnockWallM = WallM;
+	LastKnockGuard = Guard;
+	LastKnockAt = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	++KnockN;
+	ApplyClashKnockback(KbDirection, Speed);
 }
 
 void AXGearPawn::ApplyClashKnockback(const FVector& KbDirection, float SpeedMps)
@@ -9977,6 +10037,102 @@ static FAutoConsoleVariableRef CVarXGearEvoFlat(
 const float* XGearEvoVmax()  { return GXGearEvoFlat ? XGearTuning::EvoFlat1 : XGearTuning::EvoVmaxOld; }
 const float* XGearEvoMass()  { return GXGearEvoFlat ? XGearTuning::EvoFlat1 : XGearTuning::EvoMassOld; }
 const float* XGearEvoOmega() { return GXGearEvoFlat ? XGearTuning::EvoFlat1 : XGearTuning::EvoOmegaOld; }
+
+// ══════ 🔴 v199 §1/§2: 段が持つアビリティ（docs/74 §2.3 / §4.2）= ふっとばし力・ブースト持続。能力値 4 値ではない ══════
+float GXGearEvoKnock1 = 1.0f, GXGearEvoKnock2 = 1.3f, GXGearEvoKnock3 = 1.7f;
+static FAutoConsoleVariableRef CVarXGearEvoKnock1(TEXT("xgear.EvoKnock1"), GXGearEvoKnock1,
+	TEXT("v199 §1: 段 1 のふっとばし倍率（暫定 1.0 = 基準 = v198 までの値）"));
+static FAutoConsoleVariableRef CVarXGearEvoKnock2(TEXT("xgear.EvoKnock2"), GXGearEvoKnock2,
+	TEXT("v199 §1: 段 2 のふっとばし倍率（暫定 1.3）"));
+static FAutoConsoleVariableRef CVarXGearEvoKnock3(TEXT("xgear.EvoKnock3"), GXGearEvoKnock3,
+	TEXT("v199 §1: 段 3 のふっとばし倍率（暫定 1.7）。RELIC 経由でも生存経由でも同じ値（段が真実源）"));
+float GXGearKnockCapMps = 14.0f;
+static FAutoConsoleVariableRef CVarXGearKnockCapMps(TEXT("xgear.KnockCapMps"), GXGearKnockCapMps,
+	TEXT("v199 §1: 敗者に付与する速度の上限[m/s]（段 3 でも盤外へ飛ばさない。0 = 上限なし）"));
+float GXGearKnockWallProbeM = 6.0f;
+static FAutoConsoleVariableRef CVarXGearKnockWallProbeM(TEXT("xgear.KnockWallProbeM"), GXGearKnockWallProbeM,
+	TEXT("v199 §1: 飛ぶ向きにこの距離[m]以内に壁（地形）が在る / 走行面が切れるなら段の上乗せを外す（0 = 無効）"));
+// ブースト持続[s] = 満タン（EnergyMax）から枯渇まで Shift を保持できる秒。段 1 の既定 = v198 までの実値（100 / (12 × 1.0) = 8.33s）。
+// 🔴 設計の暫定 3.0 / 4.0 / 5.5s（docs/74 §5）は段 1 = 基準（§2.3）と食い違う（基準は 8.33s）ので、**比**（×4/3・×5.5/3）だけ採った。
+//   文字どおりにするなら `xgear.EvoBoostSec1 3, xgear.EvoBoostSec2 4, xgear.EvoBoostSec3 5.5`（CFG 1 行・Ric 裁定）。
+float GXGearEvoBoostSec1 = XGearTuning::EnergyMax / (XGearTuning::SpinupEnergyCost * XGearTuning::HND_ChargeDrainMul);
+float GXGearEvoBoostSec2 = GXGearEvoBoostSec1 * (4.0f / 3.0f);
+float GXGearEvoBoostSec3 = GXGearEvoBoostSec1 * (5.5f / 3.0f);
+static FAutoConsoleVariableRef CVarXGearEvoBoostSec1(TEXT("xgear.EvoBoostSec1"), GXGearEvoBoostSec1,
+	TEXT("v199 §2: 段 1 の Shift ブースト持続（満タン→枯渇）[s]。既定 = v198 までの実値 100/12 = 8.33（docs/74 §2.3 段 1 = 基準）"));
+static FAutoConsoleVariableRef CVarXGearEvoBoostSec2(TEXT("xgear.EvoBoostSec2"), GXGearEvoBoostSec2,
+	TEXT("v199 §2: 段 2 の持続[s]（既定 = 基準 ×4/3 = 11.1）"));
+static FAutoConsoleVariableRef CVarXGearEvoBoostSec3(TEXT("xgear.EvoBoostSec3"), GXGearEvoBoostSec3,
+	TEXT("v199 §2: 段 3 の持続[s]（既定 = 基準 ×5.5/3 = 15.3）"));
+int32 GXGearEvoFlatProbe = 0;
+static FAutoConsoleVariableRef CVarXGearEvoFlatProbe(TEXT("xgear.EvoFlatProbe"), GXGearEvoFlatProbe,
+	TEXT("v199 §2 陰性対照: 1 = v_max を段ごとに +1% ずらす（EVOFLAT が ❌ になること。製品は 0）"));
+
+float AXGearPawn::EvoKnockMul(int32 Stage)
+{
+	switch (FMath::Clamp(Stage, 1, 3))
+	{
+	case 2: return GXGearEvoKnock2;
+	case 3: return GXGearEvoKnock3;
+	default: return GXGearEvoKnock1;
+	}
+}
+
+float AXGearPawn::EvoBoostSec(int32 Stage)
+{
+	const int32 S = FMath::Clamp(Stage, 1, 3);
+	const float Sec = (S == 3) ? GXGearEvoBoostSec3 : (S == 2) ? GXGearEvoBoostSec2 : GXGearEvoBoostSec1;
+	return FMath::Max(0.5f, Sec);
+}
+
+float AXGearPawn::BoostDrainPerSec() const
+{
+	return XGearTuning::EnergyMax / EvoBoostSec(EvoStage);
+}
+
+int32 AXGearPawn::KnockN = 0;
+
+void AXGearPawn::LogEvoFlat4(const TCHAR* Site)
+{
+	// 🔴 docs/74 §4.2: 「能力値」= 最高速・旋回・質量・HP の 4 値。段で変えない。ゲートはこの 4 値だけを見る。
+	//   スケールは判定外（機体スケールの門 [SCALEFAIL] が別に見る）。式は走りと同じ関数を呼ぶ（書き写さない）。
+	using namespace XGearTuning;
+	const int32 SaveE = EvoStage;
+	float V[3] = {}, O[3] = {}, M[3] = {}, H[3] = {}, Sc[3] = {};
+	for (int32 e = 1; e <= 3; ++e)
+	{
+		EvoStage = e;
+		V[e - 1] = VMaxEff();
+		O[e - 1] = Omega0Eff();
+		M[e - 1] = MassEff();
+		H[e - 1] = HpMax;   // HP 上限 = 定数（段の経路は無い。Tuning.h の EvoHp[] は未使用 = 休眠）
+		Sc[e - 1] = EvolutionScale;
+	}
+	EvoStage = SaveE;
+	auto Flat = [](const float* A, float Tol) { return FMath::IsNearlyEqual(A[0], A[1], Tol) && FMath::IsNearlyEqual(A[1], A[2], Tol); };
+	const bool bFlat = Flat(V, 0.01f) && Flat(O, 0.01f) && Flat(M, 0.01f) && Flat(H, 0.01f);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[EVOFLAT] 🔴 段をまたいだ能力値 4 値（%s）: v_max %.3f/%.3f/%.3f（式 HndClass.VMax×EvoVmax[段]×profile×item×slow%s）"
+	            " ｜ 旋回 ω0 %.1f/%.1f/%.1f（HndClass.Omega0×EvoOmega[段]×v91）｜ 質量 %.2f/%.2f/%.2f（HndClass.Mass×EvoMass[段]）"
+	            " ｜ HP上限 %.0f/%.0f/%.0f（HpMax 定数 = 段の経路なし・Tuning.EvoHp[] は未使用）"
+	            " ｜ 参考 スケール %.3f/%.3f/%.3f（判定外 = 機体スケールの門）｜ EvoFlat=%d Probe=%d ｜ %s"),
+	       Site, V[0], V[1], V[2], GXGearEvoFlatProbe ? TEXT("×(1+0.01·(段−1))〔陰性対照〕") : TEXT(""),
+	       O[0], O[1], O[2], M[0], M[1], M[2], H[0], H[1], H[2], Sc[0], Sc[1], Sc[2],
+	       GXGearEvoFlat, GXGearEvoFlatProbe,
+	       bFlat ? TEXT("ALL PASS") : TEXT("FAIL 段で能力値が変わる"));
+}
+
+void AXGearPawn::LogEvoBoost()
+{
+	using namespace XGearTuning;
+	const float S1 = EvoBoostSec(1), S2 = EvoBoostSec(2), S3 = EvoBoostSec(3);
+	const bool bStep = (S1 < S2 - 0.01f) && (S2 < S3 - 0.01f);
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[EVO-BOOST] 🔴 ブースト持続 = 段（満タン %.0f → 枯渇・式 EnergyMax / xgear.EvoBoostSec[段] = 消費/s・走りと同じ BoostDrainPerSec）:"
+	            " 段1 **%.2fs**（%.2f/s）/ 段2 **%.2fs**（%.2f/s）/ 段3 **%.2fs**（%.2f/s）｜ 段差 %s"),
+	       EnergyMax, S1, EnergyMax / S1, S2, EnergyMax / S2, S3, EnergyMax / S3,
+	       bStep ? TEXT("✅ あり（1 < 2 < 3）") : TEXT("❌ なし（段で同じ = docs/74 §4.2 違反）"));
+}
 
 int32 GXGearGearUniform = 1;
 static FAutoConsoleVariableRef CVarXGearGearUniform(

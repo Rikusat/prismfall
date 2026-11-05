@@ -491,6 +491,7 @@ def main():
                  "capture_drones.txt", "gear_profiles.txt", "active_pe.txt",
                  "stages.txt",      # 🔴 v165 §2: 過去ステージの登録簿
                  "f1_landmarks.txt",  # 🔴 v198 §2: F-1 の尖塔（tools/f1_landmarks.py の生成物 / xgear.F1Towers が読む）
+                 "f1_cc_routes.txt",  # 🔴 v199 §3: 実機リグ xgear.F1RouteWalk の経路（tools/f1_cc_layout.py の生成物）
                  "evo_models.txt",  # 🔴 v173: EVO 候補の登録簿（チェンジボタンが読む）
                  # 🔴 v181: モデルの**出所台帳**（INSPECT が「何を見ているか」を出す）。
                  #   登録簿から `tools/xgear_model_provenance.py` が作り直す生成物。

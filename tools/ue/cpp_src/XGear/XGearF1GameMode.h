@@ -511,6 +511,50 @@ private:
 	// 🔴 v198 §2: F-1 の尖塔の頂上に飾りの RELIC（data/f1_landmarks.txt の行数ぶん）
 	void PlaceF1Towers();
 	int32 F1TowersPlaced = 0;
+	void LogF1Routes();         // 🔴 v199 §3: 環の開口の実トレース census（[F1-ROUTE]・glb 解析と独立な 2 本目）
+	// 🔴 v199 §3: 尖塔 RELIC の静止の実測（配置直後と 5s 後の姿勢を外から比べる）
+	void TickTowerMotion();
+	TArray<TWeakObjectPtr<class AXGearRelic>> TowerRelics;
+	TArray<FTransform> TowerPose0;
+	float TowerMotionT0 = -1.f;
+	bool bTowerMotionDone = false;
+	void LogF1TowerLOS();       // 🔴 v199 §3 census: 全尖塔の見通し（xgear.F1TowerLOS）
+	void TickTowerShot();       // 🔴 v199 §3 リグ: RELIC の見えを撮る（xgear.F1TowerShot）
+	int32 TowerShotIdx = -1;
+	bool bTowerShotDone = false;
+	TWeakObjectPtr<class ACameraActor> TowerCam;
+	// 🔴 v199 §3: 実機で経路を走らせる（xgear.F1RouteWalk / data/f1_cc_routes.txt）
+	struct FRouteWalk { FString Name; bool bExpectPass = true; bool bProbe = false; TArray<FVector2D> Pts; };
+	void TickRouteWalk(float Dt);
+	TArray<FRouteWalk> RouteWalks;
+	int32 RouteState = 0, RouteIdx = 0, RouteWp = 1, RouteOkPass = 0, RouteNPass = 0, RouteOkStop = 0, RouteNStop = 0;
+	float RouteT = 0.f, RouteWait = 0.f, RouteDist = 0.f, RouteSlowT = 0.f, RouteMaxZ = -1e9f, RouteMinZ = 1e9f, RouteStillT = 0.f, RouteWaitLogT = -100.f;
+	FVector RouteLast = FVector::ZeroVector, RouteStillAt = FVector::ZeroVector;
+	// 🔴 v199 §1 リグ: 同一条件の衝突（段 1/2/3 生存/3 RELIC）+ 壁際 + 縁 + 自機が被弾（人間の経路）
+	static constexpr int32 KnockTrials = 9;
+	void TickKnockRig(float Dt);
+	int32 KnockTrial = -1, KnockPhase = 0;
+	float KnockTrialT = 0.f, KnockStartT = 0.f, KnockWaitLogT = -100.f;
+	TWeakObjectPtr<class AXGearPawn> KnockBot;      // 敗者役 / 打撃役の bot（全試行で同じ）
+	TWeakObjectPtr<class AXGearPawn> KnockHit, KnockVic;
+	bool bKnockSpotReady = false;
+	FVector KnockSpot = FVector::ZeroVector, KnockSpotDir = FVector::ForwardVector;
+	FVector KnockPos0 = FVector::ZeroVector, KnockDir = FVector::ForwardVector;
+	float KnockFaceYaw = 0.f;
+	int32 KnockSetupStep = 0;
+	bool bKnockHumanVic = false;
+	FVector KnockVicAt = FVector::ZeroVector, KnockHitAt = FVector::ZeroVector;
+	float KnockGiven[KnockTrials] = {}, KnockBase[KnockTrials] = {}, KnockWallAt[KnockTrials] = {}, KnockDisp[KnockTrials] = {};
+	float KnockV[KnockTrials][5] = {};              // 直後 / 0.5s / 1s / 2s / 3s の |v|
+	float KnockBelow1[KnockTrials] = {};            // |v| < 1m/s になるまでの秒（-1 = 3s では届かず）
+	int32 KnockStage[KnockTrials] = {}, KnockGuard[KnockTrials] = {}, KnockBoard[KnockTrials] = {}, KnockDone[KnockTrials] = {};
+	int32 KnockSample = 0, KnockFell0 = 0;
+	// 🔴 v199 §2 リグ: Shift ブーストを満タンから枯渇まで計時（段 1 / 2 / 3 自機 + 段 3 bot）
+	void TickBoostRig(float Dt);
+	int32 BoostTrial = -1;
+	float BoostT0 = -1.f, BoostWaitT = 0.f;
+	float BoostDur[4] = {-1.f, -1.f, -1.f, -1.f};
+	TWeakObjectPtr<class AXGearPawn> BoostPawn;
 	bool  bPracSetupDone = false;
 	float PracGaitT = 0.f;
 	float PracPrevYaw = 0.f;
