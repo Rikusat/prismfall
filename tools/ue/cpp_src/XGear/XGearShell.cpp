@@ -679,6 +679,11 @@ void AXGearShell::EnsureTitleLid()
 		// 🔴 案 C の仰角。88°（ほぼ真上 = v56 の蓋のみ構図）から 34° へ。
 		GEngine->Exec(GetWorld(), TEXT("xgear.CamPitch 34"));
 	}
+	// 🔴 v200 §2: 案 C の構図はチェイスカメラの v10 の組（アーム 3.2 / 高さ 0.5 / Lift 8.5）の上に載っている。試合の候補から切り離す
+	{
+		extern int32 GXGearCamShellPreset;
+		GXGearCamShellPreset = 0;
+	}
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[FEAT] v56 タイトル背景: 王の蓋を建てて真下から見上げる（案 %d / 青幕なし）"),
 	       XGearLidPresetNow());
@@ -709,6 +714,10 @@ void AXGearShell::DropTitleLid()
 	if (GEngine)
 	{
 		GEngine->Exec(GetWorld(), TEXT("xgear.CamPitch -999"));   // 撮影上書きを解除
+	}
+	{
+		extern int32 GXGearCamShellPreset;
+		GXGearCamShellPreset = -1;   // 🔴 v200 §2: 試合の候補へ戻す
 	}
 }
 
@@ -823,7 +832,12 @@ void AXGearShell::EnterState(EXGearShellState S)
 		if (GEngine)
 		{
 			GEngine->Exec(GetWorld(), TEXT("xgear.CamPitch -6"));
-			GEngine->Exec(GetWorld(), TEXT("xgear.CamPreset 0"));
+		}
+		{
+			// 🔴 v200 §2: v181 は `xgear.CamPreset 0` を Exec して戻していなかった = 既定が 0 でなくなると
+			//   INSPECT → TITLE → 試合で候補が 0 のまま漏れる。cvar を書き換えず、INSPECT の間だけ固定する
+			extern int32 GXGearCamShellPreset;
+			GXGearCamShellPreset = 0;
 		}
 		if (APlayerController* IPC = GetWorld()->GetFirstPlayerController())
 		{
@@ -846,7 +860,14 @@ void AXGearShell::ExitState(EXGearShellState S)
 {
 	// v123: 確認部屋を出たら、タイトルの作法どおり凍結へ戻す（EnterState(Title) が再度掛ける）
 	if (S == EXGearShellState::Practice) { SetPawnsFrozen(true); }
-	if (S == EXGearShellState::Inspect) { SetPawnsFrozen(true); }   // 🔴 v181
+	if (S == EXGearShellState::Inspect)
+	{
+		SetPawnsFrozen(true);   // 🔴 v181
+		// 🔴 v200 §2: INSPECT の構図（-6° / v10 の組）を外へ持ち出さない。TITLE へ戻るなら EnsureTitleLid が掛け直す
+		extern int32 GXGearCamShellPreset;
+		GXGearCamShellPreset = -1;
+		if (GEngine) { GEngine->Exec(GetWorld(), TEXT("xgear.CamPitch -999")); }
+	}
 	if (S == EXGearShellState::Lobby)
 	{
 		if (XGearSession().IsSearching())

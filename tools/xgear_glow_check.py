@@ -54,6 +54,52 @@ ASPECT_HI = 2.5
 HUD_PAD = 2           # 矩形の外周に足す余白[px]（文字のアンチエイリアス）
 HUD_RECTS = None      # None = 未解決 / [] = HUD 無し / [(x, y, w, h), ...] px
 DOWNSCALE = 4         # 連結成分探索は縮小して高速化（塊の大きさ判定には十分）
+# 🔴 v200 §3: 自機の発光部は「世界の発光体」ではない。カメラが寄ると（アーム 3.2 → 1.9m / 停止時に幅 62%）
+#   翼の塊が閾値（面積 0.04%）を超えて球と読まれる（A_f2_c3 t=60: 翼の 40x24px を 🔴。v10 では 0 件）。
+#   除外は固定の帯ではなく [CAM] の射影の箱で行う（docs/56 §5.53 = 帯は世界の光も消す）。--no-self-exclude で外す。
+SELF_CAMS = None      # None = 除外しない / [CAM] 行のリスト
+SELF_MARGIN = 3.0     # 箱の外周に足す余白[画面 %]
+SELF_WIDEN = 1.25     # 手前の翼は遠近で箱より広く写る（差し渡しは自機の中心の奥行で測っている）
+
+
+def self_box(path):
+    """この枚の自機の箱（px）。[CAM] が無ければ None。"""
+    if not SELF_CAMS:
+        return None
+    from xgear_cam_measure import RE_SHOT
+    from PIL import Image
+    m = RE_SHOT.search(os.path.basename(path))
+    if not m:
+        return None
+    t = float(m.group(2))
+    best = None
+    for c in SELF_CAMS:            # 同じ差なら後の行（部屋はマップごとに t が巻き戻る）
+        if best is None or abs(c["t"] - t) <= abs(best["t"] - t):
+            best = c
+    W, H = Image.open(path).size
+    half = best["width"] * SELF_WIDEN / 2.0 + SELF_MARGIN
+    top = min(best["far"], best["cy"]) - SELF_MARGIN
+    bot = max(best["near"], best["cy"]) + SELF_MARGIN
+    return ((best["cx"] - half) / 100.0 * W, top / 100.0 * H, (best["cx"] + half) / 100.0 * W, bot / 100.0 * H)
+
+
+def drop_self(path, blobs, tag):
+    """塊の中心が自機の箱の中なら数えない。消した数は必ず出す（黙って甘くしない）。"""
+    box = self_box(path)
+    if box is None or not blobs:
+        return blobs
+    keep, n = [], 0
+    for b in blobs:
+        x0, y0, x1, y1 = b["box"]
+        cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+        if box[0] <= cx <= box[2] and box[1] <= cy <= box[3]:
+            n += 1
+        else:
+            keep.append(b)
+    if n:
+        print("[%s] %s ⚪ 自機の箱の中 %d 個は対象外（[CAM] の射影 / --no-self-exclude で数える）"
+              % (tag, os.path.basename(path), n))
+    return keep
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from xgear_hudrect import DEF_LOG as HUD_LOG, read_hud_rects, describe as hud_describe, mask as hud_mask_of  # noqa: E402
@@ -183,7 +229,7 @@ def sphere_blobs(path):
 
 
 def check_spheres(path):
-    bad = sphere_blobs(path)
+    bad = drop_self(path, sphere_blobs(path), "GLOW-SPH")
     if not bad:
         print("[GLOW-SPH] %s ✅ 球として読める地上輝点 0（docs/13 §20）" % os.path.basename(path))
         return True
@@ -266,6 +312,7 @@ def disc_blobs(path):
 def check_discs(path):
     """戻り値 = (ok, judged)。judged=0 は「判定できなかった」= 分母に数えない（C-44）。"""
     bad, n_seen = disc_blobs(path)
+    bad = drop_self(path, bad, "GLOW-DISC")
     if not bad:
         # 🔴 docs/56 類型D（空振りの合格）: 「不在が正」の法でも、**対象が一つも写っていない構図**の ✅ は
         #    証拠にならない。走査した発光塊の数を必ず併記し、0 なら ⚠ を出す（合格の体裁にしない）。
@@ -464,7 +511,7 @@ def ball_blobs(path):
 
 def check_ball(path):
     """戻り値 = (ok, judged)。候補 0 は「判定できなかった」= 分母に数えない（C-44）。"""
-    blobs = ball_blobs(path)
+    blobs = drop_self(path, ball_blobs(path), "GLOW-BALL")
     if not blobs:
         print("[GLOW-BALL] %s ⚠ 判定不能（候補 0 = %dpx 級の明塊が写っていない構図）"
               % (os.path.basename(path), BALL_MIN_W))
@@ -502,10 +549,17 @@ def main():
                     help="v62-16 宿題B: **無地の球**ゼロ判定（円形×充填×内部エッジ密度 = 白飛び未満の穴を塞ぐ）")
     # 🔴 v195 §1: HUD の除外矩形は [HUD-RECT]（ログ）から。無ければ停止。合成画像は --no-hud を明示。
     ap.add_argument("--log", default=HUD_LOG, help="v195: [HUD-RECT] を読む UE ログ")
+    ap.add_argument("--no-self-exclude", action="store_true",
+                    help="v200: 自機の射影の箱の中も数える（既定 = [CAM] があれば除外）")
     ap.add_argument("--no-hud", action="store_true",
                     help="v195: HUD 除外なし（合成画像の自己検査専用。実写に使わない）")
     a = ap.parse_args()
-    global HUD_RECTS
+    global HUD_RECTS, SELF_CAMS
+    if not a.no_self_exclude and os.path.exists(a.log):
+        from xgear_cam_measure import parse_cam
+        SELF_CAMS = parse_cam(a.log)
+        if not SELF_CAMS:
+            print("[GLOW] ⚪ [CAM] 行なし = 自機の箱は除外しない（v199 以前のログ）")
     if a.no_hud:
         HUD_RECTS = []
         print("[GLOW] HUD 除外なし（--no-hud = 合成画像の自己検査。実写では使わない）")

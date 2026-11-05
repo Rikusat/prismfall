@@ -271,18 +271,14 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float HND_SpeedLossWin = 0.05f;
 	constexpr float HND_SpeedLossLose = 0.15f;
 	// カメラ（docs/18 §8。v8: 動画準拠に微調整 = docs/21 §3a G-10 — 機体を画面下 1/3・地平線を見せる）
-	constexpr float CAM_ArmLenM = 7.0f;   // v8: 6.5 → 7.0
-	constexpr float CAM_ArmEvo = 0.25f;
-	constexpr float CAM_HeightM = 2.1f;   // v8: 2.4 → 2.1（低め後方）
-	constexpr float CAM_Pitch = -11.f;    // v8: −14 → −11（浅く = 世界が映る）
+	// 🔴 v200 §2: 構図の真実源は 1 か所 = 下の CAM_Preset* 表（アーム・高さ・ピッチ・Lift・段のアーム増）。
+	//   v8 の CAM_ArmLenM 7.0 / CAM_HeightM 2.1 / CAM_Pitch −11 と CAM_LookMax / CAM_RecenterDelay / CAM_RecenterRate は
+	//   **どのコードからも読まれていなかった**（v9.2 以降）= 値を読むと v8 のカメラに見える偽の真実源なので消した。
 	constexpr float CAM_LagPos = 0.12f;
 	constexpr float CAM_LagRot = 0.20f;
 	constexpr float CAM_FovMin = 85.f;
 	constexpr float CAM_FovMax = 100.f;
 	constexpr float CAM_FovDash = 8.f;
-	constexpr float CAM_LookMax = 60.f;
-	constexpr float CAM_RecenterDelay = 0.8f;
-	constexpr float CAM_RecenterRate = 240.f;
 	constexpr float CAM_VulnArmMul = 0.85f;
 	constexpr float CAM_ProbeR = 0.3f;
 	constexpr float CAM_DriftBlend = 0.40f;      // ドリフト中の速度方向ブレンド
@@ -1087,11 +1083,17 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// ---- v38 §2 カメラ候補（docs/38 §2 = 上空が見えるアングル。xgear.CamPreset で切替・A/B 実写）----
 	//   🔴 preset 0 = **v10 確定（Ric「100点」）を完全不変**で保持（既定）。1/2 が上方視界を広げる候補。
 	//   各候補は基底ピッチ・高さ・アーム長・ScreenLift を組で持つ（走行の距離感を壊さない範囲で較正）。
-	constexpr int32 CAM_PresetCount = 3;
-	constexpr float CAM_PresetPitch[CAM_PresetCount]  = { CAM_V10Pitch, 2.5f, 4.0f };
-	constexpr float CAM_PresetHeightM[CAM_PresetCount] = { CAM_V10HeightM, 0.85f, 1.15f };
-	constexpr float CAM_PresetArmM[CAM_PresetCount]   = { CAM_V10ArmLenM, 3.3f, 3.6f };
-	constexpr float CAM_PresetLift[CAM_PresetCount]   = { CAM_V10ScreenLift, 6.5f, 5.0f };
+	//   🔴 v200 §2（Ric v199 実走「アングルや TPS 視点の位置がおかしい」/ 目標 = concept/ref/hud_prismfall_ref.png）:
+	//      3 = 理想画の構図（地平線 38% / 自機の幅 47% / 自機の中心 69%）を**入力なしの巡航**で読む候補 = 既定。
+	//      0 = v10（Ric「100点」）を**完全不変**で保持 = 陰性対照であり戻す CFG（xgear.CamPreset 0）。
+	//      ArmEvo = 段ごとのアーム増。v171 EVOFLAT で機体が段で育たなくなった後も 0.25 が残り、機体が段で**小さく**見えていた。
+	constexpr int32 CAM_PresetCount = 4;
+	constexpr int32 CAM_PresetDefault = 3;
+	constexpr float CAM_PresetPitch[CAM_PresetCount]  = { CAM_V10Pitch, 2.5f, 4.0f, -8.0f };
+	constexpr float CAM_PresetHeightM[CAM_PresetCount] = { CAM_V10HeightM, 0.85f, 1.15f, -0.25f };
+	constexpr float CAM_PresetArmM[CAM_PresetCount]   = { CAM_V10ArmLenM, 3.3f, 3.6f, 1.9f };
+	constexpr float CAM_PresetLift[CAM_PresetCount]   = { CAM_V10ScreenLift, 6.5f, 5.0f, 0.f };
+	constexpr float CAM_PresetArmEvo[CAM_PresetCount] = { 0.25f, 0.25f, 0.25f, 0.f };
 
 	// ---- v10 タスク2: 前照灯（光量で進行方向を示す。HUD 矢印は使わない = Ric 指示）
 	constexpr float HL_RangeM      = 100.f;  // v10.1: 80 → 100（Ric「光量まだ上げて」= +50% 起点）

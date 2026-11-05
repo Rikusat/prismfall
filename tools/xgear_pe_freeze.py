@@ -117,7 +117,7 @@ def main():
         #   → 基準に撮影コマンドを書き、検査時に必ず表示する。
         CAP = ("py -3 tools/xgear_ready.py --skip-content --practice --nomenu --lookdev "
                "--lookdev-sec 32 --shots \"20\" "
-               "--exec-extra \"xgear.AutoPilot 0, xgear.PracticeT 295, xgear.PracTest 3\"")
+               "--exec-extra \"xgear.AutoPilot 0, xgear.IdleFwd 0, xgear.PracticeT 295, xgear.PracTest 3\"")   # 🔴 v200: 前進を止める（候補 3 は同じ枚の平均が 14〜30 と揺れる = 床が閾値を超える。止めれば 18.5〜21.7）
         meta = {"settings": cur, "capture_cmd": CAP, "shots": {}}
         for s in shots:
             b = os.path.basename(s)

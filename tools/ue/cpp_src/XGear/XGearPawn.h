@@ -319,6 +319,13 @@ public:
 	bool ApplyEvoModel(const FString& FileName, const FString& Color);
 	// 🔴 v197 §1 census: 入室直後のカメラ（pitch / 自機との距離 / どの経路か）を名指しで出す
 	void LogPracticeCamera(const TCHAR* Why) const;
+	// 🔴 v200 §3 計器: 画面の上の構図（地平線・自機の幅・自機の中心）を毎秒 1 行で出す
+	void LogCamFrame() const;
+	float CamLogT = 0.f;
+	bool bCamBlinkHidden = false;
+	bool bCamChaseStarted = false;
+	float CamDbgRift = 0.f, CamDbgLid = 0.f, CamDbgKing = 0.f, CamDbgLift = 0.f;
+	int32 CamDbgPreset = -1;   // 実際に使った候補（-1 = チェイスカメラが一度も走っていない）
 	// 🔴 v197 §1b census: [STALL] = 全機体の「走ろうとして動けない」テレメトリ（v49 の [STEP] は自機のみ）
 	float  StallT = 0.f;          // 遅い + スロットルあり の連続秒
 	bool   bStallOpen = false;    // エピソード中

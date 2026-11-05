@@ -229,6 +229,25 @@ def v_boot(lines):
                        r' / EvoFlatProbe=(\d+) / RelicDecorMotion=(\d+)', cfg[-1]) if cfg else None
         evo += ((' / EvoKnock=%s/%s/%s（上限 %sm/s・壁 %sm）/ EvoBoostSec=%s/%s/%s / EvoFlatProbe=%s / RelicDecorMotion=%s' % mk.groups())
                 if mk else ' / 🔴 v199 の CFG が読めない')
+        # 🔴 v200 §2: カメラの実値（BeginPlay = コンパイル既定 + ini）と、走り出した後の実値（-ExecCmds の後）を併記する。
+        #   食い違えば、ハーネスの上書きが製品の値を隠している（v194 の CamPitch 型 / docs/56 §5.53）。
+        cc = [l for l in lines if '[CAM-CFG]' in l]
+        mcc = re.search(r'CamPreset=(\d+) / arm=([\d.]+)m / 高さ=(-?[\d.]+)m / 腕=(-?[\d.]+)度 / Lift=(-?[\d.]+)度 / 視線=(-?[\d.]+)度'
+                        r' / ArmEvo=([\d.]+) / FOV=(\d+)-(\d+)\+(\d+) / lag=([\d.]+)-([\d.]+) / CamPitch=(-?\d+)', cc[-1]) if cc else None
+        cam_s = ' / [CAM] 🔴 CAM-CFG 行なし'
+        if mcc:
+            g = mcc.groups()
+            cam_s = (' / [CAM] preset=%s arm=%sm 高さ=%sm 腕=%s° Lift=%s° 視線=%s° ArmEvo=%s FOV=%s-%s+%s lag=%s/%s CamPitch=%s'
+                     % g)
+            cam_rows = [l for l in lines if '[CAM] t=' in l]
+            mr1 = re.search(r'preset=(\d) .*視線=(-?[\d.]+) .*CamPitch=(-?\d+)', cam_rows[-1]) if cam_rows else None
+            if not mr1:
+                cam_s += ' / 🔴 走行中の [CAM] 行なし'
+            elif mr1.group(1) != g[0] or mr1.group(3) != g[12]:
+                cam_s += ' / 🔴 **走行中は preset=%s CamPitch=%s = 起動後に上書きされた**' % (mr1.group(1), mr1.group(3))
+            else:
+                cam_s += ' / 走行中も同じ（上書きなし）'
+        evo += cam_s
         hud = ('🔴 HUD-CFG 行なし（起動直後の値を読めていない）' if not cfg
                else ('HudLegacy=%s / StartRiftCam=%s / StartHoldSec=%s%s（起動直後の実値）'
                      % (mh.group(1), mc.group(1) if mc else '?', ms.group(1) if ms else '?', evo) if mh
@@ -310,7 +329,7 @@ GATES = [
     # 🔴 v141 §3: **筆頭行 = 起動する**。これが無い表は分母が間違っている。
     # 🔴 v195 §1(a): [HUD-CFG]（UE ログ）も拾い、起動行に HudLegacy の実値を併記する
     dict(key='boot', title='🔴 起動する（筆頭）',
-         find=r'\[READY|\[HUD-CFG\]|\[START-HOLD\]|\[PRAC-STAGE\]|\[PRAC-LIGHT\]|\[PRAC-CAM\]',
+         find=r'\[READY|\[HUD-CFG\]|\[CAM-CFG\]|\[CAM\] t=|\[START-HOLD\]|\[PRAC-STAGE\]|\[PRAC-LIGHT\]|\[PRAC-CAM\]',
          verdict=v_boot),
     dict(key='gearaxis', title='機体の円盤軸', find=r'\[GEARAXIS\]',
          verdict=v_allpass, floor='gearaxis.tilt'),

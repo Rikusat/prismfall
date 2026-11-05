@@ -1253,6 +1253,8 @@ void AXGearF1GameMode::BeginPlay()
 		       GXGearRelic, GXGearRelicRespawnSec, GXGearF1Towers, GXGearEvoGlowMul,
 		       GXGearEvoKnock1, GXGearEvoKnock2, GXGearEvoKnock3, GXGearKnockCapMps, GXGearKnockWallProbeM,
 		       GXGearEvoBoostSec1, GXGearEvoBoostSec2, GXGearEvoBoostSec3, GXGearEvoFlatProbe, GXGearRelicDecorMotion);
+		extern void XGearLogCamCfg();
+		XGearLogCamCfg();   // 🔴 v200 §2: カメラの実値も同じ時点で起動行へ
 	}
 	// ══════ 🔴 v197 §1b census: F-1 の走行面（実トレース・glb 解析と独立な 2 本目）══════
 	{

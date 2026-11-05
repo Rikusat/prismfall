@@ -17,7 +17,8 @@ v54・v55 で 2 版続けて「検査は通ったのに実機で壊れていた�
 -------------
 部屋には**ボタン列**が増えているので、画面下の HUD 帯を含めたまま比べると
 「ライティングの差」ではなく「UI の差」を測ってしまう（docs/56 §3-A = 別の駆動源）。
-→ 画面の**上側 55%**（空と遠景 = ライティングがいちばん効く帯）だけを比べる。
+→ 画面の**上側**（空と遠景 = ライティングがいちばん効く帯）だけを比べる。
+🔴 v200: 地平線が 61% → 38% へ動いたので帯を 55% → 35% へ。55% のままだと走路の縁の発光（近いと太い）を拾い、構図の差を明るさの差と読む（docs/77 §3.4）。
 
 使い方:
     py -3 tools/xgear_practice_light.py --match match_t8.png --room room_t8.png \
@@ -87,7 +88,7 @@ def read_png_rgb(path):
     return w, h, nch, bytes(out)
 
 
-def luma_stats(path, top_frac=0.55):
+def luma_stats(path, top_frac=0.35):
     """上側 top_frac の平均輝度と、明部（上位 1%）の平均を返す。"""
     w, h, nch, px = read_png_rgb(path)
     rows = max(1, int(h * top_frac))
@@ -113,6 +114,7 @@ def main():
     ap.add_argument('--room', required=True, help='確認部屋の実写（同じ構図・同じ時刻）')
     ap.add_argument('--control', default='', help='🔴 陰性対照 = 時刻を進めた部屋の実写')
     ap.add_argument('--tol', type=float, default=3.0, help='一致とみなす平均輝度の差（0-255）')
+    ap.add_argument('--top', type=float, default=0.35, help='v200: 比べる帯（画面の上から。地平線より上に置く）')
     a = ap.parse_args()
 
     for p in (a.match, a.room):
@@ -120,8 +122,8 @@ def main():
             print('🔴 実写が無い: %s' % p)
             return 2
 
-    M = luma_stats(a.match)
-    R = luma_stats(a.room)
+    M = luma_stats(a.match, a.top)
+    R = luma_stats(a.room, a.top)
     if (M['w'], M['h']) != (R['w'], R['h']):
         print('🔴 解像度が違う（%dx%d vs %dx%d）= 構図が揃っていない'
               % (M['w'], M['h'], R['w'], R['h']))
@@ -129,7 +131,7 @@ def main():
 
     d = abs(M['mean'] - R['mean'])
     dhi = abs(M['hi'] - R['hi'])
-    print('[PRACLIGHT] 画面上側 55%% / 標本 %d 画素（HUD は除外 = UI の差を輝度の差と読まない）'
+    print('[PRACLIGHT] 画面上側 %d%%' % int(a.top * 100) + ' / 標本 %d 画素（HUD は除外 = UI の差を輝度の差と読まない）'
           % M['n'])
     print('[PRACLIGHT] 試合  平均 %.2f ｜ 中央 %.2f ｜ 明部 %.2f' % (M['mean'], M['median'], M['hi']))
     print('[PRACLIGHT] 部屋  平均 %.2f ｜ 中央 %.2f ｜ 明部 %.2f' % (R['mean'], R['median'], R['hi']))
@@ -149,7 +151,7 @@ def main():
         if not os.path.exists(a.control):
             print('🔴 陰性対照の実写が無い: %s' % a.control)
             return 2
-        C = luma_stats(a.control)
+        C = luma_stats(a.control, a.top)
         dc = abs(M['mean'] - C['mean'])
         print('[PRACLIGHT] 陰性対照（時刻を進めた部屋）平均 %.2f ｜ 試合との差 **%.2f**'
               % (C['mean'], dc))
