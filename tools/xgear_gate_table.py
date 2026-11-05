@@ -429,6 +429,7 @@ def main():
     # 🔴 v194 §3（C-70）: 色距離は**人判定**。機械の合否にしない（8 回壊れた / §5.83b）。
     #   ゲートの種別に 3 値目を持たせる: 決定論的 / 間欠的 / 致命的 / **人判定（INSPECT）**
     KINDS = {'boot': '致命的', 'nan': '致命的', 'gearaxis': '決定論的', 'evorule': '決定論的',
+             'evoflat': '決定論的', 'evoboost': '決定論的',   # 🔴 v199 §2: 定数と関数の値 = 毎回同じ
              'colordist': '人判定(INSPECT)',
              'perfw': '間欠的', 'prac_bar': '決定論的', 'prac_fire': '間欠的',
              'tree': '決定論的', 'scalefail': '決定論的'}

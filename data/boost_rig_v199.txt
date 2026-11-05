@@ -1,0 +1,24 @@
+# 既定
+[EVO-BOOST] 🔴 ブースト持続 = 段（満タン 100 → 枯渇・式 EnergyMax / xgear.EvoBoostSec[段] = 消費/s・走りと同じ BoostDrainPerSec）: 段1 **8.33s**（12.00/s）/ 段2 **11.11s**（9.00/s）/ 段3 **15.28s**（6.55/s）｜ 段差 ✅ あり（1 < 2 < 3）
+[EVO-BOOST-RIG] 開始 t=15s: Shift ブーストを満タンから枯渇まで計時（段1 / 段2 / 段3 = 自機・V2 経路 / 段3 = bot・legacy 経路）
+[EVO-BOOST-RIG] 試行 1 自機 段1: XGearPawn_0 段 1 ｜ Energy 100 → 充填開始（設計 8.33s = EnergyMax / 12.00/s）
+[EVO-BOOST-RIG] 試行 1 自機 段1: 満タン→枯渇 **8.34s**（設計 8.33s・差 +0.00s）｜ 段 1 ｜ V2 経路
+[EVO-BOOST-RIG] 試行 2 自機 段2: XGearPawn_0 段 2 ｜ Energy 100 → 充填開始（設計 11.11s = EnergyMax / 9.00/s）
+[EVO-BOOST-RIG] 試行 2 自機 段2: 満タン→枯渇 **11.21s**（設計 11.11s・差 +0.10s）｜ 段 2 ｜ V2 経路
+[EVO-BOOST-RIG] 試行 3 自機 段3: XGearPawn_0 段 3 ｜ Energy 100 → 充填開始（設計 15.28s = EnergyMax / 6.55/s）
+[EVO-BOOST-RIG] 試行 3 自機 段3: 満タン→枯渇 **15.28s**（設計 15.28s・差 +0.00s）｜ 段 3 ｜ V2 経路
+[EVO-BOOST-RIG] 試行 4 bot 段3: XGearPawn_8 段 3 ｜ Energy 100 → 充填開始（設計 15.28s = EnergyMax / 6.55/s）
+[EVO-BOOST-RIG] 試行 4 bot 段3: 満タン→枯渇 **15.28s**（設計 15.28s・差 -0.00s）｜ 段 3 ｜ legacy 経路
+[EVO-BOOST-RIG] 集計: 段1 **8.34s** / 段2 **11.21s** / 段3 **15.28s**（自機）/ 段3 bot **15.28s** ｜ 単調 ✅ ｜ 設計との差 max 0.10s ｜ bot=自機 ✅
+# 指示どおり（xgear.EvoBoostSec1 3 / 2 4 / 3 5.5）
+[EVO-BOOST] 🔴 ブースト持続 = 段（満タン 100 → 枯渇・式 EnergyMax / xgear.EvoBoostSec[段] = 消費/s・走りと同じ BoostDrainPerSec）: 段1 **3.00s**（33.33/s）/ 段2 **4.00s**（25.00/s）/ 段3 **5.50s**（18.18/s）｜ 段差 ✅ あり（1 < 2 < 3）
+[EVO-BOOST-RIG] 開始 t=15s: Shift ブーストを満タンから枯渇まで計時（段1 / 段2 / 段3 = 自機・V2 経路 / 段3 = bot・legacy 経路）
+[EVO-BOOST-RIG] 試行 1 自機 段1: XGearPawn_0 段 1 ｜ Energy 100 → 充填開始（設計 3.00s = EnergyMax / 33.33/s）
+[EVO-BOOST-RIG] 試行 1 自機 段1: 満タン→枯渇 **3.01s**（設計 3.00s・差 +0.01s）｜ 段 1 ｜ V2 経路
+[EVO-BOOST-RIG] 試行 2 自機 段2: XGearPawn_0 段 2 ｜ Energy 100 → 充填開始（設計 4.00s = EnergyMax / 25.00/s）
+[EVO-BOOST-RIG] 試行 2 自機 段2: 満タン→枯渇 **4.01s**（設計 4.00s・差 +0.01s）｜ 段 2 ｜ V2 経路
+[EVO-BOOST-RIG] 試行 3 自機 段3: XGearPawn_0 段 3 ｜ Energy 100 → 充填開始（設計 5.50s = EnergyMax / 18.18/s）
+[EVO-BOOST-RIG] 試行 3 自機 段3: 満タン→枯渇 **5.50s**（設計 5.50s・差 +0.00s）｜ 段 3 ｜ V2 経路
+[EVO-BOOST-RIG] 試行 4 bot 段3: XGearPawn_8 段 3 ｜ Energy 100 → 充填開始（設計 5.50s = EnergyMax / 18.18/s）
+[EVO-BOOST-RIG] 試行 4 bot 段3: 満タン→枯渇 **5.50s**（設計 5.50s・差 -0.00s）｜ 段 3 ｜ legacy 経路
+[EVO-BOOST-RIG] 集計: 段1 **3.01s** / 段2 **4.01s** / 段3 **5.50s**（自機）/ 段3 bot **5.50s** ｜ 単調 ✅ ｜ 設計との差 max 0.01s ｜ bot=自機 ✅
