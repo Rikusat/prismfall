@@ -27,7 +27,11 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
+#include "MaterialCachedData.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "UObject/UObjectIterator.h"
@@ -106,6 +110,10 @@ static FAutoConsoleVariableRef CVarXGearLookExpBias(
 static float GXGearLookGamma = -1.f;
 static FAutoConsoleVariableRef CVarXGearLookGamma(
 	TEXT("xgear.LookGamma"), GXGearLookGamma, TEXT("v201: ColorGamma 一様（-1 = 版の表 / 1 = 等倍）。xgear.Gamma（明度ノブ）が立っている間は譲る"));
+static float GXGearLookRoughFloor = -1.f;
+static FAutoConsoleVariableRef CVarXGearLookRoughFloor(
+	TEXT("xgear.LookRoughFloor"), GXGearLookRoughFloor,
+	TEXT("v201 ③: 材質の roughness の床 0〜1（-1 = 版の表 = 0.35 / 0 = 変更前）。roughness' = 床 + (1 − 床) × roughness。MPC_XGearLook.RoughnessFloor へ書く"));
 static int32 GXGearLookCensus = 0;
 static FAutoConsoleVariableRef CVarXGearLookCensus(
 	TEXT("xgear.LookCensus"), GXGearLookCensus, TEXT("v201: 1 = 光源の census をもう一度出す"));
@@ -225,8 +233,128 @@ namespace
 		}
 	}
 
+	// ══ ③ 材質の roughness の床（MPC_XGearLook.RoughnessFloor）══
+	TWeakObjectPtr<UMaterialParameterCollection> GRoughMPC;
+	TWeakObjectPtr<UWorld> GRoughWorld;
+	float GRoughApplied = -2.f;   // 最後に書いた値（-2 = まだ）
+	bool GRoughMissLogged = false;
+	bool GRoughOk = false;        // 直近の書き込みが通ったか（[LOOK-CFG] が読む）
+	float EffRoughFloor()
+	{
+		const float V = Eff(GXGearLookRoughFloor, V201::RoughnessFloor);
+		return V >= 0.f ? FMath::Clamp(V, 0.f, 1.f) : 0.f;
+	}
+	UMaterialParameterCollection* RoughMPC()
+	{
+		if (!GRoughMPC.IsValid())
+		{
+			GRoughMPC = LoadObject<UMaterialParameterCollection>(nullptr, V201::RoughnessMPCPath);
+			if (!GRoughMPC.IsValid() && !GRoughMissLogged)
+			{
+				GRoughMissLogged = true;
+				// 🔴 黙って通さない: content（16）が走っていない世界では床は効かない
+				UE_LOG(LogTemp, Error, TEXT("[LOOK-ROUGH] 🔴 %s が無い = 材質の roughness の床は**効いていない**（content の 16_build_look_roughness.py が走っていない）"),
+				       V201::RoughnessMPCPath);
+			}
+		}
+		return GRoughMPC.Get();
+	}
+	void ApplyRoughFloorNow(UWorld* W)
+	{
+		if (!W) { return; }
+		UMaterialParameterCollection* C = RoughMPC();
+		if (!C) { GRoughOk = false; return; }
+		const float V = EffRoughFloor();
+		if (GRoughWorld.Get() == W && FMath::IsNearlyEqual(V, GRoughApplied, 1e-4f)) { return; }
+		UMaterialParameterCollectionInstance* Inst = W->GetParameterCollectionInstance(C);
+		const bool bSet = Inst && Inst->SetScalarParameterValue(FName(V201::RoughnessMPCParam), V);
+		float Back = -1.f;
+		if (Inst) { Inst->GetScalarParameterValue(FName(V201::RoughnessMPCParam), Back); }
+		GRoughOk = bSet && FMath::IsNearlyEqual(Back, V, 1e-4f);
+		UE_LOG(LogTemp, Warning, TEXT("[LOOK-ROUGH] %s map=%s 床 %.2f → %.2f（読み戻し %.2f）｜ cvar %.2f / 版の表 %.2f / 実効 %s"),
+		       GRoughOk ? TEXT("書いた") : TEXT("🔴 書けない（MPC にその名のスカラが無い）"), *W->GetMapName(),
+		       GRoughWorld.Get() == W ? GRoughApplied : -1.f, V, Back, GXGearLookRoughFloor, V201::RoughnessFloor,
+		       XGearLookOn() ? TEXT("v201") : TEXT("変更前"));
+		GRoughWorld = W;
+		GRoughApplied = V;
+	}
+	// 材質が床の MPC を参照して焼かれているか（= Roughness に Lerp が挟まっている証人。名前でなく、焼かれた式の参照で見る）
+	bool MatHasRoughFloor(const UMaterialInterface* MI)
+	{
+		const UMaterial* Base = MI ? MI->GetMaterial() : nullptr;
+		const UMaterialParameterCollection* C = GRoughMPC.Get();
+		if (!Base || !C) { return false; }
+		for (const FMaterialParameterCollectionInfo& Info : Base->GetCachedExpressionData().ParameterCollectionInfos)
+		{
+			if (Info.ParameterCollection == C) { return true; }
+		}
+		return false;
+	}
+	// 🔴 画面に載っている部品が、どのマスター材で描かれているか（床が掛かる材 / 掛からない材を名指す）
+	void LogMatCensus(UWorld* W, const TCHAR* Why)
+	{
+		RoughMPC();
+		struct FM { int32 N = 0; bool bFloor = false; FString Ex; };
+		TMap<FString, FM> Agg;
+		int32 NComp = 0, NFloor = 0;
+		for (TObjectIterator<UMeshComponent> It; It; ++It)
+		{
+			UMeshComponent* MC = *It;
+			if (!MC || MC->GetWorld() != W || !MC->IsRegistered() || !MC->IsVisible() || MC->bHiddenInGame) { continue; }
+			const AActor* O = MC->GetOwner();
+			if (O && O->IsHidden()) { continue; }
+			++NComp;
+			bool bAny = false;
+			for (int32 i = 0; i < MC->GetNumMaterials(); ++i)
+			{
+				const UMaterialInterface* MI = MC->GetMaterial(i);
+				const UMaterial* Base = MI ? MI->GetMaterial() : nullptr;
+				FM& G = Agg.FindOrAdd(Base ? Base->GetName() : FString(TEXT("（材なし）")));
+				++G.N;
+				G.bFloor = MatHasRoughFloor(MI);
+				bAny |= G.bFloor;
+				if (G.Ex.IsEmpty() && O) { G.Ex = O->GetClass()->GetName(); }
+			}
+			if (bAny) { ++NFloor; }
+		}
+		TArray<FString> Keys;
+		Agg.GetKeys(Keys);
+		Keys.Sort([&](const FString& X, const FString& Y) { return Agg[X].N > Agg[Y].N; });
+		FString L;
+		for (int32 i = 0; i < Keys.Num() && i < 24; ++i)
+		{
+			const FM& G = Agg[Keys[i]];
+			L += FString::Printf(TEXT(" ｜ %s ×%d %s（例 %s）"), *Keys[i], G.N, G.bFloor ? TEXT("床あり") : TEXT("床なし"), *G.Ex);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[LOOK-MAT] %s map=%s 見えている部品 %d（うち床の掛かる材を載せた部品 %d）/ マスター材 %d 種（スロット数の多い順）%s"),
+		       Why, *W->GetMapName(), NComp, NFloor, Keys.Num(), *L);
+	}
+	// 被写体 1 体の材（リグ用）
+	FString SubjectMats(const AActor* A)
+	{
+		FString L;
+		if (!A) { return TEXT("（居ない）"); }
+		TInlineComponentArray<UMeshComponent*> Meshes;
+		A->GetComponents(Meshes);
+		int32 NShown = 0;
+		for (UMeshComponent* MC : Meshes)
+		{
+			if (!MC || !MC->IsVisible() || MC->bHiddenInGame || !MC->IsRegistered() || MC->Bounds.SphereRadius > 2000.f) { continue; }
+			for (int32 i = 0; i < MC->GetNumMaterials() && NShown < 6; ++i)
+			{
+				const UMaterialInterface* MI = MC->GetMaterial(i);
+				const UMaterial* Base = MI ? MI->GetMaterial() : nullptr;
+				L += FString::Printf(TEXT(" [%s#%d %s → 親 %s %s]"), *MC->GetName(), i, MI ? *MI->GetName() : TEXT("（無し）"),
+				                     Base ? *Base->GetName() : TEXT("?"), MatHasRoughFloor(MI) ? TEXT("床あり") : TEXT("床なし"));
+				++NShown;
+			}
+		}
+		return L.IsEmpty() ? FString(TEXT("（見えているメッシュが無い）")) : L;
+	}
+
 	void LogCensus(UWorld* W, const TCHAR* Why)
 	{
+		LogMatCensus(W, Why);
 		struct FAgg { int32 N = 0, NVis = 0, NShadow = 0; double Sum = 0.0, SpecSum = 0.0; float MaxI = 0.f; float SoftMin = 1e9f, SoftMax = 0.f, SrcMin = 1e9f, SrcMax = 0.f; };
 		FAgg A[XGearLook::NumLightClasses];
 		// 🔴 「その他」は類の名前にならない。所有者のクラスで名指す（名前の無い類に係数を掛けない = docs/56）
@@ -401,13 +529,15 @@ namespace
 	auto F0 = [](float V) -> FString { return V < 0.f ? FString(TEXT("触らない")) : FString::Printf(TEXT("%.0f"), V); };
 	auto F1 = [](float V) -> FString { return V < 0.f ? FString(TEXT("触らない")) : FString::Printf(TEXT("%.1f度"), V); };
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[LOOK-CFG] %s LookV=%d（実効 %s%s）/ soft=%s×届く半径 / 太陽soft=%s / SSR=%s / Toe=%s / Slope=%s / ToneCurve=%s / 露出差=%s / 機体発光の基準×%s / TitlePin=%d"),
+	       TEXT("[LOOK-CFG] %s LookV=%d（実効 %s%s）/ soft=%s×届く半径 / 太陽soft=%s / SSR=%s / Toe=%s / Slope=%s / ToneCurve=%s / 露出差=%s / 機体発光の基準×%s / 材質の床=%s / TitlePin=%d"),
 	       Why, GXGearLookV, XGearLookOn() ? TEXT("v201") : TEXT("変更前"), (GXGearLookTitlePin != 0 && GXGearLookPinTitle != 0) ? TEXT(" = TITLE 固定中") : TEXT(""),
 	       *F2(EffSoftAttK()), *F1(EffSunSoft()), *F0(Eff(GXGearLookSSR, V201::SSRIntensity)),
 	       *F2(Eff(GXGearLookFilmToe, V201::FilmToe)), *F2(Eff(GXGearLookFilmSlope, V201::FilmSlope)),
 	       *F2(Eff(GXGearLookToneCurve, V201::ToneCurveAmount)),
 	       EffExpBias() > -900.f ? *FString::Printf(TEXT("%+.2f段"), EffExpBias()) : TEXT("触らない"),
-	       *FString::Printf(TEXT("%.2f（= ×%.1f）"), XGearLook::GearEmissiveMul(), 12.f * XGearLook::GearEmissiveMul()), GXGearLookPinTitle);
+	       *FString::Printf(TEXT("%.2f（= ×%.1f）"), XGearLook::GearEmissiveMul(), 12.f * XGearLook::GearEmissiveMul()),
+	       *FString::Printf(TEXT("%.2f%s"), EffRoughFloor(), GRoughMPC.IsValid() ? (GRoughOk ? TEXT("（MPC へ書いた）") : TEXT("（🔴 MPC へ書けていない）")) : TEXT("（🔴 MPC が無い = 効いていない）")),
+	       GXGearLookPinTitle);
 	}
 
 	bool GLookOnLast = false;
@@ -447,6 +577,7 @@ void XGearLook::TickWorld(UWorld* W, float Dt)
 	{
 		GSpecNextT = Now + 0.1;   // 灯は試合中に増える（PE の前照灯・弾・火花）ので流し続ける。0.5s だと短命の灯が点のまま光る
 		ApplyLightsNow(W);
+		ApplyRoughFloorNow(W);    // ③ 材質の roughness の床（値か世界が変わったときだけ書く）
 		// 寿命の切れた灯を掃除
 		for (auto It = GLightOrig.CreateIterator(); It; ++It)
 		{
@@ -686,6 +817,7 @@ namespace
 		}
 		if (St.bSpecOff && GEngine) { GEngine->Exec(W, TEXT("ShowFlag.Specular 0")); Desc += TEXT(" + ShowFlag.Specular 0"); }
 		ApplyLightsNow(W);
+		ApplyRoughFloorNow(W);
 		return Desc;
 	}
 
@@ -698,6 +830,7 @@ namespace
 		GProbeSaved.Reset();
 		if (St.bSpecOff && GEngine) { GEngine->Exec(W, TEXT("ShowFlag.Specular 1")); }
 		ApplyLightsNow(W);
+		ApplyRoughFloorNow(W);
 	}
 
 	bool GroundAt(UWorld* W, FVector& P)
@@ -986,6 +1119,9 @@ void XGearLook::TickProbe(AXGearF1GameMode* GM, float Dt)
 			};
 			LogRect(TEXT("self"), Me);
 			for (const FSubject& S : P.Subjects) { LogRect(*S.Label, S.Actor.Get()); }
+			// ③ の経路の証人: 被写体がどの材（親のマスター材）で描かれ、その材が床の MPC を参照しているか
+			UE_LOG(LogTemp, Warning, TEXT("[LOOK-SUBJ-MAT] 札=%s label=self%s"), *P.Tag, *SubjectMats(Me));
+			for (const FSubject& S : P.Subjects) { UE_LOG(LogTemp, Warning, TEXT("[LOOK-SUBJ-MAT] 札=%s label=%s%s"), *P.Tag, *S.Label, *SubjectMats(S.Actor.Get())); }
 			FVector CL = FVector::ZeroVector;
 			FRotator CR = FRotator::ZeroRotator;
 			PC->GetPlayerViewPoint(CL, CR);

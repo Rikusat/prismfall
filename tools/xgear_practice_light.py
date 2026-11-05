@@ -25,7 +25,16 @@ v54・v55 で 2 版続けて「検査は通ったのに実機で壊れていた�
 中央値は帯の大半（空と遠景）の値 = 光そのもの: 同じ光 0.07 → 0.28 / 違う光（t=300）4.86 → 6.87（変更前 → 変更後）。
 許容 2.0（data/gate_floors.json の praclight.median）。平均の差も出し続ける（崩れた記録 = docs/77 §3.4）。
 
-使い方:
+🔴 v201 追記: 構図をそろえて撮る（docs/59 C-100）。試合の t=8 の框は、機体の湧く場所と向きで帯の中身が変わる。
+v201 の 2 組目は帯の 52% が開始の裂け目の柱（輝度 < 0.5）で塞がれ、中央値が 0.43 になった（部屋は 9.15）= 光でなく構図を測った。
+→ 撮り方: 試合・部屋・対照とも**同じ場所・同じ向きに置いて**撮る（`xgear.HoldAt`）。試合は `xgear.StartRift 0`（部屋に無い物を框に入れない）。
+    試合 : --nomenu --lookdev-sec 16 --shots 8  --exec-extra "xgear.AutoPilot 0, xgear.GuardianFreeze 1, xgear.StartRift 0, xgear.HoldAt 3;0;120;270;40"
+    部屋 : --practice --nomenu --lookdev-sec 34 --shots 20 --exec-extra "xgear.PracticeT 0, xgear.PracTest 0, xgear.HoldAt 12;0;120;270;40"
+    対照 : 部屋 + xgear.PracStageLightT 300
+→ それでも塞がれた框は**判定不能**にする（✅ にも 🔴 にもしない）: 帯の中の黒い画素（輝度 < 0.5）の割合が、試合と部屋で --occl ポイント以上違う。
+   実測: そろった組の差は 3〜8 ポイント / 塞がれた組は 52 ポイント。
+
+使い方（[--occl 25] を足した）:
     py -3 tools/xgear_practice_light.py --match match_t8.png --room room_t8.png \
         [--control room_t300.png] [--tol 2.0]
 """
@@ -108,9 +117,11 @@ def luma_stats(path, top_frac=0.35):
     n = len(vals)
     mean = sum(vals) / n
     hi = vals[int(n * 0.99):]
+    import bisect
     return {'w': w, 'h': h, 'n': n, 'mean': mean,
             'hi': (sum(hi) / len(hi)) if hi else 0.0,
-            'median': vals[n // 2]}
+            'median': vals[n // 2],
+            'dark': bisect.bisect_left(vals, 0.5) / n * 100.0}   # 帯の中の黒い画素（輝度 < 0.5）の割合 = 塞がれた框の目印
 
 
 def main():
@@ -120,6 +131,8 @@ def main():
     ap.add_argument('--control', default='', help='🔴 陰性対照 = 時刻を進めた部屋の実写')
     ap.add_argument('--tol', type=float, default=2.0, help='一致とみなす**中央値**の差（0-255）。v201 で平均（3.0）から中央値へ')
     ap.add_argument('--top', type=float, default=0.35, help='v200: 比べる帯（画面の上から。地平線より上に置く）')
+    ap.add_argument('--occl', type=float, default=25.0,
+                    help='v201: 帯の中の黒い画素（輝度 < 0.5）の割合が、試合と部屋でこのポイント以上違えば判定不能（構図が揃っていない）')
     a = ap.parse_args()
 
     for p in (a.match, a.room):
@@ -142,6 +155,14 @@ def main():
     print('[PRACLIGHT] 試合  平均 %.2f ｜ 中央 %.2f ｜ 明部 %.2f' % (M['mean'], M['median'], M['hi']))
     print('[PRACLIGHT] 部屋  平均 %.2f ｜ 中央 %.2f ｜ 明部 %.2f' % (R['mean'], R['median'], R['hi']))
     print('[PRACLIGHT] 差    中央 **%.2f**（許容 %.2f） ｜ 平均 %.2f（参考・v200 までの判定量 = 許容 3.00）｜ 明部 %.2f' % (d, a.tol, dmean, dhi))
+
+    # 🔴 v201: 構図が揃っていない組は判定しない（光でなく、框を塞いだ物を測ってしまう = docs/59 C-100）
+    docc = abs(M['dark'] - R['dark'])
+    print('[PRACLIGHT] 構図  帯の中の黒い画素（輝度 < 0.5）: 試合 %.1f%% / 部屋 %.1f%% → 差 %.1f ポイント（%.0f 以上で判定不能）'
+          % (M['dark'], R['dark'], docc, a.occl))
+    if docc >= a.occl:
+        print('⚠ **判定不能**: 試合と部屋で構図が揃っていない（片方の帯が黒い物で塞がれている）。撮り直すこと（HoldAt で場所と向きをそろえる）')
+        return 2
 
     ok = d <= a.tol
     # 🔴 閾値ぎわは警告（docs/56 §3-Z）

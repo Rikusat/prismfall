@@ -1160,6 +1160,14 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 		//   実測（試合の框・自機）: 段 1 の発光面の白飛び 76% → 30%・平均輝度 207 → 159 / 段 3 は 14% → 5%・214 → 204（面積は段 1 の 10.7 倍）
 		//   = 段 3 が段 1 より明るく読める余地（×12 では 207 対 214 で差が出ない）。
 		constexpr float GearEmissiveBaseMul = 0.33f;
+		// 🔴 ③ 材質の roughness の床（Ric 2026-11-05「A22 の下見どおり入れてよい」）。roughness' = 床 + (1 − 床) × roughness。
+		//   仕組み = Material Parameter Collection `MPC_XGearLook.RoughnessFloor`。content（16_build_look_roughness.py）が資産のマスター材の
+		//   Roughness に Lerp(床, 1, 元の値) を挟む。MPC の既定は 0 = 変更前と同じ画。実行時に XGearLook が書く（戻す = xgear.LookRoughFloor 0 / xgear.LookV 0）。
+		//   🔴 r.Roughness.Min（下見に使った計器）は編集シェーダ（USE_EDITOR_SHADERS）だけ = 焼いたビルドには無い → 製品の仕組みにしない。
+		//   🔴 掛かるのは資産（機体・PE・ガーディアン・ルナ・拾得物）のマスター材だけ。走路・構造物の材（M_F2_*）には掛けていない（下見は全部に掛かっていた = docs/59 C-94）。
+		constexpr float RoughnessFloor = 0.35f;
+		inline const TCHAR* RoughnessMPCPath = TEXT("/Game/XGear/Materials/MPC_XGearLook.MPC_XGearLook");
+		inline const TCHAR* RoughnessMPCParam = TEXT("RoughnessFloor");
 	}
 
 	// ---- v10 タスク2: 前照灯（光量で進行方向を示す。HUD 矢印は使わない = Ric 指示）

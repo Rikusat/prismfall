@@ -1504,8 +1504,37 @@ v62-8 §3 で DirectionalLight（月＝太陽相当）を 0 にしたとき、**
 - 🔴 割合は表示の値の差分（トーンカーブの後）= 足しても 100 にならない。世界どうしは集中度で比べる。
 - 罠（docs/56 §5.96〜）: 資産を置いた拍子の火花の点光 / 自動露出の世界で GBuffer の可視化を挟む / 矩形は床を含む / 終了時計は実秒。
 
-### 26.5 残り = ③ 材質の roughness（**未実施**・A/B は `assets/preview/F1/v201_look_before_after.jpg` の右列）
+### 26.5 ③ 材質の roughness の床（v201 追記 / Ric 2026-11-05「A22 の下見どおり入れてよい」）
 
-①② のあとも、ガーディアン・ルナ・BEHEMOTH 級の PE は集中度 20〜24%（V0 / V1 は 4〜7%）。これらは roughness 0.3 前後で空の反射（紫）を映しており、光源の側からは届かない。
-材質の側の床（`roughness' = 0.35 + 0.65 × roughness` を `r.Roughness.Min 0.35` で下見）なら 14〜17% まで下がる。製品の仕組みにするにはマスター材（`M_XGear_Crystal` / `M_XG_GearCore4`）の
-Roughness に Material Parameter Collection の床を挟む content の作り直しが要る（`r.Roughness.Min` は非 Shipping だけ）。量は Ric の目で決める（docs/59 C-94）。
+`roughness' = 床 + (1 − 床) × roughness`（= `Lerp(床, 1, 元の Roughness)`）。**床 0.35 が既定**（`V201::RoughnessFloor`）。
+
+| 何を | どこで |
+|---|---|
+| 床の値 | Material Parameter Collection **`/Game/XGear/Materials/MPC_XGearLook`** のスカラ `RoughnessFloor`。**資産の既定は 0 = 変更前と同じ画**。実行時に `XGearLook.cpp` が 0.1s ごとに書く（値か世界が変わったときだけ） |
+| 切り替え | `xgear.LookRoughFloor`（-1 = 版の表 = 0.35 / 0 = 変更前 / 0.5 など）。`xgear.LookV 0` と TITLE の固定（§24）の間は 0 |
+| 材の側 | content の **`tools/ue/16_build_look_roughness.py`**（F2 / F1 の列の最後）。マスター材の Roughness の入力に `Lerp(MPC.RoughnessFloor, 1, 元の入力)` を**その場で**挟む（作り直さない = MI の親が外れない）。挟んだ式には札 `XGLookRoughFloor` を付け、2 回目は何も保存しない |
+| 掛かる材 | `M_XGear_Crystal`（02 が取り込む静的資産）/ `M_XG_GearMask4`（機体）/ `M_XG_GearCore4` / **`M_XGLook_Default`** |
+| 🔴 Interchange の MIC | スケルタル資産（ガーディアン・ルナ・活性 PE）・原マテリアルを保つ拾得物・F-1 / F-2 の構造物は、エンジンの glTF 材（`/InterchangeAssets/gltf/MaterialInstances/MI_Default_Opaque[_DS]` → `M_Default`）の MIC で描いている。エンジンの資産は書き換えない → 基材を `M_XGLook_Default`、中間 MI を `MI_XGLook_Default_Opaque[_DS]` として /Game へ複製し、`/Game/XGear` の MIC **76 本**の親を張り替えた。パラメータ名は同じ |
+| 🔴 掛けていない材 | 走路・網・ランプ・縁の線の単色材（`M_F2_TrackV102` / `M_F2_NetV102` / `M_F2_Ramp` / `M_F2_EdgeLine`・F-1 の `M_F1_*`）と、発光だけの材（`M_XG_Glow` / `M_XG_Bleed` / `M_XG_Traffic` = Unlit）。**下見（`r.Roughness.Min`）は走路にも掛かっていた** = 走路に落ちる光の溜まりが下見より残る。走路の反射は docs/23 §5-4（鏡面文法）と §25z（光は当たった面で語る）の持ち物なので本版では触っていない（docs/59 C-94 の [F]） |
+
+- 🔴 **`r.Roughness.Min` を製品の仕組みにしない理由**: シェーダの側が `USE_EDITOR_SHADERS` の中（`MaterialTemplate.ush` の `GetMaterialRoughness`）。エディタの実行ファイルで走らせている今は効くが、**焼いたビルドには入らない** = 出荷すると黙って消える。
+- 🔴 **経路の証人**（存在でなく、焼かれた式の参照で見る）: `[LOOK-ROUGH]`（MPC へ書いた値と読み戻し）/ `[LOOK-CFG]` の「材質の床=」/ `[LOOK-MAT]`（見えている部品のマスター材ごとに「床あり / 床なし」= その材の `CachedExpressionData.ParameterCollectionInfos` に MPC が入っているか）/ `[LOOK-SUBJ-MAT]`（リグの被写体ごと）/ `gbuf_rough`（画面に載った roughness）。MPC の資産が無い世界は `[LOOK-ROUGH] 🔴 … が無い` を Error で 1 回出す（黙って通さない）。
+- 🔴 **受領書の持ち主**（docs/52 §3）: 16 が書き換える材（マスター材 3 本・Interchange の MIC・複製した 3 本・MPC）は 16 の成果物にし、02 / 07 / 10 / 11 の成果物からは外した（`xgear_cache.py` の `ARTIFACT_EXCLUDE`）。02 / 07 / 10 / 11 / 12 が走った回は 16 も必ず走る（`DEPENDS_ON`）。
+- 戻す（content を戻さなくてよい）: `xgear.LookRoughFloor 0`。下見の絵（走路にも掛かる）を見る = `xgear.LookRoughFloor 0` + `r.Roughness.Min 0.35`（重ねると資産に 2 回掛かる）。
+
+**測った値**（同じランの同じ框で床だけ切り替えた = `xgear.LookProbeExtra "R0=xgear.LookRoughFloor:0@R50=xgear.LookRoughFloor:0.5@…"`。並べた枚 = `assets/preview/F1/v201_rough_before_after.jpg`）:
+
+| 集中度（F-2 幕 1 の並べた框） | 変更前（`LookV 0`） | ③ の前（床 0） | **床 0.35** | 床 0.50 | V0 / V1（床 0.35） |
+|---|---|---|---|---|---|
+| 自機 | 24.4% | 8.2% | **6.4%** | 5.5% | 3.5% / 3.8% |
+| ガーディアン | 30.5% | 20.0% | **13.6%** | 12.0% | — / 3.9% |
+| ルナ | 27.8% | 20.1% | **16.2%** | 14.7% | 4.2% / 4.3% |
+| PE 大（BEHEMOTH） | 24.2% | 23.0% | **15.1%** | 12.3% | 5.6% / 5.7% |
+
+- 試合の框の自機は ①② の時点で艶消しに届いていて、③ では動かない（試合 t=60 = 4.8% → 4.8% / 王の刻 = 6.1% → 6.0%）。動くのは近くで見る資産（部屋・並べた框）と、画面全体（王の刻 27.4% → 19.5%）。
+- 🔴 代わりに**近くの自機は明るくなる**: 並べた框の自機の非発光面の輝度 12.8 → 35.8（×2.8）・白飛び 4 → 393 画素（床 0.50 は 15 画素）。試合の框では ×1.00〜1.04。
+- 🔴 並べた框の「画面全体」の集中度は上がる（8.6 → 12.4%）= 明るくなった近くの自機の面が上位 1% を占める分。画面全体の行で ③ を読まない（資産ごとの行で読む）。
+- 発光は落ちていない（発光面の輝度 = 自機 167 → 166 / ガーディアン 196 → 196 / ルナ 201 → 201 / PE 大 126 → 130）。PE 大の発光面の色相は 4.8〜23° 動く = 粗くなった面にバルーンの光が広く乗った分（発光そのものの色ではない）。
+- 画面に載った roughness（GBuffer・被写体の矩形の中で表示値 < 20 の滑らかな画素）: 自機 18.8% → 0.0% / 機体 A 11.1% → 0.0% / ガーディアン 47.9% → 15.4% / ルナ 52.5% → 22.9% / PE 大 50.4% → 7.6% / PE 小 13.9% → 0.0%（残りは矩形に入った空と背景）。
+- 下見の計器との差: 自機・ガーディアン・ルナ・PE 大は下見（`r.Roughness.Min 0.35`）と同じ値（6.4 / 13.8 / 16.2 / 15.1%）。違うのは矩形に走路が入る被写体（機体 A 14.0% ⇔ 下見 6.8% / PE 小 12.9% ⇔ 19.7%）= 走路に掛けていない分。
+- content の作り直しで他が変わっていないか: 床 0 のラン 2 本（最終ビルド）⇔ ビルド 12 = ガーディアン 20.7・21.3% ⇔ 21.3% / ルナ 19.3・18.0% ⇔ 19.8% / 画面全体 9.1・9.3% ⇔ 9.5%。式の上でも `Lerp(0, 1, r) = r`。

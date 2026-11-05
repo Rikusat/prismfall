@@ -71,6 +71,9 @@ INPUTS = {
     # 🔴 v136: 入力は**スクリプト自身だけ**（外部資産を読まない純生成の工程）。
     #   それでも宣言する = 工程を書き換えたら必ず作り直される（= 省略の三条件①）。
     "15_build_vertex_emissive.py": ["tools/ue/15_build_vertex_emissive.py"],
+    # 🔴 v201 ③: 材質の roughness の床。入力はスクリプト自身（マスター材へ Lerp を挟む・glTF の親を /Game へ複製して張り替える）。
+    #   挟む相手（10 / 11 のマスター材・12 のスケルタル資産の MIC）は依存で表す。
+    "16_build_look_roughness.py": ["tools/ue/16_build_look_roughness.py"],
     # ready の前段（UE を使わない工程）
     "motion_conform": ["assets/ai_processed/guardian_motions/*.glb",
                        "assets/ai_processed/pe_active_motions/*.glb"],
@@ -86,6 +89,9 @@ DEPENDS_ON = {
     "11_reimport_gears.py": ["02_import_ai_assets.py"],
     "13_build_king_gate_mat.py": ["02_import_ai_assets.py"],
     "12_import_guardian_motions.py": ["motion_conform"],
+    # 🔴 v201 ③: 上流がマスター材や MIC を作り直したら、床の Lerp / 親の張り替えを必ず掛け直す（冪等 = 既に済んでいれば何も保存しない）
+    "16_build_look_roughness.py": ["02_import_ai_assets.py", "07_build_field.py", "10_build_f2.py", "11_reimport_gears.py",
+                                   "12_import_guardian_motions.py"],
 }
 
 # 効く環境変数（設定されていたら**挙動が変わる**ものだけ = ダイジェストに混ぜる）
@@ -110,6 +116,13 @@ ARTIFACTS = {
     "13_build_king_gate_mat.py": ["Materials/M_KingGateMask.uasset"],
     "14_import_ui_thumbs.py": ["UI/GearSelect/*.uasset"],
     "15_build_vertex_emissive.py": ["Materials/M_XG_VertexEmissive.uasset"],
+    # 🔴 v201 ③: 16 が**その場で書き換える**材は 16 の持ち物にする（10 / 11 の受領書からは外す = 下の ARTIFACT_EXCLUDE）。
+    #   Interchange の MIC（tripo_* = 親を /Game の複製へ張り替える）も 16 の持ち物。スケルタル資産の分（AI/*/skel/<rig>/Materials）は
+    #   02 も 12 も見ていなかった階層 = ここで初めて持ち主が付く。
+    "16_build_look_roughness.py": ["Materials/MPC_XGearLook.uasset", "Materials/M_XGLook_*.uasset", "Materials/MI_XGLook_*.uasset",
+                                   "Materials/M_XGear_Crystal.uasset", "Materials/M_XG_GearMask4.uasset",
+                                   "Materials/M_XG_GearCore4.uasset", "AI/*/skel/*/Materials/*.uasset",
+                                   "AI/*/*/Materials/*.uasset", "F1/*/Materials/*.uasset", "F2/*/Materials/*.uasset"],
     # motion_conform の成果物は Content ではなく Saved/motion_conform（root を呼び出し側が渡す）
     "motion_conform": ["*.glb"],
 }
@@ -121,9 +134,17 @@ ARTIFACT_EXCLUDE = {
     #    「12 が走ると 02 も走る（→ 依存で 10/11/13 も走る）」という無駄な連鎖が起きた。
     #    安全側（走りすぎ）ではあるが、所有の境界は正しく引く。
     "02_import_ai_assets.py": ["AI/*/skel/**/*.uasset", "AI/*/masks/**/*.uasset",
-                               "AI/*/skel/*.uasset", "AI/*/masks/*.uasset"],
+                               "AI/*/skel/*.uasset", "AI/*/masks/*.uasset",
+                               "AI/*/*/Materials/*.uasset"],   # v201 ③: Interchange の MIC は 16 が親を張り替える = 16 の持ち物
+    "07_build_field.py": ["F1/*/Materials/*.uasset"],          # 同上
+    # 🔴 v201 ③: 16 が Lerp を挟む材・16 が作る材は 16 の受領書が見る（10 が作る M_XG_GearCore4 は「無ければ作る」なので、
+    #   消えた場合は 16 の実読検査が落ち、16 が走って「マスター材が無い」で 🔴 中断する = 黙って通らない）
     "10_build_f2.py": ["Materials/M_XG_GearMask4.uasset", "Materials/MI_GearMask4_*.uasset",
-                       "Materials/M_KingGateMask.uasset"],
+                       "Materials/M_KingGateMask.uasset",
+                       "Materials/MPC_XGearLook.uasset", "Materials/M_XGLook_*.uasset", "Materials/MI_XGLook_*.uasset",
+                       "Materials/M_XGear_Crystal.uasset", "Materials/M_XG_GearCore4.uasset",
+                       "F2/*/Materials/*.uasset"],
+    "11_reimport_gears.py": ["Materials/M_XG_GearMask4.uasset"],
 }
 
 

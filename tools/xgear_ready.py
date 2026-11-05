@@ -52,7 +52,8 @@ ED = os.path.join(ENGINE, "Binaries", "Win64", "UnrealEditor.exe")
 #   既定を正典へ反転。F1 は考古用に --field f1 で明示時のみ（[FEAT] レベル名ゲートが 🔴 を出す）。
 DEFAULT_MAP = "/Game/XGear/Maps/XGear_F2"
 # v50.1: 旧 F1 列（07_build_field = 隔離済み field.glb）。--field f1 明示時のみ
-CONTENT_SCRIPTS = ["02_import_ai_assets.py", "07_build_field.py", "09_build_handling.py"]   # 冪等
+CONTENT_SCRIPTS = ["02_import_ai_assets.py", "07_build_field.py", "09_build_handling.py",   # 冪等
+                   "16_build_look_roughness.py"]   # v201 ③: 材質の roughness の床（F-1 の列でも掛け直す）
 F2_MAP = "/Game/XGear/Maps/XGear_F2"
 # 🔴 不具合30 の付随調査で判明: **02 が f2 の列に無かった**ため、`--field f2` では
 #    `KING_GATE_01`（v19 で KEYS に追加した王の扉）が**永久に取り込まれず、扉が出なかった**。
@@ -61,7 +62,10 @@ F2_CONTENT = ["02_import_ai_assets.py", "10_build_f2.py", "11_reimport_gears.py"
               "12_import_guardian_motions.py", "13_build_king_gate_mat.py",
               "14_import_ui_thumbs.py",   # v42 §2: 機体選択のヒーロー画像 UI テクスチャ
               # 🔴 v136 / docs/67 §3.2: 頂点色を発光として読むマスター（亜空間の裂け目ほか）
-              "15_build_vertex_emissive.py"]
+              "15_build_vertex_emissive.py",
+              # 🔴 v201 ③ / docs/13 §26.5: 材質の roughness の床（MPC + マスター材へ Lerp + glTF の親の張り替え）。
+              #   10 / 11 / 12 の後に置く（挟む相手がそろってから）
+              "16_build_look_roughness.py"]
 #            F-2（docs/25）+ v10.2 機体再取込 + v11 Guardian モーション
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 SHOT_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"

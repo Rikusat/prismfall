@@ -22,6 +22,12 @@ CC が PE に触る版が続くので、**意図せぬ変化を機械で止め�
 ------
   # 登録（今の見え = 承認画を基準にする）
   py -3 tools/xgear_pe_freeze.py --register
+  # 🔴 v201: 何本か撮った中から選んだ枚を基準にする（最後に走ったランの枚を黙って拾わない）
+  py -3 tools/xgear_pe_freeze.py --register --from <選んだ枚.png>
+
+🔴 v201 追記（docs/59 C-102 / docs/56 §5.108）: この撮り方の画素の側は、同じ設定の 6 本で
+   平均 18.5〜27.8・発光画素 1.59〜4.70% と散る（確認部屋のボタンを順に押すリグが動いている框 = 出来事と構図が毎回違う）。
+   1 本の ❌ は「見えが変わった」ではなく「外れた回」のことがある。❌ が出たら 2 本撮り直して読むこと。床 = data/gate_floors.json の pefreeze.*
 
   # 検査
   py -3 tools/xgear_pe_freeze.py --check
@@ -98,6 +104,8 @@ def newest_shots():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--register", action="store_true")
+    ap.add_argument("--from", dest="src", nargs="*", default=None,
+                    help="v201: --register で基準にする枚（省くと SHOT_DIR の shot_*.png = 最後に走ったラン）")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--tamper", action="store_true",
                     help="🔴 陰性対照: 設定を 1 つ変えたことにして ❌ が出るかを見る")
@@ -110,7 +118,10 @@ def main():
 
     if a.register:
         os.makedirs(BASE_DIR, exist_ok=True)
-        shots = newest_shots()
+        shots = [os.path.abspath(x) for x in a.src] if a.src else newest_shots()
+        if not shots or not all(os.path.exists(x) for x in shots):
+            print("🔴 基準にする枚が無い — 登録しない")
+            return 1
         # 🔴 v151: **撮影条件を基準に同梱する**。
         #   画はファイル名で突き合わせるので、**別の構図のランで撮った同名の画**と
         #   比べてしまう（v151 で実際に起きた = 「PE の見えが変わった」と誤報）。
