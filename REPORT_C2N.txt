@@ -1,0 +1,561 @@
+REPORT C-2N — CORE CONQUEST の新盤面を 0 から設計する（設計案まで・建てない）
+
+設計役を Fable 5.1 → Opus 5.5（上限のため）。Fable の設計役は起動直後に使用量の上限で止まった（HTTP 429・req_011CgmiUz9inyeMpxWTU1YrZ・2026-11-06 22:00 JST）。
+  同じブリーフで Opus 5.5 の設計役を起こし直した。本セッション（道具・計測・描画）・批評役 6 体・敵対的レビュー 1 体・直し 2 の設計役も Opus 5.5（それぞれ文脈を共有しない別エージェント）。
+
+■ 要旨（Ric が最初に読む所）
+  出した物: 既定案 N1「ハロー・ベイスン」+ 別案 N2「クレーター」+ 付帯案 N1R（外環も走れる = 裁定 R2 の材料の絵）。🔴 建てていない（UE に触れていない）。
+    図 = assets/preview/CC/C2N_F1〜F8（F1 真上・F2 v3 の構図の絵コンテ・F3 走行の框 6 枚・F4 直す前 → 直し 1 → 直し 2・F5 N2・F6 N1R・F7 点光の A/B・F8 盤面 A と並べた物）。
+    設計の真実源 = tools/c2n/designer/design_default.py（座標・材の表）・設計の全文 = tools/c2n/design_n1.md（§11 = 材の表と発注表）。描いた絵は Blender の仮の形（形・配置・見えの構図と、建てる値の材・発光）。
+  盤面の骨: 南北の軸（青 = 6 時 = 南・赤 = 0 時 = 北）・太陽 = 9 時（西・仰角 32°）。🔴 走れる面は全部平ら（z 0）・高さ 8m の壁は無い（縁は 1.2m の柵・遮蔽は 1.8m）。
+    立体感は走れない物で出す = 55m の菫のコアの結晶の山・空の光の輪 2・高架の水道橋の 8 弧・口の柱 16・陰の結晶と結晶の群生 112 群・空洞の段丘・外の廃墟の弧・切れ目のある峰・雲海に浮かぶ台地 20（滝つき）。
+    レーン = 中央 + 側面の道 4 本（拠点から衛星へ）+ 中環 + 放射の口 8・サブ拠点 2（東西の軸）・中継 2・衛星 4。走れる面 252 × 444m・37,240 m²（盤面 A の −20%）。
+  数（道具で測った・§5〜§7）: 全経路が帯の中（中央 166m・側面 199m = +20%・D 22.5〜31.3s）・青と赤の経路 0.00%・太陽は走行の画面に一度も入らない（加速時も）・
+    陣営の明るさの差 ≤ 0.11%（9 組）・西 / 東 −20%（暗い東の p10 37・潰れ 0%）・構造物の面の最小 p10 34.5・発光はコア / チーム色 / 結晶とも目安の内（1 か所だけ外れ = 逆光の框 d6 のコアの明るさの差 +3.8）。
+    同じ道具で盤面 A を数えると、側面の道は帯の上限の外・走行の 3 框でコアは画面の 0.0%・遠景 0%（F8）。
+  走行の画面（1.45m・−8°）: 主要 3 点 = 青の出撃点 → 北でコアは画面の中央・1.3%（上から 10〜36%）・遠景 8.4%・空 22% / 側面の道の拠点寄り 15% でコア 2.4%（右 / 左の上）。
+    🔴 側面の道の中ほど（弧の 50%）ではコアは画面の縁（0.9%）・60% から先は画面の外。コアに 144m より近づくと頂は画面の上に切れる（55m・固定のカメラ）。
+  審査（§11〜§13）: 批評 1 ラウンド（記憶の無い 3 体）と陰性対照（盤面 A の設計を別の 3 体）= ① 参照の再現 5.86 対 3.86・② 走行中の画面 6.20 対 2.80 = 陰性対照が低い = 計器は働いた。
+    上位 3 件（1a コアの存在感・2a 側面からコアが見えない・1e 空）を直し 1 で直した。最後に記憶の無い敵対的レビュー 1 体 = 重い 3 件 n1（暗い材）・n2（発光の発注）・n3（走れる形が前と同じ大きさ）。
+    🔴 n1・n2 は同じ根 =「描いた絵 ≠ 建てる物」（絵は明るい石と体ごと光る結晶・発注は暗い金属と光る筋だけ）。CC も同じ型を 1 つ見つけた（絵の拠点に点光 2 = 文は「点光なし」= 西 / 東の差の半分が偶然の影）。
+    → 直し 2（記憶の無い新しい設計役）で材の表を 1 つにし（描く値 = 発注のプロンプトの言葉 = UE の値）、点光なしに決め、結晶・遠景・発注の区画も直した。n3 は Ric の裁定（R2）へ。
+    🔴 批評役・敵対的レビューの点は合格の判定ではない。直し 2 は批評を通していない（敵対的レビューは指示どおり最後に 1 回）。合否は Ric が見て決める。
+  Ric に決めてほしいこと（§14・重い順）: R2 外環を走れる面にするか（F6 = 上から見て円なのに走れない、は「v3 と違う」の最も直接の理由になりうる）/
+    R15 コアの形（v3 と動画の裾の広い山にするなら制圧エリアの半径を動かす）/ R1 N1 か N2 か / R3 太陽の仰角 32° / R13 前進の出撃の帯 / R14 真南の構図では赤の拠点がコアの後ろ / R16 逆光の框 d6 のコア / ほか。
+  建て方（§10）: Ric の「建てる」の後に C-2N-1 殻と光 → C-2N-2 立体と空洞 → C-2N-3 資産と発光（→ N2 を採るなら移動の版が先）。発注表 = §9（単体の部品だけ・英語のプロンプトつき）。
+
+（§1〜§3 は設計案が出る前に定めた = 後から変えていない。数は道具の出力〔numbers・view_masks・view_fair・compare_fix1〕から写した。§6 の表と §9 の表は機械で書き出した）
+
+■ 0. Ric の指示（日付 = 依頼が届いた時刻・会話の記録の timestamp から）
+  - C-2N（2026-11-06 21:50 JST）: C-2R の判定 =「盤面の中が何も変わっていない。v3 のようなマップに移行したい」。
+    原因 = C-2R に「外形・走れる面を変えない」という制約を付けていた（ディレクターの誤り）。走行中のカメラ（1.45m）からは 8m の壁の外が見えず、外側の改善が写らなかった。
+    → 盤面 A を変形せず、新しい盤面を 0 から設計する（docs/78 §5b の保留を解除）。盤面 A は残す（別ステージ・比較と戻し）。
+    基準 = map_concept_v3.png（斜め）/ map_concept_top_v1.png（真上・円形・放射・環状・縁）/ look_target_v1.mp4 と docs/80（X-GEAR 憲法・最優先）。構造を読む・画素は複製しない。
+    PRISMFALL 法は掛からない（docs/78 §3.0）。本版は設計案まで（建てない）。Ric が「建てる」と言ってから建設に入る。
+  - C-2N 追記（2026-11-06 21:52 JST）: 設計案を Ric に出す前に、独立した批評 1 ラウンド（記憶の無い 3 体・毎回新しく起こす）/ 陰性対照（盤面 A の設計を同じ基準で別個体が採点）/
+    敵対的レビュー（最後・記憶の無い 1 体）を通す。品質基準と同点の順位の規則は採点の前に定義して書く。
+  - C-2N 追記 2（2026-11-06 22:08 JST）: 空・太陽・天候を設計に含める。新盤面は明るい（v3 = 左上からの太陽・明るい空・雲海と山並みに光が当たる）。
+    PRISMFALL の F-2 の暗さ・幕の照明は持ち込まない。設計案に「空と光」の節（太陽の方位・仰角・強さ / 空の色〔上・地平・太陽側・反対側〕/ 天候〔雲の量・雲海の高さ・霧の濃さと色・靄〕/
+    露出〔手動で固定〕/ 時刻感）。太陽の向きは配置と一緒に決め、走行の主要 3 点で逆光・シルエットを見積もる。発光（コア・結晶・チーム色）が明るい昼の下で読めるかを見積もる。
+    確認部屋の既定はこの明るさ（明るさの持ち上げに頼らない）。品質基準 ① に「空・太陽・天候が v3 に沿うか」を足す。敵対的レビューに「暗くて確認できない」も探させる。
+  - C-2N 追記 3（2026-11-06 22:22 JST）: 拠点を 0 時と 6 時へ（v3 の構図から見て 青 = 6 時〔手前 = 南〕・赤 = 0 時〔奥 = 北〕）。陣営の有利不利を光で作らない。
+    太陽はちょうど 9 時（西 = 陣営の軸に 90°）・方位と許容（例 ±2°）を数で書く。9 時側のレーン = 明るい道・3 時側 = 若干暗い道（どちらの陣営にも 1 本ずつ = 有利不利なし）。
+    形は左右上下対称（6 ↔ 0 と 9 ↔ 3 の鏡映の両方）。光は 6 ↔ 0 の鏡映でだけ対称。測る: ① 到達・射線・遮蔽 ±5% ② 鏡映の位置で走行の框の明るさと影が鏡像・陣営間の平均の明るさの差 ±3%
+    ③ どちらの陣営の走行方向にも太陽が画面に入らない ④ 9 時側と 3 時側の明るさの差（差があり、暗い側でも確かめるのに困らない）。品質基準 ③ に「光による陣営の有利不利が無いか」を足す。
+    🔴 設計役（第 1 段の途中）へ 22:2x に伝えた。
+
+■ 1. 品質基準（批評役に渡す文言・設計案が出る前に定めた）
+  批評役に渡す物: 設計案の図（俯瞰）・絵コンテ（v3 と同じ構図）・走行の框 3 枚・ゲーム性の数の表・走行の視点の表・参照（v3・上空図・参照動画の框 3 枚）・この基準。
+  設計役の説明や意図は渡さない。🔴 図と絵コンテは「仮の形（ブロックアウト）」= 形・配置・見えの構図を採点する。材・質感・細部の作り込みは採点しない（仮の形で描いているため）。
+  採点 = 各項目 0〜10（10 = 完全に満たす / 5 = 部分的 / 0 = まったく満たさない）。発見事項 = 項目・框・impact（直ったときにその項目の点がどれだけ上がるか 1〜5）・見えたもの・満たしていないこと。
+  ① 参照の再現（v3・上空図・参照動画の構造）
+    1a コアの存在感 — 中央の巨大な結晶のコアが、盤面の主役として読める（大きさ・高さ・盤面の中での位置）
+    1b 拠点の色 — 拠点 A（青）・B（赤）が盤面の両端に、チームの色の場所として読める
+    1c レーンの読みやすさ — 道（放射・環状）の構造が上からも斜めからも読める
+    1d 遠景の奥行き — 盤面の外に断崖・雲海・山並みが重なって遠ざかり、盤面が空間の中の場所に見える
+    1e 空・太陽・天候が v3 に沿う — 片側（v3 では左上）からの太陽光・明るい空・雲海と山並みに光が当たる・遠いほど明るい靄・時刻感（低い太陽の昼〜夕方寄り）
+       （追記 2 で「空と霧」から書き換えた = 批評役を起こす前）
+    1f 結晶の群生 — 盤面の縁と盤面の中に結晶の群生があり、世界の共通の言葉として効いている
+    1g 明るい昼の下で発光が読める — コア・結晶・チーム色の発光が、明るい空と太陽の下でも色として読める（白く飛ばない・沈まない）（追記 2 で足した）
+  ② 走行中の画面（カメラ 1.45m・俯角 −8°・水平画角 88° = 製品のカメラ）
+    2a 主要な場所からコアが見える（位置と存在が画面で読める）
+    2b 遠景（山並み・断崖・雲海）が画面に入る
+    2c 空が画面に入り、明暗が読める
+    2d 走る道と遮蔽が画面で読める（どこへ進めるか）
+    2e 暗くて確かめられない所が無い — 逆光・影・夜のような暗さで、形や色が読めない所が画面に無い（追記 2 で足した）
+  ③ ゲーム性（C-1 の数）
+    3a 到達時間の対称（両陣営 ±5%）
+    3b 復帰時間の帯（D = リスポーン + 道のり / 速さ + 発進の損 が 21.4〜34.4s。外れるなら解き方が数で示されている）
+    3c 集団戦の密度（主戦場の広さが 10 機の集団戦に合う）
+    3d 逆転の余地（遠回りの経路・入口の数・サブ拠点などで、負けている側に手がある）
+    3e 光による陣営の有利不利が無い — 太陽の方位が陣営の軸と直交し、青と赤の対応する場所で明るさと影が鏡像・どちらの陣営も太陽に向かって走らない（追記 3 で足した）
+  ④ 作れるか
+    4a 性能 ≥ 60fps の見積もりがある（描く物の量・灯・影）
+    4b 資産の数と発注の現実性（数・寸法・面数・プロンプト）
+    4c bot が走れるか（高低差・橋・勾配・段差。確かめ方がある）
+
+■ 2. 順位の付け方（設計案が出る前に定めた・後から足さない）
+  影響度 = 発見事項の impact を項目ごとに 3 体分足す。
+  同点の決め方（上から順に当てはめる）:
+    ① impact 5 を付けた批評役の数が多い方
+    ② 群の優先: ② 走行中の画面 → ① 参照の再現 → ③ ゲーム性 → ④ 作れるか（C-2R の失敗が ② だった・Ric の不合格の理由が ①）
+    ③ 点の不足（10 − 3 体の平均点）が大きい方
+    ④ 発見事項に挙がった框・資料の数の和が多い方
+    ⑤ それでも同点なら項目の記号の順（1a → 4c）
+  直す数: 上位 3 件（同じ根本の原因から出た発見は 1 件にまとめ、まとめたことを書く）。設計役が 1 ラウンドで直す。
+  🔴 C-2R では同点が出た後に規則を足した（F-9）。本版は上の 5 段で必ず 1 つに決まる（⑤ で全順序）。
+
+■ 3. 陰性対照（先に書いた期待）
+  盤面 A の設計（C-1 の設計 + C-2R で建てた盤面の外）を、同じ道具（同じ描画・同じ空と光・同じ框の置き方）で同じ形の資料にし、
+  記憶の無い別個体 3 体に同じ基準で採点させる。期待 = ① 参照の再現と ② 走行中の画面の点が、新しい設計案より低いこと。
+  低くならなければ「批評役が設計案の違いを見分けられていない = 計器として壊れている」と書き、そのラウンドの順位は使わない。
+  🔴 同じ描画・同じ空と光にしたのは、違いを「盤面の作り」だけにするため（盤面 A の今の暗い見えは L-A の前の状態で、構造の比較を濁す）。
+
+■ 4. 設計案（第 1 段 = 設計役の設計・道具なし / 第 2 段 = 道具で描いて測った / 直し 1・直し 2 の後の値で書く）
+  全文 = tools/c2n/design_n1.md（§1〜§3b = 設計・§9 = 第 2 段・§10 = 直し 1・§11 = 直し 2 = 材の表と発注表の真実源）。座標と材の真実源 = tools/c2n/designer/design_default.py。
+  4.1 既定案 N1「ハロー・ベイスン」（図 F1・F2・F3）
+    - 向き（追記 3）: 青 = 拠点 A = 6 時（南）/ 赤 = 拠点 B = 0 時（北）/ 太陽 = 9 時（西）。形は左右上下対称（0.5m 格子で写しとの不一致 0 セル）。光は 6 ↔ 0 の鏡映でだけ対称（西 = 明るい・東 = 若干暗い）。
+    - 🔴 走れる面は全部 z 0 の平ら・高さ 8m の壁は無い。縁 = 当たりだけの柵 1.2m（カメラ 1.45m より低い = 水平より上を塞がない）・遮蔽は低い 1.8m・胸壁 1.8m。
+      立体感は走れない物で出す: コアの結晶の山（芯 55m・冠 r 約 14・足元は r 7.5 以内 = 制圧エリア r 7〜20 を食わない・菫の体ごと光る）・空の光の輪 2（R 30・高さ 36m / R 44・60m）・
+      高架の水道橋の 8 弧（r 75〜81・z 10〜12・口の上は空ける）・口の柱 16（道の上 14m + 結晶の冠）・陰の結晶列 8（東の道に影を落とす）・結晶の群生 112 群（走れない所だけ）・
+      空洞の段丘（−14m・道は空洞の上の土手道）・外の廃墟の弧 16（走れない・切れ目のある梁）・縁の岩と結晶・雲から立つ岩の柱・遠景 3 輪（R1・R2 は切れ目のある峰）・雲海に浮かぶ台地 20（滝つき）・雲海 −60m。
+    - レーン = 中央（南北の軸・幅 24）+ 側面の道 4 本（拠点から斜めの衛星へ・内へ 4m 膨らむ弧・幅 14）+ 中環 R 108 + 放射の口 8 本。サブ拠点 2 = 東西の軸の上（両陣営から同じ距離）・中継 2・衛星（資源点）4。
+    - 走れる面 東西 252 × 南北 444m のレンズ形・37,240 m²（盤面 A 46,291 の −20% = 意図した選択 = 間延びさせない）。
+    - 材（直し 2 で 1 つの表に）: 構造物 = 淡い灰菫の石（反射率 0.36〜0.44・暗い金属は細い縁取りだけ）/ コアと結晶 = 菫で体ごと内側から光る / 拠点 = 床と尖塔の発光（点光なし）。表 = §9。
+  4.2 別案 N2「クレーター」（図 F5）: 同じ平面形で、コア広場を −6m に沈め、8 本の口を坂（道具で測った最大 8.0° / 6.7° / 8.1°）にする。縁から闘技場を見下ろす絵。直し 1・2 を共有（make() が同じ）。
+    🔴 前提 = 移動の作りの変更: 今の作り（浮き 0.15m・船体の箱は傾かない・真下 1 本で床を読む）の坂の上限は 真っすぐ 4.76° / 斜め 4.11°【導・実測ではない】。
+       8.5° には浮き ≥ 0.40m か、4 点で床を読んで船体を坂に合わせて傾ける変更が先に要る（建てる版 C-2N-4）。
+  4.3 付帯案 N1R（外環も走れる・図 F6）= 裁定 R2 の材料（既定ではない）: 外環 r 209〜221 + 東西の門の広場 + サブ拠点 → 門の道が走れる。走れる面 55,548 m²（1 機 5,555）。
+    外環を通る経路（青の出撃点 → 外環 → 西の門 → サブ拠点 → 制圧エリア）531m = D 51.7〜68.2s = 帯の外（制圧エリアへの道にならない）。中央・側面の経路は N1 と同じ。
+  4.4 設計役が宣言した逸脱（Ric の裁定 R3）: 太陽の仰角 32°。v3 は低い太陽（5〜15°・昼下がり〜夕方の手前）と読める【測】。32° にしたのは、走行の画角の上端 +20.5°・加速時 +29.7° より上
+      = どの向き・どの画角でも太陽が画面に入らないため（追記 3 の ③）。時刻感は太陽の色（約 5,200K・桃）・太陽側の地平の明るさ・霞の暖色で出す。
+      主要なレーン（南北の中央・側面）だけなら太陽は向きから 60〜120° 離れるので、低い太陽でも画面に入らない。入るのは東西の口とサブ拠点の道を西へ向くときだけ（両陣営同じ）= 低い太陽も選べる。
+  4.5 設計役の「記憶からの推定」を UE 5.7 の実物で確かめた（design_n1.md F-6）
+    - 霧の濃さ: 描画側は FogDensity / 1000（1 cm あたり）= 1 m あたり FogDensity / 10（Engine/Source/Runtime/Renderer/Private/SceneCore.cpp:403）→ 設計役の「σ = FogDensity / 10」は正しい。
+    - 霧の高さの減り: FogHeightFalloff / 1000（1 cm あたり）（同 :404）→ e 倍になる高さ = 10 / FogHeightFalloff m。
+      🔴 設計役の「HeightFalloff 0.024（半減 416m）」は e 倍の長さ 416m に当たる。意図した「高さの e 倍の長さ 600m」なら 0.0167（設計役は半減と e 倍を取り違えた）。雲海の靄（e 倍 12m）も 1.20 → 0.83。
+    - 露出: LuminanceMax = 0.78 / LensAttenuation（Renderer/Private/PostProcess/PostProcessEyeAdaptation.cpp:256-258）。LensAttenuation の既定 0.65 なら 1.2 =
+      設計役の「露出の倍率 = 1/(1.2·2^EV100)」と一致。プロジェクトの設定値（r.EyeAdaptation.LensAttenuation）は建てる版で読み戻す。
+
+■ 5. ゲーム性の数（同じ道具・同じ式で盤面 A と並べた）
+  前提【事実】: リスポーン 8s・最高速 A 12.5 / O 11.0 / S 10.0 / D 9.0 m/s・発進の損 1.25s（全ロール）。式 D = 8 + L / v + 1.25。
+    帯 = 21.4〜34.4s（C-1 §3.2 の根拠のまま）→ 全ロールが帯に入る L = 152〜226m。括弧 = 盤面 A の実測の膨らみ ×1.085 を走行の分に掛けた値（N1 の膨らみは建てて bot で測る）。
+  経路 = 1m 格子・縁と遮蔽から 2m あけた面の上の最短路を見通しで引き締めた折れ線（C-1 と同じ作り）。盤面 A の列も同じ道具で数え直した（C-1 の表の写しではない）。
+                                  | 盤面 A（同じ道具で数え直し）          | N1（既定案・批評の直しの後）
+    陣営の軸                       | 東西（A 西・B 東）                    | 南北（青 6 時・赤 0 時）
+    外形                           | 東西 444 × 南北 230m（壁の外形・床の板は 472 × 258m） | 東西 252 × 南北 444m
+    走れる面 / 1 機（10 機）         | 46,291 / 4,629 m²                    | 37,240 / 3,724 m²（−20%）
+    主戦場（コアの広場）/ 1 機        | 5,696 / 570 m²                       | 7,860 / 786 m²（間隔の目安 28m = 旋回半径 10.9〜11.3m の 2.5 倍）
+    中央の経路 / D（A〜D）           | 195.5m / 24.9〜31.0s ✅               | 166.2m / 22.5〜27.7s（23.8〜29.4）✅
+    側面の経路（遠回り）/ D          | 245.3・252.8m（+25%・+29%）/ 28.9〜37.3s 🔴 最遅のロールが上限の外 | 198.6・198.6m（+20%）/ 25.1〜31.3s（26.6〜33.3）✅
+    前進の出撃（サブ拠点）→ 制圧     | —                                     | 92.0m / 16.6〜19.5s = 帯の下限の外（§5.1）
+    青 / 赤 の経路の差               | +0.00%                                | +0.00%（全 4 経路。形は 0.5m 格子で写しとの不一致 0 セル）
+    太陽が走行の画面に入る道のり     | 0%（同じ空と光の下）                  | 0%（全経路・加速時の画角 108° でも）
+    拠点 → 拠点（中央）              | 431m                                  | 367.8m
+    遮蔽                           | 33 基（3.2〜3.5m）+ 高さ 8m の壁 228 枚 | 25 基（1.8m）+ 胸壁（1.8m）+ 柵（1.2m）・8m の壁なし
+    集団戦 1 回で動く点（最遅）       | —                                     | 中央 334・側面 370（目標 4,000 の 8.3〜9.2%）
+    射線: 制圧エリアの縁から 66m 以内で見通せる走れる面 | —              | 青 5,317 / 赤 5,323 m²（+0.11%）【設計役の第 1 段の計算・直しの前の弧】
+    側面の隠れ方                    | —                                     | 側面の道の中ほど（弧の 15〜85%）は中央レーンの中ほどから 0%（胸壁があるとき）【同】
+  🔴 射線と隠れ方の 2 行は、側面の弧を内へ 4m 寄せた直し（§12）の前の計算。直しの後は測り直していない（建てる版で bot と射線の計器で測る）。
+  対称 ±5%（追記 3 の ①）: 到達 0.00% / 射線 +0.11%（直しの前）/ 遮蔽は写しで同じ数・同じ高さ。
+  側面の遠回り: +20%（盤面 A は +25〜29% で最遅のロールが帯の上限の外）。側面を +30% 以上にしない理由 = 最遅のロールの上限（L ≤ 226m・膨らみ +8.5% なら 206m）。
+  密度: 主戦場で 1 機 786 m²（盤面 A 570 m²）。制圧エリア r 7〜20 = 1,102 m²（5 機で 1 機 220 m²）。
+
+  5.1 帯から外れる経路の解き方（Ric の指示「帯外れの解き方を数で」）
+    外れているのは前進の出撃（サブ拠点で出撃 → 制圧エリアの縁 92.0m）だけ: D = A 16.6 / O 17.6 / S 18.5 / D 19.5s（下限 21.4s まで 4.8〜1.9s 足りない）。
+    帯の下限の根拠（C-1）= 集団戦 12s【仮定】+ 3 機での奪取 6.4s = 18.4s に余裕 3s（これより短いと、倒した相手が奪取の前に戻ってくる）。
+    前進の出撃で戻る A と O は、奪取が終わる 1.8s / 0.8s 前に戻れる（S は 0.1s 後・D は 1.1s 後）= サブ拠点を持つ側は、集団戦に 1 回負けてもコアを取られ切らない。
+    解き方（どれも 1 つの数で決まる）【導】:
+      (a) 前進の出撃も帯に入れる: 前進の出撃だけ待ちを 8 → 12.8s → D 21.4〜24.3s。拠点から出るより 1.1〜3.4s 早いだけ = 取りに行く理由がほぼ消える
+      (b)「勝てば取れる」の芯（18.4s）だけ守る: 待ちを 8 → 9.8s → D 18.4〜21.3s（余裕 3s は持たない）。拠点から出るより 4.1〜6.4s 早い = 取った側の利は残る
+      (c) このまま（C-1 §3 と同じ = 取った側の利 −26〜−30%）: D 16.6〜19.5s
+    出撃点を下げて帯に入れる手（L ≥ 152m）は、拠点からの 166m とほとんど変わらなくなるので採らない。
+    推奨 = (c) のまま建て、C-3 の bot 10 機で集団戦の長さ（仮定 12s）を測ってから (b) を検討する（帯の下限そのものが 12s の仮定から出ているため）→ Ric の裁定 R13。
+
+■ 6. 走行中のカメラ（製品のカメラ = 機体の 3m 後ろ・床 + 1.45m・俯角 −8°・水平画角 88°）からコア・遠景・空が画面のどこに写るか（図 F3）
+  カメラ【事実】: 垂直 57.0°・画面の上端 +20.5°・下端 −36.5°・水平線 = 上から 37.1%。数は直し 2 の絵の型抜き（view_masks.json）から機械で写した（% = 画面に占める割合・上から / 左右 = 画面の範囲）。
+  主要 3 点 = 青の出撃点 → 北（d1）/ 西の側面の道（明るい道・d2m = 弧の 50%）/ 東の側面の道（暗い道・d3m）。補 = 側面の拠点寄り 15%（d2・d3）・中央レーン 82m（d4 = 参照動画の構図）・
+    南西の衛星で向き直った所（d5）・東のサブ拠点 → 西（d6 = 太陽の方位 = 逆光）・南東の衛星で向き直った所（d7 = 東の 2 本目の脚）。赤の陣営は y の写しの框（名 + R）で同じ数（§7.8）。
+  d1 青の出撃点 → 北
+     コア 1.3%（上から 10〜36%・左右 46〜54% = 中央） ｜ 距離 187m・頂の仰角 16.3°（画面の上端 20.5°）
+     遠景 8.4%（上から 19〜42%） ｜ 空 22.4%（上から 0〜30%）
+     発光: コア L* 85・彩度 29・色相 312°・白飛び 0%・差 +15 / チーム色 L* 78・彩度 34・色相 269°・白飛び 0%・差 +21 / 結晶 L* 76・彩度 33・色相 305°・白飛び 0%・差 +17
+     構造物の面 L* 中央値 46.7・p10 39.5 ｜ 道の L* 中央値 52.4
+  d2m 西の側面（明るい道）・弧の 50%
+     コア 0.9%（上から 0〜33%・左右 90〜100% = 右） ｜ 距離 138m・頂の仰角 21.6°（画面の上端 20.5°）= 頂は画面の上の外
+     遠景 8.3%（上から 20〜48%） ｜ 空 20.5%（上から 0〜34%）
+     発光: コア L* 87・彩度 27・色相 313°・白飛び 0%・差 +10 / チーム色 写らない / 結晶 L* 80・彩度 32・色相 307°・白飛び 0%・差 +20
+     構造物の面 L* 中央値 67.6・p10 39.6 ｜ 道の L* 中央値 47.8
+  d3m 東の側面（暗い道）・弧の 50%
+     コア 0.9%（上から 0〜33%・左右 0〜9% = 左） ｜ 距離 138m・頂の仰角 21.6°（画面の上端 20.5°）= 頂は画面の上の外
+     遠景 8.3%（上から 20〜48%） ｜ 空 20.5%（上から 0〜34%）
+     発光: コア L* 84・彩度 31・色相 311°・白飛び 0%・差 +14 / チーム色 写らない / 結晶 L* 80・彩度 33・色相 307°・白飛び 0%・差 +17
+     構造物の面 L* 中央値 39.1・p10 37.0 ｜ 道の L* 中央値 42.6
+  d2 西の側面（明るい道）・拠点から 15%
+     コア 2.4%（上から 2〜35%・左右 74〜86% = 右） ｜ 距離 169m・頂の仰角 18.0°（画面の上端 20.5°）
+     遠景 8.9%（上から 20〜46%） ｜ 空 21.4%（上から 0〜35%）
+     発光: コア L* 86・彩度 28・色相 313°・白飛び 0%・差 +13 / チーム色 L* 79・彩度 30・色相 266°・白飛び 0%・差 +15 / 結晶 L* 77・彩度 35・色相 305°・白飛び 0%・差 +18
+     構造物の面 L* 中央値 68.8・p10 40.4 ｜ 道の L* 中央値 47.0
+  d3 東の側面（暗い道）・拠点から 15%
+     コア 2.4%（上から 2〜35%・左右 14〜26% = 左） ｜ 距離 169m・頂の仰角 18.0°（画面の上端 20.5°）
+     遠景 8.9%（上から 20〜46%） ｜ 空 21.4%（上から 0〜35%）
+     発光: コア L* 86・彩度 28・色相 313°・白飛び 0%・差 +16 / チーム色 L* 79・彩度 28・色相 267°・白飛び 0%・差 +28 / 結晶 L* 81・彩度 31・色相 307°・白飛び 0%・差 +21
+     構造物の面 L* 中央値 36.6・p10 36.1 ｜ 道の L* 中央値 43.4
+  d4 中央レーン・コアから 82m（動画の構図・遮蔽の脇）
+     コア 5.9%（上から 0〜38%・左右 46〜64% = 中央） ｜ 距離 85m・頂の仰角 32.7°（画面の上端 20.5°）= 頂は画面の上の外
+     遠景 5.7%（上から 19〜38%） ｜ 空 17.3%（上から 0〜37%）
+     発光: コア L* 87・彩度 27・色相 315°・白飛び 0%・差 +22 / チーム色 写らない / 結晶 L* 73・彩度 33・色相 305°・白飛び 0%・差 +16
+     構造物の面 L* 中央値 45.8・p10 39.2 ｜ 道の L* 中央値 43.6
+  d5 南西の衛星で向き直った所 → コア（側面の道の 2 本目の脚）
+     コア 4.6%（上から 0〜38%・左右 43〜58% = 中央） ｜ 距離 103m・頂の仰角 28.0°（画面の上端 20.5°）= 頂は画面の上の外
+     遠景 3.7%（上から 19〜44%） ｜ 空 8.6%（上から 0〜30%）
+     発光: コア L* 88・彩度 26・色相 316°・白飛び 2%・差 +21 / チーム色 写らない / 結晶 L* 80・彩度 31・色相 307°・白飛び 0%・差 +20
+     構造物の面 L* 中央値 55.7・p10 37.8 ｜ 道の L* 中央値 37.7
+  d6 東のサブ拠点の出撃点 → コア（西 = 太陽の方位へ）
+     コア 4.0%（上から 0〜35%・左右 42〜58% = 中央） ｜ 距離 111m・頂の仰角 26.2°（画面の上端 20.5°）= 頂は画面の上の外
+     遠景 3.5%（上から 20〜38%） ｜ 空 9.2%（上から 0〜27%）
+     発光: コア L* 87・彩度 27・色相 314°・白飛び 1%・差 +4 / チーム色 写らない / 結晶 L* 76・彩度 36・色相 305°・白飛び 0%・差 +22
+     構造物の面 L* 中央値 37.0・p10 34.5 ｜ 道の L* 中央値 54.2
+  d7 南東の衛星で向き直った所 → コア（東の側面の道の 2 本目の脚）
+     コア 4.6%（上から 0〜38%・左右 42〜57% = 中央） ｜ 距離 103m・頂の仰角 28.0°（画面の上端 20.5°）= 頂は画面の上の外
+     遠景 3.7%（上から 19〜38%） ｜ 空 8.6%（上から 0〜30%）
+     発光: コア L* 86・彩度 28・色相 313°・白飛び 0%・差 +18 / チーム色 写らない / 結晶 L* 76・彩度 35・色相 305°・白飛び 0%・差 +24
+     構造物の面 L* 中央値 39.7・p10 34.5 ｜ 道の L* 中央値 44.5
+  読み:
+    - コアは主要 3 点のどこでも写る。d1 = 画面の中央・頂まで入る（仰角 16.3°）。側面の拠点寄り（d2 / d3）= 右 / 左の上に頂まで。🔴 側面の中ほど（d2m / d3m）= 画面の縁（0.9%）で頂は上の外。
+      道のりに沿うと: 拠点から 0〜40% で画面の中 / 50% で縁 / 60% から先は画面の外（衛星で向き直ると正面 = d5・d7）。
+    - 🔴 コア（55m）に 144m より近いと頂は画面の上の外（d4 = 82m で頂の仰角 32.7°・d5 / d6 / d7 も）= 固定のカメラの帰結（裁定 R15 の数）。
+    - 遠景（切れ目のある峰・台地・雲海）は全框で写る: 3.5〜8.9%（上から 19〜48% の帯）。空は 8.6〜22.4%（上から 0〜37%）。
+    - 盤面 A（同じ道具・同じ空と光・陰性対照の絵 F8）: 走行の 3 框でコア 0.0%（拠点 A の出撃点で 440 画素）・遠景 0%・空 15〜17% = 8m の壁の外が写らない（C-2R の失敗の形）。
+
+■ 7. 空と光（追記 2・追記 3）— 描いた値（Blender・EEVEE・AgX）と、UE へ写す規則
+  🔴 新盤面は明るい昼。PRISMFALL の F-2 の暗さ・幕の照明・明るさの持ち上げ（PracticeT 等）は持ち込まない。確認部屋の既定はこの明るさ（ステージの配置の行に持つ）。
+  7.1 太陽: 方位 = 西 = ちょうど 9 時（真北から時計回り 270° / 道具の方位 180° = x 東から反時計回り）・許容 ±1°（1° のずれで鏡映の組の鉛直面の照度の差 最大 2.7%・框の平均で 1% 未満【導】）。
+      仰角 32°（R3）・強さ = 道具 4.0（UE を物理単位で組むなら 100,000 lx）・色 = 暖かい白にわずかな桃 約 5,200K（線形 (1.00, 0.82, 0.73)）・太陽のまわりの空の光 = 暖色 (1.0, 0.84, 0.66)・4 乗 × 1.8。
+      影の長さ = 高さ × 1.60。
+  7.2 空の色（直し 1 の値・線形・道具の単位）: 天頂 (0.26, 0.27, 0.70) 明るい青菫 / 地平の太陽側（西）(1.15, 0.90, 0.78) 暖かい淡い桃 / 地平の反太陽側（東）(0.42, 0.44, 0.78) 淡い青菫 /
+      地平の横（北・南 = 陣営の軸の両端）= 両側の間で同じ色。走行の框で測った空の L*（型抜きの中央値）: d1（北）61.5・d2m（北西）71.1・d3m（北東）57.8・d7（北西）72.2・d6（西）80.0（色相 32° = 暖色）。
+      🔴 直し 1 で、設計役が v3 から測った空の目標（天頂 L* 42）より明るくした = 批評の 1e（暗い菫で夕暮れ・曇りに読める）を優先した。v3 の値に戻すと 1e が戻る兼ね合い（design_n1.md §3b.2 は置き換わった）。
+  7.3 天候: 雲の量 = 空の 25〜35%（地平近くの積雲の列 + 天頂寄りの薄い筋雲・ゆっくり流れる・雨や雪なし）= 🔴 道具で描けない → 建てる版で足す（絵には無い）。
+      雲海 = 盤面の 60m 下・日に照らされた白に近い淡い菫（起伏は建てる版で足す = 絵は平ら）・台地 20 が雲海から立ち、盤面を向く縁から雲海へ滝 20 本。
+      霞（描いた値）= 距離 80m から 1km で 18%・3km で 47%（上限 85%）= 近くは澄み、遠いほど明るい霞に溶ける。
+      UE の値【導】= 高さの霧 2 層: 霞 FogDensity 0.0022（σ = 1/4,545 m⁻¹ = 描いた値に合わせた・CC）・HeightFalloff 0.0167（e 倍 600m）/ 雲海の靄 FogDensity 0.125・HeightFalloff 0.83（e 倍 12m・基準 z −60）。
+      体積の霧 = 有効（散乱の偏り 0.6 = 太陽側を向いたとき光の筋）。
+  7.4 露出: 手動で固定（自動露出なし）。🔴 規則 = 真上の框の日向の道の L* 中央値 45 ± 3（v3 の盤面の道 L* 43〜46【測】）。描いた値 = 47.0（道具の露出 −0.9）。
+      UE を物理単位（太陽 100,000 lx）で組むなら EV100 ≈ 14.6（設計役の近似 = ACES の近似の曲線）→ 建てる版で同じ規則（表示の L*）に合わせ直す（トーンカーブが違うので値ではなく規則で写す）。
+      框ごとの道の L*（向きと影で動く・規則は真上で決める）: d1 52.4・d2m 47.8・d3m 42.6・d4 43.6・d5 37.7・d6 54.2・d7 44.5。
+  7.5 時刻感: 昼下がり（仰角 32°・太陽の色・太陽側の地平の明るさ・霞の暖色）。v3 は低い太陽の昼下がり〜夕方の手前 = R3。
+  7.6 太陽の向きと配置 — 逆光・シルエット（主要 3 点 + 逆光の場所）
+      - 太陽が画面に入るか: どの向きでも入らない（仰角 32° > 上端 +20.5°）。加速時（水平 108°）の上端 +29.7° + 揺れ 0.5° と 32° の差 = 1.8°（🔴 余白は小さい = カメラの俯角・画角・揺れを変えるときは先にここを見る）。
+      - 主要 3 点の光の向き: d1（北向き）= 横の光（太陽は左 90°）/ d2m（西の側面・北西向き）= 半逆光（太陽は左前 60°）/ d3m（東の側面・北東向き）= 順光ぎみ（太陽は左後ろ 120°）+ 陰の結晶の影の楔。
+        3 点とも暗く潰れた画素 0%・構造物の面の p10 ≥ 37・コアと結晶は目安の内（§7.7）。
+      - 逆光になる場所（陣営ではなく場所の性格 = サブ拠点も衛星も両陣営から同じ距離）: d6 = 東のサブ拠点の出撃点 → コア（真西 = 太陽の方位へ走る）:
+        空 L* 80・🔴 コアのまわりとの明るさの差 +3.8（目安 +10 を割る・色では読める = 彩度 27・ΔE 20）・構造物の面 p10 34.5・床に太陽の照り返し（画面の下の中央の 11% が白飛び ≈ 画面の 0.6%・PLAZA の粗さ 0.18）。
+        d7 = 南東の衛星 → コア（東の 2 本目の脚・北西向き = 太陽は左前 55°）= 全目安の内（コアの差 +18）。
+      - 遠景の山は太陽側（西）で影の面が見える形・東の山は日の当たる面（陣営の軸の先 = 南北は横の光で同じ）。
+  7.7 明るい昼の下で発光が読めるか（目安 = 彩度 ≥ 25・白飛び ≤ 20%・まわりとの L* の差 ≥ +10・コアとチームの色相の差 ≥ 40°。数 = 直し 2 の絵の型抜き）
+      - コア（菫・色相 311〜316°）: 18 框で 彩度 25.8〜31.3・白飛び ≤ 1.7%・差 +10.4〜+22.1（d6 だけ +3.8）・チームの青（266〜269°）との差 ≥ 42.1°・赤（356〜359°）との差 ≥ 40.1°。
+        🔴 余白が小さい（赤 0.1°・d2m の差 0.4・d5 の彩度 0.8）= 窓は青 +40° 〜 赤 −40° の約 7°。UE の Film（トーンカーブ）で同じ規則で測り直す。
+      - チーム色: d1 / d1R（出撃点の床）彩度 34 / 38・差 +21 / +20・白飛び 0%。尖塔・陣地の線（d2 / d3）差 +15〜+29。
+      - 結晶（菫・色相 305〜307°）: 差 +16〜+24・彩度 31〜36。
+      - UE への写し = 発光の輝度を「日向の水平面（反射率 18%）の輝度 L18 の倍率」で持つ（コア ×2.6・結晶 ×2.2・チームの尖塔 ×2.6〜2.8・床の線 ×11.5 = §9 の材の表）。体ごと光る（縁と筋はさらに明るく）。
+  7.8 陣営の光の公平（追記 3 の「測る」4 つ）
+      ① 到達・射線・遮蔽 ±5%: 経路 青 / 赤 0.00%（全 4 経路）・射線 +0.11%（直し 1 の前の計算 = §5・F-12）・遮蔽は写しで同じ数と高さ
+      ② 鏡映の位置の明るさと影が鏡像・陣営間の平均の明るさの差 ±3%: 9 組（d1〜d7・d2m・d3m とその写し）で −0.11〜+0.08%・赤を左右反転して重ねた差 0.2〜1.0（d1 は床のチーム色の違い）
+      ③ どちらの陣営の走行方向にも太陽が画面に入らない: 全経路で太陽が画面に入る道のり 0%（青 / 赤・加速時の画角 108° でも）
+      ④ 9 時側と 3 時側の明るさの差: 東 / 西 = d3m / d2m 輝度 −20%（L* 46.8 / 51.7）・d3 / d2 −17%（47.8 / 51.9）= 西が明るい。暗い側（東）の p10 37.0〜41.0・潰れ 0%・構造物の面 p10 36〜37 = 確かめるのに困らない。
+         しくみ = 太陽 + 側面の道の内側の空洞の陰の結晶列（影は東へ落ちる = 東の道に落ち、西の道からは離れる）。どちらの陣営にも西の道 1 本・東の道 1 本 = 有利不利なし。
+         差を大きくするつまみ = 陰の結晶の高さ 9 → 11m（第 1 段の格子で東の道の影 34 → 48%）= 建てる版で暗い側の数を見ながら。
+  7.9 点光の A/B（CC が見つけた食い違い・図 F7・docs/56 §5.130）: 直し 1 の絵には拠点の上 14m にチーム色の点光 2（影あり）。設計の文は「昼は点光を使わない」。
+      同じ框の 3 通り = 影あり: d1 のチーム色 差 +12・西 / 東 −33% / 影なし（UE で再現できる形）: チーム色の彩度 22 / 点光なし（直し 1 の床）: チーム色の差 +6 = どれも条件を同時に満たさなかった。
+      影ありの −33% の約半分は、点光が尖塔の結晶（左右非対称）に遮られて東へ届かない偶然【見込み・幾何は確かめていない】= 設計した仕組みの差ではなかった。
+      → 直し 2 で「点光なし・チーム色は拠点の床と尖塔の発光」に決めた（d1 彩度 34・差 +21・陣営の差 ≤ 0.1%）。西 / 東は設計した仕組みだけで −20%。
+  7.10 docs/80（X-GEAR 憲法・参照動画）との関係（design_n1.md §3b.8）: Ric の「新盤面は明るい」（追記 2）で上書きされる所 = 黒の深さ（暗部 L* 5〜15）・夜の濡れた黒い鏡面の床（→ 昼の床 = R6）。
+      残る所 = 白い点の照り返しが無い（点光なし・Specular 0.4）・発光は 3 色の系（シアン / 菫 / マゼンタ）・結晶は不透明 + 内側から発光・奥行き 4 層（遠いほど明るい霞）・露出は盤面ごとに 1 値・コアの上の光の輪。
+      当たるかを Ric に聞くもの = コアの芯の RELIC_01（金）（R5）。
+
+■ 8. 高低差・橋（勾配の上限・段差 0・bot の確かめ方）
+  N1（既定）: 🔴 走れる面に高低差を入れない。走れる面は全部 z 0 の 1 枚の平面（円・環の弧・太い線分・箱の和）= 継ぎ目の段差は作りとして 0。道具で測った最大勾配 0.1°（格子の丸め）。
+    理由【導・実測ではない】: いまの移動の作り（真下 1 本で床を読む・船体の箱は傾かない・浮き 0.15m）の上限は 真っすぐ 4.76° / 斜め最悪 4.11°（60fps）・30fps で 4.4° / 3.8°。
+      この勾配で付けられる高さは盤面の大きさに対して小さく（4° で 100m 進んで 7m）、走行の框では水平線から 1〜2° しか動かない = 危険（v197 の引っかかり）に見合わない。
+    立体感は走れない物で出す（コアの山・空の光の輪・高架の水道橋・口の柱・陰の結晶・空洞の段丘 −14m・外環・縁・遠景）。道は「空洞の上の土手道」だが、
+    走れる面どうしの立体交差（橋の上と下を両方走る所）は無い。空中の物には走れる面の印を付けない = 出撃直後のスナップ（上から最初の床を読む）とレーダー（平面）に影響しない。出撃点の上には何も掛けない。
+    縁 = 当たりだけの柵 1.2m（カメラ 1.45m より低い）。🔴 描いた絵には柵を描いていない。
+  N2（別案）: コア広場を −6m に沈め、8 本の口を坂にする（道具で測った最大 8.0° / 6.7° / 8.1°）。🔴 いまの移動の上限（4.76° / 4.11°）の外 = 移動の作りの変更が先に要る:
+    浮き ≥ 0.40m（8.5° で箱の角が当たらない値・斜め最悪 0.31m / 30fps 0.35m【導】）か、床を 4 点（箱の四隅の下）で読んで船体を坂に合わせて傾ける（docs/80 §8 の浮遊 0.8〜1.2m が入れば上限 24° / 21°）。
+    坂の付け根: 上り 1.8 × tan 8.53° = 0.27m < 0.40 / 下り 0.24m < 0.40【導】。橋の下をくぐる所は無い。
+  bot が走れることの確かめ方（gate_runs_cc の枠に載せる）:
+    1. 形の検査（建てた直後・UE を走らせる前）: 走れる面のメッシュの全頂点の z を読む。N1 = 全部 0 ± 0.001m。N2 = 三角形ごとの勾配 ≤ 8.6°・隣り合う三角形の共有辺で z の差 0。
+       柵の当たりが境界を全周で閉じているか（境界を 0.5m おきに標本 → 柵の箱の中に入る率 100%）。
+    2. 無人ラン: bot 10 機 × 600s × 3 本。落下（z < −1）0 / 停止（前へ進む入力で 0.5 m/s 未満が 2s 以上）0 / 経路ごとの到達時間が §5 の式の +15% 以内（中央 / 西 / 東 × 4 ロール）/
+       青と赤の差 ±5%。N2 のみ = 船体の四隅の下の床との最小の隙間（証人の行 [CC-RAMP]）> 0・坂の上の停止 0。
+    3. 陰性対照: ① 柵を外した 1 本で落下が数えられること ② N2 は浮き 0.15m のまま 1 本 → [CC-RAMP] の隙間 < 0 が出ること ③ 陰の結晶を外した 1 本で東の道の影の割合が下がること。
+    4. 証人の行: 起動時に [CC-N1]（走れる面・遮蔽・出撃・太陽・露出の値）を出し、建てた物から数え直した値と設計の値の一致を出す（数を記録から写さない）。
+
+■ 9. 資産の発注表（docs/80 §7.5 に合わせる）= 直し 2 の材の表と発注表（design_n1.md §11.1・§11.2 = order_fix2.md の写し・order_fix2.py が表から機械で組んだ）
+  🔴 これが正。design_n1.md §5・CC の写し order_fix1.md（直し 1 の寸法の合わせ）は置き換わった。材の表は 1 つ（描く値 = プロンプトの材の言葉 = UE の値）。
+  🔴 頼むのは「つながなくてよい単体の部品」だけ（水道橋の床板・溝・アーチ・胸壁は手続き生成）。コアの寸法と形は直し 1 のまま（R15 の裁定まで）。候補 2 つ（外環の門 = R2・巨大構造 = R12）は裁定の後。
+  置き場 = assets/ai_models/core_conquest/<種別>/<名前>.glb（git 追跡外・台帳に sha256）。下の表の「§」は design_n1.md の節。
+
+### 11.1 材の表（🔴 単一の表 = `design_default.py` の `MATS`。描く値・発注のプロンプトの材の言葉・UE の値はここから導く）
+
+- 機械で書いた（`designer\order_fix2.py`）。base = 線形 RGB の反射率（Blender の Base Color = UE の Base Color と同じ線形の値。テクスチャで作るなら面の平均をこの値に）・sRGB = 表示の 8bit。
+- 発光の強さ ek = 道具の単位。🔴 UE へは「日向の水平面（反射率 18%）の輝度 L18 の倍率」で写す: 道具の L18 = 0.2080（太陽の水平面照度 1.805 + 空 1.825〔空の式を上の半球で積分〕・輝度の重み）。UE を物理単位（太陽 100,000 lx）で組むなら L18 ≈ 5040 nit（§3b.7）= 下の「UE の目安 nit」。UE で同じ規則（彩度 ≥ 25・白飛び ≤ 20%・まわりとの差 ≥ +10）で測って合わせ直す（§9.4-6）。
+- 発光の出方: **体ごと** = 体全体が内側から光る（描いた絵 = 道具は類の面全体を光らせる = 建てる物も体全体を発光させ、縁と筋はさらに明るく）/ **筋** = 細い発光の筋そのもの / **床** = 床全体が弱く光る。
+- UE の共通: Specular 0.4（§3b.1）・点光なし（§11.6）。🔴 構造物は淡い灰菫の石（暗い金属は細い縁取りだけ = 面の 10% 以下）。
+
+| 類 | 使う発注品 / 手続き生成 | base 線形 RGB | base sRGB | roughness | metal | 発光（色 線形・ek・L18 の倍率・UE の目安 nit・出方） | プロンプトの材の言葉 |
+|---|---|---|---|---:|---:|---|---|
+| ROAD | 道・中環・口・側面の道の床（手続き） | (0.200, 0.190, 0.240) | (124, 121, 134) | 0.30 | 0.0 | — | mid-dark grey-violet stone paving |
+| PLAZA | コア広場・辻の広場（手続き） | (0.140, 0.135, 0.170) | (105, 103, 115) | 0.18 | 0.0 | — | dark smooth grey-violet stone floor |
+| FLOOR | （使っていない） | (0.200, 0.190, 0.240) | (124, 121, 134) | 0.30 | 0.0 | — | mid-dark grey-violet stone paving |
+| GRASS | 空洞の段丘・台地の縁の帯（手続き） | (0.120, 0.150, 0.110) | (97, 108, 93) | 0.90 | 0.0 | — | low-saturation olive moss |
+| COVER | #8 COVER_LOW_10, #9 COVER_LOW_06 | (0.420, 0.400, 0.480) | (173, 170, 184) | 0.55 | 0.0 | — | pale grey-violet stone (light lavender-grey, not dark) with only thin dark gunmetal edge trims |
+| WALL | #10 PARAPET_FIN_01 / 胸壁の壁と笠石（手続き = 弧に沿った押し出し） | (0.420, 0.400, 0.480) | (173, 170, 184) | 0.60 | 0.0 | — | pale grey-violet stone (light lavender-grey, not dark) with only thin dark gunmetal edge trims |
+| TRIM | #3 GATE_PYLON_01, #5 SUB_MARK_01, #7 RELAY_PYLON_01, #15 RIM_GATE_01 / 口の柱の下の石柱（手続き） | (0.440, 0.420, 0.500) | (177, 173, 188) | 0.50 | 0.0 | — | pale grey-violet stone (light lavender-grey, not dark) with thin dark gunmetal bands |
+| BRIDGE | ハローの水道橋の床板・溝（手続き = 弧に沿った押し出し） | (0.420, 0.400, 0.470) | (173, 170, 182) | 0.60 | 0.0 | — | pale grey-violet stone (light lavender-grey, not dark) |
+| PIER | #2 AQUEDUCT_PIER_01 / 土手道の下のアーチ・外の廃墟の弧の梁（手続き） | (0.400, 0.380, 0.450) | (170, 166, 179) | 0.70 | 0.0 | — | pale weathered grey-violet stone (light lavender-grey, not dark) |
+| CLIFF | #11 SHADE_CRYSTAL_01 / 台地の崖・結晶の岩の台（手続き） | (0.360, 0.330, 0.390) | (162, 155, 168) | 0.90 | 0.0 | — | light grey-violet rock with sparse low-saturation moss |
+| CRADLE | #1 CORE_CRYSTAL_01, #4 BASE_SPIRE_01, #6 SAT_SPIRE_01 | (0.400, 0.380, 0.460) | (170, 166, 181) | 0.50 | 0.0 | — | pale grey-violet stone dais with thin dark gunmetal inlay bands |
+| CORE | #1 CORE_CRYSTAL_01 | (0.050, 0.000, 0.260) | (63, 0, 139) | 0.25 | 0.0 | (0.50, 0.19, 1.00)・ek 1.72・×2.6・13,100 nit・体ごと | opaque violet crystal whose whole body glows violet-white from inside (the entire crystal volume is emissive, not only the edges), facet edges brighter |
+| CRYSTAL | #3 GATE_PYLON_01, #10 PARAPET_FIN_01, #11 SHADE_CRYSTAL_01, #12 CRYSTAL_CLUSTER_L_01, #13 CRYSTAL_CLUSTER_M_01, #14 RIM_CRYSTAL_01, #15 RIM_GATE_01 | (0.200, 0.110, 0.400) | (124, 93, 170) | 0.15 | 0.0 | (0.55, 0.25, 1.00)・ek 1.25・×2.2・11,100 nit・体ごと | opaque violet crystal whose whole body glows violet from inside (the entire crystal volume is emissive, not only the edges), facet edges brighter |
+| RELIC | 既存の RELIC_01（動かさない） | (0.900, 0.700, 0.300) | (243, 218, 149) | 0.25 | 1.0 | (1.00, 0.75, 0.35)・ek 2.00・×7.4・37,500 nit・体ごと | existing RELIC_01 (gold) - not ordered |
+| BASE_A | 拠点の床（手続き） | (0.050, 0.110, 0.340) | (63, 93, 158) | 0.30 | 0.2 | (0.12, 0.40, 1.00)・ek 1.00・×1.8・9,300 nit・床 | team-tinted emissive floor (procedural) |
+| BASE_B | 拠点の床（手続き） | (0.340, 0.050, 0.100) | (158, 63, 89) | 0.30 | 0.2 | (1.00, 0.12, 0.28)・ek 1.12・×1.7・8,600 nit・床 | team-tinted emissive floor (procedural) |
+| GLOW_A | #4 BASE_SPIRE_01 / 陣地の線（手続き） | (0.000, 0.000, 0.000) | (0, 0, 0) | — | — | (0.10, 0.35, 1.00)・ek 1.60・×2.6・13,300 nit・体ごと | frosted crystal glowing neutral white from inside (whole body emissive; tinted to team color in engine) |
+| GLOW_B | 陣地の線（手続き） | (0.000, 0.000, 0.000) | (0, 0, 0) | — | — | (1.00, 0.10, 0.25)・ek 1.90・×2.8・13,900 nit・体ごと | frosted crystal glowing neutral white from inside (whole body emissive; tinted to team color in engine) |
+| GLOW_W | #8 COVER_LOW_10, #9 COVER_LOW_06 / 床の光の線・空の光の輪 2・水道橋の縁の光（手続き） | (0.000, 0.000, 0.000) | (0, 0, 0) | — | — | (0.55, 0.85, 1.00)・ek 3.00・×11.5・57,900 nit・筋 | thin white emissive inlay line |
+| GLOW_V | #16 GIANT_MACHINE_01 / （既定の絵では使っていない） | (0.000, 0.000, 0.000) | (0, 0, 0) | — | — | (0.62, 0.30, 1.00)・ek 5.00・×10.1・50,700 nit・筋 | thin violet emissive inlay line |
+| SUB | #5 SUB_MARK_01 | (0.360, 0.330, 0.450) | (162, 155, 179) | 0.35 | 0.0 | (0.60, 0.50, 1.00)・ek 1.50・×4.0・20,300 nit・体ごと | frosted crystal glowing neutral white-lavender from inside (whole body emissive; tinted to team color in engine when captured) |
+| RELAY | #7 RELAY_PYLON_01 | (0.360, 0.330, 0.450) | (162, 155, 179) | 0.35 | 0.0 | (0.40, 0.80, 1.00)・ek 1.50・×5.3・26,500 nit・体ごと | crystal blade glowing pale cyan-white from inside (whole body emissive) |
+| RES | #6 SAT_SPIRE_01 | (0.300, 0.180, 0.500) | (149, 118, 188) | 0.20 | 0.0 | (0.62, 0.30, 1.00)・ek 1.40・×2.8・14,200 nit・体ごと | violet crystal whose whole body glows violet from inside (the entire crystal volume is emissive), facet edges brighter |
+| ROCK | #14 RIM_CRYSTAL_01 / 縁の岩・雲から立つ岩の柱（手続き） | (0.300, 0.270, 0.310) | (149, 142, 151) | 0.90 | 0.0 | — | grey-violet rock with low-saturation olive and ochre moss |
+| RIDGE1 | R1（切れ目のある峰）・雲海の台地（手続き） | (0.340, 0.310, 0.400) | (158, 151, 170) | 0.95 | 0.0 | — | grey-violet rock (distant, hazy) |
+| RIDGE2 | #16 GIANT_MACHINE_01 / R2（切れ目のある峰） | (0.400, 0.370, 0.470) | (170, 164, 182) | 0.95 | 0.0 | — | pale weathered grey-violet stone and metal (distant, hazy) |
+| RIDGE3 | R3（地平の山脈） | (0.460, 0.430, 0.540) | (181, 175, 194) | 0.95 | 0.0 | — | pale grey-violet rock (very distant, hazy) |
+| CLOUD | 雲海（手続き） | (0.860, 0.840, 0.920) | (239, 236, 246) | 1.00 | 0.0 | — | procedural |
+| WATER | 滝（VFX） | (0.750, 0.850, 1.000) | (225, 237, 255) | 0.20 | 0.0 | (0.70, 0.85, 1.00)・ek 0.60・×2.4・12,000 nit・体ごと | VFX |
+
+### 11.2 発注表（🔴 §5 と `order_fix1.md` を置き換える）
+
+共通の決まり（docs/80 §7.5）: Prism 3.1 / Text to 3D（できれば Image to 3D の多視点）・Texture / Mesh Ultra・**PBR・Remove shadows（影を焼かない）**・Smart Low-Poly ON・GLB。
+- 🔴 **プロンプトの材の言葉は §11.1 の表の「プロンプトの材の言葉」をそのまま入れた**（`order_fix2.py` が表から組む = 表を直せばプロンプトも変わる）。
+- 🔴 **(9) つながなくてよい単体の部品だけを頼む**: Text to 3D は縦横比と曲がりが揃わない = 弧に並べて閉じる・継ぎ目なくつなぐ部品は頼まない。水道橋の床板・溝・縁の光・弧の間のアーチ / 胸壁の壁と笠石 = **手続き生成（弧に沿った押し出し）**。頼むのは橋脚・口の柱・ひれの飾り・結晶の群生などの単体。
+- 🔴 **(2) 結晶は体ごと光る**: コア・結晶・標の結晶は「体全体が内側から光る（縁と筋はさらに明るい）」で頼む（直し 1 の「不透明な深い菫の体に光る筋と縁だけ」は描いた絵と違った）。コアの色 = 菫〜白（シアン・青を使わない = チームの青から離す）。
+- チーム色（青・赤）は資産に焼かず、UE で中立の白い発光を染める。光そのもの（輪・筋・粒子・光の柱）は焼かない。
+- Text to 3D は最長辺 ≈ 1 に正規化 → 寸法は UE で掛ける。取り込み（conform）は回転と等倍だけ = 発注する縦横比がそのまま判定の形（R-3）。原点は箱の中心 → 接地は受け入れで底へ。
+- 置き場: `assets/ai_models/core_conquest/<種別>/<名前>.glb`（git 追跡外・台帳に sha256）。
+- 手続き生成（発注しない）: 床・道・広場・柵・土手道の下のアーチ・空洞の段丘・**水道橋の床板と溝（弧の押し出し）**・**胸壁（弧の押し出し）**・**外の廃墟の弧の梁**・滝（VFX）・縁の岩・雲から立つ岩の柱・山並み 3 輪（R1・R2 = 切れ目のある峰）・**雲海に浮かぶ台地 20**・雲海・空の光の輪・惑星・床の光の輪と線。
+
+| # | 名前 | 用途 | 寸法 m（幅 × 奥 × 高） | 面数 | 数 | 面数 × 数 | 置き場 |
+|---|---|---|---|---:|---:|---:|---|
+| 1 | CC_CORE_CRYSTAL_01 | コアの結晶の山（台 r 7・冠 r 約 14・芯 55m）= 寸法と形は直し 1 のまま（n6 は Ric の裁定） | 28 × 28 × 55 | ≤ 25,000 | 1 | 25,000 | core/ |
+| 2 | CC_AQUEDUCT_PIER_01 | 🔴 (9) 水道橋の橋脚 1 本（単体）= ハローの 8 弧の下 16 本 + 外の廃墟の弧 72 本（等倍 0.8〜1.0 で高さを合わせる）。床板・溝・縁の光・弧の間のアーチは手続き生成（弧に沿った押し出し） | 3 × 3 × 24 | ≤ 2,500 | 88 | 220,000 | halo/ |
+| 3 | CC_GATE_PYLON_01 | 口の柱（8 口 × 2）= 道の高さより上の見える部分 14m + 頭の結晶の冠（下の 14m の台は手続き生成の石柱） | 4 × 4 × 18 | ≤ 9,000 | 16 | 144,000 | halo/ |
+| 4 | CC_BASE_SPIRE_01 | 拠点の尖塔（中立の白で光る = UE でチーム色に染める） | 10 × 10 × 16 | ≤ 15,000 | 2 | 30,000 | base/ |
+| 5 | CC_SUB_MARK_01 | サブ拠点の標（中立 → 制圧でチーム色） | 4 × 4 × 16 | ≤ 8,000 | 2 | 16,000 | sub/ |
+| 6 | CC_SAT_SPIRE_01 | 衛星（資源点）の結晶塔 | 3 × 3 × 12 | ≤ 6,000 | 4 | 24,000 | sat/ |
+| 7 | CC_RELAY_PYLON_01 | 中継の標 | 2 × 2 × 8 | ≤ 3,000 | 4 | 12,000 | relay/ |
+| 8 | CC_COVER_LOW_10 | 低い遮蔽 10m（広場 8・中央 4・サブ拠点 2） | 10 × 2 × 1.8 | ≤ 3,000 | 14 | 42,000 | cover/ |
+| 9 | CC_COVER_LOW_06 | 低い遮蔽 6m（側面の道） | 6 × 2 × 1.8 | ≤ 2,500 | 4 | 10,000 | cover/ |
+| 10 | CC_PARAPET_FIN_01 | 🔴 (9) 胸壁の上のひれの飾り（単体）。胸壁そのもの（高さ 1.3m の壁 + 笠石 + 白い線・1 本 約 91m）は手続き生成（弧に沿った押し出し）。ひれは 2.5m おき・頂 = 1.8m（判定の高さ）の内 | 1.2 × 0.5 × 0.5 | ≤ 600 | 144 | 86,400 | cover/ |
+| 11 | CC_SHADE_CRYSTAL_01 | 陰の結晶列 8（段丘 −14m から地上 9m・ひれ形）+ 衛星の内側の岩の上の群生 8（等倍 0.85） | 8 × 4 × 23 | ≤ 10,000 | 16 | 160,000 | dress/ |
+| 12 | CC_CRYSTAL_CLUSTER_L_01 | 🔴 (3) 大きな結晶の群生（単体・等倍 0.65〜1.05）= 外の空洞 12・衛星の外側 8・空洞の下（走れる面より下）8 | 10 × 10 × 20 | ≤ 3,000 | 28 | 84,000 | dress/ |
+| 13 | CC_CRYSTAL_CLUSTER_M_01 | 🔴 (3)(5) 中の結晶の群生（単体・等倍 0.6〜1.1）= 水道橋の上 16・外の廃墟の弧の上 36 | 6 × 6 × 9 | ≤ 2,000 | 52 | 104,000 | dress/ |
+| 14 | CC_RIM_CRYSTAL_01 | 縁の結晶の群生（置いた数 = 直し 1 の 12 → 直し 2 の 20・直し 1 の表は 16 と書いていた） | 12 × 10 × 20 | ≤ 6,000 | 20 | 120,000 | rim/ |
+| 15 | CC_RIM_GATE_01 | 🔴 候補（絵に描いていない = Ric の裁定 R2 と一緒）: 外環の東西の結晶の門。N1R（外環を走れる）を採るなら門の広場に置く | 30 × 8 × 24 | ≤ 15,000 | （2） | — | rim/ |
+| 16 | CC_GIANT_MACHINE_01 | 🔴 候補（Ric の裁定 R12）: 遠景の巨大構造（UE で 1,500 × 400 × 900m）。入れるなら方位 120° / 240° の対 | 比 1.7 : 0.45 : 1 | ≤ 6,000 | （2） | — | far/ |
+| — | RELIC_01（既存・特例） | コアの冠の空洞に据える | 3.0 × 3.4 × 8.0【事実】 | 23,544【事実】 | 1 | 23,544 | relic/（動かさない） |
+| — | SUPPORT_01 / OPERATOR_01 | 機体（Ric が生成中）| 最長辺 3.2 | 約 13,000 | 10 機 | 130,000 | gears/ |
+
+三角形の合計の目安（数 × 面数の上限）: **約 123 万**（構造 60.9 万・景 46.8 万・機体 10 機 13 万・RELIC 2.4 万）← 直し 1 は 約 104 万（構造 62.1 万・景 27.0 万）= +18%。増えた分 = (3) の結晶の群生（大 28・中 52）と縁の結晶（表の 16 → 20）・水道橋の橋脚（外の廃墟の弧にも使う）。減った分 = 水道橋の区画 28 × 8,000・胸壁の区画 44 × 2,500（手続き生成へ）。構造と遠景は Nanite（docs/80 §7.5）。
+
+英語のプロンプト（そのまま貼れる形・材の言葉は §11.1 の表から）:
+
+1. **CC_CORE_CRYSTAL_01** — "Monumental cluster of tall faceted crystal spires rising from a round stone dais, one central spire much taller than the rest, secondary spires leaning outward like an opening crown, a hollow chamber at one third of the height between the spires, sharp prismatic facets; crystal spires: opaque violet crystal whose whole body glows violet-white from inside (the entire crystal volume is emissive, not only the edges), facet edges brighter; dais: pale grey-violet stone dais with thin dark gunmetal inlay bands; no cyan or blue glow, proportions 1:1:2, no rings, no light beams, no particles, no floating parts, single object, centered, game asset, PBR, no baked shadows"
+2. **CC_AQUEDUCT_PIER_01** — "Single tall square stone pier for an elevated aqueduct, slightly tapered shaft with a few horizontal course lines, a flared capital at the top with short arch springers on both sides (the deck and the arches between piers are built separately), flat top, stands alone and does not need to join other pieces; pier: pale weathered grey-violet stone (light lavender-grey, not dark); proportions 1:1:8 (width:depth:height), single object, game asset, PBR, no baked shadows"
+3. **CC_GATE_PYLON_01** — "Tall slender obelisk pylon, square tapered shaft, crowned at the top by a cluster of sharp crystals leaning outward; obelisk: pale grey-violet stone (light lavender-grey, not dark) with thin dark gunmetal bands; crown crystals: opaque violet crystal whose whole body glows violet from inside (the entire crystal volume is emissive, not only the edges), facet edges brighter; no orbs, no rings, no light beams, proportions 1:1:4.5, single object, game asset, PBR, no baked shadows"
+4. **CC_BASE_SPIRE_01** — "Tall crystal spire monument on a three-tier round pedestal, one dominant faceted crystal with smaller crystals around its foot; crystals: frosted crystal glowing neutral white from inside (whole body emissive; tinted to team color in engine); pedestal: pale grey-violet stone dais with thin dark gunmetal inlay bands; proportions 1:1:1.6, no light beams, no particles, single object, game asset, PBR, no baked shadows"
+5. **CC_SUB_MARK_01** — "Angular crystal beacon tower, three crystal blades held by a forked frame on a square stepped base; crystal blades: frosted crystal glowing neutral white-lavender from inside (whole body emissive; tinted to team color in engine when captured); frame and base: pale grey-violet stone (light lavender-grey, not dark) with thin dark gunmetal bands; proportions 1:1:4, no orbs, no light beams, single object, game asset, PBR, no baked shadows"
+6. **CC_SAT_SPIRE_01** — "Medium crystal spire cluster on a small hexagonal plinth, one tall crystal with two short ones; crystals: violet crystal whose whole body glows violet from inside (the entire crystal volume is emissive), facet edges brighter; plinth: pale grey-violet stone dais with thin dark gunmetal inlay bands; proportions 1:1:4, no orbs, no light beams, single object, game asset, PBR, no baked shadows"
+7. **CC_RELAY_PYLON_01** — "Short angular waypoint post with a slanted crystal blade on top, square stepped base; crystal blade: crystal blade glowing pale cyan-white from inside (whole body emissive); post: pale grey-violet stone (light lavender-grey, not dark) with thin dark gunmetal bands; proportions 1:1:4, single object, game asset, PBR, no baked shadows"
+8. **CC_COVER_LOW_10** — "Long low barricade, solid block with flat vertical faces and a flat top, no holes or gaps, chamfered edges; block: pale grey-violet stone (light lavender-grey, not dark) with only thin dark gunmetal edge trims; line along the top edge: thin white emissive inlay line; proportions 10:2:1.8 (length:width:height), single object, game asset, PBR, no baked shadows"
+9. **CC_COVER_LOW_06** — "Long low barricade, solid block with flat vertical faces and a flat top, no holes or gaps, chamfered edges; block: pale grey-violet stone (light lavender-grey, not dark) with only thin dark gunmetal edge trims; line along the top edge: thin white emissive inlay line; proportions 6:2:1.8 (length:width:height), single object, game asset, PBR, no baked shadows"
+10. **CC_PARAPET_FIN_01** — "Small decorative crystal fin ornament that sits on top of a low wall cap: one blade-like crystal shard leaning slightly on a small flat stone foot, flat bottom, stands alone (the wall itself is built separately); crystal fin: opaque violet crystal whose whole body glows violet from inside (the entire crystal volume is emissive, not only the edges), facet edges brighter; foot: pale grey-violet stone (light lavender-grey, not dark) with only thin dark gunmetal edge trims; proportions 2.4:1:1 (length:width:height), single object, game asset, PBR, no baked shadows"
+11. **CC_SHADE_CRYSTAL_01** — "Tall fin-shaped wall of jagged crystal blades growing from the top of a rough rock pillar, footprint much longer than wide; crystal blades: opaque violet crystal whose whole body glows violet from inside (the entire crystal volume is emissive, not only the edges), facet edges brighter; rock pillar: light grey-violet rock with sparse low-saturation moss; proportions 2:1:5.75 (length:width:height), single object, game asset, PBR, no baked shadows"
+12. **CC_CRYSTAL_CLUSTER_L_01** — "Large cluster of tall sharp crystals bursting from the ground, one dominant central crystal with smaller ones leaning outward, irregular and asymmetric; crystals: opaque violet crystal whose whole body glows violet from inside (the entire crystal volume is emissive, not only the edges), facet edges brighter; proportions 1:1:2, flat bottom, single object, game asset, PBR, no baked shadows"
+13. **CC_CRYSTAL_CLUSTER_M_01** — "Medium cluster of five to seven sharp crystals leaning outward from a common base, irregular; crystals: opaque violet crystal whose whole body glows violet from inside (the entire crystal volume is emissive, not only the edges), facet edges brighter; proportions 1:1:1.5, flat bottom, single object, game asset, PBR, no baked shadows"
+14. **CC_RIM_CRYSTAL_01** — "Large cluster of giant crystals bursting out of a cracked rocky outcrop, tall sharp asymmetric spires leaning outward; crystals: opaque violet crystal whose whole body glows violet from inside (the entire crystal volume is emissive, not only the edges), facet edges brighter; rock: grey-violet rock with low-saturation olive and ochre moss; proportions 1.2:1:2, single object, game asset, PBR, no baked shadows"
+15. **CC_RIM_GATE_01** — "Colossal ceremonial gateway, two massive crystal-clad towers joined by a pointed arch at the top; crystals: opaque violet crystal whose whole body glows violet from inside (the entire crystal volume is emissive, not only the edges), facet edges brighter; frame: pale grey-violet stone (light lavender-grey, not dark) with thin dark gunmetal bands; proportions 3.75:1:3 (width:depth:height), no light beams inside the arch, no particles, single object, game asset, PBR, no baked shadows"
+16. **CC_GIANT_MACHINE_01** — "Colossal ancient alien megastructure ruin, an upright broken ring-shaped machine standing on massive legs, open circular core with radial arms, bold silhouette readable from very far away; structure: pale weathered grey-violet stone and metal (distant, hazy); faint lines: thin violet emissive inlay line; proportions 1.7:0.45:1 (width:depth:height), low detail for a distant background, no light beams, no particles, single object, game asset, PBR, no baked shadows"
+
+頼む順: C-2N-2（見えの版）の前に **1 → 3 → 2 → 11 → 12 → 13 → 4 → 5 → 8 → 9 → 10 → 14 → 6 → 7**（走行の框に大きく写る順）。15・16 は Ric の裁定の後。
+
+■ 10. 建て方（版）— 🔴 Ric が「建てる」と言ってから。各版の報告に盤面 A と並べた表（数は建てた物から数え直す・記録から写さない）
+  共通: 新ステージ（盤面 A は残す = ステージ選択の登録簿 data/stages.txt に 1 行足す）。部品ごとに CFG で切れるように（太陽 / 空 / 霧 / 露出 / 遠景 / 結晶）。A/B は同じランの中で（A → B → A2）。
+    配置の真実源 = tools/c2n/designer/design_default.py → 建てる版で配置ファイル（data/cc_*.txt の命名 = 盤面の配置だけ）へ写す一方向の工程を作る（C-2 の cc_layout の型）。
+  C-2N-1 殻と光: 走れる面 z 0（昼の床の材 = §9 の材の表の ROAD / PLAZA）・柵（当たり 1.2m）・遮蔽と胸壁（箱）・コアの仮の形（55m）・尖塔と標の仮の形・出撃点・経路・框 18（§6 の 9 点と写し）。
+    太陽・空・霧・露出をステージの既定に（§7 の値・点光なし）。
+    確かめること: ① 形の検査（§8）② bot 10 機 × 600s × 3: 落下 0・停止 0・到達時間が §5 の式の +15% 以内・青と赤の差 ±5% ③ 框 18 のコア / 遠景 / 空の % が §6 と ±3 ポイント
+      ④ 真上の框の日向の道 L* 45 ± 3・構造物の面 p10 ≥ 20 ⑤ 鏡映の組の明るさの差 ≤ 3% ⑥ 西 / 東の差がある（d3m < d2m）・暗い側の p10 ≥ 20 ⑦ 1600 × 900 で ≥ 60fps ⑧ 盤面 A と並べた表
+  C-2N-2 立体と空洞: 走れない物の仮の形 = 水道橋の 8 弧（床板と溝は弧の押し出し）・口の柱 16・空の光の輪 2・陰の結晶 8 + 結晶の群生 112・土手道の下のアーチ・空洞と段丘・外の廃墟の弧 16・
+    縁の岩と結晶・雲から立つ岩の柱・遠景 3 輪（切れ目のある峰）・雲海の台地 20 と滝・雲海 −60m（起伏）・空の雲（道具で描けなかった物）・（巨大構造は R12 の後）。
+    確かめること: ① 框の % ② 影（陰性対照 = 陰の結晶を切った 1 本で東の道の影が下がる）③ 出撃のスナップの異常 0（空中の物に走れる面の印なし）
+      ④ 射線（道具で測れなかった数 = §5 の 2 行をここで測る）⑤ ≥ 60fps（結晶の群生と橋脚で実体が増える = 面数の目安 約 123 万）⑥ 鏡映の組の明るさの差 ≤ 3%（影が入った後でもう一度）
+  C-2N-3 資産と発光: Ric の資産（§9 の発注表）で仮の形を置き換え（conform → mask → ready）・発光の値（§9 の材の表の L18 の倍率）・ブルーム・チーム色の発光面・docs/80 の L-1〜L-3 の昼の写し。
+    確かめること: ① 発光の読み（彩度 ≥ 25・白飛び ≤ 20%・差 ≥ +10・コアとチームの色相の差 ≥ 40° = 余白が小さいので UE の Film で測り直す）② 白い点の照り返し（docs/80 §5 の計器・d6 の床）
+      ③ 資産の寸法と判定の箱の差（はみ出し・空き）④ ≥ 60fps
+  C-2N-4（N2 を採るとき）: 先に移動の版（浮き ≥ 0.40m か 4 点読み + 傾き）を盤面 A と試験の坂で確かめ、その後に N2 の高さ（広場 −6m・8 本の坂）。
+    確かめること: ① [CC-RAMP] 隙間 > 0・坂の停止 0 ② 陰性対照（浮き 0.15m で隙間 < 0）③ 框の % ④ 経路が N1 + 0.4m
+  頼む順（発注）: 見えの版（C-2N-2）の前に 1 → 3 → 2 → 11 → 12 → 13 → 4 → 5 → 8 → 9 → 10 → 14 → 6 → 7（走行の框に大きく写る順）。15・16 は裁定（R2・R12）の後。
+
+■ 11. 批評（1 ラウンド）と陰性対照（2026-11-07 0 時台・記憶の無い新しい Opus 5.5 を 6 体同時に）
+  資料の組（どの批評役も同じ形）: 真上の図 M1・真上の仮の形 M2・v3 と同じ構図の絵コンテ M3・走行の框 D1〜D3（主要 3 点）と赤の対応する框 D1R〜D3R・数の表・
+    走行の見えの表（型抜きの数・発光の読め方・光の公平）・空と光の値（設計の値・雲と惑星と柵は描いていない）・参照 v3 / 上空図 / 動画の框 3 枚・品質基準。設計役の説明は渡さない。
+    名前で偏らないよう、どちらの組も図の題と数の表は「設計案」（盤面 A の名前・C-1 の語は除いた）。開いたファイルは 6 体とも渡した 15 ファイルだけ（自己申告）。
+  🔴 CC の組み方の漏れ（2 つ）:
+    ① ④ の材料（発注表・性能の見積もり・bot の確かめ方）を入れていなかった → 6 体とも 4a・4b を「判断できない」（5 点）。新しい設計案と陰性対照で同じ（差 0）なので陰性対照の判定には効かない。
+       敵対的レビューの組には入れた（→ 発注表を見て初めて見えた問題が 2 つ出た = §13 の n1・n2）。
+    ② M2 の注記を「北が上・西 = 拠点 A」と固定で書いていた（盤面 A 用）。N1 は青 = 南 = N1 の 3 組だけ誤った向き・陰性対照の 3 組は正しい向き（docs/56 §5.129）。
+       偏りは N1 の側だけを損なう向き = 陰性対照の判定は崩れない。M2 の向きを根拠にした N1 の発見は無い（批評役 3 の 2d の左右の読み違いに効いた可能性は残る）。道具は直した（拠点の座標から注記を導く）。
+  点（平均・3 体）           | N1（新しい設計案）| 陰性対照（盤面 A の設計・同じ空と光）| 差
+    ① 参照の再現（1a〜1g）   | 5.86              | 3.86                                  | +2.00
+    ② 走行中の画面（2a〜2e） | 6.20              | 2.80                                  | +3.40
+    ③ ゲーム性（3a〜3e）     | 8.43              | 5.67                                  | +2.77
+    ④ 作れるか（4a〜4c）     | 5.56              | 5.56                                  | 0（材料を渡していない）
+    項目ごと（N1 / 陰性対照）: 1a 3.3 / 2.0・1b 6.3 / 6.7・1c 7.0 / 3.3・1d 6.0 / 5.0・1e 4.7 / 4.0・1f 6.7 / 3.0・1g 7.0 / 3.0・2a 4.3 / 1.0・2b 7.0 / 0.0・2c 7.0 / 5.0・
+      2d 6.7 / 6.0・2e 6.0 / 2.0・3a 10 / 10・3b 8.7 / 5.0・3c 6.0 / 5.7・3d 8.0 / 7.0・3e 9.5 / 0.7・4a 5 / 5・4b 5 / 5・4c 6.7 / 6.7
+    （N1 の批評役 1 は 3e の点を返さなかった = 3e の N1 の平均は 2 体）
+  → 🔴 陰性対照は期待どおり: ① と ② で盤面 A の設計が新しい設計案より低い = 批評役は設計案の違いを見分けている。
+    副次の観察（発見ではない）: 同じ空と光（太陽 = 西）の下で、陣営の軸が東西の盤面 A は青と赤の対応する框の明るさが −55% / +29% / +34%・赤の框の 46% の画素が黒く潰れ、
+    陰性対照の 3 体とも 3e を 0〜1 点にした = 追記 3 の Ric の指摘（9 時と 3 時の拠点は光で有利不利が出る）を同じ計器が再現した。
+  N1 の発見の順位（§2 の規則のまま・規則は足していない）:
+    1. 1a コアの存在感 — 和 14（5 が 2 体）: コアの高さと画面の大きさが足りず、主役の巨大な結晶として読めない（D1 で画面の 0.5%・門の柱とほぼ同じ高さ・M3 で青の拠点の結晶と同じほど）
+    2. 2a 主要な場所からコアが見える — 和 11: 側面の道（D2・D3）ではコアが水平画角 88° の外（道の向きとコアの方位の差 47〜50° = 遮る物ではなく道の向きのせい）
+    3. 1e 空・太陽・天候 — 和 10: 明るい空・雲海と山並みに当たる片側からの光・低い太陽の時刻感が絵で読めず、夕暮れか曇りに読める（空の天頂 L* 42 が日向の道 L* 45 より暗い）
+    4. 4a 性能の見積もり — 和 9（判断できない = 組み方の漏れ ①）/ 5. 4b 資産と発注 — 和 9（同）〔同点 → ⑤ 記号の順〕
+    6. 1b 拠点の色 — 和 8: v3 の構図で赤の拠点がコアの光の輪の真後ろに重なり、場所として読めない
+    7. 2e 暗い所 — 和 7: 東の道の内側の壁の面と影が濃い紺 / 8. 1d 遠景の奥行き — 和 5: 縁の断崖が一枚の壁に見え、層になって遠ざからない
+    9. 1c — 和 4: 走れない外環（水道橋）が走れる環より目立つ / 10. 3c — 和 3（判断できない）/ 11. 2d — 和 2 / 12. 1f — 和 2 / 13. 4c — 和 2 / 14. 3b — 和 1
+    同点の決まり方: 4a と 4b → ⑤（記号の順）/ 2d・1f・4c → ②（群）。
+  直す 3 件 = 1a・2a・1e（根本の原因がそれぞれ別 = まとめなし）。4a・4b（4・5 位）は CC の組み方の漏れなので、設計役ではなく CC が材料を足した（作れるかの材料・発注表 → 敵対的レビューで「直っている」）。
+  CC が確かめた読み違い: 批評役 3 の 2d（「D3 の光の輪が右上に写り、左右が図と合わない」）は、枚では D2（西の道・北西向き）が右・D3（東の道・北東向き）が左で幾何どおり
+    （コアは D2 では向きの右 47°・D3 では左 47°）= 描画の不具合ではない（敵対的レビューも p27 =「直っている」= 左右が図と合うと読んだ）。
+
+■ 12. 直したもの（設計役 = 直し 1 → CC の確かめ → 直し 2）
+  12.1 直し 1（批評の上位 3 件・設計役・2026-11-07 0 時台）
+    1a コアの存在感: コアを 30 → 55m の結晶の山に（足元は r 7.5 以内 = 制圧エリア r 7〜20 は不変）・光の輪を R 30 / 36m と R 44 / 60m へ・口の柱 22 → 14m・拠点の尖塔 26 → 16m（コアと高さを競わない）。
+      d1（187m）: コアが画面の 0.5% → 1.3%・上から 23〜36% → 10〜36%・頂の仰角 9.0° → 16.3°。d4（コアから 82m）: 2.6% → 5.9%（🔴 頂は画面の上にはみ出す = 頂の仰角 32.7° > 上端 20.5°）。
+    2a 側面の道からコアが見えない: 側面の道を外へ 8m → 内へ 4m 膨らませた弧に（経路 198.3 → 198.6m・帯の中のまま）。
+      🔴 框を動かした: d2 / d3 を道の中ほど → 拠点から 15% の所へ。「コア 0% → 2.4%」は同じ所の比較ではない。道のりに沿った分布 = 直す前は行きの脚のどこでも画面の外（向きの差 47〜50°）→
+      直した後は 拠点から 0〜40% で画面の中（向きの差 27〜38°）・50% で縁・60% から先は画面の外（衛星で向き直ると正面 = d5）【導・設計役の計算・CC が 50% の点で 43.6° を検算】。
+    1e 空・太陽・天候: 空を明るい青菫に・太陽側（西）を暖かく強く・霞を薄く明るく・雲海を日に照らす・遠景の山の地を明るく。空の L*（型抜きの中央値）41〜53 → 58〜68（道より明るい）・遠景の明暗の幅 7〜10 → 10〜17。
+      露出 −0.7 → −0.9（真上の框の日向の道 L* 46.2 → 47.2・規則 45 ± 3）。🔴 §3b.2 の v3 の実測（天頂 L* 42）より明るくした = 批評の 1e（暗い菫で夕暮れ・曇りに読める）を優先した。v3 の値に戻すと 1e が戻る兼ね合い。
+    下位: 1b = v3 の框を真南 → 南南西へ回した（🔴 框を動かした。真南からは赤の拠点は今もコアの後ろ = R14）/ 1c = 外の水道橋を暗い材に / 1d = 手を付けていない。
+    兼ね合い: 空を明るくした分、d1 のコアのまわりとの差 +30 → +12（目安 ≥ +10 の内）。
+  12.2 CC が確かめて見つけたもの（直し 1 の後）
+    ① 拠点の点光 2（影あり）と設計の文「点光なし」の食い違い → A/B 3 通り（§7 の表）。西 / 東の差 −33% の約半分は点光の偶然の影（docs/56 §5.130）。
+    ② M2 の注記の誤り（§11）。③ 発注表の寸法と比が直し 1 の前のまま（コア 30m・口の柱 22m・尖塔 26m）→ CC が写しを直した（order_fix1.md）→ 直し 2 で設計役が表を引き継ぐ。
+    ④ 射線と側面の隠れ方の数（§5）は直し 1 の前の弧の計算のまま。
+  12.3 直し 2（敵対的レビューの発見 + CC の発見・記憶の無い新しい設計役・Opus 5.5・2026-11-07 1〜2 時台）
+    依頼 = brief_designer_fix2.md（tools/c2n/）。前の設計役は文脈が 94 万トークンと重いので新しく起こした（真実源 = ファイルだけ）。途中で API の接続断（01:45 頃）で 1 度止まり、CC が続きから再開させた。
+    🔴 規則（直し 2 の根）= 材の表を 1 つに: 描く値（LOOK["mats"]）= 発注のプロンプトの材の言葉 = UE の値（反射率・粗さ・発光の色と強さ〔L18 の倍率〕・灯）。プロンプトは表から機械で組む（order_fix2.py）。
+    前後は同じ框で取った（新しい框 d2m・d3m・d6・d7 を直し 1 の設計でも描いた = out_default_fix1b）・表は両方の出力から機械で作った（compare_fix1.md）。
+    (1) 構造物の材（n1）: 遮蔽・胸壁・口の柱・水道橋・橋脚・崖・炉座 = 淡い灰菫の石（反射率 0.18〜0.28 → 0.36〜0.44・暗い金属は細い縁取りだけ）。
+        構造物の面（新しい計器 [C2N-STRUCT]）の全 18 框の最小 p10 21.0 → 34.5・L* 20 未満 0.2% → 0.0%（目安 p10 ≥ 20・≤ 5%）。CC が独立に測り直して一致。
+    (2) コアと結晶の発光（n2・p18）: 体ごと内側から光る（縁と筋はさらに明るい）をプロンプトと表に。コアの色を菫へ = 色相 231〜244° → 311〜316°（チームの青と ≥ 42.1°・赤と ≥ 40.1°）。
+        彩度 25.8〜31.3・白飛び ≤ 1.7%・まわりとの差 ≥ +10（d6 を除く）。🔴 余白は小さい（§7.7）。
+    (3) 盤面の中の結晶（n8）: 走れない所に結晶の群生 112 群（水道橋の上・口の柱の頭・衛星のまわり・空洞の下・外の空洞・外の廃墟の弧）。結晶の画面の %: d1 1.10 → 2.09・d4 0.14 → 1.16・d5 0.08 → 2.94。
+        規則を道具で検査（射線の帯 z 0.15〜1.0m に新しい結晶を出さない・走れる面に足元を置かない・西の道に影を落とさない）= 違反 0・陽性対照で検査が働くことも確かめた。経路・対称・走れる面は直し 1 と同じ。
+    (4) 遠景（n7・1d）: 一周する崖の壁 → 切れ目のある峰の列（R1 = 切れ目 10・R2 = 切れ目 6）+ 雲海に浮かぶ台地 20（滝 20 本）・縁の岩を減らした。d1 の遠景 8.4% のまま・d5〜d7 は −0.5〜−0.6 ポイント（手前の結晶）。
+    (5) 外の水道橋の環（1c・p24・p25）: 一続きの床の環 → 切れ目のある廃墟の弧 16（覆う角度 66%・細い梁）= 道に見える平らな上面 16,211 → 1,495 m²。N1R の絵を描いた（図 F6・§4.3）。
+    (6) 拠点の点光 → 使わない（§7.9）。
+    (7) 西 / 東（追記 3）: 主な計器を道の中ほど d2m / d3m に。設計した仕組みだけで −20%（拠点寄り −17%）・暗い側の p10 37 以上（直し 1 の −27% / −33% は点光の偶然を含んでいた）。
+    (8) 逆光の框（n5・n10）: d6・d7 を足した。d7 = 全目安の内 / d6 = コアのまわりとの差 +3.8 🔴（R16）。太陽の余白 1.8°（§7.6）。
+    (9) 発注の区画（n9）: 水道橋の床板・溝・アーチと胸壁は手続き生成（弧に沿った押し出し）・発注は単体の部品だけ（橋脚 88・ひれの飾り 144・結晶の群生 大 28 / 中 52 ほか）。面数の目安 約 104 万 → 123 万（+18%）。
+    直さなかった物（design_n1.md §11.6）: d6 のコアの差 +3.8（直す手 = 太陽のまわりの光を狭める〔1e に触る〕か、コアの形〔R15〕で背に西の峰が入る = 裁定へ）/
+      中立の発光のうち中継の刃と床の線はチームの青の隣の色のまま（p18 の後半）/ 射線の数は測り直していない（道具に計器が無い）/ 雲海の起伏・空の雲（道具で描けない）/
+      陰の結晶 2 群の足元の円が走れる面に触れる（陰の仕組みの位置・建てる版で資産の足元を見て決める）/ 描いた絵と建てる物の割り方が 2 か所違う（胸壁 = 1.3m の壁 + 0.5m のひれ・口の柱 = 下の石柱 + 上の資産。包む箱と判定の高さは同じ）。
+  🔴 直し 2 は批評を通していない（敵対的レビューは Ric の指示どおり最後に 1 回・その後の直しを見た記憶の無い評価者はいない）。
+
+■ 13. 敵対的レビュー（最後・記憶の無い Opus 5.5 を 1 体・2026-11-07）
+  渡した物: 批評役と同じ形の組（直し 1 の後の N1・走行の框は D1〜D5 + R に増やした）+ 前のラウンドの発見の一覧 30 件（順位つき）+ 発注表 + 作れるかの材料 + 空と光の値 +
+    前の盤面（C-2R の最終版を建ててゲームの中で撮った画面 4 枚 = Ric が見た物 / 同じ盤面を同じ道具・同じ空と光で描いた絵 3 枚）+ 資料の框が前のラウンドから動いたこと（事実だけ）。
+  渡さなかった物: 設計役の説明（何をどう変えたか・なぜか）。M2 の注記の誤りは起動の後にメッセージで訂正（§11）。役目 =「Ric が『v3 と違う』『何も変わっていない』と言う理由」+「暗くて確かめられない所」+「光による陣営の有利不利」。
+  前のラウンドの発見の扱い（敵対的レビューの判定）: 直っている = 4a・4b（材料を足した）・2d（左右）・4c（通り幅と確かめ方）/ 一部 = 1a・2a（框を動かしたため）・1e・1b（框を回したため）・2e・3c /
+    残る = 1b の色（コアがチームの青と同じ系統）・1d（遠景）・1c（外環）・1f（縁の結晶）・3b（前進の出撃の帯）
+  新しい発見（10 件・impact）と扱い:
+    n1 暗くて確かめられない（2e・5）: 太陽が真西 = 南北を向く面に日が当たらないのに、発注は遮蔽・胸壁・口の柱・水道橋・コアの台を暗い材で頼んでいる → 建てると両陣営の走る向きに影絵が並ぶ
+       → 直す（直し 2 の (1)）。CC が新しい計器で裏付け: 直し 1 の絵（明るい灰の材）でも東の框の構造物の面は L* 中央値 25・p10 23
+    n2 v3 と違う（1g・4）: 発注のコアは不透明な深い菫の体に光る筋だけ = 建てると明るい空の前で暗い塊（絵は体ごと光る）→ 直す（(2)）。あわせて p18（コアの色相 240° とチームの青 267° が 27° しか離れていない【測】）
+    n3 v3 と違う（1c・4）: 走れる面は 252 × 444m の南北に細長い形 = 前の盤面（壁の外形 444 × 230m・東西）とほぼ同じ大きさを 90° 回した物。円に見せている外環は走れない
+       → 直さない（既定の走れる面は変えない）・理由 = 外環を走れる面にする N1R は Ric の裁定 R2（1 機あたり 3,724 → 5,530 m² = +48% で間延び・外環を通る経路は帯の外）。
+         🔴 ただし論点は正しい（長さは帯が決める = 拠点 → コアの L 152〜226m）。R2 の見出しに上げる。N1R の絵は直し 2 で描けたら付ける
+    n4 v3 と違う（1b・3）: v3 / 上空図の拠点は左右（東西）。この盤面は青・コア・赤が南北の一直線 → 直さない・理由 = Ric の追記 3 の指示（青 6 時 / 赤 0 時・太陽 9 時 = 光の公平のため）。帰結（真南から赤が隠れる）は R14
+    n5 光の有利不利（3e・3）: 東のサブ拠点からコアへは太陽の方位（真西）へ走る = 取った側が逆光 → 陣営の差ではない（サブ拠点は両陣営に同じ距離 = 場所の性格・西 / 東の道と同じ型）が、
+       読めることは要る → 直し 2 の (8) で逆光の框 d6 を足して測る。加速時の太陽の余白 1.8°（上端 +29.7° + 揺れ 0.5° と 32°）は [F]（カメラの値を変えたら確かめ直す）
+    n6 v3 と違う（1a・3）: コアは上へ開く冠（発注 1:1:2）・v3 と動画は裾の広い山 / d4 で頂が切れる → 直さない（寸法と形）・理由 = 裾の広い 55m の山は底が r 7.5 を大きく超える = 制圧エリア R8 と帯に絡む → Ric の裁定 R15（§14 に数）
+    n7 何も変わっていない（1d・3）: 盤面の外が前の盤面と同じ構成（一周する崖の壁・平らな雲海・岩の輪）→ 直す（(4)）
+    n8 v3 と違う（1f・3）: 盤面の中に結晶が少ない・直し 1 で陰の結晶を半分にした → 直す（(3)）
+    n9 作れない（4b・2）: 水道橋 28 区画・胸壁 44 区画を Text to 3D でつなぐ前提 = 環が閉じない → 直す（(9) = 床・溝・胸壁は手続き生成・発注は単体の部品だけ）
+    n10 暗くて確かめられない（2e・3）: 東の側面の道の 2 本目の脚は明るい西の空を背にコアの影の面を見る・その框が無い → 直し 2 の (8) で框 d7 を足して測る
+  敵対的レビューの重い 3 件 = n1・n2・n3。n1・n2 は同じ根（描いた絵 ≠ 建てる物 = docs/56 §5.130）。
+  直し 2 の後の扱い（敵対的レビューの発見ごと・数 = §12.3）:
+    n1 暗い材 → 直した（材の表・構造物の面の最小 p10 21.0 → 34.5）／ n2 発光の発注 → 直した（体ごと光る・コアを菫 = チームの色相と ≥ 40°）／ n3 走れる形 → 直さない = R2（N1R の絵 = F6）／
+    n4 拠点の位置 → 直さない = Ric の追記 3 の指示（帰結 = R14）／ n5 東のサブ拠点の逆光 → 框 d6 で測った（コアの差 +3.8 🔴 = R16・構造物 p10 34.5・床の照り返し）= 陣営の差ではない／
+    n6 コアの形 → 直さない = R15（制圧エリアの半径と組みで決める）／ n7 遠景 → 一部（切れ目のある峰・台地 20・滝。雲海の起伏と空の雲は道具で描けない = C-2N-2）／
+    n8 盤面の中の結晶 → 直した（結晶の画面の % 約 2〜30 倍）／ n9 区画の発注 → 直した（単体の部品 + 手続きの押し出し）／ n10 東の 2 本目の脚 → 框 d7 = 全目安の内
+  前のラウンドの発見のうち「残る」だった物: p18 コアの色 → 直した（色相 240° → 313°）／ 1d 遠景 → 一部（n7）／ 1c 外環 → 直した（道に見える上面 −91%）／ 1f 縁の結晶 → 一部（12 → 20）／
+    3b 前進の出撃の帯 → §5.1 に解き方の数（R13）／ 3c 密度 → §5 に数（主戦場 1 機 786 m²・制圧エリア 1,102 m² = 5 機で 1 機 220 m²）
+  🔴 敵対的レビューの後の直し（直し 2）を見た記憶の無い評価者はいない（指示どおり敵対的レビューは最後に 1 回）。直し 2 の確かめは道具の数と CC の独立の測り直しだけ。
+
+■ 14. Ric の裁定に回すもの（設計役の推奨つき・design_n1.md §1.5 + CC が足した分）
+  R1  N1（平ら）か N2（クレーター・移動の変更が前提）か → 推奨 = N1 を先に建て、N2 は移動の版の後に高さだけ差し替える（平面形は共通）
+  R2  🔴 外環を走れる面にするか（敵対的レビューの重い 3 件の 1 つ = n3）
+      事実: 走れる面 N1 = 東西 252 × 南北 444m / 盤面 A = 東西 444 × 南北 230m（壁の外形・床の板の外形は 472 × 258m）= ほぼ同じ大きさを 90° 回した形。長さは帯が決める（拠点 → 制圧エリアの縁 L 152〜226m）。
+        上空から円に見えるのは、走れない外環（r 209〜221）の水道橋のため。上空図（参照）の外周の環は道として描かれている。
+      N1R（外環も走れる）= 東西 466 × 南北 444m（ほぼ円）・55,295 m²（1 機 5,530 = N1 の +48%・盤面 A の +19%）・拠点 → 東西の門 304.3m（DEFENDER 35.1s = 帯の上限 34.4s の外）・
+        中央と側面の経路は同じ（外環は近道を作らない）【設計役の計算】。
+      設計役の推奨 = 見えだけ（N1）・C-5 で門に目的（資源・イベント）が入ってから N1R（それまでは使われない面が 30% 増える）。
+      CC: 論点は正しい = 上空から見て「円なのに走れない」は、Ric が「v3 と違う」と言う最も直接の理由になりうる。N1R の絵（直し 2 で描けたら §4 に付ける）を見て決めてほしい
+  R3  太陽の仰角 32°（v3 は 5〜15° の低い太陽に読める）→ 推奨 = 32°（どの向き・加速時の画角でも太陽が画面に入らない）。時刻感は太陽の色・地平の明るさ・霞の暖色で出す。
+      主要なレーン（南北の中央・側面）だけなら低い太陽でも画面に入らない（入るのは東西の口を西へ向くときだけ = 中立の道・両陣営同じ）= 低い太陽も選べる
+  R4  縁の柵 1.2m は弾を止めるか（C-3）→ 推奨 = 止めない（見える = 撃てる）。射線を切るのは胸壁と低い遮蔽（1.8m）
+  R5  コアの芯の RELIC_01（金）は docs/80 §1.3「金色の常設物は無い」に当たるか → 推奨 = C-2 の合格の表現として残す（冠の空洞の中）。外すならコアの芯は白い結晶
+  R6  昼の床の値（反射率 0.20・粗さ 0.30）を docs/80 §7.1 の夜の床（暗い鏡面）と別に持つか → 推奨 = 別に持つ
+  R7  9 時側 = 明るい・3 時側 = 若干暗い の読み（追記 3）→ その読みで設計した。逆なら太陽を 3 時へ（光の値だけ x → −x）
+  R8  制圧エリアの半径 20m を保つ → 推奨 = 保つ（帯の式に入る数を動かさない）
+  R9  高架の水道橋（走れない環）を置くか → 推奨 = 置く
+  R10 加速レーン（v3 の中央レーンの矢印）→ 推奨 = 今は描かない（効かない矢印は R-3 に反する）。C-5 で効果と一緒に
+  R11 側面の道でコアが画面に入らない → 批評 1 ラウンドで直した（§12）。残り = 側面の道の 50% で縁・60% から先は画面の外（衛星で向き直ると正面 = d5・d7）
+  R12 遠景の巨大構造（C-2R から候補のまま）→ 推奨 = 既定に入れない。入れるなら方位 120° / 240° の対・2km 前後（候補の絵は直し 1 の前の物で scratchpad に置いた・図にもコミットにも入れていない）
+  R13（CC）前進の出撃（サブ拠点）の帯 → §5.1 の (a) / (b) / (c)。推奨 = (c) のまま建て、C-3 の bot で集団戦の長さを測ってから (b) を検討
+  R14（CC）v3 と同じ真南の上空の構図では、赤の拠点がコア（55m）と光の輪の重なりの後ろに入る【導: 真南の上空 (0, −430, 150) から 赤の拠点の床 = 俯角 13.0〜14.0°・横 ±2.4° / コア = 頂 12.4°〜足 19.2°・横 ±1.9° → 床の中ほどはコアの胴の後ろ。赤の尖塔の頂（11.8°）はコアの頂の 0.6° 上に出るだけで、光の輪 B（10.7〜13.0°）の線が重なる】
+      → 絵コンテは南南西へ回した（§12）。確認部屋の上空の框（v3 の構図）を真南にするなら赤は隠れる = 框を南南西にする / 赤の尖塔を高くする / そのまま、のどれか
+  R15（CC・敵対的 n6）コアの形と高さ ↔ 制圧エリアの半径（R8）
+      事実: 発注のコア = 28 × 28 × 55m の冠（上へ開く）。v3 と参照動画のコアは裾の広い山 = 底の幅 ≈ 高さ（v3 ≈ 0.85 倍・動画の框 t=2.5s ≈ 0.9〜1.1 倍【測・画素・AI 生成の幾何はぶれる】）。
+        制圧エリア r 7〜20 のままでは、コアの足元は r 7.5 まで = 55m で底の幅 / 高さ = 0.27（針）。
+        固定のカメラ（上端 +20.5°）で頂が画面の外に出る距離 = (高さ − 1.45) / tan 20.5° = 30m → 76m / 40m → 103m / 55m → 144m【導】。d1（187m）でのコア = 30m 0.5% / 55m 1.3%【測】。
+      選択肢（中央の経路の D は最速 A と最遅 D・帯 21.4〜34.4s）【導】:
+        (a) 今のまま = 55m の冠・底 r 7.5・制圧エリア r 7〜20（1,102 m²）: 遠くで大きい・144m より近いと頂が切れる・形は v3 と逆（上へ開く）
+        (b) 40m の山・底 r 20（底 ≈ 高さ）・制圧エリア r 21〜31（1634 m²・+48%）: 中央 155.2m → D 21.7〜26.5s（下限まで 0.3s）・頂は 103m より遠ければ画面の中
+        (c) 30m の山・底 r 15（底 ≈ 高さ）・制圧エリア r 16〜26（1319 m²・+20%）: 中央 160.2m → D 22.1〜27.0s・頂は 76m より遠ければ画面の中（d4 = 82m でも入る）・d1 での大きさは未測定（1a の不満が戻る恐れ）
+        55m のまま底 ≈ 高さにすると底 r 27・制圧エリア r 28〜38（2073 m²・+88%）・中央 148.2m → D(A) 21.1s = 帯の下限の外（拠点を 4m 下げる）
+      🔴 どれも制圧エリアの半径（R8 = 設計役の推奨は r 20 を保つ）を動かす = C-1 の帯の式の入力と集団戦の密度が変わる。コアの寸法と形は直し 2 でも変えていない
+  R16（CC・敵対的 n5 / 直し 2 の残り）逆光の框 d6（東のサブ拠点の出撃点 → コア = 真西 = 太陽の方位へ）でコアのまわりとの明るさの差 +3.8（目安 +10）
+      コアの背が盤面で最も明るい西の空（L* 80）。色では読める（彩度 27・色相 314°・ΔE 20）・構造物の面と画面の暗さは目安の内・床に太陽の照り返し（画面の約 0.6% が白飛び）。
+      直す手 = (a) 太陽のまわりの光を狭める（直し 1 の空 = 1e の兼ね合い）(b) コアの形（R15）で裾が広がると背に西の峰が入る (c) このまま（場所の性格 = 両陣営同じ・色で読める）。推奨 = (c) のまま建て、C-2N-1 の実機の画で見て決める
+  R17（CC）太陽の余白 1.8° と コアの色の窓 約 7°（どちらも目安の内だが余白が小さい = §7.6・§7.7）→ 判断ではなく注意: カメラの値（L-4）や Film を変えるときに先にここを測る
+
+■ 15. [F] 食い違い・揺らぎ・未確認（設計役の F-1〜F-8 = design_n1.md §7 の要約 + CC が見つけた物）
+  F-1 ブリーフ本文「鏡映対称 x → −x = 拠点 A が西」⇔ 追記 3「青 = 6 時・赤 = 0 時」→ 追記 3 に従った（陣営の鏡映 = y → −y）。
+  F-2 HUD の参照のミニマップは拠点が斜め → 構造の手がかりとして読み、拠点の位置は追記 3 に従った。
+  F-3 docs/80（夜の暗い盤面）⇔ 追記 2（明るい昼）→ §7.10 で分けた。docs/80 §13.3（カメラを低くするか = L-4）と §8 の浮遊 0.8〜1.2m が決まると §6 の数と §8 の坂の上限が動く。
+  F-4 S5 の主要ルート 600 / 700m は同じ式で D 49〜84s = 採らない。F-5 盤面 A の実測の膨らみ +8.5% は中央 1 本の実測（N1 の側面の膨らみは bot で測る）。
+  F-6 UE の霧の値（解決 = §4.5）。F-7 トーンカーブ = 目標は表示の L* で持つ（Blender の AgX と UE の Film は曲線が違う）。F-8 水道橋の弧が門に見えるか横棒に見えるかは d1 の框で決まる。
+  F-9（CC・解決）描いた絵の拠点の点光 2 ⇔ 設計の文「点光なし」→ A/B（§7.9）→ 直し 2 で点光なしに決めた（docs/56 §5.130）。
+  F-10（CC・解決）批評役の資料の M2 の注記が「西 = 拠点 A」固定（盤面 A 用）= N1 の 3 組に誤った向き（§11・docs/56 §5.129）→ 道具を直した。
+  F-11（CC）置き換わった値: design_n1.md §5（発注表）と CC の写し order_fix1.md → §11.2（= 本書 §9）/ §3b.2 の空の目標（v3 の天頂 L* 42）→ 直し 1 の空（L* 58〜71・§7.2）/ §3b.8 の点光の行 → 点光なし。
+  F-12（CC・未測定）射線と側面の隠れ方の数（§5 の 2 行）は直し 1・2 の前の弧の計算。直しの後は道具に計器が無く測っていない → C-2N-2 で測る（直し 2 は「射線の帯に新しい物を入れない」規則を検査で守った）。
+  F-13（CC）直し 1 は框を動かした（側面の框を中ほど → 拠点から 15%・v3 の構図を真南 → 南南西）= 前後の表は同じ所の比較ではなかった（docs/56 §5.131）→ 直し 2 の前後は同じ框で取った。
+  F-14（CC・余白）加速時の太陽の余白 1.8°・コアの色の窓 約 7°（R17）。
+  F-15（CC）逆光の框 d6 の床の太陽の照り返し（PLAZA の粗さ 0.18）= 画面の約 0.6% が白飛び。粗さを上げると消えるがコアの発光が床に映る見え（R6）を失う → C-2N-3 で Specular 0.4 と合わせて決める。
+  F-16（CC）参照のコアの比（底の幅 ≈ 高さ）は画素で測った 1 框の値（v3 ≈ 0.85・動画 ≈ 0.9〜1.1）。最初に 1.8 倍と見積もったのは誤り（測り直して直した）。AI 生成の絵の幾何はぶれる。
+  F-17（CC）直し 2 の設計役は途中で API の接続断（2026-11-07 01:45 頃）で止まり、CC がメッセージで続きから再開させた（止まる前の物はファイルに残っていた・ファイルから続けるよう指示した）。
+  F-18（CC）批評役 1 は 3e の点を返さなかった（N1 の 3e の平均は 2 体）。
+
+■ 16. 図・道具・使ったモデル
+  図（assets/preview/CC/・JPG）:
+    C2N_F1_map_N1.jpg = 真上（設計の図 = 経路・場所・走行の框 / 仮の形）・C2N_F2_v3_N1.jpg = v3 の構図の絵コンテ（南南西の上空）・C2N_F3_drive_N1.jpg = 走行の框 6 枚（主要 3 + 補 3）・
+    C2N_F4_before_after.jpg = 批評を受けた版 → 直し 1 → 直し 2（d1・v3 の構図・東の側面の中ほど）・C2N_F5_N2_alt.jpg = 別案 N2・C2N_F6_N1R_outer_ring.jpg = 外環も走れる案（R2）・
+    C2N_F7_pointlight_AB.jpg = 点光の A/B・C2N_F8_boardA_vs_N1.jpg = 盤面 A の作りを同じ道具で描いた物と並べた（「何も変わっていない」の確かめ）。
+    🔴 図は Blender の仮の形（建てた絵ではない）。参照の画像（concept/ref/）は図に入れていない（Ric の未コミットの物を複製しない）。
+  道具とファイル（tools/c2n/ = 設計の真実源と描く道具を写した・画像と glb は入れていない = scratchpad に残る）:
+    designer/design_default.py（N1 = 座標・材の表 MATS・結晶の規則の検査 build_checks・N1R = make(outer="walk")）/ design_alt.py（N2）/ design_n1r.py / fix2_cams.py（框）/
+    order_fix2.py → order_fix2.md（材の表と発注表）/ compare_fix1.py → compare_fix1.md（直し 1 → 直し 2 の前後）/ design_n1.md（設計の全文）/ build_values_fix2.txt（作れるかの材料）/
+    kit/（run.py = 設計 → glb → Blender で描く → 型抜きの数 / bl_render.py / c2n_kit.py / c2n_post.py。本版で CC が足した計器 = 型抜き struct〔構造物の面〕・発光の色相）/
+    c2n_crit_prep.py（批評役の資料の組）・c2n_adv_build.py（敵対的レビューの資料）・c2n_rank.py（順位）・c2n_figs.py（図）。
+    走らせ方: `py -3 -X utf8 tools/c2n/kit/run.py tools/c2n/designer/design_default.py <出力フォルダ> [--cams d1,d2m] [--res 960x540 --samples 16]`（Blender 5.1 を画面の外で起動・1 本ずつ）。
+    採点と資料（scratchpad・リポジトリの外）: results/（N1_1〜3・NC_1〜3・ADV_1.json）・crit/（資料の組とブリーフ）・findings_ranked.json・rank_round1.txt・critic_agents.txt（どの個体に何を渡したか）。
+  使ったモデル: 設計役（第 1 段・第 2 段・直し 1）= Opus 5.5（Fable 5.1 は上限 = 冒頭）/ 批評役 3 + 陰性対照 3 = Opus 5.5（記憶の無い新しい個体・同時に）/ 敵対的レビュー 1 = Opus 5.5（記憶の無い新しい個体）/
+    直し 2 の設計役 = Opus 5.5（記憶の無い新しい個体）/ 本セッション（道具・計測・描画・報告）= Opus 5.5。

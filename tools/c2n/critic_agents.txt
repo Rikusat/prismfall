@@ -1,0 +1,13 @@
+C-2N 批評役（記憶の無い新しい Opus 5.5・2026-11-06 23:5x 起動）
+a70dcaf0d74aec451 → N1_1（crit\N1_12d808b8_brief.txt）
+a990eef434b7ff861 → N1_2（crit\N1_abdc71d5_brief.txt）
+a8787fde4230a9330 → N1_3（crit\N1_86167a6f_brief.txt）
+a61cd6d369e78b482 → NC_1（crit\NC_9f9ba163_brief.txt）= 盤面 A の設計（陰性対照）
+a32c62775f5c82a1a → NC_2（crit\NC_575eba0a_brief.txt）
+abc38189dfe5df332 → NC_3（crit\NC_cdd34078_brief.txt）
+
+C-2N 敵対的レビュー（記憶の無い新しい Opus 5.5・2026-11-07 起動）
+af2c362d1e1883ef8 → ADV（crit\ADV_b41fba50_brief_full.txt）= 直した後の N1 + 前のラウンドの発見 30 件 + 前の盤面の実画面 P1〜P4 + 同じ道具の絵 Q1〜Q3 + 発注表
+
+C-2N 直し 2 の設計役（記憶の無い新しい Opus 5.5・2026-11-07 起動・前の設計役は 94 万トークンで文脈が重いので新しく起こした）
+a26aff96e68a2e934 → brief_designer_fix2.md
