@@ -59,6 +59,11 @@ DEF = {
     "RIDGE3":  dict(base=(0.46, 0.43, 0.56), rough=0.95, metal=0.0),
     "CLOUD":   dict(base=(0.86, 0.84, 0.92), rough=1.0, metal=0.0, cloud=True),
     "WATER":   dict(base=(0.75, 0.85, 1.0), rough=0.2, metal=0.0, emis=(0.7, 0.85, 1.0), ek=0.6),
+    # C-2N-B: 設計の材の表（LOOK["mats"]）が必ず上書きする。ここは表に無いときの落ち先（闘技場の床 = PLAZA と同じ値）
+    "ARENA":   dict(base=(0.30, 0.29, 0.37), rough=0.3, metal=0.3),
+    "ZONE":    dict(base=(0.0, 0.0, 0.0), emis=(0.75, 0.85, 1.0), ek=3.0),
+    "MARK":    dict(base=(0.0, 0.0, 0.0), emis=(0.75, 0.85, 1.0), ek=3.0),
+    "MARK2":   dict(base=(0.0, 0.0, 0.0), emis=(0.75, 0.85, 1.0), ek=3.0),
 }
 for k, v in (LOOK.get("mats") or {}).items():
     DEF.setdefault(k, {}).update({kk: (tuple(vv) if isinstance(vv, list) else vv) for kk, vv in v.items()})
@@ -312,9 +317,15 @@ if opt["masks"]:
     K = mat_emis("C2N_MASK_K", (0.0, 0.0, 0.0), 0.0)
     Wm = mat_emis("C2N_MASK_W", (1.0, 1.0, 1.0), 1.0)
     groups = {"core": {"CORE", "CRADLE", "RELIC"}, "far": {"RIDGE1", "RIDGE2", "RIDGE3", "CLOUD", "ROCK", "WATER"}, "sky": set(),
-              "team": {"BASE_A", "BASE_B", "GLOW_A", "GLOW_B"}, "crystal": {"CRYSTAL", "GLOW_V"}, "road": {"ROAD", "PLAZA", "FLOOR"},
+              "team": {"BASE_A", "BASE_B", "GLOW_A", "GLOW_B"}, "crystal": {"CRYSTAL", "GLOW_V"},
+              # C-2N-B: 闘技場の床（ARENA）も道の類に入れる = 真上の框の露出の計器（道の L* 45 ± 3）の母集団を前の版（闘技場の床 = PLAZA）と揃える
+              "road": {"ROAD", "PLAZA", "FLOOR", "ARENA"},
               # C-2N 直し 2（CC）: 構造物の面（遮蔽・胸壁・口の柱・水道橋・橋脚・空洞の内壁・コアの台）= 日の当たらない面が読めるか（敵対的レビュー n1）
               "struct": {"COVER", "WALL", "TRIM", "BRIDGE", "PIER", "CLIFF", "CRADLE"}}
+    # C-2N-B（設計役）: 外周から中心が見えるか = 闘技場の床 / 制圧の光（床の光の線 + 高い印）/ 床の光の線だけ / 高い印だけ
+    if any(c in objs for c in ("ARENA", "ZONE", "MARK", "MARK2")):
+        groups.update({"arena": {"ARENA"}, "zone": {"ZONE", "MARK", "MARK2"}, "zline": {"ZONE"}, "mark": {"MARK", "MARK2"},
+                       "markA": {"MARK"}, "markB": {"MARK2"}})    # 争奪 = 区画の偶数（MARK）/ 奇数（MARK2）を別々に測る
     if vol is not None:
         for l in list(wn.links):
             if l.to_socket == wo.inputs["Volume"]:
@@ -338,6 +349,6 @@ if opt["masks"]:
             bg.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0) if gname == "sky" else (0.0, 0.0, 0.0, 1.0)
             sc.render.filepath = os.path.join(out, "%s__%s.png" % (c["name"], gname))
             bpy.ops.render.render(write_still=True)
-        log.append("[C2N-BL] 型抜き %s（core / far / sky / team / crystal / road / struct）" % c["name"])
+        log.append("[C2N-BL] 型抜き %s（%s）" % (c["name"], " / ".join(groups)))
 print("\n".join(log))
 json.dump({"log": log, "axis_ok": ok_axis}, open(os.path.join(out, "render_log.json"), "w", encoding="utf-8"), ensure_ascii=False)

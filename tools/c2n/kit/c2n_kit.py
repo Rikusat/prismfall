@@ -31,7 +31,10 @@ CAM_TOP_EL_BOOST = CAM_PITCH + math.degrees(math.atan(math.tan(math.radians(CAM_
 # 材の類（描画の見えは bl_render.py の LOOK で決める）
 CLASSES = ["FLOOR", "ROAD", "PLAZA", "GRASS", "CLIFF", "BRIDGE", "PIER", "WALL", "COVER", "TRIM",
            "GLOW_W", "GLOW_A", "GLOW_B", "GLOW_V", "CRYSTAL", "CORE", "CRADLE", "RELIC", "BASE_A", "BASE_B", "SUB", "RELAY", "RES",
-           "ROCK", "RIDGE1", "RIDGE2", "RIDGE3", "CLOUD", "WATER", "MARKER"]
+           "ROCK", "RIDGE1", "RIDGE2", "RIDGE3", "CLOUD", "WATER",
+           # C-2N-B（設計役）: 型抜きの類を足した = 闘技場の床（材は PLAZA と同じ値）/ 制圧の光（床の光の線 ZONE・高い印 MARK・争奪の交互の片側 MARK2）
+           "ARENA", "ZONE", "MARK", "MARK2",
+           "MARKER"]
 
 
 def _sym(sym, mirror):

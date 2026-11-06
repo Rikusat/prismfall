@@ -83,17 +83,23 @@ def main():
             PO.annotate(im.copy(), c, items).save(os.path.join(rdir, c["name"] + "_labels.png"))
         if c["kind"] == "drive":
             st = {}
-            for g in ("core", "far", "sky", "team", "crystal"):
+            # C-2N-B: arena（闘技場の床）・zone（制圧の光 = 床の光の線 + 高い印）・zline（床の光の線）・mark（高い印）を足した（型抜きが無い盤面では飛ばす）
+            for g in ("core", "far", "sky", "team", "crystal", "arena", "zone", "zline", "mark", "markA", "markB"):
                 mp = os.path.join(rdir, "%s__%s.png" % (c["name"], g))
                 if os.path.exists(mp):
                     st[g] = PO.mask_stats(mp)
             gl = {}
-            for g in ("core", "team", "crystal"):
+            for g in ("core", "team", "crystal", "mark", "zline", "markA", "markB"):
+                if g in ("mark", "zline", "markA", "markB") and not os.path.exists(os.path.join(rdir, "%s__%s.png" % (c["name"], g))):
+                    continue
                 gl[g] = PO.glow_stats(os.path.join(rdir, c["name"] + "_bloom.png"), os.path.join(rdir, "%s__%s.png" % (c["name"], g)))
             st["glow"] = gl
             stats[c["name"]] = st
             print("[C2N-GLOW] %-10s %s" % (c["name"], " ｜ ".join("%s %s" % (g, _fg(v)) for g, v in gl.items())))
             print("[C2N-MASK] %-10s コア %s ｜ 遠景 %s ｜ 空 %s" % (c["name"], _fmt(st.get("core")), _fmt(st.get("far")), _fmt(st.get("sky"))))
+            if "arena" in st:
+                print("[C2NB-SEE] %-10s 闘技場の床 %s ｜ 制圧の光 %s（床の線 %s・高い印 %s）" % (
+                    c["name"], _fmt(st.get("arena")), _fmt(st.get("zone")), _fmt(st.get("zline")), _fmt(st.get("mark"))))
     # 光の公平（追記 3）: 青の框と赤の対応する框（名前 + R）・左右のレーン（side）
     fair = {"pairs": {}, "sides": {}}
     names = {c["name"]: c for c in man["cams"] if c["kind"] == "drive"}

@@ -165,7 +165,7 @@ def _seg_seg(a, b, c, d):
 
 COL = {"FLOOR": (40, 40, 62), "ROAD": (92, 92, 128), "PLAZA": (78, 76, 112), "GRASS": (50, 70, 44), "BRIDGE": (120, 118, 150),
        "CLIFF": (60, 54, 70), "BASE_A": (40, 80, 170), "BASE_B": (170, 40, 70), "SUB": (110, 90, 150), "RELAY": (80, 130, 160),
-       "RES": (60, 140, 120)}
+       "RES": (60, 140, 120), "ARENA": (66, 62, 98)}     # C-2N-B: 闘技場の床（クレーターの床・z −5.9）
 
 
 def draw_map(board, path, title, px_per_m=2.0, extra_lines=()):
