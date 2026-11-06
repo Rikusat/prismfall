@@ -26,6 +26,9 @@ namespace XGearLook
 	void ApplyCameraPP(FPostProcessSettings& S, UWorld* W);
 	// 機体本体の発光の基準に掛ける倍率（C-74 の白飛び）。1 = 変更前
 	float GearEmissiveMul();
+	// 🔴 C-2R: 灯の今の SpecularScale を「触る前の値」（控え）にする。モードの側が実行中に灯の値を変えたら呼ぶ
+	//   （呼ばないと TickWorld が 0.1 秒ごとに控え × 類の倍率へ黙って戻す = 変えたつもりになる）
+	void RebaseLight(ULightComponent* L);
 	// 🔴 v201 §1 の切り分けリグ（xgear.LookProbe）: 同じ資産を同じ框に置き、光の寄与ごとに連続で撮る
 	void TickProbe(AXGearF1GameMode* GM, float Dt);
 }

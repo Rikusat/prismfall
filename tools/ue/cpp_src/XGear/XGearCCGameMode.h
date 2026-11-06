@@ -22,6 +22,7 @@ enum class EXGearCCCore : uint8 { Neutral, CapturingA, CapturingB, OwnedA, Owned
 struct FXGearCCSite  { FString Name, Kind; FVector2D P = FVector2D::ZeroVector; int32 Team = -1; };
 struct FXGearCCSpawn { int32 Team = 0; FVector2D P = FVector2D::ZeroVector; float YawDeg = 0.f; };
 struct FXGearCCRoute { FString Name; int32 Team = 0; TArray<FVector2D> Pts; };
+struct FXGearCCFrame { FString Name, Kind; FVector2D P = FVector2D::ZeroVector; float ZM = 0.f, YawDeg = 0.f, PitchDeg = 0.f, Fov = 0.f; };
 
 UCLASS()
 class XGEAR5_API AXGearCCGameMode : public AXGearGameMode
@@ -63,6 +64,7 @@ public:
 	TArray<FXGearCCSite> Sites;
 	TArray<FXGearCCSpawn> Spawns;
 	TArray<FXGearCCRoute> Routes;
+	TArray<FXGearCCFrame> Frames;    // 批評役に渡す框（配置ファイルの frame 行・xgear.CCRig 8 で撮る）
 	float ZoneRM = 20.f, SpireRM = 5.f, PlazaRM = 44.f;
 	FVector2D BoundsMin = FVector2D(-230.f, -120.f), BoundsMax = FVector2D(230.f, 120.f);
 	static FVector MapToWorld(const FVector2D& P, float ZCm = 0.f) { return FVector(P.X * 100.f, -P.Y * 100.f, ZCm); }
@@ -98,6 +100,26 @@ private:
 	TSet<FString> GearKeysHave;
 	int32 LastBlue = -99, LastCoreOwner = -99, LastRole = -99;
 	float LastCoreCd = -99.f, LastBaseCd = -99.f, LastGlowMul = -99.f, LastHeadMul = -99.f;
+	int32 LastScenery = -999;          // C-2R: 盤面の外の物の群れ（xgear.CCScenery）を最後に配った値
+	void ApplyScenery(int32 Mask);     // タグ CC_SCN_RIM / CC_SCN_FAR / CC_SCN_CLOUD の群れを出し入れする（灯も同じ群れのタグで）
+	int32 LastFloorLook = -999;
+	void ApplyCCMPC(const TCHAR* Why);      // C-2R Round 2: MPC_XGearCC へ表 / cvar の値を書き、読み戻して [CC-MPC]
+	void ApplyZoneLine();                   // 縁の線（CC_ZONELINE1 = R1 / CC_ZONELINE2 = 立てた帯）
+	void ApplyCoreLightShape();             // コアの灯の影・光源半径
+	void ApplyBlockLid();                   // 塊の蓋（CC_LID_IN = 1 / CC_LID_OUT = 2 / CC_LIDPROBE = 4）
+	FString LastR2Key;                      // 上の cvar の組を最後に配った値（文字列で比べる）
+	bool bCoreReadback = false;
+	double CoreReadbackAt = 0.0;
+	float BuiltSecondFog = -1.f;       // 17 が建てた霧の第 2 層の密度（起動時に読む）
+	float LastCloudFog = -999.f;
+	void ApplyCloudFog();              // 霧の第 2 層 = 雲海のビット（4）と xgear.CCCloudFog に連動
+	float LastLampSpec = -999.f, LastSiteSpec = -999.f, LastCoreSpec = -999.f;
+	void ApplyLightSpecs(const TCHAR* Why);   // C-2R 提案 1: 道標・サブ拠点・コアの灯の SpecularScale を配り、部品から読み戻して [CC-LIGHTS] に印字
+	float LampSpec() const;
+	float SiteSpec() const;
+	float CoreSpec() const;
+	void ApplyFloorLook(int32 Look);   // タグ CC_FLOOR の床の材: 0 = M_CC_Floor（C-2）/ 1 = M_CC_FloorV2（C-2R）
+	void RunAbCmds(bool bA);           // 框の A/B のとき、A / B の状態へ切り替えるコマンド（xgear.CCFrameABCmdA / B・| 区切り）
 	float LastMobK = -99.f;
 	bool bKeyLatch[10] = { false };
 	bool bColorRow = false;
@@ -128,6 +150,11 @@ private:
 	int32 RigAccN = 0;
 	// ---- 実キーの経路のリグ（段 7）----
 	void TickKeyRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn& S0);
+	// ---- 框の撮影（段 8・C-2R）----
+	void TickFrameRig(float Dt, AXGearCCPawn* P);
+	int32 FrameAbIdx = 0;              // 同じランの中の A/B（xgear.CCFrameAB）: 框 1 枚につき A → B → A の何枚目か
+	int32 FrameIdx = 0;
+	UPROPERTY() TObjectPtr<class ACameraActor> FrameCam;
 	void KeyInject(const FKey& K, bool bDown);
 	int32 KeyStep = 0, KeyOk = 0, KeyNg = 0;
 	float KeyT = 0.f;

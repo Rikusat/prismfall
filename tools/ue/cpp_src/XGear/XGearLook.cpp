@@ -546,6 +546,12 @@ namespace
 
 int32 XGearLook::Version() { return GXGearLookV; }
 
+void XGearLook::RebaseLight(ULightComponent* L)
+{
+	if (!L) { return; }
+	if (FLightOrig* O = GLightOrig.Find(L)) { O->Spec = L->SpecularScale; }   // まだ触っていない灯は、最初に触るときに今の値を控える
+}
+
 int32 XGearLook::LightClass(const ULightComponent* L)
 {
 	if (!L) { return 6; }

@@ -112,6 +112,17 @@ route | center | -206,0 ; -174,0 ; -156,-8 ; -132,0 ; -108,8 ; -84,0 ; -60,-8 ; 
 route | north_nw | -206,0 ; -192,22 ; -184,26 ; -174,36 ; -172,50 ; -160,62 ; -140,68 ; -115,69 ; -92,62 ; -78,52 ; -55,40.2 ; -36,30.5 ; -29,14 ; -19,6
 route | south_sw | -206,0 ; -192,-22 ; -184,-26 ; -174,-38 ; -172,-50 ; -166,-57.5 ; -155,-63 ; -144,-68.5 ; -133,-63 ; -122,-57.5 ; -105,-63 ; -88,-68.5 ; -80,-61 ; -74,-56 ; -55,-43.5 ; -36,-31 ; -29,-14 ; -19,-6
 
+# ---- 批評役に渡す框（C-2R・xgear.CCRig 8）。毎ラウンド同じ框で撮る = 框の真実源はこの行 ----
+# frame | 名前 | 種別（aerial = 置いたカメラ / chase = 製品のカメラ = 機体を置いて止める）| x | y | 高さ m（aerial のみ）| 向き°（東 = 0・反時計回り）| 俯角°（aerial のみ・負 = 下向き）| 水平画角°（aerial のみ）
+#   aerial_ref = 参照画像（map_concept_v2）と同じ向き = 南から北を見下ろす・上端に地平線 / aerial_top = 真上（上 = 北・左 = 拠点 A）
+frame | aerial_ref   | aerial |    0 | -400 | 200 |  90 | -24 | 75
+frame | aerial_top   | aerial |    0 |    0 | 420 |  90 | -90 | 75
+frame | chase_baseA  | chase  | -206 |    0 |   0 |   0 |   0 |  0
+frame | chase_lane_c | chase  | -130 |    0 |   0 |   0 |   0 |  0
+frame | chase_lane_n | chase  | -150 |   62 |   0 |   0 |   0 |  0
+frame | chase_plaza  | chase  |  -50 |    0 |   0 |   0 |   0 |  0
+frame | chase_baseB  | chase  |  206 |    0 |   0 | 180 |   0 |  0
+
 # ---- 道標の灯（無彩色・弱い。場所だけ。光量は CC の定数）----
 # lamp | 名前 | x | y | 高さ | mirror
 lamp | lane_c_1 |  -84 |   0 | 7 | 1
@@ -124,3 +135,32 @@ lamp | back_n   | -173 |  40 | 7 | 1
 lamp | back_s   | -173 | -40 | 7 | 1
 lamp | mouth_n  |    0 |  62 | 7 | 0
 lamp | mouth_s  |    0 | -63 | 7 | 0
+# ---- C-2R Round 1（設計 = scratchpad の design_r1 → REPORT_C2R §5・3e / 3d）: 盤面の外の仮の形。見えだけ = 格子・経路・数には効かない ----
+#   🔴 仮の形（Ric の資産が届いたら見た目だけ差し替える = REPORT_C2R の発注表）。当たりなし・走れる面を囲む壁の外。
+#   群れ（xgear.CCScenery のビット）: 1 = 棚の上の岩・結晶・灯（RIM）/ 2 = 山並み（FAR）/ 4 = 雲海（CLOUD）/ 8 = 雲に足を沈める物（SKIRT = 崖の裾・岩柱・尖岩）
+scenery | mat_rock | M_CC_ScnRock | base=0.18,0.15,0.22 rough=0.9 cover=0.84,0.78,0.92 z0=-25 z1=-45
+scenery | mat | M_CC_ScnCrystal | base=0.25,0.14,0.35 rough=0.35 metal=0
+scenery | mat | M_CC_ScnRidge1 | base=0.11,0.09,0.13 rough=0.95 metal=0
+scenery | mat | M_CC_ScnRidge2 | base=0.17,0.15,0.21 rough=0.95 metal=0
+scenery | mat | M_CC_ScnRidge3 | base=0.28,0.25,0.34 rough=0.95 metal=0
+scenery | rim2 | SKIRT | group=SKIRT corner_r=30 seed=21 mat=M_CC_ScnRock base_back_y=60 base_back_top=6 spires=1 spire_offset=14,30 spire_top=20,26 spire_w=8,10 spire_d=6,8 spire_bot=-70 spire_seed=22
+scenery | rim_row | SKIRT | offset=-6,12 top=-2,3 w=14,28 d=12,22 spacing=10 z_bot=-70 tiers=3
+scenery | rim_row | SKIRT | offset=26,50 top=-10,8 w=8,18 d=6,14 spacing=26 z_bot=-70 tiers=2
+scenery | rim2 | SHELF | group=RIM corner_r=30 seed=23 mat=M_CC_ScnRock base_back_y=60 base_back_top=6 corner_x=190 corner_y=90 corner_top=6,18 ew_top=6,14 top_cap=8.0 corner_cap=14
+scenery | rim_row | SHELF | offset=2,18 top=4,14 w=6,16 d=5,12 spacing=18 z_bot=-8 tiers=1
+scenery | crystals2 | CRYS | spacing=110 offset=6,20 corner_r=30 n_per=4,7 h=3,9 h_corner=4,12 seed=24 mat=M_CC_ScnCrystal ped_mat=M_CC_ScnRock base_back_y=60 corner_x=190 corner_y=90 light_cd=15 light_r=8 light_col=0.85,0.55,1.0 light_spec=0.3
+scenery | ring2 | FAR_R1 | r_in=900 r_out=1300 base_z=-120 peak_lo=30 peak_hi=90 n_theta=720 n_r=14 seed=31 freq=5 octaves=5 notch_in=22 notch_out=45 notch_min=0.1 mat=M_CC_ScnRidge1
+scenery | ring2 | FAR_R2 | r_in=1900 r_out=2600 base_z=-150 peak_lo=60 peak_hi=140 n_theta=540 n_r=10 seed=32 freq=4 octaves=4 notch_in=22 notch_out=45 notch_min=0.1 mat=M_CC_ScnRidge2
+scenery | ring2 | FAR_R3 | r_in=5000 r_out=6500 base_z=-200 peak_lo=160 peak_hi=320 n_theta=360 n_r=8 seed=33 freq=3 octaves=3 notch_in=15 notch_out=30 notch_min=0.6 mat=M_CC_ScnRidge3
+scenery | cloud2 | SEA | z=-45 size=13000 col_lo=0.37,0.33,0.43 col_hi=0.84,0.78,0.92 scale1=0.00011 scale2=0.00055 mix2=0.35 s0=0.35 s1=0.75 rough=1.0 spec=0.2
+scenery | fog2 | SEAFOG | density=0.05 falloff=2.0 z=-45
+# ---- C-2R Round 2（設計 = scratchpad の design_r2 提案 3 = 3e）。🔴 明るい頂（3-b）は入れない = 試し板の判定 ①（反射率 0.85 でも L* 0.6）----
+#   高さの上限 8m = 壁の高さ以下 = 走行の視点から幾何として写らない（四隅だけ目印として別の上限）。R1 の棚の岩（SHELF）にも同じ上限を掛けた
+scenery | mat | M_CC_ScnCrystal2 | base=0.42,0.26,0.62 rough=0.3 metal=0
+scenery | rim2 | EDGE | group=EDGE corner_r=30 seed=41 mat=M_CC_ScnRock base_back_y=60 base_back_top=6 corner_x=190 corner_y=90 top_cap=8.0 corner_cap=14 inner_min=-8
+scenery | rim_row | EDGE | offset=-2,12 top=3,8 w=10,22 d=8,16 spacing=7 z_bot=-70 tiers=2
+scenery | rim2 | FAR2 | group=FAR2 corner_r=30 seed=43 mat=M_CC_ScnRock base_back_y=60 base_back_top=6 top_cap=8.0
+scenery | rim_row | FAR2 | offset=22,62 top=-14,6 w=10,20 d=8,16 spacing=14 z_bot=-70 tiers=2
+scenery | rim2 | FAR3 | group=FAR2 corner_r=50 seed=44 mat=M_CC_ScnRock edges=EWC top_cap=8.0
+scenery | rim_row | FAR3 | offset=60,100 top=-22,2 w=14,28 d=10,20 spacing=16 z_bot=-70 tiers=2
+scenery | crystals2 | CRYS2 | group=CRYS2 spacing=70 offset=4,16 corner_r=30 n_per=6,9 h=7,13 h_corner=9,16 seed=45 mat=M_CC_ScnCrystal2 ped_mat=M_CC_ScnRock base_back_y=60 exclude_ew_y=80 exclude_ns_x=30 corner_x=190 corner_y=90 tip_cap=8.0 corner_tip_cap=16 axis_min=3.0 ped_top_lo=-3 ped_top_hi=0 light_cd=10 light_r=6 light_col=0.85,0.55,1.0 light_spec=0.3

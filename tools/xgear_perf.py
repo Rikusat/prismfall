@@ -41,6 +41,8 @@ except Exception:  # noqa: BLE001
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UPROJECT = r"C:\UE\XGear5\XGear5.uproject"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from xgear_settings_guard import SettingsGuard   # noqa: E402  C-2R §0: 試験起動は UE の保存設定を変えない
 ED = r"C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor.exe"
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 HISTORY = os.path.join(REPO, "data", "perf_history.json")
@@ -193,6 +195,9 @@ def main():
         print(f"[PERF-RUN] 開始 {a.label or '(no label)'}: {a.map} {a.res} {a.sec}s"
               f" extra='{a.extra}'（上限 {a.sec + 480}s）")
         t0 = time.time()
+        # 🔴 C-2R §0: 試験起動は UE の保存設定（GameUserSettings.ini）を変えない（終了後に違えば戻す）
+        _guard = SettingsGuard("perf")
+        _guard.__enter__()
         p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         next_beat = HEARTBEAT
         while True:
@@ -204,11 +209,13 @@ def main():
                 p.kill()
                 print(f"[PERF-RUN] 🔴 TIMEOUT {int(el)}s → 強制終了")
                 p.wait()
+                _guard.__exit__(None, None, None)
                 return 3
             if el >= next_beat:
                 next_beat += HEARTBEAT
                 print(f"[PERF-RUN] … 実行中 {int(el)}s（起動 + {a.sec}s 計測）", flush=True)
             time.sleep(2)
+        _guard.__exit__(None, None, None)
         dur = time.time() - t0
         # 🔴 v14 の silent pass 対策: 要求秒数を走っていなければ完走ではない
         if dur < a.sec * 0.5:

@@ -40,9 +40,17 @@ def fnum(s):
     return float(s.strip())
 
 
+def _isnum(s):
+    try:
+        float(s)
+        return True
+    except ValueError:
+        return False
+
+
 def load(path):
     L = {"params": {}, "walk": [], "cover": [], "sites": [], "marks": [], "spawns": [], "routes": [], "lamps": [],
-         "path": path}
+         "frames": [], "scenery": [], "path": path}
     with open(path, encoding="utf-8") as fh:
         for ln_no, raw in enumerate(fh, 1):
             ln = raw.strip()
@@ -100,6 +108,23 @@ def load(path):
                     x, y, h = map(fnum, f[2:5])
                     for sx, suf in _mir(f[5], x, x):
                         L["lamps"].append({"name": f[1] + suf, "x": sx * x, "y": y, "h": h})
+                elif k == "frame":
+                    # C-2R: 批評役に渡す框（UE の段 8 が撮る）。盤面の形には効かない
+                    if f[2] not in ("aerial", "chase"):
+                        raise ValueError("frame の種別 %r（aerial / chase）" % f[2])
+                    L["frames"].append({"name": f[1], "kind": f[2], "x": fnum(f[3]), "y": fnum(f[4]), "z": fnum(f[5]),
+                                        "yaw": fnum(f[6]), "pitch": fnum(f[7]), "fov": fnum(f[8])})
+                elif k == "scenery":
+                    # C-2R: 盤面の外の仮の形（山並み・縁の岩・結晶・雲海・材）。見えだけ = 格子・経路・数には効かない（17 が建てる）
+                    #   scenery | 種別 | 名前 | 鍵=値 鍵=値 …（値は数・文字・「a,b,c」の並び）
+                    kv = {}
+                    for tok in " ".join(f[3:]).split():
+                        kk, vv = tok.split("=", 1)
+                        if "," in vv:
+                            kv[kk] = [fnum(x) if _isnum(x) else x for x in vv.split(",")]
+                        else:
+                            kv[kk] = fnum(vv) if _isnum(vv) else vv
+                    L["scenery"].append({"type": f[1], "name": f[2], "p": kv})
                 else:
                     raise ValueError("知らない種別 %r" % k)
             except Exception as e:  # noqa: BLE001
@@ -493,6 +518,10 @@ def checks(L, G):
     for k in ra:
         if abs(ra[k] - rb[k]) > 1e-6:
             bad.append("経路 %s の長さが A %.2f / B %.2f で違う" % (k, ra[k], rb[k]))
+    for fr in L["frames"]:
+        # 製品のカメラの框は機体を置く = 走れる面の上で、船幅ぶん空いていること
+        if fr["kind"] == "chase" and not G.free_clear(fr["x"], fr["y"], SHIP_HALF_W + 1.0):
+            bad.append("框 %s (%.0f, %.0f) の周り %.1fm が空いていない" % (fr["name"], fr["x"], fr["y"], SHIP_HALF_W + 1.0))
     nA = sum(1 for s in L["spawns"] if s["team"] == "A")
     nB = sum(1 for s in L["spawns"] if s["team"] == "B")
     if nA != nB:
@@ -547,6 +576,7 @@ def emit(L, G, out, digest):
         "walls": walls,
         "covers": [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in c.items()} for c in L["cover"]],
         "sites": L["sites"], "marks": L["marks"], "spawns": L["spawns"], "lamps": L["lamps"],
+        "scenery": L["scenery"],
     }
     txt = json.dumps(js, ensure_ascii=False, indent=1) + "\n"
     with open(out, "w", encoding="utf-8", newline="\n") as fh:

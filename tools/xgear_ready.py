@@ -16,6 +16,7 @@
 
 import argparse
 import atexit
+import contextlib
 import glob
 import json
 import os
@@ -38,6 +39,7 @@ sys.path.insert(0, os.path.join(REPO, "tools"))
 import xgear_cache   # noqa: E402  — v53 §3: 省略の三条件を実装した唯一の判定器
 
 UPROJECT = r"C:\UE\XGear5\XGear5.uproject"
+from xgear_settings_guard import SettingsGuard   # noqa: E402  C-2R §0: 試験起動は UE の保存設定を変えない（tools は上で path に入っている）
 SRC = os.path.join(REPO, "tools", "ue", "cpp_src", "XGear")
 # 🔴 実配置はフラット（Source\XGear5\ 直下に XGear*.h/.cpp）。サブフォルダを作ると
 # UHT が「Two headers with the same name」で全滅する（2026-08-15 実測）。
@@ -202,12 +204,15 @@ def _tail_line(path):
 
 def run_streamed(cmd, timeout, tag, step_no, cwd=None):
     """不具合13: 長時間プロセスをハートビート付きで実行。戻り = (rc, 全出力, 所要秒)。
+    🔴 C-2R §0: UE（ED / ED_CMD）を起動するときは、UE の保存設定（GameUserSettings.ini）を起動の前後で守る
+    （試験起動が書き換えたら元へ戻す・[SETTINGS-GUARD] を 1 行）。Ric の普段の起動（launch）はここを通らない。
     UE の再ビルド/シェーダーコンパイルは数分無出力になるため、経過秒と直近行を定期表示して
     「ハングに見える沈黙」を潰す。タイムアウト超過は kill して FAIL 扱い。"""
     t0 = time.time()
     cap = os.path.join(STAGE_DIR, f"ready_{tag.replace('.', '_')}.out.log")
     os.makedirs(STAGE_DIR, exist_ok=True)
-    with open(cap, "w", encoding="utf-8", errors="replace") as f:
+    guard = SettingsGuard(tag) if (cmd and cmd[0] in (ED, ED_CMD)) else contextlib.nullcontext()
+    with guard, open(cap, "w", encoding="utf-8", errors="replace") as f:
         p = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT, cwd=cwd)
         next_beat = HEARTBEAT_SEC
         while True:

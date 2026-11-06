@@ -73,12 +73,33 @@ namespace XGearCC
 
 	// ---- 拠点の灯（GameMode が置く。色は真実源から）----
 	constexpr float CoreLightHM   = 12.f;     // コアの所有の灯の高さ。届く半径 = √(zone_r² + これ²) = 床に届く半径が制圧エリアの半径
-	constexpr float CoreLightLm   = 4000.f;   // カンデラ（真下の床で 28 lx）。制圧エリアの床は拡散の板（17 が敷く）= 当たった光が面で読める
+	constexpr float CoreLightLm   = 1000.f;   // カンデラ（真下の床で 6.9 lx）。制圧エリアの床は拡散の板（17 が敷く）= 当たった光が面で読める
+	                                          //   🔴 C-2R 提案 1（1c）: 4,000 は板の芯が白飛び = 批評役 3 体が「地面の白い円盤」。届く半径（23.3m = R-3）は保ち、強度を下げる（§25y.2 の 3 行目）
+	// ---- 灯の照り返し（C-2R 提案 1 = 1c）: 走る面（鏡に近い・C-94 で材は変えない）に映る灯の鏡像 = 上から見た白い点 ----
+	//   🔴 灯の種類ごと（類でまとめない）: 拠点の灯の照り返しはチームの色を運んでいる（spec 0 で拠点の色の割合 A 0.521 → 0.494 / B 0.416 → 0.344）= 触らない
+	//   値の決め方（C-2R 提案 1 の規則 = 掃引の中で規則を満たす値のうち、照り返しを一番残す値）: 同じランの A（C-2）→ B → A2 で 3 本
+	//     道標 1 / 0.25 / 0.15 / 0 → 鏡映点の窓の最大の明度（F2）1.00 / 0.96 / 0.94 / 0.61（規則 ≤ 0.70・0.92 以上 0px）= 0 だけが通る
+	//     サブ拠点 1 / 0.5 / 0.35 / 0 → 最大 0.90 / 0.85 / 0.83 / 0.68〜0.71（規則 ≤ 0.80・明るい面積 ≤ A の 50%: 0 で 16〜41%）= 0 だけが通る
+	constexpr float LampSpecK     = 0.0f;     // 道標の灯 18（17 が建てる・タグ CC_LAMP）の SpecularScale。戻す = xgear.CCLampSpec 1
+	constexpr float SiteSpecK     = 0.0f;     // サブ拠点・中継の灯 4 の SpecularScale。戻す = xgear.CCSiteSpec 1
+	// ---- C-2R Round 2（1c の形・設計 = design_r2 提案 1）: 円盤は強さではなく形 = r 20m で 3 つが重なっていた（板の縁・発光の輪・灯の届く半径）----
+	constexpr int32 ZoneLineMode   = 1;        // 縁の線: 0 = R1 の線（幅 15cm × 高さ 5cm・全面が発光）/ 1 = 立てた帯（3cm × 8cm・側面だけ光る）/ 2 = 無し。xgear.CCZoneLine
+	constexpr float ZoneLineEmisK  = 0.04f;    // 立てた帯の発光の倍率（MPC ZoneLineEmis・R1 の線は 1.6）。xgear.CCZoneLineEmis
+	                                          //   掃引 0.3 / 0.15 / 0.08 / 0.04 / 0.02 → 走行（F6）の段 72 / 58 / 47 / 32 / 22。上から見た輪（r20 の最大 − r18）は F2 0.44 / 0.32 / 0.19 / 0.13 / 0.07
+	                                          //   規則（上から ≤ +0.05 と F6 ≥ 25 が両立しない → R-3 = F6 ≥ 25 を満たす最小）= 0.04。上からの輪の残り +0.13（F2）は報告
+	constexpr bool  CoreShadow     = true;     // コアの灯に影（肋 5 本が床に影の筋 = §25.3「遮蔽で欠ける」）。xgear.CCCoreShadow
+	constexpr float CoreSrcRCm     = 15.f;     // コアの灯の光源半径 cm（60 だと半影が筋を呑む）。xgear.CCCoreSrcR
+	constexpr float ZoneAlbedo     = 0.07f;    // 制圧エリアの板の反射率（MPC ZoneAlbedo・R1 = 0.15）。xgear.CCZoneAlbedo
+	constexpr float CradleRough    = 0.80f;    // 炉座の台（仮）の粗さ（MPC CradleRough・R1 = 0.40 = 真上の灯の照り返しが白い四角）。xgear.CCCradleRough
+	constexpr float CradleTint     = 0.5f;     // 炉座の台（仮）の基色の倍率（MPC CradleTint）。粗さ 0.80 だけでは上面 0.76（規則 ≤ 0.65）→ 基色 ×0.7 で 0.70 → ×0.5 で 0.64 ✓。xgear.CCCradleTint
+	constexpr float RockTopAlbedo  = 0.60f;    // 盤面の外の岩の頂の反射率（MPC RockTop）。xgear.CCRockTop
+	constexpr float LidAlbedo      = 0.70f;    // 塊の蓋の反射率（MPC LidAlbedo）。xgear.CCLidAlbedo
+	constexpr float CoreSpecK     = 1.0f;     // コアの灯の SpecularScale。1,000cd で炉座の上面の白飛びは消えた（F1・F2 の白飛びの塊 = RELIC だけ）= 0.5 にしない。xgear.CCCoreSpec
 	constexpr float BaseLightHM   = 9.f;
 	constexpr float BaseLightLm   = 800.f;    // カンデラ（4,000 は出撃面の床が白飛びした = 実写で確認）
 	constexpr float BaseLightRM   = 34.f;
 	constexpr float SiteLightHM   = 7.f;      // サブ拠点・中継
-	constexpr float SiteLightLm   = 500.f;    // カンデラ
+	constexpr float SiteLightLm   = 300.f;    // カンデラ。🔴 C-2R Round 2（1-e）: 500 → 300（上から白っぽい丸と読まれた 4 灯）。xgear.CCSiteCd
 	constexpr float SiteLightRM   = 16.f;
 
 	// ---- 色見本（確認部屋・xgear.CCColorRow）: 拡散の台の上に、同じ高さ・同じ強さの「見本の灯」を並べる ----
