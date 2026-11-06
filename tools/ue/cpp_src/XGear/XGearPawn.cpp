@@ -3,6 +3,7 @@
 #include "Algo/Sort.h"
 #include "Engine/ObjectLibrary.h"   // 🔴 v174: 名前に依存せずフォルダから拾う
 #include "Engine/StaticMesh.h"
+#include "Misc/App.h"               // 🔴 C-106（C-2）: FApp::IsUnattended（無人ランではマウスの源を読まない）
 #include "StaticMeshResources.h"    // 🔴 v178 §1a: 面積重み重心を描画データから測る
 #include "XGearNetFunnel.h"
 #include "XGearLook.h"   // 🔴 v201: 質感（カメラのポストプロセス・機体発光の基準）
@@ -32,6 +33,7 @@
 #include "Engine/Scene.h"                // FPostProcessSettings / EAutoExposureMethod（不具合14 明度ノブ）
 #include "Engine/World.h"
 #include "Engine/GameViewportClient.h"   // 🔴 緊急診断: ビューポート寸法（画面%投影）
+#include "Widgets/SWindow.h"             // 🔴 C-106 の証人行: 窓の位置（実機のカーソルが窓の中かを数で出す）
 #include "Engine/Texture.h"
 #include "Materials/MaterialInstance.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -244,6 +246,12 @@ static float GXGearCamLagComp = -999.f;
 static FAutoConsoleVariableRef CVarXGearCamLagComp(
 	TEXT("xgear.CamLagComp"), GXGearCamLagComp, TEXT("v201: 前後の位置ラグを打ち消す割合 0〜1 を上書き（-999 = 候補の値）"));
 // 🔴 v201 §0 追記: エイムに付随するピッチ（真実源 = XGearTuning.h の CAM_AimPitch*）。0 = 追従なし（陰性対照 = v200 の上空）
+// 🔴 C-106 の陽性対照（既定 0）: 1 = 無人ラン（-unattended）でもマウスの源を読む = 直す前の動き。
+//   同じカーソルの位置・同じランで 0 ⇔ 1 を比べ「0 では追従が動かない / 1 では動く」を出すためだけのノブ（docs/56: 陰性対照）
+static int32 GXGearAimMouseUnattended = 0;
+static FAutoConsoleVariableRef CVarXGearAimMouseUnattended(
+	TEXT("xgear.AimMouseUnattended"), GXGearAimMouseUnattended,
+	TEXT("C-106 の陽性対照: 1 = 無人ランでもマウスの源を読む（直す前の動き・既定 0）"));
 static float GXGearAimPitchMaxDeg = XGearTuning::CAM_AimPitchMaxDeg;
 static FAutoConsoleVariableRef CVarXGearAimPitchMaxDeg(
 	TEXT("xgear.AimPitchMaxDeg"), GXGearAimPitchMaxDeg, TEXT("v201: エイム追従ピッチの上限[度]（既定 35 / 0 = 追従なし）"));
@@ -11539,9 +11547,56 @@ bool AXGearPawn::GetAimScreenPos(APlayerController* PC, float& OutX, float& OutY
 		if (OutSrc) { *OutSrc = 1; }
 		return true;
 	}
-	if (PC && PC->GetMousePosition(OutX, OutY))
+	// 🔴 C-106（Ric 裁定 2026-11-05「次にコードを触る版の §0 で直す」= C-2）: 無人ラン（-unattended）ではマウスの源を読まない。
+	//   無人でも実機のカーソルがウィンドウの範囲に在るとマウスの源が生き、エイム追従でカメラが上を向いた
+	//   （v201 追記の色の読み 1 本・docs/56 §5.109）。リグの注入（源 1）は上で先に返るので影響しない。
+	if (FApp::IsUnattended() && GXGearAimMouseUnattended == 0)
+	{
+		// 証人（docs/56「経路が通った 1 行」）: ① 無人ランでここを初めて通った ② 実機のカーソルが窓の中に初めて見つかった
+		//   （= 直す前ならマウスの源が生きた瞬間）。カーソルは見るだけで、照準には使わない
+		static bool bSaidSkip = false, bSaidLive = false;
+		float HX = 0.f, HY = 0.f;
+		const bool bLive = PC && PC->GetMousePosition(HX, HY);
+		if (!bSaidSkip || (bLive && !bSaidLive))
+		{
+			int32 HVX = 0, HVY = 0;
+			if (PC) { PC->GetViewportSize(HVX, HVY); }
+			// 窓と実機のカーソルの位置（画面の座標）= 「窓の中 / 外」を数で残す
+			FVector2D Cur(-1.f, -1.f), WinPos(-1.f, -1.f), WinSize(0.f, 0.f);
+			if (FSlateApplication::IsInitialized()) { Cur = FSlateApplication::Get().GetCursorPos(); }
+			if (GEngine && GEngine->GameViewport)
+			{
+				const TSharedPtr<SWindow> W = GEngine->GameViewport->GetWindow();
+				if (W.IsValid()) { WinPos = W->GetPositionInScreen(); WinSize = W->GetSizeInScreen(); }
+			}
+			if (bLive)
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[AIM-SRC] 無人ラン: マウスの源を読まない（源 = 中央）｜ 実機のカーソルは窓の中（x=%.0f%% y=%.0f%% = 直す前ならここで源がマウスになった）")
+				       TEXT("｜ カーソル (%.0f, %.0f) / 窓 (%.0f, %.0f) %.0f × %.0f / 画面 %d × %d"),
+				       HVX > 0 ? HX / float(HVX) * 100.f : -1.f, HVY > 0 ? HY / float(HVY) * 100.f : -1.f,
+				       Cur.X, Cur.Y, WinPos.X, WinPos.Y, WinSize.X, WinSize.Y, HVX, HVY);
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning,
+				       TEXT("[AIM-SRC] 無人ラン: マウスの源を読まない（源 = 中央）｜ 実機のカーソルは窓の外 ｜ カーソル (%.0f, %.0f) / 窓 (%.0f, %.0f) %.0f × %.0f / 画面 %d × %d"),
+				       Cur.X, Cur.Y, WinPos.X, WinPos.Y, WinSize.X, WinSize.Y, HVX, HVY);
+			}
+			bSaidSkip = true;
+			bSaidLive = bSaidLive || bLive;
+		}
+	}
+	else if (PC && PC->GetMousePosition(OutX, OutY))
 	{
 		if (OutSrc) { *OutSrc = 2; }
+		static bool bSaidMouse = false;
+		if (!bSaidMouse)
+		{
+			bSaidMouse = true;
+			UE_LOG(LogTemp, Warning, TEXT("[AIM-SRC] マウスの源を読む（源 = マウス）: %s"),
+			       FApp::IsUnattended() ? TEXT("🔴 無人ランだが xgear.AimMouseUnattended 1（陽性対照）") : TEXT("有人"));
+		}
 		return true;
 	}
 	int32 VX = 0, VY = 0;

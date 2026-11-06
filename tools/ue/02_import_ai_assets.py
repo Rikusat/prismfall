@@ -84,7 +84,19 @@ def _evo_keys_from_registry():
     return out
 
 
-KEYS = _evo_keys_from_registry() + [
+# ══════════ 🔴 C-2: CORE CONQUEST 専用機体の鍵は**原本の置き場の一覧から導く**（べた書きしない）══════════
+#   docs/78 §5b「ファイル名 = ロール。登録簿を別に持たない」= assets/ai_models/core_conquest/gears/<ROLE>_01.glb が登録簿。
+#   鍵 = CC_<ROLE>_01。読むのは受け入れ済みの assets/ai_processed/CC_<ROLE>_01_ai.glb（tools/cc_gear_intake.py が
+#   1 機ずつ機首を測り、回転と原点だけで conform した物）。受け入れがまだなら下のループが 🔴 MISSING で止める
+#   （黙ってプロキシにしない = docs/13 §16.5）。Ric が残り 2 機（SUPPORT / OPERATOR）を置けば、ここを触らずに載る。
+def _cc_gear_keys():
+    d = os.path.join(REPO, "assets", "ai_models", "core_conquest", "gears")
+    if not os.path.isdir(d):
+        return []
+    return sorted("CC_" + os.path.splitext(f)[0].upper() for f in os.listdir(d) if f.lower().endswith(".glb"))
+
+
+KEYS = _evo_keys_from_registry() + _cc_gear_keys() + [
     # Point Enemy 7
     "MON_CRYSTAL_SPIDER", "MON_SHARD_GOLEM", "MON_SHIELD_CRAB", "MON_PRISM_SENTRY",
     "MON_CRYSTAL_BEHEMOTH", "MON_CRUSHER_TITAN", "MON_APEX_OVERLORD",

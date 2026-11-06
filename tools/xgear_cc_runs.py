@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""xgear_cc_runs.py — CORE CONQUEST のゲート表（xgear_gate_table.py --mode cc・別の分母）を n 回まわして runs を作る。
+
+  PRISMFALL の生成器（tools/xgear_gate_runs.py）と同じ作り。コマンドは全反復で同じ（混ぜない）。
+  1 反復 = 実機ラン（盤面 A・10 機の仮配置・計測リグ全段 xgear.CCRig 9）→ UE のログを控える →
+           盤面の格子の突き合わせ（cc_layout.py --compare-grid）→ ゲート表（--mode cc）→ 行を返す。
+  🔴 手で runs を書かない（docs/56 §5.15）。ランが落ちても黙って飛ばさない（落ちたことを行に残す）。
+
+  py -3 tools/xgear_cc_runs.py --n 3 --out data/gate_runs_cc.txt [--start 1] [--append] [--keep <dir>]
+  py -3 tools/xgear_gate_stats.py data/gate_runs_cc.txt
+
+  --short = 短いラン（45 秒・リグは自転の段だけ）。致命的・間欠的の行（起動する・性能）は最低 n=20 が要る（xgear_gate_stats.py）が、
+    全段のランは 1 本 5 分かかる。短いランで起動・クラス・タグ・自転・入力なし・性能の 6 行だけを n 本取る（残りの 4 行は「未測定」になる）。
+    🔴 全段のランと同じ runs ファイルに混ぜない（コマンドが違う）。出力は別のファイルにする:
+  py -3 tools/xgear_cc_runs.py --short --n 20 --out data/gate_runs_cc_short.txt
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
+LAYOUT = os.path.join(REPO, "data", "cc_basin_a.txt")
+
+# 🔴 全反復で同一。ここを変えたら n を取り直す（混ぜない）。
+#   スクリーンショットは開始 2 秒の 1 枚だけ（リグは 3 秒から = 撮影のヒッチを計測に混ぜない）。
+RUN_CMD = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
+           "--field", "cc", "--skip-content", "--skip-build", "--lookdev", "--kill",
+           "--lookdev-sec", "290", "--shots", "2", "--force-attack", "0",
+           "--exec-extra", "xgear.CCRig 9"]
+# 短いラン（--short）。🔴 これも全反復で同一。全段のランとは別の runs ファイルに出す
+RUN_CMD_SHORT = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
+                 "--field", "cc", "--skip-content", "--skip-build", "--lookdev", "--kill",
+                 "--lookdev-sec", "45", "--shots", "2", "--force-attack", "0",
+                 "--exec-extra", "xgear.CCRig 1"]
+
+
+def one_run(i, tmpdir, keep, cmd):
+    ready_out = os.path.join(tmpdir, "ready_%02d.txt" % i)
+    with open(ready_out, "w", encoding="utf-8", errors="replace") as fh:
+        p = subprocess.run(cmd, cwd=REPO, stdout=fh, stderr=subprocess.STDOUT)
+    if not os.path.exists(UE_LOG):
+        return ["run%d|  🔴 ラン失敗（UE ログが無い / exit=%d）" % (i, p.returncode)]
+    ue = os.path.join(tmpdir, "ue_%02d.log" % i)
+    shutil.copyfile(UE_LOG, ue)
+    grid_out = os.path.join(tmpdir, "grid_%02d.txt" % i)
+    with open(grid_out, "w", encoding="utf-8", errors="replace") as fh:
+        subprocess.run(["py", "-3", "-X", "utf8", os.path.join(REPO, "tools", "cc_layout.py"), LAYOUT, "--compare-grid", ue],
+                       cwd=REPO, stdout=fh, stderr=subprocess.STDOUT)
+    tab = subprocess.run(
+        ["py", "-3", "-X", "utf8", os.path.join(REPO, "tools", "xgear_gate_table.py"), "--mode", "cc",
+         "--log", ue, "--also", ready_out, grid_out, "--n", "1"],
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if keep:
+        os.makedirs(keep, exist_ok=True)
+        for f in (ready_out, ue, grid_out):
+            shutil.copyfile(f, os.path.join(keep, os.path.basename(f)))
+        with open(os.path.join(keep, "table_%02d.txt" % i), "w", encoding="utf-8") as fh:
+            fh.write(tab.stdout or "")
+    out = []
+    for line in (tab.stdout or "").splitlines():
+        if re.search(r"(✅|❌|未測定)", line) and "ゲート" not in line \
+                and "分母" not in line and "網羅率" not in line and "二重計上" not in line:
+            out.append("run%d|%s" % (i, line))
+    if not out:
+        out = ["run%d|  🔴 ゲート行が 0 行（表が生成できていない）" % i]
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--n", type=int, default=3)
+    ap.add_argument("--start", type=int, default=1)
+    ap.add_argument("--out", default=os.path.join(REPO, "data", "gate_runs_cc.txt"))
+    ap.add_argument("--append", action="store_true")
+    ap.add_argument("--keep", default="", help="各反復のログ（ready / UE / 格子 / 表）を残す dir")
+    ap.add_argument("--short", action="store_true", help="短いラン（45 秒・自転の段だけ）= 致命的・間欠的の行の n を取る。全段のランと混ぜない")
+    a = ap.parse_args()
+    cmd = RUN_CMD_SHORT if a.short else RUN_CMD
+    tmpdir = tempfile.mkdtemp(prefix="xgear_cc_runs_")
+    rows = []
+    t0 = time.time()
+    for i in range(a.start, a.start + a.n):
+        t1 = time.time()
+        r = one_run(i, tmpdir, a.keep, cmd)
+        rows += r
+        ok = sum(1 for l in r if "✅" in l)
+        ng = sum(1 for l in r if "❌" in l)
+        un = sum(1 for l in r if "未測定" in l)
+        print("[CC-RUNS] run%d: ✅ %d / ❌ %d / 🔴 未測定 %d（%.0fs）" % (i, ok, ng, un, time.time() - t1), flush=True)
+    with open(a.out, "a" if a.append else "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(rows) + "\n")
+    print("[CC-RUNS] %d 反復（run%d〜run%d）→ %s（%.0fs）｜ コマンド: %s"
+          % (a.n, a.start, a.start + a.n - 1, os.path.relpath(a.out, REPO).replace(os.sep, "/"), time.time() - t0,
+             " ".join(cmd[2:])))
+    shutil.rmtree(tmpdir, ignore_errors=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

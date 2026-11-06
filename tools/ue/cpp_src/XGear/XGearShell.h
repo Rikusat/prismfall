@@ -82,11 +82,19 @@ struct FXGearStageRow
 	FString Key, Kind, Name, Path, Note;
 	// 🔴 v197 §1（v196 [F] の裁定）: 入室時の xgear.PracticeT（6 列目 light。-1 = 無し = 0 = 幕1 の暗さ）
 	float LightT = -1.f;
+	// 🔴 C-2: 7 列目 = そのステージの GameMode（クラスのパス）。空 = 従来どおり XGearF1GameMode。
+	//   CORE CONQUEST の盤面は自分の GameMode（XGearCCGameMode）で開く = PRISMFALL の規則を実体化しない。
+	FString Game;
 };
 const TArray<FXGearStageRow>& XGearStages();       // 登録簿の全行（stage + tool）
 TArray<FXGearStageRow> XGearStagesShown();         // 一覧に出す行（stage のみ / 合成 N で水増し）
 // 🔴 v196: この世界は「ステージ選択」で意図して開いた非正典マップか（[FEAT] レベル名検査が読む）
 bool XGearPracStageOpened();
+// 🔴 C-2: 「ステージ選択から来た」ことにする口。TITLE を持たない GameMode（CORE CONQUEST）が、
+//   自分のマップへ直に起動されたときに呼ぶ → シェルの初回 Tick が TITLE を経ずに確認部屋へ入る
+//   （TITLE は王の蓋を建てる = PRISMFALL のクラス。CC のマップで建てさせない）。
+void XGearShellSetPendingStage(const FString& Key, bool bOpenedNonCanon);
+FString XGearShellPendingStage();
 
 UCLASS()
 class XGEAR5_API AXGearShell : public AActor

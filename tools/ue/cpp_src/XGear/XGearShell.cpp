@@ -45,6 +45,13 @@ static FString GXGearPracStagePendingKey;
 //   [FEAT] レベル名検査（不具合57 = 無断切替の禁止）が 🔴 ではなく ⚪ を出すために読む。
 static bool GXGearPracStageOpened = false;
 bool XGearPracStageOpened() { return GXGearPracStageOpened; }
+// 🔴 C-2: 保留の鍵を外から置く口（CORE CONQUEST の GameMode が直起動のときに使う。シェルの状態は増やさない）
+void XGearShellSetPendingStage(const FString& Key, bool bOpenedNonCanon)
+{
+	GXGearPracStagePendingKey = Key;
+	GXGearPracStageOpened = bOpenedNonCanon;
+}
+FString XGearShellPendingStage() { return GXGearPracStagePendingKey; }
 // 🔴 正典マップ（docs/25 §2.0b / [FEAT] レベル名検査 v50.1 と同じ値）。
 static const TCHAR* XGearCanonMapPath = TEXT("/Game/XGear/Maps/XGear_F2");
 // 🔴 どのステージでも**同じ部屋の機構**（シェル / 確認部屋 / HUD の列）が立つよう GameMode を URL で指定する。
@@ -111,6 +118,8 @@ const TArray<FXGearStageRow>& XGearStages()
 				{
 					Rw.LightT = FCString::Atof(*F[5].TrimStartAndEnd());
 				}
+				// 🔴 C-2: 7 列目 = GameMode のクラス（空 = 従来どおり XGearF1GameMode）
+				if (F.Num() > 6) { Rw.Game = F[6].TrimStartAndEnd(); }
 				Rows.Add(Rw);
 			}
 		}
@@ -1446,10 +1455,15 @@ void AXGearShell::RequestStage(int32 Idx)
 	// 別のマップ = 再読込。到着した世界の初回 Tick（bArmed）で EnterPracticeStage（同じ 1 箇所）を通る。
 	GXGearPracStagePendingKey = Rw.Key;
 	GXGearPracStageOpened = (Rw.Path != XGearCanonMapPath);
+	// 🔴 C-2: GameMode は登録簿の 7 列目から（空 = 従来どおり F1 = どのステージでも同じ部屋の機構が立つ）。
+	//   CORE CONQUEST の行は自分の GameMode を指す = PRISMFALL の規則が走らない世界として開く。
+	const FString GameOpt = Rw.Game.IsEmpty() ? FString(XGearPracGameModeOpt)
+	                                          : FString::Printf(TEXT("game=%s"), *Rw.Game);
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[STAGE-SELECT] %s へ再読込（?%s = どのステージでも同じ部屋の機構が立つ）→ 到着後に入室"),
-	       *Rw.Path, XGearPracGameModeOpt);
-	UGameplayStatics::OpenLevel(W, FName(*Rw.Path), true, XGearPracGameModeOpt);
+	       TEXT("[STAGE-SELECT] %s へ再読込（?%s = %s）→ 到着後に入室"),
+	       *Rw.Path, *GameOpt,
+	       Rw.Game.IsEmpty() ? TEXT("どのステージでも同じ部屋の機構が立つ") : TEXT("登録簿の GameMode の列"));
+	UGameplayStatics::OpenLevel(W, FName(*Rw.Path), true, GameOpt);
 }
 // 🔴 v181 / docs/68 §0b.1: タイトルから**直接** INSPECT へ（試合にも確認部屋にも入らない）
 void AXGearShell::RequestInspect() { Transition(EXGearShellState::Inspect, TEXT("INSPECT")); }

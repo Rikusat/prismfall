@@ -390,6 +390,207 @@ GATES = [
 ]
 
 
+# ══════════════════════════════════════════════════════════════════════════════════════════
+# 🔴 C-2: CORE CONQUEST の表（--mode cc）。**別の分母**で始める（docs/78:161「モード別に分母を持つ」）。
+#   上の GATES（PRISMFALL・11 行）には 1 行も足していない = PRISMFALL の表は C-2 の前後で同じ形。
+#   CC の行は「CC で PRISMFALL の規則が走っていない」（クラス・タグ・自転）と「盤面と舵が設計どおり」を読む。
+#   許可表と正規表現は tools/xgear_cc_guard.py と同じ物を使う（表を 2 か所に持たない）。
+# ══════════════════════════════════════════════════════════════════════════════════════════
+import xgear_cc_guard as _ccg   # noqa: E402
+
+_F = r'(-?\d+(?:\.\d+)?)'
+
+
+def v_cc_boot(lines):
+    boot = [l for l in lines if '[CC] mode=CoreConquest' in l]
+    if not boot:
+        return None, '[CC] mode=CoreConquest の起動行が無い = CORE CONQUEST のランではない'
+    b = boot[-1]
+    ok = ('gm=XGearCCGameMode' in b) and ('pawn=XGearCCPawn' in b)
+    m = re.search(r'players=(\d+)', b)
+    # 🔴 機体が資産の形で立っているか（全機が仮の箱でも起動行は出る = 不具合27 と同じ絵）。[CC-GEAR-SUM] の全部の行で 仮の箱 0
+    gs = [re.search(r'\[CC-GEAR-SUM\] .*CC の機体 (\d+) 機 ｜ 資産の形 (\d+) 機 / 仮の箱 (\d+) 機', l) for l in lines]
+    gs = [g for g in gs if g]
+    if not gs:
+        return None, '[CC-GEAR-SUM]（機体が資産の形で立っているか）の行が無い'
+    box = max(int(g.group(3)) for g in gs)
+    ok = ok and box == 0 and all(int(g.group(1)) > 0 for g in gs)
+    ready = [l for l in lines if '[READY' in l]
+    skip = len([l for l in ready if re.search(r'\[READY [^\]]+\] SKIP', l)])
+    ran = len([l for l in ready if re.search(r'\[READY [^\]]+\] 実行', l)])
+    tail = ('ready: SKIP %d 件 / 実行 %d 件' % (skip, ran)) if ready else 'ready の出力は表の入力に無い（SKIP は不明）'
+    # 🔴 C-2: ready の完走（PRISMFALL の v_boot と同じ = [READY 6/6] OK・FAIL 0）。解像度を枚の実寸で確かめて違えば ready が FAIL する。
+    #   これが無いと、解像度で落ちたランでも UE のログは揃うので ✅ になっていた
+    if ready:
+        ng = [l for l in ready if re.search(r'\[READY[^\]]*\]\s*FAIL', l)]
+        if ng:
+            mm = re.search(r'FAIL\s+(.+)$', ng[0])
+            return False, '🔴 ready が %s で落ちた（%d 件）' % ((mm.group(1).strip() if mm else '不明'), len(ng))
+        if not any(re.search(r'\[READY 6/6\]\s*OK', l) for l in ready):
+            return False, '🔴 ready が完走していない（[READY 6/6] OK が無い）'
+        res = [re.search(r'解像度 (.+?)（', l) for l in ready]
+        res = [x.group(1) for x in res if x]
+        tail += ' ｜ 解像度 %s' % (res[-1] if res else '🔴 行が無い')
+        ok = ok and bool(res) and res[-1] == '1600 x 900'
+    return ok, 'gm=XGearCCGameMode / pawn=XGearCCPawn / players=%s ｜ 機体 %s 機とも資産の形（仮の箱 %d）｜ %s' % (
+        m.group(1) if m else '?', gs[-1].group(1), box, tail)
+
+
+def v_cc_class(lines):
+    viol, seen, n = {}, set(), 0
+    for l in lines:
+        m = _ccg.CENSUS_RE.search(l)
+        if not m:
+            continue
+        n += 1
+        if m.group(3) != 'XGearCCGameMode':
+            return None, 'CORE CONQUEST のランではない（gm=%s）' % m.group(3)
+        for part in m.group(4).strip().split(' / '):
+            q = part.strip().rsplit(' ', 1)
+            if len(q) == 2 and q[1].isdigit():
+                seen.add(q[0])
+                if q[0] not in _ccg.CC_CLASSES and int(q[1]) > 0:
+                    viol[q[0]] = max(viol.get(q[0], 0), int(q[1]))
+    if n == 0:
+        return None, '[CLASS-CENSUS] を読めない'
+    if viol:
+        return False, '🔴 許可表の外のクラス: ' + ', '.join('%s %d 体' % kv for kv in sorted(viol.items()))
+    return True, 'XGear* のクラス %d 種 = 全部 許可表の内（%s）｜ 標本 %d' % (len(seen), ' / '.join(sorted(seen)), n)
+
+
+def v_cc_tags(lines):
+    rule = {}
+    try:
+        with io.open(os.path.join(ROOT, 'data', 'guard_tags_cc.txt'), encoding='utf-8') as f:
+            for ln in f:
+                if ln.strip() and not ln.startswith('#') and '|' in ln:
+                    k, v = ln.strip().split('|', 1)
+                    rule[k] = int(v)
+    except Exception:
+        pass
+    if not rule:
+        return None, 'data/guard_tags_cc.txt が無い = 証人なし（xgear_cc_guard.py --f2 <F-2 のログ> --write で作る）'
+    out, n = {}, 0
+    for l in lines:
+        m = _ccg.TAG_RE.search(l)
+        if not m:
+            continue
+        n += 1
+        if not _ccg.tag_allowed(m.group(1), l):
+            out[m.group(1)] = out.get(m.group(1), 0) + 1
+    if n == 0:
+        return None, 'LogTemp のタグが 0 行'
+    if out:
+        return False, '🔴 許可表の外のタグ: ' + ', '.join('%s×%d' % kv for kv in sorted(out.items()))
+    return True, 'PRISMFALL の規則のタグ %d 種（F-2 で %d 行 = 証人）が 0 行 ｜ 許可表の外のタグ 0 種（LogTemp のタグ %d 行を読んだ）' % (
+        len(rule), sum(rule.values()), n)
+
+
+def v_cc_spin(lines):
+    vals = [_ccg.SPIN_RE.search(l) for l in lines]
+    vals = [m for m in vals if m]
+    if not vals:
+        return None, '[SPIN-CHK] を読めない'
+    mx = max(float(m.group(3)) for m in vals)
+    return (mx <= 0.5), '胴体が箱に対して回った量 最大 %.1f°（0.5° 以下が条件 / 機体 %s 機 / 標本 %d）' % (mx, vals[-1].group(1), len(vals))
+
+
+def v_cc_grid(lines):
+    l = lines[-1]
+    m = re.search(r'一致 (\d+)（([\d.]+)%）｜ 壁の抜け (\d+) ｜ 余計な塞ぎ (\d+) ｜ UE の中の鏡映の食い違い (\d+)', l)
+    if not m:
+        return None, '[CC-GRID] 突き合わせ を読めない'
+    ok = (m.group(3) == '0' and m.group(4) == '0' and m.group(5) == '0')
+    return ok, '設計の格子と一致 %s%% ｜ 壁の抜け %s / 余計な塞ぎ %s / 鏡映の食い違い %s（全部 0 が条件）' % (m.group(2), m.group(3), m.group(4), m.group(5))
+
+
+def v_cc_routes(lines):
+    by = {}
+    for l in lines:
+        m = re.search(r'到達 route=(\w+) team=(\w): (\S+) ' + _F + r's .*壁 (\d+) 回', l)
+        if m:
+            by.setdefault(m.group(1), {})[m.group(2)] = (m.group(3), float(m.group(4)), int(m.group(5)))
+    if not by:
+        return None, '[CC-RIG] 到達 を読めない'
+    bad, parts = [], []
+    for rt, d in sorted(by.items()):
+        if 'A' not in d or 'B' not in d:
+            return None, '%s が片側だけ（A・B の両方が要る）' % rt
+        (sa, ta, _ha), (sb, tb, _hb) = d['A'], d['B']
+        diff = (ta - tb) / ((ta + tb) / 2) * 100.0
+        parts.append('%s A %.2f / B %.2f s（%+.1f%%）' % (rt, ta, tb, diff))
+        if abs(diff) > 5.0 or sa != '✅' or sb != '✅':
+            bad.append(rt)
+    return (not bad), '%d レーン・両陣営 ±5%% が条件 ｜ %s' % (len(by), ' ｜ '.join(parts))
+
+
+def v_cc_rudder(lines):
+    st = [re.search(r'停止時の舵 .*向きの変化 ' + _F + '°', l) for l in lines]
+    st = [m for m in st if m]
+    tr = [re.search(r'旋回 role=(\w+) .*半径 v/ω = ' + _F + r' m .*設計: .*半径 ' + _F + r' m .*壁 (\d+) 回', l) for l in lines]
+    tr = [m for m in tr if m]
+    if not st or not tr:
+        return None, '停止時の舵 %d 行 / 旋回 %d 行（両方が要る）' % (len(st), len(tr))
+    dy = max(abs(float(m.group(1))) for m in st)
+    worst = max(abs(float(m.group(2)) / float(m.group(3)) - 1.0) for m in tr)
+    hits = sum(int(m.group(4)) for m in tr)   # 🔴 旋回の間に壁へ触れた回 = 測定ではない（1 回目のリグは炉座に当たっていた）
+    ok = dy <= 0.5 and worst <= 0.10 and hits == 0
+    return ok, '止まったまま舵いっぱい → 向きの変化 %.3f°（0.5° 以下）｜ 旋回半径 v/ω %s（設計 %.2f m ±10%%・最大のずれ %.1f%%・旋回の間の壁 %d 回 = 0 が条件）' % (
+        dy, ' / '.join('%s %.2f' % (m.group(1)[:1], float(m.group(2))) for m in tr), float(tr[0].group(3)), worst * 100.0, hits)
+
+
+def v_cc_vmax(lines):
+    vm = [re.search(r'最高速 role=(\w+) .*設計 ' + _F + r' m/s ｜ 実測 ' + _F + r' m/s.*壁 (\d+) 回', l) for l in lines]
+    vm = [m for m in vm if m]
+    if not vm:
+        return None, '[CC-RIG] 最高速 を読めない'
+    worst = max(abs(float(m.group(3)) / float(m.group(2)) - 1.0) for m in vm)
+    hits = sum(int(m.group(4)) for m in vm)
+    return (worst <= 0.03 and hits == 0), '%d 役割: %s m/s（設計 ±3%%・最大のずれ %.1f%%・壁 %d 回）' % (
+        len(vm), ' / '.join('%s %.2f' % (m.group(1)[:1], float(m.group(3))) for m in vm), worst * 100.0, hits)
+
+
+def v_cc_idle(lines):
+    m = [re.search(r'機体の向き .*（差 ' + _F + r'°）｜ 胴体の相対ヨー .*（差 ' + _F + '°）', l) for l in lines]
+    m = [x for x in m if x]
+    if not m:
+        return None, '[CC-RIG] 自転 を読めない'
+    dy = max(abs(float(x.group(1))) for x in m)
+    db = max(abs(float(x.group(2))) for x in m)
+    return (dy <= 0.1 and db <= 0.1), '入力なしで 機体の向きの変化 %.3f° / 胴体の相対ヨーの変化 %.3f°（0.1° 以下が条件）' % (dy, db)
+
+
+def v_cc_keys(lines):
+    m = [re.search(r'\[CC-KEY-RIG\] 判定 (\S+) 実キーの経路 (\d+) / (\d+) 段', l) for l in lines]
+    m = [x for x in m if x]
+    if not m:
+        return None, '[CC-KEY-RIG] 判定 の行が無い（xgear.CCRig 7 か 9 で走る）'
+    x = m[-1]
+    rows = [l.split('[CC-KEY-RIG] ', 1)[1] for l in lines if '[CC-KEY-RIG] ' in l and ('✅ ' in l or '🔴 ' in l) and '判定' not in l]
+    bad = [r for r in rows if r.startswith('🔴')]
+    ok = (x.group(1) == '✅') and x.group(2) == x.group(3) and not bad
+    return ok, '実キーを PlayerController の入力の口へ入れて %s / %s 段（W・S・A・D・Space・Alt・R・4・2・1・6・5・5）%s' % (
+        x.group(2), x.group(3), '' if ok else ' ｜ 🔴 ' + ' / '.join(r[:60] for r in bad))
+
+
+GATES_CC = [
+    dict(key='cc_boot', title='🔴 起動する（筆頭・CC）', find=r'\[CC\] mode=|\[READY|\[CC-GEAR-SUM\]', verdict=v_cc_boot),
+    dict(key='cc_class', title='PRISMFALL のクラス 0 体', find=r'\[CLASS-CENSUS\]', verdict=v_cc_class),
+    dict(key='cc_tags', title='PRISMFALL の規則のタグ 0 行', find=r'LogTemp: ', verdict=v_cc_tags),
+    dict(key='cc_spin', title='胴体の自転 0°', find=r'\[SPIN-CHK\]', verdict=v_cc_spin),
+    dict(key='cc_idle', title='入力なしで向きが変わらない', find=r'\[CC-RIG\] 自転', verdict=v_cc_idle),
+    dict(key='cc_rudder', title='舵（停止時・旋回半径）', find=r'\[CC-RIG\] (停止時の舵|旋回 role=)', verdict=v_cc_rudder),
+    dict(key='cc_vmax', title='役割ごとの最高速', find=r'\[CC-RIG\] 最高速', verdict=v_cc_vmax),
+    dict(key='cc_grid', title='盤面の実寸（設計の格子）', find=r'\[CC-GRID\] 突き合わせ', verdict=v_cc_grid),
+    dict(key='cc_routes', title='到達時間（両陣営 ±5%）', find=r'\[CC-RIG\] 到達', verdict=v_cc_routes),
+    dict(key='cc_keys', title='実キーの経路（機体と確認部屋のキー）', find=r'\[CC-KEY-RIG\]', verdict=v_cc_keys),
+    dict(key='cc_perf', title='性能（絶対判定）', find=r'\[PERFW\]', verdict=v_fps_min(60.0)),
+]
+KINDS_CC = {'cc_keys': '決定論的', 'cc_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的',
+            'cc_idle': '決定論的', 'cc_rudder': '決定論的', 'cc_vmax': '決定論的', 'cc_grid': '決定論的',
+            'cc_routes': '決定論的', 'cc_perf': '間欠的'}
+
+
 def load_floors():
     try:
         with io.open(FLOORS, encoding='utf-8') as f:
@@ -398,7 +599,8 @@ def load_floors():
         return {}
 
 
-def run(sources, drop=None):
+def run(sources, drop=None, gates=None):
+    gates = gates if gates is not None else GATES   # 🔴 C-2: 既定 = PRISMFALL の表（従来どおり）
     floors = load_floors()
     text = []
     origin = []          # 🔴 v142 §5.23: 行ごとの出所（合算を見えるようにする）
@@ -411,7 +613,7 @@ def run(sources, drop=None):
         except Exception as e:
             print('  ⚠ 読めないログ: %s (%s)' % (p, e))
     rows = []
-    for g in GATES:
+    for g in gates:
         idxs = [i for i, l in enumerate(text) if re.search(g['find'], l)]
         lines = [text[i] for i in idxs]
         srcs = sorted(set(origin[i] for i in idxs)) if idxs else []
@@ -450,14 +652,18 @@ def main():
                          '（同じ版が ✅8/未測定0 にも ✅5/未測定3 にもなる = 分母はコマンドで変わる）')
     ap.add_argument('--n', type=int, default=1,
                     help='🔴 v164 §3: 反復ラン数。保証できる故障率の上限 3/n を併記する')
+    ap.add_argument('--mode', default='prismfall', choices=['prismfall', 'cc'],
+                    help='🔴 C-2: cc = CORE CONQUEST の表（別の分母）。既定 = PRISMFALL の表（従来どおり）')
     a = ap.parse_args()
 
+    gates = GATES_CC if a.mode == 'cc' else GATES
     srcs = [a.log] + list(a.also)
-    rows, floors = run(srcs, a.drop)
+    rows, floors = run(srcs, a.drop, gates)
 
     W = 104
     print('=' * W)
-    print('[GATE-TABLE] ゲート表（🔴 ログから生成 / 手で書かない = docs/56 §5.15）')
+    print('[GATE-TABLE] ゲート表%s（🔴 ログから生成 / 手で書かない = docs/56 §5.15）'
+          % ('【CORE CONQUEST・別の分母】' if a.mode == 'cc' else ''))
     for s in srcs:
         print('  ソース: %s' % s)
     if a.drop:
@@ -472,6 +678,7 @@ def main():
              'colordist': '人判定(INSPECT)',
              'perfw': '間欠的', 'prac_bar': '決定論的', 'prac_fire': '間欠的',
              'tree': '決定論的', 'scalefail': '決定論的'}
+    KINDS.update(KINDS_CC)   # 🔴 C-2
     # 3/n 則: n 回すべて成功したとき、真の故障率はおよそ 3/n を超えないと言える（95%）
     bound = (3.0 / a.n * 100.0) if a.n > 0 else 100.0
     if a.cmd:
@@ -506,7 +713,7 @@ def main():
     # 🔴 v164 §2: **分母を 2 通りで数えて突き合わせる**（§1d）。
     #   登録簿の件数（設計）と、実際に印字した行数（実測）。食い違えば片方が間違っている。
     #   初版は行数だけで作り、未測定 3 行を取りこぼして「網羅率 100%」と嘘をついた。
-    n_registry = len([g for g in GATES if g['key'] != a.drop])
+    n_registry = len([g for g in gates if g['key'] != a.drop])
     n_printed = len(rows)
     agree = (n_registry == n_printed)
     print('  **分母 = %d ゲート**  ✅ %d / ❌ %d / 🔴 未測定 %d'

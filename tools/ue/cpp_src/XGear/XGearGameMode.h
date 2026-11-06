@@ -49,8 +49,22 @@ public:
 protected:
 	// スモーク終了直前のフック（VS/F1 は最終サマリをここで出す）
 	virtual void OnSmokeEnd() {}
+	// 🔴 C-2: スモーク末尾の「規則の検証行」（音・ターフ・ショット・ネット・セムテックス・PE の跳ね返り）。
+	//   既定 = 従来どおり全部出す（PRISMFALL は不変）。CORE CONQUEST の GameMode は上書きして出さない
+	//   （CC はそのクラスを実体化しない = CC のログに PRISMFALL のタグを混ぜない）。
+	virtual void LogRuleVerification(float SmokeSec);
 
 private:
+	// 🔴 C-2: モードの保証の計器（全モード共通 = CC が「PRISMFALL のクラスが 0 体」と言うとき、
+	//   同じ計器が PRISMFALL のマップで 0 でないことが証人になる = docs/56 の陰性対照）。
+	//   [CLASS-CENSUS] = クラス名が XGear で始まるアクタをクラスごとに数える（名前の表を持たない = 増加耐性）。
+	//   [SPIN-CHK]    = 6〜11 秒の窓で、各機体の「Body」という名の StaticMesh が箱に対して回った量。
+	void TickClassCensus(float DeltaSeconds);
+	double CensusT0 = -1.0, CensusNext = 5.0;
+	int32 SpinPhase = 0;
+	struct FSpinAcc { float PrevBody = 0.f, AccBody = 0.f, PrevYaw = 0.f, AccYaw = 0.f; bool bInit = false; };
+	TMap<TWeakObjectPtr<APawn>, FSpinAcc> SpinAcc;
+
 	double SmokeStartReal = -1.0;
 	bool bSmokeDone = false;
 

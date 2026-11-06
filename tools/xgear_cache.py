@@ -74,6 +74,8 @@ INPUTS = {
     # 🔴 v201 ③: 材質の roughness の床。入力はスクリプト自身（マスター材へ Lerp を挟む・glTF の親を /Game へ複製して張り替える）。
     #   挟む相手（10 / 11 のマスター材・12 のスケルタル資産の MIC）は依存で表す。
     "16_build_look_roughness.py": ["tools/ue/16_build_look_roughness.py"],
+    # 🔴 C-2: CORE CONQUEST の盤面。入力 = tools/cc_layout.py の生成物（配置ファイルが変われば JSON が変わり、17 は必ず走る）
+    "17_build_cc_basin.py": ["data/cc_*.build.json"],
     # ready の前段（UE を使わない工程）
     "motion_conform": ["assets/ai_processed/guardian_motions/*.glb",
                        "assets/ai_processed/pe_active_motions/*.glb"],
@@ -89,6 +91,7 @@ DEPENDS_ON = {
     "11_reimport_gears.py": ["02_import_ai_assets.py"],
     "13_build_king_gate_mat.py": ["02_import_ai_assets.py"],
     "12_import_guardian_motions.py": ["motion_conform"],
+    "17_build_cc_basin.py": ["02_import_ai_assets.py"],   # C-2: 02 が機体・RELIC を入れ直したら盤面と機体の実測も作り直す
     # 🔴 v201 ③: 上流がマスター材や MIC を作り直したら、床の Lerp / 親の張り替えを必ず掛け直す（冪等 = 既に済んでいれば何も保存しない）
     "16_build_look_roughness.py": ["02_import_ai_assets.py", "07_build_field.py", "10_build_f2.py", "11_reimport_gears.py",
                                    "12_import_guardian_motions.py"],
@@ -123,6 +126,8 @@ ARTIFACTS = {
                                    "Materials/M_XGear_Crystal.uasset", "Materials/M_XG_GearMask4.uasset",
                                    "Materials/M_XG_GearCore4.uasset", "AI/*/skel/*/Materials/*.uasset",
                                    "AI/*/*/Materials/*.uasset", "F1/*/Materials/*.uasset", "F2/*/Materials/*.uasset"],
+    # 🔴 C-2: CORE CONQUEST の盤面（レベル・材・機体の実測ファイル）
+    "17_build_cc_basin.py": ["Maps/XGear_CC_*.umap", "CC/**/*.uasset", "Data/cc_gears.gen.txt"],
     # motion_conform の成果物は Content ではなく Saved/motion_conform（root を呼び出し側が渡す）
     "motion_conform": ["*.glb"],
 }

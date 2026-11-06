@@ -142,3 +142,27 @@ v111 で機械列挙したところ、**残っていた決め打ちは 5 箇所*
 - 🔴 **`AXGearOrb`** = **残骸粒**（吸着で回収）/ **死体オーブ**（執行で落ち pt になる）。
   経済上の意味が違うので、census は**用途で分けて**数える。
 - **`AXGearItemPickup`** = 4 種別。**種別ごとの実在数**で見る（docs/49 §2 の両側化）。
+
+---
+
+## 4. 🔴 CORE CONQUEST（C-2〜）— PRISMFALL と同じ語でも**別のクラス**
+
+CORE CONQUEST は PRISMFALL の規則が書かれたクラスを 1 つも実体化しない（Ric 裁定 2026-11-06・docs/78 §3.0）。
+同じ「機体」「コア」でも指す物が違う。着手の前に、どちらのモードの話かを先に確かめる。
+
+| Ric の語 | CORE CONQUEST のクラス / 実体 | PRISMFALL で同じ語が指す物 | 見分け方 |
+|---|---|---|---|
+| 機体（船）| **`AXGearCCPawn`**（当たり = 船体の箱 `Hull`・回らない）| `AXGearPawn`（回転体・当たり = スイープ円）| 起動行 `[CC] … pawn=XGearCCPawn` |
+| 乗り味 / 舵 | **`UXGearCCMovement`**（止まると曲がれない）| `UXGearMovementComponent::TickHandlingV2`（RPM の項とジャイロを持つ）| `xgear.CC*` の cvar は CC だけに効く |
+| GameMode / 真実源 | **`AXGearCCGameMode`**（基底 `AXGearGameMode` から派生）| `AXGearF1GameMode` | `[CLASS-CENSUS] gm=` |
+| コア | **配置ファイルの `site | core`** と、当たり `cover_disc | core_cradle`（半径 5m の炉座）。状態 = `AXGearCCGameMode::CoreState`（C-3）| `SEN_CORE_KEEPER`・`M_XG_GearCore*`・TurfBall の `Core` 部品・`CORE_EXPOSED`（REPORT_C1 §1.4）| CC の「コア」は盤面の中央の 1 つだけ |
+| 制圧エリア | 半径 `zone_r`（20m）の円。床の板 `CC_ZONE_FLOOR`・縁の線 `CC_ZONE_*`・コアの灯（届く半径 = 制圧エリア）| （無い）| 配置ファイルの `param | zone_r` |
+| 拠点 A / B | `site | base`（出撃面 + 門 3 つ）と `spawn` の行 | F-2 のスポーンのリング（`PickSpawnPoint`）| チーム A = 西 = 自分 = 青 |
+| サブ拠点 / 中継 / 資源点 | `site | sub` / `relay` / `res`（C-2 は場所と標だけ。効果は C-5）| （無い）| — |
+| 遮蔽 | `cover_rect` / `cover_ring` → レベルの `CC_COVER_*`（タグ `XG_COVER`）| F-2 の構造物 | 寸法 = 当たり = 発注する資産の縦横比 |
+| 標 | `mark` → レベルの `CC_MARK_*`（資産が届くまでは柱）| F-2 のランドマーク | — |
+| チーム色 | `AXGearCCGameMode::TeamColor()`（相対色: 自分のチーム = 青の候補 / 相手 = 赤）| 家族色（`AXGearPawn::GetTintColor` = profile の添字）| `xgear.CCBlue` |
+| 役割（ロール）| `XGearCC::Roles[]`（ASSAULT / DEFENDER / SUPPORT / OPERATOR）。機体の資産 = `CC_<ROLE>_01` | 機体の profile（9 家族）| `xgear.CCRole` |
+| RELIC | コアの芯に置いた `RELIC_01` のメッシュ 1 体（`CC_CORE_RELIC`・飾り）| `AXGearRelic`（拾う物・段 3 の効能）| CC では拾えない・効能なし |
+| 確認部屋 | シェルの `Practice` 状態 + `AXGearCCHUD` のキー案内 | `AXGearF1GameMode::SetupPracticeRoom` と帯 | ステージ選択の 5 番 |
+| 盤面 A | レベル `XGear_CC_BasinA` = `data/cc_basin_a.txt` から生成 | F-2 = `XGear_F2` | `[CC] map=` |

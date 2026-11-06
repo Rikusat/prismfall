@@ -66,7 +66,7 @@ def main():
     print(f"[READY-TEST] ラベル生成 1〜60 本: {'✅ 全て一意で例外なし' if not fails else '🔴'}")
 
     # ---- ② content の列と実ファイルが一致すること（列に書いたのに無い = 実行時に落ちる）----
-    for key in ("CONTENT_SCRIPTS", "F2_CONTENT"):
+    for key in ("CONTENT_SCRIPTS", "F2_CONTENT", "CC_CONTENT"):
         for s in ns.get(key, []):
             if not os.path.exists(os.path.join(REPO, "tools", "ue", s)):
                 fails.append(f"{key} の {s} が tools/ue に無い")

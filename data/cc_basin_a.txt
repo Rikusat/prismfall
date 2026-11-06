@@ -1,0 +1,126 @@
+# data/cc_basin_a.txt — CORE CONQUEST 盤面 A（既定案 = 平坦・並行 3 レーン）の配置。🔴 盤面の真実源はこの 1 ファイル。
+#
+#   読む者: tools/cc_layout.py（設計の数・検査・UE 用の生成物 data/cc_basin_a.build.json）
+#           tools/ue/17_build_cc_basin.py（生成物を読んでレベルを建てる）
+#           tools/ue/cpp_src/XGear/XGearCCGameMode.cpp（Content/XGear/Data/cc_basin_a.txt = 出撃点・拠点・経路・定数）
+#   設計の根拠 = REPORT_C1.txt §3（Ric 承認 2026-11-06 / C-2 の裁定 4）。別案 B は「別の配置ファイルを足す」形で差し替える。
+#
+#   座標: m。原点 = コア。x = 東・y = 北。チーム A の拠点 = 西・B = 東。
+#   UE: X = x × 100 / Y = −y × 100（上から見て図と同じ向き = A の拠点から東を向くと北レーンが左手）。
+#   mirror = 1 の行は x → −x の写しも同時に置く（鏡映対称）。名前の末尾に _W / _E が付く。
+#   🔴 件数をコードにべた書きしない（docs/65 §1.2）。遮蔽・出撃点・経路の数はこのファイルの行数から決まる。
+#
+# param | 名前 | 値
+param | name | basin_a
+param | level | /Game/XGear/Maps/XGear_CC_BasinA
+param | zone_r | 20
+param | spire_r | 5
+param | spire_h | 18
+param | plaza_r | 44
+param | wall_h | 8
+param | wall_thick | 3
+param | raster_m | 0.5
+param | players_per_team | 5
+param | session_sec | 600
+param | target_score | 4000
+
+# ---- 走れる面 ----
+# walk_rect | 名前 | x0 | y0 | x1 | y1 | mirror
+# walk_disc | 名前 | cx | cy | r | mirror
+# walk_line | 名前 | x0 | y0 | x1 | y1 | 幅 | mirror
+walk_rect | base_pad    | -222 | -34 | -186 |  34 | 1
+walk_rect | base_gate_c | -186 | -10 | -182 |  10 | 1
+walk_rect | base_gate_n | -186 |  20 | -182 |  32 | 1
+walk_rect | base_gate_s | -186 | -32 | -182 | -20 | 1
+walk_rect | back_road   | -182 | -74 | -164 |  74 | 1
+walk_rect | lane_center | -164 | -14 |    0 |  14 | 1
+walk_rect | lane_north  | -182 |  50 |    0 |  74 | 1
+walk_rect | lane_south  | -182 | -72 |    0 | -54 | 1
+walk_disc | plaza       |    0 |   0 |   44 | 0
+walk_rect | mouth_n     |   -9 |  40 |    9 |  52 | 0
+walk_rect | mouth_s     |   -8 | -56 |    8 | -40 | 0
+walk_line | ramp_nw     |  -78 |  52 |  -33 |  29 | 14 | 1
+walk_line | ramp_sw     |  -74 | -56 |  -33 | -29 | 12 | 1
+walk_rect | alley_n     | -107 |  14 |  -93 |  50 | 1
+walk_rect | alley_s     | -106 | -54 |  -94 | -14 | 1
+walk_rect | sub_n       |  -24 |  74 |   24 | 116 | 0
+walk_rect | sub_s       |  -22 | -114 |  22 | -72 | 0
+walk_rect | res_n       | -150 |  74 | -126 |  98 | 1
+walk_rect | res_s       | -148 | -94 | -128 | -72 | 1
+
+# ---- 遮蔽（機体と弾を止める箱。寸法 = 当たりの形 = 発注する資産の縦横比）----
+# cover_rect | 名前 | x0 | y0 | x1 | y1 | 高さ | mirror | 資産
+# cover_disc | 名前 | cx | cy | r | 高さ | mirror | 資産
+# cover_ring | 名前 | 半径 | 個数 | 始めの方位° | 長さ | 厚さ | 高さ | 資産     （半径の円周に、接線方向の壁を等間隔に置く）
+cover_disc | core_cradle | 0 | 0 | 5 | 18 | 0 | CC_CORE_CRADLE_01
+cover_ring | plaza_screen | 32 | 8 | 0 | 10 | 3 | 3.2 | CC_COVER_WALL_10
+cover_rect | center_1 |  -62 |  -2 |  -58 |  14 | 3.5 | 1 | CC_COVER_WALL_16
+cover_rect | center_2 | -110 | -14 | -106 |   2 | 3.5 | 1 | CC_COVER_WALL_16
+cover_rect | center_3 | -158 |  -2 | -154 |  14 | 3.5 | 1 | CC_COVER_WALL_16
+cover_rect | north_1  |  -42 |  60 |  -38 |  74 | 3.5 | 1 | CC_COVER_WALL_16
+cover_rect | north_2  | -117 |  50 | -113 |  64 | 3.5 | 1 | CC_COVER_WALL_16
+cover_rect | south_1  | -47.5 | -65 | -44.5 | -54 | 3.2 | 1 | CC_COVER_WALL_10
+cover_rect | south_2  | -69.5 | -72 | -66.5 | -61 | 3.2 | 1 | CC_COVER_WALL_10
+cover_rect | south_3  | -89.5 | -65 | -86.5 | -54 | 3.2 | 1 | CC_COVER_WALL_10
+cover_rect | south_4  | -123.5 | -72 | -120.5 | -61 | 3.2 | 1 | CC_COVER_WALL_10
+cover_rect | south_5  | -145.5 | -65 | -142.5 | -54 | 3.2 | 1 | CC_COVER_WALL_10
+cover_rect | south_6  | -167.5 | -72 | -164.5 | -61 | 3.2 | 1 | CC_COVER_WALL_10
+cover_rect | sub_n_in |   -7 |  84 |    7 |  87 | 3.5 | 0 | CC_COVER_WALL_16
+cover_rect | sub_s_in |   -7 | -86 |    7 | -83 | 3.5 | 0 | CC_COVER_WALL_16
+
+# ---- 拠点・コア・サブ拠点・中継・資源点（C-5 の予約地）----
+# site | 名前 | 種別（core / base / sub / relay / res）| x | y | チーム（A / B / N = 中立）
+site | core   | core  |    0 |    0 | N
+site | baseA  | base  | -204 |    0 | A
+site | baseB  | base  |  204 |    0 | B
+site | subN   | sub   |    0 |  100 | N
+site | subS   | sub   |    0 |  -98 | N
+site | relayW | relay | -100 |    0 | N
+site | relayE | relay |  100 |    0 | N
+site | resNW  | res   | -138 |   86 | N
+site | resNE  | res   |  138 |   86 | N
+site | resSW  | res   | -138 |  -83 | N
+site | resSE  | res   |  138 |  -83 | N
+
+# ---- 標（遠くから読む目印。資産が届くまでは手続き生成の柱 = 球・円盤以外）----
+# mark | 名前 | x | y | 高さ | 太さ | 資産
+mark | baseA_n  | -184 |  15 | 14 | 1.6 | CC_BASE_MARK_01
+mark | baseA_s  | -184 | -15 | 14 | 1.6 | CC_BASE_MARK_01
+mark | baseB_n  |  184 |  15 | 14 | 1.6 | CC_BASE_MARK_01
+mark | baseB_s  |  184 | -15 | 14 | 1.6 | CC_BASE_MARK_01
+mark | subN     |    0 | 113 |  9 | 1.4 | CC_SUBBASE_MARK_01
+mark | subS     |    0 | -111 |  9 | 1.4 | CC_SUBBASE_MARK_01
+mark | relayW   | -109.5 | 12.6 |  6 | 1.0 | CC_RELAY_MARK_01
+mark | relayE   |  109.5 | 12.6 |  6 | 1.0 | CC_RELAY_MARK_01
+
+# ---- 出撃点（先頭 = そのチームの 1 番機。A の 1 番機 = 自機）----
+# spawn | チーム | x | y | 向き°（東 = 0・反時計回り）
+spawn | A | -206 |   0 |   0
+spawn | A | -206 |  12 |   0
+spawn | A | -206 | -12 |   0
+spawn | A | -206 |  24 |   0
+spawn | A | -206 | -24 |   0
+spawn | B |  206 |   0 | 180
+spawn | B |  206 |  12 | 180
+spawn | B |  206 | -12 | 180
+spawn | B |  206 |  24 | 180
+spawn | B |  206 | -24 | 180
+
+# ---- 計測用の経路（A の拠点 → 制圧エリア。B は x を反転して作る）。経由点は遮蔽の通り道の中心 ----
+# route | 名前 | x,y ; x,y ; …
+route | center | -206,0 ; -174,0 ; -156,-8 ; -132,0 ; -108,8 ; -84,0 ; -60,-8 ; -44,-9.5 ; -32,-10.5 ; -19,-4
+route | north_nw | -206,0 ; -192,22 ; -184,26 ; -174,36 ; -172,50 ; -160,62 ; -140,68 ; -115,69 ; -92,62 ; -78,52 ; -55,40.2 ; -36,30.5 ; -29,14 ; -19,6
+route | south_sw | -206,0 ; -192,-22 ; -184,-26 ; -174,-38 ; -172,-50 ; -166,-57.5 ; -155,-63 ; -144,-68.5 ; -133,-63 ; -122,-57.5 ; -105,-63 ; -88,-68.5 ; -80,-61 ; -74,-56 ; -55,-43.5 ; -36,-31 ; -29,-14 ; -19,-6
+
+# ---- 道標の灯（無彩色・弱い。場所だけ。光量は CC の定数）----
+# lamp | 名前 | x | y | 高さ | mirror
+lamp | lane_c_1 |  -84 |   0 | 7 | 1
+lamp | lane_c_2 | -132 |   0 | 7 | 1
+lamp | lane_n_1 |  -78 |  62 | 7 | 1
+lamp | lane_n_2 | -150 |  62 | 7 | 1
+lamp | lane_s_1 |  -78 | -63 | 7 | 1
+lamp | lane_s_2 | -155 | -63 | 7 | 1
+lamp | back_n   | -173 |  40 | 7 | 1
+lamp | back_s   | -173 | -40 | 7 | 1
+lamp | mouth_n  |    0 |  62 | 7 | 0
+lamp | mouth_s  |    0 | -63 | 7 | 0

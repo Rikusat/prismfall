@@ -22,6 +22,8 @@
 #include "XGearMob.h"               // v190 §2: 金 SENTRY を被写体に加える               // v188 §2: 被写体矩形（ルナも被写体のひとつ）
 #include "XGearPawn.h"
 #include "EngineUtils.h"                  // v188 §2: TActorIterator（被写体の列挙）
+#include "Components/StaticMeshComponent.h"   // C-2: [SPIN-CHK]（胴体の相対ヨー）
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"   // v195 §1: HUD あり/なし 撮影の時間伸縮
 
 #include "XGearPerf.h"                   // v53 §1a: カテゴリ別 A/B 帰属 + 床の発生条件
@@ -508,6 +510,8 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 	// ---- v53 §1a: カテゴリ別 A/B 帰属 + 床の発生条件（既定は床の記録のみ・A/B は明示起動）----
 	XGearPerf::Tick(GetWorld(), DeltaSeconds, *PerfSectionName());
 
+	TickClassCensus(DeltaSeconds);   // 🔴 C-2: モードの保証の計器（全モード共通・ログだけ）
+
 	if (GXGearSmokeSec <= 0.f || bSmokeDone)
 	{
 		return;
@@ -530,12 +534,7 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 	{
 		bSmokeDone = true;
 		OnSmokeEnd();   // VS/F1: 最終サマリを吐いてから落ちる
-		XGearAudio::LogVerification((float)GXGearSmokeSec);   // v26 音（docs/29 §7）
-		XGearTurf::LogVerification((float)GXGearSmokeSec);   // v27 打ち上げ球（docs/31 §8）
-		XGearShot::LogVerification((float)GXGearSmokeSec);   // v35 押し出す銃（docs/36 §7）
-		XGearNet::LogVerification((float)GXGearSmokeSec);     // v35 電磁ネット（docs/36 §7）
-		XGearSmtx::LogVerification((float)GXGearSmokeSec);    // v35 セムテックス（docs/35 §6）
-		AXGearPawn::LogBounceVerification();                  // v35 PE バウンス = 貫通 0（docs/36 §4）
+		LogRuleVerification((float)GXGearSmokeSec);   // 🔴 C-2: 規則の検証行は virtual に包んだ（既定 = 従来どおり・順も同じ）
 		extern int32 GXGearNaNResetCount;
 		if (FrameCount > 0)
 		{
@@ -580,6 +579,110 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 		GLog->Flush();
 		FPlatformMisc::RequestExit(false);
 	}
+}
+
+// 🔴 C-2: スモーク末尾の規則の検証行。中身と順は従来の Tick に在ったものと同じ（包んだだけ）。
+void AXGearGameMode::LogRuleVerification(float SmokeSec)
+{
+	XGearAudio::LogVerification(SmokeSec);   // v26 音（docs/29 §7）
+	XGearTurf::LogVerification(SmokeSec);    // v27 打ち上げ球（docs/31 §8）
+	XGearShot::LogVerification(SmokeSec);    // v35 押し出す銃（docs/36 §7）
+	XGearNet::LogVerification(SmokeSec);     // v35 電磁ネット（docs/36 §7）
+	XGearSmtx::LogVerification(SmokeSec);    // v35 セムテックス（docs/35 §6）
+	AXGearPawn::LogBounceVerification();     // v35 PE バウンス = 貫通 0（docs/36 §4）
+}
+
+// 🔴 C-2: モードの保証の計器（docs/78 §3.0 の ③ が CORE CONQUEST で走らないことを、同じ計器で両方のモードを測って示す）。
+//   ログを出すだけで、世界には触らない。PRISMFALL の振る舞いは変わらない。
+void AXGearGameMode::TickClassCensus(float DeltaSeconds)
+{
+	UWorld* W = GetWorld();
+	if (!W)
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	if (CensusT0 < 0.0)
+	{
+		CensusT0 = Now;
+	}
+	const double El = Now - CensusT0;
+
+	// ---- [SPIN-CHK] 胴体の自転: 6〜11 秒の窓で、毎フレームの相対ヨーの変化を足す（360° の折り返しに依らない）----
+	if (SpinPhase < 2 && El >= 6.0)
+	{
+		for (TActorIterator<APawn> It(W); It; ++It)
+		{
+			UStaticMeshComponent* Bd = Cast<UStaticMeshComponent>(It->GetDefaultSubobjectByName(TEXT("Body")));
+			if (!Bd)
+			{
+				continue;
+			}
+			FSpinAcc& A = SpinAcc.FindOrAdd(*It);
+			const float B = Bd->GetRelativeRotation().Yaw, Y = It->GetActorRotation().Yaw;
+			if (A.bInit)
+			{
+				A.AccBody += FMath::Abs(FRotator::NormalizeAxis(B - A.PrevBody));
+				A.AccYaw += FMath::Abs(FRotator::NormalizeAxis(Y - A.PrevYaw));
+			}
+			A.PrevBody = B;
+			A.PrevYaw = Y;
+			A.bInit = true;
+		}
+		SpinPhase = 1;
+		if (El >= 11.0)
+		{
+			SpinPhase = 2;
+			float MaxBody = 0.f, MeBody = -1.f, MeYaw = -1.f;
+			int32 N = 0, NSpin = 0;
+			APlayerController* PC = W->GetFirstPlayerController();
+			const APawn* Me = PC ? PC->GetPawn() : nullptr;
+			for (const TPair<TWeakObjectPtr<APawn>, FSpinAcc>& Kv : SpinAcc)
+			{
+				if (!Kv.Key.IsValid())
+				{
+					continue;
+				}
+				++N;
+				MaxBody = FMath::Max(MaxBody, Kv.Value.AccBody);
+				if (Kv.Value.AccBody > 1.f) { ++NSpin; }
+				if (Kv.Key.Get() == Me) { MeBody = Kv.Value.AccBody; MeYaw = Kv.Value.AccYaw; }
+			}
+			UE_LOG(LogTemp, Warning,
+			       TEXT("[SPIN-CHK] 窓 6〜11s map=%s ｜ 機体 %d 機 ｜ 胴体（Body）が箱に対して回った量: 自機 %.1f° / 全機の最大 %.1f° / 1° を超えた機体 %d 機")
+			       TEXT(" ｜ 自機の向き（アクタのヨー）が変わった量 %.1f°"),
+			       *W->GetMapName(), N, MeBody, MaxBody, NSpin, MeYaw);
+			SpinAcc.Empty();
+		}
+	}
+
+	// ---- [CLASS-CENSUS] 5 秒・以後 30 秒ごと ----
+	if (El < CensusNext)
+	{
+		return;
+	}
+	CensusNext += 30.0;
+	TMap<FString, int32> Cnt;
+	int32 NAll = 0, NX = 0;
+	for (TActorIterator<AActor> It(W); It; ++It)
+	{
+		++NAll;
+		const FString N = It->GetClass()->GetName();
+		if (N.StartsWith(TEXT("XGear")))
+		{
+			++Cnt.FindOrAdd(N);
+			++NX;
+		}
+	}
+	Cnt.KeySort([](const FString& A, const FString& B) { return A < B; });
+	FString List;
+	for (const TPair<FString, int32>& Kv : Cnt)
+	{
+		List += FString::Printf(TEXT("%s%s %d"), List.IsEmpty() ? TEXT("") : TEXT(" / "), *Kv.Key, Kv.Value);
+	}
+	UE_LOG(LogTemp, Warning,
+	       TEXT("[CLASS-CENSUS] t=%.0fs map=%s gm=%s ｜ XGear で始まるクラスのアクタ %d 種 %d 体（全アクタ %d）｜ %s"),
+	       El, *W->GetMapName(), *GetClass()->GetName(), Cnt.Num(), NX, NAll, List.IsEmpty() ? TEXT("(無し)") : *List);
 }
 
 APawn* AXGearGameMode::SpawnDefaultPawnAtTransform_Implementation(AController* NewPlayer,

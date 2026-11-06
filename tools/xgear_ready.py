@@ -66,9 +66,32 @@ F2_CONTENT = ["02_import_ai_assets.py", "10_build_f2.py", "11_reimport_gears.py"
               # 🔴 v201 ③ / docs/13 §26.5: 材質の roughness の床（MPC + マスター材へ Lerp + glTF の親の張り替え）。
               #   10 / 11 / 12 の後に置く（挟む相手がそろってから）
               "16_build_look_roughness.py"]
+# 🔴 C-2: CORE CONQUEST の盤面（docs/78・REPORT_C1 §3）。--field cc のときだけ。PRISMFALL の列（F2 / F1）には足さない。
+#   02 = 機体（CC_<ROLE>_01）と RELIC_01 の取込 / 17 = 盤面の生成（Warden・Mob を置かない・GameMode = XGearCCGameMode）。
+#   17 の入力は tools/cc_layout.py --emit の生成物（data/cc_*.build.json）= content の前に必ず作り直す（下）。
+CC_MAP = "/Game/XGear/Maps/XGear_CC_BasinA"
+CC_CONTENT = ["02_import_ai_assets.py", "17_build_cc_basin.py"]
 #            F-2（docs/25）+ v10.2 機体再取込 + v11 Guardian モーション
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 SHOT_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
+# 🔴 C-2: 画面の外の lookdev の解像度（引数で固定・撮れた枚の実寸で確かめる）。
+#   引数が無いと Saved/Config/WindowsEditor/GameUserSettings.ini の ResolutionSizeX/Y で走る。
+#   実ウィンドウのラン（--windowed = 1280 x 720）はビューポートの寸法をそこへ書く（UE の GameEngine.cpp OnViewportResized → PreExit で保存）
+#   = 以後の画面の外のランが全部 1280 x 720 になる。C-2 で 58 本がそうなった（docs/56 §5.120）。
+LOOKDEV_RES = (1600, 900)
+
+
+def png_size(path):
+    """PNG の実寸（IHDR の幅・高さ）。PIL に依らない。読めなければ (0, 0)。"""
+    import struct
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(24)
+    except OSError:
+        return (0, 0)
+    if head[:8] != b"\x89PNG\r\n\x1a\n":
+        return (0, 0)
+    return struct.unpack(">II", head[16:24])
 STAGE_DIR = r"C:\UE\XGear5\Saved\cc_content"
 AI_CONTENT_DIR = r"C:\UE\XGear5\Content\XGear\AI"   # 不具合23: 冷スタート検証で使う
 HEARTBEAT_SEC = 30
@@ -290,8 +313,9 @@ def main():
                     help="lookdev の実行秒（既定 45）")
     ap.add_argument("--windowed", action="store_true", help="lookdev を可視ウィンドウで（既定 offscreen）")
     ap.add_argument("--map", default=DEFAULT_MAP)
-    ap.add_argument("--field", default="f2", choices=["f1", "f2"],
-                    help="f2 = XGear_F2（docs/25 サーキット。コンテンツ = 10_build_f2）")
+    ap.add_argument("--field", default="f2", choices=["f1", "f2", "cc"],
+                    help="f2 = XGear_F2（docs/25 サーキット。コンテンツ = 10_build_f2）/ "
+                         "cc = CORE CONQUEST の盤面 A（XGear_CC_BasinA・コンテンツ = 17_build_cc_basin）")
     ap.add_argument("--tower-bot", action="store_true",
                     help="lookdev/smoke に xgear.APMode 3（塔登坂ボット = docs/25 §6e）を点火")
     ap.add_argument("--lap-bot", action="store_true",
@@ -332,6 +356,8 @@ def main():
         a.map = F2_MAP   # 既定 = F2 なので恒等（明示 --map があれば尊重）
     if a.field == "f1" and a.map == DEFAULT_MAP:
         a.map = "/Game/XGear/Maps/XGear_F1"   # 考古用（[FEAT] レベル名ゲートが 🔴 を出す）
+    if a.field == "cc" and a.map == DEFAULT_MAP:
+        a.map = CC_MAP                         # C-2: CORE CONQUEST の盤面 A
 
     # [1] git pull — 🔴 v32 恒久修正:「ローカルが正なのに古いリモートへ巻き戻す」事故の構造防止。
     #     未 push のローカルコミット / 未コミットの変更がある状態で pull を回すと、
@@ -507,6 +533,18 @@ def main():
             shutil.copy2(_reg_src, os.path.join(_reg_dst, _reg))
             print(f"[READY 3/6] OK  {_reg} → Content/XGear/Data（v35 レジストリ）", flush=True)
 
+    # 🔴 C-2: CORE CONQUEST の盤面の配置（data/cc_*.txt = 真実源）も Content/XGear/Data へ配る（XGearCCGameMode が読む）。
+    #   🔴 data/cc_*.txt は**盤面の配置ファイルだけ**の名前。生成物や記録を cc_ で始めない（guard_tags_cc.txt・gate_runs_cc.txt）。
+    #      cc_guard_tags.txt を置いたら、ここが配置として配り cc_layout が「知らない種別」で落ちた（C-2）= 落ちるのが正しい
+    #   生成物（*.build.json・*.gen.txt）は配らない。件数を書かない = 盤面を足したら配置ファイルを置くだけ。
+    for _cc in sorted(glob.glob(os.path.join(REPO, "data", "cc_*.txt"))):
+        if _cc.endswith(".gen.txt"):
+            continue
+        _reg_dst = os.path.join(os.path.dirname(UPROJECT), "Content", "XGear", "Data")
+        os.makedirs(_reg_dst, exist_ok=True)
+        shutil.copy2(_cc, os.path.join(_reg_dst, os.path.basename(_cc)))
+        print(f"[READY 3/6] OK  {os.path.basename(_cc)} → Content/XGear/Data（CORE CONQUEST の盤面の配置）", flush=True)
+
     # [4] ビルド（不具合13: ハートビート + 所要秒。初回や UHT 変更時は数分〜十数分沈黙する）
     if a.skip_build:
         step(4, "Build（スキップ）", True)
@@ -618,8 +656,25 @@ def main():
             if r_fl.returncode != 0:
                 fail_with_log("5/6", "f1_flatten_field", (r_fl.stdout or "") + (r_fl.stderr or ""))
             mark("f1_flatten_field.py", time.time() - _t0, "F-1 の建材（07 の前提・v197 §1b）")
+        # ══════ 🔴 C-2: CORE CONQUEST の盤面の建材（生成物の JSON）を UE の前に作る（純 Python・一方向工程）══════
+        #   配置ファイルとツールの内容が同じなら --if-needed が SKIP する（理由を印字）。検査に落ちたら止める。
+        if a.field == "cc":
+            for _cc in sorted(glob.glob(os.path.join(REPO, "data", "cc_*.txt"))):
+                if _cc.endswith(".gen.txt"):
+                    continue
+                _t0 = time.time()
+                r_cc = subprocess.run([sys.executable, os.path.join(REPO, "tools", "cc_layout.py"), _cc,
+                                       "--emit", "--if-needed"],
+                                      capture_output=True, text=True, encoding="utf-8", errors="replace")
+                for _l in (r_cc.stdout or "").splitlines():
+                    if _l.strip():
+                        print("  " + _l, flush=True)
+                if r_cc.returncode != 0:
+                    fail_with_log("5/6", "cc_layout", (r_cc.stdout or "") + (r_cc.stderr or ""))
+                mark("cc_layout.py", time.time() - _t0, "CORE CONQUEST の盤面の建材（17 の前提）")
         wanted = [w.strip() for w in a.content.split(",") if w.strip()]
-        base_scripts = F2_CONTENT if a.field == "f2" else CONTENT_SCRIPTS
+        base_scripts = (F2_CONTENT if a.field == "f2" else
+                        CC_CONTENT if a.field == "cc" else CONTENT_SCRIPTS)
         scripts = [s for s in base_scripts
                    if not wanted or any(w in s for w in wanted)]
         for i, s in enumerate(scripts):
@@ -747,7 +802,9 @@ def main():
         #   以前は先頭にあり、--practice の AutoPilot 0 に**黙って潰されていた**。
         if a.exec_extra:
             exec_cmds += f", {a.exec_extra}"
-        vis = ["-windowed", "-ResX=1280", "-ResY=720"] if a.windowed else ["-RenderOffscreen"]
+        # 🔴 C-2: 画面の外のランは解像度を引数で渡す（保存設定に依らない）。実ウィンドウは従来どおり 1280 x 720
+        vis = (["-windowed", "-ResX=1280", "-ResY=720"] if a.windowed
+               else ["-RenderOffscreen", f"-ResX={LOOKDEV_RES[0]}", f"-ResY={LOOKDEV_RES[1]}"])
         print(f"[READY 6/6] 開始 lookdev（実 RHI / shots={a.shots} / forceAttack={a.force_attack}s"
               f" / smoke {a.lookdev_sec}s / 上限 {a.lookdev_sec + 480}s）", flush=True)
         rc, text, dur = run_streamed(
@@ -757,6 +814,13 @@ def main():
         shots = sorted(glob.glob(os.path.join(SHOT_DIR, "*.png")))
         if not shots:
             fail_with_log("6/6", "lookdev（スクショ 0 枚 — RHI/ShotSec を確認）", text)
+        # 🔴 C-2: 解像度は「引数に書いた」ではなく、撮れた枚の実寸で確かめる。違えば落とす（黙って別の解像度で測らない）
+        _res = sorted({png_size(p) for p in shots})
+        if not a.windowed and _res != [LOOKDEV_RES]:
+            fail_with_log("6/6", "lookdev（スクリーンショットの実寸 %s が %d x %d ではない = 解像度を固定できていない）"
+                          % (_res, LOOKDEV_RES[0], LOOKDEV_RES[1]), text)
+        print("[READY 6/6] 解像度 %s（スクリーンショットの実寸・%s）"
+              % (" / ".join("%d x %d" % r for r in _res), "実ウィンドウ" if a.windowed else "画面の外 = 引数で固定"), flush=True)
         step(6, f"lookdev 完了 ({dur:.0f}s) スクショ {len(shots)} 枚", True)
         for p in shots:
             print("  [SHOT] " + p, flush=True)
