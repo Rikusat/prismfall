@@ -7,6 +7,8 @@
   ② 白い照り返しの点（v201）: 群生の型抜きの中の「ほぼ白（L* > 95・彩度 < 5）」の小さな塊（2〜40 画素）を数える。
      群生は菫 = 白い画素は照り返しか、白い芯（材 CRYS_WHITE）の飛び。🔴 コアは無色（白い光は設計）なので数えない。
   ③ 状態のリグの A（中立・ブルームと霧を建てたままへ戻した枚）と、同じビルドの素の框の差（コアの型抜きの中の ΔE）= 戻し方が建てた絵を再現するか。
+  ④ 🔴 コアの白い筋（C-2N-C 再点検 N2）: コアの型抜きの中で、いちばん明るい成分 ≥ 0.93（237/255）の画素の数と、コアの画素の最大（状態のリグの A = 中立・ブルームあり）。
+     ② はコアを数えない（コアは無色の光が設計）= 白い筋を見落とした。白飛びの手前の帯を数える。
 
   使い方: py -3 -X utf8 tools/c2n/kit/ue_crystal_checks.py --state <状態のランの dir> --before <段なしの dir> --after <段ありの dir> --names m1,d1,gw
 """
@@ -124,7 +126,7 @@ def main():
     ap.add_argument("--core", default="_B9")
     ap.add_argument("--crys", default="_B11")
     a = ap.parse_args()
-    print("框      | 群生の型抜き % | ① 群れごとの上−下の L*（段なし → 段あり）= 差 | ② 白い小さな塊（段あり / 段なし）| ③ 状態の A ↔ 素の框（コアの ΔE の平均 / 95 百分位）")
+    print("框      | 群生の型抜き % | ① 群れごとの上−下の L*（段なし → 段あり）= 差 | ② 白い小さな塊（段あり / 段なし）| ③ 状態の A ↔ 素の框（コアの ΔE の平均 / 95 百分位）| ④ コアの ≥0.93 の画素 / 最大")
     for n in a.names.split(","):
         p0, pc, pk = fr(a.state, n, a.m0), fr(a.state, n, a.crys), fr(a.state, n, a.core)
         pb, pa, pA = fr(a.before, n), fr(a.after, n), fr(a.state, n, "_A")
@@ -139,17 +141,19 @@ def main():
         Cb = np.hypot(Lb[..., 1], Lb[..., 2])
         wa = blobs(mc & (La[..., 0] > 95) & (Ca < 5))
         wb = blobs(mc & (Lb[..., 0] > 95) & (Cb < 5))
-        s3 = "—"
+        s3 = s4 = "—"
         if pk and pA:
             mk = marked(p0, pk)
             if mk.any():
                 dE = np.linalg.norm(lab_of(pA)[mk] - La[mk], axis=-1)
                 s3 = "%.1f / %.1f（%d 画素）" % (dE.mean(), np.percentile(dE, 95), mk.sum())
+                rgbA = np.asarray(Image.open(pA).convert("RGB")).max(axis=-1)
+                s4 = "%d 画素 / %d" % (int((rgbA[mk] >= 237).sum()), int(rgbA[mk].max()))
         g1 = "%+.1f" % gb[0] if gb else "—"
         g2 = "%+.1f" % ga[0] if ga else "—"
         dd = "%+.1f" % (ga[0] - gb[0]) if (ga and gb) else "—"
-        print("%-7s | %5.2f%% | %s → %s = %s | %d 個 %d 画素 / %d 個 %d 画素 | %s" % (
-            n, 100.0 * mc.mean(), g1, g2, dd, wa[0], wa[1], wb[0], wb[1], s3))
+        print("%-7s | %5.2f%% | %s → %s = %s | %d 個 %d 画素 / %d 個 %d 画素 | %s | %s" % (
+            n, 100.0 * mc.mean(), g1, g2, dd, wa[0], wa[1], wb[0], wb[1], s3, s4))
 
 
 if __name__ == "__main__":

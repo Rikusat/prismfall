@@ -127,7 +127,9 @@ CORE_STATE_PULSE_HZ = 0.5         # 争奪の脈打ち（2 秒で 1 往復）
 CORE_PULSE_EDGE = (0.3, 0.7)      # 脈打ちの形 = smoothstep → 両端（青・赤）に留まる（1 周の 74%）。線形の補間は中間で菫 = 群生の色に見える
 ROUGH_FLOOR = 0.35
 CORE_HEART_R_CM = 1500.0          # 芯の光の柱の太さ（視線と軸の水平の距離がこれで 0 になる・山の足元の半径 38m の約 4 割）
-CORE_BODY = (0.24, 0.34)          # 体の発光 = (0.24 + 0.34 × 面) × 段（面ごとの明るさの差 = 屈折の見せかけ・2 回目の框で灰に見えた → 0.18 / 0.30 から上げた）
+CORE_BODY = (0.12, 0.60)          # 体の発光 = (0.12 + 0.60 × 面) × 段（面ごとの明るさの差 = 屈折の見せかけ。🔴 敵対的レビュー 1・7 = 面の明暗が浅い → 幅を 0.34 → 0.60・平均は同じ 0.42）
+CORE_HEART_FACET = (0.25, 1.50)   # 🔴 芯の光の柱 × min(1, 0.25 + 1.5 × 面) = 面ごとに透ける光の量が違う（敵対的レビュー 2:「面も稜線も無い滑らかな白い円柱」）
+                                  #    7 回目: 6 回目は上限なし（最大 1.75 倍）= 細い面が白い縦の筋になった（再点検 N2・d6 で 960 画素 ≥ 0.93）→ 1 倍を超えない = 暗くするだけ
 CORE_RIM = 1.4                    # 縁の光（フレネル 指数 2.5）
 CORE_HEART = 2.2                  # 芯の光の柱
 CRYS_GRAD = (0.45, 0.55)          # 🔴 docs/80 §7.3「下が暗く上が明るい」= 根元 0.45 → 先端 1.0（頂点の色 R = crystal_gen が書く根元 → 先端の段）
@@ -315,7 +317,10 @@ def _core_graph(m, c, mpc, states, translucent, core):
     cg = _add(m, _k1(m, CORE_GRAD[0], -1440, 1300), _mul(m, _mask(m, vc, -1440, 1240, rr=True), _k1(m, CORE_GRAD[1], -1440, 1360), -1320, 1260), -1200, 1280)
     w = _mul(m, _add(m, _k1(m, CORE_BODY[0], -380, 1120), _mul(m, h, _k1(m, CORE_BODY[1], -380, 1180), -260, 1150), -140, 1130), cg, -80, 1200)
     w = _add(m, w, _mul(m, fr, _k1(m, CORE_RIM, -800, 1180), -680, 1160), -20, 1100)
-    w = _add(m, w, _mul(m, _mul(m, hg, hf, -140, 980), _k1(m, CORE_HEART, -140, 1040), -20, 1000), 100, 1000)
+    hface = _op(m, unreal.MaterialExpressionMin,
+                _add(m, _k1(m, CORE_HEART_FACET[0], -260, 1060), _mul(m, h, _k1(m, CORE_HEART_FACET[1], -260, 1120), -140, 1090), -20, 1080),
+                _k1(m, 1.0, -20, 1140), 40, 1100)
+    w = _add(m, w, _mul(m, _mul(m, _mul(m, hg, hf, -140, 980), _k1(m, CORE_HEART, -140, 1040), -20, 1000), hface, 60, 1040), 100, 1000)
     em = _mul(m, _mul(m, col, w, 160, 300), _mul(m, _k1(m, float(c.get("ek") or 1.2), 160, 420), _emis_k(m, mpc, 0, 520), 240, 460), 320, 380)
     if translucent:
         # 不透明度 = 0.22 + 0.6 × 縁（正面ほど透ける）。🔴 半透明の色は × 不透明度で重なる（BasePassPixelShader.usf = Color × Opacity + 背景 × (1 − Opacity)）

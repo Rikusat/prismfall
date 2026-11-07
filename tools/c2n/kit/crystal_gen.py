@@ -30,6 +30,9 @@ def _cross(a, b):
     return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
+TIP_STATS = {"n": 0, "lengthened": 0, "gain": 0.0}     # 先端の規則が実際に変えた数（[C2NC-TIP]・設計の make() の頭で 0 に戻す）
+
+
 def axis_from(tilt_deg, yaw_deg):
     """軸 = 鉛直から tilt° 傾け、yaw°（盤面の向き = x 東 = 0・反時計回り）の向きへ倒す"""
     tl, yw = math.radians(tilt_deg), math.radians(yaw_deg)
@@ -45,6 +48,15 @@ def crystal(m, base, axis, length, r0, rng, taper=None, tip=None, irregular=0.22
     e2 = _cross(ax, e1)
     taper = rng.r(0.0, 0.32) if taper is None else taper
     tip = rng.r(0.16, 0.34) if tip is None else tip
+    # 🔴 C-2N-C 敵対的レビュー 9: 太くした結晶で先端が短いと「屋根の低い家」「牛乳パック」に見えた → 先端の長さを肩の太さに合わせる
+    #    6 回目は「先端 ≥ 1.6 × 肩の半径」= 肩の径より低い屋根のまま = ほとんど変わらなかった（再点検 = 変わらない）
+    #    → 7 回目: 先端 ≥ 2.6 × 肩の半径（= 肩の径の 1.3 倍）・全長の 6 割まで。乱数を引く回数は変えない（位置・長さ・傾き・群れの記述子は同じ）
+    t0_ = tip
+    tip = max(tip, min(0.6, 2.6 * r0 * (1.0 - taper) / max(length, 1e-6)))
+    TIP_STATS["n"] += 1
+    if tip > t0_ + 1e-9:
+        TIP_STATS["lengthened"] += 1
+        TIP_STATS["gain"] += (tip - t0_) * length
     bury = (0.35 * r0 + 0.05) if bury is None else bury
     rot = rng.r(0.0, 2.0 * math.pi / sides)
     if symmetric:
@@ -64,7 +76,7 @@ def crystal(m, base, axis, length, r0, rng, taper=None, tip=None, irregular=0.22
     if symmetric:
         off1 = off2 = 0.0
     else:
-        off1, off2 = rng.r(-0.18, 0.18) * r0, rng.r(-0.18, 0.18) * r0
+        off1, off2 = rng.r(-0.30, 0.30) * r0, rng.r(-0.30, 0.30) * r0      # 先端を軸からずらす（±0.18 → ±0.30 = 斜めにそがれた先が混じる・レビュー 9）
     apex = tuple(base[i] + ax[i] * length + off1 * e1[i] + off2 * e2[i] for i in range(3))
     # 頂点の色 = 根元 → 先端の段（0 = 根元 / 先細りの始まり = 1 − tip / 1 = 先端）= 材が「下が暗く上が明るい」を作る（docs/80 §7.3）
     c_lo, c_hi, c_ap = (0.0, 0.0, 0.0, 1.0), (1.0 - tip,) * 3 + (1.0,), (1.0, 1.0, 1.0, 1.0)
@@ -83,20 +95,26 @@ def _tri_cols(src, t):
     return tuple(src.C[src.I[t + q]] for q in range(3))
 
 
-def cluster(m, x, y, z, size, rng, opening=1.0, density=1.0, tilt_max=None):
+def cluster(m, x, y, z, size, rng, opening=1.0, density=1.0, tilt_max=None, roots=None, reach=None):
     """結晶の群れ 1 つ（種 = rng）。size = 最も高い結晶の長さ m。戻り = (頂の z, 群れの記述子)
        記述子 = 群れの形の数（同じ形の繰り返しを数える計器が読む）"""
     tm = 1.0 if tilt_max is None else tilt_max / 28.0       # 旧の tilt_max（既定 28°）との比 = 外への開き
+    # 🔴 reach = 根元の広がりの上限 m（台の上に乗る群れ = 台の上面の内に根元を収める）。小の外端 0.44 × size を reach に縮める（全段に同じ比）
+    #    = C-2N-C の [C2NC-FLOAT]: 柱の冠（幅 2.8m の柱の上・群れの大きさ 6.5m）の根元 230 本のうち 196 本が柱の外で宙に浮いていた
+    kd = 1.0 if reach is None else min(1.0, reach / (0.44 * size))
     parts = []
     top = z
 
     def put(d, a, L, r0, tilt, yaw_jit):
         nonlocal top
+        d = d * kd
         px, py = x + d * math.cos(a), y + d * math.sin(a)
         yaw = math.degrees(a) + yaw_jit
         t = crystal(m, (px, py, z), axis_from(tilt, yaw), L, r0, rng)
         top = max(top, t)
         parts.append((round(d / size, 3), round(L / size, 3), round(r0 / size, 4), round(tilt, 1)))
+        if roots is not None:
+            roots.append((px, py, r0))      # 根元の点（[C2NC-FLOAT] = 根元が地面に乗っているか）
 
     a0 = rng.r(0.0, 2.0 * math.pi)
     nL = 1 + (1 if rng.u() < 0.55 else 0) + (1 if rng.u() < 0.25 else 0)
@@ -144,15 +162,21 @@ def mountain(m, x, y, z, r_foot, height, rng, foot_clear=1.2):
             tilt = 3.0 + 22.0 * f + rng.r(-4.0, 5.0)                  # 外ほど外へ傾く（冠のように開かない = 最大でも約 30°）
             r0 = L * rng.r(0.085, 0.13)
             half.append((d, a, L, r0, tilt, rng.r(-18.0, 18.0)))
-    # 根元の小さな結晶の帯（外へ大きく傾く）
-    for j in range(26):
-        a = math.pi * (j + 0.5 + rng.r(-0.4, 0.4)) / 26
-        L = rng.r(2.0, 6.5)
-        tilt = rng.r(28.0, 55.0)
-        r0 = L * rng.r(0.12, 0.2)
-        dmax = r_foot - 0.3 - r0 * 1.25 - foot_clear * math.tan(math.radians(tilt))
-        d = dmax * rng.r(0.9, 1.0)
-        half.append((d, a, L, r0, tilt, rng.r(-25.0, 25.0)))
+    # 根元の小さな結晶 = 塊で置く（外へ大きく傾く）。🔴 C-2N-C 敵対的レビュー 4: 等間隔・同じ半径（届く限りの 0.9〜1.0）・同じ長さの 26 本が
+    #   「歯車の歯」「同じ弾丸の列」に見えた（真上から同心円の目盛）→ 塊 7〜10 個を半周のでたらめな角度に・塊ごとに 2〜5 本・半径 0.55〜1.0 × 届く限り・
+    #   長さは小が多く大が少ない（1.5〜9m）
+    n_cl = int(rng.r(7.0, 10.99))
+    for _ in range(n_cl):
+        ac = rng.r(0.04, 0.96) * math.pi
+        for _k in range(int(rng.r(2.0, 5.99))):
+            a = ac + rng.r(-0.10, 0.10)
+            u = rng.u()
+            L = 1.5 + 7.5 * u * u
+            tilt = rng.r(22.0, 58.0)
+            r0 = L * rng.r(0.11, 0.2)
+            dmax = r_foot - 0.3 - r0 * 1.25 - foot_clear * math.tan(math.radians(tilt))
+            d = max(0.0, dmax * rng.r(0.55, 1.0))
+            half.append((d, a, L, r0, tilt, rng.r(-30.0, 30.0)))
     for (d, a, L, r0, tilt, yj) in half:
         ax = axis_from(tilt, math.degrees(a) + yj)
         # 足元の検査: 床から foot_clear の高さでの軸の水平の広がり + 太さが r_foot を越えるなら内へ寄せる

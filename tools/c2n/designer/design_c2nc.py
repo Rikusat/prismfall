@@ -297,6 +297,11 @@ def crys(B, kind, x, y, z, n, h_lo, h_hi, spread, seed, tilt=28.0, rock=None, sy
        x の写し（東西）= 別の種 / y の写し（青と赤）= MIRROR_Y_KINDS は鏡像・ほかは別の種。B.crys に記録（規則の検査）・B.crys_shapes に形の記述子"""
     size = h_hi
     density = max(0.6, min(1.6, n / 7.0))
+    # 🔴 根元の広がりの上限（[C2NC-FLOAT]）: 岩の上 = 岩の短い辺の半分 − 0.4m・柱の冠 = 柱の内接半径 1.41 − 0.3m・水道橋の上 / 外環の門 = 呼び出しの spread
+    if rock:
+        reach = max(0.8, min(spread, min(rock[0], rock[1]) / 2.0 - 0.4))
+    else:
+        reach = {"pylon_crown": 1.1, "halo_top": spread, "rim_gate": spread}.get(kind)
     opening = 1.0
     top = [z]
     for sx, sy in D._variants(sym):
@@ -304,12 +309,15 @@ def crys(B, kind, x, y, z, n, h_lo, h_hi, spread, seed, tilt=28.0, rock=None, sy
         s_eff = seed * 16 + (0 if sx > 0 else 1) + (0 if (sy > 0 or mirror_y) else 2)
         rng = G.Rng(s_eff)
 
-        def build(mm, rng=rng):
-            t_, desc = CG.cluster(mm, 0.0, 0.0, z, size, rng, opening=opening, density=density, tilt_max=tilt)
+        roots = []
+
+        def build(mm, rng=rng, roots=roots):
+            t_, desc = CG.cluster(mm, 0.0, 0.0, z, size, rng, opening=opening, density=density, tilt_max=tilt, roots=roots, reach=reach)
             return t_, desc
         t_, desc = CG.mirrored_place(B.M["CRYSTAL"], build, sx * x, sy * y, sx_mirror=False, sy_mirror=mirror_y)
         top[0] = max(top[0], t_)
-        B.crys_shapes.append({"kind": kind, "x": sx * x, "y": sy * y, "seed": s_eff, "mirror_y": mirror_y, "desc": desc})
+        wr = [(sx * x + px, sy * y + (-py if mirror_y else py), r0) for px, py, r0 in roots]
+        B.crys_shapes.append({"kind": kind, "x": sx * x, "y": sy * y, "z": z, "seed": s_eff, "mirror_y": mirror_y, "desc": desc, "roots": wr})
     if rock:
         L, T, yaw, zb = rock[:4]
         solid = rock[4] if len(rock) > 4 else False
@@ -328,7 +336,9 @@ def rim_crys(B, R, n, offset, h, n_per, seed, z=0.0, skip_axes=(), sym="xy"):
     for k in range(nn):
         a = math.radians(a0 + span * (k + 0.5 + rng.r(-0.3, 0.3)) / nn)
         rr = R + rng.r(*offset)
-        hh = rng.r(*h)
+        # 🔴 C-2N-C 敵対的レビュー 8: 群れの大きさ hh を主の列から引いていた = 1 点ごとに 1 回多く引き、後の点の位置が C-2N-B からずれた
+        #    （縁の結晶 20 → 24 か所・岩の外で宙に浮いた群れ）→ 大きさは点ごとの別の列から引く（主の列 = C-2N-B の rim_crystals と同じ順 = 位置が同じ）
+        hh = G.Rng(seed * 7919 + k).r(*h)
         npk = rng.r(*n_per)
         for vi, (sx, sy, _) in enumerate(K._variants(sym)):
             x, y = sx * rr * math.cos(a), sy * rr * math.sin(a)
@@ -338,10 +348,20 @@ def rim_crys(B, R, n, offset, h, n_per, seed, z=0.0, skip_axes=(), sym="xy"):
             s_eff = seed * 1009 + k * 8 + vi
             rng2 = G.Rng(s_eff)
 
-            def build(mm, rng2=rng2):
-                return CG.cluster(mm, 0.0, 0.0, z, hh, rng2, opening=1.25, density=max(0.6, min(1.6, npk / 6.0)))
+            # 🔴 C-2N-C [C2NC-FLOAT]: 縁の結晶は雲海の上（r 255〜288・z 4）で、C-2N-B から真下に何も無かった（20 か所のうち 16 か所）
+            #    → 群れごとに雲から立つ岩の柱（平らな頂 = 群れの高さ + 0.4m・下は雲海の下 −50m・5〜8 角）を立て、根元を柱の頂の内に収める
+            rng3 = G.Rng(s_eff * 31 + 7)
+            n_sides = int(rng3.r(5.0, 8.99))
+            pr = 0.30 * hh + 2.0      # 🔴 7 回目: 0.17 × hh + 1.5 は細く、群れが頂の小さな房に縮んで「燭台」に見えた（再点検 N1）= 太くして群れの広がりを残す
+            B.pillar("rim_base", x, y, pr, z + 0.4 + 50.0, z=-50.0, sides=n_sides, tip=0.0, mat="ROCK", mirror=False, solid=False)
+            reach_r = max(1.0, pr * math.cos(math.pi / n_sides) - 0.4)
+            roots = []
+
+            def build(mm, rng2=rng2, roots=roots, reach_r=reach_r):
+                return CG.cluster(mm, 0.0, 0.0, z, hh, rng2, opening=1.25, density=max(0.6, min(1.6, npk / 6.0)), roots=roots, reach=reach_r)
             t_, desc = CG.mirrored_place(B.M["CRYSTAL"], build, x, y)
-            B.crys_shapes.append({"kind": "rim", "x": x, "y": y, "seed": s_eff, "mirror_y": False, "desc": desc})
+            B.crys_shapes.append({"kind": "rim", "x": x, "y": y, "z": z, "seed": s_eff, "mirror_y": False, "desc": desc,
+                                  "roots": [(x + px, y + py, r0) for px, py, r0 in roots]})
             out.append((x, y))
     return out
 
@@ -376,6 +396,8 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
     B.team_mirror = "y"
     B.crys = []
     B.crys_shapes = []
+    for k_ in CG.TIP_STATS:
+        CG.TIP_STATS[k_] = 0 if k_ != "gain" else 0.0
     B.far_items = []
     zr, zl, zj, zp, zb = Z_ROAD, Z_ROAD, Z_PLAZA, ZP, Z_PLAZA
     B.walk_low = min(Z_ARENA, zr) - 0.05
@@ -598,6 +620,10 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
     same, mir, ncl = rep_pairs(B.crys_shapes)
     lines.append("[C2NC-REP] 結晶の群れ %d（写しを含む）｜ 同じ形の対（記述子の差 ≤ 2%%）%d・うち鏡像（青と赤 = MIRROR_Y_KINDS）%d・🔴 鏡像でない同じ形 %d" % (ncl, same, mir, same - mir))
     B.rep_counts = {"clusters": ncl, "same": same, "mirror": mir}
+    lines += pos_and_float(B)
+    ts = CG.TIP_STATS
+    lines.append("[C2NC-TIP] 先端の規則（先端 ≥ 2.6 × 肩の半径）が長くした結晶 %d / %d 本（%.0f%%）・平均 +%.2fm（長くした物だけ）" % (
+        ts["lengthened"], ts["n"], 100.0 * ts["lengthened"] / max(1, ts["n"]), ts["gain"] / max(1, ts["lengthened"])))
     if not quiet:
         for ln in lines:
             print(ln)
@@ -640,3 +666,113 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
 
 def build():
     return make()
+
+
+# ---------------------------------------------------------------- 🔴 C-2N-C: 置き方の主張に計器を付ける（敵対的レビュー 8 で「位置は C-2N-B のまま」が偽だった = 計器が無かった）
+SUPPORT_SKIP = ("CRYSTAL", "CORE", "GLOW_A", "GLOW_B", "GLOW_W", "GLOW_V", "MARK", "MARK2", "ZONE", "CLOUD", "WATER", "MARKER")
+
+
+def _ground_index(B, cell=4.0):
+    """支えになる形（結晶・光・雲・水を除く全部の類）の三角形を xy の格子へ"""
+    idx = {}
+    tris = []
+    for cls, m in B.M.items():
+        if cls in SUPPORT_SKIP:
+            continue
+        P, I = m.P, m.I
+        for t in range(0, len(I), 3):
+            a, b, c = P[I[t]], P[I[t + 1]], P[I[t + 2]]
+            k = len(tris)
+            tris.append((a, b, c))
+            x0, x1 = min(a[0], b[0], c[0]), max(a[0], b[0], c[0])
+            y0, y1 = min(a[1], b[1], c[1]), max(a[1], b[1], c[1])
+            for gx in range(int(math.floor(x0 / cell)), int(math.floor(x1 / cell)) + 1):
+                for gy in range(int(math.floor(y0 / cell)), int(math.floor(y1 / cell)) + 1):
+                    idx.setdefault((gx, gy), []).append(k)
+    return idx, tris, cell
+
+
+def _ground_below(gi, x, y, zmax):
+    """(x, y) の真下で zmax 以下の最も高い面の z（無ければ None）"""
+    idx, tris, cell = gi
+    best = None
+    for k in idx.get((int(math.floor(x / cell)), int(math.floor(y / cell))), ()):
+        a, b, c = tris[k]
+        d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(d) < 1e-12:
+            continue
+        l1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d
+        l2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d
+        l3 = 1.0 - l1 - l2
+        if min(l1, l2, l3) < -1e-6:
+            continue
+        z = l1 * a[2] + l2 * b[2] + l3 * c[2]
+        if z <= zmax and (best is None or z > best):
+            best = z
+    return best
+
+
+def _ground_above(gi, x, y, zlo, zhi):
+    """(x, y) の真上 zlo〜zhi に支えの面があるか（= 根元が形の中に埋まっている）"""
+    idx, tris, cell = gi
+    for k in idx.get((int(math.floor(x / cell)), int(math.floor(y / cell))), ()):
+        a, b, c = tris[k]
+        d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(d) < 1e-12:
+            continue
+        l1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d
+        l2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d
+        l3 = 1.0 - l1 - l2
+        if min(l1, l2, l3) < -1e-6:
+            continue
+        z = l1 * a[2] + l2 * b[2] + l3 * c[2]
+        if zlo < z <= zhi:
+            return True
+    return False
+
+
+def pos_and_float(B):
+    """[C2NC-POS] 群れの置き場が C-2N-B と同じか（錨 = crys の引数・縁の結晶の点）/ [C2NC-FLOAT] 結晶の根元が地面に乗っているか"""
+    import contextlib
+    import io as _io
+    import design_c2nb as CB
+    with contextlib.redirect_stdout(_io.StringIO()):
+        Bb = CB.make(routes=False)
+    ka = sorted((c["kind"], round(c["x"], 2), round(c["y"], 2), round(c["z"], 2)) for c in Bb.crys)
+    kc = sorted((c["kind"], round(c["x"], 2), round(c["y"], 2), round(c["z"], 2)) for c in B.crys)
+    ra = sorted((round(x, 2), round(y, 2)) for x, y in Bb.rim_out)
+    rc = sorted((round(s_["x"], 2), round(s_["y"], 2)) for s_ in B.crys_shapes if s_["kind"] == "rim")
+    d_anchor = len(set(ka) ^ set(kc))
+    d_rim = len(set(ra) ^ set(rc))
+    ok = (d_anchor == 0 and d_rim == 0)
+    out = ["[C2NC-POS] 群れの置き場（C-2N-B との違い）: 群れの錨 %d / %d・縁の結晶の点 %d / %d（C-2N-B %d か所 / C-2N-C %d か所）%s" % (
+        d_anchor, len(kc), d_rim, len(rc), len(ra), len(rc), " ✅" if ok else " 🔴 置き場が変わった")]
+    gi = _ground_index(B)
+    n_root = n_float = n_none = 0
+    bad = []
+    for s_ in B.crys_shapes:
+        z0 = s_["z"]
+        worst = 0.0
+        for (x, y, r0) in s_["roots"]:
+            n_root += 1
+            if _ground_above(gi, x, y, z0 + 0.5, z0 + 6.0):
+                continue            # 根元が形の中に埋まっている（柱の頂・岩の中）= 乗っている
+            g = _ground_below(gi, x, y, z0 + 0.5)
+            if g is None:
+                n_none += 1
+                worst = max(worst, 99.0)
+                continue
+            gap = z0 - (0.35 * r0 + 0.05) - g      # 埋めた根元の下端 − 地面（正 = 浮いている）
+            if gap > 0.30:
+                n_float += 1
+                worst = max(worst, gap)
+        if worst > 0.0:
+            bad.append((round(worst, 2), s_["kind"], round(s_["x"], 1), round(s_["y"], 1)))
+    bad.sort(reverse=True)
+    worst_txt = ""
+    if bad:
+        worst_txt = "（悪い順: " + "・".join("%s (%.1f, %.1f) %s" % (k_, x_, y_, ("支え無し" if w_ >= 99 else "%.2fm" % w_)) for w_, k_, x_, y_ in bad[:8]) + "）"
+    out.append("[C2NC-FLOAT] 結晶の根元 %d 本: 浮く（埋めた根元の下端が地面より 0.30m 以上上）%d 本・真下に支えが無い %d 本 ｜ 浮く根元のある群れ %d %s%s" % (
+        n_root, n_float, n_none, len(bad), "✅" if not bad else "🔴", worst_txt))
+    B.pos_float = {"anchor_diff": d_anchor, "rim_diff": d_rim, "roots": n_root, "float": n_float, "none": n_none, "bad": bad}
+    return out

@@ -59,10 +59,15 @@ RUN_CMD_KIT_SHORT = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
 
 def one_run(i, tmpdir, keep, cmd, mode="cc"):
     ready_out = os.path.join(tmpdir, "ready_%02d.txt" % i)
+    t0 = time.time()
     with open(ready_out, "w", encoding="utf-8", errors="replace") as fh:
         p = subprocess.run(cmd, cwd=REPO, stdout=fh, stderr=subprocess.STDOUT)
     if not os.path.exists(UE_LOG):
         return ["run%d|  🔴 ラン失敗（UE ログが無い / exit=%d）" % (i, p.returncode)]
+    # 🔴 C-2N-C: UE のログが**このランの物**かを確かめる（ready が UE を起こす前に終わった・止められた = 前のランのログが残る
+    #    → 前のランの表で「✅」を数えていた = 0 秒で合格したランが出た = docs/56 §5.142）。ログの更新時刻がこのランの始まりより前なら失敗の行
+    if os.path.getmtime(UE_LOG) < t0 - 1.0:
+        return ["run%d|  🔴 ラン失敗（UE ログがこのランの物でない = 前のランのログ / exit=%d）" % (i, p.returncode)]
     ue = os.path.join(tmpdir, "ue_%02d.log" % i)
     shutil.copyfile(UE_LOG, ue)
     grid_out = os.path.join(tmpdir, "grid_%02d.txt" % i)

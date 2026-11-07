@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2nc.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "af415f7d8a9bb1f1b4755767202a06cf580ec4336f9a3704a76c23abc18e8ff2",
+ "input_digest": "d2fe07dc4d0a7be29f63171b1c16a41c9c500a9f0c1cf0118b55ff5919ba4319",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
@@ -272,7 +272,7 @@
    "nanite": true,
    "shadow": true,
    "tag": "CC_KIT_CRYSTAL",
-   "tris": 33084,
+   "tris": 31104,
    "file": "CRYSTAL.glb"
   },
   "CORE": {
@@ -294,7 +294,7 @@
    "nanite": false,
    "shadow": true,
    "tag": "CC_KIT_CORE",
-   "tris": 2682,
+   "tris": 2646,
    "file": "CORE.glb"
   },
   "CRADLE": {
@@ -440,7 +440,7 @@
    "nanite": true,
    "shadow": true,
    "tag": "CC_SCN_RIM",
-   "tris": 1336,
+   "tris": 1732,
    "file": "ROCK.glb"
   },
   "RIDGE1": {
