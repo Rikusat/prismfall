@@ -294,7 +294,8 @@ def make_loops(B, spokes, r_mid=108.0, r_top=92.0, r_bot=48.0, clear_m=1.6, edge
             return g
         a_in, b_in = ang_near(down[-1], a), ang_near(up[0], b)
         b_out, a_out = ang_near(up[-1], b), ang_near(down[0], a)
-        for ra in (44.0, 43.0, 45.0, 42.0, 46.0):
+        # 闘技場の弧の半径の候補: 設計が B.loop_arena_r を持てばそれ（C-2N-C = 制圧エリアの環の中の遮蔽を避ける）
+        for ra in getattr(B, "loop_arena_r", (44.0, 43.0, 45.0, 42.0, 46.0)):
             p_in = down + arc(ra, a_in, b_in) + up
             if not ok_path(p_in):
                 continue
