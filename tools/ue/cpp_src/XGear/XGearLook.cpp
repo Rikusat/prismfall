@@ -36,6 +36,7 @@
 #include "UnrealClient.h"
 #include "UObject/UObjectIterator.h"
 #include "XGearF1GameMode.h"
+#include "XGearLookLA.h"
 #include "XGearLunaMater.h"
 #include "XGearMob.h"
 #include "XGearPawn.h"
@@ -612,6 +613,7 @@ void XGearLook::TickWorld(UWorld* W, float Dt)
 		GLookOnInit = true;
 		GLookOnLast = XGearLookOn();
 	}
+	XGearLookLA::TickWorld(W, Dt);   // 🔴 L-A（docs/80）: 世代・読み戻しの行
 }
 
 bool XGearLook::WantsCameraPP()
@@ -620,7 +622,8 @@ bool XGearLook::WantsCameraPP()
 	    || Eff(GXGearLookFilmSlope, V201::FilmSlope) >= 0.f || Eff(GXGearLookFilmToe, V201::FilmToe) >= 0.f
 	    || Eff(GXGearLookFilmShoulder, V201::FilmShoulder) >= 0.f || Eff(GXGearLookSat, V201::Saturation) >= 0.f
 	    || Eff(GXGearLookContrast, V201::Contrast) >= 0.f || Eff(GXGearLookSSR, V201::SSRIntensity) >= 0.f
-	    || Eff(GXGearLookBloom, V201::BloomIntensity) >= 0.f || Eff(GXGearLookGamma, V201::Gamma) >= 0.f || EffExpBias() > -900.f;
+	    || Eff(GXGearLookBloom, V201::BloomIntensity) >= 0.f || Eff(GXGearLookGamma, V201::Gamma) >= 0.f || EffExpBias() > -900.f
+	    || XGearLookLA::WantsPP();
 }
 
 void XGearLook::ApplyCameraPP(FPostProcessSettings& S, UWorld* W)
@@ -682,6 +685,8 @@ void XGearLook::ApplyCameraPP(FPostProcessSettings& S, UWorld* W)
 	const float Bl = Eff(GXGearLookBloom, V201::BloomIntensity);
 	S.bOverride_BloomIntensity = Bl >= 0.f;
 	if (Bl >= 0.f) { S.BloomIntensity = Bl; }
+	// 🔴 L-A（docs/80）を最後に重ねる。切った部品は上書きを外す（= v201 がこのフレームで書いた値のまま）
+	XGearLookLA::ApplyCameraPP(S, W);
 }
 
 float XGearLook::GearEmissiveMul()

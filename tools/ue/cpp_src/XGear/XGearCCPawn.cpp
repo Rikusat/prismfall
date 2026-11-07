@@ -1,5 +1,7 @@
 #include "XGearCCPawn.h"
 #include "XGearCCGameMode.h"
+#include "XGearLookLA.h"           // L-A ビット 16（挙動）
+#include "XGearTuning.h"           // L-A の値（XGearTuning::LA::CC）
 #include "XGearCCMovement.h"
 #include "XGearCCTuning.h"
 #include "XGearLook.h"          // 世界の見え（質感の版）= 全モード共通（docs/78 §3.0 の ①）
@@ -235,6 +237,15 @@ void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
 	       BodyRelYawDeg());
 }
 
+float AXGearCCPawn::LAGlowMul() const
+{
+	// 足元の灯（エンジンの光の代わり）: スロットルに比例して強く（挙動のビット 16 が入っているとき）
+	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
+	const float Base = GM ? GM->GlowMul() : 1.f;
+	if (!XGearLookLA::OnFor(GetWorld(), XGearLookLA::Motion) || !Move) { return Base; }
+	return Base * (XGearTuning::LA::CC::EngineGlowIdle + (XGearTuning::LA::CC::EngineGlowFull - XGearTuning::LA::CC::EngineGlowIdle) * FMath::Clamp(Move->Throttle, 0.f, 1.f));
+}
+
 void AXGearCCPawn::ApplyCameraCfg()
 {
 	const float ArmK = GXGearCCCamArmK > 0.f ? GXGearCCCamArmK : CamArmK;
@@ -260,6 +271,7 @@ void AXGearCCPawn::ApplyTeamLook()
 {
 	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
 	const FLinearColor Col = bHasColorOverride ? ColorOverride : (GM ? GM->TeamColor(Team) : Neutral);
+	LATeamCol = Col;
 	const bool bMe = IsPlayerControlled();
 	UnderGlow->SetLightColor(Col, true);
 	UnderGlow->SetIntensity(UnderGlowLm * (GM ? GM->GlowMul() : 1.f));
@@ -515,6 +527,78 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			}
 		}
 		const FQuat CurQ = TiltRoot->GetRelativeRotation().Quaternion();
+		// 🔴 L-A ビット 16（docs/80 §8）: 旋回で傾き（遅れ 0.2s）・加速で機首が沈む・上下の揺れ（速いほど小さく）。見た目だけ
+		const bool bLAMotion = XGearLookLA::OnFor(GetWorld(), XGearLookLA::Motion);
+		float LAZ = 0.f;
+		if (bLAMotion)
+		{
+			namespace LAC = XGearTuning::LA::CC;
+			const float Dt = FMath::Max(DeltaSeconds, 1e-4f);
+			const float S01 = FMath::Clamp(FMath::Abs(Move->FwdSpeedMps) / FMath::Max(Move->VMaxMps, 0.1f), 0.f, 1.f);
+			LAAccel += ((Move->FwdSpeedMps - LAPrevFwd) / Dt - LAAccel) * (1.f - FMath::Exp(-Dt / 0.10f));
+			LAPrevFwd = Move->FwdSpeedMps;
+			const float K = 1.f - FMath::Exp(-Dt / LAC::MotionLagSec);
+			const float RollT = FMath::Clamp(Move->YawRateDeg * LAC::RollPerYawRate, -LAC::RollMaxDeg, LAC::RollMaxDeg);
+			const float PitchT = FMath::Clamp(-LAAccel * LAC::PitchPerAccel, -LAC::PitchAccelMaxDeg, LAC::PitchDecelMaxDeg);
+			LARollDeg += (RollT - LARollDeg) * K;
+			LAPitchDeg += (PitchT - LAPitchDeg) * K;
+			LAClock += Dt;
+			LAZ = LAC::BobAmpM * (1.f - LAC::BobSpeedDamp * S01) * FMath::Sin(2.f * PI * LAC::BobHz * LAClock) * M2Cm;
+			Want = Want * FQuat(FRotator(LAPitchDeg, 0.f, LARollDeg));
+			if (bMe)
+			{
+				XGearLookLA::NoteTurbo(S01);
+				// カメラの微小な揺れ（低い周波数・速さに比例）。🔴 0.5° 以内 = 夕暮れの太陽の余白（1.5°）の内
+				const float Tb = FMath::Clamp((S01 - 0.6f) / 0.4f, 0.f, 1.f);
+				const float Sh = LAC::ShakeDeg * Tb;
+				Cam->SetRelativeRotation(FRotator(Sh * (0.6f * FMath::Sin(2.f * PI * 5.3f * LAClock) + 0.4f * FMath::Sin(2.f * PI * 7.1f * LAClock + 1.3f)),
+				                                  Sh * (0.6f * FMath::Sin(2.f * PI * 4.4f * LAClock + 0.7f) + 0.4f * FMath::Sin(2.f * PI * 6.7f * LAClock + 2.1f)), 0.f));
+			}
+		}
+		else if (bLAMotionWas)
+		{
+			LARollDeg = LAPitchDeg = 0.f;
+			if (Cam) { Cam->SetRelativeRotation(FRotator::ZeroRotator); }
+		}
+		if (bLAMotion != bLAMotionWas || bLAMotion)
+		{
+			UnderGlow->SetIntensity(UnderGlowLm * LAGlowMul());
+		}
+		bLAMotionWas = bLAMotion;
+		// 🔴 L-A ビット 32（docs/80 §9）: 光の尾（エンジン = 左右）+ 床の筋。見た目だけ
+		{
+			namespace LAC = XGearTuning::LA::CC;
+			if (!bLATrailInit)
+			{
+				bLATrailInit = true;
+				FXGearLATrailParams T;
+				T.LifeSec = LAC::TrailLifeSec; T.WidthM = LAC::TrailWidthM; T.HeightM = LAC::TrailHeightM; T.BackM = 0.5f * HullLenM;
+				T.SideM = -LAC::TrailSideK * HullWidM; T.Emis = LAC::TrailEmis; T.Alpha = LAC::TrailAlpha; T.MinSpeedMps = LAC::TrailMinSpeed; T.bFloor = false;
+				LATrailL.Init(this, T, TEXT("LATrailL"));
+				T.SideM = LAC::TrailSideK * HullWidM;
+				LATrailR.Init(this, T, TEXT("LATrailR"));
+				FXGearLATrailParams F;
+				F.LifeSec = LAC::StreakLifeSec; F.WidthM = LAC::StreakWidthK * HullWidM; F.HeightM = 0.03f; F.BackM = 0.2f * HullLenM;
+				F.Emis = LAC::StreakEmis; F.Alpha = LAC::StreakAlpha; F.MinSpeedMps = LAC::TrailMinSpeed; F.bFloor = true;
+				LAStreak.Init(this, F, TEXT("LAStreak"));
+			}
+			const bool bLAVfx = XGearLookLA::OnFor(GetWorld(), XGearLookLA::Vfx);
+			const FVector P = GetActorLocation();
+			const float FloorZ = P.Z - Move->HalfHeightCm;
+			const float Spd = FMath::Abs(Move->FwdSpeedMps);
+			LATrailL.Tick(DeltaSeconds, P, GetActorRotation().Yaw, Spd, FloorZ, LATeamCol, bLAVfx);
+			LATrailR.Tick(DeltaSeconds, P, GetActorRotation().Yaw, Spd, FloorZ, LATeamCol, bLAVfx);
+			LAStreak.Tick(DeltaSeconds, P, GetActorRotation().Yaw, Spd, FloorZ, LATeamCol, bLAVfx);
+			LATrailLogT -= DeltaSeconds;
+			if (bMe && LATrailLogT <= 0.f)
+			{
+				LATrailLogT = 2.f;
+				UE_LOG(LogTemp, Log, TEXT("[LA-TRAIL] CC 自機 ｜ VFX %s ｜ 速さ %.1f m/s ｜ 光の尾 点 %d/%d（見え %d/%d）・床の筋 点 %d（見え %d）"),
+				       bLAVfx ? TEXT("入") : TEXT("切"), Spd, LATrailL.NumPoints(), LATrailR.NumPoints(), LATrailL.IsVisible() ? 1 : 0, LATrailR.IsVisible() ? 1 : 0,
+				       LAStreak.NumPoints(), LAStreak.IsVisible() ? 1 : 0);
+			}
+		}
+		TiltRoot->SetRelativeLocation(FVector(0.f, 0.f, LAZ));
 		TiltRoot->SetRelativeRotation(FQuat::Slerp(CurQ, Want, FMath::Clamp(DeltaSeconds * 8.f, 0.f, 1.f)));
 	}
 	TickSlopeStats(DeltaSeconds);

@@ -126,7 +126,7 @@ CRYS_COL_B = (0.62, 0.24, 1.0)    # 菫（315°）
 CORE_STATE_PULSE_HZ = 0.5         # 争奪の脈打ち（2 秒で 1 往復）
 CORE_PULSE_EDGE = (0.3, 0.7)      # 脈打ちの形 = smoothstep → 両端（青・赤）に留まる（1 周の 74%）。線形の補間は中間で菫 = 群生の色に見える
 ROUGH_FLOOR = 0.35
-CORE_HEART_R_CM = 1500.0          # 芯の光の柱の太さ（視線と軸の水平の距離がこれで 0 になる・山の足元の半径 38m の約 4 割）
+CORE_HEART_R_K = 1500.0 / 7600.0  # 芯の光の柱の太さ ÷ コアの高さ（C-2N-C = 15m ÷ 76m）。🔴 L-A §0: コアを縮めたら柱も同じ比で細く（固定の 15m のままだと縮めた山の 7 割が柱になる）
 CORE_BODY = (0.12, 0.60)          # 体の発光 = (0.12 + 0.60 × 面) × 段（面ごとの明るさの差 = 屈折の見せかけ。🔴 敵対的レビュー 1・7 = 面の明暗が浅い → 幅を 0.34 → 0.60・平均は同じ 0.42）
 CORE_HEART_FACET = (0.25, 1.50)   # 🔴 芯の光の柱 × min(1, 0.25 + 1.5 × 面) = 面ごとに透ける光の量が違う（敵対的レビュー 2:「面も稜線も無い滑らかな白い円柱」）
                                   #    7 回目: 6 回目は上限なし（最大 1.75 倍）= 細い面が白い縦の筋になった（再点検 N2・d6 で 960 画素 ≥ 0.93）→ 1 倍を超えない = 暗くするだけ
@@ -237,6 +237,104 @@ def _surface(m, base, rough, h, x, y, kb=(0.75, 0.5)):
     _out(_k1(m, 0.0, x + 120, y + 280), unreal.MaterialProperty.MP_METALLIC)
 
 
+# ================================================================ L-A（docs/80 §7・Ric 裁定 2026-11-07「夕暮れ」= docs/80 §13.5）
+#   類ごとの材の写し M_CCK_<盤面>_<類>_LA を作る（元の材は残す）。xgear.LA のビット 4（床）/ 8（材）で C++ が差し替える = 切れば元の材。
+#   🔴 明るさ（輝度）は元の材のまま: Ric「確認部屋で暗くて確認できないことは起こさない（暗い東の p10 ≥ 37）」が docs/80 §7 の推定
+#      （床 = 紺黒 sRGB 10〜20・金属 = L* 15〜25）より優先 = 参照動画（夜のネオン）からは**質感の仕組み**だけを採る
+#      （濡れた床の映り込み = 粗さの低い斑・主色の色相・発光の縁・白い照り返しを出さない）。
+LA_FLOOR = ("ROAD", "PLAZA", "ARENA")                                   # 走る面（C-94 = 粗さの床を掛けない = 濡れた艶のまま）
+LA_METAL = ("WALL", "COVER", "TRIM", "BRIDGE", "PIER", "CRADLE")         # 構造物（岩・崖・遠景は石 = 触らない）
+LA_FLOOR_HUE = (0.55, 0.62, 1.0)      # 紺〜藍（色相 ≈ 228° = 参照動画の主色の山 232°）
+LA_METAL_HUE = (0.80, 0.80, 1.0)      # 藍に寄せたガンメタ
+LA_FLOOR_ROUGH = (0.08, 0.25)         # 濡れた斑（docs/80 §7.1）
+LA_FLOOR_METAL = 0.12
+LA_FLOOR_SPEC = 0.5
+LA_SEAM_M = 4.0                       # パネルの目地の間隔（m）
+LA_SEAM_HALF = 0.012                  # 目地の半幅（パネルの割合 = 4.8cm）
+LA_SEAM_COL = (0.30, 0.48, 1.0)       # 主色（青〜藍）
+LA_SEAM_EK = 0.45                     # 目地の発光（× EmisK）= 面全体は光らせない・合図の線（制圧の線 2.2・チームの線 1.6）より十分に弱い
+LA_METAL_LUM = 0.88                   # 金属の輝度 = 元の材 × これ（わずかに締める）
+LA_METAL_METALLIC = 0.35
+LA_METAL_ROUGH = 0.42                 # 白い点の照り返しを出さない（docs/80 §7.2 0.35〜0.5）
+LA_RIM_COL = (0.45, 0.36, 1.0)        # 縁の光（菫〜藍）
+LA_RIM_EK = 0.30
+
+
+def _lum(rgb):
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+
+
+def _hue_at_lum(hue, lum):
+    k = lum / max(1e-6, _lum(hue))
+    return [min(1.0, hue[0] * k), min(1.0, hue[1] * k), min(1.0, hue[2] * k)]
+
+
+def make_la_floor_mat(name, c, mpc):
+    """L-A 床: 紺〜藍（輝度は元の材）・濡れた斑（粗さ 0.08〜0.25 を世界の位置の波で揺らす）・主色の目地（4m のパネル）"""
+    m, path = _new_mat(name)
+    base = _hue_at_lum(LA_FLOOR_HUE, _lum(c.get("base") or [0.2, 0.2, 0.24]))
+    _out(_k3(m, base, -400, -300), unreal.MaterialProperty.MP_BASE_COLOR)
+    wp = _ex(m, unreal.MaterialExpressionWorldPosition, -1600, 0)
+    wx = _mask(m, wp, -1440, -40, rr=True)
+    wy = _mask(m, wp, -1440, 40, gg=True)
+    # 斑 = sin(x/5.3m)·sin(y/4.1m) + 0.5·sin((x+y)/2.3m) → 0〜1（雑音の節より安い・決まった形）
+    s1 = _mul(m, _un(m, unreal.MaterialExpressionSine, _mul(m, wx, _k1(m, 1.0 / 530.0, -1300, -120), -1180, -80), -1060, -80, period=6.2831853),
+              _un(m, unreal.MaterialExpressionSine, _mul(m, wy, _k1(m, 1.0 / 410.0, -1300, 0), -1180, 0), -1060, 0, period=6.2831853), -920, -40)
+    s2 = _mul(m, _un(m, unreal.MaterialExpressionSine, _mul(m, _add(m, wx, wy, -1300, 120), _k1(m, 1.0 / 230.0, -1300, 200), -1180, 140), -1060, 140, period=6.2831853),
+              _k1(m, 0.5, -1060, 220), -920, 160)
+    t = _un(m, unreal.MaterialExpressionSaturate, _add(m, _mul(m, _add(m, s1, s2, -800, 40), _k1(m, 0.33, -800, 120), -680, 60), _k1(m, 0.5, -680, 140), -560, 80), -440, 80)
+    _out(_lerp(m, _k1(m, LA_FLOOR_ROUGH[0], -440, -60), _k1(m, LA_FLOOR_ROUGH[1], -440, 0), t, -300, 20), unreal.MaterialProperty.MP_ROUGHNESS)
+    _out(_k1(m, LA_FLOOR_METAL, -300, 160), unreal.MaterialProperty.MP_METALLIC)
+    _out(_k1(m, LA_FLOOR_SPEC, -300, 220), unreal.MaterialProperty.MP_SPECULAR)
+    # 目地: 線までの距離 d = min(frac(u), 1 − frac(u)) → 線 = saturate(1 − d / 半幅)
+    def _line(w, y):
+        f = _un(m, unreal.MaterialExpressionFrac, _mul(m, w, _k1(m, 1.0 / (LA_SEAM_M * M2CM), -1300, y + 40), -1180, y), -1060, y)
+        d = _op(m, unreal.MaterialExpressionMin, f, _op(m, unreal.MaterialExpressionSubtract, _k1(m, 1.0, -1060, y + 60), f, -940, y + 40), -820, y)
+        return _un(m, unreal.MaterialExpressionSaturate,
+                   _op(m, unreal.MaterialExpressionSubtract, _k1(m, 1.0, -700, y + 40), _mul(m, d, _k1(m, 1.0 / LA_SEAM_HALF, -700, y + 80), -580, y), -460, y), -340, y)
+    seam = _op(m, unreal.MaterialExpressionMax, _line(wx, 400), _line(wy, 560), -200, 480)
+    col = _k3(m, [LA_SEAM_COL[0] * LA_SEAM_EK, LA_SEAM_COL[1] * LA_SEAM_EK, LA_SEAM_COL[2] * LA_SEAM_EK], -200, 600)
+    _out(_mul(m, _mul(m, seam, col, -60, 520), _emis_k(m, mpc, -60, 640), 80, 560), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return m
+
+
+def make_la_metal_mat(name, c, mpc):
+    """L-A 金属の構造物: 藍に寄せたガンメタ（輝度 = 元の材 × 0.88）・金属 0.35・粗さ 0.42・縁の菫の光（フレネル）"""
+    m, path = _new_mat(name)
+    base = _hue_at_lum(LA_METAL_HUE, LA_METAL_LUM * _lum(c.get("base") or [0.42, 0.4, 0.48]))
+    _out(_k3(m, base, -400, -300), unreal.MaterialProperty.MP_BASE_COLOR)
+    _out(_k1(m, LA_METAL_ROUGH, -400, -180), unreal.MaterialProperty.MP_ROUGHNESS)
+    _out(_k1(m, LA_METAL_METALLIC, -400, -100), unreal.MaterialProperty.MP_METALLIC)
+    _out(_k1(m, KIT_SPECULAR, -400, -20), unreal.MaterialProperty.MP_SPECULAR)
+    rim = _fresnel(m, -800, 200, expo=4.0)
+    col = _k3(m, [LA_RIM_COL[0] * LA_RIM_EK, LA_RIM_COL[1] * LA_RIM_EK, LA_RIM_COL[2] * LA_RIM_EK], -800, 320)
+    _out(_mul(m, _mul(m, rim, col, -600, 240), _emis_k(m, mpc, -600, 380), -400, 300), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return m
+
+
+def make_geom_mats():
+    """L-A §3（書き出しの作法）: ジオメトリ表示の材 = ① 類ごとの単色（無灯火・ベクトルのパラメタ Col = C++ が類ごとに配る）② 世界の法線の色（無灯火）。
+       稜線 = UE が描いた ① の色の境目 + ② の法線の折れ目（tools/look/la_export.py）= 隠れ線は描画が消す"""
+    out = []
+    for nm, kind in (("M_CCK_GEOM_ID", "id"), ("M_CCK_GEOM_N", "n")):
+        m, path = _new_mat(nm)
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+        if kind == "id":
+            v = _ex(m, unreal.MaterialExpressionVectorParameter, -400, 0, parameter_name="Col", default_value=unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
+            _out(v, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        else:
+            n = _ex(m, unreal.MaterialExpressionVertexNormalWS, -600, 0)
+            _out(_add(m, _mul(m, n, _k1(m, 0.5, -600, 80), -440, 20), _k1(m, 0.5, -440, 100), -300, 40), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        mel.recompile_material(m)
+        eal.save_asset(path)
+        out.append(nm)
+    return out
+
+
 def make_crystal_mat(name, c, mpc):
     """群生の材（C-2N-C）"""
     m, path = _new_mat(name)
@@ -305,7 +403,8 @@ def _core_graph(m, c, mpc, states, translucent, core):
     num = _un(m, unreal.MaterialExpressionAbs, _op(m, unreal.MaterialExpressionSubtract, _mul(m, cx, vy, -1100, 760), _mul(m, cy, vx, -1100, 840), -980, 800), -860, 800)
     den = _op(m, unreal.MaterialExpressionMax, _un(m, unreal.MaterialExpressionLength, _mask(m, v, -1100, 900, rr=True, gg=True), -980, 900), _k1(m, 0.05, -980, 960), -860, 920)
     dl = _op(m, unreal.MaterialExpressionDivide, num, den, -740, 840)
-    hg0 = _un(m, unreal.MaterialExpressionSaturate, _un(m, unreal.MaterialExpressionOneMinus, _mul(m, dl, _k1(m, 1.0 / CORE_HEART_R_CM, -740, 900), -620, 860), -500, 860), -380, 860)
+    heart_r_cm = CORE_HEART_R_K * float(core.get("h", 76.0)) * 100.0
+    hg0 = _un(m, unreal.MaterialExpressionSaturate, _un(m, unreal.MaterialExpressionOneMinus, _mul(m, dl, _k1(m, 1.0 / heart_r_cm, -740, 900), -620, 860), -500, 860), -380, 860)
     hg = _mul(m, hg0, hg0, -260, 860)
     zf, hh = float(core.get("z", -5.9)) * 100.0, float(core.get("h", 76.0)) * 100.0
     pz = _mask(m, wp, -1100, 1000, bb=True)
@@ -315,12 +414,16 @@ def _core_graph(m, c, mpc, states, translucent, core):
     fr = _fresnel(m, -920, 1120, expo=2.5)
     vc = _ex(m, unreal.MaterialExpressionVertexColor, -1600, 1240)
     cg = _add(m, _k1(m, CORE_GRAD[0], -1440, 1300), _mul(m, _mask(m, vc, -1440, 1240, rr=True), _k1(m, CORE_GRAD[1], -1440, 1360), -1320, 1260), -1200, 1280)
-    w = _mul(m, _add(m, _k1(m, CORE_BODY[0], -380, 1120), _mul(m, h, _k1(m, CORE_BODY[1], -380, 1180), -260, 1150), -140, 1130), cg, -80, 1200)
-    w = _add(m, w, _mul(m, fr, _k1(m, CORE_RIM, -800, 1180), -680, 1160), -20, 1100)
+    # 🔴 L-A ビット 256（コアの作り直し (b2)）: 面の土台・縁・芯の倍率（既定 1 = C-2N-C の (b)・C++ がビットで書く）
+    la_body = _ex(m, unreal.MaterialExpressionScalarParameter, -560, 1240, parameter_name="LABody", default_value=1.0)
+    la_rim = _ex(m, unreal.MaterialExpressionScalarParameter, -980, 1240, parameter_name="LARim", default_value=1.0)
+    la_heart = _ex(m, unreal.MaterialExpressionScalarParameter, -300, 960, parameter_name="LAHeart", default_value=1.0)
+    w = _mul(m, _add(m, _mul(m, _k1(m, CORE_BODY[0], -380, 1120), la_body, -440, 1120), _mul(m, h, _k1(m, CORE_BODY[1], -380, 1180), -260, 1150), -140, 1130), cg, -80, 1200)
+    w = _add(m, w, _mul(m, _mul(m, fr, _k1(m, CORE_RIM, -800, 1180), -680, 1160), la_rim, -560, 1180), -20, 1100)
     hface = _op(m, unreal.MaterialExpressionMin,
                 _add(m, _k1(m, CORE_HEART_FACET[0], -260, 1060), _mul(m, h, _k1(m, CORE_HEART_FACET[1], -260, 1120), -140, 1090), -20, 1080),
                 _k1(m, 1.0, -20, 1140), 40, 1100)
-    w = _add(m, w, _mul(m, _mul(m, _mul(m, hg, hf, -140, 980), _k1(m, CORE_HEART, -140, 1040), -20, 1000), hface, 60, 1040), 100, 1000)
+    w = _add(m, w, _mul(m, _mul(m, _mul(m, _mul(m, hg, hf, -140, 980), _k1(m, CORE_HEART, -140, 1040), -20, 1000), la_heart, 20, 1000), hface, 60, 1040), 100, 1000)
     em = _mul(m, _mul(m, col, w, 160, 300), _mul(m, _k1(m, float(c.get("ek") or 1.2), 160, 420), _emis_k(m, mpc, 0, 520), 240, 460), 320, 380)
     if translucent:
         # 不透明度 = 0.22 + 0.6 × 縁（正面ほど透ける）。🔴 半透明の色は × 不透明度で重なる（BasePassPixelShader.usf = Color × Opacity + 背景 × (1 − Opacity)）
@@ -437,6 +540,7 @@ def build_one(js_path):
     emis_k = l18 / 0.2080 * EMIS_CAL
     mpc = ensure_mpc(emis_k)
     make_mark_mat()   # 印の材（xgear.CCKitMark）
+    rep["geom_mats"] = make_geom_mats()   # L-A §3: ジオメトリ表示（xgear.CCKitGeom）
     # 制圧の光の状態の材（C-2N-B・確認部屋の見本 xgear.CCMarkState）= 青 / 赤 × 高い印 / 床の線。値 = 設計の STATE_COL・STATE_EK・ZONE_EK（材の表と同じ作法 = 色 × ek × EmisK）
     n_state = 0
     for st, v in (js.get("states") or {}).items():
@@ -476,6 +580,13 @@ def build_one(js_path):
             mat = make_core_mats(name, c, mpc, js.get("states") or {}, js.get("core") or {})
         else:
             mat = make_mat(f"M_CCK_{name}_{cls}", c, mpc)
+        # L-A（docs/80 §7）: 類の材の写し（xgear.LA 4 = 床 / 8 = 材で C++ が差し替える）
+        if cls in LA_FLOOR:
+            make_la_floor_mat(f"M_CCK_{name}_{cls}_LA", c, mpc)
+            rep["la_mats"] = rep.get("la_mats", 0) + 1
+        elif cls in LA_METAL:
+            make_la_metal_mat(f"M_CCK_{name}_{cls}_LA", c, mpc)
+            rep["la_mats"] = rep.get("la_mats", 0) + 1
         a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
         a.set_actor_label(f"{PFX}{cls}")
         smc = a.static_mesh_component

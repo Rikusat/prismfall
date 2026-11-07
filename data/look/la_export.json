@@ -1,0 +1,22 @@
+{
+  "_note": "🔴 L-A §3（Ric の新しい作法・本版から常設）: 書き出しの角度と枚の決まり。角度は盤面の配置ファイル（data/cc_halo_b.txt）の frame 行 v3 が唯一の真実源（ここは名前で指すだけ = 1 か所）。毎回 4 枚: ① 完成の見え ② ジオメトリ表示（紺の背景に稜線だけ・部品ごとに線の色・凡例）③ 差分（足した = 緑・消した = 赤・動かした = 黄・件数・0 件なら「変化なし」）④ 前後の横並び。+ 参照動画の框と製品の框を同じ構図で並べた 1 枚（LOCAL・未追跡）。道具 = tools/look/la_export.py",
+  "cc": {
+    "layout": "data/cc_halo_b.txt",
+    "frame": "v3",
+    "frame_label": "v3 = C-2N の図 F2 の構図（南南西の上空・(-180, -390) 高さ 150m・ヨー 65.2°・ピッチ -15°・画角 75°）",
+    "drive": ["d1", "d2m", "d3m", "d6"],
+    "ref_pair": "m2",
+    "geom_states": "ShowFlag.Bloom 0|ShowFlag.Fog 0|ShowFlag.Atmosphere 0|ShowFlag.Tonemapper 0|xgear.CCKitFog 0|xgear.LA 0"
+  },
+  "parts": {
+    "床（走る面）": {"color": [80, 200, 255], "classes": ["ROAD", "PLAZA", "ARENA", "BASE_A", "BASE_B"]},
+    "構造物": {"color": [190, 190, 210], "classes": ["WALL", "COVER", "TRIM", "BRIDGE", "PIER", "CRADLE"]},
+    "コア": {"color": [255, 255, 255], "classes": ["CORE"]},
+    "結晶": {"color": [200, 120, 255], "classes": ["CRYSTAL"]},
+    "光の線・輪": {"color": [255, 210, 80], "classes": ["GLOW_W", "GLOW_A", "GLOW_B", "ZONE", "MARK", "MARK2"]},
+    "地形・遠景": {"color": [110, 150, 120], "classes": ["CLIFF", "ROCK", "GRASS", "RIDGE1", "RIDGE2", "RIDGE3", "CLOUD", "WATER"]},
+    "拠点・場所": {"color": [255, 130, 170], "classes": ["SUB", "RELAY", "RES", "MARKER"]}
+  },
+  "geom_order": ["MARKER", "ROAD", "PLAZA", "GRASS", "CLIFF", "BRIDGE", "PIER", "WALL", "COVER", "TRIM", "GLOW_W", "GLOW_A", "GLOW_B", "CRYSTAL", "CORE", "CRADLE", "BASE_A", "BASE_B", "SUB", "RELAY", "RES", "ROCK", "RIDGE1", "RIDGE2", "RIDGE3", "CLOUD", "WATER", "ARENA", "ZONE", "MARK", "MARK2"],
+  "_geom_order_note": "C++（XGearCCGameMode::ApplyKitMaterials の GeomCls）と同じ並び。類の番号 Gi = 並びの位置 + 1・色相 = (Gi × 11 mod 32) / 32 × 360°・彩度 0.85・明るさ 1 / 0.62（奇数 / 偶数）"
+}

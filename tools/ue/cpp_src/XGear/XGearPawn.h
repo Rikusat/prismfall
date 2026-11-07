@@ -13,6 +13,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
+#include "XGearLATrail.h"
 #include "XGearPawn.generated.h"
 
 // ══════ 🔴 v181: モデルの出所（docs/68 §0b「何を見ているかが画面で分かる」）══════
@@ -685,6 +686,10 @@ public:
 	float HitFlashT = 0.f;
 	float HitFlashOrig = -1.f;   // フラッシュ前の PointLight 強度（復帰値。<0 = 非発動）
 	FLinearColor GetTintColor() const;    // 自機色（機体ライトと同源 = 光の言語）
+	// 🔴 L-A ビット 32（docs/80 §9・§13.2 = PRISMFALL にも掛ける・値はモード別）: 光の尾 + 床の筋（見た目だけ）
+	FXGearLATrail LATrail, LAStreak;
+	bool bLATrailInit = false;
+	void TickLATrail(float Dt);
 	float StealthCd = 0.f;       // 再使用まで
 	float StealthFlareT = 0.f;   // 解除フレアの残り
 	int32 StealthUses = 0;       // 通算使用回数（リザルト/計測）

@@ -7,6 +7,7 @@
 #include "StaticMeshResources.h"    // 🔴 v178 §1a: 面積重み重心を描画データから測る
 #include "XGearNetFunnel.h"
 #include "XGearLook.h"   // 🔴 v201: 質感（カメラのポストプロセス・機体発光の基準）
+#include "XGearLookLA.h"   // 🔴 L-A ビット 32: 光の尾・床の筋
 #include "XGearSpringArm.h"   // 🔴 v201 §0
 #include "XGearVisualProbe.h"   // v114 docs/65 §3: 反応検査の起点
 #include "XGearChain.h"
@@ -2295,8 +2296,35 @@ FXGearClashParty AXGearPawn::MakeParty() const
 	return P;
 }
 
+void AXGearPawn::TickLATrail(float Dt)
+{
+	// 🔴 L-A ビット 32（docs/80 §9・§13.2）: PRISMFALL にも掛ける（値はモード別 = XGearTuning::LA::PF）。回転体 = 機体の向きでなく進む向きの後ろへ
+	if (!bLATrailInit)
+	{
+		bLATrailInit = true;
+		FXGearLATrailParams T;
+		T.LifeSec = LA::PF::TrailLifeSec; T.WidthM = LA::PF::TrailWidthM; T.HeightM = LA::PF::TrailHeightM; T.BackM = LA::PF::TrailBackM;
+		T.Emis = LA::PF::TrailEmis; T.Alpha = LA::PF::TrailAlpha; T.MinSpeedMps = LA::PF::TrailMinSpeed; T.bFloor = false;
+		LATrail.Init(this, T, TEXT("LATrail"));
+		FXGearLATrailParams F;
+		F.LifeSec = LA::PF::StreakLifeSec; F.WidthM = LA::PF::StreakWidthM; F.HeightM = 0.03f; F.BackM = 0.2f;
+		F.Emis = LA::PF::StreakEmis; F.Alpha = LA::PF::StreakAlpha; F.MinSpeedMps = LA::PF::TrailMinSpeed; F.bFloor = true;
+		LAStreak.Init(this, F, TEXT("LAStreak"));
+	}
+	const bool bOn = XGearLookLA::OnFor(GetWorld(), XGearLookLA::Vfx);
+	const FVector V = Movement ? Movement->Velocity : FVector::ZeroVector;
+	const float Spd = V.Size2D() / 100.f;
+	const float Yaw = V.Size2D() > 10.f ? V.Rotation().Yaw : GetActorRotation().Yaw;
+	const FVector P = GetActorLocation();
+	const float FloorZ = P.Z - (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 50.f);
+	const FLinearColor C = GetTintColor();
+	LATrail.Tick(Dt, P, Yaw, Spd, FloorZ, C, bOn && LA::PF::TrailEmis > 0.f);
+	LAStreak.Tick(Dt, P, Yaw, Spd, FloorZ, C, bOn && LA::PF::StreakEmis > 0.f);
+}
+
 void AXGearPawn::Tick(float DeltaSeconds)
 {
+	TickLATrail(DeltaSeconds);
 	// 🔴 v201 §0 計器: [CAM] は視点（PC->GetPlayerViewPoint = 前フレームの終わり）へ自機を射影する。自機の位置を移動の後に読むと、
 	//   走っている間だけ v×dt 遠く出る（9.8 m/s で 11cm = 幅 −5%・中心 y −2.5）。枚の中のドームは停止と同じ大きさだった = 計器の偏り。
 	if (Body && IsPlayerControlled())

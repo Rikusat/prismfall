@@ -1,0 +1,285 @@
+// XGearLookLA.cpp — 🔴 L-A（docs/80 の一斉適用・部品ごとに xgear.LA のビットで切れる）。説明は XGearLookLA.h
+#include "XGearLookLA.h"
+
+#include "XGearCCGameMode.h"
+#include "XGearF1GameMode.h"
+#include "XGearTuning.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/Scene.h"
+#include "Engine/Texture.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+
+using namespace XGearTuning;
+
+extern int32 GXGearLookTitlePin;   // XGearLook.cpp: TITLE の凍結（§24）の間 1
+
+static int32 GXGearLA = -1;
+static FAutoConsoleVariableRef CVarXGearLA(TEXT("xgear.LA"), GXGearLA,
+	TEXT("L-A（docs/80・参照動画の見え）の部品のビット: 1 後処理 / 2 LUT / 4 床 / 8 材 / 16 挙動 / 32 VFX / 64 遠景と霧 / 128 空と太陽 / 256 コア。"
+	     "-1 = 既定（全部 = 511）/ 0 = L-A の前の見え。切った部品だけが前に戻る（盤面 B と PRISMFALL に掛かる・盤面 A と TITLE には掛からない）"));
+static FString GXGearLAParam;
+static FAutoConsoleVariableRef CVarXGearLAParam(TEXT("xgear.LAParam"), GXGearLAParam,
+	TEXT("L-A の値の上書き（測る・振る用）: \"名前=値:名前=値\"（例 SunEl=8:ExpEV=0.6:Bloom=2.5）。空 = XGearTuning.h の LA の値"));
+
+// 🔴 前後を同じランで撮る口（PRISMFALL の走行の框 = 世界が動く = 1 枚ずつ交互に撮り、分布で比べる）
+static FString GXGearLASeq;
+static FAutoConsoleVariableRef CVarXGearLASeq(TEXT("xgear.LASeq"), GXGearLASeq,
+	TEXT("L-A の前後を同じランで交互に撮る: \"0:511\" のように xgear.LA の値を xgear.LASeqSec 秒ごとに切り替える（起動からの実秒・xgear.LASeqStart 秒から）。空 = 使わない"));
+static float GXGearLASeqSec = 2.f;
+static FAutoConsoleVariableRef CVarXGearLASeqSec(TEXT("xgear.LASeqSec"), GXGearLASeqSec, TEXT("xgear.LASeq の 1 段の秒数（既定 2）"));
+static float GXGearLASeqStart = 0.f;
+static FAutoConsoleVariableRef CVarXGearLASeqStart(TEXT("xgear.LASeqStart"), GXGearLASeqStart, TEXT("xgear.LASeq を始める秒（起動からの実秒）"));
+
+namespace
+{
+	int32 GGen = 0;
+	double GSeqT0 = -1.0;
+	int32 GSeqIdx = -1;
+	int32 GLastBits = -999;
+	FString GLastParam = TEXT("<init>");
+	TMap<FString, float> GParams;
+	int32 GLoggedGen = -1;
+	float GTurbo = 0.f;
+	double GTurboAt = -1.0;
+	double GLogAt = -1.0;
+
+	void ParseParams()
+	{
+		GParams.Reset();
+		static const TCHAR* Delims[] = { TEXT(":"), TEXT(","), TEXT(" ") };
+		TArray<FString> Kv;
+		GXGearLAParam.ParseIntoArray(Kv, Delims, 3, true);
+		for (const FString& E : Kv)
+		{
+			FString K, V;
+			if (E.Split(TEXT("="), &K, &V)) { GParams.Add(K.TrimStartAndEnd(), FCString::Atof(*V)); }
+		}
+	}
+
+	UTexture* LutFor(XGearLookLA::EMode M)
+	{
+		static TWeakObjectPtr<UTexture> Cc, Pf, Id;
+		static bool bTriedCc = false, bTriedPf = false, bTriedId = false;
+		// 🔴 陰性対照: xgear.LAParam LutId=1 = 恒等の LUT（掛けても画素が変わらないこと = LUT の経路が色を動かしていない）
+		if (M != XGearLookLA::EMode::None && XGearLookLA::P(TEXT("LutId"), 0.f) > 0.5f)
+		{
+			if (!bTriedId) { bTriedId = true; Id = LoadObject<UTexture>(nullptr, TEXT("/Game/XGear/Look/T_LA_LUT_ID.T_LA_LUT_ID")); }
+			return Id.Get();
+		}
+		if (M == XGearLookLA::EMode::CC)
+		{
+			if (!bTriedCc) { bTriedCc = true; Cc = LoadObject<UTexture>(nullptr, TEXT("/Game/XGear/Look/T_LA_LUT_CC.T_LA_LUT_CC")); }
+			return Cc.Get();
+		}
+		if (M == XGearLookLA::EMode::PF)
+		{
+			if (!bTriedPf) { bTriedPf = true; Pf = LoadObject<UTexture>(nullptr, TEXT("/Game/XGear/Look/T_LA_LUT_PF.T_LA_LUT_PF")); }
+			return Pf.Get();
+		}
+		return nullptr;
+	}
+
+	const TCHAR* ModeName(XGearLookLA::EMode M)
+	{
+		return M == XGearLookLA::EMode::CC ? TEXT("CC 盤面 B") : M == XGearLookLA::EMode::PF ? TEXT("PRISMFALL") : TEXT("掛けない");
+	}
+}
+
+int32 XGearLookLA::Bits() { return GXGearLA < 0 ? LA::DefaultBits : GXGearLA; }
+bool XGearLookLA::On(int32 Bit) { return (Bits() & Bit) != 0; }
+
+XGearLookLA::EMode XGearLookLA::Mode(const UWorld* W)
+{
+	if (!W) { return EMode::None; }
+	if (AXGearCCGameMode* G = AXGearCCGameMode::Get(W)) { return G->IsKitBoard() ? EMode::CC : EMode::None; }
+	if (Cast<AXGearF1GameMode>(W->GetAuthGameMode())) { return GXGearLookTitlePin != 0 ? EMode::None : EMode::PF; }
+	return EMode::None;
+}
+
+bool XGearLookLA::OnFor(const UWorld* W, int32 Bit) { return Mode(W) != EMode::None && On(Bit); }
+
+float XGearLookLA::P(const TCHAR* Name, float Default)
+{
+	if (const float* V = GParams.Find(FString(Name))) { return *V; }
+	return Default;
+}
+
+int32 XGearLookLA::Generation() { return GGen; }
+
+void XGearLookLA::NoteTurbo(float T01) { GTurbo = FMath::Clamp(T01, 0.f, 1.f); GTurboAt = FPlatformTime::Seconds(); }
+float XGearLookLA::Turbo() { return (GTurboAt > 0.0 && FPlatformTime::Seconds() - GTurboAt < 0.5) ? GTurbo : 0.f; }
+
+bool XGearLookLA::WantsPP() { return On(Post) || On(Lut); }
+
+FString XGearLookLA::Describe()
+{
+	const int32 B = Bits();
+	auto Bt = [&](int32 b) { return (B & b) ? TEXT("入") : TEXT("切"); };
+	return FString::Printf(TEXT("xgear.LA %d（後処理 %s・LUT %s・床 %s・材 %s・挙動 %s・VFX %s・遠景と霧 %s・空と太陽 %s・コア %s）・LAParam '%s'"),
+	                       B, Bt(Post), Bt(Lut), Bt(Floor), Bt(Mat), Bt(Motion), Bt(Vfx), Bt(Far), Bt(Sky), Bt(Core), *GXGearLAParam);
+}
+
+void XGearLookLA::ApplyCameraPP(FPostProcessSettings& S, UWorld* W)
+{
+	const EMode M = Mode(W);
+	const bool bPost = M != EMode::None && On(Post);
+	const bool bLut = M != EMode::None && On(Lut);
+	// 🔴 露出はここで持たない: CC = 盤面の手動露出の PPV に足す（AXGearCCGameMode::ApplyKitLook = xgear.CCKitEV と同じ口）/ PF = 触らない（今の暗さのまま）
+	if (bPost && M == EMode::CC)
+	{
+		S.bOverride_FilmSlope = true;      S.FilmSlope = P(TEXT("FilmSlope"), LA::CC::FilmSlope);
+		S.bOverride_FilmToe = true;        S.FilmToe = P(TEXT("FilmToe"), LA::CC::FilmToe);
+		S.bOverride_FilmShoulder = true;   S.FilmShoulder = P(TEXT("FilmShoulder"), LA::CC::FilmShoulder);
+		S.bOverride_FilmBlackClip = true;  S.FilmBlackClip = LA::CC::FilmBlackClip;
+		S.bOverride_FilmWhiteClip = true;  S.FilmWhiteClip = LA::CC::FilmWhiteClip;
+		const float Sat = P(TEXT("Sat"), LA::CC::Saturation);
+		S.bOverride_ColorSaturation = true; S.ColorSaturation = FVector4(Sat, Sat, Sat, 1.f);
+		const float Con = P(TEXT("Contrast"), LA::CC::Contrast);
+		S.bOverride_ColorContrast = true;   S.ColorContrast = FVector4(Con, Con, Con, 1.f);
+		S.bOverride_ColorGainShadows = true; S.ColorGainShadows = FVector4(LA::CC::ShadowGainR, LA::CC::ShadowGainG, LA::CC::ShadowGainB, 1.f);
+		S.bOverride_ColorSaturationHighlights = true; S.ColorSaturationHighlights = FVector4(LA::CC::HighlightSat, LA::CC::HighlightSat, LA::CC::HighlightSat, 1.f);
+		S.bOverride_BloomIntensity = true; S.BloomIntensity = P(TEXT("Bloom"), LA::CC::BloomIntensity);
+		S.bOverride_BloomThreshold = true; S.BloomThreshold = P(TEXT("BloomTh"), LA::CC::BloomThreshold);
+		S.bOverride_BloomSizeScale = true; S.BloomSizeScale = P(TEXT("BloomSize"), LA::CC::BloomSizeScale);
+		const float T5 = LA::CC::Bloom5Tint, T6 = LA::CC::Bloom6Tint;
+		S.bOverride_Bloom5Tint = true;     S.Bloom5Tint = FLinearColor(T5, T5, T5);
+		S.bOverride_Bloom6Tint = true;     S.Bloom6Tint = FLinearColor(T6, T6, T6);
+		S.bOverride_VignetteIntensity = true; S.VignetteIntensity = P(TEXT("Vignette"), LA::CC::Vignette);
+		S.bOverride_SceneFringeIntensity = true; S.SceneFringeIntensity = LA::CC::Fringe;
+		// 動きのぼけ: 通常 0.3・速さに連れて 0.6 へ（ビット 16 = 挙動が入っているときだけ）
+		S.bOverride_MotionBlurAmount = true;
+		S.MotionBlurAmount = LA::CC::MotionBlur + (On(Motion) ? (LA::CC::MotionBlurTurbo - LA::CC::MotionBlur) * Turbo() : 0.f);
+		// 🔴 反射 = SSR（Lumen は全モードで切ってある = v13 の性能の裁定 r.Lumen.Reflections.Allow 0 → Lumen を選んでも SSR に落ちる）。明示し、粗さの上限を docs/80 §6.4 へ
+		S.bOverride_ReflectionMethod = true; S.ReflectionMethod = EReflectionMethod::ScreenSpace;
+		S.bOverride_ScreenSpaceReflectionMaxRoughness = true; S.ScreenSpaceReflectionMaxRoughness = P(TEXT("SSRRough"), LA::CC::SSRMaxRough);
+		// 🔴 v201 は全モードで SSR の強さを 30 に書く（PRISMFALL の液体の照り返しを消すため）。濡れた床の映り込みは SSR が効く場合もある = CC は 100 へ戻す。
+		//    切ったときは外さない（v201 がこのフレームで先に書いた 30 のまま = L-A の前と同じ）
+		S.bOverride_ScreenSpaceReflectionIntensity = true; S.ScreenSpaceReflectionIntensity = P(TEXT("SSR"), LA::CC::SSRIntensity);
+	}
+	else if (bPost && M == EMode::PF)
+	{
+		// 🔴 F-2 は今の暗さのまま = 露出・トーンカーブ・コントラストは触らない（v201 の値）。色付きの大きなブルーム・彩度・周辺減光・映り込みだけ
+		const float Sat = P(TEXT("PFSat"), LA::PF::Saturation);
+		S.bOverride_ColorSaturation = true; S.ColorSaturation = FVector4(Sat, Sat, Sat, 1.f);
+		if (LA::PF::BloomIntensity >= 0.f) { S.bOverride_BloomIntensity = true; S.BloomIntensity = LA::PF::BloomIntensity; }
+		S.bOverride_BloomSizeScale = true; S.BloomSizeScale = P(TEXT("PFBloomSize"), LA::PF::BloomSizeScale);
+		S.bOverride_Bloom5Tint = true;     S.Bloom5Tint = FLinearColor(LA::PF::Bloom5Tint, LA::PF::Bloom5Tint, LA::PF::Bloom5Tint);
+		S.bOverride_Bloom6Tint = true;     S.Bloom6Tint = FLinearColor(LA::PF::Bloom6Tint, LA::PF::Bloom6Tint, LA::PF::Bloom6Tint);
+		S.bOverride_VignetteIntensity = true; S.VignetteIntensity = LA::PF::Vignette;
+		// L-A の CC だけが持つ項目は外す（モードが変わった世界で残さない）
+		S.bOverride_BloomThreshold = false;
+		S.bOverride_SceneFringeIntensity = false;
+		S.bOverride_MotionBlurAmount = false;
+		S.bOverride_ReflectionMethod = false;
+		S.bOverride_ScreenSpaceReflectionMaxRoughness = false;
+		S.bOverride_FilmBlackClip = false;
+		S.bOverride_FilmWhiteClip = false;
+		S.bOverride_ColorGainShadows = false;
+		S.bOverride_ColorSaturationHighlights = false;
+	}
+	else
+	{
+		// 🔴 切った（または掛けない世界）: L-A だけが持つ項目の上書きを外す。v201 と同じ項目（トーンカーブ・彩度・コントラスト・ブルームの強さ）は、
+		//    v201 がこのフレームで書いた値のまま（v201 は毎フレーム「上書きする / しない」を書く）
+		S.bOverride_BloomThreshold = false;
+		S.bOverride_BloomSizeScale = false;
+		S.bOverride_Bloom5Tint = false;
+		S.bOverride_Bloom6Tint = false;
+		S.bOverride_VignetteIntensity = false;
+		S.bOverride_SceneFringeIntensity = false;
+		S.bOverride_MotionBlurAmount = false;
+		S.bOverride_ReflectionMethod = false;
+		S.bOverride_ScreenSpaceReflectionMaxRoughness = false;
+		S.bOverride_FilmBlackClip = false;
+		S.bOverride_FilmWhiteClip = false;
+		S.bOverride_ColorGainShadows = false;
+		S.bOverride_ColorSaturationHighlights = false;
+	}
+	UTexture* L = bLut ? LutFor(M) : nullptr;
+	S.bOverride_ColorGradingLUT = L != nullptr;
+	S.bOverride_ColorGradingIntensity = L != nullptr;
+	if (L)
+	{
+		S.ColorGradingLUT = L;
+		S.ColorGradingIntensity = P(TEXT("LutI"), M == EMode::CC ? LA::CC::LutIntensity : LA::PF::LutIntensity);
+	}
+}
+
+void XGearLookLA::ApplyCameraPPStandalone(FPostProcessSettings& S, UWorld* W)
+{
+	// v201 と共有する項目（v201 は自機のカメラにしか書かない）= ここでは毎回外してから L-A に書かせる
+	S.bOverride_FilmSlope = false;
+	S.bOverride_FilmToe = false;
+	S.bOverride_FilmShoulder = false;
+	S.bOverride_ColorSaturation = false;
+	S.bOverride_ColorContrast = false;
+	S.bOverride_BloomIntensity = false;
+	S.bOverride_ScreenSpaceReflectionIntensity = false;
+	ApplyCameraPP(S, W);
+}
+
+void XGearLookLA::TickWorld(UWorld* W, float Dt)
+{
+	if (!W) { return; }
+	if (!GXGearLASeq.IsEmpty())
+	{
+		const double NowR = FPlatformTime::Seconds();
+		if (GSeqT0 < 0.0) { GSeqT0 = NowR; }
+		const double El = NowR - GSeqT0 - GXGearLASeqStart;
+		TArray<FString> Vals;
+		static const TCHAR* SeqDelims[] = { TEXT(":"), TEXT(";"), TEXT(","), TEXT(" ") };
+		GXGearLASeq.Replace(TEXT("\""), TEXT("")).ParseIntoArray(Vals, SeqDelims, 4, true);
+		if (El >= 0.0 && Vals.Num() > 0)
+		{
+			const int32 Idx = int32(El / FMath::Max(0.25, double(GXGearLASeqSec)));
+			if (Idx != GSeqIdx)
+			{
+				GSeqIdx = Idx;
+				GXGearLA = FCString::Atoi(*Vals[Idx % Vals.Num()]);
+				UE_LOG(LogTemp, Warning, TEXT("[LA-SEQ] 実秒 %.2f（起動から）→ xgear.LA %d（段 %d）"), NowR - GSeqT0, GXGearLA, Idx);
+			}
+		}
+	}
+	if (GLastBits != Bits() || GLastParam != GXGearLAParam)
+	{
+		GLastBits = Bits();
+		GLastParam = GXGearLAParam;
+		ParseParams();
+		++GGen;
+		GLogAt = FPlatformTime::Seconds() + 0.5;    // 次の数フレームで部品が配られてから読み戻す
+	}
+	if (GLogAt > 0.0 && FPlatformTime::Seconds() >= GLogAt && GLoggedGen != GGen)
+	{
+		GLogAt = -1.0;
+		GLoggedGen = GGen;
+		const EMode M = Mode(W);
+		// 🔴 読み戻し = 自機のカメラの後処理から読む（書いたつもりで終えない）
+		FString Rb = TEXT("カメラ無し");
+		APlayerController* PC = W->GetFirstPlayerController();
+		APawn* Pw = PC ? PC->GetPawn() : nullptr;
+		if (UCameraComponent* Cam = Pw ? Pw->FindComponentByClass<UCameraComponent>() : nullptr)
+		{
+			const FPostProcessSettings& S = Cam->PostProcessSettings;
+			Rb = FString::Printf(TEXT("重み %.2f ｜ 露出 %s%.2f ｜ トーン slope %s%.2f toe %s%.2f shoulder %s%.2f ｜ 彩度 %s%.2f ｜ ブルーム %s%.2f・閾値 %s%.2f・大きさ %s%.1f ｜ 周辺減光 %s%.2f ｜ 反射 %s%d・SSR の粗さの上限 %s%.2f・SSR の強さ %s%.0f ｜ LUT %s（%.2f）"),
+				Cam->PostProcessBlendWeight,
+				S.bOverride_AutoExposureBias ? TEXT("") : TEXT("(既)"), S.AutoExposureBias,
+				S.bOverride_FilmSlope ? TEXT("") : TEXT("(既)"), S.FilmSlope, S.bOverride_FilmToe ? TEXT("") : TEXT("(既)"), S.FilmToe,
+				S.bOverride_FilmShoulder ? TEXT("") : TEXT("(既)"), S.FilmShoulder,
+				S.bOverride_ColorSaturation ? TEXT("") : TEXT("(既)"), S.ColorSaturation.X,
+				S.bOverride_BloomIntensity ? TEXT("") : TEXT("(既)"), S.BloomIntensity, S.bOverride_BloomThreshold ? TEXT("") : TEXT("(既)"), S.BloomThreshold,
+				S.bOverride_BloomSizeScale ? TEXT("") : TEXT("(既)"), S.BloomSizeScale,
+				S.bOverride_VignetteIntensity ? TEXT("") : TEXT("(既)"), S.VignetteIntensity,
+				S.bOverride_ReflectionMethod ? TEXT("") : TEXT("(既)"), int32(S.ReflectionMethod.GetValue()),
+				S.bOverride_ScreenSpaceReflectionMaxRoughness ? TEXT("") : TEXT("(既)"), S.ScreenSpaceReflectionMaxRoughness,
+				S.bOverride_ScreenSpaceReflectionIntensity ? TEXT("") : TEXT("(既)"), S.ScreenSpaceReflectionIntensity,
+				S.bOverride_ColorGradingLUT && S.ColorGradingLUT ? *S.ColorGradingLUT->GetName() : TEXT("無し"), S.ColorGradingIntensity);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[LA] 世代 %d ｜ モード %s ｜ %s ｜ 自機のカメラの後処理（読み戻し）: %s ｜ LUT の資産 %s"),
+		       GGen, ModeName(M), *Describe(), *Rb, LutFor(M) ? TEXT("在る") : TEXT("🔴 無い（content の 19 を回す）"));
+	}
+}

@@ -31,11 +31,13 @@ import crystal_gen as CG  # noqa: E402
 G = K.G
 
 # ---------------------------------------------------------------- R15 の値（c2nb_cand.py で 30 / 35 / 40 / 45m を比べて選んだ = c2nb_numbers.md ①）
-CORE_H = float(os.environ.get("C2NC_CORE_H", "76"))     # 🔴 C-2N-C（Ric 裁定）: 闘技場の床（−5.9）から山の頂まで = 底の幅 76m と同じ
+CORE_H = float(os.environ.get("C2NC_CORE_H", "41.8"))   # 🔴 L-A §0（Ric 2026-11-07「コアが大きすぎる」）: 76m × 0.55 = 41.8m（形は同じ = 一様に縮める）。C-2N-C = 76m
 CORE_RATIO = 1.0          # 底の幅 ÷ 高さ（Ric の指示「底の幅 ≈ 高さ」）
-R_FOOT = 38.0             # 🔴 コアの足元の半径（足元の径 ÷ 外環の外縁 440.8m ≈ 17% = Ric の裁定。20% = r 44 は制圧エリアの環が 6m になる）
+R_FOOT = 20.9             # 🔴 L-A §0: 38m × 0.55（足元の径 ÷ 外環の外縁 440.8m = 9.5%）。決め方 = 外環の 4 点から状態が読める（最寄りの正答 ≥ 90%）
+                          #    かつ写る大きさ ≥ C-2N-B の最小 0.43% を満たす一番小さい縮尺（tools/look/la_core_sweep.py・REPORT_LA §0）。C-2N-C = 38m（17.2%）
 COVER_R = 44.0            # 広場の低い遮蔽の中心の半径（環の中ほど・口と口の間）
-ZONE_W = 12.0              # 制圧エリアの環の幅（C-2N = r 7〜20 の 13m に近い値）
+ZONE_W = 12.0              # 制圧エリアの環の幅（C-2N = r 7〜20 の 13m に近い値）= C-2N-C まで。🔴 L-A §0 から外の縁は ZONE_R_OUT で固定（幅 = 50 − R_FOOT）
+ZONE_R_OUT = 50.0          # 🔴 L-A §0: 制圧エリアの外の縁 = 闘技場の半径 50m（Ric「闘技場の半径 50m・坂・中環・外環は変えない」= 経路の終点も不変）
 COVER_OFF = 10.0           # 広場の低い遮蔽の中心 = 制圧エリアの外の縁 + 10m
 RANGE = 66.0               # 射程（射線の届く半径 = 制圧エリアの縁 + 66m = 規則 ① の半径）
 PZ, ZP = -6.0, 0.10        # 闘技場（N2）の高さ・描き分けの差
@@ -406,7 +408,7 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
     z0 = Z_ARENA + DAIS_STEP
     cm = core_mountain(B, z0, core_h, CORE_RATIO)
     r_in = R_FOOT                                          # 台の縁 = コアの足元 = 制圧エリアの内の縁（結晶は台の内 = [C2NC-CORE]）
-    r_out = r_in + ZONE_W
+    r_out = ZONE_R_OUT                                     # 🔴 L-A §0: 外の縁は固定（コアを縮めた分だけ内の縁が内へ = 制圧エリアが広がる）
     r_cov = COVER_R
     reach = r_out + RANGE
     B.facts = ("青の拠点 = 南（手前・6 時）・赤の拠点 = 北（奥・0 時）・太陽 = 西（9 時・仰角 32°）・コア広場は 6m 沈んだ闘技場（8 本の口が坂）・"
@@ -652,7 +654,7 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
                 ("サブ拠点 東", (108, 0, 3)), ("中継", (0, -108, 3)), ("衛星（資源）", (sx_, sy_, 3)),
                 ("外環（走れる）", (0.0, -215.0, 3.0)), ("西の門", (-215.0, 0.0, 3.0)), ("東の門", (215.0, 0.0, 3.0)),
                 ("制圧エリア", (0.0, -(r_in + r_out) / 2.0, Z_ARENA + 2.0)), ("水道橋の環", (-78.0, 0.0, 13))]
-    B.c2nb = {"core_h": core_h, "core": cm, "r_in": r_in, "r_out": r_out, "r_cov": r_cov, "reach": reach, "zone_w": ZONE_W,
+    B.c2nb = {"core_h": core_h, "core": cm, "r_in": r_in, "r_out": r_out, "r_cov": r_cov, "reach": reach, "zone_w": r_out - r_in,
               "z_arena": Z_ARENA, "ringA": ringA, "ringB": ringB, "state": state, "mark_mode": mark_mode,
               "n_outer_arch": n_outer_arch, "zone_area_formula": math.pi * (r_out ** 2 - r_in ** 2),
               "parapet": {"a0": pa0, "a1": pa1, "n": n_par, "L": L_par, "frac": par_frac, "len_total": n_par * L_par},

@@ -67,12 +67,15 @@ F2_CONTENT = ["02_import_ai_assets.py", "10_build_f2.py", "11_reimport_gears.py"
               "15_build_vertex_emissive.py",
               # 🔴 v201 ③ / docs/13 §26.5: 材質の roughness の床（MPC + マスター材へ Lerp + glTF の親の張り替え）。
               #   10 / 11 / 12 の後に置く（挟む相手がそろってから）
-              "16_build_look_roughness.py"]
+              "16_build_look_roughness.py",
+              # 🔴 L-A ビット 2（docs/80 §6.3）: LUT の取り込み（CC と共通の資産 /Game/XGear/Look）
+              "19_build_look_la.py"]
 # 🔴 C-2: CORE CONQUEST の盤面（docs/78・REPORT_C1 §3）。--field cc のときだけ。PRISMFALL の列（F2 / F1）には足さない。
 #   02 = 機体（CC_<ROLE>_01）と RELIC_01 の取込 / 17 = 盤面の生成（Warden・Mob を置かない・GameMode = XGearCCGameMode）。
 #   17 の入力は tools/cc_layout.py --emit の生成物（data/cc_*.build.json）= content の前に必ず作り直す（下）。
 CC_MAP = "/Game/XGear/Maps/XGear_CC_BasinA"
-CC_CONTENT = ["02_import_ai_assets.py", "17_build_cc_basin.py", "18_build_cc_kit.py"]   # C-2N-B: 18 = 設計の道具の盤面
+CC_CONTENT = ["02_import_ai_assets.py", "17_build_cc_basin.py", "18_build_cc_kit.py",   # C-2N-B: 18 = 設計の道具の盤面
+              "19_build_look_la.py"]   # L-A ビット 2: LUT（PRISMFALL の列と共通）
 #            F-2（docs/25）+ v10.2 機体再取込 + v11 Guardian モーション
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 SHOT_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
@@ -817,6 +820,19 @@ def main():
              f"-ExecCmds={exec_cmds}"],
             timeout=a.lookdev_sec + 480, tag="lookdev", step_no="6/6")
         shots = sorted(glob.glob(os.path.join(SHOT_DIR, "*.png")))
+        # 🔴 L-A（2026-11-07）で踏んだ silent pass: lookdev の途中で UE が落ちた（ACCESS_VIOLATION）のに
+        #    「OK lookdev 完了 スクショ 125 枚」と出た = 落ちる前の枚だけで計器が回り、後半の框が欠けたことに気づけない。
+        #    無人スモークと同じく Critical error を見る（lookdev の標準出力は空 = UE のログ本体を読む・このランのログであることを mtime で確かめる）
+        _lt = text
+        try:
+            if os.path.getmtime(UE_LOG) >= time.time() - dur - 5.0:
+                with open(UE_LOG, encoding="utf-8", errors="replace") as _fh:
+                    _lt = _lt + _fh.read()
+        except OSError:
+            pass
+        if "=== Critical error:" in _lt:
+            fail_with_log("6/6", "lookdev（Critical error = UE が落ちた。枚は落ちる前の %d 枚だけ = 後半の框が欠ける。"
+                                 "Saved/Crashes の CrashContext のコールスタックを見よ）" % len(shots), _lt[-20000:])
         if not shots:
             fail_with_log("6/6", "lookdev（スクショ 0 枚 — RHI/ShotSec を確認）", text)
         # 🔴 C-2: 解像度は「引数に書いた」ではなく、撮れた枚の実寸で確かめる。違えば落とす（黙って別の解像度で測らない）

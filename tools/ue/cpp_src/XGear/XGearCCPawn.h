@@ -8,6 +8,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
+#include "XGearLATrail.h"
 #include "XGearCCPawn.generated.h"
 
 class UBoxComponent;
@@ -94,6 +95,15 @@ private:
 	float GearRetryT = 0.f;        // 資産の形が見つかるまで再試行する（資産の登録簿が起動直後は答えない）
 	int32 GearRetryLeft = 20;
 	void TickSlopeStats(float Dt);
+	// L-A ビット 16（docs/80 §8）: 見た目だけの挙動（当たりの箱・カメラの基底は不変）
+	float LARollDeg = 0.f, LAPitchDeg = 0.f, LAPrevFwd = 0.f, LAAccel = 0.f, LAClock = 0.f;
+	bool bLAMotionWas = false;
+	float LAGlowMul() const;
+	// L-A ビット 32（docs/80 §9）: 光の尾 2 本（エンジン = 左右）+ 床の筋。色 = チーム色（ApplyTeamLook が書く）
+	FXGearLATrail LATrailL, LATrailR, LAStreak;
+	FLinearColor LATeamCol = FLinearColor::White;
+	bool bLATrailInit = false;
+	float LATrailLogT = 0.f;
 	float StallT = 0.f;
 	bool bInStall = false;
 	bool bFell = false;

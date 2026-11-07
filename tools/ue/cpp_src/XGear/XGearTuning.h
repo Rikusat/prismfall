@@ -2615,6 +2615,119 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	constexpr float EXEC_FlashSec      = 1.2f;
 	constexpr float EXEC_ColumnHM      = 60.f;   // 白・太・短時間（turf の自機色・細い定常柱と差別化）
 	constexpr float EXEC_ColumnSec     = 3.0f;
+
+	// ════════════════════════════════════════════════════════════════════════════
+	// 🔴 L-A（docs/80 = X-GEAR 憲法・参照動画の見え）+ Ric 裁定 2026-11-07「夕暮れ」（docs/80 §13.5）
+	//   一斉適用（docs/80 §4）: 部品ごとに xgear.LA のビット（1 後処理 / 2 LUT / 4 床 / 8 材 / 16 挙動 / 32 VFX / 64 遠景と霧 / 128 空と太陽 / 256 コア）。
+	//   🔴 ビットを切る = その部品の上書きをしない = L-A の前の見え（戻す = xgear.LA 0）。値はモード別（CC = 盤面 B〔キットの盤面〕/ PF = PRISMFALL）。
+	//   盤面 A（XGear_CC_BasinA）には掛けない（本版の対象 = 盤面 B と F-2）。PRISMFALL の TITLE（凍結 §24）には掛けない。
+	//   値 = docs/80 の推定から（微調整の往復はしない = Ric）。参照動画の実測（la_metrics）で「主色」は 210〜270°（青〜藍）に置き換えた。
+	// ════════════════════════════════════════════════════════════════════════════
+	namespace LA
+	{
+		constexpr int32 DefaultBits = 511;          // 全部
+		namespace CC
+		{
+			// ── ビット 1 後処理（docs/80 §6）。露出は建てた値（18 = 手動 −1.4）に足す段数。夕暮れの太陽で測って決める
+			constexpr float ExpEVDelta       = 0.f;
+			constexpr float FilmSlope        = 0.84f;   // 0.80〜0.88
+			constexpr float FilmToe          = 0.50f;   // 0.50〜0.60（🔴 確認部屋で暗い 10% を潰さない = 浅い側）
+			constexpr float FilmShoulder     = 0.26f;   // 0.20〜0.30 = 明部を白に飛ばさず色を残す
+			constexpr float FilmBlackClip    = 0.f;
+			constexpr float FilmWhiteClip    = 0.04f;
+			constexpr float Saturation       = 1.22f;   // 1.15〜1.30
+			constexpr float Contrast         = 1.08f;   // 1.05〜1.15
+			constexpr float ShadowGainR = 0.95f, ShadowGainG = 0.98f, ShadowGainB = 1.07f;   // 影を藍へ（Shadows の色温度を寒色へ）
+			constexpr float HighlightSat     = 1.05f;   // 明部の彩度を保つ（≥ 1）
+			constexpr float BloomIntensity   = 2.0f;    // 1.5〜3.0
+			constexpr float BloomThreshold   = 0.8f;    // 0.5〜1.0 = 発光だけが広がる
+			constexpr float BloomSizeScale   = 6.0f;    // 既定 4 = 大きく柔らかく
+			constexpr float Bloom5Tint       = 0.55f;   // 大きい段を強める（既定 0.0961 × 4 程度）
+			constexpr float Bloom6Tint       = 0.40f;
+			constexpr float Vignette         = 0.25f;   // docs/80 0.3〜0.4 → 0.25（🔴 ラン 2: 周辺減光は画面の端 = 暗い 10% を下げる。0.35 → 0.25 で暗い東の p10 +1.7 = ラン 4 c1 / c2）
+			constexpr float Fringe           = 0.08f;   // 色収差 0〜0.15（画面端）
+			constexpr float MotionBlur       = 0.30f;   // 通常 0.3（加速時の 0.6 はビット 16）
+			constexpr float SSRMaxRough      = 0.60f;   // SSR が映す粗さの上限（UE 既定 0.6・docs/80 §6.4 ≥ 0.35）。Lumen は全モードで切ってある = 反射は SSR
+			constexpr float SSRIntensity     = 100.f;   // v201 の 30 を CC では 100 へ（docs/80 §6.4 Quality 100）
+			// ── ビット 2 LUT（色の最後の仕上げ）。資産 = /Game/XGear/Look/T_LA_LUT_CC（data/look/LUT_CC_v1.png）
+			constexpr float LutIntensity     = 0.8f;    // 0.6〜1.0
+			// ── ビット 128 空と太陽（夕暮れ）: 9 時の方位のまま仰角を下げる。🔴 陣営の明るさの差 ±3%・逆光なし・暗い東の p10 ≥ 37 を測ってから決める
+			//   逆光なし（C-2N ③「どちらの陣営の走行方向にも太陽が画面に入らない」）= 仰角 > 画面の上端（ピッチ −8°・水平 88° で +20.5°・揺れ 0.5°）。
+			//   全経路 + 周回（両向き）で数えた（la/sun_route.py）: 22° まで 0% / 20° 以下は青・赤とも 16.8%（公平だが逆光あり）。
+			constexpr float SunElevationDeg  = 22.f;    // 建てた値 32°
+			constexpr float SunColorR = 1.0f, SunColorG = 0.64f, SunColorB = 0.42f;   // 線形（低い太陽の暖かい光・建てた値 1.0,0.82,0.73）
+			constexpr float SunLuxMul        = 1.0f;    // 建てた値（10 lx）× これ
+			constexpr float SkyLightMul      = 1.6f;    // 建てた値（2.5）× これ = 見える空を暗くした分の環境光を地面へ返す（ラン 5a c5）
+			constexpr float SkyExpEV         = 0.85f;   // 夕暮れの太陽の露出の補い（段・建てた値 −1.4 に足す）。🔴 ラン 2: 0 → 暗い東の p10 27・0.5 → 34・0.8 → 37.7 / 36.9
+			constexpr float SkyTintR = 0.92f, SkyTintG = 0.86f, SkyTintB = 1.10f;    // 空の明るさ（建てた値 1.7 の灰色）× これ = 菫へ寄せる（東へ向かって暗い藍）
+			constexpr float SkyLumMul        = 0.45f;   // 見える空の明るさ × これ（夕暮れ = 暗く）。下げると空の光のキャプチャも暗くなる = SkyLightMul で地面を保つ。
+			                                            // 🔴 決め方（ラン 5a の前に決めた規則）= 暗い東 d3m / d3mR の p10 ≥ 37 を保つ一番暗い空: c4 0.7 → p10 41.6 / 40.7・c5 0.45 → 42.4 / 41.5 = c5
+			constexpr float MieScaleMul      = 2.0f;    // ミー散乱（靄）× これ = 西の低い太陽のまわりの暖かい暈を広げる
+			constexpr float MieAnisotropy    = 0.85f;   // 前方の山の鋭さ（建てた値 = UE 既定 0.8）
+			constexpr float MieTintR = 0.66f, MieTintG = 0.56f, MieTintB = 0.46f;    // ミー散乱の色（UE 既定 0.577 の灰色 → 暖色）
+			// ── ビット 64 遠景と霧: 菫の靄・遠いほど明るい（docs/80 §10）+ 太陽の側（西）の暖かい散乱
+			constexpr float FogDensityMul    = 1.5f;
+			constexpr float FogColorR = 0.62f, FogColorG = 0.50f, FogColorB = 0.95f;  // 線形（菫・輝度 0.56 = 建てた値 0.6,0.57,0.8 の 0.59 と同じ = 明るい霧の中に暗い形 = docs/80 §10）。
+			                                                                          // 🔴 ラン 1: 輝度 0.39 の暗い霧は暗い東の p10 を −4 下げた（遠くを持ち上げていた靄が暗くなった）
+			constexpr float FogDirR = 0.90f, FogDirG = 0.55f, FogDirB = 0.32f;        // 太陽の方の散乱（線形・暖色）
+			constexpr float FogDirExponent   = 6.f;
+			constexpr float FogStartM        = -1.f;    // -1 = 建てた値（80m）のまま = 近景は霧を掛けない
+			// ── ビット 256 コア: 見せ方（0 = 不透明 + 縁 + 内側の光 = 案 b / 1 = 本物の半透明 = 案 a′）。xgear.CCCoreLook が既定（-1）のときだけ効く
+			constexpr int32 CoreLook         = 0;   // 🔴 ラン 5a: (a′) 半透明は白飛び 36〜65%（目安 ≤ 20%）= 白い塊 → (b) を作り直す（下の 3 つ）
+			constexpr float CoreBodyK        = 0.5f;  // 面の土台（一様に光る分）× これ = 面の明暗を深く（暗い面が透けて見える芯を引き立てる）
+			constexpr float CoreRimK         = 1.3f;  // 縁の光（フレネル）× これ
+			constexpr float CoreHeartK       = 1.35f; // 芯の光の柱 × これ = 内側から光る
+			// ── ビット 16 挙動（docs/80 §8・見た目だけ = 当たりの箱・カメラの基底は不変）。🔴 画角は広げない（夕暮れの太陽 22° と画面の上端 +20.5° の余白 1.5° = 広げると逆光）
+			constexpr float MotionBlurTurbo  = 0.6f;    // 速さの割合 1 で 0.6（通常 0.3）
+			constexpr float MotionLagSec     = 0.2f;    // 傾き・機首の遅れ（0.15〜0.25s）
+			constexpr float RollPerYawRate   = 0.22f;   // 旋回の角速度 °/s × これ = 傾き °（右へ曲がる = 右へ傾く）
+			constexpr float RollMaxDeg       = 22.f;    // 20〜30°
+			constexpr float PitchPerAccel    = 1.0f;    // 加速度 m/s² × これ = 機首 °（加速 = 沈む）
+			constexpr float PitchAccelMaxDeg = 5.f;     // 加速で −3〜−6°
+			constexpr float PitchDecelMaxDeg = 3.f;     // 減速で +3°
+			constexpr float BobAmpM          = 0.045f;  // 上下の揺れ 0.03〜0.06m
+			constexpr float BobSpeedDamp     = 0.6f;    // 速さの割合 1 で振幅 × (1 − これ)
+			constexpr float BobHz            = 1.5f;    // 1.2〜1.8Hz
+			constexpr float ShakeDeg         = 0.5f;    // カメラの微小な揺れ（4〜8Hz・速さの割合 0.6 → 1 で 0 → これ）
+			constexpr float EngineGlowIdle   = 0.8f;    // 足元の灯（エンジンの光）: スロットル 0 で × これ
+			constexpr float EngineGlowFull   = 1.3f;    //   スロットル 1 で × これ
+			// ── ビット 32 VFX（docs/80 §9・§2 で法は解除済み）: 光の尾（エンジン = 左右 2 本）+ 床の筋。色 = チーム色
+			constexpr float TrailLifeSec     = 0.4f;    // 尾の長さ = 速さ × 0.4s（0.3〜0.5s）
+			constexpr float TrailWidthM      = 0.22f;
+			constexpr float TrailHeightM     = 0.55f;   // 床から
+			constexpr float TrailSideK       = 0.30f;   // 左右のずれ = 船幅 × これ
+			constexpr float TrailEmis        = 6.f;
+			constexpr float TrailAlpha       = 0.85f;
+			constexpr float TrailMinSpeed    = 3.f;     // m/s（止まっている機体に尾は無い）
+			constexpr float StreakLifeSec    = 0.5f;
+			constexpr float StreakWidthK     = 0.45f;   // 床の筋の幅 = 船幅 × これ
+			constexpr float StreakEmis       = 2.5f;
+			constexpr float StreakAlpha      = 0.55f;
+		}
+		namespace PF
+		{
+			// 🔴 PRISMFALL の F-2 は今の暗さのまま（Ric 2026-11-07）= 露出・トーンカーブは v201 のまま。仕組み（色付きの大きなブルーム・主色・映り込み・LUT）だけ
+			constexpr float Saturation       = 1.12f;
+			constexpr float BloomIntensity   = -1.f;    // -1 = 建てた値のまま（強さは変えず、大きさと色だけ）
+			constexpr float BloomSizeScale   = 5.5f;
+			constexpr float Bloom5Tint       = 0.45f;
+			constexpr float Bloom6Tint       = 0.30f;
+			constexpr float Vignette         = 0.25f;
+			constexpr float LutIntensity     = 0.6f;
+			// ビット 32 VFX（PRISMFALL の値）: 回転体の機体 = 進む向きの後ろに光の尾 1 本 + 床の筋。控えめ（自機の光の言語 = 前照灯・識別色を食わない）
+			constexpr float TrailLifeSec     = 0.35f;
+			constexpr float TrailWidthM      = 0.16f;
+			constexpr float TrailHeightM     = 0.30f;
+			constexpr float TrailBackM       = 0.55f;
+			constexpr float TrailEmis        = 3.f;
+			constexpr float TrailAlpha       = 0.7f;
+			constexpr float TrailMinSpeed    = 4.f;
+			constexpr float StreakLifeSec    = 0.45f;
+			constexpr float StreakWidthM     = 0.7f;
+			constexpr float StreakEmis       = 1.6f;
+			constexpr float StreakAlpha      = 0.45f;
+		}
+	}
 }
 
 // 🔴 v73 / docs/62 §3「冠持ち（CROWNBEARER）」の CFG（全数値は控えめから）

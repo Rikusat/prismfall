@@ -9,9 +9,9 @@ param | board_label | 盤面 B（ハロー・ベイスン・結晶 C-2N-C）
 param | design | tools/c2n/designer/design_c2nc.py
 param | team_mirror | y
 param | zone_r | 50
-param | zone_r_in | 38
-param | spire_r | 38
-param | spire_h | 76
+param | zone_r_in | 20.9
+param | spire_r | 20.9
+param | spire_h | 41.8
 param | plaza_r | 50
 param | bounds | -233.0,-222.0,233.0,222.0
 param | fall_z | -10

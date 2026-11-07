@@ -78,6 +78,8 @@ INPUTS = {
     "17_build_cc_basin.py": ["data/cc_*.build.json"],
     # 🔴 C-2N-B: 設計の道具の形をそのまま建てる盤面（builder = kit）。入力 = 建材の JSON（設計の内容ハッシュを持つ）とスクリプト自身
     "18_build_cc_kit.py": ["data/cc_*.build.json", "tools/ue/18_build_cc_kit.py"],
+    # 🔴 L-A ビット 2: LUT の取り込み（入力 = LUT の表とスクリプト自身）
+    "19_build_look_la.py": ["data/look/LUT_*.png", "tools/ue/19_build_look_la.py"],
     # ready の前段（UE を使わない工程）
     "motion_conform": ["assets/ai_processed/guardian_motions/*.glb",
                        "assets/ai_processed/pe_active_motions/*.glb"],
@@ -132,6 +134,8 @@ ARTIFACTS = {
     "17_build_cc_basin.py": ["Maps/XGear_CC_*.umap", "CC/**/*.uasset", "Data/cc_gears.gen.txt"],
     # 🔴 C-2N-B: 設計の道具の盤面（マップ名は XGear_CCK_* = 17 の XGear_CC_* と重ならない）
     "18_build_cc_kit.py": ["Maps/XGear_CCK_*.umap", "CC/Kit/**/*.uasset", "CC/KitMaterials/*.uasset"],
+    # 🔴 L-A ビット 2: LUT（/Game/XGear/Look）
+    "19_build_look_la.py": ["Look/*.uasset"],
     # motion_conform の成果物は Content ではなく Saved/motion_conform（root を呼び出し側が渡す）
     "motion_conform": ["*.glb"],
 }

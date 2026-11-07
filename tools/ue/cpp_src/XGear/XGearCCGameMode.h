@@ -77,6 +77,7 @@ public:
 	static float MapYawToWorld(float YawDeg) { return -YawDeg; }
 
 	AXGearCCPawn* PlayerPawn() const;
+	bool IsKitBoard() const;          // 新盤面（param builder kit）= L-A（docs/80）を掛ける盤面。盤面 A には掛けない
 	void RefreshLooks();              // チーム色の候補が変わった → 灯と機体へ配る
 
 protected:
@@ -124,10 +125,18 @@ private:
 	int32 LastKitParts = -999;          // xgear.CCKitParts（新盤面の部品の見え）
 	FString LastKitMark = TEXT("<init>");   // xgear.CCKitMark（類を印の材へ）
 	int32 LastMarkState = -999, LastKitSDF = -999;   // xgear.CCMarkState / CCKitSDF
+	int32 LastLAGenMats = -1;                        // L-A: xgear.LA / LAParam の世代（変わったら材を配り直す）
+	float LastCoreScale = -999.f;                    // L-A §0: xgear.CCCoreScale（測る口）
+	int32 LastKitGeom = -999;                        // L-A §3: xgear.CCKitGeom（ジオメトリ表示の枚）
+	UPROPERTY(Transient) TMap<FString, TObjectPtr<class UMaterialInstanceDynamic>> GeomMIDs;
+	void ApplyCoreScale();
 	void ApplyKitMaterials();
 	TMap<TObjectPtr<UStaticMeshComponent>, bool> KitSdfOrig;
 	TMap<TObjectPtr<AActor>, bool> KitBuiltHidden;   // 大気・空の雲の建てた隠れ（xgear.CCKitAtmos -1 = これに戻す）
 	TMap<TObjectPtr<UStaticMeshComponent>, TArray<TObjectPtr<UMaterialInterface>>> KitMarkOrig;
+	// 🔴 L-A で見つけた落ち方（ラン 1 = 框 23 で ACCESS_VIOLATION 0x0）: KitMarkOrig は UPROPERTY でない = 印の材へ差し替えた間に元の材が GC で回収され、
+	//    戻すときにぶら下がりを踏んだ（C-2N-B からの潜在不具合・ランが長くなって表に出た）→ 元の材をここで GC から守る
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInterface>> KitOrigKeep;
 	// C-2N-C: コアの材（基の材 = 不透明 (b) / 半透明 (a)）ごとの動的な材 = 材のスカラ State に xgear.CCMarkState を書く（GC から守る = UPROPERTY）
 	UPROPERTY(Transient) TMap<TObjectPtr<UMaterialInterface>, TObjectPtr<class UMaterialInstanceDynamic>> CoreMIDs;
 	int32 LastCoreLook = -999;          // xgear.CCCoreLook（0 不透明 + 縁 + 内側の光 / 1 本物の半透明）
@@ -135,6 +144,10 @@ private:
 	bool bKitBuiltRead = false;
 	float BuiltSunLux = -1.f, BuiltSkyInt = -1.f, BuiltFogDensity = -1.f, BuiltEV = -99.f, BuiltEmisK = -1.f, BuiltSkyLum = -1.f;
 	FLinearColor BuiltSunColor = FLinearColor::White;
+	// L-A（docs/80 §13.5 夕暮れ）: 建てた値（最初に読んだ値）= ビットを切ったときの戻す先
+	FRotator BuiltSunRot = FRotator::ZeroRotator;
+	float BuiltMieScale = -1.f, BuiltMieAniso = -1.f, BuiltFogStart = -1.f, BuiltFogDirExp = -1.f, BuiltFogDirStart = -1.f;
+	FLinearColor BuiltMieColor = FLinearColor::White, BuiltFogInscat = FLinearColor::White, BuiltFogDirLum = FLinearColor::Black;
 	float LastLampSpec = -999.f, LastSiteSpec = -999.f, LastCoreSpec = -999.f;
 	void ApplyLightSpecs(const TCHAR* Why);   // C-2R 提案 1: 道標・サブ拠点・コアの灯の SpecularScale を配り、部品から読み戻して [CC-LIGHTS] に印字
 	float LampSpec() const;
@@ -185,6 +198,7 @@ private:
 	void TickKeyRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn& S0);
 	// ---- 框の撮影（段 8・C-2R）----
 	void TickFrameRig(float Dt, AXGearCCPawn* P);
+	int32 ShotPendingFrames = -1;      // 🔴 L-A: 撮影を要求した後、撮れたのを確かめるまで状態を切り替えない（-1 = 待っていない）
 	int32 FrameAbIdx = 0;              // 同じランの中の A/B（xgear.CCFrameAB）: 框 1 枚につき A → B → A の何枚目か
 	int32 FrameIdx = 0;
 	UPROPERTY() TObjectPtr<class ACameraActor> FrameCam;
