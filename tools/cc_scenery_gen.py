@@ -74,9 +74,10 @@ class Mesh:
         self.P = []      # 頂点（盤面の座標 m）
         self.N = []      # 法線
         self.I = []      # 三角形（反時計回り = 外向き）
+        self.C = []      # 🔴 C-2N-C: 頂点の色（任意 = 使ったメッシュだけ COLOR_0 を書く・使わないメッシュの glb は変わらない）
 
-    def tri_flat(self, a, b, c):
-        """面ごとの法線（角張った見え = 岩・結晶）"""
+    def tri_flat(self, a, b, c, cols=None):
+        """面ごとの法線（角張った見え = 岩・結晶）。cols = 3 頂点の色 (r, g, b, a)（任意。結晶の根元 → 先端の段 = docs/80 §7.3）"""
         ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
         vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
         nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
@@ -88,6 +89,12 @@ class Mesh:
         self.P += [a, b, c]
         self.N += [n, n, n]
         self.I += [k, k + 1, k + 2]
+        if cols is not None:
+            if not self.C and k > 0:
+                self.C += [(1.0, 1.0, 1.0, 1.0)] * k      # 先に色なしで足した頂点を白で埋める
+            self.C += [tuple(cc) for cc in cols]
+        elif self.C:
+            self.C += [(1.0, 1.0, 1.0, 1.0)] * 3
 
     def quad_flat(self, a, b, c, d):
         self.tri_flat(a, b, c)
@@ -106,7 +113,12 @@ class Mesh:
         return (min(xs), max(xs), min(ys), max(ys), min(zs), max(zs))
 
     def write_glb(self, path):
-        """glTF 2.0 バイナリ。POSITION・NORMAL・indices（uint32）だけ。座標 = (x, z, −y)"""
+        """glTF 2.0 バイナリ。POSITION・NORMAL・indices（uint32）だけ。座標 = (x, z, −y)。
+           頂点の色を使ったメッシュだけ COLOR_0（VEC4 float）を足す（使わないメッシュは従来と同じバイト列）"""
+        if self.C:
+            if len(self.C) != len(self.P):
+                raise ValueError("🔴 %s: 頂点の色 %d と頂点 %d の数が合わない（tri_flat を通さずに頂点を足した所がある）" % (self.name, len(self.C), len(self.P)))
+            return self._write_glb_color(path)
         pos = [(p[0], p[2], -p[1]) for p in self.P]
         nrm = [(n[0], n[2], -n[1]) for n in self.N]
         nv = len(pos)
@@ -138,6 +150,44 @@ class Mesh:
             fh.write(struct.pack("<I4s", len(jb), b"JSON") + jb)
             fh.write(struct.pack("<I4s", len(buf), b"BIN\0") + buf)
         return {"path": path, "verts": nv, "tris": len(self.I) // 3, "bounds_map": [round(v, 2) for v in self.bounds()]}
+
+    def _write_glb_color(self, path):
+        """write_glb + COLOR_0（C-2N-C）"""
+        pos = [(p[0], p[2], -p[1]) for p in self.P]
+        nrm = [(n[0], n[2], -n[1]) for n in self.N]
+        nv = len(pos)
+        bp = b"".join(struct.pack("<3f", *v) for v in pos)
+        bn = b"".join(struct.pack("<3f", *v) for v in nrm)
+        bc = b"".join(struct.pack("<4f", *v) for v in self.C)
+        bi = struct.pack("<%dI" % len(self.I), *self.I)
+        mn = [min(v[i] for v in pos) for i in range(3)]
+        mx = [max(v[i] for v in pos) for i in range(3)]
+        buf = bp + bn + bc + bi
+        o1, o2, o3 = len(bp), len(bp) + len(bn), len(bp) + len(bn) + len(bc)
+        js = {
+            "asset": {"version": "2.0", "generator": "tools/cc_scenery_gen.py（C-2N-C・頂点の色つき）"},
+            "scene": 0, "scenes": [{"nodes": [0]}],
+            "nodes": [{"mesh": 0, "name": self.name}],
+            "meshes": [{"name": self.name, "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "COLOR_0": 2}, "indices": 3}]}],
+            "buffers": [{"byteLength": len(buf)}],
+            "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": len(bp), "target": 34962},
+                            {"buffer": 0, "byteOffset": o1, "byteLength": len(bn), "target": 34962},
+                            {"buffer": 0, "byteOffset": o2, "byteLength": len(bc), "target": 34962},
+                            {"buffer": 0, "byteOffset": o3, "byteLength": len(bi), "target": 34963}],
+            "accessors": [{"bufferView": 0, "componentType": 5126, "count": nv, "type": "VEC3", "min": mn, "max": mx},
+                          {"bufferView": 1, "componentType": 5126, "count": nv, "type": "VEC3"},
+                          {"bufferView": 2, "componentType": 5126, "count": nv, "type": "VEC4"},
+                          {"bufferView": 3, "componentType": 5125, "count": len(self.I), "type": "SCALAR"}],
+        }
+        jb = json.dumps(js, ensure_ascii=False).encode("utf-8")
+        jb += b" " * ((4 - len(jb) % 4) % 4)
+        buf += b"\0" * ((4 - len(buf) % 4) % 4)
+        total = 12 + 8 + len(jb) + 8 + len(buf)
+        with open(path, "wb") as fh:
+            fh.write(struct.pack("<4sII", b"glTF", 2, total))
+            fh.write(struct.pack("<I4s", len(jb), b"JSON") + jb)
+            fh.write(struct.pack("<I4s", len(buf), b"BIN\0") + buf)
+        return {"path": path, "verts": nv, "tris": len(self.I) // 3, "bounds_map": [round(v, 2) for v in self.bounds()], "colors": len(self.C)}
 
 
 # ---------------------------------------------------------------- 形

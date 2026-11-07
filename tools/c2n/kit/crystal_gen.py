@@ -66,11 +66,21 @@ def crystal(m, base, axis, length, r0, rng, taper=None, tip=None, irregular=0.22
     else:
         off1, off2 = rng.r(-0.18, 0.18) * r0, rng.r(-0.18, 0.18) * r0
     apex = tuple(base[i] + ax[i] * length + off1 * e1[i] + off2 * e2[i] for i in range(3))
+    # 頂点の色 = 根元 → 先端の段（0 = 根元 / 先細りの始まり = 1 − tip / 1 = 先端）= 材が「下が暗く上が明るい」を作る（docs/80 §7.3）
+    c_lo, c_hi, c_ap = (0.0, 0.0, 0.0, 1.0), (1.0 - tip,) * 3 + (1.0,), (1.0, 1.0, 1.0, 1.0)
     for k in range(sides):
         k2 = (k + 1) % sides
-        m.quad_flat(lo[k], lo[k2], hi[k2], hi[k])
-        m.tri_flat(hi[k], hi[k2], apex)
+        m.tri_flat(lo[k], lo[k2], hi[k2], cols=(c_lo, c_lo, c_hi))      # = quad_flat(lo[k], lo[k2], hi[k2], hi[k]) の 2 枚
+        m.tri_flat(lo[k], hi[k2], hi[k], cols=(c_lo, c_hi, c_hi))
+        m.tri_flat(hi[k], hi[k2], apex, cols=(c_hi, c_hi, c_ap))
     return apex[2]
+
+
+def _tri_cols(src, t):
+    """src の三角形 t（I の先頭の添字）の 3 頂点の色（色の無いメッシュなら None）"""
+    if not src.C:
+        return None
+    return tuple(src.C[src.I[t + q]] for q in range(3))
 
 
 def cluster(m, x, y, z, size, rng, opening=1.0, density=1.0, tilt_max=None):
@@ -94,21 +104,25 @@ def cluster(m, x, y, z, size, rng, opening=1.0, density=1.0, tilt_max=None):
         a = a0 + 2.0 * math.pi * i / nL + rng.r(-0.6, 0.6)
         d = 0.0 if i == 0 else size * rng.r(0.05, 0.15)
         L = size * (rng.r(0.9, 1.0) if i == 0 else rng.r(0.62, 0.85))
-        put(d, a, L, L * rng.r(0.085, 0.13), (rng.r(0.0, 7.0) if i == 0 else rng.r(6.0, 15.0)) * opening * tm, rng.r(-20, 20))
+        put(d, a, L, L * rng.r(0.08, 0.16), (rng.r(0.0, 7.0) if i == 0 else rng.r(6.0, 15.0)) * opening * tm, rng.r(-20, 20))
+    # 🔴 C-2N-C の 1 回目の框: 小 = 群れの径の 0.62 まで散って大きく傾き「草の上の棒」に見えた（v3 = 根元に密集）→ 根元へ寄せた
+    #    （中 0.42 → 0.34・小 0.12〜0.62 → 0.10〜0.44・小の傾き 22〜62° → 20〜52°）
+    #    🔴 2 回目の框: v3 の結晶は太い（幅 ÷ 長さ ≈ 0.25〜0.35）→ 太さの幅を広げた（半径 ÷ 長さ: 大 0.085〜0.13 → 0.08〜0.16 / 中 0.09〜0.14 → 0.09〜0.17 / 小 0.10〜0.18 → 0.11〜0.20）
+    #       乱数を引く回数は同じ = 位置・長さ・傾きは変わらない（太さだけ）
     nM = max(2, int(round(rng.r(3.0, 7.0) * density)))
     for i in range(nM):
         a = a0 + 2.0 * math.pi * (i + rng.r(-0.35, 0.35)) / nM
         f = rng.r(0.25, 1.0)
-        d = size * 0.42 * f
+        d = size * 0.34 * f
         L = size * rng.r(0.30, 0.62) * (1.05 - 0.35 * f)
-        put(d, a, L, L * rng.r(0.09, 0.14), (12.0 + 30.0 * f + rng.r(-6.0, 6.0)) * opening * tm, rng.r(-22, 22))
+        put(d, a, L, L * rng.r(0.09, 0.17), (10.0 + 26.0 * f + rng.r(-6.0, 6.0)) * opening * tm, rng.r(-22, 22))
     nS = max(3, int(round(rng.r(6.0, 16.0) * density)))
     for i in range(nS):
         a = rng.r(0.0, 2.0 * math.pi)
         f = math.sqrt(rng.u())
-        d = size * (0.12 + 0.50 * f)
-        L = size * rng.r(0.06, 0.22)
-        put(d, a, L, L * rng.r(0.10, 0.18), (22.0 + 40.0 * f + rng.r(-8.0, 8.0)) * opening * tm, rng.r(-30, 30))
+        d = size * (0.10 + 0.34 * f)
+        L = size * rng.r(0.06, 0.20)
+        put(d, a, L, L * rng.r(0.11, 0.20), (20.0 + 32.0 * f + rng.r(-8.0, 8.0)) * opening * tm, rng.r(-30, 30))
     return top, sorted(parts, key=lambda p: -p[1])
 
 
@@ -151,9 +165,11 @@ def mountain(m, x, y, z, r_foot, height, rng, foot_clear=1.2):
     n_center = 18 * 3
     for t_ in range(0, len(tmp.I), 3):
         a_, b_, c_ = (tmp.P[tmp.I[t_ + q]] for q in range(3))
-        m.tri_flat(a_, b_, c_)
+        cl = _tri_cols(tmp, t_)
+        m.tri_flat(a_, b_, c_, cols=cl)
         if t_ >= n_center:
-            m.tri_flat((c_[0], 2 * y - c_[1], c_[2]), (b_[0], 2 * y - b_[1], b_[2]), (a_[0], 2 * y - a_[1], a_[2]))
+            m.tri_flat((c_[0], 2 * y - c_[1], c_[2]), (b_[0], 2 * y - b_[1], b_[2]), (a_[0], 2 * y - a_[1], a_[2]),
+                       cols=(cl[2], cl[1], cl[0]) if cl else None)
     return top
 
 
@@ -167,8 +183,9 @@ def mirrored_place(m, build_local, x0, y0, sx_mirror=False, sy_mirror=False):
     for t in range(0, len(tmp.I), 3):
         a, b, c = (tmp.P[tmp.I[t + q]] for q in range(3))
         a2, b2, c2 = ((x0 + sx * p[0], y0 + sy * p[1], p[2]) for p in (a, b, c))
+        cl = _tri_cols(tmp, t)
         if flip:
-            m.tri_flat(c2, b2, a2)
+            m.tri_flat(c2, b2, a2, cols=(cl[2], cl[1], cl[0]) if cl else None)
         else:
-            m.tri_flat(a2, b2, c2)
+            m.tri_flat(a2, b2, c2, cols=cl)
     return res

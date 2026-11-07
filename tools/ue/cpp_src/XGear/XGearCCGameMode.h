@@ -128,6 +128,10 @@ private:
 	TMap<TObjectPtr<UStaticMeshComponent>, bool> KitSdfOrig;
 	TMap<TObjectPtr<AActor>, bool> KitBuiltHidden;   // 大気・空の雲の建てた隠れ（xgear.CCKitAtmos -1 = これに戻す）
 	TMap<TObjectPtr<UStaticMeshComponent>, TArray<TObjectPtr<UMaterialInterface>>> KitMarkOrig;
+	// C-2N-C: コアの材（基の材 = 不透明 (b) / 半透明 (a)）ごとの動的な材 = 材のスカラ State に xgear.CCMarkState を書く（GC から守る = UPROPERTY）
+	UPROPERTY(Transient) TMap<TObjectPtr<UMaterialInterface>, TObjectPtr<class UMaterialInstanceDynamic>> CoreMIDs;
+	int32 LastCoreLook = -999;          // xgear.CCCoreLook（0 不透明 + 縁 + 内側の光 / 1 本物の半透明）
+	float LastCorePulse = -999.f;       // xgear.CCCorePulse（争奪の脈打ちを端で止める = 測る口）
 	bool bKitBuiltRead = false;
 	float BuiltSunLux = -1.f, BuiltSkyInt = -1.f, BuiltFogDensity = -1.f, BuiltEV = -99.f, BuiltEmisK = -1.f, BuiltSkyLum = -1.f;
 	FLinearColor BuiltSunColor = FLinearColor::White;

@@ -37,6 +37,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"   // C-2N-C: コアの状態（材のスカラ State）
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
@@ -198,10 +199,16 @@ static FAutoConsoleVariableRef CVarXGearCCRouteLook(TEXT("xgear.CCRouteLook"), G
 	TEXT("CC 経路の到達（段 5）: 追従の先読み m（-1 = 盤面 A 9m / 新盤面 = xgear.CCSlopeLook と同じ 6m。新盤面の側面の経路は 9m だと広場の遮蔽の角を擦って 90 秒の未達になった）"));
 static int32 GXGearCCMarkState = 0;
 static FAutoConsoleVariableRef CVarXGearCCMarkState(TEXT("xgear.CCMarkState"), GXGearCCMarkState,
-	TEXT("CC 新盤面（C-2N-B）: 制圧の光（光の輪 B と床の線）の見本の色 = 0 中立（建てたまま）/ 1 青が制圧 / 2 赤が制圧 / 3 争奪（区画を青・赤の交互）。🔴 見本だけ = 制圧の規則は C-3"));
+	TEXT("CC 新盤面（C-2N-B・C-2N-C）: 制圧の光の見本の色 = 0 中立（建てたまま・コアは無色）/ 1 青が制圧 / 2 赤が制圧 / 3 争奪（光の輪 B と床の線 = 区画を青・赤の交互・コア = 青と赤が 2 秒で脈打つ）。🔴 見本だけ = 制圧の規則は C-3"));
 static int32 GXGearCCKitSDF = -1;
 static FAutoConsoleVariableRef CVarXGearCCKitSDF(TEXT("xgear.CCKitSDF"), GXGearCCKitSDF,
 	TEXT("CC 新盤面（C-2N-B）: 形を距離場の照明に入れるか（-1 = 建てたまま / 0 = 外す / 1 = 入れる）= 類ごとにまとめた大きな形は距離場が粗く、柱の頭に黒い帯・床板の下に黒いしみが出た"));
+static int32 GXGearCCCoreLook = 0;
+static FAutoConsoleVariableRef CVarXGearCCCoreLook(TEXT("xgear.CCCoreLook"), GXGearCCCoreLook,
+	TEXT("CC 新盤面（C-2N-C）: コアの透明の見せ方 = 0 不透明 + 縁の光 + 内側の光（既定 = 案 b）/ 1 本物の半透明（屈折・Lumen の半透明 = 案 a）。どちらも状態の色 = xgear.CCMarkState"));
+static float GXGearCCCorePulse = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCCorePulse(TEXT("xgear.CCCorePulse"), GXGearCCCorePulse,
+	TEXT("CC 新盤面（C-2N-C）: 争奪（xgear.CCMarkState 3）のコアの脈打ちを測るための口 = -1 脈打つ（既定）/ 0 青の端で止める / 1 赤の端で止める"));
 static FString GXGearCCFrameOnly;
 static FAutoConsoleVariableRef CVarXGearCCFrameOnly(TEXT("xgear.CCFrameOnly"), GXGearCCFrameOnly,
 	TEXT("CC 框（段 8）: 撮る框の名前（, : / 空白 区切り・空 = 全部）"));
@@ -750,11 +757,14 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		LastCloudFog = GXGearCCCloudFog;
 		ApplyCloudFog();
 	}
-	if (bFirstTickDone && (LastKitMark != GXGearCCKitMark || LastMarkState != GXGearCCMarkState || LastKitSDF != GXGearCCKitSDF))
+	if (bFirstTickDone && (LastKitMark != GXGearCCKitMark || LastMarkState != GXGearCCMarkState || LastKitSDF != GXGearCCKitSDF
+	                       || LastCoreLook != GXGearCCCoreLook || LastCorePulse != GXGearCCCorePulse))
 	{
 		LastKitMark = GXGearCCKitMark;
 		LastMarkState = GXGearCCMarkState;
 		LastKitSDF = GXGearCCKitSDF;
+		LastCoreLook = GXGearCCCoreLook;
+		LastCorePulse = GXGearCCCorePulse;
 		ApplyKitMaterials();
 	}
 	if (bFirstTickDone && LastKitParts != GXGearCCKitParts)
@@ -982,6 +992,10 @@ void AXGearCCGameMode::ApplyKitMaterials()
 	GXGearCCKitMark.ParseIntoArray(Want, MarkDelims, 4, true);
 	Want.RemoveAll([](const FString& Wm) { return Wm == TEXT("-"); });
 	int32 NMarked = 0, NState = 0, NStateMiss = 0, NOrig = 0, NSdfOn = 0, NSdfOff = 0;
+	int32 NCore = 0;                    // C-2N-C: コアの動的な材を配った数
+	bool bCoreTransMiss = false, bCoreHasState = false, bCoreTranslucent = false;
+	float CoreStateBack = -1.f;
+	FString CoreBaseName = TEXT("-");
 	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
 	{
 		FString Cls;
@@ -1010,6 +1024,33 @@ void AXGearCCGameMode::ApplyKitMaterials()
 			Use = StateMat(St, bZone ? TEXT("ZONE") : TEXT("MARK"));
 			if (Use) { ++NState; } else { ++NStateMiss; }
 		}
+		else if (Cls == TEXT("CORE") && BoardName)
+		{
+			// C-2N-C: コア = 状態の色を材のスカラ State へ（0 中立 = 無色 / 1 青 / 2 赤 / 3 争奪 = 2 色が脈打つ）。見せ方 = xgear.CCCoreLook（0 不透明 (b) / 1 半透明 (a)）
+			UMaterialInterface* Base = Orig.Num() > 0 ? Orig[0].Get() : nullptr;
+			if (GXGearCCCoreLook == 1)
+			{
+				const FString N = FString::Printf(TEXT("M_CCK_%s_CORE_TRANS"), **BoardName);
+				UMaterialInterface* T = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
+				if (T) { Base = T; } else { bCoreTransMiss = true; }
+			}
+			if (Base)
+			{
+				TObjectPtr<UMaterialInstanceDynamic>& MID = CoreMIDs.FindOrAdd(Base);
+				if (!MID) { MID = UMaterialInstanceDynamic::Create(Base, this); }
+				MID->SetScalarParameterValue(TEXT("State"), static_cast<float>(GXGearCCMarkState));
+				MID->SetScalarParameterValue(TEXT("PulseHold"), GXGearCCCorePulse);
+				// 🔴 「材に在る」は基の材から読む（動的な材は Set した名前を必ず持つ = 読み戻しが常に真になる = 書いたつもり）
+				float BaseDef = -1.f;
+				bCoreHasState = Base->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("State")), BaseDef)
+				             && Base->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("PulseHold")), BaseDef);
+				MID->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("State")), CoreStateBack);
+				CoreBaseName = Base->GetName();
+				bCoreTranslucent = (Base->GetBlendMode() == BLEND_Translucent);
+				Use = MID;
+				++NCore;
+			}
+		}
 		if (!Use) { ++NOrig; }
 		for (int32 i = 0; i < Orig.Num(); ++i) { C->SetMaterial(i, Use ? Use : Orig[i].Get()); }
 		const bool bWantSdf = (GXGearCCKitSDF < 0) ? KitSdfOrig[C] : (GXGearCCKitSDF != 0);
@@ -1023,6 +1064,12 @@ void AXGearCCGameMode::ApplyKitMaterials()
 	UE_LOG(LogTemp, Warning, TEXT("[CC-KITMARK] xgear.CCKitMark '%s' ｜ 印 %d 類 ｜ xgear.CCMarkState %d（0 中立 / 1 青 / 2 赤 / 3 争奪）= 状態の材 %d 類%s ｜ 元の材 %d 類 ｜ 距離場の照明 入れる %d 類 / 外す %d 類（xgear.CCKitSDF %d）｜ 印の材 %s"),
 	       *GXGearCCKitMark, NMarked, GXGearCCMarkState, NState, NStateMiss > 0 ? *FString::Printf(TEXT("・🔴 材が無い %d 類（18 を建て直す）"), NStateMiss) : TEXT(""),
 	       NOrig, NSdfOn, NSdfOff, GXGearCCKitSDF, Mark ? TEXT("あり") : TEXT("🔴 無い（18 を建て直す）"));
+	// C-2N-C: コアの見せ方と状態の読み戻し（材から読む = 書いたつもりで終えない）
+	UE_LOG(LogTemp, Warning, TEXT("[CC-CORELOOK] xgear.CCCoreLook %d（0 不透明 + 縁 + 内側の光 = 案 b / 1 本物の半透明 = 案 a）｜ コア %d 体 ｜ 基の材 %s（%s）%s ｜ State 書いた %d → 動的な材 %.0f ｜ 基の材に State・PulseHold %s ｜ xgear.CCCorePulse %.2f（-1 脈打つ / 0 青の端 / 1 赤の端）"),
+	       GXGearCCCoreLook, NCore, *CoreBaseName, bCoreTranslucent ? TEXT("半透明") : TEXT("不透明"),
+	       bCoreTransMiss ? TEXT("・🔴 半透明の材が無い（18 を建て直す）") : TEXT(""),
+	       GXGearCCMarkState, CoreStateBack, bCoreHasState ? TEXT("在る ✅") : (NCore > 0 ? TEXT("🔴 無い（18 を建て直す）") : TEXT("-")),
+	       GXGearCCCorePulse);
 }
 
 void AXGearCCGameMode::ApplyKitLook()

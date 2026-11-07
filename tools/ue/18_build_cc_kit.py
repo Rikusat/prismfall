@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "C-2N-B"
+VER = "C-2N-C"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -111,6 +111,239 @@ def make_mat(name, c, mpc):
         mel.connect_material_property(mul, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.recompile_material(m)
     eal.save_asset(path)
+    return m
+
+
+# ================================================================ C-2N-C: 結晶とコアの材（手続き生成の結晶を磨く・Ric 裁定 2026-11-07）
+#   群生（CRYSTAL）: 面ごとの明るさ（面の法線の hash）・菫 ↔ 青菫のゆるい揺らぎ（世界の位置）・縁が明るい（フレネル）
+#   コア（CORE）: 無色の澄んだ結晶に見せる = (b) 不透明 + 縁の光 + 内側の光（既定）/ (a) 本物の半透明（屈折・xgear.CCCoreLook 1 で比べる）
+#                 制圧の状態 = 材のスカラ「State」（0 中立 = 無色 / 1 青 / 2 赤 / 3 争奪 = 2 色が脈打つ）= C++ が xgear.CCMarkState から書く
+#   🔴 艶（白い照り返しの点を出さない = v201）: specular は下げない（docs/13 §26 = 0.4 = この盤面の他の材と同じ）。
+#      roughness に床 0.35 を同じ式で掛ける（§26.5 = Lerp(0.35, 1, 表の値)）= 群生 0.15 → 0.45・コア 0.30 → 0.55
+#   🔴 線は必ずつながったことを確かめる（つながらない線は黙って既定の値になる = 書いたつもり / docs/56 類型 B）
+CRYS_COL_A = (0.48, 0.27, 1.0)    # 青菫（Lab の色相 307°・チームの青 277.5° から 30°）
+CRYS_COL_B = (0.62, 0.24, 1.0)    # 菫（315°）
+CORE_STATE_PULSE_HZ = 0.5         # 争奪の脈打ち（2 秒で 1 往復）
+CORE_PULSE_EDGE = (0.3, 0.7)      # 脈打ちの形 = smoothstep → 両端（青・赤）に留まる（1 周の 74%）。線形の補間は中間で菫 = 群生の色に見える
+ROUGH_FLOOR = 0.35
+CORE_HEART_R_CM = 1500.0          # 芯の光の柱の太さ（視線と軸の水平の距離がこれで 0 になる・山の足元の半径 38m の約 4 割）
+CORE_BODY = (0.24, 0.34)          # 体の発光 = (0.24 + 0.34 × 面) × 段（面ごとの明るさの差 = 屈折の見せかけ・2 回目の框で灰に見えた → 0.18 / 0.30 から上げた）
+CORE_RIM = 1.4                    # 縁の光（フレネル 指数 2.5）
+CORE_HEART = 2.2                  # 芯の光の柱
+CRYS_GRAD = (0.45, 0.55)          # 🔴 docs/80 §7.3「下が暗く上が明るい」= 根元 0.45 → 先端 1.0（頂点の色 R = crystal_gen が書く根元 → 先端の段）
+CRYS_WHITE = 0.07                 # 群生のかすかな白い芯（正面ほど = 1 − 縁）= docs/80 §7.3「白い芯 + 色の縁」・依頼 §3「群生はかすか」
+CORE_GRAD = (0.55, 0.65)          # コアの体の段（根元 0.55 → 先端 1.2）
+CORE_TRANS_OP = (0.22, 0.50)      # (a) の不透明度の土台: 中立 0.22（澄んで透ける）→ 制圧中 0.50（チームの光で満ちる = 背景で色が薄まらない）
+KIT_SPECULAR = 0.4
+
+
+def _rough(v):
+    return ROUGH_FLOOR + (1.0 - ROUGH_FLOOR) * float(v)
+
+
+def _ex(m, cls_, x, y, **props):
+    e = mel.create_material_expression(m, cls_, x, y)
+    for k_, v_ in props.items():
+        e.set_editor_property(k_, v_)
+    return e
+
+
+def _link(src, dst, pin):
+    if not mel.connect_material_expressions(src, "", dst, pin):
+        raise RuntimeError(f"🔴 材の線がつながらない: {src.get_class().get_name()} → {dst.get_class().get_name()}.{pin or '(既定の入力)'}")
+
+
+def _out(src, prop):
+    if not mel.connect_material_property(src, "", prop):
+        raise RuntimeError(f"🔴 材の出力がつながらない: {src.get_class().get_name()} → {prop}")
+
+
+def _k1(m, v, x, y):
+    return _ex(m, unreal.MaterialExpressionConstant, x, y, r=float(v))
+
+
+def _k3(m, rgb, x, y):
+    return _ex(m, unreal.MaterialExpressionConstant3Vector, x, y, constant=unreal.LinearColor(rgb[0], rgb[1], rgb[2], 1.0))
+
+
+def _op(m, cls_, lhs, rhs, x, y):
+    e = mel.create_material_expression(m, cls_, x, y)
+    _link(lhs, e, "A")
+    _link(rhs, e, "B")
+    return e
+
+
+def _un(m, cls_, src, x, y, **props):
+    e = _ex(m, cls_, x, y, **props)
+    _link(src, e, "")
+    return e
+
+
+def _mask(m, src, x, y, rr=False, gg=False, bb=False):
+    return _un(m, unreal.MaterialExpressionComponentMask, src, x, y, r=rr, g=gg, b=bb, a=False)
+
+
+def _lerp(m, lo, hi, t, x, y):
+    e = mel.create_material_expression(m, unreal.MaterialExpressionLinearInterpolate, x, y)
+    _link(lo, e, "A")
+    _link(hi, e, "B")
+    _link(t, e, "Alpha")
+    return e
+
+
+def _mul(m, lhs, rhs, x, y):
+    return _op(m, unreal.MaterialExpressionMultiply, lhs, rhs, x, y)
+
+
+def _add(m, lhs, rhs, x, y):
+    return _op(m, unreal.MaterialExpressionAdd, lhs, rhs, x, y)
+
+
+def _facet(m, x, y):
+    """面ごとの値 0〜1（面の法線 = 平らな面なら面ごとに一定）= frac(法線 · k × 0.37)。
+       🔴 4 回目の框: frac(sin(法線 · k) × 43758) は、面の中の法線の補間の誤差（1e-7 程度）を 4 千万倍して画素ごとの粒にした
+          （コアの暗い面に塩胡椒の粒・拡大で確かめた）→ 増幅の小さい式へ（隣の面どうしは法線が 0.1 以上違う = 値はばらける）"""
+    n = _ex(m, unreal.MaterialExpressionVertexNormalWS, x, y)
+    d = _op(m, unreal.MaterialExpressionDotProduct, n, _k3(m, (12.9898, 78.233, 37.719), x, y + 60), x + 160, y)
+    return _un(m, unreal.MaterialExpressionFrac, _mul(m, d, _k1(m, 0.37, x + 300, y + 60), x + 440, y), x + 580, y)
+
+
+def _fresnel(m, x, y, expo=3.5):
+    return _ex(m, unreal.MaterialExpressionFresnel, x, y, exponent=float(expo), base_reflect_fraction=0.04)
+
+
+def _emis_k(m, mpc, x, y):
+    cp = _ex(m, unreal.MaterialExpressionCollectionParameter, x, y)
+    cp.set_editor_property("collection", mpc)
+    cp.set_editor_property("parameter_name", "EmisK")
+    return cp
+
+
+def _new_mat(name):
+    path = f"{MAT_DIR}/{name}"
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    return at.create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew()), path
+
+
+def _surface(m, base, rough, h, x, y, kb=(0.75, 0.5)):
+    """体の色（面ごとに kb[0] + kb[1] × 面）・粗さ（床を掛ける）・specular（下げない）・金属 0"""
+    bc = _mul(m, _k3(m, base, x, y - 60), _add(m, _k1(m, kb[0], x - 240, y), _mul(m, h, _k1(m, kb[1], x - 240, y + 60), x - 120, y + 30), x - 60, y), x + 120, y)
+    _out(bc, unreal.MaterialProperty.MP_BASE_COLOR)
+    _out(_k1(m, _rough(rough), x + 120, y + 120), unreal.MaterialProperty.MP_ROUGHNESS)
+    _out(_k1(m, KIT_SPECULAR, x + 120, y + 200), unreal.MaterialProperty.MP_SPECULAR)
+    _out(_k1(m, 0.0, x + 120, y + 280), unreal.MaterialProperty.MP_METALLIC)
+
+
+def make_crystal_mat(name, c, mpc):
+    """群生の材（C-2N-C）"""
+    m, path = _new_mat(name)
+    h = _facet(m, -1400, -300)
+    # 菫 ↔ 青菫: 世界の位置のゆるい波（周期 x 53m・y 37m = 群れの大きさより広い = 群れごとに色がずれる）
+    wp = _ex(m, unreal.MaterialExpressionWorldPosition, -1400, 100)
+    ph = _add(m, _mul(m, _mask(m, wp, -1240, 60, rr=True), _k1(m, 1.0 / 5300.0, -1100, 20), -1000, 60),
+              _mul(m, _mask(m, wp, -1240, 140, gg=True), _k1(m, 1.0 / 3700.0, -1100, 180), -1000, 140), -880, 100)
+    wave = _add(m, _mul(m, _un(m, unreal.MaterialExpressionSine, ph, -760, 100), _k1(m, 0.5, -760, 160), -640, 100), _k1(m, 0.5, -640, 180), -520, 100)
+    col = _lerp(m, _k3(m, CRYS_COL_A, -520, 220), _k3(m, CRYS_COL_B, -520, 300), wave, -380, 220)
+    _surface(m, c.get("base") or [0.2, 0.11, 0.4], c.get("rough") if c.get("rough") is not None else 0.15, h, -380, -360)
+    # 発光 = (色 × (段 × (0.9 + 0.4 × 面) + 1.1 × 縁) + 白 × CRYS_WHITE × (1 − 縁)) × ek × EmisK
+    #   段 = 0.45 + 0.55 × 頂点の色 R（根元 → 先端）= docs/80 §7.3「下が暗く上が明るい」。面の平均と合わせて ≒ 0.93（C-2N-B の較正の明るさを保つ）
+    vc = _ex(m, unreal.MaterialExpressionVertexColor, -1400, 560)
+    g = _add(m, _k1(m, CRYS_GRAD[0], -1240, 620), _mul(m, _mask(m, vc, -1240, 560, rr=True), _k1(m, CRYS_GRAD[1], -1240, 680), -1120, 580), -1000, 600)
+    fr = _fresnel(m, -760, 420)
+    body = _mul(m, g, _add(m, _k1(m, 0.9, -880, 640), _mul(m, h, _k1(m, 0.4, -880, 700), -760, 660), -640, 650), -520, 620)
+    w = _add(m, body, _mul(m, fr, _k1(m, 1.1, -640, 480), -520, 450), -400, 520)
+    wc = _mul(m, _k3(m, (1.0, 1.0, 1.0), -400, 700), _mul(m, _un(m, unreal.MaterialExpressionOneMinus, fr, -520, 740), _k1(m, CRYS_WHITE, -520, 800), -400, 760), -280, 720)
+    em = _mul(m, _add(m, _mul(m, col, w, -200, 300), wc, -120, 500), _mul(m, _k1(m, float(c.get("ek") or 1.25), -200, 420), _emis_k(m, mpc, -360, 520), -120, 460), -40, 380)
+    _out(em, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return m
+
+
+def _core_graph(m, c, mpc, states, translucent, core):
+    """コアの材の中身: 状態の色（State 0〜3）× (内側の光 + 縁 + 面)。translucent = 本物の半透明（屈折・不透明度）"""
+    h = _facet(m, -1600, -420)
+    st = _ex(m, unreal.MaterialExpressionScalarParameter, -1600, 0, parameter_name="State", default_value=0.0)
+    hold = _ex(m, unreal.MaterialExpressionScalarParameter, -1600, 460, parameter_name="PulseHold", default_value=-1.0)
+    neu = c.get("emis") or [0.88, 0.90, 0.94]
+    blue = states.get("blue", {}).get("emis", [0.10, 0.35, 1.0])
+    red = states.get("red", {}).get("emis", [1.0, 0.10, 0.25])
+
+    def wgt(center, y):
+        d = _op(m, unreal.MaterialExpressionSubtract, st, _k1(m, center, -1440, y + 30), -1300, y)
+        return _un(m, unreal.MaterialExpressionSaturate, _un(m, unreal.MaterialExpressionOneMinus, _un(m, unreal.MaterialExpressionAbs, d, -1180, y), -1060, y), -940, y)
+    wN, wB, wR, wC = wgt(0.0, -40), wgt(1.0, 40), wgt(2.0, 120), wgt(3.0, 200)
+    # 争奪の脈打ち: p = 0.5 + 0.5 sin(2π f t)（Sine の周期 1 = 入力 1 で 1 周）→ smoothstep(0.3, 0.7, p) = 両端に留まる
+    t = _ex(m, unreal.MaterialExpressionTime, -1600, 300)
+    p = _add(m, _mul(m, _un(m, unreal.MaterialExpressionSine, _mul(m, t, _k1(m, CORE_STATE_PULSE_HZ, -1600, 360), -1440, 320), -1320, 320),
+                     _k1(m, 0.5, -1320, 380), -1200, 330), _k1(m, 0.5, -1200, 390), -1080, 340)
+    e0, e1 = CORE_PULSE_EDGE
+    u = _un(m, unreal.MaterialExpressionSaturate, _mul(m, _op(m, unreal.MaterialExpressionSubtract, p, _k1(m, e0, -1080, 400), -960, 340),
+                                                       _k1(m, 1.0 / (e1 - e0), -960, 400), -840, 350), -720, 350)
+    live = _mul(m, _mul(m, u, u, -600, 330), _op(m, unreal.MaterialExpressionSubtract, _k1(m, 3.0, -720, 420), _mul(m, u, _k1(m, 2.0, -720, 470), -600, 440), -480, 420), -360, 360)
+    # 測る口: PulseHold ≥ 0 = その相で止める（0 = 青の端 / 1 = 赤の端）・既定 −1 = 脈打つ（xgear.CCCorePulse）
+    on = _un(m, unreal.MaterialExpressionSaturate, _add(m, _mul(m, hold, _k1(m, 1000.0, -1440, 520), -1320, 480), _k1(m, 1.0, -1320, 540), -1200, 500), -1080, 500)
+    pulse = _lerp(m, live, _un(m, unreal.MaterialExpressionSaturate, hold, -1080, 560), on, -240, 420)
+    kB, kR = _k3(m, blue, -360, 520), _k3(m, red, -360, 600)
+    cC = _lerp(m, kB, kR, pulse, -120, 520)
+    acc = _mul(m, _k3(m, neu, -800, -80), wN, -660, -60)
+    acc = _add(m, acc, _mul(m, kB, wB, -660, 40), -520, -20)
+    acc = _add(m, acc, _mul(m, kR, wR, -660, 140), -400, 20)
+    col = _add(m, acc, _mul(m, cC, wC, 0, 240), 60, 60)
+    # 🔴 C-2N-C の 1 回目の框: 体が一様に光り、体の色（明るい拡散）が日向で白く飛んで「白い漆喰の山」に見えた（澄んだ結晶に見えない）
+    #    → 体は暗い色（拡散を抜く）+ 面ごとの明るさ + 縁の光 + 「芯の光の柱」（下）。見せかけの透明 = 内に光る芯が、どの面を通しても透けて見える
+    # 芯の光の柱 = 視線（カメラ → この画素）が山の軸（鉛直・盤面の原点）のそばを通るほど明るい
+    #   d = |Cx·vy − Cy·vx| ÷ |v.xy|（視線と鉛直の軸の水平の距離）・明るさ = (1 − d ÷ R)²・高さで弱める（足元 1 → 頂 0.15）
+    wp = _ex(m, unreal.MaterialExpressionWorldPosition, -1600, 700)
+    cam = _ex(m, unreal.MaterialExpressionCameraPositionWS, -1600, 780)
+    v = _un(m, unreal.MaterialExpressionNormalize, _op(m, unreal.MaterialExpressionSubtract, wp, cam, -1460, 740), -1340, 740)
+    vx, vy = _mask(m, v, -1220, 700, rr=True), _mask(m, v, -1220, 760, gg=True)
+    cx, cy = _mask(m, cam, -1220, 820, rr=True), _mask(m, cam, -1220, 880, gg=True)
+    num = _un(m, unreal.MaterialExpressionAbs, _op(m, unreal.MaterialExpressionSubtract, _mul(m, cx, vy, -1100, 760), _mul(m, cy, vx, -1100, 840), -980, 800), -860, 800)
+    den = _op(m, unreal.MaterialExpressionMax, _un(m, unreal.MaterialExpressionLength, _mask(m, v, -1100, 900, rr=True, gg=True), -980, 900), _k1(m, 0.05, -980, 960), -860, 920)
+    dl = _op(m, unreal.MaterialExpressionDivide, num, den, -740, 840)
+    hg0 = _un(m, unreal.MaterialExpressionSaturate, _un(m, unreal.MaterialExpressionOneMinus, _mul(m, dl, _k1(m, 1.0 / CORE_HEART_R_CM, -740, 900), -620, 860), -500, 860), -380, 860)
+    hg = _mul(m, hg0, hg0, -260, 860)
+    zf, hh = float(core.get("z", -5.9)) * 100.0, float(core.get("h", 76.0)) * 100.0
+    pz = _mask(m, wp, -1100, 1000, bb=True)
+    hf = _op(m, unreal.MaterialExpressionSubtract, _k1(m, 1.0, -980, 1060),
+             _mul(m, _un(m, unreal.MaterialExpressionSaturate, _mul(m, _op(m, unreal.MaterialExpressionSubtract, pz, _k1(m, zf, -980, 1000), -860, 1000),
+                                                                  _k1(m, 1.0 / hh, -860, 1060), -740, 1020), -620, 1020), _k1(m, 0.55, -620, 1080), -500, 1040), -380, 1040)
+    fr = _fresnel(m, -920, 1120, expo=2.5)
+    vc = _ex(m, unreal.MaterialExpressionVertexColor, -1600, 1240)
+    cg = _add(m, _k1(m, CORE_GRAD[0], -1440, 1300), _mul(m, _mask(m, vc, -1440, 1240, rr=True), _k1(m, CORE_GRAD[1], -1440, 1360), -1320, 1260), -1200, 1280)
+    w = _mul(m, _add(m, _k1(m, CORE_BODY[0], -380, 1120), _mul(m, h, _k1(m, CORE_BODY[1], -380, 1180), -260, 1150), -140, 1130), cg, -80, 1200)
+    w = _add(m, w, _mul(m, fr, _k1(m, CORE_RIM, -800, 1180), -680, 1160), -20, 1100)
+    w = _add(m, w, _mul(m, _mul(m, hg, hf, -140, 980), _k1(m, CORE_HEART, -140, 1040), -20, 1000), 100, 1000)
+    em = _mul(m, _mul(m, col, w, 160, 300), _mul(m, _k1(m, float(c.get("ek") or 1.2), 160, 420), _emis_k(m, mpc, 0, 520), 240, 460), 320, 380)
+    if translucent:
+        # 不透明度 = 0.22 + 0.6 × 縁（正面ほど透ける）。🔴 半透明の色は × 不透明度で重なる（BasePassPixelShader.usf = Color × Opacity + 背景 × (1 − Opacity)）
+        #    → 発光 ÷ 不透明度 = 光の量を (b) と揃える（違いは「透ける」と「屈折」だけ = 公平な A/B）
+        op0 = _lerp(m, _k1(m, CORE_TRANS_OP[1], -760, 980), _k1(m, CORE_TRANS_OP[0], -760, 940), wN, -640, 960)   # 中立の重み 1 = 0.22 / 0 = 0.50
+        op = _un(m, unreal.MaterialExpressionSaturate, _add(m, op0, _mul(m, _fresnel(m, -760, 1060, expo=3.0), _k1(m, 0.6, -760, 1120), -640, 1080), -520, 1040), -400, 1040)
+        _out(op, unreal.MaterialProperty.MP_OPACITY)
+        _out(_k1(m, 1.45, -400, 1160), unreal.MaterialProperty.MP_REFRACTION)
+        em = _op(m, unreal.MaterialExpressionDivide, em, op, 440, 420)
+    _out(em, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    _surface(m, c.get("base") or [0.72, 0.73, 0.76], c.get("rough") if c.get("rough") is not None else 0.3, h, -380, -360, kb=(0.6, 0.4))
+
+
+def make_core_mats(name, c, mpc, states, core):
+    """(b) 不透明 + 縁 + 内側の光（既定の材 = 類の材）/ (a) 本物の半透明（xgear.CCCoreLook 1）"""
+    m, path = _new_mat(f"M_CCK_{name}_CORE")
+    _core_graph(m, c, mpc, states, translucent=False, core=core)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    mt, path_t = _new_mat(f"M_CCK_{name}_CORE_TRANS")
+    mt.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    try_props(mt, [("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING),
+                   ("cast_dynamic_shadow_as_masked", True), ("opacity_mask_clip_value", 0.2)], "CORE_TRANS")
+    _core_graph(mt, c, mpc, states, translucent=True, core=core)
+    mel.recompile_material(mt)
+    eal.save_asset(path_t)
+    unreal.log_warning(f"[CC-KIT] コアの材: {path}（不透明 = 案 b・既定）/ {path_t}（半透明 = 案 a・"
+                       f"blend {mt.get_editor_property('blend_mode')}）｜ 群生と分ける色 = 無色 {list(c.get('emis') or [])}")
     return m
 
 
@@ -223,7 +456,21 @@ def build_one(js_path):
                                f"{'✅ 写像 = (x, −y, z)' if ok else '🔴 軸が合わない'}")
             assert ok, "🔴 glTF → UE の軸の写像が想定と違う"
             continue
-        mat = make_mat(f"M_CCK_{name}_{cls}", c, mpc)
+        if cls in ("CRYSTAL", "CORE"):
+            # 🔴 C-2N-C: 材が頂点の色（根元 → 先端の段）を読む = 取り込みで色が落ちたら全部の結晶が先端の明るさで光る（黙って違う絵）→ 確かめて止める
+            sms_ = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+            hv = None
+            for fn in ("has_vertex_colors",):
+                if hasattr(sms_, fn):
+                    hv = bool(getattr(sms_, fn)(m))
+            unreal.log_warning(f"[CC-KIT] 頂点の色: {cls} = {'在る ✅' if hv else ('🔴 無い' if hv is False else '確かめる口が無い（StaticMeshEditorSubsystem.has_vertex_colors）')}")
+            assert hv is True, f"🔴 {cls} の頂点の色を確かめられない / 取り込まれていない（材の段が効かない）= 確かめられないことも合格にしない（docs/56 類型 D）"
+        if cls == "CRYSTAL":
+            mat = make_crystal_mat(f"M_CCK_{name}_{cls}", c, mpc)
+        elif cls == "CORE":
+            mat = make_core_mats(name, c, mpc, js.get("states") or {}, js.get("core") or {})
+        else:
+            mat = make_mat(f"M_CCK_{name}_{cls}", c, mpc)
         a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
         a.set_actor_label(f"{PFX}{cls}")
         smc = a.static_mesh_component

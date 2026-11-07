@@ -66,14 +66,19 @@ MATS = dict(D.MATS)
 #    （強めると明るい框ほど色相が赤へ流れ、窓と彩度 25 を割る = 試し t3e）。
 #    発光の赤 0.562 = 最後の解像度（1600 × 900・32）で窓の真ん中（960 × 540・16 の試しでは 0.59 が真ん中 = 解像度で色相が約 +1.5° ずれる）
 # 🔴 C-2N-C: コア = 無色の澄んだ結晶（UE の材 = 不透明 + 縁の光 + 内側の光 / 本物の半透明 を比べる = REPORT_C2NC）。表の値 = 体の色と中立の光
-MATS["CORE"] = dict(D.MATS["CORE"], base=[0.70, 0.74, 0.80], rough=0.30, emis=[0.80, 0.88, 1.0], ek=1.2,
+#    中立の光 = (0.88, 0.90, 0.94)（Lab の彩度 2.5）。最初の案 (0.80, 0.88, 1.0) は彩度 7.9・色相 265° = チームの青（277.5°）から 12° しか離れず、
+#    中立と青の判別が最も弱い対だった（色相でなく彩度で離す = 青は彩度 54）。
+#    🔴 体の色 = 暗い無彩色（0.08）・粗さ 0.10（UE で床 0.35 を掛けて 0.415）: 1 回目の框で明るい拡散（0.72）が日向で白く飛び「白い漆喰の山」に見えた
+#       = 澄んだ結晶は拡散で光らない（明るさは発光の面の差・縁・芯の光の柱と、空の映り込みで出す = 18 の材）
+#    🔴 粗さ 0.10 → 0.20（UE で 0.48）: 2 回目の框で暗い光沢の面に画素の粒（映り込みのノイズ）が出た
+MATS["CORE"] = dict(D.MATS["CORE"], base=[0.08, 0.08, 0.09], rough=0.20, emis=[0.88, 0.90, 0.94], ek=1.2,
                     words="clear colorless crystal (procedural; transparent look in engine, inner light tinted by capture state)")
 STATE_COL["neutral"] = list(MATS["CORE"]["emis"])         # 🔴 中立の印 = 無色の澄んだ光（コアと同じ）
 MATS["ARENA"] = dict(D.MATS["PLAZA"])                     # 闘技場の床 = 材の値は PLAZA と同じ（型抜きだけ別の類）
 MATS["ZONE"] = {"base": [0.0, 0.0, 0.0], "emis": STATE_COL["neutral"], "ek": ZONE_EK["neutral"], "glow": "strip",
-                "words": "capture-zone emissive inlay line (procedural; neutral = core violet, tinted to the capturing team color in engine)"}
+                "words": "capture-zone emissive inlay line (procedural; neutral = colorless like the core, tinted to the capturing team color in engine)"}
 MATS["MARK"] = {"base": [0.0, 0.0, 0.0], "emis": STATE_COL["neutral"], "ek": STATE_EK["neutral"], "glow": "strip",
-                "words": "capture-state light ring above the core (procedural torus; neutral = core violet, team color when captured, alternating segments when contested)"}
+                "words": "capture-state light ring above the core (procedural torus; neutral = colorless like the core, team color when captured, alternating segments when contested)"}
 MATS["MARK2"] = dict(MATS["MARK"])
 # 試しの描画だけの上書き（環境変数）。決めた値は上の表に書く（表は 1 つ）
 for _k, _env in (("CORE", "C2NB_CORE"),):
