@@ -2672,6 +2672,14 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float FogDirR = 0.90f, FogDirG = 0.55f, FogDirB = 0.32f;        // 太陽の方の散乱（線形・暖色）
 			constexpr float FogDirExponent   = 6.f;
 			constexpr float FogStartM        = -1.f;    // -1 = 建てた値（80m）のまま = 近景は霧を掛けない
+			// ── ビット 4 床 の続き（L-A §1 = 台帳 C-168 = 濡れた床に 22° の太陽の白い照り返し）。🔴 既定 = 合格した見え（ラン 7 で測ってから決める）
+			constexpr float SunSpecular      = 0.15f;   // 太陽の SpecularScale × これ（床のビットが入っているとき）。🔴 ラン 10: 走る面の照り返し（白い塊 / 白い面積）
+			                                            //   1.0 = 118 / 11,569px → 0.3 = 31 / 3,842 → 0.15 = 18 / 1,709 → 0.08 = 21 / 1,640（0.15 で頭打ち = 残り 15% は太陽でない）。
+			                                            //   事前の規則（① 10% 以下・② 幅の内）を満たす候補は無かった = 頭打ちの 0.15 を事後に選んだ（REPORT_LA §10）。戻す = xgear.LAParam SunSpec=1
+			constexpr float FloorRoughLo     = 0.08f;   // 濡れた斑の粗さの下限（MPC_XGearCCKit.LAFloorRoughLo）
+			constexpr float FloorRoughHi     = 0.25f;   // 上限
+			constexpr float FloorSunCut      = 1.0f;    // 床の材の中で太陽の鏡の向きの円錐（35° → 12°）だけ specular × これ（1 = 合格した見え・MPC LAFloorSunCut）
+			                                            // 🔴 ラン 9: ×0.25 / ×0.1 は効かない（125 → 109 / 141 = 揺らぎの内）= 材の側の specular は浅い角度の照り返しに届かない（読み = フレネル）
 			// ── ビット 256 コア: 見せ方（0 = 不透明 + 縁 + 内側の光 = 案 b / 1 = 本物の半透明 = 案 a′）。xgear.CCCoreLook が既定（-1）のときだけ効く
 			constexpr int32 CoreLook         = 0;   // 🔴 ラン 5a: (a′) 半透明は白飛び 36〜65%（目安 ≤ 20%）= 白い塊 → (b) を作り直す（下の 3 つ）
 			constexpr float CoreBodyK        = 0.5f;  // 面の土台（一様に光る分）× これ = 面の明暗を深く（暗い面が透けて見える芯を引き立てる）

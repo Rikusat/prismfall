@@ -73,7 +73,14 @@ def ensure_mpc(emis_k):
     p = unreal.CollectionScalarParameter()
     p.set_editor_property("parameter_name", "EmisK")
     p.set_editor_property("default_value", float(emis_k))
-    mpc.set_editor_property("scalar_parameters", [p])
+    ps = [p]
+    # 🔴 L-A §1（C-168）: 濡れた床の粗さの斑の下限 / 上限 = 実行時に C++ が書く（XGearTuning::LA::CC::FloorRoughLo / Hi・xgear.LAParam FloorRoughLo=…）。既定 = 合格した見え
+    for nm, dv in (("LAFloorRoughLo", LA_FLOOR_ROUGH[0]), ("LAFloorRoughHi", LA_FLOOR_ROUGH[1]), ("LAFloorSunCut", 1.0)):
+        q = unreal.CollectionScalarParameter()
+        q.set_editor_property("parameter_name", nm)
+        q.set_editor_property("default_value", float(dv))
+        ps.append(q)
+    mpc.set_editor_property("scalar_parameters", ps)
     eal.save_asset(path)
     return mpc
 
@@ -249,6 +256,7 @@ LA_METAL_HUE = (0.80, 0.80, 1.0)      # 藍に寄せたガンメタ
 LA_FLOOR_ROUGH = (0.08, 0.25)         # 濡れた斑（docs/80 §7.1）
 LA_FLOOR_METAL = 0.12
 LA_FLOOR_SPEC = 0.5
+LA_SUN_CONE = (35.0, 12.0)            # L-A §1（C-168）: 太陽の鏡の向きの円錐（外 35° で 0 → 内 12° で 1）= 照り返しの広がり（粗さ 0.08〜0.25 + 太陽の光源の柔らかさ 14.5°）
 LA_SEAM_M = 4.0                       # パネルの目地の間隔（m）
 LA_SEAM_HALF = 0.012                  # 目地の半幅（パネルの割合 = 4.8cm）
 LA_SEAM_COL = (0.30, 0.48, 1.0)       # 主色（青〜藍）
@@ -283,9 +291,27 @@ def make_la_floor_mat(name, c, mpc):
     s2 = _mul(m, _un(m, unreal.MaterialExpressionSine, _mul(m, _add(m, wx, wy, -1300, 120), _k1(m, 1.0 / 230.0, -1300, 200), -1180, 140), -1060, 140, period=6.2831853),
               _k1(m, 0.5, -1060, 220), -920, 160)
     t = _un(m, unreal.MaterialExpressionSaturate, _add(m, _mul(m, _add(m, s1, s2, -800, 40), _k1(m, 0.33, -800, 120), -680, 60), _k1(m, 0.5, -680, 140), -560, 80), -440, 80)
-    _out(_lerp(m, _k1(m, LA_FLOOR_ROUGH[0], -440, -60), _k1(m, LA_FLOOR_ROUGH[1], -440, 0), t, -300, 20), unreal.MaterialProperty.MP_ROUGHNESS)
+    rlo = _ex(m, unreal.MaterialExpressionCollectionParameter, -440, -60)
+    rlo.set_editor_property("collection", mpc)
+    rlo.set_editor_property("parameter_name", "LAFloorRoughLo")
+    rhi = _ex(m, unreal.MaterialExpressionCollectionParameter, -440, 0)
+    rhi.set_editor_property("collection", mpc)
+    rhi.set_editor_property("parameter_name", "LAFloorRoughHi")
+    _out(_lerp(m, rlo, rhi, t, -300, 20), unreal.MaterialProperty.MP_ROUGHNESS)
     _out(_k1(m, LA_FLOOR_METAL, -300, 160), unreal.MaterialProperty.MP_METALLIC)
-    _out(_k1(m, LA_FLOOR_SPEC, -300, 220), unreal.MaterialProperty.MP_SPECULAR)
+    # 🔴 L-A §1（C-168）: 太陽の鏡の向きの円錐だけ specular を下げる = 太陽の照り返しを床で受けない（ほかの向きの映り込み = 発光・空は残す）
+    rv = _ex(m, unreal.MaterialExpressionReflectionVectorWS, -1100, 700)
+    sd = _ex(m, unreal.MaterialExpressionSkyAtmosphereLightDirection, -1100, 780, light_index=0)
+    dd = _op(m, unreal.MaterialExpressionDotProduct, rv, sd, -960, 740)
+    c0, c1 = math.cos(math.radians(LA_SUN_CONE[0])), math.cos(math.radians(LA_SUN_CONE[1]))
+    ww = _un(m, unreal.MaterialExpressionSaturate,
+             _mul(m, _op(m, unreal.MaterialExpressionSubtract, dd, _k1(m, c0, -960, 800), -840, 760), _k1(m, 1.0 / (c1 - c0), -840, 820), -720, 780), -600, 780)
+    ws = _mul(m, ww, ww, -500, 780)
+    ws = _mul(m, ws, _op(m, unreal.MaterialExpressionSubtract, _k1(m, 3.0, -500, 840), _mul(m, ww, _k1(m, 2.0, -500, 880), -400, 860), -300, 850), -200, 800)   # smoothstep
+    cut = _ex(m, unreal.MaterialExpressionCollectionParameter, -600, 900)
+    cut.set_editor_property("collection", mpc)
+    cut.set_editor_property("parameter_name", "LAFloorSunCut")
+    _out(_mul(m, _k1(m, LA_FLOOR_SPEC, -300, 220), _lerp(m, _k1(m, 1.0, -200, 900), cut, ws, -100, 880), 0, 300), unreal.MaterialProperty.MP_SPECULAR)
     # 目地: 線までの距離 d = min(frac(u), 1 − frac(u)) → 線 = saturate(1 − d / 半幅)
     def _line(w, y):
         f = _un(m, unreal.MaterialExpressionFrac, _mul(m, w, _k1(m, 1.0 / (LA_SEAM_M * M2CM), -1300, y + 40), -1180, y), -1060, y)

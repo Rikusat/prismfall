@@ -146,6 +146,7 @@ private:
 	FLinearColor BuiltSunColor = FLinearColor::White;
 	// L-A（docs/80 §13.5 夕暮れ）: 建てた値（最初に読んだ値）= ビットを切ったときの戻す先
 	FRotator BuiltSunRot = FRotator::ZeroRotator;
+	float BuiltSunSpec = -1.f;          // L-A §1（C-168）: 太陽の SpecularScale の建てた値
 	float BuiltMieScale = -1.f, BuiltMieAniso = -1.f, BuiltFogStart = -1.f, BuiltFogDirExp = -1.f, BuiltFogDirStart = -1.f;
 	FLinearColor BuiltMieColor = FLinearColor::White, BuiltFogInscat = FLinearColor::White, BuiltFogDirLum = FLinearColor::Black;
 	float LastLampSpec = -999.f, LastSiteSpec = -999.f, LastCoreSpec = -999.f;

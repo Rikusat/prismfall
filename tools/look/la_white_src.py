@@ -51,7 +51,10 @@ def blobs(mask, lo=2, hi=40):
 
 
 def main():
-    sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except AttributeError:   # 呼び出し側が出力を写しているとき（la_c168）
+        pass
     ap = argparse.ArgumentParser()
     ap.add_argument("dir")
     ap.add_argument("--frames", default="d1,d2m,d3m,d6,m2,gw,ge,osw,ose")

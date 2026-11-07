@@ -1168,7 +1168,7 @@ void AXGearCCGameMode::ApplyKitLook()
 	if (!bKitBuiltRead)
 	{
 		bKitBuiltRead = true;   // 最初に読んだ値 = 建てた値（以後 -1 / 空 で戻す先）
-		if (SunC) { BuiltSunLux = SunC->Intensity; BuiltSunColor = SunC->GetLightColor(); BuiltSunRot = SunC->GetComponentRotation(); }
+		if (SunC) { BuiltSunLux = SunC->Intensity; BuiltSunColor = SunC->GetLightColor(); BuiltSunRot = SunC->GetComponentRotation(); BuiltSunSpec = SunC->SpecularScale; }
 		if (SkyC) { BuiltSkyInt = SkyC->Intensity; }
 		if (FogC)
 		{
@@ -1185,6 +1185,7 @@ void AXGearCCGameMode::ApplyKitLook()
 	const bool bLASky = bLAKit && XGearLookLA::On(XGearLookLA::Sky);
 	const bool bLAFar = bLAKit && XGearLookLA::On(XGearLookLA::Far);
 	const bool bLAPost = bLAKit && XGearLookLA::On(XGearLookLA::Post);
+	const bool bLAFloorK = bLAKit && XGearLookLA::On(XGearLookLA::Floor);
 	const float LASunEl = XGearLookLA::P(TEXT("SunEl"), XGearTuning::LA::CC::SunElevationDeg);
 	if (SunC)
 	{
@@ -1204,6 +1205,14 @@ void AXGearCCGameMode::ApplyKitLook()
 		GXGearCCKitSunRGB.ParseIntoArray(Pc, Delims, 4, true);
 		if (Pc.Num() == 3) { WantC = FLinearColor(FCString::Atof(*Pc[0]), FCString::Atof(*Pc[1]), FCString::Atof(*Pc[2])); }
 		SunC->SetLightColor(WantC, /*bSRGB=*/true);   // 線形の数 → 保存は sRGB の FColor（設計の表の数 = 線形）
+		// 🔴 L-A §1（C-168 = 濡れた床に太陽の白い照り返し）: 太陽の specular を床のビットに付ける（切れば建てた値）。
+		//    v201（XGearLook）は太陽を 0.1 秒ごとに控えの値へ戻す = 控えも書き換える（RebaseLight）
+		const float WantSpec = BuiltSunSpec * (bLAFloorK ? XGearLookLA::P(TEXT("SunSpec"), XGearTuning::LA::CC::SunSpecular) : 1.f);
+		if (!FMath::IsNearlyEqual(SunC->SpecularScale, WantSpec, 1e-3f))
+		{
+			SunC->SetSpecularScale(WantSpec);
+			XGearLook::RebaseLight(SunC);
+		}
 	}
 	if (SkyC)
 	{
@@ -1274,6 +1283,10 @@ void AXGearCCGameMode::ApplyKitLook()
 		{
 			if (BuiltEmisK < 0.f) { KI->GetScalarParameterValue(FName(TEXT("EmisK")), BuiltEmisK); }
 			KI->SetScalarParameterValue(FName(TEXT("EmisK")), (GXGearCCKitEmis >= 0.f) ? BuiltEmisK * GXGearCCKitEmis : BuiltEmisK);
+			// 🔴 L-A §1（C-168）: 濡れた床の粗さの斑（L-A の床の材だけが読む = 床のビットを切れば元の材 = 効かない）
+			KI->SetScalarParameterValue(FName(TEXT("LAFloorRoughLo")), XGearLookLA::P(TEXT("FloorRoughLo"), XGearTuning::LA::CC::FloorRoughLo));
+			KI->SetScalarParameterValue(FName(TEXT("LAFloorRoughHi")), XGearLookLA::P(TEXT("FloorRoughHi"), XGearTuning::LA::CC::FloorRoughHi));
+			KI->SetScalarParameterValue(FName(TEXT("LAFloorSunCut")), XGearLookLA::P(TEXT("FloorSunCut"), XGearTuning::LA::CC::FloorSunCut));
 			KI->GetScalarParameterValue(FName(TEXT("EmisK")), EmisNow);
 		}
 	}
@@ -1311,6 +1324,18 @@ void AXGearCCGameMode::ApplyKitLook()
 			}
 			break;
 		}
+		float RLo = -1.f, RHi = -1.f, RCut = -1.f;
+		if (UMaterialParameterCollection* KM2 = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit")))
+		{
+			if (UMaterialParameterCollectionInstance* KI2 = W->GetParameterCollectionInstance(KM2))
+			{
+				KI2->GetScalarParameterValue(FName(TEXT("LAFloorRoughLo")), RLo);
+				KI2->GetScalarParameterValue(FName(TEXT("LAFloorRoughHi")), RHi);
+				KI2->GetScalarParameterValue(FName(TEXT("LAFloorSunCut")), RCut);
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[LA-C168] 床 %s ｜ 太陽の specular %.3f（建てた値 %.3f）｜ 床の粗さの斑 %.3f〜%.3f ｜ 床の太陽の鏡の向きの specular × %.3f（MPC から読み戻し）"),
+		       bLAFloorK ? TEXT("入") : TEXT("切"), SunC ? SunC->SpecularScale : -1.f, BuiltSunSpec, RLo, RHi, RCut);
 		UE_LOG(LogTemp, Warning, TEXT("[LA-SKY] 盤面 %s ｜ 空と太陽 %s・遠景と霧 %s・後処理 %s ｜ 太陽 仰角 %.1f°・ヨー %.1f°（建てた値 仰角 %.1f°・ヨー %.1f°）%s ｜ 太陽 %.2f lx・空の光 %.2f ｜ %s ｜ 霧 密度 %.6f・色 %.2f,%.2f,%.2f・太陽側 %.2f,%.2f,%.2f（指数 %.1f）・始まり %.0fm ｜ 露出 EV %.2f"),
 		       bLAKit ? TEXT("新盤面（L-A を掛ける）") : TEXT("盤面 A（掛けない）"), bLASky ? TEXT("入") : TEXT("切"), bLAFar ? TEXT("入") : TEXT("切"), bLAPost ? TEXT("入") : TEXT("切"),
 		       -SR.Pitch, SR.Yaw, -BuiltSunRot.Pitch, BuiltSunRot.Yaw, (SunC && SunC->Mobility == EComponentMobility::Movable) ? TEXT("") : TEXT("（🔴 動かせない灯 = 仰角が効かない）"),
