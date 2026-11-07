@@ -935,6 +935,8 @@ def measure_gears():
 build_error = None
 try:
     jsons = sorted(glob.glob(os.path.join(REPO, "data", "cc_*.build.json")))
+    # 🔴 C-2N-B: builder = kit の建材は 18_build_cc_kit.py が建てる（ここでは建てない）
+    jsons = [j for j in jsons if json.load(open(j, encoding="utf-8")).get("builder") != "kit"]
     assert jsons, "data/cc_*.build.json が無い（tools/cc_layout.py --emit を先に）"
     n_gear = measure_gears()
     for jp in jsons:

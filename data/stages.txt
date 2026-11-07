@@ -22,5 +22,6 @@ XGear_F1|stage|F-1 ソロフィールド|/Game/XGear/Maps/XGear_F1|docs/16・3�
 XGear_VSlice|stage|縦切り V1|/Game/XGear/Maps/XGear_VSlice|docs/15・コアループ4本柱の検証場|300
 XGear_V0|stage|v0 プロトタイプ|/Game/XGear/Maps/XGear_V0|最初期の試作|300
 XGear_CC_BasinA|stage|CORE CONQUEST — 盤面 A（クリスタルベイスン）|/Game/XGear/Maps/XGear_CC_BasinA|docs/78・REPORT_C1 §3.2（5 対 5・専用の GameMode）||/Script/XGear5.XGearCCGameMode
+XGear_CCK_HaloB|stage|CORE CONQUEST — 盤面 B（ハロー・ベイスン = 外環 + 沈んだ闘技場）|/Game/XGear/Maps/XGear_CCK_HaloB|REPORT_C2N・REPORT_C2NB（設計の道具の形をそのまま建てた・Ric 承認 2026-11-07）||/Script/XGear5.XGearCCGameMode
 XGear_AssetGallery|tool|アセット展示場|/Game/XGear/Maps/XGear_AssetGallery|場ではなく道具（既定で非表示）
 XGear_Handling|tool|操作感テスト|/Game/XGear/Maps/XGear_Handling|場ではなく道具（既定で非表示）

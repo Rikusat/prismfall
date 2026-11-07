@@ -720,6 +720,28 @@ def main():
     ap.add_argument("--png", default="")
     a = ap.parse_args()
     path = a.layout if os.path.isabs(a.layout) else os.path.join(REPO, a.layout)
+    # 🔴 C-2N-B: 設計の道具で建てる盤面（param builder = kit）は、形を設計（param design）から書き出す = tools/c2n/kit/export_ue.py に任せる。
+    #   ここ（walk_* の格子と壁の箱）は通さない。--emit = 建材（glb・柵・材の表）を作り直す（--if-needed = 内容ハッシュが同じなら書かない）
+    with open(path, encoding="utf-8") as fh:
+        if any(ln.split("|")[0].strip() == "param" and len(ln.split("|")) > 2 and ln.split("|")[1].strip() == "builder"
+               and ln.split("|")[2].strip() == "kit" for ln in fh):
+            if not a.emit:
+                print("[CC-LAYOUT] %s = builder kit（設計の道具の盤面）→ 数は tools/c2n/kit/run.py の numbers で見る" % os.path.basename(path))
+                return 0
+            cmd = [sys.executable, "-X", "utf8", os.path.join(REPO, "tools", "c2n", "kit", "export_ue.py"), "--layout", path, "--build"]
+            if a.if_needed:
+                cmd.append("--if-needed")
+            import subprocess
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            for ln in (r.stdout or "").splitlines():
+                if ln.startswith("[CC-KIT]") or "🔴" in ln:
+                    print("  " + ln)
+            if r.returncode != 0:
+                print((r.stdout or "")[-2000:] + (r.stderr or "")[-2000:])
+                print("[CC-LAYOUT] 🔴 設計の道具の書き出しが失敗（%s）" % os.path.basename(path))
+                return 1
+            print("[CC-LAYOUT] %s = builder kit → 建材 ✅（export_ue.py）" % os.path.basename(path))
+            return 0
     out = os.path.splitext(path)[0] + ".build.json"
     digest = input_digest(path)
     if a.emit and a.if_needed and os.path.exists(out):

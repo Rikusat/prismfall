@@ -49,7 +49,9 @@ void AXGearCCHUD::DrawHUD()
 		Y += Line;
 	};
 	const FLinearColor Dim(0.72f, 0.76f, 0.82f), Txt(0.93f, 0.95f, 0.97f);
-	Put(TEXT("CORE CONQUEST — 確認部屋（盤面 A）"), Txt);
+	// 盤面の名前は配置ファイルの param board_label（C-2N-B: 新盤面で「盤面 A」と出ていた。無ければ盤面 A = 従来の表示）
+	const FString* BL = GM->Params.Find(TEXT("board_label"));
+	Put(FString::Printf(TEXT("CORE CONQUEST — 確認部屋（%s）"), BL ? **BL : TEXT("盤面 A")), Txt);
 	Put(FString::Printf(TEXT("役割 %s ｜ 速さ %.1f / %.1f m/s ｜ 舵 %.0f °/s ｜ 船体 %.2f × %.2f m"),
 	                    Roles[Me->RoleIdx].Name, Me->SpeedMps(), Me->Move->VMaxMps, Me->Move->YawRateDeg,
 	                    Me->HullLenM, Me->HullWidM), Txt);

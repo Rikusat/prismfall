@@ -586,6 +586,55 @@ GATES_CC = [
     dict(key='cc_keys', title='実キーの経路（機体と確認部屋のキー）', find=r'\[CC-KEY-RIG\]', verdict=v_cc_keys),
     dict(key='cc_perf', title='性能（絶対判定）', find=r'\[PERFW\]', verdict=v_fps_min(60.0)),
 ]
+# 🔴 C-2N-B: 設計の道具で建てた新盤面（XGear_CCK_*）の表（--mode cck）。CC と同じ別の分母に、新盤面の行を足す（Ric「CC ゲートは新盤面に合わせて分母を足す」）。
+def v_cck_boot(lines):
+    ok, msg = v_cc_boot(lines)
+    boot = [l for l in lines if '[CC] mode=CoreConquest' in l]
+    if not boot:
+        return None, msg
+    m = re.search(r'map=(\S+) layout=(\S+)', boot[-1])
+    good = bool(m) and m.group(1).startswith('XGear_CCK_') and m.group(2).startswith('cc_') and m.group(2).endswith('.txt')
+    if ok is None:
+        return None, msg
+    return (ok and good), '%s ｜ 盤面 %s・配置 %s%s' % (msg, m.group(1) if m else '?', m.group(2) if m else '?',
+                                                    '' if good else '（🔴 新盤面〔XGear_CCK_*〕のランではない）')
+
+
+def v_cck_slope(lines):
+    # 🔴 C-2N-B: stall 0 だけでは足りない（1 回目の試験 = 長さ 0 の区間で機体がその場を回り続けても stall 0 だった）。
+    #    区間が 8 秒進まない 0 回・全機が 1 周以上・坂の上で押している間の速さの下位 10% が這っていない（≥ 3.0 m/s =
+    #    最も遅い役割 9.0 m/s の 1/3）・継ぎ目の超過（1 フレームの上下 − tan10°×水平）最大 ≤ 2cm・周回の道 8 本（口 8 本すべて）
+    r = re.compile(r'\[CC-SLOPE\] 総括 (\d+) 秒・機体 (\d+) ｜ stall (\d+) 回（(\d+) 機）・落下 (\d+) 回・区間が進まない (\d+) 回（(\d+) 機）｜ '
+                   r'周回 最少 ([\d.]+) 回 / 平均 ([\d.]+) 回 ｜ 坂の上の時間 計 (\d+)s・最高速 ([\d.]+) m/s・押している間の下位 10% ([-\d.]+) m/s・'
+                   r'最低 ([-\d.]+) m/s（標本 (\d+)）｜ 旋回半径 平均 ([\d.]+)m / 最小 ([\d.]+)m（標本 (\d+)）｜ 継ぎ目の超過 最大 ([-\d.]+)cm・2cm 超 (\d+) フレーム ｜ '
+                   r'周回の道 (\d+) 本 ｜ xgear.CCGroundFollow (\d)')
+    m = [r.search(l) for l in lines]
+    m = [x for x in m if x]
+    if not m:
+        return None, '[CC-SLOPE] 総括 の行が無い（xgear.CCRig 10 で走る）'
+    g = m[-1].groups()
+    (sec, n, st, stn, fall, stuck, stuckn, lapmin, lapavg, rt, vmax, p10, vlow, vn, rmean, rmin, rn,
+     seam, seamn, nloop, follow) = g
+    ok = (int(st) == 0 and int(fall) == 0 and int(stuck) == 0 and float(lapmin) >= 1.0 and follow == '1'
+          and int(n) >= 10 and int(rt) > 0 and float(p10) >= 3.0 and float(seam) <= 2.0 and int(seamn) == 0 and int(nloop) >= 8)
+    return ok, ('%s 秒・機体 %s ｜ stall %s 回・落下 %s 回・区間が進まない %s 回 ｜ 周回 最少 %s / 平均 %s 回 ｜ 坂の上 計 %ss・最高速 %s m/s・'
+                '押している間の下位 10%% %s m/s（最低 %s・標本 %s）｜ 旋回半径 平均 %sm（最小 %sm・標本 %s）｜ 継ぎ目の超過 最大 %scm（2cm 超 %s フレーム）｜ 周回の道 %s 本 ｜ 足元の追従 %s') % (
+        sec, n, st, fall, stuck, lapmin, lapavg, rt, vmax, p10, vlow, vn, rmean, rmin, rn, seam, seamn, nloop,
+        '有り' if follow == '1' else '🔴 無し（陰性対照のラン）')
+
+
+GATES_CCK = [
+    dict(key='cck_boot', title='🔴 起動する（筆頭・新盤面）', find=r'\[CC\] mode=|\[READY|\[CC-GEAR-SUM\]', verdict=v_cck_boot),
+    dict(key='cc_class', title='PRISMFALL のクラス 0 体', find=r'\[CLASS-CENSUS\]', verdict=v_cc_class),
+    dict(key='cc_tags', title='PRISMFALL の規則のタグ 0 行', find=r'LogTemp: ', verdict=v_cc_tags),
+    dict(key='cc_spin', title='胴体の自転 0°', find=r'\[SPIN-CHK\]', verdict=v_cc_spin),
+    dict(key='cc_idle', title='入力なしで向きが変わらない', find=r'\[CC-RIG\] 自転', verdict=v_cc_idle),
+    dict(key='cc_routes', title='到達時間（両陣営 ±5%・5 経路）', find=r'\[CC-RIG\] 到達', verdict=v_cc_routes),
+    dict(key='cck_slope', title='坂の周回（10 機・stall 0・落下 0・進まない 0・全機 1 周以上・這わない・継ぎ目 ≤2cm・周回 8 本）', find=r'\[CC-SLOPE\] 総括', verdict=v_cck_slope),
+    dict(key='cc_perf', title='性能（絶対判定）', find=r'\[PERFW\]', verdict=v_fps_min(60.0)),
+]
+KINDS_CCK = {'cck_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的', 'cc_idle': '決定論的', 'cc_routes': '決定論的', 'cck_slope': '決定論的', 'cc_perf': '間欠的'}
+
 KINDS_CC = {'cc_keys': '決定論的', 'cc_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的',
             'cc_idle': '決定論的', 'cc_rudder': '決定論的', 'cc_vmax': '決定論的', 'cc_grid': '決定論的',
             'cc_routes': '決定論的', 'cc_perf': '間欠的'}
@@ -652,18 +701,18 @@ def main():
                          '（同じ版が ✅8/未測定0 にも ✅5/未測定3 にもなる = 分母はコマンドで変わる）')
     ap.add_argument('--n', type=int, default=1,
                     help='🔴 v164 §3: 反復ラン数。保証できる故障率の上限 3/n を併記する')
-    ap.add_argument('--mode', default='prismfall', choices=['prismfall', 'cc'],
-                    help='🔴 C-2: cc = CORE CONQUEST の表（別の分母）。既定 = PRISMFALL の表（従来どおり）')
+    ap.add_argument('--mode', default='prismfall', choices=['prismfall', 'cc', 'cck'],
+                    help='🔴 C-2: cc = CORE CONQUEST の表（別の分母）/ C-2N-B: cck = 新盤面（XGear_CCK_*）の表。既定 = PRISMFALL の表（従来どおり）')
     a = ap.parse_args()
 
-    gates = GATES_CC if a.mode == 'cc' else GATES
+    gates = GATES_CC if a.mode == 'cc' else (GATES_CCK if a.mode == 'cck' else GATES)
     srcs = [a.log] + list(a.also)
     rows, floors = run(srcs, a.drop, gates)
 
     W = 104
     print('=' * W)
     print('[GATE-TABLE] ゲート表%s（🔴 ログから生成 / 手で書かない = docs/56 §5.15）'
-          % ('【CORE CONQUEST・別の分母】' if a.mode == 'cc' else ''))
+          % ('【CORE CONQUEST・別の分母】' if a.mode == 'cc' else ('【CORE CONQUEST 新盤面・別の分母】' if a.mode == 'cck' else '')))
     for s in srcs:
         print('  ソース: %s' % s)
     if a.drop:
@@ -679,6 +728,7 @@ def main():
              'perfw': '間欠的', 'prac_bar': '決定論的', 'prac_fire': '間欠的',
              'tree': '決定論的', 'scalefail': '決定論的'}
     KINDS.update(KINDS_CC)   # 🔴 C-2
+    KINDS.update(KINDS_CCK)  # 🔴 C-2N-B
     # 3/n 則: n 回すべて成功したとき、真の故障率はおよそ 3/n を超えないと言える（95%）
     bound = (3.0 / a.n * 100.0) if a.n > 0 else 100.0
     if a.cmd:

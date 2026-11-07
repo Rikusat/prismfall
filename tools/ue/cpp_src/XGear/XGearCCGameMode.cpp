@@ -10,11 +10,19 @@
 #include "Camera/PlayerCameraManager.h"
 #include "UnrealClient.h"               // FScreenshotRequest
 #include "XGearPerf.h"                  // NoteArtifact（撮影のヒッチを性能の計測から外す）
+#include "Components/BoxComponent.h"               // 坂の周回（段 10）: 機体どうしの当たりだけを切る
 #include "Components/LightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"                // GEngine->Exec（框の A/B のコマンド）
 #include "Engine/ExponentialHeightFog.h"   // 霧の第 2 層（C-2R 3-c）
+#include "Engine/DirectionalLight.h"          // C-2N-B: 盤面の光を部品ごとに切る口（xgear.CCKit*）
+#include "Components/DirectionalLightComponent.h"
+#include "Engine/SkyLight.h"
+#include "Engine/PostProcessVolume.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "Materials/MaterialParameterCollection.h"          // C-2R Round 2: MPC_XGearCC
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -83,7 +91,10 @@ static FAutoConsoleVariableRef CVarXGearCCHeadMul(TEXT("xgear.CCHeadMul"), GXGea
 	TEXT("CC 灯: 機体の前照灯の倍率（既定 1 = 自機 120cd）"));
 static int32 GXGearCCRig = 0;
 static FAutoConsoleVariableRef CVarXGearCCRig(TEXT("xgear.CCRig"), GXGearCCRig,
-	TEXT("CC 計測リグ: 0 = 無し / 1 = 自転 / 2 = 停止時の舵 / 3 = 旋回半径 / 4 = 最高速 / 5 = 経路の到達時間 / 6 = 盤面の格子 / 7 = 実キーの経路 / 8 = 批評役に渡す框（C-2R）/ 9 = 全部（8 は含めない）"));
+	TEXT("CC 計測リグ: 0 = 無し / 1 = 自転 / 2 = 停止時の舵 / 3 = 旋回半径 / 4 = 最高速 / 5 = 経路の到達時間 / 6 = 盤面の格子 / 7 = 実キーの経路 / 8 = 批評役に渡す框（C-2R）/ 9 = 全部（8 は含めない）/ 10 = 坂の周回（C-2N-B・全機）/ 11 = 新盤面の全段（1 → 5 → 10）"));
+static float GXGearCCSlopeSec = 180.f;
+static FAutoConsoleVariableRef CVarXGearCCSlopeSec(TEXT("xgear.CCSlopeSec"), GXGearCCSlopeSec,
+	TEXT("CC 坂の周回（xgear.CCRig 10）の長さ s（既定 180 = Ric の「bot 10 機 3 分」）"));
 
 // C-2R: 盤面の外の仮の形（17 が建てる・当たりなし）の群れ。ロールバックと同じランの中の A/B に使う
 static int32 GXGearCCScenery = -1;
@@ -147,6 +158,53 @@ static FAutoConsoleVariableRef CVarXGearCCFrameAB(TEXT("xgear.CCFrameAB"), GXGea
 	TEXT("CC 框（段 8）の同じランの中の A/B: -999 = しない（既定）/ それ以外 = 框ごとに xgear.CCScenery をこの値 → -1（全部）→ この値 で 3 枚撮る（_A・_B・_A2）"));
 static FAutoConsoleVariableRef CVarXGearCCScenery(TEXT("xgear.CCScenery"), GXGearCCScenery,
 	TEXT("CC 盤面の外（C-2R）: -1 = 全部（既定）/ ビットの和 1 = 棚の上の岩・結晶・灯 / 2 = 遠景の山並み / 4 = 雲海 / 8 = 雲に足を沈める物（崖の裾・岩柱・尖岩）/ 16 = 縁にまたがる岩 / 32 = 柱の列 / 64 = 結晶 v2（R2）/ 15 = R1 の見え / 0 = 全部消す（基準線の見え）"));
+
+// ---- C-2N-B: 盤面の光を部品ごとに切る口（確認部屋と框の A/B 用）。-1 / 空 = 建てた値（18_build_cc_kit.py が置いた値 = 起動時に読む）----
+static float GXGearCCKitSun = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCKitSun(TEXT("xgear.CCKitSun"), GXGearCCKitSun,
+	TEXT("CC 盤面の光（C-2N-B）: 太陽の強さ lux（-1 = 建てた値）"));
+static FString GXGearCCKitSunRGB;
+static FAutoConsoleVariableRef CVarXGearCCKitSunRGB(TEXT("xgear.CCKitSunRGB"), GXGearCCKitSunRGB,
+	TEXT("CC 盤面の光（C-2N-B）: 太陽の色 r:g:b（線形 0〜1 = 設計の表と同じ数・区切りは , : / 空白・- か空 = 建てた値）"));
+static float GXGearCCKitSky = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCKitSky(TEXT("xgear.CCKitSky"), GXGearCCKitSky,
+	TEXT("CC 盤面の光（C-2N-B）: 空の光（SkyLight）の強さ（-1 = 建てた値）"));
+static float GXGearCCKitFog = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCKitFog(TEXT("xgear.CCKitFog"), GXGearCCKitFog,
+	TEXT("CC 盤面の光（C-2N-B）: 霧の密度の倍率（-1 = 建てた値 / 0 = 霧なし / 2 = 倍）"));
+static int32 GXGearCCKitAtmos = -1;
+static FAutoConsoleVariableRef CVarXGearCCKitAtmos(TEXT("xgear.CCKitAtmos"), GXGearCCKitAtmos,
+	TEXT("CC 盤面の光（C-2N-B）: 大気のビット（-1 = 建てたまま = 大気あり・空の雲は隠す / 1 = 大気〔SkyAtmosphere〕/ 2 = 雲〔VolumetricCloud〕/ 3 = 両方〔雲を戻す〕/ 0 = 両方消す）"));
+static int32 GXGearCCKitParts = -1;
+static FAutoConsoleVariableRef CVarXGearCCKitParts(TEXT("xgear.CCKitParts"), GXGearCCKitParts,
+	TEXT("CC 新盤面の部品（C-2N-B）: -1 = 全部（既定）/ ビットの和 1 = 結晶の群生 / 2 = 水道橋・橋脚・口の柱 / 4 = コア（炉座・結晶・RELIC・制圧の光）/ 8 = 盤面（床・道・闘技場の床・遮蔽・胸壁・拠点）。見えだけを切る（当たりは残る）。盤面の外は xgear.CCScenery・光は xgear.CCKit*"));
+static float GXGearCCSlopeLook = 6.f;
+static FAutoConsoleVariableRef CVarXGearCCSlopeLook(TEXT("xgear.CCSlopeLook"), GXGearCCSlopeLook,
+	TEXT("CC 坂の周回（段 10）: 追従の先読み m（既定 6。9 = 盤面 A の経路のリグと同じ = 角を切ってサブ拠点の遮蔽の角を擦った）"));
+static float GXGearCCKitEV = -99.f;
+static FAutoConsoleVariableRef CVarXGearCCKitEV(TEXT("xgear.CCKitEV"), GXGearCCKitEV,
+	TEXT("CC 盤面の光（C-2N-B）: 露出の偏り EV（盤面の境界なしの後処理の AutoExposureBias・-99 = 建てた値）"));
+static float GXGearCCKitEmis = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCKitEmis(TEXT("xgear.CCKitEmis"), GXGearCCKitEmis,
+	TEXT("CC 盤面の光（C-2N-B）: 新盤面の発光の倍率（MPC_XGearCCKit.EmisK × この値・-1 = 建てた値）"));
+static float GXGearCCKitSkyLum = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCKitSkyLum(TEXT("xgear.CCKitSkyLum"), GXGearCCKitSkyLum,
+	TEXT("CC 盤面の光（C-2N-B）: 大気の空の明るさの倍率（SkyAtmosphere の SkyLuminanceFactor × この値・-1 = 建てた値）= 露出を下げても空の明るさを保つ"));
+static FString GXGearCCKitMark;
+static FAutoConsoleVariableRef CVarXGearCCKitMark(TEXT("xgear.CCKitMark"), GXGearCCKitMark,
+	TEXT("CC 新盤面（C-2N-B）: 類の名前（: 区切りで複数・- か空 = 戻す）の材を印の材（光を受けないマゼンタ）へ差し替える = 同じランの A/B でその類が画面に写る画素を数える"));
+static float GXGearCCRouteLook = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCRouteLook(TEXT("xgear.CCRouteLook"), GXGearCCRouteLook,
+	TEXT("CC 経路の到達（段 5）: 追従の先読み m（-1 = 盤面 A 9m / 新盤面 = xgear.CCSlopeLook と同じ 6m。新盤面の側面の経路は 9m だと広場の遮蔽の角を擦って 90 秒の未達になった）"));
+static int32 GXGearCCMarkState = 0;
+static FAutoConsoleVariableRef CVarXGearCCMarkState(TEXT("xgear.CCMarkState"), GXGearCCMarkState,
+	TEXT("CC 新盤面（C-2N-B）: 制圧の光（光の輪 B と床の線）の見本の色 = 0 中立（建てたまま）/ 1 青が制圧 / 2 赤が制圧 / 3 争奪（区画を青・赤の交互）。🔴 見本だけ = 制圧の規則は C-3"));
+static int32 GXGearCCKitSDF = -1;
+static FAutoConsoleVariableRef CVarXGearCCKitSDF(TEXT("xgear.CCKitSDF"), GXGearCCKitSDF,
+	TEXT("CC 新盤面（C-2N-B）: 形を距離場の照明に入れるか（-1 = 建てたまま / 0 = 外す / 1 = 入れる）= 類ごとにまとめた大きな形は距離場が粗く、柱の頭に黒い帯・床板の下に黒いしみが出た"));
+static FString GXGearCCFrameOnly;
+static FAutoConsoleVariableRef CVarXGearCCFrameOnly(TEXT("xgear.CCFrameOnly"), GXGearCCFrameOnly,
+	TEXT("CC 框（段 8）: 撮る框の名前（, : / 空白 区切り・空 = 全部）"));
 
 bool AXGearCCGameMode::IdleFwdOn() { return GXGearCCIdleFwd != 0; }
 
@@ -303,23 +361,59 @@ void AXGearCCGameMode::EnsureLayout()
 					{
 						const FVector2D V(FCString::Atof(*Xs), FCString::Atof(*Ys));
 						A.Pts.Add(V);
-						B.Pts.Add(FVector2D(-V.X, V.Y));   // B は鏡映
+						// B は鏡映。🔴 C-2N-B: 軸は param team_mirror（盤面 A = x → −x / 新盤面 = y → −y）
+						const FString* TM = Params.Find(TEXT("team_mirror"));
+						B.Pts.Add((TM && *TM == TEXT("y")) ? FVector2D(V.X, -V.Y) : FVector2D(-V.X, V.Y));
 					}
 				}
 				Routes.Add(A);
 				Routes.Add(B);
+			}
+			else if (K == TEXT("loop") && P.Num() > 2)
+			{
+				// C-2N-B: 周回の道（閉じた折れ線・書いた物のまま）
+				FXGearCCRoute Lp;
+				Lp.Name = P[1];
+				TArray<FString> Pts;
+				P[2].ParseIntoArray(Pts, TEXT(";"), true);
+				for (const FString& Pt : Pts)
+				{
+					FString Xs, Ys;
+					if (Pt.TrimStartAndEnd().Split(TEXT(","), &Xs, &Ys))
+					{
+						const FVector2D V(FCString::Atof(*Xs), FCString::Atof(*Ys));
+						if (Lp.Pts.Num() > 0 && FVector2D::Distance(Lp.Pts.Last(), V) < 0.05f) { continue; }   // 同じ点が続く = 落とす（長さ 0 の区間を作らない）
+						Lp.Pts.Add(V);
+					}
+				}
+				if (Lp.Pts.Num() > 1 && FVector2D::Distance(Lp.Pts.Last(), Lp.Pts[0]) < 0.05f) { Lp.Pts.Pop(); }   // 閉じた折れ線の終点 = 始点
+				if (Lp.Pts.Num() >= 3) { Loops.Add(Lp); }
 			}
 			else if (K == TEXT("frame") && P.Num() > 8)
 			{
 				FXGearCCFrame Fr;
 				Fr.Name = P[1]; Fr.Kind = P[2]; Fr.P = FVector2D(Num(3), Num(4));
 				Fr.ZM = Num(5); Fr.YawDeg = Num(6); Fr.PitchDeg = Num(7); Fr.Fov = Num(8);
+				Fr.OrthoM = (P.Num() > 9) ? Num(9) : 0.f;   // C-2N-B: 設計の描画が平行投影の框（top）
 				Frames.Add(Fr);
 			}
 		}
 		break;
 	}
 	auto PF = [this](const TCHAR* Key, float Def) { const FString* V = Params.Find(Key); return V ? FCString::Atof(**V) : Def; };
+	// 🔴 C-2N-B: 設計の道具で建てた盤面は walk_* 行を持たない = 範囲は param bounds（x0,y0,x1,y1）から
+	if (const FString* Bd = Params.Find(TEXT("bounds")))
+	{
+		TArray<FString> Q;
+		Bd->ParseIntoArray(Q, TEXT(","), true);
+		if (Q.Num() == 4)
+		{
+			WalkMin = FVector2D(FCString::Atof(*Q[0]), FCString::Atof(*Q[1]));
+			WalkMax = FVector2D(FCString::Atof(*Q[2]), FCString::Atof(*Q[3]));
+		}
+	}
+	bMirrorY = (Params.FindRef(TEXT("team_mirror")) == TEXT("y"));
+	FallZM = PF(TEXT("fall_z"), -3.f);
 	ZoneRM = PF(TEXT("zone_r"), 20.f);
 	SpireRM = PF(TEXT("spire_r"), 5.f);
 	PlazaRM = PF(TEXT("plaza_r"), 44.f);
@@ -396,6 +490,12 @@ void AXGearCCGameMode::BeginPlay()
 
 void AXGearCCGameMode::SpawnSiteLights()
 {
+	// 🔴 C-2N-B: 新盤面は点光を使わない（REPORT_C2N §7.9 = 拠点の色は床と尖塔の発光）= param site_lights 0
+	if (Params.FindRef(TEXT("site_lights")) == TEXT("0"))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC] 拠点・コア・サブ拠点の点光を置かない（param site_lights 0 = 点光なしの盤面）"));
+		return;
+	}
 	auto Add = [this](const FVector2D& P, float HM, float RadiusM, float Lm, const FLinearColor& Col, const TCHAR* Kind)
 	{
 		FActorSpawnParameters SP;
@@ -572,6 +672,10 @@ void AXGearCCGameMode::FirstTick()
 	{
 		SpawnDummies();
 	}
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+	{
+		It->FallZM = FallZM;   // 落下の下限（param fall_z）
+	}
 	LastBlue = BlueCandIdx();
 	LastCoreOwner = GXGearCCCoreOwner;
 	LastRole = GXGearCCRole;
@@ -645,6 +749,40 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	{
 		LastCloudFog = GXGearCCCloudFog;
 		ApplyCloudFog();
+	}
+	if (bFirstTickDone && (LastKitMark != GXGearCCKitMark || LastMarkState != GXGearCCMarkState || LastKitSDF != GXGearCCKitSDF))
+	{
+		LastKitMark = GXGearCCKitMark;
+		LastMarkState = GXGearCCMarkState;
+		LastKitSDF = GXGearCCKitSDF;
+		ApplyKitMaterials();
+	}
+	if (bFirstTickDone && LastKitParts != GXGearCCKitParts)
+	{
+		LastKitParts = GXGearCCKitParts;
+		static const TCHAR* PartTags[] = { TEXT("CC_KIT_CRYSTAL"), TEXT("CC_KIT_AQUEDUCT"), TEXT("CC_KIT_CORE"), TEXT("CC_KIT_BOARD") };
+		int32 Seen[4] = { 0, 0, 0, 0 }, Shown[4] = { 0, 0, 0, 0 };
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			for (int32 b = 0; b < 4; ++b)
+			{
+				if (!It->Tags.Contains(FName(PartTags[b]))) { continue; }
+				const bool bOn = (GXGearCCKitParts < 0) || ((GXGearCCKitParts >> b) & 1);
+				It->SetActorHiddenInGame(!bOn);
+				++Seen[b];
+				Shown[b] += bOn ? 1 : 0;
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-KITPARTS] xgear.CCKitParts %d ｜ 結晶 %d/%d・水道橋と柱 %d/%d・コア %d/%d・盤面 %d/%d（出している/在る）"),
+		       GXGearCCKitParts, Shown[0], Seen[0], Shown[1], Seen[1], Shown[2], Seen[2], Shown[3], Seen[3]);
+	}
+	{
+		const FString KK = FString::Printf(TEXT("%.4f|%s|%.4f|%.4f|%d|%.3f|%.3f|%.3f"), GXGearCCKitSun, *GXGearCCKitSunRGB, GXGearCCKitSky, GXGearCCKitFog, GXGearCCKitAtmos, GXGearCCKitEV, GXGearCCKitEmis, GXGearCCKitSkyLum);
+		if (bFirstTickDone && KK != LastKitLookKey)
+		{
+			LastKitLookKey = KK;
+			ApplyKitLook();
+		}
 	}
 	{
 		const FString Key = FString::Printf(TEXT("%d|%.4f|%d|%.2f|%.4f|%.4f|%.4f|%.4f|%.4f|%.1f|%d"), GXGearCCZoneLine, GXGearCCZoneLineEmis,
@@ -824,6 +962,162 @@ void AXGearCCGameMode::ApplyCloudFog()
 	}
 }
 
+void AXGearCCGameMode::ApplyKitMaterials()
+{
+	// C-2N-B: 新盤面の類ごとの材の差し替え（元の材は最初に覚える）
+	//   ① xgear.CCKitMark <類>  = その類を印の材（光を受けないマゼンタ）へ = 画面に写る画素を数える（同じランの A/B）
+	//   ② xgear.CCMarkState N  = 制圧の光（高い印 MARK・MARK2 と床の線 ZONE）を状態の色の材へ（0 中立 = 建てたまま / 1 青 / 2 赤 / 3 争奪 = MARK 青・MARK2 赤）
+	//      🔴 確認部屋の見本（C-2 の色見本と同じ扱い）= 制圧の規則は入っていない（C-3）。手当て (A)（台帳 C-141）を Ric が外環から見て判断するため
+	//   ③ xgear.CCKitSDF 0/1   = 新盤面の形を距離場の照明（Lumen・距離場の陰）から外す / 入れる（-1 = 建てたまま）
+	UMaterialInterface* Mark = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/CC/KitMaterials/M_CCK_MARK.M_CCK_MARK"));
+	const FString* BoardName = Params.Find(TEXT("name"));
+	auto StateMat = [&](const TCHAR* State, const TCHAR* Kind) -> UMaterialInterface*
+	{
+		if (!BoardName) { return nullptr; }
+		const FString N = FString::Printf(TEXT("M_CCK_%s_ST_%s_%s"), **BoardName, State, Kind);
+		return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
+	};
+	static const TCHAR* MarkDelims[] = { TEXT(","), TEXT(":"), TEXT("/"), TEXT(" ") };
+	TArray<FString> Want;
+	GXGearCCKitMark.ParseIntoArray(Want, MarkDelims, 4, true);
+	Want.RemoveAll([](const FString& Wm) { return Wm == TEXT("-"); });
+	int32 NMarked = 0, NState = 0, NStateMiss = 0, NOrig = 0, NSdfOn = 0, NSdfOff = 0;
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+	{
+		FString Cls;
+		for (const FName& T : It->Tags)
+		{
+			const FString TS = T.ToString();
+			if (TS.StartsWith(TEXT("CCK_CLS_"))) { Cls = TS.RightChop(8); break; }
+		}
+		if (Cls.IsEmpty()) { continue; }
+		UStaticMeshComponent* C = It->GetStaticMeshComponent();
+		if (!C) { continue; }
+		TArray<TObjectPtr<UMaterialInterface>>& Orig = KitMarkOrig.FindOrAdd(C);
+		if (Orig.Num() == 0) { for (int32 i = 0; i < C->GetNumMaterials(); ++i) { Orig.Add(C->GetMaterial(i)); } }
+		if (!KitSdfOrig.Contains(C)) { KitSdfOrig.Add(C, C->bAffectDistanceFieldLighting); }
+		UMaterialInterface* Use = nullptr;
+		if (Mark && Want.Contains(Cls))
+		{
+			Use = Mark;
+			++NMarked;
+		}
+		else if (GXGearCCMarkState > 0 && (Cls == TEXT("MARK") || Cls == TEXT("MARK2") || Cls == TEXT("ZONE")))
+		{
+			const bool bZone = (Cls == TEXT("ZONE"));
+			const TCHAR* St = (GXGearCCMarkState == 1) ? TEXT("BLUE") : (GXGearCCMarkState == 2) ? TEXT("RED")
+			                : (Cls == TEXT("MARK2")) ? TEXT("RED") : TEXT("BLUE");   // 3 = 争奪: MARK 青・MARK2 赤（床の線は青 = 片側の見本）
+			Use = StateMat(St, bZone ? TEXT("ZONE") : TEXT("MARK"));
+			if (Use) { ++NState; } else { ++NStateMiss; }
+		}
+		if (!Use) { ++NOrig; }
+		for (int32 i = 0; i < Orig.Num(); ++i) { C->SetMaterial(i, Use ? Use : Orig[i].Get()); }
+		const bool bWantSdf = (GXGearCCKitSDF < 0) ? KitSdfOrig[C] : (GXGearCCKitSDF != 0);
+		if (C->bAffectDistanceFieldLighting != bWantSdf)
+		{
+			C->bAffectDistanceFieldLighting = bWantSdf;
+			C->MarkRenderStateDirty();
+		}
+		(C->bAffectDistanceFieldLighting ? NSdfOn : NSdfOff) += 1;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-KITMARK] xgear.CCKitMark '%s' ｜ 印 %d 類 ｜ xgear.CCMarkState %d（0 中立 / 1 青 / 2 赤 / 3 争奪）= 状態の材 %d 類%s ｜ 元の材 %d 類 ｜ 距離場の照明 入れる %d 類 / 外す %d 類（xgear.CCKitSDF %d）｜ 印の材 %s"),
+	       *GXGearCCKitMark, NMarked, GXGearCCMarkState, NState, NStateMiss > 0 ? *FString::Printf(TEXT("・🔴 材が無い %d 類（18 を建て直す）"), NStateMiss) : TEXT(""),
+	       NOrig, NSdfOn, NSdfOff, GXGearCCKitSDF, Mark ? TEXT("あり") : TEXT("🔴 無い（18 を建て直す）"));
+}
+
+void AXGearCCGameMode::ApplyKitLook()
+{
+	UWorld* W = GetWorld();
+	UDirectionalLightComponent* SunC = nullptr;
+	for (TActorIterator<ADirectionalLight> It(W); It; ++It) { SunC = Cast<UDirectionalLightComponent>(It->GetLightComponent()); break; }
+	USkyLightComponent* SkyC = nullptr;
+	for (TActorIterator<ASkyLight> It(W); It; ++It) { SkyC = It->GetLightComponent(); break; }
+	UExponentialHeightFogComponent* FogC = nullptr;
+	for (TActorIterator<AExponentialHeightFog> It(W); It; ++It) { FogC = It->GetComponent(); break; }
+	if (!bKitBuiltRead)
+	{
+		bKitBuiltRead = true;   // 最初に読んだ値 = 建てた値（以後 -1 / 空 で戻す先）
+		if (SunC) { BuiltSunLux = SunC->Intensity; BuiltSunColor = SunC->GetLightColor(); }
+		if (SkyC) { BuiltSkyInt = SkyC->Intensity; }
+		if (FogC) { BuiltFogDensity = FogC->FogDensity; }
+	}
+	if (SunC)
+	{
+		const float WantLux = GXGearCCKitSun >= 0.f ? GXGearCCKitSun : BuiltSunLux;
+		if (!FMath::IsNearlyEqual(SunC->Intensity, WantLux, 1e-3f)) { SunC->SetIntensity(WantLux); }
+		FLinearColor WantC = BuiltSunColor;
+		// 区切りは , : / 空白 のどれでも（-ExecCmds は , で区切るので、起動の引数では : を使う）
+		static const TCHAR* Delims[] = { TEXT(","), TEXT(":"), TEXT("/"), TEXT(" ") };
+		TArray<FString> Pc;
+		GXGearCCKitSunRGB.ParseIntoArray(Pc, Delims, 4, true);
+		if (Pc.Num() == 3) { WantC = FLinearColor(FCString::Atof(*Pc[0]), FCString::Atof(*Pc[1]), FCString::Atof(*Pc[2])); }
+		SunC->SetLightColor(WantC, /*bSRGB=*/true);   // 線形の数 → 保存は sRGB の FColor（設計の表の数 = 線形）
+	}
+	if (SkyC)
+	{
+		const float WantS = GXGearCCKitSky >= 0.f ? GXGearCCKitSky : BuiltSkyInt;
+		if (!FMath::IsNearlyEqual(SkyC->Intensity, WantS, 1e-3f)) { SkyC->SetIntensity(WantS); }
+	}
+	if (FogC)
+	{
+		const float WantF = GXGearCCKitFog >= 0.f ? BuiltFogDensity * GXGearCCKitFog : BuiltFogDensity;
+		if (!FMath::IsNearlyEqual(FogC->FogDensity, WantF, 1e-7f)) { FogC->SetFogDensity(WantF); }
+	}
+	float SkyLumNow = -1.f;
+	for (TActorIterator<ASkyAtmosphere> It(W); It; ++It)
+	{
+		if (USkyAtmosphereComponent* SA = It->GetComponent())
+		{
+			if (BuiltSkyLum < 0.f) { BuiltSkyLum = SA->SkyLuminanceFactor.R; }   // 建てた値（灰色の倍率 = R を代表に）
+			const float WantL = (GXGearCCKitSkyLum >= 0.f) ? BuiltSkyLum * GXGearCCKitSkyLum : BuiltSkyLum;
+			if (!FMath::IsNearlyEqual(SA->SkyLuminanceFactor.R, WantL, 1e-4f)) { SA->SetSkyLuminanceFactor(FLinearColor(WantL, WantL, WantL, 1.f)); }
+			SkyLumNow = SA->SkyLuminanceFactor.R;
+		}
+		break;
+	}
+	int32 NAtm = 0, NAtmOn = 0, NCld = 0, NCldOn = 0;
+	for (TActorIterator<AActor> It(W); It; ++It)
+	{
+		const bool bAtm = It->IsA<ASkyAtmosphere>(), bCld = It->IsA<AVolumetricCloud>();
+		if (!bAtm && !bCld) { continue; }
+		if (!KitBuiltHidden.Contains(*It)) { KitBuiltHidden.Add(*It, It->IsHidden()); }   // 建てた値（18 は空の雲を隠して建てる）
+		const bool bOn = (GXGearCCKitAtmos < 0) ? !KitBuiltHidden[*It] : (((GXGearCCKitAtmos >> (bAtm ? 0 : 1)) & 1) != 0);
+		It->SetActorHiddenInGame(!bOn);
+		TInlineComponentArray<UPrimitiveComponent*> Pr(*It);
+		for (UPrimitiveComponent* C : Pr) { C->SetVisibility(bOn); }
+		if (bAtm) { ++NAtm; NAtmOn += bOn ? 1 : 0; } else { ++NCld; NCldOn += bOn ? 1 : 0; }
+	}
+	if (SkyC && SkyC->bRealTimeCapture == false) { SkyC->RecaptureSky(); }
+	// 発光の倍率: 18 が作った MPC_XGearCCKit.EmisK（建てた値 = 最初に読んだ値）× xgear.CCKitEmis
+	float EmisNow = -1.f;
+	if (UMaterialParameterCollection* KM = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/CC/KitMaterials/MPC_XGearCCKit.MPC_XGearCCKit")))
+	{
+		if (UMaterialParameterCollectionInstance* KI = W->GetParameterCollectionInstance(KM))
+		{
+			if (BuiltEmisK < 0.f) { KI->GetScalarParameterValue(FName(TEXT("EmisK")), BuiltEmisK); }
+			KI->SetScalarParameterValue(FName(TEXT("EmisK")), (GXGearCCKitEmis >= 0.f) ? BuiltEmisK * GXGearCCKitEmis : BuiltEmisK);
+			KI->GetScalarParameterValue(FName(TEXT("EmisK")), EmisNow);
+		}
+	}
+	// 露出: 盤面の境界なしの後処理（18 が置いた手動露出の PPV）の AutoExposureBias
+	float EVNow = -99.f;
+	int32 NPpv = 0;
+	for (TActorIterator<APostProcessVolume> It(W); It; ++It)
+	{
+		if (!It->bUnbound || !It->Settings.bOverride_AutoExposureBias) { continue; }
+		if (BuiltEV < -98.f) { BuiltEV = It->Settings.AutoExposureBias; }
+		It->Settings.AutoExposureBias = (GXGearCCKitEV > -98.f) ? GXGearCCKitEV : BuiltEV;
+		EVNow = It->Settings.AutoExposureBias;
+		++NPpv;
+	}
+	const FLinearColor SC = SunC ? SunC->GetLightColor() : FLinearColor::Black;
+	// 🔴 読み戻しで印字する（「切った」と書いて実は効いていないを作らない）
+	UE_LOG(LogTemp, Warning, TEXT("[CC-KITLOOK] 太陽 %.2f lx（建てた値 %.2f）色 線形 %.3f,%.3f,%.3f（建てた値 %.3f,%.3f,%.3f）｜ 空の光 %.2f（建てた値 %.2f）｜ 霧の密度 %.6f（建てた値 %.6f）｜ 大気 %d/%d・雲 %d/%d（出している/在る）｜ 露出 EV %.2f（建てた値 %.2f・後処理 %d）｜ 発光の尺 EmisK %.3f（建てた値 %.3f）｜ 空の明るさ %.2f（建てた値 %.2f）｜ xgear.CCKitSun %.2f・SunRGB '%s'・Sky %.2f・Fog %.2f・Atmos %d・EV %.2f・Emis %.2f"),
+	       SunC ? SunC->Intensity : -1.f, BuiltSunLux, SC.R, SC.G, SC.B, BuiltSunColor.R, BuiltSunColor.G, BuiltSunColor.B,
+	       SkyC ? SkyC->Intensity : -1.f, BuiltSkyInt, FogC ? FogC->FogDensity : -1.f, BuiltFogDensity, NAtmOn, NAtm, NCldOn, NCld,
+	       EVNow, BuiltEV, NPpv, EmisNow, BuiltEmisK, SkyLumNow, BuiltSkyLum, GXGearCCKitSun, *GXGearCCKitSunRGB, GXGearCCKitSky, GXGearCCKitFog, GXGearCCKitAtmos, GXGearCCKitEV, GXGearCCKitEmis);
+}
+
 void AXGearCCGameMode::ApplyLightSpecs(const TCHAR* Why)
 {
 	// 配る: 道標の灯（レベルの PointLight・タグ CC_LAMP）/ サブ拠点・中継・コア（SiteLights）。拠点の灯は触らない（3b を運ぶ）
@@ -883,17 +1177,33 @@ void AXGearCCGameMode::ApplyFloorLook(int32 Look)
 	       M ? TEXT("") : TEXT(" ｜ 🔴 材をロードできない"));
 }
 
-void AXGearCCGameMode::RunAbCmds(bool bA)
+int32 AXGearCCGameMode::AbStateCount() const
 {
-	const FString& Src = bA ? GXGearCCFrameABCmdA : GXGearCCFrameABCmdB;
-	TArray<FString> Cmds;
-	Src.ParseIntoArray(Cmds, TEXT("|"), true);
-	for (FString C : Cmds)
+	TArray<FString> States;
+	GXGearCCFrameABCmdB.ParseIntoArray(States, TEXT("||"), true);
+	return FMath::Max(1, States.Num());
+}
+
+void AXGearCCGameMode::RunAbCmds(bool bA, int32 BState)
+{
+	// C-2N-B: B は || で複数の状態（A → B1 → B2 … → A2）。B の各状態の前に A を流す = 状態どうしが混ざらない（切り分けは 1 つずつ）
+	TArray<FString> States;
+	GXGearCCFrameABCmdB.ParseIntoArray(States, TEXT("||"), true);
+	const FString SrcB = States.Num() > 0 ? States[FMath::Clamp(BState, 0, States.Num() - 1)] : FString();
+	auto Run = [this](const FString& Src)
 	{
-		C.TrimStartAndEndInline();
-		if (!C.IsEmpty() && GEngine) { GEngine->Exec(GetWorld(), *C); }
-	}
-	UE_LOG(LogTemp, Warning, TEXT("[CC-FRAME] A/B → %s: %s"), bA ? TEXT("A") : TEXT("B"), *Src);
+		TArray<FString> Cmds;
+		Src.ParseIntoArray(Cmds, TEXT("|"), true);
+		for (FString C : Cmds)
+		{
+			C.TrimStartAndEndInline();
+			if (!C.IsEmpty() && GEngine) { GEngine->Exec(GetWorld(), *C); }
+		}
+	};
+	Run(GXGearCCFrameABCmdA);
+	if (!bA) { Run(SrcB); }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FRAME] A/B → %s: %s"), bA ? TEXT("A") : *FString::Printf(TEXT("B%d"), BState + 1),
+	       bA ? *GXGearCCFrameABCmdA : *SrcB);
 }
 
 // ════ 確認部屋のキー（部屋で Ric が切り替える。cvar と同じものを押せるようにしただけ）════
@@ -1144,6 +1454,13 @@ void AXGearCCGameMode::RigNext()
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RIG] 全段 終了（仮配置 %d 機の当たりを戻した）"), Dummies.Num());
 }
 
+float AXGearCCGameMode::RouteLookM() const
+{
+	if (GXGearCCRouteLook > 0.f) { return GXGearCCRouteLook; }
+	const FString* Bd = Params.Find(TEXT("builder"));
+	return (Bd && *Bd == TEXT("kit")) ? GXGearCCSlopeLook : RigLookaheadM;
+}
+
 bool AXGearCCGameMode::RigFollow(AXGearCCPawn* P, const FXGearCCRoute& R, float Dt)
 {
 	// 純追跡: 折れ線の上で「いちばん近い点から RigLookaheadM 先」を狙う。戻らない（区間の添字は進むだけ）
@@ -1160,7 +1477,7 @@ bool AXGearCCGameMode::RigFollow(AXGearCCPawn* P, const FXGearCCRoute& R, float 
 	const FVector2D AB = B - A;
 	const float T = FMath::Clamp(FVector2D::DotProduct(Pos - A, AB) / FMath::Max(AB.SizeSquared(), 1e-4f), 0.f, 1.f);
 	FVector2D Tgt = A + AB * T;
-	float Left = RigLookaheadM;
+	float Left = RouteLookM();   // C-2N-B: 新盤面（param builder kit）は 6m = 遮蔽の角を切らない（盤面 A は 9m のまま = ゲートの比べを変えない）
 	int32 Seg = RigSeg;
 	FVector2D Cur = Tgt;
 	while (Left > 0.f && Seg < R.Pts.Num() - 1)
@@ -1243,6 +1560,8 @@ void AXGearCCGameMode::TickRig(float Dt)
 		if (GXGearCCRig > 0)
 		{
 			if (GXGearCCRig == 9) { RigQueue = { 6, 1, 2, 3, 4, 5, 7 }; }
+			else if (GXGearCCRig == 10) { RigQueue = { 10 }; }
+			else if (GXGearCCRig == 11) { RigQueue = { 1, 5, 10 }; }   // C-2N-B 新盤面の全段: 自転 → 経路の到達（両陣営）→ 坂の周回
 			else { RigQueue = { GXGearCCRig }; }
 			// 🔴 リグの間は仮配置の機体の当たりを切る: B の経路の出発点 = B の 1 番の出撃点には仮配置が居る（A の出発点 = 自機の出撃点は空）
 			//   = 当たりを残すと A と B で出発の条件が違う。描画と灯はそのまま（[PERFW] は 10 機ぶんの負荷を測る）
@@ -1481,9 +1800,201 @@ void AXGearCCGameMode::TickRig(float Dt)
 		TickFrameRig(Dt, P);
 		break;
 
+	case 10:  // 坂の周回（C-2N-B）
+		TickSlopeRig(Dt);
+		break;
+
 	default:
 		RigNext();
 		break;
+	}
+}
+
+// ════ 坂の周回（段 10・C-2N-B）════
+//   Ric（2026-11-07）:「8° の坂と坂の継ぎ目を引っかからず走れること・bot 10 機 3 分で stall 0 件・追従を切ると stall が出る（陰性対照）」。
+//   全機（自機 + 仮配置）を配置ファイルの loop 行（坂を上り下りする閉じた周回）へ載せ、xgear.CCSlopeSec 秒走らせる。
+//   🔴 機体どうしの当たりだけを切る（地形の stall だけを数える = 渋滞の詰まりを混ぜない）。地形・柵の当たりは残す。
+//   数えるもの = 機体の計器（[CC-STALL]・[CC-FALL]・坂の上の最高速と旋回半径）。陰性対照 = xgear.CCGroundFollow 0 で同じ段。
+bool AXGearCCGameMode::LoopFollow(AXGearCCPawn* P, const FXGearCCRoute& L, int32& Seg, float LookM)
+{
+	const int32 N = L.Pts.Num();
+	const FVector2D Pos = P->MapXY();
+	for (int32 Guard = 0; Guard < N; ++Guard)
+	{
+		const FVector2D A = L.Pts[Seg], B = L.Pts[(Seg + 1) % N];
+		const FVector2D AB = B - A;
+		// 🔴 長さ 0 の区間（同じ点が続く）は通り過ぎたことにする。T = 0 のまま止まると、目標がその点の 9m 先に固定され
+		//    機体がその点のまわりを回り続ける（C-2N-B 1 回目の坂の試験 = 旋回半径の平均 3.3m の正体）
+		if (AB.SizeSquared() < 0.01f) { Seg = (Seg + 1) % N; continue; }
+		const float T = FVector2D::DotProduct(Pos - A, AB) / AB.SizeSquared();
+		if (T < 1.f) { break; }
+		Seg = (Seg + 1) % N;
+	}
+	const FVector2D A = L.Pts[Seg], B = L.Pts[(Seg + 1) % N];
+	const FVector2D AB = B - A;
+	const float T = FMath::Clamp(FVector2D::DotProduct(Pos - A, AB) / FMath::Max(AB.SizeSquared(), 1e-4f), 0.f, 1.f);
+	FVector2D Cur = A + AB * T;
+	float Left = LookM > 0.f ? LookM : RigLookaheadM;
+	int32 S = Seg;
+	for (int32 Guard = 0; Left > 0.f && Guard < N; ++Guard)
+	{
+		const FVector2D E = L.Pts[(S + 1) % N];
+		const float D = FVector2D::Distance(Cur, E);
+		if (D >= Left)
+		{
+			Cur += (E - Cur).GetSafeNormal() * Left;
+			Left = 0.f;
+		}
+		else
+		{
+			Left -= D;
+			Cur = E;
+			S = (S + 1) % N;
+		}
+	}
+	const FVector2D To = Cur - Pos;
+	const float Want = FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X));
+	const float Err = FRotator::NormalizeAxis(Want - P->MapYawDeg());
+	const float Steer = FMath::Clamp(-Err / RigSteerDeg, -1.f, 1.f);
+	const float Thr = FMath::Clamp(1.f - FMath::Abs(Err) / RigSlowDeg, RigMinThrottle, 1.f);
+	P->SetDrive(Thr, Steer, false);
+	return true;
+}
+
+void AXGearCCGameMode::TickSlopeRig(float Dt)
+{
+	if (RigPhase == 0)
+	{
+		SlopePawns.Reset();
+		SlopeLoop.Reset();
+		SlopeSeg.Reset();
+		SlopeAdv.Reset(); SlopeStuck.Reset(); SlopeLastAdvT.Reset(); SlopeStuckOn.Reset();
+		if (Loops.Num() == 0)
+		{
+			UE_LOG(LogTemp, Error, TEXT("[CC-SLOPE] 🔴 周回の道（loop 行）が無い = 段 10 を飛ばす（配置ファイル %s）"), *LayoutFile);
+			RigNext();
+			return;
+		}
+		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+		{
+			SlopePawns.Add(*It);
+		}
+		const int32 NL = Loops.Num();
+		const int32 PerLoop = FMath::Max(1, FMath::DivideAndRoundUp(SlopePawns.Num(), NL));
+		for (int32 k = 0; k < SlopePawns.Num(); ++k)
+		{
+			AXGearCCPawn* P = SlopePawns[k];
+			const int32 Li = k % NL;
+			const FXGearCCRoute& L = Loops[Li];
+			const int32 Seg0 = ((L.Pts.Num() * (k / NL)) / PerLoop) % L.Pts.Num();
+			const FVector2D A = L.Pts[Seg0], B = L.Pts[(Seg0 + 1) % L.Pts.Num()];
+			P->bRigDriven = true;
+			P->SetActorEnableCollision(true);
+			P->Hull->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+			P->PlaceAt(A, FMath::RadiansToDegrees(FMath::Atan2(B.Y - A.Y, B.X - A.X)));
+			P->ResetSlopeStats();
+			P->FallZM = FallZM;
+			P->bSlopeStatsOn = true;
+			SlopeLoop.Add(Li);
+			SlopeSeg.Add(Seg0);
+			SlopeAdv.Add(0); SlopeStuck.Add(0); SlopeLastAdvT.Add(0.f); SlopeStuckOn.Add(false);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SLOPE] 開始 機体 %d・周回の道 %d 本・%.0f 秒・先読み %.1fm ｜ xgear.CCGroundFollow %d・浮き %.2fm・落下の下限 %.1fm ｜ 機体どうしの当たりは切る（地形と柵は残す）"),
+		       SlopePawns.Num(), NL, GXGearCCSlopeSec, GXGearCCSlopeLook, UXGearCCMovement::GroundFollowOn() ? 1 : 0,
+		       SlopePawns.Num() > 0 && SlopePawns[0] ? SlopePawns[0]->Move->HoverCm() / M2Cm : HoverM, FallZM);
+		RigPhase = 1;
+		RigT = 0.f;
+		SlopeLogT = 0.f;
+		return;
+	}
+	int32 Stalls = 0, Falls = 0;
+	for (int32 k = 0; k < SlopePawns.Num(); ++k)
+	{
+		AXGearCCPawn* P = SlopePawns[k];
+		if (!P) { continue; }
+		const FXGearCCRoute& L = Loops[SlopeLoop[k]];
+		if (P->FallCount > 0 && P->GetActorLocation().Z / M2Cm < FallZM)
+		{
+			// 落ちた機体は周回の道の今の区間の始めへ戻す（落ちた回数は残る）
+			const FVector2D A = L.Pts[SlopeSeg[k]], B = L.Pts[(SlopeSeg[k] + 1) % L.Pts.Num()];
+			P->PlaceAt(A, FMath::RadiansToDegrees(FMath::Atan2(B.Y - A.Y, B.X - A.X)));
+		}
+		const int32 SegBefore = SlopeSeg[k];
+		LoopFollow(P, L, SlopeSeg[k], GXGearCCSlopeLook);
+		const int32 NP = L.Pts.Num();
+		const int32 Adv = (SlopeSeg[k] - SegBefore + NP) % NP;
+		if (Adv > 0)
+		{
+			SlopeAdv[k] += Adv;
+			SlopeLastAdvT[k] = RigT;
+			SlopeStuckOn[k] = false;
+		}
+		else if (RigT - SlopeLastAdvT[k] > 8.f && !SlopeStuckOn[k])
+		{
+			// 🔴 区間が 8 秒進まない = 回っている・引っかかっている（速さが出ていても stall に数えられない = 1 回目の試験の穴）
+			SlopeStuckOn[k] = true;
+			++SlopeStuck[k];
+			const FVector2D Q = P->MapXY();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-STUCK] %s 周回 %s 区間 %d/%d が 8 秒進まない ｜ 位置 (%.1f, %.1f) 高さ %.2fm・速さ %.2f m/s・足元の傾き %.1f°"),
+			       *P->GetName(), *L.Name, SlopeSeg[k], NP, Q.X, Q.Y, P->GetActorLocation().Z / M2Cm, P->SpeedMps(), P->Move->FloorTiltDeg);
+		}
+		Stalls += P->StallCount;
+		Falls += P->FallCount;
+	}
+	SlopeLogT += Dt;
+	if (SlopeLogT >= 30.f)
+	{
+		SlopeLogT = 0.f;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SLOPE] t=%.0f stall %d 回・落下 %d 回（累計・全機）"), RigT, Stalls, Falls);
+	}
+	if (RigT >= GXGearCCSlopeSec)
+	{
+		float RampT = 0.f, RampV = 0.f, RMin = 1e9f, SeamMax = 0.f;
+		double RSum = 0.0;
+		int32 RN = 0, NStallPawns = 0, NStuck = 0, NStuckPawns = 0, SeamN = 0;
+		double LapsMin = 1e9, LapsSum = 0.0;
+		TArray<float> AllRampV;
+		for (int32 k = 0; k < SlopePawns.Num(); ++k)
+		{
+			AXGearCCPawn* P = SlopePawns[k];
+			if (!P) { continue; }
+			RampT += P->RampTimeS;
+			RampV = FMath::Max(RampV, P->RampMaxSpeedMps);
+			RSum += P->RampTurnRSum;
+			RN += P->RampTurnN;
+			RMin = FMath::Min(RMin, P->RampTurnRMin);
+			NStallPawns += (P->StallCount > 0) ? 1 : 0;
+			NStuck += SlopeStuck[k];
+			NStuckPawns += (SlopeStuck[k] > 0) ? 1 : 0;
+			SeamMax = FMath::Max(SeamMax, P->SeamExcessMaxCm);
+			SeamN += P->SeamExcessN;
+			AllRampV.Append(P->RampSpeedSamples);
+			const double Laps = double(SlopeAdv[k]) / FMath::Max(1, Loops[SlopeLoop[k]].Pts.Num());
+			LapsMin = FMath::Min(LapsMin, Laps);
+			LapsSum += Laps;
+			TArray<float> V = P->RampSpeedSamples;
+			V.Sort();
+			const float P10 = V.Num() > 0 ? V[FMath::Clamp(int32(V.Num() * 0.1f), 0, V.Num() - 1)] : -1.f;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SLOPE] 機体 %s 役割 %s 周回 %s ｜ 周回 %.2f 回・区間が進まない %d 回 ｜ stall %d・落下 %d ｜ 坂の上 %.1fs・最高速 %.2f m/s・押している間の下位 10%% %.2f m/s（標本 %d）｜ 継ぎ目の超過 最大 %.1fcm（%.1f, %.1f）・2cm 超 %d フレーム ｜ 壁 %d 回・床に近い面 %d 回"),
+			       *P->GetName(), Roles[P->RoleIdx].Key, *Loops[SlopeLoop[k]].Name, Laps, SlopeStuck[k], P->StallCount, P->FallCount,
+			       P->RampTimeS, P->RampMaxSpeedMps, P10, V.Num(), P->SeamExcessMaxCm, P->SeamExcessXY.X, P->SeamExcessXY.Y, P->SeamExcessN,
+			       P->Move->WallHits, P->Move->FloorHits);
+			// 🔴 当たりを戻す前に出撃点へ散らす: 試験中は機体どうしが重なって走る = 重なったまま当たりを戻すと
+			//    押し出し（めり込みの解消）で柵の外へ飛ばされる（1 回目の試験の終わりの [CC-FALL] = (45.8, 34.1) の正体）
+			P->bSlopeStatsOn = false;
+			if (Spawns.IsValidIndex(k)) { P->PlaceAt(Spawns[k].P, Spawns[k].YawDeg); }
+			P->Hull->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+			P->SetDrive(0.f, 0.f, true);
+		}
+		AllRampV.Sort();
+		const float AllP10 = AllRampV.Num() > 0 ? AllRampV[FMath::Clamp(int32(AllRampV.Num() * 0.1f), 0, AllRampV.Num() - 1)] : -1.f;
+		const float AllMin = AllRampV.Num() > 0 ? AllRampV[0] : -1.f;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SLOPE] 総括 %.0f 秒・機体 %d ｜ stall %d 回（%d 機）・落下 %d 回・区間が進まない %d 回（%d 機）｜ 周回 最少 %.2f 回 / 平均 %.2f 回 ｜ 坂の上の時間 計 %.0fs・最高速 %.2f m/s・押している間の下位 10%% %.2f m/s・最低 %.2f m/s（標本 %d）｜ 旋回半径 平均 %.1fm / 最小 %.1fm（標本 %d）｜ 継ぎ目の超過 最大 %.1fcm・2cm 超 %d フレーム ｜ 周回の道 %d 本 ｜ xgear.CCGroundFollow %d"),
+		       RigT, SlopePawns.Num(), Stalls, NStallPawns, Falls, NStuck, NStuckPawns,
+		       SlopePawns.Num() > 0 ? LapsMin : 0.0, SlopePawns.Num() > 0 ? LapsSum / SlopePawns.Num() : 0.0,
+		       RampT, RampV, AllP10, AllMin, AllRampV.Num(), RN > 0 ? float(RSum / RN) : 0.f,
+		       RN > 0 ? RMin : 0.f, RN, SeamMax, SeamN, Loops.Num(), UXGearCCMovement::GroundFollowOn() ? 1 : 0);
+		RigNext();
 	}
 }
 
@@ -1513,7 +2024,7 @@ void AXGearCCGameMode::TickFrameRig(float Dt, AXGearCCPawn* P)
 	if (FrameIdx >= Frames.Num())
 	{
 		if (GXGearCCFrameAB != -999) { GXGearCCScenery = -1; }   // A/B の後は既定（全部）へ戻す
-		if (!GXGearCCFrameABCmdA.IsEmpty()) { RunAbCmds(false); }   // A/B の後は B（改訂の状態）で終える
+		if (!GXGearCCFrameABCmdA.IsEmpty()) { RunAbCmds(AbStateCount() > 1); }   // A/B の後は B（改訂の状態）で終える。B が複数 = 切り分け → A で終える
 		PC->SetViewTarget(P);
 		if (FrameCam) { FrameCam->Destroy(); FrameCam = nullptr; }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FRAME] 終了: %d 枚"), Frames.Num());
@@ -1525,6 +2036,15 @@ void AXGearCCGameMode::TickFrameRig(float Dt, AXGearCCPawn* P)
 	const float SettleSec = 1.5f;   // 置き直しの後、カメラの遅れと遠景の詳細度が落ち着くまで
 	if (RigPhase == 1)
 	{
+		if (!GXGearCCFrameOnly.IsEmpty())   // C-2N-B: 撮る框を絞る（切り分けのランを短くする）
+		{
+			static const TCHAR* OnlyDelims[] = { TEXT(","), TEXT(":"), TEXT("/"), TEXT(" ") };   // 起動の引数（-ExecCmds は , で区切る）では : を使う
+			TArray<FString> Only;
+			GXGearCCFrameOnly.ParseIntoArray(Only, OnlyDelims, 4, true);
+			bool bKeep = false;
+			for (const FString& O : Only) { if (O.TrimStartAndEnd() == F.Name) { bKeep = true; break; } }
+			if (!bKeep) { ++FrameIdx; return; }
+		}
 		if (bAerial)
 		{
 			if (!FrameCam)
@@ -1539,6 +2059,20 @@ void AXGearCCGameMode::TickFrameRig(float Dt, AXGearCCPawn* P)
 				UCameraComponent* Cam = FrameCam->GetCameraComponent();
 				Cam->SetFieldOfView(F.Fov > 1.f ? F.Fov : 75.f);
 				Cam->SetConstraintAspectRatio(false);
+				if (F.OrthoM > 0.f)   // 設計の描画と同じ投影で撮る（透視で撮ると描いた絵と重ならない）
+				{
+					// 🔴 この起動の画面では OrthoWidth が縦の幅に掛かった（860m を入れたら横 1,530m = 860 × 1600/900 = 射影の行で実測）。
+					//    設計の ortho_scale は横の幅 = 画面の縦横比で割って入れる（確かめ = [CC-FRAME] の射影: 拠点 A が y ≈ 450 + 196 ÷ (860/1600)）
+					int32 VX = 0, VY = 0;
+					PC->GetViewportSize(VX, VY);
+					const float Aspect = (VX > 0 && VY > 0) ? float(VX) / float(VY) : (16.f / 9.f);
+					Cam->SetProjectionMode(ECameraProjectionMode::Orthographic);
+					Cam->SetOrthoWidth(F.OrthoM * M2Cm / Aspect);
+				}
+				else
+				{
+					Cam->SetProjectionMode(ECameraProjectionMode::Perspective);
+				}
 				PC->SetViewTarget(FrameCam);
 			}
 		}
@@ -1562,13 +2096,15 @@ void AXGearCCGameMode::TickFrameRig(float Dt, AXGearCCPawn* P)
 		if (!bAerial) { P->SetDrive(0.f, 0.f, true); }
 		// 同じランの中の A/B（xgear.CCFrameAB）: A → B → A。切り替えた後は 0.6s 待つ（TAA の履歴が落ち着くまで）
 		const bool bAB = (GXGearCCFrameAB != -999) || !GXGearCCFrameABCmdA.IsEmpty();
-		static const TCHAR* AbSuffix[] = { TEXT("_A"), TEXT("_B"), TEXT("_A2") };
+		const int32 NB = AbStateCount();
+		const FString AbSfx = (FrameAbIdx == 0) ? FString(TEXT("_A")) : (FrameAbIdx == NB + 1) ? FString(TEXT("_A2"))
+		                    : (NB == 1) ? FString(TEXT("_B")) : FString::Printf(TEXT("_B%d"), FrameAbIdx);
 		if (RigT >= (bAB && FrameAbIdx > 0 ? 0.6f : SettleSec))
 		{
 			// 切り替えは Tick の頭（ApplyScenery）が配る = ここでは待つだけ
 			if (bAB && LastScenery != GXGearCCScenery) { return; }
 			const FString File = FPaths::ProjectSavedDir()
-				/ FString::Printf(TEXT("Screenshots/XGearAuto/frame_%02d_%s%s.png"), FrameIdx, *F.Name, bAB ? AbSuffix[FrameAbIdx] : TEXT(""));
+				/ FString::Printf(TEXT("Screenshots/XGearAuto/frame_%02d_%s%s.png"), FrameIdx, *F.Name, bAB ? *AbSfx : TEXT(""));
 			FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
 			XGearPerf::NoteArtifact(TEXT("框の撮影"), 0.8f);
 			int32 VX = 0, VY = 0;
@@ -1593,11 +2129,12 @@ void AXGearCCGameMode::TickFrameRig(float Dt, AXGearCCPawn* P)
 			       TEXT("[CC-FRAME] 框 %d/%d name=%s kind=%s file=%s ｜ cam map=(%.2f,%.2f,%.2f) yaw=%.2f pitch=%.2f fov=%.3f view=%dx%d ｜ 投影%s ｜ scenery=%d"),
 			       FrameIdx + 1, Frames.Num(), *F.Name, *F.Kind, *FPaths::GetCleanFilename(File), CM.X, CM.Y, CL.Z / M2Cm,
 			       FRotator::NormalizeAxis(-CR.Yaw), CR.Pitch, CF, VX, VY, *Proj, GXGearCCScenery);
-			if (bAB && FrameAbIdx < 2)
+			if (bAB && FrameAbIdx < NB + 1)
 			{
 				++FrameAbIdx;
-				if (GXGearCCFrameAB != -999) { GXGearCCScenery = (FrameAbIdx == 1) ? -1 : GXGearCCFrameAB; }
-				if (!GXGearCCFrameABCmdA.IsEmpty()) { RunAbCmds(FrameAbIdx != 1); }
+				const bool bBack = (FrameAbIdx == NB + 1);   // 最後の 1 枚 = A2（建てたままへ戻した枚）
+				if (GXGearCCFrameAB != -999) { GXGearCCScenery = bBack ? GXGearCCFrameAB : -1; }
+				if (!GXGearCCFrameABCmdA.IsEmpty()) { RunAbCmds(bBack, FrameAbIdx - 1); }
 				RigT = 0.f;
 				return;
 			}

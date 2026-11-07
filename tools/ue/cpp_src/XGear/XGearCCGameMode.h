@@ -15,6 +15,8 @@
 class AXGearCCPawn;
 class APointLight;
 class AXGearShell;
+class UStaticMeshComponent;
+class UMaterialInterface;
 
 UENUM()
 enum class EXGearCCCore : uint8 { Neutral, CapturingA, CapturingB, OwnedA, OwnedB, Contested };
@@ -22,7 +24,7 @@ enum class EXGearCCCore : uint8 { Neutral, CapturingA, CapturingB, OwnedA, Owned
 struct FXGearCCSite  { FString Name, Kind; FVector2D P = FVector2D::ZeroVector; int32 Team = -1; };
 struct FXGearCCSpawn { int32 Team = 0; FVector2D P = FVector2D::ZeroVector; float YawDeg = 0.f; };
 struct FXGearCCRoute { FString Name; int32 Team = 0; TArray<FVector2D> Pts; };
-struct FXGearCCFrame { FString Name, Kind; FVector2D P = FVector2D::ZeroVector; float ZM = 0.f, YawDeg = 0.f, PitchDeg = 0.f, Fov = 0.f; };
+struct FXGearCCFrame { FString Name, Kind; FVector2D P = FVector2D::ZeroVector; float ZM = 0.f, YawDeg = 0.f, PitchDeg = 0.f, Fov = 0.f, OrthoM = 0.f; };   // OrthoM > 0 = 平行投影の幅 m（設計の top）
 
 UCLASS()
 class XGEAR5_API AXGearCCGameMode : public AXGearGameMode
@@ -65,6 +67,9 @@ public:
 	TArray<FXGearCCSpawn> Spawns;
 	TArray<FXGearCCRoute> Routes;
 	TArray<FXGearCCFrame> Frames;    // 批評役に渡す框（配置ファイルの frame 行・xgear.CCRig 8 で撮る）
+	TArray<FXGearCCRoute> Loops;     // C-2N-B: 周回の道（配置ファイルの loop 行・閉じた折れ線・書いた物のまま = 写しを作らない）
+	bool bMirrorY = false;           // C-2N-B: param team_mirror = y（陣営の写し = y → −y）。既定 = x（盤面 A = 東西）
+	float FallZM = -3.f;             // C-2N-B: param fall_z（これより下 = 落ちた）
 	float ZoneRM = 20.f, SpireRM = 5.f, PlazaRM = 44.f;
 	FVector2D BoundsMin = FVector2D(-230.f, -120.f), BoundsMax = FVector2D(230.f, 120.f);
 	static FVector MapToWorld(const FVector2D& P, float ZCm = 0.f) { return FVector(P.X * 100.f, -P.Y * 100.f, ZCm); }
@@ -113,13 +118,27 @@ private:
 	float BuiltSecondFog = -1.f;       // 17 が建てた霧の第 2 層の密度（起動時に読む）
 	float LastCloudFog = -999.f;
 	void ApplyCloudFog();              // 霧の第 2 層 = 雲海のビット（4）と xgear.CCCloudFog に連動
+	// C-2N-B: 盤面の光（太陽・空の光・霧・大気）を確認部屋で部品ごとに切る口（xgear.CCKit*）。最初に読んだ値 = 建てた値
+	void ApplyKitLook();
+	FString LastKitLookKey;
+	int32 LastKitParts = -999;          // xgear.CCKitParts（新盤面の部品の見え）
+	FString LastKitMark = TEXT("<init>");   // xgear.CCKitMark（類を印の材へ）
+	int32 LastMarkState = -999, LastKitSDF = -999;   // xgear.CCMarkState / CCKitSDF
+	void ApplyKitMaterials();
+	TMap<TObjectPtr<UStaticMeshComponent>, bool> KitSdfOrig;
+	TMap<TObjectPtr<AActor>, bool> KitBuiltHidden;   // 大気・空の雲の建てた隠れ（xgear.CCKitAtmos -1 = これに戻す）
+	TMap<TObjectPtr<UStaticMeshComponent>, TArray<TObjectPtr<UMaterialInterface>>> KitMarkOrig;
+	bool bKitBuiltRead = false;
+	float BuiltSunLux = -1.f, BuiltSkyInt = -1.f, BuiltFogDensity = -1.f, BuiltEV = -99.f, BuiltEmisK = -1.f, BuiltSkyLum = -1.f;
+	FLinearColor BuiltSunColor = FLinearColor::White;
 	float LastLampSpec = -999.f, LastSiteSpec = -999.f, LastCoreSpec = -999.f;
 	void ApplyLightSpecs(const TCHAR* Why);   // C-2R 提案 1: 道標・サブ拠点・コアの灯の SpecularScale を配り、部品から読み戻して [CC-LIGHTS] に印字
 	float LampSpec() const;
 	float SiteSpec() const;
 	float CoreSpec() const;
 	void ApplyFloorLook(int32 Look);   // タグ CC_FLOOR の床の材: 0 = M_CC_Floor（C-2）/ 1 = M_CC_FloorV2（C-2R）
-	void RunAbCmds(bool bA);           // 框の A/B のとき、A / B の状態へ切り替えるコマンド（xgear.CCFrameABCmdA / B・| 区切り）
+	void RunAbCmds(bool bA, int32 BState = 0);   // 框の A/B のとき、A / B の状態へ切り替えるコマンド（xgear.CCFrameABCmdA / B・| 区切り。B は || で複数の状態）
+	int32 AbStateCount() const;        // B の状態の数（|| 区切り・最低 1）
 	float LastMobK = -99.f;
 	bool bKeyLatch[10] = { false };
 	bool bColorRow = false;
@@ -148,6 +167,16 @@ private:
 	int32 RigSeg = 0;
 	float RigDist = 0.f, RigAccV = 0.f, RigAccVT = 0.f, RigAccW = 0.f, RigMaxW = 0.f;
 	int32 RigAccN = 0;
+	// ---- 坂の周回（段 10・C-2N-B）: 全機を loop 行の周回へ載せて xgear.CCSlopeSec 秒走らせ、stall・落下・坂の上の速さと旋回を数える ----
+	void TickSlopeRig(float Dt);
+	UPROPERTY() TArray<TObjectPtr<AXGearCCPawn>> SlopePawns;
+	TArray<int32> SlopeLoop, SlopeSeg;
+	TArray<int32> SlopeAdv, SlopeStuck;     // 進んだ区間の数（周回 = ÷ 区間数）/ 8 秒以上 区間が進まなかった回数（回っている・引っかかっている）
+	TArray<float> SlopeLastAdvT;
+	TArray<bool> SlopeStuckOn;
+	float SlopeLogT = 0.f;
+	bool LoopFollow(AXGearCCPawn* P, const FXGearCCRoute& L, int32& Seg, float LookM = -1.f);
+	float RouteLookM() const;          // 経路の到達（段 5）の先読み m（新盤面 = 6m・盤面 A = 9m）   // LookM < 0 = RigLookaheadM
 	// ---- 実キーの経路のリグ（段 7）----
 	void TickKeyRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn& S0);
 	// ---- 框の撮影（段 8・C-2R）----

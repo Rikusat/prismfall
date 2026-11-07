@@ -57,7 +57,25 @@ public:
 	bool bGearLoaded = false;
 	float GearYawFixDeg = 0.f;      // 取込メッシュの機首を +X へ向ける回転（content が測って cc_gears.txt に書く）
 
+	// ---- 坂の計器（C-2N-B）。GameMode が集めて [CC-SLOPE] に出す ----
+	int32 StallCount = 0;           // 前へ進む入力で 0.5 m/s 未満が 2 秒以上 続いた回数
+	int32 FallCount = 0;            // 床の高さの下限（配置ファイルの param fall_z）より下へ落ちた回数
+	float FallZM = -1e9f;           // GameMode が書く
+	bool bSlopeStatsOn = false;     // 坂の計器を数えるのは坂の周回（段 10）の間だけ（終わった後のアイドリング前進の擦りを数えない）
+	float RampTimeS = 0.f;          // 足元の床が 3° より傾いていた時間
+	float RampMaxSpeedMps = 0.f;    // その間の最高速
+	int32 RampTurnN = 0;            // その間の旋回の標本（舵の利き 10°/s 以上・速さ 2 m/s 以上）
+	double RampTurnRSum = 0.0;      // 旋回半径 v / ω の和 m
+	float RampTurnRMin = 1e9f;
+	FVector2D LastStallXY = FVector2D::ZeroVector;
+	TArray<float> RampSpeedSamples;   // 坂の上（3° 超）で前へ押している間の速さ（0.1 秒ごと）= 下位 10% を読む（這うのを捕まえる）
+	float SeamExcessMaxCm = 0.f;      // 継ぎ目の段差: 1 フレームの上下 − tan(10°) × 水平の移動（坂を越える分）の最大 cm
+	int32 SeamExcessN = 0;            // その超過が 2cm を超えたフレーム数
+	FVector2D SeamExcessXY = FVector2D::ZeroVector;
+	void ResetSlopeStats();
+
 	UPROPERTY() TObjectPtr<UBoxComponent> Hull;
+	UPROPERTY() TObjectPtr<USceneComponent> TiltRoot;   // 胴体の見た目の傾き（床の面に沿う）。当たりの箱・カメラは傾けない
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY() TObjectPtr<UPointLightComponent> UnderGlow;
 	UPROPERTY() TObjectPtr<USpotLightComponent> Headlight;
@@ -75,4 +93,11 @@ private:
 	int32 LagHoldFrames = 0;       // 置き直しの直後はカメラの遅れを切る（遠くから滑って追い付かない）
 	float GearRetryT = 0.f;        // 資産の形が見つかるまで再試行する（資産の登録簿が起動直後は答えない）
 	int32 GearRetryLeft = 20;
+	void TickSlopeStats(float Dt);
+	float StallT = 0.f;
+	bool bInStall = false;
+	bool bFell = false;
+	float RampSampleT = 0.f;
+	FVector PrevLoc = FVector::ZeroVector;
+	bool bPrevLocValid = false;
 };

@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = data/cc_basin_a.txt（tools/cc_layout.py --emit）",
- "input_digest": "b750ce936f1220ce693105b6d381a1c978a23ab6e1e440444802dcf29aec42a8",
+ "input_digest": "d7f29a8b66acd7acb6c0e4484509d7a9703d1a1438680202879e205a0630243c",
  "name": "basin_a",
  "level": "/Game/XGear/Maps/XGear_CC_BasinA",
  "params": {

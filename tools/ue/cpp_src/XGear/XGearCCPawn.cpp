@@ -37,6 +37,9 @@ static FAutoConsoleVariableRef CVarXGearCCCamFov(TEXT("xgear.CCCamFov"), GXGearC
 static int32 GXGearCCCamCollide = 1;
 static FAutoConsoleVariableRef CVarXGearCCCamCollide(TEXT("xgear.CCCamCollide"), GXGearCCCamCollide,
 	TEXT("CC: カメラが壁の手前で止まる（1 = 既定 / 0 = 壁を抜ける）"));
+static int32 GXGearCCTilt = 1;
+static FAutoConsoleVariableRef CVarXGearCCTilt(TEXT("xgear.CCTilt"), GXGearCCTilt,
+	TEXT("CC: 胴体の見た目を足元の床の面に沿って傾ける（1 = 既定 / 0 = 傾けない）。当たりの箱とカメラは傾けない（C-2N-B）"));
 static int32 GXGearCCCamCfgSerial = 0;
 static FAutoConsoleCommand CmdXGearCCCamApply(TEXT("xgear.CCCamApply"),
 	TEXT("CC: xgear.CCCam* を変えたあとに呼ぶ（次のフレームで反映）"),
@@ -68,8 +71,11 @@ AXGearCCPawn::AXGearCCPawn()
 	Hull->SetBoxExtent(FVector(160.f, 100.f, 42.f));
 	SetRootComponent(Hull);
 
+	TiltRoot = CreateDefaultSubobject<USceneComponent>(TEXT("TiltRoot"));
+	TiltRoot->SetupAttachment(Hull);
+
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
-	Body->SetupAttachment(Hull);
+	Body->SetupAttachment(TiltRoot);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // 当たりは船体の箱だけ
 	Body->SetCastShadow(false);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -209,6 +215,8 @@ void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
 	HullWidM = 2.f * ExW / M2Cm;
 	HullHgtM = 2.f * ExH / M2Cm;
 	Move->HalfHeightCm = BoxH;
+	Move->HalfLenCm = ExL;           // 足元の標本の位置（C-2N-B）
+	Move->HalfWidCm = ExW;
 	UnderGlow->SetRelativeLocation(FVector(0.f, 0.f, -BoxH + UnderGlowZM * M2Cm));
 	Headlight->SetRelativeLocation(FVector(ExL - 15.f, 0.f, 0.f));
 	ApplyCameraCfg();
@@ -305,8 +313,100 @@ void AXGearCCPawn::SnapToFloor()
 	if (GetWorld()->LineTraceSingleByChannel(Hit, FVector(L.X, L.Y, L.Z + 2000.f), FVector(L.X, L.Y, L.Z - 5000.f),
 	                                         ECC_Visibility, P))
 	{
-		SetActorLocation(FVector(L.X, L.Y, Hit.ImpactPoint.Z + HoverM * M2Cm + Half), false, nullptr,
+		float FloorZ = float(Hit.ImpactPoint.Z);
+		if (UXGearCCMovement::GroundFollowOn())
+		{
+			// 🔴 C-2N-B: 坂の上に置くときも足元 3 × 3 点のいちばん高い床へ（真下 1 本だと前の角が坂に刺さったまま始まる）
+			const UXGearCCMovement::FFloor F = Move->SampleFloor(FVector(L.X, L.Y, FloorZ + Move->HoverCm() + Half), GetActorRotation().Yaw);
+			if (F.NHit > 0)
+			{
+				FloorZ = F.Z;
+				Move->FloorNormalW = F.N;
+			}
+		}
+		SetActorLocation(FVector(L.X, L.Y, FloorZ + Move->HoverCm() + Half), false, nullptr,
 		                 ETeleportType::TeleportPhysics);
+	}
+}
+
+void AXGearCCPawn::ResetSlopeStats()
+{
+	StallCount = 0; FallCount = 0; StallT = 0.f; bInStall = false; bFell = false;
+	RampTimeS = 0.f; RampMaxSpeedMps = 0.f; RampTurnN = 0; RampTurnRSum = 0.0; RampTurnRMin = 1e9f;
+	RampSpeedSamples.Reset(); RampSampleT = 0.f; SeamExcessMaxCm = 0.f; SeamExcessN = 0; bPrevLocValid = false;
+}
+
+void AXGearCCPawn::TickSlopeStats(float Dt)
+{
+	if (!bSlopeStatsOn)
+	{
+		bPrevLocValid = false;
+		return;
+	}
+	// 🔴 C-2N-B の計器: stall = 前へ進む入力（スロットル > 0.1・ブレーキなし）で 0.5 m/s 未満が 2 秒以上。1 回の stall は 1 回だけ数える（1 m/s を超えたら次を数える）
+	const float V = SpeedMps();
+	const bool bPush = Move && Move->Throttle > 0.1f && !Move->bBrake;
+	if (bPush && V < 0.5f)
+	{
+		StallT += Dt;
+		if (StallT >= 2.f && !bInStall)
+		{
+			bInStall = true;
+			++StallCount;
+			LastStallXY = MapXY();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-STALL] %s 位置 (%.1f, %.1f) 高さ %.2fm ｜ 足元の床の傾き %.1f°・床の標本 %d/9 ｜ 壁 %d 回・床に近い面 %d 回 ｜ xgear.CCGroundFollow %d"),
+			       *GetName(), LastStallXY.X, LastStallXY.Y, GetActorLocation().Z / M2Cm, Move->FloorTiltDeg, Move->FloorSamplesHit,
+			       Move->WallHits, Move->FloorHits, UXGearCCMovement::GroundFollowOn() ? 1 : 0);
+		}
+	}
+	else if (V > 1.f || !bPush)
+	{
+		StallT = 0.f;
+		bInStall = false;
+	}
+	const float ZM = GetActorLocation().Z / M2Cm;
+	if (ZM < FallZM && !bFell)
+	{
+		bFell = true;
+		++FallCount;
+		const FVector2D P = MapXY();
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] %s 位置 (%.1f, %.1f) 高さ %.2fm < 下限 %.1fm"), *GetName(), P.X, P.Y, ZM, FallZM);
+	}
+	else if (ZM > FallZM + 1.f)
+	{
+		bFell = false;
+	}
+	// 継ぎ目の段差: 置き直し（PlaceAt）は LagHoldFrames が立つ = その間は数えない
+	{
+		const FVector L = GetActorLocation();
+		if (bPrevLocValid && LagHoldFrames <= 0)
+		{
+			const float Dxy = FVector2D(L.X - PrevLoc.X, L.Y - PrevLoc.Y).Size();
+			const float Ex = FMath::Abs(L.Z - PrevLoc.Z) - FMath::Tan(FMath::DegreesToRadians(10.f)) * Dxy;
+			if (Ex > SeamExcessMaxCm) { SeamExcessMaxCm = Ex; SeamExcessXY = MapXY(); }
+			if (Ex > 2.f) { ++SeamExcessN; }
+		}
+		PrevLoc = L;
+		bPrevLocValid = true;
+	}
+	if (Move && Move->FloorTiltDeg > 3.f)
+	{
+		RampTimeS += Dt;
+		RampMaxSpeedMps = FMath::Max(RampMaxSpeedMps, V);
+		RampSampleT += Dt;
+		if (RampSampleT >= 0.1f && Move->Throttle >= 0.5f && !Move->bBrake)
+		{
+			RampSampleT = 0.f;
+			RampSpeedSamples.Add(V);
+		}
+		const float W = FMath::Abs(Move->YawRateDeg);
+		if (W > 10.f && V > 2.f)
+		{
+			const float R = V / FMath::DegreesToRadians(W);
+			++RampTurnN;
+			RampTurnRSum += R;
+			RampTurnRMin = FMath::Min(RampTurnRMin, R);
+		}
 	}
 }
 
@@ -402,6 +502,22 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			SetDrive(0.f, 0.f, true);   // 置いてあるだけの機体は動かない（bot は C-3）
 		}
 	}
+	// 🔴 C-2N-B: 胴体の見た目だけを足元の床の面に沿って傾ける（当たりの箱とカメラは傾けない）。0.12 秒ほどで追い付く
+	if (TiltRoot && Move)
+	{
+		FQuat Want = FQuat::Identity;
+		if (GXGearCCTilt != 0)
+		{
+			const FVector NL = GetActorTransform().InverseTransformVectorNoScale(Move->FloorNormalW).GetSafeNormal();
+			if (!NL.IsNearlyZero())
+			{
+				Want = FQuat::FindBetweenNormals(FVector::UpVector, NL);
+			}
+		}
+		const FQuat CurQ = TiltRoot->GetRelativeRotation().Quaternion();
+		TiltRoot->SetRelativeRotation(FQuat::Slerp(CurQ, Want, FMath::Clamp(DeltaSeconds * 8.f, 0.f, 1.f)));
+	}
+	TickSlopeStats(DeltaSeconds);
 	if (bMe && Cam)
 	{
 		// 世界の見え（質感の版）は全モード共通。項目ごとに「上書きする / しない」を毎回書く

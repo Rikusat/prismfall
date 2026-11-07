@@ -8,8 +8,13 @@
      N1R の付けたし = サブ拠点の標を門の道の両脇の 2 本へ（(±128, ±10.5)・門の道の中に立っていた）/ 外環の門 CC_RIM_GATE_01 を門の広場の外の縁へ（仮の形）
      衛星の内側の結晶 2（写しで 8）= 外側へ（射線の届く半径 = 制圧エリアの縁 + 66m が広がった = 規則 ①）
      経路 = 盤面のラスタから引き直す（c2nb_route.py = C-2N と同じ作り）・終点 = 新しい制圧エリアの縁
-     框 = C-2N の d1〜d7・d2m・d3m + 外環の 4 点（gw 西の門・ge 東の門・osw 南西 r 215 / 225°・ose 南東 315°）+ 中の 3 点（m1 中環・m2 中継・m3 坂の上）
-   状態（制圧の印の色）= 環境変数 C2NB_STATE = neutral / blue / red / contested・C2NB_MARK = ring（光の輪 = 既定）/ core（コアの色 = 比べる案）"""
+     框 = C-2N の d1〜d7・d2m・d3m + 外環の 4 点（gw 西の門・ge 東の門・osw 南西 r 215 / 225°・ose 南東 315°）+ 中の 3 点（m1 中環 247°・m2 中継・m3 坂の上）
+     CC の連絡の直し（2026-11-07）: 胸壁 = 側面の道が空洞の上を通る区間だけ（parapet_range）/ サブ拠点の遮蔽 = 6m を x ±98（脇 5.0m）/
+          東西の坂 = x ±90 → ±47（43m・7.9°）+ ±92〜±90 の平らなつなぎ（C-2N の N2 は円の下に潜り 0.27〜0.33m の段差）/
+          描き分けの高さ = 道・中環 0.05・広場と拠点 0.069（坂の両端の継ぎ目 ≤ 1.9cm）/ 走れる面の上の当たり・坂の継ぎ目と勾配を build のたびに検査して印字
+     コアの材 = 体を暗く・粗く・発光の赤 0.562（山の形で色相がチームの青へ寄った = c2nb_numbers.md ⑤）。空の光の輪 A は頂 + 10m（白・飾り）
+   状態（制圧の印の色）= 環境変数 C2NB_STATE = neutral / blue / red / contested・C2NB_MARK = ring（光の輪 = 既定）/ core（コアの色 = 比べる案）
+   検査の行: [C2N-CRYS]（結晶の規則）/ [C2NB-RAMP]（坂の継ぎ目と勾配）/ [C2NB-SOLID]（走れる面の上の当たり）"""
 import contextlib
 import io
 import math
@@ -52,8 +57,8 @@ MARK_MODE = os.environ.get("C2NB_MARK", "ring")
 # ---------------------------------------------------------------- 🔴 材の表（単一の表 = design_default.MATS に C2NB の類を足した物）
 TEAM_BLUE, TEAM_RED = list(D.MATS["GLOW_A"]["emis"]), list(D.MATS["GLOW_B"]["emis"])
 STATE_COL = {"neutral": list(D.MATS["CORE"]["emis"]), "blue": TEAM_BLUE, "red": TEAM_RED}
-STATE_EK = {"neutral": 2.2, "blue": 2.4, "red": 2.6}      # 高い印（光の輪 = 筋）の発光の強さ（道具の単位）= 試しの描画で合わせた（c2nb_numbers.md ④）
-ZONE_EK = {"neutral": 2.2, "blue": 2.4, "red": 2.6}       # 床の光の線
+STATE_EK = {"neutral": 2.2, "blue": 2.0, "red": 2.6}      # 高い印（光の輪 = 筋）の発光の強さ（道具の単位）。青 2.4 → 2.0 = 2.4 は順光の osw で彩度 24.8・逆光で白飛び 35%（c2nb_numbers.md ④）
+ZONE_EK = {"neutral": 2.2, "blue": 2.0, "red": 2.6}       # 床の光の線
 MATS = dict(D.MATS)
 # 🔴 コア（R15 の山で測り直して直した = c2nb_numbers.md ⑤）: 体を暗く・粗く（空の映り込みを減らす = 框ごとの色相の幅 8° → 6°）、
 #    発光の赤を足した（色相をチームの青 268.7° + 40 〜 チームの赤 356.1° − 40 の窓 = 7.4° の真ん中へ）。発光の強さは直し 2 の 1.72 のまま

@@ -45,9 +45,19 @@ RUN_CMD_SHORT = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
                  "--field", "cc", "--skip-content", "--skip-build", "--lookdev", "--kill",
                  "--lookdev-sec", "45", "--shots", "2", "--force-attack", "0",
                  "--exec-extra", "xgear.CCRig 1"]
+# 🔴 C-2N-B: 新盤面（設計の道具の盤面 XGear_CCK_HaloB）。表 = --mode cck（別の分母）。全段 = 自転 → 経路の到達 → 坂の周回 180 秒（xgear.CCRig 11）/ 短い = 自転の段だけ
+KIT_MAP = "/Game/XGear/Maps/XGear_CCK_HaloB"
+RUN_CMD_KIT = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
+               "--field", "cc", "--map", KIT_MAP, "--skip-content", "--skip-build", "--lookdev", "--kill",
+               "--lookdev-sec", "560", "--shots", "2", "--force-attack", "0",
+               "--exec-extra", "xgear.CCRig 11"]   # 自転 → 経路の到達（5 経路 × 両陣営）→ 坂の周回 180 秒
+RUN_CMD_KIT_SHORT = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
+                     "--field", "cc", "--map", KIT_MAP, "--skip-content", "--skip-build", "--lookdev", "--kill",
+                     "--lookdev-sec", "45", "--shots", "2", "--force-attack", "0",
+                     "--exec-extra", "xgear.CCRig 1"]
 
 
-def one_run(i, tmpdir, keep, cmd):
+def one_run(i, tmpdir, keep, cmd, mode="cc"):
     ready_out = os.path.join(tmpdir, "ready_%02d.txt" % i)
     with open(ready_out, "w", encoding="utf-8", errors="replace") as fh:
         p = subprocess.run(cmd, cwd=REPO, stdout=fh, stderr=subprocess.STDOUT)
@@ -57,10 +67,11 @@ def one_run(i, tmpdir, keep, cmd):
     shutil.copyfile(UE_LOG, ue)
     grid_out = os.path.join(tmpdir, "grid_%02d.txt" % i)
     with open(grid_out, "w", encoding="utf-8", errors="replace") as fh:
-        subprocess.run(["py", "-3", "-X", "utf8", os.path.join(REPO, "tools", "cc_layout.py"), LAYOUT, "--compare-grid", ue],
-                       cwd=REPO, stdout=fh, stderr=subprocess.STDOUT)
+        if mode == "cc":   # 盤面 A の格子の突き合わせ（新盤面は形が設計の glb そのもの = 格子の突き合わせは使わない）
+            subprocess.run(["py", "-3", "-X", "utf8", os.path.join(REPO, "tools", "cc_layout.py"), LAYOUT, "--compare-grid", ue],
+                           cwd=REPO, stdout=fh, stderr=subprocess.STDOUT)
     tab = subprocess.run(
-        ["py", "-3", "-X", "utf8", os.path.join(REPO, "tools", "xgear_gate_table.py"), "--mode", "cc",
+        ["py", "-3", "-X", "utf8", os.path.join(REPO, "tools", "xgear_gate_table.py"), "--mode", mode,
          "--log", ue, "--also", ready_out, grid_out, "--n", "1"],
         cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if keep:
@@ -87,14 +98,19 @@ def main():
     ap.add_argument("--append", action="store_true")
     ap.add_argument("--keep", default="", help="各反復のログ（ready / UE / 格子 / 表）を残す dir")
     ap.add_argument("--short", action="store_true", help="短いラン（45 秒・自転の段だけ）= 致命的・間欠的の行の n を取る。全段のランと混ぜない")
+    ap.add_argument("--kit", action="store_true", help="C-2N-B: 新盤面（XGear_CCK_HaloB・表 = --mode cck）。全段 = 坂の周回 180 秒")
     a = ap.parse_args()
-    cmd = RUN_CMD_SHORT if a.short else RUN_CMD
+    if a.kit:
+        cmd = RUN_CMD_KIT_SHORT if a.short else RUN_CMD_KIT
+    else:
+        cmd = RUN_CMD_SHORT if a.short else RUN_CMD
+    mode = "cck" if a.kit else "cc"
     tmpdir = tempfile.mkdtemp(prefix="xgear_cc_runs_")
     rows = []
     t0 = time.time()
     for i in range(a.start, a.start + a.n):
         t1 = time.time()
-        r = one_run(i, tmpdir, a.keep, cmd)
+        r = one_run(i, tmpdir, a.keep, cmd, mode)
         rows += r
         ok = sum(1 for l in r if "✅" in l)
         ng = sum(1 for l in r if "❌" in l)

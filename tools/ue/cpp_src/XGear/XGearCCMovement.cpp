@@ -21,6 +21,20 @@ static FAutoConsoleVariableRef CVarXGearCCRudderKV(TEXT("xgear.CCRudderKV"), GXG
 static float GXGearCCRudderVRef = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCRudderVRef(TEXT("xgear.CCRudderVRef"), GXGearCCRudderVRef,
 	TEXT("CC 舵: これ未満の速さでは舵の利きが速さに比例 m/s（-1 = 既定 3 / 0 = 止まっていても曲がれる = 戦車）"));
+// ---- 坂（C-2N-B）----
+static int32 GXGearCCGroundFollow = 1;
+static FAutoConsoleVariableRef CVarXGearCCGroundFollow(TEXT("xgear.CCGroundFollow"), GXGearCCGroundFollow,
+	TEXT("CC 床: 1 = 動いた後の位置で船体の足元 3×3 点を読み、いちばん高い床 + 浮き に置く・床に近い面は壁に数えない（既定）/ 0 = 真下 1 本（C-2 の作り = 陰性対照）"));
+static float GXGearCCHover = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCHover(TEXT("xgear.CCHover"), GXGearCCHover,
+	TEXT("CC 床: 浮きの高さ m（-1 = 既定 0.15）"));
+static float GXGearCCStepMax = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCStepMax(TEXT("xgear.CCStepMax"), GXGearCCStepMax,
+	TEXT("CC 床: 足元の標本を床に数える上限 = 中心の床 + これ m（-1 = 既定 0.6。遮蔽の天板 1.8m・柵は数えない）"));
+static float CCStepMaxCm() { return (GXGearCCStepMax >= 0.f ? GXGearCCStepMax : 0.6f) * M2Cm; }
+bool UXGearCCMovement::GroundFollowOn() { return GXGearCCGroundFollow != 0; }
+float UXGearCCMovement::HoverCm() const { return (GXGearCCHover >= 0.f ? GXGearCCHover : HoverM) * M2Cm; }
+
 static float CCGrip() { return GXGearCCGrip >= 0.f ? GXGearCCGrip : GripPerSec; }
 static float CCLag() { return GXGearCCRudderLag >= 0.f ? FMath::Max(GXGearCCRudderLag, 0.01f) : RudderLagSec; }
 static float CCKV() { return GXGearCCRudderKV >= 0.f ? GXGearCCRudderKV : RudderKV; }
@@ -52,7 +66,71 @@ float UXGearCCMovement::GroundZ() const
 	{
 		return Hit.ImpactPoint.Z;
 	}
-	return From.Z - HalfHeightCm - HoverM * M2Cm;
+	return From.Z - HalfHeightCm - HoverCm();
+}
+
+UXGearCCMovement::FFloor UXGearCCMovement::SampleFloor(const FVector& C, float YawDeg) const
+{
+	// 船体の足元 3 × 3 点（前後 = ±半長・左右 = ±半幅）で真下の床を読む。
+	//   中心の床を基準に、基準 + StepMax より高い標本（遮蔽の天板・柵）は床に数えない。基準 − StepMax より低い標本（縁の外の空洞）は面の当てはめに使わない。
+	//   いちばん高い床 = 船体の高さ（坂の付け根で前の角が刺さらない）。面 = 前後の列・左右の列の高さの差から。
+	FFloor Out;
+	const FVector Fwd = FRotator(0.f, YawDeg, 0.f).Vector();
+	const FVector Right(-Fwd.Y, Fwd.X, 0.f);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(XGearCCFloor), false, GetOwner());
+	const float Top = C.Z + HalfHeightCm + 60.f;   // 船体の上 + 0.6m から下を見る（頭上の水道橋 z 10m には届かない）
+	float Z[3][3];
+	bool Ok[3][3];
+	for (int32 i = 0; i < 3; ++i)
+	{
+		for (int32 j = 0; j < 3; ++j)
+		{
+			const FVector P = C + Fwd * (float(i - 1) * HalfLenCm) + Right * (float(j - 1) * HalfWidCm);
+			FHitResult H;
+			Ok[i][j] = GetWorld()->LineTraceSingleByChannel(H, FVector(P.X, P.Y, Top), FVector(P.X, P.Y, Top - 5000.f),
+			                                                 ECC_Visibility, Params) && H.ImpactNormal.Z >= 0.5f;
+			Z[i][j] = Ok[i][j] ? float(H.ImpactPoint.Z) : -1e9f;
+		}
+	}
+	const float Step = CCStepMaxCm();
+	const float Ref = Ok[1][1] ? Z[1][1] : (C.Z - HalfHeightCm - HoverCm());
+	float MaxZ = -1e9f;
+	float RowSum[3] = { 0.f, 0.f, 0.f }, ColSum[3] = { 0.f, 0.f, 0.f };
+	int32 RowN[3] = { 0, 0, 0 }, ColN[3] = { 0, 0, 0 };
+	for (int32 i = 0; i < 3; ++i)
+	{
+		for (int32 j = 0; j < 3; ++j)
+		{
+			if (!Ok[i][j] || Z[i][j] > Ref + Step)
+			{
+				continue;                                   // 床が無い・高すぎる（遮蔽の天板・柵）
+			}
+			if (Z[i][j] >= Ref - Step)
+			{
+				MaxZ = FMath::Max(MaxZ, Z[i][j]);
+				RowSum[i] += Z[i][j]; ++RowN[i];
+				ColSum[j] += Z[i][j]; ++ColN[j];
+				++Out.NHit;
+			}
+		}
+	}
+	if (Out.NHit == 0)
+	{
+		return Out;
+	}
+	Out.Z = MaxZ;
+	auto Slope = [](const float* S, const int32* N, float Half) -> float
+	{
+		// 前（2）− 後（0）。片方が無ければ中（1）との差を半分の距離で
+		if (N[2] > 0 && N[0] > 0) { return (S[2] / N[2] - S[0] / N[0]) / (2.f * Half); }
+		if (N[2] > 0 && N[1] > 0) { return (S[2] / N[2] - S[1] / N[1]) / Half; }
+		if (N[1] > 0 && N[0] > 0) { return (S[1] / N[1] - S[0] / N[0]) / Half; }
+		return 0.f;
+	};
+	const float dL = Slope(RowSum, RowN, FMath::Max(HalfLenCm, 1.f));
+	const float dW = Slope(ColSum, ColN, FMath::Max(HalfWidCm, 1.f));
+	Out.N = (FVector::UpVector - Fwd * dL - Right * dW).GetSafeNormal();
+	return Out;
 }
 
 void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
@@ -129,13 +207,48 @@ void UXGearCCMovement::StepOnce(float Dt)
 	SideSpeedMps = VR;
 
 	// ---- 床からの高さ ----
-	const float WantZ = GroundZ() + HoverM * M2Cm + HalfHeightCm;
+	const FVector Cur = UpdatedComponent->GetComponentLocation();
 	FVector Delta = Velocity * Dt;
-	Delta.Z = WantZ - UpdatedComponent->GetComponentLocation().Z;
+	float WantZ;
+	if (GroundFollowOn())
+	{
+		// 🔴 C-2N-B: 動いた後の位置で足元 3 × 3 点を読む（坂の上り口で前の角が坂に刺さらない）
+		const FFloor F = SampleFloor(Cur + FVector(Delta.X, Delta.Y, 0.f), NewRot.Yaw);
+		FloorSamplesHit = F.NHit;
+		if (F.NHit > 0)
+		{
+			WantZ = F.Z + HoverCm() + HalfHeightCm;
+			FloorNormalW = F.N;
+			FloorZCm = F.Z;
+			FallVz = 0.f;
+		}
+		else
+		{
+			// 床が無い（縁の外）= 落ちる。柵が止めるので、ここへ来るのは柵の無い所だけ（陰性対照で数える）
+			FallVz -= 980.f * Dt;
+			WantZ = Cur.Z + FallVz * Dt;
+			FloorNormalW = FVector::UpVector;
+		}
+	}
+	else
+	{
+		WantZ = GroundZ() + HoverCm() + HalfHeightCm;
+		FloorNormalW = FVector::UpVector;
+		FloorZCm = WantZ - HoverCm() - HalfHeightCm;
+		FloorSamplesHit = 1;
+	}
+	FloorTiltDeg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FloorNormalW.Z, -1.f, 1.f)));
+	Delta.Z = WantZ - Cur.Z;
 
 	FHitResult Hit;
 	SafeMoveUpdatedComponent(Delta, NewRot.Quaternion(), true, Hit);
-	if (Hit.IsValidBlockingHit())
+	if (Hit.IsValidBlockingHit() && GroundFollowOn() && Hit.Normal.Z >= 0.7f)
+	{
+		// 床に近い面（坂・継ぎ目の角）= 壁に数えない。面に沿って進む（速さは捨てない）
+		++FloorHits;
+		SlideAlongSurface(Delta, 1.f - Hit.Time, Hit.Normal, Hit, true);
+	}
+	else if (Hit.IsValidBlockingHit())
 	{
 		// 壁: 面へ向かう成分を捨て、沿う成分は少し失う（止まり切らない = 擦って進める）
 		const FVector N2 = FVector(Hit.Normal.X, Hit.Normal.Y, 0.f).GetSafeNormal();

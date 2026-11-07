@@ -191,7 +191,7 @@ def main():
         if m.get("emis"):
             e = m["emis"]
             ratio = O.lum(e) * m["ek"] / l18
-            em = "(%.2f, %.2f, %.2f)・ek %.2f・×%.1f・%s nit・%s" % (e[0], e[1], e[2], m["ek"], ratio, format(int(round(ratio * O.L18_UE_NIT, -2)), ","),
+            em = "(%.3f, %.3f, %.3f)・ek %.2f・×%.1f・%s nit・%s" % (e[0], e[1], e[2], m["ek"], ratio, format(int(round(ratio * O.L18_UE_NIT, -2)), ","),
                                                          {"body": "体ごと", "strip": "筋", "floor": "床"}.get(m.get("glow"), "—"))
         else:
             em = "—"
@@ -201,7 +201,7 @@ def main():
     for st in ("blue", "red"):
         e, ek = C.STATE_COL[st], C.STATE_EK[st]
         ratio = O.lum(e) * ek / l18
-        W("| （ZONE・MARK の%s）| 制圧の状態 = %s | — | — | — | — | (%.2f, %.2f, %.2f)・ek %.2f（床の線 %.2f）・×%.1f・%s nit・筋 | （同じ材の色の引数） |" % (
+        W("| （ZONE・MARK の%s）| 制圧の状態 = %s | — | — | — | — | (%.3f, %.3f, %.3f)・ek %.2f（床の線 %.2f）・×%.1f・%s nit・筋 | （同じ材の色の引数） |" % (
             {"blue": "青", "red": "赤"}[st], {"blue": "青が制圧", "red": "赤が制圧"}[st], e[0], e[1], e[2], ek, C.ZONE_EK[st], ratio,
             format(int(round(ratio * O.L18_UE_NIT, -2)), ",")))
     W("")

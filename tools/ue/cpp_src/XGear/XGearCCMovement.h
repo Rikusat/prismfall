@@ -8,6 +8,10 @@
 //           = 止まっていると曲がれない。最高速の旋回半径 = v / ω は機動 % に依らない。
 //     横    横すべりの速さは GripPerSec で収まる（向きが先に回り、速度が遅れて付いてくる）。
 //     床    真下の床から HoverM 浮く（盤面 A は平坦）。壁は掃引で止まり、面に沿って滑る。
+//     🔴 C-2N-B（坂・Ric 承認 2026-11-07）: 床は「動いた後の位置」で船体の足元 3 × 3 点を読み、いちばん高い床 + 浮き に船体を置く
+//        （真下 1 本だと 8° の坂で前の角が坂に刺さる = v197 の stall と同じ形）。床に近い面（法線の上向き ≥ 0.7）は壁に数えず沿って進む。
+//        高すぎる標本（中心の床 + StepMax を超える = 遮蔽の天板・柵）は床に数えない。見た目の傾きは機体が FloorNormalW から作る。
+//        xgear.CCGroundFollow 0 = C-2 の作り（真下 1 本）= 陰性対照。
 #pragma once
 
 #include "CoreMinimal.h"
@@ -29,6 +33,8 @@ public:
 	float AccMps2 = 4.f;
 	float Omega0Deg = 90.f;
 	float HalfHeightCm = 42.f;     // 当たりの箱の半高（床からの高さの計算に使う）
+	float HalfLenCm = 160.f;       // 当たりの箱の半長（足元の標本の前後の位置）
+	float HalfWidCm = 100.f;       // 当たりの箱の半幅（足元の標本の左右の位置）
 
 	// 入力（機体が毎フレーム書く。-1〜1）
 	float Throttle = 0.f;
@@ -41,10 +47,21 @@ public:
 	float SideSpeedMps = 0.f;      // 横すべりの速さ
 	int32 WallHits = 0;            // 壁に当たった回数（累計）
 	float LastHitSpeedMps = 0.f;   // 直近に壁へ当たったときの速さ
+	int32 FloorHits = 0;           // 床に近い面（坂・継ぎ目）に当たった回数（壁に数えない・C-2N-B）
+	FVector FloorNormalW = FVector::UpVector;   // 足元の床の面（見た目の傾き）
+	float FloorTiltDeg = 0.f;      // 足元の床の傾き °
+	float FloorZCm = 0.f;          // 足元の床の高さ（いちばん高い標本）cm
+	int32 FloorSamplesHit = 0;     // 直近の足元の標本で床に数えた数（0〜9）
 
 	void StopNow();                // 速度と舵を 0 に（置き直しのとき）
+	static bool GroundFollowOn();  // xgear.CCGroundFollow（1 = 足元 3 × 3 点 / 0 = 真下 1 本）
+	float HoverCm() const;         // 浮きの高さ cm（xgear.CCHover）
+
+	struct FFloor { float Z = 0.f; FVector N = FVector::UpVector; int32 NHit = 0; };
+	FFloor SampleFloor(const FVector& Center, float YawDeg) const;   // 船体の足元 3 × 3 点の床（機体の置き直しも使う）
 
 private:
 	float GroundZ() const;
 	void StepOnce(float Dt);       // 1 刻みぶん進める（TickComponent が長いフレームを割って呼ぶ）
+	float FallVz = 0.f;            // 床が無いときの落下の速さ cm/s
 };

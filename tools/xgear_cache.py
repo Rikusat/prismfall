@@ -76,6 +76,8 @@ INPUTS = {
     "16_build_look_roughness.py": ["tools/ue/16_build_look_roughness.py"],
     # 🔴 C-2: CORE CONQUEST の盤面。入力 = tools/cc_layout.py の生成物（配置ファイルが変われば JSON が変わり、17 は必ず走る）
     "17_build_cc_basin.py": ["data/cc_*.build.json"],
+    # 🔴 C-2N-B: 設計の道具の形をそのまま建てる盤面（builder = kit）。入力 = 建材の JSON（設計の内容ハッシュを持つ）とスクリプト自身
+    "18_build_cc_kit.py": ["data/cc_*.build.json", "tools/ue/18_build_cc_kit.py"],
     # ready の前段（UE を使わない工程）
     "motion_conform": ["assets/ai_processed/guardian_motions/*.glb",
                        "assets/ai_processed/pe_active_motions/*.glb"],
@@ -128,6 +130,8 @@ ARTIFACTS = {
                                    "AI/*/*/Materials/*.uasset", "F1/*/Materials/*.uasset", "F2/*/Materials/*.uasset"],
     # 🔴 C-2: CORE CONQUEST の盤面（レベル・材・機体の実測ファイル）
     "17_build_cc_basin.py": ["Maps/XGear_CC_*.umap", "CC/**/*.uasset", "Data/cc_gears.gen.txt"],
+    # 🔴 C-2N-B: 設計の道具の盤面（マップ名は XGear_CCK_* = 17 の XGear_CC_* と重ならない）
+    "18_build_cc_kit.py": ["Maps/XGear_CCK_*.umap", "CC/Kit/**/*.uasset", "CC/KitMaterials/*.uasset"],
     # motion_conform の成果物は Content ではなく Saved/motion_conform（root を呼び出し側が渡す）
     "motion_conform": ["*.glb"],
 }
@@ -150,6 +154,7 @@ ARTIFACT_EXCLUDE = {
                        "Materials/M_XGear_Crystal.uasset", "Materials/M_XG_GearCore4.uasset",
                        "F2/*/Materials/*.uasset"],
     "11_reimport_gears.py": ["Materials/M_XG_GearMask4.uasset"],
+    "17_build_cc_basin.py": ["CC/Kit/**/*.uasset", "CC/KitMaterials/*.uasset"],   # C-2N-B: 18 の領分
 }
 
 

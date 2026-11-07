@@ -7,7 +7,7 @@
 
 - base = 線形 RGB の反射率（Blender の Base Color = UE の Base Color と同じ線形）・sRGB = 表示の 8bit。発光の強さ ek = 道具の単位 → UE へは日向の水平面（反射率 18%）の輝度 L18 の倍率で写す: 道具の L18 = 0.2080（太陽 1.805 + 空 1.825）・UE を物理単位（太陽 100,000 lx）で組むなら L18 ≈ 5040 nit。
 - 発光の出方: **体ごと** = 体全体が内側から光る / **筋** = 細い発光の筋そのもの / **床** = 床全体が弱く光る。UE の共通: Specular 0.4・🔴 点光なし。構造物 = 淡い灰菫の石（暗い金属は細い縁取りだけ = 面の 10% 以下）。
-- 🔴 状態で色が変わる類（ZONE・MARK・MARK2）: 表の値 = **中立**（コアの菫）。制圧で **青 = GLOW_A の色・赤 = GLOW_B の色**（UE = 1 つの材の色の引数を制圧の状態で切り替える）。争奪 = 光の輪の 8 区画を青 / 赤で交互（MARK = 青・MARK2 = 赤）。強さ（ek）: 中立 2.2 / 青 2.4 / 赤 2.6（道具の値・c2nb_numbers.md ④）。
+- 🔴 状態で色が変わる類（ZONE・MARK・MARK2）: 表の値 = **中立**（コアの菫）。制圧で **青 = GLOW_A の色・赤 = GLOW_B の色**（UE = 1 つの材の色の引数を制圧の状態で切り替える）。争奪 = 光の輪の 8 区画を青 / 赤で交互（MARK = 青・MARK2 = 赤）。強さ（ek）: 中立 2.2 / 青 2.0 / 赤 2.6（道具の値・c2nb_numbers.md ④）。
 
 | 類 | 使う発注品 / 手続き生成 | base 線形 RGB | base sRGB | roughness | metal | 発光（色 線形・ek・L18 の倍率・UE の目安 nit・出方） | プロンプトの材の言葉 |
 |---|---|---|---|---:|---:|---|---|
@@ -44,7 +44,7 @@
 | ZONE | 🔴 制圧エリアの床の光の線 2 本（r_in + 0.6・r_out・手続き）= 制圧の状態で色が変わる | (0.000, 0.000, 0.000) | (0, 0, 0) | — | — | (0.562, 0.190, 1.000)・ek 2.20・×3.5・17,500 nit・筋 | capture-zone emissive inlay line (procedural; neutral = core violet, tinted to the capturing team color in engine) |
 | MARK | 🔴 高い所の制圧の印 = 光の輪 B（頂 + 16m・R 38・管 1.2m・手続き）の 8 区画の偶数 | (0.000, 0.000, 0.000) | (0, 0, 0) | — | — | (0.562, 0.190, 1.000)・ek 2.20・×3.5・17,500 nit・筋 | capture-state light ring above the core (procedural torus; neutral = core violet, team color when captured, alternating segments when contested) |
 | MARK2 | 🔴 光の輪 B の 8 区画の奇数（争奪のとき MARK と交互に青 / 赤） | (0.000, 0.000, 0.000) | (0, 0, 0) | — | — | (0.562, 0.190, 1.000)・ek 2.20・×3.5・17,500 nit・筋 | capture-state light ring above the core (procedural torus; neutral = core violet, team color when captured, alternating segments when contested) |
-| （ZONE・MARK の青）| 制圧の状態 = 青が制圧 | — | — | — | — | (0.100, 0.350, 1.000)・ek 2.40（床の線 2.40）・×4.0・20,000 nit・筋 | （同じ材の色の引数） |
+| （ZONE・MARK の青）| 制圧の状態 = 青が制圧 | — | — | — | — | (0.100, 0.350, 1.000)・ek 2.00（床の線 2.00）・×3.3・16,700 nit・筋 | （同じ材の色の引数） |
 | （ZONE・MARK の赤）| 制圧の状態 = 赤が制圧 | — | — | — | — | (1.000, 0.100, 0.250)・ek 2.60（床の線 2.60）・×3.8・19,000 nit・筋 | （同じ材の色の引数） |
 
 ## 2. 発注表（🔴 `order_fix2.md` §11.2 を置き換える）

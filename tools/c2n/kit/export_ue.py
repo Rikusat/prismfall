@@ -1,0 +1,515 @@
+# -*- coding: utf-8 -*-
+"""C-2N-B: 設計の道具の盤面を UE へ渡す（建てる版の一方向工程の入口）。
+
+  設計（tools/c2n/designer/<design>.py の build()）= 真実源。ここから 2 つを書く:
+    ① 配置ファイル data/cc_<name>.txt（XGearCCGameMode が読む = 出撃点・場所・経路・周回・框・定数）  --write-layout
+    ② 建材 data/cc_<name>.build.json + 材の類ごとの glb（UE の Saved/XGearGen/cc_kit/<name>/）       --build
+       → tools/ue/18_build_cc_kit.py がレベルを建てる（形は設計の道具の形そのまま = 描いた絵 = 建てた物）。
+  ready --field cc は cc_layout.py を全ての data/cc_*.txt に掛ける。配置ファイルに param builder = kit が在れば、
+  cc_layout.py がこのスクリプトの --build --if-needed を呼ぶ（内容ハッシュが同じなら書かない = 理由を印字）。
+
+  py -3 -X utf8 tools/c2n/kit/export_ue.py --design tools/c2n/designer/design_c2nb.py --name halo_b --write-layout --build
+  py -3 -X utf8 tools/c2n/kit/export_ue.py --layout data/cc_halo_b.txt --build --if-needed
+
+  柵: 設計の絵には柵が無い（REPORT_C2N §8）。道は空洞（−14m）の上の土手道 = 縁の外へ出ると落ちる。
+      走れる面の格子（0.5m）の境界を tools/cc_layout.py と同じ手でたどって直線化し、走れない側へ置いた見えない箱にする（高さは縁の床 −2〜+2.5m）。
+"""
+import argparse
+import hashlib
+import importlib.util
+import io
+import json
+import math
+import os
+import sys
+
+import numpy as np
+
+KIT = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(KIT)))
+sys.path.insert(0, KIT)
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import c2n_kit as K  # noqa: E402
+import cc_layout as CL  # noqa: E402
+
+UE_DIR = os.environ.get("XGEAR_UE_DIR", r"C:\UE\XGear5")
+FENCE_RES = 0.5        # 柵を作る格子 m
+FENCE_THICK = 1.0      # 柵の箱の厚さ（走れない側へ。塊が薄ければ cc_layout が薄くする）
+WALK_EXTRA = {"COVER", "WALL", "CORE", "CRADLE", "SUB", "RELAY", "RES", "TRIM"}   # 走れる面の上・脇に立つ = 当たりを持つ類
+NO_SHADOW = {"RIDGE1", "RIDGE2", "RIDGE3", "CLOUD", "WATER", "GLOW_W", "GLOW_A", "GLOW_B", "GLOW_V", "MARKER",
+             "ZONE", "MARK", "MARK2"}   # C-2N-B: 制圧の光（床の線・高い印）も影を落とさない
+GROUPS = {   # xgear.CCScenery の群れ（17 と同じ印 = 1 縁 / 2 遠景 / 4 雲海）+ C-2N-B の群れ（8 結晶 / 16 水道橋と柱 / 32 コア）
+    "ROCK": "CC_SCN_RIM", "RIDGE1": "CC_SCN_FAR", "RIDGE2": "CC_SCN_FAR", "RIDGE3": "CC_SCN_FAR", "CLOUD": "CC_SCN_CLOUD",
+    "WATER": "CC_SCN_RIM", "CLIFF": "CC_SCN_RIM", "GRASS": "CC_SCN_RIM", "CRYSTAL": "CC_KIT_CRYSTAL", "BRIDGE": "CC_KIT_AQUEDUCT",
+    "PIER": "CC_KIT_AQUEDUCT", "TRIM": "CC_KIT_AQUEDUCT", "CORE": "CC_KIT_CORE", "CRADLE": "CC_KIT_CORE", "RELIC": "CC_KIT_CORE",
+    # C-2N-B: 制圧の光（床の線 ZONE・高い印 MARK / MARK2）はコアの群れ。闘技場の床 ARENA は盤面（既定）
+    "ZONE": "CC_KIT_CORE", "MARK": "CC_KIT_CORE", "MARK2": "CC_KIT_CORE",
+}
+
+
+def load_design(path):
+    spec = importlib.util.spec_from_file_location("ccdesign_" + os.path.basename(path).replace(".", "_"), path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    B = mod.build()
+    # 口の向き（周回の道を作る）: 設計の SPOKES（直接か、土台の design_default を通して）
+    B._spokes = getattr(mod, "SPOKES", None) or getattr(getattr(mod, "D", None), "SPOKES", None)
+    # 確認部屋の HUD に出す盤面の名前（param board_label）。設計が BOARD_LABEL を持てばそれ
+    if getattr(mod, "BOARD_LABEL", None):
+        B.board_label = mod.BOARD_LABEL
+    # 制圧の光の状態の色（C-2N-B・確認部屋の見本 xgear.CCMarkState）: 設計の STATE_COL / STATE_EK / ZONE_EK（無い設計は空）
+    B.states = {}
+    sc, se, ze = getattr(mod, "STATE_COL", None), getattr(mod, "STATE_EK", None), getattr(mod, "ZONE_EK", None)
+    if sc and se and ze:
+        for st in ("blue", "red"):
+            if st in sc and st in se and st in ze:
+                B.states[st] = {"emis": list(sc[st]), "mark_ek": float(se[st]), "zone_ek": float(ze[st])}
+    return B
+
+
+def digest(design_path, layout_path=None):
+    h = hashlib.sha256()
+    files = [design_path, os.path.abspath(__file__), os.path.join(KIT, "c2n_kit.py"), os.path.join(REPO, "tools", "cc_scenery_gen.py"),
+             os.path.join(REPO, "tools", "cc_layout.py")]
+    dd = os.path.dirname(os.path.abspath(design_path))
+    files += sorted(os.path.join(dd, f) for f in os.listdir(dd) if f.endswith(".py"))
+    if layout_path:
+        files.append(layout_path)
+    for p in files:
+        with open(p, "rb") as fh:
+            h.update(os.path.basename(p).encode("utf-8"))
+            h.update(fh.read().replace(b"\r\n", b"\n"))
+    return h.hexdigest()
+
+
+class _Grid:
+    """cc_layout.walls_from_grid が読む形（x0・y0・r・nx・ny・walk・ij）"""
+
+    def __init__(self, R):
+        self.r = R["res"]
+        self.x0, self.y0, self.nx, self.ny = R["x0"], R["y0"], R["nx"], R["ny"]
+        cnt = R["cnt"]
+        self.walk = [bytearray((cnt[j] > 0).astype(np.uint8).tobytes()) for j in range(self.ny)]
+        self.top = R["top"]
+
+    def ij(self, x, y):
+        return int(math.floor((x - self.x0) / self.r)), int(math.floor((y - self.y0) / self.r))
+
+
+def fences(B):
+    R = B.raster(res=FENCE_RES)
+    G = _Grid(R)
+    walls, n_loop = CL.walls_from_grid(G, FENCE_THICK, 2.0)
+    out = []
+    for w in walls:
+        # 高さ = 箱の内側（走れる面の側）の床の高さの幅 −2〜+2.5m（坂の縁では斜めに長い箱になる = 見えないので形は問わない）
+        a = math.radians(w["yaw"])
+        ux, uy = math.cos(a), math.sin(a)
+        nx_, ny_ = -uy, ux          # 左 = 走れる側
+        zs = []
+        for k in range(9):
+            s = -w["len"] / 2 + w["len"] * k / 8
+            for d in (w["thick"] / 2 + 0.4, w["thick"] / 2 + 1.2):
+                x = w["cx"] + ux * s + nx_ * d
+                y = w["cy"] + uy * s + ny_ * d
+                i, j = G.ij(x, y)
+                if 0 <= i < G.nx and 0 <= j < G.ny and G.walk[j][i]:
+                    zs.append(float(G.top[j, i]))
+        if not zs:
+            zs = [0.0]
+        out.append({"cx": w["cx"], "cy": w["cy"], "len": w["len"], "thick": w["thick"], "yaw": w["yaw"],
+                    "z0": round(min(zs) - 2.0, 2), "z1": round(max(zs) + 2.5, 2)})
+    return out, n_loop
+
+
+def _seg_dist(px, py, ax, ay, bx, by):
+    dx, dy = bx - ax, by - ay
+    L2 = dx * dx + dy * dy
+    t = 0.0 if L2 < 1e-9 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / L2))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
+def _in_poly(x, y, pts):
+    inside = False
+    n = len(pts)
+    for i in range(n):
+        x0, y0 = pts[i]
+        x1, y1 = pts[(i + 1) % n]
+        if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
+            inside = not inside
+    return inside
+
+
+def _clean_loop(P, dup_m=0.05, max_turn_deg=120.0):
+    """閉じた折れ線の掃除: 同じ点の連続を落とし、120° を超える折り返し（ヘアピン）の点を落とす（無くなるまで）。"""
+    Q = []
+    for p in P:
+        if not Q or math.hypot(p[0] - Q[-1][0], p[1] - Q[-1][1]) > dup_m:
+            Q.append(p)
+    if len(Q) > 1 and math.hypot(Q[0][0] - Q[-1][0], Q[0][1] - Q[-1][1]) <= dup_m:
+        Q.pop()
+    changed = True
+    while changed and len(Q) > 3:
+        changed = False
+        n = len(Q)
+        for i in range(n):
+            p0, p1, p2 = Q[i - 1], Q[i], Q[(i + 1) % n]
+            v1 = (p1[0] - p0[0], p1[1] - p0[1]); v2 = (p2[0] - p1[0], p2[1] - p1[1])
+            l1, l2 = math.hypot(*v1), math.hypot(*v2)
+            if l1 < 1e-6 or l2 < 1e-6:
+                Q.pop(i); changed = True; break
+            c = (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2)
+            if math.degrees(math.acos(max(-1.0, min(1.0, c)))) > max_turn_deg:
+                Q.pop(i); changed = True; break
+    return Q
+
+
+def loop_max_turn(P):
+    n = len(P); worst = 0.0
+    for i in range(n):
+        p0, p1, p2 = P[i - 1], P[i], P[(i + 1) % n]
+        v1 = (p1[0] - p0[0], p1[1] - p0[1]); v2 = (p2[0] - p1[0], p2[1] - p1[1])
+        l1, l2 = math.hypot(*v1), math.hypot(*v2)
+        if l1 > 1e-6 and l2 > 1e-6:
+            c = (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2)
+            worst = max(worst, math.degrees(math.acos(max(-1.0, min(1.0, c)))))
+    return worst
+
+
+def make_loops(B, spokes, r_mid=108.0, r_top=92.0, r_bot=48.0, clear_m=1.6, edge_m=1.3):
+    """坂の周回（C-2N-B・xgear.CCRig 10）: 隣り合う 2 本の口の坂を通る閉じた周回。
+       中環 → 口の坂を下る → 闘技場の外寄りの弧 → 隣の口の坂を上る → 中環の弧で戻る。
+       🔴 道具で検査する: 全ての点が走れる面の上（縁から edge_m 以上）・当たりのある物（遮蔽・柱・コア）から clear_m 以上（船体の半幅 1.0m + 余白）。
+       口の直線は外側・内側を別々に横へずらす（0〜±8.5m）、弧は半径を変える（闘技場 44 ± 2・中環 108 ± 2）= 最初に通る物を使う。"""
+    R = B.raster(res=0.5)
+    walk = R["cnt"] > 0
+
+    def on_walk(x, y):
+        for dx, dy in ((0, 0), (edge_m, 0), (-edge_m, 0), (0, edge_m), (0, -edge_m),
+                       (edge_m * 0.7, edge_m * 0.7), (-edge_m * 0.7, edge_m * 0.7), (edge_m * 0.7, -edge_m * 0.7), (-edge_m * 0.7, -edge_m * 0.7)):
+            i, j = int((x + dx - R["x0"]) / R["res"]), int((y + dy - R["y0"]) / R["res"])
+            if not (0 <= i < R["nx"] and 0 <= j < R["ny"] and walk[j, i]):
+                return False
+        return True
+
+    solids = [s["pts"] for s in B.solids]
+
+    def clear(x, y):
+        for pts in solids:
+            if _in_poly(x, y, pts):
+                return False
+            n = len(pts)
+            if min(_seg_dist(x, y, *pts[k], *pts[(k + 1) % n]) for k in range(n)) < clear_m:
+                return False
+        return True
+
+    def ok_path(P, step=1.0):
+        for k in range(len(P) - 1):
+            (ax, ay), (bx, by) = P[k], P[k + 1]
+            L = math.hypot(bx - ax, by - ay)
+            for s in range(int(L / step) + 1):
+                t = s * step / max(L, 1e-6)
+                x, y = ax + (bx - ax) * t, ay + (by - ay) * t
+                if not (on_walk(x, y) and clear(x, y)):
+                    return False
+        return True
+
+    def th(r, a):
+        return (r * math.cos(math.radians(a)), r * math.sin(math.radians(a)))
+
+    def arc(r, a0, a1, step_deg=4.0):
+        n = max(2, int(abs(a1 - a0) / step_deg) + 1)
+        return [th(r, a0 + (a1 - a0) * k / (n - 1)) for k in range(n)]
+
+    def best_radial(a, inward, step=1.0, rate=0.8):
+        """口の直線（中環 r_mid → 坂の下 r_bot）を 1m ごとの節に分け、節ごとに通れる横のずらし（−8.5〜+8.5m・0.5m 刻み）を求め、
+           隣の節との差が rate（m / m）以下でつながる列のうち、ずらしの変化と中心からの離れが最小の列を選ぶ（動的計画法）。
+           サブ拠点の遮蔽（口の付け根に立つ）を外側で避け、坂へ入る所で寄せる道が自動で出る。"""
+        ux, uy = math.cos(math.radians(a)), math.sin(math.radians(a))
+        nx_, ny_ = -uy, ux
+        rs = [r_mid - k * step for k in range(int((r_mid - r_bot) / step) + 1)]
+        offs = [o * 0.5 for o in range(-17, 18)]
+        feas = []
+        for r in rs:
+            cx, cy = th(r, a)
+            feas.append([o for o in offs if on_walk(cx + nx_ * o, cy + ny_ * o) and clear(cx + nx_ * o, cy + ny_ * o)])
+        if any(not f for f in feas):
+            return None, None
+        INF = 1e18
+        cost = [{o: 0.05 * abs(o) for o in feas[0]}]
+        back = [{}]
+        for k in range(1, len(rs)):
+            ck, bk = {}, {}
+            for o in feas[k]:
+                best, arg = INF, None
+                for po, pc in cost[k - 1].items():
+                    if abs(o - po) <= rate * step + 1e-9:
+                        c = pc + abs(o - po) + 0.05 * abs(o)
+                        if c < best:
+                            best, arg = c, po
+                if arg is not None:
+                    ck[o], bk[o] = best, arg
+            if not ck:
+                return None, None
+            cost.append(ck)
+            back.append(bk)
+        o = min(cost[-1], key=cost[-1].get)
+        seq = [o]
+        for k in range(len(rs) - 1, 0, -1):
+            o = back[k][o]
+            seq.append(o)
+        seq.reverse()
+        P = []
+        for k, (r, o) in enumerate(zip(rs, seq)):
+            if k % 4 == 0 or k == len(rs) - 1 or (0 < k < len(rs) - 1 and seq[k - 1] != o):
+                cx, cy = th(r, a)
+                P.append((cx + nx_ * o, cy + ny_ * o))
+        prof = "外 %+.1f → 内 %+.1f（最大 %+.1f）" % (seq[0], seq[-1], max(seq, key=abs))
+        return (P if inward else P[::-1]), prof
+
+    angs = sorted(a for a, _ in spokes)
+    down_of, up_of = {}, {}
+    for a in angs:
+        down_of[a] = best_radial(a, True)
+        up_of[a] = best_radial(a, False)
+    loops, report = [], []
+    for k in range(len(angs)):
+        a, b = angs[k], angs[(k + 1) % len(angs)] + (360.0 if k == len(angs) - 1 else 0.0)
+        down, pa = down_of[a]
+        up, pb = up_of[b % 360.0]
+        if down is None or up is None:
+            report.append("🔴 周回 %03d→%03d を作れない（口 %03d の直線がどのずらしでも縁か当たりに掛かる）"
+                          % (a % 360, b % 360, a % 360 if down is None else b % 360))
+            continue
+        best = None
+        # 🔴 C-2N-B: 弧は「口の直線が実際に終わった角度」から始め、「次の口の直線が始まる角度」で終える。
+        #    口の角度（a・b）から始めると、ずらした直線の端（例 (−108, 7)）→ 口の中心線 (−108, 0) → 弧 (−107.7, 8.0) の
+        #    折り返し（ヘアピン）ができ、機体がその点を回り続けた（坂の試験 2 回目の「区間が進まない」3 機の正体）
+        def ang_near(pt, ref):
+            g = math.degrees(math.atan2(pt[1], pt[0]))
+            while g - ref > 180.0:
+                g -= 360.0
+            while g - ref < -180.0:
+                g += 360.0
+            return g
+        a_in, b_in = ang_near(down[-1], a), ang_near(up[0], b)
+        b_out, a_out = ang_near(up[-1], b), ang_near(down[0], a)
+        for ra in (44.0, 43.0, 45.0, 42.0, 46.0):
+            p_in = down + arc(ra, a_in, b_in) + up
+            if not ok_path(p_in):
+                continue
+            for rm in (r_mid, r_mid - 2.0, r_mid + 2.0, r_mid - 4.0, r_mid + 4.0, r_mid - 5.5, r_mid + 5.5):
+                P = _clean_loop(p_in + arc(rm, b_out, a_out))
+                if ok_path(P + [P[0]]):
+                    best = (P, ra, rm)
+                    break
+            if best:
+                break
+        if best:
+            P, ra, rm = best
+            L = sum(math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) for i in range(len(P) - 1))
+            loops.append({"name": "loop_%03d_%03d" % (a % 360, b % 360), "pts": [(round(x, 2), round(y, 2)) for x, y in P]})
+            report.append("周回 %03d→%03d ✅ 長さ %.0fm（坂 2 本・口 %03d のずらし %s / 口 %03d のずらし %s・闘技場の弧 r %.0f・中環 r %.0f・当たりとの間 %.1fm・最大の曲がり %.0f°）"
+                          % (a % 360, b % 360, L, a % 360, pa, b % 360, pb, ra, rm, clear_m, loop_max_turn(P)))
+        else:
+            report.append("🔴 周回 %03d→%03d を作れない（闘技場の弧か中環の弧が縁か当たりに掛かる）" % (a % 360, b % 360))
+    return loops, report
+
+
+ON_WALK_OK = ("plaza_cov", "lane_cov", "sub_cov", "flank_cov", "core", "spire")   # 意図して走れる面の上に置く物（遮蔽・コア・拠点の尖塔）
+
+
+def solid_overlaps(B, res=0.5):
+    """🔴 走れる面の上に当たりのある物が無いか（C-2N-B で見つけた型 = 胸壁が中環を横切っていた）。
+       B.solids の各多角形について、中に入る走れる面の格子のセル数を数える。意図して置く物（ON_WALK_OK で始まる名前）は別に数える。"""
+    R = B.raster(res=res)
+    walk = R["cnt"] > 0
+    bad, ok = [], []
+    for s in B.solids:
+        pts = s["pts"]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        i0, i1 = int((min(xs) - R["x0"]) / res), int((max(xs) - R["x0"]) / res) + 1
+        j0, j1 = int((min(ys) - R["y0"]) / res), int((max(ys) - R["y0"]) / res) + 1
+        n = 0
+        for j in range(max(0, j0), min(R["ny"], j1 + 1)):
+            for i in range(max(0, i0), min(R["nx"], i1 + 1)):
+                if walk[j, i] and _in_poly(R["x0"] + (i + 0.5) * res, R["y0"] + (j + 0.5) * res, pts):
+                    n += 1
+        if n:
+            (ok if s["name"].startswith(ON_WALK_OK) else bad).append((s["name"], n))
+    return bad, ok
+
+
+def write_layout(B, name, design_rel, path, spokes=None):
+    lv = "XGear_CCK_" + "".join(p.capitalize() for p in name.split("_"))   # CCK = 設計の道具の盤面（17 の XGear_CC_* と重ならない）
+    R = B.raster(res=1.0)
+    walk = R["cnt"] > 0
+    ys, xs = np.nonzero(walk)
+    x0 = R["x0"] + xs.min() * R["res"]; x1 = R["x0"] + (xs.max() + 1) * R["res"]
+    y0 = R["y0"] + ys.min() * R["res"]; y1 = R["y0"] + (ys.max() + 1) * R["res"]
+    zr = getattr(B, "zone_r", 20.0)
+    zin = getattr(B, "zone_r_in", None)
+    L = ["# data/cc_%s.txt — 🔴 生成物（手で直さない）。真実源 = %s（設計の道具の盤面）。" % (name, design_rel),
+         "#   書く者: tools/c2n/kit/export_ue.py --write-layout（出撃点・場所・経路・周回・框・定数）/ 読む者: XGearCCGameMode（Content/XGear/Data へ ready が写す）",
+         "#   形（走れる面・柵・構造物・景色）は export_ue.py --build → data/cc_%s.build.json → tools/ue/18_build_cc_kit.py。" % name,
+         "#   座標: m。原点 = コア。x = 東・y = 北。陣営の写し = y → −y（team_mirror = y）。route 行は青（A）だけ = 赤は GameMode が写す。",
+         "param | name | %s" % name,
+         "param | level | /Game/XGear/Maps/%s" % lv,
+         "param | builder | kit",
+         "param | board_label | %s" % getattr(B, "board_label", "盤面 B（%s）" % name),
+         "param | design | %s" % design_rel,
+         "param | team_mirror | %s" % B.team_mirror,
+         "param | zone_r | %g" % zr]
+    if zin is not None:
+        L.append("param | zone_r_in | %g" % zin)
+    core = getattr(B, "core", None) or {}
+    L += ["param | spire_r | %g" % getattr(B, "core_base_r", 5.0),
+          "param | spire_h | %g" % float(core.get("h", 18.0)),
+          "param | plaza_r | %g" % (B.plaza[2] if B.plaza else 50.0),
+          "param | bounds | %.1f,%.1f,%.1f,%.1f" % (x0, y0, x1, y1),
+          "param | fall_z | %g" % getattr(B, "fall_z", -10.0),
+          "param | site_lights | 0",
+          "param | raster_m | 0.5",
+          "param | players_per_team | 5",
+          "param | session_sec | 600",
+          "param | target_score | 4000",
+          "",
+          "# site | 名前 | 種別 | x | y | チーム"]
+    for s in B.sites:
+        L.append("site | %s | %s | %.2f | %.2f | %s" % (s["name"], s["kind"], s["x"], s["y"], s["team"]))
+    L += ["", "# spawn | チーム | x | y | 向き°（東 = 0・反時計回り）"]
+    for s in B.spawns:
+        L.append("spawn | %s | %.2f | %.2f | %.1f" % (s["team"], s["x"], s["y"], s["yaw"]))
+    L += ["", "# route | 名前 | x,y;x,y;…（青の出撃点 → 制圧エリアの縁）"]
+    for r in B.routes:
+        if r["team"] != "A":
+            continue
+        L.append("route | %s | %s" % (r["name"], ";".join("%.2f,%.2f" % (p[0], p[1]) for p in r["pts"])))
+    loops = getattr(B, "loops", None)
+    if not loops and spokes:
+        # 当たり（遮蔽・柱）との間は広い方から試す（2.4 → 2.0 → 1.6m）。周回ごとに通った最も広い値を使う
+        #   🔴 C-2N-B: 1.6m（船体の半幅 1.0 + 0.6）だと、追従の先読みが角を切ってサブ拠点の遮蔽の角を擦り続けた（壁 592 回・stall 2）
+        got, lines = {}, {}
+        for cm in (2.4, 2.0, 1.6):
+            lps, rep = make_loops(B, spokes, clear_m=cm)
+            for lp in lps:
+                got.setdefault(lp["name"], lp)
+            for ln in rep:
+                key = ln.split("周回 ", 1)[1].split(" ", 1)[0] if "周回 " in ln else ln
+                if key not in lines or ("✅" in ln and "✅" not in lines[key]):
+                    lines[key] = ln
+        loops = [got[k] for k in sorted(got)]
+        for k in sorted(lines):
+            print("[CC-KIT] " + lines[k])
+    B.loops = loops or []
+    L += ["", "# loop | 名前 | x,y;…（坂の周回 = xgear.CCRig 10。閉じた折れ線・書いた物のまま。設計に無ければ make_loops が口の坂から作る）"]
+    for lp in B.loops:
+        L.append("loop | %s | %s" % (lp["name"], ";".join("%.2f,%.2f" % (p[0], p[1]) for p in lp["pts"])))
+    L += ["", "# frame | 名前 | 種別（aerial = 置いたカメラ / chase = 製品のカメラ）| x | y | z | 向き° | 俯角° | 水平画角° [| 平行投影の幅 m]",
+          "#   平行投影の幅 = 設計の描画が平行投影（ortho）の框（top）。UE も同じ投影で撮る（C-2N-B: 透視で撮ると描いた絵と重ならない = 形の一致 35%）"]
+    for c in B.cams:
+        if c["kind"] == "drive":
+            L.append("frame | %s | chase | %.2f | %.2f | %.2f | %.1f | %.1f | %.1f" % (c["name"], c["machine"][0], c["machine"][1], c["machine"][2],
+                                                                                     c["yaw"], c["pitch"], c["hfov"]))
+        else:
+            L.append("frame | %s | aerial | %.2f | %.2f | %.2f | %.1f | %.1f | %.1f" % (c["name"], c["loc"][0], c["loc"][1], c["loc"][2],
+                                                                                      c["yaw"], c["pitch"], c["hfov"])
+                     + (" | %.1f" % float(c["ortho"]) if c.get("ortho") else ""))
+    io.open(path, "w", encoding="utf-8", newline="\n").write("\n".join(L) + "\n")
+    return lv
+
+
+def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
+    os.makedirs(gen_dir, exist_ok=True)
+    for f in os.listdir(gen_dir):
+        if f.endswith(".glb"):
+            os.remove(os.path.join(gen_dir, f))
+    man = B.export(gen_dir)
+    walk_cls = sorted({d["mat"] for d in B.decks if d["walk"]})
+    mats = (B.look or {}).get("mats", {})
+    classes = {}
+    for g in man["glbs"]:
+        c = g["cls"]
+        m = mats.get(c, {})
+        classes[c] = {"base": m.get("base"), "rough": m.get("rough"), "metal": m.get("metal"), "emis": m.get("emis"), "ek": m.get("ek"),
+                      "collide": c in walk_cls or c in WALK_EXTRA, "walk": c in walk_cls,
+                      "nanite": not (c in walk_cls or c in WALK_EXTRA or c == "MARKER"),
+                      "shadow": c not in NO_SHADOW, "tag": GROUPS.get(c, "CC_KIT_BOARD"), "tris": g["tris"],
+                      "file": os.path.basename(g["path"])}
+    fz, n_loop = fences(B)
+    bad, okk = solid_overlaps(B)
+    print("[CC-KIT] 走れる面の上の当たり: 意図した物 %d 個（遮蔽・コア・尖塔）・🔴 意図しない物 %d 個%s"
+          % (len(okk), len(bad), ("（" + "・".join("%s %d セル" % b_ for b_ in bad[:12]) + "）") if bad else " ✅"))
+    lay = {}
+    for ln in io.open(layout_path, encoding="utf-8"):
+        f = [x.strip() for x in ln.split("|")]
+        if f and f[0] == "param" and len(f) > 2:
+            lay[f[1]] = f[2]
+    spawn_a = [s for s in B.spawns if s["team"] == "A"][0]
+    js = {"_note": "生成物。手で直さない。真実源 = %s（tools/c2n/kit/export_ue.py --build）" % os.path.relpath(design_path, REPO).replace(os.sep, "/"),
+          "input_digest": dg, "name": name, "level": lay["level"], "builder": "kit", "gen_dir": gen_dir, "marker": man["marker"],
+          "classes": classes, "walk_classes": walk_cls, "fences": fz, "fence_loops": n_loop,
+          "spawn_a": {"x": spawn_a["x"], "y": spawn_a["y"], "yaw": spawn_a["yaw"], "z": B.floor_z(spawn_a["x"], spawn_a["y"])},
+          "look": {k: v for k, v in (B.look or {}).items() if k != "mats"}, "core": getattr(B, "core", None),
+          "states": getattr(B, "states", {}),
+          "zone_r": getattr(B, "zone_r", 20.0), "zone_r_in": getattr(B, "zone_r_in", None),
+          "solids_on_walk_bad": [{"name": n_, "cells": c_} for n_, c_ in bad]}
+    io.open(out_json, "w", encoding="utf-8", newline="\n").write(json.dumps(js, ensure_ascii=False, indent=1) + "\n")
+    tris = sum(v["tris"] for v in classes.values())
+    print("[CC-KIT] %s: glb %d 類（計 %d 三角形・当たり %d 類・走れる %s）・柵 %d 枚（境界 %d 本）→ %s / %s"
+          % (name, len(classes), tris, sum(1 for v in classes.values() if v["collide"]), ",".join(walk_cls), len(fz), n_loop,
+             os.path.relpath(out_json, REPO).replace(os.sep, "/"), gen_dir))
+    return js
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--design", default="")
+    ap.add_argument("--name", default="")
+    ap.add_argument("--layout", default="")
+    ap.add_argument("--write-layout", action="store_true")
+    ap.add_argument("--build", action="store_true")
+    ap.add_argument("--if-needed", action="store_true")
+    a = ap.parse_args()
+    lp_arg = (a.layout if os.path.isabs(a.layout) else os.path.join(REPO, a.layout)) if a.layout else ""
+    if a.layout and not a.design:
+        lp = lp_arg
+        prm = {}
+        for ln in io.open(lp, encoding="utf-8"):
+            f = [x.strip() for x in ln.split("|")]
+            if f and f[0] == "param" and len(f) > 2:
+                prm[f[1]] = f[2]
+        name = prm["name"]
+        design = os.path.join(REPO, prm["design"])
+    else:
+        name = a.name
+        design = a.design if os.path.isabs(a.design) else os.path.join(REPO, a.design)
+        lp = lp_arg or os.path.join(REPO, "data", "cc_%s.txt" % name)   # 試しは --layout で data/ の外へ（ready が拾わない）
+    design_rel = os.path.relpath(design, REPO).replace(os.sep, "/")
+    B = load_design(design)
+    if a.write_layout:
+        lv = write_layout(B, name, design_rel, lp, spokes=B._spokes)
+        print("[CC-KIT] 配置ファイル %s（レベル %s・出撃 %d・場所 %d・経路 %d・周回 %d・框 %d）"
+              % (os.path.relpath(lp, REPO).replace(os.sep, "/"), lv, len(B.spawns), len(B.sites),
+                 sum(1 for r in B.routes if r["team"] == "A"), len(getattr(B, "loops", [])), len(B.cams)))
+    if a.build:
+        out_json = os.path.splitext(lp)[0] + ".build.json"
+        gen_dir = os.path.join(UE_DIR, "Saved", "XGearGen", "cc_kit", name)
+        dg = digest(design, lp)
+        if a.if_needed and os.path.exists(out_json):
+            try:
+                old = json.load(open(out_json, encoding="utf-8"))
+                files_ok = all(os.path.exists(os.path.join(old["gen_dir"], v["file"])) for v in old["classes"].values())
+                if old.get("input_digest") == dg and files_ok:
+                    print("[CC-KIT] SKIP — 設計・道具・配置ファイルの内容ハッシュが生成物の記録と一致し、glb %d 個が揃っている（%s…）"
+                          % (len(old["classes"]), dg[:12]))
+                    return 0
+                print("[CC-KIT] 作り直す — %s" % ("内容ハッシュが違う" if old.get("input_digest") != dg else "glb が欠けている"))
+            except Exception as e:  # noqa: BLE001
+                print("[CC-KIT] 作り直す — 記録を読めない（%r）" % (e,))
+        build(B, name, design, lp, gen_dir, out_json, dg)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
