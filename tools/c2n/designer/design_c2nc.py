@@ -82,6 +82,12 @@ MATS["ZONE"] = {"base": [0.0, 0.0, 0.0], "emis": STATE_COL["neutral"], "ek": ZON
 MATS["MARK"] = {"base": [0.0, 0.0, 0.0], "emis": STATE_COL["neutral"], "ek": STATE_EK["neutral"], "glow": "strip",
                 "words": "capture-state light ring above the core (procedural torus; neutral = colorless like the core, team color when captured, alternating segments when contested)"}
 MATS["MARK2"] = dict(MATS["MARK"])
+# 🔴 C-2N-D: 縁の岩の資産（CC_RimRock_01〜04）の苔 = 表の ROCK の言葉「low-saturation olive and ochre moss」へ寄せる（Ric 指摘: 苔の橙が鮮やかすぎる）。
+#   UE の材の式（tools/ue/18 = tools/cc_kit_texstats.py と同じ式）: 苔の重み w = saturate((R − B − t0) / (t1 − t0))（線形）→
+#   目標 = 色相を base（低彩度の黄土・オリーブ）へ・輝度はテクスチャのまま → 灰へ sat 倍寄せ → 明るさ × val → lerp(元, 目標, w)。
+#   資産は出し直さない（材で落とす）。値は確認部屋の框で決める（xgear.CCKitMoss で同じランの A/B）
+MATS["MOSS"] = {"base": [0.22, 0.20, 0.10], "sat": 0.6, "val": 0.8, "t0": 0.03, "t1": 0.12, "glow": None,
+                "words": "low-saturation olive and ochre moss (rim rock assets; toned in engine, not re-ordered)"}
 # 試しの描画だけの上書き（環境変数）。決めた値は上の表に書く（表は 1 つ）
 for _k, _env in (("CORE", "C2NB_CORE"),):
     for _f in ("base", "emis"):
@@ -108,7 +114,8 @@ def look_for(state, mark_mode):
         mats["MARK"]["emis"], mats["MARK"]["ek"] = STATE_COL["blue"], STATE_EK["blue"]
         mats["MARK2"]["emis"], mats["MARK2"]["ek"] = STATE_COL["red"], STATE_EK["red"]
     look = dict(D.LOOK)
-    look["mats"] = {k: {kk: vv for kk, vv in v.items() if kk in ("base", "rough", "metal", "emis", "ek", "cloud")} for k, v in mats.items()}
+    look["mats"] = {k: {kk: vv for kk, vv in v.items() if kk in ("base", "rough", "metal", "emis", "ek", "cloud", "sat", "val", "t0", "t1")}
+                    for k, v in mats.items()}
     return look
 
 
@@ -455,18 +462,21 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
 
     # ---------------- 遮蔽（高さ 1.8m）と胸壁。広場の遮蔽 8 = 制圧エリアの縁 + 10m（口の軸の上 = 坂から制圧エリアへの直線の見通しを切る）
     # 🔴 C-2N-C: 環の中（r 44）・口と口の間（207.5° / 252.5° を xy で写す = 8 基）。口の軸の上に置くと坂の出口を塞ぐ
-    for ang in (207.5, 252.5):
-        x, y = th(r_cov, ang)
-        B.box("plaza_cov", x, y, 10, 2, 1.8, ang + 90, Z_ARENA, "COVER", sym="xy")
-    B.box("lane_cov1", 0, -146, 10, 2, 1.8, 0, zr, "COVER", sym="y")
-    z_cov2 = zr + (Z_ARENA - zr) * (92 - 78) / 44.0
-    B.box("lane_cov2", 0, -78, 10, 2, 1.8, 0, z_cov2, "COVER", sym="y")
+    # 🔴 C-2N-D: 遮蔽 = 置く物（資産 CC_COVER_LOW_10 / _06）。当たりは設計の箱のまま（COVER の類に書く = 前と同じ頂点）・見えだけ資産へ（資産の箱 = 当たりの箱）
+    with B.slot("cover", key="CC_COVER_LOW_10"):
+        for ang in (207.5, 252.5):
+            x, y = th(r_cov, ang)
+            B.box("plaza_cov", x, y, 10, 2, 1.8, ang + 90, Z_ARENA, "COVER", sym="xy")
+        B.box("lane_cov1", 0, -146, 10, 2, 1.8, 0, zr, "COVER", sym="y")
+        z_cov2 = zr + (Z_ARENA - zr) * (92 - 78) / 44.0
+        B.box("lane_cov2", 0, -78, 10, 2, 1.8, 0, z_cov2, "COVER", sym="y")
     # 🔴 サブ拠点の遮蔽（CC の連絡 ②）: C-2N = 長さ 10m を x −95（東西の口の坂の付け根の 3m 手前）= 遮蔽の端（|y| 5）と坂の口の縁（|y| 8）の間 3.0m（船幅 2m）。
     #    → 長さ 6m（CC_COVER_LOW_06）を x −98 へ = 横の隙間 5.0m・遮蔽の東の面から坂の口まで 5m（c2nb_numbers.md ②b）
-    B.box("sub_cov", SUB_COV[0], 0, SUB_COV[1], 2, 1.8, 90, zj, "COVER", sym="x")
-    fa = D.FA_SAT + (D.FA_BASE - D.FA_SAT) * 0.35
-    fx, fy = D.arcpt(D.FR - 3.5, fa)
-    B.box("flank_cov", fx, fy, 6, 2, 1.8, fa, zr, "COVER", sym="xy")
+    with B.slot("cover", key="CC_COVER_LOW_06"):
+        B.box("sub_cov", SUB_COV[0], 0, SUB_COV[1], 2, 1.8, 90, zj, "COVER", sym="x")
+        fa = D.FA_SAT + (D.FA_BASE - D.FA_SAT) * 0.35
+        fx, fy = D.arcpt(D.FR - 3.5, fa)
+        B.box("flank_cov", fx, fy, 6, 2, 1.8, fa, zr, "COVER", sym="xy")
     # 🔴 胸壁（CC の連絡 ①）= 空洞の上の区間だけ（parapet_range）
     pa0, pa1, n_par, L_par, par_frac = parapet_range(B)
     B.arc_boxes("parapet", D.FC[0], D.FC[1], D.FR + 7.75, pa0, pa1, n_par, L_par, 1.5, 1.8, z=zr, mat="WALL", sym="xy")
@@ -491,13 +501,23 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
     for k, (a0, a1) in enumerate(D.HALO_ARCS):
         B.deck_ring("halo_%d" % k, 0, 0, 75, 81, a0, a1, z=12.0, thick=2.0, mat="BRIDGE", walk=False)
         B.glow_arc(0, 0, 78, a0, a1, 12.0, w=1.2, mat="GLOW_W")
-        D.arc_piers(B, "halo_pier", 0, 0, 78, a0, a1, 14, 3, 3, 10.0, Z_TER)
+        # 🔴 C-2N-D: ハローの橋脚 16 = 置く物（CC_AQUEDUCT_PIER_01・資産の箱 = 仮の形の箱 3 × 3 × 24）。PIER は当たりでない類 = 仮の形は PIER から取り出す
+        with B.slot("halo_pier", key="CC_AQUEDUCT_PIER_01"):
+            D.arc_piers(B, "halo_pier", 0, 0, 78, a0, a1, 14, 3, 3, 10.0, Z_TER)
     pylons_sw = []
     for ang, w in D.SPOKES:
         half = math.degrees((w / 2 + 3) / 78.0)
         for sg in (-1, 1):
             x, y = th(78, ang + sg * (half + 1.2))
-            B.pillar("pylon", x, y, 2.0, 14 - Z_TER, z=Z_TER, sides=4, tip=0.12, mat="TRIM", mirror=False)
+            # 🔴 C-2N-D: 口の柱 16 = 置く物（CC_GATE_PYLON_01・発注 4 × 4 × 18）。当たり = 手続きの柱（TRIM・前と同じ頂点）。
+            #   資産の頂 = 手続きの柱の頂（14m）= 冠の結晶（z 10.8）を動かさない・合格した見えの輪郭の高さを変えない → 資産の底 −4m。
+            #   その下（−14〜−4m）= 手続きの石の台 4 × 4（資産のときだけ見える = 発注の「下の台は手続き生成の石柱」）
+            with B.slot("pylon", key="CC_GATE_PYLON_01", record=False):
+                B.pillar("pylon", x, y, 2.0, 14 - Z_TER, z=Z_TER, sides=4, tip=0.12, mat="TRIM", mirror=False)
+            ya = math.degrees(math.atan2(y, x)) % 360.0     # 柱の面をコアへ向ける（放射の向き）
+            with B.slot("pylon", mode="asset_extra", record=False):
+                B.box("pylon_base", x, y, 4.0, 4.0, -4.0 - Z_TER, ya, Z_TER, "TRIM", mirror=False, solid=False)
+            B.add_slot("pylon", "CC_GATE_PYLON_01", x, y, -4.0, ya, 4.0, 4.0, 18.0)
             if x < -0.01 and y < -0.01:
                 pylons_sw.append((x, y))
     for k, a_ in enumerate((194.0, 207.9, 221.5, 250.7)):
@@ -522,8 +542,17 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
                          "z0": zb, "z1": 16.0})
 
     # ---------------- 外環の門 CC_RIM_GATE_01（仮の形）= 門の広場の外の縁の先（x ±237）。塔 2 + 頂の梁 + 塔の頭の結晶。走れる面の外（道を塞がない）
-    B.box("rim_gate_tower", -237.0, 11.5, 8.0, 7.0, 44.0, 0.0, -20.0, "TRIM", mirror=False, solid=False, sym="xy")
-    B.box("rim_gate_arch", -237.0, 0.0, 8.0, 30.0, 4.0, 0.0, 20.0, "TRIM", mirror=False, solid=False, sym="x")
+    # 🔴 C-2N-D: 門 = 置く物（CC_RIM_GATE_01・発注 30 × 8 × 24）。当たり = 前と同じ箱（collide_only = TRIM の頂点は変えない）。
+    #   見え: 手続き生成 = 前と同じ箱（PX）/ 資産のとき = 資産（0〜24m）+ 塔の足（−20〜0m = 手続きの箱 PXA・道の外の崖の下へ伸びる）
+    with B.slot("rim_gate", mode="collide_only", record=False):
+        B.box("rim_gate_tower", -237.0, 11.5, 8.0, 7.0, 44.0, 0.0, -20.0, "TRIM", mirror=False, solid=False, sym="xy")
+        B.box("rim_gate_arch", -237.0, 0.0, 8.0, 30.0, 4.0, 0.0, 20.0, "TRIM", mirror=False, solid=False, sym="x")
+    with B.slot("rim_gate", mode="render", record=False):
+        B.box("rim_gate_tower", -237.0, 11.5, 8.0, 7.0, 44.0, 0.0, -20.0, "TRIM", mirror=False, solid=False, sym="xy")
+        B.box("rim_gate_arch", -237.0, 0.0, 8.0, 30.0, 4.0, 0.0, 20.0, "TRIM", mirror=False, solid=False, sym="x")
+    with B.slot("rim_gate", mode="asset_extra", record=False):
+        B.box("rim_gate_foot", -237.0, 11.5, 8.0, 7.0, 20.0, 0.0, -20.0, "TRIM", mirror=False, solid=False, sym="xy")
+    B.add_slot("rim_gate", "CC_RIM_GATE_01", -237.0, 0.0, 0.0, 90.0, 30.0, 8.0, 24.0, sym="x")
     crys(B, "rim_gate", -237.0, 11.5, 24.0, 7, 4.0, 10.0, 3.0, 380, tilt=20.0)
 
     # ---------------- 陰の結晶列（C-2N のまま）
@@ -561,9 +590,10 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
     for ang in (15.0, 45.0, 75.0):
         x, y = th(227, ang)
         B.waterfall(x, y, -2.0, Z_CLOUD, 10.0, ang + 90.0, sym="xy")
-    B.rim_ring(226, 32, (14, 45), (-2, 18), (16, 30), (12, 22), Z_CLOUD, seed=21, tiers=2, mat="ROCK", sym="xy")
-    B.rim_ring(226, 20, (45, 105), (-8, 14), (20, 36), (16, 28), Z_CLOUD, seed=22, tiers=2, mat="ROCK", sym="xy")
-    B.rim_ring(226, 16, (200, 700), (-10, 30), (10, 20), (8, 16), Z_CLOUD, seed=24, tiers=1, mat="ROCK", sym="xy")
+    # 🔴 C-2N-D: 縁の岩場 = 置く物（CC_RimRock_01〜04・種類・向き・大きさは export が乱数で決める = 同じ形の並びを出さない）。ROCK は当たりでない類
+    B.rim_ring(226, 32, (14, 45), (-2, 18), (16, 30), (12, 22), Z_CLOUD, seed=21, tiers=2, mat="ROCK", sym="xy", slot="rim_rock")
+    B.rim_ring(226, 20, (45, 105), (-8, 14), (20, 36), (16, 28), Z_CLOUD, seed=22, tiers=2, mat="ROCK", sym="xy", slot="rim_rock")
+    B.rim_ring(226, 16, (200, 700), (-10, 30), (10, 20), (8, 16), Z_CLOUD, seed=24, tiers=1, mat="ROCK", sym="xy", slot="rim_rock")
     B.rim_out = rim_crys(B, 226, 32, (20, 70), (14, 26), (5, 8), seed=23, z=4.0, skip_axes=(0, 90, 180, 270), sym="xy")
     B.far_info = {
         "R1": D.far_massifs(B, "R1", 1600, 2200, -120, 70, 190, 720, 14, 31, "RIDGE1", D.R1_NOTCH, D.R1_SCALE, 4.0, 9.0),

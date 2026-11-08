@@ -74,7 +74,9 @@ F2_CONTENT = ["02_import_ai_assets.py", "10_build_f2.py", "11_reimport_gears.py"
 #   02 = 機体（CC_<ROLE>_01）と RELIC_01 の取込 / 17 = 盤面の生成（Warden・Mob を置かない・GameMode = XGearCCGameMode）。
 #   17 の入力は tools/cc_layout.py --emit の生成物（data/cc_*.build.json）= content の前に必ず作り直す（下）。
 CC_MAP = "/Game/XGear/Maps/XGear_CC_BasinA"
-CC_CONTENT = ["02_import_ai_assets.py", "17_build_cc_basin.py", "18_build_cc_kit.py",   # C-2N-B: 18 = 設計の道具の盤面
+CC_CONTENT = ["02_import_ai_assets.py", "17_build_cc_basin.py",
+              "20_import_cc_kit.py",   # 🔴 C-2N-D: 盤面の資産（柱・門・橋脚・遮蔽・縁の岩）= CC の列だけ（PRISMFALL の 02 の入力に混ぜない）。18 の前
+              "18_build_cc_kit.py",    # C-2N-B: 18 = 設計の道具の盤面
               "19_build_look_la.py"]   # L-A ビット 2: LUT（PRISMFALL の列と共通）
 #            F-2（docs/25）+ v10.2 機体再取込 + v11 Guardian モーション
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
@@ -667,6 +669,17 @@ def main():
         # ══════ 🔴 C-2: CORE CONQUEST の盤面の建材（生成物の JSON）を UE の前に作る（純 Python・一方向工程）══════
         #   配置ファイルとツールの内容が同じなら --if-needed が SKIP する（理由を印字）。検査に落ちたら止める。
         if a.field == "cc":
+            # 🔴 C-2N-D: 盤面の資産の受け入れ（UE を使わない・回転と原点だけの conform）を毎回確かめる。
+            #   原本（Ric 配置）が差し替わったら conform し直す = 20 の入力（cc_kit/*.glb）が変わり 20 → 18 が走る。同じなら SKIP（理由を印字）
+            _t0 = time.time()
+            r_ki = subprocess.run([sys.executable, os.path.join(REPO, "tools", "cc_kit_intake.py"), "--if-needed", "--quiet"],
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace")
+            for _l in (r_ki.stdout or "").splitlines():
+                if _l.strip():
+                    print("  " + _l, flush=True)
+            if r_ki.returncode != 0:
+                fail_with_log("5/6", "cc_kit_intake", (r_ki.stdout or "") + (r_ki.stderr or ""))
+            mark("cc_kit_intake.py", time.time() - _t0, "CORE CONQUEST の盤面の資産の受け入れ（20 の前提）")
             for _cc in sorted(glob.glob(os.path.join(REPO, "data", "cc_*.txt"))):
                 if _cc.endswith(".gen.txt"):
                     continue

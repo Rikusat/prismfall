@@ -78,6 +78,8 @@ INPUTS = {
     "17_build_cc_basin.py": ["data/cc_*.build.json"],
     # 🔴 C-2N-B: 設計の道具の形をそのまま建てる盤面（builder = kit）。入力 = 建材の JSON（設計の内容ハッシュを持つ）とスクリプト自身
     "18_build_cc_kit.py": ["data/cc_*.build.json", "tools/ue/18_build_cc_kit.py"],
+    # 🔴 C-2N-D: 盤面の資産の取り込み（CC の列だけ）。入力 = conform 済みの glb とスクリプト自身（PRISMFALL の 02 の入力 assets/ai_processed/*.glb の外）
+    "20_import_cc_kit.py": ["assets/ai_processed/cc_kit/*.glb", "tools/ue/20_import_cc_kit.py"],
     # 🔴 L-A ビット 2: LUT の取り込み（入力 = LUT の表とスクリプト自身）
     "19_build_look_la.py": ["data/look/LUT_*.png", "tools/ue/19_build_look_la.py"],
     # ready の前段（UE を使わない工程）
@@ -96,6 +98,7 @@ DEPENDS_ON = {
     "13_build_king_gate_mat.py": ["02_import_ai_assets.py"],
     "12_import_guardian_motions.py": ["motion_conform"],
     "17_build_cc_basin.py": ["02_import_ai_assets.py"],   # C-2: 02 が機体・RELIC を入れ直したら盤面と機体の実測も作り直す
+    "18_build_cc_kit.py": ["20_import_cc_kit.py"],         # 🔴 C-2N-D: 20 が資産を入れ直したら盤面のインスタンスと材も作り直す
     # 🔴 v201 ③: 上流がマスター材や MIC を作り直したら、床の Lerp / 親の張り替えを必ず掛け直す（冪等 = 既に済んでいれば何も保存しない）
     "16_build_look_roughness.py": ["02_import_ai_assets.py", "07_build_field.py", "10_build_f2.py", "11_reimport_gears.py",
                                    "12_import_guardian_motions.py"],
@@ -134,6 +137,8 @@ ARTIFACTS = {
     "17_build_cc_basin.py": ["Maps/XGear_CC_*.umap", "CC/**/*.uasset", "Data/cc_gears.gen.txt"],
     # 🔴 C-2N-B: 設計の道具の盤面（マップ名は XGear_CCK_* = 17 の XGear_CC_* と重ならない）
     "18_build_cc_kit.py": ["Maps/XGear_CCK_*.umap", "CC/Kit/**/*.uasset", "CC/KitMaterials/*.uasset"],
+    # 🔴 C-2N-D: 盤面の資産（20 = CC/KitAssets/<鍵>/ の StaticMesh・テクスチャ・Interchange の材）
+    "20_import_cc_kit.py": ["CC/KitAssets/**/*.uasset"],
     # 🔴 L-A ビット 2: LUT（/Game/XGear/Look）
     "19_build_look_la.py": ["Look/*.uasset"],
     # motion_conform の成果物は Content ではなく Saved/motion_conform（root を呼び出し側が渡す）
@@ -158,7 +163,8 @@ ARTIFACT_EXCLUDE = {
                        "Materials/M_XGear_Crystal.uasset", "Materials/M_XG_GearCore4.uasset",
                        "F2/*/Materials/*.uasset"],
     "11_reimport_gears.py": ["Materials/M_XG_GearMask4.uasset"],
-    "17_build_cc_basin.py": ["CC/Kit/**/*.uasset", "CC/KitMaterials/*.uasset"],   # C-2N-B: 18 の領分
+    "17_build_cc_basin.py": ["CC/Kit/**/*.uasset", "CC/KitMaterials/*.uasset",   # C-2N-B: 18 の領分
+                             "CC/KitAssets/**/*.uasset"],                        # 🔴 C-2N-D: 20 の領分
 }
 
 

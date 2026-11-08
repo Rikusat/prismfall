@@ -172,6 +172,22 @@ if not ok_axis:
     print("\n".join(log))
     raise SystemExit("🔴 軸の検査に落ちた = 描かない")
 
+# 🔴 C-2N-D: 置く物の見えの類（PX_<種類>_<類> / PXA_<種類>_<類>）。設計の絵 = 手続き生成の仮の形（資産は描かない）:
+#    PXA_* = 資産のときだけの手続きの形（柱の石の台・門の足）→ 描かない
+#    当たりの類の PX_* = 元の類に同じ形が在る（写し）→ 描かない（重なる）
+#    当たりでない類から取り出した PX_*（ハローの橋脚・縁の岩）→ 元の類へ戻す（材と型抜きが元の類のまま）
+KEEP_IN_CLASS = {"COVER", "WALL", "CORE", "CRADLE", "SUB", "RELAY", "RES", "TRIM",     # c2n_kit.WALK_EXTRA
+                 "FLOOR", "ROAD", "PLAZA", "ARENA", "BASE_A", "BASE_B"}                 # c2n_kit.DECK_CLASSES
+for c in [k for k in objs if k.startswith(("PX_", "PXA_"))]:
+    src = next((k for k in sorted(DEF, key=len, reverse=True) if c.endswith("_" + k)), None)
+    if src is not None and not c.startswith("PXA_") and src not in KEEP_IN_CLASS:
+        objs.setdefault(src, []).extend(objs.pop(c))
+        log.append("[C2N-BL] 置く物の見えの類 %s → 類 %s へ戻した" % (c, src))
+    else:
+        for o in objs.pop(c):
+            bpy.data.objects.remove(o, do_unlink=True)
+        log.append("[C2N-BL] 置く物の見えの類 %s は描かない（%s）" % (c, "元の類が不明 🔴" if src is None else ("資産のときだけの形" if c.startswith("PXA_") else "当たりの類の写し")))
+
 MATS = {c: mat_pbr("C2N_" + c, DEF.get(c, {})) for c in objs}
 for c, lst in objs.items():
     for o in lst:

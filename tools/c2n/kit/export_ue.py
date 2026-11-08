@@ -31,11 +31,12 @@ sys.path.insert(0, KIT)
 sys.path.insert(0, os.path.join(REPO, "tools"))
 import c2n_kit as K  # noqa: E402
 import cc_layout as CL  # noqa: E402
+import cc_slots as CS  # noqa: E402   # 🔴 C-2N-D: 置く物 → 資産のインスタンス
 
 UE_DIR = os.environ.get("XGEAR_UE_DIR", r"C:\UE\XGear5")
 FENCE_RES = 0.5        # 柵を作る格子 m
 FENCE_THICK = 1.0      # 柵の箱の厚さ（走れない側へ。塊が薄ければ cc_layout が薄くする）
-WALK_EXTRA = {"COVER", "WALL", "CORE", "CRADLE", "SUB", "RELAY", "RES", "TRIM"}   # 走れる面の上・脇に立つ = 当たりを持つ類
+WALK_EXTRA = K.WALK_EXTRA   # 走れる面の上・脇に立つ = 当たりを持つ類（🔴 C-2N-D: c2n_kit の 1 か所を読む）
 NO_SHADOW = {"RIDGE1", "RIDGE2", "RIDGE3", "CLOUD", "WATER", "GLOW_W", "GLOW_A", "GLOW_B", "GLOW_V", "MARKER",
              "ZONE", "MARK", "MARK2"}   # C-2N-B: 制圧の光（床の線・高い印）も影を落とさない
 GROUPS = {   # xgear.CCScenery の群れ（17 と同じ印 = 1 縁 / 2 遠景 / 4 雲海）+ C-2N-B の群れ（8 結晶 / 16 水道橋と柱 / 32 コア）
@@ -70,7 +71,12 @@ def load_design(path):
 def digest(design_path, layout_path=None):
     h = hashlib.sha256()
     files = [design_path, os.path.abspath(__file__), os.path.join(KIT, "c2n_kit.py"), os.path.join(REPO, "tools", "cc_scenery_gen.py"),
-             os.path.join(REPO, "tools", "cc_layout.py")]
+             os.path.join(REPO, "tools", "cc_layout.py"),
+             # 🔴 C-2N-D: 置く物の解き方・資産の寸法（conform 済みの glb）も入力 = 資産を差し替えたら必ず建て直す（docs/52 §3 省略の三条件①）
+             os.path.join(KIT, "cc_slots.py"), os.path.join(REPO, "tools", "cc_kit_intake.py")]
+    cdir = os.path.join(REPO, "assets", "ai_processed", "cc_kit")
+    if os.path.isdir(cdir):
+        files += sorted(os.path.join(cdir, f) for f in os.listdir(cdir) if f.lower().endswith(".glb"))
     dd = os.path.dirname(os.path.abspath(design_path))
     files += sorted(os.path.join(dd, f) for f in os.listdir(dd) if f.endswith(".py"))
     if layout_path:
@@ -428,15 +434,54 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     man = B.export(gen_dir)
     walk_cls = sorted({d["mat"] for d in B.decks if d["walk"]})
     mats = (B.look or {}).get("mats", {})
+    px_from = getattr(B, "px_from", {}) or {}
+    owned = getattr(B, "slot_owned", {}) or {}
     classes = {}
     for g in man["glbs"]:
         c = g["cls"]
-        m = mats.get(c, {})
+        src = px_from.get(c)
+        mc = src or c                                              # 🔴 C-2N-D: 見えの仮の形は元の類の材・群れ・影（材の表は 1 つ）
+        m = mats.get(mc, {})
+        collide = (c in walk_cls or c in WALK_EXTRA) and not src
         classes[c] = {"base": m.get("base"), "rough": m.get("rough"), "metal": m.get("metal"), "emis": m.get("emis"), "ek": m.get("ek"),
-                      "collide": c in walk_cls or c in WALK_EXTRA, "walk": c in walk_cls,
-                      "nanite": not (c in walk_cls or c in WALK_EXTRA or c == "MARKER"),
-                      "shadow": c not in NO_SHADOW, "tag": GROUPS.get(c, "CC_KIT_BOARD"), "tris": g["tris"],
+                      "collide": collide, "walk": c in walk_cls and not src,
+                      "nanite": not (collide or c == "MARKER"),
+                      "shadow": mc not in NO_SHADOW, "tag": GROUPS.get(mc, "CC_KIT_BOARD"), "tris": g["tris"],
                       "file": os.path.basename(g["path"])}
+        if src:
+            pre = "PXA" if c.startswith("PXA_") else "PX"
+            classes[c].update({"mat_cls": src, "px": pre, "slot_kind": c[len(pre) + 1: -(len(src) + 1)].lower()})
+        elif collide and owned.get(c, 0) == g["tris"]:
+            # 当たりの類の三角形が全部 置く物の文脈で書かれた（遮蔽・柱と門）= 見えは仮の形 / 資産が持つ → この類は当たりだけ（見えを隠す）
+            classes[c]["render"] = False
+        elif collide and owned.get(c, 0):
+            print("[CC-KIT] 🔴 当たりの類 %s の三角形 %d のうち %d だけが置く物 = 仮の形と類の見えが重なる（設計を直す）" % (c, g["tris"], owned[c]))
+    # ---- 🔴 C-2N-D: 置く物 → 資産のインスタンス（cc_slots）
+    A = CS.assets(moss=mats.get("MOSS"))
+    inst, srep = CS.resolve(getattr(B, "slots", []) or [], A)
+    for ln in CS.report_lines(srep):
+        print(ln)
+    if srep.get("missing"):
+        raise SystemExit("🔴 C-2N-D: 置く物の資産が無い（%s）= 黙って仮の形のまま建てない（docs/13 §16.5）" % ", ".join(sorted(set(srep["missing"]))))
+    kinds_used = sorted({i["kind"] for i in inst})
+    amats = {}
+    for key in sorted({i["key"] for i in inst}):
+        kind = next(i["kind"] for i in inst if i["key"] == key)
+        src = CS.KINDS[kind][1]
+        t = mats.get(src, {})
+        amats[key] = {"cls": src, "base": t.get("base"), "rough": t.get("rough"), "metal": t.get("metal"), "tex_mean": A[key].get("tex_mean")}
+        if kind == "rim_rock":
+            mo = mats.get("MOSS", {})
+            amats[key]["moss"] = {k_: mo.get(k_) for k_ in ("base", "sat", "val", "t0", "t1")}
+            amats[key]["stone_mean"] = A[key].get("stone_mean")
+            amats[key]["moss_cov"] = A[key].get("moss_cov")
+    n_by = {}
+    for i in inst:
+        n_by[i["kind"]] = n_by.get(i["kind"], 0) + 1
+    print("[CC-SLOT] 置く物 %d（%s）→ 資産のインスタンス %d ｜ 見えの仮の形 %d 類（PX %d・PXA %d）｜ 見えを隠す当たりの類 %s"
+          % (len(getattr(B, "slots", []) or []), "・".join("%s %d" % kv for kv in sorted(n_by.items())), len(inst),
+             sum(1 for v in classes.values() if v.get("px")), sum(1 for v in classes.values() if v.get("px") == "PX"),
+             sum(1 for v in classes.values() if v.get("px") == "PXA"), ",".join(sorted(c for c, v in classes.items() if v.get("render") is False)) or "なし"))
     fz, n_loop = fences(B)
     bad, okk = solid_overlaps(B)
     print("[CC-KIT] 走れる面の上の当たり: 意図した物 %d 個（遮蔽・コア・尖塔）・🔴 意図しない物 %d 個%s"
@@ -454,7 +499,12 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
           "look": {k: v for k, v in (B.look or {}).items() if k != "mats"}, "core": getattr(B, "core", None),
           "states": getattr(B, "states", {}),
           "zone_r": getattr(B, "zone_r", 20.0), "zone_r_in": getattr(B, "zone_r_in", None),
-          "solids_on_walk_bad": [{"name": n_, "cells": c_} for n_, c_ in bad]}
+          "solids_on_walk_bad": [{"name": n_, "cells": c_} for n_, c_ in bad],
+          # 🔴 C-2N-D: 置く物（資産のインスタンス）= 盤面の座標 m・向き = 東から反時計回り°（UE の yaw = −向き）・各軸の倍率（資産の L → UE X・T → Y・H → Z）
+          "slot_kinds": {k: {"bit": CS.KINDS[k][0], "cls": CS.KINDS[k][1]} for k in kinds_used},
+          "instances": [{k_: (round(v_, 5) if isinstance(v_, float) else v_) for k_, v_ in i.items()} for i in inst],
+          "assets": {k: {kk: vv for kk, vv in a.items() if kk in ("group", "file", "L", "T", "H", "tris", "sha")} for k, a in A.items()},
+          "asset_mats": amats, "slot_report": srep}
     io.open(out_json, "w", encoding="utf-8", newline="\n").write(json.dumps(js, ensure_ascii=False, indent=1) + "\n")
     tris = sum(v["tris"] for v in classes.values())
     print("[CC-KIT] %s: glb %d 類（計 %d 三角形・当たり %d 類・走れる %s）・柵 %d 枚（境界 %d 本）→ %s / %s"

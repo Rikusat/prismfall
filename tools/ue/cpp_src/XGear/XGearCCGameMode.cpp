@@ -184,6 +184,18 @@ static FAutoConsoleVariableRef CVarXGearCCKitAtmos(TEXT("xgear.CCKitAtmos"), GXG
 static int32 GXGearCCKitParts = -1;
 static FAutoConsoleVariableRef CVarXGearCCKitParts(TEXT("xgear.CCKitParts"), GXGearCCKitParts,
 	TEXT("CC 新盤面の部品（C-2N-B）: -1 = 全部（既定）/ ビットの和 1 = 結晶の群生 / 2 = 水道橋・橋脚・口の柱 / 4 = コア（炉座・結晶・RELIC・制圧の光）/ 8 = 盤面（床・道・闘技場の床・遮蔽・胸壁・拠点）。見えだけを切る（当たりは残る）。盤面の外は xgear.CCScenery・光は xgear.CCKit*"));
+// 🔴 C-2N-D（ディレクター裁定 2026-11-08）: 盤面の資産（Ric 配置の 9 体）↔ 手続き生成の仮の形 を種類ごとに切り替える（戻せる）。
+//   ビット = 18 が置いた物のタグ CCK_SLOTBIT_<n>（build.json の slot_kinds = tools/c2n/kit/cc_slots.py の KINDS）。当たりはどちらでも同じ（設計の箱・柱）
+static int32 GXGearCCKitAsset = 31;
+static FAutoConsoleVariableRef CVarXGearCCKitAsset(TEXT("xgear.CCKitAsset"), GXGearCCKitAsset,
+	TEXT("C-2N-D: 盤面の資産のビット（立っている = 資産・切る = 手続き生成の仮の形）= 1 口の柱 / 2 外環の門 / 4 ハローの橋脚 / 8 遮蔽 / 16 縁の岩場。既定 31 = 全部資産・0 = 全部仮の形。当たりは変わらない"));
+static FString GXGearCCKitMoss;
+static FAutoConsoleVariableRef CVarXGearCCKitMoss(TEXT("xgear.CCKitMoss"), GXGearCCKitMoss,
+	TEXT("C-2N-D: 縁の岩の苔の強さ \"sat:val[:mix[:tint]]\"（, でも可・mix 0 = 苔を落とさない・tint 0 = 岩を資産の色のまま = 前）（彩度の残り・明るさの倍率・落とす量 0〜1 = 0 は資産の苔のまま。空 = 材の表の MOSS = 18 が MPC に書いた既定）= 同じランの A/B"));
+static int32 GXGearCCSight = 0;
+static FAutoConsoleVariableRef CVarXGearCCSight(TEXT("xgear.CCSight"), GXGearCCSight,
+	TEXT("C-2N-D: 射線の検算 = 配置ファイルの要所（場所・出撃点・経路の点〔両陣営〕）の目の高さ（床 + 1.5m）どうしを Visibility の線で結ぶ（150m 以内）。"
+	     "値が変わるたびに 1 回・通る / 遮られる線と遮った物の類・結果の並びの署名を印字（同じランで資産 ↔ 仮の形を比べる = 署名が同じ = 射線は同じ）"));
 static float GXGearCCSlopeLook = 6.f;
 static FAutoConsoleVariableRef CVarXGearCCSlopeLook(TEXT("xgear.CCSlopeLook"), GXGearCCSlopeLook,
 	TEXT("CC 坂の周回（段 10）: 追従の先読み m（既定 6。9 = 盤面 A の経路のリグと同じ = 角を切ってサブ拠点の遮蔽の角を擦った）"));
@@ -222,6 +234,10 @@ static FAutoConsoleVariableRef CVarXGearCCCoreLook(TEXT("xgear.CCCoreLook"), GXG
 static float GXGearCCCorePulse = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCCorePulse(TEXT("xgear.CCCorePulse"), GXGearCCCorePulse,
 	TEXT("CC 新盤面（C-2N-C）: 争奪（xgear.CCMarkState 3）のコアの脈打ちを測るための口 = -1 脈打つ（既定）/ 0 青の端で止める / 1 赤の端で止める"));
+static FString GXGearCCFrameExtra;
+static FAutoConsoleVariableRef CVarXGearCCFrameExtra(TEXT("xgear.CCFrameExtra"), GXGearCCFrameExtra,
+	TEXT("C-2N-D: 框を足す（確認・書き出し用・🔴 配置ファイルは変えない = バイト一致のまま）= \"名前/種別/x/y/z/向き°/俯角°/水平画角°\" を ~ でつなぐ（, は起動の引数の区切り）。"
+	     "框のリグ（段 8）の始めに 1 回だけ足す。種別 aerial = 置いたカメラ"));
 static FString GXGearCCFrameOnly;
 static FAutoConsoleVariableRef CVarXGearCCFrameOnly(TEXT("xgear.CCFrameOnly"), GXGearCCFrameOnly,
 	TEXT("CC 框（段 8）: 撮る框の名前（, : / 空白 区切り・空 = 全部）"));
@@ -760,6 +776,16 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		LastScenery = GXGearCCScenery;
 		ApplyScenery(GXGearCCScenery);
 	}
+	if (LastKitAsset != GXGearCCKitAsset)
+	{
+		LastKitAsset = GXGearCCKitAsset;
+		ApplyKitAssets();
+	}
+	if (bFirstTickDone && LastSight != GXGearCCSight)
+	{
+		LastSight = GXGearCCSight;
+		if (GXGearCCSight > 0) { ProbeSight(); }
+	}
 	if (LastLampSpec != LampSpec() || LastSiteSpec != SiteSpec() || LastCoreSpec != CoreSpec())
 	{
 		LastLampSpec = LampSpec(); LastSiteSpec = SiteSpec(); LastCoreSpec = CoreSpec();
@@ -799,7 +825,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			{
 				if (!It->Tags.Contains(FName(PartTags[b]))) { continue; }
 				const bool bOn = (GXGearCCKitParts < 0) || ((GXGearCCKitParts >> b) & 1);
-				It->SetActorHiddenInGame(!bOn);
+				It->SetActorHiddenInGame(!ShowKitActor(*It));   // 🔴 C-2N-D: 群れ・部品・資産の規則を合わせて見る（bOn は数えるだけ）
 				++Seen[b];
 				Shown[b] += bOn ? 1 : 0;
 			}
@@ -815,8 +841,8 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		XGearLookLA::ApplyCameraPPStandalone(FC->PostProcessSettings, GetWorld());
 	}
 	{
-		const FString KK = FString::Printf(TEXT("%.4f|%s|%.4f|%.4f|%d|%.3f|%.3f|%.3f|LA%d"), GXGearCCKitSun, *GXGearCCKitSunRGB, GXGearCCKitSky, GXGearCCKitFog, GXGearCCKitAtmos, GXGearCCKitEV, GXGearCCKitEmis, GXGearCCKitSkyLum,
-		                                   XGearLookLA::Generation());   // 🔴 L-A のビット・値が変わったら配り直す
+		const FString KK = FString::Printf(TEXT("%.4f|%s|%.4f|%.4f|%d|%.3f|%.3f|%.3f|LA%d|M%s"), GXGearCCKitSun, *GXGearCCKitSunRGB, GXGearCCKitSky, GXGearCCKitFog, GXGearCCKitAtmos, GXGearCCKitEV, GXGearCCKitEmis, GXGearCCKitSkyLum,
+		                                   XGearLookLA::Generation(), *GXGearCCKitMoss);   // 🔴 L-A のビット・値が変わったら配り直す（C-2N-D: 苔の強さも）
 		if (bFirstTickDone && KK != LastKitLookKey)
 		{
 			LastKitLookKey = KK;
@@ -875,6 +901,131 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	TickRig(DeltaSeconds);
 }
 
+bool AXGearCCGameMode::ShowKitActor(const AActor* A) const
+{
+	// 🔴 C-2N-D: 見えの規則は 1 か所（群れ = xgear.CCScenery・部品 = xgear.CCKitParts・資産 = xgear.CCKitAsset）。
+	//    3 つの口がそれぞれ SetActorHiddenInGame を書くと、後から配った口が前の口の「隠す」を上書きする（資産と仮の形が重なって見える）
+	if (!A) { return false; }
+	static const TCHAR* GroupTags[] = { TEXT("CC_SCN_RIM"), TEXT("CC_SCN_FAR"), TEXT("CC_SCN_CLOUD"), TEXT("CC_SCN_SKIRT"),
+		TEXT("CC_SCN_EDGE"), TEXT("CC_SCN_FAR2"), TEXT("CC_SCN_CRYS2") };
+	for (int32 b = 0; b < 7; ++b)
+	{
+		if (A->Tags.Contains(FName(GroupTags[b])) && !((GXGearCCScenery < 0) || ((GXGearCCScenery >> b) & 1))) { return false; }
+	}
+	static const TCHAR* PartTags[] = { TEXT("CC_KIT_CRYSTAL"), TEXT("CC_KIT_AQUEDUCT"), TEXT("CC_KIT_CORE"), TEXT("CC_KIT_BOARD") };
+	for (int32 b = 0; b < 4; ++b)
+	{
+		if (A->Tags.Contains(FName(PartTags[b])) && !((GXGearCCKitParts < 0) || ((GXGearCCKitParts >> b) & 1))) { return false; }
+	}
+	if (A->Tags.Contains(FName(TEXT("CCK_COLLIDE_ONLY")))) { return false; }   // 当たりだけの類（見えは仮の形か資産が持つ）
+	int32 Bit = 0;
+	for (const FName& T : A->Tags)
+	{
+		const FString TS = T.ToString();
+		if (TS.StartsWith(TEXT("CCK_SLOTBIT_"))) { Bit = FCString::Atoi(*TS.RightChop(12)); break; }
+	}
+	if (Bit > 0)
+	{
+		const bool bAsset = (GXGearCCKitAsset & Bit) != 0;
+		if (A->Tags.Contains(FName(TEXT("CCK_ASSET"))) || A->Tags.Contains(FName(TEXT("CCK_PXA")))) { return bAsset; }
+		if (A->Tags.Contains(FName(TEXT("CCK_PX")))) { return !bAsset; }
+	}
+	return true;
+}
+
+void AXGearCCGameMode::ApplyKitAssets()
+{
+	// C-2N-D: 資産 ↔ 仮の形の見えを配り、実体を数えて印字する（「切り替えた」と書いて重なっている / 消えているを作らない）
+	struct FK { int32 A = 0, AShown = 0, Px = 0, PxShown = 0, Pxa = 0, PxaShown = 0; };
+	TMap<int32, FK> ByBit;
+	int32 NCol = 0, NColShown = 0;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		const bool bCol = It->Tags.Contains(FName(TEXT("CCK_COLLIDE_ONLY")));
+		int32 Bit = 0;
+		for (const FName& T : It->Tags)
+		{
+			const FString TS = T.ToString();
+			if (TS.StartsWith(TEXT("CCK_SLOTBIT_"))) { Bit = FCString::Atoi(*TS.RightChop(12)); break; }
+		}
+		if (!bCol && Bit <= 0) { continue; }
+		const bool bShow = ShowKitActor(*It);
+		It->SetActorHiddenInGame(!bShow);
+		if (bCol) { ++NCol; NColShown += bShow ? 1 : 0; continue; }
+		FK& K = ByBit.FindOrAdd(Bit);
+		if (It->Tags.Contains(FName(TEXT("CCK_ASSET")))) { ++K.A; K.AShown += bShow ? 1 : 0; }
+		else if (It->Tags.Contains(FName(TEXT("CCK_PXA")))) { ++K.Pxa; K.PxaShown += bShow ? 1 : 0; }
+		else if (It->Tags.Contains(FName(TEXT("CCK_PX")))) { ++K.Px; K.PxShown += bShow ? 1 : 0; }
+	}
+	ByBit.KeySort([](int32 L, int32 R) { return L < R; });
+	FString Line;
+	for (const TPair<int32, FK>& P : ByBit)
+	{
+		Line += FString::Printf(TEXT(" ｜ ビット %d: 資産 %d/%d・仮の形 %d/%d・資産のときの手続き %d/%d"), P.Key, P.Value.AShown, P.Value.A,
+		                        P.Value.PxShown, P.Value.Px, P.Value.PxaShown, P.Value.Pxa);
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-KITASSET] xgear.CCKitAsset %d%s ｜ 当たりだけの類 %d（見えている %d = 0 のはず）（出している/在る）"),
+	       GXGearCCKitAsset, *Line, NCol, NColShown);
+}
+
+void AXGearCCGameMode::ProbeSight()
+{
+	// C-2N-D: 射線の検算（Ric「到達時間・射線・坂の stall 0 = 遮蔽の当たりが変わっていないことの確かめ」）。
+	//   要所 = 場所（コアの中心を除く）・出撃点・経路の点（青の経路 + y の写し = 赤）。目 = 床（真上 6m から下へ Visibility）+ 1.5m。
+	//   線 = 150m 以内の全部の対。機体（Pawn）は無視。遮った物 = 当たった物の類のタグ（CCK_CLS_*）。結果の並びの署名 = 同じランの A/B で比べる
+	UWorld* W = GetWorld();
+	FCollisionQueryParams QP(SCENE_QUERY_STAT(CCSight), true);
+	for (TActorIterator<APawn> It(W); It; ++It) { QP.AddIgnoredActor(*It); }
+	TArray<FVector2D> Pts;
+	for (const FXGearCCSite& S : Sites) { if (!S.Kind.Equals(TEXT("core"), ESearchCase::IgnoreCase)) { Pts.Add(S.P); } }
+	for (const FXGearCCSpawn& S : Spawns) { Pts.Add(S.P); }
+	for (const FXGearCCRoute& R : Routes)
+	{
+		for (const FVector2D& P : R.Pts) { Pts.Add(P); Pts.Add(FVector2D(P.X, -P.Y)); }
+	}
+	TArray<FVector> Eyes;
+	int32 NNoFloor = 0;
+	for (const FVector2D& P : Pts)
+	{
+		FHitResult H;
+		if (W->LineTraceSingleByChannel(H, MapToWorld(P, 600.f), MapToWorld(P, -3000.f), ECC_Visibility, QP)) { Eyes.Add(H.ImpactPoint + FVector(0.f, 0.f, 150.f)); }
+		else { ++NNoFloor; }
+	}
+	int32 NLine = 0, NClear = 0, NBlock = 0;
+	TMap<FString, int32> By;
+	uint32 Sig = 2166136261u;
+	for (int32 i = 0; i < Eyes.Num(); ++i)
+	{
+		for (int32 j = i + 1; j < Eyes.Num(); ++j)
+		{
+			if (FVector2D::Distance(FVector2D(Eyes[i]), FVector2D(Eyes[j])) > 15000.f) { continue; }
+			++NLine;
+			FHitResult H;
+			const bool bHit = W->LineTraceSingleByChannel(H, Eyes[i], Eyes[j], ECC_Visibility, QP);
+			Sig = (Sig ^ (bHit ? 0x9Eu : 0x31u)) * 16777619u;
+			if (!bHit) { ++NClear; continue; }
+			++NBlock;
+			FString Cls = TEXT("ほか");
+			if (const AActor* HA = H.GetActor())
+			{
+				for (const FName& T : HA->Tags)
+				{
+					const FString TS = T.ToString();
+					if (TS.StartsWith(TEXT("CCK_CLS_"))) { Cls = TS.RightChop(8); break; }
+				}
+				if (HA->Tags.Contains(FName(TEXT("CCK_ASSET")))) { Cls = TEXT("🔴資産:") + Cls; }       // 資産は当たりなしのはず
+				else if (HA->Tags.Contains(FName(TEXT("CCK_PX"))) || HA->Tags.Contains(FName(TEXT("CCK_PXA")))) { Cls = TEXT("🔴仮の形:") + Cls; }
+			}
+			By.FindOrAdd(Cls) += 1;
+		}
+	}
+	By.ValueSort([](int32 L, int32 R) { return L > R; });
+	FString Line;
+	for (const TPair<FString, int32>& P : By) { Line += FString::Printf(TEXT(" %s %d"), *P.Key, P.Value); }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SIGHT] xgear.CCSight %d・xgear.CCKitAsset %d ｜ 要所 %d（床が見つからない %d）・線 %d（150m 以内）・通る %d・遮られる %d ｜ 遮った物:%s ｜ 署名 %08x"),
+	       GXGearCCSight, GXGearCCKitAsset, Eyes.Num(), NNoFloor, NLine, NClear, NBlock, *Line, Sig);
+}
+
 void AXGearCCGameMode::ApplyScenery(int32 Mask)
 {
 	static const TCHAR* GroupTags[] = { TEXT("CC_SCN_RIM"), TEXT("CC_SCN_FAR"), TEXT("CC_SCN_CLOUD"), TEXT("CC_SCN_SKIRT"),
@@ -886,7 +1037,7 @@ void AXGearCCGameMode::ApplyScenery(int32 Mask)
 		{
 			if (!It->Tags.Contains(FName(GroupTags[b]))) { continue; }
 			const bool bOn = (Mask < 0) || ((Mask >> b) & 1);
-			It->SetActorHiddenInGame(!bOn);
+			It->SetActorHiddenInGame(!ShowKitActor(*It));   // 🔴 C-2N-D: 群れ・部品・資産の規則を合わせて見る（bOn は数えるだけ）
 			TInlineComponentArray<ULightComponent*> Ls(*It);
 			for (ULightComponent* Lc : Ls) { Lc->SetVisibility(bOn); }
 			++Seen[b];
@@ -1045,6 +1196,18 @@ void AXGearCCGameMode::ApplyKitMaterials()
 		if (Cls.IsEmpty()) { continue; }
 		UStaticMeshComponent* C = It->GetStaticMeshComponent();
 		if (!C) { continue; }
+		// 🔴 C-2N-D: 資産のインスタンス（CCK_ASSET）= 類の印・ジオメトリの色は元の類のまま / L-A の材は資産の写し M_CCK_<盤面>_A_<鍵>_LA（類の単色の _LA ではない）
+		const bool bAssetActor = It->Tags.Contains(FName(TEXT("CCK_ASSET")));
+		const bool bPxActor = It->Tags.Contains(FName(TEXT("CCK_PX"))) || It->Tags.Contains(FName(TEXT("CCK_PXA")));
+		FString AKey;
+		if (bAssetActor)
+		{
+			for (const FName& T : It->Tags)
+			{
+				const FString TS = T.ToString();
+				if (TS.StartsWith(TEXT("CCK_AKEY_"))) { AKey = TS.RightChop(9); break; }
+			}
+		}
 		TArray<TObjectPtr<UMaterialInterface>>& Orig = KitMarkOrig.FindOrAdd(C);
 		if (Orig.Num() == 0)
 		{
@@ -1080,8 +1243,9 @@ void AXGearCCGameMode::ApplyKitMaterials()
 				Use = GB;
 			}
 		}
-		else if (Mark && Want.Contains(Cls))
+		else if (Mark && (Want.Contains(Cls) || (bAssetActor && Want.Contains(TEXT("ASSET"))) || (bPxActor && Want.Contains(TEXT("PX")))))
 		{
+			// C-2N-D: "ASSET" = 資産のインスタンス全部 / "PX" = 手続き生成の仮の形全部（書き出しの差分の枚 = 置き換えた物を黄で数える）
 			Use = Mark;
 			++NMarked;
 		}
@@ -1095,7 +1259,8 @@ void AXGearCCGameMode::ApplyKitMaterials()
 		}
 		else if (BoardName && ((bLAFloor && InList(Cls, LAFloorCls, 3)) || (bLAMat && InList(Cls, LAMetalCls, 6))))
 		{
-			const FString N = FString::Printf(TEXT("M_CCK_%s_%s_LA"), **BoardName, *Cls);
+			const FString N = bAssetActor ? FString::Printf(TEXT("M_CCK_%s_A_%s_LA"), **BoardName, *AKey)
+			                              : FString::Printf(TEXT("M_CCK_%s_%s_LA"), **BoardName, *Cls);
 			Use = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
 			if (Use) { ++NLA; } else { ++NLAMiss; }
 		}
@@ -1287,6 +1452,33 @@ void AXGearCCGameMode::ApplyKitLook()
 			KI->SetScalarParameterValue(FName(TEXT("LAFloorRoughLo")), XGearLookLA::P(TEXT("FloorRoughLo"), XGearTuning::LA::CC::FloorRoughLo));
 			KI->SetScalarParameterValue(FName(TEXT("LAFloorRoughHi")), XGearLookLA::P(TEXT("FloorRoughHi"), XGearTuning::LA::CC::FloorRoughHi));
 			KI->SetScalarParameterValue(FName(TEXT("LAFloorSunCut")), XGearLookLA::P(TEXT("FloorSunCut"), XGearTuning::LA::CC::FloorSunCut));
+			// 🔴 C-2N-D: 縁の岩の苔の強さ（xgear.CCKitMoss "sat,val"・空 = 18 が MPC に書いた材の表の MOSS の既定）
+			{
+				float MS = -1.f, MV = -1.f, MX = -1.f, RT = -1.f;
+				if (const FCollectionScalarParameter* P0 = KM->GetScalarParameterByName(FName(TEXT("MossSat")))) { MS = P0->DefaultValue; }
+				if (const FCollectionScalarParameter* P1 = KM->GetScalarParameterByName(FName(TEXT("MossVal")))) { MV = P1->DefaultValue; }
+				if (const FCollectionScalarParameter* P2 = KM->GetScalarParameterByName(FName(TEXT("MossMix")))) { MX = P2->DefaultValue; }
+				if (const FCollectionScalarParameter* P3 = KM->GetScalarParameterByName(FName(TEXT("RockTint")))) { RT = P3->DefaultValue; }
+				const float MS0 = MS, MV0 = MV, MX0 = MX, RT0 = RT;
+				TArray<FString> MP;
+				static const TCHAR* MossDelims[] = { TEXT(","), TEXT(":") };   // ":" = ready の --exec-extra は "," で区切る（L-A の LAParam と同じ作法）
+				GXGearCCKitMoss.ParseIntoArray(MP, MossDelims, 2, true);
+				if (MP.Num() >= 2) { MS = FCString::Atof(*MP[0]); MV = FCString::Atof(*MP[1]); }
+				if (MP.Num() >= 3) { MX = FCString::Atof(*MP[2]); }   // 3 つ目 = 落とす量（0 = 資産の苔のまま = 前）
+				if (MP.Num() >= 4) { RT = FCString::Atof(*MP[3]); }   // 4 つ目 = 岩を表の色相で塗る量（0 = 資産の色のまま = 前）
+				if (MS >= 0.f) { KI->SetScalarParameterValue(FName(TEXT("MossSat")), MS); }
+				if (MV >= 0.f) { KI->SetScalarParameterValue(FName(TEXT("MossVal")), MV); }
+				if (MX >= 0.f) { KI->SetScalarParameterValue(FName(TEXT("MossMix")), MX); }
+				if (RT >= 0.f) { KI->SetScalarParameterValue(FName(TEXT("RockTint")), RT); }
+				float MSb = -1.f, MVb = -1.f, MXb = -1.f, RTb = -1.f;
+				KI->GetScalarParameterValue(FName(TEXT("MossSat")), MSb);
+				KI->GetScalarParameterValue(FName(TEXT("MossVal")), MVb);
+				KI->GetScalarParameterValue(FName(TEXT("MossMix")), MXb);
+				KI->GetScalarParameterValue(FName(TEXT("RockTint")), RTb);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-KITMOSS] xgear.CCKitMoss '%s' ｜ 苔の彩度の残り %.3f・明るさ %.3f・落とす量 %.3f・岩を表の色相で %.3f（材の表の既定 %.3f・%.3f・%.3f・%.3f%s）"),
+				       *GXGearCCKitMoss, MSb, MVb, MXb, RTb, MS0, MV0, MX0, RT0,
+				       (MS0 < 0.f || MV0 < 0.f || MX0 < 0.f || RT0 < 0.f) ? TEXT("・🔴 MPC に MossSat / MossVal / MossMix / RockTint が無い = 18 を建て直す") : TEXT(""));
+			}
 			KI->GetScalarParameterValue(FName(TEXT("EmisK")), EmisNow);
 		}
 	}
@@ -2277,6 +2469,26 @@ void AXGearCCGameMode::TickFrameRig(float Dt, AXGearCCPawn* P)
 	if (RigPhase == 0)
 	{
 		FrameIdx = 0; RigPhase = 1; RigT = 0.f;
+		if (!GXGearCCFrameExtra.IsEmpty() && !bFrameExtraAdded)
+		{
+			// C-2N-D: 確認と書き出しのための框（配置ファイルの框は全部コアの側を向く = 縁・門・遮蔽を正面から撮る框が無い）
+			TArray<FString> Fs;
+			GXGearCCFrameExtra.ParseIntoArray(Fs, TEXT("~"), true);
+			int32 NAdd = 0;
+			for (const FString& Sx : Fs)
+			{
+				TArray<FString> Px;
+				Sx.ParseIntoArray(Px, TEXT("/"), false);
+				if (Px.Num() < 8) { UE_LOG(LogTemp, Error, TEXT("[CC-FRAME] 🔴 足す框の書き方が違う: %s"), *Sx); continue; }
+				FXGearCCFrame Fr;
+				Fr.Name = Px[0]; Fr.Kind = Px[1]; Fr.P = FVector2D(FCString::Atof(*Px[2]), FCString::Atof(*Px[3]));
+				Fr.ZM = FCString::Atof(*Px[4]); Fr.YawDeg = FCString::Atof(*Px[5]); Fr.PitchDeg = FCString::Atof(*Px[6]); Fr.Fov = FCString::Atof(*Px[7]);
+				Frames.Add(Fr);
+				++NAdd;
+			}
+			bFrameExtraAdded = true;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FRAME] 足した框 %d 枚（xgear.CCFrameExtra・配置ファイルは変えていない）"), NAdd);
+		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FRAME] 開始: 框 %d 枚（配置ファイルの frame 行）"), Frames.Num());
 		if (Frames.Num() == 0)
 		{

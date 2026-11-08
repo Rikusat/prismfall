@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 245,
-  "total_bytes": 9644693124
+  "count": 263,
+  "total_bytes": 9836462164
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -390,6 +390,22 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/core_conquest/cover/CC_COVER_LOW_06.glb": {
+   "bytes": 9854104,
+   "sha256": "864bba3d23b6243c2aafce571ce1bf4cd73041d9c8334e0308c44f21a1439e1f",
+   "head_sha256": "8b27a3619347ba18b0a016cd9395ecaa568c3b2424db3d8fb5246a28eaf7c40d",
+   "tail_sha256": "c7d78a6c297b75203119aa3207eda3e859c39bbf0b3f7102805bc7bcb55bd0e2",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/cover/CC_COVER_LOW_10.glb": {
+   "bytes": 8650124,
+   "sha256": "e5a881575aa47263e3a219692020a8aeb4a24d2c6b9afc2bd6047c5416a97bde",
+   "head_sha256": "d19bb6ac3a22216ae78290bd050bbb242959e03f4b4bcf188cdc5c28bdb0e2b1",
+   "tail_sha256": "824c6b4d2548a5a6ccab18465e48b18f31967824a956a12037246763bbbc1dab",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/core_conquest/gears/ASSAULT_01.glb": {
    "bytes": 10745852,
    "sha256": "ffb715494a94d2bd96cedbc8fc91b6a414e88264bf78e8c2b584cdc0a0affeaf",
@@ -403,6 +419,62 @@
    "sha256": "b17f03cf191600041769656de30a3ca8dea3e8ef849362e57697513a8ceaa70d",
    "head_sha256": "058dd46d35f8fd4fa2648a4256b085abb20c30341aded6e5051ab702534ee1f7",
    "tail_sha256": "2fcecbd3dd8b45ab0854d76d4deaac0d17069a7e8e4f553cb4dddc2c2b5cc8ae",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/halo/CC_AQUEDUCT_PIER_01.glb": {
+   "bytes": 14205968,
+   "sha256": "33931eb13bb928cd67e334bc5b881bc642ef6d50a73cc120ee9cbec212911836",
+   "head_sha256": "87a38239d05410eb263340449b9b4ea36f847924172bfe8a54a0d3fc05f963ce",
+   "tail_sha256": "84f4c5ceae4f74160b9e1513f16f050d0bef720ca298544b3eaedd89597439b4",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/halo/CC_GATE_PYLON_01.glb": {
+   "bytes": 6317732,
+   "sha256": "9d8366e26dc07cd0ca2f94477aa7a638ded160baa670d28bcd9456bd72befa2c",
+   "head_sha256": "f75a608988db2ff97026519ea4b8200e7d1ec900ceb1e65fb5088b788131cede",
+   "tail_sha256": "c66c32d6395675e37a092c6baaf4fc6f15e7ec84f719ba3716bb36aa6d5fc771",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/rim/CC_RIM_GATE_01.glb": {
+   "bytes": 9233848,
+   "sha256": "8546addbd7293158b6a992cb67bd866d3da92246a1307c3ffaaaae38aaa9dc1c",
+   "head_sha256": "16faeace87e6d2aadc4220a429c096c5f16c53a2977342d5d746a0f8e7d20867",
+   "tail_sha256": "0d519036d8498073c240666a766df7c0951cb9492bf70b73a29b284e1a0728d5",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/rock/CC_RimRock_01.glb": {
+   "bytes": 14428968,
+   "sha256": "59cac2e6825cfb139ca9dd3bae652fae992f8dca9f4cb3d9ca185864ead06d63",
+   "head_sha256": "ea70666d8dabb01c6e38632cd93dc7088e70b7c96b92bfd365233b62e99f2bec",
+   "tail_sha256": "2168dd501208587a8b5091e466347a8ecb980b84196ebbd38a22a490830935ba",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/rock/CC_RimRock_02.glb": {
+   "bytes": 10882744,
+   "sha256": "e178112d08fb097be73d81fdb7dad47434b0185f8bcd0d4952afce33e5c54503",
+   "head_sha256": "3d5d2089851003b41916e97eeb7ecd4fdb4eb0184d9c1a763f10ce48522b8bd8",
+   "tail_sha256": "c41618cf220804ae297d5ec910eda435a50ac3dae66cf8f45230018768d48031",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/rock/CC_RimRock_03.glb": {
+   "bytes": 11893092,
+   "sha256": "b0d2f4956a1c7560d179d4e3d6abbeff4883802253989d1c5a147315f8b6ab75",
+   "head_sha256": "ccce5fbf0fb43f89603b816e97af36fe1753437cd18ffc2ff5e2b5365f808d2c",
+   "tail_sha256": "a0ff556ff7fd4334acd884717773c397fd4e61a04529530f6bed1b98e2791533",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/rock/CC_RimRock_04.glb": {
+   "bytes": 10416736,
+   "sha256": "e035b0071bf0fd4ab7d87eda110296768e98a9a1b52f8ca67ee41d6ba8a2dc0f",
+   "head_sha256": "e7ac82b103b8a84b66f6e437c5426af355aae31595edc71cf8a7b5755ecbbb1c",
+   "tail_sha256": "2d07d72d27c4acab04a92009c0266fb0e9e75240a10f6abfad51b609cec8f002",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -1638,6 +1710,78 @@
    "sha256": "77a39df20a408493af49e54bfe27588089d2c25015e39485371cd289b2f1e29b",
    "head_sha256": "374da7ef457cabb96653adaaf2473126f610073ce156e8410277717aca0a3fb8",
    "tail_sha256": "1ed5915fe5d5bd6633e88dc64503933b377531c37106d284049651b92b43aaf1",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_AQUEDUCT_PIER_01_ai.glb": {
+   "bytes": 14206224,
+   "sha256": "afa976b4a62a74bc3ddad743988be741dc6f58393a68f7bfca281b31ec4d5bc6",
+   "head_sha256": "c303e464580ad16bd3ed7b244f69a8e681ecab94af6e4175f38edac0183e4317",
+   "tail_sha256": "84f4c5ceae4f74160b9e1513f16f050d0bef720ca298544b3eaedd89597439b4",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_COVER_LOW_06_ai.glb": {
+   "bytes": 9854376,
+   "sha256": "1c5d82d1b9cc66105caca8e6f150f3a7793399e9bbc4bbb86ce644c1572a5dbe",
+   "head_sha256": "047b83d3374aec51e833929772a7b8ef82bd932437fb86b13d16009c2f002853",
+   "tail_sha256": "c7d78a6c297b75203119aa3207eda3e859c39bbf0b3f7102805bc7bcb55bd0e2",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_COVER_LOW_10_ai.glb": {
+   "bytes": 8650392,
+   "sha256": "58ae406b8270dbf440446948ba0f40dddc48fd42641b8ad6c76d8d6466ca432f",
+   "head_sha256": "c487a50c70103bc28398058b166f3f78929f76ca286e8e9b0141045ed7f53ab4",
+   "tail_sha256": "824c6b4d2548a5a6ccab18465e48b18f31967824a956a12037246763bbbc1dab",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_GATE_PYLON_01_ai.glb": {
+   "bytes": 6317988,
+   "sha256": "bb9d60be1f9f1755804eeb078d47dce0b0c29af7f07743d70ed28388ea37eb30",
+   "head_sha256": "5e36d2b667d806b989a3ff10bd3f1abbd74ba85f0fe7310dd91a69fd6c7eec90",
+   "tail_sha256": "c66c32d6395675e37a092c6baaf4fc6f15e7ec84f719ba3716bb36aa6d5fc771",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_RIMROCK_01_ai.glb": {
+   "bytes": 14429236,
+   "sha256": "86400314ce3beafb1c670f26f42b78109825fd1281c754861de259f7c490867e",
+   "head_sha256": "527282845d5773470df7afcb7ea901fa6c0a51ec6a3e688fef75b0664b1f4e21",
+   "tail_sha256": "2168dd501208587a8b5091e466347a8ecb980b84196ebbd38a22a490830935ba",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_RIMROCK_02_ai.glb": {
+   "bytes": 10883016,
+   "sha256": "629ccc6221a5141e50d0ab19c09c4f215b65d4dd2993d981e015927ce9a1b1c2",
+   "head_sha256": "451a03d476251765015208e24aaefdcabf283c5f2c30a81bdf7ebba24f451e9f",
+   "tail_sha256": "c41618cf220804ae297d5ec910eda435a50ac3dae66cf8f45230018768d48031",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_RIMROCK_03_ai.glb": {
+   "bytes": 11893364,
+   "sha256": "c0f871e06c2be0ce69b6b75c42ecdff61f056027ee40947ea250b3de7c462d7b",
+   "head_sha256": "82c892776692f4de38ff31ba2cac91c14af5bb1701569a8a80a44674991459f7",
+   "tail_sha256": "a0ff556ff7fd4334acd884717773c397fd4e61a04529530f6bed1b98e2791533",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_RIMROCK_04_ai.glb": {
+   "bytes": 10417008,
+   "sha256": "9be40fecda1ae28b15197ae81270e90a70182548c5d652f85e0d42df379a1886",
+   "head_sha256": "ea5cc4544e8f48fdd09321c5f0684fa919c183608916acbcb3b6ad3804e0a313",
+   "tail_sha256": "2d07d72d27c4acab04a92009c0266fb0e9e75240a10f6abfad51b609cec8f002",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_RIM_GATE_01_ai.glb": {
+   "bytes": 9234120,
+   "sha256": "77ab606c89098cc7fce1d425678ee6536354c9a9809ade40b8a093bf61adf9cb",
+   "head_sha256": "bf0094d6550ab8ec04d213faf089813ec2d4f6b3b59b5296c508b2e4db66228a",
+   "tail_sha256": "0d519036d8498073c240666a766df7c0951cb9492bf70b73a29b284e1a0728d5",
    "class": "build",
    "recover": "conform"
   },

@@ -6,6 +6,7 @@
       旧い呼び方 mirror=True は sym="x"（盤面 A = 陣営の軸が東西のときの写し）。
    出す物: 材の類ごとの glb（仮の形）+ manifest.json（灯・框・空・場所）+ 数（numbers.txt / .json）+ 2D の図（map.png）。
    描画は bl_render.py（Blender の画面の外）・後処理は c2n_post.py。"""
+import contextlib
 import io
 import json
 import math
@@ -35,6 +36,42 @@ CLASSES = ["FLOOR", "ROAD", "PLAZA", "GRASS", "CLIFF", "BRIDGE", "PIER", "WALL",
            # C-2N-B（設計役）: 型抜きの類を足した = 闘技場の床（材は PLAZA と同じ値）/ 制圧の光（床の光の線 ZONE・高い印 MARK・争奪の交互の片側 MARK2）
            "ARENA", "ZONE", "MARK", "MARK2",
            "MARKER"]
+# 🔴 C-2N-D: 当たりを持つ類 = 走れる面の類（decks の walk = export_ue が決める）+ 走れる面の上・脇に立つ類（ここ = 1 か所。export_ue はここを読む）
+WALK_EXTRA = {"COVER", "WALL", "CORE", "CRADLE", "SUB", "RELAY", "RES", "TRIM"}
+DECK_CLASSES = {"FLOOR", "ROAD", "PLAZA", "ARENA", "BASE_A", "BASE_B"}
+
+
+class _Tee:
+    """C-2N-D: 同じ形を 2 つのメッシュへ書く（当たりの類 = 元の類 + 見えの仮の形）。
+       口は tri_flat / quad_flat だけ（形の道具はこの 2 つしか呼ばない）= ほかの属性に触れたら落ちる（黙って片方だけに書かない）"""
+
+    def __init__(self, a, b):
+        self._a, self._b = a, b
+
+    def tri_flat(self, *args, **kw):
+        self._a.tri_flat(*args, **kw)
+        self._b.tri_flat(*args, **kw)
+
+    def quad_flat(self, *args, **kw):
+        self._a.quad_flat(*args, **kw)
+        self._b.quad_flat(*args, **kw)
+
+
+class _Count:
+    """C-2N-D: 書いた三角形の数だけ数えて元のメッシュへ渡す（当たりの類のうち、置く物の文脈で書いた分 = 見えを仮の形 / 資産へ渡した分）"""
+
+    def __init__(self, m, board, cls):
+        self._m, self._b, self._c = m, board, cls
+
+    def tri_flat(self, *args, **kw):
+        n0 = len(self._m.I)
+        self._m.tri_flat(*args, **kw)
+        self._b.slot_owned[self._c] = self._b.slot_owned.get(self._c, 0) + (len(self._m.I) - n0) // 3
+
+    def quad_flat(self, *args, **kw):
+        n0 = len(self._m.I)
+        self._m.quad_flat(*args, **kw)
+        self._b.slot_owned[self._c] = self._b.slot_owned.get(self._c, 0) + (len(self._m.I) - n0) // 3
 
 
 def _sym(sym, mirror):
@@ -85,11 +122,75 @@ class Board:
         self.zone_r = 20.0
         self.team_mirror = "x"     # 陣営の写し（盤面 A = "x"。新盤面 = "y"）
         self.facts = ""            # 批評役に渡す盤面の事実（1 行）
+        # 🔴 C-2N-D（ディレクター裁定 2026-11-08）: 置く物の一覧（資産のインスタンスの置き場）= 設計が真実源。
+        #   置く物の仮の形は類のメッシュから取り出して、見えだけの類 PX_<種類>_<類>（手続き生成の見え）/ PXA_<種類>_<類>（資産のときだけ見える手続きの形）へ書く。
+        #   当たりの類は元の類にも書く（当たりを変えない）= cc_slot_check が前後の頂点で確かめる
+        self.slots = []            # 置く物 1 つ = {kind, key, name, x, y, z（底）, yaw（L の向き・東から反時計回り°）, L, T, H, mx, my, …}
+        self.px_from = {}          # 見えの類 → 元の類（cc_slot_check が足し戻して前後を比べる・export_ue が材と群れを元の類から取る）
+        self.slot_owned = {}       # 当たりの類のうち、置く物の文脈で書いた三角形の数（全部なら類の見えは隠す = 当たりだけ）
+        self._ctx = None
+
+    # ------------------------------------------------ C-2N-D: 置く物（資産のインスタンス）
+    @contextlib.contextmanager
+    def slot(self, kind, key=None, mode="tee", record=True, **extra):
+        """この中で作った形 = 置く物（資産）の仮の形。
+           mode = "tee"         : 当たりの類は元の類にも書く（当たりを変えない）+ 見えの仮の形 PX。当たりでない類は PX だけ（元の類から取り出す）
+                  "collide_only": 元の類だけに書く（当たりの箱 = 前と同じ形・見えは別に描く）
+                  "render"      : 見えの仮の形 PX だけ（xgear.CCKitAsset のビットを切ったときの見え）
+                  "asset_extra" : 資産のときだけ見える手続きの形 PXA（柱の石の台・門の足）
+           record = True なら box・pillar・縁の岩 1 つごとに置く物の一覧へ記録する"""
+        prev = self._ctx
+        self._ctx = {"kind": kind, "key": key, "mode": mode, "record": record, "extra": extra}
+        try:
+            yield
+        finally:
+            self._ctx = prev
+
+    def _mesh(self, cls):
+        """形を書く先（置く物の文脈の外 = 類のメッシュそのまま）"""
+        c = self._ctx
+        if not c:
+            return self.M[cls]
+        collide = cls in WALK_EXTRA or cls in DECK_CLASSES
+        if c["mode"] == "collide_only":
+            if not collide:
+                raise ValueError("🔴 collide_only は当たりの類だけ（%s・%s）" % (c["kind"], cls))
+            return _Count(self.M[cls], self, cls)
+        px = "%s_%s_%s" % ("PXA" if c["mode"] == "asset_extra" else "PX", c["kind"].upper(), cls)
+        if px not in self.M:
+            self.M[px] = G.Mesh(px)
+            self.px_from[px] = cls
+        if c["mode"] == "tee" and collide:
+            return _Tee(_Count(self.M[cls], self, cls), self.M[px])
+        return self.M[px]
+
+    def _record(self, **kw):
+        c = self._ctx
+        if not c or not c["record"]:
+            return
+        rec = {"kind": c["kind"], "key": c["key"]}
+        rec.update(c["extra"])
+        rec.update(kw)
+        self.slots.append(rec)
+
+    def add_slot(self, kind, key, x, y, z, yaw, L, T, H, sym=None, **extra):
+        """置く物を形と別に 1 つ記録する（仮の形が複数の箱でできている物・資産の箱が仮の形と違う物）。
+           sym で写す: 位置と向きだけ（鏡映しない = 資産は回転で置く）"""
+        seen = set()
+        for sx, sy, suf in _variants(_sym(sym, False)):
+            x0, y0 = sx * x, sy * y
+            if (round(x0, 2), round(y0, 2)) in seen:
+                continue
+            seen.add((round(x0, 2), round(y0, 2)))
+            rec = {"kind": kind, "key": key, "name": kind + suf, "x": x0, "y": y0, "z": z, "yaw": _map_ang(yaw, sx, sy) % 360.0,
+                   "L": L, "T": T, "H": H, "mx": sx, "my": sy, "src": "add_slot"}
+            rec.update(extra)
+            self.slots.append(rec)
 
     # ------------------------------------------------ 内部: 形
     def _top_side_poly(self, cls, pts, ztop, zbot, sides=True):
         """多角形（反時計回り）の上面と側面。ztop / zbot は (x, y) → z の関数か数"""
-        m = self.M[cls]
+        m = self._mesh(cls)
         pts = _ccw(pts)
         zt = ztop if callable(ztop) else (lambda x, y, v=ztop: v)
         zb = zbot if callable(zbot) else (lambda x, y, v=zbot: v)
@@ -197,6 +298,7 @@ class Board:
             self._top_side_poly(mat, pts, z + h, z)
             if solid:
                 self.solids.append({"name": name + suf, "pts": pts, "z0": z, "z1": z + h})
+            self._record(name=name + suf, x=x0, y=y0, z=z, yaw=yw % 360.0, L=L, T=T, H=h, mx=sx, my=sy, src="box", cls=mat)
 
     def arc_boxes(self, name, cx, cy, r, a0, a1, n, L, T, h, z=0.0, mat="WALL", mirror=False, sym=None):
         for k in range(n):
@@ -212,7 +314,8 @@ class Board:
             if (round(x0, 2), round(y0, 2)) in seen:
                 continue
             seen.add((round(x0, 2), round(y0, 2)))
-            G.crystal(self.M[mat], x0, y0, z, h, r, 0.0, 0.0, sides=sides, tip=tip if tip > 0 else 0.0001)
+            G.crystal(self._mesh(mat), x0, y0, z, h, r, 0.0, 0.0, sides=sides, tip=tip if tip > 0 else 0.0001)
+            self._record(name=name + suf, x=x0, y=y0, z=z, yaw=0.0, L=2 * r, T=2 * r, H=h, mx=sx, my=sy, src="pillar", cls=mat, r=r, sides=sides)
             if solid:
                 pts = [(x0 + r * math.cos(2 * math.pi * k / sides), y0 + r * math.sin(2 * math.pi * k / sides)) for k in range(sides)]
                 self.solids.append({"name": name + suf, "pts": pts, "z0": z, "z1": z + h})
@@ -328,10 +431,10 @@ class Board:
         h = size / 2
         self.M["CLOUD"].quad_flat((-h, -h, z), (h, -h, z), (h, h, z), (-h, h, z))
 
-    def rim_ring(self, R, n, offset, top, w, d, z_bot, seed, tiers=2, mat="ROCK", sym=None):
-        """円い台地の縁の岩（R = 台地の縁の半径・offset = 縁から外が正）。sym = "y" / "x" / "xy" で鏡映に置く（光の公平の計器を濁さない）"""
+    def rim_ring(self, R, n, offset, top, w, d, z_bot, seed, tiers=2, mat="ROCK", sym=None, slot=None):
+        """円い台地の縁の岩（R = 台地の縁の半径・offset = 縁から外が正）。sym = "y" / "x" / "xy" で鏡映に置く（光の公平の計器を濁さない）
+           🔴 C-2N-D: slot = 置く物の種類（"rim_rock"）なら、岩 1 つごとに置く物の一覧へ記録し、仮の形は PX へ（乱数の列は変えない = 位置は前と同じ）"""
         rng = G.Rng(seed)
-        m = self.M[mat]
         span = {None: 360.0, "x": 180.0, "y": 180.0, "xy": 90.0}[sym]
         a0 = {None: 0.0, "x": -90.0, "y": 0.0, "xy": 0.0}[sym]
         nn = max(1, int(round(n * span / 360.0)))
@@ -340,9 +443,17 @@ class Board:
             rr = R + rng.r(*offset)
             tp, ww, dd, yj = rng.r(*top), rng.r(*w), rng.r(*d), rng.r(-20, 20)
             st = rng.state if hasattr(rng, "state") else None
-            for sx, sy, _ in _variants(sym):
+            for sx, sy, suf in _variants(sym):
                 x, y = sx * rr * math.cos(a), sy * rr * math.sin(a)
-                G.rock_tiered(m, x, y, z_bot, tp, ww, dd, math.degrees(math.atan2(y, x)) + yj, G.Rng(seed * 131 + k), tiers)
+                yaw = math.degrees(math.atan2(y, x)) + yj
+                if slot:
+                    with self.slot(slot):
+                        G.rock_tiered(self._mesh(mat), x, y, z_bot, tp, ww, dd, yaw, G.Rng(seed * 131 + k), tiers)
+                        # 資産の箱 = 岩の足跡（ww × dd）・頂 tp・底 z_bot（雲海）。資産の種類・向き・大きさは export が決める（設計は置き場だけ）
+                        self._record(name="rim_rock_%d_%02d%s" % (seed, k, suf), x=x, y=y, z=z_bot, yaw=yaw % 360.0, L=ww, T=dd, H=tp - z_bot,
+                                     mx=sx, my=sy, src="rim_ring", cls=mat, ring=seed, k=k, z_top=tp, tiers=tiers)
+                else:
+                    G.rock_tiered(self.M[mat], x, y, z_bot, tp, ww, dd, yaw, G.Rng(seed * 131 + k), tiers)
 
     def rim_crystals(self, R, n, offset, h, n_per, seed, z=0.0, mat="CRYSTAL", skip_axes=(), sym=None):
         rng = G.Rng(seed)

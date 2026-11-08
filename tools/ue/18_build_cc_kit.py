@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "C-2N-C"
+VER = "C-2N-D"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -65,7 +65,7 @@ def ue_xyz(x, y, z_m):
     return unreal.Vector(x * M2CM, -y * M2CM, z_m * M2CM)
 
 
-def ensure_mpc(emis_k):
+def ensure_mpc(emis_k, moss=None):
     path = f"{MAT_DIR}/{MPC_NAME}"
     if eal.does_asset_exist(path):
         eal.delete_asset(path)
@@ -75,7 +75,12 @@ def ensure_mpc(emis_k):
     p.set_editor_property("default_value", float(emis_k))
     ps = [p]
     # 🔴 L-A §1（C-168）: 濡れた床の粗さの斑の下限 / 上限 = 実行時に C++ が書く（XGearTuning::LA::CC::FloorRoughLo / Hi・xgear.LAParam FloorRoughLo=…）。既定 = 合格した見え
-    for nm, dv in (("LAFloorRoughLo", LA_FLOOR_ROUGH[0]), ("LAFloorRoughHi", LA_FLOOR_ROUGH[1]), ("LAFloorSunCut", 1.0)):
+    # 🔴 C-2N-D: 縁の岩の苔の強さ（表の MOSS の sat・val = 既定）= 実行時に C++ が書く（xgear.CCKitMoss "sat,val" = 同じランの A/B）
+    mo = moss or {}
+    for nm, dv in (("LAFloorRoughLo", LA_FLOOR_ROUGH[0]), ("LAFloorRoughHi", LA_FLOOR_ROUGH[1]), ("LAFloorSunCut", 1.0),
+                   ("MossSat", float(mo.get("sat", 1.0) if mo.get("sat") is not None else 1.0)),
+                   ("MossVal", float(mo.get("val", 1.0) if mo.get("val") is not None else 1.0)),
+                   ("MossMix", 1.0), ("RockTint", 1.0)):
         q = unreal.CollectionScalarParameter()
         q.set_editor_property("parameter_name", nm)
         q.set_editor_property("default_value", float(dv))
@@ -342,6 +347,183 @@ def make_la_metal_mat(name, c, mpc):
     return m
 
 
+# ================================================================ 🔴 C-2N-D: 置く物（資産のインスタンス）と見えの仮の形（ディレクター裁定 2026-11-08）
+#   資産 = 20 が取り込んだ /Game/XGear/CC/KitAssets/<鍵>/。置き方 = build.json の instances（設計の slots = 真実源 → export_ue / cc_slots が解く）。
+#   見え: xgear.CCKitAsset（ビット = 種類）で 資産 ↔ 手続き生成の仮の形（PX）を切り替える。PXA = 資産のときだけ見える手続きの形（柱の石の台・門の足）。
+#   当たり: 当たりの類（遮蔽・柱と門）は前と同じ頂点のまま（CCK_COLLIDE_ONLY = 隠す・当たりだけ）。資産・PX・PXA は当たりなし。
+#   🔴 材 = 材の表（描く値 = 発注の言葉 = UE の値）: 資産のテクスチャの「形と明暗の揺れ」だけを使い、平均の色は表の類の色へ合わせる
+#      （基本色 = テクスチャ × 表の色 ÷ テクスチャの平均）。L-A のビット 8（材）では表の色を L-A の金属（藍のガンメタ）へ = 類の _LA と同じ変換。
+#      縁の岩 = 石は表の ROCK の色へ・苔は表の MOSS（低彩度の黄土・オリーブ）へ（Ric 指摘: 苔の橙が鮮やか）。苔の強さ = MPC（xgear.CCKitMoss で A/B）
+ASSET_ROOT = "/Game/XGear/CC/KitAssets"
+LUMW = (0.2126, 0.7152, 0.0722)
+
+
+def _tex_classify(name):
+    n = name.lower()
+    if "normal" in n:
+        return "Normal"
+    if "orm" in n or "roughness" in n or "metallic" in n or "occlusion" in n:
+        return "ORM"
+    if "color" in n or "albedo" in n or "diffuse" in n or "basecolor" in n:
+        return "Color"
+    return None
+
+
+def make_asset_mat(name, texs, am, mpc, la):
+    m, path = _new_mat(name)
+    tc = _ex(m, unreal.MaterialExpressionTextureSample, -2000, -300, texture=texs["Color"], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    to = _ex(m, unreal.MaterialExpressionTextureSample, -2000, 200, texture=texs["ORM"], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    tn = _ex(m, unreal.MaterialExpressionTextureSample, -2000, 500, texture=texs["Normal"], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    c = _mask(m, tc, -1800, -300, rr=True, gg=True, bb=True)
+    base = list(am.get("base") or [0.42, 0.40, 0.48])
+    if la:
+        base = _hue_at_lum(LA_METAL_HUE, LA_METAL_LUM * _lum(base))
+    mo = am.get("moss")
+    ref = am.get("stone_mean") if mo else am.get("tex_mean")
+    ref = ref or [0.3, 0.3, 0.3]
+    K = [base[i] / max(1e-4, ref[i]) for i in range(3)]
+    main = _mul(m, c, _k3(m, K, -1700, -200), -1560, -260)
+    if mo:
+        # 🔴 C-2N-D ラン 1（同じ画素で測った）: 各軸の倍率（石の平均 → 表の ROCK・赤 ×4・青 ×7）は苔の橙の画素を赤〜橙へ増幅した
+        #    = 苔を落とすと色相が 58° → 26°（相手の赤 351° へ寄る）・紛れやすい画素（ΔE < 20）8% → 24%。
+        #    → 縁の岩は「表の色相 × テクスチャの輝度」で塗る（石 = ROCK の色相・苔 = MOSS の色相）= テクスチャ自身の色相を増幅しない。
+        #       明暗・法線・AO はテクスチャのまま。MPC RockTint（既定 1）= 0 で資産の色のまま（輝度だけ表へ）= 前と比べる口
+        k_l = _lum(base) / max(1e-4, _lum(ref))
+        Yr = _mul(m, _op(m, unreal.MaterialExpressionDotProduct, c, _k3(m, LUMW, -1900, -100), -1780, -80), _k1(m, k_l, -1780, -20), -1660, -60)
+        stone_n = [v / max(1e-4, _lum(base)) for v in base]
+        tinted = _mul(m, Yr, _k3(m, stone_n, -1660, 20), -1540, -20)
+        orig = _mul(m, c, _k1(m, k_l, -1660, 100), -1540, 80)
+        rt = _ex(m, unreal.MaterialExpressionCollectionParameter, -1540, 160)
+        rt.set_editor_property("collection", mpc)
+        rt.set_editor_property("parameter_name", "RockTint")
+        main = _lerp(m, orig, tinted, rt, -1400, 40)
+        # 苔の重み w = saturate((R − B − t0) / (t1 − t0))・輝度 Y = テクスチャの輝度 × 石の倍率（明暗はテクスチャのまま）
+        rr_ = _mask(m, c, -1700, -520, rr=True)
+        bb_ = _mask(m, c, -1700, -460, bb=True)
+        d = _op(m, unreal.MaterialExpressionSubtract, _op(m, unreal.MaterialExpressionSubtract, rr_, bb_, -1560, -500), _k1(m, mo["t0"], -1560, -440), -1440, -480)
+        w = _un(m, unreal.MaterialExpressionSaturate, _mul(m, d, _k1(m, 1.0 / (mo["t1"] - mo["t0"]), -1440, -420), -1320, -470), -1200, -470)
+        # 苔を落とす量（MPC MossMix・既定 1 = 落とす / 0 = 資産の苔のまま = 前後を同じランで比べる口 = xgear.CCKitMoss の 3 つ目）
+        mix = _ex(m, unreal.MaterialExpressionCollectionParameter, -1200, -400)
+        mix.set_editor_property("collection", mpc)
+        mix.set_editor_property("parameter_name", "MossMix")
+        w = _mul(m, w, mix, -1080, -440)
+        k_lum = _lum(base) / max(1e-4, _lum(ref))
+        Y = _mul(m, _op(m, unreal.MaterialExpressionDotProduct, c, _k3(m, LUMW, -1700, -640), -1560, -620), _k1(m, k_lum, -1560, -680), -1440, -640)
+        t_ = mo.get("base") or [0.22, 0.20, 0.10]
+        tn_ = [v / max(1e-4, _lum(t_)) for v in t_]
+        tgt = _mul(m, Y, _k3(m, tn_, -1440, -720), -1320, -680)
+        sat = _ex(m, unreal.MaterialExpressionCollectionParameter, -1320, -780)
+        sat.set_editor_property("collection", mpc)
+        sat.set_editor_property("parameter_name", "MossSat")
+        val = _ex(m, unreal.MaterialExpressionCollectionParameter, -1200, -820)
+        val.set_editor_property("collection", mpc)
+        val.set_editor_property("parameter_name", "MossVal")
+        adj = _mul(m, _add(m, Y, _mul(m, _op(m, unreal.MaterialExpressionSubtract, tgt, Y, -1200, -700), sat, -1080, -720), -960, -700), val, -840, -720)
+        main = _lerp(m, main, adj, w, -700, -400)
+    _out(main, unreal.MaterialProperty.MP_BASE_COLOR)
+    _out(tn, unreal.MaterialProperty.MP_NORMAL)
+    _out(_mask(m, to, -1800, 200, rr=True), unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    _out(_k1(m, LA_METAL_ROUGH if la else float(am.get("rough") if am.get("rough") is not None else 0.6), -400, 0), unreal.MaterialProperty.MP_ROUGHNESS)
+    _out(_k1(m, LA_METAL_METALLIC if la else float(am.get("metal") or 0.0), -400, 80), unreal.MaterialProperty.MP_METALLIC)
+    _out(_k1(m, KIT_SPECULAR, -400, 160), unreal.MaterialProperty.MP_SPECULAR)
+    if la:
+        rim = _fresnel(m, -800, 300, expo=4.0)
+        col = _k3(m, [LA_RIM_COL[0] * LA_RIM_EK, LA_RIM_COL[1] * LA_RIM_EK, LA_RIM_COL[2] * LA_RIM_EK], -800, 420)
+        _out(_mul(m, _mul(m, rim, col, -600, 340), _emis_k(m, mpc, -600, 480), -400, 400), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return m
+
+
+def _slot_tags(js, kind, src, extra):
+    bit = int(js["slot_kinds"][kind]["bit"])
+    grp = (js["classes"].get(src) or {}).get("tag", "CC_KIT_BOARD")
+    tags = [unreal.Name("CC_KIT"), unreal.Name(grp), unreal.Name("CCK_CLS_" + src), unreal.Name("CCK_SLOT_" + kind.upper()),
+            unreal.Name("CCK_SLOTBIT_%d" % bit)] + [unreal.Name(t) for t in extra]
+    if grp.startswith("CC_SCN_"):
+        tags.append(unreal.Name("CC_SCN"))
+    return tags
+
+
+def place_px(js, name, cls, c, m):
+    """見えの仮の形（PX = 手続き生成の見え / PXA = 資産のときだけ見える手続きの形）= 当たりなし・元の類の材・元の類の群れ"""
+    src = c["mat_cls"]
+    mat = eal.load_asset(f"{MAT_DIR}/M_CCK_{name}_{src}")
+    assert mat, f"🔴 元の類の材が無い: M_CCK_{name}_{src}"
+    a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
+    a.set_actor_label(f"{PFX}{cls}")
+    smc = a.static_mesh_component
+    smc.set_static_mesh(m)
+    smc.set_mobility(unreal.ComponentMobility.STATIC)
+    smc.set_material(0, mat)
+    try_props(smc, [("cast_shadow", bool(c["shadow"])), ("affect_distance_field_lighting", False)], cls)
+    a.set_actor_enable_collision(False)
+    a.set_editor_property("tags", _slot_tags(js, c["slot_kind"], src, ["CCK_" + c["px"]]))
+    a.set_actor_hidden_in_game(c["px"] == "PX")      # 既定 = 資産を見せる（xgear.CCKitAsset の既定 = 全ビット）
+    return a
+
+
+def place_assets(js, name, mpc):
+    inst = js.get("instances") or []
+    out = {"n": 0}
+    if not inst:
+        return out
+    A = js["assets"]
+    amats = js["asset_mats"]
+    meshes, mats, axis_log = {}, {}, []
+    for key in sorted({i["key"] for i in inst}):
+        d = f"{ASSET_ROOT}/{key}"
+        found = eal.list_assets(d, recursive=True) or []
+        sm = [q for q in found if eal.find_asset_data(q).asset_class_path.asset_name == "StaticMesh"]
+        assert sm, f"🔴 {key} の StaticMesh が無い（{d}・20_import_cc_kit を先に）"
+        mesh = eal.load_asset(sm[0])
+        # 🔴 glTF → UE の軸の写像を推測で終えない: 取り込んだメッシュのバウンズ = 資産の寸法（L・T・H の m）× 100 が UE の X・Y・Z に来て、底 = 0
+        bb = mesh.get_bounding_box()
+        ext = (bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z)
+        want = (A[key]["L"] * M2CM, A[key]["T"] * M2CM, A[key]["H"] * M2CM)
+        ok = all(abs(e - w_) <= 0.02 * max(want) for e, w_ in zip(ext, want)) and abs(bb.min.z) <= 0.02 * want[2]
+        axis_log.append(f"{key} X {ext[0]:.1f}/{want[0]:.1f} Y {ext[1]:.1f}/{want[1]:.1f} Z {ext[2]:.1f}/{want[2]:.1f} 底 {bb.min.z:.2f}{'' if ok else ' 🔴'}")
+        unreal.log_warning(f"[CC-KITASSET] 軸: {key} のバウンズ UE X {ext[0]:.1f} × Y {ext[1]:.1f} × Z {ext[2]:.1f} cm（底 {bb.min.z:.2f}）｜ 期待（L・T・H × 100）"
+                           f"{want[0]:.1f} × {want[1]:.1f} × {want[2]:.1f} → {'✅ 写像 = (L→X, T→Y, H→Z)・底 = 原点' if ok else '🔴 軸が合わない'}")
+        assert ok, f"🔴 {key} の軸の写像が想定と違う（置く向き・倍率がずれる）"
+        texs = {}
+        for q in found:
+            ad = eal.find_asset_data(q)
+            if ad.asset_class_path.asset_name == "Texture2D":
+                s_ = _tex_classify(str(ad.asset_name))
+                if s_ and s_ not in texs:
+                    texs[s_] = eal.load_asset(q)
+        assert all(s_ in texs for s_ in ("Color", "ORM", "Normal")), f"🔴 {key} のテクスチャが 3 種そろわない（{sorted(texs)}）"
+        meshes[key] = mesh
+        am = amats[key]
+        mats[key] = make_asset_mat(f"M_CCK_{name}_A_{key}", texs, am, mpc, la=False)
+        if am["cls"] in LA_METAL:
+            make_asset_mat(f"M_CCK_{name}_A_{key}_LA", texs, am, mpc, la=True)
+            out["la_mats"] = out.get("la_mats", 0) + 1
+        nsec = mesh.get_num_sections(0)
+        if nsec != 1:
+            unreal.log_warning(f"[CC-KITASSET] ⚠ {key} の材の区画 {nsec}（1 を想定）= 区画 0 だけに表の材を掛ける")
+    by_kind = {}
+    for k_i, i in enumerate(inst):
+        kind, key = i["kind"], i["key"]
+        src = js["slot_kinds"][kind]["cls"]
+        a = eas.spawn_actor_from_class(unreal.StaticMeshActor, ue_xyz(i["x"], i["y"], i["z"]), unreal.Rotator(roll=0.0, pitch=0.0, yaw=-float(i["yaw"])))
+        a.set_actor_label(f"{PFX}A_{kind.upper()}_{k_i:03d}")
+        smc = a.static_mesh_component
+        smc.set_static_mesh(meshes[key])
+        smc.set_mobility(unreal.ComponentMobility.STATIC)
+        for s_ in range(max(1, meshes[key].get_num_sections(0))):
+            smc.set_material(s_, mats[key])
+        a.set_actor_scale3d(unreal.Vector(float(i["sx"]), float(i["sy"]), float(i["sz"])))
+        a.set_actor_enable_collision(False)
+        try_props(smc, [("cast_shadow", True), ("affect_distance_field_lighting", False)], f"A_{kind}")
+        a.set_editor_property("tags", _slot_tags(js, kind, src, ["CCK_ASSET", "CCK_AKEY_" + key]))
+        by_kind[kind] = by_kind.get(kind, 0) + 1
+    out.update({"n": len(inst), "by_kind": by_kind, "keys": sorted(meshes), "axis": axis_log})
+    unreal.log_warning(f"[CC-KITASSET] 置いた資産 {len(inst)}（{', '.join('%s %d' % kv for kv in sorted(by_kind.items()))}）・材 {len(mats)} 類 + L-A {out.get('la_mats', 0)} 類")
+    return out
+
+
 def make_geom_mats():
     """L-A §3（書き出しの作法）: ジオメトリ表示の材 = ① 類ごとの単色（無灯火・ベクトルのパラメタ Col = C++ が類ごとに配る）② 世界の法線の色（無灯火）。
        稜線 = UE が描いた ① の色の境目 + ② の法線の折れ目（tools/look/la_export.py）= 隠れ線は描画が消す"""
@@ -564,7 +746,9 @@ def build_one(js_path):
     el = math.radians(float(js["look"].get("sun_el", 32.0)))
     l18 = 0.18 * (SUN_LUX * math.sin(el) + 0.35 * SUN_LUX) / math.pi
     emis_k = l18 / 0.2080 * EMIS_CAL
-    mpc = ensure_mpc(emis_k)
+    # 🔴 C-2N-D: 苔の強さの既定 = 材の表の MOSS（縁の岩の資産の材が読む）
+    _moss = next((v.get("moss") for v in (js.get("asset_mats") or {}).values() if v.get("moss")), None)
+    mpc = ensure_mpc(emis_k, _moss)
     make_mark_mat()   # 印の材（xgear.CCKitMark）
     rep["geom_mats"] = make_geom_mats()   # L-A §3: ジオメトリ表示（xgear.CCKitGeom）
     # 制圧の光の状態の材（C-2N-B・確認部屋の見本 xgear.CCMarkState）= 青 / 赤 × 高い印 / 床の線。値 = 設計の STATE_COL・STATE_EK・ZONE_EK（材の表と同じ作法 = 色 × ek × EmisK）
@@ -576,10 +760,16 @@ def build_one(js_path):
     rep["state_mats"] = n_state
     gen = js["gen_dir"]
     n_mesh = n_col = n_tri = 0
-    for cls, c in sorted(js["classes"].items()):
+    # 🔴 C-2N-D: 見えの仮の形（PX_ / PXA_）は元の類の材を使う = 元の類を先に作る（並びの最後へ回す）
+    for cls, c in sorted(js["classes"].items(), key=lambda kv: (1 if kv[1].get("px") else 0, kv[0])):
         glb = os.path.join(gen, c["file"])
         assert os.path.exists(glb), f"🔴 glb が無い: {glb}（export_ue.py --build を先に）"
         m = import_glb(glb, f"{MESH_ROOT}/{name}/{cls}", c["nanite"], c["collide"])
+        if c.get("px"):
+            place_px(js, name, cls, c, m)
+            n_mesh += 1
+            n_tri += int(c["tris"])
+            continue
         if cls == "MARKER":
             # 🔴 glTF → UE の軸の写像を推測で終えない: 印（盤面の座標 marker）の頂点が (x, −y, z)·100 に来ていること
             P = points(m)
@@ -633,10 +823,18 @@ def build_one(js_path):
             tags.append(unreal.Name("XG_DECK"))
         if c["tag"].startswith("CC_SCN_"):
             tags.append(unreal.Name("CC_SCN"))
+        if c.get("render") is False:
+            # 🔴 C-2N-D: 当たりだけの類（遮蔽・柱と門 = 三角形が全部 置く物）= 見えは仮の形（PX）か資産が持つ。当たりは前と同じ頂点のまま
+            tags.append(unreal.Name("CCK_COLLIDE_ONLY"))
+            a.set_actor_hidden_in_game(True)
+            try_props(smc, [("cast_shadow", False)], cls)
+            rep["collide_only"] = rep.get("collide_only", []) + [cls]
         a.set_editor_property("tags", tags)
         n_mesh += 1
         n_tri += int(c["tris"])
     rep["meshes"], rep["collide"], rep["tris"] = n_mesh, n_col, n_tri
+    # ---- 🔴 C-2N-D: 置く物 = 資産のインスタンス（20 が取り込んだ CC/KitAssets/<鍵>）
+    rep["assets"] = place_assets(js, name, mpc)
 
     # ---- 柵（見えない箱 = 機体だけを止める）----
     cube = eal.load_asset(CUBE_PATH)

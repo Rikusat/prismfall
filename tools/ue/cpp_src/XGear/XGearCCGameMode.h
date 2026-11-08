@@ -123,6 +123,13 @@ private:
 	void ApplyKitLook();
 	FString LastKitLookKey;
 	int32 LastKitParts = -999;          // xgear.CCKitParts（新盤面の部品の見え）
+	// 🔴 C-2N-D: 盤面の資産 ↔ 仮の形（xgear.CCKitAsset）。見えの規則は 1 か所 = 群れ（CCScenery）・部品（CCKitParts）・資産のビットを全部見る
+	int32 LastKitAsset = -999;
+	bool ShowKitActor(const AActor* A) const;
+	void ApplyKitAssets();
+	int32 LastSight = 0;                // C-2N-D: xgear.CCSight（射線の検算 = 値が変わるたびに 1 回）
+	bool bFrameExtraAdded = false;      // C-2N-D: xgear.CCFrameExtra を Frames へ足した（1 回だけ）
+	void ProbeSight();
 	FString LastKitMark = TEXT("<init>");   // xgear.CCKitMark（類を印の材へ）
 	int32 LastMarkState = -999, LastKitSDF = -999;   // xgear.CCMarkState / CCKitSDF
 	int32 LastLAGenMats = -1;                        // L-A: xgear.LA / LAParam の世代（変わったら材を配り直す）

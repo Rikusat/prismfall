@@ -131,6 +131,86 @@ def label(im, txt, sz=30):
     return im
 
 
+KIND_JA = {"pylon": "口の柱", "rim_gate": "外環の門", "halo_pier": "ハローの橋脚", "cover": "遮蔽", "rim_rock": "縁の岩"}
+
+
+def mark_mask(path):
+    """印の材（光を受けないマゼンタ）の画素 = R・B が高く G が低い"""
+    a = np.asarray(Image.open(path).convert("RGB")).astype(np.int16)
+    return (a[..., 0] > 170) & (a[..., 2] > 170) & (a[..., 1] < 90)
+
+
+def frame_cam(layout, name):
+    """配置ファイルの frame 行 → カメラ（盤面の座標 m・向き°・俯角°・水平画角°）"""
+    for ln in open(os.path.join(REPO, layout), encoding="utf-8"):
+        f = [x.strip() for x in ln.split("|")]
+        if f and f[0] == "frame" and len(f) >= 9 and f[1] == name:
+            return {"x": float(f[3]), "y": float(f[4]), "z": float(f[5]), "yaw": float(f[6]), "pitch": float(f[7]), "hfov": float(f[8]),
+                    "ortho": float(f[9]) if len(f) > 9 and f[9] else None}
+    return None
+
+
+def project(cam, p, W, H):
+    """盤面の座標の点 → 画面の画素（透視）。向き = 東から反時計回り・俯角 = 下が負"""
+    yw, pt = np.radians(cam["yaw"]), np.radians(cam["pitch"])
+    fwd = np.array([np.cos(pt) * np.cos(yw), np.cos(pt) * np.sin(yw), np.sin(pt)])
+    right = np.array([np.sin(yw), -np.cos(yw), 0.0])
+    up = np.cross(right, fwd)
+    d = np.array(p, float) - np.array([cam["x"], cam["y"], cam["z"]])
+    zc = d @ fwd
+    if zc <= 0.1:
+        return None
+    t = np.tan(np.radians(cam["hfov"]) / 2)
+    u = (d @ right) / (zc * t)
+    v = (d @ up) / (zc * t * H / W)
+    return (W / 2 * (1 + u), H / 2 * (1 - v))
+
+
+def replaced_diff(a, fr, as_, e_a):
+    """③ 置き換えた物 = 黄（後の資産の画素）・件数 = 置く物の一覧（種類ごと）+ この框に写る数（物の中心を框のカメラで写し、印の画素に当たるか）"""
+    look = np.asarray(Image.open(frame(a.after, fr, as_["look"])).convert("RGB")).astype(np.float32)
+    mk = mark_mask(frame(a.after, fr, a.replaced))
+    H, W = mk.shape
+    img = (look * 0.35).astype(np.uint8)
+    img[e_a > 0] = (90, 100, 130)
+    ov = np.zeros_like(img)
+    ov[mk] = (255, 220, 40)
+    img = np.where(mk[..., None], (0.45 * img + 0.55 * ov).astype(np.uint8), img)
+    edge = mk ^ (np.asarray(Image.fromarray((mk * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3))) > 127)
+    img[edge] = (255, 240, 120)
+    js = json.load(open(a.build_json, encoding="utf-8"))
+    inst = js.get("instances") or []
+    cam = frame_cam(CFG["cc"]["layout"], fr)
+    tot, vis, slots = {}, {}, {}
+    dil = np.asarray(Image.fromarray((mk * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))) > 127
+    for i in inst:
+        k = i["kind"]
+        tot[k] = tot.get(k, 0) + 1
+        # 置き場 = 縁の岩は頂の岩（level 0）ごと・ほかは 1 個 = 1 置き場（柱・橋脚は名前が同じ = 名前では数えない）
+        if k != "rim_rock" or int(i.get("level", 0)) == 0:
+            slots.setdefault(k, []).append(i["name"])
+        if cam and not cam.get("ortho"):
+            A = js["assets"][i["key"]]
+            c = (i["x"], i["y"], i["z"] + 0.5 * A["H"] * i["sz"])
+            px = project(cam, c, W, H)
+            if px and 0 <= px[0] < W and 0 <= px[1] < H and dil[int(px[1]), int(px[0])]:
+                vis[k] = vis.get(k, 0) + 1
+    im = Image.fromarray(img)
+    d = ImageDraw.Draw(im)
+    d.rectangle((14, 12, W - 14, 168), fill=(6, 12, 30))
+    d.text((26, 18), "③ 差分 = 置き換えた物（黄）・框 %s・資産 %d 個 / 置き場 %d" % (fr, len(inst), sum(len(v) for v in slots.values())),
+           fill=(255, 255, 255), font=font(28))
+    items = ["%s %d（置き場 %d・この框に写る %d）" % (KIND_JA.get(k, k), tot[k], len(slots[k]), vis.get(k, 0)) for k in sorted(tot)]
+    half = (len(items) + 1) // 2
+    d.text((26, 62), "・".join(items[:half]), fill=(255, 230, 120), font=font(22))
+    d.text((26, 96), "・".join(items[half:]), fill=(255, 230, 120), font=font(22))
+    d.text((26, 130), "黄 = 資産の画素（xgear.CCKitMark ASSET）%.1f%% の画面・それ以外は後の見えを暗くした下地と稜線（形は設計のまま = 走れる面・当たりは前後で差 0）"
+           % (100.0 * mk.mean()), fill=(200, 210, 235), font=font(20))
+    if not inst:
+        d.text((W // 2 - 280, H // 2 - 60), "変化なし", fill=(255, 255, 255), font=font(96))
+    return im, {"total": tot, "slots": {k: len(v) for k, v in slots.items()}, "visible": vis, "mask_frac": float(mk.mean())}
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -148,6 +228,9 @@ def main():
     ap.add_argument("--geom-diff", default="", help="tools/look/la_geomdiff.py の json（形の差の真実源 = 設計の頂点）。🔴 無いと画素の集合で比べる = 隠れていた物が見えたのも数える")
     ap.add_argument("--drive", default=",".join(CFG["cc"]["drive"]), help="走行の框（主要 4 点）の前後 → _5_drive_before_after.jpg（空 = 作らない）")
     ap.add_argument("--json", default="")
+    # 🔴 C-2N-D: ③ を「置き換えた物 = 黄・件数」にする（Ric の作法）。後のランの印 ASSET の枚（xgear.CCKitMark ASSET）+ 建材の JSON（置く物の一覧）
+    ap.add_argument("--replaced", default="", help="後のランの印 ASSET の枚の接尾（例 B8）= 置き換えた物を黄で塗り・種類ごとに数える")
+    ap.add_argument("--build-json", default="", help="建材の JSON（instances = 置く物）= --replaced の件数の元")
     a = ap.parse_args()
     bs = dict(kv.split("=") for kv in a.before_sfx.split(","))
     as_ = dict(kv.split("=") for kv in a.after_sfx.split(","))
@@ -218,6 +301,8 @@ def main():
     d.text((26, 106), detail[:90], fill=(200, 210, 235), font=font(22))
     if n_all == 0:
         d.text((W // 2 - 280, H // 2 - 60), "変化なし", fill=(255, 255, 255), font=fb)
+    if a.replaced:
+        im3, out["replaced"] = replaced_diff(a, fr, as_, e_a)
     p3 = a.out + "_3_diff.jpg"
     im3.save(p3, quality=92)
     out["diff"] = {"added": added, "removed": removed, "moved": [[c, u] for c, u in moved]}
