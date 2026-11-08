@@ -34,9 +34,11 @@ TAGS_FILE = os.path.join(REPO, "data", "guard_tags_cc.txt")
 # CC のマップに居てよい XGear* のアクタ（これ以外は ③ の持ち込み）
 CC_CLASSES = {"XGearCCGameMode", "XGearCCPawn", "XGearCCHUD", "XGearShell"}
 # CC のランが出してよいタグ（CC 自身 + 全モード共通の計器・シェル・世界の見え）
+#   🔴 L-A（2026-11-08）: [LA]・[LA-*] = 参照動画の見えの層（docs/80 = 全モード共通の世界の見え = LOOK- と同じ類）。PRISMFALL の規則のタグではない
+#      （足す前のゲートで ❌「許可表の外のタグ: LA×1, LA-C168×1, LA-MAT×1, LA-SKY×1, LA-TRAIL×…」= 新盤面の全段の 1 本目）
 CC_TAGS_EXACT = {"CC", "CLASS-CENSUS", "SPIN-CHK", "SMOKE", "SHELL", "STAGE-LIST", "STAGE-SELECT", "PRAC-STAGE",
-                 "PRAC-LIGHT", "PRACTICE", "HUD-PX", "VFX", "PLATFORM", "SETTINGS"}
-CC_TAGS_PREFIX = ("CC-", "LOOK-", "PERF", "VIS-")
+                 "PRAC-LIGHT", "PRACTICE", "HUD-PX", "VFX", "PLATFORM", "SETTINGS", "LA"}
+CC_TAGS_PREFIX = ("CC-", "LOOK-", "PERF", "VIS-", "LA-")
 # [SHOT] は 2 つの意味を持つ: 計測のハーネスの自動スクリーンショット（全モード共通）と、PRISMFALL のショット（弾）。中身で分ける
 SHOT_HARNESS = re.compile(r"\[SHOT\] (armed|t=)")
 
