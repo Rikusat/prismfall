@@ -12,7 +12,7 @@
 >   切り替え = `xgear.CCKitAsset`（1 柱 / 2 門 / 4 橋脚 / 8 遮蔽 / 16 岩・既定 31・0 = 仮の形）・苔 = `xgear.CCKitMoss`・射線 = `xgear.CCSight`・框を足す = `xgear.CCFrameExtra`（配置ファイルは変えない）。見えの規則は 1 か所 = `ShowKitActor`（CCScenery・CCKitParts・CCKitAsset を合わせて見る）。
 > **守った物**: 走れる面・当たりの類の頂点の差 0 / 配置ファイル バイト一致（`tools/c2n/kit/cc_slot_check.py`・陰性対照 3 つ ❌）/ 射線の署名が資産 ↔ 仮の形で同じ / 到達時間と坂の周回の値が L-A と同じ。
 > **ゲート**（1600 × 900・1 段 = 1 ジョブ・前景）: 新盤面 全段 n=3 ✅ 8/8・短い n=20 ✅（最小 84 fps）/ 盤面 A 全段 n=3 ✅ 11/11・短い n=20 ✅（最小 85 / 102 fps）/ PRISMFALL n=22 = 10 ✅ + EVO 絶対規則 ❌（Ric の未コミットの evo_models = 前と同じ形・最小 64 fps）。🔴 画素の基準は登録し直していない（Ric の合格の後）= 値の記録だけ（REPORT §4）。
->   性能 = 資産 ↔ 仮の形 +0.2ms（最小 87 fps）。L-A より全体に遅いのは資産の無い盤面と PRISMFALL でも同じ向き = 機械の負荷の見込み（C-175）。
+>   性能 = 資産 ↔ 仮の形 +0.2ms（最小 87 fps）。L-A より全体に遅いのは、変えていない PRISMFALL でも同じ向き（中央 78 → 71）= 機械の負荷の見込み（対照は 1 つ・C-175）。
 > **次の着手点** = ① Ric の判定（RUNBOOK K1〜K7）② 資産の出し直しの判断（台帳 C-169 橋脚 / C-170 遮蔽の面 = R-3 / C-171 門 / C-172 縁の岩 / C-177 白い線）③ Ric の合格の後に画素の基準を登録し直す ④ 台帳 C-160〜C-167 の裁定。
 > ───── ひとつ前（L-A）─────
 > 🔴 **現在地（2026-11-07 / L-A = 参照動画の見えの一斉適用 = docs/80 + Ric 裁定「夕暮れ」= docs/80 §13.5）**: 報告 = **`REPORT_LA.txt`**（先頭 = L-0 の差の表と書き出しの枚）・Ric が見るもの = **RUNBOOK J1〜J10**・図 = `assets/preview/CC/LA_1〜5_*.jpg`・`assets/preview/F1/LA_PF_drive_before_after.jpg`。
