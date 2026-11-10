@@ -27,6 +27,7 @@ import design_default as D  # noqa: E402
 import fix2_cams as FX  # noqa: E402
 import c2nb_route as RT  # noqa: E402
 import crystal_gen as CG  # noqa: E402
+import cc_proc as CP  # noqa: E402
 
 G = K.G
 
@@ -86,8 +87,17 @@ MATS["MARK2"] = dict(MATS["MARK"])
 #   UE の材の式（tools/ue/18 = tools/cc_kit_texstats.py と同じ式）: 苔の重み w = saturate((R − B − t0) / (t1 − t0))（線形）→
 #   目標 = 色相を base（低彩度の黄土・オリーブ）へ・輝度はテクスチャのまま → 灰へ sat 倍寄せ → 明るさ × val → lerp(元, 目標, w)。
 #   資産は出し直さない（材で落とす）。値は確認部屋の框で決める（xgear.CCKitMoss で同じランの A/B）
-MATS["MOSS"] = {"base": [0.22, 0.20, 0.10], "sat": 0.6, "val": 0.8, "t0": 0.03, "t1": 0.12, "glow": None,
+# 🔴 C-2N-E（C-176・Ric 既定「苔 = 黄土〜茶に寄せる」）: 目標の色 0.22, 0.20, 0.10 → 0.18, 0.24, 0.05（同じランの A/B = 框の中の苔の色相 42° → 63°・彩度 13.9 → 13.1 = 低いまま・
+#   赤に見える画素 0.02% = 合格した水準 0.25% の内。候補 4 つ = 0.20,0.22,0.06 / 0.18,0.24,0.05 / 0.22,0.26,0.05 / 0.24,0.20,0.06 = REPORT_C2NE §3）
+MATS["MOSS"] = {"base": [0.18, 0.24, 0.05], "sat": 0.6, "val": 0.8, "t0": 0.03, "t1": 0.12, "glow": None,
                 "words": "low-saturation olive and ochre moss (rim rock assets; toned in engine, not re-ordered)"}
+# 🔴 C-2N-E: 手続き生成の幾何の部品の暗い金属の縁（発注の言葉 "thin dark gunmetal edge trims / bands"）/ 遺跡の資産 / 遠景の巨大構造の資産 = 材の表の行を足した（表は 1 つ）
+MATS["GUNMETAL"] = {"base": [0.052, 0.058, 0.078], "rough": 0.42, "metal": 0.85, "glow": None,
+                    "words": "thin dark gunmetal edge trims / bands (procedural cover edges, pylon and pier bands, gate bands, fence coping)"}
+MATS["RUIN"] = {"base": [0.42, 0.40, 0.47], "rough": 0.75, "metal": 0.0, "glow": None,
+                "words": "weathered pale grey-violet stone ruins (rim ruins, rails, debris assets; toned by the table)"}
+MATS["FAR_STRUCT"] = {"base": [0.40, 0.38, 0.44], "rough": 0.70, "metal": 0.15, "glow": None,
+                      "words": "colossal far megastructure (distant, hazy; asset tinted by the table)"}
 # 試しの描画だけの上書き（環境変数）。決めた値は上の表に書く（表は 1 つ）
 for _k, _env in (("CORE", "C2NB_CORE"),):
     for _f in ("base", "emis"):
@@ -362,7 +372,9 @@ def rim_crys(B, R, n, offset, h, n_per, seed, z=0.0, skip_axes=(), sym="xy"):
             rng3 = G.Rng(s_eff * 31 + 7)
             n_sides = int(rng3.r(5.0, 8.99))
             pr = 0.30 * hh + 2.0      # 🔴 7 回目: 0.17 × hh + 1.5 は細く、群れが頂の小さな房に縮んで「燭台」に見えた（再点検 N1）= 太くして群れの広がりを残す
-            B.pillar("rim_base", x, y, pr, z + 0.4 + 50.0, z=-50.0, sides=n_sides, tip=0.0, mat="ROCK", mirror=False, solid=False)
+            # 🔴 C-2N-E: 台の柱 = 縁の岩の仮の形（手続き生成の見え）へ（崖の資産のときは隠す = 崖の頂に載る = C-173）。位置と形は前のまま（[C2NC-FLOAT] は同じ）
+            with B.slot("rim_rock", mode="render", record=False):
+                B.pillar("rim_base", x, y, pr, z + 0.4 + 50.0, z=-50.0, sides=n_sides, tip=0.0, mat="ROCK", mirror=False, solid=False)
             reach_r = max(1.0, pr * math.cos(math.pi / n_sides) - 0.4)
             roots = []
 
@@ -371,6 +383,9 @@ def rim_crys(B, R, n, offset, h, n_per, seed, z=0.0, skip_axes=(), sym="xy"):
             t_, desc = CG.mirrored_place(B.M["CRYSTAL"], build, x, y)
             B.crys_shapes.append({"kind": "rim", "x": x, "y": y, "z": z, "seed": s_eff, "mirror_y": False, "desc": desc,
                                   "roots": [(x + px, y + py, r0) for px, py, r0 in roots]})
+            # 🔴 C-2N-E: 崖の資産の錨（cc_slots が崖をこの結晶の群れの下に置く）。根元の実物 = 結晶の根元の x, y, r0（崖の頂の面をこの点で確かめる）
+            B.add_slot("rim_anchor", None, x, y, z + 0.4, 0.0, 2.0 * pr, 2.0 * pr, 0.0, reach=reach_r, seed=s_eff, cluster_z=z,
+                       roots=[(x + px, y + py, r0) for px, py, r0 in roots])
             out.append((x, y))
     return out
 
@@ -463,20 +478,32 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
     # ---------------- 遮蔽（高さ 1.8m）と胸壁。広場の遮蔽 8 = 制圧エリアの縁 + 10m（口の軸の上 = 坂から制圧エリアへの直線の見通しを切る）
     # 🔴 C-2N-C: 環の中（r 44）・口と口の間（207.5° / 252.5° を xy で写す = 8 基）。口の軸の上に置くと坂の出口を塞ぐ
     # 🔴 C-2N-D: 遮蔽 = 置く物（資産 CC_COVER_LOW_10 / _06）。当たりは設計の箱のまま（COVER の類に書く = 前と同じ頂点）・見えだけ資産へ（資産の箱 = 当たりの箱）
-    with B.slot("cover", key="CC_COVER_LOW_10"):
-        for ang in (207.5, 252.5):
-            x, y = th(r_cov, ang)
-            B.box("plaza_cov", x, y, 10, 2, 1.8, ang + 90, Z_ARENA, "COVER", sym="xy")
-        B.box("lane_cov1", 0, -146, 10, 2, 1.8, 0, zr, "COVER", sym="y")
-        z_cov2 = zr + (Z_ARENA - zr) * (92 - 78) / 44.0
-        B.box("lane_cov2", 0, -78, 10, 2, 1.8, 0, z_cov2, "COVER", sym="y")
+    # 🔴 C-2N-E（Ric 裁定）: 遮蔽の見え = 手続き生成へ戻す（資産は当たりと合わない = 見えない当たり）。当たり = 設計の箱のまま（COVER の頂点は前と同じ）・
+    #   見え = 箱と同じ寸法の面取りの箱（石 + ガンメタの縁 + 上の縁の白い線 = 発注の言葉・cc_proc.chamfered_box）。資産 CC_COVER_LOW_* は xgear.CCKitAsset のビット 8 で戻せる
+    cov_list = []
+    for ang in (207.5, 252.5):
+        x, y = th(r_cov, ang)
+        cov_list.append(("plaza_cov", x, y, 10.0, 2.0, 1.8, ang + 90, Z_ARENA, "xy", 0.0))
+    cov_list.append(("lane_cov1", 0, -146, 10.0, 2.0, 1.8, 0, zr, "y", 0.0))
+    z_cov2 = zr + (Z_ARENA - zr) * (92 - 78) / 44.0
+    cov_list.append(("lane_cov2", 0, -78, 10.0, 2.0, 1.8, 0, z_cov2, "y", 0.35))       # 坂の上 = 低い側の床との隙間を見えだけ下へ伸ばして隠す
+    with B.slot("cover", key="CC_COVER_LOW_10", mode="collide_only"):
+        for nm_, x_, y_, L_, T_, h_, yw_, z_, sym_, _sk in cov_list:
+            B.box(nm_, x_, y_, L_, T_, h_, yw_, z_, "COVER", sym=sym_)
+    with B.slot("cover", mode="render", record=False):
+        for _nm, x_, y_, L_, T_, h_, yw_, z_, sym_, sk_ in cov_list:
+            CP.chamfered_box(B, x_, y_, L_, T_, h_, yw_, z_, "COVER", "GUNMETAL", "GLOW_W", skirt=sk_, sym=sym_)
     # 🔴 サブ拠点の遮蔽（CC の連絡 ②）: C-2N = 長さ 10m を x −95（東西の口の坂の付け根の 3m 手前）= 遮蔽の端（|y| 5）と坂の口の縁（|y| 8）の間 3.0m（船幅 2m）。
     #    → 長さ 6m（CC_COVER_LOW_06）を x −98 へ = 横の隙間 5.0m・遮蔽の東の面から坂の口まで 5m（c2nb_numbers.md ②b）
-    with B.slot("cover", key="CC_COVER_LOW_06"):
-        B.box("sub_cov", SUB_COV[0], 0, SUB_COV[1], 2, 1.8, 90, zj, "COVER", sym="x")
-        fa = D.FA_SAT + (D.FA_BASE - D.FA_SAT) * 0.35
-        fx, fy = D.arcpt(D.FR - 3.5, fa)
-        B.box("flank_cov", fx, fy, 6, 2, 1.8, fa, zr, "COVER", sym="xy")
+    fa = D.FA_SAT + (D.FA_BASE - D.FA_SAT) * 0.35
+    fx, fy = D.arcpt(D.FR - 3.5, fa)
+    cov_list_6 = [("sub_cov", SUB_COV[0], 0.0, SUB_COV[1], 2.0, 1.8, 90.0, zj, "x"), ("flank_cov", fx, fy, 6.0, 2.0, 1.8, fa, zr, "xy")]
+    with B.slot("cover", key="CC_COVER_LOW_06", mode="collide_only"):
+        for nm_, x_, y_, L_, T_, h_, yw_, z_, sym_ in cov_list_6:
+            B.box(nm_, x_, y_, L_, T_, h_, yw_, z_, "COVER", sym=sym_)
+    with B.slot("cover", mode="render", record=False):
+        for _nm, x_, y_, L_, T_, h_, yw_, z_, sym_ in cov_list_6:
+            CP.chamfered_box(B, x_, y_, L_, T_, h_, yw_, z_, "COVER", "GUNMETAL", "GLOW_W", sym=sym_)
     # 🔴 胸壁（CC の連絡 ①）= 空洞の上の区間だけ（parapet_range）
     pa0, pa1, n_par, L_par, par_frac = parapet_range(B)
     B.arc_boxes("parapet", D.FC[0], D.FC[1], D.FR + 7.75, pa0, pa1, n_par, L_par, 1.5, 1.8, z=zr, mat="WALL", sym="xy")
@@ -504,6 +531,19 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
         # 🔴 C-2N-D: ハローの橋脚 16 = 置く物（CC_AQUEDUCT_PIER_01・資産の箱 = 仮の形の箱 3 × 3 × 24）。PIER は当たりでない類 = 仮の形は PIER から取り出す
         with B.slot("halo_pier", key="CC_AQUEDUCT_PIER_01"):
             D.arc_piers(B, "halo_pier", 0, 0, 78, a0, a1, 14, 3, 3, 10.0, Z_TER)
+    # 🔴 C-2N-E: 橋脚 = 手続き生成へ（箱 PX_HALO_PIER_PIER = 3 × 3 × 24 = 発注の比率 1:1:8 のまま）+ 細部（横の目地・頭の張り出し・アーチの起点）を足す。資産は xgear.CCKitAsset のビット 4 で戻せる
+    with B.slot("halo_pier", mode="render", record=False):
+        for s_ in [q_ for q_ in B.slots if q_["kind"] == "halo_pier"]:
+            CP.pier_details(B, s_)
+    # 🔴 C-2N-E: 柵の資産の置き場 = 機体が届かない水道橋の床の縁（走れない・z 12）。資産は「飾り」（Ric 裁定: 機体が触れる縁は見えない当たり 0% を満たせない）
+    for k, (a0, a1) in enumerate(D.HALO_ARCS):
+        arc_len = math.radians(a1 - a0)
+        for side, rr in (("in", 75.45), ("out", 80.55)):
+            n_ = max(1, int((rr * arc_len) // 5.2))
+            for j in range(n_):
+                a_ = a0 + (a1 - a0) * (j + 0.5) / n_
+                x_, y_ = th(rr, a_)
+                B.add_slot("rail", None, x_, y_, 12.0, (a_ + 90.0) % 360.0, 5.0, 0.7, 1.5, arc=k, side=side)
     pylons_sw = []
     for ang, w in D.SPOKES:
         half = math.degrees((w / 2 + 3) / 78.0)
@@ -512,8 +552,11 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
             # 🔴 C-2N-D: 口の柱 16 = 置く物（CC_GATE_PYLON_01・発注 4 × 4 × 18）。当たり = 手続きの柱（TRIM・前と同じ頂点）。
             #   資産の頂 = 手続きの柱の頂（14m）= 冠の結晶（z 10.8）を動かさない・合格した見えの輪郭の高さを変えない → 資産の底 −4m。
             #   その下（−14〜−4m）= 手続きの石の台 4 × 4（資産のときだけ見える = 発注の「下の台は手続き生成の石柱」）
-            with B.slot("pylon", key="CC_GATE_PYLON_01", record=False):
+            # 🔴 C-2N-E: 柱の見え = 手続き生成へ（発注の比率 1:1:4.5 = 4 × 4 × 18m のオベリスク・台 + 細る軸 + 平らな頂 + ガンメタの帯 = cc_proc.pylon_visual）。当たり = 前の柱のまま（collide_only = TRIM の頂点は同じ）。資産は xgear.CCKitAsset のビット 1 で戻せる
+            with B.slot("pylon", mode="collide_only", record=False):
                 B.pillar("pylon", x, y, 2.0, 14 - Z_TER, z=Z_TER, sides=4, tip=0.12, mat="TRIM", mirror=False)
+            with B.slot("pylon", mode="render", record=False):
+                CP.pylon_visual(B, x, y)
             ya = math.degrees(math.atan2(y, x)) % 360.0     # 柱の面をコアへ向ける（放射の向き）
             with B.slot("pylon", mode="asset_extra", record=False):
                 B.box("pylon_base", x, y, 4.0, 4.0, -4.0 - Z_TER, ya, Z_TER, "TRIM", mirror=False, solid=False)
@@ -547,9 +590,9 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
     with B.slot("rim_gate", mode="collide_only", record=False):
         B.box("rim_gate_tower", -237.0, 11.5, 8.0, 7.0, 44.0, 0.0, -20.0, "TRIM", mirror=False, solid=False, sym="xy")
         B.box("rim_gate_arch", -237.0, 0.0, 8.0, 30.0, 4.0, 0.0, 20.0, "TRIM", mirror=False, solid=False, sym="x")
+    # 🔴 C-2N-E: 門の見え（手続き生成）= 発注の言葉「塔 2 本 + 尖ったアーチ」（cc_proc.rim_gate_visual）。当たりの箱を内に含む。資産 = xgear.CCKitAsset のビット 2（既定 0 = 手続き生成・Ric が確認部屋で選ぶ）
     with B.slot("rim_gate", mode="render", record=False):
-        B.box("rim_gate_tower", -237.0, 11.5, 8.0, 7.0, 44.0, 0.0, -20.0, "TRIM", mirror=False, solid=False, sym="xy")
-        B.box("rim_gate_arch", -237.0, 0.0, 8.0, 30.0, 4.0, 0.0, 20.0, "TRIM", mirror=False, solid=False, sym="x")
+        CP.rim_gate_visual(B, -237.0, stone="TRIM", trim="GUNMETAL", sym="x")
     with B.slot("rim_gate", mode="asset_extra", record=False):
         B.box("rim_gate_foot", -237.0, 11.5, 8.0, 7.0, 20.0, 0.0, -20.0, "TRIM", mirror=False, solid=False, sym="xy")
     B.add_slot("rim_gate", "CC_RIM_GATE_01", -237.0, 0.0, 0.0, 90.0, 30.0, 8.0, 24.0, sym="x")
@@ -595,6 +638,14 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
     B.rim_ring(226, 20, (45, 105), (-8, 14), (20, 36), (16, 28), Z_CLOUD, seed=22, tiers=2, mat="ROCK", sym="xy", slot="rim_rock")
     B.rim_ring(226, 16, (200, 700), (-10, 30), (10, 20), (8, 16), Z_CLOUD, seed=24, tiers=1, mat="ROCK", sym="xy", slot="rim_rock")
     B.rim_out = rim_crys(B, 226, 32, (20, 70), (14, 26), (5, 8), seed=23, z=4.0, skip_axes=(0, 90, 180, 270), sym="xy")
+    # 🔴 C-2N-E: 縁の崖・岩の配置の材料（cc_slots.resolve が読む）= 台地の半径・滝の角（滝の前に岩を置かない）
+    B.rim_meta = {"plateau_r": 226.0, "falls_deg": [15.0, 45.0, 75.0, 105.0, 135.0, 165.0], "rim_rocks": 44}
+    # 🔴 C-2N-E: 遠景の巨大構造 CC_GIANT_MACHINE_01（候補・Ric が選ぶ = 既定 OFF）= 方位 120° / 240°・3.5km（発注の R12）。
+    #   発注の比率 1.7 : 0.45 : 1 に対し資産は 0.775 : 0.272 : 1（縦長）= 形は変えず高さ 900m に合わせる（幅 ≒ 700m）。リングの面を盤面へ向ける
+    for az_ in (120.0, 240.0):
+        ca_, sa_ = math.cos(math.radians(az_)), math.sin(math.radians(az_))
+        yaw_ = math.degrees(math.atan2(-ca_, sa_))    # 資産の奥行きの軸（glTF の Z = 局所の v）を盤面へ向ける
+        B.add_slot("giant", "CC_GIANT_MACHINE_01", 3500.0 * ca_, 3500.0 * sa_, -120.0, yaw_, 0.0, 0.0, 900.0, az=az_)
     B.far_info = {
         "R1": D.far_massifs(B, "R1", 1600, 2200, -120, 70, 190, 720, 14, 31, "RIDGE1", D.R1_NOTCH, D.R1_SCALE, 4.0, 9.0),
         "R2": D.far_massifs(B, "R2", 2800, 3600, -150, 200, 380, 540, 10, 32, "RIDGE2", D.R2_NOTCH, D.R2_SCALE, 3.0, 8.0),

@@ -186,9 +186,10 @@ static FAutoConsoleVariableRef CVarXGearCCKitParts(TEXT("xgear.CCKitParts"), GXG
 	TEXT("CC 新盤面の部品（C-2N-B）: -1 = 全部（既定）/ ビットの和 1 = 結晶の群生 / 2 = 水道橋・橋脚・口の柱 / 4 = コア（炉座・結晶・RELIC・制圧の光）/ 8 = 盤面（床・道・闘技場の床・遮蔽・胸壁・拠点）。見えだけを切る（当たりは残る）。盤面の外は xgear.CCScenery・光は xgear.CCKit*"));
 // 🔴 C-2N-D（ディレクター裁定 2026-11-08）: 盤面の資産（Ric 配置の 9 体）↔ 手続き生成の仮の形 を種類ごとに切り替える（戻せる）。
 //   ビット = 18 が置いた物のタグ CCK_SLOTBIT_<n>（build.json の slot_kinds = tools/c2n/kit/cc_slots.py の KINDS）。当たりはどちらでも同じ（設計の箱・柱）
-static int32 GXGearCCKitAsset = 31;
+static int32 GXGearCCKitAsset = -1;
 static FAutoConsoleVariableRef CVarXGearCCKitAsset(TEXT("xgear.CCKitAsset"), GXGearCCKitAsset,
-	TEXT("C-2N-D: 盤面の資産のビット（立っている = 資産・切る = 手続き生成の仮の形）= 1 口の柱 / 2 外環の門 / 4 ハローの橋脚 / 8 遮蔽 / 16 縁の岩場。既定 31 = 全部資産・0 = 全部仮の形。当たりは変わらない"));
+	TEXT("C-2N-D/E: 盤面の資産のビット（立っている = 資産・切る = 手続き生成）= 1 口の柱 / 2 外環の門 / 4 ハローの橋脚 / 8 遮蔽 / 16 縁（崖と岩）/ 32 遺跡 / 64 柵の飾り / 128 小物 / 256 遠景の巨大構造 / 512 外環の柵の見え（壁）/ 1024 ほかの縁の柵の見え（壁）/ 2048 外環の柵の見え（手すり）。"
+	     "既定 -1 = 建てた時の既定（tools/c2n/kit/cc_slots.py の KINDS = 16+32+64+128+2048 = 2288）・31 = 旧の全部資産・0 = 全部手続き生成。当たりは変わらない"));
 static FString GXGearCCKitMoss;
 static FAutoConsoleVariableRef CVarXGearCCKitMoss(TEXT("xgear.CCKitMoss"), GXGearCCKitMoss,
 	TEXT("C-2N-D: 縁の岩の苔の強さ \"sat:val[:mix[:tint]]\"（, でも可・mix 0 = 苔を落とさない・tint 0 = 岩を資産の色のまま = 前）（彩度の残り・明るさの倍率・落とす量 0〜1 = 0 は資産の苔のまま。空 = 材の表の MOSS = 18 が MPC に書いた既定）= 同じランの A/B"));
@@ -918,15 +919,18 @@ bool AXGearCCGameMode::ShowKitActor(const AActor* A) const
 		if (A->Tags.Contains(FName(PartTags[b])) && !((GXGearCCKitParts < 0) || ((GXGearCCKitParts >> b) & 1))) { return false; }
 	}
 	if (A->Tags.Contains(FName(TEXT("CCK_COLLIDE_ONLY")))) { return false; }   // 当たりだけの類（見えは仮の形か資産が持つ）
-	int32 Bit = 0;
+	int32 Bit = 0, DefMask = -1;
 	for (const FName& T : A->Tags)
 	{
 		const FString TS = T.ToString();
-		if (TS.StartsWith(TEXT("CCK_SLOTBIT_"))) { Bit = FCString::Atoi(*TS.RightChop(12)); break; }
+		if (TS.StartsWith(TEXT("CCK_SLOTBIT_"))) { Bit = FCString::Atoi(*TS.RightChop(12)); }
+		else if (TS.StartsWith(TEXT("CCK_DEFMASK_"))) { DefMask = FCString::Atoi(*TS.RightChop(12)); }
 	}
 	if (Bit > 0)
 	{
-		const bool bAsset = (GXGearCCKitAsset & Bit) != 0;
+		// 🔴 C-2N-E: 既定 −1 = 18 がタグへ焼いた既定のビット（真実源 = cc_slots.KINDS・値は建てた時の build.json）。タグが無い古いアクタは 31 と同じ
+		const int32 Mask = (GXGearCCKitAsset >= 0) ? GXGearCCKitAsset : (DefMask >= 0 ? DefMask : 31);
+		const bool bAsset = (Mask & Bit) != 0;
 		if (A->Tags.Contains(FName(TEXT("CCK_ASSET"))) || A->Tags.Contains(FName(TEXT("CCK_PXA")))) { return bAsset; }
 		if (A->Tags.Contains(FName(TEXT("CCK_PX")))) { return !bAsset; }
 	}
@@ -1466,6 +1470,16 @@ void AXGearCCGameMode::ApplyKitLook()
 				if (MP.Num() >= 2) { MS = FCString::Atof(*MP[0]); MV = FCString::Atof(*MP[1]); }
 				if (MP.Num() >= 3) { MX = FCString::Atof(*MP[2]); }   // 3 つ目 = 落とす量（0 = 資産の苔のまま = 前）
 				if (MP.Num() >= 4) { RT = FCString::Atof(*MP[3]); }   // 4 つ目 = 岩を表の色相で塗る量（0 = 資産の色のまま = 前）
+				// 🔴 C-2N-E（C-176）: 5〜7 つ目 = 苔の目標の色（線形 r,g,b）= 色相を A/B で動かす（輝度で正規化して MossTint へ）。空 = 材の表 MOSS.base
+				FLinearColor TintNow = FLinearColor(-1.f, -1.f, -1.f, 1.f);
+				if (MP.Num() >= 7)
+				{
+					const float TR = FCString::Atof(*MP[4]), TG = FCString::Atof(*MP[5]), TB = FCString::Atof(*MP[6]);
+					const float TL = 0.2126f * TR + 0.7152f * TG + 0.0722f * TB;
+					if (TL > 1e-4f) { TintNow = FLinearColor(TR / TL, TG / TL, TB / TL, 1.f); }
+				}
+				if (TintNow.R >= 0.f) { KI->SetVectorParameterValue(FName(TEXT("MossTint")), TintNow); }
+				else if (const FCollectionVectorParameter* PV = KM->GetVectorParameterByName(FName(TEXT("MossTint")))) { KI->SetVectorParameterValue(FName(TEXT("MossTint")), PV->DefaultValue); }
 				if (MS >= 0.f) { KI->SetScalarParameterValue(FName(TEXT("MossSat")), MS); }
 				if (MV >= 0.f) { KI->SetScalarParameterValue(FName(TEXT("MossVal")), MV); }
 				if (MX >= 0.f) { KI->SetScalarParameterValue(FName(TEXT("MossMix")), MX); }

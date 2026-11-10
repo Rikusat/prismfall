@@ -131,7 +131,8 @@ def label(im, txt, sz=30):
     return im
 
 
-KIND_JA = {"pylon": "口の柱", "rim_gate": "外環の門", "halo_pier": "ハローの橋脚", "cover": "遮蔽", "rim_rock": "縁の岩"}
+KIND_JA = {"pylon": "口の柱", "rim_gate": "外環の門", "halo_pier": "ハローの橋脚", "cover": "遮蔽", "rim_rock": "縁の崖と岩",
+           "ruin": "遺跡", "rail": "柵の飾り", "debris": "小物", "giant": "巨大構造"}
 
 
 def mark_mask(path):
@@ -179,7 +180,15 @@ def replaced_diff(a, fr, as_, e_a):
     edge = mk ^ (np.asarray(Image.fromarray((mk * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3))) > 127)
     img[edge] = (255, 240, 120)
     js = json.load(open(a.build_json, encoding="utf-8"))
-    inst = js.get("instances") or []
+    inst_all = js.get("instances") or []
+    # 🔴 C-2N-E: 既定（xgear.CCKitAsset −1 = build.json の default_mask）で見える種類だけを数える = 既定で隠れている資産（手続き生成が既定の種類・候補）は別に書く
+    dmask = int(js.get("default_mask", -1))
+    kbit = {k: int(v["bit"]) for k, v in (js.get("slot_kinds") or {}).items()}
+    inst = [i for i in inst_all if dmask < 0 or (dmask & kbit.get(i["kind"], 0))]
+    hidden = {}
+    for i in inst_all:
+        if i not in inst:
+            hidden[i["kind"]] = hidden.get(i["kind"], 0) + 1
     cam = frame_cam(CFG["cc"]["layout"], fr)
     tot, vis, slots = {}, {}, {}
     dil = np.asarray(Image.fromarray((mk * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))) > 127
@@ -198,7 +207,7 @@ def replaced_diff(a, fr, as_, e_a):
     im = Image.fromarray(img)
     d = ImageDraw.Draw(im)
     d.rectangle((14, 12, W - 14, 168), fill=(6, 12, 30))
-    d.text((26, 18), "③ 差分 = 置き換えた物（黄）・框 %s・資産 %d 個 / 置き場 %d" % (fr, len(inst), sum(len(v) for v in slots.values())),
+    d.text((26, 18), "③ 差分 = 既定で見える資産（黄）・框 %s・%d 個 ｜ 既定で隠れている資産 %s" % (fr, len(inst), "・".join("%s %d" % (KIND_JA.get(k, k), n) for k, n in sorted(hidden.items())) or "なし"),
            fill=(255, 255, 255), font=font(28))
     items = ["%s %d（置き場 %d・この框に写る %d）" % (KIND_JA.get(k, k), tot[k], len(slots[k]), vis.get(k, 0)) for k in sorted(tot)]
     half = (len(items) + 1) // 2
@@ -208,7 +217,7 @@ def replaced_diff(a, fr, as_, e_a):
            % (100.0 * mk.mean()), fill=(200, 210, 235), font=font(20))
     if not inst:
         d.text((W // 2 - 280, H // 2 - 60), "変化なし", fill=(255, 255, 255), font=font(96))
-    return im, {"total": tot, "slots": {k: len(v) for k, v in slots.items()}, "visible": vis, "mask_frac": float(mk.mean())}
+    return im, {"total": tot, "slots": {k: len(v) for k, v in slots.items()}, "visible": vis, "mask_frac": float(mk.mean()), "hidden_by_default": hidden}
 
 
 def main():

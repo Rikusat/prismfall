@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "C-2N-D"
+VER = "C-2N-E"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -86,6 +86,13 @@ def ensure_mpc(emis_k, moss=None):
         q.set_editor_property("default_value", float(dv))
         ps.append(q)
     mpc.set_editor_property("scalar_parameters", ps)
+    # 🔴 C-2N-E（C-176）: 苔の目標の色（材の表 MOSS.base ÷ 輝度 = 実行時に C++ が書ける = xgear.CCKitMoss の 5〜7 番目の値で同じランの A/B）
+    v = unreal.CollectionVectorParameter()
+    v.set_editor_property("parameter_name", "MossTint")
+    base_m = mo.get("base") or [0.22, 0.20, 0.10]
+    lm = _lum(base_m)
+    v.set_editor_property("default_value", unreal.LinearColor(base_m[0] / lm, base_m[1] / lm, base_m[2] / lm, 1.0))
+    mpc.set_editor_property("vector_parameters", [v])
     eal.save_asset(path)
     return mpc
 
@@ -409,9 +416,11 @@ def make_asset_mat(name, texs, am, mpc, la):
         w = _mul(m, w, mix, -1080, -440)
         k_lum = _lum(base) / max(1e-4, _lum(ref))
         Y = _mul(m, _op(m, unreal.MaterialExpressionDotProduct, c, _k3(m, LUMW, -1700, -640), -1560, -620), _k1(m, k_lum, -1560, -680), -1440, -640)
-        t_ = mo.get("base") or [0.22, 0.20, 0.10]
-        tn_ = [v / max(1e-4, _lum(t_)) for v in t_]
-        tgt = _mul(m, Y, _k3(m, tn_, -1440, -720), -1320, -680)
+        # 🔴 C-2N-E（C-176）: 苔の目標の色 = 材の表 MOSS → MPC MossTint（実行時に xgear.CCKitMoss で動かせる = 同じランの A/B）
+        tv = _ex(m, unreal.MaterialExpressionCollectionParameter, -1560, -720)
+        tv.set_editor_property("collection", mpc)
+        tv.set_editor_property("parameter_name", "MossTint")
+        tgt = _mul(m, Y, _mask(m, tv, -1440, -720, rr=True, gg=True, bb=True), -1320, -680)
         sat = _ex(m, unreal.MaterialExpressionCollectionParameter, -1320, -780)
         sat.set_editor_property("collection", mpc)
         sat.set_editor_property("parameter_name", "MossSat")
@@ -437,9 +446,10 @@ def make_asset_mat(name, texs, am, mpc, la):
 
 def _slot_tags(js, kind, src, extra):
     bit = int(js["slot_kinds"][kind]["bit"])
-    grp = (js["classes"].get(src) or {}).get("tag", "CC_KIT_BOARD")
+    grp = js["slot_kinds"][kind].get("tag") or (js["classes"].get(src) or {}).get("tag", "CC_KIT_BOARD")
+    # 🔴 C-2N-E: CCK_DEFMASK_<n> = 既定（xgear.CCKitAsset −1）のときの種類のビットの和（真実源 = cc_slots.KINDS → build.json の default_mask）
     tags = [unreal.Name("CC_KIT"), unreal.Name(grp), unreal.Name("CCK_CLS_" + src), unreal.Name("CCK_SLOT_" + kind.upper()),
-            unreal.Name("CCK_SLOTBIT_%d" % bit)] + [unreal.Name(t) for t in extra]
+            unreal.Name("CCK_SLOTBIT_%d" % bit), unreal.Name("CCK_DEFMASK_%d" % int(js.get("default_mask", 0)))] + [unreal.Name(t) for t in extra]
     if grp.startswith("CC_SCN_"):
         tags.append(unreal.Name("CC_SCN"))
     return tags
@@ -459,7 +469,8 @@ def place_px(js, name, cls, c, m):
     try_props(smc, [("cast_shadow", bool(c["shadow"])), ("affect_distance_field_lighting", False)], cls)
     a.set_actor_enable_collision(False)
     a.set_editor_property("tags", _slot_tags(js, c["slot_kind"], src, ["CCK_" + c["px"]]))
-    a.set_actor_hidden_in_game(c["px"] == "PX")      # 既定 = 資産を見せる（xgear.CCKitAsset の既定 = 全ビット）
+    on = (int(js.get("default_mask", 0)) & int(js["slot_kinds"][c["slot_kind"]]["bit"])) != 0      # 既定でこの種類は資産 / 手続きの足し物を見せるか（🔴 真実源 = cc_slots.KINDS）
+    a.set_actor_hidden_in_game(on if c["px"] == "PX" else (not on))
     return a
 
 
@@ -518,6 +529,7 @@ def place_assets(js, name, mpc):
         a.set_actor_enable_collision(False)
         try_props(smc, [("cast_shadow", True), ("affect_distance_field_lighting", False)], f"A_{kind}")
         a.set_editor_property("tags", _slot_tags(js, kind, src, ["CCK_ASSET", "CCK_AKEY_" + key]))
+        a.set_actor_hidden_in_game(not ((int(js.get("default_mask", 0)) & int(js["slot_kinds"][kind]["bit"])) != 0))
         by_kind[kind] = by_kind.get(kind, 0) + 1
     out.update({"n": len(inst), "by_kind": by_kind, "keys": sorted(meshes), "axis": axis_log})
     unreal.log_warning(f"[CC-KITASSET] 置いた資産 {len(inst)}（{', '.join('%s %d' % kv for kv in sorted(by_kind.items()))}）・材 {len(mats)} 類 + L-A {out.get('la_mats', 0)} 類")
@@ -758,6 +770,9 @@ def build_one(js_path):
             make_mat(f"M_CCK_{name}_ST_{st.upper()}_{kind}", {"base": [0.0, 0.0, 0.0], "emis": v["emis"], "ek": ek, "rough": 1.0, "metal": 0.0}, mpc)
             n_state += 1
     rep["state_mats"] = n_state
+    # 🔴 C-2N-E: 本体の無い類（GUNMETAL・縁の岩を全部 PX へ出した ROCK）の材だけ作る = PX の元の類の材
+    for src_, c_ in (js.get("mat_only") or {}).items():
+        make_mat(f"M_CCK_{name}_{src_}", c_, mpc)
     gen = js["gen_dir"]
     n_mesh = n_col = n_tri = 0
     # 🔴 C-2N-D: 見えの仮の形（PX_ / PXA_）は元の類の材を使う = 元の類を先に作る（並びの最後へ回す）

@@ -1,16 +1,18 @@
 # -*- coding: utf-8 -*-
-"""C-2N-D: 置く物の一覧（設計の B.slots = 真実源）→ 資産のインスタンス（盤面の座標 m・向き・各軸の倍率）。export_ue が呼ぶ。
+"""C-2N-D / C-2N-E: 置く物の一覧（設計の B.slots = 真実源）→ 資産のインスタンス（盤面の座標 m・向き・各軸の倍率）。export_ue が呼ぶ。
 
   資産の寸法 = conform 済みの assets/ai_processed/cc_kit/<鍵>_ai.glb を測る（L = glTF の X・T = Z・H = Y・原点 = 底の中心）。
   UE の軸（18 が確かめる）: L → X・T → Y・H → Z（glTF (X, Y, Z) → UE (X, Z, Y)·100 = 印 MARKER の写像と同じ）。向き = 盤面の東から反時計回り（UE の yaw = −向き）。
+    → 局所の (u, v, h) の盤面の位置: (x + u·cosψ + v·sinψ, y + u·sinψ − v·cosψ, z + h)（ψ = 向き）
 
-  🔴 置き方（種類ごと）:
-    構造物（柱・門・橋脚・遮蔽）= 資産の箱を設計の箱へ**各軸で**合わせる（発注表の寸法へ拡大縮小 = Ric 指示）。比率が発注と違う物は名指しする（cc_kit_intake）。
-      遮蔽 = 資産の箱 = 当たりの箱（10 × 2 × 1.8 / 6 × 2 × 1.8）= 見た目 = 判定（R-3）
-    縁の岩（4 種）= 種類・向き・大きさを乱数で（同じ形の並びを出さない = 似た対の数で示す・C-2N-C の作法）:
-      - 水平 = 長い辺どうしを合わせる一様の倍率 × ゆらぎ ROCK_JITTER（ラン 1 で面積合わせは痩せて見えた）
-      - 縦 = 頂を設計の頂（z_top）に置き、底を雲海（設計の底 z_bot）まで伸ばす倍率 = 水平の倍率 × v（1 ≤ v ≤ ROCK_VCAP）。上限で止まった物 = 底が浮く（数と高さを出す）
-      - 陣営の公平: 青と赤の写し（y の鏡）は同じ種類・同じ大きさ・向きを鏡へ（−向き）/ 東と西の写し（x の鏡）は別々に引く（飾り = C-2N-C の作法）
+  🔴 置き方（種類ごと・Ric 裁定 2026-11-08・docs/78 §5b = 幾何 = CC の手続き / 有機 = 棚の資産）:
+    構造物（柱・門・橋脚・遮蔽）= 資産の箱を設計の箱へ各軸で合わせる（比率が発注と違う物は cc_kit_intake が名指し）。C-2N-E: 既定は手続き生成・資産は CFG（xgear.CCKitAsset）
+    縁（C-2N-E）: 🔴 積み石の塔（C-172）をやめた = 崖（CC_Cliff_01・02・03）を自然の比率で（雲海から平らな頂まで・伸ばさない）置く。
+      崖の錨 = 縁の結晶の点（rim_anchor）。結晶は位置を変えない（crystal_gen のまま）= 崖の頂の平らな部分に載るよう、崖の高さ（z）を結晶の根元の下の面で決める。
+      陣営の公平: 青と赤の写し（y の鏡）= 同じ崖・同じ大きさ・向きを鏡へ（−ψ）。東と西の写し（x の鏡）は別々に引く（飾り = C-2N-C の作法）。
+      岩（CC_RimRock_01〜08）: 崖の足元（縁の置き場 rim_ring の位置 = 雲海の上の岩）・台地の縁・崖の頂の岩 = 散らす。
+      遺跡・小物: 崖の頂（走れる面の外・遠景側）。柵の資産 = 届かない水道橋の床の縁の飾り（設計の rail の置き場）。遠景の巨大構造 = 候補（既定 OFF）。
+    🔴 形が合わない物を黙って伸ばさない: 崖は等倍で高さが決まる（雲海 〜 頂 = 倍率が決まる）= 足跡の幅も等倍で決まる。
 """
 import hashlib
 import io
@@ -18,24 +20,61 @@ import math
 import os
 import random
 import sys
+import zlib
 
 KIT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(KIT)))
 sys.path.insert(0, os.path.join(REPO, "tools"))
 import cc_kit_intake as KI  # noqa: E402
 
-# 種類 → (xgear.CCKitAsset のビット, 元の類 = 材の表の行・群れ)
-KINDS = {"pylon": (1, "TRIM"), "rim_gate": (2, "TRIM"), "halo_pier": (4, "PIER"), "cover": (8, "COVER"), "rim_rock": (16, "ROCK")}
-ROCK_VCAP = 1.6                   # 縁の岩の縦の伸ばしの上限（水平の倍率に対して）。🔴 ラン 1: 2.5 は細い尖塔の並びに見えた（手続きの台地の塊が消えて縁がまばら）→ 1.6 + 積む
-ROCK_JITTER = (0.90, 1.15)        # 水平の倍率のゆらぎ
+# 種類 → (xgear.CCKitAsset のビット, 元の類 = 材の表の行・群れ, 既定の見え = ビットが立つ)
+KINDS = {
+    "pylon": (1, "TRIM", False),
+    "rim_gate": (2, "TRIM", False),
+    "halo_pier": (4, "PIER", False),
+    "cover": (8, "COVER", False),
+    "rim_rock": (16, "ROCK", True),
+    "ruin": (32, "RUIN", True),
+    "rail": (64, "RUIN", True),
+    "debris": (128, "RUIN", True),
+    "giant": (256, "FAR_STRUCT", False),
+    # 🔴 C-2N-E: 外環の柵の見え = 2 案。既定 = 手すり（2048）。壁（512）は案: 機体が縁に背を向けるとカメラ（柵の当たりはカメラを止めない）が柵の外へ出て、
+    #    壁が機体を丸ごと隠した（e4 の xch・xci = 走行の框で実測）。壁は体積の数（機体の高さの帯で 0%）は満たす = REPORT_C2NE §1
+    "fence_outer": (512, "WALL", False),          # 外環の柵の見え = 壁（箱と同じ足跡・床 +1.2m）= 案
+    "fence_inner": (1024, "WALL", False),         # ほかの縁の柵の見え = 壁（既定 OFF = 見えない当たりのまま・名指し）
+    "fence_rail_outer": (2048, "WALL", True),     # 外環の柵の見え = 手すり（design_n1 §1.2 ⑥・柱 + 横桟 3 段・見通せる）= 既定
+}
+
+
+def default_mask():
+    """既定の xgear.CCKitAsset の値（🔴 単一の真実源 = KINDS。C++ の既定 −1 = これを建てた時のタグで読む）"""
+    return sum(v[0] for v in KINDS.values() if v[2])
+
+
+Z_CLOUD = -60.0
+Z_ROCK_BOTTOM = Z_CLOUD - 2.0        # 崖・岩の底（雲海の少し下）
 ROCK_SEED = 20261108
-SIM_YAW = 30.0                    # 似た対: 同じ種類・向きの差 < 30°・水平の大きさの比 < 15%
+SIM_YAW = 30.0
 SIM_SCALE = 0.15
-SIM_NEAR = 80.0                   # 並び（隣どうし）= 中心の距離 ≤ 80m
-ROCK_TRIES = 60                   # 似た隣を避けて引き直す回数の上限
-ROCK_STACK_MAX = 5                # 雲海まで届かない岩の下へ積む数の上限（頂の岩を含む）
-ROCK_STACK_WIDEN = (1.10, 1.30)   # 下の岩ほど広がる（崖の裾）
-ROCK_STACK_OVERLAP = 0.30         # 下の岩の頂を上の岩の高さの 30% だけ上の岩へ食い込ませる（継ぎ目を見せない）
+SIM_NEAR = 80.0                      # 岩の隣どうし
+SIM_NEAR_CLIFF = 200.0               # 崖（差し渡しが 60m 超）の隣どうし
+ROCK_TRIES = 60
+# ---------------- 古い「積み石」（C-2N-D・C-172 で Ric が却下）は環境変数で戻せる（docs/70 の作法 = 消さない）
+ROCK_VCAP = 1.6
+ROCK_JITTER = (0.90, 1.15)
+ROCK_STACK_MAX = 5
+ROCK_STACK_WIDEN = (1.10, 1.30)
+ROCK_STACK_OVERLAP = 0.30
+# ---------------- 崖の塊（C-2N-E）
+MASSIF_TRIES = 1500
+# 🔴 C-2N-E: 崖の主の種類 = 頂の平らな広さ（実測の格子 h ≥ 0.85 × hmax）が結晶の根元の円より広い物だけ:
+#    CC_CLIFF_01 = 頂の帯 42%・CC_CLIFF_03 = 12%（矩形の頂）/ 🔴 CC_CLIFF_02 = 頂の中が空洞（h ≥ 0.85 の面積 14% が外の縁だけ・中央の高さ 0.06）= 結晶を載せられない → 遠くの崖だけ
+MAIN_CLIFFS = ("CC_CLIFF_01", "CC_CLIFF_03")
+SHOULDER_CLIFFS = ("CC_CLIFF_01", "CC_CLIFF_03")
+PLATEAU_CLEAR = 234.0                # 崖の足跡の内の縁 ≥ この半径（台地 r 226 + 8m の雲海の隙間 = 崖が台地に触れない）
+TOP_FLAT = 0.86                      # 崖の足跡のうち「平らな頂」と見なす割合（結晶の根元が入る範囲）
+HMIN_FRAC = 0.74                     # 崖の頂の面の高さ ≥ これ × 資産の高さ = 頂の平らな部分
+ANCHOR_TOP_TOL = (-0.3, 2.5)         # 崖の面 − 結晶の台の頂（z 4.4）の許す幅（下 = 浮く / 上 = 埋まる）m
 
 
 def _sha(p):
@@ -48,7 +87,7 @@ def _sha(p):
 
 def assets(with_tex=True, moss=None):
     """conform 済みの資産を測る（置き場の一覧 = 登録簿から導く）。with_tex = 基本色のテクスチャの平均（線形）も。
-       moss = 材の表の MOSS（t0・t1）= 縁の岩の「石の平均」（苔の重み w で除いた平均 = 石を表の ROCK の色へ合わせる倍率の元）"""
+       moss = 材の表の MOSS（t0・t1）= 岩・崖の「石の平均」（苔の重み w で除いた平均 = 石を表の ROCK の色へ合わせる倍率の元）"""
     out = {}
     for r in KI.registry():
         p = os.path.join(KI.OUT_SUB, r["key"] + "_ai.glb")
@@ -59,7 +98,7 @@ def assets(with_tex=True, moss=None):
         a = {"group": r["group"], "file": os.path.relpath(p, REPO).replace(os.sep, "/"), "L": m["ext"][0], "T": m["ext"][2], "H": m["ext"][1],
              "tris": m["tris"], "sha": _sha(p)}
         if with_tex:
-            st = tex_stats(p, moss if r["group"] == "rock" else None)
+            st = tex_stats(p, moss if r["group"] in ("rock", "cliff") else None)
             a.update(st)
         out[r["key"]] = a
     return out
@@ -87,6 +126,84 @@ def tex_stats(path, moss=None, size=512):
     return out
 
 
+# ------------------------------------------------------------------ 資産の面の高さの地図（崖の頂に結晶を載せる = 実物の形で確かめる）
+_HM = {}
+
+
+def _grid(key):
+    """資産の上から見た高さ（glTF の Y）の格子。戻り = dict(xmin, zmin, dx, dz, H（h の 2 次元・面が無い所 −1）・hmax・frac（面の有る格子の割合）)"""
+    if key in _HM:
+        return _HM[key]
+    import numpy as np
+    p = os.path.join(KI.OUT_SUB, key + "_ai.glb")
+    js, bn, _ = KI.read_glb(p)
+    P, T = KI.geometry(js, bn)
+    pts = np.array(P)
+    xmin, xmax = float(pts[:, 0].min()), float(pts[:, 0].max())
+    zmin, zmax = float(pts[:, 2].min()), float(pts[:, 2].max())
+    nx = nz = 96
+    dx, dz = (xmax - xmin) / nx, (zmax - zmin) / nz
+    H = np.full((nz, nx), -1.0)
+    for a, b, c in T:
+        ax, ay, az = P[a]
+        bx, by, bz = P[b]
+        cx, cy, cz = P[c]
+        i0 = max(0, int(math.floor((min(ax, bx, cx) - xmin) / dx)))
+        i1 = min(nx - 1, int(math.floor((max(ax, bx, cx) - xmin) / dx)))
+        j0 = max(0, int(math.floor((min(az, bz, cz) - zmin) / dz)))
+        j1 = min(nz - 1, int(math.floor((max(az, bz, cz) - zmin) / dz)))
+        den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz)
+        if abs(den) < 1e-14:
+            continue
+        for j in range(j0, j1 + 1):
+            zp = zmin + (j + 0.5) * dz
+            for i in range(i0, i1 + 1):
+                xp = xmin + (i + 0.5) * dx
+                l1 = ((bz - cz) * (xp - cx) + (cx - bx) * (zp - cz)) / den
+                l2 = ((cz - az) * (xp - cx) + (ax - cx) * (zp - cz)) / den
+                l3 = 1.0 - l1 - l2
+                if l1 < -1e-6 or l2 < -1e-6 or l3 < -1e-6:
+                    continue
+                y = l1 * ay + l2 * by + l3 * cy
+                if y > H[j, i]:
+                    H[j, i] = y
+    g = {"xmin": xmin, "zmin": zmin, "dx": dx, "dz": dz, "nx": nx, "nz": nz, "H": H, "hmax": float(pts[:, 1].max()), "frac": float((H >= 0).mean())}
+    _HM[key] = g
+    return g
+
+
+def _h_at(g, u, v):
+    """局所 (u, v)（資産の単位）の面の高さ（−1 = 面が無い）。近傍 3 × 3 の最大（穴の縁の 1 格子のはずれを避ける）"""
+    i = int(math.floor((u - g["xmin"]) / g["dx"]))
+    j = int(math.floor((v - g["zmin"]) / g["dz"]))
+    best = -1.0
+    for jj in range(j - 1, j + 2):
+        for ii in range(i - 1, i + 2):
+            if 0 <= ii < g["nx"] and 0 <= jj < g["nz"]:
+                best = max(best, float(g["H"][jj, ii]))
+    return best
+
+
+def _local(px, py, cx, cy, yaw):
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    dx, dy = px - cx, py - cy
+    return dx * c + dy * s, dx * s - dy * c
+
+
+def _world(u, v, cx, cy, yaw):
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    return cx + u * c + v * s, cy + u * s - v * c
+
+
+def _corners(cx, cy, yaw, hl, ht):
+    return [_world(sg_u * hl, sg_v * ht, cx, cy, yaw) for sg_u, sg_v in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
+
+
+def _in_rect(px, py, cx, cy, yaw, hl, ht, margin=0.0):
+    u, v = _local(px, py, cx, cy, yaw)
+    return abs(u) <= hl + margin and abs(v) <= ht + margin
+
+
 def _ydiff(a, b):
     return abs(((a - b + 180.0) % 360.0) - 180.0)
 
@@ -100,8 +217,12 @@ def _dist(p, q):
     return math.hypot(p["x"] - q["x"], p["y"] - q["y"])
 
 
+def _near_limit(p):
+    return SIM_NEAR_CLIFF if p.get("role", "").startswith("cliff") else SIM_NEAR
+
+
 def pair_stats(inst, mirror_pairs=()):
-    """似た対（同じ種類・向きの差 < SIM_YAW・大きさの比 < SIM_SCALE）: 全体 / 並び（≤ SIM_NEAR）/ そのうち陣営の写し"""
+    """似た対（同じ種類・向きの差 < SIM_YAW・大きさの比 < SIM_SCALE）: 全体 / 並び（隣どうし = 岩 ≤ 80m・崖 ≤ 200m）/ そのうち陣営の写し"""
     mp = {tuple(sorted(p)) for p in mirror_pairs}
     allp = near = mir = 0
     for i in range(len(inst)):
@@ -109,11 +230,22 @@ def pair_stats(inst, mirror_pairs=()):
             if _similar(inst[i], inst[j]):
                 allp += 1
                 d = _dist(inst[i], inst[j])
-                if d <= SIM_NEAR:
+                if d <= _near_limit(inst[i]):
                     near += 1
                 if (inst[i]["name"], inst[j]["name"]) in mp or (inst[j]["name"], inst[i]["name"]) in mp:
                     mir += 1
     return {"all": allp, "near": near, "mirror": mir}
+
+
+def pairs_by_key(inst):
+    """種類ごとの似た対（資産の種類ごと = Ric の指示）"""
+    out = {}
+    keys = sorted({i["key"] for i in inst})
+    for k in keys:
+        L = [i for i in inst if i["key"] == k]
+        st = pair_stats(L)
+        out[k] = dict(st, n=len(L))
+    return out
 
 
 def procedural_rock_pairs(slots):
@@ -123,44 +255,430 @@ def procedural_rock_pairs(slots):
     return pair_stats(inst)
 
 
-def resolve(slots, A):
-    """slots（設計）+ A（資産の寸法）→ (インスタンス, 報告)。足りない資産は 🔴 で止める（黙ってプロキシにしない = docs/13 §16.5）"""
-    inst, rep = [], {"missing": [], "rock": {}}
-    rock_keys = sorted(k for k, a in A.items() if a.get("group") == "rock" and not a.get("missing"))
-    for s in slots:
-        if s["kind"] == "rim_rock":
+def _mirror_y(o):
+    m = dict(o)
+    m["name"] = o["name"] + "_my"
+    m["y"] = -o["y"]
+    m["yaw"] = (-o["yaw"]) % 360.0
+    return m
+
+
+def _cliff_top(o, A, u_l, v_l):
+    """崖の頂の面の盤面の高さ（局所の u_l, v_l = m）"""
+    g = _grid(o["key"])
+    h = _h_at(g, u_l / o["sx"], v_l / o["sy"])
+    return None if h < 0.0 else o["z"] + h * o["sz"]
+
+
+ROOT_FLOAT_MAX = 0.30               # 崖の面の下に結晶の根元が浮く量の上限（m）= [C2NC-FLOAT] と同じ基準
+ROOT_DEPTH = 0.05                   # 根元の下端 = cluster_z − (0.35 r0 + ROOT_DEPTH)（c2nc の [C2NC-FLOAT] と同じ）
+
+
+def _root_bottoms(group):
+    """結晶の根元の点 = (x, y, 根元の下端の z)（設計 = crystal_gen.cluster の実物）"""
+    out = []
+    for an in group:
+        cz = an.get("cluster_z", an["z"] - 0.4)
+        for (rx, ry, r0) in an.get("roots") or [(an["x"], an["y"], 0.5)]:
+            out.append((rx, ry, cz - (0.35 * r0 + ROOT_DEPTH)))
+    return out
+
+
+def _fit_massif(rng, group, A, keys, scale_fixed=None, avoid=None, mirror_y=False):
+    """結晶の点の群れ（1〜2 点）を頂に載せる崖を 1 つ探す（種類・向き・位置を乱数で試す・🔴 等倍 = 高さは雲海 → 頂で決まり、足跡の幅も決まる）。
+       戻り = インスタンス 1 つ（role = cliff）。条件: 根元の円が頂の平らな範囲（足跡の TOP_FLAT）に入る・頂の面の高さの揺れが小さい・足跡の内の縁が台地の外（PLATEAU_CLEAR）"""
+    cx0 = sum(g["x"] for g in group) / len(group)
+    cy0 = sum(g["y"] for g in group) / len(group)
+    ang0 = math.atan2(cy0, cx0)
+    r0 = math.hypot(cx0, cy0)
+    z_a = group[0]["z"]       # 結晶の台の頂 z 4.4
+    best = None
+    for _t in range(MASSIF_TRIES):
+        key = rng.choice(keys)
+        a = A[key]
+        g = _grid(key)
+        # 倍率（等倍）: 頂の高さの目標 z_a を崖の代表の面の高さ（平らな部分の中央値 ≈ hmax × 0.95）で合わせる → 足跡の幅も同じ倍率
+        s0 = (z_a - Z_ROCK_BOTTOM) / (g["hmax"] * 0.95)
+        s = scale_fixed if scale_fixed else s0 * rng.uniform(0.96, 1.14)
+        yaw = rng.uniform(0.0, 360.0)
+        out_off = rng.uniform(4.0, 34.0)
+        tan_off = rng.uniform(-22.0, 22.0)
+        cx = cx0 + out_off * math.cos(ang0) - tan_off * math.sin(ang0)
+        cy = cy0 + out_off * math.sin(ang0) + tan_off * math.cos(ang0)
+        hl, ht = a["L"] * s / 2.0, a["T"] * s / 2.0
+        if min(math.hypot(px, py) for px, py in _corners(cx, cy, yaw, hl, ht)) < PLATEAU_CLEAR:
             continue
-        a = A.get(s["key"])
-        if not a or a.get("missing"):
-            rep["missing"].append(s["key"])
+        ok = True
+        margin = 1e9
+        roots = _root_bottoms(group)
+        hs, rb = [], []
+        for (rx, ry, rz) in roots:
+            ur, vr = _local(rx, ry, cx, cy, yaw)
+            mg = min(TOP_FLAT * hl - abs(ur), TOP_FLAT * ht - abs(vr))
+            margin = min(margin, mg)
+            if mg < 0.0:
+                ok = False
+                break
+            h = _h_at(g, ur / s, vr / s)
+            if h < HMIN_FRAC * g["hmax"]:
+                ok = False
+                break
+            hs.append(h)
+            rb.append(rz)
+        if not ok:
             continue
-        inst.append({"kind": s["kind"], "key": s["key"], "name": s["name"], "x": s["x"], "y": s["y"], "z": s["z"], "yaw": s["yaw"] % 360.0,
-                     "sx": s["L"] / a["L"], "sy": s["T"] / a["T"], "sz": s["H"] / a["H"]})
-    # ---- 縁の岩
-    rocks = [s for s in slots if s["kind"] == "rim_rock"]
-    if rocks and not rock_keys:
-        rep["missing"].append("CC_RIMROCK_*")
+        h_spread = (max(hs) - min(hs)) * s
+        if h_spread > 6.0:           # 頂が荒れすぎている（結晶が浮く / 埋まる）
+            continue
+        # 縦の倍率: 🔴 すべての根元が崖の面に載る（浮かない）最小の倍率（面 ≥ 根元の下端 − ROOT_FLOAT_MAX）。足跡の倍率との差は ± 12% の内（伸ばさない）
+        sz = max((rz - ROOT_FLOAT_MAX - Z_ROCK_BOTTOM) / h_i for rz, h_i in zip(rb, hs))
+        if not (0.88 * s <= sz <= 1.12 * s):
+            continue
+        cand = {"kind": "rim_rock", "key": key, "name": "", "x": cx, "y": cy, "z": Z_ROCK_BOTTOM, "yaw": yaw, "sx": s, "sy": s, "sz": sz, "role": "cliff", "h_spread": h_spread}
+        if avoid and any(_similar(cand, p) and _dist(cand, p) <= SIM_NEAR_CLIFF for p in avoid):
+            continue
+        score = margin - 0.3 * h_spread - 0.002 * abs(s - s0) * s0
+        if best is None or score > best[0]:
+            best = (score, cand)
+    return best[1] if best else None
+
+
+def _anchor_report(o, group, A, out):
+    """結晶の根元ごとの 面 − 根元の下端（負 = 根元が浮く）。 min = 最も浮く根元 / max = 最も埋まる根元"""
+    g = _grid(o["key"])
+    for (rx, ry, rz) in _root_bottoms(group):
+        ur, vr = _local(rx, ry, o["x"], o["y"], o["yaw"])
+        h = _h_at(g, ur / o["sx"], vr / o["sy"])
+        out.append({"key": o["key"], "gap": (o["z"] + h * o["sz"]) - rz if h >= 0.0 else None})
+
+
+def _cliff_rect(o, A):
+    a = A[o["key"]]
+    return o["x"], o["y"], o["yaw"], a["L"] * o["sx"] / 2.0, a["T"] * o["sy"] / 2.0
+
+
+def _resolve_rim(slots, A, meta, rep):
+    """縁（C-2N-E）: 崖の塊 + 岩 + 遺跡 + 小物。陣営の写し（y の鏡）は同じ形を鏡へ・東と西（x の鏡）は別の乱数"""
+    anchors = [s for s in slots if s["kind"] == "rim_anchor"]
+    ring_slots = [s for s in slots if s["kind"] == "rim_rock"]
+    cliffs_all = sorted(k for k, a in A.items() if a.get("group") == "cliff" and not a.get("missing"))
+    rocks = sorted(k for k, a in A.items() if a.get("group") == "rock" and not a.get("missing"))
+    ruins = sorted(k for k, a in A.items() if a.get("group") == "ruin" and not a.get("missing"))
+    debris = sorted(k for k, a in A.items() if a.get("group") == "debris" and not a.get("missing"))
+    if not cliffs_all or not rocks:
+        rep["missing"].append("CC_CLIFF_* / CC_RIMROCK_*")
+        return []
+    main_keys = [k for k in cliffs_all if k in MAIN_CLIFFS] or cliffs_all
+    rng = random.Random(ROCK_SEED + 1)
+    src_all, cliffs_for_tops = [], []       # y > 0 の半分（source）= あとで y の鏡を足す
+    anchor_rows = []
+    massif_count = 0
+    fail = []
+    main_usage, cliff_placed = {}, []
+    for sx in (1, -1):
+        rng_half = random.Random(ROCK_SEED + 7 if sx > 0 else ROCK_SEED + 13)
+        ans = [a_ for a_ in anchors if (a_["x"] * sx > 0 and a_["y"] > 0)]
+        ans.sort(key=lambda a_: math.atan2(a_["y"], abs(a_["x"])))
+        # 🔴 崖の頂の平らな広さ（実測 22〜27m 幅 × 45〜60m）は結晶の点 1 つ分 → 点ごとに主の崖を 1 つ（隣どうしは重なって 1 つの塊に読める）
+        groups = [[a_] for a_ in ans]
+        placed_mains = []
+        for gi, grp in enumerate(groups):
+            # 種類を偏らせない: 使った数の少ない種類から試す / 🔴 似た向きの同じ種類を隣に置かない
+            keys_try = sorted(main_keys, key=lambda k_: main_usage.get(k_, 0))
+            o = None
+            for kk_ in keys_try:
+                o = _fit_massif(rng_half, grp, A, [kk_], avoid=cliff_placed)
+                if o is not None:
+                    break
+            if o is None:
+                o = _fit_massif(rng_half, grp, A, main_keys)
+            if o is None:
+                fail.append("x%+d g%d (%d 点)" % (sx, gi, len(grp)))
+                continue
+            o["name"] = "cliff_x%+d_%d" % (sx, gi)
+            placed_mains.append((o, grp))
+            cliff_placed.append(o)
+            main_usage[o["key"]] = main_usage.get(o["key"], 0) + 1
+            massif_count += 1
+        # 肩の崖（主の崖の脇に、低い頂の別の崖 = 平らな頂の塊を広げる・まっすぐな壁に見せない）
+        for gi, (m_o, grp) in enumerate(placed_mains):
+            mcx, mcy, _my, mhl, mht = _cliff_rect(m_o, A)
+            for sh in range(2):
+                if rng_half.random() < 0.25:
+                    continue
+                key = rng_half.choice([k for k in cliffs_all if k in SHOULDER_CLIFFS] or cliffs_all)
+                a = A[key]
+                g = _grid(key)
+                for _t in range(60):
+                    dtop = rng_half.uniform(4.0, 26.0)      # 🔴 C-2N-E 敵対的レビュー 1: 頂の高さがそろって環状の城壁に見えた = 肩の崖の頂の差を広げる（主の崖は結晶の台の z 4.4 で決まる）
+                    top_z = grp[0]["z"] - dtop
+                    s = (top_z - Z_ROCK_BOTTOM) / (g["hmax"] * 0.97) * rng_half.uniform(0.95, 1.05)
+                    yaw = rng_half.uniform(0.0, 360.0)
+                    ang = math.atan2(mcy, mcx) + (1 if sh == 0 else -1) * math.radians(rng_half.uniform(8.0, 18.0))
+                    rad = math.hypot(mcx, mcy) + rng_half.uniform(-8.0, 22.0)
+                    cx, cy = rad * math.cos(ang), rad * math.sin(ang)
+                    hl, ht = a["L"] * s / 2.0, a["T"] * s / 2.0
+                    if min(math.hypot(px, py) for px, py in _corners(cx, cy, yaw, hl, ht)) < PLATEAU_CLEAR:
+                        continue
+                    # 他の結晶の点の上に肩を置かない（頂が結晶の台より高くならない = dtop ≥ 3 なので埋めないが、狭い肩に結晶が載るのを避ける）
+                    if any(_in_rect(an["x"], an["y"], cx, cy, yaw, hl * 0.98, ht * 0.98, 4.0) for an in ans):
+                        continue
+                    # 🔴 肩も手前の x / y の軸（門・拠点の見通し）に寄せない
+                    if abs(math.degrees(math.atan2(cy, abs(cx)))) < 18.0:
+                        continue
+                    o2 = {"kind": "rim_rock", "key": key, "name": "cliff_x%+d_%d_sh%d" % (sx, gi, sh), "x": cx, "y": cy, "z": Z_ROCK_BOTTOM, "yaw": yaw, "sx": s, "sy": s,
+                          "sz": s, "role": "cliff_shoulder"}
+                    if any(_similar(o2, p) and _dist(o2, p) <= SIM_NEAR_CLIFF for p in cliff_placed):
+                        continue
+                    src_all.append(o2)
+                    cliff_placed.append(o2)
+                    break
+        for o, grp in placed_mains:
+            src_all.append(o)
+            _anchor_report(o, grp, A, anchor_rows)
+            cliffs_for_tops.append((o, grp))
+
+    # ---------------- 遠くの岩の柱（設計の第 3 の輪 = 雲から立つ岩）= 崖の資産を等倍で（細い柱に伸ばさない）。尖塔は遠景だけ（CC_CLIFF_03 を優先）
+    far_slots = [s for s in ring_slots if s.get("ring") == 24 and s["my"] > 0]
+    for s in far_slots:
+        rng_f = random.Random(ROCK_SEED + 31 + s["k"] * 3 + (0 if s["mx"] > 0 else 1))
+        key = "CC_CLIFF_03" if rng_f.random() < 0.6 and "CC_CLIFF_03" in cliffs_all else rng_f.choice(cliffs_all)
+        g = _grid(key)
+        need = s["z_top"] - Z_ROCK_BOTTOM
+        sc = need / g["hmax"]
+        src_all.append({"kind": "rim_rock", "key": key, "name": s["name"], "x": s["x"], "y": s["y"], "z": Z_ROCK_BOTTOM, "yaw": rng_f.uniform(0.0, 360.0), "sx": sc, "sy": sc, "sz": sc, "role": "cliff_far"})
+
+    # ---------------- y の鏡（青と赤）の崖: 主の崖は鏡の側の結晶の点の下の面で向きと位置を探し直す（資産は回転で置く = 鏡像にしない・陣営の公平 = 種類と大きさ）
+    #   肩・遠くの崖は鏡へそのまま（結晶を載せない）。🔴 崖の頂の岩・遺跡・小物は鏡しない = 鏡の側の崖の実物の頂で置き直す（C-2N-E の 1 本目: 鏡した頂の岩が、向きを変えた鏡の側の崖の縁から浮いた）
+    placed_all = []
+    mirror_pairs = []
+    mains_all = list(cliffs_for_tops)
+    for o in src_all:
+        placed_all.append(o)
+        m = _mirror_y(o)
+        if o["role"] == "cliff":
+            grp2 = next(g_ for o_, g_ in cliffs_for_tops if o_ is o)
+            mirrored = [dict(an, y=-an["y"], roots=[(rx, -ry, r0) for rx, ry, r0 in (an.get("roots") or [])]) for an in grp2]
+            m2 = _fit_massif(random.Random(zlib.crc32(o["name"].encode("utf-8"))), mirrored, A, [o["key"]], scale_fixed=o["sx"],
+                             avoid=[q for q in placed_all if q["role"].startswith("cliff")] + cliff_placed)
+            if m2 is not None:
+                m2["name"] = m["name"]
+                m = m2
+            else:
+                fail.append("鏡 %s" % o["name"])
+            _anchor_report(m, mirrored, A, anchor_rows)
+            mains_all.append((m, mirrored))
+        placed_all.append(m)
+        mirror_pairs.append((o["name"], m["name"]))
+
+    # ---------------- 岩 = 崖の足元（設計の第 1・2 の輪の置き場のうち、崖の足跡の外）+ 台地の縁
+    rects = [_cliff_rect(o, A) for o in placed_all if o["role"] in ("cliff", "cliff_shoulder")]
+    rock_inst = []
+    n_skip_in_cliff = 0
+
+    def in_any_rect(x, y, margin):
+        return any(_in_rect(x, y, rx, ry, ryaw, rhl, rht, margin) for rx, ry, ryaw, rhl, rht in rects)
+
+    def place_rock(role, name, x, y, key_pool, width_range, z_rule, rng_r):
+        """岩を 1 つ置く: 似た隣（同じ種類・向き・大きさ）を避けて種類と向きを引き直す。z_rule(a, s) → (底の z, sz)"""
+        cand = None
+        for _try in range(ROCK_TRIES):
+            key = key_pool[rng_r.randrange(len(key_pool))]
+            a = A[key]
+            yaw = rng_r.uniform(0.0, 360.0)
+            s = rng_r.uniform(*width_range) / max(a["L"], a["T"])
+            z, sz = z_rule(key, a, s)
+            cand = {"kind": "rim_rock", "key": key, "name": name, "x": x, "y": y, "z": z, "yaw": yaw, "sx": s, "sy": s, "sz": sz, "role": role}
+            # 🔴 鏡（y の写し）にする岩は、自分の鏡とも似た隣にならない（軸の近くの台地の縁の岩 = 鏡との距離 80m 未満）
+            mir_bad = role in ("rock_foot", "rock_rim") and _similar(cand, _mirror_y(cand)) and _dist(cand, _mirror_y(cand)) <= SIM_NEAR
+            pool = rock_inst + [_mirror_y(q) for q in rock_inst if q["role"] in ("rock_foot", "rock_rim")]   # 鏡の側の岩とも比べる
+            if not mir_bad and not any(_similar(cand, p) and _dist(cand, p) <= SIM_NEAR for p in pool):
+                break
+        rock_inst.append(cand)
+        return cand
+
+    # ① 崖の足元（雲海の上の岩）: 第 1・2 の輪の置き場（足跡の外 = 鏡の側の崖の足跡も見る）。頂は雲海 + 8〜28m
+    chunky = [k for k in rocks if A[k]["H"] / max(A[k]["L"], A[k]["T"]) >= 0.30] or rocks
+    flat = [k for k in rocks if A[k]["H"] / max(A[k]["L"], A[k]["T"]) < 0.30] or rocks
+    rng_a = random.Random(ROCK_SEED + 3)
+    for s in ring_slots:
+        if s.get("ring") == 24 or s["my"] < 0:
+            continue
+        if in_any_rect(s["x"], s["y"], 6.0) or in_any_rect(s["x"], -s["y"], 6.0):
+            n_skip_in_cliff += 1
+            continue
+
+        def z_rule(key, a, sc):
+            top = Z_CLOUD + rng_a.uniform(8.0, 28.0)
+            return Z_ROCK_BOTTOM, (top - Z_ROCK_BOTTOM) / a["H"]
+        place_rock("rock_foot", s["name"], s["x"], s["y"], chunky, (max(s["L"], s["T"]) * 0.8, max(s["L"], s["T"]) * 1.15), z_rule, rng_a)
+
+    # ② 台地の縁（r 226 の少し内外・丈の低い岩 = まん丸の縁を崩す）: 門の軸・拠点の軸・滝の角を避ける
+    Rp = float(meta.get("plateau_r", 226.0))
+    falls = meta.get("falls_deg") or []
+    rng_b = random.Random(ROCK_SEED + 5)
+    n_rim_try = int(meta.get("rim_rocks", 44))           # y > 0 の半周ぶん（y の鏡で 2 倍）
+    placed = 0
+    for k in range(n_rim_try * 3):
+        ang = rng_b.uniform(4.0, 176.0)
+        if placed >= n_rim_try:
+            break
+        if abs(ang - 90.0) < 11.0 or ang < 10.0 or ang > 170.0:
+            continue
+        if any(_ydiff(ang, f_) < 5.0 for f_ in falls):
+            continue
+        r_ = Rp + rng_b.uniform(-2.5, 6.0)
+        x, y = r_ * math.cos(math.radians(ang)), r_ * math.sin(math.radians(ang))
+        if any(_dist({"x": x, "y": y}, q) < 11.0 for q in rock_inst if q["role"] == "rock_rim"):
+            continue
+
+        def z_rule2(key, a, sc):
+            zb = -19.0 + rng_b.uniform(-2.0, 2.0)
+            top = zb + a["H"] * sc
+            sz = sc if top <= -2.5 else (-2.5 - zb) / a["H"]
+            return zb, sz
+        place_rock("rock_rim", "rimrock_%03d" % k, x, y, chunky if rng_b.random() < 0.7 else flat, (6.0, 20.0), z_rule2, rng_b)
+        placed += 1
+    rep.setdefault("rim_notes", {})["rim_rock_placed"] = placed
+    for o in rock_inst:
+        placed_all.append(o)
+        m = _mirror_y(o)
+        placed_all.append(m)
+        mirror_pairs.append((o["name"], m["name"]))
+
+    # ③ 崖の頂の岩（結晶の根元を避ける）・遺跡・小物 = 主の崖ごと（鏡の側も崖の実物の頂で）。🔴 足跡の下が全部 崖の平らな頂（縁に掛けない = 浮かない）
+    top_inst = []
+    ruin_keys_landmark = [k for k in ("CC_RUIN_01", "CC_RUIN_02", "CC_RUIN_03", "CC_RUIN_05") if k in ruins]
+    TOP_AVOID = 7.0
+    n_top_reject = [0]
+    for mi, (o, grp) in enumerate(mains_all):
+        rng_c = random.Random(zlib.crc32(("top:" + o["name"]).encode("utf-8")))
+        g_top = _grid(o["key"])
+        a = A[o["key"]]
+        hl, ht = a["L"] * o["sx"] / 2.0, a["T"] * o["sy"] / 2.0
+
+        def top_z(wx, wy):
+            ul, vl = _local(wx, wy, o["x"], o["y"], o["yaw"])
+            h = _h_at(g_top, ul / o["sx"], vl / o["sy"])
+            return None if h < HMIN_FRAC * g_top["hmax"] else o["z"] + h * o["sz"]
+
+        def pick_top_point(rad):
+            """頂の平らな範囲の中で、結晶の点から TOP_AVOID 以上離れ、半径 rad の足跡（8 点）が全部 頂の面（高さの差 ≤ 2m）に載る点"""
+            for _t in range(120):
+                ul = rng_c.uniform(-0.70 * hl, 0.70 * hl)
+                vl = rng_c.uniform(-0.70 * ht, 0.70 * ht)
+                wx, wy = _world(ul, vl, o["x"], o["y"], o["yaw"])
+                if any(math.hypot(wx - an["x"], wy - an["y"]) < an["reach"] + TOP_AVOID + rad for an in grp):
+                    continue
+                zc = top_z(wx, wy)
+                if zc is None:
+                    continue
+                ok = True
+                for k in range(8):
+                    aa = 2.0 * math.pi * k / 8.0
+                    zk = top_z(wx + rad * math.cos(aa), wy + rad * math.sin(aa))
+                    if zk is None or abs(zk - zc) > 2.0:
+                        ok = False
+                        break
+                if ok:
+                    return wx, wy, zc
+                n_top_reject[0] += 1
+            return None
+
+        def add_top_rock(j):
+            w_max = 9.0
+            tp = pick_top_point(0.45 * w_max)
+            if not tp:
+                return
+            wx, wy, wz = tp
+
+            def z_top(key, a2, sc):
+                return wz - 0.22 * a2["H"] * sc, sc
+            place_rock("rock_top", "%s_toprock%d" % (o["name"], j), wx, wy, chunky if rng_c.random() < 0.75 else flat, (3.5, w_max), z_top, rng_c)
+            # 頂の岩は rock_inst に残す（あとの岩が似た隣を避ける相手にする）= 鏡はしない（鏡の側は崖ごとに置く）
+
+        for j in range(rng_c.randint(2, 3)):
+            add_top_rock(j)
+        # ──── 遺跡 = 頂の目印（柱・アーチ・壁・方尖塔のどれか）+ 崩れた小物。全部の塊に置かない（並びを作らない）
+        if ruin_keys_landmark and rng_c.random() < 0.72:
+            key = ruin_keys_landmark[rng_c.randrange(len(ruin_keys_landmark))]
+            ar = A[key]
+            h_target = {"CC_RUIN_01": rng_c.uniform(13.0, 19.0), "CC_RUIN_02": rng_c.uniform(11.0, 16.0), "CC_RUIN_03": rng_c.uniform(8.0, 12.0), "CC_RUIN_05": rng_c.uniform(15.0, 22.0)}[key]
+            sc = h_target / ar["H"]
+            tp = pick_top_point(0.5 * sc * max(ar["L"], ar["T"]))
+            if tp:
+                wx, wy, wz = tp
+                yaw = rng_c.uniform(0.0, 360.0)
+                top_inst.append({"kind": "ruin", "key": key, "name": "%s_ruin" % o["name"], "x": wx, "y": wy, "z": wz - 0.35, "yaw": yaw, "sx": sc, "sy": sc, "sz": sc, "role": "ruin"})
+                # 足元の小物（崩れた石・ドラム）= 目印の遺跡のすぐ脇（足跡の下が頂の面の点だけ）
+                extra = [k for k in ("CC_RUIN_04", "CC_RUIN_06") if k in ruins] + debris
+                if extra and rng_c.random() < 0.8:
+                    k2 = extra[rng_c.randrange(len(extra))]
+                    a2 = A[k2]
+                    w2 = rng_c.uniform(5.0, 12.0) if a2["group"] != "debris" else rng_c.uniform(8.0, 16.0)
+                    s2 = w2 / max(a2["L"], a2["T"])
+                    for _t in range(12):
+                        ang = rng_c.uniform(0.0, 2.0 * math.pi)
+                        d = sc * max(ar["L"], ar["T"]) * 0.75 + rng_c.uniform(1.0, 3.0)
+                        x2, y2 = wx + d * math.cos(ang), wy + d * math.sin(ang)
+                        z2 = top_z(x2, y2)
+                        if z2 is None:
+                            continue
+                        if not all((top_z(x2 + 0.4 * w2 * math.cos(b_), y2 + 0.4 * w2 * math.sin(b_)) or -1e9) > z2 - 2.0 for b_ in (0.0, 1.57, 3.14, 4.71)):
+                            continue
+                        kind = "debris" if a2["group"] == "debris" else "ruin"
+                        top_inst.append({"kind": kind, "key": k2, "name": "%s_rx" % o["name"], "x": x2, "y": y2, "z": z2 - 0.15, "yaw": rng_c.uniform(0.0, 360.0),
+                                         "sx": s2, "sy": s2, "sz": s2, "role": kind})
+                        break
+        # ──── 崖の頂の小物（遺跡のない塊にも）
+        if debris and rng_c.random() < 0.55:
+            k3 = debris[rng_c.randrange(len(debris))]
+            a3 = A[k3]
+            w3 = rng_c.uniform(10.0, 22.0)
+            s3 = w3 / max(a3["L"], a3["T"])
+            tp = pick_top_point(0.45 * w3)
+            if tp:
+                wx, wy, wz = tp
+                top_inst.append({"kind": "debris", "key": k3, "name": "%s_deb" % o["name"], "x": wx, "y": wy, "z": wz - 0.12, "yaw": rng_c.uniform(0.0, 360.0), "sx": s3, "sy": s3, "sz": s3, "role": "debris"})
+    placed_all.extend([q for q in rock_inst if q["role"] == "rock_top"])
+    placed_all.extend(top_inst)
+
+    # ---------------- 報告（結晶の根元の下の崖の面 / 使った資産 / 似た対）
+    gaps = [r["gap"] for r in anchor_rows if r["gap"] is not None]
+    rep["cliffs"] = {
+        "massifs": len(mains_all), "n_cliffs_main": sum(1 for q in placed_all if q["role"] == "cliff"), "n_shoulder": sum(1 for q in placed_all if q["role"] == "cliff_shoulder"),
+        "n_far": sum(1 for q in placed_all if q["role"] == "cliff_far"), "n_foot": sum(1 for q in placed_all if q["role"] == "rock_foot"),
+        "n_rim": sum(1 for q in placed_all if q["role"] == "rock_rim"), "n_top": sum(1 for q in placed_all if q["role"] == "rock_top"),
+        "ruins": sum(1 for q in placed_all if q["kind"] == "ruin"), "debris": sum(1 for q in placed_all if q["kind"] == "debris"),
+        "skip_in_cliff": n_skip_in_cliff, "anchors": len(anchors), "anchors_on_cliff": sum(len(g_) for _o, g_ in mains_all), "fail": fail,
+        "top_reject": n_top_reject[0],
+        "root_gap": {"n": len(gaps), "float_max": -min(gaps) if gaps else None, "float_n": sum(1 for v in gaps if v < -ROOT_FLOAT_MAX - 1e-3), "bury_max": max(gaps) if gaps else None, "bury_med": sorted(gaps)[len(gaps) // 2] if gaps else None},
+        "pairs_by_key": pairs_by_key(placed_all),
+        "keys": {k: sum(1 for q in placed_all if q["key"] == k) for k in sorted({q["key"] for q in placed_all})},
+    }
+    return placed_all
+
+
+def _resolve_rim_stack(rocks, A, rep):
+    """旧（C-2N-D）の積み石の塔。環境変数 CC_RIM_STACK=1 のときだけ（C-172 で Ric が却下 = 既定にしない・コードは消さない = docs/70）"""
+    rock_keys = sorted(k for k, a in A.items() if a.get("group") == "rock" and not a.get("missing") and k in ("CC_RIMROCK_01", "CC_RIMROCK_02", "CC_RIMROCK_03", "CC_RIMROCK_04"))
     rng = random.Random(ROCK_SEED)
-    placed, mirror_pairs, gaps, vneed = [], [], [], []
+    tops, extra, mirror_pairs, gaps, vneed = [], [], [], [], []
     by_base = {}
     for s in rocks:
         by_base.setdefault((s["ring"], s["k"], s["mx"]), []).append(s)
-    tops, extra = [], []
     for base in sorted(by_base):
-        grp = sorted(by_base[base], key=lambda s: -s["my"])          # my = +1（北・赤の側）を先に引き、my = −1 へ写す
+        grp = sorted(by_base[base], key=lambda s: -s["my"])
         s0 = grp[0]
         for _try in range(ROCK_TRIES):
-            # ① 頂の岩（見える輪郭）= 種類・向き・大きさを引く
             key = rock_keys[rng.randrange(len(rock_keys))]
             a = A[key]
             yaw0 = rng.uniform(0.0, 360.0)
             jit = rng.uniform(*ROCK_JITTER)
-            # 🔴 ラン 1: 足跡の面積で合わせると、岩の不規則な形は箱より細く見え、縁の塊が痩せた → 長い辺どうしで合わせる（岩の差し渡し = 設計の岩の差し渡し）
             s_h = max(s0["L"], s0["T"]) / max(a["L"], a["T"]) * jit
-            need = s0["z_top"] - s0["z"]                              # 頂 → 雲海（設計の岩の高さ）
+            need = s0["z_top"] - s0["z"]
             v_need = need / (a["H"] * s_h)
             v = min(max(v_need, 1.0), ROCK_VCAP)
-            # ② 雲海まで届かなければ下へ積む（別の種類・広がる・向きを変える = 崖の岩の重なり）。頂の岩に 30% 食い込ませる
             stack = [(key, yaw0, s_h, v, s0["z_top"])]
             zb = s0["z_top"] - a["H"] * s_h * v
             while zb > s0["z"] + 1.0 and len(stack) < ROCK_STACK_MAX:
@@ -181,41 +699,58 @@ def resolve(slots, A):
                     cand.append({"kind": "rim_rock", "key": kk, "name": s["name"] + ("" if lvl == 0 else "_s%d" % lvl), "x": s["x"], "y": s["y"],
                                  "z": zz, "yaw": ((-yy) % 360.0) if mirror else yy, "sx": ss, "sy": ss, "sz": ss * vv, "v": vv,
                                  "v_need": v_need, "gap": zz - s["z"], "ring": s["ring"], "level": lvl})
-            # 似た隣を避ける: 積んだ岩も入れて全部（崖の面も見える）。同じ置き場の中・陣営の写しどうし（軸の近く）も似せない
             near_bad = any(_similar(c, p) and _dist(c, p) <= SIM_NEAR for c in cand for p in tops + extra)
-            pair_bad = any(_similar(cand[i], cand[j]) and _dist(cand[i], cand[j]) <= SIM_NEAR
-                           for i in range(len(cand)) for j in range(i + 1, len(cand)))
+            pair_bad = any(_similar(cand[i], cand[j]) and _dist(cand[i], cand[j]) <= SIM_NEAR for i in range(len(cand)) for j in range(i + 1, len(cand)))
             if not near_bad and not pair_bad:
                 break
         tops.extend(c for c in cand if c["level"] == 0)
         extra.extend(c for c in cand if c["level"] > 0)
-        top_c = [c for c in cand if c["level"] == 0]
-        if len(top_c) == 2:
-            mirror_pairs.append((top_c[0]["name"], top_c[1]["name"]))
-        for c in cand:
-            if c["level"] == 0:
-                vneed.append(c["v_need"])
-        for s in grp:
-            low = min(c["z"] for c in cand if c["name"].startswith(s["name"]))
-            if low > s["z"] + 1.0:
-                gaps.append((s["ring"], low - s["z"]))
-    placed = tops + extra
-    inst.extend(placed)
-    if rocks:
-        st = pair_stats(tops, mirror_pairs)
-        st_all = pair_stats(placed)
-        before = procedural_rock_pairs(slots)
-        rings = sorted({c["ring"] for c in tops})
-        rep["rock"] = {
-            "n": len(tops), "n_all": len(placed), "keys": {k: sum(1 for c in placed if c["key"] == k) for k in rock_keys},
-            "stack": {str(n): sum(1 for t in tops if 1 + sum(1 for e in extra if e["name"].startswith(t["name"] + "_s")) == n)
-                      for n in range(1, ROCK_STACK_MAX + 1)},
-            "pairs_after": st, "pairs_after_all": st_all, "pairs_before": before,
-            "vcap": ROCK_VCAP, "clamped": sum(1 for c in tops if c["v_need"] > ROCK_VCAP),
-            "v_need": {"min": min(vneed), "med": sorted(vneed)[len(vneed) // 2], "max": max(vneed)},
-            "gap_by_ring": {r: {"n": sum(1 for g in gaps if g[0] == r), "max": max([g[1] for g in gaps if g[0] == r], default=0.0),
-                                "n_ring": sum(1 for c in tops if c["ring"] == r)} for r in rings},
-        }
+    rep["rock"] = {"n": len(tops), "n_all": len(tops) + len(extra)}
+    return tops + extra
+
+
+def resolve(slots, A, meta=None):
+    """slots（設計）+ A（資産の寸法）→ (インスタンス, 報告)。足りない資産は 🔴 で止める（黙ってプロキシにしない = docs/13 §16.5）"""
+    meta = meta or {}
+    inst, rep = [], {"missing": [], "rock": {}}
+    ring_slots = [s for s in slots if s["kind"] == "rim_rock"]
+    skip = ("rim_rock", "rim_anchor", "rail", "giant")
+    for s in slots:
+        if s["kind"] in skip:
+            continue
+        a = A.get(s["key"])
+        if not a or a.get("missing"):
+            rep["missing"].append(s["key"])
+            continue
+        inst.append({"kind": s["kind"], "key": s["key"], "name": s["name"], "x": s["x"], "y": s["y"], "z": s["z"], "yaw": s["yaw"] % 360.0,
+                     "sx": s["L"] / a["L"], "sy": s["T"] / a["T"], "sz": s["H"] / a["H"]})
+    # ---- 縁
+    if os.environ.get("CC_RIM_STACK") == "1":
+        inst.extend(_resolve_rim_stack(ring_slots, A, rep))
+    elif ring_slots:
+        inst.extend(_resolve_rim(slots, A, meta, rep))
+    # ---- 柵の資産（機体が届かない床の縁の飾り）= 一様の倍率（slot の L = 長さ）。CC_RAIL_01（整った手すり）を主に、CC_RAIL_02（崩れた板）をときどき
+    rail_keys = sorted(k for k, a in A.items() if a.get("group") == "rail" and not a.get("missing"))
+    rng_r = random.Random(ROCK_SEED + 41)
+    for s in [q for q in slots if q["kind"] == "rail"]:
+        if not rail_keys:
+            rep["missing"].append("CC_RAIL_*")
+            break
+        key = rail_keys[0] if rng_r.random() < 0.82 else rail_keys[-1]
+        a = A[key]
+        sc = s["L"] / a["L"]
+        inst.append({"kind": "rail", "key": key, "name": s["name"], "x": s["x"], "y": s["y"], "z": s["z"], "yaw": s["yaw"] % 360.0, "sx": sc, "sy": sc, "sz": sc, "role": "rail"})
+    # ---- 遠景の巨大構造（候補・既定 OFF）= 高さ合わせの一様の倍率（比率が発注と違う = 名指し）
+    for s in [q for q in slots if q["kind"] == "giant"]:
+        a = A.get(s["key"])
+        if not a or a.get("missing"):
+            rep["missing"].append(s["key"])
+            continue
+        sc = s["H"] / a["H"]
+        inst.append({"kind": "giant", "key": s["key"], "name": s["name"], "x": s["x"], "y": s["y"], "z": s["z"], "yaw": s["yaw"] % 360.0, "sx": sc, "sy": sc, "sz": sc, "role": "giant"})
+    rep["n_used_keys"] = sorted({i["key"] for i in inst})
+    if ring_slots:
+        rep["rock"]["pairs_before"] = procedural_rock_pairs(slots)
     return inst, rep
 
 
@@ -223,15 +758,20 @@ def report_lines(rep):
     out = []
     if rep.get("missing"):
         out.append("[CC-SLOT] 🔴 資産が無い: %s（tools/cc_kit_intake.py を先に）" % ", ".join(sorted(set(rep["missing"]))))
+    c = rep.get("cliffs") or {}
+    if c:
+        out.append("[CC-SLOT] 縁（崖）: 塊 %d（主の崖 %d・肩 %d・遠くの崖 %d）｜ 岩 = 崖の足元 %d・台地の縁 %d・崖の頂 %d ｜ 遺跡 %d・小物 %d ｜ 崖の足跡の中で省いた置き場 %d ｜ 崖を作れなかった組 %s ｜ 頂の点で足跡が縁に掛かって引き直した数 %d"
+                   % (c["massifs"], c["n_cliffs_main"], c["n_shoulder"], c["n_far"], c["n_foot"], c["n_rim"], c["n_top"], c["ruins"], c["debris"], c["skip_in_cliff"], c["fail"] or "なし", c.get("top_reject", 0)))
+        rg = c["root_gap"]
+        out.append("[CC-SLOT] 結晶の点 %d のうち崖に載った %d ｜ 根元の実物 %d 本（面 − 根元の下端）: 🔴 浮く最大 %.2fm（0.30m を越えた根元 %d 本）・埋まる中央 %.2fm・最大 %.2fm"
+                   % (c["anchors"], c["anchors_on_cliff"], rg["n"], rg["float_max"], rg["float_n"], rg["bury_med"], rg["bury_max"]))
+        kk = "・".join("%s %d" % (k.replace("CC_", ""), n) for k, n in c["keys"].items())
+        out.append("[CC-SLOT] 種類ごとの数: %s" % kk)
+        pk = c["pairs_by_key"]
+        bad = [k for k, v in pk.items() if v["near"] > 0]
+        out.append("[CC-SLOT] 似た対（資産の種類ごと・向きの差 < 30°・大きさの比 < 15%%・隣 = 岩 ≤ 80m / 崖 ≤ 200m）: 隣どうしで似た対のある種類 %d ｜ %s"
+                   % (len(bad), "・".join("%s %d/%d" % (k.replace("CC_", ""), pk[k]["near"], pk[k]["all"]) for k in sorted(pk))))
     r = rep.get("rock") or {}
-    if r:
-        a, b = r["pairs_after"], r["pairs_before"]
-        out.append("[CC-SLOT] 縁の岩 %d 置き場・資産 %d 個（%s）｜ 積んだ数: %s ｜ 似た対（同じ形・向きの差 < %.0f°・大きさの比 < %.0f%%・頂の岩 = 見える輪郭）: "
-                   "前（手続きの岩）全体 %d・並び（≤ %.0fm）%d → 後 全体 %d・並び %d（うち陣営の写し %d）｜ 積んだ岩も入れて 全体 %d・並び %d"
-                   % (r["n"], r["n_all"], "・".join("%s %d" % (k.replace("CC_RIMROCK_", "#"), n) for k, n in r["keys"].items()),
-                      "・".join("%s 段 %d" % kv for kv in r["stack"].items()), SIM_YAW, 100 * SIM_SCALE,
-                      b["all"], SIM_NEAR, b["near"], a["all"], a["near"], a["mirror"], r["pairs_after_all"]["all"], r["pairs_after_all"]["near"]))
-        out.append("[CC-SLOT] 縁の岩の縦: 頂の岩 1 つで雲海まで要る伸ばし 最小 %.2f・中央 %.2f・最大 %.2f（上限 %.1f）→ 届かない %d 置き場は下へ積んだ ｜ 積んでも雲海より浮く: %s"
-                   % (r["v_need"]["min"], r["v_need"]["med"], r["v_need"]["max"], r["vcap"], r["clamped"],
-                      " / ".join("輪 %s: %d / %d・最大 %.0fm" % (k, v["n"], v["n_ring"], v["max"]) for k, v in r["gap_by_ring"].items())))
+    if r.get("n"):
+        out.append("[CC-SLOT] 🔴 積み石の塔（CC_RIM_STACK=1 = C-2N-D の見え）: 頂の岩 %d・全 %d 個" % (r["n"], r["n_all"]))
     return out

@@ -32,6 +32,7 @@ sys.path.insert(0, os.path.join(REPO, "tools"))
 import c2n_kit as K  # noqa: E402
 import cc_layout as CL  # noqa: E402
 import cc_slots as CS  # noqa: E402   # 🔴 C-2N-D: 置く物 → 資産のインスタンス
+import cc_proc as CP  # noqa: E402    # 🔴 C-2N-E: 手続き生成の幾何の部品（柵の見え）
 
 UE_DIR = os.environ.get("XGEAR_UE_DIR", r"C:\UE\XGear5")
 FENCE_RES = 0.5        # 柵を作る格子 m
@@ -45,6 +46,8 @@ GROUPS = {   # xgear.CCScenery の群れ（17 と同じ印 = 1 縁 / 2 遠景 / 
     "PIER": "CC_KIT_AQUEDUCT", "TRIM": "CC_KIT_AQUEDUCT", "CORE": "CC_KIT_CORE", "CRADLE": "CC_KIT_CORE", "RELIC": "CC_KIT_CORE",
     # C-2N-B: 制圧の光（床の線 ZONE・高い印 MARK / MARK2）はコアの群れ。闘技場の床 ARENA は盤面（既定）
     "ZONE": "CC_KIT_CORE", "MARK": "CC_KIT_CORE", "MARK2": "CC_KIT_CORE",
+    # C-2N-E: 遺跡・柵の資産 = 縁の群れ / 遠景の巨大構造 = 遠景の群れ
+    "RUIN": "CC_SCN_RIM", "FAR_STRUCT": "CC_SCN_FAR",
 }
 
 
@@ -73,7 +76,7 @@ def digest(design_path, layout_path=None):
     files = [design_path, os.path.abspath(__file__), os.path.join(KIT, "c2n_kit.py"), os.path.join(REPO, "tools", "cc_scenery_gen.py"),
              os.path.join(REPO, "tools", "cc_layout.py"),
              # 🔴 C-2N-D: 置く物の解き方・資産の寸法（conform 済みの glb）も入力 = 資産を差し替えたら必ず建て直す（docs/52 §3 省略の三条件①）
-             os.path.join(KIT, "cc_slots.py"), os.path.join(REPO, "tools", "cc_kit_intake.py")]
+             os.path.join(KIT, "cc_slots.py"), os.path.join(KIT, "cc_proc.py"), os.path.join(REPO, "tools", "cc_kit_intake.py")]
     cdir = os.path.join(REPO, "assets", "ai_processed", "cc_kit")
     if os.path.isdir(cdir):
         files += sorted(os.path.join(cdir, f) for f in os.listdir(cdir) if f.lower().endswith(".glb"))
@@ -323,6 +326,42 @@ def make_loops(B, spokes, r_mid=108.0, r_top=92.0, r_bot=48.0, clear_m=1.6, edge
     return loops, report
 
 
+def _fence_end_z(G, f, sg):
+    """柵の箱の端（sg = ±1 = 長手の向き）の走れる面の高さ（内の面から 0.4〜2m 内側の走れる面）"""
+    a = math.radians(f["yaw"])
+    ux, uy = math.cos(a), math.sin(a)
+    nx, ny = -uy, ux
+    s = sg * (f["len"] / 2.0 - 0.3)
+    for d in (0.4, 0.8, 1.2, 2.0, 3.0):
+        x = f["cx"] + ux * s + nx * (f["thick"] / 2.0 + d)
+        y = f["cy"] + uy * s + ny * (f["thick"] / 2.0 + d)
+        i, j = G.ij(x, y)
+        if 0 <= i < G.nx and 0 <= j < G.ny and G.walk[j][i]:
+            return float(G.top[j, i])
+    return f["z0"] + 2.0
+
+
+def add_fence_visuals(B, fz):
+    """🔴 C-2N-E: 柵の見え（当たりの箱 = 変えない）。外環（既定 ON）/ それ以外の縁（既定 OFF = 見えない当たりのまま・名指し）に分ける（xgear.CCKitAsset の 512 / 1024）"""
+    G = _Grid(B.raster(res=FENCE_RES))
+    n = {"fence_outer": 0, "fence_inner": 0}
+    len_ = {"fence_outer": 0.0, "fence_inner": 0.0}
+    for f in fz:
+        r = math.hypot(f["cx"], f["cy"])
+        base = math.hypot(f["cx"], abs(f["cy"]) - 196.0) <= 32.0        # 拠点の円の縁は外環ではない（内の縁に数える）
+        kind = "fence_outer" if (203.0 <= r <= 236.0 and not base) else "fence_inner"
+        seg = dict(f, z_a=_fence_end_z(G, f, -1), z_b=_fence_end_z(G, f, 1))
+        with B.slot(kind, mode="asset_extra", record=False):
+            CP.fence_wall(B, seg)
+        if kind == "fence_outer":
+            with B.slot("fence_rail_outer", mode="asset_extra", record=False):
+                CP.fence_rail(B, seg)
+        n[kind] += 1
+        len_[kind] += f["len"]
+    B.fence_counts = {"n": n, "len": {k: round(v, 1) for k, v in len_.items()}}
+    return B.fence_counts
+
+
 ON_WALK_OK = ("plaza_cov", "lane_cov", "sub_cov", "flank_cov", "core", "spire")   # 意図して走れる面の上に置く物（遮蔽・コア・拠点の尖塔）
 
 
@@ -431,6 +470,9 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     for f in os.listdir(gen_dir):
         if f.endswith(".glb"):
             os.remove(os.path.join(gen_dir, f))
+    # 🔴 C-2N-E: 柵の箱（当たり）を先に作り（走れる面のラスタから = 前と同じ箱）、見えの形を類へ足してから書き出す
+    fz, n_loop = fences(B)
+    fence_counts = add_fence_visuals(B, fz)
     man = B.export(gen_dir)
     walk_cls = sorted({d["mat"] for d in B.decks if d["walk"]})
     mats = (B.look or {}).get("mats", {})
@@ -443,10 +485,12 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
         mc = src or c                                              # 🔴 C-2N-D: 見えの仮の形は元の類の材・群れ・影（材の表は 1 つ）
         m = mats.get(mc, {})
         collide = (c in walk_cls or c in WALK_EXTRA) and not src
+        slot_k = (c.split("_", 1)[1][:-(len(src) + 1)].lower() if src else None)      # PX_<種類>_<類> の <種類>（小文字）
+        tag_cls = CS.KINDS[slot_k][1] if (slot_k and slot_k in CS.KINDS) else mc     # 群れ = 種類の元の類（柱の帯も水道橋と柱の群れ）
         classes[c] = {"base": m.get("base"), "rough": m.get("rough"), "metal": m.get("metal"), "emis": m.get("emis"), "ek": m.get("ek"),
                       "collide": collide, "walk": c in walk_cls and not src,
                       "nanite": not (collide or c == "MARKER"),
-                      "shadow": mc not in NO_SHADOW, "tag": GROUPS.get(mc, "CC_KIT_BOARD"), "tris": g["tris"],
+                      "shadow": mc not in NO_SHADOW, "tag": GROUPS.get(tag_cls, "CC_KIT_BOARD"), "tris": g["tris"],
                       "file": os.path.basename(g["path"])}
         if src:
             pre = "PXA" if c.startswith("PXA_") else "PX"
@@ -456,14 +500,22 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
             classes[c]["render"] = False
         elif collide and owned.get(c, 0):
             print("[CC-KIT] 🔴 当たりの類 %s の三角形 %d のうち %d だけが置く物 = 仮の形と類の見えが重なる（設計を直す）" % (c, g["tris"], owned[c]))
+    # 🔴 C-2N-E: 見えの仮の形の元の類に本体が無い類（GUNMETAL・縁の岩を全部 PX へ出した ROCK）= 材だけ作る
+    mat_only = {}
+    for c_, v_ in classes.items():
+        if v_.get("px"):
+            s_ = v_["mat_cls"]
+            if s_ not in classes and s_ not in mat_only:
+                m_ = mats.get(s_, {})
+                mat_only[s_] = {"base": m_.get("base"), "rough": m_.get("rough"), "metal": m_.get("metal"), "emis": m_.get("emis"), "ek": m_.get("ek")}
     # ---- 🔴 C-2N-D: 置く物 → 資産のインスタンス（cc_slots）
     A = CS.assets(moss=mats.get("MOSS"))
-    inst, srep = CS.resolve(getattr(B, "slots", []) or [], A)
+    inst, srep = CS.resolve(getattr(B, "slots", []) or [], A, meta=getattr(B, "rim_meta", None))
     for ln in CS.report_lines(srep):
         print(ln)
     if srep.get("missing"):
         raise SystemExit("🔴 C-2N-D: 置く物の資産が無い（%s）= 黙って仮の形のまま建てない（docs/13 §16.5）" % ", ".join(sorted(set(srep["missing"]))))
-    kinds_used = sorted({i["kind"] for i in inst})
+    kinds_used = sorted({i["kind"] for i in inst} | {v["slot_kind"] for v in classes.values() if v.get("slot_kind")})
     amats = {}
     for key in sorted({i["key"] for i in inst}):
         kind = next(i["kind"] for i in inst if i["key"] == key)
@@ -482,7 +534,6 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
           % (len(getattr(B, "slots", []) or []), "・".join("%s %d" % kv for kv in sorted(n_by.items())), len(inst),
              sum(1 for v in classes.values() if v.get("px")), sum(1 for v in classes.values() if v.get("px") == "PX"),
              sum(1 for v in classes.values() if v.get("px") == "PXA"), ",".join(sorted(c for c, v in classes.items() if v.get("render") is False)) or "なし"))
-    fz, n_loop = fences(B)
     bad, okk = solid_overlaps(B)
     print("[CC-KIT] 走れる面の上の当たり: 意図した物 %d 個（遮蔽・コア・尖塔）・🔴 意図しない物 %d 個%s"
           % (len(okk), len(bad), ("（" + "・".join("%s %d セル" % b_ for b_ in bad[:12]) + "）") if bad else " ✅"))
@@ -501,11 +552,16 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
           "zone_r": getattr(B, "zone_r", 20.0), "zone_r_in": getattr(B, "zone_r_in", None),
           "solids_on_walk_bad": [{"name": n_, "cells": c_} for n_, c_ in bad],
           # 🔴 C-2N-D: 置く物（資産のインスタンス）= 盤面の座標 m・向き = 東から反時計回り°（UE の yaw = −向き）・各軸の倍率（資産の L → UE X・T → Y・H → Z）
-          "slot_kinds": {k: {"bit": CS.KINDS[k][0], "cls": CS.KINDS[k][1]} for k in kinds_used},
+          "slot_kinds": {k: {"bit": CS.KINDS[k][0], "cls": CS.KINDS[k][1], "default": bool(CS.KINDS[k][2]), "tag": GROUPS.get(CS.KINDS[k][1], "CC_KIT_BOARD")} for k in kinds_used},
+          "default_mask": CS.default_mask(),
+          "mat_only": mat_only,
+          "fence_counts": fence_counts,
           "instances": [{k_: (round(v_, 5) if isinstance(v_, float) else v_) for k_, v_ in i.items()} for i in inst],
           "assets": {k: {kk: vv for kk, vv in a.items() if kk in ("group", "file", "L", "T", "H", "tris", "sha")} for k, a in A.items()},
           "asset_mats": amats, "slot_report": srep}
     io.open(out_json, "w", encoding="utf-8", newline="\n").write(json.dumps(js, ensure_ascii=False, indent=1) + "\n")
+    print("[CC-KIT] 柵の見え（箱は前のまま）: 外環 %d 枚 %.0fm（既定 ON）・ほかの縁 %d 枚 %.0fm（既定 OFF = 見えない当たりのまま）"
+          % (fence_counts["n"]["fence_outer"], fence_counts["len"]["fence_outer"], fence_counts["n"]["fence_inner"], fence_counts["len"]["fence_inner"]))
     tris = sum(v["tris"] for v in classes.values())
     print("[CC-KIT] %s: glb %d 類（計 %d 三角形・当たり %d 類・走れる %s）・柵 %d 枚（境界 %d 本）→ %s / %s"
           % (name, len(classes), tris, sum(1 for v in classes.values() if v["collide"]), ",".join(walk_cls), len(fz), n_loop,
