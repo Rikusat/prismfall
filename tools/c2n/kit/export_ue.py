@@ -39,7 +39,7 @@ FENCE_RES = 0.5        # 柵を作る格子 m
 FENCE_THICK = 1.0      # 柵の箱の厚さ（走れない側へ。塊が薄ければ cc_layout が薄くする）
 WALK_EXTRA = K.WALK_EXTRA   # 走れる面の上・脇に立つ = 当たりを持つ類（🔴 C-2N-D: c2n_kit の 1 か所を読む）
 NO_SHADOW = {"RIDGE1", "RIDGE2", "RIDGE3", "CLOUD", "WATER", "GLOW_W", "GLOW_A", "GLOW_B", "GLOW_V", "MARKER",
-             "ZONE", "MARK", "MARK2"}   # C-2N-B: 制圧の光（床の線・高い印）も影を落とさない
+             "ZONE", "MARK", "MARK2", "MIST"}   # C-2N-B: 制圧の光（床の線・高い印）も影を落とさない / C-2N-F: 霧の面も
 GROUPS = {   # xgear.CCScenery の群れ（17 と同じ印 = 1 縁 / 2 遠景 / 4 雲海）+ C-2N-B の群れ（8 結晶 / 16 水道橋と柱 / 32 コア）
     "ROCK": "CC_SCN_RIM", "RIDGE1": "CC_SCN_FAR", "RIDGE2": "CC_SCN_FAR", "RIDGE3": "CC_SCN_FAR", "CLOUD": "CC_SCN_CLOUD",
     "WATER": "CC_SCN_RIM", "CLIFF": "CC_SCN_RIM", "GRASS": "CC_SCN_RIM", "CRYSTAL": "CC_KIT_CRYSTAL", "BRIDGE": "CC_KIT_AQUEDUCT",
@@ -76,7 +76,8 @@ def digest(design_path, layout_path=None):
     files = [design_path, os.path.abspath(__file__), os.path.join(KIT, "c2n_kit.py"), os.path.join(REPO, "tools", "cc_scenery_gen.py"),
              os.path.join(REPO, "tools", "cc_layout.py"),
              # 🔴 C-2N-D: 置く物の解き方・資産の寸法（conform 済みの glb）も入力 = 資産を差し替えたら必ず建て直す（docs/52 §3 省略の三条件①）
-             os.path.join(KIT, "cc_slots.py"), os.path.join(KIT, "cc_proc.py"), os.path.join(REPO, "tools", "cc_kit_intake.py")]
+             os.path.join(KIT, "cc_slots.py"), os.path.join(KIT, "cc_proc.py"), os.path.join(REPO, "tools", "cc_kit_intake.py"),
+             os.path.join(KIT, "cc_beams.py")]     # 🔴 C-2N-F: 梁の並べ方の規則も入力
     cdir = os.path.join(REPO, "assets", "ai_processed", "cc_kit")
     if os.path.isdir(cdir):
         files += sorted(os.path.join(cdir, f) for f in os.listdir(cdir) if f.lower().endswith(".glb"))
@@ -341,24 +342,41 @@ def _fence_end_z(G, f, sg):
     return f["z0"] + 2.0
 
 
+def fence_kind(f):
+    """柵の箱 1 枚の種類: 外環（r 203〜236・拠点の円の縁を除く）/ それ以外の縁（cc_invisible_check も同じ判定を使う = 1 か所）"""
+    r = math.hypot(f["cx"], f["cy"])
+    base = math.hypot(f["cx"], abs(f["cy"]) - 196.0) <= 32.0        # 拠点の円の縁は外環ではない（内の縁に数える）
+    return "fence_outer" if (203.0 <= r <= 236.0 and not base) else "fence_inner"
+
+
+WAIST_BELOW = 0.3          # 🔴 C-2N-F: 腰壁の当たりの箱 = 床 −0.3m（床板の中）〜床 +1.2m（壁の上面 = cc_proc.FENCE_H）
+
+
 def add_fence_visuals(B, fz):
-    """🔴 C-2N-E: 柵の見え（当たりの箱 = 変えない）。外環（既定 ON）/ それ以外の縁（既定 OFF = 見えない当たりのまま・名指し）に分ける（xgear.CCKitAsset の 512 / 1024）"""
+    """🔴 C-2N-E: 柵の見え（当たりの箱 = 変えない）。外環（既定 ON）/ それ以外の縁（既定 OFF = 見えない当たりのまま・名指し）に分ける（xgear.CCKitAsset の 512 / 1024）
+       🔴 C-2N-F: 外環の柵に「腰壁の当たり」（壁の形に一致する箱 = 床 −0.3〜+1.2m）も作る = 18 が別の箱として置き、C++ がビット 512（壁の見え）と一緒に切り替える（L5 の比較）"""
     G = _Grid(B.raster(res=FENCE_RES))
     n = {"fence_outer": 0, "fence_inner": 0}
     len_ = {"fence_outer": 0.0, "fence_inner": 0.0}
+    waist, dz_max = [], 0.0
     for f in fz:
-        r = math.hypot(f["cx"], f["cy"])
-        base = math.hypot(f["cx"], abs(f["cy"]) - 196.0) <= 32.0        # 拠点の円の縁は外環ではない（内の縁に数える）
-        kind = "fence_outer" if (203.0 <= r <= 236.0 and not base) else "fence_inner"
+        kind = fence_kind(f)
+        f["outer"] = (kind == "fence_outer")
         seg = dict(f, z_a=_fence_end_z(G, f, -1), z_b=_fence_end_z(G, f, 1))
         with B.slot(kind, mode="asset_extra", record=False):
             CP.fence_wall(B, seg)
         if kind == "fence_outer":
             with B.slot("fence_rail_outer", mode="asset_extra", record=False):
                 CP.fence_rail(B, seg)
+            za, zb = seg["z_a"], seg["z_b"]
+            dz_max = max(dz_max, abs(za - zb))
+            waist.append({"cx": f["cx"], "cy": f["cy"], "len": f["len"], "thick": f["thick"], "yaw": f["yaw"],
+                          "z0": round(min(za, zb) - WAIST_BELOW, 2), "z1": round(max(za, zb) + CP.FENCE_H, 2)})
         n[kind] += 1
         len_[kind] += f["len"]
     B.fence_counts = {"n": n, "len": {k: round(v, 1) for k, v in len_.items()}}
+    B.fence_waist = waist
+    B.fence_waist_dz_max = dz_max
     return B.fence_counts
 
 
@@ -489,7 +507,7 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
         tag_cls = CS.KINDS[slot_k][1] if (slot_k and slot_k in CS.KINDS) else mc     # 群れ = 種類の元の類（柱の帯も水道橋と柱の群れ）
         classes[c] = {"base": m.get("base"), "rough": m.get("rough"), "metal": m.get("metal"), "emis": m.get("emis"), "ek": m.get("ek"),
                       "collide": collide, "walk": c in walk_cls and not src,
-                      "nanite": not (collide or c == "MARKER"),
+                      "nanite": not (collide or c == "MARKER" or mc == "MIST"),    # 🔴 C-2N-F: 霧の面は半透明 = Nanite にしない（Nanite は半透明の材を描かない）
                       "shadow": mc not in NO_SHADOW, "tag": GROUPS.get(tag_cls, "CC_KIT_BOARD"), "tris": g["tris"],
                       "file": os.path.basename(g["path"])}
         if src:
@@ -507,7 +525,8 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
             s_ = v_["mat_cls"]
             if s_ not in classes and s_ not in mat_only:
                 m_ = mats.get(s_, {})
-                mat_only[s_] = {"base": m_.get("base"), "rough": m_.get("rough"), "metal": m_.get("metal"), "emis": m_.get("emis"), "ek": m_.get("ek")}
+                mat_only[s_] = {"base": m_.get("base"), "rough": m_.get("rough"), "metal": m_.get("metal"), "emis": m_.get("emis"), "ek": m_.get("ek"),
+                                "mist": bool(m_.get("mist"))}     # 🔴 C-2N-F: 霧の面（MIST）= 18 が雲の材（半透明・無灯火）を作る印
     # ---- 🔴 C-2N-D: 置く物 → 資産のインスタンス（cc_slots）
     A = CS.assets(moss=mats.get("MOSS"))
     inst, srep = CS.resolve(getattr(B, "slots", []) or [], A, meta=getattr(B, "rim_meta", None))
@@ -556,12 +575,17 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
           "default_mask": CS.default_mask(),
           "mat_only": mat_only,
           "fence_counts": fence_counts,
+          # 🔴 C-2N-F: 腰壁の当たり（外環の柵・壁の形に一致する箱）= 18 が別の箱として置く（既定は当たり無効・C++ がビット 512 で切り替える）/ 霧の面の値（18 の雲の材）
+          "fence_waist": getattr(B, "fence_waist", []), "fence_waist_dz_max": round(getattr(B, "fence_waist_dz_max", 0.0), 3),
+          "mist": getattr(B, "mist", None),
           "instances": [{k_: (round(v_, 5) if isinstance(v_, float) else v_) for k_, v_ in i.items()} for i in inst],
           "assets": {k: {kk: vv for kk, vv in a.items() if kk in ("group", "file", "L", "T", "H", "tris", "sha")} for k, a in A.items()},
           "asset_mats": amats, "slot_report": srep}
     io.open(out_json, "w", encoding="utf-8", newline="\n").write(json.dumps(js, ensure_ascii=False, indent=1) + "\n")
     print("[CC-KIT] 柵の見え（箱は前のまま）: 外環 %d 枚 %.0fm（既定 ON）・ほかの縁 %d 枚 %.0fm（既定 OFF = 見えない当たりのまま）"
           % (fence_counts["n"]["fence_outer"], fence_counts["len"]["fence_outer"], fence_counts["n"]["fence_inner"], fence_counts["len"]["fence_inner"]))
+    print("[CC-KIT] 腰壁の当たり（C-2N-F・L5 の比較・外環だけ）: 箱 %d 枚 = 床 −%.1f〜床 +%.1fm ｜ 箱の両端の床の差の最大 %.3fm（箱は水平 = 差の分だけ壁の形からずれる）"
+          % (len(getattr(B, "fence_waist", [])), WAIST_BELOW, CP.FENCE_H, getattr(B, "fence_waist_dz_max", 0.0)))
     tris = sum(v["tris"] for v in classes.values())
     print("[CC-KIT] %s: glb %d 類（計 %d 三角形・当たり %d 類・走れる %s）・柵 %d 枚（境界 %d 本）→ %s / %s"
           % (name, len(classes), tris, sum(1 for v in classes.values() if v["collide"]), ",".join(walk_cls), len(fz), n_loop,

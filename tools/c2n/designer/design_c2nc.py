@@ -50,6 +50,7 @@ SUB_COV = (-98.0, 6.0)     # サブ拠点の遮蔽 = (中心の x, 長さ)。C-2
 # 🔴 走れる面の高さ（描き分けの差）: 道・中環・坂の上端 = 0.05 / 辻の広場・拠点 = 0.069（差 1.9cm = 継ぎ目の段差 ≤ 2cm）。
 #    C-2N = 道 0.05・中環 0.06・広場 0.08・拠点 0.12 = 坂の上端と広場の継ぎ目 3cm・拠点の縁 7cm（CC の依頼 = 継ぎ目 ≤ 2cm）
 Z_ROAD, Z_PLAZA = 0.05, 0.069
+MIST_R = 232.0             # 🔴 C-2N-F: 盤面の下の霧の層（雲の海）の半径 = 縁の崖の内の縁（cc_slots.PLATEAU_CLEAR 234）に掛けない
 RAMP_EW = (-90.0, -47.0)   # 東西の坂 = x −90 → −47（43m・7.9°）。−92〜−90 は平らなつなぎ（C-2N の −92 → −48 は円の下に潜り 0.23〜0.30m の段差）
 RING_A_DZ = -4.0          # 🔴 C-2N-C: 空の光の輪 A（白）= 頂 − 4m（山の上部を巻く。頂の上だと外環から画面の外 = 仰角 > 20.5°）
 RING_B_DZ = -12.0         # 光の輪 B（制圧の印）= 頂 − 12m
@@ -98,6 +99,10 @@ MATS["RUIN"] = {"base": [0.42, 0.40, 0.47], "rough": 0.75, "metal": 0.0, "glow":
                 "words": "weathered pale grey-violet stone ruins (rim ruins, rails, debris assets; toned by the table)"}
 MATS["FAR_STRUCT"] = {"base": [0.40, 0.38, 0.44], "rough": 0.70, "metal": 0.15, "glow": None,
                       "words": "colossal far megastructure (distant, hazy; asset tinted by the table)"}
+# 🔴 C-2N-F: 盤面の下の霧の層（雲の海）= 半透明・無灯火の雲の面（base = 雲の明るい側・emis = 雲の暗い側の色 = 18 の雲の材が 2 色の間を流れるノイズで混ぜる）
+#   🔴 f1 / f2 の枚: 2 色の差が小さく不透明度 0.55〜0.95 では、下の雲海（−60m・影が落ちる面）が透けて「影のある平らな床」に見えた → 2 色の差を広げ・18 の材で不透明度 0.88〜1.0・ノイズの対比を上げた
+MATS["MIST"] = {"base": [0.92, 0.90, 0.97], "emis": [0.56, 0.51, 0.74], "ek": 1.0, "rough": 1.0, "metal": 0.0, "glow": None, "mist": True,
+                "words": "sea of clouds under the floating board (translucent unlit mist layer; scrolling noise, depth-faded where piers sink in)"}
 # 試しの描画だけの上書き（環境変数）。決めた値は上の表に書く（表は 1 つ）
 for _k, _env in (("CORE", "C2NB_CORE"),):
     for _f in ("base", "emis"):
@@ -124,7 +129,7 @@ def look_for(state, mark_mode):
         mats["MARK"]["emis"], mats["MARK"]["ek"] = STATE_COL["blue"], STATE_EK["blue"]
         mats["MARK2"]["emis"], mats["MARK2"]["ek"] = STATE_COL["red"], STATE_EK["red"]
     look = dict(D.LOOK)
-    look["mats"] = {k: {kk: vv for kk, vv in v.items() if kk in ("base", "rough", "metal", "emis", "ek", "cloud", "sat", "val", "t0", "t1")}
+    look["mats"] = {k: {kk: vv for kk, vv in v.items() if kk in ("base", "rough", "metal", "emis", "ek", "cloud", "sat", "val", "t0", "t1", "mist")}
                     for k, v in mats.items()}
     return look
 
@@ -437,10 +442,23 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
                "コア = 裾の広い結晶の山（高さ %.0fm・底の幅 %.0fm）・制圧エリア = 山の足元の外の環 r %.1f〜%.1f・外環（r 209〜221）も走れる・"
                "道は空洞の上の土手道・高さ 8m の壁は無い（縁は低い柵）" % (cm["height"], 2 * cm["half"], r_in, r_out))
 
-    # ---------------- 台地・段丘・雲海（見えだけ）
-    B.deck_disc("plateau", 0, 0, 226, z=Z_TER - 0.5, depth=-Z_CLOUD + Z_TER + 0.5 + 2, mat="CLIFF", walk=False)
-    B.deck_disc("terrace", 0, 0, 223, z=Z_TER, depth=0.4, mat="GRASS", walk=False)
+    # ---------------- 台地・段丘（= 茶色の地面）・雲海（見えだけ）
+    # 🔴 C-2N-F（Ric 2026-11-11・docs/78 §5b）: 盤面は天空に浮かぶ = 盤面の下の地面（台地の円柱・段丘・台地の縁の滝）を地面ごと取り除き、下は霧の層。
+    #    当たりは元から無い（CLIFF / GRASS / WATER = 当たりでない類・UE でも当たり無効 = 機体は触れられない。数 = REPORT_C2NF §3）。
+    #    消さずに置く物の種類 "ground"（ビット 8192・既定 = 立つ = 地面が無い）の仮の形 PX へ書く = xgear.CCKitAsset からビットを引くと前の地面が戻る（同じランの前後・Ric の切り替え）
+    with B.slot("ground", mode="render", record=False):
+        B.deck_disc("plateau", 0, 0, 226, z=Z_TER - 0.5, depth=-Z_CLOUD + Z_TER + 0.5 + 2, mat="CLIFF", walk=False)
+        B.deck_disc("terrace", 0, 0, 223, z=Z_TER, depth=0.4, mat="GRASS", walk=False)
     B.cloud(Z_CLOUD, 14000.0)
+    # 🔴 C-2N-F: 盤面の下の霧の層（雲の海）= 半透明の雲の面（類 MIST・18 が雲の材 = 流れるノイズ + 奥行きで溶ける を作る）。上面 = 橋脚・円柱の下端 −14m のすぐ下（切り口を隠す）・
+    #    半径 232 = 台地の縁の崖の内の縁（234）に掛けない（外の雲海 −60m・縁の崖の見えは変えない）。置く物の種類 "mist"（ビット 16384・既定 = 立つ = 在る）の PXA = ビットを引くと消える（性能の前後）
+    with B.slot("mist", mode="asset_extra", record=False):
+        m_mist = B._mesh("MIST")                       # 走れる面の記録（decks）には入れない = 見えだけの面（扇形 128 枚・上向き）
+        z_mist = Z_TER - 0.05
+        for k in range(128):
+            a0_, a1_ = 2.0 * math.pi * k / 128, 2.0 * math.pi * (k + 1) / 128
+            m_mist.tri_flat((0.0, 0.0, z_mist), (MIST_R * math.cos(a0_), MIST_R * math.sin(a0_), z_mist), (MIST_R * math.cos(a1_), MIST_R * math.sin(a1_), z_mist))
+    B.mist = {"r": MIST_R, "z": Z_TER - 0.05, "fade_r": 8.0, "fade_depth": 6.0, "scale": 0.012, "speed": [0.006, 0.0045]}
 
     # ---------------- 走れる面（N2 + N1R）。🔴 闘技場の床 = ARENA（上面）+ 崖の側面（CLIFF）= 型抜きは床だけ。コアの足元（台）は走れない = 環
     B.deck_ring("plaza", 0, 0, r_in, 50, 0, 360, z=Z_ARENA, thick=0.4, mat="ARENA")
@@ -526,7 +544,13 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
 
     # ---------------- ハローの水道橋（8 弧）と口の柱 16（C-2N のまま）
     for k, (a0, a1) in enumerate(D.HALO_ARCS):
-        B.deck_ring("halo_%d" % k, 0, 0, 75, 81, a0, a1, z=12.0, thick=2.0, mat="BRIDGE", walk=False)
+        # 🔴 C-2N-F: 床板（手続き生成の環 = 梁）は資産の梁 CC_BEAM_01 / 02（kit/cc_beams.py の規則 = 2 列・弧ごとの区画・crc で A/B）へ。
+        #    環は置く物 "beam" の仮の形 PX（xgear.CCKitAsset のビット 4096 を切ると戻る）。上の飾りの列（光の線・欄干の資産）はそのまま載る（z 12 = 梁の上面）
+        with B.slot("beam", mode="render", record=False):
+            B.deck_ring("halo_%d" % k, 0, 0, 75, 81, a0, a1, z=12.0, thick=2.0, mat="BRIDGE", walk=False)
+        n_hp = max(1, int((78.0 * math.radians(a1 - a0)) // 14))      # = D.arc_piers の橋脚の数（区画の境と足の落ち所を cc_beams が照らす）
+        B.add_slot("beam", None, 0.0, 0.0, 10.0, 0.0, 0.0, 6.0, 2.0, name="halo_%d" % k, a0=a0, a1=a1, r_in=75.0, r_out=81.0, z_top=12.0,
+                   piers=[a0 + (a1 - a0) * (j + 0.5) / n_hp for j in range(n_hp)])
         B.glow_arc(0, 0, 78, a0, a1, 12.0, w=1.2, mat="GLOW_W")
         # 🔴 C-2N-D: ハローの橋脚 16 = 置く物（CC_AQUEDUCT_PIER_01・資産の箱 = 仮の形の箱 3 × 3 × 24）。PIER は当たりでない類 = 仮の形は PIER から取り出す
         with B.slot("halo_pier", key="CC_AQUEDUCT_PIER_01"):
@@ -630,9 +654,11 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
         B.glow_arc(0, 196, r, 0, 360, zb, w=0.5, mat="GLOW_B")
 
     # ---------------- 滝・縁・遠景（C-2N のまま）
-    for ang in (15.0, 45.0, 75.0):
-        x, y = th(227, ang)
-        B.waterfall(x, y, -2.0, Z_CLOUD, 10.0, ang + 90.0, sym="xy")
+    # 🔴 C-2N-F: 滝 = 台地の縁から落ちていた水 = 地面と一緒に取り除く（種類 "ground" の PX・ビット 8192 を切ると戻る）
+    with B.slot("ground", mode="render", record=False):
+        for ang in (15.0, 45.0, 75.0):
+            x, y = th(227, ang)
+            B.waterfall(x, y, -2.0, Z_CLOUD, 10.0, ang + 90.0, sym="xy")
     # 🔴 C-2N-D: 縁の岩場 = 置く物（CC_RimRock_01〜04・種類・向き・大きさは export が乱数で決める = 同じ形の並びを出さない）。ROCK は当たりでない類
     B.rim_ring(226, 32, (14, 45), (-2, 18), (16, 30), (12, 22), Z_CLOUD, seed=21, tiers=2, mat="ROCK", sym="xy", slot="rim_rock")
     B.rim_ring(226, 20, (45, 105), (-8, 14), (20, 36), (16, 28), Z_CLOUD, seed=22, tiers=2, mat="ROCK", sym="xy", slot="rim_rock")
@@ -760,7 +786,8 @@ def _ground_index(B, cell=4.0):
     idx = {}
     tris = []
     for cls, m in B.M.items():
-        if cls in SUPPORT_SKIP:
+        # 🔴 C-2N-F: 取り除いた地面（PX_GROUND_* = 既定で無い）と霧の面（PXA_MIST_*）は支えに数えない（黙って合格にしない）
+        if cls in SUPPORT_SKIP or cls.startswith("PX_GROUND_") or cls.startswith("PXA_MIST_"):
             continue
         P, I = m.P, m.I
         for t in range(0, len(I), 3):
@@ -831,8 +858,10 @@ def pos_and_float(B):
     out = ["[C2NC-POS] 群れの置き場（C-2N-B との違い）: 群れの錨 %d / %d・縁の結晶の点 %d / %d（C-2N-B %d か所 / C-2N-C %d か所）%s" % (
         d_anchor, len(kc), d_rim, len(rc), len(ra), len(rc), " ✅" if ok else " 🔴 置き場が変わった")]
     gi = _ground_index(B)
-    n_root = n_float = n_none = 0
-    bad = []
+    # 🔴 C-2N-F: 地面を取り除いた = 段丘（−14m）に立っていた群れの根元は霧の面（z = MIST の上面）の中へ沈む。霧は支えでなく「見えの床」= 別に数えて名指し（黙って合格にしない）
+    mist = getattr(B, "mist", None)
+    n_root = n_float = n_none = n_mist = 0
+    bad, in_mist = [], set()
     for s_ in B.crys_shapes:
         z0 = s_["z"]
         worst = 0.0
@@ -841,11 +870,16 @@ def pos_and_float(B):
             if _ground_above(gi, x, y, z0 + 0.5, z0 + 6.0):
                 continue            # 根元が形の中に埋まっている（柱の頂・岩の中）= 乗っている
             g = _ground_below(gi, x, y, z0 + 0.5)
+            bot = z0 - (0.35 * r0 + 0.05)          # 埋めた根元の下端
+            if mist and math.hypot(x, y) <= mist["r"] and bot <= mist["z"] + 0.30 and (g is None or g < mist["z"]):
+                n_mist += 1                        # 根元の下端が霧の面の下（≤ +0.30m）= 霧の中に立つ
+                in_mist.add((s_["kind"], round(s_["x"], 1), round(s_["y"], 1)))
+                continue
             if g is None:
                 n_none += 1
                 worst = max(worst, 99.0)
                 continue
-            gap = z0 - (0.35 * r0 + 0.05) - g      # 埋めた根元の下端 − 地面（正 = 浮いている）
+            gap = bot - g                          # 埋めた根元の下端 − 地面（正 = 浮いている）
             if gap > 0.30:
                 n_float += 1
                 worst = max(worst, gap)
@@ -857,5 +891,12 @@ def pos_and_float(B):
         worst_txt = "（悪い順: " + "・".join("%s (%.1f, %.1f) %s" % (k_, x_, y_, ("支え無し" if w_ >= 99 else "%.2fm" % w_)) for w_, k_, x_, y_ in bad[:8]) + "）"
     out.append("[C2NC-FLOAT] 結晶の根元 %d 本: 浮く（埋めた根元の下端が地面より 0.30m 以上上）%d 本・真下に支えが無い %d 本 ｜ 浮く根元のある群れ %d %s%s" % (
         n_root, n_float, n_none, len(bad), "✅" if not bad else "🔴", worst_txt))
-    B.pos_float = {"anchor_diff": d_anchor, "rim_diff": d_rim, "roots": n_root, "float": n_float, "none": n_none, "bad": bad}
+    if mist:
+        kinds_m = {}
+        for k_, _x, _y in in_mist:
+            kinds_m[k_] = kinds_m.get(k_, 0) + 1
+        out.append("[C2NF-MIST] 地面を取り除いた後、霧の面（z %.2f・r %.0f）の中に立つ根元 %d 本・群れ %d（%s）= 地面の代わりは霧（支えでなく見えの床・Ric が確認部屋で見る = RUNBOOK M3）" % (
+            mist["z"], mist["r"], n_mist, len(in_mist), "・".join("%s %d" % kv for kv in sorted(kinds_m.items())) or "なし"))
+    B.pos_float = {"anchor_diff": d_anchor, "rim_diff": d_rim, "roots": n_root, "float": n_float, "none": n_none, "bad": bad,
+                   "mist_roots": n_mist, "mist_clusters": sorted(in_mist)}
     return out

@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 299,
-  "total_bytes": 10202197832
+  "count": 303,
+  "total_bytes": 10254510080
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -387,6 +387,22 @@
    "sha256": "1a19dc218855d577ef1178aa37e22ba579fedfb034c3fd0a1f0fb56f0ec92623",
    "head_sha256": "bb6c111eb9de68ceb8174aad636a0611aed9cc3604ca57ab73de8476ee8915d2",
    "tail_sha256": "f0390196ffccba79417496a6b1f0f50d8a8c5a5667f3d5050455ebdcb32678a6",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/beam/CC_BEAM_01.glb": {
+   "bytes": 13237032,
+   "sha256": "caecb2f5d86ffd9ff5425ebfd6db97636c052d55095dc00d7f95261cf1c3e3f6",
+   "head_sha256": "ec53a6371ad5d91554d516c643ac0510dbe37b343191acc256768ec1a4e57876",
+   "tail_sha256": "164581124b90192d9aa5e5def34d56b964b043749060f133141f21bfcb28bb05",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/beam/CC_BEAM_02.glb": {
+   "bytes": 12918824,
+   "sha256": "f7484fc5a2c877ac6266e2e54800d3f1975e9c3ad05e7b2c80453dd425662b09",
+   "head_sha256": "f3ec54e1d6825ca953acdb02eddd2375ba0f3aa701ec4896b9f6d2a4f0ef6b70",
+   "tail_sha256": "2e101f3e3c1d1e13228c2cd254dcc88c206cc3075a8336584d8f3ed608db1767",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -1862,6 +1878,22 @@
    "sha256": "afa976b4a62a74bc3ddad743988be741dc6f58393a68f7bfca281b31ec4d5bc6",
    "head_sha256": "c303e464580ad16bd3ed7b244f69a8e681ecab94af6e4175f38edac0183e4317",
    "tail_sha256": "84f4c5ceae4f74160b9e1513f16f050d0bef720ca298544b3eaedd89597439b4",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_BEAM_01_ai.glb": {
+   "bytes": 13237300,
+   "sha256": "2067f89671f5a30d203976b881ec1b5b2b2bd932ac3952a5e433e056079f1e7e",
+   "head_sha256": "0024bf09f2f5eaa00717a1d808e33197a72e7a3f06436c3d3066d1281d0fd876",
+   "tail_sha256": "164581124b90192d9aa5e5def34d56b964b043749060f133141f21bfcb28bb05",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_BEAM_02_ai.glb": {
+   "bytes": 12919092,
+   "sha256": "6b466c256e648c0edc104b579f6d0cc62d52f876dcd6a4aa53056939fa340131",
+   "head_sha256": "00047358e26765a24b005119e33f2a511a0df771be0a8d2a506e2cc1855c4146",
+   "tail_sha256": "2e101f3e3c1d1e13228c2cd254dcc88c206cc3075a8336584d8f3ed608db1767",
    "class": "build",
    "recover": "conform"
   },

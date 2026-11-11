@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "C-2N-E"
+VER = "C-2N-F"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -245,6 +245,56 @@ def _new_mat(name):
     if eal.does_asset_exist(path):
         eal.delete_asset(path)
     return at.create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew()), path
+
+
+def make_mist_mat(name, c, mist):
+    """🔴 C-2N-F: 盤面の下の霧の層（雲の海）= 半透明・無灯火・両面。手続きのノイズ 2 層（世界の位置 + 時間の流れ）で表の 2 色（emis = 暗い側・base = 明るい側）を混ぜ、
+       不透明度 = 0.55 + 0.4 × ノイズ・円の縁（r − fade_r）で薄く・奥行きで溶ける（DepthFade = 橋脚・円柱・結晶の根元が霧へ沈む）。Nanite でない面（export が nanite False）"""
+    m, path = _new_mat(name)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    r_m = float(mist.get("r", 232.0))
+    fade_r = float(mist.get("fade_r", 8.0))
+    fade_d = float(mist.get("fade_depth", 6.0))
+    sp = mist.get("speed") or [0.006, 0.0045]
+    wp = _ex(m, unreal.MaterialExpressionWorldPosition, -2200, 0)
+    t = _ex(m, unreal.MaterialExpressionTime, -2200, 300)
+
+    def noise_layer(period_m, vx, vy, y):
+        """位置（cm）+ 時間 × 流れ（m/s → cm/s）→ 手続きのノイズ（周期 = period_m・0〜1）"""
+        drift = _mul(m, t, _k3(m, (vx * M2CM, vy * M2CM, 0.0), -2000, y + 80), -1800, y)
+        pos = _add(m, wp, drift, -1600, y)
+        n_ = _ex(m, unreal.MaterialExpressionNoise, -1400, y, scale=1.0 / (period_m * M2CM), quality=2, levels=3, output_min=0.0, output_max=1.0,
+                 noise_function=unreal.NoiseFunction.NOISEFUNCTION_GRADIENT_TEX, turbulence=False, level_scale=2.2)
+        _link(pos, n_, "")      # 🔴 入力の名前 "Position" では線がつながらなかった（build1）= 最初の入力（= Position）へ
+        return n_
+    # 周期 60m の大きな雲 + 18m の小さな雲（流れの向きは直交）
+    n1 = noise_layer(60.0, sp[0], sp[1], 0)
+    n2 = noise_layer(18.0, -sp[1], sp[0], 400)
+    n_raw = _add(m, _mul(m, n1, _k1(m, 0.65, -1200, 60), -1100, 0), _mul(m, n2, _k1(m, 0.35, -1200, 460), -1100, 400), -900, 200)
+    # 🔴 f1 / f2 の枚: ノイズの値は中央に寄る（対比が出ない）→ 対比を伸ばす n = saturate((n_raw − 0.30) × 2.5)
+    n = _un(m, unreal.MaterialExpressionSaturate, _mul(m, _op(m, unreal.MaterialExpressionSubtract, n_raw, _k1(m, 0.30, -900, 300), -800, 220),
+                                                       _k1(m, 2.5, -800, 300), -700, 220), -600, 220)
+    dark = c.get("emis") or [0.56, 0.51, 0.74]
+    light = c.get("base") or [0.92, 0.90, 0.97]
+    col = _lerp(m, _k3(m, dark, -800, -200), _k3(m, light, -800, -100), n, -500, -100)
+    _out(col, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    # 不透明度 = (0.88 + 0.12 × n) × 円の縁の薄れ × 奥行き（🔴 0.55〜0.95 では下の雲海の影が透けた）
+    op = _add(m, _k1(m, 0.88, -800, 300 + 200), _mul(m, n, _k1(m, 0.12, -800, 380 + 200), -700, 540), -600, 520)
+    # 🔴 build2: 2 成分（LWC）と float3 の Distance は型が合わない → 世界の位置（3 成分）と面の中心 (0, 0, z) の距離 = 面は水平なので水平の半径に等しい
+    z_m = float(mist.get("z", -14.05))
+    dist = _op(m, unreal.MaterialExpressionDistance, wp, _k3(m, (0.0, 0.0, z_m * M2CM), -2000, 800), -1800, 700)
+    edge = _un(m, unreal.MaterialExpressionSaturate, _mul(m, _op(m, unreal.MaterialExpressionSubtract, _k1(m, r_m * M2CM, -1700, 800), dist, -1600, 760),
+                                                          _k1(m, 1.0 / (fade_r * M2CM), -1600, 860), -1500, 800), -1400, 800)
+    op2 = _mul(m, op, edge, -500, 500)
+    df = _ex(m, unreal.MaterialExpressionDepthFade, -300, 500, fade_distance_default=fade_d * M2CM)
+    _link(op2, df, "")      # 最初の入力 = InOpacity
+    _out(df, unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    unreal.log_warning(f"[CC-KIT] 霧の面の材 {name}: 半透明・無灯火・両面 ｜ ノイズ 2 層（周期 60m / 18m・流れ {sp[0]:.4f} / {sp[1]:.4f} m/s）｜ 円 r {r_m:.0f}m・縁の薄れ {fade_r:.0f}m・奥行きの溶け {fade_d:.0f}m")
+    return name
 
 
 def _surface(m, base, rough, h, x, y, kb=(0.75, 0.5)):
@@ -772,7 +822,10 @@ def build_one(js_path):
     rep["state_mats"] = n_state
     # 🔴 C-2N-E: 本体の無い類（GUNMETAL・縁の岩を全部 PX へ出した ROCK）の材だけ作る = PX の元の類の材
     for src_, c_ in (js.get("mat_only") or {}).items():
-        make_mat(f"M_CCK_{name}_{src_}", c_, mpc)
+        if c_.get("mist"):
+            rep["mist_mat"] = make_mist_mat(f"M_CCK_{name}_{src_}", c_, js.get("mist") or {})   # 🔴 C-2N-F: 霧の面 = 半透明の雲の材
+        else:
+            make_mat(f"M_CCK_{name}_{src_}", c_, mpc)
     gen = js["gen_dir"]
     n_mesh = n_col = n_tri = 0
     # 🔴 C-2N-D: 見えの仮の形（PX_ / PXA_）は元の類の材を使う = 元の類を先に作る（並びの最後へ回す）
@@ -868,8 +921,33 @@ def build_one(js_path):
         try_props(smc, [("cast_shadow", False)], "fence")
         a.set_actor_hidden_in_game(True)
         smc.set_visibility(False)
-        a.set_editor_property("tags", [unreal.Name("CC_KIT"), unreal.Name("CC_FENCE")])
+        # 🔴 C-2N-F: 外環の柵の背の高い箱に印（C++ がビット 512 = 腰壁のとき当たりを切り、腰壁の箱へ替える）
+        ftags = [unreal.Name("CC_KIT"), unreal.Name("CC_FENCE")]
+        if f.get("outer"):
+            ftags += [unreal.Name("CCK_FENCE_TALL_OUTER"), unreal.Name("CCK_DEFMASK_%d" % int(js.get("default_mask", 0)))]
+        a.set_editor_property("tags", ftags)
     rep["fences"] = len(js["fences"])
+    # ---- 🔴 C-2N-F（L5 の比較・腰壁）: 外環の柵の「壁の形に一致する当たり」= 床 −0.3〜+1.2m の箱。既定は当たり無効（C++ がビット 512 のとき有効にする）。
+    #    カメラを止める（BlockAll）・射線（Visibility）は通す = 背の高い箱と同じ（射線の署名を変えない）
+    for k, f in enumerate(js.get("fence_waist") or []):
+        zc = (f["z0"] + f["z1"]) / 2
+        a = eas.spawn_actor_from_class(unreal.StaticMeshActor, ue_xyz(f["cx"], f["cy"], zc),
+                                       unreal.Rotator(roll=0.0, pitch=0.0, yaw=-f["yaw"]))
+        a.set_actor_label(f"{PFX}WAIST_{k:04d}")
+        smc = a.static_mesh_component
+        smc.set_static_mesh(cube)
+        smc.set_mobility(unreal.ComponentMobility.STATIC)
+        a.set_actor_scale3d(unreal.Vector(f["len"], f["thick"], f["z1"] - f["z0"]))
+        smc.set_collision_profile_name("BlockAll")
+        smc.set_collision_response_to_channel(unreal.CollisionChannel.ECC_VISIBILITY, unreal.CollisionResponseType.ECR_IGNORE)
+        try_props(smc, [("cast_shadow", False)], "waist")
+        a.set_actor_hidden_in_game(True)
+        smc.set_visibility(False)
+        a.set_actor_enable_collision(False)
+        a.set_editor_property("tags", [unreal.Name("CC_KIT"), unreal.Name("CC_FENCE"), unreal.Name("CCK_FENCE_WAIST"),
+                                       unreal.Name("CCK_DEFMASK_%d" % int(js.get("default_mask", 0)))])
+    rep["fence_waist"] = len(js.get("fence_waist") or [])
+    unreal.log_warning(f"[CC-KIT] 柵の箱 {rep['fences']}（外環の背の高い箱 {sum(1 for f in js['fences'] if f.get('outer'))} に印）+ 腰壁の箱 {rep['fence_waist']}（既定 = 当たり無効・ビット 512 で有効）")
 
     # ---- 空・太陽・霧・露出（設計の空と光 = REPORT_C2N §7。点光は置かない）----
     lk = js["look"]

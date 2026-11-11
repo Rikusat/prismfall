@@ -26,13 +26,16 @@ KIT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(KIT)))
 sys.path.insert(0, os.path.join(REPO, "tools"))
 import cc_kit_intake as KI  # noqa: E402
+import cc_beams as CB  # noqa: E402   # 🔴 C-2N-F: ハローの梁（資産 CC_BEAM_01 / 02 を橋脚の上に並べる規則）
 
 # 種類 → (xgear.CCKitAsset のビット, 元の類 = 材の表の行・群れ, 既定の見え = ビットが立つ)
+# 🔴 C-2N-F（Ric 2026-11-11・docs/78 §5b 改訂 = 盤面の物は結晶を除き全部 Ric の資産へ）: 柱・門・橋脚・遮蔽の既定 = 資産（1 + 2 + 4 + 8 = 15）。
+#    手続き生成は CFG で戻せる（ビットを切る）。見えない当たり・引き伸ばし・カメラが機体を隠す率は部品ごとに REPORT_C2NF の表（合わない部品は名指し = 黙って戻さない）
 KINDS = {
-    "pylon": (1, "TRIM", False),
-    "rim_gate": (2, "TRIM", False),
-    "halo_pier": (4, "PIER", False),
-    "cover": (8, "COVER", False),
+    "pylon": (1, "TRIM", True),
+    "rim_gate": (2, "TRIM", True),
+    "halo_pier": (4, "PIER", True),
+    "cover": (8, "COVER", True),
     "rim_rock": (16, "ROCK", True),
     "ruin": (32, "RUIN", True),
     "rail": (64, "RUIN", True),
@@ -43,6 +46,12 @@ KINDS = {
     "fence_outer": (512, "WALL", False),          # 外環の柵の見え = 壁（箱と同じ足跡・床 +1.2m）= 案
     "fence_inner": (1024, "WALL", False),         # ほかの縁の柵の見え = 壁（既定 OFF = 見えない当たりのまま・名指し）
     "fence_rail_outer": (2048, "WALL", True),     # 外環の柵の見え = 手すり（design_n1 §1.2 ⑥・柱 + 横桟 3 段・見通せる）= 既定
+    # 🔴 C-2N-F: ハローの梁 = 資産（CC_BEAM_01 / 02 を cc_beams の規則で並べる）。切る = 手続き生成の床板（BRIDGE の環）
+    "beam": (4096, "BRIDGE", True),
+    # 🔴 C-2N-F: 盤面の下の地面（台地の円柱 + 段丘 + 滝 = 茶色の地面）= 既定で取り除く（ビットが立つ = 無い）。切る（ビットを引く）= 前の地面が戻る（当たりは元から無い）
+    "ground": (8192, "CLIFF", True),
+    # 🔴 C-2N-F: 盤面の下の霧の層（雲の海・半透明の面 = PXA）= 既定で在る。切る = 性能の前後・前の見え（地面を戻すときは 8192 も引く）
+    "mist": (16384, "MIST", True),
 }
 
 
@@ -714,7 +723,7 @@ def resolve(slots, A, meta=None):
     meta = meta or {}
     inst, rep = [], {"missing": [], "rock": {}}
     ring_slots = [s for s in slots if s["kind"] == "rim_rock"]
-    skip = ("rim_rock", "rim_anchor", "rail", "giant")
+    skip = ("rim_rock", "rim_anchor", "rail", "giant", "beam")
     for s in slots:
         if s["kind"] in skip:
             continue
@@ -740,6 +749,8 @@ def resolve(slots, A, meta=None):
         a = A[key]
         sc = s["L"] / a["L"]
         inst.append({"kind": "rail", "key": key, "name": s["name"], "x": s["x"], "y": s["y"], "z": s["z"], "yaw": s["yaw"] % 360.0, "sx": sc, "sy": sc, "sz": sc, "role": "rail"})
+    # ---- 🔴 C-2N-F: ハローの梁（弧ごとの置き場 → cc_beams の規則で区画へ）
+    inst.extend(CB.resolve_beams(slots, A, rep))
     # ---- 遠景の巨大構造（候補・既定 OFF）= 高さ合わせの一様の倍率（比率が発注と違う = 名指し）
     for s in [q for q in slots if q["kind"] == "giant"]:
         a = A.get(s["key"])
@@ -774,4 +785,12 @@ def report_lines(rep):
     r = rep.get("rock") or {}
     if r.get("n"):
         out.append("[CC-SLOT] 🔴 積み石の塔（CC_RIM_STACK=1 = C-2N-D の見え）: 頂の岩 %d・全 %d 個" % (r["n"], r["n_all"]))
+    b = rep.get("beams") or {}
+    if b:
+        sz = b["size"]
+        out.append("[CC-SLOT] 梁（C-2N-F・cc_beams）: 区画 %d（01 %d・02 %d）= %d 列 × 幅 %.1fm ｜ 一様の倍率 01 ×%.2f（%.1f × %.1f × %.1fm）・02 ×%.2f（%.1f × %.1f × %.1fm）｜ 長さの引き伸ばし 最大 %.3f（上限 %.2f・超えた区画 %d）｜ 足 = 橋脚の上 %d・宙 %d・体の下の橋脚 %d ｜ 同じ形の並び（同じ資産・同じ向きの連）最長 %d・3 以上の連 %d ｜ tris %s"
+                   % (b["n"], b["by_key"][CB.STD], b["by_key"][CB.DMG], b["rows"], b["row_w"], b["scale"][CB.STD], *sz[CB.STD], b["scale"][CB.DMG], *sz[CB.DMG],
+                      b["stretch_max"], b["stretch_limit"], b["bad"], b["feet_pier"], b["feet_float"], b["piers_under_body"], b["run_longest"], b["runs_ge3"], format(b["tris"], ",")))
+        if b["bad"]:
+            out.append("[CC-SLOT] 🔴 梁の引き伸ばしが上限を超えた区画 %d（黙って伸ばさない = 設計の区画の数を直す）" % b["bad"])
     return out

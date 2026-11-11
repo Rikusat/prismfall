@@ -35,6 +35,8 @@ CLASSES = ["FLOOR", "ROAD", "PLAZA", "GRASS", "CLIFF", "BRIDGE", "PIER", "WALL",
            "ROCK", "RIDGE1", "RIDGE2", "RIDGE3", "CLOUD", "WATER",
            # C-2N-E: 手続き生成の幾何の部品の暗い金属の縁（遮蔽の面取り・柱と橋脚と門の帯・柵の天面）= 発注の言葉 "thin dark gunmetal edge trims / bands"
            "GUNMETAL",
+           # C-2N-F: 盤面の下の霧の層（雲の海）= 半透明・無灯火の雲の面（18 が雲の材を作る・置く物 "mist" の PXA）
+           "MIST",
            # C-2N-B（設計役）: 型抜きの類を足した = 闘技場の床（材は PLAZA と同じ値）/ 制圧の光（床の光の線 ZONE・高い印 MARK・争奪の交互の片側 MARK2）
            "ARENA", "ZONE", "MARK", "MARK2",
            "MARKER"]
@@ -236,7 +238,7 @@ class Board:
             angs = [math.radians(b0 + (b1 - b0) * k / n) for k in range(n + 1)]
             inner = [(x0 + r_in * math.cos(a), y0 + r_in * math.sin(a)) for a in angs]
             outer = [(x0 + r_out * math.cos(a), y0 + r_out * math.sin(a)) for a in angs]
-            m = self.M[mat]
+            m = self._mesh(mat)      # 🔴 C-2N-F: 置く物の文脈（B.slot）の中なら仮の形 PX へ（ハローの床板 = 梁の資産に置き換える）
             zb = (z - thick) if thick else (z - depth)
             for k in range(n):
                 i0, i1, o0, o1 = inner[k], inner[k + 1], outer[k], outer[k + 1]
@@ -416,7 +418,7 @@ class Board:
             yw = _map_ang(yaw, sx, sy)
             c, s = math.cos(math.radians(yw)), math.sin(math.radians(yw))
             p, q = (x0 - w / 2 * c, y0 - w / 2 * s), (x0 + w / 2 * c, y0 + w / 2 * s)
-            self.M["WATER"].quad_flat((p[0], p[1], z_bot), (q[0], q[1], z_bot), (q[0], q[1], z_top), (p[0], p[1], z_top))
+            self._mesh("WATER").quad_flat((p[0], p[1], z_bot), (q[0], q[1], z_bot), (q[0], q[1], z_top), (p[0], p[1], z_top))   # C-2N-F: 置く物の文脈なら PX へ（滝 = 地面と一緒に取り除く）
 
     def piers(self, x0, y0, x1, y1, z_top, z_bot, spacing, w, T=None, mirror=True, mat="PIER", sym=None):
         L = math.hypot(x1 - x0, y1 - y0)

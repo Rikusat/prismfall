@@ -188,8 +188,9 @@ static FAutoConsoleVariableRef CVarXGearCCKitParts(TEXT("xgear.CCKitParts"), GXG
 //   ビット = 18 が置いた物のタグ CCK_SLOTBIT_<n>（build.json の slot_kinds = tools/c2n/kit/cc_slots.py の KINDS）。当たりはどちらでも同じ（設計の箱・柱）
 static int32 GXGearCCKitAsset = -1;
 static FAutoConsoleVariableRef CVarXGearCCKitAsset(TEXT("xgear.CCKitAsset"), GXGearCCKitAsset,
-	TEXT("C-2N-D/E: 盤面の資産のビット（立っている = 資産・切る = 手続き生成）= 1 口の柱 / 2 外環の門 / 4 ハローの橋脚 / 8 遮蔽 / 16 縁（崖と岩）/ 32 遺跡 / 64 柵の飾り / 128 小物 / 256 遠景の巨大構造 / 512 外環の柵の見え（壁）/ 1024 ほかの縁の柵の見え（壁）/ 2048 外環の柵の見え（手すり）。"
-	     "既定 -1 = 建てた時の既定（tools/c2n/kit/cc_slots.py の KINDS = 16+32+64+128+2048 = 2288）・31 = 旧の全部資産・0 = 全部手続き生成。当たりは変わらない"));
+	TEXT("C-2N-D/E/F: 盤面の資産のビット（立っている = 資産・切る = 手続き生成）= 1 口の柱 / 2 外環の門 / 4 ハローの橋脚 / 8 遮蔽 / 16 縁（崖と岩）/ 32 遺跡 / 64 柵の飾り / 128 小物 / 256 遠景の巨大構造 / 512 外環の柵 = 腰壁（見え + 壁の形の当たり・カメラを止める）/ 1024 ほかの縁の柵の見え（壁）/ 2048 外環の柵の見え（手すり）"
+	     " / 4096 ハローの梁（資産 CC_BEAM）/ 8192 盤面の下の地面を取り除く（切る = 前の茶色の地面が戻る）/ 16384 盤面の下の霧の層。"
+	     "既定 -1 = 建てた時の既定（tools/c2n/kit/cc_slots.py の KINDS = C-2N-F は 15+2288+4096+8192+16384 = 30975）・0 = 全部手続き生成 + 地面あり。走れる面の当たりは変わらない（512 だけ外環の柵の当たりを腰壁の箱へ替える）"));
 static FString GXGearCCKitMoss;
 static FAutoConsoleVariableRef CVarXGearCCKitMoss(TEXT("xgear.CCKitMoss"), GXGearCCKitMoss,
 	TEXT("C-2N-D: 縁の岩の苔の強さ \"sat:val[:mix[:tint]]\"（, でも可・mix 0 = 苔を落とさない・tint 0 = 岩を資産の色のまま = 前）（彩度の残り・明るさの倍率・落とす量 0〜1 = 0 は資産の苔のまま。空 = 材の表の MOSS = 18 が MPC に書いた既定）= 同じランの A/B"));
@@ -970,6 +971,34 @@ void AXGearCCGameMode::ApplyKitAssets()
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-KITASSET] xgear.CCKitAsset %d%s ｜ 当たりだけの類 %d（見えている %d = 0 のはず）（出している/在る）"),
 	       GXGearCCKitAsset, *Line, NCol, NColShown);
+	// 🔴 C-2N-F（L5 の比較・腰壁）: 外環の柵の当たり = ビット 512（壁の見え）が立つときだけ「腰壁の箱」（壁の形に一致・床 −0.3〜+1.2m・カメラを止める・射線は通す）、
+	//    それ以外は前と同じ「背の高い見えない箱」（床 −2〜+2.5m・カメラも射線も通す）。両方を 18 が置き、ここで当たりの有効 / 無効だけを配る（どちらか一方だけが有効）
+	int32 NTall = 0, NWaist = 0, NTallOn = 0, NWaistOn = 0, DefMaskF = -1;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (!It->Tags.Contains(FName(TEXT("CC_FENCE")))) { continue; }
+		const bool bTall = It->Tags.Contains(FName(TEXT("CCK_FENCE_TALL_OUTER")));
+		const bool bWaist = It->Tags.Contains(FName(TEXT("CCK_FENCE_WAIST")));
+		if (!bTall && !bWaist) { continue; }
+		if (DefMaskF < 0)
+		{
+			for (const FName& T : It->Tags)
+			{
+				const FString TS = T.ToString();
+				if (TS.StartsWith(TEXT("CCK_DEFMASK_"))) { DefMaskF = FCString::Atoi(*TS.RightChop(12)); }
+			}
+		}
+		const int32 Mask = (GXGearCCKitAsset >= 0) ? GXGearCCKitAsset : (DefMaskF >= 0 ? DefMaskF : 0);
+		const bool bWall = (Mask & 512) != 0;
+		const bool bOn = bWaist ? bWall : !bWall;
+		It->SetActorEnableCollision(bOn);
+		if (bWaist) { ++NWaist; NWaistOn += bOn ? 1 : 0; } else { ++NTall; NTallOn += bOn ? 1 : 0; }
+	}
+	if (NTall + NWaist > 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-KITFENCE] 外環の柵の当たり: 背の高い箱 %d/%d・腰壁の箱 %d/%d（有効/在る）= ビット 512 %s"),
+		       NTallOn, NTall, NWaistOn, NWaist, (((GXGearCCKitAsset >= 0) ? GXGearCCKitAsset : DefMaskF) & 512) ? TEXT("立つ = 腰壁") : TEXT("切る = 手すり / 見えない"));
+	}
 }
 
 void AXGearCCGameMode::ProbeSight()
