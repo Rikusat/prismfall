@@ -87,7 +87,24 @@ REPORT_C2NF — CORE CONQUEST 盤面 B「ハロー・ベイスン」: 手作り�
   C-2N-E の既定（2288・梁なし・部品手続き）との対は測っていない（梁 1.3M tris は Nanite = ゲートの fps で見る = §7: 新盤面の短い n=20 の最小）。
 
 ■ 7. ゲート（1600 × 900・前景・1 段 = 1 ジョブ・鎖のスクリプトなし・止められた回 0）
-〔ゲートの節〕
+  走らせ方 = a（ほかのアプリを閉じ・前景で待つ・1 段 = 1 ジョブ・鎖のスクリプトなし・ほかに UE を走らせない）。止められた回 0（接続は 1 度切れたが、UE のジョブは走り切っていた = 済んだ段は再実行していない）。
+  全部 --skip-content --skip-build = 最終のビルド（build4）1 つを測った（xgear.CCKitAsset は渡さない = 既定 −1 = 30975 = 梁 48・部品 資産・地面なし・霧あり）。
+  | 段 | 本数 | 結果 | 各ランの最小 fps（最小 / 中央 / 最大）| 表 |
+  | 新盤面の全段（xgear.CCRig 11）| 3 | 3 本とも ✅ 8 / 8（起動と性能は n 不足 3 < 20 = 短いランで取る = 設計どおり）| 87 / 88 / 88 | data/gate_stats_cck_c2nf.txt |
+  | 新盤面の短い | 20 | 測る 6 行が 20 本とも ✅（到達時間・坂の周回は全段でだけ測る = 設計どおり未測定）| 91 / 92 / 92 | data/gate_stats_cck_short_c2nf.txt |
+  | 盤面 A の全段（xgear.CCRig 9）| 3 | 3 本とも ✅ 11 / 11 | 101 / 101 / 102 | data/gate_stats_cc_c2nf.txt |
+  | 盤面 A の短い | 20 | 測る 6 行が 20 本とも ✅ | 119 / 120 / 121 | data/gate_stats_cc_short_c2nf.txt |
+  | PRISMFALL（確認部屋のラン）| 22（12 + 10）| 11 行のうち 10 行が 22 本とも ✅ / 🔴 EVO 絶対規則（1 色 3 機）22/22 ❌ | 🔴 **最小 70（run1）**/ 中央 77 | data/gate_stats_c2nf.txt |
+  🔴 PRISMFALL の EVO の行 = Ric の未コミットの data/evo_models.txt（違反 5 色 = *_baloon）= v201・C-2・C-2N-B・L-A・C-2N-D・C-2N-E と同じ形 = この版の変更ではない。
+  🔴 PRISMFALL の最小（名指し）: run1 = 70 fps。前の版の最小 = C-2N-E 67（run19）・C-2N-D 64・L-A 70。
+     この版の変更は PRISMFALL のコードを通らない（CC の GameMode と CC の content だけ・PRISMFALL の content は SKIP = §10）= 上下は機械の負荷の見込み（対照 = 変えていない PRISMFALL そのもの）。
+  🔴 当たりが変わっていないことの確かめ（新盤面の全段 3 本・既定の状態）:
+     到達時間 center 12.56〜12.57 s・flank 16.44〜16.45 s・fwd_sub 6.80〜6.83 s・outer_W 48.07〜48.13 s（L-A・C-2N-D・C-2N-E と同じ範囲）・両陣営の差 ±0.0%（±5% の内）
+     坂の周回 = stall 0・落下 0・区間が進まない 0・周回 最少 4.81 / 平均 5.81（L-A と同じ）・最高速 12.50 m/s・継ぎ目の超過 2cm 超 0 フレーム
+     射線 = §0（署名 61c8486b・3 状態）・走れる面と当たりの頂点 = §0（差 0）
+  🔴 腰壁の状態（xgear.CCKitAsset 31487・全段のリグ 1 本 = 1 ジョブ・CC-KITFENCE 腰壁の箱 172/172 有効）:
+     到達 10 経路 ✅ = center 12.56 / 12.56 s・flank_W 16.44 / 16.45・flank_E 16.45 / 16.45・fwd_sub 6.83 / 6.82・outer_W 48.08 / 48.20（既定 48.07〜48.13 = 同じ範囲・壁 2 回 = 既定の 1〜2 回と同じ）
+     坂の周回 = stall 0・落下 0・区間が進まない 0・周回 最少 4.81 / 平均 5.81 = 既定と同じ → 腰壁は機体を止め、走りを変えない。
 
 ■ 8. 書き出しの決まり（固定 F2 アングル v3・1 編集 4 枚 + 走行の前後）と図
   | 図 | 中身 |
@@ -108,4 +125,13 @@ REPORT_C2NF — CORE CONQUEST 盤面 B「ハロー・ベイスン」: 手作り�
   - 材のログの「組み立ての失敗」= 203 行 = 全部 建て直す前の古い材（新しい保存の後の失敗 0・霧の材 0 = C-185 と同じ形）。
   - 相談役（advisor・Fable 5.1）= 着手前に 1 回（弧の矢の検算・霧の面の高さ・発注表の時期・腰壁のチャンネル・部品の表の書き方・添付が無いことを書く・モデル名）。
   - 台帳 C-187〜C-194（docs/59）。
-〔起動行〕
+■ 10. 起動行（SKIP の有無）
+  起動行（盤面 B）: py -3 tools/xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB（Git Bash は頭に MSYS_NO_PATHCONV=1）
+     content の見込み（xgear_cache.explain・ゲートの後に UE を使わずに判定）: 02 / 17 / 20 / 18 / 19 = **全部 SKIP**（内容ハッシュ一致・成果物を実読して検証 OK）。C++ はビルド済み（build1 で 71 秒・以後 SKIP）。
+  起動行（PRISMFALL F-2）: py -3 tools/xgear_ready.py → 02 / 10 / 11 / 13 / 14 / 15 / 16 / 19 = **SKIP**（同じ判定）。
+     🔴 12（Guardian のモーション）だけは UE を使わない判定で「入力ハッシュ不一致」と出る = staged の glb（motion_conform の出力）を読めない判定の限界。この版は 12 の入力（data/guardian_motions.txt・data/active_pe.txt・staged の glb）を変えていない（git status に無い・build1 の ready で motion_conform(skip) 入力 25 件 一致）= 起動で SKIP の見込み。走ったとしても 12 は冪等（入れ直し）。
+  確認部屋 = TITLE → PRACTICE → 6. CORE CONQUEST — 盤面 B。Ric が見る項目 = RUNBOOK M1〜M7。
+  戻し方: 前の版の見え（C-2N-E の既定）= `xgear.CCKitAsset 2288` / 全部手続き + 地面あり + 霧なし = `0`。🔴 地面と霧は設計の出力に残っている（PX_GROUND_* / PXA_MIST）= CFG だけで戻る（コードは消していない = docs/70 の作法）。
+  台帳: data/binary_ledger.json +4 件（追跡ファイルの 5 MiB 上限 違反 0）。原本・conform 済みの glb は git に入れていない。
+  コミットしていない物（Ric の未追跡・変更のファイル）: docs/74〜80・data/evo_models.txt・concept/ref/・assets/preview/F1/v201_look_with_ref_LOCAL.jpg・assets/preview/CC/LA_ref_vs_product_LOCAL.jpg。
+  画素の基準（data/gate_floors.json）は登録し直していない（C-2N を閉じるときに 1 回だけ）。
