@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2nc.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "a8c1062ae217c7fef81760d02e9fa49e2fb34df9d328ec5d3e6835bc95bf04e1",
+ "input_digest": "fe5ef27c003c7a99b8ab12e6b2564df2467a66c932733679bc23e900e8e43de0",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
@@ -23,7 +23,8 @@
    "shadow": false,
    "tag": "CC_KIT_BOARD",
    "tris": 4,
-   "file": "MARKER.glb"
+   "file": "MARKER.glb",
+   "uvs": 0
   },
   "ROAD": {
    "base": [
@@ -41,7 +42,8 @@
    "shadow": true,
    "tag": "CC_KIT_BOARD",
    "tris": 2572,
-   "file": "ROAD.glb"
+   "file": "ROAD.glb",
+   "uvs": 0
   },
   "PLAZA": {
    "base": [
@@ -59,7 +61,8 @@
    "shadow": true,
    "tag": "CC_KIT_BOARD",
    "tris": 2860,
-   "file": "PLAZA.glb"
+   "file": "PLAZA.glb",
+   "uvs": 0
   },
   "CLIFF": {
    "base": [
@@ -77,7 +80,8 @@
    "shadow": true,
    "tag": "CC_SCN_RIM",
    "tris": 446,
-   "file": "CLIFF.glb"
+   "file": "CLIFF.glb",
+   "uvs": 0
   },
   "PIER": {
    "base": [
@@ -95,7 +99,8 @@
    "shadow": true,
    "tag": "CC_KIT_AQUEDUCT",
    "tris": 1590,
-   "file": "PIER.glb"
+   "file": "PIER.glb",
+   "uvs": 0
   },
   "WALL": {
    "base": [
@@ -113,7 +118,8 @@
    "shadow": true,
    "tag": "CC_KIT_BOARD",
    "tris": 240,
-   "file": "WALL.glb"
+   "file": "WALL.glb",
+   "uvs": 0
   },
   "COVER": {
    "base": [
@@ -132,6 +138,7 @@
    "tag": "CC_KIT_BOARD",
    "tris": 180,
    "file": "COVER.glb",
+   "uvs": 0,
    "render": false
   },
   "TRIM": {
@@ -151,6 +158,7 @@
    "tag": "CC_KIT_AQUEDUCT",
    "tris": 252,
    "file": "TRIM.glb",
+   "uvs": 0,
    "render": false
   },
   "GLOW_W": {
@@ -173,7 +181,8 @@
    "shadow": false,
    "tag": "CC_KIT_BOARD",
    "tris": 3744,
-   "file": "GLOW_W.glb"
+   "file": "GLOW_W.glb",
+   "uvs": 0
   },
   "GLOW_A": {
    "base": [
@@ -195,7 +204,8 @@
    "shadow": false,
    "tag": "CC_KIT_BOARD",
    "tris": 1102,
-   "file": "GLOW_A.glb"
+   "file": "GLOW_A.glb",
+   "uvs": 0
   },
   "GLOW_B": {
    "base": [
@@ -217,7 +227,8 @@
    "shadow": false,
    "tag": "CC_KIT_BOARD",
    "tris": 1102,
-   "file": "GLOW_B.glb"
+   "file": "GLOW_B.glb",
+   "uvs": 0
   },
   "CRYSTAL": {
    "base": [
@@ -235,11 +246,12 @@
    "ek": 1.25,
    "collide": false,
    "walk": false,
-   "nanite": true,
+   "nanite": false,
    "shadow": true,
    "tag": "CC_KIT_CRYSTAL",
-   "tris": 31104,
-   "file": "CRYSTAL.glb"
+   "tris": 25686,
+   "file": "CRYSTAL.glb",
+   "uvs": 77058
   },
   "CORE": {
    "base": [
@@ -261,7 +273,8 @@
    "shadow": true,
    "tag": "CC_KIT_CORE",
    "tris": 2646,
-   "file": "CORE.glb"
+   "file": "CORE.glb",
+   "uvs": 7938
   },
   "CRADLE": {
    "base": [
@@ -279,7 +292,8 @@
    "shadow": true,
    "tag": "CC_KIT_CORE",
    "tris": 572,
-   "file": "CRADLE.glb"
+   "file": "CRADLE.glb",
+   "uvs": 0
   },
   "BASE_A": {
    "base": [
@@ -301,7 +315,8 @@
    "shadow": true,
    "tag": "CC_KIT_BOARD",
    "tris": 286,
-   "file": "BASE_A.glb"
+   "file": "BASE_A.glb",
+   "uvs": 0
   },
   "BASE_B": {
    "base": [
@@ -323,7 +338,8 @@
    "shadow": true,
    "tag": "CC_KIT_BOARD",
    "tris": 286,
-   "file": "BASE_B.glb"
+   "file": "BASE_B.glb",
+   "uvs": 0
   },
   "SUB": {
    "base": [
@@ -345,7 +361,8 @@
    "shadow": true,
    "tag": "CC_KIT_BOARD",
    "tris": 72,
-   "file": "SUB.glb"
+   "file": "SUB.glb",
+   "uvs": 0
   },
   "RELAY": {
    "base": [
@@ -367,7 +384,8 @@
    "shadow": true,
    "tag": "CC_KIT_BOARD",
    "tris": 48,
-   "file": "RELAY.glb"
+   "file": "RELAY.glb",
+   "uvs": 0
   },
   "RES": {
    "base": [
@@ -389,7 +407,8 @@
    "shadow": true,
    "tag": "CC_KIT_BOARD",
    "tris": 72,
-   "file": "RES.glb"
+   "file": "RES.glb",
+   "uvs": 0
   },
   "RIDGE1": {
    "base": [
@@ -407,7 +426,8 @@
    "shadow": false,
    "tag": "CC_SCN_FAR",
    "tris": 21160,
-   "file": "RIDGE1.glb"
+   "file": "RIDGE1.glb",
+   "uvs": 0
   },
   "RIDGE2": {
    "base": [
@@ -425,7 +445,8 @@
    "shadow": false,
    "tag": "CC_SCN_FAR",
    "tris": 10800,
-   "file": "RIDGE2.glb"
+   "file": "RIDGE2.glb",
+   "uvs": 0
   },
   "RIDGE3": {
    "base": [
@@ -443,7 +464,8 @@
    "shadow": false,
    "tag": "CC_SCN_FAR",
    "tris": 5760,
-   "file": "RIDGE3.glb"
+   "file": "RIDGE3.glb",
+   "uvs": 0
   },
   "CLOUD": {
    "base": [
@@ -461,7 +483,8 @@
    "shadow": false,
    "tag": "CC_SCN_CLOUD",
    "tris": 2,
-   "file": "CLOUD.glb"
+   "file": "CLOUD.glb",
+   "uvs": 0
   },
   "WATER": {
    "base": [
@@ -483,7 +506,8 @@
    "shadow": false,
    "tag": "CC_SCN_RIM",
    "tris": 40,
-   "file": "WATER.glb"
+   "file": "WATER.glb",
+   "uvs": 0
   },
   "ARENA": {
    "base": [
@@ -501,7 +525,8 @@
    "shadow": true,
    "tag": "CC_KIT_BOARD",
    "tris": 1080,
-   "file": "ARENA.glb"
+   "file": "ARENA.glb",
+   "uvs": 0
   },
   "ZONE": {
    "base": [
@@ -523,7 +548,8 @@
    "shadow": false,
    "tag": "CC_KIT_CORE",
    "tris": 720,
-   "file": "ZONE.glb"
+   "file": "ZONE.glb",
+   "uvs": 0
   },
   "MARK": {
    "base": [
@@ -545,7 +571,8 @@
    "shadow": false,
    "tag": "CC_KIT_CORE",
    "tris": 960,
-   "file": "MARK.glb"
+   "file": "MARK.glb",
+   "uvs": 0
   },
   "MARK2": {
    "base": [
@@ -567,7 +594,8 @@
    "shadow": false,
    "tag": "CC_KIT_CORE",
    "tris": 960,
-   "file": "MARK2.glb"
+   "file": "MARK2.glb",
+   "uvs": 0
   },
   "PX_GROUND_CLIFF": {
    "base": [
@@ -586,6 +614,7 @@
    "tag": "CC_SCN_RIM",
    "tris": 286,
    "file": "PX_GROUND_CLIFF.glb",
+   "uvs": 0,
    "mat_cls": "CLIFF",
    "px": "PX",
    "slot_kind": "ground"
@@ -607,6 +636,7 @@
    "tag": "CC_SCN_RIM",
    "tris": 286,
    "file": "PX_GROUND_GRASS.glb",
+   "uvs": 0,
    "mat_cls": "GRASS",
    "px": "PX",
    "slot_kind": "ground"
@@ -632,6 +662,7 @@
    "tag": "CC_KIT_BOARD",
    "tris": 128,
    "file": "PXA_MIST_MIST.glb",
+   "uvs": 0,
    "mat_cls": "MIST",
    "px": "PXA",
    "slot_kind": "mist"
@@ -653,6 +684,7 @@
    "tag": "CC_KIT_BOARD",
    "tris": 180,
    "file": "PX_COVER_COVER.glb",
+   "uvs": 0,
    "mat_cls": "COVER",
    "px": "PX",
    "slot_kind": "cover"
@@ -674,6 +706,7 @@
    "tag": "CC_KIT_BOARD",
    "tris": 360,
    "file": "PX_COVER_GUNMETAL.glb",
+   "uvs": 0,
    "mat_cls": "GUNMETAL",
    "px": "PX",
    "slot_kind": "cover"
@@ -699,6 +732,7 @@
    "tag": "CC_KIT_BOARD",
    "tris": 144,
    "file": "PX_COVER_GLOW_W.glb",
+   "uvs": 0,
    "mat_cls": "GLOW_W",
    "px": "PX",
    "slot_kind": "cover"
@@ -720,6 +754,7 @@
    "tag": "CC_KIT_AQUEDUCT",
    "tris": 728,
    "file": "PX_BEAM_BRIDGE.glb",
+   "uvs": 0,
    "mat_cls": "BRIDGE",
    "px": "PX",
    "slot_kind": "beam"
@@ -741,6 +776,7 @@
    "tag": "CC_KIT_AQUEDUCT",
    "tris": 160,
    "file": "PX_HALO_PIER_PIER.glb",
+   "uvs": 0,
    "mat_cls": "PIER",
    "px": "PX",
    "slot_kind": "halo_pier"
@@ -762,6 +798,7 @@
    "tag": "CC_KIT_AQUEDUCT",
    "tris": 544,
    "file": "PX_HALO_PIER_TRIM.glb",
+   "uvs": 0,
    "mat_cls": "TRIM",
    "px": "PX",
    "slot_kind": "halo_pier"
@@ -783,6 +820,7 @@
    "tag": "CC_KIT_AQUEDUCT",
    "tris": 1152,
    "file": "PX_HALO_PIER_GUNMETAL.glb",
+   "uvs": 0,
    "mat_cls": "GUNMETAL",
    "px": "PX",
    "slot_kind": "halo_pier"
@@ -804,6 +842,7 @@
    "tag": "CC_KIT_AQUEDUCT",
    "tris": 288,
    "file": "PX_PYLON_TRIM.glb",
+   "uvs": 0,
    "mat_cls": "TRIM",
    "px": "PX",
    "slot_kind": "pylon"
@@ -825,6 +864,7 @@
    "tag": "CC_KIT_AQUEDUCT",
    "tris": 1152,
    "file": "PX_PYLON_GUNMETAL.glb",
+   "uvs": 0,
    "mat_cls": "GUNMETAL",
    "px": "PX",
    "slot_kind": "pylon"
@@ -846,8 +886,35 @@
    "tag": "CC_KIT_AQUEDUCT",
    "tris": 160,
    "file": "PXA_PYLON_TRIM.glb",
+   "uvs": 0,
    "mat_cls": "TRIM",
    "px": "PXA",
+   "slot_kind": "pylon"
+  },
+  "PXD_PYLON_CRYSTAL": {
+   "base": [
+    0.2,
+    0.11,
+    0.4
+   ],
+   "rough": 0.15,
+   "metal": 0.0,
+   "emis": [
+    0.55,
+    0.25,
+    1.0
+   ],
+   "ek": 1.25,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_AQUEDUCT",
+   "tris": 4140,
+   "file": "PXD_PYLON_CRYSTAL.glb",
+   "uvs": 12420,
+   "mat_cls": "CRYSTAL",
+   "px": "PXD",
    "slot_kind": "pylon"
   },
   "PX_RIM_GATE_TRIM": {
@@ -867,6 +934,7 @@
    "tag": "CC_KIT_AQUEDUCT",
    "tris": 176,
    "file": "PX_RIM_GATE_TRIM.glb",
+   "uvs": 0,
    "mat_cls": "TRIM",
    "px": "PX",
    "slot_kind": "rim_gate"
@@ -888,6 +956,7 @@
    "tag": "CC_KIT_AQUEDUCT",
    "tris": 512,
    "file": "PX_RIM_GATE_GUNMETAL.glb",
+   "uvs": 0,
    "mat_cls": "GUNMETAL",
    "px": "PX",
    "slot_kind": "rim_gate"
@@ -909,8 +978,35 @@
    "tag": "CC_KIT_AQUEDUCT",
    "tris": 40,
    "file": "PXA_RIM_GATE_TRIM.glb",
+   "uvs": 0,
    "mat_cls": "TRIM",
    "px": "PXA",
+   "slot_kind": "rim_gate"
+  },
+  "PXD_RIM_GATE_CRYSTAL": {
+   "base": [
+    0.2,
+    0.11,
+    0.4
+   ],
+   "rough": 0.15,
+   "metal": 0.0,
+   "emis": [
+    0.55,
+    0.25,
+    1.0
+   ],
+   "ek": 1.25,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_AQUEDUCT",
+   "tris": 1278,
+   "file": "PXD_RIM_GATE_CRYSTAL.glb",
+   "uvs": 3834,
+   "mat_cls": "CRYSTAL",
+   "px": "PXD",
    "slot_kind": "rim_gate"
   },
   "PX_GROUND_WATER": {
@@ -934,6 +1030,7 @@
    "tag": "CC_SCN_RIM",
    "tris": 24,
    "file": "PX_GROUND_WATER.glb",
+   "uvs": 0,
    "mat_cls": "WATER",
    "px": "PX",
    "slot_kind": "ground"
@@ -955,6 +1052,7 @@
    "tag": "CC_SCN_RIM",
    "tris": 1732,
    "file": "PX_RIM_ROCK_ROCK.glb",
+   "uvs": 0,
    "mat_cls": "ROCK",
    "px": "PX",
    "slot_kind": "rim_rock"
@@ -976,6 +1074,7 @@
    "tag": "CC_KIT_BOARD",
    "tris": 2688,
    "file": "PXA_FENCE_INNER_WALL.glb",
+   "uvs": 0,
    "mat_cls": "WALL",
    "px": "PXA",
    "slot_kind": "fence_inner"
@@ -997,6 +1096,7 @@
    "tag": "CC_KIT_BOARD",
    "tris": 672,
    "file": "PXA_FENCE_INNER_GUNMETAL.glb",
+   "uvs": 0,
    "mat_cls": "GUNMETAL",
    "px": "PXA",
    "slot_kind": "fence_inner"
@@ -1018,6 +1118,7 @@
    "tag": "CC_KIT_BOARD",
    "tris": 1376,
    "file": "PXA_FENCE_OUTER_WALL.glb",
+   "uvs": 0,
    "mat_cls": "WALL",
    "px": "PXA",
    "slot_kind": "fence_outer"
@@ -1039,6 +1140,7 @@
    "tag": "CC_KIT_BOARD",
    "tris": 344,
    "file": "PXA_FENCE_OUTER_GUNMETAL.glb",
+   "uvs": 0,
    "mat_cls": "GUNMETAL",
    "px": "PXA",
    "slot_kind": "fence_outer"
@@ -1060,6 +1162,7 @@
    "tag": "CC_KIT_BOARD",
    "tris": 18520,
    "file": "PXA_FENCE_RAIL_OUTER_GUNMETAL.glb",
+   "uvs": 0,
    "mat_cls": "GUNMETAL",
    "px": "PXA",
    "slot_kind": "fence_rail_outer"
@@ -1085,6 +1188,7 @@
    "tag": "CC_KIT_BOARD",
    "tris": 344,
    "file": "PXA_FENCE_RAIL_OUTER_GLOW_W.glb",
+   "uvs": 0,
    "mat_cls": "GLOW_W",
    "px": "PXA",
    "slot_kind": "fence_rail_outer"
@@ -6279,7 +6383,7 @@
   "cover": {
    "bit": 8,
    "cls": "COVER",
-   "default": true,
+   "default": false,
    "tag": "CC_KIT_BOARD"
   },
   "debris": {
@@ -6297,13 +6401,13 @@
   "fence_outer": {
    "bit": 512,
    "cls": "WALL",
-   "default": false,
+   "default": true,
    "tag": "CC_KIT_BOARD"
   },
   "fence_rail_outer": {
    "bit": 2048,
    "cls": "WALL",
-   "default": true,
+   "default": false,
    "tag": "CC_KIT_BOARD"
   },
   "giant": {
@@ -6361,7 +6465,7 @@
    "tag": "CC_SCN_RIM"
   }
  },
- "default_mask": 30975,
+ "default_mask": 29431,
  "mat_only": {
   "GRASS": {
    "base": [

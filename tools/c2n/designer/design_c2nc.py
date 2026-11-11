@@ -338,7 +338,7 @@ def crys(B, kind, x, y, z, n, h_lo, h_hi, spread, seed, tilt=28.0, rock=None, sy
         def build(mm, rng=rng, roots=roots):
             t_, desc = CG.cluster(mm, 0.0, 0.0, z, size, rng, opening=opening, density=density, tilt_max=tilt, roots=roots, reach=reach)
             return t_, desc
-        t_, desc = CG.mirrored_place(B.M["CRYSTAL"], build, sx * x, sy * y, sx_mirror=False, sy_mirror=mirror_y)
+        t_, desc = CG.mirrored_place(B._mesh("CRYSTAL"), build, sx * x, sy * y, sx_mirror=False, sy_mirror=mirror_y)   # 🔴 C-2N-G: 置く物の文脈（dup）なら PXD へ
         top[0] = max(top[0], t_)
         wr = [(sx * x + px, sy * y + (-py if mirror_y else py), r0) for px, py, r0 in roots]
         B.crys_shapes.append({"kind": kind, "x": sx * x, "y": sy * y, "z": z, "seed": s_eff, "mirror_y": mirror_y, "desc": desc, "roots": wr})
@@ -385,7 +385,7 @@ def rim_crys(B, R, n, offset, h, n_per, seed, z=0.0, skip_axes=(), sym="xy"):
 
             def build(mm, rng2=rng2, roots=roots, reach_r=reach_r):
                 return CG.cluster(mm, 0.0, 0.0, z, hh, rng2, opening=1.25, density=max(0.6, min(1.6, npk / 6.0)), roots=roots, reach=reach_r)
-            t_, desc = CG.mirrored_place(B.M["CRYSTAL"], build, x, y)
+            t_, desc = CG.mirrored_place(B._mesh("CRYSTAL"), build, x, y)
             B.crys_shapes.append({"kind": "rim", "x": x, "y": y, "z": z, "seed": s_eff, "mirror_y": False, "desc": desc,
                                   "roots": [(x + px, y + py, r0) for px, py, r0 in roots]})
             # 🔴 C-2N-E: 崖の資産の錨（cc_slots が崖をこの結晶の群れの下に置く）。根元の実物 = 結晶の根元の x, y, r0（崖の頂の面をこの点で確かめる）
@@ -590,8 +590,11 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
     for k, a_ in enumerate((194.0, 207.9, 221.5, 250.7)):
         x, y = th(78.0, a_)
         crys(B, "halo_top", x, y, 12.0, 6, 3.5, 8.0 if k != 1 else 10.0, 2.2, 300 + k)
+    # 🔴 C-2N-G（Ric 2026-11-11 判定 4）: 資産の柱 CC_GATE_PYLON_01 は頂に意匠（石の尖り・4 面の小さな冠）を持つ = 手続きの冠の結晶を重ねない。
+    #    冠は生成して PXD（既定で出さない・xgear.CCCrystalDup 1 で前後）へ = 群れの数・形の検査（[C2N-CRYS]・[C2NC-REP]・[C2NC-FLOAT]）は前のまま
     for k, (x, y) in enumerate(sorted(set((round(x, 3), round(y, 3)) for x, y in pylons_sw))):
-        crys(B, "pylon_crown", x, y, 10.8, 5, 3.0, 6.5, 1.5, 320 + k, tilt=30.0)
+        with B.slot("pylon", mode="dup", record=False):
+            crys(B, "pylon_crown", x, y, 10.8, 5, 3.0, 6.5, 1.5, 320 + k, tilt=30.0)
 
     # ---------------- 標（サブ拠点・中継・衛星）と拠点の尖塔。🔴 サブ拠点の標 = 門の道の両脇の 2 本（(±128, ±10.5)・道の縁から 3m）
     B.pillar("sub_mark", -128, 10.5, 1.5, 16 - Z_TER, z=Z_TER, sides=6, tip=0.35, mat="SUB", sym="xy")
@@ -620,7 +623,10 @@ def make(core_h=None, state=None, mark_mode=None, routes=True, quiet=False):
     with B.slot("rim_gate", mode="asset_extra", record=False):
         B.box("rim_gate_foot", -237.0, 11.5, 8.0, 7.0, 20.0, 0.0, -20.0, "TRIM", mirror=False, solid=False, sym="xy")
     B.add_slot("rim_gate", "CC_RIM_GATE_01", -237.0, 0.0, 0.0, 90.0, 30.0, 8.0, 24.0, sym="x")
-    crys(B, "rim_gate", -237.0, 11.5, 24.0, 7, 4.0, 10.0, 3.0, 380, tilt=20.0)
+    # 🔴 C-2N-G（Ric 2026-11-11 判定 4・添付 c2nf_gate_crystal_dup.png）: 資産の門 CC_RIM_GATE_01 は塔の頭に結晶が彫り込まれている = 手続きの結晶を重ねない。
+    #    生成は残して PXD（既定で出さない・xgear.CCCrystalDup 1 で前後）へ
+    with B.slot("rim_gate", mode="dup", record=False):
+        crys(B, "rim_gate", -237.0, 11.5, 24.0, 7, 4.0, 10.0, 3.0, 380, tilt=20.0)
 
     # ---------------- 陰の結晶列（C-2N のまま）
     for k, (cx, cy, yaw) in enumerate(D.SHADE):

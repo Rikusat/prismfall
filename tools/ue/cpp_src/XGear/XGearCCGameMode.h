@@ -130,6 +130,9 @@ private:
 	int32 LastSight = 0;                // C-2N-D: xgear.CCSight（射線の検算 = 値が変わるたびに 1 回）
 	bool bFrameExtraAdded = false;      // C-2N-D: xgear.CCFrameExtra を Frames へ足した（1 回だけ）
 	void ProbeSight();
+	void ProbeWall();                   // 🔴 C-2N-G: 腰壁の検算 = 壁の面に当たる線（床 +0.5m）は止まり、壁の上（床 +1.5m）を越える線は通る（箱ごと）
+	TSet<int32> SightDone;              // C-2N-G: xgear.CCSight の値ごとに 1 回だけ（框の A/B の往復で繰り返さない）
+	int32 LastCrystalLook = -999, LastCrystalSort = -999, LastCrystalDup = -999;   // 🔴 C-2N-G: xgear.CCCrystalLook / CCCrystalSort / CCCrystalDup
 	FString LastKitMark = TEXT("<init>");   // xgear.CCKitMark（類を印の材へ）
 	int32 LastMarkState = -999, LastKitSDF = -999;   // xgear.CCMarkState / CCKitSDF
 	int32 LastLAGenMats = -1;                        // L-A: xgear.LA / LAParam の世代（変わったら材を配り直す）

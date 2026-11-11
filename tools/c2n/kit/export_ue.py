@@ -77,7 +77,8 @@ def digest(design_path, layout_path=None):
              os.path.join(REPO, "tools", "cc_layout.py"),
              # 🔴 C-2N-D: 置く物の解き方・資産の寸法（conform 済みの glb）も入力 = 資産を差し替えたら必ず建て直す（docs/52 §3 省略の三条件①）
              os.path.join(KIT, "cc_slots.py"), os.path.join(KIT, "cc_proc.py"), os.path.join(REPO, "tools", "cc_kit_intake.py"),
-             os.path.join(KIT, "cc_beams.py")]     # 🔴 C-2N-F: 梁の並べ方の規則も入力
+             os.path.join(KIT, "cc_beams.py"),     # 🔴 C-2N-F: 梁の並べ方の規則も入力
+             os.path.join(KIT, "crystal_gen.py")]  # 🔴 C-2N-G: 結晶の生成器も入力（C-2N-C から抜けていた = 変えても建て直されなかった穴・docs/52 §3 ①）
     cdir = os.path.join(REPO, "assets", "ai_processed", "cc_kit")
     if os.path.isdir(cdir):
         files += sorted(os.path.join(cdir, f) for f in os.listdir(cdir) if f.lower().endswith(".glb"))
@@ -507,11 +508,13 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
         tag_cls = CS.KINDS[slot_k][1] if (slot_k and slot_k in CS.KINDS) else mc     # 群れ = 種類の元の類（柱の帯も水道橋と柱の群れ）
         classes[c] = {"base": m.get("base"), "rough": m.get("rough"), "metal": m.get("metal"), "emis": m.get("emis"), "ek": m.get("ek"),
                       "collide": collide, "walk": c in walk_cls and not src,
-                      "nanite": not (collide or c == "MARKER" or mc == "MIST"),    # 🔴 C-2N-F: 霧の面は半透明 = Nanite にしない（Nanite は半透明の材を描かない）
+                      # 🔴 C-2N-F: 霧の面は半透明 = Nanite にしない（Nanite は半透明の材を描かない）
+                      # 🔴 C-2N-G: 結晶（群生・コア・仮の形の結晶）も Nanite にしない = 半透明の案 (b) と不透明の案 (a) を同じ描画の道で比べる（三角形 3.4 万 = 軽い）
+                      "nanite": not (collide or c == "MARKER" or mc in ("MIST", "CRYSTAL", "CORE")),
                       "shadow": mc not in NO_SHADOW, "tag": GROUPS.get(tag_cls, "CC_KIT_BOARD"), "tris": g["tris"],
-                      "file": os.path.basename(g["path"])}
+                      "file": os.path.basename(g["path"]), "uvs": int(g.get("uvs") or 0)}
         if src:
-            pre = "PXA" if c.startswith("PXA_") else "PX"
+            pre = "PXA" if c.startswith("PXA_") else ("PXD" if c.startswith("PXD_") else "PX")
             classes[c].update({"mat_cls": src, "px": pre, "slot_kind": c[len(pre) + 1: -(len(src) + 1)].lower()})
         elif collide and owned.get(c, 0) == g["tris"]:
             # 当たりの類の三角形が全部 置く物の文脈で書かれた（遮蔽・柱と門）= 見えは仮の形 / 資産が持つ → この類は当たりだけ（見えを隠す）

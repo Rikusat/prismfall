@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "C-2N-F"
+VER = "C-2N-G"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -156,6 +156,7 @@ CRYS_WHITE = 0.07                 # 群生のかすかな白い芯（正面ほ�
 CORE_GRAD = (0.55, 0.65)          # コアの体の段（根元 0.55 → 先端 1.2）
 CORE_TRANS_OP = (0.22, 0.50)      # (a) の不透明度の土台: 中立 0.22（澄んで透ける）→ 制圧中 0.50（チームの光で満ちる = 背景で色が薄まらない）
 KIT_SPECULAR = 0.4
+CRYSTAL_LOOK_DEFAULT = 1          # 🔴 C-2N-G: 結晶の見せ方の既定 = (a) 不透明のまま偽装（タグ CCK_CRYSTALLOOK_1 = xgear.CCCrystalLook −1 の読み先）
 
 
 def _rough(v):
@@ -174,7 +175,37 @@ def _link(src, dst, pin):
         raise RuntimeError(f"🔴 材の線がつながらない: {src.get_class().get_name()} → {dst.get_class().get_name()}.{pin or '(既定の入力)'}")
 
 
+_ATTR_SINK = {}      # 🔴 C-2N-G: 材の名前 → MakeMaterialAttributes。クリアコート（EMaterialProperty の MP_CustomData0 / 1 = UMETA(Hidden) = Python に無い）は属性ノード経由でしかつなげない
+_ATTR_PIN = {}       # MaterialProperty → 属性ノードの入力の名前（遅く作る = unreal は UE の中でしか読めない）
+
+
+def _attr_pins():
+    if not _ATTR_PIN:
+        P = unreal.MaterialProperty
+        _ATTR_PIN.update({P.MP_BASE_COLOR: "BaseColor", P.MP_METALLIC: "Metallic", P.MP_SPECULAR: "Specular", P.MP_ROUGHNESS: "Roughness",
+                          P.MP_EMISSIVE_COLOR: "EmissiveColor", P.MP_OPACITY: "Opacity", P.MP_REFRACTION: "Refraction", P.MP_NORMAL: "Normal",
+                          P.MP_AMBIENT_OCCLUSION: "AmbientOcclusion"})
+    return _ATTR_PIN
+
+
+def _attrs_begin(m, x, y):
+    """この材の出力を属性ノード（MakeMaterialAttributes）へまとめる（以後の _out は属性ノードの入力へ）。use_material_attributes = True"""
+    mma = _ex(m, unreal.MaterialExpressionMakeMaterialAttributes, x, y)
+    m.set_editor_property("use_material_attributes", True)
+    if not mel.connect_material_property(mma, "", unreal.MaterialProperty.MP_MATERIAL_ATTRIBUTES):
+        raise RuntimeError("🔴 属性ノードが材の MaterialAttributes につながらない")
+    _ATTR_SINK[m.get_name()] = mma
+    return mma
+
+
 def _out(src, prop):
+    mma = _ATTR_SINK.get(src.get_outer().get_name()) if src.get_outer() else None
+    if mma is not None:
+        pin = _attr_pins().get(prop)
+        if pin is None:
+            raise RuntimeError(f"🔴 属性ノードに {prop} の入力の対応が無い")
+        _link(src, mma, pin)
+        return
     if not mel.connect_material_property(src, "", prop):
         raise RuntimeError(f"🔴 材の出力がつながらない: {src.get_class().get_name()} → {prop}")
 
@@ -200,8 +231,21 @@ def _un(m, cls_, src, x, y, **props):
     return e
 
 
-def _mask(m, src, x, y, rr=False, gg=False, bb=False):
-    return _un(m, unreal.MaterialExpressionComponentMask, src, x, y, r=rr, g=gg, b=bb, a=False)
+def _mask(m, src, x, y, rr=False, gg=False, bb=False, aa=False):
+    return _un(m, unreal.MaterialExpressionComponentMask, src, x, y, r=rr, g=gg, b=bb, a=aa)
+
+
+def _app(m, a, b, x, y):
+    """AppendVector（C-2N-G）"""
+    e = mel.create_material_expression(m, unreal.MaterialExpressionAppendVector, x, y)
+    _link(a, e, "A")
+    _link(b, e, "B")
+    return e
+
+
+def _uv(m, idx, x, y):
+    """頂点の座標の組 idx（C-2N-G = 結晶の芯の軸: 0 = (o.x, o.y) / 1 = (o.z, 軸の長さ)・盤面の座標 m）"""
+    return _ex(m, unreal.MaterialExpressionTextureCoordinate, x, y, coordinate_index=int(idx), u_tiling=1.0, v_tiling=1.0)
 
 
 def _lerp(m, lo, hi, t, x, y):
@@ -220,13 +264,14 @@ def _add(m, lhs, rhs, x, y):
     return _op(m, unreal.MaterialExpressionAdd, lhs, rhs, x, y)
 
 
-def _facet(m, x, y):
+def _facet(m, x, y, k=(12.9898, 78.233, 37.719), mul=0.37):
     """面ごとの値 0〜1（面の法線 = 平らな面なら面ごとに一定）= frac(法線 · k × 0.37)。
        🔴 4 回目の框: frac(sin(法線 · k) × 43758) は、面の中の法線の補間の誤差（1e-7 程度）を 4 千万倍して画素ごとの粒にした
-          （コアの暗い面に塩胡椒の粒・拡大で確かめた）→ 増幅の小さい式へ（隣の面どうしは法線が 0.1 以上違う = 値はばらける）"""
+          （コアの暗い面に塩胡椒の粒・拡大で確かめた）→ 増幅の小さい式へ（隣の面どうしは法線が 0.1 以上違う = 値はばらける）
+       C-2N-G: k・mul を変えると別の並びの面ごとの値（粗さと艶の層を別々に散らす）"""
     n = _ex(m, unreal.MaterialExpressionVertexNormalWS, x, y)
-    d = _op(m, unreal.MaterialExpressionDotProduct, n, _k3(m, (12.9898, 78.233, 37.719), x, y + 60), x + 160, y)
-    return _un(m, unreal.MaterialExpressionFrac, _mul(m, d, _k1(m, 0.37, x + 300, y + 60), x + 440, y), x + 580, y)
+    d = _op(m, unreal.MaterialExpressionDotProduct, n, _k3(m, k, x, y + 60), x + 160, y)
+    return _un(m, unreal.MaterialExpressionFrac, _mul(m, d, _k1(m, mul, x + 300, y + 60), x + 440, y), x + 580, y)
 
 
 def _fresnel(m, x, y, expo=3.5):
@@ -518,9 +563,17 @@ def place_px(js, name, cls, c, m):
     smc.set_material(0, mat)
     try_props(smc, [("cast_shadow", bool(c["shadow"])), ("affect_distance_field_lighting", False)], cls)
     a.set_actor_enable_collision(False)
-    a.set_editor_property("tags", _slot_tags(js, c["slot_kind"], src, ["CCK_" + c["px"]]))
+    extra = ["CCK_" + c["px"]]
+    if src == "CRYSTAL":
+        # 🔴 C-2N-G: 仮の形の結晶（PXD = 門の頭・柱の冠 = 資産と重なる飾り）も結晶の見せ方（xgear.CCCrystalLook）に従う
+        extra.append("CCK_CRYSTALLOOK_%d" % CRYSTAL_LOOK_DEFAULT)
+        try_props(smc, [("sort_triangles", False)], cls)
+        if int(c.get("uvs") or 0) > 0:
+            _uv_setup(m, cls, 2)
+    a.set_editor_property("tags", _slot_tags(js, c["slot_kind"], src, extra))
     on = (int(js.get("default_mask", 0)) & int(js["slot_kinds"][c["slot_kind"]]["bit"])) != 0      # 既定でこの種類は資産 / 手続きの足し物を見せるか（🔴 真実源 = cc_slots.KINDS）
-    a.set_actor_hidden_in_game(on if c["px"] == "PX" else (not on))
+    # 🔴 C-2N-G: PXD = 資産にすでにある意匠と重なる手続きの飾り = 既定で出さない（C++ の xgear.CCCrystalDup 1 で前後を比べる）
+    a.set_actor_hidden_in_game(True if c["px"] == "PXD" else (on if c["px"] == "PX" else (not on)))
     return a
 
 
@@ -631,7 +684,256 @@ def make_crystal_mat(name, c, mpc):
     return m
 
 
-def _core_graph(m, c, mpc, states, translucent, core):
+# ================================================================ C-2N-G: 結晶の質感（docs/80 §7.3 改訂・Ric 2026-11-11「透明感と輝きが無い。リアルな結晶感を」）
+#   目標 = 奥行きのある透け（内側に芯が見える）・面ごとの強い鏡面の煌めき・縁の屈折。
+#   (a) 不透明のまま偽装（既定・look 1）= クリアコート（面ごとの艶の差 = 太陽の煌めき）+ 面ごとの粗さの差 + 芯のパララックス（頂点の軸のデータから視線と軸の距離を解く）
+#       + 内部の筋（視線の奥でノイズを読む = 視点で動く）+ 縁の屈折の見せかけ（色ごとに指数の違うフレネル = 縁に色のにじみ）
+#   (b) 半透明（look 2）= 本物の半透明（屈折 IOR・前方シェーディングの鏡面・画素ごとの光）+ 同じ芯と縁。三角形の並びの順 = 固定（生成の順 = 大 → 中 → 小）、
+#       案の内で UE の「三角形ソート」（r.OIT.SortedTriangles = 既定 1・部品の Sort Triangles）を xgear.CCCrystalSort で入 / 切（ソートの破綻を数で比べる）
+#   計測（look 3 / 4）= 奥行きを色に焼く材（不透明 IDO / 半透明 IDT・不透明度 1）: 同じ框の 2 枚で「最後に描かれた面」と「最も手前の面」の奥行きを比べる
+#       = ずれた画素 = ソートの破綻（結晶どうしの重なりで裏が見える）。B = 類（群生 0 / コア 0.15）
+#   🔴 粗さの床（docs/13 §26.5 = 0.35）を結晶は割る = Ric 裁定（2026-11-11・docs/80 §7.3 改訂「面ごとの強い鏡面の煌めき」）の例外。白い点の数は ue_crystal_checks ② で測る
+CRYS_A_BASE = (0.10, 0.05, 0.24)      # (a) 体の色（暗い = 奥行きを見せる。拡散が明るいと白い漆喰に見える = C-2N-C の 1 回目）
+CRYS_A_ROUGH = (0.12, 0.42)           # (a) 面ごとの粗さ（床 0.35 を割る = 例外）
+CRYS_A_CC_ROUGH = (0.03, 0.10)        # (a) クリアコートの粗さ（面ごと = 太陽の煌めきの鋭さが面で違う）
+CRYS_A_SPEC = 0.6
+CRYS_A_BODY = (0.30, 0.25)            # (a) 体の発光 = (0.30 + 0.25 × 面) × 段（C-2N-C の 0.9 + 0.4 × 面 より暗い = 芯と縁が担う）
+CRYS_RIM_EXPO = (3.4, 4.0, 4.8)       # 縁のフレネルの指数（R / G / B）= 縁に色のにじみ（屈折の見せかけ）
+CRYS_RIM_COL = (1.00, 0.86, 1.25)
+CRYS_RIM_K = 1.1
+CRYS_HEART_COL = (1.00, 0.93, 1.00)   # 芯 = 白菫
+CRYS_HEART_K = 1.6
+CRYS_HEART_R_K = 0.55                 # 芯の太さ ÷ 根元の太さ r0
+CRYS_HEART_TAPER = 0.70               # 先端へ向けて芯を細く（1 − 0.7 × 位置）
+CRYS_HEART_FADE = 0.40                # 先端へ向けて芯を暗く（1 − 0.4 × 位置）
+CRYS_VEIN_DEPTH_CM = (60.0, 140.0)    # 内部の筋 = 視線の奥（面から 0.6m / 1.4m）でノイズを読む
+CRYS_VEIN_PERIOD_CM = (150.0, 80.0)
+CRYS_VEIN_K = (0.55, 0.30)
+CRYS_B_BASE = (0.30, 0.16, 0.55)      # (b) 拡散（光を受ける = 前方シェーディング）
+CRYS_B_ROUGH = (0.06, 0.28)
+CRYS_B_SPEC = 0.9
+CRYS_B_OPACITY = (0.30, 0.50, 0.15)   # 不透明度 = 0.30 + 0.50 × フレネル + 0.15 × (1 − 段)（根元ほど濁る）
+CRYS_B_IOR = 1.3
+CRYS_B_EM_K = (0.6, 0.6, 1.0, 0.4)    # (b) の発光の倍率（体 / 縁 / 芯 / 筋）= 半透明は発光 ÷ 不透明度で重なる（コアと同じ作法）
+
+
+def _crys_col(m, x, y):
+    """群生の色 = 菫 ↔ 青菫の世界の位置のゆるい波（make_crystal_mat と同じ）"""
+    wp = _ex(m, unreal.MaterialExpressionWorldPosition, x, y)
+    ph = _add(m, _mul(m, _mask(m, wp, x + 160, y - 40, rr=True), _k1(m, 1.0 / 5300.0, x + 300, y - 80), x + 400, y - 40),
+              _mul(m, _mask(m, wp, x + 160, y + 40, gg=True), _k1(m, 1.0 / 3700.0, x + 300, y + 80), x + 400, y + 40), x + 520, y)
+    wave = _add(m, _mul(m, _un(m, unreal.MaterialExpressionSine, ph, x + 640, y), _k1(m, 0.5, x + 640, y + 60), x + 760, y), _k1(m, 0.5, x + 760, y + 80), x + 880, y)
+    return _lerp(m, _k3(m, CRYS_COL_A, x + 880, y + 120), _k3(m, CRYS_COL_B, x + 880, y + 200), wave, x + 1020, y + 120)
+
+
+def _grad(m, x, y):
+    """段 = 0.45 + 0.55 × 頂点の色 R（根元 → 先端）"""
+    vc = _ex(m, unreal.MaterialExpressionVertexColor, x, y)
+    return _add(m, _k1(m, CRYS_GRAD[0], x + 160, y + 60), _mul(m, _mask(m, vc, x + 160, y, rr=True), _k1(m, CRYS_GRAD[1], x + 160, y + 120), x + 280, y + 20), x + 400, y + 40)
+
+
+def _heart(m, x, y):
+    """芯のパララックス（C-2N-G）: 頂点の座標の組 = 軸へのずれ o（盤面 m）・軸の長さ L / 頂点の色 G, B = 軸の向き（yaw, pitch・盤面）・A = 根元の太さ r0 ÷ 8m。
+       画素ごとに視線（カメラ → この画素の面）と軸の線分の最短距離を解く → 芯 = (1 − 距離 ÷ 芯の太さ)²（先端へ細く・暗く）。
+       視線の最近点は面より奥に限る（面の手前に芯を描かない）= 斜めから見ると芯は面の奥で細く暗くなる = 奥行き。
+       盤面 → UE の軸 = (x, −y, z)（export の写像と同じ）。戻り = 0〜1 のスカラ"""
+    uv0 = _uv(m, 0, x, y)
+    uv1 = _uv(m, 1, x, y + 100)
+    cm = _k1(m, M2CM, x + 160, y + 200)
+    ox = _mask(m, uv0, x + 160, y, rr=True)
+    oy = _mul(m, _mask(m, uv0, x + 160, y + 50, gg=True), _k1(m, -1.0, x + 280, y + 70), x + 360, y + 50)
+    oz = _mask(m, uv1, x + 160, y + 100, rr=True)
+    o3 = _mul(m, _app(m, _app(m, ox, oy, x + 480, y), oz, x + 600, y), cm, x + 720, y)
+    Lcm = _op(m, unreal.MaterialExpressionMax, _mul(m, _mask(m, uv1, x + 160, y + 150, gg=True), cm, x + 300, y + 150), _k1(m, 1.0, x + 300, y + 200), x + 440, y + 160)
+    vc = _ex(m, unreal.MaterialExpressionVertexColor, x, y + 260)
+    g_ = _mask(m, vc, x + 160, y + 260, gg=True)
+    b_ = _mask(m, vc, x + 160, y + 320, bb=True)
+    # 🔴 build3: VertexColor の既定の出力は float3（RGB）= マスク 0001 が「成分が足りない」で落ちた → A は出力ピン "A" から取る
+    a_ = _ex(m, unreal.MaterialExpressionMultiply, x + 300, y + 480)
+    if not mel.connect_material_expressions(vc, "A", a_, "A"):
+        raise RuntimeError("🔴 VertexColor の A がつながらない")
+    _link(_k1(m, 1.0, x + 160, y + 440), a_, "B")
+    # d（盤面）= (cos p cos y, cos p sin y, sin p): y = 2πG → Sine/Cosine 周期 1 / p = πB − π/2 → cos p = sin(πB)・sin p = −cos(πB) = 周期 2
+    cy = _un(m, unreal.MaterialExpressionCosine, g_, x + 300, y + 240, period=1.0)
+    sy = _un(m, unreal.MaterialExpressionSine, g_, x + 300, y + 290, period=1.0)
+    cp = _un(m, unreal.MaterialExpressionSine, b_, x + 300, y + 340, period=2.0)
+    sp = _mul(m, _un(m, unreal.MaterialExpressionCosine, b_, x + 300, y + 390, period=2.0), _k1(m, -1.0, x + 300, y + 440), x + 420, y + 400)
+    dx = _mul(m, cp, cy, x + 440, y + 250)
+    dy = _mul(m, _mul(m, cp, sy, x + 440, y + 300), _k1(m, -1.0, x + 440, y + 350), x + 540, y + 310)    # UE の y = −盤面の y
+    d3 = _un(m, unreal.MaterialExpressionNormalize, _app(m, _app(m, dx, dy, x + 640, y + 280), sp, x + 740, y + 300), x + 840, y + 300)
+    r0 = _mul(m, a_, _k1(m, 800.0, x + 300, y + 480), x + 440, y + 470)          # cm
+    wp = _ex(m, unreal.MaterialExpressionWorldPosition, x, y + 560)
+    cam = _ex(m, unreal.MaterialExpressionCameraPositionWS, x, y + 620)
+    v = _op(m, unreal.MaterialExpressionSubtract, wp, cam, x + 160, y + 580)
+    u = _un(m, unreal.MaterialExpressionNormalize, v, x + 300, y + 580)
+    ds = _un(m, unreal.MaterialExpressionLength, v, x + 300, y + 640)
+    apt = _add(m, wp, o3, x + 860, y + 100)
+    w0 = _op(m, unreal.MaterialExpressionSubtract, cam, apt, x + 1000, y + 300)
+    bb = _op(m, unreal.MaterialExpressionDotProduct, u, d3, x + 1000, y + 400)
+    dd = _op(m, unreal.MaterialExpressionDotProduct, u, w0, x + 1000, y + 460)
+    ee = _op(m, unreal.MaterialExpressionDotProduct, d3, w0, x + 1000, y + 520)
+    den = _op(m, unreal.MaterialExpressionMax, _un(m, unreal.MaterialExpressionOneMinus, _mul(m, bb, bb, x + 1140, y + 400), x + 1260, y + 400),
+              _k1(m, 0.002, x + 1260, y + 450), x + 1380, y + 420)
+    sc = _op(m, unreal.MaterialExpressionDivide, _op(m, unreal.MaterialExpressionSubtract, _mul(m, bb, ee, x + 1140, y + 480), dd, x + 1260, y + 490), den, x + 1500, y + 480)
+    tc = _op(m, unreal.MaterialExpressionDivide, _op(m, unreal.MaterialExpressionSubtract, ee, _mul(m, bb, dd, x + 1140, y + 560), x + 1260, y + 560), den, x + 1500, y + 560)
+    sc2 = _op(m, unreal.MaterialExpressionMax, sc, ds, x + 1620, y + 500)                                                     # 面より奥
+    tcc = _op(m, unreal.MaterialExpressionMin, _op(m, unreal.MaterialExpressionMax, tc, _k1(m, 0.0, x + 1500, y + 620), x + 1620, y + 580), Lcm, x + 1740, y + 580)
+    P = _add(m, cam, _mul(m, u, sc2, x + 1740, y + 480), x + 1860, y + 480)
+    Q = _add(m, apt, _mul(m, d3, tcc, x + 1860, y + 580), x + 1980, y + 560)
+    dist = _un(m, unreal.MaterialExpressionLength, _op(m, unreal.MaterialExpressionSubtract, P, Q, x + 2100, y + 520), x + 2220, y + 520)
+    ft = _op(m, unreal.MaterialExpressionDivide, tcc, Lcm, x + 1860, y + 660)
+    rad = _op(m, unreal.MaterialExpressionMax,
+              _mul(m, _mul(m, r0, _un(m, unreal.MaterialExpressionOneMinus, _mul(m, ft, _k1(m, CRYS_HEART_TAPER, x + 1980, y + 700), x + 2100, y + 680), x + 2220, y + 680), x + 2340, y + 660),
+                   _k1(m, CRYS_HEART_R_K, x + 2340, y + 720), x + 2460, y + 680),
+              _k1(m, 5.0, x + 2460, y + 740), x + 2580, y + 700)
+    h = _un(m, unreal.MaterialExpressionSaturate, _un(m, unreal.MaterialExpressionOneMinus, _op(m, unreal.MaterialExpressionDivide, dist, rad, x + 2700, y + 560), x + 2820, y + 560), x + 2940, y + 560)
+    fade = _un(m, unreal.MaterialExpressionOneMinus, _mul(m, ft, _k1(m, CRYS_HEART_FADE, x + 2700, y + 700), x + 2820, y + 700), x + 2940, y + 700)
+    return _mul(m, _mul(m, h, h, x + 3060, y + 560), fade, x + 3180, y + 600)
+
+
+def _veins(m, col, x, y):
+    """内部の筋（C-2N-G）: 視線の奥（面から CRYS_VEIN_DEPTH_CM）の世界の位置でノイズを読む = 面の中で視点とともに動く（奥行きの見せかけ）。戻り = 色"""
+    wp = _ex(m, unreal.MaterialExpressionWorldPosition, x, y)
+    cam = _ex(m, unreal.MaterialExpressionCameraPositionWS, x, y + 60)
+    u = _un(m, unreal.MaterialExpressionNormalize, _op(m, unreal.MaterialExpressionSubtract, wp, cam, x + 160, y + 20), x + 300, y + 20)
+    acc = None
+    for k_, (dep, per, kk) in enumerate(zip(CRYS_VEIN_DEPTH_CM, CRYS_VEIN_PERIOD_CM, CRYS_VEIN_K)):
+        yy = y + 160 + k_ * 260
+        pos = _add(m, wp, _mul(m, u, _k1(m, dep, x + 300, yy), x + 440, yy), x + 560, yy)
+        n_ = _ex(m, unreal.MaterialExpressionNoise, x + 700, yy, scale=1.0 / per, quality=2, levels=2, output_min=0.0, output_max=1.0,
+                 noise_function=unreal.NoiseFunction.NOISEFUNCTION_GRADIENT_TEX, turbulence=True, level_scale=2.0)
+        _link(pos, n_, "")
+        vv = _un(m, unreal.MaterialExpressionSaturate, _mul(m, _op(m, unreal.MaterialExpressionSubtract, n_, _k1(m, 0.52, x + 860, yy + 60), x + 980, yy),
+                                                           _k1(m, 3.0, x + 980, yy + 60), x + 1100, yy), x + 1220, yy)
+        t_ = _mul(m, vv, _k1(m, kk, x + 1220, yy + 60), x + 1340, yy)
+        acc = t_ if acc is None else _add(m, acc, t_, x + 1460, yy)
+    return _mul(m, col, acc, x + 1600, y + 300)
+
+
+def _rim(m, x, y):
+    """縁の屈折の見せかけ = 色ごとに指数の違うフレネル（縁に色のにじみ）× CRYS_RIM_COL × CRYS_RIM_K。戻り = 色"""
+    fr = [_fresnel(m, x, y + 80 * k_, expo=e_) for k_, e_ in enumerate(CRYS_RIM_EXPO)]
+    rgb = _app(m, _app(m, fr[0], fr[1], x + 200, y), fr[2], x + 320, y + 40)
+    return _mul(m, _mul(m, rgb, _k3(m, CRYS_RIM_COL, x + 320, y + 160), x + 460, y + 80), _k1(m, CRYS_RIM_K, x + 460, y + 200), x + 580, y + 100)
+
+
+def _polish_surface(m, h, h2, x, y, base, rough, spec, clear_coat):
+    """(a)/(b) の面: 体の色 × (0.55 + 0.6 × 面)・面ごとの粗さ（🔴 床を掛けない = 例外）・specular・金属 0・クリアコート（不透明だけ）
+       🔴 クリアコートは隠れた属性（MP_CustomData0 / 1）= 属性ノード（MakeMaterialAttributes）経由。これを呼んだ後の _out は全部その属性ノードへ入る（発光も）
+          = 発光の _out より先に呼ぶこと"""
+    mma = _attrs_begin(m, x + 900, y + 200) if clear_coat else None
+    bc = _mul(m, _k3(m, base, x, y), _add(m, _k1(m, 0.55, x, y + 70), _mul(m, h, _k1(m, 0.6, x, y + 130), x + 140, y + 100), x + 260, y + 80), x + 400, y + 40)
+    _out(bc, unreal.MaterialProperty.MP_BASE_COLOR)
+    _out(_lerp(m, _k1(m, rough[0], x, y + 200), _k1(m, rough[1], x, y + 260), h2, x + 200, y + 220), unreal.MaterialProperty.MP_ROUGHNESS)
+    _out(_k1(m, spec, x + 200, y + 320), unreal.MaterialProperty.MP_SPECULAR)
+    _out(_k1(m, 0.0, x + 200, y + 380), unreal.MaterialProperty.MP_METALLIC)
+    if clear_coat:
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLEAR_COAT)
+        _link(_k1(m, 1.0, x + 200, y + 440), mma, "ClearCoat")
+        _link(_lerp(m, _k1(m, CRYS_A_CC_ROUGH[0], x, y + 500), _k1(m, CRYS_A_CC_ROUGH[1], x, y + 560), h, x + 200, y + 520), mma, "ClearCoatRoughness")
+
+
+def _set_translucent_surface(m, label):
+    """(b) の半透明の設定（屈折 IOR・前方シェーディング = 画素ごとの光と鏡面・SSR・影は型抜き）。設定できた名前を [CC-KIT] に印字（書いたつもりで終えない）"""
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    pairs = [("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING),
+             ("refraction_method", unreal.RefractionMode.RM_INDEX_OF_REFRACTION),
+             ("screen_space_reflections", True), ("cast_dynamic_shadow_as_masked", True), ("opacity_mask_clip_value", 0.2)]
+    ok, ng = [], []
+    for nm, v in pairs:
+        try:
+            m.set_editor_property(nm, v)
+            ok.append(nm)
+        except Exception as e:  # noqa: BLE001
+            ng.append(f"{nm}({e!r})")
+    unreal.log_warning(f"[CC-KIT] 半透明の設定 {label}: 書けた {', '.join(ok)}{'・🔴 書けない ' + ', '.join(ng) if ng else ''}")
+    return not ng
+
+
+def make_crystal_mat_a(name, c, mpc):
+    """(a) 不透明のまま偽装（C-2N-G・既定 look 1）"""
+    m, path = _new_mat(name)
+    h = _facet(m, -3400, -600)
+    h2 = _facet(m, -3400, -400, k=(41.123, 17.771, 63.389), mul=0.29)
+    _polish_surface(m, h, h2, -2600, -700, CRYS_A_BASE, CRYS_A_ROUGH, CRYS_A_SPEC, clear_coat=True)
+    col = _crys_col(m, -3400, 0)
+    g = _grad(m, -3400, 300)
+    body = _mul(m, _mul(m, col, g, -2000, 100), _add(m, _k1(m, CRYS_A_BODY[0], -2300, 220), _mul(m, h, _k1(m, CRYS_A_BODY[1], -2300, 280), -2180, 250), -2060, 230), -1880, 150)
+    rim = _rim(m, -2600, 500)
+    heart = _mul(m, _k3(m, CRYS_HEART_COL, -1600, 1000), _mul(m, _heart(m, -5200, 1200), _k1(m, CRYS_HEART_K, -1700, 1100), -1600, 1080), -1480, 1020)
+    veins = _veins(m, col, -3400, 2200)
+    em0 = _add(m, _add(m, body, rim, -1300, 300), _add(m, heart, veins, -1300, 900), -1100, 500)
+    em = _mul(m, em0, _mul(m, _k1(m, float(c.get("ek") or 1.25), -1100, 700), _emis_k(m, mpc, -1250, 760), -960, 720), -800, 560)
+    _out(em, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return m
+
+
+def make_crystal_mat_b(name, c, mpc):
+    """(b) 本物の半透明（C-2N-G・look 2）。発光 ÷ 不透明度 = 光の量を (a) と揃える（コアの (a′) と同じ作法）"""
+    m, path = _new_mat(name)
+    ok = _set_translucent_surface(m, name)
+    h = _facet(m, -3400, -600)
+    h2 = _facet(m, -3400, -400, k=(41.123, 17.771, 63.389), mul=0.29)
+    _polish_surface(m, h, h2, -2600, -700, CRYS_B_BASE, CRYS_B_ROUGH, CRYS_B_SPEC, clear_coat=False)
+    col = _crys_col(m, -3400, 0)
+    g = _grad(m, -3400, 300)
+    fr = _fresnel(m, -2600, 1500, expo=3.0)
+    op = _un(m, unreal.MaterialExpressionSaturate,
+             _add(m, _add(m, _k1(m, CRYS_B_OPACITY[0], -2400, 1500), _mul(m, fr, _k1(m, CRYS_B_OPACITY[1], -2400, 1560), -2280, 1530), -2160, 1510),
+                  _mul(m, _un(m, unreal.MaterialExpressionOneMinus, g, -2400, 1640), _k1(m, CRYS_B_OPACITY[2], -2400, 1700), -2280, 1660), -2040, 1560), -1900, 1560)
+    _out(op, unreal.MaterialProperty.MP_OPACITY)
+    _out(_k1(m, CRYS_B_IOR, -1900, 1700), unreal.MaterialProperty.MP_REFRACTION)
+    kb, kr, kh, kv = CRYS_B_EM_K
+    body = _mul(m, _mul(m, col, g, -2000, 100), _add(m, _k1(m, CRYS_A_BODY[0] * kb, -2300, 220), _mul(m, h, _k1(m, CRYS_A_BODY[1] * kb, -2300, 280), -2180, 250), -2060, 230), -1880, 150)
+    rim = _mul(m, _rim(m, -2600, 500), _k1(m, kr, -2000, 640), -1900, 560)
+    heart = _mul(m, _k3(m, CRYS_HEART_COL, -1600, 1000), _mul(m, _heart(m, -5200, 1200), _k1(m, CRYS_HEART_K * kh, -1700, 1100), -1600, 1080), -1480, 1020)
+    veins = _mul(m, _veins(m, col, -3400, 2200), _k1(m, kv, -1700, 2400), -1600, 2300)
+    em0 = _add(m, _add(m, body, rim, -1300, 300), _add(m, heart, veins, -1300, 900), -1100, 500)
+    em = _mul(m, em0, _mul(m, _k1(m, float(c.get("ek") or 1.25), -1100, 700), _emis_k(m, mpc, -1250, 760), -960, 720), -800, 560)
+    em = _op(m, unreal.MaterialExpressionDivide, em, op, -700, 620)
+    _out(em, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    assert ok, f"🔴 {name}: 半透明の設定を書けなかった（上の [CC-KIT] 行）= 案 (b) が (b) でない"
+    return m
+
+
+def make_depth_id_mats(name, cls, b_val):
+    """計測の材（C-2N-G・look 3 / 4）: 発光 = (frac(奥行き cm ÷ 300), frac(奥行き ÷ 5000), 類)・無灯火。IDO = 不透明 / IDT = 半透明（不透明度 1・(b) と同じ並びで描かれる）。
+       同じ框の 2 枚の差 = 「最後に描かれた面」≠「最も手前の面」= ソートの破綻の画素（tools/c2n/kit/ue_sort_check.py）"""
+    out = []
+    for sfx, trans in (("IDO", False), ("IDT", True)):
+        m, path = _new_mat(f"M_CCK_{name}_{cls}_{sfx}")
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+        if trans:
+            m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+            _out(_k1(m, 1.0, -400, 400), unreal.MaterialProperty.MP_OPACITY)
+        pd = _ex(m, unreal.MaterialExpressionPixelDepth, -1000, 0)
+        r = _un(m, unreal.MaterialExpressionFrac, _op(m, unreal.MaterialExpressionDivide, pd, _k1(m, 300.0, -900, 80), -780, 20), -640, 20)
+        g = _un(m, unreal.MaterialExpressionFrac, _op(m, unreal.MaterialExpressionDivide, pd, _k1(m, 5000.0, -900, 200), -780, 140), -640, 140)
+        rgb = _app(m, _app(m, r, g, -500, 60), _k1(m, float(b_val), -640, 260), -380, 120)
+        _out(rgb, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        mel.recompile_material(m)
+        eal.save_asset(path)
+        out.append(path)
+    return out
+
+
+def _uv_setup(m, cls, want):
+    """C-2N-G: 結晶の芯の軸（TEXCOORD_0 / 1）を取り込みで失わない = ライトマップの UV を作らない・UV を全精度に。数を読み戻して確かめる（docs/56 類型 D）"""
+    sms = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    bs = sms.get_lod_build_settings(m, 0)
+    try_props(bs, [("generate_lightmap_u_vs", False), ("use_full_precision_u_vs", True)], f"{cls}.build")
+    sms.set_lod_build_settings(m, 0, bs)
+    n = int(sms.get_num_uv_channels(m, 0))
+    unreal.log_warning(f"[CC-KIT] 頂点の座標の組（芯の軸）: {cls} = {n} 組（{'✅' if n >= want else '🔴 足りない'}・書き出し {want} 組）")
+    assert n >= want, f"🔴 {cls} の UV が {n} 組（{want} 組が要る = 芯のパララックスが効かない）= 取り込みで落ちた"
+    return n
+
+
+def _core_graph(m, c, mpc, states, translucent, core, polish=False):
     """コアの材の中身: 状態の色（State 0〜3）× (内側の光 + 縁 + 面)。translucent = 本物の半透明（屈折・不透明度）"""
     h = _facet(m, -1600, -420)
     st = _ex(m, unreal.MaterialExpressionScalarParameter, -1600, 0, parameter_name="State", default_value=0.0)
@@ -694,21 +996,42 @@ def _core_graph(m, c, mpc, states, translucent, core):
                 _add(m, _k1(m, CORE_HEART_FACET[0], -260, 1060), _mul(m, h, _k1(m, CORE_HEART_FACET[1], -260, 1120), -140, 1090), -20, 1080),
                 _k1(m, 1.0, -20, 1140), 40, 1100)
     w = _add(m, w, _mul(m, _mul(m, _mul(m, _mul(m, hg, hf, -140, 980), _k1(m, CORE_HEART, -140, 1040), -20, 1000), la_heart, 20, 1000), hface, 60, 1040), 100, 1000)
+    if polish:
+        # 🔴 C-2N-G: 結晶ごとの芯（頂点の軸のデータ・パララックス）+ 縁の色のにじみ + 内部の筋 = 群生の (a)/(b) と同じ部品
+        w = _add(m, w, _mul(m, _heart(m, -5400, 1600), _k1(m, CORE_HEART2, 2200, 1600), 2300, 1560), 180, 1060)
     em = _mul(m, _mul(m, col, w, 160, 300), _mul(m, _k1(m, float(c.get("ek") or 1.2), 160, 420), _emis_k(m, mpc, 0, 520), 240, 460), 320, 380)
+    if polish:
+        em = _add(m, em, _mul(m, _add(m, _rim(m, 400, 1300), _veins(m, col, 400, 2000), 1100, 1500), _mul(m, _k1(m, float(c.get("ek") or 1.2), 1100, 1700), _emis_k(m, mpc, 1000, 1780), 1220, 1740), 1340, 1600), 1460, 900)
     if translucent:
         # 不透明度 = 0.22 + 0.6 × 縁（正面ほど透ける）。🔴 半透明の色は × 不透明度で重なる（BasePassPixelShader.usf = Color × Opacity + 背景 × (1 − Opacity)）
         #    → 発光 ÷ 不透明度 = 光の量を (b) と揃える（違いは「透ける」と「屈折」だけ = 公平な A/B）
-        op0 = _lerp(m, _k1(m, CORE_TRANS_OP[1], -760, 980), _k1(m, CORE_TRANS_OP[0], -760, 940), wN, -640, 960)   # 中立の重み 1 = 0.22 / 0 = 0.50
+        top = CORE_B_OP if polish else CORE_TRANS_OP     # 🔴 C-2N-G: 磨いた半透明（CORE_B）は f1 で白く飛んだ（xcc）= 不透明度の土台を上げる（÷ 不透明度の倍率が下がる）
+        op0 = _lerp(m, _k1(m, top[1], -760, 980), _k1(m, top[0], -760, 940), wN, -640, 960)   # 中立の重み 1 = 0.22 / 0 = 0.50
         op = _un(m, unreal.MaterialExpressionSaturate, _add(m, op0, _mul(m, _fresnel(m, -760, 1060, expo=3.0), _k1(m, 0.6, -760, 1120), -640, 1080), -520, 1040), -400, 1040)
         _out(op, unreal.MaterialProperty.MP_OPACITY)
         _out(_k1(m, 1.45, -400, 1160), unreal.MaterialProperty.MP_REFRACTION)
         em = _op(m, unreal.MaterialExpressionDivide, em, op, 440, 420)
+        if polish:
+            em = _mul(m, em, _k1(m, CORE_B_EM_K, 440, 480), 520, 440)   # 🔴 C-2N-G: CORE_B の白飛び（f1 の xcc）→ 発光を落とす
+    if polish:
+        # 🔴 面の設定（クリアコート = 属性ノード）を発光の出力より先に（属性ノードを作った後の _out は全部そこへ入る）
+        h2 = _facet(m, -1600, -620, k=(41.123, 17.771, 63.389), mul=0.29)
+        _polish_surface(m, h, h2, -380, -360, c.get("base") or [0.72, 0.73, 0.76], CRYS_A_ROUGH if not translucent else CORE_B_ROUGH,
+                        CRYS_A_SPEC if not translucent else CRYS_B_SPEC, clear_coat=not translucent)
+    else:
+        _surface(m, c.get("base") or [0.72, 0.73, 0.76], c.get("rough") if c.get("rough") is not None else 0.3, h, -380, -360, kb=(0.6, 0.4))
     _out(em, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    _surface(m, c.get("base") or [0.72, 0.73, 0.76], c.get("rough") if c.get("rough") is not None else 0.3, h, -380, -360, kb=(0.6, 0.4))
+
+
+CORE_B_OP = (0.40, 0.60)   # C-2N-G: CORE_B の不透明度の土台（中立 0.40 → 制圧中 0.60）= CORE_TRANS の (0.22, 0.50) より濁る（白飛びを抑える）
+CORE_B_EM_K = 0.5          # C-2N-G: CORE_B の発光の倍率（f1 の xcc = 山が白い塊に飛んだ → 半分）
+CORE_B_ROUGH = (0.15, 0.35)
+CORE_HEART2 = 0.9   # C-2N-G: コアの結晶ごとの芯（軸のパララックス）の倍率（芯の光の柱 CORE_HEART 2.2 とは別・足す）
 
 
 def make_core_mats(name, c, mpc, states, core):
-    """(b) 不透明 + 縁 + 内側の光（既定の材 = 類の材）/ (a) 本物の半透明（xgear.CCCoreLook 1）"""
+    """(b) 不透明 + 縁 + 内側の光（既定の材 = 類の材）/ (a′) 本物の半透明（xgear.CCCoreLook 1）
+       🔴 C-2N-G: + _CORE_A（磨いた不透明 = look 1・既定）/ _CORE_B（磨いた半透明 + 屈折 = look 2）/ _CORE_IDO・_CORE_IDT（計測）。前の 2 つは変えない（look 0 = C-2N-C の見え）"""
     m, path = _new_mat(f"M_CCK_{name}_CORE")
     _core_graph(m, c, mpc, states, translucent=False, core=core)
     mel.recompile_material(m)
@@ -720,8 +1043,20 @@ def make_core_mats(name, c, mpc, states, core):
     _core_graph(mt, c, mpc, states, translucent=True, core=core)
     mel.recompile_material(mt)
     eal.save_asset(path_t)
-    unreal.log_warning(f"[CC-KIT] コアの材: {path}（不透明 = 案 b・既定）/ {path_t}（半透明 = 案 a・"
+    unreal.log_warning(f"[CC-KIT] コアの材: {path}（不透明 = 案 b・look 0）/ {path_t}（半透明 = 案 a′・look 0 + xgear.CCCoreLook 1・"
                        f"blend {mt.get_editor_property('blend_mode')}）｜ 群生と分ける色 = 無色 {list(c.get('emis') or [])}")
+    ma, path_a = _new_mat(f"M_CCK_{name}_CORE_A")
+    _core_graph(ma, c, mpc, states, translucent=False, core=core, polish=True)
+    mel.recompile_material(ma)
+    eal.save_asset(path_a)
+    mb, path_b = _new_mat(f"M_CCK_{name}_CORE_B")
+    okb = _set_translucent_surface(mb, f"M_CCK_{name}_CORE_B")
+    _core_graph(mb, c, mpc, states, translucent=True, core=core, polish=True)
+    mel.recompile_material(mb)
+    eal.save_asset(path_b)
+    assert okb, "🔴 CORE_B: 半透明の設定を書けなかった"
+    ids = make_depth_id_mats(name, "CORE", 0.15)
+    unreal.log_warning(f"[CC-KIT] コアの材（C-2N-G）: {path_a}（磨いた不透明 = look 1・既定）/ {path_b}（磨いた半透明 + 屈折 = look 2）/ 計測 {', '.join(ids)}")
     return m
 
 
@@ -858,8 +1193,13 @@ def build_one(js_path):
                     hv = bool(getattr(sms_, fn)(m))
             unreal.log_warning(f"[CC-KIT] 頂点の色: {cls} = {'在る ✅' if hv else ('🔴 無い' if hv is False else '確かめる口が無い（StaticMeshEditorSubsystem.has_vertex_colors）')}")
             assert hv is True, f"🔴 {cls} の頂点の色を確かめられない / 取り込まれていない（材の段が効かない）= 確かめられないことも合格にしない（docs/56 類型 D）"
+        if cls in ("CRYSTAL", "CORE") and int(c.get("uvs") or 0) > 0:
+            _uv_setup(m, cls, 2)      # 🔴 C-2N-G: 芯の軸（TEXCOORD_0 / 1）が取り込まれていること
         if cls == "CRYSTAL":
-            mat = make_crystal_mat(f"M_CCK_{name}_{cls}", c, mpc)
+            mat = make_crystal_mat(f"M_CCK_{name}_{cls}", c, mpc)                       # look 0 = C-2N-C の見え（前）
+            make_crystal_mat_a(f"M_CCK_{name}_{cls}_A", c, mpc)                         # look 1 = (a) 不透明のまま偽装（既定）
+            make_crystal_mat_b(f"M_CCK_{name}_{cls}_B", c, mpc)                         # look 2 = (b) 半透明
+            rep["crystal_id_mats"] = make_depth_id_mats(name, cls, 0.0)                 # look 3 / 4 = 計測
         elif cls == "CORE":
             mat = make_core_mats(name, c, mpc, js.get("states") or {}, js.get("core") or {})
         else:
@@ -887,6 +1227,10 @@ def build_one(js_path):
         else:
             a.set_actor_enable_collision(False)
         tags = [unreal.Name("CC_KIT"), unreal.Name(c["tag"]), unreal.Name("CCK_CLS_" + cls)]   # 類の印 = xgear.CCKitMark が類ごとに印の材へ差し替える
+        if cls in ("CRYSTAL", "CORE"):
+            # 🔴 C-2N-G: 結晶の見せ方の既定（xgear.CCCrystalLook −1 = このタグ = 1 = (a) 不透明のまま偽装）。三角形ソートは C++ が look 2 / 4 で入れる
+            tags.append(unreal.Name("CCK_CRYSTALLOOK_%d" % CRYSTAL_LOOK_DEFAULT))
+            try_props(smc, [("sort_triangles", False)], cls)
         if c["walk"]:
             tags.append(unreal.Name("XG_DECK"))
         if c["tag"].startswith("CC_SCN_"):
@@ -928,7 +1272,8 @@ def build_one(js_path):
         a.set_editor_property("tags", ftags)
     rep["fences"] = len(js["fences"])
     # ---- 🔴 C-2N-F（L5 の比較・腰壁）: 外環の柵の「壁の形に一致する当たり」= 床 −0.3〜+1.2m の箱。既定は当たり無効（C++ がビット 512 のとき有効にする）。
-    #    カメラを止める（BlockAll）・射線（Visibility）は通す = 背の高い箱と同じ（射線の署名を変えない）
+    #    カメラを止める（BlockAll）。🔴 C-2N-G（Ric 判定 M5）: 射線（Visibility）も止める = 壁の面に当たる弾は止まり、壁の上（床 +1.2m より上）を越える弾は通る
+    #    （背の高い箱は前のまま = 射線を通す）。射線の計器 [CC-SIGHT] の目は床 +1.5m = 壁の上 → 署名は幾何で変わらない = 壁の検算は [CC-WALLPROBE]（C++）
     for k, f in enumerate(js.get("fence_waist") or []):
         zc = (f["z0"] + f["z1"]) / 2
         a = eas.spawn_actor_from_class(unreal.StaticMeshActor, ue_xyz(f["cx"], f["cy"], zc),
@@ -939,7 +1284,7 @@ def build_one(js_path):
         smc.set_mobility(unreal.ComponentMobility.STATIC)
         a.set_actor_scale3d(unreal.Vector(f["len"], f["thick"], f["z1"] - f["z0"]))
         smc.set_collision_profile_name("BlockAll")
-        smc.set_collision_response_to_channel(unreal.CollisionChannel.ECC_VISIBILITY, unreal.CollisionResponseType.ECR_IGNORE)
+        smc.set_collision_response_to_channel(unreal.CollisionChannel.ECC_VISIBILITY, unreal.CollisionResponseType.ECR_BLOCK)
         try_props(smc, [("cast_shadow", False)], "waist")
         a.set_actor_hidden_in_game(True)
         smc.set_visibility(False)

@@ -142,6 +142,8 @@ class Board:
                   "collide_only": 元の類だけに書く（当たりの箱 = 前と同じ形・見えは別に描く）
                   "render"      : 見えの仮の形 PX だけ（xgear.CCKitAsset のビットを切ったときの見え）
                   "asset_extra" : 資産のときだけ見える手続きの形 PXA（柱の石の台・門の足）
+                  "dup"         : 🔴 C-2N-G: 資産にすでにある意匠と重なる手続きの飾り PXD（門の塔の頭の結晶・柱の冠）= 既定では出さない
+                                  （xgear.CCCrystalDup 1 で前後を比べる。資産のビットを切ったとき〔手続きの見え〕にも出さない = 当たりと検査は前のまま）
            record = True なら box・pillar・縁の岩 1 つごとに置く物の一覧へ記録する"""
         prev = self._ctx
         self._ctx = {"kind": kind, "key": key, "mode": mode, "record": record, "extra": extra}
@@ -160,7 +162,7 @@ class Board:
             if not collide:
                 raise ValueError("🔴 collide_only は当たりの類だけ（%s・%s）" % (c["kind"], cls))
             return _Count(self.M[cls], self, cls)
-        px = "%s_%s_%s" % ("PXA" if c["mode"] == "asset_extra" else "PX", c["kind"].upper(), cls)
+        px = "%s_%s_%s" % ({"asset_extra": "PXA", "dup": "PXD"}.get(c["mode"], "PX"), c["kind"].upper(), cls)
         if px not in self.M:
             self.M[px] = G.Mesh(px)
             self.px_from[px] = cls
@@ -625,7 +627,7 @@ class Board:
                 continue
             p = os.path.join(out_dir, c + ".glb")
             info = m.write_glb(p)
-            glbs.append({"cls": c, "path": p, "tris": info["tris"]})
+            glbs.append({"cls": c, "path": p, "tris": info["tris"], "uvs": int(info.get("uvs") or 0)})   # 🔴 C-2N-G: 結晶の芯の軸（TEXCOORD）を書いた頂点の数
         man = {"name": self.name, "title": self.title, "glbs": glbs, "lights": self.lights, "cams": self.cams,
                "look": self.look, "sites": self.sites, "spawns": self.spawns, "labels": self.labels, "facts": self.facts,
                "team_mirror": self.team_mirror, "core": getattr(self, "core", None), "marker": [100.0, 200.0, 30.0]}

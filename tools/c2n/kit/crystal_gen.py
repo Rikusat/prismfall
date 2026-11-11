@@ -79,12 +79,27 @@ def crystal(m, base, axis, length, r0, rng, taper=None, tip=None, irregular=0.22
         off1, off2 = rng.r(-0.30, 0.30) * r0, rng.r(-0.30, 0.30) * r0      # 先端を軸からずらす（±0.18 → ±0.30 = 斜めにそがれた先が混じる・レビュー 9）
     apex = tuple(base[i] + ax[i] * length + off1 * e1[i] + off2 * e2[i] for i in range(3))
     # 頂点の色 = 根元 → 先端の段（0 = 根元 / 先細りの始まり = 1 − tip / 1 = 先端）= 材が「下が暗く上が明るい」を作る（docs/80 §7.3）
-    c_lo, c_hi, c_ap = (0.0, 0.0, 0.0, 1.0), (1.0 - tip,) * 3 + (1.0,), (1.0, 1.0, 1.0, 1.0)
+    # 🔴 C-2N-G（結晶の質感 = 芯のパララックス）: 色の G / B / A = 軸の向き（yaw / pitch・盤面の座標）と根元の太さ r0 ÷ 8m、
+    #    頂点の座標の組 = 軸の足（頂点から軸へ下ろした足）までのずれ o（盤面の座標 m）と軸の長さ（根元の埋めた端 → 先端）。
+    #    材は画素ごとに「視線と軸の距離」を解く = 芯が面の奥に見え、視点を動かすと面の中でずれる（頂点の色の R = 段は前のまま）
+    yaw_ = math.atan2(ax[1], ax[0]) % (2.0 * math.pi)
+    pit_ = math.asin(max(-1.0, min(1.0, ax[2])))
+    gba = (yaw_ / (2.0 * math.pi), (pit_ + math.pi / 2.0) / math.pi, min(1.0, r0 / 8.0))
+    c_lo, c_hi, c_ap = (0.0,) + gba, (1.0 - tip,) + gba, (1.0,) + gba
+    a0 = tuple(base[i] - ax[i] * bury for i in range(3))     # 軸の原点 = 根元の埋めた端
+    L_tot = length + bury
+
+    def uv_of(v, t_):
+        f = tuple(a0[i] + ax[i] * (t_ + bury) for i in range(3))
+        return (f[0] - v[0], f[1] - v[1], f[2] - v[2], L_tot)
+    uv_lo = [uv_of(v, -bury) for v in lo]
+    uv_hi = [uv_of(v, lb) for v in hi]
+    uv_ap = uv_of(apex, length)
     for k in range(sides):
         k2 = (k + 1) % sides
-        m.tri_flat(lo[k], lo[k2], hi[k2], cols=(c_lo, c_lo, c_hi))      # = quad_flat(lo[k], lo[k2], hi[k2], hi[k]) の 2 枚
-        m.tri_flat(lo[k], hi[k2], hi[k], cols=(c_lo, c_hi, c_hi))
-        m.tri_flat(hi[k], hi[k2], apex, cols=(c_hi, c_hi, c_ap))
+        m.tri_flat(lo[k], lo[k2], hi[k2], cols=(c_lo, c_lo, c_hi), uvs=(uv_lo[k], uv_lo[k2], uv_hi[k2]))      # = quad_flat(lo[k], lo[k2], hi[k2], hi[k]) の 2 枚
+        m.tri_flat(lo[k], hi[k2], hi[k], cols=(c_lo, c_hi, c_hi), uvs=(uv_lo[k], uv_hi[k2], uv_hi[k]))
+        m.tri_flat(hi[k], hi[k2], apex, cols=(c_hi, c_hi, c_ap), uvs=(uv_hi[k], uv_hi[k2], uv_ap))
     return apex[2]
 
 
@@ -93,6 +108,33 @@ def _tri_cols(src, t):
     if not src.C:
         return None
     return tuple(src.C[src.I[t + q]] for q in range(3))
+
+
+def _tri_uvs(src, t):
+    """src の三角形 t の 3 頂点の座標の組（C-2N-G・無いメッシュなら None）"""
+    if not getattr(src, "UV", None):
+        return None
+    return tuple(src.UV[src.I[t + q]] for q in range(3))
+
+
+def _mirror_extra(cl, uv, sx, sy):
+    """鏡映した頂点の色（軸の向き yaw）と座標の組（軸へのずれ o）を写す: x の鏡 = o.x → −o.x・yaw → π − yaw / y の鏡 = o.y → −o.y・yaw → −yaw"""
+    if sx > 0 and sy > 0:
+        return cl, uv
+    cl2 = uv2 = None
+    if cl:
+        cl2 = []
+        for c in cl:
+            yaw = c[1] * 2.0 * math.pi
+            if sx < 0:
+                yaw = math.pi - yaw
+            if sy < 0:
+                yaw = -yaw
+            cl2.append((c[0], (yaw % (2.0 * math.pi)) / (2.0 * math.pi), c[2], c[3]))
+        cl2 = tuple(cl2)
+    if uv:
+        uv2 = tuple((sx * u[0], sy * u[1], u[2], u[3]) for u in uv)
+    return cl2, uv2
 
 
 def cluster(m, x, y, z, size, rng, opening=1.0, density=1.0, tilt_max=None, roots=None, reach=None):
@@ -190,10 +232,12 @@ def mountain(m, x, y, z, r_foot, height, rng, foot_clear=1.2):
     for t_ in range(0, len(tmp.I), 3):
         a_, b_, c_ = (tmp.P[tmp.I[t_ + q]] for q in range(3))
         cl = _tri_cols(tmp, t_)
-        m.tri_flat(a_, b_, c_, cols=cl)
+        uv = _tri_uvs(tmp, t_)
+        m.tri_flat(a_, b_, c_, cols=cl, uvs=uv)
         if t_ >= n_center:
+            cl2, uv2 = _mirror_extra(cl, uv, 1.0, -1.0)
             m.tri_flat((c_[0], 2 * y - c_[1], c_[2]), (b_[0], 2 * y - b_[1], b_[2]), (a_[0], 2 * y - a_[1], a_[2]),
-                       cols=(cl[2], cl[1], cl[0]) if cl else None)
+                       cols=(cl2[2], cl2[1], cl2[0]) if cl2 else None, uvs=(uv2[2], uv2[1], uv2[0]) if uv2 else None)
     return top
 
 
@@ -207,9 +251,9 @@ def mirrored_place(m, build_local, x0, y0, sx_mirror=False, sy_mirror=False):
     for t in range(0, len(tmp.I), 3):
         a, b, c = (tmp.P[tmp.I[t + q]] for q in range(3))
         a2, b2, c2 = ((x0 + sx * p[0], y0 + sy * p[1], p[2]) for p in (a, b, c))
-        cl = _tri_cols(tmp, t)
+        cl, uv = _mirror_extra(_tri_cols(tmp, t), _tri_uvs(tmp, t), sx, sy)
         if flip:
-            m.tri_flat(c2, b2, a2, cols=(cl[2], cl[1], cl[0]) if cl else None)
+            m.tri_flat(c2, b2, a2, cols=(cl[2], cl[1], cl[0]) if cl else None, uvs=(uv[2], uv[1], uv[0]) if uv else None)
         else:
-            m.tri_flat(a2, b2, c2, cols=cl)
+            m.tri_flat(a2, b2, c2, cols=cl, uvs=uv)
     return res

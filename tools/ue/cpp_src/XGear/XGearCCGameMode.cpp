@@ -190,7 +190,25 @@ static int32 GXGearCCKitAsset = -1;
 static FAutoConsoleVariableRef CVarXGearCCKitAsset(TEXT("xgear.CCKitAsset"), GXGearCCKitAsset,
 	TEXT("C-2N-D/E/F: 盤面の資産のビット（立っている = 資産・切る = 手続き生成）= 1 口の柱 / 2 外環の門 / 4 ハローの橋脚 / 8 遮蔽 / 16 縁（崖と岩）/ 32 遺跡 / 64 柵の飾り / 128 小物 / 256 遠景の巨大構造 / 512 外環の柵 = 腰壁（見え + 壁の形の当たり・カメラを止める）/ 1024 ほかの縁の柵の見え（壁）/ 2048 外環の柵の見え（手すり）"
 	     " / 4096 ハローの梁（資産 CC_BEAM）/ 8192 盤面の下の地面を取り除く（切る = 前の茶色の地面が戻る）/ 16384 盤面の下の霧の層。"
-	     "既定 -1 = 建てた時の既定（tools/c2n/kit/cc_slots.py の KINDS = C-2N-F は 15+2288+4096+8192+16384 = 30975）・0 = 全部手続き生成 + 地面あり。走れる面の当たりは変わらない（512 だけ外環の柵の当たりを腰壁の箱へ替える）"));
+	     "既定 -1 = 建てた時の既定（tools/c2n/kit/cc_slots.py の KINDS = C-2N-G は 7+16+32+64+128+512+4096+8192+16384 = 29431 = 遮蔽だけ手続き・腰壁〔射線も止める〕・手すり切）・0 = 全部手続き生成 + 地面あり。"
+	     "走れる面の当たりは変わらない（512 だけ外環の柵の当たりを腰壁の箱へ替える）"));
+// 🔴 C-2N-G（Ric 2026-11-11・docs/80 §7.3 改訂「透明感と輝きが無い」）: 結晶の見せ方 = 18 が作った材を類 CRYSTAL / CORE の全部（仮の形の結晶も）へ配る
+static int32 GXGearCCCrystalLook = -1;
+static FAutoConsoleVariableRef CVarXGearCCCrystalLook(TEXT("xgear.CCCrystalLook"), GXGearCCCrystalLook,
+	TEXT("C-2N-G: 結晶（群生 + コア）の見せ方 = -1 既定（建てた時のタグ CCK_CRYSTALLOOK_n = 1）/ 0 C-2N-C の材（前）/ 1 (a) 不透明のまま偽装（クリアコート・面ごとの粗さ・芯のパララックス・縁の屈折の見せかけ）"
+	     " / 2 (b) 本物の半透明（屈折 IOR・前方シェーディング）/ 3 計測 = 奥行きの色の不透明 / 4 計測 = 奥行きの色の半透明（3 と 4 の差 = ソートの破綻の画素）。0 のときだけ xgear.CCCoreLook が効く"));
+static int32 GXGearCCCrystalSort = -1;
+static FAutoConsoleVariableRef CVarXGearCCCrystalSort(TEXT("xgear.CCCrystalSort"), GXGearCCCrystalSort,
+	TEXT("C-2N-G: 半透明の結晶（look 2 / 4）の三角形ソート（UE の部品の Sort Triangles = r.OIT.SortedTriangles）= -1 / 1 入れる（既定）/ 0 切る = 三角形の並びの順は固定（生成の順 = 大 → 中 → 小）"));
+static int32 GXGearCCCrystalDup = 0;
+static FAutoConsoleVariableRef CVarXGearCCCrystalDup(TEXT("xgear.CCCrystalDup"), GXGearCCCrystalDup,
+	TEXT("C-2N-G（Ric 判定 4）: 資産にすでにある意匠と重なる手続きの飾り（PXD = 外環の門の頭の結晶 4 群・口の柱の冠 16 群）を出す = 1（前後の比較）/ 0 出さない（既定 = 外した）"));
+static float GXGearCCSightEyeM = 1.5f;
+static FAutoConsoleVariableRef CVarXGearCCSightEyeM(TEXT("xgear.CCSightEyeM"), GXGearCCSightEyeM,
+	TEXT("C-2N-G: 射線の検算の目の高さ m（既定 1.5 = C-2N-D）。0.6 = 機体の中心の高さ（船体 0.84 × 1/2 + 浮き 0.15）= 腰壁（床 +1.2m）に遮られる射線を数える口"));
+static int32 GXGearCCSightDump = 0;
+static FAutoConsoleVariableRef CVarXGearCCSightDump(TEXT("xgear.CCSightDump"), GXGearCCSightDump,
+	TEXT("C-2N-G: 射線の検算の結果を Saved/XGearAuto/ccsight_<mask>_<目 cm>_<CCSight>.txt へ書く（目の一覧 + 遮られた対の一覧）= 同じランの前後の差（変わった射線の数・場所）を外の道具で出す"));
 static FString GXGearCCKitMoss;
 static FAutoConsoleVariableRef CVarXGearCCKitMoss(TEXT("xgear.CCKitMoss"), GXGearCCKitMoss,
 	TEXT("C-2N-D: 縁の岩の苔の強さ \"sat:val[:mix[:tint]]\"（, でも可・mix 0 = 苔を落とさない・tint 0 = 岩を資産の色のまま = 前）（彩度の残り・明るさの倍率・落とす量 0〜1 = 0 は資産の苔のまま。空 = 材の表の MOSS = 18 が MPC に書いた既定）= 同じランの A/B"));
@@ -778,15 +796,17 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		LastScenery = GXGearCCScenery;
 		ApplyScenery(GXGearCCScenery);
 	}
-	if (LastKitAsset != GXGearCCKitAsset)
+	if (LastKitAsset != GXGearCCKitAsset || LastCrystalDup != GXGearCCCrystalDup)
 	{
 		LastKitAsset = GXGearCCKitAsset;
+		LastCrystalDup = GXGearCCCrystalDup;
 		ApplyKitAssets();
 	}
 	if (bFirstTickDone && LastSight != GXGearCCSight)
 	{
 		LastSight = GXGearCCSight;
-		if (GXGearCCSight > 0) { ProbeSight(); }
+		// 🔴 C-2N-G: 同じ値は 1 回だけ（框の A/B が状態を何度も往復しても、書き出し〔1M 行〕と 3.4M 本の線を框ごとに繰り返さない）
+		if (GXGearCCSight > 0 && !SightDone.Contains(GXGearCCSight)) { SightDone.Add(GXGearCCSight); ProbeSight(); }
 	}
 	if (LastLampSpec != LampSpec() || LastSiteSpec != SiteSpec() || LastCoreSpec != CoreSpec())
 	{
@@ -800,9 +820,11 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	}
 	if (bFirstTickDone && (LastKitMark != GXGearCCKitMark || LastMarkState != GXGearCCMarkState || LastKitSDF != GXGearCCKitSDF
 	                       || LastCoreLook != GXGearCCCoreLook || LastCorePulse != GXGearCCCorePulse || LastLAGenMats != XGearLookLA::Generation()
-	                       || LastKitGeom != GXGearCCKitGeom))
+	                       || LastKitGeom != GXGearCCKitGeom || LastCrystalLook != GXGearCCCrystalLook || LastCrystalSort != GXGearCCCrystalSort))
 	{
 		LastKitGeom = GXGearCCKitGeom;
+		LastCrystalLook = GXGearCCCrystalLook;
+		LastCrystalSort = GXGearCCCrystalSort;
 		LastLAGenMats = XGearLookLA::Generation();
 		LastKitMark = GXGearCCKitMark;
 		LastMarkState = GXGearCCMarkState;
@@ -920,6 +942,7 @@ bool AXGearCCGameMode::ShowKitActor(const AActor* A) const
 		if (A->Tags.Contains(FName(PartTags[b])) && !((GXGearCCKitParts < 0) || ((GXGearCCKitParts >> b) & 1))) { return false; }
 	}
 	if (A->Tags.Contains(FName(TEXT("CCK_COLLIDE_ONLY")))) { return false; }   // 当たりだけの類（見えは仮の形か資産が持つ）
+	if (A->Tags.Contains(FName(TEXT("CCK_PXD")))) { return GXGearCCCrystalDup != 0; }   // 🔴 C-2N-G: 資産と重なる手続きの飾り = 既定で出さない（前後の比較だけ）
 	int32 Bit = 0, DefMask = -1;
 	for (const FName& T : A->Tags)
 	{
@@ -943,7 +966,7 @@ void AXGearCCGameMode::ApplyKitAssets()
 	// C-2N-D: 資産 ↔ 仮の形の見えを配り、実体を数えて印字する（「切り替えた」と書いて重なっている / 消えているを作らない）
 	struct FK { int32 A = 0, AShown = 0, Px = 0, PxShown = 0, Pxa = 0, PxaShown = 0; };
 	TMap<int32, FK> ByBit;
-	int32 NCol = 0, NColShown = 0;
+	int32 NCol = 0, NColShown = 0, NDup = 0, NDupShown = 0;
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		const bool bCol = It->Tags.Contains(FName(TEXT("CCK_COLLIDE_ONLY")));
@@ -957,6 +980,7 @@ void AXGearCCGameMode::ApplyKitAssets()
 		const bool bShow = ShowKitActor(*It);
 		It->SetActorHiddenInGame(!bShow);
 		if (bCol) { ++NCol; NColShown += bShow ? 1 : 0; continue; }
+		if (It->Tags.Contains(FName(TEXT("CCK_PXD")))) { ++NDup; NDupShown += bShow ? 1 : 0; continue; }   // C-2N-G: 資産と重なる飾り（ビットの表には入れない）
 		FK& K = ByBit.FindOrAdd(Bit);
 		if (It->Tags.Contains(FName(TEXT("CCK_ASSET")))) { ++K.A; K.AShown += bShow ? 1 : 0; }
 		else if (It->Tags.Contains(FName(TEXT("CCK_PXA")))) { ++K.Pxa; K.PxaShown += bShow ? 1 : 0; }
@@ -969,8 +993,8 @@ void AXGearCCGameMode::ApplyKitAssets()
 		Line += FString::Printf(TEXT(" ｜ ビット %d: 資産 %d/%d・仮の形 %d/%d・資産のときの手続き %d/%d"), P.Key, P.Value.AShown, P.Value.A,
 		                        P.Value.PxShown, P.Value.Px, P.Value.PxaShown, P.Value.Pxa);
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[CC-KITASSET] xgear.CCKitAsset %d%s ｜ 当たりだけの類 %d（見えている %d = 0 のはず）（出している/在る）"),
-	       GXGearCCKitAsset, *Line, NCol, NColShown);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-KITASSET] xgear.CCKitAsset %d%s ｜ 当たりだけの類 %d（見えている %d = 0 のはず）（出している/在る）｜ 資産と重なる手続きの飾り（PXD・xgear.CCCrystalDup %d）%d/%d"),
+	       GXGearCCKitAsset, *Line, NCol, NColShown, GXGearCCCrystalDup, NDupShown, NDup);
 	// 🔴 C-2N-F（L5 の比較・腰壁）: 外環の柵の当たり = ビット 512（壁の見え）が立つときだけ「腰壁の箱」（壁の形に一致・床 −0.3〜+1.2m・カメラを止める・射線は通す）、
 	//    それ以外は前と同じ「背の高い見えない箱」（床 −2〜+2.5m・カメラも射線も通す）。両方を 18 が置き、ここで当たりの有効 / 無効だけを配る（どちらか一方だけが有効）
 	int32 NTall = 0, NWaist = 0, NTallOn = 0, NWaistOn = 0, DefMaskF = -1;
@@ -1010,23 +1034,44 @@ void AXGearCCGameMode::ProbeSight()
 	FCollisionQueryParams QP(SCENE_QUERY_STAT(CCSight), true);
 	for (TActorIterator<APawn> It(W); It; ++It) { QP.AddIgnoredActor(*It); }
 	TArray<FVector2D> Pts;
-	for (const FXGearCCSite& S : Sites) { if (!S.Kind.Equals(TEXT("core"), ESearchCase::IgnoreCase)) { Pts.Add(S.P); } }
-	for (const FXGearCCSpawn& S : Spawns) { Pts.Add(S.P); }
+	TArray<FString> Labels;   // C-2N-G: 要所の名前（書き出しの差を場所で読む）
+	for (const FXGearCCSite& S : Sites) { if (!S.Kind.Equals(TEXT("core"), ESearchCase::IgnoreCase)) { Pts.Add(S.P); Labels.Add(TEXT("site:") + S.Name); } }
+	for (int32 k = 0; k < Spawns.Num(); ++k) { Pts.Add(Spawns[k].P); Labels.Add(FString::Printf(TEXT("spawn:%d:%d"), Spawns[k].Team, k)); }
 	for (const FXGearCCRoute& R : Routes)
 	{
-		for (const FVector2D& P : R.Pts) { Pts.Add(P); Pts.Add(FVector2D(P.X, -P.Y)); }
+		for (int32 k = 0; k < R.Pts.Num(); ++k)
+		{
+			const FVector2D& P = R.Pts[k];
+			Pts.Add(P); Labels.Add(FString::Printf(TEXT("route:%s:%d"), *R.Name, k));
+			Pts.Add(FVector2D(P.X, -P.Y)); Labels.Add(FString::Printf(TEXT("route:%s:m%d"), *R.Name, k));
+		}
 	}
+	// 🔴 C-2N-G: 目の高さ = xgear.CCSightEyeM（既定 1.5 = C-2N-D）。腰壁（床 +1.2m）の射線は 0.6（機体の中心の高さ）で数える
+	const float EyeCm = GXGearCCSightEyeM * M2Cm;
 	TArray<FVector> Eyes;
+	TArray<int32> EyeSrc;
 	int32 NNoFloor = 0;
-	for (const FVector2D& P : Pts)
+	for (int32 k = 0; k < Pts.Num(); ++k)
 	{
 		FHitResult H;
-		if (W->LineTraceSingleByChannel(H, MapToWorld(P, 600.f), MapToWorld(P, -3000.f), ECC_Visibility, QP)) { Eyes.Add(H.ImpactPoint + FVector(0.f, 0.f, 150.f)); }
+		if (W->LineTraceSingleByChannel(H, MapToWorld(Pts[k], 600.f), MapToWorld(Pts[k], -3000.f), ECC_Visibility, QP)) { Eyes.Add(H.ImpactPoint + FVector(0.f, 0.f, EyeCm)); EyeSrc.Add(k); }
 		else { ++NNoFloor; }
 	}
 	int32 NLine = 0, NClear = 0, NBlock = 0;
 	TMap<FString, int32> By;
 	uint32 Sig = 2166136261u;
+	TArray<FString> Dump;
+	const bool bDump = (GXGearCCSightDump != 0);
+	if (bDump)
+	{
+		Dump.Reserve(Eyes.Num() + 1200000);
+		Dump.Add(FString::Printf(TEXT("# ccsight mask=%d eye_cm=%.0f sight=%d eyes=%d"), GXGearCCKitAsset, EyeCm, GXGearCCSight, Eyes.Num()));
+		for (int32 i = 0; i < Eyes.Num(); ++i)
+		{
+			const FVector2D M = WorldToMap(Eyes[i]);
+			Dump.Add(FString::Printf(TEXT("E %d %s %.2f %.2f %.2f"), i, *Labels[EyeSrc[i]], M.X, M.Y, Eyes[i].Z / M2Cm));
+		}
+	}
 	for (int32 i = 0; i < Eyes.Num(); ++i)
 	{
 		for (int32 j = i + 1; j < Eyes.Num(); ++j)
@@ -1047,16 +1092,76 @@ void AXGearCCGameMode::ProbeSight()
 					if (TS.StartsWith(TEXT("CCK_CLS_"))) { Cls = TS.RightChop(8); break; }
 				}
 				if (HA->Tags.Contains(FName(TEXT("CCK_ASSET")))) { Cls = TEXT("🔴資産:") + Cls; }       // 資産は当たりなしのはず
-				else if (HA->Tags.Contains(FName(TEXT("CCK_PX"))) || HA->Tags.Contains(FName(TEXT("CCK_PXA")))) { Cls = TEXT("🔴仮の形:") + Cls; }
+				else if (HA->Tags.Contains(FName(TEXT("CCK_PX"))) || HA->Tags.Contains(FName(TEXT("CCK_PXA"))) || HA->Tags.Contains(FName(TEXT("CCK_PXD")))) { Cls = TEXT("🔴仮の形:") + Cls; }
+				else if (HA->Tags.Contains(FName(TEXT("CCK_FENCE_WAIST")))) { Cls = TEXT("腰壁"); }
 			}
 			By.FindOrAdd(Cls) += 1;
+			if (bDump) { Dump.Add(FString::Printf(TEXT("B %d %d %s"), i, j, *Cls)); }
 		}
 	}
 	By.ValueSort([](int32 L, int32 R) { return L > R; });
 	FString Line;
 	for (const TPair<FString, int32>& P : By) { Line += FString::Printf(TEXT(" %s %d"), *P.Key, P.Value); }
-	UE_LOG(LogTemp, Warning, TEXT("[CC-SIGHT] xgear.CCSight %d・xgear.CCKitAsset %d ｜ 要所 %d（床が見つからない %d）・線 %d（150m 以内）・通る %d・遮られる %d ｜ 遮った物:%s ｜ 署名 %08x"),
-	       GXGearCCSight, GXGearCCKitAsset, Eyes.Num(), NNoFloor, NLine, NClear, NBlock, *Line, Sig);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SIGHT] xgear.CCSight %d・xgear.CCKitAsset %d・目 %.2fm ｜ 要所 %d（床が見つからない %d）・線 %d（150m 以内）・通る %d・遮られる %d ｜ 遮った物:%s ｜ 署名 %08x"),
+	       GXGearCCSight, GXGearCCKitAsset, GXGearCCSightEyeM, Eyes.Num(), NNoFloor, NLine, NClear, NBlock, *Line, Sig);
+	if (bDump)
+	{
+		const FString File = FPaths::ProjectSavedDir() / FString::Printf(TEXT("XGearAuto/ccsight_%d_%.0f_%d.txt"), GXGearCCKitAsset, EyeCm, GXGearCCSight);
+		const bool bOk = FFileHelper::SaveStringArrayToFile(Dump, *File);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SIGHT] 書き出し %s（%d 行）= %s"), *File, Dump.Num(), bOk ? TEXT("✅") : TEXT("🔴 書けない"));
+	}
+	ProbeWall();
+}
+
+void AXGearCCGameMode::ProbeWall()
+{
+	// 🔴 C-2N-G（Ric 判定 M5）: 腰壁の検算 = 箱ごとに、道の内側 3m・床 +0.5m（機体の帯）から壁へ向かう線は壁で止まり、床 +1.5m の線は壁の上を越える。
+	//    同じランで腰壁あり（ビット 512）↔ なし を比べる = [CC-SIGHT] の目（床 +1.5m）が幾何で壁に触れない分の検算
+	UWorld* W = GetWorld();
+	FCollisionQueryParams QP(SCENE_QUERY_STAT(CCWall), true);
+	for (TActorIterator<APawn> It(W); It; ++It) { QP.AddIgnoredActor(*It); }
+	int32 N = 0, NoFloor = 0, StopLow = 0, StopLowOther = 0, PassLow = 0, PassHigh = 0, BlockHigh = 0, BlockHighOther = 0;
+	for (TActorIterator<AActor> It(W); It; ++It)
+	{
+		if (!It->Tags.Contains(FName(TEXT("CCK_FENCE_WAIST")))) { continue; }
+		++N;
+		const FVector C = It->GetActorLocation();
+		const float BoxFloorZ = C.Z - It->GetActorScale3D().Z * 50.f + 30.f;   // 箱 = 床 −0.3〜+1.2m → 床 = 箱の下端 + 0.3m
+		FVector In = It->GetActorRightVector();   // 箱の厚さの向き
+		In.Z = 0.f; In.Normalize();
+		// 🔴 f1: 道の側を「盤面の中心へ向く側」と決めたら 76 箱が床なし（外環の内の縁の柵 = 道は外側）→ 両側で床を探し、箱の床の高さに近い側を道とする
+		FVector S0 = FVector::ZeroVector;
+		float FloorZ = 0.f;
+		bool bFloor = false;
+		for (int32 side = 0; side < 2 && !bFloor; ++side)
+		{
+			const FVector Dir = (side == 0) ? In : -In;
+			const FVector S = C + Dir * 300.f;
+			FHitResult HF;
+			if (W->LineTraceSingleByChannel(HF, FVector(S.X, S.Y, C.Z + 600.f), FVector(S.X, S.Y, C.Z - 600.f), ECC_Visibility, QP)
+			    && FMath::Abs(HF.ImpactPoint.Z - BoxFloorZ) < 60.f)
+			{
+				S0 = S; FloorZ = HF.ImpactPoint.Z; In = Dir; bFloor = true;
+			}
+		}
+		if (!bFloor) { ++NoFloor; continue; }
+		for (int32 k = 0; k < 2; ++k)
+		{
+			const float Hm = (k == 0) ? 0.5f : 1.5f;
+			const FVector A(S0.X, S0.Y, FloorZ + Hm * M2Cm);
+			const FVector B = A - In * 500.f;   // 箱を通り過ぎて外 2m まで
+			FHitResult H2;
+			const bool bHit = W->LineTraceSingleByChannel(H2, A, B, ECC_Visibility, QP);
+			const bool bWaist = bHit && H2.GetActor() && H2.GetActor()->Tags.Contains(FName(TEXT("CCK_FENCE_WAIST")));
+			if (k == 0) { if (bWaist) { ++StopLow; } else if (bHit) { ++StopLowOther; } else { ++PassLow; } }
+			else { if (bWaist) { ++BlockHigh; } else if (bHit) { ++BlockHighOther; } else { ++PassHigh; } }
+		}
+	}
+	if (N > 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-WALLPROBE] xgear.CCKitAsset %d ｜ 腰壁の箱 %d（床が見つからない %d）｜ 床 +0.5m の線（機体の帯）: 壁で止まる %d・ほかで止まる %d・通る %d ｜ 床 +1.5m の線: 越える %d・壁で止まる %d・ほかで止まる %d"),
+		       GXGearCCKitAsset, N, NoFloor, StopLow, StopLowOther, PassLow, PassHigh, BlockHigh, BlockHighOther);
+	}
 }
 
 void AXGearCCGameMode::ApplyScenery(int32 Mask)
@@ -1218,6 +1323,22 @@ void AXGearCCGameMode::ApplyKitMaterials()
 	bool bCoreTransMiss = false, bCoreHasState = false, bCoreTranslucent = false;
 	float CoreStateBack = -1.f;
 	FString CoreBaseName = TEXT("-");
+	// 🔴 C-2N-G: 結晶の見せ方（群生 + コア + 仮の形の結晶）。既定 −1 = 18 が焼いたタグ CCK_CRYSTALLOOK_n（= 1 = (a)）。0 のときだけ前の口 xgear.CCCoreLook が効く
+	int32 CrystalLookDef = -1;
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It && CrystalLookDef < 0; ++It)
+	{
+		for (const FName& T : It->Tags)
+		{
+			const FString TS = T.ToString();
+			if (TS.StartsWith(TEXT("CCK_CRYSTALLOOK_"))) { CrystalLookDef = FCString::Atoi(*TS.RightChop(16)); break; }
+		}
+	}
+	const int32 CrystalLookEff = (GXGearCCCrystalLook >= 0) ? FMath::Clamp(GXGearCCCrystalLook, 0, 4) : (CrystalLookDef >= 0 ? CrystalLookDef : 0);
+	const bool bCrystalTrans = (CrystalLookEff == 2 || CrystalLookEff == 4);
+	const bool bSortTri = bCrystalTrans && (GXGearCCCrystalSort != 0);
+	static const TCHAR* CrysSfx[] = { TEXT(""), TEXT("_A"), TEXT("_B"), TEXT("_IDO"), TEXT("_IDT") };
+	int32 NCrys = 0, NCrysMiss = 0, NSortOn = 0, NCrysActors = 0;
+	FString CrysMatName = TEXT("-");
 	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
 	{
 		FString Cls;
@@ -1297,17 +1418,40 @@ void AXGearCCGameMode::ApplyKitMaterials()
 			Use = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
 			if (Use) { ++NLA; } else { ++NLAMiss; }
 		}
+		else if (Cls == TEXT("CRYSTAL") && BoardName && CrystalLookEff > 0)
+		{
+			// 🔴 C-2N-G: 群生（+ 仮の形の結晶 PX / PXD）= 18 が作った見せ方の材へ（look 1 _A / 2 _B / 3 _IDO / 4 _IDT）。0 = 元の材（C-2N-C）
+			const FString N = FString::Printf(TEXT("M_CCK_%s_CRYSTAL%s"), **BoardName, CrysSfx[CrystalLookEff]);
+			Use = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
+			if (Use) { ++NCrys; CrysMatName = N; } else { ++NCrysMiss; }
+		}
 		else if (Cls == TEXT("CORE") && BoardName)
 		{
 			// C-2N-C: コア = 状態の色を材のスカラ State へ（0 中立 = 無色 / 1 青 / 2 赤 / 3 争奪 = 2 色が脈打つ）。見せ方 = xgear.CCCoreLook（0 不透明 (b) / 1 半透明 (a)）
+			// 🔴 C-2N-G: xgear.CCCrystalLook > 0 なら磨いた材（_CORE_A / _CORE_B）・計測の材（_CORE_IDO / _CORE_IDT = State なし）
 			UMaterialInterface* Base = Orig.Num() > 0 ? Orig[0].Get() : nullptr;
-			if (CoreLookEff == 1)
+			if (CrystalLookEff > 0)
+			{
+				const FString N = FString::Printf(TEXT("M_CCK_%s_CORE%s"), **BoardName, CrysSfx[CrystalLookEff]);
+				UMaterialInterface* T = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
+				if (T) { Base = T; } else { bCoreTransMiss = true; }
+			}
+			else if (CoreLookEff == 1)
 			{
 				const FString N = FString::Printf(TEXT("M_CCK_%s_CORE_TRANS"), **BoardName);
 				UMaterialInterface* T = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
 				if (T) { Base = T; } else { bCoreTransMiss = true; }
 			}
-			if (Base)
+			if (Base && CrystalLookEff >= 3)
+			{
+				// 計測の材 = State を持たない（そのまま掛ける）
+				Use = Base;
+				CoreBaseName = Base->GetName();
+				bCoreTranslucent = (Base->GetBlendMode() == BLEND_Translucent);
+				bCoreHasState = true;   // 計測の材には State が無いのが正 = 「無い」を赤にしない
+				++NCore;
+			}
+			else if (Base)
 			{
 				TObjectPtr<UMaterialInstanceDynamic>& MID = CoreMIDs.FindOrAdd(Base);
 				if (!MID) { MID = UMaterialInstanceDynamic::Create(Base, this); }
@@ -1331,6 +1475,13 @@ void AXGearCCGameMode::ApplyKitMaterials()
 		}
 		if (!Use) { ++NOrig; }
 		for (int32 i = 0; i < Orig.Num(); ++i) { C->SetMaterial(i, Use ? Use : Orig[i].Get()); }
+		if (Cls == TEXT("CRYSTAL") || Cls == TEXT("CORE"))
+		{
+			// 🔴 C-2N-G: 半透明の見せ方（look 2 / 4）のとき UE の三角形ソート（部品の Sort Triangles）を入れる（xgear.CCCrystalSort 0 = 切る = 並びの順は固定）
+			++NCrysActors;
+			if (C->bSortTriangles != bSortTri) { C->bSortTriangles = bSortTri; C->MarkRenderStateDirty(); }
+			NSortOn += C->bSortTriangles ? 1 : 0;
+		}
 		const bool bWantSdf = (GXGearCCKitSDF < 0) ? KitSdfOrig[C] : (GXGearCCKitSDF != 0);
 		if (C->bAffectDistanceFieldLighting != bWantSdf)
 		{
@@ -1352,6 +1503,11 @@ void AXGearCCGameMode::ApplyKitMaterials()
 	       bCoreTransMiss ? TEXT("・🔴 半透明の材が無い（18 を建て直す）") : TEXT(""),
 	       GXGearCCMarkState, CoreStateBack, bCoreHasState ? TEXT("在る ✅") : (NCore > 0 ? TEXT("🔴 無い（18 を建て直す）") : TEXT("-")),
 	       GXGearCCCorePulse);
+	// 🔴 C-2N-G: 結晶の見せ方の読み戻し（配った数・材の名前・三角形ソートの数 = 書いたつもりで終えない）
+	UE_LOG(LogTemp, Warning, TEXT("[CC-CRYSTALLOOK] xgear.CCCrystalLook %d → 有効 %d（既定のタグ %d・0 前 / 1 (a) 不透明のまま偽装 / 2 (b) 半透明 / 3 計測 不透明 / 4 計測 半透明）｜ 群生の材 %s を %d 体へ%s ｜ コアの材 %s ｜ 三角形ソート（xgear.CCCrystalSort %d）入 %d / 結晶の部品 %d"),
+	       GXGearCCCrystalLook, CrystalLookEff, CrystalLookDef, *CrysMatName, NCrys,
+	       NCrysMiss > 0 ? *FString::Printf(TEXT("・🔴 材が無い %d 体（18 を建て直す）"), NCrysMiss) : TEXT(""),
+	       *CoreBaseName, GXGearCCCrystalSort, NSortOn, NCrysActors);
 }
 
 void AXGearCCGameMode::ApplyKitLook()

@@ -75,9 +75,11 @@ class Mesh:
         self.N = []      # 法線
         self.I = []      # 三角形（反時計回り = 外向き）
         self.C = []      # 🔴 C-2N-C: 頂点の色（任意 = 使ったメッシュだけ COLOR_0 を書く・使わないメッシュの glb は変わらない）
+        self.UV = []     # 🔴 C-2N-G: 頂点の座標の組（任意 = 結晶の「芯」の軸: (o.x, o.y) → TEXCOORD_0 / (o.z, 軸の長さ) → TEXCOORD_1・盤面の座標 m）
 
-    def tri_flat(self, a, b, c, cols=None):
-        """面ごとの法線（角張った見え = 岩・結晶）。cols = 3 頂点の色 (r, g, b, a)（任意。結晶の根元 → 先端の段 = docs/80 §7.3）"""
+    def tri_flat(self, a, b, c, cols=None, uvs=None):
+        """面ごとの法線（角張った見え = 岩・結晶）。cols = 3 頂点の色 (r, g, b, a)（任意。結晶の根元 → 先端の段 = docs/80 §7.3）
+           uvs = 3 頂点の座標の組 (u0, v0, u1, v1)（任意・C-2N-G = 結晶の芯の軸。色と同じ作法 = 使ったメッシュだけ書く）"""
         ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
         vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
         nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
@@ -95,6 +97,12 @@ class Mesh:
             self.C += [tuple(cc) for cc in cols]
         elif self.C:
             self.C += [(1.0, 1.0, 1.0, 1.0)] * 3
+        if uvs is not None:
+            if not self.UV and k > 0:
+                self.UV += [(0.0, 0.0, 0.0, 0.0)] * k     # 先に座標なしで足した頂点は 0（軸の長さ 0 = 材が芯を描かない）
+            self.UV += [tuple(uu) for uu in uvs]
+        elif self.UV:
+            self.UV += [(0.0, 0.0, 0.0, 0.0)] * 3
 
     def quad_flat(self, a, b, c, d):
         self.tri_flat(a, b, c)
@@ -118,7 +126,11 @@ class Mesh:
         if self.C:
             if len(self.C) != len(self.P):
                 raise ValueError("🔴 %s: 頂点の色 %d と頂点 %d の数が合わない（tri_flat を通さずに頂点を足した所がある）" % (self.name, len(self.C), len(self.P)))
+            if self.UV and len(self.UV) != len(self.P):
+                raise ValueError("🔴 %s: 頂点の座標の組 %d と頂点 %d の数が合わない" % (self.name, len(self.UV), len(self.P)))
             return self._write_glb_color(path)
+        if self.UV:
+            raise ValueError("🔴 %s: 頂点の座標の組（結晶の芯）は頂点の色と一緒にしか書かない" % self.name)
         pos = [(p[0], p[2], -p[1]) for p in self.P]
         nrm = [(n[0], n[2], -n[1]) for n in self.N]
         nv = len(pos)
@@ -152,7 +164,7 @@ class Mesh:
         return {"path": path, "verts": nv, "tris": len(self.I) // 3, "bounds_map": [round(v, 2) for v in self.bounds()]}
 
     def _write_glb_color(self, path):
-        """write_glb + COLOR_0（C-2N-C）"""
+        """write_glb + COLOR_0（C-2N-C）+ 🔴 C-2N-G: 頂点の座標の組があれば TEXCOORD_0 / TEXCOORD_1（結晶の芯の軸・盤面の座標 m のまま = 材が UE の軸へ直す）"""
         pos = [(p[0], p[2], -p[1]) for p in self.P]
         nrm = [(n[0], n[2], -n[1]) for n in self.N]
         nv = len(pos)
@@ -162,22 +174,38 @@ class Mesh:
         bi = struct.pack("<%dI" % len(self.I), *self.I)
         mn = [min(v[i] for v in pos) for i in range(3)]
         mx = [max(v[i] for v in pos) for i in range(3)]
-        buf = bp + bn + bc + bi
-        o1, o2, o3 = len(bp), len(bp) + len(bn), len(bp) + len(bn) + len(bc)
+        attrs = {"POSITION": 0, "NORMAL": 1, "COLOR_0": 2}
+        views = [bp, bn, bc]
+        accs = [{"componentType": 5126, "count": nv, "type": "VEC3", "min": mn, "max": mx},
+                {"componentType": 5126, "count": nv, "type": "VEC3"},
+                {"componentType": 5126, "count": nv, "type": "VEC4"}]
+        if self.UV:
+            bu0 = b"".join(struct.pack("<2f", v[0], v[1]) for v in self.UV)
+            bu1 = b"".join(struct.pack("<2f", v[2], v[3]) for v in self.UV)
+            attrs["TEXCOORD_0"] = len(views)
+            views.append(bu0)
+            accs.append({"componentType": 5126, "count": nv, "type": "VEC2"})
+            attrs["TEXCOORD_1"] = len(views)
+            views.append(bu1)
+            accs.append({"componentType": 5126, "count": nv, "type": "VEC2"})
+        idx_view = len(views)
+        views.append(bi)
+        accs.append({"componentType": 5125, "count": len(self.I), "type": "SCALAR"})
+        buf = b"".join(views)
+        bvs, off = [], 0
+        for k_, b_ in enumerate(views):
+            bvs.append({"buffer": 0, "byteOffset": off, "byteLength": len(b_), "target": 34963 if k_ == idx_view else 34962})
+            off += len(b_)
+        for k_, a_ in enumerate(accs):
+            a_["bufferView"] = k_
         js = {
-            "asset": {"version": "2.0", "generator": "tools/cc_scenery_gen.py（C-2N-C・頂点の色つき）"},
+            "asset": {"version": "2.0", "generator": "tools/cc_scenery_gen.py（C-2N-C・頂点の色つき%s）" % ("・C-2N-G 芯の軸" if self.UV else "")},
             "scene": 0, "scenes": [{"nodes": [0]}],
             "nodes": [{"mesh": 0, "name": self.name}],
-            "meshes": [{"name": self.name, "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "COLOR_0": 2}, "indices": 3}]}],
+            "meshes": [{"name": self.name, "primitives": [{"attributes": attrs, "indices": idx_view}]}],
             "buffers": [{"byteLength": len(buf)}],
-            "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": len(bp), "target": 34962},
-                            {"buffer": 0, "byteOffset": o1, "byteLength": len(bn), "target": 34962},
-                            {"buffer": 0, "byteOffset": o2, "byteLength": len(bc), "target": 34962},
-                            {"buffer": 0, "byteOffset": o3, "byteLength": len(bi), "target": 34963}],
-            "accessors": [{"bufferView": 0, "componentType": 5126, "count": nv, "type": "VEC3", "min": mn, "max": mx},
-                          {"bufferView": 1, "componentType": 5126, "count": nv, "type": "VEC3"},
-                          {"bufferView": 2, "componentType": 5126, "count": nv, "type": "VEC4"},
-                          {"bufferView": 3, "componentType": 5125, "count": len(self.I), "type": "SCALAR"}],
+            "bufferViews": bvs,
+            "accessors": accs,
         }
         jb = json.dumps(js, ensure_ascii=False).encode("utf-8")
         jb += b" " * ((4 - len(jb) % 4) % 4)
@@ -187,7 +215,8 @@ class Mesh:
             fh.write(struct.pack("<4sII", b"glTF", 2, total))
             fh.write(struct.pack("<I4s", len(jb), b"JSON") + jb)
             fh.write(struct.pack("<I4s", len(buf), b"BIN\0") + buf)
-        return {"path": path, "verts": nv, "tris": len(self.I) // 3, "bounds_map": [round(v, 2) for v in self.bounds()], "colors": len(self.C)}
+        return {"path": path, "verts": nv, "tris": len(self.I) // 3, "bounds_map": [round(v, 2) for v in self.bounds()], "colors": len(self.C),
+                "uvs": len(self.UV)}
 
 
 # ---------------------------------------------------------------- 形
