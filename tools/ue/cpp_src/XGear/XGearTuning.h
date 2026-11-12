@@ -2743,7 +2743,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// ════════════════════════════════════════════════════════════════════════════
 	namespace LB
 	{
-		constexpr int32 DefaultBits = 1 + 2 + 16 + 32 + 64;   // = 115。🔴 段 1 の途中（大気 4・空の層 8 は未実装）。暗い東の下限 37 を割っている = REPORT_LB_1 §0 S-1（Ric の判定待ち）
+		constexpr int32 DefaultBits = 1 + 2 + 4 + 8 + 16 + 32 + 64;   // = 127（段 1 の全部品）。段 2 のビット（128〜）は XGearLookLB の表
 		namespace CC
 		{
 			// ── ビット 1 光の釣り合い（🔴 Ric 2026-11-12・docs/80 §13.9 = LB0_2_light_sweep.jpg の左から 2 列目）。太陽の色は今の色のまま（変えない）
@@ -2752,10 +2752,24 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float ExposureEV       = -0.75f;
 			// ── ビット 2 影: 距離場の陰（盤面の類の形を距離場の照明へ + r.DistanceFieldAO 1）+ VSM（r.Shadow.Virtual.Enable 1）+ 太陽の接地の陰
 			constexpr float ContactShadow    = 0.02f;
+			// ── ビット 4 大気（🔴 Ric 2026-11-12 19:09・docs/80 §13.11 = 霧を上げて柱・橋脚の根元と切り口を隠す）
+			//    雲の層 v2 = 18 が置いた 3 枚（上面 −9.3 / −8.7 / −8.1m）。MistDz = 3 枚をまとめて上げ下げする量 m（走れる面のいちばん低い所 = 闘技場の床 −5.9m）
+			constexpr float MistDz           = 0.f;
+			//    高さの霧の帯（霧の第 2 層）= 密度・減衰（18 = 0.8m で 1/e）・基準の高さ m。柱が下へ向かって霞む（「霧の中から立っている」）。闘技場の床（基準 +2.7m）では 3% 以下
+			constexpr float FogBandD         = 0.30f;
+			constexpr float FogBandFall      = 18.f;
+			constexpr float FogBandZ         = -8.6f;
+			constexpr float ShaftK           = 0.f;     // 太陽の光芒（画面の空間・0 = 無し）
+			// ── ビット 8 空の層（星・太陽の暈・高い雲の筋・霞の筋）= 材（18 の LB_SKY_HLSL）が MPC から読む
+			constexpr float SkyK             = 1.f;
+			constexpr float Cirrus           = 1.f;
+			constexpr float StarK            = 1.f;
 			// ── ビット 16 床 v2: 水たまりの閾値（面積 3 割 = 18 の LB_PUDDLE_THR と同じ値）
 			constexpr float PuddleThr        = 0.5884f;
+			constexpr float FloorGain        = 1.20f;   // 床 v2 の明るさの補い（暗い東の下限への床の寄与を 0 以上へ）
+			constexpr float WetDark          = 0.86f;   // 濡れた石の暗さ
 			// ── ビット 32 発光: 線・輪・印の芯の倍率 / ブルームの閾値（−1 = L-A の値のまま）/ コアの染める灯の倍率
-			constexpr float LineK            = 2.5f;
+			constexpr float LineK            = 1.5f;     // 🔴 2.5 → 1.5: 白い芯の面積 2.0% → 1.3%（決まり ≤ 1.5%）・環 ÷ 芯は 0.44 → 0.46 でほぼ同じ（h2・h3）
 			constexpr float BloomThreshold   = -1.f;
 			constexpr float BloomIntensity   = -1.f;
 			constexpr float CoreLightK       = 1.f;
@@ -2770,11 +2784,15 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float GemVeil          = 1.f;     // 内部の割れ目（⑦）
 			constexpr float GemSurf          = 1.f;     // 横筋と面取り（⑧）
 			constexpr float GemCore          = 1.f;     // 芯の光（⑥）の倍率
+			constexpr float GemShadow        = 0.f;     // 結晶の群生が影を落とすか（0 = 落とさない = 既定）
+			constexpr float GemScat          = 0.10f;   // 中の散乱（通った長さに比例する色の光 = 暗い画素を持ち上げる）
+			constexpr float GemGlitSpread    = 0.24f;   // きらめきの微小な面の傾きの広がり（rad）
+			constexpr float GemGlitLobe      = 1.7f;    // きらめきの芯の幅（度）
 			// 🔴 中の濃淡（Ric 2026-11-12）: 結晶ごとの値 0〜1（場所で決まる = crystal_gen.richness）の下限（0）の材の値。上限（1）= 全部 1 = 試作 v2 そのまま。
 			//   下限 = 試作の「明暗のある環境を抜いた」見えを、環境を変えずに材の値で再現する（値は同じ盤面の光で上限と下限を並べた框で、試作の 2 枚の数に照らして決めた）
 			constexpr float GemDensLo        = 0.60f;   // 中の濃さ（吸収の倍率）
 			constexpr float GemLayerLo       = 0.08f;   // 層のコントラスト（中から見える環境の明暗をどれだけ通すか）
-			constexpr float GemSatLo         = 0.90f;   // 彩度
+			constexpr float GemSatLo         = 1.30f;   // 彩度
 			constexpr float GemMilkLo        = 1.30f;   // 乳白の倍率（内部の柔らかさ）
 			constexpr float GemGlossLo       = 0.40f;   // 表の反射の明暗
 			constexpr float GemGlitLo        = 0.50f;   // きらめき（⑨）の強さ（残す = Ric）

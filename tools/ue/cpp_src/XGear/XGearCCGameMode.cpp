@@ -954,10 +954,18 @@ bool AXGearCCGameMode::ShowKitActor(const AActor* A) const
 		if (A->Tags.Contains(FName(PartTags[b])) && !((GXGearCCKitParts < 0) || ((GXGearCCKitParts >> b) & 1))) { return false; }
 	}
 	if (A->Tags.Contains(FName(TEXT("CCK_COLLIDE_ONLY")))) { return false; }   // 当たりだけの類（見えは仮の形か資産が持つ）
+	// 🔴 L-B ビット 4 / 8: 雲の層 v2 と空の層の球 = ビットが入のときだけ（ジオメトリ表示の間は出さない = 類の色の枚を前と同じに保つ）。雲の層 v2 を出す間は前の霧の面を隠す
+	{
+		const bool bAtm = IsKitBoard() && XGearLookLB::On(XGearLookLB::Atmos) && GXGearCCKitGeom == 0;
+		if (A->Tags.Contains(FName(TEXT("CCK_LB_MIST")))) { return bAtm; }
+		if (A->Tags.Contains(FName(TEXT("CCK_LB_SKY")))) { return IsKitBoard() && XGearLookLB::On(XGearLookLB::Sky) && GXGearCCKitGeom == 0; }
+		if (bAtm && A->Tags.Contains(FName(TEXT("CCK_SLOT_MIST")))) { return false; }
+	}
 	// 🔴 L-B 段 1（結晶 v2）: 見せ方 5 = v2 の類（CRYSTAL2・CORE2）を出し、前の類（CRYSTAL・CORE）の見えを隠す（CORE の当たりは残る = 隠しても当たる）
 	if (A->Tags.Contains(FName(TEXT("CCK_CRYS2")))) { return CrystalLookEff() == 5; }
 	if (CrystalLookEff() == 5 && (A->Tags.Contains(FName(TEXT("CCK_CLS_CRYSTAL"))) || A->Tags.Contains(FName(TEXT("CCK_CLS_CORE"))))
 	    && !A->Tags.Contains(FName(TEXT("CCK_PX"))) && !A->Tags.Contains(FName(TEXT("CCK_PXA"))) && !A->Tags.Contains(FName(TEXT("CCK_PXD")))) { return false; }
+	if (CrystalLookEff() == 5 && A->Tags.Contains(FName(TEXT("CCK_CRYS2SRC")))) { return false; }   // 標（サブ・中継・衛星の錐）の元の類 = 結晶 v2 を出す間は見えを隠す（当たりは残る）
 	if (A->Tags.Contains(FName(TEXT("CCK_PXD")))) { return GXGearCCCrystalDup != 0; }   // 🔴 C-2N-G: 資産と重なる手続きの飾り = 既定で出さない（前後の比較だけ）
 	int32 Bit = 0, DefMask = -1;
 	for (const FName& T : A->Tags)
@@ -997,6 +1005,45 @@ void AXGearCCGameMode::ApplyLBRender()
 	{
 		GEngine->Exec(GetWorld(), *FString::Printf(TEXT("r.DistanceFieldAO %d"), WantDfao));
 		UE_LOG(LogTemp, Warning, TEXT("[LB-SHADOW] r.DistanceFieldAO → %d（読み戻し %d・xgear.CCKitDFAO %d）"), WantDfao, CvDfao->GetInt(), GXGearCCKitDFAO);
+	}
+	// 🔴 L-B ビット 4（大気）/ 8（空の層）: 雲の層 v2 の 3 枚・前の霧の面・空の層の球の見えと高さ、高さの霧の帯。状態の鍵が変わったときだけ配り、数えて印字する
+	if (!bLBAtmosCached)
+	{
+		bLBAtmosCached = true;
+		for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+		{
+			if (It->Tags.Contains(FName(TEXT("CCK_LB_MIST")))) { LBMistActors.Add(*It); LBMistBuiltZ.Add(float(It->GetActorLocation().Z)); }
+			else if (It->Tags.Contains(FName(TEXT("CCK_LB_SKY")))) { LBSkyActor = *It; }
+			else if (It->Tags.Contains(FName(TEXT("CCK_SLOT_MIST")))) { LBMistOrig = *It; }
+		}
+	}
+	{
+		const float MistDz = XGearLookLB::P(TEXT("MistDz"), XGearTuning::LB::CC::MistDz);
+		const FString Key = FString::Printf(TEXT("%d|%d|%d|%d|%d|%d"), XGearLookLB::Generation(), GXGearCCKitGeom, GXGearCCKitAsset, GXGearCCKitParts, GXGearCCScenery, int32(MistDz * 100.f));
+		if (Key != LastLBAtmosKey)
+		{
+			LastLBAtmosKey = Key;
+			int32 NMistOn = 0;
+			for (int32 i = 0; i < LBMistActors.Num(); ++i)
+			{
+				AActor* A = LBMistActors[i].Get();
+				if (!A) { continue; }
+				const bool bShow = ShowKitActor(A);
+				A->SetActorHiddenInGame(!bShow);
+				FVector L = A->GetActorLocation();
+				L.Z = LBMistBuiltZ[i] + MistDz * 100.f;
+				A->SetActorLocation(L);
+				NMistOn += bShow ? 1 : 0;
+			}
+			bool bOrig = false, bSky = false;
+			if (AActor* A = LBMistOrig.Get()) { bOrig = ShowKitActor(A); A->SetActorHiddenInGame(!bOrig); }
+			if (AActor* A = LBSkyActor.Get()) { bSky = ShowKitActor(A); A->SetActorHiddenInGame(!bSky); }
+			ApplyCloudFog();
+			UE_LOG(LogTemp, Warning, TEXT("[LB-ATMOS] 大気（ビット 4）%s・空の層（ビット 8）%s ｜ 雲の層 v2 出す %d / 在る %d（上げ下げ %+.2fm）・前の霧の面 %s（%s）・空の層の球 %s（%s）｜ ジオメトリ表示 %d"),
+			       XGearLookLB::On(XGearLookLB::Atmos) ? TEXT("入") : TEXT("切"), XGearLookLB::On(XGearLookLB::Sky) ? TEXT("入") : TEXT("切"),
+			       NMistOn, LBMistActors.Num(), MistDz, bOrig ? TEXT("出す") : TEXT("隠す"), LBMistOrig.IsValid() ? TEXT("在る") : TEXT("🔴 無い"),
+			       bSky ? TEXT("出す") : TEXT("隠す"), LBSkyActor.IsValid() ? TEXT("在る") : TEXT("🔴 無い = 18 を建て直す"), GXGearCCKitGeom);
+		}
 	}
 }
 
@@ -1333,13 +1380,27 @@ void AXGearCCGameMode::ApplyCloudFog()
 	{
 		UExponentialHeightFogComponent* F = It->GetComponent();
 		if (!F) { continue; }
-		if (BuiltSecondFog < 0.f) { BuiltSecondFog = F->SecondFogData.FogDensity; }   // 最初に読んだ値 = 建てた値
+		if (BuiltSecondFog < 0.f)   // 最初に読んだ値 = 建てた値
+		{
+			BuiltSecondFog = F->SecondFogData.FogDensity;
+			BuiltSecondFall = F->SecondFogData.FogHeightFalloff;
+			BuiltSecondOffset = F->SecondFogData.FogHeightOffset;
+		}
 		const bool bCloud = (GXGearCCScenery < 0) || ((GXGearCCScenery >> 2) & 1);
-		const float Want = !bCloud ? 0.f : (GXGearCCCloudFog >= 0.f ? GXGearCCCloudFog : BuiltSecondFog);
-		if (!FMath::IsNearlyEqual(F->SecondFogData.FogDensity, Want, 1e-6f))
+		// 🔴 L-B ビット 4（新盤面）: 高さの霧の帯 = 第 2 層を雲の層 v2 の高さに置く（密度・減衰・基準の高さ = xgear.LBParam FogBandD / FogBandFall / FogBandZ）
+		const bool bBand = IsKitBoard() && XGearLookLB::On(XGearLookLB::Atmos);
+		const float Want = bBand ? XGearLookLB::P(TEXT("FogBandD"), XGearTuning::LB::CC::FogBandD)
+		                 : !bCloud ? 0.f : (GXGearCCCloudFog >= 0.f ? GXGearCCCloudFog : BuiltSecondFog);
+		const float WantFall = bBand ? XGearLookLB::P(TEXT("FogBandFall"), XGearTuning::LB::CC::FogBandFall) : BuiltSecondFall;
+		const float WantOff = bBand ? (XGearLookLB::P(TEXT("FogBandZ"), XGearTuning::LB::CC::FogBandZ) + XGearLookLB::P(TEXT("MistDz"), XGearTuning::LB::CC::MistDz)) * 100.f - float(It->GetActorLocation().Z)
+		                    : BuiltSecondOffset;
+		if (!FMath::IsNearlyEqual(F->SecondFogData.FogDensity, Want, 1e-6f) || !FMath::IsNearlyEqual(F->SecondFogData.FogHeightFalloff, WantFall, 1e-4f)
+		    || !FMath::IsNearlyEqual(F->SecondFogData.FogHeightOffset, WantOff, 0.5f))
 		{
 			FExponentialHeightFogData D = F->SecondFogData;
 			D.FogDensity = Want;
+			D.FogHeightFalloff = WantFall;
+			D.FogHeightOffset = WantOff;
 			F->SetSecondFogData(D);
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FOG] 霧の第 2 層 密度 %.4f（建てた値 %.4f・減衰 %.2f・ずらし %.0fcm・雲海 %s・xgear.CCCloudFog %.3f）"),
@@ -1436,7 +1497,7 @@ void AXGearCCGameMode::ApplyKitMaterials()
 				TEXT("SUB"), TEXT("RELAY"), TEXT("RES"), TEXT("ROCK"), TEXT("RIDGE1"), TEXT("RIDGE2"), TEXT("RIDGE3"), TEXT("CLOUD"), TEXT("WATER"), TEXT("ARENA"),
 				TEXT("ZONE"), TEXT("MARK"), TEXT("MARK2") };
 			int32 Gi = 0;
-			const FString GCls = (Cls == TEXT("CRYSTAL2")) ? FString(TEXT("CRYSTAL")) : (Cls == TEXT("CORE2")) ? FString(TEXT("CORE")) : Cls;   // L-B: 結晶 v2 = 元の類の色（型抜きが同じ色で読める）
+			const FString GCls = It->Tags.Contains(FName(TEXT("CCK_CRYS2"))) ? Cls.LeftChop(1) : Cls;   // L-B: 結晶 v2（CRYSTAL2・CORE2・SUB2…）= 元の類の色（型抜きが同じ色で読める）
 			for (int32 i = 0; i < UE_ARRAY_COUNT(GeomCls); ++i) { if (GCls == GeomCls[i]) { Gi = i + 1; break; } }
 			const TCHAR* GName = (GXGearCCKitGeom == 1) ? TEXT("M_CCK_GEOM_ID") : TEXT("M_CCK_GEOM_N");
 			UMaterialInterface* GB = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), GName, GName));
@@ -1557,12 +1618,20 @@ void AXGearCCGameMode::ApplyKitMaterials()
 		}
 		if (!Use) { ++NOrig; }
 		for (int32 i = 0; i < Orig.Num(); ++i) { C->SetMaterial(i, Use ? Use : Orig[i].Get()); }
-		if (Cls == TEXT("CRYSTAL2") || Cls == TEXT("CORE2") || ((Cls == TEXT("CRYSTAL") || Cls == TEXT("CORE")) && !bPxActor && !It->Tags.Contains(FName(TEXT("CCK_PXD")))))
+		const bool bGem2Actor = It->Tags.Contains(FName(TEXT("CCK_CRYS2")));
+		if (It->Tags.Contains(FName(TEXT("CCK_CRYS2_CLUSTER"))))
+		{
+			// 🔴 L-B 段 1 続き: 結晶の群生は影を落とさない（既定）。細い錐の長い影が道を覆って暗い東の下限を 1.4 下げていた（半透明の結晶が濃い影を落とすのも合わない）。
+			//    xgear.LBParam GemShadow=1 で落とす（前後の比較）。コアと標は落とす（前と同じ）
+			const bool bCast = XGearLookLB::P(TEXT("GemShadow"), XGearTuning::LB::CC::GemShadow) > 0.5f;
+			if (bool(C->CastShadow) != bCast) { C->SetCastShadow(bCast); }
+		}
+		if (bGem2Actor || It->Tags.Contains(FName(TEXT("CCK_CRYS2SRC"))) || ((Cls == TEXT("CRYSTAL") || Cls == TEXT("CORE")) && !bPxActor && !It->Tags.Contains(FName(TEXT("CCK_PXD")))))
 		{
 			// 🔴 L-B 段 1: 結晶の見え（v2 ↔ 前）を配る（規則 = ShowKitActor の 1 か所）。数えて印字する
 			const bool bShow = ShowKitActor(*It);
 			It->SetActorHiddenInGame(!bShow);
-			if (Cls.EndsWith(TEXT("2"))) { ++NGem; NGemShown += bShow ? 1 : 0; if (Orig.Num() > 0 && Orig[0]) { GemMatName = Orig[0]->GetName(); } }
+			if (bGem2Actor) { ++NGem; NGemShown += bShow ? 1 : 0; if (Orig.Num() > 0 && Orig[0]) { GemMatName = Orig[0]->GetName(); } }
 			else { ++NOld; NOldShown += bShow ? 1 : 0; }
 		}
 		if (Cls == TEXT("CRYSTAL") || Cls == TEXT("CORE"))
@@ -1652,6 +1721,19 @@ void AXGearCCGameMode::ApplyKitLook()
 		if (BuiltSunContact < 0.f) { BuiltSunContact = SunC->ContactShadowLength; }
 		const float WantContact = bLBShadow ? XGearLookLB::P(TEXT("Contact"), XGearTuning::LB::CC::ContactShadow) : BuiltSunContact;
 		if (!FMath::IsNearlyEqual(SunC->ContactShadowLength, WantContact, 1e-5f)) { SunC->ContactShadowLength = WantContact; SunC->MarkRenderStateDirty(); }
+		// 🔴 L-B ビット 4: 太陽の光芒（画面の空間・xgear.LBParam ShaftK・既定 0 = 無し）
+		if (BuiltShaftOn < 0) { BuiltShaftOn = SunC->bEnableLightShaftBloom ? 1 : 0; BuiltShaftScale = SunC->BloomScale; }
+		{
+			const float ShK = (bLAKit && XGearLookLB::On(XGearLookLB::Atmos)) ? XGearLookLB::P(TEXT("ShaftK"), XGearTuning::LB::CC::ShaftK) : -1.f;
+			const bool bWantShaft = ShK >= 0.f ? (ShK > 0.f) : (BuiltShaftOn == 1);
+			const float WantShaft = ShK > 0.f ? ShK : BuiltShaftScale;
+			if (bool(SunC->bEnableLightShaftBloom) != bWantShaft || !FMath::IsNearlyEqual(SunC->BloomScale, WantShaft, 1e-4f))
+			{
+				SunC->SetEnableLightShaftBloom(bWantShaft);
+				SunC->SetBloomScale(WantShaft);
+				if (ShK > 0.f) { SunC->SetBloomThreshold(0.35f); SunC->SetBloomMaxBrightness(3.f); }
+			}
+		}
 		if (!FMath::IsNearlyEqual(SunC->Intensity, WantLux, 1e-3f)) { SunC->SetIntensity(WantLux); }
 		// 仰角だけ動かす（9 時の方位 = 建てたヨーのまま = 陣営の写し y → −y の軸の上）
 		const FRotator WantRot = bLASky ? FRotator(-LASunEl, BuiltSunRot.Yaw, BuiltSunRot.Roll) : BuiltSunRot;
@@ -1754,6 +1836,23 @@ void AXGearCCGameMode::ApplyKitLook()
 			// 🔴 L-B ビット 32 / 16: 発光の線の芯の倍率・床 v2 の水たまりの閾値
 			KI->SetScalarParameterValue(FName(TEXT("LBLineK")), bLBEmis ? XGearLookLB::P(TEXT("LineK"), XGearTuning::LB::CC::LineK) : 1.f);
 			KI->SetScalarParameterValue(FName(TEXT("LBPuddleThr")), XGearLookLB::P(TEXT("PuddleThr"), XGearTuning::LB::CC::PuddleThr));
+			// 🔴 L-B 段 1 続き: 床 v2 の明るさの補い・濡れた石の暗さ / 空の層の尺・高い雲の量・星
+			{
+				const bool bF1 = KI->SetScalarParameterValue(FName(TEXT("LBFloorGain")), XGearLookLB::P(TEXT("FloorGain"), XGearTuning::LB::CC::FloorGain));
+				KI->SetScalarParameterValue(FName(TEXT("LBWetDark")), XGearLookLB::P(TEXT("WetDark"), XGearTuning::LB::CC::WetDark));
+				const bool bS1 = KI->SetScalarParameterValue(FName(TEXT("LBSkyK")), XGearLookLB::P(TEXT("SkyK"), XGearTuning::LB::CC::SkyK));
+				KI->SetScalarParameterValue(FName(TEXT("LBCirrus")), XGearLookLB::P(TEXT("Cirrus"), XGearTuning::LB::CC::Cirrus));
+				KI->SetScalarParameterValue(FName(TEXT("LBStarK")), XGearLookLB::P(TEXT("StarK"), XGearTuning::LB::CC::StarK));
+				const FLinearColor GL3(XGearLookLB::P(TEXT("GemScat"), XGearTuning::LB::CC::GemScat), XGearLookLB::P(TEXT("GemGlitSpread"), XGearTuning::LB::CC::GemGlitSpread),
+				                       XGearLookLB::P(TEXT("GemGlitLobe"), XGearTuning::LB::CC::GemGlitLobe), 0.f);
+				const bool bG6 = KI->SetVectorParameterValue(FName(TEXT("GemLo3")), GL3);
+				float FG = -1.f, WD = -1.f, SK = -1.f;
+				KI->GetScalarParameterValue(FName(TEXT("LBFloorGain")), FG);
+				KI->GetScalarParameterValue(FName(TEXT("LBWetDark")), WD);
+				KI->GetScalarParameterValue(FName(TEXT("LBSkyK")), SK);
+				UE_LOG(LogTemp, Warning, TEXT("[LB-MPC] 床 v2 の明るさ × %.3f・濡れた石 %.3f ｜ 空の層の尺 %.2f ｜ 結晶: 中の散乱 %.3f・きらめきの広がり %.3f rad・芯の幅 %.2f°%s"),
+				       FG, WD, SK, GL3.R, GL3.G, GL3.B, (bF1 && bS1 && bG6) ? TEXT("") : TEXT(" ｜ 🔴 MPC に LBFloorGain / LBSkyK / GemLo3 が無い（18 を建て直す）"));
+			}
 			// 🔴 L-B 段 1（結晶 v2）: 結晶の材が読む太陽の向き（盤面の座標 = (x, −y, z)・太陽へ向かう単位）と色（最大 = 1）・部品の値（xgear.LBParam Gem*）
 			{
 				namespace LBC = XGearTuning::LB::CC;

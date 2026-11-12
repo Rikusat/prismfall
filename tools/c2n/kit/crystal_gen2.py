@@ -36,10 +36,19 @@ D_MAX = 64.0          # 面の距離の符号化の幅（m）
 S_MAX = 8.0           # 太さの符号化の幅（m）
 BAND_KEEP_M = 2.5     # コア: 先端の面がこの高さ（床から）より下へ掛かる結晶は前の形のまま
 ROOT_DEPTH_K = 0.20   # 群れの根の深さ ÷ 群れの大きさ
-TERM_DEG = (34.0, 43.0)                       # 先端の大きい面と軸の角（水晶の r 面 ≈ 38°）
-KINDS = ("point", "point", "taper", "tabular", "chisel", "broken", "needle")
+# 🔴 Ric 2026-11-12 19:09（docs/80 §13.11）: v2 の形は丸すぎた（太い六角柱に低い屋根 = サボテン）。前の手作りの結晶（crystal_gen.crystal）の鋭角をなぞる:
+#    前の形 = 先端の長さ ≥ 2.6 × 肩の半径（面と軸の角 ≤ 21°）・胴は先へ 0〜32% 細る・太さ ÷ 長さ = 大 0.08〜0.16 / 中 0.09〜0.17 / 小 0.11〜0.20。
+#    v2 の初版 = 面と軸 34〜43°（水晶の r 面 = 先端の長さ 1.1〜1.5 × 肩）・胴はほぼ柱・太さ ÷ 長さ 大 0.09〜0.17 / 中 0.11〜0.22 / 小 0.15〜0.33。
+#    → 先端の面と軸 13〜22°・胴は必ず細る（肩 ÷ 根元 = TOP_Q）・細長く（ASPECT）・欠けた先（平らな屋根に読める）は足元の小だけ。凸の多面体のまま = 中を追う材はそのまま解ける
+TERM_DEG = (13.0, 22.0)                       # 先端の大きい面と軸の角
+TERM_DEG_DOUBLE = (24.0, 32.0)                # 両頭（地面に転がる短い結晶）= 胴を残す
+TOP_Q = {"point": (0.60, 0.86), "taper": (0.28, 0.52), "needle": (0.50, 0.80), "tabular": (0.55, 0.80), "chisel": (0.60, 0.85), "broken": (0.70, 0.90), "double": (0.85, 1.0)}
+TIP_MAX_K = 0.58                              # 先端の長さの上限 ÷ 全長
+TIP_MIN_K = (0.18, 0.34)                      # 先端の長さの下限 ÷ 全長（前の手作り = 0.16〜0.34）
+KINDS = ("point", "point", "taper", "taper", "chisel", "needle", "tabular")      # taper = 錐（根元から先へ細る）/ tabular = 刃（2 面が狭い）
+KINDS_S = KINDS + ("broken",)                 # 欠けた先 = 足元の小だけ
 KIND_ID = {"keep": 0, "point": 1, "needle": 2, "chisel": 3, "broken": 4, "tabular": 5, "taper": 6, "double": 7}
-ASPECT = {"L": (6.0, 8.4), "M": (4.6, 6.8), "S": (3.0, 4.8)}      # 長さ ÷ 太さ（半径）
+ASPECT = {"L": (8.5, 13.0), "M": (7.5, 12.0), "S": (5.5, 9.5)}      # 長さ ÷ 太さ（根元の面までの距離）= 太さ ÷ 長さ 大 0.077〜0.118 / 中 0.083〜0.133 / 小 0.105〜0.18（前の手作りの幅）
 
 
 def _v(a):
@@ -162,7 +171,14 @@ def polyhedron(P):
 def form_local(rng, asp, kind, bury):
     """戻り = (面 (m, 4)〔太さの単位〕, 面の種類〔0 柱 / 1 先端 / 2 底〕)。乱数は rng だけ（鏡映の対は同じ種 = 同じ形）"""
     P, K = [], []
-    taper = math.radians({"taper": rng.r(3.0, 7.0), "needle": rng.r(1.0, 3.0)}.get(kind, rng.r(0.0, 2.5)))
+    q = rng.r(*TOP_Q.get(kind, TOP_Q["point"]))                  # 肩の太さ ÷ 根元の太さ
+    al_big = math.radians(rng.r(*(TERM_DEG_DOUBLE if kind == "double" else TERM_DEG)))      # 面と軸の角
+    tip = q / math.tan(al_big)                                   # 先端の長さ（太さの単位）
+    if kind != "double":
+        tip = max(tip, rng.r(*TIP_MIN_K) * asp)                  # 前の手作りの形 = 先端は全長の 16〜34%（細長い結晶ほど先端が短く見える = 柱 + 低い屋根に戻る）
+    tip = min(tip, TIP_MAX_K * asp)
+    al_big = math.atan2(q, tip)
+    taper = math.atan2(1.0 - q, max(asp - tip, 0.2 * asp))       # 胴の面の傾き = 根元 1 → 肩 q
     rot = rng.r(0.0, math.pi / 3)
     a = [rng.r(0.80, 1.12) for _ in range(6)]
     if kind == "tabular":
@@ -175,8 +191,7 @@ def form_local(rng, asp, kind, bury):
         n = np.array([math.cos(th) * math.cos(taper), math.sin(th) * math.cos(taper), math.sin(taper)])
         P.append(np.append(n, n @ np.array([a[k] * math.cos(th), a[k] * math.sin(th), 0.0])))
         K.append(0)
-    apex = np.array([rng.r(-0.22, 0.22), rng.r(-0.22, 0.22), asp])
-    al_big = math.radians(rng.r(*TERM_DEG))                      # 面と軸の角
+    apex = np.array([rng.r(-0.25, 0.25) * q, rng.r(-0.25, 0.25) * q, asp])
     big = _ri(rng, 2)
 
     def term(z_sign, apx, only_big=False):
@@ -184,17 +199,17 @@ def form_local(rng, asp, kind, bury):
             is_big = (k % 2 == big)
             if only_big and not is_big:
                 continue
-            al = al_big if is_big else al_big + math.radians(rng.r(-4.0, 6.0))
+            al = al_big if is_big else al_big + math.radians(rng.r(2.0, 9.0))
             n = np.array([math.cos(ths[k]) * math.cos(al), math.sin(ths[k]) * math.cos(al), z_sign * math.sin(al)])
-            off = 0.0 if is_big else rng.r(0.10, 0.42)
+            off = 0.0 if is_big else rng.r(0.05, 0.25) * q
             P.append(np.append(n, n @ apx + off))                 # 小さい面 = 外へずらす（肩が落ちる・先端は大 3 面が作る）
             K.append(1)
     term(1.0, apex)
     if kind == "chisel":            # 1 面が大きく落ちる（のみの刃の先）
         th = ths[_ri(rng, 6)]
-        al = math.radians(rng.r(24.0, 32.0))
+        al = al_big + math.radians(rng.r(6.0, 14.0))
         n = np.array([math.cos(th) * math.cos(al), math.sin(th) * math.cos(al), math.sin(al)])
-        P.append(np.append(n, n @ apex - rng.r(0.45, 0.8)))
+        P.append(np.append(n, n @ apex - rng.r(0.25, 0.5) * q))
         K.append(1)
     if kind == "broken":            # 欠けた先（斜めの平らな割れ面）
         th = ths[_ri(rng, 6)] + rng.r(0.0, math.pi / 3)
@@ -228,8 +243,8 @@ def cluster2(rc):
     k_open = float(rc.get("opening") or 1.0) * (1.0 if rc.get("tilt_max") is None else float(rc["tilt_max"]) / 28.0)
     depth = ROOT_DEPTH_K * size
     nL = 1 + (1 if rng.u() < 0.55 else 0) + (1 if rng.u() < 0.25 else 0)
-    nM = max(2, int(round(rng.r(3.0, 7.0) * dens)))
-    nS = max(4, int(round(rng.r(7.0, 16.0) * dens)))
+    nM = max(3, int(round(rng.r(4.0, 8.0) * dens)))
+    nS = max(5, int(round(rng.r(8.0, 18.0) * dens)))
     a0 = rng.r(0.0, 2.0 * math.pi)
     out = []
 
@@ -239,7 +254,8 @@ def cluster2(rc):
         ax = np.array([math.sin(tl) * math.cos(az), math.sin(tl) * math.sin(az), math.cos(tl)])
         if base is None:
             base = np.array([0.0, 0.0, -depth]) + ax * (depth / ax[2])      # 根から軸に沿って床まで進んだ点
-        kind = kind or KINDS[_ri(rng, len(KINDS))]
+        kset = KINDS_S if tier == "S" else KINDS
+        kind = kind or kset[_ri(rng, len(kset))]
         thin = 0.72 if kind == "needle" else 1.0
         s = L / asp * thin
         bury = min(2.4, 0.35 + math.tan(tl))                               # 傾いた結晶ほど深く埋める（太さの単位）
@@ -251,13 +267,14 @@ def cluster2(rc):
         L = size * (rng.r(0.92, 1.0) if i == 0 else rng.r(0.62, 0.86))
         put("L", L, (rng.r(0.0, 6.0) if i == 0 else rng.r(6.0, 15.0)) * k_open, a0 + 2.0 * math.pi * i / nL + rng.r(-0.5, 0.5), kind="point" if i == 0 else None)
     for i in range(nM):
-        put("M", size * rng.r(0.28, 0.57), rng.r(18.0, 44.0) * k_open, a0 + 2.0 * math.pi * (i + rng.r(-0.35, 0.35)) / nM)
+        f = rng.r(0.0, 1.0)                    # 外へ倒れるほど短い（前の手作りの群れ = 放射の扇）
+        put("M", size * (0.74 - 0.38 * f) * rng.r(0.88, 1.08), (12.0 + 30.0 * f + rng.r(-4.0, 4.0)) * k_open, a0 + 2.0 * math.pi * (i + rng.r(-0.35, 0.35)) / nM)
     n_big = len(out)
     for i in range(nS):
         j = _ri(rng, n_big)
         a2 = rng.r(0.0, 2.0 * math.pi)
         base = out[j]["O"] + np.array([math.cos(a2), math.sin(a2), 0.0]) * out[j]["s"] * rng.r(1.0, 2.2)
-        put("S", size * rng.r(0.075, 0.22), rng.r(22.0, 60.0) * k_open, a2, base=base)
+        put("S", size * rng.r(0.09, 0.26), rng.r(24.0, 58.0) * k_open, a2, base=base)
     # 両頭（地面に転がる小さな結晶）: 根元の広がりの上限が無い群れ（空洞・衛星 = 開けた地面）だけ・0〜2 本
     if rc.get("reach") is None:
         for i in range(_ri(rng, 3)):
@@ -374,6 +391,68 @@ def core_crystal(rec, core=None):
     rich = CG.richness_core(math.hypot(float(O[0]) - co["x"], float(O[1]) - co["y"]) / max(1e-6, co["r_foot"]))
     return ({"O": O, "ax": ax, "s": float(rec["r0"]), "L": float(rec["L"]) + float(rec["bury"]), "kind": kind, "P": P, "typ": K, "seed": seed % 251,
              "tier": "C", "tilt": math.degrees(math.acos(max(-1.0, min(1.0, ax[2])))), "bury": float(rec["bury"]), "faces": faces, "rich": rich}, keep, dev, z_low)
+
+
+# ---------------------------------------------------------------- 標（サブ・中継・衛星の錐）= 当たりの形そのまま
+MARKER_SRC = {"SUB": 2, "RELAY": 3, "RES": 4}      # 元の類 → 色の番号（18 が類の発光の色を結晶の色に使う）
+MARKER_RICH = 0.85
+
+
+def marker_crystals(src_mesh):
+    """標の類のメッシュ（多角柱 + 尖り・当たりの類）→ 結晶の一覧。形は 1 頂点も変えない（面の式をメッシュの三角形から読む = 見えと当たりが同じ面）。
+       戻り = [(結晶, 前の形との頂点の違い m)]"""
+    P = np.array(src_mesh.P, np.float64)
+    T = np.array(src_mesh.I, np.int64).reshape(-1, 3)
+    cen = P[T].mean(1)
+    # 柱ごとに分ける（三角形の重心の xy を 4m の升で丸める = 柱の太さ ≤ 3m・柱の間隔は十分に広い）
+    groups = {}
+    for ti in range(len(T)):
+        key = None
+        for k in groups:
+            if math.hypot(cen[ti, 0] - k[0], cen[ti, 1] - k[1]) < 4.0:
+                key = k
+                break
+        if key is None:
+            key = (float(cen[ti, 0]), float(cen[ti, 1]))
+            groups[key] = []
+        groups[key].append(ti)
+    out = []
+    for key in sorted(groups):
+        V = P[T[groups[key]]].reshape(-1, 3)
+        c0 = V.mean(0)
+        zmin, zmax = float(V[:, 2].min()), float(V[:, 2].max())
+        bot = V[V[:, 2] < zmin + 1e-6]
+        O = np.array([float(bot[:, 0].mean()), float(bot[:, 1].mean()), zmin + 0.5])      # 0.5m 上 = 底の面の距離を正に（面の表は距離 > 0）
+        planes, kinds = [], []
+        for ti in groups[key]:
+            a, b, c = P[T[ti]]
+            nn = np.cross(b - a, c - a)
+            ln = float(np.linalg.norm(nn))
+            if ln < 1e-12:
+                continue
+            nn = nn / ln
+            if nn @ (a - c0) < 0:
+                nn = -nn
+            d = float(nn @ (a - O))
+            if any(float(np.abs(p[:3] - nn).max()) < 1e-6 and abs(p[3] - d) < 1e-6 for p in planes):
+                continue
+            planes.append(np.append(nn, d))
+            kinds.append(2 if nn[2] < -0.9 else (0 if abs(nn[2]) < 0.05 else 1))
+        order = sorted(range(len(planes)), key=lambda i: (kinds[i] != 0, kinds[i] == 2, i))      # 柱の面 → 先端の面 → 底
+        planes, kinds = [planes[i] for i in order], [kinds[i] for i in order]
+        if 2 not in kinds:
+            planes.append(np.array([0.0, 0.0, -1.0, 0.5]))
+            kinds.append(2)
+        Pm = np.array(planes)
+        faces = polyhedron(Pm)
+        Vn = np.concatenate([pts for _fi, pts in faces]) + O[None, :]
+        dev = max(float(np.min(np.linalg.norm(Vn - o[None, :], axis=1))) for o in V)
+        dev = max(dev, max(float(np.min(np.linalg.norm(V - v[None, :], axis=1))) for v in Vn))
+        r = float(np.max(np.hypot(bot[:, 0] - O[0], bot[:, 1] - O[1])))
+        seed = (int(round(abs(O[0]) * 10)) * 73856093 ^ int(round(abs(O[1]) * 10)) * 19349663) & 0x7FFFFFFF      # |x|・|y| = 鏡映の対は同じ種
+        out.append(({"O": O, "ax": np.array([0.0, 0.0, 1.0]), "s": r, "L": zmax - zmin - 0.5, "kind": "keep", "P": Pm, "typ": kinds, "seed": seed % 251,
+                     "tier": "C", "tilt": 0.0, "bury": 0.5, "faces": faces, "rich": MARKER_RICH}, dev))
+    return out
 
 
 # ---------------------------------------------------------------- メッシュへ
@@ -524,6 +603,27 @@ def build_all(B, gen_dir):
         info["classes"]["CORE2"]["rich"] = [round(min(core_rich), 3), round(float(np.mean(core_rich)), 3), round(max(core_rich), 3)]
         lines.append("[CRYS2-RICH] コア %d 本: 最小 %.2f / 平均 %.2f / 最大 %.2f（軸の上 %.2f → 足元の縁 %.2f = crystal_gen.richness_core）" % (
             len(core_rich), min(core_rich), float(np.mean(core_rich)), max(core_rich), CG.RICH_CORE[0], CG.RICH_CORE[1]))
+    # ---- 標（サブ・中継・衛星の錐）: 面の無い錐 → 結晶 v2 の材で中を解く。形は当たりの類のまま（頂点の違い 0）
+    mk_n, mk_dev, mk_t = {}, 0.0, 0
+    for src_k, cid_k in MARKER_SRC.items():
+        sm = B.M.get(src_k)
+        if sm is None or not sm.I:
+            continue
+        mm = B.M[src_k + "2"] = G.Mesh(src_k + "2")
+        meshes.append(mm)
+        nt = 0
+        cs = marker_crystals(sm)
+        for c, dev in cs:
+            nt += emit(mm, tab, c, cid_k)
+            mk_dev = max(mk_dev, dev)
+        mk_n[src_k] = len(cs)
+        mk_t += nt
+        info["classes"][src_k + "2"] = {"src": src_k, "cid": cid_k, "crystals": len(cs), "tris": nt, "old_tris": len(sm.I) // 3, "keep_dev_max_m": mk_dev}
+    if mk_n:
+        lines.append("[CRYS2-MARK] 標の結晶 %s・三角形 %d ｜ 形 = 当たりの類のまま（頂点の違いの最大 %.5fm %s）= 見えと当たりが同じ面" % (
+            "・".join("%s %d 本" % kv for kv in mk_n.items()), mk_t, mk_dev, "✅" if mk_dev <= 0.001 else "🔴 > 1mm"))
+        if mk_dev > 0.001:
+            raise SystemExit("🔴 [CRYS2-MARK] 標の結晶の形が当たりの類と違う（上の行）")
     u16 = tab.encode()
     os.makedirs(gen_dir, exist_ok=True)
     png = os.path.join(gen_dir, "CRYSTAB.png")

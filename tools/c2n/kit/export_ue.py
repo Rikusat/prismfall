@@ -515,7 +515,7 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
                       "collide": collide, "walk": c in walk_cls and not src,
                       # 🔴 C-2N-F: 霧の面は半透明 = Nanite にしない（Nanite は半透明の材を描かない）
                       # 🔴 C-2N-G: 結晶（群生・コア・仮の形の結晶）も Nanite にしない = 半透明の案 (b) と不透明の案 (a) を同じ描画の道で比べる（三角形 3.4 万 = 軽い）
-                      "nanite": not (collide or c == "MARKER" or mc in ("MIST", "CRYSTAL", "CORE", "CRYSTAL2", "CORE2")),
+                      "nanite": not (collide or c == "MARKER" or mc in ("MIST", "CRYSTAL", "CORE", "CRYSTAL2", "CORE2") or c in (crys2.get("classes") or {})),
                       "shadow": mc not in NO_SHADOW, "tag": GROUPS.get(tag_cls, "CC_KIT_BOARD"), "tris": g["tris"],
                       "file": os.path.basename(g["path"]), "uvs": int(g.get("uvs") or 0)}
         if src:
@@ -532,7 +532,10 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
             src2 = v2_["src"]
             m2_ = mats.get(src2, {})
             classes[c2_].update({"base": m2_.get("base"), "rough": m2_.get("rough"), "metal": m2_.get("metal"), "emis": m2_.get("emis"), "ek": m2_.get("ek"),
-                                 "collide": False, "walk": False, "nanite": False, "shadow": True, "tag": GROUPS.get(src2, "CC_KIT_BOARD"), "crystal2_of": src2})
+                                 "collide": False, "walk": False, "nanite": False, "shadow": True, "tag": GROUPS.get(src2, "CC_KIT_BOARD"), "crystal2_of": src2,
+                                 "crystal2_cid": int(v2_.get("cid", 0)), "render": True})
+            if src2 in classes and v2_.get("cid", 0) >= 2:
+                classes[src2]["crystal2_src"] = True      # 標の元の類 = 結晶 v2 を出す間は見えを隠す（当たりは残る）
     # 🔴 C-2N-E: 見えの仮の形の元の類に本体が無い類（GUNMETAL・縁の岩を全部 PX へ出した ROCK）= 材だけ作る
     mat_only = {}
     for c_, v_ in classes.items():

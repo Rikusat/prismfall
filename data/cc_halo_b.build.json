@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2nc.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "978388fb5270997a18580216e232f6397ad9ec3b508f3eb8084596fb375e8fa3",
+ "input_digest": "bb36f77b06cb20f163899793ee957f2c6a0ea0ebd9fd3187d7b43b1cec80d6e5",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
@@ -362,7 +362,8 @@
    "tag": "CC_KIT_BOARD",
    "tris": 72,
    "file": "SUB.glb",
-   "uvs": 0
+   "uvs": 0,
+   "crystal2_src": true
   },
   "RELAY": {
    "base": [
@@ -385,7 +386,8 @@
    "tag": "CC_KIT_BOARD",
    "tris": 48,
    "file": "RELAY.glb",
-   "uvs": 0
+   "uvs": 0,
+   "crystal2_src": true
   },
   "RES": {
    "base": [
@@ -408,7 +410,8 @@
    "tag": "CC_KIT_BOARD",
    "tris": 72,
    "file": "RES.glb",
-   "uvs": 0
+   "uvs": 0,
+   "crystal2_src": true
   },
   "RIDGE1": {
    "base": [
@@ -1212,10 +1215,12 @@
    "nanite": false,
    "shadow": true,
    "tag": "CC_KIT_CRYSTAL",
-   "tris": 54144,
+   "tris": 61768,
    "file": "CRYSTAL2.glb",
-   "uvs": 162432,
-   "crystal2_of": "CRYSTAL"
+   "uvs": 185304,
+   "crystal2_of": "CRYSTAL",
+   "crystal2_cid": 0,
+   "render": true
   },
   "CORE2": {
    "base": [
@@ -1236,10 +1241,90 @@
    "nanite": false,
    "shadow": true,
    "tag": "CC_KIT_CORE",
-   "tris": 4096,
+   "tris": 4548,
    "file": "CORE2.glb",
-   "uvs": 12288,
-   "crystal2_of": "CORE"
+   "uvs": 13644,
+   "crystal2_of": "CORE",
+   "crystal2_cid": 1,
+   "render": true
+  },
+  "SUB2": {
+   "base": [
+    0.36,
+    0.33,
+    0.45
+   ],
+   "rough": 0.35,
+   "metal": 0.0,
+   "emis": [
+    0.6,
+    0.5,
+    1.0
+   ],
+   "ek": 1.5,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 88,
+   "file": "SUB2.glb",
+   "uvs": 264,
+   "crystal2_of": "SUB",
+   "crystal2_cid": 2,
+   "render": true
+  },
+  "RELAY2": {
+   "base": [
+    0.36,
+    0.33,
+    0.45
+   ],
+   "rough": 0.35,
+   "metal": 0.0,
+   "emis": [
+    0.4,
+    0.8,
+    1.0
+   ],
+   "ek": 1.5,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 56,
+   "file": "RELAY2.glb",
+   "uvs": 168,
+   "crystal2_of": "RELAY",
+   "crystal2_cid": 3,
+   "render": true
+  },
+  "RES2": {
+   "base": [
+    0.3,
+    0.18,
+    0.5
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "emis": [
+    0.62,
+    0.3,
+    1.0
+   ],
+   "ek": 1.4,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 88,
+   "file": "RES2.glb",
+   "uvs": 264,
+   "crystal2_of": "RES",
+   "crystal2_cid": 4,
+   "render": true
   }
  },
  "walk_classes": [
@@ -14977,62 +15062,62 @@
    "CRYSTAL2": {
     "src": "CRYSTAL",
     "cid": 0,
-    "crystals": 1622,
-    "tris": 54144,
+    "crystals": 1830,
+    "tris": 61768,
     "clusters": 80,
     "kinds": {
-     "point": 524,
-     "chisel": 204,
-     "tabular": 196,
-     "needle": 245,
-     "taper": 221,
-     "broken": 202,
-     "double": 30
+     "point": 551,
+     "chisel": 225,
+     "taper": 409,
+     "needle": 224,
+     "tabular": 240,
+     "broken": 148,
+     "double": 33
     },
     "tiers": {
      "L": 136,
-     "M": 427,
-     "S": 1029,
-     "D": 30
+     "M": 507,
+     "S": 1154,
+     "D": 33
     },
     "old_crystals": 1427,
     "old_tris": 25686,
     "rich": {
      "cavity_low": [
       0.0,
-      0.191,
+      0.188,
       0.491,
-      185
+      209
      ],
      "halo_top": [
       0.268,
-      0.423,
+      0.424,
       0.732,
-      266
+      300
      ],
      "outer_cavity": [
       0.001,
-      0.255,
+      0.256,
       0.599,
-      261
+      291
      ],
      "rim": [
       0.28,
-      0.62,
+      0.619,
       1.0,
-      438
+      494
      ],
      "satellite": [
       0.225,
-      0.474,
+      0.472,
       0.795,
-      304
+      348
      ],
      "shade": [
       0.25,
-      0.339,
+      0.338,
       0.59,
-      168
+      188
      ]
     }
    },
@@ -15040,21 +15125,45 @@
     "src": "CORE",
     "cid": 1,
     "crystals": 147,
-    "tris": 4096,
+    "tris": 4548,
     "kinds": {
-     "point": 59,
+     "point": 57,
      "chisel": 22,
      "broken": 22,
-     "keep": 44
+     "keep": 46
     },
-    "keep": 44,
-    "keep_dev_max_m": 5.687116766346677e-15,
+    "keep": 46,
+    "keep_dev_max_m": 9.278170416749356e-15,
     "new_term_low_m": 2.5043041935190904,
     "rich": [
      0.346,
      0.554,
      0.95
     ]
+   },
+   "SUB2": {
+    "src": "SUB",
+    "cid": 2,
+    "crystals": 4,
+    "tris": 88,
+    "old_tris": 72,
+    "keep_dev_max_m": 3.552713678800501e-15
+   },
+   "RELAY2": {
+    "src": "RELAY",
+    "cid": 3,
+    "crystals": 4,
+    "tris": 56,
+    "old_tris": 48,
+    "keep_dev_max_m": 3.552713678800501e-15
+   },
+   "RES2": {
+    "src": "RES",
+    "cid": 4,
+    "crystals": 4,
+    "tris": 88,
+    "old_tris": 72,
+    "keep_dev_max_m": 3.552713678800501e-15
    }
   },
   "root_lights": [
@@ -15540,21 +15649,22 @@
    }
   ],
   "file": "CRYSTAB.png",
-  "rows": 1769,
+  "rows": 1989,
   "w": 20,
   "planes": 16,
   "d_max": 64.0,
   "s_max": 8.0,
-  "tab_out_max_m": 0.0009249076087129993,
-  "tab_on_max_m": 0.0009249076087129993,
+  "tab_out_max_m": 0.0008235189339362847,
+  "tab_on_max_m": 0.0008235189339362847,
   "band_keep_m": 2.5,
   "lines": [
-   "[CRYS2] 群生: 群れ 80・結晶 1622 本（前 1427 本）・三角形 54144（1 本 33.4・前 25686 = 1 本 18）｜ 段 {'L': 136, 'M': 427, 'S': 1029, 'D': 30} ｜ 型 {'point': 524, 'chisel': 204, 'tabular': 196, 'needle': 245, 'taper': 221, 'broken': 202, 'double': 30} ｜ 太さ ÷ 長さ 大 0.09〜0.17・中 0.11〜0.22・小 0.15〜0.33 ｜ 根の灯の候補（大きさ ≥ 6m）80 群",
-   "[CRYS2-FLOAT] v2 の根元 1592 本: 浮く（埋めた根元の下端が地面より 0.30m 以上上）0 本・真下に支えが無い 0 本・霧の中 5 本 ✅",
-   "[CRYS2-RICH] 中の濃淡（0 淡い 〜 1 濃い・場所で決まる = crystal_gen.richness）: 群生 1622 本 平均 0.42・5 段の本数 [187, 628, 486, 189, 132] ｜ 種類ごと（最小 / 平均 / 最大）cavity_low 0.00 / 0.19 / 0.49・halo_top 0.27 / 0.42 / 0.73・outer_cavity 0.00 / 0.25 / 0.60・rim 0.28 / 0.62 / 1.00・satellite 0.22 / 0.47 / 0.80・shade 0.25 / 0.34 / 0.59",
-   "[CRYS2-BAND] コア 147 本・三角形 4096（前 2646）・型 {'point': 59, 'chisel': 22, 'broken': 22, 'keep': 44} ｜ 前の形のまま 44 本（頂点の違いの最大 0.00000m ✅）｜ 先端を替えた 103 本 = 先端の面のいちばん低い所 床 +2.50m（≥ 2.5m ✅）= 床 +2.5m より下は見えと当たりが同じ面",
+   "[CRYS2] 群生: 群れ 80・結晶 1830 本（前 1427 本）・三角形 61768（1 本 33.8・前 25686 = 1 本 18）｜ 段 {'L': 136, 'M': 507, 'S': 1154, 'D': 33} ｜ 型 {'point': 551, 'chisel': 225, 'taper': 409, 'needle': 224, 'tabular': 240, 'broken': 148, 'double': 33} ｜ 太さ ÷ 長さ 大 0.06〜0.12・中 0.06〜0.13・小 0.08〜0.18 ｜ 根の灯の候補（大きさ ≥ 6m）80 群",
+   "[CRYS2-FLOAT] v2 の根元 1797 本: 浮く（埋めた根元の下端が地面より 0.30m 以上上）0 本・真下に支えが無い 0 本・霧の中 0 本 ✅",
+   "[CRYS2-RICH] 中の濃淡（0 淡い 〜 1 濃い・場所で決まる = crystal_gen.richness）: 群生 1830 本 平均 0.42・5 段の本数 [207, 708, 556, 210, 149] ｜ 種類ごと（最小 / 平均 / 最大）cavity_low 0.00 / 0.19 / 0.49・halo_top 0.27 / 0.42 / 0.73・outer_cavity 0.00 / 0.26 / 0.60・rim 0.28 / 0.62 / 1.00・satellite 0.22 / 0.47 / 0.80・shade 0.25 / 0.34 / 0.59",
+   "[CRYS2-BAND] コア 147 本・三角形 4548（前 2646）・型 {'point': 57, 'chisel': 22, 'broken': 22, 'keep': 46} ｜ 前の形のまま 46 本（頂点の違いの最大 0.00000m ✅）｜ 先端を替えた 101 本 = 先端の面のいちばん低い所 床 +2.50m（≥ 2.5m ✅）= 床 +2.5m より下は見えと当たりが同じ面",
    "[CRYS2-RICH] コア 147 本: 最小 0.35 / 平均 0.55 / 最大 0.95（軸の上 0.95 → 足元の縁 0.30 = crystal_gen.richness_core）",
-   "[CRYS2-TAB] 面の表 1769 行 × 20 画素（16 ビット・CRYSTAB.png）｜ 読み戻した面の式と頂点: 外へ出る量の最大 0.0009m・面からの距離の最大 0.0009m（≤ 0.01m ✅）"
+   "[CRYS2-MARK] 標の結晶 SUB 4 本・RELAY 4 本・RES 4 本・三角形 232 ｜ 形 = 当たりの類のまま（頂点の違いの最大 0.00000m ✅）= 見えと当たりが同じ面",
+   "[CRYS2-TAB] 面の表 1989 行 × 20 画素（16 ビット・CRYSTAB.png）｜ 読み戻した面の式と頂点: 外へ出る量の最大 0.0008m・面からの距離の最大 0.0008m（≤ 0.01m ✅）"
   ]
  }
 }

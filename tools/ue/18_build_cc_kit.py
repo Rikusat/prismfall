@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "L-B-1"
+VER = "L-B-1c"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -82,7 +82,9 @@ def ensure_mpc(emis_k, moss=None, look=None):
                    ("MossVal", float(mo.get("val", 1.0) if mo.get("val") is not None else 1.0)),
                    ("MossMix", 1.0), ("RockTint", 1.0),
                    # 🔴 L-B 段 1: 発光の線の倍率（ビット 32・C++ が書く・切れば 1）/ 床 v2 の水たまりの閾値（ビット 16）
-                   ("LBLineK", 1.0), ("LBPuddleThr", LB_PUDDLE_THR)):
+                   ("LBLineK", 1.0), ("LBPuddleThr", LB_PUDDLE_THR),
+                   # 🔴 L-B 段 1 続き（Ric 2026-11-12 19:09）: 床 v2 の明るさの補い（暗い東の下限への床の寄与を 0 以上へ）・濡れた石の暗さ / 空の層（ビット 8）の尺・高い雲の量・星
+                   ("LBFloorGain", LB_FLOOR_GAIN), ("LBWetDark", LB_FLOOR_WET_DARK), ("LBSkyK", 1.0), ("LBCirrus", 1.0), ("LBStarK", 1.0)):
         q = unreal.CollectionScalarParameter()
         q.set_editor_property("parameter_name", nm)
         q.set_editor_property("default_value", float(dv))
@@ -102,7 +104,7 @@ def ensure_mpc(emis_k, moss=None, look=None):
     vs = [v]
     for nm, val in (("GemSunDir", (math.cos(el_) * math.cos(az_), math.cos(el_) * math.sin(az_), math.sin(el_), 0.0)),
                     ("GemSunCol", (sc_[0] / mx_, sc_[1] / mx_, sc_[2] / mx_, 1.0)),
-                    ("GemPar", GEM_PAR), ("GemPar2", GEM_PAR2), ("GemLo", GEM_LO), ("GemLo2", GEM_LO2)):
+                    ("GemPar", GEM_PAR), ("GemPar2", GEM_PAR2), ("GemLo", GEM_LO), ("GemLo2", GEM_LO2), ("GemLo3", GEM_LO3)):
         q = unreal.CollectionVectorParameter()
         q.set_editor_property("parameter_name", nm)
         q.set_editor_property("default_value", unreal.LinearColor(float(val[0]), float(val[1]), float(val[2]), float(val[3])))
@@ -565,6 +567,157 @@ def make_asset_mat(name, texs, am, mpc, la):
     return m
 
 
+# ================================================================ L-B 段 1 続き: 大気（ビット 4）= 雲の層 v2 / 空の層（ビット 8）
+#   🔴 Ric 2026-11-12 19:09（docs/80 §13.11）: 霧が柱の根元に届いていない（霧の面 −14.05m = 橋脚の下端 −14m のすぐ下 → 切り口と基部〔ハローの柱の基部の上端 = −9.7m〕が見える）。
+#      → 雲の層を 3 枚に重ね、上面を −9.3 / −8.7 / −8.1m へ上げる（走れる面のいちばん低い所 = 闘技場の床 −5.9m の 2.2m 下で止める）。
+#      下の 1 枚 = ほぼ不透明（基部と切り口を隠す）/ 上の 2 枚 = 切れ間のある雲（切れ間から下の層が見える = 平らな 1 枚の線に見えない）。奥行きの溶けは 6m → 2.2 / 1.8 / 1.5m
+#      （浅い角度 6° で見て、面の下 0.25m より深い所は隠れる）。高さの霧の帯（C++・第 2 層）が柱を下へ向かって霞ませる。
+LB_MIST_LAYERS = [   # z m・不透明度（下限・上限）・切れ間（雑音の閾値・立ち上がり = ≤ 0 で切れ間なし）・奥行きの溶け m・雑音の周期 m × 2・流れの倍率・雑音のずらし m・明るさ
+    {"z": -9.3, "op": (0.94, 1.00), "cut": -1.0, "k": 1.0, "fade": 2.2, "per": (60.0, 18.0), "v": 1.0, "off": 0.0, "gain": 0.88},
+    {"z": -8.7, "op": (0.60, 0.92), "cut": 0.46, "k": 6.0, "fade": 1.8, "per": (46.0, 14.0), "v": 1.6, "off": 310.0, "gain": 1.00},
+    {"z": -8.1, "op": (0.40, 0.75), "cut": 0.54, "k": 6.0, "fade": 1.5, "per": (34.0, 11.0), "v": 2.3, "off": 730.0, "gain": 1.10},
+]
+
+
+def make_mist_lb_mat(name, c, mist, lay):
+    """雲の層 v2 の 1 枚（半透明・無灯火・両面）: 流れる雑音 2 層 → 色（暗い側 ↔ 明るい側）・不透明度 = (下限〜上限) × 切れ間 × 円の縁 × 奥行きの溶け"""
+    m, path = _new_mat(name)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    r_m = float(mist.get("r", 232.0))
+    fade_r = float(mist.get("fade_r", 8.0))
+    sp = mist.get("speed") or [0.006, 0.0045]
+    wp = _ex(m, unreal.MaterialExpressionWorldPosition, -2400, 0)
+    t = _ex(m, unreal.MaterialExpressionTime, -2400, 300)
+
+    def noise_layer(period_m, vx, vy, y, off):
+        drift = _mul(m, t, _k3(m, (vx * M2CM, vy * M2CM, 0.0), -2200, y + 80), -2000, y)
+        pos = _add(m, _add(m, wp, _k3(m, (off * M2CM, 0.37 * off * M2CM, 0.0), -2200, y + 160), -2000, y + 120), drift, -1800, y)
+        n_ = _ex(m, unreal.MaterialExpressionNoise, -1600, y, scale=1.0 / (period_m * M2CM), quality=2, levels=3, output_min=0.0, output_max=1.0,
+                 noise_function=unreal.NoiseFunction.NOISEFUNCTION_GRADIENT_TEX, turbulence=False, level_scale=2.2)
+        _link(pos, n_, "")
+        return n_
+    v_ = float(lay["v"])
+    n1 = noise_layer(lay["per"][0], sp[0] * v_, sp[1] * v_, 0, lay["off"])
+    n2 = noise_layer(lay["per"][1], -sp[1] * v_, sp[0] * v_, 400, 1.7 * lay["off"])
+    n_raw = _add(m, _mul(m, n1, _k1(m, 0.65, -1400, 60), -1300, 0), _mul(m, n2, _k1(m, 0.35, -1400, 460), -1300, 400), -1100, 200)
+    nn = _un(m, unreal.MaterialExpressionSaturate, _mul(m, _op(m, unreal.MaterialExpressionSubtract, n_raw, _k1(m, 0.30, -1100, 300), -1000, 220),
+                                                        _k1(m, 2.5, -1000, 300), -900, 220), -800, 220)
+    dark = c.get("emis") or [0.56, 0.51, 0.74]
+    light = c.get("base") or [0.92, 0.90, 0.97]
+    g_ = float(lay["gain"])
+    col = _lerp(m, _k3(m, [g_ * v for v in dark], -1000, -200), _k3(m, [g_ * v for v in light], -1000, -100), nn, -700, -100)
+    _out(col, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    op = _add(m, _k1(m, lay["op"][0], -1000, 500), _mul(m, nn, _k1(m, lay["op"][1] - lay["op"][0], -1000, 580), -900, 540), -800, 520)
+    if lay["cut"] > 0.0:
+        cover = _un(m, unreal.MaterialExpressionSaturate, _mul(m, _op(m, unreal.MaterialExpressionSubtract, n_raw, _k1(m, lay["cut"], -1100, 660), -1000, 640),
+                                                               _k1(m, lay["k"], -1000, 700), -900, 660), -800, 660)
+        op = _mul(m, op, cover, -700, 600)
+    dist = _op(m, unreal.MaterialExpressionDistance, wp, _k3(m, (0.0, 0.0, float(lay["z"]) * M2CM), -2200, 900), -2000, 800)
+    edge = _un(m, unreal.MaterialExpressionSaturate, _mul(m, _op(m, unreal.MaterialExpressionSubtract, _k1(m, r_m * M2CM, -1900, 900), dist, -1800, 860),
+                                                          _k1(m, 1.0 / (fade_r * M2CM), -1800, 960), -1700, 900), -1600, 900)
+    op2 = _mul(m, op, edge, -500, 600)
+    df = _ex(m, unreal.MaterialExpressionDepthFade, -300, 600, fade_distance_default=float(lay["fade"]) * M2CM)
+    _link(op2, df, "")
+    _out(df, unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return m
+
+
+LB_SKY_HLSL = r"""
+struct FSky
+{
+    float h2(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+    float vn(float2 p)
+    {
+        float2 i = floor(p); float2 f = frac(p); f = f * f * (3.0 - 2.0 * f);
+        return lerp(lerp(h2(i), h2(i + float2(1, 0)), f.x), lerp(h2(i + float2(0, 1)), h2(i + float2(1, 1)), f.x), f.y);
+    }
+    float fbm(float2 p)
+    {
+        float a = 0.5; float s = 0.0;
+        for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 17.3; a *= 0.5; }
+        return s / 0.9375;
+    }
+};
+FSky S;
+float3 d = normalize(Pw - CamP);
+float z = d.z;
+float su = saturate(dot(d, normalize(SunD)));
+float3 C = float3(0.0, 0.0, 0.0);
+float A = 0.0;
+if (z > 0.0)
+{
+    // 星（天頂と東 = 太陽から遠い側）
+    float3 q = d * 230.0;
+    float3 ci = floor(q);
+    float3 cf = frac(q) - 0.5;
+    float h = frac(sin(dot(ci, float3(127.1, 311.7, 74.7))) * 43758.5453);
+    float hb = frac(h * 917.3);
+    float st = step(0.9962, h) * saturate(1.0 - length(cf) / (0.16 + 0.22 * hb));
+    float a0 = saturate(st * (0.4 + 1.6 * hb) * saturate((z - 0.10) / 0.35) * saturate(1.0 - 1.5 * su) * StarK);
+    C = float3(0.86, 0.88, 1.0) * 3.0 * a0;
+    A = a0;
+    // 太陽の暈
+    float a1 = saturate(0.30 * pow(su, 28.0) + 0.10 * pow(su, 5.0));
+    C = C * (1.0 - a1) + float3(1.9, 1.20, 0.86) * a1;
+    A = A * (1.0 - a1) + a1;
+    // 高い雲（筋 = 1 方向へ伸びた雑音・地平へ向かって詰まる）
+    float2 p = d.xy / (z + 0.10);
+    float2 pr = float2(p.x * 0.80 + p.y * 0.60, -p.x * 0.60 + p.y * 0.80);
+    float f = S.fbm(float2(pr.x * 0.30, pr.y * 1.45) + Tm * float2(0.0020, 0.0006));
+    float f2 = S.fbm(float2(pr.x * 0.9, pr.y * 4.2) + 31.7);
+    float cov = smoothstep(0.60 - 0.12 * Cir, 0.84 - 0.06 * Cir, f + 0.22 * (f2 - 0.5));
+    float a2 = cov * smoothstep(0.02, 0.16, z) * (1.0 - 0.6 * smoothstep(0.70, 0.95, z)) * 0.62 * saturate(Cir);
+    float3 cc = lerp(float3(0.50, 0.44, 0.74), float3(1.50, 0.95, 0.82), pow(su, 2.5)) * (0.80 + 0.45 * f2);
+    cc += float3(1.5, 1.0, 0.8) * (pow(su, 10.0) * (1.0 - cov));
+    C = C * (1.0 - a2) + cc * a2;
+    A = A * (1.0 - a2) + a2;
+    // 霞の筋（地平のすぐ上の水平の帯）
+    float2 dn = d.xy / max(length(d.xy), 1e-4);
+    float hz = lerp(S.fbm(float2(dn.x * 3.0, z * 42.0) + 7.7), S.fbm(float2(dn.y * 3.0 + 13.0, z * 42.0) + 3.1), dn.x * dn.x);
+    float a3 = smoothstep(0.50, 0.78, hz) * smoothstep(0.0, 0.015, z) * (1.0 - smoothstep(0.09, 0.20, z)) * 0.40 * saturate(Cir);
+    float3 hc = lerp(float3(0.64, 0.55, 0.84), float3(1.55, 1.02, 0.84), pow(su, 2.0));
+    C = C * (1.0 - a3) + hc * a3;
+    A = A * (1.0 - a3) + a3;
+}
+return float4(C / max(A, 1e-3) * K, A);
+"""
+
+
+def make_lb_sky_mat(name, mpc):
+    """L-B ビット 8（空の層）: 半透明・無灯火・両面の球の内側に、星・太陽の暈・高い雲の筋・霞の筋を描く（空そのもの = SkyAtmosphere は変えない）"""
+    m, path = _new_mat(name)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    try_props(m, [("use_translucency_vertex_fog", False), ("apply_cloud_fogging", False)], name)
+    cu = _ex(m, unreal.MaterialExpressionCustom, -900, 0)
+    cu.set_editor_property("code", LB_SKY_HLSL)
+    cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
+    cu.set_editor_property("description", "LBSky")
+    wires = [("Pw", _ex(m, unreal.MaterialExpressionWorldPosition, -1500, 0)), ("CamP", _ex(m, unreal.MaterialExpressionCameraPositionWS, -1500, 80)),
+             ("SunD", _ex(m, unreal.MaterialExpressionSkyAtmosphereLightDirection, -1500, 160, light_index=0)),
+             ("Tm", _ex(m, unreal.MaterialExpressionTime, -1500, 240)),
+             ("K", _mpc_s(m, mpc, "LBSkyK", -1500, 320)), ("Cir", _mpc_s(m, mpc, "LBCirrus", -1500, 400)), ("StarK", _mpc_s(m, mpc, "LBStarK", -1500, 480))]
+    ins = []
+    for nm, _e in wires:
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", nm)
+        ins.append(ci)
+    cu.set_editor_property("inputs", ins)
+    for nm, e in wires:
+        if not mel.connect_material_expressions(e, "", cu, nm):
+            raise RuntimeError(f"🔴 空の層の材 {name}: 入力 {nm} がつながらない")
+    _out(_mask(m, cu, -500, -40, rr=True, gg=True, bb=True), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    _out(_mask(m, cu, -500, 80, aa=True), unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return m
+
+
 def _slot_tags(js, kind, src, extra):
     bit = int(js["slot_kinds"][kind]["bit"])
     grp = js["slot_kinds"][kind].get("tag") or (js["classes"].get(src) or {}).get("tag", "CC_KIT_BOARD")
@@ -957,7 +1110,8 @@ LB_FLOOR_JOINT_M = 0.018
 LB_FLOOR_VAL = 0.06                    # 敷石ごとの明暗 ±
 LB_FLOOR_ROUGH_DRY = (0.35, 0.50)
 LB_FLOOR_ROUGH_WET = (0.10, 0.20)
-LB_FLOOR_WET_DARK = 0.80               # 濡れた石は暗い
+LB_FLOOR_WET_DARK = 0.86               # 濡れた石は暗い（🔴 段 1 続き: 0.80 → 0.86 + 全体 × LB_FLOOR_GAIN = 暗い東の下限への床の寄与 −1.0 を 0 以上へ・値は MPC = xgear.LBParam WetDark / FloorGain）
+LB_FLOOR_GAIN = 1.20                  # 🔴 h2・h3: 床の寄与（光と影の組 → + 床 v2）= 1.05 −0.8 / 1.10 −0.4 / 1.15 −0.1 / 1.20 +0.3・0.0 = 0 以上になる最小
 LB_FLOOR_JOINT_DARK = 0.55
 LB_PUDDLE_THR = 0.5884                 # 雑音の 70 百分位 = 面積の 30%（盤面 ±230m の 40 万点で数えた・幅 ±0.04 の滑らかな縁）
 LB_FLOOR_HLSL = r"""
@@ -990,6 +1144,13 @@ return float4(h, joint, pud, 0.0);
 """
 
 
+def _mpc_s(m, mpc, pname, x, y):
+    cp = _ex(m, unreal.MaterialExpressionCollectionParameter, x, y)
+    cp.set_editor_property("collection", mpc)
+    cp.set_editor_property("parameter_name", pname)
+    return cp
+
+
 def make_lb_floor_mat(name, c, mpc):
     """L-B 床 v2（ビット 16）: 極座標の敷石・敷石ごとの明暗・水たまり 3 割・目地の溝"""
     m, path = _new_mat(name)
@@ -1017,9 +1178,9 @@ def make_lb_floor_mat(name, c, mpc):
     pud = _mask(m, cu, -1200, 80, bb=True)
     dry_j = _mul(m, joint, _un(m, unreal.MaterialExpressionOneMinus, pud, -1060, 60), -940, 20)        # 目地（水たまりの外だけ）
     val = _add(m, _k1(m, 1.0 - LB_FLOOR_VAL, -1060, -200), _mul(m, h, _k1(m, 2.0 * LB_FLOOR_VAL, -1060, -140), -940, -160), -820, -180)
-    val = _mul(m, val, _lerp(m, _k1(m, 1.0, -940, -80), _k1(m, LB_FLOOR_WET_DARK, -940, -40), pud, -820, -60), -700, -140)
+    val = _mul(m, val, _lerp(m, _k1(m, 1.0, -940, -80), _mpc_s(m, mpc, "LBWetDark", -940, -40), pud, -820, -60), -700, -140)
     val = _mul(m, val, _lerp(m, _k1(m, 1.0, -820, 20), _k1(m, LB_FLOOR_JOINT_DARK, -820, 60), dry_j, -700, 20), -580, -80)
-    _out(_mul(m, _k3(m, base, -700, -300), val, -440, -220), unreal.MaterialProperty.MP_BASE_COLOR)
+    _out(_mul(m, _mul(m, _k3(m, base, -700, -300), val, -440, -220), _mpc_s(m, mpc, "LBFloorGain", -440, -320), -300, -260), unreal.MaterialProperty.MP_BASE_COLOR)
     rd = _lerp(m, _k1(m, LB_FLOOR_ROUGH_DRY[0], -1060, 200), _k1(m, LB_FLOOR_ROUGH_DRY[1], -1060, 240), h, -940, 200)
     rw = _lerp(m, _k1(m, LB_FLOOR_ROUGH_WET[0], -1060, 300), _k1(m, LB_FLOOR_ROUGH_WET[1], -1060, 340), h, -940, 300)
     rr = _lerp(m, _lerp(m, rd, rw, pud, -820, 240), _k1(m, 0.70, -820, 320), dry_j, -700, 260)
@@ -1055,8 +1216,10 @@ GEM_PAR2 = (1.3, 1.0, 1.0, 1.0)       # 尺（上限）/ 割れ目（⑦）入 /
 #    上限（rich 1）= 試作 v2 そのまま（濃い紫・内部の層がはっきり）/ 下限（rich 0）= 試作の「明暗のある環境を抜いた」見え（淡いラベンダー・内部が柔らかい）を材の値で:
 #      中の濃さ（吸収の倍率）・層のコントラスト（中から見える環境の明暗をどれだけ通すか = 0 で一様な薄紫へ）・彩度・乳白の倍率 / 表の反射の明暗・きらめきの強さ。
 #    🔴 環境（G.env）は全部の結晶で同じ（変えない）。下限は「中がかすんで環境の明暗が通らない結晶」= 材の値。値は実行時に C++ が書く（XGearTuning::LB::CC::Gem*Lo・xgear.LBParam）
-GEM_LO = (0.60, 0.08, 0.90, 1.30)     # 下限の 中の濃さ / 層のコントラスト / 彩度 / 乳白の倍率
+GEM_LO = (0.60, 0.08, 1.30, 1.30)     # 下限の 中の濃さ / 層のコントラスト / 彩度 / 乳白の倍率
 GEM_LO2 = (0.40, 0.50, -1.0, 0.77)    # 下限の 表の反射の明暗 / きらめきの強さ / 濃淡の強制（−1 = 表の値・0〜1 = 全部の結晶をその値に = 上限と下限を並べる框）/ 下限の尺 ÷ 上限の尺
+# 🔴 段 1 続き: 中の散乱（通った長さに比例して色の光が乗る = 暗い画素 20% → 5〜15% へ・暗い東の下限への結晶の寄与を 0 以上へ）/ きらめきの面の傾きの広がり（rad）/ きらめきの芯の幅（度）
+GEM_LO3 = (0.10, 0.24, 1.7, 0.0)
 GEM_BASE = (0.020, 0.015, 0.035)
 LB_ROOT_MAX = 28
 LB_ROOT_CD = 45.0        # 根の灯（大きさ 8m の群れ・カンデラ）= 3m 先の床で 5 lx（太陽の水平面 15 lx の +0.4 段）。× (大きさ ÷ 8)²
@@ -1120,6 +1283,7 @@ float kSat = lerp(Lo.z, 1.0, rich);
 float kMilk = lerp(Lo.w, 1.0, rich);
 float kGloss = lerp(Lo2.x, 1.0, rich);
 float kGlit = lerp(Lo2.y, 1.0, rich);
+float kScat = Lo3.x;
 float3 FlatC = float3(0.62, 0.52, 0.80);
 float pw = length(fwidth(Rel));
 float zl = dot(Rel, ax) / s;
@@ -1170,9 +1334,9 @@ if (Par.y > 0.5 && kEnv > 0.5)
     float r3 = G.h3(cell + 41.3);
     float3 t1 = normalize(cross(n0, ax) + 1e-6);
     float3 t2 = cross(n0, t1);
-    float3 nm = normalize(Nf + 0.24 * (r1 * t1 + r2 * t2));
+    float3 nm = normalize(Nf + Lo3.y * (r1 * t1 + r2 * t2));
     float cm = saturate(-dot(V, nm));
-    float q = acos(clamp(dot(V + 2.0 * cm * nm, sd), -1.0, 1.0)) * 57.29578 / 1.7;
+    float q = acos(clamp(dot(V + 2.0 * cm * nm, sd), -1.0, 1.0)) * 57.29578 / max(Lo3.z, 0.2);
     col += sc * (60.0 * kGlit * exp(-q * q) * step(0.2, r3));
     col += sc * (9.0 * kGlit * pow(saturate(dot(Nf, normalize(sd - V))), 900.0) * step(0.02, wgt));
 }
@@ -1208,6 +1372,7 @@ for (int b = 0; b < 4; b++)
         tt = clamp(tt, 0.0, 200.0);
         float3 Pn = Pc + tt * T;
         float tn = tt / s;
+        acc += thr * lerp(FlatC, tn3, 0.5 + 0.5 * kLayer) * (kScat * (1.0 - exp(-0.55 * tn)));
         thr *= exp(-Absorb * tn);
         float b_ = dot(T, ax);
         float d_ = dot(T, Pc);
@@ -1245,7 +1410,7 @@ for (int b = 0; b < 4; b++)
         float cosi = saturate(dot(T, nrm));
         if (i18.z > 0.5 && jj == np - 1)
         {
-            acc += thr * tn3 * (0.75 * 0.55);
+            acc += thr * lerp(FlatC * 0.80, tn3 * (0.75 * 0.55), kLayer);      // 根元（埋めた端）= 下限では淡い（濃い青の帯が出ていた）
             alive = 0.0;
         }
         else
@@ -1285,7 +1450,7 @@ for (int b = 0; b < 4; b++)
         }
     }
 }
-acc += thr * tn3 * (0.3 * alive);
+acc += thr * lerp(FlatC * 0.60, tn3 * 0.3, kLayer) * alive;
 float3 outc = col + acc;
 outc = lerp(float3(1.0, 1.0, 1.0) * dot(outc, float3(0.2126, 0.7152, 0.0722)), outc, kSat);
 if (Cfg.w > 0.0)
@@ -1378,6 +1543,12 @@ def make_gem_mat(name, c, mpc, tab, cid, states=None, core=None):
         hh = float(co.get("h", 76.0))
         # Cfg = (吸収の土台, 芯の光の柱の太さ m, 床の高さ m, 柱の倍率) / Heart.x = 山の高さ m
         cfg = (GEM_ABS_BASE[1], CORE_HEART_R_K * hh, float(co.get("z", -5.9)), CORE_HEART)
+    elif cid >= 2:
+        e_ = c.get("emis") or [0.6, 0.5, 1.0]
+        mx_ = max(e_) or 1.0
+        tint = _k3(m, [v / mx_ for v in e_], -2600, 900)
+        hh = 1.0
+        cfg = (GEM_ABS_BASE[0], 1.0, 0.0, 0.0)
     else:
         tint = _crys_col(m, -2600, 900)
         hh = 1.0
@@ -1390,7 +1561,7 @@ def make_gem_mat(name, c, mpc, tab, cid, states=None, core=None):
              ("SunDir", _mpc_vec(m, mpc, "GemSunDir", -1300, 560)), ("SunCol", _mpc_vec(m, mpc, "GemSunCol", -1300, 640)),
              ("Tint", tint),
              ("Par", _mpc_vec(m, mpc, "GemPar", -1300, 720)), ("Par2", _mpc_vec(m, mpc, "GemPar2", -1300, 800)),
-             ("Lo", _mpc_vec(m, mpc, "GemLo", -1300, 1040)), ("Lo2", _mpc_vec(m, mpc, "GemLo2", -1300, 1120)),
+             ("Lo", _mpc_vec(m, mpc, "GemLo", -1300, 1040)), ("Lo2", _mpc_vec(m, mpc, "GemLo2", -1300, 1120)), ("Lo3", _mpc_vec(m, mpc, "GemLo3", -1300, 1200)),
              ("Cfg", _ex(m, unreal.MaterialExpressionConstant4Vector, -1300, 880, constant=unreal.LinearColor(cfg[0], cfg[1], cfg[2], cfg[3]))),
              ("Heart", _ex(m, unreal.MaterialExpressionConstant4Vector, -1300, 960, constant=unreal.LinearColor(hh, 0.0, 0.0, 0.0)))]
     ins = []
@@ -1685,7 +1856,8 @@ def build_one(js_path):
                                f"{'✅ 写像 = (x, −y, z)' if ok else '🔴 軸が合わない'}")
             assert ok, "🔴 glTF → UE の軸の写像が想定と違う"
             continue
-        if cls in ("CRYSTAL", "CORE", "CRYSTAL2", "CORE2"):
+        is_gem2 = bool(c.get("crystal2_of"))
+        if cls in ("CRYSTAL", "CORE") or is_gem2:
             # 🔴 C-2N-C: 材が頂点の色（根元 → 先端の段）を読む = 取り込みで色が落ちたら全部の結晶が先端の明るさで光る（黙って違う絵）→ 確かめて止める
             sms_ = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
             hv = None
@@ -1694,9 +1866,9 @@ def build_one(js_path):
                     hv = bool(getattr(sms_, fn)(m))
             unreal.log_warning(f"[CC-KIT] 頂点の色: {cls} = {'在る ✅' if hv else ('🔴 無い' if hv is False else '確かめる口が無い（StaticMeshEditorSubsystem.has_vertex_colors）')}")
             assert hv is True, f"🔴 {cls} の頂点の色を確かめられない / 取り込まれていない（材の段が効かない）= 確かめられないことも合格にしない（docs/56 類型 D）"
-        if cls in ("CRYSTAL", "CORE", "CRYSTAL2", "CORE2") and int(c.get("uvs") or 0) > 0:
+        if (cls in ("CRYSTAL", "CORE") or is_gem2) and int(c.get("uvs") or 0) > 0:
             _uv_setup(m, cls, 2)      # 🔴 C-2N-G: 芯の軸（TEXCOORD_0 / 1）が取り込まれていること（L-B: v2 = (O − 頂点) と表の行）
-        if cls in ("CRYSTAL2", "CORE2"):
+        if is_gem2:
             assert int(c.get("uvs") or 0) > 0 and gem_tab is not None, f"🔴 {cls}: 面の表か頂点の座標の組が無い（結晶 v2 の材が解けない）"
         if cls == "CRYSTAL":
             mat = make_crystal_mat(f"M_CCK_{name}_{cls}", c, mpc)                       # look 0 = C-2N-C の見え（前）
@@ -1709,6 +1881,8 @@ def build_one(js_path):
             mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, 0)
         elif cls == "CORE2":
             mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, 1, js.get("states") or {}, js.get("core") or {})
+        elif is_gem2:
+            mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, int(c.get("crystal2_cid") or 2))      # 標の結晶 = 類の発光の色
         else:
             mat = make_mat(f"M_CCK_{name}_{cls}", c, mpc, line=(cls in LB_LINE))
         # L-A（docs/80 §7）: 類の材の写し（xgear.LA 4 = 床 / 8 = 材で C++ が差し替える）
@@ -1740,9 +1914,13 @@ def build_one(js_path):
             # 🔴 C-2N-G: 結晶の見せ方の既定（xgear.CCCrystalLook −1 = このタグ = 1 = (a) 不透明のまま偽装）。三角形ソートは C++ が look 2 / 4 で入れる
             tags.append(unreal.Name("CCK_CRYSTALLOOK_%d" % CRYSTAL_LOOK_DEFAULT))
             try_props(smc, [("sort_triangles", False)], cls)
-        if cls in ("CRYSTAL2", "CORE2"):
+        if c.get("crystal2_of"):
             # 🔴 L-B 段 1: 結晶 v2 の見え（xgear.LB のビット 64 / xgear.CCCrystalLook 5 のとき C++ が出し、前の類の見えを隠す。当たりは前の類のまま）
             tags.append(unreal.Name("CCK_CRYS2"))
+            if cls == "CRYSTAL2":
+                tags.append(unreal.Name("CCK_CRYS2_CLUSTER"))      # 群生 = 影を落とすかを C++ が配る（xgear.LBParam GemShadow）
+        if c.get("crystal2_src"):
+            tags.append(unreal.Name("CCK_CRYS2SRC"))               # 標の元の類 = 結晶 v2 を出す間は見えを隠す
         if c["walk"]:
             tags.append(unreal.Name("XG_DECK"))
         if c["tag"].startswith("CC_SCN_"):
@@ -1833,6 +2011,51 @@ def build_one(js_path):
             a.set_editor_property("tags", [unreal.Name("CC_KIT"), unreal.Name("CCK_LB_CORELIGHT")])
             n_core += 1
     rep["lb_lights"] = [n_root, n_core]
+    # ---- 🔴 L-B 段 1 続き: 雲の層 v2（ビット 4）= 霧の面のメッシュを 3 枚重ねる（既定 = 隠す・C++ が xgear.LB のビット 4 で出し、前の霧の面〔−14.05m〕を隠す）
+    n_mistlb = 0
+    mist_src = None
+    for a0 in eas.get_all_level_actors():
+        if isinstance(a0, unreal.StaticMeshActor) and any(str(t) == "CCK_SLOT_MIST" for t in a0.tags):
+            mist_src = a0
+            break
+    if mist_src is not None and js.get("mist"):
+        sm0 = mist_src.static_mesh_component.static_mesh
+        z0 = float(js["mist"].get("z", -14.05))
+        c_m = (js.get("mat_only") or {}).get("MIST") or {}
+        for k, lay in enumerate(LB_MIST_LAYERS):
+            mm = make_mist_lb_mat(f"M_CCK_{name}_MISTLB_{k}", c_m, js["mist"], lay)
+            a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, (lay["z"] - z0) * M2CM), unreal.Rotator(0, 0, 0))
+            a.set_actor_label(f"{PFX}LBMIST_{k}")
+            smc = a.static_mesh_component
+            smc.set_static_mesh(sm0)
+            smc.set_mobility(unreal.ComponentMobility.MOVABLE)
+            smc.set_material(0, mm)
+            try_props(smc, [("cast_shadow", False), ("affect_distance_field_lighting", False), ("translucency_sort_priority", k + 1)], "LBMIST")
+            a.set_actor_enable_collision(False)
+            a.set_actor_hidden_in_game(True)
+            a.set_editor_property("tags", [unreal.Name("CC_KIT"), unreal.Name("CCK_LB_MIST"), unreal.Name("CCK_LBMISTZ_%d" % int(round(lay["z"] * 100.0)))])
+            n_mistlb += 1
+    rep["lb_mist"] = n_mistlb
+    # ---- 空の層（ビット 8）= 半径 30km の球の内側（既定 = 隠す）
+    n_skylb = 0
+    sph = eal.load_asset("/Engine/BasicShapes/Sphere")
+    if sph is not None:
+        sk = make_lb_sky_mat(f"M_CCK_{name}_SKYLB", mpc)
+        a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+        a.set_actor_label(f"{PFX}LBSKY")
+        a.set_actor_scale3d(unreal.Vector(60000.0, 60000.0, 60000.0))
+        smc = a.static_mesh_component
+        smc.set_static_mesh(sph)
+        smc.set_mobility(unreal.ComponentMobility.MOVABLE)
+        smc.set_material(0, sk)
+        try_props(smc, [("cast_shadow", False), ("affect_distance_field_lighting", False), ("translucency_sort_priority", -100)], "LBSKY")
+        a.set_actor_enable_collision(False)
+        a.set_actor_hidden_in_game(True)
+        a.set_editor_property("tags", [unreal.Name("CC_KIT"), unreal.Name("CCK_LB_SKY")])
+        n_skylb = 1
+    rep["lb_sky"] = n_skylb
+    unreal.log_warning(f"[CC-KIT] L-B の大気と空: 雲の層 v2 {n_mistlb} 枚（上面 {' / '.join('%.1f' % l['z'] for l in LB_MIST_LAYERS)} m・既定 = 隠す）・空の層の球 {n_skylb}（半径 30km・既定 = 隠す）"
+                       + ("" if n_mistlb == len(LB_MIST_LAYERS) else " 🔴 霧の面のアクタ（CCK_SLOT_MIST）が見つからない = 雲の層 v2 を置けなかった"))
     unreal.log_warning(f"[CC-KIT] L-B の灯: 結晶の根 {n_root} 個（候補 {len((js.get('crystal2') or {}).get('root_lights') or [])} 群・上限 {LB_ROOT_MAX}）・コアの染める灯 {n_core} 個（既定 = 消灯・影なし）")
     unreal.log_warning(f"[CC-KIT] 柵の箱 {rep['fences']}（外環の背の高い箱 {sum(1 for f in js['fences'] if f.get('outer'))} に印）+ 腰壁の箱 {rep['fence_waist']}（既定 = 当たり無効・ビット 512 で有効）")
 

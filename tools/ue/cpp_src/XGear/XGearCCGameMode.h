@@ -138,6 +138,15 @@ private:
 	int32 LastLAGenMats = -1;                        // L-A: xgear.LA / LAParam の世代（変わったら材を配り直す）
 	int32 LastLBGenMats = -1;                        // L-B: xgear.LB / LBParam の世代（変わったら材と見えを配り直す）
 	float BuiltSunContact = -1.f;                    // L-B ビット 2: 太陽の接地の陰の建てた値
+	// 🔴 L-B ビット 4（大気）/ 8（空の層）: 18 が置いた雲の層 v2（CCK_LB_MIST）・前の霧の面（CCK_SLOT_MIST）・空の層の球（CCK_LB_SKY）
+	bool bLBAtmosCached = false;
+	TArray<TWeakObjectPtr<AActor>> LBMistActors;
+	TArray<float> LBMistBuiltZ;
+	TWeakObjectPtr<AActor> LBMistOrig, LBSkyActor;
+	FString LastLBAtmosKey = TEXT("<init>");
+	float BuiltSecondFall = -1.f, BuiltSecondOffset = 0.f;
+	int32 BuiltShaftOn = -1;
+	float BuiltShaftScale = 0.f;
 	TMap<TObjectPtr<class ULightComponent>, float> LBLightBuilt;   // L-B の灯（根・コア）の建てた強さ
 	void ApplyLBRender();                            // L-B ビット 2: VSM・距離場の陰のコンソール変数を毎フレーム確かめる（框の A/B のコマンドが書き換えても戻す）
 	// 🔴 L-B 段 1: 結晶の見せ方の有効値（xgear.CCCrystalLook を明示 = その値 / 既定 −1 = L-B の結晶のビットが入なら 5 = v2・切なら 18 が焼いたタグ = 1 = (a)）
