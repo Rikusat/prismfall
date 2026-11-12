@@ -28,7 +28,7 @@ def main():
     a = ap.parse_args()
     shots = sorted(glob.glob(os.path.join(a.dir, "shot_*_t*.png")))
     log = open(os.path.join(a.dir, "XGear5.log"), encoding="utf-8", errors="replace").read()
-    seq = [(float(m.group(1)), int(m.group(2))) for m in re.finditer(r"\[LA-SEQ\] 実秒 ([0-9.]+)（起動から）→ xgear\.LA (-?\d+)", log)]
+    seq = [(float(m.group(1)), int(m.group(2))) for m in re.finditer(r"\[LB-SEQ\] 実秒 ([0-9.]+)（起動から）→ xgear\.LB (-?\d+)", log)]
     if not seq:
         raise SystemExit("🔴 [LB-SEQ] の行が無い = 交互に切り替わっていない")
 

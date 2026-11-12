@@ -863,7 +863,7 @@ float dl = length(max(qq, 0.0)) + min(max(qq.x, qq.y), 0.0) - LoopRC;
 float eo = abs(abs(dl) - (LoopW * 0.5 - 0.5));
 float ec = min(abs(ap.x - (ChordW * 0.5 - 0.5)), abs(ap.y - (ChordW * 0.5 - 0.5)));
 float e = (abs(dl) <= LoopW * 0.5) ? eo : min(eo, ec);
-float pool = exp(-e / PoolM);
+float pool = exp(-e / PoolM) * step(0.5, Nw.z);      // 上を向く面だけ（走路の側面の全面が光った = pf1 の枚）
 return float4(det, joint, pool, 0.0);
 """
 
@@ -937,7 +937,7 @@ return float4(det, joint, pool, 0.0);
         cu.set_editor_property("description", "LBTrack")
         wires = [("Pw", ex(unreal.MaterialExpressionWorldPosition, -1700, 0)), ("CellM", k1(2.4, -1700, 80)), ("JointM", k1(0.02, -1700, 140)),
                  ("LoopA", k1(LOOP_A, -1700, 200)), ("LoopRC", k1(LOOP_RC, -1700, 260)), ("LoopW", k1(LOOP_W, -1700, 320)), ("ChordW", k1(CHORD_W, -1700, 380)),
-                 ("PoolM", k1(0.9, -1700, 440))]
+                 ("PoolM", k1(0.6, -1700, 440)), ("Nw", ex(unreal.MaterialExpressionVertexNormalWS, -1700, 500))]
         ins = []
         for nm, _e in wires:
             ci = unreal.CustomInput()
@@ -958,8 +958,8 @@ return float4(det, joint, pool, 0.0);
         rr = op(unreal.MaterialExpressionAdd, k1(rough, -820, 380), op(unreal.MaterialExpressionMultiply, op(unreal.MaterialExpressionMultiply, det, k1(0.14, -1000, 420), -900, 440), kf, -820, 440), -700, 400)
         mel.connect_material_property(lerp(rr, k1(0.6, -700, 480), jk, -600, 440), "", unreal.MaterialProperty.MP_ROUGHNESS)
         mel.connect_material_property(k1(metal, -600, 560), "", unreal.MaterialProperty.MP_METALLIC)
-        # 光の溜まり = 縁の発光の線の色 × 量 × 0.20 × exp(−距離 ÷ 0.9m)
-        em = op(unreal.MaterialExpressionMultiply, op(unreal.MaterialExpressionMultiply, k3([0.20 * v for v in PURPLE], -820, 640), pool, -700, 660), kp, -600, 680)
+        # 光の溜まり = 縁の発光の線の色 × 量 × 0.06 × exp(−距離 ÷ 0.6m)・上を向く面だけ（pf1: 0.20・全面では側面が紫の帯になった）
+        em = op(unreal.MaterialExpressionMultiply, op(unreal.MaterialExpressionMultiply, k3([0.06 * v for v in PURPLE], -820, 640), pool, -700, 660), kp, -600, 680)
         mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
         try:
             m.set_editor_property("used_with_nanite", True)
