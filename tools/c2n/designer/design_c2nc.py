@@ -336,7 +336,7 @@ def crys(B, kind, x, y, z, n, h_lo, h_hi, spread, seed, tilt=28.0, rock=None, sy
         roots = []
 
         def build(mm, rng=rng, roots=roots):
-            t_, desc = CG.cluster(mm, 0.0, 0.0, z, size, rng, opening=opening, density=density, tilt_max=tilt, roots=roots, reach=reach)
+            t_, desc = CG.cluster(mm, 0.0, 0.0, z, size, rng, opening=opening, density=density, tilt_max=tilt, roots=roots, reach=reach, kind=kind)   # L-B: kind = 結晶 v2 の濃淡の規則が読む
             return t_, desc
         t_, desc = CG.mirrored_place(B._mesh("CRYSTAL"), build, sx * x, sy * y, sx_mirror=False, sy_mirror=mirror_y)   # 🔴 C-2N-G: 置く物の文脈（dup）なら PXD へ
         top[0] = max(top[0], t_)
@@ -384,7 +384,7 @@ def rim_crys(B, R, n, offset, h, n_per, seed, z=0.0, skip_axes=(), sym="xy"):
             roots = []
 
             def build(mm, rng2=rng2, roots=roots, reach_r=reach_r):
-                return CG.cluster(mm, 0.0, 0.0, z, hh, rng2, opening=1.25, density=max(0.6, min(1.6, npk / 6.0)), roots=roots, reach=reach_r)
+                return CG.cluster(mm, 0.0, 0.0, z, hh, rng2, opening=1.25, density=max(0.6, min(1.6, npk / 6.0)), roots=roots, reach=reach_r, kind="rim")
             t_, desc = CG.mirrored_place(B._mesh("CRYSTAL"), build, x, y)
             B.crys_shapes.append({"kind": "rim", "x": x, "y": y, "z": z, "seed": s_eff, "mirror_y": False, "desc": desc,
                                   "roots": [(x + px, y + py, r0) for px, py, r0 in roots]})

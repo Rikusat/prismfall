@@ -12,11 +12,12 @@
   材は 18 が作る（材の表 = 描く値 = 発注の言葉 = UE の値）。ここは形とテクスチャだけ。
 """
 import glob
+import hashlib
 import os
 
 import unreal
 
-VER = "C-2N-D"
+VER = "L-B-1"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 SRC = os.path.join(REPO, "assets", "ai_processed", "cc_kit")
 RAW = os.path.join(REPO, "assets", "ai_models", "core_conquest")
@@ -55,11 +56,67 @@ if miss:
     raise SystemExit("20_import_cc_kit: conform の欠け %d 件" % len(miss))
 unreal.log_warning(f"[CC-KITASSET] 原本 {len(raw_keys)} 体 = conform 済み {len(src_keys)} 体 ✅（{', '.join(src_keys)}）")
 
-rows, bad = [], 0
+SHA_TAG = "XGSrcSha"
+
+
+def _sha(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for b in iter(lambda: fh.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def _verify(dst, sha):
+    """取り込み済みの資産が「この原本の取り込み」か = メッシュに焼いた原本の sha256 が一致し、メッシュとテクスチャ 3 種（設定つき）を実際に読めること。
+       戻り = (合っているか, 理由)。🔴 存在や日時で判定しない（docs/52 §3 省略の三条件 ①②）"""
+    if not eal.does_directory_exist(dst):
+        return False, "取り込み先が無い"
+    found = eal.list_assets(dst, recursive=True) or []
+    meshes = [a for a in found if eal.find_asset_data(a).asset_class_path.asset_name == "StaticMesh"]
+    if not meshes:
+        return False, "StaticMesh が無い"
+    mesh = eal.load_asset(meshes[0])
+    if mesh is None:
+        return False, "StaticMesh を読めない"
+    got = eal.get_metadata_tag(mesh, SHA_TAG)
+    if got != sha:
+        return False, ("原本の sha256 の印が無い（この版より前の取り込み / 途中で落ちた取り込み）" if not got else f"原本が変わった（印 {got[:12]}… → 今 {sha[:12]}…）")
+    if not mesh.get_editor_property("nanite_settings").get_editor_property("enabled"):
+        return False, "Nanite が切れている"
+    slots = {}
+    for a in found:
+        ad = eal.find_asset_data(a)
+        if ad.asset_class_path.asset_name != "Texture2D":
+            continue
+        t = eal.load_asset(a)
+        slot = classify(str(ad.asset_name))
+        if t is None or not slot:
+            continue
+        if int(t.get_editor_property("max_texture_size")) != TEX_MAX:
+            return False, f"テクスチャ {ad.asset_name} の最大が {TEX_MAX} でない"
+        slots[slot] = True
+    if not all(s_ in slots for s_ in ("Color", "ORM", "Normal")):
+        return False, "テクスチャ 3 種がそろわない"
+    return True, f"原本の sha256 一致（{sha[:12]}…）・メッシュとテクスチャ 3 種を読んで検査 OK"
+
+
+rows, bad, n_skip = [], 0, 0
 for key in src_keys:
     glb = os.path.join(SRC, key + "_ai.glb")
     dst = f"{DST_ROOT}/{key}"
-    # 入力が変わったときだけこの工程は走る（xgear_cache = 内容ハッシュ）= 走ったら毎回作り直す（古い取り込みを残さない）
+    # 🔴 L-B 段 1: 資産ごとの省略（docs/52 §3 の三条件 = ① 原本の内容ハッシュ ② 成果物を読んで検査 ③ 理由を印字）。
+    #    前は「入力が 1 つでも変わったら 40 体を全部消して入れ直す」= 4096² × 3 枚 × 40 体を 1 つのエディタで読み続け、メモリが尽きて落ちた
+    #    （2026-11-12・D3D12 の CreateHeap 失敗 = Out of video memory・11 体を足した回）。変わった資産だけ入れ直し、1 体ごとにメモリを返す
+    sha = _sha(glb)
+    ok_, why_ = _verify(dst, sha)
+    if ok_:
+        unreal.log_warning(f"[CC-KITASSET] SKIP {key} — {why_}")
+        rows.append(key)
+        n_skip += 1
+        unreal.SystemLibrary.collect_garbage()
+        continue
+    unreal.log_warning(f"[CC-KITASSET] 取り込む {key} — 理由: {why_}")
     if eal.does_directory_exist(dst):
         eal.delete_directory(dst)
     task = unreal.AssetImportTask()
@@ -103,17 +160,22 @@ for key in src_keys:
             changed = True
         if changed:
             eal.save_loaded_asset(t)
-    eal.save_loaded_asset(mesh)
     bb = mesh.get_bounding_box()
     ext = (bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z)
     tris = sms.get_number_triangles(mesh, 0) if hasattr(sms, "get_number_triangles") else -1
     ok = all(s in texs for s in ("Color", "ORM", "Normal"))
     bad += 0 if ok else 1
+    # 🔴 原本の sha256 の印は、検査を通った最後に焼く（途中で落ちた取り込みには印が無い = 次の回に入れ直す）
+    if ok:
+        eal.set_metadata_tag(mesh, SHA_TAG, sha)
+    eal.save_loaded_asset(mesh)
     unreal.log_warning(f"[CC-KITASSET] {key}: メッシュ {meshes[0].split('/')[-1]}・tris {tris}・Nanite 入・バウンズ X {ext[0]:.1f} × Y {ext[1]:.1f} × Z {ext[2]:.1f} cm"
                        f"（底 Z {bb.min.z:.2f}）・テクスチャ {', '.join('%s=%s' % kv for kv in sorted(texs.items()))}（最大 {TEX_MAX}）{' ✅' if ok else ' 🔴 3 種そろわない'}")
     rows.append(key)
+    mesh = None
+    unreal.SystemLibrary.collect_garbage()      # 1 体ごとにメモリを返す（テクスチャの元データを抱えたままにしない）
 if bad:
     unreal.log_error(f"=== 20_import_cc_kit {VER} 🔴 {bad} 件 ｜ {len(rows)} / {len(src_keys)} 体 ===")
     raise SystemExit("20_import_cc_kit: 🔴 %d 件" % bad)
 # ready は「正常終了」の行で完走を確かめる（rc=0 だけでは通さない = v141 の実障害）
-unreal.log_warning(f"=== 20_import_cc_kit {VER} END（正常終了・{len(rows)} / {len(src_keys)} 体・テクスチャ最大 {TEX_MAX}）===")
+unreal.log_warning(f"=== 20_import_cc_kit {VER} END（正常終了・{len(rows)} / {len(src_keys)} 体・うち省略 {n_skip} 体 / 取り込み {len(rows) - n_skip} 体・テクスチャ最大 {TEX_MAX}）===")

@@ -32,6 +32,34 @@ def _cross(a, b):
 
 TIP_STATS = {"n": 0, "lengthened": 0, "gain": 0.0}     # 先端の規則が実際に変えた数（[C2NC-TIP]・設計の make() の頭で 0 に戻す）
 
+# ================================================================ L-B 段 1: 結晶 v2 の「中の濃淡」（Ric 2026-11-12・docs/82 §5.2b）
+#   濃淡 = 0（下限 = 淡いラベンダー・内部が柔らかい）〜 1（上限 = 濃い紫・内部の層がはっきり）。材（18 の GEM_HLSL）がこの値から 中の濃さ・層のコントラスト・彩度 を決める。
+#   🔴 乱数でなく場所で決まる（同じ場所 = 同じ濃淡）。どこに濃い物を置くか（設計）:
+#     外周の群生（rim）= 濃い: 遠くから明るい空と雲海を背に見る物 = 濃い紫の影絵 + 照りで、盤面の縁取りと奥行きの手がかりになる
+#     門の頭（rim_gate）= やや濃い / 衛星（satellite）= 中 / ハローの上・遮蔽の岩の上（halo_top・shade = 遊ぶ面の目の高さ）= 中（コアとチーム色と張り合わない・近くで層が読める）
+#     空洞（cavity_low・outer_cavity = 低く陰になる所）= 淡い: 暗がりで自ら光って見える（暗い所を黒く沈めない）
+#     西（太陽の側・x < 0）ほど濃く、東（暗い側）ほど淡い（± RICH_WEST）: 西は逆光と照りで濃さが映える / 東は淡く明るい結晶が暗い側の下限を支える。
+#       🔴 青と赤の写し（y の鏡）では変わらない（x だけで決まる = 陣営の公平）
+#     群れの中: 大 = +・中 = 0・小 = −・転がる両頭 = −−（足元の淡い小さな結晶から、濃い大きな結晶が立つ）
+#     コアの山: 軸の上（中心）= 最も濃く層がはっきり（盤面の焦点・状態の色が最も深く出る）→ 足元の縁へ淡く（柔らかく光る裾）
+RICH_KIND = {"rim": 0.70, "rim_gate": 0.62, "satellite": 0.55, "halo_top": 0.50, "pylon_crown": 0.50, "shade": 0.42, "outer_cavity": 0.34, "cavity_low": 0.28}
+RICH_KIND_DEFAULT = 0.50
+RICH_WEST = 0.28          # 西ほど濃く: + RICH_WEST × clamp(−x ÷ RICH_X_REF, −1, 1)
+RICH_X_REF = 230.0        # 外周の群生の半径（m）
+RICH_TIER = {"L": 0.14, "M": 0.0, "S": -0.14, "D": -0.22, "C": 0.0}
+RICH_CORE = (0.95, 0.30)  # コア: 軸の上 → 足元の縁
+
+
+def richness(kind, x, tier):
+    """群生の結晶 1 本の濃淡 0〜1（種類・群れの置き場の x・群れの中の段で決まる）"""
+    v = RICH_KIND.get(kind, RICH_KIND_DEFAULT) + RICH_WEST * max(-1.0, min(1.0, -x / RICH_X_REF)) + RICH_TIER.get(tier, 0.0)
+    return max(0.0, min(1.0, v))
+
+
+def richness_core(d_frac):
+    """コアの結晶 1 本の濃淡 0〜1（d_frac = 軸からの水平の距離 ÷ 足元の半径）"""
+    return max(0.0, min(1.0, RICH_CORE[0] + (RICH_CORE[1] - RICH_CORE[0]) * max(0.0, min(1.0, d_frac))))
+
 
 def axis_from(tilt_deg, yaw_deg):
     """軸 = 鉛直から tilt° 傾け、yaw°（盤面の向き = x 東 = 0・反時計回り）の向きへ倒す"""
@@ -95,6 +123,13 @@ def crystal(m, base, axis, length, r0, rng, taper=None, tip=None, irregular=0.22
     uv_lo = [uv_of(v, -bury) for v in lo]
     uv_hi = [uv_of(v, lb) for v in hi]
     uv_ap = uv_of(apex, length)
+    # 🔴 L-B 段 1（結晶 v2）: 結晶 1 本ごとの記録（柱の下の輪・上の輪・先端・軸・長さ・太さ）= crystal_gen2 が同じ置き場・同じ軸・同じ柱の面から v2 の形を作る。
+    #    形・乱数の引き方・三角形は変えない（記録を足すだけ = 前の glb はバイト一致）。k = このメッシュの中の何本目か / cl = 何個目の群れか
+    rec_ = getattr(m, "REC", None)
+    if rec_ is None:
+        rec_ = m.REC = []
+    rec_.append({"lo": lo, "hi": hi, "apex": apex, "ax": ax, "a0": a0, "bury": bury, "L": length, "r0": r0, "sym": bool(symmetric),
+                 "cl": getattr(m, "REC_CL", 0), "k": len(rec_)})
     for k in range(sides):
         k2 = (k + 1) % sides
         m.tri_flat(lo[k], lo[k2], hi[k2], cols=(c_lo, c_lo, c_hi), uvs=(uv_lo[k], uv_lo[k2], uv_hi[k2]))      # = quad_flat(lo[k], lo[k2], hi[k2], hi[k]) の 2 枚
@@ -137,7 +172,20 @@ def _mirror_extra(cl, uv, sx, sy):
     return cl2, uv2
 
 
-def cluster(m, x, y, z, size, rng, opening=1.0, density=1.0, tilt_max=None, roots=None, reach=None):
+def _rec_xf(r, fp, fa, cl):
+    """記録 1 本を写す（fp = 点の写像 / fa = 軸の写像）。k・長さ・太さは同じ = 鏡映の対は同じ種から同じ v2 の形になる（陣営の公平）"""
+    return {"lo": [fp(p) for p in r["lo"]], "hi": [fp(p) for p in r["hi"]], "apex": fp(r["apex"]), "ax": fa(r["ax"]), "a0": fp(r["a0"]),
+            "bury": r["bury"], "L": r["L"], "r0": r["r0"], "sym": r["sym"], "cl": cl, "k": r["k"]}
+
+
+def _rec_sink(m):
+    rec = getattr(m, "REC", None)
+    if rec is None:
+        rec = m.REC = []
+    return rec
+
+
+def cluster(m, x, y, z, size, rng, opening=1.0, density=1.0, tilt_max=None, roots=None, reach=None, kind=None):
     """結晶の群れ 1 つ（種 = rng）。size = 最も高い結晶の長さ m。戻り = (頂の z, 群れの記述子)
        記述子 = 群れの形の数（同じ形の繰り返しを数える計器が読む）"""
     tm = 1.0 if tilt_max is None else tilt_max / 28.0       # 旧の tilt_max（既定 28°）との比 = 外への開き
@@ -146,6 +194,13 @@ def cluster(m, x, y, z, size, rng, opening=1.0, density=1.0, tilt_max=None, root
     kd = 1.0 if reach is None else min(1.0, reach / (0.44 * size))
     parts = []
     top = z
+    m.REC_CL = getattr(m, "REC_CL", -1) + 1      # L-B 段 1: 記録の群れの番号（このメッシュの中の何個目か）
+    # 🔴 L-B 段 1（結晶 v2）: 群れの記録（置き場・大きさ・種 = 乱数を引く前の状態・根元の広がりの上限）= crystal_gen2 が同じ置き場・同じ大きさで群れを 0 から組む
+    recc_ = getattr(m, "RECC", None)
+    if recc_ is None:
+        recc_ = m.RECC = []
+    recc_.append({"x": x, "y": y, "z": z, "size": size, "seed": int(rng.s), "opening": opening, "density": density, "tilt_max": tilt_max, "reach": reach,
+                  "sx": 1.0, "sy": 1.0, "kind": kind})      # kind = 群れの種類（設計の crys の kind・縁 = "rim"）= 濃淡の規則（richness）が読む
 
     def put(d, a, L, r0, tilt, yaw_jit):
         nonlocal top
@@ -238,6 +293,13 @@ def mountain(m, x, y, z, r_foot, height, rng, foot_clear=1.2):
             cl2, uv2 = _mirror_extra(cl, uv, 1.0, -1.0)
             m.tri_flat((c_[0], 2 * y - c_[1], c_[2]), (b_[0], 2 * y - b_[1], b_[2]), (a_[0], 2 * y - a_[1], a_[2]),
                        cols=(cl2[2], cl2[1], cl2[0]) if cl2 else None, uvs=(uv2[2], uv2[1], uv2[0]) if uv2 else None)
+    # L-B 段 1: 記録（中心の 1 本 = そのまま 1 つ / ほか = そのまま + y の鏡映）
+    m.REC_CORE = {"x": x, "y": y, "r_foot": r_foot}      # コアの軸と足元の半径 = 濃淡の規則（richness_core）が読む
+    sink = _rec_sink(m)
+    for i_, r_ in enumerate(getattr(tmp, "REC", [])):
+        sink.append(_rec_xf(r_, lambda p: p, lambda a: a, 0))
+        if i_ > 0:
+            sink.append(_rec_xf(r_, lambda p: (p[0], 2 * y - p[1], p[2]), lambda a: (a[0], -a[1], a[2]), 0))
     return top
 
 
@@ -256,4 +318,17 @@ def mirrored_place(m, build_local, x0, y0, sx_mirror=False, sy_mirror=False):
             m.tri_flat(c2, b2, a2, cols=(cl[2], cl[1], cl[0]) if cl else None, uvs=(uv[2], uv[1], uv[0]) if uv else None)
         else:
             m.tri_flat(a2, b2, c2, cols=cl, uvs=uv)
+    # L-B 段 1: 記録を置いた先の座標へ写す（群れの番号は置いた先のメッシュで通し）
+    recs = getattr(tmp, "REC", None)
+    if recs:
+        sink = _rec_sink(m)
+        base_cl = getattr(m, "REC_NCL", 0)
+        for r_ in recs:
+            sink.append(_rec_xf(r_, lambda p: (x0 + sx * p[0], y0 + sy * p[1], p[2]), lambda a: (sx * a[0], sy * a[1], a[2]), base_cl + r_["cl"]))
+        m.REC_NCL = base_cl + 1 + max(r_["cl"] for r_ in recs)
+    for rc_ in (getattr(tmp, "RECC", None) or []):
+        sinkc = getattr(m, "RECC", None)
+        if sinkc is None:
+            sinkc = m.RECC = []
+        sinkc.append(dict(rc_, x=x0 + sx * rc_["x"], y=y0 + sy * rc_["y"], sx=sx * rc_["sx"], sy=sy * rc_["sy"]))
     return res

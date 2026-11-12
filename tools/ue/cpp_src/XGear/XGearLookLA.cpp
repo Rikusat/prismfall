@@ -1,5 +1,6 @@
 // XGearLookLA.cpp — 🔴 L-A（docs/80 の一斉適用・部品ごとに xgear.LA のビットで切れる）。説明は XGearLookLA.h
 #include "XGearLookLA.h"
+#include "XGearLookLB.h"          // L-B ビット 32: ブルームの閾値と強さ（芯に合わせる）
 
 #include "XGearCCGameMode.h"
 #include "XGearF1GameMode.h"
@@ -146,6 +147,14 @@ void XGearLookLA::ApplyCameraPP(FPostProcessSettings& S, UWorld* W)
 		S.bOverride_BloomIntensity = true; S.BloomIntensity = P(TEXT("Bloom"), LA::CC::BloomIntensity);
 		S.bOverride_BloomThreshold = true; S.BloomThreshold = P(TEXT("BloomTh"), LA::CC::BloomThreshold);
 		S.bOverride_BloomSizeScale = true; S.BloomSizeScale = P(TEXT("BloomSize"), LA::CC::BloomSizeScale);
+		// 🔴 L-B ビット 32（発光 = 芯と減衰）: ブルームの閾値・強さを芯に合わせる（−1 = L-A の値のまま）
+		if (XGearLookLB::On(XGearLookLB::Emis))
+		{
+			const float BT = XGearLookLB::P(TEXT("BloomTh"), XGearTuning::LB::CC::BloomThreshold);
+			const float BI = XGearLookLB::P(TEXT("Bloom"), XGearTuning::LB::CC::BloomIntensity);
+			if (BT >= 0.f) { S.BloomThreshold = BT; }
+			if (BI >= 0.f) { S.BloomIntensity = BI; }
+		}
 		const float T5 = LA::CC::Bloom5Tint, T6 = LA::CC::Bloom6Tint;
 		S.bOverride_Bloom5Tint = true;     S.Bloom5Tint = FLinearColor(T5, T5, T5);
 		S.bOverride_Bloom6Tint = true;     S.Bloom6Tint = FLinearColor(T6, T6, T6);

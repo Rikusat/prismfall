@@ -2736,6 +2736,50 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float StreakAlpha      = 0.45f;
 		}
 	}
+	// ════════════════════════════════════════════════════════════════════════════
+	// 🔴 L-B（docs/82 = X-GEAR 全体の描画と質感の再設計）段 1 = 盤面 B。部品ごとに xgear.LB のビット
+	//   （1 光の釣り合い / 2 影 / 4 大気 / 8 空の層 / 16 床 v2 / 32 発光 / 64 結晶 v2）。切る = L-B の前の見え（xgear.LB 0 = C-2N-G）。
+	//   値は段 1 の中で「決め方の規則」（docs/82 §4.3）に従って測って決めた物。振る = xgear.LBParam "名前=値"。
+	// ════════════════════════════════════════════════════════════════════════════
+	namespace LB
+	{
+		constexpr int32 DefaultBits = 1 + 2 + 16 + 32 + 64;   // = 115。🔴 段 1 の途中（大気 4・空の層 8 は未実装）。暗い東の下限 37 を割っている = REPORT_LB_1 §0 S-1（Ric の判定待ち）
+		namespace CC
+		{
+			// ── ビット 1 光の釣り合い（🔴 Ric 2026-11-12・docs/80 §13.9 = LB0_2_light_sweep.jpg の左から 2 列目）。太陽の色は今の色のまま（変えない）
+			constexpr float SunLux           = 40.f;
+			constexpr float SkyLight         = 1.6f;
+			constexpr float ExposureEV       = -0.75f;
+			// ── ビット 2 影: 距離場の陰（盤面の類の形を距離場の照明へ + r.DistanceFieldAO 1）+ VSM（r.Shadow.Virtual.Enable 1）+ 太陽の接地の陰
+			constexpr float ContactShadow    = 0.02f;
+			// ── ビット 16 床 v2: 水たまりの閾値（面積 3 割 = 18 の LB_PUDDLE_THR と同じ値）
+			constexpr float PuddleThr        = 0.5884f;
+			// ── ビット 32 発光: 線・輪・印の芯の倍率 / ブルームの閾値（−1 = L-A の値のまま）/ コアの染める灯の倍率
+			constexpr float LineK            = 2.5f;
+			constexpr float BloomThreshold   = -1.f;
+			constexpr float BloomIntensity   = -1.f;
+			constexpr float CoreLightK       = 1.f;
+			// ── ビット 64 結晶の根の灯の倍率
+			constexpr float RootLightK       = 1.f;
+			// ── ビット 64 結晶 v2（docs/82 §5.3）。材（18 の GEM_HLSL）が MPC の GemPar / GemPar2 から読む
+			constexpr float GemGain          = 1.3f;    // 解いた色の尺（上限の結晶・× EmisK）
+			constexpr float GemGainLo        = 0.77f;   // 下限の結晶の尺 ÷ 上限の尺（下限の明るさを試作の「環境を抜いた」枚に合わせる）
+			constexpr float GemBounce        = 4.f;     // 全反射の折り返しの上限（④）
+			constexpr float GemGlitter       = 1.f;     // 微小な面のきらめき（⑨）
+			constexpr float GemEnv           = 1.f;     // 結晶に映る明暗のある環境（③）。0 = 一様な薄紫（対照）
+			constexpr float GemVeil          = 1.f;     // 内部の割れ目（⑦）
+			constexpr float GemSurf          = 1.f;     // 横筋と面取り（⑧）
+			constexpr float GemCore          = 1.f;     // 芯の光（⑥）の倍率
+			// 🔴 中の濃淡（Ric 2026-11-12）: 結晶ごとの値 0〜1（場所で決まる = crystal_gen.richness）の下限（0）の材の値。上限（1）= 全部 1 = 試作 v2 そのまま。
+			//   下限 = 試作の「明暗のある環境を抜いた」見えを、環境を変えずに材の値で再現する（値は同じ盤面の光で上限と下限を並べた框で、試作の 2 枚の数に照らして決めた）
+			constexpr float GemDensLo        = 0.60f;   // 中の濃さ（吸収の倍率）
+			constexpr float GemLayerLo       = 0.08f;   // 層のコントラスト（中から見える環境の明暗をどれだけ通すか）
+			constexpr float GemSatLo         = 0.90f;   // 彩度
+			constexpr float GemMilkLo        = 1.30f;   // 乳白の倍率（内部の柔らかさ）
+			constexpr float GemGlossLo       = 0.40f;   // 表の反射の明暗
+			constexpr float GemGlitLo        = 0.50f;   // きらめき（⑨）の強さ（残す = Ric）
+		}
+	}
 }
 
 // 🔴 v73 / docs/62 §3「冠持ち（CROWNBEARER）」の CFG（全数値は控えめから）

@@ -56,6 +56,7 @@ def load_design(path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     B = mod.build()
+    B._design_mod = mod      # L-B 段 1: 設計の地面の道具（_ground_index）を結晶 v2 の浮きの検査が使う
     # 口の向き（周回の道を作る）: 設計の SPOKES（直接か、土台の design_default を通して）
     B._spokes = getattr(mod, "SPOKES", None) or getattr(getattr(mod, "D", None), "SPOKES", None)
     # 確認部屋の HUD に出す盤面の名前（param board_label）。設計が BOARD_LABEL を持てばそれ
@@ -78,7 +79,8 @@ def digest(design_path, layout_path=None):
              # 🔴 C-2N-D: 置く物の解き方・資産の寸法（conform 済みの glb）も入力 = 資産を差し替えたら必ず建て直す（docs/52 §3 省略の三条件①）
              os.path.join(KIT, "cc_slots.py"), os.path.join(KIT, "cc_proc.py"), os.path.join(REPO, "tools", "cc_kit_intake.py"),
              os.path.join(KIT, "cc_beams.py"),     # 🔴 C-2N-F: 梁の並べ方の規則も入力
-             os.path.join(KIT, "crystal_gen.py")]  # 🔴 C-2N-G: 結晶の生成器も入力（C-2N-C から抜けていた = 変えても建て直されなかった穴・docs/52 §3 ①）
+             os.path.join(KIT, "crystal_gen.py"),  # 🔴 C-2N-G: 結晶の生成器も入力（C-2N-C から抜けていた = 変えても建て直されなかった穴・docs/52 §3 ①）
+             os.path.join(KIT, "crystal_gen2.py")]  # 🔴 L-B 段 1: 結晶 v2 の形と面の表も入力
     cdir = os.path.join(REPO, "assets", "ai_processed", "cc_kit")
     if os.path.isdir(cdir):
         files += sorted(os.path.join(cdir, f) for f in os.listdir(cdir) if f.lower().endswith(".glb"))
@@ -492,6 +494,9 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     # 🔴 C-2N-E: 柵の箱（当たり）を先に作り（走れる面のラスタから = 前と同じ箱）、見えの形を類へ足してから書き出す
     fz, n_loop = fences(B)
     fence_counts = add_fence_visuals(B, fz)
+    # 🔴 L-B 段 1（結晶 v2）: 前の類（CRYSTAL・CORE = そのまま・当たりも前のまま）の記録から v2 の見えの類（CRYSTAL2・CORE2）と面の式の表（CRYSTAB.png）を作る
+    import crystal_gen2 as C2
+    crys2 = C2.build_all(B, gen_dir)
     man = B.export(gen_dir)
     walk_cls = sorted({d["mat"] for d in B.decks if d["walk"]})
     mats = (B.look or {}).get("mats", {})
@@ -510,7 +515,7 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
                       "collide": collide, "walk": c in walk_cls and not src,
                       # 🔴 C-2N-F: 霧の面は半透明 = Nanite にしない（Nanite は半透明の材を描かない）
                       # 🔴 C-2N-G: 結晶（群生・コア・仮の形の結晶）も Nanite にしない = 半透明の案 (b) と不透明の案 (a) を同じ描画の道で比べる（三角形 3.4 万 = 軽い）
-                      "nanite": not (collide or c == "MARKER" or mc in ("MIST", "CRYSTAL", "CORE")),
+                      "nanite": not (collide or c == "MARKER" or mc in ("MIST", "CRYSTAL", "CORE", "CRYSTAL2", "CORE2")),
                       "shadow": mc not in NO_SHADOW, "tag": GROUPS.get(tag_cls, "CC_KIT_BOARD"), "tris": g["tris"],
                       "file": os.path.basename(g["path"]), "uvs": int(g.get("uvs") or 0)}
         if src:
@@ -521,6 +526,13 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
             classes[c]["render"] = False
         elif collide and owned.get(c, 0):
             print("[CC-KIT] 🔴 当たりの類 %s の三角形 %d のうち %d だけが置く物 = 仮の形と類の見えが重なる（設計を直す）" % (c, g["tris"], owned[c]))
+    # 🔴 L-B 段 1: 結晶 v2 の類 = 見えだけ（当たり無し）・群れと影は元の類と同じ・材の表の値も元の類（色の元）
+    for c2_, v2_ in (crys2.get("classes") or {}).items():
+        if c2_ in classes:
+            src2 = v2_["src"]
+            m2_ = mats.get(src2, {})
+            classes[c2_].update({"base": m2_.get("base"), "rough": m2_.get("rough"), "metal": m2_.get("metal"), "emis": m2_.get("emis"), "ek": m2_.get("ek"),
+                                 "collide": False, "walk": False, "nanite": False, "shadow": True, "tag": GROUPS.get(src2, "CC_KIT_BOARD"), "crystal2_of": src2})
     # 🔴 C-2N-E: 見えの仮の形の元の類に本体が無い類（GUNMETAL・縁の岩を全部 PX へ出した ROCK）= 材だけ作る
     mat_only = {}
     for c_, v_ in classes.items():
@@ -583,7 +595,9 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
           "mist": getattr(B, "mist", None),
           "instances": [{k_: (round(v_, 5) if isinstance(v_, float) else v_) for k_, v_ in i.items()} for i in inst],
           "assets": {k: {kk: vv for kk, vv in a.items() if kk in ("group", "file", "L", "T", "H", "tris", "sha")} for k, a in A.items()},
-          "asset_mats": amats, "slot_report": srep}
+          "asset_mats": amats, "slot_report": srep,
+          # 🔴 L-B 段 1: 結晶 v2（類・面の表・根の灯の候補・検査の行）
+          "crystal2": crys2}
     io.open(out_json, "w", encoding="utf-8", newline="\n").write(json.dumps(js, ensure_ascii=False, indent=1) + "\n")
     print("[CC-KIT] 柵の見え（箱は前のまま）: 外環 %d 枚 %.0fm（既定 ON）・ほかの縁 %d 枚 %.0fm（既定 OFF = 見えない当たりのまま）"
           % (fence_counts["n"]["fence_outer"], fence_counts["len"]["fence_outer"], fence_counts["n"]["fence_inner"], fence_counts["len"]["fence_inner"]))
@@ -634,6 +648,7 @@ def main():
             try:
                 old = json.load(open(out_json, encoding="utf-8"))
                 files_ok = all(os.path.exists(os.path.join(old["gen_dir"], v["file"])) for v in old["classes"].values())
+                files_ok = files_ok and bool(old.get("crystal2")) and os.path.exists(os.path.join(old["gen_dir"], old["crystal2"]["file"]))   # L-B 段 1: 面の表
                 if old.get("input_digest") == dg and files_ok:
                     print("[CC-KIT] SKIP — 設計・道具・配置ファイルの内容ハッシュが生成物の記録と一致し、glb %d 個が揃っている（%s…）"
                           % (len(old["classes"]), dg[:12]))

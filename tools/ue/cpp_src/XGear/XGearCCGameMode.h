@@ -136,6 +136,14 @@ private:
 	FString LastKitMark = TEXT("<init>");   // xgear.CCKitMark（類を印の材へ）
 	int32 LastMarkState = -999, LastKitSDF = -999;   // xgear.CCMarkState / CCKitSDF
 	int32 LastLAGenMats = -1;                        // L-A: xgear.LA / LAParam の世代（変わったら材を配り直す）
+	int32 LastLBGenMats = -1;                        // L-B: xgear.LB / LBParam の世代（変わったら材と見えを配り直す）
+	float BuiltSunContact = -1.f;                    // L-B ビット 2: 太陽の接地の陰の建てた値
+	TMap<TObjectPtr<class ULightComponent>, float> LBLightBuilt;   // L-B の灯（根・コア）の建てた強さ
+	void ApplyLBRender();                            // L-B ビット 2: VSM・距離場の陰のコンソール変数を毎フレーム確かめる（框の A/B のコマンドが書き換えても戻す）
+	// 🔴 L-B 段 1: 結晶の見せ方の有効値（xgear.CCCrystalLook を明示 = その値 / 既定 −1 = L-B の結晶のビットが入なら 5 = v2・切なら 18 が焼いたタグ = 1 = (a)）
+	int32 CrystalLookEff() const;
+	mutable int32 CrystalLookDefTag = -2;            // 18 が焼いたタグ CCK_CRYSTALLOOK_n（−2 = まだ読んでいない）
+	UPROPERTY(Transient) TMap<TObjectPtr<UMaterialInterface>, TObjectPtr<class UMaterialInstanceDynamic>> GemMIDs;   // CORE2 の状態（State・PulseHold）
 	float LastCoreScale = -999.f;                    // L-A §0: xgear.CCCoreScale（測る口）
 	int32 LastKitGeom = -999;                        // L-A §3: xgear.CCKitGeom（ジオメトリ表示の枚）
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<class UMaterialInstanceDynamic>> GeomMIDs;
