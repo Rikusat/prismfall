@@ -54,7 +54,7 @@ KINDS = {   # 置く物の種類 → (xgear.CCKitAsset のビット, 元の類, 
     "s2_drum": (1048576, "ROCK", True, LB_HALO),
 }
 # 段 2 が置き換える段 1 の見え（当たりは残る）: 類（アクタ）と、置く物の種類（資産のインスタンス）
-X_CLASSES = {"WALL": LB_TOUCH, "PXA_FENCE_OUTER_WALL": LB_TOUCH, "PXA_FENCE_OUTER_GUNMETAL": LB_TOUCH,
+X_CLASSES = {"WATER": 4, "WALL": LB_TOUCH, "PXA_FENCE_OUTER_WALL": LB_TOUCH, "PXA_FENCE_OUTER_GUNMETAL": LB_TOUCH,
              "PX_COVER_COVER": LB_TOUCH, "PX_COVER_GUNMETAL": LB_TOUCH, "PX_COVER_GLOW_W": LB_TOUCH}
 X_KINDS = {"halo_pier": LB_STRUCT}
 

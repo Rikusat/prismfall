@@ -3,6 +3,10 @@
 
 #include "XGearTuning.h"
 #include "HAL/IConsoleManager.h"
+#include "XGearLookLA.h"
+#include "Engine/World.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 
 static int32 GXGearLB = -1;
 static FAutoConsoleVariableRef CVarXGearLB(TEXT("xgear.LB"), GXGearLB,
@@ -53,6 +57,67 @@ int32 XGearLookLB::Poll()
 }
 
 int32 XGearLookLB::Generation() { return GGen; }
+
+// 🔴 段 3 の前半（PRISMFALL = F-2）: 走路の材（10_build_f2 の M_F2_TrackV102）が MPC_XGearLook の LBFloor / LBPool を読む。
+//    値はモード別（XGearTuning::LB::PF）。xgear.LB のビット 16（床）/ 32（発光）で切れる（0 = 前の単色の材と同じ画）。確認部屋も同じ世界 = 同じ値。TITLE には掛けない。
+//    交互の撮影（前後を同じランで）: xgear.LBSeq "0:-1" = xgear.LBSeqSec 秒ごとに xgear.LB を並びの値へ（L-A の xgear.LASeq と同じ作法）
+static FString GXGearLBSeq;
+static FAutoConsoleVariableRef CVarXGearLBSeq(TEXT("xgear.LBSeq"), GXGearLBSeq, TEXT("L-B: xgear.LB を並びの値へ順に切り替える（例 \"0:-1\"）= 同じランの前後の撮影"));
+static float GXGearLBSeqSec = 3.f;
+static FAutoConsoleVariableRef CVarXGearLBSeqSec(TEXT("xgear.LBSeqSec"), GXGearLBSeqSec, TEXT("L-B: xgear.LBSeq の 1 段の秒"));
+static float GXGearLBSeqStart = 0.f;
+static FAutoConsoleVariableRef CVarXGearLBSeqStart(TEXT("xgear.LBSeqStart"), GXGearLBSeqStart, TEXT("L-B: xgear.LBSeq を始める実秒（起動から）"));
+
+void XGearLookLB::TickWorld(UWorld* W)
+{
+	if (!W) { return; }
+	static double SeqT0 = -1.0;
+	static int32 SeqIdx = -1;
+	if (!GXGearLBSeq.IsEmpty())
+	{
+		const double NowR = FPlatformTime::Seconds();
+		if (SeqT0 < 0.0) { SeqT0 = NowR; }
+		const double El = NowR - SeqT0 - GXGearLBSeqStart;
+		TArray<FString> Vals;
+		static const TCHAR* SeqDelims[] = { TEXT(":"), TEXT(";"), TEXT(","), TEXT(" ") };
+		GXGearLBSeq.Replace(TEXT("\""), TEXT("")).ParseIntoArray(Vals, SeqDelims, 4, true);
+		if (El >= 0.0 && Vals.Num() > 0)
+		{
+			const int32 Idx = int32(El / FMath::Max(0.25, double(GXGearLBSeqSec)));
+			if (Idx != SeqIdx)
+			{
+				SeqIdx = Idx;
+				GXGearLB = FCString::Atoi(*Vals[Idx % Vals.Num()]);
+				UE_LOG(LogTemp, Warning, TEXT("[LB-SEQ] 実秒 %.2f（起動から）→ xgear.LB %d（段 %d）"), NowR - SeqT0, GXGearLB, Idx);
+			}
+		}
+	}
+	Poll();
+	if (XGearLookLA::Mode(W) != XGearLookLA::EMode::PF) { return; }
+	static TWeakObjectPtr<UMaterialParameterCollection> Mpc;
+	static TWeakObjectPtr<UWorld> LastW;
+	static float LastF = -9.f, LastP = -9.f;
+	static bool bMissLogged = false;
+	const float F = On(Floor) ? P(TEXT("PFFloor"), XGearTuning::LB::PF::Floor) : 0.f;
+	const float Pl = On(Emis) ? P(TEXT("PFPool"), XGearTuning::LB::PF::Pool) : 0.f;
+	if (LastW.Get() == W && F == LastF && Pl == LastP) { return; }
+	if (!Mpc.IsValid()) { Mpc = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/Materials/MPC_XGearLook.MPC_XGearLook")); }
+	if (!Mpc.IsValid())
+	{
+		if (!bMissLogged) { bMissLogged = true; UE_LOG(LogTemp, Error, TEXT("[LB-PF] 🔴 MPC_XGearLook が無い = 走路の石の肌理と光の溜まりは効いていない（content の 10 / 16）")); }
+		return;
+	}
+	UMaterialParameterCollectionInstance* I = W->GetParameterCollectionInstance(Mpc.Get());
+	if (!I) { return; }
+	const bool b1 = I->SetScalarParameterValue(FName(TEXT("LBFloor")), F);
+	const bool b2 = I->SetScalarParameterValue(FName(TEXT("LBPool")), Pl);
+	float RF = -1.f, RP = -1.f;
+	I->GetScalarParameterValue(FName(TEXT("LBFloor")), RF);
+	I->GetScalarParameterValue(FName(TEXT("LBPool")), RP);
+	LastW = W; LastF = F; LastP = Pl;
+	UE_LOG(LogTemp, Warning, TEXT("[LB-PF] PRISMFALL（F-2）: xgear.LB %d ｜ 走路の石の肌理 %.2f（読み戻し %.2f）・縁の線の光の溜まり %.2f（読み戻し %.2f）%s ｜ 光の釣り合い・影・大気・空・結晶 v2 は写していない（F-2 は今の暗さのまま・承認済みの結晶の見えは凍結）"),
+	       Bits(), F, RF, Pl, RP, (b1 && b2) ? TEXT("") : TEXT(" ｜ 🔴 MPC に LBFloor / LBPool が無い（10_build_f2 を建て直す）"));
+}
 
 FString XGearLookLB::Describe()
 {

@@ -44,6 +44,7 @@ TIP_STATS = {"n": 0, "lengthened": 0, "gain": 0.0}     # 先端の規則が実�
 #     コアの山: 軸の上（中心）= 最も濃く層がはっきり（盤面の焦点・状態の色が最も深く出る）→ 足元の縁へ淡く（柔らかく光る裾）
 RICH_KIND = {"rim": 0.70, "rim_gate": 0.62, "satellite": 0.55, "halo_top": 0.50, "pylon_crown": 0.50, "shade": 0.42, "outer_cavity": 0.34, "cavity_low": 0.28}
 RICH_KIND_DEFAULT = 0.50
+RICH_SCALE = 0.80         # 🔴 Ric 2026-11-13（docs/80 §13.12）: 全体的に濃度を落とす = 群生の濃淡を一律 × 0.80（いちばん濃い群れ 1.00 → 0.80）
 RICH_WEST = 0.28          # 西ほど濃く: + RICH_WEST × clamp(−x ÷ RICH_X_REF, −1, 1)
 RICH_X_REF = 230.0        # 外周の群生の半径（m）
 RICH_TIER = {"L": 0.14, "M": 0.0, "S": -0.14, "D": -0.22, "C": 0.0}
@@ -53,7 +54,7 @@ RICH_CORE = (0.95, 0.30)  # コア: 軸の上 → 足元の縁
 def richness(kind, x, tier):
     """群生の結晶 1 本の濃淡 0〜1（種類・群れの置き場の x・群れの中の段で決まる）"""
     v = RICH_KIND.get(kind, RICH_KIND_DEFAULT) + RICH_WEST * max(-1.0, min(1.0, -x / RICH_X_REF)) + RICH_TIER.get(tier, 0.0)
-    return max(0.0, min(1.0, v))
+    return RICH_SCALE * max(0.0, min(1.0, v))
 
 
 def richness_core(d_frac):

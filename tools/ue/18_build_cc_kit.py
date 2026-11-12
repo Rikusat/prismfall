@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "L-B-3b"
+VER = "L-B-3c"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -672,7 +672,7 @@ def make_asset_mat(name, texs, am, mpc, la):
 #      下の 1 枚 = ほぼ不透明（基部と切り口を隠す）/ 上の 2 枚 = 切れ間のある雲（切れ間から下の層が見える = 平らな 1 枚の線に見えない）。奥行きの溶けは 6m → 2.2 / 1.8 / 1.5m
 #      （浅い角度 6° で見て、面の下 0.25m より深い所は隠れる）。高さの霧の帯（C++・第 2 層）が柱を下へ向かって霞ませる。
 LB_MIST_LAYERS = [   # z m・不透明度（下限・上限）・切れ間（雑音の閾値・立ち上がり = ≤ 0 で切れ間なし）・奥行きの溶け m・雑音の周期 m × 2・流れの倍率・雑音のずらし m・明るさ
-    {"z": -9.3, "op": (0.94, 1.00), "cut": -1.0, "k": 1.0, "fade": 2.2, "per": (60.0, 18.0), "v": 1.0, "off": 0.0, "gain": 0.88},
+    {"z": -9.3, "op": (1.00, 1.00), "cut": -1.0, "k": 1.0, "fade": 0.9, "per": (60.0, 18.0), "v": 1.0, "off": 0.0, "gain": 0.88},
     {"z": -8.7, "op": (0.60, 0.92), "cut": 0.46, "k": 6.0, "fade": 1.8, "per": (46.0, 14.0), "v": 1.6, "off": 310.0, "gain": 1.00},
     {"z": -8.1, "op": (0.40, 0.75), "cut": 0.54, "k": 6.0, "fade": 1.5, "per": (34.0, 11.0), "v": 2.3, "off": 730.0, "gain": 1.10},
 ]
@@ -720,6 +720,38 @@ def make_mist_lb_mat(name, c, mist, lay):
     df = _ex(m, unreal.MaterialExpressionDepthFade, -300, 600, fade_distance_default=float(lay["fade"]) * M2CM)
     _link(op2, df, "")
     _out(df, unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return m
+
+
+def make_cloud_lb_mat(name, c, mist):
+    """L-B ビット 4: 外の雲海 = 無灯火・不透明（影を受けない）。雑音と色 = 雲の層 v2 のいちばん下の 1 枚と同じ（世界の座標 = 内と外がつながる）"""
+    m, path = _new_mat(name)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    lay = LB_MIST_LAYERS[0]
+    sp = mist.get("speed") or [0.006, 0.0045]
+    wp = _ex(m, unreal.MaterialExpressionWorldPosition, -2400, 0)
+    t = _ex(m, unreal.MaterialExpressionTime, -2400, 300)
+
+    def noise_layer(period_m, vx, vy, y, off):
+        drift = _mul(m, t, _k3(m, (vx * M2CM, vy * M2CM, 0.0), -2200, y + 80), -2000, y)
+        pos = _add(m, _add(m, wp, _k3(m, (off * M2CM, 0.37 * off * M2CM, 0.0), -2200, y + 160), -2000, y + 120), drift, -1800, y)
+        n_ = _ex(m, unreal.MaterialExpressionNoise, -1600, y, scale=1.0 / (period_m * M2CM), quality=2, levels=3, output_min=0.0, output_max=1.0,
+                 noise_function=unreal.NoiseFunction.NOISEFUNCTION_GRADIENT_TEX, turbulence=False, level_scale=2.2)
+        _link(pos, n_, "")
+        return n_
+    v_ = float(lay["v"])
+    n1 = noise_layer(lay["per"][0], sp[0] * v_, sp[1] * v_, 0, lay["off"])
+    n2 = noise_layer(lay["per"][1], -sp[1] * v_, sp[0] * v_, 400, 1.7 * lay["off"])
+    n_raw = _add(m, _mul(m, n1, _k1(m, 0.65, -1400, 60), -1300, 0), _mul(m, n2, _k1(m, 0.35, -1400, 460), -1300, 400), -1100, 200)
+    nn = _un(m, unreal.MaterialExpressionSaturate, _mul(m, _op(m, unreal.MaterialExpressionSubtract, n_raw, _k1(m, 0.30, -1100, 300), -1000, 220),
+                                                        _k1(m, 2.5, -1000, 300), -900, 220), -800, 220)
+    dark = c.get("emis") or [0.56, 0.51, 0.74]
+    light = c.get("base") or [0.92, 0.90, 0.97]
+    g_ = float(lay["gain"])
+    _out(_lerp(m, _k3(m, [g_ * v for v in dark], -1000, -200), _k3(m, [g_ * v for v in light], -1000, -100), nn, -700, -100), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    _out(_k3(m, (0.0, 0.0, 0.0), -700, -300), unreal.MaterialProperty.MP_BASE_COLOR)
     mel.recompile_material(m)
     eal.save_asset(path)
     return m
@@ -2084,6 +2116,8 @@ def build_one(js_path):
             mat = make_fall_mat(f"M_CCK_{name}_{cls}")      # 🔴 不具合（C-207「台地の白い面」）: 滝 = 白い無地の板 → 半透明の霞の筋
         else:
             mat = make_mat(f"M_CCK_{name}_{cls}", dict(c, neon=(cls in ("MARK", "MARK2"))), mpc, line=(cls in LB_LINE))
+        if cls == "CLOUD":
+            make_cloud_lb_mat(f"M_CCK_{name}_{cls}_LB", (js.get("mat_only") or {}).get("MIST") or {}, js.get("mist") or {})      # 🔴 敵対役 1 位: 外の雲海を無灯火へ
         if cls in ("BASE_A", "BASE_B"):
             make_lb_floor_mat(f"M_CCK_{name}_{cls}_LB", c, mpc, keep_hue=True)      # 🔴 批評 1 回目（P）: 拠点の無地の円盤 → 床 v2（チームの色のまま）
         if cls in LB_STONE_CLS:

@@ -37,6 +37,7 @@
 #include "UObject/UObjectIterator.h"
 #include "XGearF1GameMode.h"
 #include "XGearLookLA.h"
+#include "XGearLookLB.h"
 #include "XGearLunaMater.h"
 #include "XGearMob.h"
 #include "XGearPawn.h"
@@ -614,6 +615,7 @@ void XGearLook::TickWorld(UWorld* W, float Dt)
 		GLookOnLast = XGearLookOn();
 	}
 	XGearLookLA::TickWorld(W, Dt);   // 🔴 L-A（docs/80）: 世代・読み戻しの行
+	XGearLookLB::TickWorld(W);       // 🔴 L-B 段 3 の前半: PRISMFALL の走路の材の値・交互の撮影
 }
 
 bool XGearLook::WantsCameraPP()

@@ -26,5 +26,6 @@ namespace XGearLookLB
 	// xgear.LB / xgear.LBParam が変わっていたら世代を +1 して返す（モードの Tick が毎フレーム呼ぶ）
 	int32 Poll();
 	int32 Generation();
+	void TickWorld(class UWorld* W);   // 段 3 の前半: PRISMFALL（F-2）の走路の材の値（MPC_XGearLook）+ xgear.LBSeq（交互の撮影）。全モードで毎フレーム呼ぶ（XGearLook）
 	FString Describe();
 }

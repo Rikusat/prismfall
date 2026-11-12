@@ -1564,6 +1564,13 @@ void AXGearCCGameMode::ApplyKitMaterials()
 			Use = StateMat(St, bZone ? TEXT("ZONE") : TEXT("MARK"));
 			if (Use) { ++NState; } else { ++NStateMiss; }
 		}
+		else if (BoardName && Cls == TEXT("CLOUD") && IsKitBoard() && XGearLookLB::On(XGearLookLB::Atmos))
+		{
+			// 🔴 敵対役 1 位: 外の雲海が灯火のある面 = 縁の岩の影を受けて「平らな地面」に読めた → 無灯火の写し（18 の M_CCK_<盤面>_CLOUD_LB）
+			const FString N = FString::Printf(TEXT("M_CCK_%s_CLOUD_LB"), **BoardName);
+			Use = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
+			if (!Use) { ++NLAMiss; }
+		}
 		else if (BoardName && bLBStone && !bAssetActor && InList(Cls, LBStoneCls, 3))
 		{
 			// 🔴 L-B 段 2（ビット 1024）: 無地の橋脚 = 石積み / 無地の台地・崖 = 岩の層（18 が作った写し M_CCK_<盤面>_<類>_LBS）。切れば前の材

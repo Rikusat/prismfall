@@ -820,7 +820,157 @@ return col * gain;
 
     # v10.2 段差視認性（原因 = アルベド 1% で光が返らない。実測: 静止時の床輝度 7.9/255）:
     # 走路 = 反射を残したまま**光が返る**明度へ / 低床 = マットで質感差 → 境界が読める
-    m_track = make_simple_mat("M_F2_TrackV102", (0.055, 0.052, 0.075), 0.28, metal=0.45)
+    # 🔴 L-B 段 3 の前半（Ric 2026-11-13・docs/80 §13 の帰結 = 仕組みを PRISMFALL へ写す・値はモード別）: 走路 = 単色の材 → 石の肌理（不揃いの敷石）+ 縁の発光の線の光の溜まり。
+    #    量は MPC_XGearLook の LBFloor / LBPool（C++ = XGearLookLB::TickWorld が xgear.LB のビット 16 / 32 と XGearTuning::LB::PF から書く）。
+    #    🔴 既定値 0 = 前の単色の材と同じ画（色 0.055 / 0.052 / 0.075・粗さ 0.28・金属 0.45 のまま）= TITLE・エディタ・C++ が書かない世界は前のまま。
+    #    PRISMFALL 法との関係: 光の溜まりは発光の線（光源）の脇だけ = 光源の法則（docs/13 §25y）の内。床の筋・濡れた床は憲法 docs/80 §2 の 2.4・2.5 で解除済み。
+    #    粗さは「床」（下限）を掛けない（C-94）= 平均 0.28 のまわりの斑（0.22〜0.36）と目地だけ。
+    LB_TRACK_HLSL = r"""
+float2 p = Pw.xy * 0.01;
+float pw = length(fwidth(p));
+float2 q = p / CellM;
+float2 iq = floor(q);
+float2 fq = frac(q);
+float d1 = 9.0; float d2 = 9.0; float2 id = float2(0.0, 0.0);
+for (int j = -1; j <= 1; j++)
+{
+    for (int i = -1; i <= 1; i++)
+    {
+        float2 g = float2(i, j);
+        float2 c = iq + g;
+        float2 o = frac(sin(float2(dot(c, float2(127.1, 311.7)), dot(c, float2(269.5, 183.3)))) * 43758.5453);
+        float2 r = g + 0.15 + 0.7 * o - fq;
+        float dd = dot(r, r);
+        if (dd < d1) { d2 = d1; d1 = dd; id = c; }
+        else if (dd < d2) { d2 = dd; }
+    }
+}
+float edge = (sqrt(d2) - sqrt(d1)) * CellM * 0.5;
+float wj = max(JointM, 0.75 * pw);
+float joint = saturate(1.0 - edge / wj) * saturate(JointM / wj);
+float h = frac(sin(dot(id, float2(12.9898, 78.233))) * 43758.5453);
+float2 q3 = p / 0.5 + 31.7;
+float2 i3 = floor(q3); float2 f3 = frac(q3); f3 = f3 * f3 * (3.0 - 2.0 * f3);
+float a0 = frac(sin(dot(i3, float2(127.1, 311.7))) * 43758.5453);
+float a1 = frac(sin(dot(i3 + float2(1, 0), float2(127.1, 311.7))) * 43758.5453);
+float a2 = frac(sin(dot(i3 + float2(0, 1), float2(127.1, 311.7))) * 43758.5453);
+float a3 = frac(sin(dot(i3 + float2(1, 1), float2(127.1, 311.7))) * 43758.5453);
+float g1 = lerp(lerp(a0, a1, f3.x), lerp(a2, a3, f3.x), f3.y);
+float det = (h - 0.5) + 0.6 * (g1 - 0.5) * saturate(0.5 / max(2.0 * pw, 1e-4));
+float2 ap = abs(p);
+float2 qq = ap - (LoopA - LoopRC);
+float dl = length(max(qq, 0.0)) + min(max(qq.x, qq.y), 0.0) - LoopRC;
+float eo = abs(abs(dl) - (LoopW * 0.5 - 0.5));
+float ec = min(abs(ap.x - (ChordW * 0.5 - 0.5)), abs(ap.y - (ChordW * 0.5 - 0.5)));
+float e = (abs(dl) <= LoopW * 0.5) ? eo : min(eo, ec);
+float pool = exp(-e / PoolM);
+return float4(det, joint, pool, 0.0);
+"""
+
+    def make_lb_track_mat(name, base_rgb, rough, metal):
+        path = f"{MAT_DIR}/{name}"
+        if eal.does_asset_exist(path):
+            if not eal.delete_asset(path):
+                raise RuntimeError(f"🔴 {name}: 既存アセットを削除できません（UE の二重起動を確認）path={path}")
+        m = at.create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+        if m is None:
+            raise RuntimeError(f"🔴 {name}: create_asset が None")
+        # MPC_XGearLook（16_build_look_roughness と共用）に LBFloor / LBPool を足す（無ければ作る・ほかのスカラは残す）
+        mpc_path = f"{MAT_DIR}/MPC_XGearLook"
+        if eal.does_asset_exist(mpc_path):
+            mpc = eal.load_asset(mpc_path)
+        else:
+            mpc = at.create_asset("MPC_XGearLook", MAT_DIR, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+        assert mpc, "MPC_XGearLook を作れない / 読めない"
+        params = list(mpc.get_editor_property("scalar_parameters"))
+        names = [str(q.get_editor_property("parameter_name")) for q in params]
+        for pn in ("LBFloor", "LBPool"):
+            if pn not in names:
+                q = unreal.CollectionScalarParameter()
+                q.set_editor_property("parameter_name", pn)
+                q.set_editor_property("default_value", 0.0)
+                params.append(q)
+        mpc.set_editor_property("scalar_parameters", params)
+        eal.save_asset(mpc_path, only_if_is_dirty=False)
+
+        def ex(cls_, x, y):
+            return mel.create_material_expression(m, cls_, x, y)
+
+        def k1(v, x, y):
+            e_ = ex(unreal.MaterialExpressionConstant, x, y)
+            e_.set_editor_property("r", float(v))
+            return e_
+
+        def k3(v, x, y):
+            e_ = ex(unreal.MaterialExpressionConstant3Vector, x, y)
+            e_.set_editor_property("constant", unreal.LinearColor(v[0], v[1], v[2], 1.0))
+            return e_
+
+        def mp(pn, x, y):
+            e_ = ex(unreal.MaterialExpressionCollectionParameter, x, y)
+            e_.set_editor_property("collection", mpc)
+            e_.set_editor_property("parameter_name", pn)
+            return e_
+
+        def op(cls_, a_, b_, x, y):
+            e_ = ex(cls_, x, y)
+            mel.connect_material_expressions(a_, "", e_, "A")
+            mel.connect_material_expressions(b_, "", e_, "B")
+            return e_
+
+        def mask(src, ch, x, y):
+            e_ = ex(unreal.MaterialExpressionComponentMask, x, y)
+            for c_ in "rgba":
+                e_.set_editor_property(c_, c_ == ch)
+            mel.connect_material_expressions(src, "", e_, "")
+            return e_
+
+        def lerp(a_, b_, t_, x, y):
+            e_ = ex(unreal.MaterialExpressionLinearInterpolate, x, y)
+            mel.connect_material_expressions(a_, "", e_, "A")
+            mel.connect_material_expressions(b_, "", e_, "B")
+            mel.connect_material_expressions(t_, "", e_, "Alpha")
+            return e_
+        cu = ex(unreal.MaterialExpressionCustom, -1300, 0)
+        cu.set_editor_property("code", LB_TRACK_HLSL)
+        cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
+        cu.set_editor_property("description", "LBTrack")
+        wires = [("Pw", ex(unreal.MaterialExpressionWorldPosition, -1700, 0)), ("CellM", k1(2.4, -1700, 80)), ("JointM", k1(0.02, -1700, 140)),
+                 ("LoopA", k1(LOOP_A, -1700, 200)), ("LoopRC", k1(LOOP_RC, -1700, 260)), ("LoopW", k1(LOOP_W, -1700, 320)), ("ChordW", k1(CHORD_W, -1700, 380)),
+                 ("PoolM", k1(0.9, -1700, 440))]
+        ins = []
+        for nm, _e in wires:
+            ci = unreal.CustomInput()
+            ci.set_editor_property("input_name", nm)
+            ins.append(ci)
+        cu.set_editor_property("inputs", ins)
+        for nm, e_ in wires:
+            if not mel.connect_material_expressions(e_, "", cu, nm):
+                raise RuntimeError(f"🔴 {name}: 入力 {nm} がつながらない")
+        det, joint, pool = mask(cu, "r", -1000, -80), mask(cu, "g", -1000, 0), mask(cu, "b", -1000, 80)
+        kf, kp = mp("LBFloor", -1000, 200), mp("LBPool", -1000, 280)
+        jk = op(unreal.MaterialExpressionMultiply, joint, kf, -820, 20)
+        # 色 = 元の色 × (1 + 量 × 0.22 × 肌理) × lerp(1, 0.6, 目地 × 量)
+        val = op(unreal.MaterialExpressionAdd, k1(1.0, -820, -200), op(unreal.MaterialExpressionMultiply, op(unreal.MaterialExpressionMultiply, det, k1(0.22, -1000, -160), -900, -140), kf, -820, -140), -700, -180)
+        col = op(unreal.MaterialExpressionMultiply, op(unreal.MaterialExpressionMultiply, k3(base_rgb, -820, -300), val, -600, -240), lerp(k1(1.0, -700, -80), k1(0.6, -700, -40), jk, -600, -60), -460, -160)
+        mel.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+        # 粗さ = 元の粗さ + 量 × 0.14 × 肌理（0.22〜0.36 の斑）・目地は 0.6 へ
+        rr = op(unreal.MaterialExpressionAdd, k1(rough, -820, 380), op(unreal.MaterialExpressionMultiply, op(unreal.MaterialExpressionMultiply, det, k1(0.14, -1000, 420), -900, 440), kf, -820, 440), -700, 400)
+        mel.connect_material_property(lerp(rr, k1(0.6, -700, 480), jk, -600, 440), "", unreal.MaterialProperty.MP_ROUGHNESS)
+        mel.connect_material_property(k1(metal, -600, 560), "", unreal.MaterialProperty.MP_METALLIC)
+        # 光の溜まり = 縁の発光の線の色 × 量 × 0.20 × exp(−距離 ÷ 0.9m)
+        em = op(unreal.MaterialExpressionMultiply, op(unreal.MaterialExpressionMultiply, k3([0.20 * v for v in PURPLE], -820, 640), pool, -700, 660), kp, -600, 680)
+        mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        try:
+            m.set_editor_property("used_with_nanite", True)
+        except Exception as e:  # noqa: BLE001
+            unreal.log_warning(f"{name}: used_with_nanite 設定不可 {e!r}")
+        mel.recompile_material(m)
+        eal.save_asset(path)
+        unreal.log_warning(f"[F2] L-B 段 3: 走路の材 {name} = 石の肌理 + 光の溜まり（量 = MPC_XGearLook.LBFloor / LBPool・既定 0 = 前の単色の材と同じ画）")
+        return m
+
+    m_track = make_lb_track_mat("M_F2_TrackV102", (0.055, 0.052, 0.075), 0.28, 0.45)
     m_net = make_simple_mat("M_F2_NetV102", (0.030, 0.026, 0.044), 0.75, metal=0.08)
     m_ramp = make_simple_mat("M_F2_Ramp", (0.02, 0.02, 0.03), 0.3, emis_rgb=PURPLE, emis_k=1.2)
     m_edge = make_simple_mat("M_F2_EdgeLine", (0.02, 0.01, 0.04), 0.3,

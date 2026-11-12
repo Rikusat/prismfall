@@ -2745,6 +2745,12 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	{
 		constexpr int32 Stage1Bits = 1 + 2 + 4 + 8 + 16 + 32 + 64;    // = 127（段 1 の全部品）= xgear.LB 127 で「段 1 だけの見え」
 		constexpr int32 DefaultBits = Stage1Bits + 128 + 256 + 512 + 1024 + 2048 + 4096;   // = 8191  // 段 2: 128 触れる部品 / 256 触れない構造 / 512 資産の上の層 / 1024 台地と縁 / 2048 密度（結晶の母岩）/ 4096 ハローと広場
+		// 🔴 段 3 の前半（Ric 2026-11-13）: PRISMFALL（F-2）へ写す仕組みの値（モード別）。F-2 は今の暗さのまま = 光の釣り合い・影・大気・空（1・2・4・8）は写さない
+		namespace PF
+		{
+			constexpr float Floor            = 1.f;     // ビット 16: 走路の石の肌理（不揃いの敷石の目地・石ごとの明暗・粗さの斑）の量。0 = 前の単色の材と同じ
+			constexpr float Pool             = 1.f;     // ビット 32: 縁の発光の線から床へ落ちる色の溜まりの量。0 = 無し
+		}
 		namespace CC
 		{
 			// ── ビット 1 光の釣り合い（🔴 Ric 2026-11-12・docs/80 §13.9 = LB0_2_light_sweep.jpg の左から 2 列目）。太陽の色は今の色のまま（変えない）
@@ -2753,7 +2759,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float ExposureEV       = -0.75f;
 			// ── ビット 2 影: 距離場の陰（盤面の類の形を距離場の照明へ + r.DistanceFieldAO 1）+ VSM（r.Shadow.Virtual.Enable 1）+ 太陽の接地の陰
 			constexpr float ContactShadow    = 0.02f;
-			constexpr float AOMin            = 0.30f;   // 空の光の遮蔽の下限（距離場の陰の黒い斑を黒くつぶさない）
+			constexpr float AOMin            = 0.45f;   // 空の光の遮蔽の下限（距離場の陰の黒い斑を黒くつぶさない）
 			constexpr float FloorGrain       = 1.6f;    // 床 v2 の石の肌理（斑・粒・目地の汚れ・摩耗）の量
 			// ── ビット 4 大気（🔴 Ric 2026-11-12 19:09・docs/80 §13.11 = 霧を上げて柱・橋脚の根元と切り口を隠す）
 			//    雲の層 v2 = 18 が置いた 3 枚（上面 −9.3 / −8.7 / −8.1m）。MistDz = 3 枚をまとめて上げ下げする量 m（走れる面のいちばん低い所 = 闘技場の床 −5.9m）
