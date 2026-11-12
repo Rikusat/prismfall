@@ -2753,6 +2753,8 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float ExposureEV       = -0.75f;
 			// ── ビット 2 影: 距離場の陰（盤面の類の形を距離場の照明へ + r.DistanceFieldAO 1）+ VSM（r.Shadow.Virtual.Enable 1）+ 太陽の接地の陰
 			constexpr float ContactShadow    = 0.02f;
+			constexpr float AOMin            = 0.30f;   // 空の光の遮蔽の下限（距離場の陰の黒い斑を黒くつぶさない）
+			constexpr float FloorGrain       = 1.f;     // 床 v2 の石の肌理（斑・粒・目地の汚れ・摩耗）の量
 			// ── ビット 4 大気（🔴 Ric 2026-11-12 19:09・docs/80 §13.11 = 霧を上げて柱・橋脚の根元と切り口を隠す）
 			//    雲の層 v2 = 18 が置いた 3 枚（上面 −9.3 / −8.7 / −8.1m）。MistDz = 3 枚をまとめて上げ下げする量 m（走れる面のいちばん低い所 = 闘技場の床 −5.9m）
 			constexpr float MistDz           = 0.f;
@@ -2770,7 +2772,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float FloorGain        = 1.20f;   // 床 v2 の明るさの補い（暗い東の下限への床の寄与を 0 以上へ）
 			constexpr float WetDark          = 0.86f;   // 濡れた石の暗さ
 			// ── ビット 32 発光: 線・輪・印の芯の倍率 / ブルームの閾値（−1 = L-A の値のまま）/ コアの染める灯の倍率
-			constexpr float LineK            = 1.5f;     // 🔴 2.5 → 1.5: 白い芯の面積 2.0% → 1.3%（決まり ≤ 1.5%）・環 ÷ 芯は 0.44 → 0.46 でほぼ同じ（h2・h3）
+			constexpr float LineK            = 1.3f;     // 🔴 2.5 → 1.5: 白い芯の面積 2.0% → 1.3%（決まり ≤ 1.5%）・環 ÷ 芯は 0.44 → 0.46 でほぼ同じ（h2・h3）
 			constexpr float BloomThreshold   = -1.f;
 			constexpr float BloomIntensity   = -1.f;
 			constexpr float CoreLightK       = 1.f;

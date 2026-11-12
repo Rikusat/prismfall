@@ -1,0 +1,46 @@
+{
+ "C1": {
+  "first": {
+   "tag": "45f0",
+   "kind": "Z"
+  },
+  "second": {
+   "tag": "da23",
+   "kind": "S2"
+  },
+  "out": "C:\\Users\\佐藤　陸\\AppData\\Local\\Temp\\claude\\dc90ace8c32ba409\\9275d9ef-9828-4311-8e27-9ea194115cc7\\scratchpad\\lb2\\crit1\\result_C1.json"
+ },
+ "C2": {
+  "first": {
+   "tag": "915a",
+   "kind": "S2"
+  },
+  "second": {
+   "tag": "4499",
+   "kind": "Z"
+  },
+  "out": "C:\\Users\\佐藤　陸\\AppData\\Local\\Temp\\claude\\dc90ace8c32ba409\\9275d9ef-9828-4311-8e27-9ea194115cc7\\scratchpad\\lb2\\crit1\\result_C2.json"
+ },
+ "C3": {
+  "first": {
+   "tag": "71eb",
+   "kind": "S1"
+  },
+  "second": {
+   "tag": "e1a8",
+   "kind": "S2"
+  },
+  "out": "C:\\Users\\佐藤　陸\\AppData\\Local\\Temp\\claude\\dc90ace8c32ba409\\9275d9ef-9828-4311-8e27-9ea194115cc7\\scratchpad\\lb2\\crit1\\result_C3.json"
+ },
+ "C4": {
+  "first": {
+   "tag": "cbfa",
+   "kind": "S2"
+  },
+  "second": {
+   "tag": "f2d0",
+   "kind": "S1"
+  },
+  "out": "C:\\Users\\佐藤　陸\\AppData\\Local\\Temp\\claude\\dc90ace8c32ba409\\9275d9ef-9828-4311-8e27-9ea194115cc7\\scratchpad\\lb2\\crit1\\result_C4.json"
+ }
+}

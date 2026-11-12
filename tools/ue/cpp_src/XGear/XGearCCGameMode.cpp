@@ -1571,7 +1571,7 @@ void AXGearCCGameMode::ApplyKitMaterials()
 			Use = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
 			if (Use) { ++NLBStone; } else { ++NLAMiss; }
 		}
-		else if (BoardName && bLBFloor && !bAssetActor && InList(Cls, LAFloorCls, 3))
+		else if (BoardName && bLBFloor && !bAssetActor && (InList(Cls, LAFloorCls, 3) || Cls == TEXT("BASE_A") || Cls == TEXT("BASE_B")))
 		{
 			// 🔴 L-B ビット 16: 床 v2（磨いた石畳 + 水たまり）= 18 が作った写し M_CCK_<盤面>_<類>_LB。切れば L-A の床（下の枝）
 			const FString N = FString::Printf(TEXT("M_CCK_%s_%s_LB"), **BoardName, *Cls);
@@ -1889,6 +1889,7 @@ void AXGearCCGameMode::ApplyKitLook()
 				const float DustNow = (bLAKit && XGearLookLB::On(512)) ? XGearLookLB::P(TEXT("Dust"), XGearTuning::LB::CC::Dust) : 0.f;
 				const bool bD1 = KI->SetScalarParameterValue(FName(TEXT("LBDust")), DustNow);
 				const bool bD2 = KI->SetScalarParameterValue(FName(TEXT("LBStone")), (bLAKit && XGearLookLB::On(1024)) ? 1.f : 0.f);
+				KI->SetScalarParameterValue(FName(TEXT("LBFloorGrain")), XGearLookLB::P(TEXT("FloorGrain"), XGearTuning::LB::CC::FloorGrain));
 				UE_LOG(LogTemp, Warning, TEXT("[LB-STAGE2] 資産の上の層（埃）%.2f・桁の側面の石積み %s%s"), DustNow, (bLAKit && XGearLookLB::On(1024)) ? TEXT("入") : TEXT("切"),
 				       (bD1 && bD2) ? TEXT("") : TEXT(" ｜ 🔴 MPC に LBDust / LBStone が無い（18 を建て直す）"));
 				float FG = -1.f, WD = -1.f, SK = -1.f;
@@ -1989,6 +1990,13 @@ void AXGearCCGameMode::ApplyKitLook()
 		              + (bLASky ? XGearLookLA::P(TEXT("SkyEV"), XGearTuning::LA::CC::SkyExpEV) : 0.f);
 		EVNow = It->Settings.AutoExposureBias;
 		++NPpv;
+	}
+	// 🔴 批評 1 回目（S・3 体「桁の下の橋脚に輪郭がぎざぎざの真っ黒な斑」）= 距離場の陰が粗い距離場で黒くつぶれる所。空の光の遮蔽の下限を上げる（距離場の陰は入れたまま）
+	if (SkyC)
+	{
+		if (BuiltSkyMinOcc < 0.f) { BuiltSkyMinOcc = SkyC->MinOcclusion; }
+		const float WantMinOcc = bLBShadow ? XGearLookLB::P(TEXT("AOMin"), XGearTuning::LB::CC::AOMin) : BuiltSkyMinOcc;
+		if (!FMath::IsNearlyEqual(SkyC->MinOcclusion, WantMinOcc, 1e-4f)) { SkyC->SetMinOcclusion(WantMinOcc); }
 	}
 	// 🔴 L-B の灯（18 が置いた影なしの点光・既定 = 消灯）: 結晶の根の灯 = ビット 64 / コアの染める灯 = ビット 32（状態の色）
 	{

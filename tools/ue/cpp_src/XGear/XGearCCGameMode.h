@@ -138,6 +138,7 @@ private:
 	int32 LastLAGenMats = -1;                        // L-A: xgear.LA / LAParam の世代（変わったら材を配り直す）
 	int32 LastLBGenMats = -1;                        // L-B: xgear.LB / LBParam の世代（変わったら材と見えを配り直す）
 	float BuiltSunContact = -1.f;                    // L-B ビット 2: 太陽の接地の陰の建てた値
+	float BuiltSkyMinOcc = -1.f;                     // L-B ビット 2: 空の光の遮蔽の下限の建てた値
 	// 🔴 L-B ビット 4（大気）/ 8（空の層）: 18 が置いた雲の層 v2（CCK_LB_MIST）・前の霧の面（CCK_SLOT_MIST）・空の層の球（CCK_LB_SKY）
 	bool bLBAtmosCached = false;
 	TArray<TWeakObjectPtr<AActor>> LBMistActors;

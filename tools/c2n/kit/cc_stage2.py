@@ -32,6 +32,8 @@ import cc_proc as CP  # noqa: E402
 LB_TOUCH, LB_STRUCT, LB_DENS = 128, 256, 2048
 # 資産の割り当て（cc_face_fit の合格の表 = tools/look/lb0/face_fit_ruler.txt）
 KEY_WAIST = "CC_WAISTWALL_01"       # 腰壁（片面）: ずれ −2.1 / +0.9cm
+KEYS_WAIST_MIX = ("CC_WAISTWALL_01", "CC_PARAPET_01", "CC_WAISTWALL_01", "CC_PARAPET_02", "CC_WAISTWALL_01", "CC_COVER_BOX_10A", "CC_PARAPET_01")
+#   🔴 批評 1 回目（N・4 体とも「同じ石積みの区画が同じ向きで 9 個以上並ぶ」）: 腰壁の物差しを通った資産（face_fit_ruler.txt の腰壁の行）を、区画と位置で決まる順に混ぜる
 KEY_WAIST_SHORT = "CC_WAISTWALL_02"  # 腰壁の短い区画（柵の折れ目の 1.1〜1.4m・28 区画）= 01 では長さの倍率 0.62〜0.68（幅の外）→ 寸の詰まった 02（高さ 1.2m で長さ 1.70m）を倍率 0.80 以上で
 KEY_PARAPET = "CC_PARAPET_01"       # 胸壁（片面）
 KEY_COVER = "CC_COVER_BOX_10B"      # 遮蔽（両面 + 端）: 合格はこの 1 体だけ
@@ -120,7 +122,7 @@ def build(B, recc=None):
 
     inst, lines, rep = [], [], {"slots": []}
 
-    def place_single(kind, key, name, cx, cy, L, T, H, yaw, z0, key_short=None):
+    def place_single(kind, key, name, cx, cy, L, T, H, yaw, z0, key_short=None, mix=None):
         """片面だけ触れる部品（腰壁・胸壁）: 道の側 = 走れる面のある側"""
         hp, hm = side_hits(cx, cy, L, T, yaw, +1), side_hits(cx, cy, L, T, yaw, -1)
         sg = 1.0 if hp >= hm else -1.0
@@ -144,6 +146,32 @@ def build(B, recc=None):
         # 資産の −v の面は、向き yaw のとき +法線の側を向く（盤面 = u·(cos, sin) + v·(sin, −cos)）
         yaw_i = yaw if ((face == "-T") == (sg > 0)) else yaw + 180.0
         c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        if mix and n >= 3:
+            # 混ぜる: 資産ごとに 高さ → 一様の倍率・道の側の面の中央値を当たりの面へ。長さは順に詰め、区画に合うよう全部を同じ倍率で伸縮（幅 0.80〜1.25 の内だけ採る）
+            hk = (int(round(abs(cx) * 10)) * 73856093 ^ int(round(abs(cy) * 10)) * 19349663) & 0x7FFFFFFF      # |x|・|y| = 鏡映の対は同じ並び
+            seq, tot = [], 0.0
+            while tot < L - 0.4:
+                kq = mix[(hk + len(seq) * 5 + (hk >> (len(seq) % 13)) % 3) % len(mix)]
+                fq, eq = _fit(kq, ("腰壁", 0.0, T, H, 1))
+                uq = H / eq[2]
+                seq.append((kq, fq, eq, uq, eq[0] * uq))
+                tot += eq[0] * uq
+            ks = L / tot
+            if FF.KL_LO <= ks * (1.0 + 2.0 * OVERLAP_M / (L / len(seq))) <= FF.KL_HI and FF.KL_LO <= ks:
+                pos = -L / 2.0
+                i0 = len(inst)
+                for j, (kq, fq, eq, uq, Lq) in enumerate(seq):
+                    Lp = Lq * ks
+                    fc = "-T" if "-T" in fq["face"] else "+T"
+                    mq = face_meds(kq, H, Lp + 2.0 * OVERLAP_M)[fc]
+                    dq = T / 2.0 - eq[1] * uq * (0.5 - mq)
+                    yq = yaw if ((fc == "-T") == (sg > 0)) else yaw + 180.0
+                    t = pos + Lp / 2.0
+                    pos += Lp
+                    inst.append(_inst(kind, kq, "%s_%d" % (name, j), cx + t * c - sg * dq * s, cy + t * s + sg * dq * c, z0, yq, (Lp + 2.0 * OVERLAP_M) / eq[0], uq, uq))
+                rep["slots"].append({"kind": kind, "key": "mix", "name": name, "cx": cx, "cy": cy, "L": L, "T": T, "H": H, "yaw": yaw, "z0": z0, "sides": [sg],
+                                     "n": len(seq), "kL": ks, "kT": 1.0, "i0": i0, "walk": [hp, hm]})
+                return len(seq), ks * (1.0 + 2.0 * OVERLAP_M / (L / len(seq))), f
         for j in range(n):
             t = ((j + 0.5) / n - 0.5) * L
             inst.append(_inst(kind, key, "%s_%d" % (name, j), cx + t * c - sg * d * s, cy + t * s + sg * d * c, z0, yaw_i, kL * u, u, u))
@@ -195,7 +223,7 @@ def build(B, recc=None):
     kw = []
     for k, f_ in enumerate(getattr(B, "fence_waist", []) or []):
         floor = float(f_["z1"]) - CP.FENCE_H
-        n, kL, _f = place_single("s2_waist", KEY_WAIST, "waist_%03d" % k, f_["cx"], f_["cy"], f_["len"], f_["thick"], CP.FENCE_H, f_["yaw"], floor, key_short=KEY_WAIST_SHORT)
+        n, kL, _f = place_single("s2_waist", KEY_WAIST, "waist_%03d" % k, f_["cx"], f_["cy"], f_["len"], f_["thick"], CP.FENCE_H, f_["yaw"], floor, key_short=KEY_WAIST_SHORT, mix=KEYS_WAIST_MIX)
         kw.append(kL)
     by = {}
     for i in inst:
@@ -272,7 +300,7 @@ def verify(res, every_waist=8):
     rows, worst = [], {}
     N = FF.N
     for si, sl in enumerate(res["report"]["slots"]):
-        if sl["kind"] == "s2_waist" and si % every_waist and sl["key"] == KEY_WAIST:
+        if sl["kind"] == "s2_waist" and si % every_waist and sl["key"] in (KEY_WAIST, "mix"):
             continue
         cs, sn = math.cos(math.radians(sl["yaw"])), math.sin(math.radians(sl["yaw"]))
         tris = []

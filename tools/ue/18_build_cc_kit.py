@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "L-B-2b"
+VER = "L-B-2c"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -86,7 +86,7 @@ def ensure_mpc(emis_k, moss=None, look=None):
                    # 🔴 L-B 段 1 続き（Ric 2026-11-12 19:09）: 床 v2 の明るさの補い（暗い東の下限への床の寄与を 0 以上へ）・濡れた石の暗さ / 空の層（ビット 8）の尺・高い雲の量・星
                    ("LBFloorGain", LB_FLOOR_GAIN), ("LBWetDark", LB_FLOOR_WET_DARK), ("LBSkyK", 1.0), ("LBCirrus", 1.0), ("LBStarK", 1.0),
                    # 🔴 L-B 段 2: 資産の上を向く面の埃（ビット 512・0 = 無し）/ 桁の側面の石積み（ビット 1024・0 = 無し = 床 v2 の側面は前のまま）
-                   ("LBDust", 0.0), ("LBStone", 0.0)):
+                   ("LBDust", 0.0), ("LBStone", 0.0), ("LBFloorGrain", 1.0)):
         q = unreal.CollectionScalarParameter()
         q.set_editor_property("parameter_name", nm)
         q.set_editor_property("default_value", float(dv))
@@ -149,6 +149,14 @@ def make_mat(name, c, mpc, line=False):
         mul = mel.create_material_expression(m, unreal.MaterialExpressionMultiply, -500, 340)
         mel.connect_material_expressions(col, "", mul, "A")
         mel.connect_material_expressions(cp, "", mul, "B")
+        if line and c.get("neon"):
+            # 🔴 批評 1 回目（E・4 体とも「一様な白い帯で芯と減衰の区別が無い」）: 管の中心（視線と法線が揃う所）= 芯 × 2.9・縁 = × 0.30 で菫へ寄る
+            fr_ = _ex(m, unreal.MaterialExpressionFresnel, -700, 560, exponent=0.6, base_reflect_fraction=0.0)
+            kk_ = _lerp(m, _k3(m, (2.9, 2.9, 2.9), -700, 640), _k3(m, (0.21, 0.165, 0.30), -700, 700), fr_, -560, 620)
+            mul3 = mel.create_material_expression(m, unreal.MaterialExpressionMultiply, -420, 560)
+            mel.connect_material_expressions(mul, "", mul3, "A")
+            mel.connect_material_expressions(kk_, "", mul3, "B")
+            mul = mul3
         if line:
             lk = mel.create_material_expression(m, unreal.MaterialExpressionCollectionParameter, -500, 480)
             lk.set_editor_property("collection", mpc)
@@ -1238,8 +1246,20 @@ float2 i2 = floor(q2); float2 f2 = frac(q2); f2 = f2 * f2 * (3.0 - 2.0 * f2);
 #define H2(v) frac(sin((v).x * 127.1 + (v).y * 311.7) * 43758.5453)
 float n1 = lerp(lerp(H2(i1), H2(i1 + float2(1, 0)), f1.x), lerp(H2(i1 + float2(0, 1)), H2(i1 + float2(1, 1)), f1.x), f1.y);
 float n2 = lerp(lerp(H2(i2), H2(i2 + float2(1, 0)), f2.x), lerp(H2(i2 + float2(0, 1)), H2(i2 + float2(1, 1)), f2.x), f2.y);
+float2 q3 = p / 0.45 + 31.7;
+float2 q4 = p / 0.11 + 7.3;
+float2 i3 = floor(q3); float2 f3 = frac(q3); f3 = f3 * f3 * (3.0 - 2.0 * f3);
+float2 i4 = floor(q4); float2 f4 = frac(q4); f4 = f4 * f4 * (3.0 - 2.0 * f4);
+float g1 = lerp(lerp(H2(i3), H2(i3 + float2(1, 0)), f3.x), lerp(H2(i3 + float2(0, 1)), H2(i3 + float2(1, 1)), f3.x), f3.y);
+float g2 = lerp(lerp(H2(i4), H2(i4 + float2(1, 0)), f4.x), lerp(H2(i4 + float2(0, 1)), H2(i4 + float2(1, 1)), f4.x), f4.y);
 #undef H2
 float pn = 0.65 * n1 + 0.35 * n2;
+// 石の肌理: 大きな斑（7m・2.7m）・中の斑（0.45m）・細かな粒（0.11m・遠くでは消す）・目地の際の汚れ（22cm の帯）・板の中央の摩耗（明るい）
+float dj_ = min(dt, dr);
+float dirt = saturate(1.0 - dj_ / 0.22);
+float wear = saturate(dj_ / 0.9);
+float det = 1.1 * (pn - 0.5) + 0.8 * (g1 - 0.5) + 0.6 * (g2 - 0.5) * saturate(0.11 / max(2.0 * pw, 1e-4)) - 0.9 * dirt * dirt + 0.25 * wear;
+h = h + Grain * det;
 float pud = smoothstep(Thr - 0.04, Thr + 0.04, pn);
 float side = step(abs(Nw.z), 0.5) * step(0.5, Stone);
 
@@ -1270,10 +1290,10 @@ def _mpc_s(m, mpc, pname, x, y):
     return cp
 
 
-def make_lb_floor_mat(name, c, mpc):
-    """L-B 床 v2（ビット 16）: 極座標の敷石・敷石ごとの明暗・水たまり 3 割・目地の溝"""
+def make_lb_floor_mat(name, c, mpc, keep_hue=False):
+    """L-B 床 v2（ビット 16）: 極座標の敷石・敷石ごとの明暗・水たまり 3 割・目地の溝。keep_hue = 類の色のまま（拠点の床 = チームの色）"""
     m, path = _new_mat(name)
-    base = _hue_at_lum(LA_FLOOR_HUE, _lum(c.get("base") or [0.2, 0.2, 0.24]))
+    base = list(c.get("base") or [0.2, 0.2, 0.24]) if keep_hue else _hue_at_lum(LA_FLOOR_HUE, _lum(c.get("base") or [0.2, 0.2, 0.24]))
     cu = _ex(m, unreal.MaterialExpressionCustom, -1500, 0)
     cu.set_editor_property("code", LB_FLOOR_HLSL)
     cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
@@ -1283,7 +1303,8 @@ def make_lb_floor_mat(name, c, mpc):
     thr.set_editor_property("parameter_name", "LBPuddleThr")
     wires = [("Pw", _ex(m, unreal.MaterialExpressionWorldPosition, -1900, 0)), ("BandM", _k1(m, LB_FLOOR_BAND_M, -1900, 80)), ("SlabM", _k1(m, LB_FLOOR_SLAB_M, -1900, 150)),
              ("JointM", _k1(m, LB_FLOOR_JOINT_M, -1900, 220)), ("Thr", thr),
-             ("Nw", _ex(m, unreal.MaterialExpressionVertexNormalWS, -1900, 380)), ("Stone", _mpc_s(m, mpc, "LBStone", -1900, 460))]
+             ("Nw", _ex(m, unreal.MaterialExpressionVertexNormalWS, -1900, 380)), ("Stone", _mpc_s(m, mpc, "LBStone", -1900, 460)),
+             ("Grain", _mpc_s(m, mpc, "LBFloorGrain", -1900, 540))]
     ins = []
     for nm, _e in wires:
         ci = unreal.CustomInput()
@@ -1434,7 +1455,7 @@ if (Par2.z > 0.5)
         float lam = 0.21;
         float fade = saturate(1.0 - fzl / (0.5 * lam));
         float gn = 0.35 + 0.65 * abs(sin(j1 * 2.399 + ph));
-        float w = (0.026 * sin(6.28318 * zl / lam + ph) + 0.018 * sin(6.28318 * zl / (lam * 2.3) + 1.7 * ph)) * gn * fade;
+        float w = (0.012 * sin(6.28318 * zl / lam + ph) + 0.009 * sin(6.28318 * zl / (lam * 2.3) + 1.7 * ph)) * gn * fade;
         Nf = normalize(n0 + w * ax);
     }
     float bw = 0.045 * s;
@@ -1935,7 +1956,7 @@ def build_one(js_path):
     n_state = 0
     for st, v in (js.get("states") or {}).items():
         for kind, ek in (("MARK", v["mark_ek"]), ("ZONE", v["zone_ek"])):
-            make_mat(f"M_CCK_{name}_ST_{st.upper()}_{kind}", {"base": [0.0, 0.0, 0.0], "emis": v["emis"], "ek": ek, "rough": 1.0, "metal": 0.0}, mpc, line=True)
+            make_mat(f"M_CCK_{name}_ST_{st.upper()}_{kind}", {"base": [0.0, 0.0, 0.0], "emis": v["emis"], "ek": ek, "rough": 1.0, "metal": 0.0, "neon": kind == "MARK"}, mpc, line=True)
             n_state += 1
     rep["state_mats"] = n_state
     # 🔴 C-2N-E: 本体の無い類（GUNMETAL・縁の岩を全部 PX へ出した ROCK）の材だけ作る = PX の元の類の材
@@ -2004,7 +2025,9 @@ def build_one(js_path):
         elif is_gem2:
             mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, int(c.get("crystal2_cid") or 2))      # 標の結晶 = 類の発光の色
         else:
-            mat = make_mat(f"M_CCK_{name}_{cls}", c, mpc, line=(cls in LB_LINE))
+            mat = make_mat(f"M_CCK_{name}_{cls}", dict(c, neon=(cls in ("MARK", "MARK2"))), mpc, line=(cls in LB_LINE))
+        if cls in ("BASE_A", "BASE_B"):
+            make_lb_floor_mat(f"M_CCK_{name}_{cls}_LB", c, mpc, keep_hue=True)      # 🔴 批評 1 回目（P）: 拠点の無地の円盤 → 床 v2（チームの色のまま）
         if cls in LB_STONE_CLS:
             make_lb_stone_mat(f"M_CCK_{name}_{cls}_LBS", c, mpc, LB_STONE_CLS[cls])      # 🔴 L-B 段 2（ビット 1024）: C++ が差し替える
             rep["lb_stone_mats"] = rep.get("lb_stone_mats", 0) + 1
