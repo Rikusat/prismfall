@@ -1,0 +1,6 @@
+L-B 0c critics (2026-11-11 19:50 JST launch, memoryless general-purpose agents, model = inherit)
+C1 a805d1a4c08ef3995 (P,Q)
+C2 a16cb1265afde7fd1 (Q,P)
+C3 abf5659bc34860d21 (P,R)
+C4 a4c9315eba6f580c7 (R,P)
+ADV a55fcefa6a7db9446 (memoryless, effort higher, 20:0x JST)

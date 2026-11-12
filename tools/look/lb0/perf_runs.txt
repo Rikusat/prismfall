@@ -1,0 +1,64 @@
+== perf_base_1 ｜ xgear.CCHud 0, xgear.CCRig 10
+ t=30s frame 11.1ms（90 fps）game 3.4 / render 12.3 / GPU 10.4 / hitch>33ms 2 / >100ms 6
+ t=60s frame 10.7ms（93 fps）game 2.9 / render 10.7 / GPU 10.2 / hitch>33ms 2 / >100ms 0
+ t=90s frame 10.7ms（93 fps）game 2.8 / render 10.7 / GPU 10.2 / hitch>33ms 0 / >100ms 0
+ t=120s frame 10.8ms（93 fps）game 2.8 / render 10.8 / GPU 10.2 / hitch>33ms 0 / >100ms 1
+ t=150s frame 10.8ms（93 fps）game 2.8 / render 10.8 / GPU 10.2 / hitch>33ms 0 / >100ms 0
+ t=180s frame 10.8ms（93 fps）game 2.8 / render 10.8 / GPU 10.3 / hitch>33ms 0 / >100ms 0
+ t=210s frame 10.4ms（96 fps）game 1.9 / render 10.4 / GPU 9.9 / hitch>33ms 1 / >100ms 0
+ t=240s frame 10.3ms（97 fps）game 1.7 / render 10.3 / GPU 9.8 / hitch>33ms 0 / >100ms 0
+ steady avg（t>=60s）10.6ms（94 fps 相当 / 16964 フレーム）✅ 60fps / hitch 累計 >33ms 5 / >100ms 7
+== perf_dfao_1 ｜ xgear.CCHud 0, xgear.CCRig 10, xgear.CCKitSDF 1, r.DistanceFieldAO 1
+ t=30s frame 11.3ms（88 fps）game 3.4 / render 12.3 / GPU 10.6 / hitch>33ms 2 / >100ms 6
+ t=60s frame 10.8ms（93 fps）game 2.8 / render 10.8 / GPU 10.3 / hitch>33ms 0 / >100ms 0
+ t=90s frame 10.8ms（93 fps）game 2.8 / render 10.8 / GPU 10.2 / hitch>33ms 1 / >100ms 0
+ t=120s frame 10.8ms（93 fps）game 2.8 / render 10.8 / GPU 10.3 / hitch>33ms 0 / >100ms 0
+ t=150s frame 10.9ms（92 fps）game 2.9 / render 10.9 / GPU 10.4 / hitch>33ms 0 / >100ms 0
+ t=180s frame 10.9ms（92 fps）game 2.8 / render 10.9 / GPU 10.4 / hitch>33ms 0 / >100ms 0
+ t=210s frame 10.5ms（95 fps）game 1.8 / render 10.5 / GPU 10.0 / hitch>33ms 1 / >100ms 0
+ steady avg（t>=60s）10.7ms（93 fps 相当 / 16807 フレーム）✅ 60fps / hitch 累計 >33ms 4 / >100ms 6
+== perf_lumengi_1 ｜ xgear.CCHud 0, xgear.CCRig 10, r.Lumen.DiffuseIndirect.Allow 1
+ t=30s frame 14.1ms（71 fps）game 3.8 / render 15.8 / GPU 13.1 / hitch>33ms 3 / >100ms 6
+ t=60s frame 13.2ms（75 fps）game 2.9 / render 13.2 / GPU 12.7 / hitch>33ms 0 / >100ms 0
+ t=90s frame 13.3ms（75 fps）game 2.9 / render 13.2 / GPU 12.7 / hitch>33ms 0 / >100ms 0
+ t=120s frame 13.3ms（75 fps）game 2.9 / render 13.3 / GPU 12.8 / hitch>33ms 0 / >100ms 0
+ t=150s frame 13.4ms（75 fps）game 2.9 / render 13.4 / GPU 12.8 / hitch>33ms 0 / >100ms 0
+ t=180s frame 13.4ms（75 fps）game 2.9 / render 13.4 / GPU 12.8 / hitch>33ms 0 / >100ms 0
+ t=210s frame 12.9ms（77 fps）game 1.9 / render 12.9 / GPU 12.4 / hitch>33ms 0 / >100ms 1
+ steady avg（t>=60s）13.2ms（76 fps 相当 / 13670 フレーム）✅ 60fps / hitch 累計 >33ms 3 / >100ms 7
+== perf_hq_1 ｜ xgear.CCHud 0, xgear.CCRig 10, r.Shadow.Virtual.Enable 1, r.Lumen.DiffuseIndirect.Allow 1, r.Lumen.Reflections.Allow 1
+ t=31s frame 14.0ms（71 fps）game 3.8 / render 15.5 / GPU 13.1 / hitch>33ms 5 / >100ms 6
+ t=61s frame 13.1ms（76 fps）game 2.9 / render 13.1 / GPU 12.6 / hitch>33ms 0 / >100ms 0
+ t=91s frame 13.1ms（76 fps）game 2.9 / render 13.1 / GPU 12.6 / hitch>33ms 0 / >100ms 0
+ t=121s frame 13.2ms（76 fps）game 2.9 / render 13.2 / GPU 12.6 / hitch>33ms 0 / >100ms 0
+ t=151s frame 13.2ms（75 fps）game 2.9 / render 13.2 / GPU 12.7 / hitch>33ms 0 / >100ms 0
+ t=181s frame 13.2ms（76 fps）game 3.0 / render 13.2 / GPU 12.7 / hitch>33ms 0 / >100ms 0
+ t=211s frame 12.5ms（80 fps）game 2.0 / render 12.5 / GPU 11.9 / hitch>33ms 0 / >100ms 1
+ steady avg（t>=60s）12.9ms（77 fps 相当 / 13931 フレーム）✅ 60fps / hitch 累計 >33ms 5 / >100ms 7
+== perf_vsm_1 ｜ xgear.CCHud 0, xgear.CCRig 10, r.Shadow.Virtual.Enable 1
+ t=30s frame 11.0ms（91 fps）game 3.4 / render 12.3 / GPU 10.3 / hitch>33ms 4 / >100ms 5
+ t=60s frame 10.5ms（96 fps）game 2.8 / render 10.4 / GPU 9.9 / hitch>33ms 0 / >100ms 0
+ t=90s frame 10.4ms（96 fps）game 2.8 / render 10.4 / GPU 9.9 / hitch>33ms 0 / >100ms 0
+ t=121s frame 10.5ms（95 fps）game 2.8 / render 10.5 / GPU 10.0 / hitch>33ms 0 / >100ms 0
+ t=151s frame 10.6ms（95 fps）game 2.8 / render 10.6 / GPU 10.1 / hitch>33ms 0 / >100ms 0
+ t=181s frame 10.6ms（94 fps）game 2.8 / render 10.6 / GPU 10.1 / hitch>33ms 0 / >100ms 0
+ t=211s frame 10.0ms（100 fps）game 1.8 / render 10.0 / GPU 9.4 / hitch>33ms 1 / >100ms 0
+ steady avg（t>=60s）10.3ms（97 fps 相当 / 17469 フレーム）✅ 60fps / hitch 累計 >33ms 5 / >100ms 5
+== perf_base_2 ｜ xgear.CCHud 0, xgear.CCRig 10
+ t=30s frame 11.2ms（90 fps）game 3.4 / render 12.1 / GPU 10.5 / hitch>33ms 2 / >100ms 5
+ t=60s frame 10.7ms（94 fps）game 2.8 / render 10.7 / GPU 10.2 / hitch>33ms 0 / >100ms 0
+ t=90s frame 10.7ms（93 fps）game 2.8 / render 10.7 / GPU 10.2 / hitch>33ms 0 / >100ms 0
+ t=120s frame 10.7ms（93 fps）game 2.8 / render 10.7 / GPU 10.2 / hitch>33ms 0 / >100ms 0
+ t=150s frame 10.8ms（93 fps）game 2.8 / render 10.7 / GPU 10.2 / hitch>33ms 0 / >100ms 0
+ t=180s frame 10.7ms（93 fps）game 2.8 / render 10.7 / GPU 10.2 / hitch>33ms 0 / >100ms 0
+ t=210s frame 10.4ms（96 fps）game 1.9 / render 10.4 / GPU 9.9 / hitch>33ms 0 / >100ms 1
+ steady avg（t>=60s）10.6ms（94 fps 相当 / 17000 フレーム）✅ 60fps / hitch 累計 >33ms 2 / >100ms 6
+== perf_bal_1 ｜ xgear.CCHud 0, xgear.CCRig 10, xgear.CCKitSun 40, xgear.CCKitSky 1.6, xgear.CCKitSDF 1, r.DistanceFieldAO 1, r.Shadow.Virtual.Enable 1
+ t=30s frame 11.2ms（90 fps）game 3.5 / render 12.5 / GPU 10.4 / hitch>33ms 6 / >100ms 5
+ t=60s frame 10.6ms（95 fps）game 2.8 / render 10.5 / GPU 10.0 / hitch>33ms 0 / >100ms 0
+ t=90s frame 10.6ms（95 fps）game 2.8 / render 10.5 / GPU 10.0 / hitch>33ms 1 / >100ms 0
+ t=120s frame 10.6ms（94 fps）game 2.8 / render 10.6 / GPU 10.1 / hitch>33ms 0 / >100ms 0
+ t=150s frame 10.7ms（94 fps）game 2.8 / render 10.7 / GPU 10.1 / hitch>33ms 0 / >100ms 0
+ t=180s frame 10.7ms（94 fps）game 2.8 / render 10.6 / GPU 10.1 / hitch>33ms 0 / >100ms 0
+ t=210s frame 10.0ms（100 fps）game 1.9 / render 10.0 / GPU 9.5 / hitch>33ms 0 / >100ms 1
+ steady avg（t>=60s）10.4ms（96 fps 相当 / 17307 フレーム）✅ 60fps / hitch 累計 >33ms 7 / >100ms 6

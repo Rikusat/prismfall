@@ -1,0 +1,13 @@
+# PRISMFALL F-2 look census (Explore agent a8d570e5e9d1976a2, 2026-11-11 20:3x JST) - condensed
+- build: 02>10>11>12>13>14>15>16>19 (tools/xgear_ready.py:63-72); level from Template_Default, VolumetricCloud destroyed (10_build_f2.py:26,179,987)
+- surfaces: M_F2_* single-colour constants (10:274-305): TrackV102 base .055,.052,.075 rough 0.28 metal 0.45 (10:823) / NetV102 760m floor plane .030,.026,.044 rough .75 (10:824,1069) / Ramp emissive purple x1.2 (10:825) / EdgeLine x76 emissive purple x2.2 (10:826)
+- structures: textured glb (tower TWR_SPIRAL Nanite 10:1111; SCN_EDGE ring 16 slots 10:1262-1282; LND_GATE x3 10:1300-1335; cry1 landmarks 10:1428-1455)
+- roughness floor 0.35 (V201) on M_XGear_Crystal, M_XG_GearMask4, GearCore4, all glTF MICs (16_build_look_roughness.py); NOT on M_F2_*/M_F1_* (Ric ruling docs/59:679 C-94)
+- lights: directional 0 -> 0.25 lx ramp 60-300s, shadows off (cost 3-8ms; F1GM:2797-2823); SkyLight 0.20 realtime; 12 placed point lights 1200->4000 lm no shadow (10:1336-1497); headlight spot 330k lm per pawn no shadow; guardian gaze spot 46k lm; no SetCastShadows(true) anywhere in PRISMFALL
+- v201: SoftSourceRadius = 0.25 x AttenuationRadius; sun soft angle 14.5; GearEmissiveBaseMul 0.33 (Tuning:1130-1162)
+- fog: ExponentialHeightFog density 0.007 falloff 0.22 inscatter .10,.06,.24; volumetric off; SkyAtmosphere + SM_SkySphere M_SimpleSkyDome
+- post: manual exposure bias 1.0; bloom 0.40 (BallFix 2); FilmToe 0.45; SSR intensity 30; L-A PF: sat 1.12, bloom size 5.5, tints .45/.30, vignette .25, LUT T_LA_LUT_PF 0.6
+- cvars forced: VSM 0, Lumen GI 0, Lumen refl 0 (XGearGameMode.cpp:274-303)
+- crystals: all opaque. M_XGear_Crystal (PE, pickups, King, RELIC, SHARD; textures + threshold emissive; 01_build_master_material.py), gears M_XG_GearMask4, guardians/Luna/active PE = glTF MIC -> M_XGLook_Default; no glass/refraction material in PF
+- perf: PF gate min 66 (C-2NG run22) / 70 (C-2NF, L-A) / 67 (C-2NE) / 64 (C-2ND), median 77; docs/52 §7a no single category > 0.27ms; game thread heavy (example game 12.3 / render 8.6 / GPU 11.9)
+- not found: shipping AA method; glb ORM values; blade material
