@@ -1468,7 +1468,7 @@ void AXGearCCGameMode::ApplyKitMaterials()
 	int32 NLBFloor = 0;
 	static const TCHAR* LAFloorCls[] = { TEXT("ROAD"), TEXT("PLAZA"), TEXT("ARENA") };
 	static const TCHAR* LAMetalCls[] = { TEXT("WALL"), TEXT("COVER"), TEXT("TRIM"), TEXT("BRIDGE"), TEXT("PIER"), TEXT("CRADLE") };
-	static const TCHAR* LBStoneCls[] = { TEXT("PIER"), TEXT("CLIFF"), TEXT("RIDGE1"), TEXT("RIDGE2"), TEXT("RIDGE3") };
+	static const TCHAR* LBStoneCls[] = { TEXT("PIER"), TEXT("CLIFF"), TEXT("RIDGE1"), TEXT("RIDGE2"), TEXT("RIDGE3"), TEXT("CRADLE") };
 	const bool bLBStone = IsKitBoard() && XGearLookLB::On(1024);
 	int32 NLBStone = 0;
 	auto InList = [](const FString& C, const TCHAR* const* L, int32 N) { for (int32 i = 0; i < N; ++i) { if (C == L[i]) { return true; } } return false; };
@@ -1564,7 +1564,7 @@ void AXGearCCGameMode::ApplyKitMaterials()
 			Use = StateMat(St, bZone ? TEXT("ZONE") : TEXT("MARK"));
 			if (Use) { ++NState; } else { ++NStateMiss; }
 		}
-		else if (BoardName && bLBStone && !bAssetActor && InList(Cls, LBStoneCls, 5))
+		else if (BoardName && bLBStone && !bAssetActor && InList(Cls, LBStoneCls, 6))
 		{
 			// 🔴 L-B 段 2（ビット 1024）: 無地の橋脚 = 石積み / 無地の台地・崖 = 岩の層（18 が作った写し M_CCK_<盤面>_<類>_LBS）。切れば前の材
 			const FString N = FString::Printf(TEXT("M_CCK_%s_%s_LBS"), **BoardName, *Cls);

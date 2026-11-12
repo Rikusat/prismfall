@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "L-B-2c"
+VER = "L-B-2d"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -542,7 +542,7 @@ float top = saturate((Nw.z - 0.70) / 0.2);
 if (Mode < 0.5)
 {
     // 石積み（橋脚）: 段 CourseM・石の幅 BlockM・石ごとの明暗・目地
-    return float4(1.0 + 0.16 * (hm - 0.5), jm * (1.0 - top), top, 0.0);
+    return float4(1.0 + 0.30 * (hm - 0.5), jm * (1.0 - top), top, 0.0);
 }
 // 岩の層（台地・崖）: 水平の層（起伏でうねる）・層ごとの明暗・層の下端の影の線・縦の浸食の筋・上の面は埃
 float w1 = S.vn(Pm.xy / 45.0) * 3.0 + S.vn(Pm.xy / 11.0) * 0.9;
@@ -559,7 +559,7 @@ float val = 1.0 + 0.20 * (hr - 0.5) + 0.06 * (fine - 0.5) * fade + 0.12 * (strea
 val = lerp(val, 1.10 + 0.08 * (S.vn(Pm.xy / 7.0) - 0.5), top);
 return float4(val, ledge * (1.0 - top), top, 0.0);
 """
-LB_STONE_CLS = {"PIER": (0.0, 0.55, 1.25), "CLIFF": (1.0, 2.4, 1.0), "RIDGE1": (1.0, 3.2, 1.0), "RIDGE2": (1.0, 7.0, 1.0), "RIDGE3": (1.0, 12.0, 1.0)}      # 類 → (0 石積み / 1 岩の層, 段 m, 石の幅 m)
+LB_STONE_CLS = {"PIER": (0.0, 0.55, 1.25), "CRADLE": (0.0, 0.45, 1.1), "CLIFF": (1.0, 2.4, 1.0), "RIDGE1": (1.0, 3.2, 1.0), "RIDGE2": (1.0, 7.0, 1.0), "RIDGE3": (1.0, 12.0, 1.0)}      # 類 → (0 石積み / 1 岩の層, 段 m, 石の幅 m)
 
 
 def make_lb_stone_mat(name, c, mpc, cfg):
@@ -1255,6 +1255,18 @@ float g2 = lerp(lerp(H2(i4), H2(i4 + float2(1, 0)), f4.x), lerp(H2(i4 + float2(0
 #undef H2
 float pn = 0.65 * n1 + 0.35 * n2;
 // 石の肌理: 大きな斑（7m・2.7m）・中の斑（0.45m）・細かな粒（0.11m・遠くでは消す）・目地の際の汚れ（22cm の帯）・板の中央の摩耗（明るい）
+float band2 = floor(r / (0.5 * BandM));
+float rm2 = (band2 + 0.5) * 0.5 * BandM;
+float n2s = max(12.0, 2.0 * n);
+float u2 = (atan2(p.y, p.x) / 6.28318 + 0.5) * n2s + 0.5 * fmod(band2, 2.0) + 0.25 * fmod(band, 2.0);
+float fu2 = frac(u2);
+float dt2 = min(fu2, 1.0 - fu2) * (6.28318 * max(r, 0.5) / n2s);
+float fr2 = frac(r / (0.5 * BandM));
+float dr2 = min(fr2, 1.0 - fr2) * 0.5 * BandM;
+float w2 = max(0.6 * JointM, 0.75 * pw);
+float joint2 = saturate(1.0 - min(dt2, dr2) / w2) * saturate(0.6 * JointM / w2);
+joint = max(joint, 0.45 * joint2 * saturate(Grain));
+h = h + 0.35 * saturate(Grain) * (frac(sin(band2 * 57.3 + floor(u2) * 131.9) * 43758.5453) - 0.5);
 float dj_ = min(dt, dr);
 float dirt = saturate(1.0 - dj_ / 0.22);
 float wear = saturate(dj_ / 0.9);

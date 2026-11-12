@@ -41,7 +41,7 @@ KEY_HALO_BASE, KEY_HALO_SHAFT = "CC_AQUEDUCT_PIER_02", "CC_AQUEDUCT_PIER_03"
 HALO_BASE_H = 10.5                  # ハローの橋脚 24m = 基部 10.5m（霧の上に出るのは上の 5m）+ 軸 13.5m（一様の倍率・引き伸ばさない）
 OVERLAP_M = 0.06                    # 継ぎ目の重ね（片側）
 ROCK_KEYS = ("CC_RIMROCK_05", "CC_RIMROCK_06", "CC_RIMROCK_08", "CC_RIMROCK_01")     # 低い岩（高さ ÷ 長さ 0.12〜0.65）= 根元に半分埋める
-ROCK_KINDS = ("rim", "rim_gate", "satellite", "shade")                                 # 地面のある群れだけ（梁・柱の冠の上と、霧の中の群れには置かない）
+ROCK_KINDS = ("rim", "rim_gate", "satellite", "shade", "cavity_low", "outer_cavity")     # 🔴 round 2: boxes (CLIFF) under cavity clusters read as plain pedestals -> rocks around the roots (only clusters above the mist)                                 # 地面のある群れだけ（梁・柱の冠の上と、霧の中の群れには置かない）
 ROCK_MIN_Z = -8.0                   # 雲の層の上面（−8.1m）より上の群れだけ
 KINDS = {   # 置く物の種類 → (xgear.CCKitAsset のビット, 元の類, 既定, xgear.LB のビット)
     "s2_waist": (32768, "WALL", True, LB_TOUCH),
