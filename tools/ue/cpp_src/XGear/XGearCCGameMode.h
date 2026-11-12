@@ -143,6 +143,7 @@ private:
 	TArray<TWeakObjectPtr<AActor>> LBMistActors;
 	TArray<float> LBMistBuiltZ;
 	TWeakObjectPtr<AActor> LBMistOrig, LBSkyActor;
+	TArray<TWeakObjectPtr<AActor>> LB2Actors;        // L-B 段 2: タグ CCK_LB2_* / CCK_LB2X_* のアクタ
 	FString LastLBAtmosKey = TEXT("<init>");
 	float BuiltSecondFall = -1.f, BuiltSecondOffset = 0.f;
 	int32 BuiltShaftOn = -1;

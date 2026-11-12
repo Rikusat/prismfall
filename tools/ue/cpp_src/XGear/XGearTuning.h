@@ -2743,7 +2743,8 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	// ════════════════════════════════════════════════════════════════════════════
 	namespace LB
 	{
-		constexpr int32 DefaultBits = 1 + 2 + 4 + 8 + 16 + 32 + 64;   // = 127（段 1 の全部品）。段 2 のビット（128〜）は XGearLookLB の表
+		constexpr int32 Stage1Bits = 1 + 2 + 4 + 8 + 16 + 32 + 64;    // = 127（段 1 の全部品）= xgear.LB 127 で「段 1 だけの見え」
+		constexpr int32 DefaultBits = Stage1Bits + 128 + 256 + 2048;  // 段 2: 128 触れる部品 / 256 触れない構造 / 512 資産の上の層 / 1024 台地と縁 / 2048 密度（結晶の母岩）/ 4096 ハローと広場
 		namespace CC
 		{
 			// ── ビット 1 光の釣り合い（🔴 Ric 2026-11-12・docs/80 §13.9 = LB0_2_light_sweep.jpg の左から 2 列目）。太陽の色は今の色のまま（変えない）

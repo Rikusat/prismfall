@@ -954,6 +954,13 @@ bool AXGearCCGameMode::ShowKitActor(const AActor* A) const
 		if (A->Tags.Contains(FName(PartTags[b])) && !((GXGearCCKitParts < 0) || ((GXGearCCKitParts >> b) & 1))) { return false; }
 	}
 	if (A->Tags.Contains(FName(TEXT("CCK_COLLIDE_ONLY")))) { return false; }   // 当たりだけの類（見えは仮の形か資産が持つ）
+	// 🔴 L-B 段 2: 18 が焼いたタグ CCK_LB2_<ビット>（段 2 の物 = そのビットが入のときだけ出す）/ CCK_LB2X_<ビット>（段 2 が置き換える段 1 の見え = 入のとき隠す・当たりは残る）
+	for (const FName& T : A->Tags)
+	{
+		const FString TS = T.ToString();
+		if (TS.StartsWith(TEXT("CCK_LB2X_"))) { if (IsKitBoard() && XGearLookLB::On(FCString::Atoi(*TS.RightChop(9)))) { return false; } }
+		else if (TS.StartsWith(TEXT("CCK_LB2_"))) { if (!(IsKitBoard() && XGearLookLB::On(FCString::Atoi(*TS.RightChop(8))))) { return false; } }
+	}
 	// 🔴 L-B ビット 4 / 8: 雲の層 v2 と空の層の球 = ビットが入のときだけ（ジオメトリ表示の間は出さない = 類の色の枚を前と同じに保つ）。雲の層 v2 を出す間は前の霧の面を隠す
 	{
 		const bool bAtm = IsKitBoard() && XGearLookLB::On(XGearLookLB::Atmos) && GXGearCCKitGeom == 0;
@@ -1016,6 +1023,13 @@ void AXGearCCGameMode::ApplyLBRender()
 			else if (It->Tags.Contains(FName(TEXT("CCK_LB_SKY")))) { LBSkyActor = *It; }
 			else if (It->Tags.Contains(FName(TEXT("CCK_SLOT_MIST")))) { LBMistOrig = *It; }
 		}
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			for (const FName& T : It->Tags)
+			{
+				if (T.ToString().StartsWith(TEXT("CCK_LB2"))) { LB2Actors.Add(*It); break; }
+			}
+		}
 	}
 	{
 		const float MistDz = XGearLookLB::P(TEXT("MistDz"), XGearTuning::LB::CC::MistDz);
@@ -1038,6 +1052,21 @@ void AXGearCCGameMode::ApplyLBRender()
 			bool bOrig = false, bSky = false;
 			if (AActor* A = LBMistOrig.Get()) { bOrig = ShowKitActor(A); A->SetActorHiddenInGame(!bOrig); }
 			if (AActor* A = LBSkyActor.Get()) { bSky = ShowKitActor(A); A->SetActorHiddenInGame(!bSky); }
+			// 段 2 の物と、段 2 が置き換える段 1 の見え
+			int32 N2 = 0, N2On = 0, N2X = 0, N2XOn = 0;
+			for (const TWeakObjectPtr<AActor>& W2 : LB2Actors)
+			{
+				AActor* A = W2.Get();
+				if (!A) { continue; }
+				const bool bShow = ShowKitActor(A);
+				A->SetActorHiddenInGame(!bShow);
+				bool bX = false;
+				for (const FName& T : A->Tags) { if (T.ToString().StartsWith(TEXT("CCK_LB2X_"))) { bX = true; break; } }
+				if (bX) { ++N2X; N2XOn += bShow ? 1 : 0; } else { ++N2; N2On += bShow ? 1 : 0; }
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[LB-STAGE2] 段 2 の資産 出している %d / 在る %d ｜ 段 2 が置き換える段 1 の見え 出している %d / 在る %d ｜ 触れる部品（128）%s・触れない構造（256）%s・資産の上の層（512）%s・台地と縁（1024）%s・密度（2048）%s・ハローと広場（4096）%s"),
+			       N2On, N2, N2XOn, N2X, XGearLookLB::On(128) ? TEXT("入") : TEXT("切"), XGearLookLB::On(256) ? TEXT("入") : TEXT("切"), XGearLookLB::On(512) ? TEXT("入") : TEXT("切"),
+			       XGearLookLB::On(1024) ? TEXT("入") : TEXT("切"), XGearLookLB::On(2048) ? TEXT("入") : TEXT("切"), XGearLookLB::On(4096) ? TEXT("入") : TEXT("切"));
 			ApplyCloudFog();
 			UE_LOG(LogTemp, Warning, TEXT("[LB-ATMOS] 大気（ビット 4）%s・空の層（ビット 8）%s ｜ 雲の層 v2 出す %d / 在る %d（上げ下げ %+.2fm）・前の霧の面 %s（%s）・空の層の球 %s（%s）｜ ジオメトリ表示 %d"),
 			       XGearLookLB::On(XGearLookLB::Atmos) ? TEXT("入") : TEXT("切"), XGearLookLB::On(XGearLookLB::Sky) ? TEXT("入") : TEXT("切"),

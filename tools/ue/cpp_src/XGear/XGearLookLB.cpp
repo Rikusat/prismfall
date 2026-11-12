@@ -58,6 +58,6 @@ FString XGearLookLB::Describe()
 {
 	const int32 B = Bits();
 	auto Bt = [&](int32 b) { return (B & b) ? TEXT("入") : TEXT("切"); };
-	return FString::Printf(TEXT("xgear.LB %d（光の釣り合い %s・影 %s・大気 %s・空の層 %s・床 v2 %s・発光 %s・結晶 v2 %s）・LBParam '%s'"),
-	                       B, Bt(Light), Bt(Shadow), Bt(Atmos), Bt(Sky), Bt(Floor), Bt(Emis), Bt(Crystal), *GXGearLBParam);
+	return FString::Printf(TEXT("xgear.LB %d（段 1: 光の釣り合い %s・影 %s・大気 %s・空の層 %s・床 v2 %s・発光 %s・結晶 v2 %s ｜ 段 2: 触れる部品 %s・触れない構造 %s・資産の上の層 %s・台地と縁 %s・密度 %s・ハローと広場 %s）・LBParam '%s'"),
+	                       B, Bt(Light), Bt(Shadow), Bt(Atmos), Bt(Sky), Bt(Floor), Bt(Emis), Bt(Crystal), Bt(128), Bt(256), Bt(512), Bt(1024), Bt(2048), Bt(4096), *GXGearLBParam);
 }

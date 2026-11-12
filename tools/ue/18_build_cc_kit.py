@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "L-B-1c"
+VER = "L-B-2a"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -749,6 +749,8 @@ def place_px(js, name, cls, c, m):
         try_props(smc, [("sort_triangles", False)], cls)
         if int(c.get("uvs") or 0) > 0:
             _uv_setup(m, cls, 2)
+    if cls in ((js.get("lb2") or {}).get("x_classes") or {}):
+        extra = list(extra) + ["CCK_LB2X_%d" % int(js["lb2"]["x_classes"][cls])]      # 🔴 L-B 段 2 が置き換える見え（腰壁・遮蔽の手続きの形）
     a.set_editor_property("tags", _slot_tags(js, c["slot_kind"], src, extra))
     on = (int(js.get("default_mask", 0)) & int(js["slot_kinds"][c["slot_kind"]]["bit"])) != 0      # 既定でこの種類は資産 / 手続きの足し物を見せるか（🔴 真実源 = cc_slots.KINDS）
     # 🔴 C-2N-G: PXD = 資産にすでにある意匠と重なる手続きの飾り = 既定で出さない（C++ の xgear.CCCrystalDup 1 で前後を比べる）
@@ -810,7 +812,15 @@ def place_assets(js, name, mpc):
         a.set_actor_scale3d(unreal.Vector(float(i["sx"]), float(i["sy"]), float(i["sz"])))
         a.set_actor_enable_collision(False)
         try_props(smc, [("cast_shadow", True), ("affect_distance_field_lighting", False)], f"A_{kind}")
-        a.set_editor_property("tags", _slot_tags(js, kind, src, ["CCK_ASSET", "CCK_AKEY_" + key]))
+        lb2 = js.get("lb2") or {}
+        ex_ = ["CCK_ASSET", "CCK_AKEY_" + key]
+        if kind in (lb2.get("kinds") or {}):
+            ex_.append("CCK_LB2_%d" % int(lb2["kinds"][kind]))        # 🔴 L-B 段 2 の物 = xgear.LB のそのビットが入のときだけ出す
+            if kind == "s2_rock":
+                try_props(smc, [("cast_shadow", False)], "s2_rock")
+        if kind in (lb2.get("x_kinds") or {}):
+            ex_.append("CCK_LB2X_%d" % int(lb2["x_kinds"][kind]))     # 段 2 が置き換える段 1 の見え = そのビットが入のとき隠す
+        a.set_editor_property("tags", _slot_tags(js, kind, src, ex_))
         a.set_actor_hidden_in_game(not ((int(js.get("default_mask", 0)) & int(js["slot_kinds"][kind]["bit"])) != 0))
         by_kind[kind] = by_kind.get(kind, 0) + 1
     out.update({"n": len(inst), "by_kind": by_kind, "keys": sorted(meshes), "axis": axis_log})
@@ -1921,6 +1931,8 @@ def build_one(js_path):
                 tags.append(unreal.Name("CCK_CRYS2_CLUSTER"))      # 群生 = 影を落とすかを C++ が配る（xgear.LBParam GemShadow）
         if c.get("crystal2_src"):
             tags.append(unreal.Name("CCK_CRYS2SRC"))               # 標の元の類 = 結晶 v2 を出す間は見えを隠す
+        if cls in ((js.get("lb2") or {}).get("x_classes") or {}):
+            tags.append(unreal.Name("CCK_LB2X_%d" % int(js["lb2"]["x_classes"][cls])))      # 🔴 L-B 段 2 が置き換える見え（胸壁の箱）= ビットが入のとき隠す（当たりは残る）
         if c["walk"]:
             tags.append(unreal.Name("XG_DECK"))
         if c["tag"].startswith("CC_SCN_"):

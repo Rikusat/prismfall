@@ -56,6 +56,13 @@ KINDS = {
     "ground": (8192, "CLIFF", True),
     # 🔴 C-2N-F: 盤面の下の霧の層（雲の海・半透明の面 = PXA）= 既定で在る。切る = 性能の前後・前の見え（地面を戻すときは 8192 も引く）
     "mist": (16384, "MIST", True),
+    # 🔴 L-B 段 2（cc_stage2.py = 置かれた資産を「置き方 X」で組む）。見えは xgear.LB の段 2 のビット（128 触れる部品 / 256 触れない構造 / 2048 結晶の母岩）が入のときだけ
+    #    （18 がタグ CCK_LB2_<ビット> を焼く）。ここのビットは xgear.CCKitAsset の口（種類ごとに切る）
+    "s2_waist": (32768, "WALL", True),            # 腰壁 172 区画（CC_WAISTWALL_01 / 短い区画 02）
+    "s2_parapet": (65536, "WALL", True),          # 胸壁 24 区画（CC_PARAPET_01）
+    "s2_cover": (131072, "COVER", True),          # 遮蔽 18 基（CC_COVER_BOX_10B）
+    "s2_halo": (262144, "PIER", True),            # ハローの橋脚 16 本（基部 02 + 軸 03 の 2 段）
+    "s2_rock": (524288, "ROCK", True),            # 結晶の母岩（CC_RIMROCK・当たり無し）
 }
 
 

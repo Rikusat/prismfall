@@ -80,7 +80,8 @@ def digest(design_path, layout_path=None):
              os.path.join(KIT, "cc_slots.py"), os.path.join(KIT, "cc_proc.py"), os.path.join(REPO, "tools", "cc_kit_intake.py"),
              os.path.join(KIT, "cc_beams.py"),     # 🔴 C-2N-F: 梁の並べ方の規則も入力
              os.path.join(KIT, "crystal_gen.py"),  # 🔴 C-2N-G: 結晶の生成器も入力（C-2N-C から抜けていた = 変えても建て直されなかった穴・docs/52 §3 ①）
-             os.path.join(KIT, "crystal_gen2.py")]  # 🔴 L-B 段 1: 結晶 v2 の形と面の表も入力
+             os.path.join(KIT, "crystal_gen2.py"),  # 🔴 L-B 段 1: 結晶 v2 の形と面の表も入力
+             os.path.join(KIT, "cc_stage2.py"), os.path.join(KIT, "cc_face_fit.py")]  # 🔴 L-B 段 2: 資産の置き方と物差しも入力
     cdir = os.path.join(REPO, "assets", "ai_processed", "cc_kit")
     if os.path.isdir(cdir):
         files += sorted(os.path.join(cdir, f) for f in os.listdir(cdir) if f.lower().endswith(".glb"))
@@ -550,6 +551,22 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     inst, srep = CS.resolve(getattr(B, "slots", []) or [], A, meta=getattr(B, "rim_meta", None))
     for ln in CS.report_lines(srep):
         print(ln)
+    # 🔴 L-B 段 2: 置かれた資産を当たりの箱へ組む（腰壁・胸壁・遮蔽・ハローの橋脚・結晶の母岩）。置いた後の盤面の座標で物差し（±10cm）を測り直し、外れたら建てない
+    import cc_stage2 as S2
+    assert getattr(B, "fence_waist", None), "🔴 腰壁の箱の一覧が無い（add_fence_visuals の後で呼ぶ）"
+    for k_, v_ in S2.KINDS.items():
+        assert CS.KINDS[k_][0] == v_[0] and CS.KINDS[k_][1] == v_[1], "🔴 cc_slots.KINDS と cc_stage2.KINDS の %s が食い違う" % k_
+    s2 = S2.build(B, getattr(B.M.get("CRYSTAL"), "RECC", None))
+    s2_missing = sorted({i["key"] for i in s2["instances"] if A.get(i["key"], {}).get("missing") or i["key"] not in A})
+    if s2_missing:
+        raise SystemExit("🔴 L-B 段 2: 置く資産が無い（%s）" % ", ".join(s2_missing))
+    s2_ruler, s2_rows = S2.verify(s2)
+    s2["lines"] += s2_ruler
+    for ln in s2["lines"]:
+        print(ln)
+    if s2["report"].get("stretch_bad") or any(not r_[6] for r_ in s2_rows):
+        raise SystemExit("🔴 L-B 段 2: 触れる部品が物差し（ずれ ±10cm・引き伸ばしの幅）の外（上の行）= 建てない")
+    inst = inst + s2["instances"]
     if srep.get("missing"):
         raise SystemExit("🔴 C-2N-D: 置く物の資産が無い（%s）= 黙って仮の形のまま建てない（docs/13 §16.5）" % ", ".join(sorted(set(srep["missing"]))))
     kinds_used = sorted({i["kind"] for i in inst} | {v["slot_kind"] for v in classes.values() if v.get("slot_kind")})
@@ -599,6 +616,7 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
           "instances": [{k_: (round(v_, 5) if isinstance(v_, float) else v_) for k_, v_ in i.items()} for i in inst],
           "assets": {k: {kk: vv for kk, vv in a.items() if kk in ("group", "file", "L", "T", "H", "tris", "sha")} for k, a in A.items()},
           "asset_mats": amats, "slot_report": srep,
+          "lb2": dict(s2["lb2"], lines=s2["lines"], counts={k_: sum(1 for i in s2["instances"] if i["kind"] == k_) for k_ in S2.KINDS}),
           # 🔴 L-B 段 1: 結晶 v2（類・面の表・根の灯の候補・検査の行）
           "crystal2": crys2}
     io.open(out_json, "w", encoding="utf-8", newline="\n").write(json.dumps(js, ensure_ascii=False, indent=1) + "\n")

@@ -1,0 +1,358 @@
+# -*- coding: utf-8 -*-
+"""L-B 段 2: 置かれた資産を盤面へ組む（Transform だけ・メッシュは触らない = docs/13）。真実源 = 設計の当たりの箱（走れる面・当たりは 1 頂点も変えない）。
+
+  🔴 Ric 2026-11-12 19:09（docs/80 §13.11）: 「棚に無い物を待って止まらない。今ある資産で組める所まで組み、足りない物は発注表に書く」。
+  置き方 = docs/82 §1.4 の「置き方 X」+ 物差し（cc_face_fit = 機体の高さの帯で、見えの面と当たりの面のずれ ±10cm）:
+    ① 高さを当たりの箱に合わせる一様の倍率 ② 長さは n 個並べる（継ぎ目は OVERLAP_M だけ重ねる）
+    ③ 両面が触れる部品（遮蔽）= 厚みを「帯の面の中央値」が当たりの両面に来る倍率 / 片面だけ触れる部品（胸壁・腰壁）= 厚みは一様のまま、道の側の面の中央値を当たりの道の側の面へ
+  見えの切り替え = xgear.LB のビット（18 がタグ CCK_LB2_<ビット> = 段 2 の物 / CCK_LB2X_<ビット> = 段 2 が置き換える段 1 の見え を焼く）:
+    128 触れる部品（腰壁 172 区画・胸壁 24 区画・遮蔽 18 基）/ 256 触れない構造（ハローの橋脚 16 = 基部 + 軸の 2 段）/ 2048 結晶の母岩（当たり無し・走れる面の外）
+
+  py -3 -X utf8 tools/c2n/kit/cc_stage2.py [--verify]      # --verify = 置いた後の盤面の座標で、物差しを測り直す（変換の検算・全部の遮蔽と胸壁 + 腰壁は 8 区画ごと）
+"""
+import contextlib
+import io
+import json
+import math
+import os
+import sys
+
+import numpy as np
+
+KIT = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(KIT)))
+for _p in (KIT, os.path.join(REPO, "tools"), os.path.join(REPO, "tools", "c2n", "designer")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import cc_face_fit as FF  # noqa: E402
+import cc_kit_intake as KI  # noqa: E402
+import cc_proc as CP  # noqa: E402
+
+LB_TOUCH, LB_STRUCT, LB_DENS = 128, 256, 2048
+# 資産の割り当て（cc_face_fit の合格の表 = tools/look/lb0/face_fit_ruler.txt）
+KEY_WAIST = "CC_WAISTWALL_01"       # 腰壁（片面）: ずれ −2.1 / +0.9cm
+KEY_WAIST_SHORT = "CC_WAISTWALL_02"  # 腰壁の短い区画（柵の折れ目の 1.1〜1.4m・28 区画）= 01 では長さの倍率 0.62〜0.68（幅の外）→ 寸の詰まった 02（高さ 1.2m で長さ 1.70m）を倍率 0.80 以上で
+KEY_PARAPET = "CC_PARAPET_01"       # 胸壁（片面）
+KEY_COVER = "CC_COVER_BOX_10B"      # 遮蔽（両面 + 端）: 合格はこの 1 体だけ
+KEY_HALO_BASE, KEY_HALO_SHAFT = "CC_AQUEDUCT_PIER_02", "CC_AQUEDUCT_PIER_03"
+HALO_BASE_H = 10.5                  # ハローの橋脚 24m = 基部 10.5m（霧の上に出るのは上の 5m）+ 軸 13.5m（一様の倍率・引き伸ばさない）
+OVERLAP_M = 0.06                    # 継ぎ目の重ね（片側）
+ROCK_KEYS = ("CC_RIMROCK_05", "CC_RIMROCK_06", "CC_RIMROCK_08", "CC_RIMROCK_01")     # 低い岩（高さ ÷ 長さ 0.12〜0.65）= 根元に半分埋める
+ROCK_KINDS = ("rim", "rim_gate", "satellite", "shade")                                 # 地面のある群れだけ（梁・柱の冠の上と、霧の中の群れには置かない）
+ROCK_MIN_Z = -8.0                   # 雲の層の上面（−8.1m）より上の群れだけ
+KINDS = {   # 置く物の種類 → (xgear.CCKitAsset のビット, 元の類, 既定, xgear.LB のビット)
+    "s2_waist": (32768, "WALL", True, LB_TOUCH),
+    "s2_parapet": (65536, "WALL", True, LB_TOUCH),
+    "s2_cover": (131072, "COVER", True, LB_TOUCH),
+    "s2_halo": (262144, "PIER", True, LB_STRUCT),
+    "s2_rock": (524288, "ROCK", True, LB_DENS),
+}
+# 段 2 が置き換える段 1 の見え（当たりは残る）: 類（アクタ）と、置く物の種類（資産のインスタンス）
+X_CLASSES = {"WALL": LB_TOUCH, "PXA_FENCE_OUTER_WALL": LB_TOUCH, "PXA_FENCE_OUTER_GUNMETAL": LB_TOUCH,
+             "PX_COVER_COVER": LB_TOUCH, "PX_COVER_GUNMETAL": LB_TOUCH, "PX_COVER_GLOW_W": LB_TOUCH}
+X_KINDS = {"halo_pier": LB_STRUCT}
+
+_LOCAL, _MAPS = {}, {}
+
+
+def local(key):
+    """conform 済みの glb → 局所の三角形（u = 長手・v = 短手〔glTF の z〕・h = 上・外接の箱の中心の底が原点）・3 辺・箱の中心のずれ（glb の原点から）"""
+    if key not in _LOCAL:
+        P, T = KI.geometry(*KI.read_glb(os.path.join(KI.OUT_SUB, key + "_ai.glb"))[:2])
+        P = np.array(P, np.float64)
+        mn, mx = P.min(0), P.max(0)
+        c = np.array([(mx[0] + mn[0]) / 2, (mx[2] + mn[2]) / 2, mn[1]])
+        Q = np.stack([P[:, 0] - c[0], P[:, 2] - c[1], P[:, 1] - c[2]], 1)
+        _LOCAL[key] = ([tuple(tuple(Q[i]) for i in t) for t in T], (float(mx[0] - mn[0]), float(mx[2] - mn[2]), float(mx[1] - mn[1])), c)
+    return _LOCAL[key]
+
+
+def face_meds(key, Hb, L_piece):
+    """帯の中の面の中央値（外接の面からのくぼみ ÷ 厚み・長さ）: −T・+T（v の小さい側・大きい側）と −L・+L（端）= cc_face_fit.fit と同じ帯・同じ端の除き方"""
+    maps = _MAPS[key]
+    N = FF.N
+    z = (np.arange(N) + 0.5) / N * Hb
+    band = (z >= FF.BAND_LO) & (z <= FF.BAND_HI)
+    xs = (np.arange(N) + 0.5) / N
+    edge = max(0.10 / max(1e-6, L_piece), 0.03)
+    keep = (xs >= edge) & (xs <= 1.0 - edge)
+    dmin, dmax = maps[1]
+    rec = {"-T": dmin[keep][:, band], "+T": 1.0 - dmax[keep][:, band]}
+    emin, emax = maps[0]
+    rec.update({"-L": emin[:, band], "+L": 1.0 - emax[:, band]})
+    return {k: (float(np.median(v[np.isfinite(v)])) if np.isfinite(v).any() else 0.0) for k, v in rec.items()}
+
+
+def _inst(kind, key, name, cx, cy, z, yaw, sx, sy, sz):
+    """箱の中心の底を (cx, cy, z) に置く（glb の原点が箱の中心からずれている分を戻す）。向き yaw = 東から反時計回り°（資産の +u）"""
+    _t, _e, c = local(key)
+    cs, sn = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    u, v, h = c[0] * sx, c[1] * sy, c[2] * sz
+    # 盤面 = 置き場 + u·(cos, sin) + v·(sin, −cos)（cc_part_check.asset_tris・18 の place_assets と同じ写像）
+    return {"kind": kind, "key": key, "name": name, "x": cx - (u * cs + v * sn), "y": cy - (u * sn - v * cs), "z": z - h, "yaw": yaw % 360.0,
+            "sx": sx, "sy": sy, "sz": sz}
+
+
+def _fit(key, slot):
+    tris, ext, _c = local(key)
+    f = FF.fit(tris, ext, slot, _MAPS, key)
+    return f, ext
+
+
+def build(B, recc=None):
+    """設計 B → 段 2 の資産のインスタンス。戻り = {"instances", "lines", "lb2", "report"}"""
+    R = B.raster(res=1.0)
+
+    def walk(x, y):
+        i, j = int((x - R["x0"]) / R["res"]), int((y - R["y0"]) / R["res"])
+        return 0 <= i < R["nx"] and 0 <= j < R["ny"] and R["cnt"][j, i] > 0
+
+    def side_hits(cx, cy, L, T, yaw, sg):
+        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        hits = 0
+        for k in range(9):
+            t = ((k + 0.5) / 9 - 0.5) * L
+            for off in (1.2, 1.8, 2.4):
+                v = sg * (T / 2 + off)
+                hits += walk(cx + t * c - v * s, cy + t * s + v * c)
+        return hits / 27.0
+
+    inst, lines, rep = [], [], {"slots": []}
+
+    def place_single(kind, key, name, cx, cy, L, T, H, yaw, z0, key_short=None):
+        """片面だけ触れる部品（腰壁・胸壁）: 道の側 = 走れる面のある側"""
+        hp, hm = side_hits(cx, cy, L, T, yaw, +1), side_hits(cx, cy, L, T, yaw, -1)
+        sg = 1.0 if hp >= hm else -1.0
+        f, ext = _fit(key, ("腰壁", 0.0, T, H, 1))
+        u = H / ext[2]
+        L_nat = ext[0] * u
+        n = max(1, int(round(L / L_nat)))
+        kL = (L / n + 2.0 * OVERLAP_M) / L_nat
+        if kL < FF.KL_LO and key_short:
+            # 短い区画 = 寸の詰まった資産へ。重ねを「長さの倍率 0.80」に届くまで広げる（折れ目の区画 = 両隣の壁の厚みの中へ入る）
+            key = key_short
+            f, ext = _fit(key, ("腰壁", 0.0, T, H, 1))
+            u = H / ext[2]
+            L_nat = ext[0] * u
+            n = max(1, int(round(L / L_nat)))
+            kL = max((L / n + 2.0 * OVERLAP_M) / L_nat, FF.KL_LO)
+        face = "-T" if "-T" in f["face"] else "+T"
+        med = face_meds(key, H, L_nat * kL)[face]
+        T_vis = ext[1] * u
+        d = T / 2.0 - T_vis * (0.5 - med)                      # 資産の中心を当たりの中心から道の側へ寄せる量
+        # 資産の −v の面は、向き yaw のとき +法線の側を向く（盤面 = u·(cos, sin) + v·(sin, −cos)）
+        yaw_i = yaw if ((face == "-T") == (sg > 0)) else yaw + 180.0
+        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        for j in range(n):
+            t = ((j + 0.5) / n - 0.5) * L
+            inst.append(_inst(kind, key, "%s_%d" % (name, j), cx + t * c - sg * d * s, cy + t * s + sg * d * c, z0, yaw_i, kL * u, u, u))
+        rep["slots"].append({"kind": kind, "key": key, "name": name, "cx": cx, "cy": cy, "L": L, "T": T, "H": H, "yaw": yaw, "z0": z0, "sides": [sg],
+                             "n": n, "kL": kL, "kT": 1.0, "i0": len(inst) - n, "walk": [hp, hm]})
+        return n, kL, f
+
+    def place_double(kind, key, name, cx, cy, L, T, H, yaw, z0):
+        """両面 + 端が触れる部品（遮蔽）"""
+        f, ext = _fit(key, ("遮蔽", L, T, H, 2))
+        u = H / ext[2]
+        n, kL, kT = int(f["n"]), float(f["kL"]), float(f["kT"])
+        Lp = ext[0] * u * kL
+        med = face_meds(key, H, Lp)
+        T_vis = ext[1] * u * kT
+        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        o_n = T / 2.0 - T_vis / 2.0 + med["-T"] * T_vis        # +法線へ（−v の面の中央値を当たりの +法線の面へ）
+        o_t = 0.5 * (med["+L"] - med["-L"]) * Lp               # 端の面の中央値を当たりの端へ
+        for j in range(n):
+            t = ((j + 0.5) / n - 0.5) * (n * Lp) + o_t
+            inst.append(_inst(kind, key, "%s_%d" % (name, j), cx + t * c - o_n * s, cy + t * s + o_n * c, z0, yaw, kL * u, kT * u, u))
+        rep["slots"].append({"kind": kind, "key": key, "name": name, "cx": cx, "cy": cy, "L": L, "T": T, "H": H, "yaw": yaw, "z0": z0, "sides": [1.0, -1.0],
+                             "n": n, "kL": kL, "kT": kT, "i0": len(inst) - n})
+        return n, kL, kT, f
+
+    # ---- 遮蔽 18・胸壁 24（設計の当たりの箱）
+    n_cov = n_par = 0
+    kcov, kpar = [], []
+    for s_ in B.solids:
+        if len(s_.get("pts", ())) != 4 or not (s_["name"].startswith("parapet") or "cov" in s_["name"]):
+            continue
+        p = s_["pts"]
+        ex, ey = (p[1][0] - p[0][0], p[1][1] - p[0][1]), (p[3][0] - p[0][0], p[3][1] - p[0][1])
+        L, T = math.hypot(*ex), math.hypot(*ey)
+        yaw = math.degrees(math.atan2(ex[1], ex[0]))
+        if T > L:
+            L, T, yaw = T, L, yaw + 90.0
+        cx, cy = sum(q[0] for q in p) / 4.0, sum(q[1] for q in p) / 4.0
+        H = s_["z1"] - s_["z0"]
+        if s_["name"].startswith("parapet"):
+            n, kL, _f = place_single("s2_parapet", KEY_PARAPET, s_["name"], cx, cy, L, T, H, yaw, s_["z0"])
+            n_par += 1
+            kpar.append(kL)
+        else:
+            n, kL, kT, _f = place_double("s2_cover", KEY_COVER, s_["name"], cx, cy, L, T, H, yaw, s_["z0"])
+            n_cov += 1
+            kcov.append((kL, kT))
+    # ---- 腰壁 172 区画（外環の柵の腰壁の箱 = 床 −0.3〜+1.2m）
+    kw = []
+    for k, f_ in enumerate(getattr(B, "fence_waist", []) or []):
+        floor = float(f_["z1"]) - CP.FENCE_H
+        n, kL, _f = place_single("s2_waist", KEY_WAIST, "waist_%03d" % k, f_["cx"], f_["cy"], f_["len"], f_["thick"], CP.FENCE_H, f_["yaw"], floor, key_short=KEY_WAIST_SHORT)
+        kw.append(kL)
+    by = {}
+    for i in inst:
+        by[i["kind"]] = by.get(i["kind"], 0) + 1
+    if kw:
+        n_short = sum(1 for q in rep["slots"] if q["key"] == KEY_WAIST_SHORT)
+        lines.append(("[S2-TOUCH] 触れる部品（ビット %d）: 腰壁 %d 区画 → %s + 短い区画 " + KEY_WAIST_SHORT + " " + str(n_short) + " 個・計 %d 個（長さの倍率 %.2f〜%.2f）｜ 胸壁 %d 区画 → %s %d 個（%.2f〜%.2f）｜ 遮蔽 %d 基 → %s %d 個（長さ %.2f〜%.2f・厚み %.2f〜%.2f）") % (
+            LB_TOUCH, len(kw), KEY_WAIST, by.get("s2_waist", 0), min(kw), max(kw), n_par, KEY_PARAPET, by.get("s2_parapet", 0), min(kpar), max(kpar),
+            n_cov, KEY_COVER, by.get("s2_cover", 0), min(k[0] for k in kcov), max(k[0] for k in kcov), min(k[1] for k in kcov), max(k[1] for k in kcov)))
+        bad = [v for v in kw + kpar + [k[0] for k in kcov] if not (FF.KL_LO <= v <= FF.KL_HI)] + [k[1] for k in kcov if not (1.0 / FF.KT_MAX <= k[1] <= FF.KT_MAX)]
+        if bad:
+            lines.append("[S2-TOUCH] 🔴 引き伸ばしの幅の外（長さ %.2f〜%.2f・厚み ÷%.2f〜×%.2f）: %d 件（%s）" % (FF.KL_LO, FF.KL_HI, FF.KT_MAX, FF.KT_MAX, len(bad),
+                                                                                         " ".join("%.2f" % v for v in sorted(bad)[:12])))
+        rep["stretch_bad"] = len(bad)
+    # ---- ハローの橋脚 16 = 基部（02）+ 軸（03）の 2 段（当たり無し・空洞の中）
+    n_h = 0
+    for s_ in getattr(B, "slots", []) or []:
+        if s_.get("kind") != "halo_pier" or not s_.get("key"):
+            continue
+        x, y, z0, H = float(s_["x"]), float(s_["y"]), float(s_["z"]), float(s_["H"])
+        yaw = float(s_.get("yaw", 0.0))
+        _t, e2, _c = local(KEY_HALO_BASE)
+        _t, e3, _c = local(KEY_HALO_SHAFT)
+        u2 = HALO_BASE_H / e2[2]
+        u3 = (H - HALO_BASE_H) / e3[2]
+        inst.append(_inst("s2_halo", KEY_HALO_BASE, "halo_base_%d" % n_h, x, y, z0, yaw, u2, u2, u2))
+        inst.append(_inst("s2_halo", KEY_HALO_SHAFT, "halo_shaft_%d" % n_h, x, y, z0 + HALO_BASE_H, yaw, u3, u3, u3))
+        n_h += 1
+    if n_h:
+        _t, e2, _c = local(KEY_HALO_BASE)
+        _t, e3, _c = local(KEY_HALO_SHAFT)
+        lines.append("[S2-STRUCT] 触れない構造（ビット %d）: ハローの橋脚 %d 本 = 基部 %s（%.1f × %.1f × %.1fm）+ 軸 %s（%.1f × %.1f × %.1fm）= 一様の倍率（引き伸ばし 1.00）" % (
+            LB_STRUCT, n_h, KEY_HALO_BASE, e2[0] * HALO_BASE_H / e2[2], e2[1] * HALO_BASE_H / e2[2], HALO_BASE_H,
+            KEY_HALO_SHAFT, e3[0] * u3, e3[1] * u3, e3[2] * u3))
+    # ---- 結晶の母岩（当たり無し = 走れる面から 2m 以上離れた群れだけ）
+    n_r = n_skip_walk = n_skip_kind = 0
+    for ci, rc in enumerate(recc or []):
+        if rc.get("kind") not in ROCK_KINDS or float(rc["z"]) < ROCK_MIN_Z:
+            n_skip_kind += 1
+            continue
+        size = float(rc["size"])
+        sd = int(rc["seed"])
+        sx_, sy_ = float(rc.get("sx", 1.0)), float(rc.get("sy", 1.0))
+        rad = 0.30 * size
+        if any(walk(rc["x"] + (rad + 2.0) * math.cos(a), rc["y"] + (rad + 2.0) * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)) or walk(rc["x"], rc["y"]):
+            n_skip_walk += 1
+            continue
+        nrk = 2 + (sd % 2)
+        for j in range(nrk):
+            h = (sd * 2654435761 + j * 40503) & 0xFFFFFFFF
+            key = ROCK_KEYS[(h >> 3) % len(ROCK_KEYS)]
+            a = 2.0 * math.pi * (j + ((h >> 8) % 100) / 100.0) / nrk
+            d = rad * (0.35 + 0.5 * ((h >> 16) % 100) / 100.0)
+            _t, e, _c = local(key)
+            w = size * (0.42 + 0.20 * ((h >> 24) % 100) / 100.0)          # 岩の差し渡し
+            u = w / e[0]
+            yaw = float((h >> 5) % 360)
+            # 鏡映の対（青と赤）= 置き場と向きを写す（y → −y: 角 → −角）
+            px, py = rc["x"] + sx_ * d * math.cos(a), rc["y"] + sy_ * d * math.sin(a)
+            yw = yaw if sx_ * sy_ > 0 else -yaw
+            inst.append(_inst("s2_rock", key, "crock_%d_%d" % (ci, j), px, py, float(rc["z"]) - 0.40 * e[2] * u, yw, u, u, u))
+            n_r += 1
+    if recc:
+        lines.append("[S2-ROCK] 結晶の母岩（ビット %d・当たり無し）: %d 個（群れ %d のうち 地面の無い種類・霧の中 %d・走れる面の 2m 以内 %d は置かない）" % (
+            LB_DENS, n_r, len(recc), n_skip_kind, n_skip_walk))
+    return {"instances": inst, "lines": lines, "report": rep,
+            "lb2": {"kinds": {k: v[3] for k, v in KINDS.items()}, "x_classes": dict(X_CLASSES), "x_kinds": dict(X_KINDS)}}
+
+
+# ---------------------------------------------------------------- 置いた後の検算（盤面の座標で物差しを測り直す）
+def verify(res, every_waist=8):
+    """置いた資産の三角形を盤面の座標へ写し、当たりの箱の触れる面からのずれ（機体の高さの帯）を測る。変換（向き・寄せ・倍率）の検算 = cc_face_fit の表とは独立に、置いた結果を読む"""
+    inst = res["instances"]
+    rows, worst = [], {}
+    N = FF.N
+    for si, sl in enumerate(res["report"]["slots"]):
+        if sl["kind"] == "s2_waist" and si % every_waist and sl["key"] == KEY_WAIST:
+            continue
+        cs, sn = math.cos(math.radians(sl["yaw"])), math.sin(math.radians(sl["yaw"]))
+        tris = []
+        for i in inst[sl["i0"]: sl["i0"] + sl["n"]]:
+            lt, _e, _c = local(i["key"])
+            A = np.array(lt, np.float64)                                    # (n, 3, 3) = 箱の中心の底が原点
+            c0 = local(i["key"])[2]
+            ci, si_ = math.cos(math.radians(i["yaw"])), math.sin(math.radians(i["yaw"]))
+            u, v, h = (A[:, :, 0] + c0[0]) * i["sx"], (A[:, :, 1] + c0[1]) * i["sy"], (A[:, :, 2] + c0[2]) * i["sz"]
+            wx, wy, wz = i["x"] + u * ci + v * si_, i["y"] + u * si_ - v * ci, i["z"] + h
+            # 置き場の局所（長手 t・法線 n・上）
+            dx, dy = wx - sl["cx"], wy - sl["cy"]
+            tris.append(np.stack([dx * cs + dy * sn, -dx * sn + dy * cs, wz - sl["z0"]], 2))
+        T_ = np.concatenate(tris)
+        pad = 0.8
+        lo = np.array([-sl["L"] / 2, -sl["T"] / 2 - pad, 0.0])
+        hi = np.array([sl["L"] / 2, sl["T"] / 2 + pad, sl["H"]])
+        maps = FF.depth_maps(T_, lo, hi)
+        z = (np.arange(N) + 0.5) / N * sl["H"]
+        band = (z >= FF.BAND_LO) & (z <= FF.BAND_HI)
+        xs = (np.arange(N) + 0.5) / N
+        edge = max(0.10 / sl["L"], 0.01)
+        keep = (xs >= edge) & (xs <= 1.0 - edge)
+        dmin, dmax = maps[1]
+        span = sl["T"] + 2 * pad
+        devs = []
+        for sg in sl["sides"]:
+            if sg > 0:
+                y = lo[1] + dmax[keep][:, band] * span                    # +法線の側のいちばん外の面
+                dv = (sl["T"] / 2 - y) * 100.0
+            else:
+                y = lo[1] + dmin[keep][:, band] * span
+                dv = (y + sl["T"] / 2) * 100.0
+            devs.append(np.where(np.isfinite(dv), dv, 999.0).ravel())
+        d = np.concatenate(devs)
+        p5, p95 = float(np.percentile(d, 5)), float(np.percentile(d, 95))
+        mean = float(np.abs(d[d < 999.0]).mean())
+        ok = p5 >= -FF.TOL_CM and p95 <= FF.TOL_CM and mean <= FF.MEAN_CM
+        ends = None
+        if len(sl["sides"]) == 2:                                           # 遮蔽 = 端の面も
+            emin, emax = maps[0]
+            ys = (np.arange(N) + 0.5) / N
+            kc = (ys >= (pad + 0.08 * sl["T"]) / span) & (ys <= 1.0 - (pad + 0.08 * sl["T"]) / span)
+            e0 = (emin[kc][:, band]) * sl["L"] * 100.0
+            e1 = (1.0 - emax[kc][:, band]) * sl["L"] * 100.0
+            ev = np.concatenate([np.where(np.isfinite(e0), e0, 999.0).ravel(), np.where(np.isfinite(e1), e1, 999.0).ravel()])
+            ends = (float(np.percentile(ev, 5)), float(np.percentile(ev, 95)))
+            ok = ok and ends[0] >= -FF.TOL_CM and ends[1] <= FF.TOL_CM
+        rows.append((sl["kind"], sl["name"], p5, p95, mean, ends, ok))
+        w = worst.setdefault(sl["kind"], {"n": 0, "bad": 0, "p5": 1e9, "p95": -1e9, "mean": 0.0})
+        w["n"] += 1
+        w["bad"] += 0 if ok else 1
+        w["p5"], w["p95"], w["mean"] = min(w["p5"], p5), max(w["p95"], p95), max(w["mean"], mean)
+    out = []
+    for k, w in sorted(worst.items()):
+        out.append("[S2-RULER] %s: 測った %d 区画・物差しの外 %d ｜ ずれ（+ = 見えが当たりより内）p5 の最小 %+.1fcm・p95 の最大 %+.1fcm・平均の最大 %.1fcm（決まり ±%.0fcm・平均 ≤ %.0fcm）%s" % (
+            k, w["n"], w["bad"], w["p5"], w["p95"], w["mean"], FF.TOL_CM, FF.MEAN_CM, "✅" if w["bad"] == 0 else "🔴"))
+    return out, rows
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    import export_ue as EU
+    with contextlib.redirect_stdout(io.StringIO()):
+        B = EU.load_design(os.path.join(REPO, "tools", "c2n", "designer", "design_c2nc.py"))
+        EU.fences(B) if not getattr(B, "fence_waist", None) and hasattr(EU, "fences") else None
+    if not getattr(B, "fence_waist", None):
+        js = json.load(io.open(os.path.join(REPO, "data", "cc_halo_b.build.json"), encoding="utf-8"))
+        B.fence_waist = js.get("fence_waist", [])
+    res = build(B, getattr(B.M.get("CRYSTAL"), "RECC", None))
+    for ln in res["lines"]:
+        print(ln)
+    if "--verify" in sys.argv:
+        out, rows = verify(res)
+        for ln in out:
+            print(ln)
+        for r in rows:
+            if not r[6]:
+                print("   🔴 %s %s: p5 %+.1f / p95 %+.1f / 平均 %.1f%s" % (r[0], r[1], r[2], r[3], r[4], (" ・端 %+.1f / %+.1f" % r[5]) if r[5] else ""))
+
+
+if __name__ == "__main__":
+    main()
