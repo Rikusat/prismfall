@@ -1468,6 +1468,9 @@ void AXGearCCGameMode::ApplyKitMaterials()
 	int32 NLBFloor = 0;
 	static const TCHAR* LAFloorCls[] = { TEXT("ROAD"), TEXT("PLAZA"), TEXT("ARENA") };
 	static const TCHAR* LAMetalCls[] = { TEXT("WALL"), TEXT("COVER"), TEXT("TRIM"), TEXT("BRIDGE"), TEXT("PIER"), TEXT("CRADLE") };
+	static const TCHAR* LBStoneCls[] = { TEXT("PIER"), TEXT("CLIFF"), TEXT("RIDGE1"), TEXT("RIDGE2"), TEXT("RIDGE3") };
+	const bool bLBStone = IsKitBoard() && XGearLookLB::On(1024);
+	int32 NLBStone = 0;
 	auto InList = [](const FString& C, const TCHAR* const* L, int32 N) { for (int32 i = 0; i < N; ++i) { if (C == L[i]) { return true; } } return false; };
 	// L-A コアの見せ方（ビット 256）: xgear.CCCoreLook が既定（-1）なら L-A の選んだ見せ方（XGearTuning::LA::CC::CoreLook）、ビットを切れば 0（不透明 (b)）
 	const int32 CoreLookEff = (GXGearCCCoreLook >= 0) ? GXGearCCCoreLook
@@ -1560,6 +1563,13 @@ void AXGearCCGameMode::ApplyKitMaterials()
 			                : (Cls == TEXT("MARK2")) ? TEXT("RED") : TEXT("BLUE");   // 3 = 争奪: MARK 青・MARK2 赤（床の線は青 = 片側の見本）
 			Use = StateMat(St, bZone ? TEXT("ZONE") : TEXT("MARK"));
 			if (Use) { ++NState; } else { ++NStateMiss; }
+		}
+		else if (BoardName && bLBStone && !bAssetActor && InList(Cls, LBStoneCls, 5))
+		{
+			// 🔴 L-B 段 2（ビット 1024）: 無地の橋脚 = 石積み / 無地の台地・崖 = 岩の層（18 が作った写し M_CCK_<盤面>_<類>_LBS）。切れば前の材
+			const FString N = FString::Printf(TEXT("M_CCK_%s_%s_LBS"), **BoardName, *Cls);
+			Use = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
+			if (Use) { ++NLBStone; } else { ++NLAMiss; }
 		}
 		else if (BoardName && bLBFloor && !bAssetActor && InList(Cls, LAFloorCls, 3))
 		{
@@ -1875,6 +1885,12 @@ void AXGearCCGameMode::ApplyKitLook()
 				const FLinearColor GL3(XGearLookLB::P(TEXT("GemScat"), XGearTuning::LB::CC::GemScat), XGearLookLB::P(TEXT("GemGlitSpread"), XGearTuning::LB::CC::GemGlitSpread),
 				                       XGearLookLB::P(TEXT("GemGlitLobe"), XGearTuning::LB::CC::GemGlitLobe), 0.f);
 				const bool bG6 = KI->SetVectorParameterValue(FName(TEXT("GemLo3")), GL3);
+				// 🔴 L-B 段 2: 資産の上の層（ビット 512 = 埃の量）/ 桁の側面の石積み（ビット 1024）
+				const float DustNow = (bLAKit && XGearLookLB::On(512)) ? XGearLookLB::P(TEXT("Dust"), XGearTuning::LB::CC::Dust) : 0.f;
+				const bool bD1 = KI->SetScalarParameterValue(FName(TEXT("LBDust")), DustNow);
+				const bool bD2 = KI->SetScalarParameterValue(FName(TEXT("LBStone")), (bLAKit && XGearLookLB::On(1024)) ? 1.f : 0.f);
+				UE_LOG(LogTemp, Warning, TEXT("[LB-STAGE2] 資産の上の層（埃）%.2f・桁の側面の石積み %s%s"), DustNow, (bLAKit && XGearLookLB::On(1024)) ? TEXT("入") : TEXT("切"),
+				       (bD1 && bD2) ? TEXT("") : TEXT(" ｜ 🔴 MPC に LBDust / LBStone が無い（18 を建て直す）"));
 				float FG = -1.f, WD = -1.f, SK = -1.f;
 				KI->GetScalarParameterValue(FName(TEXT("LBFloorGain")), FG);
 				KI->GetScalarParameterValue(FName(TEXT("LBWetDark")), WD);

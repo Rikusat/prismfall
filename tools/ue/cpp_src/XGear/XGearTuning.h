@@ -2744,7 +2744,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	namespace LB
 	{
 		constexpr int32 Stage1Bits = 1 + 2 + 4 + 8 + 16 + 32 + 64;    // = 127（段 1 の全部品）= xgear.LB 127 で「段 1 だけの見え」
-		constexpr int32 DefaultBits = Stage1Bits + 128 + 256 + 2048;  // 段 2: 128 触れる部品 / 256 触れない構造 / 512 資産の上の層 / 1024 台地と縁 / 2048 密度（結晶の母岩）/ 4096 ハローと広場
+		constexpr int32 DefaultBits = Stage1Bits + 128 + 256 + 512 + 1024 + 2048;  // 段 2: 128 触れる部品 / 256 触れない構造 / 512 資産の上の層 / 1024 台地と縁 / 2048 密度（結晶の母岩）/ 4096 ハローと広場
 		namespace CC
 		{
 			// ── ビット 1 光の釣り合い（🔴 Ric 2026-11-12・docs/80 §13.9 = LB0_2_light_sweep.jpg の左から 2 列目）。太陽の色は今の色のまま（変えない）
@@ -2785,6 +2785,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float GemVeil          = 1.f;     // 内部の割れ目（⑦）
 			constexpr float GemSurf          = 1.f;     // 横筋と面取り（⑧）
 			constexpr float GemCore          = 1.f;     // 芯の光（⑥）の倍率
+			constexpr float Dust             = 0.45f;   // 段 2 ビット 512: 資産の上を向く面の埃の量
 			constexpr float GemShadow        = 0.f;     // 結晶の群生が影を落とすか（0 = 落とさない = 既定）
 			constexpr float GemScat          = 0.10f;   // 中の散乱（通った長さに比例する色の光 = 暗い画素を持ち上げる）
 			constexpr float GemGlitSpread    = 0.24f;   // きらめきの微小な面の傾きの広がり（rad）

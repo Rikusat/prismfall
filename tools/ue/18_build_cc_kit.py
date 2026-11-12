@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "L-B-2a"
+VER = "L-B-2b"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -84,7 +84,9 @@ def ensure_mpc(emis_k, moss=None, look=None):
                    # 🔴 L-B 段 1: 発光の線の倍率（ビット 32・C++ が書く・切れば 1）/ 床 v2 の水たまりの閾値（ビット 16）
                    ("LBLineK", 1.0), ("LBPuddleThr", LB_PUDDLE_THR),
                    # 🔴 L-B 段 1 続き（Ric 2026-11-12 19:09）: 床 v2 の明るさの補い（暗い東の下限への床の寄与を 0 以上へ）・濡れた石の暗さ / 空の層（ビット 8）の尺・高い雲の量・星
-                   ("LBFloorGain", LB_FLOOR_GAIN), ("LBWetDark", LB_FLOOR_WET_DARK), ("LBSkyK", 1.0), ("LBCirrus", 1.0), ("LBStarK", 1.0)):
+                   ("LBFloorGain", LB_FLOOR_GAIN), ("LBWetDark", LB_FLOOR_WET_DARK), ("LBSkyK", 1.0), ("LBCirrus", 1.0), ("LBStarK", 1.0),
+                   # 🔴 L-B 段 2: 資産の上を向く面の埃（ビット 512・0 = 無し）/ 桁の側面の石積み（ビット 1024・0 = 無し = 床 v2 の側面は前のまま）
+                   ("LBDust", 0.0), ("LBStone", 0.0)):
         q = unreal.CollectionScalarParameter()
         q.set_editor_property("parameter_name", nm)
         q.set_editor_property("default_value", float(dv))
@@ -499,6 +501,90 @@ def _tex_classify(name):
     return None
 
 
+LB_DUST_COL = (0.50, 0.46, 0.62)       # 埃の色（薄紫・線形）
+LB_DUST_N0 = 0.55                      # 法線の z がこれより上の面から乗り始める
+LB_STONE_HLSL = r"""
+struct FSt
+{
+    float h2(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+    float vn(float2 p)
+    {
+        float2 i = floor(p); float2 f = frac(p); f = f * f * (3.0 - 2.0 * f);
+        return lerp(lerp(h2(i), h2(i + float2(1, 0)), f.x), lerp(h2(i + float2(0, 1)), h2(i + float2(1, 1)), f.x), f.y);
+    }
+};
+FSt S;
+
+float3 Pm = Pw * 0.01;
+float pwm = length(fwidth(Pm));
+float2 rd_ = normalize(Pm.xy + 1e-4);
+float rr_ = length(Pm.xy);
+float radial_ = abs(dot(normalize(Nw.xy + 1e-5), rd_));
+float um = (radial_ > 0.7) ? atan2(Pm.y, Pm.x) * rr_ : ((abs(Nw.x) > abs(Nw.y)) ? Pm.y : Pm.x);
+float rowm = floor(Pm.z / CourseM);
+float uu = um / BlockM + 0.5 * fmod(abs(rowm), 2.0) + 0.37 * frac(sin(rowm * 91.7) * 43758.5453);
+float blk = floor(uu);
+float fzm = frac(Pm.z / CourseM);
+float fum = frac(uu);
+float djm = min(min(fzm, 1.0 - fzm) * CourseM, min(fum, 1.0 - fum) * BlockM);
+float wjm = max(0.016, 0.75 * pwm);
+float jm = saturate(1.0 - djm / wjm) * saturate(0.016 / wjm);
+float hm = frac(sin(blk * 127.1 + rowm * 311.7) * 43758.5453);
+float top = saturate((Nw.z - 0.70) / 0.2);
+if (Mode < 0.5)
+{
+    // 石積み（橋脚）: 段 CourseM・石の幅 BlockM・石ごとの明暗・目地
+    return float4(1.0 + 0.16 * (hm - 0.5), jm * (1.0 - top), top, 0.0);
+}
+// 岩の層（台地・崖）: 水平の層（起伏でうねる）・層ごとの明暗・層の下端の影の線・縦の浸食の筋・上の面は埃
+float w1 = S.vn(Pm.xy / 45.0) * 3.0 + S.vn(Pm.xy / 11.0) * 0.9;
+float v = (Pm.z + w1) / CourseM;
+float rw = floor(v);
+float f = frac(v);
+float hr = frac(sin(rw * 78.233) * 43758.5453);
+float th = lerp(0.05, 0.12, frac(hr * 7.31));
+float fade = saturate(CourseM * 0.10 / max(pwm, 1e-3));
+float ledge = smoothstep(th, 0.0, f) * fade;
+float fine = 0.5 + 0.5 * sin(v * 25.13 + 3.0 * S.vn(Pm.xy / 6.0));
+float streak = S.vn(float2(atan2(Pm.y, Pm.x) * rr_ / 5.0, Pm.z / 18.0));
+float val = 1.0 + 0.20 * (hr - 0.5) + 0.06 * (fine - 0.5) * fade + 0.12 * (streak - 0.5);
+val = lerp(val, 1.10 + 0.08 * (S.vn(Pm.xy / 7.0) - 0.5), top);
+return float4(val, ledge * (1.0 - top), top, 0.0);
+"""
+LB_STONE_CLS = {"PIER": (0.0, 0.55, 1.25), "CLIFF": (1.0, 2.4, 1.0), "RIDGE1": (1.0, 3.2, 1.0), "RIDGE2": (1.0, 7.0, 1.0), "RIDGE3": (1.0, 12.0, 1.0)}      # 類 → (0 石積み / 1 岩の層, 段 m, 石の幅 m)
+
+
+def make_lb_stone_mat(name, c, mpc, cfg):
+    """L-B 段 2（ビット 1024）: 無地の橋脚 = 石積みの目地 / 無地の台地・崖 = 岩の層。色は類の色のまま（明暗と目地だけ）"""
+    m, path = _new_mat(name)
+    cu = _ex(m, unreal.MaterialExpressionCustom, -1300, 0)
+    cu.set_editor_property("code", LB_STONE_HLSL)
+    cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
+    cu.set_editor_property("description", "LBStone")
+    wires = [("Pw", _ex(m, unreal.MaterialExpressionWorldPosition, -1700, 0)), ("Nw", _ex(m, unreal.MaterialExpressionVertexNormalWS, -1700, 80)),
+             ("Mode", _k1(m, cfg[0], -1700, 160)), ("CourseM", _k1(m, cfg[1], -1700, 230)), ("BlockM", _k1(m, cfg[2], -1700, 300))]
+    ins = []
+    for nm, _e in wires:
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", nm)
+        ins.append(ci)
+    cu.set_editor_property("inputs", ins)
+    for nm, e in wires:
+        if not mel.connect_material_expressions(e, "", cu, nm):
+            raise RuntimeError(f"🔴 石の材 {name}: 入力 {nm} がつながらない")
+    val = _mask(m, cu, -1000, -60, rr=True)
+    joint = _mask(m, cu, -1000, 20, gg=True)
+    base = c.get("base") or [0.4, 0.38, 0.45]
+    col = _mul(m, _mul(m, _k3(m, base, -1000, -200), val, -820, -140), _lerp(m, _k1(m, 1.0, -820, -40), _k1(m, 0.55, -820, 0), joint, -700, -20), -560, -100)
+    _out(col, unreal.MaterialProperty.MP_BASE_COLOR)
+    _out(_lerp(m, _k1(m, float(c.get("rough") if c.get("rough") is not None else 0.85), -820, 120), _k1(m, 0.95, -820, 160), joint, -700, 140), unreal.MaterialProperty.MP_ROUGHNESS)
+    _out(_k1(m, 0.0, -560, 220), unreal.MaterialProperty.MP_METALLIC)
+    _out(_k1(m, KIT_SPECULAR, -560, 280), unreal.MaterialProperty.MP_SPECULAR)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return m
+
+
 def make_asset_mat(name, texs, am, mpc, la):
     m, path = _new_mat(name)
     tc = _ex(m, unreal.MaterialExpressionTextureSample, -2000, -300, texture=texs["Color"], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
@@ -552,6 +638,11 @@ def make_asset_mat(name, texs, am, mpc, la):
         val.set_editor_property("parameter_name", "MossVal")
         adj = _mul(m, _add(m, Y, _mul(m, _op(m, unreal.MaterialExpressionSubtract, tgt, Y, -1200, -700), sat, -1080, -720), -960, -700), val, -840, -720)
         main = _lerp(m, main, adj, w, -700, -400)
+    # 🔴 L-B 段 2（ビット 512 = 資産の上の層）: 上を向く面に薄紫の埃（参照の雪の役 = 面の向きの情報・資産どうしの色調をそろえる）。量 = MPC LBDust（0 = 無し = 前のまま）
+    nz_ = _mask(m, _ex(m, unreal.MaterialExpressionPixelNormalWS, -700, -640), -560, -640, bb=True)
+    up_ = _un(m, unreal.MaterialExpressionSaturate, _mul(m, _op(m, unreal.MaterialExpressionSubtract, nz_, _k1(m, LB_DUST_N0, -560, -580), -440, -620),
+                                                         _k1(m, 1.0 / (1.0 - LB_DUST_N0), -440, -560), -320, -600), -200, -600)
+    main = _lerp(m, main, _k3(m, LB_DUST_COL, -320, -700), _mul(m, _mul(m, up_, up_, -200, -680), _mpc_s(m, mpc, "LBDust", -200, -760), -80, -700), 40, -500)
     _out(main, unreal.MaterialProperty.MP_BASE_COLOR)
     _out(tn, unreal.MaterialProperty.MP_NORMAL)
     _out(_mask(m, to, -1800, 200, rr=True), unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
@@ -1150,7 +1241,25 @@ float n2 = lerp(lerp(H2(i2), H2(i2 + float2(1, 0)), f2.x), lerp(H2(i2 + float2(0
 #undef H2
 float pn = 0.65 * n1 + 0.35 * n2;
 float pud = smoothstep(Thr - 0.04, Thr + 0.04, pn);
-return float4(h, joint, pud, 0.0);
+float side = step(abs(Nw.z), 0.5) * step(0.5, Stone);
+
+float3 Pm = Pw * 0.01;
+float pwm = length(fwidth(Pm));
+float2 rd_ = normalize(Pm.xy + 1e-4);
+float rr_ = length(Pm.xy);
+float radial_ = abs(dot(normalize(Nw.xy + 1e-5), rd_));
+float um = (radial_ > 0.7) ? atan2(Pm.y, Pm.x) * rr_ : ((abs(Nw.x) > abs(Nw.y)) ? Pm.y : Pm.x);
+float rowm = floor(Pm.z / 0.55);
+float uu = um / 1.25 + 0.5 * fmod(abs(rowm), 2.0) + 0.37 * frac(sin(rowm * 91.7) * 43758.5453);
+float blk = floor(uu);
+float fzm = frac(Pm.z / 0.55);
+float fum = frac(uu);
+float djm = min(min(fzm, 1.0 - fzm) * 0.55, min(fum, 1.0 - fum) * 1.25);
+float wjm = max(0.016, 0.75 * pwm);
+float jm = saturate(1.0 - djm / wjm) * saturate(0.016 / wjm);
+float hm = frac(sin(blk * 127.1 + rowm * 311.7) * 43758.5453);
+if (side > 0.5) { h = hm; joint = jm; pud = 0.0; }
+return float4(h, joint, pud, side);
 """
 
 
@@ -1173,7 +1282,8 @@ def make_lb_floor_mat(name, c, mpc):
     thr.set_editor_property("collection", mpc)
     thr.set_editor_property("parameter_name", "LBPuddleThr")
     wires = [("Pw", _ex(m, unreal.MaterialExpressionWorldPosition, -1900, 0)), ("BandM", _k1(m, LB_FLOOR_BAND_M, -1900, 80)), ("SlabM", _k1(m, LB_FLOOR_SLAB_M, -1900, 150)),
-             ("JointM", _k1(m, LB_FLOOR_JOINT_M, -1900, 220)), ("Thr", thr)]
+             ("JointM", _k1(m, LB_FLOOR_JOINT_M, -1900, 220)), ("Thr", thr),
+             ("Nw", _ex(m, unreal.MaterialExpressionVertexNormalWS, -1900, 380)), ("Stone", _mpc_s(m, mpc, "LBStone", -1900, 460))]
     ins = []
     for nm, _e in wires:
         ci = unreal.CustomInput()
@@ -1895,6 +2005,9 @@ def build_one(js_path):
             mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, int(c.get("crystal2_cid") or 2))      # 標の結晶 = 類の発光の色
         else:
             mat = make_mat(f"M_CCK_{name}_{cls}", c, mpc, line=(cls in LB_LINE))
+        if cls in LB_STONE_CLS:
+            make_lb_stone_mat(f"M_CCK_{name}_{cls}_LBS", c, mpc, LB_STONE_CLS[cls])      # 🔴 L-B 段 2（ビット 1024）: C++ が差し替える
+            rep["lb_stone_mats"] = rep.get("lb_stone_mats", 0) + 1
         # L-A（docs/80 §7）: 類の材の写し（xgear.LA 4 = 床 / 8 = 材で C++ が差し替える）
         if cls in LA_FLOOR:
             make_la_floor_mat(f"M_CCK_{name}_{cls}_LA", c, mpc)
