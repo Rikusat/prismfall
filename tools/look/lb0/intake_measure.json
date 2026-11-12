@@ -1,0 +1,3246 @@
+{
+ "CC_BEAM_01": {
+  "group": "beam",
+  "file": "CC_BEAM_01.glb",
+  "size": 13237032,
+  "tris": 28698,
+  "verts": 26727,
+  "lo": [
+   -0.12971128523349762,
+   -0.16657793521881104,
+   -0.49064692854881287
+  ],
+  "hi": [
+   0.12956221401691437,
+   0.15991462767124176,
+   0.49075132608413696
+  ],
+  "ext": [
+   0.259273499250412,
+   0.3264925628900528,
+   0.9813982546329498
+  ],
+  "origin": {
+   "dx": 7.453560829162598e-05,
+   "dy": 0.16657793521881104,
+   "dz": -5.219876766204834e-05
+  },
+  "axis_deg": -89.9128231741253,
+  "elong": 3.2706812249999206,
+  "long_ax": "Z",
+  "bottom_n": 129,
+  "bottom_x": 0.22470369935035706,
+  "bottom_z": 0.6510646343231201,
+  "bottom_tilt": 0.15134517882422469,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_608cd74b-a040-45aa-a414-4b7de331bd64",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3940879,
+    "name": "Color_608cd74b-a040-45aa-a414-4b7de331bd64"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1434683,
+    "name": "ORM_608cd74b-a040-45aa-a414-4b7de331bd64"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 6832081,
+    "name": "NormalGL_608cd74b-a040-45aa-a414-4b7de331bd64"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_BEAM_02": {
+  "group": "beam",
+  "file": "CC_BEAM_02.glb",
+  "size": 12918824,
+  "tris": 21868,
+  "verts": 18721,
+  "lo": [
+   -0.1099926009774208,
+   -0.14706221222877502,
+   -0.49044644832611084
+  ],
+  "hi": [
+   0.11817963421344757,
+   0.15397173166275024,
+   0.4835997223854065
+  ],
+  "ext": [
+   0.22817223519086838,
+   0.30103394389152527,
+   0.9740461707115173
+  ],
+  "origin": {
+   "dx": -0.004093516618013382,
+   "dy": 0.14706221222877502,
+   "dz": 0.003423362970352173
+  },
+  "axis_deg": 89.91075804327862,
+  "elong": 4.064148537033842,
+  "long_ax": "Z",
+  "bottom_n": 606,
+  "bottom_x": 0.21091552078723907,
+  "bottom_z": 0.8379097878932953,
+  "bottom_tilt": 0.27278879023920816,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_1b88c4f7-29e0-4ada-9fc2-bad30ecdd9a8",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3952492,
+    "name": "Color_1b88c4f7-29e0-4ada-9fc2-bad30ecdd9a8"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1139519,
+    "name": "ORM_1b88c4f7-29e0-4ada-9fc2-bad30ecdd9a8"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 7094603,
+    "name": "NormalGL_1b88c4f7-29e0-4ada-9fc2-bad30ecdd9a8"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_BEAM_03": {
+  "group": "beam",
+  "file": "CC_BEAM_03.glb",
+  "size": 11584840,
+  "tris": 27670,
+  "verts": 23657,
+  "lo": [
+   -0.48961275815963745,
+   -0.16705350577831268,
+   -0.1198936179280281
+  ],
+  "hi": [
+   0.4897116720676422,
+   0.14150075614452362,
+   0.11583418399095535
+  ],
+  "ext": [
+   0.9793244302272797,
+   0.3085542619228363,
+   0.23572780191898346
+  ],
+  "origin": {
+   "dx": -4.945695400238037e-05,
+   "dy": 0.16705350577831268,
+   "dz": 0.002029716968536377
+  },
+  "axis_deg": 0.005565035585874338,
+  "elong": 3.243467603317597,
+  "long_ax": "X",
+  "bottom_n": 205,
+  "bottom_x": 0.15715184807777405,
+  "bottom_z": 0.22039588540792465,
+  "bottom_tilt": 1.1038607057528793,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_ca6d196e-8b86-4bb9-a733-683e2c97ba6f",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3015647,
+    "name": "Color_ca6d196e-8b86-4bb9-a733-683e2c97ba6f"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1447370,
+    "name": "ORM_ca6d196e-8b86-4bb9-a733-683e2c97ba6f"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 6196848,
+    "name": "NormalGL_ca6d196e-8b86-4bb9-a733-683e2c97ba6f"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_CLIFF_01": {
+  "group": "cliff",
+  "file": "CC_Cliff_01.glb",
+  "size": 11128320,
+  "tris": 10018,
+  "verts": 15881,
+  "lo": [
+   -0.45713213086128235,
+   -0.48969313502311707,
+   -0.4893309772014618
+  ],
+  "hi": [
+   0.45458507537841797,
+   0.4890620708465576,
+   0.4894242286682129
+  ],
+  "ext": [
+   0.9117172062397003,
+   0.9787552058696747,
+   0.9787552058696747
+  ],
+  "origin": {
+   "dx": 0.00127352774143219,
+   "dy": 0.48969313502311707,
+   "dz": -4.6625733375549316e-05
+  },
+  "axis_deg": 80.54785173315001,
+  "elong": 1.9270698870019234,
+  "long_ax": "Z",
+  "bottom_n": 288,
+  "bottom_x": 0.9098018407821655,
+  "bottom_z": 0.9730091094970703,
+  "bottom_tilt": 0.20268314151963213,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_452837f3-06cd-4eb7-97c4-1fa5e15311e0",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3311471,
+    "name": "Color_452837f3-06cd-4eb7-97c4-1fa5e15311e0"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 2064698,
+    "name": "ORM_452837f3-06cd-4eb7-97c4-1fa5e15311e0"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 5181922,
+    "name": "NormalGL_452837f3-06cd-4eb7-97c4-1fa5e15311e0"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_CLIFF_02": {
+  "group": "cliff",
+  "file": "CC_Cliff_02.glb",
+  "size": 12239116,
+  "tris": 15837,
+  "verts": 19300,
+  "lo": [
+   -0.29188352823257446,
+   -0.3840973973274231,
+   -0.48946937918663025
+  ],
+  "hi": [
+   0.2924560606479645,
+   0.4895382523536682,
+   0.48762309551239014
+  ],
+  "ext": [
+   0.5843395888805389,
+   0.8736356496810913,
+   0.9770924746990204
+  ],
+  "origin": {
+   "dx": -0.0002862662076950073,
+   "dy": 0.3840973973274231,
+   "dz": 0.0009231418371200562
+  },
+  "axis_deg": 85.08446876515141,
+  "elong": 1.7505598677266858,
+  "long_ax": "Z",
+  "bottom_n": 546,
+  "bottom_x": 0.5843395888805389,
+  "bottom_z": 0.9655972719192505,
+  "bottom_tilt": 0.09567036371211873,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_7a91d98c-c973-44fc-81ab-426125b34596",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3389900,
+    "name": "Color_7a91d98c-c973-44fc-81ab-426125b34596"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 3115101,
+    "name": "ORM_7a91d98c-c973-44fc-81ab-426125b34596"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 5019562,
+    "name": "NormalGL_7a91d98c-c973-44fc-81ab-426125b34596"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_CLIFF_03": {
+  "group": "cliff",
+  "file": "CC_Cliff_03.glb",
+  "size": 8733472,
+  "tris": 9594,
+  "verts": 16852,
+  "lo": [
+   -0.4900297522544861,
+   -0.4193819463253021,
+   -0.3347523510456085
+  ],
+  "hi": [
+   0.49008432030677795,
+   0.4207158088684082,
+   0.33464065194129944
+  ],
+  "ext": [
+   0.980114072561264,
+   0.8400977551937103,
+   0.669393002986908
+  ],
+  "origin": {
+   "dx": -2.728402614593506e-05,
+   "dy": 0.4193819463253021,
+   "dz": 5.5849552154541016e-05
+  },
+  "axis_deg": 9.10183145751974,
+  "elong": 1.2326472915287596,
+  "long_ax": "X",
+  "bottom_n": 284,
+  "bottom_x": 0.945589542388916,
+  "bottom_z": 0.5658192932605743,
+  "bottom_tilt": 0.12018911059181209,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_fd2b4e5c-8ccd-4cf9-93c8-7a7527f2eb3c",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3059783,
+    "name": "Color_fd2b4e5c-8ccd-4cf9-93c8-7a7527f2eb3c"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1474436,
+    "name": "ORM_fd2b4e5c-8ccd-4cf9-93c8-7a7527f2eb3c"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 3600500,
+    "name": "NormalGL_fd2b4e5c-8ccd-4cf9-93c8-7a7527f2eb3c"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_COVER_BOX_06A": {
+  "group": "cover",
+  "file": "CC_COVER_BOX_06A.glb",
+  "size": 11533332,
+  "tris": 3746,
+  "verts": 5187,
+  "lo": [
+   -0.1066943109035492,
+   -0.09667492657899857,
+   -0.4917749762535095
+  ],
+  "hi": [
+   0.10678351670503616,
+   0.09757065027952194,
+   0.49099230766296387
+  ],
+  "ext": [
+   0.21347782760858536,
+   0.1942455768585205,
+   0.9827672839164734
+  ],
+  "origin": {
+   "dx": -4.46029007434845e-05,
+   "dy": 0.09667492657899857,
+   "dz": 0.00039133429527282715
+  },
+  "axis_deg": -88.74724606089914,
+  "elong": 3.488130133235315,
+  "long_ax": "Z",
+  "bottom_n": 254,
+  "bottom_x": 0.20578493922948837,
+  "bottom_z": 0.9750744104385376,
+  "bottom_tilt": 0.011217336586066978,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_54c5ee71-5ca7-4005-a5de-a69fd9eceb06",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2349079,
+    "name": "Color_54c5ee71-5ca7-4005-a5de-a69fd9eceb06"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 2161734,
+    "name": "ORM_54c5ee71-5ca7-4005-a5de-a69fd9eceb06"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 6832136,
+    "name": "NormalGL_54c5ee71-5ca7-4005-a5de-a69fd9eceb06"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_COVER_BOX_06B": {
+  "group": "cover",
+  "file": "CC_COVER_BOX_06B.glb",
+  "size": 10614004,
+  "tris": 4307,
+  "verts": 7937,
+  "lo": [
+   -0.15264974534511566,
+   -0.19274425506591797,
+   -0.4899313747882843
+  ],
+  "hi": [
+   0.15222710371017456,
+   0.1888311207294464,
+   0.4898928999900818
+  ],
+  "ext": [
+   0.3048768490552902,
+   0.3815753757953644,
+   0.9798242747783661
+  ],
+  "origin": {
+   "dx": 0.00021132081747055054,
+   "dy": 0.19274425506591797,
+   "dz": 1.9237399101257324e-05
+  },
+  "axis_deg": 89.98431724090365,
+  "elong": 2.54008022484375,
+  "long_ax": "Z",
+  "bottom_n": 261,
+  "bottom_x": 0.2684450000524521,
+  "bottom_z": 0.9395575225353241,
+  "bottom_tilt": 0.07614472300698058,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_7ea2d454-20e7-4e3f-9277-12fe8dcc4464",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3014314,
+    "name": "Color_7ea2d454-20e7-4e3f-9277-12fe8dcc4464"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1740207,
+    "name": "ORM_7ea2d454-20e7-4e3f-9277-12fe8dcc4464"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 5577732,
+    "name": "NormalGL_7ea2d454-20e7-4e3f-9277-12fe8dcc4464"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_COVER_BOX_10A": {
+  "group": "cover",
+  "file": "CC_COVER_BOX_10A.glb",
+  "size": 9695276,
+  "tris": 5013,
+  "verts": 8063,
+  "lo": [
+   -0.1257731169462204,
+   -0.12616069614887238,
+   -0.490608274936676
+  ],
+  "hi": [
+   0.12386063486337662,
+   0.12731356918811798,
+   0.4906444549560547
+  ],
+  "ext": [
+   0.24963375180959702,
+   0.25347426533699036,
+   0.9812527298927307
+  ],
+  "origin": {
+   "dx": 0.0009562410414218903,
+   "dy": 0.12616069614887238,
+   "dz": -1.8090009689331055e-05
+  },
+  "axis_deg": 88.98102749962983,
+  "elong": 3.2890298970113845,
+  "long_ax": "Z",
+  "bottom_n": 319,
+  "bottom_x": 0.20930832624435425,
+  "bottom_z": 0.9505285620689392,
+  "bottom_tilt": 0.014289964771600711,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_3c749409-9373-4668-ae2d-9f55b1d1c7ca",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2001080,
+    "name": "Color_3c749409-9373-4668-ae2d-9f55b1d1c7ca"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1850701,
+    "name": "ORM_3c749409-9373-4668-ae2d-9f55b1d1c7ca"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 5553480,
+    "name": "NormalGL_3c749409-9373-4668-ae2d-9f55b1d1c7ca"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_COVER_BOX_10B": {
+  "group": "cover",
+  "file": "CC_COVER_BOX_10B.glb",
+  "size": 10782428,
+  "tris": 5532,
+  "verts": 9983,
+  "lo": [
+   -0.14841289818286896,
+   -0.16440600156784058,
+   -0.488675057888031
+  ],
+  "hi": [
+   0.14811521768569946,
+   0.1589052379131317,
+   0.48891115188598633
+  ],
+  "ext": [
+   0.2965281158685684,
+   0.3233112394809723,
+   0.9775862097740173
+  ],
+  "origin": {
+   "dx": 0.00014884024858474731,
+   "dy": 0.16440600156784058,
+   "dz": -0.00011804699897766113
+  },
+  "axis_deg": 89.78778473197067,
+  "elong": 2.4376853441909,
+  "long_ax": "Z",
+  "bottom_n": 327,
+  "bottom_x": 0.275484174489975,
+  "bottom_z": 0.958455353975296,
+  "bottom_tilt": 0.12439633518046961,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_f27fc055-0032-40ab-9658-3da38d547505",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2879740,
+    "name": "Color_f27fc055-0032-40ab-9658-3da38d547505"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 2147150,
+    "name": "ORM_f27fc055-0032-40ab-9658-3da38d547505"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 5400967,
+    "name": "NormalGL_f27fc055-0032-40ab-9658-3da38d547505"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_COVER_LOW_06": {
+  "group": "cover",
+  "file": "CC_COVER_LOW_06.glb",
+  "size": 9854104,
+  "tris": 3858,
+  "verts": 5414,
+  "lo": [
+   -0.1950606405735016,
+   -0.1625158190727234,
+   -0.48870670795440674
+  ],
+  "hi": [
+   0.19693464040756226,
+   0.1622253805398941,
+   0.49128150939941406
+  ],
+  "ext": [
+   0.39199528098106384,
+   0.3247411996126175,
+   0.9799882173538208
+  ],
+  "origin": {
+   "dx": -0.0009369999170303345,
+   "dy": 0.1625158190727234,
+   "dz": -0.0012874007225036621
+  },
+  "axis_deg": 89.59712925201524,
+  "elong": 2.702375964019345,
+  "long_ax": "Z",
+  "bottom_n": 399,
+  "bottom_x": 0.3593290150165558,
+  "bottom_z": 0.9511650204658508,
+  "bottom_tilt": 0.07321349697306548,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_1480d908-9a99-432d-8058-b6c1386ee582",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2002665,
+    "name": "Color_1480d908-9a99-432d-8058-b6c1386ee582"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1140661,
+    "name": "ORM_1480d908-9a99-432d-8058-b6c1386ee582"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 6512460,
+    "name": "NormalGL_1480d908-9a99-432d-8058-b6c1386ee582"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": {
+   "order": {
+    "no": "9",
+    "dims": [
+     6.0,
+     2.0,
+     1.8
+    ],
+    "tris_max": 2500,
+    "count": 6,
+    "place": "cover"
+   },
+   "s_uniform": 5.542875379370443,
+   "err_long": -0.0946745729927293,
+   "err_short": 0.08639049588966885,
+   "per_axis": [
+    6.122522591344304,
+    5.1021022370333435,
+    5.542875379370443
+   ],
+   "named": false
+  }
+ },
+ "CC_COVER_LOW_10": {
+  "group": "cover",
+  "file": "CC_COVER_LOW_10.glb",
+  "size": 8650124,
+  "tris": 3406,
+  "verts": 3919,
+  "lo": [
+   -0.09287285804748535,
+   -0.16741730272769928,
+   -0.48884880542755127
+  ],
+  "hi": [
+   0.09273546189069748,
+   0.16744309663772583,
+   0.48894351720809937
+  ],
+  "ext": [
+   0.18560831993818283,
+   0.3348603993654251,
+   0.9777923226356506
+  ],
+  "origin": {
+   "dx": 6.869807839393616e-05,
+   "dy": 0.16741730272769928,
+   "dz": -4.735589027404785e-05
+  },
+  "axis_deg": -89.03271879571417,
+  "elong": 4.713975450985724,
+  "long_ax": "Z",
+  "bottom_n": 150,
+  "bottom_x": 0.18560831993818283,
+  "bottom_z": 0.9777923226356506,
+  "bottom_tilt": 0.03359635077183519,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_f7463521-f5cd-44ec-92a8-7d3319bdfef5",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 1687688,
+    "name": "Color_f7463521-f5cd-44ec-92a8-7d3319bdfef5"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1018349,
+    "name": "ORM_f7463521-f5cd-44ec-92a8-7d3319bdfef5"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 5796320,
+    "name": "NormalGL_f7463521-f5cd-44ec-92a8-7d3319bdfef5"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": {
+   "order": {
+    "no": "8",
+    "dims": [
+     10.0,
+     2.0,
+     1.8
+    ],
+    "tris_max": 3000,
+    "count": 12,
+    "place": "cover"
+   },
+   "s_uniform": 5.375374345282624,
+   "err_long": -0.47440002338900134,
+   "err_short": -0.5011428993666414,
+   "per_axis": [
+    10.227120594529607,
+    10.775379038321685,
+    5.375374345282624
+   ],
+   "named": true
+  }
+ },
+ "CC_PARAPET_01": {
+  "group": "cover",
+  "file": "CC_PARAPET_01.glb",
+  "size": 7616404,
+  "tris": 3482,
+  "verts": 4870,
+  "lo": [
+   -0.12801457941532135,
+   -0.24894098937511444,
+   -0.4908703565597534
+  ],
+  "hi": [
+   0.12795700132846832,
+   0.25145459175109863,
+   0.49067485332489014
+  ],
+  "ext": [
+   0.2559715807437897,
+   0.5003955811262131,
+   0.9815452098846436
+  ],
+  "origin": {
+   "dx": 2.8789043426513672e-05,
+   "dy": 0.24894098937511444,
+   "dz": 9.775161743164062e-05
+  },
+  "axis_deg": -89.78913400634596,
+  "elong": 3.3245150161950043,
+  "long_ax": "Z",
+  "bottom_n": 256,
+  "bottom_x": 0.21170584857463837,
+  "bottom_z": 0.9603746235370636,
+  "bottom_tilt": 0.25960765443775263,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_0f6ba090-8a09-48c7-a273-77d011340e1b",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 1912229,
+    "name": "Color_0f6ba090-8a09-48c7-a273-77d011340e1b"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1348927,
+    "name": "ORM_0f6ba090-8a09-48c7-a273-77d011340e1b"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 4176592,
+    "name": "NormalGL_0f6ba090-8a09-48c7-a273-77d011340e1b"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_PARAPET_02": {
+  "group": "cover",
+  "file": "CC_PARAPET_02.glb",
+  "size": 12270708,
+  "tris": 4490,
+  "verts": 6805,
+  "lo": [
+   -0.20443063974380493,
+   -0.3061409592628479,
+   -0.49062466621398926
+  ],
+  "hi": [
+   0.20457997918128967,
+   0.30065417289733887,
+   0.4848560392856598
+  ],
+  "ext": [
+   0.4090106189250946,
+   0.6067951321601868,
+   0.975480705499649
+  ],
+  "origin": {
+   "dx": -7.46697187423706e-05,
+   "dy": 0.3061409592628479,
+   "dz": 0.002884313464164734
+  },
+  "axis_deg": -88.72894029241935,
+  "elong": 1.9363003957500549,
+  "long_ax": "Z",
+  "bottom_n": 787,
+  "bottom_x": 0.36100466549396515,
+  "bottom_z": 0.9524378776550293,
+  "bottom_tilt": 0.1263016057422431,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_d9ce593b-d2e6-4281-9864-1e76ab5b90c3",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 1883966,
+    "name": "Color_d9ce593b-d2e6-4281-9864-1e76ab5b90c3"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 2878935,
+    "name": "ORM_d9ce593b-d2e6-4281-9864-1e76ab5b90c3"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 7261181,
+    "name": "NormalGL_d9ce593b-d2e6-4281-9864-1e76ab5b90c3"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_WAISTWALL_01": {
+  "group": "cover",
+  "file": "CC_WAISTWALL_01.glb",
+  "size": 8150572,
+  "tris": 3006,
+  "verts": 4584,
+  "lo": [
+   -0.16354918479919434,
+   -0.29386013746261597,
+   -0.4878023862838745
+  ],
+  "hi": [
+   0.1642714887857437,
+   0.2908492088317871,
+   0.4879913032054901
+  ],
+  "ext": [
+   0.32782067358493805,
+   0.5847093462944031,
+   0.9757936894893646
+  ],
+  "origin": {
+   "dx": -0.0003611519932746887,
+   "dy": 0.29386013746261597,
+   "dz": -9.445846080780029e-05
+  },
+  "axis_deg": -89.66922397875015,
+  "elong": 2.3193047458529326,
+  "long_ax": "Z",
+  "bottom_n": 304,
+  "bottom_x": 0.30481569468975067,
+  "bottom_z": 0.9604570269584656,
+  "bottom_tilt": 0.042170667144273616,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_d6742dff-4a94-4290-9828-d48f7317f06b",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 1839411,
+    "name": "Color_d6742dff-4a94-4290-9828-d48f7317f06b"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1327027,
+    "name": "ORM_d6742dff-4a94-4290-9828-d48f7317f06b"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 4817490,
+    "name": "NormalGL_d6742dff-4a94-4290-9828-d48f7317f06b"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_WAISTWALL_02": {
+  "group": "cover",
+  "file": "CC_WAISTWALL_02.glb",
+  "size": 10628280,
+  "tris": 4068,
+  "verts": 6814,
+  "lo": [
+   -0.162131667137146,
+   -0.34465882182121277,
+   -0.48667198419570923
+  ],
+  "hi": [
+   0.16219255328178406,
+   0.34429022669792175,
+   0.49013879895210266
+  ],
+  "ext": [
+   0.32432422041893005,
+   0.6889490485191345,
+   0.9768107831478119
+  ],
+  "origin": {
+   "dx": -3.0443072319030762e-05,
+   "dy": 0.34465882182121277,
+   "dz": -0.0017334073781967163
+  },
+  "axis_deg": -89.5314410332039,
+  "elong": 2.47751442757224,
+  "long_ax": "Z",
+  "bottom_n": 294,
+  "bottom_x": 0.30129529535770416,
+  "bottom_z": 0.9518627524375916,
+  "bottom_tilt": 0.18089797371772554,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_07f1c3ea-3b71-495a-bde9-3e40ab7dbd5c",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2403825,
+    "name": "Color_07f1c3ea-3b71-495a-bde9-3e40ab7dbd5c"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1337366,
+    "name": "ORM_07f1c3ea-3b71-495a-bde9-3e40ab7dbd5c"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 6642706,
+    "name": "NormalGL_07f1c3ea-3b71-495a-bde9-3e40ab7dbd5c"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_DEBRIS_01": {
+  "group": "debris",
+  "file": "CC_Debris_01.glb",
+  "size": 7912736,
+  "tris": 4509,
+  "verts": 8351,
+  "lo": [
+   -0.4901942014694214,
+   -0.041429102420806885,
+   -0.4449613094329834
+  ],
+  "hi": [
+   0.4903908371925354,
+   0.03916694223880768,
+   0.46270352602005005
+  ],
+  "ext": [
+   0.9805850386619568,
+   0.08059604465961456,
+   0.9076648354530334
+  ],
+  "origin": {
+   "dx": -9.831786155700684e-05,
+   "dy": 0.041429102420806885,
+   "dz": -0.008871108293533325
+  },
+  "axis_deg": -14.336324084261486,
+  "elong": 1.2166405782215164,
+  "long_ax": "X",
+  "bottom_n": 4,
+  "bottom_x": 0.0,
+  "bottom_z": 0.0,
+  "bottom_tilt": null,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_b8e924ab-ab44-4b1e-9e78-3ffa7030bb94",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2513375,
+    "name": "Color_b8e924ab-ab44-4b1e-9e78-3ffa7030bb94"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1734860,
+    "name": "ORM_b8e924ab-ab44-4b1e-9e78-3ffa7030bb94"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 3368290,
+    "name": "NormalGL_b8e924ab-ab44-4b1e-9e78-3ffa7030bb94"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_DEBRIS_02": {
+  "group": "debris",
+  "file": "CC_Debris_02.glb",
+  "size": 8407444,
+  "tris": 2487,
+  "verts": 3732,
+  "lo": [
+   -0.4869610071182251,
+   -0.0976756364107132,
+   -0.4186466634273529
+  ],
+  "hi": [
+   0.4846647083759308,
+   0.09626545757055283,
+   0.4147239923477173
+  ],
+  "ext": [
+   0.9716257154941559,
+   0.19394109398126602,
+   0.8333706557750702
+  ],
+  "origin": {
+   "dx": 0.0011481493711471558,
+   "dy": 0.0976756364107132,
+   "dz": 0.00196133553981781
+  },
+  "axis_deg": -13.0769251212837,
+  "elong": 1.2312783259405886,
+  "long_ax": "X",
+  "bottom_n": 8,
+  "bottom_x": 0.0019201934337615967,
+  "bottom_z": 0.0,
+  "bottom_tilt": null,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_6ac33ebb-ded4-46ff-8dea-39e6b6c6f544",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2221606,
+    "name": "Color_6ac33ebb-ded4-46ff-8dea-39e6b6c6f544"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1860077,
+    "name": "ORM_6ac33ebb-ded4-46ff-8dea-39e6b6c6f544"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 4189493,
+    "name": "NormalGL_6ac33ebb-ded4-46ff-8dea-39e6b6c6f544"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_GIANT_MACHINE_01": {
+  "group": "far",
+  "file": "CC_GIANT_MACHINE_01.glb",
+  "size": 8351544,
+  "tris": 10383,
+  "verts": 16673,
+  "lo": [
+   -0.13284851610660553,
+   -0.48903295397758484,
+   -0.3803187608718872
+  ],
+  "hi": [
+   0.1331421583890915,
+   0.48881760239601135,
+   0.3774676024913788
+  ],
+  "ext": [
+   0.265990674495697,
+   0.9778505563735962,
+   0.757786363363266
+  ],
+  "origin": {
+   "dx": -0.00014682114124298096,
+   "dy": 0.48903295397758484,
+   "dz": 0.0014255791902542114
+  },
+  "axis_deg": 89.84395213117732,
+  "elong": 3.498795983411358,
+  "long_ax": "Z",
+  "bottom_n": 793,
+  "bottom_x": 0.25833623111248016,
+  "bottom_z": 0.696551114320755,
+  "bottom_tilt": 0.37453225227938086,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_3af9607a-c93b-4644-8b2e-046a1fd1d804",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2789486,
+    "name": "Color_3af9607a-c93b-4644-8b2e-046a1fd1d804"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1757232,
+    "name": "ORM_3af9607a-c93b-4644-8b2e-046a1fd1d804"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 3207062,
+    "name": "NormalGL_3af9607a-c93b-4644-8b2e-046a1fd1d804"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_AQUEDUCT_PIER_01": {
+  "group": "halo",
+  "file": "CC_AQUEDUCT_PIER_01.glb",
+  "size": 14205968,
+  "tris": 29999,
+  "verts": 16871,
+  "lo": [
+   -0.19853277504444122,
+   -0.488808274269104,
+   -0.19633285701274872
+  ],
+  "hi": [
+   0.1980152130126953,
+   0.030343912541866302,
+   0.20021511614322662
+  ],
+  "ext": [
+   0.39654798805713654,
+   0.5191521868109703,
+   0.39654797315597534
+  ],
+  "origin": {
+   "dx": 0.0002587810158729553,
+   "dy": 0.488808274269104,
+   "dz": -0.0019411295652389526
+  },
+  "axis_deg": 1.383459073465074,
+  "elong": 1.0472596175149183,
+  "long_ax": "X",
+  "bottom_n": 2096,
+  "bottom_x": 0.39654798805713654,
+  "bottom_z": 0.3927166014909744,
+  "bottom_tilt": 0.10387766140472034,
+  "cue": {
+   "top20_x": 0.33907724916934967,
+   "top20_z": 0.3294987976551056,
+   "taper": 0.8550724234679354
+  },
+  "mats": [
+   {
+    "name": "tripo_material_6ced798d-80be-4c25-ad7b-e5e21b3bb7e0",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3194590,
+    "name": "Color_6ced798d-80be-4c25-ad7b-e5e21b3bb7e0"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1211781,
+    "name": "ORM_6ced798d-80be-4c25-ad7b-e5e21b3bb7e0"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 9077794,
+    "name": "NormalGL_6ced798d-80be-4c25-ad7b-e5e21b3bb7e0"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": {
+   "order": {
+    "no": "2",
+    "dims": [
+     3.0,
+     3.0,
+     24.0
+    ],
+    "tris_max": 2500,
+    "count": 16,
+    "place": "halo"
+   },
+   "s_uniform": 46.22921873338597,
+   "err_long": 5.110701226059164,
+   "err_short": 5.110700996436151,
+   "per_axis": [
+    7.5652886670748805,
+    7.56528895135722,
+    46.22921873338597
+   ],
+   "named": true
+  }
+ },
+ "CC_AQUEDUCT_PIER_02": {
+  "group": "halo",
+  "file": "CC_AQUEDUCT_PIER_02.glb",
+  "size": 10885212,
+  "tris": 7758,
+  "verts": 9263,
+  "lo": [
+   -0.22866426408290863,
+   -0.49062201380729675,
+   -0.2314177304506302
+  ],
+  "hi": [
+   0.23020896315574646,
+   0.48856353759765625,
+   0.23129543662071228
+  ],
+  "ext": [
+   0.4588732272386551,
+   0.979185551404953,
+   0.46271316707134247
+  ],
+  "origin": {
+   "dx": -0.0007723495364189148,
+   "dy": 0.49062201380729675,
+   "dz": 6.114691495895386e-05
+  },
+  "axis_deg": -65.27170250198739,
+  "elong": 1.0177391854270783,
+  "long_ax": "Z",
+  "bottom_n": 713,
+  "bottom_x": 0.4569532573223114,
+  "bottom_z": 0.45311330258846283,
+  "bottom_tilt": 0.355518719335758,
+  "cue": {
+   "top20_x": 0.3916742354631424,
+   "top20_z": 0.39935410022735596,
+   "taper": 0.8630705340740441
+  },
+  "mats": [
+   {
+    "name": "tripo_material_fa561cf1-6194-4804-ae61-52652aa9f951",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2645749,
+    "name": "Color_fa561cf1-6194-4804-ae61-52652aa9f951"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1275290,
+    "name": "ORM_fa561cf1-6194-4804-ae61-52652aa9f951"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 6619277,
+    "name": "NormalGL_fa561cf1-6194-4804-ae61-52652aa9f951"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_AQUEDUCT_PIER_03": {
+  "group": "halo",
+  "file": "CC_AQUEDUCT_PIER_03.glb",
+  "size": 10124708,
+  "tris": 7537,
+  "verts": 8766,
+  "lo": [
+   -0.143463596701622,
+   -0.48891130089759827,
+   -0.12766830623149872
+  ],
+  "hi": [
+   0.1420287787914276,
+   0.4901934266090393,
+   0.12716716527938843
+  ],
+  "ext": [
+   0.2854923754930496,
+   0.9791047275066376,
+   0.25483547151088715
+  ],
+  "origin": {
+   "dx": 0.0007174089550971985,
+   "dy": 0.48891130089759827,
+   "dz": 0.00025057047605514526
+  },
+  "axis_deg": -5.9220052588686904,
+  "elong": 1.0643439266167865,
+  "long_ax": "X",
+  "bottom_n": 211,
+  "bottom_x": 0.2720799744129181,
+  "bottom_z": 0.25483547151088715,
+  "bottom_tilt": 0.7106368169170669,
+  "cue": {
+   "top20_x": 0.21843039244413376,
+   "top20_z": 0.23184281587600708,
+   "taper": 0.8120805870055585
+  },
+  "mats": [
+   {
+    "name": "tripo_material_781680ad-d808-43dd-ae12-1f1bfc798539",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2718110,
+    "name": "Color_781680ad-d808-43dd-ae12-1f1bfc798539"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1297382,
+    "name": "ORM_781680ad-d808-43dd-ae12-1f1bfc798539"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 5781555,
+    "name": "NormalGL_781680ad-d808-43dd-ae12-1f1bfc798539"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_GATE_PYLON_01": {
+  "group": "halo",
+  "file": "CC_GATE_PYLON_01.glb",
+  "size": 6317732,
+  "tris": 10143,
+  "verts": 8955,
+  "lo": [
+   -0.10278163850307465,
+   -0.48880189657211304,
+   -0.08730659633874893
+  ],
+  "hi": [
+   0.10259410738945007,
+   0.4881724417209625,
+   0.087358757853508
+  ],
+  "ext": [
+   0.20537574589252472,
+   0.9769743382930756,
+   0.17466535419225693
+  ],
+  "origin": {
+   "dx": 9.376555681228638e-05,
+   "dy": 0.48880189657211304,
+   "dz": -2.608075737953186e-05
+  },
+  "axis_deg": 3.8501207520577174,
+  "elong": 1.2157627632199026,
+  "long_ax": "X",
+  "bottom_n": 613,
+  "bottom_x": 0.2034563571214676,
+  "bottom_z": 0.17082657665014267,
+  "bottom_tilt": 0.2694672796748292,
+  "cue": {
+   "top20_x": 0.13051915913820267,
+   "top20_z": 0.12092217057943344,
+   "taper": 0.6074765792325693
+  },
+  "mats": [
+   {
+    "name": "tripo_material_fd4a7ac6-c6d6-4c82-a7fd-30a22b23f504",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 1676463,
+    "name": "Color_fd4a7ac6-c6d6-4c82-a7fd-30a22b23f504"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1333992,
+    "name": "ORM_fd4a7ac6-c6d6-4c82-a7fd-30a22b23f504"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 2957933,
+    "name": "NormalGL_fd4a7ac6-c6d6-4c82-a7fd-30a22b23f504"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": {
+   "order": {
+    "no": "3",
+    "dims": [
+     4.0,
+     4.0,
+     18.0
+    ],
+    "tris_max": 9000,
+    "count": 16,
+    "place": "halo"
+   },
+   "s_uniform": 18.424230089245505,
+   "err_long": -0.054027500731426814,
+   "err_short": -0.1954813314355741,
+   "per_axis": [
+    19.476496519181197,
+    22.900935440219797,
+    18.424230089245505
+   ],
+   "named": true
+  }
+ },
+ "CC_RAIL_01": {
+  "group": "rail",
+  "file": "CC_Rail_01.glb",
+  "size": 11862696,
+  "tris": 3237,
+  "verts": 3964,
+  "lo": [
+   -0.06637327373027802,
+   -0.14651645720005035,
+   -0.4909416437149048
+  ],
+  "hi": [
+   0.06637049466371536,
+   0.14782844483852386,
+   0.4921318292617798
+  ],
+  "ext": [
+   0.13274376839399338,
+   0.2943449020385742,
+   0.9830734729766846
+  ],
+  "origin": {
+   "dx": 1.389533281326294e-06,
+   "dy": 0.14651645720005035,
+   "dz": -0.0005950927734375
+  },
+  "axis_deg": 89.60873913768941,
+  "elong": 7.333268965237048,
+  "long_ax": "Z",
+  "bottom_n": 154,
+  "bottom_x": 0.13274376839399338,
+  "bottom_z": 0.9773020148277283,
+  "bottom_tilt": 0.06264272595586028,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_c65e2e58-78b6-49a2-8a85-d4bfc267563a",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2998717,
+    "name": "Color_c65e2e58-78b6-49a2-8a85-d4bfc267563a"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1374341,
+    "name": "ORM_c65e2e58-78b6-49a2-8a85-d4bfc267563a"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 7341442,
+    "name": "NormalGL_c65e2e58-78b6-49a2-8a85-d4bfc267563a"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RAIL_02": {
+  "group": "rail",
+  "file": "CC_Rail_02.glb",
+  "size": 7933580,
+  "tris": 3782,
+  "verts": 5426,
+  "lo": [
+   -0.11392483115196228,
+   -0.1855788677930832,
+   -0.48949557542800903
+  ],
+  "hi": [
+   0.11424773186445236,
+   0.1825651377439499,
+   0.4903043806552887
+  ],
+  "ext": [
+   0.22817256301641464,
+   0.3681440055370331,
+   0.9797999560832977
+  ],
+  "origin": {
+   "dx": -0.0001614503562450409,
+   "dy": 0.1855788677930832,
+   "dz": -0.00040440261363983154
+  },
+  "axis_deg": 88.91318382717259,
+  "elong": 6.384067682487568,
+  "long_ax": "Z",
+  "bottom_n": 66,
+  "bottom_x": 0.15722815692424774,
+  "bottom_z": 0.29144734144210815,
+  "bottom_tilt": 1.0901962187723104,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_77eb2444-aa63-45c8-b02c-61f6693473b2",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2408104,
+    "name": "Color_77eb2444-aa63-45c8-b02c-61f6693473b2"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1404922,
+    "name": "ORM_77eb2444-aa63-45c8-b02c-61f6693473b2"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 3922309,
+    "name": "NormalGL_77eb2444-aa63-45c8-b02c-61f6693473b2"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RIM_GATE_01": {
+  "group": "rim",
+  "file": "CC_RIM_GATE_01.glb",
+  "size": 9233848,
+  "tris": 17408,
+  "verts": 23665,
+  "lo": [
+   -0.20210562646389008,
+   -0.47418561577796936,
+   -0.4892673194408417
+  ],
+  "hi": [
+   0.2022676169872284,
+   0.47637903690338135,
+   0.4900442659854889
+  ],
+  "ext": [
+   0.40437324345111847,
+   0.9505646526813507,
+   0.9793115854263306
+  ],
+  "origin": {
+   "dx": -8.099526166915894e-05,
+   "dy": 0.47418561577796936,
+   "dz": -0.0003884732723236084
+  },
+  "axis_deg": -89.59982075758151,
+  "elong": 2.7461857228377333,
+  "long_ax": "Z",
+  "bottom_n": 681,
+  "bottom_x": 0.3967074304819107,
+  "bottom_z": 0.9678128063678741,
+  "bottom_tilt": 0.03776922291162464,
+  "cue": {
+   "mouth_pts": 2139,
+   "all_pts": 23665
+  },
+  "mats": [
+   {
+    "name": "tripo_material_479ddbb7-dbc7-4928-978f-302e99659a9d",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2904821,
+    "name": "Color_479ddbb7-dbc7-4928-978f-302e99659a9d"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1777686,
+    "name": "ORM_479ddbb7-dbc7-4928-978f-302e99659a9d"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 3687681,
+    "name": "NormalGL_479ddbb7-dbc7-4928-978f-302e99659a9d"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": {
+   "order": {
+    "no": "15",
+    "dims": [
+     30.0,
+     8.0,
+     24.0
+    ],
+    "tris_max": 15000,
+    "count": 2,
+    "place": "rim"
+   },
+   "s_uniform": 25.248151119759033,
+   "err_long": -0.17580643659417328,
+   "err_short": 0.27620959493011865,
+   "per_axis": [
+    30.633764009786415,
+    19.783702630085262,
+    25.248151119759033
+   ],
+   "named": true
+  }
+ },
+ "CC_RIMROCK_01": {
+  "group": "rock",
+  "file": "CC_RimRock_01.glb",
+  "size": 14428968,
+  "tris": 12364,
+  "verts": 17901,
+  "lo": [
+   -0.40360578894615173,
+   -0.32680851221084595,
+   -0.4896906316280365
+  ],
+  "hi": [
+   0.40906718373298645,
+   0.32486316561698914,
+   0.48973360657691956
+  ],
+  "ext": [
+   0.8126729726791382,
+   0.6516716778278351,
+   0.979424238204956
+  ],
+  "origin": {
+   "dx": -0.0027306973934173584,
+   "dy": 0.32680851221084595,
+   "dz": -2.148747444152832e-05
+  },
+  "axis_deg": 48.32363334004984,
+  "elong": 1.0822737062853724,
+  "long_ax": "Z",
+  "bottom_n": 136,
+  "bottom_x": 0.22041838243603706,
+  "bottom_z": 0.18975146114826202,
+  "bottom_tilt": 1.2975605669914292,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_c8460f15-24ca-4f52-b363-350e8b405ab1",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3626960,
+    "name": "Color_c8460f15-24ca-4f52-b363-350e8b405ab1"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 3701039,
+    "name": "ORM_c8460f15-24ca-4f52-b363-350e8b405ab1"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 6452021,
+    "name": "NormalGL_c8460f15-24ca-4f52-b363-350e8b405ab1"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RIMROCK_02": {
+  "group": "rock",
+  "file": "CC_RimRock_02.glb",
+  "size": 10882744,
+  "tris": 10753,
+  "verts": 16617,
+  "lo": [
+   -0.3695733845233917,
+   -0.4897638261318207,
+   -0.44252827763557434
+  ],
+  "hi": [
+   0.3709660470485687,
+   0.49058762192726135,
+   0.4399798810482025
+  ],
+  "ext": [
+   0.7405394315719604,
+   0.980351448059082,
+   0.8825081586837769
+  ],
+  "origin": {
+   "dx": -0.000696331262588501,
+   "dy": 0.4897638261318207,
+   "dz": 0.001274198293685913
+  },
+  "axis_deg": 89.7303626165552,
+  "elong": 1.3089320571078327,
+  "long_ax": "Z",
+  "bottom_n": 119,
+  "bottom_x": 0.17074619233608246,
+  "bottom_z": 0.14196868985891342,
+  "bottom_tilt": 0.9758963680471631,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_f16c8dd0-a537-43d7-abd7-8e9422b9369f",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3282094,
+    "name": "Color_f16c8dd0-a537-43d7-abd7-8e9422b9369f"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1977915,
+    "name": "ORM_f16c8dd0-a537-43d7-abd7-8e9422b9369f"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 5024542,
+    "name": "NormalGL_f16c8dd0-a537-43d7-abd7-8e9422b9369f"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RIMROCK_03": {
+  "group": "rock",
+  "file": "CC_RimRock_03.glb",
+  "size": 11893092,
+  "tris": 13952,
+  "verts": 21722,
+  "lo": [
+   -0.3994233012199402,
+   -0.37041425704956055,
+   -0.48922839760780334
+  ],
+  "hi": [
+   0.3972475826740265,
+   0.37071943283081055,
+   0.4893745481967926
+  ],
+  "ext": [
+   0.7966708838939667,
+   0.7411336898803711,
+   0.978602945804596
+  ],
+  "origin": {
+   "dx": 0.0010878592729568481,
+   "dy": 0.37041425704956055,
+   "dz": -7.30752944946289e-05
+  },
+  "axis_deg": -61.50878324219209,
+  "elong": 1.148101072308956,
+  "long_ax": "Z",
+  "bottom_n": 750,
+  "bottom_x": 0.7641146183013916,
+  "bottom_z": 0.9460466802120209,
+  "bottom_tilt": 0.6703946722452064,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_92327a2c-36a9-40c3-a530-9185b784f485",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3401092,
+    "name": "Color_92327a2c-36a9-40c3-a530-9185b784f485"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 3530682,
+    "name": "ORM_92327a2c-36a9-40c3-a530-9185b784f485"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 4180573,
+    "name": "NormalGL_92327a2c-36a9-40c3-a530-9185b784f485"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RIMROCK_04": {
+  "group": "rock",
+  "file": "CC_RimRock_04.glb",
+  "size": 10416736,
+  "tris": 10556,
+  "verts": 17601,
+  "lo": [
+   -0.45978814363479614,
+   -0.4617418646812439,
+   -0.48841914534568787
+  ],
+  "hi": [
+   0.4597819745540619,
+   0.4597479999065399,
+   0.4906638264656067
+  ],
+  "ext": [
+   0.919570118188858,
+   0.9214898645877838,
+   0.9790829718112946
+  ],
+  "origin": {
+   "dx": 3.084540367126465e-06,
+   "dy": 0.4617418646812439,
+   "dz": -0.0011223405599594116
+  },
+  "axis_deg": 82.33476248450302,
+  "elong": 1.0386842900163453,
+  "long_ax": "Z",
+  "bottom_n": 576,
+  "bottom_x": 0.8926933109760284,
+  "bottom_z": 0.9656445980072021,
+  "bottom_tilt": 0.1502824432619636,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_af8e9ca1-b482-4b81-893e-648f422f7f0f",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2934999,
+    "name": "Color_af8e9ca1-b482-4b81-893e-648f422f7f0f"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 2448514,
+    "name": "ORM_af8e9ca1-b482-4b81-893e-648f422f7f0f"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 4404728,
+    "name": "NormalGL_af8e9ca1-b482-4b81-893e-648f422f7f0f"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RIMROCK_05": {
+  "group": "rock",
+  "file": "CC_RimRock_05.glb",
+  "size": 13420416,
+  "tris": 9644,
+  "verts": 12860,
+  "lo": [
+   -0.469058632850647,
+   -0.21548257768154144,
+   -0.48818784952163696
+  ],
+  "hi": [
+   0.4671083986759186,
+   0.21807019412517548,
+   0.4901834726333618
+  ],
+  "ext": [
+   0.9361670315265656,
+   0.4335527718067169,
+   0.9783713221549988
+  ],
+  "origin": {
+   "dx": 0.0009751170873641968,
+   "dy": 0.21548257768154144,
+   "dz": -0.0009978115558624268
+  },
+  "axis_deg": 55.276815660795876,
+  "elong": 1.3137314226025443,
+  "long_ax": "Z",
+  "bottom_n": 610,
+  "bottom_x": 0.8747790455818176,
+  "bottom_z": 0.9265751838684082,
+  "bottom_tilt": 0.3180144136573526,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_9f001f1e-61e7-4d14-b589-5828bfec818a",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3608808,
+    "name": "Color_9f001f1e-61e7-4d14-b589-5828bfec818a"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 2208188,
+    "name": "ORM_9f001f1e-61e7-4d14-b589-5828bfec818a"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 7132109,
+    "name": "NormalGL_9f001f1e-61e7-4d14-b589-5828bfec818a"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RIMROCK_06": {
+  "group": "rock",
+  "file": "CC_RimRock_06.glb",
+  "size": 12996476,
+  "tris": 9925,
+  "verts": 14969,
+  "lo": [
+   -0.49043869972229004,
+   -0.07589879631996155,
+   -0.33107998967170715
+  ],
+  "hi": [
+   0.4898614287376404,
+   0.07565445452928543,
+   0.32884809374809265
+  ],
+  "ext": [
+   0.9803001284599304,
+   0.15155325084924698,
+   0.6599280834197998
+  ],
+  "origin": {
+   "dx": 0.0002886354923248291,
+   "dy": 0.07589879631996155,
+   "dz": 0.001115947961807251
+  },
+  "axis_deg": 5.485514720736186,
+  "elong": 1.6180928444555678,
+  "long_ax": "X",
+  "bottom_n": 29,
+  "bottom_x": 0.3798423185944557,
+  "bottom_z": 0.12661413848400116,
+  "bottom_tilt": 0.6820604493609628,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_dea08471-e2ef-4093-8c58-beb8583d56ed",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3585615,
+    "name": "Color_dea08471-e2ef-4093-8c58-beb8583d56ed"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 3123808,
+    "name": "ORM_dea08471-e2ef-4093-8c58-beb8583d56ed"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 5746563,
+    "name": "NormalGL_dea08471-e2ef-4093-8c58-beb8583d56ed"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RIMROCK_07": {
+  "group": "rock",
+  "file": "CC_RimRock_07.glb",
+  "size": 11093756,
+  "tris": 11418,
+  "verts": 18012,
+  "lo": [
+   -0.42414888739585876,
+   -0.36518487334251404,
+   -0.4892599284648895
+  ],
+  "hi": [
+   0.4262872338294983,
+   0.36458122730255127,
+   0.4895077347755432
+  ],
+  "ext": [
+   0.8504361212253571,
+   0.7297661006450653,
+   0.9787676632404327
+  ],
+  "origin": {
+   "dx": -0.0010691732168197632,
+   "dy": 0.36518487334251404,
+   "dz": -0.00012390315532684326
+  },
+  "axis_deg": -18.541386447591474,
+  "elong": 1.0848842508451326,
+  "long_ax": "Z",
+  "bottom_n": 571,
+  "bottom_x": 0.7604124844074249,
+  "bottom_z": 0.7010351419448853,
+  "bottom_tilt": 0.07323680823815472,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_340359f8-f242-4ef6-8e6f-eb13abf0a982",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3054925,
+    "name": "Color_340359f8-f242-4ef6-8e6f-eb13abf0a982"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 2606188,
+    "name": "ORM_340359f8-f242-4ef6-8e6f-eb13abf0a982"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 4785822,
+    "name": "NormalGL_340359f8-f242-4ef6-8e6f-eb13abf0a982"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RIMROCK_08": {
+  "group": "rock",
+  "file": "CC_RimRock_08.glb",
+  "size": 8687880,
+  "tris": 11058,
+  "verts": 19616,
+  "lo": [
+   -0.49009066820144653,
+   -0.05866502225399017,
+   -0.41692835092544556
+  ],
+  "hi": [
+   0.4898416996002197,
+   0.06023089587688446,
+   0.41726064682006836
+  ],
+  "ext": [
+   0.9799323678016663,
+   0.11889591813087463,
+   0.8341889977455139
+  ],
+  "origin": {
+   "dx": 0.00012448430061340332,
+   "dy": 0.05866502225399017,
+   "dz": -0.00016614794731140137
+  },
+  "axis_deg": 1.0386446681501977,
+  "elong": 1.1726967297763369,
+  "long_ax": "X",
+  "bottom_n": 568,
+  "bottom_x": 0.9588379263877869,
+  "bottom_z": 0.8207652866840363,
+  "bottom_tilt": 0.01979849189009087,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_68a61ae7-1275-45e8-a2fa-f349b7f265f7",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2450130,
+    "name": "Color_68a61ae7-1275-45e8-a2fa-f349b7f265f7"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 2218407,
+    "name": "ORM_68a61ae7-1275-45e8-a2fa-f349b7f265f7"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 3323352,
+    "name": "NormalGL_68a61ae7-1275-45e8-a2fa-f349b7f265f7"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RUIN_01": {
+  "group": "ruin",
+  "file": "CC_Ruin_01.glb",
+  "size": 11141844,
+  "tris": 8534,
+  "verts": 9273,
+  "lo": [
+   -0.2750246822834015,
+   -0.48967665433883667,
+   -0.3426586985588074
+  ],
+  "hi": [
+   0.2773820757865906,
+   0.49046170711517334,
+   0.34209543466567993
+  ],
+  "ext": [
+   0.5524067580699921,
+   0.98013836145401,
+   0.6847541332244873
+  ],
+  "origin": {
+   "dx": -0.0011786967515945435,
+   "dy": 0.48967665433883667,
+   "dz": 0.0002816319465637207
+  },
+  "axis_deg": -76.36109905273959,
+  "elong": 1.1712165017085796,
+  "long_ax": "Z",
+  "bottom_n": 629,
+  "bottom_x": 0.55048868060112,
+  "bottom_z": 0.6598191559314728,
+  "bottom_tilt": 0.13666633758223126,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_99bc3ab8-966a-41b6-ac78-b58d9de70ed5",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3122764,
+    "name": "Color_99bc3ab8-966a-41b6-ac78-b58d9de70ed5"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1468967,
+    "name": "ORM_99bc3ab8-966a-41b6-ac78-b58d9de70ed5"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 6200252,
+    "name": "NormalGL_99bc3ab8-966a-41b6-ac78-b58d9de70ed5"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RUIN_02": {
+  "group": "ruin",
+  "file": "CC_Ruin_02.glb",
+  "size": 9975080,
+  "tris": 7095,
+  "verts": 11067,
+  "lo": [
+   -0.12474210560321808,
+   -0.49162793159484863,
+   -0.34733784198760986
+  ],
+  "hi": [
+   0.12542539834976196,
+   0.49172285199165344,
+   0.3473581075668335
+  ],
+  "ext": [
+   0.25016750395298004,
+   0.9833507835865021,
+   0.6946959495544434
+  ],
+  "origin": {
+   "dx": -0.00034164637327194214,
+   "dy": 0.49162793159484863,
+   "dz": -1.0132789611816406e-05
+  },
+  "axis_deg": -89.92766711882868,
+  "elong": 3.644385145707092,
+  "long_ax": "Z",
+  "bottom_n": 390,
+  "bottom_x": 0.24054568260908127,
+  "bottom_z": 0.6735279560089111,
+  "bottom_tilt": 0.07373799946572185,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_fd70db9e-82bb-48ff-947d-854d1fb4430b",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3152012,
+    "name": "Color_fd70db9e-82bb-48ff-947d-854d1fb4430b"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1407089,
+    "name": "ORM_fd70db9e-82bb-48ff-947d-854d1fb4430b"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 5017336,
+    "name": "NormalGL_fd70db9e-82bb-48ff-947d-854d1fb4430b"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RUIN_03": {
+  "group": "ruin",
+  "file": "CC_Ruin_03.glb",
+  "size": 8967116,
+  "tris": 9434,
+  "verts": 15820,
+  "lo": [
+   -0.13290581107139587,
+   -0.244452565908432,
+   -0.48820358514785767
+  ],
+  "hi": [
+   0.13773350417613983,
+   0.24308210611343384,
+   0.48878517746925354
+  ],
+  "ext": [
+   0.2706393152475357,
+   0.48753467202186584,
+   0.9769887626171112
+  ],
+  "origin": {
+   "dx": -0.0024138465523719788,
+   "dy": 0.244452565908432,
+   "dz": -0.000290796160697937
+  },
+  "axis_deg": 89.98393230274029,
+  "elong": 3.550084769113653,
+  "long_ax": "Z",
+  "bottom_n": 966,
+  "bottom_x": 0.24760617315769196,
+  "bottom_z": 0.9693110585212708,
+  "bottom_tilt": 0.0474859296628653,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_b216d686-405c-4eab-a6e8-9f6e8e7dfbb8",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3164406,
+    "name": "Color_b216d686-405c-4eab-a6e8-9f6e8e7dfbb8"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1504448,
+    "name": "ORM_b216d686-405c-4eab-a6e8-9f6e8e7dfbb8"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 3733490,
+    "name": "NormalGL_b216d686-405c-4eab-a6e8-9f6e8e7dfbb8"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RUIN_04": {
+  "group": "ruin",
+  "file": "CC_Ruin_04.glb",
+  "size": 11177412,
+  "tris": 7064,
+  "verts": 8460,
+  "lo": [
+   -0.4889427125453949,
+   -0.2429928332567215,
+   -0.4833039343357086
+  ],
+  "hi": [
+   0.48727142810821533,
+   0.2470359206199646,
+   0.47945836186408997
+  ],
+  "ext": [
+   0.9762141406536102,
+   0.4900287538766861,
+   0.9627622961997986
+  ],
+  "origin": {
+   "dx": 0.0008356422185897827,
+   "dy": 0.2429928332567215,
+   "dz": 0.0019227862358093262
+  },
+  "axis_deg": -16.472293529695108,
+  "elong": 1.0422603972156017,
+  "long_ax": "X",
+  "bottom_n": 624,
+  "bottom_x": 0.9339371025562286,
+  "bottom_z": 0.9262503981590271,
+  "bottom_tilt": 0.015631771402949593,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_455f94c5-c0cb-45df-8a22-047f0e8c44a4",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 2215854,
+    "name": "Color_455f94c5-c0cb-45df-8a22-047f0e8c44a4"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1124800,
+    "name": "ORM_455f94c5-c0cb-45df-8a22-047f0e8c44a4"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 7521731,
+    "name": "NormalGL_455f94c5-c0cb-45df-8a22-047f0e8c44a4"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RUIN_05": {
+  "group": "ruin",
+  "file": "CC_Ruin_05.glb",
+  "size": 5045032,
+  "tris": 7064,
+  "verts": 5535,
+  "lo": [
+   -0.22319701313972473,
+   -0.4893784523010254,
+   -0.2097950577735901
+  ],
+  "hi": [
+   0.22308361530303955,
+   0.4893743097782135,
+   0.21158580482006073
+  ],
+  "ext": [
+   0.4462806284427643,
+   0.9787527620792389,
+   0.4213808625936508
+  ],
+  "origin": {
+   "dx": 5.669891834259033e-05,
+   "dy": 0.4893784523010254,
+   "dz": -0.000895373523235321
+  },
+  "axis_deg": -2.3503121434039964,
+  "elong": 1.0944494692545315,
+  "long_ax": "X",
+  "bottom_n": 768,
+  "bottom_x": 0.4462806284427643,
+  "bottom_z": 0.41755011677742004,
+  "bottom_tilt": 0.058317526785753915,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_fadfcc5a-db00-4620-a0bf-725632b2cf95",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 1369589,
+    "name": "Color_fadfcc5a-db00-4620-a0bf-725632b2cf95"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1074055,
+    "name": "ORM_fadfcc5a-db00-4620-a0bf-725632b2cf95"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 2379964,
+    "name": "NormalGL_fadfcc5a-db00-4620-a0bf-725632b2cf95"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ },
+ "CC_RUIN_06": {
+  "group": "ruin",
+  "file": "CC_Ruin_06.glb",
+  "size": 13791528,
+  "tris": 7414,
+  "verts": 8713,
+  "lo": [
+   -0.1564951241016388,
+   -0.15281683206558228,
+   -0.49077513813972473
+  ],
+  "hi": [
+   0.1571643352508545,
+   0.15122121572494507,
+   0.49061349034309387
+  ],
+  "ext": [
+   0.3136594593524933,
+   0.30403804779052734,
+   0.9813886284828186
+  ],
+  "origin": {
+   "dx": -0.0003346055746078491,
+   "dy": 0.15281683206558228,
+   "dz": 8.082389831542969e-05
+  },
+  "axis_deg": 89.13104485303091,
+  "elong": 3.7185730747075687,
+  "long_ax": "Z",
+  "bottom_n": 55,
+  "bottom_x": 0.046182993915863335,
+  "bottom_z": 0.2828708291053772,
+  "bottom_tilt": 3.587178825449255,
+  "cue": {},
+  "mats": [
+   {
+    "name": "tripo_material_eaf945e6-66e6-417e-bde2-932cc7163e9e",
+    "base": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "metal": 1.0,
+    "rough": 1.0,
+    "emis": null,
+    "tex": [
+     "baseColorTexture",
+     "metallicRoughnessTexture",
+     "normalTexture"
+    ],
+    "alpha": "OPAQUE",
+    "double": true
+   }
+  ],
+  "imgs": [
+   {
+    "mime": "image/jpeg",
+    "bytes": 3921309,
+    "name": "Color_eaf945e6-66e6-417e-bde2-932cc7163e9e"
+   },
+   {
+    "mime": "image/jpeg",
+    "bytes": 1386841,
+    "name": "ORM_eaf945e6-66e6-417e-bde2-932cc7163e9e"
+   },
+   {
+    "mime": "image/png",
+    "bytes": 8158146,
+    "name": "NormalGL_eaf945e6-66e6-417e-bde2-932cc7163e9e"
+   }
+  ],
+  "meshes": 1,
+  "node0": {},
+  "skins": 0,
+  "anims": 0,
+  "order": null
+ }
+}

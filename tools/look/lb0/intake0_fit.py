@@ -45,7 +45,7 @@ def face_stats(tris, ext, box):
         if 0.80 <= Lb / (n2 * L_nat) <= 1.25:
             n, kL = n2, Lb / (n2 * L_nat)
     lo, hi = np.array([-L0 / 2, -T0 / 2, 0.0]), np.array([L0 / 2, T0 / 2, H0])
-    key_ = id(tris)
+    key_ = (len(tris), tris[0], tris[-1])       # 🔴 id(tris) を鍵にしない（解放された配列の id が再利用される）= 中身で鍵を作る
     if key_ not in _CACHE:
         _CACHE[key_] = HU.depth_maps(tris, lo, hi)
     maps = _CACHE[key_]

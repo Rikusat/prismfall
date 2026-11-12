@@ -1,11 +1,12 @@
 # docs/81 — CORE CONQUEST 盤面 B「ハロー・ベイスン」発注表（棚の目録 + 新しい発注）
 
-- **版: v2（2026-11-11・L-B 段 0 = 中身の差し替え）**。前 = v1.1（C-2N-G・体裁だけ）/ v1（C-2N-F）= git の履歴。🔴 更新は追記でなく**差し替え**。発注の**単一真実源**。
-- v2 で変えた物: ① 置かれた 11 体（v1 の #1〜#7・#13〜#16）を棚へ移し、測った数と使い方を書いた（§1）② 発注の作法を測った結果で改めた（§0）③ 取り下げ 9・出し直し 9・新規 24（§2）。根拠 = `docs/82_LB_Design.md` §1・§3.5・§6。
+- **版: v2.1（2026-11-12・Ric の判定 = 受け入れの物差しの確定 + 触れる部品の「合う見込み」の行）**。前 = v2（2026-11-11・L-B 段 0）/ v1.1（C-2N-G）/ v1（C-2N-F）= git の履歴。🔴 更新は追記でなく**差し替え**。発注の**単一真実源**。
+- v2 で変えた物: ① 置かれた 11 体（v1 の #1〜#7・#13〜#16）を棚へ移し、測った数と使い方を書いた（§1）② 発注の作法を測った結果で改めた（§0）③ 取り下げ 9・出し直し 9・新規 24（§2）。v2.1 = 物差しで測り直した §1b・触れる部品 #30〜#36 に「合う見込み」・#30〜#32 の文の比（長さ = 高さの 3 倍・厚み = 高さの 1.2 倍）・#33・#34 を優先 B へ。根拠 = `docs/82_LB_Design.md` §1・§3.5・§6。
 - 🔴 寸法の照らし（比率の名指し）は `tools/cc_kit_intake.py` が**まだ `tools/c2n/order_c2nc.md` §3 を読む**（切り替えは資産を組み込む版 = L-B 段 2・台帳 C-195）。
 - 作法 = 憲法 docs/80 §7.5（Prism 3.1 / Image to 3D か Text to 3D / Texture・Mesh = Ultra / Material = PBR・Remove shadows / Smart Low-Poly ON / GLB）。🔴 PRISMFALL 法（球体・円盤禁止・光の幾何形・金の制約）は掛けない（docs/78 §3.0・§5b）。
 - 置き場 = `assets/ai_models/core_conquest/<群>/<ファイル名>.glb`（鍵 = ファイル名の大文字・原本は無加工・受け入れは `tools/cc_kit_intake.py`）。
-- 🔴 **当たりの原則（docs/78 §5b）**: 機体が触れる物は「見えない当たり」を作らない。測る = `tools/c2n/kit/cc_part_check.py` と `tools/look/lb0/intake0_fit.py`（機体の高さの帯で、見えの面と当たりの面のずれ cm）。合否の物差しは Ric の判定待ち（docs/82 F1）。
+- 🔴 **当たりの原則と物差し（docs/78 §5b・Ric 2026-11-12）**: 機体が触れる物は「見えない当たり」を作らない。合否 = **機体の高さの帯（床 +0.15〜+1.01m）で、見えの面と当たりの面のずれが ±10cm の内**（触れる面ごとに p5 ≥ −10・p95 ≤ +10・平均 ≤ 5cm・長さの倍率 0.80〜1.25・厚みの倍率 ≤ 1.35）。道具 = `tools/c2n/kit/cc_face_fit.py`。
+  触れる面 = 遮蔽は長い 2 面 + 端 / 胸壁・腰壁は道の側の 1 面だけ（設計の走れる面の格子から決めた）。
 
 ## 0. この版で分かったこと（発注の作法を変える理由 = 測った数）
 
@@ -44,29 +45,42 @@
 | — | CC_DEBRIS_01 / 02 | 崖の頂の小物 | — | ≤ 5,000 | 12 | debris/ | — |
 | — | ASSAULT_01 / DEFENDER_01（SUPPORT / OPERATOR = 未着）| 機体 | 最長辺 3.2 | 約 13,000 | 4 | gears/ | 変わらない |
 
-### 1b. 🔴 この版で受け取った 11 体（2026-11-11・測っただけ・組み込みは L-B 段 2）
+### 1b. 🔴 受け取った 11 体（2026-11-11）と前の遮蔽 2 体 = 物差し（2026-11-12）で測った数（組み込みは L-B 段 2）
 
-発注どおり（各軸で設計の箱へ合わせる）には 1 体も合わない。下の「使い方」= 高さを合わせる一様の倍率 + 並べる個数 + 厚みは機体の高さの帯の面の中央値を当たりの面へ（docs/82 §1.4・全 32 通り = `tools/look/lb0/intake0_fit.txt`）。
+- 発注どおり（各軸で設計の箱へ合わせる）には 1 体も合わない（見えない当たりの体積 13.5〜36.4%・docs/82 §1.2）。下 = 物差しで測り直した数（`tools/look/lb0/face_fit_ruler.txt`）。
+- 各欄 = 判定・面のずれ cm の p5 / p95（+ = 見えが内 = 見えない当たり / − = はみ出し・「穴」= 面の欠けが 5% 超）・個数 × 長さの倍率（・遮蔽は端のずれと厚みの倍率）。
+- 🔴 訂正: v2 の §1b と docs/82 §1.4 は、腰壁の当たりの厚みを発注の 0.5m と置いていた。実の当たりの箱 = 厚み 1.0m 168 区画・2.0m 4 区画で、触れるのは道の側の 1 面だけ（胸壁 24 区画も同じ）。片面だけ触れる部品は厚みを問わない = 下の表が正しい。
 
-| v1 の # | 名前 | tris | 原本の比 長 : 短 : 高 | 発注どおりの見えない当たり | 使い方（提案）| 面のずれ cm p5 / p95 | 判定（docs/82 F1 の物差しで）|
-|---|---|---:|---|---:|---|---|---|
-| #1 | CC_COVER_BOX_10A | 5,013 | 0.981 : 0.250 : 0.253 | 34.0% | **胸壁**（7.15 × 1.5 × 1.8）に 1 個 × 1.03・厚み × 1.03 | −4.2 / +4.8 | ✅ |
-| #2 | CC_COVER_BOX_10B | 5,532 | 0.978 : 0.297 : 0.323 | 13.5% | **遮蔽 10m** に 2 個 × 0.92 / **遮蔽 6m** に 1 個 × 1.10・厚み × 1.33 | −6.0 / +8.8 | ✅（厚みの倍率 ≤ 1.35 を認めるなら）|
-| #3 | CC_COVER_BOX_06A | 3,746 | 0.983 : 0.213 : 0.194 | 13.5% | **遮蔽 10m** に 1 個 × 1.10・厚み × 1.16 | −10.9 / +5.2 | △（はみ出し 10.9cm）|
-| #4 | CC_COVER_BOX_06B | 4,307 | 0.980 : 0.305 : 0.382 | 18.6% | — | −6.1 / +10.3 | ✗（側面に穴 = 面の欠け 8.8%）= 触れない飾りに回す |
-| #5 | CC_AQUEDUCT_PIER_02 | 7,758 | 0.463 : 0.459 : 0.979 | 当たり無し | 単体は ×3.78 = ✗。**2 段の橋脚の下段**（4.2 × 4.2 × 10.5m・縦 × 1.18）| — | ✅（#6 と組で・#40〜#43 が来るまで）|
-| #6 | CC_AQUEDUCT_PIER_03 | 7,537 | 0.285 : 0.255 : 0.979 | 当たり無し | 単体は ×2.33 = ✗。**2 段の橋脚の上段**（3.3 × 3.0 × 13.5m・縦 × 1.18）| — | ✅（同）|
-| #7 | CC_BEAM_03 | 27,670 | 0.979 : 0.236 : 0.309 | 当たり無し | **足の無い梁**: 一様 × 12.77（12.5 × 3.0 × 3.95m・厚みだけ × 1.10）/ **道の桁の側面の帯**にも | — | ✅ |
-| #13 | CC_PARAPET_01 | 3,482 | 0.982 : 0.256 : 0.500 | 29.6% | **腰壁**（5m あたり 2 個 × 1.06・厚み × 1.18）| −5.2 / +2.1 | ✅（端を重ねて並べる）|
-| #14 | CC_PARAPET_02 | 4,490 | 0.975 : 0.409 : 0.607 | 19.1% | 胸壁に 2 個 × 1.24・厚み × 1.37 | −5.2 / +4.4 | △（厚み 1.37）|
-| #15 | CC_WAISTWALL_01 | 3,006 | 0.976 : 0.328 : 0.585 | 27.5% | **腰壁**（5m あたり 2 個 × 1.25・厚み × 1.00）| −2.1 / +0.9 | ✅（端を重ねて並べる）|
-| #16 | CC_WAISTWALL_02 | 4,068 | 0.977 : 0.324 : 0.689 | 36.4% | — | −7.3 / +2.5 | ✗（厚み 1.45・面の欠け 9.9%）= 触れない飾りに回す |
+| v1 の # | 名前 | 原本の 長 ÷ 高 / 厚 ÷ 高 | 腰壁（片面・172 区画・並べる）| 胸壁（片面・7.15m × 24）| 遮蔽 10m（両面 + 端・12 基）| 遮蔽 6m（両面 + 端・6 基）|
+|---|---|---|---|---|---|---|
+| #1 | CC_COVER_BOX_10A | 3.87 / 0.98 | ✅ -5.7 / +3.1 | ✅ -4.0 / +4.1・1 × 1.03 | ✗ -5.3 / +5.6・端 -3.1 / +4.5・2 × 0.73・厚み × 1.36（長さ ×0.73・厚み ×1.36） | ✗ -5.3 / +5.6・端 -3.8 / +5.5・1 × 0.89・厚み × 1.36（厚み ×1.36） |
+| #2 | CC_COVER_BOX_10B | 3.02 / 0.92 | ✅ -3.0 / +4.0 | ✗ -4.4 / +6.0・1 × 1.31（長さ ×1.31） | ✅ -5.8 / +8.0・端 -3.4 / +3.0・2 × 0.93・厚み × 1.33 | ✅ -5.8 / +8.0・端 -4.2 / +3.6・1 × 1.12・厚み × 1.33 |
+| #3 | CC_COVER_BOX_06A | 5.06 / 1.10 | ✅ -6.2 / +3.1 | ✗ -9.4 / +4.2・1 × 0.79（長さ ×0.79） | ✗ -11.0 / +4.8・端 -10.2 / +5.6・1 × 1.13・厚み × 1.17（ずれ） | ✗ -11.0 / +4.8・端 -6.1 / +3.4・1 × 0.68・厚み × 1.17（ずれ・長さ ×0.68） |
+| #4 | CC_COVER_BOX_06B | 2.57 / 0.80 | ✗ -2.8 / 穴（ずれ） | ✗ -3.8 / 穴・2 × 0.77（ずれ・長さ ×0.77） | ✗ -5.9 / 穴・端 -4.5 / +9.1・2 × 1.10・厚み × 1.55（ずれ・厚み ×1.55） | ✗ -5.9 / 穴・端 -5.6 / +11.1・1 × 1.34・厚み × 1.55（ずれ・長さ ×1.34・厚み ×1.55） |
+| #13 | CC_PARAPET_01 | 1.96 / 0.51 | ✅ -4.4 / +1.7 | ✅ -5.2 / +2.5・2 × 1.01 | ✗ -16.8 / +8.2・端 -3.9 / +297.0・3 × 0.96・厚み × 3.17（ずれ・厚み ×3.17） | ✗ -16.8 / +8.2・端 -3.5 / +269.5・2 × 0.87・厚み × 3.17（ずれ・厚み ×3.17） |
+| #14 | CC_PARAPET_02 | 1.61 / 0.67 | ✅ -2.5 / +2.2 | ✅ -3.6 / +3.7・3 × 0.82 | ✗ -6.8 / +6.2・端 -2.4 / +3.2・3 × 1.16・厚み × 1.82（厚み ×1.82） | ✗ -6.8 / +6.2・端 -2.1 / +2.9・2 × 1.05・厚み × 1.82（厚み ×1.82） |
+| #15 | CC_WAISTWALL_01 | 1.67 / 0.56 | ✅ -2.1 / +0.9 | ✅ -8.1 / +2.2・2 × 1.19 | ✗ -21.3 / +5.8・端 -13.0 / +115.5・3 × 1.14・厚み × 2.62（ずれ・厚み ×2.62） | ✗ -21.3 / +5.8・端 -11.9 / +105.5・2 × 1.04・厚み × 2.62（ずれ・厚み ×2.62） |
+| #16 | CC_WAISTWALL_02 | 1.42 / 0.47 | ✅ -5.1 / +1.7 | ✅ -7.6 / +4.0・3 × 0.93 | ✗ -27.9 / +16.5・端 -6.8 / 穴・4 × 1.01・厚み × 3.69（ずれ・厚み ×3.69） | ✗ -27.7 / +18.4・端 -8.4 / 穴・2 × 1.24・厚み × 3.69（ずれ・厚み ×3.69） |
+| 旧 8 | CC_COVER_LOW_10 | 2.92 / 0.55 | ✅ -4.2 / +2.1 | ✗ -8.2 / +2.2・1 × 1.36（長さ ×1.36） | ✗ -20.8 / +6.9・端 -11.6 / +2.3・2 × 0.97・厚み × 2.53（ずれ・厚み ×2.53） | ✗ -20.8 / +6.9・端 -14.2 / +2.9・1 × 1.19・厚み × 2.53（ずれ・厚み ×2.53） |
+| 旧 9 | CC_COVER_LOW_06 | 3.02 / 1.21 | ✗ -20.8 / +8.6（ずれ） | ✗ -23.4 / +15.2・1 × 1.32（ずれ・長さ ×1.32） | ✗ -33.6 / +20.3・端 -7.9 / 穴・2 × 0.94・厚み × 1.36（ずれ・厚み ×1.36） | ✗ -33.6 / +20.3・端 -9.7 / 穴・1 × 1.15・厚み × 1.36（ずれ・厚み ×1.36） |
+
+**使い方（物差しで決まった分）**
+
+| 置き場 | 合格した資産 | 足りるか |
+|---|---|---|
+| 腰壁（外環の縁 172 区画・計 2,520m）| 8 種: PARAPET_01・02 / WAISTWALL_01・02 / COVER_BOX_10A・10B・06A / 旧 COVER_LOW_10 | ✅ 足りる（壁の形の 4 種を主に・並べる長さ 1.7〜2.4m）|
+| 胸壁（側面の道 24 区画）| 5 種: COVER_BOX_10A（1 個）/ PARAPET_01（2 個）・02（3 個）/ WAISTWALL_01（2 個）・02（3 個）| ✅ 足りる |
+| 遮蔽 10m（12 基）・6m（6 基）| 1 種: COVER_BOX_10B（10m に 2 個 × 0.93・6m に 1 個 × 1.12・厚み × 1.33）| 🔴 足りない（1 種で 18 基 = 同形の列）= #30〜#32 が要る |
+| 使えない | COVER_BOX_06B（穴）・旧 COVER_LOW_06（欠け −20.8cm）| 触れない飾りへ |
+
+- 惜しい 2 体: COVER_BOX_10A = 遮蔽 6m で厚みの倍率 1.36（上限 1.35 を 0.01 超え・ずれは −5.3 / +5.6 = 内）/ COVER_BOX_06A = 遮蔽 10m でずれ −11.0（1.0cm 超え）。🔴 上限を動かして通すことはしない（数のまま）。
+- 当たりの無い 3 体（物差しの外）: **CC_BEAM_03** = 足の無い梁・道の桁の側面の帯（一様 × 12.77 = 12.5 × 3.0 × 3.95m）✅ / **CC_AQUEDUCT_PIER_02 + 03** = 2 段の橋脚（下 02 = 4.2 × 4.2 × 10.5m・上 03 = 3.3 × 3.0 × 13.5m・縦 × 1.18）✅（#40〜#43 が来るまで）。tris = 02 7,758・03 7,537・BEAM_03 27,670。
 
 ## 2. 🔴 新しい発注（Ric が生成して置く → L-B 段 2 で組み込む）
 
 - 発注ごとに 1 つの節: 見出し（# 番号・ファイル名）→ 短い表 → 英語プロンプト（コードブロック・そのまま貼れる）。生成設定は書かない（Ric が把握済み）。
 - 「寸法」= 置くときの大きさの目安。🔴 比は出たとこ勝負なので、**CC が測って合う置き場へ割り当てる**（合わなければ棚に置くだけ = 無理に使わない）。
-- 優先 A = 段 2 に要る 18 / 優先 B = あれば密度が上がる 15。番号は v1 から続き（#9〜#12・#25〜#29 は文を改めた出し直し・#30 から新規）。
+- 優先 A = 段 2 に要る 16 / 優先 B = あれば密度が上がる 17（v2.1: 腰壁のモジュール #33・#34 は置かれた物で足りるので B へ）。番号は v1 から続き（#9〜#12・#25〜#29 は文を改めた出し直し・#30 から新規）。
 
 ### 2-A. 触れる部品（遮蔽・胸壁・腰壁）— 笠石も基部も胴と同じ面
 
@@ -74,10 +88,12 @@
 
 | 用途 | 置く場所と個数 | 寸法 m（長 × 厚 × 高）の目安 | 面数の目安 | 配置先 | 当たり |
 |---|---|---|---:|---|---|
-| 低い壁の塊（遮蔽・胸壁の候補）| 遮蔽 18 基・胸壁 24 区画に、測った比で割り当てる | 5 × 2 × 1.8 | 4,000〜6,000 | cover/CC_WALL_FLUSH_01.glb | 機体が触れる = 見えの面が当たりの箱の面に来ること |
+| 低い壁の塊（**遮蔽**の候補・合わなければ腰壁へ）| 遮蔽 18 基に、測った比で割り当てる | 5.4 × 2.2 × 1.8（長さ = 高さの 3 倍・厚み = 高さの 1.2 倍）| 4,000〜6,000 | cover/CC_WALL_FLUSH_01.glb | 機体が触れる = 両面と両端 |
+
+🔴 **合う見込み（物差し = 機体の帯の面のずれ ±10cm）**: **遮蔽は厳しい**（両面と両端が要る = 測った 10 体のうち合格 1 体）。合う条件 = 厚み ÷ 高さ がおよそ 0.95〜1.75 かつ 長さ ÷ 高さ が 2.7〜3.5（6m に 1 個・10m に 2 個）か 4.4〜6.9（10m に 1 個）。前の 4 体は厚み ÷ 高さ 0.80〜1.10 = 窓の下の端だったので、文を「長さ = 高さの 3 倍・厚み = 高さの 1.2 倍」へ直した。生成の画面で**厚みが高さより薄く見えたら遮蔽には合わない** = 作り直すか、腰壁へ回す（腰壁なら 10 体中 8 体が合格）。
 
 ```text
-Low thick stone wall block for a game arena, a solid rectangular block about 2.8 times longer than tall and about as thick as it is tall;
+Low thick stone wall block for a game arena, a solid rectangular block about three times longer than tall, and its thickness is about 1.2 times its height (slightly thicker than it is tall);
 built of large ashlar blocks, exactly four courses tall, the top course is a cap stone that is perfectly flush with the wall faces: no overhang, no ledge, no plinth, no base step;
 all four vertical faces are single flat planes from the ground to the top, the top is flat;
 block joints are shallow V-grooves carved inward only;
@@ -91,10 +107,12 @@ single object, game asset, PBR, no baked shadows
 
 | 用途 | 置く場所と個数 | 寸法の目安 | 面数の目安 | 配置先 | 当たり |
 |---|---|---|---:|---|---|
-| 低い壁の塊（2 種目 = へこんだ区画）| #30 と混ぜる | 5 × 2 × 1.8 | 4,000〜6,000 | cover/CC_WALL_FLUSH_02.glb | 同 |
+| 低い壁の塊（2 種目 = へこんだ区画）| #30 と混ぜる | 5.4 × 2.2 × 1.8 | 4,000〜6,000 | cover/CC_WALL_FLUSH_02.glb | 同 |
+
+🔴 **合う見込み（物差し = 機体の帯の面のずれ ±10cm）**: 比の窓は #30 と同じ。へこんだ区画そのものは外れにくい見込み（へこんだ区画のある WAISTWALL_02 = 片面で −5.1 / +1.7cm）。区画が深く出て帯の面の 5% 超が 10cm より奥へ入ると外れる = 文は「深さは厚みの 3%」にしてある。
 
 ```text
-Low thick stone wall block for a game arena, a solid rectangular block about 2.8 times longer than tall and about as thick as it is tall;
+Low thick stone wall block for a game arena, a solid rectangular block about three times longer than tall, and its thickness is about 1.2 times its height (slightly thicker than it is tall);
 each long face has three shallow rectangular recessed panels carved inward (depth only 3% of the wall thickness) with an angular geometric relief inside each panel;
 the top is a flat cap stone perfectly flush with the wall faces: no overhang, no ledge, no plinth, no base step;
 all four vertical faces are flat planes from the ground to the top;
@@ -108,10 +126,12 @@ single object, game asset, PBR, no baked shadows
 
 | 用途 | 置く場所と個数 | 寸法の目安 | 面数の目安 | 配置先 | 当たり |
 |---|---|---|---:|---|---|
-| 低い壁の塊（3 種目 = 傷んだ物）| #30・#31 と混ぜる（3 割）| 5 × 2 × 1.8 | 4,000〜6,000 | cover/CC_WALL_FLUSH_03.glb | 同 |
+| 低い壁の塊（3 種目 = 傷んだ物）| #30・#31 と混ぜる（3 割）| 5.4 × 2.2 × 1.8 | 4,000〜6,000 | cover/CC_WALL_FLUSH_03.glb | 同 |
+
+🔴 **合う見込み（物差し = 機体の帯の面のずれ ±10cm）**: #30 より低い見込み（傷みの出方しだい）。前の実績 = 角の欠けた旧 COVER_LOW_06 は −20.8 / +8.6cm・穴の開いた COVER_BOX_06B は不合格。文は「欠けは角だけ・面は平ら・穴なし・欠けは上の段」にしてある。外れたら触れない飾り（橋脚の足元・崖の頂）へ回す。
 
 ```text
-Weathered low thick stone wall block for a game arena, a solid rectangular block about 2.8 times longer than tall and about as thick as it is tall;
+Weathered low thick stone wall block for a game arena, a solid rectangular block about three times longer than tall, and its thickness is about 1.2 times its height (slightly thicker than it is tall);
 large ashlar blocks, exactly four courses tall, a few fine cracks and small chips on the block corners only, one corner of the top course slightly broken;
 the vertical faces remain flat planes, the cap is flush with the wall faces: no overhang, no ledge, no plinth, no base step;
 pale grey-violet stone (light lavender-grey, not dark) with slightly darker stone in the lowest course;
@@ -120,11 +140,13 @@ no metal, no glowing parts, no holes through the wall;
 single object, game asset, PBR, no baked shadows
 ```
 
-### #33 CC_WALL_THIN_01.glb（優先 A）
+### #33 CC_WALL_THIN_01.glb（優先 B）
 
 | 用途 | 置く場所と個数 | 寸法の目安 | 面数の目安 | 配置先 | 当たり |
 |---|---|---|---:|---|---|
 | 腰壁のモジュール（外環の縁 172 区画・並べて埋める）| 約 500 個のうち半分 | 2 × 0.5 × 1.2 | 3,000〜4,000 | cover/CC_WALL_THIN_01.glb | 機体が触れる |
+
+🔴 **合う見込み（物差し = 機体の帯の面のずれ ±10cm）**: **高い見込み**。腰壁は道の側の 1 面だけ触れる = 厚みは問わず、長さは並べる。壁の形で頼んだ 4 体（PARAPET_01・02・WAISTWALL_01・02）は 4 体とも合格（−5.1〜+2.2cm）。外れる筋 = 道の側の面に穴・10cm を超える欠け。🔴 **腰壁と胸壁は置かれた物で足りる**（§1b）= この発注は優先 B へ下げた（変種がほしいときだけ）。
 
 ```text
 Waist-high stone parapet module for the edge of a ring road, a plain solid slab-like block: about 1.7 times longer than tall, thickness less than half of the height;
@@ -136,11 +158,13 @@ no balusters, no holes, no gaps, no metal, no glowing parts;
 single object, game asset, PBR, no baked shadows
 ```
 
-### #34 CC_WALL_THIN_02.glb（優先 A）
+### #34 CC_WALL_THIN_02.glb（優先 B）
 
 | 用途 | 置く場所と個数 | 寸法の目安 | 面数の目安 | 配置先 | 当たり |
 |---|---|---|---:|---|---|
 | 腰壁のモジュール（2 種目）| 残り半分 | 2 × 0.5 × 1.2 | 3,000〜4,000 | cover/CC_WALL_THIN_02.glb | 同 |
+
+🔴 **合う見込み（物差し = 機体の帯の面のずれ ±10cm）**: #33 と同じ（高い見込み・優先 B）。
 
 ```text
 Waist-high stone parapet module for the edge of a ring road, a plain solid slab-like block: about 1.7 times longer than tall, thickness less than half of the height;
@@ -158,6 +182,8 @@ single object, game asset, PBR, no baked shadows
 |---|---|---|---:|---|---|
 | 壁の継ぎ目の付け柱（腰壁・胸壁の継ぎ目と折れ目を隠す）| 継ぎ目ごと（約 250）| 0.6 × 0.6 × 1.5 | 1,500〜3,000 | cover/CC_WALL_POST_01.glb | 機体が触れる（壁の厚み + 5cm の内）|
 
+🔴 **合う見込み（物差し = 機体の帯の面のずれ ±10cm）**: 高い見込みだが**実績なし**（柱の形は初めて頼む）。壁の継ぎ目に置くので道の側の 1 面だけ触れる。笠は床 +1.2m より上 = 帯（+1.01m まで）の外 = 笠の張り出しは数に入らない。外れる筋 = 面の溝が 10cm より深い・基部に段が出る（文は「段なし」）。
+
 ```text
 Short square stone post that joins two low wall segments, a simple square pier two and a half times taller than wide with a low pyramid cap no wider than the shaft;
 four flat vertical faces, each with one shallow vertical groove carved inward;
@@ -173,6 +199,8 @@ single object, game asset, PBR, no baked shadows
 | 用途 | 置く場所と個数 | 寸法の目安 | 面数の目安 | 配置先 | 当たり |
 |---|---|---|---:|---|---|
 | 付け柱（2 種目 = 欠けた頭）| #35 の 3 割 | 0.6 × 0.6 × 1.4 | 1,500〜3,000 | cover/CC_WALL_POST_02.glb | 同 |
+
+🔴 **合う見込み（物差し = 機体の帯の面のずれ ±10cm）**: #35 と同じ。折れ口が床 +1.01m より下へ出ると帯に掛かり、欠けとして数える = 文は「上で折れる」にしてある（高さ 1.4m で頼む = 折れ口が帯に掛かる恐れがある分、#35 より低い見込み）。
 
 ```text
 Short square stone post that joins two low wall segments, a simple square pier two and a half times taller than wide, the top is broken off at an angle and chipped;
@@ -602,8 +630,8 @@ single object, game asset, PBR, no baked shadows
 
 ## 3. 頼む順
 
-**優先 A（18）: 30 → 31 → 32（低い壁 = 遮蔽・胸壁）→ 33 → 34 → 35（腰壁と付け柱 = 外環の走行の框の中央の帯）→ 9 → 10 → 11 → 12（道の橋脚 159 本）→ 40 → 41 → 42 → 43（ハローの橋脚の組）→ 44 → 45（台地）→ 25 → 26（崖）。**
-優先 B（15）: 38 → 39（アーチ）→ 37（橋脚の変種）→ 27 → 28（岩の根）→ 46 → 47（尖った岩）→ 48 → 49（灯の柱）→ 50 → 51（瓦礫）→ 52（擁壁）→ 53（折れた梁）→ 29（柱の 2 種目）→ 36（付け柱の変種）。
+**優先 A（16）: 30 → 31 → 32（低い壁 = 遮蔽 18 基・今は合格 1 種だけ）→ 35（壁の継ぎ目の付け柱）→ 9 → 10 → 11 → 12（道の橋脚 159 本）→ 40 → 41 → 42 → 43（ハローの橋脚の組）→ 44 → 45（台地）→ 25 → 26（崖）。**
+優先 B（17）: 33 → 34（腰壁のモジュールの変種）→ 38 → 39（アーチ）→ 37（橋脚の変種）→ 27 → 28（岩の根）→ 46 → 47（尖った岩）→ 48 → 49（灯の柱）→ 50 → 51（瓦礫）→ 52（擁壁）→ 53（折れた梁）→ 29（柱の 2 種目）→ 36（付け柱の変種）。
 
 ## 4. 配置
 
@@ -612,5 +640,6 @@ docs/81_CC_Order_Sheet.md          ← 本書（発注表の単一真実源・�
 docs/82_LB_Design.md                ← L-B 段 0 の設計案（本書 v2 の根拠）
 tools/cc_kit_intake.py              ← 🔴 まだ tools/c2n/order_c2nc.md §3 を読む（切り替え = L-B 段 2・C-195）
 tools/c2n/kit/cc_part_check.py      ← 当たりの 3 つの数（部品ごと・手続き / 資産）
-tools/look/lb0/intake0*.py          ← 置かれた 11 体の数（発注どおり / 置き方 X）と対照
+tools/c2n/kit/cc_face_fit.py        ← 🔴 受け入れの物差し（機体の帯の面のずれ ±10cm・Ric 2026-11-12）
+tools/look/lb0/intake0*.py          ← 置かれた 11 体の数（発注どおりの体積の割合）と対照
 ```
