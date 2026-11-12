@@ -1468,7 +1468,7 @@ void AXGearCCGameMode::ApplyKitMaterials()
 	int32 NLBFloor = 0;
 	static const TCHAR* LAFloorCls[] = { TEXT("ROAD"), TEXT("PLAZA"), TEXT("ARENA") };
 	static const TCHAR* LAMetalCls[] = { TEXT("WALL"), TEXT("COVER"), TEXT("TRIM"), TEXT("BRIDGE"), TEXT("PIER"), TEXT("CRADLE") };
-	static const TCHAR* LBStoneCls[] = { TEXT("PIER"), TEXT("CLIFF"), TEXT("RIDGE1"), TEXT("RIDGE2"), TEXT("RIDGE3"), TEXT("CRADLE") };
+	static const TCHAR* LBStoneCls[] = { TEXT("PIER"), TEXT("CLIFF"), TEXT("CRADLE") };   // 🔴 Ric 2026-11-13: 山と台地（RIDGE1〜3）は手続き生成のまま = 岩の層を掛けない
 	const bool bLBStone = IsKitBoard() && XGearLookLB::On(1024);
 	int32 NLBStone = 0;
 	auto InList = [](const FString& C, const TCHAR* const* L, int32 N) { for (int32 i = 0; i < N; ++i) { if (C == L[i]) { return true; } } return false; };
@@ -1564,7 +1564,7 @@ void AXGearCCGameMode::ApplyKitMaterials()
 			Use = StateMat(St, bZone ? TEXT("ZONE") : TEXT("MARK"));
 			if (Use) { ++NState; } else { ++NStateMiss; }
 		}
-		else if (BoardName && bLBStone && !bAssetActor && InList(Cls, LBStoneCls, 6))
+		else if (BoardName && bLBStone && !bAssetActor && InList(Cls, LBStoneCls, 3))
 		{
 			// 🔴 L-B 段 2（ビット 1024）: 無地の橋脚 = 石積み / 無地の台地・崖 = 岩の層（18 が作った写し M_CCK_<盤面>_<類>_LBS）。切れば前の材
 			const FString N = FString::Printf(TEXT("M_CCK_%s_%s_LBS"), **BoardName, *Cls);
@@ -1883,8 +1883,14 @@ void AXGearCCGameMode::ApplyKitLook()
 				KI->SetScalarParameterValue(FName(TEXT("LBCirrus")), XGearLookLB::P(TEXT("Cirrus"), XGearTuning::LB::CC::Cirrus));
 				KI->SetScalarParameterValue(FName(TEXT("LBStarK")), XGearLookLB::P(TEXT("StarK"), XGearTuning::LB::CC::StarK));
 				const FLinearColor GL3(XGearLookLB::P(TEXT("GemScat"), XGearTuning::LB::CC::GemScat), XGearLookLB::P(TEXT("GemGlitSpread"), XGearTuning::LB::CC::GemGlitSpread),
-				                       XGearLookLB::P(TEXT("GemGlitLobe"), XGearTuning::LB::CC::GemGlitLobe), 0.f);
+				                       XGearLookLB::P(TEXT("GemGlitLobe"), XGearTuning::LB::CC::GemGlitLobe), XGearLookLB::P(TEXT("GemRim"), XGearTuning::LB::CC::GemRim));
 				const bool bG6 = KI->SetVectorParameterValue(FName(TEXT("GemLo3")), GL3);
+				// 🔴 Ric 2026-11-13（docs/80 §13.12）: 上限（濃淡 1）の材の値 = 中の濃さ・層のコントラスト・彩度・乳白（下限は GemLo のまま）
+				const FLinearColor GHi(XGearLookLB::P(TEXT("GemDensHi"), XGearTuning::LB::CC::GemDensHi), XGearLookLB::P(TEXT("GemLayerHi"), XGearTuning::LB::CC::GemLayerHi),
+				                       XGearLookLB::P(TEXT("GemSatHi"), XGearTuning::LB::CC::GemSatHi), XGearLookLB::P(TEXT("GemMilkHi"), XGearTuning::LB::CC::GemMilkHi));
+				const bool bG7 = KI->SetVectorParameterValue(FName(TEXT("GemHi")), GHi);
+				UE_LOG(LogTemp, Warning, TEXT("[LB-GEM] 上限の材の値: 中の濃さ %.2f・層のコントラスト %.2f・彩度 %.2f・乳白 %.2f ｜ 縁の光 %.2f%s"), GHi.R, GHi.G, GHi.B, GHi.A, GL3.A,
+				       bG7 ? TEXT("") : TEXT(" ｜ 🔴 MPC に GemHi が無い（18 を建て直す）"));
 				// 🔴 L-B 段 2: 資産の上の層（ビット 512 = 埃の量）/ 桁の側面の石積み（ビット 1024）
 				const float DustNow = (bLAKit && XGearLookLB::On(512)) ? XGearLookLB::P(TEXT("Dust"), XGearTuning::LB::CC::Dust) : 0.f;
 				const bool bD1 = KI->SetScalarParameterValue(FName(TEXT("LBDust")), DustNow);

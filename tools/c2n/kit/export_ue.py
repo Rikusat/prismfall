@@ -551,6 +551,24 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     inst, srep = CS.resolve(getattr(B, "slots", []) or [], A, meta=getattr(B, "rim_meta", None))
     for ln in CS.report_lines(srep):
         print(ln)
+    # 🔴 不具合の直し（C-207・CFG なし）
+    #   ① 縁の外の岩（rim_rock の遠い段 = 半径 430〜930m）が台地（MESAS = 半径 520〜1420m）の中に立ち、台地の斜面から四角く突き出ていた（框 xrc）→ 台地の足跡 × 1.15 + 岩の差し渡しの半分の内の岩を置かない
+    #   ② ハローの梁の区画の間に縦のすき間（框 xhp）→ 梁を長さ方向に 3.5% 長くして突き合わせを重ねる
+    import sys as _sys
+    _sys.path.insert(0, os.path.join(REPO, "tools", "c2n", "designer"))
+    import design_default as _DD
+    mesas_ = [(sx_ * _DD.th(dist_, az_)[0], sy_ * _DD.th(dist_, az_)[1], rad_) for (az_, dist_, _zt, rad_, _ns, _nf) in _DD.MESAS for sx_ in (1, -1) for sy_ in (1, -1)]
+    n_in_mesa = 0
+    keep_ = []
+    for i_ in inst:
+        if i_["kind"] == "rim_rock" and any(math.hypot(i_["x"] - mx_, i_["y"] - my_) < 1.15 * mr_ + 0.5 * max(float(i_["sx"]) * A[i_["key"]]["L"], float(i_["sy"]) * A[i_["key"]]["T"]) for mx_, my_, mr_ in mesas_):
+            n_in_mesa += 1
+            continue
+        if i_["kind"] == "beam":
+            i_ = dict(i_, sx=float(i_["sx"]) * 1.035)
+        keep_.append(i_)
+    inst = keep_
+    print("[CC-FIX] 台地の中に立つ縁の岩 %d 個を置かない（台地 %d）・ハローの梁 %d 本を長さ × 1.035（区画の間のすき間）" % (n_in_mesa, len(mesas_), sum(1 for i_ in inst if i_["kind"] == "beam")))
     # 🔴 L-B 段 2: 置かれた資産を当たりの箱へ組む（腰壁・胸壁・遮蔽・ハローの橋脚・結晶の母岩）。置いた後の盤面の座標で物差し（±10cm）を測り直し、外れたら建てない
     import cc_stage2 as S2
     assert getattr(B, "fence_waist", None), "🔴 腰壁の箱の一覧が無い（add_fence_visuals の後で呼ぶ）"

@@ -2744,7 +2744,7 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	namespace LB
 	{
 		constexpr int32 Stage1Bits = 1 + 2 + 4 + 8 + 16 + 32 + 64;    // = 127（段 1 の全部品）= xgear.LB 127 で「段 1 だけの見え」
-		constexpr int32 DefaultBits = Stage1Bits + 128 + 256 + 512 + 1024 + 2048;  // 段 2: 128 触れる部品 / 256 触れない構造 / 512 資産の上の層 / 1024 台地と縁 / 2048 密度（結晶の母岩）/ 4096 ハローと広場
+		constexpr int32 DefaultBits = Stage1Bits + 128 + 256 + 512 + 1024 + 2048 + 4096;   // = 8191  // 段 2: 128 触れる部品 / 256 触れない構造 / 512 資産の上の層 / 1024 台地と縁 / 2048 密度（結晶の母岩）/ 4096 ハローと広場
 		namespace CC
 		{
 			// ── ビット 1 光の釣り合い（🔴 Ric 2026-11-12・docs/80 §13.9 = LB0_2_light_sweep.jpg の左から 2 列目）。太陽の色は今の色のまま（変えない）
@@ -2785,15 +2785,21 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float GemGlitter       = 1.f;     // 微小な面のきらめき（⑨）
 			constexpr float GemEnv           = 1.f;     // 結晶に映る明暗のある環境（③）。0 = 一様な薄紫（対照）
 			constexpr float GemVeil          = 1.f;     // 内部の割れ目（⑦）
-			constexpr float GemSurf          = 1.f;     // 横筋と面取り（⑧）
+			constexpr float GemSurf          = 1.4f;    // 横筋と面取り（⑧）
 			constexpr float GemCore          = 1.f;     // 芯の光（⑥）の倍率
 			constexpr float Dust             = 0.45f;   // 段 2 ビット 512: 資産の上を向く面の埃の量
 			constexpr float GemShadow        = 0.f;     // 結晶の群生が影を落とすか（0 = 落とさない = 既定）
-			constexpr float GemScat          = 0.10f;   // 中の散乱（通った長さに比例する色の光 = 暗い画素を持ち上げる）
+			constexpr float GemScat          = 0.05f;   // 中の散乱（通った長さに比例する色の光 = 暗い画素を持ち上げる）
 			constexpr float GemGlitSpread    = 0.24f;   // きらめきの微小な面の傾きの広がり（rad）
-			constexpr float GemGlitLobe      = 1.7f;    // きらめきの芯の幅（度）
+			constexpr float GemGlitLobe      = 3.2f;    // きらめきの芯の幅（度）
 			// 🔴 中の濃淡（Ric 2026-11-12）: 結晶ごとの値 0〜1（場所で決まる = crystal_gen.richness）の下限（0）の材の値。上限（1）= 全部 1 = 試作 v2 そのまま。
 			//   下限 = 試作の「明暗のある環境を抜いた」見えを、環境を変えずに材の値で再現する（値は同じ盤面の光で上限と下限を並べた框で、試作の 2 枚の数に照らして決めた）
+			// 🔴 上限（濃淡 1）の材の値（Ric 2026-11-13 = 濃すぎる → 上限を下げる・透明感を優先）。値は掃引の後に決める（REPORT_LB_3）
+			constexpr float GemDensHi        = 0.40f;   // 中の濃さ（前 1.00）
+			constexpr float GemLayerHi       = 1.00f;   // 層のコントラスト（0.85 に下げると面の中の明暗 4.9 → 3.9・きらめきの差 26 → 21.5 = 下げない）
+			constexpr float GemSatHi         = 1.08f;   // 彩度（1.00 で上限の彩度 0.29 = 受け入れの 0.30 のすぐ下）
+			constexpr float GemMilkHi        = 0.50f;   // 乳白（前 1.00）
+			constexpr float GemRim           = 0.80f;   // 縁の光（濃さを落とした分のきらめきを縁で補う）
 			constexpr float GemDensLo        = 0.60f;   // 中の濃さ（吸収の倍率）
 			constexpr float GemLayerLo       = 0.08f;   // 層のコントラスト（中から見える環境の明暗をどれだけ通すか）
 			constexpr float GemSatLo         = 1.30f;   // 彩度

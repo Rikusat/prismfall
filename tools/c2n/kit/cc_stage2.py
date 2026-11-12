@@ -29,7 +29,9 @@ import cc_face_fit as FF  # noqa: E402
 import cc_kit_intake as KI  # noqa: E402
 import cc_proc as CP  # noqa: E402
 
-LB_TOUCH, LB_STRUCT, LB_DENS = 128, 256, 2048
+LB_TOUCH, LB_STRUCT, LB_DENS, LB_HALO = 128, 256, 2048, 4096
+DRUM_KEYS = ("CC_RIMROCK_02", "CC_RIMROCK_04", "CC_RIMROCK_07", "CC_RIMROCK_03")      # 背のある岩 = 沈んだ広場の円筒の裾（敵対役 =「持ち上がった太鼓に見える」）
+DRUM_N = 22
 # 資産の割り当て（cc_face_fit の合格の表 = tools/look/lb0/face_fit_ruler.txt）
 KEY_WAIST = "CC_WAISTWALL_01"       # 腰壁（片面）: ずれ −2.1 / +0.9cm
 KEYS_WAIST_MIX = ("CC_WAISTWALL_01", "CC_PARAPET_01", "CC_WAISTWALL_01", "CC_PARAPET_02", "CC_WAISTWALL_01", "CC_COVER_BOX_10A", "CC_PARAPET_01")
@@ -49,6 +51,7 @@ KINDS = {   # 置く物の種類 → (xgear.CCKitAsset のビット, 元の類, 
     "s2_cover": (131072, "COVER", True, LB_TOUCH),
     "s2_halo": (262144, "PIER", True, LB_STRUCT),
     "s2_rock": (524288, "ROCK", True, LB_DENS),
+    "s2_drum": (1048576, "ROCK", True, LB_HALO),
 }
 # 段 2 が置き換える段 1 の見え（当たりは残る）: 類（アクタ）と、置く物の種類（資産のインスタンス）
 X_CLASSES = {"WALL": LB_TOUCH, "PXA_FENCE_OUTER_WALL": LB_TOUCH, "PXA_FENCE_OUTER_GUNMETAL": LB_TOUCH,
@@ -286,6 +289,29 @@ def build(B, recc=None):
             yw = yaw if sx_ * sy_ > 0 else -yaw
             inst.append(_inst("s2_rock", key, "crock_%d_%d" % (ci, j), px, py, float(rc["z"]) - 0.40 * e[2] * u, yw, u, u, u))
             n_r += 1
+    # ---- 沈んだ広場の円筒（CLIFF・半径 = B.plaza の r）の裾の岩: 霧の上面の下から立ち、広場の縁の下 1m で止まる
+    pl = getattr(B, "plaza", None)
+    n_d = n_d_skip = 0
+    if pl:
+        px0, py0, pr0 = float(pl[0]), float(pl[1]), float(pl[2])
+        for j in range(DRUM_N):
+            h = (j * 2654435761 + 97) & 0xFFFFFFFF
+            a = 2.0 * math.pi * (j + 0.5) / DRUM_N + 0.10 * (((h >> 4) % 100) / 100.0 - 0.5)
+            key = DRUM_KEYS[(h >> 9) % len(DRUM_KEYS)]
+            _t, e, _c = local(key)
+            hgt = 5.4 + 1.4 * ((h >> 14) % 100) / 100.0                    # 岩の高さ m（頭 = −7.6〜−6.2m = 闘技場の床 −5.9m より下 = 走れる面の脇に「当たらない見え」を出さない）
+            u = hgt / e[2]
+            rr = pr0 + 0.35 * e[1] * u + 0.4
+            x, y = px0 + rr * math.cos(a), py0 + rr * math.sin(a)
+            half = 0.5 * max(e[0], e[1]) * u
+            # 岩は床より下 = 足跡が走れる面（広場へ下りる坂・道）に掛からなければよい（円筒の壁の外）
+            if any(walk(x + q * half * math.cos(b), y + q * half * math.sin(b)) for b in np.linspace(0, 2 * math.pi, 12, endpoint=False) for q in (0.5, 1.0)
+                   if math.hypot(x + q * half * math.cos(b) - px0, y + q * half * math.sin(b) - py0) > pr0 + 0.2) or (walk(x, y) and math.hypot(x - px0, y - py0) > pr0 + 0.2):
+                n_d_skip += 1
+                continue
+            inst.append(_inst("s2_drum", key, "drum_%d" % j, x, y, -13.0, math.degrees(a) + 90.0 + float((h >> 20) % 40) - 20.0, u, u, u))
+            n_d += 1
+        lines.append("[S2-DRUM] 沈んだ広場の円筒の裾の岩（ビット %d・当たり無し）: %d 個（道・坂に掛かる %d は置かない）・底 −13m・高さ 5.4〜6.8m（頭は闘技場の床より下）" % (LB_HALO, n_d, n_d_skip))
     if recc:
         lines.append("[S2-ROCK] 結晶の母岩（ビット %d・当たり無し）: %d 個（群れ %d のうち 地面の無い種類・霧の中 %d・走れる面の 2m 以内 %d は置かない）" % (
             LB_DENS, n_r, len(recc), n_skip_kind, n_skip_walk))

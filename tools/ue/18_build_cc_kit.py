@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "L-B-2d"
+VER = "L-B-3b"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -106,7 +106,7 @@ def ensure_mpc(emis_k, moss=None, look=None):
     vs = [v]
     for nm, val in (("GemSunDir", (math.cos(el_) * math.cos(az_), math.cos(el_) * math.sin(az_), math.sin(el_), 0.0)),
                     ("GemSunCol", (sc_[0] / mx_, sc_[1] / mx_, sc_[2] / mx_, 1.0)),
-                    ("GemPar", GEM_PAR), ("GemPar2", GEM_PAR2), ("GemLo", GEM_LO), ("GemLo2", GEM_LO2), ("GemLo3", GEM_LO3)):
+                    ("GemPar", GEM_PAR), ("GemPar2", GEM_PAR2), ("GemLo", GEM_LO), ("GemLo2", GEM_LO2), ("GemLo3", GEM_LO3), ("GemHi", GEM_HI)):
         q = unreal.CollectionVectorParameter()
         q.set_editor_property("parameter_name", nm)
         q.set_editor_property("default_value", unreal.LinearColor(float(val[0]), float(val[1]), float(val[2]), float(val[3])))
@@ -559,7 +559,7 @@ float val = 1.0 + 0.20 * (hr - 0.5) + 0.06 * (fine - 0.5) * fade + 0.12 * (strea
 val = lerp(val, 1.10 + 0.08 * (S.vn(Pm.xy / 7.0) - 0.5), top);
 return float4(val, ledge * (1.0 - top), top, 0.0);
 """
-LB_STONE_CLS = {"PIER": (0.0, 0.55, 1.25), "CRADLE": (0.0, 0.45, 1.1), "CLIFF": (1.0, 2.4, 1.0), "RIDGE1": (1.0, 3.2, 1.0), "RIDGE2": (1.0, 7.0, 1.0), "RIDGE3": (1.0, 12.0, 1.0)}      # 類 → (0 石積み / 1 岩の層, 段 m, 石の幅 m)
+LB_STONE_CLS = {"PIER": (0.0, 0.55, 1.25), "CRADLE": (0.0, 0.45, 1.1), "CLIFF": (1.0, 2.4, 1.0)}      # 類 → (0 石積み / 1 岩の層, 段 m, 石の幅 m)
 
 
 def make_lb_stone_mat(name, c, mpc, cfg):
@@ -766,24 +766,64 @@ if (z > 0.0)
     // 高い雲（筋 = 1 方向へ伸びた雑音・地平へ向かって詰まる）
     float2 p = d.xy / (z + 0.10);
     float2 pr = float2(p.x * 0.80 + p.y * 0.60, -p.x * 0.60 + p.y * 0.80);
-    float f = S.fbm(float2(pr.x * 0.30, pr.y * 1.45) + Tm * float2(0.0020, 0.0006));
-    float f2 = S.fbm(float2(pr.x * 0.9, pr.y * 4.2) + 31.7);
-    float cov = smoothstep(0.60 - 0.12 * Cir, 0.84 - 0.06 * Cir, f + 0.22 * (f2 - 0.5));
-    float a2 = cov * smoothstep(0.02, 0.16, z) * (1.0 - 0.6 * smoothstep(0.70, 0.95, z)) * 0.62 * saturate(Cir);
+    float f = S.fbm(float2(pr.x * 0.55, pr.y * 0.95) + Tm * float2(0.0020, 0.0006));
+    float f2 = S.fbm(float2(pr.x * 1.3, pr.y * 2.1) + 31.7);
+    float cov = smoothstep(0.64 - 0.10 * Cir, 0.88 - 0.06 * Cir, f + 0.18 * (f2 - 0.5));
+    float a2 = cov * smoothstep(0.06, 0.24, z) * (1.0 - 0.6 * smoothstep(0.70, 0.95, z)) * 0.48 * saturate(Cir);
     float3 cc = lerp(float3(0.50, 0.44, 0.74), float3(1.50, 0.95, 0.82), pow(su, 2.5)) * (0.80 + 0.45 * f2);
     cc += float3(1.5, 1.0, 0.8) * (pow(su, 10.0) * (1.0 - cov));
     C = C * (1.0 - a2) + cc * a2;
     A = A * (1.0 - a2) + a2;
     // 霞の筋（地平のすぐ上の水平の帯）
     float2 dn = d.xy / max(length(d.xy), 1e-4);
-    float hz = lerp(S.fbm(float2(dn.x * 3.0, z * 42.0) + 7.7), S.fbm(float2(dn.y * 3.0 + 13.0, z * 42.0) + 3.1), dn.x * dn.x);
-    float a3 = smoothstep(0.50, 0.78, hz) * smoothstep(0.0, 0.015, z) * (1.0 - smoothstep(0.09, 0.20, z)) * 0.40 * saturate(Cir);
+    float hz = lerp(S.fbm(float2(dn.x * 2.2, z * 9.0) + 7.7), S.fbm(float2(dn.y * 2.2 + 13.0, z * 9.0) + 3.1), dn.x * dn.x);
+    float a3 = smoothstep(0.45, 0.80, hz) * smoothstep(0.0, 0.03, z) * (1.0 - smoothstep(0.08, 0.22, z)) * 0.26 * saturate(Cir);
     float3 hc = lerp(float3(0.64, 0.55, 0.84), float3(1.55, 1.02, 0.84), pow(su, 2.0));
     C = C * (1.0 - a3) + hc * a3;
     A = A * (1.0 - a3) + a3;
 }
 return float4(C / max(A, 1e-3) * K, A);
 """
+
+
+LB_FALL_HLSL = r"""
+float3 P = Pw * 0.01;
+float u = (P.x + P.y) * 0.7;
+float c0 = floor(u / 2.2);
+float s0 = frac(sin(c0 * 91.7) * 43758.5453);
+float fu = frac(u / 2.2);
+float edge = smoothstep(0.0, 0.25, fu) * smoothstep(1.0, 0.75, fu);
+float nz = 0.5 + 0.5 * sin(P.z * 0.30 + Tm * 1.3 + s0 * 20.0);
+float a = (0.22 + 0.30 * s0) * (0.55 + 0.45 * nz) * (0.5 + 0.5 * edge);
+return float4(0.80, 0.79, 0.96, a);
+"""
+
+
+def make_fall_mat(name):
+    """滝（台地の側面の板）= 半透明・無灯火の霞の筋（縦に流れる）"""
+    m, path = _new_mat(name)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    cu = _ex(m, unreal.MaterialExpressionCustom, -900, 0)
+    cu.set_editor_property("code", LB_FALL_HLSL)
+    cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
+    cu.set_editor_property("description", "LBFall")
+    wires = [("Pw", _ex(m, unreal.MaterialExpressionWorldPosition, -1400, 0)), ("Tm", _ex(m, unreal.MaterialExpressionTime, -1400, 100))]
+    ins = []
+    for nm, _e in wires:
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", nm)
+        ins.append(ci)
+    cu.set_editor_property("inputs", ins)
+    for nm, e in wires:
+        if not mel.connect_material_expressions(e, "", cu, nm):
+            raise RuntimeError(f"🔴 滝の材 {name}: 入力 {nm} がつながらない")
+    _out(_mask(m, cu, -500, -40, rr=True, gg=True, bb=True), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    _out(_mask(m, cu, -500, 80, aa=True), unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return m
 
 
 def make_lb_sky_mat(name, mpc):
@@ -1372,7 +1412,9 @@ GEM_PAR2 = (1.3, 1.0, 1.0, 1.0)       # 尺（上限）/ 割れ目（⑦）入 /
 GEM_LO = (0.60, 0.08, 1.30, 1.30)     # 下限の 中の濃さ / 層のコントラスト / 彩度 / 乳白の倍率
 GEM_LO2 = (0.40, 0.50, -1.0, 0.77)    # 下限の 表の反射の明暗 / きらめきの強さ / 濃淡の強制（−1 = 表の値・0〜1 = 全部の結晶をその値に = 上限と下限を並べる框）/ 下限の尺 ÷ 上限の尺
 # 🔴 段 1 続き: 中の散乱（通った長さに比例して色の光が乗る = 暗い画素 20% → 5〜15% へ・暗い東の下限への結晶の寄与を 0 以上へ）/ きらめきの面の傾きの広がり（rad）/ きらめきの芯の幅（度）
-GEM_LO3 = (0.10, 0.24, 1.7, 0.0)
+GEM_LO3 = (0.10, 0.24, 1.7, 0.0)       # .w = 縁の光（Ric 2026-11-13）
+# 🔴 Ric 2026-11-13（docs/80 §13.12）: 結晶が濃すぎる = 上限（rich 1）の材の値を下げる（下限はそのまま）。上限の 中の濃さ / 層のコントラスト / 彩度 / 乳白 = C++ が書く（XGearTuning::LB::CC::Gem*Hi）
+GEM_HI = (1.0, 1.0, 1.0, 1.0)
 GEM_BASE = (0.020, 0.015, 0.035)
 LB_ROOT_MAX = 28
 LB_ROOT_CD = 45.0        # 根の灯（大きさ 8m の群れ・カンデラ）= 3m 先の床で 5 lx（太陽の水平面 15 lx の +0.4 段）。× (大きさ ÷ 8)²
@@ -1430,10 +1472,10 @@ float s = max(i16.w * 8.0, 0.01);
 float L = max(i17.x * 64.0, 0.01);
 float seed = i17.y * 255.0;
 float rich = (Lo2.z >= 0.0) ? saturate(Lo2.z) : i18.w;
-float kDens = lerp(Lo.x, 1.0, rich);
-float kLayer = lerp(Lo.y, 1.0, rich);
-float kSat = lerp(Lo.z, 1.0, rich);
-float kMilk = lerp(Lo.w, 1.0, rich);
+float kDens = lerp(Lo.x, Hi.x, rich);
+float kLayer = lerp(Lo.y, Hi.y, rich);
+float kSat = lerp(Lo.z, Hi.z, rich);
+float kMilk = lerp(Lo.w, Hi.w, rich);
 float kGloss = lerp(Lo2.x, 1.0, rich);
 float kGlit = lerp(Lo2.y, 1.0, rich);
 float kScat = Lo3.x;
@@ -1478,6 +1520,8 @@ float cosv = saturate(-dot(V, Nf));
 float F0 = 0.0465;
 float Fr = F0 + (1.0 - F0) * pow(1.0 - cosv, 5.0);
 float3 col = Fr * lerp(FlatC, G.env(V + 2.0 * cosv * Nf, sd, sc, kEnv), kGloss);
+col *= max(Par2.z, 1.0);      // 表の反射の倍率（GemSurf ≥ 1 = 面のきらめきを強く・濃さを落とした分を補う）
+col += float3(0.92, 0.88, 1.0) * (Lo3.w * pow(1.0 - cosv, 3.0));      // 縁の光（輪郭と面の縁が明るい = ガラスの縁）
 if (Par.y > 0.5 && kEnv > 0.5)
 {
     float cs = 0.0125 * exp2(ceil(log2(max(1.0, 2.0 * pw / 0.0125))));      // 升 = 画面で 2〜4 画素（下限 1.25cm）= 近くても遠くても同じ密度で瞬く
@@ -1714,7 +1758,7 @@ def make_gem_mat(name, c, mpc, tab, cid, states=None, core=None):
              ("SunDir", _mpc_vec(m, mpc, "GemSunDir", -1300, 560)), ("SunCol", _mpc_vec(m, mpc, "GemSunCol", -1300, 640)),
              ("Tint", tint),
              ("Par", _mpc_vec(m, mpc, "GemPar", -1300, 720)), ("Par2", _mpc_vec(m, mpc, "GemPar2", -1300, 800)),
-             ("Lo", _mpc_vec(m, mpc, "GemLo", -1300, 1040)), ("Lo2", _mpc_vec(m, mpc, "GemLo2", -1300, 1120)), ("Lo3", _mpc_vec(m, mpc, "GemLo3", -1300, 1200)),
+             ("Lo", _mpc_vec(m, mpc, "GemLo", -1300, 1040)), ("Lo2", _mpc_vec(m, mpc, "GemLo2", -1300, 1120)), ("Lo3", _mpc_vec(m, mpc, "GemLo3", -1300, 1200)), ("Hi", _mpc_vec(m, mpc, "GemHi", -1300, 1280)),
              ("Cfg", _ex(m, unreal.MaterialExpressionConstant4Vector, -1300, 880, constant=unreal.LinearColor(cfg[0], cfg[1], cfg[2], cfg[3]))),
              ("Heart", _ex(m, unreal.MaterialExpressionConstant4Vector, -1300, 960, constant=unreal.LinearColor(hh, 0.0, 0.0, 0.0)))]
     ins = []
@@ -2036,6 +2080,8 @@ def build_one(js_path):
             mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, 1, js.get("states") or {}, js.get("core") or {})
         elif is_gem2:
             mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, int(c.get("crystal2_cid") or 2))      # 標の結晶 = 類の発光の色
+        elif cls == "WATER":
+            mat = make_fall_mat(f"M_CCK_{name}_{cls}")      # 🔴 不具合（C-207「台地の白い面」）: 滝 = 白い無地の板 → 半透明の霞の筋
         else:
             mat = make_mat(f"M_CCK_{name}_{cls}", dict(c, neon=(cls in ("MARK", "MARK2"))), mpc, line=(cls in LB_LINE))
         if cls in ("BASE_A", "BASE_B"):
