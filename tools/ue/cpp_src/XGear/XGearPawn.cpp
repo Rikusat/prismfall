@@ -8,6 +8,7 @@
 #include "XGearNetFunnel.h"
 #include "XGearLook.h"   // 🔴 v201: 質感（カメラのポストプロセス・機体発光の基準）
 #include "XGearLookLA.h"   // 🔴 L-A ビット 32: 光の尾・床の筋
+#include "XGearLookLB.h"   // 機体の影（Ric 2026-11-13）
 #include "XGearSpringArm.h"   // 🔴 v201 §0
 #include "XGearVisualProbe.h"   // v114 docs/65 §3: 反応検査の起点
 #include "XGearChain.h"
@@ -2325,6 +2326,7 @@ void AXGearPawn::TickLATrail(float Dt)
 void AXGearPawn::Tick(float DeltaSeconds)
 {
 	TickLATrail(DeltaSeconds);
+	XGearLookLB::TickGearShadow(this);   // 🔴 Ric 2026-11-13: 機体は影を落とさない（PRISMFALL の機体と bot）
 	// 🔴 v201 §0 計器: [CAM] は視点（PC->GetPlayerViewPoint = 前フレームの終わり）へ自機を射影する。自機の位置を移動の後に読むと、
 	//   走っている間だけ v×dt 遠く出る（9.8 m/s で 11cm = 幅 −5%・中心 y −2.5）。枚の中のドームは停止と同じ大きさだった = 計器の偏り。
 	if (Body && IsPlayerControlled())
@@ -6620,22 +6622,10 @@ void AXGearPawn::UpdateCameraV2(float Dt)
 	const float SpNow = V.Size2D() / M2CM;
 	if (ShakeTimer <= 0.f)   // 被弾シェイク（UpdatePresentation）優先 — 競合させない
 	{
-		if (bDyn)
-		{
-			CamShakePhase += Dt * CAM_ShakeHz * 2.f * PI;
-			const float SpK = FMath::Square(FMath::Clamp(SpNow / VMaxEff(), 0.f, 1.f));
-			const float AccK = FMath::Clamp(FMath::Abs(SpNow - PrevSpMps) / FMath::Max(Dt, 1e-4f)
-			                                / FMath::Max(AAccEff() * 2.f, 1.f), 0.f, 1.f);
-			const float Amp = CAM_ShakeSpeedAmpCm * SpK + CAM_ShakeAccelAmpCm * AccK;
-			SpringArm->SetRelativeLocation(FVector(
-				Amp * 0.6f * FMath::Sin(CamShakePhase),
-				Amp * 0.8f * FMath::Sin(CamShakePhase * 1.31f + 1.7f),
-				Amp * 0.5f * FMath::Sin(CamShakePhase * 0.77f + 0.4f)));
-		}
-		else
-		{
-			SpringArm->SetRelativeLocation(FVector::ZeroVector);
-		}
+		// 🔴 Ric 2026-11-13（docs/80 §8.1）: 加速時のカメラの揺れは無し（全モード・画面酔い）。ここに在った PRISMFALL の「微振動（v9 演出）」
+		//    = 速さ² に比例 1.6cm + 加速度（ブーストの立ち上がり）に比例 2.5cm・11Hz（CamV2 のとき）を外した（CFG も残さない）。
+		//    被弾・執行などの出来事の揺れ（ShakeTimer・docs/67）は別の経路 = 触っていない
+		SpringArm->SetRelativeLocation(FVector::ZeroVector);
 	}
 	PrevSpMps = SpNow;
 

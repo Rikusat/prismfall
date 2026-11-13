@@ -5,6 +5,8 @@
 #include "HAL/IConsoleManager.h"
 #include "XGearLookLA.h"
 #include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "Components/PrimitiveComponent.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 
@@ -57,6 +59,47 @@ int32 XGearLookLB::Poll()
 }
 
 int32 XGearLookLB::Generation() { return GGen; }
+
+static int32 GXGearGearShadow = 0;
+static FAutoConsoleVariableRef CVarXGearGearShadow(TEXT("xgear.GearShadow"), GXGearGearShadow,
+	TEXT("機体（全モード・自機と bot）の影: 0 = 落とさない（既定・Ric 2026-11-13。本体は C-2 / D-3 から落としていない = 後から付く部品も外す）/ 1 = 本体だけ落とす（落とした場合の重さを測る対照）"));
+
+void XGearLookLB::TickGearShadow(AActor* Pawn)
+{
+	if (!Pawn) { return; }
+	struct FSt { int32 Applied = -99; double NextScan = 0.0; };
+	static TMap<TWeakObjectPtr<AActor>, FSt> Map;
+	static int32 Logged = 0;
+	const double Now = FPlatformTime::Seconds();
+	FSt& St = Map.FindOrAdd(Pawn);
+	if (St.Applied == GXGearGearShadow && Now < St.NextScan) { return; }
+	St.NextScan = Now + 0.5;
+	const bool bBodyOn = GXGearGearShadow != 0;
+	static const FName NameBody(TEXT("Body"));
+	int32 NPrim = 0, NWas = 0, NChanged = 0;
+	TInlineComponentArray<UPrimitiveComponent*> Comps(Pawn);
+	for (UPrimitiveComponent* C : Comps)
+	{
+		if (!C) { continue; }
+		++NPrim;
+		const bool bWant = bBodyOn && C->GetFName() == NameBody;   // 1 のときも本体だけ（発光の板・刃の印は落とさないまま）
+		if (C->CastShadow) { ++NWas; }
+		if (bool(C->CastShadow) != bWant) { C->SetCastShadow(bWant); ++NChanged; }
+	}
+	if (St.Applied != GXGearGearShadow)
+	{
+		St.Applied = GXGearGearShadow;
+		if (Logged++ < 40) { UE_LOG(LogTemp, Warning, TEXT("[LB-GEARSHADOW] %s: 描く部品 %d 個・影を落とす設定だった物 %d 個・切り替えた物 %d 個 → %s（xgear.GearShadow %d）"), *Pawn->GetName(), NPrim, NWas, NChanged, bBodyOn ? TEXT("本体だけ落とす（対照）") : TEXT("落とさない"), GXGearGearShadow); }
+	}
+	else if (NChanged > 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[LB-GEARSHADOW] %s: 後から付いた部品 %d 個の影を切り替えた（xgear.GearShadow %d）"), *Pawn->GetName(), NChanged, GXGearGearShadow);
+	}
+	if (Map.Num() > 256)
+	{
+		for (auto It = Map.CreateIterator(); It; ++It) { if (!It.Key().IsValid()) { It.RemoveCurrent(); } }
+	}
+}
 
 // 🔴 段 3 の前半（PRISMFALL = F-2）: 走路の材（10_build_f2 の M_F2_TrackV102）が MPC_XGearLook の LBFloor / LBPool を読む。
 //    値はモード別（XGearTuning::LB::PF）。xgear.LB のビット 16（床）/ 32（発光）で切れる（0 = 前の単色の材と同じ画）。確認部屋も同じ世界 = 同じ値。TITLE には掛けない。

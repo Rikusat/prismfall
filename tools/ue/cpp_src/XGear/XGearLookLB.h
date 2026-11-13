@@ -26,6 +26,9 @@ namespace XGearLookLB
 	// xgear.LB / xgear.LBParam が変わっていたら世代を +1 して返す（モードの Tick が毎フレーム呼ぶ）
 	int32 Poll();
 	int32 Generation();
+	// 🔴 Ric 2026-11-13 22:43: 機体（全モード・自機と bot）は影を落とさない（重くなるため）。盤面・結晶・資産・台地の影はそのまま。
+	//    各機体の Tick から呼ぶ。xgear.GearShadow 1 = 落とす（前 = 前後の計測の対照）。機体の部品が入れ替わっても 0.5 秒ごとに拾い直す
+	void TickGearShadow(class AActor* Pawn);
 	void TickWorld(class UWorld* W);   // 段 3 の前半: PRISMFALL（F-2）の走路の材の値（MPC_XGearLook）+ xgear.LBSeq（交互の撮影）。全モードで毎フレーム呼ぶ（XGearLook）
 	FString Describe();
 }

@@ -34,7 +34,10 @@ DRUM_KEYS = ("CC_RIMROCK_02", "CC_RIMROCK_04", "CC_RIMROCK_07", "CC_RIMROCK_03")
 DRUM_N = 22
 # 資産の割り当て（cc_face_fit の合格の表 = tools/look/lb0/face_fit_ruler.txt）
 KEY_WAIST = "CC_WAISTWALL_01"       # 腰壁（片面）: ずれ −2.1 / +0.9cm
-KEYS_WAIST_MIX = ("CC_WAISTWALL_01", "CC_PARAPET_01", "CC_WAISTWALL_01", "CC_PARAPET_02", "CC_WAISTWALL_01", "CC_COVER_BOX_10A", "CC_PARAPET_01")
+# 🔴 Ric 2026-11-13（docs/80 §13.13）: 腰壁は同じ系統の 2 体に絞る = CC_WAISTWALL_01 と CC_PARAPET_01（どちらも「切石を水平の段に積み、平らな笠石を載せた壁」= 目地の向きと石の大きさが近い）。
+#    外した 2 体 = CC_PARAPET_02（大きな粗い岩の塊 = 敵対役「腰壁の左 2 区画だけ岩肌の別模様」）・CC_COVER_BOX_10A（丸みのある乱積み + 割れた天端）。
+#    並び = 同じ資産が 3 個以上続かない（下の place_single の規則）。折れ目の短い 28 区画だけは CC_WAISTWALL_02（01・PARAPET_01 では長さの倍率が 0.62〜0.68 = 幅の外）
+KEYS_WAIST_MIX = ("CC_WAISTWALL_01", "CC_PARAPET_01")
 #   🔴 批評 1 回目（N・4 体とも「同じ石積みの区画が同じ向きで 9 個以上並ぶ」）: 腰壁の物差しを通った資産（face_fit_ruler.txt の腰壁の行）を、区画と位置で決まる順に混ぜる
 KEY_WAIST_SHORT = "CC_WAISTWALL_02"  # 腰壁の短い区画（柵の折れ目の 1.1〜1.4m・28 区画）= 01 では長さの倍率 0.62〜0.68（幅の外）→ 寸の詰まった 02（高さ 1.2m で長さ 1.70m）を倍率 0.80 以上で
 KEY_PARAPET = "CC_PARAPET_01"       # 胸壁（片面）
@@ -155,6 +158,8 @@ def build(B, recc=None):
             seq, tot = [], 0.0
             while tot < L - 0.4:
                 kq = mix[(hk + len(seq) * 5 + (hk >> (len(seq) % 13)) % 3) % len(mix)]
+                if len(seq) >= 2 and seq[-1][0] == kq and seq[-2][0] == kq:      # 同じ資産を 3 個続けない
+                    kq = [m_ for m_ in mix if m_ != kq][0]
                 fq, eq = _fit(kq, ("腰壁", 0.0, T, H, 1))
                 uq = H / eq[2]
                 seq.append((kq, fq, eq, uq, eq[0] * uq))

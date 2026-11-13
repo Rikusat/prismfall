@@ -1,6 +1,7 @@
 #include "XGearCCPawn.h"
 #include "XGearCCGameMode.h"
 #include "XGearLookLA.h"           // L-A ビット 16（挙動）
+#include "XGearLookLB.h"           // 機体の影（Ric 2026-11-13）
 #include "XGearTuning.h"           // L-A の値（XGearTuning::LA::CC）
 #include "XGearCCMovement.h"
 #include "XGearCCTuning.h"
@@ -473,6 +474,7 @@ void AXGearCCPawn::PollInput(float Dt)
 void AXGearCCPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	XGearLookLB::TickGearShadow(this);   // 🔴 Ric 2026-11-13: 機体は影を落とさない
 	if (!bLookApplied)
 	{
 		ApplyRole(RoleIdx);
@@ -549,10 +551,9 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			{
 				XGearLookLA::NoteTurbo(S01);
 				// カメラの微小な揺れ（低い周波数・速さに比例）。🔴 0.5° 以内 = 夕暮れの太陽の余白（1.5°）の内
-				const float Tb = FMath::Clamp((S01 - 0.6f) / 0.4f, 0.f, 1.f);
-				const float Sh = LAC::ShakeDeg * Tb;
-				Cam->SetRelativeRotation(FRotator(Sh * (0.6f * FMath::Sin(2.f * PI * 5.3f * LAClock) + 0.4f * FMath::Sin(2.f * PI * 7.1f * LAClock + 1.3f)),
-				                                  Sh * (0.6f * FMath::Sin(2.f * PI * 4.4f * LAClock + 0.7f) + 0.4f * FMath::Sin(2.f * PI * 6.7f * LAClock + 2.1f)), 0.f));
+				// 🔴 Ric 2026-11-13（docs/80 §8.1）: 加速時のカメラの揺れは無し（全モード・画面酔い）。ここに在った「速さの割合 0.6 → 1 で 0 → 0.5° の揺れ（4〜7Hz）」を外した（CFG も残さない）。
+				//    加速の感じは FOV・カメラの距離のラグ・流線（XGearLookLA の Turbo）で出す
+				Cam->SetRelativeRotation(FRotator::ZeroRotator);
 			}
 		}
 		else if (bLAMotionWas)
