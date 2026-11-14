@@ -23,7 +23,7 @@ Ric が確認部屋で合格を出した見え（R 群・2026-11-13）を基準�
   # 検査（最後に撮った枚 = Saved/Screenshots/XGearAuto。ほかの dir の枚なら --dir・類の色の状態が違うなら --geo）
   py -3 tools/xgear_cc_freeze.py --check
   # 登録（今の見え = Ric の合格の見えを基準にする。🔴 登録は Ric のもの = 合格の後に 1 回）
-  py -3 tools/xgear_cc_freeze.py --register [--dir <枚の dir> --state A --geo B1]
+  py -3 tools/xgear_cc_freeze.py --register [--dir <枚の dir> --state A --geo B]
   # 陰性対照（設定を 1 つ変えたことにして ❌ が出ること）
   py -3 tools/xgear_cc_freeze.py --check --tamper
 
@@ -72,10 +72,10 @@ CMD_A = ("ShowFlag.Bloom 2|ShowFlag.Fog 2|ShowFlag.Atmosphere 2|ShowFlag.Tonemap
          "|xgear.LA 511|xgear.LAParam -|xgear.LB -1|xgear.LBParam -|xgear.CCKitAsset -1|xgear.CCKitMoss -|xgear.CCCrystalLook -1|xgear.CCCrystalSort -1|xgear.CCCrystalDup 0"
          "|xgear.CCKitSDF -1|xgear.CCKitSun -1|xgear.CCKitSky -1|xgear.CCKitSunRGB -|xgear.CCKitEV -99|xgear.CCKitVSM -1|xgear.CCKitDFAO -1"
          "|r.Lumen.DiffuseIndirect.Allow 0|r.Lumen.Reflections.Allow 0|xgear.GearShadow 0")
-# B1 = 類の色（形だけ・後処理なし）= 空・チーム色・床を型抜きするための枚
+# B = 類の色（形だけ・後処理なし）= 空・チーム色・床を型抜きするための枚
 CMD_GEO = ("ShowFlag.Bloom 0|ShowFlag.Fog 0|ShowFlag.Atmosphere 0|ShowFlag.Tonemapper 0|ShowFlag.PostProcessing 0|ShowFlag.EyeAdaptation 0|ShowFlag.AntiAliasing 0"
            "|xgear.CCKitFog 0|xgear.LA 0|xgear.CCKitGeom 1")
-CAPTURE_SEC = 170
+CAPTURE_SEC = 300
 
 # 許容（基準からの比の差）。床 = data/gate_floors.json の ccfreeze.*（同じ既定を 2 ラン × 2 回 = 4 枚ずつ: 平均 0.19%・明るい画素 1.5%・上位 0.2% 0.05%）
 TOL = (("mean", 0.02), ("bright", 0.10), ("top02", 0.02))
@@ -209,7 +209,7 @@ def main():
     ap.add_argument("--tamper", action="store_true", help="陰性対照: 設定を 1 つ変えたことにして ❌ が出るか")
     ap.add_argument("--dir", default=SHOT_DIR)
     ap.add_argument("--state", default="A", help="見えの状態の札（既定 A）")
-    ap.add_argument("--geo", default="B1", help="類の色の状態の札（--capture で撮った枚なら B1）")
+    ap.add_argument("--geo", default="B", help="類の色の状態の札（--capture で撮った枚 = B。状態を並べたランの枚なら B1…B6 のどれか）")
     ap.add_argument("--json", default="")
     a = ap.parse_args()
 

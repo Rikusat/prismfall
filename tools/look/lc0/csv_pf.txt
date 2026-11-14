@@ -1,0 +1,34 @@
+frames 11440 ・窓 60〜210s ・FrameTime 平均 13.11 ms（最悪 215.7）・GPUTime 11.03 ・GameThread 12.30 ・RenderThread 8.13 ・RHIThread 3.46
+DrawCalls 193 ・PrimitivesDrawn 6463425 ・灯 24（影の地図を更新 0.0）・GPUScene のインスタンス 1158 ・アクタ 1108
+GPU の区分の和 11.02 ms:
+  TemporalSuperResolution        3.36 ms  30.5%
+  Unaccounted                    0.94 ms   8.6%
+  BasePass                       0.93 ms   8.4%
+  RenderAnisotropyPass           0.73 ms   6.6%
+  Postprocessing                 0.56 ms   5.1%
+  NaniteVisBuffer                0.49 ms   4.5%
+  SSAO                           0.44 ms   4.0%
+  Lights                         0.43 ms   3.9%
+  Prepass                        0.40 ms   3.7%
+  SkyLightDiffuse                0.38 ms   3.5%
+  MotionBlur                     0.37 ms   3.3%
+  RenderDeferredLighting         0.31 ms   2.8%
+  RenderVelocities               0.28 ms   2.5%
+  NaniteBasePass                 0.27 ms   2.5%
+  ReflectionEnvironment          0.25 ms   2.2%
+  TranslucentLighting            0.19 ms   1.7%
+  SkyAtmosphereLUTs              0.11 ms   1.0%
+  ScreenSpaceReflections         0.09 ms   0.8%
+  SkyAtmosphereEditor            0.08 ms   0.7%
+  NaniteReadback                 0.08 ms   0.7%
+  Fog                            0.05 ms   0.5%
+  Translucency                   0.04 ms   0.4%
+  VirtualTextureUpdate           0.04 ms   0.3%
+  BuildRenderingCommandsDeferred   0.03 ms   0.3%
+  HZB                            0.03 ms   0.3%
+  GPUSceneUpdate                 0.03 ms   0.3%
+  LightGrid                      0.03 ms   0.3%
+  SSAOSetup                      0.02 ms   0.2%
+  CaptureConvolveSkyEnvMap       0.02 ms   0.2%
+描画スレッド（上位）: EventWait 5.00 / Visibility 2.18 / RenderThreadOther 1.34 / RenderOther 0.89 / RenderLighting 0.66 / RDG_CollectResources 0.47 / InitRenderResource 0.41 / PrepareDistanceFieldScene 0.40
+ゲームスレッド（上位）: TickActors 10.13 / EventWait 0.80 / EndOfFrameUpdates 0.74 / UI 0.34 / ViewportMisc 0.14 / Animation 0.09
