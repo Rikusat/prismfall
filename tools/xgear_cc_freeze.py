@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""xgear_cc_freeze.py — 🔴 L-B を閉じる（Ric 2026-11-13・docs/80 §13.13）: CORE CONQUEST の盤面 B の**画素の基準**。
+
+`xgear_pe_freeze.py`（PRISMFALL の PE の凍結）と同じ器を盤面 B へ広げたもの。新しい仕組みは足していない。
+Ric が確認部屋で合格を出した見え（R 群・2026-11-13）を基準にし、CC が盤面 B を触る版で意図しない変化を止める。
+
+三つの基準（どれか外れたら ❌）
+-------------------------------
+  ① 設定値の一致   … XGearTuning.h の `LB`（PF・CC）の定数と既定のビット。画に出にくい変更も捕まえる
+  ② 基準画との画素 … 置いたカメラの框（世界は止まっている = CCRig 8）ごとの 平均輝度 / 明るい画素の割合 / 上位 0.2% の平均
+  ③ 見えの決まり   … 向きのある絶対の線（基準からの差ではない）:
+       暗い東の下限  d3m・d3mR の L* p10 ≥ 37（空・チーム色・自機を除く = docs/80 §13.6）
+       白飛びの芯    ≤ 1.5%（8 框の中央値）
+       主色          青〜藍〜紫 ≥ 0.50 かつ 青〜藍〜紫 + 暖色 ≥ 0.90（docs/80 §13.11 = 夕暮れの暖色は主色の外に数えない）
+
+🔴 ① だけだと材を別物に差し替えた変化が通る。② だけだと「暗くして露出で戻した」が通る。③ だけだと決まりの内側の変化が通る。
+
+使い方
+------
+  # 撮る（UE を 1 本走らせる = 1 ジョブ。content もビルドも触らない）
+  py -3 tools/xgear_cc_freeze.py --capture
+  # 検査（最後に撮った枚 = Saved/Screenshots/XGearAuto。ほかの dir の枚なら --dir・類の色の状態が違うなら --geo）
+  py -3 tools/xgear_cc_freeze.py --check
+  # 登録（今の見え = Ric の合格の見えを基準にする。🔴 登録は Ric のもの = 合格の後に 1 回）
+  py -3 tools/xgear_cc_freeze.py --register [--dir <枚の dir> --state A --geo B1]
+  # 陰性対照（設定を 1 つ変えたことにして ❌ が出ること）
+  py -3 tools/xgear_cc_freeze.py --check --tamper
+
+床（同じ撮り方を繰り返したときの揺れ）と許容 = data/gate_floors.json の ccfreeze.*
+"""
+import argparse
+import glob
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+import numpy as np
+from PIL import Image
+
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+
+REPO = os.path.dirname(os.path.abspath(os.path.dirname(__file__)))
+sys.path.insert(0, os.path.join(REPO, "tools", "look"))
+import lb_gap as G  # noqa: E402
+
+SHOT_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
+BASE_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearCCBaseline"
+META = os.path.join(BASE_DIR, "cc_freeze.json")
+TUNING = os.path.join(REPO, "tools", "ue", "cpp_src", "XGear", "XGearTuning.h")
+MAP = "/Game/XGear/Maps/XGear_CCK_HaloB"
+
+# 撮る框（置いたカメラ = 動かない）。d3m / d3mR = 暗い東（下限）・AER = 白飛びと主色を読む 8 框（L-B 段 0 からの組 = REPORT_LB_1〜3 の数と同じ組）
+FRAMES = ["v3", "va", "vd", "vf", "d1", "d2m", "m2", "osw", "xcr", "xcc", "xhp", "xcv", "xrc", "xcp", "xck", "d3m", "d3mR"]
+AER = ["vf", "va", "vd", "d1", "d2m", "m2", "osw", "xcv"]
+EAST = ["d3m", "d3mR"]
+# 足した框（18 の rig の一覧に無い物）= 名前/類/x/y/z/yaw/pitch/fov
+XF = ("xcr/aerial/-38/-166/1.5/221/4/60~xcc/aerial/-30/-30/-3/45/14/70~xhp/aerial/-35.57/-97.73/1.8/70/6/80~xcv/aerial/-7/-158/1.8/60/-5/70"
+      "~xrc/aerial/-205/-120/22/212/-9/62~xcp/aerial/-20/-42/-4.3/131/-6/75~xck/aerial/52/-98/2/221/-6/60~va/aerial/-190/-190/24/45/-6/75"
+      "~vd/aerial/0/-250/28/90/-6/80~vf/aerial/-150/-260/20/60/-5/80")
+# A = 既定へ戻す一覧（🔴 前の状態が残ると次の框が汚れる = xgear.GearShadow を入れ忘れて 1 本を捨てた・docs/59 C-232）
+CMD_A = ("ShowFlag.Bloom 2|ShowFlag.Fog 2|ShowFlag.Atmosphere 2|ShowFlag.Tonemapper 2|ShowFlag.PostProcessing 2|ShowFlag.EyeAdaptation 2|ShowFlag.AntiAliasing 2"
+         "|ShowFlag.AmbientOcclusion 2|ShowFlag.ScreenSpaceReflections 2|xgear.CCKitFog -1|xgear.CCKitMark -|xgear.CCKitGeom 0|xgear.CCMarkState 0|xgear.CCCoreLook -1"
+         "|xgear.LA 511|xgear.LAParam -|xgear.LB -1|xgear.LBParam -|xgear.CCKitAsset -1|xgear.CCKitMoss -|xgear.CCCrystalLook -1|xgear.CCCrystalSort -1|xgear.CCCrystalDup 0"
+         "|xgear.CCKitSDF -1|xgear.CCKitSun -1|xgear.CCKitSky -1|xgear.CCKitSunRGB -|xgear.CCKitEV -99|xgear.CCKitVSM -1|xgear.CCKitDFAO -1"
+         "|r.Lumen.DiffuseIndirect.Allow 0|r.Lumen.Reflections.Allow 0|xgear.GearShadow 0")
+# B1 = 類の色（形だけ・後処理なし）= 空・チーム色・床を型抜きするための枚
+CMD_GEO = ("ShowFlag.Bloom 0|ShowFlag.Fog 0|ShowFlag.Atmosphere 0|ShowFlag.Tonemapper 0|ShowFlag.PostProcessing 0|ShowFlag.EyeAdaptation 0|ShowFlag.AntiAliasing 0"
+           "|xgear.CCKitFog 0|xgear.LA 0|xgear.CCKitGeom 1")
+CAPTURE_SEC = 170
+
+# 許容（基準からの比の差）。床 = data/gate_floors.json の ccfreeze.*（同じ既定を 2 ラン × 2 回 = 4 枚ずつ: 平均 0.19%・明るい画素 1.5%・上位 0.2% 0.05%）
+TOL = (("mean", 0.02), ("bright", 0.10), ("top02", 0.02))
+P10_MIN, CORE_MAX, MAIN3_MIN, MAIN_WARM_MIN = 37.0, 0.015, 0.50, 0.90
+
+
+def capture_cmd():
+    extra = ("xgear.CCHud 0, xgear.CCFrameABSettle 2.5, xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8"
+             % (XF, ":".join(FRAMES), CMD_A, CMD_GEO))
+    return [sys.executable, os.path.join(REPO, "tools", "xgear_ready.py"), "--field", "cc", "--map", MAP, "--skip-content", "--skip-build",
+            "--lookdev", "--kill", "--lookdev-sec", str(CAPTURE_SEC), "--shots", "2", "--force-attack", "0", "--exec-extra", extra]
+
+
+def read_settings():
+    """XGearTuning.h の namespace LB（PF・CC）の定数と既定のビット。"""
+    try:
+        src = io.open(TUNING, encoding="utf-8").read()
+    except OSError as e:
+        print("🔴 Tuning が読めない: %s" % e)
+        return {}
+    a = src.find("namespace LB")
+    if a < 0:
+        return {}
+    b = src.find("\n}", a)
+    blk = src[a:b]
+    out = {}
+    ns = ""
+    for line in blk.splitlines():
+        m = re.match(r"\s*namespace (\w+)", line)
+        if m:
+            ns = m.group(1)
+            continue
+        m = re.match(r"\s*constexpr float (\w+)\s*=\s*(-?[\d.]+)f?\s*;", line)
+        if m:
+            out["%s.%s" % (ns, m.group(1))] = float(m.group(2))
+            continue
+        m = re.match(r"\s*constexpr int32 (\w+)\s*=\s*([^;]+);", line)
+        if m:
+            expr = m.group(2)
+            for k, v in list(out.items()):
+                if k.startswith("int."):
+                    expr = re.sub(r"\b%s\b" % re.escape(k[4:]), str(int(v)), expr)
+            if re.fullmatch(r"[\d+\s]+", expr):
+                out["int.%s" % m.group(1)] = float(sum(int(x) for x in expr.split("+")))
+    return out
+
+
+def frame_path(d, name, state):
+    c = glob.glob(os.path.join(d, "frame_*_%s_%s.png" % (name, state)))
+    c = [q for q in c if os.path.basename(q).split("_", 2)[2] == "%s_%s.png" % (name, state)]   # 🔴 Windows の glob は大文字小文字を分けない（va と vA）
+    return c[0] if len(c) == 1 else None
+
+
+def stats(path):
+    a = np.asarray(Image.open(path).convert("L")).astype(np.float32).ravel()
+    a.sort()
+    n = a.size
+    return {"mean": float(a.mean()), "top02": float(a[int(n * 0.998):].mean()), "bright": float((a >= 200).mean() * 100.0)}
+
+
+def hue_stats(rgb, m):
+    c = rgb.astype(np.float32) / 255.0
+    mx, mn = c.max(-1), c.min(-1)
+    dd = mx - mn
+    h = np.zeros_like(mx)
+    r, g, b = c[..., 0], c[..., 1], c[..., 2]
+    nz = dd > 1e-6
+    rm = nz & (mx == r)
+    gm = nz & (mx == g) & ~rm
+    bm = nz & ~rm & ~gm
+    h[rm] = (60 * ((g[rm] - b[rm]) / dd[rm])) % 360
+    h[gm] = 60 * ((b[gm] - r[gm]) / dd[gm]) + 120
+    h[bm] = 60 * ((r[bm] - g[bm]) / dd[bm]) + 240
+    s = np.where(mx > 1e-6, dd / np.maximum(mx, 1e-6), 0)
+    w, hh = s[m], h[m]
+    tot = max(1e-6, float(w.sum()))
+    return float(w[(hh >= 195) & (hh <= 320)].sum() / tot), float(w[(hh < 60) | (hh > 330)].sum() / tot)
+
+
+def rules(d, state, geo):
+    """③ 見えの決まり（tools/look/lb_gap.py = L-B 段 0 からの同じ計器）。枚が足りなければ None（= 未測定）。"""
+    idx = {c: i + 1 for i, c in enumerate(G.GEOM_ORDER)}
+    team = [idx[c] for c in ("BASE_A", "BASE_B", "GLOW_A", "GLOW_B")]
+    out = {}
+    for n in EAST:
+        p, ip = frame_path(d, n, state), frame_path(d, n, geo)
+        if not p or not ip:
+            out["p10_" + n] = None
+            continue
+        rgb, _valid = G.load(p)
+        cm = G.class_map(ip, (rgb.shape[1], rgb.shape[0]))
+        L, _ = G.lstar(rgb)
+        keep = (cm != 0) & ~np.isin(cm, team)
+        keep[int(0.62 * L.shape[0]):, int(0.25 * L.shape[1]):int(0.75 * L.shape[1])] = False   # 自機
+        out["p10_" + n] = float(np.percentile(L[keep], 10))
+    core, hs = [], []
+    for n in AER:
+        p, ip = frame_path(d, n, state), frame_path(d, n, geo)
+        if not p or not ip:
+            continue
+        rgb, valid = G.load(p)
+        cm = G.class_map(ip, (rgb.shape[1], rgb.shape[0]))
+        core.append(G.metrics(rgb, valid, cm == 0, None).get("E1_core_area", float("nan")))
+        hs.append(hue_stats(rgb, cm != 0))
+    out["aer_n"] = len(core)
+    out["white_core"] = float(np.median(core)) if core else None
+    out["main3"] = float(np.median([h[0] for h in hs])) if hs else None
+    out["warm"] = float(np.median([h[1] for h in hs])) if hs else None
+    return out
+
+
+def rule_lines(r):
+    """(名前, 値の文字列, 合否 / None = 未測定)"""
+    res = []
+    for n in EAST:
+        v = r.get("p10_" + n)
+        res.append(("暗い東の下限 %s の L* p10 ≥ %.0f" % (n, P10_MIN), "未測定" if v is None else "%.1f" % v, None if v is None else v >= P10_MIN))
+    v = r.get("white_core")
+    res.append(("白飛びの芯 ≤ %.1f%%（%d 框の中央値）" % (CORE_MAX * 100, r.get("aer_n", 0)), "未測定" if v is None else "%.2f%%" % (v * 100), None if v is None else v <= CORE_MAX))
+    m, w = r.get("main3"), r.get("warm")
+    ok = None if m is None else (m >= MAIN3_MIN and m + w >= MAIN_WARM_MIN)
+    res.append(("主色 ≥ %.2f かつ 主色 + 暖色 ≥ %.2f" % (MAIN3_MIN, MAIN_WARM_MIN), "未測定" if m is None else "%.3f / %.3f" % (m, m + w), ok))
+    return res
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--capture", action="store_true", help="UE を 1 本走らせて框を撮る（1 ジョブ）")
+    ap.add_argument("--register", action="store_true")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--tamper", action="store_true", help="陰性対照: 設定を 1 つ変えたことにして ❌ が出るか")
+    ap.add_argument("--dir", default=SHOT_DIR)
+    ap.add_argument("--state", default="A", help="見えの状態の札（既定 A）")
+    ap.add_argument("--geo", default="B1", help="類の色の状態の札（--capture で撮った枚なら B1）")
+    ap.add_argument("--json", default="")
+    a = ap.parse_args()
+
+    if a.capture:
+        for p in glob.glob(os.path.join(SHOT_DIR, "frame_*.png")):
+            os.remove(p)   # 前のランの枚を黙って拾わない
+        env = dict(os.environ, XGEAR_RUN_BY="cc")
+        rc = subprocess.call(capture_cmd(), cwd=REPO, env=env)
+        n = len(glob.glob(os.path.join(SHOT_DIR, "frame_*_%s.png" % a.state)))
+        print("[CC-FREEZE] 撮影 exit=%d ・状態 %s の枚 %d / %d" % (rc, a.state, n, len(FRAMES)))
+        return 0 if (rc == 0 and n == len(FRAMES)) else 1
+
+    cur = read_settings()
+    if not cur:
+        print("🔴 設定が 1 件も読めない — 凍結できない")
+        return 1
+    have = {n: frame_path(a.dir, n, a.state) for n in FRAMES}
+    have = {n: p for n, p in have.items() if p}
+
+    if a.register:
+        if len(have) != len(FRAMES):
+            print("🔴 基準にする枚が足りない（%d / %d）— 登録しない: 無い = %s" % (len(have), len(FRAMES), ", ".join(n for n in FRAMES if n not in have)))
+            return 1
+        r = rules(a.dir, a.state, a.geo)
+        bad = [x for x in rule_lines(r) if x[2] is not True]
+        if bad:
+            print("🔴 見えの決まりを満たしていない枚は基準にしない:")
+            for name, val, ok in bad:
+                print("    %s = %s %s" % (name, val, "未測定" if ok is None else "❌"))
+            return 1
+        prev = json.loads(io.open(META, encoding="utf-8").read()) if os.path.exists(META) else None
+        os.makedirs(BASE_DIR, exist_ok=True)
+        meta = {"settings": cur, "capture_cmd": "py -3 tools/xgear_cc_freeze.py --capture（= " + " ".join(capture_cmd()[1:11]) + " … --exec-extra は capture_cmd() の中）",
+                "state": a.state, "shots": {}, "rules": r}
+        for n, p in have.items():
+            shutil.copy2(p, os.path.join(BASE_DIR, n + ".png"))
+            meta["shots"][n] = stats(p)
+        io.open(META, "w", encoding="utf-8").write(json.dumps(meta, ensure_ascii=False, indent=2))
+        print("[CC-FREEZE] ✅ 凍結しました — 設定 %d 件 / 画 %d 枚 / 決まり %d 行（前の基準 = %s）" % (len(cur), len(meta["shots"]), len(rule_lines(r)), "あり" if prev else "無し = 初めての登録"))
+        for name, val, _ok in rule_lines(r):
+            print("    %s = %s" % (name, val))
+        if a.json:
+            io.open(a.json, "w", encoding="utf-8").write(json.dumps(meta, ensure_ascii=False, indent=1))
+        return 0
+
+    # ---- 検査 ----
+    if not os.path.exists(META):
+        print("🔴 **未凍結**（--register をしていない）= これは合格ではない")
+        return 1
+    meta = json.loads(io.open(META, encoding="utf-8").read())
+    base = meta.get("settings", {})
+    print("[CC-FREEZE] 🔴 この撮り方の枚と比べます（違う構図の枚は無意味）: %s" % meta.get("capture_cmd", "?"))
+    if a.tamper:
+        k0 = sorted(cur)[0]
+        cur = dict(cur)
+        cur[k0] = cur[k0] + 1.0
+        print("[CC-FREEZE] 🔴 **陰性対照**: %s を +1.0 して検査する" % k0)
+    ng = []
+    for k in sorted(set(base) | set(cur)):
+        b, c = base.get(k), cur.get(k)
+        if b is None:
+            ng.append("%s: 基準に無い（新しく足された）" % k)
+        elif c is None:
+            ng.append("%s: 現物に無い（消された）" % k)
+        elif abs(b - c) > 1e-6:
+            ng.append("%s: 基準 %s → 現物 %s" % (k, b, c))
+    print("[CC-FREEZE] ① 設定値: %d 件を照合 — %s" % (len(base), "✅ 一致" if not ng else "🔴 %d 件が不一致" % len(ng)))
+    for x in ng:
+        print("    🔴 " + x)
+
+    pix_ng, n_cmp, worst = [], 0, {k: 0.0 for k, _ in TOL}
+    for n, bs in meta.get("shots", {}).items():
+        p = have.get(n)
+        if not p:
+            continue
+        n_cmp += 1
+        cs = stats(p)
+        for key, tol in TOL:
+            bv, cv = bs[key], cs[key]
+            d = abs(bv - cv) / max(1e-6, abs(bv)) if key != "bright" else abs(bv - cv) / max(0.5, abs(bv))   # 明るい画素は 0.5% を分母の下限に（0 に近い框で比が暴れない）
+            worst[key] = max(worst[key], d)
+            if d > tol:
+                pix_ng.append("%s %s: 基準 %.2f → 現物 %.2f（%.0f%% 差・許容 %.0f%%）" % (n, key, bv, cv, d * 100, tol * 100))
+    if n_cmp != len(meta.get("shots", {})):
+        pix_ng.append("比較できた枚 %d / %d（足りない = 未測定。合格ではない）" % (n_cmp, len(meta.get("shots", {}))))
+    print("[CC-FREEZE] ② 画素: %d 枚を照合 — %s ｜ いちばん大きい差 = 平均 %.1f%%・明るい画素 %.1f%%・上位 0.2%% %.1f%%" % (
+        n_cmp, "✅ 一致" if not pix_ng else "🔴 %d 件が不一致" % len(pix_ng), worst["mean"] * 100, worst["bright"] * 100, worst["top02"] * 100))
+    for x in pix_ng:
+        print("    🔴 " + x)
+
+    r = rules(a.dir, a.state, a.geo)
+    rl = rule_lines(r)
+    rule_ng = [x for x in rl if x[2] is not True]
+    print("[CC-FREEZE] ③ 見えの決まり: %d 行 — %s" % (len(rl), "✅" if not rule_ng else "🔴 %d 行" % len(rule_ng)))
+    br = meta.get("rules", {})
+    for (name, val, ok), (_n2, bval, _ok2) in zip(rl, rule_lines(br)):
+        print("    %s %s = %s（基準 %s）" % ("✅" if ok else ("🔴 未測定" if ok is None else "🔴"), name, val, bval))
+
+    ok = not ng and not pix_ng and not rule_ng
+    print("[CC-FREEZE] %s（① 設定 かつ ② 画素 かつ ③ 決まり）" % ("✅ 凍結どおり" if ok else "❌ 凍結から外れた"))
+    if a.json:
+        io.open(a.json, "w", encoding="utf-8").write(json.dumps({"ok": ok, "settings_ng": ng, "pixel_ng": pix_ng, "worst": worst, "rules": r}, ensure_ascii=False, indent=1))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
