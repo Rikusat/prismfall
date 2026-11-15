@@ -1,6 +1,7 @@
 #include "XGearCCHUD.h"
 #include "XGearGTProbe.h"
 #include "XGearCCGameMode.h"
+#include "XGearCCExt.h"
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
@@ -60,4 +61,13 @@ void AXGearCCHUD::DrawHUD()
 	Put(FString::Printf(TEXT("チーム色: 自分 = %s / 相手 = 赤"), BlueCands[GM->BlueCandIdx()].Name), Txt);
 	Put(TEXT("W / S 前後 ・ A / D 舵 ・ Alt か Space ブレーキ ・ Esc ステージ選択へ"), Dim);
 	Put(TEXT("1 2 3 青の候補 ・ 4 役割 ・ 5 色見本（出撃点へ戻り、前に並ぶ） ・ 6 コアの灯 ・ R 出撃点へ"), Dim);
+	if (XGearCCExt::NumBridges() > 0 || XGearCCExt::NumPlaceholders() > 0)
+	{
+		// 🔴 C-2P: 増築の確認（可動橋の姿・仮の形の数）
+		const float Up = XGearCCExt::BridgeUpFrac(0);
+		Put(FString::Printf(TEXT("可動橋 %d 本: %s（xgear.CCBridge 0 立つ / 1 倒れた姿 / 2 倒す）・仮の形 %d 個 = 黄の札（xgear.CCPlaceholder 0 で消す）"),
+		                    XGearCCExt::NumBridges(), Up < 0.f ? TEXT("—") : (Up <= 0.001f ? TEXT("倒れた姿") : (Up >= 0.999f ? TEXT("立った姿") : TEXT("動いている"))),
+		                    XGearCCExt::NumPlaceholders()), Dim);
+	}
+	XGearCCExt::DrawLabels(Canvas, GetOwningPlayerController());
 }

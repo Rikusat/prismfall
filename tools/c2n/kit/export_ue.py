@@ -113,7 +113,8 @@ class _Grid:
 def fences(B):
     R = B.raster(res=FENCE_RES)
     G = _Grid(R)
-    walls, n_loop = CL.walls_from_grid(G, FENCE_THICK, 2.0)
+    # 🔴 C-2P: 箱の鏡映の軸 = 盤面の陣営の鏡映（盤面 B = y）。前は必ず x（西 → 東）= 増築で東西が違う盤面では東の箱が西の写しになっていた
+    walls, n_loop = CL.walls_from_grid(G, FENCE_THICK, 2.0, mirror=("y" if getattr(B, "team_mirror", "x") == "y" else "x"))
     out = []
     for w in walls:
         # 高さ = 箱の内側（走れる面の側）の床の高さの幅 −2〜+2.5m（坂の縁では斜めに長い箱になる = 見えないので形は問わない）
@@ -123,7 +124,7 @@ def fences(B):
         zs = []
         for k in range(9):
             s = -w["len"] / 2 + w["len"] * k / 8
-            for d in (w["thick"] / 2 + 0.4, w["thick"] / 2 + 1.2):
+            for d in (w["thick"] / 2 + 0.4, w["thick"] / 2 + 1.2, -(w["thick"] / 2 + 0.4), -(w["thick"] / 2 + 1.2)):      # 🔴 C-2P: 写した箱は左右が逆 = 両側を見る
                 x = w["cx"] + ux * s + nx_ * d
                 y = w["cy"] + uy * s + ny_ * d
                 i, j = G.ij(x, y)
@@ -133,7 +134,49 @@ def fences(B):
             zs = [0.0]
         out.append({"cx": w["cx"], "cy": w["cy"], "len": w["len"], "thick": w["thick"], "yaw": w["yaw"],
                     "z0": round(min(zs) - 2.0, 2), "z1": round(max(zs) + 2.5, 2)})
+    out, n_cut = _cut_fences_at_bridges(B, out)
+    if n_cut:
+        print("[CC-KIT] 🔴 C-2P: 可動橋の葉の根元（積み替えの台の内の縁・葉の幅）で落下止めの箱を切り欠いた %d か所 = そこは閂（立っている間・倒れる間）と葉（倒れた姿）が止める" % n_cut)
     return out, n_loop
+
+
+def _cut_fences_at_bridges(B, boxes):
+    """葉の軸の線の上（軸の点から法線の向きに ±2.5m の内・軸の向きにほぼ平行）の柵の箱から、軸の点 ± 葉の幅の半分 の区間を切り抜く"""
+    brs = getattr(B, "bridges", None) or []
+    if not brs:
+        return boxes, 0
+    out, n_cut = [], 0
+    for w in boxes:
+        a = math.radians(w["yaw"])
+        ux, uy = math.cos(a), math.sin(a)
+        segs = [(-w["len"] / 2.0, w["len"] / 2.0)]
+        for b in brs:
+            px, py = float(b["pivot"][0]), float(b["pivot"][1])
+            ax, ay = float(b["axis"][0]), float(b["axis"][1])
+            if abs(ux * ax + uy * ay) < 0.9:
+                continue                                   # 軸の線と平行でない箱
+            dx, dy = w["cx"] - px, w["cy"] - py
+            if abs(dx * (-ay) + dy * ax) > 2.5:
+                continue                                   # 軸の線から離れている
+            hw = 0.5 * float(b.get("width", 10.0)) + 0.3
+            # 箱の線の上の座標 s（箱の中心 = 0）で、軸の点の位置と切る区間
+            s0 = -(dx * ux + dy * uy)
+            lo, hi = s0 - hw, s0 + hw
+            nxt = []
+            for (p, q) in segs:
+                if hi <= p or lo >= q:
+                    nxt.append((p, q))
+                    continue
+                n_cut += 1
+                if lo - p > 0.3:
+                    nxt.append((p, lo))
+                if q - hi > 0.3:
+                    nxt.append((hi, q))
+            segs = nxt
+        for (p, q) in segs:
+            m = 0.5 * (p + q)
+            out.append(dict(w, cx=w["cx"] + ux * m, cy=w["cy"] + uy * m, len=q - p))
+    return out, n_cut
 
 
 def _seg_dist(px, py, ax, ay, bx, by):
@@ -408,6 +451,62 @@ def solid_overlaps(B, res=0.5):
     return bad, ok
 
 
+def bridge_part(cls):
+    """🔴 C-2P: 可動橋の類の名前の約束 BR_<名前>_<部品>（LEAF = 葉〔走れる + 当たり〕・LEAFV = 葉と回る見えだけ・BAR = 閂〔当たり〕・CHUTE = 鎖の筒〔当たり〕）→ (名前, 部品) / None"""
+    if not cls.startswith("BR_") or cls.count("_") < 2:
+        return None
+    nm, part = cls[3:].rsplit("_", 1)
+    return (nm, part) if part in ("LEAF", "LEAFV", "BAR", "CHUTE") else None
+
+
+def _rot_about(p, pivot, axis, deg):
+    """点 p を、pivot を通る axis（単位ベクトル）のまわりに deg°（右ねじ）回す（ロドリゲスの式・盤面の座標）"""
+    a = math.radians(deg)
+    k = np.array(axis, float) / max(1e-9, float(np.linalg.norm(axis)))
+    v = np.array(p, float) - np.array(pivot, float)
+    r = v * math.cos(a) + np.cross(k, v) * math.sin(a) + k * float(np.dot(k, v)) * (1.0 - math.cos(a))
+    return [float(x) for x in (r + np.array(pivot, float))]
+
+
+def ext_layout_rows(B):
+    """🔴 C-2P（docs/83）: 設計の B.bridges・B.relics・B.placeholders → 配置ファイルの行（読む者 = XGearCCExt.cpp）"""
+    br, rl, ph = getattr(B, "bridges", None) or [], getattr(B, "relics", None) or [], getattr(B, "placeholders", None) or []
+    if not (br or rl or ph):
+        return []
+    L = ["", "# ---- 増築（C-2P・docs/83）= XGearCCExt が読む ----",
+         "# bridge | 名前 | 陣営 | 軸の点 x | y | z | 軸の向き x | y | 立つ角° | 倒れる秒 | 倒れた姿の先 x | y | z | 立った姿の先 x | y | z",
+         "#   葉の類（BR_<名前>_LEAF ほか）の頂点は倒れた姿の座標。立った姿 = 軸のまわりに 立つ角（右ねじ）。🔴 倒れる時刻は持たない（C-3）= 既定の姿は param bridge_default",
+         "param | bridge_default | %s" % getattr(B, "bridge_default", "up")]
+    for b in br:
+        pv, ax = [float(v) for v in b["pivot"]], [float(v) for v in b["axis"]]
+        tip = b.get("tip")
+        if tip is None:
+            # 葉の類の頂点のうち軸の点からいちばん遠い点（回す向きの検算に使う目印）
+            far, tip = -1.0, pv
+            for c in b.get("leaf", []):
+                for p in getattr(B.M.get(c), "P", []) or []:
+                    d = (p[0] - pv[0]) ** 2 + (p[1] - pv[1]) ** 2 + (p[2] - pv[2]) ** 2
+                    if d > far:
+                        far, tip = d, [float(p[0]), float(p[1]), float(p[2])]
+        up = _rot_about(tip, pv, ax + [0.0] if len(ax) == 2 else ax, float(b["up_deg"]))
+        L.append("bridge | %s | %s | %.3f | %.3f | %.3f | %.5f | %.5f | %.3f | %.1f | %.3f | %.3f | %.3f | %.3f | %.3f | %.3f" % (
+            b["name"], b.get("team", "-"), pv[0], pv[1], pv[2], ax[0], ax[1], float(b["up_deg"]), float(b.get("fall_sec", 20.0)),
+            tip[0], tip[1], tip[2], up[0], up[1], up[2]))
+        for d in b.get("drops", []) or []:
+            L.append("drop | %s | %.3f | %.3f | %.3f | %.3f | %.2f" % (b["name"], d["x"], d["y"], d["z_top"], d["z_floor"], float((d.get("size") or [5.0])[0] if isinstance(d.get("size"), (list, tuple)) else d.get("size", 5.0))))
+    if rl:
+        L.append("# relic | 名前 | x | y | z（中心）| 高さ m = 宙に浮くレリック（RELIC_01 の形だけ・当たり無し）")
+    for r in rl:
+        L.append("relic | %s | %.3f | %.3f | %.3f | %.2f" % (r["name"], r["x"], r["y"], r["z"], r.get("h", 6.0)))
+    if ph:
+        L.append("# ph | 鍵（類か名前）| 何 | 発注の番号（docs/81 §2-E）| x | y | z = 仮の形（確認部屋の札・xgear.CCPlaceholder）")
+    for h in ph:
+        at = h.get("at") or [0.0, 0.0, 0.0]
+        L.append("ph | %s | %s | %s | %.2f | %.2f | %.2f" % (h.get("cls") or h.get("name") or "?", str(h.get("what", "?")).replace("|", "/"),
+                                                    str(h.get("order", "-")).replace("|", "/"), at[0], at[1], at[2]))
+    return L
+
+
 def write_layout(B, name, design_rel, path, spokes=None):
     lv = "XGear_CCK_" + "".join(p.capitalize() for p in name.split("_"))   # CCK = 設計の道具の盤面（17 の XGear_CC_* と重ならない）
     R = B.raster(res=1.0)
@@ -473,6 +572,11 @@ def write_layout(B, name, design_rel, path, spokes=None):
     L += ["", "# loop | 名前 | x,y;…（坂の周回 = xgear.CCRig 10。閉じた折れ線・書いた物のまま。設計に無ければ make_loops が口の坂から作る）"]
     for lp in B.loops:
         L.append("loop | %s | %s" % (lp["name"], ";".join("%.2f,%.2f" % (p[0], p[1]) for p in lp["pts"])))
+    # 🔴 C-2P: 設計が足す周回（外環の縁をなぞる・中州・橋 → 落とし口 → 内部）。印 = ^1（葉の上 = 2 層目）・!drop（この点で落とし口へ落ちる）
+    for lp in getattr(B, "loops_extra", None) or []:
+        lv_, dr_ = lp.get("level") or [], set(lp.get("drops") or [])
+        L.append("loop | %s | %s" % (lp["name"], ";".join(
+            "%.2f,%.2f%s%s" % (p[0], p[1], "^1" if (k < len(lv_) and lv_[k]) else "", "!drop" if k in dr_ else "") for k, p in enumerate(lp["pts"]))))
     L += ["", "# frame | 名前 | 種別（aerial = 置いたカメラ / chase = 製品のカメラ）| x | y | z | 向き° | 俯角° | 水平画角° [| 平行投影の幅 m]",
           "#   平行投影の幅 = 設計の描画が平行投影（ortho）の框（top）。UE も同じ投影で撮る（C-2N-B: 透視で撮ると描いた絵と重ならない = 形の一致 35%）"]
     for c in B.cams:
@@ -483,6 +587,7 @@ def write_layout(B, name, design_rel, path, spokes=None):
             L.append("frame | %s | aerial | %.2f | %.2f | %.2f | %.1f | %.1f | %.1f" % (c["name"], c["loc"][0], c["loc"][1], c["loc"][2],
                                                                                       c["yaw"], c["pitch"], c["hfov"])
                      + (" | %.1f" % float(c["ortho"]) if c.get("ortho") else ""))
+    L += ext_layout_rows(B)      # 🔴 C-2P: 増築（可動橋・落とし口・宙に浮くレリック・仮の形）= XGearCCExt が読む行。無い設計は 0 行
     io.open(path, "w", encoding="utf-8", newline="\n").write("\n".join(L) + "\n")
     return lv
 
@@ -527,6 +632,8 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     man = B.export(gen_dir)
     walk_cls = sorted({d["mat"] for d in B.decks if d["walk"]})
     mats = (B.look or {}).get("mats", {})
+    ph_cls = {h["cls"] for h in (getattr(B, "placeholders", None) or []) if h.get("cls")}
+    cinfo = getattr(B, "class_info", None) or {}
     px_from = getattr(B, "px_from", {}) or {}
     owned = getattr(B, "slot_owned", {}) or {}
     classes = {}
@@ -536,6 +643,14 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
         mc = src or c                                              # 🔴 C-2N-D: 見えの仮の形は元の類の材・群れ・影（材の表は 1 つ）
         m = mats.get(mc, {})
         collide = (c in walk_cls or c in WALK_EXTRA) and not src
+        bp_ = bridge_part(c)                                       # 🔴 C-2P: 可動橋の類（走れる面の格子には入れない 2 層目）
+        if bp_:
+            collide = bp_[1] in ("LEAF", "BAR", "CHUTE")
+        ci_ = cinfo.get(c)                                         # 🔴 C-2P: 設計の類の表（増築の類の当たり・走れる・仮の形）
+        if ci_ is not None:
+            if ci_.get("hide_in_engine"):
+                continue                                           # 置き場の印（PH_RELIC）= UE では出さない（RELIC_01 を C++ が置く）
+            collide = bool(ci_.get("collide"))
         slot_k = (c.split("_", 1)[1][:-(len(src) + 1)].lower() if src else None)      # PX_<種類>_<類> の <種類>（小文字）
         tag_cls = CS.KINDS[slot_k][1] if (slot_k and slot_k in CS.KINDS) else mc     # 群れ = 種類の元の類（柱の帯も水道橋と柱の群れ）
         classes[c] = {"base": m.get("base"), "rough": m.get("rough"), "metal": m.get("metal"), "emis": m.get("emis"), "ek": m.get("ek"),
@@ -545,6 +660,18 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
                       "nanite": not (collide or c == "MARKER" or mc in ("MIST", "CRYSTAL", "CORE", "CRYSTAL2", "CORE2") or c in (crys2.get("classes") or {})),
                       "shadow": mc not in NO_SHADOW, "tag": GROUPS.get(tag_cls, "CC_KIT_BOARD"), "tris": g["tris"],
                       "file": os.path.basename(g["path"]), "uvs": int(g.get("uvs") or 0)}
+        if bp_:
+            # 葉 = 走れる（床の読み = XG_DECK）+ 当たり・動かせる / 閂・鎖の筒 = 当たり / 葉と回る見え = 動かせる
+            classes[c].update({"walk": bp_[1] == "LEAF", "bridge": bp_[0], "bridge_part": bp_[1], "movable": bp_[1] in ("LEAF", "LEAFV"),
+                               "nanite": False})
+        if ci_ is not None:
+            classes[c]["walk"] = bool(ci_.get("walk"))
+            if ci_.get("moves"):
+                classes[c]["movable"] = True
+            if ci_.get("collide") or ci_.get("moves"):
+                classes[c]["nanite"] = False
+        if c in ph_cls or (ci_ or {}).get("placeholder"):
+            classes[c]["placeholder"] = True       # 🔴 C-2P: 仮の形 = 18 が縞の材とタグ CCK_PH を付ける
         if src:
             pre = "PXA" if c.startswith("PXA_") else ("PXD" if c.startswith("PXD_") else "PX")
             classes[c].update({"mat_cls": src, "px": pre, "slot_kind": c[len(pre) + 1: -(len(src) + 1)].lower()})
@@ -588,6 +715,7 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     import design_default as _DD
     mesas_ = [(sx_ * _DD.th(dist_, az_)[0], sy_ * _DD.th(dist_, az_)[1], rad_) for (az_, dist_, _zt, rad_, _ns, _nf) in _DD.MESAS for sx_ in (1, -1) for sy_ in (1, -1)]
     n_in_mesa = 0
+    n_rail_cut = 0
     keep_ = []
     for i_ in inst:
         if i_["kind"] == "rim_rock" and any(math.hypot(i_["x"] - mx_, i_["y"] - my_) < 1.15 * mr_ + 0.5 * max(float(i_["sx"]) * A[i_["key"]]["L"], float(i_["sy"]) * A[i_["key"]]["T"]) for mx_, my_, mr_ in mesas_):
@@ -595,8 +723,14 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
             continue
         if i_["kind"] == "beam":
             i_ = dict(i_, sx=float(i_["sx"]) * 1.035)
+        if i_["kind"] == "rail" and any(abs(((math.degrees(math.atan2(i_["y"], i_["x"])) - float(b_.get("ang", 999.0)) + 180.0) % 360.0) - 180.0) <= 4.0
+                                         for b_ in (getattr(B, "bridges", None) or [])):
+            n_rail_cut += 1                                # 🔴 C-2P: 葉の下の欄干の飾り（方位 ± 4°）= 置かない
+            continue
         keep_.append(i_)
     inst = keep_
+    if n_rail_cut:
+        print("[CC-FIX] 🔴 C-2P: 可動橋の葉の下の水道橋の欄干の飾り %d 個を置かない（葉の下面とのすき間 0.24 → 1.7m）" % n_rail_cut)
     print("[CC-FIX] 台地の中に立つ縁の岩 %d 個を置かない（台地 %d）・ハローの梁 %d 本を長さ × 1.035（区画の間のすき間）" % (n_in_mesa, len(mesas_), sum(1 for i_ in inst if i_["kind"] == "beam")))
     # 🔴 L-B 段 2: 置かれた資産を当たりの箱へ組む（腰壁・胸壁・遮蔽・ハローの橋脚・結晶の母岩）。置いた後の盤面の座標で物差し（±10cm）を測り直し、外れたら建てない
     import cc_stage2 as S2
@@ -667,7 +801,10 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
           "asset_mats": amats, "slot_report": srep,
           "lb2": dict(s2["lb2"], lines=s2["lines"], counts={k_: sum(1 for i in s2["instances"] if i["kind"] == k_) for k_ in S2.KINDS}),
           # 🔴 L-B 段 1: 結晶 v2（類・面の表・根の灯の候補・検査の行）
-          "crystal2": crys2}
+          "crystal2": crys2,
+          # 🔴 C-2P: 増築（可動橋・レリック・仮の形）= 記録（C++ は配置ファイルの行を読む）
+          "ext": {"bridges": getattr(B, "bridges", None) or [], "relics": getattr(B, "relics", None) or [],
+                  "placeholders": getattr(B, "placeholders", None) or []}}
     io.open(out_json, "w", encoding="utf-8", newline="\n").write(json.dumps(js, ensure_ascii=False, indent=1) + "\n")
     print("[CC-KIT] 柵の見え（箱は前のまま）: 外環 %d 枚 %.0fm（既定 ON）・ほかの縁 %d 枚 %.0fm（既定 OFF = 見えない当たりのまま）"
           % (fence_counts["n"]["fence_outer"], fence_counts["len"]["fence_outer"], fence_counts["n"]["fence_inner"], fence_counts["len"]["fence_inner"]))

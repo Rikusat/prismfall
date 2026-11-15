@@ -216,6 +216,7 @@ private:
 	int32 RigAccN = 0;
 	// ---- 坂の周回（段 10・C-2N-B）: 全機を loop 行の周回へ載せて xgear.CCSlopeSec 秒走らせ、stall・落下・坂の上の速さと旋回を数える ----
 	void TickSlopeRig(float Dt);
+	void TickEdgeRig(float Dt);    // 🔴 C-2P 段 12: 外環の縁へ角度を付けて当てる（止まり方・落下 0）
 	UPROPERTY() TArray<TObjectPtr<AXGearCCPawn>> SlopePawns;
 	TArray<int32> SlopeLoop, SlopeSeg;
 	TArray<int32> SlopeAdv, SlopeStuck;     // 進んだ区間の数（周回 = ÷ 区間数）/ 8 秒以上 区間が進まなかった回数（回っている・引っかかっている）

@@ -361,7 +361,7 @@ void AXGearCCPawn::TickSlopeStats(float Dt)
 	// 🔴 C-2N-B の計器: stall = 前へ進む入力（スロットル > 0.1・ブレーキなし）で 0.5 m/s 未満が 2 秒以上。1 回の stall は 1 回だけ数える（1 m/s を超えたら次を数える）
 	const float V = SpeedMps();
 	const bool bPush = Move && Move->Throttle > 0.1f && !Move->bBrake;
-	if (bPush && V < 0.5f)
+	if (bPush && V < 0.5f && !Move->bDropping)   // C-2P: a hatch drop (falling inside the chain tube) is not a stall
 	{
 		StallT += Dt;
 		if (StallT >= 2.f && !bInStall)
@@ -394,7 +394,9 @@ void AXGearCCPawn::TickSlopeStats(float Dt)
 	// 継ぎ目の段差: 置き直し（PlaceAt）は LagHoldFrames が立つ = その間は数えない
 	{
 		const FVector L = GetActorLocation();
-		if (bPrevLocValid && LagHoldFrames <= 0)
+		const bool bDropNow = Move && (Move->bDropping || Move->DropCount != SeamDropSeen);   // C-2P: drop through a hatch is not a seam
+		if (Move) { SeamDropSeen = Move->DropCount; }
+		if (bPrevLocValid && LagHoldFrames <= 0 && !bDropNow)
 		{
 			const float Dxy = FVector2D(L.X - PrevLoc.X, L.Y - PrevLoc.Y).Size();
 			const float Ex = FMath::Abs(L.Z - PrevLoc.Z) - FMath::Tan(FMath::DegreesToRadians(10.f)) * Dxy;

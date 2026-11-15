@@ -389,7 +389,7 @@ def simplify_loop(loop, tol):
     return a[:-1] + b[:-1]
 
 
-def walls_from_grid(G, thick, height):
+def walls_from_grid(G, thick, height, mirror="x"):
     tol = DP_TOL_M / G.r
     walls = []
     n_loop = 0
@@ -449,6 +449,23 @@ def walls_from_grid(G, thick, height):
                 k5 = j5 + 1
     # 🔴 壁を鏡映（x → −x）でそろえる: 境界の直線化は始点で頂点の位置が 0.6m まで変わるので、西と東で壁の面が食い違う。
     #   西半分の壁を東へ写して置き直す（軸の上の壁はそのまま）= UE の中でも左右が同じ形になる。
+    # 🔴 C-2P: 写す軸 = 盤面の陣営の鏡映の軸（mirror）。"x" = 西 → 東（盤面 A・前の作り）/ "y" = 南 → 北（盤面 B = 陣営の鏡映が y・増築で x の対称は無い）/ None = 写さない
+    if mirror == "y":
+        south = [w for w in walls if w["cy"] < -0.5]
+        mid_y = [w for w in walls if abs(w["cy"]) <= 0.5]
+        north_n = sum(1 for w in walls if w["cy"] > 0.5)
+        if len(south) != north_n:
+            print("  ⚠ 直線化した壁の数が南 %d / 北 %d で違う（直線化の始点の差）→ 南を写して北を置き直す" % (len(south), north_n))
+        out = list(mid_y)
+        for w in south:
+            out.append(w)
+            m = dict(w)
+            m["cy"] = -w["cy"]
+            m["yaw"] = round(-w["yaw"], 3)
+            out.append(m)
+        return out, n_loop
+    if mirror is None:
+        return walls, n_loop
     west = [w for w in walls if w["cx"] < -0.5]
     mid = [w for w in walls if abs(w["cx"]) <= 0.5]
     east_n = sum(1 for w in walls if w["cx"] > 0.5)

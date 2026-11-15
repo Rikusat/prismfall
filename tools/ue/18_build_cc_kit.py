@@ -119,6 +119,25 @@ def ensure_mpc(emis_k, moss=None, look=None):
 LB_LINE = ("GLOW_W", "GLOW_A", "GLOW_B", "GLOW_V", "ZONE", "MARK", "MARK2")      # L-B ビット 32: 発光の線・輪・印（芯を強く = × MPC.LBLineK）
 
 
+def make_placeholder_mat(name, c):
+    """🔴 C-2P（Ric 2026-11-15）: 仮の形の材 = 材の表の色 + 斜めの縞（世界の座標・周期 2.4m・暗い帯 = 色 × 0.45）=「仮」と分かる印。発光なし"""
+    m, path = _new_mat(name)
+    base = list(c.get("base") or [0.5, 0.48, 0.55])
+    wp = _ex(m, unreal.MaterialExpressionWorldPosition, -1400, 0)
+    d = _op(m, unreal.MaterialExpressionDotProduct, wp, _k3(m, [1.0 / 240.0, 1.0 / 240.0, 1.0 / 240.0], -1400, 160), -1200, 60)
+    fr = _un(m, unreal.MaterialExpressionFrac, d, -1050, 60)
+    st = _un(m, unreal.MaterialExpressionSaturate,
+             _mul(m, _op(m, unreal.MaterialExpressionSubtract, fr, _k1(m, 0.5, -1050, 160), -900, 80), _k1(m, 40.0, -900, 180), -760, 100), -620, 100)
+    col = _lerp(m, _k3(m, base, -620, -120), _k3(m, [base[0] * 0.45, base[1] * 0.45, base[2] * 0.45], -620, -40), st, -460, -60)
+    _out(col, unreal.MaterialProperty.MP_BASE_COLOR)
+    _out(_k1(m, 0.85, -400, 0), unreal.MaterialProperty.MP_ROUGHNESS)
+    _out(_k1(m, 0.0, -400, 80), unreal.MaterialProperty.MP_METALLIC)
+    _out(_k1(m, KIT_SPECULAR, -400, 160), unreal.MaterialProperty.MP_SPECULAR)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return m
+
+
 def make_mat(name, c, mpc, line=False):
     """材の表の 1 行 → 単色の材（毎回作り直す）。発光 = 色 × ek × MPC.EmisK（line = 発光の線の類 = さらに × MPC.LBLineK）"""
     path = f"{MAT_DIR}/{name}"
@@ -2121,6 +2140,9 @@ def build_one(js_path):
             mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, 1, js.get("states") or {}, js.get("core") or {})
         elif is_gem2:
             mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, int(c.get("crystal2_cid") or 2))      # 標の結晶 = 類の発光の色
+        elif c.get("placeholder"):
+            mat = make_placeholder_mat(f"M_CCK_{name}_{cls}", c)      # 🔴 C-2P: 仮の形 = 斜めの縞（「仮」と分かる印）
+            rep["placeholder_mats"] = rep.get("placeholder_mats", 0) + 1
         elif cls == "WATER":
             mat = make_fall_mat(f"M_CCK_{name}_{cls}")      # 🔴 不具合（C-207「台地の白い面」）: 滝 = 白い無地の板 → 半透明の霞の筋
         else:
@@ -2145,7 +2167,7 @@ def build_one(js_path):
         a.set_actor_label(f"{PFX}{cls}")
         smc = a.static_mesh_component
         smc.set_static_mesh(m)
-        smc.set_mobility(unreal.ComponentMobility.STATIC)
+        smc.set_mobility(unreal.ComponentMobility.MOVABLE if c.get("movable") else unreal.ComponentMobility.STATIC)      # 🔴 C-2P: 可動橋の葉 = 動かせる
         smc.set_material(0, mat)
         try_props(smc, [("cast_shadow", bool(c["shadow"])),
                         # 🔴 C-2N-B: 類ごとにまとめた形は盤面いっぱいに広い = 距離場が粗く、柱の頭に黒い帯・床板の下に黒いしみ・すすが出た
@@ -2172,6 +2194,8 @@ def build_one(js_path):
             tags.append(unreal.Name("CCK_LB2X_%d" % int(js["lb2"]["x_classes"][cls])))      # 🔴 L-B 段 2 が置き換える見え（胸壁の箱）= ビットが入のとき隠す（当たりは残る）
         if cls in ((js.get("lb2") or {}).get("on_classes") or {}):
             tags.append(unreal.Name("CCK_LB2_%d" % int(js["lb2"]["on_classes"][cls])))      # 🔴 L-C 段 C: そのビットが入のときだけ出す類（RIDGE1F = 遠い山塊 R1 だけ）
+        if c.get("placeholder"):
+            tags.append(unreal.Name("CCK_PH"))                      # 🔴 C-2P: 仮の形（xgear.CCKitMark PH で名指しできる）
         if c["walk"]:
             tags.append(unreal.Name("XG_DECK"))
         if c["tag"].startswith("CC_SCN_"):

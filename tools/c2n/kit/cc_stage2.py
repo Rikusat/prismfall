@@ -47,13 +47,22 @@ KEY_COVER = "CC_COVER_BOX_10B"      # 遮蔽（両面 + 端）: 合格はこの 
 #    CC_WALL_FLUSH_02 は遮蔽では厚みの倍率 1.80（上限 1.35）・面のずれ +19.7cm = 物差しの外 → 使わない（腰壁では通るが、腰壁は Ric の 2 体の裁定）。
 #    決まり: 青と赤の鏡映の対（y → −y）は同じ資産（公平）/ 東と西は変える / 鍵 = (|x|, |y| の丸め, 西 W・東 E・軸の上 C)
 COVER_MIX = {
-    (39, 20, "W"): "CC_WALL_FLUSH_01", (39, 20, "E"): "CC_COVER_BOX_10B",        # 闘技場の環（東西寄り・10m）
-    (13, 42, "W"): "CC_WALL_FLUSH_03", (13, 42, "E"): "CC_WALL_FLUSH_01",        # 闘技場の環（南北寄り・10m）
-    (0, 146, "C"): "CC_COVER_BOX_10B",                                           # 中央レーン 1（10m）
-    (0, 78, "C"): "CC_WALL_FLUSH_03",                                            # 中央レーン 2（坂の上・10m）
-    (98, 0, "W"): "CC_WALL_FLUSH_01", (98, 0, "E"): "CC_WALL_FLUSH_03",          # サブ拠点の遮蔽（6m）
-    (43, 121, "W"): "CC_COVER_BOX_10B", (43, 121, "E"): "CC_WALL_FLUSH_03",      # 側面の遮蔽（6m）
+    # 🔴 C-2P（docs/83・Ric 2026-11-15）: 闘技場の環の 8 基は無くなり（コアの輪の外は回廊）、内部の対角 4 基と中州 3 基 × 2 が足された。(|x|, |y|, 側) のいちばん近い行（2m 以内）で引く
+    (12.0, 12.0, "W"): "CC_WALL_FLUSH_01", (12.0, 12.0, "E"): "CC_COVER_BOX_10B",          # コアの内部の対角（10m）
+    (0.0, 146.0, "C"): "CC_COVER_BOX_10B",                                               # 中央レーン 1（10m）
+    (0.0, 78.0, "C"): "CC_WALL_FLUSH_03",                                                # 中央レーン 2（坂の上・10m）
+    (98.0, 0.0, "W"): "CC_WALL_FLUSH_01", (98.0, 0.0, "E"): "CC_WALL_FLUSH_03",            # 門前の広場（前のサブ拠点）の遮蔽（6m）
+    (43.4, 120.5, "W"): "CC_COVER_BOX_10B", (43.4, 120.5, "E"): "CC_WALL_FLUSH_03",        # 側面の遮蔽（6m）
+    (126.2, 114.9, "W"): "CC_WALL_FLUSH_03", (114.5, 95.7, "W"): "CC_COVER_BOX_10B", (137.0, 95.2, "W"): "CC_WALL_FLUSH_01",   # 中州（西の 2 つ・6m × 3）
 }
+
+
+def cover_mix_key(cx, cy):
+    side = "C" if abs(cx) < 0.5 else ("W" if cx < 0 else "E")
+    best = min((k for k in COVER_MIX if k[2] == side), key=lambda k: math.hypot(abs(cx) - k[0], abs(cy) - k[1]), default=None)
+    if best is None or math.hypot(abs(cx) - best[0], abs(cy) - best[1]) > 2.0:
+        return None
+    return best
 # 🔴 L-C 段 C: 近い台地（docs/81 §4b = 盤面の中心から 1,500m の内の 20 か所）。資産 = 置かれた 3 種（MESA_02・SPIRE_ROCK はまだ無い = 岩塔と尖岩は添えない）
 MESA_KEYS = ("CC_MESA_01", "CC_MESA_03", "CC_MESA_04")
 MESA_YAWS = (0.0, 73.0, 151.0, 212.0, 287.0)       # §4b の 2: 向き 5 通り
@@ -67,7 +76,7 @@ ROCK_KEYS = ("CC_RIMROCK_05", "CC_RIMROCK_06", "CC_RIMROCK_08", "CC_RIMROCK_01")
 ROCK_KINDS = ("rim", "rim_gate", "satellite", "shade", "cavity_low", "outer_cavity")     # 🔴 round 2: boxes (CLIFF) under cavity clusters read as plain pedestals -> rocks around the roots (only clusters above the mist)                                 # 地面のある群れだけ（梁・柱の冠の上と、霧の中の群れには置かない）
 ROCK_MIN_Z = -8.0                   # 雲の層の上面（−8.1m）より上の群れだけ
 KINDS = {   # 置く物の種類 → (xgear.CCKitAsset のビット, 元の類, 既定, xgear.LB のビット)
-    "s2_waist": (32768, "WALL", True, LB_TOUCH),
+    "s2_waist": (32768, "WALL", False, LB_TOUCH),      # 🔴 C-2P: 外環の壁の撤去 = 既定 OFF（置いてはある = 前後の計測用）
     "s2_parapet": (65536, "WALL", True, LB_TOUCH),
     "s2_cover": (131072, "COVER", True, LB_TOUCH),
     "s2_halo": (262144, "PIER", True, LB_STRUCT),
@@ -251,8 +260,8 @@ def build(B, recc=None):
             n_cov += 1
             kcov.append((kL, kT))
             # 🔴 L-C 段 C: 同じ箱へ、混ぜた資産の版（ビット 16384）。当たりの箱・射線は前のまま（見えだけ）
-            mk = (int(round(abs(cx))), int(round(abs(cy))), "C" if abs(cx) < 0.5 else ("W" if cx < 0 else "E"))
-            assert mk in COVER_MIX, "🔴 遮蔽の混ぜの表に無い置き場 %s（%s）" % (mk, s_["name"])
+            mk = cover_mix_key(cx, cy)
+            assert mk is not None, "🔴 遮蔽の混ぜの表に無い置き場 (%.1f, %.1f)（%s）" % (cx, cy, s_["name"])
             n3, kL3, kT3, _f3 = place_double("s3_cover", COVER_MIX[mk], s_["name"], cx, cy, L, T, H, yaw, s_["z0"])
             kcov3.append((COVER_MIX[mk], n3, kL3, kT3))
     # ---- 腰壁 172 区画（外環の柵の腰壁の箱 = 床 −0.3〜+1.2m）

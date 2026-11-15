@@ -1,0 +1,57 @@
+# c2p_numbers.txt — tools/c2n/designer/design_c2p.py の検査の行そのまま（tools/c2n/ext0/c2p_run.py new が書く）
+# ラベル: 行の数は全部【導】（設計の道具の計算・UE で走らせていない）。【事実】【仮定】は行の中に書いた。
+
+[C2P-CORE] 内部 = 半径 31 m・床 3024 m²（式 3019）・遮蔽 4 を除く 2928 m² = 10 機で 1 機 293 m²（前の制圧エリア r 20.9〜50 = 6482 m²・1 機 648）｜ 輪 = r 31〜39（厚み 8 m）・外の回廊 11 m ｜ 入口 4（北・南・東・西）幅 12 m
+[C2P-CORE] 旋回の円（半径 11.6 m【事実・XGearCCTuning の式。実測 10.9〜11.3】）: 内部に 2 つ並ぶ（直径 23.2 × 2 = 46.4 ≤ 内部の直径 62 ✅）・遮蔽（r 16〜18）と輪の間 13 m = 輪に沿う周回（半径 24.5）は回れる ✅・外の回廊 11 m ≥ 旋回の半径 ✅
+[C2P-CORE] 結晶 366 本（鏡映を含む・うち輪を閉じるために足した 10 本）・三角形 6588（前の山 147 本・2646 枚）・頂 z 33.9（床から 39.8 m・前 41.8 m）｜ 床 + 1.2m より下の頂点: r 31.40〜38.67（帯 31〜39 の内 ✅）・入口の幅の内 0 点 ✅ ｜ 輪の閉じ（方位 0.3° おき・床 + 0.6m で半径の線が結晶に当たらない方位）0 / 444 ✅
+[C2P-SIGHT] 内部の床のうち、外（入口の軸の上 r 45 / 60 / 80 の 12 点 + 回廊の対角 4 点）から射程 66 m で見通せる割合 66.6%（当たり = 輪の 4 つの弧 + 遮蔽 4 の柱で近似・標本 586）= 残りは外から見えない【導】
+[C2P-BRIDGE] 橋 SE（方位 325°・青 の側）: 落とし口 2 = r 25.2・床 z 19.27 → 内部の床 z -5.9 = 25.2 m（自由落下 2.27 s）・筒の外の角 r ≤ 28.8 < 内部 31 ✅ 真下は内部 ｜ 葉の下の結晶との上下のすき間 最小 6.07 m ✅・葉の脇 3 m の内で葉より高い結晶の頂点 0 点
+[C2P-BRIDGE] 橋 NE（方位 35°・赤 の側）: 落とし口 2 = r 25.2・床 z 19.27 → 内部の床 z -5.9 = 25.2 m（自由落下 2.27 s）・筒の外の角 r ≤ 28.8 < 内部 31 ✅ 真下は内部 ｜ 葉の下の結晶との上下のすき間 最小 6.07 m ✅・葉の脇 3 m の内で葉より高い結晶の頂点 0 点
+[C2P-BRIDGE] 葉 = 長さ 178.2 m（主部 120.0 + 先の部 58.1・前 169.6）・先の端 r 20.0・床板 z 19.57 ｜ 立った頂 z 178.1 m・影 285 m（前 169.6 / 271）｜ 倒れる間の下面のすき間の最小: 中環 9.18・水道橋の上面 1.74・欄干の頭 0.24・光の輪 B の管の頭 3.24（倒れた姿 3.31）・闘技場の床 21.88 m ｜ 光の輪 A（R 14 + 管 0.7 = 14.7）< 先の端 r 20.0 ✅
+[C2P-WALK] 走れる面の格子（1 m）: 前 54168 → 後 61270 m²（+7102）｜ うち結晶の輪と内部の遮蔽の下 1472 m²（床は 1 枚の円 = 当たりで入れない）→ 入れる面 59798 m² ｜ 葉 2 本（2 層目・格子の外）≈ 3248 m²
+[C2P-SYM] 鏡映 y → −y の不一致: 走れる面 0 セル ✅・当たりの柱の足元 0 セル ✅ ｜ 鏡映 x → −x の不一致 11444 セル（東 = 橋・西 = 中州 = 設計どおり）
+[C2P-EDGE] 外環の縁: 白い線は元から内縁・外縁の 2 本（r 209.6・220.4）= 足さない ｜ 縁石（高さ 0.10 m < 浮き 0.15 m・幅 0.45 m・当たり無し）= 内縁 1050 m（8 区間）・外縁 1290 m（4 区間）= 縁の外が走れる面の所（拠点・門・中州の入口・積み替えの台）は置かない ｜ 中州 2・入口の橋 2・積み替えの台 2 = 縁の線 + 縁石
+[C2P-SITE] 場所の行 17（base 2・bridge 2・core 1・court 2・gate 2・relay 2・res 4・sub 2）= 前 13 → 後 17: sub 2 行は中州（isle_SW・isle_NW）・前の sub 2 行は court（courtW・courtE）・bridge 2 行（br_SE・br_NE）を足した
+[C2P-ROUTE] center           154.6 m・最大勾配 7.7° ｜ 到達 A/O/S/D 13.6 / 15.3 / 16.7 / 18.4 s
+[C2P-ROUTE] flank_W          197.0 m・最大勾配 7.7° ｜ 到達 A/O/S/D 17.0 / 19.2 / 21.0 / 23.1 s
+[C2P-ROUTE] flank_E          197.0 m・最大勾配 7.7° ｜ 到達 A/O/S/D 17.0 / 19.2 / 21.0 / 23.1 s
+[C2P-ROUTE] fwd_sub           79.1 m・最大勾配 7.9° ｜ 到達 A/O/S/D 7.6 / 8.4 / 9.2 / 10.0 s
+[C2P-ROUTE] outer_W          524.4 m・最大勾配 7.9° ｜ 到達 A/O/S/D 43.2 / 48.9 / 53.7 / 59.5 s
+[C2P-ROUTE] sub_own          192.0 m・最大勾配 1.2° ｜ 到達 A/O/S/D 16.6 / 18.7 / 20.5 / 22.6 s
+[C2P-ROUTE] sub_core         343.7 m・最大勾配 7.7° ｜ 到達 A/O/S/D 28.7 / 32.5 / 35.6 / 39.4 s
+[C2P-ROUTE] core_sub_enemy   375.4 m・最大勾配 7.7° ｜ 到達 A/O/S/D 31.3 / 35.4 / 38.8 / 43.0 s
+[C2P-ROUTE] bridge_root      210.9 m・最大勾配 1.2° ｜ 到達 A/O/S/D 18.1 / 20.4 / 22.3 / 24.7 s
+[C2P-ROUTE] 赤の側を別に引いた長さとの差（鏡映でなく引き直し）: sub_own +0.00% / sub_core +0.00% / core_sub_enemy +0.00% / bridge_root +0.00%
+[C2P-ROUTE] 橋の道のり（書けなかった所 = 葉の上と落下は経路の道具の外 → B.bridges[].path と drops）: 出撃点 → 根元 210.9 + 軸まで 6 + 葉の上 173.6 = 390.6 m ｜ 到達 A/O/S/D 32.5 / 36.8 / 40.3 / 44.6 s（坂の上の速さ = 平地と同じ【仮定】）+ 落下 2.27 s
+[C2P-LOOP] ring_in    240 点・1330 m・地上の標本 1448 のうち 縁から 1.3 m / 当たりから 2.0 m の内 0 ✅
+[C2P-LOOP] ring_out   120 点・1379 m・地上の標本 1440 のうち 縁から 1.3 m / 当たりから 2.0 m の内 0 ✅
+[C2P-LOOP] isle_SW    42 点・565 m・地上の標本 589 のうち 縁から 1.3 m / 当たりから 2.0 m の内 0 ✅
+[C2P-LOOP] isle_NW    42 点・565 m・地上の標本 589 のうち 縁から 1.3 m / 当たりから 2.0 m の内 0 ✅
+[C2P-LOOP] bridge_SE  24 点・499 m・地上の標本 318 のうち 縁から 1.3 m / 当たりから 2.0 m の内 0 ✅ ｜ 落ちる点 = [3] 番・葉の上の点 4
+[C2P-LOOP] bridge_NE  24 点・499 m・地上の標本 318 のうち 縁から 1.3 m / 当たりから 2.0 m の内 0 ✅ ｜ 落ちる点 = [3] 番・葉の上の点 4
+[C2P-TURN] sizes vs turn radius R (today: R 11.6 m by the formula v / omega, measured 10.9-11.3; speeds 12.5 / 11 / 10 / 9 m/s = today's handling, to be re-measured when the handling changes)
+[C2P-TURN] core interior r 31 (floor 2928 m2 without covers): U-turn inside needs r >= 2R + 1 | entry w 12 m: a 90 deg turn from the corridor lane fits up to R 23.0 m (mid lane) / 28.8 m (outer lane r 47.5); straight in from the N/S/E/W ramps = no turn | islet r 26: entry from the ring lane fits up to R 18.8 (inner lane) / 28.8 (outer lane)
+[C2P-TURN] R 11.6 m: core interior = turn circles 4 (10 craft) | area per craft / one turn circle = 0.69 (accepted boards at R 11.6: board A 1.35, zone of C-2N-C 1.53, N1 plaza 1.78) | crossing (62 m) / one full turn = 0.85 | U-turn room r - (2R + 1) = +6.8 m | entry from the corridor at full speed yes (R limit 23.0 m -> 12.5 m/s if R scales with speed) || islet = turn circles 3, area per craft (5) / turn circle = 0.97
+[C2P-TURN] R  8.0 m: core interior = turn circles 9 (10 craft) | area per craft / one turn circle = 1.46 (accepted boards at R 11.6: board A 1.35, zone of C-2N-C 1.53, N1 plaza 1.78) | crossing (62 m) / one full turn = 1.23 | U-turn room r - (2R + 1) = +14.0 m | entry from the corridor at full speed yes (R limit 23.0 m -> 12.5 m/s if R scales with speed) || islet = turn circles 7, area per craft (5) / turn circle = 2.05
+[C2P-TURN] R  6.0 m: core interior = turn circles 19 (10 craft) | area per craft / one turn circle = 2.59 (accepted boards at R 11.6: board A 1.35, zone of C-2N-C 1.53, N1 plaza 1.78) | crossing (62 m) / one full turn = 1.64 | U-turn room r - (2R + 1) = +18.0 m | entry from the corridor at full speed yes (R limit 23.0 m -> 12.5 m/s if R scales with speed) || islet = turn circles 12, area per craft (5) / turn circle = 3.64
+[C2P-TURN] R  4.0 m: core interior = turn circles ~43 (10 craft) | area per craft / one turn circle = 5.83 (accepted boards at R 11.6: board A 1.35, zone of C-2N-C 1.53, N1 plaza 1.78) | crossing (62 m) / one full turn = 2.47 | U-turn room r - (2R + 1) = +22.0 m | entry from the corridor at full speed yes (R limit 23.0 m -> 12.5 m/s if R scales with speed) || islet = turn circles ~30, area per craft (5) / turn circle = 8.19
+[C2P-TURN] crossing the interior end to end (62 m) ASSAULT   5.0 s at 12.5 m/s (today's handling)
+[C2P-TURN] crossing the interior end to end (62 m) OPERATOR  5.6 s at 11.0 m/s (today's handling)
+[C2P-TURN] crossing the interior end to end (62 m) SUPPORT   6.2 s at 10.0 m/s (today's handling)
+[C2P-TURN] crossing the interior end to end (62 m) DEFENDER  6.9 s at 9.0 m/s (today's handling)
+[C2P-SIGHT] variants (visible share of the interior floor from the 12 points on the entry axes, range 66 m): w 10: 59.0% / w 12 = default: 64.5% / w 14: 73.4% / w 12 no covers: 80.5% / w 12 + centre block r 4: 63.8%
+[C2P-FAIR] 影の割合 %（青 = 南半分 / 赤 = 北半分）今 + 増築（葉なし）: 中央レーン 10.0 / 10.0・側面の道 9.7 / 9.7・中環 3.8 / 3.8・輪の外の回廊 33.2 / 33.2・内部 60.5 / 60.5・外環 4.6 / 4.6・拠点 9.2 / 9.2・中州 5.1 / 5.1・積み替えの台 45.7 / 45.7
+[C2P-FAIR] 影の割合 %（青 = 南半分 / 赤 = 北半分）葉が立った姿: 中央レーン 10.0 / 10.0・側面の道 9.7 / 9.7・中環 3.8 / 3.8・輪の外の回廊 33.2 / 33.2・内部 60.5 / 60.5・外環 5.8 / 5.8・拠点 9.2 / 9.2・中州 5.1 / 5.1・積み替えの台 83.8 / 83.8
+[C2P-FAIR] 影の割合 %（青 = 南半分 / 赤 = 北半分）葉が倒れた姿: 中央レーン 10.0 / 10.0・側面の道 9.7 / 9.7・中環 7.6 / 7.6・輪の外の回廊 33.2 / 33.2・内部 60.5 / 60.5・外環 4.6 / 4.6・拠点 9.2 / 9.2・中州 5.1 / 5.1・積み替えの台 54.3 / 54.3
+[C2P-FAIR] 影の割合の青と赤の差の最大 0.00 ポイント ✅ ｜ 自陣側の橋を登る向きに正対する面の照度（西面 = 1）青 0.19 / 赤 0.19（比 1.00 ✅）・太陽の水平の角 青 35° / 赤 35°【導・近似】
+[C2P-LOOP] 今の坂の周回（export_ue.make_loops・闘技場の弧 = B.loop_arena_r (44.5, 45.0, 44.0, 45.5, 46.0)）: 8 / 8 本が作れた（当たりとの間 loop_000_055 2.4m・loop_055_090 2.4m・loop_090_125 2.4m・loop_125_180 2.4m・loop_180_235 2.4m・loop_235_270 2.4m・loop_270_305 2.4m・loop_305_000 2.4m）✅
+
+# ---- 外環の 4 点から コア・光の輪が画面に占める %（Blender = 設計の道具の描画・1600 × 900 の型抜き【測】。🔴 UE の la_core_sweep〔状態の色の正答〕ではない）
+[C2P-SEE] 前    gw  結晶（類 CORE）0.66%・光の輪 B（類 MARK）0.21%・床の光の線（類 ZONE）0.00% ｜ 計 0.87%（前の物差し = 外環の 4 点で ≥ 0.43%）
+[C2P-SEE] 前    ge  結晶（類 CORE）0.68%・光の輪 B（類 MARK）0.21%・床の光の線（類 ZONE）0.00% ｜ 計 0.89%（前の物差し = 外環の 4 点で ≥ 0.43%）
+[C2P-SEE] 前    osw 結晶（類 CORE）0.47%・光の輪 B（類 MARK）0.21%・床の光の線（類 ZONE）0.00% ｜ 計 0.68%（前の物差し = 外環の 4 点で ≥ 0.43%）
+[C2P-SEE] 前    ose 結晶（類 CORE）0.47%・光の輪 B（類 MARK）0.20%・床の光の線（類 ZONE）0.00% ｜ 計 0.67%（前の物差し = 外環の 4 点で ≥ 0.43%）
+[C2P-SEE] 後    gw  結晶（類 CORE）0.84%・光の輪 B（類 MARK）0.18%・床の光の線（類 ZONE）0.00% ｜ 計 1.02%（前の物差し = 外環の 4 点で ≥ 0.43%）
+[C2P-SEE] 後    ge  結晶（類 CORE）0.53%・光の輪 B（類 MARK）0.18%・床の光の線（類 ZONE）0.00% ｜ 計 0.71%（前の物差し = 外環の 4 点で ≥ 0.43%）
+[C2P-SEE] 後    osw 結晶（類 CORE）1.11%・光の輪 B（類 MARK）0.18%・床の光の線（類 ZONE）0.00% ｜ 計 1.28%（前の物差し = 外環の 4 点で ≥ 0.43%）
+[C2P-SEE] 後    ose 結晶（類 CORE）0.99%・光の輪 B（類 MARK）0.18%・床の光の線（類 ZONE）0.00% ｜ 計 1.17%（前の物差し = 外環の 4 点で ≥ 0.43%）

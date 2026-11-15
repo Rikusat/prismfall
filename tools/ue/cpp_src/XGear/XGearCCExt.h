@@ -1,0 +1,28 @@
+// XGearCCExt.h — 🔴 C-2P 段 1（Ric 2026-11-15・docs/78 §5c.4・docs/83）: 盤面 B の増築の動く部品。
+//   ・可動橋（サードストレートブリッジ）= 葉を軸のまわりに回す。xgear.CCBridge: -1 = 配置ファイルの既定（param bridge_default）/
+//       0 = 立った姿 / 1 = 倒れた姿 / 2 = 今から倒す（fall_sec かけて）/ 3 = 今から上げる（確かめ用）。
+//       🔴 倒れる時刻・試合の時計は持たない（Ric: D7 は決めない = C-3）。ここは「姿」と「動き」だけ。
+//       葉の類 = タグ CCK_CLS_BR_<名前>_LEAF / _LEAFV（一緒に回る見え）/ _BAR（閂 = 倒れ切るまで在る）/ _CHUTE（鎖の筒 = 倒れた姿のときだけ在る）。
+//   ・宙に浮くレリック（中州）= 配置ファイルの relic 行の所へ RELIC_01 の形を置く（PRISMFALL のクラスは使わない = 形だけ）。
+//   ・仮の形の名指し = 配置ファイルの ph 行。xgear.CCPlaceholder 1（既定）= 確認部屋の HUD に「仮: 何（発注の番号）」の札を出す。
+//   配置ファイルの行は tools/c2n/kit/export_ue.py --write-layout が設計（B.bridges・B.relics・B.placeholders）から書く。
+#pragma once
+
+#include "CoreMinimal.h"
+
+class UWorld;
+class UCanvas;
+class APlayerController;
+
+namespace XGearCCExt
+{
+	// 配置ファイルの 1 行（| で割って前後の空白を落とした物）。知っている行（bridge・drop・relic・ph）なら読んで true
+	bool ParseRow(const TArray<FString>& P);
+	void Reset();                                             // 盤面を読み直す前に空にする
+	void Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params);
+	void DrawLabels(UCanvas* Canvas, APlayerController* PC);  // 確認部屋の HUD から呼ぶ（仮の形の札）
+	int32 NumBridges();
+	int32 NumPlaceholders();
+	// 橋の姿（0 = 倒れ切った 〜 1 = 立ち切った）。橋が無ければ -1
+	float BridgeUpFrac(int32 Index);
+}

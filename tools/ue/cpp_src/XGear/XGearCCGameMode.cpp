@@ -4,6 +4,7 @@
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
+#include "XGearCCExt.h"           // C-2P: 増築の動く部品（可動橋・レリック・仮の形の札）
 #include "XGearLook.h"            // 世界の見え（全モード共通）
 #include "XGearLookLA.h"          // L-A（docs/80）: 部品ごとのビット xgear.LA
 #include "XGearLookLB.h"          // L-B（docs/82）: 部品ごとのビット xgear.LB
@@ -97,6 +98,9 @@ static FAutoConsoleVariableRef CVarXGearCCHeadMul(TEXT("xgear.CCHeadMul"), GXGea
 static int32 GXGearCCRig = 0;
 static FAutoConsoleVariableRef CVarXGearCCRig(TEXT("xgear.CCRig"), GXGearCCRig,
 	TEXT("CC 計測リグ: 0 = 無し / 1 = 自転 / 2 = 停止時の舵 / 3 = 旋回半径 / 4 = 最高速 / 5 = 経路の到達時間 / 6 = 盤面の格子 / 7 = 実キーの経路 / 8 = 批評役に渡す框（C-2R）/ 9 = 全部（8 は含めない）/ 10 = 坂の周回（C-2N-B・全機）/ 11 = 新盤面の全段（1 → 5 → 10）"));
+static int32 GXGearCCSlopeFrom = 0;
+static FAutoConsoleVariableRef CVarXGearCCSlopeFrom(TEXT("xgear.CCSlopeFrom"), GXGearCCSlopeFrom,
+	TEXT("CC 坂の周回（段 10）: 載せ始める周回の番号（周回の道が機体の数より多い盤面で、残りの周回を別のランで走る・既定 0）"));
 static float GXGearCCSlopeSec = 180.f;
 static FAutoConsoleVariableRef CVarXGearCCSlopeSec(TEXT("xgear.CCSlopeSec"), GXGearCCSlopeSec,
 	TEXT("CC 坂の周回（xgear.CCRig 10）の長さ s（既定 180 = Ric の「bot 10 機 3 分」）"));
@@ -361,6 +365,7 @@ void AXGearCCGameMode::EnsureLayout()
 			continue;
 		}
 		LayoutFile = F;
+		XGearCCExt::Reset();   // 🔴 C-2P: 増築の行（bridge・drop・relic・ph）は XGearCCExt が読む
 		for (const FString& Raw : Lines)
 		{
 			const FString L = Raw.TrimStartAndEnd();
@@ -461,6 +466,10 @@ void AXGearCCGameMode::EnsureLayout()
 				Fr.ZM = Num(5); Fr.YawDeg = Num(6); Fr.PitchDeg = Num(7); Fr.Fov = Num(8);
 				Fr.OrthoM = (P.Num() > 9) ? Num(9) : 0.f;   // C-2N-B: 設計の描画が平行投影の框（top）
 				Frames.Add(Fr);
+			}
+			else
+			{
+				XGearCCExt::ParseRow(P);   // 🔴 C-2P: 知らない行は増築の読み手へ（知らなければ読み飛ばす = 前と同じ）
 			}
 		}
 		break;
@@ -765,6 +774,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		FirstTick();
 	}
 	XGearLook::TickWorld(GetWorld(), DeltaSeconds);   // 質感の版（光源を面に ほか）= 世界の見え・全モード共通
+	XGearCCExt::Tick(GetWorld(), DeltaSeconds, Params);   // 🔴 C-2P: 可動橋の姿・宙に浮くレリック
 
 	// ---- CFG が変わったら配る ----
 	if (LastBlue != BlueCandIdx() || LastCoreOwner != GXGearCCCoreOwner
@@ -2801,6 +2811,10 @@ void AXGearCCGameMode::TickRig(float Dt)
 		TickSlopeRig(Dt);
 		break;
 
+	case 12:  // 🔴 C-2P: 外環の縁の止まり方（壁は無いが落ちない）
+		TickEdgeRig(Dt);
+		break;
+
 	default:
 		RigNext();
 		break;
@@ -2858,6 +2872,107 @@ bool AXGearCCGameMode::LoopFollow(AXGearCCPawn* P, const FXGearCCRoute& L, int32
 	return true;
 }
 
+// 🔴 C-2P（Ric 2026-11-15）: 外環の縁 =「壁は無いが落ちない」の止まり方を測る（xgear.CCRig 12）。
+//   全機を外環の中心線（半径 xgear.CCEdgeR）の上へ、方位 xgear.CCEdgeAz に並べ、縁へ 10・20・30・45・60°の角を付けて全開で xgear.CCEdgeSec 秒走らせる
+//   （前の半分 = 外縁へ・後ろの半分 = 内縁へ・舵は入れない）。出す数 = 当たる前の速さ・当たった後の最小・2 秒後・縁に沿って進んだ道のり・機首が寄った角・落下。
+static FString GXGearCCEdgeAz = TEXT("60,75,105,120,150,240,255,285,300,330");
+static FAutoConsoleVariableRef CVarXGearCCEdgeAz(TEXT("xgear.CCEdgeAz"), GXGearCCEdgeAz, TEXT("CC 縁の試験: 機体を置く外環の方位°（, 区切り・盤面の座標・東 = 0°）"));
+static float GXGearCCEdgeR = 215.f;
+static FAutoConsoleVariableRef CVarXGearCCEdgeR(TEXT("xgear.CCEdgeR"), GXGearCCEdgeR, TEXT("CC 縁の試験: 外環の中心線の半径 m"));
+static float GXGearCCEdgeSec = 8.f;
+static FAutoConsoleVariableRef CVarXGearCCEdgeSec(TEXT("xgear.CCEdgeSec"), GXGearCCEdgeSec, TEXT("CC 縁の試験: 走らせる秒"));
+
+void AXGearCCGameMode::TickEdgeRig(float Dt)
+{
+	struct FE { float Ang = 0.f; bool bOuter = true; float Az0 = 0.f; float VPrev = 0.f, VBefore = -1.f, VMinAfter = 1e9f, V2s = -1.f, THit = -1.f; int32 Hits0 = 0; float Yaw0 = 0.f; float RMin = 1e9f, RMax = -1e9f; FVector2D PHit = FVector2D::ZeroVector; };
+	static TArray<FE> E;
+	static const float Angs[5] = { 10.f, 20.f, 30.f, 45.f, 60.f };
+	if (RigPhase == 0)
+	{
+		SlopePawns.Reset();
+		E.Reset();
+		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { SlopePawns.Add(*It); }
+		TArray<FString> Az;
+		GXGearCCEdgeAz.ParseIntoArray(Az, TEXT(","), true);
+		for (int32 k = 0; k < SlopePawns.Num(); ++k)
+		{
+			AXGearCCPawn* P = SlopePawns[k];
+			FE X;
+			X.Ang = Angs[k % 5];
+			X.bOuter = (k % 10) < 5;
+			X.Az0 = Az.Num() > 0 ? FCString::Atof(*Az[k % Az.Num()]) : float(36 * k);
+			const float A = FMath::DegreesToRadians(X.Az0);
+			const FVector2D Pos(GXGearCCEdgeR * FMath::Cos(A), GXGearCCEdgeR * FMath::Sin(A));
+			// 反時計回りに進む向き = 方位 + 90°。外縁は右 = 角を引く / 内縁は左 = 角を足す
+			X.Yaw0 = X.Az0 + 90.f + (X.bOuter ? -X.Ang : X.Ang);
+			P->bRigDriven = true;
+			P->SetActorEnableCollision(true);
+			P->Hull->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+			P->PlaceAt(Pos, X.Yaw0);
+			P->ResetSlopeStats();
+			P->FallZM = FallZM;
+			P->bSlopeStatsOn = true;
+			X.Hits0 = P->Move->EdgeHits;
+			E.Add(X);
+		}
+		IConsoleVariable* CvS = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCEdgeScrub"));
+		IConsoleVariable* CvA = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCEdgeAlign"));
+		UE_LOG(LogTemp, Warning, TEXT("[CC-EDGE] 開始 機体 %d・外環の中心線 r %.0fm・%.0f 秒・全開・舵なし ｜ xgear.CCEdgeScrub %.2f・xgear.CCEdgeAlign %.1f・xgear.CCKitAsset %d"),
+		       SlopePawns.Num(), GXGearCCEdgeR, GXGearCCEdgeSec, CvS ? CvS->GetFloat() : -9.f, CvA ? CvA->GetFloat() : -9.f, GXGearCCKitAsset);
+		RigPhase = 1;
+		RigT = 0.f;
+		return;
+	}
+	for (int32 k = 0; k < SlopePawns.Num() && k < E.Num(); ++k)
+	{
+		AXGearCCPawn* P = SlopePawns[k];
+		if (!P) { continue; }
+		FE& X = E[k];
+		P->SetDrive(1.f, 0.f, false);
+		const float V = P->SpeedMps();
+		const FVector2D Q = P->MapXY();
+		const float Rr = Q.Size();
+		X.RMin = FMath::Min(X.RMin, Rr); X.RMax = FMath::Max(X.RMax, Rr);
+		if (X.THit < 0.f && P->Move->EdgeHits > X.Hits0)
+		{
+			X.THit = RigT; X.VBefore = X.VPrev; X.PHit = Q;
+		}
+		if (X.THit >= 0.f)
+		{
+			if (RigT - X.THit <= 1.0f) { X.VMinAfter = FMath::Min(X.VMinAfter, V); }
+			if (X.V2s < 0.f && RigT - X.THit >= 2.0f) { X.V2s = V; }
+		}
+		X.VPrev = V;
+	}
+	if (RigT >= GXGearCCEdgeSec)
+	{
+		int32 NFall = 0, NHit = 0;
+		float WorstKeep = 1e9f;
+		for (int32 k = 0; k < SlopePawns.Num() && k < E.Num(); ++k)
+		{
+			AXGearCCPawn* P = SlopePawns[k];
+			if (!P) { continue; }
+			const FE& X = E[k];
+			const FVector2D Q = P->MapXY();
+			const float Along = (X.THit >= 0.f) ? float(FVector2D::Distance(Q, X.PHit)) : 0.f;
+			const float Keep = (X.THit >= 0.f && X.VBefore > 0.1f) ? X.VMinAfter / X.VBefore : -1.f;
+			NFall += P->FallCount;
+			if (X.THit >= 0.f) { ++NHit; WorstKeep = FMath::Min(WorstKeep, Keep); }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EDGE] 機体 %s ｜ %s へ %2.0f°（方位 %.0f°）｜ %s ｜ 当たる前 %.2f → 1 秒の内の最小 %.2f m/s（保った割合 %.0f%%）→ 2 秒後 %.2f m/s ｜ 当たってから進んだ %.1fm ｜ 機首 %.1f° → %.1f°（寄せた角の和 %.1f°）｜ 半径 %.2f〜%.2fm ｜ 縁に当たった刻み %d・落下 %d"),
+			       *P->GetName(), X.bOuter ? TEXT("外縁") : TEXT("内縁"), X.Ang, X.Az0, X.THit >= 0.f ? *FString::Printf(TEXT("%.2f 秒で縁"), X.THit) : TEXT("🔴 縁に届かなかった"),
+			       X.VBefore, X.VMinAfter > 1e8f ? -1.f : X.VMinAfter, Keep * 100.f, X.V2s, Along, X.Yaw0, P->MapYawDeg(), P->Move->EdgeAlignDegSum, X.RMin, X.RMax,
+			       P->Move->EdgeHits - X.Hits0, P->FallCount);
+			P->bSlopeStatsOn = false;
+			if (Spawns.IsValidIndex(k)) { P->PlaceAt(Spawns[k].P, Spawns[k].YawDeg); }
+			P->Hull->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+			P->SetDrive(0.f, 0.f, true);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-EDGE] 総括 機体 %d・縁に届いた %d ｜ 落下 %d 回 ｜ 当たった後 1 秒の内の速さの保ち方の最小 %.0f%% %s"),
+		       SlopePawns.Num(), NHit, NFall, NHit > 0 ? WorstKeep * 100.f : -1.f, NFall == 0 ? TEXT("✅ 落下 0") : TEXT("🔴 落ちた"));
+		RigNext();
+	}
+}
+
 void AXGearCCGameMode::TickSlopeRig(float Dt)
 {
 	XGEAR_GT_SCOPE("CCGameMode.TickSlopeRig");
@@ -2879,10 +2994,19 @@ void AXGearCCGameMode::TickSlopeRig(float Dt)
 		}
 		const int32 NL = Loops.Num();
 		const int32 PerLoop = FMath::Max(1, FMath::DivideAndRoundUp(SlopePawns.Num(), NL));
+		// 🔴 C-2P: 周回の道が機体の数より多い盤面（増築で 8 → 14 本）= xgear.CCSlopeFrom で載せ始める周回をずらし、2 本のランで全部を走る
+		static IConsoleVariable* CvFrom = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCSlopeFrom"));
+		const int32 From = CvFrom ? FMath::Max(0, CvFrom->GetInt()) : 0;
+		if (NL > SlopePawns.Num() || From > 0)
+		{
+			FString Nm;
+			for (int32 k = 0; k < SlopePawns.Num(); ++k) { Nm += (k ? TEXT("・") : TEXT("")) + Loops[(k + From) % NL].Name; }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SLOPE] 周回の道 %d 本 > 機体 %d 機 = このランが走る周回（xgear.CCSlopeFrom %d）: %s"), NL, SlopePawns.Num(), From, *Nm);
+		}
 		for (int32 k = 0; k < SlopePawns.Num(); ++k)
 		{
 			AXGearCCPawn* P = SlopePawns[k];
-			const int32 Li = k % NL;
+			const int32 Li = (k + From) % NL;
 			const FXGearCCRoute& L = Loops[Li];
 			const int32 Seg0 = ((L.Pts.Num() * (k / NL)) / PerLoop) % L.Pts.Num();
 			const FVector2D A = L.Pts[Seg0], B = L.Pts[(Seg0 + 1) % L.Pts.Num()];
@@ -2891,6 +3015,7 @@ void AXGearCCGameMode::TickSlopeRig(float Dt)
 			P->Hull->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 			P->PlaceAt(A, FMath::RadiansToDegrees(FMath::Atan2(B.Y - A.Y, B.X - A.X)));
 			P->ResetSlopeStats();
+			P->Move->DropCount = 0;
 			P->FallZM = FallZM;
 			P->bSlopeStatsOn = true;
 			SlopeLoop.Add(Li);
@@ -2973,6 +3098,11 @@ void AXGearCCGameMode::TickSlopeRig(float Dt)
 			TArray<float> V = P->RampSpeedSamples;
 			V.Sort();
 			const float P10 = V.Num() > 0 ? V[FMath::Clamp(int32(V.Num() * 0.1f), 0, V.Num() - 1)] : -1.f;
+			if (P->Move->DropCount > 0)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[CC-DROP] 機体 %s 周回 %s ｜ 落とし口の降下 %d 回・直近 %.1fm を %.2f 秒（重力・着地の損傷なし）"),
+				       *P->GetName(), *Loops[SlopeLoop[k]].Name, P->Move->DropCount, P->Move->LastDropM, P->Move->LastDropSec);
+			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SLOPE] 機体 %s 役割 %s 周回 %s ｜ 周回 %.2f 回・区間が進まない %d 回 ｜ stall %d・落下 %d ｜ 坂の上 %.1fs・最高速 %.2f m/s・押している間の下位 10%% %.2f m/s（標本 %d）｜ 継ぎ目の超過 最大 %.1fcm（%.1f, %.1f）・2cm 超 %d フレーム ｜ 壁 %d 回・床に近い面 %d 回"),
 			       *P->GetName(), Roles[P->RoleIdx].Key, *Loops[SlopeLoop[k]].Name, Laps, SlopeStuck[k], P->StallCount, P->FallCount,
 			       P->RampTimeS, P->RampMaxSpeedMps, P10, V.Num(), P->SeamExcessMaxCm, P->SeamExcessXY.X, P->SeamExcessXY.Y, P->SeamExcessN,

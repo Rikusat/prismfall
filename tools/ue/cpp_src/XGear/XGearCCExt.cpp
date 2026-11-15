@@ -1,0 +1,340 @@
+// XGearCCExt.cpp — 🔴 C-2P 段 1: 盤面 B の増築の動く部品（可動橋・宙に浮くレリック・仮の形の札）。説明は XGearCCExt.h
+#include "XGearCCExt.h"
+
+#include "XGearCCTuning.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+
+using namespace XGearCC;
+
+static int32 GXGearCCBridge = -1;
+static FAutoConsoleVariableRef CVarXGearCCBridge(TEXT("xgear.CCBridge"), GXGearCCBridge,
+	TEXT("CC 可動橋（盤面 B の増築・docs/83）: -1 = 配置ファイルの既定（param bridge_default）/ 0 = 立った姿 / 1 = 倒れた姿 / 2 = 今から倒す（fall_sec 秒）/ 3 = 今から上げる（確かめ用）。"
+	     "倒れる時刻・試合の時計は持たない（C-3）"));
+static float GXGearCCBridgeSec = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCBridgeSec(TEXT("xgear.CCBridgeSec"), GXGearCCBridgeSec,
+	TEXT("CC 可動橋: 倒れる（上がる）のに掛ける秒（-1 = 配置ファイルの fall_sec）"));
+static int32 GXGearCCPlaceholder = 1;
+static FAutoConsoleVariableRef CVarXGearCCPlaceholder(TEXT("xgear.CCPlaceholder"), GXGearCCPlaceholder,
+	TEXT("CC 仮の形の名指し: 1 = 確認部屋の HUD に「仮: 何（発注の番号）」の札を出す（既定）/ 0 = 出さない。札の一覧は起動のとき [CC-EXT] に出る"));
+static float GXGearCCPlaceholderM = 140.f;
+static FAutoConsoleVariableRef CVarXGearCCPlaceholderM(TEXT("xgear.CCPlaceholderM"), GXGearCCPlaceholderM, TEXT("CC 仮の形の札を出す距離 m"));
+static int32 GXGearCCRelic = 1;
+static FAutoConsoleVariableRef CVarXGearCCRelic(TEXT("xgear.CCRelic"), GXGearCCRelic,
+	TEXT("CC 中州の宙に浮くレリック: 1 = 置く（既定）/ 0 = 隠す / 2 = 置くが動かさない（撮影用）"));
+
+namespace
+{
+	struct FBridge
+	{
+		FString Name, Team;
+		FVector PivotUE = FVector::ZeroVector, AxisUE = FVector::ForwardVector;
+		FVector TipDownUE = FVector::ZeroVector, TipUpUE = FVector::ZeroVector;
+		float UpDeg = 82.5f, FallSec = 20.f;
+		TArray<TWeakObjectPtr<AActor>> Leaf, Bar, Chute;
+		float Angle = -1.f;          // 今の角（倒れた姿 = 0・立った姿 = UpDeg）
+		float AnimFrom = 0.f, AnimTo = 0.f, AnimT = -1.f;
+		float AppliedAngle = -999.f;
+		int32 AppliedVis = -1;
+	};
+	struct FRelic
+	{
+		FString Name;
+		FVector PosUE = FVector::ZeroVector;
+		float HM = 6.f;
+		TWeakObjectPtr<AStaticMeshActor> Actor;
+		bool bTried = false;
+	};
+	struct FPh
+	{
+		FString Key, What, Order;
+		FVector PosUE = FVector::ZeroVector;
+	};
+	TArray<FBridge> GBridges;
+	TArray<FRelic> GRelics;
+	TArray<FPh> GPhs;
+	int32 GDrops = 0;
+	TWeakObjectPtr<UWorld> GWorldRef;
+	bool bGathered = false;
+	int32 GLastCmd = -99;
+	double GTime = 0.0;
+
+	FVector ToUE(float X, float Y, float Z) { return FVector(X * M2Cm, -Y * M2Cm, Z * M2Cm); }
+
+	// 倒れる動きの形: 0〜20% ゆっくり動き出す → 一定の速さ → 75〜100% 制動（速さの台形の積分・0 → 1）
+	float Profile(float U)
+	{
+		U = FMath::Clamp(U, 0.f, 1.f);
+		const float A = 0.2f, B = 0.75f;
+		const float VMax = 1.f / (0.5f * A + (B - A) + 0.5f * (1.f - B));
+		if (U < A) { return 0.5f * VMax * U * U / A; }
+		if (U < B) { return 0.5f * VMax * A + VMax * (U - A); }
+		const float D = 1.f - B;
+		const float T = U - B;
+		return 0.5f * VMax * A + VMax * (B - A) + VMax * (T - 0.5f * T * T / D);
+	}
+
+	FQuat QuatFor(const FBridge& Br, float AngleDeg)
+	{
+		// 盤面の座標（右ねじで「倒れた姿 → 立った姿」が正）→ UE（y を反転 = 鏡映）= 軸を鏡映し、角の向きを逆にする
+		return FQuat(Br.AxisUE.GetSafeNormal(), -FMath::DegreesToRadians(AngleDeg));
+	}
+
+	void ApplyBridge(FBridge& Br)
+	{
+		const bool bDown = Br.Angle <= 0.01f;
+		if (!FMath::IsNearlyEqual(Br.Angle, Br.AppliedAngle, 0.0005f))
+		{
+			const FQuat Q = QuatFor(Br, Br.Angle);
+			const FVector Loc = Br.PivotUE - Q.RotateVector(Br.PivotUE);
+			for (const TWeakObjectPtr<AActor>& W : Br.Leaf)
+			{
+				if (AActor* A = W.Get()) { A->SetActorLocationAndRotation(Loc, Q, false, nullptr, ETeleportType::TeleportPhysics); }
+			}
+			Br.AppliedAngle = Br.Angle;
+		}
+		// 閂 = 倒れ切るまで在る / 鎖の筒 = 倒れた姿のときだけ在る（毎フレーム配る = ほかの切り替えが隠す・出すを書き換えても戻す）
+		for (const TWeakObjectPtr<AActor>& W : Br.Bar)
+		{
+			if (AActor* A = W.Get()) { A->SetActorHiddenInGame(bDown); A->SetActorEnableCollision(!bDown); }
+		}
+		for (const TWeakObjectPtr<AActor>& W : Br.Chute)
+		{
+			if (AActor* A = W.Get()) { A->SetActorHiddenInGame(!bDown); A->SetActorEnableCollision(bDown); }
+		}
+	}
+}
+
+void XGearCCExt::Reset()
+{
+	GBridges.Reset();
+	GRelics.Reset();
+	GPhs.Reset();
+	GDrops = 0;
+	bGathered = false;
+	GLastCmd = -99;
+}
+
+bool XGearCCExt::ParseRow(const TArray<FString>& P)
+{
+	if (P.Num() == 0) { return false; }
+	auto Num = [&P](int32 i) { return P.IsValidIndex(i) ? FCString::Atof(*P[i]) : 0.f; };
+	const FString& K = P[0];
+	if (K == TEXT("bridge") && P.Num() > 15)
+	{
+		// bridge | 名前 | 陣営 | 軸の点 x | y | z | 軸の向き x | y | 立つ角° | 倒れる秒 | 倒れた姿の先 x | y | z | 立った姿の先 x | y | z
+		FBridge Br;
+		Br.Name = P[1]; Br.Team = P[2];
+		Br.PivotUE = ToUE(Num(3), Num(4), Num(5));
+		Br.AxisUE = FVector(Num(6), -Num(7), 0.f).GetSafeNormal();
+		Br.UpDeg = Num(8); Br.FallSec = FMath::Max(Num(9), 0.5f);
+		Br.TipDownUE = ToUE(Num(10), Num(11), Num(12));
+		Br.TipUpUE = ToUE(Num(13), Num(14), Num(15));
+		GBridges.Add(Br);
+		return true;
+	}
+	if (K == TEXT("drop")) { ++GDrops; return true; }
+	if (K == TEXT("relic") && P.Num() > 5)
+	{
+		FRelic R;
+		R.Name = P[1]; R.PosUE = ToUE(Num(2), Num(3), Num(4)); R.HM = FMath::Max(Num(5), 0.5f);
+		GRelics.Add(R);
+		return true;
+	}
+	if (K == TEXT("ph") && P.Num() > 6)
+	{
+		FPh H;
+		H.Key = P[1]; H.What = P[2]; H.Order = P[3]; H.PosUE = ToUE(Num(4), Num(5), Num(6));
+		GPhs.Add(H);
+		return true;
+	}
+	return false;
+}
+
+int32 XGearCCExt::NumBridges() { return GBridges.Num(); }
+int32 XGearCCExt::NumPlaceholders() { return GPhs.Num(); }
+float XGearCCExt::BridgeUpFrac(int32 Index)
+{
+	return GBridges.IsValidIndex(Index) ? FMath::Clamp(GBridges[Index].Angle / FMath::Max(GBridges[Index].UpDeg, 1.f), 0.f, 1.f) : -1.f;
+}
+
+void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
+{
+	if (!W) { return; }
+	if (GWorldRef.Get() != W)
+	{
+		GWorldRef = W;
+		bGathered = false;
+		GLastCmd = -99;
+		for (FRelic& R : GRelics) { R.Actor = nullptr; R.bTried = false; }
+	}
+	GTime += Dt;
+	if (!bGathered)
+	{
+		bGathered = true;
+		for (FBridge& Br : GBridges) { Br.Leaf.Reset(); Br.Bar.Reset(); Br.Chute.Reset(); Br.AppliedAngle = -999.f; Br.Angle = -1.f; Br.AnimT = -1.f; }
+		for (TActorIterator<AActor> It(W); It; ++It)
+		{
+			for (const FName& T : It->Tags)
+			{
+				const FString TS = T.ToString();
+				if (!TS.StartsWith(TEXT("CCK_CLS_BR_"))) { continue; }
+				// CCK_CLS_BR_<名前>_<部品>
+				const FString Rest = TS.RightChop(11);
+				int32 Us = INDEX_NONE;
+				if (!Rest.FindLastChar(TEXT('_'), Us)) { continue; }
+				const FString Nm = Rest.Left(Us), Part = Rest.RightChop(Us + 1);
+				for (FBridge& Br : GBridges)
+				{
+					if (Br.Name != Nm) { continue; }
+					if (Part == TEXT("LEAF") || Part == TEXT("LEAFV"))
+					{
+						if (USceneComponent* RC = It->GetRootComponent()) { RC->SetMobility(EComponentMobility::Movable); }
+						Br.Leaf.Add(*It);
+					}
+					else if (Part == TEXT("BAR")) { Br.Bar.Add(*It); }
+					else if (Part == TEXT("CHUTE")) { Br.Chute.Add(*It); }
+				}
+				break;
+			}
+		}
+		for (const FBridge& Br : GBridges)
+		{
+			const FQuat Q = QuatFor(Br, Br.UpDeg);
+			const FVector TipUp = Br.PivotUE + Q.RotateVector(Br.TipDownUE - Br.PivotUE);
+			const float Err = float(FVector::Dist(TipUp, Br.TipUpUE));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 可動橋 %s（%s の側）: 葉 %d 類・閂 %d・鎖の筒 %d ｜ 軸の点 (%.1f, %.1f, %.2f)m・立つ角 %.1f°・倒れる秒 %.0f ｜ 倒れた姿の先 (%.1f, %.1f, %.2f)m → 立った姿の先 = C++ (%.1f, %.1f, %.1f)m / 設計 (%.1f, %.1f, %.1f)m = 差 %.1f cm %s"),
+			       *Br.Name, *Br.Team, Br.Leaf.Num(), Br.Bar.Num(), Br.Chute.Num(),
+			       Br.PivotUE.X / M2Cm, -Br.PivotUE.Y / M2Cm, Br.PivotUE.Z / M2Cm, Br.UpDeg, Br.FallSec,
+			       Br.TipDownUE.X / M2Cm, -Br.TipDownUE.Y / M2Cm, Br.TipDownUE.Z / M2Cm,
+			       TipUp.X / M2Cm, -TipUp.Y / M2Cm, TipUp.Z / M2Cm, Br.TipUpUE.X / M2Cm, -Br.TipUpUE.Y / M2Cm, Br.TipUpUE.Z / M2Cm, Err,
+			       (Br.Leaf.Num() == 0) ? TEXT("🔴 葉の類が盤面に無い") : (Err > 10.f ? TEXT("🔴 軸の写しが設計と合わない") : TEXT("✅")));
+		}
+		if (GBridges.Num() + GRelics.Num() + GPhs.Num() > 0)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 増築: 可動橋 %d・落とし口 %d・レリック %d・仮の形 %d 個（xgear.CCBridge %d・xgear.CCPlaceholder %d）"),
+			       GBridges.Num(), GDrops, GRelics.Num(), GPhs.Num(), GXGearCCBridge, GXGearCCPlaceholder);
+			for (const FPh& H : GPhs)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 仮の形: %s = %s（発注 %s）・位置 (%.1f, %.1f, %.1f)m"), *H.Key, *H.What, *H.Order,
+				       H.PosUE.X / M2Cm, -H.PosUE.Y / M2Cm, H.PosUE.Z / M2Cm);
+			}
+		}
+	}
+	// ---- 可動橋 ----
+	if (GBridges.Num() > 0)
+	{
+		const FString* Def = Params.Find(TEXT("bridge_default"));
+		const int32 Cmd = (GXGearCCBridge >= 0) ? GXGearCCBridge : ((Def && *Def == TEXT("down")) ? 1 : 0);
+		if (Cmd != GLastCmd)
+		{
+			for (FBridge& Br : GBridges)
+			{
+				if (Cmd == 0) { Br.Angle = Br.UpDeg; Br.AnimT = -1.f; }
+				else if (Cmd == 1) { Br.Angle = 0.f; Br.AnimT = -1.f; }
+				else if (Cmd == 2) { Br.AnimFrom = (Br.Angle < 0.f) ? Br.UpDeg : Br.Angle; Br.AnimTo = 0.f; Br.AnimT = 0.f; Br.Angle = Br.AnimFrom; }
+				else if (Cmd == 3) { Br.AnimFrom = (Br.Angle < 0.f) ? 0.f : Br.Angle; Br.AnimTo = Br.UpDeg; Br.AnimT = 0.f; Br.Angle = Br.AnimFrom; }
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 可動橋の姿: xgear.CCBridge %d（解いた値 %d = %s）"), GXGearCCBridge, Cmd,
+			       Cmd == 0 ? TEXT("立った姿") : (Cmd == 1 ? TEXT("倒れた姿") : (Cmd == 2 ? TEXT("倒れる動き") : TEXT("上がる動き"))));
+			GLastCmd = Cmd;
+		}
+		for (FBridge& Br : GBridges)
+		{
+			if (Br.AnimT >= 0.f)
+			{
+				const float Sec = (GXGearCCBridgeSec > 0.f) ? GXGearCCBridgeSec : Br.FallSec;
+				Br.AnimT += Dt;
+				const float S = Profile(Br.AnimT / Sec);
+				Br.Angle = FMath::Lerp(Br.AnimFrom, Br.AnimTo, S);
+				if (Br.AnimT >= Sec)
+				{
+					Br.Angle = Br.AnimTo;
+					Br.AnimT = -1.f;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 可動橋 %s: 動きが終わった = %s（%.1f 秒）"), *Br.Name, Br.Angle <= 0.01f ? TEXT("倒れた姿") : TEXT("立った姿"), Sec);
+				}
+			}
+			if (Br.Angle < 0.f) { Br.Angle = Br.UpDeg; }
+			ApplyBridge(Br);
+		}
+	}
+	// ---- 宙に浮くレリック ----
+	for (FRelic& R : GRelics)
+	{
+		if (!R.bTried)
+		{
+			R.bTried = true;
+			UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/XGear/AI/RELIC_01/RELIC_01_ai/StaticMeshes/RELIC_01_ai.RELIC_01_ai"));
+			if (!SM)
+			{
+				// 資産が無い = 黙って代わりの形を置かない（docs/13 §16.5）
+				UE_LOG(LogTemp, Error, TEXT("[CC-EXT] 🔴 RELIC_01 の形が無い（/Game/XGear/AI/RELIC_01）= 中州 %s のレリックは出さない"), *R.Name);
+				continue;
+			}
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			AStaticMeshActor* A = W->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), R.PosUE, FRotator::ZeroRotator, SP);
+			if (!A) { continue; }
+			UStaticMeshComponent* C = A->GetStaticMeshComponent();
+			C->SetMobility(EComponentMobility::Movable);
+			C->SetStaticMesh(SM);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCastShadow(false);
+			const FVector Ext = SM->GetBounds().BoxExtent * 2.f;
+			const float MaxEdgeM = float(Ext.GetMax()) / M2Cm;
+			const float Sc = (MaxEdgeM > 0.001f) ? R.HM / MaxEdgeM : 1.f;
+			A->SetActorScale3D(FVector(Sc));
+			A->Tags.Add(FName(TEXT("CC_KIT")));
+			A->Tags.Add(FName(TEXT("CCK_RELIC")));
+			R.Actor = A;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 宙に浮くレリック %s: 中心 (%.1f, %.1f, %.2f)m・高さ %.1fm（資産の最大辺 %.3fm × %.2f）・当たり無し・影なし"),
+			       *R.Name, R.PosUE.X / M2Cm, -R.PosUE.Y / M2Cm, R.PosUE.Z / M2Cm, R.HM, MaxEdgeM, Sc);
+		}
+		if (AStaticMeshActor* A = R.Actor.Get())
+		{
+			A->SetActorHiddenInGame(GXGearCCRelic == 0);
+			if (GXGearCCRelic == 1)
+			{
+				const float Bob = 25.f * FMath::Sin(float(GTime) * 2.f * PI / 5.f);
+				A->SetActorLocationAndRotation(R.PosUE + FVector(0.f, 0.f, Bob), FRotator(0.f, float(FMath::Fmod(GTime * 12.0, 360.0)), 0.f));
+			}
+			else if (GXGearCCRelic == 2)
+			{
+				A->SetActorLocationAndRotation(R.PosUE, FRotator::ZeroRotator);
+			}
+		}
+	}
+}
+
+void XGearCCExt::DrawLabels(UCanvas* Canvas, APlayerController* PC)
+{
+	if (GXGearCCPlaceholder == 0 || !Canvas || !PC || !GEngine || GPhs.Num() == 0) { return; }
+	FVector CamLoc = FVector::ZeroVector;
+	FRotator CamRot = FRotator::ZeroRotator;
+	PC->GetPlayerViewPoint(CamLoc, CamRot);
+	UFont* F = GEngine->GetSmallFont();
+	const float Sc = FMath::Max(1.f, Canvas->ClipY / 720.f);
+	const float MaxCm = GXGearCCPlaceholderM * M2Cm;
+	int32 NDrawn = 0;
+	for (const FPh& H : GPhs)
+	{
+		const float D = float(FVector::Dist(CamLoc, H.PosUE));
+		if (D > MaxCm) { continue; }
+		FVector2D S;
+		if (!PC->ProjectWorldLocationToScreen(H.PosUE, S, false)) { continue; }
+		if (S.X < 0.f || S.Y < 0.f || S.X > Canvas->ClipX || S.Y > Canvas->ClipY) { continue; }
+		const FString Txt = FString::Printf(TEXT("仮: %s（%s）%.0fm"), *H.What, *H.Order, D / M2Cm);
+		FCanvasTextItem T(S, FText::FromString(Txt), F, FLinearColor(1.f, 0.92f, 0.55f));
+		T.Scale = FVector2D(Sc * 0.9f, Sc * 0.9f);
+		T.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.9f));
+		Canvas->DrawItem(T);
+		if (++NDrawn >= 16) { break; }
+	}
+}

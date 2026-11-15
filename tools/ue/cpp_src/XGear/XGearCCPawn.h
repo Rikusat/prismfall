@@ -74,6 +74,7 @@ public:
 	int32 SeamExcessN = 0;            // その超過が 2cm を超えたフレーム数
 	FVector2D SeamExcessXY = FVector2D::ZeroVector;
 	void ResetSlopeStats();
+	int32 SeamDropSeen = 0;   // C-2P: hatch drops already seen by the seam statistic
 
 	UPROPERTY() TObjectPtr<UBoxComponent> Hull;
 	UPROPERTY() TObjectPtr<USceneComponent> TiltRoot;   // 胴体の見た目の傾き（床の面に沿う）。当たりの箱・カメラは傾けない

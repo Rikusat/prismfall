@@ -46,6 +46,15 @@ public:
 	float FwdSpeedMps = 0.f;       // 前後の速さ（後退は負）
 	float SideSpeedMps = 0.f;      // 横すべりの速さ
 	int32 WallHits = 0;            // 壁に当たった回数（累計）
+	int32 EdgeHits = 0;            // 🔴 C-2P: うち縁の落下止め（見えない箱）に当たった回数
+	float EdgeAlignDegSum = 0.f;   // 縁で機首を寄せた角の合計°
+	// 🔴 C-2P（可動橋の落とし口）: 床が 1 刻みで大きく下がる所 = 重力で落ちる（xgear.CCFall 1）。落ち始めから着地までを 1 回の「降下」に数える
+	bool bDropping = false;        // いま降下の途中
+	int32 DropCount = 0;           // 降下した回数（着地で 1）
+	float DropStartZCm = 0.f;      // 降下を始めた高さ
+	float LastDropM = 0.f;         // 直近の降下の高さ m
+	float LastDropSec = 0.f;       // 直近の降下の秒
+	float DropT = 0.f;
 	float LastHitSpeedMps = 0.f;   // 直近に壁へ当たったときの速さ
 	int32 FloorHits = 0;           // 床に近い面（坂・継ぎ目）に当たった回数（壁に数えない・C-2N-B）
 	FVector FloorNormalW = FVector::UpVector;   // 足元の床の面（見た目の傾き）

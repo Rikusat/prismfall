@@ -33,6 +33,22 @@ static float GXGearCCStepMax = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCStepMax(TEXT("xgear.CCStepMax"), GXGearCCStepMax,
 	TEXT("CC 床: 足元の標本を床に数える上限 = 中心の床 + これ m（-1 = 既定 0.6。遮蔽の天板 1.8m・柵は数えない）"));
 static float CCStepMaxCm() { return (GXGearCCStepMax >= 0.f ? GXGearCCStepMax : 0.6f) * M2Cm; }
+// 🔴 C-2P（Ric 2026-11-15・docs/83 D6 = 落とし口と鎖の筒）: 足元の床が今の高さより CCFallMin m より下 = 1 刻みで置き直さず、重力で落ちる。
+//    坂（7.9°）の 1 刻みの下がりは 3.5cm = 掛からない。0 = 前の作り（下 50m の内の床へ 1 刻みで置き直す）
+static int32 GXGearCCFall = 1;
+static FAutoConsoleVariableRef CVarXGearCCFall(TEXT("xgear.CCFall"), GXGearCCFall,
+	TEXT("CC 床: 1 = 足元の床が今より xgear.CCFallMin m 以上 下のとき重力で落ちる（既定・落とし口）/ 0 = 前の作り（1 刻みで下の床へ置き直す）"));
+static float GXGearCCFallMin = 1.0f;
+// 🔴 C-2P（Ric 2026-11-15・docs/78 §5c.4）: 縁の落下止め（見えない箱 = タグ CC_FENCE）に当たったときの止まり方。
+//    条件 =「止まり方が急でないこと（縁に沿って滑る）」。壁（遮蔽・胸壁 = 見える物）は前のまま（擦る = WallScrub）。
+//    xgear.CCEdgeScrub = 縁で失う速さの割合（既定 0 = 擦らない / −1 = 壁と同じ 0.35）・xgear.CCEdgeAlign = 機首を縁に沿う向きへ寄せる速さ 1/s（既定 4・0 = 寄せない）
+static float GXGearCCEdgeScrub = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCEdgeScrub(TEXT("xgear.CCEdgeScrub"), GXGearCCEdgeScrub,
+	TEXT("CC 縁の落下止め: 当たったときに失う速さの割合（既定 0 = 擦らない・-1 = 壁と同じ）"));
+static float GXGearCCEdgeAlign = 4.f;
+static FAutoConsoleVariableRef CVarXGearCCEdgeAlign(TEXT("xgear.CCEdgeAlign"), GXGearCCEdgeAlign,
+	TEXT("CC 縁の落下止め: 押し付けている間、機首を縁に沿う向きへ寄せる速さ 1/s（既定 4 = 0.25 秒で 63%・0 = 寄せない）"));
+static FAutoConsoleVariableRef CVarXGearCCFallMin(TEXT("xgear.CCFallMin"), GXGearCCFallMin, TEXT("CC 床: 落下に切り替わる段差 m（既定 1.0）"));
 bool UXGearCCMovement::GroundFollowOn() { return GXGearCCGroundFollow != 0; }
 float UXGearCCMovement::HoverCm() const { return (GXGearCCHover >= 0.f ? GXGearCCHover : HoverM) * M2Cm; }
 
@@ -219,10 +235,30 @@ void UXGearCCMovement::StepOnce(float Dt)
 		FloorSamplesHit = F.NHit;
 		if (F.NHit > 0)
 		{
-			WantZ = F.Z + HoverCm() + HalfHeightCm;
+			const float TargetZ = F.Z + HoverCm() + HalfHeightCm;
 			FloorNormalW = F.N;
 			FloorZCm = F.Z;
-			FallVz = 0.f;
+			if (GXGearCCFall != 0 && TargetZ < Cur.Z - FMath::Max(GXGearCCFallMin, 0.2f) * M2Cm)
+			{
+				// 🔴 C-2P: 床が大きく下 = 重力で落ちる（水平の速さはそのまま = 鎖の筒の壁が止める）。着地 = 床 + 浮き に届いた刻み
+				if (!bDropping) { bDropping = true; DropStartZCm = Cur.Z; DropT = 0.f; }
+				DropT += Dt;
+				FallVz -= 980.f * Dt;
+				WantZ = FMath::Max(Cur.Z + FallVz * Dt, TargetZ);
+				FloorNormalW = FVector::UpVector;
+			}
+			else
+			{
+				if (bDropping)
+				{
+					bDropping = false;
+					++DropCount;
+					LastDropM = (DropStartZCm - TargetZ) / M2Cm;
+					LastDropSec = DropT;
+				}
+				WantZ = TargetZ;
+				FallVz = 0.f;
+			}
 		}
 		else
 		{
@@ -254,18 +290,42 @@ void UXGearCCMovement::StepOnce(float Dt)
 	{
 		// 壁: 面へ向かう成分を捨て、沿う成分は少し失う（止まり切らない = 擦って進める）
 		const FVector N2 = FVector(Hit.Normal.X, Hit.Normal.Y, 0.f).GetSafeNormal();
+		// 🔴 C-2P: 当たった物が縁の落下止め（見えない箱）か = 止まり方を分ける
+		static const FName NameFence(TEXT("CC_FENCE"));
+		const bool bEdge = Hit.GetActor() && Hit.GetActor()->ActorHasTag(NameFence);
+		float AlignYaw = 0.f;
 		if (!N2.IsNearlyZero())
 		{
 			++WallHits;
+			if (bEdge) { ++EdgeHits; }
 			LastHitSpeedMps = Velocity.Size2D() / M2Cm;
 			const float Into = FVector::DotProduct(Velocity, N2);
 			if (Into < 0.f)
 			{
+				const float Scrub = bEdge ? (GXGearCCEdgeScrub >= 0.f ? GXGearCCEdgeScrub : WallScrub) : WallScrub;
 				Velocity -= N2 * Into;
-				Velocity *= (1.f - WallScrub * FMath::Clamp(-Into / FMath::Max(LastHitSpeedMps * M2Cm, 1.f), 0.f, 1.f));
+				Velocity *= (1.f - Scrub * FMath::Clamp(-Into / FMath::Max(LastHitSpeedMps * M2Cm, 1.f), 0.f, 1.f));
+			}
+			if (bEdge && GXGearCCEdgeAlign > 0.f)
+			{
+				// 縁に沿う 2 つの向きのうち、今の機首に近い方へ寄せる（機首が縁へ向いている間だけ・離れる向きの舵は邪魔しない）
+				const FVector FwdNow = FRotator(0.f, NewRot.Yaw, 0.f).Vector();
+				if (FVector::DotProduct(FwdNow, N2) < -0.01f)
+				{
+					FVector Tan(-N2.Y, N2.X, 0.f);
+					if (FVector::DotProduct(Tan, FwdNow) < 0.f) { Tan = -Tan; }
+					const float Want = FMath::RadiansToDegrees(FMath::Atan2(Tan.Y, Tan.X));
+					const float Diff = FRotator::NormalizeAxis(Want - NewRot.Yaw);
+					AlignYaw = Diff * (1.f - FMath::Exp(-GXGearCCEdgeAlign * Dt));
+				}
 			}
 		}
 		SlideAlongSurface(Delta, 1.f - Hit.Time, Hit.Normal, Hit, true);
+		if (!FMath::IsNearlyZero(AlignYaw))
+		{
+			UpdatedComponent->SetWorldRotation(FRotator(0.f, NewRot.Yaw + AlignYaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+			EdgeAlignDegSum += FMath::Abs(AlignYaw);
+		}
 	}
 	Velocity.Z = 0.f;
 }
