@@ -194,6 +194,9 @@ def crown_profile(a_deg, r_mid, notch_angs):
     return H
 
 
+ROUTE_CLEAR = 3.2     # m: clearance of planned routes from walkable edges and solids (was the tool default 2.0)
+
+
 def build_crown(B, seed=71):
     """結晶の輪（y の鏡映で作る = 陣営の公平）。結晶 1 本 = crystal_gen.crystal（前の山と同じ生成器）。戻り = 数"""
     ri, ro, w2 = P["core_ri"], P["core_ro"], P["core_ent_w"] / 2
@@ -741,7 +744,9 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
     # ---- 経路（青の側。赤は陣営の写し）。覚え書き = c2p_routes_cache.json
     cache = json.load(io.open(CACHE, encoding="utf-8")) if os.path.exists(CACHE) else {}
     n_cache0 = len(cache)
-    Pm, _, _ = RT.free_grid(B)
+    # implementer (gate run 1): routes planned with 2.0 m clearance + string pulling hug the fence corners; the pursuit rig cuts ~1.8 m more -> 1-3 fence grazes per route
+    #   (flank A 21.05 s vs B 20.27 s = +3.8%). Plan with ROUTE_CLEAR (hull half width 1.0 + corner cut 1.8 + 0.4).
+    Pm, _, _ = RT.free_grid(B, clearance=ROUTE_CLEAR)
     sx_, sy_ = th(108, 235)
     B.route_info = {}
     for nm, st, vias, kind, sp in (("center", (0.0, -184.0), [], "main", "base"), ("flank_W", (-7.0, -184.0), [(sx_, sy_)], "flank", "base"),
@@ -750,7 +755,7 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
         pts, L2, hit = RT.route(B, Pm, st, vias, ri, cache=cache, name="c2p/" + nm)
         B.route(nm, pts, kind=kind, spawn=sp)
         B.route_info[nm] = {"L2d": L2, "cached": hit, "start": st, "vias": vias}
-    ctx = T.grid_ctx(B)
+    ctx = T.grid_ctx(B, ROUTE_CLEAR)
     isl_a = next(q for q in B.ext["islands"] if q["team"] == "A")
     isl_b = next(q for q in B.ext["islands"] if q["team"] == "B")
     br_a = next(q for q in B.ext["bridges"] if q["team"] == "A")

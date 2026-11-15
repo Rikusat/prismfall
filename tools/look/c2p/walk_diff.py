@@ -13,7 +13,7 @@ import sys
 
 import numpy as np
 
-REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "tools", "c2n", "kit"))
 sys.path.insert(0, os.path.join(REPO, "tools", "c2n", "designer"))
 sys.path.insert(0, os.path.join(REPO, "tools"))

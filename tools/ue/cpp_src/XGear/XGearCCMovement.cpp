@@ -49,6 +49,9 @@ static float GXGearCCEdgeAlign = 4.f;
 static FAutoConsoleVariableRef CVarXGearCCEdgeAlign(TEXT("xgear.CCEdgeAlign"), GXGearCCEdgeAlign,
 	TEXT("CC 縁の落下止め: 押し付けている間、機首を縁に沿う向きへ寄せる速さ 1/s（既定 4 = 0.25 秒で 63%・0 = 寄せない）"));
 static FAutoConsoleVariableRef CVarXGearCCFallMin(TEXT("xgear.CCFallMin"), GXGearCCFallMin, TEXT("CC 床: 落下に切り替わる段差 m（既定 1.0）"));
+static int32 GXGearCCWallLog = 0;
+static FAutoConsoleVariableRef CVarXGearCCWallLog(TEXT("xgear.CCWallLog"), GXGearCCWallLog, TEXT("CC instrument: 1 = log every wall hit (position, what was hit, normal). Default 0"));
+static int32 WallLogN = 0;
 static int32 GXGearCCDropEdgeHold = 1;
 static FAutoConsoleVariableRef CVarXGearCCDropEdgeHold(TEXT("xgear.CCDropEdgeHold"), GXGearCCDropEdgeHold,
 	TEXT("CC 床: 落とし口の縁で高さを保つ（既定 1）。足元の標本の一部が 1m 以上 下の床（穴の底）を見ている間、その標本には残りの標本の面の高さを置く。0 = 前の作り（坂の上の穴の縁で 1 刻み沈む = 陰性対照）"));
@@ -345,13 +348,29 @@ void UXGearCCMovement::StepOnce(float Dt)
 		// 壁: 面へ向かう成分を捨て、沿う成分は少し失う（止まり切らない = 擦って進める）
 		const FVector N2 = FVector(Hit.Normal.X, Hit.Normal.Y, 0.f).GetSafeNormal();
 		// 🔴 C-2P: 当たった物が縁の落下止め（見えない箱）か = 止まり方を分ける
-		static const FName NameFence(TEXT("CC_FENCE"));
+		// Ric: the exception ("no wall, but you do not fall") is the OUTER RING fall-stop only -> the gentle edge response applies to the outer tall boxes only.
+		//   Inner fences (ramps, plaza edges, islands, aprons) and the waist boxes keep the wall response (as before C-2P).
+		static const FName NameFence(TEXT("CCK_FENCE_TALL_OUTER"));
 		const bool bEdge = Hit.GetActor() && Hit.GetActor()->ActorHasTag(NameFence);
 		float AlignYaw = 0.f;
 		if (!N2.IsNearlyZero())
 		{
 			++WallHits;
 			if (bEdge) { ++EdgeHits; }
+			if (GXGearCCWallLog != 0 && WallLogN < 400)
+			{
+				// C-2P instrument: where a wall hit happened and against what (xgear.CCWallLog 1)
+				++WallLogN;
+				FString HitCls;
+				if (const AActor* HA = Hit.GetActor())
+				{
+					for (const FName& TagN : HA->Tags) { const FString TS = TagN.ToString(); if (TS.StartsWith(TEXT("CCK_CLS_")) || TS.StartsWith(TEXT("CCK_AKEY_")) || TS == TEXT("CC_FENCE")) { HitCls = TS; break; } }
+					if (HitCls.IsEmpty()) { HitCls = HA->GetName(); }
+				}
+				const FVector L = UpdatedComponent->GetComponentLocation();
+				UE_LOG(LogTemp, Warning, TEXT("[CC-WALL] %s at (%.1f, %.1f, %.2f)m vs %s normal (%.2f, %.2f, %.2f) speed %.1f m/s"),
+				       GetOwner() ? *GetOwner()->GetName() : TEXT("?"), L.X / M2Cm, -L.Y / M2Cm, L.Z / M2Cm, *HitCls, Hit.Normal.X, -Hit.Normal.Y, Hit.Normal.Z, Velocity.Size2D() / M2Cm);
+			}
 			LastHitSpeedMps = Velocity.Size2D() / M2Cm;
 			const float Into = FVector::DotProduct(Velocity, N2);
 			if (Into < 0.f)

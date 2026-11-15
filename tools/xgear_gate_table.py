@@ -650,7 +650,7 @@ GATES_CCK = [
     dict(key='cc_spin', title='胴体の自転 0°', find=r'\[SPIN-CHK\]', verdict=v_cc_spin),
     dict(key='cc_idle', title='入力なしで向きが変わらない', find=r'\[CC-RIG\] 自転', verdict=v_cc_idle),
     dict(key='cc_routes', title='到達時間（両陣営 ±5%・配置ファイルの経路の全部）', find=r'\[CC-RIG\] 到達', verdict=v_cc_routes),
-    dict(key='cck_slope', title='坂の周回（10 機・stall 0・落下 0・進まない 0・全機 1 周以上・這わない・継ぎ目 ≤2cm・周回 8 本以上・周回が機体より多い盤面 = 2 回で全部）', find=r'\[CC-SLOPE\] 総括', verdict=v_cck_slope),
+    dict(key='cck_slope', title='坂の周回（10 機・stall 0・落下 0・進まない 0・全機 1 周以上・這わない・継ぎ目 ≤2cm・周回 8 本以上・周回が機体より多い盤面 = 2 回で全部）', find=r'\[CC-SLOPE\] 総括|\[CC-DROP\] 降下 ', verdict=v_cck_slope),
     dict(key='cc_perf', title='性能（絶対判定）', find=r'\[PERFW\]', verdict=v_fps_min(60.0)),
 ]
 KINDS_CCK = {'cck_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的', 'cc_idle': '決定論的', 'cc_routes': '決定論的', 'cck_slope': '決定論的', 'cc_perf': '間欠的'}

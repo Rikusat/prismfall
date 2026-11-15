@@ -77,8 +77,8 @@ def grid_xy(B):
     return np.meshgrid(R["x0"] + (np.arange(R["nx"]) + 0.5) * R["res"], R["y0"] + (np.arange(R["ny"]) + 0.5) * R["res"])
 
 
-def grid_ctx(B):
-    Pm, Xg, Yg = RT.free_grid(B)
+def grid_ctx(B, clearance=2.0):
+    Pm, Xg, Yg = RT.free_grid(B, clearance=clearance)
     R = B._R
     return {"P": Pm, "X": Xg, "Y": Yg, "flat": bytearray(Pm.astype(np.uint8).tobytes()), "W": R["nx"], "R": R,
             "h": hashlib.sha1(Pm.astype(np.uint8).tobytes()).hexdigest()}
