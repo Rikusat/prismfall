@@ -30,6 +30,7 @@ import cc_kit_intake as KI  # noqa: E402
 import cc_proc as CP  # noqa: E402
 
 LB_TOUCH, LB_STRUCT, LB_DENS, LB_HALO = 128, 256, 2048, 4096
+LB_MESA, LB_COVERMIX = 8192, 16384      # 🔴 L-C 段 C: 近い台地の資産 / 遮蔽の混ぜ（切る = L-B を閉じたときの見え = xgear.LB 8191）
 DRUM_KEYS = ("CC_RIMROCK_02", "CC_RIMROCK_04", "CC_RIMROCK_07", "CC_RIMROCK_03")      # 背のある岩 = 沈んだ広場の円筒の裾（敵対役 =「持ち上がった太鼓に見える」）
 DRUM_N = 22
 # 資産の割り当て（cc_face_fit の合格の表 = tools/look/lb0/face_fit_ruler.txt）
@@ -42,6 +43,23 @@ KEYS_WAIST_MIX = ("CC_WAISTWALL_01", "CC_PARAPET_01")
 KEY_WAIST_SHORT = "CC_WAISTWALL_02"  # 腰壁の短い区画（柵の折れ目の 1.1〜1.4m・28 区画）= 01 では長さの倍率 0.62〜0.68（幅の外）→ 寸の詰まった 02（高さ 1.2m で長さ 1.70m）を倍率 0.80 以上で
 KEY_PARAPET = "CC_PARAPET_01"       # 胸壁（片面）
 KEY_COVER = "CC_COVER_BOX_10B"      # 遮蔽（両面 + 端）: 合格はこの 1 体だけ
+# 🔴 L-C 段 C（docs/81 §0a の 7 = 遮蔽 18 基が 1 種だけ = 反復）: 物差しを通った 3 体（10B −5.8 / +8.0cm・FLUSH_01 −2.8 / +4.0・FLUSH_03 −2.4 / +3.7 = tools/look/lc1/face_fit_new.txt）を混ぜる。
+#    CC_WALL_FLUSH_02 は遮蔽では厚みの倍率 1.80（上限 1.35）・面のずれ +19.7cm = 物差しの外 → 使わない（腰壁では通るが、腰壁は Ric の 2 体の裁定）。
+#    決まり: 青と赤の鏡映の対（y → −y）は同じ資産（公平）/ 東と西は変える / 鍵 = (|x|, |y| の丸め, 西 W・東 E・軸の上 C)
+COVER_MIX = {
+    (39, 20, "W"): "CC_WALL_FLUSH_01", (39, 20, "E"): "CC_COVER_BOX_10B",        # 闘技場の環（東西寄り・10m）
+    (13, 42, "W"): "CC_WALL_FLUSH_03", (13, 42, "E"): "CC_WALL_FLUSH_01",        # 闘技場の環（南北寄り・10m）
+    (0, 146, "C"): "CC_COVER_BOX_10B",                                           # 中央レーン 1（10m）
+    (0, 78, "C"): "CC_WALL_FLUSH_03",                                            # 中央レーン 2（坂の上・10m）
+    (98, 0, "W"): "CC_WALL_FLUSH_01", (98, 0, "E"): "CC_WALL_FLUSH_03",          # サブ拠点の遮蔽（6m）
+    (43, 121, "W"): "CC_COVER_BOX_10B", (43, 121, "E"): "CC_WALL_FLUSH_03",      # 側面の遮蔽（6m）
+}
+# 🔴 L-C 段 C: 近い台地（docs/81 §4b = 盤面の中心から 1,500m の内の 20 か所）。資産 = 置かれた 3 種（MESA_02・SPIRE_ROCK はまだ無い = 岩塔と尖岩は添えない）
+MESA_KEYS = ("CC_MESA_01", "CC_MESA_03", "CC_MESA_04")
+MESA_YAWS = (0.0, 73.0, 151.0, 212.0, 287.0)       # §4b の 2: 向き 5 通り
+MESA_Z_CLOUD = -60.0                                # 外の雲海の面（cc_slots.Z_CLOUD）
+MESA_BURY = 3.0                                     # 資産の底は雲海の面より少なくともこれだけ下（浮いて見えない）
+MESA_TEX_CONTRAST = 0.5                             # 近い台地の資産のテクスチャの輝度の振れ（1 = そのまま / 0 = 無地）= 横縞が帯に読めない量（框 xrc・vA で決めた）
 KEY_HALO_BASE, KEY_HALO_SHAFT = "CC_AQUEDUCT_PIER_02", "CC_AQUEDUCT_PIER_03"
 HALO_BASE_H = 10.5                  # ハローの橋脚 24m = 基部 10.5m（霧の上に出るのは上の 5m）+ 軸 13.5m（一様の倍率・引き伸ばさない）
 OVERLAP_M = 0.06                    # 継ぎ目の重ね（片側）
@@ -55,11 +73,16 @@ KINDS = {   # 置く物の種類 → (xgear.CCKitAsset のビット, 元の類, 
     "s2_halo": (262144, "PIER", True, LB_STRUCT),
     "s2_rock": (524288, "ROCK", True, LB_DENS),
     "s2_drum": (1048576, "ROCK", True, LB_HALO),
+    "s3_cover": (2097152, "COVER", True, LB_COVERMIX),
+    "s3_mesa": (4194304, "RIDGE1", True, LB_MESA),
 }
 # 段 2 が置き換える段 1 の見え（当たりは残る）: 類（アクタ）と、置く物の種類（資産のインスタンス）
 X_CLASSES = {"WATER": 4, "WALL": LB_TOUCH, "PXA_FENCE_OUTER_WALL": LB_TOUCH, "PXA_FENCE_OUTER_GUNMETAL": LB_TOUCH,
              "PX_COVER_COVER": LB_TOUCH, "PX_COVER_GUNMETAL": LB_TOUCH, "PX_COVER_GLOW_W": LB_TOUCH}
-X_KINDS = {"halo_pier": LB_STRUCT}
+X_KINDS = {"halo_pier": LB_STRUCT, "s2_cover": LB_COVERMIX}      # 🔴 L-C 段 C: 遮蔽の混ぜ（16384）が入のとき、前の遮蔽（10B だけの 18 基）を隠す
+# 🔴 L-C 段 C: 近い台地の資産（8192）が入のとき、類 RIDGE1（遠い山塊 R1 + 手続きの台地）を隠し、RIDGE1F（遠い山塊 R1 だけ = export_ue が RIDGE1 から台地の三角形を除いて作る）を出す
+X_CLASSES["RIDGE1"] = LB_MESA
+ON_CLASSES = {"RIDGE1F": LB_MESA}
 
 _LOCAL, _MAPS = {}, {}
 
@@ -207,7 +230,7 @@ def build(B, recc=None):
 
     # ---- 遮蔽 18・胸壁 24（設計の当たりの箱）
     n_cov = n_par = 0
-    kcov, kpar = [], []
+    kcov, kpar, kcov3 = [], [], []
     for s_ in B.solids:
         if len(s_.get("pts", ())) != 4 or not (s_["name"].startswith("parapet") or "cov" in s_["name"]):
             continue
@@ -227,6 +250,11 @@ def build(B, recc=None):
             n, kL, kT, _f = place_double("s2_cover", KEY_COVER, s_["name"], cx, cy, L, T, H, yaw, s_["z0"])
             n_cov += 1
             kcov.append((kL, kT))
+            # 🔴 L-C 段 C: 同じ箱へ、混ぜた資産の版（ビット 16384）。当たりの箱・射線は前のまま（見えだけ）
+            mk = (int(round(abs(cx))), int(round(abs(cy))), "C" if abs(cx) < 0.5 else ("W" if cx < 0 else "E"))
+            assert mk in COVER_MIX, "🔴 遮蔽の混ぜの表に無い置き場 %s（%s）" % (mk, s_["name"])
+            n3, kL3, kT3, _f3 = place_double("s3_cover", COVER_MIX[mk], s_["name"], cx, cy, L, T, H, yaw, s_["z0"])
+            kcov3.append((COVER_MIX[mk], n3, kL3, kT3))
     # ---- 腰壁 172 区画（外環の柵の腰壁の箱 = 床 −0.3〜+1.2m）
     kw = []
     for k, f_ in enumerate(getattr(B, "fence_waist", []) or []):
@@ -246,6 +274,15 @@ def build(B, recc=None):
             lines.append("[S2-TOUCH] 🔴 引き伸ばしの幅の外（長さ %.2f〜%.2f・厚み ÷%.2f〜×%.2f）: %d 件（%s）" % (FF.KL_LO, FF.KL_HI, FF.KT_MAX, FF.KT_MAX, len(bad),
                                                                                          " ".join("%.2f" % v for v in sorted(bad)[:12])))
         rep["stretch_bad"] = len(bad)
+    if kcov3:
+        by3 = {}
+        for k_, n_, kl_, kt_ in kcov3:
+            by3.setdefault(k_, []).append((n_, kl_, kt_))
+        bad3 = [v for v in kcov3 if not (FF.KL_LO <= v[2] <= FF.KL_HI) or not (1.0 / FF.KT_MAX <= v[3] <= FF.KT_MAX)]
+        lines.append("[S3-COVER] 遮蔽の混ぜ（ビット %d）: %d 基 = %s%s" % (LB_COVERMIX, len(kcov3), "・".join(
+            "%s %d 基 %d 個（長さ %.2f〜%.2f・厚み %.2f）" % (k_, len(v_), sum(q[0] for q in v_), min(q[1] for q in v_), max(q[1] for q in v_), v_[0][2]) for k_, v_ in sorted(by3.items())),
+            (" ｜ 🔴 引き伸ばしの幅の外 %d 基" % len(bad3)) if bad3 else " ｜ 引き伸ばしは幅の内"))
+        rep["stretch_bad"] = int(rep.get("stretch_bad") or 0) + len(bad3)
     # ---- ハローの橋脚 16 = 基部（02）+ 軸（03）の 2 段（当たり無し・空洞の中）
     n_h = 0
     for s_ in getattr(B, "slots", []) or []:
@@ -317,11 +354,98 @@ def build(B, recc=None):
             inst.append(_inst("s2_drum", key, "drum_%d" % j, x, y, -13.0, math.degrees(a) + 90.0 + float((h >> 20) % 40) - 20.0, u, u, u))
             n_d += 1
         lines.append("[S2-DRUM] 沈んだ広場の円筒の裾の岩（ビット %d・当たり無し）: %d 個（道・坂に掛かる %d は置かない）・底 −13m・高さ 5.4〜6.8m（頭は闘技場の床より下）" % (LB_HALO, n_d, n_d_skip))
+    # ---- 🔴 L-C 段 C: 近い台地 20 か所（当たり無し・影を落とさない）= docs/81 §4b の回し方
+    import design_default as _DD
+    mesas = []
+    for mi, (az, dist, ztop, rad, _ns, _nf) in enumerate(_DD.MESAS):
+        x0, y0 = _DD.th(dist, az)
+        for qi, (sx_, sy_) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+            mesas.append({"mi": mi, "qi": qi, "x": sx_ * x0, "y": sy_ * y0, "ztop": ztop, "rad": rad, "ang": math.degrees(math.atan2(sy_ * y0, sx_ * x0)) % 360.0})
+    mesas.sort(key=lambda m_: m_["ang"])          # 方位の順（隣どうし = この並びの前後）
+    ratio = {}
+    for k_ in MESA_KEYS:
+        _t, e_, _c = local(k_)
+        ratio[k_] = (0.5 * (e_[0] + e_[1]) / e_[2], e_)
+    # 🔴 1 回目（比の近い 2 つから選ぶだけ）は、背の低い資産（MESA_03・04 = 高さ ÷ 幅 0.54〜0.57）を背の高い台地（M0・M2・M4 = 0.65〜0.71）へ当て、
+    #    頂が設計より 15〜18m 低い台地が 7 か所出た（框 xrc = いちばん近い台地が霧に沈んだ）。直し = 設計の頂を先に守る:
+    #    ① 資産ごとに「幅で決めた倍率 × 1.12 まで広げても頂に届かない量」を出し、3m 以内の資産だけを候補にする（無ければ届かない量の最小）
+    #    ② 候補の中で比の近い順・隣（方位の順）と違う資産を選ぶ。候補が隣と同じ 1 つしか無いときは同じ資産を許し、向きを変える（§4b の 2 = 向きで別の岩に見せる）
+    #    ③ 倍率 = 幅で決めた値（±8%）。頂に届かなければ届くまで（上限 = 幅で決めた値 × 1.12）= 一様の倍率のまま
+    MESA_UP = 1.12
+    n_m, m_rows = 0, []
+
+    def need_h(m_):
+        return m_["ztop"] - (MESA_Z_CLOUD - MESA_BURY)
+
+    def short(m_, k_):
+        e_ = ratio[k_][1]
+        return max(0.0, need_h(m_) - e_[2] * (2.0 * m_["rad"] * MESA_UP / (0.5 * (e_[0] + e_[1]))))
+
+    # 環（方位の順の 20 か所）の全体で費用を最小にする: 点の費用 = 頂に届かない量（3m を越えたら 1m あたり 50）+ 比の差 / 辺の費用 = 隣が同じ資産 10
+    def node_cost(m_, k_):
+        want = 2.0 * m_["rad"] / (m_["ztop"] - MESA_Z_CLOUD)          # 設計の台地の 幅 ÷ 雲海の上の高さ
+        sh = short(m_, k_)
+        return (50.0 * sh if sh > 3.0 else sh) + abs(ratio[k_][0] - want)
+
+    nk, nm_ = len(MESA_KEYS), len(mesas)
+    best = None
+    for k0 in range(nk):                                             # 最初の台地の資産を決め打ちして鎖にする
+        cost = [[1e18] * nk for _ in range(nm_)]
+        back = [[0] * nk for _ in range(nm_)]
+        cost[0][k0] = node_cost(mesas[0], MESA_KEYS[k0])
+        for j in range(1, nm_):
+            for k in range(nk):
+                c_n = node_cost(mesas[j], MESA_KEYS[k])
+                for kp in range(nk):
+                    c = cost[j - 1][kp] + c_n + (10.0 if kp == k else 0.0)
+                    if c < cost[j][k]:
+                        cost[j][k], back[j][k] = c, kp
+        for k in range(nk):
+            c = cost[nm_ - 1][k] + (10.0 if k == k0 else 0.0)          # 環の継ぎ目
+            if best is None or c < best[0] - 1e-9:
+                seq = [k]
+                for j in range(nm_ - 1, 0, -1):
+                    seq.append(back[j][seq[-1]])
+                best = (c, seq[::-1])
+    for j, m_ in enumerate(mesas):
+        m_["key"] = MESA_KEYS[best[1][j]]
+        m_["yaw"] = MESA_YAWS[(m_["mi"] * 2 + m_["qi"] * 3) % len(MESA_YAWS)]      # §4b の 2
+    # 向き: 隣が同じ資産なら 2 段（146〜151°）ずらす / 鏡映の対（y → −y）で同じ資産 + 同じ向きも同じ
+    for j, m_ in enumerate(mesas):
+        pv = mesas[j - 1]
+        if pv["key"] == m_["key"] and pv["yaw"] == m_["yaw"]:
+            m_["yaw"] = MESA_YAWS[(MESA_YAWS.index(m_["yaw"]) + 2) % len(MESA_YAWS)]
+    for m_ in mesas:
+        tw = next(q for q in mesas if q["mi"] == m_["mi"] and abs(q["x"] - m_["x"]) < 1e-6 and abs(q["y"] + m_["y"]) < 1e-6)
+        if m_["y"] > 0 and tw["key"] == m_["key"] and tw["yaw"] == m_["yaw"]:
+            m_["yaw"] = MESA_YAWS[(MESA_YAWS.index(m_["yaw"]) + 3) % len(MESA_YAWS)]
+    for j, m_ in enumerate(mesas):
+        key, e_ = m_["key"], ratio[m_["key"]][1]
+        hsh = (m_["mi"] * 2654435761 + m_["qi"] * 40503 + 17) & 0xFFFFFFFF
+        k_r = 0.92 + 0.16 * ((hsh >> 8) % 100) / 100.0                  # §4b の 3: 設計の半径に合わせ ±8%（一様の倍率だけ）
+        u0 = 2.0 * m_["rad"] / (0.5 * (e_[0] + e_[1]))
+        u = max(u0 * k_r, min(need_h(m_) / e_[2], u0 * MESA_UP))         # 頂に届くまで（上限 × 1.12）
+        H_a = e_[2] * u
+        z_bot = min(m_["ztop"] - H_a, MESA_Z_CLOUD - MESA_BURY)          # 頂 = 設計の頂。それでも届かないときは底を雲海の下へ = 頂が下がる
+        inst.append(_inst("s3_mesa", key, "mesa_%d_%d" % (m_["mi"], m_["qi"]), m_["x"], m_["y"], z_bot, m_["yaw"], u, u, u))
+        m_rows.append((m_["mi"], m_["qi"], key, m_["yaw"], u, z_bot + H_a, m_["ztop"], u / u0))
+        n_m += 1
+    same_adj = sum(1 for j in range(len(mesas)) if mesas[j]["key"] == mesas[j - 1]["key"])
+    same_mir = sum(1 for m_ in mesas if m_["y"] > 0 and any(q["mi"] == m_["mi"] and abs(q["x"] - m_["x"]) < 1e-6 and abs(q["y"] + m_["y"]) < 1e-6 and q["key"] == m_["key"] and q["yaw"] == m_["yaw"] for q in mesas))
+    by_k = {}
+    for r_ in m_rows:
+        by_k[r_[2]] = by_k.get(r_[2], 0) + 1
+    same_adj_yaw = sum(1 for j in range(len(mesas)) if mesas[j]["key"] == mesas[j - 1]["key"] and mesas[j]["yaw"] == mesas[j - 1]["yaw"])
+    lines.append("[S3-MESA] 近い台地（ビット %d・当たり無し・影なし）: %d か所 = %s ｜ 一様の倍率 %.0f〜%.0f（設計の半径に対して × %.2f〜%.2f）｜ 頂 = 設計の頂との差 %+.1f〜%+.1fm ｜ 隣（方位の順）で同じ資産 %d（うち向きも同じ %d）・鏡映の対で同じ資産と向き %d ｜ 岩塔・尖岩（MESA_02・SPIRE_ROCK）は棚に無い = 添えていない" % (
+        LB_MESA, n_m, "・".join("%s %d" % kv for kv in sorted(by_k.items())), min(r_[4] for r_ in m_rows), max(r_[4] for r_ in m_rows),
+        min(r_[7] for r_ in m_rows), max(r_[7] for r_ in m_rows),
+        min(r_[5] - r_[6] for r_ in m_rows), max(r_[5] - r_[6] for r_ in m_rows), same_adj, same_adj_yaw, same_mir))
+    rep["mesa"] = [{"mi": r_[0], "qi": r_[1], "key": r_[2], "yaw": r_[3], "u": round(r_[4], 2), "top": round(r_[5], 1), "design_top": r_[6]} for r_ in m_rows]
     if recc:
         lines.append("[S2-ROCK] 結晶の母岩（ビット %d・当たり無し）: %d 個（群れ %d のうち 地面の無い種類・霧の中 %d・走れる面の 2m 以内 %d は置かない）" % (
             LB_DENS, n_r, len(recc), n_skip_kind, n_skip_walk))
     return {"instances": inst, "lines": lines, "report": rep,
-            "lb2": {"kinds": {k: v[3] for k, v in KINDS.items()}, "x_classes": dict(X_CLASSES), "x_kinds": dict(X_KINDS)}}
+            "lb2": {"kinds": {k: v[3] for k, v in KINDS.items()}, "x_classes": dict(X_CLASSES), "x_kinds": dict(X_KINDS), "on_classes": dict(ON_CLASSES)}}
 
 
 # ---------------------------------------------------------------- 置いた後の検算（盤面の座標で物差しを測り直す）

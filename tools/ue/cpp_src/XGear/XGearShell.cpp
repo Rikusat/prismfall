@@ -1,4 +1,5 @@
 #include "XGearShell.h"
+#include "XGearGTProbe.h"
 
 #include "Blueprint/UserWidget.h"
 #include "Engine/World.h"
@@ -464,6 +465,7 @@ void AXGearShell::EnsureTitleAltar()
 
 void AXGearShell::TickTitleAngles(float Dt)
 {
+	XGEAR_GT_SCOPE("Shell.TickTitleAngles");
 	if (GXGearTitleAngles <= 0.f) { return; }
 	if (State != EXGearShellState::Title) { return; }
 	struct FAng { const TCHAR* Name; float Yaw, DistM, HeightM, Pitch, SpanM; };
@@ -569,6 +571,7 @@ void AXGearShell::TickTitleAngles(float Dt)
 
 void AXGearShell::TickTitleCross(float Dt)
 {
+	XGEAR_GT_SCOPE("Shell.TickTitleCross");
 	TickTitleAngles(Dt);   // 🔴 v180 §2（タイトル中のみ動く / 既定は切）
 	if (State != EXGearShellState::Title)
 	{
@@ -901,6 +904,7 @@ void AXGearShell::ExitState(EXGearShellState S)
 
 void AXGearShell::TickState(EXGearShellState S, float Dt)
 {
+	XGEAR_GT_SCOPE("Shell.TickState");
 	if (S == EXGearShellState::Lobby)
 	{
 		XGearSession().TickSession(Dt);
@@ -973,6 +977,7 @@ void AXGearShell::TickState(EXGearShellState S, float Dt)
 // ---------------------------------------------------------------- Tick
 void AXGearShell::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("Shell.Tick");
 	Super::Tick(Dt);
 
 	// 🔴 武装は**初回 Tick**（BeginPlay ではない）。-ExecCmds の cvar は BeginPlay より後に

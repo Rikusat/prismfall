@@ -2,6 +2,7 @@
 //（docs/38 §0 = 用語分離。クラス AXGearShotProj / [SHOT] / ShotXxx。BLADE_01 アセット名と
 //  registry data/blade_shots.txt は基盤名として不変。「ブレード」は機体刃の近接 = docs/38 §6）
 #include "XGearShotProj.h"
+#include "XGearGTProbe.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -288,6 +289,7 @@ void AXGearShotProj::Init(AXGearPawn* InShooter, const FVector& Dir, const FLine
 
 void AXGearShotProj::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("ShotProj.Tick");
 	Super::Tick(Dt);
 	// 🔴 v62 §1a 同定リグ: 静止・不消滅（飛行中の描画をそのまま撮る）。動き/寿命/命中を止める。
 	//   ShotHold >= 2 で**大きく拡大**（発射点で巨大化 → 形が画素で読める = BLADE か SHARD か）。

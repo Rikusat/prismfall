@@ -5,6 +5,7 @@
 //   PE/Guardian/王/ドローンはすり抜け（クラス走査が構造的に保証）。
 //   §6b 夜間視認: 石像は暗色 → **エッジ発光バー**（自機色 tint）で「夜に壁が読める」。
 #include "XGearMashProj.h"
+#include "XGearGTProbe.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -122,6 +123,7 @@ void AXGearMashProj::Init(AXGearPawn* InShooter, const FVector& Dir)
 
 void AXGearMashProj::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("MashProj.Tick");
 	Super::Tick(Dt);
 	LifeT += Dt;
 	SetActorLocation(GetActorLocation() + Vel * Dt);

@@ -1,5 +1,6 @@
 // XGearCrownbearer.cpp — 🔴 v73 / docs/62 §3「冠持ち（CROWNBEARER）」
 #include "XGearCrownbearer.h"
+#include "XGearGTProbe.h"
 #include "XGearPawn.h"
 #include "XGearWarden.h"
 
@@ -284,6 +285,7 @@ void AXGearCrownbearer::Retire(const TCHAR* Why)
 
 void AXGearCrownbearer::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("Crownbearer.Tick");
 	Super::Tick(Dt);
 	if (bRetired) { return; }
 	LifeT += Dt;

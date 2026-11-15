@@ -1,4 +1,5 @@
 #include "XGearWarden.h"
+#include "XGearGTProbe.h"
 
 #include "Animation/AnimSequence.h"
 #include "Components/CapsuleComponent.h"
@@ -909,6 +910,7 @@ void AXGearWarden::PlayMotionForState(EWardenState S)
 // 同一モーションならレートだけ更新するので、毎回呼んでも再生は途切れない。
 void AXGearWarden::UpdateMotionTick(float Dt)
 {
+	XGEAR_GT_SCOPE("Warden.UpdateMotionTick");
 	if (!bSkeletal || !SkelMesh)
 	{
 		return;
@@ -1249,6 +1251,7 @@ void AXGearWarden::SetState(EWardenState NewState, const TCHAR* Why)
 //    「なぜ鳴った / なぜ鳴らなかった」が後から検証できなくなる（v25 の扉と同じ失敗をしない）。
 void AXGearWarden::UpdateAudio(float Dt)
 {
+	XGEAR_GT_SCOPE("Warden.UpdateAudio");
 	if (!Synth)
 	{
 		return;
@@ -1661,6 +1664,7 @@ void AXGearWarden::GuardAgainstNaN()
 
 void AXGearWarden::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("Warden.Tick");
 	// 🔴 v67b: 差し替えた Guardian 1 体を**自機の前方 6m**へ固定する（框を構造で保証）。
 	//   v67 は「差し替えは成立したが框に一度も入らない」で観測できなかった。
 	//   観測できない対照は対照ではないので、framing を運に任せない。

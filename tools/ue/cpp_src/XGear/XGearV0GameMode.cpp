@@ -1,4 +1,5 @@
 #include "XGearV0GameMode.h"
+#include "XGearGTProbe.h"
 
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -31,6 +32,7 @@ void AXGearV0GameMode::BeginPlay()
 
 void AXGearV0GameMode::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("V0GameMode.Tick");
 	Super::Tick(DeltaSeconds);
 
 	if (!bHeartbeatLogged)

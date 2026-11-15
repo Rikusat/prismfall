@@ -1,4 +1,5 @@
 #include "XGearCCMovement.h"
+#include "XGearGTProbe.h"
 #include "XGearCCTuning.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
@@ -136,6 +137,7 @@ UXGearCCMovement::FFloor UXGearCCMovement::SampleFloor(const FVector& C, float Y
 void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
                                      FActorComponentTickFunction* ThisTickFunction)
 {
+	XGEAR_GT_SCOPE("CCMovement.TickComponent");
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	if (!UpdatedComponent || ShouldSkipUpdate(DeltaTime) || DeltaTime <= 0.f)
 	{

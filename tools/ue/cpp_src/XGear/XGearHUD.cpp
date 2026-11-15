@@ -1,4 +1,5 @@
 #include "XGearHUD.h"
+#include "XGearGTProbe.h"
 #include "XGearVisualProbe.h"
 #include "XGearData.h"   // 🔴 v126 docs/56 §4: 検査が読む値は文から取らない   // 🔴 v114 docs/65 §3: 見えの精査
 
@@ -175,6 +176,7 @@ float GXGearHudRectLogT = 0.f;
 
 void AXGearHUD::DrawStatusPanel(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawStatusPanel");
 	// 🔴 v194 §1 撤廃（docs/74 §2.5）: evo 段は機体の見た目で読める（R-3）。HP/RPM は新 HUD のゲージへ
 	//   戻すなら `xgear.HudLegacy 1`。コードは消していない。
 	if (GXGearHudLegacy == 0) { return; }
@@ -237,6 +239,7 @@ void AXGearHUD::DrawStatusPanel(AXGearPawn* P)
 // ================= 上中央: セッション ================================================
 void AXGearHUD::DrawSessionBar(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawSessionBar");
 	UFont* F = GEngine->GetSmallFont();
 	AXGearVSGameMode* VS = AXGearVSGameMode::Get(GetWorld());
 	AXGearF1GameMode* F1 = AXGearF1GameMode::Get(GetWorld());
@@ -342,6 +345,7 @@ bool AXGearHUD::RadarProject(const FVector& WorldCm, const FVector& SelfCm, floa
 
 void AXGearHUD::DrawRadar(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawRadar");
 	// 🔴 v195 §1 撤廃（docs/70 §5.7）: 周囲の機体・PE の方角は、ルナ（1 位）/ 巣リング /
 	//   PE の階級発光が運ぶ。🔴 **背後の情報は光では運べない**（撤廃で失われる情報として報告）。
 	//   戻すなら `xgear.HudLegacy 1`。コードは消していない。
@@ -515,6 +519,7 @@ void AXGearHUD::DrawRadar(AXGearPawn* P)
 // ================= 右下: 順位 ========================================================
 void AXGearHUD::DrawRanking(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawRanking");
 	// 🔴 v194 §1 撤廃（docs/74 §2.5）: 1 位はルナ・マータが示す（docs/72 §3）。2 位以下は docs/74 §2.5 の新 HUD へ
 	//   戻すなら `xgear.HudLegacy 1`。コードは消していない。
 	if (GXGearHudLegacy == 0) { return; }
@@ -839,6 +844,7 @@ void AXGearHUD::DrawActionIcon(float X, float Y, const TCHAR* Key, const TCHAR* 
 //   🔴 これは診断表示であり製品 HUD ではない（`xgear.IdleFwdHud 0` で消える）。
 void AXGearHUD::DrawIdleFwd(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawIdleFwd");
 	// 🔴 v194 §1 撤廃（docs/74 §2.5）: v177 の検収用。製品の情報ではない（撤廃しても失われる情報なし）
 	//   戻すなら `xgear.HudLegacy 1`。コードは消していない。
 	if (GXGearHudLegacy == 0) { return; }
@@ -864,6 +870,7 @@ void AXGearHUD::DrawIdleFwd(AXGearPawn* P)
 
 void AXGearHUD::DrawMarked(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawMarked");
 	// 🔴 v194 §1 撤廃（docs/74 §2.5）: v188 で既に機構を止めている（情報はルナの姿が運ぶ）
 	//   戻すなら `xgear.HudLegacy 1`。コードは消していない。
 	if (GXGearHudLegacy == 0) { return; }
@@ -927,6 +934,7 @@ static FAutoConsoleVariableRef CVarXGearInMatchGearSelect(
 
 void AXGearHUD::DrawGearSelect(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawGearSelect");
 	// 🔴 v42.1 F-2（docs/42 §3 / Ric 裁定 B 段階移行）: 機体選択画面のみ UMG 化。
 	//   HUD 本体（ステータス/セッション/レーダー/アクション）は Canvas 直描画のまま（条件①）。
 	//   選択窓の間だけ UMG widget をビューポートに載せ、毎フレーム Refresh。窓外では外す。
@@ -1076,6 +1084,7 @@ static void DrawCaptureBanner(AXGearHUD* H, UCanvas* Canvas, AXGearPawn* P)
 
 void AXGearHUD::DrawActionBar(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawActionBar");
 	using namespace XGearTuning;
 	if (!P || !Canvas)
 	{
@@ -1216,6 +1225,7 @@ void AXGearHUD::DrawActionBar(AXGearPawn* P)
 // ================= 中央下: 警告（R-3 の死守分） ======================================
 void AXGearHUD::DrawWarnings(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawWarnings");
 	// 🔴 v195 §1 撤廃（docs/70 §5.9）: 戦況アナウンス / VULNERABLE / 獲物警報 / 王の視線 /
 	//   build tag。失速は回転の見た目と音、捕捉はルナの姿、視線は視線ライトが運ぶ。
 	//   🔴 **アナウンスの文面（誰が何をしたか）と build tag は光では運べない**。
@@ -1310,6 +1320,7 @@ static FAutoConsoleVariableRef CVarXGearNameTagGear(
 
 void AXGearHUD::DrawHUD()
 {
+	XGEAR_GT_SCOPE("HUD.DrawHUD");
 	Super::DrawHUD();
 	// v53 §1a: 帰属ハーネス（xgear.PerfCat）が HUD カテゴリを計測している間だけ描画を止める。
 	//   既定 0 では常に false = Ric の実走・通常ランの見た目は一切変わらない。
@@ -1953,6 +1964,7 @@ void AXGearHUD::InspectPick(AXGearPawn* P, int32 K, const TCHAR* Why)
 
 void AXGearHUD::DrawInspect(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawInspect");
 	using namespace XGearTuning;
 	if (!P || !Canvas) { return; }
 	const AXGearF1GameMode* GM = AXGearF1GameMode::Get(GetWorld());
@@ -2397,6 +2409,7 @@ void AXGearHUD::DrawInspect(AXGearPawn* P)
 
 void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawPracticeBar");
 	using namespace XGearTuning;
 	if (!P || !Canvas) { return; }
 	const AXGearF1GameMode* GM = AXGearF1GameMode::Get(GetWorld());
@@ -2592,6 +2605,7 @@ void AXGearHUD::DrawPracticeBar(AXGearPawn* P)
 
 void AXGearHUD::DrawStore(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawStore");
 	using namespace XGearTuning;
 	if (!P || !P->bStoreOpen || !Canvas) { bStorePrevOpen = false; return; }
 	// 🔴 v113 / docs/65 §1.3・§2.2 = ストアの作り直し（Ric 実走の 3 件を先に名指しする）:
@@ -3329,6 +3343,7 @@ void AXGearHUD::DrawStore(AXGearPawn* P)
 
 void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawShotGauge");
 	using namespace XGearTuning;
 	// 🔴 v195 §1 撤廃（docs/70 §5.6）: 残弾 / 過熱 / pt の溜まり / 選択中の段。
 	//   失速圏の接近は回転と音、pt の溜まりは機体の発光が運ぶ。🔴 **残弾の数値と次の段までの pt は
@@ -3459,6 +3474,7 @@ void AXGearHUD::DrawShotGauge(AXGearPawn* P)
 //   数値 = 段 / ゲージ秒 / 次の段までの秒。ゲージ OFF（xgear.EvoGaugeOn 0）なら描かない。
 void AXGearHUD::DrawEvoGaugeProv(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawEvoGaugeProv");
 	extern int32 GXGearEvoGaugeOn;
 	if (!P || !Canvas || GXGearEvoGaugeOn == 0) { return; }
 	// 🔴 v198: 確認部屋では描かない（ゲージは試合中しか溜まらない = 試合中 HUD。部屋では 13 件目のボタン「RELIC を出す」と
@@ -3491,6 +3507,7 @@ void AXGearHUD::DrawEvoGaugeProv(AXGearPawn* P)
 
 void AXGearHUD::DrawCrosshair(AXGearPawn* P)
 {
+	XGEAR_GT_SCOPE("HUD.DrawCrosshair");
 	using namespace XGearTuning;
 	// 🔴 v114: 照星はカーソルに追従する = 位置が動くはず（記録は末尾で行う）
 	// v36（docs/37 §2）: 中央固定を廃止 — **カーソル位置**のレティクル（フリーカーソル照準の照星。

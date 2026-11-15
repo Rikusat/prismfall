@@ -1,4 +1,5 @@
 #include "XGearPerf.h"
+#include "XGearGTProbe.h"
 
 #include "Components/DecalComponent.h"
 #include "Components/LightComponent.h"
@@ -363,6 +364,7 @@ static FSecAgg& SecFor(const TCHAR* Name)
 // ---------------------------------------------------------------- Tick
 void Tick(UWorld* World, float DeltaSeconds, const TCHAR* Section)
 {
+	XGEAR_GT_SCOPE("Perf.Tick");
 	static const bool bNoRHI = FParse::Param(FCommandLine::Get(), TEXT("nullrhi"));
 	if (!World || bNoRHI || DeltaSeconds <= 0.f)
 	{

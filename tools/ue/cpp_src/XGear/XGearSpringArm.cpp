@@ -1,8 +1,10 @@
 // XGearSpringArm.cpp — 🔴 v201 §0: 位置ラグの前後成分の打ち消し
 #include "XGearSpringArm.h"
+#include "XGearGTProbe.h"
 
 void UXGearSpringArm::UpdateDesiredArmLocation(bool bDoTrace, bool bDoLocationLag, bool bDoRotationLag, float DeltaTime)
 {
+	XGEAR_GT_SCOPE("SpringArm.UpdateDesiredArmLocation");
 	Super::UpdateDesiredArmLocation(bDoTrace, bDoLocationLag, bDoRotationLag, DeltaTime);
 	LastCompCm = 0.f;
 	LastLagFwdCm = 0.f;

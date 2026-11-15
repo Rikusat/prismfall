@@ -1,4 +1,5 @@
 #include "XGearChain.h"
+#include "XGearGTProbe.h"
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -137,6 +138,7 @@ void AXGearChain::Retire(const TCHAR* Why)
 
 void AXGearChain::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("Chain.Tick");
 	Super::Tick(Dt);
 	LifeT += Dt;
 

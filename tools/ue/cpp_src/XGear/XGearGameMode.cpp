@@ -1,4 +1,5 @@
 #include "XGearGameMode.h"
+#include "XGearGTProbe.h"
 #include "XGearVisualProbe.h"   // v114 docs/65 §3
 
 
@@ -331,6 +332,7 @@ void AXGearGameMode::EndPlay(const EEndPlayReason::Type Reason)
 
 void AXGearGameMode::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("GameMode.Tick");
 	Super::Tick(DeltaSeconds);
 
 	// ---- 不具合14: 自動スクリーンショット（実 RHI の無人ラン用） ----
@@ -497,6 +499,11 @@ void AXGearGameMode::Tick(float DeltaSeconds)
 				       ElW, WinAccumSec / WinCount * 1000.0, WinCount / WinAccumSec,
 				       WinGameMs / WinCount, WinRenderMs / WinCount, WinGpuMs / WinCount,
 				       WinHitch33, WinHitch100);
+				// 🔴 L-C 段 C: 同じ窓を小数つきで（ゲート「本試合の最低 fps」= tools/xgear_match_fps.py が読む。[PERFW] は丸めた値 = 59.6 が 60 と出る）
+				UE_LOG(LogTemp, Warning, TEXT("[PERFW2] t=%.0f frames=%d sec=%.3f fps=%.2f frame_ms=%.3f game_ms=%.3f render_ms=%.3f gpu_ms=%.3f h33=%d h100=%d"),
+				       ElW, WinCount, WinAccumSec, WinCount / WinAccumSec, WinAccumSec / WinCount * 1000.0,
+				       WinGameMs / WinCount, WinRenderMs / WinCount, WinGpuMs / WinCount, WinHitch33, WinHitch100);
+				XGearGT::FlushWindow(GetWorld(), ElW, WinCount, WinGameMs / WinCount);   // 🔴 L-C 段 C: ゲームスレッドの計測の口（xgear.GTProbe 1 のときだけ出す）
 				TotalHitch33 += WinHitch33;
 				TotalHitch100 += WinHitch100;
 				WinAccumSec = 0.0;
@@ -596,6 +603,7 @@ void AXGearGameMode::LogRuleVerification(float SmokeSec)
 //   ログを出すだけで、世界には触らない。PRISMFALL の振る舞いは変わらない。
 void AXGearGameMode::TickClassCensus(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("GameMode.TickClassCensus");
 	UWorld* W = GetWorld();
 	if (!W)
 	{

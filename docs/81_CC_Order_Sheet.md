@@ -1,6 +1,6 @@
 # docs/81 — CORE CONQUEST 盤面 B「ハロー・ベイスン」発注表（棚の目録 + 新しい発注）
 
-- **版: v3（2026-11-13・Ric の実走判定 docs/80 §13.12 = 頼む順を上から・遠景の山は発注しない・近い台地は資産）**。前 = v2.1（2026-11-12・物差しの確定）/ v2（2026-11-11・L-B 段 0）/ v1.1（C-2N-G）/ v1（C-2N-F）= git の履歴。🔴 更新は追記でなく**差し替え**。発注の**単一真実源**。
+- **版: v4（2026-11-15・docs/80 §13.14 = 置かれた 6 体〔台地 3・遮蔽の壁 3〕を受け入れて組み込んだ + 増築 docs/83 の発注の案 §2-E）**。前 = v3（2026-11-13・頼む順を上から・遠景の山は発注しない・近い台地は資産）/ v2.1（2026-11-12・物差しの確定）/ v2（2026-11-11・L-B 段 0）/ v1.1（C-2N-G）/ v1（C-2N-F）= git の履歴。🔴 更新は追記でなく**差し替え**。発注の**単一真実源**。
 - v2 で変えた物: ① 置かれた 11 体（v1 の #1〜#7・#13〜#16）を棚へ移し、測った数と使い方を書いた（§1）② 発注の作法を測った結果で改めた（§0）③ 取り下げ 9・出し直し 9・新規 24（§2）。v2.1 = 物差しで測り直した §1b・触れる部品 #30〜#36 に「合う見込み」・#30〜#32 の文の比（長さ = 高さの 3 倍・厚み = 高さの 1.2 倍）・#33・#34 を優先 B へ。根拠 = `docs/82_LB_Design.md` §1・§3.5・§6。
 - 🔴 寸法の照らし（比率の名指し）は `tools/cc_kit_intake.py` が**まだ `tools/c2n/order_c2nc.md` §3 を読む**（切り替えは資産を組み込む版 = L-B 段 2・台帳 C-195）。
 - 作法 = 憲法 docs/80 §7.5（Prism 3.1 / Image to 3D か Text to 3D / Texture・Mesh = Ultra / Material = PBR・Remove shadows / Smart Low-Poly ON / GLB）。🔴 PRISMFALL 法（球体・円盤禁止・光の幾何形・金の制約）は掛けない（docs/78 §3.0・§5b）。
@@ -15,19 +15,23 @@ L-B 段 2 で今ある資産を組んだ後（REPORT_LB_2）の批評（記憶�
 
 | 順 | 番号 | ファイル | 何に効くか（批評の基準）| 個数 |
 |---:|---|---|---|---:|
-| 1 | #44 | CC_MESA_01 | 🔴 **近い台地**（盤面の中心から 1,500m の内 = 20 か所・手作りの多面体が近くで見える・R = 全部の批評役が影響 4〜5）| 4 種を回す（§4b）|
-| 2 | #57 | CC_MESA_03 | 同（幅の広い卓状）| |
-| 3 | #58 | CC_MESA_04 | 同（2 段の台地）| |
-| 4 | #45 | CC_MESA_02 | 同（背の高い岩塔 = 台地の脇に添える）| |
-| 5 | #46・#47 | CC_SPIRE_ROCK_01 / 02 | 同（尖った岩 = 台地の裾と霧の中）| |
-| 6 | #9〜#12 | CC_CAUSEWAY_PIER_M01 / M02 / N01 / N02 | 道の橋脚 159 本（P =「等間隔に並ぶ無地に近い直方体」・今は石積みの目地の材だけ）| |
-| 7 | #30〜#32 | CC_WALL_FLUSH_01〜03 | 遮蔽 18 基が 1 種（10B）だけ = 反復（N）| |
-| 8 | #55 | CC_CRYSTAL_BED_01 / 02 | 霧の中の結晶の群れの下の無地の箱（P・G）| |
-| 9 | #54・#56 | CC_BASE_PLINTH_01・CC_CORE_DAIS_01 | 拠点とコアの台が無地の円盤（P）| |
-| 10 | #27・#28 | CC_ISLAND_ROOT_01 / 02 | 盤面の下側に岩の造りが無い（G）。🔴 霧の上面が −8.1m に上がった = 見えるのは床から 8m 下まで |
-| 11 | #48〜#52 | 灯の柱・瓦礫・段 | 道と広場の面の上に物が無い（D）・発光が周りを照らさない（E）| |
-| 12 | #35 | CC_WALL_POST_01 | 腰壁の折れ目 28 か所（今は WAISTWALL_02 を長さ 0.80 に詰めている）| |
-| 13 | #40〜#43・#25・#26 ほか優先 B | ハローの橋脚の組・崖・アーチ・変種 | 今ある資産で組めている（PIER_02 + 03・CLIFF_01〜03）= 後 |
+| ✅ 受領 | #44 | CC_MESA_01 | 🔴 **近い台地**（盤面の中心から 1,500m の内 = 20 か所・手作りの多面体が近くで見える・R = 全部の批評役が影響 4〜5）| 4 種を回す（§4b）|
+| ✅ 受領 | #57 | CC_MESA_03 | 同（幅の広い卓状）| 組み込み済み（§1c・§4b）|
+| ✅ 受領 | #58 | CC_MESA_04 | 同（2 段の台地）| 組み込み済み |
+| **1** | #45 | CC_MESA_02 | 🔴 **次に頼む物**。背の高い岩塔 = 台地の脇に添える + 背の高い台地（M0・M2 = 高さ ÷ 幅 0.70）に当てられる資産が今は MESA_01 だけ = 隣どうしで同じ資産が 4 か所残っている（§4b）| |
+| 2 | #46・#47 | CC_SPIRE_ROCK_01 / 02 | 同（尖った岩 = 台地の裾と霧の中）| |
+| 3 | #9〜#12 | CC_CAUSEWAY_PIER_M01 / M02 / N01 / N02 | 道の橋脚 159 本（P =「等間隔に並ぶ無地に近い直方体」・今は石積みの目地の材だけ）| |
+| ✅ 受領 | #30〜#32 | CC_WALL_FLUSH_01〜03 | 遮蔽 18 基が 1 種（10B）だけ = 反復（N）| 01・03 を組み込み済み（10B と混ぜる）/ 02 は遮蔽の物差しの外 = 棚に置くだけ（§1c）|
+| 4 | #55 | CC_CRYSTAL_BED_01 / 02 | 霧の中の結晶の群れの下の無地の箱（P・G）| |
+| 5 | #54・#56 | CC_BASE_PLINTH_01・CC_CORE_DAIS_01 | 拠点とコアの台が無地の円盤（P）| |
+| 6 | #27・#28 | CC_ISLAND_ROOT_01 / 02 | 盤面の下側に岩の造りが無い（G）。🔴 霧の上面が −8.1m に上がった = 見えるのは床から 8m 下まで |
+| 7 | #48〜#52 | 灯の柱・瓦礫・段 | 道と広場の面の上に物が無い（D）・発光が周りを照らさない（E）| |
+| 8 | #35 | CC_WALL_POST_01 | 腰壁の折れ目 28 か所（今は WAISTWALL_02 を長さ 0.80 に詰めている）| |
+| 9 | #40〜#43・#25・#26 ほか優先 B | ハローの橋脚の組・崖・アーチ・変種 | 今ある資産で組めている（PIER_02 + 03・CLIFF_01〜03）= 後 |
+
+🔴 **増築（サブ拠点の中州 2・可動橋 2 = docs/83）の部品は §2-E**。Ric の判定（docs/83 の D1〜D12）の前には生成しない（置き方と橋の形で個数と部品が変わる）。
+
+🔴 **資産の予算の線（Ric 2026-11-15 = REPORT_LC_0 §7 を採用）**: 盤面 1 つの資産の合計で GPU 1.0ms まで・1 種を足すたびに統制ランで前後を測り +0.14ms を超えたら名指し・1 個 ≤ 30,000 枚・Nanite・影を落とす灯は増やさない。今 = 1,841 個で 0.28〜0.37ms（REPORT_LC_1 §2）。
 
 🔴 **遠景の山は発注しない**（Ric 2026-11-13・docs/78 §5b の例外）: 中心から 1,500m より遠い山塊（R1 = 1,600〜2,200m・R2 = 2,800〜3,600m・R3 = 5,000〜6,500m）は手続き生成のまま
 （遠いので違和感が無く、形のばらつきが効いている。資産にすると使い回し感が出る）。境の決め方 = §4b。
@@ -99,6 +103,22 @@ L-B 段 2 で今ある資産を組んだ後（REPORT_LB_2）の批評（記憶�
 
 - 惜しい 2 体: COVER_BOX_10A = 遮蔽 6m で厚みの倍率 1.36（上限 1.35 を 0.01 超え・ずれは −5.3 / +5.6 = 内）/ COVER_BOX_06A = 遮蔽 10m でずれ −11.0（1.0cm 超え）。🔴 上限を動かして通すことはしない（数のまま）。
 - 当たりの無い 3 体（物差しの外）: **CC_BEAM_03** = 足の無い梁・道の桁の側面の帯（一様 × 12.77 = 12.5 × 3.0 × 3.95m）✅ / **CC_AQUEDUCT_PIER_02 + 03** = 2 段の橋脚（下 02 = 4.2 × 4.2 × 10.5m・上 03 = 3.3 × 3.0 × 13.5m・縦 × 1.18）✅（#40〜#43 が来るまで）。tris = 02 7,758・03 7,537・BEAM_03 27,670。
+
+### 1c. 🔴 受け取った 6 体（2026-11-15）= 測った数と使い方（組み込み = L-C 段 C・REPORT_LC_1 §2）
+
+| 鍵 | 元の三角形 | 箱の比（長 : 短 : 高）| 物差し（機体の帯のずれ p5 / p95 cm）| 使い方 |
+|---|---:|---|---|---|
+| CC_MESA_01 | 29,998 | 0.98 : 0.89 : 0.66（幅 ÷ 高さ 1.41）| 当たり無し（物差しの外）| 近い台地 8 か所（M0・M2 = 背の高い台地）|
+| CC_MESA_03 | 29,946 | 0.98 : 0.63 : 0.46（1.75）| 同 | 近い台地 8 か所（M3・M4）|
+| CC_MESA_04 | 15,217 | 0.98 : 0.86 : 0.49（1.86）| 同 | 近い台地 4 か所（M1）|
+| CC_WALL_FLUSH_01 | 7,578 | 長 ÷ 高 2.01・厚 ÷ 高 1.07 | 遮蔽 10m = 3 個 × 0.94・厚み × 1.15・−2.8 / +4.0 ✅ / 遮蔽 6m = 2 個 × 0.85 ✅ / 胸壁・腰壁 ✅ | 遮蔽 5 基（14 個）|
+| CC_WALL_FLUSH_02 | 7,050 | 2.92・0.67 | 🔴 遮蔽 = 厚みの倍率 1.80（上限 1.35）・ずれ +19.7 ✗ / 胸壁 = 長さの倍率 1.36・+10.9 ✗ / 腰壁 −2.1 / +7.2 ✅ | 使っていない（腰壁は Ric の 2 体の裁定 = 01 + PARAPET_01）= 棚に置くだけ |
+| CC_WALL_FLUSH_03 | 6,741 | 1.13・0.96 | 遮蔽 10m = 5 個 × 0.99・厚み × 1.20・−2.4 / +3.7 ✅ / 6m = 3 個 × 1.00 ✅ / 胸壁・腰壁 ✅ | 遮蔽 7 基（29 個）|
+
+- 物差しの表 = `tools/look/lc1/face_fit_new.txt`（対照 = CC_COVER_BOX_10B −5.8 / +8.0）。置いた後の盤面の座標での測り直し = 遮蔽 18 基とも外れ 0（p5 の最小 −5.8・p95 の最大 +8.7cm）。
+- 遮蔽の混ぜ方（`cc_stage2.COVER_MIX`）= 青と赤の鏡映の対（y → −y）は同じ資産・東と西は変える。10B 6 基 / FLUSH_01 5 基 / FLUSH_03 7 基。当たりの箱と射線は前のまま（見えだけ）。切る = `xgear.LB 16383`。
+- 台地の割り当ての表 = `tools/look/lc1/mesa_table.txt`。切る = `xgear.LB 24575`（手続きの多面体へ戻る）。
+- 6 体とも Tripo の材 1・画像 3（色・粗さと金属・法線）・発光なし。台帳（`data/binary_ledger.json`）へ登録した。
 
 ## 2. 🔴 新しい発注（Ric が生成して置く → L-B 段 2 で組み込む）
 
@@ -718,6 +738,102 @@ crisp chiselled edges, not rounded, not melted, not clay-like;
 single object, game asset, PBR, no baked shadows
 ```
 
+### 2-E. 🔴 増築（サブ拠点の中州 2・サードストレートブリッジ 2 = docs/83）の発注の案 — **Ric の判定の前に生成しない**
+
+- 設計 = `docs/83_CC_Extension_Design.md`（段 0・建てていない）。下の個数は既定案（置き方 R・1 枚の葉 169.6 m・降り方 = 落とし口 + 鎖の筒）の物 = D1・D5・D6 の判定で変わる。
+- 🔴 可動橋は**動く部品に分ける**（Ric 2026-11-15）: 葉（動く）= 桁の節 E8 + 床板・軌条（手続き）/ 軸のまわり（動く）= 天秤の腕 E5・釣り合い重り E6・鎖 E7 / 動かない物 = 軸の塔 E4・巻き上げ機の小屋 E9・受け台 E10・車止め E11・カート E12。1 部品 = 最長 ÷ 最短 ≤ 4。
+- 床板・軌条・光の線・鎖の筒の輪は手続き生成（平たい・細い物は出ない = §0 の 6）。発光と金属は頼まない（§0 の 4）= 黒い鉄に見せる所は UE の材で付ける。
+
+| 番号（仮）| ファイル | 役 | 寸法の目安 m | 個数 | 触れるか |
+|---|---|---|---|---:|---|
+| E1 | （発注済み #27・#28）CC_ISLAND_ROOT_01 / 02 | 中州の岩の台（床の下・雲から立つ）| 40 × 40 × 36 を 1.3 倍 | 2 | 無し |
+| E2 | CC_RELIC_PLINTH_01 | レリックの台座（八角の段の台）| 6 × 6 × 2.4（下 1.2 m は床に沈める）| 2 | 触れる = 側面は 1 枚の面 |
+| E3 | CC_ISLE_GATEPOST_01 | 入口の橋の門柱（外環の縁・2 本 1 組）| 2 × 2 × 6 | 4 | 無し（腰壁の外）|
+| E4 | CC_TB_TOWER_01 | 軸の塔（2 段に積む）| 5 × 5 × 13 | 8 | 触れる = 4 面とも 1 枚の面・張り出し無し |
+| E5 | CC_TB_LIFTBEAM_01 | 天秤の腕の節（3 節つなぐ）| 10 × 2.5 × 2.5 | 12 | 無し |
+| E6 | CC_TB_COUNTERWEIGHT_01 | 釣り合い重り（石の塊を枠で吊る）| 4.5 × 4.5 × 6 | 4 | 無し |
+| E7 | CC_TB_CHAIN_01 | 鎖の節（大きな輪 4 つ・つないで使う）| 1.2 × 1.2 × 4.8 | 208 | 無し（筒の当たりは手続きの面）|
+| E8 | CC_TB_RIB_01 | 桁の節（床板の下の肋・5 m ごと）| 10 × 5 × 2.5 | 68 | 無し |
+| E9 | CC_TB_WINCH_01 | 巻き上げ機の小屋（石の小屋 + 大きな巻き胴）| 8 × 6 × 6 | 2 | 無し（走れる面の外）|
+| E10 | CC_TB_SADDLE_01 | 受け台（水道橋の上の石の枕）| 10 × 4 × 2.5 | 2 | 無し |
+| E11 | CC_TB_BUFFER_01 | 車止め（採取台の先・低い石の塊）| 6 × 2 × 1.6 を 3 つ並べる | 6 | 触れる = 胴と同じ面 |
+| E12 | CC_TB_CART_01 | 運搬カート（結晶の塊を積んだ石と木の箱車）| 4 × 2.2 × 2.2 | 8 | 無し（飾り・走れる面の外）|
+
+- 回して使う今の棚: 腰壁（CC_WAISTWALL・CC_PARAPET）・遮蔽（CC_COVER_BOX・CC_WALL_FLUSH）・道の橋脚（#9〜#12）・橋脚の組（#40〜#43 = 受けの塔）。RELIC_01 は今ある資産（特例の内）。
+- 🔴 鉄の言葉について: docs/81 §0 の 4（金属の帯は出ない）に従い、文には金属を書かない。黒い鉄に見せたい所（鎖・軌条・桁の縁）は UE の材（今の GUNMETAL の類）で付ける。
+
+英文プロンプトの下書き（そのまま貼れる形・共通の言葉は docs/81 と同じ）:
+
+```text
+E2 CC_RELIC_PLINTH_01
+Low octagonal stone plinth for a floating relic: three shallow octagonal steps narrowing upward to a flat top, about two and a half times wider than tall;
+every vertical face is a single flat plane, no overhang, no ledge beyond the steps; a shallow carved ring groove on the top face;
+pale grey-violet stone (light lavender-grey, not dark);
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
+no metal, no glowing parts; single object, game asset, PBR, no baked shadows
+```
+
+```text
+E4 CC_TB_TOWER_01
+Square stone tower segment of an ancient mining drawbridge, about two and a half times taller than wide, built of large ashlar blocks, exactly six courses tall;
+all four vertical faces are single flat planes from bottom to top, no overhang, no plinth, no cornice; flat top and flat bottom so that two segments can be stacked;
+one face has a tall narrow recessed slot for a chain, carved inward only;
+pale grey-violet stone (light lavender-grey, not dark), weathered;
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
+no metal, no glowing parts; single object, game asset, PBR, no baked shadows
+```
+
+```text
+E5 CC_TB_LIFTBEAM_01
+Segment of a massive lifting beam for a counterweight drawbridge: a thick squared timber-like stone-and-wood beam four times longer than thick, with heavy carved collars at both ends for joining;
+straight, not bent; pale grey-violet stone collars and dark weathered wood body;
+crisp sharp edges and flat planar faces, not rounded, not melted, not clay-like;
+no glowing parts; single object, game asset, PBR, no baked shadows
+```
+
+```text
+E6 CC_TB_COUNTERWEIGHT_01
+Counterweight of an ancient drawbridge: a huge roughly cut stone block held in a cage of thick squared bars, slightly taller than wide, a large ring on top for hanging;
+pale grey-violet stone (light lavender-grey, not dark), chipped corners, dark bars;
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
+no glowing parts; single object, game asset, PBR, no baked shadows
+```
+
+```text
+E7 CC_TB_CHAIN_01
+Short length of a giant chain: exactly four very thick oval links in a straight vertical line, each link as thick as a tree trunk, four times taller than wide overall;
+dark weathered iron-like stone look, heavy and blunt, no thin parts;
+crisp edges, not melted, not clay-like;
+no glowing parts; single object, game asset, PBR, no baked shadows
+```
+
+```text
+E8 CC_TB_RIB_01
+Underside rib module of a stone bridge deck: two deep parallel girders joined by three cross ribs, forming an open frame twice as wide as long and one quarter as deep as wide; flat top so that a deck can sit on it;
+pale grey-violet stone (light lavender-grey, not dark) with darker weathered undersides;
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
+no metal, no glowing parts; single object, game asset, PBR, no baked shadows
+```
+
+```text
+E9 CC_TB_WINCH_01
+Small stone winch house of an ancient mining site: a squat rectangular hut with one open side showing a huge horizontal winding drum wrapped with thick chain, a low pitched stone roof;
+slightly longer than tall;
+pale grey-violet stone (light lavender-grey, not dark), dark drum;
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
+no glowing parts; single object, game asset, PBR, no baked shadows
+```
+
+```text
+E12 CC_TB_CART_01
+Ancient ore cart for hauling crystal: a deep open box on four solid stone wheels, loaded with rough broken crystal chunks, about twice as long as wide and as tall as wide;
+pale grey-violet stone and dark weathered wood, the crystal chunks are dull pale violet and do not glow;
+crisp sharp edges, not rounded, not melted, not clay-like;
+no glowing parts; single object, game asset, PBR, no baked shadows
+```
+
+（E3・E10・E11 は「2 × 2 × 6 の門柱」「10 × 4 × 2.5 の石の枕」「6 × 2 × 1.6 の低い石の塊」= docs/81 #30〜#36・#40〜#43 の文の型をそのまま使える。）
+
 ### 2a. 発注しない物（残す物と理由）
 
 | 物 | どうするか | 理由 |
@@ -754,6 +870,15 @@ tools/look/lb0/intake0*.py          ← 置かれた 11 体の数（発注どお
   1 面の幅 40〜85m が、画面（1600 × 900・画角 80°）で **30〜150 画素の無地の平面**として写る = 手作りの多面体と読める（参照 `concept/ref/CORE_CONQUEST/lb2_near_mesa.png`）。霧の濃さは 3〜5 割で、面の向きの差がそのまま見える。
 - 遠い側 = 山塊 R1（1,600〜2,200m）・R2（2,800〜3,600m）・R3（5,000〜6,500m）。1 面は 20 画素以下・霧が 5〜8 割 = 輪郭だけが残る → **手続き生成のまま**（発注しない）。
 - 🔴 近い側に掛けていた「岩の層」の材（L-B 段 2 のビット 1024）は外した（批評 =「横縞の切り株」「走査線」）。資産が来るまで近い台地は無地の多面体のまま。
+
+**🔴 v4（2026-11-15）= 組み込んで直した決まり**（下の 1〜6 は v3 の案・実際の規則は `cc_stage2.py` の台地の節 = 単一真実源）:
+- 置いた資産 = MESA_01 × 8（M0・M2）・MESA_03 × 8（M3・M4）・MESA_04 × 4（M1）。向き 5 通り・一様の倍率 110〜410。表 = `tools/look/lc1/mesa_table.txt`。
+- **設計の頂を先に守る**（1 回目 = 比の近い 2 つから選ぶだけの規則は、背の低い資産を背の高い台地へ当て、頂が 15〜18m 低い台地が 7 か所出た = いちばん近い台地が霧に沈んだ）。
+  規則 = ① 倍率を「幅で決めた値 × 1.12」まで広げても頂に 3m 以上届かない資産は候補から外す ② 環（方位の順の 20 か所）の全体で「比の差 + 隣が同じ資産 10 点」を最小にする ③ 倍率 = 設計の半径 ±8%、頂に届かなければ届くまで（上限 × 1.12）。結果 = 頂の差 −1.2〜0.0m。
+- 🔴 隣（方位の順）で同じ資産が 4 か所残る（M0 どうし・M2 どうし = 背の高い台地に届く資産が MESA_01 だけ）。向きは必ず変えてある（同じ向き 0）。**MESA_02（#45）が来れば替えられる。**
+- 材 = 表の色相（類 RIDGE1）× テクスチャの輝度・輝度の振れ × 0.5（`cc_stage2.MESA_TEX_CONTRAST`）。軸ごとの倍率のままだと暗く青いテクスチャ（MESA_04 の平均 0.07, 0.08, 0.19）の横縞が濃い青の帯に出た（框 xrc・vA）。影は落とさない（前の手続きの台地と同じ）。
+- 類 RIDGE1（遠い山塊 R1 + 手続きの台地）は 1 バイトも変えていない。資産を出す間は RIDGE1 を隠し、RIDGE1F（山塊 R1 だけ = RIDGE1 から台地の三角形 1,000 枚を除いた写し）を出す（`xgear.LB` のビット 8192）。
+- 岩塔・尖岩（下の 5）と滝の置き直し（下の 6）はまだ = #45〜#47 待ち。
 
 **回し方（20 か所を使い回しに見せない・`tools/c2n/kit/cc_stage2.py` に足す規則）**
 1. 置く資産 = 台地 3 種（MESA_01・03・04）。設計の台地の幅 ÷ 高さ（雲海の上の高さで 1.5〜2.1）に近い資産を 2 つ候補にし、**隣り合う台地（方位の順）で同じ資産を続けない**。

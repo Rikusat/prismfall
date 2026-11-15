@@ -38,6 +38,8 @@
 #include "XGearF1GameMode.h"
 #include "XGearLookLA.h"
 #include "XGearLookLB.h"
+#include "XGearLookLC.h"
+#include "XGearGTProbe.h"
 #include "XGearLunaMater.h"
 #include "XGearMob.h"
 #include "XGearPawn.h"
@@ -579,6 +581,7 @@ const TCHAR* XGearLook::LightClassName(int32 C)
 
 void XGearLook::TickWorld(UWorld* W, float Dt)
 {
+	XGEAR_GT_SCOPE("Look.TickWorld");
 	if (!W) { return; }
 	const double Now = FPlatformTime::Seconds();
 	if (Now >= GSpecNextT)
@@ -616,6 +619,7 @@ void XGearLook::TickWorld(UWorld* W, float Dt)
 	}
 	XGearLookLA::TickWorld(W, Dt);   // 🔴 L-A（docs/80）: 世代・読み戻しの行
 	XGearLookLB::TickWorld(W);       // 🔴 L-B 段 3 の前半: PRISMFALL の走路の材の値・交互の撮影
+	XGearLookLC::TickWorld(W);       // 🔴 L-C 段 C: TSR の質 2・モーションブラー無し（全モード・xgear.LC）
 }
 
 bool XGearLook::WantsCameraPP()
@@ -1019,6 +1023,7 @@ namespace
 
 void XGearLook::TickProbe(AXGearF1GameMode* GM, float Dt)
 {
+	XGEAR_GT_SCOPE("Look.TickProbe");
 	if (GXGearLookProbe <= 0.f || !GM) { return; }
 	UWorld* W = GM->GetWorld();
 	if (!W) { return; }

@@ -1,4 +1,5 @@
 #include "XGearShowcaseActor.h"
+#include "XGearGTProbe.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -122,6 +123,7 @@ void AXGearShowcaseActor::TakeVSDamage(float HpAmount)
 
 void AXGearShowcaseActor::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("ShowcaseActor.Tick");
 	Super::Tick(DeltaSeconds);
 
 	if (RespawnTimer > 0.f)

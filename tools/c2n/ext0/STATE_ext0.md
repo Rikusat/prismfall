@@ -1,0 +1,23 @@
+# STATE_ext0 - design role progress log (append only)
+
+- [1] start. read brief_designer_ext0.md (all), docs/78 5b/5c/4.7-4.11/1, docs/71 5, design_c2nc.py (all), c2nb_route.py (all), c2n_kit.py (Board API), run.py.
+- [1] facts found:
+  - run.py writes only under the <out> arg. OK to pass the work dir.
+  - design_c2nc.make(routes=True) calls RT.save_cache -> tools/c2n/designer/c2nb_routes_cache.json (tracked file). MUST redirect RT.CACHE to the work dir before make().
+  - ref images = UE/Blender frame "v3" 1600x900 with a 52px label bar drawn over the top (la_export.label). camera v3 = loc (-180,-390,150) pitch -15 yaw 65.2 hfov 75 (design_c2nc.make free_cam "v3" = data/look/la_export.json frame_label).
+  - work dir = %TEMP%/claude/dc90ace8c32ba409/9275d9ef-.../scratchpad/lc1/ext0/
+- [2] 01:20 written + run OK: ext0_refmap.py (ref marks -> board coords), design_ext0.py (Board overlay; plans R/MW/ME; bridge up/down), ext0_calc.py (all numbers -> ext0_numbers.txt, ext0_params.json; ~80 s).
+  - finding: reference islands + bridges = 180deg rotation (not mirror). routes fair 0.00%, light NOT fair (upright SW leaf shadow hits blue side only; lowered SW bridge shades the south half of the arena +19pt).
+  - default island pos moved to r162 / 321deg (inside reading scatter) so no existing crystal touches the deck. entry root 307deg.
+  - NOTE: implementer is editing kit/export_ue.py, cc_slots.py, C++ and data/cc_halo_b.build.json concurrently (mtime 00:56-01:04). not mine. I only write under tools/c2n/ext0, work dir, assets/preview/CC/EXT0_*.
+  - RT.CACHE is redirected to the work dir in design_ext0.py (c2nb_routes_cache.json untouched by me).
+- [3] next: figures (PIL: top view / island zoom / bridge side view), Blender frames via own runner (ext0_run.py), then design_ext0.md.
+- [4] 02:10 done: bent leaf (7.5deg main + 3.8deg tip, kink on the aqueduct saddle r78; tip z 19.0 = 3.7 m under ring B), leaf thick 1.6, relic center z 6.
+  - Blender frames rendered (work dir run_R_down / run_R_up), ext0_light_px.py -> ext0_light_px.txt, ext0_figs.py -> assets/preview/CC/EXT0_1..5 jpg.
+  - numbers final run = calc_run4 (ext0_numbers.txt / ext0_params.json).
+- [5] next: write design_ext0.md (questions 1-8 + list of points for Ric), final check (no existing file changed by me), handback.
+- [6] (clock note: the "02:10" in [4] was a guess, real time was about 01:30-01:45.) all deliverables written:
+  - design_ext0.md (draft, questions 1-8 + decision list D1-D12), ext0_numbers.txt, ext0_params.json, ext0_light_px.txt, 5 scripts, EXT0_1..5 jpg.
+  - final numbers run = work dir calc_run5.log (identical to ext0_numbers.txt).
+  - not done / unmeasured: nothing run in UE; mirror plans (MW/ME) have no Blender frames (top view + numbers only); audio; exact frame list for pixel baselines.
+  - if resuming: everything is reproducible with the 4 command lines at the end of design_ext0.md (EXT0_WORK = work dir).

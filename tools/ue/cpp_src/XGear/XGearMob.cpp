@@ -1,4 +1,5 @@
 #include "XGearMob.h"
+#include "XGearGTProbe.h"
 #include "XGearFunnel.h"
 #include "XGearData.h"   // 🔴 v132
 #include "XGearVisualProbe.h"   // 🔴 v132 §4.3 静止検査
@@ -795,6 +796,7 @@ void AXGearMob::KnockDownLevitation(AXGearPawn* By)
 
 void AXGearMob::UpdateLevitateFx()
 {
+	XGEAR_GT_SCOPE("Mob.UpdateLevitateFx");
 	// 網の自機色に光る = 誰の獲物かが空に見える（MobGlow を捕獲者色へ・強度は UpdateMobLights が管理）
 	if (MobGlow)
 	{
@@ -875,6 +877,7 @@ void AXGearMob::RigSetSpanOverride(float SpanM)
 
 void AXGearMob::DrawTelegraph(const FMobAttack& A, float Alpha) const
 {
+	XGEAR_GT_SCOPE("Mob.DrawTelegraph");
 	// 赤デカール表現（判定範囲そのもの / R-3）— 既存流儀の Debug 形状
 	const FVector Base(GetActorLocation().X, GetActorLocation().Y,
 	                   GroundZ(GetActorLocation().X, GetActorLocation().Y) + 12.f);
@@ -1247,6 +1250,7 @@ float AXGearMob::NearDimK() const
 
 void AXGearMob::UpdateMobLights()
 {
+	XGEAR_GT_SCOPE("Mob.UpdateMobLights");
 	// v33 §7 棚卸し: 光球是正（v32 タスク0）は実写 A/B のみで、ランタイムログが無く
 	// 「実装されているか」を冷ランで機械判定できなかった → 起動一度だけ実在を宣言する
 	static bool bLoggedOnce = false;
@@ -1716,6 +1720,7 @@ static FAutoConsoleVariableRef CVarXGearMobMotionLog(
 
 void AXGearMob::TickMobMotion(float Dt)
 {
+	XGEAR_GT_SCOPE("Mob.TickMobMotion");
 	using namespace XGearTuning;
 	USceneComponent* Vis = ActiveSkel ? (USceneComponent*)ActiveSkel : (USceneComponent*)Mesh;
 	if (!Vis || MobState == EMobState::Dead) { return; }
@@ -1838,6 +1843,7 @@ void AXGearMob::TickMobMotion(float Dt)
 
 void AXGearMob::TickPresence(float Dt)
 {
+	XGEAR_GT_SCOPE("Mob.TickPresence");
 	const float Span = GameplaySpanM();
 	if (Span < V62P::BigPeSpanThreshM || MobState == EMobState::Dead)
 	{
@@ -1894,6 +1900,7 @@ void AXGearMob::TickPresence(float Dt)
 //   glow_check（至近/中距離）の性質は変わらない（火花は「線」= 円盤ゲートの対象外）。
 void AXGearMob::TickKingDropAura(float Dt)
 {
+	XGEAR_GT_SCOPE("Mob.TickKingDropAura");
 	if (!bKingOrbReward || MobState == EMobState::Dead || IsLevitating())
 	{
 		return;
@@ -1925,6 +1932,7 @@ void AXGearMob::TickKingDropAura(float Dt)
 
 void AXGearMob::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("Mob.Tick");
 	// 🔴 v168 §2: 出現からの経過を数え、**既定の齢**で口からの距離を 1 回記録する。
 	if (EmergeAgeT >= 0.f && !bDistSampled)
 	{

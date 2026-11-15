@@ -1,5 +1,6 @@
 // XGearSemtex.cpp — v35 セムテックス（正典 = docs/35）
 #include "XGearSemtex.h"
+#include "XGearGTProbe.h"
 
 #include "Components/SpotLightComponent.h"   // v63 §2: 着地予兆の実ライト
 
@@ -117,6 +118,7 @@ AXGearSemtexPickup::AXGearSemtexPickup()
 
 void AXGearSemtexPickup::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("SemtexPickup.Tick");
 	Super::Tick(Dt);
 	T += Dt;
 	if (T < 0.2f && Body->GetStaticMesh() && !Body->GetStaticMesh()->GetName().Contains(TEXT("SEMTEX")))
@@ -288,6 +290,7 @@ void AXGearSemtexProj::Init(AXGearPawn* InThrower, const FVector& Dir2D, float R
 
 void AXGearSemtexProj::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("SemtexProj.Tick");
 	Super::Tick(Dt);
 	// v48 §1: 飛行中は回転（黒球+信管のメッシュが読める = 実体感）
 	if (!bLanded && Body)

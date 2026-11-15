@@ -1,0 +1,86 @@
+| | gt1a | gt1b | gt5a | gt5b | gt9c | gt9d | gt27a | gt27b |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 窓の本数（フレーム） | 6（18906） | 6（20498） | 6（19464） | 5（16237） | 6（11896） | 6（13165） | 6（11672） | 6（10651） |
+| 機体の数（リグの行） | — | — | — | — | — | — | 27 | 27 |
+| frame ms / 最低 fps | 9.81 / 73.6 | 8.95 / 84.4 | 9.47 / 82.6 | 9.39 / 94.5 | 15.55 / 55.4 | 13.83 / 63.4 | 15.57 / 56.3 | 17.29 / 47.4 |
+| GPU ms | 9.28 | 8.38 | 8.67 | 8.70 | 8.78 | 9.17 | 8.58 | 10.23 |
+| ゲームスレッド ms（窓の最小〜最大） | 4.75（2.64〜7.79） | 5.03（2.73〜8.62） | 5.98（3.68〜9.72） | 6.09（3.84〜9.25） | 15.05（11.77〜18.04） | 13.27（9.52〜15.77） | 15.45（13.58〜17.75） | 16.87（14.00〜21.03） |
+| 口の中 ms | 3.20 | 3.45 | 4.21 | 4.19 | 13.07 | 11.32 | 12.56 | 13.94 |
+| 口の外 ms（エンジンの処理ほか） | 1.55 | 1.58 | 1.78 | 1.90 | 1.98 | 1.96 | 2.90 | 2.93 |
+
+口ごと（1 フレームあたりの ms = 自分の中だけ ｜ 呼ばれた回数 / フレーム）— 最後のランの大きい順・上位 22
+| 口 | gt1a | gt1b | gt5a | gt5b | gt9c | gt9d | gt27a | gt27b |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Move.Legacy.SafeMove | — | — | 0.146 ｜ 4.0 | 0.329 ｜ 4.0 | 8.729 ｜ 8.0 | 6.356 ｜ 8.0 | 4.307 ｜ 26.0 | 6.133 ｜ 26.0 |
+| BotBrain.TickAgentInner | — | — | 0.173 ｜ 4.0 | 0.174 ｜ 4.0 | 0.353 ｜ 8.0 | 0.338 ｜ 8.0 | 1.530 ｜ 26.0 | 1.253 ｜ 26.0 |
+| F1GameMode.TickNests.MoveLight | 1.939 ｜ 1.9 | 2.185 ｜ 1.9 | 2.004 ｜ 1.8 | 1.348 ｜ 1.6 | 1.004 ｜ 1.8 | 1.280 ｜ 1.9 | 1.208 ｜ 1.9 | 0.973 ｜ 1.8 |
+| ShotProj.Tick | — | — | 0.011 ｜ 0.1 | 0.046 ｜ 0.6 | 0.301 ｜ 4.0 | 0.218 ｜ 3.1 | 0.932 ｜ 9.5 | 0.700 ｜ 7.4 |
+| Move.Legacy.Slide | — | — | 0.017 ｜ 0.3 | 0.208 ｜ 0.2 | 0.277 ｜ 0.9 | 0.817 ｜ 0.9 | 0.256 ｜ 5.3 | 0.506 ｜ 5.8 |
+| Pawn.UpdateFacing | — | — | 0.070 ｜ 3.9 | 0.077 ｜ 3.9 | 0.125 ｜ 7.8 | 0.128 ｜ 7.8 | 0.480 ｜ 25.6 | 0.465 ｜ 25.7 |
+| Pawn.TickLATrail | 0.026 ｜ 1.0 | 0.025 ｜ 1.0 | 0.096 ｜ 5.0 | 0.098 ｜ 5.0 | 0.151 ｜ 9.0 | 0.148 ｜ 9.0 | 0.426 ｜ 27.0 | 0.425 ｜ 27.0 |
+| ShardBurst.Tick | 0.003 ｜ 0.1 | 0.007 ｜ 0.3 | 0.132 ｜ 5.4 | 0.139 ｜ 5.7 | 0.260 ｜ 14.4 | 0.221 ｜ 11.4 | 0.383 ｜ 23.0 | 0.387 ｜ 22.0 |
+| BotBrain.TickHuntTelemetry | — | — | 0.033 ｜ 4.0 | 0.034 ｜ 4.0 | 0.078 ｜ 8.0 | 0.073 ｜ 8.0 | 0.354 ｜ 26.0 | 0.382 ｜ 26.0 |
+| Move.GroundZSloped | 0.014 ｜ 1.0 | 0.014 ｜ 1.0 | 0.049 ｜ 5.0 | 0.055 ｜ 5.0 | 0.093 ｜ 9.0 | 0.093 ｜ 9.0 | 0.239 ｜ 27.0 | 0.256 ｜ 27.0 |
+| CaptureNet.Tick | — | — | 0.028 ｜ 0.6 | 0.027 ｜ 0.5 | 0.063 ｜ 1.0 | 0.048 ｜ 0.8 | 0.208 ｜ 3.0 | 0.247 ｜ 3.4 |
+| Mob.Tick | 0.256 ｜ 25.6 | 0.247 ｜ 25.5 | 0.247 ｜ 25.6 | 0.251 ｜ 28.4 | 0.234 ｜ 26.2 | 0.244 ｜ 26.3 | 0.245 ｜ 25.2 | 0.226 ｜ 26.2 |
+| Pawn.Tick | 0.062 ｜ 1.0 | 0.062 ｜ 1.0 | 0.088 ｜ 5.0 | 0.092 ｜ 5.0 | 0.117 ｜ 9.0 | 0.107 ｜ 9.0 | 0.224 ｜ 27.0 | 0.210 ｜ 27.0 |
+| Pawn.UpdateVisualSpin | 0.007 ｜ 1.0 | 0.007 ｜ 1.0 | 0.028 ｜ 5.0 | 0.028 ｜ 5.0 | 0.055 ｜ 9.0 | 0.053 ｜ 9.0 | 0.161 ｜ 27.0 | 0.165 ｜ 27.0 |
+| (表に出なかった残りの口) | 0.019 ｜ 0.0 | 0.022 ｜ 0.0 | 0.082 ｜ 0.0 | 0.078 ｜ 0.0 | 0.099 ｜ 0.0 | 0.100 ｜ 0.0 | 0.150 ｜ 0.0 | 0.151 ｜ 0.0 |
+| F1GameMode.TickPressure | 0.016 ｜ 1.0 | 0.016 ｜ 1.0 | 0.037 ｜ 1.0 | 0.045 ｜ 1.0 | 0.050 ｜ 1.0 | 0.057 ｜ 1.0 | 0.123 ｜ 1.0 | 0.142 ｜ 1.0 |
+| Warden.Tick | 0.160 ｜ 3.0 | 0.163 ｜ 3.0 | 0.158 ｜ 3.0 | 0.164 ｜ 3.0 | 0.132 ｜ 3.0 | 0.150 ｜ 3.0 | 0.125 ｜ 3.0 | 0.133 ｜ 3.0 |
+| Orb.Tick | — | — | 0.054 ｜ 6.0 | 0.036 ｜ 3.4 | 0.067 ｜ 6.2 | 0.095 ｜ 8.1 | 0.109 ｜ 4.9 | 0.119 ｜ 7.5 |
+| KingLid.Tick | 0.109 ｜ 0.9 | 0.109 ｜ 0.9 | 0.114 ｜ 0.9 | 0.119 ｜ 0.9 | 0.104 ｜ 0.9 | 0.107 ｜ 0.9 | 0.117 ｜ 0.9 | 0.114 ｜ 0.9 |
+| HUD.DrawHUD | 0.063 ｜ 1.0 | 0.065 ｜ 1.0 | 0.071 ｜ 1.0 | 0.074 ｜ 1.0 | 0.076 ｜ 1.0 | 0.076 ｜ 1.0 | 0.099 ｜ 1.0 | 0.095 ｜ 1.0 |
+| HUD.DrawSessionBar | 0.056 ｜ 1.0 | 0.057 ｜ 1.0 | 0.060 ｜ 1.0 | 0.064 ｜ 1.0 | 0.064 ｜ 1.0 | 0.064 ｜ 1.0 | 0.084 ｜ 1.0 | 0.078 ｜ 1.0 |
+| Tendril.Tick | 0.031 ｜ 4.5 | 0.034 ｜ 4.9 | 0.044 ｜ 5.1 | 0.033 ｜ 3.6 | 0.052 ｜ 4.3 | 0.048 ｜ 4.8 | 0.100 ｜ 4.9 | 0.077 ｜ 4.6 |
+| （残り 43 口の和）| 0.437 | 0.439 | 0.468 | 0.669 | 0.586 | 0.492 | 0.698 | 0.705 |
+
+類ごと（口の名前の「.」の前でまとめた・1 フレームあたりの ms = 自分の中だけの和）
+| 類 | gt1a | gt1b | gt5a | gt5b | gt9c | gt9d | gt27a | gt27b |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Move | 0.062 | 0.066 | 0.247 | 0.788 | 9.194 | 7.301 | 4.845 | 6.930 |
+| BotBrain | 0.000 | 0.000 | 0.207 | 0.208 | 0.430 | 0.411 | 1.884 | 1.635 |
+| Pawn | 0.110 | 0.109 | 0.292 | 0.307 | 0.461 | 0.446 | 1.309 | 1.285 |
+| F1GameMode | 2.063 | 2.309 | 2.159 | 1.500 | 1.186 | 1.468 | 1.487 | 1.270 |
+| ShotProj | 0.000 | 0.000 | 0.011 | 0.046 | 0.301 | 0.218 | 0.932 | 0.700 |
+| ShardBurst | 0.003 | 0.007 | 0.132 | 0.139 | 0.260 | 0.221 | 0.383 | 0.387 |
+| Mob | 0.366 | 0.355 | 0.344 | 0.354 | 0.322 | 0.336 | 0.333 | 0.303 |
+| CaptureNet | 0.000 | 0.000 | 0.032 | 0.036 | 0.067 | 0.055 | 0.241 | 0.296 |
+| HUD | 0.137 | 0.141 | 0.148 | 0.155 | 0.156 | 0.157 | 0.194 | 0.186 |
+| (表に出なかった残りの口) | 0.019 | 0.022 | 0.082 | 0.078 | 0.099 | 0.100 | 0.150 | 0.151 |
+| Warden | 0.175 | 0.175 | 0.167 | 0.174 | 0.133 | 0.157 | 0.129 | 0.140 |
+| Orb | 0.000 | 0.000 | 0.054 | 0.036 | 0.067 | 0.095 | 0.109 | 0.119 |
+| KingLid | 0.109 | 0.109 | 0.114 | 0.119 | 0.104 | 0.107 | 0.117 | 0.114 |
+| Tendril | 0.031 | 0.034 | 0.044 | 0.033 | 0.052 | 0.048 | 0.100 | 0.077 |
+| MovementComponent | 0.021 | 0.021 | 0.026 | 0.091 | 0.060 | 0.028 | 0.058 | 0.062 |
+| TurfBall | 0.000 | 0.000 | 0.014 | 0.012 | 0.025 | 0.023 | 0.069 | 0.058 |
+| SpringArm | 0.018 | 0.019 | 0.024 | 0.026 | 0.027 | 0.027 | 0.056 | 0.054 |
+| SemtexPickup | 0.041 | 0.041 | 0.047 | 0.038 | 0.055 | 0.052 | 0.051 | 0.044 |
+| Look | 0.010 | 0.009 | 0.014 | 0.013 | 0.022 | 0.021 | 0.034 | 0.038 |
+| Killstreak | 0.000 | 0.000 | 0.013 | 0.008 | 0.011 | 0.013 | 0.018 | 0.035 |
+| CaptureDrone | 0.000 | 0.000 | 0.015 | 0.016 | 0.017 | 0.018 | 0.023 | 0.031 |
+| TrailComponent | 0.002 | 0.002 | 0.000 | 0.000 | 0.005 | 0.004 | 0.025 | 0.026 |
+| Relic | 0.014 | 0.015 | 0.017 | 0.005 | 0.010 | 0.004 | 0.009 | 0.000 |
+| LunaMater | 0.007 | 0.007 | 0.004 | 0.005 | 0.003 | 0.003 | 0.000 | 0.000 |
+| Perf | 0.005 | 0.005 | 0.001 | 0.001 | 0.000 | 0.001 | 0.000 | 0.000 |
+| GameMode | 0.003 | 0.003 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| KingOrb | 0.002 | 0.002 | 0.002 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| Crownbearer | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+
+文脈（窓の終わりのアクタの数・上位の類）
+  gt1a t=180: アクタ 649 ｜ StaticMeshActor 486・TargetPoint 105・PointLight 12・XGearTendril 10・XGearKingOrb 3・XGearSemtexPickup 3・XGearWarden 3・DirectionalLight 1
+  gt1a t=210: アクタ 657 ｜ StaticMeshActor 486・TargetPoint 105・XGearTendril 12・PointLight 12・XGearMob 6・XGearKingOrb 3・XGearSemtexPickup 3・XGearWarden 3
+  gt1b t=181: アクタ 652 ｜ StaticMeshActor 486・TargetPoint 105・XGearTendril 13・PointLight 12・XGearWarden 3・XGearKingOrb 3・XGearSemtexPickup 3・GameplayDebuggerPlayerManager 1
+  gt1b t=211: アクタ 659 ｜ StaticMeshActor 486・TargetPoint 105・XGearTendril 12・PointLight 12・XGearMob 6・XGearKingOrb 3・XGearSemtexPickup 3・XGearWarden 3
+  gt5a t=181: アクタ 687 ｜ StaticMeshActor 486・TargetPoint 105・PointLight 12・XGearOrb 11・XGearTendril 10・XGearShardBurst 7・XGearMob 7・XGearPawn 5
+  gt5a t=211: アクタ 721 ｜ StaticMeshActor 486・TargetPoint 105・XGearOrb 32・XGearMob 16・XGearTendril 15・PointLight 12・XGearShardBurst 8・XGearCaptureDrone 6
+  gt5b t=157: アクタ 683 ｜ StaticMeshActor 486・TargetPoint 105・XGearMob 32・PointLight 12・XGearTendril 9・XGearPawn 5・XGearWarden 3・XGearShardBurst 3
+  gt5b t=187: アクタ 682 ｜ StaticMeshActor 486・TargetPoint 105・PointLight 12・XGearTendril 10・XGearOrb 10・XGearMob 6・XGearShardBurst 5・XGearPawn 5
+  gt9c t=180: アクタ 707 ｜ StaticMeshActor 486・TargetPoint 105・XGearShardBurst 24・XGearShotProj 12・PointLight 12・XGearTendril 10・XGearMob 9・XGearPawn 9
+  gt9c t=210: アクタ 725 ｜ StaticMeshActor 494・TargetPoint 105・XGearMob 18・XGearOrb 16・XGearShardBurst 13・PointLight 12・XGearTendril 11・XGearPawn 9
+  gt9d t=180: アクタ 717 ｜ StaticMeshActor 486・TargetPoint 105・XGearOrb 16・XGearShardBurst 16・XGearTendril 12・PointLight 12・XGearMob 11・XGearPawn 9
+  gt9d t=210: アクタ 743 ｜ StaticMeshActor 486・TargetPoint 105・XGearShardBurst 26・XGearOrb 26・XGearMob 20・PointLight 13・XGearTendril 12・XGearPawn 9
+  gt27a t=181: アクタ 759 ｜ StaticMeshActor 486・TargetPoint 105・XGearShardBurst 27・XGearPawn 27・XGearShotProj 20・XGearOrb 20・PointLight 12・XGearTendril 10
+  gt27a t=211: アクタ 751 ｜ StaticMeshActor 486・TargetPoint 105・XGearPawn 27・XGearShardBurst 18・XGearOrb 16・XGearMob 15・XGearTendril 12・XGearCaptureNet 12
+  gt27b t=180: アクタ 727 ｜ StaticMeshActor 494・TargetPoint 105・XGearPawn 27・XGearShardBurst 18・PointLight 12・XGearTendril 10・XGearMob 8・XGearOrb 8
+  gt27b t=210: アクタ 794 ｜ StaticMeshActor 486・TargetPoint 105・XGearOrb 48・XGearPawn 27・XGearShardBurst 19・XGearMob 17・XGearTendril 16・XGearShotProj 14

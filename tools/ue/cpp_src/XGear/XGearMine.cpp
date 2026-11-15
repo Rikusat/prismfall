@@ -1,4 +1,5 @@
 #include "XGearMine.h"
+#include "XGearGTProbe.h"
 
 #include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
@@ -73,6 +74,7 @@ void AXGearMine::SetEnvLightDim(float K)
 
 void AXGearMine::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("Mine.Tick");
 	Super::Tick(DeltaSeconds);
 	if (RespawnTimer > 0.f)
 	{

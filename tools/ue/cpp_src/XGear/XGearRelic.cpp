@@ -1,5 +1,6 @@
 // XGearRelic.cpp — 🔴 v198 §1: RELIC 本体（docs/74 §2.1）
 #include "XGearRelic.h"
+#include "XGearGTProbe.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -136,6 +137,7 @@ void AXGearRelic::Vanish(const TCHAR* Why)
 
 void AXGearRelic::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("Relic.Tick");
 	Super::Tick(Dt);
 	PhaseT += Dt;
 	LifeT += Dt;

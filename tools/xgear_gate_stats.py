@@ -36,6 +36,13 @@ try:
             _TITLE2KIND[_m.group(2).lstrip("🔴 ")] = _kinds[_m.group(1)]
 except OSError:
     pass
+# 🔴 L-C 段 C: 本試合の最低 fps のゲート（別のコマンドのラン = tools/xgear_match_fps.py）の行の種別も、その道具から読む（ここに書き写さない）
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import xgear_match_fps as _MF
+    _TITLE2KIND.update(_MF.GATE_KINDS)
+except Exception:  # noqa: BLE001
+    pass
 # 最低 n は種別から導く（決定論的 1 / 間欠的 20 / 致命的 20）
 _NEED = {"決定論的": 1, "間欠的": 20, "致命的": 20}
 

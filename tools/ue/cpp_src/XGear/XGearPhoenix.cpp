@@ -1,5 +1,6 @@
 // XGearPhoenix.cpp — 🔴 v64a: 不死鳥の羽ばたき（検証用の表示のみ）
 #include "XGearPhoenix.h"
+#include "XGearGTProbe.h"
 
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -331,6 +332,7 @@ void AXGearPhoenix::SetupWings()
 
 void AXGearPhoenix::TickFlap(float Dt)
 {
+	XGEAR_GT_SCOPE("Phoenix.TickFlap");
 	if (GXGearPhxNoPose != 0) { return; }   // v65: 骨を触らない（切り分け）
 	if (Wings.Num() == 0 || !Skel)
 	{
@@ -376,6 +378,7 @@ void AXGearPhoenix::TickFlap(float Dt)
 
 void AXGearPhoenix::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("Phoenix.Tick");
 	Super::Tick(Dt);
 	// 🔴 v71 / docs/62 §2: **役割を実装した**（監視鴉 = 光で所在を暴く）。
 	//   召喚されている間は上空 25m を旋回し、敵機 1 体を上空から照らす。
@@ -451,6 +454,7 @@ void AXGearPhoenix::EndRole(const TCHAR* Why)
 
 void AXGearPhoenix::TickRole(float Dt)
 {
+	XGEAR_GT_SCOPE("Phoenix.TickRole");
 	RoleT += Dt;
 	AXGearPawn* M = Master.Get();
 	// --- 終了条件 1: 召喚者の消滅（docs/60 §1.4 と同じ扱い = 帰属先が無い）---

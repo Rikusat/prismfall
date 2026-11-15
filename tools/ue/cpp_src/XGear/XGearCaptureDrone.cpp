@@ -1,5 +1,6 @@
 // XGearCaptureDrone.cpp — v39 §2 捕獲ドローンとバルーン（docs/39 §2）
 #include "XGearCaptureDrone.h"
+#include "XGearGTProbe.h"
 
 #include "XGearTurfBall.h"   // v49 §6 シールドポッド
 
@@ -382,6 +383,7 @@ void AXGearCaptureDrone::BurstBalloon(AXGearPawn* By)
 
 void AXGearCaptureDrone::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("CaptureDrone.Tick");
 	Super::Tick(Dt);
 	if (!bActive)
 	{

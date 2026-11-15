@@ -1,4 +1,5 @@
 #include "XGearVfx.h"
+#include "XGearGTProbe.h"
 
 #include "Camera/PlayerCameraManager.h"   // v50 オーラ LOD
 #include "Components/InstancedStaticMeshComponent.h"
@@ -356,6 +357,7 @@ void AXGearShardBurst::Init(const FLinearColor& Color, float ScaleMul, const FVe
 
 void AXGearShardBurst::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("ShardBurst.Tick");
 	Super::Tick(DeltaSeconds);
 	LifeT += DeltaSeconds;
 	const float Frac = FMath::Clamp(LifeT / ShardLifeSec, 0.f, 1.f);
@@ -512,6 +514,7 @@ void UXGearTrailComponent::ResetTrail()
 void UXGearTrailComponent::TickComponent(float DeltaTime, ELevelTick TickType,
                                          FActorComponentTickFunction* ThisTickFunction)
 {
+	XGEAR_GT_SCOPE("TrailComponent.TickComponent");
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	if (!bReady)
 	{

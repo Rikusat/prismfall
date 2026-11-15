@@ -1,5 +1,6 @@
 // XGearGearPreview.cpp — v41 §3 機体選択のプレビュー（docs/41 §3a）
 #include "XGearGearPreview.h"
+#include "XGearGTProbe.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -108,6 +109,7 @@ void AXGearGearPreview::Ping(const FLinearColor& Tint, UStaticMesh* SrcMesh, flo
 
 void AXGearGearPreview::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("GearPreview.Tick");
 	Super::Tick(Dt);
 	if (ShownT <= 0.f)
 	{

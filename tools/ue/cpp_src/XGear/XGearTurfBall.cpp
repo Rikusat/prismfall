@@ -1,5 +1,6 @@
 // XGearTurfBall.cpp — v28 縄張りシステム（正典 = docs/31 v2）
 #include "XGearTurfBall.h"
+#include "XGearGTProbe.h"
 
 #include "XGearCaptureDrone.h"   // v49 §6 シールドポッド（転生）
 
@@ -806,6 +807,7 @@ AXGearTurfBall::FPick AXGearTurfBall::PickTarget()
 
 void AXGearTurfBall::DrawBeamTo(const FVector& TargetLoc, float ThickK)
 {
+	XGEAR_GT_SCOPE("TurfBall.DrawBeamTo");
 	BeamA = GetActorLocation();
 	BeamB = TargetLoc;
 	BeamThickK = ThickK;
@@ -817,6 +819,7 @@ void AXGearTurfBall::DrawBeamTo(const FVector& TargetLoc, float ThickK)
 
 void AXGearTurfBall::UpdateBeamFx(float Dt)
 {
+	XGEAR_GT_SCOPE("TurfBall.UpdateBeamFx");
 	// v33 §6（docs/33）: 攻撃演出 = 段階別レーザー。S1 = 細い回転 / S2 = 太い回転（太さは
 	// registry BeamScale が既に段階差を持つ）/ S3 = 振り半径・回転数を上げた「火炎放射風の広がる照射」
 	// （+ 着弾側の火花は Fire 側）。実装は既存ビーム 1 本の**歳差** — 新規ライト・コンポーネントなし
@@ -973,6 +976,7 @@ void AXGearTurfBall::PodFizzle(const TCHAR* Why)
 //   吸収・時間切れの帳簿はドローン側（ShieldHits/ShieldT）が持ち、終了時に PodFizzle を呼ぶ。
 void AXGearTurfBall::TickShieldPod(float Dt)
 {
+	XGEAR_GT_SCOPE("TurfBall.TickShieldPod");
 	AXGearCaptureDrone* D = SeekDrone.Get();
 	if (bPodAttached)
 	{
@@ -1008,6 +1012,7 @@ void AXGearTurfBall::TickShieldPod(float Dt)
 
 void AXGearTurfBall::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("TurfBall.Tick");
 	Super::Tick(Dt);
 	// 🔴 v49 §6 転生（docs/49 / docs/31 v6）: シールドポッド = 転生後の**唯一の実経路**。
 	//   E は自分の浮上ドローンが居る時のみ発射でき、必ず SeekDrone 付きで湧く →
@@ -1285,6 +1290,7 @@ void AXGearTurfBall::MakeStealGuard(AXGearPawn* Master)
 
 void AXGearTurfBall::TickStealGuard(float Dt)
 {
+	XGEAR_GT_SCOPE("TurfBall.TickStealGuard");
 	AliveSec += Dt;
 	PhaseT += Dt;
 	GuardCdT = FMath::Max(0.f, GuardCdT - Dt);

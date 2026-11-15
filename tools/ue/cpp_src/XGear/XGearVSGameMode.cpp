@@ -1,4 +1,5 @@
 #include "XGearVSGameMode.h"
+#include "XGearGTProbe.h"
 
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -168,6 +169,7 @@ void AXGearVSGameMode::OnSmokeEnd()
 
 void AXGearVSGameMode::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("VSGameMode.Tick");
 	Super::Tick(DeltaSeconds);
 	if (bFinalized)
 	{
@@ -230,6 +232,7 @@ void AXGearVSGameMode::EnterSessionEnd()
 
 void AXGearVSGameMode::TickSessionEnd(float /*Dt*/)
 {
+	XGEAR_GT_SCOPE("VSGameMode.TickSessionEnd");
 	if (bShellOwnsEnd)
 	{
 		return;   // v54: RESULT 画面がシェル側にあるので旧終了画面は何もしない

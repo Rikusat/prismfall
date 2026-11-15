@@ -646,6 +646,15 @@ def make_asset_mat(name, texs, am, mpc, la):
         val.set_editor_property("parameter_name", "MossVal")
         adj = _mul(m, _add(m, Y, _mul(m, _op(m, unreal.MaterialExpressionSubtract, tgt, Y, -1200, -700), sat, -1080, -720), -960, -700), val, -840, -720)
         main = _lerp(m, main, adj, w, -700, -400)
+    far = am.get("far")
+    if far:
+        # 🔴 L-C 段 C（近い台地 = 霧の中に立つ遠い岩・CC_MESA_*）: 軸ごとの倍率（テクスチャの平均 → 表の RIDGE1）は、暗く青いテクスチャ（MESA_04 の平均 0.07, 0.08, 0.19）の
+        #    横縞を濃い青の帯に増幅した（框 xrc・vA = 「青い縞の塔」）。→ 縁の岩と同じ作法 = 表の色相 × テクスチャの輝度（テクスチャ自身の色相を増幅しない）+
+        #    輝度の振れを縮める（far.contrast・1 = テクスチャのまま / 0 = 無地。横縞は L-B 段 2 の批評で「走査線」と読まれた = 形は幾何と光で出す）
+        k_lf = _lum(base) / max(1e-4, _lum(ref))
+        Yt = _mul(m, _op(m, unreal.MaterialExpressionDotProduct, c, _k3(m, LUMW, -1900, -900), -1780, -880), _k1(m, k_lf, -1780, -820), -1660, -860)
+        Yc = _lerp(m, _k1(m, _lum(base), -1660, -780), Yt, _k1(m, float(far.get("contrast", 0.5)), -1660, -720), -1540, -800)
+        main = _mul(m, Yc, _k3(m, [v / max(1e-4, _lum(base)) for v in base], -1540, -720), -1420, -780)
     # 🔴 L-B 段 2（ビット 512 = 資産の上の層）: 上を向く面に薄紫の埃（参照の雪の役 = 面の向きの情報・資産どうしの色調をそろえる）。量 = MPC LBDust（0 = 無し = 前のまま）
     nz_ = _mask(m, _ex(m, unreal.MaterialExpressionPixelNormalWS, -700, -640), -560, -640, bb=True)
     up_ = _un(m, unreal.MaterialExpressionSaturate, _mul(m, _op(m, unreal.MaterialExpressionSubtract, nz_, _k1(m, LB_DUST_N0, -560, -580), -440, -620),
@@ -987,8 +996,8 @@ def place_assets(js, name, mpc):
         ex_ = ["CCK_ASSET", "CCK_AKEY_" + key]
         if kind in (lb2.get("kinds") or {}):
             ex_.append("CCK_LB2_%d" % int(lb2["kinds"][kind]))        # 🔴 L-B 段 2 の物 = xgear.LB のそのビットが入のときだけ出す
-            if kind == "s2_rock":
-                try_props(smc, [("cast_shadow", False)], "s2_rock")
+            if kind in ("s2_rock", "s3_mesa"):
+                try_props(smc, [("cast_shadow", False)], kind)      # 🔴 L-C 段 C: 近い台地の資産は影を落とさない（前の手続きの台地 = 類 RIDGE1 も影なし）
         if kind in (lb2.get("x_kinds") or {}):
             ex_.append("CCK_LB2X_%d" % int(lb2["x_kinds"][kind]))     # 段 2 が置き換える段 1 の見え = そのビットが入のとき隠す
         a.set_editor_property("tags", _slot_tags(js, kind, src, ex_))
@@ -2161,6 +2170,8 @@ def build_one(js_path):
             tags.append(unreal.Name("CCK_CRYS2SRC"))               # 標の元の類 = 結晶 v2 を出す間は見えを隠す
         if cls in ((js.get("lb2") or {}).get("x_classes") or {}):
             tags.append(unreal.Name("CCK_LB2X_%d" % int(js["lb2"]["x_classes"][cls])))      # 🔴 L-B 段 2 が置き換える見え（胸壁の箱）= ビットが入のとき隠す（当たりは残る）
+        if cls in ((js.get("lb2") or {}).get("on_classes") or {}):
+            tags.append(unreal.Name("CCK_LB2_%d" % int(js["lb2"]["on_classes"][cls])))      # 🔴 L-C 段 C: そのビットが入のときだけ出す類（RIDGE1F = 遠い山塊 R1 だけ）
         if c["walk"]:
             tags.append(unreal.Name("XG_DECK"))
         if c["tag"].startswith("CC_SCN_"):

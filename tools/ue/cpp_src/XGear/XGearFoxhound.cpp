@@ -1,5 +1,6 @@
 // XGearFoxhound.cpp — 🔴 v63（docs/60 §1.4）
 #include "XGearFoxhound.h"
+#include "XGearGTProbe.h"
 
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
@@ -579,6 +580,7 @@ void AXGearFoxhound::SetupGaitBones()
 //   d(足X)/d(距離) = −1 → **体が進んだ分だけ足が下がる = 対地速度 0**（速度に依らない）。
 void AXGearFoxhound::TickGait(float Dt)
 {
+	XGEAR_GT_SCOPE("Foxhound.TickGait");
 	if (Legs.Num() == 0 || !Skel)
 	{
 		return;
@@ -731,6 +733,7 @@ float AXGearFoxhound::StepToward(const FVector& Tgt, float Dt)
 
 void AXGearFoxhound::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("Foxhound.Tick");
 	Super::Tick(Dt);
 	LifeT += Dt;
 	// 🔴 v69: 指定時刻に差分ダンプ（両方が生きている最中に撮る）

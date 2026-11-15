@@ -1,4 +1,5 @@
 #include "XGearLunaMater.h"
+#include "XGearGTProbe.h"
 
 #include "Animation/AnimSequence.h"
 #include "Components/PointLightComponent.h"
@@ -142,6 +143,7 @@ void AXGearLunaMater::Dismiss(const TCHAR* Why)
 
 void AXGearLunaMater::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("LunaMater.Tick");
 	Super::Tick(Dt);
 	AXGearPawn* Q = QuarryPawn.Get();
 	if (State == ELunaState::Leave)

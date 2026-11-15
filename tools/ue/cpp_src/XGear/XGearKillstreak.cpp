@@ -1,5 +1,6 @@
 // XGearKillstreak.cpp — 🔴 v63（docs/60 §1.1〜1.2）
 #include "XGearKillstreak.h"
+#include "XGearGTProbe.h"
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -84,6 +85,7 @@ void AXGearKillstreak::BeginPlay()
 
 void AXGearKillstreak::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("Killstreak.Tick");
 	Super::Tick(Dt);
 	if (bTaken)
 	{

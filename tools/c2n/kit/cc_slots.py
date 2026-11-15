@@ -64,6 +64,9 @@ KINDS = {
     "s2_halo": (262144, "PIER", True),            # ハローの橋脚 16 本（基部 02 + 軸 03 の 2 段）
     "s2_rock": (524288, "ROCK", True),            # 結晶の母岩（CC_RIMROCK・当たり無し）
     "s2_drum": (1048576, "ROCK", True),           # 沈んだ広場の円筒の裾の岩（当たり無し）
+    # 🔴 L-C 段 C（Ric 2026-11-15・docs/80 §13.14 = 置かれた docs/81 v3 の資産を予算の内で組む）。見え = xgear.LB のビット 8192（近い台地）/ 16384（遮蔽の混ぜ）
+    "s3_cover": (2097152, "COVER", True),         # 遮蔽 18 基 = CC_COVER_BOX_10B + CC_WALL_FLUSH_01 + CC_WALL_FLUSH_03 を混ぜる（当たりは前の箱のまま）
+    "s3_mesa": (4194304, "RIDGE1", True),         # 近い台地 20 か所 = CC_MESA_01・03・04（当たり無し・影を落とさない・docs/81 §4b の回し方）
 }
 
 

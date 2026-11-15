@@ -1,4 +1,5 @@
 #include "XGearBotBrain.h"
+#include "XGearGTProbe.h"
 #include "XGearRelic.h"   // 🔴 v198 §1: RELIC を取りに行く
 #include "XGearNetFunnel.h"
 
@@ -360,6 +361,7 @@ bool XGearBotFix11() { return GXGearBotFix11 != 0; }
 
 void UXGearBotBrain::TickHuntTelemetry(AXGearPawn* P, float Dt)
 {
+	XGEAR_GT_SCOPE("BotBrain.TickHuntTelemetry");
 	UWorld* W = GetWorld();
 	if (!W) { return; }
 	const double Now = W->GetTimeSeconds();
@@ -502,6 +504,7 @@ void UXGearBotBrain::TickHuntTelemetry(AXGearPawn* P, float Dt)
 //   ここで挙動は一切変えていない — Inner は v62-9 の TickAgent と同一の制御フローである。
 void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 {
+	XGEAR_GT_SCOPE("BotBrain.TickAgent");
 	DbgGoalSrc = EGoalSrc::None;
 	DbgTarget.Reset();
 	DbgRival.Reset();
@@ -512,6 +515,7 @@ void UXGearBotBrain::TickAgent(AXGearPawn* P, float Dt)
 
 void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 {
+	XGEAR_GT_SCOPE("BotBrain.TickAgentInner");
 	// docs/19 §7 + v14 好敵手化: COLLECT / HUNT / FLEE。性格は **archetype で決定論化**。
 	const FVector MyLoc = P->GetActorLocation();
 
@@ -1517,6 +1521,7 @@ void UXGearBotBrain::TickAgentInner(AXGearPawn* P, float Dt)
 void UXGearBotBrain::TickComponent(float DeltaTime, ELevelTick TickType,
                                    FActorComponentTickFunction* ThisTickFunction)
 {
+	XGEAR_GT_SCOPE("BotBrain.TickComponent");
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
 	AXGearPawn* P = Cast<AXGearPawn>(GetOwner());

@@ -1,4 +1,5 @@
 #include "XGearPickup.h"
+#include "XGearGTProbe.h"
 
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -49,6 +50,7 @@ void AXGearPickup::SetPickupActive(bool bActive)
 
 void AXGearPickup::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("Pickup.Tick");
 	Super::Tick(DeltaSeconds);
 	if (bShard)
 	{

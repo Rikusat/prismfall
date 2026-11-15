@@ -1,4 +1,5 @@
 #include "XGearMovementComponent.h"
+#include "XGearGTProbe.h"
 #include "XGearData.h"   // 🔴 v130 docs/56 §4
 
 #include "Components/CapsuleComponent.h"
@@ -41,9 +42,13 @@ float UXGearMovementComponent::GroundZ() const
 void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType,
                                             FActorComponentTickFunction* ThisTickFunction)
 {
+	XGEAR_GT_SCOPE("MovementComponent.TickComponent");
 	// 🔴 UFloatingPawnMovement の加速モデル（Acceleration/Deceleration）は通さず、
 	//    docs/02 §1c.1 の式で置換する。基底の Tick は UPawnMovementComponent まで。
-	UPawnMovementComponent::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	{
+		XGEAR_GT_SCOPE("Move.BaseTick");
+		UPawnMovementComponent::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	}
 	if (!PawnOwner || !UpdatedComponent || ShouldSkipUpdate(DeltaTime))
 	{
 		return;
@@ -130,9 +135,14 @@ void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	Velocity = V;
 
 	FHitResult Hit;
-	SafeMoveUpdatedComponent(Velocity * DeltaTime, UpdatedComponent->GetComponentQuat(), true, Hit);
+	{
+		XGEAR_GT_SCOPE("Move.Legacy.SafeMove");
+		SafeMoveUpdatedComponent(Velocity * DeltaTime, UpdatedComponent->GetComponentQuat(), true, Hit);
+	}
+	if (XGearGT::GOn != 0 && Hit.IsValidBlockingHit()) { XGearGT::NoteHit(TEXT("bot"), Hit); }
 	if (Hit.IsValidBlockingHit())
 	{
+		XGEAR_GT_SCOPE("Move.Legacy.Slide");
 		SlideAlongSurface(Velocity * DeltaTime, 1.f - Hit.Time, Hit.Normal, Hit, true);
 		Velocity = FVector::VectorPlaneProject(Velocity, Hit.Normal);
 	}
@@ -141,6 +151,7 @@ void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType
 
 float UXGearMovementComponent::GroundZSloped(const FVector& V) const
 {
+	XGEAR_GT_SCOPE("Move.GroundZSloped");
 	// F-2 登坂（docs/25 §6e 実測で確立）: 中心点の接地だけだと登坂中にカプセル前端が
 	// 斜面へ食い込み、スライド上昇と PD 押し下げが膠着する（3s で数 cm のジッタ = 塔プローブ）。
 	// 進行方向 (R + HND_SlopeProbeM) 先の地面も見て高い方を採用。持ち上げ量は
@@ -252,6 +263,7 @@ bool UXGearMovementComponent::CanStepOver(const FHitResult& Hit, float& OutRiseM
 
 void UXGearMovementComponent::ApplyHoverZ(float Dt, FVector& V)
 {
+	XGEAR_GT_SCOPE("Move.ApplyHoverZ");
 	// 高度 PD（v1/v2 共有）: 半陰的減衰 + 誤差クランプ（D-3 NaN 事故対応の確定形）
 	float HalfHeight = 0.f;
 	if (const UCapsuleComponent* Cap = Cast<UCapsuleComponent>(UpdatedComponent))
@@ -327,6 +339,7 @@ void UXGearMovementComponent::NoteContact(const FHitResult& Hit, float EntryMps,
 
 void UXGearMovementComponent::TickStopWatch(float Dt)
 {
+	XGEAR_GT_SCOPE("MovementComponent.TickStopWatch");
 	if (StopWatchT < 0.f) { return; }
 	StopWatchT += Dt;
 	if (StopWatchT < V62S::StopSampleSec) { return; }
@@ -346,6 +359,7 @@ void UXGearMovementComponent::TickStopWatch(float Dt)
 
 void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 {
+	XGEAR_GT_SCOPE("MovementComponent.TickHandlingV2");
 	// ---- docs/18 §2〜3・§5: 車両相対の縦横力学 ------------------------------------
 	const float VMax = P->VMaxEff() * M2CM;
 	FVector V = Velocity;
@@ -506,7 +520,10 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 
 	// 移動 + 壁（§5）
 	FHitResult Hit;
-	SafeMoveUpdatedComponent(Velocity * Dt, UpdatedComponent->GetComponentQuat(), true, Hit);
+	{
+		XGEAR_GT_SCOPE("Move.V2.SafeMove");
+		SafeMoveUpdatedComponent(Velocity * Dt, UpdatedComponent->GetComponentQuat(), true, Hit);
+	}
 	const bool bWasGrinding = P->bHndGrinding;   // [BENCH] grind は突入時のみログ（毎 Tick は 37k 行の実測スパム）
 	P->bHndGrinding = false;
 	if (Hit.IsValidBlockingHit())

@@ -1,4 +1,5 @@
 #include "GameFramework/PlayerInput.h"
+#include "XGearGTProbe.h"
 #include "XGearPawn.h"
 #include "Algo/Sort.h"
 #include "Engine/ObjectLibrary.h"   // 🔴 v174: 名前に依存せずフォルダから拾う
@@ -2299,6 +2300,7 @@ FXGearClashParty AXGearPawn::MakeParty() const
 
 void AXGearPawn::TickLATrail(float Dt)
 {
+	XGEAR_GT_SCOPE("Pawn.TickLATrail");
 	// 🔴 L-A ビット 32（docs/80 §9・§13.2）: PRISMFALL にも掛ける（値はモード別 = XGearTuning::LA::PF）。回転体 = 機体の向きでなく進む向きの後ろへ
 	if (!bLATrailInit)
 	{
@@ -2325,6 +2327,7 @@ void AXGearPawn::TickLATrail(float Dt)
 
 void AXGearPawn::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("Pawn.Tick");
 	TickLATrail(DeltaSeconds);
 	XGearLookLB::TickGearShadow(this);   // 🔴 Ric 2026-11-13: 機体は影を落とさない（PRISMFALL の機体と bot）
 	// 🔴 v201 §0 計器: [CAM] は視点（PC->GetPlayerViewPoint = 前フレームの終わり）へ自機を射影する。自機の位置を移動の後に読むと、
@@ -5622,6 +5625,7 @@ void AXGearPawn::FellOutOfWorld(const UDamageType& DmgType)
 
 void AXGearPawn::TickSimulatedProxy(float Dt)
 {
+	XGEAR_GT_SCOPE("Pawn.TickSimulatedProxy");
 	// RPMn は「変化時のみ受信 + クライアント補間」（D-3 裁定）。表示にしか使わない
 	DisplayRPMn = FMath::FInterpTo(DisplayRPMn, TargetRPMn, Dt, GXGearRpmInterpSpeed);
 	// v8.1 4-2: proxy 側も速度連動（レプリケート済み速度から）
@@ -5632,6 +5636,7 @@ void AXGearPawn::TickSimulatedProxy(float Dt)
 
 void AXGearPawn::UpdateNetSync()
 {
+	XGEAR_GT_SCOPE("Pawn.UpdateNetSync");
 	SetNetUpdateFrequency(GXGearNetHz);
 
 	if (GXGearRpmSyncMode == 1)
@@ -6309,6 +6314,7 @@ void AXGearPawn::PollInputV2(APlayerController* PC, float Dt)
 
 void AXGearPawn::UpdateCameraV2(float Dt)
 {
+	XGEAR_GT_SCOPE("Pawn.UpdateCameraV2");
 	extern bool XGearUseCamV2();
 	const bool bDyn = XGearUseCamV2();   // v9.2 第1段: 既定 OFF = 静的カメラ（v8.1 の挙動思想）
 	const int32 E = FMath::Clamp(EvoStage, 1, 3);
@@ -7256,6 +7262,7 @@ void AXGearPawn::SetChasedByWarden(AActor* Warden, bool bChased)
 
 void AXGearPawn::UpdateVitals(float Dt)
 {
+	XGEAR_GT_SCOPE("Pawn.UpdateVitals");
 	ImmunityTimer = FMath::Max(0.f, ImmunityTimer - Dt);
 	CombatRegenTimer = FMath::Max(0.f, CombatRegenTimer - Dt);
 
@@ -7587,6 +7594,7 @@ void AXGearPawn::FinishRespawn()
 
 void AXGearPawn::UpdatePresentation(float Dt)
 {
+	XGEAR_GT_SCOPE("Pawn.UpdatePresentation");
 	KbImmuneTimer = FMath::Max(0.f, KbImmuneTimer - Dt);
 	GlobalHitTimer = FMath::Max(0.f, GlobalHitTimer - Dt);
 
@@ -7899,6 +7907,7 @@ void AXGearPawn::AddEvoGauge(float Sec, const TCHAR* Why)
 
 void AXGearPawn::TickEvoGauge(float Dt)
 {
+	XGEAR_GT_SCOPE("Pawn.TickEvoGauge");
 	if (GXGearEvoGaugeOn == 0 || !bVSMode || bDying) { return; }
 	// 🔴 試合中だけ溜まる（確認部屋 / INSPECT / 終了後は溜めない = セッション時計と同じ門）
 	const AXGearF1GameMode* GM = AXGearF1GameMode::Get(GetWorld());
@@ -7988,6 +7997,7 @@ void AXGearPawn::AttachParasite(const TCHAR* Why)
 
 void AXGearPawn::TickParasite(float Dt)
 {
+	XGEAR_GT_SCOPE("Pawn.TickParasite");
 	if (ParasiteCd > 0.f)
 	{
 		ParasiteCd -= Dt;
@@ -8159,6 +8169,7 @@ bool AXGearPawn::TryFlare(const TCHAR* Why)
 
 void AXGearPawn::TickStealth(float Dt)
 {
+	XGEAR_GT_SCOPE("Pawn.TickStealth");
 	if (StealthCd > 0.f)
 	{
 		StealthCd = FMath::Max(0.f, StealthCd - Dt);
@@ -8441,6 +8452,7 @@ void AXGearPawn::LogGearState(const TCHAR* Why) const
 
 void AXGearPawn::TickPendingGearMesh(float Dt)
 {
+	XGEAR_GT_SCOPE("Pawn.TickPendingGearMesh");
 	// 不具合27 要求3: **準備できるまで待ち、できてから入れ替える**（Guardian の TrySwapToSkeletal と同思想）
 	if (PendingGearKey.IsEmpty())
 	{
@@ -8812,6 +8824,7 @@ void AXGearPawn::ApplyGearScale(float NewScale)
 
 void AXGearPawn::UpdateLockOn(APlayerController* PC)
 {
+	XGEAR_GT_SCOPE("Pawn.UpdateLockOn");
 	// v27 リグ: LockTest = 周期的な R 押下相当（**未ロック時の取得のみ**。解除は挙動を汚すのでしない）
 	bool bSynthetic = false;
 	if (GXGearLockTest > 0.f && !LockTarget.IsValid())
@@ -9355,6 +9368,7 @@ void AXGearPawn::PollInput(float Dt)
 
 void AXGearPawn::UpdateSpinAndEnergy(float Dt)
 {
+	XGEAR_GT_SCOPE("Pawn.UpdateSpinAndEnergy");
 	if (bHandlingV2)
 	{
 		// ---- docs/18 §2.2 v7.1（設計変更1）/ §4 の v2 モデル（タイマー減算は Tick 共通部） ----
@@ -9443,6 +9457,7 @@ void AXGearPawn::UpdateSpinAndEnergy(float Dt)
 
 void AXGearPawn::UpdateFacing(float Dt)
 {
+	XGEAR_GT_SCOPE("Pawn.UpdateFacing");
 	if (MoveInputWorld.IsNearlyZero())
 	{
 		return;   // 静止中も照準（=向き）は保持される（§1c.5）
@@ -9455,6 +9470,7 @@ void AXGearPawn::UpdateFacing(float Dt)
 
 void AXGearPawn::UpdateVisualSpin(float Dt, int32 Dir, float Rpm)
 {
+	XGEAR_GT_SCOPE("Pawn.UpdateVisualSpin");
 	// 🔴 §2.0: 実回転（20 rev/s）は再現しない。RPMn 比例の低速回転 = アニメーション表現のみ。
 	//    判定はこの回転を一切参照しない（分離の検証点）。
 	// v3: AddLocalRotation（四元数乗算の毎 Tick 累積）をやめ、絶対角で設定する。
@@ -10016,6 +10032,7 @@ void AXGearPawn::NotifyClashResult(const FString& Text)
 
 void AXGearPawn::DrawDebug() const
 {
+	XGEAR_GT_SCOPE("Pawn.DrawDebug");
 	// bot 40体で毎フレーム DrawDebug すると計測ノイズになるため、描画はプレイヤー機のみ
 	if (!Cast<APlayerController>(GetController()))
 	{
@@ -11716,6 +11733,7 @@ void AXGearPawn::GrantSentry()
 // 🔴 エイム方向へ一定の連射速度で撃ち続ける。**自動照準ではない**（狙いはプレイヤーの責任）。
 void AXGearPawn::TickSentry(float Dt)
 {
+	XGEAR_GT_SCOPE("Pawn.TickSentry");
 	using namespace XGearTuning;
 	if (SentryT <= 0.f) { return; }
 	SentryT -= Dt;

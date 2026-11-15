@@ -487,6 +487,31 @@ def write_layout(B, name, design_rel, path, spokes=None):
     return lv
 
 
+def make_ridge1f(B):
+    """🔴 L-C 段 C: 類 RIDGE1（遠い山塊 R1 + 設計の台地 20 か所）から台地の三角形だけを除いた写しを、新しい類 RIDGE1F として足す（見えだけ・当たり無し）。
+       前の類 RIDGE1 は触らない（glb はバイト一致のまま）。C++ は xgear.LB のビット 8192（近い台地の資産）が入のとき RIDGE1 を隠して RIDGE1F を出す。
+       台地の三角形 = 3 頂点とも「台地の中心から 半径 × 1.30 の内」。数の検算 = 1 か所あたり 辺の数 × 5（側面 2 段 × 2 + 頂 1）と一致しなければ止まる"""
+    import design_default as _DD
+    src = B.M.get("RIDGE1")
+    if src is None:
+        return None
+    cs = [(sx_ * _DD.th(dist_, az_)[0], sy_ * _DD.th(dist_, az_)[1], rad_ * 1.30) for (az_, dist_, _zt, rad_, _ns, _nf) in _DD.MESAS for sx_ in (1, -1) for sy_ in (1, -1)]
+    want = sum(int(ns_) * 5 for (_az, _d, _zt, _r, ns_, _nf) in _DD.MESAS) * 4
+    m = K.G.Mesh("RIDGE1F")
+    n_drop = 0
+    for t in range(0, len(src.I), 3):
+        a, b, c = (src.P[src.I[t + k]] for k in range(3))
+        if any(all(math.hypot(p[0] - cx_, p[1] - cy_) <= rr_ for p in (a, b, c)) for cx_, cy_, rr_ in cs):
+            n_drop += 1
+            continue
+        m.tri_flat(a, b, c)
+    if n_drop != want:
+        raise SystemExit("🔴 L-C 段 C: RIDGE1 から除いた台地の三角形 %d ≠ 設計の数 %d（山塊の三角形を巻き込んだか、取りこぼした）= 建てない" % (n_drop, want))
+    B.M["RIDGE1F"] = m
+    print("[CC-KIT] 類 RIDGE1F（遠い山塊 R1 だけ）: RIDGE1 の三角形 %d − 台地 %d = %d（台地 20 か所の数と一致 ✅）" % (len(src.I) // 3, n_drop, len(m.I) // 3))
+    return {"src": "RIDGE1", "tris": len(m.I) // 3, "dropped": n_drop}
+
+
 def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     os.makedirs(gen_dir, exist_ok=True)
     for f in os.listdir(gen_dir):
@@ -498,6 +523,7 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     # 🔴 L-B 段 1（結晶 v2）: 前の類（CRYSTAL・CORE = そのまま・当たりも前のまま）の記録から v2 の見えの類（CRYSTAL2・CORE2）と面の式の表（CRYSTAB.png）を作る
     import crystal_gen2 as C2
     crys2 = C2.build_all(B, gen_dir)
+    ridge1f = make_ridge1f(B)      # 🔴 L-C 段 C: 近い台地を資産へ替えるとき（xgear.LB 8192）に出す「遠い山塊 R1 だけ」の類
     man = B.export(gen_dir)
     walk_cls = sorted({d["mat"] for d in B.decks if d["walk"]})
     mats = (B.look or {}).get("mats", {})
@@ -537,6 +563,9 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
                                  "crystal2_cid": int(v2_.get("cid", 0)), "render": True})
             if src2 in classes and v2_.get("cid", 0) >= 2:
                 classes[src2]["crystal2_src"] = True      # 標の元の類 = 結晶 v2 を出す間は見えを隠す（当たりは残る）
+    if ridge1f and "RIDGE1F" in classes and "RIDGE1" in classes:
+        classes["RIDGE1F"].update({k_: classes["RIDGE1"][k_] for k_ in ("base", "rough", "metal", "emis", "ek", "collide", "walk", "nanite", "shadow", "tag")})
+        classes["RIDGE1F"]["ridge_far_of"] = "RIDGE1"
     # 🔴 C-2N-E: 見えの仮の形の元の類に本体が無い類（GUNMETAL・縁の岩を全部 PX へ出した ROCK）= 材だけ作る
     mat_only = {}
     for c_, v_ in classes.items():
@@ -594,6 +623,8 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
         src = CS.KINDS[kind][1]
         t = mats.get(src, {})
         amats[key] = {"cls": src, "base": t.get("base"), "rough": t.get("rough"), "metal": t.get("metal"), "tex_mean": A[key].get("tex_mean")}
+        if kind == "s3_mesa":
+            amats[key]["far"] = {"contrast": S2.MESA_TEX_CONTRAST}      # 🔴 L-C 段 C: 近い台地の資産 = 表の色相 × テクスチャの輝度・輝度の振れを縮める（18 の make_asset_mat）
         if kind == "rim_rock":
             mo = mats.get("MOSS", {})
             amats[key]["moss"] = {k_: mo.get(k_) for k_ in ("base", "sat", "val", "t0", "t1")}

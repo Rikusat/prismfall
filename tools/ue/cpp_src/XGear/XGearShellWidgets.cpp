@@ -1,4 +1,5 @@
 #include "XGearShellWidgets.h"
+#include "XGearGTProbe.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -161,6 +162,7 @@ void UXGearShellScreen::RigClick(int32 Idx)
 
 void UXGearShellScreen::NativeTick(const FGeometry& G, float Dt)
 {
+	XGEAR_GT_SCOPE("ShellScreen.NativeTick");
 	Super::NativeTick(G, Dt);
 	ShowT = FMath::Min(ShowT + Dt, 10.f);
 	SpinT += Dt;
@@ -461,6 +463,7 @@ void UXGearLobbyScreen::OnButton(int32 Idx)
 
 void UXGearLobbyScreen::NativeTick(const FGeometry& G, float Dt)
 {
+	XGEAR_GT_SCOPE("LobbyScreen.NativeTick");
 	Super::NativeTick(G, Dt);
 	// 🔴 ロスターは **IXGearSession 経由でしか**取らない（docs/53 §3c 実装上の要点）。
 	//    bot 名簿を返すか実プレイヤーを返すかは実装差だけ = 画面側は変更不要。
@@ -588,6 +591,7 @@ void UXGearResultScreen::OnButton(int32 Idx)
 
 void UXGearResultScreen::NativeTick(const FGeometry& G, float Dt)
 {
+	XGEAR_GT_SCOPE("ResultScreen.NativeTick");
 	Super::NativeTick(G, Dt);
 	if (bFilled)
 	{

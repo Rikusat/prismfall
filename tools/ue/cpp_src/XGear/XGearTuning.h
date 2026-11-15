@@ -2736,6 +2736,15 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float StreakAlpha      = 0.45f;
 		}
 	}
+	// 🔴 L-C 段 C（Ric 2026-11-15・docs/80 §13.14）: 引き算の運用 = 軽くするための描画の設定（全モード・xgear.LC のビット）。SSAO と影は残す。
+	//    測った数（REPORT_LC_0 §4）: 盤面 B の GPU = TSR の質 2 −1.22ms・モーションブラー無し −0.44ms・合わせて −1.61ms（最低 fps 81〜87 → 100）/ PRISMFALL の GPU = 質 2 −1.55ms。
+	//    🔴 LB の前に置く（tools/xgear_cc_freeze.py の設定の読み手は LB の名前空間の頭から後ろを読む = ここを巻き込まない。この注に名前空間の綴りを書かない）
+	namespace LC
+	{
+		constexpr int32 DefaultBits = 1 + 2;        // = 3（1 = TSR の質 2 / 2 = モーションブラー無し）。xgear.LC 0 = L-C の前
+		constexpr int32 AAQuality = 2;              // ビット 1: sg.AntiAliasingQuality（前 = 3 = 起動のときの値）
+		constexpr int32 MotionBlurQuality = 0;      // ビット 2: r.MotionBlurQuality（前 = 4 = 起動のときの値）
+	}
 	// ════════════════════════════════════════════════════════════════════════════
 	// 🔴 L-B（docs/82 = X-GEAR 全体の描画と質感の再設計）段 1 = 盤面 B。部品ごとに xgear.LB のビット
 	//   （1 光の釣り合い / 2 影 / 4 大気 / 8 空の層 / 16 床 v2 / 32 発光 / 64 結晶 v2）。切る = L-B の前の見え（xgear.LB 0 = C-2N-G）。
@@ -2744,7 +2753,8 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 	namespace LB
 	{
 		constexpr int32 Stage1Bits = 1 + 2 + 4 + 8 + 16 + 32 + 64;    // = 127（段 1 の全部品）= xgear.LB 127 で「段 1 だけの見え」
-		constexpr int32 DefaultBits = Stage1Bits + 128 + 256 + 512 + 1024 + 2048 + 4096;   // = 8191  // 段 2: 128 触れる部品 / 256 触れない構造 / 512 資産の上の層 / 1024 台地と縁 / 2048 密度（結晶の母岩）/ 4096 ハローと広場
+		constexpr int32 StageCBits = 8192 + 16384;                      // 🔴 L-C 段 C（Ric 2026-11-15）: 8192 近い台地の資産（CC_MESA_01・03・04）/ 16384 遮蔽の混ぜ（10B + CC_WALL_FLUSH_01・03）
+		constexpr int32 DefaultBits = Stage1Bits + 128 + 256 + 512 + 1024 + 2048 + 4096 + StageCBits;   // = 32767（L-B を閉じたときの見え = xgear.LB 8191）  // 段 2: 128 触れる部品 / 256 触れない構造 / 512 資産の上の層 / 1024 台地と縁 / 2048 密度（結晶の母岩）/ 4096 ハローと広場
 		// 🔴 段 3 の前半（Ric 2026-11-13）: PRISMFALL（F-2）へ写す仕組みの値（モード別）。F-2 は今の暗さのまま = 光の釣り合い・影・大気・空（1・2・4・8）は写さない
 		namespace PF
 		{

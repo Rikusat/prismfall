@@ -1,4 +1,5 @@
 #include "XGearCCHUD.h"
+#include "XGearGTProbe.h"
 #include "XGearCCGameMode.h"
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
@@ -17,6 +18,7 @@ static FAutoConsoleVariableRef CVarXGearCCHud(TEXT("xgear.CCHud"), GXGearCCHud,
 
 void AXGearCCHUD::DrawHUD()
 {
+	XGEAR_GT_SCOPE("CCHUD.DrawHUD");
 	Super::DrawHUD();
 	if (GXGearCCHud == 0 || !Canvas || !GEngine)
 	{

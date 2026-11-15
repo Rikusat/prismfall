@@ -1,5 +1,6 @@
 // XGearItemPickup.cpp — v44 §6 拾得アイテム（加速・ネット / docs/44 §6）
 #include "XGearItemPickup.h"
+#include "XGearGTProbe.h"
 
 // 🔴 v86 §1: 高度 census のトグル（既定 ON = 不具合の再発を黙らせない）
 static int32 GXGearItemAltCensus = 1;
@@ -225,6 +226,7 @@ void AXGearItemPickup::SetKind(EXGearItemKind K)
 
 void AXGearItemPickup::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("ItemPickup.Tick");
 	Super::Tick(Dt);
 	T += Dt;
 	if (bCaseMidPending && Case)

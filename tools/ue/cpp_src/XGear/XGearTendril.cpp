@@ -1,4 +1,5 @@
 #include "XGearTendril.h"
+#include "XGearGTProbe.h"
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -173,6 +174,7 @@ void AXGearTendril::ApplyVisual()
 
 void AXGearTendril::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("Tendril.Tick");
 	Super::Tick(DeltaSeconds);
 	const float Dt = FMath::Min(DeltaSeconds, MaxSimDt);
 	StateT += Dt;

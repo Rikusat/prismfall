@@ -1,4 +1,5 @@
 #include "XGearFlare.h"
+#include "XGearGTProbe.h"
 
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -50,6 +51,7 @@ void AXGearFlare::Init(AXGearPawn* InShooter, const FVector& DirIn, const FLinea
 
 void AXGearFlare::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("Flare.Tick");
 	Super::Tick(DeltaSeconds);
 	LifeT += DeltaSeconds;
 	if (LifeT >= FLARE_Sec)

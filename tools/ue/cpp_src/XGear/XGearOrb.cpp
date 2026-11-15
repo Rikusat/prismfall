@@ -1,5 +1,6 @@
 // XGearOrb.cpp — ENERGY_ORB → 🔴 v38 §3「残骸粒（デブリ）」（docs/38 §3）
 #include "XGearOrb.h"
+#include "XGearGTProbe.h"
 
 #include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
@@ -288,6 +289,7 @@ float XGearOrbPickupRM();   // v121 §4（定義は下）
 
 void AXGearOrb::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("Orb.Tick");
 	Super::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
 	// 🔴 v62-16 ■9: 近い粒だけ**実ライト**にする（docs/13 §25y 要件① = 光は当たった面で語る）。

@@ -1,5 +1,6 @@
 // XGearCaptureNet.cpp — v35 電磁ネット（正典 = docs/36 §2）
 #include "XGearCaptureNet.h"
+#include "XGearGTProbe.h"
 #include "XGearNetFunnel.h"
 #include "XGearF1GameMode.h"
 
@@ -267,6 +268,7 @@ void AXGearCaptureNet::Init(AXGearPawn* InShooter, const FVector& Dir, const FLi
 
 void AXGearCaptureNet::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("CaptureNet.Tick");
 	Super::Tick(Dt);
 	// ---- v36（docs/37 §1b）: 展開 → 包む（判定はサイズで確定済み・実行は包み終わり）----
 	if (Phase == 1)
@@ -447,6 +449,7 @@ void AXGearCaptureNet::StartDeploy(AXGearMob* Target)
 
 void AXGearCaptureNet::UpdateNetStrips(float WrapK)
 {
+	XGEAR_GT_SCOPE("CaptureNet.UpdateNetStrips");
 	// サイズ = 見た目 = 判定の三一致（R-3）: 傘の縁の直径 = NetSizeM そのもの
 	const FVector C = GetActorLocation();
 	const FVector E1 = FVector::CrossProduct(FVector::UpVector, DeployFw).GetSafeNormal();

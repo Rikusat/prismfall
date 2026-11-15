@@ -1,4 +1,5 @@
 #include "XGearCCGameMode.h"
+#include "XGearGTProbe.h"
 #include "XGearCCHUD.h"
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
@@ -757,6 +758,7 @@ void AXGearCCGameMode::FirstTick()
 
 void AXGearCCGameMode::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("CCGameMode.Tick");
 	Super::Tick(DeltaSeconds);
 	if (!bFirstTickDone)
 	{
@@ -1529,7 +1531,8 @@ void AXGearCCGameMode::ApplyKitMaterials()
 				TEXT("SUB"), TEXT("RELAY"), TEXT("RES"), TEXT("ROCK"), TEXT("RIDGE1"), TEXT("RIDGE2"), TEXT("RIDGE3"), TEXT("CLOUD"), TEXT("WATER"), TEXT("ARENA"),
 				TEXT("ZONE"), TEXT("MARK"), TEXT("MARK2") };
 			int32 Gi = 0;
-			const FString GCls = It->Tags.Contains(FName(TEXT("CCK_CRYS2"))) ? Cls.LeftChop(1) : Cls;   // L-B: 結晶 v2（CRYSTAL2・CORE2・SUB2…）= 元の類の色（型抜きが同じ色で読める）
+			const FString GCls = (Cls == TEXT("RIDGE1F")) ? FString(TEXT("RIDGE1"))      // 🔴 L-C 段 C: 遠い山塊 R1 だけの類 = 元の類の色
+				: (It->Tags.Contains(FName(TEXT("CCK_CRYS2"))) ? Cls.LeftChop(1) : Cls);   // L-B: 結晶 v2（CRYSTAL2・CORE2・SUB2…）= 元の類の色（型抜きが同じ色で読める）
 			for (int32 i = 0; i < UE_ARRAY_COUNT(GeomCls); ++i) { if (GCls == GeomCls[i]) { Gi = i + 1; break; } }
 			const TCHAR* GName = (GXGearCCKitGeom == 1) ? TEXT("M_CCK_GEOM_ID") : TEXT("M_CCK_GEOM_N");
 			UMaterialInterface* GB = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), GName, GName));
@@ -2201,6 +2204,7 @@ void AXGearCCGameMode::RunAbCmds(bool bA, int32 BState)
 // ════ 確認部屋のキー（部屋で Ric が切り替える。cvar と同じものを押せるようにしただけ）════
 void AXGearCCGameMode::TickPracticeKeys(float Dt)
 {
+	XGEAR_GT_SCOPE("CCGameMode.TickPracticeKeys");
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC || (RigStep >= 0 && RigStep != 7))   // 計測リグの間は読まない。段 7（実キーの経路）だけは読む
 	{
@@ -2535,6 +2539,7 @@ void AXGearCCGameMode::RigGrid()
 
 void AXGearCCGameMode::TickRig(float Dt)
 {
+	XGEAR_GT_SCOPE("CCGameMode.TickRig");
 	AXGearCCPawn* P = PlayerPawn();
 	if (!P)
 	{
@@ -2855,6 +2860,7 @@ bool AXGearCCGameMode::LoopFollow(AXGearCCPawn* P, const FXGearCCRoute& L, int32
 
 void AXGearCCGameMode::TickSlopeRig(float Dt)
 {
+	XGEAR_GT_SCOPE("CCGameMode.TickSlopeRig");
 	if (RigPhase == 0)
 	{
 		SlopePawns.Reset();
@@ -2996,6 +3002,7 @@ void AXGearCCGameMode::TickSlopeRig(float Dt)
 //   = 枚から数を読む道具が使う（射影を自前で計算し直して、この行と 2 通りで照合できる）。毎ラウンド同じ框で撮る。
 void AXGearCCGameMode::TickFrameRig(float Dt, AXGearCCPawn* P)
 {
+	XGEAR_GT_SCOPE("CCGameMode.TickFrameRig");
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC)
 	{
@@ -3187,6 +3194,7 @@ void AXGearCCGameMode::KeyInject(const FKey& K, bool bDown)
 
 void AXGearCCGameMode::TickKeyRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn& S0)
 {
+	XGEAR_GT_SCOPE("CCGameMode.TickKeyRig");
 	enum { CHK_STOP, CHK_FWD, CHK_RIGHT, CHK_LEFT, CHK_REV, CHK_HOME, CHK_ROLE, CHK_BLUE1, CHK_BLUE0, CHK_CORE, CHK_ROW_ON, CHK_ROW_OFF };
 	struct FStep { const TCHAR* Name; FKey K0; FKey K1; float Hold; float Settle; int32 Check; int32 EdgeIdx; };
 	// EdgeIdx = TickPracticeKeys の Keys[] の添字（1 2 3 4 5 6 R = 0..6）。-1 = 機体のキー

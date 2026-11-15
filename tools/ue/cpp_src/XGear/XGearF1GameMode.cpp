@@ -1,4 +1,5 @@
 #include "XGearF1GameMode.h"
+#include "XGearGTProbe.h"
 
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -376,6 +377,13 @@ static int32 GXGearRoamBots = -1;
 static FAutoConsoleVariableRef CVarXGearRoamBots(
 	TEXT("xgear.RoamBots"), GXGearRoamBots,
 	TEXT("リグ: 徘徊機体数の上書き（-1=CFG / 0=孤立窓）"), ECVF_Cheat);
+// 🔴 L-C 段 C（Ric 2026-11-15・docs/80 §13.14）: 計測のリグ。機体の上限 27 体（9 人 × 持ち機体 3 体）のときのゲームスレッドを測るため、
+//    徘徊機体を名簿の外へ N 体足す（同じ作り = 機体 + bot の頭。機体の鍵は名簿を回して重なる）。既定 0 = 何もしない（製品は 9 機のまま = docs/72）。
+//    xgear.GTProbe 1 と一緒に使う。🔴 足した機体は名簿（[ROSTER9]）の検査を ❌ にする = このリグのランはゲートに使わない
+static int32 GXGearGTExtraBots = 0;
+static FAutoConsoleVariableRef CVarXGearGTExtraBots(
+	TEXT("xgear.GTProbeExtraBots"), GXGearGTExtraBots,
+	TEXT("計測のリグ: 徘徊機体を名簿の外へ N 体足す（27 体のときのゲームスレッドを測る・既定 0・ゲートに使わない）"), ECVF_Cheat);
 
 // v9.1 検収リグ: >0 = N 回連続で強制執行→リスポーンを繰り返す（不具合18/19 の無人検収。
 // [SPAWN] snap ログ ×N と各機体のスクショ（xgear.ShotSec 併用）で 10/10 地上・水平を機械判定）
@@ -1511,6 +1519,7 @@ FString AXGearF1GameMode::CurrentZone() const
 
 void AXGearF1GameMode::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("F1GameMode.Tick");
 	// 🔴 v123 / docs/66 §3: 確認部屋の的（試合には入っていないので Tick の冒頭で面倒を見る）
 	TickFunnel(DeltaSeconds);   // 🔴 v145 §1
 	TickPracticeRoom(DeltaSeconds);
@@ -1751,6 +1760,37 @@ void AXGearF1GameMode::Tick(float DeltaSeconds)
 			UE_LOG(LogTemp, Warning,
 			       TEXT("[F1] リグ: RoamBots %d（%d 体を除去 — turf 空砲/PE 照射の孤立窓）"),
 			       GXGearRoamBots, Removed);
+		}
+		if (GXGearGTExtraBots > 0)
+		{
+			// 🔴 L-C 段 C: 計測のリグ（BeginPlay の徘徊機体と同じ作り）。輪を 2 つ目・3 つ目へ広げて置く
+			FActorSpawnParameters SPx;
+			SPx.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+			int32 Added = 0;
+			for (int32 i = 0; i < GXGearGTExtraBots; ++i)
+			{
+				const int32 Idx = F1RoamBotCount + i;
+				const float Ang = 2.f * PI * i / FMath::Max(1, GXGearGTExtraBots) + 0.9f;
+				const float Rm = F1RoamRadiusM * ((i % 2) ? 0.45f : 0.75f);
+				const FVector Loc = FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f) * Rm * M2CM + FVector(0.f, 0.f, 150.f);
+				AXGearPawn* Bot = GetWorld()->SpawnActor<AXGearPawn>(AXGearPawn::StaticClass(), Loc, FRotator::ZeroRotator, SPx);
+				if (!Bot) { continue; }
+				Bot->bCanPickup = true;
+				Bot->ApplyGearScale(V9GearScale);
+				UXGearBotBrain* Brain = NewObject<UXGearBotBrain>(Bot, TEXT("RoamBrain"));
+				Brain->bChasePlayer = false;
+				Brain->bAgentMode = true;
+				Brain->Aggression = AgentPersona[Idx % 6][0];
+				Brain->Greed = AgentPersona[Idx % 6][1];
+				Brain->Caution = AgentPersona[Idx % 6][2];
+				Brain->RegisterComponent();
+				Brain->InitBot(Idx, 4242, FVector::ZeroVector, F1RoamRadiusM);
+				++Added;
+			}
+			int32 NPawnNow = 0;
+			for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It) { ++NPawnNow; }
+			UE_LOG(LogTemp, Warning, TEXT("[GTPROBE-RIG] 計測のリグ: 徘徊機体を %d 体足した（xgear.GTProbeExtraBots %d）→ 機体 計 %d 体。🔴 名簿の外 = このランはゲートに使わない"),
+			       Added, GXGearGTExtraBots, NPawnNow);
 		}
 	}
 	// v34 §5 是正: 起動 0 ゲートを「実態」でも数える。v33 の [SESSION] 行は SEED 配置数のみで、
@@ -3966,6 +4006,7 @@ void AXGearF1GameMode::ExecuteMarked(AXGearPawn* P)
 
 void AXGearF1GameMode::TickMarkPillar(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickMarkPillar");
 	AActor* Pl = MarkPillar.Get();
 	AXGearPawn* P = GazeTarget.Get();
 	if (!Pl)
@@ -3987,6 +4028,7 @@ void AXGearF1GameMode::TickMarkPillar(float Dt)
 //   執行しない / UI を出さない / 柱を置かない。運ぶのはルナ自身の姿と光だけ。
 void AXGearF1GameMode::TickLunaLeader(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickLunaLeader");
 	// 🔴 通時の census（docs/40 §0 の「定期 census」の作法）。終了に届かない無人ランでも
 	//   「執行が何件起きたか」が残る。モードに関係なく回す = 旧挙動でも比較できる。
 	DeathCensusT -= Dt;
@@ -4126,6 +4168,7 @@ void AXGearF1GameMode::TickLunaLeader(float Dt)
 //        → 画角外は**測れないと書く**（数字を出さない）。
 void AXGearF1GameMode::TickLunaRead(float Dt, AXGearLunaMater* L, AXGearPawn* Lead)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickLunaRead");
 	LunaReadT -= Dt;
 	if (LunaReadT > 0.f || !L)
 	{
@@ -4283,6 +4326,7 @@ void AXGearF1GameMode::LunaDeathCensus(const TCHAR* Tag)
 //   実試合でも、位相を跨いでマークが残った場合に生涯が凍る欠陥だった。
 void AXGearF1GameMode::TickMarkedLife(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickMarkedLife");
 	if (AXGearPawn* G = GazeTarget.Get())
 	{
 		if (GazeLoc.IsNearlyZero())
@@ -4367,6 +4411,7 @@ void AXGearF1GameMode::TickMarkedLife(float Dt)
 
 void AXGearF1GameMode::TickKing(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickKing");
 	const float Rem = SessionRemaining();
 	if (Rem < 0.f)
 	{
@@ -4705,6 +4750,7 @@ bool AXGearF1GameMode::IsGazedBy(const AXGearPawn* P) const
 //       奥の目の光が漏れる）演出で吸収。マスク材が使えない場合は 🔴 を出して**片開きスライド**へ退避。
 void AXGearF1GameMode::TickGateKing(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickGateKing");
 	const float Rem = SessionRemaining();
 	if (Rem < 0.f)
 	{
@@ -5071,6 +5117,7 @@ static FAutoConsoleVariableRef CVarXGearKingThrall(
 
 void AXGearF1GameMode::TickThrall(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickThrall");
 	const float Rem = SessionRemaining();
 	if (Rem < 0.f)
 	{
@@ -5251,6 +5298,7 @@ void AXGearF1GameMode::SpawnKingEye()
 
 void AXGearF1GameMode::TickEye(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickEye");
 	// 🔴 v55: 蓋がある場合、眼は蓋の一部。ここは**標的を渡すだけ**で、
 	//    瞳の追従・光条の描画は蓋アクタが持つ（見えの責務を 1 箇所に集める）。
 	if (AXGearKingLid* L = LidActor.Get())
@@ -5322,6 +5370,7 @@ void AXGearF1GameMode::TickEye(float Dt)
 //       本実装は**光による近似**であり、docs/30 §15.2 の代替であることを明記する。
 void AXGearF1GameMode::TickPulse(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickPulse");
 	const float Rem = SessionRemaining();
 	if (Rem < 0.f)
 	{
@@ -5783,6 +5832,7 @@ void AXGearF1GameMode::SetupPracticeRoom()
 //   ここで足すのは**ダミー機体の凍結の維持**だけ — リスポーンで凍結が解けるため。
 void AXGearF1GameMode::TickPracticeRoom(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickPracticeRoom");
 	using namespace XGearTuning;
 	// 🔴 v181 §(c): **INSPECT でも自機の不死を効かせる**（同じ仕組みを使う / §5.32）。
 	//   実測で名指しした連鎖:
@@ -6180,6 +6230,7 @@ void AXGearF1GameMode::LogF1Grid()
 //   🔴 出すのは試合中だけ（確認部屋 / INSPECT / 終了後は出さない）。F-1 は §2 の飾り、旧マップは対象外。
 void AXGearF1GameMode::TickRelic(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickRelic");
 	UWorld* W = GetWorld();
 	if (!W || GXGearRelic == 0) { return; }
 	if (IsSessionHeld() || IsSessionEnded()) { return; }
@@ -6405,6 +6456,7 @@ void AXGearF1GameMode::PlaceF1Towers()
 
 void AXGearF1GameMode::TickTowerMotion()
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickTowerMotion");
 	if (bTowerMotionDone || TowerRelics.Num() == 0 || !GetWorld()) { return; }
 	const float T = GetWorld()->GetTimeSeconds();
 	if (TowerMotionT0 < 0.f)
@@ -6498,6 +6550,7 @@ void AXGearF1GameMode::LogF1TowerLOS()
 
 void AXGearF1GameMode::TickTowerShot()
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickTowerShot");
 	if (GXGearF1TowerShot <= 0.f || bTowerShotDone || TowerRelics.Num() == 0 || !GetWorld()) { return; }
 	const float T = GetWorld()->GetTimeSeconds();
 	if (T < GXGearF1TowerShot) { return; }
@@ -6672,6 +6725,7 @@ void AXGearF1GameMode::LogF1Routes()
 
 void AXGearF1GameMode::TickRouteWalk(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickRouteWalk");
 	if (GXGearF1RouteWalk <= 0.f || RouteState == 9) { return; }
 	UWorld* W = GetWorld();
 	if (!W || !W->GetMapName().Contains(TEXT("XGear_F1")) || W->GetTimeSeconds() < GXGearF1RouteWalk) { return; }
@@ -6818,6 +6872,7 @@ void AXGearF1GameMode::TickRouteWalk(float Dt)
 
 void AXGearF1GameMode::TickKnockRig(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickKnockRig");
 	if (GXGearKnockTest <= 0.f || KnockTrial >= KnockTrials) { return; }
 	if (KnockTrial < 0)
 	{
@@ -7160,6 +7215,7 @@ void AXGearF1GameMode::TickKnockRig(float Dt)
 
 void AXGearF1GameMode::TickBoostRig(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickBoostRig");
 	if (GXGearBoostTest <= 0.f || BoostTrial >= 4) { return; }
 	if (BoostTrial < 0)
 	{
@@ -7577,6 +7633,7 @@ void AXGearF1GameMode::LoadActivePERegistry()
 //   ガーディアンと Luna は残す（監視者は常在 = §3.4。KingBanish とは別物）。
 void AXGearF1GameMode::TickCrownbearer(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickCrownbearer");
 	if (GXGearMatchPreset == 0) { return; }   // 旧 8 分モードに中ボスはない
 	const float T = SessionTime();
 	const float At = (GXGearCrownNow > 0.f) ? GXGearCrownNow : V73::CrownAppearSec;
@@ -7646,6 +7703,7 @@ void AXGearF1GameMode::CrownBanish()
 // 🔴 v62 §4（docs/58）: ラスボス「王の降臨」の駆動。5:00 = ラストゴールド置換 → 降臨 → ボス戦 → 6:00 帰還。
 void AXGearF1GameMode::TickKingBoss(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickKingBoss");
 	if (GXGearMatchPreset == 0) { return; }   // 旧 8 分モードに王の降臨はない
 	if (GXGearKingBoss == 0 && GXGearKingBossNow <= 0.f) { return; }
 	const float T = SessionTime();
@@ -8202,6 +8260,7 @@ void AXGearF1GameMode::PlaceRiftSet(const FXGearRiftSet& S, const FVector& At)
 //   PE を動かさないのが肝（動かすと PE 側の配置ロジックに上書きされる = v191 の 0/6）。
 void AXGearF1GameMode::TickGoldPair(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickGoldPair");
 	if (GoldPairPendingT <= 0.f)
 	{
 		return;
@@ -8260,6 +8319,7 @@ void AXGearF1GameMode::TickGoldPair(float Dt)
 //      同時に開くので位相は 1 つで足りる（= 状態を機体数ぶん持たない）。
 void AXGearF1GameMode::TickStartRifts(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickStartRifts");
 	using namespace XGearTuning;
 	// 🔴 v191 §3③: 床のサンプラは**演出の有無に関わらず同じ窓で**回す。
 	//   演出が出ているときだけ測ると、A/B が取れない（= 床が演出のせいか、
@@ -8527,6 +8587,7 @@ void AXGearF1GameMode::LogStartRiftRects(APlayerController* PC, const FString& F
 //   PE は v132 の蟹歩きで出てくる（出現直後は動いているので位相が距離で進む）。
 void AXGearF1GameMode::TickKingRift(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickKingRift");
 	using namespace XGearTuning;
 	// 🔴 v137 / docs/56 §5.13: **確認部屋からも呼べる**ようにする。
 	//   王の刻を待たないと見られない要素は、検証も判定も待たされ続ける
@@ -8952,6 +9013,7 @@ namespace XGearNetFunnel
 //   🔴 **陰性対照 = 幕1 の同じ漏斗。**王の刻だけが低い環が、詰まりの場所。
 void AXGearF1GameMode::TickFunnel(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickFunnel");
 	if (!GetWorld()) { return; }
 	// 🔴 v145: **計器が測る対象を変えてはいけない**（docs/56 = 計器は自分を測る）。
 	//   初版は毎フレーム「全 cohort × 全機体」の距離を取っており、
@@ -9615,6 +9677,7 @@ void AXGearF1GameMode::PracticeOpenRift()
 //      = 猛攻は**執行への導線**であって死因ではない（docs/67 §0 / docs/02 §6.0）。
 void AXGearF1GameMode::TickKingOnslaught(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickKingOnslaught");
 	using namespace XGearTuning;
 	if (!bV62KingDone || bV62KingReturned || !KingBoss.IsValid()) { return; }
 	const float T = SessionTime();
@@ -9754,6 +9817,7 @@ float AXGearF1GameMode::RingRadiusAt(float T) const
 
 void AXGearF1GameMode::TickRingClosure(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickRingClosure");
 	if (GXGearRingClosure == 0) { return; }    // 🔴 v62-7: §3 全撤廃（既定）= リング/カーテン/減衰を出さない
 	if (GXGearMatchPreset == 0) { return; }   // 旧 8 分に外縁封鎖はない
 	const float T = SessionTime();
@@ -9852,6 +9916,7 @@ void AXGearF1GameMode::TickRingClosure(float Dt)
 
 void AXGearF1GameMode::TickActivePE(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickActivePE");
 	if (!GXGearMatchPreset || IsSessionEnded())
 	{
 		return;
@@ -9933,6 +9998,7 @@ void AXGearF1GameMode::TickActivePE(float Dt)
 
 void AXGearF1GameMode::TickNests(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickNests");
 	if (!GXGearMatchPreset || IsSessionEnded())
 	{
 		return;
@@ -9998,6 +10064,7 @@ void AXGearF1GameMode::TickNests(float Dt)
 				V47ZoneCenters[i] = W->PatrolCenter;
 				if (AActor* L = NestLightA[i].Get())
 				{
+					XGEAR_GT_SCOPE("F1GameMode.TickNests.MoveLight");
 					L->SetActorLocation(FVector(W->PatrolCenter.X, W->PatrolCenter.Y,
 					                            L->GetActorLocation().Z));
 				}
@@ -10154,6 +10221,7 @@ static FAutoConsoleVariableRef CVarXGearDebrisShot(
 
 void AXGearF1GameMode::TickDebrisShot(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickDebrisShot");
 	if (GXGearDebrisShot <= 0.f || GetWorld()->GetTimeSeconds() < GXGearDebrisShot)
 	{
 		return;
@@ -10190,6 +10258,7 @@ void AXGearF1GameMode::TickDebrisShot(float Dt)
 //   同じ姿勢・**連続フレーム**で「MARKED あり / なし」を撮り、差分を測る。
 void AXGearF1GameMode::TickMarkShot(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickMarkShot");
 	if (GXGearMarkShot <= 0.f) { return; }
 	const double Now = FPlatformTime::Seconds();
 	static double ArmT = -1.0;
@@ -10267,6 +10336,7 @@ static FAutoConsoleVariableRef CVarXGearColorReadCtl(
 
 void AXGearF1GameMode::TickColorRead(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickColorRead");
 	if (GXGearColorRead <= 0.f) { return; }
 	// 🔴 v180: 工程を**置く / 撮る**に割った。
 	//   1 ラン目は同じフレームで「並べて・ドローンを湧かせて・撮る」をやっており、
@@ -10467,6 +10537,7 @@ void AXGearF1GameMode::TickColorRead(float Dt)
 
 void AXGearF1GameMode::TickRiftPixel(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickRiftPixel");
 	if (GXGearRiftPixel <= 0.f) { return; }
 	static const float Dists[4] = { 50.f, 30.f, 15.f, 5.f };
 	constexpr float StepSec = 2.6f;
@@ -10587,6 +10658,7 @@ void AXGearF1GameMode::TickRiftPixel(float Dt)
 
 void AXGearF1GameMode::TickLidShot(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickLidShot");
 	if (GXGearLidShot <= 0.f)
 	{
 		return;
@@ -10668,6 +10740,7 @@ static FAutoConsoleVariableRef CVarXGearHoundTest(
 
 void AXGearF1GameMode::TickHoundTest(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickHoundTest");
 	if (GXGearHoundTest <= 0.f || GetWorld()->GetTimeSeconds() < GXGearHoundTest)
 	{
 		return;
@@ -10715,6 +10788,7 @@ void AXGearF1GameMode::TickHoundTest(float Dt)
 
 void AXGearF1GameMode::TickPodTest(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickPodTest");
 	if (GXGearPodTest <= 0.f || PodTestPhase >= 9)
 	{
 		return;
@@ -10830,6 +10904,7 @@ void AXGearF1GameMode::TickPodTest(float Dt)
 //   v32 マトリクスと同型の強制検証 — 中央から包囲下で全速離脱し、脱出可能性を機械証明する。
 void AXGearF1GameMode::TickNestEscape(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickNestEscape");
 	if (GXGearNestEscapeTest <= 0.f || EscState >= 3)
 	{
 		return;
@@ -10933,6 +11008,7 @@ void AXGearF1GameMode::TickNestEscape(float Dt)
 
 void AXGearF1GameMode::TickV43(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickV43");
 	const float T = SessionTime();
 	// 🔴 v47 §5a: 狩場ローテーション（45〜60s 周期で管轄 A→B→C…。管轄内率 100% は配置側が保証）
 	if (GXGearMatchPreset)
@@ -12178,6 +12254,7 @@ void AXGearF1GameMode::SpawnEconomy()
 
 void AXGearF1GameMode::TickLaps(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickLaps");
 	// ラップボーナス（docs/26 §3c の副次採用）: 原点まわりの角度を累積し 1 周ごとに加点
 	for (TActorIterator<AXGearPawn> It(GetWorld()); It; ++It)
 	{
@@ -12317,6 +12394,7 @@ void AXGearF1GameMode::RequestBlackout(const TCHAR* Why)
 
 void AXGearF1GameMode::TickBlackout(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickBlackout");
 	const float T = SessionTime();
 	// 発火判定。v31 = 消灯1（60s 固定・扉と同時）+ スケジューラ要求（255s〜 / 上限 BLK_MaxCount）。
 	// v30(対照) = 従来の 2 回固定（フェーズ遷移 +3s の実効値 243/363）。
@@ -12436,6 +12514,7 @@ void AXGearF1GameMode::TickBlackout(float Dt)
 
 void AXGearF1GameMode::TickSessionV12(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickSessionV12");
 	if (IsSessionEnded())
 	{
 		return;
@@ -13051,6 +13130,7 @@ void AXGearF1GameMode::FireEvent(int32 Type, int32 Idx)
 
 void AXGearF1GameMode::TickEvents(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickEvents");
 	if (!GXGearV31 || GXGearEvents == 0 || IsSessionEnded())
 	{
 		return;
@@ -13189,6 +13269,7 @@ bool AXGearF1GameMode::IsPressured(const AXGearPawn* P) const
 
 void AXGearF1GameMode::TickPressure(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickPressure");
 	if (IsSessionEnded())
 	{
 		return;
@@ -13353,6 +13434,7 @@ void AXGearF1GameMode::AuditJurCoverage()
 // 別で競合しない — 王もプレイヤーも同じ 1 位を狙う多重圧は docs/32 の意図どおり。
 void AXGearF1GameMode::TickBounty(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickBounty");
 	if (!XGearV32Enabled() || IsSessionEnded())
 	{
 		if (AXGearPawn* Bp = BountyPawnW.Get())
@@ -13415,6 +13497,7 @@ void AXGearF1GameMode::TickBounty(float Dt)
 // 将来 Niagara/デカール化）。表示はローカルプレイヤーの分だけ = 「自分にしか見えない」の実装形
 void AXGearF1GameMode::TickRevengeRing()
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickRevengeRing");
 	if (!XGearV32Enabled())
 	{
 		return;
@@ -13443,6 +13526,7 @@ void AXGearF1GameMode::TickRevengeRing()
 // 実行例: --exec-extra "xgear.AutoPilot 0, xgear.StealTest 10, xgear.StealAbsorbSec 3.0"
 void AXGearF1GameMode::TickStealTest(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickStealTest");
 	if (GXGearStealTest <= 0.f)
 	{
 		return;
@@ -13469,6 +13553,7 @@ void AXGearF1GameMode::TickStealTest(float Dt)
 // 実行例: --exec-extra "xgear.AutoPilot 0, xgear.CaptureLevTest 8, xgear.GuardianFreeze 1"
 void AXGearF1GameMode::TickCaptureLevTest(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickCaptureLevTest");
 	if (GXGearCaptureLevTest <= 0.f)
 	{
 		return;
@@ -13636,6 +13721,7 @@ static FAutoConsoleVariableRef CVarXGearDroneShowTest(
 
 void AXGearF1GameMode::TickDroneShowTest(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickDroneShowTest");
 	if (GXGearDroneShowTest == 0.f)
 	{
 		return;
@@ -13735,6 +13821,7 @@ static FAutoConsoleVariableRef CVarXGearWorstTest(
 
 void AXGearF1GameMode::TickWorstTest(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickWorstTest");
 	if (GXGearWorstTest <= 0.f)
 	{
 		return;
@@ -13846,6 +13933,7 @@ static FAutoConsoleVariableRef CVarXGearRevengeTest(
 
 void AXGearF1GameMode::TickRevengeTest(float Dt)
 {
+	XGEAR_GT_SCOPE("F1GameMode.TickRevengeTest");
 	if (GXGearRevengeTest <= 0.f)
 	{
 		return;

@@ -37,10 +37,12 @@ CC_CLASSES = {"XGearCCGameMode", "XGearCCPawn", "XGearCCHUD", "XGearShell"}
 #   🔴 L-A（2026-11-08）: [LA]・[LA-*] = 参照動画の見えの層（docs/80 = 全モード共通の世界の見え = LOOK- と同じ類）。PRISMFALL の規則のタグではない
 #      （足す前のゲートで ❌「許可表の外のタグ: LA×1, LA-C168×1, LA-MAT×1, LA-SKY×1, LA-TRAIL×…」= 新盤面の全段の 1 本目）
 CC_TAGS_EXACT = {"CC", "CLASS-CENSUS", "SPIN-CHK", "SMOKE", "SHELL", "STAGE-LIST", "STAGE-SELECT", "PRAC-STAGE",
-                 "PRAC-LIGHT", "PRACTICE", "HUD-PX", "VFX", "PLATFORM", "SETTINGS", "LA", "LB"}
+                 "PRAC-LIGHT", "PRACTICE", "HUD-PX", "VFX", "PLATFORM", "SETTINGS", "LA", "LB", "LC", "GTPROBE"}
 #   L-B（2026-11-12）: [LB]・[LB-*] = 盤面 B の描画と質感の層（docs/82 = L-A と同じ類・PRISMFALL の規則のタグではない）
 #      （足す前のゲートで ❌「許可表の外のタグ: LB×1, LB-ATMOS×1, LB-CRYSTAL×1, LB-GEM×2, LB-LIGHTS×1, LB-MAT×1, LB-MPC×1, LB-SHADOW×1, LB-STAGE2×2」= 新盤面の全段の 1 本目）
-CC_TAGS_PREFIX = ("CC-", "LOOK-", "PERF", "VIS-", "LA-", "LB-")
+#   L-C 段 C（2026-11-15）: [LC] = 軽くするための描画の設定の読み戻し（全モード共通の世界の見え）・[GTPROBE]・[GTPROBE-*] = ゲームスレッドの計測の口（xgear.GTProbe 1 のときだけ出る計器）。PRISMFALL の規則のタグではない
+#      （足す前のゲートで ❌「許可表の外のタグ: LC×1」= 新盤面の全段の 1 本目・2026-11-15）
+CC_TAGS_PREFIX = ("CC-", "LOOK-", "PERF", "VIS-", "LA-", "LB-", "GTPROBE-")
 # [SHOT] は 2 つの意味を持つ: 計測のハーネスの自動スクリーンショット（全モード共通）と、PRISMFALL のショット（弾）。中身で分ける
 SHOT_HARNESS = re.compile(r"\[SHOT\] (armed|t=)")
 

@@ -1,4 +1,5 @@
 #include "XGearClashDummy.h"
+#include "XGearGTProbe.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -63,6 +64,7 @@ void AXGearClashDummy::TakeVSDamage(float HpAmount)
 
 void AXGearClashDummy::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("ClashDummy.Tick");
 	Super::Tick(DeltaSeconds);
 	if (RespawnTimer > 0.f)
 	{

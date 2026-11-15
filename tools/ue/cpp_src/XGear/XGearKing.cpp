@@ -1,5 +1,6 @@
 // XGearKing.cpp — 🔴 v62 §4 ラスボス「王の降臨」（docs/58 §4）実装
 #include "XGearKing.h"
+#include "XGearGTProbe.h"
 #include "XGearCrownbearer.h"
 #include "XGearF1GameMode.h"   // v73 docs/62 §3: 欠片の host
 
@@ -192,6 +193,7 @@ void AXGearKingOrb::BeginPlay()
 
 void AXGearKingOrb::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("KingOrb.Tick");
 	Super::Tick(Dt);
 	// 🔴 v73: host は王か冠持ち。中心だけが違い、挙動は共通（機構を分岐させない）。
 	AXGearKing* K = King.Get();
@@ -517,6 +519,7 @@ void AXGearKing::BeginReturn()
 
 void AXGearKing::UpdateGaze(float Dt)
 {
+	XGEAR_GT_SCOPE("King.UpdateGaze");
 	// 陰性対照: 視線を切ると mark を作らない = 執行が起きない（docs/56 類型A の証明）。
 	if (GXGearKingGazeOff != 0)
 	{
@@ -594,6 +597,7 @@ void AXGearKing::ExecuteMarked()
 
 void AXGearKing::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("King.Tick");
 	Super::Tick(Dt);
 	LifeT += Dt;
 	PhaseT += Dt;
@@ -768,6 +772,7 @@ void AXGearKing::StartBossRevealCam()
 
 void AXGearKing::TickBossRevealCam(float Dt)
 {
+	XGEAR_GT_SCOPE("King.TickBossRevealCam");
 	if (RevealCamT <= 0.f) { return; }
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC) { RevealCamT = 0.f; return; }

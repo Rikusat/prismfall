@@ -1,4 +1,5 @@
 #include "XGearKingLid.h"
+#include "XGearGTProbe.h"
 
 #include "AssetRegistry/AssetData.h"
 #include "AssetRegistry/IAssetRegistry.h"
@@ -446,6 +447,7 @@ void AXGearKingLid::SetPreset(int32 P)
 
 void AXGearKingLid::Tick(float Dt)
 {
+	XGEAR_GT_SCOPE("KingLid.Tick");
 	Super::Tick(Dt);
 	if (!bBuilt)
 	{

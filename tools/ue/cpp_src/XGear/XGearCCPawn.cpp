@@ -1,4 +1,5 @@
 #include "XGearCCPawn.h"
+#include "XGearGTProbe.h"
 #include "XGearCCGameMode.h"
 #include "XGearLookLA.h"           // L-A ビット 16（挙動）
 #include "XGearLookLB.h"           // 機体の影（Ric 2026-11-13）
@@ -351,6 +352,7 @@ void AXGearCCPawn::ResetSlopeStats()
 
 void AXGearCCPawn::TickSlopeStats(float Dt)
 {
+	XGEAR_GT_SCOPE("CCPawn.TickSlopeStats");
 	if (!bSlopeStatsOn)
 	{
 		bPrevLocValid = false;
@@ -473,6 +475,7 @@ void AXGearCCPawn::PollInput(float Dt)
 
 void AXGearCCPawn::Tick(float DeltaSeconds)
 {
+	XGEAR_GT_SCOPE("CCPawn.Tick");
 	Super::Tick(DeltaSeconds);
 	XGearLookLB::TickGearShadow(this);   // 🔴 Ric 2026-11-13: 機体は影を落とさない
 	if (!bLookApplied)
