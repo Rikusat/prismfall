@@ -23,6 +23,16 @@ public:
 	float BlockedSec = 0.f;
 	float BlockClearSec = 0.f;
 	FVector BlockNormal = FVector::ZeroVector;
+	// 🔴 C-2P 計測の口: 機体ごとの掃引の費用（xgear.GTProbe 1 のときだけ足す）・最後の掃引の結果（めり込みで始まったか・当たった形・法線・深さ）。
+	//   bot の頭の [BOT-STUCK]（進まない bot の証人）が読んで 0 に戻す。動きは変えない
+	double GTMoveSec = 0.0;
+	int32 GTMoveN = 0;
+	bool bLastBlock = false, bLastPen = false;
+	FVector LastHitN = FVector::ZeroVector;
+	float LastPenDepth = 0.f, LastHitTime = 1.f;
+	TWeakObjectPtr<class UPrimitiveComponent> LastHitComp;
+	float PenSec = 0.f;
+	int32 PenFrames = 0, BlockFrames = 0, MoveFrames = 0;
 	// 外部（クラッシュ解決・ダッシュ）からの瞬間速度変化。cm/s
 	void AddVelocityCms(const FVector& DeltaVCms) { Velocity += DeltaVCms; }
 

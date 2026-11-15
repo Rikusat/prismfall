@@ -83,6 +83,12 @@ private:
 	FVector WhiskVec = FVector::ZeroVector;
 	int32 WhiskN = 0, WhiskProbeN = 0;
 	double PressedSec = 0.0;     // 掃引が止められていた秒の合計（避けている間も含む = 押し付けられていた総量）
+	// 🔴 C-2P: 進まない bot の証人（[BOT-STUCK]）= 10 秒で 3m 進まなければ、位置・周りの 8 方位の形・入力の向き・掃引の結果と費用を 1 行
+	FVector StuckRef = FVector::ZeroVector, StuckStart = FVector::ZeroVector;
+	float StuckT = 0.f;
+	bool bStuckInit = false;
+	int32 StuckWhisk0 = 0, StuckAvoid0 = 0, StuckN = 0;
+	FVector DbgWant = FVector::ZeroVector, DbgWantA = FVector::ZeroVector;
 	bool bHumSummaryDone = false;
 	FVector HumanizeDir(class AXGearPawn* P, const FVector& Want, float Dt);
 	FVector JitterAim(const FVector& Aim);

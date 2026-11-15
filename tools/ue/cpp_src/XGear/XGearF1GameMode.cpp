@@ -1,5 +1,6 @@
 #include "XGearF1GameMode.h"
 #include "XGearGTProbe.h"
+#include "PhysicsEngine/BodySetup.h"   // C-2P: 出撃点の確かめ（重い形か）
 
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -1028,6 +1029,12 @@ float AXGearF1GameMode::SessionLimitSec() const
 const FString& XGearSizeRankKey(int32 Rank, float* OutSpanM);
 
 // 🔴 C-2P（PRISMFALL の直し A）: 巣の光を動かす呼び出し。0 = 止める（既定）/ 1 = 前の呼び出し（毎フレーム失敗して警告を出す = 陰性対照）
+// 🔴 C-2P: bot の出撃点が置いた形に囲まれていないかを確かめる（説明は出撃の所）
+static int32 GXGearBotSpawnOpen = 1;
+static FAutoConsoleVariableRef CVarXGearBotSpawnOpen(
+	TEXT("xgear.BotSpawnOpen"), GXGearBotSpawnOpen,
+	TEXT("C-2P: 1 = bot の出撃点を、重い形に囲まれていれば（12 方位のうち重い形に止められない向きが 7 本に満たない）、環の上で 9 本以上通る所へずらす（既定）/ 0 = 前（確かめない = 陰性対照）。出撃は BeginPlay = 起動後に打っても効かない → 陰性対照は環境変数 XGEAR_BOT_SPAWN_OPEN=0"),
+	ECVF_Cheat);
 static int32 GXGearNestLightMove = 0;
 static FAutoConsoleVariableRef CVarXGearNestLightMove(TEXT("xgear.NestLightMove"), GXGearNestLightMove,
 	TEXT("PRISMFALL 巣の収斂: 巣の光を巣の中心へ動かす呼び出し。0 = 止める（既定・光は動かせる設定でない = 元から動いていない）/ 1 = 前の呼び出し（警告が出る = 陰性対照）"));
@@ -1319,8 +1326,8 @@ void AXGearF1GameMode::BeginPlay()
 	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	for (int32 i = 0; i < F1RoamBotCount; ++i)
 	{
-		const float Ang = 2.f * PI * i / FMath::Max(1, F1RoamBotCount) + 0.5f;
-		const FVector Loc = FVector(FMath::Cos(Ang), FMath::Sin(Ang), 0.f)
+		const float Ang0 = 2.f * PI * i / FMath::Max(1, F1RoamBotCount) + 0.5f;
+		const FVector Loc = FVector(FMath::Cos(Ang0), FMath::Sin(Ang0), 0.f)
 			* F1RoamRadiusM * 0.6f * M2CM + FVector(0.f, 0.f, 150.f);
 		AXGearPawn* Bot = GetWorld()->SpawnActor<AXGearPawn>(AXGearPawn::StaticClass(), Loc,
 		                                                     FRotator::ZeroRotator, SP);
@@ -1330,6 +1337,77 @@ void AXGearF1GameMode::BeginPlay()
 		}
 		Bot->bCanPickup = true;        // COLLECT の実体（docs/19 §7）— VSlice 追尾機は false のまま
 		Bot->ApplyGearScale(V9GearScale);   // v9: 敵機体も ×1.5（動画の同型シルエット）
+		// 🔴 C-2P（PRISMFALL の直し C の 2 つ目の名指し）: 出撃点が、置いた形に囲まれていないかを確かめる。
+		//   実測 = bot の 1 機目（XGearPawn_1）の出撃点 (77.8, 43.4)m は cry1（結晶の輪・三角形 196 万枚）の内側 = 当たりの球（半径 1.17m）が
+		//   出られない（[BOT-MAP]）。その bot は試合の半分以上で輪の中に居て、めり込みから抜け出す計算を毎フレーム（1 回 3〜5ms）回していた
+		//   = 本試合の重いラン（ゲームスレッド 11〜14ms）の正体。
+		//   直し = 出撃した実際の位置から 12 方位へ 14m の球の掃引を引き、重い形（当たり = 三角形そのもの・3000 枚以上）に止められない向きが
+		//   7 本に満たなければ、環の上で角度をずらした点（9 本以上通る所）へ移す。床の段・柵など軽い形に当たる向きは「通る」と数える
+		//   （bot はそこでは進めている = 実測）。
+		//   形・当たり・他の bot の動きは変えていない。出撃は BeginPlay = -ExecCmds の cvar はまだ効いていない → 陰性対照は環境変数 XGEAR_BOT_SPAWN_OPEN=0
+		{
+			int32 SpawnOpenOn = GXGearBotSpawnOpen;
+			{
+				const FString Ev = FPlatformMisc::GetEnvironmentVariable(TEXT("XGEAR_BOT_SPAWN_OPEN"));
+				if (!Ev.IsEmpty()) { SpawnOpenOn = FCString::Atoi(*Ev); }
+			}
+			const float Rs = Bot->GetSimpleCollisionRadius();
+			FCollisionQueryParams QPo(SCENE_QUERY_STAT(XGearBotSpawnOpen), false, Bot);
+			const FCollisionObjectQueryParams Objo(ECC_WorldStatic);
+			// 重い形か（bot の頭の XGearBotIsHeavyShape と同じ決まり = 当たりが三角形そのもの・三角形 3000 枚以上）
+			auto Heavy = [](const FHitResult& H) -> bool
+			{
+				const UStaticMeshComponent* Cm = Cast<UStaticMeshComponent>(H.GetComponent());
+				const UStaticMesh* Sm = Cm ? Cm->GetStaticMesh() : nullptr;
+				const UBodySetup* Bs = Sm ? Sm->GetBodySetup() : nullptr;
+				return Bs && Bs->CollisionTraceFlag == CTF_UseComplexAsSimple && Sm->GetNumTriangles(0) >= 3000;
+			};
+			// bot が走る高さ（床の上 0.15m + 半径）に球の中心を置き、12 方位へ 14m。返す = 重い形に止められなかった本数
+			auto OpenAt = [&](const FVector& XY, float ZFrom) -> int32
+			{
+				FHitResult Hf;
+				const FVector Top(XY.X, XY.Y, ZFrom);
+				const float Fz = GetWorld()->LineTraceSingleByObjectType(Hf, Top, Top - FVector(0, 0, 3000.f), Objo, QPo) ? float(Hf.ImpactPoint.Z) : ZFrom - 150.f;
+				const FVector C0(XY.X, XY.Y, Fz + 15.f + Rs);
+				int32 N = 0;
+				for (int32 K = 0; K < 12; ++K)
+				{
+					const FVector Dir = FVector::ForwardVector.RotateAngleAxis(30.f * K, FVector::UpVector);
+					FHitResult Hs;
+					const bool bHit = GetWorld()->SweepSingleByObjectType(Hs, C0, C0 + Dir * 1400.f, FQuat::Identity, Objo, FCollisionShape::MakeSphere(Rs), QPo);
+					if (!bHit || !Heavy(Hs) || Hs.ImpactNormal.Z >= 0.5f) { ++N; }   // floor-like hits (normal up) do not count as blocked
+				}
+				return N;
+			};
+			const FVector Here = Bot->GetActorLocation();
+			const int32 OpenN0 = OpenAt(Here, float(Here.Z));
+			int32 OpenN = OpenN0;
+			float AngUse = Ang0;
+			if (SpawnOpenOn != 0 && OpenN0 < 7)
+			{
+				static const float Offs[] = {0.12f, -0.12f, 0.24f, -0.24f, 0.36f, -0.36f};
+				for (int32 K = 0; K < UE_ARRAY_COUNT(Offs); ++K)
+				{
+					const FVector L2 = FVector(FMath::Cos(Ang0 + Offs[K]), FMath::Sin(Ang0 + Offs[K]), 0.f) * F1RoamRadiusM * 0.6f * M2CM;
+					const int32 Nk = OpenAt(L2, 3000.f);
+					if (Nk >= 9)
+					{
+						AngUse = Ang0 + Offs[K];
+						OpenN = Nk;
+						Bot->SetActorLocation(FVector(L2.X, L2.Y, Here.Z), false, nullptr, ETeleportType::TeleportPhysics);
+						break;
+					}
+				}
+			}
+			const FVector Fin = Bot->GetActorLocation();
+			UE_LOG(LogTemp, Warning, TEXT("[BOT-SPAWN] bot#%d %s 出撃点 (%.1f, %.1f)m ｜ 出撃した所から 14m の内に重い形に止められない方位 %d/12（7 本に満たない = 重い形に囲まれている）%s / 確かめる %d（xgear.BotSpawnOpen・環境変数 XGEAR_BOT_SPAWN_OPEN）"),
+			       i, *Bot->GetName(), Fin.X / 100.f, Fin.Y / 100.f, OpenN0,
+			       OpenN0 >= 7 ? TEXT("= そのまま")
+			                   : (SpawnOpenOn == 0 ? TEXT("= 🔴 囲まれている（確かめを切ってある = 前のまま）")
+			                                       : (AngUse != Ang0 ? *FString::Printf(TEXT("= 🔴 囲まれていた → 環の上で %+.2f rad（%.1fm）ずらした（そこは %d/12）"), AngUse - Ang0, FMath::Abs(AngUse - Ang0) * F1RoamRadiusM * 0.6f, OpenN)
+			                                                         : TEXT("= 🔴 囲まれている・ずらす先が無い（そのまま）"))),
+			       SpawnOpenOn);
+		}
 		UXGearBotBrain* Brain = NewObject<UXGearBotBrain>(Bot, TEXT("RoamBrain"));
 		Brain->bChasePlayer = false;   // 追尾圧は Guardian の役割（HUNT は §7 の条件付き接近のみ）
 		// v7.0: docs/19 §7 エージェント化（COLLECT/HUNT/FLEE + 性格 2猛/2中/2臆病）

@@ -137,9 +137,21 @@ void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	FHitResult Hit;
 	{
 		XGEAR_GT_SCOPE("Move.Legacy.SafeMove");
+		const double GT0 = (XGearGT::GOn != 0) ? FPlatformTime::Seconds() : 0.0;
 		SafeMoveUpdatedComponent(Velocity * DeltaTime, UpdatedComponent->GetComponentQuat(), true, Hit);
+		if (XGearGT::GOn != 0) { GTMoveSec += FPlatformTime::Seconds() - GT0; ++GTMoveN; }
 	}
 	if (XGearGT::GOn != 0 && Hit.IsValidBlockingHit()) { XGearGT::NoteHit(TEXT("bot"), Hit); }
+	// 🔴 C-2P 計測の口: 最後の掃引の結果を覚える（[BOT-STUCK] が読む）。🔴 めり込みで始まった掃引は IsValidBlockingHit が偽 =
+	//   上の NoteHit にも、下の「押し付けられている秒」にも入らない（[GTPROBE-HIT] の「始まりでめり込み」が bot では常に 0 だった理由）
+	bLastBlock = Hit.bBlockingHit; bLastPen = Hit.bStartPenetrating;
+	++MoveFrames;
+	if (Hit.bBlockingHit)
+	{
+		++BlockFrames;
+		LastHitN = Hit.Normal; LastPenDepth = Hit.PenetrationDepth; LastHitTime = Hit.Time; LastHitComp = Hit.GetComponent();
+	}
+	if (Hit.bStartPenetrating) { PenSec += DeltaTime; ++PenFrames; } else { PenSec = 0.f; }
 	// 🔴 C-2P: 押し付けられている秒（壁の面 = 法線の上向きが小さい当たりだけ。床・坂は数えない）。0.3 秒 当たらなければ 0 へ
 	if (Hit.IsValidBlockingHit() && Hit.Normal.Z < 0.7f)
 	{

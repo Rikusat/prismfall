@@ -1,6 +1,6 @@
 # docs/81 — CORE CONQUEST 盤面 B「ハロー・ベイスン」発注表（棚の目録 + 新しい発注）
 
-- **版: v4（2026-11-15・docs/80 §13.14 = 置かれた 6 体〔台地 3・遮蔽の壁 3〕を受け入れて組み込んだ + 増築 docs/83 の発注の案 §2-E）**。前 = v3（2026-11-13・頼む順を上から・遠景の山は発注しない・近い台地は資産）/ v2.1（2026-11-12・物差しの確定）/ v2（2026-11-11・L-B 段 0）/ v1.1（C-2N-G）/ v1（C-2N-F）= git の履歴。🔴 更新は追記でなく**差し替え**。発注の**単一真実源**。
+- **版: v5（2026-11-15・docs/78 §5c.4 = 増築を仮の形で建てた C-2P 段 1 → §2-E を判定後の形へ: 別案 MW・葉 178.2 m・閂 E13 を足した・仮の形 28 個は確認部屋で名指しできる）**。前 = v4（2026-11-15・docs/80 §13.14 = 置かれた 6 体〔台地 3・遮蔽の壁 3〕を受け入れて組み込んだ + 増築 docs/83 の発注の案 §2-E）/ v3（2026-11-13・頼む順を上から・遠景の山は発注しない・近い台地は資産）/ v2.1（2026-11-12・物差しの確定）/ v2（2026-11-11・L-B 段 0）/ v1.1（C-2N-G）/ v1（C-2N-F）= git の履歴。🔴 更新は追記でなく**差し替え**。発注の**単一真実源**。
 - v2 で変えた物: ① 置かれた 11 体（v1 の #1〜#7・#13〜#16）を棚へ移し、測った数と使い方を書いた（§1）② 発注の作法を測った結果で改めた（§0）③ 取り下げ 9・出し直し 9・新規 24（§2）。v2.1 = 物差しで測り直した §1b・触れる部品 #30〜#36 に「合う見込み」・#30〜#32 の文の比（長さ = 高さの 3 倍・厚み = 高さの 1.2 倍）・#33・#34 を優先 B へ。根拠 = `docs/82_LB_Design.md` §1・§3.5・§6。
 - 🔴 寸法の照らし（比率の名指し）は `tools/cc_kit_intake.py` が**まだ `tools/c2n/order_c2nc.md` §3 を読む**（切り替えは資産を組み込む版 = L-B 段 2・台帳 C-195）。
 - 作法 = 憲法 docs/80 §7.5（Prism 3.1 / Image to 3D か Text to 3D / Texture・Mesh = Ultra / Material = PBR・Remove shadows / Smart Low-Poly ON / GLB）。🔴 PRISMFALL 法（球体・円盤禁止・光の幾何形・金の制約）は掛けない（docs/78 §3.0・§5b）。
@@ -738,9 +738,14 @@ crisp chiselled edges, not rounded, not melted, not clay-like;
 single object, game asset, PBR, no baked shadows
 ```
 
-### 2-E. 🔴 増築（サブ拠点の中州 2・サードストレートブリッジ 2 = docs/83）の発注の案 — **Ric の判定の前に生成しない**
+### 2-E. 🔴 増築（サブ拠点の中州 2・サードストレートブリッジ 2 = docs/83）の発注 — **判定済み（Ric 2026-11-15 = 別案 MW・D5 = CC の設計のまま・D6 = 落とし口と鎖の筒）= 生成してよい**
 
-- 設計 = `docs/83_CC_Extension_Design.md`（段 0・建てていない）。下の個数は既定案（置き方 R・1 枚の葉 169.6 m・降り方 = 落とし口 + 鎖の筒）の物 = D1・D5・D6 の判定で変わる。
+- 🔴 **今の盤面は仮の形で建ててある（C-2P 段 1・REPORT_C2P_1）**: 下の E2・E4〜E11・E13 と受けの塔（#40〜#43 の組）= 斜めの縞の材の箱（類 `PH_STONE`・`PH_SOLID`・`BR_*`）で 28 個。
+  確認部屋で「仮: 何（発注の番号）距離」の札が出る（`xgear.CCPlaceholder 1` = 既定・140 m 以内・`0` で消す）。一覧 = `data/cc_halo_b.txt` の `ph` 行（位置つき）。
+  資産が置かれたら、その類の箱を資産へ替える（当たりのある物 = 軸の塔・台座・車止め・閂 は物差し ±10 cm を測る）。レリックは今ある `RELIC_01` を置いてある（仮の形ではない）。
+- 🔴 建てた形で変わった数（段 0 の案 → 建てた形）: 置き方 = **MW（中州 西 2・可動橋 東 2）**・葉 169.6 → **178.2 m**（先の端 r 28.5 → 20 = 落とし口の真下を内部の床に）・立った頂 z 178.1 m・落とし口 2 × 2 本 = 4（5 × 5 m・落差 25.2 m）。門柱 E3 とカート E12 は**置いていない**（走れる面の上に当たりの無い物を置かない）= 発注は後回しでよい。
+
+- 設計 = `docs/83_CC_Extension_Design.md`（段 0）→ 建てた形 = `tools/c2n/designer/design_c2p.py`・`tools/c2n/ext0/design_c2p.md`。下の個数は段 0 の既定案の数のまま = 🔴 建てた形での数え直しはまだ（資産を置く版で、置く所から数える）。
 - 🔴 可動橋は**動く部品に分ける**（Ric 2026-11-15）: 葉（動く）= 桁の節 E8 + 床板・軌条（手続き）/ 軸のまわり（動く）= 天秤の腕 E5・釣り合い重り E6・鎖 E7 / 動かない物 = 軸の塔 E4・巻き上げ機の小屋 E9・受け台 E10・車止め E11・カート E12。1 部品 = 最長 ÷ 最短 ≤ 4。
 - 床板・軌条・光の線・鎖の筒の輪は手続き生成（平たい・細い物は出ない = §0 の 6）。発光と金属は頼まない（§0 の 4）= 黒い鉄に見せる所は UE の材で付ける。
 
@@ -758,6 +763,7 @@ single object, game asset, PBR, no baked shadows
 | E10 | CC_TB_SADDLE_01 | 受け台（水道橋の上の石の枕）| 10 × 4 × 2.5 | 2 | 無し |
 | E11 | CC_TB_BUFFER_01 | 車止め（採取台の先・低い石の塊）| 6 × 2 × 1.6 を 3 つ並べる | 6 | 触れる = 胴と同じ面 |
 | E12 | CC_TB_CART_01 | 運搬カート（結晶の塊を積んだ石と木の箱車）| 4 × 2.2 × 2.2 | 8 | 無し（飾り・走れる面の外）|
+| **E13**（v5 で新規）| CC_TB_BAR_01 | 閂（橋が立っている間、積み替えの台と葉の付け根の間を塞ぐ石と木の柵。橋が倒れると外れる）| 14 × 0.8 × 1.2 | 2 | 触れる = 台の側の 1 面は 1 枚の面・笠も基部も胴と同じ面 |
 
 - 回して使う今の棚: 腰壁（CC_WAISTWALL・CC_PARAPET）・遮蔽（CC_COVER_BOX・CC_WALL_FLUSH）・道の橋脚（#9〜#12）・橋脚の組（#40〜#43 = 受けの塔）。RELIC_01 は今ある資産（特例の内）。
 - 🔴 鉄の言葉について: docs/81 §0 の 4（金属の帯は出ない）に従い、文には金属を書かない。黒い鉄に見せたい所（鎖・軌条・桁の縁）は UE の材（今の GUNMETAL の類）で付ける。
@@ -832,7 +838,16 @@ crisp sharp edges, not rounded, not melted, not clay-like;
 no glowing parts; single object, game asset, PBR, no baked shadows
 ```
 
-（E3・E10・E11 は「2 × 2 × 6 の門柱」「10 × 4 × 2.5 の石の枕」「6 × 2 × 1.6 の低い石の塊」= docs/81 #30〜#36・#40〜#43 の文の型をそのまま使える。）
+```text
+E13 CC_TB_BAR_01
+Heavy low barrier beam that closes the end of a stone loading platform when a drawbridge is raised: one long squared stone-and-timber bar resting on two short stone posts,
+about twelve times longer than thick and one and a half times taller than thick; the side facing the platform is a single flat plane from bottom to top, no overhang, no ledge;
+pale grey-violet stone posts (light lavender-grey, not dark) and a dark weathered wood beam with carved stone end caps;
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
+no glowing parts; single object, game asset, PBR, no baked shadows
+```
+
+（E3・E10・E11 は「2 × 2 × 6 の門柱」「10 × 4 × 2.5 の石の枕」「6 × 2 × 1.6 の低い石の塊」= docs/81 #30〜#36・#40〜#43 の文の型をそのまま使える。🔴 E13 は比 17.5 : 1 : 1.5 = 1 体では出ない見込み（§0 の 2）→ 長さを 3 節に分けて頼むか、遮蔽の壁（#30〜#32）を 3 枚並べる方が確か。）
 
 ### 2a. 発注しない物（残す物と理由）
 
