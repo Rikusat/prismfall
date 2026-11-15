@@ -612,7 +612,27 @@ def v_cck_slope(lines):
     m = [x for x in m if x]
     if not m:
         return None, '[CC-SLOPE] 総括 の行が無い（xgear.CCRig 10 で走る）'
-    g = m[-1].groups()
+    # 🔴 C-2P: 総括の行が 2 行ある盤面（周回の道 14 本 > 機体 10 機 = 1 回目 + 2 回目〔増築の周回・可動橋 = 倒れた姿〕）= 全部の行が条件を満たすこと。
+    #    周回の道が機体より多いのに 1 行しか無い = 走っていない周回がある = ❌（黙って甘くしない）
+    oks, msgs = [], []
+    for x in m:
+        ok1, msg1 = _cck_slope_one(x.groups())
+        oks.append(ok1)
+        msgs.append(msg1)
+    nloop_all = int(m[-1].groups()[19])
+    npawn = int(m[-1].groups()[1])
+    need = 2 if nloop_all > npawn else 1
+    drops = [l for l in lines if '[CC-DROP] 降下 ' in l]
+    ok = all(oks) and len(m) >= need
+    extra = ''
+    if need == 2:
+        # 2 回目 = 葉の上の周回を走る = 落とし口の降下が 1 回以上あること（0 回 = 橋を渡っていない）
+        ok = ok and len(drops) >= 1
+        extra = ' ｜ 総括 %d 行（要 %d）・落とし口の降下 %d 回（要 1 以上）' % (len(m), need, len(drops))
+    return ok, ' ｜｜ '.join('%d 回目: %s' % (i + 1, s) for i, s in enumerate(msgs)) + extra
+
+
+def _cck_slope_one(g):
     (sec, n, st, stn, fall, stuck, stuckn, lapmin, lapavg, rt, vmax, p10, vlow, vn, rmean, rmin, rn,
      seam, seamn, nloop, follow) = g
     ok = (int(st) == 0 and int(fall) == 0 and int(stuck) == 0 and float(lapmin) >= 1.0 and follow == '1'
@@ -629,8 +649,8 @@ GATES_CCK = [
     dict(key='cc_tags', title='PRISMFALL の規則のタグ 0 行', find=r'LogTemp: ', verdict=v_cc_tags),
     dict(key='cc_spin', title='胴体の自転 0°', find=r'\[SPIN-CHK\]', verdict=v_cc_spin),
     dict(key='cc_idle', title='入力なしで向きが変わらない', find=r'\[CC-RIG\] 自転', verdict=v_cc_idle),
-    dict(key='cc_routes', title='到達時間（両陣営 ±5%・5 経路）', find=r'\[CC-RIG\] 到達', verdict=v_cc_routes),
-    dict(key='cck_slope', title='坂の周回（10 機・stall 0・落下 0・進まない 0・全機 1 周以上・這わない・継ぎ目 ≤2cm・周回 8 本）', find=r'\[CC-SLOPE\] 総括', verdict=v_cck_slope),
+    dict(key='cc_routes', title='到達時間（両陣営 ±5%・配置ファイルの経路の全部）', find=r'\[CC-RIG\] 到達', verdict=v_cc_routes),
+    dict(key='cck_slope', title='坂の周回（10 機・stall 0・落下 0・進まない 0・全機 1 周以上・這わない・継ぎ目 ≤2cm・周回 8 本以上・周回が機体より多い盤面 = 2 回で全部）', find=r'\[CC-SLOPE\] 総括', verdict=v_cck_slope),
     dict(key='cc_perf', title='性能（絶対判定）', find=r'\[PERFW\]', verdict=v_fps_min(60.0)),
 ]
 KINDS_CCK = {'cck_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的', 'cc_idle': '決定論的', 'cc_routes': '決定論的', 'cck_slope': '決定論的', 'cc_perf': '間欠的'}

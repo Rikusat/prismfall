@@ -1712,11 +1712,22 @@ float3 outc = col + acc;
 outc = lerp(float3(1.0, 1.0, 1.0) * dot(outc, float3(0.2126, 0.7152, 0.0722)), outc, kSat);
 if (Cfg.w > 0.0)
 {
-    float3 Cb = float3(CamP.x, -CamP.y, CamP.z) * 0.01;
-    float dl = abs(Cb.x * V.y - Cb.y * V.x) / max(length(V.xy), 0.05);
-    float hg = saturate(1.0 - dl / Cfg.y);
+    float hg;
+    float hk = 1.0;
+    if (Heart.y > 0.5)
+    {
+        float rr = length(Pw.xy) * 0.01;
+        hg = saturate(1.0 - abs(rr - Heart.y) / max(Heart.z, 0.1));
+        hk = Heart.w;
+    }
+    else
+    {
+        float3 Cb = float3(CamP.x, -CamP.y, CamP.z) * 0.01;
+        float dl = abs(Cb.x * V.y - Cb.y * V.x) / max(length(V.xy), 0.05);
+        hg = saturate(1.0 - dl / Cfg.y);
+    }
     float hf = 1.0 - 0.55 * saturate((Pw.z * 0.01 - Cfg.z) / max(Heart.x, 1.0));
-    outc += tn3 * ((1.0 - Fr) * hg * hg * hf * Cfg.w * 0.6 * (0.15 + 0.85 * G.h3(float3(j1, seed, 1.0))));
+    outc += tn3 * ((1.0 - Fr) * hg * hg * hf * Cfg.w * hk * 0.6 * (0.15 + 0.85 * G.h3(float3(j1, seed, 1.0))));
 }
 return outc * (Par2.x * lerp(Lo2.w, 1.0, rich));
 """
@@ -1794,12 +1805,19 @@ def make_gem_mat(name, c, mpc, tab, cid, states=None, core=None):
     to = _ex(m, unreal.MaterialExpressionTextureObject, -1300, 420)
     to.set_editor_property("texture", tab)
     try_props(to, [("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)], name + ".Tab")
+    heart_e = None
     if cid == 1:
         tint = _state_color(m, c, states or {}, -3400, 900)
         co = core or {}
         hh = float(co.get("h", 76.0))
         # Cfg = (吸収の土台, 芯の光の柱の太さ m, 床の高さ m, 柱の倍率) / Heart.x = 山の高さ m
         cfg = (GEM_ABS_BASE[1], CORE_HEART_R_K * hh, float(co.get("z", -5.9)), CORE_HEART)
+        # 🔴 C-2P: 輪の形のコア（設計が core に ring_mid を持つ）= 芯の光を輪の真ん中の円からの水平の距離で配る。
+        #    Heart = (山の高さ m, 輪の真ん中の半径 m〔0 = 軸の柱 = 前の作り〕, 光の届く半径 m, 強さの倍率)。3 つは材のスカラ = C++ が xgear.LBParam で上書きできる
+        sp_mid = _ex(m, unreal.MaterialExpressionScalarParameter, -1700, 960, parameter_name="HeartMid", default_value=float(co.get("ring_mid", 0.0)))
+        sp_r = _ex(m, unreal.MaterialExpressionScalarParameter, -1700, 1040, parameter_name="HeartR", default_value=float(co.get("ring_r", 10.0)))
+        sp_k = _ex(m, unreal.MaterialExpressionScalarParameter, -1700, 1120, parameter_name="HeartK", default_value=float(co.get("ring_k", 1.0)))
+        heart_e = _app(m, _app(m, _app(m, _k1(m, hh, -1700, 900), sp_mid, -1560, 940), sp_r, -1440, 980), sp_k, -1320, 1020)
     elif cid >= 2:
         e_ = c.get("emis") or [0.6, 0.5, 1.0]
         mx_ = max(e_) or 1.0
@@ -1820,7 +1838,7 @@ def make_gem_mat(name, c, mpc, tab, cid, states=None, core=None):
              ("Par", _mpc_vec(m, mpc, "GemPar", -1300, 720)), ("Par2", _mpc_vec(m, mpc, "GemPar2", -1300, 800)),
              ("Lo", _mpc_vec(m, mpc, "GemLo", -1300, 1040)), ("Lo2", _mpc_vec(m, mpc, "GemLo2", -1300, 1120)), ("Lo3", _mpc_vec(m, mpc, "GemLo3", -1300, 1200)), ("Hi", _mpc_vec(m, mpc, "GemHi", -1300, 1280)),
              ("Cfg", _ex(m, unreal.MaterialExpressionConstant4Vector, -1300, 880, constant=unreal.LinearColor(cfg[0], cfg[1], cfg[2], cfg[3]))),
-             ("Heart", _ex(m, unreal.MaterialExpressionConstant4Vector, -1300, 960, constant=unreal.LinearColor(hh, 0.0, 0.0, 0.0)))]
+             ("Heart", heart_e if heart_e is not None else _ex(m, unreal.MaterialExpressionConstant4Vector, -1300, 960, constant=unreal.LinearColor(hh, 0.0, 0.0, 0.0)))]
     ins = []
     for nm, _e in wires:
         ci = unreal.CustomInput()

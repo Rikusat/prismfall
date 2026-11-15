@@ -140,6 +140,18 @@ void UXGearMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType
 		SafeMoveUpdatedComponent(Velocity * DeltaTime, UpdatedComponent->GetComponentQuat(), true, Hit);
 	}
 	if (XGearGT::GOn != 0 && Hit.IsValidBlockingHit()) { XGearGT::NoteHit(TEXT("bot"), Hit); }
+	// 🔴 C-2P: 押し付けられている秒（壁の面 = 法線の上向きが小さい当たりだけ。床・坂は数えない）。0.3 秒 当たらなければ 0 へ
+	if (Hit.IsValidBlockingHit() && Hit.Normal.Z < 0.7f)
+	{
+		BlockedSec += DeltaTime;
+		BlockClearSec = 0.f;
+		BlockNormal = Hit.Normal;
+	}
+	else
+	{
+		BlockClearSec += DeltaTime;
+		if (BlockClearSec > 0.3f) { BlockedSec = 0.f; }
+	}
 	if (Hit.IsValidBlockingHit())
 	{
 		XGEAR_GT_SCOPE("Move.Legacy.Slide");

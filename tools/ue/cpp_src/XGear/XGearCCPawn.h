@@ -48,6 +48,7 @@ public:
 	bool bRigDriven = false;
 	void SetDrive(float Throttle, float Steer, bool bBrake);
 	void PlaceAt(const FVector2D& MapXY, float MapYawDeg);   // 盤面の座標（m・東 = 0°）へ置き直す
+	void PlaceAtLevel(const FVector2D& MapXY, float MapYawDeg, float ZM);   // 🔴 C-2P: 層のある盤面 = 高さの手掛かり（床の z m）の 3m 上から床を探して置く
 
 	// ---- 計器 ----
 	FVector2D MapXY() const;        // 盤面の座標 m

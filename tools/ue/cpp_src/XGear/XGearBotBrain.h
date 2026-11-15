@@ -70,6 +70,19 @@ private:
 	double HumRawSpikeN = 0, HumRawN = 0, HumOutSpikeN = 0, HumOutN = 0;
 	double HumOutAbsSum = 0.0;
 	int32 HumSwitchN = 0;
+	// 🔴 C-2P（PRISMFALL の直し C）: bot は動きで避ける = 同じ物に押し付けられ続けたら、面に沿う向きへ切り替える（入力の向きだけ・物理は不変）
+	FVector AvoidDir(class AXGearPawn* P, const FVector& Want, float Dt);
+	FVector AvoidVec = FVector::ZeroVector;
+	float AvoidT = 0.f;
+	bool bAvoidFlip = false;
+	int32 AvoidN = 0;            // 避けた回数
+	double AvoidPressSec = 0.0;  // 避ける前に押し付けられていた秒の合計
+	float AvoidLogT = 0.f;       // 60 秒ごとの証人の行
+	// 2 版: 先に見て離れる（0.1 秒ごとに 3 本の線・重い形だけ）
+	float WhiskT = 0.f, WhiskHold = 0.f;
+	FVector WhiskVec = FVector::ZeroVector;
+	int32 WhiskN = 0, WhiskProbeN = 0;
+	double PressedSec = 0.0;     // 掃引が止められていた秒の合計（避けている間も含む = 押し付けられていた総量）
 	bool bHumSummaryDone = false;
 	FVector HumanizeDir(class AXGearPawn* P, const FVector& Want, float Dt);
 	FVector JitterAim(const FVector& Aim);

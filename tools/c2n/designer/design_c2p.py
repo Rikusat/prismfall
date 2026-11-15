@@ -497,10 +497,14 @@ def add_bridge(B, name, ang, team):
     for so in (-1, 1):
         hx, hy = rhat[0] * r_h + that[0] * so * ho, rhat[1] * r_h + that[1] * so * ho
         zc_, hh_ = (zh - P["tb_thick"] + zb) / 2, (zh - P["tb_thick"] - zb) / 2
-        for (ua, ub, off, half_w) in (((rhat[0], rhat[1], 0.0), lat, hr / 2, ht_w / 2), ((rhat[0], rhat[1], 0.0), lat, -hr / 2, ht_w / 2)):
+        # 🔴 実装役（実走 slope2a）: 筒の壁の芯を落とし口の縁に置くと、壁の頭が縁の内側へ 7.5cm 出て棚になる = 機体が床板の厚み 1.6m ぶん落ちた所で
+        #    その棚に載って止まった（高さ 18.11m = 床板の下面 + 船体の半高）。筒の内面を縁の 0.30m 外へ（床板の穴の壁は 3.8° 傾く = 下面で 0.11m ずれる分も含む）
+        cm_ = 0.30
+        for (ua, ub, off, half_w) in (((rhat[0], rhat[1], 0.0), lat, hr / 2 + cm_ + 0.075, ht_w / 2 + cm_ + 0.15),
+                                      ((rhat[0], rhat[1], 0.0), lat, -(hr / 2 + cm_ + 0.075), ht_w / 2 + cm_ + 0.15)):
             T.obox(CHUTE, (hx + ua[0] * off, hy + ua[1] * off, zc_), ua, ub, (0.0, 0.0, 1.0), 0.075, half_w, hh_)
-        for off in (ht_w / 2, -ht_w / 2):
-            T.obox(CHUTE, (hx + lat[0] * off, hy + lat[1] * off, zc_), (rhat[0], rhat[1], 0.0), lat, (0.0, 0.0, 1.0), hr / 2, 0.075, hh_)
+        for off in (ht_w / 2 + cm_ + 0.075, -(ht_w / 2 + cm_ + 0.075)):
+            T.obox(CHUTE, (hx + lat[0] * off, hy + lat[1] * off, zc_), (rhat[0], rhat[1], 0.0), lat, (0.0, 0.0, 1.0), hr / 2 + cm_ + 0.15, 0.075, hh_)
         B.glow_arc(hx, hy, 3.0, 0, 360, Z_ARENA, w=0.4, mat="GLOW_W")
         drops.append({"x": hx, "y": hy, "z_top": zh, "z_floor": Z_ARENA, "size": [hr, ht_w], "chute_bottom_z": zb})
     for cls_, what_, od_ in (("BR_%s_LEAF" % name, "葉（床板・桁・採取台・車止め）", "床板 = 手続き生成 / 桁の節 E8・車止め E11"), ("BR_%s_LEAFV" % name, "葉の軌条と肋", "E8 CC_TB_RIB_01（肋）"),
@@ -714,7 +718,8 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
         ux_, uy_ = math.cos(math.radians(q0)), math.sin(math.radians(q0))
         for rr_ in (ri - 0.8, ro + 0.8):
             B.glow_line(ux_ * rr_ - uy_ * w2, uy_ * rr_ + ux_ * w2, ux_ * rr_ + uy_ * w2, uy_ * rr_ - ux_ * w2, Z_ARENA, w=0.4, mat="ZONE", mirror=False)
-    B.core = {"x": 0.0, "y": 0.0, "z": Z_ARENA, "h": cm["apex"] - Z_ARENA}
+    # 🔴 実装役（状態の読みの直し）: 輪の形のコア = 芯の光（状態の色）を輪の真ん中の円へ（18 の結晶 v2 の材が読む）。ring_mid が無い設計 = 軸の柱（前の作り）
+    B.core = {"x": 0.0, "y": 0.0, "z": Z_ARENA, "h": cm["apex"] - Z_ARENA, "ring_mid": (ri + ro) / 2, "ring_r": 10.0, "ring_k": 1.0}
     # ---- 場所: 案 B = 今の東西の広場は court・sub は中州
     for s in B.sites:
         if s["kind"] == "sub":
@@ -767,6 +772,11 @@ def make(state=None, mark_mode=None, quiet=False, fast=None):
         io.open(CACHE, "w", encoding="utf-8", newline="\n").write(json.dumps(cache, ensure_ascii=False))
     # ---- 周回（足す分）= B.loops_extra（今の 8 本 = export_ue.make_loops が口の坂から作る物のまま）
     B.loop_arena_r = (44.5, 45.0, 44.0, 45.5, 46.0)        # 坂の周回の闘技場の弧 = 輪の外の回廊（r 39〜50）の中
+    # 🔴 実装役（実走 slope2a）: 口の直線 → 回廊の弧 の直角の折れを円弧で丸める半径の候補 m（今の旋回半径 11.6m の機体が手前から曲がり始める道）。
+    #    丸めないと、対角の口（輪に入口が無い向き）から入る機体が内へ膨らんで結晶の輪に触れた（壁 47 回・継ぎ目 9.4cm）
+    B.loop_fillet_r = (12.0, 10.0, 8.0)
+    # 🔴 実装役: 経路の到達 = 終点から 3m の内（前 = 原点から zone_r の内。自陣側サブへ・相手側サブへ・橋の根元へ の経路はコアで終わらない）
+    B.route_arrive = "end"
     B.loops_extra = make_extra_loops(B)
     # ---- 框（今の框は残す。足す框は p_ で始める）
     add_cams(B)

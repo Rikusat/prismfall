@@ -1,4 +1,8 @@
 #include "XGearBotBrain.h"
+#include "XGearMovementComponent.h"   // C-2P: BlockedSec / BlockNormal (bots steer away when pressed against the same thing)
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "XGearGTProbe.h"
 #include "XGearRelic.h"   // 🔴 v198 §1: RELIC を取りに行く
 #include "XGearNetFunnel.h"
@@ -208,6 +212,167 @@ void UXGearBotBrain::LogBotItem(AXGearPawn* P, const TCHAR* Item, AXGearPawn* Tg
 	       Aggression, Caution, (GXGearBotItemSkill >= 0.f) ? GXGearBotItemSkill : V62B::ItemSkill0);
 }
 
+// 🔴 C-2P（PRISMFALL の直し C・Ric 2026-11-15「bot は動きで避ける」= REPORT_LC_1 §1.3 の案 C）
+//   名指し（L-C 段 C）: bot の古い移動の道の掃引が、三角形そのものを当たりにしている目印の形（LND_GATE_01_ai・cry1・LND_STATUE_PRAY_01）に
+//   押し付けられ続ける = 機体 9 機で 3.6〜9.0ms。bot の頭には「当たっている」を見る口が無かった（目標へ向き続ける）。
+//   直し = 掃引が BotAvoidPressSec 秒 続けて止められたら、当たった面に沿う向き（目標に近い側）+ 面から離れる向きへ BotAvoidHoldSec 秒 切り替える。
+//   目標が面の真向こう（沿う向きが決まらない）なら、避けるたびに左右を入れ替える（凹んだ角から出る）。
+static int32 GXGearBotAvoid = 2;
+static FAutoConsoleVariableRef CVarXGearBotAvoid(
+	TEXT("xgear.BotAvoid"), GXGearBotAvoid,
+	TEXT("C-2P: 2 = 重い形を先に見て離れる + 押し付けられたら避ける（既定）/ 1 = 押し付けられ続けたら面に沿う向きへ避けるだけ / 0 = 前（目標へ向き続ける = 陰性対照）"),
+	ECVF_Cheat);
+static float GXGearBotAvoidPressSec = 0.35f;
+static FAutoConsoleVariableRef CVarXGearBotAvoidPressSec(TEXT("xgear.BotAvoidPressSec"), GXGearBotAvoidPressSec,
+	TEXT("C-2P: bot が避け始めるまでに押し付けられている秒（既定 0.35）"), ECVF_Cheat);
+static float GXGearBotAvoidHoldSec = 0.9f;
+static FAutoConsoleVariableRef CVarXGearBotAvoidHoldSec(TEXT("xgear.BotAvoidHoldSec"), GXGearBotAvoidHoldSec,
+	TEXT("C-2P: bot が避ける向きを保つ秒（既定 0.9）"), ECVF_Cheat);
+
+static float GXGearBotWhiskM = 6.f;
+static FAutoConsoleVariableRef CVarXGearBotWhiskM(TEXT("xgear.BotWhiskM"), GXGearBotWhiskM,
+	TEXT("C-2P: bot が重い形を先に見る距離 m（既定 6・速いときは 速さ × 0.7 秒 まで伸びる）"), ECVF_Cheat);
+static int32 GXGearBotAvoidTris = 3000;
+static FAutoConsoleVariableRef CVarXGearBotAvoidTris(TEXT("xgear.BotAvoidTris"), GXGearBotAvoidTris,
+	TEXT("C-2P: bot が先に避ける「重い形」= 当たりが三角形そのもの かつ 三角形がこの数以上（既定 3000）"), ECVF_Cheat);
+
+// 重い形か（当たり = 三角形そのもの・三角形が xgear.BotAvoidTris 枚以上）。形ごとに 1 回だけ調べて覚える
+static bool XGearBotIsHeavyShape(const FHitResult& H)
+{
+	const UStaticMeshComponent* C = Cast<UStaticMeshComponent>(H.GetComponent());
+	const UStaticMesh* SM = C ? C->GetStaticMesh() : nullptr;
+	if (!SM)
+	{
+		return false;
+	}
+	static TMap<TWeakObjectPtr<const UStaticMesh>, bool> Cache;
+	static int32 CacheTris = -1;
+	if (CacheTris != GXGearBotAvoidTris) { Cache.Reset(); CacheTris = GXGearBotAvoidTris; }
+	if (const bool* F = Cache.Find(SM))
+	{
+		return *F;
+	}
+	const UBodySetup* BS = SM->GetBodySetup();
+	const bool bHeavy = BS && BS->CollisionTraceFlag == CTF_UseComplexAsSimple && SM->GetNumTriangles(0) >= GXGearBotAvoidTris;
+	Cache.Add(SM, bHeavy);
+	if (bHeavy)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[BOT-AVOID] 重い形を覚えた: %s（三角形 %d・当たり = 三角形そのもの）= bot は先に見て離れる"), *SM->GetName(), SM->GetNumTriangles(0));
+	}
+	return bHeavy;
+}
+
+FVector UXGearBotBrain::AvoidDir(AXGearPawn* P, const FVector& Want, float Dt)
+{
+	if (GXGearBotAvoid == 0 || !P)
+	{
+		return Want;
+	}
+	// ---- 2 版: 先に見て離れる（重い形だけ）----
+	if (GXGearBotAvoid >= 2)
+	{
+		if (WhiskHold > 0.f)
+		{
+			WhiskHold -= Dt;
+			return WhiskVec;
+		}
+		WhiskT -= Dt;
+		const FVector W2w = FVector(Want.X, Want.Y, 0.f).GetSafeNormal();
+		UWorld* Wd = P->GetWorld();
+		if (WhiskT <= 0.f && Wd && !W2w.IsNearlyZero())
+		{
+			WhiskT = 0.1f;
+			++WhiskProbeN;
+			const FVector C = P->GetActorLocation();
+			const float L = FMath::Max(GXGearBotWhiskM * 100.f, float(P->GetVelocity().Size2D()) * 0.7f);
+			const float LS = L * 0.6f;
+			FCollisionQueryParams QP(SCENE_QUERY_STAT(XGearBotWhisk), false, P);
+			const FCollisionObjectQueryParams Obj(ECC_WorldStatic);
+			auto Probe = [&](const FVector& Dir, float Len, FHitResult& H) -> bool
+			{
+				return Wd->LineTraceSingleByObjectType(H, C, C + Dir * Len, Obj, QP) && H.ImpactNormal.Z < 0.5f && XGearBotIsHeavyShape(H);
+			};
+			const FVector Wa = W2w.RotateAngleAxis(-35.f, FVector::UpVector), Wb = W2w.RotateAngleAxis(35.f, FVector::UpVector);
+			FHitResult Hc, Ha, Hb;
+			const bool bC = Probe(W2w, L, Hc), bA = Probe(Wa, LS, Ha), bB = Probe(Wb, LS, Hb);
+			if (bC || bA || bB)
+			{
+				FVector Steer = W2w;
+				if (bC)
+				{
+					const FVector N = FVector(Hc.ImpactNormal.X, Hc.ImpactNormal.Y, 0.f).GetSafeNormal();
+					FVector T(-N.Y, N.X, 0.f);
+					const float Along = FVector::DotProduct(T, W2w);
+					if (FMath::Abs(Along) >= 0.25f)
+					{
+						if (Along < 0.f) { T = -T; }                       // 進みたい向きに近い側へ沿う
+					}
+					else if (bA != bB)
+					{
+						// 正面から当たる = 脇の線が空いている側へ
+						const FVector Free = bA ? Wb : Wa;
+						if (FVector::DotProduct(T, Free) < 0.f) { T = -T; }
+					}
+					else
+					{
+						if (bAvoidFlip) { T = -T; }
+						bAvoidFlip = !bAvoidFlip;
+					}
+					const float K = 1.f - FMath::Clamp(Hc.Distance / FMath::Max(L, 1.f), 0.f, 1.f);   // 0 = 遠い / 1 = 目の前
+					Steer = T + N * (0.25f + 0.9f * K) + W2w * 0.15f;
+				}
+				else
+				{
+					// 脇だけが近い = その面から離れる向きを足す（通り抜けられる門の柱の間は真ん中へ寄る）
+					if (bA) { Steer += FVector(Ha.ImpactNormal.X, Ha.ImpactNormal.Y, 0.f).GetSafeNormal() * (0.9f * (1.f - FMath::Clamp(Ha.Distance / FMath::Max(LS, 1.f), 0.f, 1.f))); }
+					if (bB) { Steer += FVector(Hb.ImpactNormal.X, Hb.ImpactNormal.Y, 0.f).GetSafeNormal() * (0.9f * (1.f - FMath::Clamp(Hb.Distance / FMath::Max(LS, 1.f), 0.f, 1.f))); }
+				}
+				if (!Steer.IsNearlyZero())
+				{
+					WhiskVec = Steer.GetSafeNormal();
+					WhiskHold = 0.25f;
+					++WhiskN;
+					return WhiskVec;
+				}
+			}
+		}
+	}
+	if (AvoidT > 0.f)
+	{
+		AvoidT -= Dt;
+		return AvoidVec;
+	}
+	UXGearMovementComponent* MC = P->GetXGearMovement();
+	if (!MC || MC->BlockedSec < GXGearBotAvoidPressSec)
+	{
+		return Want;
+	}
+	const FVector N = FVector(MC->BlockNormal.X, MC->BlockNormal.Y, 0.f).GetSafeNormal();
+	if (N.IsNearlyZero())
+	{
+		return Want;
+	}
+	FVector T(-N.Y, N.X, 0.f);
+	const FVector W2 = FVector(Want.X, Want.Y, 0.f).GetSafeNormal();
+	const float Along = FVector::DotProduct(T, W2);
+	if (FMath::Abs(Along) < 0.2f)
+	{
+		// 目標が面の真向こう = 沿う向きが決まらない → 避けるたびに左右を入れ替える
+		if (bAvoidFlip) { T = -T; }
+		bAvoidFlip = !bAvoidFlip;
+	}
+	else if (Along < 0.f)
+	{
+		T = -T;
+	}
+	AvoidVec = (T * 0.8f + N * 0.6f).GetSafeNormal();
+	AvoidT = GXGearBotAvoidHoldSec;
+	++AvoidN;
+	AvoidPressSec += MC->BlockedSec;
+	MC->BlockedSec = 0.f;
+	return AvoidVec;
+}
+
 // 操舵フィルタ: 要求方位 Want へ**スプリング+減衰の角速度**で回頭（レート上限つき）。
 // 物理は不変 — SetBotDrive へ渡す**入力方位**だけが滑らかになる。臨界未満の減衰 = 過操舵→揺り戻し。
 FVector UXGearBotBrain::HumanizeDir(AXGearPawn* P, const FVector& Want, float Dt)
@@ -225,21 +390,24 @@ FVector UXGearBotBrain::HumanizeDir(AXGearPawn* P, const FVector& Want, float Dt
 		if (FMath::RadiansToDegrees(RawW) > 300.f) { ++HumRawSpikeN; }
 	}
 	HumRawPrevRad = WantRad;
+	// 🔴 C-2P: 押し付けられ続けたら避ける向きへ（生の要求方位の計測はそのまま = 上で済んでいる）
+	const FVector WantA = AvoidDir(P, Want, Dt);
 	if (!GXGearBotHuman)
 	{
-		return Want;   // 対照群 = 即時反応
+		return WantA;   // 対照群 = 即時反応
 	}
+	const float WantARad = FMath::Atan2(WantA.Y, WantA.X);
 	if (!bHumInit)
 	{
 		bHumInit = true;
-		HumHeadingRad = WantRad;
+		HumHeadingRad = WantARad;
 		HumTurnVel = 0.f;
-		return Want;
+		return WantA;
 	}
 	// 個性: 速度型は機敏・射撃型は重い（型が動きにも出る = docs/49 §5-3）
 	const float AxisK = 1.f + 0.06f * (P->ProfileSpeedAxis() - P->ProfileShotAxis());
 	const float RateMax = FMath::DegreesToRadians(V49::BotTurnRateDeg) * AxisK;
-	const float Err = FMath::FindDeltaAngleRadians(HumHeadingRad, WantRad);
+	const float Err = FMath::FindDeltaAngleRadians(HumHeadingRad, WantARad);
 	HumTurnVel += (V49::BotTurnK * Err - V49::BotTurnDampK * HumTurnVel) * Dt;
 	HumTurnVel = FMath::Clamp(HumTurnVel, -RateMax, RateMax);
 	HumHeadingRad = FMath::UnwindRadians(HumHeadingRad + HumTurnVel * Dt);
@@ -1542,6 +1710,23 @@ void UXGearBotBrain::TickComponent(float DeltaTime, ELevelTick TickType,
 		       *P->GetName(), HumRawN > 0 ? 100.0 * HumRawSpikeN / HumRawN : 0.0, double(HumRawN),
 		       HumOutN > 0 ? 100.0 * HumOutSpikeN / HumOutN : 0.0, double(HumOutN),
 		       HumOutN > 0 ? HumOutAbsSum / HumOutN : 0.0, HumSwitchN, GXGearBotHuman);
+		UE_LOG(LogTemp, Warning,
+		       TEXT("[BOT-AVOID] %s: 避けた %d 回（押し付けられていた秒の合計 %.1f・避ける前の平均 %.2f 秒）/ xgear.BotAvoid %d・押し付け %.2f 秒で避ける・保つ %.1f 秒"),
+		       *P->GetName(), AvoidN, AvoidPressSec, AvoidN > 0 ? AvoidPressSec / AvoidN : 0.0, GXGearBotAvoid, GXGearBotAvoidPressSec, GXGearBotAvoidHoldSec);
+	}
+	// 🔴 C-2P: bot は動きで避ける = 60 秒ごとの証人（避けた回数・掃引が止められていた秒）。0 回でも行を出す（行が無い = 経路が通っていない）
+	{
+		if (UXGearMovementComponent* MCa = P->GetXGearMovement())
+		{
+			if (MCa->BlockClearSec <= 0.f) { PressedSec += DeltaTime; }
+		}
+		AvoidLogT += DeltaTime;
+		if (AvoidLogT >= 60.f)
+		{
+			AvoidLogT = 0.f;
+			UE_LOG(LogTemp, Warning, TEXT("[BOT-AVOID] t=%.0f %s: 先に見て離れた %d 回（線を引いた %d 回）・押し付けられてから避けた %d 回（累計）・掃引が止められていた秒 %.1f（累計）/ xgear.BotAvoid %d"),
+			       HumGM ? HumGM->SessionTime() : -1.f, *P->GetName(), WhiskN, WhiskProbeN, AvoidN, PressedSec, GXGearBotAvoid);   // SESSIONTIME-OK: witness line time stamp only (match only)
+		}
 	}
 	if (bAgentMode)
 	{

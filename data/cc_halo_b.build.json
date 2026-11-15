@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2p.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "2623f39691efa1b612d87d560726d062c6b0a9e96b9805efdd7ed4141a8b4849",
+ "input_digest": "5ec5437c77f6f0d5ad5a7a8c9ea1729d1a20ad7613568430992d875ba3ca3031",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
@@ -7397,7 +7397,10 @@
   "x": 0.0,
   "y": 0.0,
   "z": -5.9,
-  "h": 39.84247371723768
+  "h": 39.84247371723768,
+  "ring_mid": 35.0,
+  "ring_r": 10.0,
+  "ring_k": 1.0
  },
  "states": {
   "blue": {
@@ -7421,56 +7424,7 @@
  },
  "zone_r": 31.0,
  "zone_r_in": 0.0,
- "solids_on_walk_bad": [
-  {
-   "name": "isle_cov_SW_0",
-   "cells": 48
-  },
-  {
-   "name": "isle_cov_SW_1",
-   "cells": 48
-  },
-  {
-   "name": "isle_cov_SW_2",
-   "cells": 48
-  },
-  {
-   "name": "isle_ped_SW",
-   "cells": 104
-  },
-  {
-   "name": "isle_cov_NW_0",
-   "cells": 48
-  },
-  {
-   "name": "isle_cov_NW_1",
-   "cells": 48
-  },
-  {
-   "name": "isle_cov_NW_2",
-   "cells": 48
-  },
-  {
-   "name": "isle_ped_NW",
-   "cells": 104
-  },
-  {
-   "name": "tb_tower_SE_-1",
-   "cells": 100
-  },
-  {
-   "name": "tb_tower_SE_1",
-   "cells": 100
-  },
-  {
-   "name": "tb_tower_NE_-1",
-   "cells": 100
-  },
-  {
-   "name": "tb_tower_NE_1",
-   "cells": 100
-  }
- ],
+ "solids_on_walk_bad": [],
  "slot_kinds": {
   "beam": {
    "bit": 4096,

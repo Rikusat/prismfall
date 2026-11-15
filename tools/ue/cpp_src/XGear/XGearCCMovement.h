@@ -61,12 +61,13 @@ public:
 	float FloorTiltDeg = 0.f;      // 足元の床の傾き °
 	float FloorZCm = 0.f;          // 足元の床の高さ（いちばん高い標本）cm
 	int32 FloorSamplesHit = 0;     // 直近の足元の標本で床に数えた数（0〜9）
+	int32 DropEdgeHoldTicks = 0;   // 🔴 C-2P: 落とし口の縁で高さを保った刻みの数（証人 = [CC-DROP] の行）
 
 	void StopNow();                // 速度と舵を 0 に（置き直しのとき）
 	static bool GroundFollowOn();  // xgear.CCGroundFollow（1 = 足元 3 × 3 点 / 0 = 真下 1 本）
 	float HoverCm() const;         // 浮きの高さ cm（xgear.CCHover）
 
-	struct FFloor { float Z = 0.f; FVector N = FVector::UpVector; int32 NHit = 0; };
+	struct FFloor { float Z = 0.f; FVector N = FVector::UpVector; int32 NHit = 0; int32 NHeld = 0; };   // NHeld = 落とし口の縁で面の高さを置いた標本の数
 	FFloor SampleFloor(const FVector& Center, float YawDeg) const;   // 船体の足元 3 × 3 点の床（機体の置き直しも使う）
 
 private:

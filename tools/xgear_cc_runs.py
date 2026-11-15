@@ -45,12 +45,14 @@ RUN_CMD_SHORT = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
                  "--field", "cc", "--skip-content", "--skip-build", "--lookdev", "--kill",
                  "--lookdev-sec", "45", "--shots", "2", "--force-attack", "0",
                  "--exec-extra", "xgear.CCRig 1"]
-# 🔴 C-2N-B: 新盤面（設計の道具の盤面 XGear_CCK_HaloB）。表 = --mode cck（別の分母）。全段 = 自転 → 経路の到達 → 坂の周回 180 秒（xgear.CCRig 11）/ 短い = 自転の段だけ
+# 🔴 C-2N-B: 新盤面（設計の道具の盤面 XGear_CCK_HaloB）。表 = --mode cck（別の分母）。全段 = 自転 → 経路の到達 → 坂の周回 180 秒 × 2 回（xgear.CCRig 11）/ 短い = 自転の段だけ
 KIT_MAP = "/Game/XGear/Maps/XGear_CCK_HaloB"
 RUN_CMD_KIT = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
                "--field", "cc", "--map", KIT_MAP, "--skip-content", "--skip-build", "--lookdev", "--kill",
-               "--lookdev-sec", "560", "--shots", "2", "--force-attack", "0",
-               "--exec-extra", "xgear.CCRig 11"]   # 自転 → 経路の到達（5 経路 × 両陣営）→ 坂の周回 180 秒
+               "--lookdev-sec", "990", "--shots", "2", "--force-attack", "0",
+               "--exec-extra", "xgear.CCRig 11"]   # 自転 → 経路の到達（配置ファイルの経路の全部 × 両陣営）→ 坂の周回 180 秒 → 🔴 C-2P: 坂の周回の 2 回目 180 秒（増築の周回・可動橋 = 倒れた姿）
+#   🔴 C-2P（増築）: 経路 5 → 10（× 両陣営 = 20 本）+ 坂の周回が 2 回 = ゲームの始まりから全段の終わりまで 912 秒（実測 rig11a）→ lookdev-sec 560 → 990。
+#      コマンドが変わった = 前の runs とは混ぜない（n を取り直す）
 RUN_CMD_KIT_SHORT = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
                      "--field", "cc", "--map", KIT_MAP, "--skip-content", "--skip-build", "--lookdev", "--kill",
                      "--lookdev-sec", "45", "--shots", "2", "--force-attack", "0",

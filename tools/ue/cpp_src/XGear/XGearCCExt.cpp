@@ -159,7 +159,13 @@ bool XGearCCExt::ParseRow(const TArray<FString>& P)
 }
 
 int32 XGearCCExt::NumBridges() { return GBridges.Num(); }
-int32 XGearCCExt::NumPlaceholders() { return GPhs.Num(); }
+int32 XGearCCExt::NumPlaceholders()
+{
+	// レリックの置き場（PH_RELIC）は数えない = 置いてあるのは今ある資産 RELIC_01 そのもの（仮の形ではない）
+	int32 N = 0;
+	for (const FPh& H : GPhs) { N += (H.Key == TEXT("PH_RELIC")) ? 0 : 1; }
+	return N;
+}
 float XGearCCExt::BridgeUpFrac(int32 Index)
 {
 	return GBridges.IsValidIndex(Index) ? FMath::Clamp(GBridges[Index].Angle / FMath::Max(GBridges[Index].UpDeg, 1.f), 0.f, 1.f) : -1.f;
@@ -323,13 +329,27 @@ void XGearCCExt::DrawLabels(UCanvas* Canvas, APlayerController* PC)
 	const float Sc = FMath::Max(1.f, Canvas->ClipY / 720.f);
 	const float MaxCm = GXGearCCPlaceholderM * M2Cm;
 	int32 NDrawn = 0;
+	TArray<FVector2D> Used;
 	for (const FPh& H : GPhs)
 	{
+		if (H.Key == TEXT("PH_RELIC")) { continue; }
 		const float D = float(FVector::Dist(CamLoc, H.PosUE));
 		if (D > MaxCm) { continue; }
 		FVector2D S;
 		if (!PC->ProjectWorldLocationToScreen(H.PosUE, S, false)) { continue; }
 		if (S.X < 0.f || S.Y < 0.f || S.X > Canvas->ClipX || S.Y > Canvas->ClipY) { continue; }
+		// 同じ所の札（可動橋の 4 類 = 軸の点）は重なって読めない = 下へずらす
+		for (int32 Guard = 0; Guard < 10; ++Guard)
+		{
+			bool bClash = false;
+			for (const FVector2D& U : Used)
+			{
+				if (FMath::Abs(U.Y - S.Y) < 12.f * Sc && FMath::Abs(U.X - S.X) < 360.f * Sc) { bClash = true; break; }
+			}
+			if (!bClash) { break; }
+			S.Y += 13.f * Sc;
+		}
+		Used.Add(S);
 		const FString Txt = FString::Printf(TEXT("仮: %s（%s）%.0fm"), *H.What, *H.Order, D / M2Cm);
 		FCanvasTextItem T(S, FText::FromString(Txt), F, FLinearColor(1.f, 0.92f, 0.55f));
 		T.Scale = FVector2D(Sc * 0.9f, Sc * 0.9f);

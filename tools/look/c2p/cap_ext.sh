@@ -10,7 +10,8 @@ rm -f "$S/${NAME}.done"
 A="xgear.CCBridge $BR|xgear.CCHud 0|xgear.CCPlaceholder 1|xgear.CCRelic 1|xgear.CCKitGeom 0|xgear.CCKitAsset -1|xgear.LA 511|xgear.LB -1|xgear.LC -1|xgear.CCMarkState 0"
 A="$A${AX:+|$AX}"
 # extra aerial frames (board coordinates): bridges from SE / one bridge side view / islands / core from south-above / core from east / top-down close of core / edge close
-XF='xbrE/aerial/300/-260/120/137.5/-17/70~xbrS/aerial/80/-360/70/71.8/4.4/80~xisl/aerial/-260/-200/70/36.2/-21.4/70~xcore/aerial/0/-110/75/90/-36/70~xcoreE/aerial/120/0/60/180/-27/70~xcoreT/aerial/0/0/140/90/-89.9/60~xedge/aerial/-232/-60/6/60/-12/80~xislL/aerial/-126/-150/5/90/-4/80'
+XF='xbrE/aerial/300/-260/120/137.5/-17/70~xbrS/aerial/80/-360/70/71.8/4.4/80~xisl/aerial/-260/-200/70/36.2/-21.4/70~xcore/aerial/0/-110/75/90/-36/70~xcoreE/aerial/120/0/60/180/-27/70~xcoreT/aerial/0/0/140/90/-89.9/60~xedge/aerial/-232/-60/6/60/-12/80~xislL/aerial/-126/-150/5/90/-4/80~xbrER/aerial/300/260/120/-137.5/-17/70~xbrSR/aerial/80/360/70/-71.8/4.4/80~xislR/aerial/-260/200/70/-36.2/-21.4/70~xcoreR/aerial/0/110/75/-90/-36/70~xislLR/aerial/-126/150/5/-90/-4/80~v3R/aerial/-180/390/150/-65.2/-15/75'
+XF="$XF${XFX:+~$XFX}"   # more extra frames (env XFX)
 EXTRA="xgear.CCHud 0, xgear.CCBridge $BR, xgear.CCFrameABSettle 2.5, xgear.CCFrameExtra $XF, xgear.CCFrameOnly $ONLY, xgear.CCFrameABCmdA $A, xgear.CCFrameABCmdB $B, xgear.CCRig 8"
 echo "$EXTRA" > "$S/${NAME}_exec.txt"
 mkdir -p "$S/${NAME}_stale" && mv /c/UE/XGear5/Saved/Screenshots/XGearAuto/*.png "$S/${NAME}_stale/" 2>/dev/null

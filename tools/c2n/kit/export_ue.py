@@ -233,6 +233,38 @@ def loop_max_turn(P):
     return worst
 
 
+def _fillet_line_circle(p0, d, ra, rho, tdir):
+    """🔴 C-2P: 直線（点 p0 を通り向き d）と、原点中心・半径 ra の円を、半径 rho の円弧でつなぐ。円弧は ra の外・直線の tdir の側。
+       戻り = (直線の上の接点 T1, 円弧の点の列〔T1 の次 … T2 の前〕, 円の上の接点 T2)。作れなければ None"""
+    nx, ny = -d[1], d[0]
+    if nx * tdir[0] + ny * tdir[1] < 0:
+        nx, ny = -nx, -ny
+    ax, ay = p0[0] + rho * nx, p0[1] + rho * ny
+    ad = ax * d[0] + ay * d[1]
+    disc = ad * ad - (ax * ax + ay * ay) + (ra + rho) ** 2
+    if disc <= 0:
+        return None
+    cands = [-ad + math.sqrt(disc), -ad - math.sqrt(disc)]          # p0 + d·s が接点
+    best = None
+    for s in cands:
+        cx, cy = ax + d[0] * s, ay + d[1] * s
+        t1 = (p0[0] + d[0] * s, p0[1] + d[1] * s)
+        if math.hypot(*t1) < ra:                                      # 接点が円の内 = 違う方の解
+            continue
+        if best is None or abs(s) < abs(best[0]):
+            best = (s, cx, cy, t1)
+    if best is None:
+        return None
+    s, cx, cy, t1 = best
+    k = ra / (ra + rho)
+    t2 = (cx * k, cy * k)
+    a1, a2 = math.atan2(t1[1] - cy, t1[0] - cx), math.atan2(t2[1] - cy, t2[0] - cx)
+    da = (a2 - a1 + math.pi) % (2 * math.pi) - math.pi
+    n = max(2, int(abs(math.degrees(da)) / 10.0) + 1)
+    mid = [(cx + rho * math.cos(a1 + da * i / n), cy + rho * math.sin(a1 + da * i / n)) for i in range(1, n)]
+    return t1, mid, t2, s
+
+
 def make_loops(B, spokes, r_mid=108.0, r_top=92.0, r_bot=48.0, clear_m=1.6, edge_m=1.3):
     """坂の周回（C-2N-B・xgear.CCRig 10）: 隣り合う 2 本の口の坂を通る閉じた周回。
        中環 → 口の坂を下る → 闘技場の外寄りの弧 → 隣の口の坂を上る → 中環の弧で戻る。
@@ -353,22 +385,55 @@ def make_loops(B, spokes, r_mid=108.0, r_top=92.0, r_bot=48.0, clear_m=1.6, edge
         b_out, a_out = ang_near(up[-1], b), ang_near(down[0], a)
         # 闘技場の弧の半径の候補: 設計が B.loop_arena_r を持てばそれ（C-2N-C = 制圧エリアの環の中の遮蔽を避ける）
         for ra in getattr(B, "loop_arena_r", (44.0, 43.0, 45.0, 42.0, 46.0)):
-            p_in = down + arc(ra, a_in, b_in) + up
-            if not ok_path(p_in):
+            p_in = None
+            # 🔴 C-2P: 口の直線 → 闘技場の弧 → 次の口の直線 の 2 つの直角の折れを円弧で丸める（設計が B.loop_fillet_r を持つ盤面だけ・大きい半径から試す）
+            for rho in tuple(getattr(B, "loop_fillet_r", ())) + (0.0,):
+                if rho <= 0.0:
+                    cand, fil = down + arc(ra, a_in, b_in) + up, 0.0
+                else:
+                    sgn = 1.0 if b_in >= a_in else -1.0
+                    def tang(g):
+                        return (-sgn * math.sin(math.radians(g)), sgn * math.cos(math.radians(g)))
+                    def unit(p, q):
+                        l_ = math.hypot(q[0] - p[0], q[1] - p[1])
+                        return ((q[0] - p[0]) / l_, (q[1] - p[1]) / l_)
+                    d_in = unit(down[-2], down[-1])                      # 口の直線の終わりの向き（内向き）
+                    d_out = unit(up[0], up[1])                          # 次の口の直線の始めの向き（外向き）
+                    f1 = _fillet_line_circle(down[-1], d_in, ra, rho, tang(a_in))
+                    t_end = tang(b_in)
+                    f2 = _fillet_line_circle(up[0], d_out, ra, rho, (-t_end[0], -t_end[1]))
+                    if f1 is None or f2 is None:
+                        continue
+                    (t1, m1, t2, s1), (u1, m2, u2, s2) = f1, f2
+                    g1, g2 = ang_near(t2, a_in), ang_near(u2, b_in)
+                    if (g2 - g1) * sgn < 2.0:                           # 弧が残らない（丸めどうしが重なる）
+                        continue
+                    # 直線の上の接点より先（内側）の点を落とす。接点が直線の端より内（s > 0）なら端までを残す
+                    keep_d = [p for p in down if (p[0] - t1[0]) * d_in[0] + (p[1] - t1[1]) * d_in[1] < -0.05]
+                    keep_u = [p for p in up if (p[0] - u1[0]) * d_out[0] + (p[1] - u1[1]) * d_out[1] > 0.05]
+                    if len(keep_d) < 2 or len(keep_u) < 2:
+                        continue
+                    cand = keep_d + [t1] + m1 + arc(ra, g1, g2) + m2[::-1] + [u1] + keep_u
+                    fil = rho
+                if ok_path(cand):
+                    p_in, fil_used = cand, fil
+                    break
+            if p_in is None:
                 continue
             for rm in (r_mid, r_mid - 2.0, r_mid + 2.0, r_mid - 4.0, r_mid + 4.0, r_mid - 5.5, r_mid + 5.5):
                 P = _clean_loop(p_in + arc(rm, b_out, a_out))
                 if ok_path(P + [P[0]]):
-                    best = (P, ra, rm)
+                    best = (P, ra, rm, fil_used)
                     break
             if best:
                 break
         if best:
-            P, ra, rm = best
+            P, ra, rm, fil = best
             L = sum(math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) for i in range(len(P) - 1))
             loops.append({"name": "loop_%03d_%03d" % (a % 360, b % 360), "pts": [(round(x, 2), round(y, 2)) for x, y in P]})
-            report.append("周回 %03d→%03d ✅ 長さ %.0fm（坂 2 本・口 %03d のずらし %s / 口 %03d のずらし %s・闘技場の弧 r %.0f・中環 r %.0f・当たりとの間 %.1fm・最大の曲がり %.0f°）"
-                          % (a % 360, b % 360, L, a % 360, pa, b % 360, pb, ra, rm, clear_m, loop_max_turn(P)))
+            report.append("周回 %03d→%03d ✅ 長さ %.0fm（坂 2 本・口 %03d のずらし %s / 口 %03d のずらし %s・闘技場の弧 r %.1f・中環 r %.0f・当たりとの間 %.1fm・最大の曲がり %.0f°%s）"
+                          % (a % 360, b % 360, L, a % 360, pa, b % 360, pb, ra, rm, clear_m, loop_max_turn(P),
+                             ("・口と弧のつなぎ = 半径 %.0fm の円弧" % fil) if fil > 0 else ""))
         else:
             report.append("🔴 周回 %03d→%03d を作れない（闘技場の弧か中環の弧が縁か当たりに掛かる）" % (a % 360, b % 360))
     return loops, report
@@ -427,7 +492,8 @@ def add_fence_visuals(B, fz):
     return B.fence_counts
 
 
-ON_WALK_OK = ("plaza_cov", "lane_cov", "sub_cov", "flank_cov", "core", "spire")   # 意図して走れる面の上に置く物（遮蔽・コア・拠点の尖塔）
+ON_WALK_OK = ("plaza_cov", "lane_cov", "sub_cov", "flank_cov", "core", "spire",
+              "isle_cov", "isle_ped", "tb_tower")   # 意図して走れる面の上に置く物（遮蔽・コア・拠点の尖塔）
 
 
 def solid_overlaps(B, res=0.5):
@@ -552,6 +618,18 @@ def write_layout(B, name, design_rel, path, spokes=None):
         if r["team"] != "A":
             continue
         L.append("route | %s | %s" % (r["name"], ";".join("%.2f,%.2f" % (p[0], p[1]) for p in r["pts"])))
+    # 🔴 C-2P: 橋の経路 = 根元までの経路（bridge_root）+ 葉の上（周回 bridge_<A の橋> の落ちる点まで）。葉の上は経路の道具で書けない（走れる面の格子の外）
+    ex_ = {lp["name"]: lp for lp in (getattr(B, "loops_extra", None) or [])}
+    br_root = next((r for r in B.routes if r["team"] == "A" and r["name"] == "bridge_root"), None)
+    for b in getattr(B, "bridges", None) or []:
+        lp = ex_.get("bridge_%s" % b["name"])
+        if b.get("team") != "A" or br_root is None or lp is None or not lp.get("drops"):
+            continue
+        kd = lp["drops"][0]
+        pts_ = list(br_root["pts"]) + [tuple(p) for p in lp["pts"][:kd + 1]]
+        L.append("route | bridge_core | %s" % ";".join("%.2f,%.2f" % (p[0], p[1]) for p in pts_))
+    if getattr(B, "route_arrive", None):
+        L.append("param | route_arrive | %s" % B.route_arrive)
     loops = getattr(B, "loops", None)
     if not loops and spokes:
         # 当たり（遮蔽・柱）との間は広い方から試す（2.4 → 2.0 → 1.6m）。周回ごとに通った最も広い値を使う
@@ -573,10 +651,21 @@ def write_layout(B, name, design_rel, path, spokes=None):
     for lp in B.loops:
         L.append("loop | %s | %s" % (lp["name"], ";".join("%.2f,%.2f" % (p[0], p[1]) for p in lp["pts"])))
     # 🔴 C-2P: 設計が足す周回（外環の縁をなぞる・中州・橋 → 落とし口 → 内部）。印 = ^1（葉の上 = 2 層目）・!drop（この点で落とし口へ落ちる）
+    #   🔴 長い区間は 10m 以下に刻む（道は同じ）: 坂の周回の「区間が 8 秒進まない」は区間が短い前提 = 葉の上の 1 区間 119m は 11 m/s で 10.8 秒かかり、誤って立った（実走 slope2a）
     for lp in getattr(B, "loops_extra", None) or []:
         lv_, dr_ = lp.get("level") or [], set(lp.get("drops") or [])
-        L.append("loop | %s | %s" % (lp["name"], ";".join(
-            "%.2f,%.2f%s%s" % (p[0], p[1], "^1" if (k < len(lv_) and lv_[k]) else "", "!drop" if k in dr_ else "") for k, p in enumerate(lp["pts"]))))
+        pts_, cells = lp["pts"], []
+        for k, p in enumerate(pts_):
+            q = pts_[(k + 1) % len(pts_)]
+            lvk = 1 if (k < len(lv_) and lv_[k]) else 0
+            cells.append("%.2f,%.2f%s%s" % (p[0], p[1], "^1" if lvk else "", "!drop" if k in dr_ else ""))
+            seg = math.hypot(q[0] - p[0], q[1] - p[1])
+            lvq = 1 if (((k + 1) % len(pts_)) < len(lv_) and lv_[(k + 1) % len(pts_)]) else 0
+            if seg > 10.0 and k not in dr_:                        # 落ちる点の次の区間（落とし口 → 内部）は刻まない
+                nseg = int(math.ceil(seg / 10.0))
+                for i in range(1, nseg):
+                    cells.append("%.2f,%.2f%s" % (p[0] + (q[0] - p[0]) * i / nseg, p[1] + (q[1] - p[1]) * i / nseg, "^1" if (lvk and lvq) else ""))
+        L.append("loop | %s | %s" % (lp["name"], ";".join(cells)))
     L += ["", "# frame | 名前 | 種別（aerial = 置いたカメラ / chase = 製品のカメラ）| x | y | z | 向き° | 俯角° | 水平画角° [| 平行投影の幅 m]",
           "#   平行投影の幅 = 設計の描画が平行投影（ortho）の框（top）。UE も同じ投影で撮る（C-2N-B: 透視で撮ると描いた絵と重ならない = 形の一致 35%）"]
     for c in B.cams:

@@ -1027,6 +1027,13 @@ float AXGearF1GameMode::SessionLimitSec() const
 // v53 §2: 機体ロースターの実寸ランク表（定義 = XGearPawn.cpp）。初回呼び出しで 7 機を読み込む
 const FString& XGearSizeRankKey(int32 Rank, float* OutSpanM);
 
+// 🔴 C-2P（PRISMFALL の直し A）: 巣の光を動かす呼び出し。0 = 止める（既定）/ 1 = 前の呼び出し（毎フレーム失敗して警告を出す = 陰性対照）
+static int32 GXGearNestLightMove = 0;
+static FAutoConsoleVariableRef CVarXGearNestLightMove(TEXT("xgear.NestLightMove"), GXGearNestLightMove,
+	TEXT("PRISMFALL 巣の収斂: 巣の光を巣の中心へ動かす呼び出し。0 = 止める（既定・光は動かせる設定でない = 元から動いていない）/ 1 = 前の呼び出し（警告が出る = 陰性対照）"));
+static int32 NestLightSkipN = 0;
+static bool XGearNestLightMoveOn() { return GXGearNestLightMove != 0; }
+
 // 🔴 v59 §1: 視覚スロットの正体検査（恒久ゲート / docs/59）。
 //   各スロットが載せる StaticMesh を**実際に解決**し、正典キーと照合して名指しでログする。
 //   照合の要点 = メッシュのパスに**期待するキーが含まれるか**（存在ではなく正体）。
@@ -10062,11 +10069,21 @@ void AXGearF1GameMode::TickNests(float Dt)
 				W->PatrolCenter = FVector(NestHome[i].X * (1.f - A), NestHome[i].Y * (1.f - A),
 				                          NestHome[i].Z);
 				V47ZoneCenters[i] = W->PatrolCenter;
+				// 🔴 C-2P（Ric 2026-11-15「巣の光の呼び出しを止める」= REPORT_LC_1 §1.3 の案 A）: 巣の光は「動かせる」設定でない =
+				//    この呼び出しは毎フレーム失敗して警告を出すだけだった（PIE: Mobility … has to be 'Movable' = 1 ランに 2.8 万〜4.4 万行・0.8 → 5.1ms）。
+				//    光は元から動いていない = 止めても画は同じ。xgear.NestLightMove 1 = 前の呼び出し（陰性対照）
 				if (AActor* L = NestLightA[i].Get())
 				{
-					XGEAR_GT_SCOPE("F1GameMode.TickNests.MoveLight");
-					L->SetActorLocation(FVector(W->PatrolCenter.X, W->PatrolCenter.Y,
-					                            L->GetActorLocation().Z));
+					if (XGearNestLightMoveOn())
+					{
+						XGEAR_GT_SCOPE("F1GameMode.TickNests.MoveLight");
+						L->SetActorLocation(FVector(W->PatrolCenter.X, W->PatrolCenter.Y,
+						                            L->GetActorLocation().Z));
+					}
+					else
+					{
+						++NestLightSkipN;
+					}
 				}
 			}
 		}
@@ -10086,6 +10103,8 @@ void AXGearF1GameMode::TickNests(float Dt)
 			       T, V49::MergedRM, V49::MergedSectorDeg, V49::MergedOrbitSec,
 			       V49::MergedShareK * 100.f);
 			Announce(1, TEXT("巣がひとつになった"));
+			UE_LOG(LogTemp, Warning, TEXT("[NEST] 巣の光: 動かす呼び出しを %d 回 止めた（xgear.NestLightMove %d・光は建てた位置のまま = 元から動いていない）"),
+			       NestLightSkipN, XGearNestLightMoveOn() ? 1 : 0);
 		}
 	}
 	// v50.3 §2 検証: PE 最近傍距離の中央値（30s 毎 = before/after 統計の分子）

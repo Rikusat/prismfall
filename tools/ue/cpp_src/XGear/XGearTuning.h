@@ -2794,6 +2794,12 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float CoreLightK       = 2.5f;    // round 2 (E): rings / core should tint the columns and floor more
 			// ── ビット 64 結晶の根の灯の倍率
 			constexpr float RootLightK       = 1.6f;
+			// C-2P: ring-shaped core (hollow crystal crown) = heart light (state colour) spread from the ring's mid circle. Reach radius m / strength multiplier
+			//   Single source for reach / strength (the material defaults baked by 18 are always overridden when the material has HeartMid).
+			//   Chosen by sweep (REPORT_C2P_1): state readability from the 4 outer-ring points (L-A rule, machine-less frames) column 73% -> K1.0 R10 81% -> K2.0 R18 89% -> K3.0 R30 90% (min of N/B/R);
+			//   white share (L* > 95) of the core 0.17% -> 0.18% -> 0.25% -> 2.55%. K2.0 R18 = best readability before the core starts to wash out.
+			constexpr float GemHeartR        = 18.f;
+			constexpr float GemHeartK        = 2.0f;
 			// ── ビット 64 結晶 v2（docs/82 §5.3）。材（18 の GEM_HLSL）が MPC の GemPar / GemPar2 から読む
 			constexpr float GemGain          = 1.3f;    // 解いた色の尺（上限の結晶・× EmisK）
 			constexpr float GemGainLo        = 0.77f;   // 下限の結晶の尺 ÷ 上限の尺（下限の明るさを試作の「環境を抜いた」枚に合わせる）

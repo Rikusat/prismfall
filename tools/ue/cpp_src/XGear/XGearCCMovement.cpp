@@ -49,6 +49,9 @@ static float GXGearCCEdgeAlign = 4.f;
 static FAutoConsoleVariableRef CVarXGearCCEdgeAlign(TEXT("xgear.CCEdgeAlign"), GXGearCCEdgeAlign,
 	TEXT("CC 縁の落下止め: 押し付けている間、機首を縁に沿う向きへ寄せる速さ 1/s（既定 4 = 0.25 秒で 63%・0 = 寄せない）"));
 static FAutoConsoleVariableRef CVarXGearCCFallMin(TEXT("xgear.CCFallMin"), GXGearCCFallMin, TEXT("CC 床: 落下に切り替わる段差 m（既定 1.0）"));
+static int32 GXGearCCDropEdgeHold = 1;
+static FAutoConsoleVariableRef CVarXGearCCDropEdgeHold(TEXT("xgear.CCDropEdgeHold"), GXGearCCDropEdgeHold,
+	TEXT("CC 床: 落とし口の縁で高さを保つ（既定 1）。足元の標本の一部が 1m 以上 下の床（穴の底）を見ている間、その標本には残りの標本の面の高さを置く。0 = 前の作り（坂の上の穴の縁で 1 刻み沈む = 陰性対照）"));
 bool UXGearCCMovement::GroundFollowOn() { return GXGearCCGroundFollow != 0; }
 float UXGearCCMovement::HoverCm() const { return (GXGearCCHover >= 0.f ? GXGearCCHover : HoverM) * M2Cm; }
 
@@ -71,6 +74,8 @@ void UXGearCCMovement::StopNow()
 	Throttle = 0.f;
 	Steer = 0.f;
 	bBrake = false;
+	FallVz = 0.f;          // 🔴 C-2P: 置き直し = 落ちている途中の速さも消す（消さないと置いた先で 1 刻み沈む）
+	bDropping = false;
 }
 
 float UXGearCCMovement::GroundZ() const
@@ -147,6 +152,54 @@ UXGearCCMovement::FFloor UXGearCCMovement::SampleFloor(const FVector& C, float Y
 	const float dL = Slope(RowSum, RowN, FMath::Max(HalfLenCm, 1.f));
 	const float dW = Slope(ColSum, ColN, FMath::Max(HalfWidCm, 1.f));
 	Out.N = (FVector::UpVector - Fwd * dL - Right * dW).GetSafeNormal();
+	// 🔴 C-2P: 落とし口の縁（坂の上）。前の列が穴の上へ出ると「いちばん高い床」が前の列 → 中の列へ替わり、1 刻みで 半長 × 傾き ぶん沈む
+	//    （葉の先 3.8° で 10.6cm = 継ぎ目の超過 4.4cm・落ちる直前の 1 刻み = 実走 slope2b）。穴の上の標本（当たりはあるが落下の段差より下）には
+	//    残った標本から当てはめた面の高さを置く = 中心が穴に掛かるまで同じ高さで進む
+	if (GXGearCCDropEdgeHold != 0 && Ok[1][1])
+	{
+		const float Deep = FMath::Max(GXGearCCFallMin, 0.2f) * 100.f;
+		// 床に数えた標本を通る面 z = a + b·x + c·y の最小二乗（x = 前後 cm・y = 左右 cm・z = 基準からの高さ）。
+		//   列の平均の差（dL・dW）は、標本が左右で片寄って欠けるとずれる（穴へ斜めに入るとき = 実走 slope13a の 3.3cm）
+		double Sn = 0, Sx = 0, Sy = 0, Sz = 0, Sxx = 0, Syy = 0, Sxy = 0, Sxz = 0, Syz = 0;
+		bool bAnyDeep = false;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			for (int32 j = 0; j < 3; ++j)
+			{
+				if (!Ok[i][j]) { continue; }
+				if (Z[i][j] <= Ref + Step && Z[i][j] >= Ref - Step)
+				{
+					const double X = double(i - 1) * HalfLenCm, Y = double(j - 1) * HalfWidCm, Zr = double(Z[i][j] - Ref);
+					Sn += 1; Sx += X; Sy += Y; Sz += Zr; Sxx += X * X; Syy += Y * Y; Sxy += X * Y; Sxz += X * Zr; Syz += Y * Zr;
+				}
+				else if (Z[i][j] < Ref - Step && Z[i][j] < Ref - Deep) { bAnyDeep = true; }
+			}
+		}
+		if (bAnyDeep)
+		{
+			const double D = Sn * (Sxx * Syy - Sxy * Sxy) - Sx * (Sx * Syy - Sxy * Sy) + Sy * (Sx * Sxy - Sxx * Sy);
+			const bool bFit = (Sn >= 3) && FMath::Abs(D) > 1e-6 * (Sn * Sxx * Syy + 1.0);
+			double Pa = 0, Pb = 0, Pc = 0;
+			if (bFit)
+			{
+				Pa = (Sz * (Sxx * Syy - Sxy * Sxy) - Sx * (Sxz * Syy - Sxy * Syz) + Sy * (Sxz * Sxy - Sxx * Syz)) / D;
+				Pb = (Sn * (Sxz * Syy - Sxy * Syz) - Sz * (Sx * Syy - Sxy * Sy) + Sy * (Sx * Syz - Sxz * Sy)) / D;
+				Pc = (Sn * (Sxx * Syz - Sxz * Sxy) - Sx * (Sx * Syz - Sxz * Sy) + Sz * (Sx * Sxy - Sxx * Sy)) / D;
+			}
+			for (int32 i = 0; i < 3; ++i)
+			{
+				for (int32 j = 0; j < 3; ++j)
+				{
+					if (Ok[i][j] && Z[i][j] < Ref - Step && Z[i][j] < Ref - Deep)
+					{
+						const float X = float(i - 1) * HalfLenCm, Y = float(j - 1) * HalfWidCm;
+						const float Est = bFit ? float(double(Ref) + Pa + Pb * X + Pc * Y) : (Z[1][1] + X * dL + Y * dW);
+						if (Est > Out.Z) { Out.Z = Est; ++Out.NHeld; }
+					}
+				}
+			}
+		}
+	}
 	return Out;
 }
 
@@ -233,6 +286,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 		// 🔴 C-2N-B: 動いた後の位置で足元 3 × 3 点を読む（坂の上り口で前の角が坂に刺さらない）
 		const FFloor F = SampleFloor(Cur + FVector(Delta.X, Delta.Y, 0.f), NewRot.Yaw);
 		FloorSamplesHit = F.NHit;
+		if (F.NHeld > 0) { ++DropEdgeHoldTicks; }
 		if (F.NHit > 0)
 		{
 			const float TargetZ = F.Z + HoverCm() + HalfHeightCm;

@@ -19,6 +19,10 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType,
 	                           FActorComponentTickFunction* ThisTickFunction) override;
 
+	// 🔴 C-2P（PRISMFALL の直し C）: 古い移動の道（bot）の掃引が続けて止められている秒・最後に当たった面の法線。bot の頭（XGearBotBrain）が読む
+	float BlockedSec = 0.f;
+	float BlockClearSec = 0.f;
+	FVector BlockNormal = FVector::ZeroVector;
 	// 外部（クラッシュ解決・ダッシュ）からの瞬間速度変化。cm/s
 	void AddVelocityCms(const FVector& DeltaVCms) { Velocity += DeltaVCms; }
 

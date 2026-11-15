@@ -324,8 +324,14 @@ void AXGearCCPawn::SnapToFloor()
 	FCollisionQueryParams P(SCENE_QUERY_STAT(XGearCCSnap), false, this);
 	const FVector L = GetActorLocation();
 	const float Half = Hull->GetScaledBoxExtent().Z;
-	if (GetWorld()->LineTraceSingleByChannel(Hit, FVector(L.X, L.Y, L.Z + 2000.f), FVector(L.X, L.Y, L.Z - 5000.f),
-	                                         ECC_Visibility, P))
+	bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, FVector(L.X, L.Y, L.Z + 2000.f), FVector(L.X, L.Y, L.Z - 5000.f),
+	                                                 ECC_Visibility, P);
+	if (!bHit)
+	{
+		// 🔴 C-2P: 床が見つからない = 今の高さが盤面のはるか下（空洞へ落ちた後）。盤面の上（+400m = 立った葉の頂 178m より上）から探し直す
+		bHit = GetWorld()->LineTraceSingleByChannel(Hit, FVector(L.X, L.Y, 40000.f), FVector(L.X, L.Y, -10000.f), ECC_Visibility, P);
+	}
+	if (bHit)
 	{
 		float FloorZ = float(Hit.ImpactPoint.Z);
 		if (UXGearCCMovement::GroundFollowOn())
@@ -435,6 +441,17 @@ void AXGearCCPawn::PlaceAt(const FVector2D& InMapXY, float InMapYawDeg)
 	                            ETeleportType::TeleportPhysics);
 	SnapToFloor();
 	LagHoldFrames = 3;
+}
+
+void AXGearCCPawn::PlaceAtLevel(const FVector2D& InMapXY, float InMapYawDeg, float InZM)
+{
+	// 🔴 C-2P: 層のある盤面（可動橋の葉の上・コアの内部）。PlaceAt は「今の高さ + 20m」から下へ床を探す
+	//    = 前に居た高さ次第で、上の層（葉）にも下の層（内部）にも置かれる（1 回目の撮影 = 葉の上の框の後、内部の框が全部 空の中だった）。
+	//    → 今の高さを「手掛かりの 3m 上 − 20m」へ移してから置く = 手掛かりの 3m 上から探す
+	FVector L = GetActorLocation();
+	L.Z = InZM * 100.f + 300.f - 2000.f;
+	SetActorLocation(L, false, nullptr, ETeleportType::TeleportPhysics);
+	PlaceAt(InMapXY, InMapYawDeg);
 }
 
 FVector2D AXGearCCPawn::MapXY() const

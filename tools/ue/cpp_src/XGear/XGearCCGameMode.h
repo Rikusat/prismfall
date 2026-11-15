@@ -128,6 +128,8 @@ private:
 	bool ShowKitActor(const AActor* A) const;
 	void ApplyKitAssets();
 	int32 LastSight = 0;                // C-2N-D: xgear.CCSight（射線の検算 = 値が変わるたびに 1 回）
+	int32 LastShade = 0;                // 🔴 C-2P: xgear.CCShade（光の公平の計器 = 値が変わるたびに 1 回）
+	void ProbeShade();
 	bool bFrameExtraAdded = false;      // C-2N-D: xgear.CCFrameExtra を Frames へ足した（1 回だけ）
 	void ProbeSight();
 	void ProbeWall();                   // 🔴 C-2N-G: 腰壁の検算 = 壁の面に当たる線（床 +0.5m）は止まり、壁の上（床 +1.5m）を越える線は通る（箱ごと）
@@ -222,6 +224,15 @@ private:
 	TArray<int32> SlopeAdv, SlopeStuck;     // 進んだ区間の数（周回 = ÷ 区間数）/ 8 秒以上 区間が進まなかった回数（回っている・引っかかっている）
 	TArray<float> SlopeLastAdvT;
 	TArray<bool> SlopeStuckOn;
+	TArray<float> SlopeDist;                // 🔴 C-2P: 周回の始めからの水平の道のり m（落とし口の降下の行に使う）
+	TArray<FVector2D> SlopePrevXY;
+	TArray<int32> SlopeDropSeen;
+	int32 SlopeBridgeWas = -1;              // 2 回目（段 13）の前の xgear.CCBridge
+	bool bSlopeBridgeArmed = false;         // 2 回目: 橋を倒す指示を出した（0.5 秒待ってから機体を置く）
+	FString LastKitHide;                    // 🔴 C-2P: xgear.CCKitHide（費用の帰属の計器）
+	TArray<TWeakObjectPtr<AActor>> KitHidden;
+	bool bRouteArriveEnd = false;           // 🔴 C-2P: param route_arrive = end → 経路の到達 = 終点から 3m の内（無ければ前のまま = 原点から zone_r の内）
+	int32 RigBridgeWas = -1, RigDrop0 = 0;  // 橋の経路（bridge_core）の前の xgear.CCBridge・降下の数
 	float SlopeLogT = 0.f;
 	bool LoopFollow(AXGearCCPawn* P, const FXGearCCRoute& L, int32& Seg, float LookM = -1.f);
 	float RouteLookM() const;          // 経路の到達（段 5）の先読み m（新盤面 = 6m・盤面 A = 9m）   // LookM < 0 = RigLookaheadM
