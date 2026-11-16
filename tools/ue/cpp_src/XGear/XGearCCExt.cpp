@@ -11,6 +11,8 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformMisc.h"
+#include "Engine/CollisionProfile.h"
 
 using namespace XGearCC;
 
@@ -293,6 +295,17 @@ void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 			C->SetStaticMesh(SM);
 			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			C->SetCastShadow(false);
+			// 🔴 C-2P を閉じる: AStaticMeshActor の部品は「資産の既定の当たりを使う」（bUseDefaultCollision）が立っている。SetCollisionEnabled だけだと、
+			//    部品が登録し直されたときに資産の既定（BlockAll）へ戻る = 「当たり無し」のつもりのレリックが線に当たっていた（光の公平の計器の影の点が回転と上下で動いた正体）。
+			//    当たりの名前（NoCollision）で切り、アクターの当たりも切る。前の切り方へ戻す対照 = 環境変数 XGEAR_CC_RELIC_COLL=1
+			{
+				const FString Ev = FPlatformMisc::GetEnvironmentVariable(TEXT("XGEAR_CC_RELIC_COLL"));
+				if (Ev.IsEmpty() || FCString::Atoi(*Ev) == 0)
+				{
+					C->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+					A->SetActorEnableCollision(false);
+				}
+			}
 			const FVector Ext = SM->GetBounds().BoxExtent * 2.f;
 			const float MaxEdgeM = float(Ext.GetMax()) / M2Cm;
 			const float Sc = (MaxEdgeM > 0.001f) ? R.HM / MaxEdgeM : 1.f;
@@ -300,8 +313,9 @@ void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 			A->Tags.Add(FName(TEXT("CC_KIT")));
 			A->Tags.Add(FName(TEXT("CCK_RELIC")));
 			R.Actor = A;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 宙に浮くレリック %s: 中心 (%.1f, %.1f, %.2f)m・高さ %.1fm（資産の最大辺 %.3fm × %.2f）・当たり無し・影なし"),
-			       *R.Name, R.PosUE.X / M2Cm, -R.PosUE.Y / M2Cm, R.PosUE.Z / M2Cm, R.HM, MaxEdgeM, Sc);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 宙に浮くレリック %s: 中心 (%.1f, %.1f, %.2f)m・高さ %.1fm（資産の最大辺 %.3fm × %.2f）・影なし ｜ 当たりの設定（置いた直後の読み）= 名前 %s・資産の既定を使う %d・アクターの当たり %d（線に当たるかは [CC-SHADE] の「レリックに当たった線」で数える）"),
+			       *R.Name, R.PosUE.X / M2Cm, -R.PosUE.Y / M2Cm, R.PosUE.Z / M2Cm, R.HM, MaxEdgeM, Sc,
+			       *C->GetCollisionProfileName().ToString(), C->bUseDefaultCollision ? 1 : 0, A->GetActorEnableCollision() ? 1 : 0);
 		}
 		if (AStaticMeshActor* A = R.Actor.Get())
 		{

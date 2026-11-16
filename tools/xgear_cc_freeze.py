@@ -59,23 +59,29 @@ TUNING = os.path.join(REPO, "tools", "ue", "cpp_src", "XGear", "XGearTuning.h")
 MAP = "/Game/XGear/Maps/XGear_CCK_HaloB"
 
 # 撮る框（置いたカメラ = 動かない）。d3m / d3mR = 暗い東（下限）・AER = 白飛びと主色を読む 8 框（L-B 段 0 からの組 = REPORT_LB_1〜3 の数と同じ組）
-FRAMES = ["v3", "va", "vd", "vf", "d1", "d2m", "m2", "osw", "xcr", "xcc", "xhp", "xcv", "xrc", "xcp", "xck", "d3m", "d3mR"]
+FRAMES = ["v3", "va", "vd", "vf", "d1", "d2m", "m2", "osw", "xcr", "xhp", "xcv", "xrc", "xcp", "xck", "d3m", "d3mR",
+          # 🔴 C-2P を閉じる（Ric 2026-11-16）: 増築の框 = 中州・可動橋・くり抜いたコア（上から 2 つ）+ 機体の後ろから 4 つ（コアの内部・中州・コアの入口・外環の縁）。② の画素だけに使う（③ の決まりの組 AER・EAST は前のまま）。
+          #    外した 1 = xcc（コアの山の寄り = くり抜いた後は結晶の中に入る）。橋のたもとの框 p_br_head は立った葉の中に入るので使わない
+          "xisl", "xbrE", "xcore", "xcoreT", "p_core_in", "p_isle_in", "p_core_front", "p_edge_out"]
 AER = ["vf", "va", "vd", "d1", "d2m", "m2", "osw", "xcv"]
 EAST = ["d3m", "d3mR"]
 # 足した框（18 の rig の一覧に無い物）= 名前/類/x/y/z/yaw/pitch/fov
 XF = ("xcr/aerial/-38/-166/1.5/221/4/60~xcc/aerial/-30/-30/-3/45/14/70~xhp/aerial/-35.57/-97.73/1.8/70/6/80~xcv/aerial/-7/-158/1.8/60/-5/70"
       "~xrc/aerial/-205/-120/22/212/-9/62~xcp/aerial/-20/-42/-4.3/131/-6/75~xck/aerial/52/-98/2/221/-6/60~va/aerial/-190/-190/24/45/-6/75"
-      "~vd/aerial/0/-250/28/90/-6/80~vf/aerial/-150/-260/20/60/-5/80")
+      "~vd/aerial/0/-250/28/90/-6/80~vf/aerial/-150/-260/20/60/-5/80"
+      "~xisl/aerial/-260/-200/70/36.2/-21.4/70~xbrE/aerial/300/-260/120/137.5/-17/70~xcore/aerial/0/-110/75/90/-36/70~xcoreT/aerial/0/0/140/90/-89.9/60")
 # A = 既定へ戻す一覧（🔴 前の状態が残ると次の框が汚れる = xgear.GearShadow を入れ忘れて 1 本を捨てた・docs/59 C-232）
 CMD_A = ("ShowFlag.Bloom 2|ShowFlag.Fog 2|ShowFlag.Atmosphere 2|ShowFlag.Tonemapper 2|ShowFlag.PostProcessing 2|ShowFlag.EyeAdaptation 2|ShowFlag.AntiAliasing 2"
          "|ShowFlag.AmbientOcclusion 2|ShowFlag.ScreenSpaceReflections 2|xgear.CCKitFog -1|xgear.CCKitMark -|xgear.CCKitGeom 0|xgear.CCMarkState 0|xgear.CCCoreLook -1"
          "|xgear.LA 511|xgear.LAParam -|xgear.LB -1|xgear.LBParam -|xgear.CCKitAsset -1|xgear.CCKitMoss -|xgear.CCCrystalLook -1|xgear.CCCrystalSort -1|xgear.CCCrystalDup 0"
          "|xgear.CCKitSDF -1|xgear.CCKitSun -1|xgear.CCKitSky -1|xgear.CCKitSunRGB -|xgear.CCKitEV -99|xgear.CCKitVSM -1|xgear.CCKitDFAO -1"
-         "|r.Lumen.DiffuseIndirect.Allow 0|r.Lumen.Reflections.Allow 0|xgear.GearShadow 0|xgear.LC -1")
+         "|r.Lumen.DiffuseIndirect.Allow 0|r.Lumen.Reflections.Allow 0|xgear.GearShadow 0|xgear.LC -1"
+         # 🔴 C-2P: 増築の cvar（橋 = 立った姿・仮の形の印 = 出す・レリック = 2 = 止めた姿。回って上下する物が框に入ると撮るたびに画が動く）
+         "|xgear.CCBridge -1|xgear.CCPlaceholder 1|xgear.CCRelic 2")
 # B = 類の色（形だけ・後処理なし）= 空・チーム色・床を型抜きするための枚
 CMD_GEO = ("ShowFlag.Bloom 0|ShowFlag.Fog 0|ShowFlag.Atmosphere 0|ShowFlag.Tonemapper 0|ShowFlag.PostProcessing 0|ShowFlag.EyeAdaptation 0|ShowFlag.AntiAliasing 0"
            "|xgear.CCKitFog 0|xgear.LA 0|xgear.CCKitGeom 1")
-CAPTURE_SEC = 300
+CAPTURE_SEC = 360
 
 # 許容（基準からの比の差）。床 = data/gate_floors.json の ccfreeze.*（同じ既定を 2 ラン × 2 回 = 4 枚ずつ: 平均 0.19%・明るい画素 1.5%・上位 0.2% 0.05%）
 TOL = (("mean", 0.02), ("bright", 0.10), ("top02", 0.02))

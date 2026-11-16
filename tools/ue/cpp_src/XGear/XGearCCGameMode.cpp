@@ -244,6 +244,9 @@ static FAutoConsoleVariableRef CVarXGearCCKitSkyLum(TEXT("xgear.CCKitSkyLum"), G
 static FString GXGearCCKitMark;
 static FAutoConsoleVariableRef CVarXGearCCKitMark(TEXT("xgear.CCKitMark"), GXGearCCKitMark,
 	TEXT("CC 新盤面（C-2N-B）: 類の名前（: 区切りで複数・- か空 = 戻す）の材を印の材（光を受けないマゼンタ）へ差し替える = 同じランの A/B でその類が画面に写る画素を数える"));
+static int32 GXGearCCShadeDump = 0;
+static FAutoConsoleVariableRef CVarXGearCCShadeDump(TEXT("xgear.CCShadeDump"), GXGearCCShadeDump,
+	TEXT("C-2P: 光の公平の計器（xgear.CCShade）が中州の点を 1 点ずつ書く（0 = 書かない / 1 = 書く）= 読みごとに動く点を名指す"), ECVF_Default);
 static int32 GXGearCCShade = 0;
 static FAutoConsoleVariableRef CVarXGearCCShade(TEXT("xgear.CCShade"), GXGearCCShade,
 	TEXT("CC 新盤面（C-2P・光の公平の計器）: 値が変わるたびに 1 回、走れる面の 2m の格子の点から太陽の向きへ線を引き、所ごと・陣営の側ごとの影の割合を印字（当たりのある物の影だけ）"));
@@ -1259,7 +1262,8 @@ void AXGearCCGameMode::ProbeShade()
 	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { QP.AddIgnoredActor(*It); }
 	const int32 NX = FMath::CeilToInt((FMath::Max(FMath::Abs(WalkMin.X), FMath::Abs(WalkMax.X)) + 4.f) / Step);
 	const int32 NY = FMath::CeilToInt((FMath::Max(FMath::Abs(WalkMin.Y), FMath::Abs(WalkMax.Y)) + 4.f) / Step);
-	int32 NPts = 0, NUnder = 0;
+	int32 NPts = 0, NUnder = 0, NRelicHit = 0;
+	const FName RelicTag(TEXT("CCK_RELIC"));
 	for (int32 i = -NX; i < NX; ++i)
 	{
 		for (int32 j = -NY; j < NY; ++j)
@@ -1269,9 +1273,21 @@ void AXGearCCGameMode::ProbeShade()
 			float ZTop = 40000.f;
 			FHitResult H;
 			bool bFound = false, bLeaf = false, bBase = false;
+			FString Chain;
+			bool bIsle = false;
+			if (GXGearCCShadeDump != 0)
+			{
+				for (const FXGearCCSite& S : Sites) { if (S.Kind == TEXT("sub") && FVector2D::Distance(S.P, M) <= 27.f) { bIsle = true; break; } }
+			}
 			for (int32 Iter = 0; Iter < 8; ++Iter)
 			{
 				if (!GetWorld()->LineTraceSingleByChannel(H, MapToWorld(M, ZTop), MapToWorld(M, -3000.f), ECC_Visibility, QP)) { break; }
+				if (H.GetActor() && H.GetActor()->Tags.Contains(RelicTag)) { ++NRelicHit; }
+				if (bIsle)
+				{
+					Chain += FString::Printf(TEXT(" [%s/%s z %.2f n.z %.2f%s]"), H.GetActor() ? *H.GetActor()->GetName() : TEXT("-"), H.GetComponent() ? *H.GetComponent()->GetName() : TEXT("-"),
+					                         H.ImpactPoint.Z / 100.f, H.ImpactNormal.Z, H.bStartPenetrating ? TEXT(" 中から") : TEXT(""));
+				}
 				FString Cls;
 				if (const AActor* HA = H.GetActor())
 				{
@@ -1288,7 +1304,14 @@ void AXGearCCGameMode::ProbeShade()
 				ZTop = float(H.ImpactPoint.Z) - 5.f;      // 走れる類でない物（結晶の頭・遮蔽・葉の桁）= その下を探す
 				++NUnder;
 			}
-			if (!bFound) { continue; }
+			if (!bFound)
+			{
+				if (bIsle && !Chain.IsEmpty())
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SHADE] 点 %s (%.0f, %.0f) 走れる面が見つからない ｜ 上から当たった物:%s"), (M.Y < 0.f) ? TEXT("青") : TEXT("赤"), M.X, M.Y, *Chain);
+				}
+				continue;
+			}
 			const float Rr = M.Size();
 			int32 Reg = 7;
 			if (bLeaf) { Reg = 4; }
@@ -1308,6 +1331,15 @@ void AXGearCCGameMode::ProbeShade()
 			const FVector From = H.ImpactPoint + FVector(0.f, 0.f, 60.f);
 			FHitResult SH;
 			const bool bSh = GetWorld()->LineTraceSingleByChannel(SH, From, From + ToSun * 300000.f, ECC_Visibility, QP);
+			if (bSh && SH.GetActor() && SH.GetActor()->Tags.Contains(RelicTag)) { ++NRelicHit; }
+			if (GXGearCCShadeDump != 0 && Reg == 2)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SHADE] 点 %s (%.0f, %.0f) 床 z %.3f n.z %.3f ｜ %s ｜ 太陽の側で当たった物 %s/%s 距離 %.2fm n (%.2f, %.2f, %.2f)%s ｜ 上から当たった物:%s"),
+				       Side == 0 ? TEXT("青") : TEXT("赤"), M.X, M.Y, H.ImpactPoint.Z / 100.f, H.ImpactNormal.Z, bSh ? TEXT("影") : TEXT("光"),
+				       (bSh && SH.GetActor()) ? *SH.GetActor()->GetName() : TEXT("-"), (bSh && SH.GetComponent()) ? *SH.GetComponent()->GetName() : TEXT("-"),
+				       bSh ? SH.Distance / 100.f : 0.f, bSh ? SH.ImpactNormal.X : 0.f, bSh ? SH.ImpactNormal.Y : 0.f, bSh ? SH.ImpactNormal.Z : 0.f,
+				       (bSh && SH.bStartPenetrating) ? TEXT(" 中から") : TEXT(""), *Chain);
+			}
 			++Acc[Reg].N[Side];
 			if (bSh) { ++Acc[Reg].Sh[Side]; }
 			else { Acc[Reg].Cos[Side] += FMath::Max(0.0, double(FVector::DotProduct(H.ImpactNormal, ToSun))); }
@@ -1318,6 +1350,21 @@ void AXGearCCGameMode::ProbeShade()
 	if (const IConsoleVariable* CvBr = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCBridge"))) { Br = CvBr->GetInt(); }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SHADE] xgear.CCShade %d・xgear.CCBridge %d ｜ 太陽へ向かう向き UE (%.3f, %.3f, %.3f) = 仰角 %.1f° ｜ 格子 %.0fm・点 %d（走れる類でない物の下を探した回 %d）｜ 当たりのある物の影だけ"),
 	       GXGearCCShade, Br, ToSun.X, ToSun.Y, ToSun.Z, FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(float(ToSun.Z), -1.f, 1.f))), Step, NPts, NUnder);
+	{
+		// 🔴 C-2P を閉じる: レリックは「当たり無し」のはず = 線に当たった回を数える（0 のはず）+ 当たりの設定を今この時点で読む
+		FString RelSt;
+		int32 NRel = 0;
+		for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+		{
+			if (!It->Tags.Contains(RelicTag)) { continue; }
+			++NRel;
+			const UStaticMeshComponent* RC = It->GetStaticMeshComponent();
+			RelSt += FString::Printf(TEXT(" [%s: 名前 %s・問い合わせに応える %d・資産の既定を使う %d・アクターの当たり %d]"), *It->GetName(),
+			                         RC ? *RC->GetCollisionProfileName().ToString() : TEXT("-"), (RC && RC->IsQueryCollisionEnabled()) ? 1 : 0,
+			                         (RC && RC->bUseDefaultCollision) ? 1 : 0, It->GetActorEnableCollision() ? 1 : 0);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SHADE] 宙に浮くレリック %d 個 ｜ レリックに当たった線 %d 本（0 のはず = 当たり無し）｜ 当たりの設定の読み:%s"), NRel, NRelicHit, *RelSt);
+	}
 	float MaxDiff = 0.f;
 	for (int32 r = 0; r < UE_ARRAY_COUNT(RegNames); ++r)
 	{
