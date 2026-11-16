@@ -75,3 +75,5 @@ assets/ai_processed/**/*.bak
 
 # v179 §3: ゲート反復の作業ディレクトリ（driver が完走時に削除する。途中終了の残骸よけ）
 _gate_runs_tmp/
+# 2026-11-16: Ric の見えの目標の動画（14.3 MiB > 5 MiB = 追跡しない / docs/13 §16）。台帳は assets/ だけを走査するので記録外
+concept/ref/look_target/*.mp4
