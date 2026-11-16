@@ -1,0 +1,56 @@
+CC_MESA_02 | 11.1MB tris 17465 verts 24981 mesh 1 mat 1 img 3 (jpeg:3465081/jpeg:1516090/png:5184537) skin 0 anim 0
+   ext X 0.6583 Y(up) 0.9807 Z 0.6563 | long X | long/H 0.671 short/H 0.669 long/short 1.003 | mean width/H 0.670
+   origin from bottom-centre X -0.0002 Y +0.4902 Z +0.0008 | bottom2% pts 390 X 0.639 Z 0.654 (97% x 100% of footprint) tilt 0.6 | axis -0.2 elong 1.17
+   mat tripo_material_f2863719-ca46-47d7-87c0-2d9efdede5df base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   node0 {}
+CC_CAUSEWAY_PIER_M01 | 12.7MB tris 10520 verts 14164 mesh 1 mat 1 img 3 (jpeg:3058203/jpeg:3207188/png:5893016) skin 0 anim 0
+   ext X 0.3158 Y(up) 0.9589 Z 0.9781 | long Z | long/H 1.020 short/H 0.329 long/short 3.097 | mean width/H 0.675
+   origin from bottom-centre X +0.0006 Y +0.4796 Z -0.0004 | bottom2% pts 946 X 0.302 Z 0.961 (96% x 98% of footprint) tilt 0.1 | axis +89.8 elong 3.74
+   cue top20_x=0.251 top20_z=0.905 taper=0.926
+   mat tripo_material_1b6e665d-6438-4dc7-adba-518b9e6ac03d base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   node0 {}
+CC_CAUSEWAY_PIER_M02 | 8.7MB tris 8928 verts 11524 mesh 1 mat 1 img 3 (jpeg:2536406/jpeg:1525242/png:4243918) skin 0 anim 0
+   ext X 0.2776 Y(up) 0.8136 Z 0.9764 | long Z | long/H 1.200 short/H 0.341 long/short 3.517 | mean width/H 0.771
+   origin from bottom-centre X -0.0000 Y +0.4070 Z -0.0011 | bottom2% pts 283 X 0.255 Z 0.976 (92% x 100% of footprint) tilt 0.0 | axis +89.8 elong 3.06
+   cue top20_x=0.278 top20_z=0.875 taper=0.896
+   mat tripo_material_e9747919-488b-4f66-bd63-0156662c1d24 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   node0 {}
+CC_CAUSEWAY_PIER_N01 | 9.7MB tris 8479 verts 12483 mesh 1 mat 1 img 3 (jpeg:2959233/jpeg:1940587/png:4397068) skin 0 anim 0
+   ext X 0.4330 Y(up) 0.9834 Z 0.4446 | long Z | long/H 0.452 short/H 0.440 long/short 1.027 | mean width/H 0.446
+   origin from bottom-centre X +0.0000 Y +0.4917 Z -0.0001 | bottom2% pts 468 X 0.425 Z 0.437 (98% x 98% of footprint) tilt 0.2 | axis -4.4 elong 1.03
+   cue top20_x=0.371 top20_z=0.377 taper=0.848
+   mat tripo_material_d13682f4-e887-4620-9a65-c4b291079a5a base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   node0 {}
+CC_CAUSEWAY_PIER_N02 | 12.2MB tris 13329 verts 16389 mesh 1 mat 1 img 3 (jpeg:3326203/jpeg:1588464/png:6676380) skin 0 anim 0
+   ext X 0.6536 Y(up) 0.9737 Z 0.6345 | long X | long/H 0.671 short/H 0.652 long/short 1.030 | mean width/H 0.661
+   origin from bottom-centre X -0.0001 Y +0.4896 Z -0.0000 | bottom2% pts 678 X 0.642 Z 0.627 (98% x 99% of footprint) tilt 0.1 | axis -4.7 elong 1.08
+   cue top20_x=0.562 top20_z=0.562 taper=0.859
+   mat tripo_material_6979b6a3-5021-4030-9acd-f0f9959ac489 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   node0 {}
+CC_MESA_01 | 9.9MB tris 29998 verts 34587 mesh 1 mat 1 img 3 (jpeg:2932463/jpeg:1531604/png:4127381) skin 0 anim 0
+   ext X 0.8852 Y(up) 0.6644 Z 0.9812 | long Z | long/H 1.477 short/H 1.332 long/short 1.108 | mean width/H 1.405
+   origin from bottom-centre X +0.0005 Y +0.3046 Z -0.0002 | bottom2% pts 235 X 0.885 Z 0.981 (100% x 100% of footprint) tilt 0.2 | axis +43.2 elong 1.41
+   mat tripo_material_d1127de5-14f0-4433-9ed2-b52ddd5bbec8 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   node0 {}
+CC_MESA_03 | 11.2MB tris 29946 verts 29998 mesh 1 mat 1 img 3 (jpeg:2970379/jpeg:2018354/png:5065514) skin 0 anim 0
+   ext X 0.9756 Y(up) 0.4601 Z 0.6320 | long X | long/H 2.120 short/H 1.373 long/short 1.544 | mean width/H 1.747
+   origin from bottom-centre X +0.0028 Y +0.0834 Z +0.0065 | bottom2% pts 1169 X 0.976 Z 0.630 (100% x 100% of footprint) tilt 0.0 | axis +0.3 elong 1.71
+   mat tripo_material_acc912b1-7792-4435-9a63-1081d1098111 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   node0 {}
+CC_MESA_04 | 10.7MB tris 15217 verts 19267 mesh 1 mat 1 img 3 (jpeg:3293841/jpeg:1401254/png:5276975) skin 0 anim 0
+   ext X 0.8548 Y(up) 0.4937 Z 0.9816 | long Z | long/H 1.988 short/H 1.732 long/short 1.148 | mean width/H 1.860
+   origin from bottom-centre X -0.0022 Y +0.2484 Z +0.0005 | bottom2% pts 661 X 0.839 Z 0.978 (98% x 100% of footprint) tilt 0.1 | axis +70.3 elong 1.11
+   mat tripo_material_268dd03b-3df4-4551-b916-1b47d7247683 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   node0 {}
+CC_AQUEDUCT_PIER_02 | 10.9MB tris 7758 verts 9263 mesh 1 mat 1 img 3 (jpeg:2645749/jpeg:1275290/png:6619277) skin 0 anim 0
+   ext X 0.4589 Y(up) 0.9792 Z 0.4627 | long Z | long/H 0.473 short/H 0.469 long/short 1.008 | mean width/H 0.471
+   origin from bottom-centre X -0.0008 Y +0.4906 Z +0.0001 | bottom2% pts 713 X 0.457 Z 0.453 (100% x 98% of footprint) tilt 0.4 | axis -65.3 elong 1.02
+   cue top20_x=0.392 top20_z=0.399 taper=0.863
+   mat tripo_material_fa561cf1-6194-4804-ae61-52652aa9f951 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   node0 {}
+CC_AQUEDUCT_PIER_03 | 10.1MB tris 7537 verts 8766 mesh 1 mat 1 img 3 (jpeg:2718110/jpeg:1297382/png:5781555) skin 0 anim 0
+   ext X 0.2855 Y(up) 0.9791 Z 0.2548 | long X | long/H 0.292 short/H 0.260 long/short 1.120 | mean width/H 0.276
+   origin from bottom-centre X +0.0007 Y +0.4889 Z +0.0003 | bottom2% pts 211 X 0.272 Z 0.255 (95% x 100% of footprint) tilt 0.7 | axis -5.9 elong 1.06
+   cue top20_x=0.218 top20_z=0.232 taper=0.812
+   mat tripo_material_781680ad-d808-43dd-ae12-1f1bfc798539 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   node0 {}

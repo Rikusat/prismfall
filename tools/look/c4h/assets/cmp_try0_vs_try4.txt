@@ -1,0 +1,46 @@
+[CMP] 前 = try0/cc_halo_p.build.json ｜ 後 = try4/cc_halo_p.build.json
+[CMP] 生成物のファイル（glb + 面の表 png）: 前 76・後 77 ｜ sha256 が同じ 76・変わった 0・無くなった 0・足された 1
+       足された: PXA_S4_CPIER_PIER.glb
+[CMP] 類の表: 前 74・後 75 ｜ 同じ 73・変わった 1・無くなった 0・足された 1
+       変わった類 PIER: {"px_swap": [null, "s4_cpier"]}
+       足された類 PXA_S4_CPIER_PIER: {"base": [0.4, 0.38, 0.45], "rough": 0.7, "metal": 0.0, "emis": null, "ek": null, "collide": false, "walk": false, "nanite": true, "shadow": true, "tag": "CC_KIT_AQUEDUCT", "tris": 60, "file": "PXA_S4_CPIER_PIER.glb", "uvs": 0, "mat_cls": "PIER", "px": "PXA", "slot_kind": "s4_cpier", "pier_rest_of": "PIER"}
+[CMP] 資産のインスタンス: 前 1801・後 1994（差 +193）
+       beam            48 →    48
+       cover           20 →    20
+       debris          12 →    12
+       giant            2 →     2
+       halo_pier       16 →    16
+       pylon           16 →    16
+       rail           104 →   104
+       rim_gate         2 →     2
+       rim_rock       150 →   150
+       ruin             8 →     8
+       s2_cover        28 →    28
+       s2_drum          8 →     8
+       s2_halo         32 →    32
+       s2_parapet      48 →    48
+       s2_rock         70 →    70
+       s2_waist      1168 →  1168
+       s3_cover        49 →    49
+       s3_mesa         20 →    20
+       s4_cpier         0 →   173  ← 変わった
+       s4_mesa          0 →    20  ← 変わった
+[CMP] 前のインスタンス 1801 個のうち、後にそのまま在る物 1801 個（✅ 全部）・後の列の先頭 1801 個が前の列と同じ順で一致 = ✅
+[CMP] 資産の三角形（インスタンス × 元の三角形）: 前 10,236,257・後 12,526,057（差 +2289800）
+[CMP] default_mask: 8351991 → 29323511
+       slot_kinds[s3_mesa]: {"bit": 4194304, "cls": "RIDGE1", "default": true, "tag": "CC_SCN_FAR"} → {"bit": 4194304, "cls": "RIDGE1", "default": false, "tag": "CC_SCN_FAR"}
+       slot_kinds[s4_cpier]: null → {"bit": 16777216, "cls": "PIER", "default": true, "tag": "CC_KIT_AQUEDUCT"}
+       slot_kinds[s4_mesa]: null → {"bit": 8388608, "cls": "RIDGE1", "default": true, "tag": "CC_SCN_FAR"}
+       lb2[counts]: {"s2_waist": 1168, "s2_parapet": 48, "s2_cover": 28, "s2_halo": 32, "s2_rock": 70, "s2_drum": 8, "s3_cover": 49, "s3_mesa": 20} → {"s2_waist": 1168, "s2_parapet": 48, "s2_cover": 28, "s2_halo": 32, "s2_rock": 70, "s2_drum": 8, "s3_cover": 49, "s3_mesa": 20, "s4_mesa": 20, "s4_cpier": 173}
+       lb2[kinds]: {"s2_waist": 128, "s2_parapet": 128, "s2_cover": 128, "s2_halo": 256, "s2_rock": 2048, "s2_drum": 4096, "s3_cover": 16384, "s3_mesa": 8192} → {"s2_waist": 128, "s2_parapet": 128, "s2_cover": 128, "s2_halo": 256, "s2_rock": 2048, "s2_drum": 4096, "s3_cover": 16384, "s3_mesa": 8192, "s4_mesa": 8192}
+       asset_mats[CC_CAUSEWAY_PIER_M01]: null → {"cls": "PIER", "base": [0.4, 0.38, 0.45], "rough": 0.7, "metal": 0.0, "tex_mean": [0.14336, 0.08211, 0.28211], "far": {"contrast": 1.0}}
+       asset_mats[CC_CAUSEWAY_PIER_M02]: null → {"cls": "PIER", "base": [0.4, 0.38, 0.45], "rough": 0.7, "metal": 0.0, "tex_mean": [0.13782, 0.09894, 0.25566], "far": {"contrast": 1.0}}
+       asset_mats[CC_CAUSEWAY_PIER_N01]: null → {"cls": "PIER", "base": [0.4, 0.38, 0.45], "rough": 0.7, "metal": 0.0, "tex_mean": [0.15687, 0.13488, 0.14696]}
+       asset_mats[CC_CAUSEWAY_PIER_N02]: null → {"cls": "PIER", "base": [0.4, 0.38, 0.45], "rough": 0.7, "metal": 0.0, "tex_mean": [0.17302, 0.14707, 0.1834]}
+       asset_mats[CC_MESA_02]: null → {"cls": "RIDGE1", "base": [0.34, 0.31, 0.4], "rough": 0.95, "metal": 0.0, "tex_mean": [0.13782, 0.14457, 0.18491], "far": {"contrast": 0.5}}
+       assets[CC_CAUSEWAY_PIER_M01]: {"group": "halo"} → {"group": "halo", "file": "assets/ai_processed/cc_kit/CC_CAUSEWAY_PIER_M01_ai.glb", "L": 0.9780665596750269, "T": 0.31581404999175733, "H": 0.9589263200759888, "tris": 10520, "sha": "61efc861ab97ac214
+       assets[CC_CAUSEWAY_PIER_M02]: {"group": "halo"} → {"group": "halo", "file": "assets/ai_processed/cc_kit/CC_CAUSEWAY_PIER_M02_ai.glb", "L": 0.9763750990968199, "T": 0.27759681629205424, "H": 0.8136458992958069, "tris": 8928, "sha": "7d55140ff121071c4a
+       assets[CC_CAUSEWAY_PIER_N01]: {"group": "halo"} → {"group": "halo", "file": "assets/ai_processed/cc_kit/CC_CAUSEWAY_PIER_N01_ai.glb", "L": 0.44456745602119374, "T": 0.43302026288333506, "H": 0.983437180519104, "tris": 8479, "sha": "6288e8701558e2225d
+       assets[CC_CAUSEWAY_PIER_N02]: {"group": "halo"} → {"group": "halo", "file": "assets/ai_processed/cc_kit/CC_CAUSEWAY_PIER_N02_ai.glb", "L": 0.6536389589309692, "T": 0.6344707310199738, "H": 0.973749577999115, "tris": 13329, "sha": "49a43d2e9e6ca89b0f2
+       assets[CC_MESA_02]: {"group": "far"} → {"group": "far", "file": "assets/ai_processed/cc_kit/CC_MESA_02_ai.glb", "L": 0.6582560837268829, "T": 0.6563369333744049, "H": 0.9806672632694244, "tris": 17465, "sha": "6ec7efb28cd1675493a568e182b2d
+[CMP] ほかの鍵（21 個）で違う物: なし

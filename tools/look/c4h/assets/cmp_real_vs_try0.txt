@@ -1,0 +1,31 @@
+[CMP] 本物 = C:/Users/佐藤　陸/prismfall/prismfall/data/cc_halo_b.build.json ｜ 試し0 = try0/cc_halo_p.build.json
+[CMP] 生成物のファイル（glb + 面の表 png）: 本物 76・試し0 76 ｜ sha256 が同じ 76・変わった 0・無くなった 0・足された 0
+[CMP] 類の表: 本物 74・試し0 74 ｜ 同じ 74・変わった 0・無くなった 0・足された 0
+[CMP] 資産のインスタンス: 本物 1801・試し0 1801（差 +0）
+       beam            48 →    48
+       cover           20 →    20
+       debris          12 →    12
+       giant            2 →     2
+       halo_pier       16 →    16
+       pylon           16 →    16
+       rail           104 →   104
+       rim_gate         2 →     2
+       rim_rock       150 →   150
+       ruin             8 →     8
+       s2_cover        28 →    28
+       s2_drum          8 →     8
+       s2_halo         32 →    32
+       s2_parapet      48 →    48
+       s2_rock         70 →    70
+       s2_waist      1168 →  1168
+       s3_cover        49 →    49
+       s3_mesa         20 →    20
+[CMP] 前のインスタンス 1801 個のうち、後にそのまま在る物 1801 個（✅ 全部）・後の列の先頭 1801 個が前の列と同じ順で一致 = ✅
+[CMP] 資産の三角形（インスタンス × 元の三角形）: 本物 10,236,257・試し0 10,236,257（差 +0）
+[CMP] default_mask: 8351991 → 8351991
+       assets[CC_CAUSEWAY_PIER_M01]: null → {"group": "halo"}
+       assets[CC_CAUSEWAY_PIER_M02]: null → {"group": "halo"}
+       assets[CC_CAUSEWAY_PIER_N01]: null → {"group": "halo"}
+       assets[CC_CAUSEWAY_PIER_N02]: null → {"group": "halo"}
+       assets[CC_MESA_02]: null → {"group": "far"}
+[CMP] ほかの鍵（21 個）で違う物: なし

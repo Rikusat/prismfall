@@ -133,6 +133,10 @@ class Board:
         self.px_from = {}          # 見えの類 → 元の類（cc_slot_check が足し戻して前後を比べる・export_ue が材と群れを元の類から取る）
         self.slot_owned = {}       # 当たりの類のうち、置く物の文脈で書いた三角形の数（全部なら類の見えは隠す = 当たりだけ）
         self._ctx = None
+        # 🔴 C-4H: 箱の記録（形は変えない = 網へ書く物は前と同じ）。box() 1 つごとに、名前・呼び出しの番号・写しの印・類の網の三角形の範囲を残す。
+        #    cc_stage2.causeway_boxes が「類 PIER の道の橋脚の箱」を資産へ替えるのに読み、export_ue.make_pier_rest が同じ範囲の三角形を写しから除く
+        self.boxes = []
+        self._box_calls = {}
 
     # ------------------------------------------------ C-2N-D: 置く物（資産のインスタンス）
     @contextlib.contextmanager
@@ -291,6 +295,8 @@ class Board:
     # ------------------------------------------------ 立つ物
     def box(self, name, cx, cy, L, T, h, yaw=0.0, z=0.0, mat="WALL", mirror=True, solid=True, sym=None):
         seen = set()
+        call = self._box_calls.get(name, 0)          # 🔴 C-4H: 同じ名前の box() の何回目か（写しどうしは同じ番号）
+        self._box_calls[name] = call + 1
         for sx, sy, suf in _variants(_sym(sym, mirror)):
             x0, y0 = sx * cx, sy * cy
             yw = _map_ang(yaw, sx, sy)
@@ -301,7 +307,11 @@ class Board:
             c, s = math.cos(math.radians(yw)), math.sin(math.radians(yw))
             loc = [(-L / 2, -T / 2), (L / 2, -T / 2), (L / 2, T / 2), (-L / 2, T / 2)]
             pts = _ccw([(x0 + u * c - v * s, y0 + u * s + v * c) for u, v in loc])
+            _m0 = self.M.get(mat)
+            _i0 = (len(_m0.I) // 3) if _m0 is not None else 0
             self._top_side_poly(mat, pts, z + h, z)
+            self.boxes.append({"name": name + suf, "base": name, "call": call, "var": suf, "x": x0, "y": y0, "z": z, "yaw": yw % 360.0, "L": L, "T": T, "H": h,
+                               "cls": mat, "ctx": (self._ctx or {}).get("kind"), "i0": _i0, "i1": (len(_m0.I) // 3) if _m0 is not None else 0})
             if solid:
                 self.solids.append({"name": name + suf, "pts": pts, "z0": z, "z1": z + h})
             self._record(name=name + suf, x=x0, y=y0, z=z, yaw=yw % 360.0, L=L, T=T, H=h, mx=sx, my=sy, src="box", cls=mat)

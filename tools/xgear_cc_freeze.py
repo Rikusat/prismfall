@@ -88,9 +88,12 @@ TOL = (("mean", 0.02), ("bright", 0.10), ("top02", 0.02))
 P10_MIN, CORE_MAX, MAIN3_MIN, MAIN_WARM_MIN = 37.0, 0.015, 0.50, 0.90
 
 
-def capture_cmd():
+def capture_cmd(kitasset=None):
+    # 🔴 C-4H: --kitasset <マスク> = 資産のマスクを渡して撮る（組み込み前に戻した状態 = 8351991 が、登録済みの基準と一致する事を確かめる口）。既定 = -1 = 建てた既定
+    cmd_a = CMD_A if kitasset is None else CMD_A.replace("xgear.CCKitAsset -1", "xgear.CCKitAsset %d" % kitasset)
+    assert kitasset is None or cmd_a != CMD_A
     extra = ("xgear.CCHud 0, xgear.CCFrameABSettle 2.5, xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8"
-             % (XF, ":".join(FRAMES), CMD_A, CMD_GEO))
+             % (XF, ":".join(FRAMES), cmd_a, CMD_GEO))
     return [sys.executable, os.path.join(REPO, "tools", "xgear_ready.py"), "--field", "cc", "--map", MAP, "--skip-content", "--skip-build",
             "--lookdev", "--kill", "--lookdev-sec", str(CAPTURE_SEC), "--shots", "2", "--force-attack", "0", "--exec-extra", extra]
 
@@ -217,13 +220,14 @@ def main():
     ap.add_argument("--state", default="A", help="見えの状態の札（既定 A）")
     ap.add_argument("--geo", default="B", help="類の色の状態の札（--capture で撮った枚 = B。状態を並べたランの枚なら B1…B6 のどれか）")
     ap.add_argument("--json", default="")
+    ap.add_argument("--kitasset", type=int, default=None, help="--capture: xgear.CCKitAsset のマスクを渡して撮る（既定 = -1 = 建てた既定。8351991 = C-4H の資産の組み込み前）")
     a = ap.parse_args()
 
     if a.capture:
         for p in glob.glob(os.path.join(SHOT_DIR, "frame_*.png")):
             os.remove(p)   # 前のランの枚を黙って拾わない
         env = dict(os.environ, XGEAR_RUN_BY="cc")
-        rc = subprocess.call(capture_cmd(), cwd=REPO, env=env)
+        rc = subprocess.call(capture_cmd(a.kitasset), cwd=REPO, env=env)
         n = len(glob.glob(os.path.join(SHOT_DIR, "frame_*_%s.png" % a.state)))
         print("[CC-FREEZE] 撮影 exit=%d ・状態 %s の枚 %d / %d" % (rc, a.state, n, len(FRAMES)))
         return 0 if (rc == 0 and n == len(FRAMES)) else 1

@@ -1015,7 +1015,7 @@ def place_assets(js, name, mpc):
         ex_ = ["CCK_ASSET", "CCK_AKEY_" + key]
         if kind in (lb2.get("kinds") or {}):
             ex_.append("CCK_LB2_%d" % int(lb2["kinds"][kind]))        # 🔴 L-B 段 2 の物 = xgear.LB のそのビットが入のときだけ出す
-            if kind in ("s2_rock", "s3_mesa"):
+            if kind in ("s2_rock", "s3_mesa", "s4_mesa"):      # 🔴 C-4H: 新しい割り当て（s4_mesa）も同じ
                 try_props(smc, [("cast_shadow", False)], kind)      # 🔴 L-C 段 C: 近い台地の資産は影を落とさない（前の手続きの台地 = 類 RIDGE1 も影なし）
         if kind in (lb2.get("x_kinds") or {}):
             ex_.append("CCK_LB2X_%d" % int(lb2["x_kinds"][kind]))     # 段 2 が置き換える段 1 の見え = そのビットが入のとき隠す
@@ -2214,6 +2214,14 @@ def build_one(js_path):
             tags.append(unreal.Name("CCK_LB2_%d" % int(js["lb2"]["on_classes"][cls])))      # 🔴 L-C 段 C: そのビットが入のときだけ出す類（RIDGE1F = 遠い山塊 R1 だけ）
         if c.get("placeholder"):
             tags.append(unreal.Name("CCK_PH"))                      # 🔴 C-2P: 仮の形（xgear.CCKitMark PH で名指しできる）
+        if c.get("px_swap"):
+            # 🔴 C-4H: この類の箱を資産へ替える種類（類 PIER = 道の橋脚 = s4_cpier）。xgear.CCKitAsset のそのビットが入 = この類（前の見え・網も材も前のまま）を隠し、
+            #    資産 + 残りの写し（PXA_<種類>_<類>）を出す / 切 = この類だけ。🔴 C++ は変えない = ShowKitActor の「CCK_PX + CCK_SLOTBIT_<n> = ビットが切のときだけ出す」をそのまま使う
+            k_sw = c["px_swap"]
+            b_sw = int(js["slot_kinds"][k_sw]["bit"])
+            tags += [unreal.Name("CCK_PX"), unreal.Name("CCK_SLOT_" + k_sw.upper()), unreal.Name("CCK_SLOTBIT_%d" % b_sw),
+                     unreal.Name("CCK_DEFMASK_%d" % int(js.get("default_mask", 0)))]
+            a.set_actor_hidden_in_game((int(js.get("default_mask", 0)) & b_sw) != 0)
         if c["walk"]:
             tags.append(unreal.Name("XG_DECK"))
         if c["tag"].startswith("CC_SCN_"):

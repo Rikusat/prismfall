@@ -706,6 +706,49 @@ def make_ridge1f(B):
     return {"src": "RIDGE1", "tris": len(m.I) // 3, "dropped": n_drop}
 
 
+PIER_REST = "PXA_S4_CPIER_PIER"      # 🔴 C-4H: 類 PIER の残りの写し（名前の形 = PXA_<種類>_<元の類> = 資産のときだけ見える手続きの形）
+
+
+def make_pier_rest(B):
+    """🔴 C-4H: 類 PIER（道の橋脚の箱 + 可動橋の台の下の塊・軸の塔の足）から、資産へ替える箱（cc_stage2.causeway_boxes）の三角形だけを除いた写しを、
+       新しい類 PXA_S4_CPIER_PIER として足す（見えだけ・当たり無し）。前の類 PIER は触らない（glb はバイト一致のまま）。
+       xgear.CCKitAsset のビット（種類 s4_cpier）が入 = PIER を隠し、資産 + この写しを出す / 切 = PIER だけ（前の見え）。C++ は変えない（18 が PIER へ CCK_PX のタグを焼く）。
+       検算 = 箱の記録の三角形の範囲が類 PIER の網を重なり無く全部覆う・箱 1 つ = 三角形 10（頂 2 + 側面 4 × 2）・除く三角形の頂点が全部その箱の中。外れたら建てない"""
+    import cc_stage2 as S2
+    src = B.M.get("PIER")
+    if src is None or not getattr(B, "boxes", None):
+        return None
+    reps, keep = S2.causeway_boxes(B)
+    if not reps:
+        return None
+    n_tri = len(src.I) // 3
+    pos = 0
+    for b in sorted(reps + keep, key=lambda q: q["i0"]):
+        if b["i0"] != pos or b["i1"] - b["i0"] != 10:
+            raise SystemExit("🔴 C-4H: 類 PIER の箱 %s の三角形の範囲 %d〜%d が続いていない / 10 枚でない（箱でない形が類 PIER に書かれた）= 建てない" % (b["name"], b["i0"], b["i1"]))
+        pos = b["i1"]
+    if pos != n_tri:
+        raise SystemExit("🔴 C-4H: 類 PIER の三角形 %d ≠ 箱の記録 %d 個 × 10 = %d = 建てない" % (n_tri, len(reps) + len(keep), pos))
+    drop = set()
+    for b in reps:
+        cs, sn = math.cos(math.radians(b["yaw"])), math.sin(math.radians(b["yaw"]))
+        for t in range(b["i0"], b["i1"]):
+            for k in range(3):
+                p = src.P[src.I[3 * t + k]]
+                du, dv = (p[0] - b["x"]) * cs + (p[1] - b["y"]) * sn, -(p[0] - b["x"]) * sn + (p[1] - b["y"]) * cs
+                if abs(du) > b["L"] / 2 + 1e-3 or abs(dv) > b["T"] / 2 + 1e-3 or not (b["z"] - 1e-3 <= p[2] <= b["z"] + b["H"] + 1e-3):
+                    raise SystemExit("🔴 C-4H: 類 PIER の三角形 %d の頂点が箱 %s の外（記録と網がずれた）= 建てない" % (t, b["name"]))
+            drop.add(t)
+    m = K.G.Mesh(PIER_REST)
+    for t in range(n_tri):
+        if t not in drop:
+            m.tri_flat(*(src.P[src.I[3 * t + k]] for k in range(3)))
+    B.M[PIER_REST] = m
+    print("[CC-KIT] 類 %s（類 PIER の残り = 手続きのまま残す箱 %d）: PIER の三角形 %d − 資産へ替える箱 %d × 10 = %d（箱の記録と一致 ✅・除いた頂点は全部その箱の中 ✅）" % (
+        PIER_REST, len(keep), n_tri, len(reps), len(m.I) // 3))
+    return {"src": "PIER", "tris": len(m.I) // 3, "dropped": len(drop), "boxes": len(reps), "kept_boxes": len(keep)}
+
+
 def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     os.makedirs(gen_dir, exist_ok=True)
     for f in os.listdir(gen_dir):
@@ -718,6 +761,7 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     import crystal_gen2 as C2
     crys2 = C2.build_all(B, gen_dir)
     ridge1f = make_ridge1f(B)      # 🔴 L-C 段 C: 近い台地を資産へ替えるとき（xgear.LB 8192）に出す「遠い山塊 R1 だけ」の類
+    pier_rest = make_pier_rest(B)  # 🔴 C-4H: 道の橋脚を資産へ替えるとき（xgear.CCKitAsset の s4_cpier）に出す「類 PIER の残り」の類
     man = B.export(gen_dir)
     walk_cls = sorted({d["mat"] for d in B.decks if d["walk"]})
     mats = (B.look or {}).get("mats", {})
@@ -782,6 +826,13 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     if ridge1f and "RIDGE1F" in classes and "RIDGE1" in classes:
         classes["RIDGE1F"].update({k_: classes["RIDGE1"][k_] for k_ in ("base", "rough", "metal", "emis", "ek", "collide", "walk", "nanite", "shadow", "tag")})
         classes["RIDGE1F"]["ridge_far_of"] = "RIDGE1"
+    if pier_rest and "PIER" in classes:
+        # 🔴 C-4H: 類 PIER = 種類 s4_cpier のビットが切のときだけ出す（18 が CCK_PX + CCK_SLOTBIT のタグを焼く・網と材は前のまま）。
+        #    残りの写し = 資産のときだけ出す手続きの形（PXA）= 材・群れ・影は元の類 PIER と同じ
+        classes["PIER"]["px_swap"] = "s4_cpier"
+        if PIER_REST in classes:
+            classes[PIER_REST].update({k_: classes["PIER"][k_] for k_ in ("base", "rough", "metal", "emis", "ek", "collide", "walk", "nanite", "shadow", "tag")})
+            classes[PIER_REST].update({"mat_cls": "PIER", "px": "PXA", "slot_kind": "s4_cpier", "pier_rest_of": "PIER"})
     # 🔴 C-2N-E: 見えの仮の形の元の類に本体が無い類（GUNMETAL・縁の岩を全部 PX へ出した ROCK）= 材だけ作る
     mat_only = {}
     for c_, v_ in classes.items():
@@ -834,6 +885,8 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     s2["lines"] += s2_ruler
     for ln in s2["lines"]:
         print(ln)
+    if s2["report"].get("cpier_bad"):
+        raise SystemExit("🔴 C-4H: 道の橋脚の資産が決まりの外（浮き・刺さり・床の縁の外・長さの倍率 = 上の [S4-CPIER] の行）= 建てない")
     if s2["report"].get("stretch_bad") or any(not r_[6] for r_ in s2_rows):
         raise SystemExit("🔴 L-B 段 2: 触れる部品が物差し（ずれ ±10cm・引き伸ばしの幅）の外（上の行）= 建てない")
     inst = inst + s2["instances"]
@@ -846,7 +899,14 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
         src = CS.KINDS[kind][1]
         t = mats.get(src, {})
         amats[key] = {"cls": src, "base": t.get("base"), "rough": t.get("rough"), "metal": t.get("metal"), "tex_mean": A[key].get("tex_mean")}
-        if kind == "s3_mesa":
+        if kind == "s4_cpier" and A[key].get("tex_mean") and t.get("base"):
+            # 🔴 C-4H: 材の色は「テクスチャの平均 → 表の色」の軸ごとの倍率で合わせる。色の偏った暗いテクスチャ（M01 の平均 0.14, 0.08, 0.28 = 倍率の最大 ÷ 最小 2.90・M02 2.18）は、
+            #    その倍率が無彩色の所（目地）を緑へ振る = L-C 段 C の CC_MESA_04（2.22）で「濃い青の帯」が出たのと同じ型。倍率の最大 ÷ 最小が CPIER_HUE_RATIO を越える橋脚だけ、
+            #    近い台地と同じ枝（表の色相 × テクスチャの輝度・輝度の振れはそのまま = contrast 1.0）にする。N01（1.20）・N02（1.12）はほかの構造物と同じ軸ごとの倍率のまま
+            mul_ = [float(t["base"][q_]) / max(1e-4, float(A[key]["tex_mean"][q_])) for q_ in range(3)]
+            if max(mul_) / min(mul_) > S2.CPIER_HUE_RATIO:
+                amats[key]["far"] = {"contrast": 1.0}
+        if kind in ("s3_mesa", "s4_mesa"):
             amats[key]["far"] = {"contrast": S2.MESA_TEX_CONTRAST}      # 🔴 L-C 段 C: 近い台地の資産 = 表の色相 × テクスチャの輝度・輝度の振れを縮める（18 の make_asset_mat）
         if kind == "rim_rock":
             mo = mats.get("MOSS", {})
