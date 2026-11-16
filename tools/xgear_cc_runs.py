@@ -38,7 +38,7 @@ LAYOUT = os.path.join(REPO, "data", "cc_basin_a.txt")
 #   スクリーンショットは開始 2 秒の 1 枚だけ（リグは 3 秒から = 撮影のヒッチを計測に混ぜない）。
 RUN_CMD = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
            "--field", "cc", "--skip-content", "--skip-build", "--lookdev", "--kill",
-           "--lookdev-sec", "400", "--shots", "2", "--force-attack", "0",
+           "--lookdev-sec", "470", "--shots", "2", "--force-attack", "0",
            "--exec-extra", "xgear.CCRig 9"]
 # 短いラン（--short）。🔴 これも全反復で同一。全段のランとは別の runs ファイルに出す
 RUN_CMD_SHORT = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),

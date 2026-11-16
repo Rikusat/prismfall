@@ -2994,7 +2994,7 @@ void AXGearCCGameMode::TickRig(float Dt)
 		}
 		if (GXGearCCRig > 0)
 		{
-			if (GXGearCCRig == 9) { RigQueue = { 6, 1, 2, 3, 4, 5, 7, 14 }; }   // 🔴 C-4H: 14 = エイム（合成のマウス入力）
+			if (GXGearCCRig == 9) { RigQueue = { 6, 1, 2, 3, 4, 16, 5, 7, 14 }; }   // 🔴 C-4H: 14 = エイム（合成のマウス入力）
 			else if (GXGearCCRig == 10) { RigQueue = { 10 }; }
 			else if (GXGearCCRig == 11) { RigQueue = { 1, 5, 10, 13, 15 }; }   // 🔴 C-4H: 15 = コアの内部   // C-2N-B 新盤面の全段: 自転 → 経路の到達（両陣営）→ 坂の周回 → 🔴 C-2P: 坂の周回の 2 回目（増築の周回・橋 = 倒れた姿）
 			else { RigQueue = { GXGearCCRig }; }
@@ -3294,6 +3294,10 @@ void AXGearCCGameMode::TickRig(float Dt)
 
 	case 12:  // 🔴 C-2P: 外環の縁の止まり方（壁は無いが落ちない）
 		TickEdgeRig(Dt);
+		break;
+
+	case 16:  // 🔴 C-4H: ブーストの計器（切れる・再点火しない・回復・点火の下限）
+		TickBoostRig(Dt, P, S0);
 		break;
 
 	case 15:  // 🔴 C-4H: コアの内部（10 機・十字の入口の通り抜け + 内部の円）
@@ -3976,6 +3980,95 @@ void AXGearCCGameMode::KeyInject(const FKey& K, bool bDown)
 	}
 }
 
+// ════ 🔴 C-4H: ブーストの計器のリグ（段 16）════
+//   旋回半径・最高速のリグは計器を減らさない設定（xgear.CCBoostInf）で測る = 計器そのもの（Ric が選ぶ「長さ・回復」の数）はここで測る。
+//   役割ごとに: ① 押し続けて切れるまでの秒 = BoostSec ② 押したまま 1 秒 = 再点火しない ③ 離して満になるまでの秒 = 待ち + 回復
+//   ④ 計器が点火の下限より少ない間に押しても点火しない。場所 = 裏道（最高速のリグと同じ）。押すのは機体の操縦の口（SetDrive = 入力の先の同じ変数）
+void AXGearCCGameMode::TickBoostRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn& S0)
+{
+	const float Sx = (S0.P.X <= 0.f) ? 1.f : -1.f;
+	UXGearCCMovement* M = P->Move;
+	if (RigPhase == 0)
+	{
+		if (RigSub == 0) { BoostOk = 0; BoostNg = 0; }
+		if (RigSub >= RoleCount())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-BOOST-RIG] 判定 %s ブーストの計器 %d / %d 行 ｜ 挙動の組 %d"), BoostNg == 0 ? TEXT("✅") : TEXT("🔴"), BoostOk, BoostOk + BoostNg, HandIdx());
+			P->ApplyRole(0);
+			RigNext();
+			return;
+		}
+		GXGearCCBoostInf = 0;
+		P->ApplyRole(RigSub);
+		if (!M->HasBoost())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-BOOST-RIG] 役割 %s: 挙動の組 %d = ブースト無し（測る物が無い）"), Roles[RigSub].Key, HandIdx());
+			++RigSub;
+			return;
+		}
+		P->PlaceAt(FVector2D(S0.P.X + Sx * 33.f, -66.f), 90.f);
+		BoostStarts0 = M->BoostStarts;
+		bBoostPressDone = false;
+		RigPhase = 1; RigT = 0.f;
+		return;
+	}
+	auto Row = [&](bool bOk, const FString& Msg)
+	{
+		(bOk ? BoostOk : BoostNg)++;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-BOOST-RIG] %s 役割 %s: %s"), bOk ? TEXT("✅") : TEXT("🔴"), Roles[RigSub].Key, *Msg);
+	};
+	if (RigPhase == 1)
+	{
+		// ① 押し続ける → 切れるまで
+		P->SetDrive(1.f, 0.f, false, true);
+		if (RigT > 0.1f && !M->bBoosting)
+		{
+			BoostT0 = RigT;
+			Row(FMath::Abs(BoostT0 - M->BoostSec) <= 0.08f && M->BoostMeter <= 0.001f && M->bBoostLock && M->BoostStarts - BoostStarts0 == 1,
+			    FString::Printf(TEXT("押し続けて切れるまで %.2f 秒（設計 %.2f 秒 ±0.08）・計器 %.2f・点火 %d 回・空の錠 %d ｜ そのときの速さ %.2f m/s（ブーストの最高速 %.2f）"),
+			                    BoostT0, M->BoostSec, M->BoostMeter, M->BoostStarts - BoostStarts0, M->bBoostLock ? 1 : 0, M->FwdSpeedMps, M->BoostVMaxMps));
+			RigPhase = 2; RigT = 0.f;
+		}
+		else if (RigT > 12.f) { Row(false, TEXT("12 秒 押しても切れない")); RigPhase = 2; RigT = 0.f; }
+	}
+	else if (RigPhase == 2)
+	{
+		// ② 押したまま 1 秒 = 再点火しない（計器は回復していく）
+		P->SetDrive(1.f, 0.f, false, true);
+		if (RigT >= 1.0f)
+		{
+			Row(M->BoostStarts - BoostStarts0 == 1 && !M->bBoosting,
+			    FString::Printf(TEXT("押したまま 1.0 秒: 点火 %d 回のまま（1 が条件 = 離すまで再点火しない）・計器 %.2f"), M->BoostStarts - BoostStarts0, M->BoostMeter));
+			RigPhase = 3; RigT = 0.f; BoostT1 = -1.f;
+		}
+	}
+	else if (RigPhase == 3)
+	{
+		// ③ 離して止まる → 満になるまでの秒。④ 途中（計器が点火の下限の半分を超えた所）で 0.2 秒 押す = 点火しない
+		const bool bPressWin = !bBoostPressDone && M->BoostMeter >= 0.5f * M->BoostMinStart && M->BoostMeter < M->BoostMinStart - 0.03f;
+		if (bPressWin && BoostT1 < 0.f) { BoostT1 = RigT; BoostStartsAtPress = M->BoostStarts; BoostMeterAtPress = M->BoostMeter; }
+		const bool bPress = (BoostT1 >= 0.f && RigT - BoostT1 <= 0.2f && !bBoostPressDone);
+		if (BoostT1 >= 0.f && RigT - BoostT1 > 0.2f && !bBoostPressDone)
+		{
+			bBoostPressDone = true;
+			Row(M->BoostStarts == BoostStartsAtPress,
+			    FString::Printf(TEXT("点火の下限: 計器 %.2f（下限 %.2f より少ない）で 0.2 秒 押す → 点火 %d 回（0 が条件）"), BoostMeterAtPress, M->BoostMinStart, M->BoostStarts - BoostStartsAtPress));
+		}
+		// 押す間だけブレーキを離す（ブレーキ中はブーストが効かない = 押した事にならない）
+		P->SetDrive(0.f, 0.f, !bPress, bPress);
+		if (M->BoostMeter >= 0.999f)
+		{
+			// 押したまま 1 秒の間も「ブーストを切ってからの秒」は進んでいる = 待ち + 回復 の起点は切れた時
+			const float Tot = RigT + 1.0f, Exp = M->BoostRegenDelay + M->BoostRegenSec;
+			Row(FMath::Abs(Tot - Exp) <= 0.12f && bBoostPressDone,
+			    FString::Printf(TEXT("切れてから満になるまで %.2f 秒（設計 = 待ち %.2f + 回復 %.2f = %.2f 秒 ±0.12）・点火の下限の行を測った %d"),
+			                    Tot, M->BoostRegenDelay, M->BoostRegenSec, Exp, bBoostPressDone ? 1 : 0));
+			++RigSub; RigPhase = 0; RigT = 0.f;
+		}
+		else if (RigT > 20.f) { Row(false, TEXT("20 秒 待っても満にならない")); ++RigSub; RigPhase = 0; RigT = 0.f; }
+	}
+}
+
 // ════ 🔴 C-4H: エイムのリグ（段 14）════
 //   合成のマウス入力（カウント）を PlayerController の入力の口（InputKey の軸）へ入れる = 製品の経路（PlayerInput → GetInputMouseDelta → 機体の TickAim → カメラ）をそのまま通す。
 //   機体は bRigDriven を外す。測る物 = ① 中立（入力なし = 照準 0）② 入れたカウント = 機体が受け取ったカウント ③ 角 = カウント × 感度
@@ -4115,7 +4208,18 @@ void AXGearCCGameMode::TickAimRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn
 			Next();
 		}
 		break;
-	case 7:   // 保持だけ: 小さく動かす（付き直す角の半分）→ 外れる → 止めて RelockIdleSec + 0.5 秒 → 付き直す
+	case 7:   // 保持だけ: 上下だけ動かす 0.2 秒 → 船首に付いたまま（中クリックの直後 = 付いている）
+		KeyInject(EKeys::SpaceBar, true);
+		if (A.Mode != 2) { Next(); break; }
+		if (AimT <= 0.2f) { AimInject(EKeys::MouseY, 300.0 * Dt, Dt); }
+		else if (AimT >= 0.5f)
+		{
+			Row(P->bAimNoseLock && FMath::Abs(P->AimPitchDeg) > 0.5f,
+			    FString::Printf(TEXT("保持・上下だけ動かす: 船首に付く %d（1 が条件 = 上下の動きでは外れない）・照準の上下 %+.2f°（動いている事）"), P->bAimNoseLock ? 1 : 0, P->AimPitchDeg));
+			Next();
+		}
+		break;
+	case 8:   // 保持だけ: 小さく動かす（付き直す角の半分）→ 外れる → 止めて RelockIdleSec + 0.5 秒 → 付き直す
 		KeyInject(EKeys::SpaceBar, true);
 		if (A.Mode != 2) { Next(); break; }
 		if (AimT <= 0.2f) { const double C = (0.5 * A.RelockDeg / FMath::Max(Sens, 1e-4f)) / 0.2 * Dt; AimInject(EKeys::MouseX, C, Dt); }

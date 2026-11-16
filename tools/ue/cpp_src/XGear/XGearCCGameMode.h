@@ -214,6 +214,11 @@ private:
 	float AimA0 = 0.f, AimA1 = 0.f, AimMaxAbs = 0.f, AimLastFastT = 0.f, AimPrevRel = 0.f, AimHull0 = 0.f, AimView0 = 0.f, AimHullAcc = 0.f, AimViewAcc = 0.f, AimPrevHull = 0.f, AimPrevView = 0.f;
 	FString AimBad;
 	void AimInject(const FKey& Axis, double Counts, float Dt);
+	// ---- ブーストの計器のリグ（段 16）----
+	void TickBoostRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn& S0);
+	float BoostT0 = 0.f, BoostT1 = 0.f, BoostT2 = 0.f, BoostMeterAtPress = 0.f;
+	int32 BoostStarts0 = 0, BoostOk = 0, BoostNg = 0, BoostStartsAtPress = 0;
+	bool bBoostPressDone = false;
 	bool bColorRow = false;
 	TArray<FString> ColorNames;       // 色見本の標本（名前・床の点・灯の色）= 撮った枚から色を読む窓の位置をログに出す
 	TArray<FVector> ColorPts;

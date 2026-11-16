@@ -572,6 +572,24 @@ def v_cc_idle(lines):
     return (dy <= 0.1 and db <= 0.1), '入力なしで 機体の向きの変化 %.3f° / 胴体の相対ヨーの変化 %.3f°（0.1° 以下が条件）' % (dy, db)
 
 
+def v_cc_boost(lines):
+    # 🔴 C-4H: ブーストの計器のリグ（段 16）= 役割ごとに 4 行（切れる・再点火しない・点火の下限・回復）
+    m = [re.search(r'\[CC-BOOST-RIG\] 判定 (\S+) ブーストの計器 (\d+) / (\d+) 行 ｜ 挙動の組 (\d+)', l) for l in lines]
+    m = [x for x in m if x]
+    if not m:
+        return None, '[CC-BOOST-RIG] 判定 の行が無い（xgear.CCRig 16 か 9 で走る）'
+    x = m[-1]
+    if x.group(3) == '0':
+        return None, '挙動の組 %s = ブースト無し = 測る物が無い' % x.group(4)
+    bad = [l.split('[CC-BOOST-RIG] ', 1)[1] for l in lines if '[CC-BOOST-RIG] 🔴' in l]
+    d = [re.search(r'押し続けて切れるまで ([\d.]+) 秒（設計 ([\d.]+) 秒', l) for l in lines]
+    r = [re.search(r'切れてから満になるまで ([\d.]+) 秒（設計 = 待ち [\d.]+ \+ 回復 [\d.]+ = ([\d.]+) 秒', l) for l in lines]
+    ok = (x.group(1) == '✅') and x.group(2) == x.group(3) and int(x.group(3)) >= 16 and not bad
+    return ok, '%s / %s 行（4 役割 × 切れる・再点火しない・点火の下限・回復）・挙動の組 %s ｜ 切れるまで 実測 / 設計 秒: %s ｜ 満になるまで: %s%s' % (
+        x.group(2), x.group(3), x.group(4), ' '.join('%s/%s' % (y.group(1), y.group(2)) for y in d if y), ' '.join('%s/%s' % (y.group(1), y.group(2)) for y in r if y),
+        '' if ok else ' ｜ 🔴 ' + ' / '.join(b[:70] for b in bad))
+
+
 def v_cc_aim(lines):
     # 🔴 C-4H: エイムのリグ（段 14 = 合成のマウス入力を PlayerController の入力の口へ）。判定の行 + 外れた段 0
     m = [re.search(r'\[CC-AIM-RIG\] 判定 (\S+) エイム (\d+) / (\d+) 段 ｜ 組 (\d+)', l) for l in lines]
@@ -613,6 +631,7 @@ GATES_CC = [
     dict(key='cc_routes', title='到達時間（両陣営 ±5%）', find=r'\[CC-RIG\] 到達', verdict=v_cc_routes),
     dict(key='cc_keys', title='実キーの経路（機体と確認部屋のキー）', find=r'\[CC-KEY-RIG\]', verdict=v_cc_keys),
     dict(key='cc_aim', title='エイム（合成のマウス入力）', find=r'\[CC-AIM-RIG\]', verdict=v_cc_aim),
+    dict(key='cc_boost', title='ブーストの計器（切れる・再点火しない・点火の下限・回復）', find=r'\[CC-BOOST-RIG\]', verdict=v_cc_boost),
     dict(key='cc_perf', title='性能（絶対判定）', find=r'\[PERFW\]', verdict=v_fps_min(60.0)),
 ]
 # 🔴 C-2N-B: 設計の道具で建てた新盤面（XGear_CCK_*）の表（--mode cck）。CC と同じ別の分母に、新盤面の行を足す（Ric「CC ゲートは新盤面に合わせて分母を足す」）。
@@ -699,7 +718,7 @@ GATES_CCK = [
 ]
 KINDS_CCK = {'cck_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的', 'cc_idle': '決定論的', 'cc_routes': '決定論的', 'cck_slope': '決定論的', 'cck_core': '決定論的', 'cc_perf': '間欠的'}
 
-KINDS_CC = {'cc_keys': '決定論的', 'cc_aim': '決定論的', 'cc_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的',
+KINDS_CC = {'cc_keys': '決定論的', 'cc_aim': '決定論的', 'cc_boost': '決定論的', 'cc_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的',
             'cc_idle': '決定論的', 'cc_rudder': '決定論的', 'cc_vmax': '決定論的', 'cc_grid': '決定論的',
             'cc_routes': '決定論的', 'cc_perf': '間欠的'}
 

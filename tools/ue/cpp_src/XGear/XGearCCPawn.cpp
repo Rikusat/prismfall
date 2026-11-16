@@ -483,7 +483,7 @@ void AXGearCCPawn::TickAim(float Dt)
 	if (A.Mode == 2)
 	{
 		// 保持: マウスを動かしたら、その向きを世界に対して保つ
-		if (bMoved && bAimNoseLock)
+		if (!FMath::IsNearlyZero(MX) && bAimNoseLock)      // 🔴 外すのは左右の動きだけ（上下だけなら船首に付いたまま）
 		{
 			bAimNoseLock = false;
 			AimWorldYaw = bAimInit ? ViewYawW : (HullYaw + AimYawOffDeg);   // いまのカメラの向きから始める（跳ばない）

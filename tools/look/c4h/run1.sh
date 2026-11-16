@@ -10,7 +10,7 @@ KIT="--map /Game/XGear/Maps/XGear_CCK_HaloB"
 EX="xgear.CCHud 0, xgear.CCRide $R, xgear.CCRigBoost $B"
 [ -n "$X" ] && EX="$EX, $X"
 case "$K" in
-  a9)  ARGS="--field cc"; SEC=400; EX="$EX, xgear.CCRig 9" ;;
+  a9)  ARGS="--field cc"; SEC=470; EX="$EX, xgear.CCRig 9" ;;
   r5)  ARGS="--field cc $KIT"; SEC=$([ "$R" = "0" ] && echo 480 || echo 420); EX="$EX, xgear.CCRig 5" ;;
   s10) ARGS="--field cc $KIT"; SEC=225; EX="$EX, xgear.CCRig 10" ;;
   s13) ARGS="--field cc $KIT"; SEC=230; EX="$EX, xgear.CCRig 13" ;;
