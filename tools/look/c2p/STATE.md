@@ -161,3 +161,12 @@
 - [C6] C-4H NOT STARTED: docs/78 sec 5d still absent at 13:50 (file mtime 2026-11-15 10:41). Also to ask Ric: (a) "lateral aim" - PRISMFALL today has only the upward pitch follow (v201); the yaw lean was abolished in v48; (b) RUNBOOK "V group" name is taken by the UI group.
 
 [C7] 2026-11-16 shutdown: scratch scripts (patch/table/report generators, freeze check outputs, commit texts) copied from the session Temp scratchpad into tools/look/c2p/scratch/ (text only; run logs and captures stay outside the repo). Resume point = C-4H waiting on Ric (docs/78 sec 5d absent; lateral aim meaning; RUNBOOK group name). UE not running, runlock free.
+
+[H0] 2026-11-16 20:3x NEW SESSION (563bd7d6). C-4H STARTS. Ric's answers (2026-11-16, verbatim essentials; exist only in the chat otherwise):
+ 1. docs/78 sec 5d placed by Ric (incl. aim revision). OK to commit.
+ 2. AIM IS NOT PORTED FROM PRISMFALL. Design a NEW up/down + lateral aim spec for CORE CONQUEST. Reason: PRISMFALL up/down aim is too sensitive, the view does not settle, Shift = camera hold is a stopgap. Fit the game: 5v5, HP, forward model (no spin), close fights inside the core, far sight lines from the outer ring, height differences (bridge, hatch). "View settles" (sensitivity / follow speed / relation to hull heading) goes INTO the ride-compare sets. Shift = boost in CC (not camera hold). PRISMFALL aim+camera unchanged (class boundary 0). No camera shake on acceleration (docs/80 sec 8.1).
+ 3. RUNBOOK group name = W group.
+ 4. Ric placed docs/81 #45 (CC_MESA_02) and #9-#12 (causeway piers M01 M02 N01 N02). Intake + build-in in a SEPARATE commit from handling (same ruler and budget as before; mesa = solve the 4 adjacent same-asset spots). Must be revertible by CFG to before build-in. Picture changes -> re-register baseline ONCE after Ric passes it.
+ Request body = previous (STATE [C1] / HANDOFF line 11; original text in transcript 9275d9ef 2026-11-16T03:06Z), aim line replaced by 2. Execution method a.
+ PLAN: handling+aim (C++ only) -> freeze --check must pass -> assets (separate commit, CFG off -> --check passes again; signatures unchanged) -> all gates once at the end. Set 0 = before C-4H kept as a real set (same-build before/after).
+ [F] docs/78 sec 5d title still says "implementation later, CC only grasps" while the request starts C-4H -> follow the request (Ric 2026-11-16), note in REPORT.
