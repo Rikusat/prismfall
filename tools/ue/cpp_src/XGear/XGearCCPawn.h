@@ -46,7 +46,31 @@ public:
 
 	// ---- 操縦の口（リグ・あとの bot）。bRigDriven の間は入力を読まない ----
 	bool bRigDriven = false;
-	void SetDrive(float Throttle, float Steer, bool bBrake);
+	bool bRigBoostLatch = false;    // 🔴 C-4H: リグのブーストの押しっぱなし（GameMode の RigWantBoost が書く）
+	void SetDrive(float Throttle, float Steer, bool bBrake, bool bBoost = false);
+
+	// ---- 🔴 C-4H（Ric 2026-11-16・docs/84 §3）: エイム = マウスの動いた量 → 照準の角。PRISMFALL のエイムとは別の作り（移植していない）----
+	//   角は UE のヨー（右 = 正）・ピッチ（上 = 正）。照準は画面の中心 = カメラの向き
+	float AimYawOffDeg = 0.f;       // 照準の左右の目標（船首に対して）
+	float AimPitchDeg = 0.f;        // 照準の上下の目標（カメラの基底のピッチに対して）
+	bool bAimNoseLock = true;       // 組「保持」: 船首に付いている（false = 世界に対して保っている）
+	float AimWorldYaw = 0.f;        // 組「保持」: 世界に対して保つ向き
+	float AimIdleT = 0.f;           // マウスが止まってからの秒
+	float KeySteerIn = 0.f;         // A / D の入力（照準へ舵の組が読む）
+	float PrevHullYaw = 0.f;
+	float ViewYawW = 0.f;           // カメラの向き（世界のヨー・追従の後）
+	float ViewPitch = 0.f;          // カメラのピッチ（世界・追従の後）
+	float FollowYawW = 0.f;         // 船体のヨーへの追従（遅れ = CamRotLagSpeed）
+	bool bAimInit = false;
+	int32 AimModeSeen = -1;
+	double AimInX = 0.0, AimInY = 0.0;   // 受け取ったマウスの入力の累計（計器）
+	int32 AimInFrames = 0;               // 入力が 0 でなかったフレームの数
+	int32 AimRecenters = 0;
+	float BoostVis = 0.f;           // ブーストの画面側（画角・距離）0〜1
+	int32 MouseCapState = -1;       // 1 = マウスを捕まえている（カーソルを隠す）/ 0 = 返した
+	float ViewYawRelDeg() const;    // カメラの向き − 船首（計器）
+	void ResetAim();                // 照準を船首・基底のピッチへ戻す（置き直し・中クリック）
+	void AimRecenter();             // 中クリック（製品の口）
 	void PlaceAt(const FVector2D& MapXY, float MapYawDeg);   // 盤面の座標（m・東 = 0°）へ置き直す
 	void PlaceAtLevel(const FVector2D& MapXY, float MapYawDeg, float ZM);   // 🔴 C-2P: 層のある盤面 = 高さの手掛かり（床の z m）の 3m 上から床を探して置く
 
@@ -63,6 +87,7 @@ public:
 	int32 StallCount = 0;           // 前へ進む入力で 0.5 m/s 未満が 2 秒以上 続いた回数
 	int32 FallCount = 0;            // 床の高さの下限（配置ファイルの param fall_z）より下へ落ちた回数
 	float FallZM = -1e9f;           // GameMode が書く
+	bool bCountFlat = false;        // 🔴 C-4H: コアの内部の試験（段 15）= 平らな床でも速さと旋回半径の標本を取る
 	bool bSlopeStatsOn = false;     // 坂の計器を数えるのは坂の周回（段 10）の間だけ（終わった後のアイドリング前進の擦りを数えない）
 	float RampTimeS = 0.f;          // 足元の床が 3° より傾いていた時間
 	float RampMaxSpeedMps = 0.f;    // その間の最高速
@@ -91,6 +116,12 @@ private:
 	bool IsFrozenByShell() const;
 	void SnapToFloor();
 	float LogT = 0.f;
+	void TickAim(float Dt);
+	void TickMouseCapture();
+	float BaseArmCm = 300.f, BaseFovDeg = 88.f, BasePitchDeg = -8.f;   // ApplyCameraCfg が書く（エイムとブーストの画面側の基底）
+	float AimLogT = 0.f;
+	float CapRetryT = 0.f;
+	bool bPrevMMB = false;
 	bool bLookApplied = false;
 	int32 CamCfgSeen = -1;
 	int32 LagHoldFrames = 0;       // 置き直しの直後はカメラの遅れを切る（遠くから滑って追い付かない）

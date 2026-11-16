@@ -20,6 +20,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 #include "HAL/IConsoleManager.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -44,6 +45,9 @@ static FAutoConsoleVariableRef CVarXGearCCCamCollide(TEXT("xgear.CCCamCollide"),
 static int32 GXGearCCTilt = 1;
 static FAutoConsoleVariableRef CVarXGearCCTilt(TEXT("xgear.CCTilt"), GXGearCCTilt,
 	TEXT("CC: 胴体の見た目を足元の床の面に沿って傾ける（1 = 既定 / 0 = 傾けない）。当たりの箱とカメラは傾けない（C-2N-B）"));
+static float GXGearCCBoostFov = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCBoostFov(TEXT("xgear.CCBoostFov"), GXGearCCBoostFov,
+	TEXT("CC C-4H: ブースト全開で画角に足す °（-1 = 既定 8 / 0 = 画角を動かさない）。カメラの揺れは無い（docs/80 §8.1）"));
 static int32 GXGearCCCamCfgSerial = 0;
 static FAutoConsoleCommand CmdXGearCCCamApply(TEXT("xgear.CCCamApply"),
 	TEXT("CC: xgear.CCCam* を変えたあとに呼ぶ（次のフレームで反映）"),
@@ -156,10 +160,15 @@ void AXGearCCPawn::ApplyRole(int32 InRole)
 	RoleIdx = FMath::Clamp(InRole, 0, RoleCount() - 1);
 	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
 	// 上限は真実源（GameMode）から。GameMode が無い場面（単体の試験）だけ表の値
+	if (GM)
+	{
+		GM->FillMove(RoleIdx, Move);   // 🔴 C-4H: 挙動の組（xgear.CCRide / CCHand）の数を全部ここで配る
+		return;
+	}
 	const float Mob = 1.f + MobCompress * (Roles[RoleIdx].Mob - 1.f);
-	Move->VMaxMps = GM ? GM->RoleVMax(RoleIdx) : VMax100 * Mob;
-	Move->AccMps2 = GM ? GM->RoleAcc(RoleIdx) : Acc100 * Mob;
-	Move->Omega0Deg = GM ? GM->RoleOmega0(RoleIdx) : Omega0Deg100 * Mob;
+	Move->VMaxMps = VMax100 * Mob;
+	Move->AccMps2 = Acc100 * Mob;
+	Move->Omega0Deg = Omega0Deg100 * Mob;
 }
 
 void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
@@ -256,7 +265,12 @@ void AXGearCCPawn::ApplyCameraCfg()
 	const float Fov = GXGearCCCamFov > 0.f ? GXGearCCCamFov : CamFovDeg;
 	Arm->TargetArmLength = ArmK * FMath::Max(HullWidM, 0.6f * HullLenM) * M2Cm;
 	Arm->SetRelativeLocation(FVector(0.f, 0.f, HgtM * M2Cm));
+	Arm->SetUsingAbsoluteRotation(false);
 	Arm->SetRelativeRotation(FRotator(Pitch, 0.f, 0.f));
+	BaseArmCm = Arm->TargetArmLength;      // 🔴 C-4H: エイムとブーストの画面側はこの基底に足す
+	BaseFovDeg = Fov;
+	BasePitchDeg = Pitch;
+	AimModeSeen = -1;                      // 基底を置き直した = エイムの側も次のフレームで掛け直す
 	Arm->bDoCollisionTest = (GXGearCCCamCollide != 0);
 	Arm->ProbeSize = 14.f;
 	Cam->SetFieldOfView(Fov);
@@ -311,11 +325,247 @@ bool AXGearCCPawn::IsFrozenByShell() const
 	return false;
 }
 
-void AXGearCCPawn::SetDrive(float Throttle, float Steer, bool bBrake)
+void AXGearCCPawn::SetDrive(float Throttle, float Steer, bool bBrake, bool bBoost)
 {
 	Move->Throttle = Throttle;
 	Move->Steer = Steer;
 	Move->bBrake = bBrake;
+	Move->bBoost = bBoost;
+}
+
+// ════ 🔴 C-4H: エイム（docs/84 §3）════
+float AXGearCCPawn::ViewYawRelDeg() const
+{
+	return FRotator::NormalizeAxis(ViewYawW - GetActorRotation().Yaw);
+}
+
+void AXGearCCPawn::ResetAim()
+{
+	AimYawOffDeg = 0.f;
+	AimPitchDeg = 0.f;
+	bAimNoseLock = true;
+	AimIdleT = 0.f;
+	bAimInit = false;      // 次の TickAim でカメラの向きを船首へ置き直す（滑って戻さない）
+}
+
+void AXGearCCPawn::AimRecenter()
+{
+	// 中クリック: 照準を船首・基底のピッチへ。追従の時定数で戻る（置き直しと違い、滑って戻る）
+	AimYawOffDeg = 0.f;
+	AimPitchDeg = 0.f;
+	bAimNoseLock = true;
+	++AimRecenters;
+}
+
+void AXGearCCPawn::TickMouseCapture()
+{
+	// マウスを捕まえる（カーソルを隠し、動いた量を読む）のは「エイムの組が 1 以上・自機・シェルの画面が出ていない」間だけ。
+	// シェルは画面を出すときに自分でカーソルを出す（XGearShell::ShowScreen）= 画面の間はここでは触らない
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
+	if (!PC || !GM) { return; }
+	const bool bWant = GM->Aim().Mode != 0 && !IsFrozenByShell();
+	CapRetryT -= GetWorld()->GetDeltaSeconds();
+	if (bWant)
+	{
+		// シェルのフォーカス返還（GameAndUI・カーソルは出たまま）が後から来る = カーソルが出ていたら掛け直す
+		if (MouseCapState != 1 || PC->bShowMouseCursor || CapRetryT <= 0.f)
+		{
+			const bool bLog = (MouseCapState != 1 || PC->bShowMouseCursor);
+			PC->bShowMouseCursor = false;
+			FInputModeGameOnly Mode;
+			PC->SetInputMode(Mode);
+			MouseCapState = 1;
+			CapRetryT = 1.0f;
+			if (bLog)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] マウスを捕まえた（カーソルを隠す・入力 = ゲームだけ）｜ エイムの組 %s"), GM->Aim().Name);
+			}
+		}
+	}
+	else if (MouseCapState == 1)
+	{
+		MouseCapState = 0;
+		if (GM->Aim().Mode == 0 && !IsFrozenByShell())
+		{
+			// エイム無し（C-4H の前）へ戻した = 前の入力の形へ（カーソルを出す）
+			PC->bShowMouseCursor = true;
+			FInputModeGameAndUI Mode;
+			Mode.SetHideCursorDuringCapture(false);
+			Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
+			PC->SetInputMode(Mode);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] マウスを返した ｜ エイムの組 %s"), GM->Aim().Name);
+	}
+}
+
+void AXGearCCPawn::TickAim(float Dt)
+{
+	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!GM || !PC || !Arm || !Cam) { return; }
+	const FAimSet& A = GM->Aim();
+	const float HullYaw = GetActorRotation().Yaw;
+	// ---- ブーストの画面側（画角・距離。🔴 揺れは無い）。エイムの組に依らない ----
+	{
+		const bool bOn = Move && Move->bBoosting;
+		const float Rate = bOn ? (1.f / BoostFovInSec) : (1.f / BoostFovOutSec);
+		BoostVis = FMath::FInterpConstantTo(BoostVis, bOn ? 1.f : 0.f, Dt, Rate);
+		const float FovAdd = (GXGearCCBoostFov >= 0.f ? GXGearCCBoostFov : BoostFovDeg) * FMath::SmoothStep(0.f, 1.f, BoostVis);
+		Cam->SetFieldOfView(BaseFovDeg + FovAdd);
+		Arm->TargetArmLength = BaseArmCm + BoostArmM * M2Cm * FMath::SmoothStep(0.f, 1.f, BoostVis);
+	}
+	if (A.Mode == 0)
+	{
+		if (AimModeSeen != 0)
+		{
+			// エイム無し = C-4H の前のカメラ（船首の後ろ・アームが船体のヨーを継ぐ・向きの遅れはアームの物）
+			AimModeSeen = 0;
+			Arm->SetUsingAbsoluteRotation(false);
+			Arm->SetRelativeRotation(FRotator(BasePitchDeg, 0.f, 0.f));
+			Cam->SetRelativeRotation(FRotator::ZeroRotator);
+			ResetAim();
+		}
+		ViewYawW = HullYaw; ViewPitch = BasePitchDeg;
+		return;
+	}
+	if (AimModeSeen != A.Mode)
+	{
+		AimModeSeen = A.Mode;
+		ResetAim();
+	}
+	// ---- 入力（マウスの動いた量）。🔴 リグ・框の撮影（bRigDriven）・シェルの画面の間は読まず、照準は船首・基底のまま ----
+	float MX = 0.f, MY = 0.f;
+	const bool bRead = !bRigDriven && !IsFrozenByShell();
+	if (bRead)
+	{
+		// 🔴 生のカウントを読む: GetInputMouseDelta は「軸の感度 × 画角の倍率」を掛け、平滑化（bEnableMouseSmoothing）を通した値 =
+		//    止めた後も値が続き、入れた量と合わない（実走 a2: 上下に 239 カウント入れて 203 を受け取った）。視点が定まらない元を入口で断つ
+		if (PC->PlayerInput)
+		{
+			MX = PC->PlayerInput->GetRawKeyValue(EKeys::MouseX);
+			MY = PC->PlayerInput->GetRawKeyValue(EKeys::MouseY);
+		}
+		const bool bMMB = PC->IsInputKeyDown(EKeys::MiddleMouseButton);
+		if (bMMB && !bPrevMMB) { AimRecenter(); }
+		bPrevMMB = bMMB;
+	}
+	else
+	{
+		AimYawOffDeg = 0.f; AimPitchDeg = 0.f; bAimNoseLock = true;
+	}
+	const bool bMoved = !FMath::IsNearlyZero(MX) || !FMath::IsNearlyZero(MY);
+	const float Sens = GM->AimSensDeg();
+	if (bMoved)
+	{
+		AimInX += MX; AimInY += MY; ++AimInFrames;
+		AimIdleT = 0.f;
+	}
+	else if (Move && FMath::Abs(Move->YawRateDeg) >= AimRelockCalmDps)
+	{
+		AimIdleT = 0.f;      // 船体が回っている間は「止まっている」に数えない（保持の付き直しの条件）
+	}
+	else
+	{
+		AimIdleT += Dt;
+	}
+	// ---- 船体のヨーへの追従（船首に付いている間のカメラの遅れ = 前のアームの向きの遅れと同じ速さ）----
+	if (!bAimInit || LagHoldFrames > 0)
+	{
+		FollowYawW = HullYaw;
+	}
+	else
+	{
+		FollowYawW += FRotator::NormalizeAxis(HullYaw - FollowYawW) * FMath::Clamp(Dt * CamRotLagSpeed, 0.f, 1.f);
+	}
+	// ---- 左右 ----
+	float TargetYawW;
+	if (A.Mode == 2)
+	{
+		// 保持: マウスを動かしたら、その向きを世界に対して保つ
+		if (bMoved && bAimNoseLock)
+		{
+			bAimNoseLock = false;
+			AimWorldYaw = bAimInit ? ViewYawW : (HullYaw + AimYawOffDeg);   // いまのカメラの向きから始める（跳ばない）
+		}
+		if (!bAimNoseLock)
+		{
+			AimWorldYaw += MX * Sens;
+			float Off = FRotator::NormalizeAxis(AimWorldYaw - HullYaw);
+			if (FMath::Abs(Off) > A.YawLimitDeg)
+			{
+				Off = FMath::Clamp(Off, -A.YawLimitDeg, A.YawLimitDeg);   // 限りに当たった = 船体が照準を引きずる
+				AimWorldYaw = HullYaw + Off;
+			}
+			AimYawOffDeg = Off;
+			// 照準が船首の近くにあり、マウスも船体の向きも RelockIdleSec 止まっている = 船首に付き直す（角はそのまま持つ = 視点は跳ばない・滑らない）
+			if (FMath::Abs(Off) <= A.RelockDeg && AimIdleT >= A.RelockIdleSec)
+			{
+				bAimNoseLock = true;
+			}
+			TargetYawW = AimWorldYaw;
+		}
+		else
+		{
+			TargetYawW = FollowYawW + AimYawOffDeg;
+		}
+	}
+	else if (A.Mode == 3)
+	{
+		// 照準へ舵: 照準の向きは世界に対して持つ（船体がそこへ舵を切る = PollInput）。A / D を押している間は照準が船体と一緒に回る
+		if (!bAimInit) { AimWorldYaw = HullYaw; }
+		if (bRead && !FMath::IsNearlyZero(KeySteerIn)) { AimWorldYaw += FRotator::NormalizeAxis(HullYaw - PrevHullYaw); }
+		if (bAimNoseLock) { AimWorldYaw = HullYaw; bAimNoseLock = false; }   // 中クリック・置き直し = 船首へ
+		AimWorldYaw += MX * Sens;
+		float Off = FRotator::NormalizeAxis(AimWorldYaw - HullYaw);
+		if (FMath::Abs(Off) > A.YawLimitDeg)
+		{
+			Off = FMath::Clamp(Off, -A.YawLimitDeg, A.YawLimitDeg);
+			AimWorldYaw = HullYaw + Off;
+		}
+		AimYawOffDeg = Off;
+		TargetYawW = AimWorldYaw;
+	}
+	else
+	{
+		// 船首基準（1）: 角は船体に対して持つ
+		AimYawOffDeg = FMath::Clamp(AimYawOffDeg + MX * Sens, -A.YawLimitDeg, A.YawLimitDeg);
+		TargetYawW = FollowYawW + AimYawOffDeg;
+	}
+	PrevHullYaw = HullYaw;
+	// ---- 上下（世界のピッチ = 基底 + 照準）----
+	AimPitchDeg = FMath::Clamp(AimPitchDeg + MY * Sens * A.PitchK, -A.PitchDownDeg - BasePitchDeg, A.PitchUpDeg - BasePitchDeg);
+	const float TargetPitch = BasePitchDeg + AimPitchDeg;
+	// ---- 追従（時定数 FollowTau・0 = 遅れなし）----
+	const float Tau = GM->AimTauSec();
+	if (!bAimInit || LagHoldFrames > 0)
+	{
+		ViewYawW = TargetYawW; ViewPitch = TargetPitch;
+		bAimInit = true;
+	}
+	else
+	{
+		const float K = (Tau > 1e-4f) ? (1.f - FMath::Exp(-Dt / Tau)) : 1.f;
+		ViewYawW += FRotator::NormalizeAxis(TargetYawW - ViewYawW) * K;
+		ViewPitch += (TargetPitch - ViewPitch) * K;
+	}
+	// ---- カメラへ: アーム（カメラの位置）は AimArmPitchMaxDeg までしか上を向かない。それより上はカメラだけが見上げる ----
+	const float ArmPitch = FMath::Min(ViewPitch, FMath::Max(AimArmPitchMaxDeg, BasePitchDeg));
+	Arm->bEnableCameraRotationLag = false;      // 向きの遅れはここで持つ（アームの遅れと二重にしない）
+	Arm->SetUsingAbsoluteRotation(true);
+	Arm->SetWorldRotation(FRotator(ArmPitch, ViewYawW, 0.f));
+	Cam->SetRelativeRotation(FRotator(ViewPitch - ArmPitch, 0.f, 0.f));
+	// ---- 証人（1 秒に 1 行）----
+	AimLogT -= Dt;
+	if (AimLogT <= 0.f)
+	{
+		AimLogT = 1.f;
+		UE_LOG(LogTemp, Log,
+		       TEXT("[CC-AIM] t=%.1f 組 %s ｜ 読む=%d（リグ %d・シェルで止まる %d）｜ 照準 左右 %+.2f° 上下 %+.2f°（船首に付く %d）｜ カメラ − 船首 %+.2f°・ピッチ %+.2f°（基底 %+.1f°）")
+		       TEXT(" ｜ マウスの入力 累計 x %.1f y %.1f カウント（%d フレーム）｜ 感度 %.3f °/カウント・追従 %.3f s ｜ 中クリック %d 回 ｜ マウスの捕まえ %d"),
+		       GetWorld()->GetTimeSeconds(), A.Name, bRead ? 1 : 0, bRigDriven ? 1 : 0, IsFrozenByShell() ? 1 : 0, AimYawOffDeg, AimPitchDeg, bAimNoseLock ? 1 : 0,
+		       ViewYawRelDeg(), ViewPitch, BasePitchDeg, AimInX, AimInY, AimInFrames, Sens, Tau, AimRecenters, MouseCapState);
+	}
 }
 
 void AXGearCCPawn::SnapToFloor()
@@ -407,12 +657,23 @@ void AXGearCCPawn::TickSlopeStats(float Dt)
 			const float Dxy = FVector2D(L.X - PrevLoc.X, L.Y - PrevLoc.Y).Size();
 			const float Ex = FMath::Abs(L.Z - PrevLoc.Z) - FMath::Tan(FMath::DegreesToRadians(10.f)) * Dxy;
 			if (Ex > SeamExcessMaxCm) { SeamExcessMaxCm = Ex; SeamExcessXY = MapXY(); }
-			if (Ex > 2.f) { ++SeamExcessN; }
+			if (Ex > 2.f)
+			{
+				++SeamExcessN;
+				if (SeamExcessN <= 12)
+				{
+					// 🔴 C-4H の計器: 超過したフレームの中身（どこで・上下に何 cm・水平に何 cm・足元の標本・床の高さ・落とし口の縁の保持の刻み・床に近い面に当たった数）
+					const FVector2D Q = MapXY();
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SEAM] %s (%.2f, %.2f) 高さ %.3fm ｜ 上下 %+.1fcm・水平 %.1fcm（超過 %.1fcm）｜ 速さ %.2f m/s・フレーム %.4fs ｜ 足元の標本 %d/9・床 %.3fm・傾き %.1f° ｜ 縁の保持の刻み %d・床に近い面 %d 回・壁 %d 回・降下 %d 回"),
+					       *GetName(), Q.X, Q.Y, L.Z / M2Cm, L.Z - PrevLoc.Z, Dxy, Ex, V, Dt, Move->FloorSamplesHit, Move->FloorZCm / M2Cm, Move->FloorTiltDeg,
+					       Move->DropEdgeHoldTicks, Move->FloorHits, Move->WallHits, Move->DropCount);
+				}
+			}
 		}
 		PrevLoc = L;
 		bPrevLocValid = true;
 	}
-	if (Move && Move->FloorTiltDeg > 3.f)
+	if (Move && (Move->FloorTiltDeg > 3.f || bCountFlat))
 	{
 		RampTimeS += Dt;
 		RampMaxSpeedMps = FMath::Max(RampMaxSpeedMps, V);
@@ -441,6 +702,7 @@ void AXGearCCPawn::PlaceAt(const FVector2D& InMapXY, float InMapYawDeg)
 	                            ETeleportType::TeleportPhysics);
 	SnapToFloor();
 	LagHoldFrames = 3;
+	ResetAim();            // 🔴 C-4H: 置き直し = 照準も船首へ（カメラは滑らずに置き直す）
 }
 
 void AXGearCCPawn::PlaceAtLevel(const FVector2D& InMapXY, float InMapYawDeg, float InZM)
@@ -483,13 +745,22 @@ void AXGearCCPawn::PollInput(float Dt)
 		return;
 	}
 	float T = (PC->IsInputKeyDown(EKeys::W) ? 1.f : 0.f) + (PC->IsInputKeyDown(EKeys::S) ? -1.f : 0.f);
-	const float St = (PC->IsInputKeyDown(EKeys::D) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::A) ? 1.f : 0.f);
+	float St = (PC->IsInputKeyDown(EKeys::D) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::A) ? 1.f : 0.f);
 	const bool bBr = PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::SpaceBar);
+	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
 	if (FMath::IsNearlyZero(T) && !bBr && AXGearCCGameMode::IdleFwdOn())
 	{
-		T = IdleFwdK;   // アイドリング前進（操縦されている機体だけ）
+		T = GM ? GM->Hand().IdleFwdK : IdleFwdK;   // アイドリング前進（操縦されている機体だけ）。🔴 C-4H: 割合は挙動の組から
 	}
-	SetDrive(T, St, bBr);
+	// 🔴 C-4H: Shift = ブースト（CORE CONQUEST の入力だけ。PRISMFALL の入力は別のクラス = 変えていない）
+	const bool bBoostKey = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
+	KeySteerIn = St;
+	// エイムの組「照準へ舵」: 船体が照準の向きへ舵を切る（A / D はその上乗せ）
+	if (GM && GM->Aim().Mode == 3 && GM->Aim().SteerDeg > 0.f)
+	{
+		St = FMath::Clamp(St + AimYawOffDeg / GM->Aim().SteerDeg, -1.f, 1.f);
+	}
+	SetDrive(T, St, bBr, bBoostKey);
 }
 
 void AXGearCCPawn::Tick(float DeltaSeconds)
@@ -538,6 +809,10 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			SetDrive(0.f, 0.f, true);   // 置いてあるだけの機体は動かない（bot は C-3）
 		}
 	}
+	if (bMe)
+	{
+		TickMouseCapture();
+	}
 	// 🔴 C-2N-B: 胴体の見た目だけを足元の床の面に沿って傾ける（当たりの箱とカメラは傾けない）。0.12 秒ほどで追い付く
 	if (TiltRoot && Move)
 	{
@@ -571,7 +846,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			Want = Want * FQuat(FRotator(LAPitchDeg, 0.f, LARollDeg));
 			if (bMe)
 			{
-				XGearLookLA::NoteTurbo(S01);
+				XGearLookLA::NoteTurbo(Move->bLegacy ? S01 : BoostVis);   // 🔴 C-4H: 組 1 以降 = ブーストの間だけ（巡航で常に全開のモーションブラーにしない）
 				// カメラの微小な揺れ（低い周波数・速さに比例）。🔴 0.5° 以内 = 夕暮れの太陽の余白（1.5°）の内
 				// 🔴 Ric 2026-11-13（docs/80 §8.1）: 加速時のカメラの揺れは無し（全モード・画面酔い）。ここに在った「速さの割合 0.6 → 1 で 0 → 0.5° の揺れ（4〜7Hz）」を外した（CFG も残さない）。
 				//    加速の感じは FOV・カメラの距離のラグ・流線（XGearLookLA の Turbo）で出す
@@ -627,6 +902,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	TickSlopeStats(DeltaSeconds);
 	if (bMe && Cam)
 	{
+		TickAim(DeltaSeconds);   // 🔴 C-4H: エイムとブーストの画面側（上の L-A の挙動のビットが置いたカメラの相対回転を、エイムの組が 1 以上なら上書きする）
 		// 世界の見え（質感の版）は全モード共通。項目ごとに「上書きする / しない」を毎回書く
 		const bool bLook = XGearLook::WantsCameraPP();
 		Cam->PostProcessBlendWeight = bLook ? 1.f : 0.f;

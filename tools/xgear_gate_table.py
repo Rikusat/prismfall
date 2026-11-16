@@ -525,18 +525,30 @@ def v_cc_routes(lines):
 
 
 def v_cc_rudder(lines):
+    # 🔴 C-4H: 止まったままの舵の利きは挙動の組で変わる（組 0 = 0 = 曲がれない / 組 1 以降 = 設計の値）。
+    #    前の判定（0.5° 以下）は「止まると曲がれない」に溶接されていた → ログの「設計」の値と比べる（設計の行が無い古いログ = 0 と置く）。
+    #    旋回半径 = 役割 × 速さの点（アイドリング前進・最高速・ブースト）の全部の行が設計 ±10%・壁 0 回
     st = [re.search(r'停止時の舵 .*向きの変化 ' + _F + '°', l) for l in lines]
     st = [m for m in st if m]
-    tr = [re.search(r'旋回 role=(\w+) .*半径 v/ω = ' + _F + r' m .*設計: .*半径 ' + _F + r' m .*壁 (\d+) 回', l) for l in lines]
+    sd = [re.search(r'設計: 止まったままの舵の利き ' + _F + r'°/s → 向きの変化 ' + _F + '°', l) for l in lines]
+    sd = [m for m in sd if m]
+    tr = [re.search(r'旋回 role=(\w+) (?:点=(\S+) )?.*半径 v/ω = ' + _F + r' m .*設計: .*半径 ' + _F + r' m .*壁 (\d+) 回', l) for l in lines]
     tr = [m for m in tr if m]
     if not st or not tr:
         return None, '停止時の舵 %d 行 / 旋回 %d 行（両方が要る）' % (len(st), len(tr))
     dy = max(abs(float(m.group(1))) for m in st)
-    worst = max(abs(float(m.group(2)) / float(m.group(3)) - 1.0) for m in tr)
-    hits = sum(int(m.group(4)) for m in tr)   # 🔴 旋回の間に壁へ触れた回 = 測定ではない（1 回目のリグは炉座に当たっていた）
-    ok = dy <= 0.5 and worst <= 0.10 and hits == 0
-    return ok, '止まったまま舵いっぱい → 向きの変化 %.3f°（0.5° 以下）｜ 旋回半径 v/ω %s（設計 %.2f m ±10%%・最大のずれ %.1f%%・旋回の間の壁 %d 回 = 0 が条件）' % (
-        dy, ' / '.join('%s %.2f' % (m.group(1)[:1], float(m.group(2))) for m in tr), float(tr[0].group(3)), worst * 100.0, hits)
+    dsg = abs(float(sd[-1].group(2))) if sd else 0.0
+    st_ok = abs(dy - dsg) <= max(0.5, 0.10 * dsg)
+    worst = max(abs(float(m.group(3)) / float(m.group(4)) - 1.0) for m in tr)
+    # 設計 = 横すべり込みの式（C-4H のログ）なら ±5%・前のログ（横すべり無しの式 11.57m）は ±10% のまま
+    tol = 0.05 if any('横すべり込みの式' in l for l in lines) else 0.10
+    hits = sum(int(m.group(5)) for m in tr)   # 🔴 旋回の間に壁へ触れた回 = 測定ではない（1 回目のリグは炉座に当たっていた）
+    ok = st_ok and worst <= tol and hits == 0
+    pts = {}
+    for m in tr:
+        pts.setdefault(m.group(2) or '最高速', []).append('%s %.2f/%.2f' % (m.group(1)[:1], float(m.group(3)), float(m.group(4))))
+    return ok, '止まったまま舵いっぱい → 向きの変化 %.3f°（設計 %.3f°・差 0.5° か 10%% 以内）｜ 旋回半径 v/ω ÷ 設計 m（±%.0f%%・最大のずれ %.1f%%・旋回の間の壁 %d 回 = 0 が条件・%d 行）: %s' % (
+        dy, dsg, tol * 100.0, worst * 100.0, hits, len(tr), ' ｜ '.join('%s = %s' % (k, ' '.join(v)) for k, v in pts.items()))
 
 
 def v_cc_vmax(lines):
@@ -560,6 +572,22 @@ def v_cc_idle(lines):
     return (dy <= 0.1 and db <= 0.1), '入力なしで 機体の向きの変化 %.3f° / 胴体の相対ヨーの変化 %.3f°（0.1° 以下が条件）' % (dy, db)
 
 
+def v_cc_aim(lines):
+    # 🔴 C-4H: エイムのリグ（段 14 = 合成のマウス入力を PlayerController の入力の口へ）。判定の行 + 外れた段 0
+    m = [re.search(r'\[CC-AIM-RIG\] 判定 (\S+) エイム (\d+) / (\d+) 段 ｜ 組 (\d+)', l) for l in lines]
+    m = [x for x in m if x]
+    if not m:
+        return None, '[CC-AIM-RIG] 判定 の行が無い（xgear.CCRig 14 か 9 で走る）'
+    x = m[-1]
+    bad = [l.split('[CC-AIM-RIG] ', 1)[1] for l in lines if '[CC-AIM-RIG] 🔴' in l]
+    ok = (x.group(1) == '✅') and x.group(2) == x.group(3) and not bad
+    # 段 0 = エイムの組 0（無し）のランは合格にしない（測っていない）
+    if x.group(3) == '0':
+        return None, 'エイムの組 0（無し）のラン = 測る物が無い'
+    return ok, '合成のマウス入力で %s / %s 段（中立・カウント・左右の角・視点が定まる・船体を回す・上下・限り・中クリック・付き直し）・エイムの組 %s%s' % (
+        x.group(2), x.group(3), x.group(4), '' if ok else ' ｜ 🔴 ' + ' / '.join(r[:70] for r in bad))
+
+
 def v_cc_keys(lines):
     m = [re.search(r'\[CC-KEY-RIG\] 判定 (\S+) 実キーの経路 (\d+) / (\d+) 段', l) for l in lines]
     m = [x for x in m if x]
@@ -569,7 +597,7 @@ def v_cc_keys(lines):
     rows = [l.split('[CC-KEY-RIG] ', 1)[1] for l in lines if '[CC-KEY-RIG] ' in l and ('✅ ' in l or '🔴 ' in l) and '判定' not in l]
     bad = [r for r in rows if r.startswith('🔴')]
     ok = (x.group(1) == '✅') and x.group(2) == x.group(3) and not bad
-    return ok, '実キーを PlayerController の入力の口へ入れて %s / %s 段（W・S・A・D・Space・Alt・R・4・2・1・6・5・5）%s' % (
+    return ok, '実キーを PlayerController の入力の口へ入れて %s / %s 段（W・S・A・D・Space・Alt・Shift・R・4・2・1・6・5・5・7・8・9・0）%s' % (
         x.group(2), x.group(3), '' if ok else ' ｜ 🔴 ' + ' / '.join(r[:60] for r in bad))
 
 
@@ -584,6 +612,7 @@ GATES_CC = [
     dict(key='cc_grid', title='盤面の実寸（設計の格子）', find=r'\[CC-GRID\] 突き合わせ', verdict=v_cc_grid),
     dict(key='cc_routes', title='到達時間（両陣営 ±5%）', find=r'\[CC-RIG\] 到達', verdict=v_cc_routes),
     dict(key='cc_keys', title='実キーの経路（機体と確認部屋のキー）', find=r'\[CC-KEY-RIG\]', verdict=v_cc_keys),
+    dict(key='cc_aim', title='エイム（合成のマウス入力）', find=r'\[CC-AIM-RIG\]', verdict=v_cc_aim),
     dict(key='cc_perf', title='性能（絶対判定）', find=r'\[PERFW\]', verdict=v_fps_min(60.0)),
 ]
 # 🔴 C-2N-B: 設計の道具で建てた新盤面（XGear_CCK_*）の表（--mode cck）。CC と同じ別の分母に、新盤面の行を足す（Ric「CC ゲートは新盤面に合わせて分母を足す」）。
@@ -632,6 +661,20 @@ def v_cck_slope(lines):
     return ok, ' ｜｜ '.join('%d 回目: %s' % (i + 1, s) for i, s in enumerate(msgs)) + extra
 
 
+def v_cck_core(lines):
+    # 🔴 C-4H: コアの内部の試験（段 15）。10 機・stall 0・落下 0・区間が進まない 0・全機 1 周以上・周回 10 本（通り抜け 6 + 内部の円 4）
+    r = re.compile(r'\[CC-CORE\] 総括 (\d+) 秒・機体 (\d+) ｜ stall (\d+) 回（(\d+) 機）・落下 (\d+) 回・区間が進まない (\d+) 回（(\d+) 機）｜ 周回 最少 ([\d.]+) 回 / 平均 ([\d.]+) 回 ｜ 壁 (\d+) 回 ｜ '
+                   r'最高速 ([\d.]+) m/s・押している間の下位 10% ([-\d.]+) m/s・最低 ([-\d.]+) m/s（標本 (\d+)）｜ 旋回半径 平均 ([\d.]+)m / 最小 ([\d.]+)m（標本 (\d+)）｜ 周回の道 (\d+) 本 ｜ 挙動の組 (\d+)')
+    m = [r.search(l) for l in lines]
+    m = [x for x in m if x]
+    if not m:
+        return None, '[CC-CORE] 総括 の行が無い（xgear.CCRig 15 か 11 で走る）'
+    (sec, n, st, stn, fall, stuck, stuckn, lapmin, lapavg, wall, vmax, p10, vlow, vn, rmean, rmin, rn, nloop, hand) = m[-1].groups()
+    ok = (int(st) == 0 and int(fall) == 0 and int(stuck) == 0 and float(lapmin) >= 1.0 and int(n) >= 10 and int(nloop) >= 10 and int(vn) > 0)
+    return ok, ('%s 秒・機体 %s ｜ stall %s 回・落下 %s 回・区間が進まない %s 回 ｜ 周回 最少 %s / 平均 %s 回 ｜ 壁 %s 回（報告）｜ 最高速 %s m/s・下位 10%% %s m/s（最低 %s）｜ '
+                '旋回半径 平均 %sm（最小 %sm）｜ 周回の道 %s 本 ｜ 挙動の組 %s') % (sec, n, st, fall, stuck, lapmin, lapavg, wall, vmax, p10, vlow, rmean, rmin, nloop, hand)
+
+
 def _cck_slope_one(g):
     (sec, n, st, stn, fall, stuck, stuckn, lapmin, lapavg, rt, vmax, p10, vlow, vn, rmean, rmin, rn,
      seam, seamn, nloop, follow) = g
@@ -651,11 +694,12 @@ GATES_CCK = [
     dict(key='cc_idle', title='入力なしで向きが変わらない', find=r'\[CC-RIG\] 自転', verdict=v_cc_idle),
     dict(key='cc_routes', title='到達時間（両陣営 ±5%・配置ファイルの経路の全部）', find=r'\[CC-RIG\] 到達', verdict=v_cc_routes),
     dict(key='cck_slope', title='坂の周回（10 機・stall 0・落下 0・進まない 0・全機 1 周以上・這わない・継ぎ目 ≤2cm・周回 8 本以上・周回が機体より多い盤面 = 2 回で全部）', find=r'\[CC-SLOPE\] 総括|\[CC-DROP\] 降下 ', verdict=v_cck_slope),
+    dict(key='cck_core', title='コアの内部（10 機・十字の入口の通り抜け 6 + 内部の円 4・stall 0・落下 0・進まない 0・全機 1 周以上）', find=r'\[CC-CORE\] 総括', verdict=v_cck_core),
     dict(key='cc_perf', title='性能（絶対判定）', find=r'\[PERFW\]', verdict=v_fps_min(60.0)),
 ]
-KINDS_CCK = {'cck_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的', 'cc_idle': '決定論的', 'cc_routes': '決定論的', 'cck_slope': '決定論的', 'cc_perf': '間欠的'}
+KINDS_CCK = {'cck_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的', 'cc_idle': '決定論的', 'cc_routes': '決定論的', 'cck_slope': '決定論的', 'cck_core': '決定論的', 'cc_perf': '間欠的'}
 
-KINDS_CC = {'cc_keys': '決定論的', 'cc_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的',
+KINDS_CC = {'cc_keys': '決定論的', 'cc_aim': '決定論的', 'cc_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的',
             'cc_idle': '決定論的', 'cc_rudder': '決定論的', 'cc_vmax': '決定論的', 'cc_grid': '決定論的',
             'cc_routes': '決定論的', 'cc_perf': '間欠的'}
 

@@ -40,8 +40,28 @@ public:
 	float Throttle = 0.f;
 	float Steer = 0.f;
 	bool bBrake = false;
+	bool bBoost = false;           // 🔴 C-4H: ブーストの入力（Shift・リグ）
+
+	// 🔴 C-4H（Ric 2026-11-16・docs/84）: 挙動の組から決まる数（機体が ApplyRole で書く。初期値 = 組 0 = C-4H の前）
+	bool bLegacy = true;           // 組 0 = 前の式そのもの（StopK・ブースト・ブレーキ旋回・戻りの率を使わない）
+	float BrakeAccMps2 = 6.f, CoastAccMps2 = 2.f, OverBleedMps2 = 6.f, RevRatioK = 0.35f;
+	float RudderVRefMps = 3.f, StopK = 0.f, RudderKVK = 0.45f, RudderLagS = 0.25f, GripK = 3.f, BrakeTurnK = 1.f;
+	float BoostVMaxMps = 10.f, BoostAccK = 1.f, BoostTurnK = 1.f;
+	float BoostSec = 0.f, BoostRegenSec = 1.f, BoostRegenDelay = 0.f, BoostMinStart = 1.f;
+	bool bBoostInfinite = false;   // 計測リグ: 計器を減らさない（xgear.CCBoostInf）
 
 	// 計器（読むだけ）
+	bool bBoosting = false;        // いまブーストが効いている
+	float BoostMeter = 1.f;        // ブーストの計器 0〜1
+	float BoostIdleT = 0.f;        // ブーストを切ってからの秒（回復の待ち）
+	bool bBoostLock = false;       // 空にした = Shift を離すまで再点火しない
+	int32 BoostStarts = 0;         // 点火した回数（累計）
+	float BoostUsedSec = 0.f;      // ブーストが効いていた秒（累計）
+	float EnvMps = 0.f;            // 合計の速さの頭打ち（最高速 〜 ブーストの最高速。ブーストの後は OverBleed で最高速へ戻る）
+	float DesignYawRateDeg(float SpeedMps, bool bBrakeHeld = false) const;   // 舵いっぱいの舵の利き °/s（式・動きもこの関数を使う）
+	float DesignTurnRadiusM(float SpeedMps, float CapMps, float* OutYawRateDeg = nullptr) const;   // 舵いっぱいの定常の旋回の軌跡の半径（横すべり込み）
+	float BoostFrac() const;       // 0〜1 = 最高速を超えた分 ÷（ブーストの最高速 − 最高速）
+	bool HasBoost() const { return !bLegacy && BoostSec > 0.f && BoostVMaxMps > VMaxMps + 0.01f; }
 	float YawRateDeg = 0.f;        // いまの舵の利き °/s
 	float FwdSpeedMps = 0.f;       // 前後の速さ（後退は負）
 	float SideSpeedMps = 0.f;      // 横すべりの速さ
@@ -74,4 +94,8 @@ private:
 	float GroundZ() const;
 	void StepOnce(float Dt);       // 1 刻みぶん進める（TickComponent が長いフレームを割って呼ぶ）
 	float FallVz = 0.f;            // 床が無いときの落下の速さ cm/s
+	float Grip() const;
+	float Lag() const;
+	float KV() const;
+	float VRef() const;
 };

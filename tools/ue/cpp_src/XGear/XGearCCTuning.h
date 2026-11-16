@@ -123,6 +123,83 @@ namespace XGearCC
 	constexpr float CamLagSpeed  = 9.f;       // 位置の遅れ（大きいほど速く追う）
 	constexpr float CamRotLagSpeed = 7.f;     // 向きの遅れ
 
+	// ════ 🔴 C-4H（Ric 2026-11-16・docs/78 §5d・設計 = docs/84）: 挙動の組・エイムの組 ════
+	//   「機敏さが無さすぎる（旋回半径 約 11.6m）。小回りの利く挙動の仕組みに変える。基本速度を上げる + Shift の速度ブースト」。
+	//   向き（前進モデル・回らない・正面がある）は残す。変えるのは数と仕組み。組 0 = C-4H の前（上の表の値そのもの = 同じビルドの中の「前」）。
+	//   切り替え = xgear.CCRide（挙動 + エイムの合成の組）/ xgear.CCHand（挙動だけ）/ xgear.CCAim（エイムだけ）。確認部屋のキー 7 / 8 / 9。
+	//   仕組み（組 1 以降）:
+	//     舵の利き ω = 舵 × ω0 × [StopK + (1 − StopK) × min(1, v / VRef)] × (1 − KV × min(1, v / 最高速)) × ブーストの項 × ブレーキ旋回の項
+	//       StopK > 0 = 止まっていても向きを変えられる（前の作りは 0 = 止まると曲がれない）
+	//       ブーストの項 = 最高速を超えた分に比例して BoostTurnK へ（速いほど大回り = ブーストは直線の道具）
+	//       ブレーキ旋回の項 = ブレーキを踏んでいる間 BrakeTurnK 倍（減速しながら向きを変える）
+	//     ブースト = Shift を押している間、最高速 × BoostVK・加速 × BoostAccK。計器（0〜1）が BoostSec 秒で空・離して BoostRegenDelay 秒後から BoostRegenSec 秒で満。
+	//       空にしたら Shift を離すまで再点火しない。満の BoostMinStart 未満では点火しない。
+	//     最高速を超えた速さ（ブーストの後）は OverBleed m/s² で最高速へ戻る（前の作り = ブレーキの率で落ちる）
+	//     🔴 グリップの決め方（実走 a2）: 舵いっぱいの旋回は、横すべりが 1 秒あたり ω² × 速さ ÷ グリップ の速さを食う。これが加速を超えると速さを保てず、
+	//        「最高速の旋回半径」が決まらない（グリップ 6 の ASSAULT = 式 6.72m に対して 3.97m・速さ 16.9 → 11.5 m/s）。
+	//        → いちばん速い役割（ASSAULT）で 食う速さ ≤ 加速の 8 割 になるグリップ: 組 1 = 7 / 組 2 = 10 / 組 3 = 16（横すべりの角 = atan(ω ÷ グリップ) = 14° / 13° / 11°・組 0 は 20°）
+	struct FHandSet
+	{
+		const TCHAR* Name;
+		float VMax100, Acc100, BrakeAcc, CoastAcc, OverBleed, RevRatio, IdleFwdK;
+		float Omega0Deg100, RudderVRef, StopK, RudderKV, RudderLagSec, GripPerSec, BrakeTurnK;
+		float BoostVK, BoostAccK, BoostTurnK, BoostSec, BoostRegenSec, BoostRegenDelay, BoostMinStart;
+	};
+	inline const FHandSet HandSets[] = {
+		//  名前                     最高速 加速 ブレーキ 惰行 戻り  後退   アイドル ｜ ω0    VRef  StopK KV    遅れ   グリップ ブレーキ旋回 ｜ ブースト: 速さ 加速 舵   秒    回復  待ち  点火
+		{ TEXT("0 前（C-4H の前）"),  VMax100, Acc100, BrakeAcc, CoastAcc, BrakeAcc, RevRatio, IdleFwdK,   Omega0Deg100, RudderVRef, 0.00f, RudderKV, RudderLagSec, GripPerSec, 1.00f,   1.00f, 1.0f, 1.00f, 0.0f, 1.f, 0.0f, 1.00f },   // 🔴 上の表の定数そのもの（書き写さない）
+		{ TEXT("1 おだやか"),         12.0f,  8.f, 12.f, 3.0f,  5.f, 0.35f, 0.46f,  135.f, 3.0f, 0.25f, 0.40f, 0.14f,  7.f, 1.00f,   1.30f, 1.6f, 0.85f, 2.5f, 7.f, 1.0f, 0.25f },
+		{ TEXT("2 機敏（推し）"),     13.5f, 10.f, 14.f, 3.5f,  5.f, 0.35f, 0.41f,  170.f, 3.0f, 0.45f, 0.35f, 0.10f, 10.f, 1.25f,   1.40f, 1.6f, 0.82f, 2.5f, 6.f, 0.8f, 0.25f },
+		{ TEXT("3 鋭い"),             15.0f, 12.f, 16.f, 4.0f,  6.f, 0.35f, 0.37f,  205.f, 2.5f, 0.70f, 0.30f, 0.08f, 16.f, 1.50f,   1.45f, 1.6f, 0.87f, 3.0f, 5.f, 0.6f, 0.25f },
+	};
+	inline int32 HandSetCount() { return UE_ARRAY_COUNT(HandSets); }
+	constexpr int32 HandDefault = 2;        // 既定 = CC の推し（Ric が確認部屋で選ぶ）
+	// ロールの差（組 1 以降）: 最高速・加速・舵の利きは機動 %（圧縮後）に比例 = 前と同じ。その上に 舵の利き・ブーストの長さ・回復 の差を足す
+	//   ASSAULT = 短く何度も / DEFENDER = 大回り・長く・回復は遅い / SUPPORT = 基準 / OPERATOR = 小回り・回復が速い
+	struct FHandRole { float OmegaK, BoostSecK, BoostRegenK; };
+	inline const FHandRole HandRoles[] = {
+		{ 1.00f, 0.80f, 0.85f },   // ASSAULT
+		{ 0.90f, 1.40f, 1.30f },   // DEFENDER
+		{ 1.00f, 1.00f, 1.00f },   // SUPPORT
+		{ 1.10f, 1.15f, 0.80f },   // OPERATOR
+	};
+	// ブーストの画面側（docs/80 §8.1。🔴 カメラの揺れは無し = Ric 2026-11-13）: 画角とカメラの距離だけ
+	constexpr float BoostFovDeg   = 8.f;      // ブースト全開で画角 + これ（0.25 秒で開き 0.6 秒で戻る）。xgear.CCBoostFov
+	constexpr float BoostArmM     = 0.4f;     // ブースト全開でカメラの距離 + これ
+	constexpr float BoostFovInSec = 0.25f;
+	constexpr float BoostFovOutSec = 0.6f;
+
+	// ---- エイムの組（🔴 PRISMFALL のエイムは移植しない = Ric 2026-11-16。CC の仕様を新しく作る・設計 = docs/84 §3）----
+	//   マウスの動いた量 → 照準の角（カーソルは隠す・照準は画面の中心）。画面の位置 → 角 ではない = マウスを止めれば視点が止まる。
+	//   Mode: 0 = 無し（C-4H の前 = カメラは船首の後ろに固定）
+	//         1 = 船首基準（照準の角は船体に対して持つ。船体が回れば視点も回る）
+	//         2 = 保持（マウスを動かすまでは船首に付く。動かしたら照準の向きを世界に対して保つ = 船体が回っても視点は動かない。
+	//                   照準が船首の RelockDeg の内へ戻り、マウスが RelockIdleSec 止まれば船首に付き直す）
+	//         3 = 照準へ舵（船体が照準の向きへ自分で舵を切る。A / D は上乗せ）
+	//   SensDeg = マウスの 1 カウントあたりの角 °（エンジンの軸の感度と画角の倍率は機体が割り戻す = 画角が変わっても同じ）。PitchK = 上下 ÷ 左右。
+	//     0.06 °/カウント = 800dpi で 19cm 動かして 1 周（360°）
+	//   FollowTau = 照準の角がマウスに追い付く時定数 s（0 = 遅れなし）。船首に付いている間の船体への追従は CamRotLagSpeed のまま。
+	//   🔴 マウスは生のカウントを読む（UPlayerInput::GetRawKeyValue）。エンジンの軸の感度・画角の倍率・平滑化（bEnableMouseSmoothing = 止めた後も値が続く）を通さない
+	struct FAimSet
+	{
+		const TCHAR* Name;
+		int32 Mode;
+		float SensDeg, PitchK, FollowTau, YawLimitDeg, PitchUpDeg, PitchDownDeg, RelockDeg, RelockIdleSec, SteerDeg;
+	};
+	inline const FAimSet AimSets[] = {
+		//  名前                         Mode 感度   上下  追従   左右の限り 上   下    付き直す角 止まる秒 舵いっぱいの角
+		{ TEXT("0 無し（C-4H の前）"),     0, 0.00f, 0.0f, 0.00f,   0.f,  0.f,  0.f, 0.f, 0.0f,  0.f },
+		{ TEXT("1 船首基準・ゆっくり"),    1, 0.045f, 0.7f, 0.08f, 150.f, 50.f, 45.f, 0.f, 0.0f,  0.f },
+		{ TEXT("2 保持（推し）"),          2, 0.060f, 0.7f, 0.04f, 150.f, 50.f, 45.f, 6.f, 0.6f,  0.f },
+		{ TEXT("3 照準へ舵・速い"),        3, 0.080f, 0.7f, 0.00f, 150.f, 50.f, 45.f, 0.f, 0.0f, 30.f },
+	};
+	inline int32 AimSetCount() { return UE_ARRAY_COUNT(AimSets); }
+	constexpr int32 AimDefault = 2;
+	inline const float AimSensSteps[] = { 0.6f, 0.8f, 1.0f, 1.25f, 1.6f };   // 感度の段（確認部屋のキー 0）。組の SensDeg × これ
+	constexpr int32 AimSensStepDefault = 2;
+	constexpr float AimRelockCalmDps = 10.f;   // 保持: 付き直すのは船体の舵の利きがこれ未満の間だけ（船首が照準を横切っただけでは付き直さない）
+	constexpr float AimArmPitchMaxDeg = 2.f;   // アーム（カメラの位置）が上を向く限り。これより上はカメラだけが見上げる（アームが床へ潜らない）
+
 	// ---- 計測リグ ----
 	constexpr float RigLookaheadM = 9.f;      // 経路を追うときに狙う先の距離
 	constexpr float RigTurnInLagSec = 0.47f;  // 舵を切ってから円が立つまでに進む時間（4 役割とも 0.47 秒ぶん = 実測）。旋回のリグはこのぶん手前で切る

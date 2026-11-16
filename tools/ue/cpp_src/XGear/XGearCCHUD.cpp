@@ -7,6 +7,7 @@
 #include "XGearCCTuning.h"
 #include "XGearShell.h"
 #include "Engine/Canvas.h"
+#include "CanvasItem.h"
 #include "Engine/Engine.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
@@ -59,8 +60,20 @@ void AXGearCCHUD::DrawHUD()
 	                    Roles[Me->RoleIdx].Name, Me->SpeedMps(), Me->Move->VMaxMps, Me->Move->YawRateDeg,
 	                    Me->HullLenM, Me->HullWidM), Txt);
 	Put(FString::Printf(TEXT("チーム色: 自分 = %s / 相手 = 赤"), BlueCands[GM->BlueCandIdx()].Name), Txt);
-	Put(TEXT("W / S 前後 ・ A / D 舵 ・ Alt か Space ブレーキ ・ Esc ステージ選択へ"), Dim);
+	// 🔴 C-4H: 挙動の組・エイムの組（確認部屋で乗り比べる）
+	{
+		const UXGearCCMovement* Mv = Me->Move;
+		const float Rc = Mv->DesignTurnRadiusM(Mv->VMaxMps, Mv->VMaxMps);
+		Put(FString::Printf(TEXT("挙動の組 %s ｜ 最高速 %.1f（ブースト %.1f）m/s ・ 旋回半径 %.1f m（最高速）｜ ブースト %s %3.0f%%"),
+		                    GM->Hand().Name, Mv->VMaxMps, Mv->HasBoost() ? Mv->BoostVMaxMps : Mv->VMaxMps, Rc,
+		                    Mv->bBoosting ? TEXT("点火") : (Mv->bBoostLock ? TEXT("空（Shift を離す）") : TEXT("　　")), Mv->BoostMeter * 100.f), Txt);
+		Put(FString::Printf(TEXT("エイムの組 %s ｜ 感度 %.3f °/カウント（段 %d）・追従 %.2f s ｜ 照準 左右 %+.0f° 上下 %+.0f°%s"),
+		                    GM->Aim().Name, GM->AimSensDeg(), GM->AimSensStep(), GM->AimTauSec(), Me->AimYawOffDeg, Me->AimPitchDeg,
+		                    (GM->Aim().Mode == 2) ? (Me->bAimNoseLock ? TEXT("（船首に付いている）") : TEXT("（向きを保っている）")) : TEXT("")), Txt);
+	}
+	Put(TEXT("W / S 前後 ・ A / D 舵 ・ Shift ブースト ・ Alt か Space ブレーキ ・ マウス 照準 ・ 中クリック 照準を船首へ ・ Esc ステージ選択へ"), Dim);
 	Put(TEXT("1 2 3 青の候補 ・ 4 役割 ・ 5 色見本（出撃点へ戻り、前に並ぶ） ・ 6 コアの灯 ・ R 出撃点へ"), Dim);
+	Put(TEXT("7 乗り比べの組（挙動 + エイム） ・ 8 挙動の組だけ ・ 9 エイムの組だけ ・ 0 エイムの感度の段"), Dim);
 	if (XGearCCExt::NumBridges() > 0 || XGearCCExt::NumPlaceholders() > 0)
 	{
 		// 🔴 C-2P: 増築の確認（可動橋の姿・仮の形の数）
@@ -70,4 +83,54 @@ void AXGearCCHUD::DrawHUD()
 		                    XGearCCExt::NumPlaceholders()), Dim);
 	}
 	XGearCCExt::DrawLabels(Canvas, GetOwningPlayerController());
+	// ════ 🔴 C-4H: 照準（画面の中心 = カメラの向き）・船首の印・ブーストの計器。製品の表示（エイムの組が 1 以上のとき）════
+	//   色 = 中立の冷白（チーム色・金・黄は使わない）。寸法は画面の高さに対する比（絶対 px で持たない = docs/64）
+	if (GM->Aim().Mode != 0)
+	{
+		const FLinearColor Ret(0.92f, 0.95f, 1.0f, 0.85f), Sh(0.f, 0.f, 0.f, 0.55f);
+		const float Cx = W * 0.5f, Cy = H * 0.5f, G = H * 0.008f, L = H * 0.014f, Th = FMath::Max(1.f, H / 540.f);
+		auto Seg = [&](float X0, float Y0, float X1, float Y1, const FLinearColor& C, float T)
+		{
+			FCanvasLineItem Ln(FVector2D(X0, Y0), FVector2D(X1, Y1));
+			Ln.SetColor(C); Ln.LineThickness = T;
+			Canvas->DrawItem(Ln);
+		};
+		const float D4[4][4] = { { -G - L, 0.f, -G, 0.f }, { G, 0.f, G + L, 0.f }, { 0.f, -G - L, 0.f, -G }, { 0.f, G, 0.f, G + L } };
+		for (int32 i = 0; i < 4; ++i) { Seg(Cx + D4[i][0], Cy + D4[i][1], Cx + D4[i][2], Cy + D4[i][3], Sh, Th + 2.f); }
+		for (int32 i = 0; i < 4; ++i) { Seg(Cx + D4[i][0], Cy + D4[i][1], Cx + D4[i][2], Cy + D4[i][3], Ret, Th); }
+		// 船首の印: 船首の 60m 先の点を画面へ写す（照準と船首がずれているとき、船体がどちらを向いているかが読める）。画面の外 = 端に寄せる
+		if (APlayerController* PC = GetOwningPlayerController())
+		{
+			const FVector Nose = Me->GetActorLocation() + Me->GetActorForwardVector() * 6000.f;
+			FVector2D Sp;
+			const bool bOn = PC->ProjectWorldLocationToScreen(Nose, Sp, false);
+			const float Rel = Me->ViewYawRelDeg();
+			float Nx = bOn ? float(Sp.X) : (Rel > 0.f ? 0.f : W);     // 照準が右へずれている = 船首は画面の左
+			if (FMath::Abs(Rel) > 100.f) { Nx = (Rel > 0.f) ? 0.f : W; }
+			Nx = FMath::Clamp(Nx, W * 0.03f, W * 0.97f);
+			const float Ny = H * 0.60f, S2 = H * 0.012f;
+			if (FMath::Abs(Rel) > 1.5f)
+			{
+				Seg(Nx - S2, Ny + S2, Nx, Ny, Sh, Th + 2.f); Seg(Nx, Ny, Nx + S2, Ny + S2, Sh, Th + 2.f);
+				Seg(Nx - S2, Ny + S2, Nx, Ny, Ret, Th); Seg(Nx, Ny, Nx + S2, Ny + S2, Ret, Th);
+			}
+		}
+	}
+	// ブーストの計器（画面の下・中央）。ブーストのある組だけ
+	if (Me->Move && Me->Move->HasBoost())
+	{
+		const float BW = W * 0.16f, BH = H * 0.010f, BX = W * 0.5f - BW * 0.5f, BY = H * 0.90f;
+		FCanvasTileItem Bg(FVector2D(BX - 2.f, BY - 2.f), FVector2D(BW + 4.f, BH + 4.f), FLinearColor(0.f, 0.f, 0.f, 0.45f));
+		Bg.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Bg);
+		const bool bLow = Me->Move->BoostMeter < Me->Move->BoostMinStart || Me->Move->bBoostLock;
+		FCanvasTileItem Fg(FVector2D(BX, BY), FVector2D(BW * FMath::Clamp(Me->Move->BoostMeter, 0.f, 1.f), BH),
+		                   bLow ? FLinearColor(0.55f, 0.58f, 0.64f, 0.9f) : (Me->Move->bBoosting ? FLinearColor(1.f, 1.f, 1.f, 0.95f) : FLinearColor(0.85f, 0.88f, 1.0f, 0.9f)));
+		Fg.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Fg);
+		// 点火に要る量の印
+		FCanvasLineItem Mk(FVector2D(BX + BW * Me->Move->BoostMinStart, BY - 3.f), FVector2D(BX + BW * Me->Move->BoostMinStart, BY + BH + 3.f));
+		Mk.SetColor(FLinearColor(0.f, 0.f, 0.f, 0.8f));
+		Canvas->DrawItem(Mk);
+	}
 }

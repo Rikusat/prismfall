@@ -10,6 +10,7 @@
 
 #include "CoreMinimal.h"
 #include "XGearGameMode.h"
+#include "XGearCCTuning.h"
 #include "XGearCCGameMode.generated.h"
 
 class AXGearCCPawn;
@@ -54,6 +55,16 @@ public:
 	float RoleVMax(int32 RoleIdx) const;
 	float RoleAcc(int32 RoleIdx) const;
 	float RoleOmega0(int32 RoleIdx) const;
+	// 🔴 C-4H（Ric 2026-11-16・docs/84）: 挙動の組・エイムの組（xgear.CCRide / CCHand / CCAim）。0 = C-4H の前
+	int32 HandIdx() const;
+	int32 AimIdx() const;
+	const XGearCC::FHandSet& Hand() const;
+	const XGearCC::FAimSet& Aim() const;
+	int32 AimSensStep() const;
+	float AimSensDeg() const;         // マウスの 1 カウントあたりの角 °（組の値 × 感度の段。xgear.CCAimSens で直に上書き）
+	float AimTauSec() const;          // 照準の追従の時定数 s
+	void FillMove(int32 RoleIdx, class UXGearCCMovement* M) const;   // 役割と挙動の組から決まる数を全部 M へ書く
+	static bool RigBoostOn();         // xgear.CCRigBoost（リグの機体がブーストを使う）
 	FString GearKeyForRole(int32 RoleIdx, bool* bOutSubstitute = nullptr);   // 役割 → 取込の鍵（資産が無い役割は ASSAULT で代用）
 	bool GearYawFix(const FString& Key, float& OutYawFixDeg);
 	static bool IdleFwdOn();
@@ -189,7 +200,20 @@ private:
 	void RunAbCmds(bool bA, int32 BState = 0);   // 框の A/B のとき、A / B の状態へ切り替えるコマンド（xgear.CCFrameABCmdA / B・| 区切り。B は || で複数の状態）
 	int32 AbStateCount() const;        // B の状態の数（|| 区切り・最低 1）
 	float LastMobK = -99.f;
-	bool bKeyLatch[10] = { false };
+	bool bKeyLatch[16] = { false };
+	FString LastRideKey;              // 🔴 C-4H: 挙動の組・エイムの組を最後に印字した値
+	void LogHandTable(const TCHAR* Why);
+	UPROPERTY(Transient) TObjectPtr<class UXGearCCMovement> ScratchMove;   // 表の印字用（式を 1 か所から読むための置き場。どの機体にも付いていない）
+	bool RigWantBoost(const TArray<FVector2D>& Pts, int32 Seg, bool bLoop, AXGearCCPawn* P, float ErrDeg) const;
+	float RigLookScale(const AXGearCCPawn* P) const;
+	// ---- エイムのリグ（段 14）----
+	void TickAimRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn& S0);
+	int32 AimStep = 0, AimOk = 0, AimNg = 0;
+	float AimT = 0.f;
+	double AimInj = 0.0, AimIn0 = 0.0;
+	float AimA0 = 0.f, AimA1 = 0.f, AimMaxAbs = 0.f, AimLastFastT = 0.f, AimPrevRel = 0.f, AimHull0 = 0.f, AimView0 = 0.f, AimHullAcc = 0.f, AimViewAcc = 0.f, AimPrevHull = 0.f, AimPrevView = 0.f;
+	FString AimBad;
+	void AimInject(const FKey& Axis, double Counts, float Dt);
 	bool bColorRow = false;
 	TArray<FString> ColorNames;       // 色見本の標本（名前・床の点・灯の色）= 撮った枚から色を読む窓の位置をログに出す
 	TArray<FVector> ColorPts;
@@ -216,8 +240,15 @@ private:
 	int32 RigSeg = 0;
 	float RigDist = 0.f, RigAccV = 0.f, RigAccVT = 0.f, RigAccW = 0.f, RigMaxW = 0.f;
 	int32 RigAccN = 0;
+	float RigRT = 0.f, RigWSlip = 0.f;                    // 段 3 の設計の半径（横すべり込み）とそのときの舵の利き
+	float RigVT = 0.f, RigWT = 0.f, RigYawAcc = 0.f;      // 🔴 C-4H: 段 3・4 の狙う速さと舵の利き・段 2 の向きの変化の積み上げ
+	int32 RigBoostN0 = 0; float RigBoostS0 = 0.f;         // 段 5: 経路の始めのブーストの数
 	// ---- 坂の周回（段 10・C-2N-B）: 全機を loop 行の周回へ載せて xgear.CCSlopeSec 秒走らせ、stall・落下・坂の上の速さと旋回を数える ----
 	void TickSlopeRig(float Dt);
+	void BuildCoreLoops(TArray<FXGearCCRoute>& Out) const;   // 🔴 C-4H 段 15: コアの内部の周回（通り抜け 6 + 内部の円 4）を配置ファイルの数から作る
+	TArray<FXGearCCRoute> LoopsSaved;
+	bool bCoreLoopsOn = false;
+	float CoreSecSaved = 180.f, CoreFloorZM = 0.f;
 	void TickEdgeRig(float Dt);    // 🔴 C-2P 段 12: 外環の縁へ角度を付けて当てる（止まり方・落下 0）
 	UPROPERTY() TArray<TObjectPtr<AXGearCCPawn>> SlopePawns;
 	TArray<int32> SlopeLoop, SlopeSeg;
@@ -248,8 +279,9 @@ private:
 	int32 KeyStep = 0, KeyOk = 0, KeyNg = 0;
 	float KeyT = 0.f;
 	bool bKeyHeld = false;
-	int32 KeyEdges[10] = { 0 };       // 確認部屋のキーの立ち上がりを数える（1 回の押下で 1 回）
+	int32 KeyEdges[16] = { 0 };       // 確認部屋のキーの立ち上がりを数える（1 回の押下で 1 回）
 	int32 KeyEdge0 = 0, KeyRole0 = 0, KeyCore0 = 0;
+	int32 KeyRide0[4] = { -1, -1, -1, -1 }, KeyHand0 = 0, KeyAim0 = 0, KeySens0 = 0;   // 🔴 C-4H
 	FString KeyBad;
 	FVector2D WalkMin = FVector2D(1e9f, 1e9f), WalkMax = FVector2D(-1e9f, -1e9f);
 };
