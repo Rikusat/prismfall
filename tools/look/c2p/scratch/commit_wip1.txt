@@ -1,0 +1,15 @@
+WIP（作業中・検証の途中）C-2P 段 1: 盤面 B の増築を建てている所（Ric 2026-11-15・docs/78 §5c.4・docs/83）
+
+🔴 作業中のコミット。bot の走行・ゲート・計器の取り直し・費用の計測はまだ。画素の基準は登録していない。
+
+入っている物:
+- 設計（設計役）: tools/c2n/designer/design_c2p.py（MW = 中州 西 2・可動橋 東 2・くり抜いたコア・外環の壁なし）+ c2p_tools.py・設計の文書と数（tools/c2n/ext0/design_c2p.md・c2p_numbers.txt・c2p_board.json・designer_report_c2p.md）
+- 盤面の書き出し: data/cc_halo_b.txt・data/cc_halo_b.build.json（増築した盤面 B。前の状態は e62e0c4）
+- 道具: export_ue.py（可動橋・落とし口・レリック・仮の形の行 / loops_extra / class_info / 葉の付け根で柵を切る / 葉の下の欄干を外す）・cc_layout.py（落下止めの箱の鏡映の軸 = 盤面の陣営の鏡映。前は必ず x）・cc_slots.py・cc_stage2.py（遮蔽の割り当ての表）・18_build_cc_kit.py（仮の形の縞の材・動く部品）
+- C++: XGearCCExt（可動橋 立つ / 倒れる / 動く = xgear.CCBridge・宙に浮くレリック・仮の形のラベル）・XGearCCMovement（重力の降下 xgear.CCFall・縁の応答 xgear.CCEdgeScrub / CCEdgeAlign）・XGearCCGameMode（縁のリグ xgear.CCRig 12・xgear.CCSlopeFrom）・XGearCCPawn・XGearCCHUD
+- 作業の記録: tools/look/c2p/STATE.md（Temp の作業 dir の STATE.md の写し・[P6] まで）
+
+ここまでで確かめた事（ログ・枚）: 書き出し rc=0・content のビルド OK・起動して撮影 1 本（84 枚）= 可動橋 2 本の軸の差 0.1 cm・落とし口 4・レリック 2・仮の形 30・外環の背の高い箱 178/178。
+見つけた事: 框のリグで葉の上の機体が橋を立てた状態で落ち続ける（層のある盤面で置き直しに高さの手掛かりが要る）= 次に直す。
+
+Co-Authored-By: Claude <noreply@anthropic.com>
