@@ -16,6 +16,10 @@ if [ "$mode" = "sweep" ]; then
 elif [ "$mode" = "sweep2" ]; then
   # 状態 = WARM:x（A）,AS100:v,AS100:h,AS070:v,AS070:h,AS067:v,AS067:h,AS064:v,AS064:h,AS061:v,AS061:h,OP:v,OP:h（A2 = AS100:v の取り直し）
   B="xgear.CCShipHide 3||$H||xgear.CCAssaultHullK 0.70||xgear.CCAssaultHullK 0.70|$H||xgear.CCAssaultHullK 0.67||xgear.CCAssaultHullK 0.67|$H||xgear.CCAssaultHullK 0.64||xgear.CCAssaultHullK 0.64|$H||xgear.CCAssaultHullK 0.61||xgear.CCAssaultHullK 0.61|$H||xgear.CCRole 3||xgear.CCRole 3|$H"
+elif [ "$mode" = "look" ]; then
+  # 見せる枚（普通の見え = ブルーム・目の順応は既定）: 状態 = WARM（A）,DEF（既定の倍率）,AS100（縮める前）,OP（A2 = DEF の取り直し）
+  A="ShowFlag.Bloom 2|ShowFlag.EyeAdaptation 2|xgear.CCShipHide 0|xgear.CCRole 0|xgear.CCAssaultHullK -1"
+  B="xgear.CCShipHide 0||xgear.CCAssaultHullK 1||xgear.CCRole 3"
 else
   # final: 状態 = WARM:x（A）,DEF:v,DEF:h,AS100:v,AS100:h,OP:v,OP:h（A2 = DEF:v の取り直し）
   A="$FX|xgear.CCShipHide 3|xgear.CCRole 0|xgear.CCAssaultHullK -1"
