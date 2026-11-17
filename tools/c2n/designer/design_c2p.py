@@ -59,6 +59,11 @@ P = {
     # ---- 中州（置き方 MW = 西に 2 つ）
     "isl_r_c": 162.0, "isl_ang": 219.0, "isl_R": 26.0, "isl_zone_r": 18.0,
     "ent_ang": 233.0, "ent_w": 12.0, "ent_r0": 212.0,
+    # ---- 🔴 C-4H 段 5: リグの周回の道（試しの道 = 走れる面・柵・当たりは変えない）。外環の縁の周回は柵の面から「一番幅の広い機体の半幅 + 0.3 m」以上
+    #      （OPERATOR 幅 3.20 = 半幅 1.60 → 1.9 m）。前 = 縁から 1.5 m（210.5 / 219.5）= 柵の面から 1.15 m = ASSAULT（半幅 1.02）の前提だった
+    #      （build 38: OPERATOR が ring_in で柵に 14,801 回当たり、縁の折れの角で止まった = 台帳 C-323）
+    "loop_ring_in_r": 211.5, "loop_ring_out_r": 218.5,
+    "loop_isl_orbit": 19.0, "loop_isl_lane": 1.6,      # 中州の周回 = 中州の中心からの半径（前 20.0）・入口の車線の横のずれ（前 3.0）= 入口の角の柵まで 1.33 → 2.06 m
     "isl_cov_d": 13.0, "isl_cov": (6.0, 2.0, 1.8),
     "ped_r": 3.0, "ped_h": 1.2, "relic_h": 6.0, "relic_r": 1.25, "relic_zc": 6.0, "halo_R": 4.5, "halo_tube": 0.35,
     # ---- 可動橋（置き方 MW = 東に 2 本）。葉の作り（1 枚・幅 10m・折れ 7.5° + 3.8°）は段 0 のまま・先の端だけ r 28.5 → 20
@@ -579,10 +584,10 @@ def make_extra_loops(B):
     for k in range(240):
         a = 1.5 * k
         d = min(abs(((a - 90.0 + 180.0) % 360.0) - 180.0), abs(((a - 270.0 + 180.0) % 360.0) - 180.0))
-        r = 210.5 - (9.5 * (0.5 + 0.5 * math.cos(math.pi * d / 5.5)) if d < 5.5 else 0.0)
+        r = P["loop_ring_in_r"] - (9.5 * (0.5 + 0.5 * math.cos(math.pi * d / 5.5)) if d < 5.5 else 0.0)
         pin.append(th(r, a))
     out.append({"name": "ring_in", "pts": pin, "kind": "edge"})
-    out.append({"name": "ring_out", "pts": [th(219.5, 3.0 * k) for k in range(120)], "kind": "edge"})
+    out.append({"name": "ring_out", "pts": [th(P["loop_ring_out_r"], 3.0 * k) for k in range(120)], "kind": "edge"})
     # 中州を出入りする周回（青の側 = 南西。赤の側 = y の鏡映）: 拠点の円 → 外環（内の車線）→ 入口 → 中州を左回り → 入口 → 外環（外の車線）→ 拠点の円で折り返す
     i = next(q for q in e["islands"] if q["team"] == "A")
     (cx, cy), u = i["c"], i["u"]
@@ -591,11 +596,11 @@ def make_extra_loops(B):
 
     def loc(al, la):
         return (cx + u[0] * al + rt_[0] * la, cy + u[1] * al + rt_[1] * la)
-    orbit = [loc(-20.0 * math.cos(math.radians(ps)), 20.0 * math.sin(math.radians(ps))) for ps in range(55, 306, 25)]
-    ring_in_pt = (i["s"][0] + rt_[0] * 3.0, i["s"][1] + rt_[1] * 3.0)        # 外環の帯の中（r 212 のあたり）で入口の車線へ乗る
-    ring_out_pt = (i["s"][0] - rt_[0] * 3.0, i["s"][1] - rt_[1] * 3.0)
+    orbit = [loc(-P["loop_isl_orbit"] * math.cos(math.radians(ps)), P["loop_isl_orbit"] * math.sin(math.radians(ps))) for ps in range(55, 306, 25)]
+    ring_in_pt = (i["s"][0] + rt_[0] * P["loop_isl_lane"], i["s"][1] + rt_[1] * P["loop_isl_lane"])        # 外環の帯の中（r 212 のあたり）で入口の車線へ乗る
+    ring_out_pt = (i["s"][0] - rt_[0] * P["loop_isl_lane"], i["s"][1] - rt_[1] * P["loop_isl_lane"])
     pts = _arc(212.5, 264.0, ea + 4.5, 4.0)                            # 拠点の西 → 入口の手前（内の車線・方位は減る）
-    pts += [ring_in_pt, loc(-P["isl_R"], 3.0)] + orbit + [loc(-P["isl_R"], -3.0), ring_out_pt]
+    pts += [ring_in_pt, loc(-P["isl_R"], P["loop_isl_lane"])] + orbit + [loc(-P["isl_R"], -P["loop_isl_lane"]), ring_out_pt]
     pts += _arc(217.5, ea + 1.5, 274.5, 4.0)                           # 外の車線で拠点へ戻る
     pts += [(15.5, -205.0)] + _arc(14.0, 0.0, 180.0, 30.0, 0.0, -196.0) + [(-16.5, -205.0)]
     out.append({"name": "isle_SW", "pts": pts, "kind": "isle"})

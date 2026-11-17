@@ -58,6 +58,14 @@ static FAutoConsoleVariableRef CVarXGearCCTilt(TEXT("xgear.CCTilt"), GXGearCCTil
 static float GXGearCCBoostFov = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCBoostFov(TEXT("xgear.CCBoostFov"), GXGearCCBoostFov,
 	TEXT("CC C-4H: ブースト全開で画角に足す °（-1 = 既定 8 / 0 = 画角を動かさない）。カメラの揺れは無い（docs/80 §8.1）"));
+// 🔴 C-4H 段 5（Ric 2026-11-18）: ASSAULT の船体の倍率 = 乗っている画面でオペレーターと同じくらいへ縮める。見た目と当たりの箱が一緒・カメラのアームは前のまま
+static float GXGearCCAssaultHullK = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCAssaultHullK(TEXT("xgear.CCAssaultHullK"), GXGearCCAssaultHullK,
+	TEXT("CC C-4H 段 5: ASSAULT の船体の倍率（-1 = 既定 = XGearCCTuning の RoleHullK / 1 = 縮める前）。見た目と当たりの箱が一緒に縮む・カメラのアームは倍率の前の船体から（= 前のまま）"));
+// 🔴 C-4H 段 5（測る用）: 胴体を隠す = 同じ框の「出す / 隠す」の差で、胴体が画面に占める画素を数える（灯・当たり・カメラは変えない）
+static int32 GXGearCCShipHide = 0;
+static FAutoConsoleVariableRef CVarXGearCCShipHide(TEXT("xgear.CCShipHide"), GXGearCCShipHide,
+	TEXT("CC C-4H 段 5（測る用）: 1 = 自機の胴体を隠す / 2 = 全部の機体の胴体を隠す / 0 = 既定。灯・当たり・カメラは変えない = 出す / 隠すの差 = 胴体の画素"));
 static int32 GXGearCCCamCfgSerial = 0;
 static FAutoConsoleCommand CmdXGearCCCamApply(TEXT("xgear.CCCamApply"),
 	TEXT("CC: xgear.CCCam* を変えたあとに呼ぶ（次のフレームで反映）"),
@@ -181,8 +189,17 @@ void AXGearCCPawn::ApplyRole(int32 InRole)
 	Move->Omega0Deg = Omega0Deg100 * Mob;
 }
 
+float AXGearCCPawn::HullK() const
+{
+	static_assert(UE_ARRAY_COUNT(RoleHullK) == UE_ARRAY_COUNT(Roles), "RoleHullK は役割の数だけ");
+	const int32 R = FMath::Clamp(RoleIdx, 0, RoleCount() - 1);
+	if (R == 0 && GXGearCCAssaultHullK > 0.f) { return FMath::Clamp(GXGearCCAssaultHullK, 0.3f, 2.f); }
+	return RoleHullK[R];
+}
+
 void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
 {
+	const float HK = HullK();   // 🔴 C-4H 段 5: 役割の船体の倍率（見た目と当たりの箱を一緒に）
 	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
 	FString K = Key;
 	bool bSub = false;
@@ -219,13 +236,13 @@ void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
 		const float EX = float(Ext.X), EY = float(Ext.Y), EZ = float(Ext.Z);
 		const float RX = C * EX + S * EY;             // 機首の向き（+X）に沿った半長
 		const float RY = S * EX + C * EY;
-		const float Sc = HullLongestM * M2Cm / (2.f * FMath::Max3(RX, RY, EZ));
+		const float Sc = HullLongestM * HK * M2Cm / (2.f * FMath::Max3(RX, RY, EZ));
 		Scale3 = FVector(Sc);
 		ExL = RX * Sc; ExW = RY * Sc; ExH = EZ * Sc;
 	}
 	else
 	{
-		ExL = HullLongestM * M2Cm * 0.5f; ExW = ExL * (0.625f / 0.983f); ExH = ExL * (0.263f / 0.983f);
+		ExL = HullLongestM * HK * M2Cm * 0.5f; ExW = ExL * (0.625f / 0.983f); ExH = ExL * (0.263f / 0.983f);
 		Scale3 = FVector(ExL / 50.f, ExW / 50.f, ExH / 50.f);
 	}
 	const float BoxH = FMath::Max(ExH, HullMinHalfHM * M2Cm);
@@ -237,6 +254,9 @@ void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
 	HullLenM = 2.f * ExL / M2Cm;
 	HullWidM = 2.f * ExW / M2Cm;
 	HullHgtM = 2.f * ExH / M2Cm;
+	AppliedHullK = HK;
+	NomHullLenM = HullLenM / FMath::Max(HK, 0.01f);   // 🔴 C-4H 段 5: カメラのアームはこの（倍率の前の）船体で決める
+	NomHullWidM = HullWidM / FMath::Max(HK, 0.01f);
 	Move->HalfHeightCm = BoxH;
 	Move->HalfLenCm = ExL;           // 足元の標本の位置（C-2N-B）
 	Move->HalfWidCm = ExW;
@@ -248,14 +268,16 @@ void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
 		return;
 	}
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[CC-GEAR] %s 役割=%s 鍵=%s%s ｜ メッシュ=%s ｜ 機首の補正 %.0f°%s ｜ 船体 長 %.2f × 幅 %.2f × 高 %.2f m（最長辺 %.1fm へ等倍 ×%.3f）")
-	       TEXT(" ｜ 当たりの箱 半 %.2f × %.2f × %.2f m ｜ 胴体の相対ヨー %.1f°（動かさない = 自転なし）"),
+	       TEXT("[CC-GEAR] %s 役割=%s 鍵=%s%s ｜ メッシュ=%s ｜ 機首の補正 %.0f°%s ｜ 船体 長 %.2f × 幅 %.2f × 高 %.2f m（最長辺 %.2fm へ等倍 ×%.3f）")
+	       TEXT(" ｜ 当たりの箱 半 %.2f × %.2f × %.2f m ｜ 胴体の相対ヨー %.1f°（動かさない = 自転なし）")
+	       TEXT(" ｜ 船体の倍率 ×%.3f（%s）・倍率の前 長 %.2f × 幅 %.2f m（カメラのアームはこちら）"),
 	       *GetName(), Roles[RoleIdx].Key, K.IsEmpty() ? TEXT("(無し)") : *K,
 	       bSub ? TEXT("（🔴 この役割の資産が無い → ASSAULT の資産で代用）") : TEXT(""),
 	       M ? *M->GetName() : TEXT("🔴 無い（仮の箱）"), YawFix,
 	       (M && !bHaveFix) ? TEXT("（🔴 cc_gears.txt に無い = 0 と置いた）") : TEXT(""),
-	       HullLenM, HullWidM, HullHgtM, HullLongestM, Scale3.X, ExL / M2Cm, ExW / M2Cm, BoxH / M2Cm,
-	       BodyRelYawDeg());
+	       HullLenM, HullWidM, HullHgtM, HullLongestM * HK, Scale3.X, ExL / M2Cm, ExW / M2Cm, BoxH / M2Cm,
+	       BodyRelYawDeg(), HK, (RoleIdx == 0 && GXGearCCAssaultHullK > 0.f) ? TEXT("xgear.CCAssaultHullK") : TEXT("役割の表 RoleHullK"),
+	       NomHullLenM, NomHullWidM);
 }
 
 float AXGearCCPawn::LAGlowMul() const
@@ -273,7 +295,7 @@ void AXGearCCPawn::ApplyCameraCfg()
 	const float HgtM = GXGearCCCamHeight > -900.f ? GXGearCCCamHeight : CamHeightM;
 	const float Pitch = GXGearCCCamPitch > -900.f ? GXGearCCCamPitch : CamPitchDeg;
 	const float Fov = GXGearCCCamFov > 0.f ? GXGearCCCamFov : CamFovDeg;
-	Arm->TargetArmLength = ArmK * FMath::Max(HullWidM, 0.6f * HullLenM) * M2Cm;
+	Arm->TargetArmLength = ArmK * FMath::Max(NomHullWidM, 0.6f * NomHullLenM) * M2Cm;   // 🔴 C-4H 段 5: 倍率の前の船体 = 縮めてもアームは前のまま
 	Arm->SetRelativeLocation(FVector(0.f, 0.f, HgtM * M2Cm));
 	Arm->SetUsingAbsoluteRotation(false);
 	Arm->SetRelativeRotation(FRotator(Pitch, 0.f, 0.f));
@@ -288,8 +310,8 @@ void AXGearCCPawn::ApplyCameraCfg()
 	if (IsPlayerControlled())
 	{
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[CC-CAM] アーム %.2fm（= %.2f × max(船幅 %.2f, 0.6 × 船長 %.2f)）/ 注視点の高さ %.2fm / ピッチ %.1f° / 画角 %.1f° / 壁で止まる=%d"),
-		       Arm->TargetArmLength / M2Cm, ArmK, HullWidM, HullLenM, HgtM, Pitch, Fov, GXGearCCCamCollide);
+		       TEXT("[CC-CAM] アーム %.2fm（= %.2f × max(船幅 %.2f, 0.6 × 船長 %.2f)・倍率の前の船体）/ 注視点の高さ %.2fm / ピッチ %.1f° / 画角 %.1f° / 壁で止まる=%d ｜ 船体の倍率 ×%.3f"),
+		       Arm->TargetArmLength / M2Cm, ArmK, NomHullWidM, NomHullLenM, HgtM, Pitch, Fov, GXGearCCCamCollide, AppliedHullK);
 	}
 }
 
@@ -1073,6 +1095,21 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	if (CamCfgSeen != GXGearCCCamCfgSerial)
 	{
 		ApplyCameraCfg();
+	}
+	// 🔴 C-4H 段 5: 船体の倍率（xgear.CCAssaultHullK・役割の表）が変わった = 形と当たりの箱を置き直す（カメラのアームは倍率の前の船体 = 変わらない）
+	if (!FMath::IsNearlyEqual(HullK(), AppliedHullK, 1e-4f))
+	{
+		ApplyGear(GearKey, true);
+	}
+	// 🔴 C-4H 段 5（測る用）: xgear.CCShipHide = 胴体だけ隠す（灯・当たり・カメラはそのまま）
+	{
+		const bool bHide = (GXGearCCShipHide == 2) || (GXGearCCShipHide == 1 && IsPlayerControlled());
+		if (bHide != bShipHidden)
+		{
+			Body->SetVisibility(!bHide, true);
+			bShipHidden = bHide;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-GEAR] %s 胴体を%s（xgear.CCShipHide %d・測る用）"), *GetName(), bHide ? TEXT("隠した") : TEXT("出した"), GXGearCCShipHide);
+		}
 	}
 	// 資産の形がまだ無い（鍵は在る）→ 0.5 秒おきに探し直す。最後の 1 回だけ行を出す（見つからなければ 🔴 の行が残る）
 	if (!bGearLoaded && !GearKey.IsEmpty() && GearRetryLeft > 0)

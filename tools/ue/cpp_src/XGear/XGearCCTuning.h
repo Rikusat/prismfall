@@ -16,6 +16,14 @@ namespace XGearCC
 	constexpr float HullLongestM = 3.2f;
 	constexpr float HoverM       = 0.15f;   // 船底と床のすき間（XGearTuning::HoverHeightM と同じ値。CC は自分で持つ）
 	constexpr float HullMinHalfHM = 0.30f;  // 当たりの箱の半高の下限（薄い船体でも床の継ぎ目に落ちない）
+	// 🔴 C-4H 段 5（Ric 2026-11-18「アサルトの機体が、乗っているとき画面で大きく感じる。オペレーターと同じくらいまで縮小」）:
+	//   役割ごとの船体の倍率 = 最長辺 HullLongestM × これ。見た目と当たりの箱を一緒に縮める（見た目 = 判定）。
+	//   🔴 カメラのアームは倍率を掛ける前の船体から決める（= アームは前のまま）。アームが船体に付いて縮むと、乗っている画面で機体が占める大きさは変わらない
+	//      （実寸の箱の見積もり: ×0.8 でアームも縮めると画面の幅 1,151 → 1,139 px = 縮めた分がカメラの寄りで打ち消される）。
+	//   値 = 乗っているカメラの同じ框で ASSAULT（倍率の掃引）と OPERATOR の幅・高さ・画素の面積を測って決める（REPORT_C4H_5）。xgear.CCAssaultHullK で上書き（1 = 前）。
+	//   🔴 当たりが小さくなる分の強さの差は直さない（C-4 の 4 ロールの調整に入れる = Ric 2026-11-18）。
+	//      SUPPORT は ASSAULT の資産を代わりに使っているが、役割の倍率は 1（自分の資産が来たときに決める）
+	inline const float RoleHullK[] = { 1.00f, 1.00f, 1.00f, 1.00f };   // ASSAULT / DEFENDER / SUPPORT / OPERATOR
 
 	// ---- 操作則 = 舵（REPORT_C1 §3.6 案 A・Ric 裁定 3）----
 	//   止まっていると曲がれない（v < RudderVRef で比例して落ちる）。最高速の旋回半径 = v / ω = 11.6m（全ロール同じ）。
