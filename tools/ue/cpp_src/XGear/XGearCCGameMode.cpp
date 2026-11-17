@@ -79,6 +79,10 @@ static FAutoConsoleVariableRef CVarXGearCCDummies(TEXT("xgear.CCDummies"), GXGea
 static int32 GXGearCCColorRow = 0;
 static FAutoConsoleVariableRef CVarXGearCCColorRow(TEXT("xgear.CCColorRow"), GXGearCCColorRow,
 	TEXT("CC: チーム色の見本を出撃点の前に並べる（0 = 無し / 1 = 並べる / 2 = 並べて自機を止める = 撮影用）"));
+static int32 GXGearCCColorRowRole = 0;   // 🔴 C-4H 段 4: 色見本の列の機体の役割（OPERATOR の発光とチーム色の見分けを同じ灯で比べる = 框 O-1）
+static FAutoConsoleVariableRef CVarXGearCCColorRowRole(TEXT("xgear.CCColorRowRole"), GXGearCCColorRowRole,
+	TEXT("CC: 色見本の列の機体の役割（0 = ASSAULT = 既定・前と同じ / 1 DEFENDER / 2 SUPPORT / 3 OPERATOR）。変えると並べ直す"));
+static int32 GLastColorRowRole = 0;
 static float GXGearCCColorLux = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCColorLux(TEXT("xgear.CCColorLux"), GXGearCCColorLux,
 	TEXT("CC: 色見本の灯の真下の照度 lx（-1 = 既定 = コアの灯が制圧エリアの床に落とす照度の、面積の中央値）。並べ直すと効く"));
@@ -1028,6 +1032,10 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	if ((GXGearCCColorRow != 0) != bColorRow)
 	{
 		SetColorRow(GXGearCCColorRow != 0);
+	}
+	else if (bColorRow && GXGearCCColorRowRole != GLastColorRowRole)
+	{
+		SetColorRow(true);   // 🔴 段 4: 列の役割を変えたら並べ直す
 	}
 	if (LastScenery != GXGearCCScenery)
 	{
@@ -2753,6 +2761,7 @@ void AXGearCCGameMode::TickPracticeKeys(float Dt)
 void AXGearCCGameMode::SetColorRow(bool bOn)
 {
 	bColorRow = bOn;
+	GLastColorRowRole = GXGearCCColorRowRole;
 	for (AActor* A : ColorRowActors)
 	{
 		if (A) { A->Destroy(); }
@@ -2890,8 +2899,9 @@ void AXGearCCGameMode::SetColorRow(bool bOn)
 		                                                             ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if (!D) { continue; }
 		D->Team = PlayerTeam;
-		D->RoleIdx = 0;
-		D->GearKey = GearKeyForRole(0);
+		const int32 RowRole = FMath::Clamp(GXGearCCColorRowRole, 0, 3);   // 🔴 段 4: 既定 0 = 前と同じ
+		D->RoleIdx = RowRole;
+		D->GearKey = GearKeyForRole(RowRole);
 		D->bHasColorOverride = true;
 		D->ColorOverride = (i < NB) ? BlueCands[i].C : Red;
 		D->FinishSpawning(T);

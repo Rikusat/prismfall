@@ -191,11 +191,49 @@ bool XGearCCExt::ParseRow(const TArray<FString>& P)
 }
 
 int32 XGearCCExt::NumBridges() { return GBridges.Num(); }
+// 🔴 C-4H 段 4: 資産へ替わった仮の形の札を出さない。ph 行の発注の文の中の鍵（CC_TB_TOWER_01 など）の資産が見えていれば札を出さない・数えない
+static TSet<FString> GAssetVisibleKeys;
+static double GAssetVisT = -1.0;
+static FString PhAssetKey(const FString& Order)
+{
+	int32 I = Order.Find(TEXT("CC_"));
+	while (I != INDEX_NONE)
+	{
+		int32 J = I;
+		while (J < Order.Len() && (FChar::IsUpper(Order[J]) || FChar::IsDigit(Order[J]) || Order[J] == TCHAR('_'))) { ++J; }
+		const FString K = Order.Mid(I, J - I);
+		if (K.Len() >= 6 && FChar::IsDigit(K[K.Len() - 1]) && FChar::IsDigit(K[K.Len() - 2])) { return K; }
+		I = Order.Find(TEXT("CC_"), ESearchCase::CaseSensitive, ESearchDir::FromStart, J);
+	}
+	return FString();
+}
+static void RefreshAssetVisible(UWorld* W)
+{
+	if (!W) { return; }
+	const double Now = W->GetTimeSeconds();
+	if (GAssetVisT >= 0.0 && Now - GAssetVisT < 1.0) { return; }
+	GAssetVisT = Now;
+	GAssetVisibleKeys.Reset();
+	for (TActorIterator<AActor> It(W); It; ++It)
+	{
+		if (It->IsHidden()) { continue; }
+		for (const FName& T : It->Tags)
+		{
+			const FString S = T.ToString();
+			if (S.StartsWith(TEXT("CCK_AKEY_"))) { GAssetVisibleKeys.Add(S.Mid(9)); }
+		}
+	}
+}
+static bool PhReplacedByAsset(const FString& Order)
+{
+	const FString K = PhAssetKey(Order);
+	return !K.IsEmpty() && GAssetVisibleKeys.Contains(K);
+}
 int32 XGearCCExt::NumPlaceholders()
 {
 	// レリックの置き場（PH_RELIC）は数えない = 置いてあるのは今ある資産 RELIC_01 そのもの（仮の形ではない）
 	int32 N = 0;
-	for (const FPh& H : GPhs) { N += (H.Key == TEXT("PH_RELIC") || (GXGearCCHatchFall != 0 && H.Key.EndsWith(TEXT("_CHUTE")))) ? 0 : 1; }
+	for (const FPh& H : GPhs) { N += (H.Key == TEXT("PH_RELIC") || (GXGearCCHatchFall != 0 && H.Key.EndsWith(TEXT("_CHUTE"))) || PhReplacedByAsset(H.Order)) ? 0 : 1; }   // 🔴 段 4: 資産へ替わった札は数えない
 	return N;
 }
 int32 XGearCCExt::HatchFall() { return GXGearCCHatchFall; }
@@ -395,11 +433,13 @@ void XGearCCExt::DrawLabels(UCanvas* Canvas, APlayerController* PC)
 	const float Sc = FMath::Max(1.f, Canvas->ClipY / 720.f);
 	const float MaxCm = GXGearCCPlaceholderM * M2Cm;
 	int32 NDrawn = 0;
+	RefreshAssetVisible(PC->GetWorld());   // 🔴 段 4
 	TArray<FVector2D> Used;
 	for (const FPh& H : GPhs)
 	{
 		if (H.Key == TEXT("PH_RELIC")) { continue; }
 		if (GXGearCCHatchFall != 0 && H.Key.EndsWith(TEXT("_CHUTE"))) { continue; }   // 🔴 段 3: 筒を撤去 = 札も出さない
+		if (PhReplacedByAsset(H.Order)) { continue; }   // 🔴 段 4: 資産へ替わった = 札を出さない
 		const float D = float(FVector::Dist(CamLoc, H.PosUE));
 		if (D > MaxCm) { continue; }
 		FVector2D S;

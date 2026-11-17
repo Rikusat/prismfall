@@ -1,6 +1,7 @@
 # docs/81 — CORE CONQUEST 盤面 B「ハロー・ベイスン」発注表（棚の目録 + 新しい発注）
 
-- **版: v8（2026-11-17・C-4H 段 3 = Ric の X 群の判定）**: 道の橋脚 #9〜#12 は**合格・そのまま**（四角い塔で来た N01・N02 も含む = 台帳 C-294 を閉じた）/ 可動橋の**鎖の筒を撤去**（自由落下）= 筒に属する発注 **E7（鎖の節）と筒の当たりの面（手続きの壁 4 枚）を取り下げた**。🔴 **E14（落とし口の襟）は残す**（Ric の訂正 2026-11-17 = 落とし口は自由落下の口として残る）。可動橋の脚（受け台など・仮の形の札の物）は別 = 発注は生きている。
+- **版: v9（2026-11-17・C-4H 段 4 = Ric が置いた 10 体を受け入れた = §0c）**: OPERATOR_01（機体）と可動橋の部品 9 体（E4・E5・E6・E8・E9・E10・E11・E13・E14）。**使う = E4 塔（3 段 × 4 本 = 12 個）・E5 腕 12・E6 重り 4・E9 小屋 2・E10 受け台 6（横に 3 個 × 2）/ 出し直し = E8・E11・E13・E14**（形が発注と違う・◎ の E11・E13 は物差しの外）。出し直しの文 = §2-E の各節（形の行を強めた）。
+- 版: v8（2026-11-17・C-4H 段 3 = Ric の X 群の判定）: 道の橋脚 #9〜#12 は**合格・そのまま**（四角い塔で来た N01・N02 も含む = 台帳 C-294 を閉じた）/ 可動橋の**鎖の筒を撤去**（自由落下）= 筒に属する発注 **E7（鎖の節）と筒の当たりの面（手続きの壁 4 枚）を取り下げた**。🔴 **E14（落とし口の襟）は残す**（Ric の訂正 2026-11-17 = 落とし口は自由落下の口として残る）。可動橋の脚（受け台など・仮の形の札の物）は別 = 発注は生きている。
 - 版: v7（2026-11-16・C-4H: #45 と #9〜#12 を受け取って組み込んだ = §0b）。v6 からの差 = §0b（受け取った 5 体の測った数と名指し）・頼む順の 11・12 行目に受領の印・「中州の入口の橋の橋脚 16 本 × 2」を「2 本 × 2」へ直した（16 は間隔 m だった）。
 - 版: v6（2026-11-16・Ric = C-2P を閉じる: 増築の仮の形 28 個を資産にする発注を先頭へ・可動橋を動く組に分けた・外環の壁の撤去で要らなくなった発注を取り下げた〔#33〜#36・E3〕・個数を建てた形から数え直した・落とし口の襟 E14 を足した）**。前 = v5（2026-11-15・docs/78 §5c.4 = 増築を仮の形で建てた C-2P 段 1・別案 MW・葉 178.2 m・閂 E13）/ v4（2026-11-15・docs/80 §13.14 = 置かれた 6 体〔台地 3・遮蔽の壁 3〕を受け入れて組み込んだ + 増築 docs/83 の発注の案 §2-E）/ v3（2026-11-13・頼む順を上から・遠景の山は発注しない・近い台地は資産）/ v2.1（2026-11-12・物差しの確定）/ v2（2026-11-11・L-B 段 0）/ v1.1（C-2N-G）/ v1（C-2N-F）= git の履歴。🔴 更新は追記でなく**差し替え**。発注の**単一真実源**。
 - v2 で変えた物: ① 置かれた 11 体（v1 の #1〜#7・#13〜#16）を棚へ移し、測った数と使い方を書いた（§1）② 発注の作法を測った結果で改めた（§0）③ 取り下げ 9・出し直し 9・新規 24（§2）。v2.1 = 物差しで測り直した §1b・触れる部品 #30〜#36 に「合う見込み」・#30〜#32 の文の比（長さ = 高さの 3 倍・厚み = 高さの 1.2 倍）・#33・#34 を優先 B へ。根拠 = `docs/82_LB_Design.md` §1・§3.5・§6。
@@ -25,6 +26,25 @@
 - 切り替え: `xgear.CCKitAsset 8351991` = 組み込み前 / `25129207` = 橋脚だけ新 / `12546295` = 台地だけ新。費用 = 5 体の合計 +0.12 ms（橋脚 +0.09・台地 +0.01）。
 - §4b の決まりの v5（台地）: 前の割り当て（s3_mesa）を写し、隣どうしで同じ資産の対の片方だけを MESA_02 に替える（`cc_stage2.MESA4_MODE = "pairs"`）。環の全体を回し直す形（"ring" = 12 か所が動く）は採らなかった。
 
+## 0c. 🔴 受け取った 10 体（v9・2026-11-17・C-4H 段 4）— 測った数と名指し（元 = `tools/look/c4h/assets_report3.md`）
+
+| 番号 | 鍵 | 三角形 | 判定 | 使い方 / 理由（来た形）|
+|---|---|---:|---|---|
+| — | OPERATOR_01（gears/）| 14,145 | ✅ 使う | 前 = 目（センサーの頭）の側 = 原本の +X（Multi-view の欄ずれ = Front が真上・Back が正面）。形の推定（細く低い端）は尾の先を前と読む → 目の側の表で決めた（`cc_gear_intake.FRONT_BY_EYE`・17 も同じ表を読む）。参照画 `concept/ref/CORE_CONQUEST/operator_ref.png` と合う |
+| E4 | CC_TB_TOWER_01 ◎ | 17,572 | ✅ 使う（3 段）| 来た形 = 高さ ÷ 幅 1.68・上へ 20% 細る。2 段では倍率 0.69 = 物差しの外 → **3 段 × 4 本 = 12 個**（帯 +0.15〜+1.01m で p5 −4.9 / p95 +9.1cm ✅）|
+| E5 | CC_TB_LIFTBEAM_01 | 8,123 | ✅ 使う | 1 本 = 3 節 × 4 = 12 個。倒れた姿の向きで固定（腕と重りは今の C++ で動かない = 先の版）|
+| E6 | CC_TB_COUNTERWEIGHT_01 | 10,929 | ✅ 使う | 4 個。輪の頂を腕の外の端の下面へ（吊りの鎖の役も持つ）|
+| E9 | CC_TB_WINCH_01 | 13,932 | ✅ 使う | 2 個。床から下は段丘まで橋脚の材の足 |
+| E10 | CC_TB_SADDLE_01 | 8,077 | ✅ 使う（横に 3 個）| 来た形 = 背が高い（短 ÷ 高 0.75・発注 1.90）→ 高さ 2.12m に合わせ横に 3 個 × 2 か所 = 6 個 |
+| E8 | CC_TB_RIB_01 | 5,959 | 🔴 出し直し | 枠が立っている・深さ ÷ 幅 0.48（発注 0.25）= 寝かせても幅 10m で深さ 4.8m |
+| E11 | CC_TB_BUFFER_01 ◎ | 5,561 | 🔴 出し直し | ほぼ立方体（1.33 : 1.32 : 1）・基部が胴より 18% 広い = 物差しの外（p5 −18cm・面の欠け 8.6%）|
+| E13 | CC_TB_BAR_01 ◎ | 5,945 | 🔴 出し直し | 2 本の柱の上の梁 = 柱の間が抜ける（正面の向こうが見える 19.8%・面の欠け 16〜19%）= 物差しの外 |
+| E14 | CC_TB_HATCH_COLLAR_01 | 4,355 | 🔴 出し直し | L 字でない（全面の板 + 小さな立ち上がり・上から見た占有 95%）|
+
+- 三角形は 9 体とも目安の上限の 1.09〜1.76 倍（1 個 30,000 の内 = 受け取って数を記録）。10 体ともメッシュ 1・材 1・画像 3（4096²）・発光の係数も画像も無し・スキン 0・アニメ 0。
+- 戻せる作り = `xgear.CCKitAsset` のビット s5_tower 33554432・s5_stone 67108864（既定 129986807・組み込み前 = 29323511）。当たりは前の箱のまま（塔の当たり = 類 PH_SOLID の箱）。
+- 出し直しの文 = §2-E の各節（v9 で形の行を強めた）。頼む順 = §0a の上から（E2 → E13 → E8 → E11・E14 → #40〜#43 …）。
+
 ## 0a. 🔴 頼む順（v6・**上から順に生成する**）
 
 🔴 **先に頼む物 = 増築の仮の形**（盤面 B に斜めの縞の箱で建っている 28 個・確認部屋で「仮: 何（番号）距離」の札が出る）。Ric の実走で増築は合格（2026-11-16・RUNBOOK U 群）= 置き方と形は決まった。
@@ -32,14 +52,14 @@
 
 | 順 | 番号 | ファイル（置き場の群）| 今の仮の形 → 何になるか | 置く数 | 動く組（§2-E.1）| 触れる |
 |---:|---|---|---|---:|---|:-:|
-| **1** | E4 | CC_TB_TOWER_01（bridge/）| 軸の塔 = 可動橋のたもとの 5 × 5 × 26 m の箱 4 本（2 段に積む）。いちばん大きい仮の形・台の上で機体が脇を通る | 8 | 動かない | ◎ |
+| 1 | E4 | CC_TB_TOWER_01（bridge/）| ✅ **受領（v9・§0c）= 3 段 × 4 本 = 12 個で組んだ**（来た形は 2 段では物差しの外）。軸の塔 = 可動橋のたもとの 5 × 5 × 26 m の箱 4 本 | 12 | 動かない | ◎ |
 | **2** | E2 | CC_RELIC_PLINTH_01（isle/）| 宙に浮くレリックの台 = 中州の真ん中の八角の台 2 つ（サブ拠点の芯）| 2 | 動かない | ◎ |
-| **3** | E13 | CC_TB_BAR_01（bridge/）| 閂 = 橋が立っている間、台と葉の付け根の間を塞ぐ低い柵（4 節を並べる）| 8 | 出入りする | ◎ |
-| **4** | E8 | CC_TB_RIB_01（bridge/）| 葉の下面の肋 = 立った葉（高さ 178 m）の裏に 5 m ごとに見える | 68 | 組 L（葉）| |
-| **5** | E5・E6 | CC_TB_LIFTBEAM_01・CC_TB_COUNTERWEIGHT_01（bridge/）| 天秤の腕（3 節）と釣り合い重り = 塔の頂 | 12・4 | 組 B・組 W | |
+| **3** | E13 | CC_TB_BAR_01（bridge/）| 🔴 **出し直し（v9・§0c = 柱の間が抜ける = ◎ の物差しの外）**。閂 = 橋が立っている間、台と葉の付け根の間を塞ぐ低い柵（4 節を並べる）| 8 | 出入りする | ◎ |
+| **4** | E8 | CC_TB_RIB_01（bridge/）| 🔴 **出し直し（v9・§0c = 枠が立っている・深い）**。葉の下面の肋 = 立った葉（高さ 178 m）の裏に 5 m ごとに見える | 68 | 組 L（葉）| |
+| 5 | E5・E6 | CC_TB_LIFTBEAM_01・CC_TB_COUNTERWEIGHT_01（bridge/）| ✅ **受領（v9・§0c）= 倒れた姿の向きで固定**（腕と重りを動かすのは先の版）。天秤の腕（3 節）と釣り合い重り = 塔の頂 | 12・4 | 組 B・組 W | |
 | ~~6~~ | ~~E7~~ | ~~CC_TB_CHAIN_01（bridge/）~~ | 🔴 **取り下げ（v8 = 鎖の筒を撤去・Ric 2026-11-17）** | — | — | |
-| **7** | E11・E14 | CC_TB_BUFFER_01・CC_TB_HATCH_COLLAR_01（bridge/）| 採取台の先の車止め / 落とし口の下の襟（葉の下面の角の石・v8 も残す = 自由落下の口の縁）| 6・16 | 組 L（葉）| ◎・— |
-| **8** | E9・E10 | CC_TB_WINCH_01・CC_TB_SADDLE_01（bridge/）| 巻き上げ機の小屋（台の脇）/ 受け台（水道橋の上の石の枕）| 2・2 | 動かない | |
+| **7** | E11・E14 | CC_TB_BUFFER_01・CC_TB_HATCH_COLLAR_01（bridge/）| 🔴 **出し直し（v9・§0c = E11 は物差しの外・E14 は L 字でない）**。採取台の先の車止め / 落とし口の下の襟（葉の下面の角の石・v8 も残す = 自由落下の口の縁）| 6・16 | 組 L（葉）| ◎・— |
+| 8 | E9・E10 | CC_TB_WINCH_01・CC_TB_SADDLE_01（bridge/）| ✅ **受領（v9・§0c）= 受け台は横に 3 個 × 2 か所 = 6 個**。巻き上げ機の小屋（台の脇）/ 受け台（水道橋の上の石の枕）| 2・6 | 動かない | |
 | **9** | #40〜#43 | CC_PIER_BASE_01・SHAFT_01・SHAFT_02・CAPITAL_01（halo/）| 受けの塔 = 倒れた葉を途中で受ける 4 × 4 × 18.6 m の塔 2 本（ハローの橋脚の組と同じ部品）| 2 組 | 動かない | |
 | **10** | #27・#28（= E1）| CC_ISLAND_ROOT_01 / 02（rock/）| 中州の岩の台 = 今は無地の円筒（r 26・床から段丘まで 14 m）の下と脇 | 2 | 動かない | |
 | **11** | #9〜#12 | CC_CAUSEWAY_PIER_M01 / M02 / N01 / N02（halo/）| ✅ 受領（v7・§0b）中州の入口の橋の橋脚 2 本 × 2（🔴 v6 の「16 本 × 2」は間隔 16 m の読み違い）+ 前からの道の橋脚 159 本 | — | 動かない | |
@@ -95,7 +115,7 @@
 | — | CC_RUIN_01 〜 06 | 崖の頂の遺跡 | — | ≤ 10,000 | 8 | ruin/ | — |
 | — | CC_RAIL_01 / 02 | 水道橋の床の縁の飾り | — | ≤ 4,000 | 112 | rail/ | 外環の柵には使わない |
 | — | CC_DEBRIS_01 / 02 | 崖の頂の小物 | — | ≤ 5,000 | 12 | debris/ | — |
-| — | ASSAULT_01 / DEFENDER_01（SUPPORT / OPERATOR = 未着）| 機体 | 最長辺 3.2 | 約 13,000 | 4 | gears/ | 変わらない |
+| — | ASSAULT_01 / DEFENDER_01 / OPERATOR_01（v9 で受領 = §0c・SUPPORT = 未着）| 機体 | 最長辺 3.2 | 約 13,000 | 4 | gears/ | 変わらない |
 
 ### 1b. 🔴 受け取った 11 体（2026-11-11）と前の遮蔽 2 体 = 物差し（2026-11-12）で測った数（組み込みは L-B 段 2）
 
@@ -794,7 +814,7 @@ no glowing parts; single object, game asset, PBR, no baked shadows
 
 ```text
 E8 CC_TB_RIB_01
-Underside rib module of a stone bridge deck: two deep parallel girders joined by three cross ribs, forming an open frame twice as wide as long and one quarter as deep as wide; flat top so that a deck can sit on it;
+Underside rib module of a stone bridge deck, lying flat: an open rectangular frame in the horizontal plane — two parallel girders along the length joined by three cross ribs — twice as wide as long and only one eighth as deep as wide; the frame lies down horizontally, it is not standing up; flat top so that a deck can sit on it;
 pale grey-violet stone (light lavender-grey, not dark) with darker weathered undersides;
 crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
 finished on all sides including the underside;
@@ -821,8 +841,8 @@ no metal, no glowing parts; single object, game asset, PBR, no baked shadows
 
 ```text
 E11 CC_TB_BUFFER_01
-Low stone buffer block at the end of an ancient mining platform: a heavy squared stone block about four times longer than tall and as thick as tall, built of two courses of large ashlar;
-every vertical face is a single flat plane from bottom to top, the cap and the base are flush with the body, no overhang, no ledge, no plinth;
+Low stone buffer block at the end of an ancient mining platform: a heavy squared stone block four times longer than tall and as thick as tall, built of two courses of large ashlar;
+one solid block with no base slab, no plinth and no wider bottom course — the bottom is exactly as wide as the body; every vertical face is a single flat plane from bottom to top, the cap is flush with the body, no overhang, no ledge;
 pale grey-violet stone (light lavender-grey, not dark), worn top edge;
 crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like; finished on all sides including the underside;
 no metal, no glowing parts; single object, game asset, PBR, no baked shadows
@@ -830,18 +850,18 @@ no metal, no glowing parts; single object, game asset, PBR, no baked shadows
 
 ```text
 E13 CC_TB_BAR_01
-One section of a heavy low barrier that closes the end of a stone loading platform when a drawbridge is raised: a squared stone-and-timber bar resting on two short stone posts,
-about four times longer than thick and one and a half times taller than thick; the long side facing the platform is a single flat plane from bottom to top, no overhang, no ledge;
+One section of a low solid stone barrier that closes the end of a stone loading platform when a drawbridge is raised: a single squared block lying directly on the ground,
+about four times longer than thick and one and a half times taller than thick; no posts, no legs, no gap underneath — the long side facing the platform is one continuous flat plane from the ground to the top, no overhang, no ledge;
 both ends are cut flat so that sections can be placed end to end;
-pale grey-violet stone posts (light lavender-grey, not dark) and a dark weathered wood beam;
+pale grey-violet stone block (light lavender-grey, not dark) capped with a dark weathered wood plank;
 crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
 no glowing parts; single object, game asset, PBR, no baked shadows
 ```
 
 ```text
 E14 CC_TB_HATCH_COLLAR_01
-Corner piece of a heavy stone collar under a square hatch in a bridge deck: an L-shaped block of large ashlar, each arm as long as the piece is wide, half as tall as wide,
-the two inner faces of the L are single flat vertical planes meeting at a sharp right angle; the outer corner is stepped; flat top;
+Corner piece of a heavy stone collar under a square hatch in a bridge deck: an L-shaped block of large ashlar seen from above — two arms meeting at a right angle, leaving one quarter of the square empty —
+each arm as long as the piece is wide, half as tall as wide; no base slab under the L; the two inner faces of the L are single flat vertical planes meeting at a sharp right angle; the outer corner is stepped; flat top;
 pale grey-violet stone (light lavender-grey, not dark) with darker weathered underside;
 crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like; finished on all sides including the underside;
 no metal, no glowing parts; single object, game asset, PBR, no baked shadows
