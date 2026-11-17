@@ -17,6 +17,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInterface.h"   // 🔴 C-4H 段 5: 測る用の真っ黒の材（xgear.CCShipHide 3）
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -65,7 +66,7 @@ static FAutoConsoleVariableRef CVarXGearCCAssaultHullK(TEXT("xgear.CCAssaultHull
 // 🔴 C-4H 段 5（測る用）: 胴体を隠す = 同じ框の「出す / 隠す」の差で、胴体が画面に占める画素を数える（灯・当たり・カメラは変えない）
 static int32 GXGearCCShipHide = 0;
 static FAutoConsoleVariableRef CVarXGearCCShipHide(TEXT("xgear.CCShipHide"), GXGearCCShipHide,
-	TEXT("CC C-4H 段 5（測る用）: 1 = 自機の胴体を隠す / 2 = 全部の機体の胴体を隠す / 0 = 既定。灯・当たり・カメラは変えない = 出す / 隠すの差 = 胴体の画素"));
+	TEXT("CC C-4H 段 5（測る用）: 1 = 自機の胴体を隠す / 2 = 全部の機体の胴体を隠す / 3 = 自機の胴体を真っ黒の光らない材で描く（形を切り出す）/ 0 = 既定。灯・当たり・カメラは変えない = 出す / 隠すの差 = 胴体の画素"));
 static int32 GXGearCCCamCfgSerial = 0;
 static FAutoConsoleCommand CmdXGearCCCamApply(TEXT("xgear.CCCamApply"),
 	TEXT("CC: xgear.CCCam* を変えたあとに呼ぶ（次のフレームで反映）"),
@@ -1126,6 +1127,33 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			bShipHidden = bHide;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-GEAR] %s 胴体を%s（xgear.CCShipHide %d・測る用）"), *GetName(), bHide ? TEXT("隠した") : TEXT("出した"), GXGearCCShipHide);
 		}
+		// 3 = 真っ黒の光らない材（毎フレーム確かめる = 役割・倍率の置き直しで形が替わっても全部の枠を黒に）
+		const bool bBlack = (GXGearCCShipHide == 3) && IsPlayerControlled();
+		if (bBlack)
+		{
+			static TWeakObjectPtr<UMaterialInterface> GBlack;
+			if (!GBlack.IsValid())
+			{
+				GBlack = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineDebugMaterials/BlackUnlitMaterial.BlackUnlitMaterial"));
+			}
+			if (UMaterialInterface* Bk = GBlack.Get())
+			{
+				for (int32 i = 0; i < Body->GetNumMaterials(); ++i)
+				{
+					if (Body->GetMaterial(i) != Bk) { Body->SetMaterial(i, Bk); }
+				}
+			}
+			if (!bShipBlack)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[CC-GEAR] %s 胴体 = 真っ黒の光らない材（xgear.CCShipHide 3・測る用）%s"), *GetName(), GBlack.IsValid() ? TEXT("") : TEXT(" 🔴 材が読めない = 元の材のまま"));
+			}
+		}
+		else if (bShipBlack)
+		{
+			Body->EmptyOverrideMaterials();   // 資産の材へ戻す（CC の胴体は材を上書きしていない）
+			UE_LOG(LogTemp, Warning, TEXT("[CC-GEAR] %s 胴体の材を資産の材へ戻した"), *GetName());
+		}
+		bShipBlack = bBlack;
 	}
 	// 資産の形がまだ無い（鍵は在る）→ 0.5 秒おきに探し直す。最後の 1 回だけ行を出す（見つからなければ 🔴 の行が残る）
 	if (!bGearLoaded && !GearKey.IsEmpty() && GearRetryLeft > 0)

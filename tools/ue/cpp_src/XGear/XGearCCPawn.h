@@ -102,6 +102,7 @@ public:
 	float AppliedHullK = 1.f;                        // 🔴 C-4H 段 5: いま掛かっている船体の倍率（XGearCC::RoleHullK・xgear.CCAssaultHullK）
 	float HullK() const;                             // 🔴 C-4H 段 5: この役割の船体の倍率
 	bool bShipHidden = false;                        // 🔴 C-4H 段 5（測る用）: xgear.CCShipHide で胴体を隠している
+	bool bShipBlack = false;                         // 🔴 C-4H 段 5（測る用）: xgear.CCShipHide 3 = 胴体を真っ黒の光らない材で描いている
 	bool bGearLoaded = false;
 	float GearYawFixDeg = 0.f;      // 取込メッシュの機首を +X へ向ける回転（content が測って cc_gears.txt に書く）
 
