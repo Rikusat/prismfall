@@ -257,6 +257,7 @@ void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
 	AppliedHullK = HK;
 	NomHullLenM = HullLenM / FMath::Max(HK, 0.01f);   // 🔴 C-4H 段 5: カメラのアームはこの（倍率の前の）船体で決める
 	NomHullWidM = HullWidM / FMath::Max(HK, 0.01f);
+	NomBoxHCm = FMath::Max(ExH / FMath::Max(HK, 0.01f), HullMinHalfHM * M2Cm);   // 🔴 C-4H 段 5: 倍率の前の箱の半高
 	Move->HalfHeightCm = BoxH;
 	Move->HalfLenCm = ExL;           // 足元の標本の位置（C-2N-B）
 	Move->HalfWidCm = ExW;
@@ -296,7 +297,9 @@ void AXGearCCPawn::ApplyCameraCfg()
 	const float Pitch = GXGearCCCamPitch > -900.f ? GXGearCCCamPitch : CamPitchDeg;
 	const float Fov = GXGearCCCamFov > 0.f ? GXGearCCCamFov : CamFovDeg;
 	Arm->TargetArmLength = ArmK * FMath::Max(NomHullWidM, 0.6f * NomHullLenM) * M2Cm;   // 🔴 C-4H 段 5: 倍率の前の船体 = 縮めてもアームは前のまま
-	Arm->SetRelativeLocation(FVector(0.f, 0.f, HgtM * M2Cm));
+	// 🔴 C-4H 段 5: 根（箱の中心）は箱を縮めた分だけ床へ下がる = 注視点を (前の半高 − 今の半高) だけ上げる = 床から見て前と同じ高さ（カメラは前のまま）
+	const float PivotLiftCm = FMath::Max(0.f, NomBoxHCm - (Move ? Move->HalfHeightCm : NomBoxHCm));
+	Arm->SetRelativeLocation(FVector(0.f, 0.f, HgtM * M2Cm + PivotLiftCm));
 	Arm->SetUsingAbsoluteRotation(false);
 	Arm->SetRelativeRotation(FRotator(Pitch, 0.f, 0.f));
 	BaseArmCm = Arm->TargetArmLength;      // 🔴 C-4H: エイムとブーストの画面側はこの基底に足す
@@ -310,8 +313,8 @@ void AXGearCCPawn::ApplyCameraCfg()
 	if (IsPlayerControlled())
 	{
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[CC-CAM] アーム %.2fm（= %.2f × max(船幅 %.2f, 0.6 × 船長 %.2f)・倍率の前の船体）/ 注視点の高さ %.2fm / ピッチ %.1f° / 画角 %.1f° / 壁で止まる=%d ｜ 船体の倍率 ×%.3f"),
-		       Arm->TargetArmLength / M2Cm, ArmK, NomHullWidM, NomHullLenM, HgtM, Pitch, Fov, GXGearCCCamCollide, AppliedHullK);
+		       TEXT("[CC-CAM] アーム %.2fm（= %.2f × max(船幅 %.2f, 0.6 × 船長 %.2f)・倍率の前の船体）/ 注視点の高さ %.2fm（+ 縮めた箱の分 %.2fm = 床から前と同じ）/ ピッチ %.1f° / 画角 %.1f° / 壁で止まる=%d ｜ 船体の倍率 ×%.3f"),
+		       Arm->TargetArmLength / M2Cm, ArmK, NomHullWidM, NomHullLenM, HgtM, PivotLiftCm / M2Cm, Pitch, Fov, GXGearCCCamCollide, AppliedHullK);
 	}
 }
 

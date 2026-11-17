@@ -98,6 +98,7 @@ public:
 	float BodyRelYawDeg() const;    // 胴体が船体の箱に対して回っている角度（0 のまま = 自転していない）
 	float HullLenM = 3.2f, HullWidM = 2.0f, HullHgtM = 0.84f;
 	float NomHullLenM = 3.2f, NomHullWidM = 2.0f;   // 🔴 C-4H 段 5: 倍率を掛ける前の船体（カメラのアームはこれで決める = 前のまま）
+	float NomBoxHCm = 43.f;                          // 🔴 C-4H 段 5: 倍率を掛ける前の当たりの箱の半高（注視点を床から前と同じ高さに置く）
 	float AppliedHullK = 1.f;                        // 🔴 C-4H 段 5: いま掛かっている船体の倍率（XGearCC::RoleHullK・xgear.CCAssaultHullK）
 	float HullK() const;                             // 🔴 C-4H 段 5: この役割の船体の倍率
 	bool bShipHidden = false;                        // 🔴 C-4H 段 5（測る用）: xgear.CCShipHide で胴体を隠している
