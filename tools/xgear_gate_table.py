@@ -528,17 +528,21 @@ def v_cc_rudder(lines):
     # 🔴 C-4H: 止まったままの舵の利きは挙動の組で変わる（組 0 = 0 = 曲がれない / 組 1 以降 = 設計の値）。
     #    前の判定（0.5° 以下）は「止まると曲がれない」に溶接されていた → ログの「設計」の値と比べる（設計の行が無い古いログ = 0 と置く）。
     #    旋回半径 = 役割 × 速さの点（アイドリング前進・最高速・ブースト）の全部の行が設計 ±10%・壁 0 回
-    st = [re.search(r'停止時の舵 .*向きの変化 ' + _F + '°', l) for l in lines]
+    # 🔴 C-4H: 同じ行の後ろに「設計: … → 向きの変化 X°」が在る = 貪欲な .* は設計の値を実測として読む（1 回目 = 実測 −346.4° を 346.9° と読み、設計と設計を比べて必ず通った）
+    #    → 最初の「向きの変化」（実測）を読む = 非貪欲 .*?
+    st = [re.search(r'停止時の舵 .*?向きの変化 ' + _F + '°', l) for l in lines]
     st = [m for m in st if m]
     sd = [re.search(r'設計: 止まったままの舵の利き ' + _F + r'°/s → 向きの変化 ' + _F + '°', l) for l in lines]
     sd = [m for m in sd if m]
-    tr = [re.search(r'旋回 role=(\w+) (?:点=(\S+) )?.*半径 v/ω = ' + _F + r' m .*設計: .*半径 ' + _F + r' m .*壁 (\d+) 回', l) for l in lines]
+    # 🔴 C-4H: 設計の半径の後ろは「 ｜」（前のログ）か「（横すべり込みの式。…）」（C-4H のログ）= 空白を要求しない。
+    #    空白を要求した 1 回目は C-4H の 13 行を 1 行も読めず「未測定」になった（盤面 A の表の空走りで見つけた）
+    tr = [re.search(r'旋回 role=(\w+) (?:点=(\S+) )?.*半径 v/ω = ' + _F + r' m .*設計: .*半径 ' + _F + r' m.*壁 (\d+) 回', l) for l in lines]
     tr = [m for m in tr if m]
     if not st or not tr:
         return None, '停止時の舵 %d 行 / 旋回 %d 行（両方が要る）' % (len(st), len(tr))
     dy = max(abs(float(m.group(1))) for m in st)
     dsg = abs(float(sd[-1].group(2))) if sd else 0.0
-    st_ok = abs(dy - dsg) <= max(0.5, 0.10 * dsg)
+    st_ok = abs(dy - dsg) <= max(0.5, 0.03 * dsg)   # 設計 = 閉じた式（舵の遅れ込み）= 最高速と同じ ±3%
     worst = max(abs(float(m.group(3)) / float(m.group(4)) - 1.0) for m in tr)
     # 設計 = 横すべり込みの式（C-4H のログ）なら ±5%・前のログ（横すべり無しの式 11.57m）は ±10% のまま
     tol = 0.05 if any('横すべり込みの式' in l for l in lines) else 0.10
@@ -547,7 +551,7 @@ def v_cc_rudder(lines):
     pts = {}
     for m in tr:
         pts.setdefault(m.group(2) or '最高速', []).append('%s %.2f/%.2f' % (m.group(1)[:1], float(m.group(3)), float(m.group(4))))
-    return ok, '止まったまま舵いっぱい → 向きの変化 %.3f°（設計 %.3f°・差 0.5° か 10%% 以内）｜ 旋回半径 v/ω ÷ 設計 m（±%.0f%%・最大のずれ %.1f%%・旋回の間の壁 %d 回 = 0 が条件・%d 行）: %s' % (
+    return ok, '止まったまま舵いっぱい → 向きの変化 実測 %.3f°（設計 %.3f°・差 0.5° か 3%% 以内）｜ 旋回半径 v/ω ÷ 設計 m（±%.0f%%・最大のずれ %.1f%%・旋回の間の壁 %d 回 = 0 が条件・%d 行）: %s' % (
         dy, dsg, tol * 100.0, worst * 100.0, hits, len(tr), ' ｜ '.join('%s = %s' % (k, ' '.join(v)) for k, v in pts.items()))
 
 
