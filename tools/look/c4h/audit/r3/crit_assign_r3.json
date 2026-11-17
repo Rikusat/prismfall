@@ -1,0 +1,46 @@
+{
+ "C1": {
+  "first": {
+   "tag": "b23c",
+   "kind": "P"
+  },
+  "second": {
+   "tag": "7de0",
+   "kind": "Q"
+  },
+  "out": "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r3\\result_C1.json"
+ },
+ "C2": {
+  "first": {
+   "tag": "a406",
+   "kind": "Q"
+  },
+  "second": {
+   "tag": "fbc7",
+   "kind": "P"
+  },
+  "out": "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r3\\result_C2.json"
+ },
+ "C3": {
+  "first": {
+   "tag": "cf69",
+   "kind": "P"
+  },
+  "second": {
+   "tag": "5b61",
+   "kind": "R"
+  },
+  "out": "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r3\\result_C3.json"
+ },
+ "C4": {
+  "first": {
+   "tag": "508e",
+   "kind": "R"
+  },
+  "second": {
+   "tag": "c219",
+   "kind": "P"
+  },
+  "out": "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r3\\result_C4.json"
+ }
+}
