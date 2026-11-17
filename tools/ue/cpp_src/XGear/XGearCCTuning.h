@@ -146,7 +146,7 @@ namespace XGearCC
 		constexpr int32 HandSet         = 3;       // 挙動の組 = 3 鋭い（xgear.CCHand・キー 8 = 2 ↔ 3）
 		constexpr int32 AimSet          = 3;       // エイムの組 = 3 照準へ舵（xgear.CCAim・キー 9）
 		constexpr float AimSensDeg      = 0.160f;  // 照準の感度 °/カウント（xgear.CCAimSens = 直に・キー 0 = 段 × 0.6〜1.6）。Ric が乗った値 = 段 4 × 0.100 を 2,032 秒
-		constexpr float FreeLookSensDeg = 0.096f;  // 自由アングルの感度 °/カウント（同じ段 4 のとき自由アングルの行に出ていた数 = Ric の判定の「0.096」）
+		constexpr float FreeLookSensDeg = 0.096f;  // 自由アングル（Shift）の感度 °/カウント（xgear.CCFreeLookSens = 直に・キー 0 = 段 × 0.6〜1.6）。Ric 2026-11-17 確定 =「0.096」は自由アングルの数（照準へ舵は 0.160）
 		constexpr int32 FreeLookToggle  = 0;       // 0 = 押している間 / 1 = 切り替え（xgear.CCFreeLookToggle・キー T）
 		constexpr int32 FreeLookReturn  = 2;       // 0 = すぐ / 1 = なめらか / 2 = 船体がその向きへ向き直る（xgear.CCFreeLookReturn・キー Y）
 		constexpr int32 FreeLookNums    = 0;       // 0 = 自由アングルの数（感度は上の FreeLookSensDeg）/ 1 = 照準と同じ数（xgear.CCFreeLookNums・キー U）
