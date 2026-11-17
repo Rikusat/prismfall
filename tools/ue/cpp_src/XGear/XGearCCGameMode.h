@@ -65,6 +65,16 @@ public:
 	float AimTauSec() const;          // 照準の追従の時定数 s
 	void FillMove(int32 RoleIdx, class UXGearCCMovement* M) const;   // 役割と挙動の組から決まる数を全部 M へ書く
 	static bool RigBoostOn();         // xgear.CCRigBoost（リグの機体がブーストを使う）
+	// 🔴 C-4H 段 2（Ric 2026-11-17）: Shift = 自由アングル（進行方向を固定 + 全方向エイム）
+	int32 FreeLookToggle() const;     // 0 = 押している間（既定）/ 1 = 切り替え
+	int32 FreeLookReturn() const;     // 0 = すぐ / 1 = なめらか（既定）/ 2 = 船体がその向きへ向き直る
+	int32 FreeLookNums() const;       // 0 = 保持の組（エイム 2）の数（既定）/ 1 = 今のエイムの組と同じ数
+	float FreeLookYawLimit() const;   // 左右の範囲（船首から）。180 = 全方向
+	float FreeLookReturnTau() const;  // なめらかに戻る時定数 s
+	const XGearCC::FAimSet& FreeLookSet() const;
+	float FreeLookSens() const;
+	float FreeLookTau() const;
+	static const TCHAR* FreeLookReturnName(int32 R);
 	FString GearKeyForRole(int32 RoleIdx, bool* bOutSubstitute = nullptr);   // 役割 → 取込の鍵（資産が無い役割は ASSAULT で代用）
 	bool GearYawFix(const FString& Key, float& OutYawFixDeg);
 	static bool IdleFwdOn();
@@ -214,6 +224,13 @@ private:
 	float AimA0 = 0.f, AimA1 = 0.f, AimMaxAbs = 0.f, AimLastFastT = 0.f, AimPrevRel = 0.f, AimHull0 = 0.f, AimView0 = 0.f, AimHullAcc = 0.f, AimViewAcc = 0.f, AimPrevHull = 0.f, AimPrevView = 0.f;
 	FString AimBad;
 	void AimInject(const FKey& Axis, double Counts, float Dt);
+	// 🔴 C-4H 段 2: エイムのリグの自由アングルの段・照準へ舵の芯の段
+	int32 AimSub = 0, AimFlickPass = 0, AimSaved[4] = { -1, -1, -1, -1 }, AimSavedNums = -1;
+	double AimInjY = 0.0;
+	float AimHull0b = 0.f, AimRetRel0 = 0.f, AimRetHull = 0.f, AimRel1 = 0.f, AimSnapT = -1.f;
+	float AimFlickTarget = 0.f, AimFlickOver = 0.f, AimFlickSettle = -1.f, AimFlickEst = 0.f, AimFlickV = 0.f, AimFlickBase = 0.f;
+	bool AimOn[3] = { false, false, false }, AimOff[3] = { false, false, false };
+	int32 AimWall0 = 0; float AimRetRate = 0.f; bool AimRetDuring = false;   // 🔴 段 2 p23: 走る段の壁・離した直後の舵の利き
 	// ---- ブーストの計器のリグ（段 16）----
 	void TickBoostRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn& S0);
 	float BoostT0 = 0.f, BoostT1 = 0.f, BoostT2 = 0.f, BoostMeterAtPress = 0.f;
@@ -287,6 +304,8 @@ private:
 	int32 KeyEdges[16] = { 0 };       // 確認部屋のキーの立ち上がりを数える（1 回の押下で 1 回）
 	int32 KeyEdge0 = 0, KeyRole0 = 0, KeyCore0 = 0;
 	int32 KeyRide0[4] = { -1, -1, -1, -1 }, KeyHand0 = 0, KeyAim0 = 0, KeySens0 = 0;   // 🔴 C-4H
+	float KeyYaw0 = 0.f; int32 KeyWall0 = 0;   // 🔴 段 2 p23: 段の始めの向き・壁（自由アングルの行の証人）
+	int32 KeyFL0[3] = { -1, -1, -1 }, KeyFLTog0 = 0, KeyFLRet0 = 0, KeyFLNum0 = 0;      // 🔴 C-4H 段 2: 自由アングルの設定（終わりに戻す・キーの効き目）
 	FString KeyBad;
 	FVector2D WalkMin = FVector2D(1e9f, 1e9f), WalkMax = FVector2D(-1e9f, -1e9f);
 };

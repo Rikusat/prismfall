@@ -67,6 +67,22 @@ public:
 	int32 AimInFrames = 0;               // 入力が 0 でなかったフレームの数
 	int32 AimRecenters = 0;
 	float BoostVis = 0.f;           // ブーストの画面側（画角・距離）0〜1
+	// ---- 🔴 C-4H 段 2（Ric 2026-11-17）: Shift = 自由アングル（進行方向を固定 + 全方向エイム）----
+	enum class EFreeLook : uint8 { Off, On, Return };
+	EFreeLook FreeLook = EFreeLook::Off;
+	bool bFreeLookWant = false;      // 入力の要求（押している間 = Shift / 切り替え = 押すたびに入れ替わる）
+	bool bFreeLookToggled = false;   // 切り替え式の状態
+	bool bShiftPrev = false;
+	float FreeLookYawW = 0.f;        // 自由アングルの視点（世界のヨー）
+	float FreeLookPitch = 0.f;       // 自由アングルの上下（基底のピッチからの差）
+	float FreeLookHull0 = 0.f;       // 入ったときの船体の向き（証人）
+	float FreeLookT = 0.f;           // 状態に入ってからの秒
+	float FreeLookReturnSec = -1.f;  // 直近の戻り（離してから船首に戻り切るまで）の秒
+	int32 FreeLookStarts = 0, FreeLookEnds = 0;
+	bool IsFreeLookLocked() const { return FreeLook == EFreeLook::On; }   // 🔴 段 2 p23: 固定は押している間（入）だけ。戻りの間は舵を返す
+	void EndFreeLook(const TCHAR* Why);   // 止める（置き直し・エイムの組の切り替え・リグ・シェルの画面）= 進行方向の固定が残る道をふさぐ
+	const TCHAR* FreeLookStateName() const;
+	float BasePitch() const { return BasePitchDeg; }
 	int32 MouseCapState = -1;       // 1 = マウスを捕まえている（カーソルを隠す）/ 0 = 返した
 	float ViewYawRelDeg() const;    // カメラの向き − 船首（計器）
 	void ResetAim();                // 照準を船首・基底のピッチへ戻す（置き直し・中クリック）

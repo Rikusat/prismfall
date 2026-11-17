@@ -54,8 +54,9 @@ def drop(pat):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     S = sys.argv[1]
-    A = os.path.join(S, "f_a9_r2", "XGear5.log")       # 盤面 A の全段・既定の組 2・build13（ゲートと同じ引数）
-    C = os.path.join(S, "m_c15_r2_b0", "XGear5.log")   # 盤面 B のコアの内部・組 2・build12
+    # 🔴 C-4H 段 2: 段 2 の最終ビルドのゲートのログ（盤面 A の全段の 3 本目・盤面 B の全段の 1 本目 = gate1.sh の後に控えた物）
+    A = os.path.join(S, "guard2", "cc_run3.log")
+    C = os.path.join(S, "guard2", "cck_run1.log")
     D = os.path.join(S, "neg")
     os.makedirs(D, exist_ok=True)
     cases = [
@@ -69,6 +70,12 @@ def main():
         ("エイム: ✅ の行を 1 つ 🔴 に", A, "cc", "エイム（合成", sub_first(r"\[CC-AIM-RIG\] ✅", "[CC-AIM-RIG] 🔴"), "❌"),
         ("エイム: 判定の数を 10 / 11 に", A, "cc", "エイム（合成", sub_first(r"(\[CC-AIM-RIG\] 判定 ✅ エイム )\d+( / \d+ 段)", r"\g<1>10\2"), "❌"),
         ("エイム: 判定の行を消す", A, "cc", "エイム（合成", drop(r"\[CC-AIM-RIG\] 判定"), "未測定"),
+        ("エイム: 自由アングルの切り替え式の行を消す（段 2）", A, "cc", "エイム（合成", drop(r"\[CC-AIM-RIG\] .*切り替え式"), "❌"),
+        ("エイム: 照準へ舵の芯の行を 1 つ消す（段 2）", A, "cc", "エイム（合成", drop(r"\[CC-AIM-RIG\] .*照準へ舵の芯（挙動の組 3.*・左 へ"), "❌"),
+        ("実キー: 書き換えなし（陽性対照）", A, "cc", "実キーの経路", None, "✅"),
+        ("実キー: 自由アングルの行を 🔴 に（段 2）", A, "cc", "実キーの経路", sub_first(r"\[CC-KEY-RIG\] ✅ 自由アングル = ", "[CC-KEY-RIG] 🔴 自由アングル = "), "❌"),
+        ("実キー: ブレーキ（B）の行を全部消す（段 2）", A, "cc", "実キーの経路", drop(r"\[CC-KEY-RIG\] ✅ ブレーキ（B）"), "❌"),
+        ("実キー: T の行を消す（段 2）", A, "cc", "実キーの経路", drop(r"\[CC-KEY-RIG\] ✅ 自由アングルの方式（T）"), "❌"),
         ("ブーストの計器: 書き換えなし（陽性対照）", A, "cc", "ブーストの計器", None, "✅"),
         ("ブーストの計器: ✅ の行を 1 つ 🔴 に", A, "cc", "ブーストの計器", sub_first(r"\[CC-BOOST-RIG\] ✅", "[CC-BOOST-RIG] 🔴"), "❌"),
         ("ブーストの計器: 判定の数を 15 / 16 に", A, "cc", "ブーストの計器", sub_first(r"(\[CC-BOOST-RIG\] 判定 ✅ ブーストの計器 )\d+( / \d+ 行)", r"\g<1>15\2"), "❌"),

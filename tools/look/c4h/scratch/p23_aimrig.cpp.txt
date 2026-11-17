@@ -1,0 +1,379 @@
+void AXGearCCGameMode::TickAimRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn& S0)
+{
+	// 🔴 C-4H 段 2: ブレーキは B（Space はブーストになった = 前の作りのまま Space を押すと走りながら測る事になる）。止まっている前提の行には速さの証人
+	// 🔴 キーは「このフレームに押しているか」を段ごとに 1 つずつ決め、関数の終わりで 1 回だけ入れる。
+	//    同じフレームに押しと離しを入れるとキーが押されたまま残る（C-4H で 2 度目 = 段 2 の 1 本目: 段 9 の B・段 10 の Shift と D が残り、
+	//    速さ 0・船体が回り続けた = 自由アングルの不具合に見えた）
+	bool KB = false, KW = false, KA = false, KD = false, KSh = false, KMMB = false;
+	auto Keys = [&]()
+	{
+		KeyInject(EKeys::B, KB); KeyInject(EKeys::W, KW); KeyInject(EKeys::A, KA); KeyInject(EKeys::D, KD);
+		KeyInject(EKeys::LeftShift, KSh); KeyInject(EKeys::MiddleMouseButton, KMMB);
+	};
+	const FAimSet& A = Aim();
+	auto Row = [&](bool bOk, const FString& Msg)
+	{
+		if (bOk) { ++AimOk; } else { ++AimNg; AimBad += Msg.Left(40) + TEXT(" / "); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-AIM-RIG] %s %s"), bOk ? TEXT("✅") : TEXT("🔴"), *Msg);
+	};
+	auto Next = [&]()
+	{
+		++AimStep; AimT = 0.f; AimInj = 0.0; AimInjY = 0.0; AimIn0 = P->AimInX; AimMaxAbs = 0.f; AimLastFastT = 0.f; AimPrevRel = P->ViewYawRelDeg();
+		AimViewAcc = 0.f; AimHullAcc = 0.f; AimSub = 0; AimWall0 = P->Move->WallHits; AimRetRate = 0.f; AimRetDuring = false;
+	};
+	if (RigPhase == 0)
+	{
+		P->ApplyRole(0);
+		P->PlaceAt(S0.P, S0.YawDeg);
+		P->bRigDriven = false;
+		AimStep = 0; AimOk = 0; AimNg = 0; AimT = 0.f; AimBad.Reset(); AimSub = 0; AimFlickPass = 0;
+		AimPrevView = P->ViewYawW; AimPrevHull = P->GetActorRotation().Yaw; AimViewAcc = 0.f; AimHullAcc = 0.f;
+		AimWall0 = P->Move->WallHits; AimRetRate = 0.f; AimRetDuring = false;
+		// 自由アングルの設定を控え、既定（押している間・なめらか・保持の組の数）で測る。終わりに戻す
+		AimSaved[0] = GXGearCCFreeLookToggle; AimSaved[1] = GXGearCCFreeLookReturn; AimSaved[2] = GXGearCCHand; AimSaved[3] = GXGearCCAim;
+		AimSavedNums = GXGearCCFreeLookNums;
+		GXGearCCFreeLookToggle = -1; GXGearCCFreeLookReturn = -1; GXGearCCFreeLookNums = -1;
+		RigPhase = 1;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-AIM-RIG] 開始 エイムの組 %d「%s」Mode %d・感度 %.4f °/カウント・追従 %.3f s ｜ 挙動の組 %d ｜ 自由アングル %s・離したとき %s・数 = %s（感度 %.4f °/カウント）｜ 入力 = 合成のマウスの軸（PlayerController::InputKey）・ブレーキ = B"),
+		       AimIdx(), A.Name, A.Mode, AimSensDeg(), AimTauSec(), HandIdx(), FreeLookToggle() == 1 ? TEXT("切り替え") : TEXT("押している間"),
+		       FreeLookReturnName(FreeLookReturn()), FreeLookNums() == 1 ? TEXT("照準と同じ") : TEXT("保持の組"), FreeLookSens());
+		if (A.Mode == 0)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-AIM-RIG] 判定 ✅ エイム 0 / 0 段（エイムの組 0 = 無し = 測る物が無い）"));
+			GXGearCCFreeLookToggle = AimSaved[0]; GXGearCCFreeLookReturn = AimSaved[1]; GXGearCCFreeLookNums = AimSavedNums;
+			P->bRigDriven = true;
+			RigNext();
+		}
+		Keys();   // 全部 離す
+		return;
+	}
+	AimT += Dt;
+	const float Rel = P->ViewYawRelDeg();
+	// 🔴 視点の動きは世界に対するカメラの向きで測る（船体が動いても視点が動いたかどうかが読める）
+	const float DView = FRotator::NormalizeAxis(P->ViewYawW - AimPrevView);
+	AimPrevView = P->ViewYawW;
+	AimViewAcc += DView;
+	const float HullNow = P->GetActorRotation().Yaw;
+	AimHullAcc += FRotator::NormalizeAxis(HullNow - AimPrevHull);
+	AimPrevHull = HullNow;
+	const float RateDps = FMath::Abs(DView) / FMath::Max(Dt, 1e-4f);
+	AimPrevRel = Rel;
+	const float Sens = AimSensDeg();
+	const float Tau = AimTauSec();
+	const float Hull = HullNow;
+	const FAimSet& FS = FreeLookSet();
+	const float FSens = FMath::Max(FreeLookSens(), 1e-4f);
+	const float VMax = P->Move->VMaxMps;
+	const int32 Walls = P->Move->WallHits - AimWall0;
+	// 走りながら測る段の置き場 = 裏道（幅 18m・長さ 148m のまっすぐ）の西寄りから北向き（実キーのリグと同じ所）。
+	// 🔴 西の壁まで 約 4m・東の壁まで 約 14m（実キーのリグの実走で東の壁 = x −165 に当たった）= 横へ動く段は東（北向きの左）へ振る
+	const float Sx = (S0.P.X <= 0.f) ? 1.f : -1.f;
+	const FVector2D Road(S0.P.X + Sx * 28.f, -66.f * Sx);
+	const float RoadYaw = 90.f * Sx;
+	switch (AimStep)
+	{
+	case 0:   // 中立: 入力なし 1.2 秒（B を押して止まっている）
+		KB = true;
+		if (AimT >= 1.2f)
+		{
+			Row(FMath::Abs(Rel) <= 0.01f && FMath::Abs(P->AimPitchDeg) <= 0.01f && FMath::Abs(P->AimInX) + FMath::Abs(P->AimInY) <= 0.5 && P->SpeedMps() <= 0.3f,
+			    FString::Printf(TEXT("中立（入力なし 1.2 秒・B）: カメラ − 船首 %+.3f°・照準の上下 %+.3f°・受け取ったカウント x %.2f y %.2f（0 が条件 = 無人ランに実マウスが混ざっていない）・速さ %.2f m/s（0.3 以下 = B で止まっている）"),
+			                    Rel, P->AimPitchDeg, P->AimInX, P->AimInY, P->SpeedMps()));
+			Next();
+		}
+		break;
+	case 1:   // 右へ 600 カウント/秒 × 0.5 秒
+		KB = true;
+		if (AimT <= 0.5f) { const double C = 600.0 * Dt; AimInject(EKeys::MouseX, C, Dt); AimInj += C; }
+		else { AimA0 = float(AimInj); AimA1 = float(P->AimInX - AimIn0); ++AimStep; AimT = 0.f; AimMaxAbs = FMath::Abs(AimViewAcc); AimLastFastT = 0.f; }
+		break;
+	case 2:   // 止めて 1.5 秒: 行き過ぎ・止まるまで
+		KB = true;
+		AimMaxAbs = FMath::Max(AimMaxAbs, FMath::Abs(AimViewAcc));
+		if (RateDps >= 1.f) { AimLastFastT = AimT; }
+		if (AimT >= 1.5f)
+		{
+			const float Got = float(P->AimInX - AimIn0);
+			const float Exp = FMath::Clamp(AimA0 * Sens, -A.YawLimitDeg, A.YawLimitDeg);
+			Row(FMath::Abs(Got - AimA0) <= FMath::Max(1.0f, 0.02f * AimA0),
+			    FString::Printf(TEXT("左右のカウント: 入れた %.1f → 機体が受け取った %.1f（差 2%% 以内が条件 = 生のカウントが欠けずに届く）"), AimA0, Got));
+			Row(FMath::Abs(AimViewAcc - Exp) <= FMath::Max(0.3f, 0.02f * FMath::Abs(Exp)),
+			    FString::Printf(TEXT("左右の角: カメラの向き（世界）%+.3f°（式 = カウント × 感度 = %+.3f°）・カメラ − 船首 %+.3f°・その間に船体が回った %+.2f°・速さ %.2f m/s"), AimViewAcc, Exp, Rel, AimHullAcc, P->SpeedMps()));
+			Row(AimMaxAbs - FMath::Abs(AimViewAcc) <= 0.3f && AimLastFastT <= 4.f * Tau + 0.15f,
+			    FString::Printf(TEXT("視点が定まる: 入力を止めた後の行き過ぎ %.3f°（0.3° 以内）・カメラの向き（世界）が 1 °/s 未満になるまで %.2f 秒（追従の時定数 %.3f s × 4 + 0.15 = %.2f 秒以内）"),
+			                    AimMaxAbs - FMath::Abs(AimViewAcc), AimLastFastT, Tau, 4.f * Tau + 0.15f));
+			AimA0 = Rel;
+			Next();
+		}
+		break;
+	case 3:   // 船体を回す（W + D・0.7 秒）: 視点が世界に対して動いた量と、船体が回った量
+		if (AimT < 0.7f) { KW = true; KD = true; }
+		else
+		{
+			bool bOk; FString Rule;
+			if (A.Mode == 2) { bOk = FMath::Abs(AimViewAcc) <= 1.0f && FMath::Abs(AimHullAcc) >= 10.f; Rule = TEXT("保持 = 船体が 10° 以上 回っても視点は 1° 以内"); }
+			else { bOk = AimViewAcc * AimHullAcc > 0.f && FMath::Abs(AimViewAcc) >= 0.5f * FMath::Abs(AimHullAcc) && FMath::Abs(AimHullAcc) >= 10.f; Rule = TEXT("船首基準・照準へ舵（A / D の間）= 視点は船体と同じ向きへ、船体の半分以上 回る"); }
+			Row(bOk, FString::Printf(TEXT("船体を回す（W + D 0.7 秒）: 船体 %+.2f°・視点（世界）%+.2f°・カメラ − 船首 %+.2f° → %+.2f° ｜ 決まり: %s"), AimHullAcc, AimViewAcc, AimA0, Rel, *Rule));
+			Next();
+		}
+		break;
+	case 4:   // 止める 1.0 秒 → 上へ 600 カウント/秒 × 0.4 秒 → 0.8 秒待つ
+		KB = true;
+		if (AimT < 1.0f) { AimA0 = P->ViewPitch; AimInj = 0.0; AimIn0 = P->AimInY; }
+		else if (AimT <= 1.4f) { const double C = 600.0 * Dt; AimInject(EKeys::MouseY, C, Dt); AimInj += C; }
+		else if (AimT >= 2.2f)
+		{
+			const float Exp = float(AimInj) * Sens * A.PitchK;
+			Row(FMath::Abs(float(P->AimInY - AimIn0) - float(AimInj)) <= FMath::Max(1.0f, 0.02f * float(AimInj)),
+			    FString::Printf(TEXT("上下のカウント: 入れた %.1f → 機体が受け取った %.1f（差 2%% 以内）"), AimInj, P->AimInY - AimIn0));
+			Row(FMath::Abs((P->ViewPitch - AimA0) - Exp) <= FMath::Max(0.3f, 0.02f * Exp),
+			    FString::Printf(TEXT("上下の角: ピッチ %+.3f° → %+.3f°（差 %+.3f°・式 = カウント %.1f × 感度 × 上下の比 %.2f = %+.3f°）・速さ %.2f m/s"), AimA0, P->ViewPitch, P->ViewPitch - AimA0, AimInj, A.PitchK, Exp, P->SpeedMps()));
+			Next();
+		}
+		break;
+	case 5:   // 限り: 上へ大きく → 0.7 秒 → 下へ大きく → 0.7 秒
+		KB = true;
+		if (AimT <= 0.4f) { AimInject(EKeys::MouseY, 20000.0 * Dt, Dt); }
+		else if (AimT <= 1.1f) { AimA0 = P->ViewPitch; }
+		else if (AimT <= 1.5f) { AimInject(EKeys::MouseY, -40000.0 * Dt, Dt); }
+		else if (AimT >= 2.2f)
+		{
+			Row(FMath::Abs(AimA0 - A.PitchUpDeg) <= 0.3f && FMath::Abs(P->ViewPitch + A.PitchDownDeg) <= 0.3f,
+			    FString::Printf(TEXT("上下の限り: 上 %+.2f°（決まり %+.0f°）・下 %+.2f°（決まり −%.0f°）"), AimA0, A.PitchUpDeg, P->ViewPitch, A.PitchDownDeg));
+			Next();
+		}
+		break;
+	case 6:   // 中クリック → 1.0 秒で船首・基底へ
+		KB = true;
+		KMMB = (AimT <= 0.2f);
+		if (AimT >= 1.2f)
+		{
+			Row(FMath::Abs(Rel) <= 0.3f && FMath::Abs(P->AimPitchDeg) <= 0.01f && P->AimRecenters >= 1,
+			    FString::Printf(TEXT("中クリック: カメラ − 船首 %+.3f°・照準の上下 %+.3f°（どちらも 0 へ）・中クリックを数えた %d 回"), Rel, P->AimPitchDeg, P->AimRecenters));
+			Next();
+		}
+		break;
+	case 7:   // 保持だけ: 上下だけ動かす 0.2 秒 → 船首に付いたまま（中クリックの直後 = 付いている）
+		KB = true;
+		if (A.Mode != 2) { Next(); break; }
+		if (AimT <= 0.2f) { AimInject(EKeys::MouseY, 300.0 * Dt, Dt); }
+		else if (AimT >= 0.5f)
+		{
+			Row(P->bAimNoseLock && FMath::Abs(P->AimPitchDeg) > 0.5f,
+			    FString::Printf(TEXT("保持・上下だけ動かす: 船首に付く %d（1 が条件 = 上下の動きでは外れない）・照準の上下 %+.2f°（動いている事）"), P->bAimNoseLock ? 1 : 0, P->AimPitchDeg));
+			Next();
+		}
+		break;
+	case 8:   // 保持だけ: 小さく動かす（付き直す角の半分）→ 外れる → 止めて RelockIdleSec + 0.5 秒 → 付き直す
+		KB = true;
+		if (A.Mode != 2) { Next(); break; }
+		if (AimT <= 0.2f) { const double C = (0.5 * A.RelockDeg / FMath::Max(Sens, 1e-4f)) / 0.2 * Dt; AimInject(EKeys::MouseX, C, Dt); }
+		else if (AimT <= 0.3f) { AimA0 = P->bAimNoseLock ? 1.f : 0.f; }
+		else if (AimT >= 0.3f + A.RelockIdleSec + 0.5f)
+		{
+			Row(AimA0 < 0.5f && P->bAimNoseLock && FMath::Abs(Rel) <= A.RelockDeg,
+			    FString::Printf(TEXT("保持の付き直し: 動かした直後 = 船首に付く %d（0 が条件）→ 止めて %.1f 秒後 = %d（1 が条件）・角は持ったまま %+.2f°（跳ばない）"),
+			                    int32(AimA0), A.RelockIdleSec + 0.5f, P->bAimNoseLock ? 1 : 0, Rel));
+			Next();
+		}
+		break;
+	// ════ 🔴 C-4H 段 2（Ric 2026-11-17）: Shift = 自由アングル（進行方向を固定 + 全方向エイム）════
+	case 9:   // 準備 = 裏道の北向きへ置いて止める
+		if (AimSub == 0) { P->PlaceAt(Road, RoadYaw); AimSub = 1; AimWall0 = P->Move->WallHits; }
+		if (AimT < 0.6f) { KB = true; }
+		else { Next(); }
+		break;
+	case 10:  // 押している間（既定）: W で走り、Shift + D を押したまま、マウスで右へ 200°・上へ 20°
+	{
+		if (AimSub == 0) { AimSub = 1; P->FreeLookReturnSec = -1.f; }   // 前の段（実キーのリグ）の戻りの秒を読まない
+		KW = true;
+		const bool bHold = (AimT >= 1.0f && AimT < 2.1f);
+		KSh = bHold; KD = bHold;
+		if (bHold && AimSub == 1) { AimSub = 2; AimHull0b = Hull; }
+		if (AimT >= 1.2f && AimT < 1.6f)
+		{
+			const double CX = (200.0 / FSens) / 0.4 * Dt;
+			AimInject(EKeys::MouseX, CX, Dt); AimInj += CX;
+			const double CY = (20.0 / FMath::Max(FSens * FS.PitchK, 1e-4f)) / 0.4 * Dt;
+			AimInject(EKeys::MouseY, CY, Dt); AimInjY += CY;
+		}
+		if (AimT >= 2.1f)
+		{
+			const float dHull = FRotator::NormalizeAxis(Hull - AimHull0b);
+			const float ExpYaw = float(AimInj) * FSens;
+			const float YawErr = FRotator::NormalizeAxis(Rel - ExpYaw);
+			const float ExpPitch = FMath::Min(float(AimInjY) * FSens * FS.PitchK, FS.PitchUpDeg - P->BasePitch());
+			const float PitchErr = (P->ViewPitch - P->BasePitch()) - ExpPitch;
+			const bool bOn = (P->FreeLook == AXGearCCPawn::EFreeLook::On);
+			const float V = P->SpeedMps();
+			Row(bOn && P->Move->bHeadingLock && FMath::Abs(dHull) <= 0.5f && FMath::Abs(YawErr) <= 1.5f && FMath::Abs(PitchErr) <= 1.0f
+			        && V >= 0.8f * VMax && V <= 1.02f * VMax && Walls == 0,
+			    FString::Printf(TEXT("自由アングル（押している間・W + D + Shift・マウスで右へ %.0f°・上へ %.0f°）: 状態 %s・船体の向きの変化 %+.2f°（0.5° 以内 = 進行方向を固定・D も照準の舵も効かない）・カメラ − 船首 %+.1f°（式 %+.1f° = 真後ろを越えて回れる・ずれ %+.2f°）・上下 %+.1f°（式 %+.1f°）・速さ %.1f m/s（最高速 %.1f の 0.8〜1.02 倍 = 走りながら・Shift で加速しない）・壁 %d 回（0 が条件）"),
+			                    ExpYaw, ExpPitch, P->FreeLookStateName(), dHull, Rel, FRotator::NormalizeAxis(ExpYaw), YawErr, P->ViewPitch - P->BasePitch(), ExpPitch, V, VMax, Walls));
+			AimRetRel0 = Rel;
+			Next();
+			AimHull0b = Hull;
+		}
+		break;
+	}
+	case 11:  // 離す（なめらか = 既定）: カメラが戻り切るまでの秒 ＋ 🔴 舵はすぐ返る（離した直後 0.2 秒 A = 北向きの左 = 東へ）
+	{
+		KW = true;
+		KA = (AimT < 0.2f);
+		if (AimT < 0.25f && P->FreeLook == AXGearCCPawn::EFreeLook::Return)
+		{
+			AimRetDuring = true;
+			AimRetRate = FMath::Min(AimRetRate, P->Move->YawRateDeg);
+		}
+		if (AimSub == 0 && P->FreeLook == AXGearCCPawn::EFreeLook::Off) { AimSub = 1; }
+		if (AimT >= 1.5f)
+		{
+			const float Est = FreeLookReturnTau() * FMath::Loge(FMath::Max(FMath::Abs(AimRetRel0), 1.01f) / FreeLookDoneDeg);
+			const float Sec = P->FreeLookReturnSec;
+			Row(AimSub == 1 && Sec >= 0.5f * Est && Sec <= 1.5f * Est + 0.1f && FMath::Abs(Rel) <= 1.0f && AimRetDuring && AimRetRate <= -30.f && Walls == 0,
+			    FString::Printf(TEXT("離す（なめらか・既定）: カメラが船首へ戻り切るまで %.2f 秒（式 = 時定数 %.2f × ln(%.0f° ÷ %.0f°) = %.2f 秒・0.5〜1.5 倍 + 0.1）・戻った後 カメラ − 船首 %+.2f° ｜ 🔴 舵はすぐ返る: 離した直後 0.2 秒の A で 舵の利き %+.1f°/s（カメラが戻っている間 %d に −30 °/s より左 = カメラを待たない）・壁 %d 回"),
+			                    Sec, FreeLookReturnTau(), FMath::Abs(AimRetRel0), FreeLookDoneDeg, Est, Rel, AimRetRate, AimRetDuring ? 1 : 0, Walls));
+			Next();
+		}
+		break;
+	}
+	case 12:  // 切り替え式: B で止めてから、Shift を 0.1 秒だけ押す → 入ったまま → マウス 30° → もう 1 回押す → 戻る
+		KB = true;
+		if (AimSub == 0 && AimT >= 1.5f) { AimSub = 1; GXGearCCFreeLookToggle = 1; AimHull0b = Hull; }
+		KSh = (AimT >= 1.55f && AimT < 1.65f) || (AimT >= 2.6f && AimT < 2.7f);
+		if (AimT >= 1.8f && AimT < 2.1f) { const double CX = (30.0 / FSens) / 0.3 * Dt; AimInject(EKeys::MouseX, CX, Dt); }
+		if (AimSub == 1 && AimT >= 2.5f) { AimSub = 2; AimOn[0] = (P->FreeLook == AXGearCCPawn::EFreeLook::On); AimRel1 = Rel; AimRetHull = FRotator::NormalizeAxis(Hull - AimHull0b); }
+		if (AimT >= 3.8f)
+		{
+			Row(AimOn[0] && FMath::Abs(AimRel1 - 30.f) <= 1.5f && FMath::Abs(AimRetHull) <= 0.5f && P->FreeLook == AXGearCCPawn::EFreeLook::Off && P->SpeedMps() <= 0.3f,
+			    FString::Printf(TEXT("切り替え式（xgear.CCFreeLookToggle 1・B で止まって）: 1 回押して離した後も 入 = %d・マウス 30° → カメラ − 船首 %+.1f°・その間の船体の向きの変化 %+.2f°・もう 1 回押す → %s・速さ %.2f m/s"),
+			                    AimOn[0] ? 1 : 0, AimRel1, AimRetHull, P->FreeLookStateName(), P->SpeedMps()));
+			GXGearCCFreeLookToggle = -1;
+			Next();
+		}
+		break;
+	case 13:  // 離す（すぐ = xgear.CCFreeLookReturn 0）: 押している間に 90° → 離した直後に船首へ
+		KB = true;
+		if (AimSub == 0) { AimSub = 1; GXGearCCFreeLookReturn = 0; AimSnapT = -1.f; }
+		KSh = (AimT >= 0.2f && AimT < 1.0f);
+		if (AimT >= 0.4f && AimT < 0.7f) { const double CX = (90.0 / FSens) / 0.3 * Dt; AimInject(EKeys::MouseX, CX, Dt); }
+		if (AimSub == 1 && AimT >= 0.95f) { AimSub = 2; AimRel1 = Rel; }
+		if (AimSub == 2 && AimT >= 1.0f && AimSnapT < 0.f && FMath::Abs(Rel) <= 1.0f) { AimSnapT = AimT - 1.0f; }
+		if (AimT >= 1.5f)
+		{
+			Row(FMath::Abs(AimRel1 - 90.f) <= 2.f && AimSnapT >= 0.f && AimSnapT <= 0.05f && P->FreeLook == AXGearCCPawn::EFreeLook::Off,
+			    FString::Printf(TEXT("離す（すぐ = xgear.CCFreeLookReturn 0）: 離す前 カメラ − 船首 %+.1f° → 離してから 1° の内まで %.3f 秒（0.05 秒以内）・状態 %s"),
+			                    AimRel1, AimSnapT, P->FreeLookStateName()));
+			GXGearCCFreeLookReturn = -1;
+			Next();
+		}
+		break;
+	case 14:  // 離す（船体がその向きへ向き直る = xgear.CCFreeLookReturn 2）: 照準へ舵の組だけ
+		KB = true;
+		if (A.Mode != 3) { Next(); break; }
+		if (AimSub == 0) { AimSub = 1; GXGearCCFreeLookReturn = 2; }
+		KSh = (AimT >= 0.2f && AimT < 1.0f);
+		if (AimT >= 0.4f && AimT < 0.7f) { const double CX = (-60.0 / FSens) / 0.3 * Dt; AimInject(EKeys::MouseX, CX, Dt); }
+		if (AimSub == 1 && AimT >= 1.0f) { AimSub = 2; AimHull0b = Hull; }
+		if (AimT >= 2.4f)
+		{
+			const float dHull = FRotator::NormalizeAxis(Hull - AimHull0b);
+			Row(FMath::Abs(dHull + 60.f) <= 5.f && FMath::Abs(Rel) <= 3.f,
+			    FString::Printf(TEXT("離す（船体がその向きへ向き直る = xgear.CCFreeLookReturn 2・照準へ舵・B で止まって）: 自由アングルで左へ 60° → 離してから 1.4 秒で船体 %+.1f°（−60° ±5°）・カメラ − 船首 %+.1f°（3° 以内 = 視点はそのまま・船体が追い付く）"),
+			                    dHull, Rel));
+			GXGearCCFreeLookReturn = -1;
+			Next();
+		}
+		break;
+	case 15:  // 進行方向の固定が残らない: 切り替え式で入れたまま、置き直し・エイムの組の切り替え・リグ
+	{
+		KB = true;
+		if (AimSub == 0) { AimSub = 1; GXGearCCFreeLookToggle = 1; }
+		KSh = (AimT >= 0.2f && AimT < 0.3f) || (AimT >= 1.2f && AimT < 1.3f) || (AimT >= 2.4f && AimT < 2.5f);
+		const bool bClear = !P->IsFreeLookLocked() && !P->Move->bHeadingLock && !P->bFreeLookToggled;
+		if (AimSub == 1 && AimT >= 0.6f) { AimSub = 2; AimOn[0] = P->IsFreeLookLocked(); P->PlaceAt(P->MapXY(), P->MapYawDeg()); }
+		else if (AimSub == 2 && AimT >= 0.8f) { AimSub = 3; AimOff[0] = bClear; }
+		else if (AimSub == 3 && AimT >= 1.6f) { AimSub = 4; AimOn[1] = P->IsFreeLookLocked(); GXGearCCAim = 1; }
+		else if (AimSub == 4 && AimT >= 1.8f) { AimSub = 5; AimOff[1] = bClear; GXGearCCAim = AimSaved[3]; }
+		else if (AimSub == 5 && AimT >= 2.8f) { AimSub = 6; AimOn[2] = P->IsFreeLookLocked(); P->bRigDriven = true; }
+		else if (AimSub == 6 && AimT >= 2.9f) { AimSub = 7; AimOff[2] = bClear; P->bRigDriven = false; }
+		if (AimT >= 3.3f)
+		{
+			Row(AimOn[0] && AimOn[1] && AimOn[2] && AimOff[0] && AimOff[1] && AimOff[2],
+			    FString::Printf(TEXT("固定が残らない（切り替え式で入れたまま・B で止まって）: 置き直し（R と同じ道）→ 外れた %d・エイムの組の切り替え → %d・リグ（bRigDriven）→ %d（その前に入っていた %d / %d / %d）。シェルの画面（Esc）はリグから出せない = 同じ道（マウスを読まない間は止める）"),
+			                    AimOff[0] ? 1 : 0, AimOff[1] ? 1 : 0, AimOff[2] ? 1 : 0, AimOn[0] ? 1 : 0, AimOn[1] ? 1 : 0, AimOn[2] ? 1 : 0));
+			GXGearCCFreeLookToggle = -1;
+			Next();
+		}
+		break;
+	}
+	case 16:  // 照準へ舵の芯: 走りながらマウスで 30° 振る → 船体が向き直る秒・行き過ぎ（既定の挙動の組 → 挙動 3）。🔴 先に左（東 = 壁まで遠い側）へ振り、次に右で戻す
+	{
+		if (A.Mode != 3) { Next(); break; }
+		if (AimSub == 4)
+		{
+			// 止める → 次の挙動の組
+			KB = true;
+			if (AimT >= 1.5f)
+			{
+				if (AimFlickPass == 0) { AimFlickPass = 1; AimSub = 0; AimT = 0.f; }
+				else { GXGearCCHand = AimSaved[2]; AimFlickPass = 0; Next(); }
+			}
+			break;
+		}
+		if (AimSub == 0)
+		{
+			GXGearCCHand = (AimFlickPass == 1) ? 3 : AimSaved[2];   // 1 本目 = 既定（挙動 2）/ 2 本目 = 挙動 3（Ric が照準へ舵と乗った組）
+			P->PlaceAt(Road, RoadYaw);
+			AimWall0 = P->Move->WallHits;
+			AimSub = 1; AimT = 0.f;
+			break;
+		}
+		KW = true;
+		if (AimSub == 1)
+		{
+			if (AimT >= 1.3f)
+			{
+				AimSub = 2; AimT = 0.f;
+				AimFlickTarget = Hull - 30.f; AimFlickOver = 0.f; AimFlickSettle = -1.f; AimFlickV = P->SpeedMps();
+				AimFlickEst = FMath::Loge(30.f / 2.f) * A.SteerDeg / FMath::Max(P->Move->DesignYawRateDeg(AimFlickV), 1.f) + P->Move->RudderLagS;
+			}
+			break;
+		}
+		{
+			// 2 = 左へ 30°（北向きの左 = 東 = 壁まで遠い側）/ 3 = 右へ 30°（元の向きへ）
+			const float Sign = (AimSub == 2) ? -1.f : 1.f;
+			if (AimT < 0.05f) { const double CX = Sign * (30.0 / FMath::Max(Sens, 1e-4f)) / 0.05 * Dt; AimInject(EKeys::MouseX, CX, Dt); }
+			const float Err = FRotator::NormalizeAxis(AimFlickTarget - Hull);   // 振った向きに残っている角（行き過ぎると符号が変わる）
+			AimFlickOver = FMath::Max(AimFlickOver, -Err * Sign);
+			if (AimFlickSettle < 0.f && AimT >= 0.05f && FMath::Abs(Err) <= 2.f) { AimFlickSettle = AimT; }
+			if (AimT >= 1.0f)
+			{
+				Row(AimFlickSettle >= 0.f && AimFlickSettle <= 2.f * AimFlickEst && AimFlickOver <= 3.f && Walls == 0,
+				    FString::Printf(TEXT("照準へ舵の芯（挙動の組 %d「%s」・%s へ 30° 振る・速さ %.1f m/s）: 船体が向き直る（残り 2° の内）まで %.2f 秒（見積もり = ln(30÷2) × 舵いっぱいの角 %.0f° ÷ 舵の利き %.0f°/s + 舵の遅れ %.2f s = %.2f 秒・2 倍以内）・行き過ぎ %.2f°（3° 以内）・壁 %d 回（0 が条件）"),
+				                    HandIdx(), Hand().Name, AimSub == 2 ? TEXT("左") : TEXT("右"), AimFlickV, AimFlickSettle, A.SteerDeg,
+				                    P->Move->DesignYawRateDeg(AimFlickV), P->Move->RudderLagS, AimFlickEst, AimFlickOver, Walls));
+				if (AimSub == 2)
+				{
+					AimSub = 3; AimT = 0.f;
+					AimFlickTarget += 30.f; AimFlickOver = 0.f; AimFlickSettle = -1.f; AimFlickV = P->SpeedMps();
+					AimFlickEst = FMath::Loge(30.f / 2.f) * A.SteerDeg / FMath::Max(P->Move->DesignYawRateDeg(AimFlickV), 1.f) + P->Move->RudderLagS;
+				}
+				else { AimSub = 4; AimT = 0.f; }
+			}
+		}
+		break;
+	}
+	default:
+		GXGearCCFreeLookToggle = AimSaved[0]; GXGearCCFreeLookReturn = AimSaved[1]; GXGearCCHand = AimSaved[2]; GXGearCCAim = AimSaved[3];
+		GXGearCCFreeLookNums = AimSavedNums;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-AIM-RIG] 判定 %s エイム %d / %d 段 ｜ 組 %d「%s」%s"),
+		       AimNg == 0 ? TEXT("✅") : TEXT("🔴"), AimOk, AimOk + AimNg, AimIdx(), A.Name, AimNg == 0 ? TEXT("") : *(TEXT("｜ 🔴 ") + AimBad));
+		P->bRigDriven = true;
+		P->PlaceAt(S0.P, S0.YawDeg);
+		RigNext();
+		break;
+	}
+	Keys();   // 🔴 このフレームのキーの状態を 1 回だけ入れる
+}
+

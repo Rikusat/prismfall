@@ -341,6 +341,10 @@ float AXGearCCPawn::ViewYawRelDeg() const
 
 void AXGearCCPawn::ResetAim()
 {
+	if (FreeLook != EFreeLook::Off || bFreeLookToggled)
+	{
+		EndFreeLook(TEXT("置き直し・エイムの組の切り替え"));   // 🔴 C-4H 段 2: 進行方向の固定を残さない
+	}
 	AimYawOffDeg = 0.f;
 	AimPitchDeg = 0.f;
 	bAimNoseLock = true;
@@ -351,10 +355,47 @@ void AXGearCCPawn::ResetAim()
 void AXGearCCPawn::AimRecenter()
 {
 	// 中クリック: 照準を船首・基底のピッチへ。追従の時定数で戻る（置き直しと違い、滑って戻る）
+	if (FreeLook == EFreeLook::On)
+	{
+		// 🔴 C-4H 段 2: 自由アングルの間 = 視点を船首へ（自由アングルのまま = 進行方向の固定は続く）
+		FreeLookYawW = GetActorRotation().Yaw;
+		FreeLookPitch = 0.f;
+		++AimRecenters;
+		return;
+	}
 	AimYawOffDeg = 0.f;
 	AimPitchDeg = 0.f;
 	bAimNoseLock = true;
 	++AimRecenters;
+}
+
+void AXGearCCPawn::EndFreeLook(const TCHAR* Why)
+{
+	const bool bWas = (FreeLook != EFreeLook::Off) || bFreeLookToggled;
+	FreeLook = EFreeLook::Off;
+	bFreeLookWant = false;
+	bFreeLookToggled = false;
+	if (Move) { Move->bHeadingLock = false; }
+	AimYawOffDeg = 0.f;
+	AimPitchDeg = 0.f;
+	bAimNoseLock = true;
+	AimIdleT = 0.f;
+	bAimInit = false;    // カメラは次の TickAim で船首へ置き直す
+	if (bWas)
+	{
+		++FreeLookEnds;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] 自由アングルを止めた（%s）= 進行方向の固定を外し、照準とカメラを船首へ"), Why);
+	}
+}
+
+const TCHAR* AXGearCCPawn::FreeLookStateName() const
+{
+	switch (FreeLook)
+	{
+	case EFreeLook::On:     return TEXT("入（進行方向を固定）");
+	case EFreeLook::Return: return TEXT("戻り中（カメラだけ・舵は返した）");
+	default:                return TEXT("切");
+	}
 }
 
 void AXGearCCPawn::TickMouseCapture()
@@ -426,13 +467,14 @@ void AXGearCCPawn::TickAim(float Dt)
 			Cam->SetRelativeRotation(FRotator::ZeroRotator);
 			ResetAim();
 		}
+		if (FreeLook != EFreeLook::Off || bFreeLookToggled) { EndFreeLook(TEXT("エイムの組 0 = 無し")); }
 		ViewYawW = HullYaw; ViewPitch = BasePitchDeg;
 		return;
 	}
 	if (AimModeSeen != A.Mode)
 	{
 		AimModeSeen = A.Mode;
-		ResetAim();
+		ResetAim();   // 🔴 C-4H 段 2: 自由アングルも止める（ResetAim の中）
 	}
 	// ---- 入力（マウスの動いた量）。🔴 リグ・框の撮影（bRigDriven）・シェルの画面の間は読まず、照準は船首・基底のまま ----
 	float MX = 0.f, MY = 0.f;
@@ -453,6 +495,7 @@ void AXGearCCPawn::TickAim(float Dt)
 	else
 	{
 		AimYawOffDeg = 0.f; AimPitchDeg = 0.f; bAimNoseLock = true;
+		if (FreeLook != EFreeLook::Off || bFreeLookToggled) { EndFreeLook(bRigDriven ? TEXT("リグ（bRigDriven）") : TEXT("シェルの画面（Esc など）")); }
 	}
 	const bool bMoved = !FMath::IsNearlyZero(MX) || !FMath::IsNearlyZero(MY);
 	const float Sens = GM->AimSensDeg();
@@ -478,66 +521,144 @@ void AXGearCCPawn::TickAim(float Dt)
 	{
 		FollowYawW += FRotator::NormalizeAxis(HullYaw - FollowYawW) * FMath::Clamp(Dt * CamRotLagSpeed, 0.f, 1.f);
 	}
-	// ---- 左右 ----
-	float TargetYawW;
-	if (A.Mode == 2)
+	// ---- 🔴 C-4H 段 2: 自由アングル（Shift）の入り・離し ----
+	if (bRead)
 	{
-		// 保持: マウスを動かしたら、その向きを世界に対して保つ
-		if (!FMath::IsNearlyZero(MX) && bAimNoseLock)      // 🔴 外すのは左右の動きだけ（上下だけなら船首に付いたまま）
+		if (bFreeLookWant && FreeLook != EFreeLook::On)
 		{
-			bAimNoseLock = false;
-			AimWorldYaw = bAimInit ? ViewYawW : (HullYaw + AimYawOffDeg);   // いまのカメラの向きから始める（跳ばない）
+			const bool bAgain = (FreeLook == EFreeLook::Return);
+			FreeLook = EFreeLook::On;
+			FreeLookYawW = bAimInit ? ViewYawW : HullYaw;                                  // いまのカメラの向きから始める（跳ばない）
+			FreeLookPitch = (bAimInit ? ViewPitch : BasePitchDeg) - BasePitchDeg;
+			FreeLookHull0 = HullYaw;
+			FreeLookT = 0.f;
+			++FreeLookStarts;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] 自由アングル 入（%s・%s）｜ 進行方向を固定（船体の向き %.1f°）・カメラ − 船首 %+.1f° から ｜ 数 = %s（感度 %.4f °/カウント・追従 %.3f s・左右 ±%.0f°）"),
+			       GM->FreeLookToggle() == 1 ? TEXT("切り替え") : TEXT("押している間"), bAgain ? TEXT("戻りの途中から") : TEXT("新しく"), MapYawDeg(),
+			       FRotator::NormalizeAxis(FreeLookYawW - HullYaw), GM->FreeLookNums() == 1 ? TEXT("今のエイムの組と同じ") : TEXT("保持の組（エイム 2）"),
+			       GM->FreeLookSens(), GM->FreeLookTau(), GM->FreeLookYawLimit());
 		}
-		if (!bAimNoseLock)
+		else if (!bFreeLookWant && FreeLook == EFreeLook::On)
 		{
+			const int32 Ret = GM->FreeLookReturn();
+			const float OnSec = FreeLookT;
+			const float RelAtRelease = FRotator::NormalizeAxis(ViewYawW - HullYaw);
+			const float PitchAtRelease = FreeLookPitch;
+			if (Ret == 2)
+			{
+				// 船体がその向きへ向き直る: 照準を自由アングルの向きに置く（照準へ舵 = 船体がそこへ切る・ほかの組 = 視点がそのまま残る）
+				const float Off = FMath::Clamp(FRotator::NormalizeAxis(FreeLookYawW - HullYaw), -A.YawLimitDeg, A.YawLimitDeg);
+				AimYawOffDeg = Off;
+				AimWorldYaw = HullYaw + Off;
+				AimPitchDeg = FMath::Clamp(FreeLookPitch, -A.PitchDownDeg - BasePitchDeg, A.PitchUpDeg - BasePitchDeg);
+				bAimNoseLock = false;
+				AimIdleT = 0.f;
+				FreeLook = EFreeLook::Off;
+				FreeLookReturnSec = 0.f;
+				++FreeLookEnds;
+			}
+			else
+			{
+				AimYawOffDeg = 0.f; AimPitchDeg = 0.f; bAimNoseLock = true; AimIdleT = 0.f;   // 照準 = 船首へ
+				if (Ret == 0)
+				{
+					bAimInit = false;              // すぐ = カメラも次で船首へ
+					FreeLook = EFreeLook::Off;
+					FreeLookReturnSec = 0.f;
+					++FreeLookEnds;
+				}
+				else
+				{
+					FreeLook = EFreeLook::Return;  // なめらか = カメラだけが時定数で戻る。🔴 舵は離した時に返す（戻り切るまで待たせると、振り向いた後 最大 0.6 秒 A / D が効かない）
+					FreeLookT = 0.f;
+				}
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] 自由アングル 離した（戻り = %s）｜ 離したとき カメラ − 船首 %+.1f°・上下 %+.1f° ｜ 入っていた %.2f 秒・その間の船体の向きの変化 %+.2f°"),
+			       AXGearCCGameMode::FreeLookReturnName(Ret), RelAtRelease, PitchAtRelease, OnSec, FRotator::NormalizeAxis(HullYaw - FreeLookHull0));
+		}
+	}
+	// ---- 左右・上下の目標 ----
+	float TargetYawW, TargetPitch, TauUse;
+	if (FreeLook == EFreeLook::On)
+	{
+		// 🔴 自由アングル = 保持の組の「エイム自由」をそのまま: 視点は世界に対して持つ・マウスで動かす・船体とは独立（Ric 2026-11-17）
+		const FAimSet& FS = GM->FreeLookSet();
+		const float FSens = GM->FreeLookSens();
+		FreeLookYawW += MX * FSens;
+		const float Lim = GM->FreeLookYawLimit();
+		if (Lim < 179.9f)
+		{
+			float Off = FRotator::NormalizeAxis(FreeLookYawW - HullYaw);
+			if (FMath::Abs(Off) > Lim) { Off = FMath::Clamp(Off, -Lim, Lim); FreeLookYawW = HullYaw + Off; }
+		}
+		FreeLookPitch = FMath::Clamp(FreeLookPitch + MY * FSens * FS.PitchK, -FS.PitchDownDeg - BasePitchDeg, FS.PitchUpDeg - BasePitchDeg);
+		TargetYawW = FreeLookYawW;
+		TargetPitch = BasePitchDeg + FreeLookPitch;
+		TauUse = GM->FreeLookTau();
+		FreeLookT += Dt;
+	}
+	else
+	{
+		// ---- 左右（切 と 戻り中 = 前と同じ作り）----
+		if (A.Mode == 2)
+		{
+			// 保持: マウスを動かしたら、その向きを世界に対して保つ
+			if (!FMath::IsNearlyZero(MX) && bAimNoseLock)      // 🔴 外すのは左右の動きだけ（上下だけなら船首に付いたまま）
+			{
+				bAimNoseLock = false;
+				AimWorldYaw = bAimInit ? ViewYawW : (HullYaw + AimYawOffDeg);   // いまのカメラの向きから始める（跳ばない）
+			}
+			if (!bAimNoseLock)
+			{
+				AimWorldYaw += MX * Sens;
+				float Off = FRotator::NormalizeAxis(AimWorldYaw - HullYaw);
+				if (FMath::Abs(Off) > A.YawLimitDeg)
+				{
+					Off = FMath::Clamp(Off, -A.YawLimitDeg, A.YawLimitDeg);   // 限りに当たった = 船体が照準を引きずる
+					AimWorldYaw = HullYaw + Off;
+				}
+				AimYawOffDeg = Off;
+				// 照準が船首の近くにあり、マウスも船体の向きも RelockIdleSec 止まっている = 船首に付き直す（角はそのまま持つ = 視点は跳ばない・滑らない）
+				if (FMath::Abs(Off) <= A.RelockDeg && AimIdleT >= A.RelockIdleSec)
+				{
+					bAimNoseLock = true;
+				}
+				TargetYawW = AimWorldYaw;
+			}
+			else
+			{
+				TargetYawW = FollowYawW + AimYawOffDeg;
+			}
+		}
+		else if (A.Mode == 3)
+		{
+			// 照準へ舵: 照準の向きは世界に対して持つ（船体がそこへ舵を切る = PollInput）。A / D を押している間は照準が船体と一緒に回る
+			if (!bAimInit) { AimWorldYaw = HullYaw; }
+			if (bRead && !FMath::IsNearlyZero(KeySteerIn)) { AimWorldYaw += FRotator::NormalizeAxis(HullYaw - PrevHullYaw); }
+			if (bAimNoseLock) { AimWorldYaw = HullYaw; bAimNoseLock = false; }   // 中クリック・置き直し・自由アングルを離した = 船首へ
 			AimWorldYaw += MX * Sens;
 			float Off = FRotator::NormalizeAxis(AimWorldYaw - HullYaw);
 			if (FMath::Abs(Off) > A.YawLimitDeg)
 			{
-				Off = FMath::Clamp(Off, -A.YawLimitDeg, A.YawLimitDeg);   // 限りに当たった = 船体が照準を引きずる
+				Off = FMath::Clamp(Off, -A.YawLimitDeg, A.YawLimitDeg);
 				AimWorldYaw = HullYaw + Off;
 			}
 			AimYawOffDeg = Off;
-			// 照準が船首の近くにあり、マウスも船体の向きも RelockIdleSec 止まっている = 船首に付き直す（角はそのまま持つ = 視点は跳ばない・滑らない）
-			if (FMath::Abs(Off) <= A.RelockDeg && AimIdleT >= A.RelockIdleSec)
-			{
-				bAimNoseLock = true;
-			}
 			TargetYawW = AimWorldYaw;
 		}
 		else
 		{
+			// 船首基準（1）: 角は船体に対して持つ
+			AimYawOffDeg = FMath::Clamp(AimYawOffDeg + MX * Sens, -A.YawLimitDeg, A.YawLimitDeg);
 			TargetYawW = FollowYawW + AimYawOffDeg;
 		}
-	}
-	else if (A.Mode == 3)
-	{
-		// 照準へ舵: 照準の向きは世界に対して持つ（船体がそこへ舵を切る = PollInput）。A / D を押している間は照準が船体と一緒に回る
-		if (!bAimInit) { AimWorldYaw = HullYaw; }
-		if (bRead && !FMath::IsNearlyZero(KeySteerIn)) { AimWorldYaw += FRotator::NormalizeAxis(HullYaw - PrevHullYaw); }
-		if (bAimNoseLock) { AimWorldYaw = HullYaw; bAimNoseLock = false; }   // 中クリック・置き直し = 船首へ
-		AimWorldYaw += MX * Sens;
-		float Off = FRotator::NormalizeAxis(AimWorldYaw - HullYaw);
-		if (FMath::Abs(Off) > A.YawLimitDeg)
-		{
-			Off = FMath::Clamp(Off, -A.YawLimitDeg, A.YawLimitDeg);
-			AimWorldYaw = HullYaw + Off;
-		}
-		AimYawOffDeg = Off;
-		TargetYawW = AimWorldYaw;
-	}
-	else
-	{
-		// 船首基準（1）: 角は船体に対して持つ
-		AimYawOffDeg = FMath::Clamp(AimYawOffDeg + MX * Sens, -A.YawLimitDeg, A.YawLimitDeg);
-		TargetYawW = FollowYawW + AimYawOffDeg;
+		// ---- 上下（世界のピッチ = 基底 + 照準）----
+		AimPitchDeg = FMath::Clamp(AimPitchDeg + MY * Sens * A.PitchK, -A.PitchDownDeg - BasePitchDeg, A.PitchUpDeg - BasePitchDeg);
+		TargetPitch = BasePitchDeg + AimPitchDeg;
+		TauUse = (FreeLook == EFreeLook::Return) ? GM->FreeLookReturnTau() : GM->AimTauSec();
 	}
 	PrevHullYaw = HullYaw;
-	// ---- 上下（世界のピッチ = 基底 + 照準）----
-	AimPitchDeg = FMath::Clamp(AimPitchDeg + MY * Sens * A.PitchK, -A.PitchDownDeg - BasePitchDeg, A.PitchUpDeg - BasePitchDeg);
-	const float TargetPitch = BasePitchDeg + AimPitchDeg;
-	// ---- 追従（時定数 FollowTau・0 = 遅れなし）----
-	const float Tau = GM->AimTauSec();
+	// ---- 追従（時定数・0 = 遅れなし）----
 	if (!bAimInit || LagHoldFrames > 0)
 	{
 		ViewYawW = TargetYawW; ViewPitch = TargetPitch;
@@ -545,10 +666,23 @@ void AXGearCCPawn::TickAim(float Dt)
 	}
 	else
 	{
-		const float K = (Tau > 1e-4f) ? (1.f - FMath::Exp(-Dt / Tau)) : 1.f;
+		const float K = (TauUse > 1e-4f) ? (1.f - FMath::Exp(-Dt / TauUse)) : 1.f;
 		ViewYawW += FRotator::NormalizeAxis(TargetYawW - ViewYawW) * K;
 		ViewPitch += (TargetPitch - ViewPitch) * K;
 	}
+	// ---- 🔴 戻り切った = 進行方向の固定を外す（戻りの間のマウスは照準へ足してある = 画面の中心が照準のまま）----
+	if (FreeLook == EFreeLook::Return)
+	{
+		FreeLookT += Dt;
+		if (FMath::Abs(FRotator::NormalizeAxis(TargetYawW - ViewYawW)) < FreeLookDoneDeg && FMath::Abs(TargetPitch - ViewPitch) < FreeLookDoneDeg)
+		{
+			FreeLook = EFreeLook::Off;
+			FreeLookReturnSec = FreeLookT;
+			++FreeLookEnds;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] 自由アングル 戻り切った（%.2f 秒・時定数 %.2f s）= カメラが船首へ戻った（舵は離した時に返してある）"), FreeLookT, GM->FreeLookReturnTau());
+		}
+	}
+	if (Move) { Move->bHeadingLock = (FreeLook == EFreeLook::On) || bFreeLookWant; }
 	// ---- カメラへ: アーム（カメラの位置）は AimArmPitchMaxDeg までしか上を向かない。それより上はカメラだけが見上げる ----
 	const float ArmPitch = FMath::Min(ViewPitch, FMath::Max(AimArmPitchMaxDeg, BasePitchDeg));
 	Arm->bEnableCameraRotationLag = false;      // 向きの遅れはここで持つ（アームの遅れと二重にしない）
@@ -562,9 +696,10 @@ void AXGearCCPawn::TickAim(float Dt)
 		AimLogT = 1.f;
 		UE_LOG(LogTemp, Log,
 		       TEXT("[CC-AIM] t=%.1f 組 %s ｜ 読む=%d（リグ %d・シェルで止まる %d）｜ 照準 左右 %+.2f° 上下 %+.2f°（船首に付く %d）｜ カメラ − 船首 %+.2f°・ピッチ %+.2f°（基底 %+.1f°）")
-		       TEXT(" ｜ マウスの入力 累計 x %.1f y %.1f カウント（%d フレーム）｜ 感度 %.3f °/カウント・追従 %.3f s ｜ 中クリック %d 回 ｜ マウスの捕まえ %d"),
+		       TEXT(" ｜ マウスの入力 累計 x %.1f y %.1f カウント（%d フレーム）｜ 感度 %.3f °/カウント・追従 %.3f s ｜ 中クリック %d 回 ｜ マウスの捕まえ %d ｜ 自由アングル %s（入 %d 回・直近の戻り %.2f 秒）"),
 		       GetWorld()->GetTimeSeconds(), A.Name, bRead ? 1 : 0, bRigDriven ? 1 : 0, IsFrozenByShell() ? 1 : 0, AimYawOffDeg, AimPitchDeg, bAimNoseLock ? 1 : 0,
-		       ViewYawRelDeg(), ViewPitch, BasePitchDeg, AimInX, AimInY, AimInFrames, Sens, Tau, AimRecenters, MouseCapState);
+		       ViewYawRelDeg(), ViewPitch, BasePitchDeg, AimInX, AimInY, AimInFrames, Sens, TauUse, AimRecenters, MouseCapState,
+		       FreeLookStateName(), FreeLookStarts, FreeLookReturnSec);
 	}
 }
 
@@ -746,20 +881,51 @@ void AXGearCCPawn::PollInput(float Dt)
 	}
 	float T = (PC->IsInputKeyDown(EKeys::W) ? 1.f : 0.f) + (PC->IsInputKeyDown(EKeys::S) ? -1.f : 0.f);
 	float St = (PC->IsInputKeyDown(EKeys::D) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::A) ? 1.f : 0.f);
-	const bool bBr = PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::SpaceBar);
+	// 🔴 C-4H 段 2（Ric 2026-11-17）: ブレーキ = B（前 = Alt・Space）/ ブースト = Space（前 = Shift）/ Shift = 自由アングル。
+	//    CORE CONQUEST の入力だけ（PRISMFALL の入力は別のクラス = 変えていない）
+	const bool bBr = PC->IsInputKeyDown(EKeys::B);
 	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
 	if (FMath::IsNearlyZero(T) && !bBr && AXGearCCGameMode::IdleFwdOn())
 	{
 		T = GM ? GM->Hand().IdleFwdK : IdleFwdK;   // アイドリング前進（操縦されている機体だけ）。🔴 C-4H: 割合は挙動の組から
 	}
-	// 🔴 C-4H: Shift = ブースト（CORE CONQUEST の入力だけ。PRISMFALL の入力は別のクラス = 変えていない）
-	const bool bBoostKey = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
-	KeySteerIn = St;
-	// エイムの組「照準へ舵」: 船体が照準の向きへ舵を切る（A / D はその上乗せ）
-	if (GM && GM->Aim().Mode == 3 && GM->Aim().SteerDeg > 0.f)
+	const bool bBoostKey = PC->IsInputKeyDown(EKeys::SpaceBar);
+	const bool bShift = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
+	if (GM && GM->Aim().Mode != 0)
 	{
-		St = FMath::Clamp(St + AimYawOffDeg / GM->Aim().SteerDeg, -1.f, 1.f);
+		if (GM->FreeLookToggle() == 1)
+		{
+			if (bShift && !bShiftPrev) { bFreeLookToggled = !bFreeLookToggled; }   // 押すたびに入れ替わる
+			bFreeLookWant = bFreeLookToggled;
+		}
+		else
+		{
+			bFreeLookToggled = false;
+			bFreeLookWant = bShift;                                                  // 押している間だけ
+		}
 	}
+	else
+	{
+		bFreeLookWant = false;
+		bFreeLookToggled = false;
+	}
+	bShiftPrev = bShift;
+	const bool bLock = bFreeLookWant || IsFreeLookLocked();
+	if (bLock)
+	{
+		St = 0.f;            // 🔴 進行方向を固定 = A / D も照準の舵も効かない（押している間だけ。離したらすぐ舵が効く）
+		KeySteerIn = 0.f;
+	}
+	else
+	{
+		KeySteerIn = St;
+		// エイムの組「照準へ舵」: 船体が照準の向きへ舵を切る（A / D はその上乗せ）
+		if (GM && GM->Aim().Mode == 3 && GM->Aim().SteerDeg > 0.f)
+		{
+			St = FMath::Clamp(St + AimYawOffDeg / GM->Aim().SteerDeg, -1.f, 1.f);
+		}
+	}
+	if (Move) { Move->bHeadingLock = bLock; }
 	SetDrive(T, St, bBr, bBoostKey);
 }
 
@@ -797,6 +963,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	if (IsFrozenByShell())
 	{
 		SetDrive(0.f, 0.f, true);
+		if (FreeLook != EFreeLook::Off || bFreeLookToggled) { EndFreeLook(TEXT("シェルの画面（Esc など）")); }
 	}
 	else if (!bRigDriven)
 	{
@@ -812,6 +979,10 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	if (bMe)
 	{
 		TickMouseCapture();
+	}
+	else if (Move)
+	{
+		Move->bHeadingLock = false;   // 🔴 C-4H 段 2: 自由アングルは操縦している機体だけ
 	}
 	// 🔴 C-2N-B: 胴体の見た目だけを足元の床の面に沿って傾ける（当たりの箱とカメラは傾けない）。0.12 秒ほどで追い付く
 	if (TiltRoot && Move)

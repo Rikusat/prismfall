@@ -71,9 +71,13 @@ void AXGearCCHUD::DrawHUD()
 		                    GM->Aim().Name, GM->AimSensDeg(), GM->AimSensStep(), GM->AimTauSec(), Me->AimYawOffDeg, Me->AimPitchDeg,
 		                    (GM->Aim().Mode == 2) ? (Me->bAimNoseLock ? TEXT("（船首に付いている）") : TEXT("（向きを保っている）")) : TEXT("")), Txt);
 	}
-	Put(TEXT("W / S 前後 ・ A / D 舵 ・ Shift ブースト ・ Alt か Space ブレーキ ・ マウス 照準 ・ 中クリック 照準を船首へ ・ Esc ステージ選択へ"), Dim);
+	// 🔴 C-4H 段 2: 自由アングル（Shift）の設定と状態
+	Put(FString::Printf(TEXT("自由アングル（Shift）: %s ・ 離したとき %s ・ 数 = %s（感度 %.3f °/カウント）｜ いま %s"),
+	                    GM->FreeLookToggle() == 1 ? TEXT("切り替え") : TEXT("押している間"), AXGearCCGameMode::FreeLookReturnName(GM->FreeLookReturn()),
+	                    GM->FreeLookNums() == 1 ? TEXT("照準と同じ") : TEXT("保持の組"), GM->FreeLookSens(), Me->FreeLookStateName()), Txt);
+	Put(TEXT("W / S 前後 ・ A / D 舵 ・ Space ブースト ・ B ブレーキ ・ Shift 自由アングル（進行方向を固定）・ マウス 照準 ・ 中クリック 照準を船首へ ・ Esc ステージ選択へ"), Dim);
 	Put(TEXT("1 2 3 青の候補 ・ 4 役割 ・ 5 色見本（出撃点へ戻り、前に並ぶ） ・ 6 コアの灯 ・ R 出撃点へ"), Dim);
-	Put(TEXT("7 乗り比べの組（挙動 + エイム） ・ 8 挙動の組だけ ・ 9 エイムの組だけ ・ 0 エイムの感度の段"), Dim);
+	Put(TEXT("7 採用の組 ↔ 前 ・ 8 挙動 2 ↔ 3 ・ 9 エイムの組 ・ 0 感度の段 ・ T 自由アングルの方式 ・ Y 離したときの戻り方 ・ U 自由アングルの数"), Dim);
 	if (XGearCCExt::NumBridges() > 0 || XGearCCExt::NumPlaceholders() > 0)
 	{
 		// 🔴 C-2P: 増築の確認（可動橋の姿・仮の形の数）
@@ -98,6 +102,17 @@ void AXGearCCHUD::DrawHUD()
 		const float D4[4][4] = { { -G - L, 0.f, -G, 0.f }, { G, 0.f, G + L, 0.f }, { 0.f, -G - L, 0.f, -G }, { 0.f, G, 0.f, G + L } };
 		for (int32 i = 0; i < 4; ++i) { Seg(Cx + D4[i][0], Cy + D4[i][1], Cx + D4[i][2], Cy + D4[i][3], Sh, Th + 2.f); }
 		for (int32 i = 0; i < 4; ++i) { Seg(Cx + D4[i][0], Cy + D4[i][1], Cx + D4[i][2], Cy + D4[i][3], Ret, Th); }
+		// 🔴 C-4H 段 2: 自由アングルの間 = 照準の下に「進行方向を固定」の札（製品の表示・入っている間だけ）
+		if (Me->IsFreeLookLocked())
+		{
+			const FString Lab = TEXT("自由アングル ・ 進行方向を固定");   // 🔴 段 2 p23: 固定は押している間だけ = 札も入っている間だけ
+			float TW = 0.f, TH = 0.f;
+			Canvas->TextSize(F, Lab, TW, TH, Sc, Sc);
+			FCanvasTextItem T(FVector2D(Cx - 0.5f * TW, Cy + H * 0.035f), FText::FromString(Lab), F, Ret);
+			T.Scale = FVector2D(Sc, Sc);
+			T.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.85f));
+			Canvas->DrawItem(T);
+		}
 		// 船首の印: 船首の 60m 先の点を画面へ写す（照準と船首がずれているとき、船体がどちらを向いているかが読める）。画面の外 = 端に寄せる
 		if (APlayerController* PC = GetOwningPlayerController())
 		{

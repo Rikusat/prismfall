@@ -149,7 +149,7 @@ namespace XGearCC
 		//  名前                     最高速 加速 ブレーキ 惰行 戻り  後退   アイドル ｜ ω0    VRef  StopK KV    遅れ   グリップ ブレーキ旋回 ｜ ブースト: 速さ 加速 舵   秒    回復  待ち  点火
 		{ TEXT("0 前（C-4H の前）"),  VMax100, Acc100, BrakeAcc, CoastAcc, BrakeAcc, RevRatio, IdleFwdK,   Omega0Deg100, RudderVRef, 0.00f, RudderKV, RudderLagSec, GripPerSec, 1.00f,   1.00f, 1.0f, 1.00f, 0.0f, 1.f, 0.0f, 1.00f },   // 🔴 上の表の定数そのもの（書き写さない）
 		{ TEXT("1 おだやか"),         12.0f,  8.f, 12.f, 3.0f,  5.f, 0.35f, 0.46f,  135.f, 3.0f, 0.25f, 0.40f, 0.14f,  7.f, 1.00f,   1.30f, 1.6f, 0.85f, 2.5f, 7.f, 1.0f, 0.25f },
-		{ TEXT("2 機敏（推し）"),     13.5f, 10.f, 14.f, 3.5f,  5.f, 0.35f, 0.41f,  170.f, 3.0f, 0.45f, 0.35f, 0.10f, 10.f, 1.25f,   1.40f, 1.6f, 0.82f, 2.5f, 6.f, 0.8f, 0.25f },
+		{ TEXT("2 機敏（採用）"),     13.5f, 10.f, 14.f, 3.5f,  5.f, 0.35f, 0.41f,  170.f, 3.0f, 0.45f, 0.35f, 0.10f, 10.f, 1.25f,   1.40f, 1.6f, 0.82f, 2.5f, 6.f, 0.8f, 0.25f },
 		{ TEXT("3 鋭い"),             15.0f, 12.f, 16.f, 4.0f,  6.f, 0.35f, 0.37f,  205.f, 2.5f, 0.70f, 0.30f, 0.08f, 16.f, 1.50f,   1.45f, 1.6f, 0.87f, 3.0f, 5.f, 0.6f, 0.25f },
 	};
 	inline int32 HandSetCount() { return UE_ARRAY_COUNT(HandSets); }
@@ -190,15 +190,26 @@ namespace XGearCC
 		//  名前                         Mode 感度   上下  追従   左右の限り 上   下    付き直す角 止まる秒 舵いっぱいの角
 		{ TEXT("0 無し（C-4H の前）"),     0, 0.00f, 0.0f, 0.00f,   0.f,  0.f,  0.f, 0.f, 0.0f,  0.f },
 		{ TEXT("1 船首基準・ゆっくり"),    1, 0.045f, 0.7f, 0.08f, 150.f, 50.f, 45.f, 0.f, 0.0f,  0.f },
-		{ TEXT("2 保持（推し）"),          2, 0.060f, 0.7f, 0.04f, 150.f, 50.f, 45.f, 6.f, 0.6f,  0.f },
-		{ TEXT("3 照準へ舵・速い"),        3, 0.080f, 0.7f, 0.00f, 150.f, 50.f, 45.f, 0.f, 0.0f, 30.f },
+		{ TEXT("2 保持（= 自由アングルの数）"), 2, 0.060f, 0.7f, 0.04f, 150.f, 50.f, 45.f, 6.f, 0.6f,  0.f },
+		{ TEXT("3 照準へ舵（採用）"),      3, 0.100f, 0.7f, 0.00f, 150.f, 50.f, 45.f, 0.f, 0.0f, 30.f },   // 🔴 C-4H 段 2: 感度 0.080 → 0.100 = Ric が乗った値（段 3 × 0.080 を 274 秒）= 既定の段 2（× 1.0）で再現する
 	};
 	inline int32 AimSetCount() { return UE_ARRAY_COUNT(AimSets); }
-	constexpr int32 AimDefault = 2;
+	constexpr int32 AimDefault = 3;           // 🔴 C-4H 段 2（Ric 2026-11-17）: 照準へ舵を採用
 	inline const float AimSensSteps[] = { 0.6f, 0.8f, 1.0f, 1.25f, 1.6f };   // 感度の段（確認部屋のキー 0）。組の SensDeg × これ
 	constexpr int32 AimSensStepDefault = 2;
 	constexpr float AimRelockCalmDps = 10.f;   // 保持: 付き直すのは船体の舵の利きがこれ未満の間だけ（船首が照準を横切っただけでは付き直さない）
-	constexpr float AimArmPitchMaxDeg = 2.f;   // アーム（カメラの位置）が上を向く限り。これより上はカメラだけが見上げる（アームが床へ潜らない）
+	constexpr float AimArmPitchMaxDeg = 2.f;
+	// ---- 🔴 C-4H 段 2（Ric 2026-11-17・docs/78 §5d）: Shift = 自由アングル（進行方向を固定 + 全方向エイム）----
+	//   視点の作り = エイムの組 2（保持）の「エイム自由」をそのまま写す（Ric「キー 7 で回る組にある WASD で移動・エイム自由の、エイム自由の挙動をそのまま」）。
+	//   数（感度・追従・上下の比と限り）の既定 = 組 2 の数（Ric が保持で乗った値 = 0.060 を 188 秒）。照準へ舵と同じ数にする案 = xgear.CCFreeLookNums 1（キー U）。
+	//   左右の範囲 = 全方向（Ric「全方向エイム」= 180 = 真後ろまで）。🔴 組 2 そのまま（±150°）は xgear.CCFreeLookYaw 150 = [F]
+	constexpr int32 FreeLookAimSet        = 2;      // 自由アングルの数の元 = エイムの組 2（保持）
+	constexpr int32 FreeLookToggleDefault = 0;      // 0 = 押している間（推し）/ 1 = 切り替え。xgear.CCFreeLookToggle・キー T
+	constexpr int32 FreeLookReturnDefault = 1;      // 0 = すぐ / 1 = なめらか（推し）/ 2 = 船体がその向きへ向き直る。xgear.CCFreeLookReturn・キー Y
+	constexpr float FreeLookReturnTauSec  = 0.12f;  // なめらか = カメラが船首へ戻る時定数 s（180° を 0.6 秒で 1° の内）。xgear.CCFreeLookTau
+	constexpr float FreeLookDoneDeg       = 1.0f;   // 戻り切った = カメラと照準の差がこれ未満（ここで進行方向の固定を外す = 戻りの間は舵を渡さない）
+	constexpr float FreeLookYawLimitDeg   = 180.f;  // 左右の範囲（船首から）。180 = 全方向
+	constexpr int32 FreeLookNumsDefault   = 0;      // 0 = 保持の組の数そのまま / 1 = 今のエイムの組と同じ数。xgear.CCFreeLookNums・キー U   // アーム（カメラの位置）が上を向く限り。これより上はカメラだけが見上げる（アームが床へ潜らない）
 
 	// ---- 計測リグ ----
 	constexpr float RigLookaheadM = 9.f;      // 経路を追うときに狙う先の距離

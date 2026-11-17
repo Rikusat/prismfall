@@ -380,7 +380,14 @@ void UXGearCCMovement::StepOnce(float Dt)
 	// ---- 舵 ----
 	const float WFull = DesignYawRateDeg(VF, bBrake);
 	const float WCmd = FMath::Clamp(Steer, -1.f, 1.f) * WFull * ((VF >= (bLegacy ? 0.f : -0.2f)) ? 1.f : -1.f);
-	YawRateDeg += (WCmd - YawRateDeg) * (1.f - FMath::Exp(-Dt / Lag()));
+	if (bHeadingLock)
+	{
+		YawRateDeg = 0.f;   // 🔴 C-4H 段 2: 自由アングル = 進行方向を固定（押した瞬間に回っていた分も止める = 舵の遅れのぶん回り続けない）。壁の応答（縁で機首を寄せる）は物理なので残す
+	}
+	else
+	{
+		YawRateDeg += (WCmd - YawRateDeg) * (1.f - FMath::Exp(-Dt / Lag()));
+	}
 	const FRotator NewRot(0.f, Rot.Yaw + YawRateDeg * Dt, 0.f);
 
 	// 速度は世界の中のベクトルとして持つ（向きが先に回る → 次のフレームで横の成分が出る = 横すべり）
