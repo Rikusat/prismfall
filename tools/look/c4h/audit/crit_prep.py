@@ -36,8 +36,8 @@ SFX = {("後", "up"): "A", ("前", "up"): "B1", ("後", "down"): "B2", ("前", "
 STATE_JA = {"up": "立った姿", "down": "倒れた姿", "mid": "倒れる途中"}
 # 監査の框 = (名前, 南東の框, 北東の框, 状態, 説明)。🔴 位置は frames.txt（撮るランの CCFrameExtra）と一致させる
 FRAMES = [
-    ("01_side_up", "a_side", "a_sideR", "up", "遠く: 外環の側の上空から橋の全体"),
-    ("02_side_mid", "a_side", "a_sideR", "mid", "遠く: 外環の側の上空から橋の全体"),
+    ("01_side_up", "a_up", "a_upR", "up", "遠く: 外環の側の上空から仰いで、立った葉と軸の塔"),
+    ("02_side_mid", "a_up", "a_upR", "mid", "遠く: 外環の側の上空から仰いで、倒れる途中の葉と軸の塔"),
     ("03_side_down", "a_side", "a_sideR", "down", "遠く: 外環の側の上空から橋の全体"),
     ("04_high_down", "xbrE", "xbrER", "down", "遠く: 外の上空 120m から橋と中央の結晶"),
     ("05_root_up", "p_br_root", "p_br_rootR", "up", "近く（機体の目の高さ）: 台の上・軸の塔のあいだから中央を見る"),
