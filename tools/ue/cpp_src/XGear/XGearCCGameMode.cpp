@@ -1170,8 +1170,9 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				{
 					FVector2D Px;
 					const bool bOn = PC->ProjectWorldLocationToScreen(ColorPts[i], Px);
-					UE_LOG(LogTemp, Warning, TEXT("[CC-COLOR] 窓 name=%s px=%.1f,%.1f view=%dx%d on=%d rgb=%.3f,%.3f,%.3f"),
-					       *ColorNames[i], Px.X, Px.Y, VX, VY, bOn ? 1 : 0, ColorCols[i].R, ColorCols[i].G, ColorCols[i].B);
+					UE_LOG(LogTemp, Warning, TEXT("[CC-COLOR] 窓 name=%s px=%.1f,%.1f view=%dx%d on=%d rgb=%.3f,%.3f,%.3f w=%.2f,%.2f,%.2f"),
+					       *ColorNames[i], Px.X, Px.Y, VX, VY, bOn ? 1 : 0, ColorCols[i].R, ColorCols[i].G, ColorCols[i].B,
+					       ColorPts[i].X / M2Cm, -ColorPts[i].Y / M2Cm, ColorPts[i].Z / M2Cm);
 				}
 				// 🔴 C-4H 段 4（框 O-1）: 機体の窓 = 胴の中心と外形の上下の端の画面の位置・足元の灯の色・役割（OPERATOR の橙〜金の発光とチーム色の比べ）
 				int32 Ship = 0;
@@ -1185,9 +1186,10 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 					const bool bC = PC->ProjectWorldLocationToScreen(O, Pc);
 					PC->ProjectWorldLocationToScreen(O + FVector(0.f, 0.f, E.Z), Pt);
 					PC->ProjectWorldLocationToScreen(O - FVector(0.f, 0.f, E.Z), Pb);
-					UE_LOG(LogTemp, Warning, TEXT("[CC-COLOR] 機体 i=%d px=%.1f,%.1f top=%.1f bot=%.1f view=%dx%d on=%d role=%d key=%s rgb=%.3f,%.3f,%.3f ext_m=%.2f,%.2f,%.2f"),
+					// 🔴 w = 外形の中心の盤面の m（x = 東・y = 北 = UE の −Y）。框のリグの間は PC の射影が框のカメラでない = 道具が框のカメラの数から自分で射影する
+					UE_LOG(LogTemp, Warning, TEXT("[CC-COLOR] 機体 i=%d px=%.1f,%.1f top=%.1f bot=%.1f view=%dx%d on=%d role=%d key=%s rgb=%.3f,%.3f,%.3f ext_m=%.2f,%.2f,%.2f w=%.2f,%.2f,%.2f"),
 					       Ship, Pc.X, Pc.Y, Pt.Y, Pb.Y, VX, VY, bC ? 1 : 0, D->RoleIdx, *D->GearKey, D->ColorOverride.R, D->ColorOverride.G, D->ColorOverride.B,
-					       E.X / M2Cm, E.Y / M2Cm, E.Z / M2Cm);
+					       E.X / M2Cm, E.Y / M2Cm, E.Z / M2Cm, O.X / M2Cm, -O.Y / M2Cm, O.Z / M2Cm);
 					++Ship;
 				}
 			}
