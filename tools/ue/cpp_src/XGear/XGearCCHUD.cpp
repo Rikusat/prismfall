@@ -72,9 +72,16 @@ void AXGearCCHUD::DrawHUD()
 		                    (GM->Aim().Mode == 2) ? (Me->bAimNoseLock ? TEXT("（船首に付いている）") : TEXT("（向きを保っている）")) : TEXT("")), Txt);
 	}
 	// 🔴 C-4H 段 2: 自由アングル（Shift）の設定と状態
-	Put(FString::Printf(TEXT("自由アングル（Shift）: %s ・ 離したとき %s ・ 数 = %s（感度 %.3f °/カウント）｜ いま %s"),
-	                    GM->FreeLookToggle() == 1 ? TEXT("切り替え") : TEXT("押している間"), AXGearCCGameMode::FreeLookReturnName(GM->FreeLookReturn()),
-	                    GM->FreeLookNums() == 1 ? TEXT("照準と同じ") : TEXT("保持の組"), GM->FreeLookSens(), Me->FreeLookStateName()), Txt);
+	if (GM->Aim().Mode == 0)
+	{
+		Put(TEXT("自由アングル（Shift）: エイムの組 0（前）には無い = Shift は何もしない"), Txt);
+	}
+	else
+	{
+		Put(FString::Printf(TEXT("自由アングル（Shift）: %s ・ 離したとき %s ・ 数 = %s（感度 %.3f °/カウント）｜ いま %s"),
+		                    GM->FreeLookToggle() == 1 ? TEXT("切り替え") : TEXT("押している間"), AXGearCCGameMode::FreeLookReturnName(GM->FreeLookReturn()),
+		                    GM->FreeLookNums() == 1 ? TEXT("照準と同じ") : TEXT("保持の組"), GM->FreeLookSens(), Me->FreeLookStateName()), Txt);
+	}
 	Put(TEXT("W / S 前後 ・ A / D 舵 ・ Space ブースト ・ B ブレーキ ・ Shift 自由アングル（進行方向を固定）・ マウス 照準 ・ 中クリック 照準を船首へ ・ Esc ステージ選択へ"), Dim);
 	Put(TEXT("1 2 3 青の候補 ・ 4 役割 ・ 5 色見本（出撃点へ戻り、前に並ぶ） ・ 6 コアの灯 ・ R 出撃点へ"), Dim);
 	Put(TEXT("7 採用の組 ↔ 前 ・ 8 挙動 2 ↔ 3 ・ 9 エイムの組 ・ 0 感度の段 ・ T 自由アングルの方式 ・ Y 離したときの戻り方 ・ U 自由アングルの数"), Dim);

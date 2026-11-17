@@ -4429,7 +4429,7 @@ void AXGearCCGameMode::TickAimRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn
 		const bool bClear = !P->IsFreeLookLocked() && !P->Move->bHeadingLock && !P->bFreeLookToggled;
 		if (AimSub == 1 && AimT >= 0.6f) { AimSub = 2; AimOn[0] = P->IsFreeLookLocked(); P->PlaceAt(P->MapXY(), P->MapYawDeg()); }
 		else if (AimSub == 2 && AimT >= 0.8f) { AimSub = 3; AimOff[0] = bClear; }
-		else if (AimSub == 3 && AimT >= 1.6f) { AimSub = 4; AimOn[1] = P->IsFreeLookLocked(); GXGearCCAim = 1; }
+		else if (AimSub == 3 && AimT >= 1.6f) { AimSub = 4; AimOn[1] = P->IsFreeLookLocked(); GXGearCCAim = (AimIdx() == 1) ? 2 : 1; }   // 今と違う組へ
 		else if (AimSub == 4 && AimT >= 1.8f) { AimSub = 5; AimOff[1] = bClear; GXGearCCAim = AimSaved[3]; }
 		else if (AimSub == 5 && AimT >= 2.8f) { AimSub = 6; AimOn[2] = P->IsFreeLookLocked(); P->bRigDriven = true; }
 		else if (AimSub == 6 && AimT >= 2.9f) { AimSub = 7; AimOff[2] = bClear; P->bRigDriven = false; }
@@ -4637,6 +4637,14 @@ void AXGearCCGameMode::TickKeyRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn
 			// 🔴 段 2 p23: 速さの下限と壁 0 を足した（壁に押し付けられた 0 m/s では「加速しない」も「舵が効かない」も空振りで通る）
 			const float dYaw = FRotator::NormalizeAxis(P->MapYawDeg() - KeyYaw0);
 			const int32 Wn = P->Move->WallHits - KeyWall0;
+			if (Aim().Mode == 0)
+			{
+				// エイムの組 0（= 前）には自由アングルが無い = Shift は何もしない（D で舵が切れる・固定 0・加速しない）
+				bOk = W > 5.f && !P->IsFreeLookLocked() && !P->Move->bHeadingLock && V <= 1.02f * VMax && Wn == 0;
+				Got = FString::Printf(TEXT("エイムの組 0 = 自由アングル無し（前の組）: Shift は何もしない = 舵の利き %+.2f°/s（D で右 = 5 超が条件）・固定 %d・前後の速さ %.2f m/s（最高速 %.2f の 1.02 倍以下）・壁 %d 回（0 が条件）"),
+				                      W, P->Move->bHeadingLock ? 1 : 0, V, VMax, Wn);
+				break;
+			}
 			bOk = FMath::Abs(W) <= 0.5f && FMath::Abs(dYaw) <= 0.5f && V >= 0.8f * VMax && V <= 1.02f * VMax && Wn == 0
 			      && P->IsFreeLookLocked() && P->Move->bHeadingLock;
 			Got = FString::Printf(TEXT("舵の利き %+.2f°/s・向きの変化 %+.2f°（どちらも 0.5 以内 = 進行方向を固定・D が効かない）・前後の速さ %.2f m/s（最高速 %.2f の 0.8〜1.02 倍 = 走り続けている・Shift で加速しない）・壁 %d 回（0 が条件）・自由アングル %s"),
