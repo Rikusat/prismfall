@@ -105,6 +105,13 @@ public:
 	FVector WedgeRefPos = FVector::ZeroVector;   // 🔴 段 3: 挟まりの見張り（降下の途中で 0.25 秒 2cm 未満）
 	float WedgeT = 0.f;
 	int32 FallUnwedges = 0;        // 累計（機体が [CC-FALL] に出す）
+	// 🔴 段 3 の追い（2026-11-17）: 挟まったら口の中心へ当たりを掃かずに滑らせる（xgear.CCWedgeSlide）
+	FVector FallHatchCenterW = FVector::ZeroVector;   // 降下している落とし口の中心（世界・機体が落ち始めの行で入れる）
+	bool bFallHatchKnown = false;
+	bool bWedgeSlide = false;      // いま滑らせている
+	float WedgeSlideZ0 = 0.f;      // 滑らせ始めの高さ（1m 下へ落ちたら終わり）
+	int32 FallSlides = 0;          // 累計（機体が [CC-FALL] に出す）
+	static float WedgeSlideMps();  // xgear.CCWedgeSlide
 	float FallVzPublic() const { return FallVz; }
 	static int32 AirSupport();     // xgear.CCAirSupport（1 = 支えられている間は宙ではない）
 	static int32 AirRule();        // xgear.CCAirRule（0 = 宙でも地上の式 / 1 = 自由落下 = 宙では推さない・曲がらない・ブーストしない）

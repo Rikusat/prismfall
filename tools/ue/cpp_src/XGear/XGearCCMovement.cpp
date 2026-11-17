@@ -44,6 +44,10 @@ static float GXGearCCFallMin = 1.0f;
 static int32 GXGearCCAirSupport = 1;   // 🔴 段 3 の既定
 static FAutoConsoleVariableRef CVarXGearCCAirSupport(TEXT("xgear.CCAirSupport"), GXGearCCAirSupport,
 	TEXT("CC 宙の定義（C-4H 段 3）: 1 = 降下の途中でも、下へ進めずに支えられている間は宙ではない（重力と降下の秒を止め・地上の式で推す・曲がる）/ 0 = 降下の途中はずっと宙"));
+static float GXGearCCWedgeSlide = 4.f;   // 🔴 段 3 の追い（2026-11-17・盤面 B 全段 run1 の 39/45 = 縁に埋まって浮いたまま 7 秒）
+static FAutoConsoleVariableRef CVarXGearCCWedgeSlide(TEXT("xgear.CCWedgeSlide"), GXGearCCWedgeSlide,
+	TEXT("CC 段 3: 降下の途中で挟まった（0.25 秒 2cm 未満 = 縁に埋まって浮いたまま）ら、当たりを掃かずに落とし口の中心へ水平に滑らせる m/s（既定 4 / 0 = 前の作り = 水平の速さを 0 にするだけ）"));
+float UXGearCCMovement::WedgeSlideMps() { return GXGearCCWedgeSlide; }
 static float GXGearCCTipMps = 3.f;
 static FAutoConsoleVariableRef CVarXGearCCTipMps(TEXT("xgear.CCTipMps"), GXGearCCTipMps,
 	TEXT("CC 縁へ滑り落ちる（C-4H 段 3）: 降下の途中で中心が穴の上なのに縁に支えられているとき、縁から穴へ向かう水平の速さの下限 m/s（既定 3・0 = しない）"));
@@ -88,6 +92,8 @@ void UXGearCCMovement::BeginFall(const FVector& Cur, float YawDeg)
 	FallTipSub = 0;
 	WedgeRefPos = Cur;
 	WedgeT = 0.f;
+	bWedgeSlide = false;
+	bFallHatchKnown = false;   // 機体が落ち始めの行で入れ直す
 }
 static FString CCHitWhat(const FHitResult& Hit)
 {
@@ -509,6 +515,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 					LandVelCm = FVector(Velocity.X, Velocity.Y, FallVz);
 					bDropping = false;
 					bFallSupported = false;
+					bWedgeSlide = false;
 					if (DropM >= FMath::Max(GXGearCCFallMin, 0.2f))
 					{
 						++DropCount;
@@ -657,8 +664,32 @@ void UXGearCCMovement::StepOnce(float Dt)
 					Velocity.X = 0.f; Velocity.Y = 0.f;
 					WedgeT = 0.f;
 					++FallUnwedges;
+					if (GXGearCCWedgeSlide > 0.f && bFallHatchKnown && !bWedgeSlide)
+					{
+						// 🔴 段 3 の追い: 速さを 0 にするだけでは縁に埋まったまま（run1 の試し 39 = 26 回解いても位置が 1cm も動かない）→ 口の中心へ滑らせる
+						bWedgeSlide = true;
+						WedgeSlideZ0 = NowL.Z;
+						++FallSlides;
+					}
 				}
 			}
+		}
+		// 🔴 段 3 の追い: 挟まりから落とし口の中心へ滑らせる。当たりを掃かない = 埋まった縁の当たりに止められない（向かう先は口の中 = 開いた空間）。
+		//   1m 下へ落ちた（抜けた）か、中心から 30cm に入ったら止める。滑らせている間は支えに数えない（重力を止めない）・縁の押しも止める
+		if (bWedgeSlide)
+		{
+			const FVector NowL = UpdatedComponent->GetComponentLocation();
+			const FVector2D ToC(FallHatchCenterW.X - NowL.X, FallHatchCenterW.Y - NowL.Y);
+			const float Dist = ToC.Size();
+			if (Dist > 30.f && NowL.Z > WedgeSlideZ0 - 100.f)
+			{
+				const float S = FMath::Min(GXGearCCWedgeSlide * M2Cm * Dt, Dist - 30.f);
+				UpdatedComponent->SetWorldLocation(NowL + FVector(ToC.X / Dist * S, ToC.Y / Dist * S, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+			}
+			else { bWedgeSlide = false; }
+			Velocity.X = 0.f; Velocity.Y = 0.f;
+			bFallSupported = false;
+			bFallTipping = false;
 		}
 	}
 	Velocity.Z = 0.f;

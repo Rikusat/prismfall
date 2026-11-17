@@ -112,6 +112,7 @@ public:
 	float LandSinkZ = 0.f, LandSinkV = 0.f, LandSinkMin = 0.f;   // 🔴 段 3: 着地の沈み（胴体だけ・cm）
 	int32 LandSinkSeen = 0;
 	int32 FallUnwedgeSeen = 0;
+	int32 FallSlideSeen = 0;   // 🔴 段 3 の追い: [CC-FALL] 挟まりから口の中心へ滑らせた
 	float CamLagNow = 0.f;            // 🔴 段 3: 落ちている間のカメラの位置の遅れ（いまの値）
 	float ArmTargetM() const;         // 🔴 段 3: カメラのアームの狙いの長さ m（リグの並べ撮りが読む）
 	bool bSlopeStatsOn = false;     // 坂の計器を数えるのは坂の周回（段 10）の間だけ（終わった後のアイドリング前進の擦りを数えない）

@@ -765,6 +765,11 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		const FVector2D V(Move->FallStartVelCm.X / M2Cm, -Move->FallStartVelCm.Y / M2Cm);
 		FallHatchIdx = XGearCCExt::HatchAt(S, 1.0f);
 		FallBlockLogged = 0;
+		{   // 🔴 段 3 の追い: 落とし口の中心を降下に渡す（挟まったら当たりを掃かずにここへ滑らせる = xgear.CCWedgeSlide）
+			FVector2D HC0 = FVector2D::ZeroVector; float HZT0 = 0.f, HZF0 = 0.f, HS0 = 0.f;
+			Move->bFallHatchKnown = (FallHatchIdx >= 0) && XGearCCExt::GetHatch(FallHatchIdx, HC0, HZT0, HZF0, HS0);
+			if (Move->bFallHatchKnown) { Move->FallHatchCenterW = AXGearCCGameMode::MapToWorld(HC0); }
+		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 落ち始め %s ｜ 位置 (%.2f, %.2f) 高さ %.2fm・r %.1fm ｜ 水平の速さ %.2f m/s（進む向き %.0f°・機首 %.0f°）｜ 落とし口 %s ｜ xgear.CCHatchFall %d・xgear.CCAirRule %d"),
 		       *GetName(), S.X, S.Y, Move->FallStartPosCm.Z / M2Cm, S.Size(), V.Size(), FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)),
 		       FRotator::NormalizeAxis(-Move->FallStartYawDeg), FallHatchIdx >= 0 ? *XGearCCExt::HatchName(FallHatchIdx) : TEXT("🔴 落とし口の外"),
@@ -818,6 +823,15 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		const FVector2D Q = MapXY();
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 挟まりを解いた %s ｜ 降下の途中で 0.25 秒 2cm 未満 = 水平の速さを 0 にした・位置 (%.2f, %.2f) 高さ %.2fm ｜ 落とし口 %s ｜ 累計 %d 回"),
 		       *GetName(), Q.X, Q.Y, GetActorLocation().Z / M2Cm, FallHatchIdx >= 0 ? *XGearCCExt::HatchName(FallHatchIdx) : TEXT("外"), Move->FallUnwedges);
+	}
+	if (Move->FallSlides != FallSlideSeen)
+	{
+		FallSlideSeen = Move->FallSlides;
+		const FVector2D Q = MapXY();
+		const FVector2D QC = AXGearCCGameMode::WorldToMap(Move->FallHatchCenterW);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 挟まりから口の中心へ滑らせた %s ｜ 位置 (%.2f, %.2f) 高さ %.2fm ｜ 落とし口 %s（中心 (%.2f, %.2f)・%.2fm 先）｜ xgear.CCWedgeSlide %.1f m/s ｜ 累計 %d 回"),
+		       *GetName(), Q.X, Q.Y, GetActorLocation().Z / M2Cm, FallHatchIdx >= 0 ? *XGearCCExt::HatchName(FallHatchIdx) : TEXT("外"), QC.X, QC.Y,
+		       FVector2D::Distance(Q, QC), UXGearCCMovement::WedgeSlideMps(), Move->FallSlides);
 	}
 	if (Move->LipReturns != FallLipSeen)
 	{
