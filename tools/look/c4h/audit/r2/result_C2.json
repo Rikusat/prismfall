@@ -1,0 +1,187 @@
+{
+  "critic": "C2",
+  "opened_files": [
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/brief_C2.txt",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/criteria.md",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/reference_level.png",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_9a1a/01_side_up.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_9a1a/02_side_mid.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_9a1a/03_side_down.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_9a1a/04_high_down.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_9a1a/05_root_up.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_9a1a/06_root_mid.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_9a1a/07_root_down.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_9a1a/08_leaf_down.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_9a1a/09_head_down.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_9a1a/10_under_down.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_9a1a/11_top_up.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_9a1a/12_top_mid.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_ba7a/01_side_up.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_ba7a/02_side_mid.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_ba7a/03_side_down.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_ba7a/04_high_down.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_ba7a/05_root_up.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_ba7a/06_root_mid.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_ba7a/07_root_down.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_ba7a/08_leaf_down.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_ba7a/09_head_down.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_ba7a/10_under_down.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_ba7a/11_top_up.jpg",
+    "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/crit_r2/set_ba7a/12_top_mid.jpg"
+  ],
+  "sets": {
+    "9a1a": {
+      "scores": {"P": 2, "M": 3, "J": 5, "O": 3, "U": 2, "W": 3, "V": 4, "K": 3},
+      "findings": [
+        {
+          "criterion": "P",
+          "frames": ["05_root_up", "06_root_mid", "07_root_down", "08_leaf_down", "09_head_down", "10_under_down"],
+          "seen": "葉と先の部（採取台・落とし口の周り）が、二色の縞を貼っただけの平らな板と箱でできている。板目・継ぎ目・金物・鋲・面取り・欠け・すり減りが無い。09 の下端に立つ 2 枚の暗い板も無地の薄板。",
+          "ref": "参照の造りのように、葉は板材・枠の金物・鋲・欠け・すり減りが形として作られ、近くで見ても一つ一つが部品として読める。",
+          "impact": 5
+        },
+        {
+          "criterion": "U",
+          "frames": ["01_side_up", "02_side_mid"],
+          "seen": "立った葉が、塔より何倍も長い細い帯（縞と横桟の梯子のような形）として空へ伸び、塔・腕・重りは足元に小さく固まっている。遠目には跳ね橋ではなく一本の縞の柱に見える。",
+          "ref": "立った姿で葉・塔・腕・重りが一つのまとまった輪郭を作り、遠目でも跳ね橋と分かる。",
+          "impact": 5
+        },
+        {
+          "criterion": "M",
+          "frames": ["03_side_down", "05_root_up", "07_root_down", "11_top_up", "12_top_mid"],
+          "seen": "塔の石積み・腕の木材・重りの石は盤面の列柱や遺構と同じ手描き調の石と木で語られているが、同じ画面に入る葉だけが二色の縞の平らな面で、石にも木にも金属にも見えない。",
+          "ref": "葉も塔や道と同じ石・木・金物の言語（同じ傷み方・同じ材の幅）で作られ、別のゲームから来たような面が無い。",
+          "impact": 5
+        },
+        {
+          "criterion": "W",
+          "frames": ["09_head_down", "10_under_down"],
+          "seen": "落とし口は板を四角く抜いただけの穴で、縁の枠・厚み・漏斗・補強が無い。下から見上げると先の部は縞の板が空を背にしていて、枠内に受け（柱・台）が見えない。葉の下の肋は暗い角材を等間隔に並べただけ。",
+          "ref": "落とし口に厚みのある縁と枠があり、先の部の下には受け台が造られ、倒れた葉が両端で受けられていると読める。",
+          "impact": 4
+        },
+        {
+          "criterion": "K",
+          "frames": ["05_root_up", "06_root_mid", "07_root_down", "08_leaf_down"],
+          "seen": "機体の目の高さで、葉の面には機体と比べられる細部（板の幅・目地・手すり・車止め）が無く、大きく平らな縞があるだけ。大きさの手がかりは両脇の塔の石積みだけ。",
+          "ref": "機体の目の高さで、板材・目地・手すり・段などの細部から部品の大きさと距離が読める。",
+          "impact": 4
+        },
+        {
+          "criterion": "J",
+          "frames": ["01_side_up", "02_side_mid", "03_side_down", "05_root_up", "06_root_mid", "11_top_up", "12_top_mid"],
+          "seen": "腕・鎖で吊った重り・腕の先から葉への索はつながって見える。しかし葉の根元の軸が見えず（05・06 では葉と塔のあいだに空が抜けている）、腕は塔の頂に載っているだけで支点の軸や金物が見えない。索は葉の根元近くに付き、葉の長さに比べて仕掛けが小さい。",
+          "ref": "軸受け・支点の金物・索の取り付け金物が見え、腕と重りが葉を持ち上げる理屈が形として読める。",
+          "impact": 3
+        },
+        {
+          "criterion": "O",
+          "frames": ["03_side_down", "08_leaf_down", "09_head_down"],
+          "seen": "03 に巻き上げ機の小屋（綱を巻いた胴）があり、葉には二本の溝と汚れが一つある。しかし縞の面にすり減り・轍・こぼれた石・車止めとして読める物が無く、先の部（採取台）は無地の箱。",
+          "ref": "石を運んだ道の跡として、すり減り・轍・汚れ・車止め・荷受けが筋の通った場所に造られている。",
+          "impact": 3
+        },
+        {
+          "criterion": "P",
+          "frames": ["03_side_down"],
+          "seen": "葉の中ほどの下に、葉と同じ縞を貼った角柱が一本立っていて、受けとしても箱にしか見えない。",
+          "ref": "受けの柱も石積みや金物で作られ、盤面の橋脚と同じ造りに見える。",
+          "impact": 3
+        },
+        {
+          "criterion": "W",
+          "frames": ["07_root_down"],
+          "seen": "倒れた葉の根元が、斜めに切った側面を持つ厚い箱として台の床の上に段で載っている。台と葉のあいだに受け・框・継ぎ目の造りが無い。",
+          "ref": "葉の根元は台の受けに収まり、継ぎ目・框・軸受けが造られて道として据わる。",
+          "impact": 3
+        },
+        {
+          "criterion": "W",
+          "frames": ["08_leaf_down"],
+          "seen": "葉の右の側壁の付け根に黒い不定形の斑が 3 つあり、汚れや欠けではなく描画の破綻のように見える。",
+          "ref": "側壁の汚れ・欠けは形と向きを持って描かれ、破綻に見える物が無い。",
+          "impact": 2
+        }
+      ],
+      "overall": "塔・天秤の腕・釣り合い重りは盤面と同じ言語で作り込まれているが、橋の主役である葉と先の部が縞を貼った板と箱のままで、どの框でも仮組みに見える。立った姿は葉が細長すぎて一つの構造物にまとまらない。"
+    },
+    "ba7a": {
+      "scores": {"P": 2, "M": 3, "J": 5, "O": 3, "U": 2, "W": 3, "V": 4, "K": 3},
+      "findings": [
+        {
+          "criterion": "P",
+          "frames": ["05_root_up", "06_root_mid", "07_root_down", "08_leaf_down", "09_head_down", "10_under_down"],
+          "seen": "葉と先の部が、二色の縞を貼っただけの平らな板と箱でできている。05・06 の立った葉は太い縞の平らな壁で、板目・鋲・金物・面取り・欠け・すり減りが無い。09 の下端に立つ 2 枚の暗い板も無地の薄板。",
+          "ref": "参照の造りのように、葉は板材・枠の金物・鋲・欠け・すり減りが形として作られ、近くで見ても一つ一つが部品として読める。",
+          "impact": 5
+        },
+        {
+          "criterion": "U",
+          "frames": ["01_side_up", "02_side_mid"],
+          "seen": "立った葉が、塔より何倍も長い細い帯（縞と横桟の梯子のような形）として空へ伸び、塔・腕・重りは足元に小さく固まっている。遠目には跳ね橋ではなく一本の縞の柱に見える。",
+          "ref": "立った姿で葉・塔・腕・重りが一つのまとまった輪郭を作り、遠目でも跳ね橋と分かる。",
+          "impact": 5
+        },
+        {
+          "criterion": "M",
+          "frames": ["03_side_down", "05_root_up", "07_root_down", "11_top_up", "12_top_mid"],
+          "seen": "塔の石積み・腕の木材・重りの石は盤面の列柱や遺構と同じ手描き調だが、葉の側面は 03 で注意標識のテープのような斜め縞に見え、11・12 でも同じ画面の葉だけが縞の平らな面で、石にも木にも金属にも見えない。",
+          "ref": "葉も塔や道と同じ石・木・金物の言語（同じ傷み方・同じ材の幅）で作られ、別のゲームから来たような面が無い。",
+          "impact": 5
+        },
+        {
+          "criterion": "W",
+          "frames": ["09_head_down", "10_under_down"],
+          "seen": "落とし口は板を四角く抜いただけの穴で、縁の枠・厚み・漏斗・補強が無い。下から見上げると先の部は縞の板が空を背にしていて、枠内に受け（柱・台）が見えない。葉の下の肋は暗い角材を等間隔に並べただけ。",
+          "ref": "落とし口に厚みのある縁と枠があり、先の部の下には受け台が造られ、倒れた葉が両端で受けられていると読める。",
+          "impact": 4
+        },
+        {
+          "criterion": "K",
+          "frames": ["05_root_up", "06_root_mid", "07_root_down", "08_leaf_down"],
+          "seen": "機体の目の高さで、葉には機体と比べられる細部（目地・手すり・鋲・車止め）が無い。07・08 の横縞は枕木のような繰り返しになって距離の手がかりにはなるが、面は平らなまま。大きさの手がかりは塔の石積みだけ。",
+          "ref": "機体の目の高さで、板材・目地・手すり・段などの細部から部品の大きさと距離が読める。",
+          "impact": 4
+        },
+        {
+          "criterion": "J",
+          "frames": ["01_side_up", "02_side_mid", "03_side_down", "05_root_up", "06_root_mid", "11_top_up", "12_top_mid"],
+          "seen": "腕・鎖で吊った重り・腕の先から葉への索はつながって見える。しかし葉の根元の軸が見えず（05・06 では葉と塔のあいだに空が抜けている）、腕は塔の頂に載っているだけで支点の軸や金物が見えない。索は葉の根元近くに付き、葉の長さに比べて仕掛けが小さい。",
+          "ref": "軸受け・支点の金物・索の取り付け金物が見え、腕と重りが葉を持ち上げる理屈が形として読める。",
+          "impact": 3
+        },
+        {
+          "criterion": "O",
+          "frames": ["07_root_down", "08_leaf_down", "09_head_down"],
+          "seen": "横縞と二本の溝で軌道（枕木とレール）のようには読めるが、すり減り・こぼれた石・車止めの造りが無く、先の部（採取台）は無地の箱。09 に汚れが一つある。この組の框では巻き上げ機の小屋を確認できない。",
+          "ref": "石を運んだ道の跡として、すり減り・轍・汚れ・車止め・荷受けが筋の通った場所に造られている。",
+          "impact": 3
+        },
+        {
+          "criterion": "P",
+          "frames": ["03_side_down"],
+          "seen": "葉の中ほどの下に、葉と同じ縞を貼った角柱が一本立っていて、受けとしても箱にしか見えない。",
+          "ref": "受けの柱も石積みや金物で作られ、盤面の橋脚と同じ造りに見える。",
+          "impact": 3
+        },
+        {
+          "criterion": "W",
+          "frames": ["07_root_down"],
+          "seen": "倒れた葉の根元が、斜めの側面を持つ厚い箱として台の床に段で載り、横縞のせいで階段のようにも見える。台と葉のあいだに受け・框・継ぎ目の造りが無い。",
+          "ref": "葉の根元は台の受けに収まり、継ぎ目・框・軸受けが造られて道として据わる。",
+          "impact": 3
+        },
+        {
+          "criterion": "W",
+          "frames": ["08_leaf_down"],
+          "seen": "葉の左の側壁の付け根に黒い不定形の斑がいくつかあり、汚れや欠けではなく描画の破綻のように見える。",
+          "ref": "側壁の汚れ・欠けは形と向きを持って描かれ、破綻に見える物が無い。",
+          "impact": 2
+        }
+      ],
+      "overall": "塔・天秤の腕・釣り合い重りは作り込まれて盤面と同じ言語だが、葉と先の部は縞を貼った板と箱のままで、どの框でも仮組みに見える。横縞の框では軌道らしさが少し出るものの、立った姿は葉が細長すぎて一つの構造物にまとまらない。"
+    }
+  },
+  "relation_guess": "2 組は同じ造りの橋を y 方向に鏡映した位置から撮った別の 1 本に見え（框の左右が反転）、違いは葉の縞の向き（9a1a は斜め、ba7a は横向きの框が多い）だけで、造りの差は見つからなかった。"
+}
