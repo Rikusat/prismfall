@@ -28,6 +28,10 @@ static FAutoConsoleVariableRef CVarXGearCCPlaceholder(TEXT("xgear.CCPlaceholder"
 	TEXT("CC 仮の形の名指し: 1 = 確認部屋の HUD に「仮: 何（発注の番号）」の札を出す（既定）/ 0 = 出さない。札の一覧は起動のとき [CC-EXT] に出る"));
 static float GXGearCCPlaceholderM = 140.f;
 static FAutoConsoleVariableRef CVarXGearCCPlaceholderM(TEXT("xgear.CCPlaceholderM"), GXGearCCPlaceholderM, TEXT("CC 仮の形の札を出す距離 m"));
+// 🔴 C-4H 段 3（Ric 2026-11-17「筒が長すぎる。自由落下でよい」）: 鎖の筒の撤去 = 隠して当たりも切る。資産と配置ファイルの行は残す（docs/70 = CFG で戻せる）
+static int32 GXGearCCHatchFall = 1;   // 🔴 段 3 の既定（行列 h_m_tip で決めた）
+static FAutoConsoleVariableRef CVarXGearCCHatchFall(TEXT("xgear.CCHatchFall"), GXGearCCHatchFall,
+	TEXT("CC 落とし口の降り方（C-4H 段 3）: 0 = 鎖の筒（C-2P・橋が倒れた姿のときだけ在る）/ 1 = 自由落下（筒を撤去 = 隠して当たりも切る・仮の形の札も出さない）"));
 static int32 GXGearCCRelic = 1;
 static FAutoConsoleVariableRef CVarXGearCCRelic(TEXT("xgear.CCRelic"), GXGearCCRelic,
 	TEXT("CC 中州の宙に浮くレリック: 1 = 置く（既定）/ 0 = 隠す / 2 = 置くが動かさない（撮影用）"));
@@ -54,6 +58,14 @@ namespace
 		TWeakObjectPtr<AStaticMeshActor> Actor;
 		bool bTried = false;
 	};
+	struct FHatch
+	{
+		FString Bridge;
+		int32 Idx = 0;
+		FVector2D C = FVector2D::ZeroVector;
+		float ZTop = 0.f, ZFloor = 0.f, Size = 5.f;
+	};
+	TArray<FHatch> GHatches;
 	struct FPh
 	{
 		FString Key, What, Order;
@@ -107,9 +119,10 @@ namespace
 		{
 			if (AActor* A = W.Get()) { A->SetActorHiddenInGame(bDown); A->SetActorEnableCollision(!bDown); }
 		}
+		const bool bChute = bDown && GXGearCCHatchFall == 0;   // 🔴 段 3: 自由落下（1）= 筒を撤去
 		for (const TWeakObjectPtr<AActor>& W : Br.Chute)
 		{
-			if (AActor* A = W.Get()) { A->SetActorHiddenInGame(!bDown); A->SetActorEnableCollision(bDown); }
+			if (AActor* A = W.Get()) { A->SetActorHiddenInGame(!bChute); A->SetActorEnableCollision(bChute); }
 		}
 	}
 }
@@ -119,6 +132,7 @@ void XGearCCExt::Reset()
 	GBridges.Reset();
 	GRelics.Reset();
 	GPhs.Reset();
+	GHatches.Reset();
 	GDrops = 0;
 	bGathered = false;
 	GLastCmd = -99;
@@ -142,7 +156,20 @@ bool XGearCCExt::ParseRow(const TArray<FString>& P)
 		GBridges.Add(Br);
 		return true;
 	}
-	if (K == TEXT("drop")) { ++GDrops; return true; }
+	if (K == TEXT("drop"))
+	{
+		// drop | 橋の名前 | 中心 x | y | 床板の高さ | 内部の床の高さ | 口の大きさ m
+		if (P.Num() > 6)
+		{
+			FHatch H;
+			H.Bridge = P[1];
+			for (const FHatch& O : GHatches) { H.Idx += (O.Bridge == H.Bridge) ? 1 : 0; }
+			H.C = FVector2D(Num(2), Num(3)); H.ZTop = Num(4); H.ZFloor = Num(5); H.Size = FMath::Max(Num(6), 0.5f);
+			GHatches.Add(H);
+		}
+		++GDrops;
+		return true;
+	}
 	if (K == TEXT("relic") && P.Num() > 5)
 	{
 		FRelic R;
@@ -165,9 +192,29 @@ int32 XGearCCExt::NumPlaceholders()
 {
 	// レリックの置き場（PH_RELIC）は数えない = 置いてあるのは今ある資産 RELIC_01 そのもの（仮の形ではない）
 	int32 N = 0;
-	for (const FPh& H : GPhs) { N += (H.Key == TEXT("PH_RELIC")) ? 0 : 1; }
+	for (const FPh& H : GPhs) { N += (H.Key == TEXT("PH_RELIC") || (GXGearCCHatchFall != 0 && H.Key.EndsWith(TEXT("_CHUTE")))) ? 0 : 1; }
 	return N;
 }
+int32 XGearCCExt::HatchFall() { return GXGearCCHatchFall; }
+int32 XGearCCExt::NumHatches() { return GHatches.Num(); }
+bool XGearCCExt::GetHatch(int32 I, FVector2D& OutC, float& OutZTop, float& OutZFloor, float& OutSize)
+{
+	if (!GHatches.IsValidIndex(I)) { return false; }
+	const FHatch& H = GHatches[I];
+	OutC = H.C; OutZTop = H.ZTop; OutZFloor = H.ZFloor; OutSize = H.Size;
+	return true;
+}
+FString XGearCCExt::HatchName(int32 I) { return GHatches.IsValidIndex(I) ? FString::Printf(TEXT("%s#%d"), *GHatches[I].Bridge, GHatches[I].Idx) : FString(TEXT("-")); }
+int32 XGearCCExt::HatchAt(const FVector2D& MapXY, float MarginM)
+{
+	for (int32 i = 0; i < GHatches.Num(); ++i)
+	{
+		if (FVector2D::Distance(MapXY, GHatches[i].C) <= GHatches[i].Size * 0.7072f + MarginM) { return i; }
+	}
+	return -1;
+}
+void XGearCCExt::SetBridgeCmd(int32 Cmd) { GXGearCCBridge = Cmd; }
+int32 XGearCCExt::BridgeCmd() { return GXGearCCBridge; }
 float XGearCCExt::BridgeUpFrac(int32 Index)
 {
 	return GBridges.IsValidIndex(Index) ? FMath::Clamp(GBridges[Index].Angle / FMath::Max(GBridges[Index].UpDeg, 1.f), 0.f, 1.f) : -1.f;
@@ -227,8 +274,9 @@ void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 		}
 		if (GBridges.Num() + GRelics.Num() + GPhs.Num() > 0)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 増築: 可動橋 %d・落とし口 %d・レリック %d・仮の形 %d 個（xgear.CCBridge %d・xgear.CCPlaceholder %d）"),
-			       GBridges.Num(), GDrops, GRelics.Num(), GPhs.Num(), GXGearCCBridge, GXGearCCPlaceholder);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 増築: 可動橋 %d・落とし口 %d（位置を読んだ %d）・レリック %d・仮の形 %d 個（xgear.CCBridge %d・xgear.CCPlaceholder %d・🔴 段 3: 落とし口の降り方 xgear.CCHatchFall %d = %s）"),
+			       GBridges.Num(), GDrops, GHatches.Num(), GRelics.Num(), GPhs.Num(), GXGearCCBridge, GXGearCCPlaceholder,
+			       GXGearCCHatchFall, GXGearCCHatchFall == 0 ? TEXT("鎖の筒") : TEXT("自由落下（筒を撤去）"));
 			for (const FPh& H : GPhs)
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 仮の形: %s = %s（発注 %s）・位置 (%.1f, %.1f, %.1f)m"), *H.Key, *H.What, *H.Order,
@@ -347,6 +395,7 @@ void XGearCCExt::DrawLabels(UCanvas* Canvas, APlayerController* PC)
 	for (const FPh& H : GPhs)
 	{
 		if (H.Key == TEXT("PH_RELIC")) { continue; }
+		if (GXGearCCHatchFall != 0 && H.Key.EndsWith(TEXT("_CHUTE"))) { continue; }   // 🔴 段 3: 筒を撤去 = 札も出さない
 		const float D = float(FVector::Dist(CamLoc, H.PosUE));
 		if (D > MaxCm) { continue; }
 		FVector2D S;

@@ -1,4 +1,5 @@
 #include "XGearCCPawn.h"
+#include "XGearCCExt.h"
 #include "XGearGTProbe.h"
 #include "XGearCCGameMode.h"
 #include "XGearLookLA.h"           // L-A ビット 16（挙動）
@@ -39,6 +40,15 @@ static FAutoConsoleVariableRef CVarXGearCCCamPitch(TEXT("xgear.CCCamPitch"), GXG
 static float GXGearCCCamFov = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCCamFov(TEXT("xgear.CCCamFov"), GXGearCCCamFov,
 	TEXT("CC: カメラの画角 °（-1 = 既定 88）"));
+// 🔴 C-4H 段 3（Ric 2026-11-17「着地」）: 着地の沈み = 胴体（見た目の根）だけが沈んで戻る。当たりの箱・カメラ・位置は動かない = 見た目だけ。
+//    下向きの初速 = 着く前の落ちる速さ × 0.35（上限 8 m/s）× この倍率 → 臨界減衰のばね（ω 12）= 0.08 秒で最も沈み、約 0.4 秒で戻る（25m 落ちて ≈ 23cm）
+// 🔴 C-4H 段 3: 落ちている間のカメラ = 位置の遅れの速さ（既定 30 = 25m の降下で機体の 0.7m 上 = 画の下の内）。着地の後 0.5 秒で前の遅れ（9）へ戻す。0 = 前のまま
+static float GXGearCCFallCamLag = 30.f;
+static FAutoConsoleVariableRef CVarXGearCCFallCamLag(TEXT("xgear.CCFallCamLag"), GXGearCCFallCamLag,
+	TEXT("CC 落ちている間のカメラの位置の遅れの速さ（C-4H 段 3・既定 30 = 機体を見失わない・着地の後 0.5 秒で 9 へ戻す・0 = 前のまま 9）"));
+static float GXGearCCLandSink = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCLandSink(TEXT("xgear.CCLandSink"), GXGearCCLandSink,
+	TEXT("CC 着地の沈み（見た目だけ・C-4H 段 3）: 倍率（既定 1 = 25m の降下で ≈ 23cm・0 = 沈まない）"));
 static int32 GXGearCCCamCollide = 1;
 static FAutoConsoleVariableRef CVarXGearCCCamCollide(TEXT("xgear.CCCamCollide"), GXGearCCCamCollide,
 	TEXT("CC: カメラが壁の手前で止まる（1 = 既定 / 0 = 壁を抜ける）"));
@@ -741,6 +751,105 @@ void AXGearCCPawn::ResetSlopeStats()
 	RampSpeedSamples.Reset(); RampSampleT = 0.f; SeamExcessMaxCm = 0.f; SeamExcessN = 0; bPrevLocValid = false;
 }
 
+float AXGearCCPawn::ArmTargetM() const { return Arm ? Arm->TargetArmLength / M2Cm : 0.f; }
+
+void AXGearCCPawn::TickFallLog(float Dt)
+{
+	// 🔴 C-4H 段 3（Ric 2026-11-17 = 筒の撤去・自由落下）: 降下ごとに 3 行。数は動きの記録（UXGearCCMovement::BeginFall・着地）から写すだけ
+	if (!Move) { return; }
+	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
+	if (Move->FallStarts != FallStartsSeen)
+	{
+		FallStartsSeen = Move->FallStarts;
+		const FVector2D S = AXGearCCGameMode::WorldToMap(Move->FallStartPosCm);
+		const FVector2D V(Move->FallStartVelCm.X / M2Cm, -Move->FallStartVelCm.Y / M2Cm);
+		FallHatchIdx = XGearCCExt::HatchAt(S, 1.0f);
+		FallBlockLogged = 0;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 落ち始め %s ｜ 位置 (%.2f, %.2f) 高さ %.2fm・r %.1fm ｜ 水平の速さ %.2f m/s（進む向き %.0f°・機首 %.0f°）｜ 落とし口 %s ｜ xgear.CCHatchFall %d・xgear.CCAirRule %d"),
+		       *GetName(), S.X, S.Y, Move->FallStartPosCm.Z / M2Cm, S.Size(), V.Size(), FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)),
+		       FRotator::NormalizeAxis(-Move->FallStartYawDeg), FallHatchIdx >= 0 ? *XGearCCExt::HatchName(FallHatchIdx) : TEXT("🔴 落とし口の外"),
+		       XGearCCExt::HatchFall(), UXGearCCMovement::AirRule());
+	}
+	if (Move->DropCount != FallLandsSeen)
+	{
+		FallLandsSeen = Move->DropCount;
+		const FVector2D S = AXGearCCGameMode::WorldToMap(Move->FallStartPosCm);
+		const FVector2D L = AXGearCCGameMode::WorldToMap(Move->LandPosCm);
+		const float VH0 = FVector2D(Move->FallStartVelCm.X, Move->FallStartVelCm.Y).Size() / M2Cm;
+		const float VH1 = FVector2D(Move->LandVelCm.X, Move->LandVelCm.Y).Size() / M2Cm;
+		// 着地の床 = 真下の線が当たった物の類・高さ
+		FString FloorWhat = TEXT("（当たらない）");
+		float FloorZM = -1e4f;
+		{
+			FHitResult H;
+			FCollisionQueryParams Pq(SCENE_QUERY_STAT(XGearCCFallFloor), false, this);
+			const FVector A = Move->LandPosCm + FVector(0.f, 0.f, 200.f), B = Move->LandPosCm - FVector(0.f, 0.f, 3000.f);
+			if (GetWorld()->LineTraceSingleByChannel(H, A, B, ECC_Visibility, Pq))
+			{
+				FloorZM = float(H.ImpactPoint.Z) / M2Cm;
+				FloorWhat = TEXT("?");
+				if (const AActor* HA = H.GetActor())
+				{
+					FloorWhat = HA->GetName();
+					for (const FName& TagN : HA->Tags) { const FString TS = TagN.ToString(); if (TS.StartsWith(TEXT("CCK_CLS_")) || TS.StartsWith(TEXT("CCK_AKEY_"))) { FloorWhat = TS; break; } }
+				}
+			}
+		}
+		FVector2D HC = FVector2D::ZeroVector; float HZTop = 0.f, HZFloor = 0.f, HSize = 0.f;
+		const bool bHatch = (FallHatchIdx >= 0) && XGearCCExt::GetHatch(FallHatchIdx, HC, HZTop, HZFloor, HSize);
+		const float ZoneR = GM ? GM->ZoneRM : 0.f;
+		const float R = L.Size();
+		const bool bInZone = (ZoneR > 0.f) && (R + 0.5f * HullLenM <= ZoneR);
+		// 🔴 段 3（批評の後）: 判定は中心の線では決めない（穴の上・遮蔽の脇を通る）= 落差 ≈ 床板 − 内部の床・着地した床の高さ（足元の標本）= 内部の床 ± 0.3m
+		const float LandFloorM = Move->LandFloorZCm / M2Cm;
+		const bool bDropOk = bHatch && Move->LastDropM >= 0.9f * (HZTop - HZFloor);
+		const bool bFloorOk = bHatch && FMath::Abs(LandFloorM - HZFloor) <= 0.3f && !FloorWhat.Contains(TEXT("COVER"));
+		LastFallVerdict = !bHatch ? TEXT("🔴 落とし口の外から落ちた") : ((bInZone && bFloorOk && bDropOk) ? TEXT("✅ 内部の床") : TEXT("🔴 内部の床の外"));
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 着地 %s ｜ 落差 %.1fm（床板 − 内部の床 %.1f の 0.9 倍以上）・%.2f 秒 ｜ 着地 (%.2f, %.2f) r %.1fm（内部の半径 %.0f・機体の半長 %.1f）・着地した床 %.2fm（内部の床 %.2f ± 0.3）・真下の線 %.2fm %s ｜ 落とし口から水平に %.1fm ｜ 縦の速さ %.1f m/s・水平の速さ %.1f → %.1f m/s ｜ 落ちている間の壁 %d 回（%s）｜ %s"),
+		       *GetName(), Move->LastDropM, bHatch ? HZTop - HZFloor : 0.f, Move->LastDropSec, L.X, L.Y, R, ZoneR, 0.5f * HullLenM, LandFloorM, bHatch ? HZFloor : 0.f, FloorZM, *FloorWhat,
+		       FVector2D::Distance(S, L), -Move->LandVelCm.Z / M2Cm, VH0, VH1, Move->FallWallHits, Move->FallWallWhat.IsEmpty() ? TEXT("無し") : *Move->FallWallWhat, *LastFallVerdict);
+		FallPostT = 1.0f;
+		FallPostXY = MapXY();
+		FallPostWall0 = Move->WallHits;
+	}
+	if (Move->FallUnwedges != FallUnwedgeSeen)
+	{
+		FallUnwedgeSeen = Move->FallUnwedges;
+		const FVector2D Q = MapXY();
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 挟まりを解いた %s ｜ 降下の途中で 0.25 秒 2cm 未満 = 水平の速さを 0 にした・位置 (%.2f, %.2f) 高さ %.2fm ｜ 落とし口 %s ｜ 累計 %d 回"),
+		       *GetName(), Q.X, Q.Y, GetActorLocation().Z / M2Cm, FallHatchIdx >= 0 ? *XGearCCExt::HatchName(FallHatchIdx) : TEXT("外"), Move->FallUnwedges);
+	}
+	if (Move->LipReturns != FallLipSeen)
+	{
+		FallLipSeen = Move->LipReturns;
+		const FVector2D Q = MapXY();
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 縁へ戻った %s ｜ 落差 %.2fm（%.1fm 未満 = 降下に数えない）・位置 (%.2f, %.2f) 高さ %.2fm ｜ 落とし口 %s ｜ 支えられた刻み %d・縁から穴へ押した刻み %d"),
+		       *GetName(), Move->LastLipM, 1.0f, Q.X, Q.Y, GetActorLocation().Z / M2Cm, FallHatchIdx >= 0 ? *XGearCCExt::HatchName(FallHatchIdx) : TEXT("外"), Move->FallBlockedSub, Move->FallTipSub);
+		FallPostT = 1.0f;
+		FallPostXY = Q;
+		FallPostWall0 = Move->WallHits;
+	}
+	if (Move->bDropping && Move->FallBlockedSub >= 10 && FallBlockLogged == 0)
+	{
+		// 🔴 段 3 の計器: 降下の途中なのに 0.2 秒ぶん下へ進めない = 何に支えられているか
+		FallBlockLogged = 1;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 落ちる途中で支えられている %s ｜ 支えた物 %s・面の上向き %.2f ｜ 機体の高さ %.2fm・中心の床の標本 %.2fm（標本 %d/9）= %s ｜ 落ちている秒 %.2f・積んだ縦の速さ %.1f m/s ｜ xgear.CCAirSupport %d・縁から穴へ押した刻み %d"),
+		       *GetName(), *Move->FallBlockWhat, Move->FallBlockNz, Move->FallBlockZCm / M2Cm, Move->FallBlockFloorZCm / M2Cm, Move->FallBlockSamples,
+		       (Move->FallBlockZCm - Move->FallBlockFloorZCm) / M2Cm > 1.5f ? TEXT("穴（床は下）") : TEXT("床板（足元に床）"),
+		       Move->DropT, -Move->FallVzPublic() / M2Cm, UXGearCCMovement::AirSupport(), Move->FallTipSub);
+	}
+	if (FallPostT > 0.f)
+	{
+		FallPostT -= Dt;
+		if (FallPostT <= 0.f)
+		{
+			const float Moved = FVector2D::Distance(MapXY(), FallPostXY);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 着地の 1 秒後 %s ｜ 速さ %.1f m/s・動いた %.1fm・その間の壁 %d 回・胴体の沈み（見た目）最大 %.1f cm ｜ %s"),
+			       *GetName(), SpeedMps(), Moved, Move->WallHits - FallPostWall0, -LandSinkMin, Moved >= 1.0f ? TEXT("✅ 動けている") : TEXT("🔴 動けていない（挟まり?）"));
+		}
+	}
+}
+
 void AXGearCCPawn::TickSlopeStats(float Dt)
 {
 	XGEAR_GT_SCOPE("CCPawn.TickSlopeStats");
@@ -958,6 +1067,15 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	const bool bLag = (LagHoldFrames <= 0);
 	if (LagHoldFrames > 0) { --LagHoldFrames; }
 	Arm->bEnableCameraLag = bLag;
+	{
+		// 🔴 C-4H 段 3: 落ちている間はカメラの位置の遅れを短く（並べ撮り = 遅れ 9 では落ちて 1.6 秒で機体が画の下へ外れた）→ 着地の後 0.5 秒で前の遅れへ戻す
+		const float Base = CamLagSpeed;
+		const float Fall = (GXGearCCFallCamLag > 0.f) ? GXGearCCFallCamLag : Base;
+		const float Want = (Move && Move->bDropping) ? Fall : Base;
+		if (CamLagNow <= 0.f) { CamLagNow = Base; }
+		CamLagNow = (Want >= CamLagNow) ? Want : FMath::FInterpConstantTo(CamLagNow, Want, DeltaSeconds, FMath::Max(Fall - Base, 1.f) / 0.5f);
+		Arm->CameraLagSpeed = CamLagNow;
+	}
 	Arm->bEnableCameraRotationLag = bLag;
 	const bool bMe = IsPlayerControlled();
 	if (IsFrozenByShell())
@@ -1067,10 +1185,28 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				       LAStreak.NumPoints(), LAStreak.IsVisible() ? 1 : 0);
 			}
 		}
-		TiltRoot->SetRelativeLocation(FVector(0.f, 0.f, LAZ));
+		// 🔴 C-4H 段 3: 着地の沈み（見た目だけ）
+		if (Move->DropCount != LandSinkSeen)
+		{
+			LandSinkSeen = Move->DropCount;
+			const float Vz = FMath::Max(0.f, -Move->LandVelCm.Z / M2Cm);
+			LandSinkV = -FMath::Min(Vz * 0.35f, 8.f) * FMath::Max(GXGearCCLandSink, 0.f) * M2Cm;
+			LandSinkMin = 0.f;
+		}
+		if (LandSinkV != 0.f || LandSinkZ != 0.f)
+		{
+			const float Wn = 12.f;
+			const float Dt = FMath::Min(DeltaSeconds, 0.05f);
+			LandSinkV += (-Wn * Wn * LandSinkZ - 2.f * Wn * LandSinkV) * Dt;
+			LandSinkZ = FMath::Clamp(LandSinkZ + LandSinkV * Dt, -30.f, 5.f);
+			LandSinkMin = FMath::Min(LandSinkMin, LandSinkZ);
+			if (FMath::Abs(LandSinkZ) < 0.05f && FMath::Abs(LandSinkV) < 1.f) { LandSinkZ = 0.f; LandSinkV = 0.f; }
+		}
+		TiltRoot->SetRelativeLocation(FVector(0.f, 0.f, LAZ + LandSinkZ));
 		TiltRoot->SetRelativeRotation(FQuat::Slerp(CurQ, Want, FMath::Clamp(DeltaSeconds * 8.f, 0.f, 1.f)));
 	}
 	TickSlopeStats(DeltaSeconds);
+	TickFallLog(DeltaSeconds);
 	if (bMe && Cam)
 	{
 		TickAim(DeltaSeconds);   // 🔴 C-4H: エイムとブーストの画面側（上の L-A の挙動のビットが置いたカメラの相対回転を、エイムの組が 1 以上なら上書きする）

@@ -216,6 +216,29 @@ private:
 	UPROPERTY(Transient) TObjectPtr<class UXGearCCMovement> ScratchMove;   // 表の印字用（式を 1 か所から読むための置き場。どの機体にも付いていない）
 	bool RigWantBoost(const TArray<FVector2D>& Pts, int32 Seg, bool bLoop, AXGearCCPawn* P, float ErrDeg) const;
 	float RigLookScale(const AXGearCCPawn* P) const;
+	// ---- 🔴 C-4H 段 3: 落とし口の入り方の行列（段 17・盤面 B・xgear.CCRig 17）----
+	void TickHatchRig(float Dt, AXGearCCPawn* P);
+	struct FHatchTrial
+	{
+		FString Name;
+		FVector2D Start = FVector2D::ZeroVector;
+		float StartYaw = 0.f, StartZ = 0.f, VTgt = 99.f;
+		TArray<FVector2D> Way;
+		bool bBoost = false, bExpectDrop = true, bKeys = false, bHKey = false;
+		int32 Hatch = -1;
+		FString Code;                 // ASCII の札（xgear.CCHatchRigOnly で絞る）
+		float LipMin = 0.f, LipMax = 999.f;   // 縁を越えたときの速さの帯（外れ = 未測定）
+	};
+	TArray<FHatchTrial> HatchTrials;
+	int32 HatchTi = 0, HatchWay = 0, HatchPhase = 0, HatchDrop0 = 0, HatchFall0 = 0, HatchWall0 = 0, HatchOk = 0, HatchNg = 0, HatchNa = 0, HatchBridge0 = -1, HatchLip0 = 0;
+	float HatchT = 0.f, HatchVMax = 0.f, HatchVLip = 0.f, HatchSupT = 0.f, HatchEscT = -1.f;
+	FString HatchBad;
+	int32 HatchKeyIdx = 0, HatchKeyPend = -1;   // 🔴 段 3: H キー（落とし口の練習）= 次の口・置くのを待っている口
+	int32 HatchKeyNoop = 0, KeyHatchNoop0 = 0;  // 落とし口が無い盤面で H を受けて何もしなかった回数（実キーのリグの証人）
+	float HatchKeyPendT = 0.f;
+	FVector2D KeyPos0 = FVector2D::ZeroVector;
+	float HatchCamLogT = 0.f, HatchFallT0 = -1.f, HatchLandT0 = -1.f;
+	int32 HatchShotMask = 0;
 	// ---- エイムのリグ（段 14）----
 	void TickAimRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn& S0);
 	int32 AimStep = 0, AimOk = 0, AimNg = 0;

@@ -104,6 +104,16 @@ public:
 	int32 FallCount = 0;            // 床の高さの下限（配置ファイルの param fall_z）より下へ落ちた回数
 	float FallZM = -1e9f;           // GameMode が書く
 	bool bCountFlat = false;        // 🔴 C-4H: コアの内部の試験（段 15）= 平らな床でも速さと旋回半径の標本を取る
+	// 🔴 C-4H 段 3: 降下の行の状態（リグが読む = 公開）
+	int32 FallStartsSeen = 0, FallLandsSeen = 0, FallHatchIdx = -1, FallPostWall0 = 0, FallLipSeen = 0, FallBlockLogged = 0;
+	float FallPostT = -1.f;
+	FVector2D FallPostXY = FVector2D::ZeroVector;
+	FString LastFallVerdict;          // 直近の着地の判定
+	float LandSinkZ = 0.f, LandSinkV = 0.f, LandSinkMin = 0.f;   // 🔴 段 3: 着地の沈み（胴体だけ・cm）
+	int32 LandSinkSeen = 0;
+	int32 FallUnwedgeSeen = 0;
+	float CamLagNow = 0.f;            // 🔴 段 3: 落ちている間のカメラの位置の遅れ（いまの値）
+	float ArmTargetM() const;         // 🔴 段 3: カメラのアームの狙いの長さ m（リグの並べ撮りが読む）
 	bool bSlopeStatsOn = false;     // 坂の計器を数えるのは坂の周回（段 10）の間だけ（終わった後のアイドリング前進の擦りを数えない）
 	float RampTimeS = 0.f;          // 足元の床が 3° より傾いていた時間
 	float RampMaxSpeedMps = 0.f;    // その間の最高速
@@ -144,6 +154,7 @@ private:
 	float GearRetryT = 0.f;        // 資産の形が見つかるまで再試行する（資産の登録簿が起動直後は答えない）
 	int32 GearRetryLeft = 20;
 	void TickSlopeStats(float Dt);
+	void TickFallLog(float Dt);       // 🔴 C-4H 段 3: 降下の行（[CC-FALL]）。どの機体も出す（リグ・確認部屋）
 	// L-A ビット 16（docs/80 §8）: 見た目だけの挙動（当たりの箱・カメラの基底は不変）
 	float LARollDeg = 0.f, LAPitchDeg = 0.f, LAPrevFwd = 0.f, LAAccel = 0.f, LAClock = 0.f;
 	bool bLAMotionWas = false;

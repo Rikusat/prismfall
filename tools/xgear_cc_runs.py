@@ -49,10 +49,11 @@ RUN_CMD_SHORT = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
 KIT_MAP = "/Game/XGear/Maps/XGear_CCK_HaloB"
 RUN_CMD_KIT = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
                "--field", "cc", "--map", KIT_MAP, "--skip-content", "--skip-build", "--lookdev", "--kill",
-               "--lookdev-sec", "990", "--shots", "2", "--force-attack", "0",
+               "--lookdev-sec", "1300", "--shots", "2", "--force-attack", "0",
                "--exec-extra", "xgear.CCRig 11"]   # 自転 → 経路の到達（配置ファイルの経路の全部 × 両陣営）→ 坂の周回 180 秒 → 🔴 C-2P: 坂の周回の 2 回目 180 秒（増築の周回・可動橋 = 倒れた姿）
 #   🔴 C-2P（増築）: 経路 5 → 10（× 両陣営 = 20 本）+ 坂の周回が 2 回 = ゲームの始まりから全段の終わりまで 912 秒（実測 rig11a）→ lookdev-sec 560 → 990。
 #      コマンドが変わった = 前の runs とは混ぜない（n を取り直す）
+#   🔴 C-4H 段 3: 段 17（落とし口の入り方の行列・45 試し ≈ 7 分）を足した = 段 17 の始まりがゲームの始まりから 775 秒（実測 cck run1）→ 990 では 29 / 45 試しで切れた → 1300
 RUN_CMD_KIT_SHORT = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"),
                      "--field", "cc", "--map", KIT_MAP, "--skip-content", "--skip-build", "--lookdev", "--kill",
                      "--lookdev-sec", "45", "--shots", "2", "--force-attack", "0",

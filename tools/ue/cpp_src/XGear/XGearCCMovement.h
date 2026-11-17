@@ -83,12 +83,38 @@ public:
 	float FloorZCm = 0.f;          // 足元の床の高さ（いちばん高い標本）cm
 	int32 FloorSamplesHit = 0;     // 直近の足元の標本で床に数えた数（0〜9）
 	int32 DropEdgeHoldTicks = 0;   // 🔴 C-2P: 落とし口の縁で高さを保った刻みの数（証人 = [CC-DROP] の行）
+	// 🔴 C-4H 段 3: 降下の記録（[CC-FALL] の元 = 機体が出す）。落ち始め / 落ちている間の壁 / 着地
+	int32 FallStarts = 0;
+	FVector FallStartPosCm = FVector::ZeroVector, FallStartVelCm = FVector::ZeroVector;   // 落ち始めの位置・水平の速度（UE）
+	float FallStartYawDeg = 0.f;
+	int32 FallWallHits = 0;        // 落ちている間に壁へ当たった回数
+	FString FallWallWhat;          // 落ちている間に最初に当たった物（類のタグ）
+	FVector LandPosCm = FVector::ZeroVector, LandVelCm = FVector::ZeroVector;   // 着地の位置（高さ = 着地の目標）・速度（縦 = 着く前の落ちる速さ）
+	float LandFloorZCm = 0.f;      // 着地した床の高さ（足元の標本）
+	int32 LipReturns = 0;          // 縁へ戻った回数（落差 < CCFallMin = 降下に数えない）
+	float LastLipM = 0.f;
+	int32 FallBlockedSub = 0;      // 降下の途中なのに下へ進めなかった刻み（この降下の中の数）
+	FString FallBlockWhat;         // 最初に支えた物
+	float FallBlockNz = 0.f, FallBlockFloorZCm = 0.f, FallBlockZCm = 0.f;
+	int32 FallBlockSamples = 0;
+	bool bFallSupported = false;   // 直前の刻みで支えられていた（xgear.CCAirSupport 1 = この間は宙ではない）
+	bool bFallTipping = false;     // 🔴 段 3: 中心が穴の上なのに縁に支えられている = 縁から穴へ滑り落ちている
+	int32 FallTipSub = 0;          // この降下の中で縁から押した刻み
+	FVector LastRimDirW = FVector::ZeroVector;
+	int32 LastNRim = 0;
+	FVector WedgeRefPos = FVector::ZeroVector;   // 🔴 段 3: 挟まりの見張り（降下の途中で 0.25 秒 2cm 未満）
+	float WedgeT = 0.f;
+	int32 FallUnwedges = 0;        // 累計（機体が [CC-FALL] に出す）
+	float FallVzPublic() const { return FallVz; }
+	static int32 AirSupport();     // xgear.CCAirSupport（1 = 支えられている間は宙ではない）
+	static int32 AirRule();        // xgear.CCAirRule（0 = 宙でも地上の式 / 1 = 自由落下 = 宙では推さない・曲がらない・ブーストしない）
+	void BeginFall(const FVector& Cur, float YawDeg);
 
 	void StopNow();                // 速度と舵を 0 に（置き直しのとき）
 	static bool GroundFollowOn();  // xgear.CCGroundFollow（1 = 足元 3 × 3 点 / 0 = 真下 1 本）
 	float HoverCm() const;         // 浮きの高さ cm（xgear.CCHover）
 
-	struct FFloor { float Z = 0.f; FVector N = FVector::UpVector; int32 NHit = 0; int32 NHeld = 0; };   // NHeld = 落とし口の縁で面の高さを置いた標本の数
+	struct FFloor { float Z = 0.f; FVector N = FVector::UpVector; int32 NHit = 0; int32 NHeld = 0; FVector RimDirW = FVector::ZeroVector; int32 NRim = 0; };   // NHeld = 落とし口の縁で面の高さを置いた標本の数・🔴 段 3: RimDirW = 縁（中心より高い床板の標本）から中心への向き
 	FFloor SampleFloor(const FVector& Center, float YawDeg) const;   // 船体の足元 3 × 3 点の床（機体の置き直しも使う）
 
 private:

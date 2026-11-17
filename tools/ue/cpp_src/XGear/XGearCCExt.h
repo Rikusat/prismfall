@@ -25,4 +25,12 @@ namespace XGearCCExt
 	int32 NumPlaceholders();
 	// 橋の姿（0 = 倒れ切った 〜 1 = 立ち切った）。橋が無ければ -1
 	float BridgeUpFrac(int32 Index);
+	// 🔴 C-4H 段 3（Ric 2026-11-17・docs/78 §5d）: 落とし口（配置ファイルの drop 行）と筒の撤去（xgear.CCHatchFall）
+	int32 HatchFall();                                    // 0 = 鎖の筒（C-2P）/ 1 = 自由落下（筒を撤去）
+	int32 NumHatches();
+	bool GetHatch(int32 I, FVector2D& OutC, float& OutZTop, float& OutZFloor, float& OutSize);
+	FString HatchName(int32 I);                           // 例 "SE#0"
+	int32 HatchAt(const FVector2D& MapXY, float MarginM);  // 落とし口の外接円 + MarginM の内 = 添字 / 外 = -1
+	void SetBridgeCmd(int32 Cmd);                         // リグ用: xgear.CCBridge を書く（-1 = 配置ファイルの既定）
+	int32 BridgeCmd();
 }

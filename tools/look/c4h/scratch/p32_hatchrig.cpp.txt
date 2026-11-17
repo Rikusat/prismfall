@@ -1,0 +1,239 @@
+// ════ 🔴 C-4H 段 3: 落とし口の入り方の行列（段 17 = xgear.CCRig 17・盤面 B）════
+//   Ric 2026-11-17「鎖の筒は撤去。自由落下でよい」= 筒の無い落ち方を、入り方を変えて測る（測ってから宙の決まりを選ぶ）。
+//   1 つの落とし口あたり 9 通り: slow3 / v4 / v5（内向き・ゆっくり = 遠い縁の下をくぐる帯）・lane（葉の車線から最高速）・diag（中線から斜め・最高速）・
+//   boost（中線から斜め・ブースト）・side（横から）・out（台の先から斜め外向き）・keys（実キー W + A / D = PollInput の道・照準へ舵とアイドリング前進を通る）
+//   + 橋ごとに落ちてはいけない 4 通り: tip（台の先の車止め）・sideedge（台の横の縁）・corner（台と葉の角）・parapet（葉の横の欄干をブーストで）。
+//   🔴 批評の後: 葉の車線は横 2.5m（欄干を擦らない = 前は 3.5m で擦って縁の速さが 12 m/s に落ちていた）・縁を越えたときの速さの帯（外れ = 未測定）
+//   置き場は落とし口の 2 つの中点（= 採取台の中線・コアから 24.5m）から作る: 外向き u = 中点 ÷ |中点|・横 w = 口 − 中点
+//   絞り込み = xgear.CCHatchRigOnly <札>（例 out・keys・v4）。数は [CC-FALL]（機体が出す）と [CC-HATCH-RIG]
+static FString GXGearCCHatchRigOnly;
+static FAutoConsoleVariableRef CVarXGearCCHatchRigOnly(TEXT("xgear.CCHatchRigOnly"), GXGearCCHatchRigOnly,
+	TEXT("CC 落とし口の入り方の行列（段 17）を札で絞る（空 = 全部。例 out・keys・v4・tip）"));
+void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
+{
+	auto KeysOff = [&]()
+	{
+		KeyInject(EKeys::W, false); KeyInject(EKeys::A, false); KeyInject(EKeys::D, false);
+	};
+	auto Fin = [&]()
+	{
+		KeysOff();
+		P->bRigDriven = true;
+		XGearCCExt::SetBridgeCmd(HatchBridge0);
+		P->SetDrive(0.f, 0.f, true);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HATCH-RIG] 判定 %s 落とし口の入り方 %d / %d 試し（未測定 %d = 狙いの速さに届かない）｜ xgear.CCHatchFall %d・xgear.CCAirRule %d・xgear.CCAirSupport %d・挙動の組 %d「%s」%s"),
+		       (HatchNg == 0 && HatchNa == 0) ? TEXT("✅") : TEXT("🔴"), HatchOk, HatchOk + HatchNg + HatchNa, HatchNa, XGearCCExt::HatchFall(), UXGearCCMovement::AirRule(),
+		       UXGearCCMovement::AirSupport(), HandIdx(), Hand().Name, (HatchNg + HatchNa) == 0 ? TEXT("") : *(TEXT(" ｜ 🔴 ") + HatchBad));
+		for (const FXGearCCSpawn& Sp : Spawns) { if (Sp.Team == PlayerTeam) { P->PlaceAtLevel(Sp.P, Sp.YawDeg, 0.f); break; } }   // 出撃点へ戻す
+		RigNext();
+	};
+	if (RigPhase == 0)
+	{
+		RigPhase = 1;
+		RigT = 0.f;
+		HatchTrials.Reset(); HatchTi = 0; HatchOk = 0; HatchNg = 0; HatchNa = 0; HatchBad.Reset(); HatchPhase = 0;
+		HatchBridge0 = XGearCCExt::BridgeCmd();
+		XGearCCExt::SetBridgeCmd(1);    // 倒れた姿（葉が台へ届く）
+		P->ApplyRole(0);                // ASSAULT = いちばん速い役割
+		const int32 NH = XGearCCExt::NumHatches();
+		if (NH == 0)
+		{
+			UE_LOG(LogTemp, Error, TEXT("[CC-HATCH-RIG] 🔴 落とし口が無い（配置ファイルの drop 行が 0 = この盤面では走らない）"));
+			HatchNg = 1; HatchBad = TEXT("落とし口が無い");
+			Fin();
+			return;
+		}
+		TMap<FString, TArray<int32>> ByBridge;
+		for (int32 h = 0; h < NH; ++h)
+		{
+			const FString Nm = XGearCCExt::HatchName(h);
+			int32 Hash = INDEX_NONE;
+			Nm.FindChar(TEXT('#'), Hash);
+			ByBridge.FindOrAdd(Hash == INDEX_NONE ? Nm : Nm.Left(Hash)).Add(h);
+		}
+		for (int32 h = 0; h < NH; ++h)
+		{
+			FVector2D C; float ZTop = 0.f, ZFloor = 0.f, Size = 5.f;
+			XGearCCExt::GetHatch(h, C, ZTop, ZFloor, Size);
+			const FString Nm = XGearCCExt::HatchName(h);
+			int32 Hash = INDEX_NONE;
+			Nm.FindChar(TEXT('#'), Hash);
+			const TArray<int32>& Pair = ByBridge.FindChecked(Hash == INDEX_NONE ? Nm : Nm.Left(Hash));
+			FVector2D M = C;
+			if (Pair.Num() == 2)
+			{
+				FVector2D C2; float A1, A2, A3;
+				XGearCCExt::GetHatch(Pair[0] == h ? Pair[1] : Pair[0], C2, A1, A2, A3);
+				M = (C + C2) * 0.5f;
+			}
+			const float AM = M.Size();
+			const FVector2D UOut = M / FMath::Max(AM, 1.f);
+			FVector2D W = C - M;
+			const float LH = W.Size();
+			W = (LH > 0.1f) ? W / LH : FVector2D(-UOut.Y, UOut.X);
+			auto Pt = [&](float A, float L) { return UOut * A + W * L; };
+			auto YawTo = [](const FVector2D& F, const FVector2D& T) { return FMath::RadiansToDegrees(FMath::Atan2(T.Y - F.Y, T.X - F.X)); };
+			// 葉の高さの手掛かり（PlaceAtLevel = 手掛かりの 3m 上から床を探す）: 台 = 床板の高さ・先の部 3.8°（折れ点 r 78）・主部 7.5°
+			auto ZAt = [&](float A)
+			{
+				if (A <= 29.f) { return ZTop; }
+				if (A <= 78.f) { return ZTop - (A - AM) * 0.0667f; }
+				return ZTop - (78.f - AM) * 0.0667f - (A - 78.f) * 0.1317f;
+			};
+			auto Add = [&](const TCHAR* Code, const TCHAR* What, float SA, float SL, const FVector2D& Look, const TArray<FVector2D>& Way, float VT, bool bB, bool bDrop,
+			               float LipMin, float LipMax, bool bKeys = false)
+			{
+				if (!GXGearCCHatchRigOnly.IsEmpty() && GXGearCCHatchRigOnly != Code) { return; }
+				FHatchTrial T;
+				T.Code = Code;
+				T.Name = FString::Printf(TEXT("%s %s（%s）"), *Nm, What, Code);
+				T.Start = Pt(SA, SL);
+				T.StartYaw = YawTo(T.Start, Look);
+				T.StartZ = ZAt(SA);
+				T.Way = Way;
+				T.VTgt = VT; T.bBoost = bB; T.bExpectDrop = bDrop; T.Hatch = bDrop ? h : -1;
+				T.LipMin = LipMin; T.LipMax = LipMax; T.bKeys = bKeys;
+				HatchTrials.Add(T);
+			};
+			const float Lane = 2.5f;                           // 葉の車線（使える半幅 ≈ 4.5 − 機体の半幅 1.0 = 3.5 の内側 1m）
+			const FVector2D Past = Pt(AM - 6.f, LH);           // 口の内側の先（追い掛けが口の上で止まらない）
+			const FVector2D A0 = Pt(31.f, 0.f);                // 中線の台の入口
+			const FVector2D Beyond = C + (C - A0).GetSafeNormal() * 6.f;
+			Add(TEXT("slow3"), TEXT("内向き 3 m/s"), 40.f, Lane, Pt(31.f, Lane), { Pt(31.f, Lane), C, Past }, 3.f, false, true, 2.5f, 3.6f);
+			Add(TEXT("v4"), TEXT("内向き 4 m/s"), 40.f, Lane, Pt(31.f, Lane), { Pt(31.f, Lane), C, Past }, 4.f, false, true, 3.5f, 4.6f);
+			Add(TEXT("v5"), TEXT("内向き 5 m/s"), 40.f, Lane, Pt(31.f, Lane), { Pt(31.f, Lane), C, Past }, 5.f, false, true, 4.5f, 5.6f);
+			Add(TEXT("lane"), TEXT("葉の車線から最高速"), 110.f, Lane, Pt(34.f, Lane), { Pt(34.f, Lane), C, Past }, 99.f, false, true, 15.f, 99.f);
+			Add(TEXT("diag"), TEXT("中線から斜め・最高速"), 70.f, 0.f, A0, { A0, C, Beyond }, 99.f, false, true, 15.f, 99.f);
+			Add(TEXT("boost"), TEXT("中線から斜め・ブースト"), 110.f, 0.f, A0, { A0, C, Beyond }, 99.f, true, true, 21.f, 99.f);
+			Add(TEXT("side"), TEXT("横から"), AM, -1.5f, Pt(AM, LH), { Pt(AM, LH + 6.f) }, 99.f, false, true, 9.f, 99.f);
+			Add(TEXT("out"), TEXT("台の先から斜め外向き"), AM - 3.3f, -1.0f, Pt(AM + 2.5f, LH + 2.f), { Pt(AM + 2.5f, LH + 2.f), Pt(AM + 5.f, LH + 4.f) }, 99.f, false, true, 9.f, 99.f);
+			Add(TEXT("keys"), TEXT("実キー W + A / D（PollInput）"), 60.f, 0.f, A0, { A0, C, Beyond }, 99.f, false, true, 0.f, 99.f, true);
+			if (Pair.Num() > 0 && Pair[0] == h)
+			{
+				// 落ちてはいけない所（橋ごとに 1 回）
+				Add(TEXT("tip"), TEXT("🔒 台の先（車止め）"), 28.f, 0.f, Pt(10.f, 0.f), { Pt(10.f, 0.f) }, 99.f, false, false, 0.f, 99.f);
+				Add(TEXT("sideedge"), TEXT("🔒 台の横の縁"), 28.3f, -2.f, Pt(28.3f, 14.f), { Pt(28.3f, 14.f) }, 99.f, false, false, 0.f, 99.f);
+				Add(TEXT("corner"), TEXT("🔒 台と葉の角"), 32.f, 0.f, Pt(29.5f, 12.f), { Pt(29.5f, 12.f) }, 99.f, false, false, 0.f, 99.f);
+				Add(TEXT("parapet"), TEXT("🔒 葉の横の欄干（ブースト）"), 80.f, 0.f, Pt(55.f, 8.f), { Pt(55.f, 8.f) }, 99.f, true, false, 0.f, 99.f);
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HATCH-RIG] 開始 落とし口 %d・試し %d（絞り込み「%s」）｜ xgear.CCHatchFall %d・xgear.CCAirRule %d・xgear.CCAirSupport %d・挙動の組 %d「%s」・役割 ASSAULT"),
+		       NH, HatchTrials.Num(), *GXGearCCHatchRigOnly, XGearCCExt::HatchFall(), UXGearCCMovement::AirRule(), UXGearCCMovement::AirSupport(), HandIdx(), Hand().Name);
+		return;
+	}
+	if (RigPhase == 1)
+	{
+		P->SetDrive(0.f, 0.f, true);
+		if (RigT < 0.8f) { return; }   // 葉が倒れた姿へ配られるのを待つ
+		RigPhase = 2;
+	}
+	if (HatchTi >= HatchTrials.Num())
+	{
+		Fin();
+		return;
+	}
+	const FHatchTrial& T = HatchTrials[HatchTi];
+	auto ErrTo = [&](const FVector2D& Tgt)
+	{
+		const FVector2D To = Tgt - P->MapXY();
+		const float Want = FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X));
+		return FRotator::NormalizeAxis(Want - P->MapYawDeg());   // 正 = 左へ向けたい
+	};
+	// 実キーの試しはキーの状態をフレームに 1 回だけ入れる（C-301）
+	bool KW = false, KA = false, KD = false;
+	auto Done = [&](const TCHAR* What)
+	{
+		const int32 Drops = P->Move->DropCount - HatchDrop0, Falls = P->Move->FallStarts - HatchFall0, Walls = P->Move->WallHits - HatchWall0;
+		const int32 Lips = P->Move->LipReturns - HatchLip0;
+		const float Moved = FVector2D::Distance(P->MapXY(), P->FallPostXY);
+		int32 Res = 0;   // 1 = ✅ / 0 = 🔴 / 2 = 未測定
+		FString Got;
+		if (T.bExpectDrop)
+		{
+			const bool bSpeed = (HatchVLip >= T.LipMin && HatchVLip <= T.LipMax) || Falls == 0;
+			const bool bLanded = (Falls == 1 && Drops == 1 && P->FallHatchIdx == T.Hatch && P->LastFallVerdict.StartsWith(TEXT("✅")) && Moved >= 1.f);
+			const bool bLipOk = (T.Code == TEXT("out") && Drops == 0 && Lips >= 1 && Moved >= 1.f);   // 外向きは縁へ戻って走れるのも可（引っ掛からなければ）
+			Res = !bSpeed ? 2 : ((bLanded || bLipOk) ? 1 : 0);
+			Got = FString::Printf(TEXT("縁を越えたときの速さ %.1f m/s（帯 %.1f〜%.0f・最高 %.1f）・落ち始め %d・着地 %d・縁へ戻った %d・落とし口 %s（狙い %s）・着地の後 %.1fm 動いた・走った間の壁 %d 回・%s"),
+			                      HatchVLip, T.LipMin, T.LipMax, HatchVMax, Falls, Drops, Lips, P->FallHatchIdx >= 0 ? *XGearCCExt::HatchName(P->FallHatchIdx) : TEXT("外"),
+			                      *XGearCCExt::HatchName(T.Hatch), Moved, Walls, Drops > 0 ? *P->LastFallVerdict : (Lips > 0 ? TEXT("縁へ戻った（降下なし）") : TEXT("（着地なし）")));
+		}
+		else
+		{
+			Res = (Falls == 0 && Drops == 0 && Walls >= 1) ? 1 : 0;
+			Got = FString::Printf(TEXT("落ち始め %d（0 が条件）・最高 %.1f m/s・壁 %d 回（1 以上 = 縁まで押していた証人）"), Falls, HatchVMax, Walls);
+		}
+		if (Res == 1) { ++HatchOk; } else if (Res == 2) { ++HatchNa; } else { ++HatchNg; }
+		if (Res != 1) { HatchBad += T.Name.Left(28) + TEXT(" / "); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HATCH-RIG] %s 試し %d/%d %s ｜ %s ｜ %s"), Res == 1 ? TEXT("✅") : (Res == 2 ? TEXT("⚪ 未測定") : TEXT("🔴")),
+		       HatchTi + 1, HatchTrials.Num(), *T.Name, What, *Got);
+		KeysOff();
+		P->bRigDriven = true;
+		++HatchTi;
+		HatchPhase = 0;
+	};
+	HatchT += Dt;
+	const float V = P->SpeedMps();
+	switch (HatchPhase)
+	{
+	case 0:   // 置く（止まって）
+		KeysOff();
+		P->bRigDriven = true;
+		P->PlaceAtLevel(T.Start, T.StartYaw, T.StartZ);
+		HatchDrop0 = P->Move->DropCount; HatchFall0 = P->Move->FallStarts; HatchWall0 = P->Move->WallHits; HatchLip0 = P->Move->LipReturns;
+		HatchT = 0.f; HatchWay = 0; HatchVMax = 0.f; HatchVLip = 0.f;
+		P->FallPostXY = P->MapXY();
+		P->SetDrive(0.f, 0.f, true);
+		HatchPhase = 1;
+		return;
+	case 1:   // 落ち着く 0.5 秒
+		P->SetDrive(0.f, 0.f, true);
+		if (P->Move->bDropping) { HatchPhase = 3; HatchT = 0.f; return; }   // 置いた所で落ち始めた = 置き場の誤り（行に出る）
+		if (HatchT >= 0.5f)
+		{
+			HatchPhase = 2; HatchT = 0.f;
+			if (T.bKeys) { P->bRigDriven = false; }   // 実キー = 機体の入力の道（PollInput）へ返す
+		}
+		return;
+	case 2:   // 走る
+	{
+		HatchVMax = FMath::Max(HatchVMax, V);
+		if (P->Move->bDropping) { HatchVLip = V; HatchPhase = 3; HatchT = 0.f; break; }
+		if (HatchWay < T.Way.Num() - 1 && FVector2D::Distance(P->MapXY(), T.Way[HatchWay]) < 2.5f) { ++HatchWay; }
+		const float Err = ErrTo(T.Way[HatchWay]);
+		if (T.bKeys)
+		{
+			KW = true;
+			KA = (Err > 6.f);
+			KD = (Err < -6.f);
+		}
+		else
+		{
+			float Thr = 1.f;
+			bool bBrk = false;
+			if (T.VTgt < 50.f && V > T.VTgt) { Thr = 0.f; bBrk = (V > T.VTgt + 2.5f); }
+			P->SetDrive(Thr, FMath::Clamp(-Err / RigSteerDeg, -1.f, 1.f), bBrk, T.bBoost);
+		}
+		if (HatchT > (T.bExpectDrop ? 9.f : 6.f)) { Done(T.bExpectDrop ? TEXT("🔴 9 秒で落ちなかった") : TEXT("6 秒 押した")); return; }
+		break;
+	}
+	case 3:   // 落ちている（入力は走っていたときのまま）
+		if (T.bKeys) { KW = true; }
+		else { P->SetDrive(T.VTgt < 50.f ? 0.f : 1.f, 0.f, false, T.bBoost); }
+		if (P->Move->DropCount > HatchDrop0 || P->Move->LipReturns > HatchLip0) { HatchPhase = 4; HatchT = 0.f; P->FallPostXY = P->MapXY(); }
+		else if (HatchT > 5.f) { Done(TEXT("🔴 5 秒で着地も縁へ戻りもしない = 引っ掛かった")); return; }
+		break;
+	case 4:   // 着地（または縁へ戻った）の後 1.3 秒（前へ押す = 動けるか）
+		if (T.bKeys) { KW = true; }
+		else { P->SetDrive(1.f, 0.f, false); }
+		if (HatchT >= 1.3f) { Done(P->Move->DropCount > HatchDrop0 ? TEXT("着地した") : TEXT("縁へ戻った")); return; }
+		break;
+	default:
+		break;
+	}
+	if (T.bKeys)
+	{
+		KeyInject(EKeys::W, KW); KeyInject(EKeys::A, KA); KeyInject(EKeys::D, KD);
+	}
+}
+

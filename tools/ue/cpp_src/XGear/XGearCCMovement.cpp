@@ -39,6 +39,17 @@ static int32 GXGearCCFall = 1;
 static FAutoConsoleVariableRef CVarXGearCCFall(TEXT("xgear.CCFall"), GXGearCCFall,
 	TEXT("CC 床: 1 = 足元の床が今より xgear.CCFallMin m 以上 下のとき重力で落ちる（既定・落とし口）/ 0 = 前の作り（1 刻みで下の床へ置き直す）"));
 static float GXGearCCFallMin = 1.0f;
+// 🔴 C-4H 段 3（Ric 2026-11-17・自由落下）: 宙の決まり。0 = 今の作り（宙でも地上の式 = 推す・曲がる・ブースト）/ 1 = 自由落下（宙では推さない・曲がらない・ブーストしない。
+//    縁を越えたときの水平の速さのまま落ちる・向きの回りは 0.15 秒で止まる）。🔴 測る版 = 既定 0（入り方の行列で決める）
+static int32 GXGearCCAirSupport = 1;   // 🔴 段 3 の既定
+static FAutoConsoleVariableRef CVarXGearCCAirSupport(TEXT("xgear.CCAirSupport"), GXGearCCAirSupport,
+	TEXT("CC 宙の定義（C-4H 段 3）: 1 = 降下の途中でも、下へ進めずに支えられている間は宙ではない（重力と降下の秒を止め・地上の式で推す・曲がる）/ 0 = 降下の途中はずっと宙"));
+static float GXGearCCTipMps = 3.f;
+static FAutoConsoleVariableRef CVarXGearCCTipMps(TEXT("xgear.CCTipMps"), GXGearCCTipMps,
+	TEXT("CC 縁へ滑り落ちる（C-4H 段 3）: 降下の途中で中心が穴の上なのに縁に支えられているとき、縁から穴へ向かう水平の速さの下限 m/s（既定 3・0 = しない）"));
+static int32 GXGearCCAirRule = 1;   // 🔴 段 3 の既定（宙 = 自由落下）
+static FAutoConsoleVariableRef CVarXGearCCAirRule(TEXT("xgear.CCAirRule"), GXGearCCAirRule,
+	TEXT("CC 宙の決まり（C-4H 段 3）: 0 = 宙でも地上の式 / 1 = 自由落下（宙では推さない・曲がらない・ブーストしない = 縁を越えたときの水平の速さのまま）"));
 // 🔴 C-2P（Ric 2026-11-15・docs/78 §5c.4）: 縁の落下止め（見えない箱 = タグ CC_FENCE）に当たったときの止まり方。
 //    条件 =「止まり方が急でないこと（縁に沿って滑る）」。壁（遮蔽・胸壁 = 見える物）は前のまま（擦る = WallScrub）。
 //    xgear.CCEdgeScrub = 縁で失う速さの割合（既定 0 = 擦らない / −1 = 壁と同じ 0.35）・xgear.CCEdgeAlign = 機首を縁に沿う向きへ寄せる速さ 1/s（既定 4・0 = 寄せない）
@@ -56,6 +67,41 @@ static int32 GXGearCCDropEdgeHold = 2;
 static FAutoConsoleVariableRef CVarXGearCCDropEdgeHold(TEXT("xgear.CCDropEdgeHold"), GXGearCCDropEdgeHold,
 	TEXT("CC 床: 落とし口の縁で高さを保つ（既定 1）。足元の標本の一部が 1m 以上 下の床（穴の底）を見ている間、その標本には残りの標本の面の高さを置く。0 = 前の作り（坂の上の穴の縁で 1 刻み沈む = 陰性対照）。🔴 C-4H: 2 = 既定 = 急な面（鎖の筒の壁）に当たった標本・何にも当たらない標本にも置く / 1 = C-2P の作り（穴の底が見えた標本だけ）"));
 bool UXGearCCMovement::GroundFollowOn() { return GXGearCCGroundFollow != 0; }
+int32 UXGearCCMovement::AirRule() { return GXGearCCAirRule; }
+int32 UXGearCCMovement::AirSupport() { return GXGearCCAirSupport; }
+void UXGearCCMovement::BeginFall(const FVector& Cur, float YawDeg)
+{
+	if (bDropping) { return; }
+	bDropping = true;
+	DropStartZCm = Cur.Z;
+	DropT = 0.f;
+	++FallStarts;
+	FallStartPosCm = Cur;
+	FallStartVelCm = FVector(Velocity.X, Velocity.Y, 0.f);
+	FallStartYawDeg = YawDeg;
+	FallWallHits = 0;
+	FallWallWhat.Reset();
+	FallBlockedSub = 0;
+	FallBlockWhat.Reset();
+	bFallSupported = false;
+	bFallTipping = false;
+	FallTipSub = 0;
+	WedgeRefPos = Cur;
+	WedgeT = 0.f;
+}
+static FString CCHitWhat(const FHitResult& Hit)
+{
+	if (const AActor* HA = Hit.GetActor())
+	{
+		for (const FName& TagN : HA->Tags)
+		{
+			const FString TS = TagN.ToString();
+			if (TS.StartsWith(TEXT("CCK_CLS_")) || TS.StartsWith(TEXT("CCK_AKEY_")) || TS.StartsWith(TEXT("CCK_FENCE")) || TS == TEXT("CC_FENCE")) { return TS; }
+		}
+		return HA->GetName();
+	}
+	return TEXT("?");
+}
 float UXGearCCMovement::HoverCm() const { return (GXGearCCHover >= 0.f ? GXGearCCHover : HoverM) * M2Cm; }
 
 // 🔴 C-4H: 既定は「挙動の組」の値（機体が書いた数）。cvar（0 以上）はその上書き = 確認部屋のノブ
@@ -181,6 +227,22 @@ UXGearCCMovement::FFloor UXGearCCMovement::SampleFloor(const FVector& C, float Y
 	}
 	const float Step = CCStepMaxCm();
 	const float Ref = Ok[1][1] ? Z[1][1] : (C.Z - HalfHeightCm - HoverCm());
+	// 🔴 段 3: 縁（支え）の標本 = 中心の床より高く（中心の床 + StepMax より上）、船体の中心より低い床（穴の縁の床板）。向き = 縁から中心へ
+	{
+		FVector Sum = FVector::ZeroVector;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			for (int32 j = 0; j < 3; ++j)
+			{
+				if (Ok[i][j] && Z[i][j] > Ref + Step && Z[i][j] <= C.Z)
+				{
+					Sum -= Fwd * (float(i - 1) * HalfLenCm) + Right * (float(j - 1) * HalfWidCm);
+					++Out.NRim;
+				}
+			}
+		}
+		Out.RimDirW = FVector(Sum.X, Sum.Y, 0.f).GetSafeNormal();
+	}
 	float MaxZ = -1e9f;
 	float RowSum[3] = { 0.f, 0.f, 0.f }, ColSum[3] = { 0.f, 0.f, 0.f };
 	int32 RowN[3] = { 0, 0, 0 }, ColN[3] = { 0, 0, 0 };
@@ -309,91 +371,106 @@ void UXGearCCMovement::StepOnce(float Dt)
 	const FVector Fwd = FRotator(0.f, Rot.Yaw, 0.f).Vector();
 	const FVector Right(-Fwd.Y, Fwd.X, 0.f);
 
-	// ---- 前後 ----
-	float VF = FVector::DotProduct(Velocity, Fwd) / M2Cm;
-	float VR = FVector::DotProduct(Velocity, Right) / M2Cm;
-	float T = FMath::Clamp(Throttle, -1.f, 1.f);
-	// ---- 🔴 C-4H: ブースト（Shift）。計器が残っている間だけ効く・空にしたら離すまで再点火しない・点火には BoostMinStart 以上が要る ----
+	// 🔴 C-4H 段 3: 自由落下（xgear.CCAirRule 1）の宙 = 推さない・曲がらない・ブーストしない。水平の速度は縁を越えたときのまま
+	const bool bAir = bDropping && GXGearCCAirRule == 1 && !(GXGearCCAirSupport != 0 && bFallSupported && !bFallTipping);   // 🔴 縁から滑り落ちている間は宙のまま
+	FRotator NewRot(0.f, Rot.Yaw, 0.f);
+	if (bAir)
 	{
-		const bool bWant = bBoost && !bBrake && HasBoost();
-		if (!bBoost) { bBoostLock = false; }
-		const bool bWas = bBoosting;
-		if (bWant && !bBoostLock && (bBoosting || BoostMeter >= BoostMinStart || bBoostInfinite))
+		bBoosting = false;
+		YawRateDeg *= FMath::Exp(-Dt / 0.15f);
+		NewRot = FRotator(0.f, Rot.Yaw + YawRateDeg * Dt, 0.f);
+		Velocity.Z = 0.f;
+		FwdSpeedMps = FVector::DotProduct(Velocity, Fwd) / M2Cm;
+		SideSpeedMps = FVector::DotProduct(Velocity, Right) / M2Cm;
+	}
+	else
+	{
+		// ---- 前後 ----
+		float VF = FVector::DotProduct(Velocity, Fwd) / M2Cm;
+		float VR = FVector::DotProduct(Velocity, Right) / M2Cm;
+		float T = FMath::Clamp(Throttle, -1.f, 1.f);
+		// ---- 🔴 C-4H: ブースト（Shift）。計器が残っている間だけ効く・空にしたら離すまで再点火しない・点火には BoostMinStart 以上が要る ----
 		{
-			bBoosting = true;
-			BoostIdleT = 0.f;
-			BoostUsedSec += Dt;
-			if (!bBoostInfinite)
+			const bool bWant = bBoost && !bBrake && HasBoost();
+			if (!bBoost) { bBoostLock = false; }
+			const bool bWas = bBoosting;
+			if (bWant && !bBoostLock && (bBoosting || BoostMeter >= BoostMinStart || bBoostInfinite))
 			{
-				BoostMeter -= Dt / FMath::Max(BoostSec, 0.05f);
-				if (BoostMeter <= 0.f) { BoostMeter = 0.f; bBoosting = false; bBoostLock = true; }
+				bBoosting = true;
+				BoostIdleT = 0.f;
+				BoostUsedSec += Dt;
+				if (!bBoostInfinite)
+				{
+					BoostMeter -= Dt / FMath::Max(BoostSec, 0.05f);
+					if (BoostMeter <= 0.f) { BoostMeter = 0.f; bBoosting = false; bBoostLock = true; }
+				}
 			}
+			else
+			{
+				bBoosting = false;
+				BoostIdleT += Dt;
+				if (BoostIdleT >= BoostRegenDelay) { BoostMeter = FMath::Min(1.f, BoostMeter + Dt / FMath::Max(BoostRegenSec, 0.05f)); }
+			}
+			if (bBoosting && !bWas) { ++BoostStarts; }
+			if (bBoosting) { T = 1.f; }   // ブースト = 前へ全開
+		}
+		const float VTop = bBoosting ? BoostVMaxMps : VMaxMps;
+		float Target = (T >= 0.f) ? T * VTop : T * VMaxMps * RevRatioK;
+		float Rate;
+		if (bBrake)
+		{
+			Target = 0.f;
+			Rate = BrakeAccMps2;
+		}
+		else if (FMath::IsNearlyZero(T))
+		{
+			Rate = CoastAccMps2;
+		}
+		else if (FMath::Abs(Target) > FMath::Abs(VF) && (Target * VF >= 0.f))
+		{
+			Rate = bBoosting ? AccMps2 * BoostAccK : AccMps2;   // 同じ向きへ速くする
+		}
+		else if (!bLegacy && T > 0.f && VF > 0.f)
+		{
+			Rate = OverBleedMps2;               // 🔴 C-4H: 前へ押したまま目標より速い（ブーストの後・スロットルを戻した）= ゆるく戻る
 		}
 		else
 		{
-			bBoosting = false;
-			BoostIdleT += Dt;
-			if (BoostIdleT >= BoostRegenDelay) { BoostMeter = FMath::Min(1.f, BoostMeter + Dt / FMath::Max(BoostRegenSec, 0.05f)); }
+			Rate = BrakeAccMps2;                // 逆向きへ入れた・目標より速い = 止める側
 		}
-		if (bBoosting && !bWas) { ++BoostStarts; }
-		if (bBoosting) { T = 1.f; }   // ブースト = 前へ全開
-	}
-	const float VTop = bBoosting ? BoostVMaxMps : VMaxMps;
-	float Target = (T >= 0.f) ? T * VTop : T * VMaxMps * RevRatioK;
-	float Rate;
-	if (bBrake)
-	{
-		Target = 0.f;
-		Rate = BrakeAccMps2;
-	}
-	else if (FMath::IsNearlyZero(T))
-	{
-		Rate = CoastAccMps2;
-	}
-	else if (FMath::Abs(Target) > FMath::Abs(VF) && (Target * VF >= 0.f))
-	{
-		Rate = bBoosting ? AccMps2 * BoostAccK : AccMps2;   // 同じ向きへ速くする
-	}
-	else if (!bLegacy && T > 0.f && VF > 0.f)
-	{
-		Rate = OverBleedMps2;               // 🔴 C-4H: 前へ押したまま目標より速い（ブーストの後・スロットルを戻した）= ゆるく戻る
-	}
-	else
-	{
-		Rate = BrakeAccMps2;                // 逆向きへ入れた・目標より速い = 止める側
-	}
-	VF = FMath::FInterpConstantTo(VF, Target, Dt, Rate);
+		VF = FMath::FInterpConstantTo(VF, Target, Dt, Rate);
 
-	// ---- 横すべり ----
-	VR *= FMath::Exp(-Grip() * Dt);
-	// 合計の速さ（前後 + 横）を最高速で頭打ちにする。横すべりのぶん前後が落ちる = 曲がると少し遅くなる。
-	// これが無いと、舵いっぱいの旋回で合計の速さが最高速を 6% 超えた（計測で見つけた = 旋回の点の円の当てはめ ≠ v/ω）
-	// 🔴 C-4H: 頭打ち = EnvMps（ブースト中 = ブーストの最高速・切った後は OverBleed で最高速へ戻る）。組 0 は最高速のまま
-	if (bLegacy) { EnvMps = VMaxMps; }
-	else if (bBoosting) { EnvMps = BoostVMaxMps; }
-	else { EnvMps = FMath::Max(VMaxMps, FMath::FInterpConstantTo(FMath::Max(EnvMps, VMaxMps), VMaxMps, Dt, OverBleedMps2)); }
-	if (VF > 0.f && VF * VF + VR * VR > EnvMps * EnvMps)
-	{
-		VF = FMath::Sqrt(FMath::Max(0.f, EnvMps * EnvMps - VR * VR));
-	}
+		// ---- 横すべり ----
+		VR *= FMath::Exp(-Grip() * Dt);
+		// 合計の速さ（前後 + 横）を最高速で頭打ちにする。横すべりのぶん前後が落ちる = 曲がると少し遅くなる。
+		// これが無いと、舵いっぱいの旋回で合計の速さが最高速を 6% 超えた（計測で見つけた = 旋回の点の円の当てはめ ≠ v/ω）
+		// 🔴 C-4H: 頭打ち = EnvMps（ブースト中 = ブーストの最高速・切った後は OverBleed で最高速へ戻る）。組 0 は最高速のまま
+		if (bLegacy) { EnvMps = VMaxMps; }
+		else if (bBoosting) { EnvMps = BoostVMaxMps; }
+		else { EnvMps = FMath::Max(VMaxMps, FMath::FInterpConstantTo(FMath::Max(EnvMps, VMaxMps), VMaxMps, Dt, OverBleedMps2)); }
+		if (VF > 0.f && VF * VF + VR * VR > EnvMps * EnvMps)
+		{
+			VF = FMath::Sqrt(FMath::Max(0.f, EnvMps * EnvMps - VR * VR));
+		}
 
-	// ---- 舵 ----
-	const float WFull = DesignYawRateDeg(VF, bBrake);
-	const float WCmd = FMath::Clamp(Steer, -1.f, 1.f) * WFull * ((VF >= (bLegacy ? 0.f : -0.2f)) ? 1.f : -1.f);
-	if (bHeadingLock)
-	{
-		YawRateDeg = 0.f;   // 🔴 C-4H 段 2: 自由アングル = 進行方向を固定（押した瞬間に回っていた分も止める = 舵の遅れのぶん回り続けない）。壁の応答（縁で機首を寄せる）は物理なので残す
-	}
-	else
-	{
-		YawRateDeg += (WCmd - YawRateDeg) * (1.f - FMath::Exp(-Dt / Lag()));
-	}
-	const FRotator NewRot(0.f, Rot.Yaw + YawRateDeg * Dt, 0.f);
+		// ---- 舵 ----
+		const float WFull = DesignYawRateDeg(VF, bBrake);
+		const float WCmd = FMath::Clamp(Steer, -1.f, 1.f) * WFull * ((VF >= (bLegacy ? 0.f : -0.2f)) ? 1.f : -1.f);
+		if (bHeadingLock)
+		{
+			YawRateDeg = 0.f;   // 🔴 C-4H 段 2: 自由アングル = 進行方向を固定（押した瞬間に回っていた分も止める = 舵の遅れのぶん回り続けない）。壁の応答（縁で機首を寄せる）は物理なので残す
+		}
+		else
+		{
+			YawRateDeg += (WCmd - YawRateDeg) * (1.f - FMath::Exp(-Dt / Lag()));
+		}
+		NewRot = FRotator(0.f, Rot.Yaw + YawRateDeg * Dt, 0.f);
 
-	// 速度は世界の中のベクトルとして持つ（向きが先に回る → 次のフレームで横の成分が出る = 横すべり）
-	Velocity = (Fwd * VF + Right * VR) * M2Cm;
-	FwdSpeedMps = VF;
-	SideSpeedMps = VR;
+		// 速度は世界の中のベクトルとして持つ（向きが先に回る → 次のフレームで横の成分が出る = 横すべり）
+		Velocity = (Fwd * VF + Right * VR) * M2Cm;
+		FwdSpeedMps = VF;
+		SideSpeedMps = VR;
+	}
 
 	// ---- 床からの高さ ----
 	const FVector Cur = UpdatedComponent->GetComponentLocation();
@@ -404,6 +481,8 @@ void UXGearCCMovement::StepOnce(float Dt)
 		// 🔴 C-2N-B: 動いた後の位置で足元 3 × 3 点を読む（坂の上り口で前の角が坂に刺さらない）
 		const FFloor F = SampleFloor(Cur + FVector(Delta.X, Delta.Y, 0.f), NewRot.Yaw);
 		FloorSamplesHit = F.NHit;
+		LastRimDirW = F.RimDirW;
+		LastNRim = F.NRim;
 		if (F.NHeld > 0) { ++DropEdgeHoldTicks; }
 		if (F.NHit > 0)
 		{
@@ -413,9 +492,9 @@ void UXGearCCMovement::StepOnce(float Dt)
 			if (GXGearCCFall != 0 && TargetZ < Cur.Z - FMath::Max(GXGearCCFallMin, 0.2f) * M2Cm)
 			{
 				// 🔴 C-2P: 床が大きく下 = 重力で落ちる（水平の速さはそのまま = 鎖の筒の壁が止める）。着地 = 床 + 浮き に届いた刻み
-				if (!bDropping) { bDropping = true; DropStartZCm = Cur.Z; DropT = 0.f; }
-				DropT += Dt;
-				FallVz -= 980.f * Dt;
+				BeginFall(Cur, Rot.Yaw);
+				if (GXGearCCAirSupport != 0 && bFallSupported) { FallVz = -50.f; }   // 🔴 段 3: 支えられている間は重力を積まない・秒も進めない（下へ 0.5 m/s の探り = 支えが外れたら分かる）
+				else { DropT += Dt; FallVz -= 980.f * Dt; }
 				WantZ = FMath::Max(Cur.Z + FallVz * Dt, TargetZ);
 				FloorNormalW = FVector::UpVector;
 			}
@@ -423,10 +502,24 @@ void UXGearCCMovement::StepOnce(float Dt)
 			{
 				if (bDropping)
 				{
+					// 🔴 段 3: 着地の記録。落差が CCFallMin 未満 = 縁へ戻った（降下に数えない）
+					const float DropM = (DropStartZCm - TargetZ) / M2Cm;
+					LandPosCm = FVector(Cur.X, Cur.Y, TargetZ);
+					LandFloorZCm = F.Z;
+					LandVelCm = FVector(Velocity.X, Velocity.Y, FallVz);
 					bDropping = false;
-					++DropCount;
-					LastDropM = (DropStartZCm - TargetZ) / M2Cm;
-					LastDropSec = DropT;
+					bFallSupported = false;
+					if (DropM >= FMath::Max(GXGearCCFallMin, 0.2f))
+					{
+						++DropCount;
+						LastDropM = DropM;
+						LastDropSec = DropT;
+					}
+					else
+					{
+						++LipReturns;
+						LastLipM = DropM;
+					}
 				}
 				WantZ = TargetZ;
 				FallVz = 0.f;
@@ -436,9 +529,9 @@ void UXGearCCMovement::StepOnce(float Dt)
 		{
 			// 床が無い（縁の外）= 落ちる。柵が止めるので、ここへ来るのは柵の無い所だけ（陰性対照で数える）
 			// 🔴 C-4H: 落とし口へ「中心が筒の中の物に当たる位置」から入ると、床の標本が 1 つも無くなってここから落ち始める = これも降下に数える
-			if (!bDropping) { bDropping = true; DropStartZCm = Cur.Z; DropT = 0.f; }
-			DropT += Dt;
-			FallVz -= 980.f * Dt;
+			BeginFall(Cur, Rot.Yaw);
+			if (GXGearCCAirSupport != 0 && bFallSupported) { FallVz = -50.f; }
+			else { DropT += Dt; FallVz -= 980.f * Dt; }
 			WantZ = Cur.Z + FallVz * Dt;
 			FloorNormalW = FVector::UpVector;
 		}
@@ -475,6 +568,11 @@ void UXGearCCMovement::StepOnce(float Dt)
 		{
 			++WallHits;
 			if (bEdge) { ++EdgeHits; }
+			if (bDropping)
+			{
+				++FallWallHits;                                            // 🔴 段 3: 落ちている間の壁（落とし口の向こうの縁・結晶・遮蔽）
+				if (FallWallWhat.IsEmpty()) { FallWallWhat = CCHitWhat(Hit); }
+			}
 			if (GXGearCCWallLog != 0 && WallLogN < 400)
 			{
 				// C-2P instrument: where a wall hit happened and against what (xgear.CCWallLog 1)
@@ -517,6 +615,50 @@ void UXGearCCMovement::StepOnce(float Dt)
 		{
 			UpdatedComponent->SetWorldRotation(FRotator(0.f, NewRot.Yaw + AlignYaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 			EdgeAlignDegSum += FMath::Abs(AlignYaw);
+		}
+	}
+	// 🔴 段 3 の計器と定義: 降下の途中なのに下へ進めなかった（何かに支えられている）= 刻みを数え、最初の 1 つの相手を控える
+	if (bDropping)
+	{
+		const float Act = UpdatedComponent->GetComponentLocation().Z - Cur.Z;
+		const bool bBlocked = (Delta.Z < -0.5f) && (Act > 0.3f * Delta.Z);
+		if (bBlocked)
+		{
+			++FallBlockedSub;
+			if (FallBlockWhat.IsEmpty())
+			{
+				FallBlockWhat = Hit.IsValidBlockingHit() ? CCHitWhat(Hit) : FString(TEXT("（当たり無し）"));
+				FallBlockNz = Hit.IsValidBlockingHit() ? float(Hit.Normal.Z) : 0.f;
+				FallBlockFloorZCm = FloorZCm;
+				FallBlockZCm = Cur.Z;
+				FallBlockSamples = FloorSamplesHit;
+			}
+		}
+		bFallSupported = bBlocked;
+		// 🔴 段 3: 縁へ滑り落ちる = 中心（重心）が穴の上なのに縁に支えられている（箱の船体は傾かない = 傾いて落ちる代わり）
+		bFallTipping = bBlocked && GXGearCCTipMps > 0.f && LastNRim > 0 && (Cur.Z - FloorZCm) > 150.f;
+		if (bFallTipping)
+		{
+			const float Along = FVector::DotProduct(Velocity, LastRimDirW);
+			const float Want = GXGearCCTipMps * M2Cm;
+			if (Along < Want) { Velocity += LastRimDirW * (Want - Along); }
+			++FallTipSub;
+		}
+		// 🔴 段 3: 挟まりの見張り = 降下の途中で 0.25 秒 2cm 未満しか動けない → 水平の速さを 0（縁の角へ向いた速さが毎刻み止められ続ける形を断つ。
+		//    次の刻みから「縁から穴へ」の押しが 0 から効く）
+		{
+			const FVector NowL = UpdatedComponent->GetComponentLocation();
+			if (FVector::Dist(NowL, WedgeRefPos) > 2.f) { WedgeRefPos = NowL; WedgeT = 0.f; }
+			else
+			{
+				WedgeT += Dt;
+				if (WedgeT >= 0.25f)
+				{
+					Velocity.X = 0.f; Velocity.Y = 0.f;
+					WedgeT = 0.f;
+					++FallUnwedges;
+				}
+			}
 		}
 	}
 	Velocity.Z = 0.f;
