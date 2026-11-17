@@ -23,6 +23,9 @@ static FAutoConsoleVariableRef CVarXGearCCBridge(TEXT("xgear.CCBridge"), GXGearC
 static float GXGearCCBridgeSec = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCBridgeSec(TEXT("xgear.CCBridgeSec"), GXGearCCBridgeSec,
 	TEXT("CC 可動橋: 倒れる（上がる）のに掛ける秒（-1 = 配置ファイルの fall_sec）"));
+static float GXGearCCBridgeAngle = -1.f;   // 🔴 C-4H 段 4: 撮影の口（可動橋の見えの監査 = 倒れる途中の姿を狙った角で撮る）
+static FAutoConsoleVariableRef CVarXGearCCBridgeAngle(TEXT("xgear.CCBridgeAngle"), GXGearCCBridgeAngle,
+	TEXT("CC 可動橋（C-4H 段 4・撮影の口）: 葉の角を直に置く °（-1 = 使わない / 0 = 倒れた姿 〜 立った姿の角 = その角で止める）。確かめと撮影の用（試合の動きには使わない）"));
 static int32 GXGearCCPlaceholder = 1;
 static FAutoConsoleVariableRef CVarXGearCCPlaceholder(TEXT("xgear.CCPlaceholder"), GXGearCCPlaceholder,
 	TEXT("CC 仮の形の名指し: 1 = 確認部屋の HUD に「仮: 何（発注の番号）」の札を出す（既定）/ 0 = 出さない。札の一覧は起動のとき [CC-EXT] に出る"));
@@ -318,6 +321,7 @@ void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 				}
 			}
 			if (Br.Angle < 0.f) { Br.Angle = Br.UpDeg; }
+			if (GXGearCCBridgeAngle >= 0.f) { Br.Angle = FMath::Clamp(GXGearCCBridgeAngle, 0.f, Br.UpDeg); Br.AnimT = -1.f; }   // 🔴 段 4: 撮影の口
 			ApplyBridge(Br);
 		}
 	}
