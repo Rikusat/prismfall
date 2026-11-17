@@ -1,5 +1,6 @@
 # docs/81 — CORE CONQUEST 盤面 B「ハロー・ベイスン」発注表（棚の目録 + 新しい発注）
 
+- **版: v10（2026-11-18・C-4H 段 4 = 可動橋の見えの監査〔批評役 4 体 × 回 + 敵対役 1 体〕から、資産でしか直らない物を頼む順へ足した = §0d）**: 新規 **E16 葉の先の受け（持ち送り）・E17 葉の根元の軸・E18 塔の頂の軸受け・E19 索の留め金具** + **E10 受け台の出し直し**（上面の座が無い）。腕と重りは v10 で**葉と一緒に動く**（`xgear.CCBridgeLook` = 見えだけ・当たり無し）。E16・E17 は**置き場が走れる面と結晶に近い = 置くかどうかは Ric**。
 - **版: v9（2026-11-17・C-4H 段 4 = Ric が置いた 10 体を受け入れた = §0c）**: OPERATOR_01（機体）と可動橋の部品 9 体（E4・E5・E6・E8・E9・E10・E11・E13・E14）。**使う = E4 塔（3 段 × 4 本 = 12 個）・E5 腕 12・E6 重り 4・E9 小屋 2・E10 受け台 6（横に 3 個 × 2）/ 出し直し = E8・E11・E13・E14**（形が発注と違う・◎ の E11・E13 は物差しの外）。出し直しの文 = §2-E の各節（形の行を強めた）。
 - 版: v8（2026-11-17・C-4H 段 3 = Ric の X 群の判定）: 道の橋脚 #9〜#12 は**合格・そのまま**（四角い塔で来た N01・N02 も含む = 台帳 C-294 を閉じた）/ 可動橋の**鎖の筒を撤去**（自由落下）= 筒に属する発注 **E7（鎖の節）と筒の当たりの面（手続きの壁 4 枚）を取り下げた**。🔴 **E14（落とし口の襟）は残す**（Ric の訂正 2026-11-17 = 落とし口は自由落下の口として残る）。可動橋の脚（受け台など・仮の形の札の物）は別 = 発注は生きている。
 - 版: v7（2026-11-16・C-4H: #45 と #9〜#12 を受け取って組み込んだ = §0b）。v6 からの差 = §0b（受け取った 5 体の測った数と名指し）・頼む順の 11・12 行目に受領の印・「中州の入口の橋の橋脚 16 本 × 2」を「2 本 × 2」へ直した（16 は間隔 m だった）。
@@ -56,11 +57,16 @@
 | **2** | E2 | CC_RELIC_PLINTH_01（isle/）| 宙に浮くレリックの台 = 中州の真ん中の八角の台 2 つ（サブ拠点の芯）| 2 | 動かない | ◎ |
 | **3** | E13 | CC_TB_BAR_01（bridge/）| 🔴 **出し直し（v9・§0c = 柱の間が抜ける = ◎ の物差しの外）**。閂 = 橋が立っている間、台と葉の付け根の間を塞ぐ低い柵（4 節を並べる）| 8 | 出入りする | ◎ |
 | **4** | E8 | CC_TB_RIB_01（bridge/）| 🔴 **出し直し（v9・§0c = 枠が立っている・深い）**。葉の下面の肋 = 立った葉（高さ 178 m）の裏に 5 m ごとに見える | 68 | 組 L（葉）| |
-| 5 | E5・E6 | CC_TB_LIFTBEAM_01・CC_TB_COUNTERWEIGHT_01（bridge/）| ✅ **受領（v9・§0c）= 倒れた姿の向きで固定**（腕と重りを動かすのは先の版）。天秤の腕（3 節）と釣り合い重り = 塔の頂 | 12・4 | 組 B・組 W | |
+| 5 | E5・E6 | CC_TB_LIFTBEAM_01・CC_TB_COUNTERWEIGHT_01（bridge/）| ✅ **受領（v9・§0c）**・🔴 **v10 = 葉と一緒に動く**（腕 = 倒れた姿 −12° → 立った姿 +24°・重りは吊りの点と一緒に鉛直のまま上下・腕の内の端から葉の横の面へ吊りの索 = `xgear.CCBridgeLook`）。天秤の腕（3 節）と釣り合い重り = 塔の頂 | 12・4 | 組 B・組 W | |
 | ~~6~~ | ~~E7~~ | ~~CC_TB_CHAIN_01（bridge/）~~ | 🔴 **取り下げ（v8 = 鎖の筒を撤去・Ric 2026-11-17）** | — | — | |
 | **7** | E11・E14 | CC_TB_BUFFER_01・CC_TB_HATCH_COLLAR_01（bridge/）| 🔴 **出し直し（v9・§0c = E11 は物差しの外・E14 は L 字でない）**。採取台の先の車止め / 落とし口の下の襟（葉の下面の角の石・v8 も残す = 自由落下の口の縁）| 6・16 | 組 L（葉）| ◎・— |
 | 8 | E9・E10 | CC_TB_WINCH_01・CC_TB_SADDLE_01（bridge/）| ✅ **受領（v9・§0c）= 受け台は横に 3 個 × 2 か所 = 6 個**。巻き上げ機の小屋（台の脇）/ 受け台（水道橋の上の石の枕）| 2・6 | 動かない | |
-| **9** | #40〜#43 | CC_PIER_BASE_01・SHAFT_01・SHAFT_02・CAPITAL_01（halo/）| 受けの塔 = 倒れた葉を途中で受ける 4 × 4 × 18.6 m の塔 2 本（ハローの橋脚の組と同じ部品）| 2 組 | 動かない | |
+| **9** | #40〜#43 | CC_PIER_BASE_01・SHAFT_01・SHAFT_02・CAPITAL_01（halo/）| 受けの塔 = 倒れた葉を途中で受ける 4 × 4 × 18.6 m の塔 2 本（ハローの橋脚の組と同じ部品）。🔴 v10 の監査 = 4 体とも「葉の中ほどの縞の角柱」を仮組みの筆頭に挙げた | 2 組 | 動かない | |
+| **9a** | E18 | CC_TB_PIVOT_01（bridge/）| 🔴 **v10 新規（監査 J）**。塔の頂の軸受け = 天秤の腕が塔の頂に「載っているだけ」に見える（支点の軸が無い）→ 腕を受ける U の受け口 + 横の軸の頭 | 4 | 動かない（腕はその中で回る）| |
+| **9b** | E19 | CC_TB_CABLE_EYE_01（bridge/）| 🔴 **v10 新規（監査 J・M）**。索の留め金具 = 吊りの索が葉の縁と腕の端に「触れて終わる」（留めが無い）→ 葉の横の面と腕の内の端に付ける目環の付いた石の耳 | 8（葉 4・腕 4）| 組 L・組 B（C++ で付けて動かす = §11 の 5 と同じ作り）| |
+| **9c** | E10 | CC_TB_SADDLE_01（bridge/）| 🔴 **v10 出し直し（監査 W・O）**。来た形の上面が平ら = 葉が載る座（切り欠き）が無い。文の「切り欠き」を形の行の先頭へ | 6 | 動かない | |
+| 9d | E17 | CC_TB_HINGE_01（bridge/）| 🔴 **v10 新規・置くかどうかは Ric（監査 J）**。葉の根元の軸 = 回る中心が読めない。置き場 = 葉の根元の両脇（葉の縁と軸の塔のあいだ 2 m・**台の走れる面の上**）= 触れる物になる → 置くなら物差し（±10 cm）と当たりの取り合いが要る | 4 | 組 L | ◎（置くなら）|
+| 9e | E16 | CC_TB_HEAD_CORBEL_01（bridge/）| 🔴 **v10 新規・置くかどうかは Ric（監査 W・K）**。葉の先の受け = 倒れた葉の先（採取台）が下から見て宙に浮く。置き場 = 結晶の群れの外の縁（光の輪 B の外 3 m・床板の下）= コアの見えと結晶の当たりに近い | 2 | 動かない | |
 | **10** | #27・#28（= E1）| CC_ISLAND_ROOT_01 / 02（rock/）| 中州の岩の台 = 今は無地の円筒（r 26・床から段丘まで 14 m）の下と脇 | 2 | 動かない | |
 | **11** | #9〜#12 | CC_CAUSEWAY_PIER_M01 / M02 / N01 / N02（halo/）| ✅ 受領（v7・§0b）中州の入口の橋の橋脚 2 本 × 2（🔴 v6 の「16 本 × 2」は間隔 16 m の読み違い）+ 前からの道の橋脚 159 本 | — | 動かない | |
 | 12 | #45 | CC_MESA_02 | ✅ 受領（v7・§0b）背の高い岩塔 = 近い台地で同じ資産が隣どうしに 4 か所残っていた → 0（§4b の v5）| | | |
@@ -759,6 +765,10 @@ single object, game asset, PBR, no baked shadows
 | E11 | CC_TB_BUFFER_01 | 車止め（採取台の先の低い石の塊・3 つ並べて 18 m）| 6 × 0.6 × 1.6 → **6 × 1.6 × 1.6 で頼み、CC が測って置く** | 6 | 3,000〜5,000 | ◎ 胴と同じ面 |
 | E13 | CC_TB_BAR_01 | 閂の節（4 節を並べて 14 m）| 3.5 × 0.8 × 1.2 | 8 | 2,000〜4,000 | ◎ 台の側の 1 面は 1 枚の面・笠も基部も胴と同じ面 |
 | **E14**（v6 で新規・v8 も残す = 自由落下の口の縁）| CC_TB_HATCH_COLLAR_01 | 落とし口の襟（床板の下面で口の角を巻く L 字の石）| 2 × 2 × 1 | 16（4 角 × 4 口）| 2,000〜4,000 | 無し（葉の下面）|
+| **E16**（v10 新規・置くかは Ric）| CC_TB_HEAD_CORBEL_01 | 葉の先の受け（段の付いた石の持ち送り・上面が平らな棚）| 18 × 3 × 4 | 2 | 4,000〜8,000 | 無し（床板の下）|
+| **E17**（v10 新規・置くかは Ric）| CC_TB_HINGE_01 | 葉の根元の軸（太い横の胴 + 両端の平らな蓋 + 下の受け台）| 3 × 2 × 2 | 4 | 3,000〜6,000 | ◎（台の上に置くなら）|
+| **E18**（v10 新規）| CC_TB_PIVOT_01 | 塔の頂の軸受け（U の受け口の石 + 両脇の軸の頭）| 5 × 5 × 2 | 4 | 3,000〜6,000 | 無し（塔の頂 z 26）|
+| **E19**（v10 新規）| CC_TB_CABLE_EYE_01 | 索の留め金具（目環の穴の付いた石の耳）| 1 × 0.6 × 1 | 8 | ≤ 2,000 | 無し（葉の横の面・腕の端）|
 | 保留 E12 | CC_TB_CART_01 | 運搬カート | 4 × 2.2 × 2.2 | 置き場を決めてから | | 無し |
 
 - 🔴 E11 の厚み: 建てた車止めは厚み 0.6 m（比 10 : 1 : 2.7 = 1 体では出ない見込み）。厚み 1.6 m の塊で頼み、当たりの箱を資産に合わせるかどうかは測ってから（当たりが変わる = Ric の判定の物）。
@@ -855,6 +865,53 @@ about four times longer than thick and one and a half times taller than thick; n
 both ends are cut flat so that sections can be placed end to end;
 pale grey-violet stone block (light lavender-grey, not dark) capped with a dark weathered wood plank;
 crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
+no glowing parts; single object, game asset, PBR, no baked shadows
+```
+
+🔴 **v10（2026-11-18・可動橋の見えの監査から）**: 下の 5 本。E10 は出し直し（来た形に座の切り欠きが無い）。E16・E17 は置くかどうかを Ric が決めてから頼む。
+
+```text
+E10 CC_TB_SADDLE_01（v10 出し直し）
+Massive stone saddle block that receives a lowered drawbridge on top of an aqueduct: the top has a deep flat-bottomed notch cut across its whole width, one third of the block height deep, with a raised stone lip at each end;
+a long low squared stone pillow, about two and a half times longer than wide and half as tall as wide; large ashlar blocks, exactly two courses tall; worn rub marks on the floor of the notch;
+pale grey-violet stone (light lavender-grey, not dark), chipped corners;
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like; finished on all sides including the underside;
+no metal, no glowing parts; single object, game asset, PBR, no baked shadows
+```
+
+```text
+E16 CC_TB_HEAD_CORBEL_01（v10 新規・置くかは Ric）
+Heavy stone corbel shelf that receives the tip of a lowered drawbridge: a long stepped stone bracket of three receding courses, six times longer than deep, with a flat top ledge;
+the top ledge is one flat plane; the back face is flat so that it can stand against a wall;
+pale grey-violet stone (light lavender-grey, not dark), worn top edge;
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like; finished on all sides including the underside;
+no metal, no glowing parts; single object, game asset, PBR, no baked shadows
+```
+
+```text
+E17 CC_TB_HINGE_01（v10 新規・置くかは Ric）
+Hinge of an ancient stone drawbridge: a short thick horizontal drum lying on a squared stone bearing block, the drum one and a half times longer than its diameter, flat end caps with a ring of carved bolt heads;
+the bearing block is as long as the drum and half as tall; the drum sits in a half-round cradle cut in the block;
+pale grey-violet stone (light lavender-grey, not dark) for the block, dark weathered drum;
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like; finished on all sides including the underside;
+no glowing parts; single object, game asset, PBR, no baked shadows
+```
+
+```text
+E18 CC_TB_PIVOT_01（v10 新規）
+Bearing saddle on top of a stone tower that carries a huge balance beam: a squared stone block as wide as long and less than half as tall, with a deep U-shaped cradle cut through it from front to back;
+a thick round pin head protrudes from the middle of each side wall of the cradle; the cradle is open at both ends;
+pale grey-violet stone (light lavender-grey, not dark), dark pin heads;
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like; finished on all sides including the underside;
+no glowing parts; single object, game asset, PBR, no baked shadows
+```
+
+```text
+E19 CC_TB_CABLE_EYE_01（v10 新規）
+Anchor lug for a hoisting cable: a thick squared stone block with a large round eye hole through its upper half, the eye as wide as half the block, a flat back face for mounting against a wall;
+slightly taller than wide, half as thick as wide;
+pale grey-violet stone (light lavender-grey, not dark) with a dark worn ring around the eye;
+crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like; finished on all sides including the underside;
 no glowing parts; single object, game asset, PBR, no baked shadows
 ```
 
