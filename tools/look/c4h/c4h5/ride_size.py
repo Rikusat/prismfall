@@ -11,7 +11,8 @@
 数え方（決めてから撮る = 測る前に書いた）:
   ① 差の画素 = 出す枚と隠す枚の sRGB の差のどれかの成分 > しきい値（12 と 24 の 2 つで出す = 発光のにじみの影響を見せる）
   ② 幅 = 差の画素の x の 1〜99 百分位の幅・高さ = y の 1〜99 百分位の幅・面積 = 差の画素の数
-  ③ 陰性対照: A と A2（同じ状態の取り直し）の差の画素 = 0 に近いこと / 隠した枚どうし（倍率だけ違う）の差 = 0 に近いこと（= カメラが前のまま・背景が動いていない）
+  ③ 陰性対照: A2 と同じ状態の最初の枚の差 = 0 に近いこと / 隠した枚どうし（ASSAULT の倍率だけ違う = 同じカメラ）の差 = 0 に近いこと（= カメラが前のまま・背景が動いていない）
+     状態の名前 WARM = 置いた直後の 1 枚（数えない）。撮る時はブルームと目の順応を切る（ShowFlag.Bloom 0・ShowFlag.EyeAdaptation 0 = 発光のにじみと露出の揺れを形に入れない）
   ④ 合わせ方（Ric「幅と高さ・画素の面積で合わせる」）: 倍率 K ごとの ln(幅比)・ln(高さ比)・ln(面積比)（比 = ASSAULT ÷ 参照 OPERATOR）を K で直線に補い、
      K* = 3 つの |ln 比| の最大が一番小さい K（0.005 刻み）。框ごとの K* と、框をまとめた K*（3 つの比を框で平均してから）を出す
 """
@@ -78,10 +79,13 @@ for fr in a.frames.split(","):
         continue
     by = {}
     for i, (nm, vh) in enumerate(states):
-        by.setdefault(nm, {})[vh] = files[i]
+        if nm == "WARM":
+            continue          # 🔴 1 枚目（置いた直後 1.5 秒）は落ち着く前 = 数えない（sweep_b40 で A と A2 が機体の縁で 77k px 違った）
+        by.setdefault(nm, {}).setdefault(vh, files[i])
+    first_v = by[states[1][0]]["v"] if states[0][0] == "WARM" else files[0]
     for t in thrs:
-        neg_a = int(diff_mask(files[0], files[n], t).sum())
-        hid = [by[nm]["h"] for nm, _ in states if "h" in by[nm]]
+        neg_a = int(diff_mask(first_v, files[n], t).sum())          # A2（最後の取り直し）と同じ状態の最初の枚
+        hid = [by[nm]["h"] for nm in by if nm.startswith("AS") and "h" in by[nm]]   # 🔴 同じカメラ（ASSAULT の倍率違い）の隠した枚どうしだけ
         hid = list(dict.fromkeys(hid))
         neg_h = max(int(diff_mask(hid[0], h, t).sum()) for h in hid[1:]) if len(hid) > 1 else -1
         res = {}
