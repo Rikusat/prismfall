@@ -43,8 +43,8 @@ FRAMES = [
     ("05_root_up", "p_br_root", "p_br_rootR", "up", "近く（機体の目の高さ）: 台の上・軸の塔のあいだから中央を見る"),
     ("06_root_mid", "p_br_root", "p_br_rootR", "mid", "近く（機体の目の高さ）: 台の上・軸の塔のあいだから中央を見る"),
     ("07_root_down", "p_br_root", "p_br_rootR", "down", "近く（機体の目の高さ）: 台の上・軸の塔のあいだから中央を見る"),
-    ("08_leaf_down", "p_br_leaf", "p_br_leafR", "down", "近く（機体の目の高さ）: 倒れた葉の道の上"),
-    ("09_head_down", "p_br_head", "p_br_headR", "down", "近く（機体の目の高さ）: 葉の先・落とし口の手前"),
+    ("08_leaf_down", "a_leaf", "a_leafR", "down", "近く（機体の目の高さ）: 倒れた葉の道の上"),      # 🔴 r2 から置いたカメラ（r1 = p_br_leaf は葉が写らなかった）
+    ("09_head_down", "a_head", "a_headR", "down", "近く（機体の目の高さ）: 葉の先・落とし口の手前"),   # 🔴 r2 から置いたカメラ（r1 = p_br_head）
     ("10_under_down", "a_under", "a_underR", "down", "近く: 結晶の内部の床から落とし口の下面を見上げる"),
     ("11_top_up", "a_top", "a_topR", "up", "近く: 塔の頂の天秤の腕と釣り合い重り"),
     ("12_top_mid", "a_top", "a_topR", "mid", "近く: 塔の頂の天秤の腕と釣り合い重り"),

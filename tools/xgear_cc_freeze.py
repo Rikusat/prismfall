@@ -77,7 +77,9 @@ CMD_A = ("ShowFlag.Bloom 2|ShowFlag.Fog 2|ShowFlag.Atmosphere 2|ShowFlag.Tonemap
          "|xgear.CCKitSDF -1|xgear.CCKitSun -1|xgear.CCKitSky -1|xgear.CCKitSunRGB -|xgear.CCKitEV -99|xgear.CCKitVSM -1|xgear.CCKitDFAO -1"
          "|r.Lumen.DiffuseIndirect.Allow 0|r.Lumen.Reflections.Allow 0|xgear.GearShadow 0|xgear.LC -1"
          # 🔴 C-2P: 増築の cvar（橋 = 立った姿・仮の形の印 = 出す・レリック = 2 = 止めた姿。回って上下する物が框に入ると撮るたびに画が動く）
-         "|xgear.CCBridge -1|xgear.CCPlaceholder 1|xgear.CCRelic 2")
+         "|xgear.CCBridge -1|xgear.CCPlaceholder 1|xgear.CCRelic 2"
+         # 🔴 C-4H 段 4: 可動橋の腕と索（既定 3）
+         "|xgear.CCBridgeLook 3")
 # B = 類の色（形だけ・後処理なし）= 空・チーム色・床を型抜きするための枚
 CMD_GEO = ("ShowFlag.Bloom 0|ShowFlag.Fog 0|ShowFlag.Atmosphere 0|ShowFlag.Tonemapper 0|ShowFlag.PostProcessing 0|ShowFlag.EyeAdaptation 0|ShowFlag.AntiAliasing 0"
            "|xgear.CCKitFog 0|xgear.LA 0|xgear.CCKitGeom 1")

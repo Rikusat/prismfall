@@ -3,7 +3,11 @@
 框ごとに 6 状態 = A（組み込み後・立った姿）/ B1（組み込み前・立った）/ B2（後・倒れた）/ B3（前・倒れた）/ B4（後・途中 41°）/ B5（前・途中）。
 組み込み前 = xgear.CCKitAsset 29323511（資産の報告 §7）。途中 = xgear.CCBridgeAngle 41（立った姿 82.5° の半分）。
 既定へ戻す一覧は tools/xgear_cc_freeze.py の CMD_A（画素の基準と同じ条件）を写し、橋の行だけを立った姿へ替える。
-  py -3 -X utf8 capture_bridge.py <出力 dir> [--sec 900]   → 撮った枚を出力 dir へ写す（Saved/Screenshots/XGearAuto）"""
+  py -3 -X utf8 capture_bridge.py <出力 dir> [--sec 900] [--polish]   → 撮った枚を出力 dir へ写す（Saved/Screenshots/XGearAuto）
+  --polish = 磨きの回（2 回目から）: 「前」= 磨く前（xgear.CCBridgeLook 0 = 腕と重りは倒れた姿の向きで固定・索なし）・「後」= 既定（3）。
+    🔴 組み込み前（xgear.CCKitAsset 29323511）との比べは 1 回目（r1）で済んだ = 磨きの回は「磨く前 → 後」だけを測る
+  🔴 r2 から 08・09（葉の上・葉の先）は置いたカメラ（a_leaf・a_head = 機体の目の高さ = 床板 + 2.0〜2.5m）。
+    r1 の p_br_leaf・p_br_head（機体を置く框）は立った姿で機体が宙に置かれて落ち、倒れた姿の枚に葉が写らなかった（批評役 4 体とも指摘・A↔A2 = 50）"""
 import glob
 import os
 import shutil
@@ -27,9 +31,12 @@ SE = [
     ("x_cw", 185.0, -135.0, 26.0, 109.0, -9.0, 55.0),    # 敵対役だけ: 釣り合い重りの寄り
     ("x_winch", 190.0, -95.0, 5.0, 209.0, -7.0, 60.0),   # 敵対役だけ: 巻き上げ機の小屋の寄り
     ("x_saddle", 75.0, -60.0, 16.0, 126.0, -9.0, 60.0),  # 敵対役だけ: 水道橋の上の受け台の寄り
+    # 🔴 r2: 葉の上・葉の先（倒れた姿の床板 + 2.0〜2.5m = 機体の目の高さ・葉の芯の上・中央を向く）。床板の高さ = design_c2p.deck_z（r 150 = 6.24m・r 40 = 18.24m）
+    ("a_leaf", 122.9, -86.0, 8.2, 145.0, 0.0, 75.0),     # 近く: 倒れた葉の道の上（r 150）から先を見る
+    ("a_head", 32.8, -22.9, 20.7, 145.0, -10.0, 75.0),   # 近く: 葉の先の部（r 40）から採取台と落とし口を見る
 ]
-MIRROR = {"a_side", "a_up", "a_under", "a_top"}          # 北東の鏡映を撮る框（陰性対照）
-LAYOUT_FR = ["p_br_root", "p_br_rootR", "p_br_leaf", "p_br_leafR", "p_br_head", "p_br_headR"]   # 配置ファイルの框（機体の目の高さ）
+MIRROR = {"a_side", "a_up", "a_under", "a_top", "a_leaf", "a_head"}   # 北東の鏡映を撮る框（陰性対照）
+LAYOUT_FR = ["p_br_root", "p_br_rootR"]   # 配置ファイルの框（機体の目の高さ）
 
 
 def frames():
@@ -46,16 +53,17 @@ def frames():
     return "~".join(xf), names
 
 
-def cmd(sec):
+def cmd(sec, polish=False):
     xf, names = frames()
     cmd_a = FZ.CMD_A.replace("xgear.CCBridge -1", "xgear.CCBridge 0|xgear.CCBridgeAngle -1")
-    assert cmd_a != FZ.CMD_A and "xgear.CCKitAsset -1" in cmd_a
+    assert cmd_a != FZ.CMD_A and "xgear.CCKitAsset -1" in cmd_a and "xgear.CCBridgeLook 3" in cmd_a
+    before = "xgear.CCBridgeLook 0" if polish else "xgear.CCKitAsset %d" % PRE
     states_b = "||".join([
-        "xgear.CCKitAsset %d" % PRE,
+        before,
         "xgear.CCBridge 1",
-        "xgear.CCBridge 1|xgear.CCKitAsset %d" % PRE,
+        "xgear.CCBridge 1|%s" % before,
         "xgear.CCBridgeAngle %d" % MID,
-        "xgear.CCBridgeAngle %d|xgear.CCKitAsset %d" % (MID, PRE),
+        "xgear.CCBridgeAngle %d|%s" % (MID, before),
     ])
     extra = ("xgear.CCHud 0, xgear.CCFrameABSettle 2.5, xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8"
              % (xf, ":".join(names), cmd_a, states_b))
@@ -66,7 +74,7 @@ def cmd(sec):
 def main():
     out = sys.argv[1]
     sec = int(sys.argv[sys.argv.index("--sec") + 1]) if "--sec" in sys.argv else 900
-    c, names = cmd(sec)
+    c, names = cmd(sec, polish="--polish" in sys.argv)
     os.makedirs(out, exist_ok=True)
     env = dict(os.environ, MSYS_NO_PATHCONV="1", XGEAR_RUN_BY="cc")
     r = subprocess.run(c, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)

@@ -224,6 +224,16 @@ namespace XGearCC
 	constexpr float FreeLookYawLimitDeg   = 180.f;  // 左右の範囲（船首から）。180 = 全方向
 	constexpr int32 FreeLookNumsDefault   = PlayerDefaults::FreeLookNums;     // 0 = 自由アングルの数（感度 = PlayerDefaults::FreeLookSensDeg・ほかは保持の組）/ 1 = 照準と同じ。xgear.CCFreeLookNums・キー U   // アーム（カメラの位置）が上を向く限り。これより上はカメラだけが見上げる（アームが床へ潜らない）
 
+	// ---- 🔴 C-4H 段 4: 可動橋の腕・重り・吊りの索（docs/81 §2-E.1 の組 B・組 W・可動橋の見えの監査の磨き）----
+	//   腕の支点 = 資産の塔の頂の中心・腕の向きと内の端 = 資産の腕の向きと外形・葉の留め点 = 葉の当たりの面へ線を引いて読む（設計の数を二重に持たない）
+	namespace BridgeLook
+	{
+		constexpr float ArmSwingDeg = 36.f;     // 葉が倒れた姿 → 立った姿で腕が回る角（置いた姿 −12° → +24°）。設計（ext0）の立った姿 72° は重りが塔の面へ 1.6m 入る = 55° より大きくしない
+		constexpr float CableDiaM   = 0.30f;    // 吊りの索の太さ（設計の鎖の箱 0.36m の内）
+		constexpr float AttachOutM  = 0.05f;    // 葉の留め点 = 葉の横の面から外へ（索が葉の幅の内へ入らない）
+		constexpr float AttachDownM = 0.80f;    // 葉の留め点 = 床板の上面から下へ（床板の厚み 1.6m の真ん中）
+	}
+
 	// ---- 計測リグ ----
 	constexpr float RigLookaheadM = 9.f;      // 経路を追うときに狙う先の距離
 	constexpr float RigTurnInLagSec = 0.47f;  // 舵を切ってから円が立つまでに進む時間（4 役割とも 0.47 秒ぶん = 実測）。旋回のリグはこのぶん手前で切る
