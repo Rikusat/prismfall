@@ -330,6 +330,10 @@ void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 	{
 		const FString* Def = Params.Find(TEXT("bridge_default"));
 		const int32 Cmd = (GXGearCCBridge >= 0) ? GXGearCCBridge : ((Def && *Def == TEXT("down")) ? 1 : 0);
+		// 🔴 段 4: 撮影の口（xgear.CCBridgeAngle）を解いたら、姿の命令の角を置き直す（前は解いても途中の角のまま残った = 監査の枚 r0 の立った姿が 41° だった）
+		static float GLastAngleCvar = -1.f;
+		if (GLastAngleCvar >= 0.f && GXGearCCBridgeAngle < 0.f) { GLastCmd = -99; }
+		GLastAngleCvar = GXGearCCBridgeAngle;
 		if (Cmd != GLastCmd)
 		{
 			for (FBridge& Br : GBridges)
