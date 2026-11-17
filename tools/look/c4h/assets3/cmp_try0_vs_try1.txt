@@ -1,0 +1,53 @@
+[CMP] try0 = C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h3\try0\cc_halo_p.build.json ｜ try1 = C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h3\try1\cc_halo_p.build.json
+[CMP] 生成物のファイル（glb + 面の表 png）: try0 77・try1 80 ｜ sha256 が同じ 77・変わった 0・無くなった 0・足された 3
+       足された: PXA_S5_STONE_PH_STONE.glb, PXA_S5_STONE_PIER.glb, PXA_S5_TOWER_PH_SOLID.glb
+[CMP] 類の表: try0 75・try1 78 ｜ 同じ 73・変わった 2・無くなった 0・足された 3
+       変わった類 PH_SOLID: {"px_swap": [null, "s5_tower"]}
+       変わった類 PH_STONE: {"px_swap": [null, "s5_stone"]}
+       足された類 PXA_S5_STONE_PH_STONE: {"base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "emis": null, "ek": null, "collide": false, "walk": false, "nanite": true, "shadow": true, "tag": "CC_KIT_BOARD", "tris": 20, "file": "PXA_S5_STONE_PH_STONE.glb", "uvs": 0, "mat_cls": "PH_STONE", "px": "PXA", "slot_kind": "s5_stone", "s5_rest_of": "PH_STONE"}
+       足された類 PXA_S5_STONE_PIER: {"base": [0.4, 0.38, 0.45], "rough": 0.7, "metal": 0.0, "emis": null, "ek": null, "collide": false, "walk": false, "nanite": true, "shadow": true, "tag": "CC_KIT_AQUEDUCT", "tris": 20, "file": "PXA_S5_STONE_PIER.glb", "uvs": 0, "mat_cls": "PIER", "px": "PXA", "slot_kind": "s5_stone", "s5_rest_of": "PIER"}
+       足された類 PXA_S5_TOWER_PH_SOLID: {"base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "emis": null, "ek": null, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_BOARD", "tris": 48, "file": "PXA_S5_TOWER_PH_SOLID.glb", "uvs": 0, "mat_cls": "PH_SOLID", "px": "PXA", "slot_kind": "s5_tower", "s5_rest_of": "PH_SOLID"}
+[CMP] 資産のインスタンス: try0 1994・try1 2030（差 +36）
+       beam            48 →    48
+       cover           20 →    20
+       debris          12 →    12
+       giant            2 →     2
+       halo_pier       16 →    16
+       pylon           16 →    16
+       rail           104 →   104
+       rim_gate         2 →     2
+       rim_rock       150 →   150
+       ruin             8 →     8
+       s2_cover        28 →    28
+       s2_drum          8 →     8
+       s2_halo         32 →    32
+       s2_parapet      48 →    48
+       s2_rock         70 →    70
+       s2_waist      1168 →  1168
+       s3_cover        49 →    49
+       s3_mesa         20 →    20
+       s4_cpier       173 →   173
+       s4_mesa         20 →    20
+       s5_stone         0 →    24  ← 変わった
+       s5_tower         0 →    12  ← 変わった
+[CMP] 前のインスタンス 1994 個のうち、後にそのまま在る物 1994 個（✅ 全部）・後の列の先頭 1994 個が前の列と同じ順で一致 = ✅
+[CMP] 資産の三角形（インスタンス × 元の三角形）: try0 12,526,057・try1 12,954,439（差 +428382）
+[CMP] default_mask: 29323511 → 129986807
+       slot_kinds[s5_stone]: null → {"bit": 67108864, "cls": "PH_STONE", "default": true, "tag": "CC_KIT_BOARD"}
+       slot_kinds[s5_tower]: null → {"bit": 33554432, "cls": "PH_SOLID", "default": true, "tag": "CC_KIT_BOARD"}
+       asset_mats[CC_TB_COUNTERWEIGHT_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.14234, 0.0935, 0.30071], "far": {"contrast": 1.0}}
+       asset_mats[CC_TB_LIFTBEAM_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.08509, 0.0855, 0.08515]}
+       asset_mats[CC_TB_SADDLE_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.1351, 0.13318, 0.24939]}
+       asset_mats[CC_TB_TOWER_01]: null → {"cls": "PH_SOLID", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.19797, 0.16758, 0.2537]}
+       asset_mats[CC_TB_WINCH_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.1262, 0.12376, 0.20303]}
+       assets[CC_TB_BAR_01]: {"group": "bridge"} → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_BAR_01_ai.glb", "L": 0.9766226383820695, "T": 0.29356240929988164, "H": 0.37990425527095795, "tris": 5945, "sha": "df215ca8bf6877d9239a68c
+       assets[CC_TB_BUFFER_01]: {"group": "bridge"} → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_BUFFER_01_ai.glb", "L": 0.9789911450644202, "T": 0.9751519831908451, "H": 0.7371227443218231, "tris": 5561, "sha": "c948cb66bf517847431c23
+       assets[CC_TB_COUNTERWEIGHT_01]: {"group": "bridge"} → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_COUNTERWEIGHT_01_ai.glb", "L": 0.5835631489753723, "T": 0.5278942883014679, "H": 0.9809235632419586, "tris": 10929, "sha": "e2fa990f933ae2
+       assets[CC_TB_HATCH_COLLAR_01]: {"group": "bridge"} → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_HATCH_COLLAR_01_ai.glb", "L": 0.9803230435807555, "T": 0.8498690993745177, "H": 0.6484328508377075, "tris": 4355, "sha": "229580055077090e
+       assets[CC_TB_LIFTBEAM_01]: {"group": "bridge"} → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_LIFTBEAM_01_ai.glb", "L": 0.9807665050029755, "T": 0.25142934918403625, "H": 0.30708931386470795, "tris": 8123, "sha": "84a633cdd68843efa2
+       assets[CC_TB_RIB_01]: {"group": "bridge"} → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_RIB_01_ai.glb", "L": 0.9795269647001439, "T": 0.4696362026819675, "H": 0.6536568701267242, "tris": 5959, "sha": "88ec2e73dd7259957dafbd30b
+       assets[CC_TB_SADDLE_01]: {"group": "bridge"} → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_SADDLE_01_ai.glb", "L": 0.9788211860643075, "T": 0.4999458007803258, "H": 0.6665944755077362, "tris": 8077, "sha": "0427b794914e0f175027b7
+       assets[CC_TB_TOWER_01]: {"group": "bridge"} → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_TOWER_01_ai.glb", "L": 0.5820368826389313, "T": 0.5820368826389313, "H": 0.9783580899238586, "tris": 17572, "sha": "91edafa6559e7c09d4c387
+       assets[CC_TB_WINCH_01]: {"group": "bridge"} → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_WINCH_01_ai.glb", "L": 0.9803863432883596, "T": 0.6849274015638016, "H": 0.7405657768249512, "tris": 13932, "sha": "21bc5e5c9b75260e7cbf25
+[CMP] ほかの鍵（22 個）で違う物: tb5
+       tb5: 4 文字 → 4288 文字

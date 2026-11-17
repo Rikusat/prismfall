@@ -55,7 +55,14 @@ def load_design(path):
     spec = importlib.util.spec_from_file_location("ccdesign_" + os.path.basename(path).replace(".", "_"), path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    B = mod.build()
+    import cc_stage5 as _S5      # 🔴 C-4H 段 4: 設計の台本が c2p_tools.obox で書く箱（box() の記録に入らない形）を記録する。網へ書く物は変えない
+    _S5.obox_begin()
+    try:
+        B = mod.build()
+    except BaseException:
+        _S5.obox_end(None)
+        raise
+    _S5.obox_end(B)
     B._design_mod = mod      # L-B 段 1: 設計の地面の道具（_ground_index）を結晶 v2 の浮きの検査が使う
     # 口の向き（周回の道を作る）: 設計の SPOKES（直接か、土台の design_default を通して）
     B._spokes = getattr(mod, "SPOKES", None) or getattr(getattr(mod, "D", None), "SPOKES", None)
@@ -81,7 +88,8 @@ def digest(design_path, layout_path=None):
              os.path.join(KIT, "cc_beams.py"),     # 🔴 C-2N-F: 梁の並べ方の規則も入力
              os.path.join(KIT, "crystal_gen.py"),  # 🔴 C-2N-G: 結晶の生成器も入力（C-2N-C から抜けていた = 変えても建て直されなかった穴・docs/52 §3 ①）
              os.path.join(KIT, "crystal_gen2.py"),  # 🔴 L-B 段 1: 結晶 v2 の形と面の表も入力
-             os.path.join(KIT, "cc_stage2.py"), os.path.join(KIT, "cc_face_fit.py")]  # 🔴 L-B 段 2: 資産の置き方と物差しも入力
+             os.path.join(KIT, "cc_stage2.py"), os.path.join(KIT, "cc_face_fit.py"),  # 🔴 L-B 段 2: 資産の置き方と物差しも入力
+             os.path.join(KIT, "cc_stage5.py")]  # 🔴 C-4H 段 4: 可動橋の部品の置き方も入力（変えたら必ず建て直す）
     cdir = os.path.join(REPO, "assets", "ai_processed", "cc_kit")
     if os.path.isdir(cdir):
         files += sorted(os.path.join(cdir, f) for f in os.listdir(cdir) if f.lower().endswith(".glb"))
@@ -762,6 +770,12 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     crys2 = C2.build_all(B, gen_dir)
     ridge1f = make_ridge1f(B)      # 🔴 L-C 段 C: 近い台地を資産へ替えるとき（xgear.LB 8192）に出す「遠い山塊 R1 だけ」の類
     pier_rest = make_pier_rest(B)  # 🔴 C-4H: 道の橋脚を資産へ替えるとき（xgear.CCKitAsset の s4_cpier）に出す「類 PIER の残り」の類
+    # 🔴 C-4H 段 4: 可動橋の部品（仮の形 → 資産 = cc_stage5）。置き方と残りの写し（PXA_S5_*）を書き出しの前に作る。可動橋の無い設計 = 何もしない
+    import cc_stage5 as S5
+    s5res = S5.build(B) if any(b_["base"].startswith("tb_") for b_ in (getattr(B, "boxes", None) or [])) else None
+    s5rest = S5.make_rest(B, s5res, K) if s5res else {}
+    for c_, v_ in s5rest.items():
+        print("[CC-KIT] 類 %s（資産のときだけ出す手続きの形・元 = 類 %s）: 三角形 %d%s" % (c_, v_["src"], v_["tris"], ("（%s の %d − 資産へ替えた形 %d）" % (v_["src"], v_["src_tris"], v_["dropped"])) if "src_tris" in v_ else "（巻き上げ機の小屋の足 %d = 段丘から床まで）" % v_.get("feet", 0)))
     man = B.export(gen_dir)
     walk_cls = sorted({d["mat"] for d in B.decks if d["walk"]})
     mats = (B.look or {}).get("mats", {})
@@ -833,6 +847,16 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
         if PIER_REST in classes:
             classes[PIER_REST].update({k_: classes["PIER"][k_] for k_ in ("base", "rough", "metal", "emis", "ek", "collide", "walk", "nanite", "shadow", "tag")})
             classes[PIER_REST].update({"mat_cls": "PIER", "px": "PXA", "slot_kind": "s4_cpier", "pier_rest_of": "PIER"})
+    if s5rest:
+        # 🔴 C-4H 段 4: 仮の形の類 PH_SOLID（軸の塔 + レリックの台座）・PH_STONE（腕・重り・吊りの鎖・小屋・受けの塔・受け台）= 種類 s5_* のビットが切のときだけ出す
+        #    （18 が CCK_PX + CCK_SLOTBIT のタグを焼く・網と材と当たりは前のまま = 隠れても当たる）。残りの写し = 資産のときだけ出す手続きの形（PXA・当たり無し）
+        for c_, (src_, kind_) in (("PXA_S5_TOWER_PH_SOLID", ("PH_SOLID", "s5_tower")), ("PXA_S5_STONE_PH_STONE", ("PH_STONE", "s5_stone")), ("PXA_S5_STONE_PIER", ("PIER", "s5_stone"))):
+            if c_ in classes and src_ in classes:
+                classes[c_].update({k_: classes[src_][k_] for k_ in ("base", "rough", "metal", "emis", "ek", "nanite", "shadow", "tag")})
+                classes[c_].update({"collide": False, "walk": False, "mat_cls": src_, "px": "PXA", "slot_kind": kind_, "s5_rest_of": src_})
+        for src_, kind_ in (("PH_SOLID", "s5_tower"), ("PH_STONE", "s5_stone")):
+            if src_ in classes:
+                classes[src_]["px_swap"] = kind_
     # 🔴 C-2N-E: 見えの仮の形の元の類に本体が無い類（GUNMETAL・縁の岩を全部 PX へ出した ROCK）= 材だけ作る
     mat_only = {}
     for c_, v_ in classes.items():
@@ -890,6 +914,17 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
     if s2["report"].get("stretch_bad") or any(not r_[6] for r_ in s2_rows):
         raise SystemExit("🔴 L-B 段 2: 触れる部品が物差し（ずれ ±10cm・引き伸ばしの幅）の外（上の行）= 建てない")
     inst = inst + s2["instances"]
+    if s5res:
+        # 🔴 C-4H 段 4: 可動橋の部品（cc_stage5）。◎ 軸の塔は置いた後の頂点で物差しを測り直す（機体の帯 ±10cm）= 外れたら建てない
+        s5_lines, _r5a, _r5b, s5_bad = S5.verify(s5res)
+        for ln in s5res["lines"] + s5_lines:
+            print(ln)
+        if s5_bad:
+            raise SystemExit("🔴 C-4H 段 4: 軸の塔の資産が物差し（機体の帯 ±10cm）の外（上の [S5-RULER] の行）= 建てない")
+        s5_missing = sorted({i["key"] for i in s5res["instances"] if A.get(i["key"], {}).get("missing") or i["key"] not in A})
+        if s5_missing:
+            raise SystemExit("🔴 C-4H 段 4: 置く資産の conform が無い（%s）= tools/cc_kit_intake.py を先に" % ", ".join(s5_missing))
+        inst = inst + s5res["instances"]
     if srep.get("missing"):
         raise SystemExit("🔴 C-2N-D: 置く物の資産が無い（%s）= 黙って仮の形のまま建てない（docs/13 §16.5）" % ", ".join(sorted(set(srep["missing"]))))
     kinds_used = sorted({i["kind"] for i in inst} | {v["slot_kind"] for v in classes.values() if v.get("slot_kind")})
@@ -899,7 +934,9 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
         src = CS.KINDS[kind][1]
         t = mats.get(src, {})
         amats[key] = {"cls": src, "base": t.get("base"), "rough": t.get("rough"), "metal": t.get("metal"), "tex_mean": A[key].get("tex_mean")}
-        if kind == "s4_cpier" and A[key].get("tex_mean") and t.get("base"):
+        if s5res and key in S5.TB_TEX_AS_IS and A[key].get("tex_mean"):
+            amats[key]["base"] = list(A[key]["tex_mean"])      # 🔴 C-4H 段 4: 資産のテクスチャの色のまま（cc_stage5.TB_TEX_AS_IS・既定 = 無し）
+        elif kind in ("s4_cpier", "s5_tower", "s5_stone") and A[key].get("tex_mean") and t.get("base"):
             # 🔴 C-4H: 材の色は「テクスチャの平均 → 表の色」の軸ごとの倍率で合わせる。色の偏った暗いテクスチャ（M01 の平均 0.14, 0.08, 0.28 = 倍率の最大 ÷ 最小 2.90・M02 2.18）は、
             #    その倍率が無彩色の所（目地）を緑へ振る = L-C 段 C の CC_MESA_04（2.22）で「濃い青の帯」が出たのと同じ型。倍率の最大 ÷ 最小が CPIER_HUE_RATIO を越える橋脚だけ、
             #    近い台地と同じ枝（表の色相 × テクスチャの輝度・輝度の振れはそのまま = contrast 1.0）にする。N01（1.20）・N02（1.12）はほかの構造物と同じ軸ごとの倍率のまま
@@ -951,6 +988,8 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
           "lb2": dict(s2["lb2"], lines=s2["lines"], counts={k_: sum(1 for i in s2["instances"] if i["kind"] == k_) for k_ in S2.KINDS}),
           # 🔴 L-B 段 1: 結晶 v2（類・面の表・根の灯の候補・検査の行）
           "crystal2": crys2,
+          # 🔴 C-4H 段 4: 可動橋の部品（行・数・残りの写し）= 記録（読む者 = 報告と前後の比べ）
+          "tb5": ({"lines": s5res["lines"], "report": s5res["report"], "rest": s5rest, "shelf": S5.TB_SHELF} if s5res else None),
           # 🔴 C-2P: 増築（可動橋・レリック・仮の形）= 記録（C++ は配置ファイルの行を読む）
           "ext": {"bridges": getattr(B, "bridges", None) or [], "relics": getattr(B, "relics", None) or [],
                   "placeholders": getattr(B, "placeholders", None) or []}}

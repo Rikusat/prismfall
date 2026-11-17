@@ -1,0 +1,9 @@
+=== 前（try0 = 本物と同じ）
+[BUDGET3] C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h3\try0\cc_halo_p.build.json ｜ default_mask 29323511 ｜ 資産のインスタンス（隠れている物を含む）1994 ｜ PH_SOLID.px_swap = None・PH_STONE.px_swap = None
+  mask 29323511  : 資産（見えている）740 個・三角形 7,459,103 ｜ 手続きの類（見えている）46 類・三角形 170,284 ｜ 可動橋の類: PH_SOLID 88・PH_STONE 204・PXA_S5_TOWER_PH_SOLID 無い・PXA_S5_STONE_PH_STONE 無い・PXA_S5_STONE_PIER 無い ｜ 新しい種類: なし
+=== 後（try1）
+[BUDGET3] C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h3\try1\cc_halo_p.build.json ｜ default_mask 129986807 ｜ 資産のインスタンス（隠れている物を含む）2030 ｜ PH_SOLID.px_swap = s5_tower・PH_STONE.px_swap = s5_stone
+  mask 129986807 : 資産（見えている）776 個・三角形 7,887,485 ｜ 手続きの類（見えている）47 類・三角形 170,080 ｜ 可動橋の類: PH_SOLID 隠れる・PH_STONE 隠れる・PXA_S5_TOWER_PH_SOLID 48・PXA_S5_STONE_PH_STONE 20・PXA_S5_STONE_PIER 20 ｜ 新しい種類: s5_tower 12 個 210,864 枚 ・ s5_stone 24 個 217,518 枚
+  mask 29323511  : 資産（見えている）740 個・三角形 7,459,103 ｜ 手続きの類（見えている）46 類・三角形 170,284 ｜ 可動橋の類: PH_SOLID 88・PH_STONE 204・PXA_S5_TOWER_PH_SOLID 隠れる・PXA_S5_STONE_PH_STONE 隠れる・PXA_S5_STONE_PIER 隠れる ｜ 新しい種類: なし
+  mask 62877943  : 資産（見えている）752 個・三角形 7,669,967 ｜ 手続きの類（見えている）46 類・三角形 170,244 ｜ 可動橋の類: PH_SOLID 隠れる・PH_STONE 204・PXA_S5_TOWER_PH_SOLID 48・PXA_S5_STONE_PH_STONE 隠れる・PXA_S5_STONE_PIER 隠れる ｜ 新しい種類: s5_tower 12 個 210,864 枚
+  mask 96432375  : 資産（見えている）764 個・三角形 7,676,621 ｜ 手続きの類（見えている）47 類・三角形 170,120 ｜ 可動橋の類: PH_SOLID 88・PH_STONE 隠れる・PXA_S5_TOWER_PH_SOLID 隠れる・PXA_S5_STONE_PH_STONE 20・PXA_S5_STONE_PIER 20 ｜ 新しい種類: s5_stone 24 個 217,518 枚

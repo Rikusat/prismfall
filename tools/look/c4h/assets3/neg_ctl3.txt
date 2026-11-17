@@ -1,0 +1,11 @@
+① 既定: 物差しの外 0（0 のはず）
+Traceback (most recent call last):
+① 塔 tb_tower_SE_-1 を法線へ 0.20m ずらす: 物差しの外 1（≥ 1 のはず）｜ tb_tower_SE_-1 p5 -23.3 p95 +26.5 🔴 / tb_tower_SE_1 p5 -4.9 p95 +9.1 ✅ / tb_tower_NE_-1 p5 -4.9 p95 +9.1 ✅ / tb_tower_NE_1 p5 -4.9 p95 +9.1 ✅
+② 塔 2 段: 長さの倍率 0.692・厚みの倍率 0.684（幅 0.80〜1.25・厚み ÷1.35〜×1.35）→ 外
+② 塔 3 段: 長さの倍率 1.032・厚みの倍率 1.018（幅 0.80〜1.25・厚み ÷1.35〜×1.35）→ 内
+  File "C:\Users\佐藤　陸\prismfall\prismfall\tools\look\c4h\assets3\neg_ctl3.py", line 38, in <module>
+    S5.build(B)
+  File "C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h3\shadow\tools\c2n\kit\cc_stage5.py", line 225, in build
+    assert math.hypot(a_out[0] - o["c"][0], a_out[1] - o["c"][1]) < 0.05, "🔴 C-4H 段 4: 重りの真上に腕の外の端が無い"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 🔴 C-4H 段 4: 重りの真上に腕の外の端が無い

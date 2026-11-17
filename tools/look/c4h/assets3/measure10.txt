@@ -1,0 +1,102 @@
+=== 可動橋の部品 9（tools/cc_kit_intake.measure・群 bridge）===
+CC_TB_TOWER_01 | 12.87MB tris 17572 verts 22361 mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.5820 Y(up) 0.9784 Z 0.5820 | long X | long/H 0.595 short/H 0.595 long/short 1.000 | footprint axis -5.4 elong 1.08
+   origin from bottom-centre X -0.0009 Y +0.4890 Z +0.0010 (cc_kit_intake stops if |X| or |Z| > 1% of max ext = 0.0098) | bottom2% pts 662 X 0.555 Z 0.561 (95% x 96%) tilt 0.16
+   mat tripo_material_00329313-b9f3-4712-bc3e-83c1f3b86aca base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   img 0 image/jpeg 3839089 B (4096, 4096) RGB
+   img 1 image/jpeg 1567805 B (4096, 4096) RGB
+   img 2 image/png 6637352 B (4096, 4096) RGB
+   slots {"0": {"base": 0, "mr": 1, "normal": 2}} | node0 {}
+CC_TB_LIFTBEAM_01 | 3.83MB tris 8123 verts 10656 mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.9808 Y(up) 0.3071 Z 0.2514 | long X | long/H 3.194 short/H 0.819 long/short 3.901 | footprint axis -0.3 elong 4.78
+   origin from bottom-centre X -0.0000 Y +0.1544 Z +0.0001 (cc_kit_intake stops if |X| or |Z| > 1% of max ext = 0.0098) | bottom2% pts 64 X 0.054 Z 0.190 (5% x 76%) tilt 1.08
+   mat tripo_material_46ac3834-8982-483e-a6fb-a73c94b7bb55 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   img 0 image/jpeg 1293575 B (4096, 4096) RGB
+   img 1 image/jpeg 1450132 B (4096, 4096) RGB
+   img 2 image/png 699083 B (4096, 4096) RGB
+   slots {"0": {"base": 0, "mr": 1, "normal": 2}} | node0 {}
+CC_TB_COUNTERWEIGHT_01 | 9.87MB tris 10929 verts 12352 mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.5836 Y(up) 0.9809 Z 0.5279 | long X | long/H 0.595 short/H 0.538 long/short 1.105 | footprint axis -8.6 elong 1.14
+   origin from bottom-centre X -0.0009 Y +0.4902 Z -0.0001 (cc_kit_intake stops if |X| or |Z| > 1% of max ext = 0.0098) | bottom2% pts 1200 X 0.547 Z 0.522 (94% x 99%) tilt 0.40
+   mat tripo_material_644a7559-400e-4f0f-a7fe-3c5cbb073649 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   img 0 image/jpeg 2501138 B (4096, 4096) RGB
+   img 1 image/jpeg 1512782 B (4096, 4096) RGB
+   img 2 image/png 5390539 B (4096, 4096) RGB
+   slots {"0": {"base": 0, "mr": 1, "normal": 2}} | node0 {}
+CC_TB_RIB_01 | 12.20MB tris 5959 verts 9155 mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.4696 Y(up) 0.6537 Z 0.9795 | long Z | long/H 1.499 short/H 0.718 long/short 2.086 | footprint axis -89.4 elong 2.25
+   origin from bottom-centre X +0.0001 Y +0.3267 Z -0.0001 (cc_kit_intake stops if |X| or |Z| > 1% of max ext = 0.0098) | bottom2% pts 245 X 0.355 Z 0.884 (76% x 90%) tilt 0.03
+   mat tripo_material_ceec6dab-20ae-45e3-8b27-9875f8d28322 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   img 0 image/jpeg 2753676 B (4096, 4096) RGB
+   img 1 image/jpeg 2545022 B (4096, 4096) RGB
+   img 2 image/png 6571383 B (4096, 4096) RGB
+   slots {"0": {"base": 0, "mr": 1, "normal": 2}} | node0 {}
+CC_TB_WINCH_01 | 8.16MB tris 13932 verts 18256 mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.6849 Y(up) 0.7406 Z 0.9804 | long Z | long/H 1.324 short/H 0.925 long/short 1.431 | footprint axis +88.5 elong 1.49
+   origin from bottom-centre X -0.0024 Y +0.3703 Z -0.0000 (cc_kit_intake stops if |X| or |Z| > 1% of max ext = 0.0098) | bottom2% pts 414 X 0.677 Z 0.873 (99% x 89%) tilt 0.05
+   mat tripo_material_d40ac891-22c0-4a9c-ac4c-e6d16e989173 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   img 0 image/jpeg 2951268 B (4096, 4096) RGB
+   img 1 image/jpeg 2434634 B (4096, 4096) RGB
+   img 2 image/png 2101896 B (4096, 4096) RGB
+   slots {"0": {"base": 0, "mr": 1, "normal": 2}} | node0 {}
+CC_TB_SADDLE_01 | 8.33MB tris 8077 verts 10958 mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.4999 Y(up) 0.6666 Z 0.9788 | long Z | long/H 1.468 short/H 0.750 long/short 1.958 | footprint axis -89.5 elong 1.76
+   origin from bottom-centre X +0.0005 Y +0.3344 Z -0.0000 (cc_kit_intake stops if |X| or |Z| > 1% of max ext = 0.0098) | bottom2% pts 499 X 0.454 Z 0.944 (91% x 96%) tilt 0.06
+   mat tripo_material_19a8944a-9837-4a8d-94d4-31a412320f92 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   img 0 image/jpeg 2730904 B (4096, 4096) RGB
+   img 1 image/jpeg 2268729 B (4096, 4096) RGB
+   img 2 image/png 2926431 B (4096, 4096) RGB
+   slots {"0": {"base": 0, "mr": 1, "normal": 2}} | node0 {}
+CC_TB_BUFFER_01 | 12.66MB tris 5561 verts 5410 mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.9752 Y(up) 0.7371 Z 0.9790 | long Z | long/H 1.328 short/H 1.323 long/short 1.004 | footprint axis -61.5 elong 1.11
+   origin from bottom-centre X -0.0007 Y +0.3674 Z -0.0008 (cc_kit_intake stops if |X| or |Z| > 1% of max ext = 0.0098) | bottom2% pts 570 X 0.966 Z 0.964 (99% x 98%) tilt 0.02
+   mat tripo_material_f6694fc8-ce33-4725-ba99-f13d1e3cd7c4 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   img 0 image/jpeg 3139403 B (4096, 4096) RGB
+   img 1 image/jpeg 3112993 B (4096, 4096) RGB
+   img 2 image/png 6198761 B (4096, 4096) RGB
+   slots {"0": {"base": 0, "mr": 1, "normal": 2}} | node0 {}
+CC_TB_BAR_01 | 8.71MB tris 5945 verts 8514 mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.2936 Y(up) 0.3799 Z 0.9766 | long Z | long/H 2.571 short/H 0.773 long/short 3.327 | footprint axis +89.5 elong 3.68
+   origin from bottom-centre X -0.0001 Y +0.1886 Z -0.0019 (cc_kit_intake stops if |X| or |Z| > 1% of max ext = 0.0098) | bottom2% pts 502 X 0.278 Z 0.885 (95% x 91%) tilt 0.02
+   mat tripo_material_2f64f135-6b07-4b94-a65e-9a744f6c1f70 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   img 0 image/jpeg 2612289 B (4096, 4096) RGB
+   img 1 image/jpeg 1423712 B (4096, 4096) RGB
+   img 2 image/png 4364916 B (4096, 4096) RGB
+   slots {"0": {"base": 0, "mr": 1, "normal": 2}} | node0 {}
+CC_TB_HATCH_COLLAR_01 | 9.28MB tris 4355 verts 4537 mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.8499 Y(up) 0.6484 Z 0.9803 | long Z | long/H 1.512 short/H 1.311 long/short 1.153 | footprint axis +78.4 elong 1.29
+   origin from bottom-centre X +0.0000 Y +0.3252 Z +0.0000 (cc_kit_intake stops if |X| or |Z| > 1% of max ext = 0.0098) | bottom2% pts 749 X 0.829 Z 0.915 (98% x 93%) tilt 0.04
+   mat tripo_material_1814d823-01c5-4a82-a51a-bd00dd0a2c8a base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   img 0 image/jpeg 2849834 B (4096, 4096) RGB
+   img 1 image/jpeg 1932496 B (4096, 4096) RGB
+   img 2 image/png 4324350 B (4096, 4096) RGB
+   slots {"0": {"base": 0, "mr": 1, "normal": 2}} | node0 {}
+
+=== 機体（tools/cc_gear_intake.measure = 機首の推定・tools/cc_kit_intake.measure = 寸法・接地・原点）===
+OPERATOR_01 | 11.60MB tris 14145 verts 19920 mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.7893 Y(up) 0.3898 Z 0.9862 | max 0.9862 | X/Y 2.025 Z/Y 2.530
+   cc_gear_intake: sym X=0 0.321 Z=0 0.992 -> long X | end15% minus w 0.060 h 0.025 | plus w 0.133 h 0.187 -> nose -X (ratio 16.61) -> rot Y +90
+   origin from bottom-centre X +0.0015 Y +0.1953 Z -0.0002 | bottom2% pts 19 X 0.002 Z 0.006 tilt 56.54
+   mat tripo_material_7e003a9a-07ac-4fe4-856f-195228ce73ea base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   img 0 image/jpeg 3941417 B (4096, 4096) RGB
+   img 1 image/jpeg 3091517 B (4096, 4096) RGB
+   img 2 image/png 3844938 B (4096, 4096) RGB
+   slots {"0": {"base": 0, "mr": 1, "normal": 2}} | node0 {}
+ASSAULT_01 | 10.75MB tris 14305 verts 18621 mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.6249 Y(up) 0.2634 Z 0.9826 | max 0.9826 | X/Y 2.372 Z/Y 3.730
+   cc_gear_intake: sym X=0 0.594 Z=0 0.474 -> long Z | end15% minus w 0.498 h 0.215 | plus w 0.054 h 0.065 -> nose +Z (ratio 30.47) -> rot Y +0
+   origin from bottom-centre X +0.0017 Y +0.1314 Z +0.0006 | bottom2% pts 6 X 0.000 Z 0.000 tilt -
+   mat tripo_material_cf80091e-cac4-4685-b392-32100f3b26b2 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   img 0 image/jpeg 3741085 B (4096, 4096) RGB
+   img 1 image/jpeg 1792237 B (4096, 4096) RGB
+   img 2 image/png 4528894 B (4096, 4096) RGB
+   slots {"0": {"base": 0, "mr": 1, "normal": 2}} | node0 {}
+DEFENDER_01 | 10.49MB tris 13215 verts 19112 mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.9813 Y(up) 0.2343 Z 0.9313 | max 0.9813 | X/Y 4.189 Z/Y 3.975
+   cc_gear_intake: sym X=0 0.497 Z=0 0.984 -> long X | end15% minus w 0.252 h 0.081 | plus w 0.125 h 0.069 -> nose +X (ratio 2.35) -> rot Y -90
+   origin from bottom-centre X +0.0002 Y +0.1178 Z -0.0004 | bottom2% pts 35 X 0.004 Z 0.006 tilt 1.54
+   mat tripo_material_5b59c91b-c28b-4386-8f85-03ab108c8923 base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE double True
+   img 0 image/jpeg 3722459 B (4096, 4096) RGB
+   img 1 image/jpeg 2427607 B (4096, 4096) RGB
+   img 2 image/png 3645738 B (4096, 4096) RGB
+   slots {"0": {"base": 0, "mr": 1, "normal": 2}} | node0 {}

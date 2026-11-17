@@ -40,6 +40,21 @@ CT = {5120: ("b", 1), 5121: ("B", 1), 5122: ("h", 2), 5123: ("H", 2), 5125: ("I"
 # 機首の向き → +Z へ載せる Y 軸まわりの回転（conform_static_front の規約: +X → +Z が −90°）
 ROT = {"+Z": 0.0, "+X": -90.0, "-Z": 180.0, "-X": 90.0}
 TRIS_LIMIT = 25000   # docs/13:90（超えても受け取る。数を出すだけ）
+# 🔴 C-4H 段 4（Ric 2026-11-17）: 機首を形の推定（細く低い端）でなく「目（センサーの頭）のある側」で決める機体。値 = 原本の glTF の軸。
+#    OPERATOR_01 = 生成のとき Multi-view の欄がずれた（Front = 真上の画・Back = 正面の画）。形の推定は尾の先（−X・端 15% の断面 0.060 × 0.025）を機首と読む = 逆向き。
+#    目 = 頭（高さの 64% より上で胴から離れる中心線の塊・X +0.049〜+0.206）の +X の面のレンズ。水平 8 方向から描いたレンズの色の画素 +X 3,869 / −X 908・
+#    その面の法線の平均 (+0.670, +0.016, +0.013)。参照画 concept/ref/CORE_CONQUEST/operator_ref.png もレンズが前・柄は後ろから頭へ上る（tools/look/c4h/assets3/op_eye.txt）。
+#    tools/ue/17_build_cc_basin.py もこの表を読む（UE の中の形の推定で機首を逆にしない）
+FRONT_BY_EYE = {"OPERATOR_01": "+X"}
+_AX = {"+X": (1, 0), "-X": (-1, 0), "+Z": (0, 1), "-Z": (0, -1)}
+
+
+def _rot_axis(ax, deg):
+    """glTF の水平の軸 ax を Y まわりに deg 回した先の軸（conform_static_front と同じ向き: +X → +Z が −90°）"""
+    x, z = _AX[ax]
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    x2, z2 = x * c + z * s, -x * s + z * c
+    return next(k for k, (a, b) in _AX.items() if abs(a - x2) < 1e-6 and abs(b - z2) < 1e-6)
 
 
 def read_glb(path):
@@ -158,7 +173,8 @@ def main():
     for f in raws:
         key = "CC_" + os.path.splitext(f)[0].upper()
         m = measure(os.path.join(RAW_DIR, f))
-        rot = ROT[m["nose"]]
+        front = FRONT_BY_EYE.get(os.path.splitext(f)[0].upper())      # 🔴 C-4H 段 4: 目の側で決めた機体
+        rot = ROT[front or m["nose"]]
         rots.add(rot)
         print("  %s → 鍵 %s: %.1fMB・三角形 %d%s・頂点 %d・メッシュ %d・材 %d・スキン %d・アニメ %d"
               % (f, key, m["size"] / 1e6, m["tris"], "" if m["tris"] <= TRIS_LIMIT else "（基準 %d を超える = 受け取って数を記録）" % TRIS_LIMIT,
@@ -168,6 +184,9 @@ def main():
         print("     端 15%%: −側 幅 %.2f × 高 %.2f ｜ +側 幅 %.2f × 高 %.2f → 機首 = %s（細く低い側・両端の断面の比 %.1f 倍%s）→ 回転 Y %+.0f°"
               % (m["end_minus"][0], m["end_minus"][1], m["end_plus"][0], m["end_plus"][1], m["nose"], m["end_ratio"],
                  "" if m["end_ratio"] >= 4.0 else " = 🔴 差が小さい・前後を取り違えうる", rot))
+        if front:
+            print("     🔴 機首は形の推定（%s）でなく目の側（%s = FRONT_BY_EYE・C-4H 段 4）で決めた → 回転 Y %+.0f°（形の推定の端は出力で %s を指す）"
+                  % (m["nose"], front, rot, _rot_axis(m["nose"], rot)))
         if m["skins"] or m["anims"]:
             print("     🔴 スキン / アニメを持つ（静的な機体のはず）")
             rc = 1
@@ -184,9 +203,11 @@ def main():
             continue
         out = os.path.join(OUT_DIR, key + "_ai.glb")
         m2 = measure(out)
-        ok = (m2["nose"] == "+Z") and abs(m2["bottom_y"]) < 1e-3
-        print("     出力 %s を測り直し: 機首 %s・底 Y %.4f → %s"
-              % (os.path.relpath(out, REPO).replace(os.sep, "/"), m2["nose"], m2["bottom_y"], "✅" if ok else "🔴"))
+        want2 = _rot_axis(m["nose"], rot)       # 形の推定の端を回した先（目で決めない機体 = +Z / 目で決めた機体 = 形の推定が指す端の行き先）
+        ok = (m2["nose"] == want2) and abs(m2["bottom_y"]) < 1e-3 and (front is None or _rot_axis(front, rot) == "+Z")
+        print("     出力 %s を測り直し: 機首（形の推定）%s（期待 %s%s）・底 Y %.4f → %s"
+              % (os.path.relpath(out, REPO).replace(os.sep, "/"), m2["nose"], want2, "" if not front else "・目の側 %s → %s" % (front, _rot_axis(front, rot)),
+                 m2["bottom_y"], "✅" if ok else "🔴"))
         if not ok:
             rc = 1
     if len(rots) > 1:

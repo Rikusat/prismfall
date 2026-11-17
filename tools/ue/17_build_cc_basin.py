@@ -690,6 +690,18 @@ def measure_gear(mesh):
 YAW_FIX = {"+X": 0.0, "+Y": -90.0, "-X": 180.0, "-Y": 90.0}   # 機首を +X へ向けるヨー（UE: +X → +Y が正）
 
 
+def _front_by_eye():
+    """🔴 C-4H 段 4: 機首を「目の側」で決めた機体の表（真実源 = tools/cc_gear_intake.py の FRONT_BY_EYE）。受け入れが目の側を glTF の +Z（= UE の +Y）へ回してある。
+       読めなければ止める（黙って形の推定へ落ちない = 尾を前にして走らせない）"""
+    import sys as _sys
+    if os.path.join(REPO, "tools") not in _sys.path:
+        _sys.path.insert(0, os.path.join(REPO, "tools"))
+    import importlib
+    import cc_gear_intake as _GI
+    importlib.reload(_GI)
+    return dict(_GI.FRONT_BY_EYE)
+
+
 def build_one(js_path):
     js = json.load(open(js_path, encoding="utf-8"))
     level = js["level"]
@@ -896,6 +908,7 @@ def build_one(js_path):
 def measure_gears():
     """/Game/XGear/AI/CC_* の機体を測って Content/XGear/Data/cc_gears.gen.txt に書く"""
     rows, bad = [], []
+    eye_tab = _front_by_eye()      # 🔴 C-4H 段 4
     keys = sorted({p.split("/")[4] for p in (eal.list_assets(AI_ROOT, recursive=True) or []) if p.startswith(AI_ROOT + "/CC_")})
     for key in keys:
         mesh = None
@@ -910,9 +923,14 @@ def measure_gears():
             bad.append(f"{key}: 頂点を取れない")
             continue
         fix = YAW_FIX[m["nose"]]
+        if (key[3:] if key.startswith("CC_") else key) in eye_tab:
+            # 🔴 C-4H 段 4: 目の側で決めた機体 = 形の推定（細く低い端 = 尾）は使わない。両方を印字する
+            m = dict(m, shape_nose=m["nose"], nose="+Y", by_eye=eye_tab[key[3:] if key.startswith("CC_") else key])
+            fix = YAW_FIX["+Y"]
         rows.append((key, fix, ext, m))
         unreal.log_warning(f"[CC-GEAR-MEASURE] {key}: UE のローカルで 寸法 X {ext[0]:.1f} / Y {ext[1]:.1f} / Z {ext[2]:.1f} cm ｜ "
                            f"対称の一致率 面X=0 {m['sym_x']:.2f}・面Y=0 {m['sym_y']:.2f} ｜ 機首 = {m['nose']}"
+                           f"{('（目の側 = cc_gear_intake.FRONT_BY_EYE・形の推定 ' + m['shape_nose'] + ' = 尾は使わない）') if m.get('by_eye') else ''}"
                            f"（両端の断面の比 {m['ratio']:.1f} 倍{'' if m['ratio'] >= 4 else ' = 🔴 差が小さい'}）→ 機首を +X へ向ける回転 {fix:+.0f}° ｜ 頂点 {m['n']}")
     assert rows, "🔴 CC の機体が 1 機も取り込まれていない（/Game/XGear/AI/CC_*）— tools/cc_gear_intake.py → 02_import_ai_assets"
     assert not bad, f"🔴 機体を測れない: {bad}"

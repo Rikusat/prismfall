@@ -1001,7 +1001,9 @@ def place_assets(js, name, mpc):
     for k_i, i in enumerate(inst):
         kind, key = i["kind"], i["key"]
         src = js["slot_kinds"][kind]["cls"]
-        a = eas.spawn_actor_from_class(unreal.StaticMeshActor, ue_xyz(i["x"], i["y"], i["z"]), unreal.Rotator(roll=0.0, pitch=0.0, yaw=-float(i["yaw"])))
+        # 🔴 C-4H 段 4: 傾けて置く資産（可動橋の腕 = 倒れた姿の向き）は pitch・roll を持つ（UE の度・tools/c2n/kit/cc_stage5.inst_axes）。持たない物は前と同じ 0
+        a = eas.spawn_actor_from_class(unreal.StaticMeshActor, ue_xyz(i["x"], i["y"], i["z"]),
+                                       unreal.Rotator(roll=float(i.get("roll", 0.0)), pitch=float(i.get("pitch", 0.0)), yaw=-float(i["yaw"])))
         a.set_actor_label(f"{PFX}A_{kind.upper()}_{k_i:03d}")
         smc = a.static_mesh_component
         smc.set_static_mesh(meshes[key])

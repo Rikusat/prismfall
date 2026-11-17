@@ -1,0 +1,6 @@
+02_import_ai_assets.py   省く ｜ 入力 62 件・digest 564618daf844… ｜ 内容ハッシュ一致（入力 62 件）/ 成果物 287 件を**実読**して検証 OK ｜ 依存 []
+17_build_cc_basin.py     省く ｜ 入力 2 件・digest 77b53cce9e28… ｜ 内容ハッシュ一致（入力 2 件）/ 成果物 36 件を**実読**して検証 OK ｜ 依存 ['02_import_ai_assets.py']
+20_import_cc_kit.py      省く ｜ 入力 52 件・digest 24b2aad0bba2… ｜ 内容ハッシュ一致（入力 52 件）/ 成果物 255 件を**実読**して検証 OK ｜ 依存 []
+18_build_cc_kit.py       省く ｜ 入力 3 件・digest 581217c00f97… ｜ 内容ハッシュ一致（入力 3 件）/ 成果物 246 件を**実読**して検証 OK ｜ 依存 ['20_import_cc_kit.py']
+19_build_look_la.py      省く ｜ 入力 4 件・digest 7b22f79b50bc… ｜ 内容ハッシュ一致（入力 4 件）/ 成果物 3 件を**実読**して検証 OK ｜ 依存 []
+宣言: 02 の入力 = ['assets/ai_processed/*.glb'] ｜ 20 の入力 = ['assets/ai_processed/cc_kit/*.glb', 'tools/ue/20_import_cc_kit.py'] ｜ 17 = ['data/cc_*.build.json'] ｜ 18 = ['data/cc_*.build.json', 'tools/ue/18_build_cc_kit.py']

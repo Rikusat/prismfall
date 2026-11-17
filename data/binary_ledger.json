@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 350,
-  "total_bytes": 10715767716
+  "count": 370,
+  "total_bytes": 10910783860
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -414,6 +414,78 @@
    "class": "archive",
    "recover": "ai_studio"
   },
+  "assets/ai_models/core_conquest/bridge/CC_TB_BAR_01.glb": {
+   "bytes": 8710960,
+   "sha256": "04e6f7d0c2b3a65d7ea88f4b2605aadf37327bc57bb7de38f663b983134283d7",
+   "head_sha256": "0a13ddd1c8aeb5c4c74ec53d937096d87fe94781a3c16b7ebc34c0a3322ccff9",
+   "tail_sha256": "11de915b81cf29a0f735e47c48d2699a1704ac7c6e2177ab0c13ebba9018b9ee",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/bridge/CC_TB_BUFFER_01.glb": {
+   "bytes": 12659568,
+   "sha256": "fcc3e3c45675a3bf8c0e3fe710a9de45f62e106140c1f87682fdf7ce61af7b68",
+   "head_sha256": "918b2d08acaae41c5f1ae9c82d6cfb3939a5b0af596a4574d0b7e3ae95d0ff02",
+   "tail_sha256": "fb85a94c635899e986c17ea34d75941dbd962dce2fb39d5d8d24c9e69b6f6ff5",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/bridge/CC_TB_COUNTERWEIGHT_01.glb": {
+   "bytes": 9867228,
+   "sha256": "407b97891129960f32f98c018246a1e119be0a27ffdf698eea2c09e0c76d3c38",
+   "head_sha256": "538c4208953f50f83ea7cdeadb44e2122774d97ec5e2b7fc78ee9d62b3cb67f0",
+   "tail_sha256": "981b6e19deacb17c977bc17cf27dcaf279d167080c3048a973cabaccd4c3c991",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/bridge/CC_TB_HATCH_COLLAR_01.glb": {
+   "bytes": 9279916,
+   "sha256": "e89e047e5adbca02e561ce68c3788fb808fe270d3f4d820110a5070d7296ac95",
+   "head_sha256": "bb41de6279d4a6764bbe3fb8e7275bc4e5c64e2882bdebf8a3a07b9ac1ee64a5",
+   "tail_sha256": "991ded5bc7d1e5bf54a266277a519452fe8c42822d99d1b90b9897be5b79ac58",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/bridge/CC_TB_LIFTBEAM_01.glb": {
+   "bytes": 3834448,
+   "sha256": "d1b52904461ba9e179385793b6d85abec963fe0af6439cf385fca36f967afb29",
+   "head_sha256": "5931ed7c3119ac4f9cb0dc30c94ae7dbaf38224e43ec8150f42cf1483567b748",
+   "tail_sha256": "ebc0a3c36797aa3c0f998ffc425f97427bca2643c32b69680b5f5302090e3640",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/bridge/CC_TB_RIB_01.glb": {
+   "bytes": 12200720,
+   "sha256": "c54e9ef6ce935f223d4f2919f952d252247acac44ba5d14ae8df9af660a9d01e",
+   "head_sha256": "b495994794cc72c951b619a9e3d0503990088c3f582b9c686850f9e74fcdf5ee",
+   "tail_sha256": "4d631386cc50d4e8cb1df420a382eb67f280823aa798a2b4986d7e0b3d35efe4",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/bridge/CC_TB_SADDLE_01.glb": {
+   "bytes": 8327112,
+   "sha256": "6d7a5e91528fb917a5e23598e3bba9d8512238f86ec001c63d7b00645286ffcc",
+   "head_sha256": "d1c7f45c45babb904ccbf00fb7fdd82dfd8d9f0abeecfb3abd0fe205b2b20eb6",
+   "tail_sha256": "5c8ee8554f1ded1d9206c37728c3928726e2b2ba42a2090d8abf3b44e1047137",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/bridge/CC_TB_TOWER_01.glb": {
+   "bytes": 12867164,
+   "sha256": "6e8f3d2ebe9192016e533eabd594c6dae1d8fe259682d31e3540d5b5ef78fddf",
+   "head_sha256": "4ba3194dbd501dbdd026f352674336689da7b0842f4051cbab27612b276c311d",
+   "tail_sha256": "068d4332ef5df6b8a2ce25feaa129c395322e46fac74ec00ec122af755758d2a",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/bridge/CC_TB_WINCH_01.glb": {
+   "bytes": 8157508,
+   "sha256": "4fcd50b7ea267caca2474e7d598f9add351359e8aa9a388ee711dffb3537bea0",
+   "head_sha256": "dec2bf756830e27033beaeddf9bd88be4194464f1ec546016d49e4a276648c7c",
+   "tail_sha256": "1caadb542c8d7bc573e0e32ae2eb4672dc35497568a816313a1a42ea06d93935",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
   "assets/ai_models/core_conquest/cliff/CC_Cliff_01.glb": {
    "bytes": 11128320,
    "sha256": "6e969e5ba6a9db182ef4567808998ef43c1a10b2729980562585192afbcfb7f3",
@@ -611,6 +683,14 @@
    "sha256": "b17f03cf191600041769656de30a3ca8dea3e8ef849362e57697513a8ceaa70d",
    "head_sha256": "058dd46d35f8fd4fa2648a4256b085abb20c30341aded6e5051ab702534ee1f7",
    "tail_sha256": "2fcecbd3dd8b45ab0854d76d4deaac0d17069a7e8e4f553cb4dddc2c2b5cc8ae",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/gears/OPERATOR_01.glb": {
+   "bytes": 11602120,
+   "sha256": "5fc6498731b228dad42f67d023b0d45d44b0c885d2fe8663aeb0ebdd5aee4161",
+   "head_sha256": "1c42e8f392539200f92864d047a0d6df6a09f8221dcc78297f7c0b04fc1bb0b9",
+   "tail_sha256": "25c4e676a8cfdaa6f704a0ca6f10fa14ab2ed6d588cb317455d2689dcc152660",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -1443,6 +1523,14 @@
    "sha256": "d10002698a5e89b8164cde653bf26f350fec5bf1c222f53ff646175a33aca425",
    "head_sha256": "af99ee6740302ae226f2c9f37659ea0bf899a29493d5bbe0e55db1251b7ed148",
    "tail_sha256": "2fcecbd3dd8b45ab0854d76d4deaac0d17069a7e8e4f553cb4dddc2c2b5cc8ae",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/CC_OPERATOR_01_ai.glb": {
+   "bytes": 11602392,
+   "sha256": "144bb7da4d776bbdc824a6ff7d154b156d0d719338b1d5a355fde94308e6b2d2",
+   "head_sha256": "ee543b369903da31ae9d7af6df8188b9ebaaef510b5569992030e54a44004619",
+   "tail_sha256": "25c4e676a8cfdaa6f704a0ca6f10fa14ab2ed6d588cb317455d2689dcc152660",
    "class": "build",
    "recover": "conform"
   },
@@ -2438,6 +2526,78 @@
    "sha256": "c5ec617a182fe5faf02e7ad4d0758a70486e3f6bc7a99f65d35a459113ead468",
    "head_sha256": "7bf907afbac43cfea73707f82e1bdae62b5de4bc2c6860aee779fd8db5675d78",
    "tail_sha256": "8489da5094f1d715075ddecce768367abffc278a3480569546e5b15dd30afd86",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_TB_BAR_01_ai.glb": {
+   "bytes": 8711232,
+   "sha256": "df215ca8bf6877d9239a68c8c6a7aeedf9e7dddf835db946fd61afc6a115058a",
+   "head_sha256": "9991883d4cb110278c543f7ec165b76183e3a8c2b9652d9cc6ed65cdb3fe519a",
+   "tail_sha256": "11de915b81cf29a0f735e47c48d2699a1704ac7c6e2177ab0c13ebba9018b9ee",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_TB_BUFFER_01_ai.glb": {
+   "bytes": 12659836,
+   "sha256": "c948cb66bf517847431c236a4aa262686389599a34b5fc70727cd0d5114ce08b",
+   "head_sha256": "d6558bfbdcd64c197ac3c079fa4659c2a1f43c536ad2b61add7ffe539100263d",
+   "tail_sha256": "fb85a94c635899e986c17ea34d75941dbd962dce2fb39d5d8d24c9e69b6f6ff5",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_TB_COUNTERWEIGHT_01_ai.glb": {
+   "bytes": 9867484,
+   "sha256": "e2fa990f933ae213332f7c333b6977e6f05c84520ae546c7b9b9e65a25e6556d",
+   "head_sha256": "38cc0fbedf56440c7be17854f78e2865798cfc06479fa16cf0703c5039ca23bb",
+   "tail_sha256": "981b6e19deacb17c977bc17cf27dcaf279d167080c3048a973cabaccd4c3c991",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_TB_HATCH_COLLAR_01_ai.glb": {
+   "bytes": 9280184,
+   "sha256": "229580055077090ef117b57c0eeec9c1290c23af457afb82cf2add1956ae4c23",
+   "head_sha256": "cb31c72c2a91df5a6c20c613159897b39e492f5eaceab66de8b66f076622f184",
+   "tail_sha256": "991ded5bc7d1e5bf54a266277a519452fe8c42822d99d1b90b9897be5b79ac58",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_TB_LIFTBEAM_01_ai.glb": {
+   "bytes": 3834704,
+   "sha256": "84a633cdd68843efa23b2ae2bd3bccbd1bec359e0671df6aa765951ba467e7a6",
+   "head_sha256": "439486a29cb5a639067a3983bdd5edbbb33b5df89ea5b9031c1fa2b8981451e0",
+   "tail_sha256": "ebc0a3c36797aa3c0f998ffc425f97427bca2643c32b69680b5f5302090e3640",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_TB_RIB_01_ai.glb": {
+   "bytes": 12200992,
+   "sha256": "88ec2e73dd7259957dafbd30bf33daeb4d1b208384fc33a8ffa7c0e8525b3c8d",
+   "head_sha256": "ec47a03398a26ff5be566d2bd565a60690c75e4afc9f731fe30cb6da88196c5a",
+   "tail_sha256": "4d631386cc50d4e8cb1df420a382eb67f280823aa798a2b4986d7e0b3d35efe4",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_TB_SADDLE_01_ai.glb": {
+   "bytes": 8327384,
+   "sha256": "0427b794914e0f175027b74f202c3d8d6cb96640122e8dd1aab02d238ec3eedf",
+   "head_sha256": "d474efd16cab2f905819ab8a9a030766d8f7dc2727dbfd86acdc9e5c7b342e35",
+   "tail_sha256": "5c8ee8554f1ded1d9206c37728c3928726e2b2ba42a2090d8abf3b44e1047137",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_TB_TOWER_01_ai.glb": {
+   "bytes": 12867416,
+   "sha256": "91edafa6559e7c09d4c3876799b5e8827b045217621b251ac7d2bb8b15b7c0e0",
+   "head_sha256": "1128b51d776c09731ac661548f66041881a306ccd5e9c7130d500f6ff33563d0",
+   "tail_sha256": "068d4332ef5df6b8a2ce25feaa129c395322e46fac74ec00ec122af755758d2a",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/cc_kit/CC_TB_WINCH_01_ai.glb": {
+   "bytes": 8157776,
+   "sha256": "21bc5e5c9b75260e7cbf25108b32bfe7c48c73262dc43cfbed02cfac94c3dca0",
+   "head_sha256": "df831cc603ccf31681dd91dae391e1a0d617c9a0b6237c50fb0ccd3d2aaa66c7",
+   "tail_sha256": "1caadb542c8d7bc573e0e32ae2eb4672dc35497568a816313a1a42ea06d93935",
    "class": "build",
    "recover": "conform"
   },

@@ -1,0 +1,6 @@
+[C4H3-KIT] tools/cc_gear_intake.py: 置き換え 4 か所 ｜ sha256（改行をそろえて）5efa7b4fc96f… → 415d4eecf8eb…（書かない = --check）
+[C4H3-KIT] tools/ue/17_build_cc_basin.py: 置き換え 4 か所 ｜ sha256（改行をそろえて）f7080bb72818… → d89a3f796548…（書かない = --check）
+[C4H3-KIT] tools/c2n/kit/cc_slots.py: 置き換え 1 か所 ｜ sha256（改行をそろえて）91e65227ab8a… → 78bcaf353689…（書かない = --check）
+[C4H3-KIT] tools/c2n/kit/export_ue.py: 置き換え 7 か所 ｜ sha256（改行をそろえて）59015d5fef9e… → 3051d0eb1ec7…（書かない = --check）
+[C4H3-KIT] tools/ue/18_build_cc_kit.py: 置き換え 1 か所 ｜ sha256（改行をそろえて）3bab4526185b… → 42b12e2be877…（書かない = --check）
+[C4H3-KIT] tools/c2n/kit/cc_stage5.py: 新しいファイル ｜ sha256 18500fb666c6…（書かない = --check）
