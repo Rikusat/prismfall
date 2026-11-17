@@ -300,7 +300,12 @@ void AXGearCCPawn::ApplyCameraCfg()
 	// 🔴 C-4H 段 5: 根（箱の中心）は箱を縮めた分だけ床へ下がる = 注視点を (前の半高 − 今の半高) だけ上げる = 床から見て前と同じ高さ（カメラは前のまま）
 	const float PivotLiftCm = FMath::Max(0.f, NomBoxHCm - (Move ? Move->HalfHeightCm : NomBoxHCm));
 	Arm->SetRelativeLocation(FVector(0.f, 0.f, HgtM * M2Cm + PivotLiftCm));
-	Arm->SetUsingAbsoluteRotation(false);
+	if (Arm->IsUsingAbsoluteRotation())
+	{
+		// 🔴 C-4H 段 5: 絶対 → 相対の切り替えは世界の変換を作り直してから（作り直さないと SetRelativeRotation が早抜けし、相対に世界のヨーが残る = ヨーが 2 倍）
+		Arm->SetUsingAbsoluteRotation(false);
+		Arm->UpdateComponentToWorld();
+	}
 	Arm->SetRelativeRotation(FRotator(Pitch, 0.f, 0.f));
 	BaseArmCm = Arm->TargetArmLength;      // 🔴 C-4H: エイムとブーストの画面側はこの基底に足す
 	BaseFovDeg = Fov;
@@ -497,7 +502,11 @@ void AXGearCCPawn::TickAim(float Dt)
 		{
 			// エイム無し = C-4H の前のカメラ（船首の後ろ・アームが船体のヨーを継ぐ・向きの遅れはアームの物）
 			AimModeSeen = 0;
-			Arm->SetUsingAbsoluteRotation(false);
+			if (Arm->IsUsingAbsoluteRotation())
+			{
+				Arm->SetUsingAbsoluteRotation(false);
+				Arm->UpdateComponentToWorld();   // 🔴 C-4H 段 5: 切り替えの直後の早抜けを避ける（ApplyCameraCfg と同じ）
+			}
 			Arm->SetRelativeRotation(FRotator(BasePitchDeg, 0.f, 0.f));
 			Cam->SetRelativeRotation(FRotator::ZeroRotator);
 			ResetAim();
@@ -721,7 +730,11 @@ void AXGearCCPawn::TickAim(float Dt)
 	// ---- カメラへ: アーム（カメラの位置）は AimArmPitchMaxDeg までしか上を向かない。それより上はカメラだけが見上げる ----
 	const float ArmPitch = FMath::Min(ViewPitch, FMath::Max(AimArmPitchMaxDeg, BasePitchDeg));
 	Arm->bEnableCameraRotationLag = false;      // 向きの遅れはここで持つ（アームの遅れと二重にしない）
-	Arm->SetUsingAbsoluteRotation(true);
+	if (!Arm->IsUsingAbsoluteRotation())
+	{
+		Arm->SetUsingAbsoluteRotation(true);
+		Arm->UpdateComponentToWorld();   // 🔴 C-4H 段 5: 相対 → 絶対の切り替えも作り直してから（SetWorldRotation が早抜けすると古い世界の変換が残る）
+	}
 	Arm->SetWorldRotation(FRotator(ArmPitch, ViewYawW, 0.f));
 	Cam->SetRelativeRotation(FRotator(ViewPitch - ArmPitch, 0.f, 0.f));
 	// ---- 証人（1 秒に 1 行）----
