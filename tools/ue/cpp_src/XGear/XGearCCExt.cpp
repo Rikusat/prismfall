@@ -359,7 +359,16 @@ void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 				}
 			}
 			if (Br.Angle < 0.f) { Br.Angle = Br.UpDeg; }
-			if (GXGearCCBridgeAngle >= 0.f) { Br.Angle = FMath::Clamp(GXGearCCBridgeAngle, 0.f, Br.UpDeg); Br.AnimT = -1.f; }   // 🔴 段 4: 撮影の口
+			if (GXGearCCBridgeAngle >= 0.f)   // 🔴 段 4: 撮影の口
+			{
+				const float Want = FMath::Clamp(GXGearCCBridgeAngle, 0.f, FMath::Max(Br.UpDeg, 0.f));
+				if (!FMath::IsNearlyEqual(Br.Angle, Want, 0.01f))
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 可動橋 %s: 角を直に置く %.1f°（前 %.1f°・立つ角 %.1f°・xgear.CCBridgeAngle %.1f）"), *Br.Name, Want, Br.Angle, Br.UpDeg, GXGearCCBridgeAngle);
+				}
+				Br.Angle = Want;
+				Br.AnimT = -1.f;
+			}
 			ApplyBridge(Br);
 		}
 	}
