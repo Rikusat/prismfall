@@ -100,7 +100,7 @@ REPORT_C4H_2 — C-4H 段 2: Ric の判定（2026-11-17）の反映 = 照準へ�
   | xgear_cc_guard（CC = 盤面 A 全段の 3 本目・F-2 = C-4H の PRISMFALL のゲート 22 本目のログ）| 1 | ✅ PRISMFALL のタグ 129 種 → CC 0 行・クラス・自転 0 | — |
   | ゲートの行の陰性対照（tools/look/c4h/neg_gate_rows.py）| 24 | 24 / 24 期待どおり（段 2 の 6 件 = 自由アングルの行を消す・🔴 にする・B の行を消す・T の行を消す ほか）| — |
   ・🔴 盤面 B の全段は 1 本（C-4H は 3 本）。理由 = 段 2 の変更は盤面 B のリグの経路を通らない（リグの機体は bRigDriven = 入力を読まない・カメラは基準の枚で一致）。
-    取り直すなら 2 ジョブ・約 35 分。
+    取り直すなら 2 ジョブ・約 35 分。→ 🔴 Ric 2026-11-17: X 群の判定の後、閉じるときに最終ビルドで 3 本をまとめて取り直す（約 50 分）。
   ・🔴 PRISMFALL のゲート（pf・本試合）は走らせていない。理由 = 差分の C++ は XGearCC* の 8 ファイルだけ（それ以外 0 ファイル・git diff）。guard の F-2 のログは C-4H の物（PRISMFALL のコードは同じ）。
   ・自由アングルのリグは盤面 A の裏道で走る（置き場が盤面 A の形）。Ric の確認部屋は盤面 B = 盤面 B の乗り心地は起動と fps（21 本）だけ。
   ・統計 = data/gate_stats_{cc,cc_short,cck,cck_short}_c4h2.txt・guard = tools/look/c4h/guard_c4h2.txt・陰性対照 = tools/look/c4h/neg_gate_rows.txt。
