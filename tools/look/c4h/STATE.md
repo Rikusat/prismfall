@@ -76,3 +76,10 @@
   Neg control (step 4, neg_hatch.py on cck_run1_b29.log): V0 none ✅ / V1 one trial 🔴 ❌ / V2 summary 44/45 ❌ / V3 witness rows of keys removed ❌ / V4 未測定 1 ❌ / V5 no summary 🔴 未測定 = 6/6. Natural negative = b28 run1 ❌ 44/45.
   Docs drafted: docs/84 s8.1/8.2-7/8.6/8.7 (wedge)/8.8 (dup landings), RUNBOOK Y3, ledger C-311..C-317. Ric 2026-11-17 added rules (report format + commit/push every build, no UE job uncommitted) -> CLAUDE.md s8 at the close.
   NEXT: commit+push -> board B run3 -> REPORT_C4H_3, HANDOFF, CLAUDE.md rules, commit+push.
+- [E5] WIP 9 = 7b62926 (pushed) before run3. Board B full run3 on b29 = 11/11 (0 wedges; starts 50 / landings 53 = 50 + 3 dup; min 90 fps).
+  => **Board B full x3 on b29 = 11/11 x3** (hatch 45/45 x3; wedges 3 = run1 1 / run2 2 / run3 0, all slid and landed; min 84 / 90 / 90 fps). Logs = this session's scratch c4h3/cck_run{1,2,3}_b29.log.
+  Also found: "支えられている（当たり無し）" lines appear in ordinary descents too (10-16 per full run) = not the wedge mark; the mark is "does not come out". Wedge points repeat per hatch across runs: NE#0 (24.2, 10.6) b25+b29 / NE#1 (18.2, 19.1) b28+b29 / SE#1 (23.8, -9.8) b27+b29 = clue for the root cause (C-311).
+  Close: REPORT_C4H_3.txt, HANDOFF (new 現在地), RUNBOOK Y (board B x3 done), docs/84 s8 numbers, ledger C-311..C-317, CLAUDE.md s8 (Ric rules: report format + commit/push every build, no UE job uncommitted).
+  Recovery tools copied: tools/look/c4h/scratch/rec_*.py (read-only outage checks; times/paths are this outage's).
+  Stopped at: practice room free fall rideable (RUNBOOK Y). Ric decides = REPORT s8 (5). Not run: board A on b28/b29 (x3 stays b27), PRISMFALL gates (no PF code), pixel baselines (after Ric's pass).
+  NEXT (after Ric's Y verdict): C-312 / C-314 yes/no; re-register pixel baselines; C-3.
