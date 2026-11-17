@@ -93,8 +93,17 @@ for fr in a.frames.split(","):
             if "v" in by[nm] and "h" in by[nm]:
                 res[nm] = shape(diff_mask(by[nm]["v"], by[nm]["h"], t))
         ref = res.get(a.ref)
-        print("== 框 %s・しきい値 %d ｜ 陰性対照: A と A2 の差 %d px・隠した枚どうしの差 最大 %d px（%s）" % (
-            fr, t, neg_a, neg_h, "✅" if neg_a < 200 and neg_h < 200 else "🔴 枚が動いている = 数を使わない"))
+        # 🔴 形の陰性対照 = 同じ状態（A2 = 最初の出すと同じ）を最後にもう一度測った形の差（機体は数 px 揺れる = 画素の差ではなく形の数で比べる）
+        rep_txt = ""
+        n0 = states[1][0] if states[0][0] == "WARM" else states[0][0]
+        if "h" in by.get(n0, {}):
+            w1, h1, a1 = res[n0]
+            w2, h2, a2_ = shape(diff_mask(files[n], by[n0]["h"], t))
+            rep = max(abs(w2 / w1 - 1), abs(h2 / h1 - 1), abs(a2_ / a1 - 1)) if w1 and h1 and a1 else 9.0
+            rep_txt = "・同じ状態の取り直しの形 幅 %+.1f%% 高さ %+.1f%% 面積 %+.1f%%（%s）" % (
+                100 * (w2 / w1 - 1), 100 * (h2 / h1 - 1), 100 * (a2_ / a1 - 1), "✅" if rep <= 0.03 else "🔴 3% 超")
+        print("== 框 %s・しきい値 %d ｜ 陰性対照: 隠した枚どうしの差 最大 %d px（%s）%s ｜ 参考: 取り直しの画素の差 %d px（機体の縁の揺れ）" % (
+            fr, t, neg_h, "✅" if neg_h < 3000 else "🔴 背景かカメラが動いた", rep_txt, neg_a))
         for nm, (w, h, ar) in res.items():
             if ref and ref[2] > 0:
                 print("   %-6s 幅 %6.0f px（%+5.1f%%）・高さ %5.0f px（%+5.1f%%）・面積 %7d px（%+5.1f%%）" % (

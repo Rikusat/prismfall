@@ -13,6 +13,9 @@ H="xgear.CCShipHide 1"
 if [ "$mode" = "sweep" ]; then
   # 状態 = WARM:x（A）,AS100:v,AS100:h,AS085:v,AS085:h,AS080:v,AS080:h,AS075:v,AS075:h,AS070:v,AS070:h,OP:v,OP:h（A2 = AS100:v の取り直し）
   B="xgear.CCShipHide 3||$H||xgear.CCAssaultHullK 0.85||xgear.CCAssaultHullK 0.85|$H||xgear.CCAssaultHullK 0.80||xgear.CCAssaultHullK 0.80|$H||xgear.CCAssaultHullK 0.75||xgear.CCAssaultHullK 0.75|$H||xgear.CCAssaultHullK 0.70||xgear.CCAssaultHullK 0.70|$H||xgear.CCRole 3||xgear.CCRole 3|$H"
+elif [ "$mode" = "sweep2" ]; then
+  # 状態 = WARM:x（A）,AS100:v,AS100:h,AS070:v,AS070:h,AS067:v,AS067:h,AS064:v,AS064:h,AS061:v,AS061:h,OP:v,OP:h（A2 = AS100:v の取り直し）
+  B="xgear.CCShipHide 3||$H||xgear.CCAssaultHullK 0.70||xgear.CCAssaultHullK 0.70|$H||xgear.CCAssaultHullK 0.67||xgear.CCAssaultHullK 0.67|$H||xgear.CCAssaultHullK 0.64||xgear.CCAssaultHullK 0.64|$H||xgear.CCAssaultHullK 0.61||xgear.CCAssaultHullK 0.61|$H||xgear.CCRole 3||xgear.CCRole 3|$H"
 else
   # final: 状態 = WARM:x（A）,DEF:v,DEF:h,AS100:v,AS100:h,OP:v,OP:h（A2 = DEF:v の取り直し）
   A="$FX|xgear.CCShipHide 3|xgear.CCRole 0|xgear.CCAssaultHullK -1"
