@@ -3733,7 +3733,7 @@ void AXGearCCGameMode::TickSlopeRig(float Dt)
 			else { P->PlaceAt(A, FMath::RadiansToDegrees(FMath::Atan2(B.Y - A.Y, B.X - A.X))); }
 			P->bCountFlat = (RigStep == 15);
 			P->ResetSlopeStats();
-			P->Move->DropCount = 0;
+			P->ResetDropCount();   // 🔴 C-4H 段 4: 見た数も 0 に戻す（前は DropCount だけ = 前の着地をもう一度出していた・C-312）
 			P->Move->DropEdgeHoldTicks = 0;
 			P->Move->WallHits = 0;      // 🔴 C-2P: 前の段（経路の到達）の数を持ち越さない（1 回目の表で自機だけ 壁 63 回 = 経路の合計だった）
 			P->Move->FloorHits = 0;

@@ -963,6 +963,14 @@ void AXGearCCPawn::PlaceAt(const FVector2D& InMapXY, float InMapYawDeg)
 	ResetAim();            // 🔴 C-4H: 置き直し = 照準も船首へ（カメラは滑らずに置き直す）
 }
 
+void AXGearCCPawn::ResetDropCount()
+{
+	// 🔴 C-4H 段 4（Ric 2026-11-17 の判定 4・台帳 C-312）: リグの段の始めが降下の数だけを 0 に戻すと、機体の見た数が古いまま残り、
+	//   次の刻みで前の着地をもう一度出す（[CC-FALL] 着地 の重複 +3）・着地の沈みも 2 度掛かる（27.6〜30.0cm）。見た数も一緒に戻す。
+	if (Move) { Move->DropCount = 0; }
+	FallLandsSeen = 0;
+	LandSinkSeen = 0;
+}
 void AXGearCCPawn::PlaceAtLevel(const FVector2D& InMapXY, float InMapYawDeg, float InZM)
 {
 	// 🔴 C-2P: 層のある盤面（可動橋の葉の上・コアの内部）。PlaceAt は「今の高さ + 20m」から下へ床を探す

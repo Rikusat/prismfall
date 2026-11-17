@@ -652,7 +652,7 @@ GATES_CC = [
     dict(key='cc_keys', title='実キーの経路（機体と確認部屋のキー）', find=r'\[CC-KEY-RIG\]', verdict=v_cc_keys),
     dict(key='cc_aim', title='エイム（合成のマウス入力）', find=r'\[CC-AIM-RIG\]', verdict=v_cc_aim),
     dict(key='cc_boost', title='ブーストの計器（切れる・再点火しない・点火の下限・回復）', find=r'\[CC-BOOST-RIG\]', verdict=v_cc_boost),
-    dict(key='cc_fall', title='降下は落とし口から・内部の床へ（盤面 A = 降下 0）', find=r'\[CC-FALL\]|\[CC\] mode=CoreConquest', verdict=lambda L: v_cc_fall(L, False)),
+    dict(key='cc_fall', title='降下は落とし口から・内部の床へ（盤面 A = 降下 0）', find=r'\[CC-FALL\]|\[CC\] mode=CoreConquest|\[PERFW2\]|LogExit: Exiting', verdict=lambda L: v_cc_fall(L, False)),
     dict(key='cc_perf', title='性能（絶対判定）', find=r'\[PERFW\]', verdict=v_fps_min(60.0)),
 ]
 HATCH_CODES = ['slow3', 'v4', 'v5', 'lane', 'diag', 'boost', 'side', 'out', 'keys', 'hkey', 'tip', 'sideedge', 'corner', 'parapet']
@@ -674,6 +674,51 @@ def v_cck_hatch(lines):
         '' if not bad else ' ｜ 🔴 ' + ' / '.join(r[:60] for r in bad[:4]))
 
 
+# 🔴 C-4H 段 4（Ric 2026-11-17 の判定 5・台帳 C-314）: 降下を機体ごとに対にする = 落ち始め → 着地 / 縁へ戻った。
+#   着地も縁へ戻りもしない落ち始め（次の落ち始め・ランの終わりの 8 秒より前）= 🔴 着地しない（挟まって浮いたまま = 試合なら抜け出せない）。
+#   落ち始めの無い着地 = 🔴 数え違い（リグの段の始めの二重の数え = C-312 の型）。ランの終わりの 8 秒の内の落ち始め = 落ちている途中 = 不合格にしない。
+_FALL_TS = re.compile(r'^\[(\d{4})\.(\d\d)\.(\d\d)-(\d\d)\.(\d\d)\.(\d\d):(\d{3})\]')
+_FALL_EV = re.compile(r'\[CC-FALL\] (落ち始め|着地(?= )|縁へ戻った) (\S+)')
+
+
+def _fall_ts(l):
+    import datetime as _dt
+    m = _FALL_TS.match(l)
+    if not m:
+        return None
+    y, mo, d, h, mi, s, ms = (int(x) for x in m.groups())
+    return _dt.datetime(y, mo, d, h, mi, s, ms * 1000).timestamp()
+
+
+def _fall_pairs(lines, inflight_sec=8.0):
+    open_, hung, orphan = {}, [], []
+    ts_all = []
+    for l in lines:
+        t = _fall_ts(l)
+        if t is not None:
+            ts_all.append(t)
+        m = _FALL_EV.search(l)
+        if not m:
+            continue
+        kind, who = m.group(1), m.group(2)
+        if kind == '落ち始め':
+            if who in open_:
+                hung.append((who, open_[who]))
+            open_[who] = t
+        elif who in open_:
+            del open_[who]
+        else:
+            orphan.append((who, t))
+    end_t = max(ts_all) if ts_all else None
+    inflight = []
+    for who, t in open_.items():
+        if end_t is not None and t is not None and end_t - t > inflight_sec:
+            hung.append((who, t))
+        else:
+            inflight.append((who, t))
+    return hung, orphan, inflight
+
+
 def v_cc_fall(lines, need_drop):
     # 🔴 C-4H 段 3: どの段の降下も「落とし口から・内部の床へ・着地の後に動ける」（[CC-FALL] = 機体が降下ごとに出す行の全部）
     starts = [l for l in lines if '[CC-FALL] 落ち始め' in l]
@@ -685,9 +730,16 @@ def v_cc_fall(lines, need_drop):
     lips = [l for l in lines if '[CC-FALL] 縁へ戻った' in l]
     if need_drop and not lands:
         return None, '[CC-FALL] 着地 の行が無い（落とし口を通る段が走っていない）'
-    ok = not outside and not badl and not stuck and (need_drop or not starts)
-    return ok, '落ち始め %d 回（落とし口の外 %d）・着地 %d 回（内部の床の外 %d）・着地の 1 秒後に動けない %d・縁へ戻った %d%s' % (
-        len(starts), len(outside), len(lands), len(badl), len(stuck), len(lips), '' if need_drop else '（盤面 A = 落とし口が無い = 降下 0 が条件）')
+    hung, orphan, inflight = _fall_pairs(lines)   # 🔴 段 4: 落ち始めと着地を機体ごとに対にする（C-314）
+
+    def _who(evs):
+        return ' / '.join('%s %s' % (w, (__import__('datetime').datetime.fromtimestamp(t).strftime('%H:%M:%S') if t else '?')) for w, t in evs[:3])
+    ok = not outside and not badl and not stuck and not hung and not orphan and (need_drop or not starts)
+    return ok, '落ち始め %d 回（落とし口の外 %d）・着地 %d 回（内部の床の外 %d）・着地の 1 秒後に動けない %d・縁へ戻った %d ｜ 着地しない落ち始め %d・落ち始めの無い着地 %d%s%s%s%s' % (
+        len(starts), len(outside), len(lands), len(badl), len(stuck), len(lips), len(hung), len(orphan),
+        ('・落ちている途中でランが終わった %d' % len(inflight)) if inflight else '',
+        (' ｜ 🔴 着地しない: ' + _who(hung)) if hung else '', (' ｜ 🔴 落ち始めの無い着地: ' + _who(orphan)) if orphan else '',
+        '' if need_drop else '（盤面 A = 落とし口が無い = 降下 0 が条件）')
 
 
 # 🔴 C-2N-B: 設計の道具で建てた新盤面（XGear_CCK_*）の表（--mode cck）。CC と同じ別の分母に、新盤面の行を足す（Ric「CC ゲートは新盤面に合わせて分母を足す」）。
@@ -771,7 +823,7 @@ GATES_CCK = [
     dict(key='cck_slope', title='坂の周回（10 機・stall 0・落下 0・進まない 0・全機 1 周以上・這わない・継ぎ目 ≤2cm・周回 8 本以上・周回が機体より多い盤面 = 2 回で全部）', find=r'\[CC-SLOPE\] 総括|\[CC-DROP\] 降下 ', verdict=v_cck_slope),
     dict(key='cck_core', title='コアの内部（10 機・十字の入口の通り抜け 6 + 内部の円 4・stall 0・落下 0・進まない 0・全機 1 周以上）', find=r'\[CC-CORE\] 総括', verdict=v_cck_core),
     dict(key='cck_hatch', title='落とし口の入り方（段 17・筒なしの自由落下・45 試し）', find=r'\[CC-HATCH-RIG\]', verdict=v_cck_hatch),
-    dict(key='cck_fall', title='降下は落とし口から・内部の床へ（[CC-FALL] の全部）', find=r'\[CC-FALL\]', verdict=lambda L: v_cc_fall(L, True)),
+    dict(key='cck_fall', title='降下は落とし口から・内部の床へ（[CC-FALL] の全部）', find=r'\[CC-FALL\]|\[PERFW2\]|LogExit: Exiting', verdict=lambda L: v_cc_fall(L, True)),
     dict(key='cc_perf', title='性能（絶対判定）', find=r'\[PERFW\]', verdict=v_fps_min(60.0)),
 ]
 KINDS_CCK = {'cck_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的', 'cc_idle': '決定論的', 'cc_routes': '決定論的', 'cck_slope': '決定論的', 'cck_core': '決定論的', 'cck_hatch': '決定論的', 'cck_fall': '決定論的', 'cc_perf': '間欠的'}
