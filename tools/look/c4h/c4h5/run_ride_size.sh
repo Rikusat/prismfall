@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# C-4H 段 5: 乗っているカメラの同じ框で ASSAULT（倍率の掃引）と OPERATOR を撮る（1 本 = 1 ジョブ・框のリグ chase = 製品のカメラ・HUD なし）
+#   引数: 出力 dir・掃引の組（sweep = 縮める前に K を探す / final = 既定の K と前と OPERATOR）
+#   読む = py -3 -X utf8 tools/look/c4h/c4h5/ride_size.py <出力 dir> ra,rb,rc --states "<下の STATES>"
+cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
+out="$1"; mode="$2"
+FR="ra/chase/-57.36/-81.92/0.07/55/-8/88~rb/chase/-215/0/0.07/90/-8/88~rc/chase/-15.5/-165.3/0.05/113.8/-8/88"
+A="xgear.CCShipHide 0|xgear.CCRole 0|xgear.CCAssaultHullK 1"
+H="xgear.CCShipHide 1"
+if [ "$mode" = "sweep" ]; then
+  # 状態 = AS100:v（A）,AS100:h,AS085:v,AS085:h,AS080:v,AS080:h,AS075:v,AS075:h,AS070:v,AS070:h,OP:v,OP:h（A2 = A の取り直し）
+  B="$H||xgear.CCAssaultHullK 0.85||xgear.CCAssaultHullK 0.85|$H||xgear.CCAssaultHullK 0.80||xgear.CCAssaultHullK 0.80|$H||xgear.CCAssaultHullK 0.75||xgear.CCAssaultHullK 0.75|$H||xgear.CCAssaultHullK 0.70||xgear.CCAssaultHullK 0.70|$H||xgear.CCRole 3||xgear.CCRole 3|$H"
+else
+  # final: 状態 = DEF:v（A = 既定の倍率）,DEF:h,AS100:v,AS100:h,OP:v,OP:h
+  A="xgear.CCShipHide 0|xgear.CCRole 0|xgear.CCAssaultHullK -1"
+  B="$H||xgear.CCAssaultHullK 1||xgear.CCAssaultHullK 1|$H||xgear.CCRole 3||xgear.CCRole 3|$H"
+fi
+rm -f /c/UE/XGear5/Saved/Screenshots/XGearAuto/frame_*.png
+MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --skip-content --skip-build --lookdev --kill --skip-pull \
+  --lookdev-sec 300 --shots 1 --force-attack 0 \
+  --exec-extra "xgear.CCHud 0, xgear.CCFrameABSettle 3, xgear.CCFrameExtra $FR, xgear.CCFrameOnly ra:rb:rc, xgear.CCFrameABCmdA $A, xgear.CCFrameABCmdB $B, xgear.CCRig 8" > /dev/null 2>&1
+rc=$?
+mkdir -p "$out"
+cp /c/UE/XGear5/Saved/Screenshots/XGearAuto/frame_*.png "$out"/ 2>/dev/null
+cp /c/UE/XGear5/Saved/Logs/XGear5.log "$out"/XGear5.log
+echo "rc=$rc 枚 $(ls "$out"/frame_*.png 2>/dev/null | wc -l) → $out $(date +%H:%M)"

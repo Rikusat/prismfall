@@ -53,11 +53,15 @@ def frames():
     return "~".join(xf), names
 
 
-def cmd(sec, polish=False):
+def cmd(sec, polish=False, only=None):
     xf, names = frames()
+    if only:
+        names = [n for n in names if n in only]      # 🔴 C-4H 段 5: --only = 撮る框を絞る（足す框の一覧は全部のまま = 名前で選ぶ）
+        assert names, "🔴 --only の框が一つも無い"
     cmd_a = FZ.CMD_A.replace("xgear.CCBridge -1", "xgear.CCBridge 0|xgear.CCBridgeAngle -1")
-    assert cmd_a != FZ.CMD_A and "xgear.CCKitAsset -1" in cmd_a and "xgear.CCBridgeLook 7" in cmd_a
-    before = "xgear.CCBridgeLook 0" if polish else "xgear.CCKitAsset %d" % PRE
+    assert cmd_a != FZ.CMD_A and "xgear.CCKitAsset -1" in cmd_a and "xgear.CCBridgeLook 15" in cmd_a
+    # 🔴 C-4H 段 5: --floor = 葉の道の面の床の材の前後（前 = xgear.CCBridgeLook 7 = 段 4 の既定）
+    before = ("xgear.CCBridgeLook 7" if polish == "floor" else "xgear.CCBridgeLook 0") if polish else "xgear.CCKitAsset %d" % PRE
     states_b = "||".join([
         before,
         "xgear.CCBridge 1",
@@ -74,7 +78,8 @@ def cmd(sec, polish=False):
 def main():
     out = sys.argv[1]
     sec = int(sys.argv[sys.argv.index("--sec") + 1]) if "--sec" in sys.argv else 900
-    c, names = cmd(sec, polish="--polish" in sys.argv)
+    only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
+    c, names = cmd(sec, polish=("floor" if "--floor" in sys.argv else ("--polish" in sys.argv)), only=only)
     os.makedirs(out, exist_ok=True)
     env = dict(os.environ, MSYS_NO_PATHCONV="1", XGEAR_RUN_BY="cc")
     r = subprocess.run(c, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
