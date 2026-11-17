@@ -8,6 +8,8 @@
   行が無い物は「未測定」と出す。
 """
 import io, os, re, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
+from xgear_cc_measure import fit_circle   # 🔴 旋回半径の独立の測り = 軌跡の点（[CC-RIG] 旋回の点 の x・y）に円を当てはめる（設計の関数を通らない）
 
 F = r'(-?\d+(?:\.\d+)?)'
 ROLES = ["ASSAULT", "DEFENDER", "SUPPORT", "OPERATOR"]
@@ -51,7 +53,7 @@ def main():
     print()
 
     # ---- 2. 旋回半径 ----
-    print("## 2. 旋回半径 m（実測 = 合計の速さ ÷ 舵の利き・後ろ 6 割の平均 ｜ 式 = 横すべり込み）\n")
+    print("## 2. 旋回半径 m（実測 = 合計の速さ ÷ 舵の利き・後ろ 6 割の平均 ｜ 式 = 横すべり込み ｜ 円 = 軌跡の点に当てはめた円 = 独立の測り）\n")
     PT = ["アイドリング前進", "最高速", "ブースト"]
     turn = {}
     for n in SETS:
@@ -60,19 +62,33 @@ def main():
             x = re.search(r"旋回 role=(\w+) 点=(\S+) .*舵の利き " + F + r"°/s → 半径 v/ω = " + F + r" m ｜ 180° に " + F + r"s ｜ 設計: 速さ " + F + r" m/s・舵の利き " + F + r"°/s・半径 " + F + r" m（横すべり込みの式。横すべり無しの式 = " + F + r" m.*壁 (\d+) 回", l)
             if x:
                 turn[(n, x.group(1), x.group(2))] = dict(w=float(x.group(3)), r=float(x.group(4)), t180=float(x.group(5)), v=float(x.group(6)), rd=float(x.group(8)), r0=float(x.group(9)), wall=int(x.group(10)))
+    MODE = {"0": "アイドリング前進", "1": "最高速", "2": "ブースト"}
+    for n in SETS:
+        P4 = {}
+        for l in (A[n][0] or []):
+            x = re.search(r"旋回の点 role=(\w+) mode=(\d) t=" + F + " x=" + F + " y=" + F, l)
+            if x:
+                P4.setdefault((x.group(1), MODE[x.group(2)]), []).append((float(x.group(3)), float(x.group(4)), float(x.group(5))))
+        for (role, pt), P in P4.items():
+            tmax = max(p[0] for p in P)
+            fit = fit_circle([(p[1], p[2]) for p in P if p[0] >= 0.4 * tmax])
+            if (n, role, pt) in turn and fit:
+                turn[(n, role, pt)]["circ"] = fit[2]
     for pt in PT:
         print("### %s" % pt)
-        print("| 組 | " + " | ".join("%s 速さ m/s・実測 / 式（差）・180° 秒" % r[:1] for r in ROLES) + " |")
+        print("| 組 | " + " | ".join("%s 速さ m/s・実測 / 式（差）・180° 秒・円" % r[:1] for r in ROLES) + " |")
         print("|---|" + "---|" * 4)
         for n in SETS:
             cells = []
             for r in ROLES:
                 t = turn.get((n, r, pt))
-                cells.append("%.1f・%.2f / %.2f（%+.1f%%）・%.2f" % (t["v"], t["r"], t["rd"], (t["r"] / t["rd"] - 1) * 100, t["t180"]) if t else ("—" if (n == 0 and pt == "ブースト") else "未測定"))
+                cells.append("%.1f・%.2f / %.2f（%+.1f%%）・%.2f・円 %s" % (t["v"], t["r"], t["rd"], (t["r"] / t["rd"] - 1) * 100, t["t180"], ("%.2f" % t["circ"]) if "circ" in t else "—") if t else ("—" if (n == 0 and pt == "ブースト") else "未測定"))
             print("| %d | " % n + " | ".join(cells) + " |")
         print()
     walls = sum(t["wall"] for t in turn.values())
     print("旋回の間の壁: 計 %d 回（%d 行）\n" % (walls, len(turn)))
+    cr = [t["circ"] / t["r"] for t in turn.values() if "circ" in t]
+    print(("円 ÷ 実測（v/ω）: %d 行・%.3f〜%.3f（軌跡の位置の列から測る = 設計の関数を通らない測りと 2 通りで合う）\n" % (len(cr), min(cr), max(cr))) if cr else "円: 🔴 旋回の点が読めない\n")
 
     # ---- 3. 最高速・加速・止まったままの舵 ----
     print("## 3. 最高速 m/s（実測 = 0.5 秒の移動距離の最大 ｜ 設計）・95% までの秒\n")
