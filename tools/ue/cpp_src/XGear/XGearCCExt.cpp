@@ -27,11 +27,11 @@ static FAutoConsoleVariableRef CVarXGearCCBridgeSec(TEXT("xgear.CCBridgeSec"), G
 static float GXGearCCBridgeAngle = -1.f;   // 🔴 C-4H 段 4: 撮影の口（可動橋の見えの監査 = 倒れる途中の姿を狙った角で撮る）
 static FAutoConsoleVariableRef CVarXGearCCBridgeAngle(TEXT("xgear.CCBridgeAngle"), GXGearCCBridgeAngle,
 	TEXT("CC 可動橋（C-4H 段 4・撮影の口）: 葉の角を直に置く °（-1 = 使わない / 0 = 倒れた姿 〜 立った姿の角 = その角で止める）。確かめと撮影の用（試合の動きには使わない）"));
-static int32 GXGearCCBridgeLook = 3;   // 🔴 C-4H 段 4: 可動橋の見えの監査の磨き（docs/81 §2-E.1 の組 B・組 W）
+static int32 GXGearCCBridgeLook = 7;   // 🔴 C-4H 段 4: 可動橋の見えの監査の磨き（docs/81 §2-E.1 の組 B・組 W + 葉の縞を部品の座標で）
 static FAutoConsoleVariableRef CVarXGearCCBridgeLook(TEXT("xgear.CCBridgeLook"), GXGearCCBridgeLook,
 	TEXT("CC 可動橋の腕と索（C-4H 段 4・見えだけ・当たり無し）: ビット 1 = 天秤の腕と釣り合い重りが葉と一緒に動く（倒れた姿 −12° → 立った姿 +24°）/ "
-	     "2 = 腕の内の端から葉の横の面へ吊りの索 / 3 = 両方（既定）/ 0 = 磨く前（腕と重りは倒れた姿の向きで固定・索なし）。"
-	     "資産の腕が隠れているとき（xgear.CCKitAsset 29323511 = 組み込み前）は索を出さない"));
+	     "2 = 腕の内の端から葉の横の面へ吊りの索 / 4 = 葉の仮の形の縞を部品の座標で引く（回る葉の上を模様が滑らない）/ 7 = 全部（既定）/ 0 = 磨く前。"
+	     "資産の腕が隠れているとき（xgear.CCKitAsset 29323511 = 組み込み前）は索も縞の差し替えも出さない = 組み込み前の画素は変わらない"));
 static int32 GXGearCCPlaceholder = 1;
 static FAutoConsoleVariableRef CVarXGearCCPlaceholder(TEXT("xgear.CCPlaceholder"), GXGearCCPlaceholder,
 	TEXT("CC 仮の形の名指し: 1 = 確認部屋の HUD に「仮: 何（発注の番号）」の札を出す（既定）/ 0 = 出さない。札の一覧は起動のとき [CC-EXT] に出る"));
@@ -78,6 +78,9 @@ namespace
 		TArray<FArm> Arms;                 // 🔴 C-4H 段 4
 		float ArmApplied = -999.f;
 		int32 ArmLookApplied = -1;
+		int32 LeafLocApplied = -1;
+		TArray<TWeakObjectPtr<UStaticMeshComponent>> LeafComp;          // 葉の類の網（縞の差し替え）
+		TArray<TWeakObjectPtr<UMaterialInterface>> LeafM0, LeafMLoc;     // 元の材（世界の座標の縞）/ 写し（_LOC = 部品の座標）
 	};
 	struct FRelic
 	{
@@ -163,6 +166,37 @@ namespace
 		Br.Arms.Reset();
 		Br.ArmApplied = -999.f;
 		Br.ArmLookApplied = -1;
+		Br.LeafLocApplied = -1;
+		Br.LeafComp.Reset();
+		Br.LeafM0.Reset();
+		Br.LeafMLoc.Reset();
+		// 葉の類の元の材（名前 = M_CCK_<盤面>_<類> で確かめる = 計測の材が掛かっている時に拾わない）と写し（_LOC）
+		for (const TWeakObjectPtr<AActor>& LW : Br.Leaf)
+		{
+			AStaticMeshActor* LA = Cast<AStaticMeshActor>(LW.Get());
+			UStaticMeshComponent* C = LA ? LA->GetStaticMeshComponent() : nullptr;
+			UMaterialInterface* M0 = C ? C->GetMaterial(0) : nullptr;
+			FString Cls;
+			for (const FName& T : (LA ? LA->Tags : TArray<FName>()))
+			{
+				if (T.ToString().StartsWith(TEXT("CCK_CLS_"))) { Cls = T.ToString().RightChop(8); break; }
+			}
+			if (!M0 || Cls.IsEmpty() || !M0->GetName().EndsWith(TEXT("_") + Cls))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 🔴 可動橋 %s: 葉の類 %s の元の材 %s が仮の形の材でない = 縞を差し替えない"), *Br.Name, *Cls, M0 ? *M0->GetName() : TEXT("無い"));
+				continue;
+			}
+			const FString N = M0->GetName() + TEXT("_LOC");
+			UMaterialInterface* ML = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N));
+			if (!ML)
+			{
+				UE_LOG(LogTemp, Error, TEXT("[CC-EXT] 🔴 可動橋 %s: 葉の縞の写し %s が無い（18 を建て直す）= 前の材のまま"), *Br.Name, *N);
+				continue;
+			}
+			Br.LeafComp.Add(C);
+			Br.LeafM0.Add(M0);
+			Br.LeafMLoc.Add(ML);
+		}
 		const FVector Ax = FVector(Br.AxisUE.X, Br.AxisUE.Y, 0.f).GetSafeNormal();
 		FVector Out = Br.PivotUE - Br.TipDownUE;
 		Out.Z = 0.f;
@@ -367,11 +401,37 @@ namespace
 				NCable += bWant ? 1 : 0;
 			}
 		}
+		// 葉の縞 = 部品の座標の写し（ビット 4・資産の腕が見えている時だけ）。毎フレーム確かめる（ApplyKitMaterials が元へ配り直すため）
+		bool bArmVis = false;
+		for (const FArm& Arm : Br.Arms)
+		{
+			const AActor* B0 = Arm.Beam.Num() > 0 ? Arm.Beam[0].Get() : nullptr;
+			bArmVis |= (B0 && !B0->IsHidden());
+		}
+		const int32 WantLoc = ((Look & 4) && bArmVis) ? 1 : 0;
+		int32 NLoc = 0;
+		for (int32 i = 0; i < Br.LeafComp.Num(); ++i)
+		{
+			UStaticMeshComponent* C = Br.LeafComp[i].Get();
+			UMaterialInterface* M0 = Br.LeafM0[i].Get();
+			UMaterialInterface* ML = Br.LeafMLoc[i].Get();
+			if (!C || !M0 || !ML) { continue; }
+			UMaterialInterface* Cur = C->GetMaterial(0);
+			if (WantLoc && Cur == M0) { C->SetMaterial(0, ML); Cur = ML; }
+			else if (!WantLoc && Cur == ML) { C->SetMaterial(0, M0); Cur = M0; }
+			NLoc += (Cur == ML) ? 1 : 0;
+		}
+		if (WantLoc != Br.LeafLocApplied)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 可動橋 %s: 葉の縞 = %s（部品の座標の類 %d / 差し替えられる類 %d / 葉の類 %d）"), *Br.Name,
+			       WantLoc ? TEXT("部品の座標（回る葉に付いて動く）") : TEXT("世界の座標（前）"), NLoc, Br.LeafComp.Num(), Br.Leaf.Num());
+			Br.LeafLocApplied = WantLoc;
+		}
 		if (Look != Br.ArmLookApplied)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 可動橋 %s の磨き xgear.CCBridgeLook %d: 腕と重り = %s・吊りの索 = %s（見えている索 %d / 腕 %d）・葉 %.1f° → 腕 %.1f°"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 可動橋 %s の磨き xgear.CCBridgeLook %d: 腕と重り = %s・吊りの索 = %s（見えている索 %d / 腕 %d）・葉の縞 = %s・葉 %.1f° → 腕 %.1f°"),
 			       *Br.Name, Look, (Look & 1) ? TEXT("葉と一緒に動く") : TEXT("倒れた姿の向きで固定"), (Look & 2) ? TEXT("出す") : TEXT("出さない"),
-			       NCable, Br.Arms.Num(), Ang, Dlt);
+			       NCable, Br.Arms.Num(), (Look & 4) ? TEXT("部品の座標") : TEXT("世界の座標"), Ang, Dlt);
 		}
 		Br.ArmApplied = Ang;
 		Br.ArmLookApplied = Look;

@@ -4,7 +4,7 @@
 組み込み前 = xgear.CCKitAsset 29323511（資産の報告 §7）。途中 = xgear.CCBridgeAngle 41（立った姿 82.5° の半分）。
 既定へ戻す一覧は tools/xgear_cc_freeze.py の CMD_A（画素の基準と同じ条件）を写し、橋の行だけを立った姿へ替える。
   py -3 -X utf8 capture_bridge.py <出力 dir> [--sec 900] [--polish]   → 撮った枚を出力 dir へ写す（Saved/Screenshots/XGearAuto）
-  --polish = 磨きの回（2 回目から）: 「前」= 磨く前（xgear.CCBridgeLook 0 = 腕と重りは倒れた姿の向きで固定・索なし）・「後」= 既定（3）。
+  --polish = 磨きの回（2 回目から）: 「前」= 磨く前（xgear.CCBridgeLook 0 = 腕と重りは倒れた姿の向きで固定・索なし）・「後」= 既定（7）。
     🔴 組み込み前（xgear.CCKitAsset 29323511）との比べは 1 回目（r1）で済んだ = 磨きの回は「磨く前 → 後」だけを測る
   🔴 r2 から 08・09（葉の上・葉の先）は置いたカメラ（a_leaf・a_head = 機体の目の高さ = 床板 + 2.0〜2.5m）。
     r1 の p_br_leaf・p_br_head（機体を置く框）は立った姿で機体が宙に置かれて落ち、倒れた姿の枚に葉が写らなかった（批評役 4 体とも指摘・A↔A2 = 50）"""
@@ -56,7 +56,7 @@ def frames():
 def cmd(sec, polish=False):
     xf, names = frames()
     cmd_a = FZ.CMD_A.replace("xgear.CCBridge -1", "xgear.CCBridge 0|xgear.CCBridgeAngle -1")
-    assert cmd_a != FZ.CMD_A and "xgear.CCKitAsset -1" in cmd_a and "xgear.CCBridgeLook 3" in cmd_a
+    assert cmd_a != FZ.CMD_A and "xgear.CCKitAsset -1" in cmd_a and "xgear.CCBridgeLook 7" in cmd_a
     before = "xgear.CCBridgeLook 0" if polish else "xgear.CCKitAsset %d" % PRE
     states_b = "||".join([
         before,

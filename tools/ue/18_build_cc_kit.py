@@ -119,11 +119,22 @@ def ensure_mpc(emis_k, moss=None, look=None):
 LB_LINE = ("GLOW_W", "GLOW_A", "GLOW_B", "GLOW_V", "ZONE", "MARK", "MARK2")      # L-B ビット 32: 発光の線・輪・印（芯を強く = × MPC.LBLineK）
 
 
-def make_placeholder_mat(name, c):
-    """🔴 C-2P（Ric 2026-11-15）: 仮の形の材 = 材の表の色 + 斜めの縞（世界の座標・周期 2.4m・暗い帯 = 色 × 0.45）=「仮」と分かる印。発光なし"""
+def make_placeholder_mat(name, c, local=False):
+    """🔴 C-2P（Ric 2026-11-15）: 仮の形の材 = 材の表の色 + 斜めの縞（世界の座標・周期 2.4m・暗い帯 = 色 × 0.45）=「仮」と分かる印。発光なし
+       🔴 C-4H 段 4: local = 部品の座標で縞を引く写し（動く葉の上を模様が滑らない）= (WorldPosition − ObjectPositionWS) を World → Local へ回す
+       （前例 13_build_king_gate_mat.py）。葉のアクタが原点・回転なし（倒れた姿）なら世界の座標と同じ値"""
     m, path = _new_mat(name)
     base = list(c.get("base") or [0.5, 0.48, 0.55])
     wp = _ex(m, unreal.MaterialExpressionWorldPosition, -1400, 0)
+    if local:
+        op = _ex(m, unreal.MaterialExpressionObjectPositionWS, -1600, 120)
+        dif = _op(m, unreal.MaterialExpressionSubtract, wp, op, -1500, 40)
+        tr = _ex(m, unreal.MaterialExpressionTransform, -1450, 0)
+        tr.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD)
+        tr.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
+        if not mel.connect_material_expressions(dif, "", tr, ""):
+            raise RuntimeError(f"🔴 仮の形の材（部品の座標）{name}: 変換のノードがつながらない")
+        wp = tr
     d = _op(m, unreal.MaterialExpressionDotProduct, wp, _k3(m, [1.0 / 240.0, 1.0 / 240.0, 1.0 / 240.0], -1400, 160), -1200, 60)
     fr = _un(m, unreal.MaterialExpressionFrac, d, -1050, 60)
     st = _un(m, unreal.MaterialExpressionSaturate,
@@ -2163,6 +2174,9 @@ def build_one(js_path):
         elif c.get("placeholder"):
             mat = make_placeholder_mat(f"M_CCK_{name}_{cls}", c)      # 🔴 C-2P: 仮の形 = 斜めの縞（「仮」と分かる印）
             rep["placeholder_mats"] = rep.get("placeholder_mats", 0) + 1
+            if c.get("movable"):
+                make_placeholder_mat(f"M_CCK_{name}_{cls}_LOC", c, local=True)   # 🔴 C-4H 段 4: 動く葉の縞を部品の座標で（C++ が xgear.CCBridgeLook 4 で差し替える）
+                rep["placeholder_loc_mats"] = rep.get("placeholder_loc_mats", 0) + 1
         elif cls == "WATER":
             mat = make_fall_mat(f"M_CCK_{name}_{cls}")      # 🔴 不具合（C-207「台地の白い面」）: 滝 = 白い無地の板 → 半透明の霞の筋
         else:
