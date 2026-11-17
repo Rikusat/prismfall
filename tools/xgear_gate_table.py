@@ -733,7 +733,7 @@ def v_cc_fall(lines, need_drop):
     hung, orphan, inflight = _fall_pairs(lines)   # 🔴 段 4: 落ち始めと着地を機体ごとに対にする（C-314）
 
     def _who(evs):
-        return ' / '.join('%s %s' % (w, (__import__('datetime').datetime.fromtimestamp(t).strftime('%H:%M:%S') if t else '?')) for w, t in evs[:3])
+        return ' / '.join('%s %s' % (w, (__import__('datetime').datetime.fromtimestamp(t).strftime('%H:%M:%S') + ' UTC' if t else '?')) for w, t in evs[:3])
     ok = not outside and not badl and not stuck and not hung and not orphan and (need_drop or not starts)
     return ok, '落ち始め %d 回（落とし口の外 %d）・着地 %d 回（内部の床の外 %d）・着地の 1 秒後に動けない %d・縁へ戻った %d ｜ 着地しない落ち始め %d・落ち始めの無い着地 %d%s%s%s%s' % (
         len(starts), len(outside), len(lands), len(badl), len(stuck), len(lips), len(hung), len(orphan),

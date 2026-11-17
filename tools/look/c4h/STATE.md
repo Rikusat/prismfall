@@ -83,3 +83,11 @@
   Recovery tools copied: tools/look/c4h/scratch/rec_*.py (read-only outage checks; times/paths are this outage's).
   Stopped at: practice room free fall rideable (RUNBOOK Y). Ric decides = REPORT s8 (5). Not run: board A on b28/b29 (x3 stays b27), PRISMFALL gates (no PF code), pixel baselines (after Ric's pass).
   NEXT (after Ric's Y verdict): C-312 / C-314 yes/no; re-register pixel baselines; C-3.
+- [F0] 段 4 start = Ric Y verdict 2026-11-17: pass; 1-5 as recommended (1 keep / 2 keep both, C-311 later / 3 keep ring / 4 fix dup / 5 add unlanded check). + reports in Japanese (CLAUDE.md s8 item 8 = d4a0970, with Ric's operator_ref.png).
+  Assets (separate commits from behavior): OPERATOR_01 (multi-view mislabeled: front = sensor-head side; key 4 role ride; orange-gold glow vs team blue/red) + 9 bridge parts (E4 E5 E6 E8 E9 E10 E11 E13 E14 = all ordered; E7 withdrawn, E12 held). Asset-role agent (no UE): brief = tools/look/c4h/brief_assets_c4h3.md -> assets_report3.md / STATE_assets3.md.
+  Then (Ric add-on): bridge quality audit with the L-B 段 0 method (criteria + tie rules first, blind critics x2+ with swapped order, neg = unchanged pair, pos = placeholder bridge (CFG reverted), adversary names the worst flaw; frames = standing / lowered / mid-lowering / near (machine eye) / far (outer ring); polish without touching walkable surfaces or collisions).
+  4 + 5 = WIP 10 (3b6ef4e): AXGearCCPawn::ResetDropCount() at rig steps 14/15 + descent row pairing (unlanded start / landing without start = 🔴; a start within 8 s of the log end = in flight, not a failure; find += [PERFW2] / LogExit for the end time).
+  Dry-run on old logs: b28 run1 ❌ (unlanded 1 + orphan 3) / b29 run1, run3 ❌ (orphan 3) / b27 partial ❌ / board A run1 ✅.
+  build30 OK -> board B full x1 (scratch c4h3/gate_runs_cck_b30.txt, not data/) = 11/11, starts 50 / landings 50 (dup gone), 0 wedges, min 90 fps.
+  Neg control (neg_fall.py on cck_run1_b30.log) 5/5: none ✅ / drop a landing ❌ / dup a landing ❌ / drop the last landing ❌ / cut right after the last start = in flight ✅.
+  NEXT: asset role report -> real export + ledger + content + build -> look -> bridge audit -> polish -> board B full x1 (data/) -> RUNBOOK next group.
