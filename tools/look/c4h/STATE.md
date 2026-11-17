@@ -18,3 +18,10 @@
 - [H13] FINAL-BUILD matrix complete: m_a9_r1_b0 / m_a9_r3_b0 (board A full on build13: key 19/19, aim 9/9, boost meter 16/16 each), m_r5_r2_b0 (routes set 2 no boost 20/20). tables -> tools/look/c4h/tables.txt (py tools/look/c4h/tables.py <scratch c4h>). docs/84 drafted. NEXT: content build (assets) alone.
 - [A2] content rebuilt (549 s; 18 placed s4_cpier 173, s4_mesa 20). REVERT PROOF: freeze --capture --kitasset 8351991 -> --check = all 3 criteria match (max mean 0.1% bright 1.0%). Default (assets in): check also within tolerance (max mean 0.7% bright 5.9%); witness bits ok both states. Side-by-sides in scratch asset_ab_*.jpg (piers = stone work instead of plain boxes). Sight signatures with assets in = unchanged (797687d5 e555bd43 9a04e5fb b6f93079 5878a02d), shade diff 0.00. tools/xgear_cc_freeze.py got --kitasset. NEXT: perf pairs (a_d1, a_rev, a_pier, a_mesa, a_d2), then N01/N02 [F2] numbers, commit assets.
 - [A3] asset commit ab5467f (cost: default 9.84 ms vs reverted 9.72 = +0.12; piers +0.09, mesa +0.01 within width 0.04; tools/look/c4h/perf_assets.txt). kit_before moved to scratch kit_before_applied. FINAL GATES START 02:36 on build13 + asset content: order cck 1..3 -> cck_short 1..20 -> mcc 1..20 -> mpf 1..20 -> pf 1..22 -> cc 1..3 -> cc_short 1..20. Old gate files backed up in scratch gates_b31/.
+- [G1] FINAL GATES: cck full n=3 = 9/9 x3 (02:36-03:23). WIP commits cf68a83 (docs) + this. NEXT cck_short 1..20.
+- [G2] cck_short n=20 done 03:44 (boot 20/20, perf 20/20 min fps 107-108). NEXT mcc 1..20.
+- [G3] mcc runs 1-10 ok (04:26).
+- [G4] mcc n=20 done 05:09: floor 20/20, target 20/20. NEXT mpf 1..20.
+- [G5] mpf runs 1-10 ok (05:52).
+- [G6] mpf n=20 done 06:36. NEXT pf 1..22.
+- [G7] 2026-11-17 model switched Fable 5.2 -> Opus 5.5 (Fable quota ran out after pf run 20 completed 06:57:34, normal exit, rows written; no UE/python left, runlock absent). pf so far 20/22 (10 rows ok each, EVO rule x = Ric's registry, same as before). Ric: commit WIP 5, then pf 21-22 -> cc full x3 -> cc_short x20 -> xgear_cc_guard with F-2 log once -> fill REPORT sec 6 -> final commit.
