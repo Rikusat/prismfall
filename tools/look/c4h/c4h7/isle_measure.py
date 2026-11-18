@@ -252,7 +252,7 @@ def main():
     # ---------------------------------------------------------------- ③ コアとの大きさの順
     P("")
     LIM = {"top": 0.25, "fe": 0.35}   # 設計の役の順の決まり（b）上から ≤ 0.25・（c）東から ≤ 0.35（subtree_report7.md §5）
-    P("## ③ コアとの大きさの順（全体の框の印の画素 = 樹 ÷ コア・決まり = top ≤ 0.25・fe ≤ 0.35・ほかは参考）")
+    P("## ③ コアとの大きさの順（全体の框の印の画素 = 樹 1 本 ÷ コア・決まり = top ≤ 0.25・fe ≤ 0.35・ほかは参考 = 2 本の和）")
     P("| 框 | コアの画素 | " + " | ".join("%s 樹の画素（比）" % t for t in tiers) + " | 判定 |")
     for fr in ("top", "fe", "v3", "p_st_far"):
         mc = mark_diff(D, fr, inv, "mark_core")
@@ -266,11 +266,20 @@ def main():
             if mt is None:
                 cells.append("未測定")
                 continue
-            nt = int(mt.sum())
+            # 🔴 C-4H 段 7（相談役の指摘）: 決まりは樹 1 本あたり = 印は SW と NW の 2 本ぶん = 中州ごとに分けて数える
+            #    top = 向き 90°・真下 = 画面の上 = 北（+y）= 上半分が NW・下半分が SW / fe = 向き 180° = 右 = +y = 左半分が SW・右半分が NW。v3・p_st_far = 分けない（2 本の和・参考）
+            Hm, Wm = mt.shape
+            if fr == "top":
+                per = {"SW": int(mt[Hm // 2:, :].sum()), "NW": int(mt[: Hm // 2, :].sum())}
+            elif fr == "fe":
+                per = {"SW": int(mt[:, : Wm // 2].sum()), "NW": int(mt[:, Wm // 2:].sum())}
+            else:
+                per = None
+            nt = max(per.values()) if per else int(mt.sum())
             k = nt / max(1, nc)
             if fr in LIM:
                 ok &= k <= LIM[fr]
-            cells.append("%d（%.2f）" % (nt, k))
+            cells.append(("SW %d・NW %d（大きい方 ÷ コア %.2f）" % (per["SW"], per["NW"], k)) if per else ("2 本の和 %d（%.2f）" % (nt, k)))
         P("| %s | %d | %s | %s |" % (fr, nc, " | ".join(cells), ("✅" if ok else "❌（名指し）") if fr in LIM else "参考"))
     # ---------------------------------------------------------------- ④ 並べ
     names = [n for n in ("top", "fe", "v3", "p_st_far", "isw", "tsw") if frame(D, n, inv["off"])]
