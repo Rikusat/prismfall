@@ -1,20 +1,20 @@
 # C-4H 段 6 資産の役の報告 — Ric が置いた 13 体（E2・E8・E10・E11・E13・E14・E16・E18・E19・#40〜#43）の受け入れ・組み込みの下ごしらえ（UE を使わない部分）
 
 - 依頼 = `tools/look/c4h/brief_assets_c4h6.md`（Ric 2026-11-18）。手順と物差しは前の版（`brief_assets_c4h3.md`・`assets_report3.md`・`apply_kit3.py`・`assets3/`・今の木の `tools/c2n/kit/cc_stage5.py`）に倣った。
-- UE は 1 度も起こしていない。本物の配置ファイル・建材（`data/cc_halo_b.build.json`・`C:\UE\XGear5\Saved\XGearGen\`）・kit の .py・18・20・C++・docs・git は **1 バイトも変えていない**。conform は影の写しだけ（本物の `assets/ai_processed/` へ出していない）。
+- UE は 1 度も起こしていない。私は本物の配置ファイル・建材（`data/cc_halo_b.build.json`・`C:\UE\XGear5\Saved\XGearGen\`）・kit の .py・18・20・C++・docs・git を **1 バイトも変えていない**（16:37:50 に本物の木へ当たったのは私ではない = §0 の 1）。conform は影の写しだけ（本物の `assets/ai_processed/` へ出していない）。
 - 書いた物 = この報告・`STATE_assets6.md`・`apply_kit6.py`（変更を当てる台本）・`assets6/`（測った数・試しのログ・道具・新しい kit の 1 ファイルの元 `cc_stage6.py`）。
 - 「確かめた」= この版で道具を回して出た数 /「推し量った」= 数や描いた枚から読んだ事・UE で見ていない事。分けて書く。測っていない物は「未測定」。
 
 ## 0. 先に読む 8 つ
 
-1. 🔴 **本物の木へはまだ何も当てていない。当てる順を守ること**（§14）。kit の .py を変えると `export_ue.digest()` が変わり、次の `ready --field cc`（--skip-content 無し）が建材を建て直す。
-2. 🔴 **前からの状態（私の変更と関係なく・確かめた）**: Ric が同じ名前で上書きした 5 体（BAR・BUFFER・HATCH_COLLAR・RIB・SADDLE）の本物の conform（`assets/ai_processed/cc_kit/*_ai.glb` 00:47）は**古い原本の物**のまま。次の --skip-content 無しの `ready` は `cc_kit_intake --if-needed` で 5 体を「BIN が原本と違う」で作り直し・新しい 8 体を conform する → digest が変わり建材を建て直す。**このとき段 5 の E10 受け台（s5_stone・使っている）は新しい形で置き直される**（今の kit のまま = 横に 3 個 × 2 か所・×3.28・3.22 × 2.59 × 2.12m・葉の幅 10m のうち 9.66m = try0b）。
+1. 🔴 **私は本物の木へ何も当てていない**（16:29 頃の `--check` の時点で前の形 = `assets6/apply_check_final.txt`）。**16:37:50 に本物の木へ当たった**（私ではない = 依頼主が §14 を回していると推し量った）: kit の 4 ファイルとも当てた後の sha と一致（`assets6/sha_witness6.txt`・試しの書き出し try1 を通した影の写しとも同じ）・本物の conform 13 体も 16:37:58〜16:38:06 に作られ、影の conform と 13 / 13 同じバイト・台帳も変わっている。C++ にも 16:36:46 に §13 の 1・2・3 に当たる文が入った（読んだ）。順は §14（C++ が先 / C++ の前なら `S6_DEFAULT = False`）。kit の .py を変えると `export_ue.digest()` が変わり、次の `ready --field cc`（--skip-content 無し）が建材を建て直す。
+2. 🔴 **前からの状態（私の変更と関係なく・確かめた）**: Ric が同じ名前で上書きした 5 体（BAR・BUFFER・HATCH_COLLAR・RIB・SADDLE）の本物の conform は、00:47 の**古い原本の物**だった → **16:37:58〜16:38:06 に新しい原本の物へ作り直された**（依頼主の conform・§0 の 1）。これで digest が変わり、次の書き出しで**段 5 の E10 受け台（s5_stone・使っている）は新しい形で置き直される**（当て物と関係なく = 横に 3 個 × 2 か所・×3.28・3.22 × 2.59 × 2.12m・葉の幅 10m のうち 9.66m = try0b）。旧 E10 の conform（sha 0427b794…）が残っているのは scratch の前の版の影 `…\scratchpad\c4h3\shadow\assets\ai_processed\cc_kit\CC_TB_SADDLE_01_ai.glb` だけ（再起動で消えうる）。
 3. **受け入れの結論（確かめた）**: 13 体とも メッシュ 1・材 1・画像 3（4096²）・発光なし・スキン 0・アニメ 0・原点 = 外接の箱の中心（水平 ≤ 0.0018）。三角形 2,245〜12,266（目安の上限の 1.11〜1.53 倍・1 個 30,000 の内）。conform 13 体とも ✅（BIN 不変）。
 4. **使う / 棚（確かめた）**: 使う = #40・#42・#43（受けの塔 2 組 = 8 個）・E8（58 個）・E11 ◎（22 個）・E16（2）・E18（4）・E19（8）= **102 個** / E10 = 段 5 の規則のまま（6 個・新しい形）/ **棚 = E2 ◎（物差しの外）・E13 ◎（物差しの外）・E14（L 字でない）・#41（浮いた塊）**。
 5. 🔴 **段 6 は C++ の変更 2 つが要る**（§13）: ① `CCK_PXOFF_<ビット>`（そのビットが入なら隠す）= 受けの塔の段 5 の仮の形を隠す ② `CCK_MOVE_<名>_LEAF / _ARM` を集めて葉・腕の角で動かす。**C++ が入る前に content / ビルドを回すなら `cc_slots.S6_DEFAULT = False`**（既定は段 5 のまま）。今の C++ で段 6 を入れた見え = §9.3。
 6. **戻せる作り**: 新しいビット 2^27〜2^30 の 4 つ（**空きは無くなる**）。既定 129986807 → **2143252727**。段 6 を切る = `xgear.CCKitAsset 129986807`（段 5 の既定）/ 組み込み前 = **`29323511`**（登録済みの画素の基準）。前後の書き出しで前の生成物・類・インスタンスは変わらない（§9.2）・戻すマスクで見える類（glb の sha）と資産が前と同じ（§9.3 の模擬・PXOFF の有無に依らない）。
 7. **Ric の判定に回す物（[F]・§11）**: E16 は既定（橋は立った姿）で床の 18.01m 上に浮く（単独のビット 2^30 で切れる）/ E18 は腕が受け口を横切る高まりを塔の頂の上で最大 0.62m 貫く（`PIVOT_MODE`）/ E8 を裏返し・深さ 1.80m・受けの上 5 / 葉を抜く / E11 は 22 個（docs 6）・葉の先から 1.04m 出る / #43 を上下に回して柱頭 / 受けの塔の柱頭の頂が傾いた葉の下面へ 0.23m 入る（前の仮の箱と同じ）。新しい 102 個 × 盤面の全部の総当たり（§3）で、これ以外の食い合いは無い（水道橋・橋脚・梁・結晶・コアとも）。
-8. 🔴 **依頼主の UE ランとの重なり（確かめた = プロセスの一覧・16:29〜16:32）**: 私の陰性対照（Python 1 本・CPU 1 コアをほぼ使い切り・約 0.5GB）が 16:27:21〜16:30:49、試しの書き出し try1（480 秒）の終わりが 〜16:28:07 に走り、`xgear_ready.py --field cc --map …XGear_CCK_HaloB --skip-content --skip-build --lookdev --lookdev-sec 300 --shots 1 …` の UE（16:27:57 開始・**私は起こしていない**）と重なった。枚には効かないはず（推し量った）だが、このランに時間で決まる数（fps・ms・落ち着くまでの秒）があるなら割り引くこと。ほかの書き出しの終わり = try0 15:31:54・try0b 15:42:38（始まりの時刻は残していない・ほかの時間の重なりは確かめていない）。
+8. 🔴 **依頼主の UE ランとの重なり（確かめた = プロセスの一覧・16:29〜16:32）**: 私の陰性対照（Python 1 本・CPU 1 コアをほぼ使い切り・約 0.5GB）が 16:27:21〜16:30:49、試しの書き出し try1（480 秒）の終わりが 〜16:28:07 に走り、`xgear_ready.py --field cc --map …XGear_CCK_HaloB --skip-content --skip-build --lookdev --lookdev-sec 300 --shots 1 …` の UE（16:27:57 開始・**私は起こしていない**）と重なった。枚には効かないはず（推し量った）だが、このランに時間で決まる数（fps・ms・落ち着くまでの秒）があるなら割り引くこと。ほかの書き出しの終わり = try0 15:31:54・try0b 15:42:38（始まりの時刻は残していない・ほかの時間の重なりは確かめていない）。PID 4472 を陰性対照と読んだのは、始まりの時刻と CPU の量からだけ（コマンドの行は取っていない）。
 
 ## 1. 受け入れ（13 体・確かめた = `assets6/measure13.txt`・`shape13.txt`・`gaps13.txt`・`intake_shadow6.log`・`conform_sha6.txt`）
 
@@ -185,7 +185,7 @@
 - **陽性対照** try0（当てていない kit・影の cc_kit = 本物の今の conform の写し = 古い原本の conform）= **本物と一致**: 生成物 80 ファイルの sha256 全部同じ・類 78 全部同じ・インスタンス 2,030 個が同じ順・既定 129986807。違いは `assets` の表に 8 行（`{"group": …}` = conform の無い新しい原本 8 体）が足されただけ（`cmp_real_vs_try0.txt`）。本物の build.json の `input_digest` = 今の kit + 今の conform から計算した値（8166e6eb2a78）とも一致。
 - **新しい conform だけの差** try0 → try0b（当てていない kit + 影で conform し直した 13 体）: 生成物 80 ファイル sha 同じ・類 78 同じ・🔴 **インスタンスの 6 個（段 5 の E10 受け台）が新しい寸法**（×3.18 → ×3.28・3.11 × 1.59 → 3.22 × 2.59 × 2.12m）・三角形 −8,460・`assets` の 13 行・`asset_mats[CC_TB_SADDLE_01]`・記録 `tb5` の 1 行（`cmp_try0_vs_try0b.txt`）= 実装役が当てずに content を回したときの絵。
 - **前後** try0b → try1（当てた kit・同じ conform・480 秒・rc 0）（`cmp_try0b_vs_try1.txt`）: 生成物 = **前の 80 ファイルとも sha256 が同じ** + 足された 5（PXA_S6_LEAF_BR_{SE,NE}_LEAF(V)・PXA_S6_SUPPORT_PH_STONE）/ 類 = 72 同じ・変わった 6（BR_{SE,NE}_LEAF(V) に `px_swap: s6_leaf`・PH_STONE と PXA_S5_STONE_PH_STONE に `pxoff: [s6_support]` が足されただけ）・足された 5 / インスタンス = **前の 2,030 個が後の列の先頭に同じ順でそのまま在る** + s6_support 8・s6_leaf 80・s6_fit 12・s6_corbel 2 = 2,132 / 既定 129986807 → 2143252727 / 足された鍵 = `slot_kinds` の 4 行・`asset_mats` の 8 鍵・記録 `tb6`。走れる面の類・柵・ほかの鍵 = 違い無し。
-- 本物の今（try0 = 古い E10）→ try1 = 上の 2 つの和（`cmp_try0_vs_try1.txt`）。
+- 本物の今（try0 = 古い E10）→ try1（`cmp_try0_vs_try1.txt`・開いて確かめた）= 上の 2 つの和: 生成物 80 同じ + 5 / 類 72 同じ・6 変わる・5 足す / 前の 2,030 個のうち 2,024 個がそのまま・6 個 = E10 / 資産の三角形（隠れている物も）12,954,439 → 13,592,379（+637,940 = +646,400 − 8,460）/ 記録 `tb5` が 2 文字・`tb6` が足される。
 
 ### 9.3 マスクごとの見える物 — 戻す事の機械の証明と、今の C++ で段 6 を入れた見え（確かめた = `assets6/vis6.txt`・C++ の ShowKitActor の規則を Python で写した = 類の名前 + glb の sha256 と、資産のインスタンスの辞書をそのまま比べる）
 
@@ -200,6 +200,7 @@
 
 - → **組み込み前に戻す（29323511）・段 6 だけ切る（129986807）とも、見える類と資産が前と同じ**（今の C++ のままでも同じ）= 登録済みの画素の基準と 1 画素も変わらない作り（推し量った = 網・材・インスタンスが同じ = UE の画素は未測定）。
 - 模擬の前提の確かめ（確かめた = C++ を読んだ・grep）: ① `ApplyKitAssets` は最初の Tick で必ず回る（`LastKitAsset = -999`・XGearCCGameMode.h:148）= SLOTBIT を持つ全アクタの見えを `ShowKitActor` で配り直す = 18 が焼く既定の隠しは毎回上書きされる（模擬は規則だけで足りる）。② C++ は `CCK_PX`・`CCK_PXA`・`CCK_PXD` を `Tags.Contains`（完全一致）で読む = 新しいタグ `CCK_PXOFF_<n>`・`CCK_PXOF_<類>`・`CCK_MOVE_` を取り違える読みは無い（前方一致の読みは `CCK_CLS_`・`CCK_AKEY_`・`CCK_SLOTBIT_`・`CCK_DEFMASK_`・`CCK_LB2`・`CCK_CRYSTALLOOK_` だけ）。③ 出し直しの 5 体と新しい 8 体の鍵は、29323511 で見えるインスタンスに **1 つも無い**（本物 try0・try1 とも = `keys_vis6.txt`）= 網を差し替えても 29323511 の画は変わらない（辞書が同じで網だけ変わる穴も無い）。129986807 で見えるのは E10（SADDLE 6 個）だけ。
+- マスクに依らずタグで動く経路（確かめた = 16:44 に C++ を読んだ・読んだのは 16:36:46 の版 = 依頼主が §13 を入れている途中）: `ApplyBridge` が見えを配るのは閂（BR_*_BAR）と筒だけ・葉と葉の部品には位置と回転だけ / `ApplyArms` が見えを配るのは自分で出す索（`CCK_BRIDGE_CABLE`）だけ・腕の部品（Fol）は位置と回転だけ / 索の留め点の線（`LineTraceComponent`）の相手は葉の類のうち当たりの有る最初の 1 つ（残りの写し = 当たり無し = 選ばれない）/ 塔の箱は `CCK_AKEY_CC_TB_TOWER_01` の完全一致（E18・E19 は入らない = 支点は動かない）/ `bPxActor`（XGearCCGameMode.cpp:1921）が効くのは `xgear.CCKitMark PX`（印の切り替え = デバッグ）と結晶の枝だけ / Python で `CCK_PX` を前方一致で読む所は無い（grep）。→ **29323511 の画を変える経路は見つからない**。波及はログの名と印だけ（§13 の 8）。表の「読まない（今の C++）」の列 = 16:36 より前の C++。
 - 🔴 動き（CCK_MOVE）は模擬できない: 今の C++ では E8・E11・E19 が倒れた姿の座標で止まる（既定の橋は立った姿 = 葉は上がり、肋・車止め・葉の索の端は宙に残る）。葉の残りの写し 4 類は今の C++ でも葉と動く（§4）。
 
 ### 9.4 陰性対照（確かめた = `assets6/neg_ctl6.txt`・影の写しの kit で同じプロセスの中で外し方ごとに回した）
@@ -207,12 +208,14 @@
 | 外し方 | 結果 |
 |---|---|
 | ⑥ 対照（外さない）| 検算の外 0 = 鳴らない ✅ |
-| ① E11 を 0.20m 採取台の側へずらす | `[S6-RULER]` p5 −20.9 / p95 −17.8cm・平均 20.1 = 🔴 鳴る（両葉）= 書き出しは止まる道 ✅ |
+| ① E11 を 0.20m 採取台の側へずらす | `[S6-RULER]` p5 −20.9 / p95 −17.8cm・平均 20.1 = 🔴 鳴る（両葉）✅ |
 | ② E16 を光の輪 B の内へ（`CORBEL_GAP_M` −6）| 結晶の柱まで 0.00m（柱の中の頂点 3,127 / 3,111）= 🔴 鳴る ✅ |
 | ③ 肋の obox の記録を 1 つ消す | 止まる（「肋の数 33 ≠ 34 = 建てない」）✅ |
 | ④ 段 5 の腕の節を 1 つ消す | 止まる（beam_seg 11 ≠ 12）✅ |
 | ⑤ E11 の置き場の長さを 18 → 6（置く箱は 18m のまま）| 欠け 65.4%・p95 +999 = 🔴 鳴る ✅ |
-| ⑦ C++ が PXOFF を読まない（今の C++）| 既定で PXA_S6_SUPPORT_PH_STONE が余計に出て PXA_S5_STONE_PH_STONE も残る（§9.3）= 名指し |
+| ⑦ C++ が PXOFF を読まない（16:36 より前の C++）| 既定で PXA_S6_SUPPORT_PH_STONE が余計に出て PXA_S5_STONE_PH_STONE も残る（§9.3）= 名指し |
+
+- ①②⑤ は `S6.verify` が 🔴 を返すまでを回した（確かめた）。書き出しが止まる所 = 当てた export_ue の `s6_bad > 0 → raise SystemExit("🔴 C-4H 段 6: 受け・葉の部品が検算の外 … = 建てない")`（export_ue.py:983〜987）は**文を読んだだけ**（書き出しを通しては回していない）。③④ は `cc_stage6.build` 自身が止まる（回した）。
 
 ## 10. 予算（枚数とインスタンス。GPU の ms は未測定）（確かめた = `assets6/budget6.txt`・xgear.LB は既定・PXOFF を読む C++ の前提）
 
@@ -266,6 +269,8 @@
 
 ## 13. C++ に要る変更（私は書いていない = 読んで決めた形の案。🔴 1・2 が無いと段 6 の既定は正しく描けない = §9.3）
 
+- 🔴 16:44 に読んだ C++（XGearCCGameMode.cpp・XGearCCExt.cpp = 16:36:46）には、下の 1（XGearCCGameMode.cpp:1246〜1252 の `CCK_PXOFF_`）・2（`CCK_MOVE_` の集め・`Br.LeafF`・`ArmFAll` → `Fol`）・3（`CCK_CLS_BR_` を持つ物を `CCK_MOVE_` で二重に集めない）に当たる文が既に在る（依頼主の編集）。下の文は照らす用に案のまま残す。
+
 1. 🔴 **`ShowKitActor`（XGearCCGameMode.cpp）に `CCK_PXOFF_<ビット>`**: そのビットが実効のマスク（`GXGearCCKitAsset >= 0 ? GXGearCCKitAsset : DefMask`）に立っていれば隠す。Bit・DefMask を読む繰り返しの後、`if (Bit > 0)` の前に:
    `for (const FName& T : A->Tags) { const FString TS = T.ToString(); if (TS.StartsWith(TEXT("CCK_PXOFF_")) && (MaskE & FCString::Atoi(*TS.RightChop(10))) != 0) { return false; } }`
    付く類（18 が焼く）= PH_STONE・PXA_S5_STONE_PH_STONE（134217728）/ PXA_S6_SUPPORT_PH_STONE（67108864）。`ApplyKitAssets` の数え方（ビットの表）は変えなくてよい（PxaShown が ShowKitActor を通る）。
@@ -278,19 +283,19 @@
 5. （任意）仮の形の札: ph 行「受けの塔（外の空洞）」の発注の文 `#40〜#43 の橋脚の組` に `CC_` の鍵が無い = 資産が見えていても札が残る（`PhAssetKey`）。直し方 = 設計の placeholders の order に `CC_PIER_BASE_01` を入れる（配置ファイルが変わる = 実装役の物）か C++ の対応表。
 6. （任意）`xgear.CCKitAsset` の説明の文へ 2^27〜2^30 を足す。
 7. ゲートの読み（推し量った = try1 の build.json の数から）: 既定の `[CC-KITASSET]` = ビット 67108864: 資産 24/24・仮の形 0/1・資産のときの手続き **1/2**（PXA_S5_STONE_PH_STONE が PXOFF で隠れる = 前は 2/2）｜ 134217728: 資産 8/8・手続き 0/1 ｜ 268435456: 資産 80/80・仮の形 0/4・手続き 4/4 ｜ 536870912: 資産 12/12 ｜ 1073741824: 資産 2/2。`xgear.CCKitAsset 129986807` = 段 6 の 4 ビット 資産 0・仮の形 4/4（葉）・手続き 0。
-8. 🔴 ログの名の変わり（確かめた = C++ と 18 を読んだ・UE では未測定）: 段 6 を当てると類 BR_{SE,NE}_LEAF(V) に `CCK_PX` + `CCK_SLOTBIT_268435456` が付く（px_swap の作り = 段 5 の PH_SOLID と同じ）。射線の計器 `[CC-SIGHT]` は遮った物の名に、`CCK_PX` を持つアクタなら `🔴仮の形:` を前に付ける（XGearCCGameMode.cpp:1633）= **葉が射線を遮った分の名が `BR_SE_LEAF` → `🔴仮の形:BR_SE_LEAF` に変わる。タグで決まるのでマスクに依らない（29323511 でも変わる）**。署名（当たる / 当たらないだけで作る）・`ue_sight_diff.py` の対の差（(i, j) で比べる）は変わらない。`xgear_gate_table.py`・`xgear_ready.py` は `[CC-SIGHT]` も `[CC-KITASSET]` も読まない（grep 0 件）。`[CC-KITASSET]` の行は、29323511 でもビット 2^27〜2^30 の欄が増える（資産 0/N・葉の仮の形 4/4）。
+8. 🔴 ログの名の変わり（確かめた = C++ と 18 を読んだ・UE では未測定）: 段 6 を当てると類 BR_{SE,NE}_LEAF(V) に `CCK_PX` + `CCK_SLOTBIT_268435456` が付く（px_swap の作り = 段 5 の PH_SOLID と同じ）。射線の計器 `[CC-SIGHT]` は遮った物の名に、`CCK_PX` を持つアクタなら `🔴仮の形:` を前に付ける（XGearCCGameMode.cpp:1633）= **葉が射線を遮った分の名が `BR_SE_LEAF` → `🔴仮の形:BR_SE_LEAF` に変わる。タグで決まるのでマスクに依らない（29323511 でも変わる）**。署名（当たる / 当たらないだけで作る）・`ue_sight_diff.py` の対の差（(i, j) で比べる）は変わらない。`xgear_gate_table.py`・`xgear_ready.py` は `[CC-SIGHT]` も `[CC-KITASSET]` も読まない（grep 0 件）。`[CC-KITASSET]` の行は、29323511 でもビット 2^27〜2^30 の欄が増える（資産 0/N・葉の仮の形 4/4）。`xgear.CCKitMark PX`（仮の形の印 = デバッグ）でも葉が仮の形として印が付く（`bPxActor`・XGearCCGameMode.cpp:1975）。
 
 ## 14. 私が回す手順（実装役・UE を止めた状態で・上から）
 
 0. 🔴 **順序**: C++ の §13 の 1（PXOFF）と 2（CCK_MOVE）を先に入れる。入れる前に content / ビルドを回すなら `cc_slots.S6_DEFAULT = False`（既定は 129986807 のまま = 段 6 は `xgear.CCKitAsset 2143252727` で出す・そのとき受けの塔の仮の形が重なり、葉の部品は倒れた姿で止まる = §9.3）。
-1. 控え: `data/cc_halo_b.build.json`・`C:\UE\XGear5\Saved\XGearGen\cc_kit\halo_b\`（前後の比べ・見えの模擬に使う）。旧 E10 の見えを残したいなら本物の `assets/ai_processed/cc_kit/CC_TB_SADDLE_01_ai.glb`（00:47 = 古い原本の conform）も写す（次の content で作り直される = 残す口は無い・名指しだけ）。
+1. 控え: `data/cc_halo_b.build.json`・`C:\UE\XGear5\Saved\XGearGen\cc_kit\halo_b\`（前後の比べ・見えの模擬に使う）。旧 E10 の見えを残したいなら、本物の conform は 16:37:59 に作り直された = 旧の conform（sha 0427b794…）は scratch の `…\scratchpad\c4h3\shadow\assets\ai_processed\cc_kit\CC_TB_SADDLE_01_ai.glb` にしか無い（再起動で消えうる = 要るなら写す・名指しだけ）。
 2. 当てる: `py -3 -X utf8 tools/look/c4h/apply_kit6.py --check`（§12 の 4 行 = cc_slots 78bcaf353689 → c1d8c3bb87b2・export_ue 0919e2b76560 → 3b5db7215b77・18 c1c8dca9008e → 9b9a30254a4f・新 cc_stage6 beaa76cea167）→ `py -3 -X utf8 tools/look/c4h/apply_kit6.py`。
 3. conform: `py -3 tools/cc_kit_intake.py --if-needed` → 「作り直す … BIN が原本と違う」× 5（BAR・BUFFER・HATCH_COLLAR・RIB・SADDLE）+ `conform …` 13 行とも「BIN 不変 ✅ → ✅」+ SKIP 55。sha256 の頭 = `assets6/conform_sha6.txt`。見本 = `assets6/intake_shadow6.log`。
 4. 台帳: `py -3 tools/asset_ledger.py --update`（原本 13 = 新 8 + 上書き 5・conform 13 の行が変わる / 足される = 回していない）。
 5. 本物の書き出し（配置ファイルは書かない）: `py -3 -X utf8 tools/c2n/kit/export_ue.py --layout data/cc_halo_b.txt --build`（試しで §9.2 の秒）。出るはずの行 = `[CC-KIT] 類 PXA_S6_LEAF_BR_SE_LEAFV … 48（BR_SE_LEAFV の 456 − 408）`・`… BR_SE_LEAF … 204（216 − 12）`・NE の 2 行・`PXA_S6_SUPPORT_PH_STONE … 184（204 − 20）`・`[S6-TB] … 資産 102 個`・`[S6-RULER] E11 車止め SE / NE … ✅`・`[S6-E16] corbel_SE / NE … ✅`・`[CC-SLOT] … → 資産のインスタンス 2132`。見本 = `assets6/try1_export.log`。
 6. 前後を照らす: `py -3 -X utf8 tools/look/c4h/assets6/cmp_build.py <控え>/before.build.json <控え>/before_gen data/cc_halo_b.build.json /c/UE/XGear5/Saved/XGearGen/cc_kit/halo_b --label-a 前 --label-b 後` → `assets6/cmp_try0b_vs_try1.txt` と同じ形 + 段 5 の E10 の 6 個（新しい形 = `cmp_try0_vs_try0b.txt`）。`git diff --stat data/cc_halo_b.txt` = 0。
 7. 見えの模擬: `py -3 -X utf8 tools/look/c4h/assets6/vis6.py <控え>/before.build.json <控え>/before_gen data/cc_halo_b.build.json …/halo_b 29323511 129986807` → 29323511 = 類・資産とも ✅（PXOFF の有無に依らない）/ 129986807 = 類 ✅・資産は E10 の 6 個だけ違う（上書きの分 = §9.3）。
-8. content: `ready --field cc`（ほかの UE を回さず単独で）→ 20（13 体 = 4096² × 3 枚 → 2048）・18 が走り、02・17・19 は省くはず（推し量った = 前の版の宣言表の読み・`xgear_cache.py` で確かめる）。ログで確かめる行 = `[CC-KITASSET] 軸: CC_PIER_* / CC_TB_* … ✅`（置く 8 鍵）・`置いた資産 2132（… s6_corbel 2・s6_fit 12・s6_leaf 80・s6_support 8 …）`。
+8. content: `ready --field cc`（ほかの UE を回さず単独で）→ 20（13 体 = 4096² × 3 枚 → 2048）・18 が走り、02・17・19 は省くはず（推し量った = 前の版の宣言表の読み・`xgear_cache.py` で確かめる）。ログで確かめる行 = `[CC-KITASSET] 軸: CC_PIER_* / CC_TB_* … ✅`（置く 8 鍵）・`置いた資産 2132（… s6_corbel 2・s6_fit 12・s6_leaf 80・s6_support 8 …）`。20 の行の証人（20 は conform の glb の sha256 とメッシュに焼いた印で決める = 読んだ）= 出し直しの 5 体（BAR・BUFFER・HATCH_COLLAR・RIB・SADDLE）は `[CC-KITASSET] 取り込む <鍵> — 理由: 原本が変わった（印 … → 今 …）`・新しい 8 体は `… 理由: 取り込み先が無い`・ほかは `SKIP`（今の sha の頭 = `assets6/conform_sha6.txt`）。cc_guard（LogTemp の行頭のタグの許可表）: 段 6 の当て物は LogTemp の新しいタグを足さない（`[S6-*]` は書き出しの Python の print・18 の 3 か所はタグを焼くだけ）= 許可表は要らない（C++ に新しいタグを足すなら別）。
 9. ビルド（C++ の §13）。
 10. 撮る・照らす（1 本 = 1 ジョブ）:
     - 証人: 既定の `[CC-KITASSET]` = §13 の 7 の数。`xgear.CCKitAsset 129986807` = 段 6 の資産 0・葉の仮の形 4/4。
@@ -329,10 +334,11 @@
 - E18 の見え（受け口の高まりを腕が貫く所が画でどう見えるか）・E16 の見え（コア・光の輪 B の近く・葉が立った姿で浮く）・E8 を裏返した見え（下から肋の目が見えるか）。
 - 非対称な資産の局所の短手（glTF z）→ UE の Y の符号: kit の写像（`S5.world_tris` = 段 2・段 5 と同じ）で置いた。UE で向きを確かめたのは前の版まで（この版は未測定）。E11 は両面とも物差しの内（−T −1.6 / +1.8・+T −0.9 / +0.8cm）= どちら向きでも通る。
 - 食い合いの総当たりは「中に入った頂点」で数えた = 頂点の入らない辺どうしの交わり（薄い板が斜めに抜ける等）は数えない。水道橋は別に縦のすき間でも測った（§3）。
+- 🔴 食い合いの総当たり・縦のすき間は build.json の**倒れた姿**で数えた = **立った姿（既定）・振れの途中**での葉の部品（E8・E11・E16・E19）と動かない物（受けの塔・E18・塔・水道橋）の食い合いは未測定。
 - 本物の conform・台帳・本物の書き出し（影の写しでは try1 まで通した）。
 
 ## 17. 置き場
 
 - `tools/look/c4h/apply_kit6.py` = 変更を当てる / `--check` / `--revert` / `--root`。中身 = `assets6/patches_kit6.py`（cc_slots・export_ue・18）・`assets6/cc_stage6.py`（新しいファイルの元）。
-- `tools/look/c4h/assets6/` = 測った数と道具: `measure13.*`（受け入れ）・`shape13.*`・`gaps13.*`（形・浮いた塊）・`ruler6.*`（◎ の物差し）・`e18_probe.txt`・`e19_probe.txt`・`e18_where.txt`（E18 の受け口・食い合いの場所）・`bridge_probe6.txt`（仮の形の数）・`s6_harness.*`（置き方の検算）・`clash6.*`（食い合いの総当たり）・`near6.txt`（水道橋との縦のすき間）・`cmp_real_vs_try0.txt`（陽性対照）・`cmp_try0_vs_try0b.txt`（新しい conform だけの差）・`cmp_try0b_vs_try1.txt`（前後）・`cmp_try0_vs_try1.txt`（本物の今 → 後）・`diff129_try0_try1.txt`（129986807 / 29323511 で見えるインスタンスの直の差）・`keys_vis6.txt`（出し直し 5 + 新 8 の鍵がどのマスクで見えるか）・`apply_check_final.txt`（本物の木での --check）・`vis6.txt`（見えの模擬）・`neg_ctl6.txt`（陰性対照）・`budget6.txt`・`intake_shadow6.log`・`conform_sha6.txt`・`try0_export.log`・`try0b_export.log`・`try1_export.log`・道具の .py（`measure13.py`・`shape13.py`・`gaps13.py`・`views13.py`・`glbview.py`・`e18_views.py`・`mk_shadow6.py`・`try_export6.py`・`cmp_build.py`・`vis6.py`・`budget6.py`・`clash6.py`・`near6.py`・`neg_ctl6.py`・`s6_harness.py`・`bridge_probe6.py`）。
+- `tools/look/c4h/assets6/` = 測った数と道具: `measure13.*`（受け入れ）・`shape13.*`・`gaps13.*`（形・浮いた塊）・`ruler6.*`（◎ の物差し）・`e18_probe.txt`・`e19_probe.txt`・`e18_where.txt`（E18 の受け口・食い合いの場所）・`bridge_probe6.txt`（仮の形の数）・`s6_harness.*`（置き方の検算）・`clash6.*`（食い合いの総当たり）・`near6.txt`（水道橋との縦のすき間）・`cmp_real_vs_try0.txt`（陽性対照）・`cmp_try0_vs_try0b.txt`（新しい conform だけの差）・`cmp_try0b_vs_try1.txt`（前後）・`cmp_try0_vs_try1.txt`（本物の今 → 後）・`diff129_try0_try1.txt`（129986807 / 29323511 で見えるインスタンスの直の差）・`keys_vis6.txt`（出し直し 5 + 新 8 の鍵がどのマスクで見えるか）・`apply_check_final.txt`（本物の木での --check）・`sha_witness6.txt`（本物の木・影の写しの当てた後の sha と、本物の conform 13 体 = 影の conform）・`vis6.txt`（見えの模擬）・`neg_ctl6.txt`（陰性対照）・`budget6.txt`・`intake_shadow6.log`・`conform_sha6.txt`・`try0_export.log`・`try0b_export.log`・`try1_export.log`・道具の .py（`measure13.py`・`shape13.py`・`gaps13.py`・`views13.py`・`glbview.py`・`e18_views.py`・`mk_shadow6.py`・`try_export6.py`・`cmp_build.py`・`vis6.py`・`budget6.py`・`clash6.py`・`near6.py`・`neg_ctl6.py`・`s6_harness.py`・`bridge_probe6.py`）。
 - 影の写しと試しの生成物・描いた枚（消えてよい・画はここだけ）= `C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h6\`（`shadow\`・`try0\`・`try0b\`・`try1\`・`views\`・`bridge_probe6.json`・`_mesh.npz`）。前の原本 5 体 = `…\scratchpad\c4h3\shadow\assets\ai_models\core_conquest\bridge\`。
