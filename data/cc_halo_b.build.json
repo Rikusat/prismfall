@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2p.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "6cef43e52ca9d6cfb6b714f84d8223c96dec22b6b8d86953517cac2fb8e1970f",
+ "input_digest": "c74543ff107fc52992bcd45697fd8576ca28501ba891e766f0b12f4e9bbb8ae6",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
@@ -1651,6 +1651,324 @@
    "crystal2_of": "RES",
    "crystal2_cid": 4,
    "render": true
+  },
+  "SUBTREE_NW_T1": {
+   "base": [
+    0.08,
+    0.08,
+    0.09
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "emis": [
+    0.88,
+    0.9,
+    0.94
+   ],
+   "ek": 1.2,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 1220,
+   "file": "SUBTREE_NW_T1.glb",
+   "uvs": 3660,
+   "crystal2_of": "SUBTREE",
+   "crystal2_cid": 5,
+   "render": true,
+   "subtree_tier": 1,
+   "subtree_isle": "NW"
+  },
+  "ISL_NW_MARK_T1": {
+   "base": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rough": null,
+   "metal": null,
+   "emis": [
+    0.88,
+    0.9,
+    0.94
+   ],
+   "ek": 2.2,
+   "collide": false,
+   "walk": false,
+   "nanite": true,
+   "shadow": false,
+   "tag": "CC_KIT_BOARD",
+   "tris": 608,
+   "file": "ISL_NW_MARK_T1.glb",
+   "uvs": 0,
+   "subtree_tier": 1,
+   "subtree_isle": "NW"
+  },
+  "SUBTREE_SW_T1": {
+   "base": [
+    0.08,
+    0.08,
+    0.09
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "emis": [
+    0.88,
+    0.9,
+    0.94
+   ],
+   "ek": 1.2,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 1220,
+   "file": "SUBTREE_SW_T1.glb",
+   "uvs": 3660,
+   "crystal2_of": "SUBTREE",
+   "crystal2_cid": 5,
+   "render": true,
+   "subtree_tier": 1,
+   "subtree_isle": "SW"
+  },
+  "ISL_SW_MARK_T1": {
+   "base": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rough": null,
+   "metal": null,
+   "emis": [
+    0.88,
+    0.9,
+    0.94
+   ],
+   "ek": 2.2,
+   "collide": false,
+   "walk": false,
+   "nanite": true,
+   "shadow": false,
+   "tag": "CC_KIT_BOARD",
+   "tris": 608,
+   "file": "ISL_SW_MARK_T1.glb",
+   "uvs": 0,
+   "subtree_tier": 1,
+   "subtree_isle": "SW"
+  },
+  "SUBTREE_NW_T2": {
+   "base": [
+    0.08,
+    0.08,
+    0.09
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "emis": [
+    0.88,
+    0.9,
+    0.94
+   ],
+   "ek": 1.2,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 1220,
+   "file": "SUBTREE_NW_T2.glb",
+   "uvs": 3660,
+   "crystal2_of": "SUBTREE",
+   "crystal2_cid": 5,
+   "render": true,
+   "subtree_tier": 2,
+   "subtree_isle": "NW"
+  },
+  "ISL_NW_MARK_T2": {
+   "base": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rough": null,
+   "metal": null,
+   "emis": [
+    0.88,
+    0.9,
+    0.94
+   ],
+   "ek": 2.2,
+   "collide": false,
+   "walk": false,
+   "nanite": true,
+   "shadow": false,
+   "tag": "CC_KIT_BOARD",
+   "tris": 608,
+   "file": "ISL_NW_MARK_T2.glb",
+   "uvs": 0,
+   "subtree_tier": 2,
+   "subtree_isle": "NW"
+  },
+  "SUBTREE_SW_T2": {
+   "base": [
+    0.08,
+    0.08,
+    0.09
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "emis": [
+    0.88,
+    0.9,
+    0.94
+   ],
+   "ek": 1.2,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 1220,
+   "file": "SUBTREE_SW_T2.glb",
+   "uvs": 3660,
+   "crystal2_of": "SUBTREE",
+   "crystal2_cid": 5,
+   "render": true,
+   "subtree_tier": 2,
+   "subtree_isle": "SW"
+  },
+  "ISL_SW_MARK_T2": {
+   "base": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rough": null,
+   "metal": null,
+   "emis": [
+    0.88,
+    0.9,
+    0.94
+   ],
+   "ek": 2.2,
+   "collide": false,
+   "walk": false,
+   "nanite": true,
+   "shadow": false,
+   "tag": "CC_KIT_BOARD",
+   "tris": 608,
+   "file": "ISL_SW_MARK_T2.glb",
+   "uvs": 0,
+   "subtree_tier": 2,
+   "subtree_isle": "SW"
+  },
+  "SUBTREE_NW_T3": {
+   "base": [
+    0.08,
+    0.08,
+    0.09
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "emis": [
+    0.88,
+    0.9,
+    0.94
+   ],
+   "ek": 1.2,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 1220,
+   "file": "SUBTREE_NW_T3.glb",
+   "uvs": 3660,
+   "crystal2_of": "SUBTREE",
+   "crystal2_cid": 5,
+   "render": true,
+   "subtree_tier": 3,
+   "subtree_isle": "NW"
+  },
+  "ISL_NW_MARK_T3": {
+   "base": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rough": null,
+   "metal": null,
+   "emis": [
+    0.88,
+    0.9,
+    0.94
+   ],
+   "ek": 2.2,
+   "collide": false,
+   "walk": false,
+   "nanite": true,
+   "shadow": false,
+   "tag": "CC_KIT_BOARD",
+   "tris": 608,
+   "file": "ISL_NW_MARK_T3.glb",
+   "uvs": 0,
+   "subtree_tier": 3,
+   "subtree_isle": "NW"
+  },
+  "SUBTREE_SW_T3": {
+   "base": [
+    0.08,
+    0.08,
+    0.09
+   ],
+   "rough": 0.2,
+   "metal": 0.0,
+   "emis": [
+    0.88,
+    0.9,
+    0.94
+   ],
+   "ek": 1.2,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 1220,
+   "file": "SUBTREE_SW_T3.glb",
+   "uvs": 3660,
+   "crystal2_of": "SUBTREE",
+   "crystal2_cid": 5,
+   "render": true,
+   "subtree_tier": 3,
+   "subtree_isle": "SW"
+  },
+  "ISL_SW_MARK_T3": {
+   "base": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rough": null,
+   "metal": null,
+   "emis": [
+    0.88,
+    0.9,
+    0.94
+   ],
+   "ek": 2.2,
+   "collide": false,
+   "walk": false,
+   "nanite": true,
+   "shadow": false,
+   "tag": "CC_KIT_BOARD",
+   "tris": 608,
+   "file": "ISL_SW_MARK_T3.glb",
+   "uvs": 0,
+   "subtree_tier": 3,
+   "subtree_isle": "SW"
   },
   "RIDGE1F": {
    "base": [
@@ -38879,8 +39197,638 @@
     "size": 22.04
    }
   ],
+  "subtree": {
+   "tiers": {
+    "1": 13.0,
+    "2": 19.0,
+    "3": 28.0
+   },
+   "default": 2,
+   "clear_m": 5.3,
+   "cid": 5,
+   "seed": 7307,
+   "phase_deg": 52.0,
+   "classes": {
+    "SUBTREE_NW_T1": {
+     "isle": "NW",
+     "tier": 1,
+     "H": 13.0,
+     "crystals": 38,
+     "tris": 1220,
+     "rows": [
+      2208,
+      2245
+     ],
+     "apex_z": 14.005,
+     "crown_r": 7.832,
+     "band": {
+      "z_cut": 5.369,
+      "n_low_pts": 1503,
+      "n_out": 0,
+      "r_max_low": 2.8894,
+      "z_min": 0.6151,
+      "below_floor": false
+     },
+     "band_worst": null,
+     "parts": {
+      "center": 1,
+      "fan_inner": 3,
+      "fan_medium": 5,
+      "fan_middle": 3,
+      "fan_outer": 5,
+      "heart": 6,
+      "mast": 1,
+      "root_skirt": 6,
+      "root_tall": 5,
+      "sheath": 3
+     }
+    },
+    "ISL_NW_MARK_T1": {
+     "isle": "NW",
+     "tier": 1,
+     "collar": {
+      "z_bot": 5.59,
+      "z_top": 6.89,
+      "r_out": 0.91,
+      "tube": 0.156,
+      "r_cup_bot": 0.641,
+      "r_cup_top": 0.65
+     },
+     "tris": 608,
+     "z_top": 8.159
+    },
+    "SUBTREE_SW_T1": {
+     "isle": "SW",
+     "tier": 1,
+     "H": 13.0,
+     "crystals": 38,
+     "tris": 1220,
+     "rows": [
+      2246,
+      2283
+     ],
+     "apex_z": 14.005,
+     "crown_r": 7.832,
+     "band": {
+      "z_cut": 5.369,
+      "n_low_pts": 1503,
+      "n_out": 0,
+      "r_max_low": 2.8894,
+      "z_min": 0.6151,
+      "below_floor": false
+     },
+     "band_worst": null,
+     "parts": {
+      "center": 1,
+      "fan_inner": 3,
+      "fan_medium": 5,
+      "fan_middle": 3,
+      "fan_outer": 5,
+      "heart": 6,
+      "mast": 1,
+      "root_skirt": 6,
+      "root_tall": 5,
+      "sheath": 3
+     }
+    },
+    "ISL_SW_MARK_T1": {
+     "isle": "SW",
+     "tier": 1,
+     "collar": {
+      "z_bot": 5.59,
+      "z_top": 6.89,
+      "r_out": 0.91,
+      "tube": 0.156,
+      "r_cup_bot": 0.641,
+      "r_cup_top": 0.65
+     },
+     "tris": 608,
+     "z_top": 8.159
+    },
+    "SUBTREE_NW_T2": {
+     "isle": "NW",
+     "tier": 2,
+     "H": 19.0,
+     "crystals": 38,
+     "tris": 1220,
+     "rows": [
+      2284,
+      2321
+     ],
+     "apex_z": 19.883,
+     "crown_r": 11.447,
+     "band": {
+      "z_cut": 5.369,
+      "n_low_pts": 990,
+      "n_out": 0,
+      "r_max_low": 2.9308,
+      "z_min": 0.4995,
+      "below_floor": false
+     },
+     "band_worst": null,
+     "parts": {
+      "center": 1,
+      "fan_inner": 3,
+      "fan_medium": 5,
+      "fan_middle": 3,
+      "fan_outer": 5,
+      "heart": 6,
+      "mast": 1,
+      "root_skirt": 6,
+      "root_tall": 5,
+      "sheath": 3
+     }
+    },
+    "ISL_NW_MARK_T2": {
+     "isle": "NW",
+     "tier": 2,
+     "collar": {
+      "z_bot": 8.17,
+      "z_top": 10.07,
+      "r_out": 1.33,
+      "tube": 0.228,
+      "r_cup_bot": 0.936,
+      "r_cup_top": 0.95
+     },
+     "tris": 608,
+     "z_top": 11.339
+    },
+    "SUBTREE_SW_T2": {
+     "isle": "SW",
+     "tier": 2,
+     "H": 19.0,
+     "crystals": 38,
+     "tris": 1220,
+     "rows": [
+      2322,
+      2359
+     ],
+     "apex_z": 19.883,
+     "crown_r": 11.447,
+     "band": {
+      "z_cut": 5.369,
+      "n_low_pts": 990,
+      "n_out": 0,
+      "r_max_low": 2.9308,
+      "z_min": 0.4995,
+      "below_floor": false
+     },
+     "band_worst": null,
+     "parts": {
+      "center": 1,
+      "fan_inner": 3,
+      "fan_medium": 5,
+      "fan_middle": 3,
+      "fan_outer": 5,
+      "heart": 6,
+      "mast": 1,
+      "root_skirt": 6,
+      "root_tall": 5,
+      "sheath": 3
+     }
+    },
+    "ISL_SW_MARK_T2": {
+     "isle": "SW",
+     "tier": 2,
+     "collar": {
+      "z_bot": 8.17,
+      "z_top": 10.07,
+      "r_out": 1.33,
+      "tube": 0.228,
+      "r_cup_bot": 0.936,
+      "r_cup_top": 0.95
+     },
+     "tris": 608,
+     "z_top": 11.339
+    },
+    "SUBTREE_NW_T3": {
+     "isle": "NW",
+     "tier": 3,
+     "H": 28.0,
+     "crystals": 38,
+     "tris": 1220,
+     "rows": [
+      2360,
+      2397
+     ],
+     "apex_z": 28.7,
+     "crown_r": 16.869,
+     "band": {
+      "z_cut": 5.369,
+      "n_low_pts": 516,
+      "n_out": 0,
+      "r_max_low": 2.9118,
+      "z_min": 0.4247,
+      "below_floor": false
+     },
+     "band_worst": null,
+     "parts": {
+      "center": 1,
+      "fan_inner": 3,
+      "fan_medium": 5,
+      "fan_middle": 3,
+      "fan_outer": 5,
+      "heart": 6,
+      "mast": 1,
+      "root_skirt": 6,
+      "root_tall": 5,
+      "sheath": 3
+     }
+    },
+    "ISL_NW_MARK_T3": {
+     "isle": "NW",
+     "tier": 3,
+     "collar": {
+      "z_bot": 12.04,
+      "z_top": 14.84,
+      "r_out": 1.96,
+      "tube": 0.336,
+      "r_cup_bot": 1.38,
+      "r_cup_top": 1.4
+     },
+     "tris": 608,
+     "z_top": 16.109
+    },
+    "SUBTREE_SW_T3": {
+     "isle": "SW",
+     "tier": 3,
+     "H": 28.0,
+     "crystals": 38,
+     "tris": 1220,
+     "rows": [
+      2398,
+      2435
+     ],
+     "apex_z": 28.7,
+     "crown_r": 16.869,
+     "band": {
+      "z_cut": 5.369,
+      "n_low_pts": 516,
+      "n_out": 0,
+      "r_max_low": 2.9118,
+      "z_min": 0.4247,
+      "below_floor": false
+     },
+     "band_worst": null,
+     "parts": {
+      "center": 1,
+      "fan_inner": 3,
+      "fan_medium": 5,
+      "fan_middle": 3,
+      "fan_outer": 5,
+      "heart": 6,
+      "mast": 1,
+      "root_skirt": 6,
+      "root_tall": 5,
+      "sheath": 3
+     }
+    },
+    "ISL_SW_MARK_T3": {
+     "isle": "SW",
+     "tier": 3,
+     "collar": {
+      "z_bot": 12.04,
+      "z_top": 14.84,
+      "r_out": 1.96,
+      "tube": 0.336,
+      "r_cup_bot": 1.38,
+      "r_cup_top": 1.4
+     },
+     "tris": 608,
+     "z_top": 16.109
+    }
+   },
+   "isles": [
+    "NW",
+    "SW"
+   ],
+   "tier0": [
+    "ISL_NW_MARK",
+    "ISL_SW_MARK"
+   ],
+   "fit": {
+    "1": {
+     "fit": [
+      {
+       "part": "root_tall",
+       "az": 64.0,
+       "tilt0": 28.2,
+       "tilt": 26.2,
+       "L0": 3.96,
+       "L": 3.96,
+       "steps": 1
+      },
+      {
+       "part": "root_tall",
+       "az": 140.4,
+       "tilt0": 39.2,
+       "tilt": 25.2,
+       "L0": 4.37,
+       "L": 4.37,
+       "steps": 7
+      },
+      {
+       "part": "root_tall",
+       "az": 219.6,
+       "tilt0": 36.2,
+       "tilt": 28.2,
+       "L0": 4.42,
+       "L": 4.42,
+       "steps": 4
+      },
+      {
+       "part": "root_tall",
+       "az": 286.6,
+       "tilt0": 38.6,
+       "tilt": 16.6,
+       "L0": 3.76,
+       "L": 3.76,
+       "steps": 11
+      },
+      {
+       "part": "root_tall",
+       "az": 365.6,
+       "tilt0": 31.8,
+       "tilt": 29.8,
+       "L0": 4.35,
+       "L": 4.35,
+       "steps": 1
+      },
+      {
+       "part": "root_skirt",
+       "az": 94.5,
+       "tilt0": 72.4,
+       "tilt": 72.4,
+       "L0": 3.07,
+       "L": 1.13,
+       "steps": 12
+      },
+      {
+       "part": "root_skirt",
+       "az": 165.6,
+       "tilt0": 57.9,
+       "tilt": 57.9,
+       "L0": 2.88,
+       "L": 1.06,
+       "steps": 12
+      },
+      {
+       "part": "root_skirt",
+       "az": 221.4,
+       "tilt0": 59.9,
+       "tilt": 59.9,
+       "L0": 3.71,
+       "L": 1.61,
+       "steps": 10
+      },
+      {
+       "part": "root_skirt",
+       "az": 267.6,
+       "tilt0": 64.1,
+       "tilt": 64.1,
+       "L0": 2.95,
+       "L": 0.92,
+       "steps": 14
+      },
+      {
+       "part": "root_skirt",
+       "az": 324.5,
+       "tilt0": 70.0,
+       "tilt": 70.0,
+       "L0": 2.8,
+       "L": 1.85,
+       "steps": 5
+      },
+      {
+       "part": "root_skirt",
+       "az": 400.9,
+       "tilt0": 69.8,
+       "tilt": 69.8,
+       "L0": 2.99,
+       "L": 1.97,
+       "steps": 5
+      }
+     ],
+     "dropped": []
+    },
+    "2": {
+     "fit": [
+      {
+       "part": "root_tall",
+       "az": 64.0,
+       "tilt0": 28.2,
+       "tilt": 18.2,
+       "L0": 5.79,
+       "L": 5.79,
+       "steps": 5
+      },
+      {
+       "part": "root_tall",
+       "az": 140.4,
+       "tilt0": 39.2,
+       "tilt": 19.2,
+       "L0": 6.39,
+       "L": 6.39,
+       "steps": 10
+      },
+      {
+       "part": "root_tall",
+       "az": 219.6,
+       "tilt0": 36.2,
+       "tilt": 20.2,
+       "L0": 6.46,
+       "L": 6.46,
+       "steps": 8
+      },
+      {
+       "part": "root_tall",
+       "az": 286.6,
+       "tilt0": 38.6,
+       "tilt": 10.6,
+       "L0": 5.5,
+       "L": 5.5,
+       "steps": 14
+      },
+      {
+       "part": "root_tall",
+       "az": 365.6,
+       "tilt0": 31.8,
+       "tilt": 17.8,
+       "L0": 6.36,
+       "L": 6.36,
+       "steps": 7
+      },
+      {
+       "part": "root_skirt",
+       "az": 94.5,
+       "tilt0": 72.4,
+       "tilt": 72.4,
+       "L0": 4.49,
+       "L": 1.18,
+       "steps": 16
+      },
+      {
+       "part": "root_skirt",
+       "az": 165.6,
+       "tilt0": 57.9,
+       "tilt": 57.9,
+       "L0": 4.2,
+       "L": 1.02,
+       "steps": 17
+      },
+      {
+       "part": "root_skirt",
+       "az": 221.4,
+       "tilt0": 59.9,
+       "tilt": 59.9,
+       "L0": 5.42,
+       "L": 1.69,
+       "steps": 14
+      },
+      {
+       "part": "root_skirt",
+       "az": 267.6,
+       "tilt0": 64.1,
+       "tilt": 64.1,
+       "L0": 4.31,
+       "L": 0.96,
+       "steps": 18
+      },
+      {
+       "part": "root_skirt",
+       "az": 324.5,
+       "tilt0": 70.0,
+       "tilt": 70.0,
+       "L0": 4.1,
+       "L": 1.78,
+       "steps": 10
+      },
+      {
+       "part": "root_skirt",
+       "az": 400.9,
+       "tilt0": 69.8,
+       "tilt": 69.8,
+       "L0": 4.38,
+       "L": 2.07,
+       "steps": 9
+      }
+     ],
+     "dropped": []
+    },
+    "3": {
+     "fit": [
+      {
+       "part": "root_tall",
+       "az": 64.0,
+       "tilt0": 28.2,
+       "tilt": 16.2,
+       "L0": 8.54,
+       "L": 8.54,
+       "steps": 6
+      },
+      {
+       "part": "root_tall",
+       "az": 140.4,
+       "tilt0": 39.2,
+       "tilt": 15.2,
+       "L0": 9.42,
+       "L": 9.42,
+       "steps": 12
+      },
+      {
+       "part": "root_tall",
+       "az": 219.6,
+       "tilt0": 36.2,
+       "tilt": 12.2,
+       "L0": 9.52,
+       "L": 9.52,
+       "steps": 12
+      },
+      {
+       "part": "root_tall",
+       "az": 286.6,
+       "tilt0": 38.6,
+       "tilt": 6.0,
+       "L0": 8.1,
+       "L": 8.1,
+       "steps": 17
+      },
+      {
+       "part": "root_tall",
+       "az": 365.6,
+       "tilt0": 31.8,
+       "tilt": 11.8,
+       "L0": 9.37,
+       "L": 9.37,
+       "steps": 10
+      },
+      {
+       "part": "root_skirt",
+       "az": 94.5,
+       "tilt0": 72.4,
+       "tilt": 72.4,
+       "L0": 6.62,
+       "L": 1.15,
+       "steps": 21
+      },
+      {
+       "part": "root_skirt",
+       "az": 165.6,
+       "tilt0": 57.9,
+       "tilt": 57.9,
+       "L0": 6.2,
+       "L": 1.08,
+       "steps": 21
+      },
+      {
+       "part": "root_skirt",
+       "az": 221.4,
+       "tilt0": 59.9,
+       "tilt": 59.9,
+       "L0": 7.99,
+       "L": 1.64,
+       "steps": 19
+      },
+      {
+       "part": "root_skirt",
+       "az": 267.6,
+       "tilt0": 64.1,
+       "tilt": 64.1,
+       "L0": 6.35,
+       "L": 0.93,
+       "steps": 23
+      },
+      {
+       "part": "root_skirt",
+       "az": 324.5,
+       "tilt0": 70.0,
+       "tilt": 70.0,
+       "L0": 6.04,
+       "L": 1.88,
+       "steps": 14
+      },
+      {
+       "part": "root_skirt",
+       "az": 400.9,
+       "tilt0": 69.8,
+       "tilt": 69.8,
+       "L0": 6.45,
+       "L": 2.01,
+       "steps": 14
+      }
+     ],
+     "dropped": []
+    }
+   },
+   "mirror_dev_m": 0.0,
+   "rows": [
+    2208,
+    2435
+   ],
+   "bad": []
+  },
   "file": "CRYSTAB.png",
-  "rows": 2208,
+  "rows": 2436,
   "w": 20,
   "planes": 16,
   "d_max": 64.0,
@@ -38895,8 +39843,189 @@
    "[CRYS2-BAND] コア 366 本・三角形 10344（前 6588）・型 {'point': 98, 'chisel': 40, 'broken': 40, 'keep': 188} ｜ 前の形のまま 188 本（頂点の違いの最大 0.00000m ✅）｜ 先端を替えた 178 本 = 先端の面のいちばん低い所 床 +2.67m（≥ 2.5m ✅）= 床 +2.5m より下は見えと当たりが同じ面",
    "[CRYS2-RICH] コア 366 本: 最小 0.44 / 平均 0.48 / 最大 0.52（軸の上 0.95 → 足元の縁 0.30 = crystal_gen.richness_core）",
    "[CRYS2-MARK] 標の結晶 SUB 4 本・RELAY 4 本・RES 4 本・三角形 232 ｜ 形 = 当たりの類のまま（頂点の違いの最大 0.00000m ✅）= 見えと当たりが同じ面",
-   "[CRYS2-TAB] 面の表 2208 行 × 20 画素（16 ビット・CRYSTAB.png）｜ 読み戻した面の式と頂点: 外へ出る量の最大 0.0009m・面からの距離の最大 0.0009m（≤ 0.01m ✅）"
+   "[SUBTREE] SUBTREE_NW_T1: H 13.0 m・頂 z 14.00・樹の差し渡しの半径 7.83 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2208〜2245 ｜ 襟 ISL_NW_MARK_T1 = z 6.86〜8.16・外の半径 0.91 m・三角形 608",
+   "[SUBTREE-BAND] SUBTREE_NW_T1: 床 + 5.3 m（z 5.37）より下の部分 1503 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.89 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.62（台座の底 0.069 ✅）",
+   "[SUBTREE] SUBTREE_SW_T1: H 13.0 m・頂 z 14.00・樹の差し渡しの半径 7.83 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2246〜2283 ｜ 襟 ISL_SW_MARK_T1 = z 6.86〜8.16・外の半径 0.91 m・三角形 608",
+   "[SUBTREE-BAND] SUBTREE_SW_T1: 床 + 5.3 m（z 5.37）より下の部分 1503 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.89 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.62（台座の底 0.069 ✅）",
+   "[SUBTREE-FIT] 段 1（H 13.0 m）: 帯に合わせて直した結晶 11 本（root_skirt 6・root_tall 5・傾きを起こした 5・縮めた 6）・置けずに外した 0 本",
+   "[SUBTREE] SUBTREE_NW_T2: H 19.0 m・頂 z 19.88・樹の差し渡しの半径 11.45 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2284〜2321 ｜ 襟 ISL_NW_MARK_T2 = z 9.44〜11.34・外の半径 1.33 m・三角形 608",
+   "[SUBTREE-BAND] SUBTREE_NW_T2: 床 + 5.3 m（z 5.37）より下の部分 990 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.93 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.50（台座の底 0.069 ✅）",
+   "[SUBTREE] SUBTREE_SW_T2: H 19.0 m・頂 z 19.88・樹の差し渡しの半径 11.45 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2322〜2359 ｜ 襟 ISL_SW_MARK_T2 = z 9.44〜11.34・外の半径 1.33 m・三角形 608",
+   "[SUBTREE-BAND] SUBTREE_SW_T2: 床 + 5.3 m（z 5.37）より下の部分 990 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.93 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.50（台座の底 0.069 ✅）",
+   "[SUBTREE-FIT] 段 2（H 19.0 m）: 帯に合わせて直した結晶 11 本（root_skirt 6・root_tall 5・傾きを起こした 5・縮めた 6）・置けずに外した 0 本",
+   "[SUBTREE] SUBTREE_NW_T3: H 28.0 m・頂 z 28.70・樹の差し渡しの半径 16.87 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2360〜2397 ｜ 襟 ISL_NW_MARK_T3 = z 13.31〜16.11・外の半径 1.96 m・三角形 608",
+   "[SUBTREE-BAND] SUBTREE_NW_T3: 床 + 5.3 m（z 5.37）より下の部分 516 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.91 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.42（台座の底 0.069 ✅）",
+   "[SUBTREE] SUBTREE_SW_T3: H 28.0 m・頂 z 28.70・樹の差し渡しの半径 16.87 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 2398〜2435 ｜ 襟 ISL_SW_MARK_T3 = z 13.31〜16.11・外の半径 1.96 m・三角形 608",
+   "[SUBTREE-BAND] SUBTREE_SW_T3: 床 + 5.3 m（z 5.37）より下の部分 516 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.91 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.42（台座の底 0.069 ✅）",
+   "[SUBTREE-FIT] 段 3（H 28.0 m）: 帯に合わせて直した結晶 11 本（root_skirt 6・root_tall 5・傾きを起こした 5・縮めた 6）・置けずに外した 0 本",
+   "[SUBTREE-MIRROR] 北西の樹 = 南西の樹の y の鏡映: 頂点の違いの最大 0.000000 m ✅ ｜ 面の表の行 2208〜2435（前の行 0〜2207 は変えない）",
+   "[CRYS2-TAB] 面の表 2436 行 × 20 画素（16 ビット・CRYSTAB.png）｜ 読み戻した面の式と頂点: 外へ出る量の最大 0.0009m・面からの距離の最大 0.0009m（≤ 0.01m ✅）"
   ]
+ },
+ "subtree": {
+  "tiers": {
+   "1": 13.0,
+   "2": 19.0,
+   "3": 28.0
+  },
+  "default": 2,
+  "clear_m": 5.3,
+  "cid": 5,
+  "seed": 7307,
+  "phase_deg": 52.0,
+  "isles": [
+   "NW",
+   "SW"
+  ],
+  "tier0": [
+   "ISL_NW_MARK",
+   "ISL_SW_MARK"
+  ],
+  "rows": [
+   2208,
+   2435
+  ],
+  "mirror_dev_m": 0.0,
+  "classes": {
+   "SUBTREE_NW_T1": {
+    "isle": "NW",
+    "tier": 1,
+    "H": 13.0,
+    "crystals": 38,
+    "tris": 1220,
+    "apex_z": 14.005,
+    "crown_r": 7.832,
+    "band": {
+     "z_cut": 5.369,
+     "n_low_pts": 1503,
+     "n_out": 0,
+     "r_max_low": 2.8894,
+     "z_min": 0.6151,
+     "below_floor": false
+    }
+   },
+   "ISL_NW_MARK_T1": {
+    "isle": "NW",
+    "tier": 1,
+    "tris": 608,
+    "z_top": 8.159
+   },
+   "SUBTREE_SW_T1": {
+    "isle": "SW",
+    "tier": 1,
+    "H": 13.0,
+    "crystals": 38,
+    "tris": 1220,
+    "apex_z": 14.005,
+    "crown_r": 7.832,
+    "band": {
+     "z_cut": 5.369,
+     "n_low_pts": 1503,
+     "n_out": 0,
+     "r_max_low": 2.8894,
+     "z_min": 0.6151,
+     "below_floor": false
+    }
+   },
+   "ISL_SW_MARK_T1": {
+    "isle": "SW",
+    "tier": 1,
+    "tris": 608,
+    "z_top": 8.159
+   },
+   "SUBTREE_NW_T2": {
+    "isle": "NW",
+    "tier": 2,
+    "H": 19.0,
+    "crystals": 38,
+    "tris": 1220,
+    "apex_z": 19.883,
+    "crown_r": 11.447,
+    "band": {
+     "z_cut": 5.369,
+     "n_low_pts": 990,
+     "n_out": 0,
+     "r_max_low": 2.9308,
+     "z_min": 0.4995,
+     "below_floor": false
+    }
+   },
+   "ISL_NW_MARK_T2": {
+    "isle": "NW",
+    "tier": 2,
+    "tris": 608,
+    "z_top": 11.339
+   },
+   "SUBTREE_SW_T2": {
+    "isle": "SW",
+    "tier": 2,
+    "H": 19.0,
+    "crystals": 38,
+    "tris": 1220,
+    "apex_z": 19.883,
+    "crown_r": 11.447,
+    "band": {
+     "z_cut": 5.369,
+     "n_low_pts": 990,
+     "n_out": 0,
+     "r_max_low": 2.9308,
+     "z_min": 0.4995,
+     "below_floor": false
+    }
+   },
+   "ISL_SW_MARK_T2": {
+    "isle": "SW",
+    "tier": 2,
+    "tris": 608,
+    "z_top": 11.339
+   },
+   "SUBTREE_NW_T3": {
+    "isle": "NW",
+    "tier": 3,
+    "H": 28.0,
+    "crystals": 38,
+    "tris": 1220,
+    "apex_z": 28.7,
+    "crown_r": 16.869,
+    "band": {
+     "z_cut": 5.369,
+     "n_low_pts": 516,
+     "n_out": 0,
+     "r_max_low": 2.9118,
+     "z_min": 0.4247,
+     "below_floor": false
+    }
+   },
+   "ISL_NW_MARK_T3": {
+    "isle": "NW",
+    "tier": 3,
+    "tris": 608,
+    "z_top": 16.109
+   },
+   "SUBTREE_SW_T3": {
+    "isle": "SW",
+    "tier": 3,
+    "H": 28.0,
+    "crystals": 38,
+    "tris": 1220,
+    "apex_z": 28.7,
+    "crown_r": 16.869,
+    "band": {
+     "z_cut": 5.369,
+     "n_low_pts": 516,
+     "n_out": 0,
+     "r_max_low": 2.9118,
+     "z_min": 0.4247,
+     "below_floor": false
+    }
+   },
+   "ISL_SW_MARK_T3": {
+    "isle": "SW",
+    "tier": 3,
+    "tris": 608,
+    "z_top": 16.109
+   }
+  }
  },
  "tb5": {
   "lines": [

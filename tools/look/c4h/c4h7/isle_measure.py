@@ -10,8 +10,9 @@
   ② 状態が読めるか: 外環の框（isw・inw・fe）で、中州の印と床の線（印の材の画素 = 状態 mark_isl）の画素のうち
      青の帯（色相 190〜255°）/ 赤の帯（330° 以上か 20° 以下）の割合（彩度 ≥ 0.25・明度 ≥ 0.30 の画素だけ数える）。
      読める = 画素 ≥ 60 かつ その状態の帯 ≥ 0.50 かつ 逆の帯 ≤ 0.10（中立 = 両方の帯 ≤ 0.20）。fe は画面の左半分 = SW・右半分 = NW。
-  ③ コアとの大きさの順: 全体の框（top・fe・v3）で、樹の印の画素（状態 mark_t1/2/3）÷ コアの印の画素（状態 mark_core）。
-     順の決まり（樹の面積 ≤ コアの面積 × 0.5）は設計の役の決まりがあればそれを使う（引数 --order K）。
+  ③ コアとの大きさの順: 全体の框（top・fe・v3・p_st_far）で、樹の印の画素（状態 mark_t1/2/3 = 樹 + 襟）÷ コアの印の画素（状態 mark_core = CORE2）。
+     決まり = 設計の役が測る前に書いた順の決まり（subtree_report7.md §5）の画素版: top（上から）≤ 0.25・fe（東から）≤ 0.35。v3・p_st_far は参考（決まりなし）。
+     （頂の高さ ≤ 0.80 × コアの頂 = 設計の数で照らした物 = 画素では測らない）
   ④ 見せる枚: 段ごとの並べ（scratch）= sheet_tiers.jpg
 """
 import argparse
@@ -110,7 +111,6 @@ def disc_mask(cam, cx, cy, r_in, r_out, W, H):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dir")
-    ap.add_argument("--order", type=float, default=0.5, help="③ 樹の面積 ≤ コアの面積 × K")
     ap.add_argument("--dl", type=float, default=5.0, help="① 影とみなす L* の低下")
     a = ap.parse_args()
     D = a.dir
@@ -169,46 +169,51 @@ def main():
                 P("陰性対照（樹なしの撮り直し同士）%s: 影とみなす画素 %.2f%%（0 に近いはず）" % (isle, float((np.abs(dL[m]) >= a.dl).mean() * 100)))
     # ---------------------------------------------------------------- ② 状態が読めるか
     P("")
-    P("## ② 状態が読めるか（中州の印と床の線の画素の色相の帯・外環の框）")
-    P("| 框 | 中州 | 画素 | 中立 青/赤 | 青の見本 青/赤 | 赤の見本 青/赤 | 見本 3 青/赤 | 判定 |")
+    P("## ② 状態が読めるか（印の画素の色相の帯 = 青の割合 / 赤の割合・外環の框・既定の段）")
+    P("| 框 | 中州 | 印 | 画素 | 中立 | 青の見本 | 赤の見本 | 見本 3 | 見本 3・体に配らない（参考 = D-5）| 判定 |")
     for fr in ("isw", "inw", "fe"):
-        pm = frame(D, fr, inv.get("mark_isl", ""))
-        if not pm:
-            P("| %s | 未測定 |" % fr)
-            continue
-        mk = mark_mask(rgb(pm))
-        H, W = mk.shape
-        halves = {"SW": np.s_[:, : W // 2], "NW": np.s_[:, W // 2:]} if fr == "fe" else {("SW" if fr == "isw" else "NW"): np.s_[:, :]}
-        for isle, sl in halves.items():
-            m = np.zeros_like(mk)
-            m[sl] = mk[sl]
-            n = int(m.sum())
-            cells, verdict = [], True
-            for s_name, want in (("s0", None), ("s1", "B"), ("s2", "R"), ("s3", "B" if isle == "SW" else "R")):
-                p = frame(D, fr, inv.get(s_name, ""))
-                if not p:
-                    cells.append("未測定")
-                    verdict = False
-                    continue
-                h, s, v = hsv(rgb(p))
-                ok_px = m & (s >= 0.25) & (v >= 0.30)
-                tot = max(1, n)
-                fb = float((ok_px & (h >= 190) & (h <= 255)).sum() / tot)
-                fr_ = float((ok_px & ((h >= 330) | (h <= 20))).sum() / tot)
-                cells.append("%.2f / %.2f" % (fb, fr_))
-                if want is None:
-                    verdict &= (fb <= 0.20 and fr_ <= 0.20)
-                elif want == "B":
-                    verdict &= (fb >= 0.50 and fr_ <= 0.10)
-                else:
-                    verdict &= (fr_ >= 0.50 and fb <= 0.10)
-            verdict &= n >= 60
-            P("| %s | %s | %d | %s | %s |" % (fr, isle, n, " | ".join(cells), "✅ 読める" if verdict else "❌"))
+        for mk_label, mk_state in (("襟と床の線", "mark_isl"), ("樹の体", "mark_body")):
+            pm = frame(D, fr, inv.get(mk_state, ""))
+            if not pm:
+                P("| %s | — | %s | 未測定 |" % (fr, mk_label))
+                continue
+            mk = mark_mask(rgb(pm))
+            H, W = mk.shape
+            halves = {"SW": np.s_[:, : W // 2], "NW": np.s_[:, W // 2:]} if fr == "fe" else {("SW" if fr == "isw" else "NW"): np.s_[:, :]}
+            for isle, sl in halves.items():
+                m = np.zeros_like(mk)
+                m[sl] = mk[sl]
+                n = int(m.sum())
+                cells, verdict = [], True
+                for s_name, want, judge in (("s0", None, True), ("s1", "B", True), ("s2", "R", True), ("s3", "B" if isle == "SW" else "R", True),
+                                            ("s3nobody", ("B" if isle == "SW" else "R") if mk_state == "mark_isl" else None, False)):
+                    p = frame(D, fr, inv.get(s_name, ""))
+                    if not p:
+                        cells.append("未測定")
+                        verdict = verdict and not judge
+                        continue
+                    h, s, v = hsv(rgb(p))
+                    ok_px = m & (s >= 0.25) & (v >= 0.30)
+                    tot = max(1, n)
+                    fb = float((ok_px & (h >= 190) & (h <= 255)).sum() / tot)
+                    fr_ = float((ok_px & ((h >= 330) | (h <= 20))).sum() / tot)
+                    cells.append("%.2f / %.2f" % (fb, fr_))
+                    if not judge:
+                        continue
+                    if want is None:
+                        verdict &= (fb <= 0.20 and fr_ <= 0.20)
+                    elif want == "B":
+                        verdict &= (fb >= 0.50 and fr_ <= 0.10)
+                    else:
+                        verdict &= (fr_ >= 0.50 and fb <= 0.10)
+                verdict &= n >= 60
+                P("| %s | %s | %s | %d | %s | %s |" % (fr, isle, mk_label, n, " | ".join(cells), "✅ 読める" if verdict else "❌"))
     # ---------------------------------------------------------------- ③ コアとの大きさの順
     P("")
-    P("## ③ コアとの大きさの順（全体の框の印の画素 = 樹 ÷ コア・決まり ≤ %.2f）" % a.order)
+    LIM = {"top": 0.25, "fe": 0.35}   # 設計の役の順の決まり（b）上から ≤ 0.25・（c）東から ≤ 0.35（subtree_report7.md §5）
+    P("## ③ コアとの大きさの順（全体の框の印の画素 = 樹 ÷ コア・決まり = top ≤ 0.25・fe ≤ 0.35・ほかは参考）")
     P("| 框 | コアの画素 | " + " | ".join("%s 樹の画素（比）" % t for t in tiers) + " | 判定 |")
-    for fr in ("top", "fe", "v3"):
+    for fr in ("top", "fe", "v3", "p_st_far"):
         pc = frame(D, fr, inv.get("mark_core", ""))
         if not pc:
             P("| %s | 未測定 |" % fr)
@@ -222,11 +227,12 @@ def main():
                 continue
             nt = int(mark_mask(rgb(pm)).sum())
             k = nt / max(1, nc)
-            ok &= k <= a.order
+            if fr in LIM:
+                ok &= k <= LIM[fr]
             cells.append("%d（%.2f）" % (nt, k))
-        P("| %s | %d | %s | %s |" % (fr, nc, " | ".join(cells), "✅" if ok else "❌（名指し）"))
+        P("| %s | %d | %s | %s |" % (fr, nc, " | ".join(cells), ("✅" if ok else "❌（名指し）") if fr in LIM else "参考"))
     # ---------------------------------------------------------------- ④ 並べ
-    names = [n for n in ("top", "fe", "v3", "isw", "csw", "tsw") if frame(D, n, inv["off"])]
+    names = [n for n in ("top", "fe", "v3", "p_st_far", "isw", "tsw") if frame(D, n, inv["off"])]
     cols = ["off"] + tiers
     Wt = 480
     tiles = []

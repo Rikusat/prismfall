@@ -1,0 +1,18 @@
+[VIS7] 前 = C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h7/before7/cc_halo_b.build.json（類 83・資産 2132・既定 2143252727）｜ 後 = data/cc_halo_b.build.json（類 95・資産 2132・既定 2143252727・樹の段 [('1', 13.0), ('2', 19.0), ('3', 28.0)]・前の光の環 ['ISL_NW_MARK', 'ISL_SW_MARK']）
+[VIS7] マスク 29323511    xgear.CCSubTree 0（前の見え）: 見える類 前 46・後 46（名前 + sha が同じ ✅）・見える資産 前 740・後 740（同じ ✅）
+[VIS7] マスク 29323511    xgear.CCSubTree 1: 後だけに見える類 ISL_NW_MARK_T1,ISL_SW_MARK_T1,SUBTREE_NW_T1,SUBTREE_SW_T1 ｜ 前だけ（隠れた）ISL_NW_MARK,ISL_SW_MARK ｜ 資産 同じ ✅ ✅
+[VIS7] マスク 29323511    xgear.CCSubTree 2: 後だけに見える類 ISL_NW_MARK_T2,ISL_SW_MARK_T2,SUBTREE_NW_T2,SUBTREE_SW_T2 ｜ 前だけ（隠れた）ISL_NW_MARK,ISL_SW_MARK ｜ 資産 同じ ✅ ✅
+[VIS7] マスク 29323511    xgear.CCSubTree 3: 後だけに見える類 ISL_NW_MARK_T3,ISL_SW_MARK_T3,SUBTREE_NW_T3,SUBTREE_SW_T3 ｜ 前だけ（隠れた）ISL_NW_MARK,ISL_SW_MARK ｜ 資産 同じ ✅ ✅
+[VIS7] マスク 129986807   xgear.CCSubTree 0（前の見え）: 見える類 前 47・後 47（名前 + sha が同じ ✅）・見える資産 前 776・後 776（同じ ✅）
+[VIS7] マスク 129986807   xgear.CCSubTree 1: 後だけに見える類 ISL_NW_MARK_T1,ISL_SW_MARK_T1,SUBTREE_NW_T1,SUBTREE_SW_T1 ｜ 前だけ（隠れた）ISL_NW_MARK,ISL_SW_MARK ｜ 資産 同じ ✅ ✅
+[VIS7] マスク 129986807   xgear.CCSubTree 2: 後だけに見える類 ISL_NW_MARK_T2,ISL_SW_MARK_T2,SUBTREE_NW_T2,SUBTREE_SW_T2 ｜ 前だけ（隠れた）ISL_NW_MARK,ISL_SW_MARK ｜ 資産 同じ ✅ ✅
+[VIS7] マスク 129986807   xgear.CCSubTree 3: 後だけに見える類 ISL_NW_MARK_T3,ISL_SW_MARK_T3,SUBTREE_NW_T3,SUBTREE_SW_T3 ｜ 前だけ（隠れた）ISL_NW_MARK,ISL_SW_MARK ｜ 資産 同じ ✅ ✅
+[VIS7] マスク 2143252727  xgear.CCSubTree 0（前の見え）: 見える類 前 46・後 46（名前 + sha が同じ ✅）・見える資産 前 878・後 878（同じ ✅）
+[VIS7] マスク 2143252727  xgear.CCSubTree 1: 後だけに見える類 ISL_NW_MARK_T1,ISL_SW_MARK_T1,SUBTREE_NW_T1,SUBTREE_SW_T1 ｜ 前だけ（隠れた）ISL_NW_MARK,ISL_SW_MARK ｜ 資産 同じ ✅ ✅
+[VIS7] マスク 2143252727  xgear.CCSubTree 2: 後だけに見える類 ISL_NW_MARK_T2,ISL_SW_MARK_T2,SUBTREE_NW_T2,SUBTREE_SW_T2 ｜ 前だけ（隠れた）ISL_NW_MARK,ISL_SW_MARK ｜ 資産 同じ ✅ ✅
+[VIS7] マスク 2143252727  xgear.CCSubTree 3: 後だけに見える類 ISL_NW_MARK_T3,ISL_SW_MARK_T3,SUBTREE_NW_T3,SUBTREE_SW_T3 ｜ 前だけ（隠れた）ISL_NW_MARK,ISL_SW_MARK ｜ 資産 同じ ✅ ✅
+[VIS7] マスク 2143252727  xgear.CCSubTree 0（前の見え）: 見える類 前 46・後 46（名前 + sha が同じ ✅）・見える資産 前 878・後 878（同じ ✅）
+[VIS7] マスク 2143252727  xgear.CCSubTree 1: 後だけに見える類 ISL_NW_MARK_T1,ISL_SW_MARK_T1,SUBTREE_NW_T1,SUBTREE_SW_T1 ｜ 前だけ（隠れた）ISL_NW_MARK,ISL_SW_MARK ｜ 資産 同じ ✅ ✅
+[VIS7] マスク 2143252727  xgear.CCSubTree 2: 後だけに見える類 ISL_NW_MARK_T2,ISL_SW_MARK_T2,SUBTREE_NW_T2,SUBTREE_SW_T2 ｜ 前だけ（隠れた）ISL_NW_MARK,ISL_SW_MARK ｜ 資産 同じ ✅ ✅
+[VIS7] マスク 2143252727  xgear.CCSubTree 3: 後だけに見える類 ISL_NW_MARK_T3,ISL_SW_MARK_T3,SUBTREE_NW_T3,SUBTREE_SW_T3 ｜ 前だけ（隠れた）ISL_NW_MARK,ISL_SW_MARK ｜ 資産 同じ ✅ ✅
+[VIS7] まとめ: ✅ 全部の組が期待どおり
