@@ -30,7 +30,7 @@ namespace XGearCC
 	//   🔴 ×0.68 = 長 2.18 × 幅 1.39 × 高 0.58 m・当たりの箱 半 1.09 × 0.69 × 0.30 m（半高の下限 0.30 m = 見えの 0.29 m より 0.7 cm 高い）
 	//   🔴 C-4H 段 6（Ric 2026-11-18 AA の判定「アサルトが小さすぎる。縮める前（1.0 倍）と今（0.68 倍）の中間 = 0.84 倍にする（見た目と当たりの両方）」）:
 	//      ASSAULT 0.68 → **0.84**。部屋では xgear.CCAssaultHullK（0.3〜2・1 = 縮める前・-1 = この表）で値を動かせる。乗っている画面の数 = REPORT_C4H_6
-	inline const float RoleHullK[] = { 0.84f, 1.00f, 1.00f, 1.00f };   // ASSAULT / DEFENDER / SUPPORT / OPERATOR
+	inline const float RoleHullK[] = { 0.84f, 1.00f, 1.00f, 1.00f, 1.00f };   // ASSAULT / DEFENDER / SUPPORT / OPERATOR / JAMMER（🔴 C-4H 段 8: 新しい DEFENDER・SUPPORT・JAMMER は測って決める = 今は仮の 1.00）
 
 	// ---- 操作則 = 舵（REPORT_C1 §3.6 案 A・Ric 裁定 3）----
 	//   止まっていると曲がれない（v < RudderVRef で比例して落ちる）。最高速の旋回半径 = v / ω = 11.6m（全ロール同じ）。
@@ -55,6 +55,8 @@ namespace XGearCC
 		{ TEXT("DEFENDER"), TEXT("ディフェンダー"), 0.95f, 1.60f, 0.80f, 1.10f },
 		{ TEXT("SUPPORT"),  TEXT("サポート"),     0.85f, 1.10f, 1.00f, 1.60f },
 		{ TEXT("OPERATOR"), TEXT("オペレーター"),  0.90f, 0.90f, 1.20f, 1.40f },
+		// 🔴 C-4H 段 8（Ric 2026-11-19・docs/78 §5f）: 5 つ目のロール = 末尾に足す（0〜3 の番号は動かさない）。値は仮 = 全部 1.0（基準）= スキル（妨害）と特性は C-4 で CC が案を出す
+		{ TEXT("JAMMER"),   TEXT("ジャマー"),     1.00f, 1.00f, 1.00f, 1.00f },
 	};
 	inline int32 RoleCount() { return UE_ARRAY_COUNT(Roles); }
 
@@ -190,7 +192,9 @@ namespace XGearCC
 		{ 0.90f, 1.40f, 1.30f },   // DEFENDER
 		{ 1.00f, 1.00f, 1.00f },   // SUPPORT
 		{ 1.10f, 1.15f, 0.80f },   // OPERATOR
+		{ 1.00f, 1.00f, 1.00f },   // JAMMER（🔴 C-4H 段 8: 仮 = 基準〔SUPPORT と同じ〕・C-4 で決める）
 	};
+	static_assert(UE_ARRAY_COUNT(HandRoles) == UE_ARRAY_COUNT(Roles), "HandRoles は役割の数だけ（C-4H 段 8）");
 	// ブーストの画面側（docs/80 §8.1。🔴 カメラの揺れは無し = Ric 2026-11-13）: 画角とカメラの距離だけ
 	constexpr float BoostFovDeg   = 8.f;      // ブースト全開で画角 + これ（0.25 秒で開き 0.6 秒で戻る）。xgear.CCBoostFov
 	constexpr float BoostArmM     = 0.4f;     // ブースト全開でカメラの距離 + これ

@@ -593,9 +593,11 @@ def v_cc_boost(lines):
     bad = [l.split('[CC-BOOST-RIG] ', 1)[1] for l in lines if '[CC-BOOST-RIG] 🔴' in l]
     d = [re.search(r'押し続けて切れるまで ([\d.]+) 秒（設計 ([\d.]+) 秒', l) for l in lines]
     r = [re.search(r'切れてから満になるまで ([\d.]+) 秒（設計 = 待ち [\d.]+ \+ 回復 [\d.]+ = ([\d.]+) 秒', l) for l in lines]
-    ok = (x.group(1) == '✅') and x.group(2) == x.group(3) and int(x.group(3)) >= 16 and not bad
-    return ok, '%s / %s 行（4 役割 × 切れる・再点火しない・点火の下限・回復）・挙動の組 %s ｜ 切れるまで 実測 / 設計 秒: %s ｜ 満になるまで: %s%s' % (
-        x.group(2), x.group(3), x.group(4), ' '.join('%s/%s' % (y.group(1), y.group(2)) for y in d if y), ' '.join('%s/%s' % (y.group(1), y.group(2)) for y in r if y),
+    # 🔴 C-4H 段 8（5 つ目のロール）: 役割の数 × 4 行と一致すること（前 = 16 行以上 = 1 役割が欠けても通っていた）
+    roles = sorted(set(re.findall(r'\[CC-BOOST-RIG\] \S+ 役割 (\w+):', '\n'.join(lines))))
+    ok = (x.group(1) == '✅') and x.group(2) == x.group(3) and len(roles) >= 4 and int(x.group(3)) == 4 * len(roles) and not bad
+    return ok, '%s / %s 行（%d 役割〔%s〕× 切れる・再点火しない・点火の下限・回復）・挙動の組 %s ｜ 切れるまで 実測 / 設計 秒: %s ｜ 満になるまで: %s%s' % (
+        x.group(2), x.group(3), len(roles), '・'.join(r_[:1] for r_ in roles), x.group(4), ' '.join('%s/%s' % (y.group(1), y.group(2)) for y in d if y), ' '.join('%s/%s' % (y.group(1), y.group(2)) for y in r if y),
         '' if ok else ' ｜ 🔴 ' + ' / '.join(b[:70] for b in bad))
 
 

@@ -63,6 +63,26 @@ static FAutoConsoleVariableRef CVarXGearCCBoostFov(TEXT("xgear.CCBoostFov"), GXG
 static float GXGearCCAssaultHullK = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCAssaultHullK(TEXT("xgear.CCAssaultHullK"), GXGearCCAssaultHullK,
 	TEXT("CC C-4H 段 5〜6: ASSAULT の船体の倍率（-1 = 既定 = XGearCCTuning の RoleHullK = 0.84〔段 6〕/ 1 = 縮める前 / 0.3〜2 の値 = その倍率・段 5 は 0.68）。見た目と当たりの箱が一緒に縮む・カメラのアームは倍率の前の船体から（= 前のまま）"));
+// 🔴 C-4H 段 8（Ric 2026-11-19）: ロールごとの船体の倍率の口 = "A:D:S:O:J"（区切り : , / 空白・−1 か空 = 役割の表 RoleHullK）。大きさを測る掃引と部屋で動かす口。
+//    ASSAULT は xgear.CCAssaultHullK（前の口）も効く = この口の値（> 0）が先
+static FString GXGearCCRoleHullK;
+static FAutoConsoleVariableRef CVarXGearCCRoleHullK(TEXT("xgear.CCRoleHullK"), GXGearCCRoleHullK,
+	TEXT("CC C-4H 段 8: ロールごとの船体の倍率 = A:D:S:O:J（ASSAULT・DEFENDER・SUPPORT・OPERATOR・JAMMER の順・−1 = 表 RoleHullK・0.3〜2）。例 -1:0.9:-1:-1:0.85"));
+static float RoleHullKFromCvar(int32 R)
+{
+	static FString Cached = TEXT("<init>");
+	static TArray<float> Vals;
+	if (Cached != GXGearCCRoleHullK)
+	{
+		Cached = GXGearCCRoleHullK;
+		Vals.Reset();
+		TArray<FString> Parts;
+		static const TCHAR* Delims[] = { TEXT(":"), TEXT(","), TEXT("/"), TEXT(" ") };
+		Cached.ParseIntoArray(Parts, Delims, 4, true);
+		for (const FString& S : Parts) { Vals.Add(FCString::Atof(*S)); }
+	}
+	return Vals.IsValidIndex(R) ? Vals[R] : -1.f;
+}
 // 🔴 C-4H 段 5（測る用）: 胴体を隠す = 同じ框の「出す / 隠す」の差で、胴体が画面に占める画素を数える（灯・当たり・カメラは変えない）
 static int32 GXGearCCShipHide = 0;
 static FAutoConsoleVariableRef CVarXGearCCShipHide(TEXT("xgear.CCShipHide"), GXGearCCShipHide,
@@ -194,6 +214,8 @@ float AXGearCCPawn::HullK() const
 {
 	static_assert(UE_ARRAY_COUNT(RoleHullK) == UE_ARRAY_COUNT(Roles), "RoleHullK は役割の数だけ");
 	const int32 R = FMath::Clamp(RoleIdx, 0, RoleCount() - 1);
+	const float KCv = RoleHullKFromCvar(R);   // 🔴 C-4H 段 8: xgear.CCRoleHullK（> 0 のとき）
+	if (KCv > 0.f) { return FMath::Clamp(KCv, 0.3f, 2.f); }
 	if (R == 0 && GXGearCCAssaultHullK > 0.f) { return FMath::Clamp(GXGearCCAssaultHullK, 0.3f, 2.f); }
 	return RoleHullK[R];
 }
@@ -278,7 +300,7 @@ void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
 	       M ? *M->GetName() : TEXT("🔴 無い（仮の箱）"), YawFix,
 	       (M && !bHaveFix) ? TEXT("（🔴 cc_gears.txt に無い = 0 と置いた）") : TEXT(""),
 	       HullLenM, HullWidM, HullHgtM, HullLongestM * HK, Scale3.X, ExL / M2Cm, ExW / M2Cm, BoxH / M2Cm,
-	       BodyRelYawDeg(), HK, (RoleIdx == 0 && GXGearCCAssaultHullK > 0.f) ? TEXT("xgear.CCAssaultHullK") : TEXT("役割の表 RoleHullK"),
+	       BodyRelYawDeg(), HK, (RoleHullKFromCvar(RoleIdx) > 0.f) ? TEXT("xgear.CCRoleHullK") : ((RoleIdx == 0 && GXGearCCAssaultHullK > 0.f) ? TEXT("xgear.CCAssaultHullK") : TEXT("役割の表 RoleHullK")),
 	       NomHullLenM, NomHullWidM);
 }
 
