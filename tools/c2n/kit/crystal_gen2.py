@@ -624,6 +624,19 @@ def build_all(B, gen_dir):
             "・".join("%s %d 本" % kv for kv in mk_n.items()), mk_t, mk_dev, "✅" if mk_dev <= 0.001 else "🔴 > 1mm"))
         if mk_dev > 0.001:
             raise SystemExit("🔴 [CRYS2-MARK] 標の結晶の形が当たりの類と違う（上の行）")
+    # ---- 🔴 C-4H 段 7: サブ拠点の結晶の樹（crystal_tree.py・docs/78 §5c.5）= 面の表の末尾へ足す（前の行の番号は変えない = 前の結晶の glb はバイト一致）。
+    #      中州の台座（設計の当たり isle_ped_*）が無い設計は何もしない。帯の決まり・鏡映が外れたら建てない
+    if any(str(s.get("name", "")).startswith("isle_ped_") for s in (getattr(B, "solids", None) or [])):
+        import crystal_tree as CT
+        n_rows0 = len(tab.rows)
+        st, st_lines = CT.build(B, tab, meshes, emit=emit)
+        lines += st_lines
+        info["subtree"] = {k_: v_ for k_, v_ in st.items() if k_ != "lines"}
+        if st["bad"] or st["mirror_dev_m"] > 1e-6 or st["rows"][0] != n_rows0:
+            for ln in lines:
+                print(ln)
+            raise SystemExit("🔴 [SUBTREE] 樹が決まりの外（%s）= 建てない" % ("帯: " + ",".join(st["bad"]) if st["bad"] else
+                             ("鏡映の違い %.6f m" % st["mirror_dev_m"] if st["mirror_dev_m"] > 1e-6 else "行が表の末尾でない")))
     u16 = tab.encode()
     os.makedirs(gen_dir, exist_ok=True)
     png = os.path.join(gen_dir, "CRYSTAB.png")

@@ -1,0 +1,18 @@
+[SUBTREE] SUBTREE_NW_T1: H 13.0 m・頂 z 14.00・樹の差し渡しの半径 7.83 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 0〜37 ｜ 襟 ISL_NW_MARK_T1 = z 6.86〜8.16・外の半径 0.91 m・三角形 608
+[SUBTREE-BAND] SUBTREE_NW_T1: 床 + 5.3 m（z 5.37）より下の部分 1503 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.89 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.62（台座の底 0.069 ✅）
+[SUBTREE] SUBTREE_SW_T1: H 13.0 m・頂 z 14.00・樹の差し渡しの半径 7.83 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 38〜75 ｜ 襟 ISL_SW_MARK_T1 = z 6.86〜8.16・外の半径 0.91 m・三角形 608
+[SUBTREE-BAND] SUBTREE_SW_T1: 床 + 5.3 m（z 5.37）より下の部分 1503 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.89 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.62（台座の底 0.069 ✅）
+[SUBTREE-FIT] 段 1（H 13.0 m）: 帯に合わせて直した結晶 11 本（root_skirt 6・root_tall 5・傾きを起こした 5・縮めた 6）・置けずに外した 0 本
+[SUBTREE] SUBTREE_NW_T2: H 19.0 m・頂 z 19.88・樹の差し渡しの半径 11.45 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 76〜113 ｜ 襟 ISL_NW_MARK_T2 = z 9.44〜11.34・外の半径 1.33 m・三角形 608
+[SUBTREE-BAND] SUBTREE_NW_T2: 床 + 5.3 m（z 5.37）より下の部分 990 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.93 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.50（台座の底 0.069 ✅）
+[SUBTREE] SUBTREE_SW_T2: H 19.0 m・頂 z 19.88・樹の差し渡しの半径 11.45 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 114〜151 ｜ 襟 ISL_SW_MARK_T2 = z 9.44〜11.34・外の半径 1.33 m・三角形 608
+[SUBTREE-BAND] SUBTREE_SW_T2: 床 + 5.3 m（z 5.37）より下の部分 990 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.93 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.50（台座の底 0.069 ✅）
+[SUBTREE-FIT] 段 2（H 19.0 m）: 帯に合わせて直した結晶 11 本（root_skirt 6・root_tall 5・傾きを起こした 5・縮めた 6）・置けずに外した 0 本
+[SUBTREE] SUBTREE_NW_T3: H 28.0 m・頂 z 28.70・樹の差し渡しの半径 16.87 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 152〜189 ｜ 襟 ISL_NW_MARK_T3 = z 13.31〜16.11・外の半径 1.96 m・三角形 608
+[SUBTREE-BAND] SUBTREE_NW_T3: 床 + 5.3 m（z 5.37）より下の部分 516 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.91 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.42（台座の底 0.069 ✅）
+[SUBTREE] SUBTREE_SW_T3: H 28.0 m・頂 z 28.70・樹の差し渡しの半径 16.87 m・結晶 38 本（center 1・fan_inner 3・fan_medium 5・fan_middle 3・fan_outer 5・heart 6・mast 1・root_skirt 6・root_tall 5・sheath 3）・三角形 1220・面の表の行 190〜227 ｜ 襟 ISL_SW_MARK_T3 = z 13.31〜16.11・外の半径 1.96 m・三角形 608
+[SUBTREE-BAND] SUBTREE_SW_T3: 床 + 5.3 m（z 5.37）より下の部分 516 点が台座の八角の外 0 点 ✅ ｜ その部分の軸からの最大 2.91 m（八角の頂点 r 3.00）｜ いちばん低い頂点 z 0.42（台座の底 0.069 ✅）
+[SUBTREE-FIT] 段 3（H 28.0 m）: 帯に合わせて直した結晶 11 本（root_skirt 6・root_tall 5・傾きを起こした 5・縮めた 6）・置けずに外した 0 本
+[SUBTREE-MIRROR] 北西の樹 = 南西の樹の y の鏡映: 頂点の違いの最大 0.000000 m ✅ ｜ 面の表の行 0〜227（前の行 0〜-1 は変えない）
+[SUBTREE-TAB] 樹だけの表 228 行 ｜ 読み戻した面の式と頂点: 外へ出る量の最大 0.0008 m・面からの距離の最大 0.0008 m（≤ 0.01 ✅）
+[SUBTREE-TRY] 類 12・行 228・帯に外れた類 なし

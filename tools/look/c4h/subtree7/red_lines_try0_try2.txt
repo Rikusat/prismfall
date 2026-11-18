@@ -1,0 +1,1 @@
+[RED] try0 5 行・try2 6 行・try2 だけ: ['[CC-KIT] 🔴 C-4H 段 7: サブ拠点の結晶の樹 6 類・襟 6 類（段 T1 13.0m/T2 19.0m/T3 28.0m・既定の推し T2）・前の光の環 ISL_NW_MARK,ISL_SW_MARK = CCK_SUBT']

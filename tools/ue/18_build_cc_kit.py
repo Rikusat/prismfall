@@ -1930,6 +1930,11 @@ def make_gem_mat(name, c, mpc, tab, cid, states=None, core=None):
         sp_r = _ex(m, unreal.MaterialExpressionScalarParameter, -1700, 1040, parameter_name="HeartR", default_value=float(co.get("ring_r", 10.0)))
         sp_k = _ex(m, unreal.MaterialExpressionScalarParameter, -1700, 1120, parameter_name="HeartK", default_value=float(co.get("ring_k", 1.0)))
         heart_e = _app(m, _app(m, _app(m, _k1(m, hh, -1700, 900), sp_mid, -1560, 940), sp_r, -1440, 980), sp_k, -1320, 1020)
+    elif cid == 5:
+        # 🔴 C-4H 段 7: サブ拠点の結晶の樹 = コアの結晶の作り（状態の色 State / PulseHold・吸収の土台 = コア）。芯の光の柱は無し（コアの Heart は盤面の軸の物）
+        tint = _state_color(m, c, states or {}, -3400, 900)
+        hh = 1.0
+        cfg = (GEM_ABS_BASE[1], 1.0, 0.0, 0.0)
     elif cid >= 2:
         e_ = c.get("emis") or [0.6, 0.5, 1.0]
         mx_ = max(e_) or 1.0
@@ -2269,7 +2274,7 @@ def build_one(js_path):
         elif cls == "CORE2":
             mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, 1, js.get("states") or {}, js.get("core") or {})
         elif is_gem2:
-            mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, int(c.get("crystal2_cid") or 2))      # 標の結晶 = 類の発光の色
+            mat = make_gem_mat(f"M_CCK_{name}_{cls}", c, mpc, gem_tab, int(c.get("crystal2_cid") or 2), js.get("states") or {})      # 標の結晶 = 類の発光の色 / 🔴 C-4H 段 7: 樹（色の番号 5）= 状態の色
         elif c.get("placeholder"):
             mat = make_placeholder_mat(f"M_CCK_{name}_{cls}", c)      # 🔴 C-2P: 仮の形 = 斜めの縞（「仮」と分かる印）
             rep["placeholder_mats"] = rep.get("placeholder_mats", 0) + 1
@@ -2330,6 +2335,10 @@ def build_one(js_path):
                 tags.append(unreal.Name("CCK_CRYS2_CLUSTER"))      # 群生 = 影を落とすかを C++ が配る（xgear.LBParam GemShadow）
         if c.get("crystal2_src"):
             tags.append(unreal.Name("CCK_CRYS2SRC"))               # 標の元の類 = 結晶 v2 を出す間は見えを隠す
+        if c.get("subtree_tier") is not None:
+            tags.append(unreal.Name("CCK_SUBTREE_%d" % int(c["subtree_tier"])))      # 🔴 C-4H 段 7: 樹と襟 = xgear.CCSubTree がその段のときだけ（C++ ShowKitActor）
+        if cls in ((js.get("subtree") or {}).get("tier0") or []):
+            tags.append(unreal.Name("CCK_SUBTREE_0"))      # 🔴 C-4H 段 7: 前の光の環（レリックのまわり）= 樹を出さないとき（xgear.CCSubTree 0）だけ
         if cls in ((js.get("lb2") or {}).get("x_classes") or {}):
             tags.append(unreal.Name("CCK_LB2X_%d" % int(js["lb2"]["x_classes"][cls])))      # 🔴 L-B 段 2 が置き換える見え（胸壁の箱）= ビットが入のとき隠す（当たりは残る）
         if cls in ((js.get("lb2") or {}).get("on_classes") or {}):

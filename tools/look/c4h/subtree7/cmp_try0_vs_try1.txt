@@ -1,0 +1,50 @@
+[CMP] try0 = C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h7/try0/cc_halo_p.build.json ｜ try1 = C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h7/try1/cc_halo_p.build.json
+[CMP] 生成物のファイル（glb + 面の表 png）: try0 85・try1 97 ｜ sha256 が同じ 84・変わった 1・無くなった 0・足された 12
+       変わった: CRYSTAB.png
+       足された: ISL_NW_MARK_T1.glb, ISL_NW_MARK_T2.glb, ISL_NW_MARK_T3.glb, ISL_SW_MARK_T1.glb, ISL_SW_MARK_T2.glb, ISL_SW_MARK_T3.glb, SUBTREE_NW_T1.glb, SUBTREE_NW_T2.glb, SUBTREE_NW_T3.glb, SUBTREE_SW_T1.glb, SUBTREE_SW_T2.glb, SUBTREE_SW_T3.glb
+[CMP] 類の表: try0 83・try1 95 ｜ 同じ 83・変わった 0・無くなった 0・足された 12
+       足された類 ISL_NW_MARK_T1: {"base": [0.0, 0.0, 0.0], "rough": null, "metal": null, "emis": [0.88, 0.9, 0.94], "ek": 2.2, "collide": false, "walk": false, "nanite": true, "shadow": false, "tag": "CC_KIT_BOARD", "tris": 608, "file": "ISL_NW_MARK_T1.glb", "uvs": 0, "subtree_tier": 1, "subtree_isle": "NW"}
+       足された類 ISL_NW_MARK_T2: {"base": [0.0, 0.0, 0.0], "rough": null, "metal": null, "emis": [0.88, 0.9, 0.94], "ek": 2.2, "collide": false, "walk": false, "nanite": true, "shadow": false, "tag": "CC_KIT_BOARD", "tris": 608, "file": "ISL_NW_MARK_T2.glb", "uvs": 0, "subtree_tier": 2, "subtree_isle": "NW"}
+       足された類 ISL_NW_MARK_T3: {"base": [0.0, 0.0, 0.0], "rough": null, "metal": null, "emis": [0.88, 0.9, 0.94], "ek": 2.2, "collide": false, "walk": false, "nanite": true, "shadow": false, "tag": "CC_KIT_BOARD", "tris": 608, "file": "ISL_NW_MARK_T3.glb", "uvs": 0, "subtree_tier": 3, "subtree_isle": "NW"}
+       足された類 ISL_SW_MARK_T1: {"base": [0.0, 0.0, 0.0], "rough": null, "metal": null, "emis": [0.88, 0.9, 0.94], "ek": 2.2, "collide": false, "walk": false, "nanite": true, "shadow": false, "tag": "CC_KIT_BOARD", "tris": 608, "file": "ISL_SW_MARK_T1.glb", "uvs": 0, "subtree_tier": 1, "subtree_isle": "SW"}
+       足された類 ISL_SW_MARK_T2: {"base": [0.0, 0.0, 0.0], "rough": null, "metal": null, "emis": [0.88, 0.9, 0.94], "ek": 2.2, "collide": false, "walk": false, "nanite": true, "shadow": false, "tag": "CC_KIT_BOARD", "tris": 608, "file": "ISL_SW_MARK_T2.glb", "uvs": 0, "subtree_tier": 2, "subtree_isle": "SW"}
+       足された類 ISL_SW_MARK_T3: {"base": [0.0, 0.0, 0.0], "rough": null, "metal": null, "emis": [0.88, 0.9, 0.94], "ek": 2.2, "collide": false, "walk": false, "nanite": true, "shadow": false, "tag": "CC_KIT_BOARD", "tris": 608, "file": "ISL_SW_MARK_T3.glb", "uvs": 0, "subtree_tier": 3, "subtree_isle": "SW"}
+       足された類 SUBTREE_NW_T1: {"base": [0.08, 0.08, 0.09], "rough": 0.2, "metal": 0.0, "emis": [0.88, 0.9, 0.94], "ek": 1.2, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_CORE", "tris": 1220, "file": "SUBTREE_NW_T1.glb", "uvs": 3660, "crystal2_of": "SUBTREE", "crystal2_cid": 5, "render": true, "subtree_tier": 1, "subtree_isle": "NW"}
+       足された類 SUBTREE_NW_T2: {"base": [0.08, 0.08, 0.09], "rough": 0.2, "metal": 0.0, "emis": [0.88, 0.9, 0.94], "ek": 1.2, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_CORE", "tris": 1220, "file": "SUBTREE_NW_T2.glb", "uvs": 3660, "crystal2_of": "SUBTREE", "crystal2_cid": 5, "render": true, "subtree_tier": 2, "subtree_isle": "NW"}
+       足された類 SUBTREE_NW_T3: {"base": [0.08, 0.08, 0.09], "rough": 0.2, "metal": 0.0, "emis": [0.88, 0.9, 0.94], "ek": 1.2, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_CORE", "tris": 1220, "file": "SUBTREE_NW_T3.glb", "uvs": 3660, "crystal2_of": "SUBTREE", "crystal2_cid": 5, "render": true, "subtree_tier": 3, "subtree_isle": "NW"}
+       足された類 SUBTREE_SW_T1: {"base": [0.08, 0.08, 0.09], "rough": 0.2, "metal": 0.0, "emis": [0.88, 0.9, 0.94], "ek": 1.2, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_CORE", "tris": 1220, "file": "SUBTREE_SW_T1.glb", "uvs": 3660, "crystal2_of": "SUBTREE", "crystal2_cid": 5, "render": true, "subtree_tier": 1, "subtree_isle": "SW"}
+       足された類 SUBTREE_SW_T2: {"base": [0.08, 0.08, 0.09], "rough": 0.2, "metal": 0.0, "emis": [0.88, 0.9, 0.94], "ek": 1.2, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_CORE", "tris": 1220, "file": "SUBTREE_SW_T2.glb", "uvs": 3660, "crystal2_of": "SUBTREE", "crystal2_cid": 5, "render": true, "subtree_tier": 2, "subtree_isle": "SW"}
+       足された類 SUBTREE_SW_T3: {"base": [0.08, 0.08, 0.09], "rough": 0.2, "metal": 0.0, "emis": [0.88, 0.9, 0.94], "ek": 1.2, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_CORE", "tris": 1220, "file": "SUBTREE_SW_T3.glb", "uvs": 3660, "crystal2_of": "SUBTREE", "crystal2_cid": 5, "render": true, "subtree_tier": 3, "subtree_isle": "SW"}
+[CMP] 資産のインスタンス: try0 2132・try1 2132（差 +0）
+       beam            48 →    48
+       cover           20 →    20
+       debris          12 →    12
+       giant            2 →     2
+       halo_pier       16 →    16
+       pylon           16 →    16
+       rail           104 →   104
+       rim_gate         2 →     2
+       rim_rock       150 →   150
+       ruin             8 →     8
+       s2_cover        28 →    28
+       s2_drum          8 →     8
+       s2_halo         32 →    32
+       s2_parapet      48 →    48
+       s2_rock         70 →    70
+       s2_waist      1168 →  1168
+       s3_cover        49 →    49
+       s3_mesa         20 →    20
+       s4_cpier       173 →   173
+       s4_mesa         20 →    20
+       s5_stone        24 →    24
+       s5_tower        12 →    12
+       s6_corbel        2 →     2
+       s6_fit          12 →    12
+       s6_leaf         80 →    80
+       s6_support       8 →     8
+[CMP] 前のインスタンス 2132 個のうち、後にそのまま在る物 2132 個（✅ 全部）・後の列の先頭 2132 個が前の列と同じ順で一致 = ✅
+[CMP] 資産の三角形（インスタンス × 元の三角形）: try0 13,592,379・try1 13,592,379（差 +0）
+[CMP] default_mask: 2143252727 → 2143252727
+[CMP] ほかの鍵（24 個）で違う物: crystal2, subtree
+       crystal2: 6909 文字 → 17178 文字
+       subtree: 4 文字 → 2111 文字

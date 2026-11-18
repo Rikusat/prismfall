@@ -88,6 +88,7 @@ def digest(design_path, layout_path=None):
              os.path.join(KIT, "cc_beams.py"),     # 🔴 C-2N-F: 梁の並べ方の規則も入力
              os.path.join(KIT, "crystal_gen.py"),  # 🔴 C-2N-G: 結晶の生成器も入力（C-2N-C から抜けていた = 変えても建て直されなかった穴・docs/52 §3 ①）
              os.path.join(KIT, "crystal_gen2.py"),  # 🔴 L-B 段 1: 結晶 v2 の形と面の表も入力
+             os.path.join(KIT, "crystal_tree.py"),  # 🔴 C-4H 段 7: サブ拠点の結晶の樹の形も入力（変えたら必ず建て直す）
              os.path.join(KIT, "cc_stage2.py"), os.path.join(KIT, "cc_face_fit.py"),  # 🔴 L-B 段 2: 資産の置き方と物差しも入力
              os.path.join(KIT, "cc_stage5.py"),  # 🔴 C-4H 段 4: 可動橋の部品の置き方も入力（変えたら必ず建て直す）
              os.path.join(KIT, "cc_stage6.py")]  # 🔴 C-4H 段 6: 受け・葉・金具の部品の置き方も入力
@@ -886,6 +887,31 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
                                  "crystal2_cid": int(v2_.get("cid", 0)), "render": True})
             if src2 in classes and v2_.get("cid", 0) >= 2:
                 classes[src2]["crystal2_src"] = True      # 標の元の類 = 結晶 v2 を出す間は見えを隠す（当たりは残る）
+    # 🔴 C-4H 段 7: サブ拠点の結晶の樹（SUBTREE_<中州>_T<段>）= 結晶 v2 の材（色の番号 5 = コアの状態の色の作り）・見えだけ（当たり無し）・影を落とす・
+    #    群れ = CC_KIT_BOARD（前の光の環と同じ = xgear.CCKitParts のコア 4 / 結晶 1 の切り分けの計測〔lc0 の perf〕に混ぜない。樹の出し入れは xgear.CCSubTree）/
+    #    襟（ISL_<中州>_MARK_T<段>）= 前の光の環（ISL_<中州>_MARK）と同じ材の値・見えだけ・影なし。どちらも subtree_tier = 段（18 が CCK_SUBTREE_<段> を焼く）。
+    #    前の光の環は類の表を変えない（18 が subtree.tier0 を読んで CCK_SUBTREE_0 を焼く = 樹を出さないときだけ出す）
+    subtree_js = None
+    st_ = crys2.get("subtree") or {}
+    if st_.get("classes"):
+        m_core = mats.get("CORE", {})
+        for c_, v_ in st_["classes"].items():
+            if c_ not in classes:
+                continue
+            if c_.startswith("SUBTREE_"):
+                classes[c_].update({"base": m_core.get("base"), "rough": m_core.get("rough"), "metal": m_core.get("metal"), "emis": m_core.get("emis"), "ek": m_core.get("ek"),
+                                    "collide": False, "walk": False, "nanite": False, "shadow": True, "tag": "CC_KIT_BOARD",
+                                    "crystal2_of": "SUBTREE", "crystal2_cid": int(st_.get("cid", 5)), "render": True, "subtree_tier": int(v_["tier"]), "subtree_isle": v_["isle"]})
+            else:
+                old_ = classes.get("ISL_%s_MARK" % v_["isle"]) or {}
+                classes[c_].update({k_: old_.get(k_) for k_ in ("base", "rough", "metal", "emis", "ek", "tag")})
+                classes[c_].update({"collide": False, "walk": False, "shadow": False, "subtree_tier": int(v_["tier"]), "subtree_isle": v_["isle"]})
+        subtree_js = {k_: st_.get(k_) for k_ in ("tiers", "default", "clear_m", "cid", "seed", "phase_deg", "isles", "tier0", "rows", "mirror_dev_m")}
+        subtree_js["classes"] = {c_: {k_: v_.get(k_) for k_ in ("isle", "tier", "H", "crystals", "tris", "apex_z", "crown_r", "band", "z_top") if k_ in v_}
+                                 for c_, v_ in st_["classes"].items()}
+        print("[CC-KIT] 🔴 C-4H 段 7: サブ拠点の結晶の樹 %d 類・襟 %d 類（段 %s・既定の推し T%d）・前の光の環 %s = CCK_SUBTREE_0" % (
+            sum(1 for c_ in st_["classes"] if c_.startswith("SUBTREE_")), sum(1 for c_ in st_["classes"] if not c_.startswith("SUBTREE_")),
+            "/".join("T%s %sm" % kv for kv in sorted(st_["tiers"].items())), int(st_.get("default", 0)), ",".join(st_.get("tier0") or [])))
     if ridge1f and "RIDGE1F" in classes and "RIDGE1" in classes:
         classes["RIDGE1F"].update({k_: classes["RIDGE1"][k_] for k_ in ("base", "rough", "metal", "emis", "ek", "collide", "walk", "nanite", "shadow", "tag")})
         classes["RIDGE1F"]["ridge_far_of"] = "RIDGE1"
@@ -1052,6 +1078,8 @@ def build(B, name, design_path, layout_path, gen_dir, out_json, dg):
           "lb2": dict(s2["lb2"], lines=s2["lines"], counts={k_: sum(1 for i in s2["instances"] if i["kind"] == k_) for k_ in S2.KINDS}),
           # 🔴 L-B 段 1: 結晶 v2（類・面の表・根の灯の候補・検査の行）
           "crystal2": crys2,
+          # 🔴 C-4H 段 7: サブ拠点の結晶の樹（段・帯・鏡映・類）= 記録（18 が tier0 を読む・C++ は類のタグを読む）
+          "subtree": subtree_js,
           # 🔴 C-4H 段 4: 可動橋の部品（行・数・残りの写し）= 記録（読む者 = 報告と前後の比べ）
           "tb5": ({"lines": s5res["lines"], "report": s5res["report"], "rest": s5rest, "shelf": S5.TB_SHELF} if s5res else None),
           # 🔴 C-4H 段 6: 受け・葉・金具の部品（行・数・残りの写し・棚）= 記録（読む者 = 報告と前後の比べ）

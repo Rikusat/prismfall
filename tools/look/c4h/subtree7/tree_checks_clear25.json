@@ -1,0 +1,266 @@
+{
+ "core": {
+  "apex": 33.942474365234375,
+  "top": 1175.4400000000003,
+  "side": 1814.2
+ },
+ "tiers": {
+  "1": {
+   "apex": 14.004605293273926,
+   "top": 41.25,
+   "side": 56.33000000000001,
+   "crown_r": 7.831985981911782,
+   "ok": [
+    true,
+    true,
+    true
+   ]
+  },
+  "2": {
+   "apex": 19.882577896118164,
+   "top": 81.5,
+   "side": 112.18,
+   "crown_r": 11.446754664938366,
+   "ok": [
+    true,
+    true,
+    true
+   ]
+  },
+  "3": {
+   "apex": 28.699535369873047,
+   "top": 164.08000000000004,
+   "side": 228.04000000000002,
+   "crown_r": 16.86890768947825,
+   "ok": [
+    false,
+    true,
+    true
+   ]
+  }
+ },
+ "cam": {
+  "1": {
+   "2.0": {
+    "in": 0,
+    "near": 0,
+    "n": 11520,
+    "over_ped": 0,
+    "in_out": 0,
+    "in_blk": 0,
+    "arm_short": 936,
+    "arm_min": 1.5,
+    "h_in": null,
+    "in_dr_max": null
+   },
+   "-8.0": {
+    "in": 154,
+    "near": 128,
+    "n": 11520,
+    "over_ped": 816,
+    "in_out": 0,
+    "in_blk": 0,
+    "arm_short": 920,
+    "arm_min": 1.5,
+    "h_in": [
+     1.9,
+     1.9
+    ],
+    "in_dr_max": 2.7
+   },
+   "-20.0": {
+    "in": 84,
+    "near": 95,
+    "n": 11520,
+    "over_ped": 744,
+    "in_out": 1,
+    "in_blk": 7,
+    "arm_short": 672,
+    "arm_min": 1.57,
+    "h_in": [
+     2.87,
+     2.87
+    ],
+    "in_dr_max": 3.0
+   },
+   "-30.0": {
+    "in": 51,
+    "near": 96,
+    "n": 11520,
+    "over_ped": 672,
+    "in_out": 13,
+    "in_blk": 31,
+    "arm_short": 232,
+    "arm_min": 1.72,
+    "h_in": [
+     3.63,
+     3.63
+    ],
+    "in_dr_max": 3.0
+   },
+   "-45.0": {
+    "in": 29,
+    "near": 68,
+    "n": 11520,
+    "over_ped": 456,
+    "in_out": 0,
+    "in_blk": 29,
+    "arm_short": 0,
+    "arm_min": 4.8,
+    "h_in": [
+     4.62,
+     4.62
+    ],
+    "in_dr_max": 1.2
+   }
+  },
+  "2": {
+   "2.0": {
+    "in": 0,
+    "near": 0,
+    "n": 11520,
+    "over_ped": 0,
+    "in_out": 0,
+    "in_blk": 0,
+    "arm_short": 936,
+    "arm_min": 1.5,
+    "h_in": null,
+    "in_dr_max": null
+   },
+   "-8.0": {
+    "in": 272,
+    "near": 131,
+    "n": 11520,
+    "over_ped": 816,
+    "in_out": 0,
+    "in_blk": 0,
+    "arm_short": 920,
+    "arm_min": 1.5,
+    "h_in": [
+     1.9,
+     1.9
+    ],
+    "in_dr_max": 2.7
+   },
+   "-20.0": {
+    "in": 193,
+    "near": 131,
+    "n": 11520,
+    "over_ped": 744,
+    "in_out": 10,
+    "in_blk": 27,
+    "arm_short": 672,
+    "arm_min": 1.57,
+    "h_in": [
+     2.87,
+     2.87
+    ],
+    "in_dr_max": 3.0
+   },
+   "-30.0": {
+    "in": 148,
+    "near": 109,
+    "n": 11520,
+    "over_ped": 672,
+    "in_out": 46,
+    "in_blk": 115,
+    "arm_short": 232,
+    "arm_min": 1.72,
+    "h_in": [
+     3.63,
+     3.63
+    ],
+    "in_dr_max": 3.0
+   },
+   "-45.0": {
+    "in": 85,
+    "near": 96,
+    "n": 11520,
+    "over_ped": 456,
+    "in_out": 71,
+    "in_blk": 85,
+    "arm_short": 0,
+    "arm_min": 4.8,
+    "h_in": [
+     4.62,
+     4.62
+    ],
+    "in_dr_max": 3.0
+   }
+  },
+  "3": {
+   "2.0": {
+    "in": 0,
+    "near": 0,
+    "n": 11520,
+    "over_ped": 0,
+    "in_out": 0,
+    "in_blk": 0,
+    "arm_short": 936,
+    "arm_min": 1.5,
+    "h_in": null,
+    "in_dr_max": null
+   },
+   "-8.0": {
+    "in": 426,
+    "near": 124,
+    "n": 11520,
+    "over_ped": 816,
+    "in_out": 0,
+    "in_blk": 0,
+    "arm_short": 920,
+    "arm_min": 1.5,
+    "h_in": [
+     1.9,
+     1.9
+    ],
+    "in_dr_max": 2.7
+   },
+   "-20.0": {
+    "in": 419,
+    "near": 126,
+    "n": 11520,
+    "over_ped": 744,
+    "in_out": 2,
+    "in_blk": 27,
+    "arm_short": 672,
+    "arm_min": 1.57,
+    "h_in": [
+     2.87,
+     2.87
+    ],
+    "in_dr_max": 2.7
+   },
+   "-30.0": {
+    "in": 340,
+    "near": 138,
+    "n": 11520,
+    "over_ped": 672,
+    "in_out": 26,
+    "in_blk": 234,
+    "arm_short": 232,
+    "arm_min": 1.72,
+    "h_in": [
+     3.63,
+     3.63
+    ],
+    "in_dr_max": 2.7
+   },
+   "-45.0": {
+    "in": 236,
+    "near": 102,
+    "n": 11520,
+    "over_ped": 456,
+    "in_out": 95,
+    "in_blk": 236,
+    "arm_short": 0,
+    "arm_min": 4.8,
+    "h_in": [
+     4.62,
+     4.62
+    ],
+    "in_dr_max": 2.4
+   }
+  }
+ }
+}
