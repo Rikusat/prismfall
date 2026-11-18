@@ -8,9 +8,9 @@
 
 > 🔴 **現在地（2026-11-19 / C-4H 段 8 = Ric の AC 群の判定の反映〔樹 28 m・カメラだけの柱・体の状態の色・主色の数え方・基準の登録し直し〕+ 5 つ目のロール「ジャマー」と新しい機体 3 体 = 「3 体に乗れて、樹の見えの基準を登録したところ」で止まっている・Ric の AD 群の判定待ち）**
 > **やった事**: ① 樹 28 m（T3）= 統制ラン +0.03 / +0.04 ms（線の内・自機は東の外環 = 遠い所）② カメラだけの柱（`xgear.CCCamPillar`・Camera のチャンネルだけ Block・証人 `[CC-CAMPILLAR]`）③ 体の状態の色 = 既定 ④ 主色 = 自機の窓を除く（`xgear_cc_freeze.py`・陰性対照 `--neg-main`）⑤ ロール 5 つ（JAMMER = 表の末尾・仮の値 1.0）⑥ 機体: 前の DEFENDER_01 → JAMMER_01・DEFENDER_NEW → DEFENDER_01・SUPPORT_01（水平に起こした = Ric の答え・`PITCH_FIX` +33°）⑦ 大きさ = 画面の幅をオペレーターにそろえた（推し・0.98 / 0.905 / 1.054）⑧ CLAUDE.md §8 に「選択画面で止まらない決まり」（Ric 2026-11-19）。正典 = docs/83 §12.6・docs/84 §12。
-> **数**: カメラの柱 = Camera 2 / 2 止まる・弾と機体は素通り・切ると素通り / 主色 0.529（窓なし 0.502）/ 大きさ（ra・rb）= 幅 ±1%・ディフェンダーは高さ 2.3 倍・面積 3.4〜3.6 倍 / 🔴 チーム色 = 新しいディフェンダーは赤の灯でも体の 92〜98% が青（C-344）。
+> **数**: カメラの柱 = Camera 2 / 2 止まる・弾と機体は素通り・切ると素通り / 主色 0.529（窓なし 0.502）/ 大きさ = 幅（ra・rb）±1%・ディフェンダーは高さ（rb・rc）2.3 倍・面積 3.6 倍 / 🔴 チーム色 = 新しいディフェンダーは赤の灯でも体の 92〜98% が青（C-344）。
 > **ゲート**: 盤面 B 全段 × 1（build 57 = 新しい機体・5 ロール・樹 28 m・カメラの柱）= 11 / 11 ✅（8 機・坂の周回 14 本〔中州の周回を含む・背の高いディフェンダーの bot も〕を 2 回で全部 stall 0・コアの内部 10 / 10 本・落とし口 45 / 45・最小 91.0 fps）・盤面 A 全段 × 1（build 57）= 14 / 14 ✅（役割ごとの最高速 10 本・ブースト 20 / 20 行 = 5 ロール・最小 139.0 fps）（data/gate_runs_cck.txt・data/gate_runs_cc.txt の run1）。画素の基準 = build 57 の見えで登録した（照合 ✅・陰性対照 ❌）。
-> **推しで進めた物**: 大きさ（戻す = `RoleHullK` 1.00 / `xgear.CCRoleHullK`）・ジャマーの仮の値・基準の登録（框 vd に新しいサポートの bot ≒ 60 画素・戻す = scratch c4h7/baseline_registered_b49）。**Ric に決めてもらう物**: RUNBOOK AD 群の 2 つ（チームの見分け C-344・背の高いディフェンダー C-346）。報告 = `REPORT_C4H_8.txt`。
+> **推しで進めた物**: 大きさ（戻す = `RoleHullK` 1.00 / `xgear.CCRoleHullK`）・ジャマーの仮の値・基準の登録（新しい機体の bot が框 vd に写る = 黄緑 60 画素・差の全体 0.11%・戻す = C:\UE\XGear5\Saved\Screenshots\XGearCCBaseline_before_c4h8）・主色の窓を框ごとの和にも・サポートの起こす角 33°（残り +2.5°）・cc_face_fit.py の頭書きの 1 行は次に kit を変える版で直す。**Ric に決めてもらう物**: RUNBOOK AD 群の 2 つ（チームの見分け C-344・背の高いディフェンダー C-346）。🔴 いちばん高いカメラ = 新しい DEFENDER 5.14 m（帯 5.3 m との余裕 0.16 m = C-347）。報告 = `REPORT_C4H_8.txt`。
 > **判定の後**: 決まった物を入れる → 見えが変われば基準を登録し直す → 盤面 B 全段 × 1。ジャマーのスキル = C-4。🔴 **ネットワーク（docs/85 → docs/86）は Ric が始めると言うまで止まる**。
 > **道具**: 大きさ = `bash tools/look/c4h/c4h8/run_ride8.sh <dir> sweep|table` → `tools/look/c4h/c4h5/ride_size.py`（🔴 框のリグは B の状態ごとに A を掛け直す = 状態ごとにロールを書く）/ チーム色 = `run_color_row.sh` → `color_row_measure.py` / カメラの柱 = `tools/look/c4h/c4h7/run_pillar.sh` / 機体 = `tools/look/c4h/apply_gears8.py`（--check / --revert / --verify-ue）・`tools/cc_gear_intake.py`（`FRONT_BY_EYE`・`PITCH_FIX`）。
 > 🔴 **罠**: `gears/` のファイル名が登録簿 = 置いた glb は次の content で取り込まれる（向きを決める前に回さない）/ 鍵を使い回すと UE に前の網が残る（02 は在れば取り込まない）/ conform の extras を全機に書くと sha が変わる / 色の帯の赤はマゼンタ（機体の発光）を含めない。
@@ -263,6 +263,7 @@
 > 　③ 既定案 A = 平坦・並行 3 レーン・東西 445 × 南北 231m・拠点–コア 190m（全ロールが入る帯は 182〜201m）。別案 B = 環 + 放射・高低差 8m。乗り味は舵（止まると曲がれない）を推す。チーム色は青 対 赤 + 灯の数（青と世界の紫は最小 ΔE 9）。
 > 　④ 発注 8 種（炉座・遮蔽 2・標 3・結晶 2）。RELIC_01 はコアの芯に 1 体。⑤ Ric の裁定 12 件（REPORT_C1 §5）。
 > **C-1 の前置きの裁定（Ric 2026-11-05・依頼と同時）**: 走る面に roughness の床は掛けない・量 0.35 で確定（C-94 は閉じた）/ PE 凍結の画素側は「世界を止めた框」へ・次にコードを触る版で（C-102）/ 無人ランのマウス（C-106）は次にコードを触る版の §0 で直す / ブーストの移し先キーは裁定待ち（C-105）。
+> （🔴 C-4H 段 8（2026-11-19）: 前の DEFENDER_01 は JAMMER_01 へ改名（ジャマーの機体・向きは前のまま）・新しい DEFENDER_01（元 DEFENDER_NEW）と SUPPORT_01 を受け入れた = docs/84 §12）
 > **CC の機体 2 機（Ric 配置・git 追跡外）**: `assets/ai_models/core_conquest/gears/ASSAULT_01.glb`（14,305 tris・機首 +Z）/ `DEFENDER_01.glb`（13,215・機首 +X）。🔴 前方軸が 2 機で違う・原点は箱の中心（接地していない）・`data/binary_ledger.json` に無い（C-111）。
 > 計算の道具（リポジトリの外）: `%LOCALAPPDATA%\Temp\claude\dc90ace8c32ba409\ca162782-7bfe-49a5-9836-155c150142c8\scratchpad\`（`cc_map.py`・`cc_map2.py` = 盤面 / `team_color.py` / `glb_measure.py`・`glb_sym.py` / `C1_notes.md`・`C1_notes2.md` = census の控え）。
 > 次の着手点 = **① Ric の裁定（REPORT_C1 §5。上から: 実装の構え / 機動 % をそのまま掛けるか / 盤面と乗り味を同じ版で見るか / 既定案 A / チーム色）② C-2 = マップ作成（裁定のあと）**。PRISMFALL 側の持ち越し = C-106・C-102（次にコードを触る版）・v202（dele）。
