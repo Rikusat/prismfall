@@ -8,7 +8,7 @@
      樹なし（off）より L* が 5 以上暗い画素の割合 = 影の面積。段ごとに SW と NW を出し、|SW − NW| ≤ 1.5 %pt = 公平。
      参考に中州の上面全部（r ≤ 26 m）も出す。🔴 太陽は真西（盤面の y 成分 0）= 鏡像のはず = 差が出たら計器か形の非対称を疑う。
   ② 状態が読めるか: 外環の框（isw・inw・fe）で、中州の印と床の線（印の材の画素 = 状態 mark_isl）の画素のうち
-     青の帯（色相 190〜255°）/ 赤の帯（330° 以上か 20° 以下）の割合（彩度 ≥ 0.25・明度 ≥ 0.30 の画素だけ数える）。
+     青の帯（色相 190〜255°）/ 赤の帯（290° 以上か 20° 以下 = 🔴 測る前は 330° = M1 の後に直した・RED_LO）の割合（彩度 ≥ 0.25・明度 ≥ 0.30 の画素だけ数える）。
      読める = 画素 ≥ 60 かつ その状態の帯 ≥ 0.50 かつ 逆の帯 ≤ 0.10（中立 = 両方の帯 ≤ 0.20）。fe は画面の左半分 = SW・右半分 = NW。
   ③ コアとの大きさの順: 全体の框（top・fe・v3・p_st_far）で、樹の印の画素（状態 mark_t1/2/3 = 樹 + 襟）÷ コアの印の画素（状態 mark_core = CORE2）。
      決まり = 設計の役が測る前に書いた順の決まり（subtree_report7.md §5）の画素版: top（上から）≤ 0.25・fe（東から）≤ 0.35。v3・p_st_far は参考（決まりなし）。
@@ -42,8 +42,27 @@ def rgb(p):
 
 
 def mark_mask(a):
-    """印の材（光を受けないマゼンタ）= R・B が高く G が低い（la_export.mark_mask と同じ線）"""
+    """印の材（光を受けないマゼンタ）= R・B が高く G が低い（la_export.mark_mask と同じ線）。🔴 後処理が入った枚では漏れる = mark_diff を使う"""
     return (a[..., 0] > 170) & (a[..., 2] > 170) & (a[..., 1] < 90)
+
+
+# 🔴 赤の帯の下の線: 測る前は 330°（状態の色の公称 = 色相 350°）と置いた → M1（build 52）で描かれた赤は 300〜330° に寄っていた
+#    （後処理と紫の環境光でピンク寄り）= 290° へ下げた = 測った後の直し（報告で名指し・青は 190〜255° のまま）
+RED_LO = 290.0
+
+MARK_BASE = {"mark_t1": "t1", "mark_t2": "t2", "mark_t3": "t3", "mark_core": "off", "mark_isl": "s0", "mark_body": "s0"}
+
+
+def mark_diff(D, fr, inv, mk_state, thr=35.0):
+    """🔴 C-4H 段 7: 印 = 同じランの印なしの枚（同じ段・同じ状態）との差で拾う = マゼンタらしさ（(R+B)/2 − G）が thr 以上増え、R・B ≥ 120 の画素。
+       理由: 後処理（トーンマップ・ブルーム）が入った枚では印のマゼンタが (255, 110, 240) のように持ち上がり、G < 90 の線から漏れる（M1 の初回 = 真上の樹 330 画素・コア 0 画素）。"""
+    pm = frame(D, fr, inv.get(mk_state, ""))
+    pb = frame(D, fr, inv.get(MARK_BASE.get(mk_state, ""), ""))
+    if not (pm and pb):
+        return None
+    am, ab = rgb(pm), rgb(pb)
+    mg = lambda a: (a[..., 0] + a[..., 2]) / 2 - a[..., 1]
+    return ((mg(am) - mg(ab)) >= thr) & (am[..., 0] >= 120) & (am[..., 2] >= 120)
 
 
 def lab_L(a):
@@ -140,7 +159,8 @@ def main():
             H, W = ao.shape[:2]
             cam = cam_of(cams[fr])
             cx, cy = ISLE[isle]
-            tree = mark_mask(rgb(pm)) if pm else np.zeros((H, W), bool)
+            tm = mark_diff(D, fr, inv, "mark_" + t)
+            tree = tm if tm is not None else np.zeros((H, W), bool)
             dL = lab_L(ao) - lab_L(at)
             res = {}
             for k, r1 in (("zone", ZONE_R), ("isle", ISLE_R)):
@@ -157,6 +177,28 @@ def main():
                 t, z1, row["SW"]["zone"][1], z2, row["NW"]["zone"][1], z1 - z2, i1, i2, i1 - i2, "✅" if ok else "❌"))
         else:
             P("| %s | 未測定（枚か框が無い）|" % t)
+    # ①b 鏡像の確かめ: 真上の框は SW = 向き 90°・NW = 向き −90°（右 = SW では +x・NW では −x）= NW の枚 ≒ SW の枚の左右反転（太陽は y の成分 0 = 鏡映で変わらない）。
+    #     同じ段どうしの差（L* の平均の絶対差）が小さい = 光も形も鏡像。陽性対照 = 段の違う組（SW t3 対 NW t1）は大きい差が出るはず
+    P("")
+    P("①b 鏡像の確かめ（NW の真上の枚 と SW の真上の枚の左右反転・中州の上面 r ≤ 26 m・L* の平均の絶対差）")
+    for t, t2_ in [(x, x) for x in ["off"] + tiers] + [("t3", "t1")]:
+        p1, p2 = frame(D, "tsw", inv.get(t, "")), frame(D, "tnw", inv.get(t2_, ""))
+        if not (p1 and p2 and "tsw" in cams):
+            continue
+        a1, a2 = lab_L(rgb(p1)), lab_L(rgb(p2))[:, ::-1]
+        H, W = a1.shape
+        m = disc_mask(cam_of(cams["tsw"]), ISLE["SW"][0], ISLE["SW"][1], 0.0, ISLE_R, W, H)
+        d = np.abs(a1 - a2)[m]
+        P("  SW %s 対 NW %s（反転）: 平均 %.2f・p99 %.1f %s" % (t, t2_, float(d.mean()), float(np.percentile(d, 99)), "（陽性対照 = 大きいはず）" if t != t2_ else ""))
+    # 陰性対照（印の差の道具）: 印の無い 2 枚（off2 を「印」とみなして off と比べる）= 0 画素のはず
+    if "off2" in inv:
+        for fr in ("tsw", "top", "fe", "isw"):
+            p1, p2 = frame(D, fr, inv["off"]), frame(D, fr, inv["off2"])
+            if p1 and p2:
+                a1, a2 = rgb(p1), rgb(p2)
+                mg = lambda a: (a[..., 0] + a[..., 2]) / 2 - a[..., 1]
+                n0 = int((((mg(a2) - mg(a1)) >= 35.0) & (a2[..., 0] >= 120) & (a2[..., 2] >= 120)).sum())
+                P("陰性対照（印の差の道具・印の無い 2 枚）%s: %d 画素（0 のはず）" % (fr, n0))
     # 陰性対照: 樹なしの取り直し（A2 が既定 = 樹あり なので、off2 があればそれ）
     if "off2" in inv:
         for isle, fr in (("SW", "tsw"), ("NW", "tnw")):
@@ -173,11 +215,10 @@ def main():
     P("| 框 | 中州 | 印 | 画素 | 中立 | 青の見本 | 赤の見本 | 見本 3 | 見本 3・体に配らない（参考 = D-5）| 判定 |")
     for fr in ("isw", "inw", "fe"):
         for mk_label, mk_state in (("襟と床の線", "mark_isl"), ("樹の体", "mark_body")):
-            pm = frame(D, fr, inv.get(mk_state, ""))
-            if not pm:
+            mk = mark_diff(D, fr, inv, mk_state)
+            if mk is None:
                 P("| %s | — | %s | 未測定 |" % (fr, mk_label))
                 continue
-            mk = mark_mask(rgb(pm))
             H, W = mk.shape
             halves = {"SW": np.s_[:, : W // 2], "NW": np.s_[:, W // 2:]} if fr == "fe" else {("SW" if fr == "isw" else "NW"): np.s_[:, :]}
             for isle, sl in halves.items():
@@ -196,7 +237,7 @@ def main():
                     ok_px = m & (s >= 0.25) & (v >= 0.30)
                     tot = max(1, n)
                     fb = float((ok_px & (h >= 190) & (h <= 255)).sum() / tot)
-                    fr_ = float((ok_px & ((h >= 330) | (h <= 20))).sum() / tot)
+                    fr_ = float((ok_px & ((h >= RED_LO) | (h <= 20))).sum() / tot)
                     cells.append("%.2f / %.2f" % (fb, fr_))
                     if not judge:
                         continue
@@ -214,18 +255,18 @@ def main():
     P("## ③ コアとの大きさの順（全体の框の印の画素 = 樹 ÷ コア・決まり = top ≤ 0.25・fe ≤ 0.35・ほかは参考）")
     P("| 框 | コアの画素 | " + " | ".join("%s 樹の画素（比）" % t for t in tiers) + " | 判定 |")
     for fr in ("top", "fe", "v3", "p_st_far"):
-        pc = frame(D, fr, inv.get("mark_core", ""))
-        if not pc:
+        mc = mark_diff(D, fr, inv, "mark_core")
+        if mc is None:
             P("| %s | 未測定 |" % fr)
             continue
-        nc = int(mark_mask(rgb(pc)).sum())
+        nc = int(mc.sum())
         cells, ok = [], nc > 0
         for t in tiers:
-            pm = frame(D, fr, inv.get("mark_" + t, ""))
-            if not pm:
+            mt = mark_diff(D, fr, inv, "mark_" + t)
+            if mt is None:
                 cells.append("未測定")
                 continue
-            nt = int(mark_mask(rgb(pm)).sum())
+            nt = int(mt.sum())
             k = nt / max(1, nc)
             if fr in LIM:
                 ok &= k <= LIM[fr]

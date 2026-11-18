@@ -1,0 +1,11 @@
+     34 [CC-ISLESTATE] xgear.CCIsleState 0（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 0・赤 0 ｜ 樹の体（xgear.CCIsleBody 1）: 青 0・赤 0・中立 6 類
+     32 [CC-ISLESTATE] xgear.CCIsleState 0（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 0・赤 0 ｜ 樹の体（xgear.CCIsleBody 1）: 青 0・赤 0・中立 4 類
+     24 [CC-SUBTREE] サブ拠点の結晶の樹 xgear.CCSubTree 0（実効の段 0・既定 2）｜ 樹を出さないときの物 2/2・段 1 0/4・段 2 0/4・段 3 0/4（出している/在る）
+     17 [CC-SUBTREE] サブ拠点の結晶の樹 xgear.CCSubTree -1（実効の段 2・既定 2）｜ 樹を出さないときの物 0/2・段 1 0/4・段 2 4/4・段 3 0/4（出している/在る）
+     16 [CC-SUBTREE] サブ拠点の結晶の樹 xgear.CCSubTree 3（実効の段 3・既定 2）｜ 樹を出さないときの物 0/2・段 1 0/4・段 2 0/4・段 3 4/4（出している/在る）
+     16 [CC-SUBTREE] サブ拠点の結晶の樹 xgear.CCSubTree 2（実効の段 2・既定 2）｜ 樹を出さないときの物 0/2・段 1 0/4・段 2 4/4・段 3 0/4（出している/在る）
+     16 [CC-SUBTREE] サブ拠点の結晶の樹 xgear.CCSubTree 1（実効の段 1・既定 2）｜ 樹を出さないときの物 0/2・段 1 4/4・段 2 0/4・段 3 0/4（出している/在る）
+      8 [CC-ISLESTATE] xgear.CCIsleState 3（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 5・赤 5 ｜ 樹の体（xgear.CCIsleBody 1）: 青 3・赤 3・中立 0 類
+      8 [CC-ISLESTATE] xgear.CCIsleState 3（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 5・赤 5 ｜ 樹の体（xgear.CCIsleBody 0）: 青 0・赤 0・中立 6 類
+      8 [CC-ISLESTATE] xgear.CCIsleState 2（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 0・赤 10 ｜ 樹の体（xgear.CCIsleBody 1）: 青 0・赤 6・中立 0 類
+      8 [CC-ISLESTATE] xgear.CCIsleState 1（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 10・赤 0 ｜ 樹の体（xgear.CCIsleBody 1）: 青 6・赤 0・中立 0 類
