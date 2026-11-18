@@ -239,6 +239,7 @@ private:
 	FVector2D KeyPos0 = FVector2D::ZeroVector;
 	float HatchCamLogT = 0.f, HatchFallT0 = -1.f, HatchLandT0 = -1.f;
 	int32 HatchShotMask = 0;
+	int32 HatchBad0 = 0, HatchRet0 = 0, HatchFirstHatch = -1;   // 🔴 C-4H 段 6: 試しの始めの 🔴 の降下の数・戻った数 / 最初の着地の落とし口
 	// ---- エイムのリグ（段 14）----
 	void TickAimRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn& S0);
 	int32 AimStep = 0, AimOk = 0, AimNg = 0;

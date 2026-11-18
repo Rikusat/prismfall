@@ -731,6 +731,44 @@ def _fall_pairs(lines, inflight_sec=8.0, cut_sec=4.0, cut=None):
     return hung, orphan, inflight
 
 
+# 🔴 C-4H 段 6（Ric 2026-11-18「落とし口の新しい振る舞い 2 つは受け入れる」）: 内部の段差（遮蔽の上・結晶の輪の根元）への着地 = ⚪ 保留。
+#   同じ機体の「内部の床へ戻った」/「置き直しで保留が切れた」で閉じる。「🔴 内部の床へ戻らない」= 閉じ込め。閉じないままランの終わりの 8 秒より前 = 数え違い
+_PEND_LAND = re.compile(r'\[CC-FALL\] 着地 (\S+) .*⚪')
+_PEND_END = re.compile(r'\[CC-FALL\] (内部の床へ戻った|置き直しで保留が切れた|🔴 内部の床へ戻らない) (\S+)')
+
+
+def _fall_pend(lines, inflight_sec=8.0):
+    open_, n_land, n_ret, n_cut, n_no, left, inflight = {}, 0, 0, 0, 0, [], []
+    ts_all = []
+    for l in lines:
+        t = _fall_ts(l)
+        if t is not None:
+            ts_all.append(t)
+        m = _PEND_LAND.search(l)
+        if m:
+            n_land += 1
+            if m.group(1) not in open_:
+                open_[m.group(1)] = t
+            continue
+        m = _PEND_END.search(l)
+        if m:
+            kind, who = m.group(1), m.group(2)
+            if kind == '内部の床へ戻った':
+                n_ret += 1
+            elif kind == '置き直しで保留が切れた':
+                n_cut += 1
+            else:
+                n_no += 1
+            open_.pop(who, None)
+    end_t = max(ts_all) if ts_all else None
+    for who, t in open_.items():
+        if end_t is not None and t is not None and end_t - t > inflight_sec:
+            left.append((who, t))
+        else:
+            inflight.append((who, t))
+    return n_land, n_ret, n_cut, n_no, left, inflight
+
+
 def v_cc_fall(lines, need_drop):
     # 🔴 C-4H 段 3: どの段の降下も「落とし口から・内部の床へ・着地の後に動ける」（[CC-FALL] = 機体が降下ごとに出す行の全部）
     starts = [l for l in lines if '[CC-FALL] 落ち始め' in l]
@@ -747,12 +785,16 @@ def v_cc_fall(lines, need_drop):
 
     def _who(evs):
         return ' / '.join('%s %s' % (w, (__import__('datetime').datetime.fromtimestamp(t).strftime('%H:%M:%S') + ' UTC' if t else '?')) for w, t in evs[:3])
-    ok = not outside and not badl and not stuck and not hung and not orphan and (need_drop or not starts)
+    p_land, p_ret, p_cut, p_no, p_left, p_inflight = _fall_pend(lines)   # 🔴 段 6: 内部の段差への着地（⚪ 保留）を対にする
+    ok = not outside and not badl and not stuck and not hung and not orphan and (need_drop or not starts) and not p_no and not p_left
     return ok, '落ち始め %d 回（落とし口の外 %d）・着地 %d 回（内部の床の外 %d）・着地の 1 秒後に動けない %d・縁へ戻った %d ｜ 着地しない落ち始め %d・落ち始めの無い着地 %d%s%s%s%s' % (
         len(starts), len(outside), len(lands), len(badl), len(stuck), len(lips), len(hung), len(orphan),
         (('・落ちている途中でランが終わった %d' % len(inflight)) if inflight else '') + (('・段の境で切れた %d（落ち始めから 4 秒以内に次の段が置き直した: %s）' % (len(cut), _who(cut))) if cut else ''),
         (' ｜ 🔴 着地しない: ' + _who(hung)) if hung else '', (' ｜ 🔴 落ち始めの無い着地: ' + _who(orphan)) if orphan else '',
-        '' if need_drop else '（盤面 A = 落とし口が無い = 降下 0 が条件）')
+        '' if need_drop else '（盤面 A = 落とし口が無い = 降下 0 が条件）') + (
+        ' ｜ 内部の段差に着地 %d（内部の床へ戻った %d・置き直しで切れた %d・🔴 戻らない %d・閉じない %d%s）' % (
+            p_land, p_ret, p_cut, p_no, len(p_left), ('・ランの終わりで保留 %d' % len(p_inflight)) if p_inflight else '')
+        + ((' ｜ 🔴 閉じない保留: ' + _who(p_left)) if p_left else ''))
 
 
 # 🔴 C-2N-B: 設計の道具で建てた新盤面（XGear_CCK_*）の表（--mode cck）。CC と同じ別の分母に、新盤面の行を足す（Ric「CC ゲートは新盤面に合わせて分母を足す」）。

@@ -792,6 +792,18 @@ void AXGearCCPawn::ResetSlopeStats()
 
 float AXGearCCPawn::ArmTargetM() const { return Arm ? Arm->TargetArmLength / M2Cm : 0.f; }
 
+// 🔴 C-4H 段 6: 内部の段差の帯と戻りの待ち（Ric 2026-11-18 = 遮蔽の上・結晶の輪の根元に乗るのは受け入れ。閉じ込めは 🔴）
+static constexpr float FallStepMaxM = 3.5f;    // 内部の床からこの高さ以内 = 内部の段差（遮蔽 1.8m + 機体の箱の中心 0.5〜0.8m）
+static constexpr float FallRingTolM = 2.0f;    // 内部の半径 + これ = 結晶の輪の根元まで
+static constexpr float FallReturnSec = 6.0f;   // 内部の段差に着地してから内部の床へ戻るまでの待ち
+
+bool AXGearCCPawn::InteriorFloorZM(float& OutZF) const
+{
+	FVector2D C = FVector2D::ZeroVector; float ZT = 0.f, ZF = 0.f, Sz = 0.f;
+	if (XGearCCExt::NumHatches() > 0 && XGearCCExt::GetHatch(0, C, ZT, ZF, Sz)) { OutZF = ZF; return true; }
+	return false;
+}
+
 void AXGearCCPawn::TickFallLog(float Dt)
 {
 	// 🔴 C-4H 段 3（Ric 2026-11-17 = 筒の撤去・自由落下）: 降下ごとに 3 行。数は動きの記録（UXGearCCMovement::BeginFall・着地）から写すだけ
@@ -804,6 +816,14 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		const FVector2D V(Move->FallStartVelCm.X / M2Cm, -Move->FallStartVelCm.Y / M2Cm);
 		FallHatchIdx = XGearCCExt::HatchAt(S, 1.0f);
 		FallBlockLogged = 0;
+		// 🔴 C-4H 段 6: 落とし口の外の落ち始めでも、内部の中（r ≤ 内部の半径 + 2m）で内部の床から 3.5m 以内 = 内部の段差（遮蔽の上・結晶の輪の根元）から降りる
+		bFallStep = false;
+		{
+			float ZF0 = 0.f;
+			const float ZoneR0 = GM ? GM->ZoneRM : 0.f;
+			if (FallHatchIdx < 0 && ZoneR0 > 0.f && InteriorFloorZM(ZF0) && S.Size() <= ZoneR0 + FallRingTolM && Move->FallStartPosCm.Z / M2Cm - ZF0 <= FallStepMaxM) { bFallStep = true; }
+		}
+		if (FallHatchIdx < 0 && !bFallStep) { ++FallBad; }
 		{   // 🔴 段 3 の追い: 落とし口の中心を降下に渡す（挟まったら当たりを掃かずにここへ滑らせる = xgear.CCWedgeSlide）
 			FVector2D HC0 = FVector2D::ZeroVector; float HZT0 = 0.f, HZF0 = 0.f, HS0 = 0.f;
 			Move->bFallHatchKnown = (FallHatchIdx >= 0) && XGearCCExt::GetHatch(FallHatchIdx, HC0, HZT0, HZF0, HS0);
@@ -811,7 +831,7 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 落ち始め %s ｜ 位置 (%.2f, %.2f) 高さ %.2fm・r %.1fm ｜ 水平の速さ %.2f m/s（進む向き %.0f°・機首 %.0f°）｜ 落とし口 %s ｜ xgear.CCHatchFall %d・xgear.CCAirRule %d"),
 		       *GetName(), S.X, S.Y, Move->FallStartPosCm.Z / M2Cm, S.Size(), V.Size(), FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)),
-		       FRotator::NormalizeAxis(-Move->FallStartYawDeg), FallHatchIdx >= 0 ? *XGearCCExt::HatchName(FallHatchIdx) : TEXT("🔴 落とし口の外"),
+		       FRotator::NormalizeAxis(-Move->FallStartYawDeg), FallHatchIdx >= 0 ? *XGearCCExt::HatchName(FallHatchIdx) : (bFallStep ? TEXT("内部の段差から降りる（遮蔽の上・結晶の輪の根元）") : TEXT("🔴 落とし口の外")),
 		       XGearCCExt::HatchFall(), UXGearCCMovement::AirRule());
 	}
 	if (Move->DropCount != FallLandsSeen)
@@ -848,13 +868,37 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		const float LandFloorM = Move->LandFloorZCm / M2Cm;
 		const bool bDropOk = bHatch && Move->LastDropM >= 0.9f * (HZTop - HZFloor);
 		const bool bFloorOk = bHatch && FMath::Abs(LandFloorM - HZFloor) <= 0.3f && !FloorWhat.Contains(TEXT("COVER"));
-		LastFallVerdict = !bHatch ? TEXT("🔴 落とし口の外から落ちた") : ((bInZone && bFloorOk && bDropOk) ? TEXT("✅ 内部の床") : TEXT("🔴 内部の床の外"));
+		// 🔴 C-4H 段 6: 内部の段差（遮蔽の上・結晶の輪の根元）への着地 = ⚪ 保留（内部の床へ戻るのを待つ）/ 段差から内部の床へ = ✅ / それ以外は前と同じ
+		float ZFi = HZFloor;
+		const bool bZFi = bHatch || InteriorFloorZM(ZFi);
+		const bool bBand = bZFi && ZoneR > 0.f && (R <= ZoneR + FallRingTolM) && (LandFloorM - ZFi <= FallStepMaxM);
+		const bool bFloorIn = bZFi && bInZone && FMath::Abs(LandFloorM - ZFi) <= 0.3f && !FloorWhat.Contains(TEXT("COVER"));
+		bool bResolved = false;
+		if (bHatch && bInZone && bFloorOk && bDropOk) { LastFallVerdict = TEXT("✅ 内部の床"); }
+		else if (bHatch && bDropOk && bBand)
+		{
+			FallPendWhat = FloorWhat.Contains(TEXT("COVER")) ? TEXT("内部の遮蔽の上") : (!bInZone ? TEXT("内部の外寄り（結晶の輪の根元）") : TEXT("内部の段差の上"));
+			LastFallVerdict = FString::Printf(TEXT("⚪ %s = 保留（内部の床へ戻るのを待つ・%.0f 秒）"), *FallPendWhat, FallReturnSec);
+			FallPend = 1; FallPendT = 0.f;
+		}
+		else if (bFallStep && bFloorIn) { LastFallVerdict = TEXT("✅ 内部の床（段差から）"); bResolved = (FallPend == 1); }
+		else if (bFallStep && bBand)
+		{
+			LastFallVerdict = TEXT("⚪ 内部の段差の上（まだ内部の床でない）= 保留");
+			if (FallPend == 0) { FallPend = 1; FallPendT = 0.f; FallPendWhat = TEXT("内部の段差の上"); }
+		}
+		else { LastFallVerdict = (!bHatch && !bFallStep) ? TEXT("🔴 落とし口の外から落ちた") : TEXT("🔴 内部の床の外"); ++FallBad; }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 着地 %s ｜ 落差 %.1fm（床板 − 内部の床 %.1f の 0.9 倍以上）・%.2f 秒 ｜ 着地 (%.2f, %.2f) r %.1fm（内部の半径 %.0f・機体の半長 %.1f）・着地した床 %.2fm（内部の床 %.2f ± 0.3）・真下の線 %.2fm %s ｜ 落とし口から水平に %.1fm ｜ 縦の速さ %.1f m/s・水平の速さ %.1f → %.1f m/s ｜ 落ちている間の壁 %d 回（%s）｜ %s"),
 		       *GetName(), Move->LastDropM, bHatch ? HZTop - HZFloor : 0.f, Move->LastDropSec, L.X, L.Y, R, ZoneR, 0.5f * HullLenM, LandFloorM, bHatch ? HZFloor : 0.f, FloorZM, *FloorWhat,
 		       FVector2D::Distance(S, L), -Move->LandVelCm.Z / M2Cm, VH0, VH1, Move->FallWallHits, Move->FallWallWhat.IsEmpty() ? TEXT("無し") : *Move->FallWallWhat, *LastFallVerdict);
 		FallPostT = 1.0f;
 		FallPostXY = MapXY();
 		FallPostWall0 = Move->WallHits;
+		if (bResolved)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 内部の床へ戻った %s ｜ %s に着地してから %.1f 秒・段差から降りて内部の床 ｜ ✅"), *GetName(), *FallPendWhat, FallPendT);
+			FallPend = 0; ++FallReturns;
+		}
 	}
 	if (Move->FallUnwedges != FallUnwedgeSeen)
 	{
@@ -899,6 +943,44 @@ void AXGearCCPawn::TickFallLog(float Dt)
 			const float Moved = FVector2D::Distance(MapXY(), FallPostXY);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 着地の 1 秒後 %s ｜ 速さ %.1f m/s・動いた %.1fm・その間の壁 %d 回・胴体の沈み（見た目）最大 %.1f cm ｜ %s"),
 			       *GetName(), SpeedMps(), Moved, Move->WallHits - FallPostWall0, -LandSinkMin, Moved >= 1.0f ? TEXT("✅ 動けている") : TEXT("🔴 動けていない（挟まり?）"));
+		}
+	}
+	// 🔴 C-4H 段 6: 保留（内部の段差に着地）= 内部の床（± 0.3m・遮蔽でない・機体が内部の半径の内）へ戻ったか / 6 秒で戻らない = 🔴（閉じ込め）
+	if (FallPend == 1)
+	{
+		FallPendT += Dt;
+		float ZF = 0.f;
+		const float ZoneR1 = GM ? GM->ZoneRM : 0.f;
+		bool bBack = false;
+		float Zh = -1e4f;
+		FString What2 = TEXT("（当たらない）");
+		if (!Move->bDropping && InteriorFloorZM(ZF) && ZoneR1 > 0.f && MapXY().Size() + 0.5f * HullLenM <= ZoneR1)
+		{
+			FHitResult H;
+			FCollisionQueryParams Pq(SCENE_QUERY_STAT(XGearCCFallBack), false, this);
+			if (GetWorld()->LineTraceSingleByChannel(H, GetActorLocation() + FVector(0.f, 0.f, 50.f), GetActorLocation() - FVector(0.f, 0.f, 500.f), ECC_Visibility, Pq))
+			{
+				Zh = float(H.ImpactPoint.Z) / M2Cm;
+				if (const AActor* HA = H.GetActor())
+				{
+					What2 = HA->GetName();
+					for (const FName& TagN : HA->Tags) { const FString TS = TagN.ToString(); if (TS.StartsWith(TEXT("CCK_CLS_")) || TS.StartsWith(TEXT("CCK_AKEY_"))) { What2 = TS; break; } }
+				}
+				bBack = FMath::Abs(Zh - ZF) <= 0.3f && !What2.Contains(TEXT("COVER"));
+			}
+		}
+		const FVector2D Q = MapXY();
+		if (bBack)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 内部の床へ戻った %s ｜ %s に着地してから %.1f 秒・位置 (%.2f, %.2f) r %.1fm・真下の床 %.2fm（内部の床 %.2f ± 0.3）%s ｜ ✅"),
+			       *GetName(), *FallPendWhat, FallPendT, Q.X, Q.Y, Q.Size(), Zh, ZF, *What2);
+			FallPend = 0; ++FallReturns;
+		}
+		else if (FallPendT > FallReturnSec)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 🔴 内部の床へ戻らない %s ｜ %s に着地してから %.0f 秒・位置 (%.2f, %.2f) r %.1fm 高さ %.2fm・真下 %.2fm %s ｜ 閉じ込め?"),
+			       *GetName(), *FallPendWhat, FallReturnSec, Q.X, Q.Y, Q.Size(), GetActorLocation().Z / M2Cm, Zh, *What2);
+			FallPend = 0; ++FallBad;
 		}
 	}
 }
@@ -993,6 +1075,12 @@ void AXGearCCPawn::TickSlopeStats(float Dt)
 
 void AXGearCCPawn::PlaceAt(const FVector2D& InMapXY, float InMapYawDeg)
 {
+	if (FallPend == 1)
+	{
+		// 🔴 C-4H 段 6: 内部の段差に着地したまま置き直された（リグの段の始め・出撃点へ）= 戻りの判定はしない（ゲートの降下の行は「切れた」に数える）
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 置き直しで保留が切れた %s ｜ %s に着地してから %.1f 秒（内部の床へ戻る前に置き直した）"), *GetName(), *FallPendWhat, FallPendT);
+		FallPend = 0;
+	}
 	Move->StopNow();
 	const FVector W = AXGearCCGameMode::MapToWorld(InMapXY, GetActorLocation().Z);
 	SetActorLocationAndRotation(W, FRotator(0.f, AXGearCCGameMode::MapYawToWorld(InMapYawDeg), 0.f), false, nullptr,

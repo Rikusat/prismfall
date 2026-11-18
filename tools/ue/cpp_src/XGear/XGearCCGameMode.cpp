@@ -4633,6 +4633,10 @@ static int32 GXGearCCHatchShot = 0;
 static FAutoConsoleVariableRef CVarXGearCCHatchShot(TEXT("xgear.CCHatchShot"), GXGearCCHatchShot,
 	TEXT("CC 落とし口の行列（段 17）: この番号の試しで、落ち始めから着地の 1 秒後まで HUD 入りの枚を撮り、カメラと機体の距離・高さを 0.1 秒ごとに出す（0 = しない）"));
 static FString GXGearCCHatchRigOnly;
+// 🔴 C-4H 段 6: 内部の段差（遮蔽の上・結晶の輪の根元）に着地 = 保留の間はコアの中心へ舵を切る（人の抜け方）。0 = 前と同じ真っ直ぐ押す（陰性対照）
+static int32 GXGearCCHatchRigEscape = 1;
+static FAutoConsoleVariableRef CVarXGearCCHatchRigEscape(TEXT("xgear.CCHatchRigEscape"), GXGearCCHatchRigEscape,
+	TEXT("CC 落とし口の入り方の行列（段 17）・C-4H 段 6: 内部の段差（遮蔽の上・結晶の輪の根元）に着地したら、内部の床へ戻るまで人のようにコアの中心へ舵を切る（1 = 既定）/ 0 = 前と同じ真っ直ぐ押す（陰性対照 = 戻れない事を 🔴 で数えるか）"));
 static FAutoConsoleVariableRef CVarXGearCCHatchRigOnly(TEXT("xgear.CCHatchRigOnly"), GXGearCCHatchRigOnly,
 	TEXT("CC 落とし口の入り方の行列（段 17）を札で絞る（空 = 全部。例 out・keys・v4・tip）"));
 void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
@@ -4795,12 +4799,21 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 		else if (T.bExpectDrop)
 		{
 			const bool bSpeed = (HatchVLip >= T.LipMin && HatchVLip <= T.LipMax) || Falls == 0;
-			const bool bLanded = (Falls == 1 && Drops == 1 && P->FallHatchIdx == T.Hatch && P->LastFallVerdict.StartsWith(TEXT("✅")) && Moved >= 1.f);
-			const bool bLipOk = (T.Code == TEXT("out") && Drops == 0 && Lips >= 1 && Moved >= 1.f);   // 外向きは縁へ戻って走れるのも可（引っ掛からなければ）
+			// 🔴 C-4H 段 6（Ric 2026-11-18 = 落とし口の新しい振る舞い 2 つは受け入れ）: 試しの間に 🔴 の降下の出来事（落とし口の外から・内部の床の外・戻らない）が無く、
+			//    内部の段差（遮蔽の上・結晶の輪の根元）に着地しても内部の床へ戻り切った（保留が残っていない）こと
+			const bool bClean = (P->FallBad == HatchBad0) && (P->FallPend == 0);
+			const int32 Rets = P->FallReturns - HatchRet0;
+			const bool bLanded = (Drops >= 1 && HatchFirstHatch == T.Hatch && bClean && Moved >= 1.f && (Rets >= 1 || P->LastFallVerdict.StartsWith(TEXT("✅"))));
+			// 外向き・ブーストの斜めは縁へ戻って走れるのも可（引っ掛からなければ）= ブーストは Ric 2026-11-18 の受け入れ（口の角を越えて向こうの縁で止まる）
+			const bool bLipOk = ((T.Code == TEXT("out") || T.Code == TEXT("boost")) && Drops == 0 && Lips >= 1 && bClean && Moved >= 1.f);
 			Res = !bSpeed ? 2 : ((bLanded || bLipOk) ? 1 : 0);
 			Got = FString::Printf(TEXT("縁を越えたときの速さ %.1f m/s（帯 %.1f〜%.0f・最高 %.1f）・落ち始め %d・着地 %d・縁へ戻った %d・落とし口 %s（狙い %s）・着地の後 %.1fm 動いた・走った間の壁 %d 回・%s"),
 			                      HatchVLip, T.LipMin, T.LipMax, HatchVMax, Falls, Drops, Lips, P->FallHatchIdx >= 0 ? *XGearCCExt::HatchName(P->FallHatchIdx) : TEXT("外"),
 			                      *XGearCCExt::HatchName(T.Hatch), Moved, Walls, Drops > 0 ? *P->LastFallVerdict : (Lips > 0 ? TEXT("縁へ戻った（降下なし）") : TEXT("（着地なし）")));
+			Got += FString::Printf(TEXT(" ｜ 最初の着地の落とし口 %s・🔴 の降下の出来事 %d・内部の段差 → 内部の床へ戻った %d%s%s"),
+			                       HatchFirstHatch >= 0 ? *XGearCCExt::HatchName(HatchFirstHatch) : TEXT("無し"), P->FallBad - HatchBad0, Rets,
+			                       Rets > 0 ? *FString::Printf(TEXT("（%s）"), *P->FallPendWhat) : TEXT(""),
+			                       P->FallPend == 1 ? TEXT("・🔴 保留が残った（まだ内部の床へ戻っていない）") : ((bLipOk && T.Code == TEXT("boost")) ? TEXT("・ブーストで口の角を越えて縁へ戻った（受け入れ = Ric 2026-11-18）") : TEXT("")));
 		}
 		else
 		{
@@ -4874,6 +4887,7 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 		}
 		P->PlaceAtLevel(T.Start, T.StartYaw, T.StartZ);
 		HatchDrop0 = P->Move->DropCount; HatchFall0 = P->Move->FallStarts; HatchWall0 = P->Move->WallHits; HatchLip0 = P->Move->LipReturns;
+		HatchBad0 = P->FallBad; HatchRet0 = P->FallReturns; HatchFirstHatch = -1;   // 🔴 C-4H 段 6
 		HatchT = 0.f; HatchWay = 0; HatchVMax = 0.f; HatchVLip = 0.f; HatchSupT = 0.f; HatchEscT = -1.f; HatchFallT0 = -1.f; HatchLandT0 = -1.f;
 		P->FallPostXY = P->MapXY();
 		P->SetDrive(0.f, 0.f, true);
@@ -4925,7 +4939,11 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 		}
 		else if (T.bKeys) { KW = true; }
 		else { P->SetDrive(T.VTgt < 50.f ? 0.f : 1.f, 0.f, false, T.bBoost); }
-		if (P->Move->DropCount > HatchDrop0 || P->Move->LipReturns > HatchLip0) { HatchPhase = 4; HatchT = 0.f; P->FallPostXY = P->MapXY(); }
+		if (P->Move->DropCount > HatchDrop0 || P->Move->LipReturns > HatchLip0)
+		{
+			if (P->Move->DropCount > HatchDrop0) { HatchFirstHatch = P->FallHatchIdx; }   // 🔴 C-4H 段 6: 最初の着地の落とし口（後の段差の落ち始めで上書きされる前）
+			HatchPhase = 4; HatchT = 0.f; P->FallPostXY = P->MapXY();
+		}
 		else if (HatchT > 7.f) { Done(TEXT("🔴 7 秒で着地も縁へ戻りもしない = 引っ掛かった（支えられて口の中心へ舵を切っても）")); return; }
 		break;
 	}
@@ -4935,10 +4953,21 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 		if (HatchT >= 1.7f) { Done(TEXT("H を押した")); XGearCCExt::SetBridgeCmd(1); return; }
 		return;
 	case 4:   // 着地（または縁へ戻った）の後 1.3 秒（前へ押す = 動けるか）
-		if (T.bKeys) { KW = true; }
+	{
+		// 🔴 C-4H 段 6: 内部の段差に着地（保留）= 内部の床へ戻るまで（≤ 6.5 秒）人のようにコアの中心へ舵を切る（xgear.CCHatchRigEscape 0 = 前と同じ真っ直ぐ）
+		if (HatchFirstHatch < 0 && P->Move->DropCount > HatchDrop0) { HatchFirstHatch = P->FallHatchIdx; }
+		const bool bPend = (P->FallPend == 1);
+		if (bPend && GXGearCCHatchRigEscape != 0)
+		{
+			const float ErrC = ErrTo(FVector2D::ZeroVector);
+			if (T.bKeys) { KW = true; KA = (ErrC > 6.f); KD = (ErrC < -6.f); }
+			else { P->SetDrive(1.f, FMath::Clamp(-ErrC / RigSteerDeg, -1.f, 1.f), false); }
+		}
+		else if (T.bKeys) { KW = true; }
 		else { P->SetDrive(1.f, 0.f, false); }
-		if (HatchT >= 1.3f) { Done(P->Move->DropCount > HatchDrop0 ? TEXT("着地した") : TEXT("縁へ戻った")); return; }
+		if ((HatchT >= 1.3f && !bPend) || HatchT >= 6.5f) { Done(P->Move->DropCount > HatchDrop0 ? TEXT("着地した") : TEXT("縁へ戻った")); return; }
 		break;
+	}
 	default:
 		break;
 	}

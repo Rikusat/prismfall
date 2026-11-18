@@ -120,6 +120,15 @@ public:
 	int32 LandSinkSeen = 0;
 	int32 FallUnwedgeSeen = 0;
 	int32 FallSlideSeen = 0;   // 🔴 段 3 の追い: [CC-FALL] 挟まりから口の中心へ滑らせた
+	// 🔴 C-4H 段 6（Ric 2026-11-18「落とし口の新しい振る舞い 2 つは受け入れる」）: 内部の段差（遮蔽の上・結晶の輪の根元）への着地 = ⚪ 保留 →
+	//    内部の床へ戻った（✅）/ 6 秒で戻らない（🔴）。リグ（段 17）とゲートの降下の行が読む
+	int32 FallPend = 0;              // 1 = 内部の段差に着地して、内部の床へ戻る前
+	float FallPendT = 0.f;
+	FString FallPendWhat;
+	int32 FallBad = 0;               // 🔴 の降下の出来事（落とし口の外から・内部の床の外・戻らない）の数
+	int32 FallReturns = 0;           // 内部の段差 → 内部の床へ戻った数
+	bool bFallStep = false;          // 直近の落ち始め = 内部の段差から降りる
+	bool InteriorFloorZM(float& OutZF) const;   // 内部の床の高さ m（落とし口の表から。落とし口の無い盤面 = false）
 	float CamLagNow = 0.f;            // 🔴 段 3: 落ちている間のカメラの位置の遅れ（いまの値）
 	float ArmTargetM() const;         // 🔴 段 3: カメラのアームの狙いの長さ m（リグの並べ撮りが読む）
 	bool bSlopeStatsOn = false;     // 坂の計器を数えるのは坂の周回（段 10）の間だけ（終わった後のアイドリング前進の擦りを数えない）
