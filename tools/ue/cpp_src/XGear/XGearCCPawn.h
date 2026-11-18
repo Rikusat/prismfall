@@ -101,6 +101,8 @@ public:
 	float NomBoxHCm = 43.f;                          // 🔴 C-4H 段 5: 倍率を掛ける前の当たりの箱の半高（注視点を床から前と同じ高さに置く）
 	float AppliedHullK = 1.f;                        // 🔴 C-4H 段 5: いま掛かっている船体の倍率（XGearCC::RoleHullK・xgear.CCAssaultHullK）
 	float HullK() const;                             // 🔴 C-4H 段 5: この役割の船体の倍率
+	float CamK() const;                              // 🔴 C-4H 段 9: この役割のカメラのアームの倍率（XGearCC::RoleCamK・xgear.CCRoleCamK）
+	float AppliedCamK = 1.f;                         // 🔴 C-4H 段 9: いま掛かっているアームの倍率（変わったらカメラを置き直す）
 	bool bShipHidden = false;                        // 🔴 C-4H 段 5（測る用）: xgear.CCShipHide で胴体を隠している
 	bool bShipBlack = false;                         // 🔴 C-4H 段 5（測る用）: xgear.CCShipHide 3 = 胴体を真っ黒の光らない材で描いている
 	bool bGearLoaded = false;

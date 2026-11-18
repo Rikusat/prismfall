@@ -83,6 +83,25 @@ static float RoleHullKFromCvar(int32 R)
 	}
 	return Vals.IsValidIndex(R) ? Vals[R] : -1.f;
 }
+// 🔴 C-4H 段 9（Ric 2026-11-19）: ロールごとのカメラのアームの倍率の口 = "A:D:S:O:J"（−1 か空 = 表 RoleCamK）。乗っているときの画面の大きさを、当たりを変えずに合わせる
+static FString GXGearCCRoleCamK;
+static FAutoConsoleVariableRef CVarXGearCCRoleCamK(TEXT("xgear.CCRoleCamK"), GXGearCCRoleCamK,
+	TEXT("CC C-4H 段 9: ロールごとのカメラのアームの倍率 = A:D:S:O:J（−1 = 表 RoleCamK・0.3〜2・1 = 前のまま）。アーム = 1.5 × これ × max(倍率の前の船幅, 0.6 × 船長)。例 -1:-1:-1:-1:0.7"));
+static float RoleCamKFromCvar(int32 R)
+{
+	static FString Cached = TEXT("<init>");
+	static TArray<float> Vals;
+	if (Cached != GXGearCCRoleCamK)
+	{
+		Cached = GXGearCCRoleCamK;
+		Vals.Reset();
+		TArray<FString> Parts;
+		static const TCHAR* Delims[] = { TEXT(":"), TEXT(","), TEXT("/"), TEXT(" ") };
+		Cached.ParseIntoArray(Parts, Delims, 4, true);
+		for (const FString& S : Parts) { Vals.Add(FCString::Atof(*S)); }
+	}
+	return Vals.IsValidIndex(R) ? Vals[R] : -1.f;
+}
 // 🔴 C-4H 段 5（測る用）: 胴体を隠す = 同じ框の「出す / 隠す」の差で、胴体が画面に占める画素を数える（灯・当たり・カメラは変えない）
 static int32 GXGearCCShipHide = 0;
 static FAutoConsoleVariableRef CVarXGearCCShipHide(TEXT("xgear.CCShipHide"), GXGearCCShipHide,
@@ -220,6 +239,15 @@ float AXGearCCPawn::HullK() const
 	return RoleHullK[R];
 }
 
+float AXGearCCPawn::CamK() const
+{
+	static_assert(UE_ARRAY_COUNT(RoleCamK) == UE_ARRAY_COUNT(Roles), "RoleCamK は役割の数だけ（C-4H 段 9）");
+	const int32 R = FMath::Clamp(RoleIdx, 0, RoleCount() - 1);
+	const float KCv = RoleCamKFromCvar(R);   // 🔴 C-4H 段 9: xgear.CCRoleCamK（> 0 のとき）
+	if (KCv > 0.f) { return FMath::Clamp(KCv, 0.3f, 2.f); }
+	return RoleCamK[R];
+}
+
 void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
 {
 	const float HK = HullK();   // 🔴 C-4H 段 5: 役割の船体の倍率（見た目と当たりの箱を一緒に）
@@ -319,7 +347,9 @@ void AXGearCCPawn::ApplyCameraCfg()
 	const float HgtM = GXGearCCCamHeight > -900.f ? GXGearCCCamHeight : CamHeightM;
 	const float Pitch = GXGearCCCamPitch > -900.f ? GXGearCCCamPitch : CamPitchDeg;
 	const float Fov = GXGearCCCamFov > 0.f ? GXGearCCCamFov : CamFovDeg;
-	Arm->TargetArmLength = ArmK * FMath::Max(NomHullWidM, 0.6f * NomHullLenM) * M2Cm;   // 🔴 C-4H 段 5: 倍率の前の船体 = 縮めてもアームは前のまま
+	const float CK = CamK();               // 🔴 C-4H 段 9: ロールのアームの倍率（1 = 前のまま）
+	AppliedCamK = CK;
+	Arm->TargetArmLength = ArmK * CK * FMath::Max(NomHullWidM, 0.6f * NomHullLenM) * M2Cm;   // 🔴 C-4H 段 5: 倍率の前の船体 = 縮めてもアームは前のまま
 	// 🔴 C-4H 段 5: 根（箱の中心）は箱を縮めた分だけ床へ下がる = 注視点を (前の半高 − 今の半高) だけ上げる = 床から見て前と同じ高さ（カメラは前のまま）
 	const float PivotLiftCm = FMath::Max(0.f, NomBoxHCm - (Move ? Move->HalfHeightCm : NomBoxHCm));
 	Arm->SetRelativeLocation(FVector(0.f, 0.f, HgtM * M2Cm + PivotLiftCm));
@@ -341,8 +371,9 @@ void AXGearCCPawn::ApplyCameraCfg()
 	if (IsPlayerControlled())
 	{
 		UE_LOG(LogTemp, Warning,
-		       TEXT("[CC-CAM] アーム %.2fm（= %.2f × max(船幅 %.2f, 0.6 × 船長 %.2f)・倍率の前の船体）/ 注視点の高さ %.2fm（+ 縮めた箱の分 %.2fm = 床から前と同じ）/ ピッチ %.1f° / 画角 %.1f° / 壁で止まる=%d ｜ 船体の倍率 ×%.3f"),
-		       Arm->TargetArmLength / M2Cm, ArmK, NomHullWidM, NomHullLenM, HgtM, PivotLiftCm / M2Cm, Pitch, Fov, GXGearCCCamCollide, AppliedHullK);
+		       TEXT("[CC-CAM] アーム %.2fm（= %.2f × max(船幅 %.2f, 0.6 × 船長 %.2f)・倍率の前の船体）/ 注視点の高さ %.2fm（+ 縮めた箱の分 %.2fm = 床から前と同じ）/ ピッチ %.1f° / 画角 %.1f° / 壁で止まる=%d ｜ 船体の倍率 ×%.3f ｜ ロールのアームの倍率 ×%.3f（%s）"),
+		       Arm->TargetArmLength / M2Cm, ArmK * CK, NomHullWidM, NomHullLenM, HgtM, PivotLiftCm / M2Cm, Pitch, Fov, GXGearCCCamCollide, AppliedHullK, CK,
+		       (RoleCamKFromCvar(FMath::Clamp(RoleIdx, 0, RoleCount() - 1)) > 0.f) ? TEXT("xgear.CCRoleCamK") : TEXT("役割の表 RoleCamK"));
 	}
 }
 
@@ -1221,7 +1252,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		ApplyRole(RoleIdx);
 		ApplyTeamLook();
 	}
-	if (CamCfgSeen != GXGearCCCamCfgSerial)
+	if (CamCfgSeen != GXGearCCCamCfgSerial || !FMath::IsNearlyEqual(CamK(), AppliedCamK, 1e-4f))   // 🔴 C-4H 段 9: ロールのアームの倍率が変わっても置き直す
 	{
 		ApplyCameraCfg();
 	}

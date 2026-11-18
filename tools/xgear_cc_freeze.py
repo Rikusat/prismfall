@@ -92,7 +92,7 @@ CMD_A = ("ShowFlag.Bloom 2|ShowFlag.Fog 2|ShowFlag.Atmosphere 2|ShowFlag.Tonemap
          "|xgear.CCKitSDF -1|xgear.CCKitSun -1|xgear.CCKitSky -1|xgear.CCKitSunRGB -|xgear.CCKitEV -99|xgear.CCKitVSM -1|xgear.CCKitDFAO -1"
          "|r.Lumen.DiffuseIndirect.Allow 0|r.Lumen.Reflections.Allow 0|xgear.GearShadow 0|xgear.LC -1"
          # 🔴 C-2P: 増築の cvar（橋 = 立った姿・仮の形の印 = 出す・レリック = 2 = 止めた姿。回って上下する物が框に入ると撮るたびに画が動く）
-         "|xgear.CCBridge -1|xgear.CCPlaceholder 1|xgear.CCRelic 0"
+         "|xgear.CCBridge -1|xgear.CCPlaceholder 1|xgear.CCRelic 0|xgear.CCRoleHullK -1:-1:-1:-1:-1|xgear.CCRoleCamK -1:-1:-1:-1:-1"
          # 🔴 C-4H 段 7（Ric 2026-11-18 = サブ拠点は結晶）: レリックの既定 = 0（置かない）・結晶の樹 = −1（既定の段）・中州の状態の色の見本 = 0（中立）・体へ配る = 1（既定）
          "|xgear.CCSubTree -1|xgear.CCIsleState 0|xgear.CCIsleBody 1"
          # 🔴 C-4H 段 4: 可動橋の腕と索（既定 3）→ 段 5: 葉の道の面 = 床の材（既定 15）+ ASSAULT の船体の倍率（既定 = 表の値）
