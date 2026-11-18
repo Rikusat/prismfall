@@ -135,6 +135,7 @@ def main():
     D = a.dir
     st = json.load(io.open(os.path.join(D, "states.json"), encoding="utf-8"))
     cams = st.pop("_cams", {})
+    st_tier = st.pop("_state_tier", "（記録なし = build 52 の M1 は T2 で撮った）")   # 🔴 状態の色と襟・体の印を撮った段
     inv = {v: k for k, v in st.items()}
     out = []
 
@@ -211,7 +212,7 @@ def main():
                 P("陰性対照（樹なしの撮り直し同士）%s: 影とみなす画素 %.2f%%（0 に近いはず）" % (isle, float((np.abs(dL[m]) >= a.dl).mean() * 100)))
     # ---------------------------------------------------------------- ② 状態が読めるか
     P("")
-    P("## ② 状態が読めるか（印の画素の色相の帯 = 青の割合 / 赤の割合・外環の框・既定の段）")
+    P("## ② 状態が読めるか（印の画素の色相の帯 = 青の割合 / 赤の割合・外環の框・撮った段 = %s）" % st_tier)
     P("| 框 | 中州 | 印 | 画素 | 中立 | 青の見本 | 赤の見本 | 見本 3 | 見本 3・体に配らない（参考 = D-5）| 判定 |")
     for fr in ("isw", "inw", "fe"):
         for mk_label, mk_state in (("襟と床の線", "mark_isl"), ("樹の体", "mark_body")):
