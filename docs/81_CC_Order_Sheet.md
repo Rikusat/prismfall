@@ -1,6 +1,7 @@
 # docs/81 — CORE CONQUEST 盤面 B「ハロー・ベイスン」発注表（棚の目録 + 新しい発注）
 
-- **版: v12（2026-11-18・C-4H 段 6 = Ric が置いた 13 体を受け入れた = §0e）**: **使う 102 個** = 受けの塔 #40・#42・#43（2 組 8 個）・E8 肋 58・E11 車止め 22（◎ 物差しの内）・E16 2・E18 4・E19 8 / E10 は新しい形で段 5 の規則のまま 6 個 / 🔴 **出し直し = E2（6 角で来た = ◎ 物差しの外）・E13（寝た梁 + 地面の板 = ◎ 物差しの外・2 回目）・E14（無垢の箱 = L 字でない・2 回目）・#41（網の無い区間 2 つ = 3 つに分かれて浮く）**。頼む順 = §0a（E2 → E13 → E14 → #41 が先頭）。🔴 `xgear.CCKitAsset` のビットの空きは無くなった（2^27〜2^30 を使った）= 出し直しの物はビットを畳む版で入れる。
+- **版: v13（2026-11-18・C-4H 段 7 = サブ拠点は結晶 = docs/78 §5c.5）**: 🔴 **E2 を「結晶の樹が生える台座」として書き直した**（§2-E の英文・寸法と物差しは前と同じ = 八角 r 3.0・高さ 1.2 m の当たりに縦の 8 面が ±10 cm）。**鍵は `CC_RELIC_PLINTH_01` のまま**（出し直しで同じ名前へ上書き = 前の E10 と同じ作法・理由 = C++ の `PhAssetKey` が配置ファイルの仮の形の文から鍵を拾う = 鍵を変えると資産が届いても札が消えない）。上面は 1 枚の平らな八角（段・縁の立ち上がりを付けない = 段は機体の帯の中 = 前の外れの元）+ 真ん中に浅い割れた窪み（結晶が石を割って生える所・彫り込むだけ）。`RELIC_01` は CORE CONQUEST から外した（docs/70 §8・`xgear.CCRelic 0`）。樹と襟は CC の手続き生成（発注しない・`tools/c2n/kit/crystal_tree.py`）。
+- **前の版: v12（2026-11-18・C-4H 段 6 = Ric が置いた 13 体を受け入れた = §0e）**: **使う 102 個** = 受けの塔 #40・#42・#43（2 組 8 個）・E8 肋 58・E11 車止め 22（◎ 物差しの内）・E16 2・E18 4・E19 8 / E10 は新しい形で段 5 の規則のまま 6 個 / 🔴 **出し直し = E2（6 角で来た = ◎ 物差しの外）・E13（寝た梁 + 地面の板 = ◎ 物差しの外・2 回目）・E14（無垢の箱 = L 字でない・2 回目）・#41（網の無い区間 2 つ = 3 つに分かれて浮く）**。頼む順 = §0a（E2 → E13 → E14 → #41 が先頭）。🔴 `xgear.CCKitAsset` のビットの空きは無くなった（2^27〜2^30 を使った）= 出し直しの物はビットを畳む版で入れる。
 - **前の版: v11（2026-11-18・Ric の Z 群の判定の問い 4）**: **E16 葉の先の受けは置く = 発注する**（下の頼む順の 9e）/ **E17 葉の根元の軸は置かない = 取り下げ**（9d・プロンプトは記録に残す・頼まない）。
 - **前の版: v10（2026-11-18・C-4H 段 4 = 可動橋の見えの監査〔批評役 4 体 × 回 + 敵対役 1 体〕から、資産でしか直らない物を頼む順へ足した = §0d）**: 新規 **E16 葉の先の受け（持ち送り）・E17 葉の根元の軸・E18 塔の頂の軸受け・E19 索の留め金具** + **E10 受け台の出し直し**（上面の座が無い）。腕と重りは v10 で**葉と一緒に動く**（`xgear.CCBridgeLook` = 見えだけ・当たり無し）。E16・E17 は**置き場が走れる面と結晶に近い = 置くかどうかは Ric**。
 - **版: v9（2026-11-17・C-4H 段 4 = Ric が置いた 10 体を受け入れた = §0c）**: OPERATOR_01（機体）と可動橋の部品 9 体（E4・E5・E6・E8・E9・E10・E11・E13・E14）。**使う = E4 塔（3 段 × 4 本 = 12 個）・E5 腕 12・E6 重り 4・E9 小屋 2・E10 受け台 6（横に 3 個 × 2）/ 出し直し = E8・E11・E13・E14**（形が発注と違う・◎ の E11・E13 は物差しの外）。出し直しの文 = §2-E の各節（形の行を強めた）。
@@ -79,7 +80,7 @@
 
 | 番号 | 鍵 | 三角形 | 判定 | 理由・置き方 |
 |---|---|---:|---|---|
-| E2 ◎ | CC_RELIC_PLINTH_01（isle/）| 12,266 | 🔴 出し直し | **6 角の段**で来た（当たりは 8 角）+ 背の高い基部 = 物差しの外（置き方 3 案とも・最良でも p95 +41.7 cm）。中州の台座は手続きの形のまま |
+| E2 ◎ | CC_RELIC_PLINTH_01（isle/）| 12,266 | 🔴 出し直し | **6 角の段**で来た（当たりは 8 角）+ 背の高い基部 = 物差しの外（置き方 3 案とも・最良でも p95 +41.7 cm）。中州の台座は手続きの形のまま。🔴 v13 = 役が「結晶の樹が生える台座」へ変わった = 文を書き直した（§2-E）|
 | E13 ◎ | CC_TB_BAR_01 | 5,379 | 🔴 出し直し（2 回目）| 厚 0.29 × 高 0.17 の**寝た梁** + 片側の薄い**地面の板**（上から見た占有 56%）= 物差しの外（p5 −44.3 / p95 +44.8 cm）。閂は手続きの形のまま |
 | E8 | CC_TB_RIB_01 | 5,897 | ✅ 使う 58 | 寝ている ✅（前回の外れ = 枠が立つ → 直った）・深さ ÷ 幅 0.18。枠の目に底板がある盆 → **裏返して**床板の下面へ（深さ 1.80 m）・受けの上 5 か所 / 葉は抜く |
 | E11 ◎ | CC_TB_BUFFER_01 | 7,393 | ✅ 使う 22 | 基部の広がり無し ✅（前回の外れ = 18% 広い基部 → 直った）・立方体（1.05 : 1.05 : 1）→ 物差しが **11 個 / 葉** で通す（置いた後 p5 −0.9 / p95 +2.2 cm）・葉の先から 1.04 m 出る |
@@ -104,7 +105,7 @@
 | 順 | 番号 | ファイル（置き場の群）| 今の仮の形 → 何になるか | 置く数 | 動く組（§2-E.1）| 触れる |
 |---:|---|---|---|---:|---|:-:|
 | 1 | E4 | CC_TB_TOWER_01（bridge/）| ✅ **受領（v9・§0c）= 3 段 × 4 本 = 12 個で組んだ**（来た形は 2 段では物差しの外）。軸の塔 = 可動橋のたもとの 5 × 5 × 26 m の箱 4 本 | 12 | 動かない | ◎ |
-| **2** | E2 | CC_RELIC_PLINTH_01（isle/）| 🔴 **出し直し（v12・§0e = 6 角で来た = ◎ の物差しの外）**。宙に浮くレリックの台 = 中州の真ん中の八角の台 2 つ（サブ拠点の芯）| 2 | 動かない | ◎ |
+| **2** | E2 | CC_RELIC_PLINTH_01（isle/）| 🔴 **出し直し（v12・§0e = 6 角で来た = ◎ の物差しの外 / v13 = 結晶の樹が生える台座へ書き直した）**。中州の真ん中の八角の台 2 つ（サブ拠点の芯 = 台座の上に結晶の樹が生える）| 2 | 動かない | ◎ |
 | **3** | E13 | CC_TB_BAR_01（bridge/）| 🔴 **出し直し 2 回目（v12・§0e = 寝た梁 + 地面の板 = ◎ の物差しの外 / v9 = 柱の間が抜ける）**。閂 = 橋が立っている間、台と葉の付け根の間を塞ぐ低い柵（4 節を並べる）| 8 | 出入りする | ◎ |
 | 4 | E8 | CC_TB_RIB_01（bridge/）| ✅ **受領（v12・§0e）= 58 個（裏返す・受けの上 5 か所 / 葉は抜く）**。葉の下面の肋 = 立った葉（高さ 178 m）の裏に 5 m ごとに見える | 68 | 組 L（葉）| |
 | 5 | E5・E6 | CC_TB_LIFTBEAM_01・CC_TB_COUNTERWEIGHT_01（bridge/）| ✅ **受領（v9・§0c）**・🔴 **v10 = 葉と一緒に動く**（腕 = 倒れた姿 −12° → 立った姿 +24°・重りは吊りの点と一緒に鉛直のまま上下・腕の内の端から葉の横の面へ吊りの索 = `xgear.CCBridgeLook`）。天秤の腕（3 節）と釣り合い重り = 塔の頂 | 12・4 | 組 B・組 W | |
@@ -798,7 +799,7 @@ single object, game asset, PBR, no baked shadows
 | 所 | 今の仮の形 / 手続きの形 | 資産にする物 | 手続きのまま残す物 |
 |---|---|---|---|
 | 中州 2（r 26・南西と北西）| 床 = 無地の円盤・脇 = 無地の円筒（床から段丘まで 14 m）・遮蔽 3（箱）| 岩の台 = **#27・#28（E1）** を 1.3 倍で下と脇に。脇の裾 = 棚の CC_RimRock（広場の裾と同じ作法）。遮蔽 3 × 2 = 棚の CC_WALL_FLUSH_01・03 / CC_COVER_BOX_10B（測って合う物）。入口の橋の橋脚 2 × 2（v7 で直した・16 は間隔 m）= **#9〜#12** | 床・制圧の環の線・縁の白い線・縁石（高さ 0.10 m）|
-| 宙に浮くレリックの台 2 | 八角の台 r 3・高さ 1.2 m（◎ 当たり）| **E2**（6 × 6 × 2.4 m で頼み、下 1.2 m を床に沈める）| 光の輪（R 4.5・z 6）。レリック = 今ある `RELIC_01`（🔴 当たり無し・影なし = C-2P の閉じで当たりを確かに切った）|
+| 結晶の樹が生える台座 2（v13・前 = 宙に浮くレリックの台）| 八角の台 r 3・高さ 1.2 m（◎ 当たり）| **E2**（6 × 6 × 2.4 m で頼み、下 1.2 m を床に沈める）| 🔴 C-4H 段 7: 台座の上の結晶の樹（段 T1 13 / T2 19 / T3 28 m・当たり無し）と襟（状態の色）= CC の手続き生成（`crystal_tree.py`）。前の光の環（R 4.5・z 6）は樹を出さないときだけ。`RELIC_01` は外した（docs/70 §8）|
 | 落とし口 4（5 × 5 m・採取台の上）| 床板に開いた四角い口。縁に段は無い（機体は縁からそのまま落ちる）| **E14 落とし口の襟** = 床板の下面で口の 4 つの角を巻く石（見えるのは下から = 触れない）| 口の縁の線（床の材）・🔴 口の上に縁石や枠は置かない（当たりが変わる = 走れる面と当たりは Ric の物）|
 | 🔴 v8 撤去 = ~~鎖の筒 4~~（口の下・内法 5.6 × 5.6 m・高さ 20.6 m・下端 = 内部の床 +3 m）| 壁 4 枚（厚み 0.15 m・当たり）= 縞の板 | **E7 鎖の節**を 1 筒に 12 条（1 面 3 条）× 4 節（4.8 m × 4 = 19.2 m）= 48 個 × 4 筒 = **192** | 筒の当たりの面（見えなくする）・筒の輪・着地の印（床の白い輪 r 3）|
 
@@ -807,7 +808,7 @@ single object, game asset, PBR, no baked shadows
 | 番号 | ファイル | 役 | 寸法の目安 m（1 個）| 置く数 | 面数の目安 | 触れるか |
 |---|---|---|---|---:|---:|---|
 | E1 | （発注済み #27・#28）CC_ISLAND_ROOT_01 / 02 | 中州の岩の台（床の下・雲から立つ）| 40 × 40 × 36 を 1.3 倍 | 2 | — | 無し |
-| E2 | CC_RELIC_PLINTH_01 | レリックの台（八角の段の台）| 6 × 6 × 2.4（下 1.2 m は床に沈める）| 2 | 4,000〜8,000 | ◎ 側面は 1 枚の面 |
+| E2 | CC_RELIC_PLINTH_01 | 結晶の樹が生える台座（八角の 1 段の台・上面は平ら + 浅い割れた窪み）（v13）| 6 × 6 × 2.4（下 1.2 m は床に沈める）| 2 | 4,000〜8,000 | ◎ 縦の 8 面は 1 枚の面（当たりの八角から ±10 cm）・上面の平ら ±5 cm |
 | E4 | CC_TB_TOWER_01 | 軸の塔（2 段に積む）| 5 × 5 × 13 | 8 | 5,000〜10,000 | ◎ 4 面とも 1 枚の面・張り出し無し |
 | E5 | CC_TB_LIFTBEAM_01 | 天秤の腕の節（3 節つなぐ）| 10 × 2.5 × 2.5（仮の形の太さは 1.6 m。比 4 の内で頼む = 太さは見えだけ・当たり無し）| 12 | 3,000〜6,000 | 無し |
 | E6 | CC_TB_COUNTERWEIGHT_01 | 釣り合い重り（石の塊を枠で吊る）| 4.4 × 4.4 × 6 | 4 | 4,000〜8,000 | 無し |
@@ -826,19 +827,20 @@ single object, game asset, PBR, no baked shadows
 
 - 🔴 E11 の厚み: 建てた車止めは厚み 0.6 m（比 10 : 1 : 2.7 = 1 体では出ない見込み）。厚み 1.6 m の塊で頼み、当たりの箱を資産に合わせるかどうかは測ってから（当たりが変わる = Ric の判定の物）。
 - 🔴 E13 は v5 では 14 × 0.8 × 1.2 の 1 体（比 17.5 : 1 : 1.5）だった = 出ない見込み → 4 節に分けた（比 4.4 : 1 : 1.5）。それでも細い側 = 外れたら棚の遮蔽の壁（CC_WALL_FLUSH_01・03）を並べる。
+- 🔴 **E2（v13）の受け入れ（CC）**: 8 角か（6 角なら棚 = 前の外れ）・縦の面の物差し ±10 cm（`cc_face_fit` の作法・床 +0.15〜1.2 m）・上面の平ら ±5 cm・面の中の窪みは上面の r ≤ 2.2 m の内（樹の根元の束の根が載る所）。上に結晶を生やした形で来たら外れ（樹は CC の手続き生成 = 重なる）。文で外れたら（2 回目）= 八角の下絵からの Image to 3D か Multi-view（E14 と同じ作法）。届くまでは今の八角の仮の形（当たり）のまま。置き場は前と同じ `isle/`（前の 6 角の glb を同じ名前で上書き = 台帳 `data/binary_ledger.json` の更新が要る）。
 - 置き場: 可動橋の部品 = `assets/ai_models/core_conquest/bridge/`・中州の部品 = `assets/ai_models/core_conquest/isle/`（新しい群）。#27・#28・#9〜#12・#40〜#43 は前からの群（rock/・halo/）。
 
 英文プロンプト（そのまま貼れる形・共通の言葉は §0 と同じ）:
 
 ```text
 E2 CC_RELIC_PLINTH_01
-Low octagonal stone plinth for a floating relic: exactly eight equal sides — an octagon, not a hexagon;
-the lowest course is one solid octagonal block whose eight vertical faces are single flat planes from the ground to its top, as tall as one third of its width;
-two shallow octagonal steps on top, each set back a little, about two and a half times wider than tall in total; no base slab wider than the lowest course;
-every vertical face is a single flat plane, no overhang, no ledge beyond the steps; a shallow carved ring groove on the top face;
-pale grey-violet stone (light lavender-grey, not dark);
+Low octagonal stone pedestal from which a large crystal tree grows: exactly eight equal sides — an octagon, not a hexagon;
+one solid octagonal block about two and a half times wider than tall, whose eight vertical faces are single flat planes from the ground up to the top edge;
+the top is one flat octagonal face covering the whole block — no steps, no raised rim, no walls on top — with a wide shallow cracked socket in its middle, carved inward only, where crystals break out of the stone;
+no base slab wider than the block, no overhang, no ledge, no feet, no stairs;
+pale grey-violet stone (light lavender-grey, not dark), with thin pale crystal veins cut flush into the top face (the veins do not stick out);
 crisp sharp chiseled edges and flat planar faces, not rounded, not melted, not clay-like;
-no metal, no glowing parts; single object, game asset, PBR, no baked shadows
+no metal, no glowing parts, no crystals rising above the top face; single object, game asset, PBR, no baked shadows
 ```
 
 ```text
