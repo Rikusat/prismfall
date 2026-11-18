@@ -267,6 +267,15 @@ static FAutoConsoleVariableRef CVarXGearCCRouteLook(TEXT("xgear.CCRouteLook"), G
 static int32 GXGearCCMarkState = 0;
 static FAutoConsoleVariableRef CVarXGearCCMarkState(TEXT("xgear.CCMarkState"), GXGearCCMarkState,
 	TEXT("CC 新盤面（C-2N-B・C-2N-C）: 制圧の光の見本の色 = 0 中立（建てたまま・コアは無色）/ 1 青が制圧 / 2 赤が制圧 / 3 争奪（光の輪 B と床の線 = 区画を青・赤の交互・コア = 青と赤が 2 秒で脈打つ）。🔴 見本だけ = 制圧の規則は C-3"));
+// 🔴 C-4H 段 7（Ric 2026-11-18・docs/78 §5c.5）: サブ拠点の結晶の樹の大きさの段（18 が焼いたタグ CCK_SUBTREE_<段>）
+static int32 GXGearCCSubTree = -1;
+static FAutoConsoleVariableRef CVarXGearCCSubTree(TEXT("xgear.CCSubTree"), GXGearCCSubTree,
+	TEXT("CC サブ拠点の結晶の樹（C-4H 段 7）: −1 = 既定の段（XGearCC::SubTreeTierDefault = CC の推し・Ric が部屋で選ぶ）/ 0 = 出さない（前 = レリックの中州・xgear.CCRelic 1 と組で前の見え）/ 1・2・3 = 大きさの段"));
+static int32 SubTreeEff() { return (GXGearCCSubTree >= 0) ? GXGearCCSubTree : XGearCC::SubTreeTierDefault; }
+// 🔴 C-4H 段 7: 中州の状態の色の試しの口（制圧の規則は C-3）= 外環から状態が読めるかを測る・確認部屋の見本
+static int32 GXGearCCIsleState = 0;
+static FAutoConsoleVariableRef CVarXGearCCIsleState(TEXT("xgear.CCIsleState"), GXGearCCIsleState,
+	TEXT("CC 中州の状態の色の見本（C-4H 段 7・規則は C-3）: 0 建てたまま（中立）/ 1 両方青 / 2 両方赤 / 3 各中州をその側の色（SW = 青・NW = 赤）。類 ISL_*_MARK*・ISL_*_ZONE* の材を状態の材へ"));
 static int32 GXGearCCKitSDF = -1;
 static FAutoConsoleVariableRef CVarXGearCCKitSDF(TEXT("xgear.CCKitSDF"), GXGearCCKitSDF,
 	TEXT("CC 新盤面（C-2N-B）: 形を距離場の照明に入れるか（-1 = 建てたまま / 0 = 外す / 1 = 入れる）= 類ごとにまとめた大きな形は距離場が粗く、柱の頭に黒い帯・床板の下に黒いしみが出た"));
@@ -1057,6 +1066,11 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		LastCrystalDup = GXGearCCCrystalDup;
 		ApplyKitAssets();
 	}
+	if (LastSubTree != GXGearCCSubTree)   // 🔴 C-4H 段 7: サブ拠点の結晶の樹の段
+	{
+		LastSubTree = GXGearCCSubTree;
+		ApplySubTree();
+	}
 	if (bFirstTickDone && LastShade != GXGearCCShade)
 	{
 		LastShade = GXGearCCShade;
@@ -1080,7 +1094,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	}
 	const int32 LBGen = XGearLookLB::Poll();
 	ApplyLBRender();
-	if (bFirstTickDone && (LastKitMark != GXGearCCKitMark || LastMarkState != GXGearCCMarkState || LastKitSDF != GXGearCCKitSDF
+	if (bFirstTickDone && (LastKitMark != GXGearCCKitMark || LastMarkState != GXGearCCMarkState || LastKitSDF != GXGearCCKitSDF || LastIsleState != GXGearCCIsleState
 	                       || LastCoreLook != GXGearCCCoreLook || LastCorePulse != GXGearCCCorePulse || LastLAGenMats != XGearLookLA::Generation()
 	                       || LastLBGenMats != LBGen
 	                       || LastKitGeom != GXGearCCKitGeom || LastCrystalLook != GXGearCCCrystalLook || LastCrystalSort != GXGearCCCrystalSort))
@@ -1092,6 +1106,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		LastLBGenMats = LBGen;
 		LastKitMark = GXGearCCKitMark;
 		LastMarkState = GXGearCCMarkState;
+		LastIsleState = GXGearCCIsleState;   // 🔴 C-4H 段 7
 		LastKitSDF = GXGearCCKitSDF;
 		LastCoreLook = GXGearCCCoreLook;
 		LastCorePulse = GXGearCCCorePulse;
@@ -1239,6 +1254,12 @@ bool AXGearCCGameMode::ShowKitActor(const AActor* A) const
 		if (A->Tags.Contains(FName(TEXT("CCK_LB_SKY")))) { return IsKitBoard() && XGearLookLB::On(XGearLookLB::Sky) && GXGearCCKitGeom == 0; }
 		if (bAtm && A->Tags.Contains(FName(TEXT("CCK_SLOT_MIST")))) { return false; }
 	}
+	// 🔴 C-4H 段 7: サブ拠点の結晶の樹（18 が焼いたタグ CCK_SUBTREE_<段>）= xgear.CCSubTree がその段のときだけ見せる（0 = 樹を出さないときだけ見せる物）。結晶 v2 の規則より先
+	for (const FName& T : A->Tags)
+	{
+		const FString TS = T.ToString();
+		if (TS.StartsWith(TEXT("CCK_SUBTREE_"))) { return SubTreeEff() == FCString::Atoi(*TS.RightChop(12)); }
+	}
 	// 🔴 L-B 段 1（結晶 v2）: 見せ方 5 = v2 の類（CRYSTAL2・CORE2）を出し、前の類（CRYSTAL・CORE）の見えを隠す（CORE の当たりは残る = 隠しても当たる）
 	if (A->Tags.Contains(FName(TEXT("CCK_CRYS2")))) { return CrystalLookEff() == 5; }
 	if (CrystalLookEff() == 5 && (A->Tags.Contains(FName(TEXT("CCK_CLS_CRYSTAL"))) || A->Tags.Contains(FName(TEXT("CCK_CLS_CORE"))))
@@ -1374,6 +1395,31 @@ int32 AXGearCCGameMode::CrystalLookEff() const
 	if (GXGearCCCrystalLook >= 0) { return FMath::Clamp(GXGearCCCrystalLook, 0, 5); }
 	if (IsKitBoard() && XGearLookLB::On(XGearLookLB::Crystal)) { return 5; }
 	return CrystalLookDefTag >= 0 ? CrystalLookDefTag : 0;
+}
+
+void AXGearCCGameMode::ApplySubTree()
+{
+	// 🔴 C-4H 段 7（Ric 2026-11-18・docs/78 §5c.5）: サブ拠点の結晶の樹 = タグ CCK_SUBTREE_<段> の物を ShowKitActor の規則で配り、段ごとに数えて印字する
+	//    （「切り替えた」と書いて重なっている / 消えているを作らない = ApplyKitAssets と同じ作法）
+	int32 NBy[4] = { 0, 0, 0, 0 }, NShownBy[4] = { 0, 0, 0, 0 }, NBad = 0;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		int32 Tier = -1;
+		for (const FName& T : It->Tags)
+		{
+			const FString TS = T.ToString();
+			if (TS.StartsWith(TEXT("CCK_SUBTREE_"))) { Tier = FCString::Atoi(*TS.RightChop(12)); break; }
+		}
+		if (Tier < 0) { continue; }
+		const bool bShow = ShowKitActor(*It);
+		It->SetActorHiddenInGame(!bShow);
+		if (Tier > 3) { ++NBad; continue; }
+		++NBy[Tier];
+		NShownBy[Tier] += bShow ? 1 : 0;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SUBTREE] サブ拠点の結晶の樹 xgear.CCSubTree %d（実効の段 %d・既定 %d）｜ 樹を出さないときの物 %d/%d・段 1 %d/%d・段 2 %d/%d・段 3 %d/%d（出している/在る）%s"),
+	       GXGearCCSubTree, SubTreeEff(), XGearCC::SubTreeTierDefault, NShownBy[0], NBy[0], NShownBy[1], NBy[1], NShownBy[2], NBy[2], NShownBy[3], NBy[3],
+	       NBad > 0 ? *FString::Printf(TEXT("・🔴 段の番号が 0〜3 の外 %d 個"), NBad) : TEXT(""));
 }
 
 void AXGearCCGameMode::ApplyKitAssets()
@@ -1880,6 +1926,7 @@ void AXGearCCGameMode::ApplyKitMaterials()
 	GXGearCCKitMark.ParseIntoArray(Want, MarkDelims, 4, true);
 	Want.RemoveAll([](const FString& Wm) { return Wm == TEXT("-"); });
 	int32 NMarked = 0, NState = 0, NStateMiss = 0, NOrig = 0, NSdfOn = 0, NSdfOff = 0;
+	int32 NIsleBlue = 0, NIsleRed = 0, NIsleMiss = 0;   // 🔴 C-4H 段 7: 中州の状態の色の見本（xgear.CCIsleState）
 	int32 NCore = 0;                    // C-2N-C: コアの動的な材を配った数
 	int32 NLA = 0, NLAMiss = 0;         // L-A: 類の材の写しへ差し替えた数 / 写しが無い数
 	const bool bLAFloor = IsKitBoard() && XGearLookLA::On(XGearLookLA::Floor);
@@ -1959,8 +2006,9 @@ void AXGearCCGameMode::ApplyKitMaterials()
 			if (GCls.StartsWith(TEXT("BR_"))) { GUse = TEXT("BRIDGE"); }
 			else if (GCls.StartsWith(TEXT("PH_"))) { GUse = TEXT("PIER"); }
 			else if (GCls == TEXT("KERB")) { GUse = TEXT("TRIM"); }
-			else if (GCls.StartsWith(TEXT("ISL_")) && GCls.EndsWith(TEXT("_MARK"))) { GUse = TEXT("MARK"); }
-			else if (GCls.StartsWith(TEXT("ISL_")) && GCls.EndsWith(TEXT("_ZONE"))) { GUse = TEXT("ZONE"); }
+			else if (GCls.StartsWith(TEXT("ISL_")) && GCls.Contains(TEXT("_MARK"))) { GUse = TEXT("MARK"); }   // 🔴 C-4H 段 7: 段ごとの襟（ISL_SW_MARK_T2 など）も
+			else if (GCls.StartsWith(TEXT("ISL_")) && GCls.Contains(TEXT("_ZONE"))) { GUse = TEXT("ZONE"); }
+			else if (GCls.StartsWith(TEXT("SUBTREE_"))) { GUse = TEXT("SUB"); }   // 🔴 C-4H 段 7: サブ拠点の結晶の樹 = サブ拠点の色
 			for (int32 i = 0; i < UE_ARRAY_COUNT(GeomCls); ++i) { if (GUse == GeomCls[i]) { Gi = i + 1; break; } }
 			const TCHAR* GName = (GXGearCCKitGeom == 1) ? TEXT("M_CCK_GEOM_ID") : TEXT("M_CCK_GEOM_N");
 			UMaterialInterface* GB = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), GName, GName));
@@ -1994,6 +2042,14 @@ void AXGearCCGameMode::ApplyKitMaterials()
 			                : (Cls == TEXT("MARK2")) ? TEXT("RED") : TEXT("BLUE");   // 3 = 争奪: MARK 青・MARK2 赤（床の線は青 = 片側の見本）
 			Use = StateMat(St, bZone ? TEXT("ZONE") : TEXT("MARK"));
 			if (Use) { ++NState; } else { ++NStateMiss; }
+		}
+		else if (GXGearCCIsleState > 0 && Cls.StartsWith(TEXT("ISL_")) && (Cls.Contains(TEXT("_MARK")) || Cls.Contains(TEXT("_ZONE"))))
+		{
+			// 🔴 C-4H 段 7: 中州の状態の色の見本（制圧の規則は C-3）。3 = 各中州をその側の色: 設計の y < 0（UE の Y > 0）= A = 青 = SW
+			const bool bZone = Cls.Contains(TEXT("_ZONE"));
+			const bool bBlue = (GXGearCCIsleState == 1) || (GXGearCCIsleState == 3 && It->GetComponentsBoundingBox().GetCenter().Y > 0.0);
+			Use = StateMat(bBlue ? TEXT("BLUE") : TEXT("RED"), bZone ? TEXT("ZONE") : TEXT("MARK"));
+			if (!Use) { ++NIsleMiss; } else if (bBlue) { ++NIsleBlue; } else { ++NIsleRed; }
 		}
 		else if (BoardName && Cls == TEXT("CLOUD") && IsKitBoard() && XGearLookLB::On(XGearLookLB::Atmos))
 		{
@@ -2145,6 +2201,8 @@ void AXGearCCGameMode::ApplyKitMaterials()
 	UE_LOG(LogTemp, Warning, TEXT("[CC-KITMARK] xgear.CCKitMark '%s' ｜ 印 %d 類 ｜ xgear.CCMarkState %d（0 中立 / 1 青 / 2 赤 / 3 争奪）= 状態の材 %d 類%s ｜ 元の材 %d 類 ｜ 距離場の照明 入れる %d 類 / 外す %d 類（xgear.CCKitSDF %d）｜ 印の材 %s"),
 	       *GXGearCCKitMark, NMarked, GXGearCCMarkState, NState, NStateMiss > 0 ? *FString::Printf(TEXT("・🔴 材が無い %d 類（18 を建て直す）"), NStateMiss) : TEXT(""),
 	       NOrig, NSdfOn, NSdfOff, GXGearCCKitSDF, Mark ? TEXT("あり") : TEXT("🔴 無い（18 を建て直す）"));
+	UE_LOG(LogTemp, Warning, TEXT("[CC-ISLESTATE] xgear.CCIsleState %d（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 %d・赤 %d%s"),
+	       GXGearCCIsleState, NIsleBlue, NIsleRed, NIsleMiss > 0 ? *FString::Printf(TEXT("・🔴 状態の材が無い %d（18 を建て直す）"), NIsleMiss) : TEXT(""));
 	// C-2N-C: コアの見せ方と状態の読み戻し（材から読む = 書いたつもりで終えない）
 	UE_LOG(LogTemp, Warning, TEXT("[LA-MAT] 床 %s・材 %s ｜ 類の材の写しへ差し替えた %d 類%s ｜ コアの見せ方 %d（xgear.CCCoreLook %d・L-A のコア %s）"),
 	       bLAFloor ? TEXT("入") : TEXT("切"), bLAMat ? TEXT("入") : TEXT("切"), NLA,

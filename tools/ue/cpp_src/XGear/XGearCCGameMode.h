@@ -148,6 +148,9 @@ private:
 	int32 LastKitAsset = -999;
 	bool ShowKitActor(const AActor* A) const;
 	void ApplyKitAssets();
+	void ApplySubTree();                // 🔴 C-4H 段 7: サブ拠点の結晶の樹（xgear.CCSubTree）
+	int32 LastSubTree = -999;
+	int32 LastIsleState = -999;         // 🔴 C-4H 段 7: xgear.CCIsleState（中州の状態の色の見本）
 	int32 LastSight = 0;                // C-2N-D: xgear.CCSight（射線の検算 = 値が変わるたびに 1 回）
 	int32 LastShade = 0;                // 🔴 C-2P: xgear.CCShade（光の公平の計器 = 値が変わるたびに 1 回）
 	void ProbeShade();

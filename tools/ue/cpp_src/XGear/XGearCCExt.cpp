@@ -44,9 +44,10 @@ static FAutoConsoleVariableRef CVarXGearCCPlaceholderM(TEXT("xgear.CCPlaceholder
 static int32 GXGearCCHatchFall = 1;   // 🔴 段 3 の既定（行列 h_m_tip で決めた）
 static FAutoConsoleVariableRef CVarXGearCCHatchFall(TEXT("xgear.CCHatchFall"), GXGearCCHatchFall,
 	TEXT("CC 落とし口の降り方（C-4H 段 3）: 0 = 鎖の筒（C-2P・橋が倒れた姿のときだけ在る）/ 1 = 自由落下（筒を撤去 = 隠して当たりも切る・仮の形の札も出さない）"));
-static int32 GXGearCCRelic = 1;
+// 🔴 C-4H 段 7（Ric 2026-11-18・docs/78 §5c.5）: RELIC_01 を CORE CONQUEST から外す = 既定 0（0 の間は生成もしない）。資産・コード・配置ファイルの relic 行は残す（docs/70 §8 = CFG で戻せる）
+static int32 GXGearCCRelic = 0;
 static FAutoConsoleVariableRef CVarXGearCCRelic(TEXT("xgear.CCRelic"), GXGearCCRelic,
-	TEXT("CC 中州の宙に浮くレリック: 1 = 置く（既定）/ 0 = 隠す / 2 = 置くが動かさない（撮影用）"));
+	TEXT("CC 中州の宙に浮くレリック: 0 = 置かない（既定・C-4H 段 7 = Ric 2026-11-18 サブ拠点は結晶）/ 1 = 置く（前の既定）/ 2 = 置くが動かさない（撮影用）"));
 
 namespace
 {
@@ -725,6 +726,8 @@ void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 増築: 可動橋 %d・落とし口 %d（位置を読んだ %d）・レリック %d・仮の形 %d 個（xgear.CCBridge %d・xgear.CCPlaceholder %d・🔴 段 3: 落とし口の降り方 xgear.CCHatchFall %d = %s）"),
 			       GBridges.Num(), GDrops, GHatches.Num(), GRelics.Num(), GPhs.Num(), GXGearCCBridge, GXGearCCPlaceholder,
 			       GXGearCCHatchFall, GXGearCCHatchFall == 0 ? TEXT("鎖の筒") : TEXT("自由落下（筒を撤去）"));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] レリック（RELIC_01）: 配置の行 %d ｜ xgear.CCRelic %d = %s（🔴 C-4H 段 7 = Ric 2026-11-18 docs/78 §5c.5: CORE CONQUEST から外す・資産とコードは残す = docs/70 §8）"),
+			       GRelics.Num(), GXGearCCRelic, GXGearCCRelic == 0 ? TEXT("置かない（既定）") : (GXGearCCRelic == 2 ? TEXT("置く・動かさない") : TEXT("置く（前の既定）")));
 			for (const FPh& H : GPhs)
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 仮の形: %s = %s（発注 %s）・位置 (%.1f, %.1f, %.1f)m"), *H.Key, *H.What, *H.Order,
@@ -787,7 +790,7 @@ void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 	// ---- 宙に浮くレリック ----
 	for (FRelic& R : GRelics)
 	{
-		if (!R.bTried)
+		if (!R.bTried && GXGearCCRelic != 0)   // 🔴 C-4H 段 7: 既定 0 = 生成しない（1 / 2 にしたらその時に生成する）
 		{
 			R.bTried = true;
 			UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/XGear/AI/RELIC_01/RELIC_01_ai/StaticMeshes/RELIC_01_ai.RELIC_01_ai"));

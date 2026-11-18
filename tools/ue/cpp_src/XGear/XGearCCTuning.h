@@ -249,6 +249,9 @@ namespace XGearCC
 		constexpr float AttachDownM = 0.80f;    // 葉の留め点 = 床板の上面から下へ（床板の厚み 1.6m の真ん中）
 	}
 
+	// ---- 🔴 C-4H 段 7: サブ拠点の結晶の樹（Ric 2026-11-18・docs/78 §5c.5）----
+	constexpr int32 SubTreeTierDefault = 2;   // xgear.CCSubTree −1 のときの段（1・2・3 = 大きさ。既定 = CC の推し・Ric が部屋で選ぶ）
+
 	// ---- 計測リグ ----
 	constexpr float RigLookaheadM = 9.f;      // 経路を追うときに狙う先の距離
 	constexpr float RigTurnInLagSec = 0.47f;  // 舵を切ってから円が立つまでに進む時間（4 役割とも 0.47 秒ぶん = 実測）。旋回のリグはこのぶん手前で切る
