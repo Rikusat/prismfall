@@ -891,7 +891,7 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		}
 		else { LastFallVerdict = (!bHatch && !bFallStep) ? TEXT("🔴 落とし口の外から落ちた") : TEXT("🔴 内部の床の外"); ++FallBad; }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 着地 %s ｜ 落差 %.1fm（床板 − 内部の床 %.1f の 0.9 倍以上）・%.2f 秒 ｜ 着地 (%.2f, %.2f) r %.1fm（内部の半径 %.0f・機体の半長 %.1f）・着地した床 %.2fm（内部の床 %.2f ± 0.3）・真下の線 %.2fm %s ｜ 落とし口から水平に %.1fm ｜ 縦の速さ %.1f m/s・水平の速さ %.1f → %.1f m/s ｜ 落ちている間の壁 %d 回（%s）｜ %s"),
-		       *GetName(), Move->LastDropM, bHatch ? HZTop - HZFloor : 0.f, Move->LastDropSec, L.X, L.Y, R, ZoneR, 0.5f * HullLenM, LandFloorM, bHatch ? HZFloor : 0.f, FloorZM, *FloorWhat,
+		       *GetName(), Move->LastDropM, bHatch ? HZTop - HZFloor : 0.f, Move->LastDropSec, L.X, L.Y, R, ZoneR, 0.5f * HullLenM, LandFloorM, bZFi ? ZFi : 0.f, FloorZM, *FloorWhat,
 		       FVector2D::Distance(S, L), -Move->LandVelCm.Z / M2Cm, VH0, VH1, Move->FallWallHits, Move->FallWallWhat.IsEmpty() ? TEXT("無し") : *Move->FallWallWhat, *LastFallVerdict);
 		FallPostT = 1.0f;
 		FallPostXY = MapXY();

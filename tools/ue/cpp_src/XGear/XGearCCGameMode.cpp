@@ -4636,7 +4636,7 @@ static FString GXGearCCHatchRigOnly;
 // 🔴 C-4H 段 6: 内部の段差（遮蔽の上・結晶の輪の根元）に着地 = 保留の間はコアの中心へ舵を切る（人の抜け方）。0 = 前と同じ真っ直ぐ押す（陰性対照）
 static int32 GXGearCCHatchRigEscape = 1;
 static FAutoConsoleVariableRef CVarXGearCCHatchRigEscape(TEXT("xgear.CCHatchRigEscape"), GXGearCCHatchRigEscape,
-	TEXT("CC 落とし口の入り方の行列（段 17）・C-4H 段 6: 内部の段差（遮蔽の上・結晶の輪の根元）に着地したら、内部の床へ戻るまで人のようにコアの中心へ舵を切る（1 = 既定）/ 0 = 前と同じ真っ直ぐ押す（陰性対照 = 戻れない事を 🔴 で数えるか）"));
+	TEXT("CC 落とし口の入り方の行列（段 17）・C-4H 段 6: 内部の段差（遮蔽の上・結晶の輪の根元）に着地したら、内部の床へ戻るまで人のようにコアの中心へ舵を切る（1 = 既定）/ 0 = 前と同じ真っ直ぐ押す / 2 = 陰性対照 = 保留の間はブレーキで止まる（戻れない = 🔴 で数えるか）"));
 static FAutoConsoleVariableRef CVarXGearCCHatchRigOnly(TEXT("xgear.CCHatchRigOnly"), GXGearCCHatchRigOnly,
 	TEXT("CC 落とし口の入り方の行列（段 17）を札で絞る（空 = 全部。例 out・keys・v4・tip）"));
 void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
@@ -4961,7 +4961,11 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 		if (bPend) { bHatchPendSeen = true; HatchRetT = -1.f; }
 		else if (bHatchPendSeen && HatchRetT < 0.f) { HatchRetT = 0.f; P->FallPostXY = P->MapXY(); }
 		else if (HatchRetT >= 0.f) { HatchRetT += Dt; }
-		if ((bPend || bHatchPendSeen) && GXGearCCHatchRigEscape != 0)
+		if (bPend && GXGearCCHatchRigEscape == 2)   // 陰性対照: 保留の間は止まる（抜けようとしない）
+		{
+			if (!T.bKeys) { P->SetDrive(0.f, 0.f, true); }
+		}
+		else if ((bPend || bHatchPendSeen) && GXGearCCHatchRigEscape == 1)
 		{
 			const float ErrC = ErrTo(FVector2D::ZeroVector);
 			if (T.bKeys) { KW = true; KA = (ErrC > 6.f); KD = (ErrC < -6.f); }

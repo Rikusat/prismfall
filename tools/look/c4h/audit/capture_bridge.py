@@ -3,7 +3,8 @@
 框ごとに 6 状態 = A（組み込み後・立った姿）/ B1（組み込み前・立った）/ B2（後・倒れた）/ B3（前・倒れた）/ B4（後・途中 41°）/ B5（前・途中）。
 組み込み前 = xgear.CCKitAsset 29323511（資産の報告 §7）。途中 = xgear.CCBridgeAngle 41（立った姿 82.5° の半分）。
 既定へ戻す一覧は tools/xgear_cc_freeze.py の CMD_A（画素の基準と同じ条件）を写し、橋の行だけを立った姿へ替える。
-  py -3 -X utf8 capture_bridge.py <出力 dir> [--sec 900] [--polish]   → 撮った枚を出力 dir へ写す（Saved/Screenshots/XGearAuto）
+  py -3 -X utf8 capture_bridge.py <出力 dir> [--sec 900] [--polish] [--prev <マスク>]   → 撮った枚を出力 dir へ写す（Saved/Screenshots/XGearAuto）
+  --prev = 「前」を xgear.CCKitAsset <マスク> にする（C-4H 段 6 = この版の資産の前の既定と比べる）
   --polish = 磨きの回（2 回目から）: 「前」= 磨く前（xgear.CCBridgeLook 0 = 腕と重りは倒れた姿の向きで固定・索なし）・「後」= 既定（7）。
     🔴 組み込み前（xgear.CCKitAsset 29323511）との比べは 1 回目（r1）で済んだ = 磨きの回は「磨く前 → 後」だけを測る
   🔴 r2 から 08・09（葉の上・葉の先）は置いたカメラ（a_leaf・a_head = 機体の目の高さ = 床板 + 2.0〜2.5m）。
@@ -53,7 +54,7 @@ def frames():
     return "~".join(xf), names
 
 
-def cmd(sec, polish=False, only=None):
+def cmd(sec, polish=False, only=None, prev=None):
     xf, names = frames()
     if only:
         names = [n for n in names if n in only]      # 🔴 C-4H 段 5: --only = 撮る框を絞る（足す框の一覧は全部のまま = 名前で選ぶ）
@@ -62,6 +63,9 @@ def cmd(sec, polish=False, only=None):
     assert cmd_a != FZ.CMD_A and "xgear.CCKitAsset -1" in cmd_a and "xgear.CCBridgeLook 15" in cmd_a
     # 🔴 C-4H 段 5: --floor = 葉の道の面の床の材の前後（前 = xgear.CCBridgeLook 7 = 段 4 の既定）
     before = ("xgear.CCBridgeLook 7" if polish == "floor" else "xgear.CCBridgeLook 0") if polish else "xgear.CCKitAsset %d" % PRE
+    # 🔴 C-4H 段 6: --prev <マスク> = 「前」= この版の資産を入れる前の既定（段 5 の既定 129986807 = 段 4 の資産 + 段 5 の磨き）。r4 = 前の 28.5 点からの動き
+    if prev is not None:
+        before = "xgear.CCKitAsset %d" % prev
     states_b = "||".join([
         before,
         "xgear.CCBridge 1",
@@ -79,7 +83,8 @@ def main():
     out = sys.argv[1]
     sec = int(sys.argv[sys.argv.index("--sec") + 1]) if "--sec" in sys.argv else 900
     only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
-    c, names = cmd(sec, polish=("floor" if "--floor" in sys.argv else ("--polish" in sys.argv)), only=only)
+    prev = int(sys.argv[sys.argv.index("--prev") + 1]) if "--prev" in sys.argv else None
+    c, names = cmd(sec, polish=("floor" if "--floor" in sys.argv else ("--polish" in sys.argv)), only=only, prev=prev)
     os.makedirs(out, exist_ok=True)
     env = dict(os.environ, MSYS_NO_PATHCONV="1", XGEAR_RUN_BY="cc")
     r = subprocess.run(c, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)

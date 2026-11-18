@@ -20,6 +20,10 @@ elif [ "$mode" = "look" ]; then
   # 見せる枚（普通の見え = ブルーム・目の順応は既定）: 状態 = WARM（A）,DEF（既定の倍率）,AS100（縮める前）,OP（A2 = DEF の取り直し）
   A="ShowFlag.Bloom 2|ShowFlag.EyeAdaptation 2|xgear.CCShipHide 0|xgear.CCRole 0|xgear.CCAssaultHullK -1"
   B="xgear.CCShipHide 0||xgear.CCAssaultHullK 1||xgear.CCRole 3"
+elif [ "$mode" = "look6" ]; then
+  # 🔴 C-4H 段 6: 見せる枚（普通の見え）: 状態 = WARM（A = 既定 0.84）,DEF（0.84）,AS068,AS100,OP（A2 = DEF の取り直し）
+  A="ShowFlag.Bloom 2|ShowFlag.EyeAdaptation 2|xgear.CCShipHide 0|xgear.CCRole 0|xgear.CCAssaultHullK -1"
+  B="xgear.CCShipHide 0||xgear.CCAssaultHullK 0.68||xgear.CCAssaultHullK 1||xgear.CCRole 3"
 elif [ "$mode" = "final6" ]; then
   # 🔴 C-4H 段 6（Ric 2026-11-18「0.84 倍・オペレーター・0.68 倍・1.0 倍と並べて数で出す」）: 状態 = WARM:x（A）,AS084:v,AS084:h,AS068:v,AS068:h,AS100:v,AS100:h,OP:v,OP:h（A2 = AS084:v の取り直し）
   A="$FX|xgear.CCShipHide 3|xgear.CCRole 0|xgear.CCAssaultHullK -1"
