@@ -1,0 +1,38 @@
+[CMP] 本物 = C:/Users/佐藤　陸/prismfall/prismfall/data/cc_halo_b.build.json ｜ try0 = C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h6/try0/cc_halo_p.build.json
+[CMP] 生成物のファイル（glb + 面の表 png）: 本物 80・try0 80 ｜ sha256 が同じ 80・変わった 0・無くなった 0・足された 0
+[CMP] 類の表: 本物 78・try0 78 ｜ 同じ 78・変わった 0・無くなった 0・足された 0
+[CMP] 資産のインスタンス: 本物 2030・try0 2030（差 +0）
+       beam            48 →    48
+       cover           20 →    20
+       debris          12 →    12
+       giant            2 →     2
+       halo_pier       16 →    16
+       pylon           16 →    16
+       rail           104 →   104
+       rim_gate         2 →     2
+       rim_rock       150 →   150
+       ruin             8 →     8
+       s2_cover        28 →    28
+       s2_drum          8 →     8
+       s2_halo         32 →    32
+       s2_parapet      48 →    48
+       s2_rock         70 →    70
+       s2_waist      1168 →  1168
+       s3_cover        49 →    49
+       s3_mesa         20 →    20
+       s4_cpier       173 →   173
+       s4_mesa         20 →    20
+       s5_stone        24 →    24
+       s5_tower        12 →    12
+[CMP] 前のインスタンス 2030 個のうち、後にそのまま在る物 2030 個（✅ 全部）・後の列の先頭 2030 個が前の列と同じ順で一致 = ✅
+[CMP] 資産の三角形（インスタンス × 元の三角形）: 本物 12,954,439・try0 12,954,439（差 +0）
+[CMP] default_mask: 129986807 → 129986807
+       assets[CC_PIER_BASE_01]: null → {"group": "halo"}
+       assets[CC_PIER_CAPITAL_01]: null → {"group": "halo"}
+       assets[CC_PIER_SHAFT_01]: null → {"group": "halo"}
+       assets[CC_PIER_SHAFT_02]: null → {"group": "halo"}
+       assets[CC_RELIC_PLINTH_01]: null → {"group": "isle"}
+       assets[CC_TB_CABLE_EYE_01]: null → {"group": "bridge"}
+       assets[CC_TB_HEAD_CORBEL_01]: null → {"group": "bridge"}
+       assets[CC_TB_PIVOT_01]: null → {"group": "bridge"}
+[CMP] ほかの鍵（22 個）で違う物: なし

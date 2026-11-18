@@ -1,0 +1,92 @@
+[C2P-CORE] 内部 = 半径 31 m・床 3024 m²（式 3019）・遮蔽 4 を除く 2928 m² = 10 機で 1 機 293 m²（前の制圧エリア r 20.9〜50 = 6482 m²・1 機 648）｜ 輪 = r 31〜39（厚み 8 m）・外の回廊 11 m ｜ 入口 4（北・南・東・西）幅 12 m
+[C2P-CORE] 旋回の円（半径 11.6 m【事実・XGearCCTuning の式。実測 10.9〜11.3】）: 内部に 2 つ並ぶ（直径 23.2 × 2 = 46.4 ≤ 内部の直径 62 ✅）・遮蔽（r 16〜18）と輪の間 13 m = 輪に沿う周回（半径 24.5）は回れる ✅・外の回廊 11 m ≥ 旋回の半径 ✅
+[C2P-CORE] 結晶 366 本（鏡映を含む・うち輪を閉じるために足した 10 本）・三角形 6588（前の山 147 本・2646 枚）・頂 z 33.9（床から 39.8 m・前 41.8 m）｜ 床 + 1.2m より下の頂点: r 31.40〜38.67（帯 31〜39 の内 ✅）・入口の幅の内 0 点 ✅ ｜ 輪の閉じ（方位 0.3° おき・床 + 0.6m で半径の線が結晶に当たらない方位）0 / 444 ✅
+[C2P-SIGHT] 内部の床のうち、外（入口の軸の上 r 45 / 60 / 80 の 12 点 + 回廊の対角 4 点）から射程 66 m で見通せる割合 66.6%（当たり = 輪の 4 つの弧 + 遮蔽 4 の柱で近似・標本 586）= 残りは外から見えない【導】
+[C2P-BRIDGE] 橋 SE（方位 325°・青 の側）: 落とし口 2 = r 25.2・床 z 19.27 → 内部の床 z -5.9 = 25.2 m（自由落下 2.27 s）・筒の外の角 r ≤ 28.8 < 内部 31 ✅ 真下は内部 ｜ 葉の下の結晶との上下のすき間 最小 6.07 m ✅・葉の脇 3 m の内で葉より高い結晶の頂点 0 点
+[C2P-BRIDGE] 橋 NE（方位 35°・赤 の側）: 落とし口 2 = r 25.2・床 z 19.27 → 内部の床 z -5.9 = 25.2 m（自由落下 2.27 s）・筒の外の角 r ≤ 28.8 < 内部 31 ✅ 真下は内部 ｜ 葉の下の結晶との上下のすき間 最小 6.07 m ✅・葉の脇 3 m の内で葉より高い結晶の頂点 0 点
+[C2P-BRIDGE] 葉 = 長さ 178.2 m（主部 120.0 + 先の部 58.1・前 169.6）・先の端 r 20.0・床板 z 19.57 ｜ 立った頂 z 178.1 m・影 285 m（前 169.6 / 271）｜ 倒れる間の下面のすき間の最小: 中環 9.18・水道橋の上面 1.74・欄干の頭 0.24・光の輪 B の管の頭 3.24（倒れた姿 3.31）・闘技場の床 21.88 m ｜ 光の輪 A（R 14 + 管 0.7 = 14.7）< 先の端 r 20.0 ✅
+[C2P-WALK] 走れる面の格子（1 m）: 前 54168 → 後 61270 m²（+7102）｜ うち結晶の輪と内部の遮蔽の下 1472 m²（床は 1 枚の円 = 当たりで入れない）→ 入れる面 59798 m² ｜ 葉 2 本（2 層目・格子の外）≈ 3248 m²
+[C2P-SYM] 鏡映 y → −y の不一致: 走れる面 0 セル ✅・当たりの柱の足元 0 セル ✅ ｜ 鏡映 x → −x の不一致 11444 セル（東 = 橋・西 = 中州 = 設計どおり）
+[C2P-EDGE] 外環の縁: 白い線は元から内縁・外縁の 2 本（r 209.6・220.4）= 足さない ｜ 縁石（高さ 0.10 m < 浮き 0.15 m・幅 0.45 m・当たり無し）= 内縁 1050 m（8 区間）・外縁 1290 m（4 区間）= 縁の外が走れる面の所（拠点・門・中州の入口・積み替えの台）は置かない ｜ 中州 2・入口の橋 2・積み替えの台 2 = 縁の線 + 縁石
+[C2P-SITE] 場所の行 17（base 2・bridge 2・core 1・court 2・gate 2・relay 2・res 4・sub 2）= 前 13 → 後 17: sub 2 行は中州（isle_SW・isle_NW）・前の sub 2 行は court（courtW・courtE）・bridge 2 行（br_SE・br_NE）を足した
+[C2P-ROUTE] center           155.0 m・最大勾配 7.7° ｜ 到達 A/O/S/D 13.6 / 15.3 / 16.7 / 18.5 s
+[C2P-ROUTE] flank_W          200.4 m・最大勾配 7.7° ｜ 到達 A/O/S/D 17.3 / 19.5 / 21.3 / 23.5 s
+[C2P-ROUTE] flank_E          200.4 m・最大勾配 7.7° ｜ 到達 A/O/S/D 17.3 / 19.5 / 21.3 / 23.5 s
+[C2P-ROUTE] fwd_sub           80.3 m・最大勾配 7.9° ｜ 到達 A/O/S/D 7.7 / 8.6 / 9.3 / 10.2 s
+[C2P-ROUTE] outer_W          527.1 m・最大勾配 7.9° ｜ 到達 A/O/S/D 43.4 / 49.2 / 54.0 / 59.8 s
+[C2P-ROUTE] sub_own          195.5 m・最大勾配 1.3° ｜ 到達 A/O/S/D 16.9 / 19.0 / 20.8 / 23.0 s
+[C2P-ROUTE] sub_core         348.2 m・最大勾配 7.7° ｜ 到達 A/O/S/D 29.1 / 32.9 / 36.1 / 39.9 s
+[C2P-ROUTE] core_sub_enemy   380.4 m・最大勾配 7.7° ｜ 到達 A/O/S/D 31.7 / 35.8 / 39.3 / 43.5 s
+[C2P-ROUTE] bridge_root      214.7 m・最大勾配 1.3° ｜ 到達 A/O/S/D 18.4 / 20.8 / 22.7 / 25.1 s
+[C2P-ROUTE] 赤の側を別に引いた長さとの差（鏡映でなく引き直し）: sub_own +0.00% / sub_core +0.00% / core_sub_enemy +0.00% / bridge_root +0.00%
+[C2P-ROUTE] 橋の道のり（書けなかった所 = 葉の上と落下は経路の道具の外 → B.bridges[].path と drops）: 出撃点 → 根元 214.7 + 軸まで 6 + 葉の上 173.6 = 394.3 m ｜ 到達 A/O/S/D 32.8 / 37.1 / 40.7 / 45.1 s（坂の上の速さ = 平地と同じ【仮定】）+ 落下 2.27 s
+[C2P-LOOP] ring_in    240 点・1337 m・地上の標本 1448 のうち 縁から 1.3 m / 当たりから 2.0 m の内 0 ✅
+[C2P-LOOP] ring_out   120 点・1373 m・地上の標本 1440 のうち 縁から 1.3 m / 当たりから 2.0 m の内 0 ✅
+[C2P-LOOP] isle_SW    42 点・562 m・地上の標本 592 のうち 縁から 1.3 m / 当たりから 2.0 m の内 0 ✅
+[C2P-LOOP] isle_NW    42 点・562 m・地上の標本 592 のうち 縁から 1.3 m / 当たりから 2.0 m の内 0 ✅
+[C2P-LOOP] bridge_SE  24 点・499 m・地上の標本 318 のうち 縁から 1.3 m / 当たりから 2.0 m の内 0 ✅ ｜ 落ちる点 = [3] 番・葉の上の点 4
+[C2P-LOOP] bridge_NE  24 点・499 m・地上の標本 318 のうち 縁から 1.3 m / 当たりから 2.0 m の内 0 ✅ ｜ 落ちる点 = [3] 番・葉の上の点 4
+[C2P-TURN] sizes vs turn radius R (today: R 11.6 m by the formula v / omega, measured 10.9-11.3; speeds 12.5 / 11 / 10 / 9 m/s = today's handling, to be re-measured when the handling changes)
+[C2P-TURN] core interior r 31 (floor 2928 m2 without covers): U-turn inside needs r >= 2R + 1 | entry w 12 m: a 90 deg turn from the corridor lane fits up to R 23.0 m (mid lane) / 28.8 m (outer lane r 47.5); straight in from the N/S/E/W ramps = no turn | islet r 26: entry from the ring lane fits up to R 18.8 (inner lane) / 28.8 (outer lane)
+[C2P-TURN] R 11.6 m: core interior = turn circles 4 (10 craft) | area per craft / one turn circle = 0.69 (accepted boards at R 11.6: board A 1.35, zone of C-2N-C 1.53, N1 plaza 1.78) | crossing (62 m) / one full turn = 0.85 | U-turn room r - (2R + 1) = +6.8 m | entry from the corridor at full speed yes (R limit 23.0 m -> 12.5 m/s if R scales with speed) || islet = turn circles 3, area per craft (5) / turn circle = 0.97
+[C2P-TURN] R  8.0 m: core interior = turn circles 9 (10 craft) | area per craft / one turn circle = 1.46 (accepted boards at R 11.6: board A 1.35, zone of C-2N-C 1.53, N1 plaza 1.78) | crossing (62 m) / one full turn = 1.23 | U-turn room r - (2R + 1) = +14.0 m | entry from the corridor at full speed yes (R limit 23.0 m -> 12.5 m/s if R scales with speed) || islet = turn circles 7, area per craft (5) / turn circle = 2.05
+[C2P-TURN] R  6.0 m: core interior = turn circles 19 (10 craft) | area per craft / one turn circle = 2.59 (accepted boards at R 11.6: board A 1.35, zone of C-2N-C 1.53, N1 plaza 1.78) | crossing (62 m) / one full turn = 1.64 | U-turn room r - (2R + 1) = +18.0 m | entry from the corridor at full speed yes (R limit 23.0 m -> 12.5 m/s if R scales with speed) || islet = turn circles 12, area per craft (5) / turn circle = 3.64
+[C2P-TURN] R  4.0 m: core interior = turn circles ~43 (10 craft) | area per craft / one turn circle = 5.83 (accepted boards at R 11.6: board A 1.35, zone of C-2N-C 1.53, N1 plaza 1.78) | crossing (62 m) / one full turn = 2.47 | U-turn room r - (2R + 1) = +22.0 m | entry from the corridor at full speed yes (R limit 23.0 m -> 12.5 m/s if R scales with speed) || islet = turn circles ~30, area per craft (5) / turn circle = 8.19
+[C2P-TURN] crossing the interior end to end (62 m) ASSAULT   5.0 s at 12.5 m/s (today's handling)
+[C2P-TURN] crossing the interior end to end (62 m) OPERATOR  5.6 s at 11.0 m/s (today's handling)
+[C2P-TURN] crossing the interior end to end (62 m) SUPPORT   6.2 s at 10.0 m/s (today's handling)
+[C2P-TURN] crossing the interior end to end (62 m) DEFENDER  6.9 s at 9.0 m/s (today's handling)
+[C2P-SIGHT] variants (visible share of the interior floor from the 12 points on the entry axes, range 66 m): w 10: 59.0% / w 12 = default: 64.5% / w 14: 73.4% / w 12 no covers: 80.5% / w 12 + centre block r 4: 63.8%
+[C2P-FAIR] 影の割合 %（青 = 南半分 / 赤 = 北半分）今 + 増築（葉なし）: 中央レーン 10.0 / 10.0・側面の道 9.7 / 9.7・中環 3.8 / 3.8・輪の外の回廊 33.2 / 33.2・内部 60.5 / 60.5・外環 4.6 / 4.6・拠点 9.2 / 9.2・中州 5.1 / 5.1・積み替えの台 45.7 / 45.7
+[C2P-FAIR] 影の割合 %（青 = 南半分 / 赤 = 北半分）葉が立った姿: 中央レーン 10.0 / 10.0・側面の道 9.7 / 9.7・中環 3.8 / 3.8・輪の外の回廊 33.2 / 33.2・内部 60.5 / 60.5・外環 5.8 / 5.8・拠点 9.2 / 9.2・中州 5.1 / 5.1・積み替えの台 83.8 / 83.8
+[C2P-FAIR] 影の割合 %（青 = 南半分 / 赤 = 北半分）葉が倒れた姿: 中央レーン 10.0 / 10.0・側面の道 9.7 / 9.7・中環 7.6 / 7.6・輪の外の回廊 33.2 / 33.2・内部 60.5 / 60.5・外環 4.6 / 4.6・拠点 9.2 / 9.2・中州 5.1 / 5.1・積み替えの台 54.3 / 54.3
+[C2P-FAIR] 影の割合の青と赤の差の最大 0.00 ポイント ✅ ｜ 自陣側の橋を登る向きに正対する面の照度（西面 = 1）青 0.19 / 赤 0.19（比 1.00 ✅）・太陽の水平の角 青 35° / 赤 35°【導・近似】
+  ⚠ 直線化した壁の数が南 281 / 北 275 で違う（直線化の始点の差）→ 南を写して北を置き直す
+[CC-KIT] 🔴 C-2P: 可動橋の葉の根元（積み替えの台の内の縁・葉の幅）で落下止めの箱を切り欠いた 2 か所 = そこは閂（立っている間・倒れる間）と葉（倒れた姿）が止める
+[CC-KIT] 周回の道と柵 ring_in    地上の標本 5308 ｜ 柵まで最短 2.14 m（-146.5, -152.5）｜ 1.9 m 未満 0 ✅
+[CC-KIT] 周回の道と柵 ring_out   地上の標本 5400 ｜ 柵まで最短 2.18 m（183.6, 118.4）｜ 1.9 m 未満 0 ✅
+[CC-KIT] 周回の道と柵 isle_SW    地上の標本 2220 ｜ 柵まで最短 2.06 m（-123.3, -171.6）｜ 1.9 m 未満 0 ✅
+[CC-KIT] 周回の道と柵 isle_NW    地上の標本 2220 ｜ 柵まで最短 2.06 m（-123.3, 171.6）｜ 1.9 m 未満 0 ✅
+[CC-KIT] 周回の道と柵 bridge_SE  地上の標本 1222 ｜ 柵まで最短 2.48 m（179.2, -112.2）｜ 1.9 m 未満 0 ✅
+[CC-KIT] 周回の道と柵 bridge_NE  地上の標本 1222 ｜ 柵まで最短 2.48 m（179.2, 112.2）｜ 1.9 m 未満 0 ✅
+[CC-KIT] 周回の道と柵: 要 = 一番幅の広い機体の半幅 + 0.3 = 1.9 m（OPERATOR 1.60）｜ ✅ 全部
+[CRYS2] 群生: 群れ 80・結晶 1830 本（前 1427 本）・三角形 61768（1 本 33.8・前 25686 = 1 本 18）｜ 段 {'L': 136, 'M': 507, 'S': 1154, 'D': 33} ｜ 型 {'point': 551, 'chisel': 225, 'taper': 409, 'needle': 224, 'tabular': 240, 'broken': 148, 'double': 33} ｜ 太さ ÷ 長さ 大 0.06〜0.12・中 0.06〜0.13・小 0.08〜0.18 ｜ 根の灯の候補（大きさ ≥ 6m）80 群
+[CRYS2-FLOAT] v2 の根元 1797 本: 浮く（埋めた根元の下端が地面より 0.30m 以上上）0 本・真下に支えが無い 0 本・霧の中 0 本 ✅
+[CRYS2-RICH] 中の濃淡（0 淡い 〜 1 濃い・場所で決まる = crystal_gen.richness）: 群生 1830 本 平均 0.34・5 段の本数 [297, 1022, 298, 202, 11] ｜ 種類ごと（最小 / 平均 / 最大）cavity_low 0.00 / 0.15 / 0.39・halo_top 0.21 / 0.34 / 0.59・outer_cavity 0.00 / 0.20 / 0.48・rim 0.22 / 0.50 / 0.80・satellite 0.18 / 0.38 / 0.64・shade 0.20 / 0.27 / 0.47
+[CRYS2-BAND] コア 366 本・三角形 10344（前 6588）・型 {'point': 98, 'chisel': 40, 'broken': 40, 'keep': 188} ｜ 前の形のまま 188 本（頂点の違いの最大 0.00000m ✅）｜ 先端を替えた 178 本 = 先端の面のいちばん低い所 床 +2.67m（≥ 2.5m ✅）= 床 +2.5m より下は見えと当たりが同じ面
+[CRYS2-RICH] コア 366 本: 最小 0.44 / 平均 0.48 / 最大 0.52（軸の上 0.95 → 足元の縁 0.30 = crystal_gen.richness_core）
+[CRYS2-MARK] 標の結晶 SUB 4 本・RELAY 4 本・RES 4 本・三角形 232 ｜ 形 = 当たりの類のまま（頂点の違いの最大 0.00000m ✅）= 見えと当たりが同じ面
+[CRYS2-TAB] 面の表 2208 行 × 20 画素（16 ビット・CRYSTAB.png）｜ 読み戻した面の式と頂点: 外へ出る量の最大 0.0009m・面からの距離の最大 0.0009m（≤ 0.01m ✅）
+[CC-KIT] 類 RIDGE1F（遠い山塊 R1 だけ）: RIDGE1 の三角形 21160 − 台地 1000 = 20160（台地 20 か所の数と一致 ✅）
+[CC-KIT] 類 PXA_S4_CPIER_PIER（類 PIER の残り = 手続きのまま残す箱 6）: PIER の三角形 1690 − 資産へ替える箱 163 × 10 = 60（箱の記録と一致 ✅・除いた頂点は全部その箱の中 ✅）
+[CC-KIT] 類 PXA_S5_TOWER_PH_SOLID（資産のときだけ出す手続きの形・元 = 類 PH_SOLID）: 三角形 48（PH_SOLID の 88 − 資産へ替えた形 40）
+[CC-KIT] 類 PXA_S5_STONE_PH_STONE（資産のときだけ出す手続きの形・元 = 類 PH_STONE）: 三角形 20（PH_STONE の 204 − 資産へ替えた形 184）
+[CC-KIT] 類 PXA_S5_STONE_PIER（資産のときだけ出す手続きの形・元 = 類 PIER）: 三角形 20（巻き上げ機の小屋の足 2 = 段丘から床まで）
+[CC-SLOT] 縁（崖）: 塊 20（主の崖 20・肩 32・遠くの崖 16）｜ 岩 = 崖の足元 16・台地の縁 36・崖の頂 38 ｜ 遺跡 8・小物 12 ｜ 崖の足跡の中で省いた置き場 18 ｜ 崖を作れなかった組 なし ｜ 頂の点で足跡が縁に掛かって引き直した数 195
+[CC-SLOT] 結晶の点 20 のうち崖に載った 20 ｜ 根元の実物 378 本（面 − 根元の下端）: 🔴 浮く最大 0.30m（0.30m を越えた根元 0 本）・埋まる中央 0.41m・最大 6.28m
+[CC-SLOT] 種類ごとの数: CLIFF_01 30・CLIFF_02 4・CLIFF_03 34・DEBRIS_01 8・DEBRIS_02 4・RIMROCK_01 13・RIMROCK_02 6・RIMROCK_03 18・RIMROCK_04 8・RIMROCK_05 12・RIMROCK_06 9・RIMROCK_07 11・RIMROCK_08 13・RUIN_01 2・RUIN_02 2・RUIN_03 1・RUIN_04 1・RUIN_05 1・RUIN_06 1
+[CC-SLOT] 似た対（資産の種類ごと・向きの差 < 30°・大きさの比 < 15%・隣 = 岩 ≤ 80m / 崖 ≤ 200m）: 隣どうしで似た対のある種類 0 ｜ CLIFF_01 0/23・CLIFF_02 0/1・CLIFF_03 0/30・DEBRIS_01 0/2・DEBRIS_02 0/0・RIMROCK_01 0/2・RIMROCK_02 0/0・RIMROCK_03 0/1・RIMROCK_04 0/0・RIMROCK_05 0/1・RIMROCK_06 0/0・RIMROCK_07 0/1・RIMROCK_08 0/3・RUIN_01 0/0・RUIN_02 0/0・RUIN_03 0/0・RUIN_04 0/0・RUIN_05 0/0・RUIN_06 0/0
+[CC-SLOT] 梁（C-2N-F・cc_beams）: 区画 48（01 36・02 12）= 2 列 × 幅 3.3m ｜ 一様の倍率 01 ×12.73（12.5 × 3.3 × 4.2m）・02 ×14.46（14.1 × 3.3 × 4.3m）｜ 長さの引き伸ばし 最大 1.248（上限 1.25・超えた区画 0）｜ 足 = 橋脚の上 16・宙 48・体の下の橋脚 8 ｜ 同じ形の並び（同じ資産・同じ向きの連）最長 2・3 以上の連 0 ｜ tris 1,295,544
+[CC-FIX] 🔴 C-2P: 可動橋の葉の下の水道橋の欄干の飾り 8 個を置かない（葉の下面とのすき間 0.24 → 1.7m）
+[CC-FIX] 台地の中に立つ縁の岩 8 個を置かない（台地 20）・ハローの梁 48 本を長さ × 1.035（区画の間のすき間）
+[S2-TOUCH] 触れる部品（ビット 128）: 腰壁 178 区画 → CC_WAISTWALL_01 + 短い区画 CC_WAISTWALL_02 24 個・計 1168 個（長さの倍率 0.80〜1.21）｜ 胸壁 24 区画 → CC_PARAPET_01 48 個（1.05〜1.05）｜ 遮蔽 20 基 → CC_COVER_BOX_10B 28 個（長さ 0.93〜1.12・厚み 1.33〜1.33）
+[S3-COVER] 遮蔽の混ぜ（ビット 16384）: 20 基 = CC_COVER_BOX_10B 8 基 12 個（長さ 0.93〜1.12・厚み 1.33）・CC_WALL_FLUSH_01 5 基 12 個（長さ 0.85〜0.94・厚み 1.15）・CC_WALL_FLUSH_03 7 基 25 個（長さ 0.99〜1.00・厚み 1.20） ｜ 引き伸ばしは幅の内
+[S2-STRUCT] 触れない構造（ビット 256）: ハローの橋脚 16 本 = 基部 CC_AQUEDUCT_PIER_02（5.0 × 4.9 × 10.5m）+ 軸 CC_AQUEDUCT_PIER_03（3.9 × 3.5 × 13.5m）= 一様の倍率（引き伸ばし 1.00）
+[S2-DRUM] 沈んだ広場の円筒の裾の岩（ビット 4096・当たり無し）: 8 個（道・坂に掛かる 14 は置かない）・底 −13m・高さ 5.4〜6.8m（頭は闘技場の床より下）
+[S3-MESA] 近い台地（ビット 8192・当たり無し・影なし）: 20 か所 = CC_MESA_01 8・CC_MESA_03 8・CC_MESA_04 4 ｜ 一様の倍率 110〜410（設計の半径に対して × 0.94〜1.12）｜ 頂 = 設計の頂との差 -1.2〜+0.0m ｜ 隣（方位の順）で同じ資産 4（うち向きも同じ 0）・鏡映の対で同じ資産と向き 0 ｜ 岩塔・尖岩（MESA_02・SPIRE_ROCK）は棚に無い = 添えていない
+[S4-MESA] 近い台地の新しい割り当て（pairs・xgear.CCKitAsset のビット 8388608・xgear.LB のビット 8192・当たり無し・影なし）: 20 か所 = CC_MESA_01 4・CC_MESA_02 4・CC_MESA_03 8・CC_MESA_04 4 ｜ 前の割り当て（s3_mesa）から替わった台地 4（M0 象限 0・M2 象限 0・M0 象限 2・M2 象限 2）｜ 一様の倍率 110〜410（設計の半径に対して × 0.92〜1.12）｜ 頂 = 設計の頂との差 -1.2〜+0.0m ｜ 隣（方位の順）で同じ資産 0（うち向きも同じ 0）・鏡映の対で同じ資産と向き 0 ｜ 雲海の上に出る高さ ÷ 資産の高さ 43〜98%（うち CC_MESA_02 = 43〜50% = 残りは雲海の下）
+[S4-CPIER] 道の橋脚（xgear.CCKitAsset のビット 16777216・当たり無し・xgear.LB に依らない）: 箱 163 → 資産 173 個 = M01 41・M02 36・N01 48・N02 48 ｜ 側面 箱 20 → 20 個（横切る長さ 12.7〜13.0m・長さの倍率 0.87〜1.00） / 門の道 箱 8 → 8 個（横切る長さ 5.7〜8.1m・長さの倍率 1.00〜1.00） / 中州の入口の橋 箱 4 → 4 個（横切る長さ 5.7〜8.1m・長さの倍率 1.00〜1.00） / 中央レーン 箱 10 → 20 個（横切る長さ 23.0〜23.0m・長さの倍率 0.83〜0.83） / 外環 箱 84 → 84 個（横切る長さ 5.7〜8.2m・長さの倍率 1.00〜1.00） / 中環 箱 37 → 37 個（横切る長さ 12.7〜13.0m・長さの倍率 0.87〜1.00） ｜ 隣どうし（道に沿った順）で同じ資産 3（うち両方とも円盤の円筒の内 = 見えない 3）｜ 置いた後の頂点: 底の浮き 最大 0.000m・頂の刺さり 最大 0.000m・床の縁の外へ出た端 0 ｜ 手続きのまま残す箱 6（tb_apron_pier_NE・tb_apron_pier_SE・tb_tower_foot_NE_-1・tb_tower_foot_NE_1・tb_tower_foot_SE_-1・tb_tower_foot_SE_1）
+[S2-ROCK] 結晶の母岩（ビット 2048・当たり無し）: 70 個（群れ 80 のうち 地面の無い種類・霧の中 44・走れる面の 2m 以内 8 は置かない）
+[S2-RULER] s2_cover: 測った 20 区画・物差しの外 0 ｜ ずれ（+ = 見えが当たりより内）p5 の最小 -5.8cm・p95 の最大 +8.7cm・平均の最大 4.2cm（決まり ±10cm・平均 ≤ 5cm）✅
+[S2-RULER] s2_parapet: 測った 24 区画・物差しの外 0 ｜ ずれ（+ = 見えが当たりより内）p5 の最小 -5.2cm・p95 の最大 +2.6cm・平均の最大 2.0cm（決まり ±10cm・平均 ≤ 5cm）✅
+[S2-RULER] s2_waist: 測った 44 区画・物差しの外 0 ｜ ずれ（+ = 見えが当たりより内）p5 の最小 -5.1cm・p95 の最大 +1.8cm・平均の最大 1.6cm（決まり ±10cm・平均 ≤ 5cm）✅
+[S2-RULER] s3_cover: 測った 20 区画・物差しの外 0 ｜ ずれ（+ = 見えが当たりより内）p5 の最小 -5.8cm・p95 の最大 +8.7cm・平均の最大 4.2cm（決まり ±10cm・平均 ≤ 5cm）✅
+[S5-TB] 可動橋の部品（xgear.CCKitAsset s5_tower 33554432・s5_stone 67108864・当たりは前の箱のまま）: 資産 36 個 = COUNTERWEIGHT_01 4・LIFTBEAM_01 12・SADDLE_01 6・TOWER_01 12・WINCH_01 2 ｜ 塔 4 本 × 3 段（長さの倍率 1.032〜1.032・厚み 1.018〜1.018）｜ 腕 4 本 × 3 節（一様 ×10.20・太さ 2.56 × 3.13m・傾き 12.0°）｜ 重り 4（×7.54・高さ 7.40m・底 19.2〜19.2m〔前の箱の底 21.1m〕）｜ 小屋 2（×8.03・7.88 × 5.50 × 5.95m・足 段丘 -14.0〜床 0.05m）｜ 受け台 2 か所 × 3 個（×3.18・3.11 × 1.59 × 2.12m・葉の幅 10m のうち 9.32m・奥行き 1.59m / 箱 4m）
+[S5-TB] 棚（置かない = 仮の形 / 手続きの形のまま）: RIB_01 = 肋の枠が立っている（正面 L×H の向こうが見える 29.5%）・深さ ÷ 幅 0.48（発注 0.25）= 幅 10m で深さ 4.8〜6.7m（今の肋 0.9m） ｜ BUFFER_01 = ◎ 物差しの外（ずれ p5 −18.0cm・面の欠け 8.6%）= 基部が胴より 18% 広い・比 1.33 : 1.32 : 1（発注 4 : 1 : 1） ｜ BAR_01 = ◎ 物差しの外（面の欠け 16.0〜18.6%・p5 −10.5cm）= 2 本の柱の間で梁の下が抜けている（正面の向こうが見える 19.8%） ｜ HATCH_COLLAR_01 = L 字でない（上から見た占有 95%・4 象限とも ≥ 0.89）= 下 40% が全面の板・上 60% は 25% × 29% の小さな立ち上がり
+[S5-RULER] 帯 +0.15〜+1.01m: s5_tower: 測った 4 区画・物差しの外 0 ｜ ずれ（+ = 見えが当たりより内）p5 の最小 -4.9cm・p95 の最大 +9.1cm・平均の最大 3.4cm（決まり ±10cm・平均 ≤ 5cm）✅
+[S5-RULER] 帯 +0.15〜+1.41m（OPERATOR = 名指し・決まりではない）: s5_tower: 測った 4 区画・物差しの外 4 ｜ ずれ（+ = 見えが当たりより内）p5 の最小 -8.0cm・p95 の最大 +8.0cm・平均の最大 4.0cm（決まり ±10cm・平均 ≤ 5cm）🔴
+[CC-SLOT] 置く物 264（beam 48・cover 20・debris 12・giant 2・halo_pier 16・pylon 16・rail 104・rim_gate 2・rim_rock 150・ruin 8・s2_cover 28・s2_drum 8・s2_halo 32・s2_parapet 48・s2_rock 70・s2_waist 1168・s3_cover 49・s3_mesa 20・s4_cpier 173・s4_mesa 20・s5_stone 24・s5_tower 12）→ 資産のインスタンス 2030 ｜ 見えの仮の形 30 類（PX 15・PXA 13）｜ 見えを隠す当たりの類 COVER,TRIM
+[CC-KIT] 走れる面の上の当たり: 意図した物 32 個（遮蔽・コア・尖塔）・🔴 意図しない物 0 個 ✅
+[CC-KIT] 柵の見え（箱は前のまま）: 外環 178 枚 2454m（既定 ON）・ほかの縁 388 枚 3957m（既定 OFF = 見えない当たりのまま）
+[CC-KIT] 腰壁の当たり（C-2N-F・L5 の比較・外環だけ）: 箱 178 枚 = 床 −0.3〜床 +1.2m ｜ 箱の両端の床の差の最大 0.019m（箱は水平 = 差の分だけ壁の形からずれる）
+[CC-KIT] halo_p: glb 78 類（計 231648 三角形・当たり 19 類・走れる ARENA,BASE_A,BASE_B,PLAZA,ROAD）・柵 566 枚（境界 17 本）→ ../try0/cc_halo_p.build.json / C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h6/try0\ue\Saved\XGearGen\cc_kit\halo_p

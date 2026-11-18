@@ -1,0 +1,74 @@
+[CMP] 本物と同じ_try0 = C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h6/try0/cc_halo_p.build.json ｜ try1 = C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h6/try1/cc_halo_p.build.json
+[CMP] 生成物のファイル（glb + 面の表 png）: 本物と同じ_try0 80・try1 85 ｜ sha256 が同じ 80・変わった 0・無くなった 0・足された 5
+       足された: PXA_S6_LEAF_BR_NE_LEAF.glb, PXA_S6_LEAF_BR_NE_LEAFV.glb, PXA_S6_LEAF_BR_SE_LEAF.glb, PXA_S6_LEAF_BR_SE_LEAFV.glb, PXA_S6_SUPPORT_PH_STONE.glb
+[CMP] 類の表: 本物と同じ_try0 78・try1 83 ｜ 同じ 72・変わった 6・無くなった 0・足された 5
+       変わった類 BR_NE_LEAF: {"px_swap": [null, "s6_leaf"]}
+       変わった類 BR_NE_LEAFV: {"px_swap": [null, "s6_leaf"]}
+       変わった類 BR_SE_LEAF: {"px_swap": [null, "s6_leaf"]}
+       変わった類 BR_SE_LEAFV: {"px_swap": [null, "s6_leaf"]}
+       変わった類 PH_STONE: {"pxoff": [null, ["s6_support"]]}
+       変わった類 PXA_S5_STONE_PH_STONE: {"pxoff": [null, ["s6_support"]]}
+       足された類 PXA_S6_LEAF_BR_NE_LEAF: {"base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "emis": null, "ek": null, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_BOARD", "tris": 204, "file": "PXA_S6_LEAF_BR_NE_LEAF.glb", "uvs": 0, "mat_cls": "BR_NE_LEAF", "px": "PXA", "slot_kind": "s6_leaf", "s6_rest_of": "BR_NE_LEAF", "move": "NE_LEAF", "pxof": "BR_NE_LEAF", "movable": true}
+       足された類 PXA_S6_LEAF_BR_NE_LEAFV: {"base": [0.052, 0.058, 0.078], "rough": 0.42, "metal": 0.85, "emis": null, "ek": null, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_BOARD", "tris": 48, "file": "PXA_S6_LEAF_BR_NE_LEAFV.glb", "uvs": 0, "mat_cls": "BR_NE_LEAFV", "px": "PXA", "slot_kind": "s6_leaf", "s6_rest_of": "BR_NE_LEAFV", "move": "NE_LEAF", "pxof": "BR_NE_LEAFV", "movable": true}
+       足された類 PXA_S6_LEAF_BR_SE_LEAF: {"base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "emis": null, "ek": null, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_BOARD", "tris": 204, "file": "PXA_S6_LEAF_BR_SE_LEAF.glb", "uvs": 0, "mat_cls": "BR_SE_LEAF", "px": "PXA", "slot_kind": "s6_leaf", "s6_rest_of": "BR_SE_LEAF", "move": "SE_LEAF", "pxof": "BR_SE_LEAF", "movable": true}
+       足された類 PXA_S6_LEAF_BR_SE_LEAFV: {"base": [0.052, 0.058, 0.078], "rough": 0.42, "metal": 0.85, "emis": null, "ek": null, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_BOARD", "tris": 48, "file": "PXA_S6_LEAF_BR_SE_LEAFV.glb", "uvs": 0, "mat_cls": "BR_SE_LEAFV", "px": "PXA", "slot_kind": "s6_leaf", "s6_rest_of": "BR_SE_LEAFV", "move": "SE_LEAF", "pxof": "BR_SE_LEAFV", "movable": true}
+       足された類 PXA_S6_SUPPORT_PH_STONE: {"base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "emis": null, "ek": null, "collide": false, "walk": false, "nanite": true, "shadow": true, "tag": "CC_KIT_BOARD", "tris": 184, "file": "PXA_S6_SUPPORT_PH_STONE.glb", "uvs": 0, "mat_cls": "PH_STONE", "px": "PXA", "slot_kind": "s6_support", "s6_rest_of": "PH_STONE", "pxoff": ["s5_stone"]}
+[CMP] 資産のインスタンス: 本物と同じ_try0 2030・try1 2132（差 +102）
+       beam            48 →    48
+       cover           20 →    20
+       debris          12 →    12
+       giant            2 →     2
+       halo_pier       16 →    16
+       pylon           16 →    16
+       rail           104 →   104
+       rim_gate         2 →     2
+       rim_rock       150 →   150
+       ruin             8 →     8
+       s2_cover        28 →    28
+       s2_drum          8 →     8
+       s2_halo         32 →    32
+       s2_parapet      48 →    48
+       s2_rock         70 →    70
+       s2_waist      1168 →  1168
+       s3_cover        49 →    49
+       s3_mesa         20 →    20
+       s4_cpier       173 →   173
+       s4_mesa         20 →    20
+       s5_stone        24 →    24
+       s5_tower        12 →    12
+       s6_corbel        0 →     2  ← 変わった
+       s6_fit           0 →    12  ← 変わった
+       s6_leaf          0 →    80  ← 変わった
+       s6_support       0 →     8  ← 変わった
+[CMP] 前のインスタンス 2030 個のうち、後にそのまま在る物 2024 個（🔴 欠けた / 変わった）・後の列の先頭 2030 個が前の列と同じ順で一致 = 🔴
+[CMP] 資産の三角形（インスタンス × 元の三角形）: 本物と同じ_try0 12,954,439・try1 13,592,379（差 +637940）
+[CMP] default_mask: 129986807 → 2143252727
+       slot_kinds[s6_corbel]: null → {"bit": 1073741824, "cls": "PH_STONE", "default": true, "tag": "CC_KIT_BOARD"}
+       slot_kinds[s6_fit]: null → {"bit": 536870912, "cls": "PH_STONE", "default": true, "tag": "CC_KIT_BOARD"}
+       slot_kinds[s6_leaf]: null → {"bit": 268435456, "cls": "PH_STONE", "default": true, "tag": "CC_KIT_BOARD"}
+       slot_kinds[s6_support]: null → {"bit": 134217728, "cls": "PH_STONE", "default": true, "tag": "CC_KIT_BOARD"}
+       asset_mats[CC_PIER_BASE_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.18086, 0.18033, 0.20054]}
+       asset_mats[CC_PIER_CAPITAL_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.1749, 0.0937, 0.32397], "far": {"contrast": 1.0}}
+       asset_mats[CC_PIER_SHAFT_02]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.19336, 0.184, 0.35588]}
+       asset_mats[CC_TB_BUFFER_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.28726, 0.27648, 0.51215]}
+       asset_mats[CC_TB_CABLE_EYE_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.28504, 0.23642, 0.46193]}
+       asset_mats[CC_TB_HEAD_CORBEL_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.12968, 0.11824, 0.17829]}
+       asset_mats[CC_TB_PIVOT_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.13295, 0.11367, 0.16172]}
+       asset_mats[CC_TB_RIB_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.15435, 0.132, 0.25766]}
+       asset_mats[CC_TB_SADDLE_01]: {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.1351, 0.13318, 0.24939]} → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.13722, 0.12881, 0.22177]}
+       assets[CC_PIER_BASE_01]: {"group": "halo"} → {"group": "halo", "file": "assets/ai_processed/cc_kit/CC_PIER_BASE_01_ai.glb", "L": 0.7734081413330197, "T": 0.767665026612528, "H": 0.9763320684432983, "tris": 7035, "sha": "fbf1843d4604dd4d901a627b9
+       assets[CC_PIER_CAPITAL_01]: {"group": "halo"} → {"group": "halo", "file": "assets/ai_processed/cc_kit/CC_PIER_CAPITAL_01_ai.glb", "L": 0.8381516933441162, "T": 0.8266439437866211, "H": 0.98008131980896, "tris": 7150, "sha": "87a1722537c17d98ffc57c5
+       assets[CC_PIER_SHAFT_01]: {"group": "halo"} → {"group": "halo", "file": "assets/ai_processed/cc_kit/CC_PIER_SHAFT_01_ai.glb", "L": 0.4621041715145111, "T": 0.4621041715145111, "H": 0.9798142611980438, "tris": 9716, "sha": "a553616b2b30e911b7ab989
+       assets[CC_PIER_SHAFT_02]: {"group": "halo"} → {"group": "halo", "file": "assets/ai_processed/cc_kit/CC_PIER_SHAFT_02_ai.glb", "L": 0.4448297619819641, "T": 0.42757345736026764, "H": 0.9797759652137756, "tris": 10408, "sha": "f5f90a0296730acb48ab9
+       assets[CC_RELIC_PLINTH_01]: {"group": "isle"} → {"group": "isle", "file": "assets/ai_processed/cc_kit/CC_RELIC_PLINTH_01_ai.glb", "L": 0.9794136881828308, "T": 0.956413745880127, "H": 0.6689146161079407, "tris": 12266, "sha": "5f8b6fbea97f8ad3e2260
+       assets[CC_TB_BAR_01]: {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_BAR_01_ai.glb", "L": 0.9766226383820695, "T": 0.29356240929988164, "H": 0.37990425527095795, "tris": 5945, "sha": "df215ca8bf6877d9239a68c → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_BAR_01_ai.glb", "L": 0.979118700796068, "T": 0.9005592435370275, "H": 0.16861537843942642, "tris": 5379, "sha": "03331844871570aa503bf65e3
+       assets[CC_TB_BUFFER_01]: {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_BUFFER_01_ai.glb", "L": 0.9789911450644202, "T": 0.9751519831908451, "H": 0.7371227443218231, "tris": 5561, "sha": "c948cb66bf517847431c23 → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_BUFFER_01_ai.glb", "L": 0.979605108499527, "T": 0.97577103972435, "H": 0.9297621846199036, "tris": 7393, "sha": "6ba5f2c741f30ea7c29a7ba84
+       assets[CC_TB_CABLE_EYE_01]: {"group": "bridge"} → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_CABLE_EYE_01_ai.glb", "L": 0.7608506956011283, "T": 0.45037758199222755, "H": 0.9774152040481567, "tris": 2245, "sha": "f0264f75a9b4e6245c
+       assets[CC_TB_HATCH_COLLAR_01]: {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_HATCH_COLLAR_01_ai.glb", "L": 0.9803230435807555, "T": 0.8498690993745177, "H": 0.6484328508377075, "tris": 4355, "sha": "229580055077090e → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_HATCH_COLLAR_01_ai.glb", "L": 0.9784702062606812, "T": 0.945854514837265, "H": 0.519932210445404, "tris": 5349, "sha": "18f7fe00db3a0e456b
+       assets[CC_TB_HEAD_CORBEL_01]: {"group": "bridge"} → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_HEAD_CORBEL_01_ai.glb", "L": 0.978833225058231, "T": 0.5133607072547935, "H": 0.6972510814666748, "tris": 10209, "sha": "9a00e45b4bdbe2806
+       assets[CC_TB_PIVOT_01]: {"group": "bridge"} → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_PIVOT_01_ai.glb", "L": 0.8284123214934062, "T": 0.6523985842185391, "H": 0.9776413440704346, "tris": 8337, "sha": "c329df9782fb80899749271
+       assets[CC_TB_RIB_01]: {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_RIB_01_ai.glb", "L": 0.9795269647001439, "T": 0.4696362026819675, "H": 0.6536568701267242, "tris": 5959, "sha": "88ec2e73dd7259957dafbd30b → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_RIB_01_ai.glb", "L": 0.9807722846180497, "T": 0.41649235645230015, "H": 0.17657742649316788, "tris": 5897, "sha": "d61dc5597e31ccfdeecd595
+       assets[CC_TB_SADDLE_01]: {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_SADDLE_01_ai.glb", "L": 0.9788211860643075, "T": 0.4999458007803258, "H": 0.6665944755077362, "tris": 8077, "sha": "0427b794914e0f175027b7 → {"group": "bridge", "file": "assets/ai_processed/cc_kit/CC_TB_SADDLE_01_ai.glb", "L": 0.9803685215962121, "T": 0.7885156250147418, "H": 0.6446258723735809, "tris": 6667, "sha": "a4a428e3246727f88f874d
+[CMP] ほかの鍵（23 個）で違う物: tb5, tb6
+       tb5: 4288 文字 → 4286 文字
+       tb6: 4 文字 → 18018 文字

@@ -1,0 +1,164 @@
+=== 置かれた 13 体（C:\Users\佐藤　陸\prismfall\prismfall\assets\ai_models\core_conquest・読むだけ）===
+E2 isle/CC_RELIC_PLINTH_01.glb | 7.64MB sha256 5aa419c3f632d441… | tris 12,266（目安 4,000〜8,000・上限との比 1.53） verts 10,558 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.9794 × Y(up) 0.6689 × Z 0.9564 | 長 X | 長/高 1.464・短/高 1.430・長/短 1.024 | 足跡の主軸 -28.4°・長/短 1.04
+   発注 6.0 × 6.0 × 2.4（長/高 2.500・短/高 2.500・長/短 1.000）・数 2 | 高さで一様に合わせると 長 -41%・短 -43%
+   原点 = 底の中心から X -0.0001 Y +0.3307 Z -0.0000（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 546・X 0.962 Z 0.951（98% × 99%）・底の傾き 0.08°
+   材 tripo_material_2234573a-68f8-44e0-b4fa-343cccd4dea1 ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 2,091,159 B (4096, 4096) RGB
+   画像 1 image/jpeg 1,019,752 B (4096, 4096) RGB
+   画像 2 image/png 4,120,061 B (4096, 4096) RGB
+   ルートの変換 {}
+E13 bridge/CC_TB_BAR_01.glb | 11.66MB sha256 0d422af06ebd7e3c… | tris 5,379（目安 2,000〜4,000・上限との比 1.34） verts 7,280 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.9006 × Y(up) 0.1686 × Z 0.9791 | 長 Z | 長/高 5.807・短/高 5.341・長/短 1.087 | 足跡の主軸 +44.8°・長/短 1.16
+   発注 3.5 × 0.8 × 1.2（長/高 2.917・短/高 0.667・長/短 4.375）・数 8 | 高さで一様に合わせると 長 +99%・短 +701%
+   原点 = 底の中心から X -0.0012 Y +0.0833 Z +0.0001（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 146・X 0.878 Z 0.280（97% × 29%）・底の傾き 0.03°
+   材 tripo_material_95bad57b-680d-4abb-9791-04c49a5ca608 ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 4,362,618 B (4096, 4096) RGB
+   画像 1 image/jpeg 1,694,432 B (4096, 4096) RGB
+   画像 2 image/png 5,337,730 B (4096, 4096) RGB
+   ルートの変換 {}
+E8 bridge/CC_TB_RIB_01.glb | 9.45MB sha256 c3b9da10ae036648… | tris 5,897（目安 0〜4,000・上限との比 1.47） verts 7,549 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.4165 × Y(up) 0.1766 × Z 0.9808 | 長 Z | 長/高 5.554・短/高 2.359・長/短 2.355 | 足跡の主軸 +90.0°・長/短 2.16
+   発注 10.0 × 5.0 × 2.5（長/高 4.000・短/高 2.000・長/短 2.000）・数 68 | 高さで一様に合わせると 長 +39%・短 +18%
+   原点 = 底の中心から X -0.0005 Y +0.0892 Z +0.0002（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 44・X 0.347 Z 0.031（83% × 3%）・底の傾き 2.36°
+   材 tripo_material_afaf40b9-96ca-472b-8631-7d1d9704b1a7 ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 3,159,641 B (4096, 4096) RGB
+   画像 1 image/jpeg 1,526,185 B (4096, 4096) RGB
+   画像 2 image/png 4,487,813 B (4096, 4096) RGB
+   ルートの変換 {}
+E11 bridge/CC_TB_BUFFER_01.glb | 12.23MB sha256 af020737c0769a5a… | tris 7,393（目安 3,000〜5,000・上限との比 1.48） verts 6,165 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.9796 × Y(up) 0.9298 × Z 0.9758 | 長 X | 長/高 1.054・短/高 1.049・長/短 1.004 | 足跡の主軸 -51.4°・長/短 1.15
+   発注 6.0 × 1.6 × 1.6（長/高 3.750・短/高 1.000・長/短 3.750）・数 6 | 高さで一様に合わせると 長 -72%・短 +5%
+   原点 = 底の中心から X -0.0001 Y +0.4668 Z -0.0018（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 682・X 0.924 Z 0.890（94% × 91%）・底の傾き 0.11°
+   材 tripo_material_cfe870ce-41e5-4591-9bbf-416d36f4ddfd ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 3,104,217 B (4096, 4096) RGB
+   画像 1 image/jpeg 3,856,318 B (4096, 4096) RGB
+   画像 2 image/png 5,027,561 B (4096, 4096) RGB
+   ルートの変換 {}
+E14 bridge/CC_TB_HATCH_COLLAR_01.glb | 11.22MB sha256 ed55ad238e386b6b… | tris 5,349（目安 2,000〜4,000・上限との比 1.34） verts 5,449 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.9785 × Y(up) 0.5199 × Z 0.9459 | 長 X | 長/高 1.882・短/高 1.819・長/短 1.034 | 足跡の主軸 +10.2°・長/短 1.11
+   発注 2.0 × 2.0 × 1.0（長/高 2.000・短/高 2.000・長/短 1.000）・数 16 | 高さで一様に合わせると 長 -6%・短 -9%
+   原点 = 底の中心から X +0.0012 Y +0.2619 Z +0.0001（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 85・X 0.923 Z 0.890（94% × 94%）・底の傾き 0.37°
+   材 tripo_material_3d228721-38af-4a57-ad0b-642e95eaa4ef ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 2,742,383 B (4096, 4096) RGB
+   画像 1 image/jpeg 2,617,183 B (4096, 4096) RGB
+   画像 2 image/png 5,650,400 B (4096, 4096) RGB
+   ルートの変換 {}
+E18 bridge/CC_TB_PIVOT_01.glb | 7.87MB sha256 b211c83128d7b53c… | tris 8,337（目安 3,000〜6,000・上限との比 1.39） verts 12,147 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.6524 × Y(up) 0.9776 × Z 0.8284 | 長 Z | 長/高 0.847・短/高 0.667・長/短 1.270 | 足跡の主軸 +88.2°・長/短 1.33
+   発注 5.0 × 5.0 × 2.0（長/高 2.500・短/高 2.500・長/短 1.000）・数 4 | 高さで一様に合わせると 長 -66%・短 -73%
+   原点 = 底の中心から X -0.0001 Y +0.4888 Z -0.0001（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 699・X 0.457 Z 0.492（70% × 59%）・底の傾き 0.15°
+   材 tripo_material_d7481604-04bf-4d36-a606-69991103735f ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 2,695,037 B (4096, 4096) RGB
+   画像 1 image/jpeg 1,467,648 B (4096, 4096) RGB
+   画像 2 image/png 3,263,172 B (4096, 4096) RGB
+   ルートの変換 {}
+E19 bridge/CC_TB_CABLE_EYE_01.glb | 9.40MB sha256 36c4d2b445c3995f… | tris 2,245（目安 0〜2,000・上限との比 1.12） verts 1,762 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.4504 × Y(up) 0.9774 × Z 0.7609 | 長 Z | 長/高 0.778・短/高 0.461・長/短 1.689 | 足跡の主軸 +89.9°・長/短 1.43
+   発注 1.0 × 0.6 × 1.0（長/高 1.000・短/高 0.600・長/短 1.667）・数 8 | 高さで一様に合わせると 長 -22%・短 -23%
+   原点 = 底の中心から X +0.0005 Y +0.4896 Z -0.0001（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 220・X 0.404 Z 0.657（90% × 86%）・底の傾き 0.42°
+   材 tripo_material_634ec9c4-4053-409e-9b60-d79834c19e8d ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 2,594,681 B (4096, 4096) RGB
+   画像 1 image/jpeg 1,610,433 B (4096, 4096) RGB
+   画像 2 image/png 5,124,869 B (4096, 4096) RGB
+   ルートの変換 {}
+E10 bridge/CC_TB_SADDLE_01.glb | 8.31MB sha256 0a37107c307bf36a… | tris 6,667（目安 3,000〜6,000・上限との比 1.11） verts 9,158 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.7885 × Y(up) 0.6446 × Z 0.9804 | 長 Z | 長/高 1.521・短/高 1.223・長/短 1.243 | 足跡の主軸 +86.5°・長/短 1.27
+   発注 10.0 × 4.0 × 2.1（長/高 4.762・短/高 1.905・長/短 2.500）・数 2 | 高さで一様に合わせると 長 -68%・短 -36%
+   原点 = 底の中心から X +0.0002 Y +0.3272 Z -0.0006（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 1215・X 0.767 Z 0.969（97% × 99%）・底の傾き 0.07°
+   材 tripo_material_29ed9897-604f-41d5-8cc5-7167d16ac8a3 ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 2,766,081 B (4096, 4096) RGB
+   画像 1 image/jpeg 2,297,140 B (4096, 4096) RGB
+   画像 2 image/png 2,910,141 B (4096, 4096) RGB
+   ルートの変換 {}
+E16 bridge/CC_TB_HEAD_CORBEL_01.glb | 7.93MB sha256 c6e63407923fab1c… | tris 10,209（目安 4,000〜8,000・上限との比 1.28） verts 14,676 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.5134 × Y(up) 0.6973 × Z 0.9788 | 長 Z | 長/高 1.404・短/高 0.736・長/短 1.907 | 足跡の主軸 +90.0°・長/短 1.62
+   発注 18.0 × 3.0 × 4.0（長/高 4.500・短/高 0.750・長/短 6.000）・数 2 | 高さで一様に合わせると 長 -69%・短 -2%
+   原点 = 底の中心から X -0.0008 Y +0.3478 Z +0.0001（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 151・X 0.186 Z 0.163（36% × 17%）・底の傾き 0.95°
+   材 tripo_material_fd755d7a-eb15-4dce-a266-fe54b30803d0 ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 2,942,177 B (4096, 4096) RGB
+   画像 1 image/jpeg 1,437,948 B (4096, 4096) RGB
+   画像 2 image/png 3,017,869 B (4096, 4096) RGB
+   ルートの変換 {}
+#40 halo/CC_PIER_BASE_01.glb | 9.95MB sha256 8f736184c5bb988b… | tris 7,035（目安 3,000〜5,000・上限との比 1.41） verts 7,784 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.7677 × Y(up) 0.9763 × Z 0.7734 | 長 Z | 長/高 0.792・短/高 0.786・長/短 1.007 | 足跡の主軸 -21.1°・長/短 1.05
+   発注 4.0 × 4.0 × 3.0（長/高 1.333・短/高 1.333・長/短 1.000）・数 2 | 高さで一様に合わせると 長 -41%・短 -41%
+   原点 = 底の中心から X +0.0015 Y +0.4892 Z -0.0011（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 425・X 0.749 Z 0.766（98% × 99%）・底の傾き 0.22°
+   前の手がかり（halo）: top20_x 0.396 ・ top20_z 0.400 ・ taper 0.517
+   材 tripo_material_ac7a1d6e-7751-449a-a44b-6700606d0e10 ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 3,986,144 B (4096, 4096) RGB
+   画像 1 image/jpeg 1,525,375 B (4096, 4096) RGB
+   画像 2 image/png 4,147,169 B (4096, 4096) RGB
+   ルートの変換 {}
+#41 halo/CC_PIER_SHAFT_01.glb | 7.45MB sha256 14effbed6ed5a92e… | tris 9,716（目安 4,000〜7,000・上限との比 1.39） verts 10,750 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.4621 × Y(up) 0.9798 × Z 0.4621 | 長 X | 長/高 0.472・短/高 0.472・長/短 1.000 | 足跡の主軸 -3.0°・長/短 1.08
+   発注 3.0 × 3.0 × 9.0（長/高 0.333・短/高 0.333・長/短 1.000）・数 2 | 高さで一様に合わせると 長 +41%・短 +41%
+   原点 = 底の中心から X +0.0003 Y +0.4896 Z +0.0006（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 630・X 0.451 Z 0.447（98% × 97%）・底の傾き 0.13°
+   前の手がかり（halo）: top20_x 0.416 ・ top20_z 0.395 ・ taper 0.900
+   材 tripo_material_484d5acd-48e3-4538-a890-ea7ad40ba189 ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 2,689,004 B (4096, 4096) RGB
+   画像 1 image/jpeg 1,504,619 B (4096, 4096) RGB
+   画像 2 image/png 2,851,237 B (4096, 4096) RGB
+   ルートの変換 {}
+#42 halo/CC_PIER_SHAFT_02.glb | 9.06MB sha256 5cf600bf4589429c… | tris 10,408（目安 4,000〜7,000・上限との比 1.49） verts 10,148 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.4448 × Y(up) 0.9798 × Z 0.4276 | 長 X | 長/高 0.454・短/高 0.436・長/短 1.040 | 足跡の主軸 +3.0°・長/短 1.08
+   発注 3.0 × 3.0 × 9.0（長/高 0.333・短/高 0.333・長/短 1.000）・数 2 | 高さで一様に合わせると 長 +36%・短 +31%
+   原点 = 底の中心から X +0.0009 Y +0.4899 Z +0.0001（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 1186・X 0.439 Z 0.422（99% × 99%）・底の傾き 0.26°
+   前の手がかり（halo）: top20_x 0.420 ・ top20_z 0.414 ・ taper 0.944
+   材 tripo_material_69acefe8-9610-4b85-a782-7f92447b6a29 ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 3,138,792 B (4096, 4096) RGB
+   画像 1 image/jpeg 1,912,587 B (4096, 4096) RGB
+   画像 2 image/png 3,615,618 B (4096, 4096) RGB
+   ルートの変換 {}
+#43 halo/CC_PIER_CAPITAL_01.glb | 8.26MB sha256 404efa6622c7c98f… | tris 7,150（目安 3,000〜5,000・上限との比 1.43） verts 9,531 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.8382 × Y(up) 0.9801 × Z 0.8266 | 長 X | 長/高 0.855・短/高 0.843・長/短 1.014 | 足跡の主軸 +15.7°・長/短 1.04
+   発注 4.2 × 4.2 × 3.0（長/高 1.400・短/高 1.400・長/短 1.000）・数 2 | 高さで一様に合わせると 長 -39%・短 -40%
+   原点 = 底の中心から X +0.0001 Y +0.4898 Z -0.0002（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 453・X 0.827 Z 0.817（99% × 99%）・底の傾き 0.09°
+   前の手がかり（halo）: top20_x 0.462 ・ top20_z 0.455 ・ taper 0.549
+   材 tripo_material_499dc54a-2d69-4da2-804b-3433545bea42 ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 2,758,650 B (4096, 4096) RGB
+   画像 1 image/jpeg 1,376,103 B (4096, 4096) RGB
+   画像 2 image/png 3,780,305 B (4096, 4096) RGB
+   ルートの変換 {}
+
+=== 前の原本 5 体（上書きされる前 = 影の写し C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/shadow/assets/ai_models/core_conquest/bridge・同じ道具）===
+E13（旧） bridge/CC_TB_BAR_01.glb | 8.71MB sha256 04e6f7d0c2b3a65d… | tris 5,945 verts 8,514 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.2936 × Y(up) 0.3799 × Z 0.9766 | 長 Z | 長/高 2.571・短/高 0.773・長/短 3.327 | 足跡の主軸 +89.5°・長/短 3.68
+   原点 = 底の中心から X -0.0001 Y +0.1886 Z -0.0019（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 502・X 0.278 Z 0.885（95% × 91%）・底の傾き 0.02°
+   材 tripo_material_2f64f135-6b07-4b94-a65e-9a744f6c1f70 ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 2,612,289 B (4096, 4096) RGB
+   画像 1 image/jpeg 1,423,712 B (4096, 4096) RGB
+   画像 2 image/png 4,364,916 B (4096, 4096) RGB
+   ルートの変換 {}
+E8（旧） bridge/CC_TB_RIB_01.glb | 12.20MB sha256 c54e9ef6ce935f22… | tris 5,959 verts 9,155 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.4696 × Y(up) 0.6537 × Z 0.9795 | 長 Z | 長/高 1.499・短/高 0.718・長/短 2.086 | 足跡の主軸 -89.4°・長/短 2.25
+   原点 = 底の中心から X +0.0001 Y +0.3267 Z -0.0001（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 245・X 0.355 Z 0.884（76% × 90%）・底の傾き 0.03°
+   材 tripo_material_ceec6dab-20ae-45e3-8b27-9875f8d28322 ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 2,753,676 B (4096, 4096) RGB
+   画像 1 image/jpeg 2,545,022 B (4096, 4096) RGB
+   画像 2 image/png 6,571,383 B (4096, 4096) RGB
+   ルートの変換 {}
+E11（旧） bridge/CC_TB_BUFFER_01.glb | 12.66MB sha256 fcc3e3c45675a3bf… | tris 5,561 verts 5,410 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.9752 × Y(up) 0.7371 × Z 0.9790 | 長 Z | 長/高 1.328・短/高 1.323・長/短 1.004 | 足跡の主軸 -61.5°・長/短 1.11
+   原点 = 底の中心から X -0.0007 Y +0.3674 Z -0.0008（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 570・X 0.966 Z 0.964（99% × 98%）・底の傾き 0.02°
+   材 tripo_material_f6694fc8-ce33-4725-ba99-f13d1e3cd7c4 ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 3,139,403 B (4096, 4096) RGB
+   画像 1 image/jpeg 3,112,993 B (4096, 4096) RGB
+   画像 2 image/png 6,198,761 B (4096, 4096) RGB
+   ルートの変換 {}
+E14（旧） bridge/CC_TB_HATCH_COLLAR_01.glb | 9.28MB sha256 e89e047e5adbca02… | tris 4,355 verts 4,537 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.8499 × Y(up) 0.6484 × Z 0.9803 | 長 Z | 長/高 1.512・短/高 1.311・長/短 1.153 | 足跡の主軸 +78.4°・長/短 1.29
+   原点 = 底の中心から X +0.0000 Y +0.3252 Z +0.0000（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 749・X 0.829 Z 0.915（98% × 93%）・底の傾き 0.04°
+   材 tripo_material_1814d823-01c5-4a82-a51a-bd00dd0a2c8a ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 2,849,834 B (4096, 4096) RGB
+   画像 1 image/jpeg 1,932,496 B (4096, 4096) RGB
+   画像 2 image/png 4,324,350 B (4096, 4096) RGB
+   ルートの変換 {}
+E10（旧） bridge/CC_TB_SADDLE_01.glb | 8.33MB sha256 6d7a5e91528fb917… | tris 8,077 verts 10,958 | mesh 1 mat 1 img 3 skin 0 anim 0 | extensionsUsed []
+   ext X 0.4999 × Y(up) 0.6666 × Z 0.9788 | 長 Z | 長/高 1.468・短/高 0.750・長/短 1.958 | 足跡の主軸 -89.5°・長/短 1.76
+   原点 = 底の中心から X +0.0005 Y +0.3344 Z -0.0000（cc_kit_intake が止まる = |X| か |Z| > 最大の辺の 1% = 0.0098）| 底 2% の点 499・X 0.454 Z 0.944（91% × 96%）・底の傾き 0.06°
+   材 tripo_material_19a8944a-9837-4a8d-94d4-31a412320f92 ｜ base [1, 1, 1, 1] metal 1.0 rough 1.0 emis None tex baseColorTexture+metallicRoughnessTexture+normalTexture OPAQUE 両面 True
+   画像 0 image/jpeg 2,730,904 B (4096, 4096) RGB
+   画像 1 image/jpeg 2,268,729 B (4096, 4096) RGB
+   画像 2 image/png 2,926,431 B (4096, 4096) RGB
+   ルートの変換 {}

@@ -1,0 +1,13 @@
+[VIS6] 前 = C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h6/kit_before6_real/before.build.json（類 78・資産 2030・既定 129986807）｜ 後 = data/cc_halo_b.build.json（類 83・資産 2132・既定 2143252727）
+[VIS6] マスク 29323511    C++ が PXOFF を読む   ｜ 見える類 前 46・後 46（類の名前 + glb の sha が同じ = ✅）・見える資産 前 740・後 740（同じ = ✅）
+[VIS6] マスク 29323511    C++ が PXOFF を読まない ｜ 見える類 前 46・後 46（類の名前 + glb の sha が同じ = ✅）・見える資産 前 740・後 740（同じ = ✅）
+[VIS6] マスク 129986807   C++ が PXOFF を読む   ｜ 見える類 前 47・後 47（類の名前 + glb の sha が同じ = ✅）・見える資産 前 776・後 776（同じ = ✗）
+        見える資産の種類ごと（前 → 後）: 
+[VIS6] マスク 129986807   C++ が PXOFF を読まない ｜ 見える類 前 47・後 47（類の名前 + glb の sha が同じ = ✅）・見える資産 前 776・後 776（同じ = ✗）
+        見える資産の種類ごと（前 → 後）: 
+[VIS6] マスク 2143252727  C++ が PXOFF を読む   ｜ 見える類 前 47・後 46（類の名前 + glb の sha が同じ = ✗）・見える資産 前 776・後 878（同じ = ✗）
+        後だけに見える類: PXA_S6_LEAF_BR_NE_LEAF, PXA_S6_LEAF_BR_NE_LEAFV, PXA_S6_LEAF_BR_SE_LEAF, PXA_S6_LEAF_BR_SE_LEAFV ｜ 前だけに見える類: BR_NE_LEAF, BR_NE_LEAFV, BR_SE_LEAF, BR_SE_LEAFV, PXA_S5_STONE_PH_STONE
+        見える資産の種類ごと（前 → 後）: s6_corbel 0 → 2 ・ s6_fit 0 → 12 ・ s6_leaf 0 → 80 ・ s6_support 0 → 8
+[VIS6] マスク 2143252727  C++ が PXOFF を読まない ｜ 見える類 前 47・後 48（類の名前 + glb の sha が同じ = ✗）・見える資産 前 776・後 878（同じ = ✗）
+        後だけに見える類: PXA_S6_LEAF_BR_NE_LEAF, PXA_S6_LEAF_BR_NE_LEAFV, PXA_S6_LEAF_BR_SE_LEAF, PXA_S6_LEAF_BR_SE_LEAFV, PXA_S6_SUPPORT_PH_STONE ｜ 前だけに見える類: BR_NE_LEAF, BR_NE_LEAFV, BR_SE_LEAF, BR_SE_LEAFV
+        見える資産の種類ごと（前 → 後）: s6_corbel 0 → 2 ・ s6_fit 0 → 12 ・ s6_leaf 0 → 80 ・ s6_support 0 → 8

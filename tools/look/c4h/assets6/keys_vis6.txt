@@ -1,0 +1,6 @@
+try0 ｜ 出し直し 5 + 新 8 の鍵を持つインスタンス（種類ごと・隠れている物も）: {('CC_TB_SADDLE_01', 's5_stone'): 6}
+   mask 29323511: 見える鍵のうち 出し直し 5 = {}・新 8 = {} ｜ 見える鍵の数 39
+   mask 129986807: 見える鍵のうち 出し直し 5 = {'CC_TB_SADDLE_01': 6}・新 8 = {} ｜ 見える鍵の数 44
+try1 ｜ 出し直し 5 + 新 8 の鍵を持つインスタンス（種類ごと・隠れている物も）: {('CC_TB_SADDLE_01', 's5_stone'): 6, ('CC_PIER_BASE_01', 's6_support'): 2, ('CC_PIER_SHAFT_02', 's6_support'): 4, ('CC_PIER_CAPITAL_01', 's6_support'): 2, ('CC_TB_HEAD_CORBEL_01', 's6_corbel'): 2, ('CC_TB_RIB_01', 's6_leaf'): 58, ('CC_TB_BUFFER_01', 's6_leaf'): 22, ('CC_TB_PIVOT_01', 's6_fit'): 4, ('CC_TB_CABLE_EYE_01', 's6_fit'): 8}
+   mask 29323511: 見える鍵のうち 出し直し 5 = {}・新 8 = {} ｜ 見える鍵の数 39
+   mask 129986807: 見える鍵のうち 出し直し 5 = {'CC_TB_SADDLE_01': 6}・新 8 = {} ｜ 見える鍵の数 44

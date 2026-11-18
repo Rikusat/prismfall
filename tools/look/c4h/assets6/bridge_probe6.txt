@@ -1,0 +1,56 @@
+design tools/c2n/designer/design_c2p.py built in 63.8s
+classes: {'BR_NE_BAR': 12, 'BR_NE_CHUTE': 96, 'BR_NE_LEAF': 216, 'BR_NE_LEAFV': 456, 'BR_SE_BAR': 12, 'BR_SE_CHUTE': 96, 'BR_SE_LEAF': 216, 'BR_SE_LEAFV': 456, 'PH_RELIC': 24, 'PH_SOLID': 88, 'PH_STONE': 204, 'PIER': 1690}
+  obox BR_NE_BAR      half (0.4, 7.0, 0.6)        x 1
+  obox BR_NE_CHUTE    half (0.07, 2.95, 10.29)    x 4
+  obox BR_NE_CHUTE    half (2.95, 0.07, 10.29)    x 4
+  obox BR_NE_LEAF     half (0.25, 2.0, 0.6)       x 2
+  obox BR_NE_LEAF     half (0.3, 9.0, 0.8)        x 1
+  obox BR_NE_LEAF     half (1.0, 2.5, 0.8)        x 4
+  obox BR_NE_LEAF     half (4.51, 0.25, 0.6)      x 2
+  obox BR_NE_LEAF     half (4.51, 0.25, 0.8)      x 2
+  obox BR_NE_LEAF     half (4.51, 3.5, 0.8)       x 1
+  obox BR_NE_LEAF     half (24.55, 0.25, 0.6)     x 2
+  obox BR_NE_LEAF     half (24.55, 5.0, 0.8)      x 1
+  obox BR_NE_LEAF     half (60.01, 0.25, 0.6)     x 2
+  obox BR_NE_LEAF     half (60.01, 5.0, 0.8)      x 1
+  obox BR_NE_LEAFV    half (0.3, 5.0, 0.45)       x 34
+  obox BR_NE_LEAFV    half (24.55, 0.12, 0.06)    x 2
+  obox BR_NE_LEAFV    half (60.01, 0.12, 0.06)    x 2
+  obox BR_SE_BAR      half (0.4, 7.0, 0.6)        x 1
+  obox BR_SE_CHUTE    half (0.07, 2.95, 10.29)    x 4
+  obox BR_SE_CHUTE    half (2.95, 0.07, 10.29)    x 4
+  obox BR_SE_LEAF     half (0.25, 2.0, 0.6)       x 2
+  obox BR_SE_LEAF     half (0.3, 9.0, 0.8)        x 1
+  obox BR_SE_LEAF     half (1.0, 2.5, 0.8)        x 4
+  obox BR_SE_LEAF     half (4.51, 0.25, 0.6)      x 2
+  obox BR_SE_LEAF     half (4.51, 0.25, 0.8)      x 2
+  obox BR_SE_LEAF     half (4.51, 3.5, 0.8)       x 1
+  obox BR_SE_LEAF     half (24.55, 0.25, 0.6)     x 2
+  obox BR_SE_LEAF     half (24.55, 5.0, 0.8)      x 1
+  obox BR_SE_LEAF     half (60.01, 0.25, 0.6)     x 2
+  obox BR_SE_LEAF     half (60.01, 5.0, 0.8)      x 1
+  obox BR_SE_LEAFV    half (0.3, 5.0, 0.45)       x 34
+  obox BR_SE_LEAFV    half (24.55, 0.12, 0.06)    x 2
+  obox BR_SE_LEAFV    half (60.01, 0.12, 0.06)    x 2
+  obox PH_STONE       half (0.5, 0.18, 0.18)      x 4
+  obox PH_STONE       half (2.2, 2.2, 3.0)        x 4
+  obox PH_STONE       half (15.0, 0.8, 0.8)       x 4
+  box tb_apron_pier_SE             cls PIER     x 166.29 y -116.44 z -14.00 yaw 325.0 L 10.00 T 18.00 H 12.50 tris 1630-1640
+  box tb_tower_SE_-1               cls PH_SOLID x 157.97 y -122.21 z 0.05 yaw 325.0 L 5.00 T 5.00 H 26.00 tris 48-58
+  box tb_tower_foot_SE_-1          cls PIER     x 157.97 y -122.21 z -14.00 yaw 325.0 L 6.00 T 6.00 H 12.55 tris 1640-1650
+  box tb_tower_SE_1                cls PH_SOLID x 168.87 y -106.65 z 0.05 yaw 325.0 L 5.00 T 5.00 H 26.00 tris 58-68
+  box tb_tower_foot_SE_1           cls PIER     x 168.87 y -106.65 z -14.00 yaw 325.0 L 6.00 T 6.00 H 12.55 tris 1650-1660
+  box tb_winch_SE                  cls PH_STONE x 175.75 y -102.92 z -14.00 yaw 325.0 L 8.00 T 6.00 H 20.00 tris 72-82
+  box tb_rest_SE                   cls PH_STONE x 122.87 y -86.04 z -14.00 yaw 325.0 L 4.00 T 4.00 H 18.64 tris 82-92
+  box tb_saddle_SE                 cls PH_STONE x 63.89 y -44.74 z 12.00 yaw 325.0 L 4.00 T 10.00 H 2.12 tris 92-102
+  box tb_apron_pier_NE             cls PIER     x 166.29 y 116.44 z -14.00 yaw 35.0 L 10.00 T 18.00 H 12.50 tris 1660-1670
+  box tb_tower_NE_-1               cls PH_SOLID x 168.87 y 106.65 z 0.05 yaw 35.0 L 5.00 T 5.00 H 26.00 tris 68-78
+  box tb_tower_foot_NE_-1          cls PIER     x 168.87 y 106.65 z -14.00 yaw 35.0 L 6.00 T 6.00 H 12.55 tris 1670-1680
+  box tb_tower_NE_1                cls PH_SOLID x 157.97 y 122.21 z 0.05 yaw 35.0 L 5.00 T 5.00 H 26.00 tris 78-88
+  box tb_tower_foot_NE_1           cls PIER     x 157.97 y 122.21 z -14.00 yaw 35.0 L 6.00 T 6.00 H 12.55 tris 1680-1690
+  box tb_winch_NE                  cls PH_STONE x 156.82 y 129.95 z -14.00 yaw 35.0 L 8.00 T 6.00 H 20.00 tris 174-184
+  box tb_rest_NE                   cls PH_STONE x 122.87 y 86.04 z -14.00 yaw 35.0 L 4.00 T 4.00 H 18.64 tris 184-194
+  box tb_saddle_NE                 cls PH_STONE x 63.89 y 44.74 z 12.00 yaw 35.0 L 4.00 T 10.00 H 2.12 tris 194-204
+solids: Counter({'core_ring': 4, 'core_cov': 4, 'tb_tower': 4, 'isle_ped': 2, 'tb_rest': 2})
+mesh npz classes: {'ROAD': 2592, 'PLAZA': 3452, 'BRIDGE': 0, 'PIER': 1690, 'GLOW_W': 5920, 'GLOW_A': 1102, 'GLOW_B': 1102, 'CRYSTAL': 25686, 'CORE': 6588, 'ARENA': 286, 'MARK': 960, 'MARK2': 960, 'PH_SOLID': 88, 'PH_RELIC': 24, 'BR_SE_LEAF': 216, 'BR_SE_LEAFV': 456, 'BR_SE_BAR': 12, 'BR_SE_CHUTE': 96, 'PH_STONE': 204, 'BR_NE_LEAF': 216, 'BR_NE_LEAFV': 456, 'BR_NE_BAR': 12, 'BR_NE_CHUTE': 96}
+Z_ROAD 0.050 Z_TER -14.000 Z_PLAZA 0.069 TH 1.500 Z_ARENA -5.900

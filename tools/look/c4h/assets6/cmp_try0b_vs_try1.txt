@@ -1,0 +1,59 @@
+[CMP] try0b = C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h6/try0b/cc_halo_p.build.json ｜ try1 = C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h6/try1/cc_halo_p.build.json
+[CMP] 生成物のファイル（glb + 面の表 png）: try0b 80・try1 85 ｜ sha256 が同じ 80・変わった 0・無くなった 0・足された 5
+       足された: PXA_S6_LEAF_BR_NE_LEAF.glb, PXA_S6_LEAF_BR_NE_LEAFV.glb, PXA_S6_LEAF_BR_SE_LEAF.glb, PXA_S6_LEAF_BR_SE_LEAFV.glb, PXA_S6_SUPPORT_PH_STONE.glb
+[CMP] 類の表: try0b 78・try1 83 ｜ 同じ 72・変わった 6・無くなった 0・足された 5
+       変わった類 BR_NE_LEAF: {"px_swap": [null, "s6_leaf"]}
+       変わった類 BR_NE_LEAFV: {"px_swap": [null, "s6_leaf"]}
+       変わった類 BR_SE_LEAF: {"px_swap": [null, "s6_leaf"]}
+       変わった類 BR_SE_LEAFV: {"px_swap": [null, "s6_leaf"]}
+       変わった類 PH_STONE: {"pxoff": [null, ["s6_support"]]}
+       変わった類 PXA_S5_STONE_PH_STONE: {"pxoff": [null, ["s6_support"]]}
+       足された類 PXA_S6_LEAF_BR_NE_LEAF: {"base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "emis": null, "ek": null, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_BOARD", "tris": 204, "file": "PXA_S6_LEAF_BR_NE_LEAF.glb", "uvs": 0, "mat_cls": "BR_NE_LEAF", "px": "PXA", "slot_kind": "s6_leaf", "s6_rest_of": "BR_NE_LEAF", "move": "NE_LEAF", "pxof": "BR_NE_LEAF", "movable": true}
+       足された類 PXA_S6_LEAF_BR_NE_LEAFV: {"base": [0.052, 0.058, 0.078], "rough": 0.42, "metal": 0.85, "emis": null, "ek": null, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_BOARD", "tris": 48, "file": "PXA_S6_LEAF_BR_NE_LEAFV.glb", "uvs": 0, "mat_cls": "BR_NE_LEAFV", "px": "PXA", "slot_kind": "s6_leaf", "s6_rest_of": "BR_NE_LEAFV", "move": "NE_LEAF", "pxof": "BR_NE_LEAFV", "movable": true}
+       足された類 PXA_S6_LEAF_BR_SE_LEAF: {"base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "emis": null, "ek": null, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_BOARD", "tris": 204, "file": "PXA_S6_LEAF_BR_SE_LEAF.glb", "uvs": 0, "mat_cls": "BR_SE_LEAF", "px": "PXA", "slot_kind": "s6_leaf", "s6_rest_of": "BR_SE_LEAF", "move": "SE_LEAF", "pxof": "BR_SE_LEAF", "movable": true}
+       足された類 PXA_S6_LEAF_BR_SE_LEAFV: {"base": [0.052, 0.058, 0.078], "rough": 0.42, "metal": 0.85, "emis": null, "ek": null, "collide": false, "walk": false, "nanite": false, "shadow": true, "tag": "CC_KIT_BOARD", "tris": 48, "file": "PXA_S6_LEAF_BR_SE_LEAFV.glb", "uvs": 0, "mat_cls": "BR_SE_LEAFV", "px": "PXA", "slot_kind": "s6_leaf", "s6_rest_of": "BR_SE_LEAFV", "move": "SE_LEAF", "pxof": "BR_SE_LEAFV", "movable": true}
+       足された類 PXA_S6_SUPPORT_PH_STONE: {"base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "emis": null, "ek": null, "collide": false, "walk": false, "nanite": true, "shadow": true, "tag": "CC_KIT_BOARD", "tris": 184, "file": "PXA_S6_SUPPORT_PH_STONE.glb", "uvs": 0, "mat_cls": "PH_STONE", "px": "PXA", "slot_kind": "s6_support", "s6_rest_of": "PH_STONE", "pxoff": ["s5_stone"]}
+[CMP] 資産のインスタンス: try0b 2030・try1 2132（差 +102）
+       beam            48 →    48
+       cover           20 →    20
+       debris          12 →    12
+       giant            2 →     2
+       halo_pier       16 →    16
+       pylon           16 →    16
+       rail           104 →   104
+       rim_gate         2 →     2
+       rim_rock       150 →   150
+       ruin             8 →     8
+       s2_cover        28 →    28
+       s2_drum          8 →     8
+       s2_halo         32 →    32
+       s2_parapet      48 →    48
+       s2_rock         70 →    70
+       s2_waist      1168 →  1168
+       s3_cover        49 →    49
+       s3_mesa         20 →    20
+       s4_cpier       173 →   173
+       s4_mesa         20 →    20
+       s5_stone        24 →    24
+       s5_tower        12 →    12
+       s6_corbel        0 →     2  ← 変わった
+       s6_fit           0 →    12  ← 変わった
+       s6_leaf          0 →    80  ← 変わった
+       s6_support       0 →     8  ← 変わった
+[CMP] 前のインスタンス 2030 個のうち、後にそのまま在る物 2030 個（✅ 全部）・後の列の先頭 2030 個が前の列と同じ順で一致 = ✅
+[CMP] 資産の三角形（インスタンス × 元の三角形）: try0b 12,945,979・try1 13,592,379（差 +646400）
+[CMP] default_mask: 129986807 → 2143252727
+       slot_kinds[s6_corbel]: null → {"bit": 1073741824, "cls": "PH_STONE", "default": true, "tag": "CC_KIT_BOARD"}
+       slot_kinds[s6_fit]: null → {"bit": 536870912, "cls": "PH_STONE", "default": true, "tag": "CC_KIT_BOARD"}
+       slot_kinds[s6_leaf]: null → {"bit": 268435456, "cls": "PH_STONE", "default": true, "tag": "CC_KIT_BOARD"}
+       slot_kinds[s6_support]: null → {"bit": 134217728, "cls": "PH_STONE", "default": true, "tag": "CC_KIT_BOARD"}
+       asset_mats[CC_PIER_BASE_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.18086, 0.18033, 0.20054]}
+       asset_mats[CC_PIER_CAPITAL_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.1749, 0.0937, 0.32397], "far": {"contrast": 1.0}}
+       asset_mats[CC_PIER_SHAFT_02]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.19336, 0.184, 0.35588]}
+       asset_mats[CC_TB_BUFFER_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.28726, 0.27648, 0.51215]}
+       asset_mats[CC_TB_CABLE_EYE_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.28504, 0.23642, 0.46193]}
+       asset_mats[CC_TB_HEAD_CORBEL_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.12968, 0.11824, 0.17829]}
+       asset_mats[CC_TB_PIVOT_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.13295, 0.11367, 0.16172]}
+       asset_mats[CC_TB_RIB_01]: null → {"cls": "PH_STONE", "base": [0.42, 0.4, 0.47], "rough": 0.6, "metal": 0.0, "tex_mean": [0.15435, 0.132, 0.25766]}
+[CMP] ほかの鍵（23 個）で違う物: tb6
+       tb6: 4 文字 → 18018 文字

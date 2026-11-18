@@ -1,0 +1,2350 @@
+{
+ "new": {
+  "CC_RELIC_PLINTH_01": {
+   "size": 7644348,
+   "tris": 12266,
+   "verts": 10558,
+   "lo": [
+    -0.48963186144828796,
+    -0.3306892216205597,
+    -0.478177547454834
+   ],
+   "hi": [
+    0.48978182673454285,
+    0.338225394487381,
+    0.47823619842529297
+   ],
+   "ext": [
+    0.9794136881828308,
+    0.6689146161079407,
+    0.956413745880127
+   ],
+   "origin": {
+    "dx": -7.49826431274414e-05,
+    "dy": 0.3306892216205597,
+    "dz": -2.9325485229492188e-05
+   },
+   "axis_deg": -28.374935354644307,
+   "elong": 1.0350376016574467,
+   "long_ax": "X",
+   "bottom_n": 546,
+   "bottom_x": 0.9621637165546417,
+   "bottom_z": 0.9506637454032898,
+   "bottom_tilt": 0.08273522005422472,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_2234573a-68f8-44e0-b4fa-343cccd4dea1",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 2091159,
+     "name": "Color_2234573a-68f8-44e0-b4fa-343cccd4dea1"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 1019752,
+     "name": "ORM_2234573a-68f8-44e0-b4fa-343cccd4dea1"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 4120061,
+     "name": "NormalGL_2234573a-68f8-44e0-b4fa-343cccd4dea1"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 2091159,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 1019752,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 4120061,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "5aa419c3f632d441520f45ab5792ae0076584e305f318c264e364895e8b43299",
+   "path": "C:\\Users\\佐藤　陸\\prismfall\\prismfall\\assets\\ai_models\\core_conquest\\isle\\CC_RELIC_PLINTH_01.glb",
+   "order": {
+    "dims": [
+     6.0,
+     6.0,
+     2.4
+    ],
+    "tris": [
+     4000,
+     8000
+    ],
+    "count": 2,
+    "ratio_asset": [
+     1.4641834168335557,
+     1.429799443529865,
+     1.0240481093060185
+    ],
+    "ratio_order": [
+     2.5,
+     2.5,
+     1.0
+    ],
+    "err_long_at_h": -0.4143266332665777,
+    "err_short_at_h": -0.4280802225880539
+   },
+   "label": "E2",
+   "group": "isle"
+  },
+  "CC_TB_BAR_01": {
+   "size": 11661940,
+   "tris": 5379,
+   "verts": 7280,
+   "lo": [
+    -0.44908061623573303,
+    -0.08332662284374237,
+    -0.48966068029403687
+   ],
+   "hi": [
+    0.45147863030433655,
+    0.08528875559568405,
+    0.48945802450180054
+   ],
+   "ext": [
+    0.9005592465400696,
+    0.16861537843942642,
+    0.9791187047958374
+   ],
+   "origin": {
+    "dx": -0.0011990070343017578,
+    "dy": 0.08332662284374237,
+    "dz": 0.00010132789611816406
+   },
+   "axis_deg": 44.821257001079815,
+   "elong": 1.1602374718398472,
+   "long_ax": "Z",
+   "bottom_n": 146,
+   "bottom_x": 0.8775662779808044,
+   "bottom_z": 0.27974821627140045,
+   "bottom_tilt": 0.031553941398100985,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_95bad57b-680d-4abb-9791-04c49a5ca608",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 4362618,
+     "name": "Color_95bad57b-680d-4abb-9791-04c49a5ca608"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 1694432,
+     "name": "ORM_95bad57b-680d-4abb-9791-04c49a5ca608"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 5337730,
+     "name": "NormalGL_95bad57b-680d-4abb-9791-04c49a5ca608"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 4362618,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 1694432,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 5337730,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "0d422af06ebd7e3cd96baf8b4a89edc56afbd37b32af969c88c65cdaddc3ccaa",
+   "path": "C:\\Users\\佐藤　陸\\prismfall\\prismfall\\assets\\ai_models\\core_conquest\\bridge\\CC_TB_BAR_01.glb",
+   "order": {
+    "dims": [
+     3.5,
+     0.8,
+     1.2
+    ],
+    "tris": [
+     2000,
+     4000
+    ],
+    "count": 8,
+    "ratio_asset": [
+     5.80681734879584,
+     5.340908135870818,
+     1.0872340809975487
+    ],
+    "ratio_order": [
+     2.916666666666667,
+     0.6666666666666667,
+     4.375
+    ],
+    "err_long_at_h": 0.9909088053014306,
+    "err_short_at_h": 7.011362203806227
+   },
+   "label": "E13",
+   "group": "bridge"
+  },
+  "CC_TB_RIB_01": {
+   "size": 9452520,
+   "tris": 5897,
+   "verts": 7549,
+   "lo": [
+    -0.20771516859531403,
+    -0.0892370343208313,
+    -0.49056917428970337
+   ],
+   "hi": [
+    0.20877718925476074,
+    0.08734039217233658,
+    0.4902031123638153
+   ],
+   "ext": [
+    0.41649235785007477,
+    0.17657742649316788,
+    0.9807722866535187
+   ],
+   "origin": {
+    "dx": -0.0005310103297233582,
+    "dy": 0.0892370343208313,
+    "dz": 0.00018303096294403076
+   },
+   "axis_deg": 89.99844200287413,
+   "elong": 2.157365825767242,
+   "long_ax": "Z",
+   "bottom_n": 44,
+   "bottom_x": 0.3473968356847763,
+   "bottom_z": 0.03070911206305027,
+   "bottom_tilt": 2.3645289569603354,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_afaf40b9-96ca-472b-8631-7d1d9704b1a7",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 3159641,
+     "name": "Color_afaf40b9-96ca-472b-8631-7d1d9704b1a7"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 1526185,
+     "name": "ORM_afaf40b9-96ca-472b-8631-7d1d9704b1a7"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 4487813,
+     "name": "NormalGL_afaf40b9-96ca-472b-8631-7d1d9704b1a7"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 3159641,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 1526185,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 4487813,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "c3b9da10ae03664899f2b8614dd38870eb7175490ec4ab74e7c19dc44feb7a0e",
+   "path": "C:\\Users\\佐藤　陸\\prismfall\\prismfall\\assets\\ai_models\\core_conquest\\bridge\\CC_TB_RIB_01.glb",
+   "order": {
+    "dims": [
+     10.0,
+     5.0,
+     2.5
+    ],
+    "tris": [
+     0,
+     4000
+    ],
+    "count": 68,
+    "ratio_asset": [
+     5.554346929455712,
+     2.3586953673616353,
+     2.354838613885368
+    ],
+    "ratio_order": [
+     4.0,
+     2.0,
+     2.0
+    ],
+    "err_long_at_h": 0.38858673236392804,
+    "err_short_at_h": 0.17934768368081766
+   },
+   "label": "E8",
+   "group": "bridge"
+  },
+  "CC_TB_BUFFER_01": {
+   "size": 12231664,
+   "tris": 7393,
+   "verts": 6165,
+   "lo": [
+    -0.48972371220588684,
+    -0.46676772832870483,
+    -0.4860662519931793
+   ],
+   "hi": [
+    0.48988139629364014,
+    0.46299445629119873,
+    0.48970478773117065
+   ],
+   "ext": [
+    0.979605108499527,
+    0.9297621846199036,
+    0.97577103972435
+   ],
+   "origin": {
+    "dx": -7.884204387664795e-05,
+    "dy": 0.46676772832870483,
+    "dz": -0.0018192678689956665
+   },
+   "axis_deg": -51.379551749590355,
+   "elong": 1.1525464147406144,
+   "long_ax": "X",
+   "bottom_n": 682,
+   "bottom_x": 0.9240110516548157,
+   "bottom_z": 0.8895044326782227,
+   "bottom_tilt": 0.10872072870512105,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_cfe870ce-41e5-4591-9bbf-416d36f4ddfd",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 3104217,
+     "name": "Color_cfe870ce-41e5-4591-9bbf-416d36f4ddfd"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 3856318,
+     "name": "ORM_cfe870ce-41e5-4591-9bbf-416d36f4ddfd"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 5027561,
+     "name": "NormalGL_cfe870ce-41e5-4591-9bbf-416d36f4ddfd"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 3104217,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 3856318,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 5027561,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "af020737c0769a5a982dfc089d8fdca390306c54132fa01fed674b859be44c19",
+   "path": "C:\\Users\\佐藤　陸\\prismfall\\prismfall\\assets\\ai_models\\core_conquest\\bridge\\CC_TB_BUFFER_01.glb",
+   "order": {
+    "dims": [
+     6.0,
+     1.6,
+     1.6
+    ],
+    "tris": [
+     3000,
+     5000
+    ],
+    "count": 6,
+    "ratio_asset": [
+     1.0536082502645552,
+     1.0494845411714129,
+     1.0039292709243144
+    ],
+    "ratio_order": [
+     3.75,
+     1.0,
+     3.75
+    ],
+    "err_long_at_h": -0.7190377999294519,
+    "err_short_at_h": 0.0494845411714131
+   },
+   "label": "E11",
+   "group": "bridge"
+  },
+  "CC_TB_HATCH_COLLAR_01": {
+   "size": 11218352,
+   "tris": 5349,
+   "verts": 5449,
+   "lo": [
+    -0.4903891384601593,
+    -0.26191163063049316,
+    -0.47300416231155396
+   ],
+   "hi": [
+    0.48808106780052185,
+    0.2580205798149109,
+    0.47285035252571106
+   ],
+   "ext": [
+    0.9784702062606812,
+    0.519932210445404,
+    0.945854514837265
+   ],
+   "origin": {
+    "dx": 0.0011540353298187256,
+    "dy": 0.26191163063049316,
+    "dz": 7.690489292144775e-05
+   },
+   "axis_deg": 10.168635123409423,
+   "elong": 1.105242272146164,
+   "long_ax": "X",
+   "bottom_n": 85,
+   "bottom_x": 0.9228317141532898,
+   "bottom_z": 0.8902159929275513,
+   "bottom_tilt": 0.374927844294192,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_3d228721-38af-4a57-ad0b-642e95eaa4ef",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 2742383,
+     "name": "Color_3d228721-38af-4a57-ad0b-642e95eaa4ef"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 2617183,
+     "name": "ORM_3d228721-38af-4a57-ad0b-642e95eaa4ef"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 5650400,
+     "name": "NormalGL_3d228721-38af-4a57-ad0b-642e95eaa4ef"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 2742383,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 2617183,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 5650400,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "ed55ad238e386b6b2dc2eb0f971ae7a3c046069733bb1267ee8d9114bd77575a",
+   "path": "C:\\Users\\佐藤　陸\\prismfall\\prismfall\\assets\\ai_models\\core_conquest\\bridge\\CC_TB_HATCH_COLLAR_01.glb",
+   "order": {
+    "dims": [
+     2.0,
+     2.0,
+     1.0
+    ],
+    "tris": [
+     2000,
+     4000
+    ],
+    "count": 16,
+    "ratio_asset": [
+     1.8819188090356374,
+     1.8191881476760041,
+     1.0344827781776014
+    ],
+    "ratio_order": [
+     2.0,
+     2.0,
+     1.0
+    ],
+    "err_long_at_h": -0.059040595482181324,
+    "err_short_at_h": -0.09040592616199783
+   },
+   "label": "E14",
+   "group": "bridge"
+  },
+  "CC_TB_PIVOT_01": {
+   "size": 7866512,
+   "tris": 8337,
+   "verts": 12147,
+   "lo": [
+    -0.32614749670028687,
+    -0.48882752656936646,
+    -0.41412219405174255
+   ],
+   "hi": [
+    0.3262510895729065,
+    0.4888138175010681,
+    0.4142901301383972
+   ],
+   "ext": [
+    0.6523985862731934,
+    0.9776413440704346,
+    0.8284123241901398
+   ],
+   "origin": {
+    "dx": -5.179643630981445e-05,
+    "dy": 0.48882752656936646,
+    "dz": -8.396804332733154e-05
+   },
+   "axis_deg": 88.15197888303518,
+   "elong": 1.3293203836596288,
+   "long_ax": "Z",
+   "bottom_n": 699,
+   "bottom_x": 0.45725302398204803,
+   "bottom_z": 0.4916904717683792,
+   "bottom_tilt": 0.15056172553823804,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_d7481604-04bf-4d36-a606-69991103735f",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 2695037,
+     "name": "Color_d7481604-04bf-4d36-a606-69991103735f"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 1467648,
+     "name": "ORM_d7481604-04bf-4d36-a606-69991103735f"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 3263172,
+     "name": "NormalGL_d7481604-04bf-4d36-a606-69991103735f"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 2695037,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 1467648,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 3263172,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "b211c83128d7b53c1a903f08b2240ec799dd29d1a97069764720906cd7366599",
+   "path": "C:\\Users\\佐藤　陸\\prismfall\\prismfall\\assets\\ai_models\\core_conquest\\bridge\\CC_TB_PIVOT_01.glb",
+   "order": {
+    "dims": [
+     5.0,
+     5.0,
+     2.0
+    ],
+    "tris": [
+     3000,
+     6000
+    ],
+    "count": 4,
+    "ratio_asset": [
+     0.8473581126806933,
+     0.667318940867328,
+     1.2697947874510571
+    ],
+    "ratio_order": [
+     2.5,
+     2.5,
+     1.0
+    ],
+    "err_long_at_h": -0.6610567549277226,
+    "err_short_at_h": -0.7330724236530688
+   },
+   "label": "E18",
+   "group": "bridge"
+  },
+  "CC_TB_CABLE_EYE_01": {
+   "size": 9401760,
+   "tris": 2245,
+   "verts": 1762,
+   "lo": [
+    -0.2256917655467987,
+    -0.48962655663490295,
+    -0.3803514540195465
+   ],
+   "hi": [
+    0.22468581795692444,
+    0.4877886474132538,
+    0.3804992437362671
+   ],
+   "ext": [
+    0.45037758350372314,
+    0.9774152040481567,
+    0.7608506977558136
+   ],
+   "origin": {
+    "dx": 0.0005029737949371338,
+    "dy": 0.48962655663490295,
+    "dz": -7.389485836029053e-05
+   },
+   "axis_deg": 89.94553141484873,
+   "elong": 1.43482047050793,
+   "long_ax": "Z",
+   "bottom_n": 220,
+   "bottom_x": 0.404381588101387,
+   "bottom_z": 0.6573596000671387,
+   "bottom_tilt": 0.416726057611653,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_634ec9c4-4053-409e-9b60-d79834c19e8d",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 2594681,
+     "name": "Color_634ec9c4-4053-409e-9b60-d79834c19e8d"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 1610433,
+     "name": "ORM_634ec9c4-4053-409e-9b60-d79834c19e8d"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 5124869,
+     "name": "NormalGL_634ec9c4-4053-409e-9b60-d79834c19e8d"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 2594681,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 1610433,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 5124869,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "36c4d2b445c3995f521de2be8b89cc40305af9404ef53a0089551a2eb4740234",
+   "path": "C:\\Users\\佐藤　陸\\prismfall\\prismfall\\assets\\ai_models\\core_conquest\\bridge\\CC_TB_CABLE_EYE_01.glb",
+   "order": {
+    "dims": [
+     1.0,
+     0.6,
+     1.0
+    ],
+    "tris": [
+     0,
+     2000
+    ],
+    "count": 8,
+    "ratio_asset": [
+     0.7784314123666188,
+     0.4607843029639769,
+     1.6893618279949847
+    ],
+    "ratio_order": [
+     1.0,
+     0.6,
+     1.6666666666666667
+    ],
+    "err_long_at_h": -0.22156858763338105,
+    "err_short_at_h": -0.2320261617267051
+   },
+   "label": "E19",
+   "group": "bridge"
+  },
+  "CC_TB_SADDLE_01": {
+   "size": 8308344,
+   "tris": 6667,
+   "verts": 9158,
+   "lo": [
+    -0.3945031762123108,
+    -0.3272028863430023,
+    -0.4895927608013153
+   ],
+   "hi": [
+    0.394012451171875,
+    0.3174229860305786,
+    0.4907757639884949
+   ],
+   "ext": [
+    0.7885156273841858,
+    0.6446258723735809,
+    0.9803685247898102
+   ],
+   "origin": {
+    "dx": 0.0002453625202178955,
+    "dy": 0.3272028863430023,
+    "dz": -0.0005915015935897827
+   },
+   "axis_deg": 86.52338581219794,
+   "elong": 1.2713053836930832,
+   "long_ax": "Z",
+   "bottom_n": 1215,
+   "bottom_x": 0.7674117386341095,
+   "bottom_z": 0.9688573479652405,
+   "bottom_tilt": 0.06925356893086708,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_29ed9897-604f-41d5-8cc5-7167d16ac8a3",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 2766081,
+     "name": "Color_29ed9897-604f-41d5-8cc5-7167d16ac8a3"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 2297140,
+     "name": "ORM_29ed9897-604f-41d5-8cc5-7167d16ac8a3"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 2910141,
+     "name": "NormalGL_29ed9897-604f-41d5-8cc5-7167d16ac8a3"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 2766081,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 2297140,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 2910141,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "0a37107c307bf36a035353f62eaef6131445a50c33274ee5bcff91099b68d358",
+   "path": "C:\\Users\\佐藤　陸\\prismfall\\prismfall\\assets\\ai_models\\core_conquest\\bridge\\CC_TB_SADDLE_01.glb",
+   "order": {
+    "dims": [
+     10.0,
+     4.0,
+     2.1
+    ],
+    "tris": [
+     3000,
+     6000
+    ],
+    "count": 2,
+    "ratio_asset": [
+     1.5208333497071551,
+     1.2232143653818726,
+     1.2433089348426427
+    ],
+    "ratio_order": [
+     4.761904761904762,
+     1.9047619047619047,
+     2.5
+    ],
+    "err_long_at_h": -0.6806249965614974,
+    "err_short_at_h": -0.3578124581745169
+   },
+   "label": "E10",
+   "group": "bridge"
+  },
+  "CC_TB_HEAD_CORBEL_01": {
+   "size": 7930812,
+   "tris": 10209,
+   "verts": 14676,
+   "lo": [
+    -0.25588366389274597,
+    -0.34776678681373596,
+    -0.48952701687812805
+   ],
+   "hi": [
+    0.2574770450592041,
+    0.34948429465293884,
+    0.4893062114715576
+   ],
+   "ext": [
+    0.5133607089519501,
+    0.6972510814666748,
+    0.9788332283496857
+   ],
+   "origin": {
+    "dx": -0.0007966905832290649,
+    "dy": 0.34776678681373596,
+    "dz": 0.00011040270328521729
+   },
+   "axis_deg": 89.95660188681617,
+   "elong": 1.6239100785223113,
+   "long_ax": "Z",
+   "bottom_n": 151,
+   "bottom_x": 0.18580590188503265,
+   "bottom_z": 0.16281960159540176,
+   "bottom_tilt": 0.9489888477558214,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_fd755d7a-eb15-4dce-a266-fe54b30803d0",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 2942177,
+     "name": "Color_fd755d7a-eb15-4dce-a266-fe54b30803d0"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 1437948,
+     "name": "ORM_fd755d7a-eb15-4dce-a266-fe54b30803d0"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 3017869,
+     "name": "NormalGL_fd755d7a-eb15-4dce-a266-fe54b30803d0"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 2942177,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 1437948,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 3017869,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "c6e63407923fab1c673d418dba42f6e8722ec1b67e05444e5d6e3450fb8fdff2",
+   "path": "C:\\Users\\佐藤　陸\\prismfall\\prismfall\\assets\\ai_models\\core_conquest\\bridge\\CC_TB_HEAD_CORBEL_01.glb",
+   "order": {
+    "dims": [
+     18.0,
+     3.0,
+     4.0
+    ],
+    "tris": [
+     4000,
+     8000
+    ],
+    "count": 2,
+    "ratio_asset": [
+     1.4038461242551248,
+     0.7362637686729586,
+     1.9067162937888635
+    ],
+    "ratio_order": [
+     4.5,
+     0.75,
+     6.0
+    ],
+    "err_long_at_h": -0.6880341946099723,
+    "err_short_at_h": -0.018314975102721842
+   },
+   "label": "E16",
+   "group": "bridge"
+  },
+  "CC_PIER_BASE_01": {
+   "size": 9951908,
+   "tris": 7035,
+   "verts": 7784,
+   "lo": [
+    -0.38536590337753296,
+    -0.489151269197464,
+    -0.38558077812194824
+   ],
+   "hi": [
+    0.38229912519454956,
+    0.48718079924583435,
+    0.3878273665904999
+   ],
+   "ext": [
+    0.7676650285720825,
+    0.9763320684432983,
+    0.7734081447124481
+   ],
+   "origin": {
+    "dx": 0.0015333890914916992,
+    "dy": 0.489151269197464,
+    "dz": -0.0011232942342758179
+   },
+   "axis_deg": -21.081151426741958,
+   "elong": 1.0451963337604093,
+   "long_ax": "Z",
+   "bottom_n": 425,
+   "bottom_x": 0.7485212087631226,
+   "bottom_z": 0.7657506465911865,
+   "bottom_tilt": 0.2215481108632471,
+   "cue": {
+    "top20_x": 0.39627596735954285,
+    "top20_z": 0.40010470151901245,
+    "taper": 0.5173267236121113
+   },
+   "mats": [
+    {
+     "name": "tripo_material_ac7a1d6e-7751-449a-a44b-6700606d0e10",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 3986144,
+     "name": "Color_ac7a1d6e-7751-449a-a44b-6700606d0e10"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 1525375,
+     "name": "ORM_ac7a1d6e-7751-449a-a44b-6700606d0e10"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 4147169,
+     "name": "NormalGL_ac7a1d6e-7751-449a-a44b-6700606d0e10"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 3986144,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 1525375,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 4147169,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "8f736184c5bb988b6579126dcb373470fab40be059440abe61eba95819dada50",
+   "path": "C:\\Users\\佐藤　陸\\prismfall\\prismfall\\assets\\ai_models\\core_conquest\\halo\\CC_PIER_BASE_01.glb",
+   "order": {
+    "dims": [
+     4.0,
+     4.0,
+     3.0
+    ],
+    "tris": [
+     3000,
+     5000
+    ],
+    "count": 2,
+    "ratio_asset": [
+     0.7921568590342424,
+     0.7862745200985535,
+     1.0074812788476872
+    ],
+    "ratio_order": [
+     1.3333333333333333,
+     1.3333333333333333,
+     1.0
+    ],
+    "err_long_at_h": -0.4058823557243182,
+    "err_short_at_h": -0.41029410992608484
+   },
+   "label": "#40",
+   "group": "halo"
+  },
+  "CC_PIER_SHAFT_01": {
+   "size": 7449084,
+   "tris": 9716,
+   "verts": 10750,
+   "lo": [
+    -0.2313445508480072,
+    -0.48958009481430054,
+    -0.2316497564315796
+   ],
+   "hi": [
+    0.2307596206665039,
+    0.4902341663837433,
+    0.23045441508293152
+   ],
+   "ext": [
+    0.4621041715145111,
+    0.9798142611980438,
+    0.4621041715145111
+   ],
+   "origin": {
+    "dx": 0.00029246509075164795,
+    "dy": 0.48958009481430054,
+    "dz": 0.0005976706743240356
+   },
+   "axis_deg": -3.0154781487550744,
+   "elong": 1.083012481632983,
+   "long_ax": "X",
+   "bottom_n": 630,
+   "bottom_x": 0.4505995213985443,
+   "bottom_z": 0.44676464796066284,
+   "bottom_tilt": 0.13000887056297586,
+   "cue": {
+    "top20_x": 0.41608548164367676,
+    "top20_z": 0.3949936181306839,
+    "taper": 0.9004149005623308
+   },
+   "mats": [
+    {
+     "name": "tripo_material_484d5acd-48e3-4538-a890-ea7ad40ba189",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 2689004,
+     "name": "Color_484d5acd-48e3-4538-a890-ea7ad40ba189"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 1504619,
+     "name": "ORM_484d5acd-48e3-4538-a890-ea7ad40ba189"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 2851237,
+     "name": "NormalGL_484d5acd-48e3-4538-a890-ea7ad40ba189"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 2689004,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 1504619,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 2851237,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "14effbed6ed5a92e10b0c6ddce7b0a67db2aa94c84741972b1a9f2adac5e5575",
+   "path": "C:\\Users\\佐藤　陸\\prismfall\\prismfall\\assets\\ai_models\\core_conquest\\halo\\CC_PIER_SHAFT_01.glb",
+   "order": {
+    "dims": [
+     3.0,
+     3.0,
+     9.0
+    ],
+    "tris": [
+     4000,
+     7000
+    ],
+    "count": 2,
+    "ratio_asset": [
+     0.4716242555497045,
+     0.4716242555497045,
+     1.0
+    ],
+    "ratio_order": [
+     0.3333333333333333,
+     0.3333333333333333,
+     1.0
+    ],
+    "err_long_at_h": 0.4148727666491132,
+    "err_short_at_h": 0.4148727666491132
+   },
+   "label": "#41",
+   "group": "halo"
+  },
+  "CC_PIER_SHAFT_02": {
+   "size": 9056108,
+   "tris": 10408,
+   "verts": 10148,
+   "lo": [
+    -0.22329410910606384,
+    -0.4898519814014435,
+    -0.21390676498413086
+   ],
+   "hi": [
+    0.22153565287590027,
+    0.48992398381233215,
+    0.21366669237613678
+   ],
+   "ext": [
+    0.4448297619819641,
+    0.9797759652137756,
+    0.42757345736026764
+   ],
+   "origin": {
+    "dx": 0.0008792281150817871,
+    "dy": 0.4898519814014435,
+    "dz": 0.0001200363039970398
+   },
+   "axis_deg": 2.958682568390348,
+   "elong": 1.0755073596050517,
+   "long_ax": "X",
+   "bottom_n": 1186,
+   "bottom_x": 0.4390776753425598,
+   "bottom_z": 0.42182134091854095,
+   "bottom_tilt": 0.25523904026019995,
+   "cue": {
+    "top20_x": 0.4199039936065674,
+    "top20_z": 0.4141518920660019,
+    "taper": 0.9439656009878058
+   },
+   "mats": [
+    {
+     "name": "tripo_material_69acefe8-9610-4b85-a782-7f92447b6a29",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 3138792,
+     "name": "Color_69acefe8-9610-4b85-a782-7f92447b6a29"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 1912587,
+     "name": "ORM_69acefe8-9610-4b85-a782-7f92447b6a29"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 3615618,
+     "name": "NormalGL_69acefe8-9610-4b85-a782-7f92447b6a29"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 3138792,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 1912587,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 3615618,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "5cf600bf4589429c202ac44d2299b87f7b604563940ee00f66bd971dcd5b028c",
+   "path": "C:\\Users\\佐藤　陸\\prismfall\\prismfall\\assets\\ai_models\\core_conquest\\halo\\CC_PIER_SHAFT_02.glb",
+   "order": {
+    "dims": [
+     3.0,
+     3.0,
+     9.0
+    ],
+    "tris": [
+     4000,
+     7000
+    ],
+    "count": 2,
+    "ratio_asset": [
+     0.45401171061070833,
+     0.43639921016737343,
+     1.0403586900090398
+    ],
+    "ratio_order": [
+     0.3333333333333333,
+     0.3333333333333333,
+     1.0
+    ],
+    "err_long_at_h": 0.3620351318321251,
+    "err_short_at_h": 0.30919763050212024
+   },
+   "label": "#42",
+   "group": "halo"
+  },
+  "CC_PIER_CAPITAL_01": {
+   "size": 8264876,
+   "tris": 7150,
+   "verts": 9531,
+   "lo": [
+    -0.4192103445529938,
+    -0.48981380462646484,
+    -0.4130828082561493
+   ],
+   "hi": [
+    0.41894134879112244,
+    0.4902675151824951,
+    0.4135611355304718
+   ],
+   "ext": [
+    0.8381516933441162,
+    0.98008131980896,
+    0.8266439437866211
+   ],
+   "origin": {
+    "dx": 0.00013449788093566895,
+    "dy": 0.48981380462646484,
+    "dz": -0.00023916363716125488
+   },
+   "axis_deg": 15.673173530817154,
+   "elong": 1.0358787928755067,
+   "long_ax": "X",
+   "bottom_n": 453,
+   "bottom_x": 0.8266439139842987,
+   "bottom_z": 0.8170541524887085,
+   "bottom_tilt": 0.08673553740286126,
+   "cue": {
+    "top20_x": 0.4622301161289215,
+    "top20_z": 0.45455828309059143,
+    "taper": 0.5491991026502057
+   },
+   "mats": [
+    {
+     "name": "tripo_material_499dc54a-2d69-4da2-804b-3433545bea42",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 2758650,
+     "name": "Color_499dc54a-2d69-4da2-804b-3433545bea42"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 1376103,
+     "name": "ORM_499dc54a-2d69-4da2-804b-3433545bea42"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 3780305,
+     "name": "NormalGL_499dc54a-2d69-4da2-804b-3433545bea42"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 2758650,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 1376103,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 3780305,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "404efa6622c7c98feee7a9534f29ea65de8cb25f1f480b2bba6e32e43d7d7993",
+   "path": "C:\\Users\\佐藤　陸\\prismfall\\prismfall\\assets\\ai_models\\core_conquest\\halo\\CC_PIER_CAPITAL_01.glb",
+   "order": {
+    "dims": [
+     4.2,
+     4.2,
+     3.0
+    ],
+    "tris": [
+     3000,
+     5000
+    ],
+    "count": 2,
+    "ratio_asset": [
+     0.8551858671354852,
+     0.8434442398593545,
+     1.013921047440064
+    ],
+    "ratio_order": [
+     1.4000000000000001,
+     1.4000000000000001,
+     1.0
+    ],
+    "err_long_at_h": -0.389152952046082,
+    "err_short_at_h": -0.39753982867188975
+   },
+   "label": "#43",
+   "group": "halo"
+  }
+ },
+ "old": {
+  "CC_TB_BAR_01": {
+   "size": 8710960,
+   "tris": 5945,
+   "verts": 8514,
+   "lo": [
+    -0.1466566026210785,
+    -0.18863651156425476,
+    -0.4864394962787628
+   ],
+   "hi": [
+    0.1469058096408844,
+    0.19126774370670319,
+    0.49018314480781555
+   ],
+   "ext": [
+    0.2935624122619629,
+    0.37990425527095795,
+    0.9766226410865784
+   ],
+   "origin": {
+    "dx": -0.0001246035099029541,
+    "dy": 0.18863651156425476,
+    "dz": -0.0018718242645263672
+   },
+   "axis_deg": 89.51106412810759,
+   "elong": 3.680087560603635,
+   "long_ax": "Z",
+   "bottom_n": 502,
+   "bottom_x": 0.2782127261161804,
+   "bottom_z": 0.8845245838165283,
+   "bottom_tilt": 0.015528967815850819,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_2f64f135-6b07-4b94-a65e-9a744f6c1f70",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 2612289,
+     "name": "Color_2f64f135-6b07-4b94-a65e-9a744f6c1f70"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 1423712,
+     "name": "ORM_2f64f135-6b07-4b94-a65e-9a744f6c1f70"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 4364916,
+     "name": "NormalGL_2f64f135-6b07-4b94-a65e-9a744f6c1f70"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 2612289,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 1423712,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 4364916,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "04e6f7d0c2b3a65d7ea88f4b2605aadf37327bc57bb7de38f663b983134283d7",
+   "path": "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/shadow/assets/ai_models/core_conquest/bridge\\CC_TB_BAR_01.glb",
+   "label": "E13",
+   "group": "bridge"
+  },
+  "CC_TB_RIB_01": {
+   "size": 12200720,
+   "tris": 5959,
+   "verts": 9155,
+   "lo": [
+    -0.23496563732624054,
+    -0.3267085552215576,
+    -0.4897007942199707
+   ],
+   "hi": [
+    0.23467056453227997,
+    0.3269483149051666,
+    0.48982617259025574
+   ],
+   "ext": [
+    0.4696362018585205,
+    0.6536568701267242,
+    0.9795269668102264
+   ],
+   "origin": {
+    "dx": 0.00014753639698028564,
+    "dy": 0.3267085552215576,
+    "dz": -6.268918514251709e-05
+   },
+   "axis_deg": -89.44656302300496,
+   "elong": 2.2462011155372483,
+   "long_ax": "Z",
+   "bottom_n": 245,
+   "bottom_x": 0.35462328791618347,
+   "bottom_z": 0.8836828768253326,
+   "bottom_tilt": 0.030315952507377918,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_ceec6dab-20ae-45e3-8b27-9875f8d28322",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 2753676,
+     "name": "Color_ceec6dab-20ae-45e3-8b27-9875f8d28322"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 2545022,
+     "name": "ORM_ceec6dab-20ae-45e3-8b27-9875f8d28322"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 6571383,
+     "name": "NormalGL_ceec6dab-20ae-45e3-8b27-9875f8d28322"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 2753676,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 2545022,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 6571383,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "c54e9ef6ce935f223d4f2919f952d252247acac44ba5d14ae8df9af660a9d01e",
+   "path": "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/shadow/assets/ai_models/core_conquest/bridge\\CC_TB_RIB_01.glb",
+   "label": "E8",
+   "group": "bridge"
+  },
+  "CC_TB_BUFFER_01": {
+   "size": 12659568,
+   "tris": 5561,
+   "verts": 5410,
+   "lo": [
+    -0.4868876039981842,
+    -0.36744970083236694,
+    -0.4887160360813141
+   ],
+   "hi": [
+    0.48826438188552856,
+    0.3696730434894562,
+    0.490275114774704
+   ],
+   "ext": [
+    0.9751519858837128,
+    0.7371227443218231,
+    0.9789911508560181
+   ],
+   "origin": {
+    "dx": -0.0006883889436721802,
+    "dy": 0.36744970083236694,
+    "dz": -0.0007795393466949463
+   },
+   "axis_deg": -61.5471218443446,
+   "elong": 1.1064254477841153,
+   "long_ax": "Z",
+   "bottom_n": 570,
+   "bottom_x": 0.9655539989471436,
+   "bottom_z": 0.9636344313621521,
+   "bottom_tilt": 0.016763930187216704,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_f6694fc8-ce33-4725-ba99-f13d1e3cd7c4",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 3139403,
+     "name": "Color_f6694fc8-ce33-4725-ba99-f13d1e3cd7c4"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 3112993,
+     "name": "ORM_f6694fc8-ce33-4725-ba99-f13d1e3cd7c4"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 6198761,
+     "name": "NormalGL_f6694fc8-ce33-4725-ba99-f13d1e3cd7c4"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 3139403,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 3112993,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 6198761,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "fcc3e3c45675a3bf8c0e3fe710a9de45f62e106140c1f87682fdf7ce61af7b68",
+   "path": "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/shadow/assets/ai_models/core_conquest/bridge\\CC_TB_BUFFER_01.glb",
+   "label": "E11",
+   "group": "bridge"
+  },
+  "CC_TB_HATCH_COLLAR_01": {
+   "size": 9279916,
+   "tris": 4355,
+   "verts": 4537,
+   "lo": [
+    -0.4249541163444519,
+    -0.3251540958881378,
+    -0.4901885390281677
+   ],
+   "hi": [
+    0.42491498589515686,
+    0.3232787549495697,
+    0.49013450741767883
+   ],
+   "ext": [
+    0.8498691022396088,
+    0.6484328508377075,
+    0.9803230464458466
+   ],
+   "origin": {
+    "dx": 1.9565224647521973e-05,
+    "dy": 0.3251540958881378,
+    "dz": 2.70158052444458e-05
+   },
+   "axis_deg": 78.35172923068932,
+   "elong": 1.2867355265515195,
+   "long_ax": "Z",
+   "bottom_n": 749,
+   "bottom_x": 0.828766256570816,
+   "bottom_z": 0.9150960743427277,
+   "bottom_tilt": 0.04231502519473989,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_1814d823-01c5-4a82-a51a-bd00dd0a2c8a",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 2849834,
+     "name": "Color_1814d823-01c5-4a82-a51a-bd00dd0a2c8a"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 1932496,
+     "name": "ORM_1814d823-01c5-4a82-a51a-bd00dd0a2c8a"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 4324350,
+     "name": "NormalGL_1814d823-01c5-4a82-a51a-bd00dd0a2c8a"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 2849834,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 1932496,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 4324350,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "e89e047e5adbca02e561ce68c3788fb808fe270d3f4d820110a5070d7296ac95",
+   "path": "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/shadow/assets/ai_models/core_conquest/bridge\\CC_TB_HATCH_COLLAR_01.glb",
+   "label": "E14",
+   "group": "bridge"
+  },
+  "CC_TB_SADDLE_01": {
+   "size": 8327112,
+   "tris": 8077,
+   "verts": 10958,
+   "lo": [
+    -0.25042784214019775,
+    -0.3343506157398224,
+    -0.48938116431236267
+   ],
+   "hi": [
+    0.24951796233654022,
+    0.3322438597679138,
+    0.48944002389907837
+   ],
+   "ext": [
+    0.499945804476738,
+    0.6665944755077362,
+    0.978821188211441
+   ],
+   "origin": {
+    "dx": 0.00045493990182876587,
+    "dy": 0.3343506157398224,
+    "dz": -2.942979335784912e-05
+   },
+   "axis_deg": -89.53133301680926,
+   "elong": 1.7640653731869131,
+   "long_ax": "Z",
+   "bottom_n": 499,
+   "bottom_x": 0.45397382974624634,
+   "bottom_z": 0.944342166185379,
+   "bottom_tilt": 0.0591364075151026,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_19a8944a-9837-4a8d-94d4-31a412320f92",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "imgs": [
+    {
+     "mime": "image/jpeg",
+     "bytes": 2730904,
+     "name": "Color_19a8944a-9837-4a8d-94d4-31a412320f92"
+    },
+    {
+     "mime": "image/jpeg",
+     "bytes": 2268729,
+     "name": "ORM_19a8944a-9837-4a8d-94d4-31a412320f92"
+    },
+    {
+     "mime": "image/png",
+     "bytes": 2926431,
+     "name": "NormalGL_19a8944a-9837-4a8d-94d4-31a412320f92"
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0,
+   "images": [
+    {
+     "i": 0,
+     "mime": "image/jpeg",
+     "bytes": 2730904,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 1,
+     "mime": "image/jpeg",
+     "bytes": 2268729,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    },
+    {
+     "i": 2,
+     "mime": "image/png",
+     "bytes": 2926431,
+     "wh": [
+      4096,
+      4096
+     ],
+     "mode": "RGB"
+    }
+   ],
+   "exts_used": [],
+   "sha256": "6d7a5e91528fb917a5e23598e3bba9d8512238f86ec001c63d7b00645286ffcc",
+   "path": "C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h3/shadow/assets/ai_models/core_conquest/bridge\\CC_TB_SADDLE_01.glb",
+   "label": "E10",
+   "group": "bridge"
+  }
+ }
+}

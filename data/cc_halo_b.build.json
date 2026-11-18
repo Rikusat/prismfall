@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2p.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "8166e6eb2a78bb95dac460f7525fb712d61f2102263230d976889d342b4314ec",
+ "input_digest": "6cef43e52ca9d6cfb6b714f84d8223c96dec22b6b8d86953517cac2fb8e1970f",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
@@ -1195,7 +1195,8 @@
    "bridge": "SE",
    "bridge_part": "LEAF",
    "movable": true,
-   "placeholder": true
+   "placeholder": true,
+   "px_swap": "s6_leaf"
   },
   "BR_SE_LEAFV": {
    "base": [
@@ -1218,7 +1219,8 @@
    "bridge": "SE",
    "bridge_part": "LEAFV",
    "movable": true,
-   "placeholder": true
+   "placeholder": true,
+   "px_swap": "s6_leaf"
   },
   "BR_SE_BAR": {
    "base": [
@@ -1285,7 +1287,10 @@
    "file": "PH_STONE.glb",
    "uvs": 0,
    "placeholder": true,
-   "px_swap": "s5_stone"
+   "px_swap": "s5_stone",
+   "pxoff": [
+    "s6_support"
+   ]
   },
   "BR_NE_LEAF": {
    "base": [
@@ -1308,7 +1313,8 @@
    "bridge": "NE",
    "bridge_part": "LEAF",
    "movable": true,
-   "placeholder": true
+   "placeholder": true,
+   "px_swap": "s6_leaf"
   },
   "BR_NE_LEAFV": {
    "base": [
@@ -1331,7 +1337,8 @@
    "bridge": "NE",
    "bridge_part": "LEAFV",
    "movable": true,
-   "placeholder": true
+   "placeholder": true,
+   "px_swap": "s6_leaf"
   },
   "BR_NE_BAR": {
    "base": [
@@ -1732,7 +1739,10 @@
    "mat_cls": "PH_STONE",
    "px": "PXA",
    "slot_kind": "s5_stone",
-   "s5_rest_of": "PH_STONE"
+   "s5_rest_of": "PH_STONE",
+   "pxoff": [
+    "s6_support"
+   ]
   },
   "PXA_S5_STONE_PIER": {
    "base": [
@@ -1756,6 +1766,136 @@
    "px": "PXA",
    "slot_kind": "s5_stone",
    "s5_rest_of": "PIER"
+  },
+  "PXA_S6_LEAF_BR_SE_LEAFV": {
+   "base": [
+    0.052,
+    0.058,
+    0.078
+   ],
+   "rough": 0.42,
+   "metal": 0.85,
+   "emis": null,
+   "ek": null,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 48,
+   "file": "PXA_S6_LEAF_BR_SE_LEAFV.glb",
+   "uvs": 0,
+   "mat_cls": "BR_SE_LEAFV",
+   "px": "PXA",
+   "slot_kind": "s6_leaf",
+   "s6_rest_of": "BR_SE_LEAFV",
+   "move": "SE_LEAF",
+   "pxof": "BR_SE_LEAFV",
+   "movable": true
+  },
+  "PXA_S6_LEAF_BR_SE_LEAF": {
+   "base": [
+    0.42,
+    0.4,
+    0.47
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "emis": null,
+   "ek": null,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 204,
+   "file": "PXA_S6_LEAF_BR_SE_LEAF.glb",
+   "uvs": 0,
+   "mat_cls": "BR_SE_LEAF",
+   "px": "PXA",
+   "slot_kind": "s6_leaf",
+   "s6_rest_of": "BR_SE_LEAF",
+   "move": "SE_LEAF",
+   "pxof": "BR_SE_LEAF",
+   "movable": true
+  },
+  "PXA_S6_LEAF_BR_NE_LEAFV": {
+   "base": [
+    0.052,
+    0.058,
+    0.078
+   ],
+   "rough": 0.42,
+   "metal": 0.85,
+   "emis": null,
+   "ek": null,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 48,
+   "file": "PXA_S6_LEAF_BR_NE_LEAFV.glb",
+   "uvs": 0,
+   "mat_cls": "BR_NE_LEAFV",
+   "px": "PXA",
+   "slot_kind": "s6_leaf",
+   "s6_rest_of": "BR_NE_LEAFV",
+   "move": "NE_LEAF",
+   "pxof": "BR_NE_LEAFV",
+   "movable": true
+  },
+  "PXA_S6_LEAF_BR_NE_LEAF": {
+   "base": [
+    0.42,
+    0.4,
+    0.47
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "emis": null,
+   "ek": null,
+   "collide": false,
+   "walk": false,
+   "nanite": false,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 204,
+   "file": "PXA_S6_LEAF_BR_NE_LEAF.glb",
+   "uvs": 0,
+   "mat_cls": "BR_NE_LEAF",
+   "px": "PXA",
+   "slot_kind": "s6_leaf",
+   "s6_rest_of": "BR_NE_LEAF",
+   "move": "NE_LEAF",
+   "pxof": "BR_NE_LEAF",
+   "movable": true
+  },
+  "PXA_S6_SUPPORT_PH_STONE": {
+   "base": [
+    0.42,
+    0.4,
+    0.47
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "emis": null,
+   "ek": null,
+   "collide": false,
+   "walk": false,
+   "nanite": true,
+   "shadow": true,
+   "tag": "CC_KIT_BOARD",
+   "tris": 184,
+   "file": "PXA_S6_SUPPORT_PH_STONE.glb",
+   "uvs": 0,
+   "mat_cls": "PH_STONE",
+   "px": "PXA",
+   "slot_kind": "s6_support",
+   "s6_rest_of": "PH_STONE",
+   "pxoff": [
+    "s5_stone"
+   ]
   }
  },
  "walk_classes": [
@@ -7682,9 +7822,33 @@
    "cls": "PH_SOLID",
    "default": true,
    "tag": "CC_KIT_BOARD"
+  },
+  "s6_corbel": {
+   "bit": 1073741824,
+   "cls": "PH_STONE",
+   "default": true,
+   "tag": "CC_KIT_BOARD"
+  },
+  "s6_fit": {
+   "bit": 536870912,
+   "cls": "PH_STONE",
+   "default": true,
+   "tag": "CC_KIT_BOARD"
+  },
+  "s6_leaf": {
+   "bit": 268435456,
+   "cls": "PH_STONE",
+   "default": true,
+   "tag": "CC_KIT_BOARD"
+  },
+  "s6_support": {
+   "bit": 134217728,
+   "cls": "PH_STONE",
+   "default": true,
+   "tag": "CC_KIT_BOARD"
   }
  },
- "default_mask": 129986807,
+ "default_mask": 2143252727,
  "mat_only": {
   "GRASS": {
    "base": [
@@ -34374,73 +34538,1569 @@
    "kind": "s5_stone",
    "key": "CC_TB_SADDLE_01",
    "name": "saddle_SE_0",
-   "x": 62.10991,
-   "y": -47.28419,
+   "x": 62.0457,
+   "y": -47.377,
    "z": 12.0,
    "yaw": 55.0,
-   "sx": 3.17531,
-   "sy": 3.17531,
-   "sz": 3.17531
+   "sx": 3.28353,
+   "sy": 3.28353,
+   "sz": 3.28353
   },
   {
    "kind": "s5_stone",
    "key": "CC_TB_SADDLE_01",
    "name": "saddle_SE_1",
-   "x": 63.89262,
-   "y": -44.73821,
+   "x": 63.89209,
+   "y": -44.74009,
    "z": 12.0,
    "yaw": 55.0,
-   "sx": 3.17531,
-   "sy": 3.17531,
-   "sz": 3.17531
+   "sx": 3.28353,
+   "sy": 3.28353,
+   "sz": 3.28353
   },
   {
    "kind": "s5_stone",
    "key": "CC_TB_SADDLE_01",
    "name": "saddle_SE_2",
-   "x": 65.67534,
-   "y": -42.19223,
+   "x": 65.73847,
+   "y": -42.10319,
    "z": 12.0,
    "yaw": 55.0,
-   "sx": 3.17531,
-   "sy": 3.17531,
-   "sz": 3.17531
+   "sx": 3.28353,
+   "sy": 3.28353,
+   "sz": 3.28353
   },
   {
    "kind": "s5_stone",
    "key": "CC_TB_SADDLE_01",
    "name": "saddle_NE_0",
-   "x": 65.67544,
-   "y": 42.19208,
+   "x": 65.74069,
+   "y": 42.1,
    "z": 12.0,
    "yaw": 125.0,
-   "sx": 3.17531,
-   "sy": 3.17531,
-   "sz": 3.17531
+   "sx": 3.28353,
+   "sy": 3.28353,
+   "sz": 3.28353
   },
   {
    "kind": "s5_stone",
    "key": "CC_TB_SADDLE_01",
    "name": "saddle_NE_1",
-   "x": 63.89273,
-   "y": 44.73806,
+   "x": 63.89431,
+   "y": 44.73691,
    "z": 12.0,
    "yaw": 125.0,
-   "sx": 3.17531,
-   "sy": 3.17531,
-   "sz": 3.17531
+   "sx": 3.28353,
+   "sy": 3.28353,
+   "sz": 3.28353
   },
   {
    "kind": "s5_stone",
    "key": "CC_TB_SADDLE_01",
    "name": "saddle_NE_2",
-   "x": 62.11002,
-   "y": 47.28403,
+   "x": 62.04793,
+   "y": 47.37381,
    "z": 12.0,
    "yaw": 125.0,
-   "sx": 3.17531,
-   "sy": 3.17531,
-   "sz": 3.17531
+   "sx": 3.28353,
+   "sy": 3.28353,
+   "sz": 3.28353
+  },
+  {
+   "kind": "s6_support",
+   "key": "CC_PIER_BASE_01",
+   "name": "pier_SE_0",
+   "x": 122.87259,
+   "y": -86.02611,
+   "z": -14.0,
+   "yaw": 325.0,
+   "sx": 5.45063,
+   "sy": 5.45063,
+   "sz": 5.45063
+  },
+  {
+   "kind": "s6_support",
+   "key": "CC_PIER_SHAFT_02",
+   "name": "pier_SE_1",
+   "x": 122.87601,
+   "y": -86.03943,
+   "z": -8.67837,
+   "yaw": 325.0,
+   "sx": 4.91319,
+   "sy": 4.91319,
+   "sz": 4.91319
+  },
+  {
+   "kind": "s6_support",
+   "key": "CC_PIER_SHAFT_02",
+   "name": "pier_SE_2",
+   "x": 122.87577,
+   "y": -86.0392,
+   "z": -3.86454,
+   "yaw": 325.0,
+   "sx": 4.54179,
+   "sy": 4.54179,
+   "sz": 4.54179
+  },
+  {
+   "kind": "s6_support",
+   "key": "CC_PIER_CAPITAL_01",
+   "name": "pier_SE_3",
+   "x": 122.87269,
+   "y": -86.03759,
+   "z": 4.63767,
+   "yaw": 325.0,
+   "sx": 4.13463,
+   "sy": 4.13463,
+   "sz": 4.13463,
+   "pitch": 0.0,
+   "roll": -180.0
+  },
+  {
+   "kind": "s6_support",
+   "key": "CC_PIER_BASE_01",
+   "name": "pier_NE_0",
+   "x": 122.863,
+   "y": 86.0398,
+   "z": -14.0,
+   "yaw": 35.0,
+   "sx": 5.45063,
+   "sy": 5.45063,
+   "sz": 5.45063
+  },
+  {
+   "kind": "s6_support",
+   "key": "CC_PIER_SHAFT_02",
+   "name": "pier_NE_1",
+   "x": 122.87668,
+   "y": 86.03846,
+   "z": -8.67837,
+   "yaw": 35.0,
+   "sx": 4.91319,
+   "sy": 4.91319,
+   "sz": 4.91319
+  },
+  {
+   "kind": "s6_support",
+   "key": "CC_PIER_SHAFT_02",
+   "name": "pier_NE_2",
+   "x": 122.87639,
+   "y": 86.03831,
+   "z": -3.86454,
+   "yaw": 35.0,
+   "sx": 4.54179,
+   "sy": 4.54179,
+   "sz": 4.54179
+  },
+  {
+   "kind": "s6_support",
+   "key": "CC_PIER_CAPITAL_01",
+   "name": "pier_NE_3",
+   "x": 122.87383,
+   "y": 86.03597,
+   "z": 4.63767,
+   "yaw": 35.0,
+   "sx": 4.13463,
+   "sy": 4.13463,
+   "sz": 4.13463,
+   "pitch": 0.0,
+   "roll": -180.0
+  },
+  {
+   "kind": "s6_corbel",
+   "key": "CC_TB_HEAD_CORBEL_01",
+   "name": "corbel_SE",
+   "x": 38.74028,
+   "y": -27.12701,
+   "z": 12.14383,
+   "yaw": 235.0,
+   "sx": 5.73681,
+   "sy": 5.73681,
+   "sz": 5.73681,
+   "pitch": -0.0,
+   "roll": -3.8
+  },
+  {
+   "kind": "s6_corbel",
+   "key": "CC_TB_HEAD_CORBEL_01",
+   "name": "corbel_NE",
+   "x": 38.74101,
+   "y": 27.12597,
+   "z": 12.14383,
+   "yaw": 305.0,
+   "sx": 5.73681,
+   "sy": 5.73681,
+   "sz": 5.73681,
+   "pitch": 0.0,
+   "roll": -3.8
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_00",
+   "x": 159.17485,
+   "y": -111.45771,
+   "z": -1.2107,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_01",
+   "x": 155.11413,
+   "y": -108.61436,
+   "z": -0.55807,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_02",
+   "x": 151.05341,
+   "y": -105.77101,
+   "z": 0.09456,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_03",
+   "x": 146.99268,
+   "y": -102.92766,
+   "z": 0.74719,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_04",
+   "x": 142.93196,
+   "y": -100.08432,
+   "z": 1.39982,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_05",
+   "x": 138.87124,
+   "y": -97.24097,
+   "z": 2.05245,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_06",
+   "x": 134.81052,
+   "y": -94.39762,
+   "z": 2.70508,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_07",
+   "x": 130.7498,
+   "y": -91.55428,
+   "z": 3.35771,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_08",
+   "x": 126.68908,
+   "y": -88.71093,
+   "z": 4.01034,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_10",
+   "x": 118.56764,
+   "y": -83.02423,
+   "z": 5.31561,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_11",
+   "x": 114.50692,
+   "y": -80.18089,
+   "z": 5.96824,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_12",
+   "x": 110.4462,
+   "y": -77.33754,
+   "z": 6.62087,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_13",
+   "x": 106.38548,
+   "y": -74.49419,
+   "z": 7.2735,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_14",
+   "x": 102.32476,
+   "y": -71.65085,
+   "z": 7.92613,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_15",
+   "x": 98.26404,
+   "y": -68.8075,
+   "z": 8.57876,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_16",
+   "x": 94.20332,
+   "y": -65.96415,
+   "z": 9.23139,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_17",
+   "x": 90.1426,
+   "y": -63.12081,
+   "z": 9.88402,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_18",
+   "x": 86.08188,
+   "y": -60.27746,
+   "z": 10.53665,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_19",
+   "x": 82.02116,
+   "y": -57.43411,
+   "z": 11.18929,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_20",
+   "x": 77.96044,
+   "y": -54.59076,
+   "z": 11.84192,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_21",
+   "x": 73.89972,
+   "y": -51.74742,
+   "z": 12.49455,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_22",
+   "x": 69.839,
+   "y": -48.90407,
+   "z": 13.14718,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 172.5,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_25",
+   "x": 57.68022,
+   "y": -40.3904,
+   "z": 14.61686,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 176.2,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_26",
+   "x": 53.59346,
+   "y": -37.52883,
+   "z": 14.94823,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 176.2,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_27",
+   "x": 49.50671,
+   "y": -34.66725,
+   "z": 15.2796,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 176.2,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_28",
+   "x": 45.41995,
+   "y": -31.80567,
+   "z": 15.61097,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 176.2,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_31",
+   "x": 33.15969,
+   "y": -23.22094,
+   "z": 16.60508,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 176.2,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_32",
+   "x": 29.07293,
+   "y": -20.35936,
+   "z": 16.93645,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 176.2,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_SE_33",
+   "x": 24.98618,
+   "y": -17.49779,
+   "z": 17.26782,
+   "yaw": 235.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": -0.0,
+   "roll": 176.2,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_00",
+   "x": 159.17699,
+   "y": 111.45465,
+   "z": -1.2107,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_01",
+   "x": 155.11627,
+   "y": 108.6113,
+   "z": -0.55807,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_02",
+   "x": 151.05555,
+   "y": 105.76795,
+   "z": 0.09456,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_03",
+   "x": 146.99483,
+   "y": 102.92461,
+   "z": 0.74719,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_04",
+   "x": 142.93411,
+   "y": 100.08126,
+   "z": 1.39982,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_05",
+   "x": 138.87338,
+   "y": 97.23791,
+   "z": 2.05245,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_06",
+   "x": 134.81266,
+   "y": 94.39457,
+   "z": 2.70508,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_07",
+   "x": 130.75194,
+   "y": 91.55122,
+   "z": 3.35771,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_08",
+   "x": 126.69122,
+   "y": 88.70787,
+   "z": 4.01034,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_10",
+   "x": 118.56978,
+   "y": 83.02118,
+   "z": 5.31561,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_11",
+   "x": 114.50906,
+   "y": 80.17783,
+   "z": 5.96824,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_12",
+   "x": 110.44834,
+   "y": 77.33448,
+   "z": 6.62087,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_13",
+   "x": 106.38762,
+   "y": 74.49114,
+   "z": 7.2735,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_14",
+   "x": 102.3269,
+   "y": 71.64779,
+   "z": 7.92613,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_15",
+   "x": 98.26618,
+   "y": 68.80444,
+   "z": 8.57876,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_16",
+   "x": 94.20546,
+   "y": 65.96109,
+   "z": 9.23139,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_17",
+   "x": 90.14474,
+   "y": 63.11775,
+   "z": 9.88402,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_18",
+   "x": 86.08402,
+   "y": 60.2744,
+   "z": 10.53665,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_19",
+   "x": 82.0233,
+   "y": 57.43105,
+   "z": 11.18929,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_20",
+   "x": 77.96258,
+   "y": 54.58771,
+   "z": 11.84192,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_21",
+   "x": 73.90186,
+   "y": 51.74436,
+   "z": 12.49455,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_22",
+   "x": 69.84114,
+   "y": 48.90101,
+   "z": 13.14718,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 172.5,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_25",
+   "x": 57.68236,
+   "y": 40.38735,
+   "z": 14.61686,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 176.2,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_26",
+   "x": 53.5956,
+   "y": 37.52577,
+   "z": 14.94823,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 176.2,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_27",
+   "x": 49.50885,
+   "y": 34.66419,
+   "z": 15.2796,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 176.2,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_28",
+   "x": 45.42209,
+   "y": 31.80261,
+   "z": 15.61097,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 176.2,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_31",
+   "x": 33.16183,
+   "y": 23.21788,
+   "z": 16.60508,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 176.2,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_32",
+   "x": 29.07507,
+   "y": 20.35631,
+   "z": 16.93645,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 176.2,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_RIB_01",
+   "name": "rib_NE_33",
+   "x": 24.98832,
+   "y": 17.49473,
+   "z": 17.26782,
+   "yaw": 305.0,
+   "sx": 10.19605,
+   "sy": 10.19605,
+   "sz": 10.19605,
+   "pitch": 0.0,
+   "roll": 176.2,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_SE_00",
+   "x": 20.90556,
+   "y": -4.65023,
+   "z": 19.58281,
+   "yaw": 55.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": 0.0,
+   "roll": 3.8,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_SE_01",
+   "x": 19.96698,
+   "y": -5.99066,
+   "z": 19.58281,
+   "yaw": 55.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": 0.0,
+   "roll": 3.8,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_SE_02",
+   "x": 19.0284,
+   "y": -7.3311,
+   "z": 19.58281,
+   "yaw": 55.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": 0.0,
+   "roll": 3.8,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_SE_03",
+   "x": 18.08982,
+   "y": -8.67153,
+   "z": 19.58281,
+   "yaw": 55.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": 0.0,
+   "roll": 3.8,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_SE_04",
+   "x": 17.15124,
+   "y": -10.01196,
+   "z": 19.58281,
+   "yaw": 55.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": 0.0,
+   "roll": 3.8,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_SE_05",
+   "x": 16.21266,
+   "y": -11.35239,
+   "z": 19.58281,
+   "yaw": 55.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": 0.0,
+   "roll": 3.8,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_SE_06",
+   "x": 15.27408,
+   "y": -12.69282,
+   "z": 19.58281,
+   "yaw": 55.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": 0.0,
+   "roll": 3.8,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_SE_07",
+   "x": 14.3355,
+   "y": -14.03325,
+   "z": 19.58281,
+   "yaw": 55.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": 0.0,
+   "roll": 3.8,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_SE_08",
+   "x": 13.39692,
+   "y": -15.37368,
+   "z": 19.58281,
+   "yaw": 55.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": 0.0,
+   "roll": 3.8,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_SE_09",
+   "x": 12.45834,
+   "y": -16.71411,
+   "z": 19.58281,
+   "yaw": 55.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": 0.0,
+   "roll": 3.8,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_SE_10",
+   "x": 11.51976,
+   "y": -18.05454,
+   "z": 19.58281,
+   "yaw": 55.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": 0.0,
+   "roll": 3.8,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_NE_00",
+   "x": 11.51991,
+   "y": 18.05432,
+   "z": 19.58281,
+   "yaw": 125.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": -0.0,
+   "roll": 3.8,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_NE_01",
+   "x": 12.45849,
+   "y": 16.71389,
+   "z": 19.58281,
+   "yaw": 125.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": -0.0,
+   "roll": 3.8,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_NE_02",
+   "x": 13.39707,
+   "y": 15.37346,
+   "z": 19.58281,
+   "yaw": 125.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": -0.0,
+   "roll": 3.8,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_NE_03",
+   "x": 14.33565,
+   "y": 14.03303,
+   "z": 19.58281,
+   "yaw": 125.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": -0.0,
+   "roll": 3.8,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_NE_04",
+   "x": 15.27423,
+   "y": 12.6926,
+   "z": 19.58281,
+   "yaw": 125.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": -0.0,
+   "roll": 3.8,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_NE_05",
+   "x": 16.21281,
+   "y": 11.35217,
+   "z": 19.58281,
+   "yaw": 125.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": -0.0,
+   "roll": 3.8,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_NE_06",
+   "x": 17.15139,
+   "y": 10.01174,
+   "z": 19.58281,
+   "yaw": 125.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": -0.0,
+   "roll": 3.8,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_NE_07",
+   "x": 18.08997,
+   "y": 8.67131,
+   "z": 19.58281,
+   "yaw": 125.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": -0.0,
+   "roll": 3.8,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_NE_08",
+   "x": 19.02855,
+   "y": 7.33088,
+   "z": 19.58281,
+   "yaw": 125.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": -0.0,
+   "roll": 3.8,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_NE_09",
+   "x": 19.96713,
+   "y": 5.99045,
+   "z": 19.58281,
+   "yaw": 125.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": -0.0,
+   "roll": 3.8,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_leaf",
+   "key": "CC_TB_BUFFER_01",
+   "name": "buffer_NE_10",
+   "x": 20.90571,
+   "y": 4.65002,
+   "z": 19.58281,
+   "yaw": 125.0,
+   "sx": 1.67043,
+   "sy": 1.72087,
+   "sz": 1.72087,
+   "pitch": -0.0,
+   "roll": 3.8,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_fit",
+   "key": "CC_TB_PIVOT_01",
+   "name": "pivot_NE_0",
+   "x": 168.80134,
+   "y": 106.5865,
+   "z": 21.2983,
+   "yaw": 125.0,
+   "sx": 6.13521,
+   "sy": 6.13521,
+   "sz": 6.13521
+  },
+  {
+   "kind": "s6_fit",
+   "key": "CC_TB_PIVOT_01",
+   "name": "pivot_NE_1",
+   "x": 157.8811,
+   "y": 122.15774,
+   "z": 21.2983,
+   "yaw": 125.0,
+   "sx": 6.13521,
+   "sy": 6.13521,
+   "sz": 6.13521
+  },
+  {
+   "kind": "s6_fit",
+   "key": "CC_TB_PIVOT_01",
+   "name": "pivot_SE_0",
+   "x": 157.89201,
+   "y": -122.16664,
+   "z": 21.2983,
+   "yaw": 55.0,
+   "sx": 6.13521,
+   "sy": 6.13521,
+   "sz": 6.13521
+  },
+  {
+   "kind": "s6_fit",
+   "key": "CC_TB_PIVOT_01",
+   "name": "pivot_SE_1",
+   "x": 168.78925,
+   "y": -106.5793,
+   "z": 21.2983,
+   "yaw": 55.0,
+   "sx": 6.13521,
+   "sy": 6.13521,
+   "sz": 6.13521
+  },
+  {
+   "kind": "s6_fit",
+   "key": "CC_TB_CABLE_EYE_01",
+   "name": "eye_SE_0_leaf",
+   "x": 144.32604,
+   "y": -107.44394,
+   "z": 0.85193,
+   "yaw": 145.0,
+   "sx": 1.02311,
+   "sy": 1.02311,
+   "sz": 1.02311,
+   "pitch": 7.5,
+   "roll": -0.0,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_fit",
+   "key": "CC_TB_CABLE_EYE_01",
+   "name": "eye_SE_0_arm",
+   "x": 141.87247,
+   "y": -110.93762,
+   "z": 21.20796,
+   "yaw": 55.0,
+   "sx": 1.02311,
+   "sy": 1.02311,
+   "sz": 1.02311,
+   "pitch": -0.0,
+   "roll": -12.0,
+   "move": "SE_ARM"
+  },
+  {
+   "kind": "s6_fit",
+   "key": "CC_TB_CABLE_EYE_01",
+   "name": "eye_SE_1_leaf",
+   "x": 150.3261,
+   "y": -98.87497,
+   "z": 0.85193,
+   "yaw": 145.0,
+   "sx": 1.02311,
+   "sy": 1.02311,
+   "sz": 1.02311,
+   "pitch": 7.5,
+   "roll": -0.0,
+   "move": "SE_LEAF"
+  },
+  {
+   "kind": "s6_fit",
+   "key": "CC_TB_CABLE_EYE_01",
+   "name": "eye_SE_1_arm",
+   "x": 152.77042,
+   "y": -95.37373,
+   "z": 21.20796,
+   "yaw": 55.0,
+   "sx": 1.02311,
+   "sy": 1.02311,
+   "sz": 1.02311,
+   "pitch": -0.0,
+   "roll": -12.0,
+   "move": "SE_ARM"
+  },
+  {
+   "kind": "s6_fit",
+   "key": "CC_TB_CABLE_EYE_01",
+   "name": "eye_NE_0_leaf",
+   "x": 150.32669,
+   "y": 98.87412,
+   "z": 0.85193,
+   "yaw": 215.0,
+   "sx": 1.02311,
+   "sy": 1.02311,
+   "sz": 1.02311,
+   "pitch": 7.5,
+   "roll": 0.0,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_fit",
+   "key": "CC_TB_CABLE_EYE_01",
+   "name": "eye_NE_0_arm",
+   "x": 152.77051,
+   "y": 95.37361,
+   "z": 21.20796,
+   "yaw": 125.0,
+   "sx": 1.02311,
+   "sy": 1.02311,
+   "sz": 1.02311,
+   "pitch": 0.0,
+   "roll": -12.0,
+   "move": "NE_ARM"
+  },
+  {
+   "kind": "s6_fit",
+   "key": "CC_TB_CABLE_EYE_01",
+   "name": "eye_NE_1_leaf",
+   "x": 144.32663,
+   "y": 107.4431,
+   "z": 0.85193,
+   "yaw": 215.0,
+   "sx": 1.02311,
+   "sy": 1.02311,
+   "sz": 1.02311,
+   "pitch": 7.5,
+   "roll": 0.0,
+   "move": "NE_LEAF"
+  },
+  {
+   "kind": "s6_fit",
+   "key": "CC_TB_CABLE_EYE_01",
+   "name": "eye_NE_1_arm",
+   "x": 141.87256,
+   "y": 110.9375,
+   "z": 21.20796,
+   "yaw": 125.0,
+   "sx": 1.02311,
+   "sy": 1.02311,
+   "sz": 1.02311,
+   "pitch": 0.0,
+   "roll": -12.0,
+   "move": "NE_ARM"
   }
  ],
  "assets": {
@@ -34474,20 +36134,29 @@
   "CC_TB_BAR_01": {
    "group": "bridge",
    "file": "assets/ai_processed/cc_kit/CC_TB_BAR_01_ai.glb",
-   "L": 0.9766226383820695,
-   "T": 0.29356240929988164,
-   "H": 0.37990425527095795,
-   "tris": 5945,
-   "sha": "df215ca8bf6877d9239a68c8c6a7aeedf9e7dddf835db946fd61afc6a115058a"
+   "L": 0.979118700796068,
+   "T": 0.9005592435370275,
+   "H": 0.16861537843942642,
+   "tris": 5379,
+   "sha": "03331844871570aa503bf65e361281d64441051e24ba9ed17487e8650049131f"
   },
   "CC_TB_BUFFER_01": {
    "group": "bridge",
    "file": "assets/ai_processed/cc_kit/CC_TB_BUFFER_01_ai.glb",
-   "L": 0.9789911450644202,
-   "T": 0.9751519831908451,
-   "H": 0.7371227443218231,
-   "tris": 5561,
-   "sha": "c948cb66bf517847431c236a4aa262686389599a34b5fc70727cd0d5114ce08b"
+   "L": 0.979605108499527,
+   "T": 0.97577103972435,
+   "H": 0.9297621846199036,
+   "tris": 7393,
+   "sha": "6ba5f2c741f30ea7c29a7ba84781ac1e31acb1d21195b0a8e087d96a87b7810a"
+  },
+  "CC_TB_CABLE_EYE_01": {
+   "group": "bridge",
+   "file": "assets/ai_processed/cc_kit/CC_TB_CABLE_EYE_01_ai.glb",
+   "L": 0.7608506956011283,
+   "T": 0.45037758199222755,
+   "H": 0.9774152040481567,
+   "tris": 2245,
+   "sha": "f0264f75a9b4e6245cd4add7804b9431aa01744e51e02f5358a76e186800ccef"
   },
   "CC_TB_COUNTERWEIGHT_01": {
    "group": "bridge",
@@ -34501,11 +36170,20 @@
   "CC_TB_HATCH_COLLAR_01": {
    "group": "bridge",
    "file": "assets/ai_processed/cc_kit/CC_TB_HATCH_COLLAR_01_ai.glb",
-   "L": 0.9803230435807555,
-   "T": 0.8498690993745177,
-   "H": 0.6484328508377075,
-   "tris": 4355,
-   "sha": "229580055077090ef117b57c0eeec9c1290c23af457afb82cf2add1956ae4c23"
+   "L": 0.9784702062606812,
+   "T": 0.945854514837265,
+   "H": 0.519932210445404,
+   "tris": 5349,
+   "sha": "18f7fe00db3a0e456b0015ba0f3d48445d4b482fa94029d44e4765f164dfd3c1"
+  },
+  "CC_TB_HEAD_CORBEL_01": {
+   "group": "bridge",
+   "file": "assets/ai_processed/cc_kit/CC_TB_HEAD_CORBEL_01_ai.glb",
+   "L": 0.978833225058231,
+   "T": 0.5133607072547935,
+   "H": 0.6972510814666748,
+   "tris": 10209,
+   "sha": "9a00e45b4bdbe2806f45e3c112c32df726b63a08687bce6e1f35f156722dd3ad"
   },
   "CC_TB_LIFTBEAM_01": {
    "group": "bridge",
@@ -34516,23 +36194,32 @@
    "tris": 8123,
    "sha": "84a633cdd68843efa23b2ae2bd3bccbd1bec359e0671df6aa765951ba467e7a6"
   },
+  "CC_TB_PIVOT_01": {
+   "group": "bridge",
+   "file": "assets/ai_processed/cc_kit/CC_TB_PIVOT_01_ai.glb",
+   "L": 0.8284123214934062,
+   "T": 0.6523985842185391,
+   "H": 0.9776413440704346,
+   "tris": 8337,
+   "sha": "c329df9782fb808997492712835cf1126af790077c17d4d69fed9eea9d9080d6"
+  },
   "CC_TB_RIB_01": {
    "group": "bridge",
    "file": "assets/ai_processed/cc_kit/CC_TB_RIB_01_ai.glb",
-   "L": 0.9795269647001439,
-   "T": 0.4696362026819675,
-   "H": 0.6536568701267242,
-   "tris": 5959,
-   "sha": "88ec2e73dd7259957dafbd30bf33daeb4d1b208384fc33a8ffa7c0e8525b3c8d"
+   "L": 0.9807722846180497,
+   "T": 0.41649235645230015,
+   "H": 0.17657742649316788,
+   "tris": 5897,
+   "sha": "d61dc5597e31ccfdeecd595989dbe7d50566fc275ae58eadda8b5775bc23d2b5"
   },
   "CC_TB_SADDLE_01": {
    "group": "bridge",
    "file": "assets/ai_processed/cc_kit/CC_TB_SADDLE_01_ai.glb",
-   "L": 0.9788211860643075,
-   "T": 0.4999458007803258,
-   "H": 0.6665944755077362,
-   "tris": 8077,
-   "sha": "0427b794914e0f175027b74f202c3d8d6cb96640122e8dd1aab02d238ec3eedf"
+   "L": 0.9803685215962121,
+   "T": 0.7885156250147418,
+   "H": 0.6446258723735809,
+   "tris": 6667,
+   "sha": "a4a428e3246727f88f874d0b261088ec56a51240acd003dd15437a9aa572ff15"
   },
   "CC_TB_TOWER_01": {
    "group": "bridge",
@@ -34830,6 +36517,51 @@
    "H": 0.9769743382930756,
    "tris": 10143,
    "sha": "bb9d60be1f9f1755804eeb078d47dce0b0c29af7f07743d70ed28388ea37eb30"
+  },
+  "CC_PIER_BASE_01": {
+   "group": "halo",
+   "file": "assets/ai_processed/cc_kit/CC_PIER_BASE_01_ai.glb",
+   "L": 0.7734081413330197,
+   "T": 0.767665026612528,
+   "H": 0.9763320684432983,
+   "tris": 7035,
+   "sha": "fbf1843d4604dd4d901a627b981179c109a5ddd4c0a4fda0d0aaa6b073fef478"
+  },
+  "CC_PIER_CAPITAL_01": {
+   "group": "halo",
+   "file": "assets/ai_processed/cc_kit/CC_PIER_CAPITAL_01_ai.glb",
+   "L": 0.8381516933441162,
+   "T": 0.8266439437866211,
+   "H": 0.98008131980896,
+   "tris": 7150,
+   "sha": "87a1722537c17d98ffc57c5e12adc7bb7bb1ad90503c843ade6c5f2fc65d6b6e"
+  },
+  "CC_PIER_SHAFT_01": {
+   "group": "halo",
+   "file": "assets/ai_processed/cc_kit/CC_PIER_SHAFT_01_ai.glb",
+   "L": 0.4621041715145111,
+   "T": 0.4621041715145111,
+   "H": 0.9798142611980438,
+   "tris": 9716,
+   "sha": "a553616b2b30e911b7ab989c91c91824f21b67b865c3b87cc0960ebb655539a0"
+  },
+  "CC_PIER_SHAFT_02": {
+   "group": "halo",
+   "file": "assets/ai_processed/cc_kit/CC_PIER_SHAFT_02_ai.glb",
+   "L": 0.4448297619819641,
+   "T": 0.42757345736026764,
+   "H": 0.9797759652137756,
+   "tris": 10408,
+   "sha": "f5f90a0296730acb48ab9af3296a29fe3f886bf691ade3437a2aebb66833c601"
+  },
+  "CC_RELIC_PLINTH_01": {
+   "group": "isle",
+   "file": "assets/ai_processed/cc_kit/CC_RELIC_PLINTH_01_ai.glb",
+   "L": 0.9794136881828308,
+   "T": 0.956413745880127,
+   "H": 0.6689146161079407,
+   "tris": 12266,
+   "sha": "5f8b6fbea97f8ad3e22601d92d6eb6a113ecacb723e34049ea490e9fd7a259e0"
   },
   "CC_RAIL_01": {
    "group": "rail",
@@ -35415,6 +37147,54 @@
     0.19265
    ]
   },
+  "CC_PIER_BASE_01": {
+   "cls": "PH_STONE",
+   "base": [
+    0.42,
+    0.4,
+    0.47
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "tex_mean": [
+    0.18086,
+    0.18033,
+    0.20054
+   ]
+  },
+  "CC_PIER_CAPITAL_01": {
+   "cls": "PH_STONE",
+   "base": [
+    0.42,
+    0.4,
+    0.47
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "tex_mean": [
+    0.1749,
+    0.0937,
+    0.32397
+   ],
+   "far": {
+    "contrast": 1.0
+   }
+  },
+  "CC_PIER_SHAFT_02": {
+   "cls": "PH_STONE",
+   "base": [
+    0.42,
+    0.4,
+    0.47
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "tex_mean": [
+    0.19336,
+    0.184,
+    0.35588
+   ]
+  },
   "CC_RAIL_01": {
    "cls": "RUIN",
    "base": [
@@ -35806,6 +37586,36 @@
     0.20453
    ]
   },
+  "CC_TB_BUFFER_01": {
+   "cls": "PH_STONE",
+   "base": [
+    0.42,
+    0.4,
+    0.47
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "tex_mean": [
+    0.28726,
+    0.27648,
+    0.51215
+   ]
+  },
+  "CC_TB_CABLE_EYE_01": {
+   "cls": "PH_STONE",
+   "base": [
+    0.42,
+    0.4,
+    0.47
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "tex_mean": [
+    0.28504,
+    0.23642,
+    0.46193
+   ]
+  },
   "CC_TB_COUNTERWEIGHT_01": {
    "cls": "PH_STONE",
    "base": [
@@ -35824,6 +37634,21 @@
     "contrast": 1.0
    }
   },
+  "CC_TB_HEAD_CORBEL_01": {
+   "cls": "PH_STONE",
+   "base": [
+    0.42,
+    0.4,
+    0.47
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "tex_mean": [
+    0.12968,
+    0.11824,
+    0.17829
+   ]
+  },
   "CC_TB_LIFTBEAM_01": {
    "cls": "PH_STONE",
    "base": [
@@ -35839,6 +37664,36 @@
     0.08515
    ]
   },
+  "CC_TB_PIVOT_01": {
+   "cls": "PH_STONE",
+   "base": [
+    0.42,
+    0.4,
+    0.47
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "tex_mean": [
+    0.13295,
+    0.11367,
+    0.16172
+   ]
+  },
+  "CC_TB_RIB_01": {
+   "cls": "PH_STONE",
+   "base": [
+    0.42,
+    0.4,
+    0.47
+   ],
+   "rough": 0.6,
+   "metal": 0.0,
+   "tex_mean": [
+    0.15435,
+    0.132,
+    0.25766
+   ]
+  },
   "CC_TB_SADDLE_01": {
    "cls": "PH_STONE",
    "base": [
@@ -35849,9 +37704,9 @@
    "rough": 0.6,
    "metal": 0.0,
    "tex_mean": [
-    0.1351,
-    0.13318,
-    0.24939
+    0.13722,
+    0.12881,
+    0.22177
    ]
   },
   "CC_TB_TOWER_01": {
@@ -37045,7 +38900,7 @@
  },
  "tb5": {
   "lines": [
-   "[S5-TB] 可動橋の部品（xgear.CCKitAsset s5_tower 33554432・s5_stone 67108864・当たりは前の箱のまま）: 資産 36 個 = COUNTERWEIGHT_01 4・LIFTBEAM_01 12・SADDLE_01 6・TOWER_01 12・WINCH_01 2 ｜ 塔 4 本 × 3 段（長さの倍率 1.032〜1.032・厚み 1.018〜1.018）｜ 腕 4 本 × 3 節（一様 ×10.20・太さ 2.56 × 3.13m・傾き 12.0°）｜ 重り 4（×7.54・高さ 7.40m・底 19.2〜19.2m〔前の箱の底 21.1m〕）｜ 小屋 2（×8.03・7.88 × 5.50 × 5.95m・足 段丘 -14.0〜床 0.05m）｜ 受け台 2 か所 × 3 個（×3.18・3.11 × 1.59 × 2.12m・葉の幅 10m のうち 9.32m・奥行き 1.59m / 箱 4m）",
+   "[S5-TB] 可動橋の部品（xgear.CCKitAsset s5_tower 33554432・s5_stone 67108864・当たりは前の箱のまま）: 資産 36 個 = COUNTERWEIGHT_01 4・LIFTBEAM_01 12・SADDLE_01 6・TOWER_01 12・WINCH_01 2 ｜ 塔 4 本 × 3 段（長さの倍率 1.032〜1.032・厚み 1.018〜1.018）｜ 腕 4 本 × 3 節（一様 ×10.20・太さ 2.56 × 3.13m・傾き 12.0°）｜ 重り 4（×7.54・高さ 7.40m・底 19.2〜19.2m〔前の箱の底 21.1m〕）｜ 小屋 2（×8.03・7.88 × 5.50 × 5.95m・足 段丘 -14.0〜床 0.05m）｜ 受け台 2 か所 × 3 個（×3.28・3.22 × 2.59 × 2.12m・葉の幅 10m のうち 9.66m・奥行き 2.59m / 箱 4m）",
    "[S5-TB] 棚（置かない = 仮の形 / 手続きの形のまま）: RIB_01 = 肋の枠が立っている（正面 L×H の向こうが見える 29.5%）・深さ ÷ 幅 0.48（発注 0.25）= 幅 10m で深さ 4.8〜6.7m（今の肋 0.9m） ｜ BUFFER_01 = ◎ 物差しの外（ずれ p5 −18.0cm・面の欠け 8.6%）= 基部が胴より 18% 広い・比 1.33 : 1.32 : 1（発注 4 : 1 : 1） ｜ BAR_01 = ◎ 物差しの外（面の欠け 16.0〜18.6%・p5 −10.5cm）= 2 本の柱の間で梁の下が抜けている（正面の向こうが見える 19.8%） ｜ HATCH_COLLAR_01 = L 字でない（上から見た占有 95%・4 象限とも ≥ 0.89）= 下 40% が全面の板・上 60% は 25% × 29% の小さな立ち上がり"
   ],
   "report": {
@@ -37199,24 +39054,24 @@
    ],
    "saddle": [
     {
-     "scale": 3.1753146638184826,
+     "scale": 3.283528172870855,
      "n": 3,
-     "L": 3.1080652653661947,
-     "T": 1.5874852323322424,
+     "L": 3.2190676604569117,
+     "T": 2.5891132694847756,
      "H": 2.116647212900105,
-     "covered_m": 9.324195796098584,
+     "covered_m": 9.657202981370736,
      "box": [
       4.0,
       10.0
      ]
     },
     {
-     "scale": 3.1753146638184826,
+     "scale": 3.283528172870855,
      "n": 3,
-     "L": 3.1080652653661947,
-     "T": 1.5874852323322424,
+     "L": 3.2190676604569117,
+     "T": 2.5891132694847756,
      "H": 2.116647212900105,
-     "covered_m": 9.324195796098584,
+     "covered_m": 9.657202981370736,
      "box": [
       4.0,
       10.0
@@ -37248,6 +39103,1202 @@
    "CC_TB_BUFFER_01": "◎ 物差しの外（ずれ p5 −18.0cm・面の欠け 8.6%）= 基部が胴より 18% 広い・比 1.33 : 1.32 : 1（発注 4 : 1 : 1）",
    "CC_TB_BAR_01": "◎ 物差しの外（面の欠け 16.0〜18.6%・p5 −10.5cm）= 2 本の柱の間で梁の下が抜けている（正面の向こうが見える 19.8%）",
    "CC_TB_HATCH_COLLAR_01": "L 字でない（上から見た占有 95%・4 象限とも ≥ 0.89）= 下 40% が全面の板・上 60% は 25% × 29% の小さな立ち上がり"
+  }
+ },
+ "tb6": {
+  "lines": [
+   "[S6-TB] 可動橋・受けの部品（xgear.CCKitAsset s6_support 134217728・s6_leaf 268435456・s6_fit 536870912・s6_corbel 1073741824・当たりは前のまま）: 資産 102 個 = PIER_BASE_01 2・PIER_CAPITAL_01 2・PIER_SHAFT_02 4・BUFFER_01 22・CABLE_EYE_01 8・HEAD_CORBEL_01 2・PIVOT_01 4・RIB_01 58",
+   "[S6-TB] 受けの塔（docs・2 組）: BASE_01 ×5.45（5.32m） + SHAFT_02 ×4.91（4.81m） + SHAFT_02 ×4.54（4.45m） + CAPITAL_01（上下を回す） ×4.13（4.05m） ｜ 頂 z 4.64（箱の頂 4.64）・頂の幅 3.47m・最大の差し渡し 4.22m（箱 4 × 4）",
+   "[S6-TB] E16 葉の先の受け SE: ×5.74（5.62 × 2.95 × 4.00m）・芯の側の面 r 46.20（光の輪 B の管の外 43.20 + 3.0）〜 r 49.14・頂 = 床板の下面（葉の先の部の傾き 3.8°）",
+   "[S6-TB] E16 葉の先の受け NE: ×5.74（5.62 × 2.95 × 4.00m）・芯の側の面 r 46.20（光の輪 B の管の外 43.20 + 3.0）〜 r 49.14・頂 = 床板の下面（葉の先の部の傾き 3.8°）",
+   "[S6-TB] E8 肋 NE: 置いた 29 / 34（受けの上で置かない 5 = 受けの塔 r 147.5〜151.7・受け台 r 78.1〜82.3・受け台 r 73.2〜77.5・E16 r 48.3〜52.5・E16 r 43.3〜47.5）・×10.20（10.00 × 4.25 × 深さ 1.80m）・裏返す（目を下へ）",
+   "[S6-TB] E8 肋 SE: 置いた 29 / 34（受けの上で置かない 5 = 受けの塔 r 147.5〜151.7・受け台 r 78.1〜82.3・受け台 r 73.2〜77.5・E16 r 48.3〜52.5・E16 r 43.3〜47.5）・×10.20（10.00 × 4.25 × 深さ 1.80m）・裏返す（目を下へ）",
+   "[S6-TB] E11 車止め ◎ SE: 11 個 × 長さの倍率 0.971（×1.72）・触れる面 +T（中央値のくぼみ 0.020）→ 採取台の側 ｜ 物差し（原本）p5 -0.9 / p95 +0.8 cm・平均 0.4・反対側の出 1.04m",
+   "[S6-TB] E11 車止め ◎ NE: 11 個 × 長さの倍率 0.971（×1.72）・触れる面 +T（中央値のくぼみ 0.020）→ 採取台の側 ｜ 物差し（原本）p5 -0.9 / p95 +0.8 cm・平均 0.4・反対側の出 1.04m",
+   "[S6-TB] E18 軸受け NE 側 0: ×6.14（5.08 × 4.00 × 6.00m）・受け口の内法 2.76m（腕の太さ 2.56 + 0.10 × 2）・軸の頭 z 26.05 = 支点・受け口の底 z 25.75・頂 z 27.30",
+   "[S6-TB] E18 軸受け NE 側 1: ×6.14（5.08 × 4.00 × 6.00m）・受け口の内法 2.76m（腕の太さ 2.56 + 0.10 × 2）・軸の頭 z 26.05 = 支点・受け口の底 z 25.75・頂 z 27.30",
+   "[S6-TB] E18 軸受け SE 側 0: ×6.14（5.08 × 4.00 × 6.00m）・受け口の内法 2.76m（腕の太さ 2.56 + 0.10 × 2）・軸の頭 z 26.05 = 支点・受け口の底 z 25.75・頂 z 27.30",
+   "[S6-TB] E18 軸受け SE 側 1: ×6.14（5.08 × 4.00 × 6.00m）・受け口の内法 2.76m（腕の太さ 2.56 + 0.10 × 2）・軸の頭 z 26.05 = 支点・受け口の底 z 25.75・頂 z 27.30",
+   "[S6-TB] E19 索の端 SE 側 0: 支点 (157.97, -122.22, 26.05)m・腕の内の端 (141.95, -110.99, 21.89)m（支点から 20.01m）・葉の留め点 (144.50, -107.34, 1.50)m（C++ GatherArms と同じ規則）",
+   "[S6-TB] E19 索の端 SE 側 1: 支点 (168.87, -106.63, 26.05)m・腕の内の端 (152.84, -95.43, 21.89)m（支点から 19.99m）・葉の留め点 (150.29, -99.07, 1.50)m（C++ GatherArms と同じ規則）",
+   "[S6-TB] E19 索の端 NE 側 0: 支点 (168.88, 106.64, 26.05)m・腕の内の端 (152.84, 95.43, 21.89)m（支点から 20.01m）・葉の留め点 (150.29, 99.07, 1.50)m（C++ GatherArms と同じ規則）",
+   "[S6-TB] E19 索の端 NE 側 1: 支点 (157.96, 122.21, 26.05)m・腕の内の端 (141.95, 110.99, 21.89)m（支点から 19.99m）・葉の留め点 (144.50, 107.34, 1.50)m（C++ GatherArms と同じ規則）",
+   "[S6-TB] 棚（置かない = 仮の形 / 手続きの形のまま）: RELIC_PLINTH_01 = ◎ E2 物差しの外 = 来た形は 6 角の段（当たりは 8 角 r 3）。docs の置き方（全高 2.4・下 1.2 を沈める）p5 +130.8 / p95 +214.2cm・下の塊を当たりの面へ合わせても p5 −9.8 / p95 +41.7cm ｜ BAR_01 = ◎ E13 物差しの外 = 来た形は低い梁（厚 0.29 × 高 0.17）+ 片側の地面の板。梁の向きで p5 −44.3 / p95 +44.8cm・平均 25.9cm・板の側 −346cm ｜ HATCH_COLLAR_01 = E14 L 字でない（出し直しでも）= 来た形は無垢の箱（上から見た占有 97%・4 象限とも 0.97） ｜ PIER_SHAFT_01 = #41 浮いた塊 = 網の無い高さの帯 2 つ（高さの 28.8〜32.1%・67.9〜76.7%）= 3 つに分かれて宙に浮く"
+  ],
+  "report": {
+   "pier": [
+    {
+     "name": "tb_rest_SE",
+     "parts": [
+      {
+       "key": "CC_PIER_BASE_01",
+       "flip": false,
+       "scale": 5.450633916946611,
+       "H": 5.321628686459682,
+       "L": 4.215564646792395,
+       "T": 4.184261030907968,
+       "z0": -14.0,
+       "z1": -8.678371313540318
+      },
+      {
+       "key": "CC_PIER_SHAFT_02",
+       "flip": false,
+       "scale": 4.913192921729246,
+       "H": 4.813828337168762,
+       "L": 2.1855344379442916,
+       "T": 2.100750884221769,
+       "z0": -8.678371313540318,
+       "z1": -3.8645429763715553
+      },
+      {
+       "key": "CC_PIER_SHAFT_02",
+       "flip": false,
+       "scale": 4.5417852938125245,
+       "H": 4.449932070038898,
+       "L": 2.02032127121981,
+       "T": 1.9419468406634401,
+       "z0": -3.8645429763715553,
+       "z1": 0.5853890936673425
+      },
+      {
+       "key": "CC_PIER_CAPITAL_01",
+       "flip": true,
+       "scale": 4.134634760440226,
+       "H": 4.052278292940259,
+       "L": 3.4654511258224194,
+       "T": 3.4178707844875595,
+       "z0": 0.5853890936673425,
+       "z1": 4.6376673866076015
+      }
+     ],
+     "foot_max": 4.215564646792395,
+     "box": [
+      4.0,
+      4.0,
+      18.637667386607603
+     ],
+     "top_z": 4.6376673866076015,
+     "top_w": 3.4654511258224194,
+     "i0": 0
+    },
+    {
+     "name": "tb_rest_NE",
+     "parts": [
+      {
+       "key": "CC_PIER_BASE_01",
+       "flip": false,
+       "scale": 5.450633916946611,
+       "H": 5.321628686459682,
+       "L": 4.215564646792395,
+       "T": 4.184261030907968,
+       "z0": -14.0,
+       "z1": -8.678371313540318
+      },
+      {
+       "key": "CC_PIER_SHAFT_02",
+       "flip": false,
+       "scale": 4.913192921729246,
+       "H": 4.813828337168762,
+       "L": 2.1855344379442916,
+       "T": 2.100750884221769,
+       "z0": -8.678371313540318,
+       "z1": -3.8645429763715553
+      },
+      {
+       "key": "CC_PIER_SHAFT_02",
+       "flip": false,
+       "scale": 4.5417852938125245,
+       "H": 4.449932070038898,
+       "L": 2.02032127121981,
+       "T": 1.9419468406634401,
+       "z0": -3.8645429763715553,
+       "z1": 0.5853890936673425
+      },
+      {
+       "key": "CC_PIER_CAPITAL_01",
+       "flip": true,
+       "scale": 4.134634760440226,
+       "H": 4.052278292940259,
+       "L": 3.4654511258224194,
+       "T": 3.4178707844875595,
+       "z0": 0.5853890936673425,
+       "z1": 4.6376673866076015
+      }
+     ],
+     "foot_max": 4.215564646792395,
+     "box": [
+      4.0,
+      4.0,
+      18.637667386607603
+     ],
+     "top_z": 4.6376673866076015,
+     "top_w": 3.4654511258224194,
+     "i0": 4
+    }
+   ],
+   "corbel": [
+    {
+     "bridge": "SE",
+     "scale": 5.736814336072393,
+     "L": 5.615384478138035,
+     "T": 2.9450550649555627,
+     "H": 4.0,
+     "r_in": 46.2,
+     "r_out": 49.1385802680136,
+     "top_center": [
+      38.96153502148366,
+      -27.2811605222645,
+      16.134728390143675
+     ],
+     "center": [
+      38.85295821949233,
+      -27.20513422703547,
+      14.139125453559576
+     ]
+    },
+    {
+     "bridge": "NE",
+     "scale": 5.736814336072393,
+     "L": 5.615384478138035,
+     "T": 2.9450550649555627,
+     "H": 4.0,
+     "r_in": 46.2,
+     "r_out": 49.1385802680136,
+     "top_center": [
+      38.961535021483684,
+      27.28116052226447,
+      16.134728390143675
+     ],
+     "center": [
+      38.85295821949235,
+      27.20513422703544,
+      14.139125453559576
+     ]
+    }
+   ],
+   "rib": [
+    {
+     "bridge": "SE",
+     "k": 0,
+     "r": [
+      192.08992406971754,
+      196.30016953731774
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 1,
+     "r": [
+      187.1326997628485,
+      191.34294523044866
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 2,
+     "r": [
+      182.1754754559794,
+      186.38572092357964
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 3,
+     "r": [
+      177.21825114911036,
+      181.42849661671056
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 4,
+     "r": [
+      172.2610268422413,
+      176.4712723098415
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 5,
+     "r": [
+      167.30380253537226,
+      171.51404800297246
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 6,
+     "r": [
+      162.3465782285032,
+      166.5568236961034
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 7,
+     "r": [
+      157.38935392163413,
+      161.59959938923436
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 8,
+     "r": [
+      152.43212961476513,
+      156.64237508236533
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 9,
+     "r": [
+      147.47490530789608,
+      151.68515077549625
+     ],
+     "skip": [
+      "受けの塔"
+     ]
+    },
+    {
+     "bridge": "SE",
+     "k": 10,
+     "r": [
+      142.51768100102703,
+      146.7279264686272
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 11,
+     "r": [
+      137.56045669415795,
+      141.77070216175815
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 12,
+     "r": [
+      132.60323238728893,
+      136.8134778548891
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 13,
+     "r": [
+      127.64600808041985,
+      131.85625354802005
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 14,
+     "r": [
+      122.68878377355082,
+      126.89902924115098
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 15,
+     "r": [
+      117.73155946668174,
+      121.94180493428193
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 16,
+     "r": [
+      112.7743351598127,
+      116.9845806274129
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 17,
+     "r": [
+      107.81711085294366,
+      112.02735632054384
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 18,
+     "r": [
+      102.85988654607459,
+      107.07013201367477
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 19,
+     "r": [
+      97.90266223920554,
+      102.11290770680571
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 20,
+     "r": [
+      92.9454379323365,
+      97.15568339993668
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 21,
+     "r": [
+      87.98821362546744,
+      92.19845909306761
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 22,
+     "r": [
+      83.03098931859839,
+      87.24123478619856
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 23,
+     "r": [
+      78.07376501172932,
+      82.28401047932951
+     ],
+     "skip": [
+      "受け台"
+     ]
+    },
+    {
+     "bridge": "SE",
+     "k": 24,
+     "r": [
+      73.22117895963098,
+      77.45841823849541
+     ],
+     "skip": [
+      "受け台"
+     ]
+    },
+    {
+     "bridge": "SE",
+     "k": 25,
+     "r": [
+      68.23217161817072,
+      72.46941089703515
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 26,
+     "r": [
+      63.24316427671047,
+      67.4804035555749
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 27,
+     "r": [
+      58.25415693525023,
+      62.49139621411466
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 28,
+     "r": [
+      53.26514959378998,
+      57.50238887265441
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 29,
+     "r": [
+      48.27614225232972,
+      52.513381531194156
+     ],
+     "skip": [
+      "E16"
+     ]
+    },
+    {
+     "bridge": "SE",
+     "k": 30,
+     "r": [
+      43.28713491086947,
+      47.524374189733905
+     ],
+     "skip": [
+      "E16"
+     ]
+    },
+    {
+     "bridge": "SE",
+     "k": 31,
+     "r": [
+      38.29812756940922,
+      42.535366848273654
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 32,
+     "r": [
+      33.30912022794896,
+      37.5463595068134
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "SE",
+     "k": 33,
+     "r": [
+      28.32011288648871,
+      32.55735216535315
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 0,
+     "r": [
+      192.08992406971754,
+      196.30016953731774
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 1,
+     "r": [
+      187.13269976284846,
+      191.34294523044866
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 2,
+     "r": [
+      182.1754754559794,
+      186.3857209235796
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 3,
+     "r": [
+      177.21825114911036,
+      181.42849661671056
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 4,
+     "r": [
+      172.2610268422413,
+      176.4712723098415
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 5,
+     "r": [
+      167.30380253537226,
+      171.51404800297246
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 6,
+     "r": [
+      162.34657822850318,
+      166.55682369610338
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 7,
+     "r": [
+      157.38935392163415,
+      161.59959938923433
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 8,
+     "r": [
+      152.4321296147651,
+      156.64237508236528
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 9,
+     "r": [
+      147.47490530789605,
+      151.68515077549625
+     ],
+     "skip": [
+      "受けの塔"
+     ]
+    },
+    {
+     "bridge": "NE",
+     "k": 10,
+     "r": [
+      142.517681001027,
+      146.7279264686272
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 11,
+     "r": [
+      137.56045669415795,
+      141.77070216175815
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 12,
+     "r": [
+      132.60323238728893,
+      136.8134778548891
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 13,
+     "r": [
+      127.64600808041986,
+      131.85625354802005
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 14,
+     "r": [
+      122.68878377355081,
+      126.899029241151
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 15,
+     "r": [
+      117.73155946668174,
+      121.94180493428193
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 16,
+     "r": [
+      112.7743351598127,
+      116.98458062741288
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 17,
+     "r": [
+      107.81711085294364,
+      112.02735632054383
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 18,
+     "r": [
+      102.85988654607459,
+      107.07013201367478
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 19,
+     "r": [
+      97.90266223920554,
+      102.11290770680571
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 20,
+     "r": [
+      92.94543793233649,
+      97.15568339993668
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 21,
+     "r": [
+      87.98821362546744,
+      92.19845909306761
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 22,
+     "r": [
+      83.03098931859839,
+      87.24123478619856
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 23,
+     "r": [
+      78.07376501172934,
+      82.28401047932951
+     ],
+     "skip": [
+      "受け台"
+     ]
+    },
+    {
+     "bridge": "NE",
+     "k": 24,
+     "r": [
+      73.22117895963098,
+      77.4584182384954
+     ],
+     "skip": [
+      "受け台"
+     ]
+    },
+    {
+     "bridge": "NE",
+     "k": 25,
+     "r": [
+      68.23217161817071,
+      72.46941089703515
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 26,
+     "r": [
+      63.243164276710466,
+      67.4804035555749
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 27,
+     "r": [
+      58.25415693525022,
+      62.491396214114644
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 28,
+     "r": [
+      53.26514959378997,
+      57.5023888726544
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 29,
+     "r": [
+      48.27614225232972,
+      52.513381531194156
+     ],
+     "skip": [
+      "E16"
+     ]
+    },
+    {
+     "bridge": "NE",
+     "k": 30,
+     "r": [
+      43.28713491086947,
+      47.524374189733905
+     ],
+     "skip": [
+      "E16"
+     ]
+    },
+    {
+     "bridge": "NE",
+     "k": 31,
+     "r": [
+      38.29812756940922,
+      42.535366848273654
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 32,
+     "r": [
+      33.30912022794896,
+      37.5463595068134
+     ],
+     "hit": []
+    },
+    {
+     "bridge": "NE",
+     "k": 33,
+     "r": [
+      28.320112886488708,
+      32.557352165353144
+     ],
+     "hit": []
+    }
+   ],
+   "buffer": [
+    {
+     "bridge": "SE",
+     "n": 11,
+     "kL": 0.9706902660172521,
+     "scale": 1.7208701606358585,
+     "face": "+T",
+     "med": 0.020459752538714737,
+     "i0": 68,
+     "obox": {
+      "c": [
+       16.67167694034016,
+       -11.673633868223185,
+       20.347361966879255
+      ],
+      "u": [
+       -0.8173511125459901,
+       0.5723154103687957,
+       0.06627390040000013
+      ],
+      "v": [
+       -0.5735764363510464,
+       -0.8191520442889916,
+       -6.938893903907228e-18
+      ],
+      "w": [
+       0.05428840099566512,
+       -0.03801314761451627,
+       0.99780146829205
+      ],
+      "h": [
+       0.3,
+       9.0,
+       0.8
+      ]
+     },
+     "fit": {
+      "p5": -0.9089745150669398,
+      "p50": 0.0,
+      "p95": 0.7514426187500876,
+      "mean": 0.42425507204545204,
+      "far_out_m": 1.0448197554653431,
+      "pass": true
+     }
+    },
+    {
+     "bridge": "NE",
+     "n": 11,
+     "kL": 0.9706902660172521,
+     "scale": 1.7208701606358585,
+     "face": "+T",
+     "med": 0.020459752538714737,
+     "i0": 79,
+     "obox": {
+      "c": [
+       16.671676940340173,
+       11.67363386822317,
+       20.347361966879255
+      ],
+      "u": [
+       -0.8173511125459904,
+       -0.5723154103687953,
+       0.06627390040000013
+      ],
+      "v": [
+       0.5735764363510459,
+       -0.8191520442889918,
+       6.938893903907228e-18
+      ],
+      "w": [
+       0.054288400995665134,
+       0.03801314761451624,
+       0.99780146829205
+      ],
+      "h": [
+       0.3,
+       9.0,
+       0.8
+      ]
+     },
+     "fit": {
+      "p5": -0.9089745150669398,
+      "p50": 0.0,
+      "p95": 0.7514426187500876,
+      "mean": 0.42425507204545204,
+      "far_out_m": 1.0448197554653431,
+      "pass": true
+     }
+    }
+   ],
+   "pivot": [
+    {
+     "tower": "tower_NE_-1",
+     "bridge": "NE",
+     "side": 0,
+     "pv": [
+      168.88095061838504,
+      106.64287878310218,
+      26.05
+     ],
+     "scale": 6.135210119528423,
+     "L": 5.082483657968379,
+     "T": 4.0026023958635975,
+     "H": 5.998035067410299,
+     "chan_in": 2.763600489020306,
+     "beam_T": 2.5636004890203057,
+     "pin_z": 26.05,
+     "floor_z": 25.75104438155741,
+     "base_z": 21.298299673770018,
+     "top_z": 27.296334741180317,
+     "raw": {
+      "floor_h": 0.74236723489346,
+      "wall_top": 0.9957253806225957,
+      "chan_half": 0.271875,
+      "pin_h": 0.7922094940804618,
+      "pin_v": 0.015952380380224004
+     }
+    },
+    {
+     "tower": "tower_NE_1",
+     "bridge": "NE",
+     "side": 1,
+     "pv": [
+      157.9607150529227,
+      122.2141193209652,
+      26.05
+     ],
+     "scale": 6.135210119528423,
+     "L": 5.082483657968379,
+     "T": 4.0026023958635975,
+     "H": 5.998035067410299,
+     "chan_in": 2.763600489020306,
+     "beam_T": 2.5636004890203057,
+     "pin_z": 26.05,
+     "floor_z": 25.75104438155741,
+     "base_z": 21.298299673770018,
+     "top_z": 27.296334741180317,
+     "raw": {
+      "floor_h": 0.74236723489346,
+      "wall_top": 0.9957253806225957,
+      "chan_half": 0.271875,
+      "pin_h": 0.7922094940804618,
+      "pin_v": 0.015952380380224004
+     }
+    },
+    {
+     "tower": "tower_SE_-1",
+     "bridge": "SE",
+     "side": 0,
+     "pv": [
+      157.9722131873224,
+      -122.22217040134737,
+      26.05
+     ],
+     "scale": 6.135210119528423,
+     "L": 5.082483657968379,
+     "T": 4.0026023958635975,
+     "H": 5.998035067410299,
+     "chan_in": 2.763600489020306,
+     "beam_T": 2.5636004890203057,
+     "pin_z": 26.05,
+     "floor_z": 25.75104438155741,
+     "base_z": 21.298299673770018,
+     "top_z": 27.296334741180317,
+     "raw": {
+      "floor_h": 0.74236723489346,
+      "wall_top": 0.9957253806225957,
+      "chan_half": 0.271875,
+      "pin_h": 0.7922094940804618,
+      "pin_v": 0.015952380380224004
+     }
+    },
+    {
+     "tower": "tower_SE_1",
+     "bridge": "SE",
+     "side": 1,
+     "pv": [
+      168.8694524839852,
+      -106.63482770272017,
+      26.05
+     ],
+     "scale": 6.135210119528423,
+     "L": 5.082483657968379,
+     "T": 4.0026023958635975,
+     "H": 5.998035067410299,
+     "chan_in": 2.763600489020306,
+     "beam_T": 2.5636004890203057,
+     "pin_z": 26.05,
+     "floor_z": 25.75104438155741,
+     "base_z": 21.298299673770018,
+     "top_z": 27.296334741180317,
+     "raw": {
+      "floor_h": 0.74236723489346,
+      "wall_top": 0.9957253806225957,
+      "chan_half": 0.271875,
+      "pin_h": 0.7922094940804618,
+      "pin_v": 0.015952380380224004
+     }
+    }
+   ],
+   "eye": [
+    {
+     "bridge": "SE",
+     "side": 0,
+     "pv": [
+      157.9722131873224,
+      -122.22217040134737,
+      26.05
+     ],
+     "inend": [
+      141.94682455516948,
+      -110.98959517169473,
+      21.891766183644812
+     ],
+     "from_pv": 20.006864948121958,
+     "att": [
+      144.49923969693165,
+      -107.34436857460871,
+      1.4963802489459936
+     ],
+     "ztop": 2.2963802489459937,
+     "indir": [
+      -0.801251606757469,
+      0.5610424150542227,
+      -0.20791169081775934
+     ],
+     "scale": 1.0231066550410757
+    },
+    {
+     "bridge": "SE",
+     "side": 1,
+     "pv": [
+      168.8694524839852,
+      -106.63482770272017,
+      26.05
+     ],
+     "inend": [
+      152.84477684583936,
+      -95.4257063302039,
+      21.891766183644812
+     ],
+     "from_pv": 19.993135051878063,
+     "att": [
+      150.2923617040772,
+      -99.07093292728992,
+      1.4963802489459936
+     ],
+     "ztop": 2.2963802489459937,
+     "indir": [
+      -0.801251606757469,
+      0.5610424150542227,
+      -0.20791169081775934
+     ],
+     "scale": 1.0231066550410757
+    },
+    {
+     "bridge": "NE",
+     "side": 0,
+     "pv": [
+      168.88095061838504,
+      106.64287878310218,
+      26.05
+     ],
+     "inend": [
+      152.84477684583942,
+      95.42570633020382,
+      21.891766183644815
+     ],
+     "from_pv": 20.006864948121947,
+     "att": [
+      150.29236170407728,
+      99.07093292728983,
+      1.4963802489459936
+     ],
+     "ztop": 2.2963802489459937,
+     "indir": [
+      -0.8012516067574694,
+      -0.5610424150542221,
+      -0.2079116908177594
+     ],
+     "scale": 1.0231066550410757
+    },
+    {
+     "bridge": "NE",
+     "side": 1,
+     "pv": [
+      157.9607150529227,
+      122.2141193209652,
+      26.05
+     ],
+     "inend": [
+      141.94682455516954,
+      110.98959517169466,
+      21.891766183644815
+     ],
+     "from_pv": 19.993135051878056,
+     "att": [
+      144.49923969693168,
+      107.34436857460865,
+      1.4963802489459936
+     ],
+     "ztop": 2.2963802489459937,
+     "indir": [
+      -0.8012516067574694,
+      -0.5610424150542221,
+      -0.2079116908177594
+     ],
+     "scale": 1.0231066550410757
+    }
+   ],
+   "shelf": {
+    "CC_RELIC_PLINTH_01": "◎ E2 物差しの外 = 来た形は 6 角の段（当たりは 8 角 r 3）。docs の置き方（全高 2.4・下 1.2 を沈める）p5 +130.8 / p95 +214.2cm・下の塊を当たりの面へ合わせても p5 −9.8 / p95 +41.7cm",
+    "CC_TB_BAR_01": "◎ E13 物差しの外 = 来た形は低い梁（厚 0.29 × 高 0.17）+ 片側の地面の板。梁の向きで p5 −44.3 / p95 +44.8cm・平均 25.9cm・板の側 −346cm",
+    "CC_TB_HATCH_COLLAR_01": "E14 L 字でない（出し直しでも）= 来た形は無垢の箱（上から見た占有 97%・4 象限とも 0.97）",
+    "CC_PIER_SHAFT_01": "#41 浮いた塊 = 網の無い高さの帯 2 つ（高さの 28.8〜32.1%・67.9〜76.7%）= 3 つに分かれて宙に浮く"
+   },
+   "rib_sum": {
+    "SE": {
+     "put": 29,
+     "skip": 5,
+     "scale": 10.196046683654385,
+     "L": 10.0,
+     "T": 4.2465755097728755,
+     "H": 1.8003916838038903
+    },
+    "NE": {
+     "put": 29,
+     "skip": 5,
+     "scale": 10.196046683654385,
+     "L": 10.0,
+     "T": 4.2465755097728755,
+     "H": 1.8003916838038903
+    }
+   }
+  },
+  "rest": {
+   "PXA_S6_LEAF_BR_SE_LEAFV": {
+    "name": "PXA_S6_LEAF_BR_SE_LEAFV",
+    "src": "BR_SE_LEAFV",
+    "kind": "s6_leaf",
+    "move": "SE_LEAF",
+    "tris": 48,
+    "src_tris": 456,
+    "dropped": 408
+   },
+   "PXA_S6_LEAF_BR_SE_LEAF": {
+    "name": "PXA_S6_LEAF_BR_SE_LEAF",
+    "src": "BR_SE_LEAF",
+    "kind": "s6_leaf",
+    "move": "SE_LEAF",
+    "tris": 204,
+    "src_tris": 216,
+    "dropped": 12
+   },
+   "PXA_S6_LEAF_BR_NE_LEAFV": {
+    "name": "PXA_S6_LEAF_BR_NE_LEAFV",
+    "src": "BR_NE_LEAFV",
+    "kind": "s6_leaf",
+    "move": "NE_LEAF",
+    "tris": 48,
+    "src_tris": 456,
+    "dropped": 408
+   },
+   "PXA_S6_LEAF_BR_NE_LEAF": {
+    "name": "PXA_S6_LEAF_BR_NE_LEAF",
+    "src": "BR_NE_LEAF",
+    "kind": "s6_leaf",
+    "move": "NE_LEAF",
+    "tris": 204,
+    "src_tris": 216,
+    "dropped": 12
+   },
+   "PXA_S6_SUPPORT_PH_STONE": {
+    "name": "PXA_S6_SUPPORT_PH_STONE",
+    "src": "PH_STONE",
+    "kind": "s6_support",
+    "pxoff": [
+     "s5_stone"
+    ],
+    "tris": 184,
+    "src_tris": 204,
+    "dropped": 20
+   }
+  },
+  "shelf": {
+   "CC_RELIC_PLINTH_01": "◎ E2 物差しの外 = 来た形は 6 角の段（当たりは 8 角 r 3）。docs の置き方（全高 2.4・下 1.2 を沈める）p5 +130.8 / p95 +214.2cm・下の塊を当たりの面へ合わせても p5 −9.8 / p95 +41.7cm",
+   "CC_TB_BAR_01": "◎ E13 物差しの外 = 来た形は低い梁（厚 0.29 × 高 0.17）+ 片側の地面の板。梁の向きで p5 −44.3 / p95 +44.8cm・平均 25.9cm・板の側 −346cm",
+   "CC_TB_HATCH_COLLAR_01": "E14 L 字でない（出し直しでも）= 来た形は無垢の箱（上から見た占有 97%・4 象限とも 0.97）",
+   "CC_PIER_SHAFT_01": "#41 浮いた塊 = 網の無い高さの帯 2 つ（高さの 28.8〜32.1%・67.9〜76.7%）= 3 つに分かれて宙に浮く"
   }
  },
  "ext": {

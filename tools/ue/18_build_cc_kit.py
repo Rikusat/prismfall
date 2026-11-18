@@ -961,10 +961,21 @@ def place_px(js, name, cls, c, m):
             _uv_setup(m, cls, 2)
     if cls in ((js.get("lb2") or {}).get("x_classes") or {}):
         extra = list(extra) + ["CCK_LB2X_%d" % int(js["lb2"]["x_classes"][cls])]      # 🔴 L-B 段 2 が置き換える見え（腰壁・遮蔽の手続きの形）
+    # 🔴 C-4H 段 6: 葉と動く残りの写し = CCK_MOVE_<名>_LEAF + CCK_PXOF_<元の類>（C++ が _LOC・_FLR の材をこの名で探す）・動かせる /
+    #    CCK_PXOFF_<ビット> = そのビットが入なら隠す（C++ の ShowKitActor = assets_report6.md §C++。読まない C++ = 前と同じ）
+    off_ = [int(js["slot_kinds"][k_]["bit"]) for k_ in (c.get("pxoff") or [])]
+    if c.get("move"):
+        extra = list(extra) + ["CCK_MOVE_" + c["move"], "CCK_PXOF_" + str(c.get("pxof") or src)]
+        smc.set_mobility(unreal.ComponentMobility.MOVABLE)
+    if off_:
+        extra = list(extra) + ["CCK_PXOFF_%d" % b_ for b_ in off_]
     a.set_editor_property("tags", _slot_tags(js, c["slot_kind"], src, extra))
     on = (int(js.get("default_mask", 0)) & int(js["slot_kinds"][c["slot_kind"]]["bit"])) != 0      # 既定でこの種類は資産 / 手続きの足し物を見せるか（🔴 真実源 = cc_slots.KINDS）
     # 🔴 C-2N-G: PXD = 資産にすでにある意匠と重なる手続きの飾り = 既定で出さない（C++ の xgear.CCCrystalDup 1 で前後を比べる）
-    a.set_actor_hidden_in_game(True if c["px"] == "PXD" else (on if c["px"] == "PX" else (not on)))
+    hid_ = True if c["px"] == "PXD" else (on if c["px"] == "PX" else (not on))
+    if any((int(js.get("default_mask", 0)) & b_) != 0 for b_ in off_):
+        hid_ = True
+    a.set_actor_hidden_in_game(hid_)
     return a
 
 
@@ -1026,6 +1037,10 @@ def place_assets(js, name, mpc):
         try_props(smc, [("cast_shadow", True), ("affect_distance_field_lighting", False)], f"A_{kind}")
         lb2 = js.get("lb2") or {}
         ex_ = ["CCK_ASSET", "CCK_AKEY_" + key]
+        if i.get("move"):
+            # 🔴 C-4H 段 6: 葉（<名>_LEAF）・腕（<名>_ARM）と一緒に動く資産 = 倒れた姿の世界の座標に置いた（C++ が集めて動かす = assets_report6.md §C++）
+            ex_.append("CCK_MOVE_" + i["move"])
+            smc.set_mobility(unreal.ComponentMobility.MOVABLE)
         if kind in (lb2.get("kinds") or {}):
             ex_.append("CCK_LB2_%d" % int(lb2["kinds"][kind]))        # 🔴 L-B 段 2 の物 = xgear.LB のそのビットが入のときだけ出す
             if kind in ("s2_rock", "s3_mesa", "s4_mesa"):      # 🔴 C-4H: 新しい割り当て（s4_mesa）も同じ
@@ -2329,6 +2344,12 @@ def build_one(js_path):
             tags += [unreal.Name("CCK_PX"), unreal.Name("CCK_SLOT_" + k_sw.upper()), unreal.Name("CCK_SLOTBIT_%d" % b_sw),
                      unreal.Name("CCK_DEFMASK_%d" % int(js.get("default_mask", 0)))]
             a.set_actor_hidden_in_game((int(js.get("default_mask", 0)) & b_sw) != 0)
+        if c.get("pxoff"):
+            # 🔴 C-4H 段 6: CCK_PXOFF_<ビット> = そのビットが入なら隠す（受けの塔を資産へ替える s6_support が入 = 類 PH_STONE も隠す。当たりは前のまま）
+            b_off = [int(js["slot_kinds"][k_]["bit"]) for k_ in c["pxoff"]]
+            tags += [unreal.Name("CCK_PXOFF_%d" % b_) for b_ in b_off]
+            if any((int(js.get("default_mask", 0)) & b_) != 0 for b_ in b_off):
+                a.set_actor_hidden_in_game(True)
         if c["walk"]:
             tags.append(unreal.Name("XG_DECK"))
         if c["tag"].startswith("CC_SCN_"):

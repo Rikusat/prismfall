@@ -1,0 +1,433 @@
+[CCKIT-INTAKE] 原本 68 体（assets/ai_models/core_conquest の beam・bridge・cliff・cover・debris・far・halo・isle・rail・rim・rock・ruin）｜ 発注表 tools/c2n/order_c2nc.md の寸法の行 7
+  beam/CC_BEAM_01.glb → 鍵 CC_BEAM_01 ｜ 13.2MB・tris 28,698・頂点 26,727・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.259 × Y(高) 0.326 × Z 0.981 ｜ 足跡の主軸 -89.9°（X から Z へ）・長 / 短 3.27・長手 Z
+     原点 = 底の中心から X +0.000・Y +0.167・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 129 点・X 0.22 × Z 0.65（足跡の 87% × 66%）・底の傾き 0.2°
+     材 tripo_material_608cd74b-a040-45aa-a414-4b7de331bd64 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  beam/CC_BEAM_02.glb → 鍵 CC_BEAM_02 ｜ 12.9MB・tris 21,868・頂点 18,721・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.228 × Y(高) 0.301 × Z 0.974 ｜ 足跡の主軸 +89.9°（X から Z へ）・長 / 短 4.06・長手 Z
+     原点 = 底の中心から X -0.004・Y +0.147・Z +0.003（Y = 底から上へ）｜ 接地 = 底 2% の切り口 606 点・X 0.21 × Z 0.84（足跡の 92% × 86%）・底の傾き 0.3°
+     材 tripo_material_1b88c4f7-29e0-4ada-9fc2-bad30ecdd9a8 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  beam/CC_BEAM_03.glb → 鍵 CC_BEAM_03 ｜ 11.6MB・tris 27,670・頂点 23,657・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.979 × Y(高) 0.309 × Z 0.236 ｜ 足跡の主軸 +0.0°（X から Z へ）・長 / 短 3.24・長手 X
+     原点 = 底の中心から X -0.000・Y +0.167・Z +0.002（Y = 底から上へ）｜ 接地 = 底 2% の切り口 205 点・X 0.16 × Z 0.22（足跡の 16% × 93%）・底の傾き 1.1°
+     材 tripo_material_ca6d196e-8b86-4bb9-a733-683e2c97ba6f ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  bridge/CC_TB_BAR_01.glb → 鍵 CC_TB_BAR_01 ｜ 11.7MB・tris 5,379・頂点 7,280・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.901 × Y(高) 0.169 × Z 0.979 ｜ 足跡の主軸 +44.8°（X から Z へ）・長 / 短 1.16・長手 Z
+     原点 = 底の中心から X -0.001・Y +0.083・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 146 点・X 0.88 × Z 0.28（足跡の 97% × 29%）・底の傾き 0.0°
+     材 tripo_material_95bad57b-680d-4abb-9791-04c49a5ca608 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  bridge/CC_TB_BUFFER_01.glb → 鍵 CC_TB_BUFFER_01 ｜ 12.2MB・tris 7,393・頂点 6,165・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.980 × Y(高) 0.930 × Z 0.976 ｜ 足跡の主軸 -51.4°（X から Z へ）・長 / 短 1.15・長手 X
+     原点 = 底の中心から X -0.000・Y +0.467・Z -0.002（Y = 底から上へ）｜ 接地 = 底 2% の切り口 682 点・X 0.92 × Z 0.89（足跡の 94% × 91%）・底の傾き 0.1°
+     材 tripo_material_cfe870ce-41e5-4591-9bbf-416d36f4ddfd ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  bridge/CC_TB_CABLE_EYE_01.glb → 鍵 CC_TB_CABLE_EYE_01 ｜ 9.4MB・tris 2,245・頂点 1,762・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.450 × Y(高) 0.977 × Z 0.761 ｜ 足跡の主軸 +89.9°（X から Z へ）・長 / 短 1.43・長手 Z
+     原点 = 底の中心から X +0.001・Y +0.490・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 220 点・X 0.40 × Z 0.66（足跡の 90% × 86%）・底の傾き 0.4°
+     材 tripo_material_634ec9c4-4053-409e-9b60-d79834c19e8d ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  bridge/CC_TB_COUNTERWEIGHT_01.glb → 鍵 CC_TB_COUNTERWEIGHT_01 ｜ 9.9MB・tris 10,929・頂点 12,352・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.584 × Y(高) 0.981 × Z 0.528 ｜ 足跡の主軸 -8.6°（X から Z へ）・長 / 短 1.14・長手 X
+     原点 = 底の中心から X -0.001・Y +0.490・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 1200 点・X 0.55 × Z 0.52（足跡の 94% × 99%）・底の傾き 0.4°
+     材 tripo_material_644a7559-400e-4f0f-a7fe-3c5cbb073649 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  bridge/CC_TB_HATCH_COLLAR_01.glb → 鍵 CC_TB_HATCH_COLLAR_01 ｜ 11.2MB・tris 5,349・頂点 5,449・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.978 × Y(高) 0.520 × Z 0.946 ｜ 足跡の主軸 +10.2°（X から Z へ）・長 / 短 1.11・長手 X
+     原点 = 底の中心から X +0.001・Y +0.262・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 85 点・X 0.92 × Z 0.89（足跡の 94% × 94%）・底の傾き 0.4°
+     材 tripo_material_3d228721-38af-4a57-ad0b-642e95eaa4ef ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  bridge/CC_TB_HEAD_CORBEL_01.glb → 鍵 CC_TB_HEAD_CORBEL_01 ｜ 7.9MB・tris 10,209・頂点 14,676・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.513 × Y(高) 0.697 × Z 0.979 ｜ 足跡の主軸 +90.0°（X から Z へ）・長 / 短 1.62・長手 Z
+     原点 = 底の中心から X -0.001・Y +0.348・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 151 点・X 0.19 × Z 0.16（足跡の 36% × 17%）・底の傾き 0.9°
+     材 tripo_material_fd755d7a-eb15-4dce-a266-fe54b30803d0 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  bridge/CC_TB_LIFTBEAM_01.glb → 鍵 CC_TB_LIFTBEAM_01 ｜ 3.8MB・tris 8,123・頂点 10,656・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.981 × Y(高) 0.307 × Z 0.251 ｜ 足跡の主軸 -0.3°（X から Z へ）・長 / 短 4.78・長手 X
+     原点 = 底の中心から X -0.000・Y +0.154・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 64 点・X 0.05 × Z 0.19（足跡の 5% × 76%）・底の傾き 1.1°
+     材 tripo_material_46ac3834-8982-483e-a6fb-a73c94b7bb55 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  bridge/CC_TB_PIVOT_01.glb → 鍵 CC_TB_PIVOT_01 ｜ 7.9MB・tris 8,337・頂点 12,147・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.652 × Y(高) 0.978 × Z 0.828 ｜ 足跡の主軸 +88.2°（X から Z へ）・長 / 短 1.33・長手 Z
+     原点 = 底の中心から X -0.000・Y +0.489・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 699 点・X 0.46 × Z 0.49（足跡の 70% × 59%）・底の傾き 0.2°
+     材 tripo_material_d7481604-04bf-4d36-a606-69991103735f ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  bridge/CC_TB_RIB_01.glb → 鍵 CC_TB_RIB_01 ｜ 9.5MB・tris 5,897・頂点 7,549・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.416 × Y(高) 0.177 × Z 0.981 ｜ 足跡の主軸 +90.0°（X から Z へ）・長 / 短 2.16・長手 Z
+     原点 = 底の中心から X -0.001・Y +0.089・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 44 点・X 0.35 × Z 0.03（足跡の 83% × 3%）・底の傾き 2.4°
+     材 tripo_material_afaf40b9-96ca-472b-8631-7d1d9704b1a7 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  bridge/CC_TB_SADDLE_01.glb → 鍵 CC_TB_SADDLE_01 ｜ 8.3MB・tris 6,667・頂点 9,158・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.789 × Y(高) 0.645 × Z 0.980 ｜ 足跡の主軸 +86.5°（X から Z へ）・長 / 短 1.27・長手 Z
+     原点 = 底の中心から X +0.000・Y +0.327・Z -0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 1215 点・X 0.77 × Z 0.97（足跡の 97% × 99%）・底の傾き 0.1°
+     材 tripo_material_29ed9897-604f-41d5-8cc5-7167d16ac8a3 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  bridge/CC_TB_TOWER_01.glb → 鍵 CC_TB_TOWER_01 ｜ 12.9MB・tris 17,572・頂点 22,361・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.582 × Y(高) 0.978 × Z 0.582 ｜ 足跡の主軸 -5.4°（X から Z へ）・長 / 短 1.08・長手 X
+     原点 = 底の中心から X -0.001・Y +0.489・Z +0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 662 点・X 0.56 × Z 0.56（足跡の 95% × 96%）・底の傾き 0.2°
+     材 tripo_material_00329313-b9f3-4712-bc3e-83c1f3b86aca ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  bridge/CC_TB_WINCH_01.glb → 鍵 CC_TB_WINCH_01 ｜ 8.2MB・tris 13,932・頂点 18,256・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.685 × Y(高) 0.741 × Z 0.980 ｜ 足跡の主軸 +88.5°（X から Z へ）・長 / 短 1.49・長手 Z
+     原点 = 底の中心から X -0.002・Y +0.370・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 414 点・X 0.68 × Z 0.87（足跡の 99% × 89%）・底の傾き 0.0°
+     材 tripo_material_d40ac891-22c0-4a9c-ac4c-e6d16e989173 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  cliff/CC_Cliff_01.glb → 鍵 CC_CLIFF_01 ｜ 11.1MB・tris 10,018・頂点 15,881・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.912 × Y(高) 0.979 × Z 0.979 ｜ 足跡の主軸 +80.5°（X から Z へ）・長 / 短 1.93・長手 Z
+     原点 = 底の中心から X +0.001・Y +0.490・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 288 点・X 0.91 × Z 0.97（足跡の 100% × 99%）・底の傾き 0.2°
+     材 tripo_material_452837f3-06cd-4eb7-97c4-1fa5e15311e0 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  cliff/CC_Cliff_02.glb → 鍵 CC_CLIFF_02 ｜ 12.2MB・tris 15,837・頂点 19,300・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.584 × Y(高) 0.874 × Z 0.977 ｜ 足跡の主軸 +85.1°（X から Z へ）・長 / 短 1.75・長手 Z
+     原点 = 底の中心から X -0.000・Y +0.384・Z +0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 546 点・X 0.58 × Z 0.97（足跡の 100% × 99%）・底の傾き 0.1°
+     材 tripo_material_7a91d98c-c973-44fc-81ab-426125b34596 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  cliff/CC_Cliff_03.glb → 鍵 CC_CLIFF_03 ｜ 8.7MB・tris 9,594・頂点 16,852・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.980 × Y(高) 0.840 × Z 0.669 ｜ 足跡の主軸 +9.1°（X から Z へ）・長 / 短 1.23・長手 X
+     原点 = 底の中心から X -0.000・Y +0.419・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 284 点・X 0.95 × Z 0.57（足跡の 96% × 85%）・底の傾き 0.1°
+     材 tripo_material_fd2b4e5c-8ccd-4cf9-93c8-7a7527f2eb3c ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  cover/CC_COVER_BOX_06A.glb → 鍵 CC_COVER_BOX_06A ｜ 11.5MB・tris 3,746・頂点 5,187・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.213 × Y(高) 0.194 × Z 0.983 ｜ 足跡の主軸 -88.7°（X から Z へ）・長 / 短 3.49・長手 Z
+     原点 = 底の中心から X -0.000・Y +0.097・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 254 点・X 0.21 × Z 0.98（足跡の 96% × 99%）・底の傾き 0.0°
+     材 tripo_material_54c5ee71-5ca7-4005-a5de-a69fd9eceb06 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  cover/CC_COVER_BOX_06B.glb → 鍵 CC_COVER_BOX_06B ｜ 10.6MB・tris 4,307・頂点 7,937・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.305 × Y(高) 0.382 × Z 0.980 ｜ 足跡の主軸 +90.0°（X から Z へ）・長 / 短 2.54・長手 Z
+     原点 = 底の中心から X +0.000・Y +0.193・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 261 点・X 0.27 × Z 0.94（足跡の 88% × 96%）・底の傾き 0.1°
+     材 tripo_material_7ea2d454-20e7-4e3f-9277-12fe8dcc4464 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  cover/CC_COVER_BOX_10A.glb → 鍵 CC_COVER_BOX_10A ｜ 9.7MB・tris 5,013・頂点 8,063・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.250 × Y(高) 0.253 × Z 0.981 ｜ 足跡の主軸 +89.0°（X から Z へ）・長 / 短 3.29・長手 Z
+     原点 = 底の中心から X +0.001・Y +0.126・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 319 点・X 0.21 × Z 0.95（足跡の 84% × 97%）・底の傾き 0.0°
+     材 tripo_material_3c749409-9373-4668-ae2d-9f55b1d1c7ca ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  cover/CC_COVER_BOX_10B.glb → 鍵 CC_COVER_BOX_10B ｜ 10.8MB・tris 5,532・頂点 9,983・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.297 × Y(高) 0.323 × Z 0.978 ｜ 足跡の主軸 +89.8°（X から Z へ）・長 / 短 2.44・長手 Z
+     原点 = 底の中心から X +0.000・Y +0.164・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 327 点・X 0.28 × Z 0.96（足跡の 93% × 98%）・底の傾き 0.1°
+     材 tripo_material_f27fc055-0032-40ab-9658-3da38d547505 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  cover/CC_COVER_LOW_06.glb → 鍵 CC_COVER_LOW_06 ｜ 9.9MB・tris 3,858・頂点 5,414・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.392 × Y(高) 0.325 × Z 0.980 ｜ 足跡の主軸 +89.6°（X から Z へ）・長 / 短 2.70・長手 Z
+     原点 = 底の中心から X -0.001・Y +0.163・Z -0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 399 点・X 0.36 × Z 0.95（足跡の 92% × 97%）・底の傾き 0.1°
+     材 tripo_material_1480d908-9a99-432d-8058-b6c1386ee582 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注 #9 6.0 × 2.0 × 1.8（tris ≤ 2,500・数 6・cover/）｜ 高さで一様に合わせる ×5.543 → 長手 -9%・短手 +9%  ✅ 比率は発注の内 ｜ 各軸で合わせる ×6.123 / ×5.102 / ×5.543
+     🔴 tris 3,858 は発注の上限 2,500 の 1.5 倍（受け取って数を記録・性能で採否 = blade / semtex と同じ）
+  cover/CC_COVER_LOW_10.glb → 鍵 CC_COVER_LOW_10 ｜ 8.7MB・tris 3,406・頂点 3,919・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.186 × Y(高) 0.335 × Z 0.978 ｜ 足跡の主軸 -89.0°（X から Z へ）・長 / 短 4.71・長手 Z
+     原点 = 底の中心から X +0.000・Y +0.167・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 150 点・X 0.19 × Z 0.98（足跡の 100% × 100%）・底の傾き 0.0°
+     材 tripo_material_f7463521-f5cd-44ec-92a8-7d3319bdfef5 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注 #8 10.0 × 2.0 × 1.8（tris ≤ 3,000・数 12・cover/）｜ 高さで一様に合わせる ×5.375 → 長手 -47%・短手 -50%  🔴 比率が発注と違う（±15% 超） ｜ 各軸で合わせる ×10.227 / ×10.775 / ×5.375
+     🔴 tris 3,406 は発注の上限 3,000 の 1.1 倍（受け取って数を記録・性能で採否 = blade / semtex と同じ）
+  cover/CC_PARAPET_01.glb → 鍵 CC_PARAPET_01 ｜ 7.6MB・tris 3,482・頂点 4,870・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.256 × Y(高) 0.500 × Z 0.982 ｜ 足跡の主軸 -89.8°（X から Z へ）・長 / 短 3.32・長手 Z
+     原点 = 底の中心から X +0.000・Y +0.249・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 256 点・X 0.21 × Z 0.96（足跡の 83% × 98%）・底の傾き 0.3°
+     材 tripo_material_0f6ba090-8a09-48c7-a273-77d011340e1b ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  cover/CC_PARAPET_02.glb → 鍵 CC_PARAPET_02 ｜ 12.3MB・tris 4,490・頂点 6,805・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.409 × Y(高) 0.607 × Z 0.975 ｜ 足跡の主軸 -88.7°（X から Z へ）・長 / 短 1.94・長手 Z
+     原点 = 底の中心から X -0.000・Y +0.306・Z +0.003（Y = 底から上へ）｜ 接地 = 底 2% の切り口 787 点・X 0.36 × Z 0.95（足跡の 88% × 98%）・底の傾き 0.1°
+     材 tripo_material_d9ce593b-d2e6-4281-9864-1e76ab5b90c3 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  cover/CC_WAISTWALL_01.glb → 鍵 CC_WAISTWALL_01 ｜ 8.2MB・tris 3,006・頂点 4,584・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.328 × Y(高) 0.585 × Z 0.976 ｜ 足跡の主軸 -89.7°（X から Z へ）・長 / 短 2.32・長手 Z
+     原点 = 底の中心から X -0.000・Y +0.294・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 304 点・X 0.30 × Z 0.96（足跡の 93% × 98%）・底の傾き 0.0°
+     材 tripo_material_d6742dff-4a94-4290-9828-d48f7317f06b ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  cover/CC_WAISTWALL_02.glb → 鍵 CC_WAISTWALL_02 ｜ 10.6MB・tris 4,068・頂点 6,814・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.324 × Y(高) 0.689 × Z 0.977 ｜ 足跡の主軸 -89.5°（X から Z へ）・長 / 短 2.48・長手 Z
+     原点 = 底の中心から X -0.000・Y +0.345・Z -0.002（Y = 底から上へ）｜ 接地 = 底 2% の切り口 294 点・X 0.30 × Z 0.95（足跡の 93% × 97%）・底の傾き 0.2°
+     材 tripo_material_07f1c3ea-3b71-495a-bde9-3e40ab7dbd5c ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  cover/CC_WALL_FLUSH_01.glb → 鍵 CC_WALL_FLUSH_01 ｜ 9.6MB・tris 7,578・頂点 12,995・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.978 × Y(高) 0.487 × Z 0.524 ｜ 足跡の主軸 +1.9°（X から Z へ）・長 / 短 1.74・長手 X
+     原点 = 底の中心から X +0.001・Y +0.243・Z +0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 1084 点・X 0.94 × Z 0.48（足跡の 96% × 92%）・底の傾き 0.1°
+     材 tripo_material_6565e1cf-4ade-43d9-8c52-87ba5fff0ff2 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  cover/CC_WALL_FLUSH_02.glb → 鍵 CC_WALL_FLUSH_02 ｜ 7.5MB・tris 7,050・頂点 10,047・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.224 × Y(高) 0.335 × Z 0.979 ｜ 足跡の主軸 -89.9°（X から Z へ）・長 / 短 3.52・長手 Z
+     原点 = 底の中心から X +0.000・Y +0.168・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 381 点・X 0.21 × Z 0.97（足跡の 96% × 99%）・底の傾き 0.2°
+     材 tripo_material_396a383d-dd55-4a3a-9f51-d65e6a461a45 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  cover/CC_WALL_FLUSH_03.glb → 鍵 CC_WALL_FLUSH_03 ｜ 10.4MB・tris 6,741・頂点 8,136・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.981 × Y(高) 0.869 × Z 0.837 ｜ 足跡の主軸 -2.5°（X から Z へ）・長 / 短 1.25・長手 X
+     原点 = 底の中心から X -0.000・Y +0.442・Z +0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 1726 点・X 0.94 × Z 0.81（足跡の 96% × 97%）・底の傾き 0.0°
+     材 tripo_material_aa483a16-0dd9-4ca6-8d01-8ca6fa629d16 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  debris/CC_Debris_01.glb → 鍵 CC_DEBRIS_01 ｜ 7.9MB・tris 4,509・頂点 8,351・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.981 × Y(高) 0.081 × Z 0.908 ｜ 足跡の主軸 -14.3°（X から Z へ）・長 / 短 1.22・長手 X
+     原点 = 底の中心から X -0.000・Y +0.041・Z -0.009（Y = 底から上へ）｜ 接地 = 底 2% の切り口 4 点・X 0.00 × Z 0.00（足跡の 0% × 0%）・底の傾き —
+     材 tripo_material_b8e924ab-ab44-4b1e-9e78-3ffa7030bb94 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  debris/CC_Debris_02.glb → 鍵 CC_DEBRIS_02 ｜ 8.4MB・tris 2,487・頂点 3,732・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.972 × Y(高) 0.194 × Z 0.833 ｜ 足跡の主軸 -13.1°（X から Z へ）・長 / 短 1.23・長手 X
+     原点 = 底の中心から X +0.001・Y +0.098・Z +0.002（Y = 底から上へ）｜ 接地 = 底 2% の切り口 8 点・X 0.00 × Z 0.00（足跡の 0% × 0%）・底の傾き —
+     材 tripo_material_6ac33ebb-ded4-46ff-8dea-39e6b6c6f544 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  far/CC_GIANT_MACHINE_01.glb → 鍵 CC_GIANT_MACHINE_01 ｜ 8.4MB・tris 10,383・頂点 16,673・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.266 × Y(高) 0.978 × Z 0.758 ｜ 足跡の主軸 +89.8°（X から Z へ）・長 / 短 3.50・長手 Z
+     原点 = 底の中心から X -0.000・Y +0.489・Z +0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 793 点・X 0.26 × Z 0.70（足跡の 97% × 92%）・底の傾き 0.4°
+     材 tripo_material_3af9607a-c93b-4644-8b2e-046a1fd1d804 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  far/CC_MESA_01.glb → 鍵 CC_MESA_01 ｜ 9.9MB・tris 29,998・頂点 34,587・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.885 × Y(高) 0.664 × Z 0.981 ｜ 足跡の主軸 +43.2°（X から Z へ）・長 / 短 1.41・長手 Z
+     原点 = 底の中心から X +0.000・Y +0.305・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 235 点・X 0.89 × Z 0.98（足跡の 100% × 100%）・底の傾き 0.2°
+     材 tripo_material_d1127de5-14f0-4433-9ed2-b52ddd5bbec8 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  far/CC_MESA_02.glb → 鍵 CC_MESA_02 ｜ 11.1MB・tris 17,465・頂点 24,981・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.658 × Y(高) 0.981 × Z 0.656 ｜ 足跡の主軸 -0.2°（X から Z へ）・長 / 短 1.17・長手 X
+     原点 = 底の中心から X -0.000・Y +0.490・Z +0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 390 点・X 0.64 × Z 0.65（足跡の 97% × 100%）・底の傾き 0.6°
+     材 tripo_material_f2863719-ca46-47d7-87c0-2d9efdede5df ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  far/CC_MESA_03.glb → 鍵 CC_MESA_03 ｜ 11.2MB・tris 29,946・頂点 29,998・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.976 × Y(高) 0.460 × Z 0.632 ｜ 足跡の主軸 +0.3°（X から Z へ）・長 / 短 1.71・長手 X
+     原点 = 底の中心から X +0.003・Y +0.083・Z +0.007（Y = 底から上へ）｜ 接地 = 底 2% の切り口 1169 点・X 0.98 × Z 0.63（足跡の 100% × 100%）・底の傾き 0.0°
+     材 tripo_material_acc912b1-7792-4435-9a63-1081d1098111 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  far/CC_MESA_04.glb → 鍵 CC_MESA_04 ｜ 10.7MB・tris 15,217・頂点 19,267・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.855 × Y(高) 0.494 × Z 0.982 ｜ 足跡の主軸 +70.3°（X から Z へ）・長 / 短 1.11・長手 Z
+     原点 = 底の中心から X -0.002・Y +0.248・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 661 点・X 0.84 × Z 0.98（足跡の 98% × 100%）・底の傾き 0.1°
+     材 tripo_material_268dd03b-3df4-4551-b916-1b47d7247683 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  halo/CC_AQUEDUCT_PIER_01.glb → 鍵 CC_AQUEDUCT_PIER_01 ｜ 14.2MB・tris 29,999・頂点 16,871・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.397 × Y(高) 0.519 × Z 0.397 ｜ 足跡の主軸 +1.4°（X から Z へ）・長 / 短 1.05・長手 X
+     原点 = 底の中心から X +0.000・Y +0.489・Z -0.002（Y = 底から上へ）｜ 接地 = 底 2% の切り口 2096 点・X 0.40 × Z 0.39（足跡の 100% × 99%）・底の傾き 0.1°
+     前の手がかり: top20_x 0.34 ・ top20_z 0.33 ・ taper 0.86
+     材 tripo_material_6ced798d-80be-4c25-ad7b-e5e21b3bb7e0 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注 #2 3.0 × 3.0 × 24.0（tris ≤ 2,500・数 16・halo/）｜ 高さで一様に合わせる ×46.229 → 長手 +511%・短手 +511%  🔴 比率が発注と違う（±15% 超） ｜ 各軸で合わせる ×7.565 / ×7.565 / ×46.229
+     🔴 tris 29,999 は発注の上限 2,500 の 12.0 倍（受け取って数を記録・性能で採否 = blade / semtex と同じ）
+  halo/CC_AQUEDUCT_PIER_02.glb → 鍵 CC_AQUEDUCT_PIER_02 ｜ 10.9MB・tris 7,758・頂点 9,263・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.459 × Y(高) 0.979 × Z 0.463 ｜ 足跡の主軸 -65.3°（X から Z へ）・長 / 短 1.02・長手 Z
+     原点 = 底の中心から X -0.001・Y +0.491・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 713 点・X 0.46 × Z 0.45（足跡の 100% × 98%）・底の傾き 0.4°
+     前の手がかり: top20_x 0.39 ・ top20_z 0.40 ・ taper 0.86
+     材 tripo_material_fa561cf1-6194-4804-ae61-52652aa9f951 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  halo/CC_AQUEDUCT_PIER_03.glb → 鍵 CC_AQUEDUCT_PIER_03 ｜ 10.1MB・tris 7,537・頂点 8,766・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.285 × Y(高) 0.979 × Z 0.255 ｜ 足跡の主軸 -5.9°（X から Z へ）・長 / 短 1.06・長手 X
+     原点 = 底の中心から X +0.001・Y +0.489・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 211 点・X 0.27 × Z 0.25（足跡の 95% × 100%）・底の傾き 0.7°
+     前の手がかり: top20_x 0.22 ・ top20_z 0.23 ・ taper 0.81
+     材 tripo_material_781680ad-d808-43dd-ae12-1f1bfc798539 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  halo/CC_CAUSEWAY_PIER_M01.glb → 鍵 CC_CAUSEWAY_PIER_M01 ｜ 12.7MB・tris 10,520・頂点 14,164・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.316 × Y(高) 0.959 × Z 0.978 ｜ 足跡の主軸 +89.8°（X から Z へ）・長 / 短 3.74・長手 Z
+     原点 = 底の中心から X +0.001・Y +0.480・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 946 点・X 0.30 × Z 0.96（足跡の 96% × 98%）・底の傾き 0.1°
+     前の手がかり: top20_x 0.25 ・ top20_z 0.91 ・ taper 0.93
+     材 tripo_material_1b6e665d-6438-4dc7-adba-518b9e6ac03d ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  halo/CC_CAUSEWAY_PIER_M02.glb → 鍵 CC_CAUSEWAY_PIER_M02 ｜ 8.7MB・tris 8,928・頂点 11,524・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.278 × Y(高) 0.814 × Z 0.976 ｜ 足跡の主軸 +89.8°（X から Z へ）・長 / 短 3.06・長手 Z
+     原点 = 底の中心から X -0.000・Y +0.407・Z -0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 283 点・X 0.25 × Z 0.98（足跡の 92% × 100%）・底の傾き 0.0°
+     前の手がかり: top20_x 0.28 ・ top20_z 0.87 ・ taper 0.90
+     材 tripo_material_e9747919-488b-4f66-bd63-0156662c1d24 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  halo/CC_CAUSEWAY_PIER_N01.glb → 鍵 CC_CAUSEWAY_PIER_N01 ｜ 9.7MB・tris 8,479・頂点 12,483・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.433 × Y(高) 0.983 × Z 0.445 ｜ 足跡の主軸 -4.4°（X から Z へ）・長 / 短 1.03・長手 Z
+     原点 = 底の中心から X +0.000・Y +0.492・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 468 点・X 0.43 × Z 0.44（足跡の 98% × 98%）・底の傾き 0.2°
+     前の手がかり: top20_x 0.37 ・ top20_z 0.38 ・ taper 0.85
+     材 tripo_material_d13682f4-e887-4620-9a65-c4b291079a5a ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  halo/CC_CAUSEWAY_PIER_N02.glb → 鍵 CC_CAUSEWAY_PIER_N02 ｜ 12.2MB・tris 13,329・頂点 16,389・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.654 × Y(高) 0.974 × Z 0.634 ｜ 足跡の主軸 -4.7°（X から Z へ）・長 / 短 1.08・長手 X
+     原点 = 底の中心から X -0.000・Y +0.490・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 678 点・X 0.64 × Z 0.63（足跡の 98% × 99%）・底の傾き 0.1°
+     前の手がかり: top20_x 0.56 ・ top20_z 0.56 ・ taper 0.86
+     材 tripo_material_6979b6a3-5021-4030-9acd-f0f9959ac489 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  halo/CC_GATE_PYLON_01.glb → 鍵 CC_GATE_PYLON_01 ｜ 6.3MB・tris 10,143・頂点 8,955・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.205 × Y(高) 0.977 × Z 0.175 ｜ 足跡の主軸 +3.9°（X から Z へ）・長 / 短 1.22・長手 X
+     原点 = 底の中心から X +0.000・Y +0.489・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 613 点・X 0.20 × Z 0.17（足跡の 99% × 98%）・底の傾き 0.3°
+     前の手がかり: top20_x 0.13 ・ top20_z 0.12 ・ taper 0.61
+     材 tripo_material_fd4a7ac6-c6d6-4c82-a7fd-30a22b23f504 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注 #3 4.0 × 4.0 × 18.0（tris ≤ 9,000・数 16・halo/）｜ 高さで一様に合わせる ×18.424 → 長手 -5%・短手 -20%  🔴 比率が発注と違う（±15% 超） ｜ 各軸で合わせる ×19.476 / ×22.901 / ×18.424
+     🔴 tris 10,143 は発注の上限 9,000 の 1.1 倍（受け取って数を記録・性能で採否 = blade / semtex と同じ）
+  halo/CC_PIER_BASE_01.glb → 鍵 CC_PIER_BASE_01 ｜ 10.0MB・tris 7,035・頂点 7,784・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.768 × Y(高) 0.976 × Z 0.773 ｜ 足跡の主軸 -21.1°（X から Z へ）・長 / 短 1.05・長手 Z
+     原点 = 底の中心から X +0.002・Y +0.489・Z -0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 425 点・X 0.75 × Z 0.77（足跡の 98% × 99%）・底の傾き 0.2°
+     前の手がかり: top20_x 0.40 ・ top20_z 0.40 ・ taper 0.52
+     材 tripo_material_ac7a1d6e-7751-449a-a44b-6700606d0e10 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  halo/CC_PIER_CAPITAL_01.glb → 鍵 CC_PIER_CAPITAL_01 ｜ 8.3MB・tris 7,150・頂点 9,531・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.838 × Y(高) 0.980 × Z 0.827 ｜ 足跡の主軸 +15.7°（X から Z へ）・長 / 短 1.04・長手 X
+     原点 = 底の中心から X +0.000・Y +0.490・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 453 点・X 0.83 × Z 0.82（足跡の 99% × 99%）・底の傾き 0.1°
+     前の手がかり: top20_x 0.46 ・ top20_z 0.45 ・ taper 0.55
+     材 tripo_material_499dc54a-2d69-4da2-804b-3433545bea42 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  halo/CC_PIER_SHAFT_01.glb → 鍵 CC_PIER_SHAFT_01 ｜ 7.4MB・tris 9,716・頂点 10,750・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.462 × Y(高) 0.980 × Z 0.462 ｜ 足跡の主軸 -3.0°（X から Z へ）・長 / 短 1.08・長手 X
+     原点 = 底の中心から X +0.000・Y +0.490・Z +0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 630 点・X 0.45 × Z 0.45（足跡の 98% × 97%）・底の傾き 0.1°
+     前の手がかり: top20_x 0.42 ・ top20_z 0.39 ・ taper 0.90
+     材 tripo_material_484d5acd-48e3-4538-a890-ea7ad40ba189 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  halo/CC_PIER_SHAFT_02.glb → 鍵 CC_PIER_SHAFT_02 ｜ 9.1MB・tris 10,408・頂点 10,148・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.445 × Y(高) 0.980 × Z 0.428 ｜ 足跡の主軸 +3.0°（X から Z へ）・長 / 短 1.08・長手 X
+     原点 = 底の中心から X +0.001・Y +0.490・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 1186 点・X 0.44 × Z 0.42（足跡の 99% × 99%）・底の傾き 0.3°
+     前の手がかり: top20_x 0.42 ・ top20_z 0.41 ・ taper 0.94
+     材 tripo_material_69acefe8-9610-4b85-a782-7f92447b6a29 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  isle/CC_RELIC_PLINTH_01.glb → 鍵 CC_RELIC_PLINTH_01 ｜ 7.6MB・tris 12,266・頂点 10,558・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.979 × Y(高) 0.669 × Z 0.956 ｜ 足跡の主軸 -28.4°（X から Z へ）・長 / 短 1.04・長手 X
+     原点 = 底の中心から X -0.000・Y +0.331・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 546 点・X 0.96 × Z 0.95（足跡の 98% × 99%）・底の傾き 0.1°
+     材 tripo_material_2234573a-68f8-44e0-b4fa-343cccd4dea1 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  rail/CC_Rail_01.glb → 鍵 CC_RAIL_01 ｜ 11.9MB・tris 3,237・頂点 3,964・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.133 × Y(高) 0.294 × Z 0.983 ｜ 足跡の主軸 +89.6°（X から Z へ）・長 / 短 7.33・長手 Z
+     原点 = 底の中心から X +0.000・Y +0.147・Z -0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 154 点・X 0.13 × Z 0.98（足跡の 100% × 99%）・底の傾き 0.1°
+     材 tripo_material_c65e2e58-78b6-49a2-8a85-d4bfc267563a ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  rail/CC_Rail_02.glb → 鍵 CC_RAIL_02 ｜ 7.9MB・tris 3,782・頂点 5,426・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.228 × Y(高) 0.368 × Z 0.980 ｜ 足跡の主軸 +88.9°（X から Z へ）・長 / 短 6.38・長手 Z
+     原点 = 底の中心から X -0.000・Y +0.186・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 66 点・X 0.16 × Z 0.29（足跡の 69% × 30%）・底の傾き 1.1°
+     材 tripo_material_77eb2444-aa63-45c8-b02c-61f6693473b2 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  rim/CC_RIM_GATE_01.glb → 鍵 CC_RIM_GATE_01 ｜ 9.2MB・tris 17,408・頂点 23,665・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.404 × Y(高) 0.951 × Z 0.979 ｜ 足跡の主軸 -89.6°（X から Z へ）・長 / 短 2.75・長手 Z
+     原点 = 底の中心から X -0.000・Y +0.474・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 681 点・X 0.40 × Z 0.97（足跡の 98% × 99%）・底の傾き 0.0°
+     前の手がかり: mouth_pts 2139 ・ all_pts 23665
+     材 tripo_material_479ddbb7-dbc7-4928-978f-302e99659a9d ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注 #15 30.0 × 8.0 × 24.0（tris ≤ 15,000・数 2・rim/）｜ 高さで一様に合わせる ×25.248 → 長手 -18%・短手 +28%  🔴 比率が発注と違う（±15% 超） ｜ 各軸で合わせる ×30.634 / ×19.784 / ×25.248
+     🔴 tris 17,408 は発注の上限 15,000 の 1.2 倍（受け取って数を記録・性能で採否 = blade / semtex と同じ）
+  rock/CC_RimRock_01.glb → 鍵 CC_RIMROCK_01 ｜ 14.4MB・tris 12,364・頂点 17,901・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.813 × Y(高) 0.652 × Z 0.979 ｜ 足跡の主軸 +48.3°（X から Z へ）・長 / 短 1.08・長手 Z
+     原点 = 底の中心から X -0.003・Y +0.327・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 136 点・X 0.22 × Z 0.19（足跡の 27% × 19%）・底の傾き 1.3°
+     材 tripo_material_c8460f15-24ca-4f52-b363-350e8b405ab1 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  rock/CC_RimRock_02.glb → 鍵 CC_RIMROCK_02 ｜ 10.9MB・tris 10,753・頂点 16,617・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.741 × Y(高) 0.980 × Z 0.883 ｜ 足跡の主軸 +89.7°（X から Z へ）・長 / 短 1.31・長手 Z
+     原点 = 底の中心から X -0.001・Y +0.490・Z +0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 119 点・X 0.17 × Z 0.14（足跡の 23% × 16%）・底の傾き 1.0°
+     材 tripo_material_f16c8dd0-a537-43d7-abd7-8e9422b9369f ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  rock/CC_RimRock_03.glb → 鍵 CC_RIMROCK_03 ｜ 11.9MB・tris 13,952・頂点 21,722・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.797 × Y(高) 0.741 × Z 0.979 ｜ 足跡の主軸 -61.5°（X から Z へ）・長 / 短 1.15・長手 Z
+     原点 = 底の中心から X +0.001・Y +0.370・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 750 点・X 0.76 × Z 0.95（足跡の 96% × 97%）・底の傾き 0.7°
+     材 tripo_material_92327a2c-36a9-40c3-a530-9185b784f485 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  rock/CC_RimRock_04.glb → 鍵 CC_RIMROCK_04 ｜ 10.4MB・tris 10,556・頂点 17,601・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.920 × Y(高) 0.921 × Z 0.979 ｜ 足跡の主軸 +82.3°（X から Z へ）・長 / 短 1.04・長手 Z
+     原点 = 底の中心から X +0.000・Y +0.462・Z -0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 576 点・X 0.89 × Z 0.97（足跡の 97% × 99%）・底の傾き 0.2°
+     材 tripo_material_af8e9ca1-b482-4b81-893e-648f422f7f0f ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  rock/CC_RimRock_05.glb → 鍵 CC_RIMROCK_05 ｜ 13.4MB・tris 9,644・頂点 12,860・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.936 × Y(高) 0.434 × Z 0.978 ｜ 足跡の主軸 +55.3°（X から Z へ）・長 / 短 1.31・長手 Z
+     原点 = 底の中心から X +0.001・Y +0.215・Z -0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 610 点・X 0.87 × Z 0.93（足跡の 93% × 95%）・底の傾き 0.3°
+     材 tripo_material_9f001f1e-61e7-4d14-b589-5828bfec818a ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  rock/CC_RimRock_06.glb → 鍵 CC_RIMROCK_06 ｜ 13.0MB・tris 9,925・頂点 14,969・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.980 × Y(高) 0.152 × Z 0.660 ｜ 足跡の主軸 +5.5°（X から Z へ）・長 / 短 1.62・長手 X
+     原点 = 底の中心から X +0.000・Y +0.076・Z +0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 29 点・X 0.38 × Z 0.13（足跡の 39% × 19%）・底の傾き 0.7°
+     材 tripo_material_dea08471-e2ef-4093-8c58-beb8583d56ed ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  rock/CC_RimRock_07.glb → 鍵 CC_RIMROCK_07 ｜ 11.1MB・tris 11,418・頂点 18,012・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.850 × Y(高) 0.730 × Z 0.979 ｜ 足跡の主軸 -18.5°（X から Z へ）・長 / 短 1.08・長手 Z
+     原点 = 底の中心から X -0.001・Y +0.365・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 571 点・X 0.76 × Z 0.70（足跡の 89% × 72%）・底の傾き 0.1°
+     材 tripo_material_340359f8-f242-4ef6-8e6f-eb13abf0a982 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  rock/CC_RimRock_08.glb → 鍵 CC_RIMROCK_08 ｜ 8.7MB・tris 11,058・頂点 19,616・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.980 × Y(高) 0.119 × Z 0.834 ｜ 足跡の主軸 +1.0°（X から Z へ）・長 / 短 1.17・長手 X
+     原点 = 底の中心から X +0.000・Y +0.059・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 568 点・X 0.96 × Z 0.82（足跡の 98% × 98%）・底の傾き 0.0°
+     材 tripo_material_68a61ae7-1275-45e8-a2fa-f349b7f265f7 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  ruin/CC_Ruin_01.glb → 鍵 CC_RUIN_01 ｜ 11.1MB・tris 8,534・頂点 9,273・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.552 × Y(高) 0.980 × Z 0.685 ｜ 足跡の主軸 -76.4°（X から Z へ）・長 / 短 1.17・長手 Z
+     原点 = 底の中心から X -0.001・Y +0.490・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 629 点・X 0.55 × Z 0.66（足跡の 100% × 96%）・底の傾き 0.1°
+     材 tripo_material_99bc3ab8-966a-41b6-ac78-b58d9de70ed5 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  ruin/CC_Ruin_02.glb → 鍵 CC_RUIN_02 ｜ 10.0MB・tris 7,095・頂点 11,067・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.250 × Y(高) 0.983 × Z 0.695 ｜ 足跡の主軸 -89.9°（X から Z へ）・長 / 短 3.64・長手 Z
+     原点 = 底の中心から X -0.000・Y +0.492・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 390 点・X 0.24 × Z 0.67（足跡の 96% × 97%）・底の傾き 0.1°
+     材 tripo_material_fd70db9e-82bb-48ff-947d-854d1fb4430b ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  ruin/CC_Ruin_03.glb → 鍵 CC_RUIN_03 ｜ 9.0MB・tris 9,434・頂点 15,820・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.271 × Y(高) 0.488 × Z 0.977 ｜ 足跡の主軸 +90.0°（X から Z へ）・長 / 短 3.55・長手 Z
+     原点 = 底の中心から X -0.002・Y +0.244・Z -0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 966 点・X 0.25 × Z 0.97（足跡の 91% × 99%）・底の傾き 0.0°
+     材 tripo_material_b216d686-405c-4eab-a6e8-9f6e8e7dfbb8 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  ruin/CC_Ruin_04.glb → 鍵 CC_RUIN_04 ｜ 11.2MB・tris 7,064・頂点 8,460・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.976 × Y(高) 0.490 × Z 0.963 ｜ 足跡の主軸 -16.5°（X から Z へ）・長 / 短 1.04・長手 X
+     原点 = 底の中心から X +0.001・Y +0.243・Z +0.002（Y = 底から上へ）｜ 接地 = 底 2% の切り口 624 点・X 0.93 × Z 0.93（足跡の 96% × 96%）・底の傾き 0.0°
+     材 tripo_material_455f94c5-c0cb-45df-8a22-047f0e8c44a4 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  ruin/CC_Ruin_05.glb → 鍵 CC_RUIN_05 ｜ 5.0MB・tris 7,064・頂点 5,535・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.446 × Y(高) 0.979 × Z 0.421 ｜ 足跡の主軸 -2.4°（X から Z へ）・長 / 短 1.09・長手 X
+     原点 = 底の中心から X +0.000・Y +0.489・Z -0.001（Y = 底から上へ）｜ 接地 = 底 2% の切り口 768 点・X 0.45 × Z 0.42（足跡の 100% × 99%）・底の傾き 0.1°
+     材 tripo_material_fadfcc5a-db00-4620-a0bf-725632b2cf95 ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  ruin/CC_Ruin_06.glb → 鍵 CC_RUIN_06 ｜ 13.8MB・tris 7,414・頂点 8,713・メッシュ 1・材 1・画像 3（jpeg/jpeg/png）・スキン 0・アニメ 0
+     寸法 X 0.314 × Y(高) 0.304 × Z 0.981 ｜ 足跡の主軸 +89.1°（X から Z へ）・長 / 短 3.72・長手 Z
+     原点 = 底の中心から X -0.000・Y +0.153・Z +0.000（Y = 底から上へ）｜ 接地 = 底 2% の切り口 55 点・X 0.05 × Z 0.28（足跡の 15% × 29%）・底の傾き 3.6°
+     材 tripo_material_eaf945e6-66e6-417e-bde2-932cc7163e9e ｜ base [1, 1, 1, 1]・metal 1.0・rough 1.0・emis None・tex baseColorTexture+metallicRoughnessTexture+normalTexture・OPAQUE・両面
+     発注表に行が無い（縁の岩 = 設計の置き場の大きさへ合わせる）
+  SKIP CC_BEAM_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_BEAM_02 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_BEAM_03 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  作り直す CC_TB_BAR_01 — BIN が原本と違う
+  conform CC_TB_BAR_01: Y +90°・原点を底へ ｜ 出力 assets/ai_processed/cc_kit/CC_TB_BAR_01_ai.glb → 寸法 X 0.979 × Y 0.169 × Z 0.901（長手 X ✅）・底 Y -0.00000・tris 5,379・BIN 不変 ✅ → ✅
+  作り直す CC_TB_BUFFER_01 — BIN が原本と違う
+  conform CC_TB_BUFFER_01: Y +0°・原点を底へ ｜ 出力 assets/ai_processed/cc_kit/CC_TB_BUFFER_01_ai.glb → 寸法 X 0.980 × Y 0.930 × Z 0.976（長手 X ✅）・底 Y 0.00000・tris 7,393・BIN 不変 ✅ → ✅
+  conform CC_TB_CABLE_EYE_01: Y +90°・原点を底へ ｜ 出力 assets/ai_processed/cc_kit/CC_TB_CABLE_EYE_01_ai.glb → 寸法 X 0.761 × Y 0.977 × Z 0.450（長手 X ✅）・底 Y 0.00000・tris 2,245・BIN 不変 ✅ → ✅
+  SKIP CC_TB_COUNTERWEIGHT_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  作り直す CC_TB_HATCH_COLLAR_01 — BIN が原本と違う
+  conform CC_TB_HATCH_COLLAR_01: Y +0°・原点を底へ ｜ 出力 assets/ai_processed/cc_kit/CC_TB_HATCH_COLLAR_01_ai.glb → 寸法 X 0.978 × Y 0.520 × Z 0.946（長手 X ✅）・底 Y -0.00000・tris 5,349・BIN 不変 ✅ → ✅
+  conform CC_TB_HEAD_CORBEL_01: Y +90°・原点を底へ ｜ 出力 assets/ai_processed/cc_kit/CC_TB_HEAD_CORBEL_01_ai.glb → 寸法 X 0.979 × Y 0.697 × Z 0.513（長手 X ✅）・底 Y 0.00000・tris 10,209・BIN 不変 ✅ → ✅
+  SKIP CC_TB_LIFTBEAM_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  conform CC_TB_PIVOT_01: Y +90°・原点を底へ ｜ 出力 assets/ai_processed/cc_kit/CC_TB_PIVOT_01_ai.glb → 寸法 X 0.828 × Y 0.978 × Z 0.652（長手 X ✅）・底 Y 0.00000・tris 8,337・BIN 不変 ✅ → ✅
+  作り直す CC_TB_RIB_01 — BIN が原本と違う
+  conform CC_TB_RIB_01: Y +90°・原点を底へ ｜ 出力 assets/ai_processed/cc_kit/CC_TB_RIB_01_ai.glb → 寸法 X 0.981 × Y 0.177 × Z 0.416（長手 X ✅）・底 Y -0.00000・tris 5,897・BIN 不変 ✅ → ✅
+  作り直す CC_TB_SADDLE_01 — BIN が原本と違う
+  conform CC_TB_SADDLE_01: Y +90°・原点を底へ ｜ 出力 assets/ai_processed/cc_kit/CC_TB_SADDLE_01_ai.glb → 寸法 X 0.980 × Y 0.645 × Z 0.789（長手 X ✅）・底 Y 0.00000・tris 6,667・BIN 不変 ✅ → ✅
+  SKIP CC_TB_TOWER_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_TB_WINCH_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_CLIFF_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_CLIFF_02 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_CLIFF_03 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_COVER_BOX_06A — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_COVER_BOX_06B — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_COVER_BOX_10A — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_COVER_BOX_10B — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_COVER_LOW_06 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_COVER_LOW_10 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_PARAPET_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_PARAPET_02 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_WAISTWALL_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_WAISTWALL_02 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_WALL_FLUSH_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_WALL_FLUSH_02 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_WALL_FLUSH_03 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_DEBRIS_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_DEBRIS_02 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_GIANT_MACHINE_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_MESA_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_MESA_02 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_MESA_03 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_MESA_04 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_AQUEDUCT_PIER_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_AQUEDUCT_PIER_02 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_AQUEDUCT_PIER_03 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_CAUSEWAY_PIER_M01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_CAUSEWAY_PIER_M02 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_CAUSEWAY_PIER_N01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_CAUSEWAY_PIER_N02 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_GATE_PYLON_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  conform CC_PIER_BASE_01: Y +90°・原点を底へ ｜ 出力 assets/ai_processed/cc_kit/CC_PIER_BASE_01_ai.glb → 寸法 X 0.773 × Y 0.976 × Z 0.768（長手 X ✅）・底 Y 0.00000・tris 7,035・BIN 不変 ✅ → ✅
+  conform CC_PIER_CAPITAL_01: Y +0°・原点を底へ ｜ 出力 assets/ai_processed/cc_kit/CC_PIER_CAPITAL_01_ai.glb → 寸法 X 0.838 × Y 0.980 × Z 0.827（長手 X ✅）・底 Y -0.00000・tris 7,150・BIN 不変 ✅ → ✅
+  conform CC_PIER_SHAFT_01: Y +0°・原点を底へ ｜ 出力 assets/ai_processed/cc_kit/CC_PIER_SHAFT_01_ai.glb → 寸法 X 0.462 × Y 0.980 × Z 0.462（長手 X ✅）・底 Y -0.00000・tris 9,716・BIN 不変 ✅ → ✅
+  conform CC_PIER_SHAFT_02: Y +0°・原点を底へ ｜ 出力 assets/ai_processed/cc_kit/CC_PIER_SHAFT_02_ai.glb → 寸法 X 0.445 × Y 0.980 × Z 0.428（長手 X ✅）・底 Y -0.00000・tris 10,408・BIN 不変 ✅ → ✅
+  conform CC_RELIC_PLINTH_01: Y +0°・原点を底へ ｜ 出力 assets/ai_processed/cc_kit/CC_RELIC_PLINTH_01_ai.glb → 寸法 X 0.979 × Y 0.669 × Z 0.956（長手 X ✅）・底 Y -0.00000・tris 12,266・BIN 不変 ✅ → ✅
+  SKIP CC_RAIL_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RAIL_02 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RIM_GATE_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RIMROCK_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RIMROCK_02 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RIMROCK_03 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RIMROCK_04 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RIMROCK_05 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RIMROCK_06 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RIMROCK_07 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RIMROCK_08 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RUIN_01 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RUIN_02 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RUIN_03 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RUIN_04 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RUIN_05 — 出力の BIN = 原本の BIN（sha 一致）・回転 +0° の記録・底 Y 0・長手 X を出力から読んで確かめた
+  SKIP CC_RUIN_06 — 出力の BIN = 原本の BIN（sha 一致）・回転 +90° の記録・底 Y 0・長手 X を出力から読んで確かめた
+[CCKIT-INTAKE] ✅ ｜ 次: py -3 tools/asset_ledger.py --update（台帳）→ ready --field cc（20 が取り込む）

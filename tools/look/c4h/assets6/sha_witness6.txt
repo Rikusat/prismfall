@@ -1,0 +1,5 @@
+[SHA6] 本物の木: cc_slots.py c1d8c3bb87b2 ✅ ・ export_ue.py 3b5db7215b77 ✅ ・ 18_build_cc_kit.py 9b9a30254a4f ✅ ・ cc_stage6.py beaa76cea167 ✅
+[SHA6] 影の写し: cc_slots.py c1d8c3bb87b2 ✅ ・ export_ue.py 3b5db7215b77 ✅ ・ 18_build_cc_kit.py 9b9a30254a4f ✅ ・ cc_stage6.py beaa76cea167 ✅
+[SHA6] 元 assets6/cc_stage6.py: beaa76cea167 ✅
+16:45:43
+本物の conform と影の conform: 13 / 13 一致（sha256 の頭 16・サイズ）
