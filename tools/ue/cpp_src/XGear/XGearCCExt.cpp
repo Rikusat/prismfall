@@ -65,6 +65,8 @@ namespace
 		FVector Hang0 = FVector::ZeroVector;     // 重りの吊りの点（輪の頂 = 腕の下面）
 		TWeakObjectPtr<AStaticMeshActor> Cable;
 		bool bMoved = false;
+		TArray<TWeakObjectPtr<AActor>> Fol;      // 🔴 C-4H 段 6: 腕と一緒に振れる物（CCK_MOVE_<名>_ARM = 腕の内の端の留め金具 E19）
+		TArray<FTransform> Fol0;
 		int32 CableVis = -1;
 	};
 	struct FBridge
@@ -74,6 +76,11 @@ namespace
 		FVector TipDownUE = FVector::ZeroVector, TipUpUE = FVector::ZeroVector;
 		float UpDeg = 82.5f, FallSec = 20.f;
 		TArray<TWeakObjectPtr<AActor>> Leaf, Bar, Chute;
+		TArray<TWeakObjectPtr<AActor>> LeafF;   // 🔴 C-4H 段 6: 葉と一緒に回る物（CCK_MOVE_<名>_LEAF = 資産・残りの写しの類）
+		TArray<FTransform> LeafF0;              // 倒れた姿の変換（集めた時）
+		TArray<TWeakObjectPtr<AActor>> BarA;    // 🔴 C-4H 段 6: 資産の閂（CCK_MOVE_<名>_BAR）
+		TArray<TWeakObjectPtr<AActor>> ArmFAll; // 🔴 C-4H 段 6: 腕と一緒に振れる物（GatherArms で側へ分ける）
+		TArray<FTransform> ArmFAll0;
 		float Angle = -1.f;          // 今の角（倒れた姿 = 0・立った姿 = UpDeg）
 		float AnimFrom = 0.f, AnimTo = 0.f, AnimT = -1.f;
 		float AppliedAngle = -999.f;
@@ -138,7 +145,7 @@ namespace
 		return FQuat(Br.AxisUE.GetSafeNormal(), -FMath::DegreesToRadians(AngleDeg));
 	}
 
-	void ApplyBridge(FBridge& Br)
+	void ApplyBridge(UWorld* Wd, FBridge& Br)
 	{
 		const bool bDown = Br.Angle <= 0.01f;
 		if (!FMath::IsNearlyEqual(Br.Angle, Br.AppliedAngle, 0.0005f))
@@ -148,6 +155,15 @@ namespace
 			for (const TWeakObjectPtr<AActor>& W : Br.Leaf)
 			{
 				if (AActor* A = W.Get()) { A->SetActorLocationAndRotation(Loc, Q, false, nullptr, ETeleportType::TeleportPhysics); }
+			}
+			// 🔴 C-4H 段 6: 葉と一緒に回る物（資産・残りの写しの類）= 倒れた姿の変換 T0 を軸のまわりに Q で回す（葉の類の式と同じ = 原点・回転なしなら一致）
+			for (int32 i = 0; i < Br.LeafF.Num(); ++i)
+			{
+				if (AActor* A = Br.LeafF[i].Get())
+				{
+					const FTransform& T0 = Br.LeafF0[i];
+					A->SetActorLocationAndRotation(Br.PivotUE + Q.RotateVector(T0.GetLocation() - Br.PivotUE), Q * T0.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+				}
 			}
 			Br.AppliedAngle = Br.Angle;
 		}
@@ -178,13 +194,22 @@ namespace
 		Br.LeafMFlr.Reset();
 		Br.LeafFlrApplied = -1;
 		// 葉の類の元の材（名前 = M_CCK_<盤面>_<類> で確かめる = 計測の材が掛かっている時に拾わない）と写し（_LOC）
-		for (const TWeakObjectPtr<AActor>& LW : Br.Leaf)
+		TArray<TWeakObjectPtr<AActor>> LeafMatActors = Br.Leaf;
+		for (const TWeakObjectPtr<AActor>& FW : Br.LeafF)   // 🔴 C-4H 段 6: 残りの写しの類（CCK_PXOF_<類>）= 元の類の材で縞・床の材を差し替える
+		{
+			if (const AActor* FA = FW.Get()) { for (const FName& T : FA->Tags) { if (T.ToString().StartsWith(TEXT("CCK_PXOF_"))) { LeafMatActors.Add(FW); break; } } }
+		}
+		for (const TWeakObjectPtr<AActor>& LW : LeafMatActors)
 		{
 			AStaticMeshActor* LA = Cast<AStaticMeshActor>(LW.Get());
 			UStaticMeshComponent* C = LA ? LA->GetStaticMeshComponent() : nullptr;
 			UMaterialInterface* M0 = C ? C->GetMaterial(0) : nullptr;
 			FString Cls;
 			for (const FName& T : (LA ? LA->Tags : TArray<FName>()))
+			{
+				if (T.ToString().StartsWith(TEXT("CCK_PXOF_"))) { Cls = T.ToString().RightChop(9); break; }
+			}
+			for (const FName& T : (LA && Cls.IsEmpty() ? LA->Tags : TArray<FName>()))
 			{
 				if (T.ToString().StartsWith(TEXT("CCK_CLS_"))) { Cls = T.ToString().RightChop(8); break; }
 			}
@@ -238,6 +263,16 @@ namespace
 			if (Kind == 0) { Tw[S] += FBox(O - E, O + E); }
 			else if (Kind == 1) { Arm2[S].Beam.Add(A); Arm2[S].Beam0.Add(A->GetActorTransform()); }
 			else { Arm2[S].Cw = A; Arm2[S].Cw0 = A->GetActorTransform(); Arm2[S].Hang0 = FVector(O.X, O.Y, O.Z + E.Z); }
+		}
+		// 🔴 C-4H 段 6: 腕と一緒に振れる物（CCK_MOVE_<名>_ARM）= 塔と同じ側の分け方（軸の向きの側）
+		for (int32 i = 0; i < Br.ArmFAll.Num(); ++i)
+		{
+			if (AActor* A = Br.ArmFAll[i].Get())
+			{
+				const FVector D = A->GetActorLocation() - Br.PivotUE;
+				const int32 S = (FVector::DotProduct(D, Ax) >= 0.f) ? 1 : 0;
+				Arm2[S].Fol.Add(A); Arm2[S].Fol0.Add(Br.ArmFAll0[i]);
+			}
 		}
 		// 葉の当たりのある類（LEAF）= 留め点を読む相手
 		UStaticMeshComponent* LeafC = nullptr;
@@ -357,6 +392,14 @@ namespace
 					{
 						if (USceneComponent* RC = A->GetRootComponent()) { if (RC->Mobility != EComponentMobility::Movable) { RC->SetMobility(EComponentMobility::Movable); } }
 						const FTransform& T0 = Arm.Beam0[i];
+						A->SetActorLocationAndRotation(Arm.Pv + R.RotateVector(T0.GetLocation() - Arm.Pv), R * T0.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+					}
+				}
+				for (int32 i = 0; i < Arm.Fol.Num(); ++i)   // 🔴 C-4H 段 6: 腕の内の端の留め金具 = 腕と同じ回し方
+				{
+					if (AActor* A = Arm.Fol[i].Get())
+					{
+						const FTransform& T0 = Arm.Fol0[i];
 						A->SetActorLocationAndRotation(Arm.Pv + R.RotateVector(T0.GetLocation() - Arm.Pv), R * T0.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
 					}
 				}
@@ -604,12 +647,37 @@ void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 	if (!bGathered)
 	{
 		bGathered = true;
-		for (FBridge& Br : GBridges) { Br.Leaf.Reset(); Br.Bar.Reset(); Br.Chute.Reset(); Br.AppliedAngle = -999.f; Br.Angle = -1.f; Br.AnimT = -1.f; }
+		for (FBridge& Br : GBridges)
+		{
+			Br.Leaf.Reset(); Br.Bar.Reset(); Br.Chute.Reset(); Br.AppliedAngle = -999.f; Br.Angle = -1.f; Br.AnimT = -1.f;
+			Br.LeafF.Reset(); Br.LeafF0.Reset(); Br.BarA.Reset(); Br.ArmFAll.Reset(); Br.ArmFAll0.Reset();   // 🔴 C-4H 段 6
+		}
 		for (TActorIterator<AActor> It(W); It; ++It)
 		{
 			for (const FName& T : It->Tags)
 			{
 				const FString TS = T.ToString();
+				// 🔴 C-4H 段 6: CCK_MOVE_<名>_<LEAF|ARM|BAR> = 動く組に載る資産・残りの写しの類（倒れた姿の変換を覚える）
+				if (TS.StartsWith(TEXT("CCK_MOVE_")))
+				{
+					const FString Rest2 = TS.RightChop(9);
+					int32 Us2 = INDEX_NONE;
+					if (!Rest2.FindLastChar(TEXT('_'), Us2)) { continue; }
+					const FString Nm2 = Rest2.Left(Us2), Grp = Rest2.RightChop(Us2 + 1);
+					// 葉の残りの写し（PXA_S6_LEAF_*）は元の類のタグ CCK_CLS_BR_<名>_LEAF(V) も持つ = 葉の類として集まる（原点の類の式で回る）= ここでは二重に集めない
+					bool bClsBr = false;
+					for (const FName& T2 : It->Tags) { if (T2.ToString().StartsWith(TEXT("CCK_CLS_BR_"))) { bClsBr = true; break; } }
+					if (bClsBr) { continue; }
+					for (FBridge& Br : GBridges)
+					{
+						if (Br.Name != Nm2) { continue; }
+						if (USceneComponent* RC = It->GetRootComponent()) { if (RC->Mobility != EComponentMobility::Movable) { RC->SetMobility(EComponentMobility::Movable); } }
+						if (Grp == TEXT("LEAF")) { Br.LeafF.Add(*It); Br.LeafF0.Add(It->GetActorTransform()); }
+						else if (Grp == TEXT("ARM")) { Br.ArmFAll.Add(*It); Br.ArmFAll0.Add(It->GetActorTransform()); }
+						else if (Grp == TEXT("BAR")) { Br.BarA.Add(*It); }
+					}
+					continue;
+				}
 				if (!TS.StartsWith(TEXT("CCK_CLS_BR_"))) { continue; }
 				// CCK_CLS_BR_<名前>_<部品>
 				const FString Rest = TS.RightChop(11);
@@ -631,6 +699,15 @@ void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 			}
 		}
 		for (FBridge& Br : GBridges) { GatherArms(W, Br); }   // 🔴 C-4H 段 4: 腕・重り・葉の留め点
+		for (const FBridge& Br : GBridges)
+		{
+			int32 NFolArm = 0;
+			for (const FArm& Arm : Br.Arms) { NFolArm += Arm.Fol.Num(); }
+			int32 NLeafCls = 0;
+			for (const TWeakObjectPtr<AActor>& LW : Br.LeafF) { if (const AActor* A = LW.Get()) { for (const FName& T : A->Tags) { if (T.ToString().StartsWith(TEXT("CCK_CLS_"))) { ++NLeafCls; break; } } } }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 可動橋 %s の動く組（C-4H 段 6）: 葉と一緒に回る物 %d（資産 %d・残りの写しの類 %d）・腕と一緒に振れる物 %d / 集めた %d・資産の閂 %d"),
+			       *Br.Name, Br.LeafF.Num(), Br.LeafF.Num() - NLeafCls, NLeafCls, NFolArm, Br.ArmFAll.Num(), Br.BarA.Num());
+		}
 		for (const FBridge& Br : GBridges)
 		{
 			const FQuat Q = QuatFor(Br, Br.UpDeg);
@@ -703,7 +780,7 @@ void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 				Br.Angle = Want;
 				Br.AnimT = -1.f;
 			}
-			ApplyBridge(Br);
+			ApplyBridge(W, Br);
 			ApplyArms(W, Br);   // 🔴 C-4H 段 4: 腕・重り・吊りの索
 		}
 	}

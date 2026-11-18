@@ -1243,6 +1243,15 @@ bool AXGearCCGameMode::ShowKitActor(const AActor* A) const
 		if (TS.StartsWith(TEXT("CCK_SLOTBIT_"))) { Bit = FCString::Atoi(*TS.RightChop(12)); }
 		else if (TS.StartsWith(TEXT("CCK_DEFMASK_"))) { DefMask = FCString::Atoi(*TS.RightChop(12)); }
 	}
+	// 🔴 C-4H 段 6: CCK_PXOFF_<ビット> = そのビットが実効のマスクに立っていれば隠す（段 5 / 段 6 の仮の形・残りの写しが資産と重ならない・当たりは前のまま）
+	{
+		const int32 MaskE = (GXGearCCKitAsset >= 0) ? GXGearCCKitAsset : (DefMask >= 0 ? DefMask : 31);
+		for (const FName& T : A->Tags)
+		{
+			const FString TS = T.ToString();
+			if (TS.StartsWith(TEXT("CCK_PXOFF_")) && (MaskE & FCString::Atoi(*TS.RightChop(10))) != 0) { return false; }
+		}
+	}
 	if (Bit > 0)
 	{
 		// 🔴 C-2N-E: 既定 −1 = 18 がタグへ焼いた既定のビット（真実源 = cc_slots.KINDS・値は建てた時の build.json）。タグが無い古いアクタは 31 と同じ
