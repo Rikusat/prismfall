@@ -1,0 +1,129 @@
+[READY 1/6] OK  git pull（スキップ = 未コミットの変更あり） ⚠ ローカルの作業を pull で退避させない — コミットするか手動で pull すること
+[READY 2/6] OK  UE プロセスなし
+[READY 3/6] 入口の自己検査 OK（ラベル生成 / content 列 / 固定長 / BuildTag の陳腐化）
+[EVO-REG] 判定 🔴 違反あり ｜ 🔴 **違反 5 色**: paleblue_baloon, purple_baloon, white_baloon, winered_baloon, yellow_baloon
+  登録簿: evo_models.txt（🔴 採用はここの行で決まる / フォルダは候補置き場）
+  paleblue_baloon      登録 2 件 段 [1, 3] / 候補 6 件 ｜ 🔴 登録 2 件（3 が条件）  🔴 段 [1, 3]（1..3 が条件）
+  purple_baloon        登録 0 件 段 [] / 候補 3 件 ｜ 🔴 登録 0 件（3 が条件）  🔴 段 []（1..3 が条件）
+  white_baloon         登録 0 件 段 [] / 候補 2 件 ｜ 🔴 登録 0 件（3 が条件）  🔴 段 []（1..3 が条件）  🔴 フォルダの付番 [1, 3]（[1, 2, 3] が揃っていること / 実数 2 件）
+  winered_baloon       登録 0 件 段 [] / 候補 3 件 ｜ 🔴 登録 0 件（3 が条件）  🔴 段 []（1..3 が条件）
+  yellow_baloon        登録 1 件 段 [3] / 候補 3 件 ｜ 🔴 登録 1 件（3 が条件）  🔴 段 [3]（1..3 が条件）
+  🔴 判定は**登録簿の行**で行う（段 1..3）。フォルダは候補置き場なので件数は問わない。
+  採用 **0 色**（—） / 保留 0 色 / 候補フォルダ 5
+[READY 3/6] OK  cpp_src → Source コピー 117 files（変更 0）
+[READY 3/6] OK  turf_balls.txt → Content/XGear/Data（TURF レジストリ）
+[READY 3/6] OK  blade_shots.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  capture_nets.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  evo_combat.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  net_balls.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  capture_drones.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  gear_profiles.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  active_pe.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  stages.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  f1_landmarks.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  f1_cc_routes.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  evo_models.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  model_provenance.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  cc_basin_a.txt → Content/XGear/Data（CORE CONQUEST の盤面の配置）
+[READY 3/6] OK  cc_halo_b.txt → Content/XGear/Data（CORE CONQUEST の盤面の配置）
+[READY 4/6] OK  Build（スキップ）
+[READY 5/6] OK  コンテンツ（スキップ）
+[READY 6/6] 開始 lookdev（実 RHI / shots=2 / forceAttack=0.0s / smoke 360s / 上限 840s）
+[READY 6/6] … lookdev 実行中 30s / 上限 840s（沈黙してもハングではない。直近: (出力なし)）
+[READY 6/6] … lookdev 実行中 60s / 上限 840s（沈黙してもハングではない。直近: (出力なし)）
+[READY 6/6] … lookdev 実行中 90s / 上限 840s（沈黙してもハングではない。直近: (出力なし)）
+[READY 6/6] … lookdev 実行中 120s / 上限 840s（沈黙してもハングではない。直近: (出力なし)）
+[READY 6/6] … lookdev 実行中 150s / 上限 840s（沈黙してもハングではない。直近: (出力なし)）
+[READY 6/6] … lookdev 実行中 180s / 上限 840s（沈黙してもハングではない。直近: (出力なし)）
+[READY 6/6] … lookdev 実行中 210s / 上限 840s（沈黙してもハングではない。直近: (出力なし)）
+[READY 6/6] … lookdev 実行中 240s / 上限 840s（沈黙してもハングではない。直近: (出力なし)）
+[READY 6/6] … lookdev 実行中 270s / 上限 840s（沈黙してもハングではない。直近: (出力なし)）
+[READY 6/6] … lookdev 実行中 300s / 上限 840s（沈黙してもハングではない。直近: (出力なし)）
+[READY 6/6] … lookdev 実行中 330s / 上限 840s（沈黙してもハングではない。直近: (出力なし)）
+[READY 6/6] … lookdev 実行中 360s / 上限 840s（沈黙してもハングではない。直近: (出力なし)）
+[READY 6/6] … lookdev 実行中 390s / 上限 840s（沈黙してもハングではない。直近: (出力なし)）
+[SETTINGS-GUARD] lookdev: 保存設定は不変
+[READY 6/6] 解像度 1600 x 900（スクリーンショットの実寸・画面の外 = 引数で固定）
+[READY 6/6] OK  lookdev 完了 (394s) スクショ 73 枚
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_00_v3_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_00_v3_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_00_v3_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_02_d1_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_02_d1_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_02_d1_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_12_d2m_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_12_d2m_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_12_d2m_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_14_d3m_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_14_d3m_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_14_d3m_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_15_d3mR_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_15_d3mR_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_15_d3mR_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_24_osw_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_24_osw_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_24_osw_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_30_m2_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_30_m2_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_30_m2_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_36_p_isle_in_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_36_p_isle_in_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_36_p_isle_in_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_44_p_core_in_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_44_p_core_in_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_44_p_core_in_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_48_p_core_front_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_48_p_core_front_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_48_p_core_front_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_52_p_edge_out_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_52_p_edge_out_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_52_p_edge_out_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_54_xcr_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_54_xcr_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_54_xcr_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_56_xhp_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_56_xhp_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_56_xhp_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_57_xcv_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_57_xcv_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_57_xcv_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_58_xrc_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_58_xrc_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_58_xrc_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_59_xcp_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_59_xcp_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_59_xcp_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_60_xck_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_60_xck_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_60_xck_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_61_va_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_61_va_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_61_va_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_62_vd_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_62_vd_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_62_vd_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_63_vf_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_63_vf_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_63_vf_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_64_xisl_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_64_xisl_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_64_xisl_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_65_xbrE_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_65_xbrE_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_65_xbrE_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_66_xcore_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_66_xcore_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_66_xcore_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_67_xcoreT_A.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_67_xcoreT_A2.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\frame_67_xcoreT_B.png
+  [SHOT] C:\UE\XGear5\Saved\Screenshots\XGearAuto\shot_00_t02.0.png
+  [SHOT-ARCHIVE] 73 枚 + ログを退避 → C:\UE\XGear5\Saved\Screenshots\XGearAuto\_archive\20261119_000159
+  [SHOT-ARCHIVE] 保持 400 ラン / 破棄 1 ラン
+[READY] 所要秒: lookdev=394s
+[READY] ---- 工程別の所要秒（v53 §1b 起動の帰属）----
+[READY]     394.2s (99.9%) lookdev
+[READY]       0.1s ( 0.0%) selfcheck
+[READY]       0.1s ( 0.0%) evo_rule
+[READY]     394.8s (100.0%) 合計
+[CC-FREEZE] 撮影 exit=0 ・状態 A の枚 24 / 24
