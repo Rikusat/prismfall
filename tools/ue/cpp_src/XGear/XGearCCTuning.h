@@ -28,7 +28,9 @@ namespace XGearCC
 	//      規則（測る前に決めた）= 幅・高さ・面積の比の ln の最大が一番小さい倍率 → 框ごと 0.675 / 0.680 / 0.685・まとめて **0.68**
 	//      = 面積 −0.6%・幅 −24%・高さ +33%（OPERATOR は横に広く低く写る = 形の比が違うので 3 つは同時にそろわない）
 	//   🔴 ×0.68 = 長 2.18 × 幅 1.39 × 高 0.58 m・当たりの箱 半 1.09 × 0.69 × 0.30 m（半高の下限 0.30 m = 見えの 0.29 m より 0.7 cm 高い）
-	inline const float RoleHullK[] = { 0.68f, 1.00f, 1.00f, 1.00f };   // ASSAULT / DEFENDER / SUPPORT / OPERATOR
+	//   🔴 C-4H 段 6（Ric 2026-11-18 AA の判定「アサルトが小さすぎる。縮める前（1.0 倍）と今（0.68 倍）の中間 = 0.84 倍にする（見た目と当たりの両方）」）:
+	//      ASSAULT 0.68 → **0.84**。部屋では xgear.CCAssaultHullK（0.3〜2・1 = 縮める前・-1 = この表）で値を動かせる。乗っている画面の数 = REPORT_C4H_6
+	inline const float RoleHullK[] = { 0.84f, 1.00f, 1.00f, 1.00f };   // ASSAULT / DEFENDER / SUPPORT / OPERATOR
 
 	// ---- 操作則 = 舵（REPORT_C1 §3.6 案 A・Ric 裁定 3）----
 	//   止まっていると曲がれない（v < RudderVRef で比例して落ちる）。最高速の旋回半径 = v / ω = 11.6m（全ロール同じ）。

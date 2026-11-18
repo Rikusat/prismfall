@@ -62,7 +62,7 @@ static FAutoConsoleVariableRef CVarXGearCCBoostFov(TEXT("xgear.CCBoostFov"), GXG
 // 🔴 C-4H 段 5（Ric 2026-11-18）: ASSAULT の船体の倍率 = 乗っている画面でオペレーターと同じくらいへ縮める。見た目と当たりの箱が一緒・カメラのアームは前のまま
 static float GXGearCCAssaultHullK = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCAssaultHullK(TEXT("xgear.CCAssaultHullK"), GXGearCCAssaultHullK,
-	TEXT("CC C-4H 段 5: ASSAULT の船体の倍率（-1 = 既定 = XGearCCTuning の RoleHullK / 1 = 縮める前）。見た目と当たりの箱が一緒に縮む・カメラのアームは倍率の前の船体から（= 前のまま）"));
+	TEXT("CC C-4H 段 5〜6: ASSAULT の船体の倍率（-1 = 既定 = XGearCCTuning の RoleHullK = 0.84〔段 6〕/ 1 = 縮める前 / 0.3〜2 の値 = その倍率・段 5 は 0.68）。見た目と当たりの箱が一緒に縮む・カメラのアームは倍率の前の船体から（= 前のまま）"));
 // 🔴 C-4H 段 5（測る用）: 胴体を隠す = 同じ框の「出す / 隠す」の差で、胴体が画面に占める画素を数える（灯・当たり・カメラは変えない）
 static int32 GXGearCCShipHide = 0;
 static FAutoConsoleVariableRef CVarXGearCCShipHide(TEXT("xgear.CCShipHide"), GXGearCCShipHide,
