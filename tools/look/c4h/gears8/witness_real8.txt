@@ -1,0 +1,43 @@
+# 本物が変わっていない証人（読むだけ・2026-11-19 01:53:47）
+## gears/（sha256 の頭・大きさ・リンクの数）
+ASSAULT_01.glb ffb715494a94d2bd 10745852 リンク 5
+DEFENDER_01.glb b17f03cf19160004 10488612 リンク 5
+DEFENDER_NEW.glb f41ca943c4d68a95 9940884 リンク 1
+OPERATOR_01.glb 5fc6498731b228da 11602120 リンク 4
+SUPPORT_01.glb 91a2ac5897a1d374 10782364 リンク 1
+## assets/ai_processed/CC_*_ai.glb
+CC_ASSAULT_01_ai.glb 037b53acae5f23f9 リンク 1
+CC_DEFENDER_01_ai.glb d10002698a5e89b8 リンク 1
+CC_OPERATOR_01_ai.glb 144bb7da4d776bbd リンク 1
+## tools/cc_gear_intake.py（改行をそろえた sha256 の頭）
+415d4eecf8eb
+## 在ってはいけない物
+無い ✅: /c/UE/XGear5/Saved/cc_gear_before8
+無い ✅: /c/UE/XGear5/Saved/cc_gear_after8
+無い ✅: tools/look/c4h/gears_before8
+## UE の Content（名前だけ）
+CC_ASSAULT_01
+CC_DEFENDER_01
+CC_OPERATOR_01
+Color_5b59c91b-c28b-4386-8f85-03ab108c8923.uasset
+NormalGL_5b59c91b-c28b-4386-8f85-03ab108c8923.uasset
+ORM_5b59c91b-c28b-4386-8f85-03ab108c8923.uasset
+MI_GearCore4_CC_ASSAULT_01_ai.uasset
+MI_GearCore4_CC_DEFENDER_01_ai.uasset
+## git status --short（全部）
+ M assets/preview/CC/LA_1_look.jpg
+ M data/evo_models.txt
+?? "assets/preview/CC/C2NG_1_look - bridge.jpg"
+?? assets/preview/CC/C4H7_ref_vs_tree_LOCAL.jpg
+?? assets/preview/CC/C4H8_gears_views.jpg
+?? assets/preview/CC/LA_ref_vs_product_LOCAL.jpg
+?? assets/preview/CC/LB0_ref_vs_product_LOCAL.jpg
+?? assets/preview/F1/v201_look_with_ref_LOCAL.jpg
+?? concept/ref/CORE_CONQUEST/sub_crystal_ref.JPG
+?? concept/ref/CORE_CONQUEST/sub_crystal_ref.mp4
+?? docs/85_Network_Research.md
+?? docs/HANDOFF_chat_2026-11-17.md
+?? tools/look/c4h/STATE_gears8.md
+?? tools/look/c4h/apply_gears8.py
+?? tools/look/c4h/gears8/
+?? tools/look/c4h/gears_report8.md

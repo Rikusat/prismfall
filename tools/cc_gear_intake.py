@@ -6,11 +6,11 @@
   出力   assets/ai_processed/CC_<ROLE>_01_ai.glb（tools/conform_static_front.py = ルートの回転と平行移動だけ・メッシュは 1 頂点も触らない）
   取込   tools/ue/02_import_ai_assets.py が gears/ の一覧から鍵 CC_<ROLE>_01 を作る（登録簿を別に持たない）
 
-  なぜ 1 機ずつ測るか（REPORT_C1 §1.6）: 配置済みの 2 機は機首の向きが違う（ASSAULT = glTF の +Z / DEFENDER = +X）。
+  なぜ 1 機ずつ測るか（REPORT_C1 §1.6）: 配置済みの 2 機は機首の向きが違う（ASSAULT = glTF の +Z / DEFENDER = +X ※この DEFENDER は C-4H 段 8 で JAMMER_01 へ改名）。
     conform_static_front の既定（Tripo の前方 +X → +Z = Y 軸 −90°）を全機に掛けると ASSAULT が横を向く。
   測り方: ① 上面の占有格子（64 × 64）を鏡映して一致率の高い方 = 左右対称の面 → その面に含まれる水平軸 = 長手。
           ② 長手の両端 15% の「幅 × 高さ」が小さい側（細く低い側）= 機首。
-  🔴 機首の判定は形からの推定。両端の差が小さい機体（DEFENDER は 2 倍）は取り違えうる = 確認部屋で Ric が前後を見る（RUNBOOK）。
+  🔴 機首の判定は形からの推定。両端の差が小さい機体（前の DEFENDER = 今の JAMMER_01 は 2.35 倍・新しい DEFENDER_01 は 1.76 倍 = どちらも下の FRONT_BY_EYE で決める）は取り違えうる = 確認部屋で Ric が前後を見る（RUNBOOK）。
      Ric が機首をそろえて再発行したら、このツールを回し直すだけで差し替わる（回転は 0° になる）。
 
   py -3 tools/cc_gear_intake.py            # 測って conform する
@@ -45,7 +45,32 @@ TRIS_LIMIT = 25000   # docs/13:90（超えても受け取る。数を出すだ�
 #    目 = 頭（高さの 64% より上で胴から離れる中心線の塊・X +0.049〜+0.206）の +X の面のレンズ。水平 8 方向から描いたレンズの色の画素 +X 3,869 / −X 908・
 #    その面の法線の平均 (+0.670, +0.016, +0.013)。参照画 concept/ref/CORE_CONQUEST/operator_ref.png もレンズが前・柄は後ろから頭へ上る（tools/look/c4h/assets3/op_eye.txt）。
 #    tools/ue/17_build_cc_basin.py もこの表を読む（UE の中の形の推定で機首を逆にしない）
-FRONT_BY_EYE = {"OPERATOR_01": "+X"}
+# 🔴 C-4H 段 8（Ric 2026-11-19・docs/78 §5f）: 目印（Ric の言葉）で前を決めた機体を足す。測り = tools/look/c4h/gears8/front8_raw.txt・gears_report8.md §2
+#    DEFENDER_01（新しい・原本の名 DEFENDER_NEW.glb・sha f41ca943…）=「大きな結晶の盾が左右に開き、中央に尖った結晶がある側」= +X。
+#      中心線（左右 ±5%）に乗る結晶の塊の面積 = +X の側 15.1% ・ −X の側 3.4%（結晶の全面積に対して）・中央の尖った結晶の塊は X +0.095〜+0.372。
+#      形の推定は −X（両端の断面の比 1.76 = 差が小さい）= この表が無いと逆向き（Y +90°）に受け入れる。
+#    SUPPORT_01（sha 91a2ac58…）=「尖った銀の刃の先が向く側」= +X。銀の刃 13 枚の先の向き（面積の重み）= +X の側 87%・−X 12%。形の推定も +X（比 13.5）。
+#      🔴 原本は機首下げ 約 33°（長手 × 高さの主軸 −32.9°）で来ている。受け入れはヨーだけ（傾きは直さない = Ric の判断を待つ・gears_report8.md）。
+#    JAMMER_01（前の DEFENDER_01・sha b17f03cf…・C-4H 段 8 で改名）= 前の受け入れの向き（REPORT_C1 §1.6 = 形の推定 +X・比 2.35）のまま。
+#      比が 4 未満（差が小さい）なので表に入れて固定する（推定のやり直しで前後が入れ替わらない）。
+FRONT_BY_EYE = {"OPERATOR_01": "+X", "DEFENDER_01": "+X", "SUPPORT_01": "+X", "JAMMER_01": "+X"}
+# 🔴 C-4H 段 8（Ric 2026-11-19 =「水平に起こす」）: 機首下げで生成された機体を、ヨーでそろえた後に横の軸まわりに起こす角 °（正 = 機首上げ・Transform のみ）。
+#    SUPPORT_01 = 長手 × 高さの面の主軸 −32.9°（資産の役 tools/look/c4h/gears_report8.md の傾きの表）→ 33° 起こす。検査 = 起こした後の主軸が ±3° の内
+PITCH_FIX = {"SUPPORT_01": 33.0}
+PITCH_TOL_DEG = 3.0
+
+
+def pitch_axis_deg(path, ax=2):
+    """長手（ax = 0 なら X・2 なら Z。前 = その軸の +）× 高さ（Y）の面の点の主軸の角 °（+ = 機首上がり）= 起こした後の水平の検査"""
+    js, bn, _size = read_glb(path)
+    P, _t = points(js, bn)
+    n = len(P)
+    ml = sum(p[ax] for p in P) / n
+    my = sum(p[1] for p in P) / n
+    sll = sum((p[ax] - ml) ** 2 for p in P) / n
+    syy = sum((p[1] - my) ** 2 for p in P) / n
+    sly = sum((p[ax] - ml) * (p[1] - my) for p in P) / n
+    return math.degrees(0.5 * math.atan2(2 * sly, sll - syy))
 _AX = {"+X": (1, 0), "-X": (-1, 0), "+Z": (0, 1), "-Z": (0, -1)}
 
 
@@ -185,7 +210,7 @@ def main():
               % (m["end_minus"][0], m["end_minus"][1], m["end_plus"][0], m["end_plus"][1], m["nose"], m["end_ratio"],
                  "" if m["end_ratio"] >= 4.0 else " = 🔴 差が小さい・前後を取り違えうる", rot))
         if front:
-            print("     🔴 機首は形の推定（%s）でなく目の側（%s = FRONT_BY_EYE・C-4H 段 4）で決めた → 回転 Y %+.0f°（形の推定の端は出力で %s を指す）"
+            print("     🔴 機首は形の推定（%s）でなく目印の側（%s = FRONT_BY_EYE・C-4H 段 4 / 段 8）で決めた → 回転 Y %+.0f°（形の推定の端は出力で %s を指す）"
                   % (m["nose"], front, rot, _rot_axis(m["nose"], rot)))
         if m["skins"] or m["anims"]:
             print("     🔴 スキン / アニメを持つ（静的な機体のはず）")
@@ -193,7 +218,8 @@ def main():
         if a.measure:
             continue
         r = subprocess.run([sys.executable, os.path.join(REPO, "tools", "conform_static_front.py"),
-                            "--src", os.path.join(RAW_DIR, f), "--key", key, "--rot-y-deg", "%g" % rot, "--origin-bottom"],
+                            "--src", os.path.join(RAW_DIR, f), "--key", key, "--rot-y-deg", "%g" % rot, "--origin-bottom"]
+                           + (["--rot-x-deg", "%g" % PITCH_FIX[os.path.splitext(f)[0].upper()]] if os.path.splitext(f)[0].upper() in PITCH_FIX else []),
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         tail = [l for l in (r.stdout or "").splitlines() if l.strip()]
         print("     conform（回転と原点だけ・メッシュ不変）: %s" % (tail[-1].strip() if tail else "rc=%d" % r.returncode))
@@ -204,7 +230,15 @@ def main():
         out = os.path.join(OUT_DIR, key + "_ai.glb")
         m2 = measure(out)
         want2 = _rot_axis(m["nose"], rot)       # 形の推定の端を回した先（目で決めない機体 = +Z / 目で決めた機体 = 形の推定が指す端の行き先）
-        ok = (m2["nose"] == want2) and abs(m2["bottom_y"]) < 1e-3 and (front is None or _rot_axis(front, rot) == "+Z")
+        pitch = PITCH_FIX.get(os.path.splitext(f)[0].upper())
+        if pitch is None:
+            ok = (m2["nose"] == want2) and abs(m2["bottom_y"]) < 1e-3 and (front is None or _rot_axis(front, rot) == "+Z")
+        else:
+            # 🔴 C-4H 段 8: 起こした機体 = 縦の形が変わる = 形から推した機首の端は参考。検査 = 長手 × 高さの面の主軸が ±3° の内・底 0・目の側が +Z
+            pa0, pa1 = pitch_axis_deg(os.path.join(RAW_DIR, f), 0 if (front or m["nose"]) == "+X" else 2), pitch_axis_deg(out, 2)
+            ok = abs(pa1) <= PITCH_TOL_DEG and abs(m2["bottom_y"]) < 1e-3 and (front is None or _rot_axis(front, rot) == "+Z")
+            print("     🔴 起こした（PITCH_FIX %+.1f°）: 長手 × 高さの面の主軸 原本 %+.1f°（前の軸と高さの面）→ 出力 %+.1f°（±%.0f° が条件）%s"
+                  % (pitch, pa0, pa1, PITCH_TOL_DEG, "✅" if abs(pa1) <= PITCH_TOL_DEG else "🔴"))
         print("     出力 %s を測り直し: 機首（形の推定）%s（期待 %s%s）・底 Y %.4f → %s"
               % (os.path.relpath(out, REPO).replace(os.sep, "/"), m2["nose"], want2, "" if not front else "・目の側 %s → %s" % (front, _rot_axis(front, rot)),
                  m2["bottom_y"], "✅" if ok else "🔴"))

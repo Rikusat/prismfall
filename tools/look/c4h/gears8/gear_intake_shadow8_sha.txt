@@ -1,0 +1,5 @@
+CC_ASSAULT_01 出力 sha256 037b53acae5f23f9 ｜ BIN = 原本の BIN: True ｜ 外接の箱（glTF）X 0.6249・Y 0.2634・Z 0.9826・底 Y -0.00000 ｜ UE の見込み（cm）X 62.5・Y 98.3・Z 26.3 ｜ 回転 0.0 ｜ 本物の conform（037b53acae5f23f9）と同じ = True
+CC_DEFENDER_01 出力 sha256 98a02b9f1323d389 ｜ BIN = 原本の BIN: True ｜ 外接の箱（glTF）X 0.9794・Y 0.5291・Z 0.8755・底 Y +0.00000 ｜ UE の見込み（cm）X 97.9・Y 87.5・Z 52.9 ｜ 回転 -90.0 ｜ 本物の CC_DEFENDER_01_ai.glb（前の機体）と違う = True
+CC_JAMMER_01 出力 sha256 d10002698a5e89b8 ｜ BIN = 原本の BIN: True ｜ 外接の箱（glTF）X 0.9313・Y 0.2343・Z 0.9813・底 Y +0.00000 ｜ UE の見込み（cm）X 93.1・Y 98.1・Z 23.4 ｜ 回転 -90.0 ｜ 🔴 証人: 本物の CC_DEFENDER_01_ai.glb（前の機体の conform・d10002698a5e89b8）と同じ = True
+CC_OPERATOR_01 出力 sha256 144bb7da4d776bbd ｜ BIN = 原本の BIN: True ｜ 外接の箱（glTF）X 0.9862・Y 0.3898・Z 0.7893・底 Y +0.00000 ｜ UE の見込み（cm）X 98.6・Y 78.9・Z 39.0 ｜ 回転 -90.0 ｜ 本物の conform（144bb7da4d776bbd）と同じ = True
+CC_SUPPORT_01 出力 sha256 81fb5712be987854 ｜ BIN = 原本の BIN: True ｜ 外接の箱（glTF）X 0.9098・Y 0.7087・Z 0.9768・底 Y -0.00000 ｜ UE の見込み（cm）X 91.0・Y 97.7・Z 70.9 ｜ 回転 -90.0

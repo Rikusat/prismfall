@@ -1,0 +1,6 @@
+影の写し: tools 3 本・原本のコピー 5 機・conform 済みのコピー 3・UE の Content の模型 20 ファイル + gen.txt → C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h8/shadow
+   ASSAULT_01.glb 10745852 B・リンク 1
+   DEFENDER_01.glb 10488612 B・リンク 1
+   DEFENDER_NEW.glb 9940884 B・リンク 1
+   OPERATOR_01.glb 11602120 B・リンク 1
+   SUPPORT_01.glb 10782364 B・リンク 1

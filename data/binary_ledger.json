@@ -42,8 +42,8 @@
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 386,
-  "total_bytes": 11049305836
+  "count": 390,
+  "total_bytes": 11090752908
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -703,6 +703,14 @@
    "recover": "ai_studio"
   },
   "assets/ai_models/core_conquest/gears/DEFENDER_01.glb": {
+   "bytes": 9940884,
+   "sha256": "f41ca943c4d68a9593de335ec6ddc438382c50177dc44d3c243ad9a15ce755da",
+   "head_sha256": "3c0db6c397d171bd8192d39be246c745ca1c2f9967d9930015a165499265dc8b",
+   "tail_sha256": "6b28c5e5c95a63e096dbb1f506262dc5c867a780b6b3fad0824058a090899d18",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/gears/JAMMER_01.glb": {
    "bytes": 10488612,
    "sha256": "b17f03cf191600041769656de30a3ca8dea3e8ef849362e57697513a8ceaa70d",
    "head_sha256": "058dd46d35f8fd4fa2648a4256b085abb20c30341aded6e5051ab702534ee1f7",
@@ -715,6 +723,14 @@
    "sha256": "5fc6498731b228dad42f67d023b0d45d44b0c885d2fe8663aeb0ebdd5aee4161",
    "head_sha256": "1c42e8f392539200f92864d047a0d6df6a09f8221dcc78297f7c0b04fc1bb0b9",
    "tail_sha256": "25c4e676a8cfdaa6f704a0ca6f10fa14ab2ed6d588cb317455d2689dcc152660",
+   "class": "archive",
+   "recover": "ai_studio"
+  },
+  "assets/ai_models/core_conquest/gears/SUPPORT_01.glb": {
+   "bytes": 10782364,
+   "sha256": "91a2ac5897a1d37487f0f3a8f34ef5e9b1e8637a0f7396979a2070333dce52ff",
+   "head_sha256": "9dc46bb0a233f7dc999ab7dab3ff597dec2bfdced4172ef1cd5b2f1c823230a7",
+   "tail_sha256": "ddad790699179cc4f367471c280c840cbd5ceb61cabb286229263102738877a4",
    "class": "archive",
    "recover": "ai_studio"
   },
@@ -1583,6 +1599,14 @@
    "recover": "conform"
   },
   "assets/ai_processed/CC_DEFENDER_01_ai.glb": {
+   "bytes": 9941156,
+   "sha256": "98a02b9f1323d389f2bcd7bb78362009d4b7726e1bb555e6b6e271a7c445ed71",
+   "head_sha256": "b80406f6d3d3ed70cb3dc053c57e07e54302e9d11e15f20dfb190f9d9a19ef76",
+   "tail_sha256": "6b28c5e5c95a63e096dbb1f506262dc5c867a780b6b3fad0824058a090899d18",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/CC_JAMMER_01_ai.glb": {
    "bytes": 10488884,
    "sha256": "d10002698a5e89b8164cde653bf26f350fec5bf1c222f53ff646175a33aca425",
    "head_sha256": "af99ee6740302ae226f2c9f37659ea0bf899a29493d5bbe0e55db1251b7ed148",
@@ -1595,6 +1619,14 @@
    "sha256": "144bb7da4d776bbdc824a6ff7d154b156d0d719338b1d5a355fde94308e6b2d2",
    "head_sha256": "ee543b369903da31ae9d7af6df8188b9ebaaef510b5569992030e54a44004619",
    "tail_sha256": "25c4e676a8cfdaa6f704a0ca6f10fa14ab2ed6d588cb317455d2689dcc152660",
+   "class": "build",
+   "recover": "conform"
+  },
+  "assets/ai_processed/CC_SUPPORT_01_ai.glb": {
+   "bytes": 10782668,
+   "sha256": "79bfcfbd0329810782500d6d10620d40c8f9cb0c41d8946874fdfe2860ea30bf",
+   "head_sha256": "79dffe5a448609c73d727923df171593b7dde028a2c5b8a75e86bfd75c7b9bd9",
+   "tail_sha256": "ddad790699179cc4f367471c280c840cbd5ceb61cabb286229263102738877a4",
    "class": "build",
    "recover": "conform"
   },

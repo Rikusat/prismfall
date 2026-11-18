@@ -1,0 +1,64 @@
+== ① content の模型 → --verify-ue（✅ のはず）
+$ apply_gears8.py --verify-ue → rc=0
+   [C4H8-GEAR] UE の Content CC_DEFENDER_01 = bc9d3ace = 新しい DEFENDER → ✅
+   [C4H8-GEAR] UE の Content CC_JAMMER_01 = 5b59c91b = 前の DEFENDER（= JAMMER_01） → ✅
+   [C4H8-GEAR] UE の Content CC_SUPPORT_01 = 13eec03c = SUPPORT → ✅
+   [C4H8-GEAR] gen.txt CC_DEFENDER_01: 補正 -90°・寸法 97.9|87.5|52.9 cm（期待 −90°・97.9|87.5|52.9）・機首 +Y → ✅
+   [C4H8-GEAR] gen.txt CC_JAMMER_01: 補正 -90°・寸法 93.1|98.1|23.4 cm（期待 −90°・93.1|98.1|23.4）・機首 +Y → ✅
+   [C4H8-GEAR] gen.txt CC_SUPPORT_01: 補正 -90°・寸法 91.0|97.7|70.9 cm（期待 −90°・91.0|97.7|70.9）・機首 +Y → ✅
+   [C4H8-GEAR] gen.txt の補正の種類 [-90.0] ✅（全機 −90°）
+== ② 陰性対照: CC_DEFENDER_01 = 前の機体の模型 + gen.txt に前の行 → --verify-ue（🔴 のはず）
+$ apply_gears8.py --verify-ue → rc=1
+   [C4H8-GEAR] UE の Content CC_DEFENDER_01 = 5b59c91b = 前の DEFENDER（= JAMMER_01） → 🔴（期待 bc9d3ace = 新しい DEFENDER）
+   [C4H8-GEAR] UE の Content CC_JAMMER_01 = 5b59c91b = 前の DEFENDER（= JAMMER_01） → ✅
+   [C4H8-GEAR] UE の Content CC_SUPPORT_01 = 13eec03c = SUPPORT → ✅
+   [C4H8-GEAR] gen.txt CC_DEFENDER_01: 補正 -90°・寸法 93.1|98.1|23.4 cm（期待 −90°・97.9|87.5|52.9）・機首 +Y → 🔴 前の機体の寸法のまま = UE に前の網が残っている（02 が取り込んでいない）
+   [C4H8-GEAR] gen.txt CC_JAMMER_01: 補正 -90°・寸法 93.1|98.1|23.4 cm（期待 −90°・93.1|98.1|23.4）・機首 +Y → ✅
+   [C4H8-GEAR] gen.txt CC_SUPPORT_01: 補正 -90°・寸法 91.0|97.7|70.9 cm（期待 −90°・91.0|97.7|70.9）・機首 +Y → ✅
+   [C4H8-GEAR] gen.txt の補正の種類 [-90.0] ✅（全機 −90°）
+== ③ 新しい模型に戻して --revert
+$ apply_gears8.py --revert → rc=0
+   [C4H8-GEAR] 原本の状態 = 当て済み ｜ DEFENDER_01=f41ca943 DEFENDER_NEW=（無い） JAMMER_01=b17f03cf SUPPORT_01=91a2ac58
+   [C4H8-GEAR] ① 戻した DEFENDER_01.glb → DEFENDER_NEW.glb（sha f41ca943c4d68a95… ✅）
+   [C4H8-GEAR] ① 戻した JAMMER_01.glb → DEFENDER_01.glb（sha b17f03cf19160004… ✅）
+   [C4H8-GEAR] ② tools/cc_gear_intake.py を写しから戻した（C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow\_gears_before8\tools__cc_gear_intake.py）
+   [C4H8-GEAR] ③ conform: CC_DEFENDER_01_ai.glb を控え（d10002698a5e…）から戻した
+   [C4H8-GEAR] ③ conform: CC_JAMMER_01_ai.glb を C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow\_gears_before8\after\CC_JAMMER_01_ai.glb へ（原本 JAMMER_01.glb が無くなったので）
+   [C4H8-GEAR] ③ UE: Content/XGear\AI\CC_DEFENDER_01 → C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow\UE\Saved\cc_gear_after8\Content\XGear\AI\CC_DEFENDER_01
+   [C4H8-GEAR] ③ UE: 控え C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow\UE\Saved\cc_gear_before8\Content\XGear\AI\CC_DEFENDER_01 → Content/XGear\AI\CC_DEFENDER_01
+   [C4H8-GEAR] ③ UE: 控え C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow\UE\Saved\cc_gear_before8\Content\XGear\Materials\MI_GearCore4_CC_DEFENDER_01_ai.uasset → Content/XGear\Materials\MI_GearCore4_CC_DEFENDER_01_ai.uasset
+   [C4H8-GEAR] ③ UE: Content/XGear\AI\CC_JAMMER_01 → C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow\UE\Saved\cc_gear_after8\Content\XGear\AI\CC_JAMMER_01
+   [C4H8-GEAR] 戻した後の原本 = 前 ✅ ｜ DEFENDER_01=b17f03cf DEFENDER_NEW=f41ca943 JAMMER_01=（無い） SUPPORT_01=91a2ac58
+   [C4H8-GEAR] 次（実装役）: py -3 tools/asset_ledger.py --update（--allow-removals が要る = JAMMER_01・CC_JAMMER_01 の行が消える）→ ready --field cc
+   原本 ASSAULT_01.glb    本物 ffb715494a94… ｜ 影（戻した後）ffb715494a94… → ✅
+   原本 DEFENDER_01.glb   本物 b17f03cf1916… ｜ 影（戻した後）b17f03cf1916… → ✅
+   原本 DEFENDER_NEW.glb  本物 f41ca943c4d6… ｜ 影（戻した後）f41ca943c4d6… → ✅
+   原本 OPERATOR_01.glb   本物 5fc6498731b2… ｜ 影（戻した後）5fc6498731b2… → ✅
+   原本 SUPPORT_01.glb    本物 91a2ac5897a1… ｜ 影（戻した後）91a2ac5897a1… → ✅
+   影にだけ在る原本: 無し ✅
+   tools/cc_gear_intake.py 本物とバイト一致 = True
+   ai_processed/CC_DEFENDER_01_ai.glb = d10002698a5e89b8
+   ai_processed/CC_JAMMER_01_ai.glb = （無い）
+   UE の模型 Content/XGear/AI/CC_DEFENDER_01 のファイルの名前 = 本物の UE の今のフォルダと同じ（前の機体）= True（6 ファイル）
+   UE の模型 Content/XGear/AI/CC_JAMMER_01 が Content に残っていない = True（Saved/cc_gear_after8 へ）
+   UE の模型 MI_GearCore4_CC_DEFENDER_01_ai.uasset が Content に戻った = True
+== ③ の照らし: ✅ 前の状態へ戻った
+== ④ もう一度当てる（影を当て済みに）
+   片付け（影だけ）: <影>\UE\Saved\cc_gear_before8 の 0 ファイル
+   片付け（影だけ）: <影>\UE\Saved\cc_gear_after8 の 10 ファイル
+$ apply_gears8.py  → rc=0
+   [C4H8-GEAR] 原本の状態 = 前 ｜ DEFENDER_01=b17f03cf DEFENDER_NEW=f41ca943 JAMMER_01=（無い） SUPPORT_01=91a2ac58
+   [C4H8-GEAR] ③ conform の控え: もう在る（d10002698a5e89b8… = C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow\_gears_before8\ai_processed\CC_DEFENDER_01_ai.glb）
+   [C4H8-GEAR] ③ UE の Content XGear/AI/CC_DEFENDER_01 = 5b59c91b = 前の DEFENDER（= JAMMER_01）
+   [C4H8-GEAR] ③ UE: Content/XGear\AI\CC_DEFENDER_01 → C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow\UE\Saved\cc_gear_before8\Content\XGear\AI\CC_DEFENDER_01（Content の外へ退避）
+   [C4H8-GEAR] ③ UE: Content/XGear\Materials\MI_GearCore4_CC_DEFENDER_01_ai.uasset → C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow\UE\Saved\cc_gear_before8\Content\XGear\Materials\MI_GearCore4_CC_DEFENDER_01_ai.uasset（Content の外へ退避）
+   [C4H8-GEAR]    UE の Content XGear/AI/CC_JAMMER_01 = （無い）（無ければ次の content の 02 が新しく取り込む）
+   [C4H8-GEAR]    UE の Content XGear/AI/CC_SUPPORT_01 = 13eec03c = SUPPORT（無ければ次の content の 02 が新しく取り込む）
+   [C4H8-GEAR] ① 原本: DEFENDER_01.glb（リンク 1）→ JAMMER_01.glb 
+   [C4H8-GEAR] ① 原本: DEFENDER_NEW.glb（リンク 1）→ DEFENDER_01.glb 
+   [C4H8-GEAR] ② tools/cc_gear_intake.py: 置き換え 4 か所 ｜ sha256（改行をそろえて）415d4eecf8eb… → b0153af22cf9…
+   [C4H8-GEAR] ① DEFENDER_01.glb → JAMMER_01.glb ｜ sha b17f03cf19160004…（依頼の証人と一致）・リンク 1 → 1 ✅
+   [C4H8-GEAR] ① DEFENDER_NEW.glb → DEFENDER_01.glb ｜ sha f41ca943c4d68a95…（依頼の証人と一致）・リンク 1 → 1 ✅
+   [C4H8-GEAR] 当てた後の原本 = 当て済み ✅ ｜ DEFENDER_01=f41ca943 DEFENDER_NEW=（無い） JAMMER_01=b17f03cf SUPPORT_01=91a2ac58
+   [C4H8-GEAR] 次（実装役）: py -3 tools/cc_gear_intake.py → py -3 tools/asset_ledger.py --update → ready --field cc（content）→ apply_gears8.py --verify-ue。戻す = --revert
+== まとめ: ① rc=0（0 のはず）・② rc=1（1 のはず）・③ rc=0・照らし ✅・④ rc=0

@@ -1,0 +1,872 @@
+{
+ "DEFENDER_NEW": {
+  "raw": "DEFENDER_NEW",
+  "after": "DEFENDER_01",
+  "role": "新しいディフェンダー",
+  "sha256": "f41ca943c4d68a9593de335ec6ddc438382c50177dc44d3c243ad9a15ce755da",
+  "bytes": 9940884,
+  "nlink": 1,
+  "mtime": 1795015883.523203,
+  "asset": {
+   "generator": "https://tripo3d.ai",
+   "version": "2.0"
+  },
+  "extensionsUsed": [],
+  "gear": {
+   "size": 9940884,
+   "tris": 15011,
+   "verts": 23616,
+   "ext": [
+    0.8754951357841492,
+    0.5291453897953033,
+    0.979400098323822
+   ],
+   "bottom_y": -0.26682376861572266,
+   "sym_x": 0.5747899159663865,
+   "sym_z": 0.9684873949579832,
+   "long": "X",
+   "nose": "-X",
+   "end_ratio": 1.7581013737331763,
+   "end_minus": [
+    0.8408601582050323,
+    0.2385964784771204
+   ],
+   "end_plus": [
+    0.8985851407051086,
+    0.3925296664237976
+   ],
+   "skins": 0,
+   "anims": 0,
+   "meshes": 1,
+   "mats": 1
+  },
+  "kit": {
+   "size": 9940884,
+   "tris": 15011,
+   "verts": 23616,
+   "lo": [
+    -0.4372381269931793,
+    -0.26682376861572266,
+    -0.4895953834056854
+   ],
+   "hi": [
+    0.43825700879096985,
+    0.2623216211795807,
+    0.4898047149181366
+   ],
+   "ext": [
+    0.8754951357841492,
+    0.5291453897953033,
+    0.979400098323822
+   ],
+   "origin": {
+    "dx": -0.0005094408988952637,
+    "dy": 0.26682376861572266,
+    "dz": -0.00010466575622558594
+   },
+   "axis_deg": 87.29523460435999,
+   "elong": 1.0484655153938764,
+   "long_ax": "Z",
+   "bottom_n": 20,
+   "bottom_x": 0.0019241571426391602,
+   "bottom_z": 0.003848315798677504,
+   "bottom_tilt": 44.99999999822977,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_bc9d3ace-b8c0-4df3-8f8c-47fbb6c47770",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0
+  },
+  "images": [
+   {
+    "i": 0,
+    "mime": "image/jpeg",
+    "bytes": 4174760,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "Color_bc9d3ace-b8c0-4df3-8f8c-47fbb6c47770"
+   },
+   {
+    "i": 1,
+    "mime": "image/jpeg",
+    "bytes": 2229590,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "ORM_bc9d3ace-b8c0-4df3-8f8c-47fbb6c47770"
+   },
+   {
+    "i": 2,
+    "mime": "image/png",
+    "bytes": 2688828,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "NormalGL_bc9d3ace-b8c0-4df3-8f8c-47fbb6c47770"
+   }
+  ],
+  "slots": {
+   "0": {
+    "base": 0,
+    "mr": 1,
+    "normal": 2
+   }
+  },
+  "nodes": [
+   {
+    "name": "tripo_node_bc9d3ace-b8c0-4df3-8f8c-47fbb6c47770",
+    "mesh": 0
+   }
+  ],
+  "materials_raw": [
+   {
+    "name": "tripo_material_bc9d3ace-b8c0-4df3-8f8c-47fbb6c47770",
+    "pbrMetallicRoughness": {
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "baseColorTexture": {
+      "index": 0
+     },
+     "metallicFactor": 1.0,
+     "roughnessFactor": 1.0,
+     "metallicRoughnessTexture": {
+      "index": 1
+     }
+    },
+    "normalTexture": {
+     "index": 2,
+     "scale": 1.0
+    },
+    "doubleSided": true
+   }
+  ]
+ },
+ "SUPPORT_01": {
+  "raw": "SUPPORT_01",
+  "after": "SUPPORT_01",
+  "role": "サポート",
+  "sha256": "91a2ac5897a1d37487f0f3a8f34ef5e9b1e8637a0f7396979a2070333dce52ff",
+  "bytes": 10782364,
+  "nlink": 1,
+  "mtime": 1795016015.4112096,
+  "asset": {
+   "generator": "https://tripo3d.ai",
+   "version": "2.0"
+  },
+  "extensionsUsed": [],
+  "gear": {
+   "size": 10782364,
+   "tris": 14380,
+   "verts": 19940,
+   "ext": [
+    0.9767999053001404,
+    0.7086587250232697,
+    0.9097646176815033
+   ],
+   "bottom_y": -0.3553011119365692,
+   "sym_x": 0.30664395229982966,
+   "sym_z": 0.9742599742599742,
+   "long": "X",
+   "nose": "+X",
+   "end_ratio": 13.500002300486866,
+   "end_minus": [
+    0.7412187159061432,
+    0.304531741887331
+   ],
+   "end_plus": [
+    0.10151056945323944,
+    0.1647152602672577
+   ],
+   "skins": 0,
+   "anims": 0,
+   "meshes": 1,
+   "mats": 1
+  },
+  "kit": {
+   "size": 10782364,
+   "tris": 14380,
+   "verts": 19940,
+   "lo": [
+    -0.4874994456768036,
+    -0.3553011119365692,
+    -0.4547497630119324
+   ],
+   "hi": [
+    0.4893004596233368,
+    0.35335761308670044,
+    0.4550148546695709
+   ],
+   "ext": [
+    0.9767999053001404,
+    0.7086587250232697,
+    0.9097646176815033
+   ],
+   "origin": {
+    "dx": -0.0009005069732666016,
+    "dy": 0.3553011119365692,
+    "dz": -0.0001325458288192749
+   },
+   "axis_deg": -2.324611458655542,
+   "elong": 1.013790796725345,
+   "long_ax": "X",
+   "bottom_n": 12,
+   "bottom_x": 0.03830590844154358,
+   "bottom_z": 0.0,
+   "bottom_tilt": null,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_13eec03c-dc10-46f0-8c0f-f42f8cee92c0",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0
+  },
+  "images": [
+   {
+    "i": 0,
+    "mime": "image/jpeg",
+    "bytes": 4173657,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "Color_13eec03c-dc10-46f0-8c0f-f42f8cee92c0"
+   },
+   {
+    "i": 1,
+    "mime": "image/jpeg",
+    "bytes": 2612865,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "ORM_13eec03c-dc10-46f0-8c0f-f42f8cee92c0"
+   },
+   {
+    "i": 2,
+    "mime": "image/png",
+    "bytes": 3269549,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "NormalGL_13eec03c-dc10-46f0-8c0f-f42f8cee92c0"
+   }
+  ],
+  "slots": {
+   "0": {
+    "base": 0,
+    "mr": 1,
+    "normal": 2
+   }
+  },
+  "nodes": [
+   {
+    "name": "tripo_node_13eec03c-dc10-46f0-8c0f-f42f8cee92c0",
+    "mesh": 0
+   }
+  ],
+  "materials_raw": [
+   {
+    "name": "tripo_material_13eec03c-dc10-46f0-8c0f-f42f8cee92c0",
+    "pbrMetallicRoughness": {
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "baseColorTexture": {
+      "index": 0
+     },
+     "metallicFactor": 1.0,
+     "roughnessFactor": 1.0,
+     "metallicRoughnessTexture": {
+      "index": 1
+     }
+    },
+    "normalTexture": {
+     "index": 2,
+     "scale": 1.0
+    },
+    "doubleSided": true
+   }
+  ]
+ },
+ "DEFENDER_01": {
+  "raw": "DEFENDER_01",
+  "after": "JAMMER_01",
+  "role": "ジャマー（前のディフェンダー）",
+  "sha256": "b17f03cf191600041769656de30a3ca8dea3e8ef849362e57697513a8ceaa70d",
+  "bytes": 10488612,
+  "nlink": 5,
+  "mtime": 1793888426.5776002,
+  "asset": {
+   "generator": "https://tripo3d.ai",
+   "version": "2.0"
+  },
+  "extensionsUsed": [],
+  "gear": {
+   "size": 10488612,
+   "tris": 13215,
+   "verts": 19112,
+   "ext": [
+    0.9812701344490051,
+    0.23427585512399673,
+    0.9313424527645111
+   ],
+   "bottom_y": -0.11777511984109879,
+   "sym_x": 0.4970414201183432,
+   "sym_z": 0.984313725490196,
+   "long": "X",
+   "nose": "+X",
+   "end_ratio": 2.3512831112484047,
+   "end_minus": [
+    0.25155845284461975,
+    0.0806523822247982
+   ],
+   "end_plus": [
+    0.1248190887272358,
+    0.06913057714700699
+   ],
+   "skins": 0,
+   "anims": 0,
+   "meshes": 1,
+   "mats": 1
+  },
+  "kit": {
+   "size": 10488612,
+   "tris": 13215,
+   "verts": 19112,
+   "lo": [
+    -0.49083903431892395,
+    -0.11777511984109879,
+    -0.46531468629837036
+   ],
+   "hi": [
+    0.4904311001300812,
+    0.11650073528289795,
+    0.46602776646614075
+   ],
+   "ext": [
+    0.9812701344490051,
+    0.23427585512399673,
+    0.9313424527645111
+   ],
+   "origin": {
+    "dx": 0.00020396709442138672,
+    "dy": 0.11777511984109879,
+    "dz": -0.00035654008388519287
+   },
+   "axis_deg": -2.482996211174987,
+   "elong": 1.1036990511112525,
+   "long_ax": "X",
+   "bottom_n": 35,
+   "bottom_x": 0.0038405656814575195,
+   "bottom_z": 0.005760859232395887,
+   "bottom_tilt": 1.5391245219351661,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_5b59c91b-c28b-4386-8f85-03ab108c8923",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0
+  },
+  "images": [
+   {
+    "i": 0,
+    "mime": "image/jpeg",
+    "bytes": 3722459,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "Color_5b59c91b-c28b-4386-8f85-03ab108c8923"
+   },
+   {
+    "i": 1,
+    "mime": "image/jpeg",
+    "bytes": 2427607,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "ORM_5b59c91b-c28b-4386-8f85-03ab108c8923"
+   },
+   {
+    "i": 2,
+    "mime": "image/png",
+    "bytes": 3645738,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "NormalGL_5b59c91b-c28b-4386-8f85-03ab108c8923"
+   }
+  ],
+  "slots": {
+   "0": {
+    "base": 0,
+    "mr": 1,
+    "normal": 2
+   }
+  },
+  "nodes": [
+   {
+    "name": "tripo_node_5b59c91b-c28b-4386-8f85-03ab108c8923",
+    "mesh": 0
+   }
+  ],
+  "materials_raw": [
+   {
+    "name": "tripo_material_5b59c91b-c28b-4386-8f85-03ab108c8923",
+    "pbrMetallicRoughness": {
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "baseColorTexture": {
+      "index": 0
+     },
+     "metallicFactor": 1.0,
+     "roughnessFactor": 1.0,
+     "metallicRoughnessTexture": {
+      "index": 1
+     }
+    },
+    "normalTexture": {
+     "index": 2,
+     "scale": 1.0
+    },
+    "doubleSided": true
+   }
+  ]
+ },
+ "ASSAULT_01": {
+  "raw": "ASSAULT_01",
+  "after": "ASSAULT_01",
+  "role": "アサルト（比べる）",
+  "sha256": "ffb715494a94d2bd96cedbc8fc91b6a414e88264bf78e8c2b584cdc0a0affeaf",
+  "bytes": 10745852,
+  "nlink": 5,
+  "mtime": 1793888314.7717116,
+  "asset": {
+   "generator": "https://tripo3d.ai",
+   "version": "2.0"
+  },
+  "extensionsUsed": [],
+  "gear": {
+   "size": 10745852,
+   "tris": 14305,
+   "verts": 18621,
+   "ext": [
+    0.6249287128448486,
+    0.26343150436878204,
+    0.9825802445411682
+   ],
+   "bottom_y": -0.1314176321029663,
+   "sym_x": 0.5935919055649241,
+   "sym_z": 0.47425897035881437,
+   "long": "Z",
+   "nose": "+Z",
+   "end_ratio": 30.470594990957917,
+   "end_minus": [
+    0.49802008271217346,
+    0.21536007523536682
+   ],
+   "end_plus": [
+    0.05384001322090626,
+    0.0653771460056305
+   ],
+   "skins": 0,
+   "anims": 0,
+   "meshes": 1,
+   "mats": 1
+  },
+  "kit": {
+   "size": 10745852,
+   "tris": 14305,
+   "verts": 18621,
+   "lo": [
+    -0.31414955854415894,
+    -0.1314176321029663,
+    -0.4918694794178009
+   ],
+   "hi": [
+    0.3107791543006897,
+    0.13201387226581573,
+    0.4907107651233673
+   ],
+   "ext": [
+    0.6249287128448486,
+    0.26343150436878204,
+    0.9825802445411682
+   ],
+   "origin": {
+    "dx": 0.0016852021217346191,
+    "dy": 0.1314176321029663,
+    "dz": 0.0005793571472167969
+   },
+   "axis_deg": -84.58614611634279,
+   "elong": 1.4384698575500927,
+   "long_ax": "Z",
+   "bottom_n": 6,
+   "bottom_x": 0.0,
+   "bottom_z": 0.0,
+   "bottom_tilt": null,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_cf80091e-cac4-4685-b392-32100f3b26b2",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0
+  },
+  "images": [
+   {
+    "i": 0,
+    "mime": "image/jpeg",
+    "bytes": 3741085,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "Color_cf80091e-cac4-4685-b392-32100f3b26b2"
+   },
+   {
+    "i": 1,
+    "mime": "image/jpeg",
+    "bytes": 1792237,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "ORM_cf80091e-cac4-4685-b392-32100f3b26b2"
+   },
+   {
+    "i": 2,
+    "mime": "image/png",
+    "bytes": 4528894,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "NormalGL_cf80091e-cac4-4685-b392-32100f3b26b2"
+   }
+  ],
+  "slots": {
+   "0": {
+    "base": 0,
+    "mr": 1,
+    "normal": 2
+   }
+  },
+  "nodes": [
+   {
+    "name": "tripo_node_cf80091e-cac4-4685-b392-32100f3b26b2",
+    "mesh": 0
+   }
+  ],
+  "materials_raw": [
+   {
+    "name": "tripo_material_cf80091e-cac4-4685-b392-32100f3b26b2",
+    "pbrMetallicRoughness": {
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "baseColorTexture": {
+      "index": 0
+     },
+     "metallicFactor": 1.0,
+     "roughnessFactor": 1.0,
+     "metallicRoughnessTexture": {
+      "index": 1
+     }
+    },
+    "normalTexture": {
+     "index": 2,
+     "scale": 1.0
+    },
+    "doubleSided": true
+   }
+  ]
+ },
+ "OPERATOR_01": {
+  "raw": "OPERATOR_01",
+  "after": "OPERATOR_01",
+  "role": "オペレーター（比べる）",
+  "sha256": "5fc6498731b228dad42f67d023b0d45d44b0c885d2fe8663aeb0ebdd5aee4161",
+  "bytes": 11602120,
+  "nlink": 4,
+  "mtime": 1794925787.7705672,
+  "asset": {
+   "generator": "https://tripo3d.ai",
+   "version": "2.0"
+  },
+  "extensionsUsed": [],
+  "gear": {
+   "size": 11602120,
+   "tris": 14145,
+   "verts": 19920,
+   "ext": [
+    0.7893292605876923,
+    0.38983988761901855,
+    0.9861791133880615
+   ],
+   "bottom_y": -0.19533298909664154,
+   "sym_x": 0.32061068702290074,
+   "sym_z": 0.9923224568138196,
+   "long": "X",
+   "nose": "-X",
+   "end_ratio": 16.607921708275548,
+   "end_minus": [
+    0.05982692167162895,
+    0.025088727474212646
+   ],
+   "end_plus": [
+    0.13316312432289124,
+    0.1872003274038434
+   ],
+   "skins": 0,
+   "anims": 0,
+   "meshes": 1,
+   "mats": 1
+  },
+  "kit": {
+   "size": 11602120,
+   "tris": 14145,
+   "verts": 19920,
+   "lo": [
+    -0.3961580991744995,
+    -0.19533298909664154,
+    -0.49288350343704224
+   ],
+   "hi": [
+    0.39317116141319275,
+    0.19450689852237701,
+    0.4932956099510193
+   ],
+   "ext": [
+    0.7893292605876923,
+    0.38983988761901855,
+    0.9861791133880615
+   ],
+   "origin": {
+    "dx": 0.0014934688806533813,
+    "dy": 0.19533298909664154,
+    "dz": -0.0002060532569885254
+   },
+   "axis_deg": 89.39785947002373,
+   "elong": 1.3267215619081834,
+   "long_ax": "Z",
+   "bottom_n": 19,
+   "bottom_x": 0.001929938793182373,
+   "bottom_z": 0.005789679009467363,
+   "bottom_tilt": 56.53776269706048,
+   "cue": {},
+   "mats": [
+    {
+     "name": "tripo_material_7e003a9a-07ac-4fe4-856f-195228ce73ea",
+     "base": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "metal": 1.0,
+     "rough": 1.0,
+     "emis": null,
+     "tex": [
+      "baseColorTexture",
+      "metallicRoughnessTexture",
+      "normalTexture"
+     ],
+     "alpha": "OPAQUE",
+     "double": true
+    }
+   ],
+   "meshes": 1,
+   "node0": {},
+   "skins": 0,
+   "anims": 0
+  },
+  "images": [
+   {
+    "i": 0,
+    "mime": "image/jpeg",
+    "bytes": 3941417,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "Color_7e003a9a-07ac-4fe4-856f-195228ce73ea"
+   },
+   {
+    "i": 1,
+    "mime": "image/jpeg",
+    "bytes": 3091517,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "ORM_7e003a9a-07ac-4fe4-856f-195228ce73ea"
+   },
+   {
+    "i": 2,
+    "mime": "image/png",
+    "bytes": 3844938,
+    "wh": [
+     4096,
+     4096
+    ],
+    "mode": "RGB",
+    "name": "NormalGL_7e003a9a-07ac-4fe4-856f-195228ce73ea"
+   }
+  ],
+  "slots": {
+   "0": {
+    "base": 0,
+    "mr": 1,
+    "normal": 2
+   }
+  },
+  "nodes": [
+   {
+    "name": "tripo_node_7e003a9a-07ac-4fe4-856f-195228ce73ea",
+    "mesh": 0
+   }
+  ],
+  "materials_raw": [
+   {
+    "name": "tripo_material_7e003a9a-07ac-4fe4-856f-195228ce73ea",
+    "pbrMetallicRoughness": {
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "baseColorTexture": {
+      "index": 0
+     },
+     "metallicFactor": 1.0,
+     "roughnessFactor": 1.0,
+     "metallicRoughnessTexture": {
+      "index": 1
+     }
+    },
+    "normalTexture": {
+     "index": 2,
+     "scale": 1.0
+    },
+    "doubleSided": true
+   }
+  ]
+ }
+}

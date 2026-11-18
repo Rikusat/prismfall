@@ -1,0 +1,47 @@
+影の写し: tools 3 本・原本のコピー 5 機・conform 済みのコピー 3・UE の Content の模型 20 ファイル + gen.txt → <影3>
+   ASSAULT_01.glb 10745852 B・リンク 1
+   DEFENDER_01.glb 10488612 B・リンク 1
+   DEFENDER_NEW.glb 9940884 B・リンク 1
+   OPERATOR_01.glb 11602120 B・リンク 1
+   SUPPORT_01.glb 10782364 B・リンク 1
+### --check
+[C4H8-GEAR] 木 = C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3（影） ｜ UE = C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3\UE（影）
+[C4H8-GEAR] 原本の状態 = 前 ｜ DEFENDER_01=b17f03cf DEFENDER_NEW=f41ca943 JAMMER_01=（無い） SUPPORT_01=91a2ac58
+[C4H8-GEAR] ③ conform の控え: C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3\assets\ai_processed\CC_DEFENDER_01_ai.glb（前の機体の conform・sha d10002698a5e89b8…）を C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3\UE\Saved\cc_gear_before8\ai_processed\CC_DEFENDER_01_ai.glb へ写す（書かない = --check）
+[C4H8-GEAR] ③ UE の Content XGear/AI/CC_DEFENDER_01 = 5b59c91b = 前の DEFENDER（= JAMMER_01）
+[C4H8-GEAR] ③ UE: Content/XGear\AI\CC_DEFENDER_01 → C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3\UE\Saved\cc_gear_before8\Content\XGear\AI\CC_DEFENDER_01（Content の外へ退避）（動かさない = --check）
+[C4H8-GEAR] ③ UE: Content/XGear\Materials\MI_GearCore4_CC_DEFENDER_01_ai.uasset → C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3\UE\Saved\cc_gear_before8\Content\XGear\Materials\MI_GearCore4_CC_DEFENDER_01_ai.uasset（Content の外へ退避）（動かさない = --check）
+[C4H8-GEAR]    UE の Content XGear/AI/CC_JAMMER_01 = （無い）（無ければ次の content の 02 が新しく取り込む）
+[C4H8-GEAR]    UE の Content XGear/AI/CC_SUPPORT_01 = （無い）（無ければ次の content の 02 が新しく取り込む）
+[C4H8-GEAR] ① 原本: DEFENDER_01.glb（リンク 1）→ JAMMER_01.glb （名前を変えない = --check）
+[C4H8-GEAR] ① 原本: DEFENDER_NEW.glb（リンク 1）→ DEFENDER_01.glb （名前を変えない = --check）
+[C4H8-GEAR] ② tools/cc_gear_intake.py: 置き換え 4 か所 ｜ sha256（改行をそろえて）415d4eecf8eb… → b0153af22cf9…（書かない = --check）
+[C4H8-GEAR] --check: 何も書いていない
+rc=0
+### 当てる
+[C4H8-GEAR] 木 = C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3（影） ｜ UE = C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3\UE（影）
+[C4H8-GEAR] 原本の状態 = 前 ｜ DEFENDER_01=b17f03cf DEFENDER_NEW=f41ca943 JAMMER_01=（無い） SUPPORT_01=91a2ac58
+[C4H8-GEAR] ③ conform の控え: C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3\assets\ai_processed\CC_DEFENDER_01_ai.glb（前の機体の conform・sha d10002698a5e89b8…）を C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3\UE\Saved\cc_gear_before8\ai_processed\CC_DEFENDER_01_ai.glb へ写す
+[C4H8-GEAR] ③ UE の Content XGear/AI/CC_DEFENDER_01 = 5b59c91b = 前の DEFENDER（= JAMMER_01）
+[C4H8-GEAR] ③ UE: Content/XGear\AI\CC_DEFENDER_01 → C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3\UE\Saved\cc_gear_before8\Content\XGear\AI\CC_DEFENDER_01（Content の外へ退避）
+[C4H8-GEAR] ③ UE: Content/XGear\Materials\MI_GearCore4_CC_DEFENDER_01_ai.uasset → C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3\UE\Saved\cc_gear_before8\Content\XGear\Materials\MI_GearCore4_CC_DEFENDER_01_ai.uasset（Content の外へ退避）
+[C4H8-GEAR]    UE の Content XGear/AI/CC_JAMMER_01 = （無い）（無ければ次の content の 02 が新しく取り込む）
+[C4H8-GEAR]    UE の Content XGear/AI/CC_SUPPORT_01 = （無い）（無ければ次の content の 02 が新しく取り込む）
+[C4H8-GEAR] ① 原本: DEFENDER_01.glb（リンク 1）→ JAMMER_01.glb 
+[C4H8-GEAR] ① 原本: DEFENDER_NEW.glb（リンク 1）→ DEFENDER_01.glb 
+[C4H8-GEAR] ② tools/cc_gear_intake.py: 置き換え 4 か所 ｜ sha256（改行をそろえて）415d4eecf8eb… → b0153af22cf9…
+[C4H8-GEAR] ① DEFENDER_01.glb → JAMMER_01.glb ｜ sha b17f03cf19160004…（依頼の証人と一致）・リンク 1 → 1 ✅
+[C4H8-GEAR] ① DEFENDER_NEW.glb → DEFENDER_01.glb ｜ sha f41ca943c4d68a95…（依頼の証人と一致）・リンク 1 → 1 ✅
+[C4H8-GEAR] 当てた後の原本 = 当て済み ✅ ｜ DEFENDER_01=f41ca943 DEFENDER_NEW=（無い） JAMMER_01=b17f03cf SUPPORT_01=91a2ac58
+[C4H8-GEAR] 次（実装役）: py -3 tools/cc_gear_intake.py → py -3 tools/asset_ledger.py --update → ready --field cc（content）→ apply_gears8.py --verify-ue。戻す = --revert
+rc=0
+### --check（当て済み）
+[C4H8-GEAR] 木 = C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3（影） ｜ UE = C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3\UE（影）
+[C4H8-GEAR] 原本の状態 = 当て済み ｜ DEFENDER_01=f41ca943 DEFENDER_NEW=（無い） JAMMER_01=b17f03cf SUPPORT_01=91a2ac58
+[C4H8-GEAR] ② tools/cc_gear_intake.py: もう当たっている（4 か所とも後の形）
+[C4H8-GEAR] ③ conform の控え: もう在る（d10002698a5e89b8… = C:\Users\佐藤　陸\AppData\Local\Temp\claude\dc90ace8c32ba409\cebf44ba-f6a7-4338-8ab7-488360037569\scratchpad\c4h8\shadow3\UE\Saved\cc_gear_before8\ai_processed\CC_DEFENDER_01_ai.glb）
+[C4H8-GEAR] ③ UE の Content XGear/AI/CC_DEFENDER_01 = （無い）
+[C4H8-GEAR]    UE の Content XGear/AI/CC_JAMMER_01 = （無い）（無ければ次の content の 02 が新しく取り込む）
+[C4H8-GEAR]    UE の Content XGear/AI/CC_SUPPORT_01 = （無い）（無ければ次の content の 02 が新しく取り込む）
+[C4H8-GEAR] --check: 何も書いていない
+rc=0

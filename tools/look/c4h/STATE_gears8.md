@@ -1,0 +1,46 @@
+# STATE_gears8 — C-4H 段 8 資産の役（機体 3 体の受け入れの下ごしらえ・UE を使わない）
+
+- 2026-11-19 00:58:08 着手。依頼書 brief_gears_c4h8.md を読んだ。gears/ = ASSAULT_01・DEFENDER_01（5 リンク）・DEFENDER_NEW（1）・OPERATOR_01（4）・SUPPORT_01（1）。
+- 01:06:48 1. 測り: measure8.py（cc_gear_intake.measure・cc_kit_intake.measure を読むだけ・-B で pyc を書かない）を回す。
+- 01:07:12 2. 下見の描画（numpy のラスタライザ・Blender なし・300px × 9 × 2 体）始め
+- 01:07:35 下見の描画 終わり（scratch c4h8/views/*_raw9.png）
+- 01:07:56 下見の描画 2（両端の対・460px × 3 × 2 体）始め
+- 01:08:05 下見の描画 2 終わり
+- 01:09:05 下見の描画 3（軸に沿った 6 方向・400px × 6 × 2 体）始め
+- 01:09:17 下見の描画 3 終わり
+- 01:11:43 2. 前の向きの目印の測り front8.py（描画 360px の端 2 枚 + 300px × 8 方向・numpy）始め
+- 01:11:57 front8.py 終わり
+- 01:13:30 front8.py 2 回目（中心線の塊・いちばん低くなる傾き を足した）始め
+- 01:13:47 front8.py 2 回目 終わり → gears8/front8_raw.txt
+- 01:15:23 3. 影の写しを作る（mk_shadow8.py・原本はコピー = ハードリンクにしない）
+- 01:22:20 前の向きの測り（gears8/front8_raw.txt）: 新 DEFENDER = +X（中心線の結晶の塊 +側 15.1% / −側 3.4%・形の推定は −X 比 1.76 = 逆）・SUPPORT = +X（刃の先 +X 側 87%・形の推定も +X 比 13.5）・🔴 SUPPORT は機首下げ約 33°（主軸 −32.9°・+34° 起こすと箱の高さ 65%）。ride の DEF 行 = ASSAULT の既定倍率（run_ride_size.sh final = CCRole 0・CCAssaultHullK -1）= ディフェンダーの実測は無い。
+- 01:24:02 5. 当て物 apply_gears8.py を影で試す（--check → 当てる → --check）
+- 01:24:25 3. 影の写しで cc_gear_intake（当て物を当てた表）を回す
+- 01:24:48 影の受け入れ: ASSAULT・OPERATOR の出力 = 本物とバイト一致・🔴 CC_JAMMER_01 の出力 = 本物の CC_DEFENDER_01_ai.glb（d10002698a5e…）とバイト一致 = ジャマーの向きは前のまま・新 DEFENDER 98a02b9f…・SUPPORT 81fb5712…（gears8/gear_intake_shadow8.log・_sha.txt）
+- 01:24:55 出力（影）を front8.py で測り直す（長手 Z）始め
+- 01:25:10 終わり → gears8/front8_out.txt
+- 01:25:22 陰性対照（表なしの intake --measure）→ gears8/neg_notable8.txt
+- 01:26:06 当て物の一巡り（content の模型 → --verify-ue ✅ / 陰性対照 🔴 → --revert → 照らし → もう一度当てる）
+- 01:26:21 一巡り ✅（gears8/apply_shadow_cycle8.txt）・当て直した後の受け入れの出力 = 1 回目とバイト一致
+- 01:27:13 4 方向の枚の描画（numpy・250px × 5 行 × 5 列）始め
+- 01:27:41 4 方向の枚 終わり → assets/preview/CC/C4H8_gears_views.jpg
+- 01:28:14 4 方向の枚の描き直し（尺度を詰める・札の配置）始め
+- 01:28:56 描き直し 終わり
+- 01:30:55 4. 大きさの見込み ride8.py（透視の影絵 1600×900・numpy・二分で K）始め
+- 01:32:07 ride8.py 終わり → gears8/ride8.txt
+- 01:37:52 🔴 ride8.py の 2 回目は走っていなかった（私の命令に紛れた cat が標準入力を待って止まった = 裏へ回され、TaskStop で止めた・UE と実装役の py には触れていない）。直しを Write の py で当て直す
+- 01:38:01 ride8.py 2 回目（面積をそろえる K・段 5 の規則の K・半幅の上限の K）始め
+- 01:41:10 ride8.py 2 回目 終わり → gears8/ride8.txt
+- 01:41:56 6. 発光の色の見込み emis_color8.py（600,000 点 × 5 体・numpy）始め
+- 01:41:59 emis_color8.py 終わり → gears8/emis_color8.txt
+- 01:44:24 当て物を直した: conform の控え（10 MB の glb）を tools/look/c4h/gears_before8/（.gitignore の外 = git add で入る）でなく <UE>/Saved/cc_gear_before8/ai_processed/ へ。戻すときは先を消してから写す。新しい影（shadow2）で一巡りをやり直す
+- 01:44:41 shadow2 で一巡り（作る → --check → 当てる → intake → 一巡り → intake）始め
+- 01:44:46 shadow2 一巡り 終わり
+- 01:45:16 shadow2 の一巡りは試しの台本の片付け（rmtree が影の長い道 260 字超で落ちた）で ④ の前に止まった = 当て物でなく台本の穴（名前を変えて脇へ に直した）。止まった後の『当てる前の状態で intake』のログを危険の証拠として残した（gears8/hazard_intake_before_apply8.log = CC_DEFENDER_NEW が +90° = 逆で出来る）。shadow3 でやり直す
+- 01:45:28 shadow3 で一巡り（作る → --check → 当てる → intake → 一巡り → intake）始め
+- 01:45:36 shadow3 一巡り 終わり
+- 01:45:47 本物の木で --check（書かない）→ gears8/apply_check_real8.txt
+- 01:46:55 shadow3 一巡り ✅（gears8/apply_shadow3_try.txt・apply_shadow3_cycle.txt・受け入れの出力 = 1 回目とバイト一致）・UE の動作の検査の陽性対照（gears8/ue_running_probe8.txt）。発光（gears8/emis_color8.txt）: 対照 3 機が前の版の数を再現（Δ 0.0〜0.4°）・新 DEFENDER 円の平均 206.1°（発光の 77% が青 ±20°）・SUPPORT 90.1°（2 型の模擬で赤の灯と ΔE76 5）。報告を書く
+- 01:51:21 報告 gears_report8.md を書いた（§0 結論・§1 測り・§2 向き・§3 影・§4 大きさ・§5 発光・§6 付け替えの一覧・§7 当て物・§8 手順・§9 [F]・§10 未測定・§11 置き場）
+- 01:54:55 助言で直した: 色覚の ΔE を A（色度だけ）/ B（明るさを残す）の 2 つ並べた（gears8/de_cvd8.*）・本物が変わっていない証人（gears8/witness_real8.txt）・本物への --check を最後の版で回し直した・較正の範囲（外挿）と当て物の未試験の道を報告へ
+- 01:55:09 完了。返す物 = gears_report8.md・apply_gears8.py・gears8/・assets/preview/CC/C4H8_gears_views.jpg。本物の木・UE・C++・docs・data・git は触っていない（gears8/witness_real8.txt）。

@@ -1,0 +1,3 @@
+陽性対照（python で探す）: ['python.exe']
+陽性対照（py.exe で探す）: ['py.exe']
+本番（unrealeditor）: []

@@ -1,0 +1,63 @@
+=== 機体 5 体（原本 = assets/ai_models/core_conquest/gears・読むだけ）===
+
+DEFENDER_NEW.glb（→ DEFENDER_01.glb・新しいディフェンダー）
+   sha256 f41ca943c4d68a9593de335ec6ddc438382c50177dc44d3c243ad9a15ce755da ｜ 9940884 B（9.94 MB）・ハードリンク 1 ｜ 生成元 asset = {"generator": "https://tripo3d.ai", "version": "2.0"} ｜ extensionsUsed []
+   三角形 15011・頂点 23616・メッシュ 1・材 1・画像 3・スキン 0・アニメ 0・ノード 1
+   外形（glTF の軸ごと）X 0.8755・Y(高) 0.5291・Z 0.9794 ｜ 最長 0.9794 ｜ X/Y 1.655・Z/Y 1.851・X/Z 0.894
+   cc_gear_intake の推定: 鏡映の一致率 面X=0 0.575・面Z=0 0.968 → 長手 X ｜ 端 15%: −側 幅 0.841 × 高 0.239 ｜ +側 幅 0.899 × 高 0.393 → 機首 -X（両端の断面の比 1.76 倍 = 🔴 差が小さい）→ 回転 Y +90°
+   原点（底の中心から）X -0.0005・Y +0.2668・Z -0.0001 ｜ 底 Y -0.2668 ｜ 底 2% の点 20・X 0.002 × Z 0.004・傾き 45.00°
+   材 tripo_material_bc9d3ace-b8c0-4df3-8f8c-47fbb6c47770 ｜ 基本色の係数 [1, 1, 1, 1]・金属 1.0・粗さ 1.0・発光の係数 None ｜ 画像 baseColorTexture+metallicRoughnessTexture+normalTexture ｜ OPAQUE・両面 True
+   画像 0 image/jpeg 4174760 B (4096, 4096) RGB Color_bc9d3ace-b8c0-4df3-8f8c-47fbb6c47770
+   画像 1 image/jpeg 2229590 B (4096, 4096) RGB ORM_bc9d3ace-b8c0-4df3-8f8c-47fbb6c47770
+   画像 2 image/png 2688828 B (4096, 4096) RGB NormalGL_bc9d3ace-b8c0-4df3-8f8c-47fbb6c47770
+   画像の割り当て {"0": {"base": 0, "mr": 1, "normal": 2}} ｜ ノード [{"name": "tripo_node_bc9d3ace-b8c0-4df3-8f8c-47fbb6c47770", "mesh": 0}]
+
+SUPPORT_01.glb（→ SUPPORT_01.glb・サポート）
+   sha256 91a2ac5897a1d37487f0f3a8f34ef5e9b1e8637a0f7396979a2070333dce52ff ｜ 10782364 B（10.78 MB）・ハードリンク 1 ｜ 生成元 asset = {"generator": "https://tripo3d.ai", "version": "2.0"} ｜ extensionsUsed []
+   三角形 14380・頂点 19940・メッシュ 1・材 1・画像 3・スキン 0・アニメ 0・ノード 1
+   外形（glTF の軸ごと）X 0.9768・Y(高) 0.7087・Z 0.9098 ｜ 最長 0.9768 ｜ X/Y 1.378・Z/Y 1.284・X/Z 1.074
+   cc_gear_intake の推定: 鏡映の一致率 面X=0 0.307・面Z=0 0.974 → 長手 X ｜ 端 15%: −側 幅 0.741 × 高 0.305 ｜ +側 幅 0.102 × 高 0.165 → 機首 +X（両端の断面の比 13.50 倍）→ 回転 Y -90°
+   原点（底の中心から）X -0.0009・Y +0.3553・Z -0.0001 ｜ 底 Y -0.3553 ｜ 底 2% の点 12・X 0.038 × Z 0.000・傾き -
+   材 tripo_material_13eec03c-dc10-46f0-8c0f-f42f8cee92c0 ｜ 基本色の係数 [1, 1, 1, 1]・金属 1.0・粗さ 1.0・発光の係数 None ｜ 画像 baseColorTexture+metallicRoughnessTexture+normalTexture ｜ OPAQUE・両面 True
+   画像 0 image/jpeg 4173657 B (4096, 4096) RGB Color_13eec03c-dc10-46f0-8c0f-f42f8cee92c0
+   画像 1 image/jpeg 2612865 B (4096, 4096) RGB ORM_13eec03c-dc10-46f0-8c0f-f42f8cee92c0
+   画像 2 image/png 3269549 B (4096, 4096) RGB NormalGL_13eec03c-dc10-46f0-8c0f-f42f8cee92c0
+   画像の割り当て {"0": {"base": 0, "mr": 1, "normal": 2}} ｜ ノード [{"name": "tripo_node_13eec03c-dc10-46f0-8c0f-f42f8cee92c0", "mesh": 0}]
+
+DEFENDER_01.glb（→ JAMMER_01.glb・ジャマー（前のディフェンダー））
+   sha256 b17f03cf191600041769656de30a3ca8dea3e8ef849362e57697513a8ceaa70d ｜ 10488612 B（10.49 MB）・ハードリンク 5 ｜ 生成元 asset = {"generator": "https://tripo3d.ai", "version": "2.0"} ｜ extensionsUsed []
+   三角形 13215・頂点 19112・メッシュ 1・材 1・画像 3・スキン 0・アニメ 0・ノード 1
+   外形（glTF の軸ごと）X 0.9813・Y(高) 0.2343・Z 0.9313 ｜ 最長 0.9813 ｜ X/Y 4.189・Z/Y 3.975・X/Z 1.054
+   cc_gear_intake の推定: 鏡映の一致率 面X=0 0.497・面Z=0 0.984 → 長手 X ｜ 端 15%: −側 幅 0.252 × 高 0.081 ｜ +側 幅 0.125 × 高 0.069 → 機首 +X（両端の断面の比 2.35 倍 = 🔴 差が小さい）→ 回転 Y -90°
+   原点（底の中心から）X +0.0002・Y +0.1178・Z -0.0004 ｜ 底 Y -0.1178 ｜ 底 2% の点 35・X 0.004 × Z 0.006・傾き 1.54°
+   材 tripo_material_5b59c91b-c28b-4386-8f85-03ab108c8923 ｜ 基本色の係数 [1, 1, 1, 1]・金属 1.0・粗さ 1.0・発光の係数 None ｜ 画像 baseColorTexture+metallicRoughnessTexture+normalTexture ｜ OPAQUE・両面 True
+   画像 0 image/jpeg 3722459 B (4096, 4096) RGB Color_5b59c91b-c28b-4386-8f85-03ab108c8923
+   画像 1 image/jpeg 2427607 B (4096, 4096) RGB ORM_5b59c91b-c28b-4386-8f85-03ab108c8923
+   画像 2 image/png 3645738 B (4096, 4096) RGB NormalGL_5b59c91b-c28b-4386-8f85-03ab108c8923
+   画像の割り当て {"0": {"base": 0, "mr": 1, "normal": 2}} ｜ ノード [{"name": "tripo_node_5b59c91b-c28b-4386-8f85-03ab108c8923", "mesh": 0}]
+
+ASSAULT_01.glb（→ ASSAULT_01.glb・アサルト（比べる））
+   sha256 ffb715494a94d2bd96cedbc8fc91b6a414e88264bf78e8c2b584cdc0a0affeaf ｜ 10745852 B（10.75 MB）・ハードリンク 5 ｜ 生成元 asset = {"generator": "https://tripo3d.ai", "version": "2.0"} ｜ extensionsUsed []
+   三角形 14305・頂点 18621・メッシュ 1・材 1・画像 3・スキン 0・アニメ 0・ノード 1
+   外形（glTF の軸ごと）X 0.6249・Y(高) 0.2634・Z 0.9826 ｜ 最長 0.9826 ｜ X/Y 2.372・Z/Y 3.730・X/Z 0.636
+   cc_gear_intake の推定: 鏡映の一致率 面X=0 0.594・面Z=0 0.474 → 長手 Z ｜ 端 15%: −側 幅 0.498 × 高 0.215 ｜ +側 幅 0.054 × 高 0.065 → 機首 +Z（両端の断面の比 30.47 倍）→ 回転 Y +0°
+   原点（底の中心から）X +0.0017・Y +0.1314・Z +0.0006 ｜ 底 Y -0.1314 ｜ 底 2% の点 6・X 0.000 × Z 0.000・傾き -
+   材 tripo_material_cf80091e-cac4-4685-b392-32100f3b26b2 ｜ 基本色の係数 [1, 1, 1, 1]・金属 1.0・粗さ 1.0・発光の係数 None ｜ 画像 baseColorTexture+metallicRoughnessTexture+normalTexture ｜ OPAQUE・両面 True
+   画像 0 image/jpeg 3741085 B (4096, 4096) RGB Color_cf80091e-cac4-4685-b392-32100f3b26b2
+   画像 1 image/jpeg 1792237 B (4096, 4096) RGB ORM_cf80091e-cac4-4685-b392-32100f3b26b2
+   画像 2 image/png 4528894 B (4096, 4096) RGB NormalGL_cf80091e-cac4-4685-b392-32100f3b26b2
+   画像の割り当て {"0": {"base": 0, "mr": 1, "normal": 2}} ｜ ノード [{"name": "tripo_node_cf80091e-cac4-4685-b392-32100f3b26b2", "mesh": 0}]
+
+OPERATOR_01.glb（→ OPERATOR_01.glb・オペレーター（比べる））
+   sha256 5fc6498731b228dad42f67d023b0d45d44b0c885d2fe8663aeb0ebdd5aee4161 ｜ 11602120 B（11.60 MB）・ハードリンク 4 ｜ 生成元 asset = {"generator": "https://tripo3d.ai", "version": "2.0"} ｜ extensionsUsed []
+   三角形 14145・頂点 19920・メッシュ 1・材 1・画像 3・スキン 0・アニメ 0・ノード 1
+   外形（glTF の軸ごと）X 0.7893・Y(高) 0.3898・Z 0.9862 ｜ 最長 0.9862 ｜ X/Y 2.025・Z/Y 2.530・X/Z 0.800
+   cc_gear_intake の推定: 鏡映の一致率 面X=0 0.321・面Z=0 0.992 → 長手 X ｜ 端 15%: −側 幅 0.060 × 高 0.025 ｜ +側 幅 0.133 × 高 0.187 → 機首 -X（両端の断面の比 16.61 倍）→ 回転 Y +90°
+   原点（底の中心から）X +0.0015・Y +0.1953・Z -0.0002 ｜ 底 Y -0.1953 ｜ 底 2% の点 19・X 0.002 × Z 0.006・傾き 56.54°
+   材 tripo_material_7e003a9a-07ac-4fe4-856f-195228ce73ea ｜ 基本色の係数 [1, 1, 1, 1]・金属 1.0・粗さ 1.0・発光の係数 None ｜ 画像 baseColorTexture+metallicRoughnessTexture+normalTexture ｜ OPAQUE・両面 True
+   画像 0 image/jpeg 3941417 B (4096, 4096) RGB Color_7e003a9a-07ac-4fe4-856f-195228ce73ea
+   画像 1 image/jpeg 3091517 B (4096, 4096) RGB ORM_7e003a9a-07ac-4fe4-856f-195228ce73ea
+   画像 2 image/png 3844938 B (4096, 4096) RGB NormalGL_7e003a9a-07ac-4fe4-856f-195228ce73ea
+   画像の割り当て {"0": {"base": 0, "mr": 1, "normal": 2}} ｜ ノード [{"name": "tripo_node_7e003a9a-07ac-4fe4-856f-195228ce73ea", "mesh": 0}]
+
+書いた: C:\Users\佐藤　陸\prismfall\prismfall\tools\look\c4h\gears8\measure8.json
