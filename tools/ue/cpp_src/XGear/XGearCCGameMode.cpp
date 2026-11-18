@@ -73,9 +73,13 @@ static FAutoConsoleVariableRef CVarXGearCCOmega0(TEXT("xgear.CCOmega0"), GXGearC
 static int32 GXGearCCIdleFwd = 1;
 static FAutoConsoleVariableRef CVarXGearCCIdleFwd(TEXT("xgear.CCIdleFwd"), GXGearCCIdleFwd,
 	TEXT("CC: アイドリング前進（1 = 既定 / 0 = 入力なしで惰行して止まる）"));
+// 🔴 C-4H 段 7（Ric 2026-11-17 docs/78 §5d-2）: CORE CONQUEST は 4 vs 4（計 8 機）= 1 チームの機体の数。5 = 前の 5v5（出撃点は 1 チーム 5 つのまま = 戻せる）
+static int32 GXGearCCTeamSize = 4;
+static FAutoConsoleVariableRef CVarXGearCCTeamSize(TEXT("xgear.CCTeamSize"), GXGearCCTeamSize,
+	TEXT("CC 1 チームの機体の数（C-4H 段 7・docs/78 §5d-2）: 4 = 既定 = 4 対 4（編成 = 各ロール 1 機 A・D・S・O）/ 5 = 前の 5 対 5（A2 D1 S1 O1）。出撃点の数まで。起動のときに読む"));
 static int32 GXGearCCDummies = 1;
 static FAutoConsoleVariableRef CVarXGearCCDummies(TEXT("xgear.CCDummies"), GXGearCCDummies,
-	TEXT("CC: 出撃点に残りの機体を置く（1 = 既定 = 10 機の仮配置 / 0 = 自機だけ）。bot は C-3"));
+	TEXT("CC: 出撃点に残りの機体を置く（1 = 既定 = 4 対 4 = 8 機の仮配置〔xgear.CCTeamSize〕/ 0 = 自機だけ）。bot は C-3"));
 static int32 GXGearCCColorRow = 0;
 static FAutoConsoleVariableRef CVarXGearCCColorRow(TEXT("xgear.CCColorRow"), GXGearCCColorRow,
 	TEXT("CC: チーム色の見本を出撃点の前に並べる（0 = 無し / 1 = 並べる / 2 = 並べて自機を止める = 撮影用）"));
@@ -107,7 +111,7 @@ static FAutoConsoleVariableRef CVarXGearCCSlopeFrom(TEXT("xgear.CCSlopeFrom"), G
 	TEXT("CC 坂の周回（段 10）: 載せ始める周回の番号（周回の道が機体の数より多い盤面で、残りの周回を別のランで走る・既定 0）"));
 static float GXGearCCSlopeSec = 180.f;
 static FAutoConsoleVariableRef CVarXGearCCSlopeSec(TEXT("xgear.CCSlopeSec"), GXGearCCSlopeSec,
-	TEXT("CC 坂の周回（xgear.CCRig 10）の長さ s（既定 180 = Ric の「bot 10 機 3 分」）"));
+	TEXT("CC 坂の周回（xgear.CCRig 10）の長さ s（既定 180 = Ric の「bot 10 機 3 分」= 2026-11-07・人数は 4 対 4 = 8 機へ訂正 = docs/78 §5d-2）"));
 
 // C-2R: 盤面の外の仮の形（17 が建てる・当たりなし）の群れ。ロールバックと同じランの中の A/B に使う
 static int32 GXGearCCScenery = -1;
@@ -795,12 +799,16 @@ void AXGearCCGameMode::RefreshLooks()
 
 void AXGearCCGameMode::SpawnDummies()
 {
-	// 10 機の仮配置: 出撃点の残りへ機体を置くだけ（動かない・bot は C-3）。編成は標準型 A2 D1 S1 O1（docs/78:61）
-	static const int32 Comp[] = { 0, 1, 0, 2, 3 };
+	// 仮配置: 出撃点の残りへ機体を置くだけ（動かない・bot は C-3）。🔴 C-4H 段 7: 4 対 4（docs/78 §5d-2）= 1 チーム xgear.CCTeamSize 機・編成 = 各ロール 1 機（A・D・S・O）/ 5 = 前の A2 D1 S1 O1（docs/78:61）
+	static const int32 Comp5[] = { 0, 1, 0, 2, 3 };
+	static const int32 Comp4[] = { 0, 1, 2, 3 };
+	const int32 TeamN = FMath::Clamp(GXGearCCTeamSize, 1, 5);
 	int32 IdxInTeam[2] = { 0, 0 };
+	int32 NSkip = 0;
 	for (const FXGearCCSpawn& S : Spawns)
 	{
 		const int32 i = IdxInTeam[S.Team]++;
+		if (i >= TeamN) { ++NSkip; continue; }   // 1 チームの数を超える出撃点 = 置かない（出撃点は残す）
 		if (S.Team == PlayerTeam && i == 0)
 		{
 			continue;   // 自機の出撃点
@@ -810,13 +818,14 @@ void AXGearCCGameMode::SpawnDummies()
 		                                                             ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if (!D) { continue; }
 		D->Team = S.Team;
-		D->RoleIdx = Comp[i % UE_ARRAY_COUNT(Comp)];
+		D->RoleIdx = (TeamN == 4) ? Comp4[i % UE_ARRAY_COUNT(Comp4)] : Comp5[i % UE_ARRAY_COUNT(Comp5)];
 		D->GearKey = GearKeyForRole(D->RoleIdx);
 		D->FinishSpawning(T);
 		D->ApplyTeamLook();
 		Dummies.Add(D);
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[CC] 仮配置 %d 機（出撃点 %d − 自機 1）= 動かない機体。bot は C-3"), Dummies.Num(), Spawns.Num());
+	UE_LOG(LogTemp, Warning, TEXT("[CC] 仮配置 %d 機（1 チーム %d 機 = %d 対 %d・自機を除く・使わない出撃点 %d / 出撃点 %d）= 動かない機体。編成 = %s。bot は C-3"),
+	       Dummies.Num(), TeamN, TeamN, TeamN, NSkip, Spawns.Num(), TeamN == 4 ? TEXT("各ロール 1 機（A・D・S・O）") : TEXT("A2 D1 S1 O1（前）"));
 }
 
 void AXGearCCGameMode::LogGearSum(const TCHAR* When)
@@ -841,10 +850,10 @@ void AXGearCCGameMode::LogBoot()
 	const FString* Sec = Params.Find(TEXT("session_sec"));
 	const FString* Tgt = Params.Find(TEXT("target_score"));
 	UE_LOG(LogTemp, Warning,
-	       TEXT("[CC] mode=CoreConquest map=%s layout=%s gm=%s pawn=%s players=%d t=%s target=%s shell=%s")
+	       TEXT("[CC] mode=CoreConquest map=%s layout=%s gm=%s pawn=%s players=%d teamsize=%d t=%s target=%s shell=%s")
 	       TEXT(" ｜ 機動の圧縮 %.2f → 最高速 A %.2f / D %.2f / S %.2f / O %.2f m/s ｜ 青の候補 %d（%s）｜ 規則（制圧・得点・HP・bot）= C-3 で入れる"),
 	       *CCMapShort(GetWorld()), LayoutFile.IsEmpty() ? TEXT("🔴 無し") : *LayoutFile, *GetClass()->GetName(),
-	       *AXGearCCPawn::StaticClass()->GetName(), NPawn, Sec ? **Sec : TEXT("?"), Tgt ? **Tgt : TEXT("?"),
+	       *AXGearCCPawn::StaticClass()->GetName(), NPawn, (GXGearCCDummies != 0) ? FMath::Clamp(GXGearCCTeamSize, 1, 5) : 0, Sec ? **Sec : TEXT("?"), Tgt ? **Tgt : TEXT("?"),
 	       ShellActor ? TEXT("有り") : TEXT("無し（xgear.Shell 0）"),
 	       (GXGearCCMobK >= 0.f) ? GXGearCCMobK : MobCompress, RoleVMax(0), RoleVMax(1), RoleVMax(2), RoleVMax(3),
 	       BlueCandIdx(), BlueCands[BlueCandIdx()].Name);
@@ -3144,10 +3153,10 @@ void AXGearCCGameMode::TickRig(float Dt)
 		{
 			if (GXGearCCRig == 9) { RigQueue = { 6, 1, 2, 3, 4, 16, 5, 7, 14 }; }   // 🔴 C-4H: 14 = エイム（合成のマウス入力）
 			else if (GXGearCCRig == 10) { RigQueue = { 10 }; }
-			else if (GXGearCCRig == 11) { RigQueue = { 1, 5, 10, 13, 15, 17 }; }   // 🔴 C-4H 段 3: 17 = 落とし口の入り方の行列   // 🔴 C-4H: 15 = コアの内部   // C-2N-B 新盤面の全段: 自転 → 経路の到達（両陣営）→ 坂の周回 → 🔴 C-2P: 坂の周回の 2 回目（増築の周回・橋 = 倒れた姿）
+			else if (GXGearCCRig == 11) { RigQueue = { 1, 5, 10, 13, 15, 18, 17 }; }   // 🔴 C-4H 段 7: 18 = コアの内部の 2 回目（4 対 4 = 8 機 < 周回 10 本）   // 🔴 C-4H 段 3: 17 = 落とし口の入り方の行列   // 🔴 C-4H: 15 = コアの内部   // C-2N-B 新盤面の全段: 自転 → 経路の到達（両陣営）→ 坂の周回 → 🔴 C-2P: 坂の周回の 2 回目（増築の周回・橋 = 倒れた姿）
 			else { RigQueue = { GXGearCCRig }; }
 			// 🔴 リグの間は仮配置の機体の当たりを切る: B の経路の出発点 = B の 1 番の出撃点には仮配置が居る（A の出発点 = 自機の出撃点は空）
-			//   = 当たりを残すと A と B で出発の条件が違う。描画と灯はそのまま（[PERFW] は 10 機ぶんの負荷を測る）
+			//   = 当たりを残すと A と B で出発の条件が違う。描画と灯はそのまま（[PERFW] は全機〔4 対 4 = 8 機〕ぶんの負荷を測る）
 			for (AXGearCCPawn* D : Dummies)
 			{
 				if (D) { D->SetActorEnableCollision(false); }
@@ -3448,7 +3457,11 @@ void AXGearCCGameMode::TickRig(float Dt)
 		TickBoostRig(Dt, P, S0);
 		break;
 
-	case 15:  // 🔴 C-4H: コアの内部（10 機・十字の入口の通り抜け + 内部の円）
+	case 15:  // 🔴 C-4H: コアの内部（全機・十字の入口の通り抜け + 内部の円）
+		TickSlopeRig(Dt);
+		break;
+
+	case 18:  // 🔴 C-4H 段 7: コアの内部の 2 回目（周回の道 10 本 > 機体の数 = 1 回目で走らなかった周回を含む後ろの「機体の数」本）
 		TickSlopeRig(Dt);
 		break;
 
@@ -3685,7 +3698,7 @@ void AXGearCCGameMode::TickSlopeRig(float Dt)
 	XGEAR_GT_SCOPE("CCGameMode.TickSlopeRig");
 	if (RigPhase == 0)
 	{
-		if (RigStep == 15 && !bCoreLoopsOn)
+		if ((RigStep == 15 || RigStep == 18) && !bCoreLoopsOn)
 		{
 			// 🔴 C-4H: 周回の道をコアの内部の 10 本に差し替える（終わりに戻す）。内部の床の高さ = 中心の真上から下へ探す
 			bCoreLoopsOn = true;
@@ -3696,8 +3709,8 @@ void AXGearCCGameMode::TickSlopeRig(float Dt)
 			FHitResult Hc;
 			FCollisionQueryParams Pc(SCENE_QUERY_STAT(XGearCCCoreZ), false);
 			CoreFloorZM = GetWorld()->LineTraceSingleByChannel(Hc, FVector(0.f, 0.f, 30000.f), FVector(0.f, 0.f, -10000.f), ECC_Visibility, Pc) ? float(Hc.ImpactPoint.Z) / M2Cm : 0.f;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-CORE] 開始: 周回 %d 本（通り抜け 6 + 内部の円 4）・内部の半径 %.0fm・輪の外 %.0fm・回廊の外 %.0fm・内部の床の高さ %.2fm ｜ %.0f 秒 ｜ 挙動の組 %d・リグのブースト %d"),
-			       Loops.Num(), ZoneRM, SpireRM, PlazaRM, CoreFloorZM, GXGearCCCoreSec, HandIdx(), GXGearCCRigBoost);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-CORE] 開始: 周回 %d 本（通り抜け 6 + 内部の円 4）・内部の半径 %.0fm・輪の外 %.0fm・回廊の外 %.0fm・内部の床の高さ %.2fm ｜ %.0f 秒 ｜ 挙動の組 %d・リグのブースト %d ｜ %d 回目"),
+			       Loops.Num(), ZoneRM, SpireRM, PlazaRM, CoreFloorZM, GXGearCCCoreSec, HandIdx(), GXGearCCRigBoost, RigStep == 18 ? 2 : 1);
 		}
 		if (RigStep == 13)
 		{
@@ -3738,6 +3751,21 @@ void AXGearCCGameMode::TickSlopeRig(float Dt)
 		static IConsoleVariable* CvFrom = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCSlopeFrom"));
 		int32 From = CvFrom ? FMath::Max(0, CvFrom->GetInt()) : 0;
 		if (RigStep == 15) { From = 0; }
+		if (RigStep == 18)
+		{
+			// 🔴 C-4H 段 7: コアの内部の 2 回目 = 1 回目（周回 0 〜 機体の数 − 1）で走らなかった周回を含む後ろの「機体の数」本
+			if (NL <= SlopePawns.Num())
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[CC-CORE] 2 回目は走らない: 周回の道 %d 本 ≤ 機体 %d 機（1 回目で全部を走った）"), NL, SlopePawns.Num());
+				Loops = LoopsSaved;
+				LoopsSaved.Reset();
+				bCoreLoopsOn = false;
+				GXGearCCSlopeSec = CoreSecSaved;
+				RigNext();
+				return;
+			}
+			From = NL - SlopePawns.Num();
+		}
 		if (RigStep == 13)
 		{
 			// 🔴 C-2P: 2 回目 = 1 回目（周回 0 〜 機体の数 − 1）で走らなかった周回を含む後ろの「機体の数」本。可動橋を倒した姿にして葉の上の周回を走る
@@ -3767,9 +3795,9 @@ void AXGearCCGameMode::TickSlopeRig(float Dt)
 			P->bRigDriven = true;
 			P->SetActorEnableCollision(true);
 			P->Hull->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
-			if (RigStep == 15) { P->PlaceAtLevel(A, FMath::RadiansToDegrees(FMath::Atan2(B.Y - A.Y, B.X - A.X)), CoreFloorZM); }
+			if (RigStep == 15 || RigStep == 18) { P->PlaceAtLevel(A, FMath::RadiansToDegrees(FMath::Atan2(B.Y - A.Y, B.X - A.X)), CoreFloorZM); }
 			else { P->PlaceAt(A, FMath::RadiansToDegrees(FMath::Atan2(B.Y - A.Y, B.X - A.X))); }
-			P->bCountFlat = (RigStep == 15);
+			P->bCountFlat = (RigStep == 15 || RigStep == 18);
 			P->ResetSlopeStats();
 			P->ResetDropCount();   // 🔴 C-4H 段 4: 見た数も 0 に戻す（前は DropCount だけ = 前の着地をもう一度出していた・C-312）
 			P->Move->DropEdgeHoldTicks = 0;
@@ -3890,14 +3918,15 @@ void AXGearCCGameMode::TickSlopeRig(float Dt)
 		AllRampV.Sort();
 		const float AllP10 = AllRampV.Num() > 0 ? AllRampV[FMath::Clamp(int32(AllRampV.Num() * 0.1f), 0, AllRampV.Num() - 1)] : -1.f;
 		const float AllMin = AllRampV.Num() > 0 ? AllRampV[0] : -1.f;
-		if (RigStep == 15)
+		if (RigStep == 15 || RigStep == 18)
 		{
 			int32 WallSum = 0;
 			for (AXGearCCPawn* P2 : SlopePawns) { if (P2) { WallSum += P2->Move->WallHits; P2->bCountFlat = false; } }
-			UE_LOG(LogTemp, Warning, TEXT("[CC-CORE] 総括 %.0f 秒・機体 %d ｜ stall %d 回（%d 機）・落下 %d 回・区間が進まない %d 回（%d 機）｜ 周回 最少 %.2f 回 / 平均 %.2f 回 ｜ 壁 %d 回 ｜ 最高速 %.2f m/s・押している間の下位 10%% %.2f m/s・最低 %.2f m/s（標本 %d）｜ 旋回半径 平均 %.1fm / 最小 %.1fm（標本 %d）｜ 周回の道 %d 本 ｜ 挙動の組 %d・リグのブースト %d"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-CORE] 総括 %.0f 秒・機体 %d ｜ stall %d 回（%d 機）・落下 %d 回・区間が進まない %d 回（%d 機）｜ 周回 最少 %.2f 回 / 平均 %.2f 回 ｜ 壁 %d 回 ｜ 最高速 %.2f m/s・押している間の下位 10%% %.2f m/s・最低 %.2f m/s（標本 %d）｜ 旋回半径 平均 %.1fm / 最小 %.1fm（標本 %d）｜ 周回の道 %d 本 ｜ 挙動の組 %d・リグのブースト %d ｜ %d 回目（走った周回 %d 本目から %d 本）"),
 			       RigT, SlopePawns.Num(), Stalls, NStallPawns, Falls, NStuck, NStuckPawns,
 			       SlopePawns.Num() > 0 ? LapsMin : 0.0, SlopePawns.Num() > 0 ? LapsSum / SlopePawns.Num() : 0.0, WallSum,
-			       RampV, AllP10, AllMin, AllRampV.Num(), RN > 0 ? float(RSum / RN) : 0.f, RN > 0 ? RMin : 0.f, RN, Loops.Num(), HandIdx(), GXGearCCRigBoost);
+			       RampV, AllP10, AllMin, AllRampV.Num(), RN > 0 ? float(RSum / RN) : 0.f, RN > 0 ? RMin : 0.f, RN, Loops.Num(), HandIdx(), GXGearCCRigBoost,
+			       RigStep == 18 ? 2 : 1, SlopeLoop.Num() > 0 ? SlopeLoop[0] : 0, SlopePawns.Num());
 			Loops = LoopsSaved;
 			LoopsSaved.Reset();
 			bCoreLoopsOn = false;

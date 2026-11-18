@@ -408,6 +408,10 @@ def v_cc_boot(lines):
     b = boot[-1]
     ok = ('gm=XGearCCGameMode' in b) and ('pawn=XGearCCPawn' in b)
     m = re.search(r'players=(\d+)', b)
+    # 🔴 C-4H 段 7（4 対 4 = docs/78 §5d-2）: 起動の行の teamsize（1 チームの機体の数）があれば players = 2 × teamsize（自機だけのラン = teamsize 0 は見ない）
+    tz = re.search(r'teamsize=(\d+)', b)
+    team_ok = (not tz) or int(tz.group(1)) == 0 or (m is not None and int(m.group(1)) == 2 * int(tz.group(1)))
+    ok = ok and team_ok
     # 🔴 機体が資産の形で立っているか（全機が仮の箱でも起動行は出る = 不具合27 と同じ絵）。[CC-GEAR-SUM] の全部の行で 仮の箱 0
     gs = [re.search(r'\[CC-GEAR-SUM\] .*CC の機体 (\d+) 機 ｜ 資産の形 (\d+) 機 / 仮の箱 (\d+) 機', l) for l in lines]
     gs = [g for g in gs if g]
@@ -432,8 +436,9 @@ def v_cc_boot(lines):
         res = [x.group(1) for x in res if x]
         tail += ' ｜ 解像度 %s' % (res[-1] if res else '🔴 行が無い')
         ok = ok and bool(res) and res[-1] == '1600 x 900'
-    return ok, 'gm=XGearCCGameMode / pawn=XGearCCPawn / players=%s ｜ 機体 %s 機とも資産の形（仮の箱 %d）｜ %s' % (
-        m.group(1) if m else '?', gs[-1].group(1), box, tail)
+    return ok, 'gm=XGearCCGameMode / pawn=XGearCCPawn / players=%s%s ｜ 機体 %s 機とも資産の形（仮の箱 %d）｜ %s' % (
+        m.group(1) if m else '?', (' = %s 対 %s' % (tz.group(1), tz.group(1)) + ('' if team_ok else '（🔴 players ≠ 2 × teamsize）')) if tz else '',
+        gs[-1].group(1), box, tail)
 
 
 def v_cc_class(lines):
@@ -823,7 +828,7 @@ def v_cck_slope(lines):
     m = [x for x in m if x]
     if not m:
         return None, '[CC-SLOPE] 総括 の行が無い（xgear.CCRig 10 で走る）'
-    # 🔴 C-2P: 総括の行が 2 行ある盤面（周回の道 14 本 > 機体 10 機 = 1 回目 + 2 回目〔増築の周回・可動橋 = 倒れた姿〕）= 全部の行が条件を満たすこと。
+    # 🔴 C-2P: 総括の行が 2 行ある盤面（周回の道 14 本 > 機体 8 機〔4 対 4・前 10 機〕= 1 回目 + 2 回目〔増築の周回・可動橋 = 倒れた姿〕）= 全部の行が条件を満たすこと。
     #    周回の道が機体より多いのに 1 行しか無い = 走っていない周回がある = ❌（黙って甘くしない）
     oks, msgs = [], []
     for x in m:
@@ -844,24 +849,39 @@ def v_cck_slope(lines):
 
 
 def v_cck_core(lines):
-    # 🔴 C-4H: コアの内部の試験（段 15）。10 機・stall 0・落下 0・区間が進まない 0・全機 1 周以上・周回 10 本（通り抜け 6 + 内部の円 4）
+    # 🔴 C-4H: コアの内部の試験（段 15 + 2 回目 = 段 18）。8 機（4 対 4）・stall 0・落下 0・区間が進まない 0・全機 1 周以上・周回 10 本（通り抜け 6 + 内部の円 4）を全部
     r = re.compile(r'\[CC-CORE\] 総括 (\d+) 秒・機体 (\d+) ｜ stall (\d+) 回（(\d+) 機）・落下 (\d+) 回・区間が進まない (\d+) 回（(\d+) 機）｜ 周回 最少 ([\d.]+) 回 / 平均 ([\d.]+) 回 ｜ 壁 (\d+) 回 ｜ '
                    r'最高速 ([\d.]+) m/s・押している間の下位 10% ([-\d.]+) m/s・最低 ([-\d.]+) m/s（標本 (\d+)）｜ 旋回半径 平均 ([\d.]+)m / 最小 ([\d.]+)m（標本 (\d+)）｜ 周回の道 (\d+) 本 ｜ 挙動の組 (\d+)')
     m = [r.search(l) for l in lines]
     m = [x for x in m if x]
     if not m:
         return None, '[CC-CORE] 総括 の行が無い（xgear.CCRig 15 か 11 で走る）'
-    (sec, n, st, stn, fall, stuck, stuckn, lapmin, lapavg, wall, vmax, p10, vlow, vn, rmean, rmin, rn, nloop, hand) = m[-1].groups()
-    ok = (int(st) == 0 and int(fall) == 0 and int(stuck) == 0 and float(lapmin) >= 1.0 and int(n) >= 10 and int(nloop) >= 10 and int(vn) > 0)
-    return ok, ('%s 秒・機体 %s ｜ stall %s 回・落下 %s 回・区間が進まない %s 回 ｜ 周回 最少 %s / 平均 %s 回 ｜ 壁 %s 回（報告）｜ 最高速 %s m/s・下位 10%% %s m/s（最低 %s）｜ '
-                '旋回半径 平均 %sm（最小 %sm）｜ 周回の道 %s 本 ｜ 挙動の組 %s') % (sec, n, st, fall, stuck, lapmin, lapavg, wall, vmax, p10, vlow, rmean, rmin, nloop, hand)
+    # 🔴 C-4H 段 7（4 対 4 = 8 機 < 周回の道 10 本）: 総括の行を全部読む（1 回目 = 段 15・2 回目 = 段 18）。走った周回（N 本目から 機体の数）の和で 10 本を全部覆うこと
+    pas = re.compile(r'｜ (\d) 回目（走った周回 (\d+) 本目から (\d+) 本）')
+    oks, msgs, cover, nloop_all, n_last = [], [], set(), 0, 0
+    for x, line in [(r.search(l), l) for l in lines]:
+        if not x:
+            continue
+        (sec, n, st, stn, fall, stuck, stuckn, lapmin, lapavg, wall, vmax, p10, vlow, vn, rmean, rmin, rn, nloop, hand) = x.groups()
+        y = pas.search(line)
+        frm, cnt = (int(y.group(2)), int(y.group(3))) if y else (0, int(n))   # 古いログ = 1 回目・0 本目から機体の数
+        nloop_all, n_last = int(nloop), int(n)
+        cover.update((frm + k) % max(1, int(nloop)) for k in range(cnt))
+        oks.append(int(st) == 0 and int(fall) == 0 and int(stuck) == 0 and float(lapmin) >= 1.0 and int(n) >= 8 and int(nloop) >= 10 and int(vn) > 0)
+        msgs.append('%s%s 秒・機体 %s ｜ stall %s 回・落下 %s 回・区間が進まない %s 回 ｜ 周回 最少 %s / 平均 %s 回 ｜ 壁 %s 回（報告）｜ 最高速 %s m/s・下位 10%% %s m/s（最低 %s）｜ '
+                    '旋回半径 平均 %sm（最小 %sm）｜ 周回の道 %s 本 ｜ 挙動の組 %s' % (('%s 回目: ' % y.group(1)) if y else '', sec, n, st, fall, stuck, lapmin, lapavg, wall, vmax, p10, vlow,
+                                                                   rmean, rmin, nloop, hand))
+    need = 2 if nloop_all > n_last else 1
+    full = len(cover) >= nloop_all
+    ok = all(oks) and len(oks) >= need and full
+    return ok, ' ／ '.join(msgs) + ' ｜ 総括 %d 行（要 %d）・走った周回 %d / %d 本%s' % (len(oks), need, len(cover), nloop_all, '' if full else '（🔴 走っていない周回がある）')
 
 
 def _cck_slope_one(g):
     (sec, n, st, stn, fall, stuck, stuckn, lapmin, lapavg, rt, vmax, p10, vlow, vn, rmean, rmin, rn,
      seam, seamn, nloop, follow) = g
     ok = (int(st) == 0 and int(fall) == 0 and int(stuck) == 0 and float(lapmin) >= 1.0 and follow == '1'
-          and int(n) >= 10 and int(rt) > 0 and float(p10) >= 3.0 and float(seam) <= 2.0 and int(seamn) == 0 and int(nloop) >= 8)
+          and int(n) >= 8 and int(rt) > 0 and float(p10) >= 3.0 and float(seam) <= 2.0 and int(seamn) == 0 and int(nloop) >= 8)   # 🔴 C-4H 段 7: 4 対 4 = 8 機（前 ≥ 10）
     return ok, ('%s 秒・機体 %s ｜ stall %s 回・落下 %s 回・区間が進まない %s 回 ｜ 周回 最少 %s / 平均 %s 回 ｜ 坂の上 計 %ss・最高速 %s m/s・'
                 '押している間の下位 10%% %s m/s（最低 %s・標本 %s）｜ 旋回半径 平均 %sm（最小 %sm・標本 %s）｜ 継ぎ目の超過 最大 %scm（2cm 超 %s フレーム）｜ 周回の道 %s 本 ｜ 足元の追従 %s') % (
         sec, n, st, fall, stuck, lapmin, lapavg, rt, vmax, p10, vlow, vn, rmean, rmin, rn, seam, seamn, nloop,
@@ -875,8 +895,8 @@ GATES_CCK = [
     dict(key='cc_spin', title='胴体の自転 0°', find=r'\[SPIN-CHK\]', verdict=v_cc_spin),
     dict(key='cc_idle', title='入力なしで向きが変わらない', find=r'\[CC-RIG\] 自転', verdict=v_cc_idle),
     dict(key='cc_routes', title='到達時間（両陣営 ±5%・配置ファイルの経路の全部）', find=r'\[CC-RIG\] 到達', verdict=v_cc_routes),
-    dict(key='cck_slope', title='坂の周回（10 機・stall 0・落下 0・進まない 0・全機 1 周以上・這わない・継ぎ目 ≤2cm・周回 8 本以上・周回が機体より多い盤面 = 2 回で全部）', find=r'\[CC-SLOPE\] 総括|\[CC-DROP\] 降下 ', verdict=v_cck_slope),
-    dict(key='cck_core', title='コアの内部（10 機・十字の入口の通り抜け 6 + 内部の円 4・stall 0・落下 0・進まない 0・全機 1 周以上）', find=r'\[CC-CORE\] 総括', verdict=v_cck_core),
+    dict(key='cck_slope', title='坂の周回（8 機 = 4 対 4・stall 0・落下 0・進まない 0・全機 1 周以上・這わない・継ぎ目 ≤2cm・周回 8 本以上・周回が機体より多い盤面 = 2 回で全部）', find=r'\[CC-SLOPE\] 総括|\[CC-DROP\] 降下 ', verdict=v_cck_slope),
+    dict(key='cck_core', title='コアの内部（8 機 = 4 対 4・十字の入口の通り抜け 6 + 内部の円 4 = 10 本を 2 回で全部・stall 0・落下 0・進まない 0・全機 1 周以上）', find=r'\[CC-CORE\] 総括', verdict=v_cck_core),
     dict(key='cck_hatch', title='落とし口の入り方（段 17・筒なしの自由落下・45 試し）', find=r'\[CC-HATCH-RIG\]', verdict=v_cck_hatch),
     dict(key='cck_fall', title='降下は落とし口から・内部の床へ（[CC-FALL] の全部）', find=r'\[CC-FALL\]|\[PERFW2\]|LogExit: Exiting|\[CC-(SLOPE|CORE|RIG)\] 開始', verdict=lambda L: v_cc_fall(L, True)),
     dict(key='cc_perf', title='性能（絶対判定）', find=r'\[PERFW\]', verdict=v_fps_min(60.0)),
