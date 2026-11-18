@@ -30,7 +30,10 @@ SHIP = re.compile(r"\[CC-COLOR\] 機体 i=(\d+) px=\S+ top=\S+ bot=\S+ view=(\d+
 STATE = re.compile(r"\[CC-FRAME\] A/B → (A2?|B\d+): ")
 CAM = re.compile(r"\[CC-FRAME\] 框 \d+/\d+ name=cr kind=aerial file=(\S+) ｜ cam map=\(([-\d.]+),([-\d.]+),([-\d.]+)\) yaw=([-\d.]+) pitch=([-\d.]+) fov=([\d.]+) view=(\d+)x(\d+)")
 ROLE = {0: "ASSAULT", 1: "DEFENDER", 2: "SUPPORT", 3: "OPERATOR", 4: "JAMMER"}
-BANDS = (("青", lambda h: 180 <= h <= 260), ("赤", lambda h: h >= 290 or h <= 20), ("黄緑", lambda h: 60 <= h <= 150), ("暖色", lambda h: 20 < h < 60))
+# 🔴 測った後の直し（名指し）: 1 回目は赤 = 290° 以上（段 7 の状態の色に合わせた帯）= 対照のアサルト・オペレーターの機体そのものの発光（マゼンタ・橙）を赤に数えた
+#    → マゼンタ（290〜330°）と赤（330〜20°）を分けた。ぶつかりの決まり = 赤の灯の機体で「青 ≥ 赤（330〜20°）」
+BANDS = (("青", lambda h: 180 <= h <= 260), ("紫", lambda h: 260 < h < 290), ("マゼンタ", lambda h: 290 <= h < 330), ("赤", lambda h: h >= 330 or h <= 20),
+         ("暖色", lambda h: 20 < h < 60), ("黄緑", lambda h: 60 <= h <= 150))
 
 
 def project(cam, p):
@@ -73,6 +76,13 @@ def main():
     d = sys.argv[1]
     txt = io.open(os.path.join(d, "XGear5.log"), encoding="utf-8", errors="replace").read()
     marks = [(m.start(), m.group(1)) for m in STATE.finditer(txt)]
+    # 🔴 取り直しもログでは「A」と書かれる = 2 回目の A を A2 と読む（1 回目は数えていなかった）
+    seen_a = 0
+    for i_, (pos_, lab_) in enumerate(marks):
+        if lab_ == "A":
+            seen_a += 1
+            if seen_a >= 2:
+                marks[i_] = (pos_, "A2")
     if not marks:
         raise SystemExit("🔴 [CC-FRAME] A/B の行が無い")
     out = []
@@ -112,7 +122,7 @@ def main():
         role = rows[0][2]["role"] if rows else -1
         res.setdefault(lab, (role, rows))
     P("## 機体の発光とチーム色（色見本の列 = 止めた姿・同じ灯・同じ距離）")
-    P("| 状態 | 役割（資産の鍵）| 機体（灯）| 窓の画素 | 明るく彩度のある画素 | 青 % | 赤 % | 黄緑 % | 暖色 % | ぶつかり |")
+    P("| 状態 | 役割（資産の鍵）| 機体（灯）| 窓の画素 | 明るく彩度のある画素 | 青 % | 紫 % | マゼンタ % | 赤 % | 暖色 % | 黄緑 % | ぶつかり |")
     for lab in ("A", "B1", "B2", "B3", "B4", "A2"):
         if lab not in res:
             continue
@@ -123,13 +133,13 @@ def main():
                 clash = "🔴 赤の灯なのに青 ≥ 赤（青く読める）" if bd["青"] >= bd["赤"] else "赤が勝つ"
             else:
                 clash = "🔴 青の灯なのに赤 ≥ 青" if bd["赤"] >= bd["青"] else "青が勝つ"
-            P("| %s | %s（%s）| %d（%s・%.2f,%.2f,%.2f）| %d | %d | %.1f | %.1f | %.1f | %.1f | %s |" % (
-                lab, ROLE.get(role, role), sh["key"], i, team, sh["rgb"][0], sh["rgb"][1], sh["rgb"][2], n, ns, bd["青"], bd["赤"], bd["黄緑"], bd["暖色"], clash))
+            P("| %s | %s（%s）| %d（%s・%.2f,%.2f,%.2f）| %d | %d | %.1f | %.1f | %.1f | %.1f | %.1f | %.1f | %s |" % (
+                lab, ROLE.get(role, role), sh["key"], i, team, sh["rgb"][0], sh["rgb"][1], sh["rgb"][2], n, ns, bd["青"], bd["紫"], bd["マゼンタ"], bd["赤"], bd["暖色"], bd["黄緑"], clash))
     if "A" in res and "A2" in res:
         a, a2 = res["A"][1], res["A2"][1]
         dmax = 0.0
         for (r1, r2) in zip(a, a2):
-            for k_ in ("青", "赤", "黄緑", "暖色"):
+            for k_ in ("青", "紫", "マゼンタ", "赤", "暖色", "黄緑"):
                 dmax = max(dmax, abs(r1[5][k_] - r2[5][k_]))
         P("計器の揺れ（A と A2 = 同じ ASSAULT の列の撮り直し）: 帯の差の最大 %.1f 点 %s" % (dmax, "✅（3 点以内）" if dmax <= 3.0 else "🔴（3 点を越えた = 枚を疑う）"))
     io.open(os.path.join(d, "color_row.txt"), "w", encoding="utf-8").write("\n".join(out) + "\n")
