@@ -1,0 +1,13 @@
+[PERF-STATIC] 区間（状態の切り替え → 次の切り替え）ごとの [PERFW2]（窓の全体が区間の内・切り替えの 3 秒後より後に始まる窓だけ）
+  A   xgear.CCSubTree  0: 窓 0 ｜ GPU — ms・frame — ms・最低 fps —
+  B1  xgear.CCSubTree  2: 窓 1 ｜ GPU 8.35 ms・frame 8.87 ms・最低 fps 112.8
+  B2  xgear.CCSubTree  3: 窓 1 ｜ GPU 8.37 ms・frame 8.88 ms・最低 fps 112.6
+  B3  xgear.CCSubTree  0: 窓 1 ｜ GPU 7.70 ms・frame 8.24 ms・最低 fps 121.3
+  B4  xgear.CCSubTree  3: 窓 1 ｜ GPU 8.52 ms・frame 9.05 ms・最低 fps 110.5
+  B5  xgear.CCSubTree  2: 窓 2 ｜ GPU 8.45 ms・frame 8.99 ms・最低 fps 110.2
+  B6  xgear.CCSubTree  0: 窓 1 ｜ GPU 7.63 ms・frame 8.13 ms・最低 fps 123.0
+  A   xgear.CCSubTree  0: 窓 1 ｜ GPU 7.64 ms・frame 8.15 ms・最低 fps 122.8
+  A   xgear.CCSubTree  0: 窓 0 ｜ GPU — ms・frame — ms・最低 fps —
+[PERF-STATIC] 樹なし（3 区間）: GPU 7.66 ms・frame 8.17 ms ｜ 繰り返しの幅（樹なしの区間どうしの GPU の最大 − 最小）= 0.07 ms
+[PERF-STATIC] 段 2（2 区間）: GPU 8.40 ms（樹なしとの差 +0.74）・frame 8.93 ms（+0.75）｜ 区間ごとの GPU 8.35 / 8.45
+[PERF-STATIC] 段 3（2 区間）: GPU 8.44 ms（樹なしとの差 +0.79）・frame 8.96 ms（+0.79）｜ 区間ごとの GPU 8.37 / 8.52
