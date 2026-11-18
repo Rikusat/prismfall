@@ -14,6 +14,7 @@ Ric が確認部屋で合格を出した見え（R 群・2026-11-13）を基準�
        白飛びの芯    ≤ 1.5%（8 框の中央値）
        主色          青〜藍〜紫 ≥ 0.50 かつ 框ごとの（青〜藍〜紫 + 暖色）の中央値 ≥ 0.90（docs/80 §13.11 = 夕暮れの暖色は主色の外に数えない）
                      🔴 Ric 2026-11-18（C-4H 段 7・台帳 C-337）: 和は框ごとに取ってから中央値（前 = 主色の中央値 + 暖色の中央値 = 自機の大きさで揺れた）
+                     🔴 Ric 2026-11-19（C-4H 段 8・台帳 C-341）: 自機の後ろから撮る框（配置の種類 chase = d1・d2m・m2・osw）は自機の窓（暗い東と同じ）を除いて数える = 行の全体
 
 🔴 ① だけだと材を別物に差し替えた変化が通る。② だけだと「暗くして露出で戻した」が通る。③ だけだと決まりの内側の変化が通る。
 
@@ -65,6 +66,19 @@ FRAMES = ["v3", "va", "vd", "vf", "d1", "d2m", "m2", "osw", "xcr", "xhp", "xcv",
           #    外した 1 = xcc（コアの山の寄り = くり抜いた後は結晶の中に入る）。橋のたもとの框 p_br_head は立った葉の中に入るので使わない
           "xisl", "xbrE", "xcore", "xcoreT", "p_core_in", "p_isle_in", "p_core_front", "p_edge_out"]
 AER = ["vf", "va", "vd", "d1", "d2m", "m2", "osw", "xcv"]
+# 🔴 C-4H 段 8（Ric 2026-11-19 AC ④）: 自機の窓（暗い東の行と同じ）を掛ける框 = 配置ファイルの frame 行の種類 chase（決め打ちしない）
+WIN_ROW0, WIN_COL0, WIN_COL1 = 0.62, 0.25, 0.75
+NEG_SHIFT = 0.0   # --neg-main = 180（陰性対照 = 色相を回すと主色の帯が空になる）
+
+
+def frame_kinds():
+    """data/cc_halo_b.txt の frame 行 → {名前: 種類}（aerial / chase）"""
+    out = {}
+    for ln in open(os.path.join(REPO, "data", "cc_halo_b.txt"), encoding="utf-8"):
+        f = [x.strip() for x in ln.split("|")]
+        if len(f) >= 3 and f[0] == "frame":
+            out[f[1]] = f[2]
+    return out
 EAST = ["d3m", "d3mR"]
 # 足した框（18 の rig の一覧に無い物）= 名前/類/x/y/z/yaw/pitch/fov
 XF = ("xcr/aerial/-38/-166/1.5/221/4/60~xcc/aerial/-30/-30/-3/45/14/70~xhp/aerial/-35.57/-97.73/1.8/70/6/80~xcv/aerial/-7/-158/1.8/60/-5/70"
@@ -164,7 +178,7 @@ def stats(path):
     return {"mean": float(a.mean()), "top02": float(a[int(n * 0.998):].mean()), "bright": float((a >= 200).mean() * 100.0)}
 
 
-def hue_stats(rgb, m):
+def hue_stats(rgb, m, shift=0.0):
     c = rgb.astype(np.float32) / 255.0
     mx, mn = c.max(-1), c.min(-1)
     dd = mx - mn
@@ -178,7 +192,7 @@ def hue_stats(rgb, m):
     h[gm] = 60 * ((b[gm] - r[gm]) / dd[gm]) + 120
     h[bm] = 60 * ((r[bm] - g[bm]) / dd[bm]) + 240
     s = np.where(mx > 1e-6, dd / np.maximum(mx, 1e-6), 0)
-    w, hh = s[m], h[m]
+    w, hh = s[m], (h[m] + shift) % 360
     tot = max(1e-6, float(w.sum()))
     return float(w[(hh >= 195) & (hh <= 320)].sum() / tot), float(w[(hh < 60) | (hh > 330)].sum() / tot)
 
@@ -199,7 +213,10 @@ def rules(d, state, geo):
         keep = (cm != 0) & ~np.isin(cm, team)
         keep[int(0.62 * L.shape[0]):, int(0.25 * L.shape[1]):int(0.75 * L.shape[1])] = False   # 自機
         out["p10_" + n] = float(np.percentile(L[keep], 10))
-    core, hs = [], []
+    core, hs, hs0 = [], [], []
+    kinds = frame_kinds()
+    chase = [n for n in AER if kinds.get(n) == "chase"]
+    out["aer_chase"] = chase
     for n in AER:
         p, ip = frame_path(d, n, state), frame_path(d, n, geo)
         if not p or not ip:
@@ -207,12 +224,19 @@ def rules(d, state, geo):
         rgb, valid = G.load(p)
         cm = G.class_map(ip, (rgb.shape[1], rgb.shape[0]))
         core.append(G.metrics(rgb, valid, cm == 0, None).get("E1_core_area", float("nan")))
-        hs.append(hue_stats(rgb, cm != 0))
+        mh = cm != 0
+        hs0.append(hue_stats(rgb, mh, NEG_SHIFT))   # 参考 = 窓なし（前の数え方）
+        if n in chase:
+            # 🔴 C-4H 段 8（Ric 2026-11-19 AC ④）: 自機の窓（暗い東の行と同じ）を除く
+            mh = mh.copy()
+            mh[int(WIN_ROW0 * mh.shape[0]):, int(WIN_COL0 * mh.shape[1]):int(WIN_COL1 * mh.shape[1])] = False
+        hs.append(hue_stats(rgb, mh, NEG_SHIFT))
     out["aer_n"] = len(core)
     out["white_core"] = float(np.median(core)) if core else None
     out["main3"] = float(np.median([h[0] for h in hs])) if hs else None
     out["warm"] = float(np.median([h[1] for h in hs])) if hs else None
     out["sum_fr"] = float(np.median([h[0] + h[1] for h in hs])) if hs else None   # 🔴 C-4H 段 7（Ric 2026-11-18）: 框ごとの（主色 + 暖色）の中央値
+    out["main3_nowin"] = float(np.median([h[0] for h in hs0])) if hs0 else None   # 参考 = 窓なし（段 7 までの数え方）
     return out
 
 
@@ -226,8 +250,9 @@ def rule_lines(r):
     res.append(("白飛びの芯 ≤ %.1f%%（%d 框の中央値）" % (CORE_MAX * 100, r.get("aer_n", 0)), "未測定" if v is None else "%.2f%%" % (v * 100), None if v is None else v <= CORE_MAX))
     m, w, sf = r.get("main3"), r.get("warm"), r.get("sum_fr")
     ok = None if (m is None or sf is None) else (m >= MAIN3_MIN and sf >= MAIN_WARM_MIN)
-    res.append(("主色 ≥ %.2f かつ 框ごとの（主色 + 暖色）の中央値 ≥ %.2f" % (MAIN3_MIN, MAIN_WARM_MIN),
-                "未測定" if (m is None or sf is None) else "%.3f / %.3f（参考: 前の数え方 = 中央値の和 %.3f）" % (m, sf, m + w), ok))
+    nw = r.get("main3_nowin")
+    res.append(("主色 ≥ %.2f かつ 框ごとの（主色 + 暖色）の中央値 ≥ %.2f（自機の後ろからの框 %s は自機の窓を除く）" % (MAIN3_MIN, MAIN_WARM_MIN, "・".join(r.get("aer_chase") or [])),
+                "未測定" if (m is None or sf is None) else "%.3f / %.3f（参考: 窓なしの主色 %s・中央値の和 %.3f）" % (m, sf, "%.3f" % nw if nw is not None else "—", m + w), ok))
     return res
 
 
@@ -242,10 +267,17 @@ def main():
     ap.add_argument("--geo", default="B", help="類の色の状態の札（--capture で撮った枚 = B。状態を並べたランの枚なら B1…B6 のどれか）")
     ap.add_argument("--json", default="")
     ap.add_argument("--kitasset", type=int, default=None, help="--capture: xgear.CCKitAsset のマスクを渡して撮る（既定 = -1 = 建てた既定。8351991 = C-4H の資産の組み込み前）")
+    ap.add_argument("--neg-main", action="store_true", help="陰性対照: AER の色相を 180° 回して ③ の主色の行を数える（❌ になるはず・登録はしない）")
     ap.add_argument("--relic", type=int, default=None, help="--capture: xgear.CCRelic（C-4H 段 7・既定 0 = 置かない / 2 = 止めた姿 = 前の見え）")
     ap.add_argument("--subtree", type=int, default=None, help="--capture: xgear.CCSubTree（C-4H 段 7・既定 −1 = 既定の段 / 0 = 樹なし = 前の見え）")
     ap.add_argument("--hullk", type=float, default=None, help="--capture: xgear.CCAssaultHullK（C-4H 段 5・1 = 縮める前の ASSAULT）")
     a = ap.parse_args()
+    if a.neg_main:
+        # 🔴 C-4H 段 8: 陰性対照 = 色相を 180° 回す（主色の帯が空になる = ③ の主色の行が ❌ になるはず）。登録はさせない
+        global NEG_SHIFT
+        NEG_SHIFT = 180.0
+        if a.register:
+            sys.exit("[CC-FREEZE] 🔴 --neg-main（陰性対照）では登録しない")
 
     if a.capture:
         for p in glob.glob(os.path.join(SHOT_DIR, "frame_*.png")):

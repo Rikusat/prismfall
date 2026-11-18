@@ -152,6 +152,12 @@ private:
 	int32 LastSubTree = -999;
 	int32 LastIsleState = -999;         // 🔴 C-4H 段 7: xgear.CCIsleState（中州の状態の色の見本）
 	int32 LastIsleBody = -999;          // 🔴 C-4H 段 7（D-5）: xgear.CCIsleBody
+	void ApplyCamPillars();             // 🔴 C-4H 段 8: カメラだけを止める見えない柱（xgear.CCCamPillar）
+	int32 LastCamPillar = -999;
+	bool bCamPillarsTried = false;
+	TArray<TWeakObjectPtr<class AStaticMeshActor>> CamPillars;
+	TArray<FVector2D> CamPillarSite;
+	TArray<FVector2D> CamPillarZ;       // 台座の上面 z・柱の頂 z（cm）
 	int32 LastSight = 0;                // C-2N-D: xgear.CCSight（射線の検算 = 値が変わるたびに 1 回）
 	int32 LastShade = 0;                // 🔴 C-2P: xgear.CCShade（光の公平の計器 = 値が変わるたびに 1 回）
 	void ProbeShade();

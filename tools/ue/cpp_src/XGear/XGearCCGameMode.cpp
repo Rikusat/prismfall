@@ -280,6 +280,10 @@ static FAutoConsoleVariableRef CVarXGearCCIsleState(TEXT("xgear.CCIsleState"), G
 static int32 GXGearCCIsleBody = 1;
 static FAutoConsoleVariableRef CVarXGearCCIsleBody(TEXT("xgear.CCIsleBody"), GXGearCCIsleBody,
 	TEXT("CC 中州の状態の色の見本（xgear.CCIsleState）を結晶の樹の体へも配るか（C-4H 段 7・D-5）: 1 = 配る（推し・コアと同じ口 = 材の State）/ 0 = 襟と床の線だけ"));
+// 🔴 C-4H 段 8（Ric 2026-11-19 AC ② = A）: カメラだけを止める見えない柱（樹を出している間だけ）
+static int32 GXGearCCCamPillar = 1;
+static FAutoConsoleVariableRef CVarXGearCCCamPillar(TEXT("xgear.CCCamPillar"), GXGearCCCamPillar,
+	TEXT("CC サブ拠点の樹の根元の束へ追いカメラが入らないための見えない柱（C-4H 段 8・Ric 2026-11-19）: 1 = 置く（既定・樹を出している間だけ・Camera のチャンネルだけ止める = 機体と弾は素通り）/ 0 = 置かない（前）"));
 static int32 GXGearCCKitSDF = -1;
 static FAutoConsoleVariableRef CVarXGearCCKitSDF(TEXT("xgear.CCKitSDF"), GXGearCCKitSDF,
 	TEXT("CC 新盤面（C-2N-B）: 形を距離場の照明に入れるか（-1 = 建てたまま / 0 = 外す / 1 = 入れる）= 類ごとにまとめた大きな形は距離場が粗く、柱の頭に黒い帯・床板の下に黒いしみが出た"));
@@ -1070,9 +1074,10 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		LastCrystalDup = GXGearCCCrystalDup;
 		ApplyKitAssets();
 	}
-	if (LastSubTree != GXGearCCSubTree)   // 🔴 C-4H 段 7: サブ拠点の結晶の樹の段
+	if (LastSubTree != GXGearCCSubTree || LastCamPillar != GXGearCCCamPillar)   // 🔴 C-4H 段 7: サブ拠点の結晶の樹の段 / 段 8: カメラの柱
 	{
 		LastSubTree = GXGearCCSubTree;
+		LastCamPillar = GXGearCCCamPillar;
 		ApplySubTree();
 	}
 	if (bFirstTickDone && LastShade != GXGearCCShade)
@@ -1431,6 +1436,100 @@ void AXGearCCGameMode::ApplySubTree()
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SUBTREE] サブ拠点の結晶の樹 xgear.CCSubTree %d（実効の段 %d・既定 %d）｜ 樹を出さないときの物 %d/%d・段 1 %d/%d・段 2 %d/%d・段 3 %d/%d（出している/在る）%s"),
 	       GXGearCCSubTree, SubTreeEff(), XGearCC::SubTreeTierDefault, NShownBy[0], NBy[0], NShownBy[1], NBy[1], NShownBy[2], NBy[2], NShownBy[3], NBy[3],
 	       NBad > 0 ? *FString::Printf(TEXT("・🔴 段の番号が 0〜3 の外 %d 個"), NBad) : TEXT(""));
+	ApplyCamPillars();
+}
+
+void AXGearCCGameMode::ApplyCamPillars()
+{
+	// 🔴 C-4H 段 8（Ric 2026-11-19 AC ② = A）: カメラだけを止める見えない柱。中州（配置の site の sub）ごとに 1 本・最初の 1 回だけ置き、以後は当たりの有効 / 無効だけを配る
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	if (!bCamPillarsTried)
+	{
+		bCamPillarsTried = true;
+		UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		if (!Cyl)
+		{
+			UE_LOG(LogTemp, Error, TEXT("[CC-CAMPILLAR] 🔴 /Engine/BasicShapes/Cylinder が無い = 柱を置かない"));
+			return;
+		}
+		const FBoxSphereBounds CB = Cyl->GetBounds();
+		for (const FXGearCCSite& S : Sites)
+		{
+			if (S.Kind != TEXT("sub")) { continue; }
+			// 台座の上面と中州の床 = 線で読む（設計の数を二重に持たない）
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCCamPillar), false);
+			for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { Q.AddIgnoredActor(*It); }
+			FHitResult HT, HF;
+			const bool bTop = W->LineTraceSingleByChannel(HT, MapToWorld(S.P, 5000.f), MapToWorld(S.P, -1000.f), ECC_Visibility, Q);
+			const bool bFlr = W->LineTraceSingleByChannel(HF, MapToWorld(S.P + FVector2D(0.f, 8.f), 5000.f), MapToWorld(S.P + FVector2D(0.f, 8.f), -1000.f), ECC_Visibility, Q);
+			if (!bTop || !bFlr)
+			{
+				UE_LOG(LogTemp, Error, TEXT("[CC-CAMPILLAR] 🔴 %s: 台座の上面 / 床が線で読めない（%d / %d）= 柱を置かない"), *S.Name, bTop ? 1 : 0, bFlr ? 1 : 0);
+				continue;
+			}
+			const float TopZ = float(HT.ImpactPoint.Z);
+			const float FloorZ = float(HF.ImpactPoint.Z);
+			const float Z1 = FloorZ + XGearCC::SubTreeCamPillarTopM * 100.f;
+			if (Z1 <= TopZ + 10.f)
+			{
+				UE_LOG(LogTemp, Error, TEXT("[CC-CAMPILLAR] 🔴 %s: 床 + %.1f m が台座の上面より下（台座 z %.2f・床 z %.2f）= 柱を置かない"), *S.Name, XGearCC::SubTreeCamPillarTopM, TopZ / 100.f, FloorZ / 100.f);
+				continue;
+			}
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			const FVector Ctr = MapToWorld(S.P, 0.5f * (TopZ + Z1));
+			AStaticMeshActor* A = W->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Ctr, FRotator::ZeroRotator, SP);
+			if (!A) { continue; }
+			UStaticMeshComponent* C = A->GetStaticMeshComponent();
+			C->SetMobility(EComponentMobility::Movable);
+			C->SetStaticMesh(Cyl);
+			C->bUseDefaultCollision = false;   // 🔴 資産の既定の当たり（BlockAll）へ戻らない（前のレリックの教訓）
+			C->SetCollisionProfileName(UCollisionProfile::CustomCollisionProfileName);
+			C->SetCollisionObjectType(ECC_Destructible);   // CC は使わない種類 = 格子の物の種類の問い合わせに入らない
+			C->SetCollisionResponseToAllChannels(ECR_Ignore);
+			C->SetCollisionResponseToChannel(ECC_Camera, ECR_Block);
+			C->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			C->SetCastShadow(false);
+			C->SetVisibility(false);
+			A->SetActorHiddenInGame(true);
+			// 円柱の資産（直径・高さ = 境界の 2 倍）→ 半径 R・高さ（台座の上面 → 床 + 5.3 m）
+			const float Rcm = XGearCC::SubTreeCamPillarR * 100.f;
+			A->SetActorScale3D(FVector(Rcm / FMath::Max(float(CB.BoxExtent.X), 1.f), Rcm / FMath::Max(float(CB.BoxExtent.Y), 1.f),
+			                           0.5f * (Z1 - TopZ) / FMath::Max(float(CB.BoxExtent.Z), 1.f)));
+			A->SetActorLocation(Ctr - FVector(CB.Origin) * A->GetActorScale3D());
+			A->Tags.Add(FName(TEXT("CC_KIT")));
+			A->Tags.Add(FName(TEXT("CCK_CAMPILLAR")));
+			CamPillars.Add(A);
+			CamPillarSite.Add(S.P);
+			CamPillarZ.Add(FVector2D(TopZ, Z1));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-CAMPILLAR] %s: 柱を置いた = 台座の上面 z %.2f m → 床（z %.2f）+ %.1f = z %.2f m・半径 %.1f m（物の種類 Destructible・応答 = Camera だけ Block）"),
+			       *S.Name, TopZ / 100.f, FloorZ / 100.f, XGearCC::SubTreeCamPillarTopM, Z1 / 100.f, XGearCC::SubTreeCamPillarR);
+		}
+	}
+	const bool bOn = (GXGearCCCamPillar != 0) && (SubTreeEff() > 0);
+	int32 NOn = 0, NCamHit = 0, NVisHit = 0, NPawnHit = 0;
+	for (int32 i = 0; i < CamPillars.Num(); ++i)
+	{
+		AStaticMeshActor* A = CamPillars[i].Get();
+		if (!A) { continue; }
+		UStaticMeshComponent* C = A->GetStaticMeshComponent();
+		C->SetCollisionEnabled(bOn ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+		NOn += bOn ? 1 : 0;
+		// 読み戻し = 柱の軸を貫く水平の線（台座の上面 + 2 m・柱の外 10 m から外 10 m へ）を 3 つのチャンネルで
+		const float Zm = FMath::Min(CamPillarZ[i].X + 200.f, 0.5f * (CamPillarZ[i].X + CamPillarZ[i].Y));
+		const FVector S0 = MapToWorld(CamPillarSite[i] + FVector2D(-10.f, 0.f), Zm), S1 = MapToWorld(CamPillarSite[i] + FVector2D(10.f, 0.f), Zm);
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCCamPillarProbe), false);
+		FHitResult H;
+		auto HitsPillar = [&](ECollisionChannel Ch) { return GetWorld()->LineTraceSingleByChannel(H, S0, S1, Ch, Q) && H.GetActor() == A; };
+		NCamHit += HitsPillar(ECC_Camera) ? 1 : 0;
+		NVisHit += HitsPillar(ECC_Visibility) ? 1 : 0;
+		NPawnHit += HitsPillar(ECC_Pawn) ? 1 : 0;
+	}
+	const bool bOk = (CamPillars.Num() == 0) || (bOn ? (NCamHit == CamPillars.Num()) : (NCamHit == 0)) && NVisHit == 0 && NPawnHit == 0;
+	UE_LOG(LogTemp, Warning, TEXT("[CC-CAMPILLAR] xgear.CCCamPillar %d・樹の段 %d = 柱 %s %d / %d 本 ｜ 柱を貫く線: Camera が柱で止まった %d 本・Visibility（弾・射線）%d 本・Pawn（機体）%d 本 %s"),
+	       GXGearCCCamPillar, SubTreeEff(), bOn ? TEXT("有効") : TEXT("無効"), NOn, CamPillars.Num(), NCamHit, NVisHit, NPawnHit,
+	       bOk ? (bOn ? TEXT("✅（カメラだけ止まる）") : TEXT("✅（切った = カメラも素通り）")) : TEXT("🔴 応答が決まりと違う"));
 }
 
 void AXGearCCGameMode::ApplyKitAssets()
