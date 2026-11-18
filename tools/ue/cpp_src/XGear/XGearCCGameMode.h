@@ -240,6 +240,7 @@ private:
 	float HatchCamLogT = 0.f, HatchFallT0 = -1.f, HatchLandT0 = -1.f;
 	int32 HatchShotMask = 0;
 	int32 HatchBad0 = 0, HatchRet0 = 0, HatchFirstHatch = -1;   // 🔴 C-4H 段 6: 試しの始めの 🔴 の降下の数・戻った数 / 最初の着地の落とし口
+	bool bHatchPendSeen = false; float HatchRetT = -1.f;        // 🔴 C-4H 段 6: この試しで保留を見た / 保留が閉じてからの秒
 	// ---- エイムのリグ（段 14）----
 	void TickAimRig(float Dt, AXGearCCPawn* P, const FXGearCCSpawn& S0);
 	int32 AimStep = 0, AimOk = 0, AimNg = 0;

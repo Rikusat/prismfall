@@ -793,8 +793,8 @@ void AXGearCCPawn::ResetSlopeStats()
 float AXGearCCPawn::ArmTargetM() const { return Arm ? Arm->TargetArmLength / M2Cm : 0.f; }
 
 // 🔴 C-4H 段 6: 内部の段差の帯と戻りの待ち（Ric 2026-11-18 = 遮蔽の上・結晶の輪の根元に乗るのは受け入れ。閉じ込めは 🔴）
-static constexpr float FallStepMaxM = 3.5f;    // 内部の床からこの高さ以内 = 内部の段差（遮蔽 1.8m + 機体の箱の中心 0.5〜0.8m）
-static constexpr float FallRingTolM = 2.0f;    // 内部の半径 + これ = 結晶の輪の根元まで
+static constexpr float FallStepMaxM = 8.0f;    // 内部の床からこの高さ以内の面 = 内部の段差（遮蔽 1.8m・結晶の輪の斜面 4.3m を見た = hatch_k084_b45 の試し 6）。床板 +25.9m・挟まり 19.8m は外
+static constexpr float FallRingTolM = 3.0f;    // 内部の半径 + これ = 結晶の輪の根元〜斜面まで（ブーストの斜めは口から 7.5〜8.9m 運ばれて r 30.2〜31.7）
 static constexpr float FallReturnSec = 6.0f;   // 内部の段差に着地してから内部の床へ戻るまでの待ち
 
 bool AXGearCCPawn::InteriorFloorZM(float& OutZF) const
@@ -821,7 +821,7 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		{
 			float ZF0 = 0.f;
 			const float ZoneR0 = GM ? GM->ZoneRM : 0.f;
-			if (FallHatchIdx < 0 && ZoneR0 > 0.f && InteriorFloorZM(ZF0) && S.Size() <= ZoneR0 + FallRingTolM && Move->FallStartPosCm.Z / M2Cm - ZF0 <= FallStepMaxM) { bFallStep = true; }
+			if (FallHatchIdx < 0 && ZoneR0 > 0.f && InteriorFloorZM(ZF0) && S.Size() <= ZoneR0 + FallRingTolM && Move->FallStartPosCm.Z / M2Cm - ZF0 <= FallStepMaxM + 1.0f) { bFallStep = true; }   // 落ち始めの高さ = 機体の箱の中心（面 + 0.5〜0.8m）
 		}
 		if (FallHatchIdx < 0 && !bFallStep) { ++FallBad; }
 		{   // 🔴 段 3 の追い: 落とし口の中心を降下に渡す（挟まったら当たりを掃かずにここへ滑らせる = xgear.CCWedgeSlide）
@@ -875,9 +875,11 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		const bool bFloorIn = bZFi && bInZone && FMath::Abs(LandFloorM - ZFi) <= 0.3f && !FloorWhat.Contains(TEXT("COVER"));
 		bool bResolved = false;
 		if (bHatch && bInZone && bFloorOk && bDropOk) { LastFallVerdict = TEXT("✅ 内部の床"); }
-		else if (bHatch && bDropOk && bBand)
+		else if (bHatch && bBand)   // 段差の上へ着地 = 落差は床板 − 段差の高さ（0.9 倍の条件は掛けない）
 		{
-			FallPendWhat = FloorWhat.Contains(TEXT("COVER")) ? TEXT("内部の遮蔽の上") : (!bInZone ? TEXT("内部の外寄り（結晶の輪の根元）") : TEXT("内部の段差の上"));
+			FallPendWhat = FloorWhat.Contains(TEXT("COVER")) ? TEXT("内部の遮蔽の上")
+			             : (FMath::Abs(LandFloorM - ZFi) <= 0.3f ? TEXT("内部の床の外寄り（結晶の輪の根元）")
+			             : (FloorWhat.Contains(TEXT("CORE")) ? TEXT("結晶の輪の斜面") : TEXT("内部の段差の上")));
 			LastFallVerdict = FString::Printf(TEXT("⚪ %s = 保留（内部の床へ戻るのを待つ・%.0f 秒）"), *FallPendWhat, FallReturnSec);
 			FallPend = 1; FallPendT = 0.f;
 		}

@@ -4887,7 +4887,7 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 		}
 		P->PlaceAtLevel(T.Start, T.StartYaw, T.StartZ);
 		HatchDrop0 = P->Move->DropCount; HatchFall0 = P->Move->FallStarts; HatchWall0 = P->Move->WallHits; HatchLip0 = P->Move->LipReturns;
-		HatchBad0 = P->FallBad; HatchRet0 = P->FallReturns; HatchFirstHatch = -1;   // 🔴 C-4H 段 6
+		HatchBad0 = P->FallBad; HatchRet0 = P->FallReturns; HatchFirstHatch = -1; bHatchPendSeen = false; HatchRetT = -1.f;   // 🔴 C-4H 段 6
 		HatchT = 0.f; HatchWay = 0; HatchVMax = 0.f; HatchVLip = 0.f; HatchSupT = 0.f; HatchEscT = -1.f; HatchFallT0 = -1.f; HatchLandT0 = -1.f;
 		P->FallPostXY = P->MapXY();
 		P->SetDrive(0.f, 0.f, true);
@@ -4954,10 +4954,14 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 		return;
 	case 4:   // 着地（または縁へ戻った）の後 1.3 秒（前へ押す = 動けるか）
 	{
-		// 🔴 C-4H 段 6: 内部の段差に着地（保留）= 内部の床へ戻るまで（≤ 6.5 秒）人のようにコアの中心へ舵を切る（xgear.CCHatchRigEscape 0 = 前と同じ真っ直ぐ）
+		// 🔴 C-4H 段 6: 内部の段差に着地（保留）= 内部の床へ戻るまで人のようにコアの中心へ舵を切り、戻ってから 1 秒走る（≤ 8 秒・xgear.CCHatchRigEscape 0 = 前と同じ真っ直ぐ）
 		if (HatchFirstHatch < 0 && P->Move->DropCount > HatchDrop0) { HatchFirstHatch = P->FallHatchIdx; }
 		const bool bPend = (P->FallPend == 1);
-		if (bPend && GXGearCCHatchRigEscape != 0)
+		// 保留が閉じた（戻った / 戻らない）= そこから 1 秒走って「動いた」を測る（閉じた所から）
+		if (bPend) { bHatchPendSeen = true; HatchRetT = -1.f; }
+		else if (bHatchPendSeen && HatchRetT < 0.f) { HatchRetT = 0.f; P->FallPostXY = P->MapXY(); }
+		else if (HatchRetT >= 0.f) { HatchRetT += Dt; }
+		if ((bPend || bHatchPendSeen) && GXGearCCHatchRigEscape != 0)
 		{
 			const float ErrC = ErrTo(FVector2D::ZeroVector);
 			if (T.bKeys) { KW = true; KA = (ErrC > 6.f); KD = (ErrC < -6.f); }
@@ -4965,7 +4969,8 @@ void AXGearCCGameMode::TickHatchRig(float Dt, AXGearCCPawn* P)
 		}
 		else if (T.bKeys) { KW = true; }
 		else { P->SetDrive(1.f, 0.f, false); }
-		if ((HatchT >= 1.3f && !bPend) || HatchT >= 6.5f) { Done(P->Move->DropCount > HatchDrop0 ? TEXT("着地した") : TEXT("縁へ戻った")); return; }
+		const bool bAfterRet = !bHatchPendSeen || HatchRetT >= 1.0f;
+		if ((HatchT >= 1.3f && !bPend && bAfterRet) || HatchT >= 8.0f) { Done(P->Move->DropCount > HatchDrop0 ? TEXT("着地した") : TEXT("縁へ戻った")); return; }
 		break;
 	}
 	default:
