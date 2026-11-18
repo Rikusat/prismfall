@@ -2047,7 +2047,7 @@ void AXGearCCGameMode::ApplyKitMaterials()
 		{
 			// 🔴 C-4H 段 7: 中州の状態の色の見本（制圧の規則は C-3）。3 = 各中州をその側の色: 設計の y < 0（UE の Y > 0）= A = 青 = SW
 			const bool bZone = Cls.Contains(TEXT("_ZONE"));
-			const bool bBlue = (GXGearCCIsleState == 1) || (GXGearCCIsleState == 3 && It->GetComponentsBoundingBox().GetCenter().Y > 0.0);
+			const bool bBlue = (GXGearCCIsleState == 1) || (GXGearCCIsleState == 3 && C->Bounds.Origin.Y > 0.0);   // 🔴 部品の見えの範囲（GetComponentsBoundingBox の既定は当たりのある部品だけ = 当たり無しの印は空の箱）
 			Use = StateMat(bBlue ? TEXT("BLUE") : TEXT("RED"), bZone ? TEXT("ZONE") : TEXT("MARK"));
 			if (!Use) { ++NIsleMiss; } else if (bBlue) { ++NIsleBlue; } else { ++NIsleRed; }
 		}

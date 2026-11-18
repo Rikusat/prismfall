@@ -1,0 +1,17 @@
+[CC-EXT] レリック（RELIC_01）: 配置の行 2 ｜ xgear.CCRelic 0 = 置かない（既定）（🔴 C-4H 段 7 = Ric 2026-11-18 docs/78 §5c.5: CORE CONQUEST から外す・資産とコードは残す = docs/70 §8）
+[CC-SUBTREE] サブ拠点の結晶の樹 xgear.CCSubTree -1（実効の段 2・既定 2）｜ 樹を出さないときの物 0/0・段 1 0/0・段 2 0/0・段 3 0/0（出している/在る）
+[CC-ISLESTATE] xgear.CCIsleState 0（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 0・赤 0
+[CC-ISLESTATE] xgear.CCIsleState 3（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 0・赤 4
+[CC-ISLESTATE] xgear.CCIsleState 1（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 4・赤 0
+[CC-ISLESTATE] xgear.CCIsleState 2（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 0・赤 4
+[CC-EXT] 宙に浮くレリック relic_SW: 中心 (-125.9, -102.0, 6.00)m・高さ 6.0m（資産の最大辺 0.987m × 6.08）・影なし ｜ 当たりの設定（置いた直後の読み）= 名前 NoCollision・資産の既定を使う 0・アクターの当たり 0（線に当たるかは [CC-SHADE] の「レリックに当たった線」で数える）
+[CC-EXT] 宙に浮くレリック relic_NW: 中心 (-125.9, 102.0, 6.00)m・高さ 6.0m（資産の最大辺 0.987m × 6.08）・影なし ｜ 当たりの設定（置いた直後の読み）= 名前 NoCollision・資産の既定を使う 0・アクターの当たり 0（線に当たるかは [CC-SHADE] の「レリックに当たった線」で数える）
+[CC-ISLESTATE] xgear.CCIsleState 0（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 0・赤 0
+[CC-ISLESTATE] xgear.CCIsleState 3（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 0・赤 4
+[CC-ISLESTATE] xgear.CCIsleState 1（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 4・赤 0
+[CC-ISLESTATE] xgear.CCIsleState 2（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 0・赤 4
+[CC-ISLESTATE] xgear.CCIsleState 0（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 0・赤 0
+[CC-ISLESTATE] xgear.CCIsleState 3（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 0・赤 4
+[CC-ISLESTATE] xgear.CCIsleState 1（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 4・赤 0
+[CC-ISLESTATE] xgear.CCIsleState 2（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 0・赤 4
+[CC-ISLESTATE] xgear.CCIsleState 0（0 中立 / 1 両方青 / 2 両方赤 / 3 SW 青・NW 赤）｜ 中州の印と床の線: 青 0・赤 0
