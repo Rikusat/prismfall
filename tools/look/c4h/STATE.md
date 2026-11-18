@@ -194,3 +194,4 @@
 ## C-4H 段 9（Ric 2026-11-19 AD の判定）
 - [N1] E2 台座（出し直し）の受け入れ = tools/look/c4h/c4h9/e2_accept.py（条件は数を見る前に決めた・対照 7 つ ✅）: ① 8 角 ✅（n=8 0.009 / 6 0.048）・比 0.96（頼んだ 2.5 = ほぼ立方体）・docs の置き方 ✗（幅 2.32 m）・面を合わせた置き方（×5.894・4.49 m 沈める）= ② p95 +17.7（上の縁の面取り 0.25 m × 13〜20 cm + 頂の 1 m 下の横の溝 +15〜21 cm・中ほど ±10 の内）③ p1 −7.0 ④ 縁の面取りで r 2.82（窪み自体は r ≤ 1.4）⑤ 1 格子 +9 cm → 棚。
 - [N2] C++: RoleCamK 表（既定 1.0）+ xgear.CCRoleCamK（A:D:S:O:J）+ freeze の CMD_A に CCRoleHullK・CCRoleCamK のリセット。次 = build（--skip-content）→ 掃引。
+- [N3] sweep1 (build after p105): AS = 1.62×OP area; interp (rb·rc mean, 2 points): DEF K 0.687 / SUP K 0.768 / JAM CamK 0.748 / (OP CamK 0.787 = not applied). Neg ctl hidden diff 0..21 px. p108 table -> build OK. NEXT: table run (verify ±3% + camera top at -45+boost).

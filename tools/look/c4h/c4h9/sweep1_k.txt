@@ -1,0 +1,1 @@
+mode=sweep args=C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h9/sweep1 sweep 0.64 0.69 0.74 0.79 0.72 0.82 0.78 0.86
