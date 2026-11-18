@@ -10,16 +10,19 @@ FR="ra/chase/-57.36/-81.92/0.07/55/-8/88~rb/chase/-215/0/0.07/90/-8/88~rc/chase/
 FX="ShowFlag.Bloom 0|ShowFlag.EyeAdaptation 0"
 V="xgear.CCShipHide 3"; H="xgear.CCShipHide 1"
 K() { echo "xgear.CCRoleHullK $1"; }
+# 🔴 框のリグは B のどの状態でも先に A の命令（xgear.CCRole 3）を掛け直してから B を重ねる = B の状態ごとにロールと倍率を全部書く
+#    （1 回目 = 倍率だけの状態がオペレーターへ戻り・隠す枚もオペレーターのカメラで撮られた = 出来すぎの 0% と画面全体の差）
+R() { echo "xgear.CCRole $1|xgear.CCRoleHullK $2"; }
 A="$FX|$V|xgear.CCRole 3|$(K -1:-1:-1:-1:-1)"
 if [ "$mode" = "table" ]; then
   # 決めた後（表の値 = xgear.CCRoleHullK は全部 −1）: 状態 = WARM,OP:v,OP:h,DF:v,DF:h,SP:v,SP:h,JM:v,JM:h
-  B="$V||$H||xgear.CCRole 1|$V||$H||xgear.CCRole 2|$V||$H||xgear.CCRole 4|$V||$H"
+  B="$(R 3 -1:-1:-1:-1:-1)|$V||$(R 3 -1:-1:-1:-1:-1)|$H||$(R 1 -1:-1:-1:-1:-1)|$V||$(R 1 -1:-1:-1:-1:-1)|$H||$(R 2 -1:-1:-1:-1:-1)|$V||$(R 2 -1:-1:-1:-1:-1)|$H||$(R 4 -1:-1:-1:-1:-1)|$V||$(R 4 -1:-1:-1:-1:-1)|$H"
   STATES="WARM:x,OP:v,OP:h,DF:v,DF:h,SP:v,SP:h,JM:v,JM:h"
 else
-  B="$V||$H"
-  B="$B||xgear.CCRole 1|$(K -1:1:-1:-1:-1)|$V||$H||$(K -1:$KD:-1:-1:-1)|$V||$H"
-  B="$B||xgear.CCRole 2|$(K -1:-1:1:-1:-1)|$V||$H||$(K -1:-1:$KS:-1:-1)|$V||$H"
-  B="$B||xgear.CCRole 4|$(K -1:-1:-1:-1:1)|$V||$H||$(K -1:-1:-1:-1:$KJ)|$V||$H"
+  B="$(R 3 -1:-1:-1:-1:-1)|$V||$(R 3 -1:-1:-1:-1:-1)|$H"
+  B="$B||$(R 1 -1:1:-1:-1:-1)|$V||$(R 1 -1:1:-1:-1:-1)|$H||$(R 1 -1:$KD:-1:-1:-1)|$V||$(R 1 -1:$KD:-1:-1:-1)|$H"
+  B="$B||$(R 2 -1:-1:1:-1:-1)|$V||$(R 2 -1:-1:1:-1:-1)|$H||$(R 2 -1:-1:$KS:-1:-1)|$V||$(R 2 -1:-1:$KS:-1:-1)|$H"
+  B="$B||$(R 4 -1:-1:-1:-1:1)|$V||$(R 4 -1:-1:-1:-1:1)|$H||$(R 4 -1:-1:-1:-1:$KJ)|$V||$(R 4 -1:-1:-1:-1:$KJ)|$H"
   STATES="WARM:x,OP:v,OP:h,DF100:v,DF100:h,DFk:v,DFk:h,SP100:v,SP100:h,SPk:v,SPk:h,JM100:v,JM100:h,JMk:v,JMk:h"
 fi
 mkdir -p "$out"

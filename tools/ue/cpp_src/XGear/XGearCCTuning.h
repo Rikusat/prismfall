@@ -30,7 +30,11 @@ namespace XGearCC
 	//   🔴 ×0.68 = 長 2.18 × 幅 1.39 × 高 0.58 m・当たりの箱 半 1.09 × 0.69 × 0.30 m（半高の下限 0.30 m = 見えの 0.29 m より 0.7 cm 高い）
 	//   🔴 C-4H 段 6（Ric 2026-11-18 AA の判定「アサルトが小さすぎる。縮める前（1.0 倍）と今（0.68 倍）の中間 = 0.84 倍にする（見た目と当たりの両方）」）:
 	//      ASSAULT 0.68 → **0.84**。部屋では xgear.CCAssaultHullK（0.3〜2・1 = 縮める前・-1 = この表）で値を動かせる。乗っている画面の数 = REPORT_C4H_6
-	inline const float RoleHullK[] = { 0.84f, 1.00f, 1.00f, 1.00f, 1.00f };   // ASSAULT / DEFENDER / SUPPORT / OPERATOR / JAMMER（🔴 C-4H 段 8: 新しい DEFENDER・SUPPORT・JAMMER は測って決める = 今は仮の 1.00）
+	// 🔴 C-4H 段 8（Ric 2026-11-19「オペレーターと同じ作法 = 乗っているときの画面の大きさで合わせる」）: 新しい DEFENDER・SUPPORT（水平に起こした）・JAMMER（前の DEFENDER）=
+	//    推しで進めた = アサルト 0.84 と同じ「画面の幅をオペレーターにそろえる」（框 ra・rb・rc の真ん中・tools/look/c4h/c4h8/ride8_sweep2_b56.txt）。
+	//    DEFENDER 0.98（幅 ±1%・高さ +127%・面積 +257% = 背が高い）/ SUPPORT 0.905 / JAMMER 1.054（幅をそろえる 1.065 より半幅の上限 = OPERATOR の 1.60 m が先）。
+	//    戻す = この表 1.00 / 部屋で動かす = xgear.CCRoleHullK（A:D:S:O:J）
+	inline const float RoleHullK[] = { 0.84f, 0.98f, 0.905f, 1.00f, 1.054f };   // ASSAULT / DEFENDER / SUPPORT / OPERATOR / JAMMER（🔴 C-4H 段 8 = 上の注）
 
 	// ---- 操作則 = 舵（REPORT_C1 §3.6 案 A・Ric 裁定 3）----
 	//   止まっていると曲がれない（v < RudderVRef で比例して落ちる）。最高速の旋回半径 = v / ω = 11.6m（全ロール同じ）。
