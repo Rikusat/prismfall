@@ -1,0 +1,10 @@
+[CC-FREEZE] 🔴 この撮り方の枚と比べます（違う構図の枚は無意味）: py -3 tools/xgear_cc_freeze.py --capture（= C:\Users\佐藤　陸\prismfall\prismfall\tools\xgear_ready.py --field cc --map /Game/XGear/Maps/XGear_CCK_HaloB --skip-content --skip-build --lookdev --kill --lookdev-sec … --exec-extra は capture_cmd() の中）
+[CC-FREEZE] ① 設定値: 53 件を照合 — ✅ 一致
+[CC-FREEZE] ② 画素: 24 枚を照合 — 🔴 1 件が不一致 ｜ いちばん大きい差 = 平均 2.0%・明るい画素 6.4%・上位 0.2% 0.1%
+    🔴 osw mean: 基準 159.88 → 現物 163.10（2% 差・許容 2%）
+[CC-FREEZE] ③ 見えの決まり: 4 行 — 🔴 1 行
+    ✅ 暗い東の下限 d3m の L* p10 ≥ 37 = 45.9（基準 45.5）
+    ✅ 暗い東の下限 d3mR の L* p10 ≥ 37 = 44.9（基準 44.2）
+    ✅ 白飛びの芯 ≤ 1.5%（8 框の中央値） = 1.45%（基準 1.05%）
+    🔴 主色 ≥ 0.50 かつ 主色 + 暖色 ≥ 0.90 = 0.501 / 0.896（基準 0.511 / 0.909）
+[CC-FREEZE] ❌ 凍結から外れた（① 設定 かつ ② 画素 かつ ③ 決まり）
