@@ -1,0 +1,5 @@
+      1 [CC-CAMPILLAR] isle_NW: 柱を置いた = 台座の上面 z 1.27 m → 床（z 0.07）+ 5.3 = z 5.37 m・半径 3.0 m（物の種類 Destructible・応答 = Camera だけ Block）
+      1 [CC-CAMPILLAR] isle_SW: 柱を置いた = 台座の上面 z 1.27 m → 床（z 0.07）+ 5.3 = z 5.37 m・半径 3.0 m（物の種類 Destructible・応答 = Camera だけ Block）
+      3 [CC-CAMPILLAR] xgear.CCCamPillar 0・樹の段 3 = 柱 無効 0 / 2 本 ｜ 柱を貫く線: Camera が柱で止まった 0 本・Visibility（弾・射線）0 本・Pawn（機体）0 本 ✅（切った = カメラも素通り）
+      3 [CC-CAMPILLAR] xgear.CCCamPillar 1・樹の段 0 = 柱 無効 0 / 2 本 ｜ 柱を貫く線: Camera が柱で止まった 0 本・Visibility（弾・射線）0 本・Pawn（機体）0 本 ✅（切った = カメラも素通り）
+      7 [CC-CAMPILLAR] xgear.CCCamPillar 1・樹の段 3 = 柱 有効 2 / 2 本 ｜ 柱を貫く線: Camera が柱で止まった 2 本・Visibility（弾・射線）0 本・Pawn（機体）0 本 ✅（カメラだけ止まる）
