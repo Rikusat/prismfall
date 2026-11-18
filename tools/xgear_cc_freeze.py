@@ -12,7 +12,8 @@ Ric が確認部屋で合格を出した見え（R 群・2026-11-13）を基準�
   ③ 見えの決まり   … 向きのある絶対の線（基準からの差ではない）:
        暗い東の下限  d3m・d3mR の L* p10 ≥ 37（空・チーム色・自機を除く = docs/80 §13.6）
        白飛びの芯    ≤ 1.5%（8 框の中央値）
-       主色          青〜藍〜紫 ≥ 0.50 かつ 青〜藍〜紫 + 暖色 ≥ 0.90（docs/80 §13.11 = 夕暮れの暖色は主色の外に数えない）
+       主色          青〜藍〜紫 ≥ 0.50 かつ 框ごとの（青〜藍〜紫 + 暖色）の中央値 ≥ 0.90（docs/80 §13.11 = 夕暮れの暖色は主色の外に数えない）
+                     🔴 Ric 2026-11-18（C-4H 段 7・台帳 C-337）: 和は框ごとに取ってから中央値（前 = 主色の中央値 + 暖色の中央値 = 自機の大きさで揺れた）
 
 🔴 ① だけだと材を別物に差し替えた変化が通る。② だけだと「暗くして露出で戻した」が通る。③ だけだと決まりの内側の変化が通る。
 
@@ -200,6 +201,7 @@ def rules(d, state, geo):
     out["white_core"] = float(np.median(core)) if core else None
     out["main3"] = float(np.median([h[0] for h in hs])) if hs else None
     out["warm"] = float(np.median([h[1] for h in hs])) if hs else None
+    out["sum_fr"] = float(np.median([h[0] + h[1] for h in hs])) if hs else None   # 🔴 C-4H 段 7（Ric 2026-11-18）: 框ごとの（主色 + 暖色）の中央値
     return out
 
 
@@ -211,9 +213,10 @@ def rule_lines(r):
         res.append(("暗い東の下限 %s の L* p10 ≥ %.0f" % (n, P10_MIN), "未測定" if v is None else "%.1f" % v, None if v is None else v >= P10_MIN))
     v = r.get("white_core")
     res.append(("白飛びの芯 ≤ %.1f%%（%d 框の中央値）" % (CORE_MAX * 100, r.get("aer_n", 0)), "未測定" if v is None else "%.2f%%" % (v * 100), None if v is None else v <= CORE_MAX))
-    m, w = r.get("main3"), r.get("warm")
-    ok = None if m is None else (m >= MAIN3_MIN and m + w >= MAIN_WARM_MIN)
-    res.append(("主色 ≥ %.2f かつ 主色 + 暖色 ≥ %.2f" % (MAIN3_MIN, MAIN_WARM_MIN), "未測定" if m is None else "%.3f / %.3f" % (m, m + w), ok))
+    m, w, sf = r.get("main3"), r.get("warm"), r.get("sum_fr")
+    ok = None if (m is None or sf is None) else (m >= MAIN3_MIN and sf >= MAIN_WARM_MIN)
+    res.append(("主色 ≥ %.2f かつ 框ごとの（主色 + 暖色）の中央値 ≥ %.2f" % (MAIN3_MIN, MAIN_WARM_MIN),
+                "未測定" if (m is None or sf is None) else "%.3f / %.3f（参考: 前の数え方 = 中央値の和 %.3f）" % (m, sf, m + w), ok))
     return res
 
 
