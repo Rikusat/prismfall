@@ -85,7 +85,7 @@ static FAutoConsoleVariableRef CVarXGearCCColorRow(TEXT("xgear.CCColorRow"), GXG
 	TEXT("CC: チーム色の見本を出撃点の前に並べる（0 = 無し / 1 = 並べる / 2 = 並べて自機を止める = 撮影用）"));
 static int32 GXGearCCColorRowRole = 0;   // 🔴 C-4H 段 4: 色見本の列の機体の役割（OPERATOR の発光とチーム色の見分けを同じ灯で比べる = 框 O-1）
 static FAutoConsoleVariableRef CVarXGearCCColorRowRole(TEXT("xgear.CCColorRowRole"), GXGearCCColorRowRole,
-	TEXT("CC: 色見本の列の機体の役割（0 = ASSAULT = 既定・前と同じ / 1 DEFENDER / 2 SUPPORT / 3 OPERATOR）。変えると並べ直す"));
+	TEXT("CC: 色見本の列の機体の役割（0 = ASSAULT = 既定・前と同じ / 1 DEFENDER / 2 SUPPORT / 3 OPERATOR / 4 JAMMER〔C-4H 段 8〕）。変えると並べ直す"));
 static int32 GLastColorRowRole = 0;
 static float GXGearCCColorLux = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCColorLux(TEXT("xgear.CCColorLux"), GXGearCCColorLux,
@@ -3128,7 +3128,7 @@ void AXGearCCGameMode::SetColorRow(bool bOn)
 		                                                             ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if (!D) { continue; }
 		D->Team = PlayerTeam;
-		const int32 RowRole = FMath::Clamp(GXGearCCColorRowRole, 0, 3);   // 🔴 段 4: 既定 0 = 前と同じ
+		const int32 RowRole = FMath::Clamp(GXGearCCColorRowRole, 0, RoleCount() - 1);   // 🔴 段 4: 既定 0 = 前と同じ / 🔴 段 8: 5 つ目のロール（JAMMER = 4）まで
 		D->RoleIdx = RowRole;
 		D->GearKey = GearKeyForRole(RowRole);
 		D->bHasColorOverride = true;
