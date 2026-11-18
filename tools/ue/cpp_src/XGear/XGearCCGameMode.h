@@ -151,6 +151,7 @@ private:
 	void ApplySubTree();                // 🔴 C-4H 段 7: サブ拠点の結晶の樹（xgear.CCSubTree）
 	int32 LastSubTree = -999;
 	int32 LastIsleState = -999;         // 🔴 C-4H 段 7: xgear.CCIsleState（中州の状態の色の見本）
+	int32 LastIsleBody = -999;          // 🔴 C-4H 段 7（D-5）: xgear.CCIsleBody
 	int32 LastSight = 0;                // C-2N-D: xgear.CCSight（射線の検算 = 値が変わるたびに 1 回）
 	int32 LastShade = 0;                // 🔴 C-2P: xgear.CCShade（光の公平の計器 = 値が変わるたびに 1 回）
 	void ProbeShade();
@@ -180,6 +181,7 @@ private:
 	// 🔴 L-B 段 1: 結晶の見せ方の有効値（xgear.CCCrystalLook を明示 = その値 / 既定 −1 = L-B の結晶のビットが入なら 5 = v2・切なら 18 が焼いたタグ = 1 = (a)）
 	int32 CrystalLookEff() const;
 	mutable int32 CrystalLookDefTag = -2;            // 18 が焼いたタグ CCK_CRYSTALLOOK_n（−2 = まだ読んでいない）
+	UPROPERTY(Transient) TMap<FString, TObjectPtr<class UMaterialInstanceDynamic>> SubTreeMIDs;   // 🔴 C-4H 段 7（D-5）: 樹の類ごとの状態（State）
 	UPROPERTY(Transient) TMap<TObjectPtr<UMaterialInterface>, TObjectPtr<class UMaterialInstanceDynamic>> GemMIDs;   // CORE2 の状態（State・PulseHold）
 	float LastCoreScale = -999.f;                    // L-A §0: xgear.CCCoreScale（測る口）
 	int32 LastKitGeom = -999;                        // L-A §3: xgear.CCKitGeom（ジオメトリ表示の枚）

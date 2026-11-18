@@ -78,7 +78,9 @@ CMD_A = ("ShowFlag.Bloom 2|ShowFlag.Fog 2|ShowFlag.Atmosphere 2|ShowFlag.Tonemap
          "|xgear.CCKitSDF -1|xgear.CCKitSun -1|xgear.CCKitSky -1|xgear.CCKitSunRGB -|xgear.CCKitEV -99|xgear.CCKitVSM -1|xgear.CCKitDFAO -1"
          "|r.Lumen.DiffuseIndirect.Allow 0|r.Lumen.Reflections.Allow 0|xgear.GearShadow 0|xgear.LC -1"
          # 🔴 C-2P: 増築の cvar（橋 = 立った姿・仮の形の印 = 出す・レリック = 2 = 止めた姿。回って上下する物が框に入ると撮るたびに画が動く）
-         "|xgear.CCBridge -1|xgear.CCPlaceholder 1|xgear.CCRelic 2"
+         "|xgear.CCBridge -1|xgear.CCPlaceholder 1|xgear.CCRelic 0"
+         # 🔴 C-4H 段 7（Ric 2026-11-18 = サブ拠点は結晶）: レリックの既定 = 0（置かない）・結晶の樹 = −1（既定の段）・中州の状態の色の見本 = 0（中立）・体へ配る = 1（既定）
+         "|xgear.CCSubTree -1|xgear.CCIsleState 0|xgear.CCIsleBody 1"
          # 🔴 C-4H 段 4: 可動橋の腕と索（既定 3）→ 段 5: 葉の道の面 = 床の材（既定 15）+ ASSAULT の船体の倍率（既定 = 表の値）
          "|xgear.CCBridgeLook 15|xgear.CCAssaultHullK -1")
 # B = 類の色（形だけ・後処理なし）= 空・チーム色・床を型抜きするための枚
@@ -91,7 +93,7 @@ TOL = (("mean", 0.02), ("bright", 0.10), ("top02", 0.02))
 P10_MIN, CORE_MAX, MAIN3_MIN, MAIN_WARM_MIN = 37.0, 0.015, 0.50, 0.90
 
 
-def capture_cmd(kitasset=None, hullk=None):
+def capture_cmd(kitasset=None, hullk=None, relic=None, subtree=None):
     # 🔴 C-4H: --kitasset <マスク> = 資産のマスクを渡して撮る（組み込み前に戻した状態 = 8351991 が、登録済みの基準と一致する事を確かめる口）。既定 = -1 = 建てた既定
     cmd_a = CMD_A if kitasset is None else CMD_A.replace("xgear.CCKitAsset -1", "xgear.CCKitAsset %d" % kitasset)
     assert kitasset is None or cmd_a != CMD_A
@@ -99,6 +101,15 @@ def capture_cmd(kitasset=None, hullk=None):
     if hullk is not None:
         c2 = cmd_a.replace("xgear.CCAssaultHullK -1", "xgear.CCAssaultHullK %g" % hullk)
         assert c2 != cmd_a
+        cmd_a = c2
+    # 🔴 C-4H 段 7: --relic / --subtree = 戻しの検査の口（前の見え = --subtree 0 --relic 2 = 2026-11-18 に登録した基準〔build 49〕と同じ状態）
+    if relic is not None:
+        c2 = cmd_a.replace("xgear.CCRelic 0", "xgear.CCRelic %d" % relic)
+        assert relic == 0 or c2 != cmd_a
+        cmd_a = c2
+    if subtree is not None:
+        c2 = cmd_a.replace("xgear.CCSubTree -1", "xgear.CCSubTree %d" % subtree)
+        assert subtree == -1 or c2 != cmd_a
         cmd_a = c2
     extra = ("xgear.CCHud 0, xgear.CCFrameABSettle 2.5, xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8"
              % (XF, ":".join(FRAMES), cmd_a, CMD_GEO))
@@ -231,6 +242,8 @@ def main():
     ap.add_argument("--geo", default="B", help="類の色の状態の札（--capture で撮った枚 = B。状態を並べたランの枚なら B1…B6 のどれか）")
     ap.add_argument("--json", default="")
     ap.add_argument("--kitasset", type=int, default=None, help="--capture: xgear.CCKitAsset のマスクを渡して撮る（既定 = -1 = 建てた既定。8351991 = C-4H の資産の組み込み前）")
+    ap.add_argument("--relic", type=int, default=None, help="--capture: xgear.CCRelic（C-4H 段 7・既定 0 = 置かない / 2 = 止めた姿 = 前の見え）")
+    ap.add_argument("--subtree", type=int, default=None, help="--capture: xgear.CCSubTree（C-4H 段 7・既定 −1 = 既定の段 / 0 = 樹なし = 前の見え）")
     ap.add_argument("--hullk", type=float, default=None, help="--capture: xgear.CCAssaultHullK（C-4H 段 5・1 = 縮める前の ASSAULT）")
     a = ap.parse_args()
 
@@ -238,7 +251,7 @@ def main():
         for p in glob.glob(os.path.join(SHOT_DIR, "frame_*.png")):
             os.remove(p)   # 前のランの枚を黙って拾わない
         env = dict(os.environ, XGEAR_RUN_BY="cc")
-        rc = subprocess.call(capture_cmd(a.kitasset, a.hullk), cwd=REPO, env=env)
+        rc = subprocess.call(capture_cmd(a.kitasset, a.hullk, a.relic, a.subtree), cwd=REPO, env=env)   # 🔴 C-4H 段 7: --relic / --subtree
         n = len(glob.glob(os.path.join(SHOT_DIR, "frame_*_%s.png" % a.state)))
         print("[CC-FREEZE] 撮影 exit=%d ・状態 %s の枚 %d / %d" % (rc, a.state, n, len(FRAMES)))
         return 0 if (rc == 0 and n == len(FRAMES)) else 1
