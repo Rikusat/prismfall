@@ -42,6 +42,11 @@ public:
 	bool bBrake = false;
 	bool bBoost = false;           // 🔴 C-4H: ブーストの入力（段 2 から Space・リグ）
 	bool bHeadingLock = false;     // 🔴 C-4H 段 2: 自由アングル（Shift）= 進行方向を固定（舵の入力を全部 無視し、回っていた分もその場で止める）
+	// 🔴 完成フェーズ 段 1（docs/86 §3-2）: 照準へ舵 = 入力は「狙う向き（世界のヨー）」。舵への変換は刻みの中（今の船体の向きとの差 ÷ 舵いっぱいの角）
+	bool bAimSteer = false;
+	float AimWorldYawDeg = 0.f;
+	float AimSteerFullDeg = 30.f;  // 舵いっぱいになる角（エイムの組の SteerDeg）
+	float SteerOut = 0.f;          // 直近の刻みで実際に効いた舵（キー + 照準）= 表示と記録
 
 	// 🔴 C-4H（Ric 2026-11-16・docs/84）: 挙動の組から決まる数（機体が ApplyRole で書く。初期値 = 組 0 = C-4H の前）
 	bool bLegacy = true;           // 組 0 = 前の式そのもの（StopK・ブースト・ブレーキ旋回・戻りの率を使わない）

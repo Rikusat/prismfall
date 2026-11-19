@@ -287,6 +287,7 @@ private:
 	float RigLogT = 0.f;
 	FVector2D RigP0 = FVector2D::ZeroVector;
 	float RigYaw0 = 0.f, RigBody0 = 0.f, RigVMaxSeen = 0.f, RigT95 = -1.f;
+	int64 RigStep0 = 0;   // 🔴 完成フェーズ 段 1: 最高速の窓の始めの刻みの番号（刻みの時間で割る）
 	FVector2D RigPrevP = FVector2D::ZeroVector;
 	float RigPrevYaw = 0.f, RigPrevT = 0.f;
 	int32 RigWall0 = 0;

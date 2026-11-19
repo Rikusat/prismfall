@@ -188,6 +188,8 @@ void UXGearCCMovement::StopNow()
 	SideSpeedMps = 0.f;
 	Throttle = 0.f;
 	Steer = 0.f;
+	bAimSteer = false;
+	SteerOut = 0.f;
 	bBrake = false;
 	bBoost = false;        // 🔴 C-4H: 置き直し = ブーストも切り、計器を満に戻す（リグの出発の条件を揃える）
 	bBoosting = false;
@@ -491,7 +493,13 @@ void UXGearCCMovement::StepOnce(float Dt)
 
 		// ---- 舵 ----
 		const float WFull = DesignYawRateDeg(VF, bBrake);
-		const float WCmd = FMath::Clamp(Steer, -1.f, 1.f) * WFull * ((VF >= (bLegacy ? 0.f : -0.2f)) ? 1.f : -1.f);
+		float SteerEff = FMath::Clamp(Steer, -1.f, 1.f);
+		if (bAimSteer && !bHeadingLock && AimSteerFullDeg > 0.f)
+		{
+			SteerEff = FMath::Clamp(SteerEff + FMath::FindDeltaAngleDegrees(Rot.Yaw, AimWorldYawDeg) / AimSteerFullDeg, -1.f, 1.f);   // 🔴 完成フェーズ 段 1: 照準へ舵（刻みの中）
+		}
+		SteerOut = SteerEff;
+		const float WCmd = SteerEff * WFull * ((VF >= (bLegacy ? 0.f : -0.2f)) ? 1.f : -1.f);
 		if (bHeadingLock)
 		{
 			YawRateDeg = 0.f;   // 🔴 C-4H 段 2: 自由アングル = 進行方向を固定（押した瞬間に回っていた分も止める = 舵の遅れのぶん回り続けない）。壁の応答（縁で機首を寄せる）は物理なので残す

@@ -428,6 +428,7 @@ void AXGearCCPawn::SetDrive(float Throttle, float Steer, bool bBrake, bool bBoos
 	Move->Steer = Steer;
 	Move->bBrake = bBrake;
 	Move->bBoost = bBoost;
+	Move->bAimSteer = false;   // 🔴 完成フェーズ 段 1: 照準へ舵は PollInput が後から入れる（リグの SetDrive は舵をそのまま）
 }
 
 // ════ 🔴 C-4H: エイム（docs/84 §3）════
@@ -1236,13 +1237,16 @@ void AXGearCCPawn::PollInput(float Dt)
 	{
 		KeySteerIn = St;
 		// エイムの組「照準へ舵」: 船体が照準の向きへ舵を切る（A / D はその上乗せ）
-		if (GM && GM->Aim().Mode == 3 && GM->Aim().SteerDeg > 0.f)
-		{
-			St = FMath::Clamp(St + AimYawOffDeg / GM->Aim().SteerDeg, -1.f, 1.f);
-		}
 	}
 	if (Move) { Move->bHeadingLock = bLock; }
 	SetDrive(T, St, bBr, bBoostKey);
+	// エイムの組「照準へ舵」: 船体が照準の向きへ舵を切る（A / D はその上乗せ）。🔴 完成フェーズ 段 1: 変換は運動の刻みの中（docs/86 §3-2）= ここは狙う向きを渡すだけ
+	if (Move && !bLock && GM && GM->Aim().Mode == 3 && GM->Aim().SteerDeg > 0.f)
+	{
+		Move->bAimSteer = true;
+		Move->AimWorldYawDeg = Hull->GetComponentRotation().Yaw + AimYawOffDeg;
+		Move->AimSteerFullDeg = GM->Aim().SteerDeg;
+	}
 }
 
 void AXGearCCPawn::Tick(float DeltaSeconds)
@@ -1491,7 +1495,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			       TEXT("[CC-PAWN] t=%.1f 位置 (%.1f, %.1f) 向き %.1f° 速さ %.2f m/s（前後 %.2f / 横 %.2f）舵 %.1f°/s 入力 T=%.2f S=%.2f B=%d")
 			       TEXT(" ｜ 胴体の相対ヨー %.2f° ｜ 壁 %d 回 ｜ 役割 %s"),
 			       GetWorld()->GetTimeSeconds(), P.X, P.Y, MapYawDeg(), SpeedMps(), Move->FwdSpeedMps, Move->SideSpeedMps,
-			       Move->YawRateDeg, Move->Throttle, Move->Steer, Move->bBrake ? 1 : 0, BodyRelYawDeg(), Move->WallHits,
+			       Move->YawRateDeg, Move->Throttle, Move->SteerOut, Move->bBrake ? 1 : 0, BodyRelYawDeg(), Move->WallHits,
 			       Roles[RoleIdx].Key);
 		}
 	}

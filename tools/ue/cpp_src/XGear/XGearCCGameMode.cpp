@@ -819,6 +819,7 @@ void AXGearCCGameMode::SpawnDummies()
 	// 仮配置: 出撃点の残りへ機体を置くだけ（動かない・bot は C-3）。🔴 C-4H 段 7: 4 対 4（docs/78 §5d-2）= 1 チーム xgear.CCTeamSize 機・編成 = 各ロール 1 機（A・D・S・O）/ 5 = 前の A2 D1 S1 O1（docs/78:61）
 	static const int32 Comp5[] = { 0, 1, 0, 2, 3 };
 	static const int32 Comp4[] = { 0, 1, 2, 3 };
+	static const int32 Comp4B[] = { 0, 1, 2, 4 };   // 🔴 完成フェーズ: チーム B = A・D・S・J（ロールは 1 チームで被らない・どこかにジャマー = docs/89 §13.1）
 	const int32 TeamN = FMath::Clamp(GXGearCCTeamSize, 1, 5);
 	int32 IdxInTeam[2] = { 0, 0 };
 	int32 NSkip = 0;
@@ -835,14 +836,14 @@ void AXGearCCGameMode::SpawnDummies()
 		                                                             ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if (!D) { continue; }
 		D->Team = S.Team;
-		D->RoleIdx = (TeamN == 4) ? Comp4[i % UE_ARRAY_COUNT(Comp4)] : Comp5[i % UE_ARRAY_COUNT(Comp5)];
+		D->RoleIdx = (TeamN == 4) ? ((S.Team == 1) ? Comp4B[i % UE_ARRAY_COUNT(Comp4B)] : Comp4[i % UE_ARRAY_COUNT(Comp4)]) : Comp5[i % UE_ARRAY_COUNT(Comp5)];
 		D->GearKey = GearKeyForRole(D->RoleIdx);
 		D->FinishSpawning(T);
 		D->ApplyTeamLook();
 		Dummies.Add(D);
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC] 仮配置 %d 機（1 チーム %d 機 = %d 対 %d・自機を除く・使わない出撃点 %d / 出撃点 %d）= 動かない機体。編成 = %s。bot は C-3"),
-	       Dummies.Num(), TeamN, TeamN, TeamN, NSkip, Spawns.Num(), TeamN == 4 ? TEXT("各ロール 1 機（A・D・S・O）") : TEXT("A2 D1 S1 O1（前）"));
+	       Dummies.Num(), TeamN, TeamN, TeamN, NSkip, Spawns.Num(), TeamN == 4 ? TEXT("被らない 4 機（チーム A = A・D・S・O / チーム B = A・D・S・J）") : TEXT("A2 D1 S1 O1（前）"));
 }
 
 void AXGearCCGameMode::LogGearSum(const TCHAR* When)
@@ -3527,6 +3528,7 @@ void AXGearCCGameMode::TickRig(float Dt)
 			RigVT = (Mode == 0) ? P->Move->VMaxMps : P->Move->BoostVMaxMps;
 			P->PlaceAt(FVector2D(S0.P.X + Sx * 33.f, -66.f), 90.f);
 			RigP0 = P->MapXY(); RigPrevP = RigP0; RigPrevT = 0.f; RigVMaxSeen = 0.f; RigT95 = -1.f;
+			RigStep0 = P->Move->SimSteps;
 			RigWall0 = P->Move->WallHits;
 			RigPhase = 1; RigT = 0.f; RigLogT = 0.f;
 		}
@@ -3536,9 +3538,11 @@ void AXGearCCGameMode::TickRig(float Dt)
 			RigLogT += Dt;
 			if (RigLogT >= 0.5f)
 			{
-				const float V = FVector2D::Distance(RigPrevP, Pos) / RigLogT;   // 0.5 秒で実際に動いた距離から
+				// 🔴 完成フェーズ 段 1: 固定の刻みでは位置が刻みで動く = 窓の時間は「刻みの数 × 固定の刻み」（フレームの時間で割ると 1 刻みぶん多く数える = +1.2%）
+				const float WinT = (P->Move->FixedDt > 0.f) ? float(P->Move->SimSteps - RigStep0) * P->Move->FixedDt : RigLogT;
+				const float V = (WinT > 0.f) ? FVector2D::Distance(RigPrevP, Pos) / WinT : 0.f;   // 0.5 秒で実際に動いた距離から
 				RigVMaxSeen = FMath::Max(RigVMaxSeen, V);
-				RigPrevP = Pos; RigLogT = 0.f;
+				RigPrevP = Pos; RigLogT = 0.f; RigStep0 = P->Move->SimSteps;
 			}
 			if (RigT95 < 0.f && P->Move->FwdSpeedMps >= 0.95f * RigVT) { RigT95 = RigT; }
 			// 🔴 C-4H: 裏道は 140m（y −74〜74）。前は 8 秒（12.5 m/s で 100m）。速い組は 8 秒で壁に届く = 110m ぶんの秒で止める（組 0 は 8 秒のまま）
