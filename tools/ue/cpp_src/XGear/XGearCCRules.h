@@ -73,6 +73,7 @@ private:
 	bool CanHarm(const AXGearCCPawn* From, const AXGearCCPawn* Target) const;
 	int32 RuleTestMode() const;
 	int32 SkillTestPh = 0;
+	bool bSkillTestPlaced = false;
 	TArray<TWeakObjectPtr<AXGearCCPawn>> FieldOwners;   // GS->Fields と同じ並び（回復の奥の手のたまりの持ち主）
 	FVector2D BaseXY[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
 	bool bBase[2] = { false, false };

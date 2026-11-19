@@ -233,6 +233,18 @@ void UXGearCCRules::TickSkills(float Dt)
 			if (Ph == 1) { It->Sk.SlowKTick = 0.70f; }
 			if (Ph == 2) { It->Sk.bStunTick = true; }
 			if (Ct < 0.5f) { It->Sk.Ult = 100.f; }
+			if (!bSkillTestPlaced && GS->Elapsed() >= 2.f)
+			{
+				// 味方を 1 機、人の機体の 8 m 横へ置く（リペアビームの相手 = 形 A で EN が減るのを持ち主の手元で見るため）
+				for (TActorIterator<AXGearCCPawn> Jt(W); Jt; ++Jt)
+				{
+					if (Jt->IsPlayerControlled() || Jt->Team != It->Team || Jt->bDead) { continue; }
+					Jt->PlaceAt(It->MapXY() + FVector2D(8.f, 0.f), 0.f);
+					bSkillTestPlaced = true;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 5: 味方 %s を %s の 8 m 横へ置いた"), MatchT(), *Jt->GetName(), *It->GetName());
+					break;
+				}
+			}
 			if (Ph != SkillTestPh)
 			{
 				SkillTestPh = Ph;
