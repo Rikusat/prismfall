@@ -394,7 +394,11 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 		if (NetMode == ECCNetMode::ClientProxy) { SimAccum = 0.f; bSimPrevValid = false; return; }   // 🔴 段 2: クライアントの他機は刻まない（機体が届いた姿を置く）
 		if (const int32 TestN = XGearCCSimStat::StateTestSteps()) { RunStateTest(TestN, XGearCCSimStat::StateTestNeg()); }   // 🔴 自己試験（既定 切）
 		SimAccum += Total;
-		const int32 NStep = FMath::Min(60, FMath::FloorToInt(SimAccum / FixedDt + 1e-4f));
+		// 🔴 段 4: クライアントの自機は 1 フレームに 12 刻みまで（1 包みは入力 16 まで = 越えた分はサーバーに届かず、当て推量と食い違う）。越えた時間は捨てる
+		const int32 MaxStep = (NetMode == ECCNetMode::ClientOwn) ? 12 : 60;
+		const int32 WantStep = FMath::FloorToInt(SimAccum / FixedDt + 1e-4f);
+		const int32 NStep = FMath::Min(MaxStep, WantStep);
+		if (NetMode == ECCNetMode::ClientOwn && WantStep > MaxStep) { NetStepCapped += WantStep - MaxStep; SimAccum = float(NStep) * FixedDt; }
 		for (int32 Sub = 0; Sub < NStep; ++Sub)
 		{
 			if (NetMode == ECCNetMode::ServerRemote)

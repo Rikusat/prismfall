@@ -222,6 +222,7 @@ public:
 	int64 NetAcks = 0, NetAckMiss = 0, NetCorr = 0, NetCorrBig = 0, NetReplayed = 0, NetOwnSteps = 0;
 	double NetCorrSumCm = 0.0;
 	float NetCorrMaxCm = 0.f, NetErrMaxCm = 0.f;
+	int64 NetStepCapped = 0;             // 自機: 1 フレームの上限（12）を越えて捨てた刻みの数
 	int64 NetCorrSwitch = 0;             // 戻しのうち、サーバーが決めた切り替え（動けない・降下・麻痺・速さの倍率）が控えと違っていた物
 	float NetCorrSwitchMaxCm = 0.f, NetCorrOtherMaxCm = 0.f;
 	float NetCorrWinMaxCm = 0.f, NetErrWinMaxCm = 0.f;   // この窓（機体が行を出すたびに 0 へ戻す）
