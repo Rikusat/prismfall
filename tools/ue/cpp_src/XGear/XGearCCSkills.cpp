@@ -370,6 +370,7 @@ void UXGearCCRules::TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 		}
 	}
 	// ---- F ゲートインパクト（奥の手）: r 14 m に 150 + 外へ 14 m。その後 6 秒、味方の制圧の速さ × 2 ----
+	if ((Edge & 4) != 0 && !(bCan && K.Ult >= 100.f)) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ゲートインパクト %s → 使えない（奥の手 %.1f・使える状態 %d）"), T, *P->GetName(), K.Ult, bCan ? 1 : 0); }
 	if (bCan && (Edge & 4) != 0 && K.Ult >= 100.f)
 	{
 		K.Ult = 0.f;
