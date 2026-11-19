@@ -95,6 +95,7 @@ public:
 	uint8 SeenPlaceSerial = 0;
 	float SendWait = 0.f, NetLogT = 0.f, NetAge = 0.f, NetPoseWait = 1.f;
 	int64 NetPackets = 0, NetInputsSent = 0, NetSnapsRecv = 0, NetHardSnaps = 0, NetPacketsRecv = 0, NetOver16 = 0;
+	float VisYawOff = 0.f;                     // 戻したときの見えの向きの段差（度）
 	FVector VisOffset = FVector::ZeroVector;   // 戻したときの見えの段差（0.1 秒で寄せる）
 	void LogParity(const TCHAR* Side);
 	void NetAutoFollow();             // xgear.CCNetAuto: 周回の道を追う（クライアントの自機・T2）

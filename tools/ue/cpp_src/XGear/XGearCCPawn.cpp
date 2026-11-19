@@ -1429,15 +1429,18 @@ void AXGearCCPawn::OnRep_NetOwn()
 			SeenPlaceSerial = NetState.Serial;   // サーバーが置き直した = 控えを捨てて跳ぶ
 			Move->SnapToNet(NetState);
 			VisOffset = FVector::ZeroVector;
+			VisYawOff = 0.f;
 			++NetHardSnaps;
 			return;
 		}
 		const FVector Before = Hull->GetComponentLocation();
+		const float BeforeYaw = Hull->GetComponentRotation().Yaw;
 		float Err = 0.f, Shift = 0.f;
 		int32 Replayed = 0;
 		if (Move->Reconcile(NetState, Err, Shift, Replayed))
 		{
 			VisOffset = (Shift < 300.f) ? (VisOffset + Before - Hull->GetComponentLocation()) : FVector::ZeroVector;   // 3 m 超は即座に置く
+			VisYawOff = (Shift < 300.f) ? FMath::Clamp(VisYawOff + FMath::FindDeltaAngleDegrees(Hull->GetComponentRotation().Yaw, BeforeYaw), -45.f, 45.f) : 0.f;   // 🔴 段 4: 向きの段差も寄せる
 		}
 	}
 }
@@ -1730,7 +1733,11 @@ void AXGearCCPawn::TickNet(float Dt)
 			Move->Outbox.Reset();
 			SendWait = 0.f;
 		}
-		VisOffset = FMath::VInterpTo(VisOffset, FVector::ZeroVector, Dt, 10.f);   // 0.1 秒で寄せる
+		{
+			const float VisK = (VisOffset.SizeSquared() > 900.f || FMath::Abs(VisYawOff) > 3.f) ? 6.f : 10.f;   // 🔴 段 4: 大きい段差（サーバーが決めた切り替え）は少しゆっくり寄せる
+			VisOffset = FMath::VInterpTo(VisOffset, FVector::ZeroVector, Dt, VisK);   // 0.1 秒で寄せる
+			VisYawOff = FMath::FInterpTo(VisYawOff, 0.f, Dt, VisK);
+		}
 		// 🔴 段 3: 自分の見せ弾は手元で先に出す（サーバーと同じ間隔の式。当たりとダメージはサーバーが決める）
 		{
 			const FWeapon& Wp = Weapons[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)];
@@ -1830,7 +1837,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			const FVector CurP = Hull->GetComponentLocation();
 			const float CurY = Hull->GetComponentRotation().Yaw;
 			const float Y = Move->PrevSimYaw + FMath::FindDeltaAngleDegrees(Move->PrevSimYaw, CurY) * A;
-			VisRoot->SetWorldLocationAndRotation(FMath::Lerp(Move->PrevSimPos, CurP, A) + VisOffset, FRotator(0.f, Y, 0.f));   // VisOffset = 戻したときの段差（段 2・普段は 0）
+			VisRoot->SetWorldLocationAndRotation(FMath::Lerp(Move->PrevSimPos, CurP, A) + VisOffset, FRotator(0.f, Y + VisYawOff, 0.f));   // VisOffset = 戻したときの段差（段 2・普段は 0）
 		}
 		else
 		{
