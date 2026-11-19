@@ -645,6 +645,7 @@ void UXGearCCMovement::ResetNet()
 	Outbox.Reset();
 	InQueue.Reset();
 	InSeq = 0; AckSeq = 0; LastQueuedSeq = 0; RepSince = 0; SkipRun = 0; SkipDebt = 0; bGuess = false;
+	ClockRegen = 0; ClockAllow = 0; RebufferWait = 0; bExtraStep = false;
 	bRebuffer = true;
 	LastIn = FCCInput();
 }
@@ -669,11 +670,17 @@ void UXGearCCMovement::ConsumeServerInput()
 	// ServerPlan が「踏む」と決めた刻みだけ来る
 	if (!bGuess && InQueue.Num() > 0 && AckSeq > 0 && InQueue[0].Seq > AckSeq + 1)
 	{
-		// 🔴 番号の抜け（包みが続けて欠けた）= その番号は前の入力で踏む（刻みの数を持ち主と合わせる。入力が同じなら食い違わない）
-		ApplyInput(LastIn);
-		++AckSeq;
-		++NetGapFill;
-		return;
+		// 🔴 番号の抜け（包みが続けて欠けた）= その番号は前の入力で踏む（刻みの数を持ち主と合わせる）。30 刻みを越える抜けは時間を取らずに飛ばす（監査 B-1 c）
+		if (RepSince < CCNetRepeatMax)
+		{
+			ApplyInput(LastIn);
+			++AckSeq;
+			++RepSince;
+			++NetGapFill;
+			return;
+		}
+		AckSeq = InQueue[0].Seq - 1;
+		++NetGapJump;
 	}
 	if (!bGuess && InQueue.Num() > 0)
 	{
@@ -695,37 +702,63 @@ void UXGearCCMovement::ConsumeServerInput()
 
 int32 UXGearCCMovement::ServerPlan()
 {
+	// 🔴 機体の時間 = サーバーの時間（± 貸し 12 刻み = 0.1 秒 + 遅い時計の許し 1 秒に 1 つ）。持ち主が入力を止めても、待てる合計は貸しの上限まで（監査 B-1）
 	while (InQueue.Num() > 0 && InQueue[0].Seq <= AckSeq) { InQueue.RemoveAt(0); ++NetLate; }   // 当て推量で済ませた番号が遅れて届いた
 	bGuess = false;
-	if (++DebtRegen >= 120) { DebtRegen = 0; if (SkipDebt < CCNetQueueMax) { ++SkipDebt; } }   // 追い付きの貸しは 1 秒に 1 つ戻る
+	const bool bWasExtra = bExtraStep;   // 直前の回が「追い付き」だった = この回は同じ刻みの枠の 2 つ目
+	bExtraStep = false;
+	if (!bWasExtra && ++ClockRegen >= 120) { ClockRegen = 0; if (ClockAllow < 2) { ++ClockAllow; } }
 	if (bRebuffer)
 	{
-		if (InQueue.Num() < CCNetBufTarget) { return 0; }   // 始まり: 溜めの数に届くまで踏まない（機体は止まっている）
+		if (InQueue.Num() < CCNetBufTarget && ++RebufferWait < 120) { return 0; }   // 始まり: 溜めの数に届くまで踏まない（上限 1 秒）
 		bRebuffer = false;
 	}
 	if (InQueue.Num() > 0)
 	{
 		SkipRun = 0;
-		if (SkipDebt > 0 && InQueue.Num() > CCNetHighWater) { --SkipDebt; ++NetCatchUp; return 2; }   // 待った分だけ追い付く（水増しにならない）
+		if (!bWasExtra && InQueue.Num() > CCNetHighWater && (SkipDebt > 0 || ClockAllow > 0))
+		{
+			if (SkipDebt > 0) { --SkipDebt; } else { --ClockAllow; }
+			++NetCatchUp;
+			bExtraStep = true;
+			return 2;   // 1 刻みの枠に 1 つだけ追い付く
+		}
 		return 1;
 	}
-	if (SkipRun < CCNetSkipMax)
+	if (SkipRun < CCNetSkipMax && SkipDebt < CCNetQueueMax)
 	{
 		++SkipRun;
-		if (SkipDebt < CCNetQueueMax) { ++SkipDebt; }
+		++SkipDebt;
 		++NetSkip;
-		return 0;   // 列が空 = 踏まずに待つ（食い違いを作らない）
+		return 0;   // 列が空 = 踏まずに待つ（食い違いを作らない）。貸しが上限なら待たない
 	}
 	bGuess = true;
 	return 1;
+}
+
+void UXGearCCMovement::AdoptNetFall(bool bMineDropping, const FXGearCCNetState& S)
+{
+	// 🔴 監査 B-2: 落ち始めの刻みが両側で食い違った（正解 = 降下中・控え = 降下していない）= 旗だけ上書きすると、落とし口の中心と見張りの欄が前の降下の物のまま。
+	//    正解の位置から落ち始めと同じ式で作り直し、正解の欄を掛け直す
+	if ((S.Flags & 4) == 0 || bMineDropping) { return; }
+	bDropping = false;
+	BeginFall(S.Pos, S.Yaw);
+	FallVz = S.FallVz;
+	DropT = S.DropT;
+	bFallSupported = (S.Flags & 8) != 0;
+	bFallTipping = (S.Flags & 16) != 0;
+	bWedgeSlide = (S.Flags & 32) != 0;
+	if (bWedgeSlide) { WedgeSlideZ0 = float(S.Pos.Z); }
 }
 
 void UXGearCCMovement::SnapToNet(const FXGearCCNetState& S)
 {
 	FCCMoveState B;
 	CaptureState(B);
+	const bool bMineDropping = B.bDropping;
 	CCApplyNet(B, S);
 	RestoreState(B);
+	AdoptNetFall(bMineDropping, S);
 	History.Reset();
 	SimAccum = 0.f;
 	bSimPrevValid = false;
@@ -760,6 +793,8 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	History.Reset();
 	History.Add(Base);
 	RestoreState(Base.After);
+	AdoptNetFall(Mine.bDropping, S);
+	if ((S.Flags & 4) != 0 && !Mine.bDropping) { CaptureState(History[0].After); }   // 作り直した連れの欄を、番号のときの控えにも入れる
 	const float Dt = (FixedDt > 0.f) ? FixedDt : (1.f / XGearCC::SimHzDefault);
 	for (const FCCSaved& R : Rest)
 	{

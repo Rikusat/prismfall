@@ -34,9 +34,12 @@ public:
 
 	// ════ 🔴 完成フェーズ 段 2（docs/86 §3）: 網 ════
 	UPROPERTY(ReplicatedUsing = OnRep_Config) uint8 ConfigSerial = 0;   // Configure のたびに進む（クライアントは 1 以上を待ってから予測を始める）
-	UPROPERTY(ReplicatedUsing = OnRep_NetState) FXGearCCNetState NetState;   // サーバーが毎フレーム書く・30 /s で配る
+	UPROPERTY(ReplicatedUsing = OnRep_NetPose) FXGearCCNetPose NetPose;   // 全員へ（位置・向き・速度・見えの旗）。サーバーが毎フレーム書く・30 /s で配る
+	UPROPERTY(ReplicatedUsing = OnRep_NetOwn) FXGearCCNetOwn NetOwn;      // 🔴 持ち主だけへ（番号・ブースト・落下の欄 = 敵に配らない）
+	FXGearCCNetState NetState;        // 上の 2 つを合わせた形（配らない。サーバー = 書く元 / クライアント = 届いた物を写す）
+	UFUNCTION() void OnRep_NetPose();
+	UFUNCTION() void OnRep_NetOwn();
 	UFUNCTION() void OnRep_Config();
-	UFUNCTION() void OnRep_NetState();
 	UFUNCTION(Server, Unreliable) void ServerMove(const TArray<FXGearCCNetInput>& Ins);   // 確かめ = data/cc_net_registry.json
 	bool bSpawnPlaced = false;        // 規則の側が出撃点へ置いた（入ってきた持ち主の機体を 1 回だけ置く）
 	bool bNetReady = false;           // クライアントの自機: 設定と盤面の見えと最初の姿が届いた = 予測を始めた
@@ -47,7 +50,7 @@ public:
 	bool bNetStateSeen = false, bViewReady = false, bNetScriptOn = false, bParityDone = false;
 	uint8 SeenPlaceSerial = 0;
 	float SendWait = 0.f, NetLogT = 0.f, NetAge = 0.f;
-	int64 NetPackets = 0, NetInputsSent = 0, NetSnapsRecv = 0, NetHardSnaps = 0, NetPacketsRecv = 0;
+	int64 NetPackets = 0, NetInputsSent = 0, NetSnapsRecv = 0, NetHardSnaps = 0, NetPacketsRecv = 0, NetOver16 = 0;
 	FVector VisOffset = FVector::ZeroVector;   // 戻したときの見えの段差（0.1 秒で寄せる）
 	void LogParity(const TCHAR* Side);
 	void NetAutoFollow();             // xgear.CCNetAuto: 周回の道を追う（クライアントの自機・T2）

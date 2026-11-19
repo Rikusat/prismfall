@@ -19,13 +19,41 @@ struct FXGearCCNetInput
 	UPROPERTY() uint8 AimFull = 0;    // 舵いっぱいになる角 × 2（0.5° 刻み）
 };
 
+// 全員に配る姿（他機の補間に要る物だけ）
+USTRUCT()
+struct FXGearCCNetPose
+{
+	GENERATED_BODY()
+	UPROPERTY() FVector Pos = FVector::ZeroVector;
+	UPROPERTY() float Yaw = 0.f;
+	UPROPERTY() FVector Vel = FVector::ZeroVector;
+	UPROPERTY() uint8 Flags = 0;      // 見えに要る旗だけ: 1 点火中 / 4 降下中
+	UPROPERTY() uint8 Serial = 0;     // 置き直しの番号
+};
+
+// 持ち主だけに配る欄（照合に要る物。🔴 敵には配らない = ブーストの残量・入力の番号 = N-10）
+USTRUCT()
+struct FXGearCCNetOwn
+{
+	GENERATED_BODY()
+	UPROPERTY() uint32 Seq = 0;
+	UPROPERTY() uint8 Rep = 0;
+	UPROPERTY() float YawRate = 0.f;
+	UPROPERTY() float EnvMps = 0.f;
+	UPROPERTY() float BoostMeter = 1.f;
+	UPROPERTY() float BoostIdleT = 0.f;
+	UPROPERTY() float FallVz = 0.f;
+	UPROPERTY() float DropT = 0.f;
+	UPROPERTY() uint8 Flags = 0;      // 1 点火中 / 2 ブーストの鍵 / 4 降下中 / 8 支えられている / 16 縁から滑っている / 32 挟まりの滑らせ
+};
+
+// 上の 2 つを合わせた形（運動の口 Reconcile・SnapToNet が受ける。これ自体は配らない）
 USTRUCT()
 struct FXGearCCNetState
 {
 	GENERATED_BODY()
 	UPROPERTY() uint32 Seq = 0;       // サーバーが最後に使った入力の番号（0 = まだ 1 つも使っていない）
 	UPROPERTY() uint8 Rep = 0;        // その後、入力が来なくてくり返した刻みの数（0 = 番号のときの状態そのもの）
-	UPROPERTY() float T = 0.f;        // サーバーの世界の時刻 秒（補間の物差し）
 	UPROPERTY() FVector Pos = FVector::ZeroVector;
 	UPROPERTY() float Yaw = 0.f;
 	UPROPERTY() FVector Vel = FVector::ZeroVector;

@@ -178,6 +178,7 @@ public:
 	uint32 InSeq = 0;
 	bool Reconcile(const FXGearCCNetState& S, float& OutErrCm, float& OutShiftCm, int32& OutReplayed);   // true = 戻した
 	void SnapToNet(const FXGearCCNetState& S);   // 正解へ跳ぶ（控えを捨てる）
+	void AdoptNetFall(bool bMineDropping, const FXGearCCNetState& S);   // 正解だけが降下中 = 連れの欄を正解の位置から作り直す（監査 B-2）
 	void ResetNet();
 	// --- サーバーの、遠くの持ち主の機体 ---
 	TArray<FCCInput> InQueue;      // 届いた入力の列（1 刻みに 1 つ使う）
@@ -191,7 +192,10 @@ public:
 	int64 NetUsed = 0, NetStarve = 0, NetDropOver = 0, NetRebuffers = 0, NetDup = 0;
 	int64 NetGapFill = 0;                             // 番号の抜けを当て推量で埋めた刻み
 	int64 NetSkip = 0, NetCatchUp = 0, NetLate = 0;   // 待った刻み・追い付いた刻み・遅れて届いて捨てた入力
-	int32 DebtRegen = 0;                              // 貸しが 1 つ戻るまでの刻み（120 = 1 秒）
+	int32 ClockRegen = 0, ClockAllow = 0;             // 遅い時計の許し: 1 秒に 1 つ（上限 2）= 待った貸しとは別
+	int32 RebufferWait = 0;                           // 始まりの溜めを待った刻み（120 = 1 秒で打ち切り）
+	bool bExtraStep = false;                          // この刻みの枠で追い付きを 1 つ使った（続けて使わない）
+	int64 NetGapJump = 0;                             // 30 刻みを越える抜けを飛ばした回数
 	int32 SkipRun = 0, SkipDebt = 0;                  // 続けて待った刻み・待った貸し（追い付ける数）
 	bool bGuess = false;                              // この刻みは当て推量（前の入力）で踏む
 	int64 NetAcks = 0, NetAckMiss = 0, NetCorr = 0, NetCorrBig = 0, NetReplayed = 0, NetOwnSteps = 0;

@@ -196,7 +196,7 @@ AXGearCCPawn::AXGearCCPawn()
 	AutoPossessAI = EAutoPossessAI::Disabled;
 	// 🔴 完成フェーズ 段 2（監査 D-2）: エンジンの既定の動きの複製は切る = 自前の姿（NetState）を 30 /s で配る。8 機 = 全員に配る
 	SetReplicatingMovement(false);
-	SetNetUpdateFrequency(30.f);
+	SetNetUpdateFrequency(40.f);   // 🔴 監査 D-1: 上限 30 はサーバーの回り 60 /s の切れ目で 3 回に 1 回 = 実測 20 /s だった → 上限 40 = 2 回に 1 回 = 30 /s
 	bAlwaysRelevant = true;
 }
 
@@ -1257,7 +1257,8 @@ void AXGearCCPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AXGearCCPawn, RoleIdx);
 	DOREPLIFETIME(AXGearCCPawn, GearKey);
 	DOREPLIFETIME(AXGearCCPawn, ConfigSerial);
-	DOREPLIFETIME(AXGearCCPawn, NetState);
+	DOREPLIFETIME(AXGearCCPawn, NetPose);
+	DOREPLIFETIME_CONDITION(AXGearCCPawn, NetOwn, COND_OwnerOnly);   // 🔴 持ち主だけ（N-10）
 }
 
 namespace
@@ -1304,13 +1305,16 @@ void AXGearCCPawn::OnRep_Config()
 void AXGearCCPawn::ServerMove_Implementation(const TArray<FXGearCCNetInput>& Ins)
 {
 	// 確かめ: 1 包みの入力は 16 まで・番号は増える方だけ（重なりは捨てる）・値は型で範囲の内（int8・uint16）・1 刻みに使うのは 1 つ（列の上限 12 = 時間の水増しは捨てられる）
-	if (!Move || Ins.Num() > 16) { return; }
+	if (!Move) { return; }
+	if (Ins.Num() > 16) { ++NetOver16; return; }   // 退けた数は [CC-NET-REJECT] に出す
 	++NetPacketsRecv;
 	for (const FXGearCCNetInput& N : Ins) { Move->QueueServerInput(CCFromNet(N)); }
 }
 
-void AXGearCCPawn::OnRep_NetState()
+void AXGearCCPawn::OnRep_NetPose()
 {
+	NetState.Pos = NetPose.Pos; NetState.Yaw = NetPose.Yaw; NetState.Vel = NetPose.Vel; NetState.Serial = NetPose.Serial;
+	if (!IsLocallyControlled()) { NetState.Flags = NetPose.Flags; }
 	bNetStateSeen = true;
 	++NetSnapsRecv;
 	FCCSnap Sn;
@@ -1318,6 +1322,15 @@ void AXGearCCPawn::OnRep_NetState()
 	Sn.Pos = NetState.Pos; Sn.Yaw = NetState.Yaw; Sn.Vel = NetState.Vel;
 	Snaps.Add(Sn);
 	if (Snaps.Num() > 40) { Snaps.RemoveAt(0, Snaps.Num() - 40); }
+}
+
+void AXGearCCPawn::OnRep_NetOwn()
+{
+	// 持ち主だけに届く欄（番号つき）= 照合。同じ包みの NetPose はもう入っている（RepNotify は全部の欄を書いた後に呼ばれる）
+	NetState.Pos = NetPose.Pos; NetState.Yaw = NetPose.Yaw; NetState.Vel = NetPose.Vel; NetState.Serial = NetPose.Serial;
+	NetState.Seq = NetOwn.Seq; NetState.Rep = NetOwn.Rep; NetState.YawRate = NetOwn.YawRate; NetState.EnvMps = NetOwn.EnvMps;
+	NetState.BoostMeter = NetOwn.BoostMeter; NetState.BoostIdleT = NetOwn.BoostIdleT; NetState.FallVz = NetOwn.FallVz; NetState.DropT = NetOwn.DropT;
+	NetState.Flags = NetOwn.Flags;
 	if (Move && bNetReady && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn)
 	{
 		if (NetState.Serial != SeenPlaceSerial)
@@ -1452,7 +1465,6 @@ void AXGearCCPawn::TickNet(float Dt)
 	{
 		NetState.Seq = (Want == EM::ServerRemote) ? Move->AckSeq : 0;
 		NetState.Rep = uint8(FMath::Min(Move->RepSince, 255));
-		NetState.T = GetWorld()->GetTimeSeconds();
 		NetState.Pos = Hull->GetComponentLocation();
 		NetState.Yaw = float(Hull->GetComponentRotation().Yaw);
 		NetState.Vel = Move->Velocity;
@@ -1464,6 +1476,11 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.DropT = Move->DropT;
 		NetState.Flags = (Move->bBoosting ? 1 : 0) | (Move->bBoostLock ? 2 : 0) | (Move->bDropping ? 4 : 0) | (Move->bFallSupported ? 8 : 0) | (Move->bFallTipping ? 16 : 0) | (Move->bWedgeSlide ? 32 : 0);
 		NetState.Serial = Move->PlaceSerial;
+		// 配る形へ写す: 全員 = 姿と見えの旗だけ / 持ち主だけ = 番号と照合の欄
+		NetPose.Pos = NetState.Pos; NetPose.Yaw = NetState.Yaw; NetPose.Vel = NetState.Vel; NetPose.Flags = NetState.Flags & (1 | 4); NetPose.Serial = NetState.Serial;
+		NetOwn.Seq = NetState.Seq; NetOwn.Rep = NetState.Rep; NetOwn.YawRate = NetState.YawRate; NetOwn.EnvMps = NetState.EnvMps;
+		NetOwn.BoostMeter = NetState.BoostMeter; NetOwn.BoostIdleT = NetState.BoostIdleT; NetOwn.FallVz = NetState.FallVz; NetOwn.DropT = NetState.DropT;
+		NetOwn.Flags = NetState.Flags;
 	}
 	// ---- クライアントの他機（と、予測を始める前の自機）: 届いた姿を 100 ms 遅らせて置く ----
 	if (Want == EM::ClientProxy && Snaps.Num() > 0)
@@ -1560,6 +1577,8 @@ void AXGearCCPawn::TickNet(float Dt)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] サーバー %s ｜ 届いた包み %lld・使った入力 %lld・くり返した刻み %lld・溜め直し %lld 回・溢れて捨てた %lld・重なり %lld ｜ 列 %d・最後に使った番号 %u ｜ 待った刻み %lld・追い付いた刻み %lld・遅れて届いて捨てた %lld・抜けを埋めた %lld"),
 			       *GetName(), NetPacketsRecv, Move->NetUsed, Move->NetStarve, Move->NetRebuffers, Move->NetDropOver, Move->NetDup, Move->InQueue.Num(), Move->AckSeq, Move->NetSkip, Move->NetCatchUp, Move->NetLate, Move->NetGapFill);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET-REJECT] サーバー %s ｜ 退けた物（累計）: 16 を越えた包み %lld・重なり %lld・溢れて捨てた入力 %lld・遅れて届いて捨てた入力 %lld・飛ばした抜け %lld 回 ｜ 貸し %d / 12・遅い時計の許し %d / 2"),
+			       *GetName(), NetOver16, Move->NetDup, Move->NetDropOver, Move->NetLate, Move->NetGapJump, Move->SkipDebt, Move->ClockAllow);
 		}
 	}
 }

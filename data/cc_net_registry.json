@@ -17,7 +17,7 @@
    "dir": "Server",
    "reliable": false,
    "rate": "60 包み /s（新しい分 + 前の包みの新しい分の全部〔最大 6〕・1 包み 16 入力まで）",
-   "checks": "1 包み 16 入力まで（越えたら包みごと捨てる）・番号は増える方だけ（重なりは捨てる）・値は型で範囲の内（int8・uint16・uint8）・サーバーは 1 刻みに 1 つ使う（列が空なら踏まずに待つ = 最大 6 刻み・待った分だけ後で 2 つ使って追い付く = 貸しの上限 12）・列の上限 12（溢れた分は古い方から捨てる = 時間の水増しは効かない）・番号の抜けは前の入力で埋める"
+   "checks": "1 包み 16 入力まで（越えたら包みごと退ける = [CC-NET-REJECT]）・番号は増える方だけ（重なりと、当て推量で済ませた番号は捨てる）・値は型で範囲の内（int8・uint16・uint8。舵と前後は刻みが ±1 に切る）・サーバーは 1 刻みに 1 つ使う ｜ 速い側: 列の上限 12（越えた分は古い方から捨てて番号を飛ばす）・追い付き（1 刻みに 2 つ）は 1 刻みの枠に 1 つまで・待った貸し（上限 12）か、遅い時計の許し（1 秒に 1 つ・上限 2）が在るときだけ ｜ 遅い側: 列が空でも待てるのは続けて 6 刻み・合計は貸し 12 刻み（0.1 秒）まで = 越えたら前の入力で踏んで番号も進める（30 刻みまで → 入力なし）・始まりの溜め（4 つ）は 1 秒で打ち切り・番号の抜けは前の入力で埋める（30 刻みまで → 残りは飛ばす） ｜ まだ無い確かめ: 1 秒あたりの包みの数（列の上限が代わり）"
   }
  ],
  "replicated": [
@@ -198,44 +198,53 @@
   {
    "name": "AXGearCCPawn::Team",
    "to": "全員",
-   "rate": "変わったとき・上限 30 /s（AXGearCCPawn の ctor = SetNetUpdateFrequency(30)）",
+   "rate": "変わったとき・上限 40 /s（AXGearCCPawn の ctor）= 描かないサーバー（60 /s）では 30 /s・リッスンの親では最大 40 /s",
    "note": "機体のチーム（届いたら相対色を塗り直す）"
   },
   {
    "name": "AXGearCCPawn::RoleIdx",
    "to": "全員",
-   "rate": "変わったとき・上限 30 /s（AXGearCCPawn の ctor = SetNetUpdateFrequency(30)）",
+   "rate": "変わったとき・上限 40 /s（AXGearCCPawn の ctor）= 描かないサーバー（60 /s）では 30 /s・リッスンの親では最大 40 /s",
    "note": "機体のロール（届いたら運動の数と箱を当て直す）"
   },
   {
    "name": "AXGearCCPawn::GearKey",
    "to": "全員",
-   "rate": "変わったとき・上限 30 /s（AXGearCCPawn の ctor = SetNetUpdateFrequency(30)）",
+   "rate": "変わったとき・上限 40 /s（AXGearCCPawn の ctor）= 描かないサーバー（60 /s）では 30 /s・リッスンの親では最大 40 /s",
    "note": "機体の資産の鍵"
   },
   {
    "name": "AXGearCCPawn::ConfigSerial",
    "to": "全員",
-   "rate": "変わったとき・上限 30 /s（AXGearCCPawn の ctor = SetNetUpdateFrequency(30)）",
+   "rate": "変わったとき・上限 40 /s（AXGearCCPawn の ctor）= 描かないサーバー（60 /s）では 30 /s・リッスンの親では最大 40 /s",
    "note": "設定の版（クライアントは 1 以上を待ってから予測を始める）"
   },
   {
-   "name": "AXGearCCPawn::NetState",
+   "name": "AXGearCCPawn::NetPose",
    "to": "全員",
-   "rate": "変わったとき・上限 30 /s（AXGearCCPawn の ctor = SetNetUpdateFrequency(30)）",
-   "note": "機体の姿（番号 Seq・くり返し Rep・位置・向き・速度・ブースト・落下の旗・置き直しの番号）= 自機の照合と他機の補間。薄い版 = 小数は float のまま（大きさは未測定）"
+   "rate": "変わったとき・上限 40 /s（AXGearCCPawn の ctor）= 描かないサーバー（60 /s）では 30 /s・リッスンの親では最大 40 /s",
+   "note": "機体の姿 = 位置・向き・速度・見えの旗（点火中・降下中）・置き直しの番号。他機の補間。小数は float / FVector のまま（大きさは未測定）"
+  },
+  {
+   "name": "AXGearCCPawn::NetOwn",
+   "to": "持ち主だけ（COND_OwnerOnly）",
+   "rate": "変わったとき・上限 40 /s（AXGearCCPawn の ctor）= 描かないサーバー（60 /s）では 30 /s・リッスンの親では最大 40 /s",
+   "note": "照合の欄 = 使った入力の番号・くり返し・舵の利き・頭打ち・ブーストの残量と待ち・落下の欄。🔴 敵に配らない（N-10）"
   }
  ],
  "team_only": [
-  "Decoy",
-  "LandingPlan",
-  "LandPlan",
-  "ScanSeen",
-  "Revealed",
-  "UltCharge",
-  "SkillCd",
+  "BoostIdle",
+  "BoostMeter",
   "Cooldown",
-  "CoreInside"
+  "CoreInside",
+  "Decoy",
+  "LandPlan",
+  "LandingPlan",
+  "NetOwn",
+  "Revealed",
+  "ScanSeen",
+  "SkillCd",
+  "UltCharge"
  ],
  "server_only_writes": [
   {
