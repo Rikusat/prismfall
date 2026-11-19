@@ -1,0 +1,80 @@
+  登録簿: evo_models.txt（🔴 採用はここの行で決まる / フォルダは候補置き場）
+  paleblue_baloon      登録 2 件 段 [1, 3] / 候補 6 件 ｜ 🔴 登録 2 件（3 が条件）  🔴 段 [1, 3]（1..3 が条件）
+  purple_baloon        登録 0 件 段 [] / 候補 3 件 ｜ 🔴 登録 0 件（3 が条件）  🔴 段 []（1..3 が条件）
+  white_baloon         登録 0 件 段 [] / 候補 2 件 ｜ 🔴 登録 0 件（3 が条件）  🔴 段 []（1..3 が条件）  🔴 フォルダの付番 [1, 3]（[1, 2, 3] が揃っていること / 実数 2 件）
+  winered_baloon       登録 0 件 段 [] / 候補 3 件 ｜ 🔴 登録 0 件（3 が条件）  🔴 段 []（1..3 が条件）
+  yellow_baloon        登録 1 件 段 [3] / 候補 3 件 ｜ 🔴 登録 1 件（3 が条件）  🔴 段 [3]（1..3 が条件）
+  🔴 判定は**登録簿の行**で行う（段 1..3）。フォルダは候補置き場なので件数は問わない。
+  採用 **0 色**（—） / 保留 0 色 / 候補フォルダ 5
+  [台帳] 390 件を検証（fast(bytes + 先頭/末尾 1MiB)） / 追跡ファイル 2751 件の上限も検査
+  [台帳] ✅ OK 390 件 / ⚠ 0 件 / 規約違反 0 件
+[READY 3/6] OK  cpp_src → Source コピー 117 files（変更 0）
+[READY 3/6] OK  turf_balls.txt → Content/XGear/Data（TURF レジストリ）
+[READY 3/6] OK  blade_shots.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  capture_nets.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  evo_combat.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  net_balls.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  capture_drones.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  gear_profiles.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  active_pe.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  stages.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  f1_landmarks.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  f1_cc_routes.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  evo_models.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  model_provenance.txt → Content/XGear/Data（v35 レジストリ）
+[READY 3/6] OK  cc_basin_a.txt → Content/XGear/Data（CORE CONQUEST の盤面の配置）
+[READY 3/6] OK  cc_halo_b.txt → Content/XGear/Data（CORE CONQUEST の盤面の配置）
+[READY 4/6] 開始 Build.bat XGear5Editor（上限 1800s / 30s ごとに生存表示）
+[READY 4/6] OK  Build.bat XGear5Editor (2s)
+[READY 5/6] SKIP モーション in-place conform — 内容ハッシュ一致（入力 25 件）/ 成果物 22 件を**実読**して検証 OK
+  [CCKIT-INTAKE] 原本 68 体（assets/ai_models/core_conquest の beam・bridge・cliff・cover・debris・far・halo・isle・rail・rim・rock・ruin）｜ 発注表 tools/c2n/order_c2nc.md の寸法の行 7
+    棚 CC_RELIC_PLINTH_01 — conform しない（C-4H 段 9 = E2 の 2 体目も棚（docs/81 §0f）。原本の原点が水平に底の中心から 1.1 cm 外れている（conform は Y だけ動かす = 止まる））・加工済みは前の版のまま（置かない）
+  [CCKIT-INTAKE] ✅ ｜ 次: py -3 tools/asset_ledger.py --update（台帳）→ ready --field cc（20 が取り込む）
+  [CC-LAYOUT] SKIP — 配置ファイルとツールの内容ハッシュが生成物の記録と一致（7af59eb9d033…）
+    [CC-KIT] SKIP — 設計・道具・配置ファイルの内容ハッシュが生成物の記録と一致し、glb 95 個が揃っている（8ee1f7af625d…）
+  [CC-LAYOUT] cc_halo_b.txt = builder kit → 建材 ✅（export_ue.py）
+[READY 5a/6] SKIP 02_import_ai_assets.py — 内容ハッシュ一致（入力 65 件）/ 成果物 302 件を**実読**して検証 OK
+[READY 5b/6] 実行 17_build_cc_basin.py — 理由: 入力ハッシュ不一致（宣言入力 2 件 / 前回 de8282f38ff1… → 今回 9edeb98fbe6e…）
+[READY 5b/6] 開始 17_build_cc_basin.py（上限 3600s / 30s ごとに生存表示）
+[READY 5b/6] … 17_build_cc_basin.py 実行中 30s / 上限 3600s（沈黙してもハングではない。直近: ode: Display: The Asset Registry is not yet fully loaded so some placeable classes might be missing.）
+[READY 5b/6] … 17_build_cc_basin.py 実行中 60s / 上限 3600s（沈黙してもハングではない。直近:  ring2 FAR_R1: tris 20164 ｜ 範囲 x -1300〜1300・y -1300〜1300・z -180〜86 m ｜ 材 M_CC_ScnRidge1 ｜ CC_SCN_FAR）
+[SETTINGS-GUARD] 17_build_cc_basin.py: 保存設定は不変
+[READY 5b/6] OK  17_build_cc_basin.py (89s)
+[READY 5c/6] SKIP 20_import_cc_kit.py — 内容ハッシュ一致（入力 69 件）/ 成果物 340 件を**実読**して検証 OK
+[READY 5d/6] 実行 18_build_cc_kit.py — 理由: 入力ハッシュ不一致（宣言入力 3 件 / 前回 b246d42e34e0… → 今回 3ab53f70eb8b…）
+[READY 5d/6] 開始 18_build_cc_kit.py（上限 3600s / 30s ごとに生存表示）
+[READY 5d/6] … 18_build_cc_kit.py 実行中 30s / 上限 3600s（沈黙してもハングではない。直近: . Switching 'Editor.UseLegacyGetReferencersForDeletion' on for the remainder of this editor session.）
+[READY 5d/6] … 18_build_cc_kit.py 実行中 60s / 上限 3600s（沈黙してもハングではない。直近: K_halo_b_MIST: 半透明・無灯火・両面 ｜ ノイズ 2 層（周期 60m / 18m・流れ 0.0060 / 0.0045 m/s）｜ 円 r 232m・縁の薄れ 8m・奥行きの溶け 6m）
+[READY 5d/6] … 18_build_cc_kit.py 実行中 90s / 上限 3600s（沈黙してもハングではない。直近: e: Display: Interchange import completed [C:/UE/XGear5/Saved/XGearGen/cc_kit/halo_b/BR_NE_LEAFV.glb]）
+[READY 5d/6] … 18_build_cc_kit.py 実行中 120s / 上限 3600s（沈黙してもハングではない。直近:  refraction_method, screen_space_reflections, cast_dynamic_shadow_as_masked, opacity_mask_clip_value）
+[READY 5d/6] … 18_build_cc_kit.py 実行中 150s / 上限 3600s（沈黙してもハングではない。直近: : スタティック メッシュの準備ができるのを待ってます。0/1 (/Game/XGear/CC/Kit/halo_b/CRYSTAL2/CRYSTAL2/StaticMeshes/CRYSTAL2)…）
+[READY 5d/6] … 18_build_cc_kit.py 実行中 180s / 上限 3600s（沈黙してもハングではない。直近: gine: Display: Interchange import completed [C:/UE/XGear5/Saved/XGearGen/cc_kit/halo_b/PH_SOLID.glb]）
+[READY 5d/6] … 18_build_cc_kit.py 実行中 210s / 上限 3600s（沈黙してもハングではない。直近: 	(Node CollectionParameter) CollectionParameter has invalid parameter None）
+[READY 5d/6] … 18_build_cc_kit.py 実行中 240s / 上限 3600s（沈黙してもハングではない。直近:  Display: Interchange import completed [C:/UE/XGear5/Saved/XGearGen/cc_kit/halo_b/SUBTREE_SW_T2.glb]）
+[READY 5d/6] … 18_build_cc_kit.py 実行中 270s / 上限 3600s（沈黙してもハングではない。直近: change start importing source [C:/UE/XGear5/Saved/XGearGen/cc_kit/halo_b/PXA_S6_LEAF_BR_SE_LEAF.glb]）
+[READY 5d/6] … 18_build_cc_kit.py 実行中 300s / 上限 3600s（沈黙してもハングではない。直近:  mesh components can be used to suppress this warning and forcibly render the object as non-Nanite.)）
+[READY 5d/6] … 18_build_cc_kit.py 実行中 330s / 上限 3600s（沈黙してもハングではない。直近:  mesh components can be used to suppress this warning and forcibly render the object as non-Nanite.)）
+[READY 5d/6] … 18_build_cc_kit.py 実行中 360s / 上限 3600s（沈黙してもハングではない。直近:  mesh components can be used to suppress this warning and forcibly render the object as non-Nanite.)）
+[READY 5d/6] … 18_build_cc_kit.py 実行中 390s / 上限 3600s（沈黙してもハングではない。直近:  mesh components can be used to suppress this warning and forcibly render the object as non-Nanite.)）
+[READY 5d/6] … 18_build_cc_kit.py 実行中 420s / 上限 3600s（沈黙してもハングではない。直近: [2026.11.19-03.48.54:533][  4]LogShaderCompilers: Display: Shaders left to compile 0）
+[SETTINGS-GUARD] 18_build_cc_kit.py: 保存設定は不変
+[READY 5d/6] OK  18_build_cc_kit.py (432s)
+[READY 5e/6] SKIP 19_build_look_la.py — 内容ハッシュ一致（入力 4 件）/ 成果物 3 件を**実読**して検証 OK
+[READY 5/6] 受領書 17_build_cc_basin.py — 受領書を記録（入力 2 件 / 成果物 36 件）
+[READY 5/6] 受領書 18_build_cc_kit.py — 受領書を記録（入力 3 件 / 成果物 297 件）
+[READY 5/6] OK  content 02_import_ai_assets.py+17_build_cc_basin.py+20_import_cc_kit.py+18_build_cc_kit.py+19_build_look_la.py / 17_build_cc_basin.py=89s 18_build_cc_kit.py=432s
+[READY 6/6] OK  起動（スキップ）
+[READY] ---- 工程別の所要秒（v53 §1b 起動の帰属）----
+[READY]     432.0s (69.0%) 18_build_cc_kit.py
+[READY]      89.1s (14.2%) 17_build_cc_basin.py
+[READY]      65.8s (10.5%) cc_layout.py  — CORE CONQUEST の盤面の建材（17 の前提）
+[READY]      13.7s ( 2.2%) cc_kit_intake.py  — CORE CONQUEST の盤面の資産の受け入れ（20 の前提）
+[READY]      10.9s ( 1.7%) asset_ledger --check
+[READY]       2.0s ( 0.3%) Build
+[READY]       0.1s ( 0.0%) selfcheck
+[READY]       0.1s ( 0.0%) evo_rule
+[READY]       0.0s ( 0.0%) motion_conform(skip)  — 内容ハッシュ一致（入力 25 件）/ 成果物 22 件を**実読**して検証 OK
+[READY]       0.0s ( 0.0%) 02_import_ai_assets.py(skip)  — 内容ハッシュ一致（入力 65 件）/ 成果物 302 件を**実読**して検証 OK
+[READY]       0.0s ( 0.0%) 20_import_cc_kit.py(skip)  — 内容ハッシュ一致（入力 69 件）/ 成果物 340 件を**実読**して検証 OK
+[READY]       0.0s ( 0.0%) 19_build_look_la.py(skip)  — 内容ハッシュ一致（入力 4 件）/ 成果物 3 件を**実読**して検証 OK
+[READY]     625.6s (100.0%) 合計
