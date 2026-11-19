@@ -17,6 +17,7 @@
 class AXGearCCPawn;
 class APointLight;
 class AXGearShell;
+class AXGearCCBoardView;
 class UStaticMeshComponent;
 class UMaterialInterface;
 
@@ -41,9 +42,6 @@ public:
 	int32 Score[2] = { 0, 0 };        // C-3
 	int32 PlayerTeam = 0;             // 自機のチーム（0 = A）。色は相対（自分のチーム = 青）
 	FLinearColor TeamColor(int32 Team) const;
-	FLinearColor CoreColor() const;   // コアの所有の灯の色（中立 = 無彩色）
-	float CoreCd() const;             // コアの所有の灯の強さ cd（xgear.CCCoreCd・既定 = CoreLightLm）
-	float BaseCd() const;             // 拠点の灯の強さ cd（xgear.CCBaseCd・既定 = BaseLightLm）
 	float GlowMul() const;            // 機体の足元の灯の倍率（xgear.CCGlowMul・既定 1）
 	float HeadMul() const;            // 機体の前照灯の倍率（xgear.CCHeadMul・既定 1）
 	int32 BlueCandIdx() const;
@@ -82,7 +80,6 @@ public:
 
 	AXGearCCPawn* PlayerPawn() const;
 	bool IsKitBoard() const;          // 新盤面（param builder kit）= L-A（docs/80）を掛ける盤面。盤面 A には掛けない
-	void RefreshLooks();              // チーム色の候補が変わった → 灯と機体へ配る
 
 protected:
 	virtual void OnSmokeEnd() override;
@@ -90,7 +87,6 @@ protected:
 
 private:
 	void FirstTick();
-	void SpawnSiteLights();
 	void SpawnDummies();
 	void TickPracticeKeys(float Dt);
 	void SetColorRow(bool bOn);
@@ -101,44 +97,12 @@ private:
 	bool bGearSumLogged = false;
 	void LogGearSum(const TCHAR* When);
 	UPROPERTY() TObjectPtr<AXGearShell> ShellActor;
-	UPROPERTY() TArray<TObjectPtr<APointLight>> SiteLights;
-	TArray<FString> SiteLightKinds;   // SiteLights と同じ並び（core / baseA / baseB / site）
+	UPROPERTY() TObjectPtr<AXGearCCBoardView> View;   // 🔴 完成フェーズ 段 1 ④-2: 盤面の見えの適用（この段では GameMode が生んで呼ぶ）
+	void PushStateToGameState();      // 規則の真実源 → AXGearCCGameState（View->TickView* の直前）
 	UPROPERTY() TArray<TObjectPtr<AXGearCCPawn>> Dummies;
 	UPROPERTY() TArray<TObjectPtr<AActor>> ColorRowActors;
 	mutable UXGearCCBoard* BoardPtr = nullptr;   // Brd() が最初に引いた世界の盤面の表（持ち主は世界 = 写しではない）
-	int32 LastBlue = -99, LastCoreOwner = -99, LastRole = -99;
-	float LastCoreCd = -99.f, LastBaseCd = -99.f, LastGlowMul = -99.f, LastHeadMul = -99.f;
-	int32 LastScenery = -999;          // C-2R: 盤面の外の物の群れ（xgear.CCScenery）を最後に配った値
-	void ApplyScenery(int32 Mask);     // タグ CC_SCN_RIM / CC_SCN_FAR / CC_SCN_CLOUD の群れを出し入れする（灯も同じ群れのタグで）
-	int32 LastFloorLook = -999;
-	void ApplyCCMPC(const TCHAR* Why);      // C-2R Round 2: MPC_XGearCC へ表 / cvar の値を書き、読み戻して [CC-MPC]
-	void ApplyZoneLine();                   // 縁の線（CC_ZONELINE1 = R1 / CC_ZONELINE2 = 立てた帯）
-	void ApplyCoreLightShape();             // コアの灯の影・光源半径
-	void ApplyBlockLid();                   // 塊の蓋（CC_LID_IN = 1 / CC_LID_OUT = 2 / CC_LIDPROBE = 4）
-	FString LastR2Key;                      // 上の cvar の組を最後に配った値（文字列で比べる）
-	bool bCoreReadback = false;
-	double CoreReadbackAt = 0.0;
-	float BuiltSecondFog = -1.f;       // 17 が建てた霧の第 2 層の密度（起動時に読む）
-	float LastCloudFog = -999.f;
-	void ApplyCloudFog();              // 霧の第 2 層 = 雲海のビット（4）と xgear.CCCloudFog に連動
-	// C-2N-B: 盤面の光（太陽・空の光・霧・大気）を確認部屋で部品ごとに切る口（xgear.CCKit*）。最初に読んだ値 = 建てた値
-	void ApplyKitLook();
-	FString LastKitLookKey;
-	int32 LastKitParts = -999;          // xgear.CCKitParts（新盤面の部品の見え）
-	// 🔴 C-2N-D: 盤面の資産 ↔ 仮の形（xgear.CCKitAsset）。見えの規則は 1 か所 = 群れ（CCScenery）・部品（CCKitParts）・資産のビットを全部見る
-	int32 LastKitAsset = -999;
-	bool ShowKitActor(const AActor* A) const;
-	void ApplyKitAssets();
-	void ApplySubTree();                // 🔴 C-4H 段 7: サブ拠点の結晶の樹（xgear.CCSubTree）
-	int32 LastSubTree = -999;
-	int32 LastIsleState = -999;         // 🔴 C-4H 段 7: xgear.CCIsleState（中州の状態の色の見本）
-	int32 LastIsleBody = -999;          // 🔴 C-4H 段 7（D-5）: xgear.CCIsleBody
-	void ApplyCamPillars();             // 🔴 C-4H 段 8: カメラだけを止める見えない柱（xgear.CCCamPillar）
-	int32 LastCamPillar = -999;
-	bool bCamPillarsTried = false;
-	TArray<TWeakObjectPtr<class AStaticMeshActor>> CamPillars;
-	TArray<FVector2D> CamPillarSite;
-	TArray<FVector2D> CamPillarZ;       // 台座の上面 z・柱の頂 z（cm）
+	int32 LastRole = -99;   // 🔴 ④-2: LastBlue・LastCoreOwner は AXGearCCBoardView
 	int32 LastSight = 0;                // C-2N-D: xgear.CCSight（射線の検算 = 値が変わるたびに 1 回）
 	int32 LastShade = 0;                // 🔴 C-2P: xgear.CCShade（光の公平の計器 = 値が変わるたびに 1 回）
 	void ProbeShade();
@@ -146,59 +110,6 @@ private:
 	void ProbeSight();
 	void ProbeWall();                   // 🔴 C-2N-G: 腰壁の検算 = 壁の面に当たる線（床 +0.5m）は止まり、壁の上（床 +1.5m）を越える線は通る（箱ごと）
 	TSet<int32> SightDone;              // C-2N-G: xgear.CCSight の値ごとに 1 回だけ（框の A/B の往復で繰り返さない）
-	int32 LastCrystalLook = -999, LastCrystalSort = -999, LastCrystalDup = -999;   // 🔴 C-2N-G: xgear.CCCrystalLook / CCCrystalSort / CCCrystalDup
-	FString LastKitMark = TEXT("<init>");   // xgear.CCKitMark（類を印の材へ）
-	int32 LastMarkState = -999, LastKitSDF = -999;   // xgear.CCMarkState / CCKitSDF
-	int32 LastLAGenMats = -1;                        // L-A: xgear.LA / LAParam の世代（変わったら材を配り直す）
-	int32 LastLBGenMats = -1;                        // L-B: xgear.LB / LBParam の世代（変わったら材と見えを配り直す）
-	float BuiltSunContact = -1.f;                    // L-B ビット 2: 太陽の接地の陰の建てた値
-	float BuiltSkyMinOcc = -1.f;                     // L-B ビット 2: 空の光の遮蔽の下限の建てた値
-	// 🔴 L-B ビット 4（大気）/ 8（空の層）: 18 が置いた雲の層 v2（CCK_LB_MIST）・前の霧の面（CCK_SLOT_MIST）・空の層の球（CCK_LB_SKY）
-	bool bLBAtmosCached = false;
-	TArray<TWeakObjectPtr<AActor>> LBMistActors;
-	TArray<float> LBMistBuiltZ;
-	TWeakObjectPtr<AActor> LBMistOrig, LBSkyActor;
-	TArray<TWeakObjectPtr<AActor>> LB2Actors;        // L-B 段 2: タグ CCK_LB2_* / CCK_LB2X_* のアクタ
-	FString LastLBAtmosKey = TEXT("<init>");
-	float BuiltSecondFall = -1.f, BuiltSecondOffset = 0.f;
-	int32 BuiltShaftOn = -1;
-	float BuiltShaftScale = 0.f;
-	TMap<TObjectPtr<class ULightComponent>, float> LBLightBuilt;   // L-B の灯（根・コア）の建てた強さ
-	void ApplyLBRender();                            // L-B ビット 2: VSM・距離場の陰のコンソール変数を毎フレーム確かめる（框の A/B のコマンドが書き換えても戻す）
-	// 🔴 L-B 段 1: 結晶の見せ方の有効値（xgear.CCCrystalLook を明示 = その値 / 既定 −1 = L-B の結晶のビットが入なら 5 = v2・切なら 18 が焼いたタグ = 1 = (a)）
-	int32 CrystalLookEff() const;
-	mutable int32 CrystalLookDefTag = -2;            // 18 が焼いたタグ CCK_CRYSTALLOOK_n（−2 = まだ読んでいない）
-	UPROPERTY(Transient) TMap<FString, TObjectPtr<class UMaterialInstanceDynamic>> SubTreeMIDs;   // 🔴 C-4H 段 7（D-5）: 樹の類ごとの状態（State）
-	UPROPERTY(Transient) TMap<TObjectPtr<UMaterialInterface>, TObjectPtr<class UMaterialInstanceDynamic>> GemMIDs;   // CORE2 の状態（State・PulseHold）
-	float LastCoreScale = -999.f;                    // L-A §0: xgear.CCCoreScale（測る口）
-	int32 LastKitGeom = -999;                        // L-A §3: xgear.CCKitGeom（ジオメトリ表示の枚）
-	UPROPERTY(Transient) TMap<FString, TObjectPtr<class UMaterialInstanceDynamic>> GeomMIDs;
-	void ApplyCoreScale();
-	void ApplyKitMaterials();
-	TMap<TObjectPtr<UStaticMeshComponent>, bool> KitSdfOrig;
-	TMap<TObjectPtr<AActor>, bool> KitBuiltHidden;   // 大気・空の雲の建てた隠れ（xgear.CCKitAtmos -1 = これに戻す）
-	TMap<TObjectPtr<UStaticMeshComponent>, TArray<TObjectPtr<UMaterialInterface>>> KitMarkOrig;
-	// 🔴 L-A で見つけた落ち方（ラン 1 = 框 23 で ACCESS_VIOLATION 0x0）: KitMarkOrig は UPROPERTY でない = 印の材へ差し替えた間に元の材が GC で回収され、
-	//    戻すときにぶら下がりを踏んだ（C-2N-B からの潜在不具合・ランが長くなって表に出た）→ 元の材をここで GC から守る
-	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInterface>> KitOrigKeep;
-	// C-2N-C: コアの材（基の材 = 不透明 (b) / 半透明 (a)）ごとの動的な材 = 材のスカラ State に xgear.CCMarkState を書く（GC から守る = UPROPERTY）
-	UPROPERTY(Transient) TMap<TObjectPtr<UMaterialInterface>, TObjectPtr<class UMaterialInstanceDynamic>> CoreMIDs;
-	int32 LastCoreLook = -999;          // xgear.CCCoreLook（0 不透明 + 縁 + 内側の光 / 1 本物の半透明）
-	float LastCorePulse = -999.f;       // xgear.CCCorePulse（争奪の脈打ちを端で止める = 測る口）
-	bool bKitBuiltRead = false;
-	float BuiltSunLux = -1.f, BuiltSkyInt = -1.f, BuiltFogDensity = -1.f, BuiltEV = -99.f, BuiltEmisK = -1.f, BuiltSkyLum = -1.f;
-	FLinearColor BuiltSunColor = FLinearColor::White;
-	// L-A（docs/80 §13.5 夕暮れ）: 建てた値（最初に読んだ値）= ビットを切ったときの戻す先
-	FRotator BuiltSunRot = FRotator::ZeroRotator;
-	float BuiltSunSpec = -1.f;          // L-A §1（C-168）: 太陽の SpecularScale の建てた値
-	float BuiltMieScale = -1.f, BuiltMieAniso = -1.f, BuiltFogStart = -1.f, BuiltFogDirExp = -1.f, BuiltFogDirStart = -1.f;
-	FLinearColor BuiltMieColor = FLinearColor::White, BuiltFogInscat = FLinearColor::White, BuiltFogDirLum = FLinearColor::Black;
-	float LastLampSpec = -999.f, LastSiteSpec = -999.f, LastCoreSpec = -999.f;
-	void ApplyLightSpecs(const TCHAR* Why);   // C-2R 提案 1: 道標・サブ拠点・コアの灯の SpecularScale を配り、部品から読み戻して [CC-LIGHTS] に印字
-	float LampSpec() const;
-	float SiteSpec() const;
-	float CoreSpec() const;
-	void ApplyFloorLook(int32 Look);   // タグ CC_FLOOR の床の材: 0 = M_CC_Floor（C-2）/ 1 = M_CC_FloorV2（C-2R）
 	void RunAbCmds(bool bA, int32 BState = 0);   // 框の A/B のとき、A / B の状態へ切り替えるコマンド（xgear.CCFrameABCmdA / B・| 区切り。B は || で複数の状態）
 	int32 AbStateCount() const;        // B の状態の数（|| 区切り・最低 1）
 	float LastMobK = -99.f;
@@ -300,8 +211,6 @@ private:
 	TArray<int32> SlopeDropSeen;
 	int32 SlopeBridgeWas = -1;              // 2 回目（段 13）の前の xgear.CCBridge
 	bool bSlopeBridgeArmed = false;         // 2 回目: 橋を倒す指示を出した（0.5 秒待ってから機体を置く）
-	FString LastKitHide;                    // 🔴 C-2P: xgear.CCKitHide（費用の帰属の計器）
-	TArray<TWeakObjectPtr<AActor>> KitHidden;
 	int32 RigBridgeWas = -1, RigDrop0 = 0;  // 橋の経路（bridge_core）の前の xgear.CCBridge・降下の数
 	float SlopeLogT = 0.f;
 	bool LoopFollow(AXGearCCPawn* P, const FXGearCCRoute& L, int32& Seg, float LookM = -1.f);
