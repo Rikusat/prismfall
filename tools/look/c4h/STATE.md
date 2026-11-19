@@ -215,3 +215,4 @@
 - 道具（リポジトリの外・再起動で消えない）: C:\xgear_tools\ffmpeg.exe・C:\xgear_tools\smolvlm（venv・CPU の torch）・切り出した枚 = C:\xgear_tools\ref_frames\（商用の画面 = git に入れない）。
 - [Q0] 事実: 参照のプレイ動画 3 本 = gameplay_ref_01 2:26・02 5:50・03 3:37（30 fps = 1 コマ 33 ms）。スキルの参照 = defender_wall_ref_01（10 s）・_02（5 s）・defender_wall/jammer_clone/jammer_clone_ref_01（5 s）= 24 fps。
   🔴 skills/supprt_buff_beam/defender_wall_ref_01.mp4 は defender_wall/defender_wall_ref_01.mp4 と sha256 が同じ = サポートのビームの参照は無い（名指しする）。RAM 17 GB（空き 3.6 GB の時があった）。
+- [Q1] 道具: SmolVLM2 入った（C:\xgear_tools\smolvlm・CPU・1 組 約 20 秒）= 目次 C:\xgear_tools\ref_frames\smolvlm_index.txt（対照 = ロゴの文字を読めない = 目次だけに使う）。並べ枚 = ref_frames\{g01,g02,g03,wall1,wall2,clone1}\sheet_*.jpg（全 12 枚を目で読んだ）・全コマの切り出し = crops.py。コードの読み 2 本 = tools/look/cc_final/net_audit_stage0.md・inventory_stage0.md（役の報告）。settings.local.json に許可（Ric の指示）。次 = docs/88 → 86 → 89 → 90 を書く。
