@@ -49,7 +49,7 @@ public:
 	TArray<FXGearCCNetInput> SentTail;
 	bool bNetStateSeen = false, bViewReady = false, bNetScriptOn = false, bParityDone = false;
 	uint8 SeenPlaceSerial = 0;
-	float SendWait = 0.f, NetLogT = 0.f, NetAge = 0.f;
+	float SendWait = 0.f, NetLogT = 0.f, NetAge = 0.f, NetPoseWait = 1.f;
 	int64 NetPackets = 0, NetInputsSent = 0, NetSnapsRecv = 0, NetHardSnaps = 0, NetPacketsRecv = 0, NetOver16 = 0;
 	FVector VisOffset = FVector::ZeroVector;   // 戻したときの見えの段差（0.1 秒で寄せる）
 	void LogParity(const TCHAR* Side);

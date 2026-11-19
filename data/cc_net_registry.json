@@ -198,37 +198,37 @@
   {
    "name": "AXGearCCPawn::Team",
    "to": "全員",
-   "rate": "変わったとき・上限 40 /s（AXGearCCPawn の ctor）= 描かないサーバー（60 /s）では 30 /s・リッスンの親では最大 40 /s",
+   "rate": "変わったとき（エンジンの上限 120 /s）",
    "note": "機体のチーム（届いたら相対色を塗り直す）"
   },
   {
    "name": "AXGearCCPawn::RoleIdx",
    "to": "全員",
-   "rate": "変わったとき・上限 40 /s（AXGearCCPawn の ctor）= 描かないサーバー（60 /s）では 30 /s・リッスンの親では最大 40 /s",
+   "rate": "変わったとき（エンジンの上限 120 /s）",
    "note": "機体のロール（届いたら運動の数と箱を当て直す）"
   },
   {
    "name": "AXGearCCPawn::GearKey",
    "to": "全員",
-   "rate": "変わったとき・上限 40 /s（AXGearCCPawn の ctor）= 描かないサーバー（60 /s）では 30 /s・リッスンの親では最大 40 /s",
+   "rate": "変わったとき（エンジンの上限 120 /s）",
    "note": "機体の資産の鍵"
   },
   {
    "name": "AXGearCCPawn::ConfigSerial",
    "to": "全員",
-   "rate": "変わったとき・上限 40 /s（AXGearCCPawn の ctor）= 描かないサーバー（60 /s）では 30 /s・リッスンの親では最大 40 /s",
+   "rate": "変わったとき（エンジンの上限 120 /s）",
    "note": "設定の版（クライアントは 1 以上を待ってから予測を始める）"
   },
   {
    "name": "AXGearCCPawn::NetPose",
    "to": "全員",
-   "rate": "変わったとき・上限 40 /s（AXGearCCPawn の ctor）= 描かないサーバー（60 /s）では 30 /s・リッスンの親では最大 40 /s",
+   "rate": "30 /s（サーバーが 1/30 秒ごとに写す = TickNet・エンジンの上限は 120）",
    "note": "機体の姿 = 位置・向き・速度・見えの旗（点火中・降下中）・置き直しの番号。他機の補間。小数は float / FVector のまま（大きさは未測定）"
   },
   {
    "name": "AXGearCCPawn::NetOwn",
    "to": "持ち主だけ（COND_OwnerOnly）",
-   "rate": "変わったとき・上限 40 /s（AXGearCCPawn の ctor）= 描かないサーバー（60 /s）では 30 /s・リッスンの親では最大 40 /s",
+   "rate": "30 /s（サーバーが 1/30 秒ごとに写す = TickNet・エンジンの上限は 120）",
    "note": "照合の欄 = 使った入力の番号・くり返し・舵の利き・頭打ち・ブーストの残量と待ち・落下の欄。🔴 敵に配らない（N-10）"
   }
  ],

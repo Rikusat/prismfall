@@ -196,7 +196,8 @@ AXGearCCPawn::AXGearCCPawn()
 	AutoPossessAI = EAutoPossessAI::Disabled;
 	// 🔴 完成フェーズ 段 2（監査 D-2）: エンジンの既定の動きの複製は切る = 自前の姿（NetState）を 30 /s で配る。8 機 = 全員に配る
 	SetReplicatingMovement(false);
-	SetNetUpdateFrequency(40.f);   // 🔴 監査 D-1: 上限 30 はサーバーの回り 60 /s の切れ目で 3 回に 1 回 = 実測 20 /s だった → 上限 40 = 2 回に 1 回 = 30 /s
+	SetNetUpdateFrequency(120.f);   // 毎回り見る。配る回数は TickNet が 1/30 秒ごとに写す事で決める（下の注）
+	//   // 🔴 監査 D-1: 上限 30 はサーバーの回り 60 /s の切れ目で 3 回に 1 回 = 実測 20 /s だった → 上限 40 = 2 回に 1 回 = 30 /s
 	bAlwaysRelevant = true;
 }
 
@@ -1476,11 +1477,16 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.DropT = Move->DropT;
 		NetState.Flags = (Move->bBoosting ? 1 : 0) | (Move->bBoostLock ? 2 : 0) | (Move->bDropping ? 4 : 0) | (Move->bFallSupported ? 8 : 0) | (Move->bFallTipping ? 16 : 0) | (Move->bWedgeSlide ? 32 : 0);
 		NetState.Serial = Move->PlaceSerial;
-		// 配る形へ写す: 全員 = 姿と見えの旗だけ / 持ち主だけ = 番号と照合の欄
+		// 配る形へ写す: 全員 = 姿と見えの旗だけ / 持ち主だけ = 番号と照合の欄。🔴 1/30 秒ごと（エンジンの上限に任せると乱数が足されて 20〜24 /s になった = 監査 D-1）
+		NetPoseWait += Dt;
+		if (NetPoseWait >= 1.f / 30.f - 1e-4f)
+		{
+		NetPoseWait = FMath::Min(NetPoseWait - 1.f / 30.f, 1.f / 30.f);
 		NetPose.Pos = NetState.Pos; NetPose.Yaw = NetState.Yaw; NetPose.Vel = NetState.Vel; NetPose.Flags = NetState.Flags & (1 | 4); NetPose.Serial = NetState.Serial;
 		NetOwn.Seq = NetState.Seq; NetOwn.Rep = NetState.Rep; NetOwn.YawRate = NetState.YawRate; NetOwn.EnvMps = NetState.EnvMps;
 		NetOwn.BoostMeter = NetState.BoostMeter; NetOwn.BoostIdleT = NetState.BoostIdleT; NetOwn.FallVz = NetState.FallVz; NetOwn.DropT = NetState.DropT;
 		NetOwn.Flags = NetState.Flags;
+		}
 	}
 	// ---- クライアントの他機（と、予測を始める前の自機）: 届いた姿を 100 ms 遅らせて置く ----
 	if (Want == EM::ClientProxy && Snaps.Num() > 0)
