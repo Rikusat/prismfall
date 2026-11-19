@@ -25,7 +25,7 @@ CORE CONQUEST（CC）をサーバーが決める形のネットワークへ作�
 
 ### 2.1 `AXGearCCBoardView`（新・`XGearCCBoardView.h / .cpp`）= 手元の盤面の見え。`AActor`・複製しない（`bReplicates = false`）・自分の Tick は切る（`PrimaryActorTick.bCanEverTick = false` = この段では GameMode が呼ぶ）
 
-GameMode から **ここへ移す**（関数の中身は変えない。今の GameMode.cpp の並びで 1241〜2814 行あたり + 749〜820 行あたり）:
+GameMode から **ここへ移す**（関数の中身は変えない。関数名で探す = 行番号は ④-1 でずれた。見えの関数は GameMode.cpp の中ほどに固まっている + `SpawnSiteLights`・`RefreshLooks` は前の方）:
 
 - 関数: `ShowKitActor`・`ApplyLBRender`・`CrystalLookEff`・`ApplySubTree`・`ApplyCamPillars`・`ApplyKitAssets`・`ApplyScenery`・`ApplyCCMPC`・`ApplyZoneLine`・`ApplyCoreLightShape`・`ApplyBlockLid`・`ApplyCloudFog`・`ApplyKitMaterials`・`ApplyKitLook`・`ApplyCoreScale`・`ApplyLightSpecs`・`ApplyFloorLook`・`SpawnSiteLights`・`RefreshLooks`・`CoreColor`・`CoreCd`・`BaseCd`・`LampSpec`・`SiteSpec`・`CoreSpec`。
 - メンバ: 上の関数だけが使う状態の全部（`SiteLights`・`SiteLightKinds`・`Last*`・`Built*`・`b*Read`/`b*Cached`・`CamPillars`・`CamPillarSite`・`CamPillarZ`・`*MIDs`・`KitSdfOrig`・`KitBuiltHidden`・`KitMarkOrig`・`KitOrigKeep`・`LB*`・`KitHidden`・`LastKitHide`・`CrystalLookDefTag` など）。`UPROPERTY` は `UPROPERTY` のまま移す（GC の守り = ぶら下がりで落ちた前例が GameMode.h の注に在る）。
@@ -40,7 +40,9 @@ GameMode から **ここへ移す**（関数の中身は変えない。今の Ga
 - 見えの関数が今読んでいる GameMode の真実源（`CoreState`・`CaptureGauge`・`PlayerTeam`・`Score` など）は、`AXGearCCGameState`（`XGearCCGameState.h`・もう在る）から読む形にする。
 - GameMode は、`View->TickView` を呼ぶ **直前** に、自分の真実源を GameState へ写す（`CoreState` → `CoreOwner`〔−1 中立 / 0 = A / 1 = B〕・`CaptureGauge` → `CoreProgress`・`Score[]` → `ScoreA`/`ScoreB`）。写しの関数を 1 つ（`AXGearCCGameMode::PushStateToGameState()`）。🔴 `EXGearCCCore` の値と `CoreOwner` の対応を報告に書く。GameState に足りない欄が在れば足してよい（足したら `GetLifetimeReplicatedProps` に `DOREPLIFETIME` を足し、報告の「台帳に足す行」に JSON で書く = 台帳そのものは親が直す）。
 - 自機のチームは `XGearCCCfg::LocalTeam(World)`（④-1 で入れた口。入っていなければ報告に書いて止まる）。
-- 盤面の表は `UXGearCCBoard::Get(World)`・設定は `XGearCCCfg::`。
+- 盤面の表は `UXGearCCBoard::Get(World)`・設定は `XGearCCCfg::`。④-1 の後の GameMode.cpp は盤面の表を `Brd().X` で読んでいる（`UXGearCCBoard& Brd() const`）= BoardView の側にも同じ形の口（`Brd()`）を置けば、移した関数の中身を書き換えずに済む。
+- ④-1 で分かった事（報告 `refactor_s1_report.md`）: `PlayerTeam` を書く所は無い（定数 0）・`XGearCCCfg::LocalTeam` は在る・GameMode の `TeamColor(Team)` は `XGearCCCfg::TeamColor(Team, PlayerTeam)` への転送 = BoardView では `XGearCCCfg::TeamColor(Team, XGearCCCfg::LocalTeam(GetWorld()))`。🔴 今の世界では両方 0 で同じ値。
+- 移す関数が GameMode の転送の口（`IsKitBoard()`・`TeamColor()`・`GlowMul()`・`HandIdx()` など）を呼んでいる所は、Board / Cfg を直に呼ぶ形にする（BoardView に同じ名前の転送を置いてもよい = 中身を書き換えない方を優先）。
 - `RefreshLooks` が機体へ色を配る所: 今 GameMode の `Dummies` と自機を回しているなら、世界の `AXGearCCPawn` を全部回す形（`TActorIterator`）にしてよい。🔴 回す集合が今と同じ（= 世界の CC の機体の全部）である事を確かめて報告に書く。違うなら止まって報告。
 
 ### 2.3 順番（この段のいちばん大事な所）
