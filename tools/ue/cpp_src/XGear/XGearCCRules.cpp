@@ -424,7 +424,10 @@ void UXGearCCRules::TickTest()
 		auto Put = [&](AXGearCCPawn* P, float Xm, float Ym, float Yaw) { if (bLevel) { P->PlaceAtLevel(FVector2D(Xm, Ym), Yaw, ZF); } else { P->PlaceAt(FVector2D(Xm, Ym), Yaw); } };
 		auto AimAt = [&](AXGearCCPawn* To) { const FRotator R = (To->GetActorLocation() - S->GetActorLocation()).Rotation(); S->Move->FireYawDeg = R.Yaw; S->Move->FirePitchDeg = R.Pitch; };
 		auto Mark = [&](const TCHAR* What) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 %d: %s ｜ A0 の HP %.1f・S の HP %.1f・S の EN %.1f・奥の手 %.1f・B0 の麻痺 %d・速さの倍率 %.2f・繋がり %d"), T, TestStep, What, A0->HP, S->HP, S->Sk.EN, S->Sk.Ult, B0->Move->bStun ? 1 : 0, B0->Move->SpeedK, S->Sk.BeamFoe.IsValid() ? 1 : 0); ++TestStep; };
-		auto PutAll = [&]() { Put(A0, 8.f, 0.f, 0.f); Put(S, 8.f, 10.f, 0.f); Put(B0, -8.f, 10.f, 0.f); };
+		AXGearCCPawn* Human = nullptr;
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled()) { Human = P; } } }
+		// 人の機体は場面の横に、場面へ向けて置く（見えの枚を撮るため。台本の 3 機には入れない）
+		auto PutAll = [&]() { Put(A0, 8.f, 0.f, 0.f); Put(S, 8.f, 10.f, 0.f); Put(B0, -8.f, 10.f, 0.f); if (Human) { Put(Human, 24.f, 5.f, 180.f); } };
 		// 拠点の安全地帯の場面: B の拠点の中心からコアの向きへ、B0 = 20 m（区画の中）・S = 32 m（区画の外・B0 から 12 m）
 		FVector2D BaseB = FVector2D::ZeroVector;
 		if (const UXGearCCBoard* Bd = UXGearCCBoard::Get(GetWorld())) { for (const FXGearCCSite& St : Bd->Sites) { if (St.Kind == TEXT("base") && St.Team == B0->Team) { BaseB = St.P; break; } } }
