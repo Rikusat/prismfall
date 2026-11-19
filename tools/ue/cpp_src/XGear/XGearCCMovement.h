@@ -18,6 +18,16 @@
 #include "GameFramework/PawnMovementComponent.h"
 #include "XGearCCMovement.generated.h"
 
+// 🔴 完成フェーズ 段 1（docs/86 §3-3）: 運動の状態の欄の一覧（73 個 + 位置・向き・速度）。出し入れ・比べはこの一覧から作る = 欄を足したらここに足す
+//   （足し忘れ = 自己試験 xgear.CCStateTest が不一致で名指しする）。数える欄（WallHits など）も入れてある = 踏み直した後に数が狂わない
+#define XGEAR_CC_MOVE_FIELDS(X) \
+	X(float, Throttle) X(float, Steer) X(float, AimWorldYawDeg) X(float, AimSteerFullDeg) X(float, SteerOut) X(float, YawRateDeg) X(float, EnvMps) X(float, FwdSpeedMps) X(float, SideSpeedMps) X(float, BoostMeter) X(float, BoostIdleT) X(float, BoostUsedSec) X(float, DropT) X(float, DropStartZCm) X(float, LastDropM) X(float, LastDropSec) X(float, LastHitSpeedMps) X(float, EdgeAlignDegSum) X(float, FloorTiltDeg) X(float, FloorZCm) X(float, FallStartYawDeg) X(float, LandFloorZCm) X(float, LastLipM) X(float, FallBlockNz) X(float, FallBlockFloorZCm) X(float, FallBlockZCm) X(float, WedgeT) X(float, WedgeSlideZ0) X(float, FallVz) X(float, PrevSimYaw) \
+	X(int32, BoostStarts) X(int32, WallHits) X(int32, EdgeHits) X(int32, DropCount) X(int32, FloorHits) X(int32, FloorSamplesHit) X(int32, DropEdgeHoldTicks) X(int32, FallStarts) X(int32, FallWallHits) X(int32, LipReturns) X(int32, FallBlockedSub) X(int32, FallBlockSamples) X(int32, FallTipSub) X(int32, LastNRim) X(int32, FallUnwedges) X(int32, FallSlides) \
+	X(int64, EvSeq) X(int64, FallStartSeq) X(int64, LipReturnSeq) X(int64, SimSteps) \
+	X(bool, bBrake) X(bool, bBoost) X(bool, bHeadingLock) X(bool, bAimSteer) X(bool, bBoosting) X(bool, bBoostLock) X(bool, bDropping) X(bool, bFallSupported) X(bool, bFallTipping) X(bool, bFallHatchKnown) X(bool, bWedgeSlide) X(bool, bSimPrevValid) \
+	X(FVector, FloorNormalW) X(FVector, FallStartPosCm) X(FVector, FallStartVelCm) X(FVector, LandPosCm) X(FVector, LandVelCm) X(FVector, LastRimDirW) X(FVector, WedgeRefPos) X(FVector, FallHatchCenterW) X(FVector, PrevSimPos) \
+	X(FString, FallWallWhat) X(FString, FallBlockWhat)
+
 UCLASS()
 class XGEAR5_API UXGearCCMovement : public UPawnMovementComponent
 {
@@ -125,6 +135,34 @@ public:
 	void BeginFall(const FVector& Cur, float YawDeg);
 
 	void StopNow();                // 速度と舵を 0 に（置き直しのとき）
+	// 🔴 完成フェーズ 段 1（docs/86 §3-2・§3-3）: 入力と状態の構造体（予測の土台）。docs の FCCInput / FCCMoveState
+	struct FCCInput
+	{
+		float Throttle = 0.f, Steer = 0.f;
+		bool bBrake = false, bBoost = false, bHeadingLock = false, bAimSteer = false;
+		float AimWorldYawDeg = 0.f, AimSteerFullDeg = 30.f;
+		uint32 Seq = 0;
+	};
+	struct FCCMoveState
+	{
+		FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector;
+		FRotator Rot = FRotator::ZeroRotator;
+#define XGEAR_CC_X(T, N) T N{};
+		XGEAR_CC_MOVE_FIELDS(XGEAR_CC_X)
+#undef XGEAR_CC_X
+	};
+	FCCInput MakeInput() const;                 // 今の入力の欄 → 構造体
+	void ApplyInput(const FCCInput& In);        // 構造体 → 入力の欄
+	void CaptureState(FCCMoveState& Out) const;
+	void RestoreState(const FCCMoveState& In);
+	static bool StateEqual(const FCCMoveState& A, const FCCMoveState& B, FString& OutWhy);
+	void SimulateSteps(const TArray<FCCInput>& Ins);   // 刻みを直に踏む（予測のやり直し・自己試験）。余り（SimAccum）は触らない
+	void RunStateTest(int32 N, bool bNegControl);      // 控える → N 刻み → 戻す → もう一度 → 比べる → 元へ戻す（xgear.CCStateTest）
+	// 台本（xgear.CCScript）: 入力を刻みの番号だけで決める = フレームの切れ方・時間の倍率に依らず同じ結果になるはず
+	bool bScript = false;
+	int64 ScriptStep0 = 0;
+	void BeginScript();
+	static FCCInput ScriptInput(int64 RelStep);
 	// 🔴 完成フェーズ 段 1（docs/86 §3-1）: 固定の刻み。描画は直前の 2 つの刻みの間を補間する（機体が VisRoot に掛ける）
 	float FixedDt = 0.f;           // 0 = 前のまま（フレームを最大 20 ms に等分）
 	float SimAccum = 0.f;          // 刻みに満たない余り 秒

@@ -1,0 +1,94 @@
+#include "XGearCCSimStat.h"
+#include "Engine/World.h"
+#include "GameFramework/WorldSettings.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
+
+static int32 GXGearCCSimCost = 0;
+static FAutoConsoleVariableRef CVarXGearCCSimCost(TEXT("xgear.CCSimCost"), GXGearCCSimCost,
+	TEXT("CC 計器（完成フェーズ 段 1）: 1 = 運動の 1 刻みの重さを測り、5 秒ごとに [CC-SIMCOST]（刻みの数・平均と最大 µs・1 秒あたりの合計 ms）。既定 0 = 測らない"));
+static int32 GXGearCCStateTest = 0;
+static FAutoConsoleVariableRef CVarXGearCCStateTest(TEXT("xgear.CCStateTest"), GXGearCCStateTest,
+	TEXT("CC 自己試験（完成フェーズ 段 1 = 予測の土台）: N ≠ 0 = 全機体が毎フレーム、状態を控える → N 刻み踏む → 状態を戻す → 同じ入力でもう一度踏む → 2 回の結果を比べる → 元へ戻す。5 秒ごとに [CC-STATE]。負の数 = 陰性対照（2 回目の前に舵の利きを狂わせる = 不一致が出るはず）。既定 0"));
+static int32 GXGearCCScript = 0;
+static FAutoConsoleVariableRef CVarXGearCCScript(TEXT("xgear.CCScript"), GXGearCCScript,
+	TEXT("CC 台本（完成フェーズ 段 1 = 早回しでも同じ結果）: 1 = 機体 1 機の入力を刻みの番号だけで決め、600 刻みごとに [CC-SCRIPT]（位置・向き）。既定 0"));
+
+namespace
+{
+	uint64 GCycles = 0, GMaxCycles = 0;
+	int64 GSteps = 0;
+	double GWinT0 = -1.0;
+	int64 GTestN = 0, GTestEq = 0, GTestNe = 0;
+	FString GTestWhy;
+	double GTestT0 = -1.0;
+}
+
+bool XGearCCSimStat::CostOn() { return GXGearCCSimCost != 0; }
+int32 XGearCCSimStat::StateTestSteps() { return FMath::Clamp(FMath::Abs(GXGearCCStateTest), 0, 120); }
+bool XGearCCSimStat::StateTestNeg() { return GXGearCCStateTest < 0; }
+int32 XGearCCSimStat::ScriptMode() { return GXGearCCScript; }
+
+XGearCCSimStat::FStepScope::FStepScope()
+{
+	if (GXGearCCSimCost != 0) { T0 = FPlatformTime::Cycles64(); }
+}
+
+XGearCCSimStat::FStepScope::~FStepScope()
+{
+	if (T0 != 0)
+	{
+		const uint64 D = FPlatformTime::Cycles64() - T0;
+		GCycles += D;
+		GMaxCycles = FMath::Max(GMaxCycles, D);
+		++GSteps;
+	}
+}
+
+void XGearCCSimStat::NoteStateTest(bool bEqual, const FString& Why)
+{
+	++GTestN;
+	if (bEqual) { ++GTestEq; }
+	else
+	{
+		++GTestNe;
+		if (GTestWhy.IsEmpty()) { GTestWhy = Why; }
+	}
+}
+
+void XGearCCSimStat::NoteScript(const FString& Who, int64 RelStep, const FVector& PosCm, float YawDeg, float SpeedMps)
+{
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SCRIPT] %s ｜ 刻み %lld ｜ 位置 (%.3f, %.3f, %.3f) cm ｜ 向き %.4f° ｜ 速さ %.4f m/s"),
+	       *Who, RelStep, PosCm.X, PosCm.Y, PosCm.Z, YawDeg, SpeedMps);
+}
+
+void XGearCCSimStat::Report(UWorld* W)
+{
+	const double Now = FPlatformTime::Seconds();
+	if (GXGearCCSimCost != 0)
+	{
+		if (GWinT0 < 0.0) { GWinT0 = Now; GCycles = 0; GMaxCycles = 0; GSteps = 0; }
+		else if (Now - GWinT0 >= 5.0)
+		{
+			const double Win = Now - GWinT0;
+			const double SecPerCycle = FPlatformTime::GetSecondsPerCycle64();
+			const double AvgUs = (GSteps > 0) ? double(GCycles) * SecPerCycle * 1e6 / double(GSteps) : 0.0;
+			const double MaxUs = double(GMaxCycles) * SecPerCycle * 1e6;
+			const double MsPerSec = double(GCycles) * SecPerCycle * 1e3 / Win;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SIMCOST] 窓 %.1f 秒（実時間）｜ 刻み %lld（%.0f /s）｜ 1 刻み 平均 %.1f µs・最大 %.1f µs ｜ 運動の合計 %.2f ms/s（1 コアの %.2f%%）｜ 時間の倍率 %.2f"),
+			       Win, GSteps, double(GSteps) / Win, AvgUs, MaxUs, MsPerSec, MsPerSec / 10.0, W ? W->GetWorldSettings()->GetEffectiveTimeDilation() : 1.f);
+			GWinT0 = Now; GCycles = 0; GMaxCycles = 0; GSteps = 0;
+		}
+	}
+	else { GWinT0 = -1.0; }
+	if (GXGearCCStateTest != 0)
+	{
+		if (GTestT0 < 0.0) { GTestT0 = Now; }
+		else if (Now - GTestT0 >= 5.0)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-STATE] 自己試験（状態を戻して %d 刻み踏み直す%s）｜ 累計 試し %lld・一致 %lld・不一致 %lld%s%s"),
+			       StateTestSteps(), StateTestNeg() ? TEXT("・陰性対照 = 欄を 1 つ狂わせた") : TEXT(""), GTestN, GTestEq, GTestNe, GTestNe > 0 ? TEXT(" ｜ 🔴 最初の不一致: ") : TEXT(""), *GTestWhy);
+			GTestT0 = Now;
+		}
+	}
+}

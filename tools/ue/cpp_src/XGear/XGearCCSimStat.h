@@ -1,0 +1,25 @@
+// XGearCCSimStat — CORE CONQUEST の運動の刻みの計器（完成フェーズ 段 1・docs/86 §3b）。運動の結果には触らない（測るだけ）。
+//   [CC-SIMCOST] = 1 刻みの重さ（xgear.CCSimCost 1）/ [CC-STATE] = 状態を戻して踏み直す自己試験の数（xgear.CCStateTest N）/ [CC-SCRIPT] = 刻みの番号で決まる台本の位置。
+//   🔴 時刻を読むのはこのファイルだけ（運動のファイル XGearCCMovement.cpp は時刻を読まない = N-3）。
+#pragma once
+
+#include "CoreMinimal.h"
+
+class UWorld;
+
+namespace XGearCCSimStat
+{
+	bool CostOn();                       // xgear.CCSimCost
+	int32 StateTestSteps();              // xgear.CCStateTest（0 = 切 / N = 毎フレーム |N| 刻みぶん先を 2 回踏んで比べる）
+	bool StateTestNeg();                 // xgear.CCStateTest が負 = 陰性対照（2 回目の前に欄を 1 つ狂わせる = 不一致が出るはず）
+	int32 ScriptMode();                  // xgear.CCScript（0 = 切 / 1 = 刻みの番号で決まる入力）
+	struct FStepScope                    // 1 刻みを挟む（CostOn のときだけ時刻を読む）
+	{
+		uint64 T0 = 0;
+		FStepScope();
+		~FStepScope();
+	};
+	void NoteStateTest(bool bEqual, const FString& Why);
+	void NoteScript(const FString& Who, int64 RelStep, const FVector& PosCm, float YawDeg, float SpeedMps);
+	void Report(UWorld* W);              // 規則の側の Tick から毎フレーム呼ぶ（5 秒ごとに 1 行ずつ）
+}

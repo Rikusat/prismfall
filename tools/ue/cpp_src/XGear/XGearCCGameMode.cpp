@@ -3,6 +3,7 @@
 #include "XGearCCBoard.h"
 #include "XGearGTProbe.h"
 #include "XGearCCHUD.h"
+#include "XGearCCSimStat.h"    // 🔴 完成フェーズ 段 1: 刻みの計器（[CC-SIMCOST]・[CC-STATE]・[CC-SCRIPT]）
 #include "XGearCCBoardView.h"   // 🔴 完成フェーズ 段 1 ④-2: 盤面の見えの適用
 #include "XGearCCGameState.h"   // 🔴 完成フェーズ 段 1: 規則の器（全員に配る試合の状態・持ち主の状態・持ち主の口）
 #include "XGearCCMovement.h"
@@ -74,6 +75,9 @@ static int32 GLastColorRowRole = 0;
 static float GXGearCCColorLux = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCColorLux(TEXT("xgear.CCColorLux"), GXGearCCColorLux,
 	TEXT("CC: 色見本の灯の真下の照度 lx（-1 = 既定 = コアの灯が制圧エリアの床に落とす照度の、面積の中央値）。並べ直すと効く"));
+static float GXGearCCTimeK = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCTimeK(TEXT("xgear.CCTimeK"), GXGearCCTimeK,
+	TEXT("CC 時間の倍率（完成フェーズ 段 1 = 描かないサーバーの早回し）: 世界の時間をこの倍で進める（運動の刻みは固定のまま・1 フレームに入る刻みが増える）。既定 1。無人の試合の統計用 = 人が遊ぶ試合では使わない"));
 static int32 GXGearCCRig = 0;
 static FAutoConsoleVariableRef CVarXGearCCRig(TEXT("xgear.CCRig"), GXGearCCRig,
 	TEXT("CC 計測リグ: 0 = 無し / 1 = 自転 / 2 = 停止時の舵 / 3 = 旋回半径 / 4 = 最高速 / 5 = 経路の到達時間 / 6 = 盤面の格子 / 7 = 実キーの経路 / 8 = 批評役に渡す框（C-2R）/ 9 = 全部（8 は含めない）/ 10 = 坂の周回（C-2N-B・全機）/ 11 = 新盤面の全段（1 → 5 → 10）"));
@@ -522,6 +526,21 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	}
 	TickPracticeKeys(DeltaSeconds);
 	TickRig(DeltaSeconds);
+	// 🔴 完成フェーズ 段 1: 刻みの計器（既定は全部 切）
+	XGearCCSimStat::Report(GetWorld());
+	if (!FMath::IsNearlyEqual(GXGearCCTimeK, LastTimeK))
+	{
+		LastTimeK = GXGearCCTimeK;
+		if (AWorldSettings* WS = GetWorldSettings()) { WS->SetTimeDilation(FMath::Clamp(GXGearCCTimeK, 0.1f, 16.f)); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SCRIPT] 時間の倍率 xgear.CCTimeK %.2f を配った"), GXGearCCTimeK);
+	}
+	if (XGearCCSimStat::ScriptMode() != LastScript)
+	{
+		// 台本を載せる機体 = 仮配置の 1 機目（居なければ自機）。600 刻み（5 秒）置いてから始める = 置いた直後の落ち着きを待つ
+		AXGearCCPawn* SP = (Dummies.Num() > 0 && Dummies[0]) ? Dummies[0].Get() : PlayerPawn();
+		if (XGearCCSimStat::ScriptMode() == 0) { LastScript = 0; }
+		else if (SP && SP->Move && SP->Move->SimSteps >= 600) { LastScript = XGearCCSimStat::ScriptMode(); SP->Move->BeginScript(); }
+	}
 }
 
 void AXGearCCGameMode::ProbeShade()

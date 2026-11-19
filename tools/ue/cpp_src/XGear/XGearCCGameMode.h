@@ -102,6 +102,8 @@ private:
 	UPROPERTY() TArray<TObjectPtr<AXGearCCPawn>> Dummies;
 	UPROPERTY() TArray<TObjectPtr<AActor>> ColorRowActors;
 	mutable UXGearCCBoard* BoardPtr = nullptr;   // Brd() が最初に引いた世界の盤面の表（持ち主は世界 = 写しではない）
+	int32 LastScript = 0;      // 🔴 完成フェーズ 段 1: xgear.CCScript（台本）を最後に見た値
+	float LastTimeK = 1.f;     // xgear.CCTimeK（時間の倍率）を最後に配った値
 	int32 LastRole = -99;   // 🔴 ④-2: LastBlue・LastCoreOwner は AXGearCCBoardView
 	int32 LastSight = 0;                // C-2N-D: xgear.CCSight（射線の検算 = 値が変わるたびに 1 回）
 	int32 LastShade = 0;                // 🔴 C-2P: xgear.CCShade（光の公平の計器 = 値が変わるたびに 1 回）

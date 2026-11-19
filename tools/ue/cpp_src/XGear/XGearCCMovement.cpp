@@ -1,6 +1,7 @@
 #include "XGearCCMovement.h"
 #include "XGearGTProbe.h"
 #include "XGearCCTuning.h"
+#include "XGearCCSimStat.h"   // 🔴 完成フェーズ 段 1: 刻みの計器（時刻を読むのは向こうだけ）
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -377,6 +378,7 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 	{
 		// 🔴 完成フェーズ 段 1: 固定の刻み。余りは次のフレームへ持ち越す（時間を捨てない）。描画は PrevSim → 今 を SimAlpha で補間
 		FixedDt = 1.f / Hz;
+		if (const int32 TestN = XGearCCSimStat::StateTestSteps()) { RunStateTest(TestN, XGearCCSimStat::StateTestNeg()); }   // 🔴 自己試験（既定 切）
 		SimAccum += Total;
 		const int32 NStep = FMath::Min(60, FMath::FloorToInt(SimAccum / FixedDt + 1e-4f));
 		for (int32 Sub = 0; Sub < NStep; ++Sub)
@@ -384,8 +386,22 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 			PrevSimPos = UpdatedComponent->GetComponentLocation();
 			PrevSimYaw = UpdatedComponent->GetComponentRotation().Yaw;
 			bSimPrevValid = true;
-			StepOnce(FixedDt);
+			if (bScript) { ApplyInput(ScriptInput(SimSteps - ScriptStep0)); }   // 🔴 台本（既定 切）= 入力は刻みの番号だけで決まる
+			{
+				XGearCCSimStat::FStepScope CostScope;   // 🔴 1 刻みの重さ（xgear.CCSimCost 1 のときだけ測る）
+				StepOnce(FixedDt);
+			}
 			++SimSteps;
+			if (bScript)
+			{
+				const int64 Rel = SimSteps - ScriptStep0;
+				if (Rel % 600 == 0)
+				{
+					XGearCCSimStat::NoteScript(GetOwner() ? GetOwner()->GetName() : FString(TEXT("?")), Rel, UpdatedComponent->GetComponentLocation(),
+					                           UpdatedComponent->GetComponentRotation().Yaw, float(Velocity.Size2D()) / 100.f);
+				}
+				if (Rel >= 7200) { bScript = false; ApplyInput(FCCInput()); }   // 60 秒ぶんで終わり
+			}
 		}
 		SimAccum = FMath::Max(0.f, SimAccum - float(NStep) * FixedDt);
 	}
@@ -398,10 +414,123 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 		const float Dt = Total / float(NSub);
 		for (int32 Sub = 0; Sub < NSub; ++Sub)
 		{
+			XGearCCSimStat::FStepScope CostScope;
 			StepOnce(Dt);
 		}
 	}
 	UpdateComponentVelocity();
+}
+
+
+// ════ 🔴 完成フェーズ 段 1（docs/86 §3-2・§3-3）: 入力と状態の構造体・出し入れ・自己試験・台本 ════
+UXGearCCMovement::FCCInput UXGearCCMovement::MakeInput() const
+{
+	FCCInput In;
+	In.Throttle = Throttle; In.Steer = Steer; In.bBrake = bBrake; In.bBoost = bBoost; In.bHeadingLock = bHeadingLock;
+	In.bAimSteer = bAimSteer; In.AimWorldYawDeg = AimWorldYawDeg; In.AimSteerFullDeg = AimSteerFullDeg;
+	return In;
+}
+
+void UXGearCCMovement::ApplyInput(const FCCInput& In)
+{
+	Throttle = In.Throttle; Steer = In.Steer; bBrake = In.bBrake; bBoost = In.bBoost; bHeadingLock = In.bHeadingLock;
+	bAimSteer = In.bAimSteer; AimWorldYawDeg = In.AimWorldYawDeg; AimSteerFullDeg = In.AimSteerFullDeg;
+}
+
+void UXGearCCMovement::CaptureState(FCCMoveState& Out) const
+{
+	Out.Pos = UpdatedComponent ? UpdatedComponent->GetComponentLocation() : FVector::ZeroVector;
+	Out.Rot = UpdatedComponent ? UpdatedComponent->GetComponentRotation() : FRotator::ZeroRotator;
+	Out.Vel = Velocity;
+#define XGEAR_CC_X(T, N) Out.N = N;
+	XGEAR_CC_MOVE_FIELDS(XGEAR_CC_X)
+#undef XGEAR_CC_X
+}
+
+void UXGearCCMovement::RestoreState(const FCCMoveState& In)
+{
+	if (UpdatedComponent) { UpdatedComponent->SetWorldLocationAndRotation(In.Pos, In.Rot, false, nullptr, ETeleportType::TeleportPhysics); }
+	Velocity = In.Vel;
+#define XGEAR_CC_X(T, N) N = In.N;
+	XGEAR_CC_MOVE_FIELDS(XGEAR_CC_X)
+#undef XGEAR_CC_X
+}
+
+namespace
+{
+	FString CCDesc(float V) { return FString::Printf(TEXT("%.6f"), V); }
+	FString CCDesc(int32 V) { return FString::FromInt(V); }
+	FString CCDesc(int64 V) { return FString::Printf(TEXT("%lld"), V); }
+	FString CCDesc(bool V) { return V ? TEXT("1") : TEXT("0"); }
+	FString CCDesc(const FVector& V) { return FString::Printf(TEXT("(%.4f, %.4f, %.4f)"), V.X, V.Y, V.Z); }
+	FString CCDesc(const FString& V) { return V; }
+}
+
+bool UXGearCCMovement::StateEqual(const FCCMoveState& A, const FCCMoveState& B, FString& OutWhy)
+{
+	// 同じプロセスで同じ状態から同じ入力を踏む = ビットまで同じはず（許す幅 0）
+	if (!(A.Pos == B.Pos)) { OutWhy = FString::Printf(TEXT("位置 %s ≠ %s（差 %.5f cm）"), *CCDesc(A.Pos), *CCDesc(B.Pos), FVector::Dist(A.Pos, B.Pos)); return false; }
+	if (!(A.Rot == B.Rot)) { OutWhy = FString::Printf(TEXT("向き %.5f ≠ %.5f"), A.Rot.Yaw, B.Rot.Yaw); return false; }
+	if (!(A.Vel == B.Vel)) { OutWhy = FString::Printf(TEXT("速度 %s ≠ %s"), *CCDesc(A.Vel), *CCDesc(B.Vel)); return false; }
+#define XGEAR_CC_X(T, N) if (!(A.N == B.N)) { OutWhy = FString::Printf(TEXT("%s %s ≠ %s"), TEXT(#N), *CCDesc(A.N), *CCDesc(B.N)); return false; }
+	XGEAR_CC_MOVE_FIELDS(XGEAR_CC_X)
+#undef XGEAR_CC_X
+	return true;
+}
+
+void UXGearCCMovement::SimulateSteps(const TArray<FCCInput>& Ins)
+{
+	if (!UpdatedComponent) { return; }
+	const float Dt = (FixedDt > 0.f) ? FixedDt : (1.f / XGearCC::SimHzDefault);
+	for (const FCCInput& In : Ins)
+	{
+		ApplyInput(In);
+		PrevSimPos = UpdatedComponent->GetComponentLocation();
+		PrevSimYaw = UpdatedComponent->GetComponentRotation().Yaw;
+		bSimPrevValid = true;
+		StepOnce(Dt);
+		++SimSteps;
+	}
+}
+
+void UXGearCCMovement::RunStateTest(int32 N, bool bNegControl)
+{
+	if (!UpdatedComponent || N <= 0) { return; }
+	FCCMoveState S0, S1, S2;
+	CaptureState(S0);
+	TArray<FCCInput> Ins;
+	Ins.Init(MakeInput(), N);
+	SimulateSteps(Ins);
+	CaptureState(S1);
+	RestoreState(S0);
+	if (bNegControl) { YawRateDeg += 5.f; }   // 陰性対照: 戻し忘れた欄が 1 つ在る形（舵の利き）= 不一致が出なければ、この試験は見えていない
+	SimulateSteps(Ins);
+	CaptureState(S2);
+	RestoreState(S0);
+	FString Why;
+	const bool bEq = StateEqual(S1, S2, Why);
+	XGearCCSimStat::NoteStateTest(bEq, bEq ? FString() : FString::Printf(TEXT("%s ｜ %s"), GetOwner() ? *GetOwner()->GetName() : TEXT("?"), *Why));
+}
+
+void UXGearCCMovement::BeginScript()
+{
+	StopNow();
+	bScript = true;
+	ScriptStep0 = SimSteps;
+	XGearCCSimStat::NoteScript(GetOwner() ? GetOwner()->GetName() : FString(TEXT("?")), 0, UpdatedComponent ? UpdatedComponent->GetComponentLocation() : FVector::ZeroVector,
+	                           UpdatedComponent ? UpdatedComponent->GetComponentRotation().Yaw : 0.f, 0.f);
+}
+
+UXGearCCMovement::FCCInput UXGearCCMovement::ScriptInput(int64 RelStep)
+{
+	// 刻みの番号だけで決まる入力: 2 秒ごとに 直進 → 右 → 直進 → 左・10〜15 秒はブースト・50 秒から止まる
+	FCCInput In;
+	const int64 Ph = (RelStep / 240) % 4;
+	In.Throttle = (RelStep < 6000) ? 1.f : 0.f;
+	In.Steer = (Ph == 1) ? 0.5f : ((Ph == 3) ? -0.5f : 0.f);
+	In.bBoost = (RelStep >= 1200 && RelStep < 1800);
+	In.bBrake = (RelStep >= 6000);
+	return In;
 }
 
 void UXGearCCMovement::StepOnce(float Dt)
