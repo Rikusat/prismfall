@@ -949,7 +949,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 		}
 		else if (!bLegacy && T > 0.f && VF > 0.f)
 		{
-			Rate = OverBleedMps2;               // 🔴 C-4H: 前へ押したまま目標より速い（ブーストの後・スロットルを戻した）= ゆるく戻る
+			Rate = (SpeedK < 0.999f) ? FMath::Max(OverBleedMps2, XGearCC::Skill::SlowBiteMps2) : OverBleedMps2;   // 🔴 C-4H: 前へ押したまま目標より速い（🔴 段 4: 減速の間は食いつきの速さで）（ブーストの後・スロットルを戻した）= ゆるく戻る
 		}
 		else
 		{
@@ -963,8 +963,9 @@ void UXGearCCMovement::StepOnce(float Dt)
 		// これが無いと、舵いっぱいの旋回で合計の速さが最高速を 6% 超えた（計測で見つけた = 旋回の点の円の当てはめ ≠ v/ω）
 		// 🔴 C-4H: 頭打ち = EnvMps（ブースト中 = ブーストの最高速・切った後は OverBleed で最高速へ戻る）。組 0 は最高速のまま
 		if (bLegacy) { EnvMps = VMaxMps; }
-		else if (bBoosting) { EnvMps = BoostVMaxMps; }
-		else { EnvMps = FMath::Max(VMaxMps, FMath::FInterpConstantTo(FMath::Max(EnvMps, VMaxMps), VMaxMps, Dt, OverBleedMps2)); }
+		// 🔴 段 4: 減速（SpeedK < 1）が掛かった刻みに頭打ちを一瞬で切らない = 食いつきの速さで下げる。減速が無いときは前と同じ式
+		else if (bBoosting) { EnvMps = (SpeedK < 0.999f && EnvMps > BoostVMaxMps) ? FMath::FInterpConstantTo(EnvMps, BoostVMaxMps, Dt, XGearCC::Skill::SlowBiteMps2) : BoostVMaxMps; }
+		else { EnvMps = FMath::Max(VMaxMps, FMath::FInterpConstantTo(FMath::Max(EnvMps, VMaxMps), VMaxMps, Dt, (SpeedK < 0.999f) ? FMath::Max(OverBleedMps2, XGearCC::Skill::SlowBiteMps2) : OverBleedMps2)); }
 		if (VF > 0.f && VF * VF + VR * VR > EnvMps * EnvMps)
 		{
 			VF = FMath::Sqrt(FMath::Max(0.f, EnvMps * EnvMps - VR * VR));

@@ -13,6 +13,7 @@
 #include "XGearCCSimStat.h"
 #include "XGearCCGameState.h"
 #include "Engine/NetDriver.h"
+#include "Engine/NetConnection.h"
 #include "Net/UnrealNetwork.h"
 #include "XGearCCTuning.h"
 #include "XGearLook.h"          // 世界の見え（質感の版）= 全モード共通（docs/78 §3.0 の ①）
@@ -1725,7 +1726,7 @@ void AXGearCCPawn::TickNet(float Dt)
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILLV] t=%.2f 速さ %.2f ヨー %.2f ｜ 状態 %d・倍率 %.2f・麻痺 %d ｜ EN %d・奥の手 %d・区画 %d ｜ 戻し %lld（切り替え %lld・最大 %.1f cm ｜ ほか 最大 %.1f cm）・跳んだ %lld ｜ 押し Q%d E%d F%d ｜ 上り %d B/s・下り %d B/s"),
 			       GSp ? GSp->Elapsed() : 0.f, Move->FwdSpeedMps, float(GetActorRotation().Yaw), int32(StatusBits), Move->SpeedK, Move->bStun ? 1 : 0, int32(NetSkill.EN), int32(NetSkill.Ult), GSp ? GSp->Fields.Num() : 0,
 			       Move->NetCorr, Move->NetCorrSwitch, Move->NetCorrSwitchMaxCm, Move->NetCorrOtherMaxCm, int64(NetHardSnaps), Move->bSkillQ ? 1 : 0, Move->bSkillE ? 1 : 0, Move->bSkillF ? 1 : 0,
-			       ND ? int32(ND->OutBytesPerSecond) : -1, ND ? int32(ND->InBytesPerSecond) : -1);
+			       (ND && ND->ServerConnection) ? int32(ND->ServerConnection->OutBytesPerSecond) : -1, (ND && ND->ServerConnection) ? int32(ND->ServerConnection->InBytesPerSecond) : -1);
 		}
 	}
 	if (NetLogT >= 5.f)
