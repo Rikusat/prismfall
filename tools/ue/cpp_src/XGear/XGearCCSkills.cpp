@@ -11,6 +11,7 @@
 #include "XGearCCWall.h"
 #include "XGearCCTeamState.h"
 #include "XGearCCDrone.h"
+#include "XGearCCBoard.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 
@@ -627,6 +628,26 @@ void UXGearCCRules::TickSkills(float Dt)
 				Nm[t] = Ts->Marks.Num();
 			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 9: 両チームの器に印を付けた（A の器の印 %d・B の器の印 %d）"), MatchT(), Nm[0], Nm[1]);
+		}
+	}
+	// ---- 試し（台本 12 = 形 A の飛行・空洞の上）: 30 秒ごとに、人の機体を周回の道の 1 点へ道の横向きに置く（手元は xgear.CCNetAutoSkill 4）----
+	if (RuleTestMode() == 12 && InPlay())
+	{
+		const int32 Cyc = FMath::FloorToInt(GS->Elapsed() / 30.f) + 200;
+		const UXGearCCBoard* Bd = UXGearCCBoard::Get(W);
+		if (Cyc != SkillTestPh && Bd && Bd->Loops.Num() > 0 && Bd->Loops[0].Pts.Num() >= 2)
+		{
+			for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+			{
+				if (!It->IsPlayerControlled() || It->bDead || !It->Move || It->MaxHP <= 0.f) { continue; }
+				SkillTestPh = Cyc;
+				const FVector2D S0 = Bd->Loops[0].Pts[0], S1 = Bd->Loops[0].Pts[1];
+				const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(S1.Y - S0.Y, S1.X - S0.X)) - 90.f;
+				It->Move->bFlying = false; It->Move->bAutoLand = false; It->Move->bFlyDesc = false; It->Move->FlyGraceT = 0.f; It->Move->FlyEN = 100.f;
+				It->PlaceAt(S0, Yaw);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 12: %s を周回の道の 1 点へ横向きに置いた"), MatchT(), *It->GetName());
+				break;
+			}
 		}
 	}
 	// ---- 2. 機体ごとのスキル ----

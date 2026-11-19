@@ -112,6 +112,20 @@ def audit(src, reg):
     # ---- 敵に配らない名前（N-10）: 条件なしの複製に出ていないか
     bad = sorted(k for k, v in reps.items() if v["cond"] == "ALL" and any(re.search(p, k.split("::")[1]) for p in reg.get("team_only", [])))
     rows.append({"key": "n10_team_only_leak", "rule": "N-10・N-16", "n": len(bad), "limit": 0, "ok": not bad, "what": "敵に配らない名前が条件なしで複製されている", "where": bad[:6]})
+    # ---- 味方だけに配るアクタ（N-10）: 関係の関数が在る・全員に配る設定が無い（複製の条件ではなくアクタの関係で守っている物 = 名前の表では見張れない）
+    bad = []
+    for ent in reg.get("team_only_actors", []):
+        src_t = F.get(ent["file"], "")
+        if not src_t:
+            bad.append("%s: ファイルが無い" % ent["file"])
+            continue
+        for pat in ent.get("must", []):
+            if not re.search(pat, src_t):
+                bad.append("%s: 要る行が無い /%s/" % (ent["file"], pat))
+        for pat in ent.get("must_not", []):
+            if re.search(pat, src_t):
+                bad.append("%s: 在ってはいけない行 /%s/" % (ent["file"], pat))
+    rows.append({"key": "n10_team_only_actor", "rule": "N-10・N-16", "n": len(bad), "limit": 0, "ok": not bad, "what": "味方だけに配るアクタの関係の守りが外れている", "where": bad[:6]})
     # ---- サーバーだけが書く値（N-1）
     bad = []
     for ent in reg.get("server_only_writes", []):
@@ -146,6 +160,7 @@ def selftest(reg):
             ("n12_rpc_unregistered", "XGearCCPawn.h", "\n	UFUNCTION(Server, Unreliable) void ServerCheatSetScore(int32 V);\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T7(AXGearCCPawn* P) { P->Move->bStun = false; }\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T8(AXGearCCWall* W) { W->Mask = 31; }\n"),
+            ("n10_team_only_actor", "XGearCCTeamState.cpp", "\nvoid _T9(AXGearCCTeamState* T) { T->bAlwaysRelevant = true; }\n"),
             ("n10_team_only_leak", "XGearCCPawn.cpp", "\nvoid _T4() { DOREPLIFETIME(AXGearCCPawn, bIsDecoy); }\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T5(AXGearCCPawn* P) { P->HP = 9999.f; }\n"),
             ("n2_gm_reads", "XGearCCGameState.cpp", "\nstatic void _T6(UWorld* W) { auto* G = Cast<AXGearCCGameMode>(W->GetAuthGameMode()); (void)G; }\n"),

@@ -1571,6 +1571,18 @@ void AXGearCCPawn::TickFireInput()
 		Move->bSkillQ = false; Move->bSkillE = false; Move->bSkillF = false;
 		Move->bSkillAlt = (C3 >= 1.f && C3 < 1.1f) || (C3 >= 7.f && C3 < 7.1f);
 	}
+	if (XGearCCSimStat::NetAutoSkillMode() == 4)
+	{
+		// 試し（段 4 波 3・形 A）: 30 秒の周期。1 秒 = 飛ぶ・前へ全開 → 7 秒 = 切る（空洞の上なら猶予）→ 指さない = 猶予が切れて自動着地
+		const AXGearCCGameState* GS4 = AXGearCCGameState::Get(GetWorld());
+		const float C4 = (GS4 && GS4->MatchStartTime >= 0.f) ? FMath::Fmod(GS4->Elapsed(), 30.f) : -1.f;
+		Move->bSkillQ = false; Move->bSkillE = false; Move->bSkillF = false;
+		Move->bSkillAlt = (C4 >= 1.f && C4 < 1.1f) || (C4 >= 7.f && C4 < 7.1f);
+		Move->Throttle = (C4 >= 1.5f && C4 < 7.f) ? 1.f : 0.f;
+		Move->Steer = 0.f;
+		Move->bBrake = !(C4 >= 1.5f && C4 < 7.f);
+		Move->bAimSteer = false;
+	}
 	if (XGearCCSimStat::NetAutoSkillMode() == 2)
 	{
 		// 試し（段 4・上りの量の重い側）: 照準へ舵 入・射撃を押したまま・照準を振り続ける（狙う向き 3 B + 撃つ向き 4 B が毎刻み変わる）
@@ -1826,13 +1838,14 @@ void AXGearCCPawn::TickNet(float Dt)
 			const AXGearCCGameState* GSp = AXGearCCGameState::Get(GetWorld());
 			const UNetDriver* ND = GetWorld()->GetNetDriver();
 			int32 TsOwn = 0, TsFoe = 0, TsMarks = 0, NDrone = 0, NWall = 0;
-			for (TActorIterator<AXGearCCTeamState> Ti(GetWorld()); Ti; ++Ti) { if (int32(Ti->Team) == Team) { ++TsOwn; TsMarks += Ti->Marks.Num(); } else { ++TsFoe; } }
+			int32 TsLands = 0;
+			for (TActorIterator<AXGearCCTeamState> Ti(GetWorld()); Ti; ++Ti) { if (int32(Ti->Team) == Team) { ++TsOwn; TsMarks += Ti->Marks.Num(); TsLands += Ti->Lands.Num(); } else { ++TsFoe; } }
 			for (TActorIterator<AXGearCCDrone> Di(GetWorld()); Di; ++Di) { ++NDrone; }
 			for (TActorIterator<AXGearCCWall> Wi(GetWorld()); Wi; ++Wi) { ++NWall; }
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILLV] t=%.2f 速さ %.2f ヨー %.2f ｜ 状態 %d・倍率 %.2f・麻痺 %d ｜ EN %d・奥の手 %d・区画 %d ｜ 戻し %lld（切り替え %lld・最大 %.1f cm ｜ ほか 最大 %.1f cm）・跳んだ %lld ｜ 押し Q%d E%d F%d ｜ 上り %d B/s・下り %d B/s ｜ 他機に押された刻み %d ｜ 最後の戻し %.1f cm・控え %d ｜ 器: 自チーム %d（印 %d）・敵チーム %d ｜ ドローン %d・壁 %d ｜ 飛行 %d・高さ %.1f m・飛行の EN %.0f・猶予 %.1f・自動 %d・始めた %d・降りた %d"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILLV] t=%.2f 速さ %.2f ヨー %.2f ｜ 状態 %d・倍率 %.2f・麻痺 %d ｜ EN %d・奥の手 %d・区画 %d ｜ 戻し %lld（切り替え %lld・最大 %.1f cm ｜ ほか 最大 %.1f cm）・跳んだ %lld ｜ 押し Q%d E%d F%d ｜ 上り %d B/s・下り %d B/s ｜ 他機に押された刻み %d ｜ 最後の戻し %.1f cm・控え %d ｜ 器: 自チーム %d（印 %d）・敵チーム %d ｜ ドローン %d・壁 %d ｜ 飛行 %d・高さ %.1f m・飛行の EN %.0f・猶予 %.1f・自動 %d・始めた %d・降りた %d・着地の予定 %d・探した %d"),
 			       GSp ? GSp->Elapsed() : 0.f, Move->FwdSpeedMps, float(GetActorRotation().Yaw), int32(StatusBits), Move->SpeedK, Move->bStun ? 1 : 0, int32(NetSkill.EN), int32(NetSkill.Ult), GSp ? GSp->Fields.Num() : 0,
 			       Move->NetCorr, Move->NetCorrSwitch, Move->NetCorrSwitchMaxCm, Move->NetCorrOtherMaxCm, int64(NetHardSnaps), Move->bSkillQ ? 1 : 0, Move->bSkillE ? 1 : 0, Move->bSkillF ? 1 : 0,
-			       (ND && ND->ServerConnection) ? int32(ND->ServerConnection->OutBytesPerSecond) : -1, (ND && ND->ServerConnection) ? int32(ND->ServerConnection->InBytesPerSecond) : -1, Move->PushSteps, Move->NetCorrLastCm, Move->History.Num(), TsOwn, TsMarks, TsFoe, NDrone, NWall, Move->bFlying ? 1 : 0, (float(GetActorLocation().Z) - Move->FlyBaseZCm) / 100.f, Move->FlyEN, Move->FlyGraceT, Move->bAutoLand ? 1 : 0, Move->FlyStarts, Move->FlyLands);
+			       (ND && ND->ServerConnection) ? int32(ND->ServerConnection->OutBytesPerSecond) : -1, (ND && ND->ServerConnection) ? int32(ND->ServerConnection->InBytesPerSecond) : -1, Move->PushSteps, Move->NetCorrLastCm, Move->History.Num(), TsOwn, TsMarks, TsFoe, NDrone, NWall, Move->bFlying ? 1 : 0, (float(GetActorLocation().Z) - Move->FlyBaseZCm) / 100.f, Move->FlyEN, Move->FlyGraceT, Move->bAutoLand ? 1 : 0, Move->FlyStarts, Move->FlyLands, TsLands, Move->FlyAutoFinds);
 		}
 	}
 	if (NetLogT >= 5.f)
@@ -1953,8 +1966,11 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		{
 			// 盤面の境界（param bounds・m）→ 世界（x × 100・y × −100）。5 m 内側
 			Move->bBoundsOn = true;
-			Move->BoundsMinCm = FVector2D((Bf->BoundsMin.X + 5.f) * 100.f, -(Bf->BoundsMax.Y - 5.f) * 100.f);
-			Move->BoundsMaxCm = FVector2D((Bf->BoundsMax.X - 5.f) * 100.f, -(Bf->BoundsMin.Y + 5.f) * 100.f);
+			// 🔴 監査 段 4 波 3 の B-4: param bounds が入るのは WalkMin / WalkMax（BoundsMin / Max は既定の四角のまま = 盤面 B で y ±115 m で止まっていた）
+			const bool bWalk = Bf->WalkMin.X < Bf->WalkMax.X && Bf->WalkMin.Y < Bf->WalkMax.Y;
+			const FVector2D Bmin = bWalk ? Bf->WalkMin : Bf->BoundsMin, Bmax = bWalk ? Bf->WalkMax : Bf->BoundsMax;
+			Move->BoundsMinCm = FVector2D((Bmin.X + 5.f) * 100.f, -(Bmax.Y - 5.f) * 100.f);
+			Move->BoundsMaxCm = FVector2D((Bmax.X - 5.f) * 100.f, -(Bmin.Y + 5.f) * 100.f);
 		}
 		if (!Move->bFlightRole && Move->bFlying && HasAuthority()) { Move->bFlying = false; Move->bAutoLand = false; Move->bFlyDesc = false; }
 	}
