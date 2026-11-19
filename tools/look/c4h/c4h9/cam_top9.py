@@ -3,7 +3,7 @@
    ロールごとのカメラの床からの高さを読む。① 基底（ピッチ −8°・乗っている状態 v）② いちばん高い所（下へ照準 −45° + ブースト全開のアーム + 0.4 m・壁で止まらない = 状態 C*）。
    式（2 通り目）: 注視点 = 床 + 浮き 0.15 + 半高 + 0.45（縮めた船体は「倍率の前の半高」まで持ち上げる = ApplyCameraCfg・大きくした船体は今の半高）・カメラ = 注視点 + アーム × sin(−ピッチ)
    床の高さ = 框の z（ra 0.07・rb 0.07・rc 0.05 = 設計のその点の床）。樹の帯の上 = 床 + 5.3 m（C-347 = 探りの球 0.14 + 近い面 0.10 = 0.24 m が要る）
-   py -3 -X utf8 cam_top9.py <table のランの dir> <ジャマーのアームの倍率>"""
+   py -3 -X utf8 cam_top9.py <table のランの dir> <ジャマーのアームの倍率> [オペレーターのアームの倍率 = 1.0]"""
 import math
 import os
 import re
@@ -12,12 +12,13 @@ import sys
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 d = sys.argv[1]
 CJ = float(sys.argv[2])
+CO = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0
 FLOOR = {"ra": 0.07, "rb": 0.07, "rc": 0.05}
 BAND_TOP, NEED = 5.3, 0.24
 # 倍率の前の船体（段 8 の [CC-GEAR] ÷ 段 8 の倍率）と表の倍率（段 9）・アームの max（[CC-CAM]）
 ROLE = {  # 名前: (倍率の前の半高 m, 今の倍率, 倍率の前の高さ m, アームの max m, アームの倍率)
     "AS": (0.43, 0.84, 0.86, 2.04, 1.0), "DF": (1.69 / 0.98 / 2, 0.687, 1.69 / 0.98, 3.20, 1.0), "SP": (1.11 / 0.905 / 2, 0.768, 1.11 / 0.905, 2.42, 1.0),
-    "OP": (0.63, 1.0, 1.26, 3.20, 1.0), "JM": (0.81 / 1.054 / 2, 1.054, 0.81 / 1.054, 3.04, CJ)}
+    "OP": (0.63, 1.0, 1.26, 3.20, CO), "JM": (0.81 / 1.054 / 2, 1.054, 0.81 / 1.054, 3.04, CJ)}
 states = open(os.path.join(d, "states.txt"), encoding="utf-8").read().strip().split(",")
 names = [s.split(":")[0] for s in states]
 pat = re.compile(r"\[CC-FRAME\] 框 \d+/\d+ name=(\w+) kind=chase file=frame_\d+_\w+_(A2|A|B\d+)\.png ｜ cam map=\(([-\d.]+),([-\d.]+),([-\d.]+)\) yaw=([-\d.]+) pitch=([-\d.]+)")

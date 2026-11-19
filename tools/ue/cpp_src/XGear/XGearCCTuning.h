@@ -43,7 +43,8 @@ namespace XGearCC
 	//    ロールごとのカメラのアームの倍率（アーム = CamArmK × これ × max(倍率の前の船幅, 0.6 × 船長)）。1 = 前のまま。
 	//    倍率（RoleHullK）で大きくできない機体（ジャマー = 半幅の上限 1.60 m・落とし口 5 m 角）を、当たりを変えずに画面で合わせる口。部屋で動かす = xgear.CCRoleCamK（A:D:S:O:J）
 	//    🔴 C-4H 段 9 の値: JAMMER **0.748**（アーム 4.56 → 3.41 m・面積がアサルトと同じ = 掃引の内挿）。戻す = 1.00
-	inline const float RoleCamK[] = { 1.00f, 1.00f, 1.00f, 1.00f, 0.748f };    // ASSAULT / DEFENDER / SUPPORT / OPERATOR / JAMMER
+	//    🔴 C-4H 段 9（Ric 2026-11-19 AE の判定「オペレーターもそろえる・部屋で比べた 0.787 の向き」）: OPERATOR **0.787**（アーム 4.80 → 3.78 m・同じ掃引の内挿）。戻す = 1.00
+	inline const float RoleCamK[] = { 1.00f, 1.00f, 1.00f, 0.787f, 0.748f };   // ASSAULT / DEFENDER / SUPPORT / OPERATOR / JAMMER
 
 	// ---- 操作則 = 舵（REPORT_C1 §3.6 案 A・Ric 裁定 3）----
 	//   止まっていると曲がれない（v < RudderVRef で比例して落ちる）。最高速の旋回半径 = v / ω = 11.6m（全ロール同じ）。

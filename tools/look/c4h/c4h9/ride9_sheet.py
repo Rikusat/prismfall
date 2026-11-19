@@ -38,7 +38,7 @@ try:
     font_s = ImageFont.truetype("C:/Windows/Fonts/meiryo.ttc", 18)
 except Exception:  # noqa: BLE001
     font = font_s = ImageFont.load_default()
-LBL = {"AS": "ASSAULT ×0.84（基準）", "OP": "OPERATOR ×1.00（変えていない）", "DF": "DEFENDER ×0.687", "SP": "SUPPORT ×0.768", "JM": "JAMMER ×1.054・アーム ×0.748"}
+LBL = {"AS": "ASSAULT ×0.84（基準）", "OP": "OPERATOR ×1.00・アーム ×%s" % os.environ.get("RIDE9_CO", "1.00"), "DF": "DEFENDER ×0.687", "SP": "SUPPORT ×0.768", "JM": "JAMMER ×1.054・アーム ×0.748"}
 tiles = []
 ims = []
 LB_ = {}
