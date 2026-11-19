@@ -71,7 +71,10 @@ private:
 	float Heal(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From);
 	void TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
 	void TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
+	void TickDefenderFields(AXGearCCPawn* P, bool bCan, uint8 Edge);
 	int32 WallsPlaced = 0;       // 証人（台本）
+	TArray<float> FieldHP;       // GS->Fields と同じ並び（天蓋の HP・ほかは 0）
+	int64 CanopyHits = 0;
 	int64 WallHits = 0;
 	float WallDamage = 0.f;
 	// 🔴 敵対の効果の口（ダメージ・減速・麻痺・封印・押し出し…の全部が通る）: 誤射なし・自分の物で自分は傷つかない・拠点の安全地帯（中へ効かない・中から効かせない）

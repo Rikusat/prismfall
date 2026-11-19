@@ -75,6 +75,8 @@ namespace XGearCC
 		constexpr float WallWindupSec = 0.4f, WallGrowSec = 0.6f, WallLifeSec = 8.f;
 		constexpr int32 WallChargeN = 2;
 		constexpr float WallRechargeSec = 12.f;
+		constexpr float CanopyRM = 9.f, CanopySec = 5.f, CanopyHP = 1500.f, CanopyCdSec = 20.f;
+		constexpr float AnchorRM = 16.f, AnchorSec = 6.f, AnchorSlowK = 0.65f;
 		constexpr float GuardDamageK = 0.85f;                                      // 守りの構え: 自チームのコアの内部で受けるダメージ
 	}
 	// 🔴 完成フェーズ 段 3（docs/89 §3）: 主射撃。A パルス砲 / D 重砲 / S ニードル / O 誘導ダート / J アーク散弾

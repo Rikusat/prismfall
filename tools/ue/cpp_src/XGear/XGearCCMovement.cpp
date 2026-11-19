@@ -876,11 +876,19 @@ void UXGearCCMovement::StepOnce(float Dt)
 	const bool bFrozenStep = bFrozen;
 	if (bFrozenStep) { Throttle = 0.f; Steer = 0.f; bBrake = true; bBoost = false; bAimSteer = false; }
 	// 🔴 段 4: スキルが運動に効かせる物（状態の欄）= この刻みの間だけ: 麻痺（舵・ブースト・照準へ舵が止まる）・ブースト不可・速さの倍率（最高速とブーストの最高速に掛ける）
-	const bool bSkillStep = bStun || bNoBoost;
+	bInSlowField = false;
+	if (NSlow > 0 && UpdatedComponent)
+	{
+		const FVector L0 = UpdatedComponent->GetComponentLocation();
+		for (int32 i = 0; i < NSlow; ++i) { if (FVector2D::DistSquared(FVector2D(L0.X, L0.Y), SlowCm[i]) <= SlowRCm[i] * SlowRCm[i]) { bInSlowField = true; break; } }
+	}
+	SpeedKStep = SpeedK * (bInSlowField ? XGearCC::Skill::AnchorSlowK : 1.f);
+	const bool bNoBoostStep = bNoBoost || bInSlowField;
+	const bool bSkillStep = bStun || bNoBoostStep;
 	if (bStun) { Steer = 0.f; bBoost = false; bAimSteer = false; }
-	if (bNoBoost) { bBoost = false; }
+	if (bNoBoostStep) { bBoost = false; }
 	const float KeepVMax = VMaxMps, KeepBoostVMax = BoostVMaxMps;
-	if (!FMath::IsNearlyEqual(SpeedK, 1.f)) { VMaxMps *= SpeedK; BoostVMaxMps *= SpeedK; }
+	if (!FMath::IsNearlyEqual(SpeedKStep, 1.f)) { VMaxMps *= SpeedKStep; BoostVMaxMps *= SpeedKStep; }
 	ON_SCOPE_EXIT { VMaxMps = KeepVMax; BoostVMaxMps = KeepBoostVMax; if (bFrozenStep || bSkillStep) { ApplyInput(FrozenKeep); } };
 	// 🔴 段 4: スキルの押した瞬間は刻みの中で留める（規則はフレームごと = サーバーは 1 フレームに 2 刻み以上使う。フレームで比べると短い押しが落ちる）
 	if (bSkillQ && !bPrevSkQ) { SkillEdge |= 1; }
@@ -959,7 +967,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 		}
 		else if (!bLegacy && T > 0.f && VF > 0.f)
 		{
-			Rate = (SpeedK < 0.999f) ? FMath::Max(OverBleedMps2, XGearCC::Skill::SlowBiteMps2) : OverBleedMps2;   // 🔴 C-4H: 前へ押したまま目標より速い（🔴 段 4: 減速の間は食いつきの速さで）（ブーストの後・スロットルを戻した）= ゆるく戻る
+			Rate = (SpeedKStep < 0.999f) ? FMath::Max(OverBleedMps2, XGearCC::Skill::SlowBiteMps2) : OverBleedMps2;   // 🔴 C-4H: 前へ押したまま目標より速い（🔴 段 4: 減速の間は食いつきの速さで）（ブーストの後・スロットルを戻した）= ゆるく戻る
 		}
 		else
 		{
@@ -974,8 +982,8 @@ void UXGearCCMovement::StepOnce(float Dt)
 		// 🔴 C-4H: 頭打ち = EnvMps（ブースト中 = ブーストの最高速・切った後は OverBleed で最高速へ戻る）。組 0 は最高速のまま
 		if (bLegacy) { EnvMps = VMaxMps; }
 		// 🔴 段 4: 減速（SpeedK < 1）が掛かった刻みに頭打ちを一瞬で切らない = 食いつきの速さで下げる。減速が無いときは前と同じ式
-		else if (bBoosting) { EnvMps = (SpeedK < 0.999f && EnvMps > BoostVMaxMps) ? FMath::FInterpConstantTo(EnvMps, BoostVMaxMps, Dt, XGearCC::Skill::SlowBiteMps2) : BoostVMaxMps; }
-		else { EnvMps = FMath::Max(VMaxMps, FMath::FInterpConstantTo(FMath::Max(EnvMps, VMaxMps), VMaxMps, Dt, (SpeedK < 0.999f) ? FMath::Max(OverBleedMps2, XGearCC::Skill::SlowBiteMps2) : OverBleedMps2)); }
+		else if (bBoosting) { EnvMps = (SpeedKStep < 0.999f && EnvMps > BoostVMaxMps) ? FMath::FInterpConstantTo(EnvMps, BoostVMaxMps, Dt, XGearCC::Skill::SlowBiteMps2) : BoostVMaxMps; }
+		else { EnvMps = FMath::Max(VMaxMps, FMath::FInterpConstantTo(FMath::Max(EnvMps, VMaxMps), VMaxMps, Dt, (SpeedKStep < 0.999f) ? FMath::Max(OverBleedMps2, XGearCC::Skill::SlowBiteMps2) : OverBleedMps2)); }
 		if (VF > 0.f && VF * VF + VR * VR > EnvMps * EnvMps)
 		{
 			VF = FMath::Sqrt(FMath::Max(0.f, EnvMps * EnvMps - VR * VR));

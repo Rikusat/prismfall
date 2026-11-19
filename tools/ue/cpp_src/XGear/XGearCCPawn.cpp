@@ -1540,6 +1540,11 @@ void AXGearCCPawn::TickFireInput()
 	Move->bSkillE = PC->IsInputKeyDown(EKeys::E);
 	Move->bSkillF = PC->IsInputKeyDown(EKeys::F);
 	Move->bSkillAlt = PC->IsInputKeyDown(EKeys::RightMouseButton);
+	// 壁の下見の向き（手元）: Q を押した = 横に戻す・下見の間の右クリック = 90° 回す（サーバーの数え方と同じ）
+	if (Move->bSkillQ && !bPrevQKey) { bWallVertLocal = false; }
+	if (Move->bSkillQ && Move->bSkillAlt && !bPrevAltKey) { bWallVertLocal = !bWallVertLocal; }
+	bPrevQKey = Move->bSkillQ;
+	bPrevAltKey = Move->bSkillAlt;
 	if (XGearCCSimStat::NetAutoSkill())
 	{
 		// 試し（段 4）: 試合の時計の 12 秒の周期で押す（サーバーの台本 5 の 減速 3〜6・麻痺 8〜9.5 と重ならない所）
@@ -1913,6 +1918,23 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				Move->OtherCm[Move->NOthers] = FVector2D(Op.X, Op.Y);
 				Move->OtherRCm[Move->NOthers] = 0.5f * float(Eo.X + Eo.Y);
 				++Move->NOthers;
+			}
+		}
+	}
+	// 🔴 段 4 波 2: 敵のアンカーフィールド（減速 + ブースト不可）を運動へ入れる = 刻みの中で両側が同じ判定をする。自陣の拠点の区画の中では効かない
+	if (Move)
+	{
+		Move->NSlow = 0;
+		const AXGearCCGameState* GSf = AXGearCCGameState::Get(GetWorld());
+		if (GSf && !bDead && !InOwnBaseZone())
+		{
+			const float LeadF = (Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn) ? float(Move->History.Num()) * Move->FixedDt : 0.f;
+			for (const FXGearCCField& Fd : GSf->Fields)
+			{
+				if (Fd.Kind != 2 || int32(Fd.Team) == Team || GSf->Now() + LeadF >= Fd.EndTime || Move->NSlow >= 4) { continue; }
+				Move->SlowCm[Move->NSlow] = FVector2D(Fd.Pos.X, Fd.Pos.Y);
+				Move->SlowRCm[Move->NSlow] = Fd.R * 100.f;
+				++Move->NSlow;
 			}
 		}
 	}

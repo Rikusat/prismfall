@@ -73,7 +73,7 @@ void AXGearCCHUD::DrawHUD()
 			// 🔴 段 4: 持ち主の計器（EN・奥の手）と自分の状態。形は段 6 で作り直す
 			if (!Me->bDead)
 			{
-				Mid(0.955f, FString::Printf(TEXT("EN %d   奥の手 %d%%%s"), int32(Me->NetSkill.EN), int32(Me->NetSkill.Ult), Me->NetSkill.Ult >= 100 ? TEXT("（F）") : TEXT("")),
+				Mid(0.955f, FString::Printf(TEXT("%s %d   奥の手 %d%%%s"), Me->RoleIdx == 1 ? TEXT("壁") : TEXT("EN"), Me->RoleIdx == 1 ? int32(Me->NetSkill.Charges) : int32(Me->NetSkill.EN), int32(Me->NetSkill.Ult), Me->NetSkill.Ult >= 100 ? TEXT("（F）") : TEXT("")),
 				    Me->NetSkill.Ult >= 100 ? FLinearColor(1.f, 0.9f, 0.4f) : FLinearColor(0.8f, 0.9f, 1.f));
 				if (Me->StatusBits != 0)
 				{

@@ -1,6 +1,9 @@
 #include "XGearCCCombatView.h"
 #include "XGearCCCfg.h"
 #include "XGearCCGameState.h"
+#include "XGearCCMovement.h"
+#include "XGearCCWall.h"
+#include "GameFramework/PlayerController.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
 #include "ProceduralMeshComponent.h"
@@ -105,7 +108,35 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		Q.AddIgnoredActors(TeamActors[FMath::Clamp(T.Team, 0, 1)]);
 		FHitResult Hit;
 		bool bGone = false;
-		if (W->LineTraceSingleByObjectType(Hit, A, B, Obj, Q))
+		// 🔴 段 4 波 2: 見せ弾も、敵の天蓋の面で止まる（サーバーと同じ式）
+		FVector B2 = B;
+		bool bCanopy = false;
+		if (const AXGearCCGameState* GSc = AXGearCCGameState::Get(W))
+		{
+			for (const FXGearCCField& Fd : GSc->Fields)
+			{
+				if (Fd.Kind != 3 || int32(Fd.Team) == T.Team || GSc->Now() >= Fd.EndTime) { continue; }
+				const FVector Cc(Fd.Pos);
+				const float Rc = Fd.R * 100.f;
+				const FVector Mv = A - Cc, Dv = B2 - A;
+				const float Cq = float(Mv.SizeSquared()) - Rc * Rc;
+				if (Cq <= 0.f) { continue; }
+				const float Aq = float(Dv.SizeSquared()), Bq = float(FVector::DotProduct(Mv, Dv));
+				const float Disc = Bq * Bq - Aq * Cq;
+				if (Aq < 1.f || Disc < 0.f) { continue; }
+				const float Tq = (-Bq - FMath::Sqrt(Disc)) / Aq;
+				if (Tq >= 0.f && Tq <= 1.f) { B2 = A + Dv * Tq; bCanopy = true; }
+			}
+		}
+		if (!W->LineTraceSingleByObjectType(Hit, A, B2, Obj, Q) && bCanopy)
+		{
+			FFlash Fc;
+			Fc.Pos = B2; Fc.Team = T.Team; Fc.R = 60.f;
+			Flashes.Add(Fc);
+			Tracers.RemoveAtSwap(i);
+			continue;
+		}
+		if (Hit.bBlockingHit)
 		{
 			const AXGearCCPawn* P = Cast<AXGearCCPawn>(Hit.GetActor());
 			if (T.bLocalOwn && P && !P->bDead) { ++LocalHits; }   // 手元では当たって見えた（ダメージは付けない）
@@ -133,6 +164,11 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	bool bSkillGeom = false;
 	const AXGearCCGameState* GSv = AXGearCCGameState::Get(W);
 	if (GSv && GSv->Fields.Num() > 0) { bSkillGeom = true; }
+	// 🔴 段 4 波 2: 壁の下見（手元の自機がディフェンダーで Q を押している間）
+	const AXGearCCPawn* MeV = nullptr;
+	if (const APlayerController* PCv = W->GetFirstPlayerController()) { MeV = Cast<AXGearCCPawn>(PCv->GetPawn()); }
+	const bool bWallPreview = MeV && MeV->Move && MeV->RoleIdx == 1 && MeV->Move->bSkillQ && !MeV->bDead;
+	if (bWallPreview) { bSkillGeom = true; }
 	for (AActor* E : TeamActors[0]) { const AXGearCCPawn* P = Cast<AXGearCCPawn>(E); if (P && (P->BeamAlly || P->BeamFoe)) { bSkillGeom = true; } }
 	for (AActor* E : TeamActors[1]) { const AXGearCCPawn* P = Cast<AXGearCCPawn>(E); if (P && (P->BeamAlly || P->BeamFoe)) { bSkillGeom = true; } }
 	// ---- 描く（1 枚の手続きメッシュ）----
@@ -223,9 +259,29 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			for (const FXGearCCField& Fd : GSv->Fields)
 			{
 				if (GSv->Now() >= Fd.EndTime) { continue; }   // 終わった区画は描かない（配り直しが届く前でも）
-				FLinearColor C = FLinearColor(0.15f, 1.f, 0.35f, 1.f) * 5.f;
+				// 区画の色: 1 回復 = 緑 / 2 アンカー = 琥珀 / 3 天蓋 = 置いた側の色
+				const FLinearColor Tcf = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
+				FLinearColor C = ((Fd.Kind == 2) ? FLinearColor(1.f, 0.55f, 0.15f, 1.f) : ((Fd.Kind == 3) ? FLinearColor(Tcf.R * 0.6f + 0.4f, Tcf.G * 0.6f + 0.4f, Tcf.B * 0.6f + 0.4f, 1.f) : FLinearColor(0.15f, 1.f, 0.35f, 1.f))) * 5.f;
 				C.A = 0.45f;   // 薄い帯（手前の機体を隠さない）
 				const FVector Ct = FVector(Fd.Pos) - FVector(0.f, 0.f, 30.f);   // 機体の原点の少し下 = 床の上に立つ帯（高さ 0.5 m）
+				if (Fd.Kind == 3)
+				{
+					// 天蓋 = 半球の骨（3 本の弧）。面は塗らない（中が見える・軽い）
+					for (int32 m = 0; m < 3; ++m)
+					{
+						const float Az = 3.14159265f * float(m) / 3.f;
+						const FVector Hd(FMath::Cos(Az), FMath::Sin(Az), 0.f);
+						FVector Pv = Ct + Hd * (Fd.R * 100.f);
+						for (int32 k = 1; k <= 16; ++k)
+						{
+							const float El = 3.14159265f * float(k) / 16.f;
+							const FVector Cu = Ct + Hd * (FMath::Cos(El) * Fd.R * 100.f) + FVector(0.f, 0.f, FMath::Sin(El) * Fd.R * 100.f);
+							const FVector Sd = FVector::CrossProduct((Cu - Pv).GetSafeNormal(), (CamP - Cu).GetSafeNormal()).GetSafeNormal() * 8.f;
+							Quad(Pv, Cu, Sd, C, C);
+							Pv = Cu;
+						}
+					}
+				}
 				FVector Prev = Ct + FVector(Fd.R * 100.f, 0.f, 0.f);
 				for (int32 k = 1; k <= 48; ++k)
 				{
@@ -234,6 +290,26 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					Quad(Prev, Cur, FVector(0.f, 0.f, 14.f), C, C);
 					Prev = Cur;
 				}
+			}
+		}
+	}
+	if (bWallPreview)
+	{
+		// 壁の下見: 置き場の床に節の板（白 = 生える・赤 = 生えない）。置き場の式はサーバーと同じ関数
+		FVector Cw = FVector::ZeroVector;
+		float Yw = 0.f;
+		uint8 Mk = 0;
+		if (AXGearCCWall::FindPlace(W, MeV, MeV->Move->FireYawDeg, MeV->Move->FirePitchDeg, MeV->bWallVertLocal, Cw, Yw, Mk))
+		{
+			const float Yr = FMath::DegreesToRadians(Yw);
+			const FVector Rt(-FMath::Sin(Yr), FMath::Cos(Yr), 0.f), Fw(FMath::Cos(Yr), FMath::Sin(Yr), 0.f);
+			for (int32 i = 0; i < AXGearCCWall::NodeN; ++i)
+			{
+				FLinearColor Cp = ((Mk & (1 << i)) != 0) ? FLinearColor(0.6f, 0.9f, 1.f, 1.f) * 6.f : FLinearColor(1.f, 0.15f, 0.1f, 1.f) * 6.f;
+				Cp.A = 0.8f;
+				const FVector Cn = Cw + AXGearCCWall::NodeOffsetCm(i, Yw) + FVector(0.f, 0.f, 6.f);
+				const FVector Hw = Rt * (Skill::WallNodeWM * 50.f - 8.f);
+				Quad(Cn - Hw, Cn + Hw, Fw * (Skill::WallThickM * 50.f), Cp, Cp);
 			}
 		}
 	}

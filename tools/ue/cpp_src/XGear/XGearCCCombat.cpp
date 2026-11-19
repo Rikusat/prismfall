@@ -107,7 +107,25 @@ void UXGearCCRules::TickCombat(float Dt)
 		Q.AddIgnoredActors(TeamActors[FMath::Clamp(Pr.Team, 0, 1)]);   // 味方（と自分）は通り抜ける
 		FHitResult Hit;
 		bool bGone = false;
-		if (W->LineTraceSingleByObjectType(Hit, A, B, Obj, Q))
+		// 🔴 段 4 波 2: 結晶の天蓋（区画の種類 3）= 外から入る敵の弾だけを球の面で止める
+		FVector B2 = B;
+		int32 CanopyIdx = INDEX_NONE;
+		for (int32 f = 0; f < GS->Fields.Num(); ++f)
+		{
+			const FXGearCCField& Fd = GS->Fields[f];
+			if (Fd.Kind != 3 || int32(Fd.Team) == Pr.Team) { continue; }
+			const FVector Cc(Fd.Pos);
+			const float Rc = Fd.R * 100.f;
+			const FVector Mv = A - Cc, Dv = B2 - A;
+			const float Cq = float(Mv.SizeSquared()) - Rc * Rc;
+			if (Cq <= 0.f) { continue; }   // 中から撃った弾は止めない
+			const float Aq = float(Dv.SizeSquared()), Bq = float(FVector::DotProduct(Mv, Dv));
+			const float Disc = Bq * Bq - Aq * Cq;
+			if (Aq < 1.f || Disc < 0.f) { continue; }
+			const float Tq = (-Bq - FMath::Sqrt(Disc)) / Aq;
+			if (Tq >= 0.f && Tq <= 1.f) { B2 = A + Dv * Tq; CanopyIdx = f; }
+		}
+		if (W->LineTraceSingleByObjectType(Hit, A, B2, Obj, Q))
 		{
 			AXGearCCPawn* T = Cast<AXGearCCPawn>(Hit.GetActor());
 			if (T && !T->bDead)
@@ -130,6 +148,20 @@ void UXGearCCRules::TickCombat(float Dt)
 				if (bBroke) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁の節が割れた（残りの節のビット %d）"), MatchT(), int32(Wl->Mask)); }
 			}
 			SplashAt(Hit.ImpactPoint, Pr, T);
+			bGone = true;
+		}
+		else if (CanopyIdx != INDEX_NONE)
+		{
+			++CanopyHits;
+			if (FieldHP.IsValidIndex(CanopyIdx))
+			{
+				FieldHP[CanopyIdx] -= Wp.Damage;
+				if (FieldHP[CanopyIdx] <= 0.f)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の天蓋が割れた"), MatchT());
+					GS->Fields.RemoveAt(CanopyIdx); FieldOwners.RemoveAt(CanopyIdx); FieldHP.RemoveAt(CanopyIdx);
+				}
+			}
 			bGone = true;
 		}
 		else

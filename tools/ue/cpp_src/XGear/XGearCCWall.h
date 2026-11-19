@@ -42,4 +42,5 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UBoxComponent>> Boxes;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Slabs;
 	int32 SolidState[5] = { -1, -1, -1, -1, -1 };
+	bool bMatInit = false;
 };

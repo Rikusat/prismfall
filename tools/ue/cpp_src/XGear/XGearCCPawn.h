@@ -22,6 +22,7 @@ struct FXGearCCSkillState
 	int32 WallCharges = 2;                    // ディフェンダー: 壁の残り回数
 	float WallRechargeT = 0.f;
 	bool bWallVertical = false;               // 下見の向き（右クリックで 90° 回す）
+	float CanopyReadyAt = 0.f;                // 天蓋の再使用が明けるサーバーの時刻
 	bool bStunArmed = false;                  // スタンビーム: 押してから、離す・EN が切れる・使えなくなるまで
 	// 受ける側
 	float StunImmuneT = 0.f, SilenceT = 0.f;
@@ -86,6 +87,7 @@ public:
 	UFUNCTION(Client, Unreliable) void ClientHit(AXGearCCPawn* Target, float Damage, bool bKill);                                  // 当たった知らせ（撃った持ち主だけ）
 	float HitFlashT = 0.f, HitNumT = 0.f, HitNum = 0.f, KillFlashT = 0.f;   // HUD の当たりの印・数・撃破
 	int64 SrvHits = 0;                // サーバーから届いた当たりの数（T3）
+	bool bWallVertLocal = false, bPrevQKey = false, bPrevAltKey = false;   // 壁の下見の向き（手元）
 	int8 PushApplied = -1;            // 船体の箱の Pawn のチャンネルの応答を切り替えた印（−1 = まだ）
 	float SkillProbeT = 0.f;          // 試しの行 [CC-SKILLV] の間隔
 	TMap<TWeakObjectPtr<AXGearCCPawn>, float> HitSeen;   // 自分が当てた敵 → 棒を出す残り秒（docs/89 §7.3 = 2 秒）

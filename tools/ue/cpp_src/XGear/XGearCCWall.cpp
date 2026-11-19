@@ -11,6 +11,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -182,6 +183,22 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 	const bool bSolid = (Now + Lead) >= SolidTime;
 	const float GrowK = FMath::Clamp((Now - GrowFrom) / FMath::Max(Skill::WallGrowSec, 0.01f), 0.f, 1.f);
 	const bool bView = W->GetNetMode() != NM_DedicatedServer;
+	if (bView && !bMatInit)
+	{
+		// 見え: 半透明の発光（CC の見えの器の材）。M_XGear_Crystal は緑がかった石に写った（枚 s4_script6）
+		bMatInit = true;
+		if (UMaterialInterface* Bm = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/Materials/M_XG_CCViewEmissive.M_XG_CCViewEmissive")))
+		{
+			for (UStaticMeshComponent* S : Slabs)
+			{
+				if (UMaterialInstanceDynamic* M = S->CreateAndSetMaterialInstanceDynamicFromMaterial(0, Bm))
+				{
+					M->SetScalarParameterValue(TEXT("EmissiveMul"), 1.8f);
+					M->SetScalarParameterValue(TEXT("OpacityMul"), 0.55f);
+				}
+			}
+		}
+	}
 	for (int32 i = 0; i < NodeN; ++i)
 	{
 		const bool bAlive = (Mask & (1 << i)) != 0;

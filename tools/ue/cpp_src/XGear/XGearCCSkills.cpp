@@ -205,6 +205,7 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 		Fd.Team = int8(P->Team);
 		GS->Fields.Add(Fd);
 		FieldOwners.Add(P);
+		FieldHP.Add(0.f);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f リカバリーフィールド %s（r %.0f m・%.0f 秒）"), T, *P->GetName(), Fd.R, Skill::RecoverFieldSec);
 	}
 	// ---- 特性 自己修復: 5 秒被弾が無ければ 25 HP/s ----
@@ -258,6 +259,56 @@ void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 	}
 }
 
+void UXGearCCRules::TickDefenderFields(AXGearCCPawn* P, bool bCan, uint8 Edge)
+{
+	FXGearCCSkillState& K = P->Sk;
+	const float T = MatchT();
+	// ---- E 結晶の天蓋: 自分の位置に r 9 m の半球を 5 秒。外からの敵の弾だけ止める（機体は通れる）。HP 1,500 ----
+	if (bCan && (Edge & 2) != 0)
+	{
+		if (Now() < K.CanopyReadyAt)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の天蓋 %s → 使えない（再使用まで %.1f 秒）"), T, *P->GetName(), K.CanopyReadyAt - Now());
+		}
+		else
+		{
+			FXGearCCField Fd;
+			Fd.Pos = P->GetActorLocation();
+			Fd.R = Skill::CanopyRM;
+			Fd.EndTime = Now() + Skill::CanopySec;
+			Fd.Kind = 3;
+			Fd.Team = int8(P->Team);
+			GS->Fields.Add(Fd);
+			FieldOwners.Add(P);
+			FieldHP.Add(Skill::CanopyHP);
+			K.CanopyReadyAt = Now() + Skill::CanopyCdSec;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の天蓋 %s（r %.0f m・%.0f 秒・HP %.0f）"), T, *P->GetName(), Fd.R, Skill::CanopySec, Skill::CanopyHP);
+		}
+	}
+	// ---- F アンカーフィールド（奥の手）: r 16 m・6 秒。中の敵は 35% 減速 + ブースト不可（効きは運動の刻みの中）----
+	if (bCan && (Edge & 4) != 0 && K.Ult >= 100.f)
+	{
+		if (P->InOwnBaseZone())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f アンカーフィールド %s → 出せない（自陣の拠点の区画の中 = 敵対の効果は中から外へ効かない）"), T, *P->GetName());
+		}
+		else
+		{
+			K.Ult = 0.f;
+			FXGearCCField Fd;
+			Fd.Pos = P->GetActorLocation();
+			Fd.R = Skill::AnchorRM;
+			Fd.EndTime = Now() + Skill::AnchorSec;
+			Fd.Kind = 2;
+			Fd.Team = int8(P->Team);
+			GS->Fields.Add(Fd);
+			FieldOwners.Add(P);
+			FieldHP.Add(0.f);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f アンカーフィールド %s（r %.0f m・%.0f 秒）"), T, *P->GetName(), Fd.R, Skill::AnchorSec);
+		}
+	}
+}
+
 void UXGearCCRules::ResetSkill(AXGearCCPawn* P, bool bKeepUlt)
 {
 	if (!P) { return; }
@@ -278,6 +329,7 @@ void UXGearCCRules::ClearSkillView()
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { ResetSkill(*It, true); }
 	if (GS) { GS->Fields.Reset(); }
 	FieldOwners.Reset();
+	FieldHP.Reset();
 }
 
 void UXGearCCRules::TickSkills(float Dt)
@@ -335,7 +387,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		const uint8 Edge = P->Move->SkillEdge;
 		P->Move->SkillEdge = 0;
 		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 2) { TickSupport(P, Dt, bCan, Edge); }
-		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 1) { TickDefender(P, Dt, bCan, Edge); }
+		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 1) { TickDefender(P, Dt, bCan, Edge); TickDefenderFields(P, bCan, Edge); }
 		// EN: 1.5 秒使わないと 12 /s で戻る
 		if (K.EN >= EN0) { K.ENIdleT += Dt; if (K.ENIdleT >= Skill::EnRegenWaitSec) { K.EN = FMath::Min(100.f, K.EN + Skill::EnRegenPerSec * Dt); } }
 		// 奥の手: +1 /s・コアの内部に居る間 +1 /s・与ダメと回復 40 ごとに +1（UltAcc）
@@ -349,7 +401,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		if (Now() >= Fd.EndTime)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 区画が消えた（種類 %d・r %.0f m）"), MatchT(), int32(Fd.Kind), Fd.R);
-			GS->Fields.RemoveAt(i); FieldOwners.RemoveAt(i);
+			GS->Fields.RemoveAt(i); FieldOwners.RemoveAt(i); FieldHP.RemoveAt(i);
 			continue;
 		}
 		if (Fd.Kind == 1)
@@ -373,11 +425,12 @@ void UXGearCCRules::TickSkills(float Dt)
 		P->Move->bNoBoost = false;
 		P->Move->SpeedK = float(FMath::RoundToInt(K.SlowKTick * (K.bSpeedBuffTick ? Skill::RepairSpeedK : 1.f) * 100.f)) / 100.f;   // 0.01 刻み（配る値と同じ）
 		K.bDmgBuff = K.bDmgBuffTick;
-		P->StatusBits = (P->Move->bStun ? 1 : 0) | (K.SlowKTick < 1.f ? 2 : 0) | (K.SilenceT > 0.f ? 4 : 0);
+		P->StatusBits = (P->Move->bStun ? 1 : 0) | ((K.SlowKTick < 1.f || P->Move->bInSlowField) ? 2 : 0) | (K.SilenceT > 0.f ? 4 : 0);
 		P->BeamAlly = K.BeamAlly.Get();
 		P->BeamFoe = K.BeamFoe.Get();
 		P->NetSkill.EN = uint8(FMath::RoundToInt(FMath::Clamp(K.EN, 0.f, 100.f)));
 		P->NetSkill.Ult = uint8(FMath::FloorToInt(FMath::Clamp(K.Ult, 0.f, 100.f)));
 		P->NetSkill.Charges = uint8(FMath::Clamp(K.WallCharges, 0, 255));
+		P->NetSkill.ReadyE = K.CanopyReadyAt;
 	}
 }

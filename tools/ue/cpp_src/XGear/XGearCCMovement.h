@@ -66,6 +66,12 @@ public:
 	float OtherRCm[8] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
 	float PushRCm = 150.f;         // 自分の半径（船体の箱の半分の長さと幅の平均）
 	int32 PushSteps = 0;           // 押された刻み（累計・証人）
+	// 🔴 段 4 波 2: 敵のアンカーフィールド（機体が毎フレーム入れる = 配られた区画）。刻みの中で位置と比べる = 両側で同じ判定
+	int32 NSlow = 0;
+	FVector2D SlowCm[4];
+	float SlowRCm[4] = { 0.f, 0.f, 0.f, 0.f };
+	bool bInSlowField = false;     // 最後の刻みで区画の中だった
+	float SpeedKStep = 1.f;        // この刻みの速さの倍率（SpeedK × 区画）
 	bool bFrozen = false;          // 🔴 段 3: 動けない（出撃の秒読み・撃破・終了）= 規則が書く・刻みの中で入力を捨ててブレーキ（状態の欄 = 配る）
 	// 🔴 段 3: 射撃の入力（刻みが運ぶだけ = 運動には効かない。サーバーの規則が読む）
 	bool bFire = false;

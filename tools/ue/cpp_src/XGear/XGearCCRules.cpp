@@ -430,8 +430,9 @@ void UXGearCCRules::TickTest()
 		auto Put = [&](AXGearCCPawn* P, float Xm, float Ym, float Yaw) { if (bLevel) { P->PlaceAtLevel(FVector2D(Xm, Ym), Yaw, ZF); } else { P->PlaceAt(FVector2D(Xm, Ym), Yaw); } };
 		auto Mark = [&](const TCHAR* What)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 %d: %s ｜ D の HP %.1f・壁の残り %d・置いた壁 %d・壁に当たった弾 %lld（削った %.0f）・B0 と D の間隔 %.1f m・B0 の速さ %.1f"), T, TestStep, What,
-			       D->HP, D->Sk.WallCharges, WallsPlaced, WallHits, WallDamage, float(FVector::Dist2D(B0->GetActorLocation(), D->GetActorLocation())) / 100.f, B0->Move ? B0->Move->FwdSpeedMps : 0.f);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 %d: %s ｜ D の HP %.1f・壁の残り %d・置いた壁 %d・壁に当たった弾 %lld（削った %.0f）・B0 と D の間隔 %.1f m・B0 の速さ %.1f ｜ 天蓋に当たった弾 %lld・区画 %d・B0 は敵の区画の中 %d・B0 の最高速 %.2f"), T, TestStep, What,
+			       D->HP, D->Sk.WallCharges, WallsPlaced, WallHits, WallDamage, float(FVector::Dist2D(B0->GetActorLocation(), D->GetActorLocation())) / 100.f, B0->Move ? B0->Move->FwdSpeedMps : 0.f,
+			       CanopyHits, GS->Fields.Num(), (B0->Move && B0->Move->bInSlowField) ? 1 : 0, B0->Move ? B0->Move->VMaxMps : 0.f);
 			++TestStep;
 		};
 		auto PutAll = [&]() { Put(D, 14.f, 0.f, 180.f); Put(B0, -16.f, 0.f, 0.f); if (Human) { Put(Human, 26.f, 7.f, 180.f); } B0->SetDrive(0.f, 0.f, true); };
@@ -445,18 +446,28 @@ void UXGearCCRules::TickTest()
 		else if (TestStep == 6 && T >= 21.7f) { Mark(TEXT("2 枚目が固まった後・B0 が走り始める前")); }
 		else if (TestStep == 7 && T >= 27.f) { Mark(TEXT("B0 が 5 秒 D へ向かって走った所（壁で止まる）")); }
 		else if (TestStep == 8 && T >= 33.f) { Mark(TEXT("壁が崩れた後に 3 秒（B0 は進む）")); B0->SetDrive(0.f, 0.f, true); }
-		else if (TestStep == 9 && T >= 34.f) { Mark(TEXT("台本の終わり")); }
+		else if (TestStep == 9 && T >= 35.5f) { PutAll(); D->HP = D->MaxHP; Mark(TEXT("置き直した・D の HP を満に")); }
+		else if (TestStep == 10 && T >= 36.3f) { Mark(TEXT("D が E を押した後（天蓋）")); }
+		else if (TestStep == 11 && T >= 40.f) { Mark(TEXT("B0 が外から 3 秒 撃った所（天蓋が止める = D の HP は満）")); }
+		else if (TestStep == 12 && T >= 43.f) { Mark(TEXT("天蓋が消えた後も 1.8 秒 撃った所（D に当たる）")); }
+		else if (TestStep == 13 && T >= 44.9f) { PutAll(); D->Sk.Ult = 100.f; Mark(TEXT("置き直した・奥の手を満に")); }
+		else if (TestStep == 14 && T >= 45.3f) { Mark(TEXT("D が F を押した後（アンカーフィールド）")); }
+		else if (TestStep == 15 && T >= 47.2f) { Mark(TEXT("B0 がブーストを押して区画の中を走っている所（頭打ち × 0.65・ブースト不可）")); }
+		else if (TestStep == 16 && T >= 52.5f) { Mark(TEXT("区画が消えた後")); B0->SetDrive(0.f, 0.f, true); }
+		else if (TestStep == 17 && T >= 53.f) { Mark(TEXT("台本の終わり")); }
+		D->Move->bSkillE = (T >= 36.f && T < 36.2f);
+		D->Move->bSkillF = (T >= 45.f && T < 45.2f);
 		D->Move->bSkillQ = (T >= 4.f && T < 4.5f) || (T >= 20.f && T < 20.5f);
 		if (T >= 3.9f && T < 21.f) { AimD(); }
 		// B0 の射撃（6〜13 秒）: D を狙う
 		if (B0->Move)
 		{
-			B0->Move->bFire = (T >= 6.f && T < 13.f);
+			B0->Move->bFire = (T >= 6.f && T < 13.f) || (T >= 37.f && T < 43.f);
 			const FRotator Rb = (D->GetActorLocation() - B0->GetActorLocation()).Rotation();
 			B0->Move->FireYawDeg = Rb.Yaw; B0->Move->FirePitchDeg = Rb.Pitch;
 		}
-		if (T >= 22.f && T < 33.f && TestStep >= 7) { B0->SetDrive(1.f, 0.f, false); }
-		else if (T >= 22.f && T < 33.f) { B0->SetDrive(1.f, 0.f, false); }
+		if (T >= 22.f && T < 33.f) { B0->SetDrive(1.f, 0.f, false); }
+		if (T >= 45.5f && T < 52.5f) { B0->SetDrive(1.f, 0.f, false, true); }
 		return;
 	}
 	if (GXGearCCRuleTest == 4 && InPlay())
