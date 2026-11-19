@@ -59,6 +59,13 @@ public:
 	FVector2D EnemyBaseCm[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
 	float EnemyBaseRCm = 2600.f;
 	int32 ZoneHits = 0;            // 区画の縁で押し戻された刻み（累計・証人）
+	// 🔴 段 4（docs/86 N-9）: 他機との押し合い。機体が毎フレーム入れる（サーバー = 本当の位置 / クライアント = 届いた姿）。掃きは他機で止まらない
+	bool bPushOn = false;
+	int32 NOthers = 0;
+	FVector2D OtherCm[8];
+	float OtherRCm[8] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
+	float PushRCm = 150.f;         // 自分の半径（船体の箱の半分の長さと幅の平均）
+	int32 PushSteps = 0;           // 押された刻み（累計・証人）
 	bool bFrozen = false;          // 🔴 段 3: 動けない（出撃の秒読み・撃破・終了）= 規則が書く・刻みの中で入力を捨ててブレーキ（状態の欄 = 配る）
 	// 🔴 段 3: 射撃の入力（刻みが運ぶだけ = 運動には効かない。サーバーの規則が読む）
 	bool bFire = false;

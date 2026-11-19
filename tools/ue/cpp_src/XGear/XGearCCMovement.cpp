@@ -1009,6 +1009,28 @@ void UXGearCCMovement::StepOnce(float Dt)
 	// ---- 床からの高さ ----
 	const FVector Cur = UpdatedComponent->GetComponentLocation();
 	FVector Delta = Velocity * Dt;
+	if (bPushOn && !bFrozen && NOthers > 0)
+	{
+		// 🔴 段 4: 他機との重なりを離す（両側で同じ式。壁は下の掃きが止める）
+		FVector2D Push(0.f, 0.f);
+		for (int32 i = 0; i < NOthers; ++i)
+		{
+			const FVector2D D(Cur.X - OtherCm[i].X, Cur.Y - OtherCm[i].Y);
+			const float Dist = float(D.Size()), Sum = PushRCm + OtherRCm[i];
+			if (Dist >= Sum) { continue; }
+			const float Yr = FMath::DegreesToRadians(float(UpdatedComponent->GetComponentRotation().Yaw));
+			const FVector2D N = (Dist > 1.f) ? (D / Dist) : FVector2D(-FMath::Sin(Yr), FMath::Cos(Yr));   // 真上に重なったら自分の右へ
+			Push += N * FMath::Min(XGearCC::PushCapMps * 100.f, (Sum - Dist) * XGearCC::PushPerSec);
+		}
+		if (!Push.IsNearlyZero())
+		{
+			const float Sz = float(Push.Size());
+			if (Sz > XGearCC::PushCapMps * 100.f) { Push *= XGearCC::PushCapMps * 100.f / Sz; }
+			Delta.X += Push.X * Dt;
+			Delta.Y += Push.Y * Dt;
+			++PushSteps;
+		}
+	}
 	float WantZ;
 	if (GroundFollowOn())
 	{

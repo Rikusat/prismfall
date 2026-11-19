@@ -1254,6 +1254,11 @@ void AXGearCCPawn::PollInput(float Dt)
 }
 
 
+// 🔴 段 4（docs/86 N-9）: 機体どうしの当たり。1 = 掃きで止めず、重なりを離す（既定）/ 0 = 前（掃きで止まる）
+static int32 GXGearCCPawnPush = 1;
+static FAutoConsoleVariableRef CVarXGearCCPawnPush(TEXT("xgear.CCPawnPush"), GXGearCCPawnPush,
+	TEXT("CC 機体どうしの当たり（完成フェーズ 段 4）: 1 = 掃きで止めず、重なりの深さに比例して離す（サーバーとクライアントが同じ式）/ 0 = 前（掃きで止まる）。サーバーとクライアントで同じ値にする"));
+
 // ════ 🔴 完成フェーズ 段 2（docs/86 §3）: 網 ════
 void AXGearCCPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
@@ -1798,10 +1803,10 @@ void AXGearCCPawn::TickNet(float Dt)
 			SkillProbeT = 0.f;
 			const AXGearCCGameState* GSp = AXGearCCGameState::Get(GetWorld());
 			const UNetDriver* ND = GetWorld()->GetNetDriver();
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILLV] t=%.2f 速さ %.2f ヨー %.2f ｜ 状態 %d・倍率 %.2f・麻痺 %d ｜ EN %d・奥の手 %d・区画 %d ｜ 戻し %lld（切り替え %lld・最大 %.1f cm ｜ ほか 最大 %.1f cm）・跳んだ %lld ｜ 押し Q%d E%d F%d ｜ 上り %d B/s・下り %d B/s"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILLV] t=%.2f 速さ %.2f ヨー %.2f ｜ 状態 %d・倍率 %.2f・麻痺 %d ｜ EN %d・奥の手 %d・区画 %d ｜ 戻し %lld（切り替え %lld・最大 %.1f cm ｜ ほか 最大 %.1f cm）・跳んだ %lld ｜ 押し Q%d E%d F%d ｜ 上り %d B/s・下り %d B/s ｜ 他機に押された刻み %d"),
 			       GSp ? GSp->Elapsed() : 0.f, Move->FwdSpeedMps, float(GetActorRotation().Yaw), int32(StatusBits), Move->SpeedK, Move->bStun ? 1 : 0, int32(NetSkill.EN), int32(NetSkill.Ult), GSp ? GSp->Fields.Num() : 0,
 			       Move->NetCorr, Move->NetCorrSwitch, Move->NetCorrSwitchMaxCm, Move->NetCorrOtherMaxCm, int64(NetHardSnaps), Move->bSkillQ ? 1 : 0, Move->bSkillE ? 1 : 0, Move->bSkillF ? 1 : 0,
-			       (ND && ND->ServerConnection) ? int32(ND->ServerConnection->OutBytesPerSecond) : -1, (ND && ND->ServerConnection) ? int32(ND->ServerConnection->InBytesPerSecond) : -1);
+			       (ND && ND->ServerConnection) ? int32(ND->ServerConnection->OutBytesPerSecond) : -1, (ND && ND->ServerConnection) ? int32(ND->ServerConnection->InBytesPerSecond) : -1, Move->PushSteps);
 		}
 	}
 	if (NetLogT >= 5.f)
@@ -1881,6 +1886,34 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			       *GetName(), UXGearCCMovement::SimHz(), SmoothN, float(SmoothN) / SmoothT, SmoothN > 0 ? FMath::Sqrt(SmoothSq / SmoothN) : 0.0,
 			       SmoothN > 0 ? 100.0 * FMath::Sqrt(SmoothRelSq / SmoothN) : 0.0, SmoothMax);
 			SmoothN = 0; SmoothSq = 0.0; SmoothRelSq = 0.0; SmoothMax = 0.f; SmoothT = 0.f;
+		}
+	}
+	// 🔴 段 4: 他機の位置を運動へ入れる（押し合い）。倒れている機体・別の階（高さ 3 m 超）は入れない
+	if (Move && Hull)
+	{
+		const bool bPush = GXGearCCPawnPush != 0;
+		if (PushApplied != (bPush ? 1 : 0))
+		{
+			PushApplied = bPush ? 1 : 0;
+			Hull->SetCollisionResponseToChannel(ECC_Pawn, bPush ? ECR_Ignore : ECR_Block);
+		}
+		Move->bPushOn = bPush && !bDead;
+		Move->NOthers = 0;
+		const FVector Em = Hull->GetScaledBoxExtent();
+		Move->PushRCm = 0.5f * float(Em.X + Em.Y);
+		if (Move->bPushOn)
+		{
+			const FVector Here = Hull->GetComponentLocation();
+			for (TActorIterator<AXGearCCPawn> It(GetWorld()); It && Move->NOthers < 8; ++It)
+			{
+				if (*It == this || It->bDead || !It->Hull) { continue; }
+				const FVector Op = It->Hull->GetComponentLocation();
+				if (FMath::Abs(Op.Z - Here.Z) > 300.f) { continue; }
+				const FVector Eo = It->Hull->GetScaledBoxExtent();
+				Move->OtherCm[Move->NOthers] = FVector2D(Op.X, Op.Y);
+				Move->OtherRCm[Move->NOthers] = 0.5f * float(Eo.X + Eo.Y);
+				++Move->NOthers;
+			}
 		}
 	}
 	// 🔴 段 3: 相手の拠点の区画を運動へ入れる（盤面の表 + 自分のチーム = 両側で同じ）。試合のとき（HP の上限が配られている）だけ効かせる

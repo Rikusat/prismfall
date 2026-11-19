@@ -83,6 +83,7 @@ public:
 	UFUNCTION(Client, Unreliable) void ClientHit(AXGearCCPawn* Target, float Damage, bool bKill);                                  // 当たった知らせ（撃った持ち主だけ）
 	float HitFlashT = 0.f, HitNumT = 0.f, HitNum = 0.f, KillFlashT = 0.f;   // HUD の当たりの印・数・撃破
 	int64 SrvHits = 0;                // サーバーから届いた当たりの数（T3）
+	int8 PushApplied = -1;            // 船体の箱の Pawn のチャンネルの応答を切り替えた印（−1 = まだ）
 	float SkillProbeT = 0.f;          // 試しの行 [CC-SKILLV] の間隔
 	TMap<TWeakObjectPtr<AXGearCCPawn>, float> HitSeen;   // 自分が当てた敵 → 棒を出す残り秒（docs/89 §7.3 = 2 秒）
 	bool bNetReady = false;           // クライアントの自機: 設定と盤面の見えと最初の姿が届いた = 予測を始めた
