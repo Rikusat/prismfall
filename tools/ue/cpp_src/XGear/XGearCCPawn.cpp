@@ -1338,11 +1338,64 @@ void AXGearCCPawn::OnRep_Config()
 	UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 設定が届いた %s ｜ チーム %d・役割 %s・鍵 %s・版 %d"), *GetName(), Team, Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name, *GearKey, int32(ConfigSerial));
 }
 
-void AXGearCCPawn::ServerMove_Implementation(const TArray<FXGearCCNetInput>& Ins)
+// 🔴 段 4: 入力の包みの差分の形（docs/86 §8）。省く欄 = サーバーの刻みが読まない欄だけ
+namespace
 {
+	bool CCNeedAim(const FXGearCCNetInput& I) { return (I.Bits & 8) != 0; }   // 照準へ舵
+	bool CCNeedDir(const FXGearCCNetInput& I) { return (I.Bits & (16 | 32 | 64 | 128)) != 0 || (I.Bits2 & 1) != 0; }   // 射撃・スキル
+	bool CCSameForNet(const FXGearCCNetInput& A, const FXGearCCNetInput& B)
+	{
+		if (A.Throttle != B.Throttle || A.Steer != B.Steer || A.Bits != B.Bits || A.Bits2 != B.Bits2) { return false; }
+		if (CCNeedAim(A) && (A.AimYaw != B.AimYaw || A.AimFull != B.AimFull)) { return false; }
+		if (CCNeedDir(A) && (A.FireYaw != B.FireYaw || A.FirePitch != B.FirePitch)) { return false; }
+		return true;
+	}
+}
+
+bool FXGearCCNetInputPack::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bOutSuccess)
+{
+	bOutSuccess = true;
+	auto Bit = [&Ar](bool& b) { uint8 v = b ? 1 : 0; Ar.SerializeBits(&v, 1); b = (v & 1) != 0; };
+	uint8 N = uint8(FMath::Min(Ins.Num(), 31));
+	Ar.SerializeBits(&N, 5);
+	if (Ar.IsLoading()) { N &= 31; bOver = N > 16; Ins.Reset(); Ins.SetNum(N); }
+	if (N == 0) { return true; }
+	uint32 First = Ar.IsSaving() ? Ins[0].Seq : 0;
+	Ar.SerializeIntPacked(First);
+	bool bConsec = true;
+	if (Ar.IsSaving()) { for (int32 i = 0; i < N; ++i) { if (Ins[i].Seq != First + uint32(i)) { bConsec = false; } } }
+	Bit(bConsec);
+	for (int32 i = 0; i < N; ++i)
+	{
+		FXGearCCNetInput& I = Ins[i];
+		if (bConsec) { if (Ar.IsLoading()) { I.Seq = First + uint32(i); } }
+		else { Ar.SerializeIntPacked(I.Seq); }
+		if (i > 0)
+		{
+			bool bSame = Ar.IsSaving() ? CCSameForNet(I, Ins[i - 1]) : false;
+			Bit(bSame);
+			if (bSame)
+			{
+				if (Ar.IsLoading()) { const uint32 S = I.Seq; I = Ins[i - 1]; I.Seq = S; }
+				continue;
+			}
+		}
+		Ar << I.Throttle; Ar << I.Steer; Ar << I.Bits;
+		bool bB2 = I.Bits2 != 0;
+		Bit(bB2);
+		if (bB2) { Ar << I.Bits2; } else if (Ar.IsLoading()) { I.Bits2 = 0; }
+		if (CCNeedAim(I)) { Ar << I.AimYaw; Ar << I.AimFull; } else if (Ar.IsLoading()) { I.AimYaw = 0; I.AimFull = 0; }
+		if (CCNeedDir(I)) { Ar << I.FireYaw; Ar << I.FirePitch; } else if (Ar.IsLoading()) { I.FireYaw = 0; I.FirePitch = 0; }
+	}
+	return !Ar.IsError();
+}
+
+void AXGearCCPawn::ServerMove_Implementation(const FXGearCCNetInputPack& InPack)
+{
+	const TArray<FXGearCCNetInput>& Ins = InPack.Ins;
 	// 確かめ: 1 包みの入力は 16 まで・番号は増える方だけ（重なりは捨てる）・値は型で範囲の内（int8・uint16）・1 刻みに使うのは 1 つ（列の上限 12 = 時間の水増しは捨てられる）
 	if (!Move) { return; }
-	if (Ins.Num() > 16) { ++NetOver16; return; }   // 退けた数は [CC-NET-REJECT] に出す
+	if (Ins.Num() > 16 || InPack.bOver) { ++NetOver16; return; }   // 退けた数は [CC-NET-REJECT] に出す
 	++NetPacketsRecv;
 	for (const FXGearCCNetInput& N : Ins) { Move->QueueServerInput(CCFromNet(N)); }
 }
@@ -1667,7 +1720,9 @@ void AXGearCCPawn::TickNet(float Dt)
 			const int32 NewFrom = Pack.Num() - Move->Outbox.Num();   // ここから後ろが新しい分
 			if (Pack.Num() > 16) { Pack.RemoveAt(0, Pack.Num() - 16); }
 			NetInputsSent += Move->Outbox.Num();
-			ServerMove(Pack);
+			FXGearCCNetInputPack Wire;
+			Wire.Ins = Pack;
+			ServerMove(Wire);
 			++NetPackets;
 			SentTail.Reset();
 			// 🔴 次の包みに重ねるのは「この包みの新しい分の全部」（最大 6）= この包みが欠けても次の包みで全部届く

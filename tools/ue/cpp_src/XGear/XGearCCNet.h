@@ -22,6 +22,20 @@ struct FXGearCCNetInput
 	UPROPERTY() uint8 Bits2 = 0;      // 🔴 段 4: 1 右クリック（Bits の 32 = Q・64 = E・128 = F）
 };
 
+// 🔴 段 4: 入力の包み（上りの通信量 = docs/86 §8 の線 4 KB/s。実測 7.2 KB/s → 差分の形）。自前の NetSerialize = XGearCCPawn.cpp
+USTRUCT()
+struct FXGearCCNetInputPack
+{
+	GENERATED_BODY()
+	TArray<FXGearCCNetInput> Ins;   // 番号の若い順（前の包みの分 + 新しい分）
+	bool bOver = false;             // 受けた数が 16 を越えていた（退ける）
+	bool NetSerialize(FArchive& Ar, class UPackageMap* Map, bool& bOutSuccess);
+};
+template<> struct TStructOpsTypeTraits<FXGearCCNetInputPack> : public TStructOpsTypeTraitsBase2<FXGearCCNetInputPack>
+{
+	enum { WithNetSerializer = true };
+};
+
 // 🔴 段 4: 持ち主だけに配るスキルの計器（docs/86 §6 = 敵の EN・奥の手は配らない）
 USTRUCT()
 struct FXGearCCNetSkill
