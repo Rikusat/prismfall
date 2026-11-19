@@ -211,8 +211,37 @@ static FAutoConsoleVariableRef CVarXGearCCCorePulse(TEXT("xgear.CCCorePulse"), G
 
 AXGearCCBoardView::AXGearCCBoardView()
 {
-	PrimaryActorTick.bCanEverTick = false;   // この段では規則の側が呼ぶ（順番を前と同じに保つ）
+	PrimaryActorTick.bCanEverTick = true;    // 🔴 ④-3: 自分で回るのはクライアントだけ（SetSelfDrive）。規則の側が居る世界では止めたまま = 規則の側が 5 区間を呼ぶ（順番は前と同じ）
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = false;                     // 手元の見え = 配らない
+}
+
+void AXGearCCBoardView::SetSelfDrive()
+{
+	bSelfDrive = true;
+	SetActorTickEnabled(true);
+}
+
+void AXGearCCBoardView::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!bSelfDrive) { return; }
+	if (!bSelfInit)
+	{
+		bSelfInit = true;
+		Brd().EnsureLayout();
+		InitView();
+		BeginView();
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VIEW] 手元の盤面の見えを自分で立てた（規則の側が居ない世界 = クライアント）｜ 配置 %s ｜ 拠点の灯 %d"), *Brd().LayoutFile, SiteLights.Num());
+	}
+	// 規則の側の Tick と同じ並び（間に挟まる規則の側の処理〔自機の戻し・役割・計器・リグ〕はクライアントには無い）
+	XGearLook::TickWorld(GetWorld(), DeltaSeconds);
+	XGearCCExt::Tick(GetWorld(), DeltaSeconds, Brd().Params);   // 🔴 可動橋は今は手元の時間で動く（N-5 の歯止め）= 段 2 でサーバーの時刻の関数へ
+	TickViewHide(DeltaSeconds);
+	TickViewColors(DeltaSeconds);
+	TickViewScenery(DeltaSeconds);
+	TickViewMats(DeltaSeconds);
+	TickViewLook(DeltaSeconds);
 }
 
 UXGearCCBoard& AXGearCCBoardView::Brd() const

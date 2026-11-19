@@ -26,6 +26,7 @@ class XGEAR5_API AXGearCCGameState : public AGameStateBase
 
 public:
 	AXGearCCGameState();
+	virtual void BeginPlay() override;   // 🔴 ④-3: 盤面の配置を読む・クライアントなら手元の見え（AXGearCCBoardView）を生む
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	// ---- 時計（サーバーの時刻・秒）----

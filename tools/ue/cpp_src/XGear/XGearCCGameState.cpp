@@ -1,9 +1,29 @@
 #include "XGearCCGameState.h"
+#include "XGearCCBoard.h"
+#include "XGearCCBoardView.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
 
 AXGearCCGameState::AXGearCCGameState()
 {
+}
+
+void AXGearCCGameState::BeginPlay()
+{
+	Super::BeginPlay();
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	if (UXGearCCBoard* B = UXGearCCBoard::Get(W)) { B->EnsureLayout(); }   // 遅延の読み込み = 規則の側が先に読んでいれば何もしない
+	if (W->GetNetMode() == NM_Client)
+	{
+		// 規則の側（GameMode）が居ない世界 = 手元の見えは自分で立つ。規則の側が居る世界では規則の側が生む（順番を保つ）
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AXGearCCBoardView* V = W->SpawnActor<AXGearCCBoardView>(AXGearCCBoardView::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SP))
+		{
+			V->SetSelfDrive();
+		}
+	}
 }
 
 AXGearCCGameState* AXGearCCGameState::Get(const UWorld* W)

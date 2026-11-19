@@ -22,6 +22,10 @@ class XGEAR5_API AXGearCCBoardView : public AActor
 
 public:
 	AXGearCCBoardView();
+	// 🔴 完成フェーズ 段 1 ④-3: GameMode の無い世界（クライアント）では自分で立って自分で回る（AXGearCCGameState::BeginPlay が生んで SetSelfDrive）
+	virtual void Tick(float DeltaSeconds) override;
+	void SetSelfDrive();
+	bool bSelfDrive = false, bSelfInit = false;
 
 	// ---- 規則の側が呼ぶ口（この段）。Tick の中の 5 つの区間 = 前の Tick の並びのまま（間に規則の側の処理〔自機の戻し・役割・色見本・計器・框のカメラ〕が挟まる）----
 	void InitView();                      // BeginPlay: 拠点の点光（前の SpawnSiteLights の位置）
