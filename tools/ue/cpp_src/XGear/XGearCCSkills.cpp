@@ -92,6 +92,18 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 		K.BeamAlly = PickByAim(P, true, Skill::RepairConeDeg, Skill::RepairRangeM, true);
 		K.BeamLosT = 0.f;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f リペアビーム %s → %s"), T, *P->GetName(), K.BeamAlly.IsValid() ? *K.BeamAlly->GetName() : TEXT("（繋ぐ相手が居ない）"));
+		if (!K.BeamAlly.IsValid())
+		{
+			// 繋げなかった理由（いちばん近い味方までの間隔と見通し）= 計器。HUD の「使えない理由」にも使う（段 6）
+			float Near = -1.f; bool bNearLos = false;
+			for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+			{
+				if (*It == P || It->bDead || It->Team != P->Team) { continue; }
+				const float D = float(FVector::Dist(EyeOf(*It), EyeOf(P))) / 100.f;
+				if (Near < 0.f || D < Near) { Near = D; bNearLos = HasLos(W, P, *It); }
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 　繋げなかった理由: いちばん近い味方まで %.1f m（射程 %.0f m）・見通し %d"), T, Near, Skill::RepairRangeM, bNearLos ? 1 : 0);
+		}
 	}
 	if (bQ && K.BeamAlly.IsValid())
 	{
