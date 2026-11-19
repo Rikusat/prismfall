@@ -50,6 +50,7 @@ namespace XGearCC
 	// 🔴 段 3（docs/89 §13.4-15）: 拠点の安全地帯の半径 m（拠点の site から。出撃点 5 つ = 中心から 12〜18.4 m を包む）。運動の刻みが読む = 両側で同じ定数
 	constexpr float BaseZoneRM = 26.f;
 	constexpr float BaseHealPerSec = 200.f;   // 自陣の拠点の区画での回復 HP/s（docs/89 §2）
+	constexpr float ViewHdrK = 16.f;   // 見えの器（弾・帯・区画）の材の発光の倍率。頂点色は 8 ビット = 1.0 で頭打ちなので、光の強さ ÷ この数で入れる
 	// 🔴 完成フェーズ 段 4（docs/89 §4）: スキルの数。Ric が遊んでから直す（全部ここ）
 	namespace Skill
 	{

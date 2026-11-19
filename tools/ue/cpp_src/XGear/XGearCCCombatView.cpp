@@ -64,7 +64,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/Materials/M_XG_VertexEmissive.M_XG_VertexEmissive")))
 		{
 			Mid = UMaterialInstanceDynamic::Create(Base, this);
-			Mid->SetScalarParameterValue(TEXT("EmissiveMul"), 1.f);
+			Mid->SetScalarParameterValue(TEXT("EmissiveMul"), ViewHdrK);   // 🔴 段 4: 頂点色（1.0 で頭打ち）× この倍率 = 本当の光の強さ
 			Mid->SetScalarParameterValue(TEXT("OpacityMul"), 1.f);
 		}
 	}
@@ -154,7 +154,9 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	{
 		const int32 B0 = V.Num();
 		V.Add(P0 - Side); V.Add(P0 + Side); V.Add(P1 + Side); V.Add(P1 - Side);
-		Col.Add(C0); Col.Add(C0); Col.Add(C1); Col.Add(C1);
+		// 🔴 段 4: 色 × 光の強さ（1 より上）で渡された物を、材の倍率で割って入れる（不透明度は 1 で頭打ち）
+		const FLinearColor A0(C0.R / ViewHdrK, C0.G / ViewHdrK, C0.B / ViewHdrK, FMath::Min(C0.A, 1.f)), A1(C1.R / ViewHdrK, C1.G / ViewHdrK, C1.B / ViewHdrK, FMath::Min(C1.A, 1.f));
+		Col.Add(A0); Col.Add(A0); Col.Add(A1); Col.Add(A1);
 		for (int32 k = 0; k < 4; ++k) { Nrm.Add(FVector::UpVector); UV.Add(FVector2D::ZeroVector); Tan.Add(FProcMeshTangent(1.f, 0.f, 0.f)); }
 		Tri.Append({ B0, B0 + 1, B0 + 2, B0, B0 + 2, B0 + 3, B0, B0 + 2, B0 + 1, B0, B0 + 3, B0 + 2 });   // 両面
 	};
@@ -220,13 +222,13 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			for (const FXGearCCField& Fd : GSv->Fields)
 			{
 				const FLinearColor C = FLinearColor(0.15f, 1.f, 0.35f, 1.f) * 5.f;
-				const FVector Ct = FVector(Fd.Pos) - FVector(0.f, 0.f, 80.f);
+				const FVector Ct = FVector(Fd.Pos) - FVector(0.f, 0.f, 30.f);   // 機体の原点の少し下 = 床の上に立つ帯（高さ 0.5 m）
 				FVector Prev = Ct + FVector(Fd.R * 100.f, 0.f, 0.f);
 				for (int32 k = 1; k <= 48; ++k)
 				{
 					const float A = 6.2831853f * float(k) / 48.f;
 					const FVector Cur = Ct + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * (Fd.R * 100.f);
-					Quad(Prev, Cur, FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * 18.f, C, C);
+					Quad(Prev, Cur, FVector(0.f, 0.f, 25.f), C, C);
 					Prev = Cur;
 				}
 			}
