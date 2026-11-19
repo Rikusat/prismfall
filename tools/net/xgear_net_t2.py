@@ -24,7 +24,7 @@ for _s in (sys.stdout, sys.stderr):
         pass
 
 OWN = re.compile(r"\[CC-NET\] 自機 \S+ ｜ 予測の刻み (\d+)・送った包み (\d+)（入力 (\d+)）・届いた姿 (\d+)・照合 (\d+)（番号が控えに無い (\d+)）｜ 戻し (\d+) 回（平均 ([\d.]+) cm・最大 ([\d.]+) cm・30 cm 超 (\d+)）・踏み直した刻み (\d+)・跳んだ (\d+) ｜ 照合の差の最大 ([\d.]+) cm ｜ この窓: 戻しの最大 ([\d.]+) cm・照合の差の最大 ([\d.]+) cm・戻しの合計 ([\d.]+) cm ｜ 控え (\d+) ｜ 他機 (\d+) 機の刻み (\d+)")
-SRV = re.compile(r"\[CC-NET\] サーバー \S+ ｜ 届いた包み (\d+)・使った入力 (\d+)・くり返した刻み (\d+)・溜め直し (\d+) 回・溢れて捨てた (\d+)・重なり (\d+) ｜ 列 (\d+)")
+SRV = re.compile(r"\[CC-NET\] サーバー \S+ ｜ 届いた包み (\d+)・使った入力 (\d+)・くり返した刻み (\d+)・溜め直し (\d+) 回・溢れて捨てた (\d+)・重なり (\d+) ｜ 列 (\d+)・最後に使った番号 \d+ ｜ 待った刻み (\d+)・追い付いた刻み (\d+)・遅れて届いて捨てた (\d+)・抜けを埋めた (\d+)")
 PAR = re.compile(r"\[CC-PARITY\] \S+ ｜ \S+ ｜ (.*)$")
 
 
@@ -63,6 +63,8 @@ def one(d, expect_corr):
     hist = max(w[16] for w in win)
     s0 = next((s for s in srv if s[1] >= a[0] * 0.5), srv[0])
     used, starve, drop = srv[-1][1] - s0[1], srv[-1][2] - s0[2], srv[-1][4] - s0[4]
+    wait, catch, late, gap = (srv[-1][k] - s0[k] for k in (7, 8, 9, 10))
+    qmax = max(s[6] for s in srv)
     per10 = corr / sec * 10.0 if sec > 0 else 0.0
     wit = (steps > 0 and acks > 0 and proxy == 0 and used > 0 and pa is not None and pb is not None)
     par = "同じ" if (pa is not None and pa == pb) else ("🔴 違う" if (pa and pb) else "🔴 無い")
@@ -73,8 +75,8 @@ def one(d, expect_corr):
         verdict = "✅ 陰性対照（戻しが数えられた）" if corr > 0 else "🔴 陰性対照なのに戻し 0 = 計器を疑う"
     else:
         verdict = "✅ 線の内" if in_line else "線の外"
-    print("| %s | %s | %.0f 秒（刻み %d）| 戻し %d 回 = 10 秒に %.2f 回・平均 %.1f cm・最大 %.1f cm・30 cm 超 %d | 照合 %d（控えに無い %d）・差の最大 %.2f cm・控え 最大 %d 刻み | サーバー: 使った %d・くり返し %d・捨てた %d | 他機の刻み +%d・証人の行 %s | %s |" % (
-        name, cond, sec, steps, corr, per10, avg, cmax, big, acks, miss, emax, hist, used, starve, drop, proxy, par, verdict))
+    print("| %s | %s | %.0f 秒（刻み %d）| 戻し %d 回 = 10 秒に %.2f 回・平均 %.1f cm・最大 %.1f cm・30 cm 超 %d | 照合 %d（控えに無い %d）・差の最大 %.2f cm・控え 最大 %d 刻み | サーバー: 使った %d・当て推量 %d・溢れて捨てた %d・待った %d・追い付いた %d・遅れて捨てた %d・抜けを埋めた %d・列 最大 %d | 他機の刻み +%d・証人の行 %s | %s |" % (
+        name, cond, sec, steps, corr, per10, avg, cmax, big, acks, miss, emax, hist, used, starve, drop, wait, catch, late, gap, qmax, proxy, par, verdict))
     return (corr > 0) if expect_corr else (wit and True)
 
 
