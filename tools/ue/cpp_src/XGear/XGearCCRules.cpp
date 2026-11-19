@@ -200,6 +200,19 @@ void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* 
 
 void UXGearCCRules::TickRespawn()
 {
+	// 🔴 段 4 波 3: 安全の網。落下の下限（param fall_z）より 30 m 下へ落ちた機体は、出撃点へ戻す（倒した数に数えない）
+	if (const UXGearCCBoard* Bz = UXGearCCBoard::Get(GetWorld()))
+	{
+		for (FHome& H : Homes)
+		{
+			AXGearCCPawn* P = H.P.Get();
+			if (!P || P->bDead || float(P->GetActorLocation().Z) / 100.f >= Bz->FallZM - 30.f) { continue; }
+			++FellOut;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 落ちた機体 %s（高さ %.1f m）を出撃点へ戻した"), MatchT(), *P->GetName(), float(P->GetActorLocation().Z) / 100.f);
+			if (P->Move) { P->Move->bFlying = false; P->Move->bAutoLand = false; P->Move->FlyGraceT = 0.f; }
+			P->PlaceAt(H.XY, H.Yaw);
+		}
+	}
 	for (FHome& H : Homes)
 	{
 		AXGearCCPawn* P = H.P.Get();
@@ -432,14 +445,20 @@ void UXGearCCRules::TickTest()
 		const FVector2D S0 = Bd->Loops[0].Pts[0], S1 = Bd->Loops[0].Pts[1];
 		const float RoadYaw = FMath::RadiansToDegrees(FMath::Atan2(S1.Y - S0.Y, S1.X - S0.X));
 		UXGearCCMovement* M = O->Move;
-		if (TestStep == 0 && T >= 3.f) { O->PlaceAt(S0, RoadYaw + GXGearCCRuleTestSide); TestStartCm = O->GetActorLocation(); ++TestStep; UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 10: 置いた（道の向き %.0f°・機体の向き %.0f°）"), T, RoadYaw, RoadYaw + GXGearCCRuleTestSide); }
+		if (TestStep == 0 && T >= 3.f) { O->PlaceAt(S0, RoadYaw + GXGearCCRuleTestSide); TestStartCm = O->GetActorLocation(); TestFwd = O->GetActorForwardVector(); ++TestStep; UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 10: 置いた（道の向き %.0f°・機体の向き %.0f°）"), T, RoadYaw, RoadYaw + GXGearCCRuleTestSide); }
 		else if (TestStep == 1 && T >= 40.f) { O->SetDrive(0.f, 0.f, true); O->PlaceAt(S0, RoadYaw + GXGearCCRuleTestSide); ++TestStep; UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 10: 出発点に置き直した"), T); }
 		// 入力
-		M->bSkillAlt = (T >= 4.f && T < 4.1f) || (T >= 41.f && T < 41.1f) || (T >= 43.5f && T < 43.6f) || (T >= 44.5f && T < 44.6f);
-		if ((T >= 4.5f && T < 30.f) || (T >= 41.5f && T < 43.5f)) { O->SetDrive(1.f, 0.f, false); }
-		else if (T >= 30.f && T < 40.f) { O->SetDrive(0.f, 0.f, true); }
-		else if (T >= 43.5f) { O->SetDrive(0.f, 0.f, true); }
-		if (T >= 44.f) { const FRotator R = (TestStartCm - FVector(0.f, 0.f, 100.f) - (O->GetActorLocation() + FVector(0.f, 0.f, 30.f))).Rotation(); M->FireYawDeg = R.Yaw; M->FirePitchDeg = R.Pitch; }
+		// 2 回目: 41 秒 = 飛ぶ・46.5 秒 = 空洞の上で切る（猶予）・47.5 秒 = 出発点から 50 m の床を指す
+		M->bSkillAlt = (T >= 4.f && T < 4.1f) || (T >= 41.f && T < 41.1f) || (T >= 46.5f && T < 46.6f) || (T >= 47.5f && T < 47.6f);
+		if ((T >= 4.5f && T < 20.f) || (T >= 41.5f && T < 46.5f)) { O->SetDrive(1.f, 0.f, false); }
+		else if (T >= 20.f && T < 40.f) { O->SetDrive(0.f, 0.f, true); }
+		else if (T >= 46.5f) { O->SetDrive(0.f, 0.f, true); }
+		if (T >= 47.f)
+		{
+			const FVector Pd = TestStartCm + TestFwd * 5000.f - FVector(0.f, 0.f, 100.f);
+			const FRotator R = (Pd - (O->GetActorLocation() + FVector(0.f, 0.f, 30.f))).Rotation();
+			M->FireYawDeg = R.Yaw; M->FirePitchDeg = R.Pitch;
+		}
 		// 0.5 秒ごとの行
 		const int32 Slot = FMath::FloorToInt(T * 2.f);
 		if (Slot != TestSlot && T >= 3.f && T < 60.f)

@@ -89,11 +89,13 @@ public:
 	bool bNoFlyOn = false;
 	FVector2D NoFlyCm = FVector2D::ZeroVector;
 	float NoFlyRCm = 4500.f;
+	bool bBoundsOn = false;                    // 設定: 盤面の境界（飛んでいる間だけ効く・世界の座標 cm）
+	FVector2D BoundsMinCm = FVector2D::ZeroVector, BoundsMaxCm = FVector2D::ZeroVector;
 	bool bFlying = false, bAutoLand = false;   // 状態の欄
 	float FlyBaseZCm = 0.f, FlyEN = 100.f, FlyIdleT = 0.f, FlyGraceT = 0.f, LandXCm = 0.f, LandYCm = 0.f;
 	bool bFlyFloor = false;                    // 最後の刻みで下に床が在った（計器）
 	int32 FlyStarts = 0, FlyLands = 0, FlyDesignates = 0, FlyAutoFinds = 0, FlyNoFlyHits = 0;   // 証人（累計）
-	bool FlyFloorBelow(const FVector& P, float& OutZ) const;       // 真下 30 m までの床（動く物・結晶の壁は床に数えない）
+	bool FlyFloorBelow(const FVector& P, float YawDeg, float& OutZ) const;   // 真下の「降りられる床」= 地上の運動と同じ読み（足元 3 × 3 点のうち 5 点以上）
 	bool FlyDesignate(const FVector& From, FVector2D& Out) const;   // 照準の先の着地の点（40 m・床が在る・コアの円の外）
 	bool FlyFindLanding(const FVector& From, FVector2D& Out) const; // いちばん近い足場
 	bool bSkOptV = false;          // 🔴 壁の下見の向き（縦）= 刻みが数える（状態の欄）。Q を押した刻み = 横・下見の間の右クリック = 90° 回す

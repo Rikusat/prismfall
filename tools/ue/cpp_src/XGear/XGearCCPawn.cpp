@@ -1941,6 +1941,13 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		Move->bNoFlyOn = true;
 		Move->NoFlyCm = FVector2D::ZeroVector;   // コアの中心 = 盤面の原点
 		Move->NoFlyRCm = Skill::FlyNoFlyRM * 100.f;
+		if (const UXGearCCBoard* Bf = UXGearCCBoard::Get(GetWorld()))
+		{
+			// 盤面の境界（param bounds・m）→ 世界（x × 100・y × −100）。5 m 内側
+			Move->bBoundsOn = true;
+			Move->BoundsMinCm = FVector2D((Bf->BoundsMin.X + 5.f) * 100.f, -(Bf->BoundsMax.Y - 5.f) * 100.f);
+			Move->BoundsMaxCm = FVector2D((Bf->BoundsMax.X - 5.f) * 100.f, -(Bf->BoundsMin.Y + 5.f) * 100.f);
+		}
 		if (!Move->bFlightRole && Move->bFlying && HasAuthority()) { Move->bFlying = false; Move->bAutoLand = false; }
 	}
 	// 🔴 段 4 波 2: 敵のアンカーフィールド（減速 + ブースト不可）を運動へ入れる = 刻みの中で両側が同じ判定をする。自陣の拠点の区画の中では効かない

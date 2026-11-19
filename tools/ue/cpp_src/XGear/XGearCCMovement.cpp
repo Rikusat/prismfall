@@ -231,24 +231,14 @@ float UXGearCCMovement::GroundZ() const
 }
 
 // 🔴 段 4 波 3: 飛行の床の読み（真下 30 m・動く物と結晶の壁は床に数えない）。静的な盤面だけを読む = 両側で同じ
-bool UXGearCCMovement::FlyFloorBelow(const FVector& P, float& OutZ) const
+bool UXGearCCMovement::FlyFloorBelow(const FVector& P, float YawDeg, float& OutZ) const
 {
-	const UWorld* W = GetWorld();
-	if (!W) { return false; }
-	FCollisionObjectQueryParams Obj;
-	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
-	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCFlyFloor), false, GetOwner());
-	for (int32 Try = 0; Try < 3; ++Try)
-	{
-		FHitResult H;
-		if (!W->LineTraceSingleByObjectType(H, FVector(P.X, P.Y, P.Z + 50.f), FVector(P.X, P.Y, P.Z - 3000.f), Obj, Q)) { return false; }
-		if (H.GetActor() && H.GetActor()->ActorHasTag(TEXT("CCWall"))) { Q.AddIgnoredActor(H.GetActor()); continue; }   // 結晶の壁の天面は床でない
-		if (H.ImpactNormal.Z < 0.5f) { return false; }
-		if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { return false; }   // 動く橋の上は床に数えない
-		OutZ = float(H.ImpactPoint.Z);
-		return true;
-	}
-	return false;
+	// 🔴 地上の運動と同じ床の読み（SampleFloor = 足元 3 × 3 点）。9 点のうち 5 点以上が床 = 降りられる床
+	//    前は物の種類の線 1 本 = 盤面の外の「床でない物」を床と読んで、降りた先で底なしに落ちた（台本 10 の 1 本目）
+	const FFloor F = SampleFloor(P, YawDeg);
+	if (F.NHit < 5 || F.Z > P.Z) { return false; }
+	OutZ = F.Z;
+	return true;
 }
 
 bool UXGearCCMovement::FlyDesignate(const FVector& From, FVector2D& Out) const
@@ -265,6 +255,7 @@ bool UXGearCCMovement::FlyDesignate(const FVector& From, FVector2D& Out) const
 	if (H.GetActor() && H.GetActor()->ActorHasTag(TEXT("CCWall"))) { return false; }
 	if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { return false; }
 	const FVector2D Pt(H.ImpactPoint.X, H.ImpactPoint.Y);
+	{ float Zc = 0.f; if (!FlyFloorBelow(FVector(Pt.X, Pt.Y, From.Z), 0.f, Zc)) { return false; } }   // 降りられる床か（地上の運動と同じ読み）
 	if (FVector2D::Distance(Pt, FVector2D(From.X, From.Y)) > XGearCC::Skill::FlyDesignateM * 100.f) { return false; }
 	if (bNoFlyOn && FVector2D::DistSquared(Pt, NoFlyCm) < NoFlyRCm * NoFlyRCm) { return false; }
 	Out = Pt;
@@ -282,7 +273,8 @@ bool UXGearCCMovement::FlyFindLanding(const FVector& From, FVector2D& Out) const
 			const FVector P(From.X + FMath::Cos(A) * float(r) * 500.f, From.Y + FMath::Sin(A) * float(r) * 500.f, From.Z);
 			if (bNoFlyOn && FVector2D::DistSquared(FVector2D(P.X, P.Y), NoFlyCm) < NoFlyRCm * NoFlyRCm) { continue; }
 			float Z = 0.f;
-			if (FlyFloorBelow(P, Z)) { Out = FVector2D(P.X, P.Y); return true; }
+			if (bBoundsOn && (P.X < BoundsMinCm.X || P.X > BoundsMaxCm.X || P.Y < BoundsMinCm.Y || P.Y > BoundsMaxCm.Y)) { continue; }
+			if (FlyFloorBelow(P, 0.f, Z)) { Out = FVector2D(P.X, P.Y); return true; }
 		}
 	}
 	return false;
@@ -1143,7 +1135,8 @@ void UXGearCCMovement::StepOnce(float Dt)
 		if (bFlying)
 		{
 			float Zf = 0.f;
-			const bool bFloor = FlyFloorBelow(Cur + FVector(Delta.X, Delta.Y, 0.f), Zf) && Zf >= FlyBaseZCm - Skill::FlyBaseDropCm;
+			const bool bAnyFloor = FlyFloorBelow(Cur + FVector(Delta.X, Delta.Y, 0.f), NewRot.Yaw, Zf);
+			const bool bFloor = bAnyFloor && Zf >= FlyBaseZCm - Skill::FlyBaseDropCm;
 			bFlyFloor = bFloor;
 			if (bFloor) { FlyBaseZCm = Zf; }
 			if (bAutoLand)
@@ -1152,7 +1145,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 				const float Dl = float(To.Size());
 				if (Dl <= 100.f)
 				{
-					if (bFloor) { bFlying = false; bAutoLand = false; FlyGraceT = 0.f; ++FlyLands; }
+					if (bAnyFloor) { FlyBaseZCm = Zf; bFlying = false; bAutoLand = false; FlyGraceT = 0.f; ++FlyLands; }   // 自動の着地は、低い床でも降りる
 					else { bAutoLand = false; FlyGraceT = 0.5f; }   // 着いたのに床が無い = 探し直す
 				}
 				else
@@ -1405,6 +1398,19 @@ void UXGearCCMovement::StepOnce(float Dt)
 			Velocity.X = 0.f; Velocity.Y = 0.f;
 			bFallSupported = false;
 			bFallTipping = false;
+		}
+	}
+	// 🔴 段 4 波 3: 飛んだまま盤面の境界の外へは出られない（docs/89 §13.3）= 四角の内へ押し戻す
+	if (bFlying && bBoundsOn)
+	{
+		const FVector Lb = UpdatedComponent->GetComponentLocation();
+		const float Xc = FMath::Clamp(float(Lb.X), float(BoundsMinCm.X), float(BoundsMaxCm.X)), Yc = FMath::Clamp(float(Lb.Y), float(BoundsMinCm.Y), float(BoundsMaxCm.Y));
+		if (Xc != float(Lb.X) || Yc != float(Lb.Y))
+		{
+			UpdatedComponent->SetWorldLocation(FVector(Xc, Yc, Lb.Z), false, nullptr, ETeleportType::TeleportPhysics);
+			if (Xc != float(Lb.X)) { Velocity.X = 0.f; }
+			if (Yc != float(Lb.Y)) { Velocity.Y = 0.f; }
+			++FlyNoFlyHits;
 		}
 	}
 	// 🔴 段 4 波 3: 飛んだままコアから 45 m の内へは入れない（円の縁へ押し戻す = 拠点の区画と同じ形）
