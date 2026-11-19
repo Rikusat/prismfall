@@ -510,13 +510,13 @@ void UXGearCCRules::TickTest()
 	auto Mark = [&](const TCHAR* What) { UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 台本 %d: %s ｜ 得点 A %.2f・B %.2f"), T, TestStep, What, GS->ScoreA, GS->ScoreB); ++TestStep; };
 	if (TestStep == 0 && T >= 3.f) { PutCore(A[0], 6.f, 0.f); Mark(TEXT("A の 1 機をコアの内部へ")); }
 	else if (TestStep == 1 && T >= 20.f) { PutCore(B[0], -6.f, 0.f); Mark(TEXT("B の 1 機をコアの内部へ（争奪）")); }
-	else if (TestStep == 2 && T >= 26.f) { Mark(TEXT("A の機体を倒す")); ApplyDamage(A[0], 99999.f, B[0], TEXT("台本")); }
+	else if (TestStep == 2 && T >= 26.f) { Mark(TEXT("A の機体を倒す")); Kill(A[0], B[0], TEXT("台本")); }   // 🔴 規則の「倒す」を直に（ダメージの口は拠点の安全地帯の決まりで 0 になりうる = 台本 3 と同じ）
 	else if (TestStep == 3 && T >= 40.f && SubXY.Num() > 0) { B[1]->PlaceAt(SubXY[0], 0.f); Mark(TEXT("B の 2 機目をサブ拠点 0 へ")); }
 	else if (TestStep == 3 && T >= 40.f) { Mark(TEXT("（サブ拠点の無い盤面 = 飛ばす）")); }
 	else if (TestStep == 4 && T >= 60.f)
 	{
 		Mark(TEXT("B の機体を倒し、A の 3 機をコアの内部へ"));
-		ApplyDamage(B[0], 99999.f, A[1], TEXT("台本"));
+		Kill(B[0], A[1], TEXT("台本"));   // 🔴 段 3 の締め（p38）の後、ここは 0 になっていた = 倒す側 A[1] が自陣の拠点の区画に居る（規則の台本を取り直していなかった）
 		PutCore(A[0], 6.f, 0.f); PutCore(A[1], 0.f, 6.f); PutCore(A[2], 0.f, -6.f);
 	}
 	else if (TestStep == 5 && T >= 80.f) { Mark(TEXT("台本の終わり")); }
