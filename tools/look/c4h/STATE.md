@@ -206,3 +206,4 @@
 - [P3] content3 expectations (written before running): intake = 棚 CC_RELIC_PLINTH_01 + SKIP; halo_b export SKIP (digest unchanged since content2); 02 SKIP; 17 run; 20 SKIP; 18 run; stale lock (PID 13372) taken over. Wait = wait_job.py in the foreground (≤570 s per call, turn not ended).
 - [P4] content3 OK (626 s): 棚 E2 line ✅, halo_b export SKIP (no build lines, build.json unchanged) ✅, 02 SKIP, 17 OK 89 s, 20 SKIP, 18 OK 432 s, 19 SKIP = expectations met. NEXT: board B full x1.
 - [P5] board B full x1 (gate1.sh cck 1) started; rule decided before: deterministic row fail -> name + stop / perf row only -> 1 retake max.
+- [P6] board B full x1 (final build + content3) = 11/11 ✅ min 90.0 fps (loops 14 x2 stall 0, core 10 x2, hatch 45/45, fall 52/46). Summary ng=1 = count error ('未測定 0' text). Records closed (docs/84 §13.8, docs/81 §0f Ric decision, ledger C-348/349, RUNBOOK AE judged, HANDOFF head, REPORT §11). STOP.
