@@ -116,6 +116,8 @@ void UXGearCCRules::Begin()
 	GS->SubProgress0 = 0.f; GS->SubProgress1 = 0.f;
 	GS->Winner = -1;
 	GS->BridgeFallTime = -1.f;
+	GS->Fields.Reset();
+	FieldOwners.Reset();
 	PreEndTime = Now() + GXGearCCPreSec;
 	SetFrozenAll(true);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] 試合を始める ｜ 機体 %d（チーム A %d・B %d）・サブ拠点 %d ｜ 長さ %.0f 秒・勝利 %.0f P・終盤 %.0f 秒・出撃の秒読み %.0f 秒 ｜ xgear.CCRuleTest %d"),
@@ -151,13 +153,25 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	       Win == 0 ? TEXT("A") : (Win == 1 ? TEXT("B") : TEXT("引き分け")));
 }
 
+int32 UXGearCCRules::RuleTestMode() const { return GXGearCCRuleTest; }
+
+bool UXGearCCRules::CanHarm(const AXGearCCPawn* From, const AXGearCCPawn* Target) const
+{
+	if (!Target || Target->bDead) { return false; }
+	if (From && (From == Target || From->Team == Target->Team)) { return false; }   // 味方への誤射なし・自分の物で自分は傷つかない
+	// 🔴 docs/89 §13.4-15（監査 B-3）: 拠点の安全地帯 = 外からは中に効かない・中から外へも効かない
+	if (Target->InOwnBaseZone() || (From && From->InOwnBaseZone())) { return false; }
+	return true;
+}
+
 float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From, const TCHAR* Kind)
 {
 	if (!InPlay() || !Target || Target->bDead || Amount <= 0.f) { return 0.f; }
-	if (From && (From == Target || From->Team == Target->Team)) { return 0.f; }   // 味方への誤射なし・自分の物で自分は傷つかない
-	// 🔴 監査 B-3（docs/89 §13.4-15）: 拠点の安全地帯 = 外からの弾・爆風は中に効かない・中から外へも効かない。ダメージの口はここ 1 つ = スキルにも同じく効く
-	if (Target->InOwnBaseZone() || (From && From->InOwnBaseZone())) { return 0.f; }
+	if (!CanHarm(From, Target)) { return 0.f; }   // 🔴 敵対の効果の口（スキルの状態の付与も同じ関数を通る）
+	if (From && From->Sk.bDmgBuff) { Amount *= Skill::RepairDamageK; }   // 🔴 段 4: リペアビームで繋がれている = 与ダメ +15%
 	const float Dealt = FMath::Min(Amount, Target->HP);
+	Target->Sk.LastHurtTime = Now();
+	if (From) { From->Sk.UltAcc += Dealt / Skill::UltPerAmount; }   // 与ダメ 40 ごとに奥の手 +1
 	Target->HP -= Dealt;
 	if (Target->HP <= 0.f) { Kill(Target, From, Kind); }
 	return Dealt;
@@ -392,6 +406,43 @@ void UXGearCCRules::AdoptLateJoiners()
 
 void UXGearCCRules::TickTest()
 {
+	if (GXGearCCRuleTest == 4 && InPlay())
+	{
+		// 台本 4（スキル 波 1 = サポート）: コアの内部に A のアサルト（A0）・A のサポート（S）・B の 1 機（B0）を置き、S の入力を台本で入れる。
+		//   3 秒 = 置く・A0 の HP を 300 に / 4〜7 秒 = S が Q を押す（リペアビーム）/ 10 秒〜 = S が B0 を狙って E を押し続ける（スタンビーム）/ 20 秒 = S の奥の手を満にして F
+		TArray<AXGearCCPawn*> A, B;
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { (P->Team == 0 ? A : B).Add(P); } }
+		AXGearCCPawn* S = nullptr;
+		AXGearCCPawn* A0 = nullptr;
+		for (AXGearCCPawn* P : A) { if (P->RoleIdx == 2 && !S) { S = P; } else if (!A0) { A0 = P; } }
+		if (!S || !A0 || B.Num() < 1 || !S->Move) { return; }
+		AXGearCCPawn* B0 = B[0];
+		const float T = GS->Elapsed();
+		float ZF = 0.f;
+		const bool bLevel = S->InteriorFloorZM(ZF);
+		auto Put = [&](AXGearCCPawn* P, float Xm, float Ym, float Yaw) { if (bLevel) { P->PlaceAtLevel(FVector2D(Xm, Ym), Yaw, ZF); } else { P->PlaceAt(FVector2D(Xm, Ym), Yaw); } };
+		auto AimAt = [&](AXGearCCPawn* To) { const FRotator R = (To->GetActorLocation() - S->GetActorLocation()).Rotation(); S->Move->FireYawDeg = R.Yaw; S->Move->FirePitchDeg = R.Pitch; };
+		auto Mark = [&](const TCHAR* What) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 %d: %s ｜ A0 の HP %.1f・S の EN %.1f・奥の手 %.1f・B0 の麻痺 %d・速さの倍率 %.2f"), T, TestStep, What, A0->HP, S->Sk.EN, S->Sk.Ult, B0->Move->bStun ? 1 : 0, B0->Move->SpeedK); ++TestStep; };
+		if (TestStep == 0 && T >= 3.f) { Put(A0, 8.f, 0.f, 0.f); Put(S, 8.f, 10.f, 0.f); Put(B0, -8.f, 10.f, 0.f); A0->HP = 300.f; S->Sk.LastHurtTime = Now(); Mark(TEXT("置いた・A0 の HP を 300 に")); }
+		else if (TestStep == 1 && T >= 4.f) { Mark(TEXT("S が Q を押す（リペアビーム）")); }
+		else if (TestStep == 2 && T >= 6.f) { Mark(TEXT("2 秒 当てた所")); }
+		else if (TestStep == 3 && T >= 7.f) { Mark(TEXT("S が Q を離す")); }
+		else if (TestStep == 4 && T >= 10.f) { Mark(TEXT("S が B0 を狙って E を押す（スタンビーム）")); }
+		else if (TestStep == 5 && T >= 10.5f) { Mark(TEXT("0.5 秒 当てた所（減速だけ）")); }
+		else if (TestStep == 6 && T >= 11.5f) { Mark(TEXT("1.5 秒 当てた所（麻痺の途中）")); }
+		else if (TestStep == 7 && T >= 13.f) { Mark(TEXT("3 秒 当てた所（麻痺は切れている・免疫）")); }
+		else if (TestStep == 8 && T >= 16.f) { Mark(TEXT("S が E を離した後")); }
+		else if (TestStep == 9 && T >= 20.f) { S->Sk.Ult = 100.f; A0->HP = 300.f; S->Sk.LastHurtTime = Now(); Mark(TEXT("奥の手を満にして F（リカバリーフィールド）・A0 の HP を 300 に")); }
+		else if (TestStep == 10 && T >= 22.f) { Mark(TEXT("区画の 2 秒後")); }
+		else if (TestStep == 11 && T >= 30.f) { Mark(TEXT("台本の終わり")); }
+		// 入力（刻みが読む欄へ直に = 置いてあるだけの機体は Local の役）
+		S->Move->bSkillQ = (T >= 4.f && T < 7.f);
+		S->Move->bSkillE = (T >= 10.f && T < 15.f);
+		S->Move->bSkillF = (T >= 20.f && T < 20.5f);
+		if (T >= 4.f && T < 7.f) { AimAt(A0); }
+		if (T >= 10.f && T < 15.f) { AimAt(B0); }
+		return;
+	}
 	if (GXGearCCRuleTest == 3 && InPlay())
 	{
 		// 台本 3: 人の機体を 12 秒ごとに倒す（撃破 → 動けない → 復帰の置き直し、の道を形 A で踏む）。拠点の区画の外へ出てから（中は安全）
@@ -467,6 +518,7 @@ void UXGearCCRules::Tick(float Dt)
 	TickTest();
 	TickRespawn();
 	TickBases(Dt);
+	TickSkills(Dt);
 	TickCombat(Dt);
 	TickCore(Dt);
 	TickSubs(Dt);

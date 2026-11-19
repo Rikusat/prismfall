@@ -7,6 +7,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/PlayerController.h"
+#include "XGearCCNet.h"
 #include "XGearCCGameState.generated.h"
 
 UENUM()
@@ -53,6 +54,7 @@ public:
 	UPROPERTY(Replicated) float SubProgress0 = 0.f;
 	UPROPERTY(Replicated) float SubProgress1 = 0.f;
 	UPROPERTY(Replicated) int8 Winner = -1;                // −1 = 未定 / 0 = A / 1 = B / 2 = 引き分け
+	UPROPERTY(Replicated) TArray<FXGearCCField> Fields;    // 🔴 段 4: 区画（床に出る範囲の技 = 全員に見える）
 	UPROPERTY(Replicated) float BridgeFallTime = -1.f;     // 🔴 段 3: 可動橋が倒れ始めたサーバーの時刻（< 0 = 立っている）。角 = 時刻の関数
 
 	float Now() const { return GetServerWorldTimeSeconds(); }

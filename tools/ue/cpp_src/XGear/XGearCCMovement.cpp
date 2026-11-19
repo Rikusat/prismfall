@@ -206,6 +206,7 @@ void UXGearCCMovement::StopNow()
 	bBrake = false;
 	bBoost = false;        // 🔴 C-4H: 置き直し = ブーストも切り、計器を満に戻す（リグの出発の条件を揃える）
 	bFire = false;
+	bSkillQ = false; bSkillE = false; bSkillF = false; bSkillAlt = false;
 	bBoosting = false;
 	bBoostLock = false;
 	BoostMeter = 1.f;
@@ -466,6 +467,7 @@ UXGearCCMovement::FCCInput UXGearCCMovement::MakeInput() const
 	In.Throttle = Throttle; In.Steer = Steer; In.bBrake = bBrake; In.bBoost = bBoost; In.bHeadingLock = bHeadingLock;
 	In.bAimSteer = bAimSteer; In.AimWorldYawDeg = AimWorldYawDeg; In.AimSteerFullDeg = AimSteerFullDeg;
 	In.bFire = bFire; In.FireYawDeg = FireYawDeg; In.FirePitchDeg = FirePitchDeg;
+	In.bSkillQ = bSkillQ; In.bSkillE = bSkillE; In.bSkillF = bSkillF; In.bSkillAlt = bSkillAlt;
 	return In;
 }
 
@@ -474,6 +476,7 @@ void UXGearCCMovement::ApplyInput(const FCCInput& In)
 	Throttle = In.Throttle; Steer = In.Steer; bBrake = In.bBrake; bBoost = In.bBoost; bHeadingLock = In.bHeadingLock;
 	bAimSteer = In.bAimSteer; AimWorldYawDeg = In.AimWorldYawDeg; AimSteerFullDeg = In.AimSteerFullDeg;
 	bFire = In.bFire; FireYawDeg = In.FireYawDeg; FirePitchDeg = In.FirePitchDeg;
+	bSkillQ = In.bSkillQ; bSkillE = In.bSkillE; bSkillF = In.bSkillF; bSkillAlt = In.bSkillAlt;
 }
 
 void UXGearCCMovement::CaptureState(FCCMoveState& Out) const
@@ -631,6 +634,9 @@ namespace
 		B.bFallTipping = (S.Flags & 16) != 0;
 		B.bWedgeSlide = (S.Flags & 32) != 0;
 		B.bFrozen = (S.Flags & 64) != 0;
+		B.bStun = (S.Flags & 128) != 0;
+		B.bNoBoost = (S.Flags2 & 1) != 0;
+		B.SpeedK = float(S.SpeedPct) / 100.f;
 	}
 }
 
@@ -810,8 +816,11 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	NetErrMaxCm = FMath::Max(NetErrMaxCm, PosErr);
 	NetErrWinMaxCm = FMath::Max(NetErrWinMaxCm, PosErr);
 	// 🔴 監査 B-2: 位置と向きが合っていても、運動に効く旗（動けない 64・降下中 4）が控えと違えば、正解を土台に踏み直す（置き直しを伴わない切り替え = 出撃・終了）
-	const uint8 MineFlags = (Mine.bFrozen ? 64 : 0) | (Mine.bDropping ? 4 : 0);
-	if (PosErr <= 5.f && YawErr <= 0.5f && MineFlags == (S.Flags & (64 | 4)))   // 番号のときの状態を比べるだけ（サーバーが当て推量で踏んだ刻みも、入力が同じなら合う）
+	const uint8 MineFlags = (Mine.bFrozen ? 64 : 0) | (Mine.bDropping ? 4 : 0) | (Mine.bStun ? 128 : 0);
+	const bool bSkillSame = (FMath::RoundToInt(Mine.SpeedK * 100.f) == int32(S.SpeedPct)) && (Mine.bNoBoost == ((S.Flags2 & 1) != 0));   // 🔴 段 4: 速さの倍率・ブースト不可も控えと比べる
+	const bool bSwitch = !bSkillSame || MineFlags != (S.Flags & (64 | 4 | 128));   // サーバーが決めた切り替え（動けない・降下・麻痺・速さの倍率・ブースト不可）
+	const bool bSwitchSeen = bTestNoSkillCmp ? ((MineFlags & (64 | 4)) != (S.Flags & (64 | 4))) : bSwitch;   // 陰性対照: スキルの欄の照合を外す
+	if (PosErr <= 5.f && YawErr <= 0.5f && !bSwitchSeen)   // 番号のときの状態を比べるだけ（サーバーが当て推量で踏んだ刻みも、入力が同じなら合う）
 	{
 		if (Idx > 0) { History.RemoveAt(0, Idx); }   // 照合した番号は先頭に残す（同じ番号でくり返しが進んだ姿が来たときに比べる）
 		return false;
@@ -848,6 +857,8 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	NetCorrSumCm += OutShiftCm;
 	NetCorrMaxCm = FMath::Max(NetCorrMaxCm, OutShiftCm);
 	NetCorrWinMaxCm = FMath::Max(NetCorrWinMaxCm, OutShiftCm);
+	if (bSwitch) { ++NetCorrSwitch; NetCorrSwitchMaxCm = FMath::Max(NetCorrSwitchMaxCm, OutShiftCm); }
+	else { NetCorrOtherMaxCm = FMath::Max(NetCorrOtherMaxCm, OutShiftCm); }
 	if (OutShiftCm > 30.f) { ++NetCorrBig; }
 	NetReplayed += Rest.Num();
 	return true;
@@ -860,7 +871,19 @@ void UXGearCCMovement::StepOnce(float Dt)
 	const FCCInput FrozenKeep = MakeInput();
 	const bool bFrozenStep = bFrozen;
 	if (bFrozenStep) { Throttle = 0.f; Steer = 0.f; bBrake = true; bBoost = false; bAimSteer = false; }
-	ON_SCOPE_EXIT { if (bFrozenStep) { ApplyInput(FrozenKeep); } };
+	// 🔴 段 4: スキルが運動に効かせる物（状態の欄）= この刻みの間だけ: 麻痺（舵・ブースト・照準へ舵が止まる）・ブースト不可・速さの倍率（最高速とブーストの最高速に掛ける）
+	const bool bSkillStep = bStun || bNoBoost;
+	if (bStun) { Steer = 0.f; bBoost = false; bAimSteer = false; }
+	if (bNoBoost) { bBoost = false; }
+	const float KeepVMax = VMaxMps, KeepBoostVMax = BoostVMaxMps;
+	if (!FMath::IsNearlyEqual(SpeedK, 1.f)) { VMaxMps *= SpeedK; BoostVMaxMps *= SpeedK; }
+	ON_SCOPE_EXIT { VMaxMps = KeepVMax; BoostVMaxMps = KeepBoostVMax; if (bFrozenStep || bSkillStep) { ApplyInput(FrozenKeep); } };
+	// 🔴 段 4: スキルの押した瞬間は刻みの中で留める（規則はフレームごと = サーバーは 1 フレームに 2 刻み以上使う。フレームで比べると短い押しが落ちる）
+	if (bSkillQ && !bPrevSkQ) { SkillEdge |= 1; }
+	if (bSkillE && !bPrevSkE) { SkillEdge |= 2; }
+	if (bSkillF && !bPrevSkF) { SkillEdge |= 4; }
+	if (bSkillAlt && !bPrevSkAlt) { SkillEdge |= 8; }
+	bPrevSkQ = bSkillQ; bPrevSkE = bSkillE; bPrevSkF = bSkillF; bPrevSkAlt = bSkillAlt;
 	const FRotator Rot = UpdatedComponent->GetComponentRotation();
 	const FVector Fwd = FRotator(0.f, Rot.Yaw, 0.f).Vector();
 	const FVector Right(-Fwd.Y, Fwd.X, 0.f);

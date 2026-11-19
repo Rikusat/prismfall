@@ -11,6 +11,8 @@
 #include "XGearCCBoardView.h"      // 予測を始める前に、盤面の見えの最初の適用を待つ
 #include "XGearCCCombatView.h"     // 🔴 段 3: 見せ弾
 #include "XGearCCSimStat.h"
+#include "XGearCCGameState.h"
+#include "Engine/NetDriver.h"
 #include "Net/UnrealNetwork.h"
 #include "XGearCCTuning.h"
 #include "XGearLook.h"          // 世界の見え（質感の版）= 全モード共通（docs/78 §3.0 の ①）
@@ -1261,6 +1263,10 @@ void AXGearCCPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AXGearCCPawn, ConfigSerial);
 	DOREPLIFETIME(AXGearCCPawn, NetPose);
 	DOREPLIFETIME(AXGearCCPawn, HP);
+	DOREPLIFETIME(AXGearCCPawn, StatusBits);
+	DOREPLIFETIME(AXGearCCPawn, BeamAlly);
+	DOREPLIFETIME(AXGearCCPawn, BeamFoe);
+	DOREPLIFETIME_CONDITION(AXGearCCPawn, NetSkill, COND_OwnerOnly);   // 🔴 持ち主だけ（N-10）
 	DOREPLIFETIME(AXGearCCPawn, MaxHP);
 	DOREPLIFETIME(AXGearCCPawn, bDead);
 	DOREPLIFETIME_CONDITION(AXGearCCPawn, NetOwn, COND_OwnerOnly);   // 🔴 持ち主だけ（N-10）
@@ -1277,6 +1283,8 @@ namespace
 		N.Bits = (In.bBrake ? 1 : 0) | (In.bBoost ? 2 : 0) | (In.bHeadingLock ? 4 : 0) | (In.bAimSteer ? 8 : 0) | (In.bFire ? 16 : 0);
 		N.FireYaw = uint16(FMath::RoundToInt(FRotator::ClampAxis(In.FireYawDeg) / 360.f * 65536.f) & 0xFFFF);
 		N.FirePitch = int16(FMath::Clamp(FMath::RoundToInt(In.FirePitchDeg * 100.f), -9000, 9000));
+		N.Bits |= (In.bSkillQ ? 32 : 0) | (In.bSkillE ? 64 : 0) | (In.bSkillF ? 128 : 0);
+		N.Bits2 = (In.bSkillAlt ? 1 : 0);
 		N.AimYaw = uint16(FMath::RoundToInt(FRotator::ClampAxis(In.AimWorldYawDeg) / 360.f * 65536.f) & 0xFFFF);
 		N.AimFull = uint8(FMath::Clamp(FMath::RoundToInt(In.AimSteerFullDeg * 2.f), 0, 255));
 		return N;
@@ -1294,6 +1302,10 @@ namespace
 		In.bFire = (N.Bits & 16) != 0;
 		In.FireYawDeg = float(N.FireYaw) * (360.f / 65536.f);
 		In.FirePitchDeg = float(FMath::Clamp(int32(N.FirePitch), -9000, 9000)) / 100.f;
+		In.bSkillQ = (N.Bits & 32) != 0;
+		In.bSkillE = (N.Bits & 64) != 0;
+		In.bSkillF = (N.Bits & 128) != 0;
+		In.bSkillAlt = (N.Bits2 & 1) != 0;
 		In.AimWorldYawDeg = float(N.AimYaw) * (360.f / 65536.f);
 		In.AimSteerFullDeg = float(N.AimFull) * 0.5f;
 		return In;
@@ -1354,6 +1366,8 @@ void AXGearCCPawn::OnRep_NetOwn()
 	NetState.Seq = NetOwn.Seq; NetState.Rep = NetOwn.Rep; NetState.YawRate = NetOwn.YawRate; NetState.EnvMps = NetOwn.EnvMps;
 	NetState.BoostMeter = NetOwn.BoostMeter; NetState.BoostIdleT = NetOwn.BoostIdleT; NetState.FallVz = NetOwn.FallVz; NetState.DropT = NetOwn.DropT;
 	NetState.Flags = NetOwn.Flags;
+	NetState.Flags2 = NetOwn.Flags2;
+	NetState.SpeedPct = NetOwn.SpeedPct;
 	if (Move && bNetReady && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn)
 	{
 		if (NetState.Serial != SeenPlaceSerial)
@@ -1459,6 +1473,20 @@ void AXGearCCPawn::TickFireInput()
 	const FVector From = Hull->GetComponentLocation() + FVector(0.f, 0.f, 30.f);
 	const FRotator R = (Target - From).GetSafeNormal().Rotation();
 	Move->bFire = bWant && !bDead;
+	// 🔴 段 4: スキルの入力（Q・E・F・右クリック）。押している間 = 真（立ち上がりはサーバーが入力の列で見る）
+	Move->bSkillQ = PC->IsInputKeyDown(EKeys::Q);
+	Move->bSkillE = PC->IsInputKeyDown(EKeys::E);
+	Move->bSkillF = PC->IsInputKeyDown(EKeys::F);
+	Move->bSkillAlt = PC->IsInputKeyDown(EKeys::RightMouseButton);
+	if (XGearCCSimStat::NetAutoSkill())
+	{
+		// 試し（段 4）: 試合の時計の 12 秒の周期で押す（サーバーの台本 5 の 減速 3〜6・麻痺 8〜9.5 と重ならない所）
+		const AXGearCCGameState* GSa = AXGearCCGameState::Get(GetWorld());
+		const float Ct = (GSa && GSa->MatchStartTime >= 0.f) ? FMath::Fmod(GSa->Elapsed(), 12.f) : -1.f;
+		Move->bSkillQ = (Ct >= 0.5f && Ct < 2.5f);
+		Move->bSkillF = (Ct >= 10.f && Ct < 10.3f);
+		Move->bSkillE = (Ct >= 11.f && Ct < 11.8f);
+	}
 	Move->FireYawDeg = R.Yaw;
 	Move->FirePitchDeg = R.Pitch;
 }
@@ -1579,7 +1607,9 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.BoostIdleT = Move->BoostIdleT;
 		NetState.FallVz = Move->FallVzPublic();
 		NetState.DropT = Move->DropT;
-		NetState.Flags = (Move->bBoosting ? 1 : 0) | (Move->bBoostLock ? 2 : 0) | (Move->bDropping ? 4 : 0) | (Move->bFallSupported ? 8 : 0) | (Move->bFallTipping ? 16 : 0) | (Move->bWedgeSlide ? 32 : 0) | (Move->bFrozen ? 64 : 0);
+		NetState.Flags = (Move->bBoosting ? 1 : 0) | (Move->bBoostLock ? 2 : 0) | (Move->bDropping ? 4 : 0) | (Move->bFallSupported ? 8 : 0) | (Move->bFallTipping ? 16 : 0) | (Move->bWedgeSlide ? 32 : 0) | (Move->bFrozen ? 64 : 0) | (Move->bStun ? 128 : 0);
+		NetState.Flags2 = (Move->bNoBoost ? 1 : 0);
+		NetState.SpeedPct = uint8(FMath::Clamp(FMath::RoundToInt(Move->SpeedK * 100.f), 0, 255));
 		NetState.Serial = Move->PlaceSerial;
 		// 配る形へ写す: 全員 = 姿と見えの旗だけ / 持ち主だけ = 番号と照合の欄。🔴 1/30 秒ごと（エンジンの上限に任せると乱数が足されて 20〜24 /s になった = 監査 D-1）
 		NetPoseWait += Dt;
@@ -1590,6 +1620,8 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetOwn.Seq = NetState.Seq; NetOwn.Rep = NetState.Rep; NetOwn.YawRate = NetState.YawRate; NetOwn.EnvMps = NetState.EnvMps;
 		NetOwn.BoostMeter = NetState.BoostMeter; NetOwn.BoostIdleT = NetState.BoostIdleT; NetOwn.FallVz = NetState.FallVz; NetOwn.DropT = NetState.DropT;
 		NetOwn.Flags = NetState.Flags;
+		NetOwn.Flags2 = NetState.Flags2;
+		NetOwn.SpeedPct = NetState.SpeedPct;
 		}
 	}
 	// ---- クライアントの他機（と、予測を始める前の自機）: 届いた姿を 100 ms 遅らせて置く ----
@@ -1649,7 +1681,7 @@ void AXGearCCPawn::TickNet(float Dt)
 			if (bDead || Move->bFrozen || MaxHP <= 0.f) { LocalFireCredit = 0.f; }
 			else
 			{
-				const bool bCanFire = Move->bFire && !InOwnBaseZone();   // サーバーの規則と同じ確かめ・同じ数え方（余りを持ち越す）
+				const bool bCanFire = Move->bFire && !Move->bStun && !InOwnBaseZone();   // サーバーの規則と同じ確かめ・同じ数え方（余りを持ち越す）
 				LocalFireCredit = bCanFire ? (LocalFireCredit + Dt) : FMath::Min(LocalFireCredit + Dt, Wp.Interval);
 				for (int32 Guard = 0; bCanFire && LocalFireCredit >= Wp.Interval && Guard < 4; ++Guard)
 				{
@@ -1681,6 +1713,21 @@ void AXGearCCPawn::TickNet(float Dt)
 	}
 	// ---- 計器（5 秒ごと・累計）----
 	NetLogT += Dt;
+	Move->bTestNoSkillCmp = XGearCCSimStat::NoSkillCmp();
+	if (Want == EM::ClientOwn && XGearCCSimStat::SkillProbe())
+	{
+		SkillProbeT += Dt;
+		if (SkillProbeT >= 0.25f)
+		{
+			SkillProbeT = 0.f;
+			const AXGearCCGameState* GSp = AXGearCCGameState::Get(GetWorld());
+			const UNetDriver* ND = GetWorld()->GetNetDriver();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILLV] t=%.2f 速さ %.2f ヨー %.2f ｜ 状態 %d・倍率 %.2f・麻痺 %d ｜ EN %d・奥の手 %d・区画 %d ｜ 戻し %lld（切り替え %lld・最大 %.1f cm ｜ ほか 最大 %.1f cm）・跳んだ %lld ｜ 押し Q%d E%d F%d ｜ 上り %d B/s・下り %d B/s"),
+			       GSp ? GSp->Elapsed() : 0.f, Move->FwdSpeedMps, float(GetActorRotation().Yaw), int32(StatusBits), Move->SpeedK, Move->bStun ? 1 : 0, int32(NetSkill.EN), int32(NetSkill.Ult), GSp ? GSp->Fields.Num() : 0,
+			       Move->NetCorr, Move->NetCorrSwitch, Move->NetCorrSwitchMaxCm, Move->NetCorrOtherMaxCm, int64(NetHardSnaps), Move->bSkillQ ? 1 : 0, Move->bSkillE ? 1 : 0, Move->bSkillF ? 1 : 0,
+			       ND ? int32(ND->OutBytesPerSecond) : -1, ND ? int32(ND->InBytesPerSecond) : -1);
+		}
+	}
 	if (NetLogT >= 5.f)
 	{
 		NetLogT = 0.f;

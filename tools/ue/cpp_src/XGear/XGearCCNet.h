@@ -19,6 +19,31 @@ struct FXGearCCNetInput
 	UPROPERTY() uint8 AimFull = 0;    // 舵いっぱいになる角 × 2（0.5° 刻み）
 	UPROPERTY() uint16 FireYaw = 0;   // 撃つ向き（世界のヨー）0〜65535 = 0〜360°
 	UPROPERTY() int16 FirePitch = 0;  // 撃つ向きのピッチ × 100（0.01° 刻み・±90°）
+	UPROPERTY() uint8 Bits2 = 0;      // 🔴 段 4: 1 右クリック（Bits の 32 = Q・64 = E・128 = F）
+};
+
+// 🔴 段 4: 持ち主だけに配るスキルの計器（docs/86 §6 = 敵の EN・奥の手は配らない）
+USTRUCT()
+struct FXGearCCNetSkill
+{
+	GENERATED_BODY()
+	UPROPERTY() uint8 EN = 100;       // 0〜100
+	UPROPERTY() uint8 Ult = 0;        // 奥の手のたまり 0〜100
+	UPROPERTY() uint8 Charges = 0;    // 回数のあるスキルの残り（壁）
+	UPROPERTY() float ReadyQ = 0.f;   // 再使用が明けるサーバーの時刻
+	UPROPERTY() float ReadyE = 0.f;
+};
+
+// 🔴 段 4: 区画（床に出る範囲の技 = 全員に見える）。試合の状態（GameState）が配る
+USTRUCT()
+struct FXGearCCField
+{
+	GENERATED_BODY()
+	UPROPERTY() FVector_NetQuantize Pos = FVector::ZeroVector;
+	UPROPERTY() float R = 0.f;        // 半径 m
+	UPROPERTY() float EndTime = 0.f;  // 終わるサーバーの時刻
+	UPROPERTY() uint8 Kind = 0;       // 1 回復（リカバリーフィールド）
+	UPROPERTY() int8 Team = 0;
 };
 
 // 全員に配る姿（他機の補間に要る物だけ）
@@ -47,6 +72,8 @@ struct FXGearCCNetOwn
 	UPROPERTY() float FallVz = 0.f;
 	UPROPERTY() float DropT = 0.f;
 	UPROPERTY() uint8 Flags = 0;      // 1 点火中 / 2 ブーストの鍵 / 4 降下中 / 8 支えられている / 16 縁から滑っている / 32 挟まりの滑らせ
+	UPROPERTY() uint8 Flags2 = 0;     // 🔴 段 4: 1 ブースト不可（Flags の 64 = 動けない・128 = 麻痺）
+	UPROPERTY() uint8 SpeedPct = 100; // 🔴 段 4: 速さの倍率 %（減速・バフ・0.01 刻み = 運動の状態の SpeedK）
 };
 
 // 上の 2 つを合わせた形（運動の口 Reconcile・SnapToNet が受ける。これ自体は配らない）
@@ -66,5 +93,7 @@ struct FXGearCCNetState
 	UPROPERTY() float FallVz = 0.f;
 	UPROPERTY() float DropT = 0.f;
 	UPROPERTY() uint8 Flags = 0;      // 1 点火中 / 2 ブーストの鍵 / 4 降下中 / 8 支えられている / 16 縁から滑っている / 32 挟まりの滑らせ
+	UPROPERTY() uint8 Flags2 = 0;     // 🔴 段 4: 1 ブースト不可（Flags の 64 = 動けない・128 = 麻痺）
+	UPROPERTY() uint8 SpeedPct = 100; // 🔴 段 4: 速さの倍率 %（減速・バフ・0.01 刻み = 運動の状態の SpeedK）
 	UPROPERTY() uint8 Serial = 0;     // 置き直し（PlaceAt・復帰）のたびに進む = クライアントは控えを捨てて正解へ跳ぶ
 };

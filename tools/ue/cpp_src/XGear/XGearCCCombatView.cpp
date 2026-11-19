@@ -1,5 +1,6 @@
 #include "XGearCCCombatView.h"
 #include "XGearCCCfg.h"
+#include "XGearCCGameState.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
 #include "ProceduralMeshComponent.h"
@@ -127,8 +128,14 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		Flashes[i].T += DeltaSeconds;
 		if (Flashes[i].T >= 0.12f) { Flashes.RemoveAtSwap(i); }
 	}
+	// 🔴 段 4: 帯（ビーム）と区画が在る間は描く
+	bool bSkillGeom = false;
+	const AXGearCCGameState* GSv = AXGearCCGameState::Get(W);
+	if (GSv && GSv->Fields.Num() > 0) { bSkillGeom = true; }
+	for (AActor* E : TeamActors[0]) { const AXGearCCPawn* P = Cast<AXGearCCPawn>(E); if (P && (P->BeamAlly || P->BeamFoe)) { bSkillGeom = true; } }
+	for (AActor* E : TeamActors[1]) { const AXGearCCPawn* P = Cast<AXGearCCPawn>(E); if (P && (P->BeamAlly || P->BeamFoe)) { bSkillGeom = true; } }
 	// ---- 描く（1 枚の手続きメッシュ）----
-	if (Tracers.Num() == 0 && Flashes.Num() == 0)
+	if (Tracers.Num() == 0 && Flashes.Num() == 0 && !bSkillGeom)
 	{
 		if (bHadGeom) { Mesh->ClearAllMeshSections(); bHadGeom = false; }
 		return;
@@ -171,6 +178,59 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		const float R = F.R * (0.4f + 0.6f * (1.f - K));
 		Quad(F.Pos - Up * R, F.Pos + Up * R, Right * (R * 0.18f), C, C);   // 十字の火花（球を描かない）
 		Quad(F.Pos - Right * R, F.Pos + Right * R, Up * (R * 0.18f), C, C);
+	}
+	// 🔴 段 4: 帯。リペア = 緑の弧（出し手と相手の間を上へふくらむ弧でつなぐ = docs/88 S6）/ スタン = 琥珀の直線
+	if (bSkillGeom)
+	{
+		const float Tm = W->GetTimeSeconds();
+		for (int32 Tmi = 0; Tmi < 2; ++Tmi)
+		{
+			for (AActor* E : TeamActors[Tmi])
+			{
+				const AXGearCCPawn* P = Cast<AXGearCCPawn>(E);
+				if (!P || P->bDead) { continue; }
+				if (const AXGearCCPawn* A = P->BeamAlly)
+				{
+					const FVector P0 = P->GetActorLocation() + FVector(0.f, 0.f, 60.f), P2 = A->GetActorLocation() + FVector(0.f, 0.f, 60.f);
+					const FVector P1 = (P0 + P2) * 0.5f + FVector(0.f, 0.f, 0.18f * float(FVector::Dist(P0, P2)));
+					const FLinearColor G = FLinearColor(0.15f, 1.f, 0.35f, 1.f) * (9.f + 3.f * FMath::Sin(Tm * 9.f));
+					FVector Prev = P0;
+					for (int32 k = 1; k <= 12; ++k)
+					{
+						const float U = float(k) / 12.f;
+						const FVector Cur = FMath::Lerp(FMath::Lerp(P0, P1, U), FMath::Lerp(P1, P2, U), U);
+						const FVector Side = FVector::CrossProduct((Cur - Prev).GetSafeNormal(), (CamP - Cur).GetSafeNormal()).GetSafeNormal() * 14.f;
+						Quad(Prev, Cur, Side, G, G);
+						Prev = Cur;
+					}
+				}
+				if (const AXGearCCPawn* F = P->BeamFoe)
+				{
+					const FVector P0 = P->GetActorLocation() + FVector(0.f, 0.f, 60.f), P2 = F->GetActorLocation() + FVector(0.f, 0.f, 60.f);
+					const bool bStunned = (F->StatusBits & 1) != 0;
+					const FLinearColor Am = FLinearColor(1.f, 0.72f, 0.25f, 1.f) * (bStunned ? 16.f : 8.f);
+					const FVector Side = FVector::CrossProduct((P2 - P0).GetSafeNormal(), (CamP - P2).GetSafeNormal()).GetSafeNormal() * (bStunned ? 12.f : 7.f);
+					Quad(P0, P2, Side, Am, Am);
+				}
+			}
+		}
+		// 区画 = 床の輪（回復 = 緑）。面を塗らない = 線だけ（軽さ）
+		if (GSv)
+		{
+			for (const FXGearCCField& Fd : GSv->Fields)
+			{
+				const FLinearColor C = FLinearColor(0.15f, 1.f, 0.35f, 1.f) * 5.f;
+				const FVector Ct = FVector(Fd.Pos) - FVector(0.f, 0.f, 80.f);
+				FVector Prev = Ct + FVector(Fd.R * 100.f, 0.f, 0.f);
+				for (int32 k = 1; k <= 48; ++k)
+				{
+					const float A = 6.2831853f * float(k) / 48.f;
+					const FVector Cur = Ct + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * (Fd.R * 100.f);
+					Quad(Prev, Cur, FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * 18.f, C, C);
+					Prev = Cur;
+				}
+			}
+		}
 	}
 	Mesh->CreateMeshSection_LinearColor(0, V, Tri, Nrm, UV, Col, Tan, false);
 	if (Mid) { Mesh->SetMaterial(0, Mid); }

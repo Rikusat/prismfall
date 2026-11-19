@@ -14,6 +14,9 @@ namespace XGearCCSimStat
 	bool StateTestNeg();                 // xgear.CCStateTest が負 = 陰性対照（2 回目の前に欄を 1 つ狂わせる = 不一致が出るはず）
 	int32 ScriptMode();                  // xgear.CCScript（0 = 切 / 1 = 刻みの番号で決まる入力 / 2 = 舵が刻みごとに変わる）
 	bool SmoothOn();                     // xgear.CCSmooth（1 = 自機の見えの位置のなめらかさを [CC-SMOOTH] に出す）
+	bool NetAutoSkill();                 // xgear.CCNetAutoSkill（1 = 手元の自機が 12 秒の周期で Q・F・E を押す = 段 4 の入力の道の証人）
+	bool SkillProbe();                   // xgear.CCSkillProbe（1 = 手元の自機が 4 Hz で [CC-SKILLV] の行を出す）
+	bool NoSkillCmp();                   // xgear.CCNetNoSkillCmp（1 = 陰性対照: スキルの欄の照合を外す）
 	bool NetAutoFire();                  // xgear.CCNetAutoFire（1 = 自機がいちばん近い敵を自動で狙って撃つ = T3）
 	int32 NetAutoLoop();                 // xgear.CCNetAuto（0 = 切 / N = 周回の道 N 本目を追う自動操縦。T2 = 走っている機体の予測を測る）
 	struct FStepScope                    // 1 刻みを挟む（CostOn のときだけ時刻を読む）

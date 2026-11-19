@@ -64,6 +64,16 @@ private:
 	void SplashAt(const FVector& At, const FProj& Pr, AXGearCCPawn* Direct);
 	void AdoptLateJoiners();
 	void TickBases(float Dt);
+	// ---- スキル（XGearCCSkills.cpp）----
+	void TickSkills(float Dt);
+	AXGearCCPawn* PickByAim(AXGearCCPawn* P, bool bAlly, float ConeDeg, float RangeM, bool bFallbackLowHp) const;
+	float Heal(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From);
+	void TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
+	// 🔴 敵対の効果の口（ダメージ・減速・麻痺・封印・押し出し…の全部が通る）: 誤射なし・自分の物で自分は傷つかない・拠点の安全地帯（中へ効かない・中から効かせない）
+	bool CanHarm(const AXGearCCPawn* From, const AXGearCCPawn* Target) const;
+	int32 RuleTestMode() const;
+	int32 SkillTestPh = 0;
+	TArray<TWeakObjectPtr<AXGearCCPawn>> FieldOwners;   // GS->Fields と同じ並び（回復の奥の手のたまりの持ち主）
 	FVector2D BaseXY[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
 	bool bBase[2] = { false, false };
 	bool InBase(int32 Team, const FVector2D& MapXY) const { return Team >= 0 && Team < 2 && bBase[Team] && FVector2D::Distance(MapXY, BaseXY[Team]) <= 26.f; }

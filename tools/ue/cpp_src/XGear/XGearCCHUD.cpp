@@ -70,6 +70,17 @@ void AXGearCCHUD::DrawHUD()
 			Mid(0.055f, CoreS, GSm->bCoreContested ? FLinearColor(1.f, 0.85f, 0.3f) : FLinearColor(0.85f, 0.9f, 1.f));
 			Mid(0.92f, Me->bDead ? FString(TEXT("撃破された — 復帰を待っている")) : FString::Printf(TEXT("HP %d / %d"), FMath::CeilToInt(Me->HP), FMath::RoundToInt(Me->MaxHP)),
 			    Me->bDead ? FLinearColor(1.f, 0.4f, 0.35f) : FLinearColor::White);
+			// 🔴 段 4: 持ち主の計器（EN・奥の手）と自分の状態。形は段 6 で作り直す
+			if (!Me->bDead)
+			{
+				Mid(0.955f, FString::Printf(TEXT("EN %d   奥の手 %d%%%s"), int32(Me->NetSkill.EN), int32(Me->NetSkill.Ult), Me->NetSkill.Ult >= 100 ? TEXT("（F）") : TEXT("")),
+				    Me->NetSkill.Ult >= 100 ? FLinearColor(1.f, 0.9f, 0.4f) : FLinearColor(0.8f, 0.9f, 1.f));
+				if (Me->StatusBits != 0)
+				{
+					Mid(0.60f, FString::Printf(TEXT("%s%s%s"), (Me->StatusBits & 1) ? TEXT("麻痺 ") : TEXT(""), (Me->StatusBits & 2) ? TEXT("減速 ") : TEXT(""), (Me->StatusBits & 4) ? TEXT("封印") : TEXT("")),
+					    FLinearColor(1.f, 0.72f, 0.25f));
+				}
+			}
 			// 🔴 仮のチームの印（docs/89 §6）: 機体の頭上に菱形（相対色）+ HP の棒。敵は見通しが在るときだけ（壁越しに位置を漏らさない）
 			{
 				FVector CamP = FVector::ZeroVector;

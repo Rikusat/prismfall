@@ -1,0 +1,281 @@
+// XGearCCSkills — スキル（完成フェーズ 段 4・docs/89 §4）。UXGearCCRules のスキルの部分 = 🔴 サーバーだけ。
+//   発動 = 入力のビット（番号つきの入力の列に乗って届く）。可否の確かめ（EN・奥の手・封印・麻痺・撃破・射程・見通し）は全部ここ。
+//   効果 = HP は規則の口（ApplyDamage / 回復）・運動に効く物は運動の状態の欄（SpeedK・bStun・bNoBoost）・見えに要る物は機体の複製の欄（StatusBits・BeamAlly・BeamFoe）と
+//   試合の状態の区画（AXGearCCGameState::Fields）。持ち主だけの計器（EN・奥の手）は NetSkill。
+//   波 1 = サポート（Q リペアビーム ★・E スタンビーム ★・F リカバリーフィールド・特性 自己修復）+ EN と奥の手のたまり。
+#include "XGearCCRules.h"
+#include "XGearCCGameState.h"
+#include "XGearCCMovement.h"
+#include "XGearCCPawn.h"
+#include "XGearCCTuning.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+
+using namespace XGearCC;
+
+namespace
+{
+	FVector AimDirOf(const AXGearCCPawn* P)
+	{
+		return FRotator(P->Move->FirePitchDeg, P->Move->FireYawDeg, 0.f).Vector();
+	}
+	FVector EyeOf(const AXGearCCPawn* P)
+	{
+		return P->GetActorLocation() + FVector(0.f, 0.f, 60.f);
+	}
+	bool HasLos(const UWorld* W, const AXGearCCPawn* A, const AXGearCCPawn* B)
+	{
+		FCollisionObjectQueryParams Obj;
+		Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+		FHitResult H;
+		return !W->LineTraceSingleByObjectType(H, EyeOf(A), EyeOf(B), Obj, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCSkillLos), false));
+	}
+	float AngleDeg(const FVector& Dir, const FVector& To)
+	{
+		return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Dir.GetSafeNormal(), To.GetSafeNormal()), -1.f, 1.f)));
+	}
+}
+
+AXGearCCPawn* UXGearCCRules::PickByAim(AXGearCCPawn* P, bool bAlly, float ConeDeg, float RangeM, bool bFallbackLowHp) const
+{
+	UWorld* W = GetWorld();
+	const FVector Dir = AimDirOf(P), Eye = EyeOf(P);
+	AXGearCCPawn* Best = nullptr;
+	float BestAng = ConeDeg;
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		AXGearCCPawn* T = *It;
+		if (T == P || T->bDead || (T->Team == P->Team) != bAlly) { continue; }
+		if (!bAlly && !CanHarm(P, T)) { continue; }   // 🔴 敵対の効果の口（拠点の安全地帯）
+		const FVector To = EyeOf(T) - Eye;
+		if (To.Size() > RangeM * 100.f || !HasLos(W, P, T)) { continue; }
+		const float A = AngleDeg(Dir, To);
+		if (A <= BestAng) { BestAng = A; Best = T; }
+	}
+	if (!Best && bFallbackLowHp)
+	{
+		// 照準の近くに居なければ、いちばん HP の割合が低い味方（射程・見通し）
+		float BestK = 1.01f, BestD = 0.f;   // 満タンどうしなら近い方
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+		{
+			AXGearCCPawn* T = *It;
+			if (T == P || T->bDead || T->Team != P->Team || T->MaxHP <= 0.f) { continue; }
+			if (FVector::Dist(EyeOf(T), Eye) > RangeM * 100.f || !HasLos(W, P, T)) { continue; }
+			const float K = T->HP / T->MaxHP;
+			const float D = float(FVector::Dist(EyeOf(T), Eye));
+			if (K < BestK - 0.001f || (K <= BestK + 0.001f && Best && D < BestD) || !Best) { BestK = K; BestD = D; Best = T; }
+		}
+	}
+	return Best;
+}
+
+float UXGearCCRules::Heal(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From)
+{
+	if (!Target || Target->bDead || Amount <= 0.f) { return 0.f; }
+	const float Done = FMath::Min(Amount, Target->MaxHP - Target->HP);
+	if (Done <= 0.f) { return 0.f; }
+	Target->HP += Done;
+	if (From) { From->Sk.UltAcc += Done / Skill::UltPerAmount; }   // 回復 40 ごとに奥の手 +1
+	return Done;
+}
+
+void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
+{
+	UWorld* W = GetWorld();
+	FXGearCCSkillState& K = P->Sk;
+	const float T = MatchT();
+	// ---- Q ★ リペアビーム: 押した瞬間に繋がる・押している間は照準を外しても繋がったまま ----
+	const bool bQDown = bCan && (Edge & 1) != 0 && K.EN > 0.f;   // 押した瞬間（刻みの中で留めた物 = 1 フレームに何刻み使っても落ちない）
+	const bool bQ = bCan && (P->Move->bSkillQ || bQDown) && K.EN > 0.f && (bQDown || K.BeamAlly.IsValid());
+	if (bQDown)
+	{
+		K.BeamAlly = PickByAim(P, true, Skill::RepairConeDeg, Skill::RepairRangeM, true);
+		K.BeamLosT = 0.f;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f リペアビーム %s → %s"), T, *P->GetName(), K.BeamAlly.IsValid() ? *K.BeamAlly->GetName() : TEXT("（繋ぐ相手が居ない）"));
+	}
+	if (bQ && K.BeamAlly.IsValid())
+	{
+		AXGearCCPawn* A = K.BeamAlly.Get();
+		K.BeamLosT = HasLos(W, P, A) ? 0.f : (K.BeamLosT + Dt);
+		if (A->bDead || FVector::Dist(EyeOf(A), EyeOf(P)) > Skill::RepairBreakM * 100.f || K.BeamLosT >= Skill::RepairLosSec)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f リペアビームが外れた %s → %s（%s）"), T, *P->GetName(), *A->GetName(),
+			       A->bDead ? TEXT("相手が倒れた") : (K.BeamLosT >= Skill::RepairLosSec ? TEXT("見通しが切れた") : TEXT("離れた")));
+			K.BeamAlly = nullptr;
+		}
+		else
+		{
+			Heal(A, Skill::RepairHps * Dt, P);
+			A->Sk.bDmgBuffTick = true;     // 与ダメ +15%（繋がっている間）
+			A->Sk.bSpeedBuffTick = true;   // 速さ +10%
+			K.EN = FMath::Max(0.f, K.EN - Skill::BeamEnPerSec * Dt);
+			K.ENIdleT = 0.f;
+		}
+	}
+	else if (K.BeamAlly.IsValid())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f リペアビームを切った %s（%s）"), T, *P->GetName(), K.EN <= 0.f ? TEXT("EN 切れ") : TEXT("離した・使えない"));
+		K.BeamAlly = nullptr;
+	}
+	// ---- E ★ スタンビーム: 照準を合わせ続ける。0.8 秒当て続けると麻痺（最長 1.5 秒）→ その敵は 5 秒麻痺しない ----
+	const bool bEDown = bCan && (Edge & 2) != 0 && K.EN > 0.f;
+	const bool bE = bCan && (P->Move->bSkillE || bEDown) && K.EN > 0.f;
+	if (bE && !K.BeamFoe.IsValid())   // 押している間は、照準の近くに敵が来たら繋がる（docs/89）
+	{
+		K.BeamFoe = PickByAim(P, false, Skill::StunConeDeg, Skill::StunRangeM, false);
+		K.StunOffT = 0.f; K.StunHoldT = 0.f; K.StunActiveT = -1.f;
+		if (K.BeamFoe.IsValid() || bEDown)   // 行は、繋がったときと、押した瞬間に相手が居なかったときだけ
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f スタンビーム %s → %s"), T, *P->GetName(), K.BeamFoe.IsValid() ? *K.BeamFoe->GetName() : TEXT("（照準の先に敵が居ない）"));
+	}
+	bool bKeep = false;
+	if (bE && K.BeamFoe.IsValid())
+	{
+		AXGearCCPawn* F = K.BeamFoe.Get();
+		const FVector To = EyeOf(F) - EyeOf(P);
+		const bool bOn = CanHarm(P, F) && To.Size() <= Skill::StunRangeM * 100.f && AngleDeg(AimDirOf(P), To) <= Skill::StunConeDeg && HasLos(W, P, F);
+		K.StunOffT = bOn ? 0.f : (K.StunOffT + Dt);
+		if (F->bDead || K.StunOffT >= Skill::StunOffSec)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f スタンビームが外れた %s → %s（%s）"), T, *P->GetName(), *F->GetName(), F->bDead ? TEXT("相手が倒れた") : TEXT("照準が外れた"));
+		}
+		else
+		{
+			bKeep = true;
+			F->Sk.SlowKTick = FMath::Min(F->Sk.SlowKTick, Skill::StunSlowK);   // 30% 減速（繋がっている間）
+			K.EN = FMath::Max(0.f, K.EN - Skill::BeamEnPerSec * Dt);
+			K.ENIdleT = 0.f;
+			K.StunHoldT += Dt;
+			if (K.StunActiveT < 0.f && K.StunHoldT >= Skill::StunHoldSec && F->Sk.StunImmuneT <= 0.f)
+			{
+				K.StunActiveT = 0.f;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 麻痺が入った %s（%s が %.1f 秒 当て続けた）"), T, *F->GetName(), *P->GetName(), K.StunHoldT);
+			}
+			if (K.StunActiveT >= 0.f)
+			{
+				K.StunActiveT += Dt;
+				if (K.StunActiveT >= Skill::StunMaxSec)
+				{
+					K.StunActiveT = -1.f;
+					K.StunHoldT = 0.f;
+					F->Sk.StunImmuneT = Skill::StunImmuneSec;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 麻痺が切れた %s（最長 %.1f 秒）→ %.0f 秒 麻痺しない"), T, *F->GetName(), Skill::StunMaxSec, Skill::StunImmuneSec);
+				}
+				else { F->Sk.bStunTick = true; }
+			}
+		}
+	}
+	if (!bKeep && K.BeamFoe.IsValid())
+	{
+		AXGearCCPawn* F = K.BeamFoe.Get();
+		if (K.StunActiveT >= 0.f)   // 麻痺の途中でビームが切れた = 麻痺もそこで終わり、免疫が付く
+		{
+			F->Sk.StunImmuneT = Skill::StunImmuneSec;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 麻痺が切れた %s（ビームが切れた・%.2f 秒）→ %.0f 秒 麻痺しない"), T, *F->GetName(), K.StunActiveT, Skill::StunImmuneSec);
+		}
+		if (!bE) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f スタンビームを切った %s（%s）"), T, *P->GetName(), K.EN <= 0.f ? TEXT("EN 切れ") : TEXT("離した・使えない")); }
+		K.BeamFoe = nullptr;
+		K.StunActiveT = -1.f;
+		K.StunHoldT = 0.f;
+	}
+	// ---- F リカバリーフィールド（奥の手）: r 14 m・8 秒・中の味方 120 HP/s ----
+	if (bCan && (Edge & 4) != 0 && K.Ult >= 100.f)
+	{
+		K.Ult = 0.f;
+		FXGearCCField Fd;
+		Fd.Pos = P->GetActorLocation();
+		Fd.R = Skill::RecoverFieldRM;
+		Fd.EndTime = Now() + Skill::RecoverFieldSec;
+		Fd.Kind = 1;
+		Fd.Team = int8(P->Team);
+		GS->Fields.Add(Fd);
+		FieldOwners.Add(P);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f リカバリーフィールド %s（r %.0f m・%.0f 秒）"), T, *P->GetName(), Fd.R, Skill::RecoverFieldSec);
+	}
+	// ---- 特性 自己修復: 5 秒被弾が無ければ 25 HP/s ----
+	if (!P->bDead && Now() - K.LastHurtTime >= Skill::SelfRepairWaitSec) { Heal(P, Skill::SelfRepairHps * Dt, nullptr); }
+}
+
+void UXGearCCRules::TickSkills(float Dt)
+{
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	// ---- 1. この回りに集める効果を戻す・時間で切れる物を進める ----
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		FXGearCCSkillState& K = It->Sk;
+		K.bStunTick = false; K.bDmgBuffTick = false; K.bSpeedBuffTick = false;
+		K.SlowKTick = 1.f;
+		K.StunImmuneT = FMath::Max(0.f, K.StunImmuneT - Dt);
+		K.SilenceT = FMath::Max(0.f, K.SilenceT - Dt);
+	}
+	// ---- 試し（台本 5 = 受ける側）: 人の機体に 12 秒ごとの周期で 減速（3〜6 秒）と 麻痺（8〜9.5 秒）を掛ける・周期の頭で奥の手を満に ----
+	if (RuleTestMode() == 5 && InPlay())
+	{
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+		{
+			if (!It->IsPlayerControlled() || It->bDead) { continue; }
+			const float Ct = FMath::Fmod(GS->Elapsed(), 12.f);
+			const int32 Ph = (Ct >= 3.f && Ct < 6.f) ? 1 : ((Ct >= 8.f && Ct < 9.5f) ? 2 : 0);
+			if (Ph == 1) { It->Sk.SlowKTick = 0.70f; }
+			if (Ph == 2) { It->Sk.bStunTick = true; }
+			if (Ct < 0.5f) { It->Sk.Ult = 100.f; }
+			if (Ph != SkillTestPh)
+			{
+				SkillTestPh = Ph;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 5: %s → %s"), MatchT(), *It->GetName(), Ph == 1 ? TEXT("減速 ×0.70 を掛ける") : (Ph == 2 ? TEXT("麻痺を掛ける") : TEXT("何も掛けない")));
+			}
+			break;
+		}
+	}
+	// ---- 2. 機体ごとのスキル ----
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		if (!P->Move) { continue; }
+		FXGearCCSkillState& K = P->Sk;
+		const bool bCan = !P->bDead && !P->Move->bFrozen && !P->Move->bStun && K.SilenceT <= 0.f;
+		const float EN0 = K.EN;
+		const uint8 Edge = P->Move->SkillEdge;
+		P->Move->SkillEdge = 0;
+		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 2) { TickSupport(P, Dt, bCan, Edge); }
+		// EN: 1.5 秒使わないと 12 /s で戻る
+		if (K.EN >= EN0) { K.ENIdleT += Dt; if (K.ENIdleT >= Skill::EnRegenWaitSec) { K.EN = FMath::Min(100.f, K.EN + Skill::EnRegenPerSec * Dt); } }
+		// 奥の手: +1 /s・コアの内部に居る間 +1 /s・与ダメと回復 40 ごとに +1（UltAcc）
+		if (!P->bDead) { K.Ult = FMath::Min(100.f, K.Ult + Dt * (InCore(P) ? 2.f : 1.f) + K.UltAcc); }
+		K.UltAcc = 0.f;
+	}
+	// ---- 3. 区画（回復）----
+	for (int32 i = GS->Fields.Num() - 1; i >= 0; --i)
+	{
+		const FXGearCCField& Fd = GS->Fields[i];
+		if (Now() >= Fd.EndTime) { GS->Fields.RemoveAt(i); FieldOwners.RemoveAt(i); continue; }
+		if (Fd.Kind == 1)
+		{
+			for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+			{
+				AXGearCCPawn* T = *It;
+				if (T->bDead || T->Team != Fd.Team) { continue; }
+				const FVector D = T->GetActorLocation() - FVector(Fd.Pos);
+				if (D.Size2D() <= Fd.R * 100.f && FMath::Abs(D.Z) <= 600.f) { Heal(T, Skill::RecoverFieldHps * Dt, FieldOwners[i].Get()); }
+			}
+		}
+	}
+	// ---- 4. 集めた効果を、運動の状態（両側で同じ刻みを踏む）と、見えの欄と、持ち主の計器へ ----
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		if (!P->Move) { continue; }
+		FXGearCCSkillState& K = P->Sk;
+		const bool bWasStun = P->Move->bStun;
+		P->Move->bStun = K.bStunTick && !P->bDead;
+		P->Move->bNoBoost = false;
+		P->Move->SpeedK = float(FMath::RoundToInt(K.SlowKTick * (K.bSpeedBuffTick ? Skill::RepairSpeedK : 1.f) * 100.f)) / 100.f;   // 0.01 刻み（配る値と同じ）
+		K.bDmgBuff = K.bDmgBuffTick;
+		P->StatusBits = (P->Move->bStun ? 1 : 0) | (K.SlowKTick < 1.f ? 2 : 0) | (K.SilenceT > 0.f ? 4 : 0);
+		P->BeamAlly = K.BeamAlly.Get();
+		P->BeamFoe = K.BeamFoe.Get();
+		P->NetSkill.EN = uint8(FMath::RoundToInt(FMath::Clamp(K.EN, 0.f, 100.f)));
+		P->NetSkill.Ult = uint8(FMath::FloorToInt(FMath::Clamp(K.Ult, 0.f, 100.f)));
+		(void)bWasStun;
+	}
+}

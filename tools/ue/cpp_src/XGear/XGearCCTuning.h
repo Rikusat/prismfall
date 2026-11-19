@@ -50,6 +50,21 @@ namespace XGearCC
 	// 🔴 段 3（docs/89 §13.4-15）: 拠点の安全地帯の半径 m（拠点の site から。出撃点 5 つ = 中心から 12〜18.4 m を包む）。運動の刻みが読む = 両側で同じ定数
 	constexpr float BaseZoneRM = 26.f;
 	constexpr float BaseHealPerSec = 200.f;   // 自陣の拠点の区画での回復 HP/s（docs/89 §2）
+	// 🔴 完成フェーズ 段 4（docs/89 §4）: スキルの数。Ric が遊んでから直す（全部ここ）
+	namespace Skill
+	{
+		// 共通
+		constexpr float EnRegenWaitSec = 1.5f, EnRegenPerSec = 12.f;   // EN: 1.5 秒使わないと 12 /s で戻る
+		constexpr float UltPerAmount = 40.f;                           // 与ダメ・回復 40 ごとに奥の手 +1
+		// サポート
+		constexpr float BeamEnPerSec = 20.f;
+		constexpr float RepairConeDeg = 15.f, RepairRangeM = 32.f, RepairBreakM = 34.f, RepairLosSec = 0.5f;
+		constexpr float RepairHps = 90.f, RepairDamageK = 1.15f, RepairSpeedK = 1.10f;
+		constexpr float StunConeDeg = 12.f, StunRangeM = 28.f, StunOffSec = 0.3f, StunSlowK = 0.70f;
+		constexpr float StunHoldSec = 0.8f, StunMaxSec = 1.5f, StunImmuneSec = 5.f;
+		constexpr float RecoverFieldRM = 14.f, RecoverFieldSec = 8.f, RecoverFieldHps = 120.f;
+		constexpr float SelfRepairWaitSec = 5.f, SelfRepairHps = 25.f;
+	}
 	// 🔴 完成フェーズ 段 3（docs/89 §3）: 主射撃。A パルス砲 / D 重砲 / S ニードル / O 誘導ダート / J アーク散弾
 	struct FWeapon
 	{

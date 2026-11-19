@@ -37,6 +37,18 @@ static int32 GXGearCCNetAutoFire = 0;
 static FAutoConsoleVariableRef CVarXGearCCNetAutoFire(TEXT("xgear.CCNetAutoFire"), GXGearCCNetAutoFire,
 	TEXT("CC 網の試し（完成フェーズ 段 3・T3）: 1 = 手元の自機が、射程の内のいちばん近い敵を自動で狙って撃つ。既定 0"));
 bool XGearCCSimStat::NetAutoFire() { return GXGearCCNetAutoFire != 0; }
+static int32 GXGearCCNetAutoSkill = 0;
+static FAutoConsoleVariableRef CVarXGearCCNetAutoSkill(TEXT("xgear.CCNetAutoSkill"), GXGearCCNetAutoSkill,
+	TEXT("CC 網の試し（完成フェーズ 段 4）: 1 = 手元の自機が、試合の時計の 12 秒の周期で Q（0.5〜2.5 秒）・F（10.0〜10.3 秒）・E（11.0〜11.8 秒）を押す。既定 0"));
+bool XGearCCSimStat::NetAutoSkill() { return GXGearCCNetAutoSkill != 0; }
+static int32 GXGearCCSkillProbe = 0;
+static FAutoConsoleVariableRef CVarXGearCCSkillProbe(TEXT("xgear.CCSkillProbe"), GXGearCCSkillProbe,
+	TEXT("CC 網の試し（完成フェーズ 段 4）: 1 = 手元の自機が 4 Hz で [CC-SKILLV]（速さ・ヨー・状態・EN・奥の手・戻し・上り下りのバイト）を出す。既定 0"));
+bool XGearCCSimStat::SkillProbe() { return GXGearCCSkillProbe != 0; }
+static int32 GXGearCCNetNoSkillCmp = 0;
+static FAutoConsoleVariableRef CVarXGearCCNetNoSkillCmp(TEXT("xgear.CCNetNoSkillCmp"), GXGearCCNetNoSkillCmp,
+	TEXT("CC 網の試し（完成フェーズ 段 4・陰性対照）: 1 = 自機の照合で、スキルの欄（麻痺・速さの倍率・ブースト不可）を比べない。既定 0"));
+bool XGearCCSimStat::NoSkillCmp() { return GXGearCCNetNoSkillCmp != 0; }
 static int32 GXGearCCSmooth = 0;
 static FAutoConsoleVariableRef CVarXGearCCSmooth(TEXT("xgear.CCSmooth"), GXGearCCSmooth,
 	TEXT("CC 計器（完成フェーズ 段 2）: 1 = 自機の見えの位置が 1 フレームに動いた距離と「運動の速さ × フレームの時間」の差を 5 秒ごとに [CC-SMOOTH]。既定 0"));

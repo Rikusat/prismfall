@@ -63,7 +63,7 @@ void UXGearCCRules::TickCombat(float Dt)
 		if (P->bDead || !P->Move || P->Move->bFrozen) { P->FireCredit = 0.f; continue; }
 		const FWeapon& Wp = Weapons[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)];
 		// 🔴 監査 D-1: 押している間は余りを持ち越す（前は撃つたびに 0 に切っていた = 間隔がサーバーの回りの倍数に切り上がり 8 /s が 7.45 /s）。離している間は 1 発ぶんまで溜める
-		const bool bCan = P->Move->bFire && !P->InOwnBaseZone();   // 拠点の区画の中からは撃てない（docs/89 §13.4-15・見せ弾と同じ関数）
+		const bool bCan = P->Move->bFire && !P->Move->bStun && !P->InOwnBaseZone();   // 拠点の区画の中からは撃てない（docs/89 §13.4-15・見せ弾と同じ関数）
 		P->FireCredit = bCan ? (P->FireCredit + Dt) : FMath::Min(P->FireCredit + Dt, Wp.Interval);
 		for (int32 Guard = 0; bCan && P->FireCredit >= Wp.Interval && Guard < 4; ++Guard)
 		{

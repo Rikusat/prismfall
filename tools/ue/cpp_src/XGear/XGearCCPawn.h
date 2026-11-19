@@ -12,6 +12,23 @@
 #include "XGearCCNet.h"            // 🔴 完成フェーズ 段 2: 網で配る構造体
 #include "XGearCCPawn.generated.h"
 
+// 🔴 完成フェーズ 段 4: スキルのサーバーの側の状態（機体ごと・配らない = 規則 XGearCCSkills.cpp だけが読み書きする）
+struct FXGearCCSkillState
+{
+	float EN = 100.f, ENIdleT = 0.f;          // 押し続ける技の資源
+	float Ult = 0.f, UltAcc = 0.f;            // 奥の手のたまり・この回りに足す分
+	bool bPrevQ = false, bPrevE = false, bPrevF = false, bPrevAlt = false;
+	TWeakObjectPtr<class AXGearCCPawn> BeamAlly, BeamFoe;
+	float BeamLosT = 0.f, StunOffT = 0.f, StunHoldT = 0.f, StunActiveT = -1.f;
+	// 受ける側
+	float StunImmuneT = 0.f, SilenceT = 0.f;
+	float LastHurtTime = -1000.f;             // 最後に被弾したサーバーの時刻
+	bool bDmgBuff = false;                    // 与ダメ +15%（リペアビームで繋がれている）
+	// この回りに集める効果（毎回り戻す）
+	bool bStunTick = false, bDmgBuffTick = false, bSpeedBuffTick = false;
+	float SlowKTick = 1.f;
+};
+
 class UBoxComponent;
 class UStaticMeshComponent;
 class UPointLightComponent;
@@ -48,6 +65,12 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_Dead) bool bDead = false;
 	UFUNCTION() void OnRep_Dead();
 	void SetDead(bool bIn);           // 姿を隠して当たりを切る / 戻す
+	// ---- 🔴 段 4: スキル ----
+	FXGearCCSkillState Sk;            // サーバーの側の状態（配らない）
+	UPROPERTY(Replicated) uint8 StatusBits = 0;                      // 全員（見え）: 1 麻痺 / 2 減速 / 4 封印
+	UPROPERTY(Replicated) TObjectPtr<AXGearCCPawn> BeamAlly;          // 全員（帯の見え）: リペアビームの相手
+	UPROPERTY(Replicated) TObjectPtr<AXGearCCPawn> BeamFoe;           // 全員（帯の見え）: スタンビームの相手
+	UPROPERTY(Replicated) FXGearCCNetSkill NetSkill;                 // 🔴 持ち主だけ: EN・奥の手・再使用
 	// ---- 🔴 段 3: 主射撃 ----
 	float FireCredit = 0.f;           // サーバーの規則が使う（撃つ間隔）
 	int32 ZonesTeam = -99;            // 運動へ相手の拠点の区画を入れたときのチーム（変わったら入れ直す）
@@ -60,6 +83,7 @@ public:
 	UFUNCTION(Client, Unreliable) void ClientHit(AXGearCCPawn* Target, float Damage, bool bKill);                                  // 当たった知らせ（撃った持ち主だけ）
 	float HitFlashT = 0.f, HitNumT = 0.f, HitNum = 0.f, KillFlashT = 0.f;   // HUD の当たりの印・数・撃破
 	int64 SrvHits = 0;                // サーバーから届いた当たりの数（T3）
+	float SkillProbeT = 0.f;          // 試しの行 [CC-SKILLV] の間隔
 	TMap<TWeakObjectPtr<AXGearCCPawn>, float> HitSeen;   // 自分が当てた敵 → 棒を出す残り秒（docs/89 §7.3 = 2 秒）
 	bool bNetReady = false;           // クライアントの自機: 設定と盤面の見えと最初の姿が届いた = 予測を始めた
 	void TickNet(float Dt);
