@@ -760,6 +760,12 @@ void UXGearCCMovement::AdoptNetFall(bool bMineDropping, const FXGearCCNetState& 
 
 void UXGearCCMovement::SnapToNet(const FXGearCCNetState& S)
 {
+	// 🔴 段 3: 跳ぶときも控えを捨てない = 番号が S.Seq より後の入力（サーバーがまだ使っていない物）を、正解の姿から踏み直す
+	//    （前は全部捨てた → 復帰のたびに、飛んでいる途中の入力ぶんサーバーだけが先へ進み、約 1 m 戻された = 形 A・台本 3）
+	if (!UpdatedComponent) { return; }
+	TArray<FCCSaved> Rest;
+	for (const FCCSaved& H : History) { if (H.Seq > S.Seq) { Rest.Add(H); } }
+	const FCCInput Keep = MakeInput();
 	FCCMoveState B;
 	CaptureState(B);
 	const bool bMineDropping = B.bDropping;
@@ -767,6 +773,24 @@ void UXGearCCMovement::SnapToNet(const FXGearCCNetState& S)
 	RestoreState(B);
 	AdoptNetFall(bMineDropping, S);
 	History.Reset();
+	FCCSaved Base;
+	Base.Seq = S.Seq;
+	CaptureState(Base.After);
+	History.Add(Base);
+	const float Dt = (FixedDt > 0.f) ? FixedDt : (1.f / XGearCC::SimHzDefault);
+	for (const FCCSaved& R : Rest)
+	{
+		ApplyInput(R.In);
+		PrevSimPos = UpdatedComponent->GetComponentLocation();
+		PrevSimYaw = UpdatedComponent->GetComponentRotation().Yaw;
+		StepOnce(Dt);
+		++SimSteps;
+		FCCSaved& H = History.AddDefaulted_GetRef();
+		H.Seq = R.Seq; H.In = R.In;
+		CaptureState(H.After);
+	}
+	ApplyInput(Keep);
+	NetReplayed += Rest.Num();
 	SimAccum = 0.f;
 	bSimPrevValid = false;
 }
