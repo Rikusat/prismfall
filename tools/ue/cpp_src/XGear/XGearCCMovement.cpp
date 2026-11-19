@@ -41,6 +41,11 @@ static FAutoConsoleVariableRef CVarXGearCCFall(TEXT("xgear.CCFall"), GXGearCCFal
 static float GXGearCCFallMin = 1.0f;
 // 🔴 C-4H 段 3（Ric 2026-11-17・自由落下）: 宙の決まり。0 = 今の作り（宙でも地上の式 = 推す・曲がる・ブースト）/ 1 = 自由落下（宙では推さない・曲がらない・ブーストしない。
 //    縁を越えたときの水平の速さのまま落ちる・向きの回りは 0.15 秒で止まる）。🔴 測る版 = 既定 0（入り方の行列で決める）
+// 🔴 完成フェーズ 段 1（docs/86 §3-1）: 運動の固定の刻み。0 = 前のまま（可変 = フレームを最大 20 ms に等分）= 前後の比べと陰性対照
+static float GXGearCCSimHz = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCSimHz(TEXT("xgear.CCSimHz"), GXGearCCSimHz,
+	TEXT("CC 完成フェーズ: 運動の固定の刻み /s（-1 = 既定 120 / 0 = 前のまま = 可変）。描画は刻みの間を補間する"));
+float UXGearCCMovement::SimHz() { return (GXGearCCSimHz < 0.f) ? XGearCC::SimHzDefault : GXGearCCSimHz; }
 static int32 GXGearCCAirSupport = 1;   // 🔴 段 3 の既定
 static FAutoConsoleVariableRef CVarXGearCCAirSupport(TEXT("xgear.CCAirSupport"), GXGearCCAirSupport,
 	TEXT("CC 宙の定義（C-4H 段 3）: 1 = 降下の途中でも、下へ進めずに支えられている間は宙ではない（重力と降下の秒を止め・地上の式で推す・曲がる）/ 0 = 降下の途中はずっと宙"));
@@ -176,6 +181,8 @@ UXGearCCMovement::UXGearCCMovement()
 void UXGearCCMovement::StopNow()
 {
 	Velocity = FVector::ZeroVector;
+	SimAccum = 0.f;            // 🔴 置き直し = 余りと補間を捨てる（前の位置から滑って見えない）
+	bSimPrevValid = false;
 	YawRateDeg = 0.f;
 	FwdSpeedMps = 0.f;
 	SideSpeedMps = 0.f;
@@ -362,11 +369,34 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 	// 長い 1 フレーム（スクリーンショットの取得など）は小さな刻みに割って全部進める。時間を捨てない
 	// （捨てると、同じ道のりの所要時間がフレームの長さで変わる = 計測が計器を測る）。上限 0.25 秒ぶん
 	const float Total = FMath::Min(DeltaTime, 0.25f);
-	const int32 NSub = FMath::Max(1, FMath::CeilToInt(Total / 0.02f));
-	const float Dt = Total / float(NSub);
-	for (int32 Sub = 0; Sub < NSub; ++Sub)
+	const float Hz = SimHz();
+	if (Hz > 0.f)
 	{
-		StepOnce(Dt);
+		// 🔴 完成フェーズ 段 1: 固定の刻み。余りは次のフレームへ持ち越す（時間を捨てない）。描画は PrevSim → 今 を SimAlpha で補間
+		FixedDt = 1.f / Hz;
+		SimAccum += Total;
+		const int32 NStep = FMath::Min(60, FMath::FloorToInt(SimAccum / FixedDt + 1e-4f));
+		for (int32 Sub = 0; Sub < NStep; ++Sub)
+		{
+			PrevSimPos = UpdatedComponent->GetComponentLocation();
+			PrevSimYaw = UpdatedComponent->GetComponentRotation().Yaw;
+			bSimPrevValid = true;
+			StepOnce(FixedDt);
+			++SimSteps;
+		}
+		SimAccum = FMath::Max(0.f, SimAccum - float(NStep) * FixedDt);
+	}
+	else
+	{
+		FixedDt = 0.f;
+		SimAccum = 0.f;
+		bSimPrevValid = false;
+		const int32 NSub = FMath::Max(1, FMath::CeilToInt(Total / 0.02f));
+		const float Dt = Total / float(NSub);
+		for (int32 Sub = 0; Sub < NSub; ++Sub)
+		{
+			StepOnce(Dt);
+		}
 	}
 	UpdateComponentVelocity();
 }

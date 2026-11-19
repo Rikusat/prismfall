@@ -118,6 +118,15 @@ public:
 	void BeginFall(const FVector& Cur, float YawDeg);
 
 	void StopNow();                // 速度と舵を 0 に（置き直しのとき）
+	// 🔴 完成フェーズ 段 1（docs/86 §3-1）: 固定の刻み。描画は直前の 2 つの刻みの間を補間する（機体が VisRoot に掛ける）
+	float FixedDt = 0.f;           // 0 = 前のまま（フレームを最大 20 ms に等分）
+	float SimAccum = 0.f;          // 刻みに満たない余り 秒
+	FVector PrevSimPos = FVector::ZeroVector;   // 最後の刻みの前の位置
+	float PrevSimYaw = 0.f;
+	bool bSimPrevValid = false;
+	int64 SimSteps = 0;            // 累計の刻み（証人）
+	float SimAlpha() const { return (FixedDt > 0.f) ? FMath::Clamp(SimAccum / FixedDt, 0.f, 1.f) : 1.f; }
+	static float SimHz();          // xgear.CCSimHz（−1 = XGearCC::SimHzDefault / 0 = 前のまま）
 	static bool GroundFollowOn();  // xgear.CCGroundFollow（1 = 足元 3 × 3 点 / 0 = 真下 1 本）
 	float HoverCm() const;         // 浮きの高さ cm（xgear.CCHover）
 

@@ -148,6 +148,7 @@ public:
 	int32 SeamDropSeen = 0;   // C-2P: hatch drops already seen by the seam statistic
 
 	UPROPERTY() TObjectPtr<UBoxComponent> Hull;
+	UPROPERTY() TObjectPtr<USceneComponent> VisRoot;    // 🔴 完成フェーズ 段 1: 見えの根（固定の刻みの間を補間する）。胴体・灯・カメラの腕はこの下。当たりの箱（Hull）は刻みの位置のまま
 	UPROPERTY() TObjectPtr<USceneComponent> TiltRoot;   // 胴体の見た目の傾き（床の面に沿う）。当たりの箱・カメラは傾けない
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY() TObjectPtr<UPointLightComponent> UnderGlow;

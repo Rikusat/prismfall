@@ -148,6 +148,8 @@ namespace XGearCC
 
 	// ---- カメラ（PRISMFALL の候補 4 = XGearTuning の CAM_Preset*[4] を船体の大きさへ。Ric が部屋で決める）----
 	constexpr float CamArmK      = 1.5f;      // アーム長 = これ × max(船幅, 0.6 × 船長)
+	// 🔴 完成フェーズ 段 1（docs/86 §3）: 運動の固定の刻み /s。サーバーとクライアントが同じ刻みで同じ式を回す（予測と照合の前提）。0 = 前のまま（可変）= xgear.CCSimHz
+	constexpr float SimHzDefault = 120.f;
 	constexpr float CamHeightM   = 0.45f;     // 注視点の高さ（船体の中心から）
 	constexpr float CamPitchDeg  = -8.f;
 	constexpr float CamFovDeg    = 88.f;

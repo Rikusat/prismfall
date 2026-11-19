@@ -137,8 +137,11 @@ AXGearCCPawn::AXGearCCPawn()
 	Hull->SetBoxExtent(FVector(160.f, 100.f, 42.f));
 	SetRootComponent(Hull);
 
+	VisRoot = CreateDefaultSubobject<USceneComponent>(TEXT("VisRoot"));
+	VisRoot->SetupAttachment(Hull);
+
 	TiltRoot = CreateDefaultSubobject<USceneComponent>(TEXT("TiltRoot"));
-	TiltRoot->SetupAttachment(Hull);
+	TiltRoot->SetupAttachment(VisRoot);
 
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	Body->SetupAttachment(TiltRoot);
@@ -151,14 +154,14 @@ AXGearCCPawn::AXGearCCPawn()
 	}
 
 	UnderGlow = CreateDefaultSubobject<UPointLightComponent>(TEXT("UnderGlow"));
-	UnderGlow->SetupAttachment(Hull);
+	UnderGlow->SetupAttachment(VisRoot);
 	UnderGlow->SetCastShadows(false);
 	UnderGlow->SetIntensity(UnderGlowLm);
 	UnderGlow->SetAttenuationRadius(UnderGlowRadiusM * M2Cm);
 	UnderGlow->SetSourceRadius(40.f);
 
 	Headlight = CreateDefaultSubobject<USpotLightComponent>(TEXT("Headlight"));
-	Headlight->SetupAttachment(Hull);
+	Headlight->SetupAttachment(VisRoot);
 	Headlight->SetCastShadows(false);
 	Headlight->SetIntensity(HeadlightLm * HeadlightOtherMul);
 	Headlight->SetAttenuationRadius(HeadlightRangeM * M2Cm);
@@ -167,7 +170,7 @@ AXGearCCPawn::AXGearCCPawn()
 	Headlight->SetRelativeRotation(FRotator(HeadlightPitchDeg, 0.f, 0.f));
 
 	Arm = CreateDefaultSubobject<UXGearSpringArm>(TEXT("Arm"));
-	Arm->SetupAttachment(Hull);
+	Arm->SetupAttachment(VisRoot);
 	Arm->bUsePawnControlRotation = false;
 	Arm->bInheritPitch = false;
 	Arm->bInheritRoll = false;
@@ -1246,6 +1249,22 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 {
 	XGEAR_GT_SCOPE("CCPawn.Tick");
 	Super::Tick(DeltaSeconds);
+	// 🔴 完成フェーズ 段 1（docs/86 §3-1）: 見えの根 = 直前の 2 つの刻みの間（運動は機体より先に刻む = ここでは今のフレームの刻みが済んでいる）
+	if (VisRoot && Move)
+	{
+		if (Move->FixedDt > 0.f && Move->bSimPrevValid)
+		{
+			const float A = Move->SimAlpha();
+			const FVector CurP = Hull->GetComponentLocation();
+			const float CurY = Hull->GetComponentRotation().Yaw;
+			const float Y = Move->PrevSimYaw + FMath::FindDeltaAngleDegrees(Move->PrevSimYaw, CurY) * A;
+			VisRoot->SetWorldLocationAndRotation(FMath::Lerp(Move->PrevSimPos, CurP, A), FRotator(0.f, Y, 0.f));
+		}
+		else
+		{
+			VisRoot->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
+		}
+	}
 	XGearLookLB::TickGearShadow(this);   // 🔴 Ric 2026-11-13: 機体は影を落とさない
 	if (!bLookApplied)
 	{
