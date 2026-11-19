@@ -683,6 +683,7 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	const float YawErr = FMath::Abs(FMath::FindDeltaAngleDegrees(float(Mine.Quat.Rotator().Yaw), S.Yaw));
 	OutErrCm = PosErr;
 	NetErrMaxCm = FMath::Max(NetErrMaxCm, PosErr);
+	NetErrWinMaxCm = FMath::Max(NetErrWinMaxCm, PosErr);
 	if (S.Rep == 0 && PosErr <= 5.f && YawErr <= 0.5f)
 	{
 		if (Idx > 0) { History.RemoveAt(0, Idx); }   // 照合した番号は先頭に残す（同じ番号でくり返しが進んだ姿が来たときに比べる）
@@ -717,6 +718,7 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	++NetCorr;
 	NetCorrSumCm += OutShiftCm;
 	NetCorrMaxCm = FMath::Max(NetCorrMaxCm, OutShiftCm);
+	NetCorrWinMaxCm = FMath::Max(NetCorrWinMaxCm, OutShiftCm);
 	if (OutShiftCm > 30.f) { ++NetCorrBig; }
 	NetReplayed += Rest.Num();
 	return true;

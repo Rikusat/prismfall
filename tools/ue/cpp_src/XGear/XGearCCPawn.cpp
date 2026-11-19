@@ -1500,10 +1500,12 @@ void AXGearCCPawn::TickNet(float Dt)
 			{
 				if (*It != this && It->Move) { ++NProxy; ProxySteps += It->Move->SimSteps; ProxySnaps += It->NetSnapsRecv; }
 			}
-			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機 %s ｜ 予測の刻み %lld・送った包み %lld（入力 %lld）・届いた姿 %lld・照合 %lld（番号が控えに無い %lld）｜ 戻し %lld 回（平均 %.2f cm・最大 %.2f cm・30 cm 超 %lld）・踏み直した刻み %lld・跳んだ %lld ｜ 照合の差の最大 %.3f cm ｜ 控え %d ｜ 他機 %d 機の刻み %lld（0 が条件）・届いた姿 %lld"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機 %s ｜ 予測の刻み %lld・送った包み %lld（入力 %lld）・届いた姿 %lld・照合 %lld（番号が控えに無い %lld）｜ 戻し %lld 回（平均 %.2f cm・最大 %.2f cm・30 cm 超 %lld）・踏み直した刻み %lld・跳んだ %lld ｜ 照合の差の最大 %.3f cm ｜ この窓: 戻しの最大 %.2f cm・照合の差の最大 %.3f cm・戻しの合計 %.2f cm ｜ 控え %d ｜ 他機 %d 機の刻み %lld（0 が条件）・届いた姿 %lld"),
 			       *GetName(), Move->NetOwnSteps, NetPackets, NetInputsSent, NetSnapsRecv, Move->NetAcks, Move->NetAckMiss,
 			       Move->NetCorr, Move->NetCorr > 0 ? Move->NetCorrSumCm / double(Move->NetCorr) : 0.0, Move->NetCorrMaxCm, Move->NetCorrBig, Move->NetReplayed, NetHardSnaps,
-			       Move->NetErrMaxCm, Move->History.Num(), NProxy, ProxySteps, ProxySnaps);
+			       Move->NetErrMaxCm, Move->NetCorrWinMaxCm, Move->NetErrWinMaxCm, float(Move->NetCorrSumCm), Move->History.Num(), NProxy, ProxySteps, ProxySnaps);
+			Move->NetCorrWinMaxCm = 0.f;
+			Move->NetErrWinMaxCm = 0.f;
 		}
 		else if (Want == EM::ServerRemote)
 		{

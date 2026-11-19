@@ -192,6 +192,7 @@ public:
 	int64 NetAcks = 0, NetAckMiss = 0, NetCorr = 0, NetCorrBig = 0, NetReplayed = 0, NetOwnSteps = 0;
 	double NetCorrSumCm = 0.0;
 	float NetCorrMaxCm = 0.f, NetErrMaxCm = 0.f;
+	float NetCorrWinMaxCm = 0.f, NetErrWinMaxCm = 0.f;   // この窓（機体が行を出すたびに 0 へ戻す）
 	// 🔴 完成フェーズ 段 1（docs/86 §3-1）: 固定の刻み。描画は直前の 2 つの刻みの間を補間する（機体が VisRoot に掛ける）
 	float FixedDt = 0.f;           // 0 = 前のまま（フレームを最大 20 ms に等分）
 	float SimAccum = 0.f;          // 刻みに満たない余り 秒
