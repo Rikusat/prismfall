@@ -90,6 +90,8 @@ public:
 	int32 DropEdgeHoldTicks = 0;   // 🔴 C-2P: 落とし口の縁で高さを保った刻みの数（証人 = [CC-DROP] の行）
 	// 🔴 C-4H 段 3: 降下の記録（[CC-FALL] の元 = 機体が出す）。落ち始め / 落ちている間の壁 / 着地
 	int32 FallStarts = 0;
+	// 🔴 完成フェーズ 段 1: 出来事の通し番号（刻みの順）。1 フレームに 2 刻み入ると「縁へ戻った」と次の「落ち始め」が同じフレームに起きる = 機体は番号の順に出す
+	int64 EvSeq = 0, FallStartSeq = 0, LipReturnSeq = 0;
 	FVector FallStartPosCm = FVector::ZeroVector, FallStartVelCm = FVector::ZeroVector;   // 落ち始めの位置・水平の速度（UE）
 	float FallStartYawDeg = 0.f;
 	int32 FallWallHits = 0;        // 落ちている間に壁へ当たった回数

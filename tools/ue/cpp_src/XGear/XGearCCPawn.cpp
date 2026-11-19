@@ -866,6 +866,19 @@ void AXGearCCPawn::TickFallLog(float Dt)
 	// 🔴 C-4H 段 3（Ric 2026-11-17 = 筒の撤去・自由落下）: 降下ごとに 3 行。数は動きの記録（UXGearCCMovement::BeginFall・着地）から写すだけ
 	if (!Move) { return; }
 	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
+	// 🔴 完成フェーズ 段 1: 「縁へ戻った」の行（下の 2 か所から呼ぶ = 出来事の番号の順に出すため）
+	auto LogLipReturn = [this]()
+	{
+		FallLipSeen = Move->LipReturns;
+		const FVector2D Q = MapXY();
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 縁へ戻った %s ｜ 落差 %.2fm（%.1fm 未満 = 降下に数えない）・位置 (%.2f, %.2f) 高さ %.2fm ｜ 落とし口 %s ｜ 支えられた刻み %d・縁から穴へ押した刻み %d"),
+		       *GetName(), Move->LastLipM, 1.0f, Q.X, Q.Y, GetActorLocation().Z / M2Cm, FallHatchIdx >= 0 ? *XGearCCExt::HatchName(FallHatchIdx) : TEXT("外"), Move->FallBlockedSub, Move->FallTipSub);
+		FallPostT = 1.0f;
+		FallPostXY = Q;
+		FallPostWall0 = Move->WallHits;
+	};
+	// 同じフレームに「縁へ戻った」→「落ち始め」の順で起きた = 先に「縁へ戻った」を出す（起きた順）
+	if (Move->LipReturns != FallLipSeen && Move->FallStarts != FallStartsSeen && Move->LipReturnSeq < Move->FallStartSeq) { LogLipReturn(); }
 	if (Move->FallStarts != FallStartsSeen)
 	{
 		FallStartsSeen = Move->FallStarts;
@@ -975,16 +988,7 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		       *GetName(), Q.X, Q.Y, GetActorLocation().Z / M2Cm, FallHatchIdx >= 0 ? *XGearCCExt::HatchName(FallHatchIdx) : TEXT("外"), QC.X, QC.Y,
 		       FVector2D::Distance(Q, QC), UXGearCCMovement::WedgeSlideMps(), Move->FallSlides);
 	}
-	if (Move->LipReturns != FallLipSeen)
-	{
-		FallLipSeen = Move->LipReturns;
-		const FVector2D Q = MapXY();
-		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 縁へ戻った %s ｜ 落差 %.2fm（%.1fm 未満 = 降下に数えない）・位置 (%.2f, %.2f) 高さ %.2fm ｜ 落とし口 %s ｜ 支えられた刻み %d・縁から穴へ押した刻み %d"),
-		       *GetName(), Move->LastLipM, 1.0f, Q.X, Q.Y, GetActorLocation().Z / M2Cm, FallHatchIdx >= 0 ? *XGearCCExt::HatchName(FallHatchIdx) : TEXT("外"), Move->FallBlockedSub, Move->FallTipSub);
-		FallPostT = 1.0f;
-		FallPostXY = Q;
-		FallPostWall0 = Move->WallHits;
-	}
+	if (Move->LipReturns != FallLipSeen) { LogLipReturn(); }
 	if (Move->bDropping && Move->FallBlockedSub >= 10 && FallBlockLogged == 0)
 	{
 		// 🔴 段 3 の計器: 降下の途中なのに 0.2 秒ぶん下へ進めない = 何に支えられているか

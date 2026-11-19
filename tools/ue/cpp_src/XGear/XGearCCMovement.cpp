@@ -85,6 +85,7 @@ void UXGearCCMovement::BeginFall(const FVector& Cur, float YawDeg)
 	DropStartZCm = Cur.Z;
 	DropT = 0.f;
 	++FallStarts;
+	FallStartSeq = ++EvSeq;
 	FallStartPosCm = Cur;
 	FallStartVelCm = FVector(Velocity.X, Velocity.Y, 0.f);
 	FallStartYawDeg = YawDeg;
@@ -563,6 +564,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 					else
 					{
 						++LipReturns;
+						LipReturnSeq = ++EvSeq;
 						LastLipM = DropM;
 					}
 				}
