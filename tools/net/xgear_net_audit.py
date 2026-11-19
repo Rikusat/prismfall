@@ -68,8 +68,11 @@ def audit(src, reg):
         lim = int(B.get(key, 0))
         rows.append({"key": key, "rule": rule, "n": n, "limit": lim, "ok": n <= lim, "what": what, "where": where[:6]})
 
-    cli = [f for f in F if f.startswith(("XGearCCPawn", "XGearCCHUD", "XGearCCMovement"))]
-    n, w = count(F, cli, r"AXGearCCGameMode::Get\(|\bGM->")
+    # クライアントで動くファイル = GameMode・規則（サーバーだけ）の外の全部。新しいファイルは足した時点で数えられる
+    #   （読みを BoardView へ移すだけでは減らない = 相談役 2026-11-19）
+    SERVER_ONLY = ("XGearCCGameMode", "XGearCCRules", "XGearCCCombat", "XGearCCBot")
+    cli = [f for f in F if not f.startswith(SERVER_ONLY)]
+    n, w = count(F, cli, r"AXGearCCGameMode::Get\(|\bGM->|GetAuthGameMode|Cast<\s*AXGearCCGameMode\s*>|AXGearCCGameMode\s*\*")
     row("n2_gm_reads", "N-2", n, w, "機体・HUD・運動が GameMode を読む所（クライアントには無い）")
     mv = ["XGearCCMovement.cpp"]
     n, w = count(F, mv, r"IsInputKeyDown|GetRawKeyValue|APlayerController|GetFirstPlayerController|PlayerCameraManager")
@@ -143,6 +146,7 @@ def selftest(reg):
             ("n12_rpc_unregistered", "XGearCCPawn.h", "\n	UFUNCTION(Server, Unreliable) void ServerCheatSetScore(int32 V);\n"),
             ("n10_team_only_leak", "XGearCCPawn.cpp", "\nvoid _T4() { DOREPLIFETIME(AXGearCCPawn, bIsDecoy); }\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T5(AXGearCCPawn* P) { P->HP = 9999.f; }\n"),
+            ("n2_gm_reads", "XGearCCGameState.cpp", "\nstatic void _T6(UWorld* W) { auto* G = Cast<AXGearCCGameMode>(W->GetAuthGameMode()); (void)G; }\n"),
         ]
         base_rows, _ = audit(SRC, reg)
         base = {r["key"]: r["n"] for r in base_rows}
@@ -157,7 +161,7 @@ def selftest(reg):
             hit = (not r["ok"]) and r["n"] == base[key] + 1
             allok = allok and hit
             print("  %s 陰性対照 %-26s: %d → %d（%s）" % ("✅" if hit else "🔴", key, base[key], r["n"], "名指しした" if hit else "見逃した"))
-        print("[NET-AUDIT] 陰性対照 %s" % ("✅ 5 / 5 を名指しした" if allok else "🔴 見逃しがある = 道具を信じない"))
+        print("[NET-AUDIT] 陰性対照 %s" % (("✅ %d / %d を名指しした" % (len(cases), len(cases))) if allok else "🔴 見逃しがある = 道具を信じない"))
         return allok
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
