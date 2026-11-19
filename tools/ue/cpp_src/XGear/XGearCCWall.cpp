@@ -180,7 +180,8 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			return;
 		}
 	}
-	const bool bSolid = (Now + Lead) >= SolidTime;
+	// 🔴 崩れる時刻も、手元の先行分で合わせる（消える知らせを待つと、壁に押し付けていた自機が遅れの分だけ止まったままになる = 形 A で戻し 37.8 cm）
+	const bool bSolid = (Now + Lead) >= SolidTime && (Now + Lead) < EndTime;
 	const float GrowK = FMath::Clamp((Now - GrowFrom) / FMath::Max(Skill::WallGrowSec, 0.01f), 0.f, 1.f);
 	const bool bView = W->GetNetMode() != NM_DedicatedServer;
 	if (bView && !bMatInit)
