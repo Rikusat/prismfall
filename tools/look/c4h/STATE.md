@@ -208,3 +208,10 @@
 - [P5] board B full x1 (gate1.sh cck 1) started; rule decided before: deterministic row fail -> name + stop / perf row only -> 1 retake max.
 - [P6] board B full x1 (final build + content3) = 11/11 ✅ min 90.0 fps (loops 14 x2 stall 0, core 10 x2, hatch 45/45, fall 52/46). Summary ng=1 = count error ('未測定 0' text). Records closed (docs/84 §13.8, docs/81 §0f Ric decision, ledger C-348/349, RUNBOOK AE judged, HANDOFF head, REPORT §11). STOP.
 - [P7] Witness: gate run [CC-GEAR] = AS 2 / DEF 2 (1.97x2.20x1.19) / SUP 2 (2.46x1.86x0.94) / OP 2 -> shrunk bots ran the loops (stall 0). Stale OP statements annotated (docs/84 §13.2-13.4, HANDOFF first-half lines). Unmeasured: OP closer camera not gated (player = ASSAULT); registered baseline = build 57 look. Tuning.h comment fix deferred to next C++ version. CLOSED.
+
+## 完成フェーズ（Ric 2026-11-19・docs/87）= 段 0（設計・ここで 1 回だけ止まる・コードは変えない）
+- 枠切れ・停電で止まったら: この節の最後の行から。段 0 の成果物 = docs/88（参照の読み取り）・docs/86（ネットワーク）・docs/89（ゲームの設計書）・docs/90（段の切り方・完成の条件・発注は docs/81）。
+- Opus で進めてよい作業: 動画の切り出しと並べ枚・SmolVLM2 の目次・コードの読み（網の点検表）・到達時間などの数の表・文書の清書。Fable を待つ作業: 規則と数の決定・スキルの設計・docs/86 の決まり・完成の条件。
+- 道具（リポジトリの外・再起動で消えない）: C:\xgear_tools\ffmpeg.exe・C:\xgear_tools\smolvlm（venv・CPU の torch）・切り出した枚 = C:\xgear_tools\ref_frames\（商用の画面 = git に入れない）。
+- [Q0] 事実: 参照のプレイ動画 3 本 = gameplay_ref_01 2:26・02 5:50・03 3:37（30 fps = 1 コマ 33 ms）。スキルの参照 = defender_wall_ref_01（10 s）・_02（5 s）・defender_wall/jammer_clone/jammer_clone_ref_01（5 s）= 24 fps。
+  🔴 skills/supprt_buff_beam/defender_wall_ref_01.mp4 は defender_wall/defender_wall_ref_01.mp4 と sha256 が同じ = サポートのビームの参照は無い（名指しする）。RAM 17 GB（空き 3.6 GB の時があった）。
