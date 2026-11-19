@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from common import SRC, rd, func_range
 
 REPO = os.path.normpath(os.path.join(SRC, "..", "..", "..", ".."))
-head = lambda n: subprocess.check_output(["git", "show", "HEAD:tools/ue/cpp_src/XGear/" + n], cwd=REPO).decode("utf-8")
+head = lambda n: subprocess.check_output(["git", "show", "7e8d389:tools/ue/cpp_src/XGear/" + n], cwd=REPO).decode("utf-8")
 H = head("XGearCCGameMode.cpp").split("\n")
 G = rd("XGearCCGameMode.cpp").split("\n")
 V = rd("XGearCCBoardView.cpp").split("\n")

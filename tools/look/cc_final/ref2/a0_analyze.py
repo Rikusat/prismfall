@@ -8,8 +8,12 @@ MOVE = ["ShowKitActor", "ApplyLBRender", "CrystalLookEff", "ApplySubTree", "Appl
         "ApplyKitMaterials", "ApplyKitLook", "ApplyCoreScale", "ApplyLightSpecs", "ApplyFloorLook", "SpawnSiteLights",
         "RefreshLooks", "CoreColor", "CoreCd", "BaseCd", "LampSpec", "SiteSpec", "CoreSpec"]
 
-cpp = rd("XGearCCGameMode.cpp").split("\n")
-hdr = rd("XGearCCGameMode.h").split("\n")
+# 🔴 移す前の形（HEAD）を読む = 移した後の作業ツリーでは区間の目印が無くなる
+import subprocess
+_REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
+_head = lambda n: subprocess.check_output(["git", "show", "7e8d389:tools/ue/cpp_src/XGear/" + n], cwd=_REPO).decode("utf-8")
+cpp = _head("XGearCCGameMode.cpp").split("\n")
+hdr = _head("XGearCCGameMode.h").split("\n")
 
 
 def ranges():

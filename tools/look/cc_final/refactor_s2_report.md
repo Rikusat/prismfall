@@ -1,12 +1,12 @@
 # 完成フェーズ 段 1 ④-2 の報告: 見えの適用を GameMode から `AXGearCCBoardView` へ
 
-結論: **済んだ**。見えの関数 25・メンバ 84・cvar 48（と file static の `SubTreeEff`）を `AXGearCCBoardView` へ移した。Tick の中の見えは **5 区間に分けて**、前と同じ位置から呼んでいる。ビルドは通っている。git には触っていない（**未コミット**。新しいファイル 2 つと `tools/look/cc_final/ref2/` は追跡外のまま）。
+結論: **済んだ**。見えの関数 25・メンバ 84・cvar 48（と file static の `SubTreeEff`）を `AXGearCCBoardView` へ移した。Tick の中の見えは **5 区間に分けて**、前と同じ位置から呼んでいる。ビルドは通っている。git には触っていない（作業の途中で親が `63bb615` として移し替えをコミットした。その後に直したこの報告と `ref2/` のスクリプト〔基準の版を固定〕は未コミット）。
 
 ビルド: `rc=0`・`[READY 4/6] OK  Build.bat XGear5Editor (12s)`。UBT のログは `[3/7] Compile [x64] XGearCCBoardView.cpp`・`[4/7] Compile [x64] XGearCCGameMode.cpp`・`Result: Succeeded`。警告は前からある `APlayerController::InputKey` の非推奨 2 件（GameMode.cpp のキーのリグ）だけ。途中で 2 回落ちた（下の「スクリプト」）が、どちらもスクリプトを直して HEAD から回し直した。
 
 監査の道具（`py -3 -X utf8 tools/net/xgear_net_audit.py`）: **全行で前後が同じ**。CC のファイルの数は 17 → 19。
 - n2_gm_reads 0 → 0（BoardView の 2 ファイルも数えた上で 0）
-- n3_move_cvar_reads 63 → 63・n5_ext_local_time 2 → 2・n1_server_only_writes 0 → 0・n12_rep_unregistered 0 → 0・ほかも全部 0 → 0（✅）
+- 終わった後の素の出力（絞らずに印字）: n3_move_reads_input 0・n3_move_reads_clock 0・n3_move_random 0・n3_move_cvar_reads 63（線 63）・n14_move_local_branch 0・n5_ext_local_time 2（線 2）・n1_random_any 0・n12_rpc_unregistered 0・n12_rpc_stale 0・n8_server_rpc_no_checks 0・n12_rep_unregistered 0・n12_rep_stale 0・n10_team_only_leak 0・n1_server_only_writes 0 = 始める前の出力と全部同じ（✅）
 - `--selftest` は陰性対照 6 / 6 を名指しした（n2_gm_reads も 0 → 1 で 🔴 になる = 台帳の線は親がもう 0 に下げてある）
 
 ## 新しいファイル ｜ 行数
@@ -19,8 +19,8 @@
 | `XGearCCGameMode.h` | 327 → 236 |
 
 スクリプト（`tools/look/cc_final/ref2/`、`ref1/common.py` を使う）:
-- `a0_analyze.py`: 読むだけ。どの cvar とメンバを見えの関数・Tick の区間の中だけで使っているか（`VIEW`）、外でも使っているか（`BOTH`）を数える。
-- `s1_view.py`: 移し替えの本体。🔴 **入力は常に `git show HEAD:` の GameMode.h / .cpp** なので、何度回しても同じ出力になる（やり直しはこれを回し直すだけ。s0 の戻しは要らない）。関数の本体・cvar の行・メンバの宣言は、元の行を切って貼った。
+- `a0_analyze.py`: 読むだけ。移す前の形（`7e8d389` = ④-1 を閉じた版）を読む（作業ツリーは移した後なので、区間の目印が無い）。どの cvar とメンバを見えの関数・Tick の区間の中だけで使っているか（`VIEW`）、外でも使っているか（`BOTH`）を数える。
+- `s1_view.py`: 移し替えの本体。🔴 **入力は常に `git show 7e8d389:` の GameMode.h / .cpp**（移す前の版に固定。親が `63bb615` でコミットした後は HEAD が移した後の形になったため、HEAD から固定の版へ替えた）なので、何度回しても同じ出力になる（やり直しはこれを回し直すだけ。s0 の戻しは要らない）。関数の本体・cvar の行・メンバの宣言は、元の行を切って貼った。
 - `s2_verify.py`: 読むだけの確かめ（下の「確かめた事」）。
 - 落ちた 2 回: ① GameMode.h の公の宣言 5 行（`CoreColor`・`CoreCd`・`BaseCd`・`RefreshLooks`・`SpawnSiteLights`）を View.h に 2 回書いた ② `OnSmokeEnd` の `SiteLights.Num()`（`[CC-VERIFY]` の行の引数）を `View->` にし忘れた。2 回とも s1 を直して回し直した。
 
@@ -39,7 +39,7 @@
   - 🔴 GameMode.h の `int32 LastBlue = -99, LastCoreOwner = -99, LastRole = -99;` の 1 行だけは 2 つに分けた。View 側が `LastBlue = -99, LastCoreOwner = -99`、GameMode 側が `LastRole = -99`。
 - **cvar 48**（`static T G…` の行と登録の文。直前のコメントも一緒に移した。名前・既定・説明の文は 1 字も変えていない）: `CCCoreOwner`・`CCCoreCd`・`CCBaseCd`・`CCScenery`・`CCLampSpec`・`CCSiteSpec`・`CCCoreSpec`・`CCCloudFog`・`CCZoneLine`・`CCZoneLineEmis`・`CCCoreShadow`・`CCCoreSrcR`・`CCZoneAlbedo`・`CCCradleRough`・`CCCradleTint`・`CCRockTop`・`CCLidAlbedo`・`CCSiteCd`・`CCBlockLid`・`CCFloorLook`・`CCKitSun`・`CCKitSunRGB`・`CCKitSky`・`CCKitFog`・`CCKitAtmos`・`CCKitParts`・`CCKitAsset`・`CCCrystalLook`・`CCKitVSM`・`CCKitDFAO`・`CCCrystalSort`・`CCCrystalDup`・`CCKitMoss`・`CCKitEV`・`CCKitEmis`・`CCKitSkyLum`・`CCKitMark`・`CCKitHide`・`CCMarkState`・`CCSubTree`・`CCIsleState`・`CCIsleBody`・`CCCamPillar`・`CCKitSDF`・`CCKitGeom`・`CCCoreScale`・`CCCoreLook`・`CCCorePulse`。それに file static の関数 `SubTreeEff()`。
   - GameMode がまだ読み書きする 3 つは、`static` を外して `XGearCCBoardView.h` に `extern` で置いた:
-    - `GXGearCCCoreOwner`（確認部屋のキー 6・キーのリグ）
+    - `GXGearCCCoreOwner`（確認部屋のキー 6〔`TickPracticeKeys` の添字 5〕・キーのリグ）
     - `GXGearCCScenery`（框のリグの A/B）
     - `GXGearCCKitAsset`（`ProbeSight`・`ProbeWall`・縁のリグ）
   - `CCCoreOwner` の上の 2 行のコメント（「════ CFG …」の節の見出し）は GameMode に残した。
@@ -70,7 +70,7 @@
   - `BeginPlay`: `View->InitView()`
   - `FirstTick`: `View->BeginView()`
   - `Tick`: `View->TickViewHide/Colors/Scenery/Mats/Look(DeltaSeconds)`
-- cvar を直に（extern）: `GXGearCCCoreOwner`（`TickPracticeKeys` のキー 5 と、そのログ・キーのリグ）・`GXGearCCScenery`（框のリグ）・`GXGearCCKitAsset`（`ProbeSight`・`ProbeWall`・`TickEdgeRig`）
+- cvar を直に（extern）: `GXGearCCCoreOwner`（`TickPracticeKeys` のキー 6〔添字 5〕と、そのログ・キーのリグ）・`GXGearCCScenery`（框のリグ）・`GXGearCCKitAsset`（`ProbeSight`・`ProbeWall`・`TickEdgeRig`）
 
 ## TickView の切り方: **5 つに分けた**
 
@@ -123,7 +123,7 @@ HEAD の `RefreshLooks` は、もともと `TActorIterator<AXGearCCPawn>`（世�
 - `ref1/s4_logcheck.py`（HEAD の `XGearCC*` 全部と、今の `XGearCC*` 全部〔新しいファイルを含む〕の `TEXT("…")` を数える）: 1,663 個 → 1,663 個・消えた 0・足された 0。
 - `git diff -U0 … | grep TEXT("` で `+` に出るのは `[CC-VERIFY]` の引数の行 1 つだけ（`SiteLights.Num()` が `View->SiteLights.Num()` になった。文は同じ）。`-` の行は、追跡外の `XGearCCBoardView.cpp` へ文のまま移った物。
 
-## 確かめた事（`s2_verify.py`・✅ 不一致 0）
+## 確かめた事（`s2_verify.py`・✅ 不一致 0。下の「HEAD」= 移す前の版 `7e8d389`）
 
 1. 移した関数 25 / 25 の本体が、HEAD の本体と一致する（頭のクラス名だけ違う）。GameMode に残った物は 0。
 2. 移した cvar 48 の変数の行と登録の文 48 が、HEAD の行と一致する（extern にした 3 つは `static ` が無いだけ）。
@@ -134,7 +134,7 @@ HEAD の `RefreshLooks` は、もともと `TActorIterator<AXGearCCPawn>`（世�
 4. GameMode.cpp から外した 1,705 行のうち、View.cpp に無いのは `View->` へ替えた 5 行だけ。
 5. `XGearCCBoardView.h`・`.cpp` に `AXGearCCGameMode` / `XGearCCGameMode` の語が 0（include もコメントも）。
 6. `git status`: 触ったのは `XGearCCGameMode.cpp`・`.h`（変更）と、`XGearCCBoardView.*`・`tools/look/cc_final/ref2/`・この報告（追跡外）だけ。`assets/preview/CC/LA_1_look.jpg`・`data/evo_models.txt` の `M` は、始める前から在った物。
-7. 改行: 書いた 4 ファイルは LF・BOM なし（`git ls-files --eol` = `w/lf`）。
+7. 改行: 書いた 4 ファイル（GameMode.cpp・.h・BoardView.cpp・.h）は、Python でバイトを数えて CR 0・BOM なし。
 
 ## 親が次に確かめるべき事（挙動・順番が変わり得ると思った所を正直に）
 
@@ -146,7 +146,9 @@ HEAD の `RefreshLooks` は、もともと `TActorIterator<AXGearCCPawn>`（世�
 3. **点光（`SiteLights`）を生む側が View になった**。`SpawnActor` の Owner は前も今も無し。
 4. **GameMode の外の 1 か所が、まだ GameMode を読む**: `XGearLookLA.cpp:100` の `AXGearCCGameMode::Get(W)->IsKitBoard()`。`XGearCC` で始まらないファイルなので触っていないし、監査も数えない。クライアントでは L-A の判定が `EMode::None` になる（=④-3 でクライアントに見えを立てても、L-A の材・後処理は CC の盤面として掛からない）。`UXGearCCBoard::Get(W)->IsKitBoard()` へ替えるのが筋だと思う。同じファイルの 133 行のコメント「`AXGearCCGameMode::ApplyKitLook`」も古くなった。
 5. **`LocalTeam` を呼ぶ回数が増えた**: `RefreshLooks`・`SpawnSiteLights` の `TeamColor` 1 回ごとに、コントローラーを回す。cvar が変わったとき・起動のときだけなので、毎フレームではない。
-6. **手元 1 人の世界（ゲート・リグ・確認部屋）で数が同じかは、UE を起動していないので確かめていない**。理屈の上で替わった所は、上の 1〜3 と、FirstTick の 2 行の入れ替え（互いに読み合わない代入）だけ。
+6. **手元 1 人の世界（ゲート・リグ・確認部屋）で数が同じかは、UE を起動していないので確かめていない**。理屈の上で替わった所は、上の 1〜3 と、FirstTick の 2 行の入れ替え（互いに読み合わない代入）と、**新しく毎フレーム走るコード**: `PushStateToGameState()`（`check(GS)` + 複製の欄 4 つへの代入）と `check(View)`（BeginPlay）。どちらもエンジンの中ではまだ 1 度も走っていない。
+6b. **初回のフレームの写しの順**: `InitView()`（BeginPlay）と `BeginView()`（FirstTick）は、最初の `PushStateToGameState()` より前に走る。今は View が GameState の欄を 1 つも読まないので害は無い。でも `CoreColor` を GameState の `CoreOwner` から決める形に替えた途端、初回の灯は写す前の値（−1 = 中立）を読む。そのときは `BeginView` の前にも写すこと。
+6c. **ユニティビルドの組み合わせは未確認**: 今回のビルドは adaptive build（触ったファイルはユニティの外で個別にコンパイル = UBT のログの Excluded from unity file に XGearCC* の全部が並んでいた）。BoardView.cpp の file static（cvar 45 個・`SubTreeEff`）と GameMode.cpp の file static の名前は重ならない（cvar は GameMode.cpp から移した = 片側にしか無い）が、ユニティの塊に入った形でのビルドは試していない。
 7. ④-3 で View が自分で立つときに要る物: `InitView` は配置ファイル（`Brd().Sites`・`Params`）を読む。今はクライアントで `EnsureLayout` が呼ばれない（④-1 報告の 2）。だから、クライアントで `InitView` の前に `Brd().EnsureLayout()` が要る。`XGearCCExt` の状態がプロセスに 1 つという問題（④-1 報告の 2）も、ここで効いてくる。
 8. `BeginView` の頭で `bFirstTickDone = true`。④-3 で View が自分の Tick で動くときは、「初回の Tick で `BeginView` → 区間 1〜5」の順をクライアント側でも守る必要がある。
 

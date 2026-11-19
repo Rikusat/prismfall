@@ -11,7 +11,7 @@ REPO = os.path.normpath(os.path.join(SRC, "..", "..", "..", ".."))
 
 
 def head(name):
-    b = subprocess.check_output(["git", "show", "HEAD:tools/ue/cpp_src/XGear/" + name], cwd=REPO)
+    b = subprocess.check_output(["git", "show", "7e8d389:tools/ue/cpp_src/XGear/" + name], cwd=REPO)
     return b.decode("utf-8")
 
 
