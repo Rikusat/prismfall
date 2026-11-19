@@ -488,7 +488,7 @@ void UXGearCCRules::TickTest()
 		else if (TestStep == 6 && T >= 13.5f) { Mark(TEXT("J が E を押した後・E1 が Q を押した後（E1 は封印 = ビームは出ない）")); }
 		else if (TestStep == 7 && T >= 15.6f) { Mark(TEXT("封印の 3 秒の後")); }
 		else if (TestStep == 8 && T >= 16.5f) { Mark(TEXT("E1 が Q を押した後（ビームが出る = 陽性対照）")); }
-		else if (TestStep == 9 && T >= 19.8f) { PutAll(); J->Sk.Ult = 100.f; Mark(TEXT("置き直した・J の奥の手を満に")); }
+		else if (TestStep == 9 && T >= 19.8f) { PutAll(); Put(Ba, 26.f, 8.f, 180.f); J->Sk.Ult = 100.f; Mark(TEXT("置き直した・J の奥の手を満に")); }
 		else if (TestStep == 10 && T >= 22.4f) { Mark(TEXT("J が F を押して 2.4 秒（分身 2・Ba が真っすぐ走る速さ = 最高速 × 1.25）")); Ba->SetDrive(0.f, 0.f, true); }
 		else if (TestStep == 11 && T >= 25.5f) { Mark(TEXT("ミラージュの 3 秒の後（Ba の速さは最高速）")); Ba->SetDrive(0.f, 0.f, true); }
 		else if (TestStep == 12 && T >= 25.8f) { PutAll(); Mark(TEXT("置き直した（スキャンの前）")); }
@@ -509,7 +509,7 @@ void UXGearCCRules::TickTest()
 		}
 		// Ba は真っすぐ走る（1 本目は円を描かせて、旋回で速さが落ちていた = 測れていなかった）。20.3〜22.4 秒 = ミラージュの間 / 23.4 秒に置き直して 23.5〜25.5 秒 = 切れた後
 		if (T >= 20.3f && T < 22.4f) { Ba->SetDrive(1.f, 0.f, false); }
-		if (T >= 23.4f && T < 23.5f && TestStep == 11) { Put(Ba, 14.f, 8.f, 180.f); }
+		if (T >= 23.4f && T < 23.5f && TestStep == 11) { Put(Ba, 26.f, 8.f, 180.f); }
 		if (T >= 23.5f && T < 25.5f) { Ba->SetDrive(1.f, 0.f, false); }
 		return;
 	}
