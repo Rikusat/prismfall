@@ -189,6 +189,7 @@ public:
 	void QueueServerInput(const FCCInput& In);
 	// --- 計器（[CC-NET]・累計）---
 	int64 NetUsed = 0, NetStarve = 0, NetDropOver = 0, NetRebuffers = 0, NetDup = 0;
+	int64 NetGapFill = 0;                             // 番号の抜けを当て推量で埋めた刻み
 	int64 NetSkip = 0, NetCatchUp = 0, NetLate = 0;   // 待った刻み・追い付いた刻み・遅れて届いて捨てた入力
 	int32 SkipRun = 0, SkipDebt = 0;                  // 続けて待った刻み・待った貸し（追い付ける数）
 	bool bGuess = false;                              // この刻みは当て推量（前の入力）で踏む

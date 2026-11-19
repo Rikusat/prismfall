@@ -649,6 +649,14 @@ void UXGearCCMovement::QueueServerInput(const FCCInput& In)
 void UXGearCCMovement::ConsumeServerInput()
 {
 	// ServerPlan が「踏む」と決めた刻みだけ来る
+	if (!bGuess && InQueue.Num() > 0 && AckSeq > 0 && InQueue[0].Seq > AckSeq + 1)
+	{
+		// 🔴 番号の抜け（包みが続けて欠けた）= その番号は前の入力で踏む（刻みの数を持ち主と合わせる。入力が同じなら食い違わない）
+		ApplyInput(LastIn);
+		++AckSeq;
+		++NetGapFill;
+		return;
+	}
 	if (!bGuess && InQueue.Num() > 0)
 	{
 		const FCCInput In = InQueue[0];

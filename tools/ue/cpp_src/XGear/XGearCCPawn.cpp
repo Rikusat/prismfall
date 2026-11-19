@@ -1305,8 +1305,8 @@ void AXGearCCPawn::OnRep_Config()
 
 void AXGearCCPawn::ServerMove_Implementation(const TArray<FXGearCCNetInput>& Ins)
 {
-	// 確かめ: 1 包みの入力は 8 つまで・番号は増える方だけ（重なりは捨てる）・値は型で範囲の内（int8・uint16）・1 刻みに使うのは 1 つ（列の上限 12 = 時間の水増しは捨てられる）
-	if (!Move || Ins.Num() > 8) { return; }
+	// 確かめ: 1 包みの入力は 16 まで・番号は増える方だけ（重なりは捨てる）・値は型で範囲の内（int8・uint16）・1 刻みに使うのは 1 つ（列の上限 12 = 時間の水増しは捨てられる）
+	if (!Move || Ins.Num() > 16) { return; }
 	++NetPacketsRecv;
 	for (const FXGearCCNetInput& N : Ins) { Move->QueueServerInput(CCFromNet(N)); }
 }
@@ -1462,12 +1462,14 @@ void AXGearCCPawn::TickNet(float Dt)
 		{
 			TArray<FXGearCCNetInput> Pack = SentTail;
 			for (const UXGearCCMovement::FCCInput& In : Move->Outbox) { Pack.Add(CCToNet(In)); }
-			if (Pack.Num() > 8) { Pack.RemoveAt(0, Pack.Num() - 8); }
+			const int32 NewFrom = Pack.Num() - Move->Outbox.Num();   // ここから後ろが新しい分
+			if (Pack.Num() > 16) { Pack.RemoveAt(0, Pack.Num() - 16); }
 			NetInputsSent += Move->Outbox.Num();
 			ServerMove(Pack);
 			++NetPackets;
 			SentTail.Reset();
-			for (int32 i = FMath::Max(0, Pack.Num() - 2); i < Pack.Num(); ++i) { SentTail.Add(Pack[i]); }
+			// 🔴 次の包みに重ねるのは「この包みの新しい分の全部」（最大 6）= この包みが欠けても次の包みで全部届く
+			for (int32 i = FMath::Max(FMath::Max(0, NewFrom), Pack.Num() - 6); i < Pack.Num(); ++i) { SentTail.Add(Pack[i]); }
 			Move->Outbox.Reset();
 			SendWait = 0.f;
 		}
@@ -1509,8 +1511,8 @@ void AXGearCCPawn::TickNet(float Dt)
 		}
 		else if (Want == EM::ServerRemote)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] サーバー %s ｜ 届いた包み %lld・使った入力 %lld・くり返した刻み %lld・溜め直し %lld 回・溢れて捨てた %lld・重なり %lld ｜ 列 %d・最後に使った番号 %u ｜ 待った刻み %lld・追い付いた刻み %lld・遅れて届いて捨てた %lld"),
-			       *GetName(), NetPacketsRecv, Move->NetUsed, Move->NetStarve, Move->NetRebuffers, Move->NetDropOver, Move->NetDup, Move->InQueue.Num(), Move->AckSeq, Move->NetSkip, Move->NetCatchUp, Move->NetLate);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] サーバー %s ｜ 届いた包み %lld・使った入力 %lld・くり返した刻み %lld・溜め直し %lld 回・溢れて捨てた %lld・重なり %lld ｜ 列 %d・最後に使った番号 %u ｜ 待った刻み %lld・追い付いた刻み %lld・遅れて届いて捨てた %lld・抜けを埋めた %lld"),
+			       *GetName(), NetPacketsRecv, Move->NetUsed, Move->NetStarve, Move->NetRebuffers, Move->NetDropOver, Move->NetDup, Move->InQueue.Num(), Move->AckSeq, Move->NetSkip, Move->NetCatchUp, Move->NetLate, Move->NetGapFill);
 		}
 	}
 }
