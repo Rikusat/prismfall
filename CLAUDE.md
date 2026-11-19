@@ -392,4 +392,7 @@ turf ball : TURF_{NN}_{短名}                    (例 TURF_01_std)     ※v29 �
   - **未コミットのまま次の UE のジョブ（ビルド・ゲート・リグのラン）を始めない**。
   - Ric の物（`data/evo_models.txt`・`*_LOCAL.jpg`・Ric が置いた docs）は今までどおり Ric の許可で。
   - 経緯: 2026-11-17 20:41 のブレーカーの断で、17:40 からの作業（約 4 時間）が全部未コミットだった（壊れはしなかったが守られていなかった = 台帳 C-317）。
+- 🔴 **CORE CONQUEST の網・規則・スキル・bot に触る変更のたび（完成フェーズ / docs/86 §10）**: 道具 → 監査役 → ゲートの順。
+  - 道具 = `py -3 -X utf8 tools/net/xgear_net_audit.py`（UE なし・数秒。`--selftest` = 陰性対照）。口（RPC）と複製の変数は台帳 `data/cc_net_registry.json` に足す。`budgets` は減らす方向だけ。
+  - 監査役 = `.claude/agents/xgear-net-auditor.md`（読むだけ・差分を渡す）。ゲート = 盤面 A / B の全段 + `tools/net/xgear_net_run.py`（サーバー + クライアント・`MSYS_NO_PATHCONV=1` を付ける）。
 - 資料追加のルールは `docs/06_IntakeConvention.md`。`inbox/` の未確定案を実装根拠にしない。
