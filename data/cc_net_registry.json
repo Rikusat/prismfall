@@ -251,7 +251,7 @@
    "name": "AXGearCCPawn::HP",
    "to": "全員",
    "rate": "変わったとき（エンジンの上限 120 /s）",
-   "note": "機体の HP（全員 = バーに要る）= サーバーの規則だけが書く"
+   "note": "機体の HP = サーバーの規則だけが書く。🔴 この版は全員に配る（敵の正確な HP も届く = 改造したクライアントには壁越しでも見える。位置〔NetPose〕と同じ扱い = 名指しして残す・docs/86 §6）。HUD は「2 秒以内に当てた敵」だけに棒を出す"
   },
   {
    "name": "AXGearCCPawn::MaxHP",
@@ -330,6 +330,34 @@
     "XGearCCGameMode\\.(cpp|h)",
     "XGearCCRules\\.cpp",
     "XGearCCCombat\\.cpp"
+   ]
+  },
+  {
+   "name": "撃破（bDead）",
+   "pattern": "(->|\\.)bDead\\s*=[^=]",
+   "allow_files": [
+    "XGearCCGameMode\\.(cpp|h)",
+    "XGearCCRules\\.cpp",
+    "XGearCCCombat\\.cpp"
+   ]
+  },
+  {
+   "name": "HP の上限（MaxHP）",
+   "pattern": "(->|\\.)MaxHP\\s*=[^=]",
+   "allow_files": [
+    "XGearCCGameMode\\.(cpp|h)",
+    "XGearCCRules\\.cpp",
+    "XGearCCCombat\\.cpp"
+   ]
+  },
+  {
+   "name": "動けない（bFrozen）",
+   "pattern": "(->|\\.)bFrozen\\s*=[^=]",
+   "allow_files": [
+    "XGearCCGameMode\\.(cpp|h)",
+    "XGearCCRules\\.cpp",
+    "XGearCCCombat\\.cpp",
+    "XGearCCMovement\\.cpp"
    ]
   }
  ],

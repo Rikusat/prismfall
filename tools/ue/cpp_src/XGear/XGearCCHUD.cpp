@@ -98,6 +98,7 @@ void AXGearCCHUD::DrawHUD()
 					DrawLine(Sp.X, Sp.Y - R, Sp.X + R, Sp.Y, Tc, 2.5f); DrawLine(Sp.X + R, Sp.Y, Sp.X, Sp.Y + R, Tc, 2.5f);
 					DrawLine(Sp.X, Sp.Y + R, Sp.X - R, Sp.Y, Tc, 2.5f); DrawLine(Sp.X - R, Sp.Y, Sp.X, Sp.Y - R, Tc, 2.5f);
 					const float Bw = H * 0.045f, Bh = H * 0.005f, Bx = Sp.X - Bw * 0.5f, By = Sp.Y - R - Bh * 2.2f;
+					if (!bAlly && !Me->HitSeen.Contains(const_cast<AXGearCCPawn*>(Ot))) { continue; }   // 🔴 敵の棒は「自分が 2 秒以内に当てた敵」だけ（docs/89 §7.3。スキャンは段 4）
 					DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), Bx - 1.f, By - 1.f, Bw + 2.f, Bh + 2.f);
 					DrawRect(Tc, Bx, By, Bw * FMath::Clamp(Ot->HP / Ot->MaxHP, 0.f, 1.f), Bh);
 				}

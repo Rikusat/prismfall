@@ -5,6 +5,7 @@
 #include "XGearCCNet.h"       // 🔴 段 2: 網で配る姿
 #include "XGearCCExt.h"       // 🔴 段 2: 落とし口の表（落ち始めの刻みで中心を入れる）
 #include "Components/PrimitiveComponent.h"
+#include "Misc/ScopeExit.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 
@@ -784,7 +785,9 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	OutErrCm = PosErr;
 	NetErrMaxCm = FMath::Max(NetErrMaxCm, PosErr);
 	NetErrWinMaxCm = FMath::Max(NetErrWinMaxCm, PosErr);
-	if (PosErr <= 5.f && YawErr <= 0.5f)   // 🔴 番号のときの状態を比べるだけ（サーバーが当て推量で踏んだ刻みも、入力が同じなら合う）
+	// 🔴 監査 B-2: 位置と向きが合っていても、運動に効く旗（動けない 64・降下中 4）が控えと違えば、正解を土台に踏み直す（置き直しを伴わない切り替え = 出撃・終了）
+	const uint8 MineFlags = (Mine.bFrozen ? 64 : 0) | (Mine.bDropping ? 4 : 0);
+	if (PosErr <= 5.f && YawErr <= 0.5f && MineFlags == (S.Flags & (64 | 4)))   // 番号のときの状態を比べるだけ（サーバーが当て推量で踏んだ刻みも、入力が同じなら合う）
 	{
 		if (Idx > 0) { History.RemoveAt(0, Idx); }   // 照合した番号は先頭に残す（同じ番号でくり返しが進んだ姿が来たときに比べる）
 		return false;
@@ -828,7 +831,12 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 
 void UXGearCCMovement::StepOnce(float Dt)
 {
-	if (bFrozen) { Throttle = 0.f; Steer = 0.f; bBrake = true; bBoost = false; bAimSteer = false; }   // 🔴 段 3: 動けない = 入力を捨ててブレーキ（サーバーも予測も同じ）
+	// 🔴 段 3: 動けない = この刻みの間だけ入力を捨ててブレーキ（サーバーも予測も同じ）。入力の欄そのものは書き潰さない = 刻みの終わりに戻す（監査 B-2:
+	//    潰すと、クライアントが次の刻みの入力を潰れた欄から作って「前後 0・ブレーキ」を番号つきで送っていた）
+	const FCCInput FrozenKeep = MakeInput();
+	const bool bFrozenStep = bFrozen;
+	if (bFrozenStep) { Throttle = 0.f; Steer = 0.f; bBrake = true; bBoost = false; bAimSteer = false; }
+	ON_SCOPE_EXIT { if (bFrozenStep) { ApplyInput(FrozenKeep); } };
 	const FRotator Rot = UpdatedComponent->GetComponentRotation();
 	const FVector Fwd = FRotator(0.f, Rot.Yaw, 0.f).Vector();
 	const FVector Right(-Fwd.Y, Fwd.X, 0.f);

@@ -70,7 +70,7 @@ def audit(src, reg):
 
     # クライアントで動くファイル = GameMode・規則（サーバーだけ）の外の全部。新しいファイルは足した時点で数えられる
     #   （読みを BoardView へ移すだけでは減らない = 相談役 2026-11-19）
-    SERVER_ONLY = ("XGearCCGameMode", "XGearCCRules", "XGearCCCombat", "XGearCCBot")
+    SERVER_ONLY = ("XGearCCGameMode", "XGearCCRules", "XGearCCCombat.", "XGearCCBot")   # 🔴 監査の段 3 B-4: XGearCCCombatView はクライアントの手元 = 数える側
     cli = [f for f in F if not f.startswith(SERVER_ONLY)]
     n, w = count(F, cli, r"AXGearCCGameMode::Get\(|\bGM->|GetAuthGameMode|Cast<\s*AXGearCCGameMode\s*>|AXGearCCGameMode\s*\*")
     row("n2_gm_reads", "N-2", n, w, "機体・HUD・運動が GameMode を読む所（クライアントには無い）")

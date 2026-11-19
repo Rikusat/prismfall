@@ -1302,6 +1302,7 @@ namespace
 
 void AXGearCCPawn::SetDead(bool bIn)
 {
+	if (!HasAuthority()) { return; }   // 🔴 監査 B-4: 書くのはサーバーの規則だけ（クライアントは OnRep_Dead で受ける）
 	bDead = bIn;
 	OnRep_Dead();
 }
@@ -1475,6 +1476,7 @@ void AXGearCCPawn::ClientHit_Implementation(AXGearCCPawn* Target, float Damage, 
 	HitNum = (HitNumT > 0.f) ? HitNum + Damage : Damage;   // 続けて当てている間は足していく
 	HitNumT = 1.2f;
 	if (bKill) { KillFlashT = 2.5f; }
+	if (Target) { HitSeen.Add(Target, 2.f); }   // 当てた敵の棒を 2 秒出す
 }
 
 void AXGearCCPawn::NetAutoFollow()
@@ -1647,8 +1649,9 @@ void AXGearCCPawn::TickNet(float Dt)
 			if (bDead || Move->bFrozen || MaxHP <= 0.f) { LocalFireCredit = 0.f; }
 			else
 			{
-				LocalFireCredit = FMath::Min(LocalFireCredit + Dt, Wp.Interval);
-				if (Move->bFire && LocalFireCredit >= Wp.Interval && !InOwnBaseZone())   // サーバーの規則と同じ確かめ
+				const bool bCanFire = Move->bFire && !InOwnBaseZone();   // サーバーの規則と同じ確かめ・同じ数え方（余りを持ち越す）
+				LocalFireCredit = bCanFire ? (LocalFireCredit + Dt) : FMath::Min(LocalFireCredit + Dt, Wp.Interval);
+				for (int32 Guard = 0; bCanFire && LocalFireCredit >= Wp.Interval && Guard < 4; ++Guard)
 				{
 					LocalFireCredit -= Wp.Interval;
 					const FVector D = FRotator(Move->FirePitchDeg, Move->FireYawDeg, 0.f).Vector();
@@ -1689,10 +1692,10 @@ void AXGearCCPawn::TickNet(float Dt)
 			{
 				if (*It != this && It->Move) { ++NProxy; ProxySteps += It->Move->SimSteps; ProxySnaps += It->NetSnapsRecv; }
 			}
-			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機 %s ｜ 予測の刻み %lld・送った包み %lld（入力 %lld）・届いた姿 %lld・照合 %lld（番号が控えに無い %lld）｜ 戻し %lld 回（平均 %.2f cm・最大 %.2f cm・30 cm 超 %lld）・踏み直した刻み %lld・跳んだ %lld ｜ 照合の差の最大 %.3f cm ｜ この窓: 戻しの最大 %.2f cm・照合の差の最大 %.3f cm・戻しの合計 %.2f cm ｜ 控え %d ｜ 他機 %d 機の刻み %lld（0 が条件）・届いた姿 %lld"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機 %s ｜ 予測の刻み %lld・送った包み %lld（入力 %lld）・届いた姿 %lld・照合 %lld（番号が控えに無い %lld）｜ 戻し %lld 回（平均 %.2f cm・最大 %.2f cm・30 cm 超 %lld）・踏み直した刻み %lld・跳んだ %lld ｜ 照合の差の最大 %.3f cm ｜ この窓: 戻しの最大 %.2f cm・照合の差の最大 %.3f cm・戻しの合計 %.2f cm ｜ 控え %d ｜ 他機 %d 機の刻み %lld（0 が条件）・届いた姿 %lld ｜ 動けない %d・区画で押し戻された刻み %d"),
 			       *GetName(), Move->NetOwnSteps, NetPackets, NetInputsSent, NetSnapsRecv, Move->NetAcks, Move->NetAckMiss,
 			       Move->NetCorr, Move->NetCorr > 0 ? Move->NetCorrSumCm / double(Move->NetCorr) : 0.0, Move->NetCorrMaxCm, Move->NetCorrBig, Move->NetReplayed, NetHardSnaps,
-			       Move->NetErrMaxCm, Move->NetCorrWinMaxCm, Move->NetErrWinMaxCm, float(Move->NetCorrSumCm), Move->History.Num(), NProxy, ProxySteps, ProxySnaps);
+			       Move->NetErrMaxCm, Move->NetCorrWinMaxCm, Move->NetErrWinMaxCm, float(Move->NetCorrSumCm), Move->History.Num(), NProxy, ProxySteps, ProxySnaps, Move->bFrozen ? 1 : 0, Move->ZoneHits);
 			if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld()))
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SHOT] 自機 %s ｜ 見せ弾 %lld 発・手元で敵に当たって見えた %lld・サーバーから届いた当たり %lld ｜ HP %.0f / %.0f"), *GetName(), CV->LocalShots, CV->LocalHits, SrvHits, HP, MaxHP);
@@ -1779,6 +1782,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			}
 		}
 	}
+	for (auto It = HitSeen.CreateIterator(); It; ++It) { It.Value() -= DeltaSeconds; if (It.Value() <= 0.f || !It.Key().IsValid()) { It.RemoveCurrent(); } }
 	HitFlashT = FMath::Max(0.f, HitFlashT - DeltaSeconds);
 	HitNumT = FMath::Max(0.f, HitNumT - DeltaSeconds);
 	KillFlashT = FMath::Max(0.f, KillFlashT - DeltaSeconds);

@@ -155,6 +155,8 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 {
 	if (!InPlay() || !Target || Target->bDead || Amount <= 0.f) { return 0.f; }
 	if (From && (From == Target || From->Team == Target->Team)) { return 0.f; }   // 味方への誤射なし・自分の物で自分は傷つかない
+	// 🔴 監査 B-3（docs/89 §13.4-15）: 拠点の安全地帯 = 外からの弾・爆風は中に効かない・中から外へも効かない。ダメージの口はここ 1 つ = スキルにも同じく効く
+	if (Target->InOwnBaseZone() || (From && From->InOwnBaseZone())) { return 0.f; }
 	const float Dealt = FMath::Min(Amount, Target->HP);
 	Target->HP -= Dealt;
 	if (Target->HP <= 0.f) { Kill(Target, From, Kind); }
@@ -390,6 +392,24 @@ void UXGearCCRules::AdoptLateJoiners()
 
 void UXGearCCRules::TickTest()
 {
+	if (GXGearCCRuleTest == 3 && InPlay())
+	{
+		// 台本 3: 人の機体を 12 秒ごとに倒す（撃破 → 動けない → 復帰の置き直し、の道を形 A で踏む）。拠点の区画の外へ出てから（中は安全）
+		AXGearCCPawn* Me = nullptr;
+		AXGearCCPawn* Foe = nullptr;
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled()) { Me = P; } } }
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (Me && P->Team != Me->Team) { Foe = P; break; } } }
+		const int32 Want = FMath::FloorToInt(GS->Elapsed() / 12.f);
+		if (Me && Foe && !Me->bDead && Want > TestStep && !Me->InOwnBaseZone())
+		{
+			TestStep = Want;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 台本 3: 人の機体 %s を倒す"), MatchT(), *Me->GetName());
+			// 口の確かめ（区画・チーム）を通すために、敵の機体からのダメージとして入れる
+			Me->HP = FMath::Min(Me->HP, 1.f);
+			ApplyDamage(Me, 99999.f, Foe, TEXT("台本"));
+		}
+		return;
+	}
 	if (GXGearCCRuleTest == 2 && InPlay())
 	{
 		// 的の台本（T3）: 人の機体（居なければ A の 1 機目）の前 50〜80 m に、相手のチームの機体を並べ続ける（倒れて復帰したら置き直す）
