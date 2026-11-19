@@ -455,11 +455,12 @@ void UXGearCCRules::TickTest()
 		TArray<AXGearCCPawn*> A, B;
 		AXGearCCPawn* Human = nullptr;
 		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled()) { Human = P; } else { (P->Team == 0 ? A : B).Add(P); } } }
+		// 🔴 単独のランでは A のアサルトは人の機体 = 台本は B のアサルト（人でない）を使い、的は A の人でない 2 機
 		AXGearCCPawn* As = nullptr;
-		for (AXGearCCPawn* P : A) { if (P->RoleIdx == 0) { As = P; break; } }
-		if (!As || B.Num() < 2 || !As->Move) { return; }
-		AXGearCCPawn* B0 = B[0];
-		AXGearCCPawn* B1 = B[1];
+		for (AXGearCCPawn* P : B) { if (P->RoleIdx == 0) { As = P; break; } }
+		if (!As || A.Num() < 2 || !As->Move) { return; }
+		AXGearCCPawn* B0 = A[0];
+		AXGearCCPawn* B1 = A[1];
 		const float T = GS->Elapsed();
 		float ZF = 0.f;
 		const bool bLevel = As->InteriorFloorZM(ZF);
