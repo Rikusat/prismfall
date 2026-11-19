@@ -91,7 +91,9 @@ def main():
     ap.add_argument("--res", default="1600x900")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    slog, clog = os.path.join(a.out, "server.log"), os.path.join(a.out, "client.log")
+    # 🔴 ログは ASCII の場所へ（全角の入った場所を絶対パスのログの引数で渡すと 1 行も書かれなかった = 2026-11-19）→ 終わりに <out> へ写す
+    LOGD = os.path.join(os.path.dirname(UPROJECT), "Saved", "Logs")
+    slog, clog = os.path.join(LOGD, "XGearNet_server.log"), os.path.join(LOGD, "XGearNet_client.log")
     for f in (slog, clog):
         if os.path.exists(f):
             os.remove(f)
@@ -115,7 +117,7 @@ def main():
     t_start = time.time()
     peaks = {"srv_ws": 0.0, "srv_cm": 0.0, "cli_ws": 0.0, "cli_cm": 0.0, "free_min": 1e9, "free0": free_mb()}
     try:
-        cmd = [ED, UPROJECT, a.map, "-server", "-nullrhi", "-unattended", "-nosplash", "-log", "-port=%d" % a.port, "-abslog=" + slog]
+        cmd = [ED, UPROJECT, a.map, "-server", "-nullrhi", "-unattended", "-nosplash", "-port=%d" % a.port, "-log=XGearNet_server.log"]
         if sx:
             cmd.append("-ExecCmds=" + sx)
         srv = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -135,7 +137,7 @@ def main():
         if not a.server_only:
             w, h = a.res.split("x")
             vis = ["-nullrhi"] if a.client_vis == "nullrhi" else ["-RenderOffscreen", "-ResX=" + w, "-ResY=" + h]
-            cmd = [ED, UPROJECT, "127.0.0.1:%d" % a.port, "-game", *vis, "-unattended", "-nosplash", "-log", "-abslog=" + clog]
+            cmd = [ED, UPROJECT, "127.0.0.1:%d" % a.port, "-game", *vis, "-unattended", "-nosplash", "-log=XGearNet_client.log"]
             if cx:
                 cmd.append("-ExecCmds=" + cx)
             cli = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -172,6 +174,10 @@ def main():
         kill(srv)
         time.sleep(2)
         RL.release()
+        import shutil
+        for src, dst in ((slog, "server.log"), (clog, "client.log")):
+            if os.path.exists(src):
+                shutil.copy(src, os.path.join(a.out, dst))
     line = ("[NET-RUN] %s ｜ %s・回した %.0f 秒（全体 %.0f 秒）｜ 遅れ 往復 %g ms・揺れ %g・欠け %g%% ｜ RAM 最大: サーバー WS %.0f / Commit %.0f MB・"
             "クライアント WS %.0f / Commit %.0f MB・合計 Commit %.0f MB ｜ 空きの物理メモリ 起動前 %.0f → 最小 %.0f MB" % (
                 "✅" if rc == 0 else "🔴", "サーバーだけ" if a.server_only else "サーバー + クライアント", a.sec, time.time() - t_start, a.lag, a.jitter, a.loss,
