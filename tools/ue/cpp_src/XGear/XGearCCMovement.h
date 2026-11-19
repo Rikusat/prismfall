@@ -146,7 +146,7 @@ public:
 	struct FCCMoveState
 	{
 		FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector;
-		FRotator Rot = FRotator::ZeroRotator;
+		FQuat Quat = FQuat::Identity;   // 🔴 向きは四元数のまま（角度で控えると往復で最後の桁がずれる = 自己試験の 1 本目が名指しした）
 #define XGEAR_CC_X(T, N) T N{};
 		XGEAR_CC_MOVE_FIELDS(XGEAR_CC_X)
 #undef XGEAR_CC_X

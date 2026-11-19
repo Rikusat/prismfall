@@ -440,7 +440,7 @@ void UXGearCCMovement::ApplyInput(const FCCInput& In)
 void UXGearCCMovement::CaptureState(FCCMoveState& Out) const
 {
 	Out.Pos = UpdatedComponent ? UpdatedComponent->GetComponentLocation() : FVector::ZeroVector;
-	Out.Rot = UpdatedComponent ? UpdatedComponent->GetComponentRotation() : FRotator::ZeroRotator;
+	Out.Quat = UpdatedComponent ? UpdatedComponent->GetComponentQuat() : FQuat::Identity;
 	Out.Vel = Velocity;
 #define XGEAR_CC_X(T, N) Out.N = N;
 	XGEAR_CC_MOVE_FIELDS(XGEAR_CC_X)
@@ -449,7 +449,7 @@ void UXGearCCMovement::CaptureState(FCCMoveState& Out) const
 
 void UXGearCCMovement::RestoreState(const FCCMoveState& In)
 {
-	if (UpdatedComponent) { UpdatedComponent->SetWorldLocationAndRotation(In.Pos, In.Rot, false, nullptr, ETeleportType::TeleportPhysics); }
+	if (UpdatedComponent) { UpdatedComponent->SetWorldLocationAndRotation(In.Pos, In.Quat, false, nullptr, ETeleportType::TeleportPhysics); }
 	Velocity = In.Vel;
 #define XGEAR_CC_X(T, N) N = In.N;
 	XGEAR_CC_MOVE_FIELDS(XGEAR_CC_X)
@@ -470,7 +470,7 @@ bool UXGearCCMovement::StateEqual(const FCCMoveState& A, const FCCMoveState& B, 
 {
 	// 同じプロセスで同じ状態から同じ入力を踏む = ビットまで同じはず（許す幅 0）
 	if (!(A.Pos == B.Pos)) { OutWhy = FString::Printf(TEXT("位置 %s ≠ %s（差 %.5f cm）"), *CCDesc(A.Pos), *CCDesc(B.Pos), FVector::Dist(A.Pos, B.Pos)); return false; }
-	if (!(A.Rot == B.Rot)) { OutWhy = FString::Printf(TEXT("向き %.5f ≠ %.5f"), A.Rot.Yaw, B.Rot.Yaw); return false; }
+	if (!(A.Quat == B.Quat)) { OutWhy = FString::Printf(TEXT("向き %.5f ≠ %.5f（差 %.3e°）"), A.Quat.Rotator().Yaw, B.Quat.Rotator().Yaw, FMath::RadiansToDegrees(A.Quat.AngularDistance(B.Quat))); return false; }
 	if (!(A.Vel == B.Vel)) { OutWhy = FString::Printf(TEXT("速度 %s ≠ %s"), *CCDesc(A.Vel), *CCDesc(B.Vel)); return false; }
 #define XGEAR_CC_X(T, N) if (!(A.N == B.N)) { OutWhy = FString::Printf(TEXT("%s %s ≠ %s"), TEXT(#N), *CCDesc(A.N), *CCDesc(B.N)); return false; }
 	XGEAR_CC_MOVE_FIELDS(XGEAR_CC_X)
