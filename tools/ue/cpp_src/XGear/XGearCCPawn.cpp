@@ -1830,6 +1830,8 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		}
 	}
 	for (auto It = HitSeen.CreateIterator(); It; ++It) { It.Value() -= DeltaSeconds; if (It.Value() <= 0.f || !It.Key().IsValid()) { It.RemoveCurrent(); } }
+	// 🔴 段 4: 見えの器（弾・帯・区画）は、手元の自機が居れば必ず在る（前は最初の 1 発で作った = 撃つ前は帯も区画も描かれなかった）
+	if (IsLocallyControlled() && IsPlayerControlled()) { AXGearCCCombatView::Get(GetWorld()); }
 	HitFlashT = FMath::Max(0.f, HitFlashT - DeltaSeconds);
 	HitNumT = FMath::Max(0.f, HitNumT - DeltaSeconds);
 	KillFlashT = FMath::Max(0.f, KillFlashT - DeltaSeconds);
