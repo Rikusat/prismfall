@@ -460,7 +460,7 @@ void UXGearCCRules::TickTest()
 		O->Move->bSkillF = (T >= 36.f && T < 36.2f) || (T >= 62.f && T < 62.2f) || (T >= 64.f && T < 64.2f) || (T >= 66.f && T < 66.2f);
 		O->Move->bFire = (T >= 68.f && T < 70.5f);
 		if (T >= 68.f && T < 70.5f) { AimBody(B1); }
-		else if (T >= 35.9f && T < 67.f) { AimFloor(B0); }
+		else if (T >= 35.9f && T < 67.f) { AimBody(B0); }   // 照準を機体に乗せる = その足元の床に落ちる（1 本目は床の下を狙って、手前 20.7 m の床に落ちた = 台本の誤り）
 		else { AimBody(B0); }
 		// B0 は 27.2〜29.5 秒、飛んでくるドローンを撃つ
 		if (B0->Move)
