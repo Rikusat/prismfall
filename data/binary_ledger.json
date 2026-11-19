@@ -43,7 +43,7 @@
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
   "count": 390,
-  "total_bytes": 11090752908
+  "total_bytes": 11091328552
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -831,10 +831,10 @@
    "recover": "ai_studio"
   },
   "assets/ai_models/core_conquest/isle/CC_RELIC_PLINTH_01.glb": {
-   "bytes": 7644348,
-   "sha256": "5aa419c3f632d441520f45ab5792ae0076584e305f318c264e364895e8b43299",
-   "head_sha256": "8fb30b5f541f41474c9ef21a3560a7d11730d666c69a0b46676133db9b0c39e9",
-   "tail_sha256": "9e3d02fc3a80139b65acafebde1a69faa689c4e6719a6cc12717ca7ab4a3efd9",
+   "bytes": 8219992,
+   "sha256": "755791f661c8559319bbad71c52d8208a9e77eeedeeffac31d230f94f44cc8a7",
+   "head_sha256": "a2f0f2002126fdd164e5eab305ed333f30c0939480e8c49c11906a3464024f61",
+   "tail_sha256": "a7b6874509ded7ee559ce1bef618a1cc2b3b15c9eb77de5918d93f186747527b",
    "class": "archive",
    "recover": "ai_studio"
   },

@@ -49,6 +49,12 @@ SKIP_GROUPS = {"gears"}          # 機体 = cc_gear_intake.py
 CT = {5120: ("b", 1), 5121: ("B", 1), 5122: ("h", 2), 5123: ("H", 2), 5125: ("I", 4), 5126: ("f", 4)}
 BOTTOM_SLICE = 0.02              # 底の切り口 = 高さの 2%
 RATIO_TOL = 0.15                 # 比率のずれ（発注に対して ±15% を越えたら名指し）
+# 🔴 C-4H 段 9: 棚の資産のうち conform しない物（受け入れの物差しの外 = 盤面に置かない + conform の作法の外で止まる物）= 理由を印字して進む。
+#    加工済み（前の版の conform）と UE の網はそのまま = 置かないので見えは変わらない。出し直しが来たら行を外す（外さないと新しい原本が取り込まれない）
+#    置かない物の表 = tools/c2n/kit/cc_stage6.py の TB6_SHELF（こちらは「conform もしない」物だけ）
+SHELF_NO_CONFORM = {
+    "CC_RELIC_PLINTH_01": "C-4H 段 9 = E2 の 2 体目も棚（docs/81 §0f）。原本の原点が水平に底の中心から 1.1 cm 外れている（conform は Y だけ動かす = 止まる）",
+}
 
 
 # ------------------------------------------------------------------ 登録簿（置き場の一覧）と発注表
@@ -344,6 +350,9 @@ def main():
         m = allm[r["key"]]
         rot = 90.0 if m["ext"][2] > m["ext"][0] else 0.0       # Y まわり +90° = 旧 Z → 新 X（x' = z）
         out = os.path.join(OUT_SUB, r["key"] + "_ai.glb")
+        if r["key"] in SHELF_NO_CONFORM:
+            print("  棚 %s — conform しない（%s）・加工済みは%s" % (r["key"], SHELF_NO_CONFORM[r["key"]], "前の版のまま（置かない）" if os.path.exists(out) else "無い（置かない）"))
+            continue
         if a.if_needed and os.path.exists(out):
             # 省略の三条件（docs/52 §3）: ① 中身で判定（原本と出力の BIN の sha・記録した回転）② 出力そのものを読んで確かめる ③ 理由を印字
             try:
