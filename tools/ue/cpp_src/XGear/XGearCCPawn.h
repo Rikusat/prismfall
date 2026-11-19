@@ -53,6 +53,7 @@ public:
 	int32 ZonesTeam = -99;            // 運動へ相手の拠点の区画を入れたときのチーム（変わったら入れ直す）
 	float LocalFireCredit = 0.f;      // クライアントの自機の見せ弾の間隔（サーバーと同じ式）
 	FVector MuzzleWorld(const FVector& Dir) const;   // 砲口（船体の中心の少し上・向きへ半長 + 0.6 m）
+	bool InOwnBaseZone() const;       // 自陣の拠点の区画の中（撃てない・回復する）= 盤面の表 + チーム（両側で同じ）
 	bool MuzzleBlocked(const FVector& Muzzle) const; // 船体の中心 → 砲口 の間に世界の物が在る（壁に鼻先を付けている）= その発は出ない
 	void TickFireInput();             // 手元の自機: 左クリックと照準の先 → 運動の入力の欄（bFire・撃つ向き）
 	UFUNCTION(NetMulticast, Unreliable) void MultiFire(FVector_NetQuantize Origin, FVector_NetQuantizeNormal Dir, uint8 Weapon);   // 見せ弾（全員）

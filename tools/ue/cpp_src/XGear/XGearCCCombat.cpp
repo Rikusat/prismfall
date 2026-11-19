@@ -63,7 +63,7 @@ void UXGearCCRules::TickCombat(float Dt)
 		if (P->bDead || !P->Move || P->Move->bFrozen) { P->FireCredit = 0.f; continue; }
 		const FWeapon& Wp = Weapons[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)];
 		P->FireCredit = FMath::Min(P->FireCredit + Dt, Wp.Interval);
-		if (P->Move->bFire && P->FireCredit >= Wp.Interval && !InBase(P->Team, P->MapXY()))   // 🔴 拠点の区画の中からは撃てない（docs/89 §13.4-15）
+		if (P->Move->bFire && P->FireCredit >= Wp.Interval && !P->InOwnBaseZone())   // 🔴 拠点の区画の中からは撃てない（docs/89 §13.4-15・見せ弾と同じ関数）
 		{
 			P->FireCredit -= Wp.Interval;
 			FireFrom(P);

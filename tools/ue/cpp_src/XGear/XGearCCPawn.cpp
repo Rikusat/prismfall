@@ -1402,6 +1402,18 @@ FVector AXGearCCPawn::MuzzleWorld(const FVector& Dir) const
 	return Hull->GetComponentLocation() + FVector(0.f, 0.f, 30.f) + Dir * ((Move ? Move->HalfLenCm : 160.f) + 60.f);
 }
 
+bool AXGearCCPawn::InOwnBaseZone() const
+{
+	const UXGearCCBoard* B = UXGearCCBoard::Get(GetWorld());
+	if (!B) { return false; }
+	const FVector2D Here = MapXY();
+	for (const FXGearCCSite& S : B->Sites)
+	{
+		if (S.Kind == TEXT("base") && S.Team == Team && FVector2D::Distance(Here, S.P) <= BaseZoneRM) { return true; }
+	}
+	return false;
+}
+
 bool AXGearCCPawn::MuzzleBlocked(const FVector& Muzzle) const
 {
 	FCollisionObjectQueryParams Obj;
@@ -1636,7 +1648,7 @@ void AXGearCCPawn::TickNet(float Dt)
 			else
 			{
 				LocalFireCredit = FMath::Min(LocalFireCredit + Dt, Wp.Interval);
-				if (Move->bFire && LocalFireCredit >= Wp.Interval)
+				if (Move->bFire && LocalFireCredit >= Wp.Interval && !InOwnBaseZone())   // サーバーの規則と同じ確かめ
 				{
 					LocalFireCredit -= Wp.Interval;
 					const FVector D = FRotator(Move->FirePitchDeg, Move->FireYawDeg, 0.f).Vector();
