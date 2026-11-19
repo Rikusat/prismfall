@@ -61,7 +61,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	if (!W) { return; }
 	if (!Mid)
 	{
-		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/Materials/M_XG_VertexEmissive.M_XG_VertexEmissive")))
+		// 🔴 段 4: CC の材（21_build_cc_view_emissive.py）。前の M_XG_VertexEmissive は発光のピンが繋がっていなかった = 帯も見せ弾も黒い面だった
+		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/Materials/M_XG_CCViewEmissive.M_XG_CCViewEmissive")))
 		{
 			Mid = UMaterialInstanceDynamic::Create(Base, this);
 			Mid->SetScalarParameterValue(TEXT("EmissiveMul"), ViewHdrK);   // 🔴 段 4: 頂点色（1.0 で頭打ち）× この倍率 = 本当の光の強さ

@@ -82,6 +82,8 @@ INPUTS = {
     "20_import_cc_kit.py": ["assets/ai_processed/cc_kit/*.glb", "tools/ue/20_import_cc_kit.py"],
     # 🔴 L-A ビット 2: LUT の取り込み（入力 = LUT の表とスクリプト自身）
     "19_build_look_la.py": ["data/look/LUT_*.png", "tools/ue/19_build_look_la.py"],
+    # 🔴 完成フェーズ 段 4: CC の見えの器の材（入力 = スクリプト自身）
+    "21_build_cc_view_emissive.py": ["tools/ue/21_build_cc_view_emissive.py"],
     # ready の前段（UE を使わない工程）
     "motion_conform": ["assets/ai_processed/guardian_motions/*.glb",
                        "assets/ai_processed/pe_active_motions/*.glb"],
@@ -141,6 +143,7 @@ ARTIFACTS = {
     "20_import_cc_kit.py": ["CC/KitAssets/**/*.uasset"],
     # 🔴 L-A ビット 2: LUT（/Game/XGear/Look）
     "19_build_look_la.py": ["Look/*.uasset"],
+    "21_build_cc_view_emissive.py": ["Materials/M_XG_CCViewEmissive.uasset"],
     # motion_conform の成果物は Content ではなく Saved/motion_conform（root を呼び出し側が渡す）
     "motion_conform": ["*.glb"],
 }
@@ -161,6 +164,7 @@ ARTIFACT_EXCLUDE = {
                        "Materials/M_KingGateMask.uasset",
                        "Materials/MPC_XGearLook.uasset", "Materials/M_XGLook_*.uasset", "Materials/MI_XGLook_*.uasset",
                        "Materials/M_XGear_Crystal.uasset", "Materials/M_XG_GearCore4.uasset",
+                       "Materials/M_XG_CCViewEmissive.uasset",   # 完成フェーズ 段 4: 21 の領分（CC の材を足しても PRISMFALL の 10 を走らせない）
                        "F2/*/Materials/*.uasset"],
     "11_reimport_gears.py": ["Materials/M_XG_GearMask4.uasset"],
     "17_build_cc_basin.py": ["CC/Kit/**/*.uasset", "CC/KitMaterials/*.uasset",   # C-2N-B: 18 の領分

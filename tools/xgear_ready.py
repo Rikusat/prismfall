@@ -77,7 +77,8 @@ CC_MAP = "/Game/XGear/Maps/XGear_CC_BasinA"
 CC_CONTENT = ["02_import_ai_assets.py", "17_build_cc_basin.py",
               "20_import_cc_kit.py",   # 🔴 C-2N-D: 盤面の資産（柱・門・橋脚・遮蔽・縁の岩）= CC の列だけ（PRISMFALL の 02 の入力に混ぜない）。18 の前
               "18_build_cc_kit.py",    # C-2N-B: 18 = 設計の道具の盤面
-              "19_build_look_la.py"]   # L-A ビット 2: LUT（PRISMFALL の列と共通）
+              "19_build_look_la.py",   # L-A ビット 2: LUT（PRISMFALL の列と共通）
+              "21_build_cc_view_emissive.py"]   # 完成フェーズ 段 4: 見えの器（見せ弾・帯・区画）の材（CC の列だけ）
 #            F-2（docs/25）+ v10.2 機体再取込 + v11 Guardian モーション
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
 SHOT_DIR = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
