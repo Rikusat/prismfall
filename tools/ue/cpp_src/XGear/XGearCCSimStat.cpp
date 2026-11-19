@@ -21,6 +21,7 @@ namespace
 	double GWinT0 = -1.0;
 	int64 GTestN = 0, GTestEq = 0, GTestNe = 0;
 	FString GTestWhy;
+	float GTestMaxPos = 0.f, GTestMaxYaw = 0.f;
 	double GTestT0 = -1.0;
 }
 
@@ -45,9 +46,11 @@ XGearCCSimStat::FStepScope::~FStepScope()
 	}
 }
 
-void XGearCCSimStat::NoteStateTest(bool bEqual, const FString& Why)
+void XGearCCSimStat::NoteStateTest(bool bEqual, const FString& Why, float PosErrCm, float YawErrDeg)
 {
 	++GTestN;
+	GTestMaxPos = FMath::Max(GTestMaxPos, PosErrCm);
+	GTestMaxYaw = FMath::Max(GTestMaxYaw, YawErrDeg);
 	if (bEqual) { ++GTestEq; }
 	else
 	{
@@ -86,8 +89,8 @@ void XGearCCSimStat::Report(UWorld* W)
 		if (GTestT0 < 0.0) { GTestT0 = Now; }
 		else if (Now - GTestT0 >= 5.0)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[CC-STATE] 自己試験（状態を戻して %d 刻み踏み直す%s）｜ 累計 試し %lld・一致 %lld・不一致 %lld%s%s"),
-			       StateTestSteps(), StateTestNeg() ? TEXT("・陰性対照 = 欄を 1 つ狂わせた") : TEXT(""), GTestN, GTestEq, GTestNe, GTestNe > 0 ? TEXT(" ｜ 🔴 最初の不一致: ") : TEXT(""), *GTestWhy);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-STATE] 自己試験（状態を戻して %d 刻み踏み直す%s）｜ 累計 試し %lld・一致 %lld・不一致 %lld ｜ 2 回の差の最大: 位置 %.3e cm・向き %.3e°（許す幅 0.01 cm・0.001°）%s%s"),
+			       StateTestSteps(), StateTestNeg() ? TEXT("・陰性対照 = 欄を 1 つ狂わせた") : TEXT(""), GTestN, GTestEq, GTestNe, GTestMaxPos, GTestMaxYaw, GTestNe > 0 ? TEXT(" ｜ 🔴 最初の不一致: ") : TEXT(""), *GTestWhy);
 			GTestT0 = Now;
 		}
 	}

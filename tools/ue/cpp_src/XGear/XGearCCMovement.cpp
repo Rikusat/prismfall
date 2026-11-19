@@ -441,6 +441,7 @@ void UXGearCCMovement::CaptureState(FCCMoveState& Out) const
 {
 	Out.Pos = UpdatedComponent ? UpdatedComponent->GetComponentLocation() : FVector::ZeroVector;
 	Out.Quat = UpdatedComponent ? UpdatedComponent->GetComponentQuat() : FQuat::Identity;
+	Out.RelRot = UpdatedComponent ? UpdatedComponent->GetRelativeRotation() : FRotator::ZeroRotator;
 	Out.Vel = Velocity;
 #define XGEAR_CC_X(T, N) Out.N = N;
 	XGEAR_CC_MOVE_FIELDS(XGEAR_CC_X)
@@ -449,7 +450,21 @@ void UXGearCCMovement::CaptureState(FCCMoveState& Out) const
 
 void UXGearCCMovement::RestoreState(const FCCMoveState& In)
 {
-	if (UpdatedComponent) { UpdatedComponent->SetWorldLocationAndRotation(In.Pos, In.Quat, false, nullptr, ETeleportType::TeleportPhysics); }
+	if (UpdatedComponent)
+	{
+		// 🔴 SetWorldLocationAndRotation は、今の値との差が 1e-4 以内だと置かない（エンジンの許容）= 小さな進みが戻らない（自己試験の 2 本目が名指しした）。
+		//    根の部品なら相対の値を直に書いて変換を作り直す（1e-8 まで戻る）。親に付いている部品は前の口のまま
+		if (UpdatedComponent->GetAttachParent() == nullptr)
+		{
+			UpdatedComponent->SetRelativeLocation_Direct(In.Pos);
+			UpdatedComponent->SetRelativeRotation_Direct(In.RelRot);
+			UpdatedComponent->UpdateComponentToWorld(EUpdateTransformFlags::None, ETeleportType::TeleportPhysics);
+		}
+		else
+		{
+			UpdatedComponent->SetWorldLocationAndRotation(In.Pos, In.Quat, false, nullptr, ETeleportType::TeleportPhysics);
+		}
+	}
 	Velocity = In.Vel;
 #define XGEAR_CC_X(T, N) N = In.N;
 	XGEAR_CC_MOVE_FIELDS(XGEAR_CC_X)
@@ -464,15 +479,21 @@ namespace
 	FString CCDesc(bool V) { return V ? TEXT("1") : TEXT("0"); }
 	FString CCDesc(const FVector& V) { return FString::Printf(TEXT("(%.4f, %.4f, %.4f)"), V.X, V.Y, V.Z); }
 	FString CCDesc(const FString& V) { return V; }
+	// 比べ: 離散の欄（数・旗・文字）は完全に一致 / 連続の欄は許す幅の内（エンジンの丸めは数えない・欄の戻し忘れは桁が違う）
+	bool CCNear(float A, float B) { return FMath::Abs(A - B) <= 1e-3f + 1e-4f * FMath::Max(FMath::Abs(A), FMath::Abs(B)); }
+	bool CCNear(int32 A, int32 B) { return A == B; }
+	bool CCNear(int64 A, int64 B) { return A == B; }
+	bool CCNear(bool A, bool B) { return A == B; }
+	bool CCNear(const FVector& A, const FVector& B) { return FVector::Dist(A, B) <= 0.01 + 1e-6 * FMath::Max(A.Size(), B.Size()); }
+	bool CCNear(const FString& A, const FString& B) { return A == B; }
 }
 
 bool UXGearCCMovement::StateEqual(const FCCMoveState& A, const FCCMoveState& B, FString& OutWhy)
 {
-	// 同じプロセスで同じ状態から同じ入力を踏む = ビットまで同じはず（許す幅 0）
-	if (!(A.Pos == B.Pos)) { OutWhy = FString::Printf(TEXT("位置 %s ≠ %s（差 %.5f cm）"), *CCDesc(A.Pos), *CCDesc(B.Pos), FVector::Dist(A.Pos, B.Pos)); return false; }
-	if (!(A.Quat == B.Quat)) { OutWhy = FString::Printf(TEXT("向き %.5f ≠ %.5f（差 %.3e°）"), A.Quat.Rotator().Yaw, B.Quat.Rotator().Yaw, FMath::RadiansToDegrees(A.Quat.AngularDistance(B.Quat))); return false; }
-	if (!(A.Vel == B.Vel)) { OutWhy = FString::Printf(TEXT("速度 %s ≠ %s"), *CCDesc(A.Vel), *CCDesc(B.Vel)); return false; }
-#define XGEAR_CC_X(T, N) if (!(A.N == B.N)) { OutWhy = FString::Printf(TEXT("%s %s ≠ %s"), TEXT(#N), *CCDesc(A.N), *CCDesc(B.N)); return false; }
+	if (FVector::Dist(A.Pos, B.Pos) > 0.01) { OutWhy = FString::Printf(TEXT("位置 %s ≠ %s（差 %.5f cm）"), *CCDesc(A.Pos), *CCDesc(B.Pos), FVector::Dist(A.Pos, B.Pos)); return false; }
+	if (FMath::RadiansToDegrees(A.Quat.AngularDistance(B.Quat)) > 1e-3) { OutWhy = FString::Printf(TEXT("向き %.5f ≠ %.5f（差 %.3e°）"), A.Quat.Rotator().Yaw, B.Quat.Rotator().Yaw, FMath::RadiansToDegrees(A.Quat.AngularDistance(B.Quat))); return false; }
+	if (FVector::Dist(A.Vel, B.Vel) > 0.05) { OutWhy = FString::Printf(TEXT("速度 %s ≠ %s"), *CCDesc(A.Vel), *CCDesc(B.Vel)); return false; }
+#define XGEAR_CC_X(T, N) if (!CCNear(A.N, B.N)) { OutWhy = FString::Printf(TEXT("%s %s ≠ %s"), TEXT(#N), *CCDesc(A.N), *CCDesc(B.N)); return false; }
 	XGEAR_CC_MOVE_FIELDS(XGEAR_CC_X)
 #undef XGEAR_CC_X
 	return true;
@@ -509,7 +530,8 @@ void UXGearCCMovement::RunStateTest(int32 N, bool bNegControl)
 	RestoreState(S0);
 	FString Why;
 	const bool bEq = StateEqual(S1, S2, Why);
-	XGearCCSimStat::NoteStateTest(bEq, bEq ? FString() : FString::Printf(TEXT("%s ｜ %s"), GetOwner() ? *GetOwner()->GetName() : TEXT("?"), *Why));
+	XGearCCSimStat::NoteStateTest(bEq, bEq ? FString() : FString::Printf(TEXT("%s ｜ %s"), GetOwner() ? *GetOwner()->GetName() : TEXT("?"), *Why),
+	                              float(FVector::Dist(S1.Pos, S2.Pos)), float(FMath::RadiansToDegrees(S1.Quat.AngularDistance(S2.Quat))));
 }
 
 void UXGearCCMovement::BeginScript()

@@ -146,7 +146,8 @@ public:
 	struct FCCMoveState
 	{
 		FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector;
-		FQuat Quat = FQuat::Identity;   // 🔴 向きは四元数のまま（角度で控えると往復で最後の桁がずれる = 自己試験の 1 本目が名指しした）
+		FQuat Quat = FQuat::Identity;            // 比べる用（世界の向き）
+		FRotator RelRot = FRotator::ZeroRotator;   // 戻す用 = 部品が持っている相対の向きそのもの（直に書き戻す）
 #define XGEAR_CC_X(T, N) T N{};
 		XGEAR_CC_MOVE_FIELDS(XGEAR_CC_X)
 #undef XGEAR_CC_X
@@ -155,7 +156,7 @@ public:
 	void ApplyInput(const FCCInput& In);        // 構造体 → 入力の欄
 	void CaptureState(FCCMoveState& Out) const;
 	void RestoreState(const FCCMoveState& In);
-	static bool StateEqual(const FCCMoveState& A, const FCCMoveState& B, FString& OutWhy);
+	static bool StateEqual(const FCCMoveState& A, const FCCMoveState& B, FString& OutWhy);   // 離散の欄は完全に一致・連続の欄は許す幅の内
 	void SimulateSteps(const TArray<FCCInput>& Ins);   // 刻みを直に踏む（予測のやり直し・自己試験）。余り（SimAccum）は触らない
 	void RunStateTest(int32 N, bool bNegControl);      // 控える → N 刻み → 戻す → もう一度 → 比べる → 元へ戻す（xgear.CCStateTest）
 	// 台本（xgear.CCScript）: 入力を刻みの番号だけで決める = フレームの切れ方・時間の倍率に依らず同じ結果になるはず

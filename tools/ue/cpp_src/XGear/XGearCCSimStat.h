@@ -19,7 +19,7 @@ namespace XGearCCSimStat
 		FStepScope();
 		~FStepScope();
 	};
-	void NoteStateTest(bool bEqual, const FString& Why);
+	void NoteStateTest(bool bEqual, const FString& Why, float PosErrCm, float YawErrDeg);
 	void NoteScript(const FString& Who, int64 RelStep, const FVector& PosCm, float YawDeg, float SpeedMps);
 	void Report(UWorld* W);              // 規則の側の Tick から毎フレーム呼ぶ（5 秒ごとに 1 行ずつ）
 }
