@@ -1585,6 +1585,32 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			VisRoot->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 		}
 	}
+	if (XGearCCSimStat::SmoothOn() && IsLocallyControlled() && VisRoot && Move && DeltaSeconds > 1e-5f)
+	{
+		// 🔴 段 2 の計器: 見えの位置が 1 フレームに動いた距離 −（運動の速さ × フレームの時間）
+		const FVector Vp = VisRoot->GetComponentLocation();
+		const float Sp = float(Move->Velocity.Size2D());
+		if (bSmoothPrev && Sp >= 500.f)
+		{
+			const float D = float(FVector::Dist2D(Vp, SmoothPrev));
+			const float Ex = Sp * DeltaSeconds;
+			const float E = D - Ex;
+			++SmoothN;
+			SmoothSq += double(E) * E;
+			SmoothRelSq += double(E / Ex) * (E / Ex);
+			SmoothMax = FMath::Max(SmoothMax, FMath::Abs(E));
+		}
+		SmoothPrev = Vp;
+		bSmoothPrev = true;
+		SmoothT += DeltaSeconds;
+		if (SmoothT >= 5.f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SMOOTH] %s ｜ 刻み %.0f /s ｜ フレーム %d（%.0f fps）｜ 見えの移動 − 速さ × 時間: 二乗平均 %.3f cm（1 フレームの移動の %.2f%%）・最大 %.2f cm"),
+			       *GetName(), UXGearCCMovement::SimHz(), SmoothN, float(SmoothN) / SmoothT, SmoothN > 0 ? FMath::Sqrt(SmoothSq / SmoothN) : 0.0,
+			       SmoothN > 0 ? 100.0 * FMath::Sqrt(SmoothRelSq / SmoothN) : 0.0, SmoothMax);
+			SmoothN = 0; SmoothSq = 0.0; SmoothRelSq = 0.0; SmoothMax = 0.f; SmoothT = 0.f;
+		}
+	}
 	XGearLookLB::TickGearShadow(this);   // 🔴 Ric 2026-11-13: 機体は影を落とさない
 	if (!bLookApplied)
 	{

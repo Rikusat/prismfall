@@ -52,6 +52,12 @@ public:
 	void LogParity(const TCHAR* Side);
 	void NetAutoFollow();             // xgear.CCNetAuto: 周回の道を追う（クライアントの自機・T2）
 	int32 AutoSeg = -1;
+	// xgear.CCSmooth: 見えの位置のなめらかさ
+	FVector SmoothPrev = FVector::ZeroVector;
+	bool bSmoothPrev = false;
+	int32 SmoothN = 0;
+	double SmoothSq = 0.0, SmoothRelSq = 0.0;
+	float SmoothMax = 0.f, SmoothT = 0.f;
 
 	// ---- 設定（GameMode が書く。真実源は GameMode）----
 	UPROPERTY(ReplicatedUsing = OnRep_Config) int32 Team = 0;                 // 0 = A / 1 = B
