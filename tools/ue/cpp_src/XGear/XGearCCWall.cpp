@@ -4,6 +4,7 @@
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
+#include "XGearCCSimStat.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -148,7 +149,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 		if (const APlayerController* PC = W->GetFirstPlayerController())
 		{
 			const AXGearCCPawn* Me = Cast<AXGearCCPawn>(PC->GetPawn());
-			if (Me && Me->Move && Me->Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn) { Lead = float(Me->Move->History.Num()) * Me->Move->FixedDt; }
+			if (Me && Me->Move && Me->Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn) { Lead = float(Me->Move->History.Num()) * Me->Move->FixedDt * XGearCCSimStat::LeadK(); }
 		}
 	}
 	const float GrowFrom = SolidTime - Skill::WallGrowSec;

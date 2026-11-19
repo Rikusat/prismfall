@@ -46,6 +46,10 @@ static int32 GXGearCCSkillProbe = 0;
 static FAutoConsoleVariableRef CVarXGearCCSkillProbe(TEXT("xgear.CCSkillProbe"), GXGearCCSkillProbe,
 	TEXT("CC 網の試し（完成フェーズ 段 4）: 1 = 手元の自機が 4 Hz で [CC-SKILLV]（速さ・ヨー・状態・EN・奥の手・戻し・上り下りのバイト）を出す。既定 0"));
 bool XGearCCSimStat::SkillProbe() { return GXGearCCSkillProbe != 0; }
+static float GXGearCCLeadK = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCLeadK(TEXT("xgear.CCLeadK"), GXGearCCLeadK,
+	TEXT("CC 網（完成フェーズ 段 4）: クライアントの自機が、時刻で入り切りする物（壁の当たり・区画の終わり）を早める先行分 = 控えの数 × 刻み × この数。既定 1.0"));
+float XGearCCSimStat::LeadK() { return GXGearCCLeadK; }
 static int32 GXGearCCNetNoSkillCmp = 0;
 static FAutoConsoleVariableRef CVarXGearCCNetNoSkillCmp(TEXT("xgear.CCNetNoSkillCmp"), GXGearCCNetNoSkillCmp,
 	TEXT("CC 網の試し（完成フェーズ 段 4・陰性対照）: 1 = 自機の照合で、スキルの欄（麻痺・速さの倍率・ブースト不可）を比べない。既定 0"));

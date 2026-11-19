@@ -16,6 +16,7 @@ namespace XGearCCSimStat
 	bool SmoothOn();                     // xgear.CCSmooth（1 = 自機の見えの位置のなめらかさを [CC-SMOOTH] に出す）
 	int32 NetAutoSkillMode();            // 1 = スキルを周期で押す / 2 = 人の操作の重い側（照準へ舵 入・射撃を押したまま・照準を振り続ける = 上りの量を測る）
 	bool NetAutoSkill();                 // xgear.CCNetAutoSkill（1 = 手元の自機が 12 秒の周期で Q・F・E を押す = 段 4 の入力の道の証人）
+	float LeadK();                       // xgear.CCLeadK（クライアントの先行分の倍率・既定 1.0）
 	bool SkillProbe();                   // xgear.CCSkillProbe（1 = 手元の自機が 4 Hz で [CC-SKILLV] の行を出す）
 	bool NoSkillCmp();                   // xgear.CCNetNoSkillCmp（1 = 陰性対照: スキルの欄の照合を外す）
 	bool NetAutoFire();                  // xgear.CCNetAutoFire（1 = 自機がいちばん近い敵を自動で狙って撃つ = T3）

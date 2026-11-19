@@ -861,6 +861,7 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	NetCorrSumCm += OutShiftCm;
 	NetCorrMaxCm = FMath::Max(NetCorrMaxCm, OutShiftCm);
 	NetCorrWinMaxCm = FMath::Max(NetCorrWinMaxCm, OutShiftCm);
+	NetCorrLastCm = OutShiftCm;
 	if (bSwitch) { ++NetCorrSwitch; NetCorrSwitchMaxCm = FMath::Max(NetCorrSwitchMaxCm, OutShiftCm); }
 	else { NetCorrOtherMaxCm = FMath::Max(NetCorrOtherMaxCm, OutShiftCm); }
 	if (OutShiftCm > 30.f) { ++NetCorrBig; }
