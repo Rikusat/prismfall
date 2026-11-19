@@ -15,182 +15,176 @@
   {
    "name": "AXGearCCGameState::Phase",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::MatchStartTime",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::MatchLengthSec",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::EndgameAtSec",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::EndedTime",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::ScoreA",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::ScoreB",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::TargetScore",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::CoreOwner",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::CoreCapTeam",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::CoreProgress",
    "to": "全員",
-   "rate": "変わったとき",
-   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
-  },
-  {
-   "name": "AXGearCCGameState::CoreInsideA",
-   "to": "全員",
-   "rate": "変わったとき",
-   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
-  },
-  {
-   "name": "AXGearCCGameState::CoreInsideB",
-   "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::SubOwner0",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::SubOwner1",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::SubCapTeam0",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::SubCapTeam1",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::SubProgress0",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::SubProgress1",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCGameState::Winner",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
   },
   {
    "name": "AXGearCCPlayerState::Team",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
    "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
   },
   {
    "name": "AXGearCCPlayerState::RoleIdx",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
    "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
   },
   {
    "name": "AXGearCCPlayerState::Kills",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
    "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
   },
   {
    "name": "AXGearCCPlayerState::Assists",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
    "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
   },
   {
    "name": "AXGearCCPlayerState::Deaths",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
    "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
   },
   {
    "name": "AXGearCCPlayerState::CaptureSec",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
    "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
   },
   {
    "name": "AXGearCCPlayerState::DamageDealt",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
    "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
   },
   {
    "name": "AXGearCCPlayerState::HealingDone",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
    "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
   },
   {
    "name": "AXGearCCPlayerState::RespawnAtTime",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
    "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
   },
   {
    "name": "AXGearCCPlayerState::bIsBot",
    "to": "全員",
-   "rate": "変わったとき",
+   "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
    "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::bCoreContested",
+   "to": "全員",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
+   "note": "争奪か（1 ビット）。内部に居る数そのものは配らない（N-10 = 分身の有無を推せる）"
   }
  ],
  "team_only": [
@@ -201,7 +195,8 @@
   "Revealed",
   "UltCharge",
   "SkillCd",
-  "Cooldown"
+  "Cooldown",
+  "CoreInside"
  ],
  "server_only_writes": [
   {
@@ -231,6 +226,31 @@
     "XGearCCRules\\.cpp",
     "XGearCCGameState\\.h"
    ]
+  },
+  {
+   "name": "試合の状態（GameState の欄）",
+   "pattern": "(->|\\.)(Phase|MatchStartTime|MatchLengthSec|EndgameAtSec|EndedTime|ScoreA|ScoreB|TargetScore|CoreCapTeam|bCoreContested|CoreInsideCount[AB]|SubCapTeam[01]|SubProgress[01]|Winner)\\s*(=[^=]|\\+=|-=|\\+\\+|--)",
+   "allow_files": [
+    "XGearCCGameMode\\.(cpp|h)",
+    "XGearCCRules\\.cpp"
+   ]
+  },
+  {
+   "name": "持ち主の状態（PlayerState の欄）",
+   "pattern": "(->|\\.)(Kills|Assists|Deaths|CaptureSec|DamageDealt|HealingDone|RespawnAtTime|bIsBot)\\s*(=[^=]|\\+=|-=|\\+\\+|--)",
+   "allow_files": [
+    "XGearCCGameMode\\.(cpp|h)",
+    "XGearCCRules\\.cpp",
+    "XGearCCCombat\\.cpp"
+   ]
+  }
+ ],
+ "inherited": [
+  {
+   "name": "AXGearCCPawn（APawn の既定 = bReplicates・動きの複製）",
+   "to": "全員",
+   "rate": "上限 100 /s（APawn の既定・サーバーの回る回数まで）",
+   "note": "コードで切っていない = 生きている（監査役 D-2）。段 2 で「切って自前の状態を配る」と決めて、この行を書き直す。大きさは未測定。🔴 道具はこの鍵をまだ読まない"
   }
  ]
 }

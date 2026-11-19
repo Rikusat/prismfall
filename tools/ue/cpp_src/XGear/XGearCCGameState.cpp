@@ -45,8 +45,7 @@ void AXGearCCGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AXGearCCGameState, CoreOwner);
 	DOREPLIFETIME(AXGearCCGameState, CoreCapTeam);
 	DOREPLIFETIME(AXGearCCGameState, CoreProgress);
-	DOREPLIFETIME(AXGearCCGameState, CoreInsideA);
-	DOREPLIFETIME(AXGearCCGameState, CoreInsideB);
+	DOREPLIFETIME(AXGearCCGameState, bCoreContested);
 	DOREPLIFETIME(AXGearCCGameState, SubOwner0);
 	DOREPLIFETIME(AXGearCCGameState, SubOwner1);
 	DOREPLIFETIME(AXGearCCGameState, SubCapTeam0);
@@ -54,6 +53,11 @@ void AXGearCCGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AXGearCCGameState, SubProgress0);
 	DOREPLIFETIME(AXGearCCGameState, SubProgress1);
 	DOREPLIFETIME(AXGearCCGameState, Winner);
+}
+
+AXGearCCPlayerState::AXGearCCPlayerState()
+{
+	SetNetUpdateFrequency(10.f);   // 台帳（data/cc_net_registry.json）の頻度と同じ数
 }
 
 void AXGearCCPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

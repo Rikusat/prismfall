@@ -42,8 +42,10 @@ public:
 	UPROPERTY(Replicated) int8 CoreOwner = -1;             // −1 = 中立 / 0 = A / 1 = B
 	UPROPERTY(Replicated) int8 CoreCapTeam = -1;           // いま制圧を進めている側
 	UPROPERTY(Replicated) float CoreProgress = 0.f;        // 0〜1（中立化と制圧を合わせた進み）
-	UPROPERTY(Replicated) uint8 CoreInsideA = 0;           // 内部に居る数（床から 2.5 m 以内・飛行と分身は数えない）
-	UPROPERTY(Replicated) uint8 CoreInsideB = 0;
+	// 🔴 監査役 B-1（N-10）: 内部に居る数は配らない（分身を数えない数 = 敵は「見えている数」と引き算して分身の有無を推せる）。配るのは「争奪か」の 1 ビットだけ。
+	//    数そのものはサーバーの規則が持つ（複製しない = クライアントでは既定の 0 のまま・読まない）
+	UPROPERTY(Replicated) bool bCoreContested = false;     // 争奪（両チームの本物が内部に居る）
+	uint8 CoreInsideCountA = 0, CoreInsideCountB = 0;      // サーバーだけ（床から 2.5 m 以内・飛行と分身は数えない）
 	UPROPERTY(Replicated) int8 SubOwner0 = -1;             // サブ拠点（配置ファイルの sub の順）
 	UPROPERTY(Replicated) int8 SubOwner1 = -1;
 	UPROPERTY(Replicated) int8 SubCapTeam0 = -1;
@@ -56,7 +58,7 @@ public:
 	float Elapsed() const { return (MatchStartTime >= 0.f) ? FMath::Max(0.f, ((EndedTime >= 0.f) ? EndedTime : Now()) - MatchStartTime) : 0.f; }
 	float Remaining() const { return FMath::Max(0.f, MatchLengthSec - Elapsed()); }
 	float Score(int32 Team) const { return Team == 0 ? ScoreA : ScoreB; }
-	bool IsContested() const { return CoreInsideA > 0 && CoreInsideB > 0; }
+	bool IsContested() const { return bCoreContested; }
 	static AXGearCCGameState* Get(const UWorld* W);
 };
 
@@ -67,6 +69,7 @@ class XGEAR5_API AXGearCCPlayerState : public APlayerState
 	GENERATED_BODY()
 
 public:
+	AXGearCCPlayerState();   // 🔴 監査役 B-2: 配る上限を 10 /s に（エンジンの既定は 1 /s = チーム・ロール・復帰の時刻が最長 1 秒遅れる）
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	UPROPERTY(Replicated) int8 Team = 0;                   // 0 = A / 1 = B
 	UPROPERTY(Replicated) uint8 RoleIdx = 0;               // XGearCC::Roles の添字
