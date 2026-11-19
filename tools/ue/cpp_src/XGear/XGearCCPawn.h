@@ -9,6 +9,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "XGearLATrail.h"
+#include "XGearCCNet.h"            // 🔴 完成フェーズ 段 2: 網で配る構造体
 #include "XGearCCPawn.generated.h"
 
 class UBoxComponent;
@@ -29,11 +30,31 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual UPawnMovementComponent* GetMovementComponent() const override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	// ════ 🔴 完成フェーズ 段 2（docs/86 §3）: 網 ════
+	UPROPERTY(ReplicatedUsing = OnRep_Config) uint8 ConfigSerial = 0;   // Configure のたびに進む（クライアントは 1 以上を待ってから予測を始める）
+	UPROPERTY(ReplicatedUsing = OnRep_NetState) FXGearCCNetState NetState;   // サーバーが毎フレーム書く・30 /s で配る
+	UFUNCTION() void OnRep_Config();
+	UFUNCTION() void OnRep_NetState();
+	UFUNCTION(Server, Unreliable) void ServerMove(const TArray<FXGearCCNetInput>& Ins);   // 確かめ = data/cc_net_registry.json
+	bool bSpawnPlaced = false;        // 規則の側が出撃点へ置いた（入ってきた持ち主の機体を 1 回だけ置く）
+	bool bNetReady = false;           // クライアントの自機: 設定と盤面の見えと最初の姿が届いた = 予測を始めた
+	void TickNet(float Dt);
+	struct FCCSnap { double RecvT = 0.0; FVector Pos = FVector::ZeroVector; float Yaw = 0.f; FVector Vel = FVector::ZeroVector; };
+	TArray<FCCSnap> Snaps;            // 届いた姿（他機の補間）
+	TArray<FXGearCCNetInput> SentTail;
+	bool bNetStateSeen = false, bViewReady = false, bNetScriptOn = false, bParityDone = false;
+	uint8 SeenPlaceSerial = 0;
+	float SendWait = 0.f, NetLogT = 0.f, NetAge = 0.f;
+	int64 NetPackets = 0, NetInputsSent = 0, NetSnapsRecv = 0, NetHardSnaps = 0, NetPacketsRecv = 0;
+	FVector VisOffset = FVector::ZeroVector;   // 戻したときの見えの段差（0.1 秒で寄せる）
+	void LogParity(const TCHAR* Side);
 
 	// ---- 設定（GameMode が書く。真実源は GameMode）----
-	int32 Team = 0;                 // 0 = A / 1 = B
-	int32 RoleIdx = 0;              // XGearCC::Roles の添字
-	FString GearKey;                // 取込の鍵（例 CC_ASSAULT_01）。空 = 役割の名前から決める
+	UPROPERTY(ReplicatedUsing = OnRep_Config) int32 Team = 0;                 // 0 = A / 1 = B
+	UPROPERTY(ReplicatedUsing = OnRep_Config) int32 RoleIdx = 0;              // XGearCC::Roles の添字
+	UPROPERTY(ReplicatedUsing = OnRep_Config) FString GearKey;                // 取込の鍵（例 CC_ASSAULT_01）。空 = 役割の名前から決める
 	bool bHasColorOverride = false; // 色見本の列（チーム色の候補を並べる）
 	FLinearColor ColorOverride = FLinearColor::White;
 

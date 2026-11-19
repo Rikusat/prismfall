@@ -119,7 +119,9 @@ def main():
     try:
         # 🔴 Git Bash は /Game/… を C:/Program Files/Git/Game/… に書き換える（MSYS_NO_PATHCONV=1 を付け忘れた形）= ここで戻す
         a.map = re.sub(r"^[A-Za-z]:/.*?(?=/Game/)", "", a.map.replace("\\", "/"))
-        cmd = [ED, UPROJECT, a.map, "-server", "-nullrhi", "-unattended", "-nosplash", "-port=%d" % a.port, "-log=XGearNet_server.log"]
+        cmd = [ED, UPROJECT, a.map, "-server", "-nullrhi", "-unattended", "-nosplash", "-port=%d" % a.port, "-log=XGearNet_server.log",
+               # 🔴 段 2（docs/86 §3b）: サーバーのエンジンは 60 /s（既定 30）= 1 回に 2 刻み
+               "-ini:Engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:NetServerMaxTickRate=60"]
         if sx:
             cmd.append("-ExecCmds=" + sx)
         srv = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

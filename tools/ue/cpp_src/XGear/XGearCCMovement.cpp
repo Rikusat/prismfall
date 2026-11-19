@@ -2,6 +2,7 @@
 #include "XGearGTProbe.h"
 #include "XGearCCTuning.h"
 #include "XGearCCSimStat.h"   // 🔴 完成フェーズ 段 1: 刻みの計器（時刻を読むのは向こうだけ）
+#include "XGearCCNet.h"       // 🔴 段 2: 網で配る姿
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -183,6 +184,7 @@ UXGearCCMovement::UXGearCCMovement()
 void UXGearCCMovement::StopNow()
 {
 	Velocity = FVector::ZeroVector;
+	++PlaceSerial;             // 🔴 段 2: 置き直しの番号（クライアントは控えを捨てて正解へ跳ぶ）
 	SimAccum = 0.f;            // 🔴 置き直し = 余りと補間を捨てる（前の位置から滑って見えない）
 	bSimPrevValid = false;
 	YawRateDeg = 0.f;
@@ -378,6 +380,7 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 	{
 		// 🔴 完成フェーズ 段 1: 固定の刻み。余りは次のフレームへ持ち越す（時間を捨てない）。描画は PrevSim → 今 を SimAlpha で補間
 		FixedDt = 1.f / Hz;
+		if (NetMode == ECCNetMode::ClientProxy) { SimAccum = 0.f; bSimPrevValid = false; return; }   // 🔴 段 2: クライアントの他機は刻まない（機体が届いた姿を置く）
 		if (const int32 TestN = XGearCCSimStat::StateTestSteps()) { RunStateTest(TestN, XGearCCSimStat::StateTestNeg()); }   // 🔴 自己試験（既定 切）
 		SimAccum += Total;
 		const int32 NStep = FMath::Min(60, FMath::FloorToInt(SimAccum / FixedDt + 1e-4f));
@@ -386,12 +389,30 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 			PrevSimPos = UpdatedComponent->GetComponentLocation();
 			PrevSimYaw = UpdatedComponent->GetComponentRotation().Yaw;
 			bSimPrevValid = true;
-			if (bScript) { ApplyInput(ScriptInput(SimSteps - ScriptStep0)); }   // 🔴 台本（既定 切）= 入力は刻みの番号だけで決まる
+			FCCInput NetIn;
+			if (NetMode == ECCNetMode::ClientOwn)
+			{
+				// 🔴 段 2: 自機の予測 = 刻みごとに入力を 1 つ（番号つき・丸めた値）→ 手元で踏む → 控える → 送る
+				NetIn = Quantized(bScript ? ScriptInput(SimSteps - ScriptStep0) : MakeInput());
+				NetIn.Seq = ++InSeq;
+				ApplyInput(NetIn);
+				Outbox.Add(NetIn);
+			}
+			else if (NetMode == ECCNetMode::ServerRemote) { ConsumeServerInput(); }
+			else if (bScript) { ApplyInput(ScriptInput(SimSteps - ScriptStep0)); }   // 🔴 台本（既定 切）= 入力は刻みの番号だけで決まる
 			{
 				XGearCCSimStat::FStepScope CostScope;   // 🔴 1 刻みの重さ（xgear.CCSimCost 1 のときだけ測る）
 				StepOnce(FixedDt);
 			}
 			++SimSteps;
+			if (NetMode == ECCNetMode::ClientOwn)
+			{
+				FCCSaved& H = History.AddDefaulted_GetRef();
+				H.Seq = NetIn.Seq; H.In = NetIn;
+				CaptureState(H.After);
+				if (History.Num() > 360) { History.RemoveAt(0, History.Num() - 360); }   // 控え 3 秒分（= 下の CCNetHistoryMax）
+				++NetOwnSteps;
+			}
 			if (bScript)
 			{
 				const int64 Rel = SimSteps - ScriptStep0;
@@ -553,6 +574,152 @@ UXGearCCMovement::FCCInput UXGearCCMovement::ScriptInput(int64 RelStep)
 	In.bBoost = (RelStep >= 1200 && RelStep < 1800);
 	In.bBrake = (RelStep >= 6000);
 	return In;
+}
+
+// ════ 🔴 完成フェーズ 段 2（docs/86 §3）: 網の役・入力の列・予測と照合 ════
+namespace
+{
+	constexpr int32 CCNetBufTarget = 4;    // サーバーの溜め（刻み = 33 ms）。入力は 2 つずつ 60 包み /s で届く = 包みの揺れ 1 つぶんを吸う
+	constexpr int32 CCNetQueueMax = 12;    // これを越えたら古い方から捨てて追い付く（0.1 秒）
+	constexpr int32 CCNetRepeatMax = 30;   // 来ない間、最後の入力をくり返す上限（0.25 秒）。その後は入力なし
+	constexpr int32 CCNetHistoryMax = 360; // 控え 3 秒分
+
+	void CCApplyNet(UXGearCCMovement::FCCMoveState& B, const FXGearCCNetState& S)
+	{
+		B.Pos = S.Pos;
+		B.RelRot = FRotator(0.f, S.Yaw, 0.f);
+		B.Quat = B.RelRot.Quaternion();
+		B.Vel = S.Vel;
+		B.YawRateDeg = S.YawRate;
+		B.EnvMps = S.EnvMps;
+		B.BoostMeter = S.BoostMeter;
+		B.BoostIdleT = S.BoostIdleT;
+		B.FallVz = S.FallVz;
+		B.DropT = S.DropT;
+		B.bBoosting = (S.Flags & 1) != 0;
+		B.bBoostLock = (S.Flags & 2) != 0;
+		B.bDropping = (S.Flags & 4) != 0;
+		B.bFallSupported = (S.Flags & 8) != 0;
+		B.bFallTipping = (S.Flags & 16) != 0;
+		B.bWedgeSlide = (S.Flags & 32) != 0;
+	}
+}
+
+UXGearCCMovement::FCCInput UXGearCCMovement::Quantized(const FCCInput& In)
+{
+	FCCInput Q = In;
+	Q.Throttle = float(FMath::RoundToInt(FMath::Clamp(In.Throttle, -1.f, 1.f) * 127.f)) / 127.f;
+	Q.Steer = float(FMath::RoundToInt(FMath::Clamp(In.Steer, -1.f, 1.f) * 127.f)) / 127.f;
+	Q.AimWorldYawDeg = float(FMath::RoundToInt(FRotator::ClampAxis(In.AimWorldYawDeg) / 360.f * 65536.f) & 0xFFFF) * (360.f / 65536.f);
+	Q.AimSteerFullDeg = float(FMath::Clamp(FMath::RoundToInt(In.AimSteerFullDeg * 2.f), 0, 255)) * 0.5f;
+	return Q;
+}
+
+void UXGearCCMovement::ResetNet()
+{
+	History.Reset();
+	Outbox.Reset();
+	InQueue.Reset();
+	InSeq = 0; AckSeq = 0; LastQueuedSeq = 0; RepSince = 0;
+	bRebuffer = true;
+	LastIn = FCCInput();
+}
+
+void UXGearCCMovement::QueueServerInput(const FCCInput& In)
+{
+	if (In.Seq <= LastQueuedSeq) { ++NetDup; return; }   // 重ねて送られた分（欠けの補い）
+	LastQueuedSeq = In.Seq;
+	InQueue.Add(In);
+	if (InQueue.Num() > CCNetQueueMax)
+	{
+		const int32 N = InQueue.Num() - CCNetQueueMax;
+		InQueue.RemoveAt(0, N);
+		NetDropOver += N;
+	}
+}
+
+void UXGearCCMovement::ConsumeServerInput()
+{
+	if (bRebuffer && InQueue.Num() >= CCNetBufTarget) { bRebuffer = false; }
+	if (!bRebuffer && InQueue.Num() > 0)
+	{
+		const FCCInput In = InQueue[0];
+		InQueue.RemoveAt(0);
+		ApplyInput(In);
+		LastIn = In;
+		AckSeq = In.Seq;
+		RepSince = 0;
+		++NetUsed;
+		return;
+	}
+	// 入力が無い刻み: 最後の入力をくり返す（上限まで）→ 入力なし
+	if (!bRebuffer && AckSeq > 0) { bRebuffer = true; ++NetRebuffers; }
+	ApplyInput((RepSince < CCNetRepeatMax) ? LastIn : FCCInput());
+	if (RepSince < 255) { ++RepSince; }
+	if (AckSeq > 0) { ++NetStarve; }
+}
+
+void UXGearCCMovement::SnapToNet(const FXGearCCNetState& S)
+{
+	FCCMoveState B;
+	CaptureState(B);
+	CCApplyNet(B, S);
+	RestoreState(B);
+	History.Reset();
+	SimAccum = 0.f;
+	bSimPrevValid = false;
+}
+
+bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, float& OutShiftCm, int32& OutReplayed)
+{
+	OutErrCm = 0.f; OutShiftCm = 0.f; OutReplayed = 0;
+	if (!UpdatedComponent || S.Seq == 0) { return false; }   // サーバーがまだ 1 つも使っていない
+	int32 Idx = INDEX_NONE;
+	for (int32 i = 0; i < History.Num(); ++i) { if (History[i].Seq == S.Seq) { Idx = i; break; } }
+	if (Idx == INDEX_NONE) { ++NetAckMiss; return false; }
+	++NetAcks;
+	const FCCMoveState Mine = History[Idx].After;
+	const float PosErr = float(FVector::Dist(Mine.Pos, S.Pos));
+	const float YawErr = FMath::Abs(FMath::FindDeltaAngleDegrees(float(Mine.Quat.Rotator().Yaw), S.Yaw));
+	OutErrCm = PosErr;
+	NetErrMaxCm = FMath::Max(NetErrMaxCm, PosErr);
+	if (S.Rep == 0 && PosErr <= 5.f && YawErr <= 0.5f)
+	{
+		if (Idx > 0) { History.RemoveAt(0, Idx); }   // 照合した番号は先頭に残す（同じ番号でくり返しが進んだ姿が来たときに比べる）
+		return false;
+	}
+	// 戻す: 番号のときの控えに正解を上書き → 置く → 残りの入力を踏み直す
+	const FVector Before = UpdatedComponent->GetComponentLocation();
+	const FCCInput Keep = MakeInput();
+	TArray<FCCSaved> Rest;
+	for (int32 i = Idx + 1; i < History.Num(); ++i) { Rest.Add(History[i]); }
+	FCCSaved Base = History[Idx];
+	CCApplyNet(Base.After, S);
+	History.Reset();
+	History.Add(Base);
+	RestoreState(Base.After);
+	const float Dt = (FixedDt > 0.f) ? FixedDt : (1.f / XGearCC::SimHzDefault);
+	for (const FCCSaved& R : Rest)
+	{
+		ApplyInput(R.In);
+		PrevSimPos = UpdatedComponent->GetComponentLocation();
+		PrevSimYaw = UpdatedComponent->GetComponentRotation().Yaw;
+		bSimPrevValid = true;
+		StepOnce(Dt);
+		++SimSteps;
+		FCCSaved& H = History.AddDefaulted_GetRef();
+		H.Seq = R.Seq; H.In = R.In;
+		CaptureState(H.After);
+	}
+	ApplyInput(Keep);
+	OutReplayed = Rest.Num();
+	OutShiftCm = float(FVector::Dist(Before, UpdatedComponent->GetComponentLocation()));
+	++NetCorr;
+	NetCorrSumCm += OutShiftCm;
+	NetCorrMaxCm = FMath::Max(NetCorrMaxCm, OutShiftCm);
+	if (OutShiftCm > 30.f) { ++NetCorrBig; }
+	NetReplayed += Rest.Num();
+	return true;
 }
 
 void UXGearCCMovement::StepOnce(float Dt)

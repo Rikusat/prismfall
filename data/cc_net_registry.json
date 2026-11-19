@@ -10,7 +10,16 @@
   "n5_ext_local_time": 2,
   "n1_random_any": 0
  },
- "rpcs": [],
+ "rpcs": [
+  {
+   "name": "ServerMove",
+   "class": "AXGearCCPawn",
+   "dir": "Server",
+   "reliable": false,
+   "rate": "60 包み /s（新しい分 + 前の 2 つ・1 包み 8 入力まで）",
+   "checks": "1 包み 8 入力まで（越えたら包みごと捨てる）・番号は増える方だけ（重なりは捨てる）・値は型で範囲の内（int8・uint16・uint8）・サーバーは 1 刻みに 1 つだけ使う・列の上限 12（溢れた分は古い方から捨てる = 時間の水増しは効かない）"
+  }
+ ],
  "replicated": [
   {
    "name": "AXGearCCGameState::Phase",
@@ -185,6 +194,36 @@
    "to": "全員",
    "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
    "note": "争奪か（1 ビット）。内部に居る数そのものは配らない（N-10 = 分身の有無を推せる）"
+  },
+  {
+   "name": "AXGearCCPawn::Team",
+   "to": "全員",
+   "rate": "変わったとき・上限 30 /s（AXGearCCPawn の ctor = SetNetUpdateFrequency(30)）",
+   "note": "機体のチーム（届いたら相対色を塗り直す）"
+  },
+  {
+   "name": "AXGearCCPawn::RoleIdx",
+   "to": "全員",
+   "rate": "変わったとき・上限 30 /s（AXGearCCPawn の ctor = SetNetUpdateFrequency(30)）",
+   "note": "機体のロール（届いたら運動の数と箱を当て直す）"
+  },
+  {
+   "name": "AXGearCCPawn::GearKey",
+   "to": "全員",
+   "rate": "変わったとき・上限 30 /s（AXGearCCPawn の ctor = SetNetUpdateFrequency(30)）",
+   "note": "機体の資産の鍵"
+  },
+  {
+   "name": "AXGearCCPawn::ConfigSerial",
+   "to": "全員",
+   "rate": "変わったとき・上限 30 /s（AXGearCCPawn の ctor = SetNetUpdateFrequency(30)）",
+   "note": "設定の版（クライアントは 1 以上を待ってから予測を始める）"
+  },
+  {
+   "name": "AXGearCCPawn::NetState",
+   "to": "全員",
+   "rate": "変わったとき・上限 30 /s（AXGearCCPawn の ctor = SetNetUpdateFrequency(30)）",
+   "note": "機体の姿（番号 Seq・くり返し Rep・位置・向き・速度・ブースト・落下の旗・置き直しの番号）= 自機の照合と他機の補間。薄い版 = 小数は float のまま（大きさは未測定）"
   }
  ],
  "team_only": [
@@ -247,10 +286,10 @@
  ],
  "inherited": [
   {
-   "name": "AXGearCCPawn（APawn の既定 = bReplicates・動きの複製）",
-   "to": "全員",
-   "rate": "上限 100 /s（APawn の既定・サーバーの回る回数まで）",
-   "note": "コードで切っていない = 生きている（監査役 D-2）。段 2 で「切って自前の状態を配る」と決めて、この行を書き直す。大きさは未測定。🔴 道具はこの鍵をまだ読まない"
+   "name": "AXGearCCPawn（APawn の既定の動きの複製）",
+   "to": "—",
+   "rate": "切った（ctor = SetReplicatingMovement(false)）",
+   "note": "段 2 で切った = 姿は AXGearCCPawn::NetState で配る（監査役 D-2）"
   }
  ]
 }

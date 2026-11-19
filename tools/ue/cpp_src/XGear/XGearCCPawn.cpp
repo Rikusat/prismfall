@@ -7,6 +7,10 @@
 #include "XGearLookLB.h"           // 機体の影（Ric 2026-11-13）
 #include "XGearTuning.h"           // L-A の値（XGearTuning::LA::CC）
 #include "XGearCCMovement.h"
+#include "XGearCCNet.h"            // 🔴 完成フェーズ 段 2: 網
+#include "XGearCCBoardView.h"      // 予測を始める前に、盤面の見えの最初の適用を待つ
+#include "XGearCCSimStat.h"
+#include "Net/UnrealNetwork.h"
 #include "XGearCCTuning.h"
 #include "XGearLook.h"          // 世界の見え（質感の版）= 全モード共通（docs/78 §3.0 の ①）
 #include "XGearShell.h"         // シェルの状態を読むだけ（確認部屋 / 試合 以外は止まる）
@@ -190,6 +194,10 @@ AXGearCCPawn::AXGearCCPawn()
 
 	bUseControllerRotationYaw = false;
 	AutoPossessAI = EAutoPossessAI::Disabled;
+	// 🔴 完成フェーズ 段 2（監査 D-2）: エンジンの既定の動きの複製は切る = 自前の姿（NetState）を 30 /s で配る。8 機 = 全員に配る
+	SetReplicatingMovement(false);
+	SetNetUpdateFrequency(30.f);
+	bAlwaysRelevant = true;
 }
 
 UPawnMovementComponent* AXGearCCPawn::GetMovementComponent() const
@@ -201,6 +209,7 @@ void AXGearCCPawn::Configure(int32 InTeam, int32 InRole, const FString& InGearKe
 {
 	Team = InTeam;
 	GearKey = InGearKey;
+	if (HasAuthority()) { ++ConfigSerial; }   // 🔴 段 2: 設定の版（クライアントは届いてから予測を始める）
 	ApplyRole(InRole);
 	ApplyGear(GearKey);
 	ApplyTeamLook();
@@ -1241,10 +1250,274 @@ void AXGearCCPawn::PollInput(float Dt)
 	}
 }
 
+
+// ════ 🔴 完成フェーズ 段 2（docs/86 §3）: 網 ════
+void AXGearCCPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AXGearCCPawn, Team);
+	DOREPLIFETIME(AXGearCCPawn, RoleIdx);
+	DOREPLIFETIME(AXGearCCPawn, GearKey);
+	DOREPLIFETIME(AXGearCCPawn, ConfigSerial);
+	DOREPLIFETIME(AXGearCCPawn, NetState);
+}
+
+namespace
+{
+	FXGearCCNetInput CCToNet(const UXGearCCMovement::FCCInput& In)
+	{
+		FXGearCCNetInput N;
+		N.Seq = In.Seq;
+		N.Throttle = int8(FMath::RoundToInt(FMath::Clamp(In.Throttle, -1.f, 1.f) * 127.f));
+		N.Steer = int8(FMath::RoundToInt(FMath::Clamp(In.Steer, -1.f, 1.f) * 127.f));
+		N.Bits = (In.bBrake ? 1 : 0) | (In.bBoost ? 2 : 0) | (In.bHeadingLock ? 4 : 0) | (In.bAimSteer ? 8 : 0);
+		N.AimYaw = uint16(FMath::RoundToInt(FRotator::ClampAxis(In.AimWorldYawDeg) / 360.f * 65536.f) & 0xFFFF);
+		N.AimFull = uint8(FMath::Clamp(FMath::RoundToInt(In.AimSteerFullDeg * 2.f), 0, 255));
+		return N;
+	}
+	UXGearCCMovement::FCCInput CCFromNet(const FXGearCCNetInput& N)
+	{
+		UXGearCCMovement::FCCInput In;
+		In.Seq = N.Seq;
+		In.Throttle = float(N.Throttle) / 127.f;
+		In.Steer = float(N.Steer) / 127.f;
+		In.bBrake = (N.Bits & 1) != 0;
+		In.bBoost = (N.Bits & 2) != 0;
+		In.bHeadingLock = (N.Bits & 4) != 0;
+		In.bAimSteer = (N.Bits & 8) != 0;
+		In.AimWorldYawDeg = float(N.AimYaw) * (360.f / 65536.f);
+		In.AimSteerFullDeg = float(N.AimFull) * 0.5f;
+		return In;
+	}
+}
+
+void AXGearCCPawn::OnRep_Config()
+{
+	ApplyRole(RoleIdx);
+	ApplyGear(GearKey, true);
+	ApplyTeamLook();
+	if (IsLocallyControlled())
+	{
+		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { It->ApplyTeamLook(); }   // 自機のチームが決まった = 全機の相対色を塗り直す
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 設定が届いた %s ｜ チーム %d・役割 %s・鍵 %s・版 %d"), *GetName(), Team, Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name, *GearKey, int32(ConfigSerial));
+}
+
+void AXGearCCPawn::ServerMove_Implementation(const TArray<FXGearCCNetInput>& Ins)
+{
+	// 確かめ: 1 包みの入力は 8 つまで・番号は増える方だけ（重なりは捨てる）・値は型で範囲の内（int8・uint16）・1 刻みに使うのは 1 つ（列の上限 12 = 時間の水増しは捨てられる）
+	if (!Move || Ins.Num() > 8) { return; }
+	++NetPacketsRecv;
+	for (const FXGearCCNetInput& N : Ins) { Move->QueueServerInput(CCFromNet(N)); }
+}
+
+void AXGearCCPawn::OnRep_NetState()
+{
+	bNetStateSeen = true;
+	++NetSnapsRecv;
+	FCCSnap Sn;
+	Sn.RecvT = FPlatformTime::Seconds();
+	Sn.Pos = NetState.Pos; Sn.Yaw = NetState.Yaw; Sn.Vel = NetState.Vel;
+	Snaps.Add(Sn);
+	if (Snaps.Num() > 40) { Snaps.RemoveAt(0, Snaps.Num() - 40); }
+	if (Move && bNetReady && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn)
+	{
+		if (NetState.Serial != SeenPlaceSerial)
+		{
+			SeenPlaceSerial = NetState.Serial;   // サーバーが置き直した = 控えを捨てて跳ぶ
+			Move->SnapToNet(NetState);
+			VisOffset = FVector::ZeroVector;
+			++NetHardSnaps;
+			return;
+		}
+		const FVector Before = Hull->GetComponentLocation();
+		float Err = 0.f, Shift = 0.f;
+		int32 Replayed = 0;
+		if (Move->Reconcile(NetState, Err, Shift, Replayed))
+		{
+			VisOffset = (Shift < 300.f) ? (VisOffset + Before - Hull->GetComponentLocation()) : FVector::ZeroVector;   // 3 m 超は即座に置く
+		}
+	}
+}
+
+void AXGearCCPawn::LogParity(const TCHAR* Side)
+{
+	// 🔴 食い違いの証人: 刻みが読むのに状態の構造体に入っていない物（運動の数・箱・cvar）。サーバーとクライアントの行を道具が比べる（tools/net/xgear_net_parity.py）
+	static const TCHAR* Names[] = {
+		TEXT("xgear.CCSimHz"), TEXT("xgear.CCGrip"), TEXT("xgear.CCRudderLag"), TEXT("xgear.CCRudderKV"), TEXT("xgear.CCRudderVRef"), TEXT("xgear.CCGroundFollow"),
+		TEXT("xgear.CCHover"), TEXT("xgear.CCStepMax"), TEXT("xgear.CCFall"), TEXT("xgear.CCFallMin"), TEXT("xgear.CCAirSupport"), TEXT("xgear.CCWedgeSlide"),
+		TEXT("xgear.CCTipMps"), TEXT("xgear.CCAirRule"), TEXT("xgear.CCEdgeScrub"), TEXT("xgear.CCEdgeAlign"), TEXT("xgear.CCDropEdgeHold"),
+		TEXT("xgear.CCRide"), TEXT("xgear.CCHand"), TEXT("xgear.CCMobK"), TEXT("xgear.CCVMax"), TEXT("xgear.CCAcc"), TEXT("xgear.CCOmega0"), TEXT("xgear.CCBoostInf"),
+		TEXT("xgear.CCRoleHullK"), TEXT("xgear.CCAssaultHullK"), TEXT("xgear.CCKitAsset"), TEXT("xgear.CCCoreScale"), TEXT("xgear.CCBridge") };
+	FString Cv;
+	for (const TCHAR* N : Names)
+	{
+		const IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(N);
+		Cv += FString::Printf(TEXT("%s=%s;"), N + 6, V ? *V->GetString() : TEXT("?"));
+	}
+	const FVector E = Hull->GetUnscaledBoxExtent();
+	UE_LOG(LogTemp, Warning, TEXT("[CC-PARITY] %s ｜ %s ｜ 役割 %d ｜ 数 VMax=%.4f;Acc=%.4f;Om=%.4f;Leg=%d;Brk=%.4f;Cst=%.4f;Ovr=%.4f;Rev=%.4f;VRef=%.4f;StopK=%.4f;KV=%.4f;Lag=%.4f;Grip=%.4f;BrkT=%.4f;BVMax=%.4f;BAcc=%.4f;BTurn=%.4f;BSec=%.4f;BReg=%.4f;BDel=%.4f;BMin=%.4f;BInf=%d ｜ 箱 %.3f×%.3f×%.3f（運動 %.3f・%.3f・%.3f）｜ cvar %s"),
+	       Side, *GetName(), RoleIdx, Move->VMaxMps, Move->AccMps2, Move->Omega0Deg, Move->bLegacy ? 1 : 0, Move->BrakeAccMps2, Move->CoastAccMps2, Move->OverBleedMps2, Move->RevRatioK,
+	       Move->RudderVRefMps, Move->StopK, Move->RudderKVK, Move->RudderLagS, Move->GripK, Move->BrakeTurnK, Move->BoostVMaxMps, Move->BoostAccK, Move->BoostTurnK,
+	       Move->BoostSec, Move->BoostRegenSec, Move->BoostRegenDelay, Move->BoostMinStart, Move->bBoostInfinite ? 1 : 0,
+	       E.X, E.Y, E.Z, Move->HalfLenCm, Move->HalfWidCm, Move->HalfHeightCm, *Cv);
+}
+
+void AXGearCCPawn::TickNet(float Dt)
+{
+	if (!Move) { return; }
+	using EM = UXGearCCMovement::ECCNetMode;
+	const ENetMode NM = GetNetMode();
+	EM Want = EM::Local;
+	if (NM == NM_Client)
+	{
+		Want = EM::ClientProxy;
+		if (IsLocallyControlled())
+		{
+			if (!bNetReady)
+			{
+				if (!bViewReady)
+				{
+					for (TActorIterator<AXGearCCBoardView> It(GetWorld()); It; ++It) { if (It->bSelfInit) { bViewReady = true; } }
+				}
+				if (bViewReady && ConfigSerial > 0 && bNetStateSeen)
+				{
+					// 🔴 当たり（盤面の見えの最初の適用）と箱（ロール）が決まってから予測を始める。始まりの姿 = サーバーの姿
+					bNetReady = true;
+					SeenPlaceSerial = NetState.Serial;
+					Move->ResetNet();
+					Move->SnapToNet(NetState);
+					UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機の予測を始める %s ｜ 順の証人: 盤面の見え 済み・設定の版 %d・最初の姿 済み ｜ 位置 (%.1f, %.1f, %.1f) cm・役割 %s"),
+					       *GetName(), int32(ConfigSerial), NetState.Pos.X, NetState.Pos.Y, NetState.Pos.Z, Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name);
+				}
+			}
+			if (bNetReady) { Want = EM::ClientOwn; }
+		}
+	}
+	else if (NM != NM_Standalone)
+	{
+		const APlayerController* PC = Cast<APlayerController>(GetController());
+		if (PC && !PC->IsLocalController()) { Want = EM::ServerRemote; }
+	}
+	if (Move->NetMode != Want)
+	{
+		if (Want == EM::ServerRemote) { Move->ResetNet(); }
+		Move->NetMode = Want;
+	}
+	NetAge += Dt;
+	// ---- サーバー: 姿を書く（複製は 30 /s）----
+	if (NM != NM_Client && NM != NM_Standalone)
+	{
+		NetState.Seq = (Want == EM::ServerRemote) ? Move->AckSeq : 0;
+		NetState.Rep = uint8(FMath::Min(Move->RepSince, 255));
+		NetState.T = GetWorld()->GetTimeSeconds();
+		NetState.Pos = Hull->GetComponentLocation();
+		NetState.Yaw = float(Hull->GetComponentRotation().Yaw);
+		NetState.Vel = Move->Velocity;
+		NetState.YawRate = Move->YawRateDeg;
+		NetState.EnvMps = Move->EnvMps;
+		NetState.BoostMeter = Move->BoostMeter;
+		NetState.BoostIdleT = Move->BoostIdleT;
+		NetState.FallVz = Move->FallVzPublic();
+		NetState.DropT = Move->DropT;
+		NetState.Flags = (Move->bBoosting ? 1 : 0) | (Move->bBoostLock ? 2 : 0) | (Move->bDropping ? 4 : 0) | (Move->bFallSupported ? 8 : 0) | (Move->bFallTipping ? 16 : 0) | (Move->bWedgeSlide ? 32 : 0);
+		NetState.Serial = Move->PlaceSerial;
+	}
+	// ---- クライアントの他機（と、予測を始める前の自機）: 届いた姿を 100 ms 遅らせて置く ----
+	if (Want == EM::ClientProxy && Snaps.Num() > 0)
+	{
+		const double Tr = FPlatformTime::Seconds() - 0.1;
+		FVector P = Snaps[0].Pos, V = Snaps[0].Vel;
+		float Y = Snaps[0].Yaw;
+		const FCCSnap& Last = Snaps.Last();
+		if (Tr >= Last.RecvT)
+		{
+			const float Ex = float(FMath::Min(Tr - Last.RecvT, 0.25));   // 届かない間は 0.25 秒だけ速度で先へ
+			P = Last.Pos + Last.Vel * Ex; Y = Last.Yaw; V = Last.Vel;
+		}
+		else
+		{
+			for (int32 i = Snaps.Num() - 2; i >= 0; --i)
+			{
+				if (Snaps[i].RecvT <= Tr)
+				{
+					const FCCSnap& A = Snaps[i];
+					const FCCSnap& B = Snaps[i + 1];
+					const float K = float((Tr - A.RecvT) / FMath::Max(B.RecvT - A.RecvT, 1e-4));
+					P = FMath::Lerp(A.Pos, B.Pos, K);
+					Y = A.Yaw + FMath::FindDeltaAngleDegrees(A.Yaw, B.Yaw) * K;
+					V = FMath::Lerp(A.Vel, B.Vel, K);
+					break;
+				}
+			}
+		}
+		Hull->SetWorldLocationAndRotation(P, FRotator(0.f, Y, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+		Move->Velocity = V;
+	}
+	// ---- クライアントの自機: 入力を送る（60 包み /s = 新しい分 + 前の 2 つ）----
+	if (Want == EM::ClientOwn)
+	{
+		SendWait += Dt;
+		if (Move->Outbox.Num() >= 2 || (Move->Outbox.Num() >= 1 && SendWait >= 1.f / 60.f))
+		{
+			TArray<FXGearCCNetInput> Pack = SentTail;
+			for (const UXGearCCMovement::FCCInput& In : Move->Outbox) { Pack.Add(CCToNet(In)); }
+			if (Pack.Num() > 8) { Pack.RemoveAt(0, Pack.Num() - 8); }
+			NetInputsSent += Move->Outbox.Num();
+			ServerMove(Pack);
+			++NetPackets;
+			SentTail.Reset();
+			for (int32 i = FMath::Max(0, Pack.Num() - 2); i < Pack.Num(); ++i) { SentTail.Add(Pack[i]); }
+			Move->Outbox.Reset();
+			SendWait = 0.f;
+		}
+		VisOffset = FMath::VInterpTo(VisOffset, FVector::ZeroVector, Dt, 10.f);   // 0.1 秒で寄せる
+		// 台本（xgear.CCScript 1）= 刻みの番号で決まる入力を、予測の道（番号つき・送る）に載せる
+		if (!bNetScriptOn && XGearCCSimStat::ScriptMode() != 0 && Move->NetOwnSteps >= 600)
+		{
+			bNetScriptOn = true;
+			Move->bScript = true;
+			Move->ScriptStep0 = Move->SimSteps;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機の台本を始める %s ｜ 予測の刻み %lld から"), *GetName(), Move->NetOwnSteps);
+		}
+	}
+	// ---- 食い違いの証人（1 回）----
+	if (!bParityDone && NetAge >= 4.f)
+	{
+		if (Want == EM::ClientOwn && Move->NetOwnSteps >= 240) { bParityDone = true; LogParity(TEXT("クライアント")); }
+		else if (Want == EM::ServerRemote && Move->NetUsed >= 240) { bParityDone = true; LogParity(TEXT("サーバー")); }
+	}
+	// ---- 計器（5 秒ごと・累計）----
+	NetLogT += Dt;
+	if (NetLogT >= 5.f)
+	{
+		NetLogT = 0.f;
+		if (Want == EM::ClientOwn)
+		{
+			int32 NProxy = 0;
+			int64 ProxySteps = 0, ProxySnaps = 0;
+			for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+			{
+				if (*It != this && It->Move) { ++NProxy; ProxySteps += It->Move->SimSteps; ProxySnaps += It->NetSnapsRecv; }
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機 %s ｜ 予測の刻み %lld・送った包み %lld（入力 %lld）・届いた姿 %lld・照合 %lld（番号が控えに無い %lld）｜ 戻し %lld 回（平均 %.2f cm・最大 %.2f cm・30 cm 超 %lld）・踏み直した刻み %lld・跳んだ %lld ｜ 照合の差の最大 %.3f cm ｜ 控え %d ｜ 他機 %d 機の刻み %lld（0 が条件）・届いた姿 %lld"),
+			       *GetName(), Move->NetOwnSteps, NetPackets, NetInputsSent, NetSnapsRecv, Move->NetAcks, Move->NetAckMiss,
+			       Move->NetCorr, Move->NetCorr > 0 ? Move->NetCorrSumCm / double(Move->NetCorr) : 0.0, Move->NetCorrMaxCm, Move->NetCorrBig, Move->NetReplayed, NetHardSnaps,
+			       Move->NetErrMaxCm, Move->History.Num(), NProxy, ProxySteps, ProxySnaps);
+		}
+		else if (Want == EM::ServerRemote)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] サーバー %s ｜ 届いた包み %lld・使った入力 %lld・くり返した刻み %lld・溜め直し %lld 回・溢れて捨てた %lld・重なり %lld ｜ 列 %d・最後に使った番号 %u"),
+			       *GetName(), NetPacketsRecv, Move->NetUsed, Move->NetStarve, Move->NetRebuffers, Move->NetDropOver, Move->NetDup, Move->InQueue.Num(), Move->AckSeq);
+		}
+	}
+}
+
 void AXGearCCPawn::Tick(float DeltaSeconds)
 {
 	XGEAR_GT_SCOPE("CCPawn.Tick");
 	Super::Tick(DeltaSeconds);
+	TickNet(DeltaSeconds);   // 🔴 段 2: 網の役を決める・他機の姿を置く・入力を送る（スタンドアロンでは何もしない）
 	// 🔴 完成フェーズ 段 1（docs/86 §3-1）: 見えの根 = 直前の 2 つの刻みの間（運動は機体より先に刻む = ここでは今のフレームの刻みが済んでいる）
 	if (VisRoot && Move)
 	{
@@ -1254,7 +1527,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			const FVector CurP = Hull->GetComponentLocation();
 			const float CurY = Hull->GetComponentRotation().Yaw;
 			const float Y = Move->PrevSimYaw + FMath::FindDeltaAngleDegrees(Move->PrevSimYaw, CurY) * A;
-			VisRoot->SetWorldLocationAndRotation(FMath::Lerp(Move->PrevSimPos, CurP, A), FRotator(0.f, Y, 0.f));
+			VisRoot->SetWorldLocationAndRotation(FMath::Lerp(Move->PrevSimPos, CurP, A) + VisOffset, FRotator(0.f, Y, 0.f));   // VisOffset = 戻したときの段差（段 2・普段は 0）
 		}
 		else
 		{
@@ -1338,7 +1611,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		Arm->CameraLagSpeed = CamLagNow;
 	}
 	Arm->bEnableCameraRotationLag = bLag;
-	const bool bMe = IsPlayerControlled();
+	const bool bMe = IsLocallyControlled();   // 🔴 段 2: 手元で操縦している機体だけがキーを読む（サーバーの、遠くの持ち主の機体は届いた入力で動く）
 	if (IsFrozenByShell())
 	{
 		SetDrive(0.f, 0.f, true);

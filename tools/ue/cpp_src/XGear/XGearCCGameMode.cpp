@@ -361,6 +361,7 @@ void AXGearCCGameMode::FirstTick()
 	{
 		const int32 RoleSel = FMath::Clamp(GXGearCCRole < 0 ? 0 : GXGearCCRole, 0, RoleCount() - 1);
 		Me->Configure(PlayerTeam, RoleSel, GearKeyForRole(RoleSel));
+		Me->bSpawnPlaced = true;
 		for (const FXGearCCSpawn& S : Brd().Spawns)
 		{
 			if (S.Team == PlayerTeam)
@@ -528,6 +529,23 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	TickRig(DeltaSeconds);
 	// 🔴 完成フェーズ 段 1: 刻みの計器（既定は全部 切）
 	XGearCCSimStat::Report(GetWorld());
+	// 🔴 段 2: 後から入ってきた持ち主の機体（描かないサーバーに繋いだクライアント）を出撃点へ置いて設定する（1 回だけ）
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		AXGearCCPawn* NP = It->IsValid() ? Cast<AXGearCCPawn>((*It)->GetPawn()) : nullptr;
+		if (NP && !NP->bSpawnPlaced)
+		{
+			NP->bSpawnPlaced = true;
+			const int32 RoleSel = FMath::Clamp(GXGearCCRole < 0 ? 0 : GXGearCCRole, 0, RoleCount() - 1);
+			NP->Configure(PlayerTeam, RoleSel, GearKeyForRole(RoleSel));
+			for (const FXGearCCSpawn& S : Brd().Spawns)
+			{
+				if (S.Team == PlayerTeam) { NP->PlaceAt(S.P, S.YawDeg); break; }
+			}
+			NP->FallZM = Brd().FallZM;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 入ってきた持ち主の機体を置いた %s ｜ チーム %d・役割 %s ｜ 位置 (%.1f, %.1f)"), *NP->GetName(), PlayerTeam, Roles[RoleSel].Name, NP->MapXY().X, NP->MapXY().Y);
+		}
+	}
 	if (!FMath::IsNearlyEqual(GXGearCCTimeK, LastTimeK))
 	{
 		LastTimeK = GXGearCCTimeK;

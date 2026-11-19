@@ -18,6 +18,8 @@
 #include "GameFramework/PawnMovementComponent.h"
 #include "XGearCCMovement.generated.h"
 
+struct FXGearCCNetState;
+
 // 🔴 完成フェーズ 段 1（docs/86 §3-3）: 運動の状態の欄の一覧（73 個 + 位置・向き・速度）。出し入れ・比べはこの一覧から作る = 欄を足したらここに足す
 //   （足し忘れ = 自己試験 xgear.CCStateTest が不一致で名指しする）。数える欄（WallHits など）も入れてある = 踏み直した後に数が狂わない
 #define XGEAR_CC_MOVE_FIELDS(X) \
@@ -164,6 +166,32 @@ public:
 	int64 ScriptStep0 = 0;
 	void BeginScript();
 	static FCCInput ScriptInput(int64 RelStep);
+
+	// ════ 🔴 完成フェーズ 段 2（docs/86 §3）: 網の役。Local = スタンドアロン・親の自機・仮配置・リグ（今までどおり）════
+	enum class ECCNetMode : uint8 { Local, ServerRemote, ClientOwn, ClientProxy };
+	ECCNetMode NetMode = ECCNetMode::Local;   // 機体が毎フレーム決める（ServerRemote = サーバーの、遠くの持ち主の機体 / ClientOwn = 予測 / ClientProxy = 刻まない）
+	static FCCInput Quantized(const FCCInput& In);   // 網で送る形に丸めた入力（手元の予測もこの値で踏む = 丸める前で踏むと照合がずれる）
+	// --- クライアントの自機（予測）---
+	struct FCCSaved { uint32 Seq = 0; FCCInput In; FCCMoveState After; };
+	TArray<FCCSaved> History;      // 番号ごとの入力と、踏んだ後の状態（3 秒分）
+	TArray<FCCInput> Outbox;       // まだ送っていない入力（機体が口へ流す）
+	uint32 InSeq = 0;
+	bool Reconcile(const FXGearCCNetState& S, float& OutErrCm, float& OutShiftCm, int32& OutReplayed);   // true = 戻した
+	void SnapToNet(const FXGearCCNetState& S);   // 正解へ跳ぶ（控えを捨てる）
+	void ResetNet();
+	// --- サーバーの、遠くの持ち主の機体 ---
+	TArray<FCCInput> InQueue;      // 届いた入力の列（1 刻みに 1 つ使う）
+	FCCInput LastIn;
+	uint32 AckSeq = 0, LastQueuedSeq = 0;
+	int32 RepSince = 0;            // 最後に本物の入力を使ってから、くり返した刻み
+	bool bRebuffer = true;         // 列が空になった → 溜め直す（溜めの数に届くまで前の入力をくり返す）
+	uint8 PlaceSerial = 0;         // 置き直しのたびに進む（StopNow）
+	void QueueServerInput(const FCCInput& In);
+	// --- 計器（[CC-NET]・累計）---
+	int64 NetUsed = 0, NetStarve = 0, NetDropOver = 0, NetRebuffers = 0, NetDup = 0;
+	int64 NetAcks = 0, NetAckMiss = 0, NetCorr = 0, NetCorrBig = 0, NetReplayed = 0, NetOwnSteps = 0;
+	double NetCorrSumCm = 0.0;
+	float NetCorrMaxCm = 0.f, NetErrMaxCm = 0.f;
 	// 🔴 完成フェーズ 段 1（docs/86 §3-1）: 固定の刻み。描画は直前の 2 つの刻みの間を補間する（機体が VisRoot に掛ける）
 	float FixedDt = 0.f;           // 0 = 前のまま（フレームを最大 20 ms に等分）
 	float SimAccum = 0.f;          // 刻みに満たない余り 秒
@@ -182,6 +210,7 @@ public:
 private:
 	float GroundZ() const;
 	void StepOnce(float Dt);       // 1 刻みぶん進める（TickComponent が長いフレームを割って呼ぶ）
+	void ConsumeServerInput();     // 🔴 段 2: サーバーが 1 刻みに入力を 1 つだけ使う
 	float FallVz = 0.f;            // 床が無いときの落下の速さ cm/s
 	float Grip() const;
 	float Lag() const;
