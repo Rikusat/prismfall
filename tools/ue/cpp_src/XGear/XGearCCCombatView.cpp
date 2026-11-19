@@ -222,14 +222,15 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		{
 			for (const FXGearCCField& Fd : GSv->Fields)
 			{
-				const FLinearColor C = FLinearColor(0.15f, 1.f, 0.35f, 1.f) * 5.f;
+				FLinearColor C = FLinearColor(0.15f, 1.f, 0.35f, 1.f) * 5.f;
+				C.A = 0.45f;   // 薄い帯（手前の機体を隠さない）
 				const FVector Ct = FVector(Fd.Pos) - FVector(0.f, 0.f, 30.f);   // 機体の原点の少し下 = 床の上に立つ帯（高さ 0.5 m）
 				FVector Prev = Ct + FVector(Fd.R * 100.f, 0.f, 0.f);
 				for (int32 k = 1; k <= 48; ++k)
 				{
 					const float A = 6.2831853f * float(k) / 48.f;
 					const FVector Cur = Ct + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * (Fd.R * 100.f);
-					Quad(Prev, Cur, FVector(0.f, 0.f, 25.f), C, C);
+					Quad(Prev, Cur, FVector(0.f, 0.f, 14.f), C, C);
 					Prev = Cur;
 				}
 			}
