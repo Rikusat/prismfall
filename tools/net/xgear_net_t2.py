@@ -34,7 +34,7 @@ def read(p):
 
 def one(d, expect_corr):
     cl, sv = read(os.path.join(d, "client.log")), read(os.path.join(d, "server.log"))
-    meta = " ".join(read(os.path.join(d, "net_run.txt"))[-1:])
+    meta = " ".join([l for l in read(os.path.join(d, "net_run.txt")) if l.strip()][-1:])
     m = re.search(r"遅れ 往復 (\d+) ms・揺れ (\d+)・欠け ([\d.]+)%", meta)
     cond = ("遅れ %s ms・揺れ %s・欠け %s%%" % m.groups()) if m else "条件 ?"
     i0 = next((i for i, l in enumerate(cl) if "自機の台本を始める" in l), None)

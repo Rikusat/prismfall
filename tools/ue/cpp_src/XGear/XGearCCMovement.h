@@ -189,6 +189,9 @@ public:
 	void QueueServerInput(const FCCInput& In);
 	// --- 計器（[CC-NET]・累計）---
 	int64 NetUsed = 0, NetStarve = 0, NetDropOver = 0, NetRebuffers = 0, NetDup = 0;
+	int64 NetSkip = 0, NetCatchUp = 0, NetLate = 0;   // 待った刻み・追い付いた刻み・遅れて届いて捨てた入力
+	int32 SkipRun = 0, SkipDebt = 0;                  // 続けて待った刻み・待った貸し（追い付ける数）
+	bool bGuess = false;                              // この刻みは当て推量（前の入力）で踏む
 	int64 NetAcks = 0, NetAckMiss = 0, NetCorr = 0, NetCorrBig = 0, NetReplayed = 0, NetOwnSteps = 0;
 	double NetCorrSumCm = 0.0;
 	float NetCorrMaxCm = 0.f, NetErrMaxCm = 0.f;
@@ -212,6 +215,7 @@ private:
 	float GroundZ() const;
 	void StepOnce(float Dt);       // 1 刻みぶん進める（TickComponent が長いフレームを割って呼ぶ）
 	void ConsumeServerInput();     // 🔴 段 2: サーバーが 1 刻みに入力を 1 つだけ使う
+	int32 ServerPlan();            // 0 = この刻みは踏まない（待つ）/ 1 = 踏む / 2 = 踏んで、もう 1 つ追い付く
 	float FallVz = 0.f;            // 床が無いときの落下の速さ cm/s
 	float Grip() const;
 	float Lag() const;

@@ -1509,8 +1509,8 @@ void AXGearCCPawn::TickNet(float Dt)
 		}
 		else if (Want == EM::ServerRemote)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] サーバー %s ｜ 届いた包み %lld・使った入力 %lld・くり返した刻み %lld・溜め直し %lld 回・溢れて捨てた %lld・重なり %lld ｜ 列 %d・最後に使った番号 %u"),
-			       *GetName(), NetPacketsRecv, Move->NetUsed, Move->NetStarve, Move->NetRebuffers, Move->NetDropOver, Move->NetDup, Move->InQueue.Num(), Move->AckSeq);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] サーバー %s ｜ 届いた包み %lld・使った入力 %lld・くり返した刻み %lld・溜め直し %lld 回・溢れて捨てた %lld・重なり %lld ｜ 列 %d・最後に使った番号 %u ｜ 待った刻み %lld・追い付いた刻み %lld・遅れて届いて捨てた %lld"),
+			       *GetName(), NetPacketsRecv, Move->NetUsed, Move->NetStarve, Move->NetRebuffers, Move->NetDropOver, Move->NetDup, Move->InQueue.Num(), Move->AckSeq, Move->NetSkip, Move->NetCatchUp, Move->NetLate);
 		}
 	}
 }

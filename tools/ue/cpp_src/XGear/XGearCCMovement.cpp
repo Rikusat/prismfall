@@ -386,6 +386,12 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 		const int32 NStep = FMath::Min(60, FMath::FloorToInt(SimAccum / FixedDt + 1e-4f));
 		for (int32 Sub = 0; Sub < NStep; ++Sub)
 		{
+			if (NetMode == ECCNetMode::ServerRemote)
+			{
+				const int32 Plan = ServerPlan();   // 🔴 段 2: 入力の列の使い方（待つ / 踏む / 追い付く）
+				if (Plan == 0) { continue; }
+				if (Plan == 2) { --Sub; }           // この刻みは踏み、もう 1 回ぶん回す
+			}
 			PrevSimPos = UpdatedComponent->GetComponentLocation();
 			PrevSimYaw = UpdatedComponent->GetComponentRotation().Yaw;
 			bSimPrevValid = true;
@@ -582,6 +588,8 @@ namespace
 	constexpr int32 CCNetBufTarget = 4;    // サーバーの溜め（刻み = 33 ms）。入力は 2 つずつ 60 包み /s で届く = 包みの揺れ 1 つぶんを吸う
 	constexpr int32 CCNetQueueMax = 12;    // これを越えたら古い方から捨てて追い付く（0.1 秒）
 	constexpr int32 CCNetRepeatMax = 30;   // 来ない間、最後の入力をくり返す上限（0.25 秒）。その後は入力なし
+	constexpr int32 CCNetSkipMax = 6;      // 列が空のとき、踏まずに待つ上限（50 ms）。越えたら当て推量で踏む
+	constexpr int32 CCNetHighWater = 8;    // 列がこれを越えていて貸しが在れば、1 刻みに 2 つ使って追い付く
 	constexpr int32 CCNetHistoryMax = 360; // 控え 3 秒分
 
 	void CCApplyNet(UXGearCCMovement::FCCMoveState& B, const FXGearCCNetState& S)
@@ -620,7 +628,7 @@ void UXGearCCMovement::ResetNet()
 	History.Reset();
 	Outbox.Reset();
 	InQueue.Reset();
-	InSeq = 0; AckSeq = 0; LastQueuedSeq = 0; RepSince = 0;
+	InSeq = 0; AckSeq = 0; LastQueuedSeq = 0; RepSince = 0; SkipRun = 0; SkipDebt = 0; bGuess = false;
 	bRebuffer = true;
 	LastIn = FCCInput();
 }
@@ -640,8 +648,8 @@ void UXGearCCMovement::QueueServerInput(const FCCInput& In)
 
 void UXGearCCMovement::ConsumeServerInput()
 {
-	if (bRebuffer && InQueue.Num() >= CCNetBufTarget) { bRebuffer = false; }
-	if (!bRebuffer && InQueue.Num() > 0)
+	// ServerPlan が「踏む」と決めた刻みだけ来る
+	if (!bGuess && InQueue.Num() > 0)
 	{
 		const FCCInput In = InQueue[0];
 		InQueue.RemoveAt(0);
@@ -652,11 +660,37 @@ void UXGearCCMovement::ConsumeServerInput()
 		++NetUsed;
 		return;
 	}
-	// 入力が無い刻み: 最後の入力をくり返す（上限まで）→ 入力なし
-	if (!bRebuffer && AckSeq > 0) { bRebuffer = true; ++NetRebuffers; }
-	ApplyInput((RepSince < CCNetRepeatMax) ? LastIn : FCCInput());
+	// 当て推量: 前の入力で踏み、番号も 1 つ進める（その番号が遅れて届いたら捨てる）。上限を越えたら入力なしで踏む（番号は進めない = 持ち主が戻ったら続きから）
+	if (RepSince < CCNetRepeatMax) { ApplyInput(LastIn); ++AckSeq; }
+	else { ApplyInput(FCCInput()); }
 	if (RepSince < 255) { ++RepSince; }
-	if (AckSeq > 0) { ++NetStarve; }
+	++NetStarve;
+}
+
+int32 UXGearCCMovement::ServerPlan()
+{
+	while (InQueue.Num() > 0 && InQueue[0].Seq <= AckSeq) { InQueue.RemoveAt(0); ++NetLate; }   // 当て推量で済ませた番号が遅れて届いた
+	bGuess = false;
+	if (bRebuffer)
+	{
+		if (InQueue.Num() < CCNetBufTarget) { return 0; }   // 始まり: 溜めの数に届くまで踏まない（機体は止まっている）
+		bRebuffer = false;
+	}
+	if (InQueue.Num() > 0)
+	{
+		SkipRun = 0;
+		if (SkipDebt > 0 && InQueue.Num() > CCNetHighWater) { --SkipDebt; ++NetCatchUp; return 2; }   // 待った分だけ追い付く（水増しにならない）
+		return 1;
+	}
+	if (SkipRun < CCNetSkipMax)
+	{
+		++SkipRun;
+		if (SkipDebt < CCNetQueueMax) { ++SkipDebt; }
+		++NetSkip;
+		return 0;   // 列が空 = 踏まずに待つ（食い違いを作らない）
+	}
+	bGuess = true;
+	return 1;
 }
 
 void UXGearCCMovement::SnapToNet(const FXGearCCNetState& S)
@@ -684,7 +718,7 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	OutErrCm = PosErr;
 	NetErrMaxCm = FMath::Max(NetErrMaxCm, PosErr);
 	NetErrWinMaxCm = FMath::Max(NetErrWinMaxCm, PosErr);
-	if (S.Rep == 0 && PosErr <= 5.f && YawErr <= 0.5f)
+	if (PosErr <= 5.f && YawErr <= 0.5f)   // 🔴 番号のときの状態を比べるだけ（サーバーが当て推量で踏んだ刻みも、入力が同じなら合う）
 	{
 		if (Idx > 0) { History.RemoveAt(0, Idx); }   // 照合した番号は先頭に残す（同じ番号でくり返しが進んだ姿が来たときに比べる）
 		return false;
