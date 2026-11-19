@@ -1573,6 +1573,16 @@ void AXGearCCPawn::TickFireInput()
 		Move->bSkillQ = false; Move->bSkillE = false; Move->bSkillF = false;
 		Move->bSkillAlt = (C3 >= 1.f && C3 < 1.1f) || (C3 >= 7.f && C3 < 7.1f);
 	}
+	if (XGearCCSimStat::NetAutoSkillMode() == 5)
+	{
+		// 試し（段 4 波 4・形 A の T4a）: 12 秒の周期で 1.0 秒に Q（突進）。向き = 機体の向き
+		const AXGearCCGameState* GS5 = AXGearCCGameState::Get(GetWorld());
+		const float C5 = (GS5 && GS5->MatchStartTime >= 0.f) ? FMath::Fmod(GS5->Elapsed(), 12.f) : -1.f;
+		Move->bSkillE = false; Move->bSkillF = false; Move->bSkillAlt = false;
+		Move->bSkillQ = (C5 >= 1.f && C5 < 1.1f);
+		Move->FireYawDeg = float(GetActorRotation().Yaw);
+		Move->FirePitchDeg = 0.f;
+	}
 	if (XGearCCSimStat::NetAutoSkillMode() == 4)
 	{
 		// 試し（段 4 波 3・形 A）: 30 秒の周期。1 秒 = 飛ぶ・前へ全開 → 7 秒 = 切る（空洞の上なら猶予）→ 指さない = 猶予が切れて自動着地
@@ -1848,10 +1858,10 @@ void AXGearCCPawn::TickNet(float Dt)
 			for (TActorIterator<AXGearCCTeamState> Ti(GetWorld()); Ti; ++Ti) { if (int32(Ti->Team) == Team) { ++TsOwn; TsMarks += Ti->Marks.Num(); TsLands += Ti->Lands.Num(); } else { ++TsFoe; } }
 			for (TActorIterator<AXGearCCDrone> Di(GetWorld()); Di; ++Di) { ++NDrone; }
 			for (TActorIterator<AXGearCCWall> Wi(GetWorld()); Wi; ++Wi) { ++NWall; }
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILLV] t=%.2f 速さ %.2f ヨー %.2f ｜ 状態 %d・倍率 %.2f・麻痺 %d ｜ EN %d・奥の手 %d・区画 %d ｜ 戻し %lld（切り替え %lld・最大 %.1f cm ｜ ほか 最大 %.1f cm）・跳んだ %lld ｜ 押し Q%d E%d F%d ｜ 上り %d B/s・下り %d B/s ｜ 他機に押された刻み %d ｜ 最後の戻し %.1f cm・控え %d ｜ 器: 自チーム %d（印 %d）・敵チーム %d ｜ ドローン %d・壁 %d ｜ 飛行 %d・高さ %.1f m・飛行の EN %.0f・猶予 %.1f・自動 %d・始めた %d・降りた %d・着地の予定 %d・探した %d"),
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILLV] t=%.2f 速さ %.2f ヨー %.2f ｜ 状態 %d・倍率 %.2f・麻痺 %d ｜ EN %d・奥の手 %d・区画 %d ｜ 戻し %lld（切り替え %lld・最大 %.1f cm ｜ ほか 最大 %.1f cm）・跳んだ %lld ｜ 押し Q%d E%d F%d ｜ 上り %d B/s・下り %d B/s ｜ 他機に押された刻み %d ｜ 最後の戻し %.1f cm・控え %d ｜ 器: 自チーム %d（印 %d）・敵チーム %d ｜ ドローン %d・壁 %d ｜ 飛行 %d・高さ %.1f m・飛行の EN %.0f・猶予 %.1f・自動 %d・始めた %d・降りた %d・着地の予定 %d・探した %d ｜ 突進 %d・受けた押し %d"),
 			       GSp ? GSp->Elapsed() : 0.f, Move->FwdSpeedMps, float(GetActorRotation().Yaw), int32(StatusBits), Move->SpeedK, Move->bStun ? 1 : 0, int32(NetSkill.EN), int32(NetSkill.Ult), GSp ? GSp->Fields.Num() : 0,
 			       Move->NetCorr, Move->NetCorrSwitch, Move->NetCorrSwitchMaxCm, Move->NetCorrOtherMaxCm, int64(NetHardSnaps), Move->bSkillQ ? 1 : 0, Move->bSkillE ? 1 : 0, Move->bSkillF ? 1 : 0,
-			       (ND && ND->ServerConnection) ? int32(ND->ServerConnection->OutBytesPerSecond) : -1, (ND && ND->ServerConnection) ? int32(ND->ServerConnection->InBytesPerSecond) : -1, Move->PushSteps, Move->NetCorrLastCm, Move->History.Num(), TsOwn, TsMarks, TsFoe, NDrone, NWall, Move->bFlying ? 1 : 0, (float(GetActorLocation().Z) - Move->FlyBaseZCm) / 100.f, Move->FlyEN, Move->FlyGraceT, Move->bAutoLand ? 1 : 0, Move->FlyStarts, Move->FlyLands, TsLands, Move->FlyAutoFinds);
+			       (ND && ND->ServerConnection) ? int32(ND->ServerConnection->OutBytesPerSecond) : -1, (ND && ND->ServerConnection) ? int32(ND->ServerConnection->InBytesPerSecond) : -1, Move->PushSteps, Move->NetCorrLastCm, Move->History.Num(), TsOwn, TsMarks, TsFoe, NDrone, NWall, Move->bFlying ? 1 : 0, (float(GetActorLocation().Z) - Move->FlyBaseZCm) / 100.f, Move->FlyEN, Move->FlyGraceT, Move->bAutoLand ? 1 : 0, Move->FlyStarts, Move->FlyLands, TsLands, Move->FlyAutoFinds, Move->DashStarts, Move->PushesIn);
 		}
 	}
 	if (NetLogT >= 5.f)

@@ -717,6 +717,25 @@ void UXGearCCRules::TickSkills(float Dt)
 			}
 		}
 	}
+	// ---- 試し（台本 13 = 形 A の T4b・押し）: 10 秒ごとに、人の機体を横へ押す（周期の 3 秒 = 突進が触れた強さ・7 秒 = ゲートインパクトの強さ）----
+	if (RuleTestMode() == 13 && InPlay())
+	{
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+		{
+			if (!It->IsPlayerControlled() || It->bDead || !It->Move) { continue; }
+			const float Ct = FMath::Fmod(GS->Elapsed(), 10.f);
+			const int32 Ph = (Ct >= 3.f && Ct < 4.f) ? 1 : ((Ct >= 7.f && Ct < 8.f) ? 2 : 0);
+			if (Ph != SkillTestPh)
+			{
+				SkillTestPh = Ph;
+				const FVector Rt = It->GetActorRightVector();
+				if (Ph == 1) { It->Move->AddPush(FVector2D(Rt.X, Rt.Y), Skill::DashPushMps * 100.f, Skill::DashPushSec); }
+				if (Ph == 2) { It->Move->AddPush(FVector2D(-Rt.X, -Rt.Y), 2.f * Skill::ImpactPushM * 100.f / Skill::ImpactPushSec, Skill::ImpactPushSec); }
+				if (Ph != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 13: %s を横へ押した（%s）"), MatchT(), *It->GetName(), Ph == 1 ? TEXT("突進が触れた強さ = 4.8 m") : TEXT("ゲートインパクトの強さ = 14 m")); }
+			}
+			break;
+		}
+	}
 	// ---- 2. 機体ごとのスキル ----
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
