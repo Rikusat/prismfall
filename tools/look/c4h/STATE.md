@@ -202,3 +202,4 @@
 
 ## C-4H 段 9 の続き（Ric 2026-11-19 AE の判定 = 大きさ OK・回し直す・オペレーターもそろえる）
 - [P1] p113: RoleCamK OPERATOR 1.00 -> 0.787 (+ run_ride9 CO arg / cam_top9 CO / sheet label). build OK (30 s). NEXT: table run (foreground, lookdev 240, 51 frames) -> content (bg + foreground waits) -> board B full.
+- [P2] table2 (build after p113, lookdev 240, 51 frames): rb/rc area vs AS: OP +1.3/+0.9, DF +1.2/+1.6, SP +1.6/+1.1, JM -0.4/-0.7 (all ±3% ✅; ra +0.5/+0.4/+0.4/+2.2). ra retake 3.2% (floor reflections). Camera top: OP 4.91 -> 4.19; highest DF 5.14 (margin 0.16 unchanged). Sheet regenerated. NEXT: content3 (bg + foreground waits).

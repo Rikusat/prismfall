@@ -1,0 +1,1 @@
+mode=table args=C:/Users/佐藤　陸/AppData/Local/Temp/claude/dc90ace8c32ba409/cebf44ba-f6a7-4338-8ab7-488360037569/scratchpad/c4h9/table2 table 0.748 0.787
