@@ -873,6 +873,17 @@ void UXGearCCRules::TickSkills(float Dt)
 			break;
 		}
 	}
+	// ---- 試し（台本 15 = 形 A・影分身が敵のクライアントから見分けられない事）: 10 秒ごとに、人でないジャマーが影分身を出す ----
+	if (RuleTestMode() == 15 && InPlay())
+	{
+		const float Ct = FMath::Fmod(GS->Elapsed(), 10.f);
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+		{
+			if (It->IsPlayerControlled() || It->bIsDecoy || It->bDead || It->RoleIdx != 4 || !It->Move) { continue; }
+			It->Move->bSkillQ = (Ct >= 2.f && Ct < 2.2f);
+			It->Sk.CloneReadyAt = FMath::Min(It->Sk.CloneReadyAt, Now() + 7.f);   // 試し: 10 秒の周期で出せるように
+		}
+	}
 	// ---- 2. 機体ごとのスキル ----
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{

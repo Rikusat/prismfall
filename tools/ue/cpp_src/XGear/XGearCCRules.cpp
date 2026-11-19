@@ -489,8 +489,8 @@ void UXGearCCRules::TickTest()
 		else if (TestStep == 7 && T >= 15.6f) { Mark(TEXT("封印の 3 秒の後")); }
 		else if (TestStep == 8 && T >= 16.5f) { Mark(TEXT("E1 が Q を押した後（ビームが出る = 陽性対照）")); }
 		else if (TestStep == 9 && T >= 19.8f) { PutAll(); J->Sk.Ult = 100.f; Mark(TEXT("置き直した・J の奥の手を満に")); }
-		else if (TestStep == 10 && T >= 22.5f) { Mark(TEXT("J が F を押して 2.5 秒（分身 2・Ba の速さ × 1.25）")); }
-		else if (TestStep == 11 && T >= 25.5f) { Mark(TEXT("ミラージュの 3 秒の後（Ba の速さは元）")); Ba->SetDrive(0.f, 0.f, true); }
+		else if (TestStep == 10 && T >= 22.4f) { Mark(TEXT("J が F を押して 2.4 秒（分身 2・Ba が真っすぐ走る速さ = 最高速 × 1.25）")); Ba->SetDrive(0.f, 0.f, true); }
+		else if (TestStep == 11 && T >= 25.5f) { Mark(TEXT("ミラージュの 3 秒の後（Ba の速さは最高速）")); Ba->SetDrive(0.f, 0.f, true); }
 		else if (TestStep == 12 && T >= 25.8f) { PutAll(); Mark(TEXT("置き直した（スキャンの前）")); }
 		else if (TestStep == 13 && T >= 27.f) { Mark(TEXT("Eo がスキャンした 1 秒後（J も Ba も印）")); }
 		else if (TestStep == 14 && T >= 29.f) { Mark(TEXT("3 秒後（J の印は消えている = 半分・Ba は残る）")); }
@@ -507,7 +507,10 @@ void UXGearCCRules::TickTest()
 			E0->Move->bFire = (T >= 5.f && T < 6.f) && D0 != nullptr;
 			if (D0) { const FRotator Rb = (D0->GetActorLocation() - (E0->GetActorLocation() + FVector(0.f, 0.f, 30.f))).Rotation(); E0->Move->FireYawDeg = Rb.Yaw; E0->Move->FirePitchDeg = Rb.Pitch; }
 		}
-		if (T >= 20.3f && T < 25.5f) { Ba->SetDrive(1.f, 1.f, false); }   // 円を描いて走る（速さだけを見る）
+		// Ba は真っすぐ走る（1 本目は円を描かせて、旋回で速さが落ちていた = 測れていなかった）。20.3〜22.4 秒 = ミラージュの間 / 23.4 秒に置き直して 23.5〜25.5 秒 = 切れた後
+		if (T >= 20.3f && T < 22.4f) { Ba->SetDrive(1.f, 0.f, false); }
+		if (T >= 23.4f && T < 23.5f && TestStep == 11) { Put(Ba, 14.f, 8.f, 180.f); }
+		if (T >= 23.5f && T < 25.5f) { Ba->SetDrive(1.f, 0.f, false); }
 		return;
 	}
 	if (GXGearCCRuleTest == 11 && InPlay())
