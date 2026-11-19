@@ -1703,7 +1703,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.FallVz = Move->FallVzPublic();
 		NetState.DropT = Move->DropT;
 		NetState.Flags = (Move->bBoosting ? 1 : 0) | (Move->bBoostLock ? 2 : 0) | (Move->bDropping ? 4 : 0) | (Move->bFallSupported ? 8 : 0) | (Move->bFallTipping ? 16 : 0) | (Move->bWedgeSlide ? 32 : 0) | (Move->bFrozen ? 64 : 0) | (Move->bStun ? 128 : 0);
-		NetState.Flags2 = (Move->bNoBoost ? 1 : 0) | (Move->bFlying ? 2 : 0) | (Move->bAutoLand ? 4 : 0);
+		NetState.Flags2 = (Move->bNoBoost ? 1 : 0) | (Move->bFlying ? 2 : 0) | (Move->bAutoLand ? 4 : 0) | (Move->bFlyDesc ? 8 : 0);
 		NetState.FlyBaseZ = Move->FlyBaseZCm; NetState.FlyEN = Move->FlyEN; NetState.FlyGraceT = Move->FlyGraceT; NetState.LandX = Move->LandXCm; NetState.LandY = Move->LandYCm;
 		NetState.SpeedPct = uint8(FMath::Clamp(FMath::RoundToInt(Move->SpeedK * 100.f), 0, 255));
 		NetState.Serial = Move->PlaceSerial;
@@ -1956,7 +1956,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			Move->BoundsMinCm = FVector2D((Bf->BoundsMin.X + 5.f) * 100.f, -(Bf->BoundsMax.Y - 5.f) * 100.f);
 			Move->BoundsMaxCm = FVector2D((Bf->BoundsMax.X - 5.f) * 100.f, -(Bf->BoundsMin.Y + 5.f) * 100.f);
 		}
-		if (!Move->bFlightRole && Move->bFlying && HasAuthority()) { Move->bFlying = false; Move->bAutoLand = false; }
+		if (!Move->bFlightRole && Move->bFlying && HasAuthority()) { Move->bFlying = false; Move->bAutoLand = false; Move->bFlyDesc = false; }
 	}
 	// 🔴 段 4 波 2: 敵のアンカーフィールド（減速 + ブースト不可）を運動へ入れる = 刻みの中で両側が同じ判定をする。自陣の拠点の区画の中では効かない
 	if (Move)

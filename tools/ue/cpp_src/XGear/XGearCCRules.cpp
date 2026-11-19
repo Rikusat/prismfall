@@ -191,7 +191,7 @@ void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* 
 {
 	Target->HP = 0.f;
 	Target->SetDead(true);
-	if (Target->Move) { Target->Move->bFrozen = true; Target->Move->StopNow(); Target->Move->bFlying = false; Target->Move->bAutoLand = false; Target->Move->FlyGraceT = 0.f; }
+	if (Target->Move) { Target->Move->bFrozen = true; Target->Move->StopNow(); Target->Move->bFlying = false; Target->Move->bAutoLand = false; Target->Move->bFlyDesc = false; Target->Move->FlyGraceT = 0.f; }
 	const float Wait = (GS->Phase == EXGearCCPhase::Playing) ? GXGearCCRespawnSec : GXGearCCRespawnEndSec;
 	for (FHome& H : Homes) { if (H.P.Get() == Target) { H.RespawnAt = Now() + Wait; } }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破 %s（チーム %s）← %s（%s）｜ 復帰まで %.0f 秒"), MatchT(), *Target->GetName(), Target->Team == 0 ? TEXT("A") : TEXT("B"),
@@ -209,7 +209,7 @@ void UXGearCCRules::TickRespawn()
 			if (!P || P->bDead || float(P->GetActorLocation().Z) / 100.f >= Bz->FallZM - 30.f) { continue; }
 			++FellOut;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 落ちた機体 %s（高さ %.1f m）を出撃点へ戻した"), MatchT(), *P->GetName(), float(P->GetActorLocation().Z) / 100.f);
-			if (P->Move) { P->Move->bFlying = false; P->Move->bAutoLand = false; P->Move->FlyGraceT = 0.f; }
+			if (P->Move) { P->Move->bFlying = false; P->Move->bAutoLand = false; P->Move->bFlyDesc = false; P->Move->FlyGraceT = 0.f; }
 			P->PlaceAt(H.XY, H.Yaw);
 		}
 	}

@@ -724,6 +724,7 @@ namespace
 		B.SpeedK = float(S.SpeedPct) / 100.f;
 		B.bFlying = (S.Flags2 & 2) != 0;
 		B.bAutoLand = (S.Flags2 & 4) != 0;
+		B.bFlyDesc = (S.Flags2 & 8) != 0;
 		B.FlyBaseZCm = S.FlyBaseZ; B.FlyEN = S.FlyEN; B.FlyGraceT = S.FlyGraceT; B.LandXCm = S.LandX; B.LandYCm = S.LandY;
 	}
 }
@@ -905,7 +906,7 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	NetErrWinMaxCm = FMath::Max(NetErrWinMaxCm, PosErr);
 	// 🔴 監査 B-2: 位置と向きが合っていても、運動に効く旗（動けない 64・降下中 4）が控えと違えば、正解を土台に踏み直す（置き直しを伴わない切り替え = 出撃・終了）
 	const uint8 MineFlags = (Mine.bFrozen ? 64 : 0) | (Mine.bDropping ? 4 : 0) | (Mine.bStun ? 128 : 0);
-	const bool bSkillSame = (FMath::RoundToInt(Mine.SpeedK * 100.f) == int32(S.SpeedPct)) && (Mine.bNoBoost == ((S.Flags2 & 1) != 0)) && (Mine.bFlying == ((S.Flags2 & 2) != 0)) && (Mine.bAutoLand == ((S.Flags2 & 4) != 0));   // 🔴 段 4: 速さの倍率・ブースト不可も控えと比べる
+	const bool bSkillSame = (FMath::RoundToInt(Mine.SpeedK * 100.f) == int32(S.SpeedPct)) && (Mine.bNoBoost == ((S.Flags2 & 1) != 0)) && (Mine.bFlying == ((S.Flags2 & 2) != 0)) && (Mine.bAutoLand == ((S.Flags2 & 4) != 0)) && (Mine.bFlyDesc == ((S.Flags2 & 8) != 0));   // 🔴 段 4: 速さの倍率・ブースト不可も控えと比べる
 	const bool bSwitch = !bSkillSame || MineFlags != (S.Flags & (64 | 4 | 128));   // サーバーが決めた切り替え（動けない・降下・麻痺・速さの倍率・ブースト不可）
 	const bool bSwitchSeen = bTestNoSkillCmp ? ((MineFlags & (64 | 4)) != (S.Flags & (64 | 4))) : bSwitch;   // 陰性対照: スキルの欄の照合を外す
 	if (PosErr <= 5.f && YawErr <= 0.5f && !bSwitchSeen)   // 番号のときの状態を比べるだけ（サーバーが当て推量で踏んだ刻みも、入力が同じなら合う）
@@ -1142,22 +1143,24 @@ void UXGearCCMovement::StepOnce(float Dt)
 		{
 			if (!bFlying)
 			{
-				if (FlyEN > Skill::FlyStartEN && !bInNoFly && !bDropping) { bFlying = true; bAutoLand = false; FlyGraceT = 0.f; FlyBaseZCm = FloorZCm; ++FlyStarts; }
+				if (FlyEN > Skill::FlyStartEN && !bInNoFly && !bDropping) { bFlying = true; bAutoLand = false; bFlyDesc = false; FlyGraceT = 0.f; FlyBaseZCm = FloorZCm; ++FlyStarts; }
 			}
 			else if (FlyGraceT > 0.f && !bAutoLand)
 			{
 				FVector2D Pt;
 				if (FlyDesignate(Cur, Pt)) { bAutoLand = true; LandXCm = float(Pt.X); LandYCm = float(Pt.Y); ++FlyDesignates; }
 			}
+			else if (bFlyDesc && !bAutoLand) { bFlyDesc = false; }   // 降下の間の右クリック = 降下をやめる
 			else if (!bAutoLand) { bWantLand = true; }
 		}
 		// 安全の網: 飛んでいないのに「落下中・支えられている」が続く = 柵や縁の上に引っ掛かった → 飛行へ戻して、近い降りてよい床へ降り直す
-		FlyStuckT = (!bFlying && bDropping && bFallSupported) ? (FlyStuckT + Dt) : 0.f;
+		FlyStuckT = (!bFlying && bDropping && (bFallSupported || DropT > 2.5f)) ? (FlyStuckT + Dt) : 0.f;   // 支えられたまま 0.7 秒・または落下が 2.5 秒を越えた
 		if (FlyStuckT >= 0.7f)
 		{
 			FlyStuckT = 0.f;
 			bFlying = true;
 			bAutoLand = false;
+			bFlyDesc = false;
 			FlyGraceT = 0.05f;   // すぐ自動で探す（EN は使わない）
 			bDropping = false;
 			bFallSupported = false;
@@ -1183,13 +1186,29 @@ void UXGearCCMovement::StepOnce(float Dt)
 			const bool bClear = bFloor && FlyClearAt(Cur + FVector(Delta.X, Delta.Y, 0.f), NewRot.Yaw, Zcl);   // 降りてよい床（縁と柵から離れている）
 			bFlyFloor = bFloor;
 			if (bFloor) { FlyBaseZCm = Zf; }
-			if (bAutoLand)
+			if (bFlyDesc)
+			{
+				// 🔴 降下: 飛行のまま高さを下げる。降りてよい床から外れたら、やめて上がり直す
+				if (bAutoLand) { Delta.X = 0.f; Delta.Y = 0.f; }
+				if (!(bAutoLand ? bAnyFloor : bClear))
+				{
+					bFlyDesc = false;
+					if (!bAutoLand) { FlyGraceT = Skill::FlyGraceSec; }
+					else { bAutoLand = false; FlyGraceT = 0.5f; }
+				}
+				else if (Cur.Z <= FlyBaseZCm + HoverCm() + HalfHeightCm + 6.f)
+				{
+					bFlying = false; bFlyDesc = false; bAutoLand = false; FlyGraceT = 0.f; ++FlyLands;
+				}
+			}
+			else if (bAutoLand)
 			{
 				const FVector2D To(LandXCm - Cur.X, LandYCm - Cur.Y);
 				const float Dl = float(To.Size());
 				if (Dl <= 100.f)
 				{
-					if (bAnyFloor) { FlyBaseZCm = Zf; bFlying = false; bAutoLand = false; FlyGraceT = 0.f; ++FlyLands; }   // 自動の着地は、低い床でも降りる
+					Delta.X = 0.f; Delta.Y = 0.f;
+					if (bAnyFloor) { FlyBaseZCm = Zf; bFlyDesc = true; }   // 自動の着地は、低い床でも降りる
 					else { bAutoLand = false; FlyGraceT = 0.5f; }   // 着いたのに床が無い = 探し直す
 				}
 				else
@@ -1201,7 +1220,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 			}
 			else if (FlyGraceT > 0.f)
 			{
-				if (bClear) { bFlying = false; FlyGraceT = 0.f; ++FlyLands; }   // 猶予の間に、降りてよい床の上へ来た = 降りる
+				if (bClear) { bFlyDesc = true; FlyGraceT = 0.f; }   // 猶予の間に、降りてよい床の上へ来た = 降下に入る
 				else
 				{
 					FlyGraceT -= Dt;
@@ -1215,13 +1234,13 @@ void UXGearCCMovement::StepOnce(float Dt)
 			}
 			else if (bWantLand)
 			{
-				if (bClear) { bFlying = false; ++FlyLands; }
+				if (bClear) { bFlyDesc = true; }
 				else { FlyGraceT = Skill::FlyGraceSec; }   // 下が空洞・縁・柵の上 = 猶予（指すか、自動で探す）
 			}
 		}
 		if (bFlying)
 		{
-			WantZ = FMath::FInterpConstantTo(float(Cur.Z), FlyBaseZCm + Skill::FlyHeightM * 100.f + HoverCm() + HalfHeightCm, Dt, Skill::FlyClimbMps * 100.f);
+			WantZ = FMath::FInterpConstantTo(float(Cur.Z), FlyBaseZCm + (bFlyDesc ? 0.f : Skill::FlyHeightM * 100.f) + HoverCm() + HalfHeightCm, Dt, Skill::FlyClimbMps * 100.f);
 			FloorNormalW = FVector::UpVector;
 			FloorZCm = FlyBaseZCm;
 			FloorSamplesHit = 1;
