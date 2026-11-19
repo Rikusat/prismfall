@@ -169,6 +169,9 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	if (const APlayerController* PCv = W->GetFirstPlayerController()) { MeV = Cast<AXGearCCPawn>(PCv->GetPawn()); }
 	const bool bWallPreview = MeV && MeV->Move && MeV->RoleIdx == 1 && MeV->Move->bSkillQ && !MeV->bDead;
 	if (bWallPreview) { bSkillGeom = true; }
+	TArray<const AXGearCCWall*> WallsV;
+	for (TActorIterator<AXGearCCWall> Wt(W); Wt; ++Wt) { WallsV.Add(*Wt); }
+	if (WallsV.Num() > 0) { bSkillGeom = true; }
 	for (AActor* E : TeamActors[0]) { const AXGearCCPawn* P = Cast<AXGearCCPawn>(E); if (P && (P->BeamAlly || P->BeamFoe)) { bSkillGeom = true; } }
 	for (AActor* E : TeamActors[1]) { const AXGearCCPawn* P = Cast<AXGearCCPawn>(E); if (P && (P->BeamAlly || P->BeamFoe)) { bSkillGeom = true; } }
 	// ---- 描く（1 枚の手続きメッシュ）----
@@ -289,6 +292,38 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					const FVector Cur = Ct + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * (Fd.R * 100.f);
 					Quad(Prev, Cur, FVector(0.f, 0.f, 14.f), C, C);
 					Prev = Cur;
+				}
+			}
+		}
+	}
+	// 🔴 段 4 波 2: 結晶の壁の縁（置いた側の色の線）。前触れの間 = 床の枠だけ・生える 0.6 秒 = 下から伸びる
+	if (WallsV.Num() > 0)
+	{
+		const AXGearCCGameState* GSw = AXGearCCGameState::Get(W);
+		const float NowW = GSw ? GSw->Now() : W->GetTimeSeconds();
+		auto Line = [&](const FVector& La, const FVector& Lb, const FLinearColor& Lc)
+		{
+			const FVector Sd = FVector::CrossProduct((Lb - La).GetSafeNormal(), (CamP - Lb).GetSafeNormal()).GetSafeNormal() * 5.f;
+			Quad(La, Lb, Sd, Lc, Lc);
+		};
+		for (const AXGearCCWall* Wl : WallsV)
+		{
+			const float Gk = FMath::Clamp((NowW - (Wl->SolidTime - Skill::WallGrowSec)) / FMath::Max(Skill::WallGrowSec, 0.01f), 0.f, 1.f);
+			const FLinearColor Tw = XGearCCCfg::TeamColor(Wl->Team, LocalTeam);
+			const FLinearColor Cw2 = FLinearColor(Tw.R * 0.7f + 0.3f, Tw.G * 0.7f + 0.3f, Tw.B * 0.7f + 0.3f, 1.f) * 7.f;
+			const float Yr2 = FMath::DegreesToRadians(float(Wl->GetActorRotation().Yaw));
+			const FVector Rt2(-FMath::Sin(Yr2), FMath::Cos(Yr2), 0.f), Fw2(FMath::Cos(Yr2), FMath::Sin(Yr2), 0.f);
+			const FVector Hw2 = Rt2 * (Skill::WallNodeWM * 50.f), Ht2 = Fw2 * (Skill::WallThickM * 50.f), Up2(0.f, 0.f, FMath::Max(4.f, Skill::WallHeightM * 100.f * Gk));
+			for (int32 i = 0; i < AXGearCCWall::NodeN; ++i)
+			{
+				if ((Wl->Mask & (1 << i)) == 0) { continue; }
+				const FVector Cn2 = Wl->GetActorLocation() + AXGearCCWall::NodeOffsetCm(i, float(Wl->GetActorRotation().Yaw)) + FVector(0.f, 0.f, 4.f);
+				const FVector P00 = Cn2 - Hw2 - Ht2, P01 = Cn2 + Hw2 - Ht2, P11 = Cn2 + Hw2 + Ht2, P10 = Cn2 - Hw2 + Ht2;
+				Line(P00, P01, Cw2); Line(P01, P11, Cw2); Line(P11, P10, Cw2); Line(P10, P00, Cw2);
+				if (Gk > 0.f)
+				{
+					Line(P00 + Up2, P01 + Up2, Cw2); Line(P01 + Up2, P11 + Up2, Cw2); Line(P11 + Up2, P10 + Up2, Cw2); Line(P10 + Up2, P00 + Up2, Cw2);
+					Line(P00, P00 + Up2, Cw2); Line(P01, P01 + Up2, Cw2); Line(P11, P11 + Up2, Cw2); Line(P10, P10 + Up2, Cw2);
 				}
 			}
 		}

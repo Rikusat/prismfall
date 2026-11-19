@@ -193,8 +193,8 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 			{
 				if (UMaterialInstanceDynamic* M = S->CreateAndSetMaterialInstanceDynamicFromMaterial(0, Bm))
 				{
-					M->SetScalarParameterValue(TEXT("EmissiveMul"), 1.8f);
-					M->SetScalarParameterValue(TEXT("OpacityMul"), 0.55f);
+					M->SetScalarParameterValue(TEXT("EmissiveMul"), 2.4f);
+					M->SetScalarParameterValue(TEXT("OpacityMul"), 0.32f);   // 面は薄く（縁の線 = 見えの器が描く）
 				}
 			}
 		}
