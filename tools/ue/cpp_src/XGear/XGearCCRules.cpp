@@ -482,8 +482,8 @@ void UXGearCCRules::TickTest()
 		else if (TestStep == 6 && T >= 19.5f) { Mark(TEXT("E の後に B1 を 2 秒 撃った後（1 発目 35・2 発目から × 1.25）")); }
 		else if (TestStep == 7 && T >= 24.8f) { Put(As, 14.f, 0.f, 180.f); Put(B0, 8.f, 0.f, 0.f); Put(B1, 14.f, 10.f, 0.f); B0->HP = B0->MaxHP; B1->HP = B1->MaxHP; As->Sk.Ult = 100.f; Mark(TEXT("置き直した（B0 6 m・B1 10 m）・奥の手を満に")); }
 		else if (TestStep == 8 && T >= 25.45f) { Mark(TEXT("F の 0.45 秒後（150 + 外へ 14 m）")); }
-		else if (TestStep == 9 && T >= 26.f) { Mark(TEXT("Q の 0.5 秒後・B0 と B1 を倒す前")); Kill(B0, As, TEXT("台本")); Kill(B1, As, TEXT("台本")); }
-		else if (TestStep == 10 && T >= 26.2f) { Mark(TEXT("倒した 0.2 秒後（追い風 × 2 = 再使用が 1/4）")); }
+		else if (TestStep == 9 && T >= 26.f) { Mark(TEXT("Q の 0.5 秒後・B0 と B1 を倒す前")); Kill(B0, As, TEXT("台本")); Kill(B1, As, TEXT("台本")); if (Human && !Human->bDead) { Kill(Human, As, TEXT("台本")); } }   // 人の機体もコアの内部に置いてある = 残すと争奪のまま（1 本目）
+		else if (TestStep == 10 && T >= 26.2f) { Mark(TEXT("倒した 0.2 秒後（追い風 = 倒した数だけ再使用が半分）")); }
 		else if (TestStep == 11 && T >= 33.f) { Mark(TEXT("台本の終わり（コアは A の物）")); }
 		As->Move->bSkillQ = (T >= 4.f && T < 4.1f) || (T >= 5.f && T < 5.1f) || (T >= 13.f && T < 13.1f) || (T >= 25.5f && T < 25.6f);
 		As->Move->bSkillE = (T >= 16.f && T < 16.1f);
