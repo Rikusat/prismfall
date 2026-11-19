@@ -1,5 +1,6 @@
 #include "XGearCCRules.h"
 #include "XGearCCBoard.h"
+#include "XGearCCBoard.h"
 #include "XGearCCGameState.h"
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
@@ -411,7 +412,7 @@ void UXGearCCRules::TickTest()
 		// 台本 4（スキル 波 1 = サポート）: コアの内部に A のアサルト（A0）・A のサポート（S）・B の 1 機（B0）を置き、S の入力を台本で入れる。
 		//   3 秒 = 置く・A0 の HP を 300 に / 4〜7 秒 = S が Q を押す（リペアビーム）/ 10 秒〜 = S が B0 を狙って E を押し続ける（スタンビーム）/ 20 秒 = S の奥の手を満にして F
 		TArray<AXGearCCPawn*> A, B;
-		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { (P->Team == 0 ? A : B).Add(P); } }
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (!P->IsPlayerControlled()) { (P->Team == 0 ? A : B).Add(P); } } }   // 🔴 人の機体は使わない（框のリグの空ぶかしで走っていく = 1 本目の混入）
 		AXGearCCPawn* S = nullptr;
 		AXGearCCPawn* A0 = nullptr;
 		for (AXGearCCPawn* P : A) { if (P->RoleIdx == 2 && !S) { S = P; } else if (!A0) { A0 = P; } }
@@ -422,25 +423,39 @@ void UXGearCCRules::TickTest()
 		const bool bLevel = S->InteriorFloorZM(ZF);
 		auto Put = [&](AXGearCCPawn* P, float Xm, float Ym, float Yaw) { if (bLevel) { P->PlaceAtLevel(FVector2D(Xm, Ym), Yaw, ZF); } else { P->PlaceAt(FVector2D(Xm, Ym), Yaw); } };
 		auto AimAt = [&](AXGearCCPawn* To) { const FRotator R = (To->GetActorLocation() - S->GetActorLocation()).Rotation(); S->Move->FireYawDeg = R.Yaw; S->Move->FirePitchDeg = R.Pitch; };
-		auto Mark = [&](const TCHAR* What) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 %d: %s ｜ A0 の HP %.1f・S の EN %.1f・奥の手 %.1f・B0 の麻痺 %d・速さの倍率 %.2f"), T, TestStep, What, A0->HP, S->Sk.EN, S->Sk.Ult, B0->Move->bStun ? 1 : 0, B0->Move->SpeedK); ++TestStep; };
-		if (TestStep == 0 && T >= 3.f) { Put(A0, 8.f, 0.f, 0.f); Put(S, 8.f, 10.f, 0.f); Put(B0, -8.f, 10.f, 0.f); A0->HP = 300.f; S->Sk.LastHurtTime = Now(); Mark(TEXT("置いた・A0 の HP を 300 に")); }
+		auto Mark = [&](const TCHAR* What) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 %d: %s ｜ A0 の HP %.1f・S の HP %.1f・S の EN %.1f・奥の手 %.1f・B0 の麻痺 %d・速さの倍率 %.2f・繋がり %d"), T, TestStep, What, A0->HP, S->HP, S->Sk.EN, S->Sk.Ult, B0->Move->bStun ? 1 : 0, B0->Move->SpeedK, S->Sk.BeamFoe.IsValid() ? 1 : 0); ++TestStep; };
+		auto PutAll = [&]() { Put(A0, 8.f, 0.f, 0.f); Put(S, 8.f, 10.f, 0.f); Put(B0, -8.f, 10.f, 0.f); };
+		// 拠点の安全地帯の場面: B の拠点の中心からコアの向きへ、B0 = 20 m（区画の中）・S = 32 m（区画の外・B0 から 12 m）
+		FVector2D BaseB = FVector2D::ZeroVector;
+		if (const UXGearCCBoard* Bd = UXGearCCBoard::Get(GetWorld())) { for (const FXGearCCSite& St : Bd->Sites) { if (St.Kind == TEXT("base") && St.Team == B0->Team) { BaseB = St.P; break; } } }
+		const FVector2D ToCore = (-BaseB).GetSafeNormal();
+		if (TestStep == 0 && T >= 3.f) { PutAll(); A0->HP = 300.f; S->HP = 500.f; S->Sk.LastHurtTime = Now(); Mark(TEXT("置いた・A0 の HP を 300 に・S の HP を 500 に")); }
 		else if (TestStep == 1 && T >= 4.f) { Mark(TEXT("S が Q を押す（リペアビーム）")); }
 		else if (TestStep == 2 && T >= 6.f) { Mark(TEXT("2 秒 当てた所")); }
 		else if (TestStep == 3 && T >= 7.f) { Mark(TEXT("S が Q を離す")); }
-		else if (TestStep == 4 && T >= 10.f) { Mark(TEXT("S が B0 を狙って E を押す（スタンビーム）")); }
+		else if (TestStep == 4 && T >= 10.f) { PutAll(); Mark(TEXT("S が B0 を狙って E を押す（スタンビーム）")); }
 		else if (TestStep == 5 && T >= 10.5f) { Mark(TEXT("0.5 秒 当てた所（減速だけ）")); }
 		else if (TestStep == 6 && T >= 11.5f) { Mark(TEXT("1.5 秒 当てた所（麻痺の途中）")); }
 		else if (TestStep == 7 && T >= 13.f) { Mark(TEXT("3 秒 当てた所（麻痺は切れている・免疫）")); }
 		else if (TestStep == 8 && T >= 16.f) { Mark(TEXT("S が E を離した後")); }
-		else if (TestStep == 9 && T >= 20.f) { S->Sk.Ult = 100.f; A0->HP = 300.f; S->Sk.LastHurtTime = Now(); Mark(TEXT("奥の手を満にして F（リカバリーフィールド）・A0 の HP を 300 に")); }
+		else if (TestStep == 9 && T >= 20.f) { PutAll(); S->Sk.Ult = 100.f; A0->HP = 300.f; Mark(TEXT("奥の手を満にして F（リカバリーフィールド）・A0 の HP を 300 に")); }
 		else if (TestStep == 10 && T >= 22.f) { Mark(TEXT("区画の 2 秒後")); }
-		else if (TestStep == 11 && T >= 30.f) { Mark(TEXT("台本の終わり")); }
+		else if (TestStep == 11 && T >= 33.f)
+		{
+			// 陽性対照: B0 = 区画のすぐ外（27 m）・S = 32 m → 繋がるのが正しい（同じ線の上 = 見通しの条件を揃える）
+			B0->PlaceAt(BaseB + ToCore * 27.f, 0.f); S->PlaceAt(BaseB + ToCore * 32.f, 0.f); S->Sk.EN = 100.f;
+			Mark(TEXT("B0 を自陣の拠点の区画のすぐ外（27 m）へ・S を 32 m に置いた"));
+		}
+		else if (TestStep == 12 && T >= 35.5f) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本: 区画の場面（外）= S から B0 まで %.1f m・B0 は自陣の区画の中 %d・S は自陣の区画の中 %d"), T, float(FVector::Dist(S->GetActorLocation(), B0->GetActorLocation())) / 100.f, B0->InOwnBaseZone() ? 1 : 0, S->InOwnBaseZone() ? 1 : 0); Mark(TEXT("区画の外の B0 に 1.5 秒 押し続けた所（繋がるのが正しい）")); }
+		else if (TestStep == 13 && T >= 37.f) { B0->PlaceAt(BaseB + ToCore * 20.f, 0.f); S->Sk.EN = 100.f; Mark(TEXT("B0 を自陣の拠点の区画の中（20 m）へ置いた")); }
+		else if (TestStep == 14 && T >= 39.5f) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本: 区画の場面（中）= S から B0 まで %.1f m・B0 は自陣の区画の中 %d・S は自陣の区画の中 %d"), T, float(FVector::Dist(S->GetActorLocation(), B0->GetActorLocation())) / 100.f, B0->InOwnBaseZone() ? 1 : 0, S->InOwnBaseZone() ? 1 : 0); Mark(TEXT("区画の中の B0 に 1.5 秒 押し続けた所（繋がらないのが正しい）")); }
+		else if (TestStep == 15 && T >= 41.f) { Mark(TEXT("台本の終わり")); }
 		// 入力（刻みが読む欄へ直に = 置いてあるだけの機体は Local の役）
 		S->Move->bSkillQ = (T >= 4.f && T < 7.f);
-		S->Move->bSkillE = (T >= 10.f && T < 15.f);
+		S->Move->bSkillE = (T >= 10.f && T < 15.f) || (T >= 34.f && T < 36.f) || (T >= 38.f && T < 40.f);
 		S->Move->bSkillF = (T >= 20.f && T < 20.5f);
 		if (T >= 4.f && T < 7.f) { AimAt(A0); }
-		if (T >= 10.f && T < 15.f) { AimAt(B0); }
+		if ((T >= 10.f && T < 15.f) || (T >= 34.f && T < 36.f) || (T >= 38.f && T < 40.f)) { AimAt(B0); }
 		return;
 	}
 	if (GXGearCCRuleTest == 3 && InPlay())

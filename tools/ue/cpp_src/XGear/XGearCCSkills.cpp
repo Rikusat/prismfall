@@ -119,7 +119,9 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 	}
 	// ---- E ★ スタンビーム: 照準を合わせ続ける。0.8 秒当て続けると麻痺（最長 1.5 秒）→ その敵は 5 秒麻痺しない ----
 	const bool bEDown = bCan && (Edge & 2) != 0 && K.EN > 0.f;
-	const bool bE = bCan && (P->Move->bSkillE || bEDown) && K.EN > 0.f;
+	if (bEDown) { K.bStunArmed = true; }
+	if (!bCan || K.EN <= 0.f || (!P->Move->bSkillE && !bEDown)) { K.bStunArmed = false; }   // EN が切れたら、押し直すまで繋がない（押したまま EN が戻って繋いで即切れる、を防ぐ）
+	const bool bE = K.bStunArmed;
 	if (bE && !K.BeamFoe.IsValid())   // 押している間は、照準の近くに敵が来たら繋がる（docs/89）
 	{
 		K.BeamFoe = PickByAim(P, false, Skill::StunConeDeg, Skill::StunRangeM, false);
@@ -248,7 +250,12 @@ void UXGearCCRules::TickSkills(float Dt)
 	for (int32 i = GS->Fields.Num() - 1; i >= 0; --i)
 	{
 		const FXGearCCField& Fd = GS->Fields[i];
-		if (Now() >= Fd.EndTime) { GS->Fields.RemoveAt(i); FieldOwners.RemoveAt(i); continue; }
+		if (Now() >= Fd.EndTime)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 区画が消えた（種類 %d・r %.0f m）"), MatchT(), int32(Fd.Kind), Fd.R);
+			GS->Fields.RemoveAt(i); FieldOwners.RemoveAt(i);
+			continue;
+		}
 		if (Fd.Kind == 1)
 		{
 			for (TActorIterator<AXGearCCPawn> It(W); It; ++It)

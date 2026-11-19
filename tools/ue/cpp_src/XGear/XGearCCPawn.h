@@ -20,6 +20,7 @@ struct FXGearCCSkillState
 	bool bPrevQ = false, bPrevE = false, bPrevF = false, bPrevAlt = false;
 	TWeakObjectPtr<class AXGearCCPawn> BeamAlly, BeamFoe;
 	float BeamLosT = 0.f, StunOffT = 0.f, StunHoldT = 0.f, StunActiveT = -1.f;
+	bool bStunArmed = false;                  // スタンビーム: 押してから、離す・EN が切れる・使えなくなるまで
 	// 受ける側
 	float StunImmuneT = 0.f, SilenceT = 0.f;
 	float LastHurtTime = -1000.f;             // 最後に被弾したサーバーの時刻
