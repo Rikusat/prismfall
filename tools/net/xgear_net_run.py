@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""xgear_net_run.py — 形 A（docs/86 §1）= 描かないサーバー 1 本 + クライアント 1 本を同じ PC で起こし、決めた秒だけ回して閉じる（1 ジョブ）。
+
+  ・サーバー = UnrealEditor <map> -server -nullrhi（ログ = <out>/server.log）
+  ・クライアント = UnrealEditor 127.0.0.1:<port> -game -RenderOffscreen（ログ = <out>/client.log）
+  ・遅れ・揺れ・欠け = UE の網の模擬（NetEmulation.PktLag / PktLagVariance / PktLoss）を両側の ExecCmds に入れる。
+    🔴 --lag は「往復の遅れ ms」= 各側の PktLag は半分ずつ（docs/86 §12）
+  ・RAM = 5 秒おきに 2 本の WorkingSet と Commit（wmic）+ 空きの物理メモリを読む → 最大と最小を出す
+  ・終わり方: 秒が来たら両方を閉じる / どちらかが先に消えたら 🔴（落ちた）/ サーバーが聞き始めなければ 🔴
+
+  py -3 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 60 --out <dir> [--lag 100 --jitter 10 --loss 2]
+        [--server-exec "a, b"] [--client-exec "a, b"] [--server-only] [--client-vis offscreen|nullrhi]
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+import time
+
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import xgear_runlock as RL  # noqa: E402
+
+ENGINE = os.environ.get("XGEAR_ENGINE_DIR", r"C:\Program Files\Epic Games\UE_5.7\Engine")
+ED = os.path.join(ENGINE, "Binaries", "Win64", "UnrealEditor.exe")
+UPROJECT = os.environ.get("XGEAR_UPROJECT", r"C:\UE\XGear5\XGear5.uproject")
+
+
+def mem(pid):
+    """(WorkingSet MB, Commit MB) か None（居ない）"""
+    try:
+        r = subprocess.run(["wmic", "process", "where", "processid=%d" % pid, "get", "PageFileUsage,WorkingSetSize", "/format:csv"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
+    except Exception:  # noqa: BLE001
+        return None
+    for ln in (r.stdout or "").splitlines():
+        p = [x.strip() for x in ln.split(",")]
+        if len(p) == 3 and p[1].isdigit() and p[2].isdigit():
+            return int(p[2]) / 1048576.0, int(p[1]) / 1024.0
+    return None
+
+
+def free_mb():
+    try:
+        r = subprocess.run(["wmic", "OS", "get", "FreePhysicalMemory", "/format:csv"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
+        for ln in (r.stdout or "").splitlines():
+            p = [x.strip() for x in ln.split(",")]
+            if len(p) == 2 and p[1].isdigit():
+                return int(p[1]) / 1024.0
+    except Exception:  # noqa: BLE001
+        pass
+    return float("nan")
+
+
+def kill(p):
+    if p and p.poll() is None:
+        subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+
+
+def grep_log(path, pat):
+    try:
+        with open(path, "rb") as fh:
+            return re.search(pat, fh.read().decode("utf-8", errors="replace")) is not None
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--map", required=True)
+    ap.add_argument("--sec", type=float, default=60.0, help="クライアントが繋がってから回す秒")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--port", type=int, default=7787)
+    ap.add_argument("--lag", type=float, default=0.0, help="往復の遅れ ms（各側に半分ずつ）")
+    ap.add_argument("--jitter", type=float, default=0.0, help="揺れ ms（各側）")
+    ap.add_argument("--loss", type=float, default=0.0, help="欠け %（各側）")
+    ap.add_argument("--server-exec", default="")
+    ap.add_argument("--client-exec", default="")
+    ap.add_argument("--server-only", action="store_true", help="サーバーだけ（bot だけの試合・RAM の内訳）")
+    ap.add_argument("--client-vis", default="offscreen", choices=["offscreen", "nullrhi"])
+    ap.add_argument("--res", default="1600x900")
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    slog, clog = os.path.join(a.out, "server.log"), os.path.join(a.out, "client.log")
+    for f in (slog, clog):
+        if os.path.exists(f):
+            os.remove(f)
+    if RL.ue_running():
+        print("[NET-RUN] 🔴 UnrealEditor が動いている = 起こさない（1 本ずつの決まり）")
+        return 3
+    if not RL.acquire("net_run %s" % os.path.basename(a.map), quiet=True):
+        print("[NET-RUN] 🔴 実行の鍵を取れない")
+        return 3
+    emu = []
+    if a.lag > 0:
+        emu.append("NetEmulation.PktLag %d" % round(a.lag / 2.0))
+    if a.jitter > 0:
+        emu.append("NetEmulation.PktLagVariance %d" % round(a.jitter))
+    if a.loss > 0:
+        emu.append("NetEmulation.PktLoss %g" % a.loss)
+    sx = ", ".join([x for x in emu + [a.server_exec] if x])
+    cx = ", ".join([x for x in emu + [a.client_exec] if x])
+    srv = cli = None
+    rc = 0
+    t_start = time.time()
+    peaks = {"srv_ws": 0.0, "srv_cm": 0.0, "cli_ws": 0.0, "cli_cm": 0.0, "free_min": 1e9, "free0": free_mb()}
+    try:
+        cmd = [ED, UPROJECT, a.map, "-server", "-nullrhi", "-unattended", "-nosplash", "-log", "-port=%d" % a.port, "-abslog=" + slog]
+        if sx:
+            cmd.append("-ExecCmds=" + sx)
+        srv = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        t0 = time.time()
+        while time.time() - t0 < 300:
+            if srv.poll() is not None:
+                print("[NET-RUN] 🔴 サーバーが起動の途中で消えた（rc %s）" % srv.returncode)
+                return 2
+            if grep_log(slog, r"(listening on port|Bringing World .* up for play)"):
+                break
+            time.sleep(2)
+        else:
+            print("[NET-RUN] 🔴 サーバーが 300 秒で聞き始めない")
+            return 2
+        t_listen = time.time() - t0
+        print("[NET-RUN] サーバーが聞き始めた（%.0f 秒）" % t_listen, flush=True)
+        if not a.server_only:
+            w, h = a.res.split("x")
+            vis = ["-nullrhi"] if a.client_vis == "nullrhi" else ["-RenderOffscreen", "-ResX=" + w, "-ResY=" + h]
+            cmd = [ED, UPROJECT, "127.0.0.1:%d" % a.port, "-game", *vis, "-unattended", "-nosplash", "-log", "-abslog=" + clog]
+            if cx:
+                cmd.append("-ExecCmds=" + cx)
+            cli = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            t1 = time.time()
+            joined = False
+            while time.time() - t1 < 300:
+                if cli.poll() is not None or srv.poll() is not None:
+                    print("[NET-RUN] 🔴 繋がる前にどちらかが消えた（srv %s / cli %s）" % (srv.poll(), cli.poll()))
+                    return 2
+                if grep_log(slog, r"(Join succeeded|Join request)"):
+                    joined = True
+                    break
+                time.sleep(2)
+            print("[NET-RUN] クライアント %s（%.0f 秒）" % ("が入った" if joined else "🔴 が 300 秒で入らない", time.time() - t1), flush=True)
+            if not joined:
+                rc = 2
+        t2 = time.time()
+        while time.time() - t2 < a.sec:
+            if srv.poll() is not None or (cli and cli.poll() is not None):
+                print("[NET-RUN] 🔴 回している間にどちらかが消えた（srv %s / cli %s・%.0f 秒）" % (srv.poll(), cli.poll() if cli else "-", time.time() - t2))
+                rc = 2
+                break
+            m = mem(srv.pid)
+            if m:
+                peaks["srv_ws"], peaks["srv_cm"] = max(peaks["srv_ws"], m[0]), max(peaks["srv_cm"], m[1])
+            if cli:
+                m = mem(cli.pid)
+                if m:
+                    peaks["cli_ws"], peaks["cli_cm"] = max(peaks["cli_ws"], m[0]), max(peaks["cli_cm"], m[1])
+            peaks["free_min"] = min(peaks["free_min"], free_mb())
+            time.sleep(5)
+    finally:
+        kill(cli)
+        kill(srv)
+        time.sleep(2)
+        RL.release()
+    line = ("[NET-RUN] %s ｜ %s・回した %.0f 秒（全体 %.0f 秒）｜ 遅れ 往復 %g ms・揺れ %g・欠け %g%% ｜ RAM 最大: サーバー WS %.0f / Commit %.0f MB・"
+            "クライアント WS %.0f / Commit %.0f MB・合計 Commit %.0f MB ｜ 空きの物理メモリ 起動前 %.0f → 最小 %.0f MB" % (
+                "✅" if rc == 0 else "🔴", "サーバーだけ" if a.server_only else "サーバー + クライアント", a.sec, time.time() - t_start, a.lag, a.jitter, a.loss,
+                peaks["srv_ws"], peaks["srv_cm"], peaks["cli_ws"], peaks["cli_cm"], peaks["srv_cm"] + peaks["cli_cm"], peaks["free0"], peaks["free_min"]))
+    print(line)
+    with open(os.path.join(a.out, "net_run.txt"), "a", encoding="utf-8") as fh:
+        fh.write(line + "\n")
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())
