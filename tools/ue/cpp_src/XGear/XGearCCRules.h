@@ -25,6 +25,7 @@ public:
 	// ダメージ（サーバーだけ）: 味方への誤射なし・自分の物で自分は傷つかない（docs/89 §13.2）。戻り = 実際に減らした量
 	float ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From, const TCHAR* Kind);
 	float MatchT() const;                       // 試合の頭からの秒（出撃の秒読みの間は負）
+	int64 ShotsFired = 0, ShotsHit = 0;         // 弾（サーバー）: 撃った数・敵の機体に当たった数
 
 private:
 	UPROPERTY() TObjectPtr<AXGearCCGameState> GS;
@@ -55,6 +56,13 @@ private:
 	void TickSubs(float Dt);
 	void TickClock(float Dt);
 	void TickTest();
+	// ---- 弾（XGearCCCombat.cpp）----
+	struct FProj { TWeakObjectPtr<AXGearCCPawn> Owner; int32 Team = 0, Weapon = 0; FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector, Dir0 = FVector::ForwardVector; float Travel = 0.f; };
+	TArray<FProj> Projs;
+	void TickCombat(float Dt);
+	void FireFrom(AXGearCCPawn* P);
+	void SplashAt(const FVector& At, const FProj& Pr, AXGearCCPawn* Direct);
+	void AdoptLateJoiners();
 	bool InCore(const AXGearCCPawn* P) const;
 	float Now() const;
 };

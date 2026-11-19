@@ -70,6 +70,22 @@ void AXGearCCHUD::DrawHUD()
 			Mid(0.055f, CoreS, GSm->bCoreContested ? FLinearColor(1.f, 0.85f, 0.3f) : FLinearColor(0.85f, 0.9f, 1.f));
 			Mid(0.92f, Me->bDead ? FString(TEXT("撃破された — 復帰を待っている")) : FString::Printf(TEXT("HP %d / %d"), FMath::CeilToInt(Me->HP), FMath::RoundToInt(Me->MaxHP)),
 			    Me->bDead ? FLinearColor(1.f, 0.4f, 0.35f) : FLinearColor::White);
+			// 照準（画面の中央）と当たりの印（サーバーから届いた当たり = ClientHit）
+			if (!Me->bDead)
+			{
+				const float Cx = W * 0.5f, Cy = H * 0.5f, Lr = H * 0.012f;
+				const FLinearColor Cc = (Me->HitFlashT > 0.f) ? FLinearColor(1.f, 0.9f, 0.4f) : FLinearColor(1.f, 1.f, 1.f, 0.85f);
+				DrawLine(Cx - Lr, Cy, Cx - Lr * 0.35f, Cy, Cc, 2.f); DrawLine(Cx + Lr * 0.35f, Cy, Cx + Lr, Cy, Cc, 2.f);
+				DrawLine(Cx, Cy - Lr, Cx, Cy - Lr * 0.35f, Cc, 2.f); DrawLine(Cx, Cy + Lr * 0.35f, Cx, Cy + Lr, Cc, 2.f);
+				if (Me->HitFlashT > 0.f)
+				{
+					const float Xr = Lr * 1.5f;
+					DrawLine(Cx - Xr, Cy - Xr, Cx - Xr * 0.5f, Cy - Xr * 0.5f, Cc, 2.5f); DrawLine(Cx + Xr, Cy - Xr, Cx + Xr * 0.5f, Cy - Xr * 0.5f, Cc, 2.5f);
+					DrawLine(Cx - Xr, Cy + Xr, Cx - Xr * 0.5f, Cy + Xr * 0.5f, Cc, 2.5f); DrawLine(Cx + Xr, Cy + Xr, Cx + Xr * 0.5f, Cy + Xr * 0.5f, Cc, 2.5f);
+				}
+				if (Me->HitNumT > 0.f) { Mid(0.5f + 0.035f, FString::Printf(TEXT("%d"), FMath::RoundToInt(Me->HitNum)), FLinearColor(1.f, 0.9f, 0.4f, FMath::Min(1.f, Me->HitNumT * 2.f))); }
+				if (Me->KillFlashT > 0.f) { Mid(0.5f + 0.07f, FString(TEXT("撃破")), FLinearColor(1.f, 0.5f, 0.3f)); }
+			}
 		}
 	}
 	const float Sc = FMath::Max(1.f, H / 720.f);            // 文字の大きさは画面の高さに比例

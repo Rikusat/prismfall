@@ -47,6 +47,33 @@ namespace XGearCC
 	inline const float RoleCamK[] = { 1.00f, 1.00f, 1.00f, 0.787f, 0.748f };   // ASSAULT / DEFENDER / SUPPORT / OPERATOR / JAMMER
 	// 🔴 完成フェーズ 段 3（docs/89 §2・§13.2）: ロールの HP。A / D / S / O / J
 	inline const float RoleHP[] = { 800.f, 1600.f, 1100.f, 1400.f, 1150.f };
+	// 🔴 完成フェーズ 段 3（docs/89 §3）: 主射撃。A パルス砲 / D 重砲 / S ニードル / O 誘導ダート / J アーク散弾
+	struct FWeapon
+	{
+		const TCHAR* Name;
+		float Interval, Damage;          // 撃つ間隔 秒・1 発（1 粒）のダメージ
+		int32 Count; float SpreadDeg;    // 1 回に出る数・散りの半角 °
+		float SpeedMps, RangeM;          // 弾速・射程
+		float SplashRM, SplashK;         // 着弾の爆風の半径 m・その倍率（直撃した相手のほかに）
+		float HomingDegPerSec, HomingConeDeg;   // 誘導: 1 秒に曲がれる角・発射の向きからの内
+		float FalloffFromM, FalloffK;    // この距離から射程までで、ダメージが FalloffK 倍へ減る（0 = 減らない）
+		float TracerWidthM, TracerSec, TracerGlow;   // 見せ弾の太さ m・尾の長さ（秒ぶん）・光の強さ
+	};
+	inline const FWeapon Weapons[] = {
+		{ TEXT("パルス砲"),   1.f / 8.f,  35.f, 1, 0.f, 170.f, 110.f, 0.f,  0.f,  0.f,  0.f,  0.f, 1.f,  0.22f, 0.020f, 14.f },
+		{ TEXT("重砲"),       0.8f,      152.f, 1, 0.f, 110.f,  90.f, 3.5f, 0.5f, 0.f,  0.f,  0.f, 1.f,  0.60f, 0.030f, 18.f },
+		{ TEXT("ニードル"),   1.f / 6.f,  28.f, 1, 0.f, 190.f, 100.f, 0.f,  0.f,  0.f,  0.f,  0.f, 1.f,  0.14f, 0.022f, 12.f },
+		{ TEXT("誘導ダート"), 1.0f,       60.f, 3, 3.f,  90.f, 120.f, 0.f,  0.f,  70.f, 25.f, 0.f, 1.f,  0.30f, 0.040f, 14.f },
+		{ TEXT("アーク散弾"), 0.5f,       14.f, 6, 4.f, 220.f,  45.f, 0.f,  0.f,  0.f,  0.f, 25.f, 0.4f, 0.12f, 0.012f, 10.f },
+	};
+	// 散り方（サーバーの弾と見せ弾が同じ式）: 1 つ = 向きそのまま / 3 つ = 左右の扇 / それより多い = 輪
+	inline FVector PelletDir(const FWeapon& W, int32 i, const FRotator& Base)
+	{
+		if (W.Count <= 1 || W.SpreadDeg <= 0.f) { return Base.Vector(); }
+		if (W.Count == 3) { return FRotator(Base.Pitch, Base.Yaw + W.SpreadDeg * float(i - 1), 0.f).Vector(); }
+		const float A = 6.2831853f * float(i) / float(W.Count);
+		return FRotator(Base.Pitch + W.SpreadDeg * FMath::Sin(A), Base.Yaw + W.SpreadDeg * FMath::Cos(A), 0.f).Vector();
+	}
 
 	// ---- 操作則 = 舵（REPORT_C1 §3.6 案 A・Ric 裁定 3）----
 	//   止まっていると曲がれない（v < RudderVRef で比例して落ちる）。最高速の旋回半径 = v / ω = 11.6m（全ロール同じ）。

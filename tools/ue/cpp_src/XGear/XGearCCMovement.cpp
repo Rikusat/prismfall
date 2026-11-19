@@ -204,6 +204,7 @@ void UXGearCCMovement::StopNow()
 	SteerOut = 0.f;
 	bBrake = false;
 	bBoost = false;        // 🔴 C-4H: 置き直し = ブーストも切り、計器を満に戻す（リグの出発の条件を揃える）
+	bFire = false;
 	bBoosting = false;
 	bBoostLock = false;
 	BoostMeter = 1.f;
@@ -463,6 +464,7 @@ UXGearCCMovement::FCCInput UXGearCCMovement::MakeInput() const
 	FCCInput In;
 	In.Throttle = Throttle; In.Steer = Steer; In.bBrake = bBrake; In.bBoost = bBoost; In.bHeadingLock = bHeadingLock;
 	In.bAimSteer = bAimSteer; In.AimWorldYawDeg = AimWorldYawDeg; In.AimSteerFullDeg = AimSteerFullDeg;
+	In.bFire = bFire; In.FireYawDeg = FireYawDeg; In.FirePitchDeg = FirePitchDeg;
 	return In;
 }
 
@@ -470,6 +472,7 @@ void UXGearCCMovement::ApplyInput(const FCCInput& In)
 {
 	Throttle = In.Throttle; Steer = In.Steer; bBrake = In.bBrake; bBoost = In.bBoost; bHeadingLock = In.bHeadingLock;
 	bAimSteer = In.bAimSteer; AimWorldYawDeg = In.AimWorldYawDeg; AimSteerFullDeg = In.AimSteerFullDeg;
+	bFire = In.bFire; FireYawDeg = In.FireYawDeg; FirePitchDeg = In.FirePitchDeg;
 }
 
 void UXGearCCMovement::CaptureState(FCCMoveState& Out) const
@@ -637,6 +640,8 @@ UXGearCCMovement::FCCInput UXGearCCMovement::Quantized(const FCCInput& In)
 	Q.Steer = float(FMath::RoundToInt(FMath::Clamp(In.Steer, -1.f, 1.f) * 127.f)) / 127.f;
 	Q.AimWorldYawDeg = float(FMath::RoundToInt(FRotator::ClampAxis(In.AimWorldYawDeg) / 360.f * 65536.f) & 0xFFFF) * (360.f / 65536.f);
 	Q.AimSteerFullDeg = float(FMath::Clamp(FMath::RoundToInt(In.AimSteerFullDeg * 2.f), 0, 255)) * 0.5f;
+	Q.FireYawDeg = float(FMath::RoundToInt(FRotator::ClampAxis(In.FireYawDeg) / 360.f * 65536.f) & 0xFFFF) * (360.f / 65536.f);
+	Q.FirePitchDeg = float(FMath::Clamp(FMath::RoundToInt(In.FirePitchDeg * 100.f), -9000, 9000)) / 100.f;
 	return Q;
 }
 

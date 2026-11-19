@@ -48,6 +48,15 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_Dead) bool bDead = false;
 	UFUNCTION() void OnRep_Dead();
 	void SetDead(bool bIn);           // 姿を隠して当たりを切る / 戻す
+	// ---- 🔴 段 3: 主射撃 ----
+	float FireCredit = 0.f;           // サーバーの規則が使う（撃つ間隔）
+	float LocalFireCredit = 0.f;      // クライアントの自機の見せ弾の間隔（サーバーと同じ式）
+	FVector MuzzleWorld(const FVector& Dir) const;   // 砲口（船体の中心の少し上・向きへ半長 + 0.6 m）
+	void TickFireInput();             // 手元の自機: 左クリックと照準の先 → 運動の入力の欄（bFire・撃つ向き）
+	UFUNCTION(NetMulticast, Unreliable) void MultiFire(FVector_NetQuantize Origin, FVector_NetQuantizeNormal Dir, uint8 Weapon);   // 見せ弾（全員）
+	UFUNCTION(Client, Unreliable) void ClientHit(AXGearCCPawn* Target, float Damage, bool bKill);                                  // 当たった知らせ（撃った持ち主だけ）
+	float HitFlashT = 0.f, HitNumT = 0.f, HitNum = 0.f, KillFlashT = 0.f;   // HUD の当たりの印・数・撃破
+	int64 SrvHits = 0;                // サーバーから届いた当たりの数（T3）
 	bool bNetReady = false;           // クライアントの自機: 設定と盤面の見えと最初の姿が届いた = 予測を始めた
 	void TickNet(float Dt);
 	struct FCCSnap { double RecvT = 0.0; FVector Pos = FVector::ZeroVector; float Yaw = 0.f; FVector Vel = FVector::ZeroVector; };

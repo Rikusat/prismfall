@@ -355,8 +355,49 @@ void UXGearCCRules::TickClock(float Dt)
 	}
 }
 
+void UXGearCCRules::AdoptLateJoiners()
+{
+	// 後から入ってきた持ち主の機体（描かないサーバーに繋いだクライアント）を規則に載せる: 規則の側が出撃点へ置いた後（bSpawnPlaced）
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		if (!P->bSpawnPlaced || Homes.ContainsByPredicate([P](const FHome& H) { return H.P.Get() == P; })) { continue; }
+		FHome H;
+		H.P = P;
+		H.XY = P->MapXY();
+		H.Yaw = P->MapYawDeg();
+		Homes.Add(H);
+		P->MaxHP = RoleHP[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)];
+		P->HP = P->MaxHP;
+		P->SetDead(false);
+		if (P->Move) { P->Move->bFrozen = !InPlay(); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 後から入った機体を載せた %s（チーム %s・%s・HP %.0f）"), MatchT(), *P->GetName(), P->Team == 0 ? TEXT("A") : TEXT("B"),
+		       Roles[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)].Name, P->MaxHP);
+	}
+}
+
 void UXGearCCRules::TickTest()
 {
+	if (GXGearCCRuleTest == 2 && InPlay())
+	{
+		// 的の台本（T3）: 人の機体（居なければ A の 1 機目）の前 50〜80 m に、相手のチームの機体を並べ続ける（倒れて復帰したら置き直す）
+		AXGearCCPawn* Me = nullptr;
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled()) { Me = P; break; } } }
+		if (!Me) { return; }
+		const FHome* MyHome = Homes.FindByPredicate([Me](const FHome& H) { return H.P.Get() == Me; });
+		const float Yaw = FMath::DegreesToRadians(MyHome->Yaw);
+		const FVector2D Fwd(FMath::Cos(Yaw), FMath::Sin(Yaw)), Side(-FMath::Sin(Yaw), FMath::Cos(Yaw));
+		int32 k = 0;
+		for (const FHome& H : Homes)
+		{
+			AXGearCCPawn* P = H.P.Get();
+			if (!P || P->Team == Me->Team || P->bDead) { continue; }
+			const FVector2D Slot = MyHome->XY + Fwd * (50.f + 10.f * float(k)) + Side * (8.f * (float(k) - 1.5f));
+			if (FVector2D::Distance(P->MapXY(), Slot) > 3.f) { P->PlaceAt(Slot, MyHome->Yaw + 180.f); }
+			++k;
+		}
+		return;
+	}
 	// 規則の台本（無人）: 設計の数（docs/89 §1.1）と時刻が合うかを道具が見る。機体は置くだけ（動かさない）
 	if (GXGearCCRuleTest != 1 || !InPlay()) { return; }
 	TArray<AXGearCCPawn*> A, B;
@@ -387,11 +428,14 @@ void UXGearCCRules::Tick(float Dt)
 	if (GS->Phase == EXGearCCPhase::Ended) { return; }
 	if (GS->Phase == EXGearCCPhase::PreMatch)
 	{
+		AdoptLateJoiners();
 		if (Now() >= PreEndTime) { StartPlaying(); }
 		return;
 	}
+	AdoptLateJoiners();
 	TickTest();
 	TickRespawn();
+	TickCombat(Dt);
 	TickCore(Dt);
 	TickSubs(Dt);
 	TickClock(Dt);
@@ -399,6 +443,7 @@ void UXGearCCRules::Tick(float Dt)
 	if (LogT >= 10.f && GS->Phase != EXGearCCPhase::Ended)
 	{
 		LogT = 0.f;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 弾（サーバー）: 撃った %lld・敵の機体に当たった %lld・飛んでいる %d"), MatchT(), ShotsFired, ShotsHit, Projs.Num());
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 得点 A %.2f・B %.2f ｜ コア = %s%s・進み %.0f%% ｜ サブ拠点 %d・%d"), MatchT(), GS->ScoreA, GS->ScoreB,
 		       GS->CoreOwner == 0 ? TEXT("A") : (GS->CoreOwner == 1 ? TEXT("B") : TEXT("中立")), GS->bCoreContested ? TEXT("（争奪）") : TEXT(""), GS->CoreProgress * 100.f,
 		       int32(GS->SubOwner0), int32(GS->SubOwner1));

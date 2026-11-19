@@ -9,6 +9,7 @@
 #include "XGearCCMovement.h"
 #include "XGearCCNet.h"            // 🔴 完成フェーズ 段 2: 網
 #include "XGearCCBoardView.h"      // 予測を始める前に、盤面の見えの最初の適用を待つ
+#include "XGearCCCombatView.h"     // 🔴 段 3: 見せ弾
 #include "XGearCCSimStat.h"
 #include "Net/UnrealNetwork.h"
 #include "XGearCCTuning.h"
@@ -1273,7 +1274,9 @@ namespace
 		N.Seq = In.Seq;
 		N.Throttle = int8(FMath::RoundToInt(FMath::Clamp(In.Throttle, -1.f, 1.f) * 127.f));
 		N.Steer = int8(FMath::RoundToInt(FMath::Clamp(In.Steer, -1.f, 1.f) * 127.f));
-		N.Bits = (In.bBrake ? 1 : 0) | (In.bBoost ? 2 : 0) | (In.bHeadingLock ? 4 : 0) | (In.bAimSteer ? 8 : 0);
+		N.Bits = (In.bBrake ? 1 : 0) | (In.bBoost ? 2 : 0) | (In.bHeadingLock ? 4 : 0) | (In.bAimSteer ? 8 : 0) | (In.bFire ? 16 : 0);
+		N.FireYaw = uint16(FMath::RoundToInt(FRotator::ClampAxis(In.FireYawDeg) / 360.f * 65536.f) & 0xFFFF);
+		N.FirePitch = int16(FMath::Clamp(FMath::RoundToInt(In.FirePitchDeg * 100.f), -9000, 9000));
 		N.AimYaw = uint16(FMath::RoundToInt(FRotator::ClampAxis(In.AimWorldYawDeg) / 360.f * 65536.f) & 0xFFFF);
 		N.AimFull = uint8(FMath::Clamp(FMath::RoundToInt(In.AimSteerFullDeg * 2.f), 0, 255));
 		return N;
@@ -1288,6 +1291,9 @@ namespace
 		In.bBoost = (N.Bits & 2) != 0;
 		In.bHeadingLock = (N.Bits & 4) != 0;
 		In.bAimSteer = (N.Bits & 8) != 0;
+		In.bFire = (N.Bits & 16) != 0;
+		In.FireYawDeg = float(N.FireYaw) * (360.f / 65536.f);
+		In.FirePitchDeg = float(FMath::Clamp(int32(N.FirePitch), -9000, 9000)) / 100.f;
 		In.AimWorldYawDeg = float(N.AimYaw) * (360.f / 65536.f);
 		In.AimSteerFullDeg = float(N.AimFull) * 0.5f;
 		return In;
@@ -1388,6 +1394,65 @@ void AXGearCCPawn::LogParity(const TCHAR* Side)
 	       Move->RudderVRefMps, Move->StopK, Move->RudderKVK, Move->RudderLagS, Move->GripK, Move->BrakeTurnK, Move->BoostVMaxMps, Move->BoostAccK, Move->BoostTurnK,
 	       Move->BoostSec, Move->BoostRegenSec, Move->BoostRegenDelay, Move->BoostMinStart, Move->bBoostInfinite ? 1 : 0,
 	       E.X, E.Y, E.Z, Move->HalfLenCm, Move->HalfWidCm, Move->HalfHeightCm, *Cv);
+}
+
+// ════ 🔴 段 3: 主射撃（docs/89 §3）════
+FVector AXGearCCPawn::MuzzleWorld(const FVector& Dir) const
+{
+	return Hull->GetComponentLocation() + FVector(0.f, 0.f, 30.f) + Dir * ((Move ? Move->HalfLenCm : 160.f) + 60.f);
+}
+
+void AXGearCCPawn::TickFireInput()
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !Move || !Cam) { return; }
+	bool bWant = PC->IsInputKeyDown(EKeys::LeftMouseButton);
+	// 照準の先 = カメラの中心の線が最初に当たる所（無ければ 300 m 先）→ 砲口からそこへの向き
+	const FVector CL = Cam->GetComponentLocation(), CF = Cam->GetForwardVector();
+	FVector Target = CL + CF * 30000.f;
+	{
+		FCollisionObjectQueryParams Obj;
+		Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+		Obj.AddObjectTypesToQuery(ECC_WorldDynamic);
+		Obj.AddObjectTypesToQuery(ECC_Pawn);
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCAim), false, this);
+		FHitResult H;
+		const float Skip = float(FVector::Dist(CL, Hull->GetComponentLocation())) + 250.f;   // 自機の手前（カメラと船体の間の物）は狙わない
+		if (GetWorld()->LineTraceSingleByObjectType(H, CL + CF * Skip, Target, Obj, Q)) { Target = H.ImpactPoint; }
+	}
+	if (XGearCCSimStat::NetAutoFire())
+	{
+		// 試し（T3）: いちばん近い敵（射程の内）の中心を自動で狙って撃つ
+		const float Range = Weapons[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].RangeM * 100.f;
+		float Best = Range;
+		bWant = false;
+		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+		{
+			if (It->Team == Team || It->bDead) { continue; }
+			const float D = float(FVector::Dist(It->GetActorLocation(), GetActorLocation()));
+			if (D < Best) { Best = D; Target = It->GetActorLocation(); bWant = true; }
+		}
+	}
+	const FVector From = Hull->GetComponentLocation() + FVector(0.f, 0.f, 30.f);
+	const FRotator R = (Target - From).GetSafeNormal().Rotation();
+	Move->bFire = bWant && !bDead;
+	Move->FireYawDeg = R.Yaw;
+	Move->FirePitchDeg = R.Pitch;
+}
+
+void AXGearCCPawn::MultiFire_Implementation(FVector_NetQuantize Origin, FVector_NetQuantizeNormal Dir, uint8 Weapon)
+{
+	if (GetNetMode() == NM_Client && IsLocallyControlled()) { return; }   // 自分の弾は手元で先に出してある（TickNet）
+	if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld())) { CV->AddShot(this, Origin, Dir, Weapon); }
+}
+
+void AXGearCCPawn::ClientHit_Implementation(AXGearCCPawn* Target, float Damage, bool bKill)
+{
+	++SrvHits;
+	HitFlashT = 0.25f;
+	HitNum = (HitNumT > 0.f) ? HitNum + Damage : Damage;   // 続けて当てている間は足していく
+	HitNumT = 1.2f;
+	if (bKill) { KillFlashT = 2.5f; }
 }
 
 void AXGearCCPawn::NetAutoFollow()
@@ -1554,6 +1619,21 @@ void AXGearCCPawn::TickNet(float Dt)
 			SendWait = 0.f;
 		}
 		VisOffset = FMath::VInterpTo(VisOffset, FVector::ZeroVector, Dt, 10.f);   // 0.1 秒で寄せる
+		// 🔴 段 3: 自分の見せ弾は手元で先に出す（サーバーと同じ間隔の式。当たりとダメージはサーバーが決める）
+		{
+			const FWeapon& Wp = Weapons[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)];
+			if (bDead || Move->bFrozen || MaxHP <= 0.f) { LocalFireCredit = 0.f; }
+			else
+			{
+				LocalFireCredit = FMath::Min(LocalFireCredit + Dt, Wp.Interval);
+				if (Move->bFire && LocalFireCredit >= Wp.Interval)
+				{
+					LocalFireCredit -= Wp.Interval;
+					const FVector D = FRotator(Move->FirePitchDeg, Move->FireYawDeg, 0.f).Vector();
+					if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld())) { CV->AddShot(this, MuzzleWorld(D), D, RoleIdx); }
+				}
+			}
+		}
 		// 台本（xgear.CCScript 1）= 刻みの番号で決まる入力を、予測の道（番号つき・送る）に載せる
 		if (!bNetScriptOn && XGearCCSimStat::NetAutoLoop() > 0 && Move->NetOwnSteps >= 600)
 		{
@@ -1591,6 +1671,10 @@ void AXGearCCPawn::TickNet(float Dt)
 			       *GetName(), Move->NetOwnSteps, NetPackets, NetInputsSent, NetSnapsRecv, Move->NetAcks, Move->NetAckMiss,
 			       Move->NetCorr, Move->NetCorr > 0 ? Move->NetCorrSumCm / double(Move->NetCorr) : 0.0, Move->NetCorrMaxCm, Move->NetCorrBig, Move->NetReplayed, NetHardSnaps,
 			       Move->NetErrMaxCm, Move->NetCorrWinMaxCm, Move->NetErrWinMaxCm, float(Move->NetCorrSumCm), Move->History.Num(), NProxy, ProxySteps, ProxySnaps);
+			if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld()))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SHOT] 自機 %s ｜ 見せ弾 %lld 発・手元で敵に当たって見えた %lld・サーバーから届いた当たり %lld ｜ HP %.0f / %.0f"), *GetName(), CV->LocalShots, CV->LocalHits, SrvHits, HP, MaxHP);
+			}
 			Move->NetCorrWinMaxCm = 0.f;
 			Move->NetErrWinMaxCm = 0.f;
 		}
@@ -1651,6 +1735,9 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			SmoothN = 0; SmoothSq = 0.0; SmoothRelSq = 0.0; SmoothMax = 0.f; SmoothT = 0.f;
 		}
 	}
+	HitFlashT = FMath::Max(0.f, HitFlashT - DeltaSeconds);
+	HitNumT = FMath::Max(0.f, HitNumT - DeltaSeconds);
+	KillFlashT = FMath::Max(0.f, KillFlashT - DeltaSeconds);
 	XGearLookLB::TickGearShadow(this);   // 🔴 Ric 2026-11-13: 機体は影を落とさない
 	if (!bLookApplied)
 	{
@@ -1740,6 +1827,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		{
 			if (XGearCCSimStat::NetAutoLoop() > 0 && Move && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn) { NetAutoFollow(); }   // 🔴 段 2・T2: 周回の道を追う自動操縦（既定 切）
 			else { PollInput(DeltaSeconds); }
+			TickFireInput();   // 🔴 段 3: 左クリックと照準の先 → 入力の欄
 		}
 		else
 		{

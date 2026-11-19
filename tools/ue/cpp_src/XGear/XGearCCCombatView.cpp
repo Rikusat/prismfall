@@ -1,0 +1,178 @@
+#include "XGearCCCombatView.h"
+#include "XGearCCCfg.h"
+#include "XGearCCPawn.h"
+#include "XGearCCTuning.h"
+#include "ProceduralMeshComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+
+using namespace XGearCC;
+
+AXGearCCCombatView::AXGearCCCombatView()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	bReplicates = false;
+	Mesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Tracers"));
+	SetRootComponent(Mesh);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetCastShadow(false);
+	Mesh->bUseAsyncCooking = false;
+}
+
+AXGearCCCombatView* AXGearCCCombatView::Get(UWorld* W)
+{
+	if (!W || W->GetNetMode() == NM_DedicatedServer) { return nullptr; }
+	for (TActorIterator<AXGearCCCombatView> It(W); It; ++It) { return *It; }
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	return W->SpawnActor<AXGearCCCombatView>(AXGearCCCombatView::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SP);
+}
+
+void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, const FVector& BaseDir, int32 Weapon)
+{
+	const int32 WI = FMath::Clamp(Weapon, 0, RoleCount() - 1);
+	const FWeapon& W = Weapons[WI];
+	const FRotator Base = BaseDir.Rotation();
+	const bool bLocal = Shooter && Shooter->IsLocallyControlled();
+	for (int32 i = 0; i < W.Count; ++i)
+	{
+		FTracer T;
+		T.Pos = Origin;
+		T.Dir = PelletDir(W, i, Base);
+		T.Dir0 = T.Dir;
+		T.Weapon = WI;
+		T.Team = Shooter ? Shooter->Team : 0;
+		T.bLocalOwn = bLocal;
+		T.Shooter = Shooter;
+		Tracers.Add(T);
+		if (bLocal) { ++LocalShots; }
+	}
+}
+
+void AXGearCCCombatView::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	if (!Mid)
+	{
+		if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/Materials/M_XG_VertexEmissive.M_XG_VertexEmissive")))
+		{
+			Mid = UMaterialInstanceDynamic::Create(Base, this);
+			Mid->SetScalarParameterValue(TEXT("EmissiveMul"), 1.f);
+			Mid->SetScalarParameterValue(TEXT("OpacityMul"), 1.f);
+		}
+	}
+	// ---- 進める（サーバーの弾と同じ式: 速さ・誘導・射程。味方の機体は通り抜ける）----
+	TArray<AActor*> TeamActors[2];
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { TeamActors[FMath::Clamp(It->Team, 0, 1)].Add(*It); }
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	Obj.AddObjectTypesToQuery(ECC_WorldDynamic);
+	Obj.AddObjectTypesToQuery(ECC_Pawn);
+	for (int32 i = Tracers.Num() - 1; i >= 0; --i)
+	{
+		FTracer& T = Tracers[i];
+		const FWeapon& Wp = Weapons[T.Weapon];
+		if (Wp.HomingDegPerSec > 0.f)
+		{
+			float BestCos = FMath::Cos(FMath::DegreesToRadians(Wp.HomingConeDeg));
+			FVector Want = FVector::ZeroVector;
+			for (AActor* E : TeamActors[1 - FMath::Clamp(T.Team, 0, 1)])
+			{
+				const AXGearCCPawn* P = Cast<AXGearCCPawn>(E);
+				if (!P || P->bDead) { continue; }
+				const FVector To = (P->GetActorLocation() - T.Pos).GetSafeNormal();
+				const float C = FVector::DotProduct(To, T.Dir0);
+				if (C > BestCos) { BestCos = C; Want = To; }
+			}
+			if (!Want.IsZero())
+			{
+				const float MaxRad = FMath::DegreesToRadians(Wp.HomingDegPerSec) * DeltaSeconds;
+				const float Ang = FMath::Acos(FMath::Clamp(FVector::DotProduct(T.Dir, Want), -1.f, 1.f));
+				T.Dir = (Ang <= MaxRad) ? Want : FMath::Lerp(T.Dir, Want, MaxRad / FMath::Max(Ang, 1e-4f)).GetSafeNormal();
+			}
+		}
+		const float Step = Wp.SpeedMps * 100.f * DeltaSeconds;
+		const FVector A = T.Pos, B = T.Pos + T.Dir * Step;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCTracer), false);
+		Q.AddIgnoredActors(TeamActors[FMath::Clamp(T.Team, 0, 1)]);
+		FHitResult Hit;
+		bool bGone = false;
+		if (W->LineTraceSingleByObjectType(Hit, A, B, Obj, Q))
+		{
+			const AXGearCCPawn* P = Cast<AXGearCCPawn>(Hit.GetActor());
+			if (T.bLocalOwn && P && !P->bDead) { ++LocalHits; }   // 手元では当たって見えた（ダメージは付けない）
+			FFlash F;
+			F.Pos = Hit.ImpactPoint;
+			F.Team = T.Team;
+			F.R = (Wp.SplashRM > 0.f) ? Wp.SplashRM * 100.f : (P ? 70.f : 40.f);
+			Flashes.Add(F);
+			bGone = true;
+		}
+		else
+		{
+			T.Pos = B;
+			T.Travel += Step / 100.f;
+			if (T.Travel >= Wp.RangeM) { bGone = true; }
+		}
+		if (bGone) { Tracers.RemoveAtSwap(i); }
+	}
+	for (int32 i = Flashes.Num() - 1; i >= 0; --i)
+	{
+		Flashes[i].T += DeltaSeconds;
+		if (Flashes[i].T >= 0.12f) { Flashes.RemoveAtSwap(i); }
+	}
+	// ---- 描く（1 枚の手続きメッシュ）----
+	if (Tracers.Num() == 0 && Flashes.Num() == 0)
+	{
+		if (bHadGeom) { Mesh->ClearAllMeshSections(); bHadGeom = false; }
+		return;
+	}
+	FVector CamP = FVector::ZeroVector;
+	FRotator CamR = FRotator::ZeroRotator;
+	if (APlayerController* PC = W->GetFirstPlayerController()) { PC->GetPlayerViewPoint(CamP, CamR); }
+	const int32 LocalTeam = XGearCCCfg::LocalTeam(W);
+	TArray<FVector> V;
+	TArray<int32> Tri;
+	TArray<FVector> Nrm;
+	TArray<FVector2D> UV;
+	TArray<FLinearColor> Col;
+	TArray<FProcMeshTangent> Tan;
+	auto Quad = [&](const FVector& P0, const FVector& P1, const FVector& Side, const FLinearColor& C0, const FLinearColor& C1)
+	{
+		const int32 B0 = V.Num();
+		V.Add(P0 - Side); V.Add(P0 + Side); V.Add(P1 + Side); V.Add(P1 - Side);
+		Col.Add(C0); Col.Add(C0); Col.Add(C1); Col.Add(C1);
+		for (int32 k = 0; k < 4; ++k) { Nrm.Add(FVector::UpVector); UV.Add(FVector2D::ZeroVector); Tan.Add(FProcMeshTangent(1.f, 0.f, 0.f)); }
+		Tri.Append({ B0, B0 + 1, B0 + 2, B0, B0 + 2, B0 + 3, B0, B0 + 2, B0 + 1, B0, B0 + 3, B0 + 2 });   // 両面
+	};
+	for (const FTracer& T : Tracers)
+	{
+		const FWeapon& Wp = Weapons[T.Weapon];
+		const FLinearColor Tc = XGearCCCfg::TeamColor(T.Team, LocalTeam);
+		const FLinearColor Head = FLinearColor(Tc.R * 0.5f + 0.5f, Tc.G * 0.5f + 0.5f, Tc.B * 0.5f + 0.5f, 1.f) * Wp.TracerGlow;   // 先は白に寄せる（芯）
+		const FLinearColor Tail = FLinearColor(Tc.R, Tc.G, Tc.B, 1.f) * (Wp.TracerGlow * 0.15f);
+		const float Len = FMath::Min(Wp.SpeedMps * 100.f * Wp.TracerSec, FMath::Max(T.Travel * 100.f, 30.f));
+		const FVector P1 = T.Pos, P0 = T.Pos - T.Dir * Len;
+		const FVector Side = FVector::CrossProduct(T.Dir, (CamP - P1).GetSafeNormal()).GetSafeNormal() * (Wp.TracerWidthM * 50.f);
+		Quad(P0, P1, Side, Tail, Head);
+	}
+	for (const FFlash& F : Flashes)
+	{
+		const float K = 1.f - F.T / 0.12f;
+		const FLinearColor Tc = XGearCCCfg::TeamColor(F.Team, LocalTeam);
+		const FLinearColor C = FLinearColor(Tc.R * 0.4f + 0.6f, Tc.G * 0.4f + 0.6f, Tc.B * 0.4f + 0.6f, 1.f) * (10.f * K);
+		const FVector Right = FRotationMatrix(CamR).GetUnitAxis(EAxis::Y), Up = FRotationMatrix(CamR).GetUnitAxis(EAxis::Z);
+		const float R = F.R * (0.4f + 0.6f * (1.f - K));
+		Quad(F.Pos - Up * R, F.Pos + Up * R, Right * (R * 0.18f), C, C);   // 十字の火花（球を描かない）
+		Quad(F.Pos - Right * R, F.Pos + Right * R, Up * (R * 0.18f), C, C);
+	}
+	Mesh->CreateMeshSection_LinearColor(0, V, Tri, Nrm, UV, Col, Tan, false);
+	if (Mid) { Mesh->SetMaterial(0, Mid); }
+	bHadGeom = true;
+}

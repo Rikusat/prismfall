@@ -14,9 +14,11 @@ struct FXGearCCNetInput
 	UPROPERTY() uint32 Seq = 0;       // クライアントの刻みの番号（1 から）
 	UPROPERTY() int8 Throttle = 0;    // −127〜127
 	UPROPERTY() int8 Steer = 0;       // −127〜127
-	UPROPERTY() uint8 Bits = 0;       // 1 ブレーキ / 2 ブースト / 4 進行方向の固定 / 8 照準へ舵
+	UPROPERTY() uint8 Bits = 0;       // 1 ブレーキ / 2 ブースト / 4 進行方向の固定 / 8 照準へ舵 / 16 射撃
 	UPROPERTY() uint16 AimYaw = 0;    // 狙う向き（世界のヨー）0〜65535 = 0〜360°
 	UPROPERTY() uint8 AimFull = 0;    // 舵いっぱいになる角 × 2（0.5° 刻み）
+	UPROPERTY() uint16 FireYaw = 0;   // 撃つ向き（世界のヨー）0〜65535 = 0〜360°
+	UPROPERTY() int16 FirePitch = 0;  // 撃つ向きのピッチ × 100（0.01° 刻み・±90°）
 };
 
 // 全員に配る姿（他機の補間に要る物だけ）
