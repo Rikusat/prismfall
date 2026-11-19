@@ -75,6 +75,9 @@ private:
 	void TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
 	void TickDefenderFields(AXGearCCPawn* P, bool bCan, uint8 Edge);
 	void TickOperator(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
+	void TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
+	float CapBoostUntil[2] = { 0.f, 0.f };   // ゲートインパクトの後 = 味方の制圧の速さ × 2 の終わりの時刻
+	int32 DashHits = 0, ImpactHits = 0, Tailwinds = 0;   // 証人（台本）
 	void TickDrones(float Dt);
 	void EnsureTeamStates();
 	TWeakObjectPtr<AXGearCCTeamState> TeamSt[2];          // 味方だけに配る器（チームごと）

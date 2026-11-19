@@ -82,7 +82,7 @@ void AXGearCCHUD::DrawHUD()
 				}
 				if (Me->StatusBits != 0)
 				{
-					Mid(0.60f, FString::Printf(TEXT("%s%s%s"), (Me->StatusBits & 1) ? TEXT("麻痺 ") : TEXT(""), (Me->StatusBits & 2) ? TEXT("減速 ") : TEXT(""), (Me->StatusBits & 4) ? TEXT("封印") : TEXT("")),
+					Mid(0.60f, FString::Printf(TEXT("%s%s%s"), (Me->StatusBits & 1) ? TEXT("麻痺 ") : TEXT(""), (Me->StatusBits & 2) ? TEXT("減速 ") : TEXT(""), (Me->StatusBits & 4) ? TEXT("封印 ") : TEXT("")) + FString((Me->StatusBits & 8) ? TEXT("破甲") : TEXT("")),
 					    FLinearColor(1.f, 0.72f, 0.25f));
 				}
 			}

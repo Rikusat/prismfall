@@ -1431,6 +1431,8 @@ void AXGearCCPawn::OnRep_NetOwn()
 	NetState.Flags2 = NetOwn.Flags2;
 	NetState.SpeedPct = NetOwn.SpeedPct;
 	NetState.FlyBaseZ = NetOwn.FlyBaseZ; NetState.FlyEN = NetOwn.FlyEN; NetState.FlyGraceT = NetOwn.FlyGraceT; NetState.LandX = NetOwn.LandX; NetState.LandY = NetOwn.LandY;
+	NetState.ExtVX = NetOwn.ExtVX; NetState.ExtVY = NetOwn.ExtVY; NetState.ExtT = NetOwn.ExtT; NetState.ExtT0 = NetOwn.ExtT0;
+	NetState.DashT = NetOwn.DashT; NetState.DashCdT = NetOwn.DashCdT; NetState.DashDirX = NetOwn.DashDirX; NetState.DashDirY = NetOwn.DashDirY;
 	if (Move && bNetReady && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn)
 	{
 		if (NetState.Serial != SeenPlaceSerial)
@@ -1715,7 +1717,9 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.FallVz = Move->FallVzPublic();
 		NetState.DropT = Move->DropT;
 		NetState.Flags = (Move->bBoosting ? 1 : 0) | (Move->bBoostLock ? 2 : 0) | (Move->bDropping ? 4 : 0) | (Move->bFallSupported ? 8 : 0) | (Move->bFallTipping ? 16 : 0) | (Move->bWedgeSlide ? 32 : 0) | (Move->bFrozen ? 64 : 0) | (Move->bStun ? 128 : 0);
-		NetState.Flags2 = (Move->bNoBoost ? 1 : 0) | (Move->bFlying ? 2 : 0) | (Move->bAutoLand ? 4 : 0) | (Move->bFlyDesc ? 8 : 0);
+		NetState.Flags2 = (Move->bNoBoost ? 1 : 0) | (Move->bFlying ? 2 : 0) | (Move->bAutoLand ? 4 : 0) | (Move->bFlyDesc ? 8 : 0) | (Move->bSilence ? 16 : 0);
+		NetState.ExtVX = Move->ExtVX; NetState.ExtVY = Move->ExtVY; NetState.ExtT = Move->ExtT; NetState.ExtT0 = Move->ExtT0;
+		NetState.DashT = Move->DashT; NetState.DashCdT = Move->DashCdT; NetState.DashDirX = Move->DashDirX; NetState.DashDirY = Move->DashDirY;
 		NetState.FlyBaseZ = Move->FlyBaseZCm; NetState.FlyEN = Move->FlyEN; NetState.FlyGraceT = Move->FlyGraceT; NetState.LandX = Move->LandXCm; NetState.LandY = Move->LandYCm;
 		NetState.SpeedPct = uint8(FMath::Clamp(FMath::RoundToInt(Move->SpeedK * 100.f), 0, 255));
 		NetState.Serial = Move->PlaceSerial;
@@ -1731,6 +1735,8 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetOwn.Flags2 = NetState.Flags2;
 		NetOwn.SpeedPct = NetState.SpeedPct;
 		NetOwn.FlyBaseZ = NetState.FlyBaseZ; NetOwn.FlyEN = NetState.FlyEN; NetOwn.FlyGraceT = NetState.FlyGraceT; NetOwn.LandX = NetState.LandX; NetOwn.LandY = NetState.LandY;
+		NetOwn.ExtVX = NetState.ExtVX; NetOwn.ExtVY = NetState.ExtVY; NetOwn.ExtT = NetState.ExtT; NetOwn.ExtT0 = NetState.ExtT0;
+		NetOwn.DashT = NetState.DashT; NetOwn.DashCdT = NetState.DashCdT; NetOwn.DashDirX = NetState.DashDirX; NetOwn.DashDirY = NetState.DashDirY;
 		}
 	}
 	// ---- クライアントの他機（と、予測を始める前の自機）: 届いた姿を 100 ms 遅らせて置く ----
@@ -1959,6 +1965,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	if (Move)
 	{
 		Move->bFlightRole = (RoleIdx == 3) && (MaxHP > 0.f);
+		Move->bDashRole = (RoleIdx == 0) && (MaxHP > 0.f);
 		Move->bNoFlyOn = true;
 		Move->NoFlyCm = FVector2D::ZeroVector;   // コアの中心 = 盤面の原点
 		Move->NoFlyRCm = Skill::FlyNoFlyRM * 100.f;

@@ -23,6 +23,11 @@ struct FXGearCCSkillState
 	float WallRechargeT = 0.f;
 	bool bWallVertical = false;               // 下見の向き（右クリックで 90° 回す）
 	float CanopyReadyAt = 0.f;                // 天蓋の再使用が明けるサーバーの時刻
+	// アサルト: 破甲の弾が出る終わりの時刻・再使用・この突進で当てた敵 / 受ける側: 破甲の終わりの時刻・当ててきた敵（アシスト）
+	float BreakBuffUntil = 0.f, BreakReadyAt = 0.f, ArmorBreakUntil = 0.f;
+	TArray<TWeakObjectPtr<class AXGearCCPawn>> DashHit;
+	TArray<TWeakObjectPtr<class AXGearCCPawn>> HitBy;
+	TArray<float> HitByT;
 	float ScanReadyAt = 0.f, DroneReadyAt = 0.f, RayFreeUntil = 0.f;   // オペレーター: 再使用が明ける時刻・終盤の 2 発目が撃てる終わりの時刻
 	bool bStunArmed = false;                  // スタンビーム: 押してから、離す・EN が切れる・使えなくなるまで
 	// 受ける側

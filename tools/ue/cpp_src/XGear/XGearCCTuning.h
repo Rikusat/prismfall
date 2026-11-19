@@ -68,6 +68,12 @@ namespace XGearCC
 		constexpr float StunHoldSec = 0.8f, StunMaxSec = 1.5f, StunImmuneSec = 5.f;
 		constexpr float RecoverFieldRM = 14.f, RecoverFieldSec = 8.f, RecoverFieldHps = 120.f;
 		constexpr float SelfRepairWaitSec = 5.f, SelfRepairHps = 25.f;
+		// アサルト
+		constexpr float DashSec = 0.35f, DashDistM = 22.f, DashCdSec = 8.f, DashDamage = 120.f, DashTouchM = 1.f;
+		constexpr float DashPushMps = 24.f, DashPushSec = 0.4f;                    // 触れた敵を横へ（24 × 0.4 ÷ 2 = 4.8 m）
+		constexpr float BreakBuffSec = 6.f, BreakSec = 4.f, BreakK = 1.25f, BreakCdSec = 14.f;
+		constexpr float ImpactRM = 14.f, ImpactDamage = 150.f, ImpactPushM = 14.f, ImpactPushSec = 0.5f, ImpactCapSec = 6.f, ImpactCapK = 2.f;
+		constexpr float AssistSec = 8.f, TailwindK = 0.5f;
 		// ディフェンダー
 		constexpr float WallNodeWM = 2.8f, WallThickM = 1.2f, WallHeightM = 5.f;   // 節 1 枚（5 枚で幅 14 m）
 		constexpr float WallNodeHP = 1200.f;                                       // 🔴 推し = 1 枚ずつ 1,200（全体で 1,200 だと主射撃 1 人で 1 枚 0.9 秒）

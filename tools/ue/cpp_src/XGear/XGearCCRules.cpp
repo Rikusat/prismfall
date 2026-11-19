@@ -178,6 +178,14 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 	if (!InPlay() || !Target || Target->bDead || Amount <= 0.f) { return 0.f; }
 	if (!CanHarm(From, Target)) { return 0.f; }   // 🔴 敵対の効果の口（スキルの状態の付与も同じ関数を通る）
 	if (Target->RoleIdx == 1 && int32(GS->CoreOwner) == Target->Team && InCore(Target)) { Amount *= Skill::GuardDamageK; }   // 🔴 段 4 波 2: 守りの構え
+	if (Now() < Target->Sk.ArmorBreakUntil) { Amount *= Skill::BreakK; }   // 🔴 段 4 波 4: 破甲（受けるダメージ +25%・誰の弾でも）
+	if (From)
+	{
+		// アシストの記録（8 秒以内に当てた敵 = 追い風）
+		const int32 Ih = Target->Sk.HitBy.IndexOfByKey(From);
+		if (Ih == INDEX_NONE) { Target->Sk.HitBy.Add(From); Target->Sk.HitByT.Add(Now()); }
+		else { Target->Sk.HitByT[Ih] = Now(); }
+	}
 	if (From && From->Sk.bDmgBuff) { Amount *= Skill::RepairDamageK; }   // 🔴 段 4: リペアビームで繋がれている = 与ダメ +15%
 	const float Dealt = FMath::Min(Amount, Target->HP);
 	Target->Sk.LastHurtTime = Now();
@@ -192,6 +200,13 @@ void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* 
 	Target->HP = 0.f;
 	Target->SetDead(true);
 	if (Target->Move) { Target->Move->bFrozen = true; Target->Move->StopNow(); Target->Move->bFlying = false; Target->Move->bAutoLand = false; Target->Move->bFlyDesc = false; Target->Move->FlyGraceT = 0.f; }
+	// 🔴 段 4 波 4: 追い風（アサルト）= 撃破かアシストで突進の再使用が半分
+	{
+		TArray<AXGearCCPawn*> Cred;
+		if (From) { Cred.Add(From); }
+		for (int32 i = 0; i < Target->Sk.HitBy.Num(); ++i) { AXGearCCPawn* Hb = Target->Sk.HitBy[i].Get(); if (Hb && Hb != From && Now() - Target->Sk.HitByT[i] <= Skill::AssistSec) { Cred.Add(Hb); } }
+		for (AXGearCCPawn* C : Cred) { if (C->RoleIdx == 0 && C->Move && !C->bDead) { C->Move->DashCdT *= Skill::TailwindK; ++Tailwinds; } }
+	}
 	const float Wait = (GS->Phase == EXGearCCPhase::Playing) ? GXGearCCRespawnSec : GXGearCCRespawnEndSec;
 	for (FHome& H : Homes) { if (H.P.Get() == Target) { H.RespawnAt = Now() + Wait; } }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破 %s（チーム %s）← %s（%s）｜ 復帰まで %.0f 秒"), MatchT(), *Target->GetName(), Target->Team == 0 ? TEXT("A") : TEXT("B"),
@@ -273,7 +288,7 @@ void UXGearCCRules::TickCore(float Dt)
 		}
 		else
 		{
-			const float K = (N[T] >= 3) ? 1.5f : ((N[T] == 2) ? 1.25f : 1.f);
+			const float K = ((N[T] >= 3) ? 1.5f : ((N[T] == 2) ? 1.25f : 1.f)) * ((Now() < CapBoostUntil[T]) ? Skill::ImpactCapK : 1.f);   // 🔴 段 4 波 4: ゲートインパクトの後 6 秒 = × 2
 			if (GS->CoreCapTeam != T)
 			{
 				GS->CoreCapTeam = int8(T);
@@ -432,6 +447,52 @@ void UXGearCCRules::AdoptLateJoiners()
 
 void UXGearCCRules::TickTest()
 {
+	if (GXGearCCRuleTest == 11 && InPlay())
+	{
+		// 台本 11（スキル 波 4 = アサルト）: コアの内部に A のアサルト（As）と B の 2 機。
+		//   4 = Q 突進（B0 が進む線の上 14 m 先）/ 5 = Q（再使用の内 = 出ない）/ 13 = Q（8 秒後 = 出る）/ 16 = E → 16.5〜18.5 B1 を撃つ（破甲）
+		//   25 = F ゲートインパクト（B0 6 m・B1 10 m）/ 25.5 = Q → 26 = B0・B1 を倒す（追い風 × 2・コアを A が × 2 で制圧 = 3 秒）
+		TArray<AXGearCCPawn*> A, B;
+		AXGearCCPawn* Human = nullptr;
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled()) { Human = P; } else { (P->Team == 0 ? A : B).Add(P); } } }
+		AXGearCCPawn* As = nullptr;
+		for (AXGearCCPawn* P : A) { if (P->RoleIdx == 0) { As = P; break; } }
+		if (!As || B.Num() < 2 || !As->Move) { return; }
+		AXGearCCPawn* B0 = B[0];
+		AXGearCCPawn* B1 = B[1];
+		const float T = GS->Elapsed();
+		float ZF = 0.f;
+		const bool bLevel = As->InteriorFloorZM(ZF);
+		auto Put = [&](AXGearCCPawn* P, float Xm, float Ym, float Yaw) { if (bLevel) { P->PlaceAtLevel(FVector2D(Xm, Ym), Yaw, ZF); } else { P->PlaceAt(FVector2D(Xm, Ym), Yaw); } };
+		auto Mark = [&](const TCHAR* What)
+		{
+			const FVector2D Pa = As->MapXY(), P0 = B0->MapXY(), P1 = B1->MapXY();
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 %d: %s ｜ As (%.2f, %.2f)・B0 (%.2f, %.2f) HP %.1f・B1 (%.2f, %.2f) HP %.1f ｜ 突進 %d 回（当てた %d）・再使用の残り %.2f・衝撃で当てた %d・追い風 %d・当たった弾 %lld・コアの持ち主 %d"), T, TestStep, What,
+			       Pa.X, Pa.Y, P0.X, P0.Y, B0->HP, P1.X, P1.Y, B1->HP, As->Move->DashStarts, DashHits, As->Move->DashCdT, ImpactHits, Tailwinds, ShotsHit, int32(GS->CoreOwner));
+			++TestStep;
+		};
+		auto AimBody = [&](AXGearCCPawn* To) { const FRotator R = (To->GetActorLocation() - As->GetActorLocation()).Rotation(); As->Move->FireYawDeg = R.Yaw; As->Move->FirePitchDeg = R.Pitch; };
+		if (TestStep == 0 && T >= 3.f) { Put(As, 14.f, 0.f, 180.f); Put(B0, 0.f, 0.f, 0.f); Put(B1, -16.f, 0.f, 0.f); if (Human) { Put(Human, 26.f, 8.f, 180.f); } B0->HP = B0->MaxHP; B1->HP = B1->MaxHP; Mark(TEXT("置いた")); }
+		else if (TestStep == 1 && T >= 4.6f) { Mark(TEXT("Q の 0.6 秒後（突進 22 m・B0 に 120 + 横へ押す）")); }
+		else if (TestStep == 2 && T >= 5.6f) { Mark(TEXT("再使用の内の Q の後（出ない）")); }
+		else if (TestStep == 3 && T >= 12.8f) { Put(As, 14.f, 0.f, 180.f); Put(B0, 0.f, 12.f, 0.f); Put(B1, -16.f, 0.f, 0.f); Mark(TEXT("置き直した（B0 は線の外）")); }
+		else if (TestStep == 4 && T >= 13.7f) { Mark(TEXT("8 秒後の Q の後（出る・誰にも触れない）")); }
+		else if (TestStep == 5 && T >= 15.8f) { Put(As, 14.f, 0.f, 180.f); Put(B1, -16.f, 0.f, 0.f); B1->HP = B1->MaxHP; Mark(TEXT("置き直した（破甲の前）")); }
+		else if (TestStep == 6 && T >= 19.5f) { Mark(TEXT("E の後に B1 を 2 秒 撃った後（1 発目 35・2 発目から × 1.25）")); }
+		else if (TestStep == 7 && T >= 24.8f) { Put(As, 14.f, 0.f, 180.f); Put(B0, 8.f, 0.f, 0.f); Put(B1, 14.f, 10.f, 0.f); B0->HP = B0->MaxHP; B1->HP = B1->MaxHP; As->Sk.Ult = 100.f; Mark(TEXT("置き直した（B0 6 m・B1 10 m）・奥の手を満に")); }
+		else if (TestStep == 8 && T >= 25.45f) { Mark(TEXT("F の 0.45 秒後（150 + 外へ 14 m）")); }
+		else if (TestStep == 9 && T >= 26.f) { Mark(TEXT("Q の 0.5 秒後・B0 と B1 を倒す前")); Kill(B0, As, TEXT("台本")); Kill(B1, As, TEXT("台本")); }
+		else if (TestStep == 10 && T >= 26.2f) { Mark(TEXT("倒した 0.2 秒後（追い風 × 2 = 再使用が 1/4）")); }
+		else if (TestStep == 11 && T >= 33.f) { Mark(TEXT("台本の終わり（コアは A の物）")); }
+		As->Move->bSkillQ = (T >= 4.f && T < 4.1f) || (T >= 5.f && T < 5.1f) || (T >= 13.f && T < 13.1f) || (T >= 25.5f && T < 25.6f);
+		As->Move->bSkillE = (T >= 16.f && T < 16.1f);
+		As->Move->bSkillF = (T >= 25.f && T < 25.1f);
+		As->Move->bFire = (T >= 16.5f && T < 18.5f);
+		if (T >= 15.8f && T < 19.f) { AimBody(B1); }
+		else if (T >= 25.3f) { As->Move->FireYawDeg = 90.f; As->Move->FirePitchDeg = 0.f; }
+		else { As->Move->FireYawDeg = 180.f; As->Move->FirePitchDeg = 0.f; }
+		return;
+	}
 	if (GXGearCCRuleTest == 10 && InPlay())
 	{
 		// 台本 10（スキル 波 3 = 飛行）: A のオペレーター（O）を周回の道の 1 点に、道の横向きに置く。

@@ -94,6 +94,15 @@ struct FXGearCCNetOwn
 	UPROPERTY() float FlyGraceT = 0.f;
 	UPROPERTY() float LandX = 0.f;
 	UPROPERTY() float LandY = 0.f;
+	// 🔴 段 4 波 4: 外からの押し・突進（Flags2 の 16 = 封印）
+	UPROPERTY() float ExtVX = 0.f;
+	UPROPERTY() float ExtVY = 0.f;
+	UPROPERTY() float ExtT = 0.f;
+	UPROPERTY() float ExtT0 = 0.f;
+	UPROPERTY() float DashT = 0.f;
+	UPROPERTY() float DashCdT = 0.f;
+	UPROPERTY() float DashDirX = 1.f;
+	UPROPERTY() float DashDirY = 0.f;
 };
 
 // 上の 2 つを合わせた形（運動の口 Reconcile・SnapToNet が受ける。これ自体は配らない）
@@ -121,5 +130,14 @@ struct FXGearCCNetState
 	UPROPERTY() float FlyGraceT = 0.f;
 	UPROPERTY() float LandX = 0.f;
 	UPROPERTY() float LandY = 0.f;
+	// 🔴 段 4 波 4: 外からの押し・突進（Flags2 の 16 = 封印）
+	UPROPERTY() float ExtVX = 0.f;
+	UPROPERTY() float ExtVY = 0.f;
+	UPROPERTY() float ExtT = 0.f;
+	UPROPERTY() float ExtT0 = 0.f;
+	UPROPERTY() float DashT = 0.f;
+	UPROPERTY() float DashCdT = 0.f;
+	UPROPERTY() float DashDirX = 1.f;
+	UPROPERTY() float DashDirY = 0.f;
 	UPROPERTY() uint8 Serial = 0;     // 置き直し（PlaceAt・復帰）のたびに進む = クライアントは控えを捨てて正解へ跳ぶ
 };

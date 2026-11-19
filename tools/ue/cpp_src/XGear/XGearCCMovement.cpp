@@ -728,6 +728,9 @@ namespace
 		B.bFlying = (S.Flags2 & 2) != 0;
 		B.bAutoLand = (S.Flags2 & 4) != 0;
 		B.bFlyDesc = (S.Flags2 & 8) != 0;
+		B.bSilence = (S.Flags2 & 16) != 0;
+		B.ExtVX = S.ExtVX; B.ExtVY = S.ExtVY; B.ExtT = S.ExtT; B.ExtT0 = S.ExtT0;
+		B.DashT = S.DashT; B.DashCdT = S.DashCdT; B.DashDirX = S.DashDirX; B.DashDirY = S.DashDirY;
 		B.FlyBaseZCm = S.FlyBaseZ; B.FlyEN = S.FlyEN; B.FlyGraceT = S.FlyGraceT; B.LandXCm = S.LandX; B.LandYCm = S.LandY;
 	}
 }
@@ -909,7 +912,8 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	NetErrWinMaxCm = FMath::Max(NetErrWinMaxCm, PosErr);
 	// 🔴 監査 B-2: 位置と向きが合っていても、運動に効く旗（動けない 64・降下中 4）が控えと違えば、正解を土台に踏み直す（置き直しを伴わない切り替え = 出撃・終了）
 	const uint8 MineFlags = (Mine.bFrozen ? 64 : 0) | (Mine.bDropping ? 4 : 0) | (Mine.bStun ? 128 : 0);
-	const bool bSkillSame = (FMath::RoundToInt(Mine.SpeedK * 100.f) == int32(S.SpeedPct)) && (Mine.bNoBoost == ((S.Flags2 & 1) != 0)) && (Mine.bFlying == ((S.Flags2 & 2) != 0)) && (Mine.bAutoLand == ((S.Flags2 & 4) != 0)) && (Mine.bFlyDesc == ((S.Flags2 & 8) != 0)) && (FMath::Abs(Mine.FlyEN - S.FlyEN) < 1.5f);   // 🔴 段 4: 速さの倍率・ブースト不可も控えと比べる
+	const bool bSkillSame = (FMath::RoundToInt(Mine.SpeedK * 100.f) == int32(S.SpeedPct)) && (Mine.bNoBoost == ((S.Flags2 & 1) != 0)) && (Mine.bFlying == ((S.Flags2 & 2) != 0)) && (Mine.bAutoLand == ((S.Flags2 & 4) != 0)) && (Mine.bFlyDesc == ((S.Flags2 & 8) != 0)) && (FMath::Abs(Mine.FlyEN - S.FlyEN) < 1.5f) && (Mine.bSilence == ((S.Flags2 & 16) != 0))
+		&& (FMath::Abs(Mine.ExtT - S.ExtT) < 0.03f) && (FMath::Abs(Mine.DashCdT - S.DashCdT) < 0.06f) && ((Mine.DashT > 0.f) == (S.DashT > 0.f));   // 🔴 段 4 波 4: 押し・突進・封印   // 🔴 段 4: 速さの倍率・ブースト不可も控えと比べる
 	const bool bSwitch = !bSkillSame || MineFlags != (S.Flags & (64 | 4 | 128));   // サーバーが決めた切り替え（動けない・降下・麻痺・速さの倍率・ブースト不可）
 	const bool bSwitchSeen = bTestNoSkillCmp ? ((MineFlags & (64 | 4)) != (S.Flags & (64 | 4))) : bSwitch;   // 陰性対照: スキルの欄の照合を外す
 	if (PosErr <= 5.f && YawErr <= 0.5f && !bSwitchSeen)   // 番号のときの状態を比べるだけ（サーバーが当て推量で踏んだ刻みも、入力が同じなら合う）
@@ -988,6 +992,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 	if (bSkillAlt && !bPrevSkAlt) { SkillEdge |= 8; }
 	// 🔴 監査 段 4 波 2 の B-1: 壁の下見の向きは刻みの中で数える（フレームの最後の入力で見ない）
 	const bool bAltDown = bSkillAlt && !bPrevSkAlt;   // 右クリックの押した瞬間（飛行の入り切り・着地の指定）
+	const bool bQDown = bSkillQ && !bPrevSkQ;         // Q の押した瞬間（突進）
 	if (bSkillQ && !bPrevSkQ) { bSkOptV = false; }
 	if (bSkillQ && bSkillAlt && !bPrevSkAlt) { bSkOptV = !bSkOptV; }
 	if (!bSkillQ && bPrevSkQ) { SkillEdge |= 16; }
@@ -1112,6 +1117,32 @@ void UXGearCCMovement::StepOnce(float Dt)
 	// ---- 床からの高さ ----
 	const FVector Cur = UpdatedComponent->GetComponentLocation();
 	FVector Delta = Velocity * Dt;
+	// 🔴 段 4 波 4: 突進（アサルト）= 自分で始める = 予測する。0.35 秒の間、照準の向き（2D）へ 22 m ぶんの速さで進む（壁は下の掃きが止める）
+	DashCdT = FMath::Max(0.f, DashCdT - Dt);
+	if (bDashRole && bQDown && DashCdT <= 0.f && DashT <= 0.f && !bFrozen && !bStun && !bSilence && !bFlying)
+	{
+		const float Yd = FMath::DegreesToRadians(FireYawDeg);
+		DashDirX = FMath::Cos(Yd); DashDirY = FMath::Sin(Yd);
+		DashT = XGearCC::Skill::DashSec;
+		DashCdT = XGearCC::Skill::DashCdSec;
+		++DashStarts;
+	}
+	if (DashT > 0.f)
+	{
+		const float Use = FMath::Min(DashT, Dt);
+		const float Vd = XGearCC::Skill::DashDistM * 100.f / XGearCC::Skill::DashSec;
+		Delta.X = DashDirX * Vd * Use;
+		Delta.Y = DashDirY * Vd * Use;
+		DashT -= Dt;
+	}
+	// 🔴 段 4 波 4: 外からの押し（規則が書いた速さを、残りの秒に比例して足す）
+	if (ExtT > 0.f)
+	{
+		const float Ke = ExtT / FMath::Max(ExtT0, 0.01f);
+		Delta.X += ExtVX * Ke * Dt;
+		Delta.Y += ExtVY * Ke * Dt;
+		ExtT -= Dt;
+	}
 	if (bPushOn && !bFrozen && NOthers > 0)
 	{
 		// 🔴 段 4: 他機との重なりを離す（両側で同じ式。壁は下の掃きが止める）
@@ -1146,7 +1177,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 		{
 			if (!bFlying)
 			{
-				if (FlyEN > Skill::FlyStartEN && !bInNoFly && !bDropping) { bFlying = true; bAutoLand = false; bFlyDesc = false; bFlyGraced = false; FlyAutoT = 0.f; FlyGraceT = 0.f; FlyBaseZCm = FloorZCm; ++FlyStarts; }
+				if (FlyEN > Skill::FlyStartEN && !bInNoFly && !bDropping && !bSilence) { bFlying = true; bAutoLand = false; bFlyDesc = false; bFlyGraced = false; FlyAutoT = 0.f; FlyGraceT = 0.f; FlyBaseZCm = FloorZCm; ++FlyStarts; }
 			}
 			else if (FlyGraceT > 0.f && !bAutoLand)
 			{

@@ -274,6 +274,12 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				const FLinearColor Tcf = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
 				FLinearColor C = ((Fd.Kind == 2) ? FLinearColor(1.f, 0.55f, 0.15f, 1.f) : ((Fd.Kind == 3) ? FLinearColor(Tcf.R * 0.6f + 0.4f, Tcf.G * 0.6f + 0.4f, Tcf.B * 0.6f + 0.4f, 1.f) : FLinearColor(0.15f, 1.f, 0.35f, 1.f))) * 5.f;
 				C.A = 0.45f;   // 薄い帯（手前の機体を隠さない）
+				if (Fd.Kind == 5)
+				{
+					// ゲートインパクトの衝撃の輪（置いた側の色・0.45 秒）
+					C = FLinearColor(Tcf.R * 0.5f + 0.5f, Tcf.G * 0.5f + 0.5f, Tcf.B * 0.5f + 0.5f, 1.f) * 12.f;
+					C.A = 0.9f;
+				}
 				if (Fd.Kind == 4)
 				{
 					// サテライトレイの前触れ = 赤い輪。着弾が近づくほど明るい

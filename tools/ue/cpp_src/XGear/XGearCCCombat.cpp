@@ -139,6 +139,7 @@ void UXGearCCRules::TickCombat(float Dt)
 				if (D > 0.f)
 				{
 					++ShotsHit;
+					if (Pr.Owner.IsValid() && Now() < Pr.Owner->Sk.BreakBuffUntil) { T->Sk.ArmorBreakUntil = Now() + Skill::BreakSec; }   // 🔴 段 4 波 4: アーマーブレイクの弾が当たった = 破甲 4 秒
 					if (Pr.Owner.IsValid()) { Pr.Owner->ClientHit(T, D, T->bDead); }
 				}
 			}

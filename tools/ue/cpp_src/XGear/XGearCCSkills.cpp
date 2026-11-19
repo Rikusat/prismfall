@@ -333,6 +333,72 @@ void UXGearCCRules::TickDefenderFields(AXGearCCPawn* P, bool bCan, uint8 Edge)
 	}
 }
 
+void UXGearCCRules::TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
+{
+	UWorld* W = GetWorld();
+	FXGearCCSkillState& K = P->Sk;
+	const float T = MatchT();
+	// ---- Q ブレードラッシュ: 突進そのものは運動の刻み（予測）。ここは「触れた敵に 1 回だけ 120 + 横へ押す」----
+	if (P->Move->DashT > 0.f && !P->bDead)
+	{
+		const FVector Here = P->GetActorLocation();
+		const FVector2D Dd(P->Move->DashDirX, P->Move->DashDirY);
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+		{
+			AXGearCCPawn* E = *It;
+			if (E == P || E->bDead || !E->Move || !CanHarm(P, E) || K.DashHit.Contains(E)) { continue; }
+			const FVector To = E->GetActorLocation() - Here;
+			if (FMath::Abs(To.Z) > 300.f || To.Size2D() > P->Move->PushRCm + E->Move->PushRCm + Skill::DashTouchM * 100.f) { continue; }
+			K.DashHit.Add(E);
+			++DashHits;
+			const float Dm = ApplyDamage(E, Skill::DashDamage, P, TEXT("ブレードラッシュ"));
+			const float Side = (Dd.X * To.Y - Dd.Y * To.X) >= 0.f ? 1.f : -1.f;   // 相手が進む向きの左 = 左へ押す
+			E->Move->AddPush(FVector2D(-Dd.Y, Dd.X) * Side, Skill::DashPushMps * 100.f, Skill::DashPushSec);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ブレードラッシュが触れた %s → %s（%.0f・横へ押す）"), T, *P->GetName(), *E->GetName(), Dm);
+		}
+	}
+	else if (K.DashHit.Num() > 0) { K.DashHit.Reset(); }
+	// ---- E アーマーブレイク: 6 秒の間、自分の弾が当たった敵に 4 秒の破甲 ----
+	if (bCan && (Edge & 2) != 0)
+	{
+		if (Now() < K.BreakReadyAt) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f アーマーブレイク %s → 使えない（再使用まで %.1f 秒）"), T, *P->GetName(), K.BreakReadyAt - Now()); }
+		else
+		{
+			K.BreakBuffUntil = Now() + Skill::BreakBuffSec;
+			K.BreakReadyAt = Now() + Skill::BreakCdSec;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f アーマーブレイク %s（%.0f 秒の間、当てた敵に %.0f 秒の破甲）"), T, *P->GetName(), Skill::BreakBuffSec, Skill::BreakSec);
+		}
+	}
+	// ---- F ゲートインパクト（奥の手）: r 14 m に 150 + 外へ 14 m。その後 6 秒、味方の制圧の速さ × 2 ----
+	if (bCan && (Edge & 4) != 0 && K.Ult >= 100.f)
+	{
+		K.Ult = 0.f;
+		int32 N = 0;
+		const FVector Here = P->GetActorLocation();
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+		{
+			AXGearCCPawn* E = *It;
+			if (E == P || E->bDead || !E->Move || !CanHarm(P, E)) { continue; }
+			const FVector To = E->GetActorLocation() - Here;
+			if (FMath::Abs(To.Z) > 600.f || To.Size2D() > Skill::ImpactRM * 100.f) { continue; }
+			ApplyDamage(E, Skill::ImpactDamage, P, TEXT("ゲートインパクト"));
+			if (!E->bDead) { E->Move->AddPush(FVector2D(To.X, To.Y), 2.f * Skill::ImpactPushM * 100.f / Skill::ImpactPushSec, Skill::ImpactPushSec); }
+			++N; ++ImpactHits;
+		}
+		CapBoostUntil[FMath::Clamp(P->Team, 0, 1)] = Now() + Skill::ImpactCapSec;
+		FXGearCCField Fd;
+		Fd.Pos = Here;
+		Fd.R = Skill::ImpactRM;
+		Fd.EndTime = Now() + 0.45f;
+		Fd.Kind = 5;   // 衝撃の輪（見えだけ）
+		Fd.Team = int8(P->Team);
+		GS->Fields.Add(Fd);
+		FieldOwners.Add(P);
+		FieldHP.Add(0.f);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ゲートインパクト %s（r %.0f m・当たった %d 機・%.0f 秒 味方の制圧 × %.0f）"), T, *P->GetName(), Skill::ImpactRM, N, Skill::ImpactCapSec, Skill::ImpactCapK);
+	}
+}
+
 void UXGearCCRules::EnsureTeamStates()
 {
 	UWorld* W = GetWorld();
@@ -496,12 +562,12 @@ void UXGearCCRules::ResetSkill(AXGearCCPawn* P, bool bKeepUlt)
 		// 復帰: 奥の手のたまりと、回数・再使用は持ち越す（倒されると満に戻る、にしない = 監査 段 4 波 2）
 		P->Sk.Ult = Old.Ult;
 		P->Sk.WallCharges = Old.WallCharges; P->Sk.WallRechargeT = Old.WallRechargeT;
-		P->Sk.CanopyReadyAt = Old.CanopyReadyAt; P->Sk.ScanReadyAt = Old.ScanReadyAt; P->Sk.DroneReadyAt = Old.DroneReadyAt;
+		P->Sk.CanopyReadyAt = Old.CanopyReadyAt; P->Sk.ScanReadyAt = Old.ScanReadyAt; P->Sk.DroneReadyAt = Old.DroneReadyAt; P->Sk.BreakReadyAt = Old.BreakReadyAt;
 	}
 	P->StatusBits = 0;
 	P->BeamAlly = nullptr;
 	P->BeamFoe = nullptr;
-	if (P->Move) { P->Move->SkillEdge = 0; P->Move->bStun = false; P->Move->bNoBoost = false; P->Move->SpeedK = 1.f; }
+	if (P->Move) { P->Move->SkillEdge = 0; P->Move->bStun = false; P->Move->bNoBoost = false; P->Move->SpeedK = 1.f; P->Move->bSilence = false; P->Move->ExtT = 0.f; P->Move->DashT = 0.f; }
 }
 
 void UXGearCCRules::ClearSkillView()
@@ -663,6 +729,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 2) { TickSupport(P, Dt, bCan, Edge); }
 		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 1) { TickDefender(P, Dt, bCan, Edge); TickDefenderFields(P, bCan, Edge); }
 		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 3) { TickOperator(P, Dt, bCan, Edge); }
+		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 0) { TickAssault(P, Dt, bCan, Edge); }
 		// EN: 1.5 秒使わないと 12 /s で戻る
 		if (K.EN >= EN0) { K.ENIdleT += Dt; if (K.ENIdleT >= Skill::EnRegenWaitSec) { K.EN = FMath::Min(100.f, K.EN + Skill::EnRegenPerSec * Dt); } }
 		// 奥の手: +1 /s・コアの内部に居る間 +1 /s・与ダメと回復 40 ごとに +1（UltAcc）
@@ -721,7 +788,8 @@ void UXGearCCRules::TickSkills(float Dt)
 		P->Move->bNoBoost = false;
 		P->Move->SpeedK = float(FMath::RoundToInt(K.SlowKTick * (K.bSpeedBuffTick ? Skill::RepairSpeedK : 1.f) * 100.f)) / 100.f;   // 0.01 刻み（配る値と同じ）
 		K.bDmgBuff = K.bDmgBuffTick;
-		P->StatusBits = (P->Move->bStun ? 1 : 0) | ((K.SlowKTick < 1.f || P->Move->bInSlowField) ? 2 : 0) | (K.SilenceT > 0.f ? 4 : 0);
+		P->Move->bSilence = (K.SilenceT > 0.f) && !P->bDead;   // 🔴 段 4 波 4: 封印は運動の状態にも（突進・飛行の「使える」が両側で合う）
+		P->StatusBits = (P->Move->bStun ? 1 : 0) | ((K.SlowKTick < 1.f || P->Move->bInSlowField) ? 2 : 0) | (K.SilenceT > 0.f ? 4 : 0) | ((Now() < K.ArmorBreakUntil) ? 8 : 0);
 		P->BeamAlly = K.BeamAlly.Get();
 		P->BeamFoe = K.BeamFoe.Get();
 		P->NetSkill.EN = uint8(FMath::RoundToInt(FMath::Clamp(K.EN, 0.f, 100.f)));
