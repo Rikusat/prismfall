@@ -6,6 +6,7 @@
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
+#include "XGearCCWall.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -119,6 +120,14 @@ void UXGearCCRules::TickCombat(float Dt)
 					++ShotsHit;
 					if (Pr.Owner.IsValid()) { Pr.Owner->ClientHit(T, D, T->bDead); }
 				}
+			}
+			if (AXGearCCWall* Wl = Cast<AXGearCCWall>(Hit.GetActor()))
+			{
+				// 🔴 段 4 波 2: 結晶の壁の節（敵の弾だけ削る・味方の弾は止まるだけ）
+				bool bBroke = false;
+				const float Dw = Wl->DamageNode(Hit.GetComponent(), Wp.Damage, Pr.Team, bBroke);
+				if (Dw > 0.f) { ++WallHits; WallDamage += Dw; }
+				if (bBroke) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁の節が割れた（残りの節のビット %d）"), MatchT(), int32(Wl->Mask)); }
 			}
 			SplashAt(Hit.ImpactPoint, Pr, T);
 			bGone = true;

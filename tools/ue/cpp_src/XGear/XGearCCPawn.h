@@ -19,6 +19,9 @@ struct FXGearCCSkillState
 	float Ult = 0.f, UltAcc = 0.f;            // 奥の手のたまり・この回りに足す分
 	TWeakObjectPtr<class AXGearCCPawn> BeamAlly, BeamFoe;
 	float BeamLosT = 0.f, StunOffT = 0.f, StunHoldT = 0.f, StunActiveT = -1.f;
+	int32 WallCharges = 2;                    // ディフェンダー: 壁の残り回数
+	float WallRechargeT = 0.f;
+	bool bWallVertical = false;               // 下見の向き（右クリックで 90° 回す）
 	bool bStunArmed = false;                  // スタンビーム: 押してから、離す・EN が切れる・使えなくなるまで
 	// 受ける側
 	float StunImmuneT = 0.f, SilenceT = 0.f;

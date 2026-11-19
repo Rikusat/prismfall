@@ -32,7 +32,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TAGS_FILE = os.path.join(REPO, "data", "guard_tags_cc.txt")
 
 # CC のマップに居てよい XGear* のアクタ（これ以外は ③ の持ち込み）
-CC_CLASSES = {"XGearCCGameMode", "XGearCCPawn", "XGearCCHUD", "XGearShell",
+CC_CLASSES = {"XGearCCWall", "XGearCCGameMode", "XGearCCPawn", "XGearCCHUD", "XGearShell",
               # 🔴 完成フェーズ 段 1（docs/86 §2）: 規則の器と手元の見えの置き場（CC のクラス = 名前が XGearCC で始まる物を 1 つずつ足す）
               "XGearCCGameState", "XGearCCPlayerState", "XGearCCPlayerController", "XGearCCBoardView",
               "XGearCCCombatView"}   # 段 3: 見せ弾（手元だけ）

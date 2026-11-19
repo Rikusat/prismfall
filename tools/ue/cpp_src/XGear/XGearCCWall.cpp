@@ -172,7 +172,12 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 				}
 			}
 		}
-		if (Now >= EndTime || (bMaskDecided && Mask == 0)) { Destroy(); return; }
+		if (Now >= EndTime || (bMaskDecided && Mask == 0))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁が崩れた（%s）"), GS ? GS->Elapsed() : 0.f, (Now >= EndTime) ? TEXT("時間") : TEXT("節が全部割れた"));
+			Destroy();
+			return;
+		}
 	}
 	const bool bSolid = (Now + Lead) >= SolidTime;
 	const float GrowK = FMath::Clamp((Now - GrowFrom) / FMath::Max(Skill::WallGrowSec, 0.01f), 0.f, 1.f);

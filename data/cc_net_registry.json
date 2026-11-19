@@ -300,6 +300,36 @@
    "to": "全員",
    "rate": "変わったとき・上限 10 /s",
    "note": "区画（床に出る範囲の技）= 位置・半径・終わる時刻・種類・チーム"
+  },
+  {
+   "name": "AXGearCCWall::SolidTime",
+   "to": "全員",
+   "rate": "変わったとき・上限 10 /s",
+   "note": "結晶の壁（docs/89 §4.2）: 壁が固まるサーバーの時刻"
+  },
+  {
+   "name": "AXGearCCWall::EndTime",
+   "to": "全員",
+   "rate": "変わったとき・上限 10 /s",
+   "note": "結晶の壁（docs/89 §4.2）: 壁が崩れるサーバーの時刻"
+  },
+  {
+   "name": "AXGearCCWall::Mask",
+   "to": "全員",
+   "rate": "変わったとき・上限 10 /s",
+   "note": "結晶の壁（docs/89 §4.2）: 節の生死 5 ビット"
+  },
+  {
+   "name": "AXGearCCWall::Hp8",
+   "to": "全員",
+   "rate": "変わったとき・上限 10 /s",
+   "note": "結晶の壁（docs/89 §4.2）: 節の HP の段（見え）"
+  },
+  {
+   "name": "AXGearCCWall::Team",
+   "to": "全員",
+   "rate": "変わったとき・上限 10 /s",
+   "note": "結晶の壁（docs/89 §4.2）: 置いた側"
   }
  ],
  "team_only": [

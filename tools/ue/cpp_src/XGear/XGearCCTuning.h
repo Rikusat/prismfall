@@ -68,6 +68,14 @@ namespace XGearCC
 		constexpr float StunHoldSec = 0.8f, StunMaxSec = 1.5f, StunImmuneSec = 5.f;
 		constexpr float RecoverFieldRM = 14.f, RecoverFieldSec = 8.f, RecoverFieldHps = 120.f;
 		constexpr float SelfRepairWaitSec = 5.f, SelfRepairHps = 25.f;
+		// ディフェンダー
+		constexpr float WallNodeWM = 2.8f, WallThickM = 1.2f, WallHeightM = 5.f;   // 節 1 枚（5 枚で幅 14 m）
+		constexpr float WallNodeHP = 1200.f;                                       // 🔴 推し = 1 枚ずつ 1,200（全体で 1,200 だと主射撃 1 人で 1 枚 0.9 秒）
+		constexpr float WallRangeMinM = 8.f, WallRangeMaxM = 35.f;
+		constexpr float WallWindupSec = 0.4f, WallGrowSec = 0.6f, WallLifeSec = 8.f;
+		constexpr int32 WallChargeN = 2;
+		constexpr float WallRechargeSec = 12.f;
+		constexpr float GuardDamageK = 0.85f;                                      // 守りの構え: 自チームのコアの内部で受けるダメージ
 	}
 	// 🔴 完成フェーズ 段 3（docs/89 §3）: 主射撃。A パルス砲 / D 重砲 / S ニードル / O 誘導ダート / J アーク散弾
 	struct FWeapon

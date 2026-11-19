@@ -171,6 +171,7 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 {
 	if (!InPlay() || !Target || Target->bDead || Amount <= 0.f) { return 0.f; }
 	if (!CanHarm(From, Target)) { return 0.f; }   // 🔴 敵対の効果の口（スキルの状態の付与も同じ関数を通る）
+	if (Target->RoleIdx == 1 && int32(GS->CoreOwner) == Target->Team && InCore(Target)) { Amount *= Skill::GuardDamageK; }   // 🔴 段 4 波 2: 守りの構え
 	if (From && From->Sk.bDmgBuff) { Amount *= Skill::RepairDamageK; }   // 🔴 段 4: リペアビームで繋がれている = 与ダメ +15%
 	const float Dealt = FMath::Min(Amount, Target->HP);
 	Target->Sk.LastHurtTime = Now();
@@ -411,6 +412,53 @@ void UXGearCCRules::AdoptLateJoiners()
 
 void UXGearCCRules::TickTest()
 {
+	if (GXGearCCRuleTest == 6 && InPlay())
+	{
+		// 台本 6（スキル 波 2 = ディフェンダーの壁）: コアの内部に A のディフェンダー（D）と B の 1 機（B0）を 30 m 離して置く。
+		//   4.0〜4.5 秒 = D が B0 の向き・下向き 4° で Q（下見）→ 離して置く / 6〜13 秒 = B0 が D を撃ち続ける（壁が止める → 節が割れた後は D に当たる）
+		//   20.0〜20.5 秒 = 2 枚目 / 22〜32 秒 = B0 が D へ向かって走る（壁で止まる → 崩れた後に進む）
+		TArray<AXGearCCPawn*> A, B;
+		AXGearCCPawn* Human = nullptr;
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled()) { Human = P; } else { (P->Team == 0 ? A : B).Add(P); } } }
+		AXGearCCPawn* D = nullptr;
+		for (AXGearCCPawn* P : A) { if (P->RoleIdx == 1) { D = P; break; } }
+		if (!D || B.Num() < 1 || !D->Move) { return; }
+		AXGearCCPawn* B0 = B[0];
+		const float T = GS->Elapsed();
+		float ZF = 0.f;
+		const bool bLevel = D->InteriorFloorZM(ZF);
+		auto Put = [&](AXGearCCPawn* P, float Xm, float Ym, float Yaw) { if (bLevel) { P->PlaceAtLevel(FVector2D(Xm, Ym), Yaw, ZF); } else { P->PlaceAt(FVector2D(Xm, Ym), Yaw); } };
+		auto Mark = [&](const TCHAR* What)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 %d: %s ｜ D の HP %.1f・壁の残り %d・置いた壁 %d・壁に当たった弾 %lld（削った %.0f）・B0 と D の間隔 %.1f m・B0 の速さ %.1f"), T, TestStep, What,
+			       D->HP, D->Sk.WallCharges, WallsPlaced, WallHits, WallDamage, float(FVector::Dist2D(B0->GetActorLocation(), D->GetActorLocation())) / 100.f, B0->Move ? B0->Move->FwdSpeedMps : 0.f);
+			++TestStep;
+		};
+		auto PutAll = [&]() { Put(D, 14.f, 0.f, 180.f); Put(B0, -16.f, 0.f, 0.f); if (Human) { Put(Human, 26.f, 7.f, 180.f); } B0->SetDrive(0.f, 0.f, true); };
+		auto AimD = [&]() { const FRotator R = (B0->GetActorLocation() - D->GetActorLocation()).Rotation(); D->Move->FireYawDeg = R.Yaw; D->Move->FirePitchDeg = -4.f; };
+		if (TestStep == 0 && T >= 3.f) { PutAll(); Mark(TEXT("置いた")); }
+		else if (TestStep == 1 && T >= 4.6f) { Mark(TEXT("D が Q を 0.5 秒 押して離した後")); }
+		else if (TestStep == 2 && T >= 5.9f) { Mark(TEXT("固まった後・B0 が撃ち始める前")); }
+		else if (TestStep == 3 && T >= 8.f) { Mark(TEXT("B0 が 2 秒 撃った所（壁が止めている = D の HP は満）")); }
+		else if (TestStep == 4 && T >= 13.f) { Mark(TEXT("B0 が 7 秒 撃った所（節が割れた後は D に当たる）")); }
+		else if (TestStep == 5 && T >= 17.f) { PutAll(); Mark(TEXT("壁が崩れた後・12 秒で 1 回分 戻る")); }
+		else if (TestStep == 6 && T >= 21.7f) { Mark(TEXT("2 枚目が固まった後・B0 が走り始める前")); }
+		else if (TestStep == 7 && T >= 27.f) { Mark(TEXT("B0 が 5 秒 D へ向かって走った所（壁で止まる）")); }
+		else if (TestStep == 8 && T >= 33.f) { Mark(TEXT("壁が崩れた後に 3 秒（B0 は進む）")); B0->SetDrive(0.f, 0.f, true); }
+		else if (TestStep == 9 && T >= 34.f) { Mark(TEXT("台本の終わり")); }
+		D->Move->bSkillQ = (T >= 4.f && T < 4.5f) || (T >= 20.f && T < 20.5f);
+		if (T >= 3.9f && T < 21.f) { AimD(); }
+		// B0 の射撃（6〜13 秒）: D を狙う
+		if (B0->Move)
+		{
+			B0->Move->bFire = (T >= 6.f && T < 13.f);
+			const FRotator Rb = (D->GetActorLocation() - B0->GetActorLocation()).Rotation();
+			B0->Move->FireYawDeg = Rb.Yaw; B0->Move->FirePitchDeg = Rb.Pitch;
+		}
+		if (T >= 22.f && T < 33.f && TestStep >= 7) { B0->SetDrive(1.f, 0.f, false); }
+		else if (T >= 22.f && T < 33.f) { B0->SetDrive(1.f, 0.f, false); }
+		return;
+	}
 	if (GXGearCCRuleTest == 4 && InPlay())
 	{
 		// 台本 4（スキル 波 1 = サポート）: コアの内部に A のアサルト（A0）・A のサポート（S）・B の 1 機（B0）を置き、S の入力を台本で入れる。

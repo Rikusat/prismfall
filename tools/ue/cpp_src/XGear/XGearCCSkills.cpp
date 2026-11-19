@@ -8,6 +8,7 @@
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
+#include "XGearCCWall.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 
@@ -210,6 +211,53 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 	if (!P->bDead && Now() - K.LastHurtTime >= Skill::SelfRepairWaitSec) { Heal(P, Skill::SelfRepairHps * Dt, nullptr); }
 }
 
+void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
+{
+	UWorld* W = GetWorld();
+	FXGearCCSkillState& K = P->Sk;
+	const float T = MatchT();
+	// 回数（2 回分・1 回 12 秒）
+	if (K.WallCharges < Skill::WallChargeN)
+	{
+		K.WallRechargeT += Dt;
+		if (K.WallRechargeT >= Skill::WallRechargeSec) { ++K.WallCharges; K.WallRechargeT = (K.WallCharges < Skill::WallChargeN) ? (K.WallRechargeT - Skill::WallRechargeSec) : 0.f; }
+	}
+	// ---- Q ★ 結晶の壁: 押した = 下見の始め（向きを横に戻す）・下見の間の右クリック = 90° 回す・離した = 置く ----
+	if ((Edge & 1) != 0) { K.bWallVertical = false; }
+	if (P->Move->bSkillQ && (Edge & 8) != 0) { K.bWallVertical = !K.bWallVertical; }
+	if (bCan && (Edge & 16) != 0)
+	{
+		FVector C = FVector::ZeroVector;
+		float Yaw = 0.f;
+		uint8 Mask = 0;
+		if (K.WallCharges <= 0)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁 %s → 置けない（回数が無い）"), T, *P->GetName());
+		}
+		else if (!AXGearCCWall::FindPlace(W, P, P->Move->SkAimYawDeg, P->Move->SkAimPitchDeg, K.bWallVertical, C, Yaw, Mask))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁 %s → 置けない（床が無い・動く物の上）"), T, *P->GetName());
+		}
+		else
+		{
+			FActorSpawnParameters SP;
+			SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (AXGearCCWall* Wl = W->SpawnActor<AXGearCCWall>(AXGearCCWall::StaticClass(), C, FRotator(0.f, Yaw, 0.f), SP))
+			{
+				const float Solid = Now() + Skill::WallWindupSec + Skill::WallGrowSec;
+				Wl->ServerInit(P->Team, Solid, Solid + Skill::WallLifeSec, Mask);
+				--K.WallCharges;
+				++WallsPlaced;
+				int32 Nn = 0;
+				for (int32 i = 0; i < AXGearCCWall::NodeN; ++i) { Nn += (Mask >> i) & 1; }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁 %s → 置いた（%s・節 %d 枚・機体から %.1f m・固まる t=%.2f・崩れる t=%.2f・残り %d 回）"), T, *P->GetName(),
+				       K.bWallVertical ? TEXT("縦") : TEXT("横"), Nn, float(FVector::Dist2D(C, P->GetActorLocation())) / 100.f, T + Skill::WallWindupSec + Skill::WallGrowSec,
+				       T + Skill::WallWindupSec + Skill::WallGrowSec + Skill::WallLifeSec, K.WallCharges);
+			}
+		}
+	}
+}
+
 void UXGearCCRules::ResetSkill(AXGearCCPawn* P, bool bKeepUlt)
 {
 	if (!P) { return; }
@@ -287,6 +335,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		const uint8 Edge = P->Move->SkillEdge;
 		P->Move->SkillEdge = 0;
 		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 2) { TickSupport(P, Dt, bCan, Edge); }
+		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 1) { TickDefender(P, Dt, bCan, Edge); }
 		// EN: 1.5 秒使わないと 12 /s で戻る
 		if (K.EN >= EN0) { K.ENIdleT += Dt; if (K.ENIdleT >= Skill::EnRegenWaitSec) { K.EN = FMath::Min(100.f, K.EN + Skill::EnRegenPerSec * Dt); } }
 		// 奥の手: +1 /s・コアの内部に居る間 +1 /s・与ダメと回復 40 ごとに +1（UltAcc）
@@ -329,5 +378,6 @@ void UXGearCCRules::TickSkills(float Dt)
 		P->BeamFoe = K.BeamFoe.Get();
 		P->NetSkill.EN = uint8(FMath::RoundToInt(FMath::Clamp(K.EN, 0.f, 100.f)));
 		P->NetSkill.Ult = uint8(FMath::FloorToInt(FMath::Clamp(K.Ult, 0.f, 100.f)));
+		P->NetSkill.Charges = uint8(FMath::Clamp(K.WallCharges, 0, 255));
 	}
 }
