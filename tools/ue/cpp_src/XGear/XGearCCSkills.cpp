@@ -13,9 +13,15 @@
 #include "XGearCCDrone.h"
 #include "XGearCCBoard.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
 
 using namespace XGearCC;
+
+// 試し（陰性対照・サーバー・既定 0）: 1 = 影分身の HP を 1 にする（本体と違う欄が敵のクライアントに届く = 計器が「見分けられる」を見つけられる事を確かめる）
+static int32 GXGearCCDecoyTell = 0;
+static FAutoConsoleVariableRef CVarXGearCCDecoyTell(TEXT("xgear.CCDecoyTell"), GXGearCCDecoyTell,
+	TEXT("CC 網の試し（完成フェーズ 段 4 波 4・陰性対照）: 1 = 影分身の HP を 1 にする（本体と違う欄）。既定 0"));
 
 namespace
 {
@@ -425,7 +431,7 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->DecoyEndTime = Now() + Skill::CloneSec;
 	D->Configure(Of->Team, Of->RoleIdx, Of->GearKey);
 	D->MaxHP = Of->MaxHP;
-	D->HP = Of->HP;
+	D->HP = (GXGearCCDecoyTell != 0) ? 1.f : Of->HP;
 	D->SetDrive(1.f, Steer, false);
 	if (D->Move) { D->Move->Velocity = Of->Move->Velocity; }
 	DecoyList.Add(D);
