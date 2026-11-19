@@ -1450,8 +1450,9 @@ void AXGearCCPawn::OnRep_NetOwn()
 		int32 Replayed = 0;
 		if (Move->Reconcile(NetState, Err, Shift, Replayed))
 		{
-			VisOffset = (Shift < 300.f) ? (VisOffset + Before - Hull->GetComponentLocation()) : FVector::ZeroVector;   // 3 m 超は即座に置く
-			VisYawOff = (Shift < 300.f) ? FMath::Clamp(VisYawOff + FMath::FindDeltaAngleDegrees(Hull->GetComponentRotation().Yaw, BeforeYaw), -45.f, 45.f) : 0.f;   // 🔴 段 4: 向きの段差も寄せる
+			// 🔴 段 4 波 4: 寄せる上限 3 m → 15 m。相手から押された（突進が触れた 4.8 m・ゲートインパクト 14 m）ときの戻しは 3〜9 m（形 A・遅れ 100 ms）= 一瞬で跳ばず、押されて滑るように見せる
+			VisOffset = (Shift < 1500.f) ? (VisOffset + Before - Hull->GetComponentLocation()) : FVector::ZeroVector;   // 15 m 超は即座に置く
+			VisYawOff = (Shift < 1500.f) ? FMath::Clamp(VisYawOff + FMath::FindDeltaAngleDegrees(Hull->GetComponentRotation().Yaw, BeforeYaw), -45.f, 45.f) : 0.f;   // 🔴 段 4: 向きの段差も寄せる
 		}
 	}
 }
