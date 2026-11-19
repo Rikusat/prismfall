@@ -55,7 +55,7 @@ namespace XGearCC
 	namespace Skill
 	{
 		// 共通
-		constexpr float SlowBiteMps2 = 18.f;                           // 減速の食いつき: 速さの頭打ちを下げる速さ m/s²（一瞬で切ると、受けた側の予測が遅れの分だけ大きく外れる）
+		constexpr float SlowBiteMps2 = 12.f;                           // 減速の食いつき: 速さの頭打ちを下げる速さ m/s²（一瞬で切ると、受けた側の予測が遅れの分だけ大きく外れる）
 		constexpr float EnRegenWaitSec = 1.5f, EnRegenPerSec = 12.f;   // EN: 1.5 秒使わないと 12 /s で戻る
 		constexpr float UltPerAmount = 40.f;                           // 与ダメ・回復 40 ごとに奥の手 +1
 		// サポート
