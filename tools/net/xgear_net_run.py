@@ -117,6 +117,8 @@ def main():
     t_start = time.time()
     peaks = {"srv_ws": 0.0, "srv_cm": 0.0, "cli_ws": 0.0, "cli_cm": 0.0, "free_min": 1e9, "free0": free_mb()}
     try:
+        # 🔴 Git Bash は /Game/… を C:/Program Files/Git/Game/… に書き換える（MSYS_NO_PATHCONV=1 を付け忘れた形）= ここで戻す
+        a.map = re.sub(r"^[A-Za-z]:/.*?(?=/Game/)", "", a.map.replace("\\", "/"))
         cmd = [ED, UPROJECT, a.map, "-server", "-nullrhi", "-unattended", "-nosplash", "-port=%d" % a.port, "-log=XGearNet_server.log"]
         if sx:
             cmd.append("-ExecCmds=" + sx)
@@ -126,7 +128,7 @@ def main():
             if srv.poll() is not None:
                 print("[NET-RUN] 🔴 サーバーが起動の途中で消えた（rc %s）" % srv.returncode)
                 return 2
-            if grep_log(slog, r"(listening on port|Bringing World .* up for play)"):
+            if grep_log(slog, r"(NetDriver\S* listening on port|Bringing World .* up for play)"):   # 🔴 「Control listening on port 1985」（トレースの口）を拾わない
                 break
             time.sleep(2)
         else:
