@@ -32,7 +32,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TAGS_FILE = os.path.join(REPO, "data", "guard_tags_cc.txt")
 
 # CC のマップに居てよい XGear* のアクタ（これ以外は ③ の持ち込み）
-CC_CLASSES = {"XGearCCGameMode", "XGearCCPawn", "XGearCCHUD", "XGearShell"}
+CC_CLASSES = {"XGearCCGameMode", "XGearCCPawn", "XGearCCHUD", "XGearShell",
+              # 🔴 完成フェーズ 段 1（docs/86 §2）: 規則の器と手元の見えの置き場（CC のクラス = 名前が XGearCC で始まる物を 1 つずつ足す）
+              "XGearCCGameState", "XGearCCPlayerState", "XGearCCPlayerController", "XGearCCBoardView"}
 # CC のランが出してよいタグ（CC 自身 + 全モード共通の計器・シェル・世界の見え）
 #   🔴 L-A（2026-11-08）: [LA]・[LA-*] = 参照動画の見えの層（docs/80 = 全モード共通の世界の見え = LOOK- と同じ類）。PRISMFALL の規則のタグではない
 #      （足す前のゲートで ❌「許可表の外のタグ: LA×1, LA-C168×1, LA-MAT×1, LA-SKY×1, LA-TRAIL×…」= 新盤面の全段の 1 本目）

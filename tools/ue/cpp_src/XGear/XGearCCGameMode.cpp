@@ -1,6 +1,7 @@
 #include "XGearCCGameMode.h"
 #include "XGearGTProbe.h"
 #include "XGearCCHUD.h"
+#include "XGearCCGameState.h"   // 🔴 完成フェーズ 段 1: 規則の器（全員に配る試合の状態・持ち主の状態・持ち主の口）
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
@@ -320,6 +321,9 @@ AXGearCCGameMode::AXGearCCGameMode()
 {
 	DefaultPawnClass = AXGearCCPawn::StaticClass();
 	HUDClass = AXGearCCHUD::StaticClass();
+	GameStateClass = AXGearCCGameState::StaticClass();               // 🔴 完成フェーズ 段 1（docs/86 §2）
+	PlayerStateClass = AXGearCCPlayerState::StaticClass();
+	PlayerControllerClass = AXGearCCPlayerController::StaticClass();
 }
 
 // ════ 真実源 ════

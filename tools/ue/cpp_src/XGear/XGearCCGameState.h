@@ -1,0 +1,87 @@
+// XGearCCGameState — CORE CONQUEST の試合の状態（全員に配る物）。🔴 完成フェーズ 段 1（docs/86 §2）。
+//   書くのはサーバー（AXGearCCGameMode・規則）だけ。クライアントは読むだけ = HUD・見え・音はここから読む（GameMode は読まない = N-2）。
+//   時計は全部「サーバーの時刻」（GetServerWorldTimeSeconds）で持つ = 始まった時刻・終わる時刻を配る（N-5）。
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerState.h"
+#include "GameFramework/PlayerController.h"
+#include "XGearCCGameState.generated.h"
+
+UENUM()
+enum class EXGearCCPhase : uint8
+{
+	PreMatch,    // 出撃の秒読み
+	Playing,     // 試合
+	Endgame,     // 終盤（5:00〜 = 橋が倒れる・過負荷・復帰が延びる）
+	Overtime,    // 延長
+	Ended,       // 終了（勝敗が決まった）
+};
+
+UCLASS()
+class XGEAR5_API AXGearCCGameState : public AGameStateBase
+{
+	GENERATED_BODY()
+
+public:
+	AXGearCCGameState();
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	// ---- 時計（サーバーの時刻・秒）----
+	UPROPERTY(Replicated) EXGearCCPhase Phase = EXGearCCPhase::PreMatch;
+	UPROPERTY(Replicated) float MatchStartTime = -1.f;     // 試合が始まった時刻（< 0 = まだ）
+	UPROPERTY(Replicated) float MatchLengthSec = 480.f;    // 試合の長さ（docs/89 §1 = 8:00）
+	UPROPERTY(Replicated) float EndgameAtSec = 300.f;      // 終盤の始まり（試合の頭から）
+	UPROPERTY(Replicated) float EndedTime = -1.f;          // 終わった時刻
+	// ---- 得点と制圧 ----
+	UPROPERTY(Replicated) float ScoreA = 0.f;
+	UPROPERTY(Replicated) float ScoreB = 0.f;
+	UPROPERTY(Replicated) float TargetScore = 600.f;
+	UPROPERTY(Replicated) int8 CoreOwner = -1;             // −1 = 中立 / 0 = A / 1 = B
+	UPROPERTY(Replicated) int8 CoreCapTeam = -1;           // いま制圧を進めている側
+	UPROPERTY(Replicated) float CoreProgress = 0.f;        // 0〜1（中立化と制圧を合わせた進み）
+	UPROPERTY(Replicated) uint8 CoreInsideA = 0;           // 内部に居る数（床から 2.5 m 以内・飛行と分身は数えない）
+	UPROPERTY(Replicated) uint8 CoreInsideB = 0;
+	UPROPERTY(Replicated) int8 SubOwner0 = -1;             // サブ拠点（配置ファイルの sub の順）
+	UPROPERTY(Replicated) int8 SubOwner1 = -1;
+	UPROPERTY(Replicated) int8 SubCapTeam0 = -1;
+	UPROPERTY(Replicated) int8 SubCapTeam1 = -1;
+	UPROPERTY(Replicated) float SubProgress0 = 0.f;
+	UPROPERTY(Replicated) float SubProgress1 = 0.f;
+	UPROPERTY(Replicated) int8 Winner = -1;                // −1 = 未定 / 0 = A / 1 = B / 2 = 引き分け
+
+	float Now() const { return GetServerWorldTimeSeconds(); }
+	float Elapsed() const { return (MatchStartTime >= 0.f) ? FMath::Max(0.f, ((EndedTime >= 0.f) ? EndedTime : Now()) - MatchStartTime) : 0.f; }
+	float Remaining() const { return FMath::Max(0.f, MatchLengthSec - Elapsed()); }
+	float Score(int32 Team) const { return Team == 0 ? ScoreA : ScoreB; }
+	bool IsContested() const { return CoreInsideA > 0 && CoreInsideB > 0; }
+	static AXGearCCGameState* Get(const UWorld* W);
+};
+
+// 機体の持ち主ごとの状態（全員に配る物）。チーム・ロール・成績・復帰の時刻
+UCLASS()
+class XGEAR5_API AXGearCCPlayerState : public APlayerState
+{
+	GENERATED_BODY()
+
+public:
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	UPROPERTY(Replicated) int8 Team = 0;                   // 0 = A / 1 = B
+	UPROPERTY(Replicated) uint8 RoleIdx = 0;               // XGearCC::Roles の添字
+	UPROPERTY(Replicated) uint16 Kills = 0;
+	UPROPERTY(Replicated) uint16 Assists = 0;
+	UPROPERTY(Replicated) uint16 Deaths = 0;
+	UPROPERTY(Replicated) float CaptureSec = 0.f;          // 制圧に数えられていた秒
+	UPROPERTY(Replicated) float DamageDealt = 0.f;
+	UPROPERTY(Replicated) float HealingDone = 0.f;
+	UPROPERTY(Replicated) float RespawnAtTime = -1.f;      // 復帰する時刻（サーバーの時刻・< 0 = 生きている）
+	UPROPERTY(Replicated) bool bIsBot = false;
+};
+
+// 持ち主の口（入力を送る・ロールを頼む）。中身は段 2（入力の RPC）から足す
+UCLASS()
+class XGEAR5_API AXGearCCPlayerController : public APlayerController
+{
+	GENERATED_BODY()
+};

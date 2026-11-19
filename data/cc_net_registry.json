@@ -11,7 +11,188 @@
   "n1_random_any": 0
  },
  "rpcs": [],
- "replicated": [],
+ "replicated": [
+  {
+   "name": "AXGearCCGameState::Phase",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::MatchStartTime",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::MatchLengthSec",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::EndgameAtSec",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::EndedTime",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::ScoreA",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::ScoreB",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::TargetScore",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::CoreOwner",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::CoreCapTeam",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::CoreProgress",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::CoreInsideA",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::CoreInsideB",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::SubOwner0",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::SubOwner1",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::SubCapTeam0",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::SubCapTeam1",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::SubProgress0",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::SubProgress1",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCGameState::Winner",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "試合の状態（時計・得点・制圧）= サーバーの規則だけが書く"
+  },
+  {
+   "name": "AXGearCCPlayerState::Team",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+  },
+  {
+   "name": "AXGearCCPlayerState::RoleIdx",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+  },
+  {
+   "name": "AXGearCCPlayerState::Kills",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+  },
+  {
+   "name": "AXGearCCPlayerState::Assists",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+  },
+  {
+   "name": "AXGearCCPlayerState::Deaths",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+  },
+  {
+   "name": "AXGearCCPlayerState::CaptureSec",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+  },
+  {
+   "name": "AXGearCCPlayerState::DamageDealt",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+  },
+  {
+   "name": "AXGearCCPlayerState::HealingDone",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+  },
+  {
+   "name": "AXGearCCPlayerState::RespawnAtTime",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+  },
+  {
+   "name": "AXGearCCPlayerState::bIsBot",
+   "to": "全員",
+   "rate": "変わったとき",
+   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+  }
+ ],
  "team_only": [
   "Decoy",
   "LandingPlan",
@@ -29,7 +210,8 @@
    "allow_files": [
     "XGearCCGameMode\\.(cpp|h)",
     "XGearCCRules\\.cpp",
-    "XGearCCCombat\\.cpp"
+    "XGearCCCombat\\.cpp",
+    "XGearCCGameState\\.h"
    ]
   },
   {
@@ -37,7 +219,8 @@
    "pattern": "\\bScore\\s*\\[[^\\]]*\\]\\s*(=|\\+=|-=)[^=]",
    "allow_files": [
     "XGearCCGameMode\\.(cpp|h)",
-    "XGearCCRules\\.cpp"
+    "XGearCCRules\\.cpp",
+    "XGearCCGameState\\.h"
    ]
   },
   {
@@ -45,7 +228,8 @@
    "pattern": "\\b(CoreOwner|CoreProgress|SubOwner)\\w*\\s*(\\[[^\\]]*\\])?\\s*(=|\\+=|-=)[^=]",
    "allow_files": [
     "XGearCCGameMode\\.(cpp|h)",
-    "XGearCCRules\\.cpp"
+    "XGearCCRules\\.cpp",
+    "XGearCCGameState\\.h"
    ]
   }
  ]
