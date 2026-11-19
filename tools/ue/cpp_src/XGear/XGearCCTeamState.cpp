@@ -5,6 +5,12 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
+#include "HAL/IConsoleManager.h"
+
+// 試し（陰性対照・サーバー・既定 0）: 1 = 器を全員に配る（敵のクライアントにも届く = 計器が漏れを見つけられる事を確かめる）
+static int32 GXGearCCTeamStateAll = 0;
+static FAutoConsoleVariableRef CVarXGearCCTeamStateAll(TEXT("xgear.CCTeamStateAll"), GXGearCCTeamStateAll,
+	TEXT("CC 網の試し（完成フェーズ 段 4 波 3・陰性対照）: 1 = 味方だけに配る器を全員に配る。既定 0"));
 
 AXGearCCTeamState::AXGearCCTeamState()
 {
@@ -25,6 +31,7 @@ void AXGearCCTeamState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 bool AXGearCCTeamState::IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const
 {
 	// 見る側 = 接続の持ち主（プレイヤーコントローラ）。その機体のチームが同じときだけ届く
+	if (GXGearCCTeamStateAll != 0) { return true; }
 	const APlayerController* PC = Cast<APlayerController>(RealViewer);
 	const AXGearCCPawn* VP = PC ? Cast<AXGearCCPawn>(PC->GetPawn()) : Cast<AXGearCCPawn>(ViewTarget);
 	return VP && Team >= 0 && VP->Team == int32(Team);

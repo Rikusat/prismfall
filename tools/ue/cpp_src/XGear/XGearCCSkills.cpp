@@ -611,6 +611,24 @@ void UXGearCCRules::TickSkills(float Dt)
 			break;
 		}
 	}
+	// ---- 試し（台本 9）: 6 秒ごとに、両チームの器に「相手チームの全機」の印を 3 秒 付ける（形 A = 敵の器が手元に届かない事を見る）----
+	if (RuleTestMode() == 9 && InPlay())
+	{
+		const int32 Cyc = FMath::FloorToInt(GS->Elapsed() / 6.f) + 100;
+		if (Cyc != SkillTestPh)
+		{
+			SkillTestPh = Cyc;
+			int32 Nm[2] = { 0, 0 };
+			for (int32 t = 0; t < 2; ++t)
+			{
+				AXGearCCTeamState* Ts = TeamSt[t].Get();
+				if (!Ts) { continue; }
+				for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (!It->bDead && It->Team != t) { Ts->ServerMark(*It, Now() + 3.f); } }
+				Nm[t] = Ts->Marks.Num();
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 9: 両チームの器に印を付けた（A の器の印 %d・B の器の印 %d）"), MatchT(), Nm[0], Nm[1]);
+		}
+	}
 	// ---- 2. 機体ごとのスキル ----
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
