@@ -452,7 +452,7 @@ void UXGearCCRules::TickTest()
 		else if (TestStep == 12 && T >= 43.f) { Mark(TEXT("天蓋が消えた後も 1.8 秒 撃った所（D に当たる）")); }
 		else if (TestStep == 13 && T >= 44.9f) { PutAll(); D->Sk.Ult = 100.f; Mark(TEXT("置き直した・奥の手を満に")); }
 		else if (TestStep == 14 && T >= 45.3f) { Mark(TEXT("D が F を押した後（アンカーフィールド）")); }
-		else if (TestStep == 15 && T >= 47.2f) { Mark(TEXT("B0 がブーストを押して区画の中を走っている所（頭打ち × 0.65・ブースト不可）")); }
+		else if (TestStep == 15 && T >= 48.0f) { Mark(TEXT("B0 がブーストを押して区画の中を走っている所（頭打ち × 0.65・ブースト不可）")); }
 		else if (TestStep == 16 && T >= 52.5f) { Mark(TEXT("区画が消えた後")); B0->SetDrive(0.f, 0.f, true); }
 		else if (TestStep == 17 && T >= 53.f) { Mark(TEXT("台本の終わり")); }
 		D->Move->bSkillE = (T >= 36.f && T < 36.2f);

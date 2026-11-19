@@ -309,6 +309,14 @@ void UXGearCCRules::TickDefenderFields(AXGearCCPawn* P, bool bCan, uint8 Edge)
 	}
 }
 
+void UXGearCCRules::RemoveField(int32 Index)
+{
+	if (!GS || !GS->Fields.IsValidIndex(Index)) { return; }
+	GS->Fields.RemoveAt(Index);
+	if (FieldOwners.IsValidIndex(Index)) { FieldOwners.RemoveAt(Index); }
+	if (FieldHP.IsValidIndex(Index)) { FieldHP.RemoveAt(Index); }
+}
+
 void UXGearCCRules::ResetSkill(AXGearCCPawn* P, bool bKeepUlt)
 {
 	if (!P) { return; }

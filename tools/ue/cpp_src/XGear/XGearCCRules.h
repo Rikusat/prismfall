@@ -81,6 +81,7 @@ private:
 	bool CanHarm(const AXGearCCPawn* From, const AXGearCCPawn* Target) const;
 	int32 RuleTestMode() const;
 	void ResetSkill(AXGearCCPawn* P, bool bKeepUlt);   // スキルのサーバーの側の状態と見えの欄を戻す
+	void RemoveField(int32 Index);                     // 区画を 1 つ消す（並びの 3 つを一緒に）
 	void ClearSkillView();                             // 全機 + 区画
 	int32 SkillTestPh = 0;
 	bool bSkillTestPlaced = false;

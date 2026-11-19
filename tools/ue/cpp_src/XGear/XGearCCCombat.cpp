@@ -159,7 +159,7 @@ void UXGearCCRules::TickCombat(float Dt)
 				if (FieldHP[CanopyIdx] <= 0.f)
 				{
 					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の天蓋が割れた"), MatchT());
-					GS->Fields.RemoveAt(CanopyIdx); FieldOwners.RemoveAt(CanopyIdx); FieldHP.RemoveAt(CanopyIdx);
+					RemoveField(CanopyIdx);   // 区画を書くのはスキルのファイルだけ（監査の道具の見張り）
 				}
 			}
 			bGone = true;
