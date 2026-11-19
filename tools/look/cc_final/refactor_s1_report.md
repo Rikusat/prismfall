@@ -34,9 +34,11 @@
 | `TeamColor` | `GameMode::TeamColor(Team)`（`PlayerTeam` と比べる） | `XGearCCCfg::TeamColor(Team, LocalTeam)`。GameMode の転送は `XGearCCCfg::TeamColor(Team, PlayerTeam)` |
 | 新: `XGearCCCfg::LocalTeam(const UWorld*)` | — | 世界のコントローラーを回し、最初の `IsLocalController()` の機体（`AXGearCCPawn`）の `Team`。居なければ 0（`GetFirstPlayerController` は使っていない = サーバーでは遠くの接続のコントローラーを返し得るため） |
 
+`EnsureLayout` が GameMode を読まずに決まるか（指示書 §2.1）: **決まる**。入力はマップの短い名前（`GetWorld()->GetMapName()` から `StreamingLevelsPrefix` を外した物）と `Content/XGear/Data/cc_*.txt` の中身だけ。cvar も GameMode のメンバも読まない。GameMode の側に在った出力は `WalkMin`・`WalkMax` だけ（Board へ移した）。読みの途中で `XGearCCExt::Reset()` / `ParseRow` を呼ぶのは前のまま。
+
 GameMode に残した物: 設定を書く側（確認部屋のキー・`RefreshLooks`・`LogHandTable` と `ScratchMove`）・`CoreColor`・`CoreCd`・`BaseCd`・`*Spec`・リグ・`bFrameExtraAdded`（足す先が `Brd().Frames` になっただけ）・見えの `Apply*` 群と `Last*`/`Built*`（触っていない）。
 GameMode の中の使い方は `Brd().X`（`UXGearCCBoard& Brd() const` = 最初に世界から引いて `BoardPtr` に持つ・`check` つき）。置き換えは 75 行（`->` `.` `::` の直後は除外 = `It->FallZM = Brd().FallZM` のように機体の同名のメンバは巻き込んでいない。全行を印字して見た）。
-🔴 口の名前は指示書の例の `B()`/`Bd` でなく **`Brd()`**: GameMode.cpp に局所変数 `const FString* Bd = …`（2907 行）が在り、1 回目の `Bd()` はそこで衝突した（`s0_restore_gm.py` で HEAD の中身へ戻して s1 から回し直した）。
+🔴 口の名前は指示書の例の `B()`/`Bd` でなく **`Brd()`**: GameMode.cpp に局所変数 `const FString* Bd = …`（2906 行）が在り、1 回目の `Bd()` はそこで衝突した（`s0_restore_gm.py` で HEAD の中身へ戻して s1 から回し直した）。
 
 `xgear.CCRoleHullK`（指示書の 2.2 の表の「など」に在る）は **GameMode でなく `XGearCCPawn.cpp` に在る**（機体の `HullK()` が読む）= 動かしていない。
 
@@ -48,7 +50,7 @@ GameMode の中の使い方は `Brd().X`（`UXGearCCBoard& Brd() const` = 最初
 ## PlayerTeam を書いている所
 
 **無い**。`PlayerTeam` は宣言（`XGearCCGameMode.h` の `int32 PlayerTeam = 0;`）の初期値 0 だけで、代入は 1 か所も無い（読むだけ: `TeamColor`・FirstTick の `Me->Configure(PlayerTeam, …)`・出撃点の選び・色見本の `D->Team = PlayerTeam` など）。
-自機の `Team` は `AXGearCCPawn::Configure`（`XGearCCPawn.cpp` 199 行）でだけ書かれ、自機に対して呼ぶのは FirstTick の `Configure(PlayerTeam, …)` だけ。機体の `Team` の既定も 0。`Possess` を呼ぶ所も無い。
+自機の `Team` は `AXGearCCPawn::Configure`（`XGearCCPawn.cpp` 200 行）でだけ書かれ、自機に対して呼ぶのは FirstTick の `Configure(PlayerTeam, …)` だけ。機体の `Team` の既定も 0。`Possess` を呼ぶ所も無い。
 → 「`LocalTeam` = 自機の `Team` = `PlayerTeam`」は、**両方が定数 0 だから**成り立つ（理屈で同じなのではない）。だから `LocalTeam` を足した。誰かが `PlayerTeam` を 1 にする経路を足したら、自機の `Configure` を通る限り一致し続けるが、確認部屋のキーなどで `PlayerTeam` だけを書き換える作りにすると食い違う（GameMode の拠点の灯 = `PlayerTeam` 基準・機体の灯 = 自機の `Team` 基準）。
 
 ## PlayerPawn() の中身と HUD の持ち主の機体
@@ -85,19 +87,22 @@ GameMode の中の使い方は `Brd().X`（`UXGearCCBoard& Brd() const` = 最初
 `LocalTeam` を呼ぶのは `AXGearCCPawn::ApplyTeamLook`（`XGearCCPawn.cpp` 377 行）だけ。そこへ来る経路:
 - `Configure` → `ApplyTeamLook`（206 行。GameMode の FirstTick の自機 = サーバーで動く）
 - 機体の `Tick` の `if (!bLookApplied)` → `ApplyRole` + `ApplyTeamLook`（1265〜1268 行・どの機体も最初の Tick で 1 回 = サーバーでもクライアントでも）
-- GameMode の `RefreshLooks`（477 行 = 全機体）・`SpawnDummies`（513 行）・色見本（2805 行）
+- GameMode の `RefreshLooks`（476 行 = 全機体）・`SpawnDummies`（512 行）・色見本（2804 行）
 
 描かないサーバーでは `LocalTeam = 0` → `Team == 0` の機体 = 青の候補（`BlueCands[BlueCandIdx()]`）/ `Team == 1` = 赤。塗る物 = 足元の灯（`UnderGlow` の色と強さ）・前照灯（`Headlight` の色 = 無彩色と混ぜた色・強さ）・`LATeamCol`（光の尾 2 本と床の筋 = `LATrailL/R`・`LAStreak` の `Tick` が毎フレーム受ける）。**値は今の GameMode と同じ**（`PlayerTeam` も 0）。描かない世界で灯と尾を塗っている = 無駄な仕事だが、害は見つけていない。
-GameMode の側の `TeamColor`（`PlayerTeam` 基準）は拠点の点光（452・468〜469 行・baseA = `TeamColor(0)`・baseB = `TeamColor(1)`）とコアの灯（`CoreColor` → `TeamColor(GXGearCCCoreOwner)`）。これは `LocalTeam` を通らない（サーバーの GameMode だけ）。
+GameMode の側の `TeamColor`（`PlayerTeam` 基準）は拠点の点光（451・468 行・baseA = `TeamColor(0)`・baseB = `TeamColor(1)`）とコアの灯（`CoreColor` → `TeamColor(GXGearCCCoreOwner)`）。これは `LocalTeam` を通らない（サーバーの GameMode だけ）。
 
 ## 親が次に確かめるべき事（挙動が変わり得ると思った所）
 
 1. **クライアントの灯の色が 1 回で止まる**: `bLookApplied` が最初の 1 回で真になる。クライアントでは自機がまだ手元のコントローラーに付く前に塗ると `LocalTeam = 0` で塗って、そのまま塗り直さない。さらに **`AXGearCCPawn::Team` は複製されていない**（UPROPERTY でない）= クライアントでは全機が Team 0 = 全部が青に見えるはず。チームを配る段で、`Team` の複製と「自機のチームが届いたら全機を塗り直す」の両方が要る。今の手元 1 人の世界では、前と同じ結果。
-2. **クライアントでは配置ファイルが読まれない**: `EnsureLayout` を呼ぶのは GameMode の `BeginPlay` と `FirstTick` だけ。クライアントの Board は `Params` 空・`ZoneRM` 20 など既定のまま → HUD の盤面の名前は「盤面 A」・落下の行の内部の半径は 20。Board の `Initialize` で読む（今は遅延のまま = 指示書どおり）か、クライアントの機体 / HUD が先に `EnsureLayout` を呼ぶかは親が決める。読むと `XGearCCExt::Reset()` / `ParseRow` もクライアントで走る（増築の部品の読み手 = 二重に読まないかを見る）。
+2. **クライアントでは配置ファイルが読まれない**: `EnsureLayout` を呼ぶのは GameMode の `BeginPlay` と `FirstTick` だけ。クライアントの Board は `Params` 空・`ZoneRM` 20 など既定のまま → HUD の盤面の名前は「盤面 A」・落下の行の内部の半径は 20。Board の `Initialize` で読む（今は遅延のまま = 指示書どおり）か、クライアントの機体 / HUD が先に `EnsureLayout` を呼ぶかは親が決める。読むと `XGearCCExt::Reset()` / `ParseRow` もクライアントで走る。🔴 `XGearCCExt` の状態（`GBridges`・`GRelics`・`GPhs`・`GHatches`）は `XGearCCExt.cpp` の無名の名前空間の変数 = **プロセスに 1 つ**で、口（`Reset()`・`NumBridges()` など）は世界を引数に取らない。同じプロセスに世界が 2 つ在る形（PIE の親 + クライアント・リッスンの試験）で 2 つ目の Board が `EnsureLayout` を呼ぶと、1 つ目の世界の増築の表を `Reset()` が消して読み直す（Board は世界ごとでも、増築の表は世界ごとでない）。
 3. **手元 1 人の世界（今のゲート・リグ・確認部屋）で数が同じか**は、ゲートで確かめていない（UE を起動していない）。理屈の上で替わった所は無い: 外した枝は全部「GameMode が無いとき」の枝で、CC の世界には GameMode が必ず居た。
 4. **台帳の線**: `n2_gm_reads` の線（50）を親が 0 へ下げると `--selftest` の陰性対照が通る。
 5. **ユニティビルドの組み合わせ**: 今回のビルドは UBT の adaptive build（変えたファイルはユニティの外で個別にコンパイル）。ファイルが「変更なし」に戻ると次のビルドでユニティの塊へ入る。名前の衝突は読みで確かめた（新しい外部結合の cvar 22 個と同じ名前の変数は `XGearCC*` のどこにも無い・`CCMapShort` は GameMode の file static と Board のクラスの static で衝突しない）が、ユニティの組み合わせでのビルドは未確認。
 6. GameMode.cpp の cvar の見出しのコメント 2 つ（「════ 🔴 C-4H … 挙動の組・エイムの組 ════」「---- 🔴 C-4H 段 2 … Shift = 自由アングル ----」）は、中身（cvar）が Cfg へ移った後も GameMode.cpp に残っている（転送の行の上）。見出しだけ。
+
+7. ソースをファイル名で読む道具: `tools` の .py / .sh で `XGearCCGameMode`・`XGearCCPawn.cpp`・`XGearCCHUD.cpp` を名指しする物を grep した。今の道具（`xgear_cc_guard.py`・`xgear_gate_table.py`・`xgear_cc_measure.py`・`xgear_ready.py`・`cc_layout.py`・`17/18_build_cc_*.py`・`c2n/kit/*.py`・`net/xgear_net_audit.py`）は、**ログのクラス名・GameMode のクラスの道・コメント**として名前を持つだけで、GameMode.cpp の中の cvar の宣言や関数の本体を探す物は見つからなかった（ほかは `tools/look/**/scratch` などの過去の版のパッチの道具 = 今は走らせない）。`xgear_cc_guard.py` の `CC_CLASSES` はアクタの数え（`[CLASS-CENSUS]` = `TActorIterator`）= Board は世界の部品（アクタでない）なので数えられない = 許可表に足す必要は無い。
+8. 改行と BOM: 新しい 4 つと触った 4 つは LF・BOM なし（Python で復帰の文字 CR を数えて 0）。
 
 ## 読んでいない所
 
