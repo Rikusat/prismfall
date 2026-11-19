@@ -41,3 +41,18 @@
 [g02 4:00.0] (19s) The player is running through a snowy area with a red and blue color scheme. The player is aiming at a target on the ground.
 [g02 4:10.0] (19s) The player is navigating through a dark, industrial environment with a red arrow pointing towards a door. The player is using a weapon to attack the enemy.
 [g02 4:20.0] (19s) The player is aiming a gun at a target, and the screen shows the score and the number of kills.
+[g02 4:30.0] (20s) The player is navigating through a futuristic city with a futuristic cityscape. The player is using a futuristic weapon to attack the enemy.
+[g02 4:40.0] (19s) The player is running through a dark, futuristic environment with purple and blue hues. The player is using a weapon to attack enemies.
+[g02 4:50.0] (21s) The player is aiming at a character in a purple and black outfit. The character is in a fighting stance, and the player is aiming at it. The player is also aiming at a character in a red and black outfit. The player is aiming at a character in a purple and black outfit. The player is aiming at a character in a red and
+[g02 5:00.0] (21s) The player is navigating through a virtual environment, using a weapon to attack enemies. The player is also using a weapon to shoot at enemies. The game is in a first-person perspective, and the player is using a weapon to shoot at enemies. The game is in a first-person perspective, and the player is using a weapon to shoot at
+[g02 5:10.0] (18s) The player is flying through a snowy landscape with a helicopter.
+[g02 5:20.0] (19s) The player is driving through a snowy landscape, navigating through a city, and shooting at enemies.
+[g02 5:30.0] (19s) The player is aiming at a red object on the ground, aiming at a purple object, and aiming at a pink object.
+[g02 5:40.0] (18s) The player is aiming at a target and shooting at it.
+[g03 0:00.0] (19s) The player is aiming at a target, aiming at a target, and then aiming at a target.
+[g03 0:10.0] (22s) The player is aiming a gun at a character in a room. The character is wearing a brown outfit and is aiming at a red and blue object. The character is aiming at a character in a room with a red and blue object. The player is aiming at a character in a room with a red and blue object. The player is aiming at a
+[g03 0:20.0] (20s) The player is aiming at a target, and the screen shows a score of 15. The player is also holding a gun and aiming at a target.
+[g03 0:30.0] (19s) The player is navigating through a city with a red and white color scheme. The player is using a gun to shoot at enemies.
+[g03 0:40.0] (19s) The player is driving a vehicle, and the vehicle is moving forward. The player is aiming at a target on the road.
+[g03 0:50.0] (19s) The player is aiming a gun at a target, and the screen shows the player's health and damage.
+[g03 1:00.0] (20s) The player is navigating through a virtual environment with a blue sky and clouds. The player is using a vehicle, possibly a hovercraft, and navigating through a body of water. The player is also using a vehicle to navigate through a body of water.
