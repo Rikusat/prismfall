@@ -3,6 +3,7 @@
 #include "XGearCCTuning.h"
 #include "XGearCCSimStat.h"   // 🔴 完成フェーズ 段 1: 刻みの計器（時刻を読むのは向こうだけ）
 #include "XGearCCNet.h"       // 🔴 段 2: 網で配る姿
+#include "XGearCCExt.h"       // 🔴 段 2: 落とし口の表（落ち始めの刻みで中心を入れる）
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -101,7 +102,14 @@ void UXGearCCMovement::BeginFall(const FVector& Cur, float YawDeg)
 	WedgeRefPos = Cur;
 	WedgeT = 0.f;
 	bWedgeSlide = false;
-	bFallHatchKnown = false;   // 機体が落ち始めの行で入れ直す
+	// 🔴 段 2（監査 ④・R-4）: 落とし口の中心は刻みの中で入れる（前は機体のフレームの記録の関数 = 踏み直しの途中で外れた）。式は前と同じ
+	{
+		FVector2D HC = FVector2D::ZeroVector;
+		float HZTop = 0.f, HZFloor = 0.f, HSize = 0.f;
+		const int32 HI = XGearCCExt::HatchAt(FVector2D(Cur.X / 100.f, -Cur.Y / 100.f), 1.0f);
+		bFallHatchKnown = (HI >= 0) && XGearCCExt::GetHatch(HI, HC, HZTop, HZFloor, HSize);
+		if (bFallHatchKnown) { FallHatchCenterW = FVector(HC.X * 100.f, -HC.Y * 100.f, 0.f); }
+	}
 }
 static FString CCHitWhat(const FHitResult& Hit)
 {

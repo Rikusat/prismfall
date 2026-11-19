@@ -893,9 +893,7 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		}
 		if (FallHatchIdx < 0 && !bFallStep) { ++FallBad; }
 		{   // 🔴 段 3 の追い: 落とし口の中心を降下に渡す（挟まったら当たりを掃かずにここへ滑らせる = xgear.CCWedgeSlide）
-			FVector2D HC0 = FVector2D::ZeroVector; float HZT0 = 0.f, HZF0 = 0.f, HS0 = 0.f;
-			Move->bFallHatchKnown = (FallHatchIdx >= 0) && XGearCCExt::GetHatch(FallHatchIdx, HC0, HZT0, HZF0, HS0);
-			if (Move->bFallHatchKnown) { Move->FallHatchCenterW = UXGearCCBoard::MapToWorld(HC0); }
+			// 🔴 段 2: 中心は運動の刻み（BeginFall）が入れる = ここでは書かない（機体のフレームの関数が運動の状態を書かない）
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 落ち始め %s ｜ 位置 (%.2f, %.2f) 高さ %.2fm・r %.1fm ｜ 水平の速さ %.2f m/s（進む向き %.0f°・機首 %.0f°）｜ 落とし口 %s ｜ xgear.CCHatchFall %d・xgear.CCAirRule %d"),
 		       *GetName(), S.X, S.Y, Move->FallStartPosCm.Z / M2Cm, S.Size(), V.Size(), FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)),
