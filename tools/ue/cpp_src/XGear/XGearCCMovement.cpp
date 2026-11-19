@@ -641,8 +641,10 @@ void UXGearCCMovement::QueueServerInput(const FCCInput& In)
 	if (InQueue.Num() > CCNetQueueMax)
 	{
 		const int32 N = InQueue.Num() - CCNetQueueMax;
+		const uint32 DroppedTo = InQueue[N - 1].Seq;
 		InQueue.RemoveAt(0, N);
 		NetDropOver += N;
+		if (AckSeq > 0 && DroppedTo > AckSeq) { AckSeq = DroppedTo; }   // 🔴 捨てた番号は時間を取らずに飛ばす（抜けとして埋めない）
 	}
 }
 
@@ -679,6 +681,7 @@ int32 UXGearCCMovement::ServerPlan()
 {
 	while (InQueue.Num() > 0 && InQueue[0].Seq <= AckSeq) { InQueue.RemoveAt(0); ++NetLate; }   // 当て推量で済ませた番号が遅れて届いた
 	bGuess = false;
+	if (++DebtRegen >= 120) { DebtRegen = 0; if (SkipDebt < CCNetQueueMax) { ++SkipDebt; } }   // 追い付きの貸しは 1 秒に 1 つ戻る
 	if (bRebuffer)
 	{
 		if (InQueue.Num() < CCNetBufTarget) { return 0; }   // 始まり: 溜めの数に届くまで踏まない（機体は止まっている）
