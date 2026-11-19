@@ -74,8 +74,8 @@ fix(os.path.join(X, "XGearCCMovement.cpp"), [
      "		B.bSilence = (S.Flags2 & 16) != 0;\n"
      "		B.ExtVX = S.ExtVX; B.ExtVY = S.ExtVY; B.ExtT = S.ExtT; B.ExtT0 = S.ExtT0;\n"
      "		B.DashT = S.DashT; B.DashCdT = S.DashCdT; B.DashDirX = S.DashDirX; B.DashDirY = S.DashDirY;\n"),
-    ("&& (Mine.bFlyDesc == ((S.Flags2 & 8) != 0));",
-     "&& (Mine.bFlyDesc == ((S.Flags2 & 8) != 0)) && (Mine.bSilence == ((S.Flags2 & 16) != 0))\n"
+    ("&& (FMath::Abs(Mine.FlyEN - S.FlyEN) < 1.5f);",
+     "&& (FMath::Abs(Mine.FlyEN - S.FlyEN) < 1.5f) && (Mine.bSilence == ((S.Flags2 & 16) != 0))\n"
      "		&& (FMath::Abs(Mine.ExtT - S.ExtT) < 0.03f) && (FMath::Abs(Mine.DashCdT - S.DashCdT) < 0.06f) && ((Mine.DashT > 0.f) == (S.DashT > 0.f));   // 🔴 段 4 波 4: 押し・突進・封印"),
     ("	const bool bAltDown = bSkillAlt && !bPrevSkAlt;   // 右クリックの押した瞬間（飛行の入り切り・着地の指定）\n",
      "	const bool bAltDown = bSkillAlt && !bPrevSkAlt;   // 右クリックの押した瞬間（飛行の入り切り・着地の指定）\n"
