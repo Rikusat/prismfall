@@ -132,8 +132,8 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 	{
 		AXGearCCPawn* F = K.BeamFoe.Get();
 		const FVector To = EyeOf(F) - EyeOf(P);
-		const bool bOn = CanHarm(P, F) && To.Size() <= Skill::StunRangeM * 100.f && AngleDeg(AimDirOf(P), To) <= Skill::StunConeDeg && HasLos(W, P, F);
-		K.StunOffT = bOn ? 0.f : (K.StunOffT + Dt);
+		const bool bAimOn = CanHarm(P, F) && To.Size() <= Skill::StunRangeM * 100.f && AngleDeg(AimDirOf(P), To) <= Skill::StunConeDeg && HasLos(W, P, F);
+		K.StunOffT = bAimOn ? 0.f : (K.StunOffT + Dt);
 		if (F->bDead || K.StunOffT >= Skill::StunOffSec)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f スタンビームが外れた %s → %s（%s）"), T, *P->GetName(), *F->GetName(), F->bDead ? TEXT("相手が倒れた") : TEXT("照準が外れた"));
