@@ -50,6 +50,8 @@ public:
 	int64 NetPackets = 0, NetInputsSent = 0, NetSnapsRecv = 0, NetHardSnaps = 0, NetPacketsRecv = 0;
 	FVector VisOffset = FVector::ZeroVector;   // 戻したときの見えの段差（0.1 秒で寄せる）
 	void LogParity(const TCHAR* Side);
+	void NetAutoFollow();             // xgear.CCNetAuto: 周回の道を追う（クライアントの自機・T2）
+	int32 AutoSeg = -1;
 
 	// ---- 設定（GameMode が書く。真実源は GameMode）----
 	UPROPERTY(ReplicatedUsing = OnRep_Config) int32 Team = 0;                 // 0 = A / 1 = B

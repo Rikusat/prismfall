@@ -1363,6 +1363,50 @@ void AXGearCCPawn::LogParity(const TCHAR* Side)
 	       E.X, E.Y, E.Z, Move->HalfLenCm, Move->HalfWidCm, Move->HalfHeightCm, *Cv);
 }
 
+void AXGearCCPawn::NetAutoFollow()
+{
+	// リグの LoopFollow（規則の側）と同じ追い方を、盤面の表（UXGearCCBoard = クライアントにも在る）で
+	UXGearCCBoard* B = UXGearCCBoard::Get(GetWorld());
+	const int32 AL = XGearCCSimStat::NetAutoLoop();
+	if (!B || AL <= 0 || B->Loops.Num() == 0) { SetDrive(0.f, 0.f, true); return; }
+	const FXGearCCRoute& L = B->Loops[(AL - 1) % B->Loops.Num()];
+	const int32 N = L.Pts.Num();
+	if (N < 2) { SetDrive(0.f, 0.f, true); return; }
+	const FVector2D Pos = MapXY();
+	if (AutoSeg < 0 || AutoSeg >= N)
+	{
+		float Best = 1e12f;
+		for (int32 i = 0; i < N; ++i) { const float D = FVector2D::DistSquared(Pos, L.Pts[i]); if (D < Best) { Best = D; AutoSeg = i; } }
+	}
+	for (int32 Guard = 0; Guard < N; ++Guard)
+	{
+		const FVector2D A = L.Pts[AutoSeg], Bp = L.Pts[(AutoSeg + 1) % N];
+		const FVector2D AB = Bp - A;
+		if (AB.SizeSquared() < 0.01f) { AutoSeg = (AutoSeg + 1) % N; continue; }
+		if (FVector2D::DotProduct(Pos - A, AB) / AB.SizeSquared() < 1.f) { break; }
+		AutoSeg = (AutoSeg + 1) % N;
+	}
+	const FVector2D A = L.Pts[AutoSeg], Bp = L.Pts[(AutoSeg + 1) % N];
+	const FVector2D AB = Bp - A;
+	const float T = FMath::Clamp(FVector2D::DotProduct(Pos - A, AB) / FMath::Max(AB.SizeSquared(), 1e-4f), 0.f, 1.f);
+	FVector2D Cur = A + AB * T;
+	float Left = 6.f;
+	int32 S = AutoSeg;
+	for (int32 Guard = 0; Left > 0.f && Guard < N; ++Guard)
+	{
+		const FVector2D E = L.Pts[(S + 1) % N];
+		const float D = FVector2D::Distance(Cur, E);
+		if (D >= Left) { Cur += (E - Cur).GetSafeNormal() * Left; Left = 0.f; }
+		else { Left -= D; Cur = E; S = (S + 1) % N; }
+	}
+	const FVector2D To = Cur - Pos;
+	const float Want = FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X));
+	const float Err = FRotator::NormalizeAxis(Want - MapYawDeg());
+	const float Steer = FMath::Clamp(-Err / RigSteerDeg, -1.f, 1.f);
+	const float Thr = FMath::Clamp(1.f - FMath::Abs(Err) / RigSlowDeg, RigMinThrottle, 1.f);
+	SetDrive(Thr, Steer, false, FMath::Abs(Err) < 6.f && Thr > 0.95f);
+}
+
 void AXGearCCPawn::TickNet(float Dt)
 {
 	if (!Move) { return; }
@@ -1475,6 +1519,11 @@ void AXGearCCPawn::TickNet(float Dt)
 		}
 		VisOffset = FMath::VInterpTo(VisOffset, FVector::ZeroVector, Dt, 10.f);   // 0.1 秒で寄せる
 		// 台本（xgear.CCScript 1）= 刻みの番号で決まる入力を、予測の道（番号つき・送る）に載せる
+		if (!bNetScriptOn && XGearCCSimStat::NetAutoLoop() > 0 && Move->NetOwnSteps >= 600)
+		{
+			bNetScriptOn = true;   // 自動操縦は始めから効いている。T2 の窓の始まりの印だけ出す（出だしの 5 秒は数えない）
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 自機の台本を始める %s ｜ 予測の刻み %lld から（自動操縦 = 周回の道 %d 本目）"), *GetName(), Move->NetOwnSteps, XGearCCSimStat::NetAutoLoop());
+		}
 		if (!bNetScriptOn && XGearCCSimStat::ScriptMode() != 0 && Move->NetOwnSteps >= 600)
 		{
 			bNetScriptOn = true;
@@ -1625,7 +1674,8 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	{
 		if (bMe)
 		{
-			PollInput(DeltaSeconds);
+			if (XGearCCSimStat::NetAutoLoop() > 0 && Move && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn) { NetAutoFollow(); }   // 🔴 段 2・T2: 周回の道を追う自動操縦（既定 切）
+			else { PollInput(DeltaSeconds); }
 		}
 		else
 		{

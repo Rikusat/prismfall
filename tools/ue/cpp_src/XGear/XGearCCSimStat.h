@@ -12,7 +12,8 @@ namespace XGearCCSimStat
 	bool CostOn();                       // xgear.CCSimCost
 	int32 StateTestSteps();              // xgear.CCStateTest（0 = 切 / N = 毎フレーム |N| 刻みぶん先を 2 回踏んで比べる）
 	bool StateTestNeg();                 // xgear.CCStateTest が負 = 陰性対照（2 回目の前に欄を 1 つ狂わせる = 不一致が出るはず）
-	int32 ScriptMode();                  // xgear.CCScript（0 = 切 / 1 = 刻みの番号で決まる入力）
+	int32 ScriptMode();                  // xgear.CCScript（0 = 切 / 1 = 刻みの番号で決まる入力 / 2 = 舵が刻みごとに変わる）
+	int32 NetAutoLoop();                 // xgear.CCNetAuto（0 = 切 / N = 周回の道 N 本目を追う自動操縦。T2 = 走っている機体の予測を測る）
 	struct FStepScope                    // 1 刻みを挟む（CostOn のときだけ時刻を読む）
 	{
 		uint64 T0 = 0;

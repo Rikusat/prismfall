@@ -66,6 +66,10 @@ def one(d, expect_corr):
     wait, catch, late, gap = (srv[-1][k] - s0[k] for k in (7, 8, 9, 10))
     qmax = max(s[6] for s in srv)
     per10 = corr / sec * 10.0 if sec > 0 else 0.0
+    # 走っている証人: 台本の後の [CC-PAWN] の行の速さ（自機だけが出す行）
+    sp = sorted(float(m.group(1)) for m in (re.search(r"\[CC-PAWN\] t=.*速さ ([\d.]+) m/s", l) for l in cl[i0:]) if m)
+    vmed = sp[len(sp) // 2] if sp else -1.0
+    vfast = (sum(1 for v in sp if v >= 10.0) * 100.0 / len(sp)) if sp else 0.0
     wit = (steps > 0 and acks > 0 and proxy == 0 and used > 0 and pa is not None and pb is not None)
     par = "同じ" if (pa is not None and pa == pb) else ("🔴 違う" if (pa and pb) else "🔴 無い")
     in_line = (per10 <= 1.0 and avg <= 10.0 and big == 0)
@@ -75,8 +79,8 @@ def one(d, expect_corr):
         verdict = "✅ 陰性対照（戻しが数えられた）" if corr > 0 else "🔴 陰性対照なのに戻し 0 = 計器を疑う"
     else:
         verdict = "✅ 線の内" if in_line else "線の外"
-    print("| %s | %s | %.0f 秒（刻み %d）| 戻し %d 回 = 10 秒に %.2f 回・平均 %.1f cm・最大 %.1f cm・30 cm 超 %d | 照合 %d（控えに無い %d）・差の最大 %.2f cm・控え 最大 %d 刻み | サーバー: 使った %d・当て推量 %d・溢れて捨てた %d・待った %d・追い付いた %d・遅れて捨てた %d・抜けを埋めた %d・列 最大 %d | 他機の刻み +%d・証人の行 %s | %s |" % (
-        name, cond, sec, steps, corr, per10, avg, cmax, big, acks, miss, emax, hist, used, starve, drop, wait, catch, late, gap, qmax, proxy, par, verdict))
+    print("| %s | %s | %.0f 秒（刻み %d・速さ 中央値 %.1f m/s・10 m/s 以上 %.0f%%）| 戻し %d 回 = 10 秒に %.2f 回・平均 %.1f cm・最大 %.1f cm・30 cm 超 %d | 照合 %d（控えに無い %d）・差の最大 %.2f cm・控え 最大 %d 刻み | サーバー: 使った %d・当て推量 %d・溢れて捨てた %d・待った %d・追い付いた %d・遅れて捨てた %d・抜けを埋めた %d・列 最大 %d | 他機の刻み +%d・証人の行 %s | %s |" % (
+        name, cond, sec, steps, vmed, vfast, corr, per10, avg, cmax, big, acks, miss, emax, hist, used, starve, drop, wait, catch, late, gap, qmax, proxy, par, verdict))
     return (corr > 0) if expect_corr else (wit and True)
 
 

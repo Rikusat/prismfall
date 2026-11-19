@@ -29,6 +29,10 @@ bool XGearCCSimStat::CostOn() { return GXGearCCSimCost != 0; }
 int32 XGearCCSimStat::StateTestSteps() { return FMath::Clamp(FMath::Abs(GXGearCCStateTest), 0, 120); }
 bool XGearCCSimStat::StateTestNeg() { return GXGearCCStateTest < 0; }
 int32 XGearCCSimStat::ScriptMode() { return GXGearCCScript; }
+static int32 GXGearCCNetAuto = 0;
+static FAutoConsoleVariableRef CVarXGearCCNetAuto(TEXT("xgear.CCNetAuto"), GXGearCCNetAuto,
+	TEXT("CC 網の試し（完成フェーズ 段 2・T2）: N > 0 = クライアントの自機が盤面の周回の道 N 本目を自動で追う（サーバーにも同じ値 = 入ってきた機体を道の始めに置く）。既定 0"));
+int32 XGearCCSimStat::NetAutoLoop() { return GXGearCCNetAuto; }
 
 XGearCCSimStat::FStepScope::FStepScope()
 {

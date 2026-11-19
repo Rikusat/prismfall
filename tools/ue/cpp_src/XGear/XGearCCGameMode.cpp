@@ -538,9 +538,19 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			NP->bSpawnPlaced = true;
 			const int32 RoleSel = FMath::Clamp(GXGearCCRole < 0 ? 0 : GXGearCCRole, 0, RoleCount() - 1);
 			NP->Configure(PlayerTeam, RoleSel, GearKeyForRole(RoleSel));
-			for (const FXGearCCSpawn& S : Brd().Spawns)
+			const int32 AutoL = XGearCCSimStat::NetAutoLoop();
+			if (AutoL > 0 && Brd().Loops.Num() > 0 && Brd().Loops[(AutoL - 1) % Brd().Loops.Num()].Pts.Num() >= 2)
 			{
-				if (S.Team == PlayerTeam) { NP->PlaceAt(S.P, S.YawDeg); break; }
+				// 🔴 T2: 周回の道の始めに置く（クライアントの自動操縦 xgear.CCNetAuto と同じ番号）
+				const FXGearCCRoute& AL = Brd().Loops[(AutoL - 1) % Brd().Loops.Num()];
+				NP->PlaceAt(AL.Pts[0], FMath::RadiansToDegrees(FMath::Atan2(AL.Pts[1].Y - AL.Pts[0].Y, AL.Pts[1].X - AL.Pts[0].X)));
+			}
+			else
+			{
+				for (const FXGearCCSpawn& S : Brd().Spawns)
+				{
+					if (S.Team == PlayerTeam) { NP->PlaceAt(S.P, S.YawDeg); break; }
+				}
 			}
 			NP->FallZM = Brd().FallZM;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 入ってきた持ち主の機体を置いた %s ｜ チーム %d・役割 %s ｜ 位置 (%.1f, %.1f)"), *NP->GetName(), PlayerTeam, Roles[RoleSel].Name, NP->MapXY().X, NP->MapXY().Y);
