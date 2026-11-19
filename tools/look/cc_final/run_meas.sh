@@ -8,7 +8,7 @@ NAME="$1"; SEC="$2"; EXTRA="$3"; MAP="${4:-/Game/XGear/Maps/XGear_CCK_HaloB}"
 rm -f "$S/${NAME}.done"
 cd "$REPO" || exit 9
 MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --field cc --map "$MAP" --skip-content --skip-build --skip-pull \
-  --lookdev --kill --lookdev-sec "$SEC" --shots 2 --force-attack 0 --exec-extra "$EXTRA" > "$S/${NAME}_ready.txt" 2>&1
+  --lookdev --kill --lookdev-sec "$SEC" --shots "${SHOTS:-2}" --force-attack 0 --exec-extra "$EXTRA" > "$S/${NAME}_ready.txt" 2>&1
 rc=$?
 cp /c/UE/XGear5/Saved/Logs/XGear5.log "$S/${NAME}.log" 2>/dev/null
 echo "exit=$rc $(date +%H:%M:%S)" | tee "$S/${NAME}.done"

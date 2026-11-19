@@ -126,6 +126,7 @@ void AXGearCCHUD::DrawHUD()
 	const float Line = H * 0.026f;
 	auto Put = [&](const FString& S, const FLinearColor& C)
 	{
+		if (Me->MaxHP > 0.f) { return; }   // 🔴 段 3: 試合のときは確認部屋の文字（左上）を出さない
 		FCanvasTextItem T(FVector2D(X, Y), FText::FromString(S), F, C);
 		T.Scale = FVector2D(Sc, Sc);
 		T.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.85f));
