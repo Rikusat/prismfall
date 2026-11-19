@@ -103,6 +103,7 @@ private:
 	void ClearSkillView();                             // 全機 + 区画
 	int32 SkillTestPh = 0;
 	int32 TestSlot = -1;
+	float TestMaxV[2] = { 0.f, 0.f };   // 台本 14: Ba の速さの最大（ミラージュの間 / 切れた後）
 	FVector TestStartCm = FVector::ZeroVector, TestFwd = FVector::ForwardVector;
 	int32 FellOut = 0;           // 落下の下限より下へ落ちて、出撃点へ戻した数
 	bool bSkillTestPlaced = false;
