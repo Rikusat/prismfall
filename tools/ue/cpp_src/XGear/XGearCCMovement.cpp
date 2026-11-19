@@ -579,6 +579,14 @@ UXGearCCMovement::FCCInput UXGearCCMovement::ScriptInput(int64 RelStep)
 	In.Steer = (Ph == 1) ? 0.5f : ((Ph == 3) ? -0.5f : 0.f);
 	In.bBoost = (RelStep >= 1200 && RelStep < 1800);
 	In.bBrake = (RelStep >= 6000);
+	if (XGearCCSimStat::ScriptMode() == 2)
+	{
+		// 台本 2: 舵は三角波（周期 96 刻み・±0.6）= 刻みごとに違う値・前後は 5 秒ごとに 0.5 秒ゆるめる = 欠けた入力を前の入力で埋めると外れる
+		const int64 T = RelStep % 96;
+		const float Tri = (T < 48) ? (float(T) / 24.f - 1.f) : (3.f - float(T) / 24.f);
+		In.Steer = 0.6f * Tri;
+		if (RelStep < 6000 && (RelStep % 600) >= 540) { In.Throttle = 0.3f; }
+	}
 	return In;
 }
 
