@@ -233,7 +233,7 @@ void UXGearCCRules::TickSkills(float Dt)
 			if (Ph == 1) { It->Sk.SlowKTick = 0.70f; }
 			if (Ph == 2) { It->Sk.bStunTick = true; }
 			if (Ct < 0.5f) { It->Sk.Ult = 100.f; }
-			if (!bSkillTestPlaced && GS->Elapsed() >= 2.f)
+			if (!bSkillTestPlaced && GS->Elapsed() >= 6.f && It->MaxHP > 0.f)   // 入ってきた機体のチームと HP が決まった後（1 本目は決まる前に置いて、敵を横に置いた）
 			{
 				// 味方を 1 機、人の機体の 8 m 横へ置く（リペアビームの相手 = 形 A で EN が減るのを持ち主の手元で見るため）
 				for (TActorIterator<AXGearCCPawn> Jt(W); Jt; ++Jt)
