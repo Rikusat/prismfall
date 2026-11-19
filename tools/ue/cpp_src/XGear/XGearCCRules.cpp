@@ -464,9 +464,9 @@ void UXGearCCRules::TickTest()
 		if (Slot != TestSlot && T >= 3.f && T < 60.f)
 		{
 			TestSlot = Slot;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 飛行: 飛んでいる %d・基準の床からの高さ %.2f m・EN %.1f・下に床 %d・猶予 %.2f・自動 %d・速さ %.1f・出発点から %.1f m・落下中 %d ｜ 始めた %d・降りた %d・指した %d・自動で探した %d・HP %.0f"), T,
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 飛行: 飛んでいる %d・基準の床からの高さ %.2f m・EN %.1f・下に床 %d・猶予 %.2f・自動 %d・速さ %.1f・出発点から %.1f m・落下中 %d ｜ 始めた %d・降りた %d・指した %d・自動で探した %d・引っ掛かりから戻した %d・HP %.0f"), T,
 			       M->bFlying ? 1 : 0, (float(O->GetActorLocation().Z) - M->FlyBaseZCm) / 100.f, M->FlyEN, M->bFlyFloor ? 1 : 0, M->FlyGraceT, M->bAutoLand ? 1 : 0, M->FwdSpeedMps,
-			       float(FVector::Dist2D(O->GetActorLocation(), TestStartCm)) / 100.f, M->bDropping ? 1 : 0, M->FlyStarts, M->FlyLands, M->FlyDesignates, M->FlyAutoFinds, O->HP);
+			       float(FVector::Dist2D(O->GetActorLocation(), TestStartCm)) / 100.f, M->bDropping ? 1 : 0, M->FlyStarts, M->FlyLands, M->FlyDesignates, M->FlyAutoFinds, M->FlyUnstucks, O->HP);
 		}
 		return;
 	}

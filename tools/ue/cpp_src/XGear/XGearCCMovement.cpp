@@ -241,6 +241,21 @@ bool UXGearCCMovement::FlyFloorBelow(const FVector& P, float YawDeg, float& OutZ
 	return true;
 }
 
+bool UXGearCCMovement::FlyClearAt(const FVector& P, float YawDeg, float& OutZ) const
+{
+	// その点の足元 9 点が全部床 + 前後左右 3 m の 4 点も床で、高さの差が 0.6 m の内
+	const FFloor F = SampleFloor(P, YawDeg);
+	if (F.NHit < 9 || F.Z > P.Z) { return false; }
+	static const float Off[4][2] = { { 300.f, 0.f }, { -300.f, 0.f }, { 0.f, 300.f }, { 0.f, -300.f } };
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const FFloor G = SampleFloor(P + FVector(Off[i][0], Off[i][1], 0.f), YawDeg);
+		if (G.NHit < 5 || FMath::Abs(G.Z - F.Z) > 60.f) { return false; }
+	}
+	OutZ = F.Z;
+	return true;
+}
+
 bool UXGearCCMovement::FlyDesignate(const FVector& From, FVector2D& Out) const
 {
 	const UWorld* W = GetWorld();
@@ -255,7 +270,22 @@ bool UXGearCCMovement::FlyDesignate(const FVector& From, FVector2D& Out) const
 	if (H.GetActor() && H.GetActor()->ActorHasTag(TEXT("CCWall"))) { return false; }
 	if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { return false; }
 	const FVector2D Pt(H.ImpactPoint.X, H.ImpactPoint.Y);
-	{ float Zc = 0.f; if (!FlyFloorBelow(FVector(Pt.X, Pt.Y, From.Z), 0.f, Zc)) { return false; } }   // 降りられる床か（地上の運動と同じ読み）
+	{
+		// 指した点に余白が無ければ、周り 4 m の 8 点から探す（縁の近くを指しても、少し内側へ降りる）
+		float Zc = 0.f;
+		if (!FlyClearAt(FVector(Pt.X, Pt.Y, From.Z), 0.f, Zc))
+		{
+			bool bFound = false;
+			for (int32 k = 0; k < 8 && !bFound; ++k)
+			{
+				const float A = 6.2831853f * float(k) / 8.f;
+				const FVector2D Q2(Pt.X + FMath::Cos(A) * 400.f, Pt.Y + FMath::Sin(A) * 400.f);
+				if (bNoFlyOn && FVector2D::DistSquared(Q2, NoFlyCm) < NoFlyRCm * NoFlyRCm) { continue; }
+				if (FlyClearAt(FVector(Q2.X, Q2.Y, From.Z), 0.f, Zc)) { Out = Q2; bFound = true; }
+			}
+			return bFound;
+		}
+	}
 	if (FVector2D::Distance(Pt, FVector2D(From.X, From.Y)) > XGearCC::Skill::FlyDesignateM * 100.f) { return false; }
 	if (bNoFlyOn && FVector2D::DistSquared(Pt, NoFlyCm) < NoFlyRCm * NoFlyRCm) { return false; }
 	Out = Pt;
@@ -274,7 +304,7 @@ bool UXGearCCMovement::FlyFindLanding(const FVector& From, FVector2D& Out) const
 			if (bNoFlyOn && FVector2D::DistSquared(FVector2D(P.X, P.Y), NoFlyCm) < NoFlyRCm * NoFlyRCm) { continue; }
 			float Z = 0.f;
 			if (bBoundsOn && (P.X < BoundsMinCm.X || P.X > BoundsMaxCm.X || P.Y < BoundsMinCm.Y || P.Y > BoundsMaxCm.Y)) { continue; }
-			if (FlyFloorBelow(P, 0.f, Z)) { Out = FVector2D(P.X, P.Y); return true; }
+			if (FlyClearAt(P, 0.f, Z)) { Out = FVector2D(P.X, P.Y); return true; }
 		}
 	}
 	return false;
@@ -1121,6 +1151,18 @@ void UXGearCCMovement::StepOnce(float Dt)
 			}
 			else if (!bAutoLand) { bWantLand = true; }
 		}
+		// 安全の網: 飛んでいないのに「落下中・支えられている」が続く = 柵や縁の上に引っ掛かった → 飛行へ戻して、近い降りてよい床へ降り直す
+		FlyStuckT = (!bFlying && bDropping && bFallSupported) ? (FlyStuckT + Dt) : 0.f;
+		if (FlyStuckT >= 0.7f)
+		{
+			FlyStuckT = 0.f;
+			bFlying = true;
+			bAutoLand = false;
+			FlyGraceT = 0.05f;   // すぐ自動で探す（EN は使わない）
+			bDropping = false;
+			bFallSupported = false;
+			++FlyUnstucks;
+		}
 		if (bFlying && FlyGraceT <= 0.f)
 		{
 			FlyEN = FMath::Max(0.f, FlyEN - Skill::FlyEnPerSec * Dt);
@@ -1137,6 +1179,8 @@ void UXGearCCMovement::StepOnce(float Dt)
 			float Zf = 0.f;
 			const bool bAnyFloor = FlyFloorBelow(Cur + FVector(Delta.X, Delta.Y, 0.f), NewRot.Yaw, Zf);
 			const bool bFloor = bAnyFloor && Zf >= FlyBaseZCm - Skill::FlyBaseDropCm;
+			float Zcl = 0.f;
+			const bool bClear = bFloor && FlyClearAt(Cur + FVector(Delta.X, Delta.Y, 0.f), NewRot.Yaw, Zcl);   // 降りてよい床（縁と柵から離れている）
 			bFlyFloor = bFloor;
 			if (bFloor) { FlyBaseZCm = Zf; }
 			if (bAutoLand)
@@ -1157,7 +1201,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 			}
 			else if (FlyGraceT > 0.f)
 			{
-				if (bFloor) { bFlying = false; FlyGraceT = 0.f; ++FlyLands; }   // 猶予の間に床の上へ来た = 降りる
+				if (bClear) { bFlying = false; FlyGraceT = 0.f; ++FlyLands; }   // 猶予の間に、降りてよい床の上へ来た = 降りる
 				else
 				{
 					FlyGraceT -= Dt;
@@ -1171,8 +1215,8 @@ void UXGearCCMovement::StepOnce(float Dt)
 			}
 			else if (bWantLand)
 			{
-				if (bFloor) { bFlying = false; ++FlyLands; }
-				else { FlyGraceT = Skill::FlyGraceSec; }
+				if (bClear) { bFlying = false; ++FlyLands; }
+				else { FlyGraceT = Skill::FlyGraceSec; }   // 下が空洞・縁・柵の上 = 猶予（指すか、自動で探す）
 			}
 		}
 		if (bFlying)
