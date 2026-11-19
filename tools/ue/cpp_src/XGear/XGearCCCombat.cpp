@@ -62,7 +62,7 @@ void UXGearCCRules::TickCombat(float Dt)
 		if (P->bDead || !P->Move || P->Move->bFrozen) { P->FireCredit = 0.f; continue; }
 		const FWeapon& Wp = Weapons[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)];
 		P->FireCredit = FMath::Min(P->FireCredit + Dt, Wp.Interval);
-		if (P->Move->bFire && P->FireCredit >= Wp.Interval)
+		if (P->Move->bFire && P->FireCredit >= Wp.Interval && !InBase(P->Team, P->MapXY()))   // 🔴 拠点の区画の中からは撃てない（docs/89 §13.4-15）
 		{
 			P->FireCredit -= Wp.Interval;
 			FireFrom(P);
@@ -125,6 +125,7 @@ void UXGearCCRules::TickCombat(float Dt)
 			Pr.Pos = B;
 			Pr.Travel += Step / 100.f;
 			if (Pr.Travel >= Wp.RangeM) { bGone = true; }
+			if (InBase(1 - FMath::Clamp(Pr.Team, 0, 1), FVector2D(float(B.X) / 100.f, -float(B.Y) / 100.f))) { bGone = true; }   // 🔴 相手の拠点の区画に入った弾は消える（中に効かない）
 		}
 		if (bGone) { Projs.RemoveAtSwap(i); }
 	}

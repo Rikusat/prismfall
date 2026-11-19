@@ -264,6 +264,12 @@
    "to": "全員",
    "rate": "変わったとき（エンジンの上限 120 /s）",
    "note": "撃破された（届いたら姿を隠して当たりを切る）"
+  },
+  {
+   "name": "AXGearCCGameState::BridgeFallTime",
+   "to": "全員",
+   "rate": "変わったとき・上限 10 /s（AInfo の既定 = コードで未指定）",
+   "note": "可動橋が倒れ始めたサーバーの時刻（< 0 = 立っている）= 角は時刻の関数（N-5）"
   }
  ],
  "team_only": [
@@ -311,7 +317,7 @@
   },
   {
    "name": "試合の状態（GameState の欄）",
-   "pattern": "(->|\\.)(Phase|MatchStartTime|MatchLengthSec|EndgameAtSec|EndedTime|ScoreA|ScoreB|TargetScore|CoreCapTeam|bCoreContested|CoreInsideCount[AB]|SubCapTeam[01]|SubProgress[01]|Winner)\\s*(=[^=]|\\+=|-=|\\+\\+|--)",
+   "pattern": "(->|\\.)(Phase|MatchStartTime|MatchLengthSec|EndgameAtSec|EndedTime|ScoreA|ScoreB|TargetScore|CoreCapTeam|bCoreContested|CoreInsideCount[AB]|SubCapTeam[01]|SubProgress[01]|Winner|BridgeFallTime)\\s*(=[^=]|\\+=|-=|\\+\\+|--)",
    "allow_files": [
     "XGearCCGameMode\\.(cpp|h)",
     "XGearCCRules\\.cpp"

@@ -1735,6 +1735,28 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			SmoothN = 0; SmoothSq = 0.0; SmoothRelSq = 0.0; SmoothMax = 0.f; SmoothT = 0.f;
 		}
 	}
+	// 🔴 段 3: 相手の拠点の区画を運動へ入れる（盤面の表 + 自分のチーム = 両側で同じ）。試合のとき（HP の上限が配られている）だけ効かせる
+	if (Move)
+	{
+		Move->bZonesOn = (MaxHP > 0.f);
+		if (Move->bZonesOn && ZonesTeam != Team)
+		{
+			ZonesTeam = Team;
+			Move->NEnemyBase = 0;
+			Move->EnemyBaseRCm = BaseZoneRM * M2Cm;
+			if (const UXGearCCBoard* Bz = UXGearCCBoard::Get(GetWorld()))
+			{
+				for (const FXGearCCSite& S : Bz->Sites)
+				{
+					if (S.Kind == TEXT("base") && S.Team >= 0 && S.Team != Team && Move->NEnemyBase < 2)
+					{
+						const FVector Wp = UXGearCCBoard::MapToWorld(S.P);
+						Move->EnemyBaseCm[Move->NEnemyBase++] = FVector2D(Wp.X, Wp.Y);
+					}
+				}
+			}
+		}
+	}
 	HitFlashT = FMath::Max(0.f, HitFlashT - DeltaSeconds);
 	HitNumT = FMath::Max(0.f, HitNumT - DeltaSeconds);
 	KillFlashT = FMath::Max(0.f, KillFlashT - DeltaSeconds);

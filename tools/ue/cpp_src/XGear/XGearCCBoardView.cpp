@@ -236,6 +236,12 @@ void AXGearCCBoardView::Tick(float DeltaSeconds)
 	}
 	// 規則の側の Tick と同じ並び（間に挟まる規則の側の処理〔自機の戻し・役割・計器・リグ〕はクライアントには無い）
 	XGearLook::TickWorld(GetWorld(), DeltaSeconds);
+	{
+		// 🔴 段 3: 試合のときの可動橋 = 配られた時刻から（規則の側もクライアントも同じ読み）
+		const AXGearCCGameState* GSb = AXGearCCGameState::Get(GetWorld());
+		const bool bNetBr = GSb && GSb->MatchStartTime >= 0.f;
+		XGearCCExt::SetNetBridge(bNetBr, (bNetBr && GSb->BridgeFallTime >= 0.f) ? GSb->Now() - GSb->BridgeFallTime : -1.f);
+	}
 	XGearCCExt::Tick(GetWorld(), DeltaSeconds, Brd().Params);   // 🔴 可動橋は今は手元の時間で動く（N-5 の歯止め）= 段 2 でサーバーの時刻の関数へ
 	TickViewHide(DeltaSeconds);
 	TickViewColors(DeltaSeconds);

@@ -400,6 +400,12 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		FirstTick();
 	}
 	XGearLook::TickWorld(GetWorld(), DeltaSeconds);   // 質感の版（光源を面に ほか）= 世界の見え・全モード共通
+	{
+		// 🔴 段 3: 試合のときの可動橋 = 配られた時刻から（規則の側もクライアントも同じ読み）
+		const AXGearCCGameState* GSb = AXGearCCGameState::Get(GetWorld());
+		const bool bNetBr = GSb && GSb->MatchStartTime >= 0.f;
+		XGearCCExt::SetNetBridge(bNetBr, (bNetBr && GSb->BridgeFallTime >= 0.f) ? GSb->Now() - GSb->BridgeFallTime : -1.f);
+	}
 	XGearCCExt::Tick(GetWorld(), DeltaSeconds, Brd().Params);   // 🔴 C-2P: 可動橋の姿・宙に浮くレリック
 	PushStateToGameState();   // 🔴 ④-2: 見えが読む規則の真実を GameState へ写す（View は GameMode を読まない）
 	View->TickViewHide(DeltaSeconds);

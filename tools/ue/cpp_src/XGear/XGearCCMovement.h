@@ -53,6 +53,12 @@ public:
 	float Steer = 0.f;
 	bool bBrake = false;
 	bool bBoost = false;           // 🔴 C-4H: ブーストの入力（段 2 から Space・リグ）
+	// 🔴 段 3（docs/89 §13.4-15）: 相手の拠点の区画（機体が盤面の表とチームから入れる = 設定・両側で同じ）。試合のときだけ効く
+	bool bZonesOn = false;
+	int32 NEnemyBase = 0;
+	FVector2D EnemyBaseCm[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
+	float EnemyBaseRCm = 2600.f;
+	int32 ZoneHits = 0;            // 区画の縁で押し戻された刻み（累計・証人）
 	bool bFrozen = false;          // 🔴 段 3: 動けない（出撃の秒読み・撃破・終了）= 規則が書く・刻みの中で入力を捨ててブレーキ（状態の欄 = 配る）
 	// 🔴 段 3: 射撃の入力（刻みが運ぶだけ = 運動には効かない。サーバーの規則が読む）
 	bool bFire = false;

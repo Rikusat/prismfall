@@ -20,6 +20,8 @@ namespace XGearCCExt
 	bool ParseRow(const TArray<FString>& P);
 	void Reset();                                             // 盤面を読み直す前に空にする
 	void Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params);
+	// 🔴 段 3: 試合のときの可動橋 = 配られた時刻から角を決める（bOn = 試合が動いている / SecSinceFall < 0 = 立っている）。Tick の前に呼ぶ
+	void SetNetBridge(bool bOn, float SecSinceFall);
 	void DrawLabels(UCanvas* Canvas, APlayerController* PC);  // 確認部屋の HUD から呼ぶ（仮の形の札）
 	int32 NumBridges();
 	int32 NumPlaceholders();

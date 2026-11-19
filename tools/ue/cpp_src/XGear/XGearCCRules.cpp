@@ -97,6 +97,7 @@ void UXGearCCRules::Begin()
 	if (UXGearCCBoard* B = UXGearCCBoard::Get(W))
 	{
 		for (const FXGearCCSite& S : B->Sites) { if (S.Kind == TEXT("sub") && SubXY.Num() < 2) { SubXY.Add(S.P); } }
+		for (const FXGearCCSite& S : B->Sites) { if (S.Kind == TEXT("base") && S.Team >= 0 && S.Team < 2) { BaseXY[S.Team] = S.P; bBase[S.Team] = true; } }
 	}
 	GS->Phase = EXGearCCPhase::PreMatch;
 	GS->MatchStartTime = -1.f;
@@ -114,6 +115,7 @@ void UXGearCCRules::Begin()
 	GS->SubCapTeam0 = -1; GS->SubCapTeam1 = -1;
 	GS->SubProgress0 = 0.f; GS->SubProgress1 = 0.f;
 	GS->Winner = -1;
+	GS->BridgeFallTime = -1.f;
 	PreEndTime = Now() + GXGearCCPreSec;
 	SetFrozenAll(true);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] 試合を始める ｜ 機体 %d（チーム A %d・B %d）・サブ拠点 %d ｜ 長さ %.0f 秒・勝利 %.0f P・終盤 %.0f 秒・出撃の秒読み %.0f 秒 ｜ xgear.CCRuleTest %d"),
@@ -133,8 +135,7 @@ void UXGearCCRules::StartPlaying()
 void UXGearCCRules::EnterEndgame()
 {
 	GS->Phase = EXGearCCPhase::Endgame;
-	// 🔴 可動橋を倒し始める。今は開発の口（サーバーの cvar）= クライアントには届かない（段 2 の A-6 = 指令 + 始まった時刻を GameState で配る、がまだ）
-	if (IConsoleVariable* CvBr = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCBridge"))) { CvBr->SetWithCurrentPriority(2); }
+	GS->BridgeFallTime = Now();   // 🔴 可動橋が倒れ始めた時刻（サーバーの時刻）を配る = 角は時刻の関数（XGearCCExt::SetNetBridge・両側で同じ式）
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 相 = 終盤（橋が倒れ始める・復帰 %.0f 秒）"), MatchT(), GXGearCCRespawnEndSec);
 }
 
@@ -355,6 +356,17 @@ void UXGearCCRules::TickClock(float Dt)
 	}
 }
 
+void UXGearCCRules::TickBases(float Dt)
+{
+	// 自陣の拠点の区画で回復（docs/89 §2: 200 HP/s）
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		if (P->bDead || P->HP >= P->MaxHP || !InBase(P->Team, P->MapXY())) { continue; }
+		P->HP = FMath::Min(P->MaxHP, P->HP + BaseHealPerSec * Dt);
+	}
+}
+
 void UXGearCCRules::AdoptLateJoiners()
 {
 	// 後から入ってきた持ち主の機体（描かないサーバーに繋いだクライアント）を規則に載せる: 規則の側が出撃点へ置いた後（bSpawnPlaced）
@@ -435,6 +447,7 @@ void UXGearCCRules::Tick(float Dt)
 	AdoptLateJoiners();
 	TickTest();
 	TickRespawn();
+	TickBases(Dt);
 	TickCombat(Dt);
 	TickCore(Dt);
 	TickSubs(Dt);

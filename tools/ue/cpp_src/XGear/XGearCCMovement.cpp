@@ -1155,5 +1155,23 @@ void UXGearCCMovement::StepOnce(float Dt)
 			bFallTipping = false;
 		}
 	}
+	// 🔴 段 3（docs/89 §13.4-15）: 相手の拠点の区画には入れない = 刻みの終わりで区画の縁へ押し戻し、内向きの速度を消す（サーバーも予測も同じ式）
+	if (bZonesOn)
+	{
+		for (int32 Zi = 0; Zi < NEnemyBase && Zi < 2; ++Zi)
+		{
+			const FVector L = UpdatedComponent->GetComponentLocation();
+			const FVector2D D(L.X - EnemyBaseCm[Zi].X, L.Y - EnemyBaseCm[Zi].Y);
+			const float Dist = D.Size();
+			if (Dist < EnemyBaseRCm && Dist > 1.f)
+			{
+				const FVector2D N = D / Dist;
+				UpdatedComponent->SetWorldLocation(FVector(EnemyBaseCm[Zi].X + N.X * EnemyBaseRCm, EnemyBaseCm[Zi].Y + N.Y * EnemyBaseRCm, L.Z), false, nullptr, ETeleportType::TeleportPhysics);
+				const float Vn = Velocity.X * N.X + Velocity.Y * N.Y;
+				if (Vn < 0.f) { Velocity.X -= N.X * Vn; Velocity.Y -= N.Y * Vn; }
+				++ZoneHits;
+			}
+		}
+	}
 	Velocity.Z = 0.f;
 }

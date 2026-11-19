@@ -47,6 +47,9 @@ namespace XGearCC
 	inline const float RoleCamK[] = { 1.00f, 1.00f, 1.00f, 0.787f, 0.748f };   // ASSAULT / DEFENDER / SUPPORT / OPERATOR / JAMMER
 	// 🔴 完成フェーズ 段 3（docs/89 §2・§13.2）: ロールの HP。A / D / S / O / J
 	inline const float RoleHP[] = { 800.f, 1600.f, 1100.f, 1400.f, 1150.f };
+	// 🔴 段 3（docs/89 §13.4-15）: 拠点の安全地帯の半径 m（拠点の site から。出撃点 5 つ = 中心から 12〜18.4 m を包む）。運動の刻みが読む = 両側で同じ定数
+	constexpr float BaseZoneRM = 26.f;
+	constexpr float BaseHealPerSec = 200.f;   // 自陣の拠点の区画での回復 HP/s（docs/89 §2）
 	// 🔴 完成フェーズ 段 3（docs/89 §3）: 主射撃。A パルス砲 / D 重砲 / S ニードル / O 誘導ダート / J アーク散弾
 	struct FWeapon
 	{

@@ -634,6 +634,13 @@ float XGearCCExt::BridgeUpFrac(int32 Index)
 	return GBridges.IsValidIndex(Index) ? FMath::Clamp(GBridges[Index].Angle / FMath::Max(GBridges[Index].UpDeg, 1.f), 0.f, 1.f) : -1.f;
 }
 
+namespace { bool GNetBridgeOn = false; float GNetBridgeSec = -1.f; }
+void XGearCCExt::SetNetBridge(bool bOn, float SecSinceFall)
+{
+	GNetBridgeOn = bOn;
+	GNetBridgeSec = SecSinceFall;
+}
+
 void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 {
 	if (!W) { return; }
@@ -736,7 +743,20 @@ void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 		}
 	}
 	// ---- 可動橋 ----
-	if (GBridges.Num() > 0)
+	if (GBridges.Num() > 0 && GNetBridgeOn)
+	{
+		// 🔴 段 3: 試合 = 角はサーバーの時刻の関数（倒れ始めてからの秒）。手元の経過時間も開発の cvar も使わない（N-5）
+		for (FBridge& Br : GBridges)
+		{
+			const float Sec = (GXGearCCBridgeSec > 0.f) ? GXGearCCBridgeSec : Br.FallSec;
+			Br.AnimT = -1.f;
+			Br.Angle = (GNetBridgeSec < 0.f) ? Br.UpDeg : FMath::Lerp(Br.UpDeg, 0.f, Profile(FMath::Clamp(GNetBridgeSec / FMath::Max(Sec, 0.01f), 0.f, 1.f)));
+			ApplyBridge(W, Br);
+			ApplyArms(W, Br);
+		}
+		GLastCmd = -99;   // 試合が終わって開発の口に戻ったら、姿を置き直す
+	}
+	else if (GBridges.Num() > 0)
 	{
 		const FString* Def = Params.Find(TEXT("bridge_default"));
 		const int32 Cmd = (GXGearCCBridge >= 0) ? GXGearCCBridge : ((Def && *Def == TEXT("down")) ? 1 : 0);

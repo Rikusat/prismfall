@@ -53,6 +53,7 @@ public:
 	UPROPERTY(Replicated) float SubProgress0 = 0.f;
 	UPROPERTY(Replicated) float SubProgress1 = 0.f;
 	UPROPERTY(Replicated) int8 Winner = -1;                // −1 = 未定 / 0 = A / 1 = B / 2 = 引き分け
+	UPROPERTY(Replicated) float BridgeFallTime = -1.f;     // 🔴 段 3: 可動橋が倒れ始めたサーバーの時刻（< 0 = 立っている）。角 = 時刻の関数
 
 	float Now() const { return GetServerWorldTimeSeconds(); }
 	float Elapsed() const { return (MatchStartTime >= 0.f) ? FMath::Max(0.f, ((EndedTime >= 0.f) ? EndedTime : Now()) - MatchStartTime) : 0.f; }

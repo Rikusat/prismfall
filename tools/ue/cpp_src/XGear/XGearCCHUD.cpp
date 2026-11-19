@@ -70,6 +70,38 @@ void AXGearCCHUD::DrawHUD()
 			Mid(0.055f, CoreS, GSm->bCoreContested ? FLinearColor(1.f, 0.85f, 0.3f) : FLinearColor(0.85f, 0.9f, 1.f));
 			Mid(0.92f, Me->bDead ? FString(TEXT("撃破された — 復帰を待っている")) : FString::Printf(TEXT("HP %d / %d"), FMath::CeilToInt(Me->HP), FMath::RoundToInt(Me->MaxHP)),
 			    Me->bDead ? FLinearColor(1.f, 0.4f, 0.35f) : FLinearColor::White);
+			// 🔴 仮のチームの印（docs/89 §6）: 機体の頭上に菱形（相対色）+ HP の棒。敵は見通しが在るときだけ（壁越しに位置を漏らさない）
+			{
+				FVector CamP = FVector::ZeroVector;
+				FRotator CamR = FRotator::ZeroRotator;
+				if (APlayerController* PCm = GetOwningPlayerController()) { PCm->GetPlayerViewPoint(CamP, CamR); }
+				FCollisionObjectQueryParams ObjW;
+				ObjW.AddObjectTypesToQuery(ECC_WorldStatic);
+				for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+				{
+					const AXGearCCPawn* Ot = *It;
+					if (Ot == Me || Ot->bDead || Ot->MaxHP <= 0.f) { continue; }
+					const FVector Top = Ot->GetActorLocation() + FVector(0.f, 0.f, 230.f);
+					const float DistM = float(FVector::Dist(CamP, Top)) / 100.f;
+					if (DistM > 260.f) { continue; }
+					const bool bAlly = (Ot->Team == Me->Team);
+					if (!bAlly)
+					{
+						FHitResult Hv;
+						FCollisionQueryParams Qv(SCENE_QUERY_STAT(XGearCCMarkLOS), false);
+						if (GetWorld()->LineTraceSingleByObjectType(Hv, CamP, Ot->GetActorLocation() + FVector(0.f, 0.f, 60.f), ObjW, Qv)) { continue; }
+					}
+					const FVector Sp = Project(Top);
+					if (Sp.Z <= 0.f || Sp.X < 0.f || Sp.X > W || Sp.Y < 0.f || Sp.Y > H) { continue; }
+					const FLinearColor Tc = XGearCCCfg::TeamColor(Ot->Team, Me->Team);
+					const float R = H * FMath::Clamp(0.011f * 40.f / FMath::Max(DistM, 20.f), 0.005f, 0.011f);
+					DrawLine(Sp.X, Sp.Y - R, Sp.X + R, Sp.Y, Tc, 2.5f); DrawLine(Sp.X + R, Sp.Y, Sp.X, Sp.Y + R, Tc, 2.5f);
+					DrawLine(Sp.X, Sp.Y + R, Sp.X - R, Sp.Y, Tc, 2.5f); DrawLine(Sp.X - R, Sp.Y, Sp.X, Sp.Y - R, Tc, 2.5f);
+					const float Bw = H * 0.045f, Bh = H * 0.005f, Bx = Sp.X - Bw * 0.5f, By = Sp.Y - R - Bh * 2.2f;
+					DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), Bx - 1.f, By - 1.f, Bw + 2.f, Bh + 2.f);
+					DrawRect(Tc, Bx, By, Bw * FMath::Clamp(Ot->HP / Ot->MaxHP, 0.f, 1.f), Bh);
+				}
+			}
 			// 照準（画面の中央）と当たりの印（サーバーから届いた当たり = ClientHit）
 			if (!Me->bDead)
 			{

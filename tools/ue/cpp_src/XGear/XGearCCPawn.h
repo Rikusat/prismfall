@@ -50,6 +50,7 @@ public:
 	void SetDead(bool bIn);           // 姿を隠して当たりを切る / 戻す
 	// ---- 🔴 段 3: 主射撃 ----
 	float FireCredit = 0.f;           // サーバーの規則が使う（撃つ間隔）
+	int32 ZonesTeam = -99;            // 運動へ相手の拠点の区画を入れたときのチーム（変わったら入れ直す）
 	float LocalFireCredit = 0.f;      // クライアントの自機の見せ弾の間隔（サーバーと同じ式）
 	FVector MuzzleWorld(const FVector& Dir) const;   // 砲口（船体の中心の少し上・向きへ半長 + 0.6 m）
 	void TickFireInput();             // 手元の自機: 左クリックと照準の先 → 運動の入力の欄（bFire・撃つ向き）

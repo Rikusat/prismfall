@@ -63,6 +63,10 @@ private:
 	void FireFrom(AXGearCCPawn* P);
 	void SplashAt(const FVector& At, const FProj& Pr, AXGearCCPawn* Direct);
 	void AdoptLateJoiners();
+	void TickBases(float Dt);
+	FVector2D BaseXY[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
+	bool bBase[2] = { false, false };
+	bool InBase(int32 Team, const FVector2D& MapXY) const { return Team >= 0 && Team < 2 && bBase[Team] && FVector2D::Distance(MapXY, BaseXY[Team]) <= 26.f; }
 	bool InCore(const AXGearCCPawn* P) const;
 	float Now() const;
 };
