@@ -1,6 +1,5 @@
 #include "XGearCCRules.h"
 #include "XGearCCBoard.h"
-#include "XGearCCBoard.h"
 #include "XGearCCGameState.h"
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
@@ -117,8 +116,8 @@ void UXGearCCRules::Begin()
 	GS->SubProgress0 = 0.f; GS->SubProgress1 = 0.f;
 	GS->Winner = -1;
 	GS->BridgeFallTime = -1.f;
-	GS->Fields.Reset();
-	FieldOwners.Reset();
+	ClearSkillView();
+	for (const FHome& H : Homes) { ResetSkill(H.P.Get(), false); }
 	PreEndTime = Now() + GXGearCCPreSec;
 	SetFrozenAll(true);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] 試合を始める ｜ 機体 %d（チーム A %d・B %d）・サブ拠点 %d ｜ 長さ %.0f 秒・勝利 %.0f P・終盤 %.0f 秒・出撃の秒読み %.0f 秒 ｜ xgear.CCRuleTest %d"),
@@ -132,6 +131,8 @@ void UXGearCCRules::StartPlaying()
 	GS->Phase = EXGearCCPhase::Playing;
 	GS->MatchStartTime = Now();
 	SetFrozenAll(false);
+	// 🔴 監査 段 4 波 1: 出撃の秒読みの間に溜まった押し（刻みは秒読みの間も留める）を消す = 押していないのに出撃の瞬間にスキルが出ない
+	for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->Move) { P->Move->SkillEdge = 0; } } }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=0.00 相 = 試合（出撃）"));
 }
 
@@ -150,6 +151,7 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	if (Win < 0) { Win = (CoreLastOwner >= 0) ? CoreLastOwner : 2; }   // 同点 = コアを最後に持っていた側 → それも無ければ引き分け
 	GS->Winner = int8(Win);
 	SetFrozenAll(true);
+	ClearSkillView();   // 🔴 終了で見えの欄（帯・状態・区画）を畳む
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 相 = 終了（%s）｜ 得点 A %.1f・B %.1f ｜ 勝ち = %s"), MatchT(), Why, GS->ScoreA, GS->ScoreB,
 	       Win == 0 ? TEXT("A") : (Win == 1 ? TEXT("B") : TEXT("引き分け")));
 }
@@ -199,6 +201,7 @@ void UXGearCCRules::TickRespawn()
 		P->PlaceAt(H.XY, H.Yaw);
 		P->HP = P->MaxHP;
 		P->SetDead(false);
+		ResetSkill(P, true);   // 復帰: EN・繋がり・状態を戻す（奥の手のたまりは持ち越す）
 		if (P->Move) { P->Move->bFrozen = false; }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 復帰 %s（チーム %s）→ 出撃点 (%.1f, %.1f)"), MatchT(), *P->GetName(), P->Team == 0 ? TEXT("A") : TEXT("B"), H.XY.X, H.XY.Y);
 	}
@@ -399,6 +402,7 @@ void UXGearCCRules::AdoptLateJoiners()
 		P->MaxHP = RoleHP[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)];
 		P->HP = P->MaxHP;
 		P->SetDead(false);
+		ResetSkill(P, false);
 		if (P->Move) { P->Move->bFrozen = !InPlay(); }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 後から入った機体を載せた %s（チーム %s・%s・HP %.0f）"), MatchT(), *P->GetName(), P->Team == 0 ? TEXT("A") : TEXT("B"),
 		       Roles[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)].Name, P->MaxHP);

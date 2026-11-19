@@ -17,7 +17,7 @@ namespace
 {
 	FVector AimDirOf(const AXGearCCPawn* P)
 	{
-		return FRotator(P->Move->FirePitchDeg, P->Move->FireYawDeg, 0.f).Vector();
+		return FRotator(P->Move->SkAimPitchDeg, P->Move->SkAimYawDeg, 0.f).Vector();   // 🔴 刻みの中で留めた向き（監査 B-2）
 	}
 	FVector EyeOf(const AXGearCCPawn* P)
 	{
@@ -146,11 +146,12 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 	{
 		AXGearCCPawn* F = K.BeamFoe.Get();
 		const FVector To = EyeOf(F) - EyeOf(P);
-		const bool bAimOn = CanHarm(P, F) && To.Size() <= Skill::StunRangeM * 100.f && AngleDeg(AimDirOf(P), To) <= Skill::StunConeDeg && HasLos(W, P, F);
+		const bool bHarm = CanHarm(P, F);   // 🔴 監査 B-1: 敵対の効果の口が偽なら、猶予なしで切る（拠点の安全地帯）
+		const bool bAimOn = bHarm && To.Size() <= Skill::StunRangeM * 100.f && AngleDeg(AimDirOf(P), To) <= Skill::StunConeDeg && HasLos(W, P, F);
 		K.StunOffT = bAimOn ? 0.f : (K.StunOffT + Dt);
-		if (F->bDead || K.StunOffT >= Skill::StunOffSec)
+		if (F->bDead || !bHarm || K.StunOffT >= Skill::StunOffSec)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f スタンビームが外れた %s → %s（%s）"), T, *P->GetName(), *F->GetName(), F->bDead ? TEXT("相手が倒れた") : TEXT("照準が外れた"));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f スタンビームが外れた %s → %s（%s）"), T, *P->GetName(), *F->GetName(), F->bDead ? TEXT("相手が倒れた") : (!bHarm ? TEXT("拠点の安全地帯") : TEXT("照準が外れた")));
 		}
 		else
 		{
@@ -159,7 +160,7 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 			K.EN = FMath::Max(0.f, K.EN - Skill::BeamEnPerSec * Dt);
 			K.ENIdleT = 0.f;
 			K.StunHoldT += Dt;
-			if (K.StunActiveT < 0.f && K.StunHoldT >= Skill::StunHoldSec && F->Sk.StunImmuneT <= 0.f)
+			if (K.StunActiveT < 0.f && K.StunHoldT >= Skill::StunHoldSec && F->Sk.StunImmuneT <= 0.f && !F->Move->bStun)   // 別の麻痺の途中なら始めない（続けて掛からない）
 			{
 				K.StunActiveT = 0.f;
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 麻痺が入った %s（%s が %.1f 秒 当て続けた）"), T, *F->GetName(), *P->GetName(), K.StunHoldT);
@@ -207,6 +208,28 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 	}
 	// ---- 特性 自己修復: 5 秒被弾が無ければ 25 HP/s ----
 	if (!P->bDead && Now() - K.LastHurtTime >= Skill::SelfRepairWaitSec) { Heal(P, Skill::SelfRepairHps * Dt, nullptr); }
+}
+
+void UXGearCCRules::ResetSkill(AXGearCCPawn* P, bool bKeepUlt)
+{
+	if (!P) { return; }
+	const float U = P->Sk.Ult;
+	P->Sk = FXGearCCSkillState();
+	if (bKeepUlt) { P->Sk.Ult = U; }
+	P->StatusBits = 0;
+	P->BeamAlly = nullptr;
+	P->BeamFoe = nullptr;
+	if (P->Move) { P->Move->SkillEdge = 0; P->Move->bStun = false; P->Move->bNoBoost = false; P->Move->SpeedK = 1.f; }
+}
+
+void UXGearCCRules::ClearSkillView()
+{
+	// 終了・始め直し: 見えの欄と運動に効く状態を畳む（TickSkills は試合の相でしか回らない = 最後の値のまま残っていた）
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { ResetSkill(*It, true); }
+	if (GS) { GS->Fields.Reset(); }
+	FieldOwners.Reset();
 }
 
 void UXGearCCRules::TickSkills(float Dt)
@@ -297,7 +320,6 @@ void UXGearCCRules::TickSkills(float Dt)
 		AXGearCCPawn* P = *It;
 		if (!P->Move) { continue; }
 		FXGearCCSkillState& K = P->Sk;
-		const bool bWasStun = P->Move->bStun;
 		P->Move->bStun = K.bStunTick && !P->bDead;
 		P->Move->bNoBoost = false;
 		P->Move->SpeedK = float(FMath::RoundToInt(K.SlowKTick * (K.bSpeedBuffTick ? Skill::RepairSpeedK : 1.f) * 100.f)) / 100.f;   // 0.01 刻み（配る値と同じ）
@@ -307,6 +329,5 @@ void UXGearCCRules::TickSkills(float Dt)
 		P->BeamFoe = K.BeamFoe.Get();
 		P->NetSkill.EN = uint8(FMath::RoundToInt(FMath::Clamp(K.EN, 0.f, 100.f)));
 		P->NetSkill.Ult = uint8(FMath::FloorToInt(FMath::Clamp(K.Ult, 0.f, 100.f)));
-		(void)bWasStun;
 	}
 }

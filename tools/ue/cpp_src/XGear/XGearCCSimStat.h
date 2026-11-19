@@ -14,6 +14,7 @@ namespace XGearCCSimStat
 	bool StateTestNeg();                 // xgear.CCStateTest が負 = 陰性対照（2 回目の前に欄を 1 つ狂わせる = 不一致が出るはず）
 	int32 ScriptMode();                  // xgear.CCScript（0 = 切 / 1 = 刻みの番号で決まる入力 / 2 = 舵が刻みごとに変わる）
 	bool SmoothOn();                     // xgear.CCSmooth（1 = 自機の見えの位置のなめらかさを [CC-SMOOTH] に出す）
+	int32 NetAutoSkillMode();            // 1 = スキルを周期で押す / 2 = 人の操作の重い側（照準へ舵 入・射撃を押したまま・照準を振り続ける = 上りの量を測る）
 	bool NetAutoSkill();                 // xgear.CCNetAutoSkill（1 = 手元の自機が 12 秒の周期で Q・F・E を押す = 段 4 の入力の道の証人）
 	bool SkillProbe();                   // xgear.CCSkillProbe（1 = 手元の自機が 4 Hz で [CC-SKILLV] の行を出す）
 	bool NoSkillCmp();                   // xgear.CCNetNoSkillCmp（1 = 陰性対照: スキルの欄の照合を外す）

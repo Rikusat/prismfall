@@ -887,6 +887,12 @@ void UXGearCCMovement::StepOnce(float Dt)
 	if (bSkillE && !bPrevSkE) { SkillEdge |= 2; }
 	if (bSkillF && !bPrevSkF) { SkillEdge |= 4; }
 	if (bSkillAlt && !bPrevSkAlt) { SkillEdge |= 8; }
+	if (!bSkillQ && bPrevSkQ) { SkillEdge |= 16; }
+	if (!bSkillE && bPrevSkE) { SkillEdge |= 32; }
+	if (!bSkillF && bPrevSkF) { SkillEdge |= 64; }
+	if (!bSkillAlt && bPrevSkAlt) { SkillEdge |= 128; }
+	// 🔴 監査 段 4 波 1 の B-2: 向きも刻みの中で留める（スキルのビットが立っている刻み = 向きが包みに乗っている刻み）
+	if (bSkillQ || bSkillE || bSkillF || bSkillAlt) { SkAimYawDeg = FireYawDeg; SkAimPitchDeg = FirePitchDeg; }
 	bPrevSkQ = bSkillQ; bPrevSkE = bSkillE; bPrevSkF = bSkillF; bPrevSkAlt = bSkillAlt;
 	const FRotator Rot = UpdatedComponent->GetComponentRotation();
 	const FVector Fwd = FRotator(0.f, Rot.Yaw, 0.f).Vector();

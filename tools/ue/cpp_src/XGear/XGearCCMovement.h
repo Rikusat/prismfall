@@ -69,7 +69,8 @@ public:
 	bool bStun = false;            // 麻痺 = 舵・ブースト・照準へ舵が止まる（前後は効く）
 	bool bNoBoost = false;         // ブースト不可
 	bool bPrevSkQ = false, bPrevSkE = false, bPrevSkF = false, bPrevSkAlt = false;   // 前の刻みの押し（状態の欄）
-	uint8 SkillEdge = 0;           // 押した瞬間の留め（1 Q / 2 E / 4 F / 8 右クリック）= 刻みが立てる・サーバーの規則が読んで消す
+	uint8 SkillEdge = 0;           // 押した瞬間の留め（1 Q / 2 E / 4 F / 8 右クリック）・離した瞬間（16 Q / 32 E / 64 F / 128 右クリック）= 刻みが立てる・サーバーの規則が読んで消す
+	float SkAimYawDeg = 0.f, SkAimPitchDeg = 0.f;   // 🔴 スキルのビットが立っていた最後の刻みの撃つ向き（規則はここを読む = フレームの最後の入力を読まない）
 	bool bTestNoSkillCmp = false;  // 試し（陰性対照）: スキルの欄（麻痺・速さの倍率・ブースト不可）の照合を外す
 	bool bHeadingLock = false;     // 🔴 C-4H 段 2: 自由アングル（Shift）= 進行方向を固定（舵の入力を全部 無視し、回っていた分もその場で止める）
 	// 🔴 完成フェーズ 段 1（docs/86 §3-2）: 照準へ舵 = 入力は「狙う向き（世界のヨー）」。舵への変換は刻みの中（今の船体の向きとの差 ÷ 舵いっぱいの角）

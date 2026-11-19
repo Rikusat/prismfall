@@ -222,6 +222,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		{
 			for (const FXGearCCField& Fd : GSv->Fields)
 			{
+				if (GSv->Now() >= Fd.EndTime) { continue; }   // 終わった区画は描かない（配り直しが届く前でも）
 				FLinearColor C = FLinearColor(0.15f, 1.f, 0.35f, 1.f) * 5.f;
 				C.A = 0.45f;   // 薄い帯（手前の機体を隠さない）
 				const FVector Ct = FVector(Fd.Pos) - FVector(0.f, 0.f, 30.f);   // 機体の原点の少し下 = 床の上に立つ帯（高さ 0.5 m）

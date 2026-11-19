@@ -144,6 +144,7 @@ def selftest(reg):
             ("n3_move_reads_input", "XGearCCMovement.cpp", "\nstatic void _T1(APlayerController* PC) { PC->IsInputKeyDown(EKeys::W); }\n"),
             ("n3_move_random", "XGearCCMovement.cpp", "\nstatic float _T2() { return FMath::FRand(); }\n"),
             ("n12_rpc_unregistered", "XGearCCPawn.h", "\n	UFUNCTION(Server, Unreliable) void ServerCheatSetScore(int32 V);\n"),
+            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T7(AXGearCCPawn* P) { P->Move->bStun = false; }\n"),
             ("n10_team_only_leak", "XGearCCPawn.cpp", "\nvoid _T4() { DOREPLIFETIME(AXGearCCPawn, bIsDecoy); }\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T5(AXGearCCPawn* P) { P->HP = 9999.f; }\n"),
             ("n2_gm_reads", "XGearCCGameState.cpp", "\nstatic void _T6(UWorld* W) { auto* G = Cast<AXGearCCGameMode>(W->GetAuthGameMode()); (void)G; }\n"),
@@ -151,8 +152,8 @@ def selftest(reg):
         base_rows, _ = audit(SRC, reg)
         base = {r["key"]: r["n"] for r in base_rows}
         allok = True
-        for key, fname, inject in cases:
-            d = os.path.join(tmp, key)
+        for ci, (key, fname, inject) in enumerate(cases):
+            d = os.path.join(tmp, "%02d_%s" % (ci, key))   # 同じ鍵の例が 2 つ在ってよい（段 4 波 1）
             shutil.copytree(SRC, d, ignore=lambda _d, names: [n for n in names if not n.startswith("XGearCC")])
             with io.open(os.path.join(d, fname), "a", encoding="utf-8") as fh:
                 fh.write(inject)

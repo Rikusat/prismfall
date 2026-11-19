@@ -22,7 +22,7 @@ struct FXGearCCNetInput
 	UPROPERTY() uint8 Bits2 = 0;      // 🔴 段 4: 1 右クリック（Bits の 32 = Q・64 = E・128 = F）
 };
 
-// 🔴 段 4: 入力の包み（上りの通信量 = docs/86 §8 の線 4 KB/s。実測 7.2 KB/s → 差分の形）。自前の NetSerialize = XGearCCPawn.cpp
+// 🔴 段 4: 入力の包み（上りの通信量 = docs/86 §9 の線 4 KB/s。実測 7.2 KB/s → 差分の形）。自前の NetSerialize = XGearCCPawn.cpp
 USTRUCT()
 struct FXGearCCNetInputPack
 {

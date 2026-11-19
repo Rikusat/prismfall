@@ -17,7 +17,6 @@ struct FXGearCCSkillState
 {
 	float EN = 100.f, ENIdleT = 0.f;          // 押し続ける技の資源
 	float Ult = 0.f, UltAcc = 0.f;            // 奥の手のたまり・この回りに足す分
-	bool bPrevQ = false, bPrevE = false, bPrevF = false, bPrevAlt = false;
 	TWeakObjectPtr<class AXGearCCPawn> BeamAlly, BeamFoe;
 	float BeamLosT = 0.f, StunOffT = 0.f, StunHoldT = 0.f, StunActiveT = -1.f;
 	bool bStunArmed = false;                  // スタンビーム: 押してから、離す・EN が切れる・使えなくなるまで

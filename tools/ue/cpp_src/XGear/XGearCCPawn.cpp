@@ -1338,7 +1338,7 @@ void AXGearCCPawn::OnRep_Config()
 	UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 設定が届いた %s ｜ チーム %d・役割 %s・鍵 %s・版 %d"), *GetName(), Team, Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name, *GearKey, int32(ConfigSerial));
 }
 
-// 🔴 段 4: 入力の包みの差分の形（docs/86 §8）。省く欄 = サーバーの刻みが読まない欄だけ
+// 🔴 段 4: 入力の包みの差分の形（docs/86 §9）。省く欄 = サーバーの刻みが読まない欄だけ
 namespace
 {
 	bool CCNeedAim(const FXGearCCNetInput& I) { return (I.Bits & 8) != 0; }   // 照準へ舵
@@ -1546,6 +1546,19 @@ void AXGearCCPawn::TickFireInput()
 	}
 	Move->FireYawDeg = R.Yaw;
 	Move->FirePitchDeg = R.Pitch;
+	if (XGearCCSimStat::NetAutoSkillMode() == 2)
+	{
+		// 試し（段 4・上りの量の重い側）: 照準へ舵 入・射撃を押したまま・照準を振り続ける（狙う向き 3 B + 撃つ向き 4 B が毎刻み変わる）
+		const float Tm = GetWorld()->GetTimeSeconds();
+		const float Sw = FMath::Fmod(Tm * 40.f, 360.f);
+		Move->bSkillQ = false; Move->bSkillE = false; Move->bSkillF = false; Move->bSkillAlt = false;
+		Move->bFire = !bDead;
+		Move->FireYawDeg = Sw;
+		Move->FirePitchDeg = 5.f * FMath::Sin(Tm * 3.f);
+		Move->bAimSteer = true;
+		Move->AimWorldYawDeg = Sw;
+		if (Move->AimSteerFullDeg <= 0.f) { Move->AimSteerFullDeg = 30.f; }
+	}
 }
 
 void AXGearCCPawn::MultiFire_Implementation(FVector_NetQuantize Origin, FVector_NetQuantizeNormal Dir, uint8 Weapon)

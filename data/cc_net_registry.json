@@ -17,7 +17,7 @@
    "dir": "Server",
    "reliable": false,
    "rate": "60 包み /s（新しい分 + 前の包みの新しい分の全部〔最大 6〕・1 包み 16 入力まで）",
-   "checks": "1 包み 16 入力まで（越えたら包みごと退ける = [CC-NET-REJECT]）・番号は増える方だけ（重なりと、当て推量で済ませた番号は捨てる）・値は型で範囲の内（int8・uint16・uint8。舵と前後は刻みが ±1 に切る）・サーバーは 1 刻みに 1 つ使う ｜ 速い側: 列の上限 12（越えた分は古い方から捨てて番号を飛ばす）・追い付き（1 刻みに 2 つ）は 1 刻みの枠に 1 つまで・待った貸し（上限 12）か、遅い時計の許し（1 秒に 1 つ・上限 2）が在るときだけ ｜ 遅い側: 列が空でも待てるのは続けて 6 刻み・合計は貸し 12 刻み（0.1 秒）まで = 越えたら前の入力で踏んで番号も進める（30 刻みまで → 入力なし）・始まりの溜め（4 つ）は 1 秒で打ち切り・番号の抜けは前の入力で埋める（30 刻みまで → 残りは飛ばす） ｜ まだ無い確かめ: 1 秒あたりの包みの数（列の上限が代わり） ｜ 射撃のビットと撃つ向き（ヨー uint16・ピッチ int16 = ±90° に切る）は入力に乗る。撃つ間隔はサーバーの時計（表の間隔）= 連打しても増えない ｜ スキルのビット（Q・E・F・右クリック）は入力に乗る。発動の可否（EN・奥の手・封印・麻痺・撃破・動けない・射程・見通し）は全部サーバー（XGearCCSkills.cpp） ｜ 包みは差分の形（FXGearCCNetInputPack: 数 5 ビット = 17 以上は退ける・「前と同じ」1 ビット・省くのはサーバーの刻みが読まない欄だけ）"
+   "checks": "1 包み 16 入力まで（越えたら包みごと退ける = [CC-NET-REJECT]）・番号は増える方だけ（重なりと、当て推量で済ませた番号は捨てる）・値は型で範囲の内（int8・uint16・uint8。舵と前後は刻みが ±1 に切る）・サーバーは 1 刻みに 1 つ使う ｜ 速い側: 列の上限 12（越えた分は古い方から捨てて番号を飛ばす）・追い付き（1 刻みに 2 つ）は 1 刻みの枠に 1 つまで・待った貸し（上限 12）か、遅い時計の許し（1 秒に 1 つ・上限 2）が在るときだけ ｜ 遅い側: 列が空でも待てるのは続けて 6 刻み・合計は貸し 12 刻み（0.1 秒）まで = 越えたら前の入力で踏んで番号も進める（30 刻みまで → 入力なし）・始まりの溜め（4 つ）は 1 秒で打ち切り・番号の抜けは前の入力で埋める（30 刻みまで → 残りは飛ばす） ｜ まだ無い確かめ: 1 秒あたりの包みの数（列の上限が代わり） ｜ 射撃のビットと撃つ向き（ヨー uint16・ピッチ int16 = ±90° に切る）は入力に乗る。撃つ間隔はサーバーの時計（表の間隔）= 連打しても増えない ｜ スキルのビット（Q・E・F・右クリック）は入力に乗る。発動の可否（EN・奥の手・封印・麻痺・撃破・動けない・射程・見通し）は全部サーバー（XGearCCSkills.cpp） ｜ 包みは差分の形（FXGearCCNetInputPack: 数 5 ビット = 17 以上は退ける・「前と同じ」1 ビット・省くのは「照準へ舵が切の狙う向き」と「射撃もスキルも無い入力の撃つ向き」= サーバーの刻みが読まない欄だけ。スキルの向きは刻みの中で留めた欄 SkAimYawDeg・SkAimPitchDeg を規則が読む）"
   },
   {
    "name": "MultiFire",
@@ -305,9 +305,11 @@
  "team_only": [
   "BoostIdle",
   "BoostMeter",
+  "Charges",
   "Cooldown",
   "CoreInside",
   "Decoy",
+  "Energy",
   "LandPlan",
   "LandingPlan",
   "NetOwn",
@@ -315,7 +317,11 @@
   "Revealed",
   "ScanSeen",
   "SkillCd",
-  "UltCharge"
+  "SkillState",
+  "UltCharge",
+  "^EN$",
+  "^Ready[QEF]$",
+  "^Ult$"
  ],
  "server_only_writes": [
   {
@@ -398,7 +404,7 @@
   },
   {
    "name": "麻痺・速さの倍率（運動の状態）",
-   "pattern": "(->|\\.)(bStun|bNoBoost|SpeedK)\\s*=[^=]",
+   "pattern": "(->|\\.)(bStun|bNoBoost|SpeedK)\\s*(=[^=]|\\|=|&=|\\*=)",
    "allow_files": [
     "XGearCCGameMode\\.(cpp|h)",
     "XGearCCRules\\.cpp",
@@ -409,12 +415,48 @@
   },
   {
    "name": "状態の旗・帯の相手（機体の複製）",
-   "pattern": "(->|\\.)(StatusBits|BeamAlly|BeamFoe)\\s*=[^=]",
+   "pattern": "(->|\\.)(StatusBits|BeamAlly|BeamFoe)\\s*(=[^=]|\\|=|&=)",
    "allow_files": [
     "XGearCCGameMode\\.(cpp|h)",
     "XGearCCRules\\.cpp",
     "XGearCCCombat\\.cpp",
     "XGearCCSkills\\.cpp"
+   ]
+  },
+  {
+   "name": "スキルのサーバーの側の状態（Sk）",
+   "pattern": "(->|\\.)Sk\\.\\w+\\s*(=[^=]|\\+=|-=|\\*=)",
+   "allow_files": [
+    "XGearCCGameMode\\.(cpp|h)",
+    "XGearCCRules\\.cpp",
+    "XGearCCCombat\\.cpp",
+    "XGearCCSkills\\.cpp"
+   ]
+  },
+  {
+   "name": "持ち主の計器（NetSkill）",
+   "pattern": "(->|\\.)NetSkill\\.\\w+\\s*(=[^=]|\\+=|-=)",
+   "allow_files": [
+    "XGearCCRules\\.cpp",
+    "XGearCCSkills\\.cpp"
+   ]
+  },
+  {
+   "name": "区画（GameState の Fields）",
+   "pattern": "(->|\\.)Fields\\.(Add|Emplace|Insert|RemoveAt|RemoveAtSwap|Reset|Empty|SetNum)\\w*\\s*\\(",
+   "allow_files": [
+    "XGearCCGameMode\\.(cpp|h)",
+    "XGearCCRules\\.cpp",
+    "XGearCCSkills\\.cpp"
+   ]
+  },
+  {
+   "name": "押した瞬間の留め（SkillEdge）",
+   "pattern": "(->|\\.)SkillEdge\\s*(=[^=]|\\|=|&=)",
+   "allow_files": [
+    "XGearCCSkills\\.cpp",
+    "XGearCCMovement\\.cpp",
+    "XGearCCRules\\.cpp"
    ]
   }
  ],
