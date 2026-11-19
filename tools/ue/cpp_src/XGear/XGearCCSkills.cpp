@@ -384,6 +384,53 @@ void UXGearCCRules::TickSkills(float Dt)
 			break;
 		}
 	}
+	// ---- 試し（台本 7 = 形 A の T4a）: 人の機体の進む先 30 m に、16 秒ごとに 敵の結晶の壁（周期の 2 秒・4 秒で崩れる）と 敵のアンカーフィールド（周期の 10 秒）を出す ----
+	if (RuleTestMode() == 7 && InPlay())
+	{
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+		{
+			if (!It->IsPlayerControlled() || It->bDead || !It->Move) { continue; }
+			const float Ct = FMath::Fmod(GS->Elapsed(), 16.f);
+			const int32 Ph = (Ct >= 2.f && Ct < 3.f) ? 1 : ((Ct >= 10.f && Ct < 11.f) ? 2 : 0);
+			if (Ph != SkillTestPh)
+			{
+				SkillTestPh = Ph;
+				FVector Dir = It->Move->Velocity.GetSafeNormal2D();
+				if (Dir.IsNearlyZero()) { Dir = It->GetActorForwardVector().GetSafeNormal2D(); }
+				const FVector C0 = It->GetActorLocation() + Dir * 3000.f;
+				FCollisionObjectQueryParams Obj;
+				Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+				FHitResult H;
+				const bool bFloor = W->LineTraceSingleByObjectType(H, C0 + FVector(0.f, 0.f, 600.f), C0 - FVector(0.f, 0.f, 1500.f), Obj, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCSkillTest7), false));
+				if (Ph == 1 && bFloor)
+				{
+					FActorSpawnParameters SP;
+					SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+					if (AXGearCCWall* Wl = W->SpawnActor<AXGearCCWall>(AXGearCCWall::StaticClass(), H.ImpactPoint, FRotator(0.f, Dir.Rotation().Yaw, 0.f), SP))
+					{
+						const float Solid = Now() + Skill::WallWindupSec + Skill::WallGrowSec;
+						Wl->ServerInit(1 - It->Team, Solid, Solid + 4.f, 31);
+						UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 7: %s の進む先 30 m に敵の結晶の壁（固まる t=%.2f・崩れる t=%.2f）"), MatchT(), *It->GetName(), MatchT() + 1.f, MatchT() + 5.f);
+					}
+				}
+				else if (Ph == 2 && bFloor)
+				{
+					FXGearCCField Fd;
+					Fd.Pos = H.ImpactPoint + FVector(0.f, 0.f, 80.f);
+					Fd.R = Skill::AnchorRM;
+					Fd.EndTime = Now() + Skill::AnchorSec;
+					Fd.Kind = 2;
+					Fd.Team = int8(1 - It->Team);
+					GS->Fields.Add(Fd);
+					FieldOwners.Add(nullptr);
+					FieldHP.Add(0.f);
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 7: %s の進む先 30 m に敵のアンカーフィールド（r %.0f m・%.0f 秒）"), MatchT(), *It->GetName(), Fd.R, Skill::AnchorSec);
+				}
+				else if (Ph != 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 7: 進む先 30 m に床が無い（この周期は出さない）"), MatchT()); }
+			}
+			break;
+		}
+	}
 	// ---- 2. 機体ごとのスキル ----
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
