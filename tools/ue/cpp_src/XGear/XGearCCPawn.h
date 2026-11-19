@@ -42,6 +42,12 @@ public:
 	UFUNCTION() void OnRep_Config();
 	UFUNCTION(Server, Unreliable) void ServerMove(const TArray<FXGearCCNetInput>& Ins);   // 確かめ = data/cc_net_registry.json
 	bool bSpawnPlaced = false;        // 規則の側が出撃点へ置いた（入ってきた持ち主の機体を 1 回だけ置く）
+	// ---- 🔴 段 3: HP と撃破。書くのはサーバーの規則（UXGearCCRules）だけ・クライアントは読むだけ ----
+	UPROPERTY(Replicated) float HP = 0.f;
+	UPROPERTY(Replicated) float MaxHP = 0.f;     // 0 = 規則が動いていない（確認部屋）
+	UPROPERTY(ReplicatedUsing = OnRep_Dead) bool bDead = false;
+	UFUNCTION() void OnRep_Dead();
+	void SetDead(bool bIn);           // 姿を隠して当たりを切る / 戻す
 	bool bNetReady = false;           // クライアントの自機: 設定と盤面の見えと最初の姿が届いた = 予測を始めた
 	void TickNet(float Dt);
 	struct FCCSnap { double RecvT = 0.0; FVector Pos = FVector::ZeroVector; float Yaw = 0.f; FVector Vel = FVector::ZeroVector; };

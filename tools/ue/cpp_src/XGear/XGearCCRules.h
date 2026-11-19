@@ -1,0 +1,60 @@
+// XGearCCRules — CORE CONQUEST の規則（完成フェーズ 段 3・docs/89 §1・§2）。🔴 サーバーだけで動く（規則の側 = AXGearCCGameMode が持って回す）。
+//   書く先 = AXGearCCGameState（全員に配る試合の状態）・機体の HP / 撃破（複製の欄）・運動の「動けない」（刻みの中の状態）。
+//   クライアントの HUD と見えは、配られた欄だけを読む（このクラスは読まない = クライアントには無い）。
+//   数は全部 CFG（xgear.CCMatch* ほか）= Ric が遊んでから直す。既定 xgear.CCMatch 0 = 規則なし（確認部屋・ゲートは今までどおり）。
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UObject/Object.h"
+#include "XGearCCRules.generated.h"
+
+class AXGearCCPawn;
+class AXGearCCGameState;
+
+UCLASS()
+class XGEAR5_API UXGearCCRules : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	static bool MatchWanted();                  // xgear.CCMatch
+	void Begin();                               // 試合を始める（出撃の秒読みから）
+	void Tick(float Dt);                        // 規則の側の Tick から毎フレーム
+	bool IsOn() const { return bOn; }
+	bool InPlay() const;                        // 得点とダメージが動く相（Playing・Endgame・Overtime）
+	// ダメージ（サーバーだけ）: 味方への誤射なし・自分の物で自分は傷つかない（docs/89 §13.2）。戻り = 実際に減らした量
+	float ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From, const TCHAR* Kind);
+	float MatchT() const;                       // 試合の頭からの秒（出撃の秒読みの間は負）
+
+private:
+	UPROPERTY() TObjectPtr<AXGearCCGameState> GS;
+	bool bOn = false;
+	float PreEndTime = 0.f;
+	struct FHome { TWeakObjectPtr<AXGearCCPawn> P; FVector2D XY = FVector2D::ZeroVector; float Yaw = 0.f; float RespawnAt = -1.f; };
+	TArray<FHome> Homes;
+	// コア
+	float CoreNeut = 0.f, CoreCap = 0.f, CoreEmptyT = 0.f;
+	bool bCoreNeedNeut = false;
+	int32 CoreLastOwner = -1;
+	// サブ拠点（配置ファイルの sub の順・2 つまで）
+	TArray<FVector2D> SubXY;
+	float SubNeut[2] = { 0.f, 0.f }, SubCap[2] = { 0.f, 0.f }, SubEmptyT[2] = { 0.f, 0.f };
+	bool bSubNeedNeut[2] = { false, false };
+	// 延長
+	float OvertimeStart = -1.f, LoserOutT = 0.f;
+	float LogT = 0.f;
+	int32 TestStep = 0;
+
+	void SetFrozenAll(bool bFrozen);
+	void StartPlaying();
+	void EnterEndgame();
+	void EndMatch(const TCHAR* Why);
+	void Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* Kind);
+	void TickRespawn();
+	void TickCore(float Dt);
+	void TickSubs(float Dt);
+	void TickClock(float Dt);
+	void TickTest();
+	bool InCore(const AXGearCCPawn* P) const;
+	float Now() const;
+};

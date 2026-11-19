@@ -450,6 +450,11 @@ void AXGearCCBoardView::TickViewLook(float Dt)
 
 FLinearColor AXGearCCBoardView::CoreColor() const
 {
+	// 🔴 段 3: 試合が動いている（出撃の秒読みの後）= 配られた持ち主（GameState）から。確認部屋 = 下の下見の cvar のまま
+	if (const AXGearCCGameState* GS = AXGearCCGameState::Get(GetWorld()))
+	{
+		if (GS->MatchStartTime >= 0.f) { return (GS->CoreOwner < 0) ? FLinearColor(1.f, 1.f, 1.f) : TeamColor(GS->CoreOwner); }
+	}
 	// C-2: 下見の cvar だけ。C-3 で CoreState から決める
 	return (GXGearCCCoreOwner == 0 || GXGearCCCoreOwner == 1) ? TeamColor(GXGearCCCoreOwner) : Neutral;
 }

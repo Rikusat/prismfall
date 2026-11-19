@@ -45,6 +45,8 @@ namespace XGearCC
 	//    🔴 C-4H 段 9 の値: JAMMER **0.748**（アーム 4.56 → 3.41 m・面積がアサルトと同じ = 掃引の内挿）。戻す = 1.00
 	//    🔴 C-4H 段 9（Ric 2026-11-19 AE の判定「オペレーターもそろえる・部屋で比べた 0.787 の向き」）: OPERATOR **0.787**（アーム 4.80 → 3.78 m・同じ掃引の内挿）。戻す = 1.00
 	inline const float RoleCamK[] = { 1.00f, 1.00f, 1.00f, 0.787f, 0.748f };   // ASSAULT / DEFENDER / SUPPORT / OPERATOR / JAMMER
+	// 🔴 完成フェーズ 段 3（docs/89 §2・§13.2）: ロールの HP。A / D / S / O / J
+	inline const float RoleHP[] = { 800.f, 1600.f, 1100.f, 1400.f, 1150.f };
 
 	// ---- 操作則 = 舵（REPORT_C1 §3.6 案 A・Ric 裁定 3）----
 	//   止まっていると曲がれない（v < RudderVRef で比例して落ちる）。最高速の旋回半径 = v / ω = 11.6m（全ロール同じ）。

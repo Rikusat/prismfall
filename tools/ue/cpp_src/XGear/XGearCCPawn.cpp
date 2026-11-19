@@ -1259,6 +1259,9 @@ void AXGearCCPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AXGearCCPawn, GearKey);
 	DOREPLIFETIME(AXGearCCPawn, ConfigSerial);
 	DOREPLIFETIME(AXGearCCPawn, NetPose);
+	DOREPLIFETIME(AXGearCCPawn, HP);
+	DOREPLIFETIME(AXGearCCPawn, MaxHP);
+	DOREPLIFETIME(AXGearCCPawn, bDead);
 	DOREPLIFETIME_CONDITION(AXGearCCPawn, NetOwn, COND_OwnerOnly);   // 🔴 持ち主だけ（N-10）
 }
 
@@ -1289,6 +1292,18 @@ namespace
 		In.AimSteerFullDeg = float(N.AimFull) * 0.5f;
 		return In;
 	}
+}
+
+void AXGearCCPawn::SetDead(bool bIn)
+{
+	bDead = bIn;
+	OnRep_Dead();
+}
+
+void AXGearCCPawn::OnRep_Dead()
+{
+	SetActorHiddenInGame(bDead);       // 胴体・灯・光の尾ごと隠す
+	SetActorEnableCollision(!bDead);   // 倒れた機体は当たらない（弾も通る）
 }
 
 void AXGearCCPawn::OnRep_Config()
@@ -1475,7 +1490,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.BoostIdleT = Move->BoostIdleT;
 		NetState.FallVz = Move->FallVzPublic();
 		NetState.DropT = Move->DropT;
-		NetState.Flags = (Move->bBoosting ? 1 : 0) | (Move->bBoostLock ? 2 : 0) | (Move->bDropping ? 4 : 0) | (Move->bFallSupported ? 8 : 0) | (Move->bFallTipping ? 16 : 0) | (Move->bWedgeSlide ? 32 : 0);
+		NetState.Flags = (Move->bBoosting ? 1 : 0) | (Move->bBoostLock ? 2 : 0) | (Move->bDropping ? 4 : 0) | (Move->bFallSupported ? 8 : 0) | (Move->bFallTipping ? 16 : 0) | (Move->bWedgeSlide ? 32 : 0) | (Move->bFrozen ? 64 : 0);
 		NetState.Serial = Move->PlaceSerial;
 		// 配る形へ写す: 全員 = 姿と見えの旗だけ / 持ち主だけ = 番号と照合の欄。🔴 1/30 秒ごと（エンジンの上限に任せると乱数が足されて 20〜24 /s になった = 監査 D-1）
 		NetPoseWait += Dt;

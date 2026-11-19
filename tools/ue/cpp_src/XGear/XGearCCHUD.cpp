@@ -1,4 +1,5 @@
 #include "XGearCCHUD.h"
+#include "XGearCCGameState.h"   // 🔴 段 3: 試合の状態（配られた物）
 #include "XGearGTProbe.h"
 #include "XGearCCBoard.h"          // 🔴 完成フェーズ 段 1 ④-1: 盤面の表（param board_label）
 #include "XGearCCCfg.h"            // 🔴 完成フェーズ 段 1 ④-1: 挙動の組・エイム・色の設定
@@ -42,6 +43,35 @@ void AXGearCCHUD::DrawHUD()
 	}
 	UFont* F = GEngine->GetSmallFont();
 	const float H = Canvas->ClipY, W = Canvas->ClipX;
+	// 🔴 段 3: 試合の最小の表示（上の中央）= 配られた試合の状態（GameState）と自機の HP だけを読む。形は段 6 で作り直す
+	if (const AXGearCCGameState* GSm = AXGearCCGameState::Get(GetWorld()))
+	{
+		if (Me->MaxHP > 0.f)
+		{
+			const float ScM = FMath::Max(1.f, H / 720.f) * 1.4f;
+			auto Mid = [&](float YK, const FString& S, const FLinearColor& C)
+			{
+				double TW = 0.0, TH = 0.0;
+				Canvas->StrLen(F, S, TW, TH);
+				FCanvasTextItem T(FVector2D(W * 0.5f - float(TW) * ScM * 0.5f, H * YK), FText::FromString(S), F, C);
+				T.Scale = FVector2D(ScM, ScM);
+				T.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.9f));
+				Canvas->DrawItem(T);
+			};
+			const int32 Mine = Me->Team, Theirs = 1 - Me->Team;
+			const float Rem = (GSm->MatchStartTime >= 0.f) ? GSm->Remaining() : GSm->MatchLengthSec;
+			const TCHAR* Ph = GSm->Phase == EXGearCCPhase::PreMatch ? TEXT("出撃の準備") : (GSm->Phase == EXGearCCPhase::Endgame ? TEXT("終盤") : (GSm->Phase == EXGearCCPhase::Overtime ? TEXT("延長") :
+			                  (GSm->Phase == EXGearCCPhase::Ended ? (GSm->Winner == Mine ? TEXT("勝ち") : (GSm->Winner == Theirs ? TEXT("負け") : TEXT("引き分け"))) : TEXT(""))));
+			Mid(0.02f, FString::Printf(TEXT("味方 %d   %d:%02d   %d 相手   %s"), FMath::FloorToInt(GSm->Score(Mine)), FMath::FloorToInt(Rem) / 60, FMath::FloorToInt(Rem) % 60,
+			                           FMath::FloorToInt(GSm->Score(Theirs)), Ph), FLinearColor::White);
+			const FString CoreS = GSm->bCoreContested ? FString(TEXT("コア: 争奪")) :
+				(GSm->CoreCapTeam >= 0 ? FString::Printf(TEXT("コア: %s が制圧中 %d%%"), GSm->CoreCapTeam == Mine ? TEXT("味方") : TEXT("相手"), FMath::RoundToInt(GSm->CoreProgress * 100.f)) :
+				 (GSm->CoreOwner < 0 ? FString(TEXT("コア: 中立")) : FString::Printf(TEXT("コア: %s が保持"), GSm->CoreOwner == Mine ? TEXT("味方") : TEXT("相手"))));
+			Mid(0.055f, CoreS, GSm->bCoreContested ? FLinearColor(1.f, 0.85f, 0.3f) : FLinearColor(0.85f, 0.9f, 1.f));
+			Mid(0.92f, Me->bDead ? FString(TEXT("撃破された — 復帰を待っている")) : FString::Printf(TEXT("HP %d / %d"), FMath::CeilToInt(Me->HP), FMath::RoundToInt(Me->MaxHP)),
+			    Me->bDead ? FLinearColor(1.f, 0.4f, 0.35f) : FLinearColor::White);
+		}
+	}
 	const float Sc = FMath::Max(1.f, H / 720.f);            // 文字の大きさは画面の高さに比例
 	const float X = W * 0.015f;
 	float Y = H * 0.02f;

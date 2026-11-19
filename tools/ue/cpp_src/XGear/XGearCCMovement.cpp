@@ -626,6 +626,7 @@ namespace
 		B.bFallSupported = (S.Flags & 8) != 0;
 		B.bFallTipping = (S.Flags & 16) != 0;
 		B.bWedgeSlide = (S.Flags & 32) != 0;
+		B.bFrozen = (S.Flags & 64) != 0;
 	}
 }
 
@@ -822,6 +823,7 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 
 void UXGearCCMovement::StepOnce(float Dt)
 {
+	if (bFrozen) { Throttle = 0.f; Steer = 0.f; bBrake = true; bBoost = false; bAimSteer = false; }   // 🔴 段 3: 動けない = 入力を捨ててブレーキ（サーバーも予測も同じ）
 	const FRotator Rot = UpdatedComponent->GetComponentRotation();
 	const FVector Fwd = FRotator(0.f, Rot.Yaw, 0.f).Vector();
 	const FVector Right(-Fwd.Y, Fwd.X, 0.f);

@@ -1,0 +1,406 @@
+#include "XGearCCRules.h"
+#include "XGearCCBoard.h"
+#include "XGearCCGameState.h"
+#include "XGearCCMovement.h"
+#include "XGearCCPawn.h"
+#include "XGearCCTuning.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
+
+using namespace XGearCC;
+
+// ════ CFG（数は全部ここ。Ric が遊んでから直す = docs/89 §1・§2）════
+static int32 GXGearCCMatch = 0;
+static FAutoConsoleVariableRef CVarXGearCCMatch(TEXT("xgear.CCMatch"), GXGearCCMatch,
+	TEXT("CC 試合の規則（完成フェーズ 段 3）: 1 = 規則を動かす（時計・HP・復帰・制圧・得点・勝敗）/ 0 = 規則なし（確認部屋・ゲート = 既定）"));
+static float GXGearCCMatchSec = 480.f;
+static FAutoConsoleVariableRef CVarXGearCCMatchSec(TEXT("xgear.CCMatchSec"), GXGearCCMatchSec, TEXT("CC 試合の長さ 秒（既定 480 = 8:00）"));
+static float GXGearCCTargetScore = 600.f;
+static FAutoConsoleVariableRef CVarXGearCCTargetScore(TEXT("xgear.CCTargetScore"), GXGearCCTargetScore, TEXT("CC 勝利の点（既定 600）"));
+static float GXGearCCEndgameSec = 300.f;
+static FAutoConsoleVariableRef CVarXGearCCEndgameSec(TEXT("xgear.CCEndgameSec"), GXGearCCEndgameSec, TEXT("CC 終盤の始まり 秒（既定 300 = 5:00）"));
+static float GXGearCCPreSec = 5.f;
+static FAutoConsoleVariableRef CVarXGearCCPreSec(TEXT("xgear.CCPreSec"), GXGearCCPreSec, TEXT("CC 出撃の秒読み 秒（既定 5）"));
+static float GXGearCCRespawnSec = 8.f;
+static FAutoConsoleVariableRef CVarXGearCCRespawnSec(TEXT("xgear.CCRespawnSec"), GXGearCCRespawnSec, TEXT("CC 復帰までの秒（既定 8）"));
+static float GXGearCCRespawnEndSec = 10.f;
+static FAutoConsoleVariableRef CVarXGearCCRespawnEndSec(TEXT("xgear.CCRespawnEndSec"), GXGearCCRespawnEndSec, TEXT("CC 終盤の復帰までの秒（既定 10）"));
+static float GXGearCCCoreNeutSec = 4.f;
+static FAutoConsoleVariableRef CVarXGearCCCoreNeutSec(TEXT("xgear.CCCoreNeutSec"), GXGearCCCoreNeutSec, TEXT("CC コアの中立化 秒（1 機・既定 4）"));
+static float GXGearCCCoreCapSec = 6.f;
+static FAutoConsoleVariableRef CVarXGearCCCoreCapSec(TEXT("xgear.CCCoreCapSec"), GXGearCCCoreCapSec, TEXT("CC コアの制圧 秒（1 機・既定 6）"));
+static float GXGearCCCoreH = 2.5f;
+static FAutoConsoleVariableRef CVarXGearCCCoreH(TEXT("xgear.CCCoreH"), GXGearCCCoreH, TEXT("CC コアの内部に数える高さ m（内部の床から・既定 2.5）"));
+static float GXGearCCSubNeutSec = 3.f;
+static FAutoConsoleVariableRef CVarXGearCCSubNeutSec(TEXT("xgear.CCSubNeutSec"), GXGearCCSubNeutSec, TEXT("CC サブ拠点の中立化 秒（既定 3）"));
+static float GXGearCCSubCapSec = 5.f;
+static FAutoConsoleVariableRef CVarXGearCCSubCapSec(TEXT("xgear.CCSubCapSec"), GXGearCCSubCapSec, TEXT("CC サブ拠点の制圧 秒（既定 5）"));
+static float GXGearCCSubR = 18.f;
+static FAutoConsoleVariableRef CVarXGearCCSubR(TEXT("xgear.CCSubR"), GXGearCCSubR, TEXT("CC サブ拠点の区画の半径 m（既定 18）"));
+static float GXGearCCCapDecaySec = 5.f;
+static FAutoConsoleVariableRef CVarXGearCCCapDecaySec(TEXT("xgear.CCCapDecaySec"), GXGearCCCapDecaySec, TEXT("CC 誰も居なくなってから、途中の制圧が 0 に戻るまでの秒（既定 5）"));
+static float GXGearCCOvertimeSec = 60.f;
+static FAutoConsoleVariableRef CVarXGearCCOvertimeSec(TEXT("xgear.CCOvertimeSec"), GXGearCCOvertimeSec, TEXT("CC 延長の上限 秒（既定 60）"));
+static float GXGearCCOvertimeGap = 60.f;
+static FAutoConsoleVariableRef CVarXGearCCOvertimeGap(TEXT("xgear.CCOvertimeGap"), GXGearCCOvertimeGap, TEXT("CC 延長に入る点差の上限（既定 60）"));
+static int32 GXGearCCRuleTest = 0;
+static FAutoConsoleVariableRef CVarXGearCCRuleTest(TEXT("xgear.CCRuleTest"), GXGearCCRuleTest,
+	TEXT("CC 規則の台本（無人・サーバー）: 1 = 機体をコアとサブ拠点へ置いたり倒したりして、制圧・争奪・得点・復帰の時刻を [CC-RULE] に出す（道具 tools/net/xgear_rule_check.py が設計の数と比べる）"));
+
+bool UXGearCCRules::MatchWanted() { return GXGearCCMatch != 0; }
+
+float UXGearCCRules::Now() const
+{
+	return GS ? GS->Now() : 0.f;
+}
+
+float UXGearCCRules::MatchT() const
+{
+	if (!GS) { return 0.f; }
+	return (GS->MatchStartTime >= 0.f) ? GS->Elapsed() : (Now() - PreEndTime);
+}
+
+bool UXGearCCRules::InPlay() const
+{
+	return bOn && GS && (GS->Phase == EXGearCCPhase::Playing || GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime);
+}
+
+void UXGearCCRules::SetFrozenAll(bool bFrozen)
+{
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+	{
+		if (It->Move) { It->Move->bFrozen = bFrozen || It->bDead; }
+	}
+}
+
+void UXGearCCRules::Begin()
+{
+	UWorld* W = GetWorld();
+	GS = AXGearCCGameState::Get(W);
+	if (!W || !GS) { return; }
+	bOn = true;
+	Homes.Reset();
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		FHome H;
+		H.P = P;
+		H.XY = P->MapXY();
+		H.Yaw = P->MapYawDeg();
+		Homes.Add(H);
+		P->MaxHP = RoleHP[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)];
+		P->HP = P->MaxHP;
+		P->SetDead(false);
+	}
+	SubXY.Reset();
+	if (UXGearCCBoard* B = UXGearCCBoard::Get(W))
+	{
+		for (const FXGearCCSite& S : B->Sites) { if (S.Kind == TEXT("sub") && SubXY.Num() < 2) { SubXY.Add(S.P); } }
+	}
+	GS->Phase = EXGearCCPhase::PreMatch;
+	GS->MatchStartTime = -1.f;
+	GS->MatchLengthSec = GXGearCCMatchSec;
+	GS->EndgameAtSec = GXGearCCEndgameSec;
+	GS->EndedTime = -1.f;
+	GS->ScoreA = 0.f;
+	GS->ScoreB = 0.f;
+	GS->TargetScore = GXGearCCTargetScore;
+	GS->CoreOwner = -1;
+	GS->CoreCapTeam = -1;
+	GS->CoreProgress = 0.f;
+	GS->bCoreContested = false;
+	GS->SubOwner0 = -1; GS->SubOwner1 = -1;
+	GS->SubCapTeam0 = -1; GS->SubCapTeam1 = -1;
+	GS->SubProgress0 = 0.f; GS->SubProgress1 = 0.f;
+	GS->Winner = -1;
+	PreEndTime = Now() + GXGearCCPreSec;
+	SetFrozenAll(true);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] 試合を始める ｜ 機体 %d（チーム A %d・B %d）・サブ拠点 %d ｜ 長さ %.0f 秒・勝利 %.0f P・終盤 %.0f 秒・出撃の秒読み %.0f 秒 ｜ xgear.CCRuleTest %d"),
+	       Homes.Num(), Homes.FilterByPredicate([](const FHome& H) { return H.P.IsValid() && H.P->Team == 0; }).Num(),
+	       Homes.FilterByPredicate([](const FHome& H) { return H.P.IsValid() && H.P->Team == 1; }).Num(), SubXY.Num(),
+	       GXGearCCMatchSec, GXGearCCTargetScore, GXGearCCEndgameSec, GXGearCCPreSec, GXGearCCRuleTest);
+}
+
+void UXGearCCRules::StartPlaying()
+{
+	GS->Phase = EXGearCCPhase::Playing;
+	GS->MatchStartTime = Now();
+	SetFrozenAll(false);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=0.00 相 = 試合（出撃）"));
+}
+
+void UXGearCCRules::EnterEndgame()
+{
+	GS->Phase = EXGearCCPhase::Endgame;
+	// 🔴 可動橋を倒し始める。今は開発の口（サーバーの cvar）= クライアントには届かない（段 2 の A-6 = 指令 + 始まった時刻を GameState で配る、がまだ）
+	if (IConsoleVariable* CvBr = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCBridge"))) { CvBr->SetWithCurrentPriority(2); }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 相 = 終盤（橋が倒れ始める・復帰 %.0f 秒）"), MatchT(), GXGearCCRespawnEndSec);
+}
+
+void UXGearCCRules::EndMatch(const TCHAR* Why)
+{
+	GS->Phase = EXGearCCPhase::Ended;
+	GS->EndedTime = Now();
+	int32 Win = (GS->ScoreA > GS->ScoreB) ? 0 : ((GS->ScoreB > GS->ScoreA) ? 1 : -1);
+	if (Win < 0) { Win = (CoreLastOwner >= 0) ? CoreLastOwner : 2; }   // 同点 = コアを最後に持っていた側 → それも無ければ引き分け
+	GS->Winner = int8(Win);
+	SetFrozenAll(true);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 相 = 終了（%s）｜ 得点 A %.1f・B %.1f ｜ 勝ち = %s"), MatchT(), Why, GS->ScoreA, GS->ScoreB,
+	       Win == 0 ? TEXT("A") : (Win == 1 ? TEXT("B") : TEXT("引き分け")));
+}
+
+float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From, const TCHAR* Kind)
+{
+	if (!InPlay() || !Target || Target->bDead || Amount <= 0.f) { return 0.f; }
+	if (From && (From == Target || From->Team == Target->Team)) { return 0.f; }   // 味方への誤射なし・自分の物で自分は傷つかない
+	const float Dealt = FMath::Min(Amount, Target->HP);
+	Target->HP -= Dealt;
+	if (Target->HP <= 0.f) { Kill(Target, From, Kind); }
+	return Dealt;
+}
+
+void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* Kind)
+{
+	Target->HP = 0.f;
+	Target->SetDead(true);
+	if (Target->Move) { Target->Move->bFrozen = true; Target->Move->StopNow(); }
+	const float Wait = (GS->Phase == EXGearCCPhase::Playing) ? GXGearCCRespawnSec : GXGearCCRespawnEndSec;
+	for (FHome& H : Homes) { if (H.P.Get() == Target) { H.RespawnAt = Now() + Wait; } }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破 %s（チーム %s）← %s（%s）｜ 復帰まで %.0f 秒"), MatchT(), *Target->GetName(), Target->Team == 0 ? TEXT("A") : TEXT("B"),
+	       From ? *From->GetName() : TEXT("—"), Kind ? Kind : TEXT("?"), Wait);
+}
+
+void UXGearCCRules::TickRespawn()
+{
+	for (FHome& H : Homes)
+	{
+		AXGearCCPawn* P = H.P.Get();
+		if (!P || H.RespawnAt < 0.f || Now() < H.RespawnAt) { continue; }
+		H.RespawnAt = -1.f;
+		P->PlaceAt(H.XY, H.Yaw);
+		P->HP = P->MaxHP;
+		P->SetDead(false);
+		if (P->Move) { P->Move->bFrozen = false; }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 復帰 %s（チーム %s）→ 出撃点 (%.1f, %.1f)"), MatchT(), *P->GetName(), P->Team == 0 ? TEXT("A") : TEXT("B"), H.XY.X, H.XY.Y);
+	}
+}
+
+bool UXGearCCRules::InCore(const AXGearCCPawn* P) const
+{
+	const UXGearCCBoard* B = UXGearCCBoard::Get(GetWorld());
+	if (!B || !P || P->bDead) { return false; }
+	if (P->MapXY().Size() > B->ZoneRM) { return false; }
+	float ZF = 0.f;
+	if (!P->InteriorFloorZM(ZF)) { ZF = 0.f; }   // くり抜いた内部の無い盤面（盤面 A）= 床 0
+	const float Z = float(P->GetActorLocation().Z) / 100.f;
+	return Z >= ZF - 1.f && Z <= ZF + GXGearCCCoreH + 1.5f;   // 機体の箱の中心は床 + 約 1 m（浮き + 半高）
+}
+
+void UXGearCCRules::TickCore(float Dt)
+{
+	int32 N[2] = { 0, 0 };
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (InCore(*It)) { ++N[FMath::Clamp(It->Team, 0, 1)]; } }
+	GS->CoreInsideCountA = uint8(N[0]);
+	GS->CoreInsideCountB = uint8(N[1]);
+	const bool bContest = (N[0] > 0 && N[1] > 0);
+	if (bContest != GS->bCoreContested)
+	{
+		GS->bCoreContested = bContest;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f コア: %s（内部 A %d・B %d）"), MatchT(), bContest ? TEXT("争奪") : TEXT("争奪が解けた"), N[0], N[1]);
+	}
+	int32 Owner = GS->CoreOwner;
+	if (bContest) { CoreEmptyT = 0.f; }
+	else if (N[0] == 0 && N[1] == 0)
+	{
+		CoreEmptyT += Dt;
+		if (CoreEmptyT >= GXGearCCCapDecaySec && (CoreNeut > 0.f || CoreCap > 0.f))
+		{
+			CoreNeut = 0.f; CoreCap = 0.f;
+			GS->CoreCapTeam = -1;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f コア: 途中の制圧が 0 に戻った（%.0f 秒 誰も居ない）"), MatchT(), GXGearCCCapDecaySec);
+		}
+	}
+	else
+	{
+		CoreEmptyT = 0.f;
+		const int32 T = (N[0] > 0) ? 0 : 1;
+		if (T == Owner)
+		{
+			if (CoreNeut > 0.f || CoreCap > 0.f) { CoreNeut = 0.f; CoreCap = 0.f; GS->CoreCapTeam = -1; }   // 持ち主だけが居る = 相手の途中の制圧は消える
+		}
+		else
+		{
+			const float K = (N[T] >= 3) ? 1.5f : ((N[T] == 2) ? 1.25f : 1.f);
+			if (GS->CoreCapTeam != T)
+			{
+				GS->CoreCapTeam = int8(T);
+				CoreNeut = 0.f; CoreCap = 0.f;
+				bCoreNeedNeut = (Owner != -1);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f コア: 制圧が始まった チーム %s（%d 機 = ×%.2f・%s）"), MatchT(), T == 0 ? TEXT("A") : TEXT("B"), N[T], K,
+				       bCoreNeedNeut ? TEXT("中立化から") : TEXT("中立 = 制圧から"));
+			}
+			if (Owner != -1)
+			{
+				CoreNeut += Dt * K / FMath::Max(GXGearCCCoreNeutSec, 0.01f);
+				if (CoreNeut >= 1.f)
+				{
+					CoreNeut = 1.f;
+					GS->CoreOwner = -1;
+					Owner = -1;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f コア: 中立化（チーム %s が剥がした）"), MatchT(), T == 0 ? TEXT("A") : TEXT("B"));
+				}
+			}
+			else
+			{
+				CoreCap += Dt * K / FMath::Max(GXGearCCCoreCapSec, 0.01f);
+				if (CoreCap >= 1.f)
+				{
+					GS->CoreOwner = int8(T);
+					Owner = T;
+					CoreLastOwner = T;
+					CoreNeut = 0.f; CoreCap = 0.f;
+					GS->CoreCapTeam = -1;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f コア: 制圧 = チーム %s の物"), MatchT(), T == 0 ? TEXT("A") : TEXT("B"));
+				}
+			}
+		}
+	}
+	// 進み（HUD の棒）: 中立化 4 + 制圧 6 を 1 本に（中立から始めたときは制圧だけ）
+	const float NS = GXGearCCCoreNeutSec, CS = GXGearCCCoreCapSec;
+	GS->CoreProgress = (GS->CoreCapTeam < 0) ? 0.f : (bCoreNeedNeut ? (CoreNeut * NS + CoreCap * CS) / FMath::Max(NS + CS, 0.01f) : CoreCap);
+	// 得点: コアを持ち・内部に味方が居て・敵が居ない間 1 P/s + 持っているサブ拠点 1 つごとに +1
+	if (Owner >= 0 && N[Owner] > 0 && N[1 - Owner] == 0)
+	{
+		const float Rate = 1.f + ((GS->SubOwner0 == Owner) ? 1.f : 0.f) + ((GS->SubOwner1 == Owner) ? 1.f : 0.f);
+		if (Owner == 0) { GS->ScoreA += Rate * Dt; } else { GS->ScoreB += Rate * Dt; }
+	}
+}
+
+void UXGearCCRules::TickSubs(float Dt)
+{
+	for (int32 i = 0; i < SubXY.Num() && i < 2; ++i)
+	{
+		int32 N[2] = { 0, 0 };
+		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+		{
+			if (!It->bDead && FVector2D::Distance(It->MapXY(), SubXY[i]) <= GXGearCCSubR) { ++N[FMath::Clamp(It->Team, 0, 1)]; }
+		}
+		int8& Owner = (i == 0) ? GS->SubOwner0 : GS->SubOwner1;
+		int8& CapTeam = (i == 0) ? GS->SubCapTeam0 : GS->SubCapTeam1;
+		float& Prog = (i == 0) ? GS->SubProgress0 : GS->SubProgress1;
+		if (N[0] > 0 && N[1] > 0) { SubEmptyT[i] = 0.f; }
+		else if (N[0] == 0 && N[1] == 0)
+		{
+			SubEmptyT[i] += Dt;
+			if (SubEmptyT[i] >= GXGearCCCapDecaySec && (SubNeut[i] > 0.f || SubCap[i] > 0.f)) { SubNeut[i] = 0.f; SubCap[i] = 0.f; CapTeam = -1; }
+		}
+		else
+		{
+			SubEmptyT[i] = 0.f;
+			const int32 T = (N[0] > 0) ? 0 : 1;
+			if (T == Owner) { SubNeut[i] = 0.f; SubCap[i] = 0.f; CapTeam = -1; }
+			else
+			{
+				if (CapTeam != T) { CapTeam = int8(T); SubNeut[i] = 0.f; SubCap[i] = 0.f; bSubNeedNeut[i] = (Owner != -1); }
+				if (Owner != -1)
+				{
+					SubNeut[i] += Dt / FMath::Max(GXGearCCSubNeutSec, 0.01f);
+					if (SubNeut[i] >= 1.f) { SubNeut[i] = 1.f; Owner = -1; UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f サブ拠点 %d: 中立化（チーム %s）"), MatchT(), i, T == 0 ? TEXT("A") : TEXT("B")); }
+				}
+				else
+				{
+					SubCap[i] += Dt / FMath::Max(GXGearCCSubCapSec, 0.01f);
+					if (SubCap[i] >= 1.f)
+					{
+						Owner = int8(T);
+						SubNeut[i] = 0.f; SubCap[i] = 0.f; CapTeam = -1;
+						UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f サブ拠点 %d: 制圧 = チーム %s の物（居なくても持ったまま）"), MatchT(), i, T == 0 ? TEXT("A") : TEXT("B"));
+					}
+				}
+			}
+		}
+		const float NS = GXGearCCSubNeutSec, CS = GXGearCCSubCapSec;
+		Prog = (CapTeam < 0) ? 0.f : (bSubNeedNeut[i] ? (SubNeut[i] * NS + SubCap[i] * CS) / FMath::Max(NS + CS, 0.01f) : SubCap[i]);
+	}
+}
+
+void UXGearCCRules::TickClock(float Dt)
+{
+	const float T = GS->Elapsed();
+	if (GS->ScoreA >= GS->TargetScore || GS->ScoreB >= GS->TargetScore) { EndMatch(TEXT("勝利の点に届いた")); return; }
+	if (GS->Phase == EXGearCCPhase::Playing && T >= GS->EndgameAtSec) { EnterEndgame(); }
+	if (GS->Phase != EXGearCCPhase::Overtime && T >= GS->MatchLengthSec)
+	{
+		// 延長: 点差 ≤ 上限で、負けている側がコアの内部に居る
+		const float Gap = FMath::Abs(GS->ScoreA - GS->ScoreB);
+		const int32 Loser = (GS->ScoreA < GS->ScoreB) ? 0 : ((GS->ScoreB < GS->ScoreA) ? 1 : -1);
+		const bool bLoserIn = (Loser == 0) ? (GS->CoreInsideCountA > 0) : ((Loser == 1) ? (GS->CoreInsideCountB > 0) : false);
+		if (Loser >= 0 && Gap <= GXGearCCOvertimeGap && bLoserIn)
+		{
+			GS->Phase = EXGearCCPhase::Overtime;
+			OvertimeStart = Now();
+			LoserOutT = 0.f;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 相 = 延長（点差 %.1f ≤ %.0f・負けているチーム %s が内部に居る）"), MatchT(), Gap, GXGearCCOvertimeGap, Loser == 0 ? TEXT("A") : TEXT("B"));
+		}
+		else { EndMatch(TEXT("時間切れ")); return; }
+	}
+	if (GS->Phase == EXGearCCPhase::Overtime)
+	{
+		const int32 Loser = (GS->ScoreA < GS->ScoreB) ? 0 : ((GS->ScoreB < GS->ScoreA) ? 1 : -1);
+		const bool bLoserIn = (Loser == 0) ? (GS->CoreInsideCountA > 0) : ((Loser == 1) ? (GS->CoreInsideCountB > 0) : false);
+		LoserOutT = bLoserIn ? 0.f : (LoserOutT + Dt);
+		if (Now() - OvertimeStart >= GXGearCCOvertimeSec) { EndMatch(TEXT("延長の上限")); }
+		else if (LoserOutT >= 3.f) { EndMatch(TEXT("延長: 負けている側が内部から 3 秒 居なくなった")); }
+	}
+}
+
+void UXGearCCRules::TickTest()
+{
+	// 規則の台本（無人）: 設計の数（docs/89 §1.1）と時刻が合うかを道具が見る。機体は置くだけ（動かさない）
+	if (GXGearCCRuleTest != 1 || !InPlay()) { return; }
+	TArray<AXGearCCPawn*> A, B;
+	for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { (P->Team == 0 ? A : B).Add(P); } }
+	if (A.Num() < 3 || B.Num() < 2) { return; }
+	const float T = GS->Elapsed();
+	float ZF = 0.f;
+	const bool bLevel = A[0]->InteriorFloorZM(ZF);
+	auto PutCore = [&](AXGearCCPawn* P, float X, float Y) { if (bLevel) { P->PlaceAtLevel(FVector2D(X, Y), 0.f, ZF); } else { P->PlaceAt(FVector2D(X, Y), 0.f); } };
+	auto Mark = [&](const TCHAR* What) { UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 台本 %d: %s ｜ 得点 A %.2f・B %.2f"), T, TestStep, What, GS->ScoreA, GS->ScoreB); ++TestStep; };
+	if (TestStep == 0 && T >= 3.f) { PutCore(A[0], 6.f, 0.f); Mark(TEXT("A の 1 機をコアの内部へ")); }
+	else if (TestStep == 1 && T >= 20.f) { PutCore(B[0], -6.f, 0.f); Mark(TEXT("B の 1 機をコアの内部へ（争奪）")); }
+	else if (TestStep == 2 && T >= 26.f) { Mark(TEXT("A の機体を倒す")); ApplyDamage(A[0], 99999.f, B[0], TEXT("台本")); }
+	else if (TestStep == 3 && T >= 40.f && SubXY.Num() > 0) { B[1]->PlaceAt(SubXY[0], 0.f); Mark(TEXT("B の 2 機目をサブ拠点 0 へ")); }
+	else if (TestStep == 3 && T >= 40.f) { Mark(TEXT("（サブ拠点の無い盤面 = 飛ばす）")); }
+	else if (TestStep == 4 && T >= 60.f)
+	{
+		Mark(TEXT("B の機体を倒し、A の 3 機をコアの内部へ"));
+		ApplyDamage(B[0], 99999.f, A[1], TEXT("台本"));
+		PutCore(A[0], 6.f, 0.f); PutCore(A[1], 0.f, 6.f); PutCore(A[2], 0.f, -6.f);
+	}
+	else if (TestStep == 5 && T >= 80.f) { Mark(TEXT("台本の終わり")); }
+}
+
+void UXGearCCRules::Tick(float Dt)
+{
+	if (!bOn || !GS) { return; }
+	if (GS->Phase == EXGearCCPhase::Ended) { return; }
+	if (GS->Phase == EXGearCCPhase::PreMatch)
+	{
+		if (Now() >= PreEndTime) { StartPlaying(); }
+		return;
+	}
+	TickTest();
+	TickRespawn();
+	TickCore(Dt);
+	TickSubs(Dt);
+	TickClock(Dt);
+	LogT += Dt;
+	if (LogT >= 10.f && GS->Phase != EXGearCCPhase::Ended)
+	{
+		LogT = 0.f;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 得点 A %.2f・B %.2f ｜ コア = %s%s・進み %.0f%% ｜ サブ拠点 %d・%d"), MatchT(), GS->ScoreA, GS->ScoreB,
+		       GS->CoreOwner == 0 ? TEXT("A") : (GS->CoreOwner == 1 ? TEXT("B") : TEXT("中立")), GS->bCoreContested ? TEXT("（争奪）") : TEXT(""), GS->CoreProgress * 100.f,
+		       int32(GS->SubOwner0), int32(GS->SubOwner1));
+	}
+}

@@ -4,6 +4,7 @@
 #include "XGearGTProbe.h"
 #include "XGearCCHUD.h"
 #include "XGearCCSimStat.h"    // 🔴 完成フェーズ 段 1: 刻みの計器（[CC-SIMCOST]・[CC-STATE]・[CC-SCRIPT]）
+#include "XGearCCRules.h"      // 🔴 完成フェーズ 段 3: 規則
 #include "XGearCCBoardView.h"   // 🔴 完成フェーズ 段 1 ④-2: 盤面の見えの適用
 #include "XGearCCGameState.h"   // 🔴 完成フェーズ 段 1: 規則の器（全員に配る試合の状態・持ち主の状態・持ち主の口）
 #include "XGearCCMovement.h"
@@ -166,6 +167,7 @@ void AXGearCCGameMode::PushStateToGameState()
 	//   CoreState → CoreOwner: OwnedA = 0 / OwnedB = 1 / ほか（Neutral・CapturingA・CapturingB・Contested）= −1（中立）
 	AXGearCCGameState* GS = AXGearCCGameState::Get(GetWorld());
 	check(GS);
+	if (Rules) { return; }   // 🔴 段 3: 規則が動いている = 規則が GameState を直に書く（確認部屋の写しで上書きしない）
 	GS->CoreOwner = (CoreState == EXGearCCCore::OwnedA) ? 0 : ((CoreState == EXGearCCCore::OwnedB) ? 1 : -1);
 	GS->CoreProgress = CaptureGauge;
 	GS->ScoreA = float(Score[0]);
@@ -527,6 +529,12 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	}
 	TickPracticeKeys(DeltaSeconds);
 	TickRig(DeltaSeconds);
+	// 🔴 完成フェーズ 段 3: 規則（既定 切 = xgear.CCMatch 0）。機体を置き終えた後（最初の Tick の後）に始める
+	if (UXGearCCRules::MatchWanted())
+	{
+		if (!Rules) { Rules = NewObject<UXGearCCRules>(this); Rules->Begin(); }
+		Rules->Tick(DeltaSeconds);
+	}
 	// 🔴 完成フェーズ 段 1: 刻みの計器（既定は全部 切）
 	XGearCCSimStat::Report(GetWorld());
 	// 🔴 段 2: 後から入ってきた持ち主の機体（描かないサーバーに繋いだクライアント）を出撃点へ置いて設定する（1 回だけ）
