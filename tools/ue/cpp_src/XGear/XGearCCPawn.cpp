@@ -1,7 +1,8 @@
 #include "XGearCCPawn.h"
 #include "XGearCCExt.h"
 #include "XGearGTProbe.h"
-#include "XGearCCGameMode.h"
+#include "XGearCCBoard.h"          // 🔴 完成フェーズ 段 1 ④-1: 盤面の表（サーバーにもクライアントにも在る）
+#include "XGearCCCfg.h"            // 🔴 完成フェーズ 段 1 ④-1: 挙動の組・エイム・灯の設定
 #include "XGearLookLA.h"           // L-A ビット 16（挙動）
 #include "XGearLookLB.h"           // 機体の影（Ric 2026-11-13）
 #include "XGearTuning.h"           // L-A の値（XGearTuning::LA::CC）
@@ -219,17 +220,8 @@ void AXGearCCPawn::BeginPlay()
 void AXGearCCPawn::ApplyRole(int32 InRole)
 {
 	RoleIdx = FMath::Clamp(InRole, 0, RoleCount() - 1);
-	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
-	// 上限は真実源（GameMode）から。GameMode が無い場面（単体の試験）だけ表の値
-	if (GM)
-	{
-		GM->FillMove(RoleIdx, Move);   // 🔴 C-4H: 挙動の組（xgear.CCRide / CCHand）の数を全部ここで配る
-		return;
-	}
-	const float Mob = 1.f + MobCompress * (Roles[RoleIdx].Mob - 1.f);
-	Move->VMaxMps = VMax100 * Mob;
-	Move->AccMps2 = Acc100 * Mob;
-	Move->Omega0Deg = Omega0Deg100 * Mob;
+	// 上限は挙動の組（🔴 完成フェーズ 段 1 ④-1: XGearCCCfg = GameMode の無いクライアントにも在る。前の「GameMode が無い場面だけ表の値」の枝は外した）
+	XGearCCCfg::FillMove(RoleIdx, Move);   // 🔴 C-4H: 挙動の組（xgear.CCRide / CCHand）の数を全部ここで配る
 }
 
 float AXGearCCPawn::HullK() const
@@ -254,17 +246,17 @@ float AXGearCCPawn::CamK() const
 void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
 {
 	const float HK = HullK();   // 🔴 C-4H 段 5: 役割の船体の倍率（見た目と当たりの箱を一緒に）
-	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
+	UXGearCCBoard* CCB = UXGearCCBoard::Get(GetWorld());   // 🔴 完成フェーズ 段 1 ④-1: 機体の資産の表
 	FString K = Key;
 	bool bSub = false;
-	if (K.IsEmpty() && GM)
+	if (K.IsEmpty() && CCB)
 	{
-		K = GM->GearKeyForRole(RoleIdx, &bSub);
+		K = CCB->GearKeyForRole(RoleIdx, &bSub);
 	}
 	GearKey = K;
 	UStaticMesh* M = K.IsEmpty() ? nullptr : CCLoadMeshIn(FString::Printf(TEXT("/Game/XGear/AI/%s"), *K));
 	float YawFix = 0.f;
-	const bool bHaveFix = (GM && M) ? GM->GearYawFix(K, YawFix) : false;
+	const bool bHaveFix = (CCB && M) ? CCB->GearYawFix(K, YawFix) : false;
 	FVector Org = FVector::ZeroVector, Ext(50.0, 31.0, 13.0);
 	if (M)
 	{
@@ -338,8 +330,7 @@ void AXGearCCPawn::ApplyGear(const FString& Key, bool bQuietIfMissing)
 float AXGearCCPawn::LAGlowMul() const
 {
 	// 足元の灯（エンジンの光の代わり）: スロットルに比例して強く（挙動のビット 16 が入っているとき）
-	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
-	const float Base = GM ? GM->GlowMul() : 1.f;
+	const float Base = XGearCCCfg::GlowMul();
 	if (!XGearLookLA::OnFor(GetWorld(), XGearLookLA::Motion) || !Move) { return Base; }
 	return Base * (XGearTuning::LA::CC::EngineGlowIdle + (XGearTuning::LA::CC::EngineGlowFull - XGearTuning::LA::CC::EngineGlowIdle) * FMath::Clamp(Move->Throttle, 0.f, 1.f));
 }
@@ -382,15 +373,15 @@ void AXGearCCPawn::ApplyCameraCfg()
 
 void AXGearCCPawn::ApplyTeamLook()
 {
-	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
-	const FLinearColor Col = bHasColorOverride ? ColorOverride : (GM ? GM->TeamColor(Team) : Neutral);
+	// 🔴 完成フェーズ 段 1 ④-1: 色は手元の自機のチームに対する相対色（XGearCCCfg::LocalTeam = 最初のローカルのコントローラーの機体の Team・居なければ 0）
+	const FLinearColor Col = bHasColorOverride ? ColorOverride : XGearCCCfg::TeamColor(Team, XGearCCCfg::LocalTeam(GetWorld()));
 	LATeamCol = Col;
 	const bool bMe = IsPlayerControlled();
 	UnderGlow->SetLightColor(Col, true);
-	UnderGlow->SetIntensity(UnderGlowLm * (GM ? GM->GlowMul() : 1.f));
+	UnderGlow->SetIntensity(UnderGlowLm * XGearCCCfg::GlowMul());
 	const FLinearColor Hl = FMath::Lerp(Neutral, Col, HeadlightTeamMix);
 	Headlight->SetLightColor(Hl, true);
-	Headlight->SetIntensity(HeadlightLm * (bMe ? 1.f : HeadlightOtherMul) * (GM ? GM->HeadMul() : 1.f));
+	Headlight->SetIntensity(HeadlightLm * (bMe ? 1.f : HeadlightOtherMul) * XGearCCCfg::HeadMul());
 	if (!bMe)
 	{
 		UnderGlow->SetMaxDrawDistance(LightCullM * M2Cm);
@@ -403,7 +394,7 @@ void AXGearCCPawn::ApplyTeamLook()
 		UnderGlow->SetMaxDrawDistance(0.f);
 		Headlight->SetMaxDrawDistance(0.f);
 	}
-	bLookApplied = (GM != nullptr);
+	bLookApplied = true;   // 🔴 完成フェーズ 段 1 ④-1: 前は GameMode が居るときだけ真（居ない = 次の Tick で塗り直す）。設定は Cfg = 必ず在る
 }
 
 void AXGearCCPawn::SetHeadlightOn(bool bOn)
@@ -501,9 +492,8 @@ void AXGearCCPawn::TickMouseCapture()
 	// マウスを捕まえる（カーソルを隠し、動いた量を読む）のは「エイムの組が 1 以上・自機・シェルの画面が出ていない」間だけ。
 	// シェルは画面を出すときに自分でカーソルを出す（XGearShell::ShowScreen）= 画面の間はここでは触らない
 	APlayerController* PC = Cast<APlayerController>(GetController());
-	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
-	if (!PC || !GM) { return; }
-	const bool bWant = GM->Aim().Mode != 0 && !IsFrozenByShell();
+	if (!PC) { return; }
+	const bool bWant = XGearCCCfg::Aim().Mode != 0 && !IsFrozenByShell();
 	CapRetryT -= GetWorld()->GetDeltaSeconds();
 	if (bWant)
 	{
@@ -518,14 +508,14 @@ void AXGearCCPawn::TickMouseCapture()
 			CapRetryT = 1.0f;
 			if (bLog)
 			{
-				UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] マウスを捕まえた（カーソルを隠す・入力 = ゲームだけ）｜ エイムの組 %s"), GM->Aim().Name);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] マウスを捕まえた（カーソルを隠す・入力 = ゲームだけ）｜ エイムの組 %s"), XGearCCCfg::Aim().Name);
 			}
 		}
 	}
 	else if (MouseCapState == 1)
 	{
 		MouseCapState = 0;
-		if (GM->Aim().Mode == 0 && !IsFrozenByShell())
+		if (XGearCCCfg::Aim().Mode == 0 && !IsFrozenByShell())
 		{
 			// エイム無し（C-4H の前）へ戻した = 前の入力の形へ（カーソルを出す）
 			PC->bShowMouseCursor = true;
@@ -534,16 +524,15 @@ void AXGearCCPawn::TickMouseCapture()
 			Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
 			PC->SetInputMode(Mode);
 		}
-		UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] マウスを返した ｜ エイムの組 %s"), GM->Aim().Name);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] マウスを返した ｜ エイムの組 %s"), XGearCCCfg::Aim().Name);
 	}
 }
 
 void AXGearCCPawn::TickAim(float Dt)
 {
-	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
 	APlayerController* PC = Cast<APlayerController>(GetController());
-	if (!GM || !PC || !Arm || !Cam) { return; }
-	const FAimSet& A = GM->Aim();
+	if (!PC || !Arm || !Cam) { return; }
+	const FAimSet& A = XGearCCCfg::Aim();
 	const float HullYaw = GetActorRotation().Yaw;
 	// ---- ブーストの画面側（画角・距離。🔴 揺れは無い）。エイムの組に依らない ----
 	{
@@ -600,7 +589,7 @@ void AXGearCCPawn::TickAim(float Dt)
 		if (FreeLook != EFreeLook::Off || bFreeLookToggled) { EndFreeLook(bRigDriven ? TEXT("リグ（bRigDriven）") : TEXT("シェルの画面（Esc など）")); }
 	}
 	const bool bMoved = !FMath::IsNearlyZero(MX) || !FMath::IsNearlyZero(MY);
-	const float Sens = GM->AimSensDeg();
+	const float Sens = XGearCCCfg::AimSensDeg();
 	if (bMoved)
 	{
 		AimInX += MX; AimInY += MY; ++AimInFrames;
@@ -636,13 +625,13 @@ void AXGearCCPawn::TickAim(float Dt)
 			FreeLookT = 0.f;
 			++FreeLookStarts;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] 自由アングル 入（%s・%s）｜ 進行方向を固定（船体の向き %.1f°）・カメラ − 船首 %+.1f° から ｜ 数 = %s（感度 %.4f °/カウント・追従 %.3f s・左右 ±%.0f°）"),
-			       GM->FreeLookToggle() == 1 ? TEXT("切り替え") : TEXT("押している間"), bAgain ? TEXT("戻りの途中から") : TEXT("新しく"), MapYawDeg(),
-			       FRotator::NormalizeAxis(FreeLookYawW - HullYaw), GM->FreeLookNums() == 1 ? TEXT("今のエイムの組と同じ") : TEXT("保持の組（エイム 2）"),
-			       GM->FreeLookSens(), GM->FreeLookTau(), GM->FreeLookYawLimit());
+			       XGearCCCfg::FreeLookToggle() == 1 ? TEXT("切り替え") : TEXT("押している間"), bAgain ? TEXT("戻りの途中から") : TEXT("新しく"), MapYawDeg(),
+			       FRotator::NormalizeAxis(FreeLookYawW - HullYaw), XGearCCCfg::FreeLookNums() == 1 ? TEXT("今のエイムの組と同じ") : TEXT("保持の組（エイム 2）"),
+			       XGearCCCfg::FreeLookSens(), XGearCCCfg::FreeLookTau(), XGearCCCfg::FreeLookYawLimit());
 		}
 		else if (!bFreeLookWant && FreeLook == EFreeLook::On)
 		{
-			const int32 Ret = GM->FreeLookReturn();
+			const int32 Ret = XGearCCCfg::FreeLookReturn();
 			const float OnSec = FreeLookT;
 			const float RelAtRelease = FRotator::NormalizeAxis(ViewYawW - HullYaw);
 			const float PitchAtRelease = FreeLookPitch;
@@ -676,7 +665,7 @@ void AXGearCCPawn::TickAim(float Dt)
 				}
 			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] 自由アングル 離した（戻り = %s）｜ 離したとき カメラ − 船首 %+.1f°・上下 %+.1f° ｜ 入っていた %.2f 秒・その間の船体の向きの変化 %+.2f°"),
-			       AXGearCCGameMode::FreeLookReturnName(Ret), RelAtRelease, PitchAtRelease, OnSec, FRotator::NormalizeAxis(HullYaw - FreeLookHull0));
+			       XGearCCCfg::FreeLookReturnName(Ret), RelAtRelease, PitchAtRelease, OnSec, FRotator::NormalizeAxis(HullYaw - FreeLookHull0));
 		}
 	}
 	// ---- 左右・上下の目標 ----
@@ -684,10 +673,10 @@ void AXGearCCPawn::TickAim(float Dt)
 	if (FreeLook == EFreeLook::On)
 	{
 		// 🔴 自由アングル = 保持の組の「エイム自由」をそのまま: 視点は世界に対して持つ・マウスで動かす・船体とは独立（Ric 2026-11-17）
-		const FAimSet& FS = GM->FreeLookSet();
-		const float FSens = GM->FreeLookSens();
+		const FAimSet& FS = XGearCCCfg::FreeLookSet();
+		const float FSens = XGearCCCfg::FreeLookSens();
 		FreeLookYawW += MX * FSens;
-		const float Lim = GM->FreeLookYawLimit();
+		const float Lim = XGearCCCfg::FreeLookYawLimit();
 		if (Lim < 179.9f)
 		{
 			float Off = FRotator::NormalizeAxis(FreeLookYawW - HullYaw);
@@ -696,7 +685,7 @@ void AXGearCCPawn::TickAim(float Dt)
 		FreeLookPitch = FMath::Clamp(FreeLookPitch + MY * FSens * FS.PitchK, -FS.PitchDownDeg - BasePitchDeg, FS.PitchUpDeg - BasePitchDeg);
 		TargetYawW = FreeLookYawW;
 		TargetPitch = BasePitchDeg + FreeLookPitch;
-		TauUse = GM->FreeLookTau();
+		TauUse = XGearCCCfg::FreeLookTau();
 		FreeLookT += Dt;
 	}
 	else
@@ -757,7 +746,7 @@ void AXGearCCPawn::TickAim(float Dt)
 		// ---- 上下（世界のピッチ = 基底 + 照準）----
 		AimPitchDeg = FMath::Clamp(AimPitchDeg + MY * Sens * A.PitchK, -A.PitchDownDeg - BasePitchDeg, A.PitchUpDeg - BasePitchDeg);
 		TargetPitch = BasePitchDeg + AimPitchDeg;
-		TauUse = (FreeLook == EFreeLook::Return) ? GM->FreeLookReturnTau() : GM->AimTauSec();
+		TauUse = (FreeLook == EFreeLook::Return) ? XGearCCCfg::FreeLookReturnTau() : XGearCCCfg::AimTauSec();
 	}
 	PrevHullYaw = HullYaw;
 	// ---- 追従（時定数・0 = 遅れなし）----
@@ -781,7 +770,7 @@ void AXGearCCPawn::TickAim(float Dt)
 			FreeLook = EFreeLook::Off;
 			FreeLookReturnSec = FreeLookT;
 			++FreeLookEnds;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] 自由アングル 戻り切った（%.2f 秒・時定数 %.2f s）= カメラが船首へ戻った（舵は離した時に返してある）"), FreeLookT, GM->FreeLookReturnTau());
+			UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] 自由アングル 戻り切った（%.2f 秒・時定数 %.2f s）= カメラが船首へ戻った（舵は離した時に返してある）"), FreeLookT, XGearCCCfg::FreeLookReturnTau());
 		}
 	}
 	if (Move) { Move->bHeadingLock = (FreeLook == EFreeLook::On) || bFreeLookWant; }
@@ -865,7 +854,7 @@ void AXGearCCPawn::TickFallLog(float Dt)
 {
 	// 🔴 C-4H 段 3（Ric 2026-11-17 = 筒の撤去・自由落下）: 降下ごとに 3 行。数は動きの記録（UXGearCCMovement::BeginFall・着地）から写すだけ
 	if (!Move) { return; }
-	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
+	const UXGearCCBoard* CCB = UXGearCCBoard::Get(GetWorld());
 	// 🔴 完成フェーズ 段 1: 「縁へ戻った」の行（下の 2 か所から呼ぶ = 出来事の番号の順に出すため）
 	auto LogLipReturn = [this]()
 	{
@@ -882,7 +871,7 @@ void AXGearCCPawn::TickFallLog(float Dt)
 	if (Move->FallStarts != FallStartsSeen)
 	{
 		FallStartsSeen = Move->FallStarts;
-		const FVector2D S = AXGearCCGameMode::WorldToMap(Move->FallStartPosCm);
+		const FVector2D S = UXGearCCBoard::WorldToMap(Move->FallStartPosCm);
 		const FVector2D V(Move->FallStartVelCm.X / M2Cm, -Move->FallStartVelCm.Y / M2Cm);
 		FallHatchIdx = XGearCCExt::HatchAt(S, 1.0f);
 		FallBlockLogged = 0;
@@ -890,14 +879,14 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		bFallStep = false;
 		{
 			float ZF0 = 0.f;
-			const float ZoneR0 = GM ? GM->ZoneRM : 0.f;
+			const float ZoneR0 = CCB ? CCB->ZoneRM : 0.f;
 			if (FallHatchIdx < 0 && ZoneR0 > 0.f && InteriorFloorZM(ZF0) && S.Size() <= ZoneR0 + FallRingTolM && Move->FallStartPosCm.Z / M2Cm - ZF0 <= FallStepMaxM + 1.0f) { bFallStep = true; }   // 落ち始めの高さ = 機体の箱の中心（面 + 0.5〜0.8m）
 		}
 		if (FallHatchIdx < 0 && !bFallStep) { ++FallBad; }
 		{   // 🔴 段 3 の追い: 落とし口の中心を降下に渡す（挟まったら当たりを掃かずにここへ滑らせる = xgear.CCWedgeSlide）
 			FVector2D HC0 = FVector2D::ZeroVector; float HZT0 = 0.f, HZF0 = 0.f, HS0 = 0.f;
 			Move->bFallHatchKnown = (FallHatchIdx >= 0) && XGearCCExt::GetHatch(FallHatchIdx, HC0, HZT0, HZF0, HS0);
-			if (Move->bFallHatchKnown) { Move->FallHatchCenterW = AXGearCCGameMode::MapToWorld(HC0); }
+			if (Move->bFallHatchKnown) { Move->FallHatchCenterW = UXGearCCBoard::MapToWorld(HC0); }
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 落ち始め %s ｜ 位置 (%.2f, %.2f) 高さ %.2fm・r %.1fm ｜ 水平の速さ %.2f m/s（進む向き %.0f°・機首 %.0f°）｜ 落とし口 %s ｜ xgear.CCHatchFall %d・xgear.CCAirRule %d"),
 		       *GetName(), S.X, S.Y, Move->FallStartPosCm.Z / M2Cm, S.Size(), V.Size(), FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)),
@@ -907,8 +896,8 @@ void AXGearCCPawn::TickFallLog(float Dt)
 	if (Move->DropCount != FallLandsSeen)
 	{
 		FallLandsSeen = Move->DropCount;
-		const FVector2D S = AXGearCCGameMode::WorldToMap(Move->FallStartPosCm);
-		const FVector2D L = AXGearCCGameMode::WorldToMap(Move->LandPosCm);
+		const FVector2D S = UXGearCCBoard::WorldToMap(Move->FallStartPosCm);
+		const FVector2D L = UXGearCCBoard::WorldToMap(Move->LandPosCm);
 		const float VH0 = FVector2D(Move->FallStartVelCm.X, Move->FallStartVelCm.Y).Size() / M2Cm;
 		const float VH1 = FVector2D(Move->LandVelCm.X, Move->LandVelCm.Y).Size() / M2Cm;
 		// 着地の床 = 真下の線が当たった物の類・高さ
@@ -931,7 +920,7 @@ void AXGearCCPawn::TickFallLog(float Dt)
 		}
 		FVector2D HC = FVector2D::ZeroVector; float HZTop = 0.f, HZFloor = 0.f, HSize = 0.f;
 		const bool bHatch = (FallHatchIdx >= 0) && XGearCCExt::GetHatch(FallHatchIdx, HC, HZTop, HZFloor, HSize);
-		const float ZoneR = GM ? GM->ZoneRM : 0.f;
+		const float ZoneR = CCB ? CCB->ZoneRM : 0.f;
 		const float R = L.Size();
 		const bool bInZone = (ZoneR > 0.f) && (R + 0.5f * HullLenM <= ZoneR);
 		// 🔴 段 3（批評の後）: 判定は中心の線では決めない（穴の上・遮蔽の脇を通る）= 落差 ≈ 床板 − 内部の床・着地した床の高さ（足元の標本）= 内部の床 ± 0.3m
@@ -983,7 +972,7 @@ void AXGearCCPawn::TickFallLog(float Dt)
 	{
 		FallSlideSeen = Move->FallSlides;
 		const FVector2D Q = MapXY();
-		const FVector2D QC = AXGearCCGameMode::WorldToMap(Move->FallHatchCenterW);
+		const FVector2D QC = UXGearCCBoard::WorldToMap(Move->FallHatchCenterW);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FALL] 挟まりから口の中心へ滑らせた %s ｜ 位置 (%.2f, %.2f) 高さ %.2fm ｜ 落とし口 %s（中心 (%.2f, %.2f)・%.2fm 先）｜ xgear.CCWedgeSlide %.1f m/s ｜ 累計 %d 回"),
 		       *GetName(), Q.X, Q.Y, GetActorLocation().Z / M2Cm, FallHatchIdx >= 0 ? *XGearCCExt::HatchName(FallHatchIdx) : TEXT("外"), QC.X, QC.Y,
 		       FVector2D::Distance(Q, QC), UXGearCCMovement::WedgeSlideMps(), Move->FallSlides);
@@ -1013,7 +1002,7 @@ void AXGearCCPawn::TickFallLog(float Dt)
 	{
 		FallPendT += Dt;
 		float ZF = 0.f;
-		const float ZoneR1 = GM ? GM->ZoneRM : 0.f;
+		const float ZoneR1 = CCB ? CCB->ZoneRM : 0.f;
 		bool bBack = false;
 		float Zh = -1e4f;
 		FString What2 = TEXT("（当たらない）");
@@ -1145,8 +1134,8 @@ void AXGearCCPawn::PlaceAt(const FVector2D& InMapXY, float InMapYawDeg)
 		FallPend = 0;
 	}
 	Move->StopNow();
-	const FVector W = AXGearCCGameMode::MapToWorld(InMapXY, GetActorLocation().Z);
-	SetActorLocationAndRotation(W, FRotator(0.f, AXGearCCGameMode::MapYawToWorld(InMapYawDeg), 0.f), false, nullptr,
+	const FVector W = UXGearCCBoard::MapToWorld(InMapXY, GetActorLocation().Z);
+	SetActorLocationAndRotation(W, FRotator(0.f, UXGearCCBoard::MapYawToWorld(InMapYawDeg), 0.f), false, nullptr,
 	                            ETeleportType::TeleportPhysics);
 	SnapToFloor();
 	LagHoldFrames = 3;
@@ -1174,7 +1163,7 @@ void AXGearCCPawn::PlaceAtLevel(const FVector2D& InMapXY, float InMapYawDeg, flo
 
 FVector2D AXGearCCPawn::MapXY() const
 {
-	return AXGearCCGameMode::WorldToMap(GetActorLocation());
+	return UXGearCCBoard::WorldToMap(GetActorLocation());
 }
 
 float AXGearCCPawn::MapYawDeg() const
@@ -1205,16 +1194,15 @@ void AXGearCCPawn::PollInput(float Dt)
 	// 🔴 C-4H 段 2（Ric 2026-11-17）: ブレーキ = B（前 = Alt・Space）/ ブースト = Space（前 = Shift）/ Shift = 自由アングル。
 	//    CORE CONQUEST の入力だけ（PRISMFALL の入力は別のクラス = 変えていない）
 	const bool bBr = PC->IsInputKeyDown(EKeys::B);
-	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
-	if (FMath::IsNearlyZero(T) && !bBr && AXGearCCGameMode::IdleFwdOn())
+	if (FMath::IsNearlyZero(T) && !bBr && XGearCCCfg::IdleFwdOn())
 	{
-		T = GM ? GM->Hand().IdleFwdK : IdleFwdK;   // アイドリング前進（操縦されている機体だけ）。🔴 C-4H: 割合は挙動の組から
+		T = XGearCCCfg::Hand().IdleFwdK;   // アイドリング前進（操縦されている機体だけ）。🔴 C-4H: 割合は挙動の組から
 	}
 	const bool bBoostKey = PC->IsInputKeyDown(EKeys::SpaceBar);
 	const bool bShift = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
-	if (GM && GM->Aim().Mode != 0)
+	if (XGearCCCfg::Aim().Mode != 0)
 	{
-		if (GM->FreeLookToggle() == 1)
+		if (XGearCCCfg::FreeLookToggle() == 1)
 		{
 			if (bShift && !bShiftPrev) { bFreeLookToggled = !bFreeLookToggled; }   // 押すたびに入れ替わる
 			bFreeLookWant = bFreeLookToggled;
@@ -1245,11 +1233,11 @@ void AXGearCCPawn::PollInput(float Dt)
 	if (Move) { Move->bHeadingLock = bLock; }
 	SetDrive(T, St, bBr, bBoostKey);
 	// エイムの組「照準へ舵」: 船体が照準の向きへ舵を切る（A / D はその上乗せ）。🔴 完成フェーズ 段 1: 変換は運動の刻みの中（docs/86 §3-2）= ここは狙う向きを渡すだけ
-	if (Move && !bLock && GM && GM->Aim().Mode == 3 && GM->Aim().SteerDeg > 0.f)
+	if (Move && !bLock && XGearCCCfg::Aim().Mode == 3 && XGearCCCfg::Aim().SteerDeg > 0.f)
 	{
 		Move->bAimSteer = true;
 		Move->AimWorldYawDeg = Hull->GetComponentRotation().Yaw + AimYawOffDeg;
-		Move->AimSteerFullDeg = GM->Aim().SteerDeg;
+		Move->AimSteerFullDeg = XGearCCCfg::Aim().SteerDeg;
 	}
 }
 

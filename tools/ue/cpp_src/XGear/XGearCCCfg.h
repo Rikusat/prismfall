@@ -1,0 +1,65 @@
+// XGearCCCfg — cvar から決まる設定と調整値の口（完成フェーズ 段 1 ④-1・docs/86 §2）。
+//   名前空間の自由関数。世界にも GameMode にも依らない = サーバーにもクライアントにも在る。
+//   中身は AXGearCCGameMode のアクセサから移した物（GameMode の同じ名前の関数は転送の 1 行）。
+//   挙動の組（HandIdx・Hand・FillMove・MobilityEff・Role*・IdleFwdOn・RigBoostOn）= サーバーとクライアントで同じ値でなければならない（後で GameState から配る）。
+//   エイム・自由アングル（Aim*・FreeLook*）= 手元の設定（プレイヤーごと・配らない）。灯（GlowMul・HeadMul・BlueCandIdx・TeamColor）= 手元の見えの設定。
+#pragma once
+
+#include "CoreMinimal.h"
+#include "XGearCCTuning.h"
+
+class UXGearCCMovement;
+class UWorld;
+
+namespace XGearCCCfg
+{
+	// ---- 挙動の組 ----
+	int32 HandIdx();
+	const XGearCC::FHandSet& Hand();
+	float MobilityEff(int32 RoleIdx);   // 圧縮後の機動の倍率
+	float RoleVMax(int32 RoleIdx);
+	float RoleAcc(int32 RoleIdx);
+	float RoleOmega0(int32 RoleIdx);
+	void FillMove(int32 RoleIdx, UXGearCCMovement* M);   // 役割と挙動の組から決まる数を全部 M へ書く（純粋に「役割と組 → 数」）
+	bool IdleFwdOn();
+	bool RigBoostOn();                  // xgear.CCRigBoost（リグの機体がブーストを使う）
+
+	// ---- 手元の設定（エイム・自由アングル）----
+	int32 AimIdx();
+	const XGearCC::FAimSet& Aim();
+	int32 AimSensStep();
+	float AimSensDeg();                 // マウスの 1 カウントあたりの角 °（組の値 × 感度の段。xgear.CCAimSens で直に上書き）
+	float AimTauSec();                  // 照準の追従の時定数 s
+	int32 FreeLookToggle();             // 0 = 押している間（既定）/ 1 = 切り替え
+	int32 FreeLookReturn();             // 0 = すぐ / 1 = なめらか（既定）/ 2 = 船体がその向きへ向き直る
+	int32 FreeLookNums();               // 0 = 保持の組（エイム 2）の数（既定）/ 1 = 今のエイムの組と同じ数
+	float FreeLookYawLimit();           // 左右の範囲（船首から）。180 = 全方向
+	float FreeLookReturnTau();          // なめらかに戻る時定数 s
+	const XGearCC::FAimSet& FreeLookSet();
+	float FreeLookSens();
+	float FreeLookTau();
+	const TCHAR* FreeLookReturnName(int32 R);
+
+	// ---- 手元の見えの設定 ----
+	float GlowMul();                    // 機体の足元の灯の倍率（xgear.CCGlowMul・既定 1）
+	float HeadMul();                    // 機体の前照灯の倍率（xgear.CCHeadMul・既定 1）
+	int32 BlueCandIdx();
+	FLinearColor TeamColor(int32 Team, int32 LocalTeam);   // 相対色: LocalTeam = 青の候補 / ほか = 赤
+	int32 LocalTeam(const UWorld* W);   // 最初のローカルのプレイヤーコントローラーの機体（AXGearCCPawn）の Team。居なければ 0
+}
+
+// GameMode（確認部屋のキー・リグ・表の印字）がまだ読み書きする cvar の変数（定義 = XGearCCCfg.cpp）
+extern int32 GXGearCCBlue;
+extern float GXGearCCMobK;
+extern float GXGearCCVMax;
+extern float GXGearCCAcc;
+extern float GXGearCCOmega0;
+extern int32 GXGearCCRide;
+extern int32 GXGearCCHand;
+extern int32 GXGearCCAim;
+extern int32 GXGearCCAimSensStep;
+extern int32 GXGearCCBoostInf;
+extern int32 GXGearCCRigBoost;
+extern int32 GXGearCCFreeLookToggle;
+extern int32 GXGearCCFreeLookReturn;
+extern int32 GXGearCCFreeLookNums;

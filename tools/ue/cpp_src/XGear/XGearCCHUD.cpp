@@ -1,6 +1,7 @@
 #include "XGearCCHUD.h"
 #include "XGearGTProbe.h"
-#include "XGearCCGameMode.h"
+#include "XGearCCBoard.h"          // 🔴 完成フェーズ 段 1 ④-1: 盤面の表（param board_label）
+#include "XGearCCCfg.h"            // 🔴 完成フェーズ 段 1 ④-1: 挙動の組・エイム・色の設定
 #include "XGearCCExt.h"
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
@@ -26,9 +27,10 @@ void AXGearCCHUD::DrawHUD()
 	{
 		return;
 	}
-	AXGearCCGameMode* GM = AXGearCCGameMode::Get(GetWorld());
-	AXGearCCPawn* Me = GM ? GM->PlayerPawn() : nullptr;
-	if (!GM || !Me)
+	// 🔴 完成フェーズ 段 1 ④-1: GameMode（クライアントには無い）を読まない = 盤面の表は Board・設定は Cfg・自機は HUD の持ち主の機体
+	const UXGearCCBoard* CCB = UXGearCCBoard::Get(GetWorld());
+	AXGearCCPawn* Me = Cast<AXGearCCPawn>(GetOwningPawn());
+	if (!CCB || !Me)
 	{
 		return;
 	}
@@ -54,33 +56,33 @@ void AXGearCCHUD::DrawHUD()
 	};
 	const FLinearColor Dim(0.72f, 0.76f, 0.82f), Txt(0.93f, 0.95f, 0.97f);
 	// 盤面の名前は配置ファイルの param board_label（C-2N-B: 新盤面で「盤面 A」と出ていた。無ければ盤面 A = 従来の表示）
-	const FString* BL = GM->Params.Find(TEXT("board_label"));
+	const FString* BL = CCB->Params.Find(TEXT("board_label"));
 	Put(FString::Printf(TEXT("CORE CONQUEST — 確認部屋（%s）"), BL ? **BL : TEXT("盤面 A")), Txt);
 	Put(FString::Printf(TEXT("役割 %s ｜ 速さ %.1f / %.1f m/s ｜ 舵 %.0f °/s ｜ 船体 %.2f × %.2f m"),
 	                    Roles[Me->RoleIdx].Name, Me->SpeedMps(), Me->Move->VMaxMps, Me->Move->YawRateDeg,
 	                    Me->HullLenM, Me->HullWidM), Txt);
-	Put(FString::Printf(TEXT("チーム色: 自分 = %s / 相手 = 赤"), BlueCands[GM->BlueCandIdx()].Name), Txt);
+	Put(FString::Printf(TEXT("チーム色: 自分 = %s / 相手 = 赤"), BlueCands[XGearCCCfg::BlueCandIdx()].Name), Txt);
 	// 🔴 C-4H: 挙動の組・エイムの組（確認部屋で乗り比べる）
 	{
 		const UXGearCCMovement* Mv = Me->Move;
 		const float Rc = Mv->DesignTurnRadiusM(Mv->VMaxMps, Mv->VMaxMps);
 		Put(FString::Printf(TEXT("挙動の組 %s ｜ 最高速 %.1f（ブースト %.1f）m/s ・ 旋回半径 %.1f m（最高速）｜ ブースト %s %3.0f%%"),
-		                    GM->Hand().Name, Mv->VMaxMps, Mv->HasBoost() ? Mv->BoostVMaxMps : Mv->VMaxMps, Rc,
+		                    XGearCCCfg::Hand().Name, Mv->VMaxMps, Mv->HasBoost() ? Mv->BoostVMaxMps : Mv->VMaxMps, Rc,
 		                    Mv->bBoosting ? TEXT("点火") : (Mv->bBoostLock ? TEXT("空（Shift を離す）") : TEXT("　　")), Mv->BoostMeter * 100.f), Txt);
 		Put(FString::Printf(TEXT("エイムの組 %s ｜ 感度 %.3f °/カウント（段 %d）・追従 %.2f s ｜ 照準 左右 %+.0f° 上下 %+.0f°%s"),
-		                    GM->Aim().Name, GM->AimSensDeg(), GM->AimSensStep(), GM->AimTauSec(), Me->AimYawOffDeg, Me->AimPitchDeg,
-		                    (GM->Aim().Mode == 2) ? (Me->bAimNoseLock ? TEXT("（船首に付いている）") : TEXT("（向きを保っている）")) : TEXT("")), Txt);
+		                    XGearCCCfg::Aim().Name, XGearCCCfg::AimSensDeg(), XGearCCCfg::AimSensStep(), XGearCCCfg::AimTauSec(), Me->AimYawOffDeg, Me->AimPitchDeg,
+		                    (XGearCCCfg::Aim().Mode == 2) ? (Me->bAimNoseLock ? TEXT("（船首に付いている）") : TEXT("（向きを保っている）")) : TEXT("")), Txt);
 	}
 	// 🔴 C-4H 段 2: 自由アングル（Shift）の設定と状態
-	if (GM->Aim().Mode == 0)
+	if (XGearCCCfg::Aim().Mode == 0)
 	{
 		Put(TEXT("自由アングル（Shift）: エイムの組 0（前）には無い = Shift は何もしない"), Txt);
 	}
 	else
 	{
 		Put(FString::Printf(TEXT("自由アングル（Shift）: %s ・ 離したとき %s ・ 数 = %s（感度 %.3f °/カウント）｜ いま %s"),
-		                    GM->FreeLookToggle() == 1 ? TEXT("切り替え") : TEXT("押している間"), AXGearCCGameMode::FreeLookReturnName(GM->FreeLookReturn()),
-		                    GM->FreeLookNums() == 1 ? TEXT("照準と同じ") : TEXT("保持の組"), GM->FreeLookSens(), Me->FreeLookStateName()), Txt);
+		                    XGearCCCfg::FreeLookToggle() == 1 ? TEXT("切り替え") : TEXT("押している間"), XGearCCCfg::FreeLookReturnName(XGearCCCfg::FreeLookReturn()),
+		                    XGearCCCfg::FreeLookNums() == 1 ? TEXT("照準と同じ") : TEXT("保持の組"), XGearCCCfg::FreeLookSens(), Me->FreeLookStateName()), Txt);
 	}
 	Put(TEXT("W / S 前後 ・ A / D 舵 ・ Space ブースト ・ B ブレーキ ・ Shift 自由アングル（進行方向を固定）・ マウス 照準 ・ 中クリック 照準を船首へ ・ Esc ステージ選択へ"), Dim);
 	Put(TEXT("1 2 3 青の候補 ・ 4 役割 ・ 5 色見本（出撃点へ戻り、前に並ぶ） ・ 6 コアの灯 ・ R 出撃点へ"), Dim);
@@ -96,7 +98,7 @@ void AXGearCCHUD::DrawHUD()
 	XGearCCExt::DrawLabels(Canvas, GetOwningPlayerController());
 	// ════ 🔴 C-4H: 照準（画面の中心 = カメラの向き）・船首の印・ブーストの計器。製品の表示（エイムの組が 1 以上のとき）════
 	//   色 = 中立の冷白（チーム色・金・黄は使わない）。寸法は画面の高さに対する比（絶対 px で持たない = docs/64）
-	if (GM->Aim().Mode != 0)
+	if (XGearCCCfg::Aim().Mode != 0)
 	{
 		const FLinearColor Ret(0.92f, 0.95f, 1.0f, 0.85f), Sh(0.f, 0.f, 0.f, 0.55f);
 		const float Cx = W * 0.5f, Cy = H * 0.5f, G = H * 0.008f, L = H * 0.014f, Th = FMath::Max(1.f, H / 540.f);

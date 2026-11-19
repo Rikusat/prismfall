@@ -1,7 +1,7 @@
 {
  "_note": "CORE CONQUEST のネットワークの台帳（docs/86 §10 N-12）。口（RPC）と複製の変数を足したら、ここに 1 行足す。読む道具 = tools/net/xgear_net_audit.py。budgets は「まだ残っている違反の数の上限」= 減らす方向にだけ動かす（増やすのは Ric の判断）。",
  "budgets": {
-  "n2_gm_reads": 50,
+  "n2_gm_reads": 0,
   "n3_move_reads_input": 0,
   "n3_move_reads_clock": 0,
   "n3_move_random": 0,
