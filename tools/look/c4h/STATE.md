@@ -205,3 +205,4 @@
 - [P2] table2 (build after p113, lookdev 240, 51 frames): rb/rc area vs AS: OP +1.3/+0.9, DF +1.2/+1.6, SP +1.6/+1.1, JM -0.4/-0.7 (all ±3% ✅; ra +0.5/+0.4/+0.4/+2.2). ra retake 3.2% (floor reflections). Camera top: OP 4.91 -> 4.19; highest DF 5.14 (margin 0.16 unchanged). Sheet regenerated. NEXT: content3 (bg + foreground waits).
 - [P3] content3 expectations (written before running): intake = 棚 CC_RELIC_PLINTH_01 + SKIP; halo_b export SKIP (digest unchanged since content2); 02 SKIP; 17 run; 20 SKIP; 18 run; stale lock (PID 13372) taken over. Wait = wait_job.py in the foreground (≤570 s per call, turn not ended).
 - [P4] content3 OK (626 s): 棚 E2 line ✅, halo_b export SKIP (no build lines, build.json unchanged) ✅, 02 SKIP, 17 OK 89 s, 20 SKIP, 18 OK 432 s, 19 SKIP = expectations met. NEXT: board B full x1.
+- [P5] board B full x1 (gate1.sh cck 1) started; rule decided before: deterministic row fail -> name + stop / perf row only -> 1 retake max.
