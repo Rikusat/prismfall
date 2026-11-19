@@ -1,0 +1,52 @@
+{
+ "_note": "CORE CONQUEST のネットワークの台帳（docs/86 §10 N-12）。口（RPC）と複製の変数を足したら、ここに 1 行足す。読む道具 = tools/net/xgear_net_audit.py。budgets は「まだ残っている違反の数の上限」= 減らす方向にだけ動かす（増やすのは Ric の判断）。",
+ "budgets": {
+  "n2_gm_reads": 50,
+  "n3_move_reads_input": 0,
+  "n3_move_reads_clock": 0,
+  "n3_move_random": 0,
+  "n3_move_cvar_reads": 63,
+  "n14_move_local_branch": 0,
+  "n5_ext_local_time": 2,
+  "n1_random_any": 0
+ },
+ "rpcs": [],
+ "replicated": [],
+ "team_only": [
+  "Decoy",
+  "LandingPlan",
+  "LandPlan",
+  "ScanSeen",
+  "Revealed",
+  "UltCharge",
+  "SkillCd",
+  "Cooldown"
+ ],
+ "server_only_writes": [
+  {
+   "name": "HP",
+   "pattern": "(->|\\.)HP\\s*(=|-=|\\+=)[^=]",
+   "allow_files": [
+    "XGearCCGameMode\\.(cpp|h)",
+    "XGearCCRules\\.cpp",
+    "XGearCCCombat\\.cpp"
+   ]
+  },
+  {
+   "name": "得点",
+   "pattern": "\\bScore\\s*\\[[^\\]]*\\]\\s*(=|\\+=|-=)[^=]",
+   "allow_files": [
+    "XGearCCGameMode\\.(cpp|h)",
+    "XGearCCRules\\.cpp"
+   ]
+  },
+  {
+   "name": "制圧",
+   "pattern": "\\b(CoreOwner|CoreProgress|SubOwner)\\w*\\s*(\\[[^\\]]*\\])?\\s*(=|\\+=|-=)[^=]",
+   "allow_files": [
+    "XGearCCGameMode\\.(cpp|h)",
+    "XGearCCRules\\.cpp"
+   ]
+  }
+ ]
+}
