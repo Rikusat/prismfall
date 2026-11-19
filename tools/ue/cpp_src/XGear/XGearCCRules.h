@@ -76,6 +76,13 @@ private:
 	void TickDefenderFields(AXGearCCPawn* P, bool bCan, uint8 Edge);
 	void TickOperator(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
 	void TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
+	void TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
+	void TickDecoys();
+	AXGearCCPawn* SpawnDecoy(AXGearCCPawn* Of, float Steer, float SideM);
+	void PopDecoy(AXGearCCPawn* Decoy, AXGearCCPawn* By);
+	void MarkFor(int32 TeamOfViewer, AXGearCCPawn* Target, float Sec);   // 印を付ける（薄い影 = ジャマーは半分）
+	TArray<TWeakObjectPtr<AXGearCCPawn>> DecoyList;
+	int32 DecoysMade = 0, DecoysPopped = 0, Silenced = 0;   // 証人（台本）
 	float CapBoostUntil[2] = { 0.f, 0.f };   // ゲートインパクトの後 = 味方の制圧の速さ × 2 の終わりの時刻
 	int32 DashHits = 0, ImpactHits = 0, Tailwinds = 0;   // 証人（台本）
 	void TickDrones(float Dt);

@@ -28,6 +28,7 @@ struct FXGearCCSkillState
 	TArray<TWeakObjectPtr<class AXGearCCPawn>> DashHit;
 	TArray<TWeakObjectPtr<class AXGearCCPawn>> HitBy;
 	TArray<float> HitByT;
+	float CloneReadyAt = 0.f, PulseReadyAt = 0.f, MirageUntil = 0.f;   // ジャマー: 再使用 / 受ける側: ミラージュの速さの終わり
 	float ScanReadyAt = 0.f, DroneReadyAt = 0.f, RayFreeUntil = 0.f;   // オペレーター: 再使用が明ける時刻・終盤の 2 発目が撃てる終わりの時刻
 	bool bStunArmed = false;                  // スタンビーム: 押してから、離す・EN が切れる・使えなくなるまで
 	// 受ける側
@@ -75,6 +76,10 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_Dead) bool bDead = false;
 	UFUNCTION() void OnRep_Dead();
 	void SetDead(bool bIn);           // 姿を隠して当たりを切る / 戻す
+	// ---- 🔴 段 4 波 4: 影分身（サーバーだけの欄 = 🔴 複製しない。敵のクライアントには他機と同じ欄だけが届く）----
+	bool bIsDecoy = false;
+	float DecoyEndTime = 0.f;
+	TWeakObjectPtr<AXGearCCPawn> DecoyOf;
 	// ---- 🔴 段 4: スキル ----
 	FXGearCCSkillState Sk;            // サーバーの側の状態（配らない）
 	UPROPERTY(Replicated) uint8 StatusBits = 0;                      // 全員（見え）: 1 麻痺 / 2 減速 / 4 封印

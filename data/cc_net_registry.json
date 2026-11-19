@@ -360,6 +360,12 @@
    "to": "全員",
    "rate": "変わったとき・上限 10〜30 /s",
    "note": "張り付いている（見え）"
+  },
+  {
+   "name": "AXGearCCTeamState::Decoys",
+   "to": "味方だけ（アクタの IsNetRelevantFor）",
+   "rate": "変わったとき・上限 10 /s",
+   "note": "味方の影分身の一覧（味方の画面で「分身」と分かる）。🔴 敵のクライアントにはアクタごと届かない = 敵には分身と本物の区別が配られない（N-10）"
   }
  ],
  "team_only": [
@@ -589,6 +595,20 @@
     "XGearCCSkills\\.cpp",
     "XGearCCMovement\\.cpp"
    ]
+  },
+  {
+   "name": "影分身の欄（サーバーだけ・複製しない）",
+   "pattern": "(->|\\.)(bIsDecoy|DecoyEndTime|DecoyOf)\\s*=[^=]",
+   "allow_files": [
+    "XGearCCSkills\\.cpp"
+   ]
+  },
+  {
+   "name": "味方に見える分身の一覧（Decoys）",
+   "pattern": "(->|\\.)Decoys\\s*=[^=]",
+   "allow_files": [
+    "XGearCCSkills\\.cpp"
+   ]
   }
  ],
  "inherited": [
@@ -612,7 +632,8 @@
    "members": [
     "Team",
     "Marks",
-    "Lands"
+    "Lands",
+    "Decoys"
    ],
    "must": [
     "bool AXGearCCTeamState::IsNetRelevantFor\\(",

@@ -177,6 +177,7 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 {
 	if (!InPlay() || !Target || Target->bDead || Amount <= 0.f) { return 0.f; }
 	if (!CanHarm(From, Target)) { return 0.f; }   // 🔴 敵対の効果の口（スキルの状態の付与も同じ関数を通る）
+	if (Target->bIsDecoy) { PopDecoy(Target, From); return 0.f; }   // 🔴 段 4 波 4: 影分身は 1 回当たると割れる（撃った敵に印）
 	if (Target->RoleIdx == 1 && int32(GS->CoreOwner) == Target->Team && InCore(Target)) { Amount *= Skill::GuardDamageK; }   // 🔴 段 4 波 2: 守りの構え
 	if (Now() < Target->Sk.ArmorBreakUntil) { Amount *= Skill::BreakK; }   // 🔴 段 4 波 4: 破甲（受けるダメージ +25%・誰の弾でも）
 	if (From)
@@ -247,6 +248,7 @@ bool UXGearCCRules::InCore(const AXGearCCPawn* P) const
 	const UXGearCCBoard* B = UXGearCCBoard::Get(GetWorld());
 	if (!B || !P || P->bDead) { return false; }
 	if (P->Move && P->Move->bFlying) { return false; }   // 🔴 段 4 波 3: 飛んでいる機体は制圧に数えない
+	if (P->bIsDecoy) { return false; }                   // 🔴 段 4 波 4: 影分身は数えない
 	if (P->MapXY().Size() > B->ZoneRM) { return false; }
 	float ZF = 0.f;
 	if (!P->InteriorFloorZM(ZF)) { ZF = 0.f; }   // くり抜いた内部の無い盤面（盤面 A）= 床 0
@@ -341,7 +343,7 @@ void UXGearCCRules::TickSubs(float Dt)
 		int32 N[2] = { 0, 0 };
 		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
 		{
-			if (!It->bDead && !(It->Move && It->Move->bFlying) && FVector2D::Distance(It->MapXY(), SubXY[i]) <= GXGearCCSubR) { ++N[FMath::Clamp(It->Team, 0, 1)]; }
+			if (!It->bDead && !It->bIsDecoy && !(It->Move && It->Move->bFlying) && FVector2D::Distance(It->MapXY(), SubXY[i]) <= GXGearCCSubR) { ++N[FMath::Clamp(It->Team, 0, 1)]; }
 		}
 		int8& Owner = (i == 0) ? GS->SubOwner0 : GS->SubOwner1;
 		int8& CapTeam = (i == 0) ? GS->SubCapTeam0 : GS->SubCapTeam1;
@@ -447,6 +449,67 @@ void UXGearCCRules::AdoptLateJoiners()
 
 void UXGearCCRules::TickTest()
 {
+	if (GXGearCCRuleTest == 14 && InPlay())
+	{
+		// 台本 14（スキル 波 4 = ジャマー）: B のジャマー（J）・B のアサルト（Ba）・A の人でない 3 機（E0 = 撃つ役・E1 = サポート・Eo = オペレーター）。コアの内部
+		//   4 = J が Q（分身 2）/ 5〜6 = E0 が分身を撃つ（割れる → E0 に 3 秒の印）/ 10 = 残りの分身が消える（6 秒）
+		//   12 = J が E（パルス: E1 は 11.7 m = 封印・E0 は 30 m = 掛からない）/ 13 = E1 が Q（封印の内 = 出ない）/ 16 = E1 が Q（出る）
+		//   20 = J が F（ミラージュ: J と Ba に分身 1 体ずつ + 速さ × 1.25 を 3 秒）/ 26 = Eo が Q（スキャン: J の印は半分 = 2.5 秒）
+		TArray<AXGearCCPawn*> A, B;
+		AXGearCCPawn* Human = nullptr;
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled()) { Human = P; } else { (P->Team == 0 ? A : B).Add(P); } } }
+		AXGearCCPawn* J = nullptr; AXGearCCPawn* Ba = nullptr; AXGearCCPawn* E1 = nullptr; AXGearCCPawn* Eo = nullptr; AXGearCCPawn* E0 = nullptr;
+		for (AXGearCCPawn* P : B) { if (P->RoleIdx == 4 && !J) { J = P; } else if (P->RoleIdx == 0 && !Ba) { Ba = P; } }
+		for (AXGearCCPawn* P : A) { if (P->RoleIdx == 2 && !E1) { E1 = P; } else if (P->RoleIdx == 3 && !Eo) { Eo = P; } else if (!E0) { E0 = P; } }
+		if (!J || !Ba || !E0 || !E1 || !Eo || !J->Move) { return; }
+		const float T = GS->Elapsed();
+		float ZF = 0.f;
+		const bool bLevel = J->InteriorFloorZM(ZF);
+		auto Put = [&](AXGearCCPawn* P, float Xm, float Ym, float Yaw) { if (bLevel) { P->PlaceAtLevel(FVector2D(Xm, Ym), Yaw, ZF); } else { P->PlaceAt(FVector2D(Xm, Ym), Yaw); } };
+		AXGearCCPawn* D0 = nullptr;
+		int32 NDec = 0;
+		for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList) { if (Dw.IsValid()) { ++NDec; if (!D0) { D0 = Dw.Get(); } } }
+		const AXGearCCTeamState* TsA = TeamSt[0].Get();
+		const AXGearCCTeamState* TsB = TeamSt[1].Get();
+		auto Mark = [&](const TCHAR* What)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 %d: %s ｜ 分身 %d（出した %d・割れた %d）・B の器の印 %d・E0 の HP %.1f・E1 の状態 %d・封印した %d・Ba の速さ %.2f（最高速 %.2f）・A の器: J の印 %d・Ba の印 %d・味方に見える分身 %d"), T, TestStep, What,
+			       NDec, DecoysMade, DecoysPopped, TsB ? TsB->Marks.Num() : -1, E0->HP, int32(E1->StatusBits), Silenced, Ba->Move ? Ba->Move->FwdSpeedMps : 0.f, Ba->Move ? Ba->Move->VMaxMps : 0.f,
+			       (TsA && TsA->IsMarked(J, Now())) ? 1 : 0, (TsA && TsA->IsMarked(Ba, Now())) ? 1 : 0, TsB ? TsB->Decoys.Num() : -1);
+			++TestStep;
+		};
+		auto PutAll = [&]() { Put(J, 14.f, 0.f, 180.f); Put(Ba, 14.f, 8.f, 180.f); Put(E0, -16.f, 0.f, 0.f); Put(E1, 4.f, 6.f, 0.f); Put(Eo, -16.f, 10.f, 0.f); if (Human) { Put(Human, 26.f, -8.f, 180.f); } Ba->SetDrive(0.f, 0.f, true); };
+		if (TestStep == 0 && T >= 3.f) { PutAll(); Mark(TEXT("置いた")); }
+		else if (TestStep == 1 && T >= 4.5f) { Mark(TEXT("J が Q を押した後（分身 2）")); }
+		else if (TestStep == 2 && T >= 6.3f) { Mark(TEXT("E0 が分身を撃った後（1 体 割れる・E0 に印・E0 の弾は J に当たっていない）")); }
+		else if (TestStep == 3 && T >= 9.6f) { Mark(TEXT("印の 3 秒の後")); }
+		else if (TestStep == 4 && T >= 10.4f) { Mark(TEXT("分身の 6 秒の後（分身 0）")); }
+		else if (TestStep == 5 && T >= 11.8f) { PutAll(); Mark(TEXT("置き直した")); }
+		else if (TestStep == 6 && T >= 13.5f) { Mark(TEXT("J が E を押した後・E1 が Q を押した後（E1 は封印 = ビームは出ない）")); }
+		else if (TestStep == 7 && T >= 15.6f) { Mark(TEXT("封印の 3 秒の後")); }
+		else if (TestStep == 8 && T >= 16.5f) { Mark(TEXT("E1 が Q を押した後（ビームが出る = 陽性対照）")); }
+		else if (TestStep == 9 && T >= 19.8f) { PutAll(); J->Sk.Ult = 100.f; Mark(TEXT("置き直した・J の奥の手を満に")); }
+		else if (TestStep == 10 && T >= 22.5f) { Mark(TEXT("J が F を押して 2.5 秒（分身 2・Ba の速さ × 1.25）")); }
+		else if (TestStep == 11 && T >= 25.5f) { Mark(TEXT("ミラージュの 3 秒の後（Ba の速さは元）")); Ba->SetDrive(0.f, 0.f, true); }
+		else if (TestStep == 12 && T >= 25.8f) { PutAll(); Mark(TEXT("置き直した（スキャンの前）")); }
+		else if (TestStep == 13 && T >= 27.f) { Mark(TEXT("Eo がスキャンした 1 秒後（J も Ba も印）")); }
+		else if (TestStep == 14 && T >= 29.f) { Mark(TEXT("3 秒後（J の印は消えている = 半分・Ba は残る）")); }
+		else if (TestStep == 15 && T >= 31.5f) { Mark(TEXT("5.5 秒後（Ba の印も消えている）")); }
+		else if (TestStep == 16 && T >= 32.f) { Mark(TEXT("台本の終わり")); }
+		J->Move->bSkillQ = (T >= 4.f && T < 4.1f);
+		J->Move->bSkillE = (T >= 12.f && T < 12.1f);
+		J->Move->bSkillF = (T >= 20.f && T < 20.1f);
+		J->Move->FireYawDeg = 180.f; J->Move->FirePitchDeg = 0.f;
+		if (E1->Move) { E1->Move->bSkillQ = (T >= 13.f && T < 13.3f) || (T >= 16.f && T < 16.3f); const FRotator Re = (Eo->GetActorLocation() - E1->GetActorLocation()).Rotation(); E1->Move->FireYawDeg = Re.Yaw; E1->Move->FirePitchDeg = Re.Pitch; }
+		if (Eo->Move) { Eo->Move->bSkillQ = (T >= 26.f && T < 26.1f); }
+		if (E0->Move)
+		{
+			E0->Move->bFire = (T >= 5.f && T < 6.f) && D0 != nullptr;
+			if (D0) { const FRotator Rb = (D0->GetActorLocation() - (E0->GetActorLocation() + FVector(0.f, 0.f, 30.f))).Rotation(); E0->Move->FireYawDeg = Rb.Yaw; E0->Move->FirePitchDeg = Rb.Pitch; }
+		}
+		if (T >= 20.3f && T < 25.5f) { Ba->SetDrive(1.f, 1.f, false); }   // 円を描いて走る（速さだけを見る）
+		return;
+	}
 	if (GXGearCCRuleTest == 11 && InPlay())
 	{
 		// 台本 11（スキル 波 4 = アサルト）: コアの内部に A のアサルト（As）と B の 2 機。

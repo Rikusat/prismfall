@@ -110,7 +110,8 @@ def audit(src, reg):
     gone = sorted(set(p_reg) - set(reps))
     rows.append({"key": "n12_rep_stale", "rule": "N-12", "n": len(gone), "limit": 0, "ok": not gone, "what": "台帳に在ってコードに無い複製の変数", "where": gone[:6]})
     # ---- 敵に配らない名前（N-10）: 条件なしの複製に出ていないか
-    bad = sorted(k for k, v in reps.items() if v["cond"] == "ALL" and any(re.search(p, k.split("::")[1]) for p in reg.get("team_only", [])))
+    guarded = {e["class"] for e in reg.get("team_only_actors", [])}   # 関係の関数で守っているアクタ（下の n10_team_only_actor が見張る）
+    bad = sorted(k for k, v in reps.items() if v["cond"] == "ALL" and k.split("::")[0] not in guarded and any(re.search(p, k.split("::")[1]) for p in reg.get("team_only", [])))
     rows.append({"key": "n10_team_only_leak", "rule": "N-10・N-16", "n": len(bad), "limit": 0, "ok": not bad, "what": "敵に配らない名前が条件なしで複製されている", "where": bad[:6]})
     # ---- 味方だけに配るアクタ（N-10）: 関係の関数が在る・全員に配る設定が無い（複製の条件ではなくアクタの関係で守っている物 = 名前の表では見張れない）
     bad = []

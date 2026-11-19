@@ -73,6 +73,7 @@ AXGearCCPawn* UXGearCCRules::PickByAim(AXGearCCPawn* P, bool bAlly, float ConeDe
 	{
 		AXGearCCPawn* T = *It;
 		if (T == P || T->bDead || (T->Team == P->Team) != bAlly) { continue; }
+		if (bAlly && T->bIsDecoy) { continue; }   // 味方は分身と分かる = 繋がない
 		if (!bAlly && !CanHarm(P, T)) { continue; }   // 🔴 敵対の効果の口（拠点の安全地帯）
 		const FVector To = EyeOf(T) - Eye;
 		if (To.Size() > RangeM * 100.f || !HasLos(W, P, T)) { continue; }
@@ -86,7 +87,7 @@ AXGearCCPawn* UXGearCCRules::PickByAim(AXGearCCPawn* P, bool bAlly, float ConeDe
 		for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 		{
 			AXGearCCPawn* T = *It;
-			if (T == P || T->bDead || T->Team != P->Team || T->MaxHP <= 0.f) { continue; }
+			if (T == P || T->bDead || T->bIsDecoy || T->Team != P->Team || T->MaxHP <= 0.f) { continue; }
 			if (FVector::Dist(EyeOf(T), Eye) > RangeM * 100.f || !HasLos(W, P, T)) { continue; }
 			const float K = T->HP / T->MaxHP;
 			const float D = float(FVector::Dist(EyeOf(T), Eye));
@@ -98,7 +99,7 @@ AXGearCCPawn* UXGearCCRules::PickByAim(AXGearCCPawn* P, bool bAlly, float ConeDe
 
 float UXGearCCRules::Heal(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From)
 {
-	if (!Target || Target->bDead || Amount <= 0.f) { return 0.f; }
+	if (!Target || Target->bDead || Target->bIsDecoy || Amount <= 0.f) { return 0.f; }
 	const float Done = FMath::Min(Amount, Target->MaxHP - Target->HP);
 	if (Done <= 0.f) { return 0.f; }
 	Target->HP += Done;
@@ -352,6 +353,7 @@ void UXGearCCRules::TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 			K.DashHit.Add(E);
 			++DashHits;
 			const float Dm = ApplyDamage(E, Skill::DashDamage, P, TEXT("ブレードラッシュ"));
+			if (!IsValid(E) || E->IsActorBeingDestroyed()) { continue; }   // 影分身は割れた
 			const float Side = (Dd.X * To.Y - Dd.Y * To.X) >= 0.f ? 1.f : -1.f;   // 相手が進む向きの左 = 左へ押す
 			E->Move->AddPush(FVector2D(-Dd.Y, Dd.X) * Side, Skill::DashPushMps * 100.f, Skill::DashPushSec);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ブレードラッシュが触れた %s → %s（%.0f・横へ押す）"), T, *P->GetName(), *E->GetName(), Dm);
@@ -383,7 +385,7 @@ void UXGearCCRules::TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 			const FVector To = E->GetActorLocation() - Here;
 			if (FMath::Abs(To.Z) > 600.f || To.Size2D() > Skill::ImpactRM * 100.f) { continue; }
 			ApplyDamage(E, Skill::ImpactDamage, P, TEXT("ゲートインパクト"));
-			if (!E->bDead) { E->Move->AddPush(FVector2D(To.X, To.Y), 2.f * Skill::ImpactPushM * 100.f / Skill::ImpactPushSec, Skill::ImpactPushSec); }
+			if (IsValid(E) && !E->IsActorBeingDestroyed() && !E->bDead) { E->Move->AddPush(FVector2D(To.X, To.Y), 2.f * Skill::ImpactPushM * 100.f / Skill::ImpactPushSec, Skill::ImpactPushSec); }
 			++N; ++ImpactHits;
 		}
 		CapBoostUntil[FMath::Clamp(P->Team, 0, 1)] = Now() + Skill::ImpactCapSec;
@@ -397,6 +399,137 @@ void UXGearCCRules::TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 		FieldOwners.Add(P);
 		FieldHP.Add(0.f);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ゲートインパクト %s（r %.0f m・当たった %d 機・%.0f 秒 味方の制圧 × %.0f）"), T, *P->GetName(), Skill::ImpactRM, N, Skill::ImpactCapSec, Skill::ImpactCapK);
+	}
+}
+
+void UXGearCCRules::MarkFor(int32 TeamOfViewer, AXGearCCPawn* Target, float Sec)
+{
+	AXGearCCTeamState* Ts = TeamSt[FMath::Clamp(TeamOfViewer, 0, 1)].Get();
+	if (!Ts || !Target) { return; }
+	Ts->ServerMark(Target, Now() + Sec * ((Target->RoleIdx == 4) ? Skill::ThinShadowK : 1.f));   // 薄い影: ジャマーに付く印は半分
+	++MarksMade;
+}
+
+AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float SideM)
+{
+	UWorld* W = GetWorld();
+	if (!W || !Of || !Of->Move) { return nullptr; }
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector Loc = Of->GetActorLocation() + Of->GetActorRightVector() * (SideM * 100.f);
+	AXGearCCPawn* D = W->SpawnActor<AXGearCCPawn>(Of->GetClass(), Loc, Of->GetActorRotation(), SP);
+	if (!D) { return nullptr; }
+	// 🔴 敵のクライアントに届く欄は本体と同じ（チーム・ロール・機体の鍵・HP）。「分身である」はサーバーだけ
+	D->bIsDecoy = true;
+	D->DecoyOf = Of;
+	D->DecoyEndTime = Now() + Skill::CloneSec;
+	D->Configure(Of->Team, Of->RoleIdx, Of->GearKey);
+	D->MaxHP = Of->MaxHP;
+	D->HP = Of->HP;
+	D->SetDrive(1.f, Steer, false);
+	if (D->Move) { D->Move->Velocity = Of->Move->Velocity; }
+	DecoyList.Add(D);
+	++DecoysMade;
+	return D;
+}
+
+void UXGearCCRules::PopDecoy(AXGearCCPawn* Decoy, AXGearCCPawn* By)
+{
+	if (!Decoy || !Decoy->bIsDecoy || Decoy->IsActorBeingDestroyed()) { return; }
+	++DecoysPopped;
+	if (By) { MarkFor(Decoy->Team, By, Skill::CloneMarkSec); }   // 撃った敵に 3 秒の印（分身の側のチームに見える）
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 影分身が割れた（%s の分身 ← %s）"), MatchT(), Decoy->DecoyOf.IsValid() ? *Decoy->DecoyOf->GetName() : TEXT("?"), By ? *By->GetName() : TEXT("—"));
+	Decoy->Destroy();
+}
+
+void UXGearCCRules::TickDecoys()
+{
+	for (int32 i = DecoyList.Num() - 1; i >= 0; --i)
+	{
+		AXGearCCPawn* D = DecoyList[i].Get();
+		if (!D || D->IsActorBeingDestroyed()) { DecoyList.RemoveAt(i); continue; }
+		AXGearCCPawn* Of = D->DecoyOf.Get();
+		if (Now() >= D->DecoyEndTime || !Of || Of->bDead)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 影分身が消えた（%s）"), MatchT(), (Now() >= D->DecoyEndTime) ? TEXT("時間") : TEXT("本体が倒れた"));
+			D->Destroy();
+			DecoyList.RemoveAt(i);
+		}
+	}
+	// 味方に見える分身の一覧（味方だけに配る器）
+	for (int32 t = 0; t < 2; ++t)
+	{
+		AXGearCCTeamState* Ts = TeamSt[t].Get();
+		if (!Ts) { continue; }
+		TArray<TObjectPtr<AXGearCCPawn>> Cur;
+		for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList) { if (Dw.IsValid() && Dw->Team == t) { Cur.Add(Dw.Get()); } }
+		if (Cur != Ts->Decoys) { Ts->Decoys = Cur; }
+	}
+}
+
+void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
+{
+	UWorld* W = GetWorld();
+	FXGearCCSkillState& K = P->Sk;
+	const float T = MatchT();
+	// ---- Q ★ 影分身: 2 体（1 体は直進・1 体は舵を切る）・6 秒 ----
+	if (bCan && (Edge & 1) != 0)
+	{
+		if (Now() < K.CloneReadyAt) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 影分身 %s → 使えない（再使用まで %.1f 秒）"), T, *P->GetName(), K.CloneReadyAt - Now()); }
+		else
+		{
+			const float Sg = (P->Move->Steer >= 0.f) ? -1.f : 1.f;   // 本体の舵と反対へ
+			SpawnDecoy(P, 0.f, 3.f);
+			SpawnDecoy(P, Sg * Skill::CloneSteer, -3.f);
+			K.CloneReadyAt = Now() + Skill::CloneCdSec;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 影分身 %s（2 体・%.0f 秒）"), T, *P->GetName(), Skill::CloneSec);
+		}
+	}
+	// ---- E ジャミングパルス: r 16 m の敵に 3 秒の封印 ----
+	if (bCan && (Edge & 2) != 0)
+	{
+		if (Now() < K.PulseReadyAt) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ジャミングパルス %s → 使えない（再使用まで %.1f 秒）"), T, *P->GetName(), K.PulseReadyAt - Now()); }
+		else
+		{
+			int32 N = 0;
+			const FVector Here = P->GetActorLocation();
+			for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+			{
+				AXGearCCPawn* E = *It;
+				if (E == P || E->bDead || E->bIsDecoy || !CanHarm(P, E)) { continue; }
+				const FVector To = E->GetActorLocation() - Here;
+				if (FMath::Abs(To.Z) > 600.f || To.Size2D() > Skill::PulseRM * 100.f) { continue; }
+				E->Sk.SilenceT = Skill::PulseSec;
+				for (const TWeakObjectPtr<AXGearCCDrone>& Dw : Drones) { if (Dw.IsValid() && Dw->Owner0.Get() == E) { Dw->Destroy(); } }   // 出しているドローンが消える
+				++N; ++Silenced;
+			}
+			K.PulseReadyAt = Now() + Skill::PulseCdSec;
+			FXGearCCField Fd;
+			Fd.Pos = Here;
+			Fd.R = Skill::PulseRM;
+			Fd.EndTime = Now() + 0.45f;
+			Fd.Kind = 5;
+			Fd.Team = int8(P->Team);
+			GS->Fields.Add(Fd);
+			FieldOwners.Add(P);
+			FieldHP.Add(0.f);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ジャミングパルス %s（r %.0f m・敵 %d 機に %.0f 秒の封印）"), T, *P->GetName(), Skill::PulseRM, N, Skill::PulseSec);
+		}
+	}
+	// ---- F ミラージュ（奥の手）: 30 m 以内の味方（自分も）に分身 1 体ずつ + 3 秒 速さ × 1.25 ----
+	if (bCan && (Edge & 4) != 0 && K.Ult >= 100.f)
+	{
+		K.Ult = 0.f;
+		int32 N = 0;
+		TArray<AXGearCCPawn*> Allies;
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (!It->bDead && !It->bIsDecoy && It->Team == P->Team && FVector::Dist(It->GetActorLocation(), P->GetActorLocation()) <= Skill::MirageRM * 100.f) { Allies.Add(*It); } }
+		for (AXGearCCPawn* Al : Allies)
+		{
+			SpawnDecoy(Al, Skill::CloneSteer, 3.f);
+			Al->Sk.MirageUntil = Now() + Skill::MirageSec;
+			++N;
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ミラージュ %s（味方 %d 機に分身 1 体ずつ + %.0f 秒 速さ × %.2f）"), T, *P->GetName(), N, Skill::MirageSec, Skill::MirageSpeedK);
 	}
 }
 
@@ -431,9 +564,9 @@ void UXGearCCRules::TickOperator(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 			int32 N = 0;
 			for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 			{
-				if (It->bDead || It->Team == P->Team) { continue; }
+				if (It->bDead || It->bIsDecoy || It->Team == P->Team) { continue; }   // 🔴 影分身は映らない = 見破れる
 				if (FVector::Dist(It->GetActorLocation(), P->GetActorLocation()) > Skill::ScanRM * 100.f) { continue; }
-				Ts->ServerMark(*It, Now() + Skill::ScanSec);
+				MarkFor(P->Team, *It, Skill::ScanSec);
 				++N; ++MarksMade;
 			}
 			K.ScanReadyAt = Now() + Skill::ScanCdSec;
@@ -564,6 +697,7 @@ void UXGearCCRules::ResetSkill(AXGearCCPawn* P, bool bKeepUlt)
 		P->Sk.Ult = Old.Ult;
 		P->Sk.WallCharges = Old.WallCharges; P->Sk.WallRechargeT = Old.WallRechargeT;
 		P->Sk.CanopyReadyAt = Old.CanopyReadyAt; P->Sk.ScanReadyAt = Old.ScanReadyAt; P->Sk.DroneReadyAt = Old.DroneReadyAt; P->Sk.BreakReadyAt = Old.BreakReadyAt;
+		P->Sk.CloneReadyAt = Old.CloneReadyAt; P->Sk.PulseReadyAt = Old.PulseReadyAt;
 	}
 	P->StatusBits = 0;
 	P->BeamAlly = nullptr;
@@ -579,6 +713,8 @@ void UXGearCCRules::ClearSkillView()
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { ResetSkill(*It, true); }
 	if (GS) { GS->Fields.Reset(); }
 	for (const TWeakObjectPtr<AXGearCCDrone>& Dr : Drones) { if (Dr.IsValid()) { Dr->Destroy(); } }
+	for (const TWeakObjectPtr<AXGearCCPawn>& Dc : DecoyList) { if (Dc.IsValid()) { Dc->Destroy(); } }
+	DecoyList.Reset();
 	Drones.Reset();
 	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerPrune(1.0e9f); } }
 	FieldOwners.Reset();
@@ -592,6 +728,7 @@ void UXGearCCRules::TickSkills(float Dt)
 	EnsureTeamStates();
 	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerPrune(Now()); } }
 	TickDrones(Dt);
+	TickDecoys();
 	// ---- 1. この回りに集める効果を戻す・時間で切れる物を進める ----
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
@@ -746,6 +883,8 @@ void UXGearCCRules::TickSkills(float Dt)
 		const float EN0 = K.EN;
 		const uint8 Edge = P->Move->SkillEdge;
 		P->Move->SkillEdge = 0;
+		if (P->bIsDecoy) { continue; }   // 影分身はスキルを持たない
+		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 4) { TickJammer(P, Dt, bCan, Edge); }
 		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 2) { TickSupport(P, Dt, bCan, Edge); }
 		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 1) { TickDefender(P, Dt, bCan, Edge); TickDefenderFields(P, bCan, Edge); }
 		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 3) { TickOperator(P, Dt, bCan, Edge); }
@@ -806,7 +945,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		FXGearCCSkillState& K = P->Sk;
 		P->Move->bStun = K.bStunTick && !P->bDead;
 		P->Move->bNoBoost = false;
-		P->Move->SpeedK = float(FMath::RoundToInt(K.SlowKTick * (K.bSpeedBuffTick ? Skill::RepairSpeedK : 1.f) * 100.f)) / 100.f;   // 0.01 刻み（配る値と同じ）
+		P->Move->SpeedK = float(FMath::RoundToInt(K.SlowKTick * (K.bSpeedBuffTick ? Skill::RepairSpeedK : 1.f) * ((Now() < K.MirageUntil) ? Skill::MirageSpeedK : 1.f) * 100.f)) / 100.f;   // 0.01 刻み（配る値と同じ）
 		K.bDmgBuff = K.bDmgBuffTick;
 		P->Move->bSilence = (K.SilenceT > 0.f) && !P->bDead;   // 🔴 段 4 波 4: 封印は運動の状態にも（突進・飛行の「使える」が両側で合う）
 		P->StatusBits = (P->Move->bStun ? 1 : 0) | ((K.SlowKTick < 1.f || P->Move->bInSlowField) ? 2 : 0) | (K.SilenceT > 0.f ? 4 : 0) | ((Now() < K.ArmorBreakUntil) ? 8 : 0);

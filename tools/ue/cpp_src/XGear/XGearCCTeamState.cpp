@@ -26,6 +26,7 @@ void AXGearCCTeamState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AXGearCCTeamState, Team);
 	DOREPLIFETIME(AXGearCCTeamState, Marks);
 	DOREPLIFETIME(AXGearCCTeamState, Lands);
+	DOREPLIFETIME(AXGearCCTeamState, Decoys);
 }
 
 bool AXGearCCTeamState::IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const
