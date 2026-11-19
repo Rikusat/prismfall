@@ -1,0 +1,43 @@
+[CONTROL g01 0:00] Q=What text is written in this image? -> The image is a digital illustration of a logo. The logo is a geometric design with a dark background and a light green border. The design consists of
+[g01 0:00.0] (20s) The player is navigating through a mountainous area with a clear sky and a clear view of the landscape. The player is using a weapon to attack the enemy.
+[g01 0:10.0] (19s) The player is navigating through a map, navigating through different areas, and encountering enemies.
+[g01 0:20.0] (19s) The player is navigating through a virtual environment with a rocky terrain and a large structure. The player is using a weapon to attack the structure.
+[g01 0:30.0] (20s) The player is navigating through a map, using a weapon, and interacting with the environment. The interface shows various game modes, including a map, a weapon, and a score.
+[g01 0:40.0] (19s) The player is aiming at a target, and the screen shows a scoreboard with the player's current score and the time remaining.
+[g01 0:50.0] (19s) The player is navigating through a rocky terrain with a blue vehicle. The player is aiming at a red target.
+[g01 1:00.0] (19s) The player is navigating through a rocky terrain with a blue sky and a white building in the background. The player is using a weapon to attack the enemy.
+[g01 1:10.0] (20s) The player is aiming at a large, armored vehicle. The vehicle is moving forward and appears to be in motion. The player's health bar is showing 89% and the player's health is 21.
+[g01 1:20.0] (19s) The player is navigating through a dimly lit room with a door and a window. The player is using a weapon to attack the enemy.
+[g01 1:30.0] (19s) The player is aiming at a target, and the screen shows a scoreboard with the player's score and the number of kills.
+[g01 1:40.0] (21s) The player is aiming at a character in a room with a red and blue background. The character is wearing a helmet and appears to be in a fighting stance. The player's health bar is at 850, and the health meter is at 850. The health meter is also at 850. The health meter is
+[g01 1:50.0] (20s) The player is aiming at a large, metallic object with a glowing blue light. The player is aiming at the object with a gun. The game is paused, and the player is in a state of readiness to engage the object.
+[g01 2:00.0] (18s) The player is aiming at a target, and the screen shows a score of 25 points.
+[g01 2:10.0] (21s) The player is navigating through a virtual environment with a red and white color scheme. The player is using a weapon to attack enemies. The game is in a first-person perspective, and the player is using a weapon to attack enemies. The game is in a first-person perspective, and the player is using a weapon to attack enemies. The game
+[g01 2:20.0] (10s) The player is jumping and swinging at a target.
+[g02 0:00.0] (21s) The player is aiming at a target, and the game is paused. The player is holding a gun and aiming at the target. The game is paused, and the player is holding a gun. The game is paused, and the player is holding a gun. The game is paused, and the player is holding a gun. The game is paused,
+[g02 0:10.0] (20s) The player is aiming at a target on a snowy terrain. The game's interface shows a scoreboard with the player's current score and the number of points they have earned. The player is also shown in a different location, possibly a different game or environment.
+[g02 0:20.0] (19s) The player is navigating through a rocky terrain with a vehicle. The vehicle is moving forward and appears to be in motion. The player's health bar is visible, and the game's score is displayed.
+[g02 0:30.0] (21s) The player is aiming a gun at a target. The player is in a snowy environment with a blue sky and a snowy landscape. The player is aiming at a target with a gun. The player is in a snowy environment with a blue sky and a snowy landscape. The player is aiming at a target with a gun. The player is in a snowy
+[g02 0:40.0] (20s) The player is navigating through a snowy environment with a red and white building in the background. The player is using a weapon to attack the building.
+[g02 0:50.0] (19s) The player is aiming at a target, and the screen shows a scoreboard with the player's current score.
+[g02 1:00.0] (18s) The player is aiming at a target, firing a weapon, and then moving forward.
+[g02 1:10.0] (19s) The player is navigating through a city with a futuristic cityscape. The player is using a weapon to attack the enemy.
+[g02 1:20.0] (20s) The player is in a battle with a large, armored robot. The player is aiming at the robot and is using a gun to shoot it. The robot is moving around the player and is in a state of flight.
+[g02 1:30.0] (19s) The player is running towards a building with a red flag on top. The player is aiming a gun at the building.
+[g02 1:40.0] (19s) The player is running through a room with a gun in hand. The player is aiming at a target on the ground.
+[g02 1:50.0] (20s) The player is driving a vehicle through a rocky terrain. The vehicle is equipped with a gun and a weapon. The player is aiming at a target on the ground. The vehicle is moving forward and the player is aiming at the target.
+[g02 2:00.0] (19s) The player is navigating through a virtual environment, navigating through a circular path, and shooting at enemies.
+[g02 2:10.0] (22s) The player is navigating through a city, using a map to navigate through different areas. The player is also using a map to navigate through different areas. The player is using a map to navigate through different areas. The player is using a map to navigate through different areas. The player is using a map to navigate through different areas. The player is using
+[g02 2:20.0] (19s) The player is aiming at a red object on a rocky cliff. The game's interface shows a scoreboard with the player's current score and the time remaining.
+[g02 2:30.0] (19s) The player is aiming at a target, and the screen shows a score of 24.
+[g02 2:40.0] (19s) The player is aiming a gun at a target, and the screen shows the player's health bar and the score.
+[g02 2:50.0] (19s) The player is aiming at a large, rocky structure with a purple and white color scheme. The player is aiming at the structure with a gun.
+[g02 3:00.0] (20s) The player is aiming at a target and shooting at it. The game is paused, and the player is in a state of readiness to engage in combat.
+[g02 3:10.0] (19s) The player is navigating through a virtual environment, shooting at enemies, and interacting with the game's interface.
+[g02 3:20.0] (20s) The player is navigating through a virtual environment with a cityscape in the background. The player is using a weapon to attack the enemy.
+[g02 3:30.0] (19s) The player is aiming a gun at a target, and the screen shows the player's health bar and the number of shots fired.
+[g02 3:40.0] (19s) The player is aiming at a target, and the screen shows the score and the number of shots taken.
+[g02 3:50.0] (19s) The player is aiming at a target, and the screen shows a scoreboard with the player's current score and the number of points they have earned.
+[g02 4:00.0] (19s) The player is running through a snowy area with a red and blue color scheme. The player is aiming at a target on the ground.
+[g02 4:10.0] (19s) The player is navigating through a dark, industrial environment with a red arrow pointing towards a door. The player is using a weapon to attack the enemy.
+[g02 4:20.0] (19s) The player is aiming a gun at a target, and the screen shows the score and the number of kills.

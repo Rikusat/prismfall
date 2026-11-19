@@ -10,7 +10,7 @@ t1 = float(sys.argv[5]) if len(sys.argv) > 5 else 1e9
 cols = int(sys.argv[6]) if len(sys.argv) > 6 else 4
 rows = int(sys.argv[7]) if len(sys.argv) > 7 else 5
 tw = int(sys.argv[8]) if len(sys.argv) > 8 else 480
-out = os.path.join(r"C:\xgear_tools\ref_frames", name)
+out = os.path.join(os.environ.get("REF_OUT", r"C:\xgear_tools\ref_frames"), name)   # 🔴 商用の画面 = git に入れない場所へ
 os.makedirs(out, exist_ok=True)
 for f in glob.glob(os.path.join(out, "f_*.jpg")):
     os.remove(f)
