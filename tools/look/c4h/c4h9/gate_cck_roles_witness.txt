@@ -1,0 +1,8 @@
+[2026.11.19-03.50.08:226][  1]LogTemp: Warning: [CC-GEAR] XGearCCPawn_0 役割=ASSAULT 鍵=CC_ASSAULT_01 ｜ メッシュ=CC_ASSAULT_01_ai ｜ 機首の補正 -90° ｜ 船体 長 2.69 × 幅 1.71 × 高 0.72 m（最長辺 2.69m へ等倍 ×2.736） ｜ 当た
+[2026.11.19-03.50.08:230][  1]LogTemp: Warning: [CC-GEAR] XGearCCPawn_1 役割=ASSAULT 鍵=CC_ASSAULT_01 ｜ メッシュ=CC_ASSAULT_01_ai ｜ 機首の補正 -90° ｜ 船体 長 2.69 × 幅 1.71 × 高 0.72 m（最長辺 2.69m へ等倍 ×2.736） ｜ 当た
+[2026.11.19-03.50.08:246][  1]LogTemp: Warning: [CC-GEAR] XGearCCPawn_2 役割=DEFENDER 鍵=CC_DEFENDER_01 ｜ メッシュ=CC_DEFENDER_01_ai ｜ 機首の補正 -90° ｜ 船体 長 1.97 × 幅 2.20 × 高 1.19 m（最長辺 2.20m へ等倍 ×2.245） ｜ 当
+[2026.11.19-03.50.08:249][  1]LogTemp: Warning: [CC-GEAR] XGearCCPawn_3 役割=DEFENDER 鍵=CC_DEFENDER_01 ｜ メッシュ=CC_DEFENDER_01_ai ｜ 機首の補正 -90° ｜ 船体 長 1.97 × 幅 2.20 × 高 1.19 m（最長辺 2.20m へ等倍 ×2.245） ｜ 当
+[2026.11.19-03.50.08:264][  1]LogTemp: Warning: [CC-GEAR] XGearCCPawn_4 役割=SUPPORT 鍵=CC_SUPPORT_01 ｜ メッシュ=CC_SUPPORT_01_ai ｜ 機首の補正 -90° ｜ 船体 長 2.46 × 幅 1.86 × 高 0.94 m（最長辺 2.46m へ等倍 ×2.041） ｜ 当た
+[2026.11.19-03.50.08:268][  1]LogTemp: Warning: [CC-GEAR] XGearCCPawn_5 役割=SUPPORT 鍵=CC_SUPPORT_01 ｜ メッシュ=CC_SUPPORT_01_ai ｜ 機首の補正 -90° ｜ 船体 長 2.46 × 幅 1.86 × 高 0.94 m（最長辺 2.46m へ等倍 ×2.041） ｜ 当た
+[2026.11.19-03.50.08:284][  1]LogTemp: Warning: [CC-GEAR] XGearCCPawn_6 役割=OPERATOR 鍵=CC_OPERATOR_01 ｜ メッシュ=CC_OPERATOR_01_ai ｜ 機首の補正 -90° ｜ 船体 長 2.56 × 幅 3.20 × 高 1.26 m（最長辺 3.20m へ等倍 ×3.245） ｜ 当
+[2026.11.19-03.50.08:288][  1]LogTemp: Warning: [CC-GEAR] XGearCCPawn_7 役割=OPERATOR 鍵=CC_OPERATOR_01 ｜ メッシュ=CC_OPERATOR_01_ai ｜ 機首の補正 -90° ｜ 船体 長 2.56 × 幅 3.20 × 高 1.26 m（最長辺 3.20m へ等倍 ×3.245） ｜ 当
