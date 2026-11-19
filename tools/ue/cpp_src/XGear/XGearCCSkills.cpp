@@ -9,6 +9,8 @@
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
 #include "XGearCCWall.h"
+#include "XGearCCTeamState.h"
+#include "XGearCCDrone.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 
@@ -34,6 +36,29 @@ namespace
 	float AngleDeg(const FVector& Dir, const FVector& To)
 	{
 		return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Dir.GetSafeNormal(), To.GetSafeNormal()), -1.f, 1.f)));
+	}
+}
+
+namespace
+{
+	// 照準の先の床の 1 点（MaxM まで）。照準が機体に乗っていたら、その足元。床が無い = false
+	bool AimFloorPoint(UWorld* W, const AXGearCCPawn* P, float MaxM, FVector& Out)
+	{
+		FCollisionObjectQueryParams ObjA, ObjS;
+		ObjA.AddObjectTypesToQuery(ECC_WorldStatic);
+		ObjA.AddObjectTypesToQuery(ECC_Pawn);
+		ObjS.AddObjectTypesToQuery(ECC_WorldStatic);
+		const FVector Here = P->GetActorLocation(), Eye = Here + FVector(0.f, 0.f, 30.f), Dir = AimDirOf(P);
+		FVector Aim = Eye + Dir * (MaxM * 100.f);
+		FHitResult H;
+		if (W->LineTraceSingleByObjectType(H, Eye, Eye + Dir * 12000.f, ObjA, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCAimFloor), false, P))) { Aim = H.ImpactPoint; }
+		FVector2D D2(Aim.X - Here.X, Aim.Y - Here.Y);
+		const float Dist = FMath::Min(float(D2.Size()), MaxM * 100.f);
+		if (!D2.Normalize()) { return false; }
+		const FVector2D XY = FVector2D(Here.X, Here.Y) + D2 * Dist;
+		if (!W->LineTraceSingleByObjectType(H, FVector(XY.X, XY.Y, Here.Z + 1500.f), FVector(XY.X, XY.Y, Here.Z - 2500.f), ObjS, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCAimFloor2), false))) { return false; }
+		Out = H.ImpactPoint;
+		return true;
 	}
 }
 
@@ -224,8 +249,6 @@ void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 		if (K.WallRechargeT >= Skill::WallRechargeSec) { ++K.WallCharges; K.WallRechargeT = (K.WallCharges < Skill::WallChargeN) ? (K.WallRechargeT - Skill::WallRechargeSec) : 0.f; }
 	}
 	// ---- Q ★ 結晶の壁: 押した = 下見の始め（向きを横に戻す）・下見の間の右クリック = 90° 回す・離した = 置く ----
-	if ((Edge & 1) != 0) { K.bWallVertical = false; }
-	if (P->Move->bSkillQ && (Edge & 8) != 0) { K.bWallVertical = !K.bWallVertical; }
 	if (bCan && (Edge & 16) != 0)
 	{
 		FVector C = FVector::ZeroVector;
@@ -235,7 +258,7 @@ void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁 %s → 置けない（回数が無い）"), T, *P->GetName());
 		}
-		else if (!AXGearCCWall::FindPlace(W, P, P->Move->SkAimYawDeg, P->Move->SkAimPitchDeg, K.bWallVertical, C, Yaw, Mask))
+		else if (!AXGearCCWall::FindPlace(W, P, P->Move->SkAimYawDeg, P->Move->SkAimPitchDeg, P->Move->bSkOptV, C, Yaw, Mask))
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁 %s → 置けない（床が無い・動く物の上）"), T, *P->GetName());
 		}
@@ -252,7 +275,7 @@ void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 				int32 Nn = 0;
 				for (int32 i = 0; i < AXGearCCWall::NodeN; ++i) { Nn += (Mask >> i) & 1; }
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁 %s → 置いた（%s・節 %d 枚・機体から %.1f m・固まる t=%.2f・崩れる t=%.2f・残り %d 回）"), T, *P->GetName(),
-				       K.bWallVertical ? TEXT("縦") : TEXT("横"), Nn, float(FVector::Dist2D(C, P->GetActorLocation())) / 100.f, T + Skill::WallWindupSec + Skill::WallGrowSec,
+				       P->Move->bSkOptV ? TEXT("縦") : TEXT("横"), Nn, float(FVector::Dist2D(C, P->GetActorLocation())) / 100.f, T + Skill::WallWindupSec + Skill::WallGrowSec,
 				       T + Skill::WallWindupSec + Skill::WallGrowSec + Skill::WallLifeSec, K.WallCharges);
 			}
 		}
@@ -309,6 +332,151 @@ void UXGearCCRules::TickDefenderFields(AXGearCCPawn* P, bool bCan, uint8 Edge)
 	}
 }
 
+void UXGearCCRules::EnsureTeamStates()
+{
+	UWorld* W = GetWorld();
+	for (int32 t = 0; t < 2; ++t)
+	{
+		if (TeamSt[t].IsValid()) { continue; }
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AXGearCCTeamState* Ts = W->SpawnActor<AXGearCCTeamState>(AXGearCCTeamState::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SP))
+		{
+			Ts->Team = int8(t);
+			TeamSt[t] = Ts;
+		}
+	}
+}
+
+void UXGearCCRules::TickOperator(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
+{
+	UWorld* W = GetWorld();
+	FXGearCCSkillState& K = P->Sk;
+	const float T = MatchT();
+	AXGearCCTeamState* Ts = TeamSt[FMath::Clamp(P->Team, 0, 1)].Get();
+	// ---- Q ★ リコンスキャン: 押した瞬間に r 70 m の内に居た敵に 5 秒の印（味方だけに配る）----
+	if (bCan && (Edge & 1) != 0)
+	{
+		if (Now() < K.ScanReadyAt) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f リコンスキャン %s → 使えない（再使用まで %.1f 秒）"), T, *P->GetName(), K.ScanReadyAt - Now()); }
+		else if (Ts)
+		{
+			int32 N = 0;
+			for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+			{
+				if (It->bDead || It->Team == P->Team) { continue; }
+				if (FVector::Dist(It->GetActorLocation(), P->GetActorLocation()) > Skill::ScanRM * 100.f) { continue; }
+				Ts->ServerMark(*It, Now() + Skill::ScanSec);
+				++N; ++MarksMade;
+			}
+			K.ScanReadyAt = Now() + Skill::ScanCdSec;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f リコンスキャン %s（r %.0f m・敵 %d 機に %.0f 秒の印）"), T, *P->GetName(), Skill::ScanRM, N, Skill::ScanSec);
+		}
+	}
+	// ---- E ★ 追尾ドローン ----
+	if (bCan && (Edge & 2) != 0)
+	{
+		if (Now() < K.DroneReadyAt) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 追尾ドローン %s → 使えない（再使用まで %.1f 秒）"), T, *P->GetName(), K.DroneReadyAt - Now()); }
+		else
+		{
+			AXGearCCPawn* Tg = PickByAim(P, false, Skill::DroneConeDeg, Skill::DroneRangeM, false);
+			if (!Tg && Ts)
+			{
+				// 印の付いた敵のうち、照準にいちばん近い物（壁越しでも）
+				float BestA = 181.f;
+				for (const FXGearCCMark& M : Ts->Marks)
+				{
+					AXGearCCPawn* C = M.Target;
+					if (!C || C->bDead || Now() >= M.EndTime || !CanHarm(P, C)) { continue; }
+					const float A = AngleDeg(AimDirOf(P), EyeOf(C) - EyeOf(P));
+					if (A < BestA) { BestA = A; Tg = C; }
+				}
+			}
+			if (!Tg) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 追尾ドローン %s → （照準の先にも、印の付いた敵にも相手が居ない）"), T, *P->GetName()); }
+			else
+			{
+				FActorSpawnParameters SP;
+				SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				if (AXGearCCDrone* Dr = W->SpawnActor<AXGearCCDrone>(AXGearCCDrone::StaticClass(), P->GetActorLocation() + FVector(0.f, 0.f, 200.f), FRotator::ZeroRotator, SP))
+				{
+					Dr->Team = int8(P->Team);
+					Dr->Owner0 = P;
+					Dr->Target = Tg;
+					Dr->HP = Skill::DroneHP;
+					Drones.Add(Dr);
+					++DronesSent;
+					K.DroneReadyAt = Now() + Skill::DroneCdSec;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 追尾ドローン %s → %s（間隔 %.1f m）"), T, *P->GetName(), *Tg->GetName(), float(FVector::Dist(Tg->GetActorLocation(), P->GetActorLocation())) / 100.f);
+				}
+			}
+		}
+	}
+	// ---- F サテライトレイ（奥の手・終盤は 2 発）----
+	const bool bFree = Now() < K.RayFreeUntil;
+	if (bCan && (Edge & 4) != 0 && (K.Ult >= 100.f || bFree))
+	{
+		FVector Pt = FVector::ZeroVector;
+		if (P->InOwnBaseZone()) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f サテライトレイ %s → 出せない（自陣の拠点の区画の中）"), T, *P->GetName()); }
+		else if (!AimFloorPoint(W, P, Skill::RayRangeM, Pt)) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f サテライトレイ %s → 指せない（照準の先に床が無い）"), T, *P->GetName()); }
+		else
+		{
+			const bool bEnd = (GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime);
+			if (bFree) { K.RayFreeUntil = 0.f; }
+			else { K.Ult = 0.f; if (bEnd) { K.RayFreeUntil = Now() + Skill::RayEndgameFreeSec; } }
+			FXGearCCField Fd;
+			Fd.Pos = Pt + FVector(0.f, 0.f, 80.f);
+			Fd.R = Skill::RayRM;
+			Fd.EndTime = Now() + Skill::RayWindupSec;
+			Fd.Kind = 4;
+			Fd.Team = int8(P->Team);
+			GS->Fields.Add(Fd);
+			FieldOwners.Add(P);
+			FieldHP.Add(0.f);
+			++RayCasts;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f サテライトレイ %s（機体から %.1f m・前触れ %.1f 秒・r %.0f m%s）"), T, *P->GetName(), float(FVector::Dist2D(Pt, P->GetActorLocation())) / 100.f,
+			       Skill::RayWindupSec, Skill::RayRM, bFree ? TEXT("・終盤の 2 発目") : (bEnd ? TEXT("・終盤 = 6 秒の間もう 1 発") : TEXT("")));
+		}
+	}
+}
+
+void UXGearCCRules::TickDrones(float Dt)
+{
+	for (int32 i = Drones.Num() - 1; i >= 0; --i)
+	{
+		AXGearCCDrone* D = Drones[i].Get();
+		if (!D) { Drones.RemoveAt(i); continue; }
+		AXGearCCPawn* Tg = D->Target.Get();
+		const TCHAR* End = nullptr;
+		if (!Tg || Tg->bDead) { End = TEXT("相手が居なくなった"); }
+		else if (!D->bAttached)
+		{
+			D->ChaseT += Dt;
+			const FVector Goal = Tg->GetActorLocation() + FVector(0.f, 0.f, 200.f), Pos = D->GetActorLocation();
+			const float Dist = float(FVector::Dist(Pos, Goal));
+			if (Dist <= Skill::DroneReachM * 100.f)
+			{
+				D->bAttached = true;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 追尾ドローンが張り付いた → %s（追った %.2f 秒）"), MatchT(), *Tg->GetName(), D->ChaseT);
+			}
+			else if (D->ChaseT >= Skill::DroneChaseSec) { End = TEXT("届かなかった"); }
+			else { D->SetActorLocation(Pos + (Goal - Pos).GetSafeNormal() * FMath::Min(Dist, Skill::DroneSpeedMps * 100.f * Dt)); }
+		}
+		else
+		{
+			D->AttachT += Dt;
+			D->SetActorLocation(Tg->GetActorLocation() + FVector(0.f, 0.f, 200.f));
+			if (AXGearCCTeamState* Ts = TeamSt[FMath::Clamp(int32(D->Team), 0, 1)].Get()) { Ts->ServerMark(Tg, Now() + 0.5f); }
+			ApplyDamage(Tg, Skill::DroneDps * Dt, D->Owner0.Get(), TEXT("ドローン"));
+			if (D->AttachT >= Skill::DroneAttachSec) { End = TEXT("張り付きの終わり"); }
+		}
+		if (End)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 追尾ドローンが消えた（%s）"), MatchT(), End);
+			D->Destroy();
+			Drones.RemoveAt(i);
+		}
+	}
+}
+
 void UXGearCCRules::RemoveField(int32 Index)
 {
 	if (!GS || !GS->Fields.IsValidIndex(Index)) { return; }
@@ -320,9 +488,15 @@ void UXGearCCRules::RemoveField(int32 Index)
 void UXGearCCRules::ResetSkill(AXGearCCPawn* P, bool bKeepUlt)
 {
 	if (!P) { return; }
-	const float U = P->Sk.Ult;
+	const FXGearCCSkillState Old = P->Sk;
 	P->Sk = FXGearCCSkillState();
-	if (bKeepUlt) { P->Sk.Ult = U; }
+	if (bKeepUlt)
+	{
+		// 復帰: 奥の手のたまりと、回数・再使用は持ち越す（倒されると満に戻る、にしない = 監査 段 4 波 2）
+		P->Sk.Ult = Old.Ult;
+		P->Sk.WallCharges = Old.WallCharges; P->Sk.WallRechargeT = Old.WallRechargeT;
+		P->Sk.CanopyReadyAt = Old.CanopyReadyAt; P->Sk.ScanReadyAt = Old.ScanReadyAt; P->Sk.DroneReadyAt = Old.DroneReadyAt;
+	}
 	P->StatusBits = 0;
 	P->BeamAlly = nullptr;
 	P->BeamFoe = nullptr;
@@ -336,6 +510,9 @@ void UXGearCCRules::ClearSkillView()
 	if (!W) { return; }
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { ResetSkill(*It, true); }
 	if (GS) { GS->Fields.Reset(); }
+	for (const TWeakObjectPtr<AXGearCCDrone>& Dr : Drones) { if (Dr.IsValid()) { Dr->Destroy(); } }
+	Drones.Reset();
+	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerPrune(1.0e9f); } }
 	FieldOwners.Reset();
 	FieldHP.Reset();
 }
@@ -344,6 +521,9 @@ void UXGearCCRules::TickSkills(float Dt)
 {
 	UWorld* W = GetWorld();
 	if (!W) { return; }
+	EnsureTeamStates();
+	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerPrune(Now()); } }
+	TickDrones(Dt);
 	// ---- 1. この回りに集める効果を戻す・時間で切れる物を進める ----
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
@@ -443,6 +623,7 @@ void UXGearCCRules::TickSkills(float Dt)
 		P->Move->SkillEdge = 0;
 		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 2) { TickSupport(P, Dt, bCan, Edge); }
 		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 1) { TickDefender(P, Dt, bCan, Edge); TickDefenderFields(P, bCan, Edge); }
+		if (FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1) == 3) { TickOperator(P, Dt, bCan, Edge); }
 		// EN: 1.5 秒使わないと 12 /s で戻る
 		if (K.EN >= EN0) { K.ENIdleT += Dt; if (K.ENIdleT >= Skill::EnRegenWaitSec) { K.EN = FMath::Min(100.f, K.EN + Skill::EnRegenPerSec * Dt); } }
 		// 奥の手: +1 /s・コアの内部に居る間 +1 /s・与ダメと回復 40 ごとに +1（UltAcc）
@@ -455,6 +636,27 @@ void UXGearCCRules::TickSkills(float Dt)
 		const FXGearCCField& Fd = GS->Fields[i];
 		if (Now() >= Fd.EndTime)
 		{
+			if (Fd.Kind == 4)
+			{
+				// サテライトレイ: 前触れの終わり = 中心 350・縁 40%（敵対の効果の口を通る = 拠点の安全地帯の中には効かない）
+				AXGearCCPawn* Ow = FieldOwners.IsValidIndex(i) ? FieldOwners[i].Get() : nullptr;
+				int32 NHit = 0;
+				for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+				{
+					AXGearCCPawn* T2 = *It;
+					if (T2->bDead || int32(Fd.Team) == T2->Team) { continue; }
+					const FVector Dd = T2->GetActorLocation() - FVector(Fd.Pos);
+					const float D2 = float(Dd.Size2D()) / 100.f;
+					if (D2 > Fd.R || FMath::Abs(Dd.Z) > 600.f) { continue; }
+					const float Dm = ApplyDamage(T2, Skill::RayDamage * FMath::Lerp(1.f, Skill::RayEdgeK, D2 / FMath::Max(Fd.R, 0.1f)), Ow, TEXT("サテライトレイ"));
+					if (Dm > 0.f)
+					{
+						++NHit; ++RayHits;
+						UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f サテライトレイが当たった %s（中心から %.2f m・%.1f）"), MatchT(), *T2->GetName(), D2, Dm);
+					}
+				}
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f サテライトレイの着弾（当たった %d 機）"), MatchT(), NHit);
+			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 区画が消えた（種類 %d・r %.0f m）"), MatchT(), int32(Fd.Kind), Fd.R);
 			GS->Fields.RemoveAt(i); FieldOwners.RemoveAt(i); FieldHP.RemoveAt(i);
 			continue;

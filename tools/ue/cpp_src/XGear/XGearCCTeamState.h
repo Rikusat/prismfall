@@ -1,0 +1,47 @@
+// XGearCCTeamState — 味方だけに配る器（完成フェーズ 段 4 波 3・docs/86 §6・N-10・N-16）。チームごとに 1 つ。
+//   届く相手 = 見る側の機体のチームが同じクライアントだけ（IsNetRelevantFor）。敵のクライアントには、アクタそのものが届かない。
+//   載せる物 = 見えている敵の印（スキャン・追尾ドローン）・着地の予定（オペレーターの飛行）。
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Info.h"
+#include "XGearCCTeamState.generated.h"
+
+class AXGearCCPawn;
+
+USTRUCT()
+struct FXGearCCMark
+{
+	GENERATED_BODY()
+	UPROPERTY() TObjectPtr<AXGearCCPawn> Target;
+	UPROPERTY() float EndTime = 0.f;   // 終わるサーバーの時刻
+};
+
+USTRUCT()
+struct FXGearCCLandPlan
+{
+	GENERATED_BODY()
+	UPROPERTY() TObjectPtr<AXGearCCPawn> Who;
+	UPROPERTY() FVector_NetQuantize Pos = FVector::ZeroVector;
+	UPROPERTY() float EndTime = 0.f;
+};
+
+UCLASS()
+class AXGearCCTeamState : public AInfo
+{
+	GENERATED_BODY()
+public:
+	AXGearCCTeamState();
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual bool IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const override;
+
+	UPROPERTY(Replicated) int8 Team = -1;
+	UPROPERTY(Replicated) TArray<FXGearCCMark> Marks;        // 見えている敵（味方の画面で、壁越しでも印と HP の棒が出る）
+	UPROPERTY(Replicated) TArray<FXGearCCLandPlan> Lands;    // 着地の予定（味方の画面にだけ描く）
+
+	static AXGearCCTeamState* Get(const UWorld* W, int32 InTeam);   // 手元に届いている器（敵の物は届かない = nullptr）
+	bool IsMarked(const AXGearCCPawn* P, float Now) const;
+	// ---- サーバーの側 ----
+	void ServerMark(AXGearCCPawn* Target, float EndTime);   // 印を付ける（在れば延ばす）
+	void ServerPrune(float Now);                             // 終わった印・倒れた機体の印を消す
+};

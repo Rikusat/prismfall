@@ -145,6 +145,7 @@ def selftest(reg):
             ("n3_move_random", "XGearCCMovement.cpp", "\nstatic float _T2() { return FMath::FRand(); }\n"),
             ("n12_rpc_unregistered", "XGearCCPawn.h", "\n	UFUNCTION(Server, Unreliable) void ServerCheatSetScore(int32 V);\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T7(AXGearCCPawn* P) { P->Move->bStun = false; }\n"),
+            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T8(AXGearCCWall* W) { W->Mask = 31; }\n"),
             ("n10_team_only_leak", "XGearCCPawn.cpp", "\nvoid _T4() { DOREPLIFETIME(AXGearCCPawn, bIsDecoy); }\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T5(AXGearCCPawn* P) { P->HP = 9999.f; }\n"),
             ("n2_gm_reads", "XGearCCGameState.cpp", "\nstatic void _T6(UWorld* W) { auto* G = Cast<AXGearCCGameMode>(W->GetAuthGameMode()); (void)G; }\n"),

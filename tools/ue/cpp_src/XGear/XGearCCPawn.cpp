@@ -1479,6 +1479,14 @@ FVector AXGearCCPawn::MuzzleWorld(const FVector& Dir) const
 	return Hull->GetComponentLocation() + FVector(0.f, 0.f, 30.f) + Dir * ((Move ? Move->HalfLenCm : 160.f) + 60.f);
 }
 
+float AXGearCCPawn::NetLeadSec() const
+{
+	// 控えの数 = サーバーがまだ知らせてこない入力の数 ≈ 行きの遅れ + サーバーの溜め + 帰りの遅れ。手元のサーバーの時刻は帰りの遅れの分だけ古い = 足すとちょうど合う（実測 = docs/86 §4.1）
+	//   上限 60 刻み（0.5 秒）= 知らせが欠けて控えが伸びたときに、先行分が伸び続けない
+	if (!Move || Move->NetMode != UXGearCCMovement::ECCNetMode::ClientOwn) { return 0.f; }
+	return float(FMath::Min(Move->History.Num(), 60)) * Move->FixedDt * XGearCCSimStat::LeadK();
+}
+
 bool AXGearCCPawn::InOwnBaseZone() const
 {
 	const UXGearCCBoard* B = UXGearCCBoard::Get(GetWorld());
@@ -1540,11 +1548,6 @@ void AXGearCCPawn::TickFireInput()
 	Move->bSkillE = PC->IsInputKeyDown(EKeys::E);
 	Move->bSkillF = PC->IsInputKeyDown(EKeys::F);
 	Move->bSkillAlt = PC->IsInputKeyDown(EKeys::RightMouseButton);
-	// 壁の下見の向き（手元）: Q を押した = 横に戻す・下見の間の右クリック = 90° 回す（サーバーの数え方と同じ）
-	if (Move->bSkillQ && !bPrevQKey) { bWallVertLocal = false; }
-	if (Move->bSkillQ && Move->bSkillAlt && !bPrevAltKey) { bWallVertLocal = !bWallVertLocal; }
-	bPrevQKey = Move->bSkillQ;
-	bPrevAltKey = Move->bSkillAlt;
 	if (XGearCCSimStat::NetAutoSkill())
 	{
 		// 試し（段 4）: 試合の時計の 12 秒の周期で押す（サーバーの台本 5 の 減速 3〜6・麻痺 8〜9.5 と重ならない所）
@@ -1928,12 +1931,13 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		const AXGearCCGameState* GSf = AXGearCCGameState::Get(GetWorld());
 		if (GSf && !bDead && !InOwnBaseZone())
 		{
-			const float LeadF = (Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn) ? float(Move->History.Num()) * Move->FixedDt * XGearCCSimStat::LeadK() : 0.f;
+			const float LeadF = NetLeadSec();
 			for (const FXGearCCField& Fd : GSf->Fields)
 			{
 				if (Fd.Kind != 2 || int32(Fd.Team) == Team || GSf->Now() + LeadF >= Fd.EndTime || Move->NSlow >= 4) { continue; }
 				Move->SlowCm[Move->NSlow] = FVector2D(Fd.Pos.X, Fd.Pos.Y);
 				Move->SlowRCm[Move->NSlow] = Fd.R * 100.f;
+				Move->SlowZCm[Move->NSlow] = float(Fd.Pos.Z);
 				++Move->NSlow;
 			}
 		}

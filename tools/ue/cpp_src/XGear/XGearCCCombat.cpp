@@ -7,6 +7,7 @@
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
 #include "XGearCCWall.h"
+#include "XGearCCDrone.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -132,11 +133,27 @@ void UXGearCCRules::TickCombat(float Dt)
 			{
 				const float Dist = Pr.Travel + float(FVector::Dist(A, Hit.ImpactPoint)) / 100.f;
 				const float K = (Wp.FalloffFromM > 0.f && Dist > Wp.FalloffFromM) ? FMath::Lerp(1.f, Wp.FalloffK, FMath::Clamp((Dist - Wp.FalloffFromM) / FMath::Max(Wp.RangeM - Wp.FalloffFromM, 0.1f), 0.f, 1.f)) : 1.f;
-				const float D = ApplyDamage(T, Wp.Damage * K, Pr.Owner.Get(), Wp.Name);
+				// 🔴 段 4 波 3: 終盤の過負荷（オペレーターの主射撃 +40%・相が終盤から後）
+				const float OverK = (Pr.Owner.IsValid() && Pr.Owner->RoleIdx == 3 && (GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime)) ? Skill::OverloadK : 1.f;
+				const float D = ApplyDamage(T, Wp.Damage * K * OverK, Pr.Owner.Get(), Wp.Name);
 				if (D > 0.f)
 				{
 					++ShotsHit;
 					if (Pr.Owner.IsValid()) { Pr.Owner->ClientHit(T, D, T->bDead); }
+				}
+			}
+			if (AXGearCCDrone* Dr = Cast<AXGearCCDrone>(Hit.GetActor()))
+			{
+				// 🔴 段 4 波 3: 追尾ドローン（敵の弾だけ削る・HP 150）
+				if (int32(Dr->Team) != Pr.Team)
+				{
+					Dr->HP -= Wp.Damage;
+					if (Dr->HP <= 0.f)
+					{
+						++DronesDown;
+						UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 追尾ドローンが落とされた"), MatchT());
+						Dr->Destroy();
+					}
 				}
 			}
 			if (AXGearCCWall* Wl = Cast<AXGearCCWall>(Hit.GetActor()))

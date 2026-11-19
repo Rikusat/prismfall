@@ -881,7 +881,7 @@ void UXGearCCMovement::StepOnce(float Dt)
 	if (NSlow > 0 && UpdatedComponent)
 	{
 		const FVector L0 = UpdatedComponent->GetComponentLocation();
-		for (int32 i = 0; i < NSlow; ++i) { if (FVector2D::DistSquared(FVector2D(L0.X, L0.Y), SlowCm[i]) <= SlowRCm[i] * SlowRCm[i]) { bInSlowField = true; break; } }
+		for (int32 i = 0; i < NSlow; ++i) { if (FMath::Abs(float(L0.Z) - SlowZCm[i]) <= 600.f && FVector2D::DistSquared(FVector2D(L0.X, L0.Y), SlowCm[i]) <= SlowRCm[i] * SlowRCm[i]) { bInSlowField = true; break; } }
 	}
 	SpeedKStep = SpeedK * (bInSlowField ? XGearCC::Skill::AnchorSlowK : 1.f);
 	const bool bNoBoostStep = bNoBoost || bInSlowField;
@@ -896,6 +896,9 @@ void UXGearCCMovement::StepOnce(float Dt)
 	if (bSkillE && !bPrevSkE) { SkillEdge |= 2; }
 	if (bSkillF && !bPrevSkF) { SkillEdge |= 4; }
 	if (bSkillAlt && !bPrevSkAlt) { SkillEdge |= 8; }
+	// 🔴 監査 段 4 波 2 の B-1: 壁の下見の向きは刻みの中で数える（フレームの最後の入力で見ない）
+	if (bSkillQ && !bPrevSkQ) { bSkOptV = false; }
+	if (bSkillQ && bSkillAlt && !bPrevSkAlt) { bSkOptV = !bSkOptV; }
 	if (!bSkillQ && bPrevSkQ) { SkillEdge |= 16; }
 	if (!bSkillE && bPrevSkE) { SkillEdge |= 32; }
 	if (!bSkillF && bPrevSkF) { SkillEdge |= 64; }

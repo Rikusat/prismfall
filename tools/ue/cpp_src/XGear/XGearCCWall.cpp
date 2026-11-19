@@ -96,7 +96,14 @@ bool AXGearCCWall::FindPlace(UWorld* W, const AXGearCCPawn* P, float AimYawDeg, 
 	const FVector Dir = FRotator(AimPitchDeg, AimYawDeg, 0.f).Vector();
 	FVector Aim = Eye + Dir * (Skill::WallRangeMaxM * 100.f);
 	FHitResult H;
-	if (W->LineTraceSingleByObjectType(H, Eye, Eye + Dir * 6000.f, Obj, Q)) { Aim = H.ImpactPoint; }
+	{
+		// 🔴 照準が機体に乗っていたら、その機体の所（足元の床は下で引く）= 敵の機体の向こうへ飛ばない
+		FCollisionObjectQueryParams ObjA;
+		ObjA.AddObjectTypesToQuery(ECC_WorldStatic);
+		ObjA.AddObjectTypesToQuery(ECC_Pawn);
+		FCollisionQueryParams Qa(SCENE_QUERY_STAT(XGearCCWallAim), false, P);
+		if (W->LineTraceSingleByObjectType(H, Eye, Eye + Dir * 6000.f, ObjA, Qa)) { Aim = H.ImpactPoint; }
+	}
 	FVector2D D2(Dir.X, Dir.Y);
 	if (!D2.Normalize()) { const FVector F = P->GetActorForwardVector(); D2 = FVector2D(F.X, F.Y).GetSafeNormal(); }
 	const float Dist = FMath::Clamp(float(FVector2D(Aim.X - Here.X, Aim.Y - Here.Y).Size()), Skill::WallRangeMinM * 100.f, Skill::WallRangeMaxM * 100.f);
@@ -149,7 +156,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 		if (const APlayerController* PC = W->GetFirstPlayerController())
 		{
 			const AXGearCCPawn* Me = Cast<AXGearCCPawn>(PC->GetPawn());
-			if (Me && Me->Move && Me->Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn) { Lead = float(Me->Move->History.Num()) * Me->Move->FixedDt * XGearCCSimStat::LeadK(); }
+			if (Me) { Lead = Me->NetLeadSec(); }
 		}
 	}
 	const float GrowFrom = SolidTime - Skill::WallGrowSec;

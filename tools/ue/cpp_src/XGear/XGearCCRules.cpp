@@ -1,5 +1,8 @@
 #include "XGearCCRules.h"
 #include "XGearCCBoard.h"
+#include "XGearCCTeamState.h"
+#include "XGearCCWall.h"
+#include "XGearCCDrone.h"
 #include "XGearCCGameState.h"
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
@@ -412,6 +415,63 @@ void UXGearCCRules::AdoptLateJoiners()
 
 void UXGearCCRules::TickTest()
 {
+	if (GXGearCCRuleTest == 8 && InPlay())
+	{
+		// 台本 8（スキル 波 3 = オペレーター）: コアの内部に A のオペレーター（O）と B の 2 機（B0・B1）。xgear.CCEndgameSec 60 と一緒に回す（60 秒から終盤）
+		//   4 = Q スキャン / 10 = E ドローン（B0 へ・張り付いて 160）/ 27 = E 2 機目（B0 を 54 m に離して、B0 がドローンを撃ち落とす）/ 36 = F レイ（B0 の足元・B1 は 5 m 横）
+		//   62 = F（終盤の 1 発目）・64 = F（奥の手なしの 2 発目）・66 = F（3 発目 = 出ない）/ 68〜70.5 = O が B1 を撃つ（過負荷 ×1.4）
+		TArray<AXGearCCPawn*> A, B;
+		AXGearCCPawn* Human = nullptr;
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled()) { Human = P; } else { (P->Team == 0 ? A : B).Add(P); } } }
+		AXGearCCPawn* O = nullptr;
+		for (AXGearCCPawn* P : A) { if (P->RoleIdx == 3) { O = P; break; } }
+		if (!O || B.Num() < 2 || !O->Move) { return; }
+		AXGearCCPawn* B0 = B[0];
+		AXGearCCPawn* B1 = B[1];
+		const float T = GS->Elapsed();
+		float ZF = 0.f;
+		const bool bLevel = O->InteriorFloorZM(ZF);
+		auto Put = [&](AXGearCCPawn* P, float Xm, float Ym, float Yaw) { if (bLevel) { P->PlaceAtLevel(FVector2D(Xm, Ym), Yaw, ZF); } else { P->PlaceAt(FVector2D(Xm, Ym), Yaw); } };
+		const AXGearCCTeamState* TsA = TeamSt[0].Get();
+		auto Mark = [&](const TCHAR* What)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 %d: %s ｜ 印 %d・B0 の HP %.1f・B1 の HP %.1f・出したドローン %d・落とされた %d・レイ %d 発（当たり %d）・O の奥の手 %.0f・当たった弾 %lld・相 %d"), T, TestStep, What,
+			       TsA ? TsA->Marks.Num() : -1, B0->HP, B1->HP, DronesSent, DronesDown, RayCasts, RayHits, O->Sk.Ult, ShotsHit, int32(GS->Phase));
+			++TestStep;
+		};
+		auto PutAll = [&]() { Put(O, 14.f, 0.f, 180.f); Put(B0, -16.f, 0.f, 0.f); Put(B1, -16.f, 5.f, 0.f); if (Human) { Put(Human, 26.f, 7.f, 180.f); } };
+		auto AimFloor = [&](AXGearCCPawn* To) { const FRotator R = ((To->GetActorLocation() - FVector(0.f, 0.f, 100.f)) - (O->GetActorLocation() + FVector(0.f, 0.f, 30.f))).Rotation(); O->Move->FireYawDeg = R.Yaw; O->Move->FirePitchDeg = R.Pitch; };
+		auto AimBody = [&](AXGearCCPawn* To) { const FRotator R = (To->GetActorLocation() - O->GetActorLocation()).Rotation(); O->Move->FireYawDeg = R.Yaw; O->Move->FirePitchDeg = R.Pitch; };
+		if (TestStep == 0 && T >= 3.f) { PutAll(); Mark(TEXT("置いた")); }
+		else if (TestStep == 1 && T >= 4.5f) { Mark(TEXT("O が Q を押した後（スキャン = 印 2）")); }
+		else if (TestStep == 2 && T >= 9.6f) { Mark(TEXT("5 秒の後（印 0）")); }
+		else if (TestStep == 3 && T >= 12.f) { Mark(TEXT("ドローンが張り付いている所（印 1）")); }
+		else if (TestStep == 4 && T >= 16.5f) { Mark(TEXT("ドローンの終わりの後（B0 に 4 秒 × 40）")); }
+		else if (TestStep == 5 && T >= 26.5f) { Put(B0, -40.f, 0.f, 0.f); Mark(TEXT("B0 を 54 m に離した")); }
+		else if (TestStep == 6 && T >= 30.f) { Mark(TEXT("2 機目を B0 が撃ち落とした後（B0 の HP は変わらない）")); }
+		else if (TestStep == 7 && T >= 35.5f) { PutAll(); O->Sk.Ult = 100.f; B0->HP = B0->MaxHP; B1->HP = B1->MaxHP; Mark(TEXT("置き直した・奥の手を満に・HP を満に")); }
+		else if (TestStep == 8 && T >= 38.f) { Mark(TEXT("レイの着弾の後（B0 = 中心 350・B1 = 5 m 横）")); }
+		else if (TestStep == 9 && T >= 61.f) { PutAll(); O->Sk.Ult = 100.f; B0->HP = B0->MaxHP; B1->HP = B1->MaxHP; Mark(TEXT("終盤・置き直した・奥の手を満に・HP を満に")); }
+		else if (TestStep == 10 && T >= 67.5f) { Mark(TEXT("終盤の F を 3 回 押した後（2 発だけ出る）")); }
+		else if (TestStep == 11 && T >= 71.5f) { Mark(TEXT("O が B1 を 2.5 秒 撃った後（過負荷 × 1.4）")); }
+		else if (TestStep == 12 && T >= 72.f) { Mark(TEXT("台本の終わり")); }
+		O->Move->bSkillQ = (T >= 4.f && T < 4.2f);
+		O->Move->bSkillE = (T >= 10.f && T < 10.2f) || (T >= 27.f && T < 27.2f);
+		O->Move->bSkillF = (T >= 36.f && T < 36.2f) || (T >= 62.f && T < 62.2f) || (T >= 64.f && T < 64.2f) || (T >= 66.f && T < 66.2f);
+		O->Move->bFire = (T >= 68.f && T < 70.5f);
+		if (T >= 68.f && T < 70.5f) { AimBody(B1); }
+		else if (T >= 35.9f && T < 67.f) { AimFloor(B0); }
+		else { AimBody(B0); }
+		// B0 は 27.2〜29.5 秒、飛んでくるドローンを撃つ
+		if (B0->Move)
+		{
+			AXGearCCDrone* Dr = nullptr;
+			for (const TWeakObjectPtr<AXGearCCDrone>& Dw : Drones) { if (Dw.IsValid()) { Dr = Dw.Get(); break; } }
+			B0->Move->bFire = (T >= 27.2f && T < 29.5f) && Dr != nullptr;
+			if (Dr) { const FRotator Rb = (Dr->GetActorLocation() - (B0->GetActorLocation() + FVector(0.f, 0.f, 30.f))).Rotation(); B0->Move->FireYawDeg = Rb.Yaw; B0->Move->FirePitchDeg = Rb.Pitch; }
+		}
+		return;
+	}
 	if (GXGearCCRuleTest == 6 && InPlay())
 	{
 		// 台本 6（スキル 波 2 = ディフェンダーの壁）: コアの内部に A のディフェンダー（D）と B の 1 機（B0）を 30 m 離して置く。
@@ -454,11 +514,34 @@ void UXGearCCRules::TickTest()
 		else if (TestStep == 14 && T >= 45.3f) { Mark(TEXT("D が F を押した後（アンカーフィールド）")); }
 		else if (TestStep == 15 && T >= 48.0f) { Mark(TEXT("B0 がブーストを押して区画の中を走っている所（頭打ち × 0.65・ブースト不可）")); }
 		else if (TestStep == 16 && T >= 52.5f) { Mark(TEXT("区画が消えた後")); B0->SetDrive(0.f, 0.f, true); }
-		else if (TestStep == 17 && T >= 53.f) { Mark(TEXT("台本の終わり")); }
+		else if (TestStep == 17 && T >= 55.5f) { PutAll(); Mark(TEXT("置き直した（3 枚目の前）")); }
+		else if (TestStep >= 18 && TestStep <= 20)
+		{
+			// 監査役の「測っていない所」: 生えている途中（節を決めた後・固まる 0.3 秒前）の壁の中心へ B0 を置く → 固まった後に動けるか
+			AXGearCCWall* Wl = nullptr;
+			for (TActorIterator<AXGearCCWall> Wt(GetWorld()); Wt; ++Wt) { Wl = *Wt; break; }
+			auto Where = [&](const TCHAR* What)
+			{
+				if (!Wl) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本: 壁の中の B0（%s）= 壁が無い"), T, What); return; }
+				const FVector L = Wl->GetActorTransform().InverseTransformPosition(B0->GetActorLocation());
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本: 壁の中の B0（%s）= 壁の中心から 厚さの向き %.2f m・長さの向き %.2f m・速さ %.1f・節のビット %d"), T, What, float(L.X) / 100.f, float(L.Y) / 100.f,
+				       B0->Move ? B0->Move->FwdSpeedMps : 0.f, int32(Wl->Mask));
+			};
+			if (TestStep == 18 && T >= 57.2f)
+			{
+				if (Wl) { const FVector Wp = Wl->GetActorLocation(); Put(B0, float(Wp.X) / 100.f, -float(Wp.Y) / 100.f, 0.f); }
+				Where(TEXT("置いた = 固まる 0.3 秒前"));
+				Mark(TEXT("B0 を生えている途中の壁の中心へ置いた"));
+			}
+			else if (TestStep == 19 && T >= 58.5f) { Where(TEXT("固まって 1 秒後・止まったまま")); Mark(TEXT("固まって 1 秒後")); }
+			else if (TestStep == 20 && T >= 60.5f) { Where(TEXT("前へ 2 秒 走らせた後")); Mark(TEXT("前へ 2 秒 走らせた後")); B0->SetDrive(0.f, 0.f, true); }
+			if (T >= 58.5f && T < 60.5f) { B0->SetDrive(1.f, 0.f, false); }
+		}
+		else if (TestStep == 21 && T >= 61.f) { Mark(TEXT("台本の終わり")); }
 		D->Move->bSkillE = (T >= 36.f && T < 36.2f);
 		D->Move->bSkillF = (T >= 45.f && T < 45.2f);
-		D->Move->bSkillQ = (T >= 4.f && T < 4.5f) || (T >= 20.f && T < 20.5f);
-		if (T >= 3.9f && T < 21.f) { AimD(); }
+		D->Move->bSkillQ = (T >= 4.f && T < 4.5f) || (T >= 20.f && T < 20.5f) || (T >= 56.f && T < 56.5f);
+		if ((T >= 3.9f && T < 21.f) || (T >= 55.6f && T < 57.f)) { AimD(); }
 		// B0 の射撃（6〜13 秒）: D を狙う
 		if (B0->Move)
 		{

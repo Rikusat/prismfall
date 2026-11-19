@@ -10,6 +10,8 @@
 #include "XGearCCRules.generated.h"
 
 class AXGearCCPawn;
+class AXGearCCTeamState;
+class AXGearCCDrone;
 class AXGearCCGameState;
 
 UCLASS()
@@ -72,6 +74,12 @@ private:
 	void TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
 	void TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
 	void TickDefenderFields(AXGearCCPawn* P, bool bCan, uint8 Edge);
+	void TickOperator(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
+	void TickDrones(float Dt);
+	void EnsureTeamStates();
+	TWeakObjectPtr<AXGearCCTeamState> TeamSt[2];          // 味方だけに配る器（チームごと）
+	TArray<TWeakObjectPtr<AXGearCCDrone>> Drones;
+	int32 MarksMade = 0, RayHits = 0, RayCasts = 0, DronesDown = 0, DronesSent = 0;   // 証人（台本）
 	int32 WallsPlaced = 0;       // 証人（台本）
 	TArray<float> FieldHP;       // GS->Fields と同じ並び（天蓋の HP・ほかは 0）
 	int64 CanopyHits = 0;

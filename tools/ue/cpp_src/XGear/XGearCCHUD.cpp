@@ -6,6 +6,7 @@
 #include "XGearCCExt.h"
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
+#include "XGearCCTeamState.h"   // 段 4 波 3: 見えている敵の印（味方だけに届く）
 #include "XGearCCTuning.h"
 #include "XGearShell.h"
 #include "Engine/Canvas.h"
@@ -96,7 +97,11 @@ void AXGearCCHUD::DrawHUD()
 					const float DistM = float(FVector::Dist(CamP, Top)) / 100.f;
 					if (DistM > 260.f) { continue; }
 					const bool bAlly = (Ot->Team == Me->Team);
-					if (!bAlly)
+					// 🔴 段 4 波 3: 印の付いた敵（スキャン・ドローン = 味方だけに届く器）は、壁越しでも印と HP の棒を出す
+					const AXGearCCTeamState* TsH = AXGearCCTeamState::Get(GetWorld(), Me->Team);
+					const AXGearCCGameState* GsH = AXGearCCGameState::Get(GetWorld());
+					const bool bMarked = !bAlly && TsH && GsH && TsH->IsMarked(Ot, GsH->Now());
+					if (!bAlly && !bMarked)
 					{
 						FHitResult Hv;
 						FCollisionQueryParams Qv(SCENE_QUERY_STAT(XGearCCMarkLOS), false);
@@ -109,7 +114,7 @@ void AXGearCCHUD::DrawHUD()
 					DrawLine(Sp.X, Sp.Y - R, Sp.X + R, Sp.Y, Tc, 2.5f); DrawLine(Sp.X + R, Sp.Y, Sp.X, Sp.Y + R, Tc, 2.5f);
 					DrawLine(Sp.X, Sp.Y + R, Sp.X - R, Sp.Y, Tc, 2.5f); DrawLine(Sp.X - R, Sp.Y, Sp.X, Sp.Y - R, Tc, 2.5f);
 					const float Bw = H * 0.045f, Bh = H * 0.005f, Bx = Sp.X - Bw * 0.5f, By = Sp.Y - R - Bh * 2.2f;
-					if (!bAlly && !Me->HitSeen.Contains(const_cast<AXGearCCPawn*>(Ot))) { continue; }   // 🔴 敵の棒は「自分が 2 秒以内に当てた敵」だけ（docs/89 §7.3。スキャンは段 4）
+					if (!bAlly && !bMarked && !Me->HitSeen.Contains(const_cast<AXGearCCPawn*>(Ot))) { continue; }   // 🔴 敵の棒は「自分が 2 秒以内に当てた敵」だけ（docs/89 §7.3。スキャンは段 4）
 					DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), Bx - 1.f, By - 1.f, Bw + 2.f, Bh + 2.f);
 					DrawRect(Tc, Bx, By, Bw * FMath::Clamp(Ot->HP / Ot->MaxHP, 0.f, 1.f), Bh);
 				}

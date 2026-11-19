@@ -3,6 +3,7 @@
 #include "XGearCCGameState.h"
 #include "XGearCCMovement.h"
 #include "XGearCCWall.h"
+#include "XGearCCDrone.h"
 #include "GameFramework/PlayerController.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
@@ -172,6 +173,9 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	TArray<const AXGearCCWall*> WallsV;
 	for (TActorIterator<AXGearCCWall> Wt(W); Wt; ++Wt) { WallsV.Add(*Wt); }
 	if (WallsV.Num() > 0) { bSkillGeom = true; }
+	TArray<const AXGearCCDrone*> DronesV;
+	for (TActorIterator<AXGearCCDrone> Dt2(W); Dt2; ++Dt2) { DronesV.Add(*Dt2); }
+	if (DronesV.Num() > 0) { bSkillGeom = true; }
 	for (AActor* E : TeamActors[0]) { const AXGearCCPawn* P = Cast<AXGearCCPawn>(E); if (P && (P->BeamAlly || P->BeamFoe)) { bSkillGeom = true; } }
 	for (AActor* E : TeamActors[1]) { const AXGearCCPawn* P = Cast<AXGearCCPawn>(E); if (P && (P->BeamAlly || P->BeamFoe)) { bSkillGeom = true; } }
 	// ---- 描く（1 枚の手続きメッシュ）----
@@ -266,7 +270,21 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 				const FLinearColor Tcf = XGearCCCfg::TeamColor(Fd.Team, LocalTeam);
 				FLinearColor C = ((Fd.Kind == 2) ? FLinearColor(1.f, 0.55f, 0.15f, 1.f) : ((Fd.Kind == 3) ? FLinearColor(Tcf.R * 0.6f + 0.4f, Tcf.G * 0.6f + 0.4f, Tcf.B * 0.6f + 0.4f, 1.f) : FLinearColor(0.15f, 1.f, 0.35f, 1.f))) * 5.f;
 				C.A = 0.45f;   // 薄い帯（手前の機体を隠さない）
+				if (Fd.Kind == 4)
+				{
+					// サテライトレイの前触れ = 赤い輪。着弾が近づくほど明るい
+					const float Kt = FMath::Clamp(1.f - (Fd.EndTime - GSv->Now()) / Skill::RayWindupSec, 0.f, 1.f);
+					C = FLinearColor(1.f, 0.28f, 0.18f, 1.f) * (4.f + 10.f * Kt);
+					C.A = 0.5f + 0.4f * Kt;
+				}
 				const FVector Ct = FVector(Fd.Pos) - FVector(0.f, 0.f, 30.f);   // 機体の原点の少し下 = 床の上に立つ帯（高さ 0.5 m）
+				if (Fd.Kind == 4)
+				{
+					// 落ちてくる先の細い光の線（床の点から真上へ）
+					const FVector U0 = Ct + FVector(0.f, 0.f, 30.f), U1 = Ct + FVector(0.f, 0.f, 6000.f);
+					const FVector SdU = FVector::CrossProduct(FVector::UpVector, (CamP - U0).GetSafeNormal()).GetSafeNormal() * 10.f;
+					Quad(U0, U1, SdU, C, C);
+				}
 				if (Fd.Kind == 3)
 				{
 					// 天蓋 = 半球の骨（3 本の弧）。面は塗らない（中が見える・軽い）
@@ -328,13 +346,37 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			}
 		}
 	}
+	// 🔴 段 4 波 3: 追尾ドローン = 菱形の骨（チームの色・張り付いている間は明るい）
+	for (const AXGearCCDrone* Dr : DronesV)
+	{
+		const FLinearColor Td = XGearCCCfg::TeamColor(Dr->Team, LocalTeam);
+		const FLinearColor Cd = FLinearColor(Td.R * 0.6f + 0.4f, Td.G * 0.6f + 0.4f, Td.B * 0.6f + 0.4f, 1.f) * (Dr->bAttached ? 12.f : 7.f);
+		const FVector Dp = Dr->GetActorLocation();
+		const float Rd = 55.f;
+		const FVector Ax[3] = { FVector(Rd, 0.f, 0.f), FVector(0.f, Rd, 0.f), FVector(0.f, 0.f, Rd) };
+		for (int32 a = 0; a < 3; ++a)
+		{
+			for (int32 b = a + 1; b < 3; ++b)
+			{
+				for (int32 sa = -1; sa <= 1; sa += 2)
+				{
+					for (int32 sb = -1; sb <= 1; sb += 2)
+					{
+						const FVector La = Dp + Ax[a] * float(sa), Lb = Dp + Ax[b] * float(sb);
+						const FVector Sd = FVector::CrossProduct((Lb - La).GetSafeNormal(), (CamP - Lb).GetSafeNormal()).GetSafeNormal() * 4.f;
+						Quad(La, Lb, Sd, Cd, Cd);
+					}
+				}
+			}
+		}
+	}
 	if (bWallPreview)
 	{
 		// 壁の下見: 置き場の床に節の板（白 = 生える・赤 = 生えない）。置き場の式はサーバーと同じ関数
 		FVector Cw = FVector::ZeroVector;
 		float Yw = 0.f;
 		uint8 Mk = 0;
-		if (AXGearCCWall::FindPlace(W, MeV, MeV->Move->FireYawDeg, MeV->Move->FirePitchDeg, MeV->bWallVertLocal, Cw, Yw, Mk))
+		if (AXGearCCWall::FindPlace(W, MeV, MeV->Move->FireYawDeg, MeV->Move->FirePitchDeg, MeV->Move->bSkOptV, Cw, Yw, Mk))
 		{
 			const float Yr = FMath::DegreesToRadians(Yw);
 			const FVector Rt(-FMath::Sin(Yr), FMath::Cos(Yr), 0.f), Fw(FMath::Cos(Yr), FMath::Sin(Yr), 0.f);

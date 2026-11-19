@@ -23,6 +23,7 @@ struct FXGearCCSkillState
 	float WallRechargeT = 0.f;
 	bool bWallVertical = false;               // 下見の向き（右クリックで 90° 回す）
 	float CanopyReadyAt = 0.f;                // 天蓋の再使用が明けるサーバーの時刻
+	float ScanReadyAt = 0.f, DroneReadyAt = 0.f, RayFreeUntil = 0.f;   // オペレーター: 再使用が明ける時刻・終盤の 2 発目が撃てる終わりの時刻
 	bool bStunArmed = false;                  // スタンビーム: 押してから、離す・EN が切れる・使えなくなるまで
 	// 受ける側
 	float StunImmuneT = 0.f, SilenceT = 0.f;
@@ -80,6 +81,7 @@ public:
 	int32 ZonesTeam = -99;            // 運動へ相手の拠点の区画を入れたときのチーム（変わったら入れ直す）
 	float LocalFireCredit = 0.f;      // クライアントの自機の見せ弾の間隔（サーバーと同じ式）
 	FVector MuzzleWorld(const FVector& Dir) const;   // 砲口（船体の中心の少し上・向きへ半長 + 0.6 m）
+	float NetLeadSec() const;         // 🔴 クライアントの自機がサーバーより先を踏んでいる分（秒）。時刻で入り切りする物（壁・区画）が使う。ほかは 0
 	bool InOwnBaseZone() const;       // 自陣の拠点の区画の中（撃てない・回復する）= 盤面の表 + チーム（両側で同じ）
 	bool MuzzleBlocked(const FVector& Muzzle) const; // 船体の中心 → 砲口 の間に世界の物が在る（壁に鼻先を付けている）= その発は出ない
 	void TickFireInput();             // 手元の自機: 左クリックと照準の先 → 運動の入力の欄（bFire・撃つ向き）
