@@ -92,6 +92,8 @@ private:
 	void RemoveField(int32 Index);                     // 区画を 1 つ消す（並びの 3 つを一緒に）
 	void ClearSkillView();                             // 全機 + 区画
 	int32 SkillTestPh = 0;
+	int32 TestSlot = -1;
+	FVector TestStartCm = FVector::ZeroVector;
 	bool bSkillTestPlaced = false;
 	TArray<TWeakObjectPtr<AXGearCCPawn>> FieldOwners;   // GS->Fields と同じ並び（回復の奥の手のたまりの持ち主）
 	FVector2D BaseXY[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };

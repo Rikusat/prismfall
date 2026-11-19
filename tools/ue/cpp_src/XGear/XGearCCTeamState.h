@@ -43,5 +43,6 @@ public:
 	bool IsMarked(const AXGearCCPawn* P, float Now) const;
 	// ---- サーバーの側 ----
 	void ServerMark(AXGearCCPawn* Target, float EndTime);   // 印を付ける（在れば延ばす）
+	void ServerLand(AXGearCCPawn* Who, const FVector& Pos, float EndTime);   // 着地の予定（在れば書き換える）
 	void ServerPrune(float Now);                             // 終わった印・倒れた機体の印を消す
 };

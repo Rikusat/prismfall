@@ -4,6 +4,7 @@
 #include "XGearCCMovement.h"
 #include "XGearCCWall.h"
 #include "XGearCCDrone.h"
+#include "XGearCCTeamState.h"
 #include "GameFramework/PlayerController.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
@@ -163,6 +164,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	}
 	// 🔴 段 4: 帯（ビーム）と区画が在る間は描く
 	bool bSkillGeom = false;
+	const int32 LocalTeamEarly = XGearCCCfg::LocalTeam(W);
 	const AXGearCCGameState* GSv = AXGearCCGameState::Get(W);
 	if (GSv && GSv->Fields.Num() > 0) { bSkillGeom = true; }
 	// 🔴 段 4 波 2: 壁の下見（手元の自機がディフェンダーで Q を押している間）
@@ -176,6 +178,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	TArray<const AXGearCCDrone*> DronesV;
 	for (TActorIterator<AXGearCCDrone> Dt2(W); Dt2; ++Dt2) { DronesV.Add(*Dt2); }
 	if (DronesV.Num() > 0) { bSkillGeom = true; }
+	const AXGearCCTeamState* TsV = AXGearCCTeamState::Get(W, LocalTeamEarly);
+	if (TsV && TsV->Lands.Num() > 0) { bSkillGeom = true; }
 	for (AActor* E : TeamActors[0]) { const AXGearCCPawn* P = Cast<AXGearCCPawn>(E); if (P && (P->BeamAlly || P->BeamFoe)) { bSkillGeom = true; } }
 	for (AActor* E : TeamActors[1]) { const AXGearCCPawn* P = Cast<AXGearCCPawn>(E); if (P && (P->BeamAlly || P->BeamFoe)) { bSkillGeom = true; } }
 	// ---- 描く（1 枚の手続きメッシュ）----
@@ -344,6 +348,28 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					Line(P00, P00 + Up2, Cw2); Line(P01, P01 + Up2, Cw2); Line(P11, P11 + Up2, Cw2); Line(P10, P10 + Up2, Cw2);
 				}
 			}
+		}
+	}
+	// 🔴 段 4 波 3: 着地の予定（味方だけに届く器）= 床の輪 + 機体からの線
+	if (TsV)
+	{
+		for (const FXGearCCLandPlan& Lp : TsV->Lands)
+		{
+			if (!Lp.Who) { continue; }
+			FLinearColor Cl = FLinearColor(1.f, 1.f, 1.f, 1.f) * 6.f;
+			Cl.A = 0.8f;
+			const FVector Lc = FVector(Lp.Pos) + FVector(0.f, 0.f, 10.f);
+			FVector Pv = Lc + FVector(250.f, 0.f, 0.f);
+			for (int32 k = 1; k <= 24; ++k)
+			{
+				const float A = 6.2831853f * float(k) / 24.f;
+				const FVector Cu = Lc + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * 250.f;
+				Quad(Pv, Cu, FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * 12.f, Cl, Cl);
+				Pv = Cu;
+			}
+			const FVector Wp = Lp.Who->GetActorLocation();
+			const FVector Sd = FVector::CrossProduct((Lc - Wp).GetSafeNormal(), (CamP - Lc).GetSafeNormal()).GetSafeNormal() * 4.f;
+			Quad(Wp, Lc, Sd, Cl, Cl);
 		}
 	}
 	// 🔴 段 4 波 3: 追尾ドローン = 菱形の骨（チームの色・張り付いている間は明るい）

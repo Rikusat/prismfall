@@ -1430,6 +1430,7 @@ void AXGearCCPawn::OnRep_NetOwn()
 	NetState.Flags = NetOwn.Flags;
 	NetState.Flags2 = NetOwn.Flags2;
 	NetState.SpeedPct = NetOwn.SpeedPct;
+	NetState.FlyBaseZ = NetOwn.FlyBaseZ; NetState.FlyEN = NetOwn.FlyEN; NetState.FlyGraceT = NetOwn.FlyGraceT; NetState.LandX = NetOwn.LandX; NetState.LandY = NetOwn.LandY;
 	if (Move && bNetReady && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn)
 	{
 		if (NetState.Serial != SeenPlaceSerial)
@@ -1694,7 +1695,8 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetState.FallVz = Move->FallVzPublic();
 		NetState.DropT = Move->DropT;
 		NetState.Flags = (Move->bBoosting ? 1 : 0) | (Move->bBoostLock ? 2 : 0) | (Move->bDropping ? 4 : 0) | (Move->bFallSupported ? 8 : 0) | (Move->bFallTipping ? 16 : 0) | (Move->bWedgeSlide ? 32 : 0) | (Move->bFrozen ? 64 : 0) | (Move->bStun ? 128 : 0);
-		NetState.Flags2 = (Move->bNoBoost ? 1 : 0);
+		NetState.Flags2 = (Move->bNoBoost ? 1 : 0) | (Move->bFlying ? 2 : 0) | (Move->bAutoLand ? 4 : 0);
+		NetState.FlyBaseZ = Move->FlyBaseZCm; NetState.FlyEN = Move->FlyEN; NetState.FlyGraceT = Move->FlyGraceT; NetState.LandX = Move->LandXCm; NetState.LandY = Move->LandYCm;
 		NetState.SpeedPct = uint8(FMath::Clamp(FMath::RoundToInt(Move->SpeedK * 100.f), 0, 255));
 		NetState.Serial = Move->PlaceSerial;
 		// 配る形へ写す: 全員 = 姿と見えの旗だけ / 持ち主だけ = 番号と照合の欄。🔴 1/30 秒ごと（エンジンの上限に任せると乱数が足されて 20〜24 /s になった = 監査 D-1）
@@ -1708,6 +1710,7 @@ void AXGearCCPawn::TickNet(float Dt)
 		NetOwn.Flags = NetState.Flags;
 		NetOwn.Flags2 = NetState.Flags2;
 		NetOwn.SpeedPct = NetState.SpeedPct;
+		NetOwn.FlyBaseZ = NetState.FlyBaseZ; NetOwn.FlyEN = NetState.FlyEN; NetOwn.FlyGraceT = NetState.FlyGraceT; NetOwn.LandX = NetState.LandX; NetOwn.LandY = NetState.LandY;
 		}
 	}
 	// ---- クライアントの他機（と、予測を始める前の自機）: 届いた姿を 100 ms 遅らせて置く ----
@@ -1930,6 +1933,15 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				++Move->NOthers;
 			}
 		}
+	}
+	// 🔴 段 4 波 3: 飛行の設定（飛べる役・コアの周りの飛べない円）= 盤面の表とロールから（両側で同じ）
+	if (Move)
+	{
+		Move->bFlightRole = (RoleIdx == 3) && (MaxHP > 0.f);
+		Move->bNoFlyOn = true;
+		Move->NoFlyCm = FVector2D::ZeroVector;   // コアの中心 = 盤面の原点
+		Move->NoFlyRCm = Skill::FlyNoFlyRM * 100.f;
+		if (!Move->bFlightRole && Move->bFlying && HasAuthority()) { Move->bFlying = false; Move->bAutoLand = false; }
 	}
 	// 🔴 段 4 波 2: 敵のアンカーフィールド（減速 + ブースト不可）を運動へ入れる = 刻みの中で両側が同じ判定をする。自陣の拠点の区画の中では効かない
 	if (Move)

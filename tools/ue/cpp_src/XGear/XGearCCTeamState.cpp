@@ -60,6 +60,17 @@ void AXGearCCTeamState::ServerMark(AXGearCCPawn* Target, float EndTime)
 	Marks.Add(M);
 }
 
+void AXGearCCTeamState::ServerLand(AXGearCCPawn* Who, const FVector& Pos, float EndTime)
+{
+	if (!HasAuthority() || !Who) { return; }
+	for (FXGearCCLandPlan& L : Lands) { if (L.Who == Who) { L.Pos = Pos; L.EndTime = EndTime; return; } }
+	FXGearCCLandPlan L;
+	L.Who = Who;
+	L.Pos = Pos;
+	L.EndTime = EndTime;
+	Lands.Add(L);
+}
+
 void AXGearCCTeamState::ServerPrune(float Now)
 {
 	if (!HasAuthority()) { return; }

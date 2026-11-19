@@ -23,10 +23,10 @@ struct FXGearCCNetState;
 // 🔴 完成フェーズ 段 1（docs/86 §3-3）: 運動の状態の欄の一覧（73 個 + 位置・向き・速度）。出し入れ・比べはこの一覧から作る = 欄を足したらここに足す
 //   （足し忘れ = 自己試験 xgear.CCStateTest が不一致で名指しする）。数える欄（WallHits など）も入れてある = 踏み直した後に数が狂わない
 #define XGEAR_CC_MOVE_FIELDS(X) \
-	X(float, FireYawDeg) X(float, FirePitchDeg) X(float, SpeedK) X(float, Throttle) X(float, Steer) X(float, AimWorldYawDeg) X(float, AimSteerFullDeg) X(float, SteerOut) X(float, YawRateDeg) X(float, EnvMps) X(float, FwdSpeedMps) X(float, SideSpeedMps) X(float, BoostMeter) X(float, BoostIdleT) X(float, BoostUsedSec) X(float, DropT) X(float, DropStartZCm) X(float, LastDropM) X(float, LastDropSec) X(float, LastHitSpeedMps) X(float, EdgeAlignDegSum) X(float, FloorTiltDeg) X(float, FloorZCm) X(float, FallStartYawDeg) X(float, LandFloorZCm) X(float, LastLipM) X(float, FallBlockNz) X(float, FallBlockFloorZCm) X(float, FallBlockZCm) X(float, WedgeT) X(float, WedgeSlideZ0) X(float, FallVz) X(float, PrevSimYaw) \
+	X(float, FireYawDeg) X(float, FirePitchDeg) X(float, SpeedK) X(float, FlyBaseZCm) X(float, FlyEN) X(float, FlyIdleT) X(float, FlyGraceT) X(float, LandXCm) X(float, LandYCm) X(float, Throttle) X(float, Steer) X(float, AimWorldYawDeg) X(float, AimSteerFullDeg) X(float, SteerOut) X(float, YawRateDeg) X(float, EnvMps) X(float, FwdSpeedMps) X(float, SideSpeedMps) X(float, BoostMeter) X(float, BoostIdleT) X(float, BoostUsedSec) X(float, DropT) X(float, DropStartZCm) X(float, LastDropM) X(float, LastDropSec) X(float, LastHitSpeedMps) X(float, EdgeAlignDegSum) X(float, FloorTiltDeg) X(float, FloorZCm) X(float, FallStartYawDeg) X(float, LandFloorZCm) X(float, LastLipM) X(float, FallBlockNz) X(float, FallBlockFloorZCm) X(float, FallBlockZCm) X(float, WedgeT) X(float, WedgeSlideZ0) X(float, FallVz) X(float, PrevSimYaw) \
 	X(int32, BoostStarts) X(int32, WallHits) X(int32, EdgeHits) X(int32, DropCount) X(int32, FloorHits) X(int32, FloorSamplesHit) X(int32, DropEdgeHoldTicks) X(int32, FallStarts) X(int32, FallWallHits) X(int32, LipReturns) X(int32, FallBlockedSub) X(int32, FallBlockSamples) X(int32, FallTipSub) X(int32, LastNRim) X(int32, FallUnwedges) X(int32, FallSlides) \
 	X(int64, EvSeq) X(int64, FallStartSeq) X(int64, LipReturnSeq) X(int64, SimSteps) \
-	X(bool, bBrake) X(bool, bBoost) X(bool, bHeadingLock) X(bool, bAimSteer) X(bool, bBoosting) X(bool, bBoostLock) X(bool, bDropping) X(bool, bFallSupported) X(bool, bFallTipping) X(bool, bFallHatchKnown) X(bool, bWedgeSlide) X(bool, bSimPrevValid) X(bool, bFrozen) X(bool, bFire) X(bool, bSkillQ) X(bool, bSkillE) X(bool, bSkillF) X(bool, bSkillAlt) X(bool, bStun) X(bool, bNoBoost) X(bool, bPrevSkQ) X(bool, bPrevSkE) X(bool, bPrevSkF) X(bool, bPrevSkAlt) X(bool, bSkOptV) \
+	X(bool, bBrake) X(bool, bBoost) X(bool, bHeadingLock) X(bool, bAimSteer) X(bool, bBoosting) X(bool, bBoostLock) X(bool, bDropping) X(bool, bFallSupported) X(bool, bFallTipping) X(bool, bFallHatchKnown) X(bool, bWedgeSlide) X(bool, bSimPrevValid) X(bool, bFrozen) X(bool, bFire) X(bool, bSkillQ) X(bool, bSkillE) X(bool, bSkillF) X(bool, bSkillAlt) X(bool, bStun) X(bool, bNoBoost) X(bool, bPrevSkQ) X(bool, bPrevSkE) X(bool, bPrevSkF) X(bool, bPrevSkAlt) X(bool, bSkOptV) X(bool, bFlying) X(bool, bAutoLand) \
 	X(FVector, FloorNormalW) X(FVector, FallStartPosCm) X(FVector, FallStartVelCm) X(FVector, LandPosCm) X(FVector, LandVelCm) X(FVector, LastRimDirW) X(FVector, WedgeRefPos) X(FVector, FallHatchCenterW) X(FVector, PrevSimPos) \
 	X(FString, FallWallWhat) X(FString, FallBlockWhat)
 
@@ -84,6 +84,18 @@ public:
 	bool bNoBoost = false;         // ブースト不可
 	bool bPrevSkQ = false, bPrevSkE = false, bPrevSkF = false, bPrevSkAlt = false;   // 前の刻みの押し（状態の欄）
 	uint8 SkillEdge = 0;           // 押した瞬間の留め（1 Q / 2 E / 4 F / 8 右クリック）・離した瞬間（16 Q / 32 E / 64 F / 128 右クリック）= 刻みが立てる・サーバーの規則が読んで消す
+	// 🔴 段 4 波 3: 飛行（オペレーター）。設定 = 機体が毎フレーム入れる（ロール・試合の有無・コアの位置 = 両側で同じ）
+	bool bFlightRole = false;
+	bool bNoFlyOn = false;
+	FVector2D NoFlyCm = FVector2D::ZeroVector;
+	float NoFlyRCm = 4500.f;
+	bool bFlying = false, bAutoLand = false;   // 状態の欄
+	float FlyBaseZCm = 0.f, FlyEN = 100.f, FlyIdleT = 0.f, FlyGraceT = 0.f, LandXCm = 0.f, LandYCm = 0.f;
+	bool bFlyFloor = false;                    // 最後の刻みで下に床が在った（計器）
+	int32 FlyStarts = 0, FlyLands = 0, FlyDesignates = 0, FlyAutoFinds = 0, FlyNoFlyHits = 0;   // 証人（累計）
+	bool FlyFloorBelow(const FVector& P, float& OutZ) const;       // 真下 30 m までの床（動く物・結晶の壁は床に数えない）
+	bool FlyDesignate(const FVector& From, FVector2D& Out) const;   // 照準の先の着地の点（40 m・床が在る・コアの円の外）
+	bool FlyFindLanding(const FVector& From, FVector2D& Out) const; // いちばん近い足場
 	bool bSkOptV = false;          // 🔴 壁の下見の向き（縦）= 刻みが数える（状態の欄）。Q を押した刻み = 横・下見の間の右クリック = 90° 回す
 	float SkAimYawDeg = 0.f, SkAimPitchDeg = 0.f;   // 🔴 スキルのビットが立っていた最後の刻みの撃つ向き（規則はここを読む = フレームの最後の入力を読まない）
 	bool bTestNoSkillCmp = false;  // 試し（陰性対照）: スキルの欄（麻痺・速さの倍率・ブースト不可）の照合を外す

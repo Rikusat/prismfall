@@ -6,6 +6,7 @@
 #include "XGearCCExt.h"       // 🔴 段 2: 落とし口の表（落ち始めの刻みで中心を入れる）
 #include "Components/PrimitiveComponent.h"
 #include "Misc/ScopeExit.h"
+#include "GameFramework/Actor.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 
@@ -227,6 +228,64 @@ float UXGearCCMovement::GroundZ() const
 		return Hit.ImpactPoint.Z;
 	}
 	return From.Z - HalfHeightCm - HoverCm();
+}
+
+// 🔴 段 4 波 3: 飛行の床の読み（真下 30 m・動く物と結晶の壁は床に数えない）。静的な盤面だけを読む = 両側で同じ
+bool UXGearCCMovement::FlyFloorBelow(const FVector& P, float& OutZ) const
+{
+	const UWorld* W = GetWorld();
+	if (!W) { return false; }
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCFlyFloor), false, GetOwner());
+	for (int32 Try = 0; Try < 3; ++Try)
+	{
+		FHitResult H;
+		if (!W->LineTraceSingleByObjectType(H, FVector(P.X, P.Y, P.Z + 50.f), FVector(P.X, P.Y, P.Z - 3000.f), Obj, Q)) { return false; }
+		if (H.GetActor() && H.GetActor()->ActorHasTag(TEXT("CCWall"))) { Q.AddIgnoredActor(H.GetActor()); continue; }   // 結晶の壁の天面は床でない
+		if (H.ImpactNormal.Z < 0.5f) { return false; }
+		if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { return false; }   // 動く橋の上は床に数えない
+		OutZ = float(H.ImpactPoint.Z);
+		return true;
+	}
+	return false;
+}
+
+bool UXGearCCMovement::FlyDesignate(const FVector& From, FVector2D& Out) const
+{
+	const UWorld* W = GetWorld();
+	if (!W) { return false; }
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCFlyAim), false, GetOwner());
+	const FVector Eye = From + FVector(0.f, 0.f, 30.f), Dir = FRotator(FirePitchDeg, FireYawDeg, 0.f).Vector();
+	FHitResult H;
+	if (!W->LineTraceSingleByObjectType(H, Eye, Eye + Dir * 12000.f, Obj, Q)) { return false; }
+	if (H.ImpactNormal.Z < 0.5f) { return false; }   // 壁の面は指せない
+	if (H.GetActor() && H.GetActor()->ActorHasTag(TEXT("CCWall"))) { return false; }
+	if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { return false; }
+	const FVector2D Pt(H.ImpactPoint.X, H.ImpactPoint.Y);
+	if (FVector2D::Distance(Pt, FVector2D(From.X, From.Y)) > XGearCC::Skill::FlyDesignateM * 100.f) { return false; }
+	if (bNoFlyOn && FVector2D::DistSquared(Pt, NoFlyCm) < NoFlyRCm * NoFlyRCm) { return false; }
+	Out = Pt;
+	return true;
+}
+
+bool UXGearCCMovement::FlyFindLanding(const FVector& From, FVector2D& Out) const
+{
+	// 近い輪から順に 16 方向（5 m 刻み・80 m まで）。最初に床が在った点
+	for (int32 r = 1; r <= 16; ++r)
+	{
+		for (int32 k = 0; k < 16; ++k)
+		{
+			const float A = 6.2831853f * float(k) / 16.f;
+			const FVector P(From.X + FMath::Cos(A) * float(r) * 500.f, From.Y + FMath::Sin(A) * float(r) * 500.f, From.Z);
+			if (bNoFlyOn && FVector2D::DistSquared(FVector2D(P.X, P.Y), NoFlyCm) < NoFlyRCm * NoFlyRCm) { continue; }
+			float Z = 0.f;
+			if (FlyFloorBelow(P, Z)) { Out = FVector2D(P.X, P.Y); return true; }
+		}
+	}
+	return false;
 }
 
 UXGearCCMovement::FFloor UXGearCCMovement::SampleFloor(const FVector& C, float YawDeg) const
@@ -641,6 +700,9 @@ namespace
 		B.bStun = (S.Flags & 128) != 0;
 		B.bNoBoost = (S.Flags2 & 1) != 0;
 		B.SpeedK = float(S.SpeedPct) / 100.f;
+		B.bFlying = (S.Flags2 & 2) != 0;
+		B.bAutoLand = (S.Flags2 & 4) != 0;
+		B.FlyBaseZCm = S.FlyBaseZ; B.FlyEN = S.FlyEN; B.FlyGraceT = S.FlyGraceT; B.LandXCm = S.LandX; B.LandYCm = S.LandY;
 	}
 }
 
@@ -821,7 +883,7 @@ bool UXGearCCMovement::Reconcile(const FXGearCCNetState& S, float& OutErrCm, flo
 	NetErrWinMaxCm = FMath::Max(NetErrWinMaxCm, PosErr);
 	// 🔴 監査 B-2: 位置と向きが合っていても、運動に効く旗（動けない 64・降下中 4）が控えと違えば、正解を土台に踏み直す（置き直しを伴わない切り替え = 出撃・終了）
 	const uint8 MineFlags = (Mine.bFrozen ? 64 : 0) | (Mine.bDropping ? 4 : 0) | (Mine.bStun ? 128 : 0);
-	const bool bSkillSame = (FMath::RoundToInt(Mine.SpeedK * 100.f) == int32(S.SpeedPct)) && (Mine.bNoBoost == ((S.Flags2 & 1) != 0));   // 🔴 段 4: 速さの倍率・ブースト不可も控えと比べる
+	const bool bSkillSame = (FMath::RoundToInt(Mine.SpeedK * 100.f) == int32(S.SpeedPct)) && (Mine.bNoBoost == ((S.Flags2 & 1) != 0)) && (Mine.bFlying == ((S.Flags2 & 2) != 0)) && (Mine.bAutoLand == ((S.Flags2 & 4) != 0));   // 🔴 段 4: 速さの倍率・ブースト不可も控えと比べる
 	const bool bSwitch = !bSkillSame || MineFlags != (S.Flags & (64 | 4 | 128));   // サーバーが決めた切り替え（動けない・降下・麻痺・速さの倍率・ブースト不可）
 	const bool bSwitchSeen = bTestNoSkillCmp ? ((MineFlags & (64 | 4)) != (S.Flags & (64 | 4))) : bSwitch;   // 陰性対照: スキルの欄の照合を外す
 	if (PosErr <= 5.f && YawErr <= 0.5f && !bSwitchSeen)   // 番号のときの状態を比べるだけ（サーバーが当て推量で踏んだ刻みも、入力が同じなら合う）
@@ -883,20 +945,23 @@ void UXGearCCMovement::StepOnce(float Dt)
 		const FVector L0 = UpdatedComponent->GetComponentLocation();
 		for (int32 i = 0; i < NSlow; ++i) { if (FMath::Abs(float(L0.Z) - SlowZCm[i]) <= 600.f && FVector2D::DistSquared(FVector2D(L0.X, L0.Y), SlowCm[i]) <= SlowRCm[i] * SlowRCm[i]) { bInSlowField = true; break; } }
 	}
-	SpeedKStep = SpeedK * (bInSlowField ? XGearCC::Skill::AnchorSlowK : 1.f);
+	SpeedKStep = SpeedK * (bInSlowField ? XGearCC::Skill::AnchorSlowK : 1.f) * (bFlying ? XGearCC::Skill::FlySpeedK : 1.f);
 	const bool bNoBoostStep = bNoBoost || bInSlowField;
 	const bool bSkillStep = bStun || bNoBoostStep;
 	if (bStun) { Steer = 0.f; bBoost = false; bAimSteer = false; }
 	if (bNoBoostStep) { bBoost = false; }
 	const float KeepVMax = VMaxMps, KeepBoostVMax = BoostVMaxMps;
 	if (!FMath::IsNearlyEqual(SpeedKStep, 1.f)) { VMaxMps *= SpeedKStep; BoostVMaxMps *= SpeedKStep; }
-	ON_SCOPE_EXIT { VMaxMps = KeepVMax; BoostVMaxMps = KeepBoostVMax; if (bFrozenStep || bSkillStep) { ApplyInput(FrozenKeep); } };
+	const bool bAutoStep = bAutoLand;   // 🔴 飛行の自動着地 = 入力を捨ててブレーキ（進むのは下の飛行の枝）
+	if (bAutoStep) { Throttle = 0.f; Steer = 0.f; bBrake = true; bBoost = false; bAimSteer = false; }
+	ON_SCOPE_EXIT { VMaxMps = KeepVMax; BoostVMaxMps = KeepBoostVMax; if (bFrozenStep || bSkillStep || bAutoStep) { ApplyInput(FrozenKeep); } };
 	// 🔴 段 4: スキルの押した瞬間は刻みの中で留める（規則はフレームごと = サーバーは 1 フレームに 2 刻み以上使う。フレームで比べると短い押しが落ちる）
 	if (bSkillQ && !bPrevSkQ) { SkillEdge |= 1; }
 	if (bSkillE && !bPrevSkE) { SkillEdge |= 2; }
 	if (bSkillF && !bPrevSkF) { SkillEdge |= 4; }
 	if (bSkillAlt && !bPrevSkAlt) { SkillEdge |= 8; }
 	// 🔴 監査 段 4 波 2 の B-1: 壁の下見の向きは刻みの中で数える（フレームの最後の入力で見ない）
+	const bool bAltDown = bSkillAlt && !bPrevSkAlt;   // 右クリックの押した瞬間（飛行の入り切り・着地の指定）
 	if (bSkillQ && !bPrevSkQ) { bSkOptV = false; }
 	if (bSkillQ && bSkillAlt && !bPrevSkAlt) { bSkOptV = !bSkOptV; }
 	if (!bSkillQ && bPrevSkQ) { SkillEdge |= 16; }
@@ -1043,8 +1108,95 @@ void UXGearCCMovement::StepOnce(float Dt)
 			++PushSteps;
 		}
 	}
-	float WantZ;
-	if (GroundFollowOn())
+	float WantZ = float(Cur.Z);
+	bool bFlyStep = false;
+	if (bFlightRole)
+	{
+		// 🔴 段 4 波 3: 飛行（docs/89 §13.3）。全部この刻みの中 = サーバーと予測が同じ判定
+		using namespace XGearCC;
+		const bool bInNoFly = bNoFlyOn && FVector2D::DistSquared(FVector2D(Cur.X, Cur.Y), NoFlyCm) < NoFlyRCm * NoFlyRCm;
+		bool bWantLand = false;
+		if (bAltDown && !bFrozen && !bStun)
+		{
+			if (!bFlying)
+			{
+				if (FlyEN > Skill::FlyStartEN && !bInNoFly && !bDropping) { bFlying = true; bAutoLand = false; FlyGraceT = 0.f; FlyBaseZCm = FloorZCm; ++FlyStarts; }
+			}
+			else if (FlyGraceT > 0.f && !bAutoLand)
+			{
+				FVector2D Pt;
+				if (FlyDesignate(Cur, Pt)) { bAutoLand = true; LandXCm = float(Pt.X); LandYCm = float(Pt.Y); ++FlyDesignates; }
+			}
+			else if (!bAutoLand) { bWantLand = true; }
+		}
+		if (bFlying && FlyGraceT <= 0.f)
+		{
+			FlyEN = FMath::Max(0.f, FlyEN - Skill::FlyEnPerSec * Dt);
+			FlyIdleT = 0.f;
+			if (FlyEN <= 0.f) { bWantLand = true; }
+		}
+		else if (!bFlying)
+		{
+			FlyIdleT += Dt;
+			if (FlyIdleT >= Skill::EnRegenWaitSec) { FlyEN = FMath::Min(100.f, FlyEN + Skill::EnRegenPerSec * Dt); }
+		}
+		if (bFlying)
+		{
+			float Zf = 0.f;
+			const bool bFloor = FlyFloorBelow(Cur + FVector(Delta.X, Delta.Y, 0.f), Zf) && Zf >= FlyBaseZCm - Skill::FlyBaseDropCm;
+			bFlyFloor = bFloor;
+			if (bFloor) { FlyBaseZCm = Zf; }
+			if (bAutoLand)
+			{
+				const FVector2D To(LandXCm - Cur.X, LandYCm - Cur.Y);
+				const float Dl = float(To.Size());
+				if (Dl <= 100.f)
+				{
+					if (bFloor) { bFlying = false; bAutoLand = false; FlyGraceT = 0.f; ++FlyLands; }
+					else { bAutoLand = false; FlyGraceT = 0.5f; }   // 着いたのに床が無い = 探し直す
+				}
+				else
+				{
+					const FVector2D St = To / Dl * FMath::Min(Dl, Skill::FlyAutoMps * 100.f * Dt);
+					Delta.X = St.X;
+					Delta.Y = St.Y;
+				}
+			}
+			else if (FlyGraceT > 0.f)
+			{
+				if (bFloor) { bFlying = false; FlyGraceT = 0.f; ++FlyLands; }   // 猶予の間に床の上へ来た = 降りる
+				else
+				{
+					FlyGraceT -= Dt;
+					if (FlyGraceT <= 0.f)
+					{
+						FVector2D Pt;
+						if (FlyFindLanding(Cur, Pt)) { bAutoLand = true; LandXCm = float(Pt.X); LandYCm = float(Pt.Y); ++FlyAutoFinds; }
+						FlyGraceT = 0.5f;   // 自動で降りる間も猶予の中（EN は減らない）。見つからなければ 0.5 秒ごとに探し直す
+					}
+				}
+			}
+			else if (bWantLand)
+			{
+				if (bFloor) { bFlying = false; ++FlyLands; }
+				else { FlyGraceT = Skill::FlyGraceSec; }
+			}
+		}
+		if (bFlying)
+		{
+			WantZ = FMath::FInterpConstantTo(float(Cur.Z), FlyBaseZCm + Skill::FlyHeightM * 100.f + HoverCm() + HalfHeightCm, Dt, Skill::FlyClimbMps * 100.f);
+			FloorNormalW = FVector::UpVector;
+			FloorZCm = FlyBaseZCm;
+			FloorSamplesHit = 1;
+			FallVz = 0.f;
+			bFlyStep = true;
+		}
+	}
+	if (bFlyStep)
+	{
+		// 高さは上で決めた（飛行）
+	}
+	else if (GroundFollowOn())
 	{
 		// 🔴 C-2N-B: 動いた後の位置で足元 3 × 3 点を読む（坂の上り口で前の角が坂に刺さらない）
 		const FFloor F = SampleFloor(Cur + FVector(Delta.X, Delta.Y, 0.f), NewRot.Yaw);
@@ -1253,6 +1405,21 @@ void UXGearCCMovement::StepOnce(float Dt)
 			Velocity.X = 0.f; Velocity.Y = 0.f;
 			bFallSupported = false;
 			bFallTipping = false;
+		}
+	}
+	// 🔴 段 4 波 3: 飛んだままコアから 45 m の内へは入れない（円の縁へ押し戻す = 拠点の区画と同じ形）
+	if (bFlying && bNoFlyOn)
+	{
+		const FVector Lf = UpdatedComponent->GetComponentLocation();
+		const FVector2D Df(Lf.X - NoFlyCm.X, Lf.Y - NoFlyCm.Y);
+		const float Dn = float(Df.Size());
+		if (Dn < NoFlyRCm && Dn > 1.f)
+		{
+			const FVector2D Nf = Df / Dn;
+			UpdatedComponent->SetWorldLocation(FVector(NoFlyCm.X + Nf.X * NoFlyRCm, NoFlyCm.Y + Nf.Y * NoFlyRCm, Lf.Z), false, nullptr, ETeleportType::TeleportPhysics);
+			const float Vn = float(Velocity.X * Nf.X + Velocity.Y * Nf.Y);
+			if (Vn < 0.f) { Velocity.X -= Nf.X * Vn; Velocity.Y -= Nf.Y * Vn; }
+			++FlyNoFlyHits;
 		}
 	}
 	// 🔴 段 3（docs/89 §13.4-15）: 相手の拠点の区画には入れない = 刻みの終わりで区画の縁へ押し戻し、内向きの速度を消す（サーバーも予測も同じ式）

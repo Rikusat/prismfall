@@ -83,6 +83,10 @@ namespace XGearCC
 		constexpr float DroneAttachSec = 4.f, DroneDps = 40.f, DroneHP = 150.f, DroneCdSec = 16.f;
 		constexpr float RayRangeM = 80.f, RayRM = 7.f, RayWindupSec = 1.5f, RayDamage = 350.f, RayEdgeK = 0.4f, RayEndgameFreeSec = 6.f;
 		constexpr float OverloadK = 1.4f;   // 終盤の過負荷
+		// 飛行（docs/89 §13.3）
+		constexpr float FlyHeightM = 12.f, FlySpeedK = 0.9f, FlyClimbMps = 10.f, FlyAutoMps = 16.f;
+		constexpr float FlyEnPerSec = 12.f, FlyStartEN = 5.f, FlyGraceSec = 5.f, FlyDesignateM = 40.f, FlyNoFlyRM = 45.f;
+		constexpr float FlyBaseDropCm = 800.f;   // 下の床がこれより低い = 空洞として扱う（基準の床を下げない）
 		constexpr float GuardDamageK = 0.85f;                                      // 守りの構え: 自チームのコアの内部で受けるダメージ
 	}
 	// 🔴 完成フェーズ 段 3（docs/89 §3）: 主射撃。A パルス砲 / D 重砲 / S ニードル / O 誘導ダート / J アーク散弾

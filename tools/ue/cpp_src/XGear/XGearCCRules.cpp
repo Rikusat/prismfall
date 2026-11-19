@@ -48,6 +48,9 @@ static FAutoConsoleVariableRef CVarXGearCCOvertimeSec(TEXT("xgear.CCOvertimeSec"
 static float GXGearCCOvertimeGap = 60.f;
 static FAutoConsoleVariableRef CVarXGearCCOvertimeGap(TEXT("xgear.CCOvertimeGap"), GXGearCCOvertimeGap, TEXT("CC 延長に入る点差の上限（既定 60）"));
 static int32 GXGearCCRuleTest = 0;
+static float GXGearCCRuleTestSide = -90.f;
+static FAutoConsoleVariableRef CVarXGearCCRuleTestSide(TEXT("xgear.CCRuleTestSide"), GXGearCCRuleTestSide,
+	TEXT("CC 規則の台本 10（飛行）: 機体を道の向きから何度 回して置くか（−90 = 右・90 = 左）。既定 −90"));
 static FAutoConsoleVariableRef CVarXGearCCRuleTest(TEXT("xgear.CCRuleTest"), GXGearCCRuleTest,
 	TEXT("CC 規則の台本（無人・サーバー）: 1 = 機体をコアとサブ拠点へ置いたり倒したりして、制圧・争奪・得点・復帰の時刻を [CC-RULE] に出す（道具 tools/net/xgear_rule_check.py が設計の数と比べる）"));
 
@@ -188,7 +191,7 @@ void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* 
 {
 	Target->HP = 0.f;
 	Target->SetDead(true);
-	if (Target->Move) { Target->Move->bFrozen = true; Target->Move->StopNow(); }
+	if (Target->Move) { Target->Move->bFrozen = true; Target->Move->StopNow(); Target->Move->bFlying = false; Target->Move->bAutoLand = false; Target->Move->FlyGraceT = 0.f; }
 	const float Wait = (GS->Phase == EXGearCCPhase::Playing) ? GXGearCCRespawnSec : GXGearCCRespawnEndSec;
 	for (FHome& H : Homes) { if (H.P.Get() == Target) { H.RespawnAt = Now() + Wait; } }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破 %s（チーム %s）← %s（%s）｜ 復帰まで %.0f 秒"), MatchT(), *Target->GetName(), Target->Team == 0 ? TEXT("A") : TEXT("B"),
@@ -215,6 +218,7 @@ bool UXGearCCRules::InCore(const AXGearCCPawn* P) const
 {
 	const UXGearCCBoard* B = UXGearCCBoard::Get(GetWorld());
 	if (!B || !P || P->bDead) { return false; }
+	if (P->Move && P->Move->bFlying) { return false; }   // 🔴 段 4 波 3: 飛んでいる機体は制圧に数えない
 	if (P->MapXY().Size() > B->ZoneRM) { return false; }
 	float ZF = 0.f;
 	if (!P->InteriorFloorZM(ZF)) { ZF = 0.f; }   // くり抜いた内部の無い盤面（盤面 A）= 床 0
@@ -309,7 +313,7 @@ void UXGearCCRules::TickSubs(float Dt)
 		int32 N[2] = { 0, 0 };
 		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
 		{
-			if (!It->bDead && FVector2D::Distance(It->MapXY(), SubXY[i]) <= GXGearCCSubR) { ++N[FMath::Clamp(It->Team, 0, 1)]; }
+			if (!It->bDead && !(It->Move && It->Move->bFlying) && FVector2D::Distance(It->MapXY(), SubXY[i]) <= GXGearCCSubR) { ++N[FMath::Clamp(It->Team, 0, 1)]; }
 		}
 		int8& Owner = (i == 0) ? GS->SubOwner0 : GS->SubOwner1;
 		int8& CapTeam = (i == 0) ? GS->SubCapTeam0 : GS->SubCapTeam1;
@@ -415,6 +419,38 @@ void UXGearCCRules::AdoptLateJoiners()
 
 void UXGearCCRules::TickTest()
 {
+	if (GXGearCCRuleTest == 10 && InPlay())
+	{
+		// 台本 10（スキル 波 3 = 飛行）: A のオペレーター（O）を周回の道の 1 点に、道の横向きに置く。
+		//   4 秒 = 右クリックで飛ぶ → 前へ全開（EN 切れ 12.3 秒 → 下に床が無ければ猶予 5 秒 → 自動で近い足場へ）
+		//   40 秒 = 出発点に置き直して飛ぶ → 43.5 秒 = 右クリック（空洞の上なら猶予）→ 44.5 秒 = 出発点を指して右クリック（着地の指定）
+		AXGearCCPawn* O = nullptr;
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (!P->IsPlayerControlled() && P->Team == 0 && P->RoleIdx == 3) { O = P; break; } } }
+		const UXGearCCBoard* Bd = UXGearCCBoard::Get(GetWorld());
+		if (!O || !O->Move || !Bd || Bd->Loops.Num() < 1 || Bd->Loops[0].Pts.Num() < 2) { return; }
+		const float T = GS->Elapsed();
+		const FVector2D S0 = Bd->Loops[0].Pts[0], S1 = Bd->Loops[0].Pts[1];
+		const float RoadYaw = FMath::RadiansToDegrees(FMath::Atan2(S1.Y - S0.Y, S1.X - S0.X));
+		UXGearCCMovement* M = O->Move;
+		if (TestStep == 0 && T >= 3.f) { O->PlaceAt(S0, RoadYaw + GXGearCCRuleTestSide); TestStartCm = O->GetActorLocation(); ++TestStep; UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 10: 置いた（道の向き %.0f°・機体の向き %.0f°）"), T, RoadYaw, RoadYaw + GXGearCCRuleTestSide); }
+		else if (TestStep == 1 && T >= 40.f) { O->SetDrive(0.f, 0.f, true); O->PlaceAt(S0, RoadYaw + GXGearCCRuleTestSide); ++TestStep; UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 10: 出発点に置き直した"), T); }
+		// 入力
+		M->bSkillAlt = (T >= 4.f && T < 4.1f) || (T >= 41.f && T < 41.1f) || (T >= 43.5f && T < 43.6f) || (T >= 44.5f && T < 44.6f);
+		if ((T >= 4.5f && T < 30.f) || (T >= 41.5f && T < 43.5f)) { O->SetDrive(1.f, 0.f, false); }
+		else if (T >= 30.f && T < 40.f) { O->SetDrive(0.f, 0.f, true); }
+		else if (T >= 43.5f) { O->SetDrive(0.f, 0.f, true); }
+		if (T >= 44.f) { const FRotator R = (TestStartCm - FVector(0.f, 0.f, 100.f) - (O->GetActorLocation() + FVector(0.f, 0.f, 30.f))).Rotation(); M->FireYawDeg = R.Yaw; M->FirePitchDeg = R.Pitch; }
+		// 0.5 秒ごとの行
+		const int32 Slot = FMath::FloorToInt(T * 2.f);
+		if (Slot != TestSlot && T >= 3.f && T < 60.f)
+		{
+			TestSlot = Slot;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 飛行: 飛んでいる %d・基準の床からの高さ %.2f m・EN %.1f・下に床 %d・猶予 %.2f・自動 %d・速さ %.1f・出発点から %.1f m・落下中 %d ｜ 始めた %d・降りた %d・指した %d・自動で探した %d・HP %.0f"), T,
+			       M->bFlying ? 1 : 0, (float(O->GetActorLocation().Z) - M->FlyBaseZCm) / 100.f, M->FlyEN, M->bFlyFloor ? 1 : 0, M->FlyGraceT, M->bAutoLand ? 1 : 0, M->FwdSpeedMps,
+			       float(FVector::Dist2D(O->GetActorLocation(), TestStartCm)) / 100.f, M->bDropping ? 1 : 0, M->FlyStarts, M->FlyLands, M->FlyDesignates, M->FlyAutoFinds, O->HP);
+		}
+		return;
+	}
 	if (GXGearCCRuleTest == 8 && InPlay())
 	{
 		// 台本 8（スキル 波 3 = オペレーター）: コアの内部に A のオペレーター（O）と B の 2 機（B0・B1）。xgear.CCEndgameSec 60 と一緒に回す（60 秒から終盤）

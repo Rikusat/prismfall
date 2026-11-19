@@ -88,6 +88,12 @@ struct FXGearCCNetOwn
 	UPROPERTY() uint8 Flags = 0;      // 1 点火中 / 2 ブーストの鍵 / 4 降下中 / 8 支えられている / 16 縁から滑っている / 32 挟まりの滑らせ
 	UPROPERTY() uint8 Flags2 = 0;     // 🔴 段 4: 1 ブースト不可（Flags の 64 = 動けない・128 = 麻痺）
 	UPROPERTY() uint8 SpeedPct = 100; // 🔴 段 4: 速さの倍率 %（減速・バフ・0.01 刻み = 運動の状態の SpeedK）
+	// 🔴 段 4 波 3: 飛行（Flags2 の 2 = 飛んでいる・4 = 自動で着地へ向かっている）
+	UPROPERTY() float FlyBaseZ = 0.f;
+	UPROPERTY() float FlyEN = 100.f;
+	UPROPERTY() float FlyGraceT = 0.f;
+	UPROPERTY() float LandX = 0.f;
+	UPROPERTY() float LandY = 0.f;
 };
 
 // 上の 2 つを合わせた形（運動の口 Reconcile・SnapToNet が受ける。これ自体は配らない）
@@ -109,5 +115,11 @@ struct FXGearCCNetState
 	UPROPERTY() uint8 Flags = 0;      // 1 点火中 / 2 ブーストの鍵 / 4 降下中 / 8 支えられている / 16 縁から滑っている / 32 挟まりの滑らせ
 	UPROPERTY() uint8 Flags2 = 0;     // 🔴 段 4: 1 ブースト不可（Flags の 64 = 動けない・128 = 麻痺）
 	UPROPERTY() uint8 SpeedPct = 100; // 🔴 段 4: 速さの倍率 %（減速・バフ・0.01 刻み = 運動の状態の SpeedK）
+	// 🔴 段 4 波 3: 飛行（Flags2 の 2 = 飛んでいる・4 = 自動で着地へ向かっている）
+	UPROPERTY() float FlyBaseZ = 0.f;
+	UPROPERTY() float FlyEN = 100.f;
+	UPROPERTY() float FlyGraceT = 0.f;
+	UPROPERTY() float LandX = 0.f;
+	UPROPERTY() float LandY = 0.f;
 	UPROPERTY() uint8 Serial = 0;     // 置き直し（PlaceAt・復帰）のたびに進む = クライアントは控えを捨てて正解へ跳ぶ
 };

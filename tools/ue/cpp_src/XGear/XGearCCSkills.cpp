@@ -706,6 +706,8 @@ void UXGearCCRules::TickSkills(float Dt)
 		P->NetSkill.EN = uint8(FMath::RoundToInt(FMath::Clamp(K.EN, 0.f, 100.f)));
 		P->NetSkill.Ult = uint8(FMath::FloorToInt(FMath::Clamp(K.Ult, 0.f, 100.f)));
 		P->NetSkill.Charges = uint8(FMath::Clamp(K.WallCharges, 0, 255));
+		// 🔴 段 4 波 3: 着地の予定は味方だけに配る器へ（N-16）
+		if (P->Move->bAutoLand) { if (AXGearCCTeamState* Tl = TeamSt[FMath::Clamp(P->Team, 0, 1)].Get()) { Tl->ServerLand(P, FVector(P->Move->LandXCm, P->Move->LandYCm, P->Move->FlyBaseZCm), Now() + 0.5f); } }
 		P->NetSkill.ReadyE = K.CanopyReadyAt;
 	}
 }

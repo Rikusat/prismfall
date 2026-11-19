@@ -21,6 +21,7 @@ using namespace XGearCC;
 AXGearCCWall::AXGearCCWall()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	Tags.Add(TEXT("CCWall"));   // 飛行の床の読みが、壁の天面を床に数えない
 	bReplicates = true;
 	bAlwaysRelevant = true;
 	SetReplicatingMovement(false);   // 動かない（位置と向きは出すときに 1 回届く）

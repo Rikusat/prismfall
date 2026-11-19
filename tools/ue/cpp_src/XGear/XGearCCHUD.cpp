@@ -74,8 +74,12 @@ void AXGearCCHUD::DrawHUD()
 			// 🔴 段 4: 持ち主の計器（EN・奥の手）と自分の状態。形は段 6 で作り直す
 			if (!Me->bDead)
 			{
-				Mid(0.955f, FString::Printf(TEXT("%s %d   奥の手 %d%%%s"), Me->RoleIdx == 1 ? TEXT("壁") : TEXT("EN"), Me->RoleIdx == 1 ? int32(Me->NetSkill.Charges) : int32(Me->NetSkill.EN), int32(Me->NetSkill.Ult), Me->NetSkill.Ult >= 100 ? TEXT("（F）") : TEXT("")),
+				Mid(0.955f, FString::Printf(TEXT("%s %d   奥の手 %d%%%s"), Me->RoleIdx == 1 ? TEXT("壁") : TEXT("EN"), Me->RoleIdx == 1 ? int32(Me->NetSkill.Charges) : (Me->RoleIdx == 3 && Me->Move ? int32(Me->Move->FlyEN) : int32(Me->NetSkill.EN)), int32(Me->NetSkill.Ult), Me->NetSkill.Ult >= 100 ? TEXT("（F）") : TEXT("")),
 				    Me->NetSkill.Ult >= 100 ? FLinearColor(1.f, 0.9f, 0.4f) : FLinearColor(0.8f, 0.9f, 1.f));
+				if (Me->Move && Me->Move->bFlying && Me->Move->FlyGraceT > 0.f)
+				{
+					Mid(0.56f, Me->Move->bAutoLand ? FString(TEXT("着地へ向かっている")) : FString::Printf(TEXT("着地の場所を照準で指す（右クリック）  %.1f"), Me->Move->FlyGraceT), FLinearColor(1.f, 0.9f, 0.4f));
+				}
 				if (Me->StatusBits != 0)
 				{
 					Mid(0.60f, FString::Printf(TEXT("%s%s%s"), (Me->StatusBits & 1) ? TEXT("麻痺 ") : TEXT(""), (Me->StatusBits & 2) ? TEXT("減速 ") : TEXT(""), (Me->StatusBits & 4) ? TEXT("封印") : TEXT("")),
