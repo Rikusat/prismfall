@@ -1,0 +1,61 @@
+// XGearCCTeamState — 味方だけに配る器。設計 = XGearCCTeamState.h の頭。
+#include "XGearCCTeamState.h"
+#include "XGearCCPawn.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "Net/UnrealNetwork.h"
+
+AXGearCCTeamState::AXGearCCTeamState()
+{
+	bReplicates = true;
+	bAlwaysRelevant = false;   // 🔴 全員には配らない（下の IsNetRelevantFor が決める）
+	SetNetUpdateFrequency(10.f);
+	PrimaryActorTick.bCanEverTick = false;
+}
+
+void AXGearCCTeamState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AXGearCCTeamState, Team);
+	DOREPLIFETIME(AXGearCCTeamState, Marks);
+	DOREPLIFETIME(AXGearCCTeamState, Lands);
+}
+
+bool AXGearCCTeamState::IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const
+{
+	// 見る側 = 接続の持ち主（プレイヤーコントローラ）。その機体のチームが同じときだけ届く
+	const APlayerController* PC = Cast<APlayerController>(RealViewer);
+	const AXGearCCPawn* VP = PC ? Cast<AXGearCCPawn>(PC->GetPawn()) : Cast<AXGearCCPawn>(ViewTarget);
+	return VP && Team >= 0 && VP->Team == int32(Team);
+}
+
+AXGearCCTeamState* AXGearCCTeamState::Get(const UWorld* W, int32 InTeam)
+{
+	if (!W) { return nullptr; }
+	for (TActorIterator<AXGearCCTeamState> It(W); It; ++It) { if (int32(It->Team) == InTeam) { return *It; } }
+	return nullptr;
+}
+
+bool AXGearCCTeamState::IsMarked(const AXGearCCPawn* P, float Now) const
+{
+	for (const FXGearCCMark& M : Marks) { if (M.Target == P && Now < M.EndTime) { return true; } }
+	return false;
+}
+
+void AXGearCCTeamState::ServerMark(AXGearCCPawn* Target, float EndTime)
+{
+	if (!HasAuthority() || !Target) { return; }
+	for (FXGearCCMark& M : Marks) { if (M.Target == Target) { M.EndTime = FMath::Max(M.EndTime, EndTime); return; } }
+	FXGearCCMark M;
+	M.Target = Target;
+	M.EndTime = EndTime;
+	Marks.Add(M);
+}
+
+void AXGearCCTeamState::ServerPrune(float Now)
+{
+	if (!HasAuthority()) { return; }
+	for (int32 i = Marks.Num() - 1; i >= 0; --i) { if (!Marks[i].Target || Marks[i].Target->bDead || Now >= Marks[i].EndTime) { Marks.RemoveAt(i); } }
+	for (int32 i = Lands.Num() - 1; i >= 0; --i) { if (!Lands[i].Who || Lands[i].Who->bDead || Now >= Lands[i].EndTime) { Lands.RemoveAt(i); } }
+}
