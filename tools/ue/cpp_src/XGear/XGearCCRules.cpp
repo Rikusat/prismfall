@@ -404,9 +404,8 @@ void UXGearCCRules::TickTest()
 		{
 			TestStep = Want;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 台本 3: 人の機体 %s を倒す"), MatchT(), *Me->GetName());
-			// 口の確かめ（区画・チーム）を通すために、敵の機体からのダメージとして入れる
-			Me->HP = FMath::Min(Me->HP, 1.f);
-			ApplyDamage(Me, 99999.f, Foe, TEXT("台本"));
+			// 🔴 ダメージの口（ApplyDamage）は通さない: 倒す側の機体が自陣の拠点の区画の中に居る = 決まりどおり 0 になる（1 本目で撃破 0 回だった）。規則の「倒す」を直に呼ぶ
+			Kill(Me, Foe, TEXT("台本"));
 		}
 		return;
 	}
