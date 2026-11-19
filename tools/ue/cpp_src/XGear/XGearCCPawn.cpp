@@ -1402,6 +1402,16 @@ FVector AXGearCCPawn::MuzzleWorld(const FVector& Dir) const
 	return Hull->GetComponentLocation() + FVector(0.f, 0.f, 30.f) + Dir * ((Move ? Move->HalfLenCm : 160.f) + 60.f);
 }
 
+bool AXGearCCPawn::MuzzleBlocked(const FVector& Muzzle) const
+{
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	Obj.AddObjectTypesToQuery(ECC_WorldDynamic);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCMuzzle), false, this);
+	FHitResult H;
+	return GetWorld()->LineTraceSingleByObjectType(H, Hull->GetComponentLocation() + FVector(0.f, 0.f, 30.f), Muzzle, Obj, Q);
+}
+
 void AXGearCCPawn::TickFireInput()
 {
 	APlayerController* PC = Cast<APlayerController>(GetController());
@@ -1630,7 +1640,7 @@ void AXGearCCPawn::TickNet(float Dt)
 				{
 					LocalFireCredit -= Wp.Interval;
 					const FVector D = FRotator(Move->FirePitchDeg, Move->FireYawDeg, 0.f).Vector();
-					if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld())) { CV->AddShot(this, MuzzleWorld(D), D, RoleIdx); }
+					if (!MuzzleBlocked(MuzzleWorld(D))) { if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld())) { CV->AddShot(this, MuzzleWorld(D), D, RoleIdx); } }
 				}
 			}
 		}

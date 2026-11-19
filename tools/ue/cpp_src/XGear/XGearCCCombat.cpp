@@ -18,6 +18,7 @@ void UXGearCCRules::FireFrom(AXGearCCPawn* P)
 	const FWeapon& W = Weapons[WI];
 	const FRotator Base(P->Move->FirePitchDeg, P->Move->FireYawDeg, 0.f);
 	const FVector Origin = P->MuzzleWorld(Base.Vector());
+	if (P->MuzzleBlocked(Origin)) { return; }   // 🔴 砲口が壁の向こう = その発は出ない（壁越しに撃てない）
 	for (int32 i = 0; i < W.Count; ++i)
 	{
 		FProj Pr;
