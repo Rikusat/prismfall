@@ -18,5 +18,5 @@ public:
 	// 雛形のエミッタ（/Niagara/DefaultAssets/Templates/Emitters）の欄・描き手を全部ログへ。返り値 = 出した行の数
 	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static int32 Dump();
 	// /Game/XGear/VFX/NS_CC_* を作って保存する。返り値 = 作った数（失敗 = −1）。Report = 1 行ずつの結果
-	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static int32 BuildAll(FString& Report);
+	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static FString BuildAll();   // 1 行目 =「OK 作った n・落ちた 0」か「NG …」・保存は呼んだ側（content のスクリプト）
 };

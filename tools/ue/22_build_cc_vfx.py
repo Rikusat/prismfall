@@ -1,0 +1,172 @@
+"""
+22_build_cc_vfx — CORE CONQUEST の効果（Niagara）の材と効果の資産を作る（完成フェーズ 段 6 c・docs/92 §6）。
+
+作る物（全部 /Game/XGear/VFX・git には入れない = 毎回ここから作る）:
+  ① MPC_XGearCCVfx … チームの色（TeamAlly / TeamFoe）。実行時に C++（XGearCCVfx）が相対色で書く。
+  ② 材 M_CC_Vfx_<形>_<A|F> … 形 = Streak（筋）/ Flare（光条）/ Shard（欠片）/ Line（帯）。A = 味方の色・F = 相手の色。
+     形はテクスチャを使わず UV から式で作る（球・円盤の光は作らない = docs/13 §20・§25）。
+  ③ 効果 NS_CC_<名前>_<A|F> … C++ の UXGearCCVfxBuild.build_all()（エディタだけ）が、エンジンの雛形のエミッタから組む。
+
+🔴 0 件の ✅ を出さない: 材 8 個・効果が 1 つでも作れなければ例外で落とす。
+🔴 冪等ではない（毎回 作り直す）= 効果の表（XGearCCVfxBuild.cpp）を変えたら必ず反映される。
+"""
+import unreal
+
+VER = "v1"
+DIR = "/Game/XGear/VFX"
+MPC_NAME = "MPC_XGearCCVfx"
+
+at = unreal.AssetToolsHelpers.get_asset_tools()
+mel = unreal.MaterialEditingLibrary
+eal = unreal.EditorAssetLibrary
+
+# 形の式（入力 UV = 0〜1）。戻り値 float2 = (明るさ, 不透明度)
+HLSL = {
+    # 筋 = 進む向き（V）に長く、幅（U）は細い芯。先が明るく尾が細い
+    "Streak": "float2 p = UV - 0.5; float ac = saturate(1.0 - abs(p.x) * 2.0); float al = saturate(1.0 - abs(p.y) * 2.0);"
+              " float core = pow(ac, 4.0); float m = core * sqrt(al); return float2(m, m);",
+    # 光条 = 4 本の先細りの光（十字）+ 斜めの短い 4 本。円い光ではない
+    "Flare": "float2 p = (UV - 0.5) * 2.0; float x = abs(p.x), y = abs(p.y);"
+             " float s = 0.010 / (x * y + 0.010); float r = saturate(1.0 - max(x, y));"
+             " float2 q = float2(p.x + p.y, p.x - p.y) * 0.7071; float d = 0.004 / (abs(q.x) * abs(q.y) + 0.004) * saturate(1.0 - max(abs(q.x), abs(q.y)) * 1.8);"
+             " float m = saturate(s * r * r + d * 0.5); return float2(m, m);",
+    # 欠片 = 縦長の菱形・硬い縁。左右の面で明るさが違う（結晶の 2 面）+ 縁の光
+    "Shard": "float2 p = UV - 0.5; float d = abs(p.x) * 1.9 + abs(p.y); float m = step(d, 0.48);"
+             " float facet = (p.x > 0.0) ? 1.0 : 0.45; float edge = smoothstep(0.36, 0.48, d);"
+             " return float2(m * (facet * (1.0 - edge) + edge * 1.8), m * 0.9);",
+    # 帯 = 幅（V）の真ん中が芯
+    "Line": "float a = saturate(1.0 - abs(UV.y - 0.5) * 2.0); float m = a * a * a; return float2(m, m);",
+}
+GLOW = {"Streak": 14.0, "Flare": 9.0, "Shard": 4.0, "Line": 10.0}
+ADDITIVE = {"Streak": True, "Flare": True, "Shard": False, "Line": True}
+
+
+def ensure_mpc():
+    path = f"{DIR}/{MPC_NAME}"
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    mpc = at.create_asset(MPC_NAME, DIR, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    vs = []
+    for nm, col in (("TeamAlly", (0.45, 0.75, 1.0, 1.0)), ("TeamFoe", (1.0, 0.36, 0.32, 1.0))):
+        q = unreal.CollectionVectorParameter()
+        q.set_editor_property("parameter_name", nm)
+        q.set_editor_property("default_value", unreal.LinearColor(*col))
+        vs.append(q)
+    mpc.set_editor_property("vector_parameters", vs)
+    eal.save_asset(path)
+    return mpc
+
+
+def ex(m, cls, x, y):
+    e = mel.create_material_expression(m, cls, x, y)
+    if e is None:
+        raise RuntimeError(f"🔴 式を作れない: {cls}")
+    return e
+
+
+def link(a, pin, b, name, what):
+    if not mel.connect_material_expressions(a, pin, b, name):
+        raise RuntimeError(f"🔴 {what}: {pin!r} → {name!r} がつながらない")
+
+
+def make_mat(shape, team, mpc):
+    name = f"M_CC_Vfx_{shape}_{team}"
+    path = f"{DIR}/{name}"
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    m = at.create_asset(name, DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE if ADDITIVE[shape] else unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    tc = ex(m, unreal.MaterialExpressionTextureCoordinate, -1300, 0)
+    cu = ex(m, unreal.MaterialExpressionCustom, -1050, 0)
+    cu.set_editor_property("code", HLSL[shape])
+    cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT2)
+    cu.set_editor_property("description", f"CCVfx{shape}")
+    ci = unreal.CustomInput()
+    ci.set_editor_property("input_name", "UV")
+    cu.set_editor_property("inputs", [ci])
+    link(tc, "", cu, "UV", name)
+    mk_i = ex(m, unreal.MaterialExpressionComponentMask, -800, -40)
+    mk_i.set_editor_property("r", True); mk_i.set_editor_property("g", False); mk_i.set_editor_property("b", False); mk_i.set_editor_property("a", False)
+    link(cu, "", mk_i, "", name)
+    mk_a = ex(m, unreal.MaterialExpressionComponentMask, -800, 60)
+    mk_a.set_editor_property("r", False); mk_a.set_editor_property("g", True); mk_a.set_editor_property("b", False); mk_a.set_editor_property("a", False)
+    link(cu, "", mk_a, "", name)
+    pc = ex(m, unreal.MaterialExpressionParticleColor, -1050, 260)
+    tcol = ex(m, unreal.MaterialExpressionCollectionParameter, -1050, 460)
+    tcol.set_editor_property("collection", mpc)
+    tcol.set_editor_property("parameter_name", "TeamAlly" if team == "A" else "TeamFoe")
+    tmask = ex(m, unreal.MaterialExpressionComponentMask, -850, 460)
+    tmask.set_editor_property("r", True); tmask.set_editor_property("g", True); tmask.set_editor_property("b", True); tmask.set_editor_property("a", False)
+    link(tcol, "", tmask, "", name)
+    # 色 = 粒の色 × チームの色。芯（明るさの高い所）は白へ寄せる = 白い盤面の上でも、縁にチームの色が残る
+    m1 = ex(m, unreal.MaterialExpressionMultiply, -620, 300)
+    link(pc, "", m1, "A", name)
+    link(tmask, "", m1, "B", name)
+    white = ex(m, unreal.MaterialExpressionConstant3Vector, -620, 480)
+    white.set_editor_property("constant", unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
+    core = ex(m, unreal.MaterialExpressionPower, -620, 100)
+    k3 = ex(m, unreal.MaterialExpressionConstant, -800, 160)
+    k3.set_editor_property("r", 3.0)
+    link(mk_i, "", core, "Base", name)
+    link(k3, "", core, "Exp", name)
+    lerp = ex(m, unreal.MaterialExpressionLinearInterpolate, -420, 300)
+    link(m1, "", lerp, "A", name)
+    link(white, "", lerp, "B", name)
+    link(core, "", lerp, "Alpha", name)
+    glow = ex(m, unreal.MaterialExpressionConstant, -420, 480)
+    glow.set_editor_property("r", GLOW[shape])
+    m2 = ex(m, unreal.MaterialExpressionMultiply, -240, 300)
+    link(lerp, "", m2, "A", name)
+    link(glow, "", m2, "B", name)
+    m3 = ex(m, unreal.MaterialExpressionMultiply, -80, 300)   # × 明るさ
+    link(m2, "", m3, "A", name)
+    link(mk_i, "", m3, "B", name)
+    pa = ex(m, unreal.MaterialExpressionMultiply, -240, 60)    # 不透明度 = 形 × 粒の A
+    link(mk_a, "", pa, "A", name)
+    link(pc, "A", pa, "B", name)
+    m4 = ex(m, unreal.MaterialExpressionMultiply, 80, 300)     # 加算の材でも粒の A で消えていく
+    link(m3, "", m4, "A", name)
+    link(pc, "A", m4, "B", name)
+    if not mel.connect_material_property(m4, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+        raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
+    if not mel.connect_material_property(pa, "", unreal.MaterialProperty.MP_OPACITY):
+        raise RuntimeError(f"🔴 {name}: 不透明度の出力がつながらない")
+    for use in (unreal.MaterialUsage.MATUSAGE_NIAGARA_SPRITES, unreal.MaterialUsage.MATUSAGE_NIAGARA_RIBBONS):
+        mel.set_material_usage(m, use)
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return path
+
+
+def main():
+    unreal.log_warning(f"=== 22_build_cc_vfx {VER} START ===")
+    if not eal.does_directory_exist(DIR):
+        eal.make_directory(DIR)
+    # 前の効果を消す（表が変わっても古い物が残らない）
+    n_del = 0
+    for p in eal.list_assets(DIR, recursive=False, include_folder=False):
+        nm = p.split("/")[-1].split(".")[0]
+        if nm.startswith("NS_CC_"):
+            eal.delete_asset(p.split(".")[0])
+            n_del += 1
+    mpc = ensure_mpc()
+    mats = [make_mat(shape, team, mpc) for shape in ("Streak", "Flare", "Shard", "Line") for team in ("A", "F")]
+    unreal.log_warning(f"[CC-VFXB] 材 {len(mats)} 個・消した古い効果 {n_del}")
+    rep = unreal.XGearCCVfxBuild.build_all()
+    head = rep.split("\n")[0]
+    for ln in rep.split("\n"):
+        if ln.strip():
+            unreal.log_warning(f"[CC-VFXB] {ln}")
+    if not head.startswith("OK"):
+        raise RuntimeError(f"🔴 効果を組めなかった: {head}")
+    if not eal.save_directory(DIR, only_if_is_dirty=False, recursive=True):
+        raise RuntimeError("🔴 /Game/XGear/VFX を保存できない")
+    n_sys = len([p for p in eal.list_assets(DIR, recursive=False, include_folder=False) if "/NS_CC_" in p])
+    if n_sys == 0:
+        raise RuntimeError("🔴 保存した効果が 0 個")
+    unreal.log_warning(f"=== 22_build_cc_vfx {VER} END（正常終了・保存済み・材 {len(mats)}・効果 {n_sys}）===")
+
+
+main()

@@ -9,6 +9,11 @@
 #include "NiagaraSystem.h"
 #include "NiagaraSystemFactoryNew.h"
 #include "NiagaraTypes.h"
+#include "NiagaraSpriteRendererProperties.h"
+#include "NiagaraRibbonRendererProperties.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/Package.h"
 
 namespace
 {
@@ -85,15 +90,156 @@ int32 UXGearCCVfxBuild::Dump()
 	return N;
 }
 
-int32 UXGearCCVfxBuild::BuildAll(FString& Report)
+// ════ 組む（段 b・c）: 表 → /Game/XGear/VFX/NS_CC_<名前>_<A|F> ════
+//   1 つの効果 = 雛形のエミッタを何本か足して、欄（Constants.<エミッタ名>.<モジュール>.<入力>）を書き、描き手の材を替える。
+//   🔴 欄が 1 つも当たらなかった書き込みは失敗にする（黙って雛形のままにしない）。
+namespace
 {
-	Report = TEXT("未実装（段 b）");
-	return 0;
+	struct FOv { FString Key; int32 Type = 0; float A = 0.f, B = 0.f, C = 0.f, D = 0.f; };   // Type: 0 小数 / 1 整数 / 2 2 成分 / 3 3 成分 / 4 色
+	FOv OF(const TCHAR* K, float A) { FOv O; O.Key = K; O.Type = 0; O.A = A; return O; }
+	FOv OI(const TCHAR* K, int32 A) { FOv O; O.Key = K; O.Type = 1; O.A = float(A); return O; }
+	FOv O2(const TCHAR* K, float A, float B) { FOv O; O.Key = K; O.Type = 2; O.A = A; O.B = B; return O; }
+	FOv O3(const TCHAR* K, float A, float B, float C) { FOv O; O.Key = K; O.Type = 3; O.A = A; O.B = B; O.C = C; return O; }
+	struct FEm { FString Template, Mat; TArray<FOv> Ov; };
+	struct FSysDef { FString Name; TArray<FEm> Ems; };
+
+	// 筋（火花）= DirectionalBurst + 材「筋」
+	FEm Sparks(int32 N, float L0, float L1, float V0, float V1, float Cone, float W0, float H0, float W1, float H1, float Gz)
+	{
+		FEm E; E.Template = TEXT("DirectionalBurst"); E.Mat = TEXT("Streak");
+		E.Ov = { OI(TEXT("SpawnBurst_Instantaneous.Spawn Count"), N), OF(TEXT("InitializeParticle.Lifetime Min"), L0), OF(TEXT("InitializeParticle.Lifetime Max"), L1),
+		         OF(TEXT("RandomRangeFloat001.Minimum"), V0), OF(TEXT("RandomRangeFloat001.Maximum"), V1), OF(TEXT("AddVelocity.Cone Angle"), Cone),
+		         O2(TEXT("InitializeParticle.Sprite Size Min"), W0, H0), O2(TEXT("InitializeParticle.Sprite Size Max"), W1, H1),
+		         O3(TEXT("GravityForce.Gravity"), 0.f, 0.f, Gz), OF(TEXT("EmitterState.Loop Duration"), L1 + 0.05f) };
+		return E;
+	}
+	// 光条（1 枚の光）= SimpleSpriteBurst + 材「光条」
+	FEm Flash(float Size, float Life)
+	{
+		FEm E; E.Template = TEXT("SimpleSpriteBurst"); E.Mat = TEXT("Flare");
+		E.Ov = { OF(TEXT("InitializeParticle.Uniform Sprite Size"), Size), OF(TEXT("InitializeParticle.Lifetime"), Life), OF(TEXT("EmitterState.Loop Duration"), Life + 0.05f) };
+		return E;
+	}
+	// 欠片 = OmnidirectionalBurst + 材「欠片」
+	FEm Shards(int32 N, float L0, float L1, float V0, float V1, float S0, float S1, float R, float Gz)
+	{
+		FEm E; E.Template = TEXT("OmnidirectionalBurst"); E.Mat = TEXT("Shard");
+		E.Ov = { OI(TEXT("SpawnBurst_Instantaneous.Spawn Count"), N), OF(TEXT("InitializeParticle.Lifetime Min"), L0), OF(TEXT("InitializeParticle.Lifetime Max"), L1),
+		         OF(TEXT("RandomRangeFloat.Minimum"), V0), OF(TEXT("RandomRangeFloat.Maximum"), V1),
+		         OF(TEXT("InitializeParticle.Uniform Sprite Size Min"), S0), OF(TEXT("InitializeParticle.Uniform Sprite Size Max"), S1),
+		         OF(TEXT("ShapeLocation.Sphere Radius"), R), O3(TEXT("GravityForce.Gravity"), 0.f, 0.f, Gz), OF(TEXT("EmitterState.Loop Duration"), L1 + 0.05f) };
+		return E;
+	}
+
+	TArray<FSysDef> Table()
+	{
+		TArray<FSysDef> T;
+		auto Add = [&](const TCHAR* Name, TArray<FEm> Ems) { FSysDef D; D.Name = Name; D.Ems = MoveTemp(Ems); T.Add(MoveTemp(D)); };
+		// ---- 砲口（docs/92 §6.2）: 光条 + 前へ出る筋。武器ごとに 本数・長さ・開きを変える ----
+		Add(TEXT("Muzzle_Pulse"),  { Flash(70.f, 0.06f),  Sparks(4, 0.06f, 0.12f, 600.f, 1200.f, 14.f, 1.5f, 10.f, 2.5f, 22.f, 0.f) });
+		Add(TEXT("Muzzle_Heavy"),  { Flash(170.f, 0.10f), Sparks(10, 0.10f, 0.22f, 500.f, 1300.f, 28.f, 2.f, 16.f, 4.f, 40.f, 0.f), Shards(4, 0.30f, 0.50f, 150.f, 350.f, 5.f, 10.f, 10.f, -600.f) });
+		Add(TEXT("Muzzle_Needle"), { Flash(45.f, 0.05f),  Sparks(2, 0.05f, 0.09f, 1400.f, 2000.f, 4.f, 1.f, 26.f, 1.5f, 44.f, 0.f) });
+		Add(TEXT("Muzzle_Dart"),   { Flash(60.f, 0.08f),  Sparks(3, 0.10f, 0.18f, 300.f, 600.f, 40.f, 1.5f, 8.f, 2.5f, 14.f, 0.f) });
+		Add(TEXT("Muzzle_Arc"),    { Flash(110.f, 0.07f), Sparks(12, 0.06f, 0.14f, 700.f, 1500.f, 38.f, 1.5f, 10.f, 2.5f, 22.f, 0.f) });
+		// ---- 当たり ----
+		Add(TEXT("Hit_Pulse"),  { Flash(80.f, 0.08f),  Sparks(8, 0.15f, 0.32f, 350.f, 900.f, 60.f, 1.5f, 10.f, 3.f, 26.f, -600.f), Shards(2, 0.30f, 0.50f, 120.f, 300.f, 4.f, 8.f, 6.f, -700.f) });
+		Add(TEXT("Hit_Heavy"),  { Flash(260.f, 0.12f), Sparks(26, 0.25f, 0.55f, 500.f, 1500.f, 85.f, 2.f, 16.f, 4.f, 44.f, -500.f), Shards(18, 0.50f, 0.90f, 250.f, 700.f, 7.f, 16.f, 20.f, -700.f) });
+		Add(TEXT("Hit_Needle"), { Flash(50.f, 0.06f),  Sparks(3, 0.10f, 0.18f, 500.f, 1000.f, 20.f, 1.f, 20.f, 1.5f, 36.f, 0.f) });
+		Add(TEXT("Hit_Dart"),   { Flash(70.f, 0.08f),  Sparks(4, 0.12f, 0.24f, 300.f, 700.f, 70.f, 1.5f, 8.f, 2.5f, 16.f, -400.f), Shards(6, 0.30f, 0.50f, 150.f, 400.f, 4.f, 9.f, 8.f, -700.f) });
+		Add(TEXT("Hit_Arc"),    { Flash(60.f, 0.06f),  Sparks(7, 0.12f, 0.25f, 500.f, 1200.f, 75.f, 1.5f, 8.f, 2.5f, 18.f, -700.f) });
+		// ---- 撃破 = 砕ける ----
+		Add(TEXT("Kill"),       { Flash(420.f, 0.16f), Sparks(30, 0.30f, 0.70f, 600.f, 1700.f, 170.f, 2.f, 18.f, 4.f, 50.f, -400.f), Shards(34, 0.60f, 1.20f, 300.f, 900.f, 9.f, 22.f, 40.f, -700.f) });
+		return T;
+	}
+
+	int32 SetIn(FNiagaraParameterStore& S, const FString& Full, const FOv& O)
+	{
+		TArray<FNiagaraVariable> Ps;
+		S.GetParameters(Ps);
+		int32 N = 0;
+		for (const FNiagaraVariable& V : Ps)
+		{
+			if (V.GetName().ToString() != Full) { continue; }
+			const FNiagaraTypeDefinition& T = V.GetType();
+			if (T == FNiagaraTypeDefinition::GetFloatDef() && O.Type == 0) { S.SetParameterValue<float>(O.A, V); ++N; }
+			else if (T == FNiagaraTypeDefinition::GetIntDef() && O.Type == 1) { S.SetParameterValue<int32>(FMath::RoundToInt(O.A), V); ++N; }
+			else if (T == FNiagaraTypeDefinition::GetVec2Def() && O.Type == 2) { S.SetParameterValue<FVector2f>(FVector2f(O.A, O.B), V); ++N; }
+			else if (T == FNiagaraTypeDefinition::GetVec3Def() && O.Type == 3) { S.SetParameterValue<FVector3f>(FVector3f(O.A, O.B, O.C), V); ++N; }
+		}
+		return N;
+	}
+
+	bool BuildOne(const FSysDef& D, const TCHAR* Team, FString& Line)
+	{
+		const FString Name = FString::Printf(TEXT("NS_CC_%s_%s"), *D.Name, Team);
+		const FString PkgName = TEXT("/Game/XGear/VFX/") + Name;
+		UPackage* Pkg = CreatePackage(*PkgName);
+		UNiagaraSystem* Sys = NewObject<UNiagaraSystem>(Pkg, *Name, RF_Public | RF_Standalone | RF_Transactional);
+		UNiagaraSystemFactoryNew::InitializeSystem(Sys, true);
+		int32 NSet = 0, NMiss = 0;
+		FString Miss;
+		for (const FEm& E : D.Ems)
+		{
+			UNiagaraEmitter* Tm = LoadTemplate(*E.Template);
+			if (!Tm) { Line = FString::Printf(TEXT("🔴 %s: 雛形 %s が無い"), *Name, *E.Template); return false; }
+			const FGuid Id = FNiagaraEditorUtilities::AddEmitterToSystem(*Sys, *Tm, Tm->GetExposedVersion().VersionGuid);
+			FNiagaraEmitterHandle* Hd = nullptr;
+			for (FNiagaraEmitterHandle& H : Sys->GetEmitterHandles()) { if (H.GetId() == Id) { Hd = &H; } }
+			FVersionedNiagaraEmitterData* Dt = Hd ? Hd->GetEmitterData() : nullptr;
+			if (!Dt) { Line = FString::Printf(TEXT("🔴 %s: エミッタ %s を足せない"), *Name, *E.Template); return false; }
+			const FString Pre = TEXT("Constants.") + Hd->GetName().ToString() + TEXT(".");
+			TArray<UNiagaraScript*> Scripts = { Dt->SpawnScriptProps.Script, Dt->UpdateScriptProps.Script, Dt->EmitterSpawnScriptProps.Script, Dt->EmitterUpdateScriptProps.Script,
+			                                    Sys->GetSystemSpawnScript(), Sys->GetSystemUpdateScript() };
+			for (const FOv& O : E.Ov)
+			{
+				int32 N = 0;
+				for (UNiagaraScript* Sc : Scripts) { if (Sc) { N += SetIn(Sc->RapidIterationParameters, Pre + O.Key, O); } }
+				if (N > 0) { ++NSet; } else { ++NMiss; Miss += FString::Printf(TEXT(" %s%s"), *Pre, *O.Key); }
+			}
+			// 描き手の材（/Game/XGear/VFX/M_CC_Vfx_<形>_<A|F>）
+			const FString MatPath = FString::Printf(TEXT("/Game/XGear/VFX/M_CC_Vfx_%s_%s.M_CC_Vfx_%s_%s"), *E.Mat, Team, *E.Mat, Team);
+			UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, *MatPath);
+			if (!Mat) { Line = FString::Printf(TEXT("🔴 %s: 材が無い %s"), *Name, *MatPath); return false; }
+			int32 NR = 0;
+			for (UNiagaraRendererProperties* R : Dt->GetRenderers())
+			{
+				if (UNiagaraSpriteRendererProperties* Sp = Cast<UNiagaraSpriteRendererProperties>(R)) { Sp->Material = Mat; ++NR; }
+				else if (UNiagaraRibbonRendererProperties* Rb = Cast<UNiagaraRibbonRendererProperties>(R)) { Rb->Material = Mat; ++NR; }
+			}
+			if (NR == 0) { Line = FString::Printf(TEXT("🔴 %s: 材を替える描き手が無い（%s）"), *Name, *E.Template); return false; }
+		}
+		if (NMiss > 0) { Line = FString::Printf(TEXT("🔴 %s: 欄が当たらない %d 個:%s"), *Name, NMiss, *Miss); return false; }
+		Sys->RequestCompile(true);
+		Sys->WaitForCompilationComplete(true, false);
+		const bool bOk = Sys->IsValid();
+		FAssetRegistryModule::AssetCreated(Sys);
+		Pkg->MarkPackageDirty();
+		Line = FString::Printf(TEXT("%s %s: エミッタ %d・書いた欄 %d・コンパイル %s"), bOk ? TEXT("✅") : TEXT("🔴"), *Name, D.Ems.Num(), NSet, bOk ? TEXT("通った") : TEXT("落ちた"));
+		return bOk;
+	}
+}
+
+FString UXGearCCVfxBuild::BuildAll()
+{
+	int32 NOk = 0, NNg = 0;
+	FString Rep;
+	for (const FSysDef& D : Table())
+	{
+		for (const TCHAR* Team : { TEXT("A"), TEXT("F") })
+		{
+			FString Line;
+			const bool bOk = BuildOne(D, Team, Line);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFXB] %s"), *Line);
+			Rep += Line + TEXT("\n");
+			bOk ? ++NOk : ++NNg;
+		}
+	}
+	return FString::Printf(TEXT("%s 作った %d・落ちた %d\n"), NNg == 0 && NOk > 0 ? TEXT("OK") : TEXT("NG"), NOk, NNg) + Rep;
 }
 
 #else   // 焼いたビルド = 空
 
 int32 UXGearCCVfxBuild::Dump() { return 0; }
-int32 UXGearCCVfxBuild::BuildAll(FString& Report) { Report = TEXT("エディタのビルドではない"); return 0; }
+FString UXGearCCVfxBuild::BuildAll() { return TEXT("NG エディタのビルドではない"); }
 
 #endif
