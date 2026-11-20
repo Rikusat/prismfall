@@ -267,7 +267,9 @@ namespace XGearCC
 		constexpr float DecideSec = 0.5f;      // 目的を選び直す間隔
 		constexpr float StickK = 1.15f;        // 今の目的の粘り
 		constexpr float PersonaK = 0.10f;      // 機体ごとの個性（重みに ± この割合・種から）
-		constexpr float RetreatBelowK = 0.35f, RetreatUntilK = 0.85f;   // 退く: HP の割合がこれ未満で入り、ここまで戻ったら出る
+		constexpr float SwapDeficit = 60.f;    // bot の乗り換え: この点差より負けていて
+		constexpr int32 SwapDeaths = 3;        // 前の乗り換え（か試合の頭）から、この回数 倒された（復帰の待ちの間・余っているロールへ・1 試合に 1 回）
+		constexpr float RetreatBelowK = 0.30f, RetreatUntilK = 0.85f;   // 退く: HP の割合がこれ未満で入り、ここまで戻ったら出る
 		constexpr float StuckSec = 2.f, ReverseSec = 1.f;   // 進めない秒 → 後退する秒
 	}
 	constexpr float SimHzDefault = 120.f;

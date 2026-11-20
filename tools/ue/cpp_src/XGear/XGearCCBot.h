@@ -35,6 +35,7 @@ namespace XGearCCBot
 		float CdQ = 0.f, CdE = 0.f;
 		int32 Charges = 0;                      // 壁の残り回数
 		bool bBeamOn = false;                   // ビームが繋がっている
+		bool bRayFree = false;                  // サテライトレイの終盤の 2 発目が撃てる（持ち主の HUD に出ている物）
 		float FlyEN = 100.f;
 		int32 Deaths = 0;                       // この試合で倒された数（持ち主の成績）
 		FVector2D HomeXY = FVector2D::ZeroVector;
@@ -66,7 +67,7 @@ namespace XGearCCBot
 		bool bCheatDecoy = false;               // 🔴 陰性対照（xgear.CCBotCheat 1）のときだけ目が書く。既定 = 常に false
 	};
 
-	struct FWallSeg { FVector2D A = FVector2D::ZeroVector, B = FVector2D::ZeroVector; float EndIn = 0.f; };
+	struct FWallSeg { FVector2D A = FVector2D::ZeroVector, B = FVector2D::ZeroVector; float EndIn = 0.f; bool bMine = false; };
 	struct FFieldV { FVector2D Pos = FVector2D::ZeroVector; float R = 0.f; uint8 Kind = 0; bool bMine = false; float EndIn = 0.f; };
 
 	struct FWorldV
@@ -167,6 +168,24 @@ namespace XGearCCBot
 		int32 TargetId = -1;
 		float TargetSeenT = 0.f;                // 今の的を続けて見ている秒
 		float NoiseYaw = 0.f, NoisePitch = 0.f;
+		int32 IgnoreId = -1;                    // 分身と見なした的（強い bot・4 秒）
+		float IgnoreT = 0.f;
+		bool bIgnoreRolled = false;
+		// スキル（押しかけの技・狙いの借り）。ロールが変わったら戻す
+		float PQ = 0.f, PE = 0.f, PF = 0.f, PAlt = 0.f, GapT = 0.f;   // 押している残り秒・次の押しまでの間
+		bool bHoldQ = false, bHoldE = false;
+		int32 WallPhase = 0;
+		float WallT = 0.f, WallCdT = 0.f;
+		bool bWallVert = false, bWallAlt = false;
+		FVector2D WallAt = FVector2D::ZeroVector;
+		float StunHoldT = 0.f, StunCdT = 0.f;
+		int32 RayPhase = 0, RayId = -1;
+		float RayT = 0.f, FlyT = 0.f, FlyCdT = 0.f;
+		int32 RoleSeen = -1;
+		// ロールの乗り換え（回す役が数を入れる。SwapDeaths 0 = 乗り換えない）
+		bool bSwapped = false;
+		int32 DeathsAtSwap = 0, SwapDeaths = 3;
+		float SwapDeficit = 60.f;
 		// 動けない
 		float StuckT = 0.f, ReverseT = 0.f;
 		bool bWasDead = false;
@@ -215,6 +234,10 @@ private:
 	bool bBegun = false, bResultLogged = false, bOffLogged = false;
 	float DigestT = 0.f, AttachT = 0.f;
 	int32 DigestN = 0, StuckLogged = 0;
+	// 計器（公平の証人）: 分身が見えていた機会・分身を狙って撃ったフレーム・分身と本物が同時に見えていた回・写しの欄の違い
+	int64 EyeDecoySeen = 0, EyeDecoyShot = 0, EyeBoth = 0, EyeDiff = 0;
+	FString EyeDiffWhat;
+	int32 RoleSwaps = 0, RoleSwapCarried = 0;
 	TSharedPtr<XGearCCBot::FNav> Nav;
 	void Attach();
 	void LogDigest(const AXGearCCGameState* GS);

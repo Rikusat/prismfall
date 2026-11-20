@@ -279,6 +279,15 @@ namespace XGearCCBot
 					((Rr > 20.f) ? Out.CoreRingOut : Out.CoreRingIn).Add(Out.Nodes[Node].P);
 				}
 			}
+			// 出撃点の節（名指し = 外側の出撃点の機体が、いちばん近い節へ真っすぐ向かって拠点の柱に当たり続けた）= 確かめた辺だけで道へ出る
+			for (const FXGearCCSpawn& Sp : B.Spawns)
+			{
+				float Zs = 0.f;
+				if (!FloorAt(W, Sp.P, 6.f, Zs)) { continue; }
+				int32 Node = FindNear(Sp.P, Zs, MergeM);
+				if (Node < 0) { Node = AddNode(Sp.P, Zs, 0, 0); }
+				Ring.AddUnique(Node);
+			}
 			// サブ拠点（中州）の輪 = 台座（r 3）と遮蔽（r 13）の間
 			int32 Ks = 0;
 			for (const FXGearCCSite& St : B.Sites)

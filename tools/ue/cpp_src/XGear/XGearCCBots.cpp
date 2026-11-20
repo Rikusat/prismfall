@@ -45,6 +45,9 @@ static FAutoConsoleVariableRef CVarXGearCCBotCheat(TEXT("xgear.CCBotCheat"), GXG
 static int32 GXGearCCDigest = 0;
 static FAutoConsoleVariableRef CVarXGearCCDigest(TEXT("xgear.CCDigest"), GXGearCCDigest,
 	TEXT("CC 記録: 1 = 10 秒ごとに [CC-DIGEST]（全機の位置・向き・HP・得点を細かい桁で）= 同じ結果の比べに使う。既定 0"));
+static int32 GXGearCCBotSwap = 1;
+static FAutoConsoleVariableRef CVarXGearCCBotSwap(TEXT("xgear.CCBotSwap"), GXGearCCBotSwap,
+	TEXT("CC bot のロールの乗り換え: 1 = 決まりどおり（60 P 以上負け・3 回倒された・復帰の待ちの間・余っているロール・1 試合に 1 回 = 既定）/ 0 = 乗り換えない / 2 = 台本（1 回倒されたら乗り換える = 持ち越しの証人を起こす）"));
 static int32 GXGearCCBotFreeze = -1;
 static FAutoConsoleVariableRef CVarXGearCCBotFreeze(TEXT("xgear.CCBotFreeze"), GXGearCCBotFreeze,
 	TEXT("CC bot の陰性対照: 0 / 1 = そのチーム（A / B）の bot は何も押さない（K2 = 片方を動かさない試合）。既定 -1"));
@@ -115,6 +118,8 @@ void UXGearCCBots::Attach()
 		B.Par = MakeParams(Lv);
 		B.Mem.Rng.Initialize(Seed * 7919 + Slot * 104729 + 17);
 		B.EyeT = float(Slot) * 0.0125f;
+		B.Mem.SwapDeaths = (GXGearCCBotSwap == 0) ? 0 : ((GXGearCCBotSwap == 2) ? 1 : Bot::SwapDeaths);
+		B.Mem.SwapDeficit = (GXGearCCBotSwap == 2) ? -100000.f : Bot::SwapDeficit;
 		// 🔴 入力を置く順をそろえる: 規則の側（GameMode）→ 運動 → 機体。bot の入力は規則の側の Tick で置き、同じフレームの運動の刻みが使う
 		if (GM) { P->Move->PrimaryComponentTick.AddPrerequisite(GM, GM->PrimaryActorTick); }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] 付けた: 番号 %d = %s（チーム %s・%s・強さ %d）"), Slot, *P->NameTag, P->Team == 0 ? TEXT("A") : TEXT("B"),
@@ -156,6 +161,24 @@ void UXGearCCBots::Tick(float Dt)
 		const bool bTrace = B.EyeT <= 0.f;
 		if (bTrace) { B.EyeT += 1.f / Bot::EyeHz; }
 		XGearCCBotEye::FillFoes(C, P, B.Mem.bAimInit ? B.Mem.AimYawDeg : P->MapYawDeg(), bTrace, B.View.Foes);
+		if (bTrace)
+		{
+			// 計器（公平の証人・頭へは渡さない）: 見えている分身の数・本物と同時に見えていれば写しの欄を比べる・分身を狙って撃っているか
+			for (const FFoe& F : B.View.Foes)
+			{
+				int32 OfId = -1;
+				if (!F.bLos || !XGearCCBotEye::IsDecoyId(W, F.Id, &OfId)) { continue; }
+				++EyeDecoySeen;
+				if (B.Cmd.bFire && B.Mem.TargetId == F.Id) { ++EyeDecoyShot; }
+				if (const FFoe* Real = B.View.Foes.FindByPredicate([OfId](const FFoe& X) { return X.Id == OfId; }))
+				{
+					++EyeBoth;
+					FString What;
+					const int32 Nd = XGearCCBotEye::CompareDecoyViews(F, *Real, &What);
+					if (Nd > 0) { EyeDiff += Nd; if (EyeDiffWhat.IsEmpty()) { EyeDiffWhat = What; } }
+				}
+			}
+		}
 	}
 	// 味方の bot の今の目的（味方どうしは声を掛け合える = 写しに載せる）
 	for (FBot& B : Bots)
@@ -174,6 +197,28 @@ void UXGearCCBots::Tick(float Dt)
 		const int32 Stuck0 = B.Mem.StuckN;
 		if (GXGearCCBotFreeze == P->Team) { B.Cmd = FCmd(); B.Cmd.bBrake = true; }
 		else { Think(B.View, Nav.Get(), B.Par, B.Mem, Dt, B.Cmd); }
+		if (B.Cmd.WantRole >= 0)
+		{
+			// 🔴 bot のロールの乗り換え = 人と同じ口（AssignRole）を通す → 再使用の持ち越し・奥の手 0（docs/78 §5l-1）が bot でも守られる
+			auto CdSum = [&C](const FXGearCCSkillState& K)
+			{
+				float S = 0.f;
+				for (const float T : { K.BreakReadyAt, K.CanopyReadyAt, K.ScanReadyAt, K.DroneReadyAt, K.CloneReadyAt, K.PulseReadyAt }) { S += FMath::Max(0.f, T - C.Now); }
+				return S;
+			};
+			const float S0 = CdSum(P->Sk), U0 = P->Sk.Ult;
+			const int32 R0 = FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1), R1 = FMath::Clamp(B.Cmd.WantRole, 0, RoleCount() - 1);
+			AXGearCCGameMode* GMr = AXGearCCGameMode::Get(W);
+			const bool bOk = GMr && GMr->AssignRole(P, R1, TEXT("bot の乗り換え"), false);
+			const float S1 = CdSum(P->Sk);
+			const bool bWit = S0 > 0.5f;
+			const bool bCarried = bOk && bWit && FMath::Abs(S1 - S0) < 0.2f;
+			if (bOk) { ++RoleSwaps; if (bCarried) { ++RoleSwapCarried; } }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-ROLE] t=%.2f %s: %s → %s %s ｜ 再使用の残りの合計 %.1f 秒 → %.1f 秒（%s）・奥の手 %.0f → %.0f ｜ 点 %.0f 対 %.0f・倒された %d 回"),
+			       GS->Elapsed(), *P->NameTag, Roles[R0].Name, Roles[R1].Name, bOk ? TEXT("認められた") : TEXT("退けられた"), S0, S1,
+			       !bWit ? TEXT("再使用が残っていなかった = 証人にならない") : (bCarried ? TEXT("持ち越した") : TEXT("🔴 持ち越さなかった")), U0, P->Sk.Ult,
+			       B.View.W.ScoreMine, B.View.W.ScoreFoe, B.View.Me.Deaths);
+		}
 		if (B.Mem.StuckN != Stuck0 && StuckLogged < 40)
 		{
 			++StuckLogged;
@@ -241,10 +286,14 @@ void UXGearCCBots::LogResult(const AXGearCCGameState* GS)
 		const AXGearCCPawn* P = B.P.Get();
 		if (!P) { continue; }
 		K[FMath::Clamp(P->Team, 0, 1)] += int32(P->CCStats.Kills);
-		Rows += FString::Printf(TEXT(" bot=%s,%d,%d,%d,%d,%d,%.0f,%.0f,%.0f,%d,%.1f,%.1f,%.0f,%d,%d,%.0f/%.0f/%.0f/%.0f/%.0f/%.0f/%.0f"), *P->NameTag, P->Team, P->RoleIdx, int32(P->CCStats.Kills), int32(P->CCStats.Assists), int32(P->CCStats.Deaths),
+		Rows += FString::Printf(TEXT(" bot=%s,%d,%d,%d,%d,%d,%.0f,%.0f,%.0f,%d,%.1f,%.1f,%.0f,%d,%d,%.0f/%.0f/%.0f/%.0f/%.0f/%.0f/%.0f,%d,%d,%d,%d"), *P->NameTag, P->Team, P->RoleIdx, int32(P->CCStats.Kills), int32(P->CCStats.Assists), int32(P->CCStats.Deaths),
 		                        P->CCStats.Damage, P->StatHealAcc, P->StatCapAcc, B.Mem.StuckN, B.Mem.IdleSec, B.Mem.AliveSec, B.Mem.DistM, int32(B.Visit), B.Mem.NoPathN,
-		                        B.Mem.ObjSec[0], B.Mem.ObjSec[1], B.Mem.ObjSec[2], B.Mem.ObjSec[3], B.Mem.ObjSec[4], B.Mem.ObjSec[5], B.Mem.ObjSec[6]);
+		                        B.Mem.ObjSec[0], B.Mem.ObjSec[1], B.Mem.ObjSec[2], B.Mem.ObjSec[3], B.Mem.ObjSec[4], B.Mem.ObjSec[5], B.Mem.ObjSec[6],
+		                        (P->RoleIdx == 0 && P->Move) ? P->Move->DashStarts : int32(P->NetSkill.UseQ), int32(P->NetSkill.UseE), int32(P->NetSkill.UseF), P->Move ? P->Move->FlyStarts : 0);
 	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-EYE] 公平の計器: 分身が見えていた機会 %lld・分身を狙って撃った %lld・分身と本物が同時に見えていた %lld・写しの欄の違い %lld%s%s ｜ 比べた欄 = ロール・HP の上限・陰性対照の旗 / 除いた欄 = 位置・向き・速度・番号・見通し・印・撃った時刻・帯・HP（行動で変わる）｜ 陰性対照 xgear.CCBotCheat %d"),
+	       EyeDecoySeen, EyeDecoyShot, EyeBoth, EyeDiff, EyeDiffWhat.IsEmpty() ? TEXT("") : TEXT(" ="), *EyeDiffWhat, GXGearCCBotCheat);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-ROLE] 試合の終わり: bot の乗り換え %d 回・うち再使用が残っていて持ち越した %d 回・修理点で戻した HP %.0f"), RoleSwaps, RoleSwapCarried, Rules->RepairHealed);
 	const int32 La = (GXGearCCBotLevelA >= 0) ? GXGearCCBotLevelA : GXGearCCBotLevel, Lb = (GXGearCCBotLevelB >= 0) ? GXGearCCBotLevelB : GXGearCCBotLevel;
 	UE_LOG(LogTemp, Warning, TEXT("[CC-MATCH] 結果 seed=%d comp=%d levelA=%d levelB=%d winner=%d scoreA=%.1f scoreB=%.1f t=%.2f len=%.0f killsA=%d killsB=%d shots=%lld hits=%lld coreOwner=%d sub0=%d sub1=%d fixed=%d why=%s ｜%s"),
 	       Seed, GXGearCCBotComp, La, Lb, int32(GS->Winner), GS->ScoreA, GS->ScoreB, GS->Elapsed(), GS->MatchLengthSec, K[0], K[1], Rules->ShotsFired, Rules->ShotsHit,

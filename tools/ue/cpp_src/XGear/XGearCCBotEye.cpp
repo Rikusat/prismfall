@@ -49,6 +49,7 @@ void XGearCCBotEye::FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, 
 	Out.Deaths = int32(Me->CCStats.Deaths);
 	Out.Charges = Me->Sk.WallCharges;
 	Out.bBeamOn = Me->Sk.BeamAlly.IsValid() || Me->Sk.BeamFoe.IsValid();
+	Out.bRayFree = C.Now < Me->Sk.RayFreeUntil;
 	if (const UXGearCCMovement* M = Me->Move)
 	{
 		Out.VMaxMps = M->VMaxMps;
@@ -139,6 +140,7 @@ void XGearCCBotEye::FillWorld(const FCtx& C, int32 Team, FWorldV& Out)
 		S.B = Bm + Dir * 1.4f;
 		if (I0 == I1) { const FVector2D Dw(FMath::Cos(FMath::DegreesToRadians(-Yaw)), FMath::Sin(FMath::DegreesToRadians(-Yaw))); S.A = Am - Dw * 1.4f; S.B = Am + Dw * 1.4f; }
 		S.EndIn = Wl->EndTime - C.Now;
+		S.bMine = (int32(Wl->Team) == Team);
 		Out.Walls.Add(S);
 	}
 	for (const FXGearCCField& F : GS->Fields)
