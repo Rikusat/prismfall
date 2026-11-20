@@ -26,7 +26,7 @@ for _s in (sys.stdout, sys.stderr):
         pass
 
 RE_ROW = re.compile(r"\[CC-SKILLV\] t=([-0-9.]+) .*敵チーム (\d+) ｜.*機体 (\d+)・敵のジャマーに見える機体 (\d+)（欄の種類 (\d+)）")
-RE_REP = re.compile(r"\[CC-DECOY-REP\] t=([-0-9.]+) 分身 (\S+)（元 (\S+)・(人|bot)・ロール (\d+)）: 比べた欄 名札 (\d+)・動き (\d+)（.*?）｜ 違う名札の欄 (\d+): (.*?) ｜ 違う動きの欄 (\d+): (.*)$")
+RE_REP = re.compile(r"\[CC-DECOY-REP\] t=([-0-9.]+) 分身 (\S+)（元 (\S+)・(人|bot)・ロール (\d+)）: 比べた欄 名札 (\d+)・動き (\d+)（持ち主だけ・再生だけで除いた (\d+)・.*?）｜ 違う名札の欄 (\d+): (.*?) ｜ 違う動きの欄 (\d+): (.*)$")
 
 
 def main():
@@ -41,7 +41,7 @@ def main():
         m = RE_REP.search(ln.rstrip())
         if m:
             g = m.groups()
-            reps.append(dict(t=float(g[0]), who=g[3], role=int(g[4]), nid=int(g[5]), nmove=int(g[6]), did=int(g[7]), id_names=g[8].strip(), dmove=int(g[9]), move_names=g[10].strip()))
+            reps.append(dict(t=float(g[0]), who=g[3], role=int(g[4]), nid=int(g[5]), nmove=int(g[6]), nskip=int(g[7]), did=int(g[8]), id_names=g[9].strip(), dmove=int(g[10]), move_names=g[11].strip()))
     rows = []
     if not rep_only:
         for ln in io.open(os.path.join(d, "client.log"), encoding="utf-8", errors="replace"):
@@ -66,7 +66,8 @@ def main():
         return 0 if (ok_rep and ok_cli) else 1
     R = [
         (len(reps) >= 3, "① 敵に届く欄を全部比べた分身の数 ≥ 3", "%d" % len(reps)),
-        (bool(reps) and min(r["nid"] for r in reps) >= 14, "① 比べた名札の欄の数（エンジンの欄を含む）≥ 14 = 比べが空振りしていない", "最小 %d" % (min(r["nid"] for r in reps) if reps else -1)),
+        (bool(reps) and min(r["nid"] for r in reps) >= 10, "① 比べた名札の欄の数（エンジンの欄を含む）≥ 10 = 比べが空振りしていない（持ち主だけ・再生だけで除いた欄は別に数える）",
+         "最小 %d・除いた %s・名札 + 除いた = %s" % (min(r["nid"] for r in reps) if reps else -1, sorted(set(r["nskip"] for r in reps)), sorted(set(r["nid"] + r["nskip"] for r in reps)))),
         (bool(reps) and not id_bad, "① 名札の欄の違い = 0（全部の分身で）", "%d 体（%s）" % (len(id_bad), "・".join(id_names) or "—")),
     ]
     if not rep_only:
