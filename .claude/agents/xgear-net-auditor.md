@@ -1,6 +1,6 @@
 ---
 name: xgear-net-auditor
-description: X-GEAR の CORE CONQUEST のネットワーク（サーバーが決める形）の監査役。CC の網・規則・スキル・bot に触る変更の差分を渡すと、docs/86 §10 の決まり N-1〜N-16 に照らして「守っている / 破っている / 判断できない」を返す。読むだけ（コードも docs も変えない・UE もビルドも走らせない）。Steam に出した後のアップデートでも、変更のたびに使う。
+description: X-GEAR の CORE CONQUEST のネットワーク（サーバーが決める形）の監査役。CC の網・規則・スキル・bot に触る変更の差分を渡すと、docs/86 §10 の決まり N-1〜N-17 に照らして「守っている / 破っている / 判断できない」を返す。読むだけ（コードも docs も変えない・UE もビルドも走らせない）。Steam に出した後のアップデートでも、変更のたびに使う。
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -49,6 +49,7 @@ tools: Read, Grep, Glob, Bash
 | N-14 | 親（リッスン）の機体だけの近道が無いか（`IsLocallyControlled` や `GetNetMode() == NM_ListenServer` で規則や運動を分けていないか）|
 | N-15 | PRISMFALL のクラス・共通の部品（`XGearShell`・`XGearLook*`）に CC の網を混ぜていないか。共通の部品を変えたなら PRISMFALL のゲートの前後が在るか |
 | N-16 | オペレーターの着地の指定をサーバーが確かめているか（40 m の内・コアから 45 m の外・動いている橋 / 落とし口 / 壁の上でない・足場が在る）。着地の予定が敵に配られていないか |
+| N-17 | 🔴 bot が人に無い情報を読んでいないか（段 5）: 頭（`XGearCCBotBrain.cpp`）が機体・世界のヘッダを読み込んでいないか（道具）。敵の機体を読むのが目の印の間だけか・読む欄と呼び出しが台帳の許可表の内か（道具）。回す役（`XGearCCBots.cpp`）が写し（`B.View`）や覚え（`B.Mem`）へ敵の情報を足していないか（目）。印（`[BOT-EYE-OWN]`・`[BOT-EYE-INSTR]`）が申告どおりか（目）|
 
 ## 報告の形
 
