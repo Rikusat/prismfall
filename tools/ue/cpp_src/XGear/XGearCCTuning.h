@@ -245,7 +245,7 @@ namespace XGearCC
 	// 🔴 完成フェーズ 段 1（docs/86 §3）: 運動の固定の刻み /s。サーバーとクライアントが同じ刻みで同じ式を回す（予測と照合の前提）。0 = 前のまま（可変）= xgear.CCSimHz
 	// 🔴 段 5（docs/86 §5）: 弾の巻き戻し。離れた人の弾は、その人の遅れ（往復 + 補間 100 ms + 入力の溜め）だけ前の姿で当たりを見る。上限 200 ms
 	constexpr float RewindInterpSec = 0.10f, RewindBufSec = 0.03f, RewindMaxSec = 0.30f, RewindKeepSec = 0.35f;
-	inline const bool RewindWeapon[] = { true, true, true, true, true };   // 武器ごと（A パルス砲・D 重砲・S ニードル・O 誘導ダート・J アーク散弾）= 動く的の T3 の数で決める
+	inline const bool RewindWeapon[] = { true, true, true, false, true };   // 武器ごと（A パルス砲・D 重砲・S ニードル・O 誘導ダート・J アーク散弾）= 動く的の T3 の数で決める
 	// 🔴 完成フェーズ 段 5（docs/89 §10.1）: bot。数は全部ここ（Ric が遊んでから直す）
 	namespace Bot
 	{
