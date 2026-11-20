@@ -581,9 +581,9 @@ V 群が **V33 まで** 伸びたので、**1 件で複数の待ちを解くも�
 
 CORE CONQUEST の網・規則・スキル・bot に触る変更のたびに、この順で回す（docs/86 §10 の決まり N-1〜N-16）:
 
-1. **道具**（UE なし・数秒）: `py -3 -X utf8 tools/net/xgear_net_audit.py`（全部の行が ✅ = 線の内）。道具そのものが効いているか = `--selftest`（わざと決まりを破った写しを 6 種とも名指しできるか）。
-2. **監査役**（読むだけの役）: `.claude/agents/xgear-net-auditor.md` に変更の差分を渡す → 「通す / 直してから / 判断できない」を返す。
-3. **ゲート**: 盤面 A・盤面 B の全段（`bash tools/look/c2p/gate1.sh cc 1`・`cck 1`）+ サーバーとクライアントの 2 本立て（`MSYS_NO_PATHCONV=1 py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 60 --out <置き場> [--lag 100]`）。
+1. **道具**（UE なし・数秒）: `py -3 -X utf8 tools/net/xgear_net_audit.py`（全部の行が ✅ = 線の内）。道具そのものが効いているか = `--selftest`（わざと決まりを破った写しを 11 種とも名指しできるか・2026-11-20 時点）。
+2. **監査役**（読むだけの役）: 記憶の無い新しい役を起こし、`.claude/agents/xgear-net-auditor.md` の決まりで差分（`git diff <前の閉じ>..HEAD -- tools/ue/cpp_src/XGear data/cc_net_registry.json`）を読ませる → 報告 1 つ（`tools/look/cc_final/net_audit_*.md`）に「直してから / 記録 / 判断できない / Ric が決める事」。🔴 役のモデルは本体を継ぐ（定義に `model` を書かない）・役が動いている間は UE のジョブを回さない・「直してから」は全部直してからゲートへ（直す前に計器で再現 → 直した後に同じ計器で消えた事を見る）。
+3. **ゲート**: 盤面 A・盤面 B の全段（`bash tools/look/c2p/gate1.sh cc 1` = 約 8 分・前景 / `cck 1` = 約 22 分 = 起こして同じターンの前景で待つ）+ サーバーとクライアントの 2 本立て（`MSYS_NO_PATHCONV=1 py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 60 --out <置き場> [--lag 100]`）。台本ごとの比べる道具 = `tools/net/xgear_*_check*.py`（どれも陰性対照つき）。
 
 口（RPC）と複製の変数を足したら `data/cc_net_registry.json` に 1 行足す（足さないと道具が 🔴）。台帳の `budgets`（まだ残っている違反の数の上限）は **減らす方向にだけ** 動かす。
 

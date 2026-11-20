@@ -393,6 +393,7 @@ turf ball : TURF_{NN}_{短名}                    (例 TURF_01_std)     ※v29 �
   - Ric の物（`data/evo_models.txt`・`*_LOCAL.jpg`・Ric が置いた docs）は今までどおり Ric の許可で。
   - 経緯: 2026-11-17 20:41 のブレーカーの断で、17:40 からの作業（約 4 時間）が全部未コミットだった（壊れはしなかったが守られていなかった = 台帳 C-317）。
 - 🔴 **CORE CONQUEST の網・規則・スキル・bot に触る変更のたび（完成フェーズ / docs/86 §10）**: 道具 → 監査役 → ゲートの順。
-  - 道具 = `py -3 -X utf8 tools/net/xgear_net_audit.py`（UE なし・数秒。`--selftest` = 陰性対照）。口（RPC）と複製の変数は台帳 `data/cc_net_registry.json` に足す。`budgets` は減らす方向だけ。
-  - 監査役 = `.claude/agents/xgear-net-auditor.md`（読むだけ・差分を渡す）。ゲート = 盤面 A / B の全段 + `tools/net/xgear_net_run.py`（サーバー + クライアント・`MSYS_NO_PATHCONV=1` を付ける）。
+  - 道具 = `py -3 -X utf8 tools/net/xgear_net_audit.py`（UE なし・数秒。`--selftest` = 陰性対照 11 種）。口（RPC）と複製の変数は台帳 `data/cc_net_registry.json` に足す。`budgets` は減らす方向だけ。
+  - 監査役 = 記憶の無い新しい役に `.claude/agents/xgear-net-auditor.md` の決まりで差分を読ませる（読むだけ・報告 1 つ = `tools/look/cc_final/net_audit_*.md`）。🔴 役のモデルは本体を継ぐ（`model` を書かない）・役が動いている間は UE のジョブを回さない・「直してから」は直す前に計器で再現 → 直した後に同じ計器で消えた事を見る。比べる欄を選ぶ確かめは空振りしやすい = 全部の欄を比べ、除く欄を名で出す（段 4 波 4 B-1）。
+  - ゲート = 盤面 A / B の全段（盤面 B は約 22 分 = 起こして同じターンの前景で待つ）+ `tools/net/xgear_net_run.py`（サーバー + クライアント・`MSYS_NO_PATHCONV=1` を付ける）+ 台本ごとの比べる道具 `tools/net/xgear_*_check*.py`（陰性対照つき）。
 - 資料追加のルールは `docs/06_IntakeConvention.md`。`inbox/` の未確定案を実装根拠にしない。

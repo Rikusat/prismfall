@@ -1,6 +1,8 @@
 // XGearCCTuning.h — CORE CONQUEST の定数。🔴 CC の数はこのファイル 1 か所（PRISMFALL の XGearTuning.h には足さない）。
 //
 //   正典 = docs/78（受け入れ裁定）・REPORT_C1.txt（設計案・Ric 承認 2026-11-06）・REPORT_C2.txt（本版）。
+//   🔴 完成フェーズ（2026-11-19〜）の数の正典 = docs/89（ゲームの設計 = HP・武器・スキル・時計）・docs/86（網）・docs/87（要綱）。
+//      上の REPORT_C1 / C2 は盤面と挙動の由来（数の正典ではない）。数を変えるときは docs/89 の表と一緒に（Ric 2026-11-19「数は全部 CFG で動かせる形のまま」）。
 //   🔴 PRISMFALL のモード規則（docs/78 §3.0 の ③）をここへ持ち込まない。回転（RPM）・執行・EVO・家族色は CC に無い。
 //   起動中は xgear.CC* の cvar で上書きできる（-1 = この表の値）。
 #pragma once
@@ -21,7 +23,7 @@ namespace XGearCC
 	//   🔴 カメラのアームは倍率を掛ける前の船体から決める（= アームは前のまま）。アームが船体に付いて縮むと、乗っている画面で機体が占める大きさは変わらない
 	//      （実寸の箱の見積もり: ×0.8 でアームも縮めると画面の幅 1,151 → 1,139 px = 縮めた分がカメラの寄りで打ち消される）。
 	//   値 = 乗っているカメラの同じ框で ASSAULT（倍率の掃引）と OPERATOR の幅・高さ・画素の面積を測って決める（REPORT_C4H_5）。xgear.CCAssaultHullK で上書き（1 = 前）。
-	//   🔴 当たりが小さくなる分の強さの差は直さない（C-4 の 4 ロールの調整に入れる = Ric 2026-11-18）。
+	//   🔴 当たりが小さくなる分の強さの差は、当たりの箱では埋めない = docs/89 §13.2（Ric 2026-11-19: 弾は見た目どおり当たる・差は HP と速さで埋める = 下の RoleHP）。
 	//      SUPPORT は ASSAULT の資産を代わりに使っているが、役割の倍率は 1（自分の資産が来たときに決める）
 	//   🔴 測った数（build 42・框 ra / rb / rc = 盤面 B の 3 か所・乗っているカメラ・胴体を真っ黒の光らない材で描いた出す / 隠すの差・しきい値 60・形の取り直し ±0.9% 以内）:
 	//      OPERATOR = 幅 505〜513 px・高さ 151〜155 px・面積 39,632〜39,956 px（1600 × 900）/ ASSAULT ×1.00 = 幅 659〜663・高さ 323〜329・面積 100,510〜101,088
@@ -150,14 +152,17 @@ namespace XGearCC
 
 	// ---- ロール（docs/78:56-59 の % そのまま。機動だけ圧縮して使う = Ric 裁定 2）----
 	constexpr float MobCompress  = 0.5f;    // 実効の機動 = 1 + これ × (機動 − 1)。1 = % そのまま / 0 = 全ロール同じ
+	// 🔴 遊びが読むのは Mob（速さ = XGearCCCfg.cpp の機動の圧縮）だけ。Fire / Dur / Sup はどこからも読まれない = 企画書の % の控え（docs/89 §2 の表と同じ数）。
+	//    HP は RoleHP・火力は Weapons とスキルの表・支援はスキルの数が決める（段 3・段 4）
 	struct FRole { const TCHAR* Key; const TCHAR* Name; float Fire, Dur, Mob, Sup; };
 	inline const FRole Roles[] = {
 		{ TEXT("ASSAULT"),  TEXT("アサルト"),     1.40f, 0.80f, 1.50f, 0.70f },
 		{ TEXT("DEFENDER"), TEXT("ディフェンダー"), 0.95f, 1.60f, 0.80f, 1.10f },
 		{ TEXT("SUPPORT"),  TEXT("サポート"),     0.85f, 1.10f, 1.00f, 1.60f },
-		{ TEXT("OPERATOR"), TEXT("オペレーター"),  0.90f, 0.90f, 1.20f, 1.40f },
-		// 🔴 C-4H 段 8（Ric 2026-11-19・docs/78 §5f）: 5 つ目のロール = 末尾に足す（0〜3 の番号は動かさない）。値は仮 = 全部 1.0（基準）= スキル（妨害）と特性は C-4 で CC が案を出す
-		{ TEXT("JAMMER"),   TEXT("ジャマー"),     1.00f, 1.00f, 1.00f, 1.00f },
+		{ TEXT("OPERATOR"), TEXT("オペレーター"),  0.90f, 1.40f, 1.20f, 1.40f },   // 耐久 = HP 1,400（docs/89 §13.2 = 的の広さの分・前 0.90）
+		// 🔴 C-4H 段 8（Ric 2026-11-19・docs/78 §5f）: 5 つ目のロール = 末尾に足す（0〜3 の番号は動かさない）。
+		//    数 = docs/89 §2（段 4 波 4 で決めた）: 火力 85%・耐久 = HP 1,150（§13.2・前 950）・速さ = サポートと同じ（Mob 1.00 = 15.0 / 21.8 m/s）・支援 130%
+		{ TEXT("JAMMER"),   TEXT("ジャマー"),     0.85f, 1.15f, 1.00f, 1.30f },
 	};
 	inline int32 RoleCount() { return UE_ARRAY_COUNT(Roles); }
 
@@ -295,7 +300,7 @@ namespace XGearCC
 		{ 0.90f, 1.40f, 1.30f },   // DEFENDER
 		{ 1.00f, 1.00f, 1.00f },   // SUPPORT
 		{ 1.10f, 1.15f, 0.80f },   // OPERATOR
-		{ 1.00f, 1.00f, 1.00f },   // JAMMER（🔴 C-4H 段 8: 仮 = 基準〔SUPPORT と同じ〕・C-4 で決める）
+		{ 1.00f, 1.00f, 1.00f },   // JAMMER = SUPPORT と同じ（docs/89 §2 = 速さはサポートと同じ・段 4 波 4）
 	};
 	static_assert(UE_ARRAY_COUNT(HandRoles) == UE_ARRAY_COUNT(Roles), "HandRoles は役割の数だけ（C-4H 段 8）");
 	// ブーストの画面側（docs/80 §8.1。🔴 カメラの揺れは無し = Ric 2026-11-13）: 画角とカメラの距離だけ
