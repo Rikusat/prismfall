@@ -113,7 +113,7 @@ bool AXGearCCWall::FindPlace(UWorld* W, const AXGearCCPawn* P, float AimYawDeg, 
 	// 中心の床
 	if (!W->LineTraceSingleByObjectType(H, FVector(XY.X, XY.Y, Here.Z + 600.f), FVector(XY.X, XY.Y, Here.Z - 1500.f), Obj, Q)) { return false; }
 	if (H.GetComponent() && H.GetComponent()->Mobility == EComponentMobility::Movable) { return false; }   // 🔴 動く物の上には置けない（docs/89 §13.4-16）
-	if (XGearCCExt::InBridgeFall(FVector2D(H.ImpactPoint.X, H.ImpactPoint.Y), 0.f)) { return false; }   // 🔴 橋が倒れてくる先には置けない（docs/89 §13.4-16）
+	if (XGearCCExt::BridgeBlocksWall(H.ImpactPoint, Skill::WallHeightM * 100.f)) { return false; }   // 🔴 橋が倒れてくる先には置けない（docs/89 §13.4-16）
 	OutCenter = H.ImpactPoint;
 	OutYawDeg = FMath::RadiansToDegrees(FMath::Atan2(D2.Y, D2.X)) + (bVertical ? 90.f : 0.f);
 	// 節ごとの床（無い節・段の違う節・動く物の上の節は生えない）
@@ -124,7 +124,7 @@ bool AXGearCCWall::FindPlace(UWorld* W, const AXGearCCPawn* P, float AimYawDeg, 
 		if (!W->LineTraceSingleByObjectType(Hn, C + FVector(0.f, 0.f, 400.f), C - FVector(0.f, 0.f, 400.f), Obj, Q)) { continue; }
 		if (FMath::Abs(Hn.ImpactPoint.Z - OutCenter.Z) > 150.f) { continue; }
 		if (Hn.GetComponent() && Hn.GetComponent()->Mobility == EComponentMobility::Movable) { continue; }
-		if (XGearCCExt::InBridgeFall(FVector2D(C.X, C.Y), 0.f)) { continue; }   // 橋が倒れてくる先の節は生えない
+		if (XGearCCExt::BridgeBlocksWall(Hn.ImpactPoint, Skill::WallHeightM * 100.f)) { continue; }   // 橋が倒れてくる先の節は生えない
 		OutMask |= uint8(1 << i);
 	}
 	return OutMask != 0;

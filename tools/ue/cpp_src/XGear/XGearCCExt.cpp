@@ -575,7 +575,7 @@ float XGearCCExt::BridgeAngleDeg(int32 Index) { return GBridges.IsValidIndex(Ind
 namespace
 {
 	FAutoConsoleVariableRef CVarXGearCCBridgeFallRule(TEXT("xgear.CCBridgeFallRule"), GXGearCCBridgeFallRule,
-		TEXT("CC 可動橋が倒れてくる先の決まり（docs/89 §13.4-16・17）: 1 = 入れる（既定・下の機体を外へ押す・壁を置けない・着地点に選べない）/ 0 = 切る（陰性対照）"));
+		TEXT("CC 可動橋が倒れてくる先の決まり（docs/89 §13.4-16・17）: 1 = 入れる（既定・葉が通る所の機体を外へ押す・足跡の内に壁を置けない・着地点に選べない）/ 2 = 壁は高さで決める（倒れ切った葉が壁の頂 + 1 m より高い所は置ける）/ 0 = 切る（陰性対照）"));
 }
 
 int32 XGearCCExt::FallRule() { return GXGearCCBridgeFallRule; }
@@ -610,6 +610,15 @@ float XGearCCExt::BridgeLeafZCm(int32 Index, float AlongCm, float AngleDeg)
 	const float Len3 = L / FMath::Max(FMath::Cos(Elev0), 0.01f);
 	if (AlongCm > Len3 * FMath::Cos(El) + 100.f) { return 1.e9f; }   // 立ち上がった葉の影の外
 	return float(Br.PivotUE.Z) + FMath::Max(AlongCm, 0.f) * FMath::Tan(El) - GBrThickCm;
+}
+
+bool XGearCCExt::BridgeBlocksWall(const FVector& FloorPt, float WallHCm)
+{
+	int32 Bi = -1;
+	float Al = 0.f;
+	if (!InBridgeFall(FVector2D(FloorPt.X, FloorPt.Y), 0.f, &Bi, nullptr, &Al)) { return false; }
+	if (GXGearCCBridgeFallRule == 2) { return BridgeLeafZCm(Bi, Al, 0.f) - float(FloorPt.Z) < WallHCm + 100.f; }
+	return true;
 }
 
 bool XGearCCExt::InBridgeFall(const FVector2D& P, float MarginCm, int32* OutIndex, FVector2D* OutSide, float* OutAlongCm)

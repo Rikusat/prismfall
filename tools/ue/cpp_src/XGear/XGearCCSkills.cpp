@@ -549,7 +549,7 @@ void UXGearCCRules::TickBridgePush()
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
 		AXGearCCPawn* P = *It;
-		if (P->bDead || !P->Move || P->Move->bFlying || P->Move->ExtT > 0.f) { continue; }
+		if (P->bDead || !P->Move || P->Move->ExtT > 0.f) { continue; }   // 🔴 飛んでいる機体も押す（盤面 B で葉が通るのは、床 + 12 m を飛ぶ機体）
 		const FVector L = P->GetActorLocation();
 		int32 Bi = -1;
 		FVector2D Side = FVector2D::ZeroVector;
@@ -560,6 +560,7 @@ void UXGearCCRules::TickBridgePush()
 		const float ClrEnd = XGearCCExt::BridgeLeafZCm(Bi, Along, 0.f) - float(L.Z);
 		const float ClrNow = XGearCCExt::BridgeLeafZCm(Bi, Along, -1.f) - float(L.Z);
 		if (ClrEnd > Skill::BridgePushEndM * 100.f || ClrNow > Skill::BridgePushLeafM * 100.f) { continue; }
+		if (ClrNow < -Skill::BridgePushPastM * 100.f) { continue; }   // 葉はもう下へ通り過ぎた
 		P->Move->AddPush(Side, Skill::BridgePushMps * 100.f, Skill::BridgePushSec);
 		++BridgePushes;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 倒れてくる橋の下の %s を外へ押した（橋 %d・立ち具合 %.2f・葉までの余白 今 %.1f m / 倒れ切ると %.1f m）"), MatchT(), *P->GetName(), Bi, Up, ClrNow / 100.f, ClrEnd / 100.f);
@@ -918,18 +919,13 @@ void UXGearCCRules::TickSkills(float Dt)
 			It->Sk.CloneReadyAt = FMath::Min(It->Sk.CloneReadyAt, Now() + 7.f);   // 試し: 10 秒の周期で出せるように
 		}
 	}
-	// ---- 試し（台本 16・17 = 倒れる橋。xgear.CCEndgameSec 10 と一緒に）: 3 秒 = 橋 0 の背骨の上を歩いて、葉が降りてくる所（M0）・その横（M1 = 対照）・高い橋の下（M2 = 対照）へ置く ----
-	//      台本 17 = M0 を人の機体にする（形 A = 押されたクライアントの戻し）
-	if ((RuleTestMode() == 16 || RuleTestMode() == 17) && InPlay() && XGearCCExt::NumBridges() > 0)
+	// ---- 試し（台本 16 = 倒れる橋。xgear.CCEndgameSec 10 と一緒に）----
+	//   3 秒: 橋 0 の足跡を 2 m 刻みで歩いて床と「倒れ切った葉までの余白」を数える → 飛ぶ機体 Op（葉が通る）・同じ足跡の地上の機体 G（葉が届かない = 対照）・外の機体 X（対照）を置く
+	//   22 秒: Op が飛ぶ（床 + 12 m）→ 葉が降りてくる → 外へ押される
+	if (RuleTestMode() == 16 && InPlay() && XGearCCExt::NumBridges() > 0)
 	{
 		TArray<AXGearCCPawn*> Np;
-		AXGearCCPawn* Hu = nullptr;
-		for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
-		{
-			if (It->bIsDecoy || !It->Move) { continue; }
-			if (It->IsPlayerControlled()) { if (!Hu) { Hu = *It; } }
-			else { Np.Add(*It); }
-		}
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (!It->bIsDecoy && It->Move && !It->IsPlayerControlled()) { Np.Add(*It); } }
 		Np.Sort([](const AXGearCCPawn& A, const AXGearCCPawn& B) { return A.GetName() < B.GetName(); });
 		FVector2D Pv, Sp;
 		float Len = 0.f, Hw = 0.f;
@@ -937,88 +933,92 @@ void UXGearCCRules::TickSkills(float Dt)
 		const FVector2D Sd(-Sp.Y, Sp.X);
 		auto Pt = [&](float U, float V) { return Pv + Sp * U + Sd * V; };
 		auto InFoot = [&](const FVector& L, float& OutU) { const FVector2D D = FVector2D(L.X, L.Y) - Pv; OutU = float(FVector2D::DotProduct(D, Sp)); return OutU >= 0.f && OutU <= Len && FMath::Abs(float(FVector2D::DotProduct(D, Sd))) <= Hw; };
-		AXGearCCPawn* M0c = (RuleTestMode() == 17) ? Hu : (Np.Num() > 0 ? Np[0] : nullptr);
-		if (SkillTestPh != 316 && GS->Elapsed() >= 3.f && bFrame && M0c && Np.Num() >= 3)
+		if (SkillTestPh != 316 && GS->Elapsed() >= 3.f && bFrame && Np.Num() >= 4)
 		{
 			SkillTestPh = 316;
-			AXGearCCPawn* M1 = Np[1];
-			AXGearCCPawn* M2 = Np[2];
+			AXGearCCPawn* Op = nullptr;
+			TArray<AXGearCCPawn*> Gd;
+			for (AXGearCCPawn* P : Np) { if (!Op && P->RoleIdx == 3) { Op = P; } else { Gd.Add(P); } }
+			AXGearCCPawn* G = Gd[0];
+			AXGearCCPawn* Xo = Gd[1];
 			// 置く = 倒れ切った葉の下面の 2 m 上から床を探す（= 橋の下の一番上の床）。床が在れば true
 			auto PutL = [&](AXGearCCPawn* P, const FVector2D& Wc, float U) -> bool
 			{
-				P->PlaceAtLevel(FVector2D(Wc.X / 100.f, -Wc.Y / 100.f), 0.f, XGearCCExt::BridgeLeafZCm(0, U, 0.f) / 100.f - 1.f);
+				P->PlaceAtLevel(FVector2D(Wc.X / 100.f, -Wc.Y / 100.f), 0.f, XGearCCExt::BridgeLeafZCm(0, FMath::Clamp(U, 0.f, Len), 0.f) / 100.f - 1.f);
 				float Zf = 0.f;
 				const FVector L = P->GetActorLocation();
 				return P->Move->FlyFloorBelow(L, 0.f, Zf) && FMath::Abs(float(L.Z) - Zf) < 400.f;
 			};
-			float U0 = -1.f, C0 = 0.f, U2 = -1.f, C2 = 0.f;
-			FString Scan;
-			for (float U = 600.f; U < Len - 200.f; U += 200.f)
+			int32 NFloor = 0, NLow = 0;
+			float Cmin = 1.e9f, Umin = 0.f, Vmin = 0.f, Uf = -1.f, Vf = 0.f, Cf = 0.f, Ug = -1.f, Vg = 0.f, Cg = 0.f;
+			for (float U = 200.f; U < Len - 100.f; U += 200.f)
 			{
-				const bool bF = PutL(M2, Pt(U, 0.f), U);
-				const float C = XGearCCExt::BridgeLeafZCm(0, U, 0.f) - float(M2->GetActorLocation().Z);
-				if (FMath::Fmod(U - 600.f, 2000.f) < 1.f) { Scan += bF ? FString::Printf(TEXT(" %.0f:%.1f"), U / 100.f, C / 100.f) : FString::Printf(TEXT(" %.0f:-"), U / 100.f); }
-				if (bF && U0 < 0.f && C >= -100.f && C <= 300.f) { U0 = U; C0 = C; }
-				if (bF && U2 < 0.f && C >= 700.f && C <= 4000.f) { U2 = U; C2 = C; }
+				for (float V = -400.f; V <= 400.f; V += 200.f)
+				{
+					if (!PutL(G, Pt(U, V), U)) { continue; }
+					const float C = XGearCCExt::BridgeLeafZCm(0, U, 0.f) - float(G->GetActorLocation().Z);
+					++NFloor;
+					if (C <= Skill::BridgePushEndM * 100.f) { ++NLow; }
+					if (C < Cmin) { Cmin = C; Umin = U; Vmin = V; }
+					// 飛ぶ機体の場所 = 地上での余白が 5〜16 m（床 + 12 m を飛ぶと葉が通る）・背骨の上。地上の対照 = 同じ条件で、そこから 6 m 以上離れた所
+					if (C >= 500.f && C <= 1600.f && FMath::Abs(V) < 1.f && Uf < 0.f) { Uf = U; Vf = V; Cf = C; }
+					else if (C >= 500.f && Uf >= 0.f && Ug < 0.f && FVector2D(U - Uf, V - Vf).Size() >= 600.f) { Ug = U; Vg = V; Cg = C; }
+				}
 			}
-			bool bM0 = false, bM1 = false, bM2 = false;
-			if (U0 >= 0.f) { bM0 = PutL(M0c, Pt(U0, 0.f), U0); bM1 = PutL(M1, Pt(U0, Hw + 900.f), U0); }
-			if (U2 >= 0.f) { bM2 = PutL(M2, Pt(U2, 0.f), U2); }
-			else { PutL(M2, Pt(FMath::Max(U0, 600.f), -(Hw + 900.f)), FMath::Max(U0, 600.f)); }
-			TestBr[0] = M0c; TestBr[1] = M1; TestBr[2] = M2;
+			bool bOp = false, bG = false, bX = false;
+			float Vx = 0.f;
+			if (Op && Uf >= 0.f) { bOp = PutL(Op, Pt(Uf, Vf), Uf); }
+			if (Ug >= 0.f) { bG = PutL(G, Pt(Ug, Vg), Ug); } else { PutL(G, Pt(FMath::Max(Uf, 600.f), -(Hw + 1500.f)), FMath::Max(Uf, 600.f)); }
+			for (int32 k = 0; k < 2 && !bX; ++k) { Vx = (k == 0 ? 1.f : -1.f) * (Hw + 900.f); bX = PutL(Xo, Pt(FMath::Max(Uf, 600.f), Vx), FMath::Max(Uf, 600.f)); }
+			TestBr[0] = Op ? Op : G; TestBr[1] = Xo; TestBr[2] = G;
 			for (int32 i = 0; i < 3; ++i) { TestBrAt[i] = TestBr[i]->GetActorLocation(); }
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 16: 橋 0 の背骨の上の床（軸からの m:倒れ切った葉までの余白 m）=%s ｜ M0 = %s（床 %d・軸から %.0f m・余白 %.1f m）・M1 = %s（横 %.0f m・床 %d）・M2 = %s（床 %d・軸から %.0f m・余白 %.1f m）"),
-			       MatchT(), *Scan, *M0c->GetName(), bM0 ? 1 : 0, U0 / 100.f, C0 / 100.f, *M1->GetName(), (Hw + 900.f) / 100.f, bM1 ? 1 : 0, *M2->GetName(), bM2 ? 1 : 0, U2 / 100.f, C2 / 100.f);
-			if (bM0)
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 16: 橋 0 の足跡の床 = %d 点（2 m 刻み）・倒れ切った葉までの余白の最小 %.1f m（軸から %.0f m・横 %.0f m）・余白 %.0f m 以下の点 %d ｜ 飛ぶ機体 Op = %s（床 %d・軸から %.0f m・地上での余白 %.1f m）・地上の対照 G = %s（床 %d・軸から %.0f m・余白 %.1f m）・外の対照 X = %s（横 %.0f m・床 %d）"),
+			       MatchT(), NFloor, Cmin / 100.f, Umin / 100.f, Vmin / 100.f, Skill::BridgePushEndM, NLow, Op ? *Op->GetName() : TEXT("無い"), bOp ? 1 : 0, Uf / 100.f, Cf / 100.f, *G->GetName(), bG ? 1 : 0, Ug / 100.f, Cg / 100.f, *Xo->GetName(), Vx / 100.f, bX ? 1 : 0);
+			if (bG)
 			{
-				// 壁と着地点 = 同じ姿勢で、決まりを入れた読みと切った読みを並べる（同じランの中の A / B）
+				// 壁と着地点 = 同じ姿勢で、決まりを 1（足跡の全部）・2（高さで決める）・0（切る）で読む（同じランの中の A / B）
 				const int32 Old = XGearCCExt::FallRule();
 				const float YawSp = FMath::RadiansToDegrees(FMath::Atan2(Sp.Y, Sp.X));
-				auto Try = [&](AXGearCCPawn* P, float Yaw, bool bVert, int32 Rule, int32& OutN) -> bool
+				auto Try = [&](AXGearCCPawn* P, float Yaw, bool bVert, int32 Rule) -> int32
 				{
 					XGearCCExt::SetFallRule(Rule);
 					FVector C; float Y2 = 0.f; uint8 Mk = 0;
 					const bool b = AXGearCCWall::FindPlace(W, P, Yaw, -25.f, bVert, C, Y2, Mk);
-					OutN = b ? int32(FMath::CountBits(uint64(Mk))) : 0;
 					XGearCCExt::SetFallRule(Old);
-					return b;
+					return b ? int32(FMath::CountBits(uint64(Mk))) : 0;
 				};
-				int32 nOn = 0, nOff = 0;
-				bool bOnIn = false, bOffIn = false;
-				for (int32 k = 0; k < 2 && !bOffIn; ++k)
-				{
-					bOnIn = Try(M0c, YawSp + 180.f * k, false, Old, nOn);
-					bOffIn = Try(M0c, YawSp + 180.f * k, false, 0, nOff);
-				}
-				// 足跡の縁（中心は外・節の一部が内）: M1 を縁の 2 m 外へ置いて、背骨の向きと、その直角の 2 通り
-				PutL(M1, Pt(U0, Hw + 200.f), U0);
-				int32 eOn[2] = { 0, 0 }, eOff[2] = { 0, 0 };
-				for (int32 k = 0; k < 2; ++k) { Try(M1, YawSp, k == 1, Old, eOn[k]); Try(M1, YawSp, k == 1, 0, eOff[k]); }
-				PutL(M1, Pt(U0, Hw + 900.f), U0);
-				TestBrAt[1] = M1->GetActorLocation();
-				int32 oOn = 0, oOff = 0;
-				const bool bOutOn = Try(M1, YawSp, false, Old, oOn);
-				Try(M1, YawSp, false, 0, oOff);
-				const FVector L0 = M0c->GetActorLocation();
-				const bool bLandOn = M0c->Move->FlyPointAllowed(FVector2D(L0.X, L0.Y));
+				// 足跡の中: G から背骨の向きへ（前か後ろ = 決まりを切った読みで節が生える方）
+				int32 In1 = 0, In2 = 0, In0 = 0;
+				float YawIn = YawSp;
+				for (int32 k = 0; k < 2 && In0 == 0; ++k) { YawIn = YawSp + 180.f * k; In0 = Try(G, YawIn, false, 0); }
+				In1 = Try(G, YawIn, false, Old); In2 = Try(G, YawIn, false, 2);
+				// 足跡の外: X から同じ向き
+				const int32 Out1 = Try(Xo, YawSp, false, Old), Out0 = Try(Xo, YawSp, false, 0);
+				const FVector Lg = G->GetActorLocation();
+				const bool bLand1 = G->Move->FlyPointAllowed(FVector2D(Lg.X, Lg.Y));
 				XGearCCExt::SetFallRule(0);
-				const bool bLandOff = M0c->Move->FlyPointAllowed(FVector2D(L0.X, L0.Y));
+				const bool bLand0 = G->Move->FlyPointAllowed(FVector2D(Lg.X, Lg.Y));
 				XGearCCExt::SetFallRule(Old);
-				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 16 の壁: 足跡の中 = 置ける %d（決まりを切ると %d・節 %d）｜ 足跡の縁 = 節 %d と %d（切ると %d と %d）｜ 足跡の外 = 置ける %d・節 %d（切ると %d）｜ 着地点に選べる %d（切ると %d）｜ 決まり %d"),
-				       MatchT(), bOnIn ? 1 : 0, bOffIn ? 1 : 0, nOff, eOn[0], eOn[1], eOff[0], eOff[1], bOutOn ? 1 : 0, oOn, oOff, bLandOn ? 1 : 0, bLandOff ? 1 : 0, Old);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 16 の壁: 足跡の中の節 = 決まり %d で %d・高さで決める形（2）で %d・切る（0）と %d ｜ 足跡の外の節 = %d（切ると %d）｜ 足跡の中を着地点に選べる %d（切ると %d）"),
+				       MatchT(), Old, In1, In2, In0, Out1, Out0, bLand1 ? 1 : 0, bLand0 ? 1 : 0);
 			}
 		}
-		const int32 Slot = FMath::FloorToInt(GS->Elapsed());
-		if (SkillTestPh == 316 && Slot != TestSlot && GS->Elapsed() >= 4.f && TestBr[0].IsValid() && TestBr[1].IsValid() && TestBr[2].IsValid())
+		if (SkillTestPh == 316 && TestBr[0].IsValid() && TestBr[1].IsValid() && TestBr[2].IsValid())
 		{
-			TestSlot = Slot;
-			const FVector L0 = TestBr[0]->GetActorLocation(), L1 = TestBr[1]->GetActorLocation(), L2 = TestBr[2]->GetActorLocation();
-			float Ua = 0.f, Ub = 0.f;
-			const bool bIn0 = InFoot(L0, Ua), bIn2 = InFoot(L2, Ub);
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 橋: 立ち具合 %.3f ｜ M0 足跡の内 %d・動いた %.2f m・HP %.0f / %.0f・落下中 %d・葉までの余白 %.1f m ｜ M1 動いた %.2f m ｜ M2 足跡の内 %d・動いた %.2f m・葉までの余白 %.1f m ｜ 押した %d 回"),
-			       MatchT(), XGearCCExt::BridgeUpFrac(0), bIn0 ? 1 : 0, float(FVector::Dist2D(L0, TestBrAt[0])) / 100.f, TestBr[0]->HP, TestBr[0]->MaxHP, TestBr[0]->Move->bDropping ? 1 : 0,
-			       bIn0 ? FMath::Min((XGearCCExt::BridgeLeafZCm(0, Ua, -1.f) - float(L0.Z)) / 100.f, 999.f) : 999.f, float(FVector::Dist2D(L1, TestBrAt[1])) / 100.f,
-			       bIn2 ? 1 : 0, float(FVector::Dist2D(L2, TestBrAt[2])) / 100.f, bIn2 ? FMath::Min((XGearCCExt::BridgeLeafZCm(0, Ub, -1.f) - float(L2.Z)) / 100.f, 999.f) : 999.f, BridgePushes);
+			const float El = GS->Elapsed();
+			if (TestBr[0]->Move->bFlightRole) { TestBr[0]->Move->bSkillAlt = (El >= 22.f && El < 22.1f); }
+			const int32 Slot = FMath::FloorToInt(El);
+			if (Slot != TestSlot && El >= 4.f)
+			{
+				TestSlot = Slot;
+				const FVector L0 = TestBr[0]->GetActorLocation(), L1 = TestBr[1]->GetActorLocation(), L2 = TestBr[2]->GetActorLocation();
+				float Ua = 0.f, Ub = 0.f;
+				const bool bIn0 = InFoot(L0, Ua), bIn2 = InFoot(L2, Ub);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 橋: 立ち具合 %.3f ｜ Op 飛行 %d・足跡の内 %d・動いた %.2f m・HP %.0f / %.0f・落下中 %d・葉までの余白 %.1f m ｜ X 動いた %.2f m ｜ G 足跡の内 %d・動いた %.2f m・葉までの余白 %.1f m ｜ 押した %d 回"),
+				       MatchT(), XGearCCExt::BridgeUpFrac(0), TestBr[0]->Move->bFlying ? 1 : 0, bIn0 ? 1 : 0, float(FVector::Dist2D(L0, TestBrAt[0])) / 100.f, TestBr[0]->HP, TestBr[0]->MaxHP, TestBr[0]->Move->bDropping ? 1 : 0,
+				       bIn0 ? FMath::Min((XGearCCExt::BridgeLeafZCm(0, Ua, -1.f) - float(L0.Z)) / 100.f, 999.f) : 999.f, float(FVector::Dist2D(L1, TestBrAt[1])) / 100.f,
+				       bIn2 ? 1 : 0, float(FVector::Dist2D(L2, TestBrAt[2])) / 100.f, bIn2 ? FMath::Min((XGearCCExt::BridgeLeafZCm(0, Ub, -1.f) - float(L2.Z)) / 100.f, 999.f) : 999.f, BridgePushes);
+			}
 		}
 	}
 	// ---- 2. 機体ごとのスキル ----
