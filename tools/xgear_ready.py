@@ -530,7 +530,11 @@ def main():
         print(f"[READY 3/6] OK  書体 NotoSansJP-Regular.ttf → Content/XGearFonts/XGearJP.ttf（{'写した' if _fc else '同じ'}）"
               f"{'' if os.path.exists(_ofl) else ' 🔴 OFL.txt が無い = 使用条件の文面を同梱できない（assets/fonts/OFL.txt を置く）'}", flush=True)
     else:
-        print("[READY 3/6] --  書体: assets/fonts/NotoSansJP-Regular.ttf は無い = HUD の日本語はエンジン同梱の DroidSansFallback のまま（docs/78 §5k-1 = Ric の配置待ち）", flush=True)
+        _stale = [f for f in ("XGearJP.ttf", "XGearJP.otf", "OFL.txt") if os.path.exists(os.path.join(_font_dir, f))]
+        for f in _stale:   # 元が無いのに写しが残ると HUD がそれを読み続ける = 写しは消す（元はリポジトリの assets/fonts）
+            os.remove(os.path.join(_font_dir, f))
+        print("[READY 3/6] --  書体: assets/fonts/NotoSansJP-Regular.ttf は無い = HUD の日本語はエンジン同梱の DroidSansFallback のまま（docs/78 §5k-1 = Ric の配置待ち）"
+              + (f"・前の写し {_stale} を消した" if _stale else ""), flush=True)
 
     # v27 TURF: レジストリ（data/turf_balls.txt）を Content/XGear/Data へ配る（docs/31 §5）。
     # guardian_motions.txt は 12 スクリプトが運ぶが、TURF は取り込みスクリプトを持たないので
