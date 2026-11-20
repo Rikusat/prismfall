@@ -98,11 +98,24 @@ def rows(o, d):
     add("敵の機体の欄の HP は届かない（0 でない行）・見えている敵の数の最小", "%d 行・敵 %d 機" % (len(raw), nfoe_min), "0 行・敵 ≥ 3 機", bool(play) and not raw and nfoe_min >= 3)
     cont = [r for r in play if r["cont"] > 0]
     add("敵の器（敵チームの味方の HP）は届かない（読めた行）", "%d 行" % len(cont), "0 行", bool(play) and not cont)
+    # 評価できる当たり = 窓（当たり → +hit_arrive 秒）に手元の行が在り、次の当たりが窓より後（前の当たりの値が上書きされる前に 2 Hz の行が読める）。
+    #   除いた当たりは数と理由を出す（黙って甘くしない = docs/56 の類型 D）。評価できた数に下限を置く
+    t_last = cr[-1]["t"] if cr else -1.0
+    ev, ex_over, ex_end = [], 0, 0
+    for i, h in enumerate(hits):
+        t_next = hits[i + 1]["t"] if i + 1 < len(hits) else 1.0e9
+        if h["t"] + d["hit_arrive"] > t_last:
+            ex_end += 1
+        elif t_next < h["t"] + d["hit_arrive"]:
+            ex_over += 1
+        else:
+            ev.append(h)
     got = 0
-    for h in hits:
+    for h in ev:
         if any(h["t"] < r["t"] <= h["t"] + d["hit_arrive"] and r["hit"].get(h["e0"], -9) >= 0 and abs(r["hit"][h["e0"]] - h["r0"]) <= 1 for r in cr):
             got += 1
-    add("当てた敵の HP が当てた本人に届く（%.1f 秒以内・値 = 当てた後の HP）" % d["hit_arrive"], "%d / %d" % (got, len(hits)), "全部", bool(hits) and got == len(hits))
+    add("当てた敵の HP が当てた本人に届く（%.1f 秒以内・値 = 当てた後の HP）・評価できた当たり ≥ 5（除いた: 次の当たりが窓の内 %d・手元が閉じた後 %d）" % (d["hit_arrive"], ex_over, ex_end),
+        "%d / %d" % (got, len(ev)), "全部・≥ 5", len(ev) >= 5 and got == len(ev))
     late = 0
     for i, h in enumerate(hits):
         t_next = hits[i + 1]["t"] if i + 1 < len(hits) else h["t"] + 4.0
@@ -135,10 +148,10 @@ def rows(o, d):
     add("味方の HP は味方の器で届く（値 = サーバーと一致）・器に全部の味方が在る", "%d / %d・欠けた行 %d" % (a_ok, a_n, a_miss), "≥ 95%・0", a_n > 0 and a_ok >= 0.95 * a_n and a_miss == 0)
     a1 = st["a1"] if st else ""
     a1_moved = 0
-    for h in hits:
+    for h in ev:   # 上と同じ「評価できる当たり」だけ（窓の内に次の当たり = 値が上書き / 手元が閉じた後 = 行が無い）
         if any(h["t"] + 0.3 <= r["t"] <= h["t"] + 1.5 and r["ally"].get(a1, -9) == h["r1"] for r in cr):
             a1_moved += 1
-    add("味方 A1 が受けたダメージが味方の画面に届く（1.5 秒以内・値 = 受けた後の HP）", "%d / %d" % (a1_moved, len(hits)), "全部", bool(hits) and a1_moved == len(hits))
+    add("味方 A1 が受けたダメージが味方の画面に届く（1.5 秒以内・値 = 受けた後の HP・評価できた当たりだけ）", "%d / %d" % (a1_moved, len(ev)), "全部・≥ 5", len(ev) >= 5 and a1_moved == len(ev))
     return R
 
 
