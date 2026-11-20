@@ -94,7 +94,7 @@ USTRUCT()
 struct FXGearCCHitFrom
 {
 	GENERATED_BODY()
-	UPROPERTY() FVector_NetQuantize Origin = FVector::ZeroVector;   // 撃った機体の位置
+	UPROPERTY() FVector_NetQuantize Origin = FVector::ZeroVector;   // 向きの点（サーバーで当たった時の向きの 30 m 先 = 監査 段 6 c C-1）
 	UPROPERTY() uint8 Serial = 0;   // 当たるたびに進む（8 ビットで回る）
 };
 

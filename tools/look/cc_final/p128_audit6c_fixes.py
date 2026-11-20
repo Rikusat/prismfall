@@ -38,8 +38,12 @@ rep_path = os.path.join(REPO, "tools", "look", "cc_final", "net_audit_stage6_c.m
 md = io.open(rep_path, encoding="utf-8").read()
 sec = md[md.index("## 台帳に足す行"):md.index("## 読んだ範囲")]
 blocks = []
-for m in re.finditer(r"`(replicated|rpcs|inherited)`[^\n]*\n\n```json\n(.*?)\n```", sec, re.S):
-    blocks.append((m.group(1), json.loads(m.group(2))))
+kind = None
+for m in re.finditer(r"`(replicated|rpcs|inherited)`[^\n]*\n|```json\n(.*?)\n```", sec, re.S):
+    if m.group(1):
+        kind = m.group(1)   # 見出しの種類（見出しの無い塊は直前の見出しを引き継ぐ）
+    elif kind:
+        blocks.append((kind, json.loads(m.group(2))))
 rp = os.path.join(REPO, "data", "cc_net_registry.json")
 reg = json.load(io.open(rp, encoding="utf-8"))
 n_rep = n_add = 0

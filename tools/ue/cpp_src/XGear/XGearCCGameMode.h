@@ -98,6 +98,10 @@ private:
 	virtual void ChangeName(AController* Controller, const FString& NewName, bool bNameChange) override;
 	bool bHudShotDone = false;   // xgear.CCHudShot
 	int32 RoleSwapStep = 0;      // xgear.CCRoleSwapTest（docs/78 §5l-1）
+	bool bJoinNoFree = false;    // 監査 段 6 c C-2
+	bool bHitMoveInit = false;   // xgear.CCHitMoveTest（監査 段 6 c C-1）
+	uint8 HitMoveSerial = 0;
+	float HitMoveUntil = -1.f;
 	float RoleSwapR0 = 0.f;
 	int32 JoinSerial = 0;   // 入ってきた人の名札の番号（PLAYER n）
 	bool AssignRole(class AXGearCCPawn* P, int32 R, const TCHAR* Why, bool bForce);

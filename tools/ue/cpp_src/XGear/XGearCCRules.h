@@ -100,6 +100,7 @@ private:
 	bool bHitTestDone = false;   // xgear.CCHitTest
 	FVector PendingHitSrc = FVector::ZeroVector;   // 🔴 監査 段 6 b C-4: 次の ApplyDamage の当たりの源（呼ぶ側が置く）
 	bool bPendingHitSrc = false;
+	float HitLogT = -9.f;   // [CC-HIT] は 1 秒に 1 回
 	int32 SpotLogged = 0;
 	void LogDecoyTab(const TCHAR* Why);
 	bool InCoreGeom(const class AXGearCCPawn* P) const;   // 分身も含めた形だけの内部（計器用）

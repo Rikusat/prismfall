@@ -49,7 +49,7 @@
    "dir": "Server",
    "reliable": true,
    "rate": "人の操作のとき（ロール選択・復帰の画面）= 0.5 秒に 1 回まで（越えた分は退ける）",
-   "checks": "口 = 番号の範囲（0〜4）・0.5 秒に 1 回（越えたら [CC-ROLE] 依頼を退けた）。GameMode の AssignRole = 同じロールは何もしない（B-2）・試合中は倒れている間だけ（docs/86 §8・docs/89 §5 の「拠点の中」は未実装 = 厳しい側）・チームは変えない・同じチームの人どうしは被らない（退ける）・同じロールの味方の bot は依頼した人の前のロールへ移る（人が優先）= ただし bot が倒れている間か試合の前だけ（B-1 = 生きて戦っている bot は満タンにしない・状態を消さない）・乗り換え = 再使用と回数を持ち越し、奥の手のたまりだけ 0（D-3 の推し・docs/89 §5【決】）。🔴 N-2 = 機体は依頼をサーバーだけの欄 PendingRoleReq に留めるだけ"
+   "checks": "口 = 番号の範囲（0〜4）・0.5 秒に 1 回（越えた物と番号の外は [CC-NET-REJECT] の「ロールの依頼」に数える・[CC-ROLE] の行は最初の 3 回だけ）。GameMode の AssignRole = 同じロールは何もしない（B-2）・試合中は倒れている間だけ（docs/86 §8・docs/89 §5 の「拠点の中」は未実装 = 厳しい側）・チームは変えない・同じチームの人どうしは被らない（退ける）・同じロールの味方の bot は依頼した人の前のロールへ移る（人が優先）= ただし bot が倒れている間か試合の前だけ（B-1）・乗り換え = 再使用と回数を持ち越し、奥の手のたまりだけ 0（docs/78 §5l-1）。🔴 AssignRole で退けた物は [CC-ROLE] の行だけ（[CC-NET-REJECT] に入らない = 監査 段 6 c C-4）。🔴 N-2 = 機体は依頼をサーバーだけの欄 PendingRoleReq に留めるだけ"
   }
  ],
  "replicated": [
@@ -175,45 +175,45 @@
   },
   {
    "name": "AXGearCCPlayerState::Kills",
-   "to": "全員",
+   "to": "持ち主だけ（COND_OwnerOnly）",
    "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
-   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+   "note": "🔴 監査 段 6 b C-7: 書く所 0 の欄（人ごとの成績は機体の CCStats = 持ち主だけ・TabRows / AllyTabRows / FinalRows）。ここへ写すなら docs/86 §6 の成績の行を先に見る"
   },
   {
    "name": "AXGearCCPlayerState::Assists",
-   "to": "全員",
+   "to": "持ち主だけ（COND_OwnerOnly）",
    "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
-   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+   "note": "🔴 監査 段 6 b C-7: 書く所 0 の欄（人ごとの成績は機体の CCStats = 持ち主だけ・TabRows / AllyTabRows / FinalRows）。ここへ写すなら docs/86 §6 の成績の行を先に見る"
   },
   {
    "name": "AXGearCCPlayerState::Deaths",
-   "to": "全員",
+   "to": "持ち主だけ（COND_OwnerOnly）",
    "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
-   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+   "note": "🔴 監査 段 6 b C-7: 書く所 0 の欄（人ごとの成績は機体の CCStats = 持ち主だけ・TabRows / AllyTabRows / FinalRows）。ここへ写すなら docs/86 §6 の成績の行を先に見る"
   },
   {
    "name": "AXGearCCPlayerState::CaptureSec",
-   "to": "全員",
+   "to": "持ち主だけ（COND_OwnerOnly）",
    "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
-   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+   "note": "🔴 監査 段 6 b C-7: 書く所 0 の欄・team_only の名前（敵に配らない = docs/86 §6 の成績の行）"
   },
   {
    "name": "AXGearCCPlayerState::DamageDealt",
-   "to": "全員",
+   "to": "持ち主だけ（COND_OwnerOnly）",
    "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
-   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+   "note": "🔴 監査 段 6 b C-7: 書く所 0 の欄・team_only の名前（敵に配らない = docs/86 §6 の成績の行）"
   },
   {
    "name": "AXGearCCPlayerState::HealingDone",
-   "to": "全員",
+   "to": "持ち主だけ（COND_OwnerOnly）",
    "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
-   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+   "note": "🔴 監査 段 6 b C-7: 書く所 0 の欄・team_only の名前（敵に配らない = docs/86 §6 の成績の行）"
   },
   {
    "name": "AXGearCCPlayerState::RespawnAtTime",
-   "to": "全員",
+   "to": "持ち主だけ（COND_OwnerOnly）",
    "rate": "変わったとき・上限 10 /s（AXGearCCPlayerState の ctor = SetNetUpdateFrequency(10)）",
-   "note": "持ち主の状態（チーム・ロール・成績・復帰の時刻）= サーバーだけが書く"
+   "note": "🔴 監査 段 6 b C-7: 書く所 0 の欄（復帰の秒読みは GameState の時計と機体の bDead）"
   },
   {
    "name": "AXGearCCPlayerState::bIsBot",
@@ -393,7 +393,7 @@
    "name": "AXGearCCPawn::NameTag",
    "to": "全員",
    "rate": "変わったとき（出たとき 1 回）",
-   "note": "🔴 段 6: 名札（docs/89 §7.3）。エンジンの PlayerState は持ち主だけ = CC の欄で配る。影分身は本物の写し"
+   "note": "🔴 段 6: 名札（docs/89 §7.3）。中身は PlayerState の名前と同じ（ログインの中で決める = 監査 段 6 b C-1: この機械の人 = 設定の名前・入ってきた人 = PLAYER n）。PlayerState の名前もエンジンが全員へ配る（inherited の行）= 持ち主だけなのは機体の PlayerState の指し先（XGearCCPawn.cpp の ResetReplicatedLifetimeProperty）。影分身は本物の写し"
   },
   {
    "name": "AXGearCCPawn::CCStats",
@@ -453,7 +453,7 @@
    "name": "AXGearCCPawn::HitFrom",
    "to": "持ち主だけ（COND_OwnerOnly）",
    "rate": "当たるたび・10 回/秒まで（ドローンの張り付きの間も 10 回/秒）",
-   "note": "🔴 段 6 ③: 被弾の向き（当たりの源 = ドローン・レイの中心・爆風の中心・弾の来た所 = 監査 段 6 b C-4・番号）。書くのは規則の ApplyDamage だけ（源は呼ぶ側が SetHitSource で置く）。見通しで位置を絞る版では絞りの対象"
+   "note": "🔴 段 6 ③: 被弾の向き。🔴 監査 段 6 c C-1 = 向きはサーバーで当たった時に出し、その向きの 30 m 先の点を配る（源 = 弾の来た所・爆風の中心・レイの中心・ドローン。源が水平 2 m 未満 = 撃った機体の向き）= 手元の自機が動いても弧の向きは変わらない。書くのは規則の ApplyDamage だけ（源は呼ぶ側が SetHitSource で置く）。陰性対照 xgear.CCHitSrcOld 1"
   }
  ],
  "team_only": [
@@ -851,7 +851,13 @@
    "name": "APlayerState::PlayerNamePrivate・UniqueId（エンジンの複製）",
    "to": "全員（PlayerState は bAlwaysRelevant・名前 = 条件なし・UniqueId = COND_InitialOnly）",
    "rate": "名前 = 変わったとき・UniqueId = 最初の 1 回",
-   "note": "🔴 監査 段 6 b C-1: 名前 = CC の GameMode の InitNewPlayer で決める（この機械の人 = 設定の名前・入ってきた人 = PLAYER n = PC の名前を配らない）・ChangeName（試合中の改名）は退ける。🔴 UniqueId（OSS Null では「ホスト名-…」）は Steam の段で SteamID = 後で"
+   "note": "🔴 監査 段 6 b C-1: 名前 = CC の GameMode の InitNewPlayer で決める（この機械の人 = 設定の名前・入ってきた人 = PLAYER n = PC の名前を配らない）・ChangeName（試合中の改名）は退ける。🔴 監査 段 6 c C-5: UniqueId は OSS Null の「ホスト名-（ログイン ID か GUID）」= エディタの外の最初の起動は機械ごとに変わらないログイン ID = 人に配る版の前に COND_OwnerOnly か SteamID へ"
+  },
+  {
+   "name": "APlayerController::ServerChangeName（エンジンの口・Server・Reliable）",
+   "to": "サーバー",
+   "rate": "クライアントの SetName のとき（エンジンに上限なし）",
+   "note": "🔴 監査 段 6 b C-1: CC の GameMode の ChangeName(…, true) で全部退ける。🔴 監査 段 6 c C-4: 退けるたびに [CC-ROLE] 1 行（数の上限なし・[CC-NET-REJECT] に入らない）"
   }
  ],
  "team_only_actors": [

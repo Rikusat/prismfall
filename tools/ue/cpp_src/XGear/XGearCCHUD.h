@@ -31,6 +31,9 @@ private:
 	FVector HitDirFrom = FVector::ZeroVector;
 	int32 ExtrasLogged = 0;
 	float HitLogT = -9.f, TabLogT = -9.f;
+	float HitBear0 = 0.f;      // 監査 段 6 c C-1: 弧の最初の向き（世界の方位）
+	FVector HitMe0 = FVector::ZeroVector;
+	bool bHitRotLogged = true;
 	void DrawTabBoard(class AXGearCCPawn* Me);   // 🔴 docs/78 §5k-3: Tab の得点表（敵の行 = 撃破・アシスト・被撃破）
 	UPROPERTY() TObjectPtr<class UXGearCCSfxSynth> Sfx;
 	float SndPrevHP = -1.f, SndPrevDamage = -1.f, SndHurtT = -9.f, SndHitT = -9.f, SndPrevReadyQ = -1.f, SndPrevReadyE = -1.f;

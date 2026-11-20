@@ -52,6 +52,12 @@ static int32 GXGearCCRuleTest = 0;
 static int32 GXGearCCRoleCarry = 1;
 static FAutoConsoleVariableRef CVarXGearCCRoleCarry(TEXT("xgear.CCRoleCarry"), GXGearCCRoleCarry,
 	TEXT("CC docs/78 §5l-1: 1 = 乗り換えは再使用の時間と回数を持ち越す・奥の手だけ 0（既定 = Ric の判定）/ 0 = 陰性対照 = 持ち越さない（乗り換えのたびに全部明ける = 前の作り）"));
+static int32 GXGearCCHitSrcOld = 0;
+static FAutoConsoleVariableRef CVarXGearCCHitSrcOld(TEXT("xgear.CCHitSrcOld"), GXGearCCHitSrcOld,
+	TEXT("CC 監査 段 6 c C-1 の陰性対照: 1 = 前の作り（当たりの源の近い点をそのまま配る = 手元の自機が動くと弧がずれる）。既定 0"));
+static int32 GXGearCCHitTestNear = 0;
+static FAutoConsoleVariableRef CVarXGearCCHitTestNear(TEXT("xgear.CCHitTestNear"), GXGearCCHitTestNear,
+	TEXT("CC 監査 段 6 c C-1 の台本: 1 = 被弾の台本の当たりの源を弾のように 3 m 手前（撃った機体の側）に置く"));
 static float GXGearCCHitTestDmg = 50.f;
 static FAutoConsoleVariableRef CVarXGearCCHitTestDmg(TEXT("xgear.CCHitTestDmg"), GXGearCCHitTestDmg,
 	TEXT("CC 段 6 ③ の確かめ: xgear.CCHitTest のダメージ（既定 50 / 5000 = 倒す = 倒れている人の依頼の試し）"));
@@ -248,9 +254,25 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 	Target->HP -= Dealt;
 	if (From && From != Target && Dealt > 0.f && Now() - Target->HitFromT >= 0.1f)   // 🔴 段 6 ③: 被弾の向き（持ち主だけ）・監査 段 6 b C-4 = 当たりの源・10 回/秒まで
 	{
-		Target->HitFrom.Origin = bSrc ? Src : From->GetActorLocation();
+		// 🔴 監査 段 6 c C-1: 向きはサーバーで当たった時に出し、その向きの 30 m 先の点を配る（源が水平 2 m 未満 = 撃った機体の向き）
+		const FVector Tl = Target->GetActorLocation();
+		const FVector S0 = bSrc ? Src : From->GetActorLocation();
+		FVector Dv = S0 - Tl;
+		Dv.Z = 0.f;
+		const TCHAR* SrcKind = bSrc ? TEXT("当たりの源") : TEXT("撃った機体");
+		if (Dv.SizeSquared() < FMath::Square(200.f)) { Dv = From->GetActorLocation() - Tl; Dv.Z = 0.f; SrcKind = TEXT("源が 2 m 未満 = 撃った機体"); }
+		Target->HitFrom.Origin = (GXGearCCHitSrcOld != 0) ? S0 : (Tl + Dv.GetSafeNormal() * 3000.f);
 		Target->HitFrom.Serial += 1;
 		Target->HitFromT = Now();
+		if (Now() - HitLogT >= 1.f)
+		{
+			HitLogT = Now();
+			FVector Df = From->GetActorLocation() - Tl;
+			Df.Z = 0.f;
+			const float Ang = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(float(FVector::DotProduct(Dv.GetSafeNormal(), Df.GetSafeNormal())), -1.f, 1.f)));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HIT] t=%.2f 被弾の向き %s ← %s（%s）: 配った向きと撃った機体への方位の差 %.0f°・配った点まで %.0f m%s"), MatchT(), *Target->NameTag, *From->NameTag, SrcKind, Ang,
+			       float(FVector::Dist2D(Target->HitFrom.Origin, Tl)) / 100.f, GXGearCCHitSrcOld != 0 ? TEXT("（xgear.CCHitSrcOld = 前の作り）") : TEXT(""));
+		}
 	}
 	if (From && (From == Target || From->Team == Target->Team)) { FFDamage += Dealt; } else if (From) { FoeDamage += Dealt; From->CCStats.Damage += Dealt; }   // 🔴 [CC-FF] の数・成績
 	if (From && Dealt > 0.f) { SendFoeHP(From, Target, Target->HP <= 0.f); }   // 🔴 docs/78 §5i-3: 敵の HP は当てた本人だけに届く（棒の 2 秒）
@@ -1000,7 +1022,8 @@ void UXGearCCRules::Tick(float Dt)
 		AXGearCCPawn* En = nullptr;
 		float Bd = 1e18f;
 		if (Hm) { for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->Team != Hm->Team && !P->bDead) { const float D2 = FVector::DistSquared(P->GetActorLocation(), Hm->GetActorLocation()); if (D2 < Bd) { Bd = D2; En = P; } } } } }
-		if (Hm && En) { Hm->PlaceAt(FVector2D(-30.f, 0.f), 0.f); En->PlaceAt(FVector2D(30.f, 0.f), 180.f); Bd = FMath::Square(6000.f); }   // 拠点の安全地帯の外（中央の左右）= 人は +X を向き、敵は前に居る
+		if (Hm && En) { Hm->PlaceAt(FVector2D(-30.f, 0.f), 0.f); En->PlaceAt(FVector2D(30.f, 0.f), 180.f); Bd = FMath::Square(6000.f); }
+		if (Hm && En && GXGearCCHitTestNear != 0) { SetHitSource(Hm->GetActorLocation() + FVector(300.f, 0.f, 0.f)); }   // 🔴 監査 段 6 c C-1 の台本: 弾のように 3 m 手前が源   // 拠点の安全地帯の外（中央の左右）= 人は +X を向き、敵は前に居る
 		const float Dd = (Hm && En) ? ApplyDamage(Hm, GXGearCCHitTestDmg, En, TEXT("台本 被弾の向き")) : 0.f;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 被弾の向きの台本: %s ← %s（%.0f m）に %.0f"), MatchT(), Hm ? *Hm->NameTag : TEXT("—"), En ? *En->NameTag : TEXT("—"), FMath::Sqrt(Bd) / 100.f, Dd);
 	}

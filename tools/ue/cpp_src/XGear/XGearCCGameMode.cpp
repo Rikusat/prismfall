@@ -70,6 +70,12 @@ static FAutoConsoleVariableRef CVarXGearCCRoleHumanHold(TEXT("xgear.CCRoleHumanH
 static int32 GXGearCCRoleSwapTest = 0;
 static FAutoConsoleVariableRef CVarXGearCCRoleSwapTest(TEXT("xgear.CCRoleSwapTest"), GXGearCCRoleSwapTest,
 	TEXT("CC docs/78 §5l-1 の台本: 1 = 自機（アサルト）が E → 倒れる → ジャマー → アサルト → 戻った後の E の残りと奥の手を [CC-ROLE] に（xgear.CCHitTest 5・xgear.CCHitTestDmg 5000 と一緒に）"));
+static int32 GXGearCCHitMoveTest = 0;
+static FAutoConsoleVariableRef CVarXGearCCHitMoveTest(TEXT("xgear.CCHitMoveTest"), GXGearCCHitMoveTest,
+	TEXT("CC 監査 段 6 c C-1 の台本: 1 = 自機が当たったら 1.2 秒 W を押す（弧が動いてもずれないかを [CC-HUD] で見る）"));
+static int32 GXGearCCJoinNoFree = 0;
+static FAutoConsoleVariableRef CVarXGearCCJoinNoFree(TEXT("xgear.CCJoinNoFree"), GXGearCCJoinNoFree,
+	TEXT("CC 監査 段 6 c C-2 の陰性対照: 1 = 入ってきた人の空いているロールを探さない（前の作り = 重なる）"));
 static float GXGearCCHudShot = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCHudShot(TEXT("xgear.CCHudShot"), GXGearCCHudShot,
 	TEXT("CC 段 6 ③ の確かめ: 試合の頭から <秒> に HUD 込みの枚を 1 枚（Saved/Screenshots/XGearAuto/hud_<秒>.png）。既定 0 = 撮らない"));
@@ -581,6 +587,17 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	TickPracticeKeys(DeltaSeconds);
 	TickFlow(DeltaSeconds);   // 🔴 段 6: CORE CONQUEST の導線（規則の口の前 = ロールを当ててから始める）
 	TickRoleRequests();       // 🔴 段 6 ②: ネット越しのロールの依頼
+	if (GXGearCCHitMoveTest != 0)
+	{
+		// 🔴 監査 段 6 c C-1 の台本: 自機が当たったら 1.2 秒前へ走る（実キーの口の W）
+		if (AXGearCCPawn* Mh = PlayerPawn())
+		{
+			const float Tn = GetWorld()->GetTimeSeconds();
+			if (!bHitMoveInit) { bHitMoveInit = true; HitMoveSerial = Mh->HitFrom.Serial; }
+			if (Mh->HitFrom.Serial != HitMoveSerial && HitMoveUntil < 0.f) { HitMoveSerial = Mh->HitFrom.Serial; HitMoveUntil = Tn + 1.2f; KeyInject(EKeys::W, true); UE_LOG(LogTemp, Warning, TEXT("[CC-HIT] 台本: 当たった → 1.2 秒 W")); }
+			if (HitMoveUntil > 0.f && Tn >= HitMoveUntil) { HitMoveUntil = 0.f; KeyInject(EKeys::W, false); }
+		}
+	}
 	if (GXGearCCRoleSwapTest != 0 && RoleSwapStep < 6)
 	{
 		// 🔴 docs/78 §5l-1 の台本（親の機械）
@@ -631,11 +648,19 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			{
 				TSet<int32> Used;
 				for (TActorIterator<AXGearCCPawn> Ut(GetWorld()); Ut; ++Ut) { if (*Ut != NP && Ut->Team == PlayerTeam && !Ut->bIsDecoy) { Used.Add(Ut->RoleIdx); } }
-				if (Used.Contains(RoleJoin)) { for (int32 r = 0; r < RoleCount(); ++r) { if (!Used.Contains(r)) { RoleJoin = r; break; } } }
+				if (Used.Contains(RoleJoin) && GXGearCCJoinNoFree == 0) { for (int32 r = 0; r < RoleCount(); ++r) { if (!Used.Contains(r)) { RoleJoin = r; break; } } }
+				bJoinNoFree = Used.Contains(RoleJoin);   // 空きが無かった（か陰性対照で探さなかった）
 			}
 			NP->Configure(PlayerTeam, RoleJoin, GearKeyForRole(RoleJoin));
 			NP->NameTag = ((*It)->PlayerState && !(*It)->PlayerState->GetPlayerName().IsEmpty()) ? (*It)->PlayerState->GetPlayerName() : FString(TEXT("PLAYER"));   // 🔴 名札 = PlayerState の名前の写し（ログインの中で PLAYER n に決めた = 監査 段 6 b C-1）
-			UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 入ってきた: %s = %s（希望 %s%s）"), *NP->NameTag, Roles[RoleJoin].Name, Roles[RoleSel].Name, RoleJoin != RoleSel ? TEXT(" は使われていた = 空いているロール") : TEXT(""));
+			{
+				int32 DupJ = 0;
+				TSet<int32> SeenJ;
+				for (TActorIterator<AXGearCCPawn> Jt(GetWorld()); Jt; ++Jt) { if (Jt->Team == PlayerTeam && !Jt->bIsDecoy) { if (SeenJ.Contains(Jt->RoleIdx)) { ++DupJ; } SeenJ.Add(Jt->RoleIdx); } }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 入ってきた: %s = %s（希望 %s%s）｜ 自分のチームのロールの重なり %d%s"), *NP->NameTag, Roles[RoleJoin].Name, Roles[RoleSel].Name,
+				       RoleJoin != RoleSel ? TEXT(" は使われていた = 空いているロール") : TEXT(""), DupJ,
+				       bJoinNoFree ? (GXGearCCJoinNoFree != 0 ? TEXT(" 🔴 空きを探さない（xgear.CCJoinNoFree の陰性対照）") : TEXT(" 🔴 空いているロールが無い（観戦・bot を外す = 後で）")) : TEXT(""));
+			}
 			const int32 AutoL = XGearCCSimStat::NetAutoLoop();
 			if (AutoL > 0 && Brd().Loops.Num() > 0 && Brd().Loops[(AutoL - 1) % Brd().Loops.Num()].Pts.Num() >= 2)
 			{
@@ -651,7 +676,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				}
 			}
 			NP->FallZM = Brd().FallZM;
-			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 入ってきた持ち主の機体を置いた %s ｜ チーム %d・役割 %s ｜ 位置 (%.1f, %.1f)"), *NP->GetName(), PlayerTeam, Roles[RoleSel].Name, NP->MapXY().X, NP->MapXY().Y);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 入ってきた持ち主の機体を置いた %s ｜ チーム %d・役割 %s ｜ 位置 (%.1f, %.1f)"), *NP->GetName(), PlayerTeam, Roles[RoleJoin].Name, NP->MapXY().X, NP->MapXY().Y);
 		}
 	}
 	if (!FMath::IsNearlyEqual(GXGearCCTimeK, LastTimeK))

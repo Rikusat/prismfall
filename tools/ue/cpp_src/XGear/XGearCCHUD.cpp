@@ -849,7 +849,17 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 		HitSerialSeen = Me->HitFrom.Serial;
 		HitDirT = GetWorld()->GetTimeSeconds();
 		HitDirFrom = Me->HitFrom.Origin;
+		{ const FVector D0 = HitDirFrom - Me->GetActorLocation(); HitBear0 = FMath::RadiansToDegrees(FMath::Atan2(D0.Y, D0.X)); HitMe0 = Me->GetActorLocation(); bHitRotLogged = false; }
 		if (HitDirT - HitLogT >= 1.f) { HitLogT = HitDirT; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 被弾の向き（持ち主だけ）= 当たりの源 (%.0f, %.0f)"), HitDirFrom.X / 100.f, HitDirFrom.Y / 100.f); }   // 1 秒に 1 回まで（監査 段 6 b C-4）
+	}
+	if (!bHitRotLogged && GetWorld()->GetTimeSeconds() - HitDirT >= 0.9f)
+	{
+		// 🔴 監査 段 6 c C-1 の計器: 弧の向き（世界の方位）が 0.9 秒の間に回った角 = 手元の自機が動いてもずれないか
+		bHitRotLogged = true;
+		const FVector D1 = HitDirFrom - Me->GetActorLocation();
+		const float B1 = FMath::RadiansToDegrees(FMath::Atan2(D1.Y, D1.X));
+		const float Rot = FMath::Abs(FMath::FindDeltaAngleDegrees(HitBear0, B1));
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 被弾の向きの弧: 0.9 秒の間に回った角 %.0f°（自機が動いた %.1f m・配った点まで %.0f m）"), Rot, float(FVector::Dist2D(Me->GetActorLocation(), HitMe0)) / 100.f, float(FVector::Dist2D(HitDirFrom, HitMe0)) / 100.f);
 	}
 	if (GetWorld()->GetTimeSeconds() - HitDirT < 1.f)
 	{
