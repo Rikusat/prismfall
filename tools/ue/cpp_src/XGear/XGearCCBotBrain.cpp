@@ -464,7 +464,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		M.bHoldQ = false; M.bHoldE = false; M.WallPhase = 0; M.RayPhase = 0; M.StunHoldT = 0.f;
 		return;
 	}
-	if (M.bWasDead) { M.bWasDead = false; M.bHasGoal = false; M.bRetreating = false; M.Objective = OCore; M.OrbitIdx = -1; M.AimYawDeg = Me.YawDeg; M.AimPitchDeg = 0.f; M.DecideT = 0.f; }
+	if (M.bWasDead) { M.bWasDead = false; M.bHasGoal = false; M.bRetreating = false; M.Objective = -1; M.OrbitIdx = -1; M.AimYawDeg = Me.YawDeg; M.AimPitchDeg = 0.f; M.DecideT = 0.f; }
 	M.AliveSec += Dt;
 
 	// ---- 目的 ----
