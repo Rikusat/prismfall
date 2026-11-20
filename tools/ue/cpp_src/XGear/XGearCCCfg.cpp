@@ -21,9 +21,9 @@ using namespace XGearCC;
 static int32 GXGearCCHudLook = 2;
 static FAutoConsoleVariableRef CVarXGearCCHudLook(TEXT("xgear.CCHudLook"), GXGearCCHudLook,
 	TEXT("CC: 試合の HUD の見え（2 = 既定 = UMG と UI 用の材の版〔docs/92〕/ 1 = 画面に直に描く版 / 0 = 最初の見え = 定位置だけ）"));
-static int32 GXGearCCFxLook = 1;
+static int32 GXGearCCFxLook = 2;
 static FAutoConsoleVariableRef CVarXGearCCFxLook(TEXT("xgear.CCFxLook"), GXGearCCFxLook,
-	TEXT("CC: 帯・見せ弾・火花の見え（1 = 既定 = カメラの近くで細く・先細り / 0 = 前）"));
+	TEXT("CC: 効果の見え（2 = 既定 = Niagara の効果〔砲口・当たり・撃破〕+ 帯と見せ弾は 1 の形 / 1 = 面と筋だけ・カメラの近くで細く / 0 = 最初）"));
 int32 GXGearCCBlue = -1;
 static FAutoConsoleVariableRef CVarXGearCCBlue(TEXT("xgear.CCBlue"), GXGearCCBlue,
 	TEXT("CC: 自分のチームの色の候補（-1 = 既定 0 / 0 = 青 / 1 = シアン寄り / 2 = 白青）"));

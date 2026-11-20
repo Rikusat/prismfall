@@ -84,6 +84,9 @@ INPUTS = {
     "19_build_look_la.py": ["data/look/LUT_*.png", "tools/ue/19_build_look_la.py"],
     # 🔴 完成フェーズ 段 4: CC の見えの器の材（入力 = スクリプト自身）
     "21_build_cc_view_emissive.py": ["tools/ue/21_build_cc_view_emissive.py"],
+    # 🔴 段 6 c: Niagara の効果（入力 = スクリプト自身 + 効果の表を持つ C++ = 表を変えたら必ず作り直す）/ 段 6 b: HUD の UI 用の材
+    "22_build_cc_vfx.py": ["tools/ue/22_build_cc_vfx.py", "tools/ue/cpp_src/XGear/XGearCCVfxBuild.cpp"],
+    "23_build_cc_ui.py": ["tools/ue/23_build_cc_ui.py"],
     # ready の前段（UE を使わない工程）
     "motion_conform": ["assets/ai_processed/guardian_motions/*.glb",
                        "assets/ai_processed/pe_active_motions/*.glb"],
@@ -144,6 +147,8 @@ ARTIFACTS = {
     # 🔴 L-A ビット 2: LUT（/Game/XGear/Look）
     "19_build_look_la.py": ["Look/*.uasset"],
     "21_build_cc_view_emissive.py": ["Materials/M_XG_CCViewEmissive.uasset"],
+    "22_build_cc_vfx.py": ["VFX/*.uasset"],
+    "23_build_cc_ui.py": ["UI/M_CC_UI_Plate.uasset"],
     # motion_conform の成果物は Content ではなく Saved/motion_conform（root を呼び出し側が渡す）
     "motion_conform": ["*.glb"],
 }

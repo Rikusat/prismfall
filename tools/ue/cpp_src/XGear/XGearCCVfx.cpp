@@ -73,8 +73,13 @@ namespace
 
 	int32 LiveCount(const UWorld* W)
 	{
+		// 1 フレームに 1 回だけ数える（当たりのたびに全部の部品を回さない）
+		static uint64 Frame = 0; static int32 Cached = 0; static TWeakObjectPtr<const UWorld> Wc;
+		if (Frame == GFrameCounter && Wc.Get() == W) { return Cached; }
+		Frame = GFrameCounter; Wc = W;
 		int32 N = 0;
 		for (TObjectIterator<UNiagaraComponent> It; It; ++It) { if (It->GetWorld() == W && It->IsActive()) { ++N; } }
+		Cached = N;
 		return N;
 	}
 

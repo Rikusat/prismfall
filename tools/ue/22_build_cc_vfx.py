@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v3"
+VER = "v4"
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -131,9 +131,29 @@ def make_mat(shape, team, mpc):
     m4 = ex(m, unreal.MaterialExpressionMultiply, 80, 300)     # 加算の材でも粒の A で消えていく
     link(m3, "", m4, "A", name)
     link(pc, "A", m4, "B", name)
-    if not mel.connect_material_property(m4, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+    # 🔴 カメラの近くで薄れる（docs/92 §6.1: 効果で敵と盤面を隠さない）= 1.2 m より近い所は 0・5.4 m から先は 1
+    pd = ex(m, unreal.MaterialExpressionPixelDepth, -420, 620)
+    k_near = ex(m, unreal.MaterialExpressionConstant, -420, 700)
+    k_near.set_editor_property("r", 120.0)
+    k_span = ex(m, unreal.MaterialExpressionConstant, -420, 780)
+    k_span.set_editor_property("r", 420.0)
+    sub = ex(m, unreal.MaterialExpressionSubtract, -240, 620)
+    link(pd, "", sub, "A", name)
+    link(k_near, "", sub, "B", name)
+    div = ex(m, unreal.MaterialExpressionDivide, -80, 620)
+    link(sub, "", div, "A", name)
+    link(k_span, "", div, "B", name)
+    fade = ex(m, unreal.MaterialExpressionSaturate, 80, 620)
+    link(div, "", fade, "", name)
+    m5 = ex(m, unreal.MaterialExpressionMultiply, 240, 300)
+    link(m4, "", m5, "A", name)
+    link(fade, "", m5, "B", name)
+    pa2 = ex(m, unreal.MaterialExpressionMultiply, 240, 60)
+    link(pa, "", pa2, "A", name)
+    link(fade, "", pa2, "B", name)
+    if not mel.connect_material_property(m5, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
         raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
-    if not mel.connect_material_property(pa, "", unreal.MaterialProperty.MP_OPACITY):
+    if not mel.connect_material_property(pa2, "", unreal.MaterialProperty.MP_OPACITY):
         raise RuntimeError(f"🔴 {name}: 不透明度の出力がつながらない")
     for use in (unreal.MaterialUsage.MATUSAGE_NIAGARA_SPRITES, unreal.MaterialUsage.MATUSAGE_NIAGARA_RIBBONS):
         mel.set_material_usage(m, use)
