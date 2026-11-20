@@ -949,7 +949,8 @@ void UXGearCCRules::TickSkills(float Dt)
 				const FVector L = P->GetActorLocation();
 				return P->Move->FlyFloorBelow(L, 0.f, Zf) && FMath::Abs(float(L.Z) - Zf) < 400.f;
 			};
-			int32 NFloor = 0, NLow = 0;
+			int32 NFloor = 0, NLow = 0, NOnLeaf = 0;
+			FString LowList;
 			float Cmin = 1.e9f, Umin = 0.f, Vmin = 0.f, Uf = -1.f, Vf = 0.f, Cf = 0.f, Ug = -1.f, Vg = 0.f, Cg = 0.f;
 			for (float U = 200.f; U < Len - 100.f; U += 200.f)
 			{
@@ -957,8 +958,9 @@ void UXGearCCRules::TickSkills(float Dt)
 				{
 					if (!PutL(G, Pt(U, V), U)) { continue; }
 					const float C = XGearCCExt::BridgeLeafZCm(0, U, 0.f) - float(G->GetActorLocation().Z);
+					if (C < -300.f) { ++NOnLeaf; continue; }   // 立っている葉の根元に乗った読み（床ではない）
 					++NFloor;
-					if (C <= Skill::BridgePushEndM * 100.f) { ++NLow; }
+					if (C <= Skill::BridgePushEndM * 100.f) { ++NLow; if (NLow <= 6) { LowList += FString::Printf(TEXT(" (%.0f,%.0f):%.1f"), U / 100.f, V / 100.f, C / 100.f); } }
 					if (C < Cmin) { Cmin = C; Umin = U; Vmin = V; }
 					// 飛ぶ機体の場所 = 地上での余白が 5〜16 m（床 + 12 m を飛ぶと葉が通る）・背骨の上。地上の対照 = 同じ条件で、そこから 6 m 以上離れた所
 					if (C >= 500.f && C <= 1600.f && FMath::Abs(V) < 1.f && Uf < 0.f) { Uf = U; Vf = V; Cf = C; }
@@ -967,41 +969,42 @@ void UXGearCCRules::TickSkills(float Dt)
 			}
 			bool bOp = false, bG = false, bX = false;
 			float Vx = 0.f;
+			const float Ux = FMath::Max(Uf, 600.f);
+			for (int32 k = 0; k < 2 && !bX; ++k) { Vx = (k == 0 ? 1.f : -1.f) * (Hw + 900.f); bX = PutL(Xo, Pt(Ux, Vx), Ux); }
+			// ---- 壁と着地点（機体を置く前に読む）= 同じ姿勢で、決まりを 1（足跡の全部）・2（高さで決める）・0（切る）で読む（同じランの中の A / B）----
+			const int32 Old = XGearCCExt::FallRule();
+			const float Sgn = (Vx >= 0.f) ? 1.f : -1.f;
+			const float YawIn = FMath::RadiansToDegrees(FMath::Atan2(-Sgn * Sd.Y, -Sgn * Sd.X));   // 横から背骨へ向く
+			auto Try = [&](AXGearCCPawn* P, int32 Rule) -> int32
+			{
+				XGearCCExt::SetFallRule(Rule);
+				FVector C; float Y2 = 0.f; uint8 Mk = 0;
+				const bool b = AXGearCCWall::FindPlace(W, P, YawIn, -25.f, true, C, Y2, Mk);   // 縦置き = 照準の向きに並ぶ = 足跡をまたぐ
+				XGearCCExt::SetFallRule(Old);
+				return b ? int32(FMath::CountBits(uint64(Mk))) : 0;
+			};
+			int32 In1 = -1, In2 = -1, In0 = -1, Ed1 = -1, Ed0 = -1;
+			bool bLand1 = false, bLand0 = false;
+			PutL(G, Pt(Ux, -Sgn * (Hw + 2500.f)), Ux);   // 走査に使った機体を、壁の読みの邪魔にならない所へ
+			if (bX)
+			{
+				if (PutL(Xo, Pt(Ux, Sgn * Skill::WallRangeMinM * 100.f), Ux)) { In1 = Try(Xo, Old); In2 = Try(Xo, 2); In0 = Try(Xo, 0); }   // 壁の中心 = 背骨の上
+				PutL(Xo, Pt(Ux, Vx), Ux);
+				Ed1 = Try(Xo, Old); Ed0 = Try(Xo, 0);                                                                                          // 壁の中心 = 縁の 1 m 外
+				const FVector2D Cw = Pt(Ux, 0.f);
+				bLand1 = Xo->Move->FlyPointAllowed(Cw);
+				XGearCCExt::SetFallRule(0);
+				bLand0 = Xo->Move->FlyPointAllowed(Cw);
+				XGearCCExt::SetFallRule(Old);
+			}
 			if (Op && Uf >= 0.f) { bOp = PutL(Op, Pt(Uf, Vf), Uf); }
-			if (Ug >= 0.f) { bG = PutL(G, Pt(Ug, Vg), Ug); } else { PutL(G, Pt(FMath::Max(Uf, 600.f), -(Hw + 1500.f)), FMath::Max(Uf, 600.f)); }
-			for (int32 k = 0; k < 2 && !bX; ++k) { Vx = (k == 0 ? 1.f : -1.f) * (Hw + 900.f); bX = PutL(Xo, Pt(FMath::Max(Uf, 600.f), Vx), FMath::Max(Uf, 600.f)); }
+			if (Ug >= 0.f) { bG = PutL(G, Pt(Ug, Vg), Ug); }
 			TestBr[0] = Op ? Op : G; TestBr[1] = Xo; TestBr[2] = G;
 			for (int32 i = 0; i < 3; ++i) { TestBrAt[i] = TestBr[i]->GetActorLocation(); }
-			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 16: 橋 0 の足跡の床 = %d 点（2 m 刻み）・倒れ切った葉までの余白の最小 %.1f m（軸から %.0f m・横 %.0f m）・余白 %.0f m 以下の点 %d ｜ 飛ぶ機体 Op = %s（床 %d・軸から %.0f m・地上での余白 %.1f m）・地上の対照 G = %s（床 %d・軸から %.0f m・余白 %.1f m）・外の対照 X = %s（横 %.0f m・床 %d）"),
-			       MatchT(), NFloor, Cmin / 100.f, Umin / 100.f, Vmin / 100.f, Skill::BridgePushEndM, NLow, Op ? *Op->GetName() : TEXT("無い"), bOp ? 1 : 0, Uf / 100.f, Cf / 100.f, *G->GetName(), bG ? 1 : 0, Ug / 100.f, Cg / 100.f, *Xo->GetName(), Vx / 100.f, bX ? 1 : 0);
-			if (bG)
-			{
-				// 壁と着地点 = 同じ姿勢で、決まりを 1（足跡の全部）・2（高さで決める）・0（切る）で読む（同じランの中の A / B）
-				const int32 Old = XGearCCExt::FallRule();
-				const float YawSp = FMath::RadiansToDegrees(FMath::Atan2(Sp.Y, Sp.X));
-				auto Try = [&](AXGearCCPawn* P, float Yaw, bool bVert, int32 Rule) -> int32
-				{
-					XGearCCExt::SetFallRule(Rule);
-					FVector C; float Y2 = 0.f; uint8 Mk = 0;
-					const bool b = AXGearCCWall::FindPlace(W, P, Yaw, -25.f, bVert, C, Y2, Mk);
-					XGearCCExt::SetFallRule(Old);
-					return b ? int32(FMath::CountBits(uint64(Mk))) : 0;
-				};
-				// 足跡の中: G から背骨の向きへ（前か後ろ = 決まりを切った読みで節が生える方）
-				int32 In1 = 0, In2 = 0, In0 = 0;
-				float YawIn = YawSp;
-				for (int32 k = 0; k < 2 && In0 == 0; ++k) { YawIn = YawSp + 180.f * k; In0 = Try(G, YawIn, false, 0); }
-				In1 = Try(G, YawIn, false, Old); In2 = Try(G, YawIn, false, 2);
-				// 足跡の外: X から同じ向き
-				const int32 Out1 = Try(Xo, YawSp, false, Old), Out0 = Try(Xo, YawSp, false, 0);
-				const FVector Lg = G->GetActorLocation();
-				const bool bLand1 = G->Move->FlyPointAllowed(FVector2D(Lg.X, Lg.Y));
-				XGearCCExt::SetFallRule(0);
-				const bool bLand0 = G->Move->FlyPointAllowed(FVector2D(Lg.X, Lg.Y));
-				XGearCCExt::SetFallRule(Old);
-				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 16 の壁: 足跡の中の節 = 決まり %d で %d・高さで決める形（2）で %d・切る（0）と %d ｜ 足跡の外の節 = %d（切ると %d）｜ 足跡の中を着地点に選べる %d（切ると %d）"),
-				       MatchT(), Old, In1, In2, In0, Out1, Out0, bLand1 ? 1 : 0, bLand0 ? 1 : 0);
-			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 16: 橋 0 の足跡の床 = %d 点（2 m 刻み）・倒れ切った葉までの余白の最小 %.1f m（軸から %.0f m・横 %.0f m）・葉が降りてくる床（余白 %.0f m 以下）%d 点%s・立った葉に乗った読み %d 点 ｜ 飛ぶ機体 Op = %s（床 %d・軸から %.0f m・地上での余白 %.1f m）・地上の対照 G = %s（床 %d・軸から %.0f m・余白 %.1f m）・外の対照 X = %s（横 %.0f m・床 %d）"),
+			       MatchT(), NFloor, Cmin / 100.f, Umin / 100.f, Vmin / 100.f, Skill::BridgePushEndM, NLow, *LowList, NOnLeaf, Op ? *Op->GetName() : TEXT("無い"), bOp ? 1 : 0, Uf / 100.f, Cf / 100.f, *G->GetName(), bG ? 1 : 0, Ug / 100.f, Cg / 100.f, *Xo->GetName(), Vx / 100.f, bX ? 1 : 0);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 16 の壁: 中心が足跡の中 = 決まり %d で節 %d・高さで決める形（2）で %d・切る（0）と %d ｜ 中心が縁の外（節の一部が内）= 節 %d（切ると %d）｜ 足跡の中を着地点に選べる %d（切ると %d）"),
+			       MatchT(), Old, In1, In2, In0, Ed1, Ed0, bLand1 ? 1 : 0, bLand0 ? 1 : 0);
 		}
 		if (SkillTestPh == 316 && TestBr[0].IsValid() && TestBr[1].IsValid() && TestBr[2].IsValid())
 		{
