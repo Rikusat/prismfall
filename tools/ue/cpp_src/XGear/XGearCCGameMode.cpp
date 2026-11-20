@@ -1,5 +1,6 @@
 #include "XGearCCGameMode.h"
 #include "XGearCCFlow.h"   // 🔴 段 6: CORE CONQUEST の導線
+#include "XGearCCSound.h"  // 🔴 段 6: 仮の音（画面の決定）
 #include "XGearPlatform.h"   // 🔴 段 6: 名札（手元の親の名前）
 #include "XGearCCCfg.h"
 #include "XGearCCBoard.h"
@@ -994,7 +995,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		if (R < 0 && KeptRole() >= 0 && FlowT >= 0.5f) { R = KeptRole(); }   // もう一度 = 同じロール（選択の画面は一瞬だけ）
 		if (GXGearCCFlowRig != 0 && FlowT >= 1.f && FlowShotMask == 0) { FlowShotMask |= 1; FlowShot(TEXT("flow_1_role")); }
 		if (R < 0 && GXGearCCFlowRig != 0 && !bFlowRigRoleDone && FlowT >= 2.f) { bFlowRigRoleDone = true; RigPress(GXGearCCFlowRig == 2 ? EKeys::Four : EKeys::Five, GXGearCCFlowRig == 2 ? TEXT("4（オペレーター = 味方の bot が譲る）") : TEXT("5（ジャマー）")); }
-		if (R >= 0) { StartFlowMatch(R); }
+		if (R >= 0) { XGearCCSound::Play(XGearCCSound::EId::Confirm); StartFlowMatch(R); }
 		else if (Pressed(EKeys::Escape)) { LeaveFlowToTitle(TEXT("ロール選択の Esc")); }
 		break;
 	}
@@ -1011,10 +1012,10 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		}
 		if (LeaveConfirm())
 		{
-			if (Pressed(EKeys::Enter)) { LeaveFlowToTitle(TEXT("試合の途中で抜けた")); }
+			if (Pressed(EKeys::Enter)) { XGearCCSound::Play(XGearCCSound::EId::Confirm); LeaveFlowToTitle(TEXT("試合の途中で抜けた")); }
 			else if (Pressed(EKeys::Escape)) { SetLeaveConfirm(false); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 抜けるのをやめた（試合を続ける）")); }
 		}
-		else if (Pressed(EKeys::Escape)) { SetLeaveConfirm(true); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 試合の途中の Esc =「タイトルへ戻る？」を出した")); }
+		else if (Pressed(EKeys::Escape)) { XGearCCSound::Play(XGearCCSound::EId::Confirm, 0.6f); SetLeaveConfirm(true); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 試合の途中の Esc =「タイトルへ戻る？」を出した")); }
 		break;
 	case EStage::Result:
 	{
@@ -1025,15 +1026,17 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		{
 			SetKeptRole(Me ? Me->RoleIdx : -1);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] リザルトの 1 = もう一度（同じロール %d）"), Me ? Me->RoleIdx : -1);
+			XGearCCSound::Play(XGearCCSound::EId::Confirm);
 			if (ShellActor) { ShellActor->RequestCCMatch(TEXT("リザルトの もう一度")); }
 		}
 		else if (Pressed(EKeys::Two))
 		{
 			SetKeptRole(-1);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] リザルトの 2 = ロールを変えて"));
+			XGearCCSound::Play(XGearCCSound::EId::Confirm);
 			if (ShellActor) { ShellActor->RequestCCMatch(TEXT("リザルトの ロールを変えて")); }
 		}
-		else if (Pressed(EKeys::Three) || Pressed(EKeys::Escape)) { LeaveFlowToTitle(TEXT("リザルトの タイトルへ")); }
+		else if (Pressed(EKeys::Three) || Pressed(EKeys::Escape)) { XGearCCSound::Play(XGearCCSound::EId::Confirm); LeaveFlowToTitle(TEXT("リザルトの タイトルへ")); }
 		break;
 	}
 	default: break;

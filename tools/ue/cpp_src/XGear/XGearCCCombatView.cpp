@@ -9,6 +9,7 @@
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
 #include "XGearCCExt.h"   // 🔴 段 6: 倒れてくる先の外形
+#include "XGearCCSound.h"  // 🔴 段 6: 仮の音（自機の弾）
 #include "ProceduralMeshComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
@@ -41,6 +42,11 @@ AXGearCCCombatView* AXGearCCCombatView::Get(UWorld* W)
 
 void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, const FVector& BaseDir, int32 Weapon)
 {
+	// 🔴 段 6: 仮の音 = 自機の弾だけ（人が操る機体 = bot の弾では鳴らない・音は状態を運ぶ = 定位しない）
+	if (Shooter && !Shooter->bIsDecoy && Shooter->IsLocallyControlled() && Shooter->IsPlayerControlled())
+	{
+		XGearCCSound::Play(XGearCCSound::EId(int32(XGearCCSound::EId::ShotAssault) + FMath::Clamp(int32(Shooter->RoleIdx), 0, 4)));
+	}
 	const int32 WI = FMath::Clamp(Weapon, 0, RoleCount() - 1);
 	const FWeapon& W = Weapons[WI];
 	const FRotator Base = BaseDir.Rotation();

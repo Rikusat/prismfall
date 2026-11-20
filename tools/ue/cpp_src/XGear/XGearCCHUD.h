@@ -22,4 +22,13 @@ private:
 	int8 SeenCoreOwner = -2, SeenSub[2] = { -2, -2 };
 	uint8 SeenPhase = 255;
 	bool bSeenBridgeWarn = false, bSeenBridge = false, bSeen100[2] = { false, false };
+	// 🔴 段 6（docs/89 §9）: 仮の音 = 配られた値の変わり目を手元で拾って鳴らす（親でも離れたクライアントでも同じ）
+	void TickSounds(class AXGearCCPawn* Me);
+	UPROPERTY() TObjectPtr<class UXGearCCSfxSynth> Sfx;
+	float SndPrevHP = -1.f, SndPrevDamage = -1.f, SndHurtT = -9.f, SndHitT = -9.f, SndPrevReadyQ = -1.f, SndPrevReadyE = -1.f;
+	float SndPrevBoost = -1.f, SndBoostT = -9.f, SndRayAt = -1.f, SndPrevCoreProg = 0.f, SndTestNext = -1.f;
+	int32 SndPrevKills = -1, SndPrevUlt = -1, SndPrevSegs = -1, SndPrevWalls = -1, SndPrevDecoys = -1, SndPrevCount = -1, SndTestIdx = 0;
+	uint8 SndPrevStatus = 0, SndPrevPhase = 255;
+	int8 SndPrevCore = -2, SndPrevSub[2] = { -2, -2 };
+	bool bSndPrevDead = false, bSndWarn = false, bSndBridge = false, bSndEnded = false;
 };

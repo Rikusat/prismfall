@@ -10,6 +10,9 @@
 #include "XGearCCTuning.h"
 #include "XGearShell.h"
 #include "XGearCCFlow.h"   // 🔴 段 6: 導線の段
+#include "XGearCCSound.h"  // 🔴 段 6: 仮の音
+#include "XGearCCWall.h"
+#include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
 #include "Engine/Canvas.h"
 #include "CanvasItem.h"
@@ -45,6 +48,7 @@ void AXGearCCHUD::DrawHUD()
 		break;
 	}
 	ON_SCOPE_EXIT { DrawFlowOverlay(Me); };   // 🔴 段 6: 導線の画面はいちばん上（途中の return でも描く）
+	TickSounds(Me);   // 🔴 段 6: 仮の音（docs/89 §9）
 	UFont* F = GEngine->GetSmallFont();
 	const float H = Canvas->ClipY, W = Canvas->ClipX;
 	// 🔴 段 3: 試合の最小の表示（上の中央）= 配られた試合の状態（GameState）と自機の HP だけを読む。形は段 6 で作り直す
@@ -463,5 +467,147 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 			for (int32 c = 0; c < 8; ++c) { Text(Tx + W * Cx[c], Ry, Cells[c], c == 0 ? Tc : Wt, 0.9f, false); }
 		}
 		Text(W * 0.5f, H * 0.86f, TEXT("1 = もう一度（同じロール）   ／   2 = ロールを変えて   ／   3 = タイトルへ"), Acc, 1.15f, true);
+	}
+}
+
+// ════ 🔴 段 6: 仮の音（docs/89 §9）= 配られた値の変わり目を手元で拾う ════
+void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
+{
+	using XGearCCSound::EId;
+	using XGearCCSound::Play;
+	UWorld* W = GetWorld();
+	if (!W || !Me) { return; }
+	if (!Sfx)
+	{
+		Sfx = NewObject<UXGearCCSfxSynth>(this, TEXT("CCSfx"));
+		if (!GetRootComponent()) { SetRootComponent(Sfx); }
+		Sfx->RegisterComponent();
+		Sfx->bAllowSpatialization = false;
+		Sfx->Start();
+		XGearCCSound::SetSink(Sfx);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] 受け口を作った（HUD・2D・声 12・名前の表 %d）"), int32(EId::Count));
+	}
+	const float Now = W->GetTimeSeconds();
+	// 試し（xgear.CCSoundTest 1）: 33 を 0.8 秒ずつ順に → 数える
+	if (XGearCCSound::TestOn())
+	{
+		if (SndTestNext < 0.f) { SndTestNext = Now + 1.f; }
+		if (SndTestIdx < int32(EId::Count) && Now >= SndTestNext)
+		{
+			const EId Id = EId(SndTestIdx);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-TEST] %d %s（%s）"), SndTestIdx, XGearCCSound::Name(Id), XGearCCSound::Label(Id));
+			Play(Id);
+			++SndTestIdx;
+			SndTestNext = Now + ((SndTestIdx == int32(EId::Count)) ? 2.f : 0.8f);   // 最後の音を出し切ってから数える
+		}
+		else if (SndTestIdx == int32(EId::Count) && Now >= SndTestNext)
+		{
+			++SndTestIdx;
+			XGearCCSound::LogCounts(TEXT("試し（名前の表を順に）"));
+		}
+	}
+	// ---- 自機 ----
+	if (SndPrevHP >= 0.f && Me->HP < SndPrevHP - 0.5f && !Me->bDead && Now - SndHurtT > 0.08f) { Play(EId::HitTaken); SndHurtT = Now; }
+	SndPrevHP = Me->HP;
+	if (SndPrevDamage >= 0.f && Me->CCStats.Damage > SndPrevDamage + 0.5f && Now - SndHitT > 0.06f) { Play(EId::HitDealt); SndHitT = Now; }
+	SndPrevDamage = Me->CCStats.Damage;
+	if (SndPrevKills >= 0 && int32(Me->CCStats.Kills) > SndPrevKills) { Play(EId::Kill); }
+	SndPrevKills = Me->CCStats.Kills;
+	if (!bSndPrevDead && Me->bDead && Me->MaxHP > 0.f) { Play(EId::Killed); }
+	bSndPrevDead = Me->bDead;
+	if ((Me->StatusBits & 1) && !(SndPrevStatus & 1)) { Play(EId::Stunned); }
+	if ((Me->StatusBits & 4) && !(SndPrevStatus & 4)) { Play(EId::Sealed); }
+	SndPrevStatus = Me->StatusBits;
+	// 自機のスキル（持ち主だけに届く NetSkill の変わり目 = 再使用の時刻が延びた・奥の手が減った）
+	const FXGearCCNetSkill& Sk = Me->NetSkill;
+	auto Skill = [&](int32 Slot)
+	{
+		switch (Me->RoleIdx)
+		{
+		case 0: Play(Slot == 0 ? EId::Rush : EId::Impact, Slot == 1 ? 0.7f : 1.f); break;
+		case 1: if (Slot == 1) { Play(EId::CrystalGrow); } else if (Slot == 2) { Play(EId::Impact, 0.8f); } break;   // Q の壁は壁の数の変わり目で鳴る
+		case 2: Play(Slot == 1 ? EId::BeamStun : EId::BeamRepair); break;
+		case 3:
+			if (Slot == 0) { Play(EId::Scan); }
+			else if (Slot == 1) { Play(EId::Drone); }
+			else { Play(EId::RayWarn); SndRayAt = Now + XGearCC::Skill::RayWindupSec; }
+			break;
+		case 4: if (Slot == 1) { Play(EId::Sealed); } else if (Slot == 2) { Play(EId::DecoyOut); } break;   // Q の分身は分身の数の変わり目で鳴る
+		default: break;
+		}
+	};
+	if (Me->MaxHP > 0.f)
+	{
+		if (SndPrevReadyQ >= 0.f && Sk.ReadyQ > SndPrevReadyQ + 0.25f) { Skill(0); }
+		if (SndPrevReadyE >= 0.f && Sk.ReadyE > SndPrevReadyE + 0.25f) { Skill(1); }
+		if (SndPrevUlt >= 90 && int32(Sk.Ult) <= SndPrevUlt - 40) { Skill(2); }
+	}
+	SndPrevReadyQ = Sk.ReadyQ;
+	SndPrevReadyE = Sk.ReadyE;
+	SndPrevUlt = Sk.Ult;
+	if (SndRayAt > 0.f && Now >= SndRayAt) { Play(EId::RayLand); SndRayAt = -1.f; }
+	// ブースト（持ち主だけの計器が減り始めた）
+	const float Bm = Me->NetOwn.BoostMeter;
+	if (SndPrevBoost >= 0.f && Bm < SndPrevBoost - 0.0005f)
+	{
+		if (Now - SndBoostT > 0.5f) { Play(EId::Boost); }
+		SndBoostT = Now;
+	}
+	SndPrevBoost = Bm;
+	// ---- 全員に見える物の数（壁と節・分身）----
+	int32 Walls = 0, Segs = 0, Decoys = 0;
+	for (TActorIterator<AXGearCCWall> It(W); It; ++It) { ++Walls; Segs += FMath::CountBits(uint64(It->Mask)); }
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (It->bIsDecoy && !It->bDead) { ++Decoys; } }
+	if (SndPrevWalls >= 0 && Walls > SndPrevWalls) { Play(EId::CrystalGrow); }
+	if (SndPrevSegs >= 0 && Segs < SndPrevSegs) { Play(EId::CrystalBreak); }
+	if (SndPrevDecoys >= 0 && Decoys > SndPrevDecoys) { Play(EId::DecoyOut); }
+	if (SndPrevDecoys >= 0 && Decoys < SndPrevDecoys) { Play(EId::DecoyPop); }
+	SndPrevWalls = Walls;
+	SndPrevSegs = Segs;
+	SndPrevDecoys = Decoys;
+	// ---- 試合の状態 ----
+	const AXGearCCGameState* GS = AXGearCCGameState::Get(W);
+	if (GS && Me->MaxHP > 0.f)
+	{
+		const int32 Mine = Me->Team;
+		if (GS->CoreCapTeam == Mine && FMath::FloorToInt(GS->CoreProgress * 10.f) > FMath::FloorToInt(SndPrevCoreProg * 10.f)) { Play(EId::CapTick); }
+		SndPrevCoreProg = GS->CoreProgress;
+		if (SndPrevCore != -2 && GS->CoreOwner != SndPrevCore)
+		{
+			if (GS->CoreOwner == Mine) { Play(EId::CapTaken); }
+			else if (SndPrevCore == Mine || GS->CoreOwner >= 0) { Play(EId::CapLost); }
+		}
+		SndPrevCore = GS->CoreOwner;
+		const int8 SubNow[2] = { GS->SubOwner0, GS->SubOwner1 };
+		for (int32 k = 0; k < 2; ++k)
+		{
+			if (SndPrevSub[k] != -2 && SubNow[k] != SndPrevSub[k])
+			{
+				if (SubNow[k] == Mine) { Play(EId::CapTaken, 0.7f); }
+				else if (SndPrevSub[k] == Mine || SubNow[k] >= 0) { Play(EId::CapLost, 0.7f); }
+			}
+			SndPrevSub[k] = SubNow[k];
+		}
+		if (!bSndWarn && GS->MatchStartTime >= 0.f && GS->Elapsed() >= GS->EndgameAtSec - 20.f && GS->Elapsed() < GS->EndgameAtSec && GS->Phase != EXGearCCPhase::Ended)
+		{
+			bSndWarn = true;
+			Play(EId::EndgameWarn);
+		}
+		if (!bSndBridge && GS->BridgeFallTime >= 0.f) { bSndBridge = true; Play(EId::Bridge); }
+		if (GS->Phase == EXGearCCPhase::PreMatch && GS->PreEndTime > 0.f)
+		{
+			const int32 N = FMath::CeilToInt(GS->PreEndTime - GS->Now());
+			if (N != SndPrevCount && N >= 1 && N <= 5) { Play(EId::Countdown); }
+			SndPrevCount = N;
+		}
+		if (SndPrevPhase == uint8(EXGearCCPhase::PreMatch) && GS->Phase == EXGearCCPhase::Playing) { Play(EId::Countdown, 1.3f); }
+		if (!bSndEnded && GS->Phase == EXGearCCPhase::Ended)
+		{
+			bSndEnded = true;
+			const bool bDraw = (GS->Winner != Mine && GS->Winner != 1 - Mine);
+			Play(GS->Winner == Mine ? EId::Win : EId::Lose, bDraw ? 0.6f : 1.f);
+			XGearCCSound::LogCounts(TEXT("試合の終わり"));
+		}
+		SndPrevPhase = uint8(GS->Phase);
 	}
 }
