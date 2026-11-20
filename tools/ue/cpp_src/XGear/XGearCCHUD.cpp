@@ -202,7 +202,7 @@ void AXGearCCHUD::DrawHUD()
 			{
 				static const TCHAR* Keys[3] = { TEXT("Q"), TEXT("E"), TEXT("F") };
 				const float Bw = W * 0.11f, Bh = H * 0.07f, Gap = W * 0.008f;
-				const float X0 = W * 0.5f - (3.f * Bw + 2.f * Gap) * 0.5f, Y0 = H * 0.875f;
+				const float X0 = W * 0.5f - (3.f * Bw + 2.f * Gap) * 0.5f, Y0 = H * 0.80f;   // 前から在る下中央の棒（0.90）に重ならない高さ
 				for (int32 k = 0; k < 3; ++k)
 				{
 					const float Xk = X0 + float(k) * (Bw + Gap);
