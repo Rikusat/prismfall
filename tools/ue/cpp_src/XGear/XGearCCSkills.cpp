@@ -25,7 +25,7 @@ using namespace XGearCC;
 // 試し（陰性対照・サーバー・既定 0）: 1 = 影分身の HP の上限を 1 にする（本体と違う欄が敵のクライアントに届く = 計器が「見分けられる」を見つけられる事を確かめる。HP は docs/78 §5i-3 から敵に届かない）
 static int32 GXGearCCDecoyTell = 0;
 static FAutoConsoleVariableRef CVarXGearCCDecoyTell(TEXT("xgear.CCDecoyTell"), GXGearCCDecoyTell,
-	TEXT("CC 網の試し（完成フェーズ 段 4 波 4・陰性対照）: 1 = 影分身の HP の上限を 1 にする（本体と違う欄）。既定 0"));
+	TEXT("CC 網の試し（完成フェーズ 段 4 波 4・陰性対照）: 1 = 影分身の HP の上限を 1 にする（本体と違う欄）/ 2 = パルスが分身を飛ばす（直す前の作り = 監査 波 4 B-1 (e) の陰性対照）。既定 0"));
 
 // 🔴 docs/78 §5i-3 と docs/86 §6 の食い違いの推し（既定 1）: 印の付いた敵の HP の棒 = 0 届けない / 1 スキャンの印だけ（docs/89 §7.3・docs/86 §6）/ 2 印の全部（ドローン・分身の割れも = 監査 波 4 R-1 の前の形）
 static int32 GXGearCCMarkHP = 1;
@@ -443,7 +443,7 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->DecoyEndTime = Now() + Skill::CloneSec;
 	D->DecoyBornAt = Now();
 	D->Configure(Of->Team, Of->RoleIdx, Of->GearKey);
-	D->MaxHP = (GXGearCCDecoyTell != 0) ? 1.f : Of->MaxHP;   // 🔴 陰性対照の欄 = HP の上限（全員に届く）。HP は docs/78 §5i-3 から敵に届かない
+	D->MaxHP = (GXGearCCDecoyTell == 1) ? 1.f : Of->MaxHP;   // 🔴 陰性対照の欄 = HP の上限（全員に届く）。HP は docs/78 §5i-3 から敵に届かない
 	D->HP = Of->HP;
 	// 🔴 監査 段 4 波 4 B-1: 敵に届く欄は本物の写しにする（[CC-DECOY-REP] が名指しした欄 = 設定の版・置き直しの番号）+ 状態の旗の元（封印・破甲・ミラージュの速さ）
 	D->ConfigSerial = Of->ConfigSerial;
@@ -592,6 +592,7 @@ void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
 				if (E == P || E->bDead || !CanHarm(P, E)) { continue; }
 				const FVector To = E->GetActorLocation() - Here;
 				if (FMath::Abs(To.Z) > 600.f || To.Size2D() > Skill::PulseRM * 100.f) { continue; }
+				if (E->bIsDecoy && GXGearCCDecoyTell == 2) { continue; }   // 陰性対照（xgear.CCDecoyTell 2）: 直す前の作り = 分身を飛ばす
 				E->Sk.SilenceT = Skill::PulseSec;
 				if (E->Team == P->Team) { ++FFEffect; }   // 🔴 [CC-FF]（陰性対照のときだけ）
 				if (E->bIsDecoy) { continue; }   // 🔴 監査 B-1 (e): 分身にも封印の旗（効くのは旗だけ = スキルは無い）。ドローンと数には入れない
