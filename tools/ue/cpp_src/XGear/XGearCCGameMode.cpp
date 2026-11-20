@@ -67,6 +67,9 @@ static FAutoConsoleVariableRef CVarXGearCCRoleYieldAny(TEXT("xgear.CCRoleYieldAn
 static int32 GXGearCCRoleHumanHold = 0;
 static FAutoConsoleVariableRef CVarXGearCCRoleHumanHold(TEXT("xgear.CCRoleHumanHold"), GXGearCCRoleHumanHold,
 	TEXT("CC 段 6 ② の陰性対照: ロール番号 + 1（1〜5）= そのロールの味方の bot を「人」と見なす → そのロールの依頼は退けられる。既定 0"));
+static int32 GXGearCCRoleSwapTest = 0;
+static FAutoConsoleVariableRef CVarXGearCCRoleSwapTest(TEXT("xgear.CCRoleSwapTest"), GXGearCCRoleSwapTest,
+	TEXT("CC docs/78 §5l-1 の台本: 1 = 自機（アサルト）が E → 倒れる → ジャマー → アサルト → 戻った後の E の残りと奥の手を [CC-ROLE] に（xgear.CCHitTest 5・xgear.CCHitTestDmg 5000 と一緒に）"));
 static float GXGearCCHudShot = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCHudShot(TEXT("xgear.CCHudShot"), GXGearCCHudShot,
 	TEXT("CC 段 6 ③ の確かめ: 試合の頭から <秒> に HUD 込みの枚を 1 枚（Saved/Screenshots/XGearAuto/hud_<秒>.png）。既定 0 = 撮らない"));
@@ -578,6 +581,29 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	TickPracticeKeys(DeltaSeconds);
 	TickFlow(DeltaSeconds);   // 🔴 段 6: CORE CONQUEST の導線（規則の口の前 = ロールを当ててから始める）
 	TickRoleRequests();       // 🔴 段 6 ②: ネット越しのロールの依頼
+	if (GXGearCCRoleSwapTest != 0 && RoleSwapStep < 6)
+	{
+		// 🔴 docs/78 §5l-1 の台本（親の機械）
+		const AXGearCCGameState* Gr = AXGearCCGameState::Get(GetWorld());
+		AXGearCCPawn* Mr = PlayerPawn();
+		if (Gr && Mr && Gr->MatchStartTime >= 0.f)
+		{
+			const float Er = Gr->Elapsed(), Nr = Gr->Now();
+			if (RoleSwapStep == 0 && Er >= 3.f) { RoleSwapStep = 1; KeyInject(EKeys::E, true); UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 乗り換えの台本: %s が E を押した（実キーの口）"), Roles[FMath::Clamp(int32(Mr->RoleIdx), 0, RoleCount() - 1)].Name); }
+			else if (RoleSwapStep == 1 && Er >= 3.2f) { RoleSwapStep = 2; KeyInject(EKeys::E, false); }
+			else if (RoleSwapStep == 2 && Er >= 4.f) { RoleSwapStep = 3; RoleSwapR0 = Mr->Sk.BreakReadyAt - Nr; UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 乗り換えの台本: E を使った直後の残り %.1f 秒"), RoleSwapR0); }
+			else if (RoleSwapStep == 3 && Er >= 6.f) { RoleSwapStep = 4; AssignRole(Mr, 4, TEXT("乗り換えの台本 A → B"), false); }
+			else if (RoleSwapStep == 4 && Er >= 7.f) { RoleSwapStep = 5; AssignRole(Mr, 0, TEXT("乗り換えの台本 B → A"), false); }
+			else if (RoleSwapStep == 5 && Er >= 7.2f)
+			{
+				RoleSwapStep = 6;
+				const float R1 = Mr->Sk.BreakReadyAt - Nr;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 乗り換えの台本: 戻った後の E の残り %.1f 秒（使った直後 %.1f）・奥の手 %.0f・倒れている %d ｜ %s（xgear.CCRoleCarry %d）"),
+				       R1, RoleSwapR0, Mr->Sk.Ult, Mr->bDead ? 1 : 0, R1 > 0.5f ? TEXT("持ち越した = 満にならない") : TEXT("満に戻った"),
+				       int32(IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCRoleCarry")) ? IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCRoleCarry"))->GetInt() : -1));
+			}
+		}
+	}
 	if (GXGearCCHudShot > 0.f && !bHudShotDone)
 	{
 		const AXGearCCGameState* Gh = AXGearCCGameState::Get(GetWorld());

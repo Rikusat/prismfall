@@ -49,6 +49,9 @@ static float GXGearCCOvertimeGap = 60.f;
 static FAutoConsoleVariableRef CVarXGearCCOvertimeGap(TEXT("xgear.CCOvertimeGap"), GXGearCCOvertimeGap, TEXT("CC 延長に入る点差の上限（既定 60）"));
 static int32 GXGearCCRuleTest = 0;
 // 🔴 段 5 の前 ①: 誤射の試し（陰性対照・サーバー・既定 0）
+static int32 GXGearCCRoleCarry = 1;
+static FAutoConsoleVariableRef CVarXGearCCRoleCarry(TEXT("xgear.CCRoleCarry"), GXGearCCRoleCarry,
+	TEXT("CC docs/78 §5l-1: 1 = 乗り換えは再使用の時間と回数を持ち越す・奥の手だけ 0（既定 = Ric の判定）/ 0 = 陰性対照 = 持ち越さない（乗り換えのたびに全部明ける = 前の作り）"));
 static float GXGearCCHitTestDmg = 50.f;
 static FAutoConsoleVariableRef CVarXGearCCHitTestDmg(TEXT("xgear.CCHitTestDmg"), GXGearCCHitTestDmg,
 	TEXT("CC 段 6 ③ の確かめ: xgear.CCHitTest のダメージ（既定 50 / 5000 = 倒す = 倒れている人の依頼の試し）"));
@@ -1103,8 +1106,12 @@ void UXGearCCRules::OnRoleChanged(AXGearCCPawn* P)
 	if (!P || P->bIsDecoy) { return; }
 	P->MaxHP = RoleHP[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)];
 	if (!P->bDead) { P->HP = P->MaxHP; }
-	ResetSkill(P, true);   // 🔴 監査 段 6 b D-3（推し・Ric が決めること）: 乗り換えは再使用と回数を持ち越す（スキルの時刻はロールごとの欄 = 混ざらない）
-	P->Sk.Ult = 0.f;       // docs/89 §5【決】乗り換えで奥の手のたまりは 0
+	if (GXGearCCRoleCarry != 0)
+	{
+		ResetSkill(P, true);   // 🔴 docs/78 §5l-1（Ric 2026-11-20 = 監査 段 6 b D-3 の推しのとおり）: 乗り換えは再使用と回数を持ち越す（スキルの時刻はロールごとの欄 = 混ざらない）
+		P->Sk.Ult = 0.f;       // docs/89 §5【決】乗り換えで奥の手のたまりは 0
+	}
+	else { ResetSkill(P, false); }   // 陰性対照（xgear.CCRoleCarry 0）= 持ち越さない = 全部明ける
 }
 
 // ════ 🔴 段 6 ③: 地図の「見えている敵」= 味方の誰かから 60 m の内で見通しが通る敵・または印の付いた敵（味方だけの器・4 回/秒）════

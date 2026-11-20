@@ -97,6 +97,8 @@ private:
 	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal = TEXT("")) override;
 	virtual void ChangeName(AController* Controller, const FString& NewName, bool bNameChange) override;
 	bool bHudShotDone = false;   // xgear.CCHudShot
+	int32 RoleSwapStep = 0;      // xgear.CCRoleSwapTest（docs/78 §5l-1）
+	float RoleSwapR0 = 0.f;
 	int32 JoinSerial = 0;   // 入ってきた人の名札の番号（PLAYER n）
 	bool AssignRole(class AXGearCCPawn* P, int32 R, const TCHAR* Why, bool bForce);
 	void StartFlowMatch(int32 R);
