@@ -132,6 +132,8 @@ namespace XGearCCBot
 		TArray<FNavNode> Nodes;
 		TMap<int64, TArray<int32>> Grid;        // 8 m の升 → 節
 		int32 NPolyEdges = 0, NCross = 0, NCrossRej = 0, NMerged = 0;
+		// 巡回の輪（遮蔽に当たらない事を確かめた節の並び）: コアの内部の外側（r 24）・内側（r 12）・サブ拠点（r 8.5・配置ファイルの sub の順）
+		TArray<FVector2D> CoreRingOut, CoreRingIn, SubRing[2];
 		static int64 Cell(const FVector2D& P) { return (int64(FMath::FloorToInt(P.X / 8.f) + 4096) << 20) | int64(FMath::FloorToInt(P.Y / 8.f) + 4096); }
 		int32 Nearest(const FVector2D& P, float Z, bool bLeafOK) const;
 		// 道（節の位置の列）。bBridgeOpen = 橋を渡れる。Walls = 生えている壁（横切る辺は通れない）。見つからない = false

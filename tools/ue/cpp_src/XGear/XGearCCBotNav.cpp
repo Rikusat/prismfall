@@ -102,6 +102,40 @@ bool FNav::Path(const FVector2D& From, float FromZ, const FVector2D& To, float T
 {
 	Out.Reset();
 	OutLenM = 0.f;
+	if (bForceBridge && bBridgeOpen && FromZ <= 10.f)
+	{
+		// 橋を使うと決めた機体: 根元（葉の上の並びの頭）まで地上を行き、葉の並びを落とし口までたどる。近い方の橋を選ぶ
+		TArray<FVector2D> BestP;
+		float BestL = 1e18f;
+		for (int32 r = 0; r < Nodes.Num(); ++r)
+		{
+			if (!(Nodes[r].Flags & Leaf) || Nodes[r].Seq != 0) { continue; }
+			int32 Gr = -1;
+			for (int32 j : Nodes[r].Adj) { if (!(Nodes[j].Flags & Leaf)) { Gr = j; break; } }
+			if (Gr < 0) { continue; }
+			TArray<FVector2D> P1;
+			float L1 = 0.f;
+			if (!Path(From, FromZ, Nodes[Gr].P, Nodes[Gr].Z, false, false, Walls, P1, L1)) { continue; }
+			int32 Cur = r;
+			for (int32 Guard = 0; Guard < 64; ++Guard)
+			{
+				P1.Add(Nodes[Cur].P);
+				int32 Next = -1;
+				for (int32 j : Nodes[Cur].Adj) { if ((Nodes[j].Flags & Leaf) && Nodes[j].Seq > Nodes[Cur].Seq && (Next < 0 || Nodes[j].Seq < Nodes[Next].Seq)) { Next = j; } }
+				if (Next < 0)
+				{
+					for (int32 j : Nodes[Cur].Adj) { if (!(Nodes[j].Flags & Leaf) && (Nodes[Cur].Flags & Hatch)) { P1.Add(Nodes[j].P); break; } }   // 落とし口の先 = 内部
+					break;
+				}
+				Cur = Next;
+			}
+			float L = 0.f;
+			for (int32 k = 1; k < P1.Num(); ++k) { L += float(FVector2D::Distance(P1[k - 1], P1[k])); }
+			if (L < BestL) { BestL = L; BestP = MoveTemp(P1); }
+		}
+		if (BestP.Num() > 0) { Out = MoveTemp(BestP); OutLenM = BestL; return true; }
+		return false;
+	}
 	const int32 S = Nearest(From, FromZ, FromZ > 10.f), G = Nearest(To, ToZ, false);
 	if (S < 0 || G < 0) { return false; }
 	const int32 N = Nodes.Num();
@@ -138,14 +172,13 @@ bool FNav::Path(const FVector2D& From, float FromZ, const FVector2D& To, float T
 				for (const FWallSeg& Wl : Walls) { if (SegSegDist(A.P, B.P, Wl.A, Wl.B) < 1.8f) { bBlock = true; break; } }
 				if (bBlock) { continue; }
 			}
-			float Step = float(FVector2D::Distance(A.P, B.P));
-			if (bForceBridge && (bLeafA || bLeafB)) { Step *= 0.2f; }   // 橋を使うと決めた機体 = 葉の上を安く数える
+			const float Step = float(FVector2D::Distance(A.P, B.P));
 			const float C2 = Cost[Cur.I] + Step;
 			if (C2 < Cost[J])
 			{
 				Cost[J] = C2;
 				Prev[J] = Cur.I;
-				Heap.HeapPush(FOpen{ C2 + float(FVector2D::Distance(B.P, Nodes[G].P)) * (bForceBridge ? 0.2f : 1.f), J });
+				Heap.HeapPush(FOpen{ C2 + float(FVector2D::Distance(B.P, Nodes[G].P)), J });
 			}
 		}
 	}
@@ -243,7 +276,26 @@ namespace XGearCCBot
 					int32 Node = FindNear(P, Zc, MergeM);
 					if (Node < 0) { Node = AddNode(P, Zc, (Zc < -3.f) ? FNav::Interior : 0, 0); }
 					Ring.Add(Node);
+					((Rr > 20.f) ? Out.CoreRingOut : Out.CoreRingIn).Add(Out.Nodes[Node].P);
 				}
+			}
+			// サブ拠点（中州）の輪 = 台座（r 3）と遮蔽（r 13）の間
+			int32 Ks = 0;
+			for (const FXGearCCSite& St : B.Sites)
+			{
+				if (St.Kind != TEXT("sub") || Ks >= 2) { continue; }
+				for (int32 k = 0; k < 8; ++k)
+				{
+					const float A = FMath::DegreesToRadians(45.f * float(k));
+					const FVector2D P = St.P + FVector2D(FMath::Cos(A), FMath::Sin(A)) * 8.5f;
+					float Zs = 0.f;
+					if (!FloorAt(W, P, 6.f, Zs)) { continue; }
+					int32 Node = FindNear(P, Zs, MergeM);
+					if (Node < 0) { Node = AddNode(P, Zs, 0, 0); }
+					Ring.Add(Node);
+					Out.SubRing[Ks].Add(Out.Nodes[Node].P);
+				}
+				++Ks;
 			}
 			for (int32 a = 0; a < Ring.Num(); ++a)
 			{
@@ -301,8 +353,9 @@ namespace XGearCCBot
 		}
 		int32 NLeaf = 0, NHatch = 0, NInt = 0;
 		for (const FNavNode& Nd : Out.Nodes) { NLeaf += (Nd.Flags & FNav::Leaf) ? 1 : 0; NHatch += (Nd.Flags & FNav::Hatch) ? 1 : 0; NInt += (Nd.Flags & FNav::Interior) ? 1 : 0; }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-NAV] 道の網: 節 %d（葉の上 %d・落とし口 %d・内部 %d・まとめた %d・床が無くて捨てた %d）・折れ線の辺 %d・確かめて繋いだ %d（退けた %d）・塊 %d（いちばん大きい塊 = 節 %d）"),
-		       Out.Nodes.Num(), NLeaf, NHatch, NInt, Out.NMerged, NFloorMiss, Out.NPolyEdges, Out.NCross, Out.NCrossRej, NComp, Big);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-NAV] 道の網: 節 %d（葉の上 %d・落とし口 %d・内部 %d・まとめた %d・床が無くて捨てた %d）・折れ線の辺 %d・確かめて繋いだ %d（退けた %d）・塊 %d（いちばん大きい塊 = 節 %d）・巡回の輪: 内部の外 %d / 内 %d・サブ %d / %d"),
+		       Out.Nodes.Num(), NLeaf, NHatch, NInt, Out.NMerged, NFloorMiss, Out.NPolyEdges, Out.NCross, Out.NCrossRej, NComp, Big,
+		       Out.CoreRingOut.Num(), Out.CoreRingIn.Num(), Out.SubRing[0].Num(), Out.SubRing[1].Num());
 		return Out.Nodes.Num();
 	}
 }

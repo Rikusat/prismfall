@@ -73,6 +73,22 @@ namespace
 		return To;
 	}
 
+	// 巡回の輪の次の節（着いたら次へ・向きは機体の並びの偶奇）。Idx < 0 = いちばん近い節から。bOutNew = 節が変わった
+	FVector2D PatrolGoal(const TArray<FVector2D>& Ring, int32& Idx, int32 Slot, const FVector2D& Pos, bool& bOutNew)
+	{
+		bOutNew = false;
+		const int32 N = Ring.Num();
+		if (N == 0) { return Pos; }
+		if (Idx < 0 || Idx >= N)
+		{
+			float BestD = 1e18f;
+			for (int32 i = 0; i < N; ++i) { const float D = Dist(Pos, Ring[i]); if (D < BestD) { BestD = D; Idx = i; } }
+			bOutNew = true;
+		}
+		if (Dist(Pos, Ring[Idx]) < 4.5f) { Idx = (Idx + ((Slot & 1) ? 1 : N - 1)) % N; bOutNew = true; }
+		return Ring[Idx];
+	}
+
 	bool InZone(const FView& V) { return V.Me.Pos.Size() <= V.W.ZoneRM + 1.f && FMath::Abs(V.Me.Z - 1.f - V.W.InteriorZ) < 3.5f; }
 
 	int32 OwnSubIdx(const FWorldV& W)
@@ -196,7 +212,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		M.TargetId = -1; M.TargetSeenT = 0.f; M.StuckT = 0.f; M.ReverseT = 0.f;
 		return;
 	}
-	if (M.bWasDead) { M.bWasDead = false; M.bHasGoal = false; M.bRetreating = false; M.OrbitIdx = 0; M.AimYawDeg = Me.YawDeg; M.AimPitchDeg = 0.f; M.DecideT = 0.f; }
+	if (M.bWasDead) { M.bWasDead = false; M.bHasGoal = false; M.bRetreating = false; M.OrbitIdx = -1; M.AimYawDeg = Me.YawDeg; M.AimPitchDeg = 0.f; M.DecideT = 0.f; }
 	M.AliveSec += Dt;
 
 	// ---- 目的 ----
@@ -206,7 +222,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		M.DecideT = Bot::DecideSec;
 		const int32 NewObj = Decide(V, M);
 		const bool bSameTrip = (NewObj == M.Objective) || (NewObj == OHold && M.Objective == OCore) || (NewObj == OCore && M.Objective == OHold);
-		if (!bSameTrip) { M.bHasGoal = false; }
+		if (!bSameTrip) { M.bHasGoal = false; M.OrbitIdx = -1; }
 		M.Objective = NewObj;
 	}
 	if (M.Objective >= 0 && M.Objective < ONum) { M.ObjSec[M.Objective] += Dt; }
@@ -217,6 +233,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 	FVector2D Goal = FVector2D::ZeroVector;
 	float GoalZ = 0.f;
 	bool bLocal = false;      // 道を使わず、その場の動き（巡回）
+	bool bHold = false;       // 着いた = わざと止まる（動けないに数えない）
 	FVector2D LocalTo = Me.Pos;
 	const int32 Own = OwnSubIdx(W), Foe = 1 - Own;
 	switch (M.Objective)
@@ -224,9 +241,18 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 	case OOwnSub:
 	case OFoeSub:
 	{
-		const FVector2D Sx = W.SubXY[(M.Objective == OOwnSub) ? Own : Foe];
+		const int32 Si = (M.Objective == OOwnSub) ? Own : Foe;
+		const FVector2D Sx = W.SubXY[Si];
 		Goal = Sx; GoalZ = Me.Z;
-		if (Dist(Me.Pos, Sx) <= 13.f) { bLocal = true; LocalTo = OrbitPoint(Sx, 8.f, M.OrbitIdx, Me.Slot, Me.Pos); }
+		if (Nav && Nav->SubRing[Si].Num() > 0)
+		{
+			// 区画（r 18）の中の輪を回る（台座と遮蔽の間 = 道の網の確かめた辺だけを走る）
+			if (Dist(Me.Pos, Sx) > 24.f) { M.OrbitIdx = -1; }
+			bool bNew = false;
+			Goal = PatrolGoal(Nav->SubRing[Si], M.OrbitIdx, Me.Slot, Me.Pos, bNew);
+			if (bNew) { M.bHasGoal = false; }
+		}
+		else if (Dist(Me.Pos, Sx) <= 13.f) { bLocal = true; LocalTo = OrbitPoint(Sx, 8.f, M.OrbitIdx, Me.Slot, Me.Pos); }
 		break;
 	}
 	case OEscort:
@@ -235,7 +261,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		if (A)
 		{
 			Goal = A->Pos; GoalZ = A->Z;
-			if (Dist(Me.Pos, A->Pos) <= 14.f && A->bLos) { bLocal = true; LocalTo = OrbitPoint(A->Pos, 9.f, M.OrbitIdx, Me.Slot, Me.Pos); }
+			if (Dist(Me.Pos, A->Pos) <= 10.f && A->bLos) { bHold = true; }   // 付いた = 近くで止まる（付いて行く相手が動けば、また道を取る）
 		}
 		else { Goal = FVector2D::ZeroVector; GoalZ = W.InteriorZ + 1.f; }
 		break;
@@ -246,17 +272,27 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		Goal = W.BaseMine; GoalZ = Me.Z;
 		float BestD = Dist(Me.Pos, W.BaseMine) * 1.15f;
 		for (int32 i = 0; i < W.NRes; ++i) { const float D = Dist(Me.Pos, W.ResXY[i]); if (D < BestD) { BestD = D; Goal = W.ResXY[i]; } }
-		if (Dist(Me.Pos, Goal) <= 7.f) { bLocal = true; LocalTo = OrbitPoint(Goal, 4.5f, M.OrbitIdx, Me.Slot, Me.Pos); }
+		if (Dist(Me.Pos, Goal) <= 6.f) { bHold = true; }   // 着いた = 止まって直す（撃つのは続ける）
 		break;
 	}
 	default:   // コアへ / 守る / 橋
-		if (bZone)
+		if (bZone && Nav && Nav->CoreRingOut.Num() > 0)
+		{
+			// 内部の輪を回る（遮蔽に当たらない事を確かめた節の並び）。ディフェンダーとジャマーは内側の輪
+			const bool bIn = (Me.Role == 1 || Me.Role == 4) && Nav->CoreRingIn.Num() > 0;
+			bool bNew = false;
+			Goal = PatrolGoal(bIn ? Nav->CoreRingIn : Nav->CoreRingOut, M.OrbitIdx, Me.Slot, Me.Pos, bNew);
+			GoalZ = W.InteriorZ + 1.f;
+			if (bNew) { M.bHasGoal = false; }
+		}
+		else if (bZone)
 		{
 			bLocal = true;
 			LocalTo = OrbitPoint(FVector2D::ZeroVector, Bot::OrbitRM[FMath::Clamp(Me.Role, 0, 4)], M.OrbitIdx, Me.Slot, Me.Pos);
 		}
 		else
 		{
+			M.OrbitIdx = -1;
 			// 内部の、自分の側の点へ（橋を使う機体は落とし口の側 = 東）
 			const FVector2D Side = (M.Objective == OBridge) ? FVector2D(1.f, 0.f) : Me.Pos.GetSafeNormal();
 			Goal = Side * 22.f; GoalZ = W.InteriorZ + 1.f;
@@ -267,7 +303,11 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 	// ---- 道 ----
 	float Err = 0.f;
 	float LeftM = 0.f;
-	if (bLocal)
+	if (bHold)
+	{
+		Out.Throttle = 0.f; Out.Steer = 0.f; Out.bBrake = true;
+	}
+	else if (bLocal)
 	{
 		DriveTo(Me, LocalTo, Out, Err);
 		Out.Throttle = FMath::Min(Out.Throttle, 0.85f);
@@ -309,7 +349,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		Out.bBoost = false;
 		if (M.ReverseT <= 0.f) { M.bHasGoal = false; }
 	}
-	else if (Me.SpeedMps < 1.f && !Me.bStun && !Me.bDropping)
+	else if (Me.SpeedMps < 1.f && !Me.bStun && !Me.bDropping && !bHold)
 	{
 		M.StuckT += Dt;
 		M.IdleSec += Dt;
