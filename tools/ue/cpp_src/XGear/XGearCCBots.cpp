@@ -207,7 +207,7 @@ void UXGearCCBots::Tick(float Dt)
 			if (bUsedNow || C.Now - LastSwapT[Tm] < 45.f)
 			{
 				++RoleSwapHeld;
-				B.Mem.bSwapped = false; B.Mem.DeathsAtSwap = B.View.Me.Deaths - B.Mem.SwapDeaths + 1;   // 次に倒されたときにもう一度
+				B.Mem.bSwapped = false; B.Mem.DeathsAtSwap = B.View.Me.NDeaths - B.Mem.SwapDeaths + 1;   // 次に倒されたときにもう一度
 				B.Cmd.WantRole = -1;
 			}
 		}
@@ -232,7 +232,7 @@ void UXGearCCBots::Tick(float Dt)
 			UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-ROLE] t=%.2f %s: %s → %s %s ｜ 再使用の残りの合計 %.1f 秒 → %.1f 秒（%s）・奥の手 %.0f → %.0f ｜ 点 %.0f 対 %.0f・倒された %d 回"),
 			       GS->Elapsed(), *P->NameTag, Roles[R0].Name, Roles[R1].Name, bOk ? TEXT("認められた") : TEXT("退けられた"), S0, S1,
 			       !bWit ? TEXT("再使用が残っていなかった = 証人にならない") : (bCarried ? TEXT("持ち越した") : TEXT("🔴 持ち越さなかった")), U0, P->Sk.Ult,
-			       B.View.W.ScoreMine, B.View.W.ScoreFoe, B.View.Me.Deaths);
+			       B.View.W.ScoreMine, B.View.W.ScoreFoe, B.View.Me.NDeaths);
 		}
 		if (B.Mem.StuckN != Stuck0 && StuckLogged < 40)
 		{
@@ -250,7 +250,7 @@ void UXGearCCBots::Tick(float Dt)
 				const bool bOwn = FVector2D::DistSquared(B.View.W.SubXY[s], B.View.W.BaseMine) <= FVector2D::DistSquared(B.View.W.SubXY[1 - s], B.View.W.BaseMine);
 				B.Visit |= bOwn ? 2 : 4;
 			}
-			if (B.View.Me.Z > 10.f && !B.View.Me.bFlying && XGearCCExt::InBridgeFall(FVector2D(P->GetActorLocation().X, P->GetActorLocation().Y), 0.f)) { B.Visit |= 8; }
+			if (B.View.Me.Z > 10.f && !B.View.Me.bAir && XGearCCExt::InBridgeFall(FVector2D(P->GetActorLocation().X, P->GetActorLocation().Y), 0.f)) { B.Visit |= 8; }
 		}
 		UXGearCCMovement::FCCInput In;
 		In.Throttle = FMath::Clamp(B.Cmd.Throttle, -1.f, 1.f);
@@ -301,10 +301,10 @@ void UXGearCCBots::LogResult(const AXGearCCGameState* GS)
 		const AXGearCCPawn* P = B.P.Get();
 		if (!P) { continue; }
 		K[FMath::Clamp(P->Team, 0, 1)] += int32(P->CCStats.Kills);
-		Rows += FString::Printf(TEXT(" bot=%s,%d,%d,%d,%d,%d,%.0f,%.0f,%.0f,%d,%.1f,%.1f,%.0f,%d,%d,%.0f/%.0f/%.0f/%.0f/%.0f/%.0f/%.0f,%d,%d,%d,%d"), *P->NameTag, P->Team, P->RoleIdx, int32(P->CCStats.Kills), int32(P->CCStats.Assists), int32(P->CCStats.Deaths),
+		Rows += FString::Printf(TEXT(" bot=%s,%d,%d,%d,%d,%d,%.0f,%.0f,%.0f,%d,%.1f,%.1f,%.0f,%d,%d,%.0f/%.0f/%.0f/%.0f/%.0f/%.0f/%.0f,%d,%d,%d,%d,%.1f"), *P->NameTag, P->Team, P->RoleIdx, int32(P->CCStats.Kills), int32(P->CCStats.Assists), int32(P->CCStats.Deaths),
 		                        P->CCStats.Damage, P->StatHealAcc, P->StatCapAcc, B.Mem.StuckN, B.Mem.IdleSec, B.Mem.AliveSec, B.Mem.DistM, int32(B.Visit), B.Mem.NoPathN,
 		                        B.Mem.ObjSec[0], B.Mem.ObjSec[1], B.Mem.ObjSec[2], B.Mem.ObjSec[3], B.Mem.ObjSec[4], B.Mem.ObjSec[5], B.Mem.ObjSec[6],
-		                        (P->RoleIdx == 0 && P->Move) ? P->Move->DashStarts : int32(P->NetSkill.UseQ), int32(P->NetSkill.UseE), int32(P->NetSkill.UseF), P->Move ? P->Move->FlyStarts : 0);
+		                        (P->RoleIdx == 0 && P->Move) ? P->Move->DashStarts : int32(P->NetSkill.UseQ), int32(P->NetSkill.UseE), int32(P->NetSkill.UseF), P->Move ? P->Move->FlyStarts : 0, B.Mem.BlockedSec);
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-EYE] 公平の計器: 分身が見えていた機会 %lld・分身を狙って撃った %lld・分身と本物が同時に見えていた %lld・写しの欄の違い %lld%s%s ｜ 比べた欄 = ロール・HP の上限・陰性対照の旗 / 除いた欄 = 位置・向き・速度・番号・見通し・印・撃った時刻・帯・HP（行動で変わる）｜ 陰性対照 xgear.CCBotCheat %d"),
 	       EyeDecoySeen, EyeDecoyShot, EyeBoth, EyeDiff, EyeDiffWhat.IsEmpty() ? TEXT("") : TEXT(" ="), *EyeDiffWhat, GXGearCCBotCheat);

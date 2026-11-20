@@ -232,10 +232,10 @@ namespace XGearCCBot
 			bool bHint = false;
 			for (int32 k = 0; k < N; ++k)
 			{
-				const uint8 Mk = R.Marks.IsValidIndex(k) ? R.Marks[k] : 0;
+				const uint8 Mk = R.PtFlags.IsValidIndex(k) ? R.PtFlags[k] : 0;
 				const bool bLeaf = (Mk & 1) != 0;
 				const bool bKeep = (k == 0) || (k == N - 1) || bLeaf || FVector2D::Distance(R.Pts[k], LastKept) >= NodeStepM
-				                   || (R.Marks.IsValidIndex(k - 1) && (R.Marks[k - 1] & 1));
+				                   || (R.PtFlags.IsValidIndex(k - 1) && (R.PtFlags[k - 1] & 1));
 				if (!bKeep) { continue; }
 				int32 Node = -1;
 				if (bLeaf)

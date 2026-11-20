@@ -314,7 +314,8 @@ void AXGearCCGameMode::SpawnDummies()
 		                                                             ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if (!D) { continue; }
 		D->Team = S.Team;
-		const bool bCompB = (S.Team == 1) != (UXGearCCBots::CompSwap() != 0);   // 🔴 段 5: xgear.CCBotComp 1 = 編成を入れ替える（側の偏りと役の偏りを分ける）
+		const int32 Cs = UXGearCCBots::CompSwap();   // 0 = A: A·D·S·O / B: A·D·S·J ・ 1 = 入れ替え ・ 2 = 両方 A·D·S·O ・ 3 = 両方 A·D·S·J
+		const bool bCompB = (Cs == 2) ? false : ((Cs == 3) ? true : ((S.Team == 1) != (Cs != 0)));   // 🔴 段 5: xgear.CCBotComp 1 = 編成を入れ替える（側の偏りと役の偏りを分ける）
 		D->RoleIdx = (TeamN == 4) ? (bCompB ? Comp4B[i % UE_ARRAY_COUNT(Comp4B)] : Comp4[i % UE_ARRAY_COUNT(Comp4)]) : Comp5[i % UE_ARRAY_COUNT(Comp5)];
 		D->GearKey = GearKeyForRole(D->RoleIdx);
 		{

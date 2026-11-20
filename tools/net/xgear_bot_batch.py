@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT_DIR = os.path.join(REPO, "tools", "look", "cc_final", "s5")
 RE_RES = re.compile(r"\[CC-MATCH\] 結果 (.*?) ｜(.*)$")
-BOT_KEYS = ("name", "team", "role", "k", "a", "d", "dmg", "heal", "cap", "stuck", "idle", "alive", "dist", "visit", "nopath", "obj", "useq", "usee", "usef", "fly")
+BOT_KEYS = ("name", "team", "role", "k", "a", "d", "dmg", "heal", "cap", "stuck", "idle", "alive", "dist", "visit", "nopath", "obj", "useq", "usee", "usef", "fly", "blocked")
 
 
 def parse_seeds(s):

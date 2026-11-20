@@ -145,10 +145,10 @@ void UXGearCCBoard::EnsureLayout()
 						const FVector2D V(FCString::Atof(*Xs), FCString::Atof(*Ys));
 						if (Lp.Pts.Num() > 0 && FVector2D::Distance(Lp.Pts.Last(), V) < 0.05f) { continue; }   // 同じ点が続く = 落とす（長さ 0 の区間を作らない）
 						Lp.Pts.Add(V);
-						Lp.Marks.Add(uint8((Pt.Contains(TEXT("^1")) ? 1 : 0) | (Pt.Contains(TEXT("!drop")) ? 2 : 0)));   // 🔴 段 5: 葉の上・落とし口の印（bot の道の網が読む）
+						Lp.PtFlags.Add(uint8((Pt.Contains(TEXT("^1")) ? 1 : 0) | (Pt.Contains(TEXT("!drop")) ? 2 : 0)));   // 🔴 段 5: 葉の上・落とし口の印（bot の道の網が読む）
 					}
 				}
-				if (Lp.Pts.Num() > 1 && FVector2D::Distance(Lp.Pts.Last(), Lp.Pts[0]) < 0.05f) { Lp.Pts.Pop(); Lp.Marks.Pop(); }   // 閉じた折れ線の終点 = 始点
+				if (Lp.Pts.Num() > 1 && FVector2D::Distance(Lp.Pts.Last(), Lp.Pts[0]) < 0.05f) { Lp.Pts.Pop(); Lp.PtFlags.Pop(); }   // 閉じた折れ線の終点 = 始点
 				if (Lp.Pts.Num() >= 3) { Loops.Add(Lp); }
 			}
 			else if (K == TEXT("frame") && P.Num() > 8)

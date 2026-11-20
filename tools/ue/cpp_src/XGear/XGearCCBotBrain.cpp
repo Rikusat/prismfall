@@ -114,10 +114,10 @@ namespace
 	{
 		const FSelf& Me = V.Me;
 		const FWorldV& W = V.W;
-		const float HpK = (Me.MaxHP > 0.f) ? Me.HP / Me.MaxHP : 1.f;
+		const float HpK = (Me.HpMax > 0.f) ? Me.Hp / Me.HpMax : 1.f;
 		// 退く: HP が線を切ったら入り、戻るか延長に入るまで続ける。近くに味方のサポートが居れば、線を下げる（直してもらえる）
 		bool bHealerNear = false;
-		for (const FAlly& A : V.Allies) { if (!A.bDead && A.Role == 2 && Dist(A.Pos, Me.Pos) <= 30.f) { bHealerNear = true; } }
+		for (const FAlly& A : V.Allies) { if (!A.bDown && A.Role == 2 && Dist(A.Pos, Me.Pos) <= 30.f) { bHealerNear = true; } }
 		const float Below = bHealerNear ? Bot::RetreatBelowK * 0.6f : Bot::RetreatBelowK;
 		if (M.bRetreating) { if (HpK >= Bot::RetreatUntilK || W.bOvertime) { M.bRetreating = false; } }
 		else if (HpK < Below && !W.bOvertime && !Me.bInOwnBase) { M.bRetreating = true; }
@@ -127,7 +127,7 @@ namespace
 		int32 NAllyIn = Me.bInCore ? 1 : 0;
 		for (const FAlly& A : V.Allies)
 		{
-			if (A.bDead) { continue; }
+			if (A.bDown) { continue; }
 			if (A.bInCore) { ++NAllyIn; }
 			const int32 O = (A.Objective >= 0) ? A.Objective : (A.bInCore ? int32(OCore) : -1);
 			if (O >= 0 && O < ONum) { ++NClaim[O]; }
@@ -138,13 +138,13 @@ namespace
 		// コアへ / コアを守る
 		{
 			float s = Bot::WCore[R];
-			if (W.CoreOwner != 1) { s *= 1.35f; }
+			if (W.CoreOwn != 1) { s *= 1.35f; }
 			else if (W.bContested) { s *= 1.5f; }
 			else if (NAllyIn - (Me.bInCore ? 1 : 0) >= 2) { s *= 0.5f; }   // 味方が 2 機居る = 自分は別の仕事へ
 			S[OCore] = s;
 		}
 		// 自陣のサブ
-		if (W.NSub > Own && W.SubOwner[Own] != 1)
+		if (W.NSub > Own && W.SubOwn[Own] != 1)
 		{
 			float s = Bot::WOwnSub[R] * ((W.MatchT < 45.f) ? 1.6f : 1.f);
 			if (Dist(Me.Pos, W.SubXY[Own]) < 30.f) { s *= 1.6f; }
@@ -152,9 +152,9 @@ namespace
 			S[OOwnSub] = s;
 		}
 		// 敵のサブ
-		if (W.NSub > Foe && W.NSub >= 2 && W.SubOwner[Foe] != 1 && W.MatchT >= 50.f)
+		if (W.NSub > Foe && W.NSub >= 2 && W.SubOwn[Foe] != 1 && W.MatchT >= 50.f)
 		{
-			float s = Bot::WFoeSub[R] * ((W.CoreOwner == 1 && !W.bContested) ? 1.4f : 0.7f);
+			float s = Bot::WFoeSub[R] * ((W.CoreOwn == 1 && !W.bContested) ? 1.4f : 0.7f);
 			if (Dist(Me.Pos, W.SubXY[Foe]) < 30.f) { s *= 1.6f; }
 			if (NClaim[OFoeSub] >= 1 && M.Objective != OFoeSub) { s *= 0.08f; }
 			S[OFoeSub] = s;
@@ -165,8 +165,8 @@ namespace
 			float BestK = 0.7f;
 			for (const FAlly& A : V.Allies)
 			{
-				if (A.bDead || A.bInCore || A.MaxHP <= 0.f || Dist(A.Pos, Me.Pos) > 80.f) { continue; }
-				const float K = A.HP / A.MaxHP;
+				if (A.bDown || A.bInCore || A.HpMax <= 0.f || Dist(A.Pos, Me.Pos) > 80.f) { continue; }
+				const float K = A.Hp / A.HpMax;
 				if (K < BestK) { BestK = K; M.EscortId = A.Id; }
 			}
 			if (M.EscortId >= 0) { S[OEscort] = Bot::WEscort[R]; }
@@ -174,7 +174,7 @@ namespace
 		// 橋（終盤）: 渡れるようになったら 1 機（負けていれば 2 機）
 		if (W.BridgeDownIn >= 0.f && W.BridgeDownIn <= 4.f && !InZone(V))
 		{
-			float s = Bot::WBridge[R] * ((W.CoreOwner != 1 || W.bContested) ? 1.2f : 0.6f) * ((W.ScoreMine < W.ScoreFoe) ? 1.3f : 1.f);
+			float s = Bot::WBridge[R] * ((W.CoreOwn != 1 || W.bContested) ? 1.2f : 0.6f) * ((W.ScoreMine < W.ScoreFoe) ? 1.3f : 1.f);
 			const int32 Cap = (W.ScoreMine < W.ScoreFoe) ? 2 : 1;
 			if (NClaim[OBridge] >= Cap && M.Objective != OBridge) { s *= 0.08f; }
 			if (M.Objective != OBridge && Dist(Me.Pos, W.BaseMine) > 60.f) { s *= 0.25f; }   // 橋へ向かうのは出撃点の近くから（前線から引き返さない）
@@ -189,7 +189,7 @@ namespace
 			const float s = S[o] * M.W[o] * ((o == Cur) ? Bot::StickK : 1.f);
 			if (s > BestS) { BestS = s; Best = o; }
 		}
-		if (Best == OCore && Me.bInCore && W.CoreOwner == 1) { Best = OHold; }
+		if (Best == OCore && Me.bInCore && W.CoreOwn == 1) { Best = OHold; }
 		return Best;
 	}
 
@@ -208,7 +208,7 @@ namespace
 			const float D = Dist(F.Pos, Me.Pos);
 			if (D > RangeM) { continue; }
 			float s = D * ((F.Id == M.TargetId) ? 0.85f : 1.f);
-			if (F.HPKnown >= 0.f && F.MaxHP > 0.f) { s *= 0.6f + 0.4f * (F.HPKnown / F.MaxHP); }   // 削れている的を先に
+			if (F.HPKnown >= 0.f && F.HpMax > 0.f) { s *= 0.6f + 0.4f * (F.HPKnown / F.HpMax); }   // 削れている的を先に
 			if (F.Role == 2) { s *= 0.9f; }                                                          // サポートを先に倒す（§4.6）
 			if (s < BestS) { BestS = s; Best = &F; }
 		}
@@ -236,8 +236,8 @@ namespace
 		M.GapT = FMath::Max(0.f, M.GapT - Dt);
 		M.PQ = FMath::Max(0.f, M.PQ - Dt); M.PE = FMath::Max(0.f, M.PE - Dt); M.PF = FMath::Max(0.f, M.PF - Dt); M.PAlt = FMath::Max(0.f, M.PAlt - Dt);
 		M.WallCdT = FMath::Max(0.f, M.WallCdT - Dt); M.StunCdT = FMath::Max(0.f, M.StunCdT - Dt); M.FlyCdT = FMath::Max(0.f, M.FlyCdT - Dt);
-		if (Me.bSilence || Me.bStun) { M.bHoldQ = false; M.bHoldE = false; M.StunHoldT = 0.f; M.WallPhase = 0; M.RayPhase = 0; return; }
-		const float HpK = (Me.MaxHP > 0.f) ? Me.HP / Me.MaxHP : 1.f;
+		if (Me.bSilence || Me.bStunned) { M.bHoldQ = false; M.bHoldE = false; M.StunHoldT = 0.f; M.WallPhase = 0; M.RayPhase = 0; return; }
+		const float HpK = (Me.HpMax > 0.f) ? Me.Hp / Me.HpMax : 1.f;
 		int32 NNear13 = 0, NNear16 = 0;
 		for (const FFoe& F : V.Foes) { const float D = Dist(F.Pos, Me.Pos); if (FMath::Abs(F.Z - Me.Z) < 5.f) { NNear13 += (D <= 13.f) ? 1 : 0; NNear16 += (D <= 15.f) ? 1 : 0; } }
 		const bool bSimple = (P.Level == 0);   // 弱い = 再使用ごとの単純な決まり（壁の縦・レイの先読み・飛行は使わない）
@@ -250,7 +250,7 @@ namespace
 			// E アーマーブレイク: 撃ち始めるとき
 			else if (Tg && Me.CdE <= 0.f && TgDist <= 70.f && AimOffDeg < 6.f) { Press(M.PE, M); }
 			// F ゲートインパクト: まわり 13 m に敵 2 機・または内部の争奪で 1 機
-			else if (Me.Ult >= 100.f && (NNear13 >= 2 || (NNear13 >= 1 && bZone && (W.bContested || W.CoreOwner != 1)))) { Press(M.PF, M); }
+			else if (Me.Ult >= 100.f && (NNear13 >= 2 || (NNear13 >= 1 && bZone && (W.bContested || W.CoreOwn != 1)))) { Press(M.PF, M); }
 			break;
 		}
 		case 1:   // ---- ディフェンダー ----
@@ -275,7 +275,7 @@ namespace
 						M.WallAt = Me.Pos + (F.Pos - Me.Pos).GetSafeNormal() * FMath::Clamp(D - 9.f, 10.f, 32.f);
 						break;
 					}
-					if (!bSimple && D >= 10.f && D <= 28.f && Closing < -6.f && F.HPKnown >= 0.f && F.MaxHP > 0.f && F.HPKnown / F.MaxHP < 0.45f)
+					if (!bSimple && D >= 10.f && D <= 28.f && Closing < -6.f && F.HPKnown >= 0.f && F.HpMax > 0.f && F.HPKnown / F.HpMax < 0.45f)
 					{
 						// 逃げ道を切る: 逃げる先 1 秒ぶんに縦
 						M.WallPhase = 1; M.WallT = 0.f; M.bWallVert = true; M.bWallAlt = false;
@@ -308,9 +308,9 @@ namespace
 			int32 NHurtNear = (HpK < 0.6f) ? 1 : 0;
 			for (const FAlly& A : V.Allies)
 			{
-				if (A.bDead || A.MaxHP <= 0.f) { continue; }
+				if (A.bDown || A.HpMax <= 0.f) { continue; }
 				const float D = Dist(A.Pos, Me.Pos);
-				const float K = A.HP / A.MaxHP;
+				const float K = A.Hp / A.HpMax;
 				if (D <= 13.f && K < 0.6f) { ++NHurtNear; }
 				if (D <= 30.f && A.bLos && K < NeedK) { NeedK = K; bNeed = true; }
 			}
@@ -383,12 +383,12 @@ namespace
 					if (To.Size() <= 20.f && FVector2D::DotProduct(To.GetSafeNormal(), Fwd) > 0.7f) { bWallAhead = true; }
 				}
 				const bool bWant = !Me.bInOwnBase && Me.Pos.Size() > 52.f && ((M.Objective == ORetreat && Me.HurtAgo < 2.f) || bWallAhead);
-				if (!Me.bFlying && bWant && Me.FlyEN >= 60.f && M.FlyCdT <= 0.f) { if (Press(M.PAlt, M)) { M.FlyT = 0.f; } }
-				else if (Me.bFlying)
+				if (!Me.bAir && bWant && Me.FlyEn >= 60.f && M.FlyCdT <= 0.f) { if (Press(M.PAlt, M)) { M.FlyT = 0.f; } }
+				else if (Me.bAir)
 				{
 					M.FlyT += Dt;
 					// 降りる: 用が済んだ（2 秒 飛んだ後）・EN が 25 を切る・コアへ近づいた
-					if ((!bWant && M.FlyT >= 2.f) || Me.FlyEN < 25.f || Me.Pos.Size() < 50.f) { if (Press(M.PAlt, M)) { M.FlyCdT = 6.f; } }
+					if ((!bWant && M.FlyT >= 2.f) || Me.FlyEn < 25.f || Me.Pos.Size() < 50.f) { if (Press(M.PAlt, M)) { M.FlyCdT = 6.f; } }
 				}
 			}
 			break;
@@ -396,7 +396,7 @@ namespace
 		default:   // ---- ジャマー ----
 		{
 			int32 NAllyNear = 0;
-			for (const FAlly& A : V.Allies) { if (!A.bDead && Dist(A.Pos, Me.Pos) <= 28.f) { ++NAllyNear; } }
+			for (const FAlly& A : V.Allies) { if (!A.bDown && Dist(A.Pos, Me.Pos) <= 28.f) { ++NAllyNear; } }
 			// Q 影分身: 撃たれ始め・敵が見えている・または内部へ突入する前
 			if (Me.CdQ <= 0.f && !Me.bInOwnBase && (Me.HurtAgo < 0.6f || (Tg && TgDist <= 60.f) || (Me.Pos.Size() < 55.f && Me.Pos.Size() > W.ZoneRM && V.Foes.Num() > 0))) { Press(M.PQ, M); }
 			// E ジャミングパルス: まわり 13 m に敵
@@ -442,19 +442,19 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 	if (!M.bAimInit) { M.bAimInit = true; M.AimYawDeg = Me.YawDeg; M.AimPitchDeg = 0.f; }
 	Out.AimYawDeg = M.AimYawDeg;
 	Out.AimPitchDeg = M.AimPitchDeg;
-	if (Me.bDead || Me.bFrozen || !W.bInPlay)
+	if (Me.bDown || Me.bFroze || !W.bInPlay)
 	{
 		// 倒れている・秒読み・終了: 何も押さない。復帰したら道を取り直す
-		if (Me.bDead)
+		if (Me.bDown)
 		{
 			M.bWasDead = true;
 			// ロールの乗り換え（docs/89 §10.1-7）: 復帰の待ちの間だけ・余っているロールへ・1 試合に 1 回・負けていて、前の乗り換えから 3 回倒された
-			if (W.bInPlay && M.SwapDeaths > 0 && !M.bSwapped && Me.RespawnIn > 1.f && (W.ScoreFoe - W.ScoreMine) >= M.SwapDeficit && (Me.Deaths - M.DeathsAtSwap) >= M.SwapDeaths)
+			if (W.bInPlay && M.SwapDeaths > 0 && !M.bSwapped && Me.RespawnIn > 1.f && (W.ScoreFoe - W.ScoreMine) >= M.SwapDeficit && (Me.NDeaths - M.DeathsAtSwap) >= M.SwapDeaths)
 			{
 				bool bUsed[5] = { false, false, false, false, false };
 				bUsed[FMath::Clamp(Me.Role, 0, 4)] = true;
 				for (const FAlly& A : V.Allies) { bUsed[FMath::Clamp(A.Role, 0, 4)] = true; }
-				for (int32 r = 0; r < 5; ++r) { if (!bUsed[r]) { Out.WantRole = r; M.bSwapped = true; M.DeathsAtSwap = Me.Deaths; break; } }
+				for (int32 r = 0; r < 5; ++r) { if (!bUsed[r]) { Out.WantRole = r; M.bSwapped = true; M.DeathsAtSwap = Me.NDeaths; break; } }
 			}
 		}
 		Out.bBrake = true;
@@ -575,9 +575,10 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 	else
 	{
 		M.RepathT -= Dt;
+		M.NoPathT = FMath::Max(0.f, M.NoPathT - Dt);
 		const bool bGoalMoved = !M.bHasGoal || Dist(Goal, M.Goal) > 8.f;
 		const bool bNeedBridge = (M.Objective == OBridge);
-		if (Nav && (bGoalMoved || M.RepathT <= 0.f || bNeedBridge != M.bPathBridge) && !Me.bOnLeaf && Me.Z < 12.f)
+		if (Nav && M.NoPathT <= 0.f && (bGoalMoved || M.RepathT <= 0.f || bNeedBridge != M.bPathBridge) && !Me.bOnLeaf && Me.Z < 12.f)
 		{
 			TArray<FVector2D> NewPath;
 			float Len = 0.f;
@@ -587,7 +588,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 				M.PathSeg = 0;
 				M.Goal = Goal; M.GoalZ = GoalZ; M.bHasGoal = true; M.bPathBridge = bNeedBridge;
 			}
-			else { ++M.NoPathN; M.bHasGoal = false; M.Path.Reset(); }
+			else { ++M.NoPathN; M.bHasGoal = false; M.Path.Reset(); M.NoPathT = 0.5f; }   // 道が無い（壁でふさがれた）= 0.5 秒おいて取り直す
 			// 取り直す間隔: 壁が生えている・味方を追っている = 短く
 			M.RepathT = (W.Walls.Num() > 0 || M.Objective == OEscort) ? 1.0f : 4.0f;
 		}
@@ -596,7 +597,9 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		FVector2D To = (M.Path.Num() > 0) ? PathTarget(M.Path, M.PathSeg, Me.Pos, Look, bEnd, LeftM) : Goal;
 		if (bEnd && !Me.bOnLeaf) { To = Goal; }
 		DriveTo(Me, To, Out, Err);
-		Out.bBoost = !bEnd && LeftM > 35.f && FMath::Abs(Err) < 12.f && Me.BoostMeter > 0.35f && !Me.bStun;
+		Out.bBoost = !bEnd && LeftM > 35.f && FMath::Abs(Err) < 12.f && Me.BoostMeter > 0.35f && !Me.bStunned;
+		// 壁でふさがれて道が無い = 壁へ突っ込まず、止まって待つ（壁は 8 秒で崩れる・アサルトとディフェンダーは下で壁を撃つ）
+		if (M.Path.Num() == 0 && W.Walls.Num() > 0 && !Me.bOnLeaf) { Out.Throttle = 0.f; Out.Steer = 0.f; Out.bBrake = true; Out.bBoost = false; bHold = true; M.BlockedSec += Dt; }
 	}
 
 	// ---- 動けない: 進みたいのに 2 秒 1 m/s 未満 = 1 秒 後退して舵を逆へ → 道を取り直す ----
@@ -608,10 +611,13 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		Out.bBoost = false;
 		if (M.ReverseT <= 0.f) { M.bHasGoal = false; }
 	}
-	else if (Me.SpeedMps < 1.f && !Me.bStun && !Me.bDropping && !bHold)
+	else if (Me.SpeedMps < 1.f && !Me.bStunned && !Me.bDropping && !bHold)
 	{
 		M.StuckT += Dt;
-		M.IdleSec += Dt;
+		// 計器: 壁（敵のスキル）が 15 m の内に生えている間の足止めは、別に数える（スキルが効いている = 麻痺と同じ扱い）
+		bool bWallNear = false;
+		for (const FWallSeg& X : W.Walls) { if (Dist((X.A + X.B) * 0.5f, Me.Pos) <= 15.f) { bWallNear = true; break; } }
+		(bWallNear ? M.BlockedSec : M.IdleSec) += Dt;
 		if (M.StuckT >= Bot::StuckSec) { M.StuckT = 0.f; M.ReverseT = Bot::ReverseSec; ++M.StuckN; M.LastStuckXY = Me.Pos; }
 	}
 	else { M.StuckT = 0.f; }

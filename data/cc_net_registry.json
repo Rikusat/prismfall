@@ -8,7 +8,10 @@
   "n3_move_cvar_reads": 63,
   "n14_move_local_branch": 0,
   "n5_ext_local_time": 2,
-  "n1_random_any": 0
+  "n1_random_any": 0,
+  "n17_brain_knows_pawn": 0,
+  "n17_bot_clock_random": 0,
+  "n6_bot_outside_server": 0
  },
  "rpcs": [
   {
@@ -885,5 +888,22 @@
     "Super::IsNetRelevantFor"
    ]
   }
- ]
+ ],
+ "bot_eye_foe_fields": [
+  "Team",
+  "bDead",
+  "MaxHP",
+  "GetUniqueID",
+  "GetActorLocation",
+  "GetActorRotation",
+  "GetVelocity",
+  "RoleIdx",
+  "StatusBits",
+  "BeamAlly",
+  "BeamFoe",
+  "LastFireT",
+  "HP",
+  "bIsDecoy"
+ ],
+ "_bot_eye_note": "段 5（docs/89 §10.1-2・N-17）: bot の目が敵の機体から読んでよい欄 = 敵のクライアントに届く欄（チーム・撃破・HP の上限・ロール・状態の旗・帯の相手・姿 = 位置 / 向き / 速度）+ 見える出来事（LastFireT = 弾を出した）。HP = 自分が当てた直後 2 秒の枝だけ（当てた本人に届く数）。bIsDecoy = 陰性対照の印（[BOT-EYE-NEG]）の行だけ。道具（xgear_net_audit.py の n17_eye_foe_fields）が、印の間の Foe-> の欄をこの表と突き合わせる"
 }

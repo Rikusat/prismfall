@@ -25,8 +25,8 @@ namespace XGearCCBot
 		int32 Id = -1, Slot = 0, Team = 0, Role = 0;   // Id = 比べるためだけの番号 / Slot = bot の並びの番号（個性・巡回の位相）
 		FVector2D Pos = FVector2D::ZeroVector, Vel = FVector2D::ZeroVector;
 		float Z = 0.f, YawDeg = 0.f, SpeedMps = 0.f, VMaxMps = 10.f;
-		float HP = 0.f, MaxHP = 0.f, EN = 100.f, Ult = 0.f;
-		bool bDead = false, bFrozen = false, bStun = false, bSilence = false, bSlow = false, bFlying = false, bDropping = false;
+		float Hp = 0.f, HpMax = 0.f, EN = 100.f, Ult = 0.f;
+		bool bDown = false, bFroze = false, bStunned = false, bSilence = false, bSlow = false, bAir = false, bDropping = false;
 		bool bInOwnBase = false, bInCore = false;
 		bool bOnLeaf = false;                   // 倒れた橋の葉の上に居る（足跡の内・葉の面の高さ）
 		float BoostMeter = 1.f;
@@ -37,8 +37,8 @@ namespace XGearCCBot
 		int32 Charges = 0;                      // 壁の残り回数
 		bool bBeamOn = false;                   // ビームが繋がっている
 		bool bRayFree = false;                  // サテライトレイの終盤の 2 発目が撃てる（持ち主の HUD に出ている物）
-		float FlyEN = 100.f;
-		int32 Deaths = 0;                       // この試合で倒された数（持ち主の成績）
+		float FlyEn = 100.f;
+		int32 NDeaths = 0;                       // この試合で倒された数（持ち主の成績）
 		FVector2D HomeXY = FVector2D::ZeroVector;
 		float HomeYawDeg = 0.f;
 	};
@@ -47,8 +47,8 @@ namespace XGearCCBot
 	{
 		int32 Id = -1, Role = 0;
 		FVector2D Pos = FVector2D::ZeroVector, Vel = FVector2D::ZeroVector;
-		float Z = 0.f, YawDeg = 0.f, HP = 0.f, MaxHP = 0.f;
-		bool bDead = false, bHuman = false, bInCore = false, bLos = false;
+		float Z = 0.f, YawDeg = 0.f, Hp = 0.f, HpMax = 0.f;
+		bool bDown = false, bHuman = false, bInCore = false, bLos = false;
 		int32 Objective = -1;                   // 味方の bot の今の目的（人 = −1）
 	};
 
@@ -57,7 +57,7 @@ namespace XGearCCBot
 	{
 		int32 Id = -1, Role = 0;
 		FVector2D Pos = FVector2D::ZeroVector, Vel = FVector2D::ZeroVector;
-		float Z = 0.f, YawDeg = 0.f, MaxHP = 0.f;
+		float Z = 0.f, YawDeg = 0.f, HpMax = 0.f;
 		uint8 Status = 0;                       // 1 麻痺 / 2 減速 / 4 封印（全員に見える旗）
 		bool bLos = false;                      // 自分から見通しが通る（撃てる）
 		bool bMarked = false;                   // 味方の印（スキャン・ドローン・分身を撃った）が付いている
@@ -76,13 +76,13 @@ namespace XGearCCBot
 		float MatchT = 0.f, MatchLen = 480.f, EndgameAt = 300.f;
 		bool bInPlay = false, bEndgame = false, bOvertime = false;
 		float ScoreMine = 0.f, ScoreFoe = 0.f, Target = 600.f;
-		int32 CoreOwner = 0;                    // 0 中立 / 1 自分のチーム / 2 相手
+		int32 CoreOwn = 0;                    // 0 中立 / 1 自分のチーム / 2 相手
 		int32 CoreCap = 0;                      // 制圧を進めている側（同じ読み）
-		float CoreProgress = 0.f;
+		float CoreProg = 0.f;
 		bool bContested = false;
 		int32 NSub = 0;
 		FVector2D SubXY[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
-		int32 SubOwner[2] = { 0, 0 };           // 0 中立 / 1 自分 / 2 相手
+		int32 SubOwn[2] = { 0, 0 };           // 0 中立 / 1 自分 / 2 相手
 		float BridgeDownIn = -1.f;              // 橋を渡れるまでの秒（0 = 渡れる・< 0 = まだ倒れていない）
 		float ZoneRM = 31.f;
 		float InteriorZ = 0.f;                  // コアの内部の床の高さ m
@@ -90,7 +90,7 @@ namespace XGearCCBot
 		int32 NRes = 0;
 		FVector2D ResXY[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };   // 修理点（docs/89 §2）
 		TArray<FWallSeg, TInlineAllocator<4>> Walls;
-		TArray<FFieldV, TInlineAllocator<8>> Fields;
+		TArray<FFieldV, TInlineAllocator<8>> Zones;
 	};
 
 	struct FView
@@ -161,6 +161,7 @@ namespace XGearCCBot
 		bool bHasGoal = false, bPathBridge = false;
 		float RepathT = 0.f;
 		int32 OrbitIdx = 0, NoPathN = 0;
+		float NoPathT = 0.f;
 		FVector2D LastStuckXY = FVector2D::ZeroVector;
 		float ObjSec[7] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };   // 計器: 目的ごとの秒
 		// 狙い
@@ -193,7 +194,7 @@ namespace XGearCCBot
 		// 計器（回す役が読む）
 		int32 Objective = 0;
 		int32 StuckN = 0;
-		float IdleSec = 0.f, AliveSec = 0.f, DistM = 0.f;
+		float IdleSec = 0.f, AliveSec = 0.f, DistM = 0.f, BlockedSec = 0.f;
 	};
 
 	// 網を作る（XGearCCBotNav.cpp・規則の側が試合の頭で 1 回）

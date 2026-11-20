@@ -137,6 +137,52 @@ def audit(src, reg):
                 if re.search(ent["pattern"], l):
                     bad.append("%s:%d（%s）" % (f, i, ent["name"]))
     rows.append({"key": "n1_server_only_writes", "rule": "N-1", "n": len(bad), "limit": 0, "ok": not bad, "what": "サーバーだけが書く値を、許したファイルの外で書いている", "where": bad[:6]})
+    # ---- 🔴 段 5（N-6・N-17）: bot の公平 = 頭は機体を知らない・敵を読むのは目の印の間だけ・読む欄は台帳の許可表（bot_eye_foe_fields）
+    n, w = count(F, ["XGearCCBotBrain.cpp"], r"XGearCCPawn\.h|AXGearCCPawn|\bUWorld\b|TActorIterator|GetWorld\(|XGearCCRules\.h|XGearCCGameState\.h|XGearCCTeamState\.h|bIsDecoy|DecoyOf")
+    row("n17_brain_knows_pawn", "N-17", n, w, "bot の頭が機体・世界・規則のクラスに触る所（写しだけを読む決まり）")
+    bots = sorted(f for f in F if f.startswith("XGearCCBot"))
+    n, w = count(F, bots, r"GetTimeSeconds\(|GetRealTimeSeconds\(|FPlatformTime::|FDateTime::|FMath::(F?Rand|RandRange|VRand|SRand)")
+    row("n17_bot_clock_random", "N-3・N-17", n, w, "bot のファイルで手元の時刻・種の無い乱数を読む所")
+    allow = set(reg.get("bot_eye_foe_fields", []))
+
+    def raw_lines(f):   # 🔴 印（// [BOT-EYE-…]）はコメントの中 = コメントを落とす前の生の行で見る
+        try:
+            return io.open(os.path.join(src, f), encoding="utf-8", errors="replace").read().replace("\r\n", "\n").split("\n")
+        except OSError:
+            return []
+    bad, inside, blocks = [], False, 0
+    for i, l in enumerate(raw_lines("XGearCCBotEye.cpp"), 1):
+        if l.strip() == "// [BOT-EYE-FOE-BEGIN]":
+            inside, blocks = True, blocks + 1
+            continue
+        if l.strip() == "// [BOT-EYE-FOE-END]":
+            inside = False
+            continue
+        code = l.split("//")[0]
+        if inside:
+            for m in re.finditer(r"\bFoe->(\w+)", code):
+                if m.group(1) not in allow:
+                    bad.append("XGearCCBotEye.cpp:%d（Foe->%s は許可表に無い）" % (i, m.group(1)))
+            if re.search(r"bIsDecoy|DecoyOf", code) and "[BOT-EYE-NEG]" not in l:
+                bad.append("XGearCCBotEye.cpp:%d（分身の真偽を、陰性対照の印なしで読む）" % i)
+        elif re.search(r"\bFoe(->|\.)", code):
+            bad.append("XGearCCBotEye.cpp:%d（印の外で敵を読む）" % i)
+    if "XGearCCBotEye.cpp" in F and blocks != 1:
+        bad.append("XGearCCBotEye.cpp: 敵を読む印の組が %d 個（1 個のはず）" % blocks)
+    rows.append({"key": "n17_eye_foe_fields", "rule": "N-17", "n": len(bad), "limit": 0, "ok": not bad, "what": "bot の目が、許可表に無い敵の欄を読む・印の外で敵を読む", "where": bad[:6]})
+    bad = []
+    for f in bots:
+        inside = False
+        for i, l in enumerate(raw_lines(f), 1):
+            if l.strip() == "// [BOT-EYE-FOE-BEGIN]":
+                inside = True
+            elif l.strip() == "// [BOT-EYE-FOE-END]":
+                inside = False
+            if not inside and re.search(r"bIsDecoy|DecoyOf", l.split("//")[0]) and not re.search(r"\[BOT-EYE-(OWN|INSTR)\]", l):
+                bad.append("%s:%d" % (f, i))
+    rows.append({"key": "n17_decoy_read_untagged", "rule": "N-17", "n": len(bad), "limit": 0, "ok": not bad, "what": "bot のファイルで分身の真偽を、印（味方の分身を除く・計器）なしで読む", "where": bad[:6]})
+    n, w = count(F, [f for f in F if not f.startswith(("XGearCCGameMode", "XGearCCBot"))], r"NewObject<\s*UXGearCCBots\s*>|\bbBotIn\s*=\s*true|\bBotIn\s*=[^=]")
+    row("n6_bot_outside_server", "N-6", n, w, "bot を回す役を作る・bot の入力を置く所が、規則の側と bot のファイルの外に在る")
     return rows, {"rpcs": rpcs, "replicated": reps, "files": len(F)}
 
 
@@ -178,15 +224,33 @@ def selftest(reg):
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T21(AXGearCCPawn* P) { P->HitFrom.Serial = 0; }\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T22(AXGearCCPawn* P) { P->RoleIdx = 4; }\n"),   # 🔴 監査 段 6 b: ロールの書き手
             ("n2_gm_reads", "XGearCCGameState.cpp", "\nstatic void _T6(UWorld* W) { auto* G = Cast<AXGearCCGameMode>(W->GetAuthGameMode()); (void)G; }\n"),
+            # 🔴 段 5（N-6・N-17）: bot の公平
+            ("n17_brain_knows_pawn", "XGearCCBotBrain.cpp", "\n#include \"XGearCCPawn.h\"\n"),
+            ("n17_bot_clock_random", "XGearCCBotBrain.cpp", "\nstatic double _T23() { return FPlatformTime::Seconds(); }\n"),
+            ("n17_eye_foe_fields", "XGearCCBotEye.cpp", "\nstatic float _T24(const AXGearCCPawn* Foe) { return Foe->Sk.EN; }\n"),   # 印の外で敵を読む
+            ("n17_eye_foe_fields", "XGearCCBotEye.cpp", "\t\tF.HPKnown = Foe->Sk.EN;\n", "\t\tFFoe F;\n"),   # 印の中で、許可表に無い欄（敵の EN）を読む
+            ("n17_eye_foe_fields", "XGearCCBotEye.cpp", "\t\tif (Foe->bIsDecoy) { continue; }\n", "\t\tFFoe F;\n"),   # 印の中で、分身の真偽を陰性対照の印なしで読む
+            ("n17_decoy_read_untagged", "XGearCCBots.cpp", "\nstatic bool _T25(const AXGearCCPawn* P) { return P->bIsDecoy; }\n"),
+            ("n6_bot_outside_server", "XGearCCHUD.cpp", "\nstatic void _T26(UObject* O) { NewObject<UXGearCCBots>(O); }\n"),
         ]
         base_rows, _ = audit(SRC, reg)
         base = {r["key"]: r["n"] for r in base_rows}
         allok = True
-        for ci, (key, fname, inject) in enumerate(cases):
+        for ci, case in enumerate(cases):
+            key, fname, inject = case[0], case[1], case[2]
+            after = case[3] if len(case) > 3 else None   # 🔴 段 5: 錨の後ろへ差し込む例（印の中の読み）
             d = os.path.join(tmp, "%02d_%s" % (ci, key))   # 同じ鍵の例が 2 つ在ってよい（段 4 波 1）
             shutil.copytree(SRC, d, ignore=lambda _d, names: [n for n in names if not n.startswith("XGearCC")])
-            with io.open(os.path.join(d, fname), "a", encoding="utf-8") as fh:
-                fh.write(inject)
+            if after is None:
+                with io.open(os.path.join(d, fname), "a", encoding="utf-8") as fh:
+                    fh.write(inject)
+            else:
+                txt = io.open(os.path.join(d, fname), encoding="utf-8").read().replace("\r\n", "\n")
+                if txt.count(after) != 1:
+                    print("  🔴 陰性対照 %s: 錨が %d 個（%s）" % (key, txt.count(after), after.strip()))
+                    allok = False
+                    continue
+                io.open(os.path.join(d, fname), "w", encoding="utf-8", newline="\n").write(txt.replace(after, after + inject))
             rows, _i = audit(d, reg)
             r = next(x for x in rows if x["key"] == key)
             hit = (not r["ok"]) and r["n"] == base[key] + 1

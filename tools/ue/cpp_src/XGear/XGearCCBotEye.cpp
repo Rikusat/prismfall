@@ -39,33 +39,33 @@ void XGearCCBotEye::FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, 
 	Out.Z = float(L.Z) / 100.f;
 	Out.YawDeg = Me->MapYawDeg();
 	Out.SpeedMps = Me->SpeedMps();
-	Out.HP = Me->HP;
-	Out.MaxHP = Me->MaxHP;
+	Out.Hp = Me->HP;
+	Out.HpMax = Me->MaxHP;
 	Out.EN = Me->Sk.EN;
 	Out.Ult = Me->Sk.Ult;
-	Out.bDead = Me->bDead;
+	Out.bDown = Me->bDead;
 	Out.bInOwnBase = Me->InOwnBaseZone();
 	Out.HurtAgo = C.Now - Me->Sk.LastHurtTime;
-	Out.Deaths = int32(Me->CCStats.Deaths);
+	Out.NDeaths = int32(Me->CCStats.Deaths);
 	Out.Charges = Me->Sk.WallCharges;
 	Out.bBeamOn = Me->Sk.BeamAlly.IsValid() || Me->Sk.BeamFoe.IsValid();
 	Out.bRayFree = C.Now < Me->Sk.RayFreeUntil;
 	if (const UXGearCCMovement* M = Me->Move)
 	{
 		Out.VMaxMps = M->VMaxMps;
-		Out.bFrozen = M->bFrozen;
-		Out.bStun = M->bStun;
+		Out.bFroze = M->bFrozen;
+		Out.bStunned = M->bStun;
 		Out.bSilence = M->bSilence;
 		Out.bSlow = M->SpeedK < 0.99f || M->bInSlowField;
-		Out.bFlying = M->bFlying;
+		Out.bAir = M->bFlying;
 		Out.bDropping = M->bDropping;
 		Out.BoostMeter = M->BoostMeter;
-		Out.FlyEN = M->FlyEN;
+		Out.FlyEn = M->FlyEN;
 	}
 	{
 		// 橋の葉の上: 足跡の内で、葉の面（下面 + 厚み）の高さに居る
 		int32 Bi = -1; float Along = 0.f;
-		if (!Out.bFlying && XGearCCExt::InBridgeFall(FVector2D(L.X, L.Y), 0.f, &Bi, nullptr, &Along) && Bi >= 0)
+		if (!Out.bAir && XGearCCExt::InBridgeFall(FVector2D(L.X, L.Y), 0.f, &Bi, nullptr, &Along) && Bi >= 0)
 		{
 			const float LeafZ = XGearCCExt::BridgeLeafZCm(Bi, Along, -1.f);
 			Out.bOnLeaf = (float(L.Z) > LeafZ - 50.f) && (float(L.Z) < LeafZ + 500.f) && XGearCCExt::BridgeUpFrac(Bi) < 0.02f;
@@ -105,12 +105,12 @@ void XGearCCBotEye::FillWorld(const FCtx& C, int32 Team, FWorldV& Out)
 	Out.ScoreMine = GS->Score(Team);
 	Out.ScoreFoe = GS->Score(1 - Team);
 	Out.Target = GS->TargetScore;
-	Out.CoreOwner = Rel(GS->CoreOwner);
+	Out.CoreOwn = Rel(GS->CoreOwner);
 	Out.CoreCap = Rel(GS->CoreCapTeam);
-	Out.CoreProgress = GS->CoreProgress;
+	Out.CoreProg = GS->CoreProgress;
 	Out.bContested = GS->bCoreContested;
-	Out.SubOwner[0] = Rel(GS->SubOwner0);
-	Out.SubOwner[1] = Rel(GS->SubOwner1);
+	Out.SubOwn[0] = Rel(GS->SubOwner0);
+	Out.SubOwn[1] = Rel(GS->SubOwner1);
 	if (const UXGearCCBoard* B = C.Board)
 	{
 		Out.ZoneRM = B->ZoneRM;
@@ -161,7 +161,7 @@ void XGearCCBotEye::FillWorld(const FCtx& C, int32 Team, FWorldV& Out)
 		V.Kind = F.Kind;
 		V.bMine = (int32(F.Team) == Team);
 		V.EndIn = F.EndTime - C.Now;
-		Out.Fields.Add(V);
+		Out.Zones.Add(V);
 	}
 }
 
@@ -182,9 +182,9 @@ void XGearCCBotEye::FillAllies(const FCtx& C, const AXGearCCPawn* Me, TArray<FAl
 		V.Vel = VelToMap(A->GetVelocity());
 		V.Z = float(L.Z) / 100.f;
 		V.YawDeg = A->MapYawDeg();
-		V.HP = A->HP;            // 味方の HP は味方だけの器で配られている
-		V.MaxHP = A->MaxHP;
-		V.bDead = A->bDead;
+		V.Hp = A->HP;            // 味方の HP は味方だけの器で配られている
+		V.HpMax = A->MaxHP;
+		V.bDown = A->bDead;
 		V.bHuman = A->IsPlayerControlled();
 		V.bInCore = C.Rules ? C.Rules->InCoreOf(A) : false;
 		if (!A->bDead && FVector::DistSquared(L, Me->GetActorLocation()) <= FMath::Square(Bot::SightM * 100.f))
@@ -242,7 +242,7 @@ void XGearCCBotEye::FillFoes(const FCtx& C, const AXGearCCPawn* Me, float AimYaw
 		F.Vel = VelToMap(Foe->GetVelocity());
 		F.Z = float(Fw.Z) / 100.f;
 		F.YawDeg = -float(Foe->GetActorRotation().Yaw);
-		F.MaxHP = Foe->MaxHP;
+		F.HpMax = Foe->MaxHP;
 		F.Status = Foe->StatusBits;
 		F.bLos = bLos;
 		F.bMarked = bMarked;
@@ -277,7 +277,7 @@ int32 XGearCCBotEye::CompareDecoyViews(const FFoe& Decoy, const FFoe& Real, FStr
 	int32 N = 0;
 	FString W;
 	if (Decoy.Role != Real.Role) { ++N; W += TEXT(" Role"); }
-	if (!FMath::IsNearlyEqual(Decoy.MaxHP, Real.MaxHP, 0.01f)) { ++N; W += TEXT(" MaxHP"); }
+	if (!FMath::IsNearlyEqual(Decoy.HpMax, Real.HpMax, 0.01f)) { ++N; W += TEXT(" MaxHP"); }
 	if (Decoy.bCheatDecoy != Real.bCheatDecoy) { ++N; W += TEXT(" bCheatDecoy"); }
 	if (OutWhat) { *OutWhat = W; }
 	return N;
