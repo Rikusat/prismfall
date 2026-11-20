@@ -101,8 +101,25 @@ def main():
     stuck = sum(b.get("stuck", 0) for r in ok for b in r.get("bots", []))
     nopath = sum(b.get("nopath", 0) for r in ok for b in r.get("bots", []))
     idle_pct = [100.0 * i / max(al, 1.0) for i, al in zip(idle, alive)]
-    print("  動けない: 1 機の最大 %.1f 秒（生きていた秒の %.1f%%）・中央値 %.1f 秒 ｜ 後退して取り直した回数 %d・道が無かった回数 %d" % (
-        max(idle), max(idle_pct), statistics.median(idle), stuck, nopath))
+    blocked = [b.get("blocked", 0.0) for r in ok for b in r.get("bots", [])]
+    print("  動けない: 1 機の最大 %.1f 秒（生きていた秒の %.1f%%）・中央値 %.1f 秒 ｜ 後退して取り直した回数 %d・道が無かった回数 %d ｜ 別に数えた足止め（15 m の内に壁）: 最大 %.1f 秒・中央値 %.1f 秒" % (
+        max(idle), max(idle_pct), statistics.median(idle), stuck, nopath, max(blocked), statistics.median(blocked)))
+    # スキルの使用（役ごと = Q・E・F・飛行）: 15 個のどれも 1 試合に 1 回以上か（K3 の下見）
+    use = {}
+    zero_matches = 0
+    for r in ok:
+        per_match = {}
+        for b in r.get("bots", []):
+            for k in ("useq", "usee", "usef"):
+                per_match[(b["role"], k)] = per_match.get((b["role"], k), 0) + int(b.get(k, 0))
+                use[(b["role"], k)] = use.get((b["role"], k), 0) + int(b.get(k, 0))
+            use[(b["role"], "fly")] = use.get((b["role"], "fly"), 0) + int(b.get("fly", 0))
+        if any(v == 0 for v in per_match.values()):
+            zero_matches += 1
+    if use:
+        print("  スキルの使用（1 試合の平均・役ごと Q / E / F）: %s ｜ 飛行 %.1f 回 ｜ 15 個のどれかが 0 回だった試合 %d / %d" % (
+            "・".join("%s %.0f / %.0f / %.0f" % (ROLES[ro], use.get((ro, "useq"), 0) / float(n), use.get((ro, "usee"), 0) / float(n), use.get((ro, "usef"), 0) / float(n)) for ro in range(5)),
+            use.get((3, "fly"), 0) / float(n), zero_matches, n))
     vis = [0, 0, 0, 0]
     for r in ok:
         m = 0
