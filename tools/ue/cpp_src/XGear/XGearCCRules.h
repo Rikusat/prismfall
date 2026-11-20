@@ -96,6 +96,7 @@ private:
 	void TickTabRows();
 	void TickSpotted();   // 🔴 段 6 ③: 地図の「見えている敵」（味方だけの器）
 	float SpotT = 0.f;
+	bool bHitTestDone = false;   // xgear.CCHitTest
 	int32 SpotLogged = 0;
 	void LogDecoyTab(const TCHAR* Why);
 	bool InCoreGeom(const class AXGearCCPawn* P) const;   // 分身も含めた形だけの内部（計器用）

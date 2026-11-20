@@ -817,12 +817,13 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 	int32 NSpot = 0;
 	if (const UXGearCCBoard* B = UXGearCCBoard::Get(GetWorld()))
 	{
-		const FVector2D Bm = B->BoundsMin, BM = B->BoundsMax, Sz = BM - Bm;
+		const bool bWalk = B->WalkMin.X < B->WalkMax.X && B->WalkMin.Y < B->WalkMax.Y;   // 盤面の歩ける範囲（配置ファイルの bounds）が在ればそれ
+		const FVector2D Bm = bWalk ? B->WalkMin : B->BoundsMin, BM = bWalk ? B->WalkMax : B->BoundsMax, Sz = BM - Bm;
 		if (Sz.X > 1.f && Sz.Y > 1.f)
 		{
 			const float Mw = W * 0.18f, Mh = Mw * float(Sz.Y / Sz.X), Mx = W * 0.81f, My = H * 0.97f - Mh;
 			Tile(Mx, My, Mw, Mh, FLinearColor(0.03f, 0.04f, 0.06f, 0.7f));
-			auto ToMap = [&](const FVector2D& P) { return FVector2D(Mx + Mw * float((P.X - Bm.X) / Sz.X), My + Mh * float(1.0 - (P.Y - Bm.Y) / Sz.Y)); };
+			auto ToMap = [&](const FVector2D& P) { return FVector2D(Mx + Mw * FMath::Clamp(float((P.X - Bm.X) / Sz.X), 0.f, 1.f), My + Mh * FMath::Clamp(float(1.0 - (P.Y - Bm.Y) / Sz.Y), 0.f, 1.f)); };   // 枠の内へ収める
 			auto Dot = [&](const FVector2D& P, float R, const FLinearColor& C) { const FVector2D Q = ToMap(P); Tile(Q.X - R, Q.Y - R, 2.f * R, 2.f * R, C); };
 			for (const FXGearCCSite& St : B->Sites)
 			{

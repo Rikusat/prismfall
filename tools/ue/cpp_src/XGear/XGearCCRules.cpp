@@ -49,6 +49,9 @@ static float GXGearCCOvertimeGap = 60.f;
 static FAutoConsoleVariableRef CVarXGearCCOvertimeGap(TEXT("xgear.CCOvertimeGap"), GXGearCCOvertimeGap, TEXT("CC 延長に入る点差の上限（既定 60）"));
 static int32 GXGearCCRuleTest = 0;
 // 🔴 段 5 の前 ①: 誤射の試し（陰性対照・サーバー・既定 0）
+static float GXGearCCHitTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCHitTest(TEXT("xgear.CCHitTest"), GXGearCCHitTest,
+	TEXT("CC 段 6 ③ の確かめ: 試合の頭から <秒> に、人の機体へいちばん近い敵の bot から 50 をダメージの口で当てる（被弾の向き）。既定 0"));
 static int32 GXGearCCTabAll = 0;
 static FAutoConsoleVariableRef CVarXGearCCTabAll(TEXT("xgear.CCTabAll"), GXGearCCTabAll,
 	TEXT("CC 段 6（docs/78 §5k-3）の陰性対照: 1 = 試合中の得点表の敵の行に制圧の秒・与ダメ・回復も配る（= 分身を見分けられる版）。既定 0 = 撃破・アシスト・被撃破だけ"));
@@ -972,6 +975,17 @@ void UXGearCCRules::Tick(float Dt)
 	AuditDecoyRepSend();   // 🔴 監査 段 6 B-1: 送る直前に毎回り比べる
 	TickTabRows();         // 🔴 docs/78 §5k-3: 試合中の得点表
 	TickSpotted();         // 🔴 段 6 ③: 地図の見えている敵
+	if (GXGearCCHitTest > 0.f && !bHitTestDone && InPlay() && MatchT() >= GXGearCCHitTest)
+	{
+		bHitTestDone = true;
+		AXGearCCPawn* Hm = nullptr;
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled() && !P->bDead) { Hm = P; } } }
+		AXGearCCPawn* En = nullptr;
+		float Bd = 1e18f;
+		if (Hm) { for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->Team != Hm->Team && !P->bDead) { const float D2 = FVector::DistSquared(P->GetActorLocation(), Hm->GetActorLocation()); if (D2 < Bd) { Bd = D2; En = P; } } } } }
+		const float Dd = (Hm && En) ? ApplyDamage(Hm, 50.f, En, TEXT("台本 被弾の向き")) : 0.f;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 被弾の向きの台本: %s ← %s（%.0f m）に %.0f"), MatchT(), Hm ? *Hm->NameTag : TEXT("—"), En ? *En->NameTag : TEXT("—"), FMath::Sqrt(Bd) / 100.f, Dd);
+	}
 	TickClock(Dt);
 	LogT += Dt;
 	if (LogT >= 10.f && GS->Phase != EXGearCCPhase::Ended)
