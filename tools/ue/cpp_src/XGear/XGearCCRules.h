@@ -84,6 +84,9 @@ private:
 	TWeakObjectPtr<class AXGearCCPawn> TestHp[4];   // 台本 18: 人・E0・E1・A1
 	int32 TestHpCyc = -1, TestHpSlot = -1;
 	int32 TestPushCyc = -1, TestPushLeft = 0;   // 台本 19（押し合いの相手の一覧）
+	float TestPulseT = -1.f;                     // 台本 19: J が E を押した時刻（パルスが分身にも旗を立てるか）
+	TWeakObjectPtr<class AXGearCCPawn> TestPulseJ;
+	bool TestPulseLogged = false;
 	void CompareDecoyRep(class AXGearCCPawn* D, class AXGearCCPawn* Of);   // 🔴 監査 段 4 波 4 B-1: 分身と本物の、敵のクライアントに届く欄を全部比べる
 	int32 DecoyRepChecked = 0, DecoyRepIdDiff = 0;   // 証人
 	int32 BridgePushes = 0;      // 証人

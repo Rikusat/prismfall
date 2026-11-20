@@ -515,9 +515,10 @@ void UXGearCCRules::CompareDecoyRep(AXGearCCPawn* D, AXGearCCPawn* Of)
 	}
 	++DecoyRepChecked;
 	DecoyRepIdDiff += DiffId.Num();
-	UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-REP] t=%.2f 分身 %s（元 %s・%s・ロール %d）: 比べた欄 名札 %d・動き %d（持ち主だけ・再生だけで除いた %d・位置などで除いた %s）｜ 違う名札の欄 %d: %s ｜ 違う動きの欄 %d: %s"),
+	UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-REP] t=%.2f 分身 %s（元 %s・%s・ロール %d）: 比べた欄 名札 %d・動き %d（持ち主だけ・再生だけで除いた %d・位置などで除いた %s）｜ 違う名札の欄 %d: %s ｜ 違う動きの欄 %d: %s ｜ 速さの倍率 本物 %.2f・分身 %.2f"),
 	       MatchT(), *D->GetName(), *Of->GetName(), Of->IsPlayerControlled() ? TEXT("人") : TEXT("bot"), Of->RoleIdx, NId, NMove, NSkip, *FString::Join(Skipped, TEXT("・")),
-	       DiffId.Num(), DiffId.Num() ? *FString::Join(DiffId, TEXT("・")) : TEXT("—"), DiffMove.Num(), DiffMove.Num() ? *FString::Join(DiffMove, TEXT("・")) : TEXT("—"));
+	       DiffId.Num(), DiffId.Num() ? *FString::Join(DiffId, TEXT("・")) : TEXT("—"), DiffMove.Num(), DiffMove.Num() ? *FString::Join(DiffMove, TEXT("・")) : TEXT("—"),
+	       Of->Move ? Of->Move->SpeedK : -1.f, D->Move ? D->Move->SpeedK : -1.f);   // 🔴 B-1 (f): ミラージュの分身は本物と同じ × 1.25（速さは複製の欄でなく動きで見える）
 }
 
 void UXGearCCRules::PopDecoy(AXGearCCPawn* Decoy, AXGearCCPawn* By)
@@ -1045,7 +1046,11 @@ void UXGearCCRules::TickSkills(float Dt)
 				int32 ND = 0;
 				for (AXGearCCPawn* P : Np) { if (P->bIsDecoy) { ++ND; } }
 				const int32 NReal = Np.Num() - ND;
-				for (int32 k = 0; ND < 3 && k < NReal; ++k) { if (!Np[k]->bIsDecoy) { if (AXGearCCPawn* Dn = SpawnDecoy(Np[k], 0.f, 3.f)) { Np.Add(Dn); ++ND; } } }
+				// 分身は、ジャマー（人でない）の敵のチームの機体から出す = 2 回目の並びの後のパルスが当たる側（B-1 (e) の確かめ）
+				AXGearCCPawn* Jm = nullptr;
+				for (AXGearCCPawn* P : Np) { if (!P->bIsDecoy && P->RoleIdx == 4) { Jm = P; break; } }
+				for (int32 k = 0; ND < 3 && k < NReal; ++k) { if (!Np[k]->bIsDecoy && (!Jm || Np[k]->Team != Jm->Team)) { if (AXGearCCPawn* Dn = SpawnDecoy(Np[k], 0.f, 3.f)) { Np.Add(Dn); ++ND; } } }
+				if (Jm && TestPulseT < 0.f && Cyc >= 2) { TestPulseT = GS->Elapsed(); TestPulseJ = Jm; }   // 2 回目の並びの直後に E
 				const FVector2D S0 = FVector2D(Bd->Loops[0].Pts[0]), S1 = FVector2D(Bd->Loops[0].Pts[1]);
 				const FVector2D Dir = (S1 - S0).GetSafeNormal();
 				for (int32 k = 0; k < Np.Num(); ++k) { Np[k]->PlaceAt(S0 + Dir * (1.5f * float(k)), 0.f); }
@@ -1053,6 +1058,25 @@ void UXGearCCRules::TickSkills(float Dt)
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 19: %d 機を 1.5 m 刻みで 1 列に並べた（分身 %d）"), MatchT(), Np.Num(), ND);
 			}
 			for (AXGearCCPawn* P : Np) { P->SetDrive(0.f, 0.f, true); }   // 止めておく（分身も）
+			if (AXGearCCPawn* Jp = TestPulseJ.Get())
+			{
+				const float Pt = GS->Elapsed() - TestPulseT;
+				if (Jp->Move) { Jp->Move->bSkillE = (Pt >= 0.05f && Pt < 0.15f); }
+				if (Pt >= 0.6f && Pt < 0.6f + 1.f / 30.f && !TestPulseLogged)
+				{
+					TestPulseLogged = true;
+					int32 NR = 0, NRs = 0, ND2 = 0, NDs = 0;
+					for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+					{
+						AXGearCCPawn* E = *It;
+						if (E == Jp || E->bDead || E->IsActorBeingDestroyed() || E->Team == Jp->Team) { continue; }
+						if (FVector::Dist2D(E->GetActorLocation(), Jp->GetActorLocation()) > Skill::PulseRM * 100.f) { continue; }
+						if (E->bIsDecoy) { ++ND2; if (E->StatusBits & 4) { ++NDs; } }
+						else { ++NR; if (E->StatusBits & 4) { ++NRs; } }
+					}
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 19: パルスの後 = 封印の旗が立った 本物 %d / %d 機・分身 %d / %d 体（%s の敵で 16 m の内）"), MatchT(), NRs, NR, NDs, ND2, *Jp->GetName());
+				}
+			}
 			if (TestPushLeft > 0)
 			{
 				--TestPushLeft;
