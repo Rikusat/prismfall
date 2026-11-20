@@ -36,7 +36,7 @@ bool AXGearCCTeamState::IsNetRelevantFor(const AActor* RealViewer, const AActor*
 	if (GXGearCCTeamStateAll != 0) { return true; }
 	const APlayerController* PC = Cast<APlayerController>(RealViewer);
 	const AXGearCCPawn* VP = PC ? Cast<AXGearCCPawn>(PC->GetPawn()) : Cast<AXGearCCPawn>(ViewTarget);
-	return VP && Team >= 0 && VP->Team == int32(Team);
+	return VP && VP->ConfigSerial > 0 && Team >= 0 && VP->Team == int32(Team);   // 🔴 監査 段 4 波 4 C-13: 設定が済んだ機体だけ（Team の既定 0 の窓 = 器に味方の HP が乗ったので閉じる）
 }
 
 AXGearCCTeamState* AXGearCCTeamState::Get(const UWorld* W, int32 InTeam)
@@ -52,13 +52,14 @@ bool AXGearCCTeamState::IsMarked(const AXGearCCPawn* P, float Now) const
 	return false;
 }
 
-void AXGearCCTeamState::ServerMark(AXGearCCPawn* Target, float EndTime)
+void AXGearCCTeamState::ServerMark(AXGearCCPawn* Target, float EndTime, bool bWithHP)
 {
 	if (!HasAuthority() || !Target) { return; }
-	for (FXGearCCMark& M : Marks) { if (M.Target == Target) { M.EndTime = FMath::Max(M.EndTime, EndTime); return; } }
+	for (FXGearCCMark& M : Marks) { if (M.Target == Target) { M.EndTime = FMath::Max(M.EndTime, EndTime); if (bWithHP) { M.HpEndTime = FMath::Max(M.HpEndTime, EndTime); } return; } }
 	FXGearCCMark M;
 	M.Target = Target;
 	M.EndTime = EndTime;
+	M.HpEndTime = bWithHP ? EndTime : 0.f;
 	Marks.Add(M);
 }
 
@@ -76,7 +77,7 @@ void AXGearCCTeamState::ServerLand(AXGearCCPawn* Who, const FVector& Pos, float 
 void AXGearCCTeamState::ServerPrune(float Now)
 {
 	if (!HasAuthority()) { return; }
-	for (int32 i = Marks.Num() - 1; i >= 0; --i) { if (!Marks[i].Target || Marks[i].Target->bDead || Now >= Marks[i].EndTime) { Marks.RemoveAt(i); } }
+	for (int32 i = Marks.Num() - 1; i >= 0; --i) { if (!Marks[i].Target || Marks[i].Target->bDead || Marks[i].Target->IsActorBeingDestroyed() || Now >= Marks[i].EndTime) { Marks.RemoveAt(i); } }
 	for (int32 i = Lands.Num() - 1; i >= 0; --i) { if (!Lands[i].Who || Lands[i].Who->bDead || Now >= Lands[i].EndTime) { Lands.RemoveAt(i); } }
 }
 
@@ -92,7 +93,7 @@ int32 AXGearCCTeamState::MarkHP(const AXGearCCPawn* P, float Now) const
 	return -1;
 }
 
-void AXGearCCTeamState::ServerSetHP(const TArray<FXGearCCTeamHP>& In, bool bMarkHP)
+void AXGearCCTeamState::ServerSetHP(const TArray<FXGearCCTeamHP>& In, int32 MarkHpMode, float Now)
 {
 	if (!HasAuthority()) { return; }
 	// 並びが同じなら、変わった要素だけ書く（複製は前に送った値と比べて変わった所だけを送る = 毎刻み呼んでも、変わらない回は何も送らない）
@@ -103,7 +104,9 @@ void AXGearCCTeamState::ServerSetHP(const TArray<FXGearCCTeamHP>& In, bool bMark
 	}
 	for (FXGearCCMark& M : Marks)
 	{
-		const int32 H = (bMarkHP && M.Target && !M.Target->bDead) ? FMath::Clamp(FMath::CeilToInt(FMath::Max(M.Target->HP, 0.f)), 0, 32767) : -1;
+		// 🔴 R-1 の推し: HP を載せるのはスキャンの印の間だけ（docs/89 §7.3「スキャン中の敵」・docs/86 §6）。ドローンの張り付き・分身の割れの印は印だけ
+		const bool bWant = (MarkHpMode == 2) || (MarkHpMode == 1 && Now < M.HpEndTime);
+		const int32 H = (bWant && M.Target && !M.Target->bDead) ? FMath::Clamp(FMath::CeilToInt(FMath::Max(M.Target->HP, 0.f)), 0, 32767) : -1;
 		if (M.TargetHP != H) { M.TargetHP = H; }
 	}
 }

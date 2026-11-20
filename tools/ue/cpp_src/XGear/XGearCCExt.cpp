@@ -511,6 +511,7 @@ void XGearCCExt::Reset()
 {
 	GBridges.Reset();
 	GBrParamLogged = false;
+	GBrWCm = 1000.f; GBrHeadWCm = 1800.f; GBrHeadLenCm = 900.f; GBrThickCm = 160.f;   // 🔴 監査 C-7: 次の盤面に行が無ければ既定へ（前の盤面の値を持ち越さない）
 	GRelics.Reset();
 	GPhs.Reset();
 	GHatches.Reset();

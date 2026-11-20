@@ -27,10 +27,10 @@ static int32 GXGearCCDecoyTell = 0;
 static FAutoConsoleVariableRef CVarXGearCCDecoyTell(TEXT("xgear.CCDecoyTell"), GXGearCCDecoyTell,
 	TEXT("CC 網の試し（完成フェーズ 段 4 波 4・陰性対照）: 1 = 影分身の HP の上限を 1 にする（本体と違う欄）。既定 0"));
 
-// 🔴 docs/78 §5i-3 と docs/86 §6 の食い違いの推し（既定 1）: 1 = スキャン中の敵の HP を、見ている側のチームの器の印に載せる（棒が出る）/ 0 = 載せない（敵の HP は当てたときだけ）
+// 🔴 docs/78 §5i-3 と docs/86 §6 の食い違いの推し（既定 1）: 印の付いた敵の HP の棒 = 0 届けない / 1 スキャンの印だけ（docs/89 §7.3・docs/86 §6）/ 2 印の全部（ドローン・分身の割れも = 監査 波 4 R-1 の前の形）
 static int32 GXGearCCMarkHP = 1;
 static FAutoConsoleVariableRef CVarXGearCCMarkHP(TEXT("xgear.CCMarkHP"), GXGearCCMarkHP,
-	TEXT("CC スキャン中の敵の HP の棒（docs/86 §6・docs/89 §7.3）: 1 = 見ている側のチームに届ける（既定）/ 0 = 届けない（docs/78 §5i-3 の文言どおり = 当てたときだけ）"));
+	TEXT("CC 印の付いた敵の HP の棒（docs/86 §6・docs/89 §7.3）: 0 = 届けない（docs/78 §5i-3 の文言どおり = 当てたときだけ）/ 1 = スキャンの印だけ（既定）/ 2 = 印の全部（ドローンの張り付き・分身の割れも）"));
 
 namespace
 {
@@ -417,11 +417,11 @@ void UXGearCCRules::TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 	}
 }
 
-void UXGearCCRules::MarkFor(int32 TeamOfViewer, AXGearCCPawn* Target, float Sec)
+void UXGearCCRules::MarkFor(int32 TeamOfViewer, AXGearCCPawn* Target, float Sec, bool bWithHP)
 {
 	AXGearCCTeamState* Ts = TeamSt[FMath::Clamp(TeamOfViewer, 0, 1)].Get();
 	if (!Ts || !Target) { return; }
-	Ts->ServerMark(Target, Now() + Sec * ((Target->RoleIdx == 4) ? Skill::ThinShadowK : 1.f));   // 薄い影: ジャマーに付く印は半分
+	Ts->ServerMark(Target, Now() + Sec * ((Target->RoleIdx == 4) ? Skill::ThinShadowK : 1.f), bWithHP);   // 薄い影: ジャマーに付く印は半分
 	++MarksMade;
 }
 
@@ -442,6 +442,13 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->Configure(Of->Team, Of->RoleIdx, Of->GearKey);
 	D->MaxHP = (GXGearCCDecoyTell != 0) ? 1.f : Of->MaxHP;   // 🔴 陰性対照の欄 = HP の上限（全員に届く）。HP は docs/78 §5i-3 から敵に届かない
 	D->HP = Of->HP;
+	// 🔴 監査 段 4 波 4 B-1: 敵に届く欄は本物の写しにする（[CC-DECOY-REP] が名指しした欄 = 設定の版・置き直しの番号）+ 状態の旗の元（封印・破甲・ミラージュの速さ）
+	D->ConfigSerial = Of->ConfigSerial;
+	if (D->Move && Of->Move) { D->Move->PlaceSerial = Of->Move->PlaceSerial; }
+	D->Sk.SilenceT = Of->Sk.SilenceT;
+	D->Sk.ArmorBreakUntil = Of->Sk.ArmorBreakUntil;
+	D->Sk.MirageUntil = Of->Sk.MirageUntil;
+	D->StatusBits = Of->StatusBits;
 	D->SetDrive(1.f, Steer, false);
 	if (D->Move) { D->Move->Velocity = Of->Move->Velocity; }
 	DecoyList.Add(D);
@@ -577,10 +584,11 @@ void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
 			for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 			{
 				AXGearCCPawn* E = *It;
-				if (E == P || E->bDead || E->bIsDecoy || !CanHarm(P, E)) { continue; }
+				if (E == P || E->bDead || !CanHarm(P, E)) { continue; }
 				const FVector To = E->GetActorLocation() - Here;
 				if (FMath::Abs(To.Z) > 600.f || To.Size2D() > Skill::PulseRM * 100.f) { continue; }
 				E->Sk.SilenceT = Skill::PulseSec;
+				if (E->bIsDecoy) { continue; }   // 🔴 監査 B-1 (e): 分身にも封印の旗（効くのは旗だけ = スキルは無い）。ドローンと数には入れない
 				for (const TWeakObjectPtr<AXGearCCDrone>& Dw : Drones) { if (Dw.IsValid() && Dw->Owner0.Get() == E) { Dw->Destroy(); } }   // 出しているドローンが消える
 				++N; ++Silenced;
 			}
@@ -606,8 +614,8 @@ void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
 		for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (!It->bDead && !It->bIsDecoy && It->Team == P->Team && FVector::Dist(It->GetActorLocation(), P->GetActorLocation()) <= Skill::MirageRM * 100.f) { Allies.Add(*It); } }
 		for (AXGearCCPawn* Al : Allies)
 		{
+			Al->Sk.MirageUntil = Now() + Skill::MirageSec;   // 🔴 監査 B-1 (f): 速さを先に書く = 分身の写しに入る（分身も × 1.25）
 			SpawnDecoy(Al, Skill::CloneSteer, 3.f);
-			Al->Sk.MirageUntil = Now() + Skill::MirageSec;
 			++N;
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ミラージュ %s（味方 %d 機に分身 1 体ずつ + %.0f 秒 速さ × %.2f）"), T, *P->GetName(), N, Skill::MirageSec, Skill::MirageSpeedK);
@@ -645,12 +653,34 @@ void UXGearCCRules::SendFoeHP(AXGearCCPawn* From, AXGearCCPawn* Target, bool bFo
 {
 	if (!From || !Target || From->Team == Target->Team || Target->bIsDecoy) { return; }
 	FXGearCCSkillState& K = From->Sk;
-	if (!bForce && K.FoeHpTo.Get() == Target && Now() - K.FoeHpAt < Skill::FoeHpGapSec) { K.bFoeHpPend = true; return; }   // 同じ相手へは 0.1 秒に 1 回（送り残しは TickTeamHP が送る）
-	From->ClientFoeHP(Target, FMath::Clamp(FMath::CeilToInt(FMath::Max(Target->HP, 0.f)), 0, 32767));
-	K.FoeHpTo = Target;
-	K.FoeHpAt = Now();
-	K.bFoeHpPend = false;
-	++FoeHpSent;
+	auto SendNow = [this, From](FXGearCCSkillState::FFoeHpSlot& Sl)
+	{
+		Sl.bPend = false;
+		AXGearCCPawn* T = Sl.T.Get();
+		if (!T) { return; }
+		From->ClientFoeHP(T, FMath::Clamp(FMath::CeilToInt(FMath::Max(T->HP, 0.f)), 0, 32767));
+		Sl.At = Now();
+		++FoeHpSent;
+	};
+	// 🔴 監査 段 4 波 4 B-3: 相手ごとの枠（4 つ）。無ければ空きの枠、無ければ送った時刻がいちばん古い枠を譲る（譲る枠に送り残しが在れば先に送る = 落とさない）
+	int32 Si = -1;
+	for (int32 i = 0; i < 4 && Si < 0; ++i) { if (K.FoeHp[i].T.Get() == Target) { Si = i; } }
+	if (Si < 0)
+	{
+		for (int32 i = 0; i < 4 && Si < 0; ++i) { if (!K.FoeHp[i].T.IsValid()) { Si = i; } }
+		if (Si < 0)
+		{
+			Si = 0;
+			for (int32 i = 1; i < 4; ++i) { if (K.FoeHp[i].At < K.FoeHp[Si].At) { Si = i; } }
+			if (K.FoeHp[Si].bPend) { SendNow(K.FoeHp[Si]); }
+		}
+		K.FoeHp[Si].T = Target;
+		K.FoeHp[Si].At = -1000.f;
+		K.FoeHp[Si].bPend = false;
+	}
+	FXGearCCSkillState::FFoeHpSlot& Sl = K.FoeHp[Si];
+	if (!bForce && Now() - Sl.At < Skill::FoeHpGapSec) { Sl.bPend = true; return; }   // 同じ相手へは 0.1 秒に 1 回（送り残しは TickTeamHP が送る）
+	SendNow(Sl);
 }
 
 void UXGearCCRules::TickTeamHP()
@@ -672,13 +702,15 @@ void UXGearCCRules::TickTeamHP()
 			L.Add(E);
 		}
 		L.Sort([](const FXGearCCTeamHP& A, const FXGearCCTeamHP& B) { return A.Who->GetUniqueID() < B.Who->GetUniqueID(); });   // 並びを毎回同じにする
-		Ts->ServerSetHP(L, GXGearCCMarkHP != 0);
+		Ts->ServerSetHP(L, GXGearCCMarkHP, Now());
 	}
 	// 当てた敵の HP の送り残し（同じ相手へ続けて当てている間 = 0.1 秒ごとに最後の値）
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
-		FXGearCCSkillState& K = It->Sk;
-		if (K.bFoeHpPend && Now() - K.FoeHpAt >= Skill::FoeHpGapSec) { SendFoeHP(*It, K.FoeHpTo.Get(), true); K.bFoeHpPend = false; }
+		for (FXGearCCSkillState::FFoeHpSlot& Sl : It->Sk.FoeHp)
+		{
+			if (Sl.bPend && Now() - Sl.At >= Skill::FoeHpGapSec) { Sl.bPend = false; if (AXGearCCPawn* T = Sl.T.Get()) { SendFoeHP(*It, T, true); } }
+		}
 	}
 }
 
@@ -715,7 +747,7 @@ void UXGearCCRules::TickOperator(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 			{
 				if (It->bDead || It->bIsDecoy || It->Team == P->Team) { continue; }   // 🔴 影分身は映らない = 見破れる
 				if (FVector::Dist(It->GetActorLocation(), P->GetActorLocation()) > Skill::ScanRM * 100.f) { continue; }
-				MarkFor(P->Team, *It, Skill::ScanSec);
+				MarkFor(P->Team, *It, Skill::ScanSec, true);   // スキャン = HP を載せてよい印
 				++N; ++MarksMade;
 			}
 			K.ScanReadyAt = Now() + Skill::ScanCdSec;
@@ -814,7 +846,7 @@ void UXGearCCRules::TickDrones(float Dt)
 		{
 			D->AttachT += Dt;
 			D->SetActorLocation(Tg->GetActorLocation() + FVector(0.f, 0.f, 200.f));
-			if (AXGearCCTeamState* Ts = TeamSt[FMath::Clamp(int32(D->Team), 0, 1)].Get()) { Ts->ServerMark(Tg, Now() + 0.5f); }
+			if (!Tg->bIsDecoy) { if (AXGearCCTeamState* Ts = TeamSt[FMath::Clamp(int32(D->Team), 0, 1)].Get()) { Ts->ServerMark(Tg, Now() + 0.5f, false); } }   // 🔴 監査 C-11: 分身には印を付けない（割るだけ）
 			ApplyDamage(Tg, Skill::DroneDps * Dt, D->Owner0.Get(), TEXT("ドローン"));
 			if (D->AttachT >= Skill::DroneAttachSec) { End = TEXT("張り付きの終わり"); }
 		}
@@ -980,8 +1012,9 @@ void UXGearCCRules::TickSkills(float Dt)
 					}
 					if (Cyc % 3 == 1)
 					{
-						MarkFor(H->Team, E1, 4.f);
-						UE_LOG(LogTemp, Warning, TEXT("[CC-HPS] t=%.2f 印: %s を人のチームに 4 秒（HP %d）"), El, *Tag(E1), HPq(E1));
+						MarkFor(H->Team, E1, 4.f, true);   // スキャンの印 = HP を載せてよい
+						MarkFor(H->Team, E0, 4.f, false);  // 🔴 HP の無い印（ドローンの張り付き・分身の割れと同じ）= 印の HP は届かない
+						UE_LOG(LogTemp, Warning, TEXT("[CC-HPS] t=%.2f 印: %s を人のチームに 4 秒（HP %d）・HP の無い印 %s"), El, *Tag(E1), HPq(E1), *Tag(E0));
 					}
 				}
 				const int32 Sl = FMath::FloorToInt(El * 4.f);
@@ -1111,7 +1144,7 @@ void UXGearCCRules::TickSkills(float Dt)
 			{
 				AXGearCCTeamState* Ts = TeamSt[t].Get();
 				if (!Ts) { continue; }
-				for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (!It->bDead && It->Team != t) { Ts->ServerMark(*It, Now() + 3.f); } }
+				for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (!It->bDead && It->Team != t) { Ts->ServerMark(*It, Now() + 3.f, false); } }
 				Nm[t] = Ts->Marks.Num();
 			}
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 9: 両チームの器に印を付けた（A の器の印 %d・B の器の印 %d）"), MatchT(), Nm[0], Nm[1]);

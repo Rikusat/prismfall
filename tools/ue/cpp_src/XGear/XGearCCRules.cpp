@@ -201,7 +201,7 @@ void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* 
 {
 	Target->HP = 0.f;
 	Target->SetDead(true);
-	if (Target->Move) { Target->Move->bFrozen = true; Target->Move->StopNow(); Target->Move->bFlying = false; Target->Move->bAutoLand = false; Target->Move->bFlyDesc = false; Target->Move->FlyGraceT = 0.f; }
+	if (Target->Move) { Target->Move->bFrozen = true; Target->Move->StopNow(); Target->Move->bFlying = false; Target->Move->bAutoLand = false; Target->Move->bFlyDesc = false; Target->Move->FlyGraceT = 0.f; Target->Move->ExtT = 0.f; Target->Move->DashT = 0.f; }   // 🔴 監査 C-1: 撃破で押しと突進も消す
 	// 🔴 段 4 波 4: 追い風（アサルト）= 撃破かアシストで突進の再使用が半分
 	{
 		TArray<AXGearCCPawn*> Cred;

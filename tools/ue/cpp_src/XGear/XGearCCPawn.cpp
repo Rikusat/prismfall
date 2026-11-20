@@ -393,7 +393,8 @@ void AXGearCCPawn::ApplyTeamLook()
 	// 🔴 完成フェーズ 段 1 ④-1: 色は手元の自機のチームに対する相対色（XGearCCCfg::LocalTeam = 最初のローカルのコントローラーの機体の Team・居なければ 0）
 	const FLinearColor Col = bHasColorOverride ? ColorOverride : XGearCCCfg::TeamColor(Team, XGearCCCfg::LocalTeam(GetWorld()));
 	LATeamCol = Col;
-	const bool bMe = IsPlayerControlled();
+	const bool bMe = IsLocallyControlled();   // 🔴 監査 段 4 波 4 B-1 (d): 「自機」= この機械で操っている機体（前 = IsPlayerControlled = 人の機体なら他人の機体でも自機の灯だった）
+	bLookLocalSeen = bMe;
 	UnderGlow->SetLightColor(Col, true);
 	UnderGlow->SetIntensity(UnderGlowLm * XGearCCCfg::GlowMul());
 	const FLinearColor Hl = FMath::Lerp(Neutral, Col, HeadlightTeamMix);
@@ -1279,6 +1280,11 @@ void AXGearCCPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AXGearCCPawn, MaxHP);
 	DOREPLIFETIME(AXGearCCPawn, bDead);
 	DOREPLIFETIME_CONDITION(AXGearCCPawn, NetOwn, COND_OwnerOnly);   // 🔴 持ち主だけ（N-10）
+	// 🔴 監査 段 4 波 4 B-1 (c): エンジンが全員に配る PlayerState・Controller・Owner は人の機体だけ非 null = 影分身（null）と見分けられた → 持ち主だけへ
+	//    （他機の手元では、ほかの人の機体も bot と同じに見える。名札を作るときは CC の欄で配り、分身にも写す）
+	ResetReplicatedLifetimeProperty(StaticClass(), APawn::StaticClass(), FName(TEXT("PlayerState")), COND_OwnerOnly, OutLifetimeProps);
+	ResetReplicatedLifetimeProperty(StaticClass(), APawn::StaticClass(), FName(TEXT("Controller")), COND_OwnerOnly, OutLifetimeProps);
+	ResetReplicatedLifetimeProperty(StaticClass(), AActor::StaticClass(), FName(TEXT("Owner")), COND_OwnerOnly, OutLifetimeProps);
 }
 
 namespace
@@ -2009,15 +2015,28 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		if (Move->bPushOn)
 		{
 			const FVector Here = Hull->GetComponentLocation();
-			for (TActorIterator<AXGearCCPawn> It(GetWorld()); It && Move->NOthers < 8; ++It)
+			// 🔴 監査 段 4 波 4 B-2: 相手 = 届く距離（半径の和 + 4 m）の内を近い順に 8 機（前 = アクタの並びの先頭から 8 機 = 分身で 9 機を越えると接している機体が落ち、並びは両側で違った）
+			struct FPushCand { float D2; FVector2D P; float R; AXGearCCPawn* Who; };
+			TArray<FPushCand, TInlineAllocator<24>> Cand;
+			for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
 			{
 				if (*It == this || It->bDead || !It->Hull) { continue; }
 				const FVector Op = It->Hull->GetComponentLocation();
 				if (FMath::Abs(Op.Z - Here.Z) > 300.f) { continue; }
 				const FVector Eo = It->Hull->GetScaledBoxExtent();
-				Move->OtherCm[Move->NOthers] = FVector2D(Op.X, Op.Y);
-				Move->OtherRCm[Move->NOthers] = 0.5f * float(Eo.X + Eo.Y);
-				PushListDbg.Add(*It);
+				const float Ro = 0.5f * float(Eo.X + Eo.Y);
+				const float D2 = float(FVector2D::DistSquared(FVector2D(Op.X, Op.Y), FVector2D(Here.X, Here.Y)));
+				const float Reach = Move->PushRCm + Ro + XGearCC::Skill::PushListReachCm;
+				if (D2 > Reach * Reach) { continue; }
+				Cand.Add(FPushCand{ D2, FVector2D(Op.X, Op.Y), Ro, *It });
+			}
+			Cand.Sort([](const FPushCand& A, const FPushCand& B) { return A.D2 < B.D2; });
+			for (const FPushCand& Cn : Cand)
+			{
+				if (Move->NOthers >= 8) { break; }
+				Move->OtherCm[Move->NOthers] = Cn.P;
+				Move->OtherRCm[Move->NOthers] = Cn.R;
+				PushListDbg.Add(Cn.Who);
 				++Move->NOthers;
 			}
 		}
@@ -2085,6 +2104,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	for (auto It = HitSeen.CreateIterator(); It; ++It) { It.Value().X -= DeltaSeconds; if (It.Value().X <= 0.f || !It.Key().IsValid()) { It.RemoveCurrent(); } }
 	// 🔴 段 4: 見えの器（弾・帯・区画）は、手元の自機が居れば必ず在る（前は最初の 1 発で作った = 撃つ前は帯も区画も描かれなかった）
 	if (IsLocallyControlled() && IsPlayerControlled()) { AXGearCCCombatView::Get(GetWorld()); }
+	if (bLookApplied && IsLocallyControlled() != bLookLocalSeen) { ApplyTeamLook(); }   // 持ち主が届いた・外れた = 灯を塗り直す
 	HitFlashT = FMath::Max(0.f, HitFlashT - DeltaSeconds);
 	HitNumT = FMath::Max(0.f, HitNumT - DeltaSeconds);
 	KillFlashT = FMath::Max(0.f, KillFlashT - DeltaSeconds);

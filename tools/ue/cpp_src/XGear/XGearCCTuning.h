@@ -70,6 +70,7 @@ namespace XGearCC
 		constexpr float SelfRepairWaitSec = 5.f, SelfRepairHps = 25.f;
 		// 倒れる橋（docs/89 §13.4-17）
 		constexpr float FoeHpGapSec = 0.1f;   // 🔴 docs/78 §5i-3: 当てた敵の HP を同じ相手へ送る間隔の下限（ドローンは毎刻み当たる = 1 秒に 120 回にしない）
+		constexpr float PushListReachCm = 400.f;   // 🔴 監査 段 4 波 4 B-2: 押し合いの相手に入れる距離 = 半径の和 + 4 m（1 フレームの間に動く分 + 追い付きの刻みの分の余白）
 		constexpr float BridgePushPastM = 3.f;   // 葉の下面がその機体より 3 m 以上 下 = もう通り過ぎた（押さない）
 		constexpr float BridgePushEndM = 4.f, BridgePushLeafM = 10.f, BridgePushMps = 14.f, BridgePushSec = 0.5f;   // 倒れ切った葉までの余白が 4 m 以下の所で、今の余白が 10 m 以下 → 横へ 3.5 m ずつ
 		// アサルト

@@ -15,6 +15,7 @@ struct FXGearCCMark
 	GENERATED_BODY()
 	UPROPERTY() TObjectPtr<AXGearCCPawn> Target;
 	UPROPERTY() float EndTime = 0.f;   // 終わるサーバーの時刻
+	UPROPERTY(NotReplicated) float HpEndTime = 0.f;   // 🔴 HP を載せてよい印（スキャン）の終わり（サーバーだけ = R-1 の推し）
 	UPROPERTY() int32 TargetHP = -1;   // 🔴 印の付いた敵の HP（スキャン中の棒 = docs/86 §6）。−1 = 届けない（xgear.CCMarkHP 0）
 };
 
@@ -55,8 +56,8 @@ public:
 	int32 FindHP(const AXGearCCPawn* P) const;               // 味方の HP（器に無ければ −1）
 	int32 MarkHP(const AXGearCCPawn* P, float Now) const;    // 印の付いた敵の HP（印が無い・届けない設定なら −1）
 	// ---- サーバーの側 ----
-	void ServerMark(AXGearCCPawn* Target, float EndTime);   // 印を付ける（在れば延ばす）
+	void ServerMark(AXGearCCPawn* Target, float EndTime, bool bWithHP);   // 印を付ける（在れば延ばす）。bWithHP = スキャンの印（HP を載せてよい）
 	void ServerLand(AXGearCCPawn* Who, const FVector& Pos, float EndTime);   // 着地の予定（在れば書き換える）
 	void ServerPrune(float Now);                             // 終わった印・倒れた機体の印を消す
-	void ServerSetHP(const TArray<FXGearCCTeamHP>& In, bool bMarkHP);   // 味方の HP と、印の付いた敵の HP を書く（毎刻み・変わった所だけが送られる）
+	void ServerSetHP(const TArray<FXGearCCTeamHP>& In, int32 MarkHpMode, float Now);   // 味方の HP と印の付いた敵の HP を書く（0 = 印に HP なし / 1 = スキャンの印だけ / 2 = 印の全部）
 };

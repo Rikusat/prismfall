@@ -241,7 +241,7 @@
    "name": "AXGearCCPawn::ConfigSerial",
    "to": "全員",
    "rate": "変わったとき（エンジンの上限 120 /s）",
-   "note": "設定の版（クライアントは 1 以上を待ってから予測を始める）"
+   "note": "設定の版（クライアントは 1 以上を待ってから予測を始める）。🔴 bot は Configure を通らない = 0・人は 1 以上 → 影分身は本物の写し（監査 段 4 波 4 B-1 (a)）"
   },
   {
    "name": "AXGearCCPawn::NetPose",
@@ -253,7 +253,7 @@
    "name": "AXGearCCPawn::NetOwn",
    "to": "持ち主だけ（COND_OwnerOnly）",
    "rate": "30 /s（サーバーが 1/30 秒ごとに写す = TickNet・エンジンの上限は 120）",
-   "note": "照合の欄 = 使った入力の番号・くり返し・舵の利き・頭打ち・ブーストの残量と待ち・落下の欄。🔴 敵に配らない（N-10）"
+   "note": "照合の欄 = 使った入力の番号・くり返し・舵の利き・頭打ち・ブーストの残量と待ち・落下の欄・飛行（基準の床・EN・猶予・着地の点）・外からの押し（ExtVX・ExtVY・ExtT・ExtT0）・突進（DashT・DashCdT・DashDirX・DashDirY）・Flags2（1 ブースト不可 / 2 飛行 / 4 自動着地 / 8 降下 / 16 封印）。🔴 敵に配らない（N-10）"
   },
   {
    "name": "AXGearCCPawn::HP",
@@ -283,7 +283,7 @@
    "name": "AXGearCCPawn::StatusBits",
    "to": "全員",
    "rate": "変わったとき（エンジンの上限 120 /s）",
-   "note": "状態の旗（見え）: 麻痺・減速・封印"
+   "note": "状態の旗（見え）: 1 麻痺・2 減速・4 封印・8 破甲。🔴 影分身にも本物と同じに立てる（封印・破甲・ミラージュは出た時に写す・パルスは分身にも旗 = 監査 段 4 波 4 B-1 (e)）"
   },
   {
    "name": "AXGearCCPawn::BeamAlly",
@@ -342,19 +342,19 @@
   {
    "name": "AXGearCCTeamState::Team",
    "to": "味方だけ（アクタの IsNetRelevantFor = 見る側の機体のチームが同じとき）",
-   "rate": "変わったとき・上限 10〜30 /s",
+   "rate": "変わったとき・上限 10 /s",
    "note": "器のチーム"
   },
   {
    "name": "AXGearCCTeamState::Marks",
    "to": "味方だけ（アクタの IsNetRelevantFor）",
-   "rate": "変わったとき・上限 10〜30 /s",
+   "rate": "変わったとき・上限 10 /s",
    "note": "見えている敵の印（スキャン・追尾ドローン）。🔴 敵のクライアントにはアクタごと届かない（N-10） ｜ 🔴 印の付いた敵の HP（FXGearCCMark::TargetHP・スキャン中の棒 = docs/86 §6。xgear.CCMarkHP 0 で −1 = 届けない）"
   },
   {
    "name": "AXGearCCTeamState::Lands",
    "to": "味方だけ（アクタの IsNetRelevantFor）",
-   "rate": "変わったとき・上限 10〜30 /s",
+   "rate": "変わったとき・上限 10 /s",
    "note": "着地の予定（オペレーターの飛行・N-16）"
   },
   {
@@ -632,6 +632,39 @@
    "allow_files": [
     "XGearCCTeamState\\.cpp"
    ]
+  },
+  {
+   "name": "突進の残りと向き・押しの長さ（運動の状態）",
+   "pattern": "Move->(DashT|DashDirX|DashDirY|ExtT0)\\s*(=[^=]|\\*=|\\+=|-=)",
+   "allow_files": [
+    "XGearCCRules\\.cpp",
+    "XGearCCSkills\\.cpp",
+    "XGearCCMovement\\.cpp"
+   ]
+  },
+  {
+   "name": "突進できる役（機体が毎フレーム入れる設定 = 両側で同じ）",
+   "pattern": "(->|\\.)bDashRole\\s*=[^=]",
+   "allow_files": [
+    "XGearCCPawn\\.cpp"
+   ]
+  },
+  {
+   "name": "印の付いた敵の HP（FXGearCCMark::TargetHP）",
+   "pattern": "(->|\\.)TargetHP\\s*=[^=]",
+   "allow_files": [
+    "XGearCCTeamState\\.cpp"
+   ]
+  },
+  {
+   "name": "設定の版・置き直しの番号（影分身は本物の写し = 監査 段 4 波 4 B-1）",
+   "pattern": "(->|\\.)(ConfigSerial|PlaceSerial)\\s*=[^=]",
+   "allow_files": [
+    "XGearCCPawn\\.cpp",
+    "XGearCCMovement\\.cpp",
+    "XGearCCSkills\\.cpp",
+    "XGearCCGameMode\\.(cpp|h)"
+   ]
   }
  ],
  "inherited": [
@@ -646,6 +679,24 @@
    "to": "全員",
    "rate": "動いている間・上限 30 /s（ctor = SetReplicatingMovement(true)・SetNetUpdateFrequency(30)）",
    "note": "追尾ドローンの位置（サーバーが SetActorLocation で動かす）。最長 8 + 4 秒・同時に出るのはオペレーターの数まで"
+  },
+  {
+   "name": "APawn::PlayerState（エンジンの複製）",
+   "to": "持ち主だけ（ResetReplicatedLifetimeProperty で COND_OwnerOnly）",
+   "rate": "変わったとき",
+   "note": "🔴 監査 段 4 波 4 B-1 (c): エンジンの既定は全員（UE_5.7 Pawn.cpp:1281）= 人の機体だけ非 null で、bot と影分身（null）と見分けられた → 持ち主だけ。他機の手元では、ほかの人の機体も IsPlayerControlled() が偽 = 名札を作るときは CC の欄で配り、分身にも写す"
+  },
+  {
+   "name": "APawn::Controller・AActor::Owner（エンジンの複製）",
+   "to": "持ち主だけ（ResetReplicatedLifetimeProperty で COND_OwnerOnly）",
+   "rate": "変わったとき",
+   "note": "🔴 監査 段 4 波 4 B-1 (c): エンジンの既定は全員（Pawn.cpp:1282・ActorReplication.cpp:542）= 人の機体だけ PlayerController を指していた（敵の手元では解けない参照でも、番号の有無で見分けられる形）→ 持ち主だけ"
+  },
+  {
+   "name": "AXGearCCPawn（影分身 = 同じクラスの機体を規則が出す）",
+   "to": "全員（bAlwaysRelevant）",
+   "rate": "機体の姿 30 /s・設定の欄は出たとき",
+   "note": "ジャマーの Q で 2 体・F で 30 m の内の味方の数まで・6 秒。1 チーム同時に最大 6 体 = 機体の複製が最大 +12（下りは未測定 = 監査 段 4 波 4 J-4）。🔴 敵に届く欄は本物の写し（B-1）= 出て 0.3 秒後にサーバーが全部の欄を比べる [CC-DECOY-REP]（名札の欄の違い 0 がゲートの行）"
   }
  ],
  "team_only_actors": [

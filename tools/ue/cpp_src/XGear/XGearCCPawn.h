@@ -31,9 +31,9 @@ struct FXGearCCSkillState
 	float CloneReadyAt = 0.f, PulseReadyAt = 0.f, MirageUntil = 0.f;   // ジャマー: 再使用 / 受ける側: ミラージュの速さの終わり
 	float ScanReadyAt = 0.f, DroneReadyAt = 0.f, RayFreeUntil = 0.f;   // オペレーター: 再使用が明ける時刻・終盤の 2 発目が撃てる終わりの時刻
 	bool bStunArmed = false;                  // スタンビーム: 押してから、離す・EN が切れる・使えなくなるまで
-	TWeakObjectPtr<class AXGearCCPawn> FoeHpTo;   // 🔴 当てた敵の HP を最後に送った相手・時刻・送り残し（同じ相手へは 0.1 秒に 1 回 = ドローンは毎刻み当たる）
-	float FoeHpAt = -1000.f;
-	bool bFoeHpPend = false;
+	// 🔴 当てた敵の HP を送った相手ごとの時刻と送り残し（同じ相手へは 0.1 秒に 1 回 = ドローンは毎刻み当たる）。監査 段 4 波 4 B-3: 前は相手 1 つ = 別の敵に当てると送り残しが落ちた
+	struct FFoeHpSlot { TWeakObjectPtr<class AXGearCCPawn> T; float At = -1000.f; bool bPend = false; };
+	FFoeHpSlot FoeHp[4];
 	// 受ける側
 	float StunImmuneT = 0.f, SilenceT = 0.f;
 	float LastHurtTime = -1000.f;             // 最後に被弾したサーバーの時刻
@@ -85,6 +85,7 @@ public:
 	TWeakObjectPtr<AXGearCCPawn> DecoyOf;
 	float DecoyBornAt = 0.f;          // 出た時刻（サーバー）
 	bool bDecoyRepChecked = false;    // 敵に届く欄の比べを済ませた（[CC-DECOY-REP]・監査 段 4 波 4 B-1）
+	bool bLookLocalSeen = false;      // 灯を塗った時の「この機械で操っている」（変わったら塗り直す = 監査 段 4 波 4 B-1 (d)）
 	// ---- 🔴 段 4: スキル ----
 	FXGearCCSkillState Sk;            // サーバーの側の状態（配らない）
 	UPROPERTY(Replicated) uint8 StatusBits = 0;                      // 全員（見え）: 1 麻痺 / 2 減速 / 4 封印
