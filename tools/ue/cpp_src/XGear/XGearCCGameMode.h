@@ -93,6 +93,9 @@ private:
 	void TickFlow(float Dt);
 	// 🔴 段 6 ②: ロールの依頼（人どうしは被らない・人が優先 = bot が譲る・試合中は倒れている間だけ）
 	void TickRoleRequests();
+	// 🔴 監査 段 6 b C-1: 名前はログインの中で決める（PC の名前を全員へ配らない）・試合中の改名は退ける
+	virtual FString InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal = TEXT("")) override;
+	virtual void ChangeName(AController* Controller, const FString& NewName, bool bNameChange) override;
 	bool bHudShotDone = false;   // xgear.CCHudShot
 	int32 JoinSerial = 0;   // 入ってきた人の名札の番号（PLAYER n）
 	bool AssignRole(class AXGearCCPawn* P, int32 R, const TCHAR* Why, bool bForce);

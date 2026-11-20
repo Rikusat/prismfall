@@ -102,6 +102,7 @@ private:
 	bool InCoreGeom(const class AXGearCCPawn* P) const;   // 分身も含めた形だけの内部（計器用）
 	TMap<FString, float> TabPrevCap;
 	int32 TabOpp = 0, TabHit = 0, TabHitReal = 0, TabMulti = 0, TabIn0 = 0, TabIn2 = 0;
+	int32 TabRowsDecMin = -1, TabRowsDecMax = -1, TabDecMax = 0;   // 監査 段 6 b C-3
 	bool bTabLogged = false;
 	void LogDecoyRepSend(const TCHAR* Why);
 	TMap<FString, int32> DecoyRepSendDiff;

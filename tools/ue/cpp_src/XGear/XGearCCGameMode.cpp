@@ -61,6 +61,9 @@ using namespace XGearCC;
 //   🔴 完成フェーズ 段 1 ④-1: 挙動の組・エイム・機体の灯の cvar とアクセサは XGearCCCfg.cpp へ移した（GameMode の同じ名前の関数は転送）
 static int32 GXGearCCRole = -1;
 // 🔴 段 6: 導線の台本（実キーの口）: 1 = ロール選択で 2 秒後に 4（ジャマー）・リザルトで 3 秒後に 3（タイトル）を押す
+static int32 GXGearCCRoleYieldAny = 0;
+static FAutoConsoleVariableRef CVarXGearCCRoleYieldAny(TEXT("xgear.CCRoleYieldAny"), GXGearCCRoleYieldAny,
+	TEXT("CC 監査 段 6 b B-1 の陰性対照: 1 = 前の作り（生きて戦っている bot も試合の途中で譲る）。既定 0"));
 static int32 GXGearCCRoleHumanHold = 0;
 static FAutoConsoleVariableRef CVarXGearCCRoleHumanHold(TEXT("xgear.CCRoleHumanHold"), GXGearCCRoleHumanHold,
 	TEXT("CC 段 6 ② の陰性対照: ロール番号 + 1（1〜5）= そのロールの味方の bot を「人」と見なす → そのロールの依頼は退けられる。既定 0"));
@@ -597,9 +600,16 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		{
 			NP->bSpawnPlaced = true;
 			const int32 RoleSel = FMath::Clamp(GXGearCCRole < 0 ? 0 : GXGearCCRole, 0, RoleCount() - 1);
-			NP->Configure(PlayerTeam, RoleSel, GearKeyForRole(RoleSel));
-			NP->NameTag = FString::Printf(TEXT("PLAYER %d"), ++JoinSerial);   // 🔴 段 6 ②: 名札 = 「PLAYER n」（エンジンの既定の名前は PC の名前 = 全員へ配らない。Steam の段で ID から引く = 監査 段 6 C-7）
-			AssignRole(NP, RoleSel, TEXT("入ってきた"), true);   // 🔴 段 6 ②: 入ってきた人も被らない（同じロールの味方の bot が譲る）
+			// 🔴 監査 段 6 b C-2: 入ってきた人は、そのチームで空いているロールを先に決めてから設定する（被らない = docs/89 §13.1）
+			int32 RoleJoin = RoleSel;
+			{
+				TSet<int32> Used;
+				for (TActorIterator<AXGearCCPawn> Ut(GetWorld()); Ut; ++Ut) { if (*Ut != NP && Ut->Team == PlayerTeam && !Ut->bIsDecoy) { Used.Add(Ut->RoleIdx); } }
+				if (Used.Contains(RoleJoin)) { for (int32 r = 0; r < RoleCount(); ++r) { if (!Used.Contains(r)) { RoleJoin = r; break; } } }
+			}
+			NP->Configure(PlayerTeam, RoleJoin, GearKeyForRole(RoleJoin));
+			NP->NameTag = ((*It)->PlayerState && !(*It)->PlayerState->GetPlayerName().IsEmpty()) ? (*It)->PlayerState->GetPlayerName() : FString(TEXT("PLAYER"));   // 🔴 名札 = PlayerState の名前の写し（ログインの中で PLAYER n に決めた = 監査 段 6 b C-1）
+			UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 入ってきた: %s = %s（希望 %s%s）"), *NP->NameTag, Roles[RoleJoin].Name, Roles[RoleSel].Name, RoleJoin != RoleSel ? TEXT(" は使われていた = 空いているロール") : TEXT(""));
 			const int32 AutoL = XGearCCSimStat::NetAutoLoop();
 			if (AutoL > 0 && Brd().Loops.Num() > 0 && Brd().Loops[(AutoL - 1) % Brd().Loops.Num()].Pts.Num() >= 2)
 			{
@@ -3739,6 +3749,11 @@ bool AXGearCCGameMode::AssignRole(AXGearCCPawn* P, int32 R, const TCHAR* Why, bo
 	if (!P || P->bIsDecoy) { return false; }
 	R = FMath::Clamp(R, 0, RoleCount() - 1);
 	const int32 Old = P->RoleIdx;
+	if (R == Old)   // 🔴 監査 段 6 b B-2: 同じロール = 何もしない（再使用と壁を満に戻す抜け道を塞ぐ）
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] %s: 同じロール = 変えない %s（%s）"), Why, *P->NameTag, Roles[R].Name);
+		return true;
+	}
 	const AXGearCCGameState* G = AXGearCCGameState::Get(GetWorld());
 	if (!bForce && G && G->MatchStartTime >= 0.f && G->Phase != EXGearCCPhase::PreMatch && !P->bDead)
 	{
@@ -3757,18 +3772,33 @@ bool AXGearCCGameMode::AssignRole(AXGearCCPawn* P, int32 R, const TCHAR* Why, bo
 			return false;
 		}
 	}
+	// 🔴 監査 段 6 b B-1: bot が譲るのは「その bot が倒れている間か、試合の前」だけ（生きて戦っている bot を満タンにしない・状態を消さない・分身の付いた本物の形を変えない）
+	const bool bPre = !G || G->MatchStartTime < 0.f || G->Phase == EXGearCCPhase::PreMatch;
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+	{
+		const AXGearCCPawn* D = *It;
+		if (D == P || D->bIsDecoy || D->IsPlayerControlled() || D->Team != P->Team || D->RoleIdx != R) { continue; }
+		if (!bPre && !D->bDead && GXGearCCRoleYieldAny == 0)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] %s: 退けた %s → %s（そのロールの bot %s が戦っている = bot が倒れている間か試合の前だけ譲る）"), Why, *P->NameTag, Roles[R].Name, *D->NameTag);
+			return false;
+		}
+	}
 	FString Yield = TEXT("なし");
 	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
 	{
 		AXGearCCPawn* D = *It;
-		if (D == P || D->bIsDecoy || D->IsPlayerControlled() || D->Team != P->Team || D->RoleIdx != R || R == Old) { continue; }
+		if (D == P || D->bIsDecoy || D->IsPlayerControlled() || D->Team != P->Team || D->RoleIdx != R) { continue; }
+		const float HpB = D->HP, MaxB = D->MaxHP;
+		const bool bAliveMid = !bPre && !D->bDead;
 		D->RoleIdx = Old;   // 人が優先 = bot は依頼した人の前のロールへ移る
 		D->GearKey = GearKeyForRole(Old);
 		D->ApplyGear(D->GearKey);
 		D->ApplyRole(Old);
 		D->ApplyTeamLook();
 		if (Rules) { Rules->OnRoleChanged(D); }
-		Yield = FString::Printf(TEXT("%s（%s → %s）"), *D->NameTag, Roles[R].Name, Roles[Old].Name);
+		Yield = FString::Printf(TEXT("%s（%s → %s・HP %.0f / %.0f → %.0f / %.0f%s）"), *D->NameTag, Roles[R].Name, Roles[Old].Name, HpB, MaxB, D->HP, D->MaxHP,
+		                        bAliveMid ? TEXT("・🔴 生きて戦っている bot を試合の途中で替えた = xgear.CCRoleYieldAny の陰性対照") : TEXT(""));
 	}
 	P->Configure(P->Team, R, GearKeyForRole(R));
 	if (Rules) { Rules->OnRoleChanged(P); }
@@ -3777,4 +3807,28 @@ bool AXGearCCGameMode::AssignRole(AXGearCCPawn* P, int32 R, const TCHAR* Why, bo
 	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->Team == P->Team && !It->bIsDecoy) { if (Seen.Contains(It->RoleIdx)) { ++Dup; } Seen.Add(It->RoleIdx); } }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] %s: 認めた %s %s → %s ｜ 譲った bot = %s ｜ 自分のチームのロールの重なり %d"), Why, *P->NameTag, Roles[FMath::Clamp(Old, 0, RoleCount() - 1)].Name, Roles[R].Name, *Yield, Dup);
 	return true;
+}
+
+// ════ 🔴 監査 段 6 b C-1: 名前はログインの中で決める = PlayerState の名前に PC の名前（接続の名前）を入れない ════
+FString AXGearCCGameMode::InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal)
+{
+	const FString Err = Super::InitNewPlayer(NewPlayerController, UniqueId, Options, Portal);
+	if (NewPlayerController && NewPlayerController->PlayerState)
+	{
+		const bool bLocal = NewPlayerController->IsLocalController();
+		const FString Nm = bLocal ? XGearPlatform().GetLocalPlayerName() : FString::Printf(TEXT("PLAYER %d"), ++JoinSerial);
+		NewPlayerController->PlayerState->SetPlayerName(Nm);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 名前 = %s（%s・接続の名前は配らない）"), *Nm, bLocal ? TEXT("この機械の人 = 設定の名前") : TEXT("入ってきた人"));
+	}
+	return Err;
+}
+
+void AXGearCCGameMode::ChangeName(AController* Controller, const FString& NewName, bool bNameChange)
+{
+	if (bNameChange)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 改名を退けた（試合中の改名は受けない・名前は Steam の段で ID から）"));
+		return;
+	}
+	Super::ChangeName(Controller, NewName, bNameChange);
 }

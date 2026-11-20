@@ -49,6 +49,9 @@ static float GXGearCCOvertimeGap = 60.f;
 static FAutoConsoleVariableRef CVarXGearCCOvertimeGap(TEXT("xgear.CCOvertimeGap"), GXGearCCOvertimeGap, TEXT("CC 延長に入る点差の上限（既定 60）"));
 static int32 GXGearCCRuleTest = 0;
 // 🔴 段 5 の前 ①: 誤射の試し（陰性対照・サーバー・既定 0）
+static float GXGearCCHitTestDmg = 50.f;
+static FAutoConsoleVariableRef CVarXGearCCHitTestDmg(TEXT("xgear.CCHitTestDmg"), GXGearCCHitTestDmg,
+	TEXT("CC 段 6 ③ の確かめ: xgear.CCHitTest のダメージ（既定 50 / 5000 = 倒す = 倒れている人の依頼の試し）"));
 static float GXGearCCHitTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCHitTest(TEXT("xgear.CCHitTest"), GXGearCCHitTest,
 	TEXT("CC 段 6 ③ の確かめ: 試合の頭から <秒> に、人の機体へいちばん近い敵の bot から 50 をダメージの口で当てる（被弾の向き）。既定 0"));
@@ -984,7 +987,7 @@ void UXGearCCRules::Tick(float Dt)
 		float Bd = 1e18f;
 		if (Hm) { for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->Team != Hm->Team && !P->bDead) { const float D2 = FVector::DistSquared(P->GetActorLocation(), Hm->GetActorLocation()); if (D2 < Bd) { Bd = D2; En = P; } } } } }
 		if (Hm && En) { Hm->PlaceAt(FVector2D(-30.f, 0.f), 0.f); En->PlaceAt(FVector2D(30.f, 0.f), 180.f); Bd = FMath::Square(6000.f); }   // 拠点の安全地帯の外（中央の左右）= 人は +X を向き、敵は前に居る
-		const float Dd = (Hm && En) ? ApplyDamage(Hm, 50.f, En, TEXT("台本 被弾の向き")) : 0.f;
+		const float Dd = (Hm && En) ? ApplyDamage(Hm, GXGearCCHitTestDmg, En, TEXT("台本 被弾の向き")) : 0.f;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 被弾の向きの台本: %s ← %s（%.0f m）に %.0f"), MatchT(), Hm ? *Hm->NameTag : TEXT("—"), En ? *En->NameTag : TEXT("—"), FMath::Sqrt(Bd) / 100.f, Dd);
 	}
 	TickClock(Dt);
@@ -1051,6 +1054,12 @@ void UXGearCCRules::TickTabRows()
 	{
 		if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { if (!SameTabRows(Ts->AllyTabRows, Ally[t])) { Ts->AllyTabRows = Ally[t]; } }
 	}
+	{
+		// 🔴 監査 段 6 b C-3: 分身が居る間の全員の行の数（分身の行が混ざっていないか = 分身が出る前の 1 行では空振り）
+		int32 NDec = 0;
+		for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList) { if (Dw.IsValid() && !Dw->bDead) { ++NDec; } }
+		if (NDec > 0) { TabRowsDecMin = (TabRowsDecMin < 0) ? Pub.Num() : FMath::Min(TabRowsDecMin, Pub.Num()); TabRowsDecMax = FMath::Max(TabRowsDecMax, Pub.Num()); TabDecMax = FMath::Max(TabDecMax, NDec); }
+	}
 	if (!bTabLogged && Pub.Num() > 0)
 	{
 		bTabLogged = true;
@@ -1083,8 +1092,8 @@ void UXGearCCRules::TickTabRows()
 
 void UXGearCCRules::LogDecoyTab(const TCHAR* Why)
 {
-	UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-TAB] %s: 敵に見える得点表で分身を見分けた回数 %d（本物を当てた %d）・機会（名札の同じ機体が 2 以上でコアの内部がちょうど 1）%d 回り（名札の同じ機体が 2 以上 %d 回り = 内部 0 が %d・2 以上が %d）｜ 敵の行の欄 = %s"),
-	       Why, TabHit, TabHitReal, TabOpp, TabMulti, TabIn0, TabIn2, GXGearCCTabAll == 0 ? TEXT("撃破・アシスト・被撃破（xgear.CCTabAll 0）") : TEXT("全部（xgear.CCTabAll 1 = 陰性対照）"));
+	UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-TAB] %s: 敵に見える得点表で分身を見分けた回数 %d（本物を当てた %d）・機会（名札の同じ機体が 2 以上でコアの内部がちょうど 1）%d 回り（名札の同じ機体が 2 以上 %d 回り = 内部 0 が %d・2 以上が %d）｜ 分身が居る間の全員の行 %d〜%d（分身 最大 %d 体）｜ 既定の 0 は構造上の 0（経路が在る事は陰性対照で示す）｜ 敵の行の欄 = %s"),
+	       Why, TabHit, TabHitReal, TabOpp, TabMulti, TabIn0, TabIn2, TabRowsDecMin, TabRowsDecMax, TabDecMax, GXGearCCTabAll == 0 ? TEXT("撃破・アシスト・被撃破（xgear.CCTabAll 0）") : TEXT("全部（xgear.CCTabAll 1 = 陰性対照）"));
 }
 
 // 🔴 段 6 ②: ロールが変わった（出撃の秒読み・倒れている間）= HP の上限とスキルの状態を新しいロールへ
@@ -1093,7 +1102,8 @@ void UXGearCCRules::OnRoleChanged(AXGearCCPawn* P)
 	if (!P || P->bIsDecoy) { return; }
 	P->MaxHP = RoleHP[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)];
 	if (!P->bDead) { P->HP = P->MaxHP; }
-	ResetSkill(P, false);
+	ResetSkill(P, true);   // 🔴 監査 段 6 b D-3（推し・Ric が決めること）: 乗り換えは再使用と回数を持ち越す（スキルの時刻はロールごとの欄 = 混ざらない）
+	P->Sk.Ult = 0.f;       // docs/89 §5【決】乗り換えで奥の手のたまりは 0
 }
 
 // ════ 🔴 段 6 ③: 地図の「見えている敵」= 味方の誰かから 60 m の内で見通しが通る敵・または印の付いた敵（味方だけの器・4 回/秒）════

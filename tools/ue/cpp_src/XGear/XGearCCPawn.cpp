@@ -1,4 +1,5 @@
 #include "XGearCCPawn.h"
+#include "GameFramework/PlayerState.h"
 #include "XGearCCFlow.h"   // 🔴 段 6: 導線の段（ロール選択とリザルトの間は止める）
 #include "XGearCCExt.h"
 #include "XGearGTProbe.h"
@@ -1991,7 +1992,8 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	if (GXGearCCRoleReq >= 0 && !bRoleReqSent && GetNetMode() == NM_Client && IsLocallyControlled() && ConfigSerial > 0 && GetWorld()->GetTimeSeconds() >= 8.f)
 	{
 		bRoleReqSent = true;
-		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 手元: ロールを頼んだ → %s（今 %s）"), Roles[FMath::Clamp(GXGearCCRoleReq, 0, RoleCount() - 1)].Name, Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 手元: ロールを頼んだ → %s（今 %s）｜ 手元の PlayerState の名前 = %s"), Roles[FMath::Clamp(GXGearCCRoleReq, 0, RoleCount() - 1)].Name, Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name,
+		       GetPlayerState() ? *GetPlayerState()->GetPlayerName() : TEXT("?"));
 		ServerRequestRole(uint8(FMath::Clamp(GXGearCCRoleReq, 0, RoleCount() - 1)));
 	}
 	XGEAR_GT_SCOPE("CCPawn.Tick");
