@@ -584,7 +584,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		{
 			TArray<FVector2D> NewPath;
 			float Len = 0.f;
-			if (Nav->Path(Me.Pos, Me.Z - 1.f, Goal, GoalZ - 1.f, bBridgeOpen, bNeedBridge && bBridgeOpen, W.Walls, NewPath, Len))
+			if (Nav->Path(Me.Pos, Me.Z - 1.f, Goal, GoalZ - 1.f, bBridgeOpen, bNeedBridge && bBridgeOpen, W.Walls, NewPath, Len, W.BaseFoe, BaseZoneRM + 5.f))
 			{
 				M.Path = MoveTemp(NewPath);
 				M.PathSeg = 0;

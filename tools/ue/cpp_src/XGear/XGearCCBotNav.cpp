@@ -106,7 +106,7 @@ int32 FNav::Nearest(const FVector2D& P, float Z, bool bLeafOK) const
 }
 
 bool FNav::Path(const FVector2D& From, float FromZ, const FVector2D& To, float ToZ, bool bBridgeOpen, bool bForceBridge,
-                const TArray<FWallSeg, TInlineAllocator<4>>& Walls, TArray<FVector2D>& Out, float& OutLenM) const
+                const TArray<FWallSeg, TInlineAllocator<4>>& Walls, TArray<FVector2D>& Out, float& OutLenM, const FVector2D& AvoidC, float AvoidRM) const
 {
 	Out.Reset();
 	OutLenM = 0.f;
@@ -123,7 +123,7 @@ bool FNav::Path(const FVector2D& From, float FromZ, const FVector2D& To, float T
 			if (Gr < 0) { continue; }
 			TArray<FVector2D> P1;
 			float L1 = 0.f;
-			if (!Path(From, FromZ, Nodes[Gr].P, Nodes[Gr].Z, false, false, Walls, P1, L1)) { continue; }
+			if (!Path(From, FromZ, Nodes[Gr].P, Nodes[Gr].Z, false, false, Walls, P1, L1, AvoidC, AvoidRM)) { continue; }
 			int32 Cur = r;
 			for (int32 Guard = 0; Guard < 64; ++Guard)
 			{
@@ -166,6 +166,7 @@ bool FNav::Path(const FVector2D& From, float FromZ, const FVector2D& To, float T
 		{
 			if (Closed[J]) { continue; }
 			const FNavNode& B = Nodes[J];
+			if (AvoidRM > 0.f && J != G && FVector2D::DistSquared(B.P, AvoidC) < AvoidRM * AvoidRM) { continue; }   // 相手の拠点の区画は通れない（運動が縁で止める）
 			const bool bLeafA = (A.Flags & Leaf) != 0, bLeafB = (B.Flags & Leaf) != 0;
 			if (bLeafA || bLeafB)
 			{

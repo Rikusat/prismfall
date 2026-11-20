@@ -140,7 +140,8 @@ namespace XGearCCBot
 		int32 Nearest(const FVector2D& P, float Z, bool bLeafOK) const;
 		// 道（節の位置の列）。bBridgeOpen = 橋を渡れる。Walls = 生えている壁（横切る辺は通れない）。見つからない = false
 		bool Path(const FVector2D& From, float FromZ, const FVector2D& To, float ToZ, bool bBridgeOpen, bool bForceBridge,
-		          const TArray<FWallSeg, TInlineAllocator<4>>& Walls, TArray<FVector2D>& Out, float& OutLenM) const;
+		          const TArray<FWallSeg, TInlineAllocator<4>>& Walls, TArray<FVector2D>& Out, float& OutLenM,
+		          const FVector2D& AvoidC = FVector2D::ZeroVector, float AvoidRM = 0.f) const;   // AvoidC / AvoidRM = 通らない円（相手の拠点の区画 = 入れない）
 	};
 
 	// ════ 頭の覚え（機体ごと）════
