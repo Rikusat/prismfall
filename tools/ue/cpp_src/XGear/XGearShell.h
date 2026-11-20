@@ -95,6 +95,8 @@ bool XGearPracStageOpened();
 //   （TITLE は王の蓋を建てる = PRISMFALL のクラス。CC のマップで建てさせない）。
 void XGearShellSetPendingStage(const FString& Key, bool bOpenedNonCanon);
 FString XGearShellPendingStage();
+// 🔴 段 6（CORE CONQUEST の導線）: モードの CORE CONQUEST・リザルトの「もう一度」で盤面へ向かっている（着いた世界の GameMode が読む・シェルの到着で消える）
+bool XGearShellCCMatchPending();
 
 UCLASS()
 class XGEAR5_API AXGearShell : public AActor
@@ -167,6 +169,8 @@ public:
 	void RequestBack();             // Esc / 戻る
 	void RequestRematch();          // RESULT: もう一度
 	void RequestToTitle();          // RESULT: タイトルへ
+	void RequestCCMatch(const TCHAR* Why);      // 🔴 段 6: CORE CONQUEST の試合へ（盤面 B を読む → 到着で MATCH・ロール選択は CC の画面）
+	void RequestToCanonTitle(const TCHAR* Why); // 🔴 段 6: 正典のマップ（XGear_F2）を読んで TITLE へ（CC の盤面から戻る）
 	// 🔴 試合が一度終わったら、次の試合は**レベル再読込**でしか作れない（§4 の実測）。
 	//   bToLobby = true で再読込後に LOBBY から、false で TITLE から。
 	void ReloadForNextMatch(bool bToLobby, const TCHAR* Why);
@@ -213,6 +217,8 @@ private:
 	bool bArmed = false;          // 初回 Tick で武装（-ExecCmds は BeginPlay より後 = 既知の罠）
 	bool bEscLatch = false;
 	int32 RigPhase = -1;
+	int32 CCTestStep = 0;             // 🔴 段 6: xgear.ShellCCTest（CORE CONQUEST の導線の台本）
+	float CCTestT = 0.f;
 	float RigT = 0.f;
 	float RigWasdT = -1.f;   // MATCH 到達後の W 合成計時（>=0 = 計測中）
 	bool bRigDone = false;

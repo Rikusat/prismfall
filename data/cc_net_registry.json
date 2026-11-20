@@ -404,6 +404,12 @@
    "to": "全員",
    "rate": "10 秒ごとに 1 つ足す",
    "note": "🔴 段 6: 点の推移（B）"
+  },
+  {
+   "name": "AXGearCCGameState::PreEndTime",
+   "to": "全員",
+   "rate": "試合の始まりに 1 回",
+   "note": "🔴 段 6: 出撃の秒読みが終わるサーバーの時刻（HUD の秒読み = docs/89 §8）。書くのは規則の Begin だけ"
   }
  ],
  "team_only": [

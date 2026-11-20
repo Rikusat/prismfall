@@ -1,4 +1,5 @@
 #include "XGearCCPawn.h"
+#include "XGearCCFlow.h"   // 🔴 段 6: 導線の段（ロール選択とリザルトの間は止める）
 #include "XGearCCExt.h"
 #include "XGearGTProbe.h"
 #include "XGearCCBoard.h"          // 🔴 完成フェーズ 段 1 ④-1: 盤面の表（サーバーにもクライアントにも在る）
@@ -422,6 +423,8 @@ void AXGearCCPawn::SetHeadlightOn(bool bOn)
 
 bool AXGearCCPawn::IsFrozenByShell() const
 {
+	// 🔴 段 6: CORE CONQUEST の導線のロール選択とリザルトの間は止まる（手元の段 = 親の機械だけ・離れたクライアントは導線の外 = Off）
+	if (XGearCCFlow::Stage() == XGearCCFlow::EStage::RoleSelect || XGearCCFlow::Stage() == XGearCCFlow::EStage::Result) { return true; }
 	// シェルが居るなら、確認部屋か試合のときだけ動く（選択画面・終了画面では止まる）。
 	// シェルの凍結（SetPawnsFrozen）は AXGearPawn しか数えないので、CC の機体は自分でシェルを読む
 	for (TActorIterator<AXGearShell> It(GetWorld()); It; ++It)

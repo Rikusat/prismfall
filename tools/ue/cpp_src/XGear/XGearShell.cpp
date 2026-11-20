@@ -42,6 +42,13 @@ static bool GXGearRematchProbeDone = false;
 // ══════ 🔴 v196 §2: ステージ選択（門）が再読込を跨いで運ぶもの ══════
 //   選んだステージの key。到着した世界の初回 Tick で読み、部屋へ入る（[PRAC-STAGE] 入室）。
 static FString GXGearPracStagePendingKey;
+// 🔴 段 6（CORE CONQUEST の導線）: 盤面 B へ「試合として」向かっている（GameMode が読む・シェルの到着で消す）。台本 = xgear.ShellCCTest
+static bool GXGearCCMatchPending = false;
+static bool GXGearShellCCTestDone = false;
+static float GXGearShellCCTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearShellCCTest(
+	TEXT("xgear.ShellCCTest"), GXGearShellCCTest,
+	TEXT("段 6: <秒> に TITLE の START → MODE_SELECT の CORE CONQUEST を実クリック（1 回だけ = 戻ってきたタイトルでは押さない）。CORE CONQUEST の導線の台本"), ECVF_Cheat);
 //   「この世界はステージ選択で意図して開いた非正典マップ」。正典へ戻す再読込で false に戻す。
 //   [FEAT] レベル名検査（不具合57 = 無断切替の禁止）が 🔴 ではなく ⚪ を出すために読む。
 static bool GXGearPracStageOpened = false;
@@ -53,6 +60,7 @@ void XGearShellSetPendingStage(const FString& Key, bool bOpenedNonCanon)
 	GXGearPracStageOpened = bOpenedNonCanon;
 }
 FString XGearShellPendingStage() { return GXGearPracStagePendingKey; }
+bool XGearShellCCMatchPending() { return GXGearCCMatchPending; }
 // 🔴 正典マップ（docs/25 §2.0b / [FEAT] レベル名検査 v50.1 と同じ値）。
 static const TCHAR* XGearCanonMapPath = TEXT("/Game/XGear/Maps/XGear_F2");
 // 🔴 どのステージでも**同じ部屋の機構**（シェル / 確認部屋 / HUD の列）が立つよう GameMode を URL で指定する。
@@ -258,8 +266,9 @@ const TArray<FXGearModeDef>& AXGearShell::Modes()
 		 TEXT("光る獲物を狩り、奪い、王の刻を生き残る"), TEXT("7 PLAYERS"), TEXT("6:00"), true},
 		{TEXT("TIME_ATTACK"), TEXT("TIME ATTACK"),
 		 TEXT("単独走行での最速記録"), TEXT("1 PLAYER"), TEXT("--:--"), false},
-		{TEXT("SQUAD"), TEXT("SQUAD"),
-		 TEXT("徒党を組んで縄張りを争う"), TEXT("2 x 4"), TEXT("--:--"), false},
+		// 🔴 段 6（docs/89 §8）: CORE CONQUEST（COMING SOON の SQUAD 枠 = 2 × 4 のチーム戦の空き枠を使う = PRISMFALL と TIME ATTACK の番号は動かさない）
+		{TEXT("CORE_CONQUEST"), TEXT("CORE CONQUEST"),
+		 TEXT("コアを取り合う 4 対 4 の拠点戦"), TEXT("4 vs 4"), TEXT("8:00"), true},
 	};
 	return M;
 }
@@ -1014,6 +1023,14 @@ void AXGearShell::Tick(float Dt)
 			Transition(EXGearShellState::Lobby, TEXT("もう一度（レベル再読込 完了）"));
 			return;
 		}
+		// ══════ 🔴 段 6（CORE CONQUEST）: モードの CORE CONQUEST・リザルトの「もう一度 / ロールを変えて」で着いた = MATCH（ロール選択は CC の画面）══════
+		if (GXGearCCMatchPending)
+		{
+			GXGearCCMatchPending = false;
+			for (int32 i = 0; i < Modes().Num(); ++i) { if (FCString::Strcmp(Modes()[i].Id, TEXT("CORE_CONQUEST")) == 0) { ModeIdx = i; } }
+			Transition(EXGearShellState::Match, TEXT("CORE CONQUEST の試合（到着 = ロール選択は CC の画面）"));
+			return;
+		}
 		// ══════ 🔴 v196 §2: ステージ選択からの再読込で到着した = TITLE を経ずに部屋へ ══════
 		//   観測量は「入室したステージ名」（[PRAC-STAGE] 入室 = EnterPracticeStage の 1 箇所だけが出す）。
 		if (!GXGearPracStagePendingKey.IsEmpty())
@@ -1267,6 +1284,33 @@ void AXGearShell::Tick(float Dt)
 			       TEXT("[SHELL-RIG] 🔴 TITLE のボタンが %d 個しかない = INSPECT が無い"), NB);
 		}
 	}
+	// 🔴 段 6（CORE CONQUEST の導線の台本 = 実クリックの経路）: xgear.ShellCCTest <秒> = TITLE の START → MODE_SELECT の CORE CONQUEST（1 回だけ）
+	if (GXGearShellCCTest > 0.f && !GXGearShellCCTestDone && GetWorld()->GetTimeSeconds() >= GXGearShellCCTest && Screen)
+	{
+		CCTestT += Dt;
+		if (State == EXGearShellState::Title && CCTestStep == 0)
+		{
+			CCTestStep = 1;
+			CCTestT = 0.f;
+			UE_LOG(LogTemp, Warning, TEXT("[SHELL-RIG] 段 6: TITLE の START（ボタン 0 / 全 %d 個）を実クリック（CORE CONQUEST の導線の台本）"), Screen->ButtonCount());
+			Screen->RigClick(0);
+		}
+		else if (State == EXGearShellState::ModeSelect && CCTestStep == 1 && CCTestT >= FMath::Max(0.5f, GXGearShellTour))
+		{
+			int32 Ci = -1;
+			for (int32 i = 0; i < Modes().Num(); ++i) { if (FCString::Strcmp(Modes()[i].Id, TEXT("CORE_CONQUEST")) == 0) { Ci = i; } }
+			GXGearShellCCTestDone = true;
+			if (Ci >= 0 && Screen->ButtonCount() > Ci)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[SHELL-RIG] 段 6: MODE_SELECT の CORE CONQUEST（カード %d / 全 %d 個）を実クリック"), Ci, Screen->ButtonCount());
+				Screen->RigClick(Ci);
+			}
+			else
+			{
+				UE_LOG(LogTemp, Error, TEXT("[SHELL-RIG] 🔴 段 6: MODE_SELECT に CORE CONQUEST のカードが無い（行 %d・ボタン %d）"), Ci, Screen->ButtonCount());
+			}
+		}
+	}
 	if (GXGearShellFocusTest > 0.f && RigPhase < 0 && !bRigDone
 	    && GetWorld()->GetTimeSeconds() >= GXGearShellFocusTest)
 	{
@@ -1501,6 +1545,7 @@ void AXGearShell::RequestMode(int32 Idx)
 		return;
 	}
 	ModeIdx = Idx;
+	if (FCString::Strcmp(M[Idx].Id, TEXT("CORE_CONQUEST")) == 0) { RequestCCMatch(TEXT("モード選択")); return; }   // 🔴 段 6: CC は自分の盤面へ（LOBBY と機体選択は PRISMFALL の物）
 	Transition(EXGearShellState::Lobby, TEXT("モード選択"));
 }
 
@@ -1573,3 +1618,21 @@ void AXGearShell::RequestRematch() { ReloadForNextMatch(true, TEXT("もう一度
 //   終わった試合は bFinalized のままなので、TITLE から START し直しても
 //   時計の止まった死んだ試合に入る（もう一度 で実測した型と同一）。
 void AXGearShell::RequestToTitle() { ReloadForNextMatch(false, TEXT("タイトルへ")); }
+
+// 🔴 段 6（CORE CONQUEST の導線）: 盤面 B を CC の GameMode で読む → 到着したシェルは MATCH へ（ロール選択・リザルトは CC の画面）
+void AXGearShell::RequestCCMatch(const TCHAR* Why)
+{
+	const FXGearStageRow* Rw = XGearStages().FindByPredicate([](const FXGearStageRow& Q) { return Q.Key == TEXT("XGear_CCK_HaloB"); });
+	if (!Rw || !FPackageName::DoesPackageExist(Rw->Path))
+	{
+		UE_LOG(LogTemp, Error, TEXT("[SHELL] 🔴 CORE CONQUEST の盤面 B（XGear_CCK_HaloB）が登録簿に無い・またはマップが無い = 遷移しない"));
+		return;
+	}
+	GXGearCCMatchPending = true;
+	GXGearPracStageOpened = true;   // 正典でないマップ
+	const FString GameOpt = Rw->Game.IsEmpty() ? FString(XGearPracGameModeOpt) : FString::Printf(TEXT("game=%s"), *Rw->Game);
+	UE_LOG(LogTemp, Warning, TEXT("[SHELL] CORE CONQUEST の試合へ（%s）→ %s を ?%s で読む → 到着後は MATCH（ロール選択は CC の画面）"), Why, *Rw->Path, *GameOpt);
+	UGameplayStatics::OpenLevel(GetWorld(), FName(*Rw->Path), true, GameOpt);
+}
+
+void AXGearShell::RequestToCanonTitle(const TCHAR* Why) { ReloadToMap(XGearCanonMapPath, TEXT(""), false, Why); }

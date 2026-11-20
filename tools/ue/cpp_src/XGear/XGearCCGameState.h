@@ -33,6 +33,7 @@ public:
 	// ---- 時計（サーバーの時刻・秒）----
 	UPROPERTY(Replicated) EXGearCCPhase Phase = EXGearCCPhase::PreMatch;
 	UPROPERTY(Replicated) float MatchStartTime = -1.f;     // 試合が始まった時刻（< 0 = まだ）
+	UPROPERTY(Replicated) float PreEndTime = -1.f;         // 🔴 段 6: 出撃の秒読みが終わるサーバーの時刻（HUD の秒読み = docs/89 §8）
 	UPROPERTY(Replicated) float MatchLengthSec = 480.f;    // 試合の長さ（docs/89 §1 = 8:00）
 	UPROPERTY(Replicated) float EndgameAtSec = 300.f;      // 終盤の始まり（試合の頭から）
 	UPROPERTY(Replicated) float EndedTime = -1.f;          // 終わった時刻

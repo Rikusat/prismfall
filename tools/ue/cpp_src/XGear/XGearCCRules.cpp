@@ -129,6 +129,7 @@ void UXGearCCRules::Begin()
 	ClearSkillView();
 	for (const FHome& H : Homes) { ResetSkill(H.P.Get(), false); }
 	PreEndTime = Now() + GXGearCCPreSec;
+	GS->PreEndTime = PreEndTime;   // 🔴 段 6: 手元の秒読み
 	SetFrozenAll(true);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] 試合を始める ｜ 機体 %d（チーム A %d・B %d）・サブ拠点 %d ｜ 長さ %.0f 秒・勝利 %.0f P・終盤 %.0f 秒・出撃の秒読み %.0f 秒 ｜ xgear.CCRuleTest %d"),
 	       Homes.Num(), Homes.FilterByPredicate([](const FHome& H) { return H.P.IsValid() && H.P->Team == 0; }).Num(),

@@ -9,6 +9,8 @@
 #include "XGearCCTeamState.h"   // 段 4 波 3: 見えている敵の印（味方だけに届く）
 #include "XGearCCTuning.h"
 #include "XGearShell.h"
+#include "XGearCCFlow.h"   // 🔴 段 6: 導線の段
+#include "Misc/ScopeExit.h"
 #include "Engine/Canvas.h"
 #include "CanvasItem.h"
 #include "Engine/Engine.h"
@@ -42,6 +44,7 @@ void AXGearCCHUD::DrawHUD()
 		if (!It->IsPracticeLive() && !It->IsMatchLive()) { return; }
 		break;
 	}
+	ON_SCOPE_EXIT { DrawFlowOverlay(Me); };   // 🔴 段 6: 導線の画面はいちばん上（途中の return でも描く）
 	UFont* F = GEngine->GetSmallFont();
 	const float H = Canvas->ClipY, W = Canvas->ClipX;
 	// 🔴 段 3: 試合の最小の表示（上の中央）= 配られた試合の状態（GameState）と自機の HP だけを読む。形は段 6 で作り直す
@@ -222,7 +225,7 @@ void AXGearCCHUD::DrawHUD()
 	const float Line = H * 0.026f;
 	auto Put = [&](const FString& S, const FLinearColor& C)
 	{
-		if (Me->MaxHP > 0.f) { return; }   // 🔴 段 3: 試合のときは確認部屋の文字（左上）を出さない
+		if (Me->MaxHP > 0.f || XGearCCFlow::Stage() != XGearCCFlow::EStage::Off) { return; }   // 🔴 段 3: 試合のとき・🔴 段 6: 導線の間は確認部屋の文字（左上）を出さない
 		FCanvasTextItem T(FVector2D(X, Y), FText::FromString(S), F, C);
 		T.Scale = FVector2D(Sc, Sc);
 		T.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.85f));
@@ -331,5 +334,134 @@ void AXGearCCHUD::DrawHUD()
 		FCanvasLineItem Mk(FVector2D(BX + BW * Me->Move->BoostMinStart, BY - 3.f), FVector2D(BX + BW * Me->Move->BoostMinStart, BY + BH + 3.f));
 		Mk.SetColor(FLinearColor(0.f, 0.f, 0.f, 0.8f));
 		Canvas->DrawItem(Mk);
+	}
+}
+
+// ════ 🔴 段 6: CORE CONQUEST の導線の画面（docs/89 §5・§8）= ロール選択・秒読み・抜ける確認・リザルト ════
+//   🔴 見やすさ（大きさ・色・並び）は決めない = 段 6 の残り。寸法は画面の比（docs/64）。キーを読むのは GameMode。
+void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
+{
+	using namespace XGearCCFlow;
+	const EStage St = Stage();
+	if (St == EStage::Off || !Canvas || !Me || !GEngine) { return; }
+	UFont* F = GEngine->GetSmallFont();
+	const float H = Canvas->ClipY, W = Canvas->ClipX, Sc = FMath::Max(1.f, H / 720.f);
+	const FLinearColor Wt(0.95f, 0.96f, 0.98f), Dim(0.70f, 0.74f, 0.80f), Acc(1.f, 0.85f, 0.45f);
+	auto Text = [&](float X, float Y, const FString& S, const FLinearColor& C, float K, bool bCenter)
+	{
+		FCanvasTextItem T(FVector2D(X, Y), FText::FromString(S), F, C);
+		T.Scale = FVector2D(Sc * K, Sc * K);
+		T.bCentreX = bCenter;
+		T.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.9f));
+		Canvas->DrawItem(T);
+	};
+	auto Box = [&](float X, float Y, float Bw, float Bh, const FLinearColor& C)
+	{
+		FCanvasTileItem Ti(FVector2D(X, Y), FVector2D(Bw, Bh), C);
+		Ti.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Ti);
+	};
+	const AXGearCCGameState* GSf = AXGearCCGameState::Get(GetWorld());
+	const int32 Mine = Me->Team;
+	if (St == EStage::RoleSelect)
+	{
+		Box(0.f, 0.f, W, H, FLinearColor(0.02f, 0.03f, 0.05f, 0.72f));
+		Text(W * 0.5f, H * 0.08f, TEXT("ロールを選ぶ（1〜5）"), Wt, 1.6f, true);
+		Text(W * 0.5f, H * 0.15f, TEXT("同じチームでロールは被らない ・ 選んだロールを持つ味方の bot は、空いた役へ譲る"), Dim, 1.f, true);
+		const float Cw = W * 0.17f, Ch = H * 0.56f, Gap = W * 0.012f;
+		const float X0 = W * 0.5f - (5.f * Cw + 4.f * Gap) * 0.5f, Y0 = H * 0.22f;
+		static const TCHAR* Lab[4] = { TEXT("火力"), TEXT("耐久"), TEXT("機動"), TEXT("支援") };
+		for (int32 r = 0; r < 5; ++r)
+		{
+			const float Xc = X0 + float(r) * (Cw + Gap);
+			Box(Xc, Y0, Cw, Ch, FLinearColor(0.08f, 0.10f, 0.14f, 0.92f));
+			Text(Xc + Cw * 0.5f, Y0 + H * 0.012f, FString::Printf(TEXT("%d"), r + 1), Acc, 1.6f, true);
+			Text(Xc + Cw * 0.5f, Y0 + H * 0.065f, Roles[r].Name, Wt, 1.25f, true);
+			Text(Xc + Cw * 0.5f, Y0 + H * 0.105f, RoleLine(r), Dim, 1.f, true);
+			static const TCHAR* Keys[3] = { TEXT("Q"), TEXT("E"), TEXT("F") };
+			for (int32 k = 0; k < 3; ++k) { Text(Xc + Cw * 0.07f, Y0 + H * (0.155f + 0.038f * float(k)), FString::Printf(TEXT("%s  %s"), Keys[k], RoleSkill(r, k)), Wt, 0.92f, false); }
+			Text(Xc + Cw * 0.07f, Y0 + H * 0.27f, FString::Printf(TEXT("特性  %s"), RoleTrait(r)), Dim, 0.88f, false);
+			const float Vals[4] = { Roles[r].Fire, Roles[r].Dur, Roles[r].Mob, Roles[r].Sup };
+			for (int32 k = 0; k < 4; ++k)
+			{
+				const float By = Y0 + H * (0.33f + 0.04f * float(k));
+				Text(Xc + Cw * 0.07f, By, Lab[k], Dim, 0.88f, false);
+				const float Bx = Xc + Cw * 0.34f, Bw = Cw * 0.58f;
+				Box(Bx, By + H * 0.007f, Bw, H * 0.012f, FLinearColor(0.20f, 0.22f, 0.26f, 0.9f));
+				Box(Bx, By + H * 0.007f, Bw * FMath::Clamp(Vals[k] / 1.6f, 0.f, 1.f), H * 0.012f, FLinearColor(0.55f, 0.75f, 1.f, 0.95f));
+			}
+			for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+			{
+				if (*It != Me && !It->IsPlayerControlled() && It->Team == Mine && It->RoleIdx == r)
+				{
+					Text(Xc + Cw * 0.5f, Y0 + Ch - H * 0.045f, FString::Printf(TEXT("選ぶと %s（bot）が譲る"), *It->NameTag), Dim, 0.85f, true);
+					break;
+				}
+			}
+		}
+		Text(W * 0.5f, H * 0.82f, KeptRole() >= 0 ? FString(TEXT("同じロールで出撃する…")) : FString(TEXT("1〜5 = 選んで出撃（秒読み 5 秒）  ／  Esc = タイトルへ")), Dim, 1.f, true);
+		return;
+	}
+	if (St == EStage::Live && GSf)
+	{
+		if (GSf->Phase == EXGearCCPhase::PreMatch && GSf->PreEndTime > 0.f)
+		{
+			const int32 N = FMath::Max(1, FMath::CeilToInt(GSf->PreEndTime - GSf->Now()));
+			Text(W * 0.5f, H * 0.30f, FString::Printf(TEXT("%d"), N), Wt, 4.f, true);
+			Text(W * 0.5f, H * 0.47f, FString::Printf(TEXT("出撃まで ・ %s"), Roles[FMath::Clamp(int32(Me->RoleIdx), 0, RoleCount() - 1)].Name), Dim, 1.2f, true);
+		}
+		if (LeaveConfirm())
+		{
+			Box(W * 0.30f, H * 0.38f, W * 0.40f, H * 0.18f, FLinearColor(0.03f, 0.04f, 0.06f, 0.92f));
+			Text(W * 0.5f, H * 0.41f, TEXT("試合を抜けてタイトルへ戻る？"), Wt, 1.3f, true);
+			Text(W * 0.5f, H * 0.48f, TEXT("Enter = 抜ける  ／  Esc = 続ける"), Dim, 1.f, true);
+		}
+		return;
+	}
+	if (St == EStage::Result && GSf)
+	{
+		Box(0.f, 0.f, W, H, FLinearColor(0.02f, 0.03f, 0.05f, 0.82f));
+		const TCHAR* Res = (GSf->Winner == Mine) ? TEXT("勝ち") : ((GSf->Winner == 1 - Mine) ? TEXT("負け") : TEXT("引き分け"));
+		Text(W * 0.5f, H * 0.05f, Res, GSf->Winner == Mine ? Acc : Wt, 2.4f, true);
+		Text(W * 0.5f, H * 0.15f, FString::Printf(TEXT("味方 %d  —  %d 相手"), FMath::FloorToInt(GSf->Score(Mine)), FMath::FloorToInt(GSf->Score(1 - Mine))), Wt, 1.3f, true);
+		// 点の推移（10 秒ごと = GameState::ScoreHistA / B）
+		const float Gx = W * 0.06f, Gy = H * 0.24f, Gw = W * 0.36f, Gh = H * 0.34f;
+		Box(Gx, Gy, Gw, Gh, FLinearColor(0.06f, 0.07f, 0.10f, 0.9f));
+		Text(Gx, Gy - H * 0.035f, TEXT("点の推移（10 秒ごと）"), Dim, 0.95f, false);
+		const TArray<uint16>* Hs[2] = { &GSf->ScoreHistA, &GSf->ScoreHistB };
+		float Mx = FMath::Max(100.f, GSf->TargetScore);
+		for (int32 t = 0; t < 2; ++t) { for (uint16 V : *Hs[t]) { Mx = FMath::Max(Mx, float(V)); } }
+		const int32 NS = FMath::Max(GSf->ScoreHistA.Num(), GSf->ScoreHistB.Num());
+		for (int32 t = 0; t < 2; ++t)
+		{
+			const TArray<uint16>& Hv = *Hs[t];
+			const FLinearColor Lc = XGearCCCfg::TeamColor(t, Mine);
+			for (int32 k = 1; k < Hv.Num(); ++k)
+			{
+				const float X1 = Gx + Gw * float(k - 1) / float(FMath::Max(1, NS - 1)), X2 = Gx + Gw * float(k) / float(FMath::Max(1, NS - 1));
+				const float Y1 = Gy + Gh * (1.f - float(Hv[k - 1]) / Mx), Y2 = Gy + Gh * (1.f - float(Hv[k]) / Mx);
+				DrawLine(X1, Y1, X2, Y2, Lc, 2.5f);
+			}
+		}
+		// 個人の表（8 機 = 機体の成績 CCStats）
+		const float Tx = W * 0.46f, Ty = H * 0.24f, Rh = H * 0.034f;
+		static const float Cx[8] = { 0.f, 0.11f, 0.20f, 0.25f, 0.30f, 0.36f, 0.42f, 0.48f };
+		static const TCHAR* Hd[8] = { TEXT("名前"), TEXT("ロール"), TEXT("撃破"), TEXT("アシ"), TEXT("被撃"), TEXT("制圧 s"), TEXT("与ダメ"), TEXT("回復") };
+		for (int32 c = 0; c < 8; ++c) { Text(Tx + W * Cx[c], Ty - H * 0.035f, Hd[c], Dim, 0.9f, false); }
+		TArray<const AXGearCCPawn*> Ps;
+		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->MaxHP > 0.f && !It->bIsDecoy) { Ps.Add(*It); } }
+		Ps.Sort([Mine](const AXGearCCPawn& A, const AXGearCCPawn& B) { if ((A.Team == Mine) != (B.Team == Mine)) { return A.Team == Mine; } return A.NameTag < B.NameTag; });
+		for (int32 i = 0; i < Ps.Num(); ++i)
+		{
+			const AXGearCCPawn* P = Ps[i];
+			const float Ry = Ty + Rh * float(i);
+			const FLinearColor Tc = XGearCCCfg::TeamColor(P->Team, Mine);
+			const FXGearCCStats& St2 = P->CCStats;
+			const FString Cells[8] = { P == Me ? FString::Printf(TEXT("%s（自分）"), *P->NameTag) : P->NameTag, Roles[FMath::Clamp(int32(P->RoleIdx), 0, RoleCount() - 1)].Name,
+			                           FString::FromInt(St2.Kills), FString::FromInt(St2.Assists), FString::FromInt(St2.Deaths), FString::FromInt(FMath::RoundToInt(St2.CaptureSec)),
+			                           FString::FromInt(FMath::RoundToInt(St2.Damage)), FString::FromInt(FMath::RoundToInt(St2.Healing)) };
+			for (int32 c = 0; c < 8; ++c) { Text(Tx + W * Cx[c], Ry, Cells[c], c == 0 ? Tc : Wt, 0.9f, false); }
+		}
+		Text(W * 0.5f, H * 0.86f, TEXT("1 = もう一度（同じロール）   ／   2 = ロールを変えて   ／   3 = タイトルへ"), Acc, 1.15f, true);
 	}
 }

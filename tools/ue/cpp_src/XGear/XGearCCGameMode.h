@@ -89,6 +89,14 @@ private:
 	void FirstTick();
 	void SpawnDummies();
 	void TickPracticeKeys(float Dt);
+	// 🔴 段 6: CORE CONQUEST の導線（docs/89 §5・§8）= キーを読む・ロールを当てる（味方の bot が譲る）・試合を始める・リザルト
+	void TickFlow(float Dt);
+	void StartFlowMatch(int32 R);
+	void LeaveFlowToTitle(const TCHAR* Why);
+	float FlowT = 0.f;
+	float FlowRigUpAt = -1.f;
+	FKey FlowRigKey;
+	bool bFlowRigRoleDone = false, bFlowRigResultDone = false;
 	void SetColorRow(bool bOn);
 	void TickRig(float Dt);
 	void RigGrid();

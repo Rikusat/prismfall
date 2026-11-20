@@ -1,4 +1,5 @@
 #include "XGearCCGameMode.h"
+#include "XGearCCFlow.h"   // 🔴 段 6: CORE CONQUEST の導線
 #include "XGearPlatform.h"   // 🔴 段 6: 名札（手元の親の名前）
 #include "XGearCCCfg.h"
 #include "XGearCCBoard.h"
@@ -58,6 +59,14 @@ using namespace XGearCC;
 // ════ CFG（-1 = XGearCCTuning の値）════
 //   🔴 完成フェーズ 段 1 ④-1: 挙動の組・エイム・機体の灯の cvar とアクセサは XGearCCCfg.cpp へ移した（GameMode の同じ名前の関数は転送）
 static int32 GXGearCCRole = -1;
+// 🔴 段 6: 導線の台本（実キーの口）: 1 = ロール選択で 2 秒後に 4（ジャマー）・リザルトで 3 秒後に 3（タイトル）を押す
+static int32 GXGearCCFlowRig = 0;
+static FAutoConsoleVariableRef CVarXGearCCFlowRig(TEXT("xgear.CCFlowRig"), GXGearCCFlowRig,
+	TEXT("CC 段 6: 導線の台本（1 = ロール選択で 2 秒後に 4・リザルトで 3 秒後に 3 を実キーの口で押す）。既定 0"));
+static void CCSetCvarInt(const TCHAR* Name, int32 V)
+{
+	if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(Name)) { Cv->Set(V, ECVF_SetByConsole); }
+}
 static FAutoConsoleVariableRef CVarXGearCCRole(TEXT("xgear.CCRole"), GXGearCCRole,
 	TEXT("CC: 自機の役割（-1 = 既定 0 / 0 = ASSAULT / 1 = DEFENDER / 2 = SUPPORT / 3 = OPERATOR）"));
 // 🔴 C-4H 段 7（Ric 2026-11-17 docs/78 §5d-2）: CORE CONQUEST は 4 vs 4（計 8 機）= 1 チームの機体の数。5 = 前の 5v5（出撃点は 1 チーム 5 つのまま = 戻せる）
@@ -340,6 +349,13 @@ void AXGearCCGameMode::FirstTick()
 	//   🔴 ここは初回 Tick（-ExecCmds の cvar は BeginPlay より後に効く）。xgear.Shell 0（無人リグ）ならシェルを作らない。
 	//   🔴 TITLE へ落とさない: TITLE は王の蓋（AXGearKingLid = PRISMFALL のクラス）を建てる。CC のマップへ直に来たときは
 	//      自分のステージを保留の鍵に入れ、シェルの初回 Tick が確認部屋へ直行するようにする。
+	// 🔴 段 6: 導線の外の入り方（確認部屋・無人のリグ）で着いた = 導線が立てた試合の旗を戻す（-ExecCmds の xgear.CCMatch はそのまま）
+	if (!XGearShellCCMatchPending() && XGearCCFlow::FlowSetMatch())
+	{
+		CCSetCvarInt(TEXT("xgear.CCMatch"), 0);
+		XGearCCFlow::SetFlowSetMatch(false);
+	}
+	if (!XGearShellCCMatchPending()) { XGearCCFlow::SetStage(XGearCCFlow::EStage::Off, TEXT("導線の外の入り方")); }
 	if (AXGearShell::ShellEnabled())
 	{
 		const FString MapShort = CCMapShort(GetWorld());
@@ -354,7 +370,15 @@ void AXGearCCGameMode::FirstTick()
 		}
 		else
 		{
-			if (XGearShellPendingStage().IsEmpty())
+			if (XGearShellCCMatchPending())
+			{
+				// 🔴 段 6: モードの CORE CONQUEST・リザルトの「もう一度」で着いた = ロール選択（確認部屋へ行かない）。規則はロールを選んでから始める
+				CCSetCvarInt(TEXT("xgear.CCMatch"), 0);
+				XGearCCFlow::SetFlowSetMatch(true);
+				FlowT = 0.f;
+				XGearCCFlow::SetStage(XGearCCFlow::EStage::RoleSelect, XGearCCFlow::KeptRole() >= 0 ? TEXT("到着（もう一度 = 同じロール）") : TEXT("到着"));
+			}
+			else if (XGearShellPendingStage().IsEmpty())
 			{
 				XGearShellSetPendingStage(MyKey, true);
 				UE_LOG(LogTemp, Warning, TEXT("[CC] 直に起動 → 確認部屋へ直行（保留の鍵 = %s・TITLE を経ない）"), *MyKey);
@@ -541,6 +565,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		}
 	}
 	TickPracticeKeys(DeltaSeconds);
+	TickFlow(DeltaSeconds);   // 🔴 段 6: CORE CONQUEST の導線（規則の口の前 = ロールを当ててから始める）
 	TickRig(DeltaSeconds);
 	// 🔴 完成フェーズ 段 3: 規則（既定 切 = xgear.CCMatch 0）。機体を置き終えた後（最初の Tick の後）に始める
 	if (UXGearCCRules::MatchWanted())
@@ -937,6 +962,121 @@ static bool CCHatchKeySpot(int32 H, FVector2D& OutP, float& OutYaw, float& OutZ)
 	OutYaw = FMath::RadiansToDegrees(FMath::Atan2(Look.Y - OutP.Y, Look.X - OutP.X));
 	OutZ = ZTop - (40.f - AM) * 0.0667f;
 	return true;
+}
+
+// ════ 🔴 段 6: CORE CONQUEST の導線（docs/89 §5・§8）════
+//   キーを読むのはここ（親の機械）。描くのは HUD（XGearCCFlow の段を読む）。規則は変えない（得点・時計・相）。
+void AXGearCCGameMode::TickFlow(float Dt)
+{
+	using namespace XGearCCFlow;
+	if (Stage() == EStage::Off) { return; }
+	FlowT += Dt;
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	auto Pressed = [&](const FKey& K) { return PC && PC->WasInputKeyJustPressed(K); };
+	// 台本の実キー: 押した 0.15 秒後に離す
+	if (FlowRigUpAt >= 0.f && FlowT >= FlowRigUpAt) { KeyInject(FlowRigKey, false); FlowRigUpAt = -1.f; }
+	auto RigPress = [&](const FKey& K, const TCHAR* What)
+	{
+		KeyInject(K, true);
+		FlowRigKey = K;
+		FlowRigUpAt = FlowT + 0.15f;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] %s で %s を実キーの口で押した"), StageName(Stage()), What);
+	};
+	const AXGearCCGameState* GSf = AXGearCCGameState::Get(GetWorld());
+	switch (Stage())
+	{
+	case EStage::RoleSelect:
+	{
+		int32 R = -1;
+		static const FKey RK[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
+		for (int32 i = 0; i < 5; ++i) { if (Pressed(RK[i])) { R = i; } }
+		if (R < 0 && KeptRole() >= 0 && FlowT >= 0.5f) { R = KeptRole(); }   // もう一度 = 同じロール（選択の画面は一瞬だけ）
+		if (R < 0 && GXGearCCFlowRig != 0 && !bFlowRigRoleDone && FlowT >= 2.f) { bFlowRigRoleDone = true; RigPress(EKeys::Four, TEXT("4（ジャマー）")); }
+		if (R >= 0) { StartFlowMatch(R); }
+		else if (Pressed(EKeys::Escape)) { LeaveFlowToTitle(TEXT("ロール選択の Esc")); }
+		break;
+	}
+	case EStage::Live:
+		if (GSf && GSf->Phase == EXGearCCPhase::Ended)
+		{
+			FlowT = 0.f;
+			SetStage(EStage::Result, TEXT("試合が終わった"));
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] リザルト: 勝ち %d（%s）・点 A %.0f / B %.0f・点の推移 %d 点"), int32(GSf->Winner), GSf->Winner == PlayerTeam ? TEXT("自分のチーム") : TEXT("相手 / 引き分け"),
+			       GSf->ScoreA, GSf->ScoreB, GSf->ScoreHistA.Num());
+			break;
+		}
+		if (LeaveConfirm())
+		{
+			if (Pressed(EKeys::Enter)) { LeaveFlowToTitle(TEXT("試合の途中で抜けた")); }
+			else if (Pressed(EKeys::Escape)) { SetLeaveConfirm(false); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 抜けるのをやめた（試合を続ける）")); }
+		}
+		else if (Pressed(EKeys::Escape)) { SetLeaveConfirm(true); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] 試合の途中の Esc =「タイトルへ戻る？」を出した")); }
+		break;
+	case EStage::Result:
+	{
+		if (GXGearCCFlowRig != 0 && !bFlowRigResultDone && FlowT >= 3.f) { bFlowRigResultDone = true; RigPress(EKeys::Three, TEXT("3（タイトルへ）")); }
+		const AXGearCCPawn* Me = PlayerPawn();
+		if (Pressed(EKeys::One))
+		{
+			SetKeptRole(Me ? Me->RoleIdx : -1);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] リザルトの 1 = もう一度（同じロール %d）"), Me ? Me->RoleIdx : -1);
+			if (ShellActor) { ShellActor->RequestCCMatch(TEXT("リザルトの もう一度")); }
+		}
+		else if (Pressed(EKeys::Two))
+		{
+			SetKeptRole(-1);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] リザルトの 2 = ロールを変えて"));
+			if (ShellActor) { ShellActor->RequestCCMatch(TEXT("リザルトの ロールを変えて")); }
+		}
+		else if (Pressed(EKeys::Three) || Pressed(EKeys::Escape)) { LeaveFlowToTitle(TEXT("リザルトの タイトルへ")); }
+		break;
+	}
+	default: break;
+	}
+}
+
+void AXGearCCGameMode::StartFlowMatch(int32 R)
+{
+	R = FMath::Clamp(R, 0, RoleCount() - 1);
+	// 🔴 ロールは 1 チームで被らない・人が優先（docs/89 §5・§13.1）: 選んだロールを持つ味方の bot は、自機の出撃点の役（既定 = アサルト）へ譲る
+	const int32 HumanDefault = 0;
+	FString Yield = TEXT("なし");
+	if (R != HumanDefault)
+	{
+		for (AXGearCCPawn* D : Dummies)
+		{
+			if (D && D->Team == PlayerTeam && D->RoleIdx == R)
+			{
+				D->RoleIdx = HumanDefault;
+				D->GearKey = GearKeyForRole(HumanDefault);
+				D->ApplyGear(D->GearKey);
+				D->ApplyRole(HumanDefault);
+				D->ApplyTeamLook();
+				Yield = FString::Printf(TEXT("%s（%s → %s）"), *D->NameTag, Roles[R].Name, Roles[HumanDefault].Name);
+			}
+		}
+	}
+	GXGearCCRole = R;
+	LastRole = R;   // 下の配り直しの口を二度通さない（ここで当てる = 規則が始まる前に HP の上限が役に合う）
+	if (AXGearCCPawn* Me = PlayerPawn()) { Me->Configure(PlayerTeam, R, GearKeyForRole(R)); }
+	CCSetCvarInt(TEXT("xgear.CCMatch"), 1);
+	XGearCCFlow::SetFlowSetMatch(true);
+	XGearCCFlow::SetKeptRole(-1);
+	XGearCCFlow::SetStage(XGearCCFlow::EStage::Live, TEXT("ロールを選んだ"));
+	int32 Dup = 0;
+	TSet<int32> Seen;
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->Team == PlayerTeam && !It->bIsDecoy) { if (Seen.Contains(It->RoleIdx)) { ++Dup; } Seen.Add(It->RoleIdx); } }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] ロール = %s ｜ 譲った味方の bot = %s ｜ 自分のチームのロールの重なり %d ｜ 秒読みの後に試合"), Roles[R].Name, *Yield, Dup);
+}
+
+void AXGearCCGameMode::LeaveFlowToTitle(const TCHAR* Why)
+{
+	XGearCCFlow::SetKeptRole(-1);
+	XGearCCFlow::SetStage(XGearCCFlow::EStage::Off, Why);
+	CCSetCvarInt(TEXT("xgear.CCMatch"), 0);
+	XGearCCFlow::SetFlowSetMatch(false);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] タイトルへ（%s）"), Why);
+	if (ShellActor) { ShellActor->RequestToCanonTitle(Why); }
 }
 
 void AXGearCCGameMode::TickPracticeKeys(float Dt)

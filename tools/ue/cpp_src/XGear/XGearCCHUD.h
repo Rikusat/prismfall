@@ -16,6 +16,7 @@ class XGEAR5_API AXGearCCHUD : public AHUD
 public:
 	virtual void DrawHUD() override;
 private:
+	void DrawFlowOverlay(class AXGearCCPawn* Me);   // 🔴 段 6: CORE CONQUEST の導線の画面（XGearCCFlow の段を読む）
 	// 🔴 段 6（docs/89 §7.2）: 中央上の知らせの行（2.5 秒ずつ順に）。配られた試合の状態の変わり目を手元で拾う
 	TArray<TPair<FString, float>> EventQ;
 	int8 SeenCoreOwner = -2, SeenSub[2] = { -2, -2 };
