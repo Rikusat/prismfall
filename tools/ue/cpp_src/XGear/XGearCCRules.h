@@ -42,6 +42,9 @@ public:
 	bool LastScanOf(int32 Team, FVector2D& OutXY, float& OutAgo) const;   // そのチームの最後のリコンスキャン（味方は見ている）
 	FVector2D ScanXY[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
 	float ScanAt[2] = { -1000.f, -1000.f };
+	FString EndWhy;                              // 試合の終わり方（時間切れ・勝利の点・延長…）= 記録の行
+	TArray<FVector2D> RepairXY;                  // 🔴 段 5（docs/89 §2）: 修理点（配置ファイルの res）
+	double RepairHealed = 0.0;                   // 証人: 修理点で戻した HP の合計
 
 private:
 	UPROPERTY() TObjectPtr<AXGearCCGameState> GS;

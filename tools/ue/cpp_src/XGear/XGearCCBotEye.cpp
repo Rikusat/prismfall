@@ -109,7 +109,12 @@ void XGearCCBotEye::FillWorld(const FCtx& C, int32 Team, FWorldV& Out)
 			if (S.Kind == TEXT("sub") && Out.NSub < 2) { Out.SubXY[Out.NSub++] = S.P; }
 			else if (S.Kind == TEXT("base") && S.Team == Team) { Out.BaseMine = S.P; }
 			else if (S.Kind == TEXT("base") && S.Team == 1 - Team) { Out.BaseFoe = S.P; }
+			else if (S.Kind == TEXT("res") && Out.NRes < 4) { Out.ResXY[Out.NRes++] = S.P; }
 		}
+	}
+	{
+		FVector2D Hc; float Zt = 0.f, Zf = 0.f, Sz = 0.f;
+		if (XGearCCExt::NumHatches() > 0 && XGearCCExt::GetHatch(0, Hc, Zt, Zf, Sz)) { Out.InteriorZ = Zf; }
 	}
 	// 橋（全員に配られた時刻から）: 倒れ始めた時刻 + 倒れる秒 = 渡れる
 	if (GS->BridgeFallTime >= 0.f)

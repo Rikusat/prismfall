@@ -13,6 +13,7 @@
 #include "XGearCCFlow.h"
 #include "XGearCCSimStat.h"
 #include "XGearCCTuning.h"
+#include "XGearCCExt.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "Misc/App.h"
@@ -58,6 +59,35 @@ void UXGearCCBots::Begin(UXGearCCRules* InRules)
 	bBegun = true;
 	Seed = (GXGearCCBotSeed >= 0) ? GXGearCCBotSeed : XGearCCSimStat::EntropySeed();
 	Bots.Reset();
+	// 道の網（盤面の経路と周回の折れ線から・試合の頭で 1 回）+ 到達の行
+	if (const UXGearCCBoard* Bd = UXGearCCBoard::Get(GetWorld()))
+	{
+		Nav = MakeShared<FNav>();
+		BuildNav(GetWorld(), *Bd, *Nav);
+		float Zi = 0.f;
+		{ FVector2D Hc; float Zt = 0.f, Sz = 0.f; if (XGearCCExt::NumHatches() > 0) { XGearCCExt::GetHatch(0, Hc, Zt, Zi, Sz); } }
+		TArray<FWallSeg, TInlineAllocator<4>> NoWalls;
+		for (int32 t = 0; t < 2; ++t)
+		{
+			FVector2D Sp = FVector2D::ZeroVector, Base = FVector2D::ZeroVector;
+			for (const FXGearCCSpawn& S : Bd->Spawns) { if (S.Team == t) { Sp = S.P; break; } }
+			FString Row;
+			auto Reach = [&](const TCHAR* Name, const FVector2D& To, float ToZ, bool bBridge)
+			{
+				TArray<FVector2D> Pth; float Len = 0.f;
+				const bool bOk = Nav->Path(Sp, 0.f, To, ToZ, bBridge, bBridge, NoWalls, Pth, Len);
+				const float End = (bOk && Pth.Num() > 0) ? float(FVector2D::Distance(Pth.Last(), To)) : -1.f;
+				Row += FString::Printf(TEXT(" %s %s %.0f m（終わりの節から %.1f m）"), Name, bOk ? TEXT("届く") : TEXT("🔴 届かない"), Len, End);
+			};
+			Reach(TEXT("コアの内部"), Sp.GetSafeNormal() * 22.f, Zi, false);
+			int32 Ks = 0;
+			for (const FXGearCCSite& S : Bd->Sites) { if (S.Kind == TEXT("sub")) { Reach(*FString::Printf(TEXT("｜ サブ %d"), Ks++), S.P, 0.f, false); } }
+			int32 Kr = 0;
+			for (const FXGearCCSite& S : Bd->Sites) { if (S.Kind == TEXT("res")) { Reach(*FString::Printf(TEXT("｜ 修理点 %d"), Kr++), S.P, 0.f, false); } }
+			Reach(TEXT("｜ 橋 → 落とし口 → 内部"), FVector2D(22.f, 0.f), Zi, true);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NAV] 到達（チーム %s の出撃点から）:%s"), t == 0 ? TEXT("A") : TEXT("B"), *Row);
+		}
+	}
 	Attach();
 	int32 Na = 0, Nb = 0;
 	for (const FBot& B : Bots) { if (B.P.IsValid()) { (B.P->Team == 0 ? Na : Nb) += 1; } }
@@ -71,7 +101,6 @@ void UXGearCCBots::Attach()
 {
 	UWorld* W = GetWorld();
 	AXGearCCGameMode* GM = AXGearCCGameMode::Get(W);
-	const UXGearCCBoard* Brd = UXGearCCBoard::Get(W);
 	if (!W || !Rules) { return; }
 	for (int32 i = 0; i < Rules->NumHomes(); ++i)
 	{
@@ -86,17 +115,10 @@ void UXGearCCBots::Attach()
 		B.Par = MakeParams(Lv);
 		B.Mem.Rng.Initialize(Seed * 7919 + Slot * 104729 + 17);
 		B.EyeT = float(Slot) * 0.0125f;
-		// 波 1 の道 = チームの経路（中央・左右の脇）を機体の並びで割り当てる
-		if (Brd)
-		{
-			static const TCHAR* Names[] = { TEXT("center"), TEXT("flank_W"), TEXT("flank_E") };
-			const FString Want = Names[Slot % 3];
-			for (const FXGearCCRoute& R : Brd->Routes) { if (R.Team == P->Team && R.Name == Want) { B.Mem.Path = R.Pts; break; } }
-		}
 		// 🔴 入力を置く順をそろえる: 規則の側（GameMode）→ 運動 → 機体。bot の入力は規則の側の Tick で置き、同じフレームの運動の刻みが使う
 		if (GM) { P->Move->PrimaryComponentTick.AddPrerequisite(GM, GM->PrimaryActorTick); }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] 付けた: 番号 %d = %s（チーム %s・%s・強さ %d）・道の点 %d"), Slot, *P->NameTag, P->Team == 0 ? TEXT("A") : TEXT("B"),
-		       Roles[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)].Name, Lv, B.Mem.Path.Num());
+		UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] 付けた: 番号 %d = %s（チーム %s・%s・強さ %d）"), Slot, *P->NameTag, P->Team == 0 ? TEXT("A") : TEXT("B"),
+		       Roles[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)].Name, Lv);
 	}
 }
 
@@ -149,8 +171,27 @@ void UXGearCCBots::Tick(float Dt)
 		AXGearCCPawn* P = B.P.Get();
 		if (!P || !P->Move) { continue; }
 		if (P->IsPlayerControlled()) { P->Move->bBotIn = false; continue; }   // 人が乗った = 頭を外す
+		const int32 Stuck0 = B.Mem.StuckN;
 		if (GXGearCCBotFreeze == P->Team) { B.Cmd = FCmd(); B.Cmd.bBrake = true; }
 		else { Think(B.View, Nav.Get(), B.Par, B.Mem, Dt, B.Cmd); }
+		if (B.Mem.StuckN != Stuck0 && StuckLogged < 40)
+		{
+			++StuckLogged;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] t=%.2f 動けない: %s（%s）位置 (%.1f, %.1f) 高さ %.1f・目的 %d → 後退して道を取り直す"), GS->Elapsed(), *P->NameTag,
+			       Roles[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)].Name, B.Mem.LastStuckXY.X, B.Mem.LastStuckXY.Y, B.View.Me.Z, B.Mem.Objective);
+		}
+		// 計器: 行った所（1 コアの内部 / 2 自陣のサブ / 4 敵のサブ / 8 橋の上）
+		if (!P->bDead)
+		{
+			if (B.View.Me.bInCore) { B.Visit |= 1; }
+			for (int32 s = 0; s < B.View.W.NSub; ++s)
+			{
+				if (FVector2D::Distance(B.View.Me.Pos, B.View.W.SubXY[s]) > 18.f) { continue; }
+				const bool bOwn = FVector2D::DistSquared(B.View.W.SubXY[s], B.View.W.BaseMine) <= FVector2D::DistSquared(B.View.W.SubXY[1 - s], B.View.W.BaseMine);
+				B.Visit |= bOwn ? 2 : 4;
+			}
+			if (B.View.Me.Z > 10.f && !B.View.Me.bFlying && XGearCCExt::InBridgeFall(FVector2D(P->GetActorLocation().X, P->GetActorLocation().Y), 0.f)) { B.Visit |= 8; }
+		}
 		UXGearCCMovement::FCCInput In;
 		In.Throttle = FMath::Clamp(B.Cmd.Throttle, -1.f, 1.f);
 		In.Steer = FMath::Clamp(B.Cmd.Steer, -1.f, 1.f);
@@ -200,11 +241,12 @@ void UXGearCCBots::LogResult(const AXGearCCGameState* GS)
 		const AXGearCCPawn* P = B.P.Get();
 		if (!P) { continue; }
 		K[FMath::Clamp(P->Team, 0, 1)] += int32(P->CCStats.Kills);
-		Rows += FString::Printf(TEXT(" bot=%s,%d,%d,%d,%d,%d,%.0f,%.0f,%.0f,%d,%.1f,%.1f,%.0f"), *P->NameTag, P->Team, P->RoleIdx, int32(P->CCStats.Kills), int32(P->CCStats.Assists), int32(P->CCStats.Deaths),
-		                        P->CCStats.Damage, P->StatHealAcc, P->StatCapAcc, B.Mem.StuckN, B.Mem.IdleSec, B.Mem.AliveSec, B.Mem.DistM);
+		Rows += FString::Printf(TEXT(" bot=%s,%d,%d,%d,%d,%d,%.0f,%.0f,%.0f,%d,%.1f,%.1f,%.0f,%d,%d,%.0f/%.0f/%.0f/%.0f/%.0f/%.0f/%.0f"), *P->NameTag, P->Team, P->RoleIdx, int32(P->CCStats.Kills), int32(P->CCStats.Assists), int32(P->CCStats.Deaths),
+		                        P->CCStats.Damage, P->StatHealAcc, P->StatCapAcc, B.Mem.StuckN, B.Mem.IdleSec, B.Mem.AliveSec, B.Mem.DistM, int32(B.Visit), B.Mem.NoPathN,
+		                        B.Mem.ObjSec[0], B.Mem.ObjSec[1], B.Mem.ObjSec[2], B.Mem.ObjSec[3], B.Mem.ObjSec[4], B.Mem.ObjSec[5], B.Mem.ObjSec[6]);
 	}
 	const int32 La = (GXGearCCBotLevelA >= 0) ? GXGearCCBotLevelA : GXGearCCBotLevel, Lb = (GXGearCCBotLevelB >= 0) ? GXGearCCBotLevelB : GXGearCCBotLevel;
-	UE_LOG(LogTemp, Warning, TEXT("[CC-MATCH] 結果 seed=%d comp=%d levelA=%d levelB=%d winner=%d scoreA=%.1f scoreB=%.1f t=%.2f len=%.0f killsA=%d killsB=%d shots=%lld hits=%lld coreOwner=%d sub0=%d sub1=%d fixed=%d ｜%s"),
+	UE_LOG(LogTemp, Warning, TEXT("[CC-MATCH] 結果 seed=%d comp=%d levelA=%d levelB=%d winner=%d scoreA=%.1f scoreB=%.1f t=%.2f len=%.0f killsA=%d killsB=%d shots=%lld hits=%lld coreOwner=%d sub0=%d sub1=%d fixed=%d why=%s ｜%s"),
 	       Seed, GXGearCCBotComp, La, Lb, int32(GS->Winner), GS->ScoreA, GS->ScoreB, GS->Elapsed(), GS->MatchLengthSec, K[0], K[1], Rules->ShotsFired, Rules->ShotsHit,
-	       int32(GS->CoreOwner), int32(GS->SubOwner0), int32(GS->SubOwner1), FApp::UseFixedTimeStep() ? 1 : 0, *Rows);
+	       int32(GS->CoreOwner), int32(GS->SubOwner0), int32(GS->SubOwner1), FApp::UseFixedTimeStep() ? 1 : 0, *Rules->EndWhy.Replace(TEXT(" "), TEXT("_")), *Rows);
 }

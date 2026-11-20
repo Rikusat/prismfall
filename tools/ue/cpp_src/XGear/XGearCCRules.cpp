@@ -126,6 +126,8 @@ void UXGearCCRules::Begin()
 	{
 		for (const FXGearCCSite& S : B->Sites) { if (S.Kind == TEXT("sub") && SubXY.Num() < 2) { SubXY.Add(S.P); } }
 		for (const FXGearCCSite& S : B->Sites) { if (S.Kind == TEXT("base") && S.Team >= 0 && S.Team < 2) { BaseXY[S.Team] = S.P; bBase[S.Team] = true; } }
+		RepairXY.Reset();
+		for (const FXGearCCSite& S : B->Sites) { if (S.Kind == TEXT("res")) { RepairXY.Add(S.P); } }
 	}
 	GS->Phase = EXGearCCPhase::PreMatch;
 	GS->MatchStartTime = -1.f;
@@ -185,6 +187,7 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 {
 	GS->Phase = EXGearCCPhase::Ended;
 	GS->EndedTime = Now();
+	EndWhy = Why;
 	int32 Win = (GS->ScoreA > GS->ScoreB) ? 0 : ((GS->ScoreB > GS->ScoreA) ? 1 : -1);
 	if (Win < 0) { Win = (CoreLastOwner >= 0) ? CoreLastOwner : 2; }   // 同点 = コアを最後に持っていた側 → それも無ければ引き分け
 	GS->Winner = int8(Win);
@@ -521,6 +524,20 @@ void UXGearCCRules::TickBases(float Dt)
 		AXGearCCPawn* P = *It;
 		if (P->bDead || P->HP >= P->MaxHP || !InBase(P->Team, P->MapXY())) { continue; }
 		P->HP = FMath::Min(P->MaxHP, P->HP + BaseHealPerSec * Dt);
+	}
+	// 🔴 段 5（docs/89 §2）: 修理点（資源点）= 2 秒被弾が無ければ 120 HP/s + EN の回復。どちらのチームも使える・影分身は数えない
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		if (P->bDead || P->bIsDecoy || P->MaxHP <= 0.f || Now() - P->Sk.LastHurtTime < RepairDelaySec) { continue; }
+		const FVector2D XY = P->MapXY();
+		bool bAt = false;
+		for (const FVector2D& R : RepairXY) { if (FVector2D::DistSquared(XY, R) <= RepairRM * RepairRM) { bAt = true; break; } }
+		if (!bAt) { continue; }
+		const float H0 = P->HP;
+		P->HP = FMath::Min(P->MaxHP, P->HP + RepairHPPerSec * Dt);
+		RepairHealed += double(P->HP - H0);
+		P->Sk.EN = FMath::Min(100.f, P->Sk.EN + RepairENPerSec * Dt);
 	}
 }
 

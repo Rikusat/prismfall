@@ -1,0 +1,308 @@
+// XGearCCBotNav — bot の道の網（完成フェーズ 段 5・docs/89 §10.1-4）。🔴 サーバーだけ。機体は読まない（世界の形と盤面の表だけ）。
+//   作り方: 配置ファイルの route（青 + 赤の写し）と loop の折れ線 → 約 4 m で間引いた節。同じ所を通る折れ線の節は 1.5 m で 1 つにまとめる。
+//           折れ線どうしの繋ぎ = 8 m 以内の節を「足元の床が続いている + いちばん幅の広い機体の箱の掃きが通る」で確かめてから。
+//           橋 = 周回 bridge_* の ^1 の点（葉の上）と !drop（落とし口）。葉の上は地上の節とまとめない・繋がない・落とし口へ向かう一方通行。
+//           内部 = 半径 24 m と 12 m の輪の節を足す（内部は開けた床 = 入口の節どうしを遠回りさせない）。
+//   🔴 route の bridge_core は使わない（葉の上の点に印が無い = 地上の節と混ざる）。葉は周回 bridge_* から取る。
+#include "XGearCCBot.h"
+#include "XGearCCBoard.h"
+#include "XGearCCExt.h"
+#include "XGearCCTuning.h"
+#include "Engine/World.h"
+
+using namespace XGearCCBot;
+
+namespace
+{
+	constexpr float NodeStepM = 4.f, MergeM = 1.5f, LinkM = 8.f, InteriorLinkM = 15.f;
+
+	bool FloorAt(UWorld* W, const FVector2D& P, float TopZM, float& OutZM)
+	{
+		FHitResult H;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(CCBotNavFloor), false);
+		const FVector A = UXGearCCBoard::MapToWorld(P, TopZM * 100.f), B = UXGearCCBoard::MapToWorld(P, (TopZM - 40.f) * 100.f);
+		// 世界の動かない物だけ（出撃点に立っている機体を床と読まない）
+		if (!W->LineTraceSingleByObjectType(H, A, B, FCollisionObjectQueryParams(ECC_WorldStatic), Q) || H.ImpactNormal.Z < 0.5f) { return false; }
+		OutZM = float(H.ImpactPoint.Z) / 100.f;
+		return true;
+	}
+
+	// 2 つの節の間を機体が走れるか: 1 m ごとの床が続いていて（段差 0.6 m まで）、いちばん幅の広い機体の箱の掃きが世界の物に当たらない
+	bool SegWalkable(UWorld* W, const FNavNode& A, const FNavNode& B)
+	{
+		const float Len = float(FVector2D::Distance(A.P, B.P));
+		const int32 N = FMath::Max(1, FMath::CeilToInt(Len));
+		float Zp = A.Z;
+		for (int32 i = 1; i <= N; ++i)
+		{
+			const FVector2D P = FMath::Lerp(A.P, B.P, float(i) / float(N));
+			float Z = 0.f;
+			if (!FloorAt(W, P, Zp + 2.f, Z) || FMath::Abs(Z - Zp) > 0.6f) { return false; }
+			Zp = Z;
+		}
+		if (FMath::Abs(Zp - B.Z) > 0.6f) { return false; }
+		const FVector S = UXGearCCBoard::MapToWorld(A.P, (A.Z + 1.3f) * 100.f), E = UXGearCCBoard::MapToWorld(B.P, (B.Z + 1.3f) * 100.f);
+		const FQuat Rot = FRotationMatrix::MakeFromX((E - S).GetSafeNormal()).ToQuat();
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(CCBotNavSweep), false);
+		FHitResult H;
+		return !W->SweepSingleByObjectType(H, S, E, Rot, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeBox(FVector(60.f, 140.f, 40.f)), Q);
+	}
+
+	float SegSegDist(const FVector2D& A, const FVector2D& B, const FVector2D& C, const FVector2D& D)
+	{
+		auto PtSeg = [](const FVector2D& P, const FVector2D& S0, const FVector2D& S1)
+		{
+			const FVector2D V = S1 - S0;
+			const float T = FMath::Clamp(float(FVector2D::DotProduct(P - S0, V) / FMath::Max(V.SizeSquared(), 1e-6)), 0.f, 1.f);
+			return float(FVector2D::Distance(P, S0 + V * T));
+		};
+		auto Cross = [](const FVector2D& U, const FVector2D& V) { return U.X * V.Y - U.Y * V.X; };
+		const FVector2D R = B - A, S = D - C;
+		const double Den = Cross(R, S);
+		if (FMath::Abs(Den) > 1e-9)
+		{
+			const double T = Cross(C - A, S) / Den, U = Cross(C - A, R) / Den;
+			if (T >= 0.0 && T <= 1.0 && U >= 0.0 && U <= 1.0) { return 0.f; }
+		}
+		return FMath::Min(FMath::Min(PtSeg(A, C, D), PtSeg(B, C, D)), FMath::Min(PtSeg(C, A, B), PtSeg(D, A, B)));
+	}
+}
+
+int32 FNav::Nearest(const FVector2D& P, float Z, bool bLeafOK) const
+{
+	int32 Best = -1;
+	float BestD = 1e18f;
+	const int32 Cx = FMath::FloorToInt(P.X / 8.f), Cy = FMath::FloorToInt(P.Y / 8.f);
+	for (int32 Ring = 1; Ring <= 6 && Best < 0; ++Ring)
+	{
+		for (int32 dx = -Ring; dx <= Ring; ++dx)
+		{
+			for (int32 dy = -Ring; dy <= Ring; ++dy)
+			{
+				const int64 Key = (int64(Cx + dx + 4096) << 20) | int64(Cy + dy + 4096);
+				const TArray<int32>* L = Grid.Find(Key);
+				if (!L) { continue; }
+				for (int32 i : *L)
+				{
+					const FNavNode& N = Nodes[i];
+					const bool bLeaf = (N.Flags & Leaf) != 0;
+					if (bLeaf && !bLeafOK) { continue; }
+					const float Dz = FMath::Abs(N.Z - Z);
+					float D = float(FVector2D::DistSquared(N.P, P)) + ((Dz > 3.f) ? 1e6f : 0.f);
+					if (D < BestD) { BestD = D; Best = i; }
+				}
+			}
+		}
+	}
+	return Best;
+}
+
+bool FNav::Path(const FVector2D& From, float FromZ, const FVector2D& To, float ToZ, bool bBridgeOpen, bool bForceBridge,
+                const TArray<FWallSeg, TInlineAllocator<4>>& Walls, TArray<FVector2D>& Out, float& OutLenM) const
+{
+	Out.Reset();
+	OutLenM = 0.f;
+	const int32 S = Nearest(From, FromZ, FromZ > 10.f), G = Nearest(To, ToZ, false);
+	if (S < 0 || G < 0) { return false; }
+	const int32 N = Nodes.Num();
+	TArray<float> Cost; Cost.Init(1e18f, N);
+	TArray<int32> Prev; Prev.Init(-1, N);
+	TArray<uint8> Closed; Closed.Init(0, N);
+	struct FOpen { float F; int32 I; bool operator<(const FOpen& O) const { return F < O.F; } };
+	TArray<FOpen> Heap;
+	Cost[S] = 0.f;
+	Heap.HeapPush(FOpen{ float(FVector2D::Distance(Nodes[S].P, Nodes[G].P)), S });
+	while (Heap.Num() > 0)
+	{
+		FOpen Cur;
+		Heap.HeapPop(Cur, EAllowShrinking::No);
+		if (Closed[Cur.I]) { continue; }
+		Closed[Cur.I] = 1;
+		if (Cur.I == G) { break; }
+		const FNavNode& A = Nodes[Cur.I];
+		for (int32 J : A.Adj)
+		{
+			if (Closed[J]) { continue; }
+			const FNavNode& B = Nodes[J];
+			const bool bLeafA = (A.Flags & Leaf) != 0, bLeafB = (B.Flags & Leaf) != 0;
+			if (bLeafA || bLeafB)
+			{
+				if (!bBridgeOpen) { continue; }
+				if (bLeafA && bLeafB && B.Seq <= A.Seq) { continue; }   // 葉の上 = 落とし口へ向かう一方通行
+				if (bLeafA && !bLeafB && !(A.Flags & Hatch)) { continue; }   // 葉から地上へ戻るのは落とし口からだけ（= 内部へ落ちる）
+				if (!bLeafA && bLeafB && B.Seq != 0) { continue; }           // 葉へ上がるのは根元からだけ
+			}
+			if (!bLeafA && !bLeafB && Walls.Num() > 0)
+			{
+				bool bBlock = false;
+				for (const FWallSeg& Wl : Walls) { if (SegSegDist(A.P, B.P, Wl.A, Wl.B) < 1.8f) { bBlock = true; break; } }
+				if (bBlock) { continue; }
+			}
+			float Step = float(FVector2D::Distance(A.P, B.P));
+			if (bForceBridge && (bLeafA || bLeafB)) { Step *= 0.2f; }   // 橋を使うと決めた機体 = 葉の上を安く数える
+			const float C2 = Cost[Cur.I] + Step;
+			if (C2 < Cost[J])
+			{
+				Cost[J] = C2;
+				Prev[J] = Cur.I;
+				Heap.HeapPush(FOpen{ C2 + float(FVector2D::Distance(B.P, Nodes[G].P)) * (bForceBridge ? 0.2f : 1.f), J });
+			}
+		}
+	}
+	if (!Closed[G]) { return false; }
+	TArray<int32> Rev;
+	for (int32 i = G; i >= 0; i = Prev[i]) { Rev.Add(i); if (i == S) { break; } }
+	for (int32 k = Rev.Num() - 1; k >= 0; --k) { Out.Add(Nodes[Rev[k]].P); }
+	for (int32 k = 1; k < Out.Num(); ++k) { OutLenM += float(FVector2D::Distance(Out[k - 1], Out[k])); }
+	return true;
+}
+
+namespace XGearCCBot
+{
+	// 盤面の表から網を作る（規則の側が試合の頭で 1 回）。戻り = 節の数
+	int32 BuildNav(UWorld* W, const UXGearCCBoard& B, FNav& Out)
+	{
+		Out = FNav();
+		auto AddNode = [&Out](const FVector2D& P, float Z, uint8 Flags, int32 Seq) -> int32
+		{
+			FNavNode N;
+			N.P = P; N.Z = Z; N.Flags = Flags; N.Seq = Seq;
+			const int32 I = Out.Nodes.Add(N);
+			Out.Grid.FindOrAdd(FNav::Cell(P)).Add(I);
+			return I;
+		};
+		auto FindNear = [&Out](const FVector2D& P, float Z, float R) -> int32
+		{
+			const int32 Cx = FMath::FloorToInt(P.X / 8.f), Cy = FMath::FloorToInt(P.Y / 8.f);
+			for (int32 dx = -1; dx <= 1; ++dx) { for (int32 dy = -1; dy <= 1; ++dy)
+			{
+				const TArray<int32>* L = Out.Grid.Find((int64(Cx + dx + 4096) << 20) | int64(Cy + dy + 4096));
+				if (!L) { continue; }
+				for (int32 i : *L)
+				{
+					const FNavNode& N = Out.Nodes[i];
+					if (!(N.Flags & FNav::Leaf) && FVector2D::Distance(N.P, P) <= R && FMath::Abs(N.Z - Z) <= 1.5f) { return i; }
+				}
+			} }
+			return -1;
+		};
+		auto Link = [&Out](int32 A, int32 C) { if (A >= 0 && C >= 0 && A != C) { Out.Nodes[A].Adj.AddUnique(C); Out.Nodes[C].Adj.AddUnique(A); } };
+		int32 NFloorMiss = 0;
+		// 折れ線 → 節。bLoop = 閉じた折れ線
+		auto AddPoly = [&](const FXGearCCRoute& R, bool bLoop)
+		{
+			const int32 N = R.Pts.Num();
+			if (N < 2) { return; }
+			int32 PrevNode = -1, FirstNode = -1;
+			FVector2D LastKept = R.Pts[0];
+			float Zhint = 0.f;
+			bool bHint = false;
+			for (int32 k = 0; k < N; ++k)
+			{
+				const uint8 Mk = R.Marks.IsValidIndex(k) ? R.Marks[k] : 0;
+				const bool bLeaf = (Mk & 1) != 0;
+				const bool bKeep = (k == 0) || (k == N - 1) || bLeaf || FVector2D::Distance(R.Pts[k], LastKept) >= NodeStepM
+				                   || (R.Marks.IsValidIndex(k - 1) && (R.Marks[k - 1] & 1));
+				if (!bKeep) { continue; }
+				int32 Node = -1;
+				if (bLeaf)
+				{
+					Node = AddNode(R.Pts[k], 20.f, FNav::Leaf | ((Mk & 2) ? FNav::Hatch : 0), k);
+				}
+				else
+				{
+					float Z = 0.f;
+					// 床 = 前の節の高さ + 3 m から下を見る（頭上の橋・結晶に当てない）。最初の点は 12 m から
+					if (!FloorAt(W, R.Pts[k], bHint ? Zhint + 3.f : 12.f, Z) && !FloorAt(W, R.Pts[k], 12.f, Z)) { ++NFloorMiss; continue; }
+					Zhint = Z; bHint = true;
+					Node = FindNear(R.Pts[k], Z, MergeM);
+					if (Node >= 0) { ++Out.NMerged; }
+					else { Node = AddNode(R.Pts[k], Z, (Z < -3.f) ? FNav::Interior : 0, 0); }
+				}
+				LastKept = R.Pts[k];
+				if (PrevNode >= 0 && PrevNode != Node) { Link(PrevNode, Node); ++Out.NPolyEdges; }
+				if (FirstNode < 0) { FirstNode = Node; }
+				PrevNode = Node;
+			}
+			if (bLoop && PrevNode >= 0 && FirstNode >= 0 && PrevNode != FirstNode) { Link(PrevNode, FirstNode); ++Out.NPolyEdges; }
+		};
+		for (const FXGearCCRoute& R : B.Routes) { if (!R.Name.StartsWith(TEXT("bridge_core"))) { AddPoly(R, false); } }
+		for (const FXGearCCRoute& L : B.Loops) { AddPoly(L, true); }
+		// 内部の輪（開けた床）
+		{
+			float Zc = 0.f;
+			TArray<int32> Ring;
+			for (const float Rr : { 24.f, 12.f })
+			{
+				const int32 Nn = (Rr > 20.f) ? 12 : 6;
+				for (int32 k = 0; k < Nn; ++k)
+				{
+					const float A = FMath::DegreesToRadians(360.f * float(k) / float(Nn) + ((Rr > 20.f) ? 0.f : 30.f));
+					const FVector2D P(Rr * FMath::Cos(A), Rr * FMath::Sin(A));
+					if (!FloorAt(W, P, 4.f, Zc)) { continue; }
+					int32 Node = FindNear(P, Zc, MergeM);
+					if (Node < 0) { Node = AddNode(P, Zc, (Zc < -3.f) ? FNav::Interior : 0, 0); }
+					Ring.Add(Node);
+				}
+			}
+			for (int32 a = 0; a < Ring.Num(); ++a)
+			{
+				for (int32 i = 0; i < Out.Nodes.Num(); ++i)
+				{
+					if (i == Ring[a] || (Out.Nodes[i].Flags & FNav::Leaf)) { continue; }
+					const FNavNode& Na = Out.Nodes[Ring[a]];
+					const FNavNode& Nb = Out.Nodes[i];
+					if (FVector2D::Distance(Na.P, Nb.P) > InteriorLinkM || Na.Adj.Contains(i)) { continue; }
+					if (SegWalkable(W, Na, Nb)) { Link(Ring[a], i); ++Out.NCross; } else { ++Out.NCrossRej; }
+				}
+			}
+		}
+		// 折れ線どうしの繋ぎ（8 m 以内・確かめた物だけ・近い順に 4 本まで）
+		const int32 N0 = Out.Nodes.Num();
+		for (int32 i = 0; i < N0; ++i)
+		{
+			if (Out.Nodes[i].Flags & FNav::Leaf) { continue; }
+			struct FCand { float D; int32 J; };
+			TArray<FCand, TInlineAllocator<16>> Cand;
+			const FVector2D P = Out.Nodes[i].P;
+			const int32 Cx = FMath::FloorToInt(P.X / 8.f), Cy = FMath::FloorToInt(P.Y / 8.f);
+			for (int32 dx = -1; dx <= 1; ++dx) { for (int32 dy = -1; dy <= 1; ++dy)
+			{
+				const TArray<int32>* L = Out.Grid.Find((int64(Cx + dx + 4096) << 20) | int64(Cy + dy + 4096));
+				if (!L) { continue; }
+				for (int32 j : *L)
+				{
+					if (j <= i || (Out.Nodes[j].Flags & FNav::Leaf) || Out.Nodes[i].Adj.Contains(j)) { continue; }
+					const float D = float(FVector2D::Distance(P, Out.Nodes[j].P));
+					if (D <= LinkM && FMath::Abs(Out.Nodes[j].Z - Out.Nodes[i].Z) <= 1.5f) { Cand.Add(FCand{ D, j }); }
+				}
+			} }
+			Cand.Sort([](const FCand& A, const FCand& C) { return A.D < C.D; });
+			int32 Made = 0;
+			for (const FCand& Cd : Cand)
+			{
+				if (Made >= 4) { break; }
+				if (SegWalkable(W, Out.Nodes[i], Out.Nodes[Cd.J])) { Link(i, Cd.J); ++Out.NCross; ++Made; } else { ++Out.NCrossRej; }
+			}
+		}
+		// 繋がりの数（計器）: いちばん大きい塊の節の数
+		int32 Big = 0, NComp = 0;
+		{
+			TArray<int32> Comp; Comp.Init(-1, Out.Nodes.Num());
+			for (int32 s = 0; s < Out.Nodes.Num(); ++s)
+			{
+				if (Comp[s] >= 0) { continue; }
+				int32 Cnt = 0;
+				TArray<int32> St; St.Add(s); Comp[s] = NComp;
+				while (St.Num() > 0) { const int32 u = St.Pop(EAllowShrinking::No); ++Cnt; for (int32 v : Out.Nodes[u].Adj) { if (Comp[v] < 0) { Comp[v] = NComp; St.Add(v); } } }
+				Big = FMath::Max(Big, Cnt);
+				++NComp;
+			}
+		}
+		int32 NLeaf = 0, NHatch = 0, NInt = 0;
+		for (const FNavNode& Nd : Out.Nodes) { NLeaf += (Nd.Flags & FNav::Leaf) ? 1 : 0; NHatch += (Nd.Flags & FNav::Hatch) ? 1 : 0; NInt += (Nd.Flags & FNav::Interior) ? 1 : 0; }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-NAV] 道の網: 節 %d（葉の上 %d・落とし口 %d・内部 %d・まとめた %d・床が無くて捨てた %d）・折れ線の辺 %d・確かめて繋いだ %d（退けた %d）・塊 %d（いちばん大きい塊 = 節 %d）"),
+		       Out.Nodes.Num(), NLeaf, NHatch, NInt, Out.NMerged, NFloorMiss, Out.NPolyEdges, Out.NCross, Out.NCrossRej, NComp, Big);
+		return Out.Nodes.Num();
+	}
+}

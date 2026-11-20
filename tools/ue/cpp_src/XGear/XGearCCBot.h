@@ -14,6 +14,8 @@
 class AXGearCCPawn;
 class UXGearCCRules;
 class AXGearCCGameState;
+class UWorld;
+class UXGearCCBoard;
 
 namespace XGearCCBot
 {
@@ -81,7 +83,10 @@ namespace XGearCCBot
 		int32 SubOwner[2] = { 0, 0 };           // 0 中立 / 1 自分 / 2 相手
 		float BridgeDownIn = -1.f;              // 橋を渡れるまでの秒（0 = 渡れる・< 0 = まだ倒れていない）
 		float ZoneRM = 31.f;
+		float InteriorZ = 0.f;                  // コアの内部の床の高さ m
 		FVector2D BaseMine = FVector2D::ZeroVector, BaseFoe = FVector2D::ZeroVector;
+		int32 NRes = 0;
+		FVector2D ResXY[4] = { FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector, FVector2D::ZeroVector };   // 修理点（docs/89 §2）
 		TArray<FWallSeg, TInlineAllocator<4>> Walls;
 		TArray<FFieldV, TInlineAllocator<8>> Fields;
 	};
@@ -112,19 +117,48 @@ namespace XGearCCBot
 	};
 	FParams MakeParams(int32 Level);
 
-	// ════ 道（XGearCCBotNav.cpp）════
-	struct FNav;
+	// ════ 道の網（XGearCCBotNav.cpp が盤面の経路と周回の折れ線から作る・頭は読むだけ）════
+	struct FNavNode
+	{
+		FVector2D P = FVector2D::ZeroVector;
+		float Z = 0.f;
+		uint8 Flags = 0;                        // 1 橋の葉の上 / 2 落とし口 / 4 内部（床が低い）
+		int32 Seq = 0;                          // 葉の上の並び（落とし口へ向かって増える = 一方通行）
+		TArray<int32, TInlineAllocator<4>> Adj;
+	};
+	struct FNav
+	{
+		enum : uint8 { Leaf = 1, Hatch = 2, Interior = 4 };
+		TArray<FNavNode> Nodes;
+		TMap<int64, TArray<int32>> Grid;        // 8 m の升 → 節
+		int32 NPolyEdges = 0, NCross = 0, NCrossRej = 0, NMerged = 0;
+		static int64 Cell(const FVector2D& P) { return (int64(FMath::FloorToInt(P.X / 8.f) + 4096) << 20) | int64(FMath::FloorToInt(P.Y / 8.f) + 4096); }
+		int32 Nearest(const FVector2D& P, float Z, bool bLeafOK) const;
+		// 道（節の位置の列）。bBridgeOpen = 橋を渡れる。Walls = 生えている壁（横切る辺は通れない）。見つからない = false
+		bool Path(const FVector2D& From, float FromZ, const FVector2D& To, float ToZ, bool bBridgeOpen, bool bForceBridge,
+		          const TArray<FWallSeg, TInlineAllocator<4>>& Walls, TArray<FVector2D>& Out, float& OutLenM) const;
+	};
 
 	// ════ 頭の覚え（機体ごと）════
-	struct FMemory
+	struct FBrainMem
 	{
 		FRandomStream Rng;
 		float Clock = 0.f;                      // 試合の時間の積み上げ（頭が進める）
+		// 目的（0.5 秒ごとに選ぶ）
+		float DecideT = 0.f;
+		float W[7] = { 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f };   // 機体ごとの個性（種から ±10%）
+		bool bInit = false, bRetreating = false;
+		int32 EscortId = -1;
 		// 道
 		TArray<FVector2D> Path;
 		int32 PathSeg = 0;
 		FVector2D Goal = FVector2D::ZeroVector;
-		int32 OrbitIdx = 0;
+		float GoalZ = 0.f;
+		bool bHasGoal = false, bPathBridge = false;
+		float RepathT = 0.f;
+		int32 OrbitIdx = 0, NoPathN = 0;
+		FVector2D LastStuckXY = FVector2D::ZeroVector;
+		float ObjSec[7] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };   // 計器: 目的ごとの秒
 		// 狙い
 		float AimYawDeg = 0.f, AimPitchDeg = 0.f;
 		bool bAimInit = false;
@@ -140,8 +174,12 @@ namespace XGearCCBot
 		float IdleSec = 0.f, AliveSec = 0.f, DistM = 0.f;
 	};
 
+	// 網を作る（XGearCCBotNav.cpp・規則の側が試合の頭で 1 回）
+	int32 BuildNav(UWorld* W, const UXGearCCBoard& B, FNav& Out);
+	// 目的の番号
+	enum : int32 { OCore = 0, OHold = 1, OOwnSub = 2, OFoeSub = 3, OEscort = 4, ORetreat = 5, OBridge = 6, ONum = 7 };
 	// 頭（XGearCCBotBrain.cpp）= 写しと覚えから操縦を決める。世界も機体も触らない
-	void Think(const FView& V, const FNav* Nav, const FParams& P, FMemory& M, float Dt, FCmd& Out);
+	void Think(const FView& V, const FNav* Nav, const FParams& P, FBrainMem& M, float Dt, FCmd& Out);
 }
 
 UCLASS()
@@ -160,20 +198,21 @@ private:
 	struct FBot
 	{
 		TWeakObjectPtr<AXGearCCPawn> P;
-		XGearCCBot::FMemory Mem;
+		XGearCCBot::FBrainMem Mem;
 		XGearCCBot::FView View;
 		XGearCCBot::FParams Par;
 		XGearCCBot::FCmd Cmd;
 		float EyeT = 0.f;
 		FVector2D PrevXY = FVector2D::ZeroVector;
 		bool bPrevXY = false;
+		uint8 Visit = 0;   // 計器: 行った所（1 コアの内部 / 2 自陣のサブ / 4 敵のサブ / 8 橋の上）
 	};
 	TArray<FBot> Bots;
 	UPROPERTY() TObjectPtr<UXGearCCRules> Rules;
 	int32 Seed = 0;
 	bool bBegun = false, bResultLogged = false, bOffLogged = false;
 	float DigestT = 0.f, AttachT = 0.f;
-	int32 DigestN = 0;
+	int32 DigestN = 0, StuckLogged = 0;
 	TSharedPtr<XGearCCBot::FNav> Nav;
 	void Attach();
 	void LogDigest(const AXGearCCGameState* GS);

@@ -10,7 +10,7 @@
 
 struct FXGearCCSite  { FString Name, Kind; FVector2D P = FVector2D::ZeroVector; int32 Team = -1; };
 struct FXGearCCSpawn { int32 Team = 0; FVector2D P = FVector2D::ZeroVector; float YawDeg = 0.f; };
-struct FXGearCCRoute { FString Name; int32 Team = 0; TArray<FVector2D> Pts; };
+struct FXGearCCRoute { FString Name; int32 Team = 0; TArray<FVector2D> Pts; TArray<uint8> Marks; };   // Marks = 周回の点の印（1 = 葉の上 ^1 / 2 = 落とし口 !drop・Pts と同じ並び・無ければ空）
 struct FXGearCCFrame { FString Name, Kind; FVector2D P = FVector2D::ZeroVector; float ZM = 0.f, YawDeg = 0.f, PitchDeg = 0.f, Fov = 0.f, OrthoM = 0.f; };   // OrthoM > 0 = 平行投影の幅 m（設計の top）
 
 UCLASS()

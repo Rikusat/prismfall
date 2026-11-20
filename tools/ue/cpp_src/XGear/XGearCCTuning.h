@@ -52,6 +52,8 @@ namespace XGearCC
 	// 🔴 段 3（docs/89 §13.4-15）: 拠点の安全地帯の半径 m（拠点の site から。出撃点 5 つ = 中心から 12〜18.4 m を包む）。運動の刻みが読む = 両側で同じ定数
 	constexpr float BaseZoneRM = 26.f;
 	constexpr float BaseHealPerSec = 200.f;   // 自陣の拠点の区画での回復 HP/s（docs/89 §2）
+	// 🔴 段 5（docs/89 §2 の【決】が実装から抜けていた）: 修理点（資源点 res 4 か所）= 2 秒被弾が無ければ 120 HP/s + EN の回復。どちらのチームも使える
+	constexpr float RepairRM = 9.f, RepairDelaySec = 2.f, RepairHPPerSec = 120.f, RepairENPerSec = 20.f;
 	constexpr float PushPerSec = 8.f;      // 機体どうしの押し合い: 重なりの深さ（m）× これ = 離す速さ m/s
 	constexpr float PushCapMps = 8.f;      // その上限
 	constexpr float ViewHdrK = 16.f;   // 見えの器（弾・帯・区画）の材の発光の倍率。頂点色は 8 ビット = 1.0 で頭打ちなので、光の強さ ÷ この数で入れる
@@ -255,7 +257,17 @@ namespace XGearCC
 		constexpr float ScanReadSec = 2.5f;    // 味方のスキャンの後、この秒の間は「円の内で印が無い = 分身」と読む（ジャマーの印 = 半分の 2.5 秒）
 		constexpr float ScanReadRM = 65.f;
 		constexpr float BridgeFallSec = 20.f;  // 橋が倒れ切るまで（配置ファイルの bridge 行と同じ数）
-		constexpr float OrbitRM = 14.f;        // コアの内部の巡回の半径
+		inline const float OrbitRM[] = { 12.f, 8.f, 16.f, 20.f, 12.f };   // コアの内部の巡回の半径（A・D・S・O・J）
+		// 目的の重み（ロールごと = A・D・S・O・J）。点 = 重み × 状況 × 個性 × 今の目的の粘り
+		inline const float WCore[]   = { 1.10f, 1.20f, 1.00f, 0.90f, 1.00f };
+		inline const float WOwnSub[] = { 0.76f, 0.43f, 0.48f, 1.19f, 1.09f };
+		inline const float WFoeSub[] = { 0.60f, 0.15f, 0.15f, 0.65f, 0.70f };
+		inline const float WEscort[] = { 0.00f, 0.00f, 1.50f, 0.00f, 0.30f };
+		inline const float WBridge[] = { 1.05f, 0.30f, 0.25f, 0.40f, 0.95f };
+		constexpr float DecideSec = 0.5f;      // 目的を選び直す間隔
+		constexpr float StickK = 1.15f;        // 今の目的の粘り
+		constexpr float PersonaK = 0.10f;      // 機体ごとの個性（重みに ± この割合・種から）
+		constexpr float RetreatBelowK = 0.35f, RetreatUntilK = 0.85f;   // 退く: HP の割合がこれ未満で入り、ここまで戻ったら出る
 		constexpr float StuckSec = 2.f, ReverseSec = 1.f;   // 進めない秒 → 後退する秒
 	}
 	constexpr float SimHzDefault = 120.f;
