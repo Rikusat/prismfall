@@ -18,9 +18,17 @@ MARK = re.compile(r"台本 (\d+): (.*?) ｜ 分身 (\d+)（出した (\d+)・割
                   r"A の器: J の印 (\d)・Ba の印 (\d)・味方に見える分身 (-?\d+)")
 
 
+REP = re.compile(r"\[CC-DECOY-REP\] t=([-0-9.]+) 分身 (\S+)（元 (\S+)・(人|bot)・ロール (\d+)）: 比べた欄 名札 (\d+)・.*?｜ 違う名札の欄 (\d+): (.*?) ｜ 違う動きの欄 (\d+): (.*?) ｜ 速さの倍率 本物 ([0-9.]+)・分身 ([0-9.]+)")
+
+
 def parse(path):
     marks, ev = {}, []
+    reps = []
     for ln in io.open(path, encoding="utf-8", errors="replace"):
+        r = REP.search(ln)
+        if r:
+            reps.append(dict(t=float(r.group(1)), nid=int(r.group(6)), did=int(r.group(7)), names=r.group(8), dmv=int(r.group(9)), ko=float(r.group(11)), kd=float(r.group(12))))
+            continue
         m = re.search(r"\[CC-SKILL\] t=([-0-9.]+) (.*)", ln)
         if not m:
             continue
@@ -32,6 +40,7 @@ def parse(path):
                                     mj=int(g[11]), mb=int(g[12]), seen=int(g[13]))
         else:
             ev.append((t, body))
+    parse.reps = reps
     return marks, ev
 
 
@@ -76,6 +85,12 @@ def rows(marks, ev, d):
         scan = next((b for t, b in ev if b.startswith("リコンスキャン ") and "印）" in b), "")
         ms = re.search(r"敵 (\d+) 機", scan)
         add("スキャン: 分身は映らない（印の付いた敵 = 本物の 2 機。分身 2 体が出ている間）", float(ms.group(1)) if ms else None, 2.0, 0.0)
+    reps = getattr(parse, "reps", [])
+    add("分身の欄の比べ: 比べた分身の数（Q の 2 体 + ミラージュの 2 体）", float(len(reps)), d["clones"] * 2, 0.0)
+    add("分身の欄の比べ: 名札の欄の違い（全部の分身の合計 = 監査 波 4 B-1）", float(sum(r["did"] for r in reps)) if reps else None, 0.0, 0.0)
+    mir = [r for r in reps if r["ko"] > 1.001]
+    add("ミラージュの分身の速さの倍率 = 本物（監査 波 4 B-1 (f)・本物 × %.2f の分身）" % d["mirage_k"], (sum(r["kd"] for r in mir) / len(mir)) if mir else None, d["mirage_k"], 0.005)
+    add("ミラージュの本物の速さの倍率が立っている分身の数（= 上の行の証人）", float(len(mir)), 2.0, 0.0)
     return R
 
 

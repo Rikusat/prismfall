@@ -17,6 +17,7 @@ for _s in (sys.stdout, sys.stderr):
         pass
 
 RE_PUT = re.compile(r"\[CC-SKILL\] t=([-0-9.]+) 台本 19: (\d+) 機を 1\.5 m 刻みで 1 列に並べた（分身 (\d+)）")
+RE_PULSE = re.compile(r"\[CC-SKILL\] t=([-0-9.]+) 台本 19: パルスの後 = 封印の旗が立った 本物 (\d+) / (\d+) 機・分身 (\d+) / (\d+) 体")   # 監査 波 4 B-1 (e)
 RE_CHK = re.compile(r"\[CC-SKILL\] t=([-0-9.]+) 台本 19: 接している組 (\d+)・押し合いの相手の一覧に無い組 (\d+)・一覧が 8 で埋まった機体 (\d+) ｜ 押し合う機体 (\d+)")
 
 
@@ -24,11 +25,15 @@ def main():
     if len(sys.argv) < 2:
         print(__doc__)
         return 2
-    puts, chks = [], []
+    puts, chks, pulses = [], [], []
     for ln in io.open(sys.argv[1], encoding="utf-8", errors="replace"):
         m = RE_PUT.search(ln)
         if m:
             puts.append((float(m.group(1)), int(m.group(2)), int(m.group(3))))
+            continue
+        m = RE_PULSE.search(ln)
+        if m:
+            pulses.append(tuple(int(x) for x in m.groups()[1:]))
             continue
         m = RE_CHK.search(ln)
         if m:
@@ -45,6 +50,8 @@ def main():
         (bool(chks) and min(c["nc"] for c in chks) >= 10, "接している組が毎回 10 以上（= 試しが効いている証人）", "最小 %d" % (min(c["nc"] for c in chks) if chks else -1)),
         (bool(chks) and min(c["n"] for c in chks) >= 10, "押し合う機体が毎回 10 以上", "最小 %d" % (min(c["n"] for c in chks) if chks else -1)),
         (bool(chks) and miss == 0, "接しているのに押し合いの相手の一覧に無い組 = 0", "%d" % miss),
+        (bool(pulses) and all(p[3] >= 1 and p[2] == p[3] for p in pulses), "パルスの後 = J の敵の分身（16 m の内）の全部に封印の旗 4（監査 波 4 B-1 (e)）", "%s" % ["分身 %d / %d" % (p[2], p[3]) for p in pulses]),
+        (bool(pulses) and all(p[1] >= 1 and p[0] == p[1] for p in pulses), "パルスの後 = J の敵の本物（16 m の内）の全部に封印の旗 4（陽性対照）", "%s" % ["本物 %d / %d" % (p[0], p[1]) for p in pulses]),
     ]
     for ok, name, got in R:
         print("  %s %s ｜ 実測 %s" % ("✅" if ok else "❌", name, got))
