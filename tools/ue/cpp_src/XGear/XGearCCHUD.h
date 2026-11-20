@@ -24,6 +24,12 @@ private:
 	bool bSeenBridgeWarn = false, bSeenBridge = false, bSeen100[2] = { false, false };
 	// 🔴 段 6（docs/89 §9）: 仮の音 = 配られた値の変わり目を手元で拾って鳴らす（親でも離れたクライアントでも同じ）
 	void TickSounds(class AXGearCCPawn* Me);
+	void DrawMatchExtras(class AXGearCCPawn* Me);   // 🔴 段 6 ③: 撃破の列・地図・被弾の向き・制圧の輪（定位置だけ）
+	uint8 HitSerialSeen = 0;
+	bool bHitSerialInit = false;
+	float HitDirT = -9.f;
+	FVector HitDirFrom = FVector::ZeroVector;
+	int32 ExtrasLogged = 0;
 	void DrawTabBoard(class AXGearCCPawn* Me);   // 🔴 docs/78 §5k-3: Tab の得点表（敵の行 = 撃破・アシスト・被撃破）
 	UPROPERTY() TObjectPtr<class UXGearCCSfxSynth> Sfx;
 	float SndPrevHP = -1.f, SndPrevDamage = -1.f, SndHurtT = -9.f, SndHitT = -9.f, SndPrevReadyQ = -1.f, SndPrevReadyE = -1.f;

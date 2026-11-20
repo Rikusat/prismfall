@@ -1558,6 +1558,14 @@ void UXGearCCRules::TickSkills(float Dt)
 		P->NetSkill.Charges = uint8(FMath::Clamp(K.WallCharges, 0, 255));
 		// 🔴 段 4 波 3: 着地の予定は味方だけに配る器へ（N-16）
 		if (P->Move->bAutoLand) { if (AXGearCCTeamState* Tl = TeamSt[FMath::Clamp(P->Team, 0, 1)].Get()) { Tl->ServerLand(P, FVector(P->Move->LandXCm, P->Move->LandYCm, P->Move->FlyBaseZCm), Now() + 0.5f); } }
-		P->NetSkill.ReadyE = K.CanopyReadyAt;
+		// 🔴 段 6 ③: スキルの残り秒（持ち主だけ）= 役ごとの再使用が明けるサーバーの時刻。ビーム（EN）は 0・突進は手元の運動（DashCdT）・壁は回数
+		switch (P->RoleIdx)
+		{
+		case 0: P->NetSkill.ReadyQ = 0.f; P->NetSkill.ReadyE = K.BreakReadyAt; break;
+		case 1: P->NetSkill.ReadyQ = 0.f; P->NetSkill.ReadyE = K.CanopyReadyAt; break;
+		case 3: P->NetSkill.ReadyQ = K.ScanReadyAt; P->NetSkill.ReadyE = K.DroneReadyAt; break;
+		case 4: P->NetSkill.ReadyQ = K.CloneReadyAt; P->NetSkill.ReadyE = K.PulseReadyAt; break;
+		default: P->NetSkill.ReadyQ = 0.f; P->NetSkill.ReadyE = 0.f; break;
+		}
 	}
 }

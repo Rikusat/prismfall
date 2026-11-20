@@ -1292,6 +1292,7 @@ void AXGearCCPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME_CONDITION(AXGearCCPawn, NetSkill, COND_OwnerOnly);   // 🔴 持ち主だけ（N-10）
 	DOREPLIFETIME(AXGearCCPawn, MaxHP);
 	DOREPLIFETIME(AXGearCCPawn, NameTag);
+	DOREPLIFETIME_CONDITION(AXGearCCPawn, HitFrom, COND_OwnerOnly);   // 🔴 段 6 ③: 被弾の向き（持ち主だけ）
 	DOREPLIFETIME_CONDITION(AXGearCCPawn, CCStats, COND_OwnerOnly);   // 🔴 監査 段 6 B-1: 持ち主だけ（全員へ配ると分身が見分けられる = N-10）。リザルトは GameState::FinalRows
 	DOREPLIFETIME(AXGearCCPawn, bDead);
 	DOREPLIFETIME_CONDITION(AXGearCCPawn, NetOwn, COND_OwnerOnly);   // 🔴 持ち主だけ（N-10）

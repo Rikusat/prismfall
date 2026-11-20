@@ -436,6 +436,24 @@
    "to": "味方だけ（アクタの IsNetRelevantFor）",
    "rate": "変わったとき（制圧の秒・回復は整数 = 1 秒に 1 回程度）",
    "note": "🔴 docs/78 §5k-3: 味方の得点表（全部の欄）。敵のクライアントにはアクタごと届かない（N-10）"
+  },
+  {
+   "name": "AXGearCCGameState::KillFeed",
+   "to": "全員",
+   "rate": "撃破のときだけ（最後の 6 行）",
+   "note": "🔴 段 6 ③: 撃破の列（名札・チーム・サーバーの時刻 = N-5）。分身が割れるのは撃破でない = 行に出ない。書くのは規則の Kill だけ"
+  },
+  {
+   "name": "AXGearCCTeamState::Spotted",
+   "to": "味方だけ（アクタの IsNetRelevantFor）",
+   "rate": "4 回/秒に計算・変わったとき",
+   "note": "🔴 段 6 ③: 地図の見えている敵（味方の誰かから 60 m の内で見通しが通る・または印）。敵のクライアントにはアクタごと届かない（N-10）"
+  },
+  {
+   "name": "AXGearCCPawn::HitFrom",
+   "to": "持ち主だけ（COND_OwnerOnly）",
+   "rate": "当たったとき",
+   "note": "🔴 段 6 ③: 被弾の向き（撃った機体の位置・番号）。書くのは規則の ApplyDamage だけ"
   }
  ],
  "team_only": [
@@ -460,7 +478,9 @@
   "^Ult$",
   "^HP$",
   "AllyHP",
-  "AllyTab"
+  "AllyTab",
+  "Spotted",
+  "HitFrom"
  ],
  "server_only_writes": [
   {
@@ -759,6 +779,28 @@
    "pattern": "(->|\\.)(Ally)?TabRows\\.(Add|AddDefaulted|AddUnique|AddZeroed|Emplace|Insert|Push|Pop|RemoveAt|Reset|Empty|SetNum)\\w*\\s*\\(|(->|\\.|^|[^\\w>.])(Ally)?TabRows\\s*(\\[[^\\]]*\\])?\\s*(=[^=]|\\+=)",
    "allow_files": [
     "XGearCCRules\\.cpp"
+   ]
+  },
+  {
+   "name": "撃破の列（KillFeed）",
+   "pattern": "(->|\\.)KillFeed\\.(Add|AddDefaulted|AddUnique|AddZeroed|Emplace|Insert|Push|Pop|RemoveAt|Reset|Empty|SetNum)\\w*\\s*\\(|(->|\\.|^|[^\\w>.])KillFeed\\s*(\\[[^\\]]*\\])?\\s*(=[^=]|\\+=)",
+   "allow_files": [
+    "XGearCCRules\\.cpp"
+   ]
+  },
+  {
+   "name": "見えている敵（Spotted）",
+   "pattern": "(->|\\.)Spotted\\.(Add|AddDefaulted|AddUnique|AddZeroed|Emplace|Insert|Push|Pop|RemoveAt|Reset|Empty|SetNum)\\w*\\s*\\(|(->|\\.|^|[^\\w>.])Spotted\\s*(\\[[^\\]]*\\])?\\s*(=[^=]|\\+=)",
+   "allow_files": [
+    "XGearCCRules\\.cpp"
+   ]
+  },
+  {
+   "name": "被弾の向き（HitFrom）",
+   "pattern": "(->|\\.|^|[^\\w>.])HitFrom(\\.\\w+)?\\s*(=[^=]|\\+=|-=|\\+\\+|--)|(\\+\\+|--)\\s*[\\w.>()\\-]*HitFrom\\.",
+   "allow_files": [
+    "XGearCCRules\\.cpp",
+    "XGearCCSkills\\.cpp"
    ]
   }
  ],

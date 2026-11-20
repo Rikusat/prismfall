@@ -11,6 +11,7 @@
 #include "XGearShell.h"
 #include "XGearCCFlow.h"   // 🔴 段 6: 導線の段
 #include "XGearCCSound.h"  // 🔴 段 6: 仮の音
+#include "Camera/PlayerCameraManager.h"
 #include "XGearCCWall.h"
 #include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
@@ -49,6 +50,7 @@ void AXGearCCHUD::DrawHUD()
 	}
 	ON_SCOPE_EXIT { DrawFlowOverlay(Me); };   // 🔴 段 6: 導線の画面はいちばん上（途中の return でも描く）
 	TickSounds(Me);   // 🔴 段 6: 仮の音（docs/89 §9）
+	DrawMatchExtras(Me);   // 🔴 段 6 ③
 	ON_SCOPE_EXIT { DrawTabBoard(Me); };   // 🔴 §5k-3: Tab の得点表（導線の画面の下・ほかの HUD の上）
 	UFont* F = XGearCCCfg::HudFont();   // 🔴 段 6: 書体を明示（日本語 = DroidSansFallback か置き場の書体）
 	const float H = Canvas->ClipY, W = Canvas->ClipX;
@@ -218,6 +220,12 @@ void AXGearCCHUD::DrawHUD()
 					else if (Me->StatusBits & 1) { Why = TEXT("麻痺"); }
 					else if (k == 2) { Why = bUltReady ? FString(TEXT("使える")) : FString::Printf(TEXT("奥の手 %d%%"), int32(Me->NetSkill.Ult)); }
 					else if (Me->RoleIdx == 1 && k == 0) { Why = FString::Printf(TEXT("残り %d 回"), int32(Me->NetSkill.Charges)); }
+					else
+					{
+						// 🔴 段 6 ③: 残り秒（持ち主だけの ReadyQ / ReadyE = サーバーの時刻・突進は手元の運動）
+						const float RemS = (k == 0 && Me->RoleIdx == 0) ? (Me->Move ? Me->Move->DashCdT : 0.f) : ((k == 0 ? Me->NetSkill.ReadyQ : Me->NetSkill.ReadyE) - GSm->Now());
+						if (RemS > 0.05f) { Why = FString::Printf(TEXT("%.1f 秒"), RemS); }
+					}
 					Left(Xk + Bw * 0.06f, Y0 + Bh * 0.52f, Why, bUltReady ? FLinearColor(1.f, 0.9f, 0.4f) : FLinearColor(0.75f, 0.8f, 0.9f), 0.85f);
 				}
 			}
@@ -769,4 +777,98 @@ void AXGearCCHUD::DrawTabBoard(AXGearCCPawn* Me)
 	for (const FXGearCCFinalRow& R : Al) { Line(R, bAllyFull); }
 	Row += 1;
 	for (const FXGearCCFinalRow& R : En) { Line(R, false); }
+}
+
+// ════ 🔴 段 6 ③: 撃破の列（右上）・地図（右下）・被弾の向きと制圧の輪（照準の周り）= 定位置だけ（見た目の判断はしない）════
+void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
+{
+	const AXGearCCGameState* G = AXGearCCGameState::Get(GetWorld());
+	if (!Canvas || !Me || !G || Me->MaxHP <= 0.f) { return; }
+	if (XGearCCFlow::Stage() == XGearCCFlow::EStage::RoleSelect || XGearCCFlow::Stage() == XGearCCFlow::EStage::Result) { return; }
+	UFont* F = XGearCCCfg::HudFont();
+	const float H = Canvas->ClipY, W = Canvas->ClipX, Sc = FMath::Max(1.f, H / 720.f);
+	const int32 Mine = Me->Team;
+	const float Now = G->Now();
+	auto Text = [&](float Xp, float Yp, const FString& S, const FLinearColor& C)
+	{
+		FCanvasTextItem T(FVector2D(Xp, Yp), FText::FromString(S), F, C);
+		T.Scale = FVector2D(Sc, Sc);
+		T.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.9f));
+		Canvas->DrawItem(T);
+	};
+	auto Tile = [&](float Xp, float Yp, float Wp, float Hp, const FLinearColor& C)
+	{
+		FCanvasTileItem Ti(FVector2D(Xp, Yp), FVector2D(Wp, Hp), C);
+		Ti.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Ti);
+	};
+	// ---- 右上: 撃破の列（8 秒以内）----
+	int32 NFeed = 0;
+	for (int32 i = G->KillFeed.Num() - 1; i >= 0 && NFeed < 5; --i)
+	{
+		const FXGearCCKillRow& K = G->KillFeed[i];
+		if (Now - K.Time > 8.f) { continue; }
+		const float Yp = H * (0.03f + 0.035f * float(NFeed++));
+		Text(W * 0.74f, Yp, K.Killer, K.KillerTeam >= 0 ? XGearCCCfg::TeamColor(K.KillerTeam, Mine) : FLinearColor::White);
+		Text(W * 0.84f, Yp, TEXT("✕"), FLinearColor(0.9f, 0.9f, 0.9f));
+		Text(W * 0.86f, Yp, K.Victim, XGearCCCfg::TeamColor(K.VictimTeam, Mine));
+	}
+	// ---- 右下: 地図（盤面の範囲・拠点・コア・サブ拠点・味方・見えている敵だけ）----
+	int32 NSpot = 0;
+	if (const UXGearCCBoard* B = UXGearCCBoard::Get(GetWorld()))
+	{
+		const FVector2D Bm = B->BoundsMin, BM = B->BoundsMax, Sz = BM - Bm;
+		if (Sz.X > 1.f && Sz.Y > 1.f)
+		{
+			const float Mw = W * 0.18f, Mh = Mw * float(Sz.Y / Sz.X), Mx = W * 0.81f, My = H * 0.97f - Mh;
+			Tile(Mx, My, Mw, Mh, FLinearColor(0.03f, 0.04f, 0.06f, 0.7f));
+			auto ToMap = [&](const FVector2D& P) { return FVector2D(Mx + Mw * float((P.X - Bm.X) / Sz.X), My + Mh * float(1.0 - (P.Y - Bm.Y) / Sz.Y)); };
+			auto Dot = [&](const FVector2D& P, float R, const FLinearColor& C) { const FVector2D Q = ToMap(P); Tile(Q.X - R, Q.Y - R, 2.f * R, 2.f * R, C); };
+			for (const FXGearCCSite& St : B->Sites)
+			{
+				if (St.Kind == TEXT("base")) { Dot(St.P, 4.f * Sc, St.Team >= 0 ? XGearCCCfg::TeamColor(St.Team, Mine) * 0.7f : FLinearColor::Gray); }
+				else if (St.Kind == TEXT("sub")) { Dot(St.P, 3.f * Sc, FLinearColor(0.8f, 0.8f, 0.8f, 0.9f)); }
+			}
+			Dot(FVector2D::ZeroVector, 4.f * Sc, FLinearColor(1.f, 0.85f, 0.4f, 0.95f));   // コア（盤面の中心）
+			const AXGearCCTeamState* MyTs = nullptr;
+			for (TActorIterator<AXGearCCTeamState> It(GetWorld()); It; ++It) { if (It->Team == Mine) { MyTs = *It; } }
+			for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+			{
+				if (It->Team == Mine && !It->bDead && It->MaxHP > 0.f && *It != Me) { Dot(It->MapXY(), 2.5f * Sc, XGearCCCfg::TeamColor(Mine, Mine)); }
+			}
+			if (MyTs) { for (const TObjectPtr<AXGearCCPawn>& E : MyTs->Spotted) { if (E) { Dot(E->MapXY(), 2.5f * Sc, XGearCCCfg::TeamColor(1 - Mine, Mine)); ++NSpot; } } }
+			Dot(Me->MapXY(), 3.f * Sc, FLinearColor::White);
+		}
+	}
+	// ---- 照準の周り: 被弾の向き（持ち主だけの HitFrom・1 秒）----
+	const FVector2D Cn(W * 0.5f, H * 0.5f);
+	if (!bHitSerialInit) { bHitSerialInit = true; HitSerialSeen = Me->HitFrom.Serial; }
+	if (Me->HitFrom.Serial != HitSerialSeen) { HitSerialSeen = Me->HitFrom.Serial; HitDirT = GetWorld()->GetTimeSeconds(); HitDirFrom = Me->HitFrom.Origin; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 被弾の向き（持ち主だけ）= 撃った機体の位置 (%.0f, %.0f)"), HitDirFrom.X / 100.f, HitDirFrom.Y / 100.f); }
+	if (GetWorld()->GetTimeSeconds() - HitDirT < 1.f)
+	{
+		float CamYaw = Me->GetActorRotation().Yaw;
+		if (APlayerController* PCx = GetOwningPlayerController()) { if (PCx->PlayerCameraManager) { CamYaw = PCx->PlayerCameraManager->GetCameraRotation().Yaw; } }
+		const FVector D = HitDirFrom - Me->GetActorLocation();
+		const float Rel = FMath::DegreesToRadians(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)) - CamYaw);
+		const float R0 = H * 0.08f, R1 = H * 0.11f;
+		const FVector2D Dir(FMath::Sin(Rel), -FMath::Cos(Rel));   // 画面の上 = 前
+		DrawLine(Cn.X + Dir.X * R0, Cn.Y + Dir.Y * R0, Cn.X + Dir.X * R1, Cn.Y + Dir.Y * R1, FLinearColor(1.f, 0.35f, 0.3f), 5.f);
+	}
+	// ---- 照準の周り: 制圧の輪（コアの内部に居る間・進み = GameState）----
+	if (const UXGearCCBoard* B2 = UXGearCCBoard::Get(GetWorld()))
+	{
+		const bool bIn = !Me->bDead && Me->MapXY().Size() <= B2->ZoneRM && !(Me->Move && Me->Move->bFlying);
+		if (bIn && G->CoreCapTeam >= 0)
+		{
+			const int32 Seg = 32, Nf = FMath::Clamp(FMath::RoundToInt(G->CoreProgress * float(Seg)), 0, Seg);
+			const float Rr = H * 0.06f;
+			const FLinearColor Rc = XGearCCCfg::TeamColor(G->CoreCapTeam, Mine);
+			for (int32 k = 0; k < Nf; ++k)
+			{
+				const float A0 = 2.f * PI * float(k) / float(Seg), A1 = 2.f * PI * float(k + 1) / float(Seg);
+				DrawLine(Cn.X + FMath::Sin(A0) * Rr, Cn.Y - FMath::Cos(A0) * Rr, Cn.X + FMath::Sin(A1) * Rr, Cn.Y - FMath::Cos(A1) * Rr, Rc, 3.f);
+			}
+		}
+	}
+	if (++ExtrasLogged % 600 == 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 段 6 ③ の定位置: 撃破の列 %d 行（8 秒以内）・地図の見えている敵 %d・被弾の向き %s"), NFeed, NSpot, (GetWorld()->GetTimeSeconds() - HitDirT < 1.f) ? TEXT("出ている") : TEXT("—")); }
 }

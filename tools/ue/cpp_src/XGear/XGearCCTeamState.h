@@ -49,6 +49,7 @@ public:
 	UPROPERTY(Replicated) int8 Team = -1;
 	UPROPERTY(Replicated) TArray<FXGearCCMark> Marks;        // 見えている敵（味方の画面で、壁越しでも印と HP の棒が出る）
 	UPROPERTY(Replicated) TArray<FXGearCCLandPlan> Lands;    // 着地の予定（味方の画面にだけ描く）
+	UPROPERTY(Replicated) TArray<TObjectPtr<AXGearCCPawn>> Spotted;   // 🔴 段 6 ③: 地図の「見えている敵」（味方だけ・4 回/秒・変わったとき）
 	UPROPERTY(Replicated) TArray<TObjectPtr<AXGearCCPawn>> Decoys;   // 味方の影分身（味方の画面では「分身」と分かる。敵には届かない）
 	UPROPERTY(Replicated) TArray<FXGearCCFinalRow> AllyTabRows;   // 🔴 docs/78 §5k-3: 味方の得点表（全部の欄・味方だけ = 敵のクライアントにはアクタごと届かない）
 	UPROPERTY(Replicated) TArray<FXGearCCTeamHP> AllyHP;     // 🔴 味方の HP（味方の画面の棒・docs/78 §5i-3）。敵のクライアントにはアクタごと届かない

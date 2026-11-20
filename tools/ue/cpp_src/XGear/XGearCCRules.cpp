@@ -234,6 +234,7 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 	Target->Sk.LastHurtTime = Now();
 	if (From) { From->Sk.UltAcc += Dealt / Skill::UltPerAmount; }   // 与ダメ 40 ごとに奥の手 +1
 	Target->HP -= Dealt;
+	if (From && From != Target && Dealt > 0.f) { Target->HitFrom.Origin = From->GetActorLocation(); Target->HitFrom.Serial += 1; }   // 🔴 段 6 ③: 被弾の向き（持ち主だけ）
 	if (From && (From == Target || From->Team == Target->Team)) { FFDamage += Dealt; } else if (From) { FoeDamage += Dealt; From->CCStats.Damage += Dealt; }   // 🔴 [CC-FF] の数・成績
 	if (From && Dealt > 0.f) { SendFoeHP(From, Target, Target->HP <= 0.f); }   // 🔴 docs/78 §5i-3: 敵の HP は当てた本人だけに届く（棒の 2 秒）
 	if (Target->HP <= 0.f) { Kill(Target, From, Kind); }
@@ -255,6 +256,17 @@ void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* 
 		if (From && From->Team != Target->Team) { ++From->CCStats.Kills; }
 		for (AXGearCCPawn* C : Cred) { if (C != From && C->Team != Target->Team) { ++C->CCStats.Assists; } }
 		++Target->CCStats.Deaths;
+	}
+	{
+		// 🔴 段 6 ③: 撃破の列（全員・最後の 6 行）
+		FXGearCCKillRow Kr;
+		Kr.Killer = From ? From->NameTag : FString(TEXT("—"));
+		Kr.Victim = Target->NameTag;
+		Kr.KillerTeam = From ? int8(From->Team) : int8(-1);
+		Kr.VictimTeam = int8(Target->Team);
+		Kr.Time = Now();
+		GS->KillFeed.Add(Kr);
+		while (GS->KillFeed.Num() > 6) { GS->KillFeed.RemoveAt(0); }
 	}
 	const float Wait = (GS->Phase == EXGearCCPhase::Playing) ? GXGearCCRespawnSec : GXGearCCRespawnEndSec;
 	for (FHome& H : Homes) { if (H.P.Get() == Target) { H.RespawnAt = Now() + Wait; } }
@@ -959,6 +971,7 @@ void UXGearCCRules::Tick(float Dt)
 	TickSubs(Dt);
 	AuditDecoyRepSend();   // 🔴 監査 段 6 B-1: 送る直前に毎回り比べる
 	TickTabRows();         // 🔴 docs/78 §5k-3: 試合中の得点表
+	TickSpotted();         // 🔴 段 6 ③: 地図の見えている敵
 	TickClock(Dt);
 	LogT += Dt;
 	if (LogT >= 10.f && GS->Phase != EXGearCCPhase::Ended)
@@ -1066,4 +1079,40 @@ void UXGearCCRules::OnRoleChanged(AXGearCCPawn* P)
 	P->MaxHP = RoleHP[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)];
 	if (!P->bDead) { P->HP = P->MaxHP; }
 	ResetSkill(P, false);
+}
+
+// ════ 🔴 段 6 ③: 地図の「見えている敵」= 味方の誰かから 60 m の内で見通しが通る敵・または印の付いた敵（味方だけの器・4 回/秒）════
+void UXGearCCRules::TickSpotted()
+{
+	SpotT += GetWorld()->GetDeltaSeconds();
+	if (SpotT < 0.25f) { return; }
+	SpotT = 0.f;
+	constexpr float SpotRangeCm = 6000.f;
+	int32 NSeen[2] = { 0, 0 };
+	for (int32 t = 0; t < 2; ++t)
+	{
+		AXGearCCTeamState* Ts = TeamSt[t].Get();
+		if (!Ts) { continue; }
+		TArray<TObjectPtr<AXGearCCPawn>> Cur;
+		for (TActorIterator<AXGearCCPawn> E(GetWorld()); E; ++E)
+		{
+			if (E->Team == t || E->bDead || E->MaxHP <= 0.f) { continue; }
+			bool bSeen = Ts->IsMarked(*E, Now());
+			for (TActorIterator<AXGearCCPawn> A(GetWorld()); A && !bSeen; ++A)
+			{
+				if (A->Team != t || A->bDead || A->bIsDecoy || A->MaxHP <= 0.f) { continue; }
+				const FVector Pa = A->GetActorLocation() + FVector(0.f, 0.f, 80.f), Pe = E->GetActorLocation() + FVector(0.f, 0.f, 80.f);
+				if (FVector::DistSquared(Pa, Pe) > FMath::Square(SpotRangeCm)) { continue; }
+				FHitResult Hr;
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(CCSpot), false);
+				Q.AddIgnoredActor(*A);
+				Q.AddIgnoredActor(*E);
+				bSeen = !GetWorld()->LineTraceSingleByChannel(Hr, Pa, Pe, ECC_Visibility, Q);
+			}
+			if (bSeen) { Cur.Add(*E); }
+		}
+		NSeen[t] = Cur.Num();
+		if (Cur != Ts->Spotted) { Ts->Spotted = Cur; }
+	}
+	if (++SpotLogged % 40 == 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-SPOT] t=%.2f 見えている敵（味方だけの器）A %d・B %d"), MatchT(), NSeen[0], NSeen[1]); }
 }

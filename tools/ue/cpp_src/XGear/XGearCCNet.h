@@ -77,6 +77,27 @@ struct FXGearCCStats
 	UPROPERTY() float Healing = 0.f;      // 味方を治した量
 };
 
+// 🔴 段 6 ③: 撃破の列の 1 行（全員・GameState::KillFeed）
+USTRUCT()
+struct FXGearCCKillRow
+{
+	GENERATED_BODY()
+	UPROPERTY() FString Killer;
+	UPROPERTY() FString Victim;
+	UPROPERTY() int8 KillerTeam = -1;
+	UPROPERTY() int8 VictimTeam = -1;
+	UPROPERTY() float Time = 0.f;   // サーバーの時刻
+};
+
+// 🔴 段 6 ③: 被弾の向き（持ち主だけ・機体の HitFrom）
+USTRUCT()
+struct FXGearCCHitFrom
+{
+	GENERATED_BODY()
+	UPROPERTY() FVector_NetQuantize Origin = FVector::ZeroVector;   // 撃った機体の位置
+	UPROPERTY() uint8 Serial = 0;   // 当たるたびに進む（8 ビットで回る）
+};
+
 // 🔴 監査 段 6 B-1: リザルトの個人の表の 1 行（規則が試合の終わりに 1 回 GameState へ書く・分身は入れない）
 USTRUCT()
 struct FXGearCCFinalRow

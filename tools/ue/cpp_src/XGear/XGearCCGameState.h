@@ -57,6 +57,7 @@ public:
 	UPROPERTY(Replicated) int8 Winner = -1;                // −1 = 未定 / 0 = A / 1 = B / 2 = 引き分け
 	UPROPERTY(Replicated) TArray<uint16> ScoreHistA;       // 🔴 段 6: 点の推移（10 秒ごと・リザルトの線 = docs/89 §8）
 	UPROPERTY(Replicated) TArray<uint16> ScoreHistB;
+	UPROPERTY(Replicated) TArray<FXGearCCKillRow> KillFeed;    // 🔴 段 6 ③: 撃破の列（全員・撃破のときだけ・最後の 6 行）
 	UPROPERTY(Replicated) TArray<FXGearCCFinalRow> TabRows;     // 🔴 docs/78 §5k-3: 試合中の得点表（全員・人ごと = 分身の行は無い）= 撃破・アシスト・被撃破だけ（ほかの欄は 0 = 敵へ配らない。xgear.CCTabAll 1 = 陰性対照）
 	UPROPERTY(Replicated) TArray<FXGearCCFinalRow> FinalRows;   // 🔴 監査 段 6 B-1: リザルトの個人の表（試合の終わりに 1 回・分身は入れない）
 	UPROPERTY(Replicated) TArray<FXGearCCField> Fields;    // 🔴 段 4: 区画（床に出る範囲の技 = 全員に見える）
