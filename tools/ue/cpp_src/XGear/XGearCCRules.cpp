@@ -983,6 +983,7 @@ void UXGearCCRules::Tick(float Dt)
 		AXGearCCPawn* En = nullptr;
 		float Bd = 1e18f;
 		if (Hm) { for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->Team != Hm->Team && !P->bDead) { const float D2 = FVector::DistSquared(P->GetActorLocation(), Hm->GetActorLocation()); if (D2 < Bd) { Bd = D2; En = P; } } } } }
+		if (Hm && En) { Hm->PlaceAt(FVector2D(-30.f, 0.f), 0.f); En->PlaceAt(FVector2D(30.f, 0.f), 180.f); Bd = FMath::Square(6000.f); }   // 拠点の安全地帯の外（中央の左右）= 人は +X を向き、敵は前に居る
 		const float Dd = (Hm && En) ? ApplyDamage(Hm, 50.f, En, TEXT("台本 被弾の向き")) : 0.f;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 被弾の向きの台本: %s ← %s（%.0f m）に %.0f"), MatchT(), Hm ? *Hm->NameTag : TEXT("—"), En ? *En->NameTag : TEXT("—"), FMath::Sqrt(Bd) / 100.f, Dd);
 	}
