@@ -61,7 +61,7 @@ namespace
 
 	TWeakObjectPtr<UXGearCCSfxSynth> GSink;
 	int32 GCount[int32(XGearCCSound::EId::Count)] = {};
-	int32 GAsset = 0, GNoSink = 0;
+	int32 GAsset = 0, GNoSink = 0, GOtherShots = 0;
 	bool GSlotChecked[int32(XGearCCSound::EId::Count)] = {};
 	TWeakObjectPtr<USoundBase> GSlot[int32(XGearCCSound::EId::Count)];
 
@@ -86,6 +86,7 @@ const TCHAR* XGearCCSound::Label(EId Id) { return GR[FMath::Clamp(int32(Id), 0, 
 int32 XGearCCSound::Category(EId Id) { return GR[FMath::Clamp(int32(Id), 0, int32(EId::Count) - 1)].Cat; }
 void XGearCCSound::SetSink(UXGearCCSfxSynth* S) { GSink = S; }
 bool XGearCCSound::TestOn() { return GXGearCCSoundTest != 0; }
+void XGearCCSound::NoteOtherShot() { ++GOtherShots; }
 
 void XGearCCSound::Play(EId Id, float Gain)
 {
@@ -116,8 +117,8 @@ void XGearCCSound::LogCounts(const TCHAR* Why)
 		if (Pk > 0.001f) { ++Gen; }
 		if (GCount[i] > 0) { Peaks += FString::Printf(TEXT(" %s=%.3f"), GR[i].Name, Pk); }
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 鳴らした 合計 %d（種類 %d / %d）・波形を生成した種類 %d・差し替えで鳴らした %d・受け口なし %d ｜%s"),
-	       Why, Tot, Kinds, int32(EId::Count), Gen, GAsset, GNoSink, *Rows);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 鳴らした 合計 %d（種類 %d / %d）・波形を生成した種類 %d・差し替えで鳴らした %d・受け口なし %d・他の機体の弾（鳴らさない）%d ｜%s"),
+	       Why, Tot, Kinds, int32(EId::Count), Gen, GAsset, GNoSink, GOtherShots, *Rows);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND] %s: 生成の最大振幅（声ごと・音量込み）｜%s"), Why, *Peaks);
 }
 

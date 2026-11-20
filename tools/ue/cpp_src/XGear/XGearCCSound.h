@@ -38,6 +38,7 @@ namespace XGearCCSound
 	void SetSink(UXGearCCSfxSynth* S);
 	void LogCounts(const TCHAR* Why);  // [CC-SOUND] 鳴らした数・生成の最大振幅（音が本当に出たか = 存在 ≠ 機能）
 	bool TestOn();                     // xgear.CCSoundTest
+	void NoteOtherShot();              // 陰性対照の証人: 他の機体の弾（鳴らさない）
 }
 
 /** 手続き型の効果音（声 12 本を混ぜる）。ゲームスレッドから Trigger、オーディオスレッドで生成。*/

@@ -47,6 +47,7 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 	{
 		XGearCCSound::Play(XGearCCSound::EId(int32(XGearCCSound::EId::ShotAssault) + FMath::Clamp(int32(Shooter->RoleIdx), 0, 4)));
 	}
+	else if (Shooter) { XGearCCSound::NoteOtherShot(); }
 	const int32 WI = FMath::Clamp(Weapon, 0, RoleCount() - 1);
 	const FWeapon& W = Weapons[WI];
 	const FRotator Base = BaseDir.Rotation();
