@@ -226,6 +226,9 @@ bool UXGearCCRules::CanHarm(const AXGearCCPawn* From, const AXGearCCPawn* Target
 
 float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From, const TCHAR* Kind)
 {
+	const bool bSrc = bPendingHitSrc;   // 🔴 監査 段 6 b C-4: 当たりの源（呼ぶ側が置いた物は 1 回だけ使う）
+	const FVector Src = PendingHitSrc;
+	bPendingHitSrc = false;
 	if (!InPlay() || !Target || Target->bDead || Amount <= 0.f) { return 0.f; }
 	if (!CanHarm(From, Target)) { return 0.f; }   // 🔴 敵対の効果の口（スキルの状態の付与も同じ関数を通る）
 	if (Target->bIsDecoy) { PopDecoy(Target, From); return 0.f; }   // 🔴 段 4 波 4: 影分身は 1 回当たると割れる（撃った敵に印）
@@ -243,7 +246,12 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 	Target->Sk.LastHurtTime = Now();
 	if (From) { From->Sk.UltAcc += Dealt / Skill::UltPerAmount; }   // 与ダメ 40 ごとに奥の手 +1
 	Target->HP -= Dealt;
-	if (From && From != Target && Dealt > 0.f) { Target->HitFrom.Origin = From->GetActorLocation(); Target->HitFrom.Serial += 1; }   // 🔴 段 6 ③: 被弾の向き（持ち主だけ）
+	if (From && From != Target && Dealt > 0.f && Now() - Target->HitFromT >= 0.1f)   // 🔴 段 6 ③: 被弾の向き（持ち主だけ）・監査 段 6 b C-4 = 当たりの源・10 回/秒まで
+	{
+		Target->HitFrom.Origin = bSrc ? Src : From->GetActorLocation();
+		Target->HitFrom.Serial += 1;
+		Target->HitFromT = Now();
+	}
 	if (From && (From == Target || From->Team == Target->Team)) { FFDamage += Dealt; } else if (From) { FoeDamage += Dealt; From->CCStats.Damage += Dealt; }   // 🔴 [CC-FF] の数・成績
 	if (From && Dealt > 0.f) { SendFoeHP(From, Target, Target->HP <= 0.f); }   // 🔴 docs/78 §5i-3: 敵の HP は当てた本人だけに届く（棒の 2 秒）
 	if (Target->HP <= 0.f) { Kill(Target, From, Kind); }
@@ -978,7 +986,9 @@ void UXGearCCRules::Tick(float Dt)
 	TickCombat(Dt);
 	TickCore(Dt);
 	TickSubs(Dt);
-	AuditDecoyRepSend();   // 🔴 監査 段 6 B-1: 送る直前に毎回り比べる
+#if !UE_BUILD_SHIPPING
+	AuditDecoyRepSend();   // 🔴 監査 段 6 B-1: 送る直前に毎回り比べる（🔴 監査 段 6 b C-8 = 製品では回さない）
+#endif
 	TickTabRows();         // 🔴 docs/78 §5k-3: 試合中の得点表
 	TickSpotted();         // 🔴 段 6 ③: 地図の見えている敵
 	AXGearCCPawn* HmT = nullptr;
@@ -1070,7 +1080,8 @@ void UXGearCCRules::TickTabRows()
 		UE_LOG(LogTemp, Warning, TEXT("[CC-TAB] 得点表 = 全員の行 %d（人ごと・分身の行なし）・敵に配る欄 = %s ｜ 味方だけの行 A %d / B %d（全部の欄）"),
 		       Pub.Num(), GXGearCCTabAll == 0 ? TEXT("撃破・アシスト・被撃破") : TEXT("全部（xgear.CCTabAll 1 = 陰性対照）"), Ally[0].Num(), Ally[1].Num());
 	}
-	// 計器: 敵の手元に届く行（Pub）だけで分身を見分けようとする者
+#if !UE_BUILD_SHIPPING
+	// 計器: 敵の手元に届く行（Pub）だけで分身を見分けようとする者（🔴 監査 段 6 b C-8 = 製品では回さない）
 	for (const FXGearCCFinalRow& R : Pub)
 	{
 		const FString Key = FString::Printf(TEXT("%d:%s"), int32(R.Team), *R.Name);
@@ -1092,6 +1103,7 @@ void UXGearCCRules::TickTabRows()
 		++TabOpp;
 		if (bUp) { ++TabHit; if (In && !In->bIsDecoy) { ++TabHitReal; } }
 	}
+#endif
 }
 
 void UXGearCCRules::LogDecoyTab(const TCHAR* Why)

@@ -75,6 +75,9 @@ public:
 	int32 PendingRoleReq = -1;     // サーバーだけ（配らない）: 届いたロールの依頼（GameMode が次の回りで確かめる）
 	float LastRoleReqT = -9.f;     // サーバーだけ: 0.5 秒に 1 回まで
 	bool bRoleReqSent = false;     // 手元の台本 xgear.CCRoleReq（1 回だけ）
+	int64 NetRoleRej = 0;          // サーバーだけ: 口で退けたロールの依頼（[CC-NET-REJECT] に出す = 監査 段 6 b C-5）
+	bool bSettingsApplied = false; // 手元: 保存した設定を当てた（クライアント = 監査 段 6 a C-5）
+	float HitFromT = -9.f;         // サーバーだけ: 被弾の向きの番号を進めた時刻（10 回/秒まで）
 	UFUNCTION(Server, Unreliable) void ServerMove(const FXGearCCNetInputPack& Pack);   // 確かめ = data/cc_net_registry.json
 	bool bSpawnPlaced = false;        // 規則の側が出撃点へ置いた（入ってきた持ち主の機体を 1 回だけ置く）
 	// ---- 🔴 段 3: HP と撃破。書くのはサーバーの規則（UXGearCCRules）だけ・クライアントは読むだけ ----

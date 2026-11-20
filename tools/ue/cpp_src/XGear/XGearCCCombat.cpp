@@ -49,6 +49,7 @@ void UXGearCCRules::SplashAt(const FVector& At, const FProj& Pr, AXGearCCPawn* D
 		if (T->Team == Pr.Team && FFTestMode() == 0) { continue; }   // 味方と撃った本人は爆風に入らない（xgear.CCFFTest 1 = 陰性対照で外す）
 		if (bIn)
 		{
+			SetHitSource(At);   // 🔴 監査 段 6 b C-4: 当たりの源 = 爆風の中心
 			const float D = ApplyDamage(T, W.Damage * W.SplashK, Pr.Owner.Get(), W.Name);
 			if (D > 0.f && Pr.Owner.IsValid()) { Pr.Owner->ClientHit(T, D, T->bDead); }
 		}
@@ -150,6 +151,7 @@ void UXGearCCRules::TickCombat(float Dt)
 				const float K = (Wp.FalloffFromM > 0.f && Dist > Wp.FalloffFromM) ? FMath::Lerp(1.f, Wp.FalloffK, FMath::Clamp((Dist - Wp.FalloffFromM) / FMath::Max(Wp.RangeM - Wp.FalloffFromM, 0.1f), 0.f, 1.f)) : 1.f;
 				// 🔴 段 4 波 3: 終盤の過負荷（オペレーターの主射撃 +40%・相が終盤から後）
 				const float OverK = (Pr.Owner.IsValid() && Pr.Owner->RoleIdx == 3 && (GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime)) ? Skill::OverloadK : 1.f;
+				SetHitSource(A);   // 🔴 監査 段 6 b C-4: 当たりの源 = 弾の来た所（この刻みの始まりの位置）
 				const float D = ApplyDamage(T, Wp.Damage * K * OverK, Pr.Owner.Get(), Wp.Name);
 				if (D > 0.f)
 				{

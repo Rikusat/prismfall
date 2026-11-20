@@ -73,12 +73,12 @@ void AXGearCCPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AXGearCCPlayerState, Team);
 	DOREPLIFETIME(AXGearCCPlayerState, RoleIdx);
-	DOREPLIFETIME(AXGearCCPlayerState, Kills);
-	DOREPLIFETIME(AXGearCCPlayerState, Assists);
-	DOREPLIFETIME(AXGearCCPlayerState, Deaths);
-	DOREPLIFETIME(AXGearCCPlayerState, CaptureSec);
-	DOREPLIFETIME(AXGearCCPlayerState, DamageDealt);
-	DOREPLIFETIME(AXGearCCPlayerState, HealingDone);
-	DOREPLIFETIME(AXGearCCPlayerState, RespawnAtTime);
+	DOREPLIFETIME_CONDITION(AXGearCCPlayerState, Kills, COND_OwnerOnly);   // 🔴 監査 段 6 b C-7: 書く所 0 の欄 = 全員へ配らない（人ごとの成績は TabRows / FinalRows）
+	DOREPLIFETIME_CONDITION(AXGearCCPlayerState, Assists, COND_OwnerOnly);   // 🔴 監査 段 6 b C-7: 書く所 0 の欄 = 全員へ配らない（人ごとの成績は TabRows / FinalRows）
+	DOREPLIFETIME_CONDITION(AXGearCCPlayerState, Deaths, COND_OwnerOnly);   // 🔴 監査 段 6 b C-7: 書く所 0 の欄 = 全員へ配らない（人ごとの成績は TabRows / FinalRows）
+	DOREPLIFETIME_CONDITION(AXGearCCPlayerState, CaptureSec, COND_OwnerOnly);   // 🔴 監査 段 6 b C-7: 書く所 0 の欄 = 全員へ配らない（人ごとの成績は TabRows / FinalRows）
+	DOREPLIFETIME_CONDITION(AXGearCCPlayerState, DamageDealt, COND_OwnerOnly);   // 🔴 監査 段 6 b C-7: 書く所 0 の欄 = 全員へ配らない（人ごとの成績は TabRows / FinalRows）
+	DOREPLIFETIME_CONDITION(AXGearCCPlayerState, HealingDone, COND_OwnerOnly);   // 🔴 監査 段 6 b C-7: 書く所 0 の欄 = 全員へ配らない（人ごとの成績は TabRows / FinalRows）
+	DOREPLIFETIME_CONDITION(AXGearCCPlayerState, RespawnAtTime, COND_OwnerOnly);   // 🔴 監査 段 6 b C-7: 書く所 0 の欄 = 全員へ配らない（人ごとの成績は TabRows / FinalRows）
 	DOREPLIFETIME(AXGearCCPlayerState, bIsBot);
 }

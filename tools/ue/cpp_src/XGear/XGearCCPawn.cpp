@@ -1369,7 +1369,8 @@ void AXGearCCPawn::ServerRequestRole_Implementation(uint8 R)
 	const float T = GetWorld()->GetTimeSeconds();
 	if (T - LastRoleReqT < 0.5f || int32(R) >= RoleCount())
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 依頼を退けた %s（%s・番号 %d）"), *GetName(), int32(R) >= RoleCount() ? TEXT("番号の外") : TEXT("0.5 秒に 1 回まで"), int32(R));
+		++NetRoleRej;   // [CC-NET-REJECT] に出す（監査 段 6 b C-5）
+		if (NetRoleRej <= 3) { UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 依頼を退けた %s（%s・番号 %d）%s"), *GetName(), int32(R) >= RoleCount() ? TEXT("番号の外") : TEXT("0.5 秒に 1 回まで"), int32(R), NetRoleRej == 3 ? TEXT("・以後は [CC-NET-REJECT] の数だけ") : TEXT("")); }
 		return;
 	}
 	LastRoleReqT = T;
@@ -1387,6 +1388,7 @@ void AXGearCCPawn::OnRep_Config()
 		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { It->ApplyTeamLook(); }   // 自機のチームが決まった = 全機の相対色を塗り直す
 	}
 	if (IsLocallyControlled() && GetNetMode() == NM_Client) { UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 手元: 自機のロール = %s（チーム %d）"), Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name, Team); }   // 🔴 段 6 ②
+	if (IsLocallyControlled() && GetNetMode() == NM_Client && !bSettingsApplied) { bSettingsApplied = true; XGearCCCfg::ApplySettings(TEXT("自機が手元に来た（クライアント）")); }   // 🔴 監査 段 6 a C-5
 	UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 設定が届いた %s ｜ チーム %d・役割 %s・鍵 %s・版 %d"), *GetName(), Team, Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name, *GearKey, int32(ConfigSerial));
 }
 
@@ -1983,8 +1985,8 @@ void AXGearCCPawn::TickNet(float Dt)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[CC-NET] サーバー %s ｜ 届いた包み %lld・使った入力 %lld・くり返した刻み %lld・溜め直し %lld 回・溢れて捨てた %lld・重なり %lld ｜ 列 %d・最後に使った番号 %u ｜ 待った刻み %lld・追い付いた刻み %lld・遅れて届いて捨てた %lld・抜けを埋めた %lld"),
 			       *GetName(), NetPacketsRecv, Move->NetUsed, Move->NetStarve, Move->NetRebuffers, Move->NetDropOver, Move->NetDup, Move->InQueue.Num(), Move->AckSeq, Move->NetSkip, Move->NetCatchUp, Move->NetLate, Move->NetGapFill);
-			UE_LOG(LogTemp, Warning, TEXT("[CC-NET-REJECT] サーバー %s ｜ 退けた物（累計）: 16 を越えた包み %lld・重なり %lld・溢れて捨てた入力 %lld・遅れて届いて捨てた入力 %lld・飛ばした抜け %lld 回 ｜ 貸し %d / 12・遅い時計の許し %d / 2"),
-			       *GetName(), NetOver16, Move->NetDup, Move->NetDropOver, Move->NetLate, Move->NetGapJump, Move->SkipDebt, Move->ClockAllow);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-NET-REJECT] サーバー %s ｜ 退けた物（累計）: ロールの依頼 %lld・16 を越えた包み %lld・重なり %lld・溢れて捨てた入力 %lld・遅れて届いて捨てた入力 %lld・飛ばした抜け %lld 回 ｜ 貸し %d / 12・遅い時計の許し %d / 2"),
+			       *GetName(), NetRoleRej, NetOver16, Move->NetDup, Move->NetDropOver, Move->NetLate, Move->NetGapJump, Move->SkipDebt, Move->ClockAllow);
 		}
 	}
 }

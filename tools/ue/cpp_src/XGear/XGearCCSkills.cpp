@@ -907,6 +907,7 @@ void UXGearCCRules::TickDrones(float Dt)
 			D->AttachT += Dt;
 			D->SetActorLocation(Tg->GetActorLocation() + FVector(0.f, 0.f, 200.f));
 			if (!Tg->bIsDecoy) { if (AXGearCCTeamState* Ts = TeamSt[FMath::Clamp(int32(D->Team), 0, 1)].Get()) { Ts->ServerMark(Tg, Now() + 0.5f, false); } }   // 🔴 監査 C-11: 分身には印を付けない（割るだけ）
+			SetHitSource(D->GetActorLocation());   // 🔴 監査 段 6 b C-4: 当たりの源 = ドローン
 			ApplyDamage(Tg, Skill::DroneDps * Dt, D->Owner0.Get(), TEXT("ドローン"));
 			if (D->AttachT >= Skill::DroneAttachSec) { End = TEXT("張り付きの終わり"); }
 		}
@@ -1515,6 +1516,7 @@ void UXGearCCRules::TickSkills(float Dt)
 					const FVector Dd = T2->GetActorLocation() - FVector(Fd.Pos);
 					const float D2 = float(Dd.Size2D()) / 100.f;
 					if (D2 > Fd.R || FMath::Abs(Dd.Z) > 600.f) { continue; }
+					SetHitSource(FVector(Fd.Pos));   // 🔴 監査 段 6 b C-4: 当たりの源 = レイの中心
 					const float Dm = ApplyDamage(T2, Skill::RayDamage * FMath::Lerp(1.f, Skill::RayEdgeK, D2 / FMath::Max(Fd.R, 0.1f)), Ow, TEXT("サテライトレイ"));
 					if (Dm > 0.f)
 					{

@@ -30,6 +30,7 @@ private:
 	float HitDirT = -9.f;
 	FVector HitDirFrom = FVector::ZeroVector;
 	int32 ExtrasLogged = 0;
+	float HitLogT = -9.f, TabLogT = -9.f;
 	void DrawTabBoard(class AXGearCCPawn* Me);   // 🔴 docs/78 §5k-3: Tab の得点表（敵の行 = 撃破・アシスト・被撃破）
 	UPROPERTY() TObjectPtr<class UXGearCCSfxSynth> Sfx;
 	float SndPrevHP = -1.f, SndPrevDamage = -1.f, SndHurtT = -9.f, SndHitT = -9.f, SndPrevReadyQ = -1.f, SndPrevReadyE = -1.f;

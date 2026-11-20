@@ -29,6 +29,7 @@ public:
 	float ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From, const TCHAR* Kind);
 	float MatchT() const;                       // 試合の頭からの秒（出撃の秒読みの間は負）
 	int64 ShotsFired = 0, ShotsHit = 0;         // 弾（サーバー）: 撃った数・敵の機体に当たった数
+	void SetHitSource(const FVector& Src) { PendingHitSrc = Src; bPendingHitSrc = true; }   // 🔴 監査 段 6 b C-4: 次の ApplyDamage の当たりの源
 	void OnRoleChanged(AXGearCCPawn* P);        // 🔴 段 6 ②: ロールが変わった = HP の上限とスキルの状態を新しいロールへ
 
 private:
@@ -97,6 +98,8 @@ private:
 	void TickSpotted();   // 🔴 段 6 ③: 地図の「見えている敵」（味方だけの器）
 	float SpotT = 0.f;
 	bool bHitTestDone = false;   // xgear.CCHitTest
+	FVector PendingHitSrc = FVector::ZeroVector;   // 🔴 監査 段 6 b C-4: 次の ApplyDamage の当たりの源（呼ぶ側が置く）
+	bool bPendingHitSrc = false;
 	int32 SpotLogged = 0;
 	void LogDecoyTab(const TCHAR* Why);
 	bool InCoreGeom(const class AXGearCCPawn* P) const;   // 分身も含めた形だけの内部（計器用）

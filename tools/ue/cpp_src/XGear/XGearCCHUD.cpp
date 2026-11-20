@@ -844,7 +844,13 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 	// ---- 照準の周り: 被弾の向き（持ち主だけの HitFrom・1 秒）----
 	const FVector2D Cn(W * 0.5f, H * 0.5f);
 	if (!bHitSerialInit) { bHitSerialInit = true; HitSerialSeen = Me->HitFrom.Serial; }
-	if (Me->HitFrom.Serial != HitSerialSeen) { HitSerialSeen = Me->HitFrom.Serial; HitDirT = GetWorld()->GetTimeSeconds(); HitDirFrom = Me->HitFrom.Origin; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 被弾の向き（持ち主だけ）= 撃った機体の位置 (%.0f, %.0f)"), HitDirFrom.X / 100.f, HitDirFrom.Y / 100.f); }
+	if (Me->HitFrom.Serial != HitSerialSeen)
+	{
+		HitSerialSeen = Me->HitFrom.Serial;
+		HitDirT = GetWorld()->GetTimeSeconds();
+		HitDirFrom = Me->HitFrom.Origin;
+		if (HitDirT - HitLogT >= 1.f) { HitLogT = HitDirT; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 被弾の向き（持ち主だけ）= 当たりの源 (%.0f, %.0f)"), HitDirFrom.X / 100.f, HitDirFrom.Y / 100.f); }   // 1 秒に 1 回まで（監査 段 6 b C-4）
+	}
 	if (GetWorld()->GetTimeSeconds() - HitDirT < 1.f)
 	{
 		float CamYaw = Me->GetActorRotation().Yaw;
@@ -870,6 +876,17 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 				DrawLine(Cn.X + FMath::Sin(A0) * Rr, Cn.Y - FMath::Cos(A0) * Rr, Cn.X + FMath::Sin(A1) * Rr, Cn.Y - FMath::Cos(A1) * Rr, Rc, 3.f);
 			}
 		}
+	}
+	if (GetWorld()->GetTimeSeconds() - TabLogT >= 10.f)
+	{
+		// 🔴 形 A の証拠（監査 段 6 D-1）: 手元に届いた得点表 = 敵の行の制圧・与ダメ・回復の合計（0 であるべき）・味方だけの行（全部の欄）
+		TabLogT = GetWorld()->GetTimeSeconds();
+		float EnSum = 0.f, AlCap = 0.f;
+		int32 NEn = 0, NAl = 0;
+		for (const FXGearCCFinalRow& R : G->TabRows) { if (R.Team != Mine) { ++NEn; EnSum += R.Stats.CaptureSec + R.Stats.Damage + R.Stats.Healing; } }
+		for (TActorIterator<AXGearCCTeamState> It(GetWorld()); It; ++It) { if (It->Team == Mine) { NAl = It->AllyTabRows.Num(); for (const FXGearCCFinalRow& R : It->AllyTabRows) { AlCap += R.Stats.CaptureSec + R.Stats.Damage + R.Stats.Healing; } } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-TAB] 手元（%s）: 全員の行 %d（敵の行 %d・その制圧・与ダメ・回復の合計 %.0f）・味方だけの行 %d（全部の欄の合計 %.0f）・撃破の列 %d 行・見えている敵 %d"),
+		       GetNetMode() == NM_Client ? TEXT("クライアント") : TEXT("親"), G->TabRows.Num(), NEn, EnSum, NAl, AlCap, G->KillFeed.Num(), NSpot);
 	}
 	if (++ExtrasLogged % 600 == 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 段 6 ③ の定位置: 撃破の列 %d 行（8 秒以内）・地図の見えている敵 %d・被弾の向き %s"), NFeed, NSpot, (GetWorld()->GetTimeSeconds() - HitDirT < 1.f) ? TEXT("出ている") : TEXT("—")); }
 }
