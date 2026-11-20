@@ -16,6 +16,8 @@ namespace
 	// 段 a（試し）: エンジンの雛形をそのまま出す。段 b 以降で /Game/XGear/VFX の物へ替える（xgear.CCVfxSrc 0 = エンジンの雛形 / 1 = X-GEAR の物）
 	int32 GSrc = 1;
 	FAutoConsoleVariableRef CVarSrc(TEXT("xgear.CCVfxSrc"), GSrc, TEXT("CC: Niagara の効果の出どころ（1 = 既定 = /Game/XGear/VFX の物・無ければエンジンの雛形 / 0 = エンジンの雛形だけ = 試し）"));
+	int32 GStage = 0;   // 🔴 関数の中の static にしない（起動の引数の時点で登録されていない = 効かなかった）
+	FAutoConsoleVariableRef CVarStage(TEXT("xgear.CCVfxStage"), GStage, TEXT("CC の試し: 1 = 効果の見本の台（並べて撮る）/ 2 = 重さの台本（出し続ける）。既定 0"));
 	int32 GMaxLive = 96;
 	FAutoConsoleVariableRef CVarMaxLive(TEXT("xgear.CCVfxMaxLive"), GMaxLive, TEXT("CC: 同時に生きている効果の部品の上限（越えたら小さい効果から出さない・既定 96）"));
 
@@ -100,8 +102,6 @@ void Kill(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam)
 //   xgear.CCVfxStage 2 = 重さの台本: 同じ並びを 0.15 秒ごとに出し続ける（8 機が撃ち合う量より多い）。
 void StageTick(UWorld* W, float Dt)
 {
-	static int32 GStage = 0;
-	static FAutoConsoleVariableRef CVarStage(TEXT("xgear.CCVfxStage"), GStage, TEXT("CC の試し: 1 = 効果の見本の台（並べて撮る）/ 2 = 重さの台本（出し続ける）。既定 0"));
 	static float T = 0.f, Next = 1.5f;
 	static int32 Cycle = 0, ShotMask = 0;
 	if (GStage == 0 || !On(W)) { return; }

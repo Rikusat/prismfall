@@ -1,0 +1,22 @@
+// XGearCCVfxBuild — CORE CONQUEST の Niagara の効果を、エンジンの雛形のエミッタから組んで /Game/XGear/VFX に保存する（エディタだけ）。
+//
+//   🔴 完成フェーズ 段 6 c・docs/92 §6。資産（.uasset）は git に入れない（docs/13 §16）= content の工程（tools/ue/22_build_cc_vfx.py）が毎回ここから作る。
+//   🔴 エディタのビルドだけで中身が在る（NiagaraEditor に依る）。焼いたビルドでは空（呼んでも 0 を返す）。
+//   欄の名前は推測で書かない: Dump() が雛形の欄を全部ログへ出す（[CC-VFXB]）→ その名前で書く。
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UObject/Object.h"
+#include "XGearCCVfxBuild.generated.h"
+
+UCLASS()
+class XGEAR5_API UXGearCCVfxBuild : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	// 雛形のエミッタ（/Niagara/DefaultAssets/Templates/Emitters）の欄・描き手を全部ログへ。返り値 = 出した行の数
+	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static int32 Dump();
+	// /Game/XGear/VFX/NS_CC_* を作って保存する。返り値 = 作った数（失敗 = −1）。Report = 1 行ずつの結果
+	UFUNCTION(BlueprintCallable, Category = "XGear|CC") static int32 BuildAll(FString& Report);
+};

@@ -35,6 +35,11 @@ public class XGear5 : ModuleRules
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
+		// 🔴 段 6 c: Niagara の効果を雛形から組む道具（XGearCCVfxBuild）= エディタのビルドだけ
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.AddRange(new string[] { "NiagaraEditor", "NiagaraCore", "UnrealEd" });
+		}
 
 		PublicIncludePaths.AddRange(new string[] {
 			"XGear5",
