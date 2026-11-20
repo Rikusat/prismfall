@@ -21,6 +21,7 @@ extern const TCHAR* XGearKsTierDesc(int32 K);
 #include "XGearF1GameMode.h"
 #include "XGearPawn.h"
 #include "XGearPlatform.h"
+#include "XGearCCCfg.h"   // 🔴 段 6: 設定の画面の CC の行とボタン
 #include "XGearCaptureNet.h"   // RESULT: セッション合計の捕獲数
 #include "XGearShell.h"
 #include "XGearTuning.h"
@@ -671,15 +672,24 @@ void UXGearSettingsScreen::BuildScreen()
 	PlaceAt(H, FVector2D(0.5f, 0.12f), FVector2D(0, 0), FVector2D(600, 42), FVector2D(0.5f, 0.f));
 
 	Body = MkText(TEXT("Body"), 14, kDim);
-	PlaceAt(Body, FVector2D(0.5f, 0.28f), FVector2D(-260, 0), FVector2D(620, 260));
+	PlaceAt(Body, FVector2D(0.5f, 0.20f), FVector2D(-260, 0), FVector2D(620, 300));   // 🔴 段 6: 行が増えた（CC の 5 行）
 	RefreshBody();
 
-	UButton* V = MkButton(TEXT("Vol"), TEXT("音量 +"), 0, 15);
-	PlaceAt(V, FVector2D(0.5f, 0.62f), FVector2D(-170, 0), FVector2D(150, 38), FVector2D(0.f, 0.f));
-	UButton* Q = MkButton(TEXT("Qual"), TEXT("画質 切替"), 1, 15);
-	PlaceAt(Q, FVector2D(0.5f, 0.62f), FVector2D(0, 0), FVector2D(150, 38), FVector2D(0.f, 0.f));
-	UButton* B = MkButton(TEXT("Back"), TEXT("戻る"), 2, 15);
-	PlaceAt(B, FVector2D(0.5f, 0.62f), FVector2D(170, 0), FVector2D(150, 38), FVector2D(0.f, 0.f));
+	// 🔴 段 6（CORE CONQUEST・docs/89 §8）: 感度・自由アングル・音量 2 つを足す。番号 0〜2 は前のまま（作る順 = 番号の順 = RigClick の添字）。
+	//   並び・大きさ・色は段 6 の残り（見た目の判断は後）
+	struct FSB { const TCHAR* Name; const TCHAR* Label; float Row; float Col; };
+	static const FSB Bs[] = {
+		{TEXT("Vol"), TEXT("全体 +"), 0, 0}, {TEXT("Qual"), TEXT("画質 切替"), 0, 3}, {TEXT("Back"), TEXT("戻る"), 2, 3},
+		{TEXT("Sfx"), TEXT("効果 +"), 0, 1}, {TEXT("Cue"), TEXT("知らせ +"), 0, 2},
+		{TEXT("AimDn"), TEXT("照準の感度 −"), 1, 0}, {TEXT("AimUp"), TEXT("照準の感度 +"), 1, 1},
+		{TEXT("FlDn"), TEXT("自由の感度 −"), 1, 2}, {TEXT("FlUp"), TEXT("自由の感度 +"), 1, 3},
+		{TEXT("FlTog"), TEXT("自由 押す/切替"), 2, 0}, {TEXT("FlRet"), TEXT("離したとき"), 2, 1},
+	};
+	for (int32 i = 0; i < int32(UE_ARRAY_COUNT(Bs)); ++i)
+	{
+		UButton* Bt = MkButton(Bs[i].Name, Bs[i].Label, i, 15);
+		PlaceAt(Bt, FVector2D(0.5f, 0.62f + 0.06f * Bs[i].Row), FVector2D(-320.f + 160.f * Bs[i].Col, 0), FVector2D(150, 38), FVector2D(0.f, 0.f));
+	}
 }
 
 void UXGearSettingsScreen::RefreshBody()
@@ -689,15 +699,16 @@ void UXGearSettingsScreen::RefreshBody()
 	static const TCHAR* Q[3] = {TEXT("軽量"), TEXT("標準"), TEXT("高品質")};
 	Body->SetText(FText::FromString(FString::Printf(
 		TEXT("プレイヤー名      %s\n")
-		TEXT("音量              %.0f %%\n")
+		TEXT("音量（全体）      %.0f %%\n")
 		TEXT("画質              %s\n")
-		TEXT("ウィンドウ        %s（Steam オーバーレイ互換）\n\n")
+		TEXT("ウィンドウ        %s（Steam オーバーレイ互換）\n\n%s\n\n")
 		TEXT("キー（表示のみ）  WASD 移動 / 左 ショット / 右 ネット / E シールド / G アイテム\n")
 		TEXT("                  Shift ブースト / Space ダッシュ / V ブレード / R ロック\n\n")
 		TEXT("保存先            %s"),
 		*S.PlayerName, S.MasterVolume * 100.f,
 		Q[FMath::Clamp(S.QualityPreset, 0, 2)],
 		S.bBorderless ? TEXT("ボーダーレス") : TEXT("排他フルスクリーン"),
+		*XGearCCCfg::SettingsLines(),
 		*XGearSettingsStore().DescribeLocation())));
 }
 
@@ -712,6 +723,13 @@ void UXGearSettingsScreen::OnButton(int32 Idx)
 	else if (Idx == 1)
 	{
 		S.QualityPreset = (S.QualityPreset + 1) % 3;
+		RefreshBody();
+	}
+	else if (Idx >= 3 && Idx <= 10)
+	{
+		// 🔴 段 6: 3 効果+ / 4 知らせ+ / 5 照準− / 6 照準+ / 7 自由− / 8 自由+ / 9 方式 / 10 戻り方
+		static const int32 Map[8] = { 6, 7, 0, 1, 2, 3, 4, 5 };
+		XGearCCCfg::SettingsButton(Map[Idx - 3]);
 		RefreshBody();
 	}
 	else if (AXGearShell* Sh = Shell.Get())

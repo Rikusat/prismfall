@@ -120,6 +120,7 @@ def main():
         # 🔴 Git Bash は /Game/… を C:/Program Files/Git/Game/… に書き換える（MSYS_NO_PATHCONV=1 を付け忘れた形）= ここで戻す
         a.map = re.sub(r"^[A-Za-z]:/.*?(?=/Game/)", "", a.map.replace("\\", "/"))
         cmd = [ED, UPROJECT, a.map, "-server", "-nullrhi", "-unattended", "-nosplash", "-port=%d" % a.port, "-log=XGearNet_server.log",
+               "-XGearNoSavedSettings",   # 🔴 段 6: 自動のランは Ric の保存した設定を読まない
                # 🔴 段 2（docs/86 §3b）: サーバーのエンジンは 60 /s（既定 30）= 1 回に 2 刻み
                "-ini:Engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:NetServerMaxTickRate=60"]
         if sx:
@@ -141,7 +142,7 @@ def main():
         if not a.server_only:
             w, h = a.res.split("x")
             vis = ["-nullrhi"] if a.client_vis == "nullrhi" else ["-RenderOffscreen", "-ResX=" + w, "-ResY=" + h]
-            cmd = [ED, UPROJECT, "127.0.0.1:%d" % a.port, "-game", *vis, "-unattended", "-nosplash", "-log=XGearNet_client.log"]
+            cmd = [ED, UPROJECT, "127.0.0.1:%d" % a.port, "-game", *vis, "-unattended", "-nosplash", "-log=XGearNet_client.log", "-XGearNoSavedSettings"]
             if cx:
                 cmd.append("-ExecCmds=" + cx)
             cli = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

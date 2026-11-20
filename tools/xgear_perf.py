@@ -191,6 +191,7 @@ def main():
             cmds += f", {a.extra}"
         cmd = [ED, UPROJECT, MAPS[a.map], "-game", "-RenderOffscreen",
                f"-ResX={rx}", f"-ResY={ry}", "-unattended", "-nosplash", "-log",
+               "-XGearNoSavedSettings",   # 🔴 段 6: 自動のランは Ric の保存した設定を読まない
                f"-ExecCmds={cmds}"]
         print(f"[PERF-RUN] 開始 {a.label or '(no label)'}: {a.map} {a.res} {a.sec}s"
               f" extra='{a.extra}'（上限 {a.sec + 480}s）")

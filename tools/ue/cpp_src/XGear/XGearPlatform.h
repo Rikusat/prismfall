@@ -95,6 +95,13 @@ struct FXGearSettings
 	float MasterVolume = 0.8f;
 	int32 QualityPreset = 1;      // 0=軽量 / 1=標準 / 2=高品質（xgear.HighQuality と対応）
 	bool bBorderless = true;      // §2d オーバーレイ互換（排他フルスクリーンにしない）
+	// 🔴 段 6（CORE CONQUEST・docs/89 §8）: 操作と音量。≤ 0 / −1 = 既定（コードの値に従う）
+	float AimSens = -1.f;         // 照準の感度 °/カウント（xgear.CCAimSens）
+	float FreeLookSens = -1.f;    // 自由アングルの感度 °/カウント（xgear.CCFreeLookSens）
+	int32 FreeLookToggle = -1;    // 0 = 押している間 / 1 = 切り替え（xgear.CCFreeLookToggle）
+	int32 FreeLookReturn = -1;    // 0 = すぐ / 1 = なめらか / 2 = 船体がその向きへ向き直る（xgear.CCFreeLookReturn）
+	float SfxVolume = 1.f;        // 効果（全体 MasterVolume が掛かる）
+	float CueVolume = 1.f;        // 知らせ（全体 MasterVolume が掛かる）
 };
 
 // 🔴 「後: Steam Cloud へ差し替え可能なパス抽象を挟む」（docs/53 §2c）。
@@ -118,6 +125,8 @@ XGEAR5_API IXGearSettingsStore& XGearSettingsStore();
 // 設定の現在値（読み書きは Store 経由で永続化される）
 XGEAR5_API FXGearSettings& XGearSettings();
 XGEAR5_API void XGearSaveSettings();
+// 🔴 段 6: 自動のラン（ランチャーが -XGearNoSavedSettings を付ける・-XGearSettingsFile= の指定なし）= Ric の保存した設定を読まない・書かない
+XGEAR5_API bool XGearSettingsAutoRun();
 // 🔴 §2c の実在ゲート: 保存 → **読み戻して一致**まで測る。
 //   「Save/Load を書いた」ではなく「往復した」を主張する（v39 §0 実在ゲートの系譜）。
 //   設定は QUIT でしか保存されないので、リグでは一度も通らない = 壊れても気づけない経路だった。

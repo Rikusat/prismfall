@@ -339,6 +339,10 @@ def main():
                     help=">0 = xgear.BotRepeat（塔登坂を N 回繰り返す = 5/5 検収）")
     ap.add_argument("--exec-extra", default="",
                     help="ExecCmds へ追記する任意 CVar（例 'xgear.GuardianOneShot 0'。検証リグ用）")
+    # 🔴 段 6（CORE CONQUEST の設定）: 自動のラン（--lookdev・無人スモーク）は Ric の保存した設定を読まない・書かない（-XGearNoSavedSettings）。
+    #   試しのランは --settings-file で別のファイルを読み書きする（-XGearSettingsFile=）。Ric が遊ぶ起動は前と同じ Saved/XGearSettings.txt。
+    ap.add_argument("--settings-file", default="",
+                    help="段 6: 設定の置き場を指定のファイルにする（試しのラン用。無ければ自動のランは Ric の設定を読まない）")
     a = ap.parse_args()
 
     # 🔴 v55.1: **同時実行の禁止**（docs/13 §23）。
@@ -831,6 +835,7 @@ def main():
               f" / smoke {a.lookdev_sec}s / 上限 {a.lookdev_sec + 480}s）", flush=True)
         rc, text, dur = run_streamed(
             [ED, UPROJECT, a.map, "-game", *vis, "-unattended", "-nosplash", "-log",
+             (f"-XGearSettingsFile={a.settings_file}" if a.settings_file else "-XGearNoSavedSettings"),
              f"-ExecCmds={exec_cmds}"],
             timeout=a.lookdev_sec + 480, tag="lookdev", step_no="6/6")
         shots = sorted(glob.glob(os.path.join(SHOT_DIR, "*.png")))
@@ -916,6 +921,7 @@ def main():
         print(f"[READY 6/6] 開始 無人スモーク {a.smoke_sec}s（上限 {a.smoke_sec + 480}s）", flush=True)
         rc, text, dur = run_streamed(
             [ED, UPROJECT, a.map, "-game", "-nullrhi", "-unattended", "-nosplash", "-log",
+             (f"-XGearSettingsFile={a.settings_file}" if a.settings_file else "-XGearNoSavedSettings"),
              f"-ExecCmds={exec_cmds}"],
             timeout=a.smoke_sec + 480, tag="smoke", step_no="6/6")
         # 🔴 silent pass 対策その2（不具合39 で実際に踏んだ）: クラッシュしてもプロセスは
@@ -957,6 +963,8 @@ def main():
         except Exception as _e:   # noqa: BLE001
             print(f"[READY] ⚠ 版の同一性を判定できなかった（{_e}）= 合格にしない", flush=True)
         launch = [ED, UPROJECT, a.map, "-game", "-windowed", "-ResX=1600", "-ResY=900", "-log"]
+        if a.settings_file:   # 🔴 段 6: 遊ぶ起動は Ric の設定（指定があればそのファイル）
+            launch.append(f"-XGearSettingsFile={a.settings_file}")
         # 🔴 v161 §1: **この分岐は --exec-extra を黙って捨てていた**（lookdev / smoke に
         #   しか配線されていなかった）。受け取った旗を黙って無視する経路は docs/13 §12 の
         #   silent skip そのもので、実害が出た: v161 で `xgear.KingBossNow` を渡したのに

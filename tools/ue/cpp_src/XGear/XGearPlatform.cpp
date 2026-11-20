@@ -3,6 +3,9 @@
 #include "HAL/IConsoleManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "HAL/FileManager.h"
 
 // 🔴 このファイルは**具象実装が現れてよい唯一の場所**（docs/53 §4 の grep 検証の対象外にする）。
 //    Steam を載せる日は、ここの 3 つの `Get*()` が返す実体を差し替えるだけで済む。
@@ -137,6 +140,15 @@ private:
 };
 
 // ---------------------------------------------------------------- §2c ローカル設定ストア
+// 🔴 段 6: 置き場の決め方（試しのラン = 指定のファイル / 自動のラン = Saved/XGearSettings_auto.txt / Ric = Saved/XGearSettings.txt）
+static FString XGearSettingsFileOverride()
+{
+	FString P;
+	return (FParse::Value(FCommandLine::Get(), TEXT("XGearSettingsFile="), P) && !P.IsEmpty()) ? P : FString();
+}
+bool XGearSettingsAutoRun() { return FParse::Param(FCommandLine::Get(), TEXT("XGearNoSavedSettings")) && XGearSettingsFileOverride().IsEmpty(); }
+static FString XGearSettingsAutoPath() { return FPaths::ProjectSavedDir() / TEXT("XGearSettings_auto.txt"); }
+
 class FXGearLocalSettingsStore final : public IXGearSettingsStore
 {
 	// 🔴 保存形式は **key=value の素のテキスト**。JSON にしないのは、
@@ -166,6 +178,12 @@ public:
 			else if (K == TEXT("masterVolume")) { Out.MasterVolume = FCString::Atof(*V); }
 			else if (K == TEXT("qualityPreset")) { Out.QualityPreset = FCString::Atoi(*V); }
 			else if (K == TEXT("borderless")) { Out.bBorderless = (FCString::Atoi(*V) != 0); }
+			else if (K == TEXT("aimSens")) { Out.AimSens = FCString::Atof(*V); }
+			else if (K == TEXT("freeLookSens")) { Out.FreeLookSens = FCString::Atof(*V); }
+			else if (K == TEXT("freeLookToggle")) { Out.FreeLookToggle = FCString::Atoi(*V); }
+			else if (K == TEXT("freeLookReturn")) { Out.FreeLookReturn = FCString::Atoi(*V); }
+			else if (K == TEXT("sfxVolume")) { Out.SfxVolume = FCString::Atof(*V); }
+			else if (K == TEXT("cueVolume")) { Out.CueVolume = FCString::Atof(*V); }
 		}
 		return true;
 	}
@@ -177,7 +195,13 @@ public:
 			TEXT("playerName=") + In.PlayerName + NL
 			+ FString::Printf(TEXT("masterVolume=%.3f"), In.MasterVolume) + NL
 			+ FString::Printf(TEXT("qualityPreset=%d"), In.QualityPreset) + NL
-			+ FString::Printf(TEXT("borderless=%d"), In.bBorderless ? 1 : 0) + NL;
+			+ FString::Printf(TEXT("borderless=%d"), In.bBorderless ? 1 : 0) + NL
+			+ FString::Printf(TEXT("aimSens=%.4f"), In.AimSens) + NL
+			+ FString::Printf(TEXT("freeLookSens=%.4f"), In.FreeLookSens) + NL
+			+ FString::Printf(TEXT("freeLookToggle=%d"), In.FreeLookToggle) + NL
+			+ FString::Printf(TEXT("freeLookReturn=%d"), In.FreeLookReturn) + NL
+			+ FString::Printf(TEXT("sfxVolume=%.3f"), In.SfxVolume) + NL
+			+ FString::Printf(TEXT("cueVolume=%.3f"), In.CueVolume) + NL;
 		return FFileHelper::SaveStringToFile(Text, *Path());
 	}
 
@@ -188,7 +212,12 @@ public:
 
 private:
 	// 🔴 保存先の決定はこの 1 関数に閉じている。Steam Cloud 実装はここを差し替えるだけ。
-	static FString Path() { return FPaths::ProjectSavedDir() / TEXT("XGearSettings.txt"); }
+	static FString Path()
+	{
+		const FString O = XGearSettingsFileOverride();
+		if (!O.IsEmpty()) { return O; }
+		return XGearSettingsAutoRun() ? XGearSettingsAutoPath() : FPaths::ProjectSavedDir() / TEXT("XGearSettings.txt");
+	}
 };
 
 // ---------------------------------------------------------------- 実体とアクセサ
@@ -207,11 +236,15 @@ FXGearSettings& XGearSettings()
 	if (!GSettingsLoaded)
 	{
 		GSettingsLoaded = true;
+		if (XGearSettingsAutoRun()) { IFileManager::Get().Delete(*XGearSettingsAutoPath(), false, true, true); }   // 🔴 段 6: 自動のランは既定から始める（前のランの書き残しを読まない）
 		const bool bOk = GStoreImpl.Load(GSettings);
 		UE_LOG(LogTemp, Warning, TEXT("[PLATFORM] 設定 %s（%s）: name=%s vol=%.2f 画質=%d 枠なし=%d"),
 		       bOk ? TEXT("読込") : TEXT("既定を使用"), *GStoreImpl.DescribeLocation(),
 		       *GSettings.PlayerName, GSettings.MasterVolume, GSettings.QualityPreset,
 		       GSettings.bBorderless ? 1 : 0);
+		UE_LOG(LogTemp, Warning, TEXT("[PLATFORM] 設定（CC・段 6）: 照準 %.4f 自由 %.4f 方式 %d 戻り方 %d 効果 %.2f 知らせ %.2f ｜ %s"),
+		       GSettings.AimSens, GSettings.FreeLookSens, GSettings.FreeLookToggle, GSettings.FreeLookReturn, GSettings.SfxVolume, GSettings.CueVolume,
+		       !XGearSettingsFileOverride().IsEmpty() ? TEXT("試しのラン = 指定のファイル") : (XGearSettingsAutoRun() ? TEXT("自動のラン = Ric の設定を読まない") : TEXT("Ric の設定")));
 	}
 	return GSettings;
 }
@@ -236,12 +269,16 @@ void XGearSettingsRoundTripCheck()
 		&& Back.PlayerName == Cur.PlayerName
 		&& FMath::IsNearlyEqual(Back.MasterVolume, Cur.MasterVolume, 0.001f)
 		&& Back.QualityPreset == Cur.QualityPreset
-		&& Back.bBorderless == Cur.bBorderless;
+		&& Back.bBorderless == Cur.bBorderless
+		&& FMath::IsNearlyEqual(Back.AimSens, Cur.AimSens, 0.0001f) && FMath::IsNearlyEqual(Back.FreeLookSens, Cur.FreeLookSens, 0.0001f)
+		&& Back.FreeLookToggle == Cur.FreeLookToggle && Back.FreeLookReturn == Cur.FreeLookReturn
+		&& FMath::IsNearlyEqual(Back.SfxVolume, Cur.SfxVolume, 0.001f) && FMath::IsNearlyEqual(Back.CueVolume, Cur.CueVolume, 0.001f);
 	UE_LOG(LogTemp, Warning,
 	       TEXT("[FEAT] v54 設定の往復: 保存 → 読み戻し %s（name=%s vol=%.2f quality=%d borderless=%d）"
-	            " / 保存先 = %s"),
+	            " CC=%.4f/%.4f/%d/%d/%.2f/%.2f / 保存先 = %s"),
 	       bSame ? TEXT("✅ 一致") : TEXT("🔴 不一致（永続化が壊れている）"),
 	       *Back.PlayerName, Back.MasterVolume, Back.QualityPreset, Back.bBorderless ? 1 : 0,
+	       Back.AimSens, Back.FreeLookSens, Back.FreeLookToggle, Back.FreeLookReturn, Back.SfxVolume, Back.CueVolume,
 	       *Store.DescribeLocation());
 }
 

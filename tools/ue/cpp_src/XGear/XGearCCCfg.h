@@ -40,6 +40,12 @@ namespace XGearCCCfg
 	float FreeLookTau();
 	const TCHAR* FreeLookReturnName(int32 R);
 
+	// ---- 🔴 段 6: 保存する設定（docs/89 §8。置き場 = XGearPlatform の FXGearSettings）----
+	void ApplySettings(const TCHAR* Why);   // 保存した設定を手元の cvar へ当てる（自動のランは当てない = ログに残す）
+	FString SettingsLines();                // 設定の画面の CC の行
+	void SettingsButton(int32 Which);       // 0 照準− / 1 照準+ / 2 自由− / 3 自由+ / 4 方式 / 5 戻り方 / 6 効果+ / 7 知らせ+
+	float Volume(int32 Cat);                // 0 = 効果 / 1 = 知らせ（全体 × 種類）
+
 	// ---- 手元の見えの設定 ----
 	float GlowMul();                    // 機体の足元の灯の倍率（xgear.CCGlowMul・既定 1）
 	float HeadMul();                    // 機体の前照灯の倍率（xgear.CCHeadMul・既定 1）

@@ -45,6 +45,11 @@ static FString GXGearPracStagePendingKey;
 // 🔴 段 6（CORE CONQUEST の導線）: 盤面 B へ「試合として」向かっている（GameMode が読む・シェルの到着で消す）。台本 = xgear.ShellCCTest
 static bool GXGearCCMatchPending = false;
 static bool GXGearShellCCTestDone = false;
+static bool GXGearShellSettingsTestDone = false;
+static float GXGearShellSettingsTest = 0.f;
+static FAutoConsoleVariableRef CVarXGearShellSettingsTest(
+	TEXT("xgear.ShellSettingsTest"), GXGearShellSettingsTest,
+	TEXT("段 6: <秒> に TITLE の SETTINGS → 照準の感度 + ×2・自由の感度 −・方式・戻り方・効果 +・知らせ + → 戻る（= 保存）を実クリック（1 回だけ）。設定の保存の台本"), ECVF_Cheat);
 static float GXGearShellCCTest = 0.f;
 static FAutoConsoleVariableRef CVarXGearShellCCTest(
 	TEXT("xgear.ShellCCTest"), GXGearShellCCTest,
@@ -1282,6 +1287,28 @@ void AXGearShell::Tick(float Dt)
 		{
 			UE_LOG(LogTemp, Error,
 			       TEXT("[SHELL-RIG] 🔴 TITLE のボタンが %d 個しかない = INSPECT が無い"), NB);
+		}
+	}
+	// 🔴 段 6（設定の保存の台本 = 実クリックの経路）: xgear.ShellSettingsTest <秒>（1 回だけ・戻る = 保存）
+	if (GXGearShellSettingsTest > 0.f && !GXGearShellSettingsTestDone && GetWorld()->GetTimeSeconds() >= GXGearShellSettingsTest && Screen)
+	{
+		SetTestT += Dt;
+		static const int32 Seq[] = { 6, 6, 7, 9, 10, 3, 4, 2 };
+		if (State == EXGearShellState::Title && SetTestStep == 0)
+		{
+			SetTestStep = 1;
+			SetTestT = 0.f;
+			UE_LOG(LogTemp, Warning, TEXT("[SHELL-RIG] 段 6: TITLE の SETTINGS（ボタン 3 / 全 %d 個）を実クリック（設定の保存の台本）"), Screen->ButtonCount());
+			Screen->RigClick(3);
+		}
+		else if (State == EXGearShellState::Settings && SetTestStep >= 1 && SetTestT >= 0.4f && SetTestStep - 1 < int32(UE_ARRAY_COUNT(Seq)))
+		{
+			const int32 B = Seq[SetTestStep - 1];
+			SetTestT = 0.f;
+			++SetTestStep;
+			if (B == 2) { GXGearShellSettingsTestDone = true; }
+			UE_LOG(LogTemp, Warning, TEXT("[SHELL-RIG] 段 6: SETTINGS のボタン %d（全 %d 個）を実クリック"), B, Screen->ButtonCount());
+			Screen->RigClick(B);
 		}
 	}
 	// 🔴 段 6（CORE CONQUEST の導線の台本 = 実クリックの経路）: xgear.ShellCCTest <秒> = TITLE の START → MODE_SELECT の CORE CONQUEST（1 回だけ）

@@ -349,6 +349,7 @@ void AXGearCCGameMode::FirstTick()
 	//   🔴 ここは初回 Tick（-ExecCmds の cvar は BeginPlay より後に効く）。xgear.Shell 0（無人リグ）ならシェルを作らない。
 	//   🔴 TITLE へ落とさない: TITLE は王の蓋（AXGearKingLid = PRISMFALL のクラス）を建てる。CC のマップへ直に来たときは
 	//      自分のステージを保留の鍵に入れ、シェルの初回 Tick が確認部屋へ直行するようにする。
+	XGearCCCfg::ApplySettings(TEXT("盤面へ着いた"));   // 🔴 段 6: 保存した設定（感度・自由アングル）を当てる（自動のランは当てない = ログだけ）
 	// 🔴 段 6: 導線の外の入り方（確認部屋・無人のリグ）で着いた = 導線が立てた試合の旗を戻す（-ExecCmds の xgear.CCMatch はそのまま）
 	if (!XGearShellCCMatchPending() && XGearCCFlow::FlowSetMatch())
 	{

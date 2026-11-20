@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "XGearPlatform.h"   // 🔴 段 6: 設定の置き場
 
 using namespace XGearCC;
 
@@ -179,5 +180,80 @@ int32 LocalTeam(const UWorld* W)
 		}
 	}
 	return 0;
+}
+
+// ════ 🔴 段 6: 保存する設定（docs/89 §8）════
+static const float GSensMul[] = { 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1.0f, 1.1f, 1.25f, 1.4f, 1.6f, 1.8f, 2.0f };   // 既定（PlayerDefaults）× これ
+static constexpr int32 GSensMulOne = 5;
+static float StepSens(float Cur, float Def, int32 Dir)
+{
+	const float M = (Cur > 0.f) ? Cur / Def : 1.f;
+	int32 Best = GSensMulOne;
+	for (int32 i = 0; i < int32(UE_ARRAY_COUNT(GSensMul)); ++i) { if (FMath::Abs(GSensMul[i] - M) < FMath::Abs(GSensMul[Best] - M)) { Best = i; } }
+	const int32 N = FMath::Clamp(Best + Dir, 0, int32(UE_ARRAY_COUNT(GSensMul)) - 1);
+	return (N == GSensMulOne) ? -1.f : Def * GSensMul[N];   // ×1.00 = 既定に従う（−1）= 確認部屋のキー 0 の段がまた効く
+}
+static float StepVol(float V) { return (V >= 0.999f) ? 0.f : FMath::Min(1.f, FMath::RoundToFloat((V + 0.1f) * 10.f) / 10.f); }
+static void SetCvF(const TCHAR* Name, float V)
+{
+	if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(Name))
+	{
+		if (FMath::Abs(Cv->GetFloat() - V) > 1e-5f) { Cv->Set(V, ECVF_SetByGameSetting); }   // 引数・コンソールで決めた値（SetByConsole）が勝つ
+	}
+}
+float Volume(int32 Cat)
+{
+	const FXGearSettings& S = XGearSettings();
+	return FMath::Clamp(S.MasterVolume, 0.f, 1.f) * FMath::Clamp(Cat == 1 ? S.CueVolume : S.SfxVolume, 0.f, 1.f);
+}
+void ApplySettings(const TCHAR* Why)
+{
+	const FXGearSettings& S = XGearSettings();
+	const bool bAuto = XGearSettingsAutoRun();
+	if (!bAuto)
+	{
+		SetCvF(TEXT("xgear.CCAimSens"), S.AimSens > 0.f ? S.AimSens : -1.f);
+		SetCvF(TEXT("xgear.CCFreeLookSens"), S.FreeLookSens > 0.f ? S.FreeLookSens : -1.f);
+		SetCvF(TEXT("xgear.CCFreeLookToggle"), float(S.FreeLookToggle >= 0 ? FMath::Clamp(S.FreeLookToggle, 0, 1) : -1));
+		SetCvF(TEXT("xgear.CCFreeLookReturn"), float(S.FreeLookReturn >= 0 ? FMath::Clamp(S.FreeLookReturn, 0, 2) : -1));
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SETTINGS] %s: %s ｜ 保存 = 照準 %.4f・自由 %.4f・方式 %d・戻り方 %d・音量 全体 %.2f / 効果 %.2f / 知らせ %.2f ｜ 効いている値 = 照準 %.4f°/カウント・自由アングル %.4f・方式 %d・戻り方 %d・音量 効果 %.2f / 知らせ %.2f"),
+	       Why, bAuto ? TEXT("自動のラン（-XGearNoSavedSettings）= 保存した設定を当てない") : TEXT("保存した設定を当てた"),
+	       S.AimSens, S.FreeLookSens, S.FreeLookToggle, S.FreeLookReturn, S.MasterVolume, S.SfxVolume, S.CueVolume,
+	       AimSensDeg(), FreeLookSens(), FreeLookToggle(), FreeLookReturn(), Volume(0), Volume(1));
+}
+FString SettingsLines()
+{
+	const FXGearSettings& S = XGearSettings();
+	const float A = S.AimSens > 0.f ? S.AimSens : PlayerDefaults::AimSensDeg;
+	const float F = S.FreeLookSens > 0.f ? S.FreeLookSens : PlayerDefaults::FreeLookSensDeg;
+	const int32 T = S.FreeLookToggle >= 0 ? FMath::Clamp(S.FreeLookToggle, 0, 1) : PlayerDefaults::FreeLookToggle;
+	const int32 R = S.FreeLookReturn >= 0 ? FMath::Clamp(S.FreeLookReturn, 0, 2) : PlayerDefaults::FreeLookReturn;
+	return FString::Printf(
+		TEXT("CORE CONQUEST\n")
+		TEXT("照準の感度        ×%.2f（%.3f°/カウント）\n")
+		TEXT("自由アングルの感度 ×%.2f（%.3f°/カウント）\n")
+		TEXT("自由アングル      %s ／ 離したとき %s\n")
+		TEXT("音量（効果・知らせ）%.0f %% ／ %.0f %%（全体が掛かる）"),
+		A / PlayerDefaults::AimSensDeg, A, F / PlayerDefaults::FreeLookSensDeg, F,
+		T == 1 ? TEXT("切り替え（Shift）") : TEXT("押している間（Shift）"), FreeLookReturnName(R),
+		S.SfxVolume * 100.f, S.CueVolume * 100.f);
+}
+void SettingsButton(int32 Which)
+{
+	FXGearSettings& S = XGearSettings();
+	switch (Which)
+	{
+	case 0: S.AimSens = StepSens(S.AimSens, PlayerDefaults::AimSensDeg, -1); break;
+	case 1: S.AimSens = StepSens(S.AimSens, PlayerDefaults::AimSensDeg, +1); break;
+	case 2: S.FreeLookSens = StepSens(S.FreeLookSens, PlayerDefaults::FreeLookSensDeg, -1); break;
+	case 3: S.FreeLookSens = StepSens(S.FreeLookSens, PlayerDefaults::FreeLookSensDeg, +1); break;
+	case 4: S.FreeLookToggle = 1 - (S.FreeLookToggle >= 0 ? FMath::Clamp(S.FreeLookToggle, 0, 1) : PlayerDefaults::FreeLookToggle); break;
+	case 5: S.FreeLookReturn = ((S.FreeLookReturn >= 0 ? FMath::Clamp(S.FreeLookReturn, 0, 2) : PlayerDefaults::FreeLookReturn) + 1) % 3; break;
+	case 6: S.SfxVolume = StepVol(S.SfxVolume); break;
+	case 7: S.CueVolume = StepVol(S.CueVolume); break;
+	default: return;
+	}
+	ApplySettings(TEXT("設定の画面で変えた（保存は画面を出るとき）"));
 }
 }   // namespace XGearCCCfg

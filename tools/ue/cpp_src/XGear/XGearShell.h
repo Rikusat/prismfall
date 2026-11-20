@@ -218,6 +218,8 @@ private:
 	bool bEscLatch = false;
 	int32 RigPhase = -1;
 	int32 CCTestStep = 0;             // 🔴 段 6: xgear.ShellCCTest（CORE CONQUEST の導線の台本）
+	int32 SetTestStep = 0;            // 🔴 段 6: xgear.ShellSettingsTest（設定の保存の台本）
+	float SetTestT = 0.f;
 	float CCTestT = 0.f;
 	float RigT = 0.f;
 	float RigWasdT = -1.f;   // MATCH 到達後の W 合成計時（>=0 = 計測中）
