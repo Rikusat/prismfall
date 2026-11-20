@@ -7,6 +7,9 @@
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+#include "GameFramework/PlayerController.h"
 
 namespace
 {
@@ -90,6 +93,51 @@ void Kill(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam)
 	if (!On(W)) { return; }
 	UNiagaraSystem* S = Load(TEXT("/Game/XGear/VFX/NS_CC_Kill.NS_CC_Kill"), TEXT("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion.SimpleExplosion"));
 	Spawn(W, S, Pos, FRotator::ZeroRotator, 1.f, 2, XGearCCCfg::TeamColor(VictimTeam, LocalTeam));
+}
+
+// ════ 見本の台（xgear.CCVfxStage 1）: 効果だけを決まった位置に並べて撮る = 撃ち合いの運に依らない枚 + いちばん重い場面の台本 ════
+//   カメラの前 14 m に、上の段 = 砲口 5 種・下の段 = 当たり 5 種・真ん中の上 = 撃破。1.2 秒ごとに全部を同時に出し、0.08 秒後と 0.30 秒後に枚を撮る（vfx_<巡>_a / _b）。
+//   xgear.CCVfxStage 2 = 重さの台本: 同じ並びを 0.15 秒ごとに出し続ける（8 機が撃ち合う量より多い）。
+void StageTick(UWorld* W, float Dt)
+{
+	static int32 GStage = 0;
+	static FAutoConsoleVariableRef CVarStage(TEXT("xgear.CCVfxStage"), GStage, TEXT("CC の試し: 1 = 効果の見本の台（並べて撮る）/ 2 = 重さの台本（出し続ける）。既定 0"));
+	static float T = 0.f, Next = 1.5f;
+	static int32 Cycle = 0, ShotMask = 0;
+	if (GStage == 0 || !On(W)) { return; }
+	APlayerController* PC = W->GetFirstPlayerController();
+	if (!PC) { return; }
+	FVector CamP; FRotator CamR;
+	PC->GetPlayerViewPoint(CamP, CamR);
+	const FVector Fw = FRotationMatrix(FRotator(0.f, CamR.Yaw, 0.f)).GetUnitAxis(EAxis::X), Rt = FRotationMatrix(FRotator(0.f, CamR.Yaw, 0.f)).GetUnitAxis(EAxis::Y);
+	const int32 Lt = XGearCCCfg::LocalTeam(W);
+	T += Dt;
+	if (T >= Next)
+	{
+		Next = T + (GStage == 2 ? 0.15f : 1.2f);
+		++Cycle; ShotMask = 0;
+		const FVector Base = CamP + Fw * 1400.f - FVector(0.f, 0.f, 120.f);
+		for (int32 k = 0; k < 5; ++k)
+		{
+			const FVector Col = Base + Rt * (float(k - 2) * 280.f);
+			Muzzle(W, Col + FVector(0.f, 0.f, 260.f), Rt, k % 2, Lt, k, 1400.f);
+			Hit(W, Col + FVector(0.f, 0.f, 30.f), -Fw, k % 2, Lt, k, k == 2, k == 1 ? 3.5f : 0.f);
+		}
+		Kill(W, Base + FVector(0.f, 0.f, 480.f), 1, Lt);
+		if (GStage == 2) { for (int32 k = 0; k < 5; ++k) { Hit(W, Base + Fw * 600.f + Rt * (float(k - 2) * 400.f), FVector::UpVector, (k + 1) % 2, Lt, k, true, 0.f); } }
+	}
+	if (GStage == 1 && Cycle >= 2 && Cycle <= 4)
+	{
+		const float Since = T - (Next - 1.2f);
+		auto Shot = [&](int32 Bit, const TCHAR* Suf)
+		{
+			if (ShotMask & Bit) { return; }
+			ShotMask |= Bit;
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/XGearAuto/vfx_%d_%s.png"), Cycle, Suf), false, false);
+		};
+		if (Since >= 0.08f) { Shot(1, TEXT("a")); }
+		if (Since >= 0.30f && (ShotMask & 1)) { Shot(2, TEXT("b")); }
+	}
 }
 
 void LogStat(const UWorld* W, float EveryS)

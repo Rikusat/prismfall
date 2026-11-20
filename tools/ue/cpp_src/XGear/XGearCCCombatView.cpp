@@ -78,6 +78,7 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 void AXGearCCCombatView::Tick(float DeltaSeconds)
 {
 	XGearCCVfx::LogStat(GetWorld(), 10.f);   // 🔴 段 6 c: [CC-VFX]
+	XGearCCVfx::StageTick(GetWorld(), DeltaSeconds);
 	Super::Tick(DeltaSeconds);
 	UWorld* W = GetWorld();
 	if (!W) { return; }
