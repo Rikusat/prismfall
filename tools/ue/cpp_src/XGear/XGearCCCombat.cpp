@@ -138,6 +138,7 @@ void UXGearCCRules::TickCombat(float Dt)
 	{
 		FProj& Pr = Projs[i];
 		const FWeapon& Wp = Weapons[Pr.Weapon];
+		const float RewSec = RewindSecOf(Pr.Owner.Get(), Pr.Weapon);
 		if (Wp.HomingDegPerSec > 0.f)
 		{
 			// 緩い誘導: 発射の向きから HomingConeDeg の内で、いちばん向きの近い敵へ、1 秒に HomingDegPerSec まで曲がる
@@ -147,7 +148,9 @@ void UXGearCCRules::TickCombat(float Dt)
 			{
 				const AXGearCCPawn* T = Cast<AXGearCCPawn>(E);
 				if (!T || T->bDead) { continue; }
-				const FVector To = (T->GetActorLocation() - Pr.Pos).GetSafeNormal();
+				FVector Tp = T->GetActorLocation();
+				if (RewSec > 0.f) { FQuat Tq; T->RewAt(NowT - RewSec, Tp, Tq); }
+				const FVector To = (Tp - Pr.Pos).GetSafeNormal();
 				const float C = FVector::DotProduct(To, Pr.Dir0);
 				if (C > BestCos) { BestCos = C; Want = To; }
 			}
@@ -163,7 +166,6 @@ void UXGearCCRules::TickCombat(float Dt)
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCProj), false);
 		if (FFTestMode() == 0) { Q.AddIgnoredActors(TeamActors[FMath::Clamp(Pr.Team, 0, 1)]); }   // 味方（と自分）は通り抜ける
 		// 🔴 段 5: 離れた人の弾 = 敵の機体は巻き戻した姿の箱で見る（世界の線からは外す）
-		const float RewSec = RewindSecOf(Pr.Owner.Get(), Pr.Weapon);
 		if (RewSec > 0.f) { Q.AddIgnoredActors(TeamActors[1 - FMath::Clamp(Pr.Team, 0, 1)]); }
 		else if (Pr.Owner.IsValid()) { Q.AddIgnoredActor(Pr.Owner.Get()); }   // 🔴 誤射の試し（陰性対照）: 味方にも当たる（撃った本人の砲口には当たらない）
 		FHitResult Hit;
