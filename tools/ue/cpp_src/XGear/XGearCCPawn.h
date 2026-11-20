@@ -106,6 +106,27 @@ public:
 	// ---- 🔴 段 3: 主射撃 ----
 	float FireCredit = 0.f;           // サーバーの規則が使う（撃つ間隔）
 	float LastFireT = -1000.f;        // サーバーだけ（配らない）: 最後に弾を出した時刻 = 見える出来事（bot の目が読む・段 5）
+	// 🔴 段 5（docs/86 §5）: 巻き戻しの控え（サーバーだけ・配らない）= 船体の姿を 0.35 秒ぶん
+	struct FCCRew { float T = 0.f; FVector P = FVector::ZeroVector; FQuat Q = FQuat::Identity; };
+	TArray<FCCRew> Rew;
+	bool RewAt(float T, FVector& OutP, FQuat& OutQ) const
+	{
+		const int32 N = Rew.Num();
+		if (N == 0) { return false; }
+		if (T <= Rew[0].T) { OutP = Rew[0].P; OutQ = Rew[0].Q; return true; }
+		for (int32 i = 1; i < N; ++i)
+		{
+			if (T <= Rew[i].T)
+			{
+				const float A = (T - Rew[i - 1].T) / FMath::Max(Rew[i].T - Rew[i - 1].T, 1e-4f);
+				OutP = FMath::Lerp(Rew[i - 1].P, Rew[i].P, A);
+				OutQ = FQuat::Slerp(Rew[i - 1].Q, Rew[i].Q, A);
+				return true;
+			}
+		}
+		OutP = Rew[N - 1].P; OutQ = Rew[N - 1].Q;
+		return true;
+	}
 	int32 ZonesTeam = -99;            // 運動へ相手の拠点の区画を入れたときのチーム（変わったら入れ直す）
 	float LocalFireCredit = 0.f;      // クライアントの自機の見せ弾の間隔（サーバーと同じ式）
 	FVector MuzzleWorld(const FVector& Dir) const;   // 砲口（船体の中心の少し上・向きへ半長 + 0.6 m）

@@ -57,6 +57,41 @@ void UXGearCCRules::SplashAt(const FVector& At, const FProj& Pr, AXGearCCPawn* D
 	}
 }
 
+// 🔴 段 5（docs/86 §5 の逃げ道）: 弾の巻き戻し
+static int32 GXGearCCRewind = -1;
+static FAutoConsoleVariableRef CVarXGearCCRewind(TEXT("xgear.CCRewind"), GXGearCCRewind,
+	TEXT("CC 弾の巻き戻し（完成フェーズ 段 5・docs/86 §5）: -1 = 武器の表（既定）/ 0 = 切（陰性対照 = 入れる前）/ 1 = 全部の武器。離れた人の弾だけ（bot と親の機械の人は遅れが無い = 0）"));
+
+float UXGearCCRules::RewindSecOf(const AXGearCCPawn* Owner, int32 Weapon) const
+{
+	if (!Owner || GXGearCCRewind == 0 || !Owner->IsPlayerControlled() || Owner->IsLocallyControlled()) { return 0.f; }
+	if (GXGearCCRewind < 0 && !RewindWeapon[FMath::Clamp(Weapon, 0, RoleCount() - 1)]) { return 0.f; }
+	const APlayerState* PS = Owner->GetPlayerState();
+	const float PingS = PS ? PS->GetPingInMilliseconds() / 1000.f : 0.f;
+	return FMath::Clamp(PingS + RewindInterpSec + RewindBufSec, 0.f, RewindMaxSec);
+}
+
+namespace
+{
+	// 線分（箱の座標）と箱（±E）の交わり。OutT = 入る所（0〜1）
+	bool SegBox(const FVector& A, const FVector& B, const FVector& E, float& OutT)
+	{
+		float T0 = 0.f, T1 = 1.f;
+		const FVector D = B - A;
+		for (int32 k = 0; k < 3; ++k)
+		{
+			const float a = float(A[k]), d = float(D[k]), e = float(E[k]);
+			if (FMath::Abs(d) < 1e-6f) { if (a < -e || a > e) { return false; } continue; }
+			float t0 = (-e - a) / d, t1 = (e - a) / d;
+			if (t0 > t1) { Swap(t0, t1); }
+			T0 = FMath::Max(T0, t0); T1 = FMath::Min(T1, t1);
+			if (T0 > T1) { return false; }
+		}
+		OutT = T0;
+		return true;
+	}
+}
+
 void UXGearCCRules::TickCombat(float Dt)
 {
 	UWorld* W = GetWorld();
@@ -76,6 +111,22 @@ void UXGearCCRules::TickCombat(float Dt)
 		{
 			P->FireCredit -= Wp.Interval;
 			FireFrom(P);
+		}
+	}
+	// ---- 巻き戻しの控え: 全機の船体の姿（今）を足し、古い物を落とす ----
+	const float NowT = Now();
+	for (int32 t = 0; t < 2; ++t)
+	{
+		for (AActor* Aa : TeamActors[t])
+		{
+			AXGearCCPawn* Pp = Cast<AXGearCCPawn>(Aa);
+			if (!Pp || !Pp->Hull) { continue; }
+			AXGearCCPawn::FCCRew Sn;
+			Sn.T = NowT; Sn.P = Pp->Hull->GetComponentLocation(); Sn.Q = Pp->Hull->GetComponentQuat();
+			Pp->Rew.Add(Sn);
+			int32 Cut = 0;
+			while (Cut < Pp->Rew.Num() - 1 && NowT - Pp->Rew[Cut].T > RewindKeepSec) { ++Cut; }
+			if (Cut > 0) { Pp->Rew.RemoveAt(0, Cut, EAllowShrinking::No); }
 		}
 	}
 	// ---- 飛ばす ----
@@ -111,6 +162,9 @@ void UXGearCCRules::TickCombat(float Dt)
 		const FVector A = Pr.Pos, B = Pr.Pos + Pr.Dir * Step;
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCProj), false);
 		if (FFTestMode() == 0) { Q.AddIgnoredActors(TeamActors[FMath::Clamp(Pr.Team, 0, 1)]); }   // 味方（と自分）は通り抜ける
+		// 🔴 段 5: 離れた人の弾 = 敵の機体は巻き戻した姿の箱で見る（世界の線からは外す）
+		const float RewSec = RewindSecOf(Pr.Owner.Get(), Pr.Weapon);
+		if (RewSec > 0.f) { Q.AddIgnoredActors(TeamActors[1 - FMath::Clamp(Pr.Team, 0, 1)]); }
 		else if (Pr.Owner.IsValid()) { Q.AddIgnoredActor(Pr.Owner.Get()); }   // 🔴 誤射の試し（陰性対照）: 味方にも当たる（撃った本人の砲口には当たらない）
 		FHitResult Hit;
 		bool bGone = false;
@@ -143,9 +197,35 @@ void UXGearCCRules::TickCombat(float Dt)
 				if (FMath::PointDistToSegment(Al->Hull->GetComponentLocation(), A, B2) <= 0.5f * float(Ex.X + Ex.Y)) { Pr.bFFPath = true; ++FFPathAlly; break; }
 			}
 		}
-		if (W->LineTraceSingleByObjectType(Hit, A, B2, Obj, Q))
+		bool bHitAny = W->LineTraceSingleByObjectType(Hit, A, B2, Obj, Q);
+		AXGearCCPawn* RewT = nullptr;
+		if (RewSec > 0.f)
 		{
-			AXGearCCPawn* T = Cast<AXGearCCPawn>(Hit.GetActor());
+			++RewShots;
+			float BestT = bHitAny ? FMath::Clamp(Hit.Time, 0.f, 1.f) : 1.f;
+			for (AActor* Ea : TeamActors[1 - FMath::Clamp(Pr.Team, 0, 1)])
+			{
+				AXGearCCPawn* Et = Cast<AXGearCCPawn>(Ea);
+				if (!Et || Et->bDead || !Et->Hull) { continue; }
+				FVector Pp; FQuat Qq;
+				if (!Et->RewAt(NowT - RewSec, Pp, Qq)) { continue; }
+				float Tt = 0.f;
+				if (SegBox(Qq.UnrotateVector(A - Pp), Qq.UnrotateVector(B2 - Pp), Et->Hull->GetScaledBoxExtent(), Tt) && Tt <= BestT) { BestT = Tt; RewT = Et; }
+			}
+			if (RewT)
+			{
+				Hit = FHitResult();
+				Hit.ImpactPoint = A + (B2 - A) * BestT;
+				Hit.Time = BestT;
+				bHitAny = true;
+				++RewHits;
+			}
+			RewLastSec = RewSec;
+			if (const APlayerState* PSr = Pr.Owner.IsValid() ? Pr.Owner->GetPlayerState() : nullptr) { RewLastPingMs = PSr->GetPingInMilliseconds(); }
+		}
+		if (bHitAny)
+		{
+			AXGearCCPawn* T = RewT ? RewT : Cast<AXGearCCPawn>(Hit.GetActor());
 			if (T && !T->bDead)
 			{
 				const float Dist = Pr.Travel + float(FVector::Dist(A, Hit.ImpactPoint)) / 100.f;
@@ -208,5 +288,12 @@ void UXGearCCRules::TickCombat(float Dt)
 			if (InBase(1 - FMath::Clamp(Pr.Team, 0, 1), FVector2D(float(B.X) / 100.f, -float(B.Y) / 100.f))) { bGone = true; }   // 🔴 相手の拠点の区画に入った弾は消える（中に効かない）
 		}
 		if (bGone) { Projs.RemoveAtSwap(i); }
+	}
+	RewLogT += Dt;
+	if (RewLogT >= 10.f)
+	{
+		RewLogT = 0.f;
+		if (RewShots > 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-REW] t=%.2f 弾の巻き戻し: 見た弾の刻み %lld・巻き戻した姿に当たった %lld ｜ 最後の持ち主: 測った遅れ（エンジンの ping）%.0f ms → 巻き戻し %.0f ms（= ping + 補間 %.0f + 溜め %.0f・上限 %.0f）｜ xgear.CCRewind %d"),
+		                         MatchT(), RewShots, RewHits, RewLastPingMs, RewLastSec * 1000.f, RewindInterpSec * 1000.f, RewindBufSec * 1000.f, RewindMaxSec * 1000.f, GXGearCCRewind); }
 	}
 }

@@ -43,6 +43,9 @@ public:
 	FVector2D ScanXY[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
 	float ScanAt[2] = { -1000.f, -1000.f };
 	FString EndWhy;                              // 試合の終わり方（時間切れ・勝利の点・延長…）= 記録の行
+	float RewindSecOf(const AXGearCCPawn* Owner, int32 Weapon) const;   // 🔴 段 5（docs/86 §5）: その持ち主の弾を何秒 巻き戻して見るか（bot・親の機械の人 = 0）
+	int64 RewShots = 0, RewHits = 0;             // 証人: 巻き戻して見た弾の刻み・巻き戻した姿に当たった弾
+	float RewLastSec = 0.f, RewLastPingMs = 0.f, RewLogT = 0.f;
 	bool bMoveTgtPlaced = false;                 // xgear.CCMoveTargets（動く的の T3）: 人を内部の真ん中へ置いた
 	TArray<FVector2D> RepairXY;                  // 🔴 段 5（docs/89 §2）: 修理点（配置ファイルの res）
 	double RepairHealed = 0.0;                   // 証人: 修理点で戻した HP の合計
