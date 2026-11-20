@@ -103,20 +103,20 @@ void AXGearCCHUD::DrawLookTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	LTile(Canvas, W * 0.5f + W * 0.004f, Yb, Bw, Bh, FLinearColor(0.12f, 0.13f, 0.16f, 0.85f));
 	LTile(Canvas, W * 0.5f + W * 0.004f, Yb, Bw * FMath::Clamp(G->Score(Theirs) / Tg, 0.f, 1.f), Bh, FLinearColor(CT.R, CT.G, CT.B, 0.95f));
 	// 3 行目: 拠点の札（サブ 1・コア・サブ 2）= 持ち主の色・進み・争奪
-	auto Chip = [&](float Xc, float Wc, const FString& Name, int8 Owner, int8 Cap, float Pg, bool bContest)
+	auto Chip = [&](float Xc, float Wc, const FString& Name, int8 Own, int8 Cap, float Pg, bool bContest)
 	{
 		const float Yc = Py + H * 0.070f, Hc = H * 0.030f, X0 = Xc - Wc * 0.5f;
-		const FLinearColor Base = Owner == Mine ? FLinearColor(CM.R * 0.55f, CM.G * 0.55f, CM.B * 0.55f, 0.85f) : (Owner == Theirs ? FLinearColor(CT.R * 0.55f, CT.G * 0.55f, CT.B * 0.55f, 0.85f) : FLinearColor(0.20f, 0.21f, 0.25f, 0.80f));
+		const FLinearColor Base = Own == Mine ? FLinearColor(CM.R * 0.55f, CM.G * 0.55f, CM.B * 0.55f, 0.85f) : (Own == Theirs ? FLinearColor(CT.R * 0.55f, CT.G * 0.55f, CT.B * 0.55f, 0.85f) : FLinearColor(0.20f, 0.21f, 0.25f, 0.80f));
 		LTile(Canvas, X0, Yc, Wc, Hc, Base);
-		if (Cap >= 0 && Owner != Cap && Pg > 0.f)
+		if (Cap >= 0 && Own != Cap && Pg > 0.f)
 		{
 			const FLinearColor Cc = XGearCCCfg::TeamColor(Cap, Mine);
 			LTile(Canvas, X0, Yc + Hc * 0.82f, Wc * FMath::Clamp(Pg, 0.f, 1.f), Hc * 0.18f, FLinearColor(Cc.R, Cc.G, Cc.B, 0.95f));
 		}
-		FString St = Owner == Mine ? TEXT("味方") : (Owner == Theirs ? TEXT("相手") : TEXT("中立"));
+		FString St = Own == Mine ? TEXT("味方") : (Own == Theirs ? TEXT("相手") : TEXT("中立"));
 		FLinearColor Tc = FLinearColor::White;
 		if (bContest) { St = TEXT("争奪"); Tc = Amber; LTile(Canvas, X0, Yc, Wc, H * 0.003f, Amber); }
-		else if (Cap >= 0 && Owner != Cap) { St = FString::Printf(TEXT("%s %d%%"), Cap == Mine ? TEXT("味方") : TEXT("相手"), FMath::RoundToInt(Pg * 100.f)); }
+		else if (Cap >= 0 && Own != Cap) { St = FString::Printf(TEXT("%s %d%%"), Cap == Mine ? TEXT("味方") : TEXT("相手"), FMath::RoundToInt(Pg * 100.f)); }
 		LText(Canvas, F, Xc, Yc + H * 0.003f, FString::Printf(TEXT("%s  %s"), *Name, *St), Tc, Sb * 1.05f, 1);
 	};
 	const float Cw = Pw * 0.31f;
