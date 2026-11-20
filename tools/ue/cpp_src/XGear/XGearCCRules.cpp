@@ -130,6 +130,15 @@ void UXGearCCRules::Begin()
 	for (const FHome& H : Homes) { ResetSkill(H.P.Get(), false); }
 	PreEndTime = Now() + GXGearCCPreSec;
 	GS->PreEndTime = PreEndTime;   // 🔴 段 6: 手元の秒読み
+	{
+		// 🔴 Ric 2026-11-20: 実際に使う数（規則 = GameState に書いた値）と、配置ファイルの表示用の数（使っていない）を 1 行に並べる
+		int32 Na = 0, Nb = 0;
+		for (const FHome& H : Homes) { if (H.P.IsValid()) { (H.P->Team == 0 ? Na : Nb) += 1; } }
+		const UXGearCCBoard* Bn = UXGearCCBoard::Get(GetWorld());
+		auto Prm = [&](const TCHAR* K) { const FString* V = Bn ? Bn->Params.Find(K) : nullptr; return V ? *V : FString(TEXT("?")); };
+		UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] 試合の数（実際に使う）: %d 対 %d・試合 %.0f 秒・勝利 %.0f P・終盤 %.0f 秒 ｜ 配置ファイルの表示用の数（試合では使っていない）= players_per_team %s・session_sec %s・target_score %s"),
+		       Na, Nb, GS->MatchLengthSec, GS->TargetScore, GS->EndgameAtSec, *Prm(TEXT("players_per_team")), *Prm(TEXT("session_sec")), *Prm(TEXT("target_score")));
+	}
 	SetFrozenAll(true);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] 試合を始める ｜ 機体 %d（チーム A %d・B %d）・サブ拠点 %d ｜ 長さ %.0f 秒・勝利 %.0f P・終盤 %.0f 秒・出撃の秒読み %.0f 秒 ｜ xgear.CCRuleTest %d"),
 	       Homes.Num(), Homes.FilterByPredicate([](const FHome& H) { return H.P.IsValid() && H.P->Team == 0; }).Num(),
