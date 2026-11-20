@@ -57,8 +57,8 @@ def main():
     ng = 0
     for neg, name, d in rows:
         v, rew = read(d)
-        if v is None or v[1] < 20:
-            print("  ❌ %s ｜ 未測定（手元の当たりが 20 未満 = 標本が足りない）%s" % (name, "" if v is None else " %s" % v))
+        if v is None or v[1] < 100:   # 監査 段 5 a B-2: 標本 100 以上（20 では 1 発が 3〜4% = 2 発で線を越える）
+            print("  ❌ %s ｜ 未測定（手元の当たりが 100 未満 = 標本が足りない）%s" % (name, "" if v is None else " %s" % v))
             ng += 1
             continue
         bad = max(0, v[1] - v[2]) / float(v[1])
