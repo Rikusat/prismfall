@@ -163,7 +163,7 @@ int32 UXGearCCSfxSynth::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 		V.Id = R.Id;
 		V.Gain = R.Gain;
 		V.T = 0.0;
-		V.Phase = 0.0;
+		V.OscPh = 0.0;
 		V.Lp = 0.f;
 		V.Rng = 22222u + uint32(R.Id) * 7919u + uint32(Slot) * 104729u;
 	}
@@ -193,9 +193,9 @@ int32 UXGearCCSfxSynth::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 				F = Rc.F0 * FMath::Pow(double(Rc.F1) / double(Rc.F0), t / Rc.Dur);
 				Env = (t < Rc.Atk) ? t / Rc.Atk : FMath::Exp(-4.0 * (t - Rc.Atk) / FMath::Max(0.01, double(Rc.Dur - Rc.Atk)));
 			}
-			V.Phase += F * Dt;
-			V.Phase -= FMath::FloorToDouble(V.Phase);
-			const float Ph = float(V.Phase);
+			V.OscPh += F * Dt;
+			V.OscPh -= FMath::FloorToDouble(V.OscPh);
+			const float Ph = float(V.OscPh);
 			float Osc;
 			switch (Rc.Wave)
 			{

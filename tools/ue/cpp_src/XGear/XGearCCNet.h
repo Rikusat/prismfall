@@ -46,6 +46,9 @@ struct FXGearCCNetSkill
 	UPROPERTY() uint8 Charges = 0;    // 回数のあるスキルの残り（壁）
 	UPROPERTY() float ReadyQ = 0.f;   // 再使用が明けるサーバーの時刻
 	UPROPERTY() float ReadyE = 0.f;
+	UPROPERTY() uint8 UseQ = 0;       // 🔴 段 6: 使った回数（8 ビットで回る・手元の音が変わり目を見る）
+	UPROPERTY() uint8 UseE = 0;
+	UPROPERTY() uint8 UseF = 0;
 };
 
 // 🔴 段 4: 区画（床に出る範囲の技 = 全員に見える）。試合の状態（GameState）が配る

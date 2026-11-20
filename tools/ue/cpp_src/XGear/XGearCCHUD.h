@@ -26,7 +26,8 @@ private:
 	void TickSounds(class AXGearCCPawn* Me);
 	UPROPERTY() TObjectPtr<class UXGearCCSfxSynth> Sfx;
 	float SndPrevHP = -1.f, SndPrevDamage = -1.f, SndHurtT = -9.f, SndHitT = -9.f, SndPrevReadyQ = -1.f, SndPrevReadyE = -1.f;
-	float SndPrevBoost = -1.f, SndBoostT = -9.f, SndRayAt = -1.f, SndPrevCoreProg = 0.f, SndTestNext = -1.f;
+	float SndPrevBoost = -1.f, SndBoostT = -9.f, SndRayAt = -1.f, SndPrevCoreProg = 0.f, SndTestNext = -1.f, SndPrevDash = 0.f, SndEndLogAt = -1.f;
+	int32 SndPrevUse[3] = { -1, -1, -1 };
 	int32 SndPrevKills = -1, SndPrevUlt = -1, SndPrevSegs = -1, SndPrevWalls = -1, SndPrevDecoys = -1, SndPrevCount = -1, SndTestIdx = 0;
 	uint8 SndPrevStatus = 0, SndPrevPhase = 255;
 	int8 SndPrevCore = -2, SndPrevSub[2] = { -2, -2 };

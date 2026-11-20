@@ -135,6 +135,7 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 		K.BeamAlly = PickByAim(P, true, Skill::RepairConeDeg, Skill::RepairRangeM, true);
 		K.BeamLosT = 0.f;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f リペアビーム %s → %s"), T, *P->GetName(), K.BeamAlly.IsValid() ? *K.BeamAlly->GetName() : TEXT("（繋ぐ相手が居ない）"));
+		P->NetSkill.UseQ += 1;   // 🔴 段 6: 使った（手元の音）
 		if (!K.BeamAlly.IsValid())
 		{
 			// 繋げなかった理由（いちばん近い味方までの間隔と見通し）= 計器。HUD の「使えない理由」にも使う（段 6）
@@ -183,6 +184,7 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 		K.StunOffT = 0.f; K.StunHoldT = 0.f; K.StunActiveT = -1.f;
 		if (K.BeamFoe.IsValid() || bEDown)   // 行は、繋がったときと、押した瞬間に相手が居なかったときだけ
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f スタンビーム %s → %s"), T, *P->GetName(), K.BeamFoe.IsValid() ? *K.BeamFoe->GetName() : TEXT("（照準の先に敵が居ない）"));
+		P->NetSkill.UseE += 1;   // 🔴 段 6: 使った（手元の音）
 	}
 	bool bKeep = false;
 	if (bE && K.BeamFoe.IsValid())
@@ -249,6 +251,7 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 		FieldOwners.Add(P);
 		FieldHP.Add(0.f);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f リカバリーフィールド %s（r %.0f m・%.0f 秒）"), T, *P->GetName(), Fd.R, Skill::RecoverFieldSec);
+		P->NetSkill.UseF += 1;   // 🔴 段 6: 使った（手元の音）
 	}
 	// ---- 特性 自己修復: 5 秒被弾が無ければ 25 HP/s ----
 	if (!P->bDead && Now() - K.LastHurtTime >= Skill::SelfRepairWaitSec) { Heal(P, Skill::SelfRepairHps * Dt, nullptr); }
@@ -294,6 +297,7 @@ void UXGearCCRules::TickDefender(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁 %s → 置いた（%s・節 %d 枚・機体から %.1f m・固まる t=%.2f・崩れる t=%.2f・残り %d 回）"), T, *P->GetName(),
 				       P->Move->bSkOptV ? TEXT("縦") : TEXT("横"), Nn, float(FVector::Dist2D(C, P->GetActorLocation())) / 100.f, T + Skill::WallWindupSec + Skill::WallGrowSec,
 				       T + Skill::WallWindupSec + Skill::WallGrowSec + Skill::WallLifeSec, K.WallCharges);
+				P->NetSkill.UseQ += 1;   // 🔴 段 6: 使った（手元の音）
 			}
 		}
 	}
@@ -323,6 +327,7 @@ void UXGearCCRules::TickDefenderFields(AXGearCCPawn* P, bool bCan, uint8 Edge)
 			FieldHP.Add(Skill::CanopyHP);
 			K.CanopyReadyAt = Now() + Skill::CanopyCdSec;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の天蓋 %s（r %.0f m・%.0f 秒・HP %.0f）"), T, *P->GetName(), Fd.R, Skill::CanopySec, Skill::CanopyHP);
+			P->NetSkill.UseE += 1;   // 🔴 段 6: 使った（手元の音）
 		}
 	}
 	// ---- F アンカーフィールド（奥の手）: r 16 m・6 秒。中の敵は 35% 減速 + ブースト不可（効きは運動の刻みの中）----
@@ -345,6 +350,7 @@ void UXGearCCRules::TickDefenderFields(AXGearCCPawn* P, bool bCan, uint8 Edge)
 			FieldOwners.Add(P);
 			FieldHP.Add(0.f);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f アンカーフィールド %s（r %.0f m・%.0f 秒）"), T, *P->GetName(), Fd.R, Skill::AnchorSec);
+			P->NetSkill.UseF += 1;   // 🔴 段 6: 使った（手元の音）
 		}
 	}
 }
@@ -385,6 +391,7 @@ void UXGearCCRules::TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 			K.BreakBuffUntil = Now() + Skill::BreakBuffSec;
 			K.BreakReadyAt = Now() + Skill::BreakCdSec;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f アーマーブレイク %s（%.0f 秒の間、当てた敵に %.0f 秒の破甲）"), T, *P->GetName(), Skill::BreakBuffSec, Skill::BreakSec);
+			P->NetSkill.UseE += 1;   // 🔴 段 6: 使った（手元の音）
 		}
 	}
 	// ---- F ゲートインパクト（奥の手）: r 14 m に 150 + 外へ 14 m。その後 6 秒、味方の制圧の速さ × 2 ----
@@ -417,6 +424,7 @@ void UXGearCCRules::TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 		FieldOwners.Add(P);
 		FieldHP.Add(0.f);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ゲートインパクト %s（r %.0f m・当たった %d 機・%.0f 秒 味方の制圧 × %.0f）"), T, *P->GetName(), Skill::ImpactRM, N, Skill::ImpactCapSec, Skill::ImpactCapK);
+		P->NetSkill.UseF += 1;   // 🔴 段 6: 使った（手元の音）
 	}
 }
 
@@ -581,6 +589,7 @@ void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
 			SpawnDecoy(P, Sg * Skill::CloneSteer, -3.f);
 			K.CloneReadyAt = Now() + Skill::CloneCdSec;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 影分身 %s（2 体・%.0f 秒）"), T, *P->GetName(), Skill::CloneSec);
+			P->NetSkill.UseQ += 1;   // 🔴 段 6: 使った（手元の音）
 		}
 	}
 	// ---- E ジャミングパルス: r 16 m の敵に 3 秒の封印 ----
@@ -616,6 +625,7 @@ void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
 			FieldOwners.Add(P);
 			FieldHP.Add(0.f);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ジャミングパルス %s（r %.0f m・敵 %d 機に %.0f 秒の封印）"), T, *P->GetName(), Skill::PulseRM, N, Skill::PulseSec);
+			P->NetSkill.UseE += 1;   // 🔴 段 6: 使った（手元の音）
 		}
 	}
 	// ---- F ミラージュ（奥の手）: 30 m 以内の味方（自分も）に分身 1 体ずつ + 3 秒 速さ × 1.25 ----
@@ -632,6 +642,7 @@ void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
 			++N;
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ミラージュ %s（味方 %d 機に分身 1 体ずつ + %.0f 秒 速さ × %.2f）"), T, *P->GetName(), N, Skill::MirageSec, Skill::MirageSpeedK);
+		P->NetSkill.UseF += 1;   // 🔴 段 6: 使った（手元の音）
 	}
 }
 
@@ -765,6 +776,7 @@ void UXGearCCRules::TickOperator(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 			}
 			K.ScanReadyAt = Now() + Skill::ScanCdSec;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f リコンスキャン %s（r %.0f m・敵 %d 機に %.0f 秒の印）"), T, *P->GetName(), Skill::ScanRM, N, Skill::ScanSec);
+			P->NetSkill.UseQ += 1;   // 🔴 段 6: 使った（手元の音）
 		}
 	}
 	// ---- E ★ 追尾ドローン ----
@@ -801,6 +813,7 @@ void UXGearCCRules::TickOperator(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 					++DronesSent;
 					K.DroneReadyAt = Now() + Skill::DroneCdSec;
 					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 追尾ドローン %s → %s（間隔 %.1f m）"), T, *P->GetName(), *Tg->GetName(), float(FVector::Dist(Tg->GetActorLocation(), P->GetActorLocation())) / 100.f);
+					P->NetSkill.UseE += 1;   // 🔴 段 6: 使った（手元の音）
 				}
 			}
 		}
@@ -829,6 +842,7 @@ void UXGearCCRules::TickOperator(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 			++RayCasts;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f サテライトレイ %s（機体から %.1f m・前触れ %.1f 秒・r %.0f m%s）"), T, *P->GetName(), float(FVector::Dist2D(Pt, P->GetActorLocation())) / 100.f,
 			       Skill::RayWindupSec, Skill::RayRM, bFree ? TEXT("・終盤の 2 発目") : (bEnd ? TEXT("・終盤 = 6 秒の間もう 1 発") : TEXT("")));
+			P->NetSkill.UseF += 1;   // 🔴 段 6: 使った（手元の音）
 		}
 	}
 }

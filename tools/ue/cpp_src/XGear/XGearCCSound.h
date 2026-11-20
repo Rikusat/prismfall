@@ -58,7 +58,7 @@ protected:
 private:
 	struct FReq { uint8 Id = 0; float Gain = 0.f; };
 	TQueue<FReq, EQueueMode::Mpsc> Pending;
-	struct FVoice { int32 Id = -1; float Gain = 0.f; double T = 0.0; double Phase = 0.0; float Lp = 0.f; uint32 Rng = 22222u; };
+	struct FVoice { int32 Id = -1; float Gain = 0.f; double T = 0.0; double OscPh = 0.0; float Lp = 0.f; uint32 Rng = 22222u; };
 	FVoice Voices[12];
 	int32 SR = 48000;
 	std::atomic<float> Peak[64];

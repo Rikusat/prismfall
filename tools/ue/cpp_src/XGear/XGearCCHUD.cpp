@@ -518,30 +518,33 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	if ((Me->StatusBits & 1) && !(SndPrevStatus & 1)) { Play(EId::Stunned); }
 	if ((Me->StatusBits & 4) && !(SndPrevStatus & 4)) { Play(EId::Sealed); }
 	SndPrevStatus = Me->StatusBits;
-	// 自機のスキル（持ち主だけに届く NetSkill の変わり目 = 再使用の時刻が延びた・奥の手が減った）
+	// 自機のスキル（持ち主だけに届く NetSkill の「使った回数」の変わり目・アサルトの Q = 手元の突進の立ち上がり）
 	const FXGearCCNetSkill& Sk = Me->NetSkill;
 	auto Skill = [&](int32 Slot)
 	{
 		switch (Me->RoleIdx)
 		{
-		case 0: Play(Slot == 0 ? EId::Rush : EId::Impact, Slot == 1 ? 0.7f : 1.f); break;
-		case 1: if (Slot == 1) { Play(EId::CrystalGrow); } else if (Slot == 2) { Play(EId::Impact, 0.8f); } break;   // Q の壁は壁の数の変わり目で鳴る
+		case 0: Play(Slot == 0 ? EId::Rush : EId::Impact, Slot == 1 ? 0.7f : 1.f); break;   // 🔴 Q は突進の立ち上がりで呼ぶ（UseQ は書かれない）
+		case 1: Play(Slot == 2 ? EId::Impact : EId::CrystalGrow, Slot == 2 ? 0.8f : 1.f); break;
 		case 2: Play(Slot == 1 ? EId::BeamStun : EId::BeamRepair); break;
 		case 3:
 			if (Slot == 0) { Play(EId::Scan); }
 			else if (Slot == 1) { Play(EId::Drone); }
 			else { Play(EId::RayWarn); SndRayAt = Now + XGearCC::Skill::RayWindupSec; }
 			break;
-		case 4: if (Slot == 1) { Play(EId::Sealed); } else if (Slot == 2) { Play(EId::DecoyOut); } break;   // Q の分身は分身の数の変わり目で鳴る
+		case 4: Play(Slot == 1 ? EId::Sealed : EId::DecoyOut); break;
 		default: break;
 		}
 	};
-	if (Me->MaxHP > 0.f)
+	const int32 UseNow[3] = { int32(Sk.UseQ), int32(Sk.UseE), int32(Sk.UseF) };
+	for (int32 k = 0; k < 3; ++k)
 	{
-		if (SndPrevReadyQ >= 0.f && Sk.ReadyQ > SndPrevReadyQ + 0.25f) { Skill(0); }
-		if (SndPrevReadyE >= 0.f && Sk.ReadyE > SndPrevReadyE + 0.25f) { Skill(1); }
-		if (SndPrevUlt >= 90 && int32(Sk.Ult) <= SndPrevUlt - 40) { Skill(2); }
+		if (SndPrevUse[k] >= 0 && UseNow[k] != SndPrevUse[k] && Me->MaxHP > 0.f) { Skill(k); }
+		SndPrevUse[k] = UseNow[k];
 	}
+	const float DashNow = Me->Move ? Me->Move->DashT : 0.f;
+	if (Me->RoleIdx == 0 && DashNow > 0.f && SndPrevDash <= 0.f && Me->MaxHP > 0.f) { Skill(0); }   // アサルトの Q（突進は運動の刻み = 予測）
+	SndPrevDash = DashNow;
 	SndPrevReadyQ = Sk.ReadyQ;
 	SndPrevReadyE = Sk.ReadyE;
 	SndPrevUlt = Sk.Ult;
@@ -558,9 +561,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	int32 Walls = 0, Segs = 0, Decoys = 0;
 	for (TActorIterator<AXGearCCWall> It(W); It; ++It) { ++Walls; Segs += FMath::CountBits(uint64(It->Mask)); }
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (It->bIsDecoy && !It->bDead) { ++Decoys; } }
-	if (SndPrevWalls >= 0 && Walls > SndPrevWalls) { Play(EId::CrystalGrow); }
 	if (SndPrevSegs >= 0 && Segs < SndPrevSegs) { Play(EId::CrystalBreak); }
-	if (SndPrevDecoys >= 0 && Decoys > SndPrevDecoys) { Play(EId::DecoyOut); }
 	if (SndPrevDecoys >= 0 && Decoys < SndPrevDecoys) { Play(EId::DecoyPop); }
 	SndPrevWalls = Walls;
 	SndPrevSegs = Segs;
@@ -606,8 +607,9 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 			bSndEnded = true;
 			const bool bDraw = (GS->Winner != Mine && GS->Winner != 1 - Mine);
 			Play(GS->Winner == Mine ? EId::Win : EId::Lose, bDraw ? 0.6f : 1.f);
-			XGearCCSound::LogCounts(TEXT("試合の終わり"));
+			SndEndLogAt = Now + 2.f;   // 最後の音を出し切ってから数える
 		}
 		SndPrevPhase = uint8(GS->Phase);
 	}
+	if (SndEndLogAt > 0.f && Now >= SndEndLogAt) { SndEndLogAt = -1.f; XGearCCSound::LogCounts(TEXT("試合の終わり")); }
 }
