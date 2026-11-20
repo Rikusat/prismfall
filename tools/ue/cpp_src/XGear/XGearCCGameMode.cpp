@@ -648,18 +648,20 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	{
 		const AXGearCCGameState* Gs2 = AXGearCCGameState::Get(GetWorld());
 		auto SetCv = [](const TCHAR* N, int32 Vv) { if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(N)) { Cv->Set(Vv, ECVF_SetByConsole); } };
+		auto GetCv = [](const TCHAR* N) { IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(N); return Cv ? Cv->GetInt() : 1; };
 		if (ShotStep > 0)
 		{
 			// 🔴 段 6 b: 同じ瞬間を 3 つの見えで撮る（切り替え → 次のフレームで撮る）= 場面の違いを消す
 			switch (ShotStep)
 			{
-			case 1: SetCv(TEXT("xgear.CCHudLook"), 0); SetCv(TEXT("xgear.CCFxLook"), 0); break;
+			case 1: ShotPrevCv[0] = GetCv(TEXT("xgear.CCHudLook")); ShotPrevCv[1] = GetCv(TEXT("xgear.CCFxLook")); ShotPrevCv[2] = GetCv(TEXT("xgear.CCHud"));   // 監査 段 6 b C-6: 撮る前の値を控える
+			        SetCv(TEXT("xgear.CCHudLook"), 0); SetCv(TEXT("xgear.CCFxLook"), 0); break;
 			case 2: FlowShot(*(FString(TEXT("a_")) + ShotName)); break;
 			case 3: SetCv(TEXT("xgear.CCHudLook"), 1); SetCv(TEXT("xgear.CCFxLook"), 1); break;
 			case 4: FlowShot(*(FString(TEXT("b_")) + ShotName)); break;
 			case 5: SetCv(TEXT("xgear.CCHud"), 0); break;
 			case 6: FlowShot(*(FString(TEXT("c_")) + ShotName)); break;
-			default: SetCv(TEXT("xgear.CCHud"), 1); break;
+			default: SetCv(TEXT("xgear.CCHudLook"), ShotPrevCv[0]); SetCv(TEXT("xgear.CCFxLook"), ShotPrevCv[1]); SetCv(TEXT("xgear.CCHud"), ShotPrevCv[2]); break;   // 撮る前の値へ戻す
 			}
 			ShotStep = ShotStep >= 7 ? 0 : ShotStep + 1;
 		}
@@ -686,6 +688,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				ShotPrevSerial = Lp->HitFrom.Serial; ShotPrevStatus = Lp->StatusBits; bShotPrevDead = Lp->bDead; ShotPrevKill = Lp->KillFlashT;
 			}
 			if (GXGearCCShotEvery > 0.f && Kk > ShotEveryN) { ShotEveryN = Kk; Nm = FString::Printf(TEXT("m_%03d"), FMath::RoundToInt(float(Kk) * GXGearCCShotEvery)); }
+			else if (GXGearCCShotPair == 0 && GXGearCCShotEvent == 0) { }   // 監査 段 6 b C-6: 区切りの枚・出来事の枚は、口を入れたときだけ（xgear.CCShotEvery だけ = 前と同じ定期の枚だけ）
 			else if (!(ShotMask & 1) && Gs2->Phase == EXGearCCPhase::Playing && El >= 1.0f) { ShotMask |= 1; Nm = TEXT("s_1_start"); }
 			else if (!(ShotMask & 2) && Gs2->Phase == EXGearCCPhase::Endgame && El >= Gs2->EndgameAtSec + 1.0f) { ShotMask |= 2; Nm = TEXT("s_2_endgame"); }
 			else if (!(ShotMask & 4) && ShotEndT >= 1.0f) { ShotMask |= 4; Nm = TEXT("s_3_ended"); }

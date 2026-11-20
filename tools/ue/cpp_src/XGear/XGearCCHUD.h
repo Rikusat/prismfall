@@ -42,7 +42,9 @@ private:
 	void DrawLookHitArc(float RelRad, float Age);
 	static const TCHAR* LookRoleGlyph(int32 R);
 	uint8 LookSeenPhase = 255;
-	int32 LookLosHiN = 0;      // 段 6 b: 高い点の見通しで印が付いた回数（計器）
+	int32 LookLosHiN = 0;      // 段 6 b: 2 本目の見通し（船体の中の点）で印が付いた回数（計器）
+	int32 LookLosAirOnlyN = 0, LookLosAirMarkN = 0;   // 監査 段 6 b A-1: 空中の点だけが通った回数・そのうち印を付けた回数
+	TArray<FString> LookLosBlockers;                  // 低い点を塞いだ物の名前（6 つまで）
 	float LookBannerT = -9.f, LookStatusLogT = -9.f, LookDeadLogT = -9.f;
 	FString LookBanner;
 	FLinearColor LookBannerC = FLinearColor::White;

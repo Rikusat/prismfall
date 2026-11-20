@@ -13,6 +13,7 @@
 #include "XGearCCSound.h"  // 🔴 段 6: 仮の音
 #include "Camera/PlayerCameraManager.h"
 #include "XGearCCWall.h"
+#include "Components/BoxComponent.h"   // 監査 段 6 b A-1: 船体の箱の高さ
 #include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
 #include "Engine/Canvas.h"
@@ -23,6 +24,9 @@
 
 using namespace XGearCC;
 
+static int32 GXGearCCHudLosHi = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudLosHi(TEXT("xgear.CCHudLosHi"), GXGearCCHudLosHi,
+	TEXT("CC: 敵の印の見通しの 2 本目（新しい見えだけ）: 1 = 既定 = 船体の箱の中の点（中心・上端の少し下）/ 2 = 前の作り = 機体の +2.0 m の空中（監査 段 6 b A-1 の陰性対照）/ 0 = 低い点だけ"));
 static int32 GXGearCCHud = 1;
 static FAutoConsoleVariableRef CVarXGearCCHud(TEXT("xgear.CCHud"), GXGearCCHud,
 	TEXT("CC: 確認部屋のキー案内と自機の計器（1 = 既定 / 0 = 描かない = 撮影用）"));
@@ -275,9 +279,26 @@ void AXGearCCHUD::DrawHUD()
 						FCollisionQueryParams Qv(SCENE_QUERY_STAT(XGearCCMarkLOS), false);
 						const bool bLosLo = !GetWorld()->LineTraceSingleByObjectType(Hv, CamP, Ot->GetActorLocation() + FVector(0.f, 0.f, 60.f), ObjW, Qv);
 						// 🔴 段 6 b: 新しい見え = 高い点（+2.0 m）へも引く。画面に上半分が写っている機体（床の縁の向こう）に印が付く
-						const bool bLosHi = bV2 && !bLosLo && !GetWorld()->LineTraceSingleByObjectType(Hv, CamP, Ot->GetActorLocation() + FVector(0.f, 0.f, 200.f), ObjW, Qv);
+						// 🔴 監査 段 6 b A-1: 2 本目は船体の箱の中の点へ（中心・上端の少し下）。+2.0 m の空中は船体の外 = 全身が隠れた敵にも印が付いた
+						bool bLosHi = false;
+						if (bV2 && !bLosLo && GXGearCCHudLosHi != 0)
+						{
+							const FHitResult HvLo = Hv;   // 低い点を塞いだ物（名指し）
+							const float TopZ = Ot->Hull ? FMath::Max(4.f, float(Ot->Hull->GetScaledBoxExtent().Z) - 6.f) : 30.f;
+							const bool bMid = !GetWorld()->LineTraceSingleByObjectType(Hv, CamP, Ot->GetActorLocation(), ObjW, Qv);
+							const bool bTop = bMid || !GetWorld()->LineTraceSingleByObjectType(Hv, CamP, Ot->GetActorLocation() + FVector(0.f, 0.f, TopZ), ObjW, Qv);
+							const bool bAir = !GetWorld()->LineTraceSingleByObjectType(Hv, CamP, Ot->GetActorLocation() + FVector(0.f, 0.f, 200.f), ObjW, Qv);
+							if (bTop) { ++LookLosHiN; }
+							if (bAir && !bTop)
+							{
+								++LookLosAirOnlyN;   // 船体の中の点は全部塞がれているのに、上の空中だけが通った = 前の作りはここで印を付けた
+								const FString Bn = FString::Printf(TEXT("%s / %s"), HvLo.GetActor() ? *HvLo.GetActor()->GetName() : TEXT("—"), HvLo.GetComponent() ? *HvLo.GetComponent()->GetName() : TEXT("—"));
+								if (LookLosBlockers.Num() < 6) { LookLosBlockers.AddUnique(Bn); }
+							}
+							bLosHi = (GXGearCCHudLosHi == 2) ? bAir : bTop;
+							if (bLosHi && !bTop) { ++LookLosAirMarkN; }
+						}
 						if (!bLosLo && !bLosHi) { continue; }
-						if (bLosHi) { ++LookLosHiN; }
 					}
 					const FVector Sp = Project(Top);
 					if (Sp.Z <= 0.f || Sp.X < 0.f || Sp.X > W || Sp.Y < 0.f || Sp.Y > H) { continue; }
@@ -969,6 +990,7 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-TAB] 手元（%s）: 全員の行 %d（敵の行 %d・その制圧・与ダメ・回復の合計 %.0f）・味方だけの行 %d（全部の欄の合計 %.0f）・撃破の列 %d 行・見えている敵 %d"),
 		       GetNetMode() == NM_Client ? TEXT("クライアント") : TEXT("親"), G->TabRows.Num(), NEn, EnSum, NAl, AlCap, G->KillFeed.Num(), NSpot);
 	}
-	if (ExtrasLogged % 600 == 0 && bV2) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 印の見通し: 高い点（+2.0 m）だけが通って印が付いた %d 回（累計）"), LookLosHiN); }
+	if (ExtrasLogged % 600 == 0 && bV2) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 印の見通し（2 本目 = %s）: 船体の中の点が通って印が付いた %d 回・空中の点（+2.0 m）だけが通った %d 回・そのうち印を付けた %d 回（全身が隠れた敵への印 = 0 であるべき）｜ 塞いだ物: %s"),
+		GXGearCCHudLosHi == 2 ? TEXT("前の作り +2.0 m") : (GXGearCCHudLosHi == 0 ? TEXT("低い点だけ") : TEXT("船体の中")), LookLosHiN, LookLosAirOnlyN, LookLosAirMarkN, LookLosBlockers.Num() ? *FString::Join(LookLosBlockers, TEXT("・")) : TEXT("—")); }
 	if (++ExtrasLogged % 600 == 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 段 6 ③ の定位置: 撃破の列 %d 行（8 秒以内）・地図の見えている敵 %d・被弾の向き %s"), NFeed, NSpot, (GetWorld()->GetTimeSeconds() - HitDirT < 1.f) ? TEXT("出ている") : TEXT("—")); }
 }

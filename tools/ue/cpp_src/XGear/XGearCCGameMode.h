@@ -129,7 +129,7 @@ private:
 	UPROPERTY() TObjectPtr<class UXGearCCBots> Bots;     // 🔴 完成フェーズ 段 5: bot を回す役（xgear.CCBots・導線の試合）
 	int32 ShotEveryN = 0;                                // xgear.CCShotEvery（批評役に渡す枚）
 	// 🔴 段 6 b: 同じ瞬間を 3 つの見えで撮る（xgear.CCShotPair）・出来事の枚（xgear.CCShotEvent）
-	int32 ShotStep = 0, ShotMask = 0, ShotEvN[4] = { 0, 0, 0, 0 };
+	int32 ShotStep = 0, ShotMask = 0, ShotEvN[4] = { 0, 0, 0, 0 }, ShotPrevCv[3] = { 1, 1, 1 };
 	FString ShotName, ShotEvName;
 	float ShotEndT = 0.f, ShotLastEvT = -99.f, ShotEvDue = -1.f, ShotPrevKill = 0.f;
 	uint8 ShotPrevSerial = 0, ShotPrevStatus = 0;
