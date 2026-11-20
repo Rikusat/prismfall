@@ -27,16 +27,12 @@ ROLES = ["アサルト", "ディフェンダー", "サポート", "オペレー�
 OBJ = ["コアへ", "守る", "自陣サブ", "敵サブ", "付く", "退く", "橋"]
 
 
-def binom_band(n, lo_p=0.02, hi_p=0.98):
-    """五分（p = 0.5）のとき、勝ち数がこの帯に入る確率が約 96% になる帯"""
-    cdf = 0.0
-    lo = hi = None
-    for k in range(n + 1):
-        cdf += math.comb(n, k) * 0.5 ** n
-        if lo is None and cdf > lo_p:
-            lo = k
-        if hi is None and cdf >= hi_p:
-            hi = k
+def binom_band(n, keep=0.95):
+    """五分（p = 0.5）のとき、勝ち数がこの帯に入る確率が keep 以上になる、いちばん狭い左右対称の帯（n = 20 → 6〜14 = 96%・docs/90 K4）"""
+    pm = [math.comb(n, k) * 0.5 ** n for k in range(n + 1)]
+    lo, hi = 0, n
+    while lo + 1 <= hi - 1 and sum(pm[lo + 1:hi]) >= keep:
+        lo, hi = lo + 1, hi - 1
     return lo, hi
 
 
@@ -67,7 +63,7 @@ def main():
     whys = {}
     for r in ok:
         whys[r.get("why", "?")] = whys.get(r.get("why", "?"), 0) + 1
-    print("  勝ち: A（青）%d・B（赤）%d・引き分け %d ｜ 五分のときの 96%% の帯 = %d〜%d" % (wa, wb, dr, lo, hi))
+    print("  勝ち: A（青）%d・B（赤）%d・引き分け %d ｜ 五分のときに 95%% 以上で入る帯 = %d〜%d" % (wa, wb, dr, lo, hi))
     print("  終わり方: %s" % "・".join("%s %d" % (k, v) for k, v in sorted(whys.items(), key=lambda x: -x[1])))
     print("  点: A の中央値 %.0f・B の中央値 %.0f・点差の中央値 %.0f（最大 %.0f）" % (
         statistics.median(r["scoreA"] for r in ok), statistics.median(r["scoreB"] for r in ok), statistics.median(diffs), max(diffs)))
