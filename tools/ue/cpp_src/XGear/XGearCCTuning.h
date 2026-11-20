@@ -125,16 +125,17 @@ namespace XGearCC
 		{ TEXT("パルス砲"),   1.f / 8.f,  35.f, 1, 0.f, 170.f, 110.f, 0.f,  0.f,  0.f,  0.f,  0.f, 1.f,  0.40f, 0.022f, 30.f },
 		{ TEXT("重砲"),       0.8f,      152.f, 1, 0.f, 110.f,  90.f, 3.5f, 0.5f, 0.f,  0.f,  0.f, 1.f,  0.90f, 0.030f, 36.f },
 		{ TEXT("ニードル"),   1.f / 6.f,  28.f, 1, 0.f, 190.f, 100.f, 0.f,  0.f,  0.f,  0.f,  0.f, 1.f,  0.28f, 0.022f, 26.f },
-		{ TEXT("誘導ダート"), 1.0f,       42.f, 3, 3.f,  90.f, 120.f, 0.f,  0.f,  70.f, 25.f, 0.f, 1.f,  0.50f, 0.040f, 30.f },
-		{ TEXT("アーク散弾"), 0.5f,       19.f, 6, 4.f, 220.f,  45.f, 0.f,  0.f,  0.f,  0.f, 28.f, 0.4f, 0.24f, 0.014f, 24.f },
+		{ TEXT("誘導ダート"), 1.0f,       48.f, 3, 3.f,  90.f, 120.f, 0.f,  0.f,  70.f, 25.f, 0.f, 1.f,  0.50f, 0.040f, 30.f },
+		{ TEXT("アーク散弾"), 0.5f,       14.f, 6, 4.f, 220.f,  45.f, 0.f,  0.f,  0.f,  0.f, 25.f, 0.4f, 0.24f, 0.014f, 24.f },
 	};
 	// 散り方（サーバーの弾と見せ弾が同じ式）: 1 つ = 向きそのまま / 3 つ = 左右の扇 / それより多い = 輪
+	constexpr float PelletFlatK = 0.25f;   // PELLET-FLAT: ring squashed vertically (1 = round ring as before). Hulls are flat (0.84 m tall): with a round 4 deg ring only 2 of 6 pellets could hit beyond ~7 m
 	inline FVector PelletDir(const FWeapon& W, int32 i, const FRotator& Base)
 	{
 		if (W.Count <= 1 || W.SpreadDeg <= 0.f) { return Base.Vector(); }
 		if (W.Count == 3) { return FRotator(Base.Pitch, Base.Yaw + W.SpreadDeg * float(i - 1), 0.f).Vector(); }
 		const float A = 6.2831853f * float(i) / float(W.Count);
-		return FRotator(Base.Pitch + W.SpreadDeg * FMath::Sin(A), Base.Yaw + W.SpreadDeg * FMath::Cos(A), 0.f).Vector();
+		return FRotator(Base.Pitch + W.SpreadDeg * PelletFlatK * FMath::Sin(A), Base.Yaw + W.SpreadDeg * FMath::Cos(A), 0.f).Vector();
 	}
 
 	// ---- 操作則 = 舵（REPORT_C1 §3.6 案 A・Ric 裁定 3）----
