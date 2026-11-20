@@ -1590,7 +1590,12 @@ void AXGearCCPawn::TickFireInput()
 		{
 			if (It->Team == Team || It->bDead) { continue; }
 			const float D = float(FVector::Dist(It->GetActorLocation(), GetActorLocation()));
-			if (D < Best) { Best = D; Target = It->GetActorLocation(); bWant = true; }
+			if (D < Best)
+			{
+				Best = D; Target = It->GetActorLocation(); bWant = true;
+				// 🔴 段 5（動く的の T3）: 届いた速度 × 弾が届くまでの秒 だけ先を狙う
+				if (XGearCCSimStat::NetAutoFireMode() >= 2) { Target += It->NetPose.Vel * (D / FMath::Max(Weapons[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].SpeedMps * 100.f, 1.f)); }
+			}
 		}
 	}
 	const FVector From = Hull->GetComponentLocation() + FVector(0.f, 0.f, 30.f);

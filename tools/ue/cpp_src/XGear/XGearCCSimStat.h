@@ -20,6 +20,7 @@ namespace XGearCCSimStat
 	bool SkillProbe();                   // xgear.CCSkillProbe（1 = 手元の自機が 4 Hz で [CC-SKILLV] の行を出す）
 	bool NoSkillCmp();                   // xgear.CCNetNoSkillCmp（1 = 陰性対照: スキルの欄の照合を外す）
 	bool NetAutoFire();                  // xgear.CCNetAutoFire（1 = 自機がいちばん近い敵を自動で狙って撃つ = T3）
+	int32 NetAutoFireMode();             // 2 = 届いた速度で偏差を付けて撃つ（動く的の T3・段 5）
 	int32 NetAutoLoop();                 // xgear.CCNetAuto（0 = 切 / N = 周回の道 N 本目を追う自動操縦。T2 = 走っている機体の予測を測る）
 	struct FStepScope                    // 1 刻みを挟む（CostOn のときだけ時刻を読む）
 	{

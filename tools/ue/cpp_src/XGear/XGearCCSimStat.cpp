@@ -39,6 +39,7 @@ static int32 GXGearCCNetAutoFire = 0;
 static FAutoConsoleVariableRef CVarXGearCCNetAutoFire(TEXT("xgear.CCNetAutoFire"), GXGearCCNetAutoFire,
 	TEXT("CC 網の試し（完成フェーズ 段 3・T3）: 1 = 手元の自機が、射程の内のいちばん近い敵を自動で狙って撃つ。既定 0"));
 bool XGearCCSimStat::NetAutoFire() { return GXGearCCNetAutoFire != 0; }
+int32 XGearCCSimStat::NetAutoFireMode() { return GXGearCCNetAutoFire; }
 static int32 GXGearCCNetAutoSkill = 0;
 static FAutoConsoleVariableRef CVarXGearCCNetAutoSkill(TEXT("xgear.CCNetAutoSkill"), GXGearCCNetAutoSkill,
 	TEXT("CC 網の試し（完成フェーズ 段 4）: 1 = 手元の自機が、試合の時計の 12 秒の周期で Q（0.5〜2.5 秒）・F（10.0〜10.3 秒）・E（11.0〜11.8 秒）を押す。既定 0"));

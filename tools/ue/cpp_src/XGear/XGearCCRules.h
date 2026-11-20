@@ -43,6 +43,7 @@ public:
 	FVector2D ScanXY[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
 	float ScanAt[2] = { -1000.f, -1000.f };
 	FString EndWhy;                              // 試合の終わり方（時間切れ・勝利の点・延長…）= 記録の行
+	bool bMoveTgtPlaced = false;                 // xgear.CCMoveTargets（動く的の T3）: 人を内部の真ん中へ置いた
 	TArray<FVector2D> RepairXY;                  // 🔴 段 5（docs/89 §2）: 修理点（配置ファイルの res）
 	double RepairHealed = 0.0;                   // 証人: 修理点で戻した HP の合計
 

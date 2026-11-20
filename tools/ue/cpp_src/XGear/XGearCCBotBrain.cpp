@@ -114,6 +114,7 @@ namespace
 	{
 		const FSelf& Me = V.Me;
 		const FWorldV& W = V.W;
+		if (M.bDummy) { return (Me.bInCore && W.CoreOwn == 1) ? int32(OHold) : int32(OCore); }   // 頭の無い的 = 内部を回るだけ
 		const float HpK = (Me.HpMax > 0.f) ? Me.Hp / Me.HpMax : 1.f;
 		// 退く: HP が線を切ったら入り、戻るか延長に入るまで続ける。近くに味方のサポートが居れば、線を下げる（直してもらえる）
 		bool bHealerNear = false;

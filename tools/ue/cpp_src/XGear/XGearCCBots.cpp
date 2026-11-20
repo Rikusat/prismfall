@@ -48,6 +48,9 @@ static FAutoConsoleVariableRef CVarXGearCCDigest(TEXT("xgear.CCDigest"), GXGearC
 static int32 GXGearCCBotSwap = 1;
 static FAutoConsoleVariableRef CVarXGearCCBotSwap(TEXT("xgear.CCBotSwap"), GXGearCCBotSwap,
 	TEXT("CC bot のロールの乗り換え: 1 = 決まりどおり（60 P 以上負け・3 回倒された・復帰の待ちの間・余っているロール・1 試合に 1 回 = 既定）/ 0 = 乗り換えない / 2 = 台本（1 回倒されたら乗り換える = 持ち越しの証人を起こす）"));
+static int32 GXGearCCBotDummy = 0;
+static FAutoConsoleVariableRef CVarXGearCCBotDummy(TEXT("xgear.CCBotDummy"), GXGearCCBotDummy,
+	TEXT("CC bot の試し（動く的の T3）: 1 = bot は頭の無い的（コアの内部の輪を回るだけ・撃たない・スキルを使わない）・人の味方の bot は動かない。既定 0"));
 static int32 GXGearCCBotFreeze = -1;
 static FAutoConsoleVariableRef CVarXGearCCBotFreeze(TEXT("xgear.CCBotFreeze"), GXGearCCBotFreeze,
 	TEXT("CC bot の陰性対照: 0 / 1 = そのチーム（A / B）の bot は何も押さない（K2 = 片方を動かさない試合）。既定 -1"));
@@ -188,6 +191,8 @@ void UXGearCCBots::Tick(float Dt)
 			for (const FBot& O : Bots) { if (O.P.IsValid() && int32(O.P->GetUniqueID()) == A.Id) { A.Objective = O.Mem.Objective; break; } }
 		}
 	}
+	int32 HumanTeam = -1;
+	for (int32 hi = 0; hi < Rules->NumHomes(); ++hi) { const AXGearCCPawn* Hp = Rules->HomePawn(hi); if (Hp && Hp->IsPlayerControlled()) { HumanTeam = Hp->Team; } }
 	// 頭 → 入力
 	for (FBot& B : Bots)
 	{
@@ -195,8 +200,10 @@ void UXGearCCBots::Tick(float Dt)
 		if (!P || !P->Move) { continue; }
 		if (P->IsPlayerControlled()) { P->Move->bBotIn = false; continue; }   // 人が乗った = 頭を外す
 		const int32 Stuck0 = B.Mem.StuckN;
-		if (GXGearCCBotFreeze == P->Team) { B.Cmd = FCmd(); B.Cmd.bBrake = true; }
+		B.Mem.bDummy = GXGearCCBotDummy != 0;
+		if (GXGearCCBotFreeze == P->Team || (GXGearCCBotDummy != 0 && P->Team == HumanTeam)) { B.Cmd = FCmd(); B.Cmd.bBrake = true; }
 		else { Think(B.View, Nav.Get(), B.Par, B.Mem, Dt, B.Cmd); }
+		if (GXGearCCBotDummy != 0) { B.Cmd.bFire = false; B.Cmd.bQ = false; B.Cmd.bE = false; B.Cmd.bF = false; B.Cmd.bAlt = false; B.Cmd.WantRole = -1; }
 		if (B.Cmd.WantRole >= 0)
 		{
 			// 🔴 口へ渡す前に: いま味方（分身でない）がそのロールを使っていない事・チームの前の乗り換えから 45 秒 空いている事（同じフレームの 2 機が押し出し合わない）

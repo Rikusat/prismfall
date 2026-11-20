@@ -563,8 +563,30 @@ void UXGearCCRules::AdoptLateJoiners()
 	}
 }
 
+// 🔴 段 5（動く的の T3）: 人（クライアント）を内部の真ん中へ 1 回置き、相手のチームの HP を満のままにする（倒れて標本が減らない）。的の動きは bot の側（xgear.CCBotDummy 1）
+static int32 GXGearCCMoveTargets = 0;
+static FAutoConsoleVariableRef CVarXGearCCMoveTargets(TEXT("xgear.CCMoveTargets"), GXGearCCMoveTargets,
+	TEXT("CC 規則の試し（動く的の T3）: 1 = 人の機体を内部の真ん中へ置き、相手のチームの機体の HP を満のままにする。既定 0"));
+
 void UXGearCCRules::TickTest()
 {
+	if (GXGearCCMoveTargets != 0 && InPlay())
+	{
+		AXGearCCPawn* Hm = nullptr;
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled() && !P->bDead) { Hm = P; } } }
+		if (Hm)
+		{
+			if (!bMoveTgtPlaced)
+			{
+				bMoveTgtPlaced = true;
+				float ZF = 0.f;
+				if (Hm->InteriorFloorZM(ZF)) { Hm->PlaceAtLevel(FVector2D(0.f, 0.f), 0.f, ZF); } else { Hm->PlaceAt(FVector2D(0.f, 0.f), 0.f); }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 動く的の台本: 人の機体 %s を内部の真ん中へ置いた（的 = 相手のチームの bot・HP は満のまま）"), MatchT(), *Hm->NameTag);
+			}
+			Hm->HP = Hm->MaxHP;
+			for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->Team != Hm->Team && !P->bDead) { P->HP = P->MaxHP; } } }
+		}
+	}
 	if (GXGearCCRuleTest == 21 && InPlay())
 	{
 		// 台本 21（docs/78 §5k-3 の陰性対照の場面）: 本物のジャマーだけがコアの内部・名札の同じ分身はコアの外

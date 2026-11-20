@@ -152,6 +152,7 @@ namespace XGearCCBot
 		float DecideT = 0.f;
 		float W[7] = { 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f };   // 機体ごとの個性（種から ±10%）
 		bool bInit = false, bRetreating = false;
+		bool bDummy = false;                    // 頭の無い的（xgear.CCBotDummy）= コアの内部の輪を回るだけ
 		int32 EscortId = -1;
 		// 道
 		TArray<FVector2D> Path;
