@@ -590,7 +590,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			NP->bSpawnPlaced = true;
 			const int32 RoleSel = FMath::Clamp(GXGearCCRole < 0 ? 0 : GXGearCCRole, 0, RoleCount() - 1);
 			NP->Configure(PlayerTeam, RoleSel, GearKeyForRole(RoleSel));
-			NP->NameTag = ((*It)->PlayerState && !(*It)->PlayerState->GetPlayerName().IsEmpty()) ? (*It)->PlayerState->GetPlayerName() : FString(TEXT("PLAYER"));   // 🔴 段 6: 名札（その接続の名前）
+			NP->NameTag = FString::Printf(TEXT("PLAYER %d"), ++JoinSerial);   // 🔴 段 6 ②: 名札 = 「PLAYER n」（エンジンの既定の名前は PC の名前 = 全員へ配らない。Steam の段で ID から引く = 監査 段 6 C-7）
 			AssignRole(NP, RoleSel, TEXT("入ってきた"), true);   // 🔴 段 6 ②: 入ってきた人も被らない（同じロールの味方の bot が譲る）
 			const int32 AutoL = XGearCCSimStat::NetAutoLoop();
 			if (AutoL > 0 && Brd().Loops.Num() > 0 && Brd().Loops[(AutoL - 1) % Brd().Loops.Num()].Pts.Num() >= 2)

@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""xgear_role_check.py — ネット越しに参加した人のロール選択（段 6 ②・docs/89 §5・§13.1 = 被らない・人が優先・bot が譲る）を形 A で確かめる。
+   回し方（形 A・往復 100 ms・出撃の秒読みを長く = 依頼が試合の前に届く）:
+     MSYS_NO_PATHCONV=1 py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 25 --lag 100 --jitter 10 \
+         --client-exec "xgear.CCRoleReq 3" --server-exec "xgear.CCMatch 1, xgear.CCPreSec 90" --out C:/xgear_tools/t4/role_pos
+     陰性対照: --server-exec に xgear.CCRoleHumanHold 4（オペレーターの味方の bot を人と見なす）→ --out C:/xgear_tools/t4/role_neg
+     py -3 -X utf8 tools/net/xgear_role_check.py C:/xgear_tools/t4/role_pos --neg C:/xgear_tools/t4/role_neg"""
+import io
+import os
+import re
+import sys
+
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def rd(d, f):
+    p = os.path.join(d, f)
+    return io.open(p, encoding="utf-8", errors="replace").read().splitlines() if os.path.exists(p) else []
+
+
+def main():
+    if len(sys.argv) < 2:
+        print(__doc__)
+        return 2
+    d = sys.argv[1]
+    S, C = rd(d, "server.log"), rd(d, "client.log")
+    asked = [l for l in C if "[CC-ROLE] 手元: ロールを頼んだ → オペレーター" in l]
+    arrived = [l for l in S if "[CC-ROLE] 依頼が届いた" in l and "オペレーター" in l]
+    ok = [l for l in S if re.search(r"\[CC-ROLE\] 依頼（ServerRequestRole）: 認めた .*→ オペレーター", l)]
+    yld = [re.search(r"譲った bot = (\S+?)（オペレーター → (\S+?)）", l) for l in ok]
+    yld = [m for m in yld if m]
+    dup = [re.search(r"重なり (\d+)", l) for l in S if "[CC-ROLE]" in l and "認めた" in l]
+    dup = [int(m.group(1)) for m in dup if m]
+    seen = [l for l in C if "[CC-ROLE] 手元: 自機のロール = オペレーター" in l]
+    names = [l for l in S if "入ってきた: 認めた" in l]
+    R = [
+        (len(asked) == 1, "手元（クライアント）が口 ServerRequestRole でオペレーターを頼んだ", "%d 行" % len(asked)),
+        (len(arrived) == 1, "サーバーに依頼が届いた（往復 100 ms の網を越えて）", "%d 行" % len(arrived)),
+        (len(ok) == 1, "サーバー（GameMode）が認めた", "%d 行" % len(ok)),
+        (len(yld) == 1, "人が優先 = オペレーターの味方の bot が依頼した人の前のロールへ譲った", ("%s → %s" % (yld[0].group(1), yld[0].group(2))) if yld else "未測定"),
+        (bool(dup) and max(dup) == 0, "自分のチームのロールの重なり = 0（入ってきた時も依頼の後も）", "%s" % dup),
+        (len(seen) >= 1, "手元に新しいロールが届いた（自機のロール = オペレーター）", "%d 行" % len(seen)),
+        (bool(names) and all("PLAYER " in l for l in names), "入ってきた人の名札 = PLAYER n（PC の名前を配らない）", "%d 行" % len(names)),
+    ]
+    if "--neg" in sys.argv:
+        nd = sys.argv[sys.argv.index("--neg") + 1]
+        NS, NC = rd(nd, "server.log"), rd(nd, "client.log")
+        rej = [l for l in NS if re.search(r"\[CC-ROLE\] 依頼（ServerRequestRole）: 退けた .*→ オペレーター（同じチームの人", l)]
+        stay = [l for l in NC if "[CC-ROLE] 手元: 自機のロール = オペレーター" in l]
+        R += [
+            (len(rej) == 1, "陰性対照（xgear.CCRoleHumanHold 4 = その bot を人と見なす）: 依頼を退けた", "%d 行" % len(rej)),
+            (len(stay) == 0, "陰性対照: 手元のロールは変わらない", "オペレーターの行 %d" % len(stay)),
+        ]
+    for ok_, name, got in R:
+        print("  %s %s ｜ %s" % ("✅" if ok_ else "❌", name, got))
+    ng = sum(1 for r in R if not r[0])
+    print("[ROLE-CHECK] %s %d / %d 行" % ("✅" if ng == 0 else "❌", len(R) - ng, len(R)))
+    return 0 if ng == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
