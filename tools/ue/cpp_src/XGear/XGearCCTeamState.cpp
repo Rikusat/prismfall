@@ -27,6 +27,7 @@ void AXGearCCTeamState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AXGearCCTeamState, Marks);
 	DOREPLIFETIME(AXGearCCTeamState, Lands);
 	DOREPLIFETIME(AXGearCCTeamState, Decoys);
+	DOREPLIFETIME(AXGearCCTeamState, AllyHP);
 }
 
 bool AXGearCCTeamState::IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const
@@ -77,4 +78,32 @@ void AXGearCCTeamState::ServerPrune(float Now)
 	if (!HasAuthority()) { return; }
 	for (int32 i = Marks.Num() - 1; i >= 0; --i) { if (!Marks[i].Target || Marks[i].Target->bDead || Now >= Marks[i].EndTime) { Marks.RemoveAt(i); } }
 	for (int32 i = Lands.Num() - 1; i >= 0; --i) { if (!Lands[i].Who || Lands[i].Who->bDead || Now >= Lands[i].EndTime) { Lands.RemoveAt(i); } }
+}
+
+int32 AXGearCCTeamState::FindHP(const AXGearCCPawn* P) const
+{
+	for (const FXGearCCTeamHP& E : AllyHP) { if (E.Who == P) { return E.HP; } }
+	return -1;
+}
+
+int32 AXGearCCTeamState::MarkHP(const AXGearCCPawn* P, float Now) const
+{
+	for (const FXGearCCMark& M : Marks) { if (M.Target == P && Now < M.EndTime) { return M.TargetHP; } }
+	return -1;
+}
+
+void AXGearCCTeamState::ServerSetHP(const TArray<FXGearCCTeamHP>& In, bool bMarkHP)
+{
+	if (!HasAuthority()) { return; }
+	// 並びが同じなら、変わった要素だけ書く（複製は前に送った値と比べて変わった所だけを送る = 毎刻み呼んでも、変わらない回は何も送らない）
+	if (AllyHP.Num() != In.Num()) { AllyHP = In; }
+	else
+	{
+		for (int32 i = 0; i < In.Num(); ++i) { if (AllyHP[i].Who != In[i].Who || AllyHP[i].HP != In[i].HP) { AllyHP[i] = In[i]; } }
+	}
+	for (FXGearCCMark& M : Marks)
+	{
+		const int32 H = (bMarkHP && M.Target && !M.Target->bDead) ? FMath::Clamp(FMath::CeilToInt(FMath::Max(M.Target->HP, 0.f)), 0, 32767) : -1;
+		if (M.TargetHP != H) { M.TargetHP = H; }
+	}
 }

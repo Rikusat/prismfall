@@ -33,7 +33,15 @@
    "dir": "Client",
    "reliable": false,
    "rate": "当たるたび",
-   "checks": "サーバーが、撃った持ち主だけに送る。中身 = 相手・減らした量・倒したか = HUD の印（規則の値は別に HP の複製で届く）"
+   "checks": "サーバーが、撃った持ち主だけに送る。中身 = 相手・減らした量・倒したか = HUD の当たりの印（弾の当たりだけ）。🔴 相手の HP は載せない（ClientFoeHP が運ぶ）"
+  },
+  {
+   "name": "ClientFoeHP",
+   "class": "AXGearCCPawn",
+   "dir": "Client",
+   "reliable": false,
+   "rate": "当てるたび・同じ相手へは 0.1 秒に 1 回（送り残しは窓が明けたら 1 回）",
+   "checks": "🔴 docs/78 §5i-3: サーバーの ApplyDamage だけが、当てた本人（持ち主）だけに送る。中身 = 相手・当てた後の HP（切り上げ）= HUD の棒の 2 秒の値。影分身には送らない（割れる）"
   }
  ],
  "replicated": [
@@ -249,9 +257,9 @@
   },
   {
    "name": "AXGearCCPawn::HP",
-   "to": "全員",
+   "to": "持ち主だけ（COND_OwnerOnly）",
    "rate": "変わったとき（エンジンの上限 120 /s）",
-   "note": "機体の HP = サーバーの規則だけが書く。🔴 この版は全員に配る（敵の正確な HP も届く = 改造したクライアントには壁越しでも見える。位置〔NetPose〕と同じ扱い = 名指しして残す・docs/86 §6）。HUD は「2 秒以内に当てた敵」だけに棒を出す"
+   "note": "機体の HP = サーバーの規則だけが書く。🔴 docs/78 §5i-3（Ric 2026-11-20）から持ち主だけ（前は全員 = 改造したクライアントには全員の HP が見えた）。味方の HP = AXGearCCTeamState::AllyHP・敵の HP = 当てた本人だけに ClientFoeHP・スキャン中の敵 = 器の印（FXGearCCMark::TargetHP）"
   },
   {
    "name": "AXGearCCPawn::MaxHP",
@@ -341,7 +349,7 @@
    "name": "AXGearCCTeamState::Marks",
    "to": "味方だけ（アクタの IsNetRelevantFor）",
    "rate": "変わったとき・上限 10〜30 /s",
-   "note": "見えている敵の印（スキャン・追尾ドローン）。🔴 敵のクライアントにはアクタごと届かない（N-10）"
+   "note": "見えている敵の印（スキャン・追尾ドローン）。🔴 敵のクライアントにはアクタごと届かない（N-10） ｜ 🔴 印の付いた敵の HP（FXGearCCMark::TargetHP・スキャン中の棒 = docs/86 §6。xgear.CCMarkHP 0 で −1 = 届けない）"
   },
   {
    "name": "AXGearCCTeamState::Lands",
@@ -366,6 +374,12 @@
    "to": "味方だけ（アクタの IsNetRelevantFor）",
    "rate": "変わったとき・上限 10 /s",
    "note": "味方の影分身の一覧（味方の画面で「分身」と分かる）。🔴 敵のクライアントにはアクタごと届かない = 敵には分身と本物の区別が配られない（N-10）"
+  },
+  {
+   "name": "AXGearCCTeamState::AllyHP",
+   "to": "味方だけ（アクタの IsNetRelevantFor）",
+   "rate": "変わったとき・上限 10 /s",
+   "note": "🔴 味方の HP（docs/78 §5i-3）。毎刻み書き、変わった要素だけが送られる。敵のクライアントにはアクタごと届かない（N-10）"
   }
  ],
  "team_only": [
@@ -387,7 +401,9 @@
   "UltCharge",
   "^EN$",
   "^Ready[QEF]$",
-  "^Ult$"
+  "^Ult$",
+  "^HP$",
+  "AllyHP"
  ],
  "server_only_writes": [
   {
@@ -609,6 +625,13 @@
    "allow_files": [
     "XGearCCSkills\\.cpp"
    ]
+  },
+  {
+   "name": "味方の HP（AllyHP）",
+   "pattern": "(->|\\.)AllyHP\\s*(=[^=]|\\.(Add|Emplace|Insert|RemoveAt|RemoveAtSwap|Reset|Empty|SetNum)\\w*\\s*\\()",
+   "allow_files": [
+    "XGearCCTeamState\\.cpp"
+   ]
   }
  ],
  "inherited": [
@@ -633,7 +656,8 @@
     "Team",
     "Marks",
     "Lands",
-    "Decoys"
+    "Decoys",
+    "AllyHP"
    ],
    "must": [
     "bool AXGearCCTeamState::IsNetRelevantFor\\(",

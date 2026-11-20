@@ -163,6 +163,8 @@ def selftest(reg):
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T8(AXGearCCWall* W) { W->Mask = 31; }\n"),
             ("n10_team_only_actor", "XGearCCTeamState.cpp", "\nvoid _T9(AXGearCCTeamState* T) { T->bAlwaysRelevant = true; }\n"),
             ("n10_team_only_leak", "XGearCCPawn.cpp", "\nvoid _T4() { DOREPLIFETIME(AXGearCCPawn, bIsDecoy); }\n"),
+            ("n10_team_only_leak", "XGearCCPawn.cpp", "\nvoid _T10() { DOREPLIFETIME(AXGearCCPawn, HP); }\n"),   # 🔴 docs/78 §5i-3: HP を全員へ戻したら名指しする
+            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T11(AXGearCCTeamState* T) { T->AllyHP.Reset(); }\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T5(AXGearCCPawn* P) { P->HP = 9999.f; }\n"),
             ("n2_gm_reads", "XGearCCGameState.cpp", "\nstatic void _T6(UWorld* W) { auto* G = Cast<AXGearCCGameMode>(W->GetAuthGameMode()); (void)G; }\n"),
         ]

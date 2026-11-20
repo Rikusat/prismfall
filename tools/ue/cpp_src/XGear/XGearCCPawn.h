@@ -31,6 +31,9 @@ struct FXGearCCSkillState
 	float CloneReadyAt = 0.f, PulseReadyAt = 0.f, MirageUntil = 0.f;   // ジャマー: 再使用 / 受ける側: ミラージュの速さの終わり
 	float ScanReadyAt = 0.f, DroneReadyAt = 0.f, RayFreeUntil = 0.f;   // オペレーター: 再使用が明ける時刻・終盤の 2 発目が撃てる終わりの時刻
 	bool bStunArmed = false;                  // スタンビーム: 押してから、離す・EN が切れる・使えなくなるまで
+	TWeakObjectPtr<class AXGearCCPawn> FoeHpTo;   // 🔴 当てた敵の HP を最後に送った相手・時刻・送り残し（同じ相手へは 0.1 秒に 1 回 = ドローンは毎刻み当たる）
+	float FoeHpAt = -1000.f;
+	bool bFoeHpPend = false;
 	// 受ける側
 	float StunImmuneT = 0.f, SilenceT = 0.f;
 	float LastHurtTime = -1000.f;             // 最後に被弾したサーバーの時刻
@@ -71,7 +74,7 @@ public:
 	UFUNCTION(Server, Unreliable) void ServerMove(const FXGearCCNetInputPack& Pack);   // 確かめ = data/cc_net_registry.json
 	bool bSpawnPlaced = false;        // 規則の側が出撃点へ置いた（入ってきた持ち主の機体を 1 回だけ置く）
 	// ---- 🔴 段 3: HP と撃破。書くのはサーバーの規則（UXGearCCRules）だけ・クライアントは読むだけ ----
-	UPROPERTY(Replicated) float HP = 0.f;
+	UPROPERTY(Replicated) float HP = 0.f;          // 🔴 段 4（docs/78 §5i-3）: 持ち主だけに届く（COND_OwnerOnly）。味方 = 器の AllyHP / 敵 = 当てたとき ClientFoeHP・スキャン中 = 器の印
 	UPROPERTY(Replicated) float MaxHP = 0.f;     // 0 = 規則が動いていない（確認部屋）
 	UPROPERTY(ReplicatedUsing = OnRep_Dead) bool bDead = false;
 	UFUNCTION() void OnRep_Dead();
@@ -97,12 +100,14 @@ public:
 	void TickFireInput();             // 手元の自機: 左クリックと照準の先 → 運動の入力の欄（bFire・撃つ向き）
 	UFUNCTION(NetMulticast, Unreliable) void MultiFire(FVector_NetQuantize Origin, FVector_NetQuantizeNormal Dir, uint8 Weapon);   // 見せ弾（全員）
 	UFUNCTION(Client, Unreliable) void ClientHit(AXGearCCPawn* Target, float Damage, bool bKill);                                  // 当たった知らせ（撃った持ち主だけ）
+	UFUNCTION(Client, Unreliable) void ClientFoeHP(AXGearCCPawn* Target, int32 HPq);   // 🔴 当てた敵の HP（当てた本人だけ・docs/78 §5i-3）= 棒の 2 秒の値
 	float HitFlashT = 0.f, HitNumT = 0.f, HitNum = 0.f, KillFlashT = 0.f;   // HUD の当たりの印・数・撃破
 	int64 SrvHits = 0;                // サーバーから届いた当たりの数（T3）
 	bool bWallVertLocal = false, bPrevQKey = false, bPrevAltKey = false;   // 壁の下見の向き（手元）
 	int8 PushApplied = -1;            // 船体の箱の Pawn のチャンネルの応答を切り替えた印（−1 = まだ）
 	float SkillProbeT = 0.f;          // 試しの行 [CC-SKILLV] の間隔
-	TMap<TWeakObjectPtr<AXGearCCPawn>, float> HitSeen;   // 自分が当てた敵 → 棒を出す残り秒（docs/89 §7.3 = 2 秒）
+	TMap<TWeakObjectPtr<AXGearCCPawn>, FVector2f> HitSeen;   // 自分が当てた敵 → (棒を出す残り秒〔docs/89 §7.3 = 2 秒〕, 当てたときに届いた HP)
+	float HpProbeT = 0.f;             // 試しの行 [CC-HPV] の間隔
 	bool bNetReady = false;           // クライアントの自機: 設定と盤面の見えと最初の姿が届いた = 予測を始めた
 	void TickNet(float Dt);
 	struct FCCSnap { double RecvT = 0.0; FVector Pos = FVector::ZeroVector; float Yaw = 0.f; FVector Vel = FVector::ZeroVector; };

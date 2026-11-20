@@ -1271,7 +1271,7 @@ void AXGearCCPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AXGearCCPawn, GearKey);
 	DOREPLIFETIME(AXGearCCPawn, ConfigSerial);
 	DOREPLIFETIME(AXGearCCPawn, NetPose);
-	DOREPLIFETIME(AXGearCCPawn, HP);
+	DOREPLIFETIME_CONDITION(AXGearCCPawn, HP, COND_OwnerOnly);   // 🔴 段 4（docs/78 §5i-3・N-10）: 持ち主だけ。他機の HP はこの欄では届かない（0 のまま）
 	DOREPLIFETIME(AXGearCCPawn, StatusBits);
 	DOREPLIFETIME(AXGearCCPawn, BeamAlly);
 	DOREPLIFETIME(AXGearCCPawn, BeamFoe);
@@ -1624,7 +1624,11 @@ void AXGearCCPawn::ClientHit_Implementation(AXGearCCPawn* Target, float Damage, 
 	HitNum = (HitNumT > 0.f) ? HitNum + Damage : Damage;   // 続けて当てている間は足していく
 	HitNumT = 1.2f;
 	if (bKill) { KillFlashT = 2.5f; }
-	if (Target) { HitSeen.Add(Target, 2.f); }   // 当てた敵の棒を 2 秒出す
+}
+
+void AXGearCCPawn::ClientFoeHP_Implementation(AXGearCCPawn* Target, int32 HPq)
+{
+	if (Target) { HitSeen.Add(Target, FVector2f(2.f, float(HPq))); }   // 当てた敵の棒を 2 秒出す（値 = 当てたときに届いた HP）
 }
 
 void AXGearCCPawn::NetAutoFollow()
@@ -1846,6 +1850,42 @@ void AXGearCCPawn::TickNet(float Dt)
 	// ---- 計器（5 秒ごと・累計）----
 	NetLogT += Dt;
 	Move->bTestNoSkillCmp = XGearCCSimStat::NoSkillCmp();
+	// 🔴 段 4（docs/78 §5i-3）: HP の届き方の計器（xgear.CCSkillProbe 1・2 Hz）。敵の機体の欄の HP（届かない = 0）・敵の器から読める HP（届かない = 0）・当てた記録・印・味方の器
+	if (Want == EM::ClientOwn && XGearCCSimStat::SkillProbe())
+	{
+		HpProbeT += Dt;
+		if (HpProbeT >= 0.5f)
+		{
+			HpProbeT = 0.f;
+			const AXGearCCGameState* GSh = AXGearCCGameState::Get(GetWorld());
+			const float NowH = GSh ? GSh->Now() : 0.f;
+			const AXGearCCTeamState* MineTs = AXGearCCTeamState::Get(GetWorld(), Team);
+			int32 NFoe = 0, NFoeRaw = 0, NFoeCont = 0, NAlly = 0, NAllyCont = 0;
+			FString HitS, MarkS, AllyS;
+			for (TActorIterator<AXGearCCPawn> Pi(GetWorld()); Pi; ++Pi)
+			{
+				const AXGearCCPawn* O = *Pi;
+				if (O == this || O->bDead || O->MaxHP <= 0.f) { continue; }
+				const FString Tg = FString::Printf(TEXT("T%dR%d"), O->Team, O->RoleIdx);
+				if (O->Team != Team)
+				{
+					++NFoe;
+					if (O->HP != 0.f) { ++NFoeRaw; }
+					for (TActorIterator<AXGearCCTeamState> Ti(GetWorld()); Ti; ++Ti) { if (int32(Ti->Team) != Team && Ti->FindHP(O) >= 0) { ++NFoeCont; break; } }
+					if (const FVector2f* Hs = HitSeen.Find(const_cast<AXGearCCPawn*>(O))) { HitS += FString::Printf(TEXT(" %s:%.0f"), *Tg, Hs->Y); }
+					if (MineTs) { const int32 Mh = MineTs->MarkHP(O, NowH); if (Mh >= 0) { MarkS += FString::Printf(TEXT(" %s:%d"), *Tg, Mh); } }
+				}
+				else
+				{
+					++NAlly;
+					const int32 Ah = MineTs ? MineTs->FindHP(O) : -1;
+					if (Ah >= 0) { ++NAllyCont; AllyS += FString::Printf(TEXT(" %s:%d"), *Tg, Ah); }
+				}
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HPV] t=%.2f 自機 HP %.0f / %.0f ｜ 敵 %d 機: 機体の欄の HP が 0 でない %d・敵の器から読めた %d ｜ 当てた記録 %d:%s ｜ 印の HP:%s ｜ 味方 %d 機: 器の HP %d:%s"),
+			       GSh ? GSh->Elapsed() : 0.f, HP, MaxHP, NFoe, NFoeRaw, NFoeCont, HitSeen.Num(), *HitS, *MarkS, NAlly, NAllyCont, *AllyS);
+		}
+	}
 	if (Want == EM::ClientOwn && XGearCCSimStat::SkillProbe())
 	{
 		SkillProbeT += Dt;
@@ -2040,7 +2080,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	for (auto It = HitSeen.CreateIterator(); It; ++It) { It.Value() -= DeltaSeconds; if (It.Value() <= 0.f || !It.Key().IsValid()) { It.RemoveCurrent(); } }
+	for (auto It = HitSeen.CreateIterator(); It; ++It) { It.Value().X -= DeltaSeconds; if (It.Value().X <= 0.f || !It.Key().IsValid()) { It.RemoveCurrent(); } }
 	// 🔴 段 4: 見えの器（弾・帯・区画）は、手元の自機が居れば必ず在る（前は最初の 1 発で作った = 撃つ前は帯も区画も描かれなかった）
 	if (IsLocallyControlled() && IsPlayerControlled()) { AXGearCCCombatView::Get(GetWorld()); }
 	HitFlashT = FMath::Max(0.f, HitFlashT - DeltaSeconds);

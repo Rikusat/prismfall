@@ -19,10 +19,15 @@
 
 using namespace XGearCC;
 
-// 試し（陰性対照・サーバー・既定 0）: 1 = 影分身の HP を 1 にする（本体と違う欄が敵のクライアントに届く = 計器が「見分けられる」を見つけられる事を確かめる）
+// 試し（陰性対照・サーバー・既定 0）: 1 = 影分身の HP の上限を 1 にする（本体と違う欄が敵のクライアントに届く = 計器が「見分けられる」を見つけられる事を確かめる。HP は docs/78 §5i-3 から敵に届かない）
 static int32 GXGearCCDecoyTell = 0;
 static FAutoConsoleVariableRef CVarXGearCCDecoyTell(TEXT("xgear.CCDecoyTell"), GXGearCCDecoyTell,
-	TEXT("CC 網の試し（完成フェーズ 段 4 波 4・陰性対照）: 1 = 影分身の HP を 1 にする（本体と違う欄）。既定 0"));
+	TEXT("CC 網の試し（完成フェーズ 段 4 波 4・陰性対照）: 1 = 影分身の HP の上限を 1 にする（本体と違う欄）。既定 0"));
+
+// 🔴 docs/78 §5i-3 と docs/86 §6 の食い違いの推し（既定 1）: 1 = スキャン中の敵の HP を、見ている側のチームの器の印に載せる（棒が出る）/ 0 = 載せない（敵の HP は当てたときだけ）
+static int32 GXGearCCMarkHP = 1;
+static FAutoConsoleVariableRef CVarXGearCCMarkHP(TEXT("xgear.CCMarkHP"), GXGearCCMarkHP,
+	TEXT("CC スキャン中の敵の HP の棒（docs/86 §6・docs/89 §7.3）: 1 = 見ている側のチームに届ける（既定）/ 0 = 届けない（docs/78 §5i-3 の文言どおり = 当てたときだけ）"));
 
 namespace
 {
@@ -431,8 +436,8 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->DecoyOf = Of;
 	D->DecoyEndTime = Now() + Skill::CloneSec;
 	D->Configure(Of->Team, Of->RoleIdx, Of->GearKey);
-	D->MaxHP = Of->MaxHP;
-	D->HP = (GXGearCCDecoyTell != 0) ? 1.f : Of->HP;
+	D->MaxHP = (GXGearCCDecoyTell != 0) ? 1.f : Of->MaxHP;   // 🔴 陰性対照の欄 = HP の上限（全員に届く）。HP は docs/78 §5i-3 から敵に届かない
+	D->HP = Of->HP;
 	D->SetDrive(1.f, Steer, false);
 	if (D->Move) { D->Move->Velocity = Of->Move->Velocity; }
 	DecoyList.Add(D);
@@ -564,6 +569,47 @@ void UXGearCCRules::TickBridgePush()
 		P->Move->AddPush(Side, Skill::BridgePushMps * 100.f, Skill::BridgePushSec);
 		++BridgePushes;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 倒れてくる橋の下の %s を外へ押した（橋 %d・立ち具合 %.2f・葉までの余白 今 %.1f m / 倒れ切ると %.1f m）"), MatchT(), *P->GetName(), Bi, Up, ClrNow / 100.f, ClrEnd / 100.f);
+	}
+}
+
+void UXGearCCRules::SendFoeHP(AXGearCCPawn* From, AXGearCCPawn* Target, bool bForce)
+{
+	if (!From || !Target || From->Team == Target->Team || Target->bIsDecoy) { return; }
+	FXGearCCSkillState& K = From->Sk;
+	if (!bForce && K.FoeHpTo.Get() == Target && Now() - K.FoeHpAt < Skill::FoeHpGapSec) { K.bFoeHpPend = true; return; }   // 同じ相手へは 0.1 秒に 1 回（送り残しは TickTeamHP が送る）
+	From->ClientFoeHP(Target, FMath::Clamp(FMath::CeilToInt(FMath::Max(Target->HP, 0.f)), 0, 32767));
+	K.FoeHpTo = Target;
+	K.FoeHpAt = Now();
+	K.bFoeHpPend = false;
+	++FoeHpSent;
+}
+
+void UXGearCCRules::TickTeamHP()
+{
+	// 🔴 docs/78 §5i-3: 機体の欄の HP は持ち主だけに届く。味方の HP は味方だけに届く器へ・印の付いた敵の HP は器の印へ（毎刻み書く = 変わった所だけが送られる）
+	UWorld* W = GetWorld();
+	if (!W) { return; }
+	for (int32 t = 0; t < 2; ++t)
+	{
+		AXGearCCTeamState* Ts = TeamSt[t].Get();
+		if (!Ts) { continue; }
+		TArray<FXGearCCTeamHP> L;
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+		{
+			if (It->Team != t || It->bIsDecoy || It->MaxHP <= 0.f) { continue; }
+			FXGearCCTeamHP E;
+			E.Who = *It;
+			E.HP = FMath::Clamp(FMath::CeilToInt(FMath::Max(It->HP, 0.f)), 0, 32767);
+			L.Add(E);
+		}
+		L.Sort([](const FXGearCCTeamHP& A, const FXGearCCTeamHP& B) { return A.Who->GetUniqueID() < B.Who->GetUniqueID(); });   // 並びを毎回同じにする
+		Ts->ServerSetHP(L, GXGearCCMarkHP != 0);
+	}
+	// 当てた敵の HP の送り残し（同じ相手へ続けて当てている間 = 0.1 秒ごとに最後の値）
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		FXGearCCSkillState& K = It->Sk;
+		if (K.bFoeHpPend && Now() - K.FoeHpAt >= Skill::FoeHpGapSec) { SendFoeHP(*It, K.FoeHpTo.Get(), true); K.bFoeHpPend = false; }
 	}
 }
 
@@ -761,6 +807,7 @@ void UXGearCCRules::TickSkills(float Dt)
 	if (!W) { return; }
 	EnsureTeamStates();
 	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerPrune(Now()); } }
+	TickTeamHP();
 	TickDrones(Dt);
 	TickDecoys();
 	TickBridgePush();
@@ -802,6 +849,74 @@ void UXGearCCRules::TickSkills(float Dt)
 				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 5: %s → %s"), MatchT(), *It->GetName(), Ph == 1 ? TEXT("減速 ×0.70 を掛ける") : (Ph == 2 ? TEXT("麻痺を掛ける") : TEXT("何も掛けない")));
 			}
 			break;
+		}
+	}
+	// ---- 試し（台本 18 = 形 A・HP の届き方 = docs/78 §5i-3）: 人の機体と相手を周回の道の上（拠点の外）へ置き、4 秒ごとに 人 → 敵 E0 へ 60（当てた本人だけに届く）・
+	//      敵 E1 → 味方 A1 へ 45（味方の器）・12 秒ごとに E1 を人のチームの印 4 秒（器の印）。サーバーの行 = [CC-HPS]（値は届く値と同じ切り上げ）
+	if (RuleTestMode() == 18 && InPlay())
+	{
+		AXGearCCPawn* H = nullptr;
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (It->IsPlayerControlled() && !It->bDead && It->MaxHP > 0.f) { H = *It; break; } }
+		auto Tag = [](const AXGearCCPawn* P) { return P ? (P->IsPlayerControlled() ? FString(TEXT("人")) : FString::Printf(TEXT("T%dR%d"), P->Team, P->RoleIdx)) : FString(TEXT("—")); };
+		auto HPq = [](const AXGearCCPawn* P) { return P ? FMath::Clamp(FMath::CeilToInt(FMath::Max(P->HP, 0.f)), 0, 32767) : -1; };
+		if (H && GS->Elapsed() >= 6.f)
+		{
+			if (!TestHp[0].IsValid())
+			{
+				TArray<AXGearCCPawn*> Foe, Ally;
+				for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+				{
+					if (It->IsPlayerControlled() || It->bIsDecoy || It->MaxHP <= 0.f) { continue; }
+					(It->Team == H->Team ? Ally : Foe).Add(*It);
+				}
+				Foe.Sort([](const AXGearCCPawn& A, const AXGearCCPawn& B) { return A.RoleIdx < B.RoleIdx; });
+				Ally.Sort([](const AXGearCCPawn& A, const AXGearCCPawn& B) { return A.RoleIdx < B.RoleIdx; });
+				if (Foe.Num() >= 2 && Ally.Num() >= 1)
+				{
+					TestHp[0] = H; TestHp[1] = Foe[0]; TestHp[2] = Foe[1]; TestHp[3] = Ally[0];
+					UE_LOG(LogTemp, Warning, TEXT("[CC-HPS] t=%.2f 台本 18: 人 = %s（チーム %d）・E0 = %s・E1 = %s・A1 = %s"), GS->Elapsed(), *H->GetName(), H->Team, *Tag(Foe[0]), *Tag(Foe[1]), *Tag(Ally[0]));
+				}
+			}
+			AXGearCCPawn* E0 = TestHp[1].Get();
+			AXGearCCPawn* E1 = TestHp[2].Get();
+			AXGearCCPawn* A1 = TestHp[3].Get();
+			const UXGearCCBoard* Bd = UXGearCCBoard::Get(W);
+			if (E0 && E1 && A1 && Bd && Bd->Loops.Num() > 0 && Bd->Loops[0].Pts.Num() >= 4)
+			{
+				const float El = GS->Elapsed();
+				const int32 Cyc = FMath::FloorToInt(El / 4.f);
+				if (Cyc != TestHpCyc)
+				{
+					TestHpCyc = Cyc;
+					// 置き直し: 周回の道の点を順に試して、その機体の拠点の区画の外になる点へ（安全地帯の決まり = CanHarm に掛からない所）
+					const auto& Pt = Bd->Loops[0].Pts;
+					int32 k = 0;
+					auto PutOut = [&](AXGearCCPawn* P)
+					{
+						for (; k < Pt.Num(); ++k) { if (FVector2D::Distance(P->MapXY(), FVector2D(Pt[k])) > 3.f) { P->PlaceAt(FVector2D(Pt[k]), 0.f); } if (!P->InOwnBaseZone()) { ++k; return true; } }
+						return false;
+					};
+					const bool bPut = PutOut(H) && PutOut(E0) && PutOut(A1) && PutOut(E1);
+					for (AXGearCCPawn* P : { E0, A1 }) { if (P->HP < 300.f) { P->HP = P->MaxHP; } }
+					const float D0 = ApplyDamage(E0, 60.f, H, TEXT("試し 18"));
+					const float D1 = ApplyDamage(A1, 45.f, E1, TEXT("試し 18"));
+					UE_LOG(LogTemp, Warning, TEXT("[CC-HPS] t=%.2f 当てた: 人 → %s %.0f（残り %d）｜ 味方が受けた: %s → %s %.0f（残り %d）｜ 置けた %d"),
+					       El, *Tag(E0), D0, HPq(E0), *Tag(E1), *Tag(A1), D1, HPq(A1), bPut ? 1 : 0);
+					if (Cyc % 3 == 1)
+					{
+						MarkFor(H->Team, E1, 4.f);
+						UE_LOG(LogTemp, Warning, TEXT("[CC-HPS] t=%.2f 印: %s を人のチームに 4 秒（HP %d）"), El, *Tag(E1), HPq(E1));
+					}
+				}
+				const int32 Sl = FMath::FloorToInt(El * 4.f);
+				if (Sl != TestHpSlot)
+				{
+					TestHpSlot = Sl;
+					FString All;
+					for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (!It->bIsDecoy && It->MaxHP > 0.f && !It->bDead) { All += FString::Printf(TEXT(" %s:%d"), *Tag(*It), HPq(*It)); } }
+					UE_LOG(LogTemp, Warning, TEXT("[CC-HPS] t=%.2f 毎刻:%s ｜ 送った %d"), El, *All, FoeHpSent);
+				}
+			}
 		}
 	}
 	// ---- 試し（台本 7 = 形 A の T4a）: 人の機体の進む先 30 m に、16 秒ごとに 敵の結晶の壁（周期の 2 秒・4 秒で崩れる）と 敵のアンカーフィールド（周期の 10 秒）を出す ----

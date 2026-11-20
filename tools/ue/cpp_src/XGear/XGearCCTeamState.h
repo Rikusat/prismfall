@@ -1,6 +1,6 @@
 // XGearCCTeamState — 味方だけに配る器（完成フェーズ 段 4 波 3・docs/86 §6・N-10・N-16）。チームごとに 1 つ。
 //   届く相手 = 見る側の機体のチームが同じクライアントだけ（IsNetRelevantFor）。敵のクライアントには、アクタそのものが届かない。
-//   載せる物 = 見えている敵の印（スキャン・追尾ドローン）・着地の予定（オペレーターの飛行）。
+//   載せる物 = 見えている敵の印（スキャン・追尾ドローン）・着地の予定（オペレーターの飛行）・味方の影分身・🔴 味方の HP と印の付いた敵の HP（docs/78 §5i-3）。
 #pragma once
 
 #include "CoreMinimal.h"
@@ -15,6 +15,15 @@ struct FXGearCCMark
 	GENERATED_BODY()
 	UPROPERTY() TObjectPtr<AXGearCCPawn> Target;
 	UPROPERTY() float EndTime = 0.f;   // 終わるサーバーの時刻
+	UPROPERTY() int32 TargetHP = -1;   // 🔴 印の付いた敵の HP（スキャン中の棒 = docs/86 §6）。−1 = 届けない（xgear.CCMarkHP 0）
+};
+
+USTRUCT()
+struct FXGearCCTeamHP
+{
+	GENERATED_BODY()
+	UPROPERTY() TObjectPtr<AXGearCCPawn> Who;
+	UPROPERTY() int32 HP = 0;
 };
 
 USTRUCT()
@@ -39,11 +48,15 @@ public:
 	UPROPERTY(Replicated) TArray<FXGearCCMark> Marks;        // 見えている敵（味方の画面で、壁越しでも印と HP の棒が出る）
 	UPROPERTY(Replicated) TArray<FXGearCCLandPlan> Lands;    // 着地の予定（味方の画面にだけ描く）
 	UPROPERTY(Replicated) TArray<TObjectPtr<AXGearCCPawn>> Decoys;   // 味方の影分身（味方の画面では「分身」と分かる。敵には届かない）
+	UPROPERTY(Replicated) TArray<FXGearCCTeamHP> AllyHP;     // 🔴 味方の HP（味方の画面の棒・docs/78 §5i-3）。敵のクライアントにはアクタごと届かない
 
 	static AXGearCCTeamState* Get(const UWorld* W, int32 InTeam);   // 手元に届いている器（敵の物は届かない = nullptr）
 	bool IsMarked(const AXGearCCPawn* P, float Now) const;
+	int32 FindHP(const AXGearCCPawn* P) const;               // 味方の HP（器に無ければ −1）
+	int32 MarkHP(const AXGearCCPawn* P, float Now) const;    // 印の付いた敵の HP（印が無い・届けない設定なら −1）
 	// ---- サーバーの側 ----
 	void ServerMark(AXGearCCPawn* Target, float EndTime);   // 印を付ける（在れば延ばす）
 	void ServerLand(AXGearCCPawn* Who, const FVector& Pos, float EndTime);   // 着地の予定（在れば書き換える）
 	void ServerPrune(float Now);                             // 終わった印・倒れた機体の印を消す
+	void ServerSetHP(const TArray<FXGearCCTeamHP>& In, bool bMarkHP);   // 味方の HP と、印の付いた敵の HP を書く（毎刻み・変わった所だけが送られる）
 };

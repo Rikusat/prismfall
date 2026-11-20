@@ -121,9 +121,17 @@ void AXGearCCHUD::DrawHUD()
 					DrawLine(Sp.X, Sp.Y + R, Sp.X - R, Sp.Y, Tc, 2.5f); DrawLine(Sp.X - R, Sp.Y, Sp.X, Sp.Y - R, Tc, 2.5f);
 					const float Bw = H * 0.045f, Bh = H * 0.005f, Bx = Sp.X - Bw * 0.5f, By = Sp.Y - R - Bh * 2.2f;
 					if (bDecoyAlly) { continue; }
-					if (!bAlly && !bMarked && !Me->HitSeen.Contains(const_cast<AXGearCCPawn*>(Ot))) { continue; }   // 🔴 敵の棒は「自分が 2 秒以内に当てた敵」だけ（docs/89 §7.3。スキャンは段 4）
+					// 🔴 段 4（docs/78 §5i-3・docs/86 §6）: 棒の値の出どころ = 味方 → 味方の器 / 印の付いた敵 → 器の印 / 当てた敵 → 当てたときに届いた値。機体の欄の HP は持ち主だけに届く（他機は 0）
+					float BarHP = -1.f;
+					if (bAlly) { BarHP = TsH ? float(TsH->FindHP(Ot)) : -1.f; }
+					else
+					{
+						if (bMarked && TsH && GsH) { BarHP = float(TsH->MarkHP(Ot, GsH->Now())); }
+						if (BarHP < 0.f) { if (const FVector2f* Hs = Me->HitSeen.Find(const_cast<AXGearCCPawn*>(Ot))) { BarHP = Hs->Y; } }
+					}
+					if (BarHP < 0.f) { continue; }   // 🔴 敵の棒は「自分が 2 秒以内に当てた敵」と「スキャン中の敵」だけ（docs/89 §7.3）
 					DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), Bx - 1.f, By - 1.f, Bw + 2.f, Bh + 2.f);
-					DrawRect(Tc, Bx, By, Bw * FMath::Clamp(Ot->HP / Ot->MaxHP, 0.f, 1.f), Bh);
+					DrawRect(Tc, Bx, By, Bw * FMath::Clamp(BarHP / Ot->MaxHP, 0.f, 1.f), Bh);
 				}
 			}
 			// 照準（画面の中央）と当たりの印（サーバーから届いた当たり = ClientHit）

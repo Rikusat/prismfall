@@ -78,6 +78,11 @@ private:
 	void TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
 	void TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
 	void TickBridgePush();       // 倒れてくる橋の下の機体を外へ押す（docs/89 §13.4-17）
+	void TickTeamHP();           // 🔴 docs/78 §5i-3: 味方の器へ味方の HP と印の付いた敵の HP を書く・当てた敵の HP の送り残しを送る
+	void SendFoeHP(class AXGearCCPawn* From, class AXGearCCPawn* Target, bool bForce);   // 当てた本人だけに相手の HP を送る（同じ相手へは 0.1 秒に 1 回）
+	int32 FoeHpSent = 0;         // 証人（送った回数）
+	TWeakObjectPtr<class AXGearCCPawn> TestHp[4];   // 台本 18: 人・E0・E1・A1
+	int32 TestHpCyc = -1, TestHpSlot = -1;
 	int32 BridgePushes = 0;      // 証人
 	TWeakObjectPtr<class AXGearCCPawn> TestBr[3];   // 台本 16・17: M0（葉が降りてくる所）・M1（横の対照）・M2（高い橋の下の対照）
 	FVector TestBrAt[3] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };
