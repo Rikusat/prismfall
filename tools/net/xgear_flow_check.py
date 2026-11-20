@@ -83,6 +83,12 @@ def main():
     rs = [RE_RES.search(l) for l in lines]
     rs = [m for m in rs if m]
     R.append((bool(rs) and int(rs[-1].group(4)) >= 2, "リザルトに点の推移（10 秒ごと）≥ 2 点", ("%s 点" % rs[-1].group(4)) if rs else "未測定"))
+    if "--click" in sys.argv:
+        # 🔴 段 6 ①: ロール選択とリザルトをクリックで通した（キーでなく）= クリックの行が枠に当たり、その動きで段が進んだ
+        cr = [l for l in lines if re.search(r"\[CC-FLOW\] クリック \(", l)]
+        R.append((any("カード 4（オペレーター）" in l for l in cr), "クリックでロール（カード 4 = オペレーター）を選んだ", "%d 行" % sum(1 for l in cr if "カード" in l)))
+        R.append((any("リザルトの 3" in l for l in cr), "クリックでリザルトの 3（タイトルへ）を選んだ", "%d 行" % sum(1 for l in cr if "リザルトの" in l)))
+        R.append((any("カーソルを出した" in l for l in lines), "ロール選択・リザルトの間はカーソルが出た", "%d 行" % sum(1 for l in lines if "カーソルを出した" in l)))
     if "--shots" in sys.argv:
         d = sys.argv[sys.argv.index("--shots") + 1]
         need = ["flow_1_role.png", "flow_2_count.png", "flow_3_match.png", "flow_4_result.png", "flow_5_tab.png"]   # 5 = Tab の得点表（§5k-3）

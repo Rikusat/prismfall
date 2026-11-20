@@ -460,12 +460,16 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 		Text(W * 0.5f, H * 0.08f, TEXT("ロールを選ぶ（1〜5）"), Wt, 1.6f, true);
 		Text(W * 0.5f, H * 0.15f, TEXT("同じチームでロールは被らない ・ 選んだロールを持つ味方の bot は、空いた役へ譲る"), Dim, 1.f, true);
 		const float Cw = W * 0.17f, Ch = H * 0.56f, Gap = W * 0.012f;
+		TArray<FBox2D> HitB;
+		TArray<int32> HitA;
 		const float X0 = W * 0.5f - (5.f * Cw + 4.f * Gap) * 0.5f, Y0 = H * 0.22f;
 		static const TCHAR* Lab[4] = { TEXT("火力"), TEXT("耐久"), TEXT("機動"), TEXT("支援") };
 		for (int32 r = 0; r < 5; ++r)
 		{
 			const float Xc = X0 + float(r) * (Cw + Gap);
 			Box(Xc, Y0, Cw, Ch, FLinearColor(0.08f, 0.10f, 0.14f, 0.92f));
+			HitB.Add(FBox2D(FVector2D(Xc, Y0), FVector2D(Xc + Cw, Y0 + Ch)));   // 🔴 段 6 ①: クリックの枠
+			HitA.Add(r + 1);
 			Text(Xc + Cw * 0.5f, Y0 + H * 0.012f, FString::Printf(TEXT("%d"), r + 1), Acc, 1.6f, true);
 			Text(Xc + Cw * 0.5f, Y0 + H * 0.065f, Roles[r].Name, Wt, 1.25f, true);
 			Text(Xc + Cw * 0.5f, Y0 + H * 0.105f, RoleLine(r), Dim, 1.f, true);
@@ -490,7 +494,8 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 				}
 			}
 		}
-		Text(W * 0.5f, H * 0.82f, KeptRole() >= 0 ? FString(TEXT("同じロールで出撃する…")) : FString(TEXT("1〜5 = 選んで出撃（秒読み 5 秒）  ／  Esc = タイトルへ")), Dim, 1.f, true);
+		Text(W * 0.5f, H * 0.82f, KeptRole() >= 0 ? FString(TEXT("同じロールで出撃する…")) : FString(TEXT("1〜5 か カードをクリック = 選んで出撃（秒読み 5 秒）  ／  Esc = タイトルへ")), Dim, 1.f, true);
+		SetHits(HitB, HitA);
 		return;
 	}
 	if (St == EStage::Live && GSf)
@@ -555,7 +560,22 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 			                           FString::FromInt(FMath::RoundToInt(St2.Damage)), FString::FromInt(FMath::RoundToInt(St2.Healing)) };
 			for (int32 c = 0; c < 8; ++c) { Text(Tx + W * Cx[c], Ry, Cells[c], c == 0 ? Tc : Wt, 0.9f, false); }
 		}
-		Text(W * 0.5f, H * 0.86f, TEXT("1 = もう一度（同じロール）   ／   2 = ロールを変えて   ／   3 = タイトルへ"), Acc, 1.15f, true);
+		// 🔴 段 6 ①: 3 つの選び方を押せる枠に（キー 1・2・3 はそのまま）
+		{
+			static const TCHAR* Lb[3] = { TEXT("1  もう一度（同じロール）"), TEXT("2  ロールを変えて"), TEXT("3  タイトルへ") };
+			const float Bw = W * 0.2f, Bh = H * 0.06f, Gp = W * 0.015f, Bx0 = W * 0.5f - (3.f * Bw + 2.f * Gp) * 0.5f, By = H * 0.84f;
+			TArray<FBox2D> HitB;
+			TArray<int32> HitA;
+			for (int32 k = 0; k < 3; ++k)
+			{
+				const float Bx = Bx0 + float(k) * (Bw + Gp);
+				Box(Bx, By, Bw, Bh, FLinearColor(0.10f, 0.12f, 0.17f, 0.95f));
+				Text(Bx + Bw * 0.5f, By + Bh * 0.22f, Lb[k], Acc, 1.05f, true);
+				HitB.Add(FBox2D(FVector2D(Bx, By), FVector2D(Bx + Bw, By + Bh)));
+				HitA.Add(11 + k);
+			}
+			SetHits(HitB, HitA);
+		}
 	}
 }
 

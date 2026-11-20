@@ -7,6 +7,10 @@ namespace
 	int32 GKeptRole = -1;
 	bool GLeaveConfirm = false;
 	bool GFlowSetMatch = false;
+	TArray<FBox2D> GHitBox;
+	TArray<int32> GHitAct;
+	bool GRigClick = false;
+	FVector2D GRigClickAt = FVector2D::ZeroVector;
 
 	// docs/89 §4（4.1〜4.5）の表の写し。0 = アサルト / 1 = ディフェンダー / 2 = サポート / 3 = オペレーター / 4 = ジャマー
 	const TCHAR* GLine[5] = { TEXT("突破"), TEXT("防衛"), TEXT("支援"), TEXT("索敵・誘導・飛行"), TEXT("妨害") };
@@ -28,6 +32,7 @@ void XGearCCFlow::SetStage(EStage S, const TCHAR* Why)
 	UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] %s → %s（%s）"), StageName(GStage), StageName(S), Why ? Why : TEXT(""));
 	GStage = S;
 	if (S != EStage::Live) { GLeaveConfirm = false; }
+	GHitBox.Reset(); GHitAct.Reset();   // 段が変わったら前の画面の枠は捨てる
 }
 
 const TCHAR* XGearCCFlow::StageName(EStage S)
@@ -51,3 +56,23 @@ void XGearCCFlow::SetFlowSetMatch(bool b) { GFlowSetMatch = b; }
 const TCHAR* XGearCCFlow::RoleLine(int32 R) { return GLine[FMath::Clamp(R, 0, 4)]; }
 const TCHAR* XGearCCFlow::RoleSkill(int32 R, int32 Slot) { return GSkill[FMath::Clamp(R, 0, 4)][FMath::Clamp(Slot, 0, 2)]; }
 const TCHAR* XGearCCFlow::RoleTrait(int32 R) { return GTrait[FMath::Clamp(R, 0, 4)]; }
+
+void XGearCCFlow::SetHits(const TArray<FBox2D>& Boxes, const TArray<int32>& Acts) { GHitBox = Boxes; GHitAct = Acts; }
+int32 XGearCCFlow::HitAt(const FVector2D& P)
+{
+	for (int32 i = 0; i < GHitBox.Num() && i < GHitAct.Num(); ++i) { if (GHitBox[i].IsInside(P)) { return GHitAct[i]; } }
+	return 0;
+}
+bool XGearCCFlow::HitCenter(int32 Act, FVector2D& Out)
+{
+	for (int32 i = 0; i < GHitBox.Num() && i < GHitAct.Num(); ++i) { if (GHitAct[i] == Act) { Out = GHitBox[i].GetCenter(); return true; } }
+	return false;
+}
+void XGearCCFlow::SetRigClick(const FVector2D& P) { GRigClick = true; GRigClickAt = P; }
+bool XGearCCFlow::TakeRigClick(FVector2D& Out)
+{
+	if (!GRigClick) { return false; }
+	GRigClick = false;
+	Out = GRigClickAt;
+	return true;
+}

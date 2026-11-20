@@ -985,16 +985,36 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] %s で %s を実キーの口で押した"), StageName(Stage()), What);
 	};
 	const AXGearCCGameState* GSf = AXGearCCGameState::Get(GetWorld());
+	// 🔴 段 6 ①: 左クリック（実キーの口）の瞬間のマウスの位置で、HUD が描いた枠に当てる。画面の無いランは台本の位置
+	int32 Click = 0;
+	if ((Stage() == EStage::RoleSelect || Stage() == EStage::Result) && Pressed(EKeys::LeftMouseButton))
+	{
+		FVector2D M(-1.f, -1.f);
+		FVector2D Rg;
+		const bool bRig = TakeRigClick(Rg);
+		float Mx = 0.f, My = 0.f;
+		if (bRig) { M = Rg; }
+		else if (PC && PC->GetMousePosition(Mx, My)) { M = FVector2D(Mx, My); }
+		Click = (M.X >= 0.f) ? HitAt(M) : 0;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] クリック (%.0f, %.0f)%s → %s"), M.X, M.Y, bRig ? TEXT("（台本の位置）") : TEXT(""),
+		       Click >= 1 && Click <= 5 ? *FString::Printf(TEXT("カード %d（%s）"), Click, Roles[Click - 1].Name) : (Click >= 11 ? *FString::Printf(TEXT("リザルトの %d"), Click - 10) : TEXT("枠の外")));
+	}
 	switch (Stage())
 	{
 	case EStage::RoleSelect:
 	{
-		int32 R = -1;
+		int32 R = (Click >= 1 && Click <= 5) ? Click - 1 : -1;
 		static const FKey RK[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
 		for (int32 i = 0; i < 5; ++i) { if (Pressed(RK[i])) { R = i; } }
 		if (R < 0 && KeptRole() >= 0 && FlowT >= 0.5f) { R = KeptRole(); }   // もう一度 = 同じロール（選択の画面は一瞬だけ）
 		if (GXGearCCFlowRig != 0 && FlowT >= 1.f && FlowShotMask == 0) { FlowShotMask |= 1; FlowShot(TEXT("flow_1_role")); }
-		if (R < 0 && GXGearCCFlowRig != 0 && !bFlowRigRoleDone && FlowT >= 2.f) { bFlowRigRoleDone = true; RigPress(GXGearCCFlowRig == 3 ? EKeys::Three : (GXGearCCFlowRig == 2 ? EKeys::Four : EKeys::Five), GXGearCCFlowRig == 3 ? TEXT("3（サポート = 監査 C-1 の台本）") : (GXGearCCFlowRig == 2 ? TEXT("4（オペレーター = 味方の bot が譲る）") : TEXT("5（ジャマー）"))); }
+		if (R < 0 && GXGearCCFlowRig == 4 && !bFlowRigRoleDone && FlowT >= 2.f)
+		{
+			// 🔴 段 6 ① の台本: 4 枚目（オペレーター）のカードの中心をクリック（位置は台本・押すのは実キーの口）
+			FVector2D C;
+			if (HitCenter(4, C)) { bFlowRigRoleDone = true; SetRigClick(C); RigPress(EKeys::LeftMouseButton, *FString::Printf(TEXT("クリック（カード 4 の中心 (%.0f, %.0f)）"), C.X, C.Y)); }
+		}
+		if (R < 0 && GXGearCCFlowRig != 0 && GXGearCCFlowRig != 4 && !bFlowRigRoleDone && FlowT >= 2.f) { bFlowRigRoleDone = true; RigPress(GXGearCCFlowRig == 3 ? EKeys::Three : (GXGearCCFlowRig == 2 ? EKeys::Four : EKeys::Five), GXGearCCFlowRig == 3 ? TEXT("3（サポート = 監査 C-1 の台本）") : (GXGearCCFlowRig == 2 ? TEXT("4（オペレーター = 味方の bot が譲る）") : TEXT("5（ジャマー）"))); }
 		if (R >= 0) { XGearCCSound::Play(XGearCCSound::EId::Confirm); StartFlowMatch(R); }
 		else if (Pressed(EKeys::Escape)) { LeaveFlowToTitle(TEXT("ロール選択の Esc")); }
 		break;
@@ -1037,23 +1057,28 @@ void AXGearCCGameMode::TickFlow(float Dt)
 	case EStage::Result:
 	{
 		if (GXGearCCFlowRig != 0 && (FlowShotMask & 8) == 0 && FlowT >= 1.5f) { FlowShotMask |= 8; FlowShot(TEXT("flow_4_result")); }
-		if (GXGearCCFlowRig != 0 && !bFlowRigResultDone && FlowT >= 3.f) { bFlowRigResultDone = true; RigPress(EKeys::Three, TEXT("3（タイトルへ）")); }
+		if (GXGearCCFlowRig == 4 && !bFlowRigResultDone && FlowT >= 3.f)
+		{
+			FVector2D C;
+			if (HitCenter(13, C)) { bFlowRigResultDone = true; SetRigClick(C); RigPress(EKeys::LeftMouseButton, *FString::Printf(TEXT("3（タイトルへ）の枠をクリック（中心 (%.0f, %.0f)）"), C.X, C.Y)); }
+		}
+		if (GXGearCCFlowRig != 0 && GXGearCCFlowRig != 4 && !bFlowRigResultDone && FlowT >= 3.f) { bFlowRigResultDone = true; RigPress(EKeys::Three, TEXT("3（タイトルへ）")); }
 		const AXGearCCPawn* Me = PlayerPawn();
-		if (Pressed(EKeys::One))
+		if (Pressed(EKeys::One) || Click == 11)
 		{
 			SetKeptRole(Me ? Me->RoleIdx : -1);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] リザルトの 1 = もう一度（同じロール %d）"), Me ? Me->RoleIdx : -1);
 			XGearCCSound::Play(XGearCCSound::EId::Confirm);
 			if (ShellActor) { ShellActor->RequestCCMatch(TEXT("リザルトの もう一度")); }
 		}
-		else if (Pressed(EKeys::Two))
+		else if (Pressed(EKeys::Two) || Click == 12)
 		{
 			SetKeptRole(-1);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] リザルトの 2 = ロールを変えて"));
 			XGearCCSound::Play(XGearCCSound::EId::Confirm);
 			if (ShellActor) { ShellActor->RequestCCMatch(TEXT("リザルトの ロールを変えて")); }
 		}
-		else if (Pressed(EKeys::Three) || Pressed(EKeys::Escape)) { XGearCCSound::Play(XGearCCSound::EId::Confirm); LeaveFlowToTitle(TEXT("リザルトの タイトルへ")); }
+		else if (Pressed(EKeys::Three) || Pressed(EKeys::Escape) || Click == 13) { XGearCCSound::Play(XGearCCSound::EId::Confirm); LeaveFlowToTitle(TEXT("リザルトの タイトルへ")); }
 		break;
 	}
 	default: break;

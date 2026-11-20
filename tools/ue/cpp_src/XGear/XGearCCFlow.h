@@ -24,4 +24,11 @@ namespace XGearCCFlow
 	const TCHAR* RoleLine(int32 R);                 // 役の一言
 	const TCHAR* RoleSkill(int32 R, int32 Slot);    // 0 = Q / 1 = E / 2 = F
 	const TCHAR* RoleTrait(int32 R);                // 特性
+	// 🔴 段 6 ①（Ric 2026-11-20）: マウスのクリック。HUD が描いた枠を毎回書き、GameMode が左クリックの位置で当てる
+	//   動き = 1〜5 ロール / 11 もう一度 / 12 ロールを変えて / 13 タイトルへ
+	void SetHits(const TArray<FBox2D>& Boxes, const TArray<int32>& Acts);
+	int32 HitAt(const FVector2D& P);
+	bool HitCenter(int32 Act, FVector2D& Out);       // 台本: その動きの枠の中心
+	void SetRigClick(const FVector2D& P);            // 台本: 画面の無いランの次のクリックの位置（押すのは実キーの口）
+	bool TakeRigClick(FVector2D& Out);
 }

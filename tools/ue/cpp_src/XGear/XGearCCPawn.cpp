@@ -533,6 +533,16 @@ void AXGearCCPawn::TickMouseCapture()
 			}
 		}
 	}
+	else if (!bWant && IsLocallyControlled() && (XGearCCFlow::Stage() == XGearCCFlow::EStage::RoleSelect || XGearCCFlow::Stage() == XGearCCFlow::EStage::Result) && !PC->bShowMouseCursor)
+	{
+		// 🔴 段 6 ①: ロール選択とリザルトの間はカーソルを出す（クリックで選ぶ）。試合に戻ると上の枝が捕まえ直す
+		MouseCapState = 0;
+		PC->bShowMouseCursor = true;
+		FInputModeGameAndUI Mode;
+		Mode.SetHideCursorDuringCapture(false);
+		PC->SetInputMode(Mode);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-AIM] カーソルを出した（%s = クリックで選ぶ）"), XGearCCFlow::StageName(XGearCCFlow::Stage()));
+	}
 	else if (MouseCapState == 1)
 	{
 		MouseCapState = 0;
