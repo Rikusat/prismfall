@@ -991,12 +991,15 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		static const FKey RK[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
 		for (int32 i = 0; i < 5; ++i) { if (Pressed(RK[i])) { R = i; } }
 		if (R < 0 && KeptRole() >= 0 && FlowT >= 0.5f) { R = KeptRole(); }   // もう一度 = 同じロール（選択の画面は一瞬だけ）
-		if (R < 0 && GXGearCCFlowRig != 0 && !bFlowRigRoleDone && FlowT >= 2.f) { bFlowRigRoleDone = true; RigPress(EKeys::Four, TEXT("4（ジャマー）")); }
+		if (GXGearCCFlowRig != 0 && FlowT >= 1.f && FlowShotMask == 0) { FlowShotMask |= 1; FlowShot(TEXT("flow_1_role")); }
+		if (R < 0 && GXGearCCFlowRig != 0 && !bFlowRigRoleDone && FlowT >= 2.f) { bFlowRigRoleDone = true; RigPress(GXGearCCFlowRig == 2 ? EKeys::Four : EKeys::Five, GXGearCCFlowRig == 2 ? TEXT("4（オペレーター = 味方の bot が譲る）") : TEXT("5（ジャマー）")); }
 		if (R >= 0) { StartFlowMatch(R); }
 		else if (Pressed(EKeys::Escape)) { LeaveFlowToTitle(TEXT("ロール選択の Esc")); }
 		break;
 	}
 	case EStage::Live:
+		if (GXGearCCFlowRig != 0 && GSf && GSf->Phase == EXGearCCPhase::PreMatch && (FlowShotMask & 2) == 0 && FlowT >= 1.5f) { FlowShotMask |= 2; FlowShot(TEXT("flow_2_count")); }
+		if (GXGearCCFlowRig != 0 && GSf && GSf->Phase == EXGearCCPhase::Playing && (FlowShotMask & 4) == 0 && GSf->Elapsed() >= 3.f) { FlowShotMask |= 4; FlowShot(TEXT("flow_3_match")); }
 		if (GSf && GSf->Phase == EXGearCCPhase::Ended)
 		{
 			FlowT = 0.f;
@@ -1014,6 +1017,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		break;
 	case EStage::Result:
 	{
+		if (GXGearCCFlowRig != 0 && (FlowShotMask & 8) == 0 && FlowT >= 1.5f) { FlowShotMask |= 8; FlowShot(TEXT("flow_4_result")); }
 		if (GXGearCCFlowRig != 0 && !bFlowRigResultDone && FlowT >= 3.f) { bFlowRigResultDone = true; RigPress(EKeys::Three, TEXT("3（タイトルへ）")); }
 		const AXGearCCPawn* Me = PlayerPawn();
 		if (Pressed(EKeys::One))
@@ -1033,6 +1037,13 @@ void AXGearCCGameMode::TickFlow(float Dt)
 	}
 	default: break;
 	}
+}
+
+void AXGearCCGameMode::FlowShot(const TCHAR* Name)
+{
+	const FString File = FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/XGearAuto/%s.png"), Name);
+	FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/true, /*bAddFilenameSuffix=*/false);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 枚 %s（HUD 込み）"), *File);
 }
 
 void AXGearCCGameMode::StartFlowMatch(int32 R)

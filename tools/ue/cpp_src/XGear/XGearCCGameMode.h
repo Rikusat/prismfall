@@ -97,6 +97,8 @@ private:
 	float FlowRigUpAt = -1.f;
 	FKey FlowRigKey;
 	bool bFlowRigRoleDone = false, bFlowRigResultDone = false;
+	int32 FlowShotMask = 0;           // 台本の枚（1 ロール選択・2 秒読み・4 試合・8 リザルト）
+	void FlowShot(const TCHAR* Name);
 	void SetColorRow(bool bOn);
 	void TickRig(float Dt);
 	void RigGrid();
