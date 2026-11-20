@@ -18,9 +18,9 @@
 using namespace XGearCC;
 
 // ════ CFG（-1 = XGearCCTuning の値）════
-static int32 GXGearCCHudLook = 1;
+static int32 GXGearCCHudLook = 2;
 static FAutoConsoleVariableRef CVarXGearCCHudLook(TEXT("xgear.CCHudLook"), GXGearCCHudLook,
-	TEXT("CC: 試合の HUD の見え（1 = 既定 = 段 6 b の見え / 0 = 前の見え = 定位置だけの版）"));
+	TEXT("CC: 試合の HUD の見え（2 = 既定 = UMG と UI 用の材の版〔docs/92〕/ 1 = 画面に直に描く版 / 0 = 最初の見え = 定位置だけ）"));
 static int32 GXGearCCFxLook = 1;
 static FAutoConsoleVariableRef CVarXGearCCFxLook(TEXT("xgear.CCFxLook"), GXGearCCFxLook,
 	TEXT("CC: 帯・見せ弾・火花の見え（1 = 既定 = カメラの近くで細く・先細り / 0 = 前）"));

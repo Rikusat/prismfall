@@ -51,6 +51,8 @@ private:
 	void LookTileAt(float X, float Y, float W, float H, const FLinearColor& Col, bool bPlate);
 	bool LookIsList() const;
 	FXGearCCHudList HudList;
+	TArray<TArray<FVector2f>> LookRoads;                 // 地図の道（間引いた折れ線・0〜1 の地図の座標・盤面ごとに 1 回）
+	const class UXGearCCBoard* LookRoadBoard = nullptr;
 	UPROPERTY() TObjectPtr<class UXGearCCHudWidget> HudW;
 	bool bLookFrameOpen = false, bLookBannerOn = false, bLookPrevReady[3] = { false, false, false };
 	float LookHpGhost = 1.f, LookCdTotal[3] = { 0.f, 0.f, 0.f }, LookCdPrev[3] = { 0.f, 0.f, 0.f }, LookReadyT[3] = { -9.f, -9.f, -9.f }, LookUmgLogT = -99.f;

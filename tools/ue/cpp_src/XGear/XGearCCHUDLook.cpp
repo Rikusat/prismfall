@@ -111,7 +111,7 @@ namespace
 	{
 		return FLinearColor(C.R + (1.f - C.R) * K, C.G + (1.f - C.G) * K, C.B + (1.f - C.B) * K, 1.f);
 	}
-	const FLinearColor Panel(0.02f, 0.03f, 0.06f, 0.56f);
+	const FLinearColor Panel(0.015f, 0.025f, 0.055f, 0.64f);   // 板の暗さ（docs/92 §3: 65% まで）
 	const FLinearColor Amber(1.f, 0.78f, 0.28f, 1.f);
 	const FLinearColor Hot(1.f, 0.42f, 0.34f, 1.f);
 	// 状態の色（docs/92 §2）: 麻痺 = 琥珀 / 減速 = 水色 / 封印 = 紫 / 破甲 = 橙赤
@@ -195,7 +195,7 @@ void AXGearCCHUD::LookFrameEnd()
 	if (GetWorld() && GetWorld()->GetTimeSeconds() - LookUmgLogT >= 10.f)
 	{
 		LookUmgLogT = GetWorld()->GetTimeSeconds();
-		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] UMG: 板 %d・字 %d・線 %d ｜ 材の動的インスタンス %d・UI 用の材 %s ｜ 上に重なる画面 %s"), NP, NT, NL,
+		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] UMG: 板 %d・字 %d・線 %d（+ 地図の道の折れ線）｜ 材の動的インスタンス %d・UI 用の材 %s ｜ 上に重なる画面 %s"), NP, NT, NL,
 		       HudW ? HudW->NumMids() : 0, (HudW && HudW->HasPlateMat()) ? TEXT("在る") : TEXT("まだ / 無い"), bOverlay ? TEXT("在る = 空にした") : TEXT("無い"));
 	}
 }
@@ -592,8 +592,45 @@ int32 AXGearCCHUD::DrawLookMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		for (int32 i = 0; i + 1 < Pts.Num(); ++i) { const FVector2D A = ToMap(Pts[i]), Bq = ToMap(Pts[i + 1]); LLine(Canvas, A.X, A.Y, Bq.X, Bq.Y, Road, 1.f); }
 		if (bClosed && Pts.Num() > 2) { const FVector2D A = ToMap(Pts.Last()), Bq = ToMap(Pts[0]); LLine(Canvas, A.X, A.Y, Bq.X, Bq.Y, Road, 1.f); }
 	};
-	for (const FXGearCCRoute& R : B->Routes) { Poly(R.Pts, false); }
-	for (const FXGearCCRoute& R : B->Loops) { Poly(R.Pts, true); }
+	if (GL)
+	{
+		// 🔴 一覧のとき = 折れ線のまま渡す（1 本の道 = 1 回の描き）。点は間引いて盤面ごとに 1 回だけ作る（0〜1 の地図の座標）
+		if (LookRoadBoard != B)
+		{
+			LookRoadBoard = B;
+			LookRoads.Reset();
+			int32 NIn = 0, NOut = 0;
+			auto AddRoad = [&](const TArray<FVector2D>& Pts, bool bClosed)
+			{
+				TArray<FVector2f> O;
+				for (int32 i = 0; i < Pts.Num(); ++i)
+				{
+					const FVector2f Q(FMath::Clamp(float((Pts[i].X - Bm.X) / Sz.X), 0.f, 1.f), FMath::Clamp(float(1.0 - (Pts[i].Y - Bm.Y) / Sz.Y), 0.f, 1.f));
+					++NIn;
+					if (O.Num() == 0 || i == Pts.Num() - 1 || FVector2f::Distance(O.Last(), Q) >= 0.006f) { O.Add(Q); }
+				}
+				if (bClosed && O.Num() > 2) { O.Add(O[0]); }
+				NOut += O.Num();
+				if (O.Num() >= 2) { LookRoads.Add(MoveTemp(O)); }
+			};
+			for (const FXGearCCRoute& R : B->Routes) { AddRoad(R.Pts, false); }
+			for (const FXGearCCRoute& R : B->Loops) { AddRoad(R.Pts, true); }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 地図の道: 折れ線 %d 本・点 %d → %d（間引いた）"), LookRoads.Num(), NIn, NOut);
+		}
+		for (const TArray<FVector2f>& Rd : LookRoads)
+		{
+			FXGearCCHudPoly Pl;
+			Pl.Col = Road; Pl.Th = 1.f;
+			Pl.Pts.Reserve(Rd.Num());
+			for (const FVector2f& Q : Rd) { Pl.Pts.Add(FVector2f(Mx + Mw * Q.X, My + Mh * Q.Y)); }
+			GL->Polys.Add(MoveTemp(Pl));
+		}
+	}
+	else
+	{
+		for (const FXGearCCRoute& R : B->Routes) { Poly(R.Pts, false); }
+		for (const FXGearCCRoute& R : B->Loops) { Poly(R.Pts, true); }
+	}
 	// コア = 輪（持ち主の色・争奪 = 琥珀）
 	const FLinearColor CoreC = G->bCoreContested ? Amber : (G->CoreOwner >= 0 ? XGearCCCfg::TeamColor(G->CoreOwner, Mine) : FLinearColor(0.85f, 0.85f, 0.88f, 0.9f));
 	Ring(FVector2D::ZeroVector, B->ZoneRM, CoreC, 2.f);

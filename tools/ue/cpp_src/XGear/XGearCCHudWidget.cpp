@@ -85,6 +85,16 @@ int32 UXGearCCHudWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G,
 		}
 		FSlateDrawElement::MakeBox(Out, L, Pg, &Brushes[k], ESlateDrawEffect::None, FLinearColor::White);
 	}
+	// ---- 折れ線（地図の道）----
+	++L;
+	for (const FXGearCCHudPoly& Pl : List.Polys)
+	{
+		if (Pl.Pts.Num() < 2) { continue; }
+		TArray<FVector2f> Pts;
+		Pts.Reserve(Pl.Pts.Num());
+		for (const FVector2f& Q : Pl.Pts) { Pts.Add(FVector2f(Q.X * Inv, Q.Y * Inv)); }
+		FSlateDrawElement::MakeLines(Out, L, G.ToPaintGeometry(), Pts, ESlateDrawEffect::None, Pl.Col, true, FMath::Max(1.f, Pl.Th * Inv));
+	}
 	// ---- 線 ----
 	++L;
 	for (const FXGearCCHudLine& Ln : List.Lines)

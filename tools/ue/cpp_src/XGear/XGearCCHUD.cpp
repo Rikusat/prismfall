@@ -405,8 +405,8 @@ void AXGearCCHUD::DrawHUD()
 						if (LookIsList())
 						{
 							const float Wk2 = LookTextW(Kn, Sk);
-							LookTileAt(Cx - Wk2 * 0.5f - H * 0.016f, H * 0.380f, Wk2 + H * 0.032f, LookTextH(Sk) + H * 0.012f, FLinearColor(0.08f, 0.02f, 0.01f, 0.62f), true);
-							LookTextAt(Cx, H * 0.385f, Kn, FLinearColor(1.f, 0.6f, 0.35f), Sk, 1);
+							LookTileAt(Cx - Wk2 * 0.5f - H * 0.016f, H * 0.320f, Wk2 + H * 0.032f, LookTextH(Sk) + H * 0.012f, FLinearColor(0.08f, 0.02f, 0.01f, 0.62f), true);
+							LookTextAt(Cx, H * 0.325f, Kn, FLinearColor(1.f, 0.6f, 0.35f), Sk, 1);
 						}
 						else {
 						DrawRect(FLinearColor(0.08f, 0.02f, 0.01f, 0.55f), Cx - float(TWk) * Sk * 0.5f - H * 0.014f, H * 0.385f - H * 0.004f, float(TWk) * Sk + H * 0.028f, float(THk) * Sk + H * 0.008f);

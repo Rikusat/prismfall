@@ -23,13 +23,15 @@ struct FXGearCCHudPlate
 };
 struct FXGearCCHudText { FVector2f Pos = FVector2f::ZeroVector; FString S; float Px = 16.f; FLinearColor Col = FLinearColor::White; int32 Align = 0; };
 struct FXGearCCHudLine { FVector2f A = FVector2f::ZeroVector, B = FVector2f::ZeroVector; FLinearColor Col = FLinearColor::White; float Th = 1.f; };
+struct FXGearCCHudPoly { TArray<FVector2f> Pts; FLinearColor Col = FLinearColor::White; float Th = 1.f; };   // 折れ線（1 回の描き）
 struct FXGearCCHudList
 {
+	TArray<FXGearCCHudPoly> Polys;
 	TArray<FXGearCCHudPlate> Plates;
 	TArray<FXGearCCHudText> Texts;
 	TArray<FXGearCCHudLine> Lines;
-	void Reset() { Plates.Reset(); Texts.Reset(); Lines.Reset(); }
-	int32 Num() const { return Plates.Num() + Texts.Num() + Lines.Num(); }
+	void Reset() { Plates.Reset(); Texts.Reset(); Lines.Reset(); Polys.Reset(); }
+	int32 Num() const { return Plates.Num() + Texts.Num() + Lines.Num() + Polys.Num(); }
 };
 
 UCLASS()
