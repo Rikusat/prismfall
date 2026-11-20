@@ -33,6 +33,11 @@
     "path": "assets/reference",
     "class": "archive",
     "recover": "irreplaceable"
+   },
+   {
+    "path": "assets/fonts",
+    "class": "build",
+    "recover": "font"
    }
   ],
   "recover_howto": {
@@ -40,10 +45,11 @@
    "ai_studio": "3D AI Studio で再生成（元画像 = assets/source_images/ は git に在る。発注文 = docs/17）。手順 = docs/13 §16.3",
    "irreplaceable": "🔴 再取得の当てが無い（Kling 生成物 / 実走録画）。Ric ローカル + 外部バックアップが唯一の保全。抽出フレームは git に在る（assets/reference/target/frames_*）",
    "motion": "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3",
+   "font": "Google Fonts の Noto Sans JP（static/NotoSansJP-Regular.ttf・SIL OFL 1.1）を再取得し、同じ包みの OFL.txt と assets/fonts/ へ。手順 = assets/fonts/README.md",
    "unknown": "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、docs/13 §16.2 の表にも載せること（復旧手順が空のまま運用しない）"
   },
-  "count": 390,
-  "total_bytes": 11091328552
+  "count": 391,
+  "total_bytes": 11097059980
  },
  "entries": {
   "assets/ai_models/9552ad05_64f2_4c2c_b4ff_0d374e_Futuristic_geometric_design_with_glowing_accents_Prism_31_0c80afbb.glb": {
@@ -3128,6 +3134,14 @@
    "tail_sha256": "621de6ac61cb27235f58df3178649836f3dd0312baccf3ac182e8c1bc9b08c14",
    "class": "build",
    "recover": "ai_studio"
+  },
+  "assets/fonts/NotoSansJP-Regular.ttf": {
+   "bytes": 5731428,
+   "sha256": "6255ea4692e97ef27330304fb96fd650f9111f868cd585fcf2802d42823930e5",
+   "head_sha256": "6653ec0fdac7ad254d1606775206111bb556ff9649184d336fd2dc3b555d8763",
+   "tail_sha256": "9113f8467291d2593cc8195ef85400625b14f3b41030a7d9d64d11cd9a906899",
+   "class": "build",
+   "recover": "font"
   },
   "assets/quarantine/field_f1_bozu/field.glb": {
    "bytes": 60179212,

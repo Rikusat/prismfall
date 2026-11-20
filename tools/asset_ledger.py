@@ -68,6 +68,7 @@ LEDGER_ROOTS = [
     ("assets/crystals/ai3d", "build",  "ai_studio"),
     ("assets/ai_models",    "archive", "ai_studio"),
     ("assets/reference",    "archive", "irreplaceable"),
+    ("assets/fonts",        "build",   "font"),   # 🔴 docs/78 §5k-1・§5l: HUD の日本語の書体（無ければ止める = 置き場の書体が黙って既定へ戻らない）
 ]
 
 # 🔴 走査は **assets/ 全体**を見る。LEDGER_ROOTS は「分類」にだけ使う。
@@ -102,6 +103,9 @@ RECOVER = {
     ),
     "motion": (
         "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3"
+    ),
+    "font": (
+        "Google Fonts の Noto Sans JP（static/NotoSansJP-Regular.ttf・SIL OFL 1.1）を再取得し、同じ包みの OFL.txt と assets/fonts/ へ。手順 = assets/fonts/README.md"
     ),
     "unknown": (
         "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、"

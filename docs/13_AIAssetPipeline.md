@@ -717,6 +717,7 @@ v119 で実際に踏んだ。→ **`XG_REIMPORT_KEYS=GEAR_08,GEAR_09`** で対�
 | `assets/preview/**.png/.jpg`（314 枚 / 278 MB） | **残す** | ① 直近の版は **0.5〜1.3 MB/版**（v8〜v10 の PNG 大量投下は過去の習慣で、現在の増加率ではない）② docs・HANDOFF が版ごとの証跡パスを直接引用している ③ **履歴を消さない以上、追跡解除しても `.git` は 1 バイトも減らない** → 得るものが無く、失うものが検証の traceability |
 | `assets/source_images/**`（59 枚 / 72 MB） | **残す** | 生成の**種**。glb はここから導出される。画像生成は非決定的なので**再取得不能**。1 枚 2.4 MB |
 | P1 プロシージャル（blades/machines/monsters/…） | 残す | 合計 30 MB・Blender スクリプトで再生成可能だが安い |
+| `assets/fonts/*.ttf`（Noto Sans JP の static Regular 5.7 MB・docs/78 §5k-1） | **外す**（台帳 = build 級） | Google Fonts から再取得できる（SIL OFL 1.1）。`OFL.txt` と README は**残す**（同梱する使用条件の文面の正本）。ready が `Content/XGearFonts/` へ写す |
 
 **③ 強制は `.gitignore` ではなく検査で行う。**
 `.gitignore` はサイズを表現できない。**`tools/asset_ledger.py --check` が上限を機械的に見る**
