@@ -1004,7 +1004,10 @@ void UXGearCCRules::TickTabRows()
 			++NSame;
 			if (InCoreGeom(*It)) { ++NIn; In = *It; }
 		}
-		if (NSame < 2 || NIn != 1) { continue; }   // 分身が居ない・内部がちょうど 1 でない = 機会でない
+		if (NSame < 2) { continue; }   // 分身が居ない
+		++TabMulti;
+		if (NIn == 0) { ++TabIn0; continue; }
+		if (NIn >= 2) { ++TabIn2; continue; }   // 内部がちょうど 1 でない = 機会でない
 		++TabOpp;
 		if (bUp) { ++TabHit; if (In && !In->bIsDecoy) { ++TabHitReal; } }
 	}
@@ -1012,7 +1015,6 @@ void UXGearCCRules::TickTabRows()
 
 void UXGearCCRules::LogDecoyTab(const TCHAR* Why)
 {
-	if (TabOpp == 0 && TabHit == 0) { return; }
-	UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-TAB] %s: 敵に見える得点表で分身を見分けた回数 %d（本物を当てた %d）・機会（名札の同じ機体が 2 以上でコアの内部がちょうど 1）%d 回り ｜ 敵の行の欄 = %s"),
-	       Why, TabHit, TabHitReal, TabOpp, GXGearCCTabAll == 0 ? TEXT("撃破・アシスト・被撃破（xgear.CCTabAll 0）") : TEXT("全部（xgear.CCTabAll 1 = 陰性対照）"));
+	UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-TAB] %s: 敵に見える得点表で分身を見分けた回数 %d（本物を当てた %d）・機会（名札の同じ機体が 2 以上でコアの内部がちょうど 1）%d 回り（名札の同じ機体が 2 以上 %d 回り = 内部 0 が %d・2 以上が %d）｜ 敵の行の欄 = %s"),
+	       Why, TabHit, TabHitReal, TabOpp, TabMulti, TabIn0, TabIn2, GXGearCCTabAll == 0 ? TEXT("撃破・アシスト・被撃破（xgear.CCTabAll 0）") : TEXT("全部（xgear.CCTabAll 1 = 陰性対照）"));
 }
