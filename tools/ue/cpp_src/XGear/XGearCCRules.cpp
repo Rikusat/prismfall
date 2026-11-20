@@ -978,11 +978,12 @@ void UXGearCCRules::Tick(float Dt)
 	AuditDecoyRepSend();   // 🔴 監査 段 6 B-1: 送る直前に毎回り比べる
 	TickTabRows();         // 🔴 docs/78 §5k-3: 試合中の得点表
 	TickSpotted();         // 🔴 段 6 ③: 地図の見えている敵
-	if (GXGearCCHitTest > 0.f && !bHitTestDone && InPlay() && MatchT() >= GXGearCCHitTest)
+	AXGearCCPawn* HmT = nullptr;
+	if (GXGearCCHitTest > 0.f && !bHitTestDone) { for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled() && !P->bDead) { HmT = P; } } } }
+	if (GXGearCCHitTest > 0.f && !bHitTestDone && InPlay() && MatchT() >= GXGearCCHitTest && HmT)   // 人が居てから（形 A = クライアントが入ってから）
 	{
 		bHitTestDone = true;
-		AXGearCCPawn* Hm = nullptr;
-		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->IsPlayerControlled() && !P->bDead) { Hm = P; } } }
+		AXGearCCPawn* Hm = HmT;
 		AXGearCCPawn* En = nullptr;
 		float Bd = 1e18f;
 		if (Hm) { for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P->Team != Hm->Team && !P->bDead) { const float D2 = FVector::DistSquared(P->GetActorLocation(), Hm->GetActorLocation()); if (D2 < Bd) { Bd = D2; En = P; } } } } }

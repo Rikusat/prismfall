@@ -1359,6 +1359,9 @@ void AXGearCCPawn::OnRep_Dead()
 
 // 🔴 段 6 ②: ロールの依頼の口（サーバー）= 番号の範囲と回数だけここで見て、残りの確かめは GameMode（N-2 = 機体は GameMode を読まない）
 static int32 GXGearCCRoleReq = -1;
+static float GXGearCCRoleReqAt = 8.f;
+static FAutoConsoleVariableRef CVarXGearCCRoleReqAt(TEXT("xgear.CCRoleReqAt"), GXGearCCRoleReqAt,
+	TEXT("CC 段 6 ② の台本（クライアント）: xgear.CCRoleReq を頼む手元の時刻（既定 8 秒）"));
 static FAutoConsoleVariableRef CVarXGearCCRoleReq(TEXT("xgear.CCRoleReq"), GXGearCCRoleReq,
 	TEXT("CC 段 6 ② の台本（クライアント）: 0〜4 = 8 秒にそのロールを 1 回だけ頼む（ServerRequestRole）。既定 -1"));
 void AXGearCCPawn::ServerRequestRole_Implementation(uint8 R)
@@ -1989,7 +1992,7 @@ void AXGearCCPawn::TickNet(float Dt)
 void AXGearCCPawn::Tick(float DeltaSeconds)
 {
 	// 🔴 段 6 ② の台本（クライアント）: xgear.CCRoleReq <r> = 設定が届いた後の 8 秒に 1 回だけ頼む
-	if (GXGearCCRoleReq >= 0 && !bRoleReqSent && GetNetMode() == NM_Client && IsLocallyControlled() && ConfigSerial > 0 && GetWorld()->GetTimeSeconds() >= 8.f)
+	if (GXGearCCRoleReq >= 0 && !bRoleReqSent && GetNetMode() == NM_Client && IsLocallyControlled() && ConfigSerial > 0 && GetWorld()->GetTimeSeconds() >= GXGearCCRoleReqAt)
 	{
 		bRoleReqSent = true;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 手元: ロールを頼んだ → %s（今 %s）｜ 手元の PlayerState の名前 = %s"), Roles[FMath::Clamp(GXGearCCRoleReq, 0, RoleCount() - 1)].Name, Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name,
