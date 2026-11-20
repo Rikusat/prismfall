@@ -19,7 +19,7 @@ for _s in (sys.stdout, sys.stderr):
 
 RE_HIT = re.compile(r"\[CC-HIT\] t=[\d.]+ 被弾の向き .*?: 配った向きと撃った機体への方位の差 (\d+)°・配った点まで (\d+) m")
 RE_ROT = re.compile(r"\[CC-HUD\] 被弾の向きの弧: 0.9 秒の間に回った角 (\d+)°（自機が動いた ([\d.]+) m・配った点まで (\d+) m）")
-RE_JOIN = re.compile(r"\[CC-ROLE\] 入ってきた: \S+ = (\S+?)（希望 (\S+?)( は使われていた = 空いているロール)?）｜ 自分のチームのロールの重なり (\d+)")
+RE_JOIN = re.compile(r"\[CC-ROLE\] 入ってきた: .+? = (\S+?)（希望 (\S+?)( は使われていた = 空いているロール)?）｜ 自分のチームのロールの重なり (\d+)")   # 名札は空白を含む（PLAYER 1）
 
 
 def rd(p):
