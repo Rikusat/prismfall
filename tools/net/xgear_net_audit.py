@@ -171,6 +171,8 @@ def selftest(reg):
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T14(AXGearCCGameState* G) { G->PreEndTime = 0.f; }\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T15(AXGearCCGameState* G) { G->ScoreHistA[0] = 1; }\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T16(AXGearCCGameState* G) { G->FinalRows.Reset(); }\n"),
+            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T17(AXGearCCGameState* G) { G->TabRows.Reset(); }\n"),   # 🔴 §5k-3
+            ("n10_team_only_leak", "XGearCCPawn.cpp", "\nvoid _T18() { DOREPLIFETIME(AXGearCCGameState, AllyTabRows); }\n"),   # 味方の全部の欄を全員へ
             ("n2_gm_reads", "XGearCCGameState.cpp", "\nstatic void _T6(UWorld* W) { auto* G = Cast<AXGearCCGameMode>(W->GetAuthGameMode()); (void)G; }\n"),
         ]
         base_rows, _ = audit(SRC, reg)

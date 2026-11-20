@@ -91,6 +91,13 @@ private:
 	int32 DecoyRepChecked = 0, DecoyRepIdDiff = 0;   // 証人
 	// 🔴 監査 段 6 B-1: 送る直前（規則の回りの終わり）に毎回り比べる = 写した直後の 1 回では見えない違い（1 刻みの遅れ）を数える
 	void AuditDecoyRepSend();
+	// 🔴 docs/78 §5k-3: 試合中の得点表（GameState = 全員の撃破・アシスト・被撃破 / TeamState = 味方の全部）+ 分身を見分けようとする者の数え
+	void TickTabRows();
+	void LogDecoyTab(const TCHAR* Why);
+	bool InCoreGeom(const class AXGearCCPawn* P) const;   // 分身も含めた形だけの内部（計器用）
+	TMap<FString, float> TabPrevCap;
+	int32 TabOpp = 0, TabHit = 0, TabHitReal = 0;
+	bool bTabLogged = false;
 	void LogDecoyRepSend(const TCHAR* Why);
 	TMap<FString, int32> DecoyRepSendDiff;
 	int32 DecoyRepSendN = 0;

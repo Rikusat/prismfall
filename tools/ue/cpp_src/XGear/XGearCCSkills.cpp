@@ -588,6 +588,7 @@ void UXGearCCRules::TickDecoys()
 			D->Destroy();
 			DecoyList.RemoveAt(i);
 			LogDecoyRepSend(TEXT("分身が消えた"));
+			LogDecoyTab(TEXT("分身が消えた"));
 		}
 		else
 		{

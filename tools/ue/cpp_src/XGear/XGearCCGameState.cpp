@@ -55,6 +55,7 @@ void AXGearCCGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AXGearCCGameState, Winner);
 	DOREPLIFETIME(AXGearCCGameState, PreEndTime);
 	DOREPLIFETIME(AXGearCCGameState, FinalRows);
+	DOREPLIFETIME(AXGearCCGameState, TabRows);
 	DOREPLIFETIME(AXGearCCGameState, ScoreHistA);
 	DOREPLIFETIME(AXGearCCGameState, ScoreHistB);
 	DOREPLIFETIME(AXGearCCGameState, BridgeFallTime);

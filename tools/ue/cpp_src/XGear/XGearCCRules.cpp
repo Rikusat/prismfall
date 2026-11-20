@@ -49,6 +49,9 @@ static float GXGearCCOvertimeGap = 60.f;
 static FAutoConsoleVariableRef CVarXGearCCOvertimeGap(TEXT("xgear.CCOvertimeGap"), GXGearCCOvertimeGap, TEXT("CC 延長に入る点差の上限（既定 60）"));
 static int32 GXGearCCRuleTest = 0;
 // 🔴 段 5 の前 ①: 誤射の試し（陰性対照・サーバー・既定 0）
+static int32 GXGearCCTabAll = 0;
+static FAutoConsoleVariableRef CVarXGearCCTabAll(TEXT("xgear.CCTabAll"), GXGearCCTabAll,
+	TEXT("CC 段 6（docs/78 §5k-3）の陰性対照: 1 = 試合中の得点表の敵の行に制圧の秒・与ダメ・回復も配る（= 分身を見分けられる版）。既定 0 = 撃破・アシスト・被撃破だけ"));
 static int32 GXGearCCFFTest = 0;
 static FAutoConsoleVariableRef CVarXGearCCFFTest(TEXT("xgear.CCFFTest"), GXGearCCFFTest,
 	TEXT("CC 誤射の試し（陰性対照・17 項の 6）: 1 = 誤射の守りを外す（同じチームと自分にも効く・弾が味方に当たる・爆風が味方と撃った本人に入る）= [CC-FF] の行が誤射を名指しできる事を確かめる。既定 0"));
@@ -190,6 +193,7 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	       Win == 0 ? TEXT("A") : (Win == 1 ? TEXT("B") : TEXT("引き分け")));
 	LogFF(TEXT("試合の終わり"));
 	LogDecoyRepSend(TEXT("試合の終わり"));
+	LogDecoyTab(TEXT("試合の終わり"));
 }
 
 int32 UXGearCCRules::RuleTestMode() const { return GXGearCCRuleTest; }
@@ -914,6 +918,7 @@ void UXGearCCRules::Tick(float Dt)
 	TickCore(Dt);
 	TickSubs(Dt);
 	AuditDecoyRepSend();   // 🔴 監査 段 6 B-1: 送る直前に毎回り比べる
+	TickTabRows();         // 🔴 docs/78 §5k-3: 試合中の得点表
 	TickClock(Dt);
 	LogT += Dt;
 	if (LogT >= 10.f && GS->Phase != EXGearCCPhase::Ended)
@@ -924,4 +929,90 @@ void UXGearCCRules::Tick(float Dt)
 		       GS->CoreOwner == 0 ? TEXT("A") : (GS->CoreOwner == 1 ? TEXT("B") : TEXT("中立")), GS->bCoreContested ? TEXT("（争奪）") : TEXT(""), GS->CoreProgress * 100.f,
 		       int32(GS->SubOwner0), int32(GS->SubOwner1));
 	}
+}
+
+// ════ 🔴 docs/78 §5k-3: 試合中の得点表 ════
+bool UXGearCCRules::InCoreGeom(const AXGearCCPawn* P) const
+{
+	const UXGearCCBoard* B = UXGearCCBoard::Get(GetWorld());
+	if (!B || !P || P->bDead) { return false; }
+	if (P->Move && P->Move->bFlying) { return false; }
+	if (P->MapXY().Size() > B->ZoneRM) { return false; }
+	float ZF = 0.f;
+	if (!P->InteriorFloorZM(ZF)) { ZF = 0.f; }
+	const float Z = float(P->GetActorLocation().Z) / 100.f;
+	return Z >= ZF - 1.f && Z <= ZF + GXGearCCCoreH + 1.5f;
+}
+
+static bool SameTabRows(const TArray<FXGearCCFinalRow>& A, const TArray<FXGearCCFinalRow>& B)
+{
+	if (A.Num() != B.Num()) { return false; }
+	for (int32 i = 0; i < A.Num(); ++i)
+	{
+		const FXGearCCFinalRow& X = A[i];
+		const FXGearCCFinalRow& Y = B[i];
+		if (X.Name != Y.Name || X.Team != Y.Team || X.Role != Y.Role || X.Stats.Kills != Y.Stats.Kills || X.Stats.Assists != Y.Stats.Assists || X.Stats.Deaths != Y.Stats.Deaths
+		    || X.Stats.CaptureSec != Y.Stats.CaptureSec || X.Stats.Damage != Y.Stats.Damage || X.Stats.Healing != Y.Stats.Healing) { return false; }
+	}
+	return true;
+}
+
+void UXGearCCRules::TickTabRows()
+{
+	if (!GS) { return; }
+	TArray<FXGearCCFinalRow> Pub, Ally[2];
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+	{
+		if (It->bIsDecoy || It->MaxHP <= 0.f) { continue; }
+		FXGearCCFinalRow R;
+		R.Name = It->NameTag;
+		R.Team = int8(It->Team);
+		R.Role = uint8(It->RoleIdx);
+		R.Stats = It->CCStats;
+		R.Stats.Damage = FMath::FloorToFloat(R.Stats.Damage);
+		Ally[FMath::Clamp(It->Team, 0, 1)].Add(R);
+		if (GXGearCCTabAll == 0) { R.Stats.CaptureSec = 0.f; R.Stats.Damage = 0.f; R.Stats.Healing = 0.f; }   // 🔴 敵に配る行 = 撃破・アシスト・被撃破だけ
+		Pub.Add(R);
+	}
+	auto ByName = [](const FXGearCCFinalRow& A, const FXGearCCFinalRow& B) { return (A.Team != B.Team) ? (A.Team < B.Team) : (A.Name < B.Name); };
+	Pub.Sort(ByName);
+	Ally[0].Sort(ByName);
+	Ally[1].Sort(ByName);
+	if (!SameTabRows(GS->TabRows, Pub)) { GS->TabRows = Pub; }
+	for (int32 t = 0; t < 2; ++t)
+	{
+		if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { if (!SameTabRows(Ts->AllyTabRows, Ally[t])) { Ts->AllyTabRows = Ally[t]; } }
+	}
+	if (!bTabLogged && Pub.Num() > 0)
+	{
+		bTabLogged = true;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-TAB] 得点表 = 全員の行 %d（人ごと・分身の行なし）・敵に配る欄 = %s ｜ 味方だけの行 A %d / B %d（全部の欄）"),
+		       Pub.Num(), GXGearCCTabAll == 0 ? TEXT("撃破・アシスト・被撃破") : TEXT("全部（xgear.CCTabAll 1 = 陰性対照）"), Ally[0].Num(), Ally[1].Num());
+	}
+	// 計器: 敵の手元に届く行（Pub）だけで分身を見分けようとする者
+	for (const FXGearCCFinalRow& R : Pub)
+	{
+		const FString Key = FString::Printf(TEXT("%d:%s"), int32(R.Team), *R.Name);
+		float& Prev = TabPrevCap.FindOrAdd(Key);
+		const bool bUp = R.Stats.CaptureSec > Prev + 0.5f;
+		Prev = R.Stats.CaptureSec;
+		int32 NSame = 0, NIn = 0;
+		const AXGearCCPawn* In = nullptr;
+		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+		{
+			if (It->bDead || It->Team != R.Team || It->NameTag != R.Name) { continue; }
+			++NSame;
+			if (InCoreGeom(*It)) { ++NIn; In = *It; }
+		}
+		if (NSame < 2 || NIn != 1) { continue; }   // 分身が居ない・内部がちょうど 1 でない = 機会でない
+		++TabOpp;
+		if (bUp) { ++TabHit; if (In && !In->bIsDecoy) { ++TabHitReal; } }
+	}
+}
+
+void UXGearCCRules::LogDecoyTab(const TCHAR* Why)
+{
+	if (TabOpp == 0 && TabHit == 0) { return; }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-TAB] %s: 敵に見える得点表で分身を見分けた回数 %d（本物を当てた %d）・機会（名札の同じ機体が 2 以上でコアの内部がちょうど 1）%d 回り ｜ 敵の行の欄 = %s"),
+	       Why, TabHit, TabHitReal, TabOpp, GXGearCCTabAll == 0 ? TEXT("撃破・アシスト・被撃破（xgear.CCTabAll 0）") : TEXT("全部（xgear.CCTabAll 1 = 陰性対照）"));
 }

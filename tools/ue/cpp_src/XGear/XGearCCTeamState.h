@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Info.h"
+#include "XGearCCNet.h"   // 🔴 §5k-3: 得点表の行（FXGearCCFinalRow）
 #include "XGearCCTeamState.generated.h"
 
 class AXGearCCPawn;
@@ -49,6 +50,7 @@ public:
 	UPROPERTY(Replicated) TArray<FXGearCCMark> Marks;        // 見えている敵（味方の画面で、壁越しでも印と HP の棒が出る）
 	UPROPERTY(Replicated) TArray<FXGearCCLandPlan> Lands;    // 着地の予定（味方の画面にだけ描く）
 	UPROPERTY(Replicated) TArray<TObjectPtr<AXGearCCPawn>> Decoys;   // 味方の影分身（味方の画面では「分身」と分かる。敵には届かない）
+	UPROPERTY(Replicated) TArray<FXGearCCFinalRow> AllyTabRows;   // 🔴 docs/78 §5k-3: 味方の得点表（全部の欄・味方だけ = 敵のクライアントにはアクタごと届かない）
 	UPROPERTY(Replicated) TArray<FXGearCCTeamHP> AllyHP;     // 🔴 味方の HP（味方の画面の棒・docs/78 §5i-3）。敵のクライアントにはアクタごと届かない
 
 	static AXGearCCTeamState* Get(const UWorld* W, int32 InTeam);   // 手元に届いている器（敵の物は届かない = nullptr）

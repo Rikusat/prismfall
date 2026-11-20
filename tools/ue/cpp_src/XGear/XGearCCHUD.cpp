@@ -49,6 +49,7 @@ void AXGearCCHUD::DrawHUD()
 	}
 	ON_SCOPE_EXIT { DrawFlowOverlay(Me); };   // 🔴 段 6: 導線の画面はいちばん上（途中の return でも描く）
 	TickSounds(Me);   // 🔴 段 6: 仮の音（docs/89 §9）
+	ON_SCOPE_EXIT { DrawTabBoard(Me); };   // 🔴 §5k-3: Tab の得点表（導線の画面の下・ほかの HUD の上）
 	UFont* F = XGearCCCfg::HudFont();   // 🔴 段 6: 書体を明示（日本語 = DroidSansFallback か置き場の書体）
 	const float H = Canvas->ClipY, W = Canvas->ClipX;
 	// 🔴 段 3: 試合の最小の表示（上の中央）= 配られた試合の状態（GameState）と自機の HP だけを読む。形は段 6 で作り直す
@@ -700,4 +701,52 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 		SndPrevPhase = uint8(GS->Phase);
 	}
 	if (SndEndLogAt > 0.f && Now >= SndEndLogAt) { SndEndLogAt = -1.f; XGearCCSound::LogCounts(TEXT("試合の終わり")); }
+}
+
+// ════ 🔴 docs/78 §5k-3: Tab の得点表（見た目の判断はしない = 定位置に置くだけ）════
+void AXGearCCHUD::DrawTabBoard(AXGearCCPawn* Me)
+{
+	APlayerController* PCx = GetOwningPlayerController();
+	const AXGearCCGameState* GSt = AXGearCCGameState::Get(GetWorld());
+	if (!Canvas || !Me || !PCx || !GSt || Me->MaxHP <= 0.f || !PCx->IsInputKeyDown(EKeys::Tab)) { return; }
+	if (XGearCCFlow::Stage() == XGearCCFlow::EStage::RoleSelect || XGearCCFlow::Stage() == XGearCCFlow::EStage::Result) { return; }
+	UFont* F = XGearCCCfg::HudFont();
+	const float H = Canvas->ClipY, W = Canvas->ClipX, Sc = FMath::Max(1.f, H / 720.f);
+	const int32 Mine = Me->Team;
+	auto Text = [&](float X, float Y, const FString& S, const FLinearColor& C)
+	{
+		FCanvasTextItem T(FVector2D(X, Y), FText::FromString(S), F, C);
+		T.Scale = FVector2D(Sc, Sc);
+		T.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.9f));
+		Canvas->DrawItem(T);
+	};
+	FCanvasTileItem Bg(FVector2D(W * 0.18f, H * 0.18f), FVector2D(W * 0.64f, H * 0.52f), FLinearColor(0.02f, 0.03f, 0.05f, 0.78f));
+	Bg.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Bg);
+	Text(W * 0.2f, H * 0.2f, TEXT("得点表（Tab）  ・  相手の行は 撃破・アシスト・被撃破 だけ（ほかは試合の後のリザルトで）"), FLinearColor(0.85f, 0.88f, 0.95f));
+	static const float Cx[8] = { 0.f, 0.12f, 0.22f, 0.27f, 0.32f, 0.38f, 0.45f, 0.52f };
+	static const TCHAR* Hd[8] = { TEXT("名前"), TEXT("ロール"), TEXT("撃破"), TEXT("アシ"), TEXT("被撃"), TEXT("制圧 s"), TEXT("与ダメ"), TEXT("回復") };
+	const float X0 = W * 0.2f, Y0 = H * 0.25f, Rh = H * 0.04f;
+	for (int32 c = 0; c < 8; ++c) { Text(X0 + W * Cx[c], Y0, Hd[c], FLinearColor(0.7f, 0.74f, 0.8f)); }
+	// 味方 = 味方だけの器（全部の欄）。届いていなければ全員の行（撃破・アシスト・被撃破）
+	TArray<FXGearCCFinalRow> Al;
+	for (TActorIterator<AXGearCCTeamState> It(GetWorld()); It; ++It) { if (It->Team == Mine) { Al = It->AllyTabRows; } }
+	const bool bAllyFull = Al.Num() > 0;
+	if (!bAllyFull) { for (const FXGearCCFinalRow& R : GSt->TabRows) { if (R.Team == Mine) { Al.Add(R); } } }
+	TArray<FXGearCCFinalRow> En;
+	for (const FXGearCCFinalRow& R : GSt->TabRows) { if (R.Team != Mine) { En.Add(R); } }
+	int32 Row = 1;
+	auto Line = [&](const FXGearCCFinalRow& R, bool bFull)
+	{
+		const float Y = Y0 + Rh * float(Row++);
+		const FXGearCCStats& St = R.Stats;
+		const FString Cells[8] = { (R.Team == Mine && R.Name == Me->NameTag) ? FString::Printf(TEXT("%s（自分）"), *R.Name) : R.Name, Roles[FMath::Clamp(int32(R.Role), 0, RoleCount() - 1)].Name,
+		                           FString::FromInt(St.Kills), FString::FromInt(St.Assists), FString::FromInt(St.Deaths),
+		                           bFull ? FString::FromInt(FMath::FloorToInt(St.CaptureSec)) : FString(TEXT("—")), bFull ? FString::FromInt(FMath::FloorToInt(St.Damage)) : FString(TEXT("—")),
+		                           bFull ? FString::FromInt(FMath::FloorToInt(St.Healing)) : FString(TEXT("—")) };
+		for (int32 c = 0; c < 8; ++c) { Text(X0 + W * Cx[c], Y, Cells[c], c == 0 ? XGearCCCfg::TeamColor(R.Team, Mine) : FLinearColor::White); }
+	};
+	for (const FXGearCCFinalRow& R : Al) { Line(R, bAllyFull); }
+	Row += 1;
+	for (const FXGearCCFinalRow& R : En) { Line(R, false); }
 }

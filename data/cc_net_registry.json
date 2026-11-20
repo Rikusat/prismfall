@@ -416,6 +416,18 @@
    "to": "全員",
    "rate": "試合の終わりに 1 回",
    "note": "🔴 監査 段 6 B-1: リザルトの個人の表（名札・チーム・ロール・成績・分身は入れない）。書くのは規則の EndMatch だけ"
+  },
+  {
+   "name": "AXGearCCGameState::TabRows",
+   "to": "全員",
+   "rate": "変わったとき（撃破・アシスト・被撃破の出来事のときだけ）",
+   "note": "🔴 docs/78 §5k-3: 試合中の得点表（人ごと = 分身の行は無い）。敵に配る欄 = 撃破・アシスト・被撃破だけ（制圧の秒・与ダメ・回復は 0）。陰性対照 xgear.CCTabAll 1。書くのは規則の TickTabRows だけ"
+  },
+  {
+   "name": "AXGearCCTeamState::AllyTabRows",
+   "to": "味方だけ（アクタの IsNetRelevantFor）",
+   "rate": "変わったとき（制圧の秒・回復は整数 = 1 秒に 1 回程度）",
+   "note": "🔴 docs/78 §5k-3: 味方の得点表（全部の欄）。敵のクライアントにはアクタごと届かない（N-10）"
   }
  ],
  "team_only": [
@@ -439,7 +451,8 @@
   "^Ready[QEF]$",
   "^Ult$",
   "^HP$",
-  "AllyHP"
+  "AllyHP",
+  "AllyTab"
  ],
  "server_only_writes": [
   {
@@ -729,6 +742,13 @@
   {
    "name": "リザルトの最終の行（FinalRows）",
    "pattern": "(->|\\.)FinalRows\\.(Add|AddDefaulted|AddUnique|AddZeroed|Emplace|Insert|Push|Pop|RemoveAt|Reset|Empty|SetNum)\\w*\\s*\\(|(->|\\.|^|[^\\w>.])FinalRows\\s*(\\[[^\\]]*\\])?\\s*(=[^=]|\\+=)",
+   "allow_files": [
+    "XGearCCRules\\.cpp"
+   ]
+  },
+  {
+   "name": "得点表（TabRows・AllyTabRows）",
+   "pattern": "(->|\\.)(Ally)?TabRows\\.(Add|AddDefaulted|AddUnique|AddZeroed|Emplace|Insert|Push|Pop|RemoveAt|Reset|Empty|SetNum)\\w*\\s*\\(|(->|\\.|^|[^\\w>.])(Ally)?TabRows\\s*(\\[[^\\]]*\\])?\\s*(=[^=]|\\+=)",
    "allow_files": [
     "XGearCCRules\\.cpp"
    ]
