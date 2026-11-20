@@ -901,9 +901,20 @@
   "StatusBits",
   "BeamAlly",
   "BeamFoe",
-  "LastFireT",
-  "HP",
-  "bIsDecoy"
+  "LastFireT"
  ],
- "_bot_eye_note": "段 5（docs/89 §10.1-2・N-17）: bot の目が敵の機体から読んでよい欄 = 敵のクライアントに届く欄（チーム・撃破・HP の上限・ロール・状態の旗・帯の相手・姿 = 位置 / 向き / 速度）+ 見える出来事（LastFireT = 弾を出した）。HP = 自分が当てた直後 2 秒の枝だけ（当てた本人に届く数）。bIsDecoy = 陰性対照の印（[BOT-EYE-NEG]）の行だけ。道具（xgear_net_audit.py の n17_eye_foe_fields）が、印の間の Foe-> の欄をこの表と突き合わせる"
+ "_bot_eye_note": "段 5（docs/89 §10.1-2・N-17）: bot の目が敵の機体から読んでよい欄 = 敵のクライアントに届く欄（チーム・撃破・HP の上限・ロール・状態の旗・帯の相手・姿 = 位置 / 向き / 速度）+ 見える出来事（LastFireT = 弾を出した）。敵の HP は機体から読まない = 当てた本人へ送った数（枠の Sent）か、スキャンの印の数（味方だけの器）。bot_eye_foe_neg_fields = 陰性対照の行だけ（印 [BOT-EYE-NEG] + 行に C.bCheat か C.bHpLive の条件）。bot_eye_foe_calls = 印の中で敵を引数に渡してよい呼び出し。bot_brain_includes = 頭が読み込んでよいヘッダ。道具（xgear_net_audit.py の n17_*）が突き合わせる",
+ "bot_eye_foe_neg_fields": [
+  "bIsDecoy",
+  "HP"
+ ],
+ "bot_eye_foe_calls": [
+  "IsMarked",
+  "MarkHP",
+  "AddIgnoredActor"
+ ],
+ "bot_brain_includes": [
+  "XGearCCBot.h",
+  "XGearCCTuning.h"
+ ]
 }

@@ -35,4 +35,6 @@ namespace XGearCCSimStat
 	float PaceK();                       // xgear.CCPace（0 = 歩調なし = 回せるだけ速く / N = 実時間の N 倍）
 	void Pace();                         // 規則の側の Tick の終わりに呼ぶ（固定の刻みのときだけ眠る）
 	int32 EntropySeed();                 // サーバーが決める試合の種（引数の種が無いとき）
+	// 🔴 監査 段 5 a B-1: bot を回す重さ（目 + 頭 + 入力）と規則の回りの重さ。xgear.CCBotCost 1 → 10 秒ごとに [CC-BOTCOST]
+	struct FBotScope { uint64 T0 = 0; int32 Kind = 0; FBotScope(int32 InKind); ~FBotScope(); };   // Kind 0 = bot / 1 = 規則
 }

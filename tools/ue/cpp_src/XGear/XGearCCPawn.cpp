@@ -1157,6 +1157,7 @@ void AXGearCCPawn::TickSlopeStats(float Dt)
 
 void AXGearCCPawn::PlaceAt(const FVector2D& InMapXY, float InMapYawDeg)
 {
+	Rew.Reset();   // 🔴 監査 段 5 a L-5: 置き直し = 巻き戻しの控え（前の場所の姿）を消す
 	if (FallPend == 1)
 	{
 		// 🔴 C-4H 段 6: 内部の段差に着地したまま置き直された（リグの段の始め・出撃点へ）= 戻りの判定はしない（ゲートの降下の行は「切れた」に数える）

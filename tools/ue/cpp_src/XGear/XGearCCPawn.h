@@ -32,7 +32,7 @@ struct FXGearCCSkillState
 	float ScanReadyAt = 0.f, DroneReadyAt = 0.f, RayFreeUntil = 0.f;   // オペレーター: 再使用が明ける時刻・終盤の 2 発目が撃てる終わりの時刻
 	bool bStunArmed = false;                  // スタンビーム: 押してから、離す・EN が切れる・使えなくなるまで
 	// 🔴 当てた敵の HP を送った相手ごとの時刻と送り残し（同じ相手へは 0.1 秒に 1 回 = ドローンは毎刻み当たる）。監査 段 4 波 4 B-3: 前は相手 1 つ = 別の敵に当てると送り残しが落ちた
-	struct FFoeHpSlot { TWeakObjectPtr<class AXGearCCPawn> T; float At = -1000.f; bool bPend = false; };
+	struct FFoeHpSlot { TWeakObjectPtr<class AXGearCCPawn> T; float At = -1000.f; bool bPend = false; int32 Sent = -1; };   // Sent = 当てた本人へ送った数（bot の目はこれを読む = 監査 段 5 a B-3）
 	FFoeHpSlot FoeHp[4];
 	// 受ける側
 	float StunImmuneT = 0.f, SilenceT = 0.f;

@@ -139,11 +139,20 @@ def audit(src, reg):
     rows.append({"key": "n1_server_only_writes", "rule": "N-1", "n": len(bad), "limit": 0, "ok": not bad, "what": "サーバーだけが書く値を、許したファイルの外で書いている", "where": bad[:6]})
     # ---- 🔴 段 5（N-6・N-17）: bot の公平 = 頭は機体を知らない・敵を読むのは目の印の間だけ・読む欄は台帳の許可表（bot_eye_foe_fields）
     n, w = count(F, ["XGearCCBotBrain.cpp"], r"XGearCCPawn\.h|AXGearCCPawn|\bUWorld\b|TActorIterator|GetWorld\(|XGearCCRules\.h|XGearCCGameState\.h|XGearCCTeamState\.h|bIsDecoy|DecoyOf")
-    row("n17_brain_knows_pawn", "N-17", n, w, "bot の頭が機体・世界・規則のクラスに触る所（写しだけを読む決まり）")
+    # 頭の読み込みは許可表のヘッダだけ（監査 段 5 a の抜け道 6 = 禁じる名前の表より固い）
+    inc_ok = set(reg.get("bot_brain_includes", []))
+    for i, l in enumerate(F.get("XGearCCBotBrain.cpp", "").split("\n"), 1):
+        mi = re.match(r'\s*#\s*include\s*[<"]([^>"]+)[>"]', l)
+        if mi and mi.group(1) not in inc_ok and not re.search(r"XGearCC(Pawn|Rules|GameState|TeamState)\.h", l):   # 上の名前の表で数えた行は二重に数えない
+            n += 1
+            w.append("XGearCCBotBrain.cpp:%d（#include %s は許可表に無い）" % (i, mi.group(1)))
+    row("n17_brain_knows_pawn", "N-17", n, w, "bot の頭が機体・世界・規則のクラスに触る所・許可表に無いヘッダを読み込む所（写しだけを読む決まり）")
     bots = sorted(f for f in F if f.startswith("XGearCCBot"))
     n, w = count(F, bots, r"GetTimeSeconds\(|GetRealTimeSeconds\(|FPlatformTime::|FDateTime::|FMath::(F?Rand|RandRange|VRand|SRand)")
     row("n17_bot_clock_random", "N-3・N-17", n, w, "bot のファイルで手元の時刻・種の無い乱数を読む所")
     allow = set(reg.get("bot_eye_foe_fields", []))
+    neg_ok = set(reg.get("bot_eye_foe_neg_fields", []))
+    calls_ok = set(reg.get("bot_eye_foe_calls", []))
 
     def raw_lines(f):   # 🔴 印（// [BOT-EYE-…]）はコメントの中 = コメントを落とす前の生の行で見る
         try:
@@ -161,10 +170,16 @@ def audit(src, reg):
         code = l.split("//")[0]
         if inside:
             for m in re.finditer(r"\bFoe->(\w+)", code):
-                if m.group(1) not in allow:
+                if m.group(1) in neg_ok:
+                    # 陰性対照の欄 = 印 [BOT-EYE-NEG] + 同じ行に陰性対照の条件（C.bCheat / C.bHpLive）が要る（監査 段 5 a の抜け道 2）
+                    if "[BOT-EYE-NEG]" not in l or not re.search(r"\bC\.b(Cheat|HpLive)\b", code):
+                        bad.append("XGearCCBotEye.cpp:%d（Foe->%s を、陰性対照の印と条件なしで読む）" % (i, m.group(1)))
+                elif m.group(1) not in allow:
                     bad.append("XGearCCBotEye.cpp:%d（Foe->%s は許可表に無い）" % (i, m.group(1)))
-            if re.search(r"bIsDecoy|DecoyOf", code) and "[BOT-EYE-NEG]" not in l:
-                bad.append("XGearCCBotEye.cpp:%d（分身の真偽を、陰性対照の印なしで読む）" % i)
+            # 敵を引数に渡す呼び出しは許可表の名前だけ（監査 段 5 a の抜け道 1）
+            for m in re.finditer(r"(\w+)\(([^()]*)\)", code):
+                if re.search(r"\bFoe\b(?!->)", m.group(2)) and m.group(1) not in calls_ok and m.group(1) not in ("if", "for", "while", "return"):
+                    bad.append("XGearCCBotEye.cpp:%d（敵を %s( ) に渡している = 許可表に無い呼び出し）" % (i, m.group(1)))
         elif re.search(r"\bFoe(->|\.)", code):
             bad.append("XGearCCBotEye.cpp:%d（印の外で敵を読む）" % i)
     if "XGearCCBotEye.cpp" in F and blocks != 1:
@@ -230,6 +245,10 @@ def selftest(reg):
             ("n17_eye_foe_fields", "XGearCCBotEye.cpp", "\nstatic float _T24(const AXGearCCPawn* Foe) { return Foe->Sk.EN; }\n"),   # 印の外で敵を読む
             ("n17_eye_foe_fields", "XGearCCBotEye.cpp", "\t\tF.HPKnown = Foe->Sk.EN;\n", "\t\tFFoe F;\n"),   # 印の中で、許可表に無い欄（敵の EN）を読む
             ("n17_eye_foe_fields", "XGearCCBotEye.cpp", "\t\tif (Foe->bIsDecoy) { continue; }\n", "\t\tFFoe F;\n"),   # 印の中で、分身の真偽を陰性対照の印なしで読む
+            ("n17_eye_foe_fields", "XGearCCBotEye.cpp", "\t\tif (Foe->bIsDecoy) { continue; }   // [BOT-EYE-NEG]\n", "\t\tFFoe F;\n"),   # 🔴 監査 段 5 a: 印だけ付けて条件が無い
+            ("n17_eye_foe_fields", "XGearCCBotEye.cpp", "\t\tF.HPKnown = Foe->HP;\n", "\t\tFFoe F;\n"),   # 🔴 監査 段 5 a B-3: 敵の HP を機体から読む
+            ("n17_eye_foe_fields", "XGearCCBotEye.cpp", "\t\tF.bMarked = C.Rules->InCoreOf(Foe);\n", "\t\tFFoe F;\n"),   # 🔴 監査 段 5 a の抜け道 1: 敵を許可表に無い関数へ渡す
+            ("n17_brain_knows_pawn", "XGearCCBotBrain.cpp", "\n#include \"XGearCCExt.h\"\n"),   # 🔴 監査 段 5 a の抜け道 6: 禁じる名前の表に無いヘッダ
             ("n17_decoy_read_untagged", "XGearCCBots.cpp", "\nstatic bool _T25(const AXGearCCPawn* P) { return P->bIsDecoy; }\n"),
             ("n6_bot_outside_server", "XGearCCHUD.cpp", "\nstatic void _T26(UObject* O) { NewObject<UXGearCCBots>(O); }\n"),
         ]

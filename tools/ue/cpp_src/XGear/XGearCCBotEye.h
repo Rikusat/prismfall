@@ -23,6 +23,9 @@ namespace XGearCCBotEye
 		const UXGearCCBoard* Board = nullptr;
 		float Now = 0.f;          // サーバーの時刻
 		bool bCheat = false;      // 🔴 陰性対照（xgear.CCBotCheat 1）: 分身の真偽を写しに書く
+		bool bHpLive = false;     // 🔴 陰性対照（xgear.CCBotEyeHpLive 1）: 敵の HP を今の値で読む（監査 段 5 a B-3 の前の作り）
+		int64* HpReads = nullptr; // 計器: 敵の HP を「自分が当てた」で読んだ回
+		int64* HpDiffs = nullptr; // 計器: そのうち、届いた数（最後に送った数）と違った回
 	};
 	void FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, XGearCCBot::FSelf& Out);
 	void FillWorld(const FCtx& C, int32 Team, XGearCCBot::FWorldV& Out);

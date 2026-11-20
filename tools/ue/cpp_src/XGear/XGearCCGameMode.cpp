@@ -661,9 +661,13 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 		if (UXGearCCBots::Wanted() && RigStep < 0)
 		{
 			if (!Bots) { Bots = NewObject<UXGearCCBots>(this); Bots->Begin(Rules); }
+			XGearCCSimStat::FBotScope BotCost(0);
 			Bots->Tick(DeltaSeconds);
 		}
-		Rules->Tick(DeltaSeconds);
+		{
+			XGearCCSimStat::FBotScope RuleCost(1);
+			Rules->Tick(DeltaSeconds);
+		}
 	}
 	XGearCCSimStat::Pace();   // 🔴 段 5: 無人の試合の歩調（固定の刻みのときだけ）
 	// 🔴 完成フェーズ 段 1: 刻みの計器（既定は全部 切）

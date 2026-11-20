@@ -1,12 +1,13 @@
 # 網の監査 — 完成フェーズ 段 5（bot）の 1 回目（`ff7d353..HEAD`・34 コミット）
 
 - 監査役: `.claude/agents/xgear-net-auditor.md` の決まり（読むだけ・UE もビルドもゲートも走らせていない・コードも docs も変えていない。作ったのはこの報告 1 つ）。依頼 = 2026-11-21。
-- 読んだ差分: `git diff ff7d353..HEAD -- tools/ue/cpp_src/XGear tools/net data/cc_net_registry.json`（28 ファイル・+2,873 / −20）。読み始めの HEAD = `964a15d`。bot の 5 ファイル（`XGearCCBot.h`・`BotEye.h/.cpp`・`BotBrain.cpp`・`Bots.cpp`）と `XGearCCCombat.cpp` は全文、`BotNav.cpp` は世界と機体に触る行だけ、ほかは差分 + 呼ばれる先（`ApplyDamage`・`CanHarm`・`SendFoeHP`・`TickSpotted`・`AssignRole`・スキャン）を読んだ。
-- 証拠のランは読むだけで見た: `C:/xgear_tools/s5/t3m_*`（16 本）の `client.log`・`server.log`・起動の引数、`C:/UE/XGear5/Binaries/Win64/UnrealEditor-XGear5.dll` の時刻。
+- 読んだ差分: `git diff ff7d353..HEAD -- tools/ue/cpp_src/XGear tools/net data/cc_net_registry.json`（28 ファイル・+2,873 / −20）。読み始めの HEAD = `964a15d`。bot の 5 ファイル（`XGearCCBot.h`・`BotEye.h/.cpp`・`BotBrain.cpp`・`Bots.cpp`）と `XGearCCCombat.cpp`・`xgear_bot_same.py`・`xgear_t3move_check.py`（頭 80 行 = 全部の判定）は全文、C++ のほかのファイルは差分 + 呼ばれる先（`ApplyDamage`・`CanHarm`・`SendFoeHP`・`TickSpotted`・`AssignRole`・スキャン）を読んだ。🔴 全部は読んでいない物: `XGearCCBotNav.cpp`（世界と機体に触る行を grep で拾っただけ・379 行のうち 6 行）・`xgear_bot_batch.py`（頭 60 行と起動の行）・`xgear_bot_stats.py`（関数の頭と落ちた試合の行だけ）= K2・K4 の読みの道具の中身は見ていない。
+- 打った物（定義の表の外も在る・全部読むだけ）: 道具と `--selftest`・`git diff / log / show / status`・`sed -n`・`grep`・`ls`・`find`・`cat`・`wc`・台帳を読む `py -c`（表示だけ）。書いたのはこの報告だけ（行の番号と監査の見直しの直しに py の置き換えを 3 回）。
+- 証拠のランは読むだけで見た: `C:/xgear_tools/s5/` の下 4 段までの `client.log` を全部並べた（17 個 = `t3_move` + `t3m_*` 16）・その `server.log` の起動の引数と数の行・`batch/k4_end/s001_c0` と `det_a` の起動の引数・`C:/UE/XGear5/Binaries/Win64/UnrealEditor-XGear5.dll` の時刻。
 
 ```
-結論: 直してから（破っている 3 件）・判断できない物がある（6 件）
-重さ: 直してから（いま直す）3 ／ 後で（段 7・段 8）11 ／ 判断できない 6
+結論: 直してから（破っている 4 件 = いま直す 3 + 後で 1）・判断できない物がある（6 件）
+重さ: 直してから（いま直す）3 ／ 後で（段 7・段 8）11（破っている 1 = L-1・決まりの文言の外の docs と丈夫さ 10）／ 判断できない 6
 いちばん大事な 1 件（B-1）: 頭の有る bot を入れた形 A（サーバーに bot 7・クライアントに人 1・往復 100 ms）のランが 1 本も無い。
   クライアントの付いた 17 本は全部 xgear.CCBotDummy 1（頭なし = 輪を回るだけ・撃たない・スキルなし）。
   頭の有る bot の約 140 試合は全部サーバー 1 本（クライアントなし）= N-13 の「1 台で動いた = 証拠にしない」に当たる。
@@ -23,7 +24,7 @@
 
 ### B-1 N-13 頭の有る bot を入れた形 A（往復 100 ms）の証拠が無い
 
-- 所: `C:/xgear_tools/s5/` で `client.log` の在るランは `t3_move` + `t3m_*` 16 本だけ。サーバーの起動の引数は全部 `xgear.CCBots 1, xgear.CCBotDummy 1, xgear.CCMoveTargets 1`（例 `t3m_w4_on2/server.log` の Command Line）。`CCBotDummy 1` = `XGearCCBots.cpp:208〜211`（頭は輪を回るだけ・`bFire`・`bQ`・`bE`・`bF`・`bAlt`・`WantRole` を消す・人の側の bot は止まる）。頭の有るラン（`w1_a`〜`w3_a`・`det_*`・`batch/*`）は `server.log` だけ。
+- 所: `C:/xgear_tools/s5/` で `client.log` の在るランは `t3_move` + `t3m_*` 16 本だけ（`find` で下 4 段まで = 17 個）。束の道具は `--server-only`（`xgear_bot_batch.py:122`）= クライアントを起こさない。サーバーの起動の引数は全部 `xgear.CCBots 1, xgear.CCBotDummy 1, xgear.CCMoveTargets 1`（例 `t3m_w4_on2/server.log` の Command Line）。`CCBotDummy 1` = `XGearCCBots.cpp:208〜211`（頭は輪を回るだけ・`bFire`・`bQ`・`bE`・`bF`・`bAlt`・`WantRole` を消す・人の側の bot は止まる）。頭の有るラン（`w1_a`〜`w3_a`・`batch/*`）は `server.log` だけ（`det_a` は台本 21 = bot なし）。
 - なぜ: N-13 =「遅れ 100 ms を入れた形 A で動かしてから通す（1 台で動いた = 証拠にしない）」。段 5 で形 A を通ったのは巻き戻し（頭なしの的）だけで、目・頭・スキル 15・乗り換え・bot のジャマーの分身・bot どうしの撃ち合いの下りは 1 度も人のクライアントへ流れていない。
 - 足りない物（名指し）:
   1. 形 A・往復 100 ms ±10・`xgear.CCBots 1`（Dummy なし・MoveTargets なし）・人 1 + bot 7 の 1 試合ぶんの `net_run.txt`。
@@ -47,7 +48,7 @@
 | J アーク散弾 | `t3m_w4_on`（60 秒）| 144 | 34 | 32 | 5.9% | × |
 | J アーク散弾 | `t3m_w4_on2`（170 秒）| 138 | 34 | 35 | 0% | ○ |
 
-- なぜ: (a) J は散り方を変える前の数 = 最終のビルドの J の行は未測定。(b) J と D は手元の当たり 26〜39 = 1 発が 2.6〜3.8% = 線 5% は 2 発で越える。同じ引数の 2 本（`w4_on` と `w4_on2` の Command Line は同じ）で ❌ と ✅ に割れ、載ったのは後の 1 本。道具の下限は 20（`xgear_t3move_check.py:56`）。(c) 「入」の行は全部 `xgear.CCRewind 1`（全部の武器）。製品の既定 `-1`（武器の表 = `XGearCCCombat.cpp:68` の枝）で回したランは無い。
+- なぜ: (a) J は散り方を変える前の数 = 最終のビルドの J の行は未測定。(b) J と D は手元の当たり 26〜39 = 1 発が 2.6〜3.8% = 線 5% は 2 発で越える。同じ引数の 2 本（`w4_on` と `w4_on2` の Command Line は同じ・回した秒は 60 と 170・同じビルドかは確かめていない）で ❌ と ✅ に割れた。「報告に載った」の列は、コミット `96529dd` の文（A 0.5%・D 0%・S 0%・J 0%）と数を突き合わせた読み = 道具に渡した引数そのものは見ていない。道具の下限は 20（`xgear_t3move_check.py:56`）。(c) 「入」の行は全部 `xgear.CCRewind 1`（全部の武器）。製品の既定 `-1`（武器の表 = `XGearCCCombat.cpp:68` の枝）で回したランは無い。
 - 直し方: 最終のビルドで J と D を既定の `xgear.CCRewind -1` で取り直す（手元の当たり 100 以上になる長さ）。道具の下限を 100 へ・割れた 2 本は両方を報告に書く。
 
 ### B-3 N-17 目が敵の HP を「届いた数」でなく今の値で 2 秒読む・許可表の `HP` が道具を素通しにしている
@@ -56,7 +57,7 @@
 - なぜ: 当てるのをやめた後の 2 秒、人の棒は止まったままだが、bot は味方のビームの回復・修理点・他機の与ダメを生で読む。使い道 = 的選び（`XGearCCBotBrain.cpp:213`）と逃げ道を切る壁（`:280`・HP 45% 未満）。量は小さいが「人に無い情報」。加えて、許可表に `HP` が在るので、印の中なら条件なしの `Foe->HP` も道具（`n17_eye_foe_fields`）を通る。
 - 直し方: 枠に送った数を控える（`FFoeHpSlot` に `int32 Sent`・`SendNow` で書く）→ 目は `Sl.Sent` を読む → 許可表から `HP` を外す（下の JSON）。
 
-## 破っている — 後で（段 7・段 8 でよい）
+## 後で（段 7・段 8 でよい）— 破っている 1 件（L-1）+ 決まりの文言の外（docs の食い違い・丈夫さ・計器）10 件
 
 | # | 決まり | 所 | 何が | 直し方 |
 |---|---|---|---|---|
@@ -97,6 +98,13 @@
 | N-8 | bot の乗り換え | 人と同じ `AssignRole`（`bForce = false`）= 倒れている間だけ・人が使うロールは退ける（`XGearCCGameMode.cpp:3842〜3858`）。渡す前に味方の使用と 45 秒を確かめる（`XGearCCBots.cpp:218〜231`）|
 | N-10・N-12 | 新しい複製の変数・口 | 0（差分に `UPROPERTY(Replicated`・`DOREPLIFETIME`・口の `UFUNCTION` の追加なし・道具の突き合わせ ✅）|
 | N-15 | PRISMFALL・共通の部品 | 触っていない（変えたのは `XGearCC*` と道具と台帳だけ）|
+| N-1 | 規則の読む口（`TeamStateOf`・`InCoreOf`・`RespawnInOf`・`HomeOf`・`NumHomes`・`HomePawn`・`TestModeOf`・`LastScanOf`）・`EndWhy` | 読むだけ（`XGearCCRules.h:35〜44`・`XGearCCRules.cpp:1228〜1246`）。書くのは `EndWhy`（`EndMatch` の中）と `ScanAt / ScanXY`（スキルのファイル）= どれも規則のクラスの中。🔴 `TeamStateOf` は味方だけの器を丸ごと返す = 相手のチームの番号を渡せば相手の器も読める（今の呼び出しは `Me->Team` だけ `XGearCCBotEye.cpp:207`・道具は見ない = 抜け道 1）|
+| N-6 | 8 機めの補い・編成の入れ替え | `XGearCCGameMode.cpp:311`（`CCBotFill 1` かつ人の機体が無いときだけ自機の出撃点にも置く）・`:320〜322`（`CCBotComp`）= どちらも既定 0 で前と同じ。🔴 描かないサーバーは置く時に人が居ない = `CCBotFill 1` のまま人が入ると 9 機（試しの組み合わせ・既定では起きない）|
+| N-1 | `[CC-COMP]`・`xgear.CCShotEvery` | ログ 1 行と枚だけ（`XGearCCGameMode.cpp:445〜455`・`:641〜649`）= 規則を書かない。`CCShotEvery` 既定 0 |
+| N-7 | 武器の数（誘導ダート 60 → 48・`PelletFlatK`）| 表と式は `XGearCCTuning.h:128`・`:132〜139` の 1 か所 = サーバーの弾と見せ弾が同じ `PelletDir` を読む（食い違わない）。🔴 動く的の T3 はこの変更の前の数 = B-2 |
+| N-5 | 盤面の `PtFlags`（葉の上・落とし口の印）| 配置ファイルの字から 1 回（`XGearCCBoard.cpp:148〜151`）= 時間で動かない・読むのは道の網だけ |
+| N-14 | `xgear.CCNetAutoFire 2`（偏差つきの自動射撃）| 手元の自機の試しの枝（`XGearCCPawn.cpp:1593〜1598`）・既定 0・読むのは届いた速度 `NetPose.Vel` = サーバーの当たりには入らない |
+| 道具 | `xgear_bot_same.py`・`xgear_net_run.py` の追加 | 同じ結果の比べは、行が 8 未満・結果の行が 1 つでない・撃破 0 のとき ❌（証人つき = 空のログ 2 本は通らない `:49`）。`net_run.py` は引数 2 つ（`--server-args`・`--until`）だけ = 遅れの入れ方は前のまま |
 | 既定 | cvar | `CCBots -1`（導線の試合だけ）・`CCBotFill 0`・`CCBotComp 0`・`CCBotCheat 0`・`CCBotDummy 0`・`CCBotFreeze -1`・`CCBotPlayer 0`・`CCMoveTargets 0`・`CCPace 0`・`CCDigest 0`・`CCShotEvery 0` = 既定で規則を変えない。`CCBotSwap 1`（docs/89 §10.1-7）と `CCRewind -1`（docs/86 §5）は設計どおり既定で効く |
 
 ## 判断できない
@@ -122,7 +130,7 @@
 
 ## 台帳に足す行（そのまま貼れる JSON）
 
-新しい複製の変数・口は無い = `rpcs`・`replicated` に足す行は無い。B-3 を直した後の許可表（`HP` を外す）と、抜け道 1・6 を塞ぐための表:
+新しい複製の変数・口は無い = `rpcs`・`replicated` に足す行は無い。下は B-3 を直した後の許可表（`HP` を外す）と、抜け道 1・6 を塞ぐための表。🔴 順番: `HP` を外すのは B-3 のコードを直した後（先に外すと道具が 🔴）。`bot_eye_foe_calls`・`bot_brain_includes` は、読む行を道具に足すまで何もしない鍵（今の道具は読まない）:
 
 ```json
 "bot_eye_foe_fields": ["Team", "bDead", "MaxHP", "GetUniqueID", "GetActorLocation", "GetActorRotation", "GetVelocity", "RoleIdx", "StatusBits", "BeamAlly", "BeamFoe", "LastFireT", "bIsDecoy"],

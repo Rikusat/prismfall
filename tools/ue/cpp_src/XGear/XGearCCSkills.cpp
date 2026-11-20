@@ -715,7 +715,8 @@ void UXGearCCRules::SendFoeHP(AXGearCCPawn* From, AXGearCCPawn* Target, bool bFo
 		Sl.bPend = false;
 		AXGearCCPawn* T = Sl.T.Get();
 		if (!T) { return; }
-		From->ClientFoeHP(T, FMath::Clamp(FMath::CeilToInt(FMath::Max(T->HP, 0.f)), 0, 32767));
+		Sl.Sent = FMath::Clamp(FMath::CeilToInt(FMath::Max(T->HP, 0.f)), 0, 32767);   // 🔴 監査 段 5 a B-3: 送った数を控える（bot の目が読むのはこの数）
+		From->ClientFoeHP(T, Sl.Sent);
 		Sl.At = Now();
 		++FoeHpSent;
 	};
@@ -734,6 +735,7 @@ void UXGearCCRules::SendFoeHP(AXGearCCPawn* From, AXGearCCPawn* Target, bool bFo
 		K.FoeHp[Si].T = Target;
 		K.FoeHp[Si].At = -1000.f;
 		K.FoeHp[Si].bPend = false;
+		K.FoeHp[Si].Sent = -1;
 	}
 	FXGearCCSkillState::FFoeHpSlot& Sl = K.FoeHp[Si];
 	if (!bForce && Now() - Sl.At < Skill::FoeHpGapSec) { Sl.bPend = true; return; }   // 同じ相手へは 0.1 秒に 1 回（送り残しは TickTeamHP が送る）

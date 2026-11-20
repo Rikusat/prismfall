@@ -144,4 +144,27 @@ void XGearCCSimStat::Pace()
 	const double Want = T0 + double(N) * FApp::GetFixedDeltaTime() / double(GXGearCCPace);
 	if (Want > NowS) { FPlatformProcess::Sleep(float(FMath::Min(Want - NowS, 0.25))); }
 }
+static int32 GXGearCCBotCost = 0;
+static FAutoConsoleVariableRef CVarXGearCCBotCost(TEXT("xgear.CCBotCost"), GXGearCCBotCost,
+	TEXT("CC 計器: 1 = bot を回す重さと規則の回りの重さを 10 秒ごとに [CC-BOTCOST] に出す（1 回 = エンジンの 1 フレーム）。既定 0"));
+static uint64 GBotCyc[2] = { 0, 0 }, GBotMax[2] = { 0, 0 };
+static int64 GBotN[2] = { 0, 0 };
+static double GBotT0 = -1.0;
+XGearCCSimStat::FBotScope::FBotScope(int32 InKind) : Kind(InKind) { if (GXGearCCBotCost != 0) { T0 = FPlatformTime::Cycles64(); } }
+XGearCCSimStat::FBotScope::~FBotScope()
+{
+	if (GXGearCCBotCost == 0 || T0 == 0) { return; }
+	const uint64 D = FPlatformTime::Cycles64() - T0;
+	GBotCyc[Kind] += D; GBotMax[Kind] = FMath::Max(GBotMax[Kind], D); ++GBotN[Kind];
+	const double NowS = FPlatformTime::Seconds();
+	if (GBotT0 < 0.0) { GBotT0 = NowS; }
+	if (Kind == 1 && NowS - GBotT0 >= 10.0)
+	{
+		const double Us = FPlatformTime::GetSecondsPerCycle64() * 1e6;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-BOTCOST] 窓 %.1f 秒（実時間）｜ bot（目 + 頭 + 入力）: 1 回 平均 %.0f µs・最大 %.0f µs（%lld 回）｜ 規則の回り: 1 回 平均 %.0f µs・最大 %.0f µs（%lld 回）"),
+		       NowS - GBotT0, GBotN[0] > 0 ? double(GBotCyc[0]) * Us / double(GBotN[0]) : 0.0, double(GBotMax[0]) * Us, GBotN[0],
+		       GBotN[1] > 0 ? double(GBotCyc[1]) * Us / double(GBotN[1]) : 0.0, double(GBotMax[1]) * Us, GBotN[1]);
+		GBotT0 = NowS; GBotCyc[0] = GBotCyc[1] = 0; GBotMax[0] = GBotMax[1] = 0; GBotN[0] = GBotN[1] = 0;
+	}
+}
 int32 XGearCCSimStat::EntropySeed() { return int32(FPlatformTime::Cycles64() % 1000000ull); }

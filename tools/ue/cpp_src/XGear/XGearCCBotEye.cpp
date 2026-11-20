@@ -256,7 +256,12 @@ void XGearCCBotEye::FillFoes(const FCtx& C, const AXGearCCPawn* Me, float AimYaw
 		{
 			for (const FXGearCCSkillState::FFoeHpSlot& Sl : Me->Sk.FoeHp)
 			{
-				if (Sl.T.Get() == Foe && C.Now - Sl.At <= 2.f) { F.HPKnown = Foe->HP; break; }
+				if (Sl.T.Get() != Foe || C.Now - Sl.At > 2.f || Sl.Sent < 0) { continue; }
+				F.HPKnown = float(Sl.Sent);   // 当てた本人へ届いた数（当てるのをやめた後は止まったまま = 人の棒と同じ）
+				if (C.bHpLive) { F.HPKnown = Foe->HP; }   // [BOT-EYE-NEG] 陰性対照のときだけ: 今の値（前の作り）
+				if (C.HpReads) { ++*C.HpReads; }
+				if (C.HpDiffs && FMath::Abs(F.HPKnown - float(Sl.Sent)) > 0.5f) { ++*C.HpDiffs; }
+				break;
 			}
 		}
 		// 味方のスキャンの円の内に居たのに印が付いていない = 分身と分かる（人の画面でも同じ読み）
@@ -279,6 +284,7 @@ int32 XGearCCBotEye::CompareDecoyViews(const FFoe& Decoy, const FFoe& Real, FStr
 	if (Decoy.Role != Real.Role) { ++N; W += TEXT(" Role"); }
 	if (!FMath::IsNearlyEqual(Decoy.HpMax, Real.HpMax, 0.01f)) { ++N; W += TEXT(" MaxHP"); }
 	if (Decoy.bCheatDecoy != Real.bCheatDecoy) { ++N; W += TEXT(" bCheatDecoy"); }
+	if (Decoy.bScanCovered != Real.bScanCovered) { ++N; W += TEXT(" bScanCovered"); }   // 🔴 監査 段 5 a L-10: 円の内かどうかは位置だけで決まる = 並んで居れば同じはず
 	if (OutWhat) { *OutWhat = W; }
 	return N;
 }
