@@ -76,6 +76,8 @@ public:
 	// ---- 🔴 段 3: HP と撃破。書くのはサーバーの規則（UXGearCCRules）だけ・クライアントは読むだけ ----
 	UPROPERTY(Replicated) float HP = 0.f;          // 🔴 段 4（docs/78 §5i-3）: 持ち主だけに届く（COND_OwnerOnly）。味方 = 器の AllyHP / 敵 = 当てたとき ClientFoeHP・スキャン中 = 器の印
 	UPROPERTY(Replicated) float MaxHP = 0.f;     // 0 = 規則が動いていない（確認部屋）
+	UPROPERTY(Replicated) FString NameTag;       // 🔴 段 6: 名札（全員 = CC の欄。エンジンの PlayerState は持ち主だけ）。影分身は本物の写し
+	UPROPERTY(Replicated) FXGearCCStats CCStats; // 🔴 段 6: 成績（全員 = 得点表・リザルト）。影分身は本物の写し（毎回り）
 	UPROPERTY(ReplicatedUsing = OnRep_Dead) bool bDead = false;
 	UFUNCTION() void OnRep_Dead();
 	void SetDead(bool bIn);           // 姿を隠して当たりを切る / 戻す

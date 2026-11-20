@@ -61,6 +61,19 @@ struct FXGearCCField
 };
 
 // 全員に配る姿（他機の補間に要る物だけ）
+// 🔴 段 6（docs/89 §7.3 の Tab・§8 のリザルト）: 機体ごとの成績（全員に配る = 得点表）。書くのはサーバーの規則だけ
+USTRUCT()
+struct FXGearCCStats
+{
+	GENERATED_BODY()
+	UPROPERTY() uint16 Kills = 0;
+	UPROPERTY() uint16 Assists = 0;
+	UPROPERTY() uint16 Deaths = 0;
+	UPROPERTY() float CaptureSec = 0.f;   // コアの制圧に数えられていた秒
+	UPROPERTY() float Damage = 0.f;       // 敵に入れたダメージ
+	UPROPERTY() float Healing = 0.f;      // 味方を治した量
+};
+
 USTRUCT()
 struct FXGearCCNetPose
 {

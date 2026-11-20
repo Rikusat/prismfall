@@ -380,6 +380,30 @@
    "to": "味方だけ（アクタの IsNetRelevantFor）",
    "rate": "変わったとき・上限 10 /s",
    "note": "🔴 味方の HP（docs/78 §5i-3）。毎刻み書き、変わった要素だけが送られる。敵のクライアントにはアクタごと届かない（N-10）"
+  },
+  {
+   "name": "AXGearCCPawn::NameTag",
+   "to": "全員",
+   "rate": "変わったとき（出たとき 1 回）",
+   "note": "🔴 段 6: 名札（docs/89 §7.3）。エンジンの PlayerState は持ち主だけ = CC の欄で配る。影分身は本物の写し"
+  },
+  {
+   "name": "AXGearCCPawn::CCStats",
+   "to": "全員",
+   "rate": "変わったとき（エンジンの上限 120 /s・中身は撃破・回復・制圧の時だけ動く）",
+   "note": "🔴 段 6: 成績（Tab の得点表・リザルトの個人の表）。書くのはサーバーの規則だけ。影分身は本物の写し（毎回り）"
+  },
+  {
+   "name": "AXGearCCGameState::ScoreHistA",
+   "to": "全員",
+   "rate": "10 秒ごとに 1 つ足す",
+   "note": "🔴 段 6: 点の推移（リザルトの線 = docs/89 §8）"
+  },
+  {
+   "name": "AXGearCCGameState::ScoreHistB",
+   "to": "全員",
+   "rate": "10 秒ごとに 1 つ足す",
+   "note": "🔴 段 6: 点の推移（B）"
   }
  ],
  "team_only": [
@@ -664,6 +688,30 @@
     "XGearCCMovement\\.cpp",
     "XGearCCSkills\\.cpp",
     "XGearCCGameMode\\.(cpp|h)"
+   ]
+  },
+  {
+   "name": "成績（CCStats）",
+   "pattern": "(->|\\.)CCStats(\\.\\w+)?\\s*(=[^=]|\\+=|-=)|\\+\\+\\s*\\w+->CCStats\\.",
+   "allow_files": [
+    "XGearCCRules\\.cpp",
+    "XGearCCSkills\\.cpp"
+   ]
+  },
+  {
+   "name": "名札（NameTag）",
+   "pattern": "(->|\\.)NameTag\\s*=[^=]",
+   "allow_files": [
+    "XGearCCGameMode\\.(cpp|h)",
+    "XGearCCSkills\\.cpp"
+   ]
+  },
+  {
+   "name": "点の推移（ScoreHist）",
+   "pattern": "(->|\\.)ScoreHist[AB]\\.(Add|Emplace|Insert|RemoveAt|Reset|Empty|SetNum)\\w*\\s*\\(",
+   "allow_files": [
+    "XGearCCSkills\\.cpp",
+    "XGearCCRules\\.cpp"
    ]
   }
  ],

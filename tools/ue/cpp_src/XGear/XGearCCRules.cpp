@@ -205,7 +205,7 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 	Target->Sk.LastHurtTime = Now();
 	if (From) { From->Sk.UltAcc += Dealt / Skill::UltPerAmount; }   // 与ダメ 40 ごとに奥の手 +1
 	Target->HP -= Dealt;
-	if (From && (From == Target || From->Team == Target->Team)) { FFDamage += Dealt; } else if (From) { FoeDamage += Dealt; }   // 🔴 [CC-FF] の数
+	if (From && (From == Target || From->Team == Target->Team)) { FFDamage += Dealt; } else if (From) { FoeDamage += Dealt; From->CCStats.Damage += Dealt; }   // 🔴 [CC-FF] の数・成績
 	if (From && Dealt > 0.f) { SendFoeHP(From, Target, Target->HP <= 0.f); }   // 🔴 docs/78 §5i-3: 敵の HP は当てた本人だけに届く（棒の 2 秒）
 	if (Target->HP <= 0.f) { Kill(Target, From, Kind); }
 	return Dealt;
@@ -222,6 +222,10 @@ void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* 
 		if (From) { Cred.Add(From); }
 		for (int32 i = 0; i < Target->Sk.HitBy.Num(); ++i) { AXGearCCPawn* Hb = Target->Sk.HitBy[i].Get(); if (Hb && Hb != From && Now() - Target->Sk.HitByT[i] <= Skill::AssistSec) { Cred.Add(Hb); } }
 		for (AXGearCCPawn* C : Cred) { if (C->RoleIdx == 0 && C->Move && !C->bDead) { C->Move->DashCdT *= Skill::TailwindK; ++Tailwinds; } }
+		// 🔴 段 6: 成績（撃破 = とどめ・アシスト = 8 秒以内に当てた味方・被撃破）
+		if (From && From->Team != Target->Team) { ++From->CCStats.Kills; }
+		for (AXGearCCPawn* C : Cred) { if (C != From && C->Team != Target->Team) { ++C->CCStats.Assists; } }
+		++Target->CCStats.Deaths;
 	}
 	const float Wait = (GS->Phase == EXGearCCPhase::Playing) ? GXGearCCRespawnSec : GXGearCCRespawnEndSec;
 	for (FHome& H : Homes) { if (H.P.Get() == Target) { H.RespawnAt = Now() + Wait; } }
@@ -274,7 +278,7 @@ bool UXGearCCRules::InCore(const AXGearCCPawn* P) const
 void UXGearCCRules::TickCore(float Dt)
 {
 	int32 N[2] = { 0, 0 };
-	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (InCore(*It)) { ++N[FMath::Clamp(It->Team, 0, 1)]; } }
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (InCore(*It)) { ++N[FMath::Clamp(It->Team, 0, 1)]; It->CCStats.CaptureSec += Dt; } }   // 🔴 段 6: 制圧の秒（成績）
 	GS->CoreInsideCountA = uint8(N[0]);
 	GS->CoreInsideCountB = uint8(N[1]);
 	const bool bContest = (N[0] > 0 && N[1] > 0);

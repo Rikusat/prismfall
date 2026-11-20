@@ -118,7 +118,7 @@ float UXGearCCRules::Heal(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From
 	const float Done = FMath::Min(Amount, Target->MaxHP - Target->HP);
 	if (Done <= 0.f) { return 0.f; }
 	Target->HP += Done;
-	if (From) { From->Sk.UltAcc += Done / Skill::UltPerAmount; }   // 回復 40 ごとに奥の手 +1
+	if (From) { From->Sk.UltAcc += Done / Skill::UltPerAmount; From->CCStats.Healing += Done; }   // 回復 40 ごとに奥の手 +1・成績
 	return Done;
 }
 
@@ -447,6 +447,8 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->HP = Of->HP;
 	// 🔴 監査 段 4 波 4 B-1: 敵に届く欄は本物の写しにする（[CC-DECOY-REP] が名指しした欄 = 設定の版・置き直しの番号）+ 状態の旗の元（封印・破甲・ミラージュの速さ）
 	D->ConfigSerial = Of->ConfigSerial;
+	D->NameTag = Of->NameTag;   // 🔴 段 6: 名札と成績も本物の写し
+	D->CCStats = Of->CCStats;
 	if (D->Move && Of->Move) { D->Move->PlaceSerial = Of->Move->PlaceSerial; }
 	D->Sk.SilenceT = Of->Sk.SilenceT;
 	D->Sk.ArmorBreakUntil = Of->Sk.ArmorBreakUntil;
@@ -546,7 +548,11 @@ void UXGearCCRules::TickDecoys()
 			D->Destroy();
 			DecoyList.RemoveAt(i);
 		}
-		else if (!D->bDecoyRepChecked && Now() - D->DecoyBornAt >= 0.3f) { D->bDecoyRepChecked = true; CompareDecoyRep(D, Of); }   // 出て 0.3 秒後（姿の欄が埋まった後）に 1 回
+		else
+		{
+			if (Of) { D->CCStats = Of->CCStats; }   // 🔴 段 6: 成績は毎回り写す（本物が撃破を取っても同じ表に見える）
+			if (!D->bDecoyRepChecked && Now() - D->DecoyBornAt >= 0.3f) { D->bDecoyRepChecked = true; CompareDecoyRep(D, Of); }
+		}   // 出て 0.3 秒後（姿の欄が埋まった後）に 1 回
 	}
 	// 味方に見える分身の一覧（味方だけに配る器）
 	for (int32 t = 0; t < 2; ++t)
@@ -918,6 +924,12 @@ void UXGearCCRules::TickSkills(float Dt)
 	TickTeamHP();
 	FFLogT += Dt;
 	if (FFLogT >= 10.f) { FFLogT = 0.f; LogFF(TEXT("10 秒ごと")); }   // 🔴 [CC-FF] 誤射なしの行（無人の試合も同じ行）
+	// 🔴 段 6: 点の推移（10 秒ごと・試合の頭から = リザルトの線）
+	if (InPlay() && GS->Elapsed() >= 10.f * float(GS->ScoreHistA.Num()))
+	{
+		GS->ScoreHistA.Add(uint16(FMath::Clamp(FMath::RoundToInt(GS->ScoreA), 0, 65535)));
+		GS->ScoreHistB.Add(uint16(FMath::Clamp(FMath::RoundToInt(GS->ScoreB), 0, 65535)));
+	}
 	TickDrones(Dt);
 	TickDecoys();
 	TickBridgePush();

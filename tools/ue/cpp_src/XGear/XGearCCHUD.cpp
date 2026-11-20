@@ -130,6 +130,15 @@ void AXGearCCHUD::DrawHUD()
 						if (BarHP < 0.f) { if (const FVector2f* Hs = Me->HitSeen.Find(const_cast<AXGearCCPawn*>(Ot))) { BarHP = Hs->Y; } }
 					}
 					if (BarHP < 0.f) { continue; }   // 🔴 敵の棒は「自分が 2 秒以内に当てた敵」と「スキャン中の敵」だけ（docs/89 §7.3）
+					if (!Ot->NameTag.IsEmpty())
+					{
+						// 🔴 段 6: 名札（棒の上・棒と同じ出る条件 = 味方は常時・敵は当てた / スキャン中だけ）
+						FCanvasTextItem Nt(FVector2D(Sp.X, By - Bh * 1.2f - H * 0.016f), FText::FromString(Ot->NameTag), GEngine->GetSmallFont(), Tc);
+						Nt.bCentreX = true;
+						Nt.Scale = FVector2D(H / 1080.f, H / 1080.f);
+						Nt.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.8f));
+						Canvas->DrawItem(Nt);
+					}
 					DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), Bx - 1.f, By - 1.f, Bw + 2.f, Bh + 2.f);
 					DrawRect(Tc, Bx, By, Bw * FMath::Clamp(BarHP / Ot->MaxHP, 0.f, 1.f), Bh);
 				}

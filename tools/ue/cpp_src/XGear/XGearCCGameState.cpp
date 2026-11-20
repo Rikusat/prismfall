@@ -53,6 +53,8 @@ void AXGearCCGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AXGearCCGameState, SubProgress0);
 	DOREPLIFETIME(AXGearCCGameState, SubProgress1);
 	DOREPLIFETIME(AXGearCCGameState, Winner);
+	DOREPLIFETIME(AXGearCCGameState, ScoreHistA);
+	DOREPLIFETIME(AXGearCCGameState, ScoreHistB);
 	DOREPLIFETIME(AXGearCCGameState, BridgeFallTime);
 	DOREPLIFETIME(AXGearCCGameState, Fields);
 }

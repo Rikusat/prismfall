@@ -1,4 +1,5 @@
 #include "XGearCCGameMode.h"
+#include "XGearPlatform.h"   // 🔴 段 6: 名札（手元の親の名前）
 #include "XGearCCCfg.h"
 #include "XGearCCBoard.h"
 #include "XGearGTProbe.h"
@@ -286,6 +287,11 @@ void AXGearCCGameMode::SpawnDummies()
 		D->Team = S.Team;
 		D->RoleIdx = (TeamN == 4) ? ((S.Team == 1) ? Comp4B[i % UE_ARRAY_COUNT(Comp4B)] : Comp4[i % UE_ARRAY_COUNT(Comp4)]) : Comp5[i % UE_ARRAY_COUNT(Comp5)];
 		D->GearKey = GearKeyForRole(D->RoleIdx);
+		{
+			// 🔴 段 6: bot の名札（ロビーの名簿と同じ形の名前）
+			static const TCHAR* BotNames[] = { TEXT("VESPER"), TEXT("KLIO"), TEXT("NOX"), TEXT("HARROW"), TEXT("SABLE"), TEXT("ORRERY"), TEXT("QUILL"), TEXT("MIRE"), TEXT("ASHEN"), TEXT("TALON") };
+			D->NameTag = BotNames[Dummies.Num() % UE_ARRAY_COUNT(BotNames)];
+		}
 		D->FinishSpawning(T);
 		D->ApplyTeamLook();
 		Dummies.Add(D);
@@ -363,6 +369,7 @@ void AXGearCCGameMode::FirstTick()
 	{
 		const int32 RoleSel = FMath::Clamp(GXGearCCRole < 0 ? 0 : GXGearCCRole, 0, RoleCount() - 1);
 		Me->Configure(PlayerTeam, RoleSel, GearKeyForRole(RoleSel));
+		Me->NameTag = XGearPlatform().GetLocalPlayerName();   // 🔴 段 6: 名札（手元の親 = プラットフォームの名前）
 		Me->bSpawnPlaced = true;
 		for (const FXGearCCSpawn& S : Brd().Spawns)
 		{
@@ -552,6 +559,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			NP->bSpawnPlaced = true;
 			const int32 RoleSel = FMath::Clamp(GXGearCCRole < 0 ? 0 : GXGearCCRole, 0, RoleCount() - 1);
 			NP->Configure(PlayerTeam, RoleSel, GearKeyForRole(RoleSel));
+			NP->NameTag = ((*It)->PlayerState && !(*It)->PlayerState->GetPlayerName().IsEmpty()) ? (*It)->PlayerState->GetPlayerName() : FString(TEXT("PLAYER"));   // 🔴 段 6: 名札（その接続の名前）
 			const int32 AutoL = XGearCCSimStat::NetAutoLoop();
 			if (AutoL > 0 && Brd().Loops.Num() > 0 && Brd().Loops[(AutoL - 1) % Brd().Loops.Num()].Pts.Num() >= 2)
 			{
