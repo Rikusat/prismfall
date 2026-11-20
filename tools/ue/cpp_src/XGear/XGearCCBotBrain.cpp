@@ -467,7 +467,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 
 	// ---- 目的 ----
 	M.DecideT -= Dt;
-	if (M.DecideT <= 0.f)
+	if (M.DecideT <= 0.f && !(Me.bOnLeaf && M.Path.Num() > 0))   // 葉の上では目的を変えない（引き返せない一方通行）
 	{
 		M.DecideT = Bot::DecideSec;
 		const int32 NewObj = Decide(V, M);
@@ -577,7 +577,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		M.RepathT -= Dt;
 		const bool bGoalMoved = !M.bHasGoal || Dist(Goal, M.Goal) > 8.f;
 		const bool bNeedBridge = (M.Objective == OBridge);
-		if (Nav && (bGoalMoved || M.RepathT <= 0.f || bNeedBridge != M.bPathBridge) && Me.Z < 10.f)
+		if (Nav && (bGoalMoved || M.RepathT <= 0.f || bNeedBridge != M.bPathBridge) && !Me.bOnLeaf && Me.Z < 12.f)
 		{
 			TArray<FVector2D> NewPath;
 			float Len = 0.f;
@@ -594,7 +594,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		bool bEnd = false;
 		const float Look = FMath::Clamp(Me.SpeedMps * 0.55f, 6.f, 14.f);
 		FVector2D To = (M.Path.Num() > 0) ? PathTarget(M.Path, M.PathSeg, Me.Pos, Look, bEnd, LeftM) : Goal;
-		if (bEnd) { To = Goal; }
+		if (bEnd && !Me.bOnLeaf) { To = Goal; }
 		DriveTo(Me, To, Out, Err);
 		Out.bBoost = !bEnd && LeftM > 35.f && FMath::Abs(Err) < 12.f && Me.BoostMeter > 0.35f && !Me.bStun;
 	}

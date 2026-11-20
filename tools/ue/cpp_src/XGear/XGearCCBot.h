@@ -28,6 +28,7 @@ namespace XGearCCBot
 		float HP = 0.f, MaxHP = 0.f, EN = 100.f, Ult = 0.f;
 		bool bDead = false, bFrozen = false, bStun = false, bSilence = false, bSlow = false, bFlying = false, bDropping = false;
 		bool bInOwnBase = false, bInCore = false;
+		bool bOnLeaf = false;                   // 倒れた橋の葉の上に居る（足跡の内・葉の面の高さ）
 		float BoostMeter = 1.f;
 		float RespawnIn = -1.f;                 // 倒れている間 = 復帰までの秒
 		float HurtAgo = 1000.f;                 // 最後に被弾してからの秒
@@ -237,7 +238,8 @@ private:
 	// 計器（公平の証人）: 分身が見えていた機会・分身を狙って撃ったフレーム・分身と本物が同時に見えていた回・写しの欄の違い
 	int64 EyeDecoySeen = 0, EyeDecoyShot = 0, EyeBoth = 0, EyeDiff = 0;
 	FString EyeDiffWhat;
-	int32 RoleSwaps = 0, RoleSwapCarried = 0;
+	int32 RoleSwaps = 0, RoleSwapCarried = 0, RoleSwapHeld = 0;
+	float LastSwapT[2] = { -1000.f, -1000.f };
 	TSharedPtr<XGearCCBot::FNav> Nav;
 	void Attach();
 	void LogDigest(const AXGearCCGameState* GS);

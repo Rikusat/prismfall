@@ -199,6 +199,21 @@ void UXGearCCBots::Tick(float Dt)
 		else { Think(B.View, Nav.Get(), B.Par, B.Mem, Dt, B.Cmd); }
 		if (B.Cmd.WantRole >= 0)
 		{
+			// 🔴 口へ渡す前に: いま味方（分身でない）がそのロールを使っていない事・チームの前の乗り換えから 45 秒 空いている事（同じフレームの 2 機が押し出し合わない）
+			bool bUsedNow = false;
+			for (const FBot& Ob : Bots) { const AXGearCCPawn* Op = Ob.P.Get(); if (Op && Op != P && Op->Team == P->Team && Op->RoleIdx == B.Cmd.WantRole) { bUsedNow = true; } }
+			for (int32 hi = 0; hi < Rules->NumHomes(); ++hi) { const AXGearCCPawn* Hp = Rules->HomePawn(hi); if (Hp && Hp != P && Hp->Team == P->Team && Hp->RoleIdx == B.Cmd.WantRole) { bUsedNow = true; } }
+			const int32 Tm = FMath::Clamp(P->Team, 0, 1);
+			if (bUsedNow || C.Now - LastSwapT[Tm] < 45.f)
+			{
+				++RoleSwapHeld;
+				B.Mem.bSwapped = false; B.Mem.DeathsAtSwap = B.View.Me.Deaths - B.Mem.SwapDeaths + 1;   // 次に倒されたときにもう一度
+				B.Cmd.WantRole = -1;
+			}
+		}
+		if (B.Cmd.WantRole >= 0)
+		{
+			LastSwapT[FMath::Clamp(P->Team, 0, 1)] = C.Now;
 			// 🔴 bot のロールの乗り換え = 人と同じ口（AssignRole）を通す → 再使用の持ち越し・奥の手 0（docs/78 §5l-1）が bot でも守られる
 			auto CdSum = [&C](const FXGearCCSkillState& K)
 			{
@@ -293,7 +308,7 @@ void UXGearCCBots::LogResult(const AXGearCCGameState* GS)
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-EYE] 公平の計器: 分身が見えていた機会 %lld・分身を狙って撃った %lld・分身と本物が同時に見えていた %lld・写しの欄の違い %lld%s%s ｜ 比べた欄 = ロール・HP の上限・陰性対照の旗 / 除いた欄 = 位置・向き・速度・番号・見通し・印・撃った時刻・帯・HP（行動で変わる）｜ 陰性対照 xgear.CCBotCheat %d"),
 	       EyeDecoySeen, EyeDecoyShot, EyeBoth, EyeDiff, EyeDiffWhat.IsEmpty() ? TEXT("") : TEXT(" ="), *EyeDiffWhat, GXGearCCBotCheat);
-	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-ROLE] 試合の終わり: bot の乗り換え %d 回・うち再使用が残っていて持ち越した %d 回・修理点で戻した HP %.0f"), RoleSwaps, RoleSwapCarried, Rules->RepairHealed);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-ROLE] 試合の終わり: bot の乗り換え %d 回・うち再使用が残っていて持ち越した %d 回・見送った %d 回（味方が使っている・チームの前の乗り換えから 45 秒 未満）・修理点で戻した HP %.0f"), RoleSwaps, RoleSwapCarried, RoleSwapHeld, Rules->RepairHealed);
 	const int32 La = (GXGearCCBotLevelA >= 0) ? GXGearCCBotLevelA : GXGearCCBotLevel, Lb = (GXGearCCBotLevelB >= 0) ? GXGearCCBotLevelB : GXGearCCBotLevel;
 	UE_LOG(LogTemp, Warning, TEXT("[CC-MATCH] 結果 seed=%d comp=%d levelA=%d levelB=%d winner=%d scoreA=%.1f scoreB=%.1f t=%.2f len=%.0f killsA=%d killsB=%d shots=%lld hits=%lld coreOwner=%d sub0=%d sub1=%d fixed=%d why=%s ｜%s"),
 	       Seed, GXGearCCBotComp, La, Lb, int32(GS->Winner), GS->ScoreA, GS->ScoreB, GS->Elapsed(), GS->MatchLengthSec, K[0], K[1], Rules->ShotsFired, Rules->ShotsHit,

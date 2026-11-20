@@ -62,6 +62,15 @@ void XGearCCBotEye::FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, 
 		Out.BoostMeter = M->BoostMeter;
 		Out.FlyEN = M->FlyEN;
 	}
+	{
+		// 橋の葉の上: 足跡の内で、葉の面（下面 + 厚み）の高さに居る
+		int32 Bi = -1; float Along = 0.f;
+		if (!Out.bFlying && XGearCCExt::InBridgeFall(FVector2D(L.X, L.Y), 0.f, &Bi, nullptr, &Along) && Bi >= 0)
+		{
+			const float LeafZ = XGearCCExt::BridgeLeafZCm(Bi, Along, -1.f);
+			Out.bOnLeaf = (float(L.Z) > LeafZ - 50.f) && (float(L.Z) < LeafZ + 500.f) && XGearCCExt::BridgeUpFrac(Bi) < 0.02f;
+		}
+	}
 	if (C.Rules)
 	{
 		Out.bInCore = C.Rules->InCoreOf(Me);
