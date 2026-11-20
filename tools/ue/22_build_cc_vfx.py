@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v1"
+VER = "v3"
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -24,10 +24,10 @@ eal = unreal.EditorAssetLibrary
 HLSL = {
     # 筋 = 進む向き（V）に長く、幅（U）は細い芯。先が明るく尾が細い
     "Streak": "float2 p = UV - 0.5; float ac = saturate(1.0 - abs(p.x) * 2.0); float al = saturate(1.0 - abs(p.y) * 2.0);"
-              " float core = pow(ac, 4.0); float m = core * sqrt(al); return float2(m, m);",
+              " float core = pow(ac, 2.2); float m = core * sqrt(al); return float2(m, m);",
     # 光条 = 4 本の先細りの光（十字）+ 斜めの短い 4 本。円い光ではない
     "Flare": "float2 p = (UV - 0.5) * 2.0; float x = abs(p.x), y = abs(p.y);"
-             " float s = 0.010 / (x * y + 0.010); float r = saturate(1.0 - max(x, y));"
+             " float s = 0.022 / (x * y + 0.022); float r = saturate(1.0 - max(x, y));"
              " float2 q = float2(p.x + p.y, p.x - p.y) * 0.7071; float d = 0.004 / (abs(q.x) * abs(q.y) + 0.004) * saturate(1.0 - max(abs(q.x), abs(q.y)) * 1.8);"
              " float m = saturate(s * r * r + d * 0.5); return float2(m, m);",
     # 欠片 = 縦長の菱形・硬い縁。左右の面で明るさが違う（結晶の 2 面）+ 縁の光
@@ -37,7 +37,9 @@ HLSL = {
     # 帯 = 幅（V）の真ん中が芯
     "Line": "float a = saturate(1.0 - abs(UV.y - 0.5) * 2.0); float m = a * a * a; return float2(m, m);",
 }
-GLOW = {"Streak": 14.0, "Flare": 9.0, "Shard": 4.0, "Line": 10.0}
+GLOW = {"Streak": 9.0, "Flare": 10.0, "Shard": 2.6, "Line": 8.0}
+# 芯を白へ寄せる強さ = 明るさ ^ 指数（大きいほど白い所が狭い = 縁にチームの色が残る）。1 回目（指数 3・強さ 9〜14）は白く飛んでチームの色が出なかった
+CORE_EXP = {"Streak": 8.0, "Flare": 7.0, "Shard": 10.0, "Line": 7.0}
 ADDITIVE = {"Streak": True, "Flare": True, "Shard": False, "Line": True}
 
 
@@ -108,7 +110,7 @@ def make_mat(shape, team, mpc):
     white.set_editor_property("constant", unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
     core = ex(m, unreal.MaterialExpressionPower, -620, 100)
     k3 = ex(m, unreal.MaterialExpressionConstant, -800, 160)
-    k3.set_editor_property("r", 3.0)
+    k3.set_editor_property("r", CORE_EXP[shape])
     link(mk_i, "", core, "Base", name)
     link(k3, "", core, "Exp", name)
     lerp = ex(m, unreal.MaterialExpressionLinearInterpolate, -420, 300)

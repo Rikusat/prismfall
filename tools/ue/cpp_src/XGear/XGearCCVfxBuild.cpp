@@ -110,7 +110,8 @@ namespace
 		E.Ov = { OI(TEXT("SpawnBurst_Instantaneous.Spawn Count"), N), OF(TEXT("InitializeParticle.Lifetime Min"), L0), OF(TEXT("InitializeParticle.Lifetime Max"), L1),
 		         OF(TEXT("RandomRangeFloat001.Minimum"), V0), OF(TEXT("RandomRangeFloat001.Maximum"), V1), OF(TEXT("AddVelocity.Cone Angle"), Cone),
 		         O2(TEXT("InitializeParticle.Sprite Size Min"), W0, H0), O2(TEXT("InitializeParticle.Sprite Size Max"), W1, H1),
-		         O3(TEXT("GravityForce.Gravity"), 0.f, 0.f, Gz), OF(TEXT("EmitterState.Loop Duration"), L1 + 0.05f) };
+		         O3(TEXT("GravityForce.Gravity"), 0.f, 0.f, Gz), OF(TEXT("EmitterState.Loop Duration"), L1 + 0.05f),
+		         OF(TEXT("SolveForcesAndVelocity.Speed Limit"), 6000.f) };   // 雛形の上限 1000 cm/s では筋が伸びない
 		return E;
 	}
 	// 光条（1 枚の光）= SimpleSpriteBurst + 材「光条」
@@ -135,20 +136,20 @@ namespace
 	{
 		TArray<FSysDef> T;
 		auto Add = [&](const TCHAR* Name, TArray<FEm> Ems) { FSysDef D; D.Name = Name; D.Ems = MoveTemp(Ems); T.Add(MoveTemp(D)); };
-		// ---- 砲口（docs/92 §6.2）: 光条 + 前へ出る筋。武器ごとに 本数・長さ・開きを変える ----
-		Add(TEXT("Muzzle_Pulse"),  { Flash(70.f, 0.06f),  Sparks(4, 0.06f, 0.12f, 600.f, 1200.f, 14.f, 1.5f, 10.f, 2.5f, 22.f, 0.f) });
-		Add(TEXT("Muzzle_Heavy"),  { Flash(170.f, 0.10f), Sparks(10, 0.10f, 0.22f, 500.f, 1300.f, 28.f, 2.f, 16.f, 4.f, 40.f, 0.f), Shards(4, 0.30f, 0.50f, 150.f, 350.f, 5.f, 10.f, 10.f, -600.f) });
-		Add(TEXT("Muzzle_Needle"), { Flash(45.f, 0.05f),  Sparks(2, 0.05f, 0.09f, 1400.f, 2000.f, 4.f, 1.f, 26.f, 1.5f, 44.f, 0.f) });
-		Add(TEXT("Muzzle_Dart"),   { Flash(60.f, 0.08f),  Sparks(3, 0.10f, 0.18f, 300.f, 600.f, 40.f, 1.5f, 8.f, 2.5f, 14.f, 0.f) });
-		Add(TEXT("Muzzle_Arc"),    { Flash(110.f, 0.07f), Sparks(12, 0.06f, 0.14f, 700.f, 1500.f, 38.f, 1.5f, 10.f, 2.5f, 22.f, 0.f) });
+		// ---- 砲口（docs/92 §6.2）: 光条 + 前へ出る筋。武器ごとに 本数・長さ・開きを変える（試合の距離 10〜60 m で読める大きさ）----
+		Add(TEXT("Muzzle_Pulse"),  { Flash(170.f, 0.09f), Sparks(5, 0.07f, 0.14f, 1400.f, 2800.f, 12.f, 9.0f, 30.f, 15.0f, 60.f, 0.f) });
+		Add(TEXT("Muzzle_Heavy"),  { Flash(420.f, 0.14f), Sparks(14, 0.12f, 0.26f, 1200.f, 3000.f, 26.f, 15.0f, 45.f, 27.0f, 110.f, 0.f), Shards(6, 0.35f, 0.60f, 300.f, 700.f, 12.f, 24.f, 20.f, -700.f) });
+		Add(TEXT("Muzzle_Needle"), { Flash(110.f, 0.07f), Sparks(2, 0.06f, 0.10f, 3200.f, 4600.f, 3.f, 6.0f, 80.f, 9.0f, 130.f, 0.f) });
+		Add(TEXT("Muzzle_Dart"),   { Flash(150.f, 0.10f), Sparks(3, 0.12f, 0.20f, 700.f, 1300.f, 42.f, 9.0f, 22.f, 15.0f, 40.f, 0.f) });
+		Add(TEXT("Muzzle_Arc"),    { Flash(280.f, 0.10f), Sparks(14, 0.07f, 0.16f, 1600.f, 3400.f, 36.f, 9.0f, 28.f, 15.0f, 60.f, 0.f) });
 		// ---- 当たり ----
-		Add(TEXT("Hit_Pulse"),  { Flash(80.f, 0.08f),  Sparks(8, 0.15f, 0.32f, 350.f, 900.f, 60.f, 1.5f, 10.f, 3.f, 26.f, -600.f), Shards(2, 0.30f, 0.50f, 120.f, 300.f, 4.f, 8.f, 6.f, -700.f) });
-		Add(TEXT("Hit_Heavy"),  { Flash(260.f, 0.12f), Sparks(26, 0.25f, 0.55f, 500.f, 1500.f, 85.f, 2.f, 16.f, 4.f, 44.f, -500.f), Shards(18, 0.50f, 0.90f, 250.f, 700.f, 7.f, 16.f, 20.f, -700.f) });
-		Add(TEXT("Hit_Needle"), { Flash(50.f, 0.06f),  Sparks(3, 0.10f, 0.18f, 500.f, 1000.f, 20.f, 1.f, 20.f, 1.5f, 36.f, 0.f) });
-		Add(TEXT("Hit_Dart"),   { Flash(70.f, 0.08f),  Sparks(4, 0.12f, 0.24f, 300.f, 700.f, 70.f, 1.5f, 8.f, 2.5f, 16.f, -400.f), Shards(6, 0.30f, 0.50f, 150.f, 400.f, 4.f, 9.f, 8.f, -700.f) });
-		Add(TEXT("Hit_Arc"),    { Flash(60.f, 0.06f),  Sparks(7, 0.12f, 0.25f, 500.f, 1200.f, 75.f, 1.5f, 8.f, 2.5f, 18.f, -700.f) });
+		Add(TEXT("Hit_Pulse"),  { Flash(200.f, 0.10f), Sparks(10, 0.18f, 0.36f, 700.f, 1900.f, 60.f, 9.0f, 28.f, 18.0f, 70.f, -700.f), Shards(3, 0.35f, 0.60f, 250.f, 600.f, 10.f, 20.f, 10.f, -800.f) });
+		Add(TEXT("Hit_Heavy"),  { Flash(640.f, 0.16f), Sparks(30, 0.28f, 0.60f, 1000.f, 3200.f, 85.f, 15.0f, 45.f, 27.0f, 120.f, -600.f), Shards(22, 0.60f, 1.00f, 500.f, 1400.f, 16.f, 38.f, 40.f, -800.f) });
+		Add(TEXT("Hit_Needle"), { Flash(130.f, 0.08f), Sparks(3, 0.12f, 0.20f, 1100.f, 2200.f, 18.f, 6.0f, 55.f, 9.0f, 95.f, 0.f) });
+		Add(TEXT("Hit_Dart"),   { Flash(180.f, 0.10f), Sparks(5, 0.14f, 0.28f, 600.f, 1500.f, 70.f, 9.0f, 22.f, 15.0f, 46.f, -500.f), Shards(8, 0.35f, 0.60f, 300.f, 800.f, 10.f, 22.f, 14.f, -800.f) });
+		Add(TEXT("Hit_Arc"),    { Flash(150.f, 0.08f), Sparks(8, 0.14f, 0.28f, 1000.f, 2600.f, 75.f, 9.0f, 22.f, 15.0f, 50.f, -800.f) });
 		// ---- 撃破 = 砕ける ----
-		Add(TEXT("Kill"),       { Flash(420.f, 0.16f), Sparks(30, 0.30f, 0.70f, 600.f, 1700.f, 170.f, 2.f, 18.f, 4.f, 50.f, -400.f), Shards(34, 0.60f, 1.20f, 300.f, 900.f, 9.f, 22.f, 40.f, -700.f) });
+		Add(TEXT("Kill"),       { Flash(950.f, 0.20f), Sparks(36, 0.35f, 0.80f, 1200.f, 3600.f, 170.f, 15.0f, 50.f, 30.0f, 140.f, -500.f), Shards(40, 0.70f, 1.40f, 600.f, 1900.f, 22.f, 60.f, 80.f, -800.f) });
 		return T;
 	}
 

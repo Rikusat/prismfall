@@ -6,6 +6,8 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
+#include "Kismet/KismetMaterialLibrary.h"
+#include "Materials/MaterialParameterCollection.h"
 #include "Misc/App.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
@@ -13,36 +15,60 @@
 
 namespace
 {
-	// 段 a（試し）: エンジンの雛形をそのまま出す。段 b 以降で /Game/XGear/VFX の物へ替える（xgear.CCVfxSrc 0 = エンジンの雛形 / 1 = X-GEAR の物）
+	// 出どころ: 1 = 既定 = /Game/XGear/VFX の物（tools/ue/22_build_cc_vfx.py が作る・無ければ 🔴 を出して雛形）/ 0 = エンジンの雛形だけ（段 a の試し）
 	int32 GSrc = 1;
-	FAutoConsoleVariableRef CVarSrc(TEXT("xgear.CCVfxSrc"), GSrc, TEXT("CC: Niagara の効果の出どころ（1 = 既定 = /Game/XGear/VFX の物・無ければエンジンの雛形 / 0 = エンジンの雛形だけ = 試し）"));
+	FAutoConsoleVariableRef CVarSrc(TEXT("xgear.CCVfxSrc"), GSrc, TEXT("CC: Niagara の効果の出どころ（1 = 既定 = /Game/XGear/VFX の物 / 0 = エンジンの雛形だけ = 試し）"));
 	int32 GStage = 0;   // 🔴 関数の中の static にしない（起動の引数の時点で登録されていない = 効かなかった）
 	FAutoConsoleVariableRef CVarStage(TEXT("xgear.CCVfxStage"), GStage, TEXT("CC の試し: 1 = 効果の見本の台（並べて撮る）/ 2 = 重さの台本（出し続ける）。既定 0"));
+	float GStageDistM = 9.f;
+	FAutoConsoleVariableRef CVarStageDist(TEXT("xgear.CCVfxStageDistM"), GStageDistM, TEXT("CC の試し: 見本の台のカメラからの距離 m（既定 9）"));
 	int32 GMaxLive = 96;
-	FAutoConsoleVariableRef CVarMaxLive(TEXT("xgear.CCVfxMaxLive"), GMaxLive, TEXT("CC: 同時に生きている効果の部品の上限（越えたら小さい効果から出さない・既定 96）"));
+	FAutoConsoleVariableRef CVarMaxLive(TEXT("xgear.CCVfxMaxLive"), GMaxLive, TEXT("CC: 同時に生きている効果の部品の上限（越えたら床・壁への小さい当たりから出さない・既定 96）"));
 
 	int32 NSpawn[4] = { 0, 0, 0, 0 };      // 砲口・当たり・撃破・ほか
-	int32 NNull = 0, NCapped = 0, NMissing = 0;
-	float LastLog = -99.f;
+	int32 NNull = 0, NCapped = 0, NMissing = 0, NEngineFallback = 0;
+	float LastLog = -99.f, LastMpc = -99.f;
 	TMap<FString, TWeakObjectPtr<UNiagaraSystem>> Cache;
 	TSet<FString> Missing;
 
-	UNiagaraSystem* Load(const TCHAR* GamePath, const TCHAR* EnginePath)
+	UNiagaraSystem* Load(const FString& GamePath, const TCHAR* EnginePath)
 	{
-		const FString Key = FString(GamePath) + TEXT("|") + EnginePath;
+		const FString Key = GamePath + TEXT("|") + EnginePath + (GSrc != 0 ? TEXT("|1") : TEXT("|0"));
 		if (const TWeakObjectPtr<UNiagaraSystem>* F = Cache.Find(Key)) { if (F->IsValid()) { return F->Get(); } }
 		UNiagaraSystem* S = nullptr;
-		if (GSrc != 0 && GamePath && *GamePath) { S = LoadObject<UNiagaraSystem>(nullptr, GamePath, nullptr, LOAD_NoWarn | LOAD_Quiet); }
-		if (!S && EnginePath && *EnginePath) { S = LoadObject<UNiagaraSystem>(nullptr, EnginePath, nullptr, LOAD_NoWarn | LOAD_Quiet); }
-		if (!S)
+		if (GSrc != 0 && !GamePath.IsEmpty()) { S = LoadObject<UNiagaraSystem>(nullptr, *GamePath, nullptr, LOAD_NoWarn | LOAD_Quiet); }
+		if (!S && GSrc != 0 && !Missing.Contains(Key))
 		{
-			if (!Missing.Contains(Key)) { Missing.Add(Key); ++NMissing; UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 効果の資産が無い: %s / %s"), GamePath ? GamePath : TEXT("—"), EnginePath ? EnginePath : TEXT("—")); }
-			return nullptr;
+			// 🔴 資産の欠けは黙って雛形にしない（content の工程 22 が走っていない = 名指しして数える）
+			Missing.Add(Key); ++NMissing;
+			UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 効果の資産が無い: %s（tools/ue/22_build_cc_vfx.py が作る）→ エンジンの雛形で代える"), *GamePath);
 		}
+		if (!S && EnginePath && *EnginePath) { S = LoadObject<UNiagaraSystem>(nullptr, EnginePath, nullptr, LOAD_NoWarn | LOAD_Quiet); if (S && GSrc != 0) { ++NEngineFallback; } }
+		if (!S) { return nullptr; }
 		S->AddToRoot();
 		Cache.Add(Key, S);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] 読んだ: %s"), *S->GetPathName());
 		return S;
+	}
+
+	FString GameP(const TCHAR* Name, int32 Team, int32 LocalTeam)
+	{
+		const TCHAR* Sfx = (Team == LocalTeam) ? TEXT("A") : TEXT("F");   // A = 味方の色 / F = 相手の色（相対色）
+		return FString::Printf(TEXT("/Game/XGear/VFX/NS_CC_%s_%s.NS_CC_%s_%s"), Name, Sfx, Name, Sfx);
+	}
+
+	// チームの色を材の表（MPC）へ: 青の候補を替えても効果の色が付いて来る
+	void PushTeamColors(UWorld* W)
+	{
+		const float T = W->GetTimeSeconds();
+		if (FMath::Abs(T - LastMpc) < 2.f) { return; }
+		LastMpc = T;
+		static TWeakObjectPtr<UMaterialParameterCollection> Mpc;
+		if (!Mpc.IsValid()) { Mpc = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/XGear/VFX/MPC_XGearCCVfx.MPC_XGearCCVfx"), nullptr, LOAD_NoWarn | LOAD_Quiet); }
+		if (!Mpc.IsValid()) { return; }
+		const int32 Lt = XGearCCCfg::LocalTeam(W);
+		UKismetMaterialLibrary::SetVectorParameterValue(W, Mpc.Get(), TEXT("TeamAlly"), XGearCCCfg::TeamColor(Lt, Lt));
+		UKismetMaterialLibrary::SetVectorParameterValue(W, Mpc.Get(), TEXT("TeamFoe"), XGearCCCfg::TeamColor(1 - Lt, Lt));
 	}
 
 	int32 LiveCount(const UWorld* W)
@@ -52,14 +78,20 @@ namespace
 		return N;
 	}
 
-	UNiagaraComponent* Spawn(UWorld* W, UNiagaraSystem* S, const FVector& Pos, const FRotator& Rot, float Scale, int32 Kind, const FLinearColor& Col)
+	UNiagaraComponent* Spawn(UWorld* W, UNiagaraSystem* S, const FVector& Pos, const FRotator& Rot, float Scale, int32 Kind)
 	{
 		if (!S) { return nullptr; }
+		PushTeamColors(W);
 		UNiagaraComponent* C = UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, S, Pos, Rot, FVector(Scale), /*bAutoDestroy=*/true, /*bAutoActivate=*/true, ENCPoolMethod::AutoRelease, /*bPreCullCheck=*/true);
 		if (!C) { ++NNull; return nullptr; }   // 描かない所・間引き = null（docs/92 §10）
-		C->SetVariableLinearColor(TEXT("User.Color"), Col);   // 無い値は無視される（雛形のまま）
 		++NSpawn[FMath::Clamp(Kind, 0, 3)];
 		return C;
+	}
+
+	const TCHAR* WeaponKey(int32 Weapon)
+	{
+		static const TCHAR* K[5] = { TEXT("Pulse"), TEXT("Heavy"), TEXT("Needle"), TEXT("Dart"), TEXT("Arc") };
+		return K[FMath::Clamp(Weapon, 0, 4)];
 	}
 }
 
@@ -73,33 +105,30 @@ bool On(const UWorld* W)
 void Muzzle(UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon, float DistToCamCm)
 {
 	if (!On(W)) { return; }
-	static const TCHAR* GameP[5] = { TEXT("/Game/XGear/VFX/NS_CC_Muzzle_Pulse.NS_CC_Muzzle_Pulse"), TEXT("/Game/XGear/VFX/NS_CC_Muzzle_Heavy.NS_CC_Muzzle_Heavy"), TEXT("/Game/XGear/VFX/NS_CC_Muzzle_Needle.NS_CC_Muzzle_Needle"),
-	                                 TEXT("/Game/XGear/VFX/NS_CC_Muzzle_Dart.NS_CC_Muzzle_Dart"), TEXT("/Game/XGear/VFX/NS_CC_Muzzle_Arc.NS_CC_Muzzle_Arc") };
-	UNiagaraSystem* S = Load(GameP[FMath::Clamp(Weapon, 0, 4)], TEXT("/Niagara/DefaultAssets/Templates/Systems/DirectionalBurstLightweight.DirectionalBurstLightweight"));
-	Spawn(W, S, Pos, Dir.Rotation(), 1.f, 0, XGearCCCfg::TeamColor(Team, LocalTeam));
+	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("Muzzle_%s"), WeaponKey(Weapon)), Team, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/DirectionalBurstLightweight.DirectionalBurstLightweight"));
+	Spawn(W, S, Pos, Dir.Rotation(), 1.f, 0);
 }
 
 void Hit(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32 LocalTeam, int32 Weapon, bool bOnPawn, float SplashRM)
 {
 	if (!On(W)) { return; }
-	static const TCHAR* GameP[5] = { TEXT("/Game/XGear/VFX/NS_CC_Hit_Pulse.NS_CC_Hit_Pulse"), TEXT("/Game/XGear/VFX/NS_CC_Hit_Heavy.NS_CC_Hit_Heavy"), TEXT("/Game/XGear/VFX/NS_CC_Hit_Needle.NS_CC_Hit_Needle"),
-	                                 TEXT("/Game/XGear/VFX/NS_CC_Hit_Dart.NS_CC_Hit_Dart"), TEXT("/Game/XGear/VFX/NS_CC_Hit_Arc.NS_CC_Hit_Arc") };
 	if (!bOnPawn && SplashRM <= 0.f && LiveCount(W) >= GMaxLive) { ++NCapped; return; }   // 上限: 床・壁への小さい当たりから出さない（機体への当たりと爆ぜる弾は出す）
-	UNiagaraSystem* S = Load(GameP[FMath::Clamp(Weapon, 0, 4)], TEXT("/Niagara/DefaultAssets/Templates/Systems/DirectionalBurst.DirectionalBurst"));
+	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("Hit_%s"), WeaponKey(Weapon)), Team, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/DirectionalBurst.DirectionalBurst"));
 	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal;
-	Spawn(W, S, Pos, N.Rotation(), SplashRM > 0.f ? 1.6f : 1.f, 1, XGearCCCfg::TeamColor(Team, LocalTeam));
+	Spawn(W, S, Pos + N * 6.f, N.Rotation(), 1.f, 1);
 }
 
 void Kill(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam)
 {
 	if (!On(W)) { return; }
-	UNiagaraSystem* S = Load(TEXT("/Game/XGear/VFX/NS_CC_Kill.NS_CC_Kill"), TEXT("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion.SimpleExplosion"));
-	Spawn(W, S, Pos, FRotator::ZeroRotator, 1.f, 2, XGearCCCfg::TeamColor(VictimTeam, LocalTeam));
+	UNiagaraSystem* S = Load(GameP(TEXT("Kill"), VictimTeam, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion.SimpleExplosion"));
+	Spawn(W, S, Pos, FRotator(90.f, 0.f, 0.f), 1.f, 2);
 }
 
 // ════ 見本の台（xgear.CCVfxStage 1）: 効果だけを決まった位置に並べて撮る = 撃ち合いの運に依らない枚 + いちばん重い場面の台本 ════
-//   カメラの前 14 m に、上の段 = 砲口 5 種・下の段 = 当たり 5 種・真ん中の上 = 撃破。1.2 秒ごとに全部を同時に出し、0.08 秒後と 0.30 秒後に枚を撮る（vfx_<巡>_a / _b）。
-//   xgear.CCVfxStage 2 = 重さの台本: 同じ並びを 0.15 秒ごとに出し続ける（8 機が撃ち合う量より多い）。
+//   カメラの前（既定 9 m）に、上の段 = 砲口 5 種・下の段 = 当たり 5 種（味方の色と相手の色を交互）・真ん中の上 = 撃破。
+//   1.2 秒ごとに全部を同時に出し、0.05 秒後と 0.20 秒後に枚を撮る（vfx_<巡>_a / _b）。
+//   xgear.CCVfxStage 2 = 重さの台本: 同じ並び + 機体への当たり 5 つを 0.15 秒ごとに出し続ける（8 機が撃ち合う量より多い）。
 void StageTick(UWorld* W, float Dt)
 {
 	static float T = 0.f, Next = 1.5f;
@@ -116,14 +145,16 @@ void StageTick(UWorld* W, float Dt)
 	{
 		Next = T + (GStage == 2 ? 0.15f : 1.2f);
 		++Cycle; ShotMask = 0;
-		const FVector Base = CamP + Fw * 1400.f - FVector(0.f, 0.f, 120.f);
+		const FVector Base = CamP + Fw * (GStageDistM * 100.f) - FVector(0.f, 0.f, 60.f);
+		const float Sp = GStageDistM * 22.f;
 		for (int32 k = 0; k < 5; ++k)
 		{
-			const FVector Col = Base + Rt * (float(k - 2) * 280.f);
-			Muzzle(W, Col + FVector(0.f, 0.f, 260.f), Rt, k % 2, Lt, k, 1400.f);
-			Hit(W, Col + FVector(0.f, 0.f, 30.f), -Fw, k % 2, Lt, k, k == 2, k == 1 ? 3.5f : 0.f);
+			const FVector Col = Base + Rt * (float(k - 2) * Sp);
+			const int32 Tm = (k % 2 == 0) ? Lt : 1 - Lt;
+			Muzzle(W, Col + FVector(0.f, 0.f, Sp * 0.75f), Rt, Tm, Lt, k, GStageDistM * 100.f);
+			Hit(W, Col - FVector(0.f, 0.f, Sp * 0.35f), -Fw, Tm, Lt, k, k == 2, k == 1 ? 3.5f : 0.f);
 		}
-		Kill(W, Base + FVector(0.f, 0.f, 480.f), 1, Lt);
+		Kill(W, Base + FVector(0.f, 0.f, Sp * 1.9f), 1 - Lt, Lt);
 		if (GStage == 2) { for (int32 k = 0; k < 5; ++k) { Hit(W, Base + Fw * 600.f + Rt * (float(k - 2) * 400.f), FVector::UpVector, (k + 1) % 2, Lt, k, true, 0.f); } }
 	}
 	if (GStage == 1 && Cycle >= 2 && Cycle <= 4)
@@ -135,8 +166,8 @@ void StageTick(UWorld* W, float Dt)
 			ShotMask |= Bit;
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Screenshots/XGearAuto/vfx_%d_%s.png"), Cycle, Suf), false, false);
 		};
-		if (Since >= 0.08f) { Shot(1, TEXT("a")); }
-		if (Since >= 0.30f && (ShotMask & 1)) { Shot(2, TEXT("b")); }
+		if (Since >= 0.02f) { Shot(1, TEXT("a")); }
+		if (Since >= 0.20f && (ShotMask & 1)) { Shot(2, TEXT("b")); }
 	}
 }
 
@@ -146,7 +177,7 @@ void LogStat(const UWorld* W, float EveryS)
 	const float T = W->GetTimeSeconds();
 	if (T - LastLog < EveryS) { return; }
 	LastLog = T;
-	UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] 出した: 砲口 %d・当たり %d・撃破 %d・ほか %d ｜ 出せなかった（null）%d・上限で見送った %d・資産が無い %d 種 ｜ いま生きている部品 %d（上限 %d）｜ 出どころ %s"),
-	       NSpawn[0], NSpawn[1], NSpawn[2], NSpawn[3], NNull, NCapped, NMissing, LiveCount(W), GMaxLive, GSrc != 0 ? TEXT("X-GEAR の物（無ければ雛形）") : TEXT("エンジンの雛形"));
+	UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] 出した: 砲口 %d・当たり %d・撃破 %d・ほか %d ｜ 出せなかった（null）%d・上限で見送った %d ｜ 資産が無い %d 種・雛形で代えた %d 種（0 であるべき）｜ いま生きている部品 %d（上限 %d）｜ 出どころ %s"),
+	       NSpawn[0], NSpawn[1], NSpawn[2], NSpawn[3], NNull, NCapped, NMissing, NEngineFallback, LiveCount(W), GMaxLive, GSrc != 0 ? TEXT("X-GEAR の物") : TEXT("エンジンの雛形"));
 }
 }
