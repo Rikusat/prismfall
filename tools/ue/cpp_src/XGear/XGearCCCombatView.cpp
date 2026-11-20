@@ -232,6 +232,17 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		for (int32 k = 0; k < 4; ++k) { Nrm.Add(FVector::UpVector); UV.Add(FVector2D::ZeroVector); Tan.Add(FProcMeshTangent(1.f, 0.f, 0.f)); }
 		Tri.Append({ B0, B0 + 1, B0 + 2, B0, B0 + 2, B0 + 3, B0, B0 + 2, B0 + 1, B0, B0 + 3, B0 + 2 });   // 両面
 	};
+	// 🔴 段 6 b: 先細りの面（両端の幅が違う）。カメラの近くで板に見えないように、幅は画面の上の角で頭打ちにする（xgear.CCFxLook 1）
+	const bool bFx = XGearCCCfg::FxLook() != 0;
+	auto QuadT = [&](const FVector& P0, const FVector& P1, const FVector& S0, const FVector& S1, const FLinearColor& C0, const FLinearColor& C1)
+	{
+		const int32 B0 = V.Num();
+		V.Add(P0 - S0); V.Add(P0 + S0); V.Add(P1 + S1); V.Add(P1 - S1);
+		const FLinearColor A0(C0.R / ViewHdrK, C0.G / ViewHdrK, C0.B / ViewHdrK, FMath::Min(C0.A, 1.f)), A1(C1.R / ViewHdrK, C1.G / ViewHdrK, C1.B / ViewHdrK, FMath::Min(C1.A, 1.f));
+		Col.Add(A0); Col.Add(A0); Col.Add(A1); Col.Add(A1);
+		for (int32 k = 0; k < 4; ++k) { Nrm.Add(FVector::UpVector); UV.Add(FVector2D::ZeroVector); Tan.Add(FProcMeshTangent(1.f, 0.f, 0.f)); }
+		Tri.Append({ B0, B0 + 1, B0 + 2, B0, B0 + 2, B0 + 3, B0, B0 + 2, B0 + 1, B0, B0 + 3, B0 + 2 });
+	};
 	for (const FTracer& T : Tracers)
 	{
 		const FWeapon& Wp = Weapons[T.Weapon];
@@ -241,7 +252,12 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		const float Len = FMath::Min(Wp.SpeedMps * 100.f * Wp.TracerSec, FMath::Max(T.Travel * 100.f, 30.f));
 		const FVector P1 = T.Pos, P0 = T.Pos - T.Dir * Len;
 		const FVector Side = FVector::CrossProduct(T.Dir, (CamP - P1).GetSafeNormal()).GetSafeNormal() * (Wp.TracerWidthM * 50.f);
-		Quad(P0, P1, Side, Tail, Head);
+		if (bFx)
+		{
+			const FVector S1 = Side.GetSafeNormal() * FMath::Min(Wp.TracerWidthM * 50.f, FMath::Max(1.5f, float(FVector::Dist(CamP, P1)) * 0.006f));
+			QuadT(P0, P1, S1 * 0.12f, S1, Tail, Head);   // 尾は細く = 板でなく弾の形
+		}
+		else { Quad(P0, P1, Side, Tail, Head); }
 	}
 	for (const FFlash& F : Flashes)
 	{
@@ -250,8 +266,21 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		const FLinearColor C = FLinearColor(Tc.R * 0.4f + 0.6f, Tc.G * 0.4f + 0.6f, Tc.B * 0.4f + 0.6f, 1.f) * (10.f * K);
 		const FVector Right = FRotationMatrix(CamR).GetUnitAxis(EAxis::Y), Up = FRotationMatrix(CamR).GetUnitAxis(EAxis::Z);
 		const float R = F.R * (0.4f + 0.6f * (1.f - K));
-		Quad(F.Pos - Up * R, F.Pos + Up * R, Right * (R * 0.18f), C, C);   // 十字の火花（球を描かない）
-		Quad(F.Pos - Right * R, F.Pos + Right * R, Up * (R * 0.18f), C, C);
+		if (bFx)
+		{
+			// 4 本の先細りの光条（カメラの近くでは小さく = 四角い塊に見えない）
+			const float Rc = FMath::Min(R, FMath::Max(8.f, float(FVector::Dist(CamP, F.Pos)) * 0.045f));
+			const FLinearColor C0(C.R * 0.2f, C.G * 0.2f, C.B * 0.2f, C.A);
+			QuadT(F.Pos, F.Pos + Up * Rc, Right * (Rc * 0.11f), FVector::ZeroVector, C, C0);
+			QuadT(F.Pos, F.Pos - Up * Rc, Right * (Rc * 0.11f), FVector::ZeroVector, C, C0);
+			QuadT(F.Pos, F.Pos + Right * Rc, Up * (Rc * 0.11f), FVector::ZeroVector, C, C0);
+			QuadT(F.Pos, F.Pos - Right * Rc, Up * (Rc * 0.11f), FVector::ZeroVector, C, C0);
+		}
+		else
+		{
+			Quad(F.Pos - Up * R, F.Pos + Up * R, Right * (R * 0.18f), C, C);   // 十字の火花（球を描かない）
+			Quad(F.Pos - Right * R, F.Pos + Right * R, Up * (R * 0.18f), C, C);
+		}
 	}
 	// 🔴 段 4: 帯。リペア = 緑の弧（出し手と相手の間を上へふくらむ弧でつなぐ = docs/88 S6）/ スタン = 琥珀の直線
 	if (bSkillGeom)
@@ -273,8 +302,17 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					{
 						const float U = float(k) / 12.f;
 						const FVector Cur = FMath::Lerp(FMath::Lerp(P0, P1, U), FMath::Lerp(P1, P2, U), U);
-						const FVector Side = FVector::CrossProduct((Cur - Prev).GetSafeNormal(), (CamP - Cur).GetSafeNormal()).GetSafeNormal() * 14.f;
-						Quad(Prev, Cur, Side, G, G);
+						const float Dn = float(FVector::Dist(CamP, Cur));
+						const FVector Side = FVector::CrossProduct((Cur - Prev).GetSafeNormal(), (CamP - Cur).GetSafeNormal()).GetSafeNormal() * (bFx ? FMath::Min(14.f, FMath::Max(1.5f, Dn * 0.007f)) : 14.f);
+						if (bFx)
+						{
+							// 外 = 淡い緑・芯 = 明るい細い線。カメラの近くは暗く（画面を切る板にしない）
+							const float Kn = FMath::Clamp(Dn / 900.f, 0.30f, 1.f);
+							const FLinearColor Gd(G.R * 0.28f * Kn, G.G * 0.28f * Kn, G.B * 0.28f * Kn, 1.f), Gc(G.R * 0.9f * Kn, G.G * 0.9f * Kn, G.B * 0.9f * Kn, 1.f);
+							Quad(Prev, Cur, Side, Gd, Gd);
+							Quad(Prev, Cur, Side * 0.32f, Gc, Gc);
+						}
+						else { Quad(Prev, Cur, Side, G, G); }
 						Prev = Cur;
 					}
 				}
@@ -283,7 +321,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					const FVector P0 = P->GetActorLocation() + FVector(0.f, 0.f, 60.f), P2 = F->GetActorLocation() + FVector(0.f, 0.f, 60.f);
 					const bool bStunned = (F->StatusBits & 1) != 0;
 					const FLinearColor Am = FLinearColor(1.f, 0.72f, 0.25f, 1.f) * (bStunned ? 16.f : 8.f);
-					const FVector Side = FVector::CrossProduct((P2 - P0).GetSafeNormal(), (CamP - P2).GetSafeNormal()).GetSafeNormal() * (bStunned ? 12.f : 7.f);
+					const FVector Side = FVector::CrossProduct((P2 - P0).GetSafeNormal(), (CamP - P2).GetSafeNormal()).GetSafeNormal()
+					                     * FMath::Min(bStunned ? 12.f : 7.f, bFx ? FMath::Max(1.5f, float(FMath::PointDistToSegment(CamP, P0, P2)) * 0.007f) : 100.f);
 					Quad(P0, P2, Side, Am, Am);
 				}
 			}

@@ -228,7 +228,7 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 					F->Sk.StunImmuneT = Skill::StunImmuneSec;
 					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 麻痺が切れた %s（最長 %.1f 秒）→ %.0f 秒 麻痺しない"), T, *F->GetName(), Skill::StunMaxSec, Skill::StunImmuneSec);
 				}
-				else { F->Sk.bStunTick = true; }
+				else { F->Sk.bStunTick = true; F->Sk.StunUntilMax = Now() + (Skill::StunMaxSec - K.StunActiveT); }
 			}
 		}
 	}
@@ -1002,7 +1002,7 @@ void UXGearCCRules::TickSkills(float Dt)
 			const float Ct = FMath::Fmod(GS->Elapsed(), 12.f);
 			const int32 Ph = (Ct >= 3.f && Ct < 6.f) ? 1 : ((Ct >= 8.f && Ct < 9.5f) ? 2 : 0);
 			if (Ph == 1) { It->Sk.SlowKTick = 0.70f; }
-			if (Ph == 2) { It->Sk.bStunTick = true; }
+			if (Ph == 2) { It->Sk.bStunTick = true; It->Sk.StunUntilMax = Now() + (9.5f - Ct); }
 			if (Ct < 0.5f) { It->Sk.Ult = 100.f; }
 			if (!bSkillTestPlaced && GS->Elapsed() >= 6.f && It->MaxHP > 0.f)   // 入ってきた機体のチームと HP が決まった後（1 本目は決まる前に置いて、敵を横に置いた）
 			{
@@ -1560,6 +1560,18 @@ void UXGearCCRules::TickSkills(float Dt)
 		P->BeamFoe = K.BeamFoe.Get();
 		P->NetSkill.EN = uint8(FMath::RoundToInt(FMath::Clamp(K.EN, 0.f, 100.f)));
 		P->NetSkill.Ult = uint8(FMath::FloorToInt(FMath::Clamp(K.Ult, 0.f, 100.f)));
+		{
+			// 🔴 段 6 b: 状態の終わりの時刻・復帰の時刻（持ち主だけの計器 = 敵に配らない）。変わり目だけ書く
+			const float SealEnd = (K.SilenceT > 0.f && !P->bDead) ? Now() + K.SilenceT : 0.f;
+			if (FMath::Abs(SealEnd - P->NetSkill.SealUntil) > 0.08f) { P->NetSkill.SealUntil = SealEnd; }
+			const float BreakEnd = (Now() < K.ArmorBreakUntil && !P->bDead) ? K.ArmorBreakUntil : 0.f;
+			if (P->NetSkill.BreakUntil != BreakEnd) { P->NetSkill.BreakUntil = BreakEnd; }
+			const float StunEnd = P->Move->bStun ? K.StunUntilMax : 0.f;
+			if (FMath::Abs(StunEnd - P->NetSkill.StunUntil) > 0.08f) { P->NetSkill.StunUntil = StunEnd; }
+			const float RIn = P->bDead ? RespawnInOf(P) : -1.f;
+			const float RespEnd = RIn > 0.f ? Now() + RIn : -1.f;
+			if (FMath::Abs(RespEnd - P->NetSkill.RespawnAt) > 0.08f) { P->NetSkill.RespawnAt = RespEnd; }
+		}
 		P->NetSkill.Charges = uint8(FMath::Clamp(K.WallCharges, 0, 255));
 		// 🔴 段 4 波 3: 着地の予定は味方だけに配る器へ（N-16）
 		if (P->Move->bAutoLand) { if (AXGearCCTeamState* Tl = TeamSt[FMath::Clamp(P->Team, 0, 1)].Get()) { Tl->ServerLand(P, FVector(P->Move->LandXCm, P->Move->LandYCm, P->Move->FlyBaseZCm), Now() + 0.5f); } }

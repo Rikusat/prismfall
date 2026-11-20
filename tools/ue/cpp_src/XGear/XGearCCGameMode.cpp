@@ -80,6 +80,12 @@ static FAutoConsoleVariableRef CVarXGearCCJoinNoFree(TEXT("xgear.CCJoinNoFree"),
 static float GXGearCCShotEvery = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCShotEvery(TEXT("xgear.CCShotEvery"), GXGearCCShotEvery,
 	TEXT("CC の試し（批評役に渡す枚）: N > 0 = 試合の時間で N 秒ごとに HUD 込みの枚（m_<秒>.png）。既定 0"));
+static int32 GXGearCCShotPair = 0;
+static FAutoConsoleVariableRef CVarXGearCCShotPair(TEXT("xgear.CCShotPair"), GXGearCCShotPair,
+	TEXT("CC の試し（批評役に渡す枚）: 1 = 同じ瞬間を 3 つの見えで撮る（a_ = 前の見え / b_ = 今の見え / c_ = HUD なし）。既定 0"));
+static int32 GXGearCCShotEvent = 0;
+static FAutoConsoleVariableRef CVarXGearCCShotEvent(TEXT("xgear.CCShotEvent"), GXGearCCShotEvent,
+	TEXT("CC の試し（批評役に渡す枚）: 1 = 出来事の枚も撮る（撃たれた・倒された・倒した・状態が掛かった。種類ごとに 2〜3 枚まで）。既定 0"));
 static float GXGearCCHudShot = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCHudShot(TEXT("xgear.CCHudShot"), GXGearCCHudShot,
 	TEXT("CC 段 6 ③ の確かめ: 試合の頭から <秒> に HUD 込みの枚を 1 枚（Saved/Screenshots/XGearAuto/hud_<秒>.png）。既定 0 = 撮らない"));
@@ -638,13 +644,57 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	if (GXGearCCShotEvery > 0.f)
+	if (GXGearCCShotEvery > 0.f || ShotStep > 0)
 	{
 		const AXGearCCGameState* Gs2 = AXGearCCGameState::Get(GetWorld());
-		if (Gs2 && Gs2->MatchStartTime >= 0.f)
+		auto SetCv = [](const TCHAR* N, int32 Vv) { if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(N)) { Cv->Set(Vv, ECVF_SetByConsole); } };
+		if (ShotStep > 0)
 		{
-			const int32 Kk = FMath::FloorToInt(Gs2->Elapsed() / GXGearCCShotEvery);
-			if (Kk > ShotEveryN) { ShotEveryN = Kk; FlowShot(*FString::Printf(TEXT("m_%03d"), FMath::RoundToInt(float(Kk) * GXGearCCShotEvery))); }
+			// 🔴 段 6 b: 同じ瞬間を 3 つの見えで撮る（切り替え → 次のフレームで撮る）= 場面の違いを消す
+			switch (ShotStep)
+			{
+			case 1: SetCv(TEXT("xgear.CCHudLook"), 0); SetCv(TEXT("xgear.CCFxLook"), 0); break;
+			case 2: FlowShot(*(FString(TEXT("a_")) + ShotName)); break;
+			case 3: SetCv(TEXT("xgear.CCHudLook"), 1); SetCv(TEXT("xgear.CCFxLook"), 1); break;
+			case 4: FlowShot(*(FString(TEXT("b_")) + ShotName)); break;
+			case 5: SetCv(TEXT("xgear.CCHud"), 0); break;
+			case 6: FlowShot(*(FString(TEXT("c_")) + ShotName)); break;
+			default: SetCv(TEXT("xgear.CCHud"), 1); break;
+			}
+			ShotStep = ShotStep >= 7 ? 0 : ShotStep + 1;
+		}
+		else if (Gs2 && Gs2->MatchStartTime >= 0.f)
+		{
+			FString Nm;
+			const float El = Gs2->Elapsed();
+			const int32 Kk = FMath::FloorToInt(El / GXGearCCShotEvery);
+			if (Gs2->Phase == EXGearCCPhase::Ended) { ShotEndT += DeltaSeconds; }
+			// 出来事（手元の自機）: 撃たれた・倒された・倒した・状態が掛かった = 変わり目を拾って、少し後（印が出た頃）に撮る
+			AXGearCCPawn* Lp = nullptr;
+			for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->IsPlayerControlled() && It->IsLocallyControlled()) { Lp = *It; break; } }
+			if (Lp && GXGearCCShotEvent != 0)
+			{
+				if (!bShotEvInit) { bShotEvInit = true; ShotPrevSerial = Lp->HitFrom.Serial; ShotPrevStatus = Lp->StatusBits; bShotPrevDead = Lp->bDead; ShotPrevKill = Lp->KillFlashT; }
+				auto Arm = [&](int32 Kind, const TCHAR* Tag, float After, int32 MaxN)
+				{
+					if (ShotEvDue < 0.f && ShotEvN[Kind] < MaxN && El - ShotLastEvT >= 5.f) { ShotEvName = FString::Printf(TEXT("e_%s_%d"), Tag, ShotEvN[Kind] + 1); ShotEvDue = El + After; ++ShotEvN[Kind]; }
+				};
+				if (Lp->bDead && !bShotPrevDead) { ShotEvDue = -1.f; Arm(1, TEXT("dead"), 0.8f, 2); }
+				else if (Lp->KillFlashT > 0.f && ShotPrevKill <= 0.f) { Arm(2, TEXT("kill"), 0.15f, 2); }
+				else if (Lp->StatusBits != 0 && ShotPrevStatus == 0) { Arm(3, TEXT("status"), 0.4f, 3); }
+				else if (Lp->HitFrom.Serial != ShotPrevSerial && !Lp->bDead) { Arm(0, TEXT("hit"), 0.25f, 3); }
+				ShotPrevSerial = Lp->HitFrom.Serial; ShotPrevStatus = Lp->StatusBits; bShotPrevDead = Lp->bDead; ShotPrevKill = Lp->KillFlashT;
+			}
+			if (GXGearCCShotEvery > 0.f && Kk > ShotEveryN) { ShotEveryN = Kk; Nm = FString::Printf(TEXT("m_%03d"), FMath::RoundToInt(float(Kk) * GXGearCCShotEvery)); }
+			else if (!(ShotMask & 1) && Gs2->Phase == EXGearCCPhase::Playing && El >= 1.0f) { ShotMask |= 1; Nm = TEXT("s_1_start"); }
+			else if (!(ShotMask & 2) && Gs2->Phase == EXGearCCPhase::Endgame && El >= Gs2->EndgameAtSec + 1.0f) { ShotMask |= 2; Nm = TEXT("s_2_endgame"); }
+			else if (!(ShotMask & 4) && ShotEndT >= 1.0f) { ShotMask |= 4; Nm = TEXT("s_3_ended"); }
+			else if (ShotEvDue >= 0.f && El >= ShotEvDue) { Nm = ShotEvName; ShotEvDue = -1.f; ShotLastEvT = El; }
+			if (!Nm.IsEmpty())
+			{
+				if (GXGearCCShotPair != 0) { ShotName = Nm; ShotStep = 1; }
+				else { FlowShot(*Nm); }
+			}
 		}
 	}
 	if (GXGearCCHudShot > 0.f && !bHudShotDone)

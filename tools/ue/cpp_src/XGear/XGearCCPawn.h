@@ -36,6 +36,7 @@ struct FXGearCCSkillState
 	FFoeHpSlot FoeHp[4];
 	// 受ける側
 	float StunImmuneT = 0.f, SilenceT = 0.f;
+	float StunUntilMax = 0.f;                 // 🔴 段 6 b: 麻痺が続く最長の終わり（掛けた側の残りから）= 持ち主の計器へ
 	float LastHurtTime = -1000.f;             // 最後に被弾したサーバーの時刻
 	bool bDmgBuff = false;                    // 与ダメ +15%（リペアビームで繋がれている）
 	// この回りに集める効果（毎回り戻す）

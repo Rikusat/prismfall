@@ -49,6 +49,11 @@ struct FXGearCCNetSkill
 	UPROPERTY() uint8 UseQ = 0;       // 🔴 段 6: 使った回数（8 ビットで回る・手元の音が変わり目を見る）
 	UPROPERTY() uint8 UseE = 0;
 	UPROPERTY() uint8 UseF = 0;
+	// 🔴 段 6 b: 状態の終わりの時刻・復帰の時刻（サーバーの時刻・0 / −1 = 無い）。掛かった時と解けた時だけ変わる = 送るのはその 2 回
+	UPROPERTY() float StunUntil = 0.f;    // 麻痺が続く最長の終わり（ビームが外れれば早く解ける）
+	UPROPERTY() float SealUntil = 0.f;    // 封印の終わり
+	UPROPERTY() float BreakUntil = 0.f;   // 破甲の終わり
+	UPROPERTY() float RespawnAt = -1.f;   // 復帰する時刻
 };
 
 // 🔴 段 4: 区画（床に出る範囲の技 = 全員に見える）。試合の状態（GameState）が配る

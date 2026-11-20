@@ -54,6 +54,7 @@ void AXGearCCHUD::DrawHUD()
 	ON_SCOPE_EXIT { DrawTabBoard(Me); };   // 🔴 §5k-3: Tab の得点表（導線の画面の下・ほかの HUD の上）
 	UFont* F = XGearCCCfg::HudFont();   // 🔴 段 6: 書体を明示（日本語 = DroidSansFallback か置き場の書体）
 	const float H = Canvas->ClipY, W = Canvas->ClipX;
+	const bool bV2 = XGearCCCfg::HudLook() != 0 && Me->MaxHP > 0.f;   // 🔴 段 6 b: 試合の HUD の見え（0 = 前の見え）
 	// 🔴 段 3: 試合の最小の表示（上の中央）= 配られた試合の状態（GameState）と自機の HP だけを読む。形は段 6 で作り直す
 	if (const AXGearCCGameState* GSm = AXGearCCGameState::Get(GetWorld()))
 	{
@@ -73,12 +74,13 @@ void AXGearCCHUD::DrawHUD()
 			const float Rem = (GSm->MatchStartTime >= 0.f) ? GSm->Remaining() : GSm->MatchLengthSec;
 			const TCHAR* Ph = GSm->Phase == EXGearCCPhase::PreMatch ? TEXT("出撃の準備") : (GSm->Phase == EXGearCCPhase::Endgame ? TEXT("終盤") : (GSm->Phase == EXGearCCPhase::Overtime ? TEXT("延長") :
 			                  (GSm->Phase == EXGearCCPhase::Ended ? (GSm->Winner == Mine ? TEXT("勝ち") : (GSm->Winner == Theirs ? TEXT("負け") : TEXT("引き分け"))) : TEXT(""))));
-			Mid(0.02f, FString::Printf(TEXT("味方 %d   %d:%02d   %d 相手   %s"), FMath::FloorToInt(GSm->Score(Mine)), FMath::FloorToInt(Rem) / 60, FMath::FloorToInt(Rem) % 60,
+			if (bV2) { DrawLookTop(Me, GSm); }
+			if (!bV2) Mid(0.02f, FString::Printf(TEXT("味方 %d   %d:%02d   %d 相手   %s"), FMath::FloorToInt(GSm->Score(Mine)), FMath::FloorToInt(Rem) / 60, FMath::FloorToInt(Rem) % 60,
 			                           FMath::FloorToInt(GSm->Score(Theirs)), Ph), FLinearColor::White);
 			const FString CoreS = GSm->bCoreContested ? FString(TEXT("コア: 争奪")) :
 				(GSm->CoreCapTeam >= 0 ? FString::Printf(TEXT("コア: %s が制圧中 %d%%"), GSm->CoreCapTeam == Mine ? TEXT("味方") : TEXT("相手"), FMath::RoundToInt(GSm->CoreProgress * 100.f)) :
 				 (GSm->CoreOwner < 0 ? FString(TEXT("コア: 中立")) : FString::Printf(TEXT("コア: %s が保持"), GSm->CoreOwner == Mine ? TEXT("味方") : TEXT("相手"))));
-			Mid(0.055f, CoreS, GSm->bCoreContested ? FLinearColor(1.f, 0.85f, 0.3f) : FLinearColor(0.85f, 0.9f, 1.f));
+			if (!bV2) Mid(0.055f, CoreS, GSm->bCoreContested ? FLinearColor(1.f, 0.85f, 0.3f) : FLinearColor(0.85f, 0.9f, 1.f));
 			// ---- 🔴 段 6（docs/89 §7.1 上中央）: サブ拠点 2 つ・終盤まで ----
 			{
 				auto SubS = [&](int8 O, int8 Cap, float Pg)
@@ -89,7 +91,7 @@ void AXGearCCHUD::DrawHUD()
 				};
 				const float ToEnd = GSm->EndgameAtSec - GSm->Elapsed();
 				const FString EndS = (GSm->MatchStartTime >= 0.f && ToEnd > 0.f) ? FString::Printf(TEXT(" ・ 終盤まで %d:%02d"), FMath::FloorToInt(ToEnd) / 60, FMath::FloorToInt(ToEnd) % 60) : FString();
-				Mid(0.088f, FString::Printf(TEXT("サブ 1: %s ・ サブ 2: %s%s"), *SubS(GSm->SubOwner0, GSm->SubCapTeam0, GSm->SubProgress0), *SubS(GSm->SubOwner1, GSm->SubCapTeam1, GSm->SubProgress1), *EndS),
+				if (!bV2) Mid(0.088f, FString::Printf(TEXT("サブ 1: %s ・ サブ 2: %s%s"), *SubS(GSm->SubOwner0, GSm->SubCapTeam0, GSm->SubProgress0), *SubS(GSm->SubOwner1, GSm->SubCapTeam1, GSm->SubProgress1), *EndS),
 				    FLinearColor(0.8f, 0.85f, 0.95f));
 			}
 			// ---- 🔴 段 6（docs/89 §7.2・17 項の 17）: 中央上の知らせの行（2.5 秒ずつ順に）= 変わり目を手元で拾う。機械の読み = [CC-EVENT] ----
@@ -144,6 +146,7 @@ void AXGearCCHUD::DrawHUD()
 				{
 					EventQ[0].Value -= GetWorld()->GetDeltaSeconds();
 					if (EventQ[0].Value <= 0.f) { EventQ.RemoveAt(0); }
+					else if (bV2) { DrawLookEvent(EventQ[0].Key, FMath::Clamp(EventQ[0].Value / 0.4f, 0.f, 1.f)); }
 					else { Mid(0.125f, EventQ[0].Key, FLinearColor(1.f, 0.92f, 0.6f, FMath::Clamp(EventQ[0].Value / 0.4f, 0.f, 1.f))); }
 				}
 			}
@@ -166,6 +169,8 @@ void AXGearCCHUD::DrawHUD()
 				Canvas->DrawItem(Fg);
 			};
 			// 左上: 味方 3 機（HP = 味方だけに届く AllyHP）
+			if (bV2) { DrawLookSelf(Me, GSm); }
+			if (!bV2)
 			{
 				const AXGearCCTeamState* MyTs = nullptr;
 				for (TActorIterator<AXGearCCTeamState> It(GetWorld()); It; ++It) { if (It->Team == Mine) { MyTs = *It; } }
@@ -184,6 +189,7 @@ void AXGearCCHUD::DrawHUD()
 				}
 			}
 			// 左下: 自機
+			if (!bV2)
 			{
 				const float X0 = W * 0.015f, Y0 = H * 0.80f;
 				Left(X0, Y0, FString::Printf(TEXT("%s  %s"), Roles[FMath::Clamp(int32(Me->RoleIdx), 0, RoleCount() - 1)].Name, *Me->NameTag), FLinearColor::White, 1.1f);
@@ -202,6 +208,7 @@ void AXGearCCHUD::DrawHUD()
 				}
 			}
 			// 下中央: スキル 3 枠（キー・名前・使えない理由。F = 奥の手のたまり）
+			if (!bV2)
 			{
 				static const TCHAR* Keys[3] = { TEXT("Q"), TEXT("E"), TEXT("F") };
 				const float Bw = W * 0.11f, Bh = H * 0.07f, Gap = W * 0.008f;
@@ -237,7 +244,7 @@ void AXGearCCHUD::DrawHUD()
 				{
 					Mid(0.56f, Me->Move->bAutoLand ? FString(TEXT("着地へ向かっている")) : FString::Printf(TEXT("着地の場所を照準で指す（右クリック）  %.1f"), Me->Move->FlyGraceT), FLinearColor(1.f, 0.9f, 0.4f));
 				}
-				if (Me->StatusBits != 0)
+				if (Me->StatusBits != 0 && !bV2)
 				{
 					Mid(0.60f, FString::Printf(TEXT("%s%s%s"), (Me->StatusBits & 1) ? TEXT("麻痺 ") : TEXT(""), (Me->StatusBits & 2) ? TEXT("減速 ") : TEXT(""), (Me->StatusBits & 4) ? TEXT("封印 ") : TEXT("")) + FString((Me->StatusBits & 8) ? TEXT("破甲") : TEXT("")),
 					    FLinearColor(1.f, 0.72f, 0.25f));
@@ -254,7 +261,7 @@ void AXGearCCHUD::DrawHUD()
 				{
 					const AXGearCCPawn* Ot = *It;
 					if (Ot == Me || Ot->bDead || Ot->MaxHP <= 0.f) { continue; }
-					const FVector Top = Ot->GetActorLocation() + FVector(0.f, 0.f, 230.f);
+					const FVector Top = Ot->GetActorLocation() + FVector(0.f, 0.f, bV2 ? 185.f : 230.f);
 					const float DistM = float(FVector::Dist(CamP, Top)) / 100.f;
 					if (DistM > 260.f) { continue; }
 					const bool bAlly = (Ot->Team == Me->Team);
@@ -273,10 +280,25 @@ void AXGearCCHUD::DrawHUD()
 					// 🔴 段 4 波 4: 味方の影分身は、味方の画面では薄い印（HP の棒なし）。敵の画面では本物と同じ（器が届かない）
 					const bool bDecoyAlly = bAlly && TsH && TsH->Decoys.Contains(Ot);
 					const FLinearColor Tc = XGearCCCfg::TeamColor(Ot->Team, Me->Team) * (bDecoyAlly ? 0.45f : 1.f);
-					const float R = H * FMath::Clamp(0.011f * 40.f / FMath::Max(DistM, 20.f), 0.005f, 0.011f);
-					DrawLine(Sp.X, Sp.Y - R, Sp.X + R, Sp.Y, Tc, 2.5f); DrawLine(Sp.X + R, Sp.Y, Sp.X, Sp.Y + R, Tc, 2.5f);
-					DrawLine(Sp.X, Sp.Y + R, Sp.X - R, Sp.Y, Tc, 2.5f); DrawLine(Sp.X - R, Sp.Y, Sp.X, Sp.Y - R, Tc, 2.5f);
-					const float Bw = H * 0.045f, Bh = H * 0.005f, Bx = Sp.X - Bw * 0.5f, By = Sp.Y - R - Bh * 2.2f;
+					const float R = bV2 ? H * FMath::Clamp(0.017f * 40.f / FMath::Max(DistM, 20.f), 0.008f, 0.017f) : H * FMath::Clamp(0.011f * 40.f / FMath::Max(DistM, 20.f), 0.005f, 0.011f);
+					const float MkT = bV2 ? 4.f : 2.5f;
+					DrawLine(Sp.X, Sp.Y - R, Sp.X + R, Sp.Y, Tc, MkT); DrawLine(Sp.X + R, Sp.Y, Sp.X, Sp.Y + R, Tc, MkT);
+					DrawLine(Sp.X, Sp.Y + R, Sp.X - R, Sp.Y, Tc, MkT); DrawLine(Sp.X - R, Sp.Y, Sp.X, Sp.Y - R, Tc, MkT);
+					if (bV2 && !bAlly)
+					{
+						// 🔴 段 6 b: 当てた直後（0.25 秒）= 印が白く大きく（当たった相手の側に出る手応え）
+						if (const FVector2f* Hs2 = Me->HitSeen.Find(const_cast<AXGearCCPawn*>(Ot)))
+						{
+							if (Hs2->X > 1.75f)
+							{
+								const float R2 = R * 1.7f;
+								const FLinearColor Wc(1.f, 0.97f, 0.8f);
+								DrawLine(Sp.X, Sp.Y - R2, Sp.X + R2, Sp.Y, Wc, 3.f); DrawLine(Sp.X + R2, Sp.Y, Sp.X, Sp.Y + R2, Wc, 3.f);
+								DrawLine(Sp.X, Sp.Y + R2, Sp.X - R2, Sp.Y, Wc, 3.f); DrawLine(Sp.X - R2, Sp.Y, Sp.X, Sp.Y - R2, Wc, 3.f);
+							}
+						}
+					}
+					const float Bw = H * (bV2 ? 0.060f : 0.045f), Bh = H * (bV2 ? 0.007f : 0.005f), Bx = Sp.X - Bw * 0.5f, By = Sp.Y - R - Bh * 2.2f;
 					if (bDecoyAlly) { continue; }
 					// 🔴 段 4（docs/78 §5i-3・docs/86 §6）: 棒の値の出どころ = 味方 → 味方の器 / 印の付いた敵 → 器の印 / 当てた敵 → 当てたときに届いた値。機体の欄の HP は持ち主だけに届く（他機は 0）
 					float BarHP = -1.f;
@@ -286,13 +308,22 @@ void AXGearCCHUD::DrawHUD()
 						if (bMarked && TsH && GsH) { BarHP = float(TsH->MarkHP(Ot, GsH->Now())); }
 						if (BarHP < 0.f) { if (const FVector2f* Hs = Me->HitSeen.Find(const_cast<AXGearCCPawn*>(Ot))) { BarHP = Hs->Y; } }
 					}
+					if (bV2 && BarHP < 0.f)
+					{
+						// 🔴 段 6 b: 役の字（役は機体の姿で全員に見える物 = 名札・HP と違って隠さない）
+						FCanvasTextItem Gt(FVector2D(Sp.X, Sp.Y - R - H * 0.028f), FText::FromString(LookRoleGlyph(Ot->RoleIdx)), XGearCCCfg::HudFont(), Tc);
+						Gt.bCentreX = true;
+						Gt.Scale = FVector2D(1.3f * H / 1080.f, 1.3f * H / 1080.f);
+						Gt.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.8f));
+						Canvas->DrawItem(Gt);
+					}
 					if (BarHP < 0.f) { continue; }   // 🔴 敵の棒は「自分が 2 秒以内に当てた敵」と「スキャン中の敵」だけ（docs/89 §7.3）
 					if (!Ot->NameTag.IsEmpty())
 					{
 						// 🔴 段 6: 名札（棒の上・棒と同じ出る条件 = 味方は常時・敵は当てた / スキャン中だけ）
-						FCanvasTextItem Nt(FVector2D(Sp.X, By - Bh * 1.2f - H * 0.016f), FText::FromString(Ot->NameTag), XGearCCCfg::HudFont(), Tc);
+						FCanvasTextItem Nt(FVector2D(Sp.X, By - Bh * 1.2f - H * 0.016f), FText::FromString(bV2 ? FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag) : Ot->NameTag), XGearCCCfg::HudFont(), Tc);
 						Nt.bCentreX = true;
-						Nt.Scale = FVector2D(H / 1080.f, H / 1080.f);
+						Nt.Scale = FVector2D((bV2 ? 1.3f : 1.f) * H / 1080.f, (bV2 ? 1.3f : 1.f) * H / 1080.f);
 						Nt.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.8f));
 						Canvas->DrawItem(Nt);
 					}
@@ -309,12 +340,44 @@ void AXGearCCHUD::DrawHUD()
 				DrawLine(Cx, Cy - Lr, Cx, Cy - Lr * 0.35f, Cc, 2.f); DrawLine(Cx, Cy + Lr * 0.35f, Cx, Cy + Lr, Cc, 2.f);
 				if (Me->HitFlashT > 0.f)
 				{
-					const float Xr = Lr * 1.5f;
+					const float Xr = Lr * (bV2 ? 2.2f : 1.5f);
 					DrawLine(Cx - Xr, Cy - Xr, Cx - Xr * 0.5f, Cy - Xr * 0.5f, Cc, 2.5f); DrawLine(Cx + Xr, Cy - Xr, Cx + Xr * 0.5f, Cy - Xr * 0.5f, Cc, 2.5f);
 					DrawLine(Cx - Xr, Cy + Xr, Cx - Xr * 0.5f, Cy + Xr * 0.5f, Cc, 2.5f); DrawLine(Cx + Xr, Cy + Xr, Cx + Xr * 0.5f, Cy + Xr * 0.5f, Cc, 2.5f);
 				}
+				if (bV2)
+				{
+					// 🔴 段 6 b: 当たりの数 = 照準の右上・大きく・下地つき / 撃破 = 相手の名前つき
+					if (Me->HitNumT > 0.f)
+					{
+						const FString Hn = FString::Printf(TEXT("%d"), FMath::RoundToInt(Me->HitNum));
+						const float Sn = ScM * 1.5f, An = FMath::Min(1.f, Me->HitNumT * 2.f);
+						double TWn = 0.0, THn = 0.0;
+						Canvas->StrLen(F, Hn, TWn, THn);
+						DrawRect(FLinearColor(0.02f, 0.03f, 0.06f, 0.5f * An), Cx + H * 0.030f, Cy - H * 0.072f, float(TWn) * Sn + H * 0.016f, float(THn) * Sn + H * 0.006f);
+						FCanvasTextItem Tn(FVector2D(Cx + H * 0.038f, Cy - H * 0.069f), FText::FromString(Hn), F, FLinearColor(1.f, 0.93f, 0.5f, An));
+						Tn.Scale = FVector2D(Sn, Sn);
+						Tn.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.9f));
+						Canvas->DrawItem(Tn);
+					}
+					if (Me->KillFlashT > 0.f)
+					{
+						FString Kn = TEXT("撃破");
+						for (int32 i = GSm->KillFeed.Num() - 1; i >= 0; --i) { if (GSm->KillFeed[i].Killer == Me->NameTag && GSm->Now() - GSm->KillFeed[i].Time < 3.f) { Kn = FString::Printf(TEXT("撃破  %s"), *GSm->KillFeed[i].Victim); break; } }
+						const float Sk = ScM * 1.6f;
+						double TWk = 0.0, THk = 0.0;
+						Canvas->StrLen(F, Kn, TWk, THk);
+						DrawRect(FLinearColor(0.08f, 0.02f, 0.01f, 0.55f), Cx - float(TWk) * Sk * 0.5f - H * 0.014f, H * 0.575f - H * 0.004f, float(TWk) * Sk + H * 0.028f, float(THk) * Sk + H * 0.008f);
+						FCanvasTextItem Tk(FVector2D(Cx - float(TWk) * Sk * 0.5f, H * 0.575f), FText::FromString(Kn), F, FLinearColor(1.f, 0.6f, 0.35f));
+						Tk.Scale = FVector2D(Sk, Sk);
+						Tk.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.9f));
+						Canvas->DrawItem(Tk);
+					}
+				}
+				else
+				{
 				if (Me->HitNumT > 0.f) { Mid(0.5f + 0.035f, FString::Printf(TEXT("%d"), FMath::RoundToInt(Me->HitNum)), FLinearColor(1.f, 0.9f, 0.4f, FMath::Min(1.f, Me->HitNumT * 2.f))); }
 				if (Me->KillFlashT > 0.f) { Mid(0.5f + 0.07f, FString(TEXT("撃破")), FLinearColor(1.f, 0.5f, 0.3f)); }
+				}
 			}
 		}
 	}
@@ -372,7 +435,7 @@ void AXGearCCHUD::DrawHUD()
 		                    XGearCCExt::NumBridges(), Up < 0.f ? TEXT("—") : (Up <= 0.001f ? TEXT("倒れた姿") : (Up >= 0.999f ? TEXT("立った姿") : TEXT("動いている"))),
 		                    XGearCCExt::NumPlaceholders()), Dim);
 	}
-	XGearCCExt::DrawLabels(Canvas, GetOwningPlayerController());
+	if (!bV2) { XGearCCExt::DrawLabels(Canvas, GetOwningPlayerController()); }   // 🔴 段 6 b: 仮の札（作業用の字）は試合に出さない（確認部屋では出る）
 	// ════ 🔴 C-4H: 照準（画面の中心 = カメラの向き）・船首の印・ブーストの計器。製品の表示（エイムの組が 1 以上のとき）════
 	//   色 = 中立の冷白（チーム色・金・黄は使わない）。寸法は画面の高さに対する比（絶対 px で持たない = docs/64）
 	if (XGearCCCfg::Aim().Mode != 0)
@@ -418,7 +481,7 @@ void AXGearCCHUD::DrawHUD()
 		}
 	}
 	// ブーストの計器（画面の下・中央）。ブーストのある組だけ
-	if (Me->Move && Me->Move->HasBoost())
+	if (Me->Move && Me->Move->HasBoost() && !bV2)   // 🔴 段 6 b: 試合ではスキルの枠の上へ（名前つき）
 	{
 		const float BW = W * 0.16f, BH = H * 0.010f, BX = W * 0.5f - BW * 0.5f, BY = H * 0.90f;
 		FCanvasTileItem Bg(FVector2D(BX - 2.f, BY - 2.f), FVector2D(BW + 4.f, BH + 4.f), FLinearColor(0.f, 0.f, 0.f, 0.45f));
@@ -789,6 +852,7 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 	const float H = Canvas->ClipY, W = Canvas->ClipX, Sc = FMath::Max(1.f, H / 720.f);
 	const int32 Mine = Me->Team;
 	const float Now = G->Now();
+	const bool bV2 = XGearCCCfg::HudLook() != 0;   // 🔴 段 6 b
 	auto Text = [&](float Xp, float Yp, const FString& S, const FLinearColor& C)
 	{
 		FCanvasTextItem T(FVector2D(Xp, Yp), FText::FromString(S), F, C);
@@ -809,13 +873,15 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 		const FXGearCCKillRow& K = G->KillFeed[i];
 		if (Now - K.Time > 8.f) { continue; }
 		const float Yp = H * (0.03f + 0.035f * float(NFeed++));
+		if (bV2) { Tile(W * 0.732f, Yp - H * 0.003f, W * 0.262f, H * 0.032f, FLinearColor(0.02f, 0.03f, 0.06f, 0.50f)); }
 		Text(W * 0.74f, Yp, K.Killer, K.KillerTeam >= 0 ? XGearCCCfg::TeamColor(K.KillerTeam, Mine) : FLinearColor::White);
 		Text(W * 0.84f, Yp, TEXT("✕"), FLinearColor(0.9f, 0.9f, 0.9f));
 		Text(W * 0.86f, Yp, K.Victim, XGearCCCfg::TeamColor(K.VictimTeam, Mine));
 	}
 	// ---- 右下: 地図（盤面の範囲・拠点・コア・サブ拠点・味方・見えている敵だけ）----
 	int32 NSpot = 0;
-	if (const UXGearCCBoard* B = UXGearCCBoard::Get(GetWorld()))
+	if (bV2) { NSpot = DrawLookMap(Me, G); }
+	else if (const UXGearCCBoard* B = UXGearCCBoard::Get(GetWorld()))
 	{
 		const bool bWalk = B->WalkMin.X < B->WalkMax.X && B->WalkMin.Y < B->WalkMax.Y;   // 盤面の歩ける範囲（配置ファイルの bounds）が在ればそれ
 		const FVector2D Bm = bWalk ? B->WalkMin : B->BoundsMin, BM = bWalk ? B->WalkMax : B->BoundsMax, Sz = BM - Bm;
@@ -861,7 +927,7 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 		const float Rot = FMath::Abs(FMath::FindDeltaAngleDegrees(HitBear0, B1));
 		UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 被弾の向きの弧: 0.9 秒の間に回った角 %.0f°（自機が動いた %.1f m・配った点まで %.0f m）"), Rot, float(FVector::Dist2D(Me->GetActorLocation(), HitMe0)) / 100.f, float(FVector::Dist2D(HitDirFrom, HitMe0)) / 100.f);
 	}
-	if (GetWorld()->GetTimeSeconds() - HitDirT < 1.f)
+	if (GetWorld()->GetTimeSeconds() - HitDirT < (bV2 ? 1.5f : 1.f))
 	{
 		float CamYaw = Me->GetActorRotation().Yaw;
 		if (APlayerController* PCx = GetOwningPlayerController()) { if (PCx->PlayerCameraManager) { CamYaw = PCx->PlayerCameraManager->GetCameraRotation().Yaw; } }
@@ -869,7 +935,8 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 		const float Rel = FMath::DegreesToRadians(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)) - CamYaw);
 		const float R0 = H * 0.08f, R1 = H * 0.11f;
 		const FVector2D Dir(FMath::Sin(Rel), -FMath::Cos(Rel));   // 画面の上 = 前
-		DrawLine(Cn.X + Dir.X * R0, Cn.Y + Dir.Y * R0, Cn.X + Dir.X * R1, Cn.Y + Dir.Y * R1, FLinearColor(1.f, 0.35f, 0.3f), 5.f);
+		if (bV2) { DrawLookHitArc(Rel, GetWorld()->GetTimeSeconds() - HitDirT); }
+		else { DrawLine(Cn.X + Dir.X * R0, Cn.Y + Dir.Y * R0, Cn.X + Dir.X * R1, Cn.Y + Dir.Y * R1, FLinearColor(1.f, 0.35f, 0.3f), 5.f); }
 	}
 	// ---- 照準の周り: 制圧の輪（コアの内部に居る間・進み = GameState）----
 	if (const UXGearCCBoard* B2 = UXGearCCBoard::Get(GetWorld()))

@@ -18,6 +18,12 @@
 using namespace XGearCC;
 
 // ════ CFG（-1 = XGearCCTuning の値）════
+static int32 GXGearCCHudLook = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudLook(TEXT("xgear.CCHudLook"), GXGearCCHudLook,
+	TEXT("CC: 試合の HUD の見え（1 = 既定 = 段 6 b の見え / 0 = 前の見え = 定位置だけの版）"));
+static int32 GXGearCCFxLook = 1;
+static FAutoConsoleVariableRef CVarXGearCCFxLook(TEXT("xgear.CCFxLook"), GXGearCCFxLook,
+	TEXT("CC: 帯・見せ弾・火花の見え（1 = 既定 = カメラの近くで細く・先細り / 0 = 前）"));
 int32 GXGearCCBlue = -1;
 static FAutoConsoleVariableRef CVarXGearCCBlue(TEXT("xgear.CCBlue"), GXGearCCBlue,
 	TEXT("CC: 自分のチームの色の候補（-1 = 既定 0 / 0 = 青 / 1 = シアン寄り / 2 = 白青）"));
@@ -91,6 +97,8 @@ static FAutoConsoleVariableRef CVarXGearCCFreeLookTau(TEXT("xgear.CCFreeLookTau"
 namespace XGearCCCfg
 {
 bool IdleFwdOn() { return GXGearCCIdleFwd != 0; }
+int32 HudLook() { return GXGearCCHudLook; }
+int32 FxLook() { return GXGearCCFxLook; }
 int32 BlueCandIdx()
 {
 	return FMath::Clamp(GXGearCCBlue < 0 ? BlueDefault : GXGearCCBlue, 0, BlueCandCount() - 1);

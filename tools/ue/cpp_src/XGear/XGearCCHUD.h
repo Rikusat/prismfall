@@ -34,6 +34,17 @@ private:
 	float HitBear0 = 0.f;      // 監査 段 6 c C-1: 弧の最初の向き（世界の方位）
 	FVector HitMe0 = FVector::ZeroVector;
 	bool bHitRotLogged = true;
+	// 🔴 段 6 b: 試合の HUD の見え（xgear.CCHudLook 1・本体 = XGearCCHUDLook.cpp）
+	void DrawLookTop(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	void DrawLookEvent(const FString& S, float Alpha);
+	void DrawLookSelf(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	int32 DrawLookMap(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
+	void DrawLookHitArc(float RelRad, float Age);
+	static const TCHAR* LookRoleGlyph(int32 R);
+	uint8 LookSeenPhase = 255;
+	float LookBannerT = -9.f, LookStatusLogT = -9.f, LookDeadLogT = -9.f;
+	FString LookBanner;
+	FLinearColor LookBannerC = FLinearColor::White;
 	void DrawTabBoard(class AXGearCCPawn* Me);   // 🔴 docs/78 §5k-3: Tab の得点表（敵の行 = 撃破・アシスト・被撃破）
 	UPROPERTY() TObjectPtr<class UXGearCCSfxSynth> Sfx;
 	float SndPrevHP = -1.f, SndPrevDamage = -1.f, SndHurtT = -9.f, SndHitT = -9.f, SndPrevReadyQ = -1.f, SndPrevReadyE = -1.f;
