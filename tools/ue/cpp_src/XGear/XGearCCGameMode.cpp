@@ -1002,6 +1002,13 @@ void AXGearCCGameMode::TickFlow(float Dt)
 	case EStage::Live:
 		if (GXGearCCFlowRig != 0 && GSf && GSf->Phase == EXGearCCPhase::PreMatch && (FlowShotMask & 2) == 0 && FlowT >= 1.5f) { FlowShotMask |= 2; FlowShot(TEXT("flow_2_count")); }
 		if (GXGearCCFlowRig != 0 && GSf && GSf->Phase == EXGearCCPhase::Playing && (FlowShotMask & 4) == 0 && GSf->Elapsed() >= 3.f) { FlowShotMask |= 4; FlowShot(TEXT("flow_3_match")); }
+		if (GXGearCCFlowRig != 0 && GSf && GSf->Phase == EXGearCCPhase::Playing)
+		{
+			const float E = GSf->Elapsed();
+			if (!bFlowRigFire && E >= 4.f) { bFlowRigFire = true; KeyInject(EKeys::LeftMouseButton, true); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 試合で左クリックを押した（自機の弾の音）")); }
+			if (bFlowRigFire && !bFlowRigFireUp && E >= 5.5f) { bFlowRigFireUp = true; KeyInject(EKeys::LeftMouseButton, false); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 左クリックを離した")); }
+			if (!bFlowRigQ && E >= 6.f) { bFlowRigQ = true; RigPress(EKeys::Q, TEXT("Q（スキル）")); }
+		}
 		if (GSf && GSf->Phase == EXGearCCPhase::Ended)
 		{
 			FlowT = 0.f;
