@@ -91,6 +91,9 @@ private:
 	void TickPracticeKeys(float Dt);
 	// 🔴 段 6: CORE CONQUEST の導線（docs/89 §5・§8）= キーを読む・ロールを当てる（味方の bot が譲る）・試合を始める・リザルト
 	void TickFlow(float Dt);
+	// 🔴 段 6 ②: ロールの依頼（人どうしは被らない・人が優先 = bot が譲る・試合中は倒れている間だけ）
+	void TickRoleRequests();
+	bool AssignRole(class AXGearCCPawn* P, int32 R, const TCHAR* Why, bool bForce);
 	void StartFlowMatch(int32 R);
 	void LeaveFlowToTitle(const TCHAR* Why);
 	float FlowT = 0.f;

@@ -42,6 +42,14 @@
    "reliable": false,
    "rate": "当てるたび・同じ相手へは 0.1 秒に 1 回（送り残しは窓が明けたら 1 回）",
    "checks": "🔴 docs/78 §5i-3: サーバーの ApplyDamage だけが、当てた本人（持ち主）だけに送る。中身 = 相手・当てた後の HP（切り上げ）= HUD の棒の 2 秒の値。影分身には送らない（割れる）"
+  },
+  {
+   "name": "ServerRequestRole",
+   "class": "AXGearCCPawn",
+   "dir": "Server",
+   "reliable": true,
+   "rate": "人の操作のとき（ロール選択・復帰の画面）= 0.5 秒に 1 回まで",
+   "checks": "口 = 番号の範囲（0〜4）・0.5 秒に 1 回（越えたら [CC-ROLE] 依頼を退けた）。GameMode の AssignRole = 試合中は倒れている間だけ・同じチームの人どうしは被らない（被れば退ける）・同じロールの味方の bot は依頼した人の前のロールへ移る（人が優先）・規則の HP の上限とスキルを新しいロールへ。🔴 N-2 = 機体は依頼をサーバーだけの欄 PendingRoleReq に留めるだけ"
   }
  ],
  "replicated": [

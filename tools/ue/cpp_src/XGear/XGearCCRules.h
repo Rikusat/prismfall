@@ -29,6 +29,7 @@ public:
 	float ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From, const TCHAR* Kind);
 	float MatchT() const;                       // 試合の頭からの秒（出撃の秒読みの間は負）
 	int64 ShotsFired = 0, ShotsHit = 0;         // 弾（サーバー）: 撃った数・敵の機体に当たった数
+	void OnRoleChanged(AXGearCCPawn* P);        // 🔴 段 6 ②: ロールが変わった = HP の上限とスキルの状態を新しいロールへ
 
 private:
 	UPROPERTY() TObjectPtr<AXGearCCGameState> GS;

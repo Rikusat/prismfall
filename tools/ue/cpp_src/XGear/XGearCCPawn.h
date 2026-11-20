@@ -71,6 +71,10 @@ public:
 	UFUNCTION() void OnRep_NetPose();
 	UFUNCTION() void OnRep_NetOwn();
 	UFUNCTION() void OnRep_Config();
+	UFUNCTION(Server, Reliable) void ServerRequestRole(uint8 R);   // 🔴 段 6 ②: ロールの依頼（確かめ = GameMode の AssignRole・data/cc_net_registry.json）
+	int32 PendingRoleReq = -1;     // サーバーだけ（配らない）: 届いたロールの依頼（GameMode が次の回りで確かめる）
+	float LastRoleReqT = -9.f;     // サーバーだけ: 0.5 秒に 1 回まで
+	bool bRoleReqSent = false;     // 手元の台本 xgear.CCRoleReq（1 回だけ）
 	UFUNCTION(Server, Unreliable) void ServerMove(const FXGearCCNetInputPack& Pack);   // 確かめ = data/cc_net_registry.json
 	bool bSpawnPlaced = false;        // 規則の側が出撃点へ置いた（入ってきた持ち主の機体を 1 回だけ置く）
 	// ---- 🔴 段 3: HP と撃破。書くのはサーバーの規則（UXGearCCRules）だけ・クライアントは読むだけ ----

@@ -61,6 +61,9 @@ using namespace XGearCC;
 //   🔴 完成フェーズ 段 1 ④-1: 挙動の組・エイム・機体の灯の cvar とアクセサは XGearCCCfg.cpp へ移した（GameMode の同じ名前の関数は転送）
 static int32 GXGearCCRole = -1;
 // 🔴 段 6: 導線の台本（実キーの口）: 1 = ロール選択で 2 秒後に 4（ジャマー）・リザルトで 3 秒後に 3（タイトル）を押す
+static int32 GXGearCCRoleHumanHold = 0;
+static FAutoConsoleVariableRef CVarXGearCCRoleHumanHold(TEXT("xgear.CCRoleHumanHold"), GXGearCCRoleHumanHold,
+	TEXT("CC 段 6 ② の陰性対照: ロール番号 + 1（1〜5）= そのロールの味方の bot を「人」と見なす → そのロールの依頼は退けられる。既定 0"));
 static int32 GXGearCCFlowRig = 0;
 static FAutoConsoleVariableRef CVarXGearCCFlowRig(TEXT("xgear.CCFlowRig"), GXGearCCFlowRig,
 	TEXT("CC 段 6: 導線の台本（1 = ロール選択で 2 秒後に 4・リザルトで 3 秒後に 3 を実キーの口で押す）。既定 0"));
@@ -568,6 +571,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	}
 	TickPracticeKeys(DeltaSeconds);
 	TickFlow(DeltaSeconds);   // 🔴 段 6: CORE CONQUEST の導線（規則の口の前 = ロールを当ててから始める）
+	TickRoleRequests();       // 🔴 段 6 ②: ネット越しのロールの依頼
 	TickRig(DeltaSeconds);
 	// 🔴 完成フェーズ 段 3: 規則（既定 切 = xgear.CCMatch 0）。機体を置き終えた後（最初の Tick の後）に始める
 	if (UXGearCCRules::MatchWanted())
@@ -587,6 +591,7 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			const int32 RoleSel = FMath::Clamp(GXGearCCRole < 0 ? 0 : GXGearCCRole, 0, RoleCount() - 1);
 			NP->Configure(PlayerTeam, RoleSel, GearKeyForRole(RoleSel));
 			NP->NameTag = ((*It)->PlayerState && !(*It)->PlayerState->GetPlayerName().IsEmpty()) ? (*It)->PlayerState->GetPlayerName() : FString(TEXT("PLAYER"));   // 🔴 段 6: 名札（その接続の名前）
+			AssignRole(NP, RoleSel, TEXT("入ってきた"), true);   // 🔴 段 6 ②: 入ってきた人も被らない（同じロールの味方の bot が譲る）
 			const int32 AutoL = XGearCCSimStat::NetAutoLoop();
 			if (AutoL > 0 && Brd().Loops.Num() > 0 && Brd().Loops[(AutoL - 1) % Brd().Loops.Num()].Pts.Num() >= 2)
 			{
@@ -3707,4 +3712,61 @@ void AXGearCCGameMode::OnSmokeEnd()
 	LogGearSum(TEXT("終了時"));
 	UE_LOG(LogTemp, Warning, TEXT("[CC-VERIFY] 終了時: CC の機体 %d 機 ｜ 自機の壁への接触 %d 回 ｜ 拠点の灯 %d ｜ リグ %s"),
 	       NPawn, NHits, View->SiteLights.Num(), RigStep < 0 ? TEXT("止まっている") : TEXT("🔴 途中"));
+}
+
+// ════ 🔴 段 6 ②: ロールの依頼（サーバー）════
+void AXGearCCGameMode::TickRoleRequests()
+{
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+	{
+		if (It->PendingRoleReq < 0) { continue; }
+		const int32 R = It->PendingRoleReq;
+		It->PendingRoleReq = -1;
+		AssignRole(*It, R, TEXT("依頼（ServerRequestRole）"), false);
+	}
+}
+
+bool AXGearCCGameMode::AssignRole(AXGearCCPawn* P, int32 R, const TCHAR* Why, bool bForce)
+{
+	if (!P || P->bIsDecoy) { return false; }
+	R = FMath::Clamp(R, 0, RoleCount() - 1);
+	const int32 Old = P->RoleIdx;
+	const AXGearCCGameState* G = AXGearCCGameState::Get(GetWorld());
+	if (!bForce && G && G->MatchStartTime >= 0.f && G->Phase != EXGearCCPhase::PreMatch && !P->bDead)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] %s: 退けた %s → %s（試合中は倒れている間 = 復帰の画面でだけ）"), Why, *P->NameTag, Roles[R].Name);
+		return false;
+	}
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearCCPawn* O = *It;
+		if (O == P || O->bIsDecoy || O->Team != P->Team || O->RoleIdx != R) { continue; }
+		const bool bHuman = O->IsPlayerControlled() || (GXGearCCRoleHumanHold == R + 1);   // 陰性対照 = その bot を人と見なす
+		if (bHuman)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] %s: 退けた %s → %s（同じチームの人 %s が使っている%s）"), Why, *P->NameTag, Roles[R].Name, *O->NameTag,
+			       O->IsPlayerControlled() ? TEXT("") : TEXT("・xgear.CCRoleHumanHold の陰性対照"));
+			return false;
+		}
+	}
+	FString Yield = TEXT("なし");
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+	{
+		AXGearCCPawn* D = *It;
+		if (D == P || D->bIsDecoy || D->IsPlayerControlled() || D->Team != P->Team || D->RoleIdx != R || R == Old) { continue; }
+		D->RoleIdx = Old;   // 人が優先 = bot は依頼した人の前のロールへ移る
+		D->GearKey = GearKeyForRole(Old);
+		D->ApplyGear(D->GearKey);
+		D->ApplyRole(Old);
+		D->ApplyTeamLook();
+		if (Rules) { Rules->OnRoleChanged(D); }
+		Yield = FString::Printf(TEXT("%s（%s → %s）"), *D->NameTag, Roles[R].Name, Roles[Old].Name);
+	}
+	P->Configure(P->Team, R, GearKeyForRole(R));
+	if (Rules) { Rules->OnRoleChanged(P); }
+	int32 Dup = 0;
+	TSet<int32> Seen;
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->Team == P->Team && !It->bIsDecoy) { if (Seen.Contains(It->RoleIdx)) { ++Dup; } Seen.Add(It->RoleIdx); } }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] %s: 認めた %s %s → %s ｜ 譲った bot = %s ｜ 自分のチームのロールの重なり %d"), Why, *P->NameTag, Roles[FMath::Clamp(Old, 0, RoleCount() - 1)].Name, Roles[R].Name, *Yield, Dup);
+	return true;
 }

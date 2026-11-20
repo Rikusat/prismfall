@@ -1355,6 +1355,23 @@ void AXGearCCPawn::OnRep_Dead()
 	SetActorEnableCollision(!bDead);   // 倒れた機体は当たらない（弾も通る）
 }
 
+// 🔴 段 6 ②: ロールの依頼の口（サーバー）= 番号の範囲と回数だけここで見て、残りの確かめは GameMode（N-2 = 機体は GameMode を読まない）
+static int32 GXGearCCRoleReq = -1;
+static FAutoConsoleVariableRef CVarXGearCCRoleReq(TEXT("xgear.CCRoleReq"), GXGearCCRoleReq,
+	TEXT("CC 段 6 ② の台本（クライアント）: 0〜4 = 8 秒にそのロールを 1 回だけ頼む（ServerRequestRole）。既定 -1"));
+void AXGearCCPawn::ServerRequestRole_Implementation(uint8 R)
+{
+	const float T = GetWorld()->GetTimeSeconds();
+	if (T - LastRoleReqT < 0.5f || int32(R) >= RoleCount())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 依頼を退けた %s（%s・番号 %d）"), *GetName(), int32(R) >= RoleCount() ? TEXT("番号の外") : TEXT("0.5 秒に 1 回まで"), int32(R));
+		return;
+	}
+	LastRoleReqT = T;
+	PendingRoleReq = int32(R);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 依頼が届いた %s → %s（確かめは GameMode）"), *GetName(), Roles[int32(R)].Name);
+}
+
 void AXGearCCPawn::OnRep_Config()
 {
 	ApplyRole(RoleIdx);
@@ -1364,6 +1381,7 @@ void AXGearCCPawn::OnRep_Config()
 	{
 		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { It->ApplyTeamLook(); }   // 自機のチームが決まった = 全機の相対色を塗り直す
 	}
+	if (IsLocallyControlled() && GetNetMode() == NM_Client) { UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 手元: 自機のロール = %s（チーム %d）"), Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name, Team); }   // 🔴 段 6 ②
 	UE_LOG(LogTemp, Warning, TEXT("[CC-NET] 設定が届いた %s ｜ チーム %d・役割 %s・鍵 %s・版 %d"), *GetName(), Team, Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name, *GearKey, int32(ConfigSerial));
 }
 
@@ -1968,6 +1986,13 @@ void AXGearCCPawn::TickNet(float Dt)
 
 void AXGearCCPawn::Tick(float DeltaSeconds)
 {
+	// 🔴 段 6 ② の台本（クライアント）: xgear.CCRoleReq <r> = 設定が届いた後の 8 秒に 1 回だけ頼む
+	if (GXGearCCRoleReq >= 0 && !bRoleReqSent && GetNetMode() == NM_Client && IsLocallyControlled() && ConfigSerial > 0 && GetWorld()->GetTimeSeconds() >= 8.f)
+	{
+		bRoleReqSent = true;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-ROLE] 手元: ロールを頼んだ → %s（今 %s）"), Roles[FMath::Clamp(GXGearCCRoleReq, 0, RoleCount() - 1)].Name, Roles[FMath::Clamp(RoleIdx, 0, RoleCount() - 1)].Name);
+		ServerRequestRole(uint8(FMath::Clamp(GXGearCCRoleReq, 0, RoleCount() - 1)));
+	}
 	XGEAR_GT_SCOPE("CCPawn.Tick");
 	Super::Tick(DeltaSeconds);
 	TickNet(DeltaSeconds);   // 🔴 段 2: 網の役を決める・他機の姿を置く・入力を送る（スタンドアロンでは何もしない）

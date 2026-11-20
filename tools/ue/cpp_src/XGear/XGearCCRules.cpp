@@ -1058,3 +1058,12 @@ void UXGearCCRules::LogDecoyTab(const TCHAR* Why)
 	UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-TAB] %s: 敵に見える得点表で分身を見分けた回数 %d（本物を当てた %d）・機会（名札の同じ機体が 2 以上でコアの内部がちょうど 1）%d 回り（名札の同じ機体が 2 以上 %d 回り = 内部 0 が %d・2 以上が %d）｜ 敵の行の欄 = %s"),
 	       Why, TabHit, TabHitReal, TabOpp, TabMulti, TabIn0, TabIn2, GXGearCCTabAll == 0 ? TEXT("撃破・アシスト・被撃破（xgear.CCTabAll 0）") : TEXT("全部（xgear.CCTabAll 1 = 陰性対照）"));
 }
+
+// 🔴 段 6 ②: ロールが変わった（出撃の秒読み・倒れている間）= HP の上限とスキルの状態を新しいロールへ
+void UXGearCCRules::OnRoleChanged(AXGearCCPawn* P)
+{
+	if (!P || P->bIsDecoy) { return; }
+	P->MaxHP = RoleHP[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)];
+	if (!P->bDead) { P->HP = P->MaxHP; }
+	ResetSkill(P, false);
+}
