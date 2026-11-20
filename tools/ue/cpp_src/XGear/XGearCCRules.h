@@ -77,6 +77,8 @@ private:
 	void TickOperator(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
 	void TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
 	void TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
+	void TickBridgePush();       // 倒れてくる橋の下の機体を外へ押す（docs/89 §13.4-17）
+	int32 BridgePushes = 0;      // 証人
 	void TickDecoys();
 	AXGearCCPawn* SpawnDecoy(AXGearCCPawn* Of, float Steer, float SideM);
 	void PopDecoy(AXGearCCPawn* Decoy, AXGearCCPawn* By);

@@ -261,6 +261,7 @@ bool UXGearCCMovement::FlyPointAllowed(const FVector2D& P) const
 	// 降りに行ってよい点: コアの円の外・盤面の境界の内・敵の拠点の区画の外
 	if (bNoFlyOn && FVector2D::DistSquared(P, NoFlyCm) < NoFlyRCm * NoFlyRCm) { return false; }
 	if (bBoundsOn && (P.X < BoundsMinCm.X || P.X > BoundsMaxCm.X || P.Y < BoundsMinCm.Y || P.Y > BoundsMaxCm.Y)) { return false; }
+	if (XGearCCExt::InBridgeFall(P, 300.f)) { return false; }   // 橋（倒れてくる先・橋の上）へは降りに行かない
 	if (bZonesOn)
 	{
 		for (int32 Zi = 0; Zi < NEnemyBase && Zi < 2; ++Zi) { if (FVector2D::DistSquared(P, EnemyBaseCm[Zi]) < FMath::Square(EnemyBaseRCm + 300.f)) { return false; } }

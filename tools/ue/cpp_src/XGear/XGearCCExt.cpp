@@ -76,6 +76,7 @@ namespace
 		FVector PivotUE = FVector::ZeroVector, AxisUE = FVector::ForwardVector;
 		FVector TipDownUE = FVector::ZeroVector, TipUpUE = FVector::ZeroVector;
 		float UpDeg = 82.5f, FallSec = 20.f;
+		float HalfWCm = -1.f;        // 葉の幅の半分（軸の向きへの広がり・葉のアクタから 1 回だけ測る）
 		TArray<TWeakObjectPtr<AActor>> Leaf, Bar, Chute;
 		TArray<TWeakObjectPtr<AActor>> LeafF;   // 🔴 C-4H 段 6: 葉と一緒に回る物（CCK_MOVE_<名>_LEAF = 資産・残りの写しの類）
 		TArray<FTransform> LeafF0;              // 倒れた姿の変換（集めた時）
@@ -564,6 +565,51 @@ bool XGearCCExt::ParseRow(const TArray<FString>& P)
 }
 
 int32 XGearCCExt::NumBridges() { return GBridges.Num(); }
+
+float XGearCCExt::BridgeAngleDeg(int32 Index) { return GBridges.IsValidIndex(Index) ? GBridges[Index].Angle : -1.f; }
+
+bool XGearCCExt::InBridgeFall(const FVector2D& P, float MarginCm, int32* OutIndex, FVector2D* OutSide, float* OutAlongCm)
+{
+	for (int32 i = 0; i < GBridges.Num(); ++i)
+	{
+		FBridge& Br = GBridges[i];
+		const FVector2D A(Br.PivotUE.X, Br.PivotUE.Y), B(Br.TipDownUE.X, Br.TipDownUE.Y);
+		FVector2D Sp = B - A;
+		const float L = float(Sp.Size());
+		if (L < 1.f) { continue; }
+		Sp /= L;
+		const FVector2D Sd(-Sp.Y, Sp.X);
+		if (Br.HalfWCm < 0.f)
+		{
+			// 葉の幅 = 葉のアクタの箱を軸の向き（= 幅の向き）へ映した広がり（軸のまわりに回っても変わらない）
+			float Hw = 0.f;
+			auto Grow = [&](AActor* Ac)
+			{
+				if (!Ac) { return; }
+				const FBox Bx = Ac->GetComponentsBoundingBox(true);
+				if (!Bx.IsValid) { return; }
+				const FVector C = Bx.GetCenter(), E = Bx.GetExtent();
+				const FVector Ax = FVector(Br.AxisUE.X, Br.AxisUE.Y, 0.f).GetSafeNormal();
+				Hw = FMath::Max(Hw, float(FMath::Abs(FVector::DotProduct(C - Br.PivotUE, Ax)) + FMath::Abs(E.X * Ax.X) + FMath::Abs(E.Y * Ax.Y)));
+			};
+			for (const TWeakObjectPtr<AActor>& Lw : Br.Leaf) { Grow(Lw.Get()); }
+			for (const TWeakObjectPtr<AActor>& Lw : Br.LeafF) { Grow(Lw.Get()); }
+			if (Hw <= 0.f) { continue; }   // 葉をまだ集めていない = 次に聞かれたときに測る
+			Br.HalfWCm = FMath::Clamp(Hw, 200.f, 2000.f);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 橋 %s の倒れてくる先 = 軸の点から %.1f m・幅 %.1f m"), *Br.Name, L / 100.f, Br.HalfWCm * 2.f / 100.f);
+		}
+		const FVector2D D = P - A;
+		const float U = float(FVector2D::DotProduct(D, Sp)), V = float(FVector2D::DotProduct(D, Sd));
+		if (U >= -MarginCm && U <= L + MarginCm && FMath::Abs(V) <= Br.HalfWCm + MarginCm)
+		{
+			if (OutIndex) { *OutIndex = i; }
+			if (OutSide) { *OutSide = Sd * ((V >= 0.f) ? 1.f : -1.f); }
+			if (OutAlongCm) { *OutAlongCm = U; }
+			return true;
+		}
+	}
+	return false;
+}
 // 🔴 C-4H 段 4: 資産へ替わった仮の形の札を出さない。ph 行の発注の文の中の鍵（CC_TB_TOWER_01 など）の資産が見えていれば札を出さない・数えない
 static TSet<FString> GAssetVisibleKeys;
 static double GAssetVisT = -1.0;

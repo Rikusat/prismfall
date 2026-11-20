@@ -33,6 +33,10 @@ namespace XGearCCExt
 	bool GetHatch(int32 I, FVector2D& OutC, float& OutZTop, float& OutZFloor, float& OutSize);
 	FString HatchName(int32 I);                           // 例 "SE#0"
 	int32 HatchAt(const FVector2D& MapXY, float MarginM);  // 落とし口の外接円 + MarginM の内 = 添字 / 外 = -1
+	// 🔴 段 4 波 4（docs/89 §13.4-16・17）: 橋が倒れてくる先 = 葉の倒れた姿の足跡（軸の点 → 先・葉の幅）。世界の XY（cm）が足跡 + 余白の内か
+	//   OutSide = 足跡の外へ出る向き（長い辺に垂直・近い側）/ OutAlongCm = 軸の点からの距離（葉の高さの計算に使う）
+	bool InBridgeFall(const FVector2D& WorldXY, float MarginCm, int32* OutIndex = nullptr, FVector2D* OutSide = nullptr, float* OutAlongCm = nullptr);
+	float BridgeAngleDeg(int32 Index);                    // 今の角（倒れた姿 = 0）。橋が無ければ -1
 	void SetBridgeCmd(int32 Cmd);                         // リグ用: xgear.CCBridge を書く（-1 = 配置ファイルの既定）
 	int32 BridgeCmd();
 }

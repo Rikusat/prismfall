@@ -12,6 +12,7 @@
 #include "XGearCCTeamState.h"
 #include "XGearCCDrone.h"
 #include "XGearCCBoard.h"
+#include "XGearCCExt.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
@@ -539,6 +540,30 @@ void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
 	}
 }
 
+void UXGearCCRules::TickBridgePush()
+{
+	// 🔴 docs/89 §13.4-17: 倒れてくる橋の下に居た機体は外へ押し出される・無傷。倒れている途中だけ（立っている・倒れ切った橋は押さない）
+	if (!GS || GS->BridgeFallTime < 0.f) { return; }
+	UWorld* W = GetWorld();
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		AXGearCCPawn* P = *It;
+		if (P->bDead || !P->Move || P->Move->bFlying || P->Move->ExtT > 0.f) { continue; }
+		const FVector L = P->GetActorLocation();
+		int32 Bi = -1;
+		FVector2D Side = FVector2D::ZeroVector;
+		float Along = 0.f;
+		if (!XGearCCExt::InBridgeFall(FVector2D(L.X, L.Y), P->Move->PushRCm, &Bi, &Side, &Along)) { continue; }
+		const float Up = XGearCCExt::BridgeUpFrac(Bi), Ang = XGearCCExt::BridgeAngleDeg(Bi);
+		if (Up <= 0.002f || Up >= Skill::BridgePushUpFrac) { continue; }   // 倒れ切った = 床 / まだ高い = 押さない
+		const float LeafH = FMath::Max(0.f, Along) * FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(Ang, 0.f, 89.f)));   // その機体の所の葉の高さ（軸の点から）
+		if (LeafH > Skill::BridgePushLeafM * 100.f) { continue; }
+		P->Move->AddPush(Side, Skill::BridgePushMps * 100.f, Skill::BridgePushSec);
+		++BridgePushes;
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 倒れてくる橋の下の %s を外へ押した（橋 %d・立ち具合 %.2f・葉の高さ %.1f m）"), MatchT(), *P->GetName(), Bi, Up, LeafH / 100.f);
+	}
+}
+
 void UXGearCCRules::EnsureTeamStates()
 {
 	UWorld* W = GetWorld();
@@ -735,6 +760,7 @@ void UXGearCCRules::TickSkills(float Dt)
 	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerPrune(Now()); } }
 	TickDrones(Dt);
 	TickDecoys();
+	TickBridgePush();
 	// ---- 1. この回りに集める効果を戻す・時間で切れる物を進める ----
 	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 	{
@@ -888,6 +914,54 @@ void UXGearCCRules::TickSkills(float Dt)
 			if (It->IsPlayerControlled() || It->bIsDecoy || It->bDead || It->RoleIdx != 4 || !It->Move) { continue; }
 			It->Move->bSkillQ = (Ct >= 2.f && Ct < 2.2f);
 			It->Sk.CloneReadyAt = FMath::Min(It->Sk.CloneReadyAt, Now() + 7.f);   // 試し: 10 秒の周期で出せるように
+		}
+	}
+	// ---- 試し（台本 16 = 倒れる橋。xgear.CCEndgameSec 10 と一緒に）: 3 秒 = 人でない 2 機を、橋 0 の倒れてくる先（M0）と、その横 14 m（M1 = 対照）へ置く ----
+	if (RuleTestMode() == 16 && InPlay() && XGearCCExt::NumBridges() > 0)
+	{
+		TArray<AXGearCCPawn*> Np;
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (!It->IsPlayerControlled() && !It->bIsDecoy && It->Move) { Np.Add(*It); } }
+		Np.Sort([](const AXGearCCPawn& A, const AXGearCCPawn& B) { return A.GetName() < B.GetName(); });
+		if (Np.Num() >= 2)
+		{
+			AXGearCCPawn* M0 = Np[0];
+			AXGearCCPawn* M1 = Np[1];
+			const UXGearCCBoard* Bd = UXGearCCBoard::Get(W);
+			if (SkillTestPh != 316 && GS->Elapsed() >= 3.f && Bd)
+			{
+				SkillTestPh = 316;
+				// 橋 0 の足跡の中を、軸の点から先へ 2 m 刻みで探して、床の在る最初の点（先の側から）へ M0 を置く
+				FVector2D Found = FVector2D::ZeroVector, Sd = FVector2D::ZeroVector;
+				bool bGot = false;
+				for (float Xs = -22000.f; Xs <= 22000.f && !bGot; Xs += 200.f)
+				{
+					for (float Ys = -22000.f; Ys <= 22000.f && !bGot; Ys += 200.f)
+					{
+						int32 Bi = -1; FVector2D S2; float Al = 0.f;
+						if (!XGearCCExt::InBridgeFall(FVector2D(Xs, Ys), -100.f, &Bi, &S2, &Al) || Bi != 0) { continue; }
+						float Zf = 0.f;
+						if (M0->Move->FlyClearAt(FVector(Xs, Ys, 3000.f), 0.f, Zf) || M0->Move->FlyFloorBelow(FVector(Xs, Ys, 3000.f), 0.f, Zf)) { Found = FVector2D(Xs, Ys); Sd = S2; bGot = true; }
+					}
+				}
+				if (bGot)
+				{
+					M0->PlaceAt(FVector2D(Found.X / 100.f, -Found.Y / 100.f), 0.f);
+					const FVector2D Q1 = Found + Sd * 1400.f;
+					M1->PlaceAt(FVector2D(Q1.X / 100.f, -Q1.Y / 100.f), 0.f);
+					TestStartCm = M0->GetActorLocation();
+					TestFwd = M1->GetActorLocation();
+				}
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 16: 橋 0 の倒れてくる先に床の在る点 %s → M0 = %s・M1（横 14 m = 対照）= %s"), MatchT(), bGot ? TEXT("在る") : TEXT("無い"), *M0->GetName(), *M1->GetName());
+			}
+			const int32 Slot = FMath::FloorToInt(GS->Elapsed());
+			if (SkillTestPh == 316 && Slot != TestSlot && GS->Elapsed() >= 4.f)
+			{
+				TestSlot = Slot;
+				const FVector L0 = M0->GetActorLocation(), L1 = M1->GetActorLocation();
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 橋: 立ち具合 %.3f ｜ M0 足跡の内 %d・置いた所から %.2f m・HP %.0f / %.0f・落下中 %d ｜ M1 足跡の内 %d・置いた所から %.2f m ｜ 押した %d 回"), MatchT(), XGearCCExt::BridgeUpFrac(0),
+				       XGearCCExt::InBridgeFall(FVector2D(L0.X, L0.Y), 0.f) ? 1 : 0, float(FVector::Dist2D(L0, TestStartCm)) / 100.f, M0->HP, M0->MaxHP, M0->Move->bDropping ? 1 : 0,
+				       XGearCCExt::InBridgeFall(FVector2D(L1.X, L1.Y), 0.f) ? 1 : 0, float(FVector::Dist2D(L1, TestFwd)) / 100.f, BridgePushes);
+			}
 		}
 	}
 	// ---- 2. 機体ごとのスキル ----
