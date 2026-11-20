@@ -273,7 +273,11 @@ void AXGearCCHUD::DrawHUD()
 					{
 						FHitResult Hv;
 						FCollisionQueryParams Qv(SCENE_QUERY_STAT(XGearCCMarkLOS), false);
-						if (GetWorld()->LineTraceSingleByObjectType(Hv, CamP, Ot->GetActorLocation() + FVector(0.f, 0.f, 60.f), ObjW, Qv)) { continue; }
+						const bool bLosLo = !GetWorld()->LineTraceSingleByObjectType(Hv, CamP, Ot->GetActorLocation() + FVector(0.f, 0.f, 60.f), ObjW, Qv);
+						// 🔴 段 6 b: 新しい見え = 高い点（+2.0 m）へも引く。画面に上半分が写っている機体（床の縁の向こう）に印が付く
+						const bool bLosHi = bV2 && !bLosLo && !GetWorld()->LineTraceSingleByObjectType(Hv, CamP, Ot->GetActorLocation() + FVector(0.f, 0.f, 200.f), ObjW, Qv);
+						if (!bLosLo && !bLosHi) { continue; }
+						if (bLosHi) { ++LookLosHiN; }
 					}
 					const FVector Sp = Project(Top);
 					if (Sp.Z <= 0.f || Sp.X < 0.f || Sp.X > W || Sp.Y < 0.f || Sp.Y > H) { continue; }
@@ -366,8 +370,8 @@ void AXGearCCHUD::DrawHUD()
 						const float Sk = ScM * 1.6f;
 						double TWk = 0.0, THk = 0.0;
 						Canvas->StrLen(F, Kn, TWk, THk);
-						DrawRect(FLinearColor(0.08f, 0.02f, 0.01f, 0.55f), Cx - float(TWk) * Sk * 0.5f - H * 0.014f, H * 0.575f - H * 0.004f, float(TWk) * Sk + H * 0.028f, float(THk) * Sk + H * 0.008f);
-						FCanvasTextItem Tk(FVector2D(Cx - float(TWk) * Sk * 0.5f, H * 0.575f), FText::FromString(Kn), F, FLinearColor(1.f, 0.6f, 0.35f));
+						DrawRect(FLinearColor(0.08f, 0.02f, 0.01f, 0.55f), Cx - float(TWk) * Sk * 0.5f - H * 0.014f, H * 0.385f - H * 0.004f, float(TWk) * Sk + H * 0.028f, float(THk) * Sk + H * 0.008f);
+						FCanvasTextItem Tk(FVector2D(Cx - float(TWk) * Sk * 0.5f, H * 0.385f), FText::FromString(Kn), F, FLinearColor(1.f, 0.6f, 0.35f));
 						Tk.Scale = FVector2D(Sk, Sk);
 						Tk.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.9f));
 						Canvas->DrawItem(Tk);
@@ -965,5 +969,6 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-TAB] 手元（%s）: 全員の行 %d（敵の行 %d・その制圧・与ダメ・回復の合計 %.0f）・味方だけの行 %d（全部の欄の合計 %.0f）・撃破の列 %d 行・見えている敵 %d"),
 		       GetNetMode() == NM_Client ? TEXT("クライアント") : TEXT("親"), G->TabRows.Num(), NEn, EnSum, NAl, AlCap, G->KillFeed.Num(), NSpot);
 	}
+	if (ExtrasLogged % 600 == 0 && bV2) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 印の見通し: 高い点（+2.0 m）だけが通って印が付いた %d 回（累計）"), LookLosHiN); }
 	if (++ExtrasLogged % 600 == 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 段 6 ③ の定位置: 撃破の列 %d 行（8 秒以内）・地図の見えている敵 %d・被弾の向き %s"), NFeed, NSpot, (GetWorld()->GetTimeSeconds() - HitDirT < 1.f) ? TEXT("出ている") : TEXT("—")); }
 }

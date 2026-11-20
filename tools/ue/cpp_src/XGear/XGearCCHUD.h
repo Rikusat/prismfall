@@ -42,6 +42,7 @@ private:
 	void DrawLookHitArc(float RelRad, float Age);
 	static const TCHAR* LookRoleGlyph(int32 R);
 	uint8 LookSeenPhase = 255;
+	int32 LookLosHiN = 0;      // 段 6 b: 高い点の見通しで印が付いた回数（計器）
 	float LookBannerT = -9.f, LookStatusLogT = -9.f, LookDeadLogT = -9.f;
 	FString LookBanner;
 	FLinearColor LookBannerC = FLinearColor::White;
