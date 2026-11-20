@@ -516,6 +516,22 @@ def main():
     step(3, "cpp_src → Source コピー", True,
          f"{len(src_files)} files（変更 {n_changed}）" + (f" / stale 削除 {stale}" if stale else ""))
 
+    # 🔴 docs/78 §5k-1（Ric 2026-11-20）: 日本語の書体の置き場 = assets/fonts/NotoSansJP-Regular.ttf（+ OFL.txt）。
+    #   在れば中身が違うときだけ <UE>/Content/XGearFonts/XGearJP.ttf・OFL.txt へ写す（HUD の書体の差し替えの口が読む）。
+    #   無ければ名指しして既定（エンジン同梱の DroidSansFallback）のまま = 黙って飛ばさない。
+    _font_src = os.path.join(REPO, "assets", "fonts", "NotoSansJP-Regular.ttf")
+    _font_dir = os.path.join(os.path.dirname(UPROJECT), "Content", "XGearFonts")
+    if os.path.exists(_font_src):
+        os.makedirs(_font_dir, exist_ok=True)
+        _fc = _sync(_font_src, os.path.join(_font_dir, "XGearJP.ttf"))
+        _ofl = os.path.join(REPO, "assets", "fonts", "OFL.txt")
+        if os.path.exists(_ofl):
+            _sync(_ofl, os.path.join(_font_dir, "OFL.txt"))
+        print(f"[READY 3/6] OK  書体 NotoSansJP-Regular.ttf → Content/XGearFonts/XGearJP.ttf（{'写した' if _fc else '同じ'}）"
+              f"{'' if os.path.exists(_ofl) else ' 🔴 OFL.txt が無い = 使用条件の文面を同梱できない（assets/fonts/OFL.txt を置く）'}", flush=True)
+    else:
+        print("[READY 3/6] --  書体: assets/fonts/NotoSansJP-Regular.ttf は無い = HUD の日本語はエンジン同梱の DroidSansFallback のまま（docs/78 §5k-1 = Ric の配置待ち）", flush=True)
+
     # v27 TURF: レジストリ（data/turf_balls.txt）を Content/XGear/Data へ配る（docs/31 §5）。
     # guardian_motions.txt は 12 スクリプトが運ぶが、TURF は取り込みスクリプトを持たないので
     # ready が運ぶ（= 「表に 1 行足して ready」で反映される）。
