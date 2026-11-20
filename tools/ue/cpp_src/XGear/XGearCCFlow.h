@@ -3,7 +3,8 @@
 //   → もう一度（同じロール）/ ロールを変えて / タイトル。試合の途中の Esc =「タイトルへ戻る？」（Enter で抜ける）。
 //   🔴 規則は変えない（得点・時計・相はサーバーの規則のまま）。ここは「いつ試合を始めるか」と「どの画面を出すか」だけ。
 //   🔴 段は手元だけの物（配らない）。HUD はここを読む（GameMode を読まない = docs/86 N-2）。キーを読むのは GameMode（親の機械）。
-//   🔴 離れたクライアント（形 A）がロールを選ぶ口（ServerRequestRole）はまだ無い = オンラインの段で足す。
+//   🔴 離れたクライアント（形 A）がロールを選ぶ口 = AXGearCCPawn::ServerRequestRole（段 6 ②・確かめは GameMode の AssignRole）。
+//      離れたクライアントの画面（ロール選択・復帰の画面）から口へ繋ぐのはオンラインの段（今は台本 xgear.CCRoleReq だけが呼ぶ）。
 #pragma once
 
 #include "CoreMinimal.h"
