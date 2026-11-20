@@ -40,6 +40,13 @@ def main():
             chks.append(dict(t=float(m.group(1)), nc=int(m.group(2)), miss=int(m.group(3)), full=int(m.group(4)), n=int(m.group(5))))
     miss = sum(c["miss"] for c in chks)
     print("[PUSH-CHECK] %s ｜ 並べた %d 回・数えた %d 回 ｜ 接している組の合計 %d・一覧に無い組の合計 %d" % (sys.argv[1], len(puts), len(chks), sum(c["nc"] for c in chks), miss))
+    if "--expect-pulse-off" in sys.argv:
+        # 🔴 監査 波 4 B-1 (e) の陰性対照（xgear.CCDecoyTell 2 = パルスが分身を飛ばす前の作り）: 分身の旗の行だけが落ち、本物の旗の行（陽性対照）は通るはず
+        dec_bad = bool(pulses) and any(p[2] < p[3] for p in pulses)
+        real_ok = bool(pulses) and all(p[1] >= 1 and p[0] == p[1] for p in pulses)
+        print("[PUSH-CHECK] 陰性対照（パルスが分身を飛ばす）%s 分身 %s・本物 %s" % ("✅ 名指しした" if (dec_bad and real_ok) else "🔴 見逃した",
+              ["%d / %d" % (p[2], p[3]) for p in pulses], ["%d / %d" % (p[0], p[1]) for p in pulses]))
+        return 0 if (dec_bad and real_ok) else 1
     if "--expect-off" in sys.argv:
         ok = miss > 0
         print("[PUSH-CHECK] 陰性対照（直す前のビルド）%s 一覧に無い組 %d" % ("✅ 名指しした" if ok else "🔴 見逃した", miss))
