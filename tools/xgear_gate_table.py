@@ -818,6 +818,19 @@ def v_cck_boot(lines):
                                                     '' if good else '（🔴 新盤面〔XGear_CCK_*〕のランではない）')
 
 
+def v_cck_comp(lines):
+    # 🔴 段 5（docs/90）: 新盤面の全段の編成 = 置いた機体から数えた行（[CC-COMP]）。8 機・1 チームでロールが被らない・どこかにジャマー（docs/89 §13.1）
+    r = re.compile(r'\[CC-COMP\] 編成: 機体 (\d+)（A (\d+)・B (\d+)）｜ A = (.*?)（重なり (\d+)）｜ B = (.*?)（重なり (\d+)）｜ ジャマー (\d+) 機')
+    m = [r.search(l) for l in lines]
+    m = [x for x in m if x]
+    if not m:
+        return None, '[CC-COMP] 編成 の行が無い'
+    g = m[-1].groups()
+    n, na, nb, dup_a, dup_b, nj = int(g[0]), int(g[1]), int(g[2]), int(g[4]), int(g[6]), int(g[7])
+    ok = (n == 8 and na == 4 and nb == 4 and dup_a == 0 and dup_b == 0 and nj >= 1)
+    return ok, '機体 %d（A %d・B %d）｜ A = %s（重なり %d）｜ B = %s（重なり %d）｜ ジャマー %d 機（8 機・重なり 0・ジャマー 1 機以上が条件）' % (n, na, nb, g[3], dup_a, g[5], dup_b, nj)
+
+
 def v_cck_slope(lines):
     # 🔴 C-2N-B: stall 0 だけでは足りない（1 回目の試験 = 長さ 0 の区間で機体がその場を回り続けても stall 0 だった）。
     #    区間が 8 秒進まない 0 回・全機が 1 周以上・坂の上で押している間の速さの下位 10% が這っていない（≥ 3.0 m/s =
@@ -898,12 +911,13 @@ GATES_CCK = [
     dict(key='cc_idle', title='入力なしで向きが変わらない', find=r'\[CC-RIG\] 自転', verdict=v_cc_idle),
     dict(key='cc_routes', title='到達時間（両陣営 ±5%・配置ファイルの経路の全部）', find=r'\[CC-RIG\] 到達', verdict=v_cc_routes),
     dict(key='cck_slope', title='坂の周回（8 機 = 4 対 4・stall 0・落下 0・進まない 0・全機 1 周以上・這わない・継ぎ目 ≤2cm・周回 8 本以上・周回が機体より多い盤面 = 2 回で全部）', find=r'\[CC-SLOPE\] 総括|\[CC-DROP\] 降下 ', verdict=v_cck_slope),
+    dict(key='cck_comp', title='編成（8 機・ロールは 1 チームで被らない・ジャマーが居る）', find=r'\[CC-COMP\]', verdict=v_cck_comp),
     dict(key='cck_core', title='コアの内部（8 機 = 4 対 4・十字の入口の通り抜け 6 + 内部の円 4 = 10 本を 2 回で全部・stall 0・落下 0・進まない 0・全機 1 周以上）', find=r'\[CC-CORE\] 総括', verdict=v_cck_core),
     dict(key='cck_hatch', title='落とし口の入り方（段 17・筒なしの自由落下・45 試し）', find=r'\[CC-HATCH-RIG\]', verdict=v_cck_hatch),
     dict(key='cck_fall', title='降下は落とし口から・内部の床へ（[CC-FALL] の全部）', find=r'\[CC-FALL\]|\[PERFW2\]|LogExit: Exiting|\[CC-(SLOPE|CORE|RIG)\] 開始', verdict=lambda L: v_cc_fall(L, True)),
     dict(key='cc_perf', title='性能（絶対判定）', find=r'\[PERFW\]', verdict=v_fps_min(60.0)),
 ]
-KINDS_CCK = {'cck_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的', 'cc_idle': '決定論的', 'cc_routes': '決定論的', 'cck_slope': '決定論的', 'cck_core': '決定論的', 'cck_hatch': '決定論的', 'cck_fall': '決定論的', 'cc_perf': '間欠的'}
+KINDS_CCK = {'cck_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的', 'cc_idle': '決定論的', 'cc_routes': '決定論的', 'cck_slope': '決定論的', 'cck_comp': '決定論的', 'cck_core': '決定論的', 'cck_hatch': '決定論的', 'cck_fall': '決定論的', 'cc_perf': '間欠的'}
 
 KINDS_CC = {'cc_keys': '決定論的', 'cc_aim': '決定論的', 'cc_boost': '決定論的', 'cc_boot': '致命的', 'cc_class': '決定論的', 'cc_tags': '決定論的', 'cc_spin': '決定論的',
             'cc_idle': '決定論的', 'cc_rudder': '決定論的', 'cc_vmax': '決定論的', 'cc_grid': '決定論的',

@@ -439,6 +439,17 @@ void AXGearCCGameMode::FirstTick()
 	{
 		It->FallZM = Brd().FallZM;   // 落下の下限（param fall_z）
 	}
+	{
+		// 🔴 段 5（docs/90 の閉じる証拠）: 置いた機体から編成を数えて 1 行（ロールは 1 チームで被らない・どこかにジャマー = docs/89 §13.1）
+		int32 Cnt[2][8] = { { 0 }, { 0 } };
+		int32 N[2] = { 0, 0 };
+		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (!It->bIsDecoy) { const int32 t = FMath::Clamp(It->Team, 0, 1); ++Cnt[t][FMath::Clamp(It->RoleIdx, 0, 7)]; ++N[t]; } }
+		FString Txt[2];
+		int32 Dup[2] = { 0, 0 };
+		for (int32 t = 0; t < 2; ++t) { for (int32 r = 0; r < RoleCount(); ++r) { for (int32 k = 0; k < Cnt[t][r]; ++k) { Txt[t] += (Txt[t].IsEmpty() ? TEXT("") : TEXT("・")); Txt[t] += Roles[r].Name; } if (Cnt[t][r] > 1) { Dup[t] += Cnt[t][r] - 1; } } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-COMP] 編成: 機体 %d（A %d・B %d）｜ A = %s（重なり %d）｜ B = %s（重なり %d）｜ ジャマー %d 機"),
+		       N[0] + N[1], N[0], N[1], *Txt[0], Dup[0], *Txt[1], Dup[1], Cnt[0][4] + Cnt[1][4]);
+	}
 	LastRole = GXGearCCRole;
 	LastMobK = GXGearCCMobK;
 	View->BeginView();   // 🔴 ④-2: 前のここ（LastBlue・LastCoreOwner の控え → RefreshLooks → ApplyLightSpecs … → 控え）= 中身はそのまま View へ

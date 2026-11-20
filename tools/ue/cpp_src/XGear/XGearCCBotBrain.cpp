@@ -157,6 +157,7 @@ namespace
 		{
 			float s = Bot::WFoeSub[R] * ((W.CoreOwn == 1 && !W.bContested) ? 1.4f : 0.7f);
 			if (Dist(Me.Pos, W.SubXY[Foe]) < 30.f) { s *= 1.6f; }
+			if (M.Objective == OFoeSub && Dist(Me.Pos, W.SubXY[Foe]) < 150.f) { s *= 2.2f; }   // 向かい始めたら、着くまで目的を変えにくく（1 回目の 20 試合 = 敵のサブへ着いた試合 0）
 			if (NClaim[OFoeSub] >= 1 && M.Objective != OFoeSub) { s *= 0.08f; }
 			S[OFoeSub] = s;
 		}

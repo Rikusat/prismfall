@@ -38,6 +38,14 @@ namespace
 			const FVector2D P = FMath::Lerp(A.P, B.P, float(i) / float(N));
 			float Z = 0.f;
 			if (!FloorAt(W, P, Zp + 2.f, Z) || FMath::Abs(Z - Zp) > 0.6f) { return false; }
+			// 🔴 船体の幅の分も床が在る事（名指し = 拠点の円の縁をかすめる繋ぎ。中心の線には床が在るが、船体の足元が縁の外へ出て「縁で止まる」運動に止められ続けた）
+			if (Len > 0.5f)
+			{
+				const FVector2D Side = FVector2D(-(B.P - A.P).Y, (B.P - A.P).X).GetSafeNormal() * 1.6f;
+				float Zs = 0.f;
+				if (!FloorAt(W, P + Side, Z + 2.f, Zs) || FMath::Abs(Zs - Z) > 0.6f) { return false; }
+				if (!FloorAt(W, P - Side, Z + 2.f, Zs) || FMath::Abs(Zs - Z) > 0.6f) { return false; }
+			}
 			Zp = Z;
 		}
 		if (FMath::Abs(Zp - B.Z) > 0.6f) { return false; }
