@@ -1184,3 +1184,24 @@ void UXGearCCRules::TickSpotted()
 	}
 	if (++SpotLogged % 40 == 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-SPOT] t=%.2f 見えている敵（味方だけの器）A %d・B %d"), MatchT(), NSeen[0], NSeen[1]); }
 }
+
+// ════ 🔴 段 5: bot の目と回す役が読む口（読むだけ）════
+AXGearCCTeamState* UXGearCCRules::TeamStateOf(int32 Team) const { return (Team >= 0 && Team < 2) ? TeamSt[Team].Get() : nullptr; }
+AXGearCCPawn* UXGearCCRules::HomePawn(int32 i) const { return Homes.IsValidIndex(i) ? Homes[i].P.Get() : nullptr; }
+float UXGearCCRules::RespawnInOf(const AXGearCCPawn* P) const
+{
+	for (const FHome& H : Homes) { if (H.P.Get() == P) { return (H.RespawnAt >= 0.f) ? FMath::Max(0.f, H.RespawnAt - Now()) : -1.f; } }
+	return -1.f;
+}
+bool UXGearCCRules::HomeOf(const AXGearCCPawn* P, FVector2D& OutXY, float& OutYaw) const
+{
+	for (const FHome& H : Homes) { if (H.P.Get() == P) { OutXY = H.XY; OutYaw = H.Yaw; return true; } }
+	return false;
+}
+bool UXGearCCRules::LastScanOf(int32 Team, FVector2D& OutXY, float& OutAgo) const
+{
+	if (Team < 0 || Team > 1 || ScanAt[Team] < -900.f) { return false; }
+	OutXY = ScanXY[Team];
+	OutAgo = Now() - ScanAt[Team];
+	return true;
+}

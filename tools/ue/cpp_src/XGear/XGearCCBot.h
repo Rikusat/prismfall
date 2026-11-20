@@ -1,0 +1,181 @@
+// XGearCCBot — CORE CONQUEST の bot（完成フェーズ 段 5・docs/89 §10・§10.1・docs/86 N-6）。🔴 サーバーだけで動く。
+//   3 つの層:
+//     目（XGearCCBotEye.cpp）  = 世界 → 写し（FView）。🔴 敵の機体を読むのは、印で囲んだ 1 つの関数だけ・読んでよい欄 = 台帳の許可表（data/cc_net_registry.json の bot_eye_foe_fields）
+//     頭（XGearCCBotBrain.cpp）= 写し → 操縦（FCmd）。🔴 機体のクラスを知らない（XGearCCPawn.h を読み込まない = 人に無い情報を読めない形）
+//     回す役（XGearCCBots.cpp）= 機体に付ける・種・操縦を人と同じ入力の構造体（FCCInput）へ・記録の行
+//   座標 = 盤面の座標（m・x = 東・y = 北・向き = 東 0° 反時計回り）。高さ z も m。世界への変換は回す役だけが行う。
+//   🔴 頭と目は手元の時計を読まない（試合の時間の積み上げと、配られたサーバーの時刻だけ = docs/86 N-3）。乱数 = 試合の種から機体ごとの流れ。
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UObject/Object.h"
+#include "XGearCCBot.generated.h"
+
+class AXGearCCPawn;
+class UXGearCCRules;
+class AXGearCCGameState;
+
+namespace XGearCCBot
+{
+	// ════ 写し（目が作る・頭が読む）════
+	struct FSelf
+	{
+		int32 Id = -1, Slot = 0, Team = 0, Role = 0;   // Id = 比べるためだけの番号 / Slot = bot の並びの番号（個性・巡回の位相）
+		FVector2D Pos = FVector2D::ZeroVector, Vel = FVector2D::ZeroVector;
+		float Z = 0.f, YawDeg = 0.f, SpeedMps = 0.f, VMaxMps = 10.f;
+		float HP = 0.f, MaxHP = 0.f, EN = 100.f, Ult = 0.f;
+		bool bDead = false, bFrozen = false, bStun = false, bSilence = false, bSlow = false, bFlying = false, bDropping = false;
+		bool bInOwnBase = false, bInCore = false;
+		float BoostMeter = 1.f;
+		float RespawnIn = -1.f;                 // 倒れている間 = 復帰までの秒
+		float HurtAgo = 1000.f;                 // 最後に被弾してからの秒
+		// 自分のスキル（持ち主の HUD に出ている物）: 再使用の残り秒（0 = 使える）
+		float CdQ = 0.f, CdE = 0.f;
+		int32 Charges = 0;                      // 壁の残り回数
+		bool bBeamOn = false;                   // ビームが繋がっている
+		float FlyEN = 100.f;
+		int32 Deaths = 0;                       // この試合で倒された数（持ち主の成績）
+		FVector2D HomeXY = FVector2D::ZeroVector;
+		float HomeYawDeg = 0.f;
+	};
+
+	struct FAlly
+	{
+		int32 Id = -1, Role = 0;
+		FVector2D Pos = FVector2D::ZeroVector, Vel = FVector2D::ZeroVector;
+		float Z = 0.f, YawDeg = 0.f, HP = 0.f, MaxHP = 0.f;
+		bool bDead = false, bHuman = false, bInCore = false, bLos = false;
+		int32 Objective = -1;                   // 味方の bot の今の目的（人 = −1）
+	};
+
+	// 🔴 敵の写し = 敵のクライアントに届く欄 + 見える出来事だけ（許可表）。影分身も同じ欄で入る
+	struct FFoe
+	{
+		int32 Id = -1, Role = 0;
+		FVector2D Pos = FVector2D::ZeroVector, Vel = FVector2D::ZeroVector;
+		float Z = 0.f, YawDeg = 0.f, MaxHP = 0.f;
+		uint8 Status = 0;                       // 1 麻痺 / 2 減速 / 4 封印（全員に見える旗）
+		bool bLos = false;                      // 自分から見通しが通る（撃てる）
+		bool bMarked = false;                   // 味方の印（スキャン・ドローン・分身を撃った）が付いている
+		bool bScanCovered = false;              // 味方のスキャンの円の内に居る（印が付かない = 分身と分かる）
+		float HPKnown = -1.f;                   // 分かっているときだけ（自分が当てた直後 2 秒・スキャンの印）。−1 = 分からない
+		float FireAgo = 1000.f;                 // 最後に撃ったのが見えてからの秒
+		bool bBeamingAlly = false, bBeamingFoe = false;   // 帯が見えている
+		bool bCheatDecoy = false;               // 🔴 陰性対照（xgear.CCBotCheat 1）のときだけ目が書く。既定 = 常に false
+	};
+
+	struct FWallSeg { FVector2D A = FVector2D::ZeroVector, B = FVector2D::ZeroVector; float EndIn = 0.f; };
+	struct FFieldV { FVector2D Pos = FVector2D::ZeroVector; float R = 0.f; uint8 Kind = 0; bool bMine = false; float EndIn = 0.f; };
+
+	struct FWorldV
+	{
+		float MatchT = 0.f, MatchLen = 480.f, EndgameAt = 300.f;
+		bool bInPlay = false, bEndgame = false, bOvertime = false;
+		float ScoreMine = 0.f, ScoreFoe = 0.f, Target = 600.f;
+		int32 CoreOwner = 0;                    // 0 中立 / 1 自分のチーム / 2 相手
+		int32 CoreCap = 0;                      // 制圧を進めている側（同じ読み）
+		float CoreProgress = 0.f;
+		bool bContested = false;
+		int32 NSub = 0;
+		FVector2D SubXY[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
+		int32 SubOwner[2] = { 0, 0 };           // 0 中立 / 1 自分 / 2 相手
+		float BridgeDownIn = -1.f;              // 橋を渡れるまでの秒（0 = 渡れる・< 0 = まだ倒れていない）
+		float ZoneRM = 31.f;
+		FVector2D BaseMine = FVector2D::ZeroVector, BaseFoe = FVector2D::ZeroVector;
+		TArray<FWallSeg, TInlineAllocator<4>> Walls;
+		TArray<FFieldV, TInlineAllocator<8>> Fields;
+	};
+
+	struct FView
+	{
+		FSelf Me;
+		TArray<FAlly, TInlineAllocator<4>> Allies;
+		TArray<FFoe, TInlineAllocator<12>> Foes;
+		FWorldV W;
+	};
+
+	// ════ 操縦（頭が出す）= 人のキーとマウスに当たる物だけ ════
+	struct FCmd
+	{
+		float Throttle = 0.f, Steer = 0.f;
+		bool bBrake = false, bBoost = false, bFire = false;
+		float AimYawDeg = 0.f, AimPitchDeg = 0.f;   // 撃つ向き（盤面の向き・上 = 正）
+		bool bQ = false, bE = false, bF = false, bAlt = false;
+		int32 WantRole = -1;                    // ロールの依頼（−1 = 無し）= 人と同じ口へ回す役が渡す
+	};
+
+	// ════ 強さ（3 段）════
+	struct FParams
+	{
+		int32 Level = 1;
+		float ReactSec = 0.30f, AimRateDps = 200.f, AimNoiseDeg = 1.8f, LeadK = 0.85f;
+	};
+	FParams MakeParams(int32 Level);
+
+	// ════ 道（XGearCCBotNav.cpp）════
+	struct FNav;
+
+	// ════ 頭の覚え（機体ごと）════
+	struct FMemory
+	{
+		FRandomStream Rng;
+		float Clock = 0.f;                      // 試合の時間の積み上げ（頭が進める）
+		// 道
+		TArray<FVector2D> Path;
+		int32 PathSeg = 0;
+		FVector2D Goal = FVector2D::ZeroVector;
+		int32 OrbitIdx = 0;
+		// 狙い
+		float AimYawDeg = 0.f, AimPitchDeg = 0.f;
+		bool bAimInit = false;
+		int32 TargetId = -1;
+		float TargetSeenT = 0.f;                // 今の的を続けて見ている秒
+		float NoiseYaw = 0.f, NoisePitch = 0.f;
+		// 動けない
+		float StuckT = 0.f, ReverseT = 0.f;
+		bool bWasDead = false;
+		// 計器（回す役が読む）
+		int32 Objective = 0;
+		int32 StuckN = 0;
+		float IdleSec = 0.f, AliveSec = 0.f, DistM = 0.f;
+	};
+
+	// 頭（XGearCCBotBrain.cpp）= 写しと覚えから操縦を決める。世界も機体も触らない
+	void Think(const FView& V, const FNav* Nav, const FParams& P, FMemory& M, float Dt, FCmd& Out);
+}
+
+UCLASS()
+class XGEAR5_API UXGearCCBots : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	static bool Wanted();                       // xgear.CCBots（−1 = 導線の試合だけ / 0 = 入れない / 1 = 入れる）
+	static bool FillWanted();                   // xgear.CCBotFill（無人の試合 = 自機の出撃点にも bot を置く）
+	static int32 CompSwap();                    // xgear.CCBotComp（1 = チームの編成を入れ替える）
+	void Begin(UXGearCCRules* InRules);
+	void Tick(float Dt);                        // 規則の側の Tick から（規則の前）
+
+private:
+	struct FBot
+	{
+		TWeakObjectPtr<AXGearCCPawn> P;
+		XGearCCBot::FMemory Mem;
+		XGearCCBot::FView View;
+		XGearCCBot::FParams Par;
+		XGearCCBot::FCmd Cmd;
+		float EyeT = 0.f;
+		FVector2D PrevXY = FVector2D::ZeroVector;
+		bool bPrevXY = false;
+	};
+	TArray<FBot> Bots;
+	UPROPERTY() TObjectPtr<UXGearCCRules> Rules;
+	int32 Seed = 0;
+	bool bBegun = false, bResultLogged = false, bOffLogged = false;
+	float DigestT = 0.f, AttachT = 0.f;
+	int32 DigestN = 0;
+	TSharedPtr<XGearCCBot::FNav> Nav;
+	void Attach();
+	void LogDigest(const AXGearCCGameState* GS);
+	void LogResult(const AXGearCCGameState* GS);
+};

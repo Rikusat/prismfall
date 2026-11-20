@@ -3,6 +3,8 @@
 #include "GameFramework/WorldSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
+#include "HAL/PlatformProcess.h"
+#include "Misc/App.h"
 
 static int32 GXGearCCSimCost = 0;
 static FAutoConsoleVariableRef CVarXGearCCSimCost(TEXT("xgear.CCSimCost"), GXGearCCSimCost,
@@ -124,3 +126,21 @@ void XGearCCSimStat::Report(UWorld* W)
 		}
 	}
 }
+
+// ════ 🔴 段 5: 無人の試合の歩調と種 ════
+static float GXGearCCPace = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCPace(TEXT("xgear.CCPace"), GXGearCCPace,
+	TEXT("CC 無人の試合の歩調（エンジンの固定の刻み -UseFixedTimeStep のときだけ効く）: 0 = 歩調なし（回せるだけ速く・既定）/ N = 実時間の N 倍になるように眠る。計算は変えない = 結果は同じはず"));
+float XGearCCSimStat::PaceK() { return GXGearCCPace; }
+void XGearCCSimStat::Pace()
+{
+	if (GXGearCCPace <= 0.f || !FApp::UseFixedTimeStep()) { return; }
+	static double T0 = 0.0;
+	static int64 N = 0;
+	const double NowS = FPlatformTime::Seconds();
+	if (N == 0) { T0 = NowS; }
+	++N;
+	const double Want = T0 + double(N) * FApp::GetFixedDeltaTime() / double(GXGearCCPace);
+	if (Want > NowS) { FPlatformProcess::Sleep(float(FMath::Min(Want - NowS, 0.25))); }
+}
+int32 XGearCCSimStat::EntropySeed() { return int32(FPlatformTime::Cycles64() % 1000000ull); }

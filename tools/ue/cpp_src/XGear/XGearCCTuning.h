@@ -241,6 +241,23 @@ namespace XGearCC
 	// ---- カメラ（PRISMFALL の候補 4 = XGearTuning の CAM_Preset*[4] を船体の大きさへ。Ric が部屋で決める）----
 	constexpr float CamArmK      = 1.5f;      // アーム長 = これ × max(船幅, 0.6 × 船長)
 	// 🔴 完成フェーズ 段 1（docs/86 §3）: 運動の固定の刻み /s。サーバーとクライアントが同じ刻みで同じ式を回す（予測と照合の前提）。0 = 前のまま（可変）= xgear.CCSimHz
+	// 🔴 完成フェーズ 段 5（docs/89 §10.1）: bot。数は全部ここ（Ric が遊んでから直す）
+	namespace Bot
+	{
+		inline const float ReactSec[]    = { 0.45f, 0.30f, 0.20f };   // 反応の遅れ（弱い / 普通 / 強い）
+		inline const float AimRateDps[]  = { 140.f, 200.f, 280.f };   // 狙いを回す速さ °/s
+		inline const float AimNoiseDeg[] = { 3.0f, 1.8f, 1.0f };      // 狙いの揺れ °
+		inline const float LeadK[]       = { 0.6f, 0.85f, 1.0f };     // 偏差の掛かり
+		constexpr float EyeHz = 10.f;          // 敵の見通しを引く回数 /秒（機体ごと・ずらす）
+		constexpr float SightM = 140.f;        // 自分の目の届く距離（狙いの向き ± SightConeDeg）
+		constexpr float SightConeDeg = 60.f;
+		constexpr float NearM = 25.f;          // この内は向きに依らず気付く
+		constexpr float ScanReadSec = 2.5f;    // 味方のスキャンの後、この秒の間は「円の内で印が無い = 分身」と読む（ジャマーの印 = 半分の 2.5 秒）
+		constexpr float ScanReadRM = 65.f;
+		constexpr float BridgeFallSec = 20.f;  // 橋が倒れ切るまで（配置ファイルの bridge 行と同じ数）
+		constexpr float OrbitRM = 14.f;        // コアの内部の巡回の半径
+		constexpr float StuckSec = 2.f, ReverseSec = 1.f;   // 進めない秒 → 後退する秒
+	}
 	constexpr float SimHzDefault = 120.f;
 	constexpr float CamHeightM   = 0.45f;     // 注視点の高さ（船体の中心から）
 	constexpr float CamPitchDeg  = -8.f;

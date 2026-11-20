@@ -505,6 +505,7 @@ void UXGearCCMovement::TickComponent(float DeltaTime, ELevelTick TickType,
 				Outbox.Add(NetIn);
 			}
 			else if (NetMode == ECCNetMode::ServerRemote) { ConsumeServerInput(); }
+			else if (bBotIn) { ApplyInput(BotIn); }   // 🔴 段 5: bot（回す役が置いた入力）
 			else if (bScript) { ApplyInput(ScriptInput(SimSteps - ScriptStep0)); }   // 🔴 台本（既定 切）= 入力は刻みの番号だけで決まる
 			{
 				XGearCCSimStat::FStepScope CostScope;   // 🔴 1 刻みの重さ（xgear.CCSimCost 1 のときだけ測る）

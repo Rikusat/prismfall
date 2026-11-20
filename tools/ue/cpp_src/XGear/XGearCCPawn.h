@@ -105,6 +105,7 @@ public:
 	UPROPERTY(Replicated) FXGearCCNetSkill NetSkill;                 // 🔴 持ち主だけ: EN・奥の手・再使用
 	// ---- 🔴 段 3: 主射撃 ----
 	float FireCredit = 0.f;           // サーバーの規則が使う（撃つ間隔）
+	float LastFireT = -1000.f;        // サーバーだけ（配らない）: 最後に弾を出した時刻 = 見える出来事（bot の目が読む・段 5）
 	int32 ZonesTeam = -99;            // 運動へ相手の拠点の区画を入れたときのチーム（変わったら入れ直す）
 	float LocalFireCredit = 0.f;      // クライアントの自機の見せ弾の間隔（サーバーと同じ式）
 	FVector MuzzleWorld(const FVector& Dir) const;   // 砲口（船体の中心の少し上・向きへ半長 + 0.6 m）

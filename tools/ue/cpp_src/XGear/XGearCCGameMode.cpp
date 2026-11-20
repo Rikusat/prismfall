@@ -8,6 +8,7 @@
 #include "XGearCCHUD.h"
 #include "XGearCCSimStat.h"    // 🔴 完成フェーズ 段 1: 刻みの計器（[CC-SIMCOST]・[CC-STATE]・[CC-SCRIPT]）
 #include "XGearCCRules.h"      // 🔴 完成フェーズ 段 3: 規則
+#include "XGearCCBot.h"        // 🔴 完成フェーズ 段 5: bot
 #include "XGearCCBoardView.h"   // 🔴 完成フェーズ 段 1 ④-2: 盤面の見えの適用
 #include "XGearCCGameState.h"   // 🔴 完成フェーズ 段 1: 規則の器（全員に配る試合の状態・持ち主の状態・持ち主の口）
 #include "XGearCCMovement.h"
@@ -304,16 +305,17 @@ void AXGearCCGameMode::SpawnDummies()
 	{
 		const int32 i = IdxInTeam[S.Team]++;
 		if (i >= TeamN) { ++NSkip; continue; }   // 1 チームの数を超える出撃点 = 置かない（出撃点は残す）
-		if (S.Team == PlayerTeam && i == 0)
+		if (S.Team == PlayerTeam && i == 0 && !(UXGearCCBots::FillWanted() && !PlayerPawn()))
 		{
-			continue;   // 自機の出撃点
+			continue;   // 自機の出撃点（🔴 段 5: 人の居ない無人の試合 = xgear.CCBotFill 1 = ここにも bot を置く）
 		}
 		const FTransform T(FRotator(0.f, MapYawToWorld(S.YawDeg), 0.f), MapToWorld(S.P, 100.f));
 		AXGearCCPawn* D = GetWorld()->SpawnActorDeferred<AXGearCCPawn>(AXGearCCPawn::StaticClass(), T, nullptr, nullptr,
 		                                                             ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 		if (!D) { continue; }
 		D->Team = S.Team;
-		D->RoleIdx = (TeamN == 4) ? ((S.Team == 1) ? Comp4B[i % UE_ARRAY_COUNT(Comp4B)] : Comp4[i % UE_ARRAY_COUNT(Comp4)]) : Comp5[i % UE_ARRAY_COUNT(Comp5)];
+		const bool bCompB = (S.Team == 1) != (UXGearCCBots::CompSwap() != 0);   // 🔴 段 5: xgear.CCBotComp 1 = 編成を入れ替える（側の偏りと役の偏りを分ける）
+		D->RoleIdx = (TeamN == 4) ? (bCompB ? Comp4B[i % UE_ARRAY_COUNT(Comp4B)] : Comp4[i % UE_ARRAY_COUNT(Comp4)]) : Comp5[i % UE_ARRAY_COUNT(Comp5)];
 		D->GearKey = GearKeyForRole(D->RoleIdx);
 		{
 			// 🔴 段 6: bot の名札（ロビーの名簿と同じ形の名前）
@@ -631,8 +633,15 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	if (UXGearCCRules::MatchWanted())
 	{
 		if (!Rules) { Rules = NewObject<UXGearCCRules>(this); Rules->Begin(); }
+		// 🔴 段 5: bot（規則の前 = 入力を置いてから規則と運動が回る）。計測リグが動いている間は入れない（リグは機体を直に操る 1 台だけの形）
+		if (UXGearCCBots::Wanted() && RigStep < 0)
+		{
+			if (!Bots) { Bots = NewObject<UXGearCCBots>(this); Bots->Begin(Rules); }
+			Bots->Tick(DeltaSeconds);
+		}
 		Rules->Tick(DeltaSeconds);
 	}
+	XGearCCSimStat::Pace();   // 🔴 段 5: 無人の試合の歩調（固定の刻みのときだけ）
 	// 🔴 完成フェーズ 段 1: 刻みの計器（既定は全部 切）
 	XGearCCSimStat::Report(GetWorld());
 	// 🔴 段 2: 後から入ってきた持ち主の機体（描かないサーバーに繋いだクライアント）を出撃点へ置いて設定する（1 回だけ）

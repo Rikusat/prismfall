@@ -224,6 +224,9 @@ public:
 	};
 	FCCInput MakeInput() const;                 // 今の入力の欄 → 構造体
 	void ApplyInput(const FCCInput& In);        // 構造体 → 入力の欄
+	// 🔴 段 5（docs/86 N-6）: bot の入力の口。回す役（UXGearCCBots）が置く → 刻みの頭で当てる（人の入力と同じ構造体・サーバーだけ）
+	bool bBotIn = false;
+	FCCInput BotIn;
 	void CaptureState(FCCMoveState& Out) const;
 	void RestoreState(const FCCMoveState& In);
 	static bool StateEqual(const FCCMoveState& A, const FCCMoveState& B, FString& OutWhy);   // 離散の欄は完全に一致・連続の欄は許す幅の内

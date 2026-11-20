@@ -808,6 +808,7 @@ void UXGearCCRules::TickOperator(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 				++N; ++MarksMade;
 			}
 			K.ScanReadyAt = Now() + Skill::ScanCdSec;
+			ScanAt[FMath::Clamp(P->Team, 0, 1)] = Now(); ScanXY[FMath::Clamp(P->Team, 0, 1)] = P->MapXY();   // 🔴 段 5: 味方の bot の目（スキャンの円の内で印が無い = 分身）
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f リコンスキャン %s（r %.0f m・敵 %d 機に %.0f 秒の印）"), T, *P->GetName(), Skill::ScanRM, N, Skill::ScanSec);
 			P->NetSkill.UseQ += 1;   // 🔴 段 6: 使った（手元の音）
 		}

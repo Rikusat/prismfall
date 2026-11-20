@@ -1,0 +1,280 @@
+// XGearCCBotEye — bot の目（完成フェーズ 段 5・docs/89 §10.1-2）。決まりは XGearCCBotEye.h の頭書き。
+//   印:
+//     // [BOT-EYE-FOE-BEGIN] 〜 // [BOT-EYE-FOE-END] = 敵の機体を読んでよい唯一の範囲（読む欄 = 台帳の許可表）
+//     // [BOT-EYE-OWN]   = 自分のチームの分身を除く行（味方の分身は味方に配られている = 味方だけの器の Decoys）
+//     // [BOT-EYE-NEG]   = 陰性対照（xgear.CCBotCheat 1）のときだけ通る行
+//     // [BOT-EYE-INSTR] = 計器（頭へ渡さない）
+#include "XGearCCBotEye.h"
+#include "XGearCCPawn.h"
+#include "XGearCCMovement.h"
+#include "XGearCCRules.h"
+#include "XGearCCGameState.h"
+#include "XGearCCTeamState.h"
+#include "XGearCCBoard.h"
+#include "XGearCCWall.h"
+#include "XGearCCExt.h"
+#include "XGearCCTuning.h"
+#include "EngineUtils.h"
+#include "Engine/World.h"
+
+using namespace XGearCCBot;
+using namespace XGearCC;
+
+namespace
+{
+	FVector2D VelToMap(const FVector& V) { return FVector2D(V.X / 100.f, -V.Y / 100.f); }
+	float YawOfMap(const FVector2D& D) { return FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)); }
+}
+
+void XGearCCBotEye::FillSelf(const FCtx& C, const AXGearCCPawn* Me, int32 Slot, FSelf& Out)
+{
+	Out = FSelf();
+	Out.Id = int32(Me->GetUniqueID());
+	Out.Slot = Slot;
+	Out.Team = Me->Team;
+	Out.Role = FMath::Clamp(Me->RoleIdx, 0, RoleCount() - 1);
+	const FVector L = Me->GetActorLocation();
+	Out.Pos = UXGearCCBoard::WorldToMap(L);
+	Out.Vel = VelToMap(Me->GetVelocity());
+	Out.Z = float(L.Z) / 100.f;
+	Out.YawDeg = Me->MapYawDeg();
+	Out.SpeedMps = Me->SpeedMps();
+	Out.HP = Me->HP;
+	Out.MaxHP = Me->MaxHP;
+	Out.EN = Me->Sk.EN;
+	Out.Ult = Me->Sk.Ult;
+	Out.bDead = Me->bDead;
+	Out.bInOwnBase = Me->InOwnBaseZone();
+	Out.HurtAgo = C.Now - Me->Sk.LastHurtTime;
+	Out.Deaths = int32(Me->CCStats.Deaths);
+	Out.Charges = Me->Sk.WallCharges;
+	Out.bBeamOn = Me->Sk.BeamAlly.IsValid() || Me->Sk.BeamFoe.IsValid();
+	if (const UXGearCCMovement* M = Me->Move)
+	{
+		Out.VMaxMps = M->VMaxMps;
+		Out.bFrozen = M->bFrozen;
+		Out.bStun = M->bStun;
+		Out.bSilence = M->bSilence;
+		Out.bSlow = M->SpeedK < 0.99f || M->bInSlowField;
+		Out.bFlying = M->bFlying;
+		Out.bDropping = M->bDropping;
+		Out.BoostMeter = M->BoostMeter;
+		Out.FlyEN = M->FlyEN;
+	}
+	if (C.Rules)
+	{
+		Out.bInCore = C.Rules->InCoreOf(Me);
+		Out.RespawnIn = C.Rules->RespawnInOf(Me);
+		C.Rules->HomeOf(Me, Out.HomeXY, Out.HomeYawDeg);
+	}
+	// 自分のスキルの再使用（持ち主の HUD に出ている物）
+	const FXGearCCSkillState& K = Me->Sk;
+	auto Left = [&C](float ReadyAt) { return FMath::Max(0.f, ReadyAt - C.Now); };
+	switch (Out.Role)
+	{
+	case 0: Out.CdQ = Me->Move ? FMath::Max(0.f, Me->Move->DashCdT) : 0.f; Out.CdE = Left(K.BreakReadyAt); break;
+	case 1: Out.CdQ = (K.WallCharges > 0) ? 0.f : FMath::Max(0.f, K.WallRechargeT); Out.CdE = Left(K.CanopyReadyAt); break;
+	case 2: Out.CdQ = 0.f; Out.CdE = 0.f; break;
+	case 3: Out.CdQ = Left(K.ScanReadyAt); Out.CdE = Left(K.DroneReadyAt); break;
+	default: Out.CdQ = Left(K.CloneReadyAt); Out.CdE = Left(K.PulseReadyAt); break;
+	}
+}
+
+void XGearCCBotEye::FillWorld(const FCtx& C, int32 Team, FWorldV& Out)
+{
+	Out = FWorldV();
+	const AXGearCCGameState* GS = C.GS;
+	if (!GS) { return; }
+	auto Rel = [Team](int32 Owner) { return (Owner < 0) ? 0 : ((Owner == Team) ? 1 : 2); };
+	Out.MatchT = GS->Elapsed();
+	Out.MatchLen = GS->MatchLengthSec;
+	Out.EndgameAt = GS->EndgameAtSec;
+	Out.bInPlay = GS->Phase == EXGearCCPhase::Playing || GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime;
+	Out.bEndgame = GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime;
+	Out.bOvertime = GS->Phase == EXGearCCPhase::Overtime;
+	Out.ScoreMine = GS->Score(Team);
+	Out.ScoreFoe = GS->Score(1 - Team);
+	Out.Target = GS->TargetScore;
+	Out.CoreOwner = Rel(GS->CoreOwner);
+	Out.CoreCap = Rel(GS->CoreCapTeam);
+	Out.CoreProgress = GS->CoreProgress;
+	Out.bContested = GS->bCoreContested;
+	Out.SubOwner[0] = Rel(GS->SubOwner0);
+	Out.SubOwner[1] = Rel(GS->SubOwner1);
+	if (const UXGearCCBoard* B = C.Board)
+	{
+		Out.ZoneRM = B->ZoneRM;
+		for (const FXGearCCSite& S : B->Sites)
+		{
+			if (S.Kind == TEXT("sub") && Out.NSub < 2) { Out.SubXY[Out.NSub++] = S.P; }
+			else if (S.Kind == TEXT("base") && S.Team == Team) { Out.BaseMine = S.P; }
+			else if (S.Kind == TEXT("base") && S.Team == 1 - Team) { Out.BaseFoe = S.P; }
+		}
+	}
+	// 橋（全員に配られた時刻から）: 倒れ始めた時刻 + 倒れる秒 = 渡れる
+	if (GS->BridgeFallTime >= 0.f)
+	{
+		Out.BridgeDownIn = FMath::Max(0.f, GS->BridgeFallTime + Bot::BridgeFallSec - C.Now);
+	}
+	// 壁（全員に配られるアクタ）: 固まった後の節の並び = 線分
+	for (TActorIterator<AXGearCCWall> It(C.W); It; ++It)
+	{
+		const AXGearCCWall* Wl = *It;
+		if (Wl->EndTime <= C.Now || Wl->Mask == 0) { continue; }
+		const FVector Ctr = Wl->GetActorLocation();
+		const float Yaw = float(Wl->GetActorRotation().Yaw);
+		int32 I0 = -1, I1 = -1;
+		for (int32 i = 0; i < AXGearCCWall::NodeN; ++i) { if (Wl->Mask & (1 << i)) { if (I0 < 0) { I0 = i; } I1 = i; } }
+		if (I0 < 0) { continue; }
+		FWallSeg S;
+		const FVector A = Ctr + AXGearCCWall::NodeOffsetCm(I0, Yaw), B2 = Ctr + AXGearCCWall::NodeOffsetCm(I1, Yaw);
+		const FVector2D Am = UXGearCCBoard::WorldToMap(A), Bm = UXGearCCBoard::WorldToMap(B2);
+		const FVector2D Dir = (Bm - Am).GetSafeNormal();
+		S.A = Am - Dir * 1.4f;
+		S.B = Bm + Dir * 1.4f;
+		if (I0 == I1) { const FVector2D Dw(FMath::Cos(FMath::DegreesToRadians(-Yaw)), FMath::Sin(FMath::DegreesToRadians(-Yaw))); S.A = Am - Dw * 1.4f; S.B = Am + Dw * 1.4f; }
+		S.EndIn = Wl->EndTime - C.Now;
+		Out.Walls.Add(S);
+	}
+	for (const FXGearCCField& F : GS->Fields)
+	{
+		if (F.EndTime <= C.Now) { continue; }
+		FFieldV V;
+		V.Pos = UXGearCCBoard::WorldToMap(FVector(F.Pos));
+		V.R = F.R;
+		V.Kind = F.Kind;
+		V.bMine = (int32(F.Team) == Team);
+		V.EndIn = F.EndTime - C.Now;
+		Out.Fields.Add(V);
+	}
+}
+
+void XGearCCBotEye::FillAllies(const FCtx& C, const AXGearCCPawn* Me, TArray<FAlly, TInlineAllocator<4>>& Out)
+{
+	Out.Reset();
+	const FVector Eye = Me->GetActorLocation() + FVector(0.f, 0.f, 80.f);
+	for (TActorIterator<AXGearCCPawn> It(C.W); It; ++It)
+	{
+		const AXGearCCPawn* A = *It;
+		if (A == Me || A->Team != Me->Team || A->MaxHP <= 0.f) { continue; }
+		if (A->bIsDecoy) { continue; }   // [BOT-EYE-OWN] 味方の分身は味方に「分身」と配られている = 味方としては数えない
+		FAlly V;
+		V.Id = int32(A->GetUniqueID());
+		V.Role = FMath::Clamp(A->RoleIdx, 0, RoleCount() - 1);
+		const FVector L = A->GetActorLocation();
+		V.Pos = UXGearCCBoard::WorldToMap(L);
+		V.Vel = VelToMap(A->GetVelocity());
+		V.Z = float(L.Z) / 100.f;
+		V.YawDeg = A->MapYawDeg();
+		V.HP = A->HP;            // 味方の HP は味方だけの器で配られている
+		V.MaxHP = A->MaxHP;
+		V.bDead = A->bDead;
+		V.bHuman = A->IsPlayerControlled();
+		V.bInCore = C.Rules ? C.Rules->InCoreOf(A) : false;
+		if (!A->bDead && FVector::DistSquared(L, Me->GetActorLocation()) <= FMath::Square(Bot::SightM * 100.f))
+		{
+			FHitResult Hr;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(CCBotEyeAlly), false);
+			Q.AddIgnoredActor(Me);
+			Q.AddIgnoredActor(A);
+			V.bLos = !C.W->LineTraceSingleByChannel(Hr, Eye, L + FVector(0.f, 0.f, 80.f), ECC_Visibility, Q);
+		}
+		Out.Add(V);
+	}
+}
+
+// [BOT-EYE-FOE-BEGIN]
+void XGearCCBotEye::FillFoes(const FCtx& C, const AXGearCCPawn* Me, float AimYawMapDeg, bool bTrace, TArray<FFoe, TInlineAllocator<12>>& InOut)
+{
+	TArray<FFoe, TInlineAllocator<12>> Prev = InOut;
+	InOut.Reset();
+	const AXGearCCTeamState* Ts = C.Rules ? C.Rules->TeamStateOf(Me->Team) : nullptr;
+	const FVector MyW = Me->GetActorLocation();
+	const FVector Eye = MyW + FVector(0.f, 0.f, 80.f);
+	const FVector2D MyXY = UXGearCCBoard::WorldToMap(MyW);
+	for (TActorIterator<AXGearCCPawn> It(C.W); It; ++It)
+	{
+		const AXGearCCPawn* Foe = *It;
+		if (Foe->Team == Me->Team || Foe->bDead || Foe->MaxHP <= 0.f) { continue; }
+		const int32 Id = int32(Foe->GetUniqueID());
+		const FVector Fw = Foe->GetActorLocation();
+		const FVector2D Fxy = UXGearCCBoard::WorldToMap(Fw);
+		const float Dist = float(FVector2D::Distance(Fxy, MyXY));
+		const bool bMarked = Ts && Ts->IsMarked(Foe, C.Now);
+		const bool bSpotted = Ts && Ts->Spotted.ContainsByPredicate([Foe](const TObjectPtr<AXGearCCPawn>& X) { return X.Get() == Foe; });
+		// 自分の目: 狙いの向き ±60°・140 m。近く（25 m）は向きに依らない
+		const bool bCone = Dist <= Bot::NearM
+			|| (Dist <= Bot::SightM && FMath::Abs(FRotator::NormalizeAxis(YawOfMap(Fxy - MyXY) - AimYawMapDeg)) <= Bot::SightConeDeg);
+		bool bLos = false;
+		if (bCone)
+		{
+			if (bTrace)
+			{
+				FHitResult Hr;
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(CCBotEyeFoe), false);
+				Q.AddIgnoredActor(Me);
+				Q.AddIgnoredActor(Foe);
+				bLos = !C.W->LineTraceSingleByChannel(Hr, Eye, Fw + FVector(0.f, 0.f, 80.f), ECC_Visibility, Q);
+			}
+			else if (const FFoe* Pv = Prev.FindByPredicate([Id](const FFoe& X) { return X.Id == Id; })) { bLos = Pv->bLos; }
+		}
+		if (!bLos && !bMarked && !bSpotted) { continue; }   // 見えていない = 写しに入れない（壁越しの位置を渡さない）
+		FFoe F;
+		F.Id = Id;
+		F.Role = FMath::Clamp(Foe->RoleIdx, 0, RoleCount() - 1);
+		F.Pos = Fxy;
+		F.Vel = VelToMap(Foe->GetVelocity());
+		F.Z = float(Fw.Z) / 100.f;
+		F.YawDeg = -float(Foe->GetActorRotation().Yaw);
+		F.MaxHP = Foe->MaxHP;
+		F.Status = Foe->StatusBits;
+		F.bLos = bLos;
+		F.bMarked = bMarked;
+		F.FireAgo = C.Now - Foe->LastFireT;
+		F.bBeamingAlly = Foe->BeamAlly != nullptr;
+		F.bBeamingFoe = Foe->BeamFoe != nullptr;
+		// 敵の HP = スキャンの印が載せているとき / 自分が当てた直後 2 秒（当てた本人だけに届く数）
+		const int32 MarkHp = Ts ? Ts->MarkHP(Foe, C.Now) : -1;
+		if (MarkHp >= 0) { F.HPKnown = float(MarkHp); }
+		else
+		{
+			for (const FXGearCCSkillState::FFoeHpSlot& Sl : Me->Sk.FoeHp)
+			{
+				if (Sl.T.Get() == Foe && C.Now - Sl.At <= 2.f) { F.HPKnown = Foe->HP; break; }
+			}
+		}
+		// 味方のスキャンの円の内に居たのに印が付いていない = 分身と分かる（人の画面でも同じ読み）
+		if (C.Rules)
+		{
+			FVector2D ScanXY; float ScanAgo = 1000.f;
+			if (C.Rules->LastScanOf(Me->Team, ScanXY, ScanAgo) && ScanAgo <= Bot::ScanReadSec && FVector2D::Distance(Fxy, ScanXY) <= Bot::ScanReadRM) { F.bScanCovered = true; }
+		}
+		if (C.bCheat) { F.bCheatDecoy = Foe->bIsDecoy; }   // [BOT-EYE-NEG] 陰性対照のときだけ: 分身の真偽を渡す
+		InOut.Add(F);
+	}
+}
+// [BOT-EYE-FOE-END]
+
+int32 XGearCCBotEye::CompareDecoyViews(const FFoe& Decoy, const FFoe& Real, FString* OutWhat)
+{
+	// 比べる = 名札に当たる欄（ロール・HP の上限・陰性対照の旗）。除く（名を出す）= 位置・向き・速度・Id・見通し・印・撃った時刻・帯・HP（行動で変わる欄）
+	int32 N = 0;
+	FString W;
+	if (Decoy.Role != Real.Role) { ++N; W += TEXT(" Role"); }
+	if (!FMath::IsNearlyEqual(Decoy.MaxHP, Real.MaxHP, 0.01f)) { ++N; W += TEXT(" MaxHP"); }
+	if (Decoy.bCheatDecoy != Real.bCheatDecoy) { ++N; W += TEXT(" bCheatDecoy"); }
+	if (OutWhat) { *OutWhat = W; }
+	return N;
+}
+
+bool XGearCCBotEye::IsDecoyId(UWorld* W, int32 Id, int32* OutOfId)
+{
+	// [BOT-EYE-INSTR] 計器だけ（「分身を撃った弾」を数える）。頭には渡さない
+	for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+	{
+		if (int32(It->GetUniqueID()) != Id) { continue; }
+		if (OutOfId) { *OutOfId = It->DecoyOf.IsValid() ? int32(It->DecoyOf->GetUniqueID()) : -1; }   // [BOT-EYE-INSTR]
+		return It->bIsDecoy;   // [BOT-EYE-INSTR]
+	}
+	return false;
+}

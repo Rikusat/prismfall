@@ -30,4 +30,8 @@ namespace XGearCCSimStat
 	void NoteStateTest(bool bEqual, const FString& Why, float PosErrCm, float YawErrDeg);
 	void NoteScript(const FString& Who, int64 RelStep, const FVector& PosCm, float YawDeg, float SpeedMps);
 	void Report(UWorld* W);              // 規則の側の Tick から毎フレーム呼ぶ（5 秒ごとに 1 行ずつ）
+	// 🔴 段 5: 無人の試合（エンジンの固定の刻み -UseFixedTimeStep）の歩調と、試合の種。時計を読むのはこのファイルだけ
+	float PaceK();                       // xgear.CCPace（0 = 歩調なし = 回せるだけ速く / N = 実時間の N 倍）
+	void Pace();                         // 規則の側の Tick の終わりに呼ぶ（固定の刻みのときだけ眠る）
+	int32 EntropySeed();                 // サーバーが決める試合の種（引数の種が無いとき）
 }

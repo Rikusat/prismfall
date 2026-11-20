@@ -31,6 +31,17 @@ public:
 	int64 ShotsFired = 0, ShotsHit = 0;         // 弾（サーバー）: 撃った数・敵の機体に当たった数
 	void SetHitSource(const FVector& Src) { PendingHitSrc = Src; bPendingHitSrc = true; }   // 🔴 監査 段 6 b C-4: 次の ApplyDamage の当たりの源
 	void OnRoleChanged(AXGearCCPawn* P);        // 🔴 段 6 ②: ロールが変わった = HP の上限とスキルの状態を新しいロールへ
+	// 🔴 段 5: bot の目と回す役が読む口（読むだけ）
+	AXGearCCTeamState* TeamStateOf(int32 Team) const;
+	bool InCoreOf(const AXGearCCPawn* P) const { return InCore(P); }
+	float RespawnInOf(const AXGearCCPawn* P) const;                       // 復帰までの秒（生きている = −1）
+	bool HomeOf(const AXGearCCPawn* P, FVector2D& OutXY, float& OutYaw) const;
+	int32 NumHomes() const { return Homes.Num(); }
+	AXGearCCPawn* HomePawn(int32 i) const;
+	int32 TestModeOf() const { return RuleTestMode(); }
+	bool LastScanOf(int32 Team, FVector2D& OutXY, float& OutAgo) const;   // そのチームの最後のリコンスキャン（味方は見ている）
+	FVector2D ScanXY[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
+	float ScanAt[2] = { -1000.f, -1000.f };
 
 private:
 	UPROPERTY() TObjectPtr<AXGearCCGameState> GS;

@@ -124,6 +124,7 @@ private:
 	void LogGearSum(const TCHAR* When);
 	UPROPERTY() TObjectPtr<AXGearShell> ShellActor;
 	UPROPERTY() TObjectPtr<class UXGearCCRules> Rules;   // 🔴 完成フェーズ 段 3: 規則（xgear.CCMatch 1 のときだけ動く）
+	UPROPERTY() TObjectPtr<class UXGearCCBots> Bots;     // 🔴 完成フェーズ 段 5: bot を回す役（xgear.CCBots・導線の試合）
 	UPROPERTY() TObjectPtr<AXGearCCBoardView> View;   // 🔴 完成フェーズ 段 1 ④-2: 盤面の見えの適用（この段では GameMode が生んで呼ぶ）
 	void PushStateToGameState();      // 規則の真実源 → AXGearCCGameState（View->TickView* の直前）
 	UPROPERTY() TArray<TObjectPtr<AXGearCCPawn>> Dummies;
