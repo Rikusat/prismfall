@@ -69,7 +69,7 @@ namespace XGearCC
 		constexpr float RecoverFieldRM = 14.f, RecoverFieldSec = 8.f, RecoverFieldHps = 120.f;
 		constexpr float SelfRepairWaitSec = 5.f, SelfRepairHps = 25.f;
 		// 倒れる橋（docs/89 §13.4-17）
-		constexpr float BridgePushUpFrac = 0.45f, BridgePushLeafM = 10.f, BridgePushMps = 14.f, BridgePushSec = 0.5f;   // 立ち具合がこれより下・葉がその機体の上 10 m より低い → 横へ 3.5 m ずつ
+		constexpr float BridgePushEndM = 4.f, BridgePushLeafM = 10.f, BridgePushMps = 14.f, BridgePushSec = 0.5f;   // 倒れ切った葉までの余白が 4 m 以下の所で、今の余白が 10 m 以下 → 横へ 3.5 m ずつ
 		// アサルト
 		constexpr float DashSec = 0.35f, DashDistM = 22.f, DashCdSec = 8.f, DashDamage = 120.f, DashTouchM = 1.f;
 		constexpr float DashPushMps = 24.f, DashPushSec = 0.4f;                    // 触れた敵を横へ（24 × 0.4 ÷ 2 = 4.8 m）

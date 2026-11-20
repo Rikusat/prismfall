@@ -553,6 +553,14 @@ def ext_layout_rows(B):
          "# bridge | 名前 | 陣営 | 軸の点 x | y | z | 軸の向き x | y | 立つ角° | 倒れる秒 | 倒れた姿の先 x | y | z | 立った姿の先 x | y | z",
          "#   葉の類（BR_<名前>_LEAF ほか）の頂点は倒れた姿の座標。立った姿 = 軸のまわりに 立つ角（右ねじ）。🔴 倒れる時刻は持たない（C-3）= 既定の姿は param bridge_default",
          "param | bridge_default | %s" % getattr(B, "bridge_default", "up")]
+    if br:
+        # 🔴 完成フェーズ 段 4 波 4: 橋が倒れてくる先（足跡）の数（XGearCCExt::InBridgeFall が読む = 壁を置けない・下の機体を外へ押す）
+        hd = br[0].get("head") or {}
+        L += ["# 橋が倒れてくる先（足跡）= 葉の幅・先の頭の幅と長さ・葉の厚み（m）",
+              "param | bridge_w | %.1f" % float(br[0].get("width", 10.0)),
+              "param | bridge_head_w | %.1f" % float(hd.get("tangent", 18.0)),
+              "param | bridge_head_len | %.1f" % (float(hd.get("r1", 29.0)) - float(hd.get("r0", 20.0))),
+              "param | bridge_thick | %.1f" % float(br[0].get("thick", 1.6))]
     for b in br:
         pv, ax = [float(v) for v in b["pivot"]], [float(v) for v in b["axis"]]
         tip = b.get("tip")

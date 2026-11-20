@@ -37,6 +37,12 @@ namespace XGearCCExt
 	//   OutSide = 足跡の外へ出る向き（長い辺に垂直・近い側）/ OutAlongCm = 軸の点からの距離（葉の高さの計算に使う）
 	bool InBridgeFall(const FVector2D& WorldXY, float MarginCm, int32* OutIndex = nullptr, FVector2D* OutSide = nullptr, float* OutAlongCm = nullptr);
 	float BridgeAngleDeg(int32 Index);                    // 今の角（倒れた姿 = 0）。橋が無ければ -1
+	// 足跡の枠: 軸の点（世界の XY・cm）・先への向き（軸に垂直・水平）・水平の長さ・幅の半分（主部）
+	bool BridgeFallFrame(int32 Index, FVector2D& OutPivot, FVector2D& OutDir, float& OutLenCm, float& OutHalfWCm);
+	// 葉の下面の高さ（世界の Z・cm）= 軸の点 → 先の直線で近似。AngleDeg < 0 = 今の角。葉が届いていない所 = 大きい数
+	float BridgeLeafZCm(int32 Index, float AlongCm, float AngleDeg);
+	int32 FallRule();                                     // xgear.CCBridgeFallRule（既定 1・0 = 足跡の決まりを切る = 陰性対照）
+	void SetFallRule(int32 V);
 	void SetBridgeCmd(int32 Cmd);                         // リグ用: xgear.CCBridge を書く（-1 = 配置ファイルの既定）
 	int32 BridgeCmd();
 }

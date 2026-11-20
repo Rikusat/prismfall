@@ -79,6 +79,8 @@ private:
 	void TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge);
 	void TickBridgePush();       // 倒れてくる橋の下の機体を外へ押す（docs/89 §13.4-17）
 	int32 BridgePushes = 0;      // 証人
+	TWeakObjectPtr<class AXGearCCPawn> TestBr[3];   // 台本 16・17: M0（葉が降りてくる所）・M1（横の対照）・M2（高い橋の下の対照）
+	FVector TestBrAt[3] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };
 	void TickDecoys();
 	AXGearCCPawn* SpawnDecoy(AXGearCCPawn* Of, float Steer, float SideM);
 	void PopDecoy(AXGearCCPawn* Decoy, AXGearCCPawn* By);

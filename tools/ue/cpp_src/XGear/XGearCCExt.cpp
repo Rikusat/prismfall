@@ -76,7 +76,6 @@ namespace
 		FVector PivotUE = FVector::ZeroVector, AxisUE = FVector::ForwardVector;
 		FVector TipDownUE = FVector::ZeroVector, TipUpUE = FVector::ZeroVector;
 		float UpDeg = 82.5f, FallSec = 20.f;
-		float HalfWCm = -1.f;        // 葉の幅の半分（軸の向きへの広がり・葉のアクタから 1 回だけ測る）
 		TArray<TWeakObjectPtr<AActor>> Leaf, Bar, Chute;
 		TArray<TWeakObjectPtr<AActor>> LeafF;   // 🔴 C-4H 段 6: 葉と一緒に回る物（CCK_MOVE_<名>_LEAF = 資産・残りの写しの類）
 		TArray<FTransform> LeafF0;              // 倒れた姿の変換（集めた時）
@@ -118,6 +117,10 @@ namespace
 		FVector PosUE = FVector::ZeroVector;
 	};
 	TArray<FBridge> GBridges;
+	// 🔴 段 4 波 4: 足跡の数 = 配置ファイルの param（bridge_w・bridge_head_w・bridge_head_len・bridge_thick）。Tick が読む。無ければこの既定（盤面 B の設計の数）
+	float GBrWCm = 1000.f, GBrHeadWCm = 1800.f, GBrHeadLenCm = 900.f, GBrThickCm = 160.f;
+	bool GBrParamLogged = false;
+	int32 GXGearCCBridgeFallRule = 1;
 	TArray<FRelic> GRelics;
 	TArray<FPh> GPhs;
 	int32 GDrops = 0;
@@ -507,6 +510,7 @@ namespace
 void XGearCCExt::Reset()
 {
 	GBridges.Reset();
+	GBrParamLogged = false;
 	GRelics.Reset();
 	GPhs.Reset();
 	GHatches.Reset();
@@ -568,39 +572,59 @@ int32 XGearCCExt::NumBridges() { return GBridges.Num(); }
 
 float XGearCCExt::BridgeAngleDeg(int32 Index) { return GBridges.IsValidIndex(Index) ? GBridges[Index].Angle : -1.f; }
 
+namespace
+{
+	FAutoConsoleVariableRef CVarXGearCCBridgeFallRule(TEXT("xgear.CCBridgeFallRule"), GXGearCCBridgeFallRule,
+		TEXT("CC 可動橋が倒れてくる先の決まり（docs/89 §13.4-16・17）: 1 = 入れる（既定・下の機体を外へ押す・壁を置けない・着地点に選べない）/ 0 = 切る（陰性対照）"));
+}
+
+int32 XGearCCExt::FallRule() { return GXGearCCBridgeFallRule; }
+void XGearCCExt::SetFallRule(int32 V) { GXGearCCBridgeFallRule = V; }
+
+bool XGearCCExt::BridgeFallFrame(int32 Index, FVector2D& OutPivot, FVector2D& OutDir, float& OutLenCm, float& OutHalfWCm)
+{
+	if (!GBridges.IsValidIndex(Index)) { return false; }
+	const FBridge& Br = GBridges[Index];
+	FVector2D Ax(Br.AxisUE.X, Br.AxisUE.Y);
+	if (!Ax.Normalize()) { return false; }
+	FVector2D Sp(-Ax.Y, Ax.X);
+	float L = float(FVector2D::DotProduct(FVector2D(Br.TipDownUE.X - Br.PivotUE.X, Br.TipDownUE.Y - Br.PivotUE.Y), Sp));
+	if (L < 0.f) { Sp = -Sp; L = -L; }
+	if (L < 100.f) { return false; }
+	OutPivot = FVector2D(Br.PivotUE.X, Br.PivotUE.Y);
+	OutDir = Sp;
+	OutLenCm = L;
+	OutHalfWCm = GBrWCm * 0.5f;
+	return true;
+}
+
+float XGearCCExt::BridgeLeafZCm(int32 Index, float AlongCm, float AngleDeg)
+{
+	FVector2D Pv, Sp;
+	float L = 0.f, Hw = 0.f;
+	if (!BridgeFallFrame(Index, Pv, Sp, L, Hw)) { return 1.e9f; }
+	const FBridge& Br = GBridges[Index];
+	const float Elev0 = FMath::Atan2(float(Br.TipDownUE.Z - Br.PivotUE.Z), L);
+	const float A = FMath::DegreesToRadians((AngleDeg >= 0.f) ? AngleDeg : ((Br.Angle >= 0.f) ? Br.Angle : Br.UpDeg));
+	const float El = FMath::Min(Elev0 + A, FMath::DegreesToRadians(89.5f));
+	const float Len3 = L / FMath::Max(FMath::Cos(Elev0), 0.01f);
+	if (AlongCm > Len3 * FMath::Cos(El) + 100.f) { return 1.e9f; }   // 立ち上がった葉の影の外
+	return float(Br.PivotUE.Z) + FMath::Max(AlongCm, 0.f) * FMath::Tan(El) - GBrThickCm;
+}
+
 bool XGearCCExt::InBridgeFall(const FVector2D& P, float MarginCm, int32* OutIndex, FVector2D* OutSide, float* OutAlongCm)
 {
+	if (GXGearCCBridgeFallRule == 0) { return false; }
 	for (int32 i = 0; i < GBridges.Num(); ++i)
 	{
-		FBridge& Br = GBridges[i];
-		const FVector2D A(Br.PivotUE.X, Br.PivotUE.Y), B(Br.TipDownUE.X, Br.TipDownUE.Y);
-		FVector2D Sp = B - A;
-		const float L = float(Sp.Size());
-		if (L < 1.f) { continue; }
-		Sp /= L;
+		FVector2D A, Sp;
+		float L = 0.f, Hw = 0.f;
+		if (!BridgeFallFrame(i, A, Sp, L, Hw)) { continue; }
 		const FVector2D Sd(-Sp.Y, Sp.X);
-		if (Br.HalfWCm < 0.f)
-		{
-			// 葉の幅 = 葉のアクタの箱を軸の向き（= 幅の向き）へ映した広がり（軸のまわりに回っても変わらない）
-			float Hw = 0.f;
-			auto Grow = [&](AActor* Ac)
-			{
-				if (!Ac) { return; }
-				const FBox Bx = Ac->GetComponentsBoundingBox(true);
-				if (!Bx.IsValid) { return; }
-				const FVector C = Bx.GetCenter(), E = Bx.GetExtent();
-				const FVector Ax = FVector(Br.AxisUE.X, Br.AxisUE.Y, 0.f).GetSafeNormal();
-				Hw = FMath::Max(Hw, float(FMath::Abs(FVector::DotProduct(C - Br.PivotUE, Ax)) + FMath::Abs(E.X * Ax.X) + FMath::Abs(E.Y * Ax.Y)));
-			};
-			for (const TWeakObjectPtr<AActor>& Lw : Br.Leaf) { Grow(Lw.Get()); }
-			for (const TWeakObjectPtr<AActor>& Lw : Br.LeafF) { Grow(Lw.Get()); }
-			if (Hw <= 0.f) { continue; }   // 葉をまだ集めていない = 次に聞かれたときに測る
-			Br.HalfWCm = FMath::Clamp(Hw, 200.f, 2000.f);
-			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 橋 %s の倒れてくる先 = 軸の点から %.1f m・幅 %.1f m"), *Br.Name, L / 100.f, Br.HalfWCm * 2.f / 100.f);
-		}
 		const FVector2D D = P - A;
 		const float U = float(FVector2D::DotProduct(D, Sp)), V = float(FVector2D::DotProduct(D, Sd));
-		if (U >= -MarginCm && U <= L + MarginCm && FMath::Abs(V) <= Br.HalfWCm + MarginCm)
+		const float HwU = (U >= L - GBrHeadLenCm - 200.f) ? (GBrHeadWCm * 0.5f) : Hw;   // 先の頭（落とし口のまわり）は広い
+		if (U >= -MarginCm && U <= L + MarginCm && FMath::Abs(V) <= HwU + MarginCm)
 		{
 			if (OutIndex) { *OutIndex = i; }
 			if (OutSide) { *OutSide = Sd * ((V >= 0.f) ? 1.f : -1.f); }
@@ -689,6 +713,20 @@ void XGearCCExt::SetNetBridge(bool bOn, float SecSinceFall)
 
 void XGearCCExt::Tick(UWorld* W, float Dt, const TMap<FString, FString>& Params)
 {
+	if (GBridges.Num() > 0 && !GBrParamLogged)
+	{
+		GBrParamLogged = true;
+		int32 NRead = 0;
+		auto Rd = [&](const TCHAR* Key, float& OutCm) { if (const FString* S = Params.Find(Key)) { const float V = FCString::Atof(**S); if (V > 0.f) { OutCm = V * 100.f; ++NRead; } } };
+		Rd(TEXT("bridge_w"), GBrWCm); Rd(TEXT("bridge_head_w"), GBrHeadWCm); Rd(TEXT("bridge_head_len"), GBrHeadLenCm); Rd(TEXT("bridge_thick"), GBrThickCm);
+		FVector2D Pv, Sp;
+		float L = 0.f, Hw = 0.f;
+		if (BridgeFallFrame(0, Pv, Sp, L, Hw))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EXT] 橋が倒れてくる先（足跡）= 軸の点から水平 %.1f m・幅 %.1f m（先の頭 %.1f m × %.1f m）・葉の厚み %.1f m ｜ 配置ファイルから読んだ数 %d / 4 ｜ 決まり xgear.CCBridgeFallRule = %d"),
+			       L / 100.f, GBrWCm / 100.f, GBrHeadWCm / 100.f, GBrHeadLenCm / 100.f, GBrThickCm / 100.f, NRead, GXGearCCBridgeFallRule);
+		}
+	}
 	if (!W) { return; }
 	if (GWorldRef.Get() != W)
 	{
