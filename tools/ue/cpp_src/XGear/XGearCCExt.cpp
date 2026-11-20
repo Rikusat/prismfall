@@ -613,6 +613,19 @@ float XGearCCExt::BridgeLeafZCm(int32 Index, float AlongCm, float AngleDeg)
 	return float(Br.PivotUE.Z) + FMath::Max(AlongCm, 0.f) * FMath::Tan(El) - GBrThickCm;
 }
 
+bool XGearCCExt::BridgeFallOutline(int32 Index, TArray<FVector2D>& OutPoly)
+{
+	OutPoly.Reset();
+	FVector2D A, Sp;
+	float L = 0.f, Hw = 0.f;
+	if (!BridgeFallFrame(Index, A, Sp, L, Hw)) { return false; }
+	const FVector2D Sd(-Sp.Y, Sp.X);
+	const float Uh = FMath::Max(0.f, L - GBrHeadLenCm - 200.f), Hh = GBrHeadWCm * 0.5f;   // 先の頭（InBridgeFall と同じ境）
+	auto P = [&](float U, float V) { OutPoly.Add(A + Sp * U + Sd * V); };
+	P(0.f, -Hw); P(Uh, -Hw); P(Uh, -Hh); P(L, -Hh); P(L, Hh); P(Uh, Hh); P(Uh, Hw); P(0.f, Hw);
+	return true;
+}
+
 bool XGearCCExt::BridgeBlocksWall(const FVector& FloorPt, float WallHCm)
 {
 	int32 Bi = -1;

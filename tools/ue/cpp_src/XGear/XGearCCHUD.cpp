@@ -69,6 +69,61 @@ void AXGearCCHUD::DrawHUD()
 				(GSm->CoreCapTeam >= 0 ? FString::Printf(TEXT("コア: %s が制圧中 %d%%"), GSm->CoreCapTeam == Mine ? TEXT("味方") : TEXT("相手"), FMath::RoundToInt(GSm->CoreProgress * 100.f)) :
 				 (GSm->CoreOwner < 0 ? FString(TEXT("コア: 中立")) : FString::Printf(TEXT("コア: %s が保持"), GSm->CoreOwner == Mine ? TEXT("味方") : TEXT("相手"))));
 			Mid(0.055f, CoreS, GSm->bCoreContested ? FLinearColor(1.f, 0.85f, 0.3f) : FLinearColor(0.85f, 0.9f, 1.f));
+			// ---- 🔴 段 6（docs/89 §7.2・17 項の 17）: 中央上の知らせの行（2.5 秒ずつ順に）= 変わり目を手元で拾う。機械の読み = [CC-EVENT] ----
+			{
+				auto Push = [&](const FString& Sx)
+				{
+					EventQ.Add(TPair<FString, float>(Sx, 2.5f));
+					UE_LOG(LogTemp, Warning, TEXT("[CC-EVENT] t=%.2f %s"), GSm->Elapsed(), *Sx);
+				};
+				if (GSm->MatchStartTime >= 0.f)
+				{
+					if (SeenCoreOwner != -2 && GSm->CoreOwner != SeenCoreOwner)
+					{
+						Push(GSm->CoreOwner < 0 ? FString(TEXT("コアが中立に戻った")) : (GSm->CoreOwner == Mine ? FString(TEXT("コアを取った")) : FString(TEXT("コアを取られた"))));
+					}
+					SeenCoreOwner = GSm->CoreOwner;
+					const int8 SubNow[2] = { GSm->SubOwner0, GSm->SubOwner1 };
+					for (int32 k = 0; k < 2; ++k)
+					{
+						if (SeenSub[k] != -2 && SubNow[k] != SeenSub[k] && SubNow[k] >= 0)
+						{
+							Push(FString::Printf(TEXT("サブ拠点 %d を%s"), k + 1, SubNow[k] == Mine ? TEXT("取った") : TEXT("取られた")));
+						}
+						SeenSub[k] = SubNow[k];
+					}
+					if (!bSeenBridgeWarn && GSm->Elapsed() >= GSm->EndgameAtSec - 20.f && GSm->Elapsed() < GSm->EndgameAtSec && GSm->Phase != EXGearCCPhase::Ended)
+					{
+						bSeenBridgeWarn = true;
+						Push(TEXT("終盤まで 20 秒 — 可動橋が倒れる（床の印の内から離れて）"));
+					}
+					if (SeenPhase != 255 && uint8(GSm->Phase) != SeenPhase)
+					{
+						if (GSm->Phase == EXGearCCPhase::Endgame) { Push(TEXT("終盤 — 橋 → 落とし口 → コアの内部へ降りられる")); }
+						if (GSm->Phase == EXGearCCPhase::Overtime) { Push(TEXT("延長")); }
+					}
+					SeenPhase = uint8(GSm->Phase);
+					if (!bSeenBridge && GSm->BridgeFallTime >= 0.f)
+					{
+						bSeenBridge = true;
+						Push(TEXT("可動橋が倒れる — 下に居ると外へ押し出される"));
+					}
+					for (int32 t = 0; t < 2; ++t)
+					{
+						if (!bSeen100[t] && GSm->TargetScore > 100.f && GSm->Score(t) >= GSm->TargetScore - 100.f)
+						{
+							bSeen100[t] = true;
+							Push(t == Mine ? FString(TEXT("味方 あと 100 P")) : FString(TEXT("相手 あと 100 P")));
+						}
+					}
+				}
+				if (EventQ.Num() > 0)
+				{
+					EventQ[0].Value -= GetWorld()->GetDeltaSeconds();
+					if (EventQ[0].Value <= 0.f) { EventQ.RemoveAt(0); }
+					else { Mid(0.09f, EventQ[0].Key, FLinearColor(1.f, 0.92f, 0.6f, FMath::Clamp(EventQ[0].Value / 0.4f, 0.f, 1.f))); }
+				}
+			}
 			Mid(0.92f, Me->bDead ? FString(TEXT("撃破された — 復帰を待っている")) : FString::Printf(TEXT("HP %d / %d"), FMath::CeilToInt(Me->HP), FMath::RoundToInt(Me->MaxHP)),
 			    Me->bDead ? FLinearColor(1.f, 0.4f, 0.35f) : FLinearColor::White);
 			// 🔴 段 4: 持ち主の計器（EN・奥の手）と自分の状態。形は段 6 で作り直す

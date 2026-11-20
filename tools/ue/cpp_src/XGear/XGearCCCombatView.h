@@ -31,4 +31,6 @@ private:
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Mesh;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Mid;
 	bool bHadGeom = false;
+	TArray<TArray<FVector>> BridgeMarkPts;   // 🔴 段 6（17 項の 17）: 倒れてくる先の床の印の点（橋ごと・1 回だけ作る）
+	bool bBridgeMarkBuilt = false, bBridgeMarkLogged = false;
 };

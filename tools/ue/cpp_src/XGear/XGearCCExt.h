@@ -41,6 +41,8 @@ namespace XGearCCExt
 	bool BridgeFallFrame(int32 Index, FVector2D& OutPivot, FVector2D& OutDir, float& OutLenCm, float& OutHalfWCm);
 	// 葉の下面の高さ（世界の Z・cm）= 軸の点 → 先の直線で近似。AngleDeg < 0 = 今の角。葉が届いていない所 = 大きい数
 	float BridgeLeafZCm(int32 Index, float AlongCm, float AngleDeg);
+	// 🔴 段 6（17 項の 17）: 倒れてくる先の外形（世界の XY・cm・時計回りの 8 点 = 葉の幅 + 先の頭）。InBridgeFall と同じ数
+	bool BridgeFallOutline(int32 Index, TArray<FVector2D>& OutPoly);
 	int32 FallRule();                                     // xgear.CCBridgeFallRule（既定 1・0 = 足跡の決まりを切る = 陰性対照・2 = 壁は高さで決める）
 	// 壁の節をこの床の点に生やせないか（1 = 足跡の内は全部 / 2 = 倒れ切った葉の下面が、壁の頂 + 1 m より低い所だけ）
 	bool BridgeBlocksWall(const FVector& FloorPt, float WallHCm);

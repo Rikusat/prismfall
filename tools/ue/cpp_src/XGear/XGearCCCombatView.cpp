@@ -8,6 +8,7 @@
 #include "GameFramework/PlayerController.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
+#include "XGearCCExt.h"   // 🔴 段 6: 倒れてくる先の外形
 #include "ProceduralMeshComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
@@ -167,6 +168,16 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 	const int32 LocalTeamEarly = XGearCCCfg::LocalTeam(W);
 	const AXGearCCGameState* GSv = AXGearCCGameState::Get(W);
 	if (GSv && GSv->Fields.Num() > 0) { bSkillGeom = true; }
+	// 🔴 段 6（17 項の 17）: 倒れる橋の床の印 = 終盤の 20 秒前（4:40）から、橋が倒れ切るまで
+	bool bBridgeMark = false;
+	if (GSv && GSv->MatchStartTime >= 0.f && XGearCCExt::NumBridges() > 0 && XGearCCExt::FallRule() != 0 && GSv->Phase != EXGearCCPhase::Ended)
+	{
+		const float El = GSv->Elapsed();
+		bool bAnyUp = false;
+		for (int32 b = 0; b < XGearCCExt::NumBridges(); ++b) { if (XGearCCExt::BridgeUpFrac(b) > 0.01f) { bAnyUp = true; } }
+		bBridgeMark = (El >= GSv->EndgameAtSec - 20.f) && bAnyUp;
+		if (bBridgeMark) { bSkillGeom = true; }
+	}
 	// 🔴 段 4 波 2: 壁の下見（手元の自機がディフェンダーで Q を押している間）
 	const AXGearCCPawn* MeV = nullptr;
 	if (const APlayerController* PCv = W->GetFirstPlayerController()) { MeV = Cast<AXGearCCPawn>(PCv->GetPawn()); }
@@ -353,6 +364,66 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 					Line(P00 + Up2, P01 + Up2, Cw2); Line(P01 + Up2, P11 + Up2, Cw2); Line(P11 + Up2, P10 + Up2, Cw2); Line(P10 + Up2, P00 + Up2, Cw2);
 					Line(P00, P00 + Up2, Cw2); Line(P01, P01 + Up2, Cw2); Line(P11, P11 + Up2, Cw2); Line(P10, P10 + Up2, Cw2);
 				}
+			}
+		}
+	}
+	// 🔴 段 6（17 項の 17）: 倒れる橋の床の印（倒れてくる先の外形を床に沿って = 4 m ごとに下へ線を引き、動かない床の面に置く）
+	if (bBridgeMark)
+	{
+		if (!bBridgeMarkBuilt)
+		{
+			bBridgeMarkBuilt = true;
+			BridgeMarkPts.Reset();
+			FCollisionObjectQueryParams Ob;
+			Ob.AddObjectTypesToQuery(ECC_WorldStatic);
+			FCollisionQueryParams Qb(SCENE_QUERY_STAT(XGearCCBridgeMark), false);
+			int32 NPt = 0, NMiss = 0;
+			for (int32 b = 0; b < XGearCCExt::NumBridges(); ++b)
+			{
+				TArray<FVector2D> Poly;
+				TArray<FVector> Pts;
+				FVector2D Pv0, Sp0;
+				float L0 = 0.f, Hw0 = 0.f;
+				if (!XGearCCExt::BridgeFallOutline(b, Poly) || !XGearCCExt::BridgeFallFrame(b, Pv0, Sp0, L0, Hw0)) { BridgeMarkPts.Add(Pts); continue; }
+				const float Zt = XGearCCExt::BridgeLeafZCm(b, 0.f, 0.f) + 3000.f;   // 倒れ切った葉の高さ + 30 m から下へ
+				for (int32 k = 0; k < Poly.Num(); ++k)
+				{
+					const FVector2D Pa = Poly[k], Pb = Poly[(k + 1) % Poly.Num()];
+					const int32 Ns = FMath::Max(1, FMath::CeilToInt(float(FVector2D::Distance(Pa, Pb)) / 400.f));
+					for (int32 j = 0; j < Ns; ++j)
+					{
+						const FVector2D Q = FMath::Lerp(Pa, Pb, float(j) / float(Ns));
+						TArray<FHitResult> Hs;
+						W->LineTraceMultiByObjectType(Hs, FVector(Q.X, Q.Y, Zt), FVector(Q.X, Q.Y, Zt - 12000.f), Ob, Qb);
+						bool bGot = false;
+						for (const FHitResult& Hb : Hs)
+						{
+							if (Hb.GetComponent() && Hb.GetComponent()->Mobility == EComponentMobility::Movable) { continue; }   // 立った葉・倒れる葉は飛ばす
+							Pts.Add(Hb.ImpactPoint + FVector(0.f, 0.f, 15.f));
+							bGot = true;
+							break;
+						}
+						if (bGot) { ++NPt; } else { ++NMiss; Pts.Add(FVector(Q.X, Q.Y, -1.e7f)); }   // 床が無い（空洞）= 線を切る印
+					}
+				}
+				BridgeMarkPts.Add(Pts);
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EVENT] 倒れる橋の床の印を作った（橋 %d・床の点 %d・床の無い点 %d）"), BridgeMarkPts.Num(), NPt, NMiss);
+		}
+		if (!bBridgeMarkLogged && GSv)
+		{
+			bBridgeMarkLogged = true;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-EVENT] t=%.2f 倒れる橋の床の印を出した（終盤まで %.1f 秒）"), GSv->Elapsed(), GSv->EndgameAtSec - GSv->Elapsed());
+		}
+		const FLinearColor Cm = FLinearColor(1.f, 0.72f, 0.25f, 1.f) * 7.f;   // 警告の色（麻痺の線と同じ琥珀）
+		for (const TArray<FVector>& Pts : BridgeMarkPts)
+		{
+			for (int32 k = 0; k < Pts.Num(); ++k)
+			{
+				const FVector Pa = Pts[k], Pb = Pts[(k + 1) % Pts.Num()];
+				if (Pa.Z < -1.e6f || Pb.Z < -1.e6f || FMath::Abs(Pa.Z - Pb.Z) > 300.f) { continue; }   // 床が無い・段がある所は線を引かない
+				const FVector Sd = FVector::CrossProduct((Pb - Pa).GetSafeNormal(), FVector::UpVector).GetSafeNormal() * 18.f;
+				Quad(Pa, Pb, Sd, Cm, Cm);
 			}
 		}
 	}
