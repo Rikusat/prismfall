@@ -8,6 +8,12 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "XGearPlatform.h"   // 🔴 段 6: 設定の置き場
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "Fonts/CompositeFont.h"
+#include "Misc/Paths.h"
+#include "HAL/FileManager.h"
+#include "UObject/Package.h"
 
 using namespace XGearCC;
 
@@ -43,6 +49,9 @@ int32 GXGearCCHand = -1;
 static FAutoConsoleVariableRef CVarXGearCCHand(TEXT("xgear.CCHand"), GXGearCCHand,
 	TEXT("CC C-4H: 挙動の組だけを選ぶ（-1 = xgear.CCRide に従う / 0〜3）。確認部屋のキー 8"));
 int32 GXGearCCAim = -1;
+static int32 GXGearCCHudFont = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudFont(TEXT("xgear.CCHudFont"), GXGearCCHudFont,
+	TEXT("CC 段 6: HUD の書体（1 = 明示 = 欧文 Roboto + 日本語 = Content/XGearFonts/XGearJP.ttf か エンジン同梱の DroidSansFallback / 0 = エンジンの小さい書体 = 前の形）"));
 static FAutoConsoleVariableRef CVarXGearCCAim(TEXT("xgear.CCAim"), GXGearCCAim,
 	TEXT("CC C-4H: エイムの組だけを選ぶ（-1 = xgear.CCRide に従う / 0 無し / 1 船首基準 / 2 保持 / 3 照準へ舵）。確認部屋のキー 9"));
 int32 GXGearCCAimSensStep = -1;
@@ -255,5 +264,43 @@ void SettingsButton(int32 Which)
 	default: return;
 	}
 	ApplySettings(TEXT("設定の画面で変えた（保存は画面を出るとき）"));
+}
+
+// ════ 🔴 段 6: CC の HUD の書体 ════
+UFont* HudFont()
+{
+	static UFont* GFont = nullptr;
+	static bool bLogged = false;
+	UFont* Base = GEngine ? GEngine->GetSmallFont() : nullptr;
+	if (GXGearCCHudFont == 0 || !Base) { return Base; }
+	if (GFont) { return GFont; }
+	const FString Slot = FPaths::ProjectContentDir() / TEXT("XGearFonts");
+	FString Jp;
+	for (const TCHAR* Nm : { TEXT("XGearJP.ttf"), TEXT("XGearJP.otf") })
+	{
+		if (IFileManager::Get().FileExists(*(Slot / Nm))) { Jp = Slot / Nm; break; }
+	}
+	const bool bSlot = !Jp.IsEmpty();
+	if (!bSlot) { Jp = FPaths::EngineContentDir() / TEXT("Slate/Fonts/DroidSansFallback.ttf"); }
+	const FString Rb = FPaths::EngineContentDir() / TEXT("Slate/Fonts/Roboto-Regular.ttf");
+	if (!IFileManager::Get().FileExists(*Jp) || !IFileManager::Get().FileExists(*Rb))
+	{
+		if (!bLogged) { bLogged = true; UE_LOG(LogTemp, Error, TEXT("[CC-FONT] 🔴 書体のファイルが無い（%s / %s）= エンジンの小さい書体のまま"), *Rb, *Jp); }
+		return Base;
+	}
+	UFont* F = NewObject<UFont>(GetTransientPackage(), TEXT("XGearCCHudFont"));
+	F->AddToRoot();   // 試合をまたいで使う（GC で消さない）
+	F->FontCacheType = EFontCacheType::Runtime;
+	F->LegacyFontSize = Base->LegacyFontSize;   // 大きさは前と同じ
+	FTypefaceEntry& D = F->CompositeFont.DefaultTypeface.Fonts.AddDefaulted_GetRef();
+	D.Name = TEXT("Regular");
+	D.Font = FFontData(Rb, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+	FTypefaceEntry& Fb = F->CompositeFont.FallbackTypeface.Typeface.Fonts.AddDefaulted_GetRef();
+	Fb.Name = TEXT("Regular");
+	Fb.Font = FFontData(Jp, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+	GFont = F;
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FONT] HUD の書体 = 欧文 %s + 日本語 %s（%s）・大きさ %d（エンジンの小さい書体と同じ）"),
+	       *FPaths::GetCleanFilename(Rb), *FPaths::GetCleanFilename(Jp), bSlot ? TEXT("置き場 Content/XGearFonts の書体") : TEXT("エンジン同梱 = Apache License 2.0"), F->LegacyFontSize);
+	return GFont;
 }
 }   // namespace XGearCCCfg

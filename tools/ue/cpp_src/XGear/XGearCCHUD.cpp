@@ -49,7 +49,7 @@ void AXGearCCHUD::DrawHUD()
 	}
 	ON_SCOPE_EXIT { DrawFlowOverlay(Me); };   // 🔴 段 6: 導線の画面はいちばん上（途中の return でも描く）
 	TickSounds(Me);   // 🔴 段 6: 仮の音（docs/89 §9）
-	UFont* F = GEngine->GetSmallFont();
+	UFont* F = XGearCCCfg::HudFont();   // 🔴 段 6: 書体を明示（日本語 = DroidSansFallback か置き場の書体）
 	const float H = Canvas->ClipY, W = Canvas->ClipX;
 	// 🔴 段 3: 試合の最小の表示（上の中央）= 配られた試合の状態（GameState）と自機の HP だけを読む。形は段 6 で作り直す
 	if (const AXGearCCGameState* GSm = AXGearCCGameState::Get(GetWorld()))
@@ -195,7 +195,7 @@ void AXGearCCHUD::DrawHUD()
 					if (!Ot->NameTag.IsEmpty())
 					{
 						// 🔴 段 6: 名札（棒の上・棒と同じ出る条件 = 味方は常時・敵は当てた / スキャン中だけ）
-						FCanvasTextItem Nt(FVector2D(Sp.X, By - Bh * 1.2f - H * 0.016f), FText::FromString(Ot->NameTag), GEngine->GetSmallFont(), Tc);
+						FCanvasTextItem Nt(FVector2D(Sp.X, By - Bh * 1.2f - H * 0.016f), FText::FromString(Ot->NameTag), XGearCCCfg::HudFont(), Tc);
 						Nt.bCentreX = true;
 						Nt.Scale = FVector2D(H / 1080.f, H / 1080.f);
 						Nt.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.8f));
@@ -348,7 +348,7 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 	using namespace XGearCCFlow;
 	const EStage St = Stage();
 	if (St == EStage::Off || !Canvas || !Me || !GEngine) { return; }
-	UFont* F = GEngine->GetSmallFont();
+	UFont* F = XGearCCCfg::HudFont();   // 🔴 段 6: 書体を明示（日本語 = DroidSansFallback か置き場の書体）
 	const float H = Canvas->ClipY, W = Canvas->ClipX, Sc = FMath::Max(1.f, H / 720.f);
 	const FLinearColor Wt(0.95f, 0.96f, 0.98f), Dim(0.70f, 0.74f, 0.80f), Acc(1.f, 0.85f, 0.45f);
 	auto Text = [&](float X, float Y, const FString& S, const FLinearColor& C, float K, bool bCenter)

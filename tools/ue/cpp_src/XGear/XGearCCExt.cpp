@@ -1,5 +1,6 @@
 // XGearCCExt.cpp — 🔴 C-2P 段 1: 盤面 B の増築の動く部品（可動橋・宙に浮くレリック・仮の形の札）。説明は XGearCCExt.h
 #include "XGearCCExt.h"
+#include "XGearCCCfg.h"
 
 #include "XGearCCTuning.h"
 #include "XGearLookLB.h"
@@ -980,7 +981,7 @@ void XGearCCExt::DrawLabels(UCanvas* Canvas, APlayerController* PC)
 	FVector CamLoc = FVector::ZeroVector;
 	FRotator CamRot = FRotator::ZeroRotator;
 	PC->GetPlayerViewPoint(CamLoc, CamRot);
-	UFont* F = GEngine->GetSmallFont();
+	UFont* F = XGearCCCfg::HudFont();   // 🔴 段 6: 書体を明示
 	const float Sc = FMath::Max(1.f, Canvas->ClipY / 720.f);
 	const float MaxCm = GXGearCCPlaceholderM * M2Cm;
 	int32 NDrawn = 0;

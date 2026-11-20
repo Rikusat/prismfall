@@ -45,6 +45,8 @@ namespace XGearCCCfg
 	FString SettingsLines();                // 設定の画面の CC の行
 	void SettingsButton(int32 Which);       // 0 照準− / 1 照準+ / 2 自由− / 3 自由+ / 4 方式 / 5 戻り方 / 6 効果+ / 7 知らせ+
 	float Volume(int32 Cat);                // 0 = 効果 / 1 = 知らせ（全体 × 種類）
+	// 🔴 段 6: CC の HUD の書体（欧文 Roboto + 日本語 = 置き場の書体 か エンジン同梱の DroidSansFallback）。xgear.CCHudFont 0 = エンジンの小さい書体
+	class UFont* HudFont();
 
 	// ---- 手元の見えの設定 ----
 	float GlowMul();                    // 機体の足元の灯の倍率（xgear.CCGlowMul・既定 1）
