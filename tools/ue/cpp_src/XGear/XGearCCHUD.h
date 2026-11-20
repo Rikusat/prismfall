@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
+#include "XGearCCHudWidget.h"   // 段 6 b: 描く一覧（板・字・線）
 #include "XGearCCHUD.generated.h"
 
 UCLASS()
@@ -41,6 +42,18 @@ private:
 	int32 DrawLookMap(class AXGearCCPawn* Me, const class AXGearCCGameState* G);
 	void DrawLookHitArc(float RelRad, float Age);
 	static const TCHAR* LookRoleGlyph(int32 R);
+	// 🔴 段 6 b（docs/92 §8）: UMG の版（xgear.CCHudLook 2）= 描く一覧を埋めてウィジェットへ渡す
+	void LookFrameBegin(bool bList);
+	void LookFrameEnd();
+	void LookTextAt(float X, float Y, const FString& S, const FLinearColor& Col, float Scale, int32 Align);
+	float LookTextW(const FString& S, float Scale);
+	float LookTextH(float Scale);
+	void LookTileAt(float X, float Y, float W, float H, const FLinearColor& Col, bool bPlate);
+	bool LookIsList() const;
+	FXGearCCHudList HudList;
+	UPROPERTY() TObjectPtr<class UXGearCCHudWidget> HudW;
+	bool bLookFrameOpen = false, bLookBannerOn = false, bLookPrevReady[3] = { false, false, false };
+	float LookHpGhost = 1.f, LookCdTotal[3] = { 0.f, 0.f, 0.f }, LookCdPrev[3] = { 0.f, 0.f, 0.f }, LookReadyT[3] = { -9.f, -9.f, -9.f }, LookUmgLogT = -99.f;
 	uint8 LookSeenPhase = 255;
 	int32 LookLosHiN = 0;      // 段 6 b: 2 本目の見通し（船体の中の点）で印が付いた回数（計器）
 	int32 LookLosAirOnlyN = 0, LookLosAirMarkN = 0;   // 監査 段 6 b A-1: 空中の点だけが通った回数・そのうち印を付けた回数

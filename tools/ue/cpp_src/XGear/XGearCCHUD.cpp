@@ -35,6 +35,8 @@ void AXGearCCHUD::DrawHUD()
 {
 	XGEAR_GT_SCOPE("CCHUD.DrawHUD");
 	Super::DrawHUD();
+	bLookFrameOpen = false;
+	ON_SCOPE_EXIT { LookFrameEnd(); };   // 🔴 段 6 b: どの出口でも描く一覧を閉じる（開いていなければ UMG のウィジェットを空にする）
 	if (GXGearCCHud == 0 || !Canvas || !GEngine)
 	{
 		return;
@@ -53,6 +55,7 @@ void AXGearCCHUD::DrawHUD()
 		break;
 	}
 	ON_SCOPE_EXIT { DrawFlowOverlay(Me); };   // 🔴 段 6: 導線の画面はいちばん上（途中の return でも描く）
+	LookFrameBegin(XGearCCCfg::HudLook() >= 2 && Me->MaxHP > 0.f);   // 🔴 段 6 b: UMG の版 = この後の新しい見えの描きは一覧へ
 	TickSounds(Me);   // 🔴 段 6: 仮の音（docs/89 §9）
 	DrawMatchExtras(Me);   // 🔴 段 6 ③
 	ON_SCOPE_EXIT { DrawTabBoard(Me); };   // 🔴 §5k-3: Tab の得点表（導線の画面の下・ほかの HUD の上）
@@ -336,21 +339,23 @@ void AXGearCCHUD::DrawHUD()
 					if (bV2 && BarHP < 0.f)
 					{
 						// 🔴 段 6 b: 役の字（役は機体の姿で全員に見える物 = 名札・HP と違って隠さない）
+						if (LookIsList()) { LookTextAt(Sp.X, Sp.Y - R - H * 0.032f, LookRoleGlyph(Ot->RoleIdx), Tc, 1.5f * H / 1080.f, 1); } else {
 						FCanvasTextItem Gt(FVector2D(Sp.X, Sp.Y - R - H * 0.028f), FText::FromString(LookRoleGlyph(Ot->RoleIdx)), XGearCCCfg::HudFont(), Tc);
 						Gt.bCentreX = true;
 						Gt.Scale = FVector2D(1.3f * H / 1080.f, 1.3f * H / 1080.f);
 						Gt.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.8f));
-						Canvas->DrawItem(Gt);
+						Canvas->DrawItem(Gt); }
 					}
 					if (BarHP < 0.f) { continue; }   // 🔴 敵の棒は「自分が 2 秒以内に当てた敵」と「スキャン中の敵」だけ（docs/89 §7.3）
 					if (!Ot->NameTag.IsEmpty())
 					{
 						// 🔴 段 6: 名札（棒の上・棒と同じ出る条件 = 味方は常時・敵は当てた / スキャン中だけ）
+						if (LookIsList()) { LookTextAt(Sp.X, By - Bh * 1.2f - H * 0.022f, FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag), Tc, 1.5f * H / 1080.f, 1); } else {
 						FCanvasTextItem Nt(FVector2D(Sp.X, By - Bh * 1.2f - H * 0.016f), FText::FromString(bV2 ? FString::Printf(TEXT("%s %s"), LookRoleGlyph(Ot->RoleIdx), *Ot->NameTag) : Ot->NameTag), XGearCCCfg::HudFont(), Tc);
 						Nt.bCentreX = true;
 						Nt.Scale = FVector2D((bV2 ? 1.3f : 1.f) * H / 1080.f, (bV2 ? 1.3f : 1.f) * H / 1080.f);
 						Nt.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.8f));
-						Canvas->DrawItem(Nt);
+						Canvas->DrawItem(Nt); }
 					}
 					DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), Bx - 1.f, By - 1.f, Bw + 2.f, Bh + 2.f);
 					DrawRect(Tc, Bx, By, Bw * FMath::Clamp(BarHP / Ot->MaxHP, 0.f, 1.f), Bh);
@@ -378,11 +383,17 @@ void AXGearCCHUD::DrawHUD()
 						const float Sn = ScM * 1.5f, An = FMath::Min(1.f, Me->HitNumT * 2.f);
 						double TWn = 0.0, THn = 0.0;
 						Canvas->StrLen(F, Hn, TWn, THn);
+						if (LookIsList())
+						{
+							LookTileAt(Cx + H * 0.030f, Cy - H * 0.074f, LookTextW(Hn, Sn) + H * 0.018f, LookTextH(Sn) + H * 0.006f, FLinearColor(0.02f, 0.03f, 0.06f, 0.55f * An), true);
+							LookTextAt(Cx + H * 0.039f, Cy - H * 0.071f, Hn, FLinearColor(1.f, 0.93f, 0.5f, An), Sn, 0);
+						}
+						else {
 						DrawRect(FLinearColor(0.02f, 0.03f, 0.06f, 0.5f * An), Cx + H * 0.030f, Cy - H * 0.072f, float(TWn) * Sn + H * 0.016f, float(THn) * Sn + H * 0.006f);
 						FCanvasTextItem Tn(FVector2D(Cx + H * 0.038f, Cy - H * 0.069f), FText::FromString(Hn), F, FLinearColor(1.f, 0.93f, 0.5f, An));
 						Tn.Scale = FVector2D(Sn, Sn);
 						Tn.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.9f));
-						Canvas->DrawItem(Tn);
+						Canvas->DrawItem(Tn); }
 					}
 					if (Me->KillFlashT > 0.f)
 					{
@@ -391,11 +402,18 @@ void AXGearCCHUD::DrawHUD()
 						const float Sk = ScM * 1.6f;
 						double TWk = 0.0, THk = 0.0;
 						Canvas->StrLen(F, Kn, TWk, THk);
+						if (LookIsList())
+						{
+							const float Wk2 = LookTextW(Kn, Sk);
+							LookTileAt(Cx - Wk2 * 0.5f - H * 0.016f, H * 0.380f, Wk2 + H * 0.032f, LookTextH(Sk) + H * 0.012f, FLinearColor(0.08f, 0.02f, 0.01f, 0.62f), true);
+							LookTextAt(Cx, H * 0.385f, Kn, FLinearColor(1.f, 0.6f, 0.35f), Sk, 1);
+						}
+						else {
 						DrawRect(FLinearColor(0.08f, 0.02f, 0.01f, 0.55f), Cx - float(TWk) * Sk * 0.5f - H * 0.014f, H * 0.385f - H * 0.004f, float(TWk) * Sk + H * 0.028f, float(THk) * Sk + H * 0.008f);
 						FCanvasTextItem Tk(FVector2D(Cx - float(TWk) * Sk * 0.5f, H * 0.385f), FText::FromString(Kn), F, FLinearColor(1.f, 0.6f, 0.35f));
 						Tk.Scale = FVector2D(Sk, Sk);
 						Tk.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.9f));
-						Canvas->DrawItem(Tk);
+						Canvas->DrawItem(Tk); }
 					}
 				}
 				else
@@ -880,6 +898,7 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 	const bool bV2 = XGearCCCfg::HudLook() != 0;   // 🔴 段 6 b
 	auto Text = [&](float Xp, float Yp, const FString& S, const FLinearColor& C)
 	{
+		if (LookIsList()) { LookTextAt(Xp, Yp, S, C, Sc, 0); return; }
 		FCanvasTextItem T(FVector2D(Xp, Yp), FText::FromString(S), F, C);
 		T.Scale = FVector2D(Sc, Sc);
 		T.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.9f));
@@ -887,6 +906,7 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 	};
 	auto Tile = [&](float Xp, float Yp, float Wp, float Hp, const FLinearColor& C)
 	{
+		if (LookIsList()) { LookTileAt(Xp, Yp, Wp, Hp, C, false); return; }
 		FCanvasTileItem Ti(FVector2D(Xp, Yp), FVector2D(Wp, Hp), C);
 		Ti.BlendMode = SE_BLEND_Translucent;
 		Canvas->DrawItem(Ti);
