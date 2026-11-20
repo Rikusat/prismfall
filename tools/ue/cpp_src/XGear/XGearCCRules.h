@@ -87,8 +87,13 @@ private:
 	float TestPulseT = -1.f;                     // 台本 19: J が E を押した時刻（パルスが分身にも旗を立てるか）
 	TWeakObjectPtr<class AXGearCCPawn> TestPulseJ;
 	bool TestPulseLogged = false;
-	void CompareDecoyRep(class AXGearCCPawn* D, class AXGearCCPawn* Of);   // 🔴 監査 段 4 波 4 B-1: 分身と本物の、敵のクライアントに届く欄を全部比べる
+	void CompareDecoyRep(class AXGearCCPawn* D, class AXGearCCPawn* Of, bool bQuiet = false, TArray<FString>* OutDiff = nullptr);   // 🔴 監査 段 4 波 4 B-1: 分身と本物の、敵のクライアントに届く欄を全部比べる
 	int32 DecoyRepChecked = 0, DecoyRepIdDiff = 0;   // 証人
+	// 🔴 監査 段 6 B-1: 送る直前（規則の回りの終わり）に毎回り比べる = 写した直後の 1 回では見えない違い（1 刻みの遅れ）を数える
+	void AuditDecoyRepSend();
+	void LogDecoyRepSend(const TCHAR* Why);
+	TMap<FString, int32> DecoyRepSendDiff;
+	int32 DecoyRepSendN = 0;
 	int32 BridgePushes = 0;      // 証人
 	TWeakObjectPtr<class AXGearCCPawn> TestBr[3];   // 台本 16・17: M0（葉が降りてくる所）・M1（横の対照）・M2（高い橋の下の対照）
 	FVector TestBrAt[3] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };

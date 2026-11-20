@@ -469,7 +469,7 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	return D;
 }
 
-void UXGearCCRules::CompareDecoyRep(AXGearCCPawn* D, AXGearCCPawn* Of)
+void UXGearCCRules::CompareDecoyRep(AXGearCCPawn* D, AXGearCCPawn* Of, bool bQuiet, TArray<FString>* OutDiff)
 {
 	// 🔴 監査 段 4 波 4 B-1: 分身と本物の「敵のクライアントに届く欄」を全部比べる（選んだ欄でなく = 前の台本 15 は 4 欄だけで、構造上同じだった）
 	//    比べる = 複製の欄の全部（GetLifetimeReplicatedProps = エンジンの分も）から、持ち主だけ・再生だけ・送らない欄を除いた物
@@ -526,6 +526,7 @@ void UXGearCCRules::CompareDecoyRep(AXGearCCPawn* D, AXGearCCPawn* Of)
 		if (bMv) { ++NMove; } else { ++NId; }
 		if (!Same(Pr, Of, D, RR.Index)) { (bMv ? DiffMove : DiffId).Add(Full); }
 	}
+	if (bQuiet) { if (OutDiff) { *OutDiff = DiffId; } return; }   // 🔴 監査 段 6 B-1: 送る直前の毎回りの比べ（集計は呼ぶ側）
 	++DecoyRepChecked;
 	DecoyRepIdDiff += DiffId.Num();
 	UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-REP] t=%.2f 分身 %s（元 %s・%s・ロール %d）: 比べた欄 名札 %d・動き %d（持ち主だけ・再生だけで除いた %d・位置などで除いた %s）｜ 違う名札の欄 %d: %s ｜ 違う動きの欄 %d: %s ｜ 速さの倍率 本物 %.2f・分身 %.2f"),
@@ -541,6 +542,30 @@ void UXGearCCRules::PopDecoy(AXGearCCPawn* Decoy, AXGearCCPawn* By)
 	if (By) { MarkFor(Decoy->Team, By, Skill::CloneMarkSec); }   // 撃った敵に 3 秒の印（分身の側のチームに見える）
 	UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 影分身が割れた（%s の分身 ← %s）"), MatchT(), Decoy->DecoyOf.IsValid() ? *Decoy->DecoyOf->GetName() : TEXT("?"), By ? *By->GetName() : TEXT("—"));
 	Decoy->Destroy();
+	LogDecoyRepSend(TEXT("分身が割れた"));
+}
+
+// 🔴 監査 段 6 B-1: 規則の回りの終わり（成績・制圧が進んだ後 = 送る直前）に、生きている分身を毎回り比べる
+void UXGearCCRules::AuditDecoyRepSend()
+{
+	for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList)
+	{
+		AXGearCCPawn* D = Dw.Get();
+		AXGearCCPawn* Of = D ? D->DecoyOf.Get() : nullptr;
+		if (!D || !Of || D->IsActorBeingDestroyed() || Now() - D->DecoyBornAt < 0.3f) { continue; }
+		TArray<FString> Df;
+		CompareDecoyRep(D, Of, true, &Df);
+		++DecoyRepSendN;
+		for (const FString& N : Df) { DecoyRepSendDiff.FindOrAdd(N) += 1; }
+	}
+}
+
+void UXGearCCRules::LogDecoyRepSend(const TCHAR* Why)
+{
+	if (DecoyRepSendN == 0) { return; }
+	FString Rows;
+	for (const TPair<FString, int32>& Kv : DecoyRepSendDiff) { Rows += FString::Printf(TEXT("%s%s=%d"), Rows.IsEmpty() ? TEXT("") : TEXT("・"), *Kv.Key, Kv.Value); }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-REP] 送る直前（毎回り）%s: 比べた回数 %d・名札の欄の違い = %s"), Why, DecoyRepSendN, Rows.IsEmpty() ? TEXT("—") : *Rows);
 }
 
 void UXGearCCRules::TickDecoys()
@@ -555,6 +580,7 @@ void UXGearCCRules::TickDecoys()
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 影分身が消えた（%s）"), MatchT(), (Now() >= D->DecoyEndTime) ? TEXT("時間") : TEXT("本体が倒れた"));
 			D->Destroy();
 			DecoyList.RemoveAt(i);
+			LogDecoyRepSend(TEXT("分身が消えた"));
 		}
 		else
 		{

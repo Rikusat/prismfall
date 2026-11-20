@@ -994,7 +994,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		for (int32 i = 0; i < 5; ++i) { if (Pressed(RK[i])) { R = i; } }
 		if (R < 0 && KeptRole() >= 0 && FlowT >= 0.5f) { R = KeptRole(); }   // もう一度 = 同じロール（選択の画面は一瞬だけ）
 		if (GXGearCCFlowRig != 0 && FlowT >= 1.f && FlowShotMask == 0) { FlowShotMask |= 1; FlowShot(TEXT("flow_1_role")); }
-		if (R < 0 && GXGearCCFlowRig != 0 && !bFlowRigRoleDone && FlowT >= 2.f) { bFlowRigRoleDone = true; RigPress(GXGearCCFlowRig == 2 ? EKeys::Four : EKeys::Five, GXGearCCFlowRig == 2 ? TEXT("4（オペレーター = 味方の bot が譲る）") : TEXT("5（ジャマー）")); }
+		if (R < 0 && GXGearCCFlowRig != 0 && !bFlowRigRoleDone && FlowT >= 2.f) { bFlowRigRoleDone = true; RigPress(GXGearCCFlowRig == 3 ? EKeys::Three : (GXGearCCFlowRig == 2 ? EKeys::Four : EKeys::Five), GXGearCCFlowRig == 3 ? TEXT("3（サポート = 監査 C-1 の台本）") : (GXGearCCFlowRig == 2 ? TEXT("4（オペレーター = 味方の bot が譲る）") : TEXT("5（ジャマー）"))); }
 		if (R >= 0) { XGearCCSound::Play(XGearCCSound::EId::Confirm); StartFlowMatch(R); }
 		else if (Pressed(EKeys::Escape)) { LeaveFlowToTitle(TEXT("ロール選択の Esc")); }
 		break;
@@ -1002,7 +1002,14 @@ void AXGearCCGameMode::TickFlow(float Dt)
 	case EStage::Live:
 		if (GXGearCCFlowRig != 0 && GSf && GSf->Phase == EXGearCCPhase::PreMatch && (FlowShotMask & 2) == 0 && FlowT >= 1.5f) { FlowShotMask |= 2; FlowShot(TEXT("flow_2_count")); }
 		if (GXGearCCFlowRig != 0 && GSf && GSf->Phase == EXGearCCPhase::Playing && (FlowShotMask & 4) == 0 && GSf->Elapsed() >= 3.f) { FlowShotMask |= 4; FlowShot(TEXT("flow_3_match")); }
-		if (GXGearCCFlowRig != 0 && GSf && GSf->Phase == EXGearCCPhase::Playing)
+		if (GXGearCCFlowRig == 3 && GSf && GSf->Phase == EXGearCCPhase::Playing)
+		{
+			// 🔴 監査 段 6 C-1 の台本: 相手の居ない所で E（スタンビーム）を 3 秒押し続ける = 「使った」が 1 回だけか
+			const float E3 = GSf->Elapsed();
+			if (!bFlowRigFire && E3 >= 4.f) { bFlowRigFire = true; KeyInject(EKeys::E, true); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 試合で E を押し続ける（相手の居ない所・3 秒）")); }
+			if (bFlowRigFire && !bFlowRigFireUp && E3 >= 7.f) { bFlowRigFireUp = true; KeyInject(EKeys::E, false); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] E を離した")); }
+		}
+		else if (GXGearCCFlowRig != 0 && GSf && GSf->Phase == EXGearCCPhase::Playing)
 		{
 			const float E = GSf->Elapsed();
 			if (!bFlowRigFire && E >= 4.f) { bFlowRigFire = true; KeyInject(EKeys::LeftMouseButton, true); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 試合で左クリックを押した（自機の弾の音）")); }

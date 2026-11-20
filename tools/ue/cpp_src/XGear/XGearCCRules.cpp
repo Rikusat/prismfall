@@ -166,6 +166,7 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 相 = 終了（%s）｜ 得点 A %.1f・B %.1f ｜ 勝ち = %s"), MatchT(), Why, GS->ScoreA, GS->ScoreB,
 	       Win == 0 ? TEXT("A") : (Win == 1 ? TEXT("B") : TEXT("引き分け")));
 	LogFF(TEXT("試合の終わり"));
+	LogDecoyRepSend(TEXT("試合の終わり"));
 }
 
 int32 UXGearCCRules::RuleTestMode() const { return GXGearCCRuleTest; }
@@ -889,6 +890,7 @@ void UXGearCCRules::Tick(float Dt)
 	TickCombat(Dt);
 	TickCore(Dt);
 	TickSubs(Dt);
+	AuditDecoyRepSend();   // 🔴 監査 段 6 B-1: 送る直前に毎回り比べる
 	TickClock(Dt);
 	LogT += Dt;
 	if (LogT >= 10.f && GS->Phase != EXGearCCPhase::Ended)
