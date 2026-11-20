@@ -1015,6 +1015,9 @@ void AXGearCCGameMode::TickFlow(float Dt)
 			if (!bFlowRigFire && E >= 4.f) { bFlowRigFire = true; KeyInject(EKeys::LeftMouseButton, true); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 試合で左クリックを押した（自機の弾の音）")); }
 			if (bFlowRigFire && !bFlowRigFireUp && E >= 5.5f) { bFlowRigFireUp = true; KeyInject(EKeys::LeftMouseButton, false); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 左クリックを離した")); }
 			if (!bFlowRigQ && E >= 6.f) { bFlowRigQ = true; RigPress(EKeys::Q, TEXT("Q（スキル）")); }
+			if (!bFlowRigTab && E >= 8.f) { bFlowRigTab = true; KeyInject(EKeys::Tab, true); UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW-RIG] 試合で Tab を押した（得点表）")); }
+			if (bFlowRigTab && (FlowShotMask & 16) == 0 && E >= 8.6f) { FlowShotMask |= 16; FlowShot(TEXT("flow_5_tab")); }
+			if (bFlowRigTab && !bFlowRigTabUp && E >= 9.f) { bFlowRigTabUp = true; KeyInject(EKeys::Tab, false); }
 		}
 		if (GSf && GSf->Phase == EXGearCCPhase::Ended)
 		{

@@ -85,9 +85,9 @@ def main():
     R.append((bool(rs) and int(rs[-1].group(4)) >= 2, "リザルトに点の推移（10 秒ごと）≥ 2 点", ("%s 点" % rs[-1].group(4)) if rs else "未測定"))
     if "--shots" in sys.argv:
         d = sys.argv[sys.argv.index("--shots") + 1]
-        need = ["flow_1_role.png", "flow_2_count.png", "flow_3_match.png", "flow_4_result.png"]
+        need = ["flow_1_role.png", "flow_2_count.png", "flow_3_match.png", "flow_4_result.png", "flow_5_tab.png"]   # 5 = Tab の得点表（§5k-3）
         have = [n for n in need if os.path.exists(os.path.join(d, n))]
-        R.append((len(have) == len(need), "台本の枚（ロール選択・秒読み・試合・リザルト・HUD 込み）", "%d / %d" % (len(have), len(need))))
+        R.append((len(have) == len(need), "台本の枚（ロール選択・秒読み・試合・リザルト・Tab の得点表・HUD 込み）", "%d / %d" % (len(have), len(need))))
     for ok, name, got_s in R:
         print("  %s %s ｜ %s" % ("✅" if ok else "❌", name, got_s))
     ng = sum(1 for r in R if not r[0])
