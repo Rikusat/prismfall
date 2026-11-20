@@ -24,6 +24,8 @@ for _s in (sys.stdout, sys.stderr):
 RE_SETUP = re.compile(r"\[CC-HPS\] t=([-0-9.]+) 台本 18: 人 = (\S+)（チーム (\d+)）・E0 = (\S+)・E1 = (\S+)・A1 = (\S+)")
 RE_HIT = re.compile(r"\[CC-HPS\] t=([-0-9.]+) 当てた: 人 → (\S+) ([0-9.]+)（残り (-?\d+)）｜ 味方が受けた: (\S+) → (\S+) ([0-9.]+)（残り (-?\d+)）｜ 置けた (\d)")
 RE_MARK = re.compile(r"\[CC-HPS\] t=([-0-9.]+) 印: (\S+) を人のチームに 4 秒（HP (-?\d+)）")
+RE_NOHP = re.compile(r"・HP の無い印 (\S+)")   # 監査 波 4 R-1 の推し: ドローンの張り付き・分身の割れと同じ「印だけ」= 印の HP は届かない
+RE_DBL = re.compile(r"\[CC-HPS\] t=([-0-9.]+) 二度当て: 人 → (\S+) もう一度 ([0-9.]+)（残り (-?\d+)）・別の敵 (\S+) ([0-9.]+)（残り (-?\d+)）")   # 監査 波 4 B-3
 RE_TICK = re.compile(r"\[CC-HPS\] t=([-0-9.]+) 毎刻:((?: \S+:-?\d+)*) ｜ 送った (\d+)")
 RE_CLI = re.compile(r"\[CC-HPV\] t=([-0-9.]+) 自機 HP ([0-9.]+) / ([0-9.]+) ｜ 敵 (\d+) 機: 機体の欄の HP が 0 でない (\d+)・敵の器から読めた (\d+) ｜ 当てた記録 (\d+):((?: \S+:-?\d+)*) ｜ 印の HP:((?: \S+:-?\d+)*) ｜ "
                     r"味方 (\d+) 機: 器の HP (\d+):((?: \S+:-?\d+)*)")
@@ -44,7 +46,7 @@ def kv(s):
 
 def parse(d):
     srv, cli = os.path.join(d, "server.log"), os.path.join(d, "client.log")
-    o = {"setup": None, "hits": [], "marks": [], "ticks": [], "rows": [], "sent": 0}
+    o = {"setup": None, "hits": [], "marks": [], "ticks": [], "rows": [], "sent": 0, "dbl": []}
     for ln in io.open(srv, encoding="utf-8", errors="replace"):
         m = RE_SETUP.search(ln)
         if m:
@@ -54,9 +56,14 @@ def parse(d):
         if m:
             o["hits"].append(dict(t=float(m.group(1)), e0=m.group(2), d0=float(m.group(3)), r0=int(m.group(4)), a1=m.group(6), d1=float(m.group(7)), r1=int(m.group(8)), put=int(m.group(9))))
             continue
+        m = RE_DBL.search(ln)
+        if m:
+            o["dbl"].append(dict(t=float(m.group(1)), e0=m.group(2), r0b=int(m.group(4)), e1=m.group(5), r1=int(m.group(7))))
+            continue
         m = RE_MARK.search(ln)
         if m:
-            o["marks"].append(dict(t=float(m.group(1)), who=m.group(2), hp=int(m.group(3))))
+            mn = RE_NOHP.search(ln)
+            o["marks"].append(dict(t=float(m.group(1)), who=m.group(2), hp=int(m.group(3)), nohp=(mn.group(1) if mn else None)))
             continue
         m = RE_TICK.search(ln)
         if m:
@@ -110,9 +117,13 @@ def rows(o, d):
             ex_over += 1
         else:
             ev.append(h)
+    def dbl_at(t):
+        return next((x for x in o["dbl"] if abs(x["t"] - t) < 0.02), None)
     got = 0
     for h in ev:
-        if any(h["t"] < r["t"] <= h["t"] + d["hit_arrive"] and r["hit"].get(h["e0"], -9) >= 0 and abs(r["hit"][h["e0"]] - h["r0"]) <= 1 for r in cr):
+        db = dbl_at(h["t"])
+        want = db["r0b"] if db else h["r0"]   # 二度当ての周期は、同じ刻みの 2 回目の後の値
+        if any(h["t"] < r["t"] <= h["t"] + d["hit_arrive"] and r["hit"].get(h["e0"], -9) >= 0 and abs(r["hit"][h["e0"]] - want) <= 1 for r in cr):
             got += 1
     add("当てた敵の HP が当てた本人に届く（%.1f 秒以内・値 = 当てた後の HP）・評価できた当たり ≥ 5（除いた: 次の当たりが窓の内 %d・手元が閉じた後 %d）" % (d["hit_arrive"], ex_over, ex_end),
         "%d / %d" % (got, len(ev)), "全部・≥ 5", len(ev) >= 5 and got == len(ev))
@@ -121,7 +132,15 @@ def rows(o, d):
         t_next = hits[i + 1]["t"] if i + 1 < len(hits) else h["t"] + 4.0
         late += sum(1 for r in cr if h["t"] + d["bar_sec"] + 0.6 <= r["t"] <= t_next - 0.1 and h["e0"] in r["hit"])
     add("当てた記録は %.0f 秒で消える（次に当てるまでの、%.1f 秒より後の行に残っていない）" % (d["bar_sec"], d["bar_sec"] + 0.6), "残った行 %d" % late, "0", bool(hits) and late == 0)
-    others = sum(1 for r in play for k in r["hit"] if st and k != st["e0"])
+    def allowed(k, t):
+        return (st and k == st["e0"]) or any(k == x["e1"] and x["t"] <= t <= x["t"] + d["bar_sec"] + 0.6 for x in o["dbl"])
+    others = sum(1 for r in play for k in r["hit"] if st and not allowed(k, r["t"]))
+    # 🔴 監査 段 4 波 4 B-3: 二度当て（同じ刻みに E0 へもう一度 → 別の敵 E1 へ 1 回）。前 = 送り残しが別の敵への当たりで落ち、手元の E0 は 1 回目の後の値のまま
+    db_ev = [x for x in o["dbl"] if any(abs(h["t"] - x["t"]) < 0.02 for h in ev)]
+    db_ok = sum(1 for x in db_ev if any(x["t"] < r["t"] <= x["t"] + d["hit_arrive"] and abs(r["hit"].get(x["e0"], -9) - x["r0b"]) <= 1 for r in cr))
+    db_e1 = sum(1 for x in db_ev if any(x["t"] < r["t"] <= x["t"] + d["hit_arrive"] and abs(r["hit"].get(x["e1"], -9) - x["r1"]) <= 1 for r in cr))
+    add("二度当て: E0 の当てた記録 = 同じ刻みの 2 回目の後の値（送り残しが別の敵への当たりで落ちない・評価できた周期 ≥ 3）", "%d / %d" % (db_ok, len(db_ev)), "全部・≥ 3", len(db_ev) >= 3 and db_ok == len(db_ev))
+    add("二度当て: 別の敵 E1 の当てた記録 = 当てた後の値", "%d / %d" % (db_e1, len(db_ev)), "全部・≥ 3", len(db_ev) >= 3 and db_e1 == len(db_ev))
     add("当てた記録は当てた相手だけ（ほかの敵の記録の数）", "%d" % others, "0", bool(st) and others == 0)
     in_m, ok_m = 0, 0
     for mk in marks:
@@ -132,6 +151,16 @@ def rows(o, d):
                 if v is not None and srv_has(o, mk["who"], v, r["t"], d["win"]):
                     ok_m += 1
     add("スキャン中の敵の HP が見ている側のチームに届く（印の間の行 = サーバーの値と一致）", "%d / %d" % (ok_m, in_m), "≥ 90%", in_m > 0 and ok_m >= 0.9 * in_m)
+    nohp_win, nohp_bad = 0, 0
+    for mk in marks:
+        if not mk.get("nohp"):
+            continue
+        for r in cr:
+            if mk["t"] + 0.6 <= r["t"] <= mk["t"] + d["mark_sec"] - 0.6:
+                nohp_win += 1
+                if mk["nohp"] in r["mark"]:
+                    nohp_bad += 1
+    add("HP の無い印（ドローンの張り付き・分身の割れと同じ = 監査 波 4 R-1 の推し）の敵は、印の HP が届かない（印の間の行）", "%d / %d 行に届いた" % (nohp_bad, nohp_win), "0・行 ≥ 1", nohp_win > 0 and nohp_bad == 0)
     out_m = 0
     for r in play:
         if not any(mk["t"] - 0.2 <= r["t"] <= mk["t"] + d["mark_sec"] + 0.6 for mk in marks) and r["mark"]:
