@@ -29,7 +29,9 @@ public class XGear5 : ModuleRules
 			// 🔴 v135 / docs/67 §3.2: 亜空間の裂け目。**幾何プリミティブの輪郭を持たない**
 			//   形が要るので、頂点を毎フレーム揺らせる手続きメッシュを使う。
 			//   球・円盤・箱のどれでもない形は、既存の StaticMesh では作れない。
-			"ProceduralMeshComponent"
+			"ProceduralMeshComponent",
+			// 🔴 完成フェーズ 段 6 c（docs/92 §6・Ric 2026-11-21）: CORE CONQUEST の効果（撃つ・当たる・倒す・スキル）= Niagara
+			"Niagara"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });

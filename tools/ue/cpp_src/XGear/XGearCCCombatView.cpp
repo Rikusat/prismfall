@@ -1,4 +1,5 @@
 #include "XGearCCCombatView.h"
+#include "XGearCCVfx.h"   // 🔴 段 6 c: Niagara の効果の層
 #include "XGearCCCfg.h"
 #include "XGearCCGameState.h"
 #include "XGearCCMovement.h"
@@ -58,6 +59,7 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 	const FWeapon& W = Weapons[WI];
 	const FRotator Base = BaseDir.Rotation();
 	const bool bLocal = Shooter && Shooter->IsLocallyControlled();
+	if (Shooter && XGearCCVfx::On(GetWorld())) { XGearCCVfx::Muzzle(GetWorld(), Origin, BaseDir, Shooter->Team, XGearCCCfg::LocalTeam(GetWorld()), WI, 0.f); }   // 🔴 段 6 c: 砲口の光
 	for (int32 i = 0; i < W.Count; ++i)
 	{
 		FTracer T;
@@ -75,6 +77,7 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 
 void AXGearCCCombatView::Tick(float DeltaSeconds)
 {
+	XGearCCVfx::LogStat(GetWorld(), 10.f);   // 🔴 段 6 c: [CC-VFX]
 	Super::Tick(DeltaSeconds);
 	UWorld* W = GetWorld();
 	if (!W) { return; }
@@ -148,6 +151,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		{
 			FFlash Fc;
 			Fc.Pos = B2; Fc.Team = T.Team; Fc.R = 60.f;
+			if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, B2, -T.Dir, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, false, 0.f); } else
 			Flashes.Add(Fc);
 			Tracers.RemoveAtSwap(i);
 			continue;
@@ -160,6 +164,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			F.Pos = Hit.ImpactPoint;
 			F.Team = T.Team;
 			F.R = (Wp.SplashRM > 0.f) ? Wp.SplashRM * 100.f : (P ? 70.f : 40.f);
+			if (XGearCCVfx::On(W)) { XGearCCVfx::Hit(W, Hit.ImpactPoint, Hit.ImpactNormal, T.Team, XGearCCCfg::LocalTeam(W), T.Weapon, P != nullptr, Wp.SplashRM); } else
 			Flashes.Add(F);
 			bGone = true;
 		}
