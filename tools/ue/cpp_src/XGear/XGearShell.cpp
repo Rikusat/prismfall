@@ -1,4 +1,5 @@
 #include "XGearShell.h"
+#include "UnrealClient.h"   // 🔴 段 6: 台本の枚（FScreenshotRequest）
 #include "XGearGTProbe.h"
 
 #include "Blueprint/UserWidget.h"
@@ -1293,7 +1294,7 @@ void AXGearShell::Tick(float Dt)
 	if (GXGearShellSettingsTest > 0.f && !GXGearShellSettingsTestDone && GetWorld()->GetTimeSeconds() >= GXGearShellSettingsTest && Screen)
 	{
 		SetTestT += Dt;
-		static const int32 Seq[] = { 6, 6, 7, 9, 10, 3, 4, 2 };
+		static const int32 Seq[] = { 6, 6, 7, 9, 10, 3, 4, -1, 2 };   // −1 = 枚（戻る = 保存の前）
 		if (State == EXGearShellState::Title && SetTestStep == 0)
 		{
 			SetTestStep = 1;
@@ -1307,8 +1308,17 @@ void AXGearShell::Tick(float Dt)
 			SetTestT = 0.f;
 			++SetTestStep;
 			if (B == 2) { GXGearShellSettingsTestDone = true; }
-			UE_LOG(LogTemp, Warning, TEXT("[SHELL-RIG] 段 6: SETTINGS のボタン %d（全 %d 個）を実クリック"), B, Screen->ButtonCount());
-			Screen->RigClick(B);
+			if (B < 0)
+			{
+				const FString File = FPaths::ProjectSavedDir() / TEXT("Screenshots/XGearAuto/settings_screen.png");
+				FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/true, /*bAddFilenameSuffix=*/false);
+				UE_LOG(LogTemp, Warning, TEXT("[SHELL-RIG] 段 6: 設定の画面の枚 %s"), *File);
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[SHELL-RIG] 段 6: SETTINGS のボタン %d（全 %d 個）を実クリック"), B, Screen->ButtonCount());
+				Screen->RigClick(B);
+			}
 		}
 	}
 	// 🔴 段 6（CORE CONQUEST の導線の台本 = 実クリックの経路）: xgear.ShellCCTest <秒> = TITLE の START → MODE_SELECT の CORE CONQUEST（1 回だけ）
