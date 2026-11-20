@@ -93,6 +93,7 @@ private:
 	void TickFlow(float Dt);
 	// 🔴 段 6 ②: ロールの依頼（人どうしは被らない・人が優先 = bot が譲る・試合中は倒れている間だけ）
 	void TickRoleRequests();
+	bool bHudShotDone = false;   // xgear.CCHudShot
 	int32 JoinSerial = 0;   // 入ってきた人の名札の番号（PLAYER n）
 	bool AssignRole(class AXGearCCPawn* P, int32 R, const TCHAR* Why, bool bForce);
 	void StartFlowMatch(int32 R);

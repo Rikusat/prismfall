@@ -64,6 +64,9 @@ static int32 GXGearCCRole = -1;
 static int32 GXGearCCRoleHumanHold = 0;
 static FAutoConsoleVariableRef CVarXGearCCRoleHumanHold(TEXT("xgear.CCRoleHumanHold"), GXGearCCRoleHumanHold,
 	TEXT("CC 段 6 ② の陰性対照: ロール番号 + 1（1〜5）= そのロールの味方の bot を「人」と見なす → そのロールの依頼は退けられる。既定 0"));
+static float GXGearCCHudShot = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCHudShot(TEXT("xgear.CCHudShot"), GXGearCCHudShot,
+	TEXT("CC 段 6 ③ の確かめ: 試合の頭から <秒> に HUD 込みの枚を 1 枚（Saved/Screenshots/XGearAuto/hud_<秒>.png）。既定 0 = 撮らない"));
 static int32 GXGearCCFlowRig = 0;
 static FAutoConsoleVariableRef CVarXGearCCFlowRig(TEXT("xgear.CCFlowRig"), GXGearCCFlowRig,
 	TEXT("CC 段 6: 導線の台本（1 = ロール選択で 2 秒後に 4・リザルトで 3 秒後に 3 を実キーの口で押す）。既定 0"));
@@ -572,6 +575,11 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 	TickPracticeKeys(DeltaSeconds);
 	TickFlow(DeltaSeconds);   // 🔴 段 6: CORE CONQUEST の導線（規則の口の前 = ロールを当ててから始める）
 	TickRoleRequests();       // 🔴 段 6 ②: ネット越しのロールの依頼
+	if (GXGearCCHudShot > 0.f && !bHudShotDone)
+	{
+		const AXGearCCGameState* Gh = AXGearCCGameState::Get(GetWorld());
+		if (Gh && Gh->MatchStartTime >= 0.f && Gh->Elapsed() >= GXGearCCHudShot) { bHudShotDone = true; FlowShot(*FString::Printf(TEXT("hud_%.0f"), GXGearCCHudShot)); }
+	}
 	TickRig(DeltaSeconds);
 	// 🔴 完成フェーズ 段 3: 規則（既定 切 = xgear.CCMatch 0）。機体を置き終えた後（最初の Tick の後）に始める
 	if (UXGearCCRules::MatchWanted())
