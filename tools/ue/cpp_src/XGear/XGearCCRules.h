@@ -60,7 +60,7 @@ private:
 	void TickClock(float Dt);
 	void TickTest();
 	// ---- 弾（XGearCCCombat.cpp）----
-	struct FProj { TWeakObjectPtr<AXGearCCPawn> Owner; int32 Team = 0, Weapon = 0; FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector, Dir0 = FVector::ForwardVector; float Travel = 0.f; };
+	struct FProj { TWeakObjectPtr<AXGearCCPawn> Owner; int32 Team = 0, Weapon = 0; FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector, Dir0 = FVector::ForwardVector; float Travel = 0.f; bool bFFPath = false; };
 	TArray<FProj> Projs;
 	void TickCombat(float Dt);
 	void FireFrom(AXGearCCPawn* P);
@@ -113,6 +113,16 @@ private:
 	// 🔴 敵対の効果の口（ダメージ・減速・麻痺・封印・押し出し…の全部が通る）: 誤射なし・自分の物で自分は傷つかない・拠点の安全地帯（中へ効かない・中から効かせない）
 	bool CanHarm(const AXGearCCPawn* From, const AXGearCCPawn* Target) const;
 	int32 RuleTestMode() const;
+	static int32 FFTestMode();   // 🔴 誤射の試し（陰性対照・xgear.CCFFTest）: 1 = 誤射の守りを外す。既定 0
+	// 🔴 段 5 の前 ①（17 項の 6・docs/89 §13.2）: 誤射なしの計器。試合の全部で数える（台本も無人の試合も同じ行 [CC-FF]）
+	double FFDamage = 0.0, FoeDamage = 0.0;      // 味方と自分に入ったダメージ（0 のはず）/ 敵に入ったダメージ（陽性対照）
+	int32 FFEffect = 0;                          // 味方と自分に掛かった敵対の効果（押し・封印）
+	int32 FFPathAlly = 0, FFSplashAlly = 0, FFSplashSelf = 0, FFSkillAlly = 0;   // 誤射が起きうる場面の証人（弾の道に味方・爆風の内に味方・爆風の内に撃った本人・範囲のスキルの内に味方）
+	float FFLogT = 0.f;
+	void LogFF(const TCHAR* Why);
+	float TestFFHP[4] = { 0.f, 0.f, 0.f, 0.f };  // 台本 20: S・A1・A2・J の HP（試しの前）
+	int64 TestFFShots0 = 0;
+	bool TestFFLogged = false;
 	void ResetSkill(AXGearCCPawn* P, bool bKeepUlt);   // スキルのサーバーの側の状態と見えの欄を戻す
 	void RemoveField(int32 Index);                     // 区画を 1 つ消す（並びの 3 つを一緒に）
 	void ClearSkillView();                             // 全機 + 区画

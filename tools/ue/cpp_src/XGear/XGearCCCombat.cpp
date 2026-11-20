@@ -43,8 +43,11 @@ void UXGearCCRules::SplashAt(const FVector& At, const FProj& Pr, AXGearCCPawn* D
 	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
 	{
 		AXGearCCPawn* T = *It;
-		if (T == Direct || T->bDead || T->Team == Pr.Team) { continue; }
-		if (FVector::Dist(T->GetActorLocation(), At) <= W.SplashRM * 100.f)
+		if (T == Direct || T->bDead) { continue; }
+		const bool bIn = FVector::Dist(T->GetActorLocation(), At) <= W.SplashRM * 100.f;
+		if (bIn && T->Team == Pr.Team) { if (T == Pr.Owner.Get()) { ++FFSplashSelf; } else { ++FFSplashAlly; } }   // 🔴 [CC-FF] 誤射が起きうる場面（爆風の内の味方・撃った本人）
+		if (T->Team == Pr.Team && FFTestMode() == 0) { continue; }   // 味方と撃った本人は爆風に入らない（xgear.CCFFTest 1 = 陰性対照で外す）
+		if (bIn)
 		{
 			const float D = ApplyDamage(T, W.Damage * W.SplashK, Pr.Owner.Get(), W.Name);
 			if (D > 0.f && Pr.Owner.IsValid()) { Pr.Owner->ClientHit(T, D, T->bDead); }
@@ -105,7 +108,8 @@ void UXGearCCRules::TickCombat(float Dt)
 		const float Step = Wp.SpeedMps * 100.f * Dt;
 		const FVector A = Pr.Pos, B = Pr.Pos + Pr.Dir * Step;
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCProj), false);
-		Q.AddIgnoredActors(TeamActors[FMath::Clamp(Pr.Team, 0, 1)]);   // 味方（と自分）は通り抜ける
+		if (FFTestMode() == 0) { Q.AddIgnoredActors(TeamActors[FMath::Clamp(Pr.Team, 0, 1)]); }   // 味方（と自分）は通り抜ける
+		else if (Pr.Owner.IsValid()) { Q.AddIgnoredActor(Pr.Owner.Get()); }   // 🔴 誤射の試し（陰性対照）: 味方にも当たる（撃った本人の砲口には当たらない）
 		FHitResult Hit;
 		bool bGone = false;
 		// 🔴 段 4 波 2: 結晶の天蓋（区画の種類 3）= 外から入る敵の弾だけを球の面で止める
@@ -125,6 +129,17 @@ void UXGearCCRules::TickCombat(float Dt)
 			if (Aq < 1.f || Disc < 0.f) { continue; }
 			const float Tq = (-Bq - FMath::Sqrt(Disc)) / Aq;
 			if (Tq >= 0.f && Tq <= 1.f) { B2 = A + Dv * Tq; CanopyIdx = f; }
+		}
+		// 🔴 [CC-FF] 誤射が起きうる場面: この発の道に味方の機体（撃った本人を除く）が居た = 通り抜けた（1 発に 1 回だけ数える）
+		if (!Pr.bFFPath)
+		{
+			for (AActor* Aa : TeamActors[FMath::Clamp(Pr.Team, 0, 1)])
+			{
+				const AXGearCCPawn* Al = Cast<AXGearCCPawn>(Aa);
+				if (!Al || Al == Pr.Owner.Get() || Al->bDead || !Al->Hull) { continue; }
+				const FVector Ex = Al->Hull->GetScaledBoxExtent();
+				if (FMath::PointDistToSegment(Al->Hull->GetComponentLocation(), A, B2) <= 0.5f * float(Ex.X + Ex.Y)) { Pr.bFFPath = true; ++FFPathAlly; break; }
+			}
 		}
 		if (W->LineTraceSingleByObjectType(Hit, A, B2, Obj, Q))
 		{

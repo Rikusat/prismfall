@@ -48,6 +48,10 @@ static FAutoConsoleVariableRef CVarXGearCCOvertimeSec(TEXT("xgear.CCOvertimeSec"
 static float GXGearCCOvertimeGap = 60.f;
 static FAutoConsoleVariableRef CVarXGearCCOvertimeGap(TEXT("xgear.CCOvertimeGap"), GXGearCCOvertimeGap, TEXT("CC 延長に入る点差の上限（既定 60）"));
 static int32 GXGearCCRuleTest = 0;
+// 🔴 段 5 の前 ①: 誤射の試し（陰性対照・サーバー・既定 0）
+static int32 GXGearCCFFTest = 0;
+static FAutoConsoleVariableRef CVarXGearCCFFTest(TEXT("xgear.CCFFTest"), GXGearCCFFTest,
+	TEXT("CC 誤射の試し（陰性対照・17 項の 6）: 1 = 誤射の守りを外す（同じチームと自分にも効く・弾が味方に当たる・爆風が味方と撃った本人に入る）= [CC-FF] の行が誤射を名指しできる事を確かめる。既定 0"));
 static float GXGearCCRuleTestSide = -90.f;
 static FAutoConsoleVariableRef CVarXGearCCRuleTestSide(TEXT("xgear.CCRuleTestSide"), GXGearCCRuleTestSide,
 	TEXT("CC 規則の台本 10（飛行）: 機体を道の向きから何度 回して置くか（−90 = 右・90 = 左）。既定 −90"));
@@ -160,14 +164,23 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	ClearSkillView();   // 🔴 終了で見えの欄（帯・状態・区画）を畳む
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 相 = 終了（%s）｜ 得点 A %.1f・B %.1f ｜ 勝ち = %s"), MatchT(), Why, GS->ScoreA, GS->ScoreB,
 	       Win == 0 ? TEXT("A") : (Win == 1 ? TEXT("B") : TEXT("引き分け")));
+	LogFF(TEXT("試合の終わり"));
 }
 
 int32 UXGearCCRules::RuleTestMode() const { return GXGearCCRuleTest; }
+int32 UXGearCCRules::FFTestMode() { return GXGearCCFFTest; }
+
+void UXGearCCRules::LogFF(const TCHAR* Why)
+{
+	// 🔴 17 項の 6: 誤射なしの行（台本も無人の試合も同じ行 = tools/net/xgear_ff_check.py が読む）。場面の証人が 0 なら「誤射なし」は確かめていない
+	UE_LOG(LogTemp, Warning, TEXT("[CC-FF] t=%.2f（%s）味方と自分に入ったダメージ %.1f・味方と自分に掛かった効果 %d ｜ 誤射が起きうる場面: 弾の道に味方 %d・爆風の内に味方 %d・爆風の内に撃った本人 %d・範囲のスキルの内に味方 %d ｜ 敵に入ったダメージ %.1f ｜ 誤射の試し xgear.CCFFTest = %d"),
+	       MatchT(), Why, FFDamage, FFEffect, FFPathAlly, FFSplashAlly, FFSplashSelf, FFSkillAlly, FoeDamage, GXGearCCFFTest);
+}
 
 bool UXGearCCRules::CanHarm(const AXGearCCPawn* From, const AXGearCCPawn* Target) const
 {
 	if (!Target || Target->bDead) { return false; }
-	if (From && (From == Target || From->Team == Target->Team)) { return false; }   // 味方への誤射なし・自分の物で自分は傷つかない
+	if (From && (From == Target || From->Team == Target->Team) && GXGearCCFFTest == 0) { return false; }   // 味方への誤射なし・自分の物で自分は傷つかない（xgear.CCFFTest 1 = 陰性対照で外す）
 	// 🔴 docs/89 §13.4-15（監査 B-3）: 拠点の安全地帯 = 外からは中に効かない・中から外へも効かない
 	if (Target->InOwnBaseZone() || (From && From->InOwnBaseZone())) { return false; }
 	return true;
@@ -192,6 +205,7 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 	Target->Sk.LastHurtTime = Now();
 	if (From) { From->Sk.UltAcc += Dealt / Skill::UltPerAmount; }   // 与ダメ 40 ごとに奥の手 +1
 	Target->HP -= Dealt;
+	if (From && (From == Target || From->Team == Target->Team)) { FFDamage += Dealt; } else if (From) { FoeDamage += Dealt; }   // 🔴 [CC-FF] の数
 	if (From && Dealt > 0.f) { SendFoeHP(From, Target, Target->HP <= 0.f); }   // 🔴 docs/78 §5i-3: 敵の HP は当てた本人だけに届く（棒の 2 秒）
 	if (Target->HP <= 0.f) { Kill(Target, From, Kind); }
 	return Dealt;

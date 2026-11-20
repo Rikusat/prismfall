@@ -370,6 +370,7 @@ void UXGearCCRules::TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 			const float Dm = ApplyDamage(E, Skill::DashDamage, P, TEXT("ブレードラッシュ"));
 			if (!IsValid(E) || E->IsActorBeingDestroyed()) { continue; }   // 影分身は割れた
 			const float Side = (Dd.X * To.Y - Dd.Y * To.X) >= 0.f ? 1.f : -1.f;   // 相手が進む向きの左 = 左へ押す
+			if (E->Team == P->Team) { ++FFEffect; }   // 🔴 [CC-FF]（CanHarm を通った味方 = 陰性対照のときだけ）
 			E->Move->AddPush(FVector2D(-Dd.Y, Dd.X) * Side, Skill::DashPushMps * 100.f, Skill::DashPushSec);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f ブレードラッシュが触れた %s → %s（%.0f・横へ押す）"), T, *P->GetName(), *E->GetName(), Dm);
 		}
@@ -393,12 +394,14 @@ void UXGearCCRules::TickAssault(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 		K.Ult = 0.f;
 		int32 N = 0;
 		const FVector Here = P->GetActorLocation();
+		for (TActorIterator<AXGearCCPawn> Ia(W); Ia; ++Ia) { if (*Ia != P && !Ia->bDead && Ia->Team == P->Team && FMath::Abs(float((Ia->GetActorLocation() - Here).Z)) <= 600.f && FVector::Dist2D(Ia->GetActorLocation(), Here) <= Skill::ImpactRM * 100.f) { ++FFSkillAlly; } }   // 🔴 [CC-FF] 範囲の内の味方
 		for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 		{
 			AXGearCCPawn* E = *It;
 			if (E == P || E->bDead || !E->Move || !CanHarm(P, E)) { continue; }
 			const FVector To = E->GetActorLocation() - Here;
 			if (FMath::Abs(To.Z) > 600.f || To.Size2D() > Skill::ImpactRM * 100.f) { continue; }
+			if (E->Team == P->Team) { ++FFEffect; }   // 🔴 [CC-FF]（陰性対照のときだけ）
 			ApplyDamage(E, Skill::ImpactDamage, P, TEXT("ゲートインパクト"));
 			if (IsValid(E) && !E->IsActorBeingDestroyed() && !E->bDead) { E->Move->AddPush(FVector2D(To.X, To.Y), 2.f * Skill::ImpactPushM * 100.f / Skill::ImpactPushSec, Skill::ImpactPushSec); }
 			++N; ++ImpactHits;
@@ -585,10 +588,12 @@ void UXGearCCRules::TickJammer(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge)
 			for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 			{
 				AXGearCCPawn* E = *It;
+				if (E != P && !E->bDead && E->Team == P->Team && FMath::Abs(float((E->GetActorLocation() - Here).Z)) <= 600.f && FVector::Dist2D(E->GetActorLocation(), Here) <= Skill::PulseRM * 100.f) { ++FFSkillAlly; }   // 🔴 [CC-FF] 範囲の内の味方（証人）
 				if (E == P || E->bDead || !CanHarm(P, E)) { continue; }
 				const FVector To = E->GetActorLocation() - Here;
 				if (FMath::Abs(To.Z) > 600.f || To.Size2D() > Skill::PulseRM * 100.f) { continue; }
 				E->Sk.SilenceT = Skill::PulseSec;
+				if (E->Team == P->Team) { ++FFEffect; }   // 🔴 [CC-FF]（陰性対照のときだけ）
 				if (E->bIsDecoy) { continue; }   // 🔴 監査 B-1 (e): 分身にも封印の旗（効くのは旗だけ = スキルは無い）。ドローンと数には入れない
 				for (const TWeakObjectPtr<AXGearCCDrone>& Dw : Drones) { if (Dw.IsValid() && Dw->Owner0.Get() == E) { Dw->Destroy(); } }   // 出しているドローンが消える
 				++N; ++Silenced;
@@ -910,6 +915,8 @@ void UXGearCCRules::TickSkills(float Dt)
 	EnsureTeamStates();
 	for (int32 t = 0; t < 2; ++t) { if (AXGearCCTeamState* Ts = TeamSt[t].Get()) { Ts->ServerPrune(Now()); } }
 	TickTeamHP();
+	FFLogT += Dt;
+	if (FFLogT >= 10.f) { FFLogT = 0.f; LogFF(TEXT("10 秒ごと")); }   // 🔴 [CC-FF] 誤射なしの行（無人の試合も同じ行）
 	TickDrones(Dt);
 	TickDecoys();
 	TickBridgePush();
@@ -1106,6 +1113,85 @@ void UXGearCCRules::TickSkills(float Dt)
 					}
 					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 19: 接している組 %d・押し合いの相手の一覧に無い組 %d・一覧が 8 で埋まった機体 %d ｜ 押し合う機体 %d"), MatchT(), NC, NMiss, NFull, NAll);
 				}
+			}
+		}
+	}
+	// ---- 試し（台本 20 = 誤射なし・17 項の 6・docs/89 §13.2）: B のディフェンダー S（重砲 = 爆風 r 3.5 m）が A の敵 E を撃つ。弾の道に B の味方 A1・E の 2 m 横に B の味方 A2 /
+	//      10 秒 = S が 3 m 先の床を撃つ（爆風の内に S 本人と A1）/ 13 秒 = B のアサルト A2 のゲートインパクト / 15 秒 = B のジャマー J のパルス / 17 秒 = [CC-FF] と HP の前後
+	//      陰性対照 = xgear.CCFFTest 1（誤射の守りを外す = 同じ場面で味方と S にダメージ・効果が入る）
+	if (RuleTestMode() == 20 && InPlay())
+	{
+		auto Pick = [&](int32 Tm, int32 Role) -> AXGearCCPawn* { for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (!It->IsPlayerControlled() && !It->bIsDecoy && It->Team == Tm && It->RoleIdx == Role && It->Move) { return *It; } } return nullptr; };
+		AXGearCCPawn* S = Pick(1, 1);
+		AXGearCCPawn* A1 = Pick(1, 2);
+		AXGearCCPawn* A2 = Pick(1, 0);
+		AXGearCCPawn* J = Pick(1, 4);
+		AXGearCCPawn* E = Pick(0, 1);
+		const UXGearCCBoard* Bd = UXGearCCBoard::Get(W);
+		if (S && A1 && A2 && J && E && Bd && Bd->Loops.Num() > 0 && Bd->Loops[0].Pts.Num() >= 2)
+		{
+			const float T = GS->Elapsed();
+			FVector2D P0 = FVector2D(Bd->Loops[0].Pts[0]), Dir(1.f, 0.f);
+			for (int32 k = 0; k + 1 < Bd->Loops[0].Pts.Num(); ++k)
+			{
+				const FVector2D Pa = FVector2D(Bd->Loops[0].Pts[k]), Pb = FVector2D(Bd->Loops[0].Pts[k + 1]);
+				if (FVector2D::Distance(Pa, Pb) >= 24.f) { P0 = Pa; Dir = (Pb - Pa).GetSafeNormal(); break; }
+			}
+			const FVector2D Sd(-Dir.Y, Dir.X);
+			const float YawMap = FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X));
+			const int32 Ph = (T < 5.f) ? 0 : (T < 9.5f) ? 1 : (T < 12.5f) ? 2 : (T < 14.5f) ? 3 : (T < 17.f) ? 4 : 5;
+			auto Put = [&](AXGearCCPawn* P, const FVector2D& At) { if (FVector2D::Distance(P->MapXY(), At) > 1.f) { P->PlaceAt(At, YawMap); } };
+			AXGearCCPawn* All[5] = { S, A1, A2, J, E };
+			for (AXGearCCPawn* P : All) { P->SetDrive(0.f, 0.f, true); P->Move->bFire = false; P->Move->bSkillE = false; P->Move->bSkillF = false; }
+			if (E->HP < 500.f) { E->HP = E->MaxHP; }   // 的は倒さない（置き直しを起こさない）
+			if (Ph != SkillTestPh && Ph >= 1)
+			{
+				SkillTestPh = Ph;
+				if (Ph == 1) { TestFFHP[0] = S->HP; TestFFHP[1] = A1->HP; TestFFHP[2] = A2->HP; TestFFHP[3] = J->HP; TestFFShots0 = ShotsFired; }
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 20: 段 %d（1 = 弾の道と爆風の内に味方 / 2 = 自分の爆風 / 3 = ゲートインパクト / 4 = パルス / 5 = 数える）"), MatchT(), Ph);
+			}
+			auto AimAt = [&](const FVector& Tg)
+			{
+				const FVector Fw = (Tg - S->GetActorLocation()).GetSafeNormal();
+				const FRotator Rt = (Tg - S->MuzzleWorld(Fw)).Rotation();
+				S->Move->FireYawDeg = Rt.Yaw;
+				S->Move->FirePitchDeg = Rt.Pitch;
+				S->Move->bFire = true;
+			};
+			if (Ph == 1)
+			{
+				Put(S, P0); Put(A1, P0 + Dir * 10.f); Put(E, P0 + Dir * 20.f); Put(A2, P0 + Dir * 20.f + Sd * 2.f);
+				Put(J, P0 - Dir * 30.f);
+				AimAt(E->GetActorLocation() + FVector(0.f, 0.f, 40.f));
+			}
+			else if (Ph == 2)
+			{
+				Put(S, P0); Put(A1, P0 + Dir * 1.f + Sd * 1.6f); Put(E, P0 + Dir * 20.f); Put(A2, P0 - Dir * 14.f);
+				// S の 3 m 先の床（下へ線を引いて床の点を取る）
+				FHitResult Hf;
+				FCollisionObjectQueryParams Ow;
+				Ow.AddObjectTypesToQuery(ECC_WorldStatic);
+				const FVector Fw(Dir.X, -Dir.Y, 0.f);   // 盤面の座標（y は北が正）→ 世界（y は逆）
+				const FVector Ft = S->GetActorLocation() + Fw * 300.f;
+				if (W->LineTraceSingleByObjectType(Hf, Ft + FVector(0.f, 0.f, 200.f), Ft - FVector(0.f, 0.f, 600.f), Ow)) { AimAt(Hf.ImpactPoint); }
+			}
+			else if (Ph == 3)
+			{
+				Put(A2, P0); Put(A1, P0 + Sd * 6.f); Put(S, P0 - Dir * 6.f); Put(E, P0 + Dir * 8.f);
+				A2->Sk.Ult = FMath::Max(A2->Sk.Ult, 100.f);
+				A2->Move->bSkillF = (T >= 13.f && T < 13.1f);
+			}
+			else if (Ph == 4)
+			{
+				Put(J, P0); Put(A1, P0 + Sd * 6.f); Put(S, P0 - Dir * 6.f); Put(A2, P0 - Sd * 6.f); Put(E, P0 + Dir * 8.f);
+				J->Move->bSkillE = (T >= 15.f && T < 15.1f);
+			}
+			else if (Ph == 5 && !TestFFLogged)
+			{
+				TestFFLogged = true;
+				LogFF(TEXT("台本 20"));
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 20: HP の前と後 = S %.0f → %.0f・A1 %.0f → %.0f・A2 %.0f → %.0f・J %.0f → %.0f ｜ S が撃った %lld 発"),
+				       MatchT(), TestFFHP[0], S->HP, TestFFHP[1], A1->HP, TestFFHP[2], A2->HP, TestFFHP[3], J->HP, ShotsFired - TestFFShots0);
 			}
 		}
 	}
