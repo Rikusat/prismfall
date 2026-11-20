@@ -1,0 +1,662 @@
+DirectionalBurst ｜ エミッタ ｜ 名前 DirectionalBurst ｜ SimTarget 0 ｜ 描き手 1
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Additional Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Cone Angle ｜ NiagaraFloat ｜ 50
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Cone Axis ｜ Vector3f ｜ (1, 0, 0)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Default Position ｜ NiagaraPosition ｜ <NiagaraPosition・12 B>
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Distribution Along Cone Axis ｜ NiagaraFloat ｜ 0.2
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Inner Cone Angle ｜ NiagaraFloat ｜ 0
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Random Seed ｜ NiagaraInt32 ｜ 0
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Rotation Angle ｜ NiagaraFloat ｜ 0
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Rotation Axis ｜ Vector3f ｜ (1, 0, 0)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Rotation Matrix ｜ NiagaraMatrix ｜ <NiagaraMatrix・64 B>
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Rotation Quaternion ｜ Quat4f ｜ <Quat4f・16 B>
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Speed Falloff From Cone Axis ｜ NiagaraFloat ｜ 0.7
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Velocity ｜ Vector3f ｜ (0, 0, 50)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Velocity Origin ｜ NiagaraPosition ｜ <NiagaraPosition・12 B>
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Velocity Speed Scale ｜ NiagaraFloat ｜ 1
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.AddVelocity.Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.Drag.Rotational Drag ｜ NiagaraFloat ｜ 1
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.FloatFromCurve.Scale Curve ｜ NiagaraFloat ｜ 1
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.GravityForce.Gravity ｜ Vector3f ｜ (0, 0, -980)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.InitializeParticle.Color ｜ LinearColor ｜ (1, 1, 1, 1)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.InitializeParticle.Lifetime Max ｜ NiagaraFloat ｜ 1.75
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.InitializeParticle.Lifetime Min ｜ NiagaraFloat ｜ 0.8
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.InitializeParticle.Mass Max ｜ NiagaraFloat ｜ 2
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.InitializeParticle.Mass Min ｜ NiagaraFloat ｜ 0.75
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.InitializeParticle.Position Offset ｜ Vector3f ｜ (0, 0, 0)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.InitializeParticle.Sprite Size Max ｜ Vector2f ｜ (3, 14)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.InitializeParticle.Sprite Size Min ｜ Vector2f ｜ (2, 6)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.RandomRangeFloat.Maximum ｜ NiagaraFloat ｜ 1.2
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.RandomRangeFloat.Minimum ｜ NiagaraFloat ｜ 0.8
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.RandomRangeFloat.Random Seed ｜ NiagaraInt32 ｜ 0
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.RandomRangeFloat001.Maximum ｜ NiagaraFloat ｜ 750
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.RandomRangeFloat001.Minimum ｜ NiagaraFloat ｜ 250
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.RandomRangeFloat001.Random Seed ｜ NiagaraInt32 ｜ 0
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.ScaleColor.Scale RGB ｜ Vector3f ｜ (1, 1, 1)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.ScaleColor.Scale RGBA ｜ Vector4f ｜ <Vector4f・16 B>
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.ScaleSpriteSizeBySpeed.Max Scale Factor ｜ Vector2f ｜ (1.2, 3.3)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.ScaleSpriteSizeBySpeed.Min Scale Factor ｜ Vector2f ｜ (0.75, 0.3)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.ScaleSpriteSizeBySpeed.Velocity Threshold ｜ NiagaraFloat ｜ 1500
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+DirectionalBurst ｜ 粒の生まれ ｜ Constants.DirectionalBurst.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.Drag.Rotational Drag ｜ NiagaraFloat ｜ 1
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.FloatFromCurve.Scale Curve ｜ NiagaraFloat ｜ 1
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.GravityForce.Gravity ｜ Vector3f ｜ (0, 0, -980)
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.RandomRangeFloat.Maximum ｜ NiagaraFloat ｜ 1.2
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.RandomRangeFloat.Minimum ｜ NiagaraFloat ｜ 0.8
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.RandomRangeFloat.Random Seed ｜ NiagaraInt32 ｜ 0
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.ScaleColor.Scale RGB ｜ Vector3f ｜ (1, 1, 1)
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.ScaleColor.Scale RGBA ｜ Vector4f ｜ <Vector4f・16 B>
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.ScaleSpriteSizeBySpeed.Max Scale Factor ｜ Vector2f ｜ (1.2, 3.3)
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.ScaleSpriteSizeBySpeed.Min Scale Factor ｜ Vector2f ｜ (0.75, 0.3)
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.ScaleSpriteSizeBySpeed.Velocity Threshold ｜ NiagaraFloat ｜ 1500
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+DirectionalBurst ｜ 粒の更新 ｜ Constants.DirectionalBurst.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+DirectionalBurst ｜ 描き手 ｜ NiagaraSpriteRendererProperties
+DirectionalBurst ｜ 系の更新 ｜ Constants.DirectionalBurst.EmitterState.Loop Delay ｜ NiagaraFloat ｜ 0
+DirectionalBurst ｜ 系の更新 ｜ Constants.DirectionalBurst.EmitterState.Loop Duration ｜ NiagaraFloat ｜ 1
+DirectionalBurst ｜ 系の更新 ｜ Constants.DirectionalBurst.EmitterState.MaxDistance ｜ NiagaraFloat ｜ 5000
+DirectionalBurst ｜ 系の更新 ｜ Constants.DirectionalBurst.EmitterState.MinDistance ｜ NiagaraFloat ｜ 0
+DirectionalBurst ｜ 系の更新 ｜ Constants.DirectionalBurst.SpawnBurst_Instantaneous.Age ｜ NiagaraFloat ｜ 0
+DirectionalBurst ｜ 系の更新 ｜ Constants.DirectionalBurst.SpawnBurst_Instantaneous.Loop Count Limit ｜ NiagaraInt32 ｜ 1
+DirectionalBurst ｜ 系の更新 ｜ Constants.DirectionalBurst.SpawnBurst_Instantaneous.Spawn Count ｜ NiagaraInt32 ｜ 75
+DirectionalBurst ｜ 系の更新 ｜ Constants.DirectionalBurst.SpawnBurst_Instantaneous.Spawn Group ｜ NiagaraInt32 ｜ 0
+DirectionalBurst ｜ 系の更新 ｜ Constants.DirectionalBurst.SpawnBurst_Instantaneous.Spawn Probability ｜ NiagaraFloat ｜ 1
+DirectionalBurst ｜ 系の更新 ｜ Constants.DirectionalBurst.SpawnBurst_Instantaneous.Spawn Time ｜ NiagaraFloat ｜ 0
+OmnidirectionalBurst ｜ エミッタ ｜ 名前 OmnidirectionalBurst ｜ SimTarget 0 ｜ 描き手 1
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Additional Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Constrain To Radius ｜ NiagaraFloat ｜ 0
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Default Position ｜ NiagaraPosition ｜ <NiagaraPosition・12 B>
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Origin Offset ｜ Vector3f ｜ (0, 0, -7)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Radius Falloff Exponent ｜ NiagaraFloat ｜ 1
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Radius Falloff Near / Far ｜ Vector2f ｜ (1, 0)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Random Seed ｜ NiagaraInt32 ｜ 0
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Rotation Angle ｜ NiagaraFloat ｜ 0
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Rotation Axis ｜ Vector3f ｜ (1, 0, 0)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Rotation Matrix ｜ NiagaraMatrix ｜ <NiagaraMatrix・64 B>
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Rotation Quaternion ｜ Quat4f ｜ <Quat4f・16 B>
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Velocity ｜ Vector3f ｜ (0, 0, 50)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Velocity Origin ｜ NiagaraPosition ｜ <NiagaraPosition・12 B>
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Velocity Speed Scale ｜ NiagaraFloat ｜ 1
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.AddVelocity.Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.Drag.Drag ｜ NiagaraFloat ｜ 0.75
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.Drag.Rotational Drag ｜ NiagaraFloat ｜ 1
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.FloatFromCurve.Scale Curve ｜ NiagaraFloat ｜ 1
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.FloatFromCurve001.Scale Curve ｜ NiagaraFloat ｜ 1
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.GravityForce.Gravity ｜ Vector3f ｜ (0, 0, -980)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.InitializeParticle.Color ｜ LinearColor ｜ (1, 1, 1, 1)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.InitializeParticle.Lifetime Max ｜ NiagaraFloat ｜ 2.5
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.InitializeParticle.Lifetime Min ｜ NiagaraFloat ｜ 1
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.InitializeParticle.Position Offset ｜ Vector3f ｜ (0, 0, 0)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.InitializeParticle.Ribbon Width ｜ NiagaraFloat ｜ 5
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.InitializeParticle.Sprite Rotation Angle Max ｜ NiagaraFloat ｜ 360
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.InitializeParticle.Sprite Rotation Angle Min ｜ NiagaraFloat ｜ 0
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.InitializeParticle.Uniform Sprite Size Max ｜ NiagaraFloat ｜ 7
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.InitializeParticle.Uniform Sprite Size Min ｜ NiagaraFloat ｜ 3
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.RandomRangeFloat.Maximum ｜ NiagaraFloat ｜ 400
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.RandomRangeFloat.Minimum ｜ NiagaraFloat ｜ 75
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.RandomRangeFloat.Random Seed ｜ NiagaraInt32 ｜ 0
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ScaleColor.Scale RGB ｜ Vector3f ｜ (1, 1, 1)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ScaleColor.Scale RGBA ｜ Vector4f ｜ <Vector4f・16 B>
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ShapeLocation.Additional Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ShapeLocation.Apply Owner Scale ｜ Vector3f ｜ (0, 0, 0)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ShapeLocation.Hemisphere Distribution ｜ Vector2f ｜ (1, 1)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ShapeLocation.Non Uniform Scale ｜ Vector3f ｜ (1, 1, 1)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ShapeLocation.Random Seed ｜ NiagaraInt32 ｜ 0
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ShapeLocation.Rotation Angle ｜ NiagaraFloat ｜ 0
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ShapeLocation.Rotation Axis ｜ Vector3f ｜ (1, 0, 0)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ShapeLocation.Rotation Matrix ｜ NiagaraMatrix ｜ <NiagaraMatrix・64 B>
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ShapeLocation.Rotation Quaternion ｜ Quat4f ｜ <Quat4f・16 B>
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ShapeLocation.Spawn Group Mask ｜ NiagaraInt32 ｜ 0
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ShapeLocation.Sphere Radius ｜ NiagaraFloat ｜ 40
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ShapeLocation.Sphere Surface Distribution ｜ NiagaraFloat ｜ 0
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.ShapeLocation.Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+OmnidirectionalBurst ｜ 粒の生まれ ｜ Constants.OmnidirectionalBurst.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+OmnidirectionalBurst ｜ 粒の更新 ｜ Constants.OmnidirectionalBurst.Drag.Drag ｜ NiagaraFloat ｜ 0.75
+OmnidirectionalBurst ｜ 粒の更新 ｜ Constants.OmnidirectionalBurst.Drag.Rotational Drag ｜ NiagaraFloat ｜ 1
+OmnidirectionalBurst ｜ 粒の更新 ｜ Constants.OmnidirectionalBurst.FloatFromCurve.Scale Curve ｜ NiagaraFloat ｜ 1
+OmnidirectionalBurst ｜ 粒の更新 ｜ Constants.OmnidirectionalBurst.FloatFromCurve001.Scale Curve ｜ NiagaraFloat ｜ 1
+OmnidirectionalBurst ｜ 粒の更新 ｜ Constants.OmnidirectionalBurst.GravityForce.Gravity ｜ Vector3f ｜ (0, 0, -980)
+OmnidirectionalBurst ｜ 粒の更新 ｜ Constants.OmnidirectionalBurst.ScaleColor.Scale RGB ｜ Vector3f ｜ (1, 1, 1)
+OmnidirectionalBurst ｜ 粒の更新 ｜ Constants.OmnidirectionalBurst.ScaleColor.Scale RGBA ｜ Vector4f ｜ <Vector4f・16 B>
+OmnidirectionalBurst ｜ 粒の更新 ｜ Constants.OmnidirectionalBurst.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+OmnidirectionalBurst ｜ 粒の更新 ｜ Constants.OmnidirectionalBurst.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+OmnidirectionalBurst ｜ 粒の更新 ｜ Constants.OmnidirectionalBurst.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+OmnidirectionalBurst ｜ 粒の更新 ｜ Constants.OmnidirectionalBurst.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+OmnidirectionalBurst ｜ 粒の更新 ｜ Constants.OmnidirectionalBurst.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+OmnidirectionalBurst ｜ 粒の更新 ｜ Constants.OmnidirectionalBurst.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+OmnidirectionalBurst ｜ 描き手 ｜ NiagaraSpriteRendererProperties
+OmnidirectionalBurst ｜ 系の更新 ｜ Constants.OmnidirectionalBurst.EmitterState.Loop Delay ｜ NiagaraFloat ｜ 0
+OmnidirectionalBurst ｜ 系の更新 ｜ Constants.OmnidirectionalBurst.EmitterState.Loop Duration ｜ NiagaraFloat ｜ 1
+OmnidirectionalBurst ｜ 系の更新 ｜ Constants.OmnidirectionalBurst.EmitterState.MaxDistance ｜ NiagaraFloat ｜ 5000
+OmnidirectionalBurst ｜ 系の更新 ｜ Constants.OmnidirectionalBurst.EmitterState.MinDistance ｜ NiagaraFloat ｜ 0
+OmnidirectionalBurst ｜ 系の更新 ｜ Constants.OmnidirectionalBurst.SpawnBurst_Instantaneous.Age ｜ NiagaraFloat ｜ 0
+OmnidirectionalBurst ｜ 系の更新 ｜ Constants.OmnidirectionalBurst.SpawnBurst_Instantaneous.Loop Count Limit ｜ NiagaraInt32 ｜ 1
+OmnidirectionalBurst ｜ 系の更新 ｜ Constants.OmnidirectionalBurst.SpawnBurst_Instantaneous.Spawn Count ｜ NiagaraInt32 ｜ 100
+OmnidirectionalBurst ｜ 系の更新 ｜ Constants.OmnidirectionalBurst.SpawnBurst_Instantaneous.Spawn Group ｜ NiagaraInt32 ｜ 0
+OmnidirectionalBurst ｜ 系の更新 ｜ Constants.OmnidirectionalBurst.SpawnBurst_Instantaneous.Spawn Probability ｜ NiagaraFloat ｜ 1
+OmnidirectionalBurst ｜ 系の更新 ｜ Constants.OmnidirectionalBurst.SpawnBurst_Instantaneous.Spawn Time ｜ NiagaraFloat ｜ 0
+SimpleSpriteBurst ｜ エミッタ ｜ 名前 SimpleSpriteBurst ｜ SimTarget 0 ｜ 描き手 1
+SimpleSpriteBurst ｜ 粒の生まれ ｜ Constants.SimpleSpriteBurst.FloatFromCurve001.Scale Curve ｜ NiagaraFloat ｜ 1
+SimpleSpriteBurst ｜ 粒の生まれ ｜ Constants.SimpleSpriteBurst.InitializeParticle.Color ｜ LinearColor ｜ (1, 1, 1, 1)
+SimpleSpriteBurst ｜ 粒の生まれ ｜ Constants.SimpleSpriteBurst.InitializeParticle.Lifetime ｜ NiagaraFloat ｜ 2
+SimpleSpriteBurst ｜ 粒の生まれ ｜ Constants.SimpleSpriteBurst.InitializeParticle.Position Offset ｜ Vector3f ｜ (0, 0, 0)
+SimpleSpriteBurst ｜ 粒の生まれ ｜ Constants.SimpleSpriteBurst.InitializeParticle.Uniform Sprite Size ｜ NiagaraFloat ｜ 50
+SimpleSpriteBurst ｜ 粒の生まれ ｜ Constants.SimpleSpriteBurst.ScaleColor.Scale RGB ｜ Vector3f ｜ (1, 1, 1)
+SimpleSpriteBurst ｜ 粒の生まれ ｜ Constants.SimpleSpriteBurst.ScaleColor.Scale RGBA ｜ Vector4f ｜ <Vector4f・16 B>
+SimpleSpriteBurst ｜ 粒の生まれ ｜ Constants.SimpleSpriteBurst.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+SimpleSpriteBurst ｜ 粒の生まれ ｜ Constants.SimpleSpriteBurst.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+SimpleSpriteBurst ｜ 粒の生まれ ｜ Constants.SimpleSpriteBurst.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+SimpleSpriteBurst ｜ 粒の生まれ ｜ Constants.SimpleSpriteBurst.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+SimpleSpriteBurst ｜ 粒の生まれ ｜ Constants.SimpleSpriteBurst.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+SimpleSpriteBurst ｜ 粒の生まれ ｜ Constants.SimpleSpriteBurst.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+SimpleSpriteBurst ｜ 粒の更新 ｜ Constants.SimpleSpriteBurst.FloatFromCurve001.Scale Curve ｜ NiagaraFloat ｜ 1
+SimpleSpriteBurst ｜ 粒の更新 ｜ Constants.SimpleSpriteBurst.ScaleColor.Scale RGB ｜ Vector3f ｜ (1, 1, 1)
+SimpleSpriteBurst ｜ 粒の更新 ｜ Constants.SimpleSpriteBurst.ScaleColor.Scale RGBA ｜ Vector4f ｜ <Vector4f・16 B>
+SimpleSpriteBurst ｜ 粒の更新 ｜ Constants.SimpleSpriteBurst.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+SimpleSpriteBurst ｜ 粒の更新 ｜ Constants.SimpleSpriteBurst.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+SimpleSpriteBurst ｜ 粒の更新 ｜ Constants.SimpleSpriteBurst.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+SimpleSpriteBurst ｜ 粒の更新 ｜ Constants.SimpleSpriteBurst.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+SimpleSpriteBurst ｜ 粒の更新 ｜ Constants.SimpleSpriteBurst.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+SimpleSpriteBurst ｜ 粒の更新 ｜ Constants.SimpleSpriteBurst.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+SimpleSpriteBurst ｜ 描き手 ｜ NiagaraSpriteRendererProperties
+SimpleSpriteBurst ｜ 系の更新 ｜ Constants.SimpleSpriteBurst.EmitterState.Loop Delay ｜ NiagaraFloat ｜ 0
+SimpleSpriteBurst ｜ 系の更新 ｜ Constants.SimpleSpriteBurst.EmitterState.Loop Duration ｜ NiagaraFloat ｜ 2
+SimpleSpriteBurst ｜ 系の更新 ｜ Constants.SimpleSpriteBurst.EmitterState.MaxDistance ｜ NiagaraFloat ｜ 5000
+SimpleSpriteBurst ｜ 系の更新 ｜ Constants.SimpleSpriteBurst.EmitterState.MinDistance ｜ NiagaraFloat ｜ 0
+SimpleSpriteBurst ｜ 系の更新 ｜ Constants.SimpleSpriteBurst.SpawnBurst_Instantaneous.Age ｜ NiagaraFloat ｜ 0
+SimpleSpriteBurst ｜ 系の更新 ｜ Constants.SimpleSpriteBurst.SpawnBurst_Instantaneous.Loop Count Limit ｜ NiagaraInt32 ｜ 1
+SimpleSpriteBurst ｜ 系の更新 ｜ Constants.SimpleSpriteBurst.SpawnBurst_Instantaneous.Spawn Count ｜ NiagaraInt32 ｜ 1
+SimpleSpriteBurst ｜ 系の更新 ｜ Constants.SimpleSpriteBurst.SpawnBurst_Instantaneous.Spawn Group ｜ NiagaraInt32 ｜ 0
+SimpleSpriteBurst ｜ 系の更新 ｜ Constants.SimpleSpriteBurst.SpawnBurst_Instantaneous.Spawn Probability ｜ NiagaraFloat ｜ 1
+SimpleSpriteBurst ｜ 系の更新 ｜ Constants.SimpleSpriteBurst.SpawnBurst_Instantaneous.Spawn Time ｜ NiagaraFloat ｜ 0
+ConfettiBurst ｜ エミッタ ｜ 名前 ConfettiBurst ｜ SimTarget 1 ｜ 描き手 1
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Additional Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Constrain To Radius ｜ NiagaraFloat ｜ 0
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Default Position ｜ NiagaraPosition ｜ <NiagaraPosition・12 B>
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Origin Offset ｜ Vector3f ｜ (0, 0, -8)
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Radius Falloff Exponent ｜ NiagaraFloat ｜ 1
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Radius Falloff Near / Far ｜ Vector2f ｜ (1, 0)
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Random Seed ｜ NiagaraInt32 ｜ 0
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Rotation Angle ｜ NiagaraFloat ｜ 0
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Rotation Axis ｜ Vector3f ｜ (1, 0, 0)
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Rotation Matrix ｜ NiagaraMatrix ｜ <NiagaraMatrix・64 B>
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Rotation Quaternion ｜ Quat4f ｜ <Quat4f・16 B>
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Velocity ｜ Vector3f ｜ (0, 0, 50)
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Velocity Origin ｜ NiagaraPosition ｜ <NiagaraPosition・12 B>
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Velocity Speed Scale ｜ NiagaraFloat ｜ 1
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.AddVelocity.Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.InitializeParticle.Color ｜ LinearColor ｜ (1, 1, 1, 1)
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.InitializeParticle.Lifetime Max ｜ NiagaraFloat ｜ 6
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.InitializeParticle.Lifetime Min ｜ NiagaraFloat ｜ 4
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.InitializeParticle.Mass Max ｜ NiagaraFloat ｜ 1.5
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.InitializeParticle.Mass Min ｜ NiagaraFloat ｜ 0.75
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.InitializeParticle.Position Offset ｜ Vector3f ｜ (0, 0, 0)
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.InitializeParticle.Ribbon Width ｜ NiagaraFloat ｜ 5
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.InitializeParticle.Sprite Rotation Angle Max ｜ NiagaraFloat ｜ 360
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.InitializeParticle.Sprite Rotation Angle Min ｜ NiagaraFloat ｜ 0
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.InitializeParticle.Uniform Sprite Size Max ｜ NiagaraFloat ｜ 3
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.InitializeParticle.Uniform Sprite Size Min ｜ NiagaraFloat ｜ 1.5
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.InitialMeshOrientation.Random Seed ｜ NiagaraInt32 ｜ 1
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.InitialMeshOrientation.Rotation ｜ Vector3f ｜ (0, 0, 0)
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.RandomRangeFloat002.Maximum ｜ NiagaraFloat ｜ 800
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.RandomRangeFloat002.Minimum ｜ NiagaraFloat ｜ 150
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.RandomRangeFloat002.Random Seed ｜ NiagaraInt32 ｜ 0
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.ShapeLocation.Additional Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.ShapeLocation.Apply Owner Scale ｜ Vector3f ｜ (0, 0, 0)
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.ShapeLocation.Hemisphere Distribution ｜ Vector2f ｜ (1, 1)
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.ShapeLocation.Non Uniform Scale ｜ Vector3f ｜ (1, 1, 1)
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.ShapeLocation.Random Seed ｜ NiagaraInt32 ｜ 0
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.ShapeLocation.Rotation Angle ｜ NiagaraFloat ｜ 0
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.ShapeLocation.Rotation Axis ｜ Vector3f ｜ (1, 0, 0)
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.ShapeLocation.Rotation Matrix ｜ NiagaraMatrix ｜ <NiagaraMatrix・64 B>
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.ShapeLocation.Rotation Quaternion ｜ Quat4f ｜ <Quat4f・16 B>
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.ShapeLocation.Spawn Group Mask ｜ NiagaraInt32 ｜ 0
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.ShapeLocation.Sphere Radius ｜ NiagaraFloat ｜ 12
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.ShapeLocation.Sphere Surface Distribution ｜ NiagaraFloat ｜ 0
+ConfettiBurst ｜ 粒の生まれ ｜ Constants.ConfettiBurst.ShapeLocation.Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.AerodynamicDrag.Aerodynamic Rotational Drag ｜ NiagaraFloat ｜ 0.05
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.AerodynamicDrag.Mass ｜ NiagaraFloat ｜ 0
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.AerodynamicDrag.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.AerodynamicDrag.Pivot Offset ｜ Vector3f ｜ (4, 2, 0.1)
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.AerodynamicDrag.Pivot Offset Maximum ｜ Vector3f ｜ (4, 0.75, 0.25)
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.AerodynamicDrag.Pivot Offset Minimum ｜ Vector3f ｜ (-4, -0.75, -0.25)
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.AerodynamicDrag.Pivot Offset Minimum Length ｜ Vector3f ｜ (0.15, 0, 0)
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.AerodynamicDrag.Surface Normal Axis ｜ Vector3f ｜ (1, 0, 0)
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.AerodynamicDrag.Velocity ｜ Vector3f ｜ (0, 0, 0)
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.AlignSpriteToMeshOrientation.Mesh Orientation Relative Sprite Alignment Vector ｜ Vector3f ｜ (0, 1, 0)
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.AlignSpriteToMeshOrientation.Mesh Orientation Relative Sprite Facing Vector ｜ Vector3f ｜ (1, 0, 0)
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.AlignSpriteToMeshOrientation.Orientation Quaternion ｜ Quat4f ｜ <Quat4f・16 B>
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.GravityForce.Gravity ｜ Vector3f ｜ (0, 0, -980)
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.RandomRangeFloat.Maximum ｜ NiagaraFloat ｜ 2
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.RandomRangeFloat.Minimum ｜ NiagaraFloat ｜ 0.75
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.RandomRangeFloat.Random Seed ｜ NiagaraInt32 ｜ 0
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.RandomRangeFloat001.Maximum ｜ NiagaraFloat ｜ 1.2
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.RandomRangeFloat001.Minimum ｜ NiagaraFloat ｜ 0.4
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.RandomRangeFloat001.Random Seed ｜ NiagaraInt32 ｜ 0
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.RandomRangeFloat003.Maximum ｜ NiagaraFloat ｜ 1
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.RandomRangeFloat003.Minimum ｜ NiagaraFloat ｜ 0.3
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.RandomRangeFloat003.Random Seed ｜ NiagaraInt32 ｜ 0
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.ScaleSpriteSize.Initial Sprite Size ｜ Vector2f ｜ (0, 0)
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.ScaleSpriteSize.Uniform Curve Index ｜ NiagaraFloat ｜ 0
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.ScaleSpriteSize.Uniform Curve Scale ｜ NiagaraFloat ｜ 1
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+ConfettiBurst ｜ 粒の更新 ｜ Constants.ConfettiBurst.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+ConfettiBurst ｜ 描き手 ｜ NiagaraSpriteRendererProperties
+ConfettiBurst ｜ 系の更新 ｜ Constants.ConfettiBurst.EmitterState.Loop Delay ｜ NiagaraFloat ｜ 0
+ConfettiBurst ｜ 系の更新 ｜ Constants.ConfettiBurst.EmitterState.Loop Duration ｜ NiagaraFloat ｜ 1
+ConfettiBurst ｜ 系の更新 ｜ Constants.ConfettiBurst.EmitterState.MaxDistance ｜ NiagaraFloat ｜ 5000
+ConfettiBurst ｜ 系の更新 ｜ Constants.ConfettiBurst.EmitterState.MinDistance ｜ NiagaraFloat ｜ 0
+ConfettiBurst ｜ 系の更新 ｜ Constants.ConfettiBurst.SpawnBurst_Instantaneous.Age ｜ NiagaraFloat ｜ 0
+ConfettiBurst ｜ 系の更新 ｜ Constants.ConfettiBurst.SpawnBurst_Instantaneous.Loop Count Limit ｜ NiagaraInt32 ｜ 1
+ConfettiBurst ｜ 系の更新 ｜ Constants.ConfettiBurst.SpawnBurst_Instantaneous.Spawn Count ｜ NiagaraInt32 ｜ 100
+ConfettiBurst ｜ 系の更新 ｜ Constants.ConfettiBurst.SpawnBurst_Instantaneous.Spawn Group ｜ NiagaraInt32 ｜ 0
+ConfettiBurst ｜ 系の更新 ｜ Constants.ConfettiBurst.SpawnBurst_Instantaneous.Spawn Probability ｜ NiagaraFloat ｜ 1
+ConfettiBurst ｜ 系の更新 ｜ Constants.ConfettiBurst.SpawnBurst_Instantaneous.Spawn Time ｜ NiagaraFloat ｜ 0
+UpwardMeshBurst ｜ エミッタ ｜ 名前 UpwardMeshBurst ｜ SimTarget 0 ｜ 描き手 1
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.AddVelocity.Additional Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.AddVelocity.Cone Angle ｜ NiagaraFloat ｜ 30
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.AddVelocity.Cone Axis ｜ Vector3f ｜ (0, 0, 1)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.AddVelocity.Distribution Along Cone Axis ｜ NiagaraFloat ｜ 0.5
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.AddVelocity.Inner Cone Angle ｜ NiagaraFloat ｜ 0
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.AddVelocity.Random Seed ｜ NiagaraInt32 ｜ 0
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.AddVelocity.Rotation Angle ｜ NiagaraFloat ｜ 0
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.AddVelocity.Rotation Axis ｜ Vector3f ｜ (1, 0, 0)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.AddVelocity.Rotation Matrix ｜ NiagaraMatrix ｜ <NiagaraMatrix・64 B>
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.AddVelocity.Rotation Quaternion ｜ Quat4f ｜ <Quat4f・16 B>
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.AddVelocity.Speed Falloff From Cone Axis ｜ NiagaraFloat ｜ 0.875
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.AddVelocity.Velocity ｜ Vector3f ｜ (0, 0, 50)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.AddVelocity.Velocity Speed Scale ｜ NiagaraFloat ｜ 1
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.AddVelocity.Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.Drag.Drag ｜ NiagaraFloat ｜ 1
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.Drag.Rotational Drag ｜ NiagaraFloat ｜ 1
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.FloatFromCurve001.Scale Curve ｜ NiagaraFloat ｜ 1
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.FloatFromCurve002.Scale Curve ｜ NiagaraFloat ｜ 1
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.GravityForce.Gravity ｜ Vector3f ｜ (0, 0, -980)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitializeParticle.Alpha Scale Range ｜ Vector2f ｜ (0.8, 1)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitializeParticle.Color ｜ LinearColor ｜ (0.693606, 1, 0.440282, 1)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitializeParticle.Color Maximum ｜ LinearColor ｜ (1, 1, 1, 0)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitializeParticle.Color Minimum ｜ LinearColor ｜ (0, 0, 0, 1)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitializeParticle.Hue Shift Range ｜ Vector2f ｜ (-0.5, 0.5)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitializeParticle.Lifetime Max ｜ NiagaraFloat ｜ 2.5
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitializeParticle.Lifetime Min ｜ NiagaraFloat ｜ 1.5
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitializeParticle.Mesh Renderer Random Seed ｜ NiagaraInt32 ｜ 0
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitializeParticle.Mesh Uniform Scale Max ｜ NiagaraFloat ｜ 1
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitializeParticle.Mesh Uniform Scale Min ｜ NiagaraFloat ｜ 0.5
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitializeParticle.Position Offset ｜ Vector3f ｜ (0, 0, 0)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitializeParticle.Saturation Range ｜ Vector2f ｜ (0.8, 1)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitializeParticle.Value Range ｜ Vector2f ｜ (0.8, 1)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitialMeshOrientation.Random Seed ｜ NiagaraInt32 ｜ 1
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.InitialMeshOrientation.Rotation ｜ Vector3f ｜ (0, 0, 0)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.RandomRangeFloat.Maximum ｜ NiagaraFloat ｜ 1000
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.RandomRangeFloat.Minimum ｜ NiagaraFloat ｜ 505.642
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.RandomRangeFloat.Random Seed ｜ NiagaraInt32 ｜ 0
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.RandomRangeVector.Maximum ｜ Vector3f ｜ (0.5, 0.5, 0.5)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.RandomRangeVector.Minimum ｜ Vector3f ｜ (-0.5, -0.5, -0.5)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.RandomRangeVector.Random Seed ｜ NiagaraInt32 ｜ 0
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.ScaleColor.Scale RGB ｜ Vector3f ｜ (1, 1, 1)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.ScaleColor.Scale RGBA ｜ Vector4f ｜ <Vector4f・16 B>
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+UpwardMeshBurst ｜ 粒の生まれ ｜ Constants.UpwardMeshBurst.UpdateMeshOrientation.Rotation Rate ｜ NiagaraFloat ｜ 1
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.Drag.Drag ｜ NiagaraFloat ｜ 1
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.Drag.Rotational Drag ｜ NiagaraFloat ｜ 1
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.FloatFromCurve001.Scale Curve ｜ NiagaraFloat ｜ 1
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.FloatFromCurve002.Scale Curve ｜ NiagaraFloat ｜ 1
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.GravityForce.Gravity ｜ Vector3f ｜ (0, 0, -980)
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.RandomRangeVector.Maximum ｜ Vector3f ｜ (0.5, 0.5, 0.5)
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.RandomRangeVector.Minimum ｜ Vector3f ｜ (-0.5, -0.5, -0.5)
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.RandomRangeVector.Random Seed ｜ NiagaraInt32 ｜ 0
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.ScaleColor.Scale RGB ｜ Vector3f ｜ (1, 1, 1)
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.ScaleColor.Scale RGBA ｜ Vector4f ｜ <Vector4f・16 B>
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+UpwardMeshBurst ｜ 粒の更新 ｜ Constants.UpwardMeshBurst.UpdateMeshOrientation.Rotation Rate ｜ NiagaraFloat ｜ 1
+UpwardMeshBurst ｜ 描き手 ｜ NiagaraMeshRendererProperties
+UpwardMeshBurst ｜ 系の更新 ｜ Constants.UpwardMeshBurst.EmitterState.Loop Delay ｜ NiagaraFloat ｜ 0
+UpwardMeshBurst ｜ 系の更新 ｜ Constants.UpwardMeshBurst.EmitterState.Loop Duration ｜ NiagaraFloat ｜ 1
+UpwardMeshBurst ｜ 系の更新 ｜ Constants.UpwardMeshBurst.EmitterState.MaxDistance ｜ NiagaraFloat ｜ 5000
+UpwardMeshBurst ｜ 系の更新 ｜ Constants.UpwardMeshBurst.EmitterState.MinDistance ｜ NiagaraFloat ｜ 0
+UpwardMeshBurst ｜ 系の更新 ｜ Constants.UpwardMeshBurst.SpawnBurst_Instantaneous.Age ｜ NiagaraFloat ｜ 0
+UpwardMeshBurst ｜ 系の更新 ｜ Constants.UpwardMeshBurst.SpawnBurst_Instantaneous.Loop Count Limit ｜ NiagaraInt32 ｜ 1
+UpwardMeshBurst ｜ 系の更新 ｜ Constants.UpwardMeshBurst.SpawnBurst_Instantaneous.Spawn Count ｜ NiagaraInt32 ｜ 80
+UpwardMeshBurst ｜ 系の更新 ｜ Constants.UpwardMeshBurst.SpawnBurst_Instantaneous.Spawn Group ｜ NiagaraInt32 ｜ 0
+UpwardMeshBurst ｜ 系の更新 ｜ Constants.UpwardMeshBurst.SpawnBurst_Instantaneous.Spawn Probability ｜ NiagaraFloat ｜ 1
+UpwardMeshBurst ｜ 系の更新 ｜ Constants.UpwardMeshBurst.SpawnBurst_Instantaneous.Spawn Time ｜ NiagaraFloat ｜ 0
+StaticBeam ｜ エミッタ ｜ 名前 StaticBeam ｜ SimTarget 0 ｜ 描き手 1
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.BeamWidth.Beam Twist Amount ｜ NiagaraFloat ｜ 0
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.Color.Color ｜ LinearColor ｜ (0, 0.438499, 1, 1)
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.Color.Scale Color ｜ Vector3f ｜ (1, 1, 1)
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.FloatFromCurve001.Scale Curve ｜ NiagaraFloat ｜ 1
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.FloatFromCurve002.Scale Curve ｜ NiagaraFloat ｜ 10
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.InitializeParticle.Color ｜ LinearColor ｜ (1, 1, 1, 1)
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.InitializeParticle.Lifetime ｜ NiagaraFloat ｜ 3
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.InitializeParticle.Position Offset ｜ Vector3f ｜ (0, 0, 0)
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+StaticBeam ｜ 粒の生まれ ｜ Constants.StaticBeam.SpawnBeam.Spline Position Error Threshold ｜ NiagaraFloat ｜ 1e-06
+StaticBeam ｜ 粒の更新 ｜ Constants.StaticBeam.Color.Color ｜ LinearColor ｜ (0, 0.438499, 1, 1)
+StaticBeam ｜ 粒の更新 ｜ Constants.StaticBeam.Color.Scale Color ｜ Vector3f ｜ (1, 1, 1)
+StaticBeam ｜ 粒の更新 ｜ Constants.StaticBeam.FloatFromCurve001.Scale Curve ｜ NiagaraFloat ｜ 1
+StaticBeam ｜ 粒の更新 ｜ Constants.StaticBeam.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+StaticBeam ｜ 粒の更新 ｜ Constants.StaticBeam.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+StaticBeam ｜ 粒の更新 ｜ Constants.StaticBeam.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+StaticBeam ｜ 粒の更新 ｜ Constants.StaticBeam.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+StaticBeam ｜ 粒の更新 ｜ Constants.StaticBeam.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+StaticBeam ｜ 粒の更新 ｜ Constants.StaticBeam.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+StaticBeam ｜ 描き手 ｜ NiagaraRibbonRendererProperties
+StaticBeam ｜ 系の更新 ｜ Constants.StaticBeam.BeamEmitterSetup.Beam End ｜ Vector3f ｜ (200, 0, 0)
+StaticBeam ｜ 系の更新 ｜ Constants.StaticBeam.EmitterState.Loop Delay ｜ NiagaraFloat ｜ 0
+StaticBeam ｜ 系の更新 ｜ Constants.StaticBeam.EmitterState.Loop Duration ｜ NiagaraFloat ｜ 4
+StaticBeam ｜ 系の更新 ｜ Constants.StaticBeam.EmitterState.MaxDistance ｜ NiagaraFloat ｜ 5000
+StaticBeam ｜ 系の更新 ｜ Constants.StaticBeam.EmitterState.MinDistance ｜ NiagaraFloat ｜ 0
+StaticBeam ｜ 系の更新 ｜ Constants.StaticBeam.Multiply_VectorByFloat.Float ｜ NiagaraFloat ｜ 1
+StaticBeam ｜ 系の更新 ｜ Constants.StaticBeam.Multiply_VectorByFloat001.Float ｜ NiagaraFloat ｜ 1
+StaticBeam ｜ 系の更新 ｜ Constants.StaticBeam.Multiply_VectorByFloat001.Vector ｜ Vector3f ｜ (1, 1, 1)
+StaticBeam ｜ 系の更新 ｜ Constants.StaticBeam.SpawnBurst_Instantaneous.Age ｜ NiagaraFloat ｜ 0
+StaticBeam ｜ 系の更新 ｜ Constants.StaticBeam.SpawnBurst_Instantaneous.Loop Count Limit ｜ NiagaraInt32 ｜ 1
+StaticBeam ｜ 系の更新 ｜ Constants.StaticBeam.SpawnBurst_Instantaneous.Spawn Count ｜ NiagaraInt32 ｜ 100
+StaticBeam ｜ 系の更新 ｜ Constants.StaticBeam.SpawnBurst_Instantaneous.Spawn Group ｜ NiagaraInt32 ｜ 0
+StaticBeam ｜ 系の更新 ｜ Constants.StaticBeam.SpawnBurst_Instantaneous.Spawn Probability ｜ NiagaraFloat ｜ 1
+StaticBeam ｜ 系の更新 ｜ Constants.StaticBeam.SpawnBurst_Instantaneous.Spawn Time ｜ NiagaraFloat ｜ 0
+DynamicBeam ｜ エミッタ ｜ 名前 DynamicBeam ｜ SimTarget 0 ｜ 描き手 1
+DynamicBeam ｜ 粒の生まれ ｜ Constants.DynamicBeam.BeamWidth.Beam Twist Amount ｜ NiagaraFloat ｜ 0
+DynamicBeam ｜ 粒の生まれ ｜ Constants.DynamicBeam.Color.Color ｜ LinearColor ｜ (0, 0.438499, 1, 1)
+DynamicBeam ｜ 粒の生まれ ｜ Constants.DynamicBeam.Color.Scale Color ｜ Vector3f ｜ (1, 1, 1)
+DynamicBeam ｜ 粒の生まれ ｜ Constants.DynamicBeam.FloatFromCurve001.Scale Curve ｜ NiagaraFloat ｜ 1
+DynamicBeam ｜ 粒の生まれ ｜ Constants.DynamicBeam.FloatFromCurve002.Scale Curve ｜ NiagaraFloat ｜ 10
+DynamicBeam ｜ 粒の生まれ ｜ Constants.DynamicBeam.InitializeParticle.Lifetime ｜ NiagaraFloat ｜ 3
+DynamicBeam ｜ 粒の生まれ ｜ Constants.DynamicBeam.InitializeParticle.Position Offset ｜ Vector3f ｜ (0, 0, 0)
+DynamicBeam ｜ 粒の生まれ ｜ Constants.DynamicBeam.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+DynamicBeam ｜ 粒の生まれ ｜ Constants.DynamicBeam.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+DynamicBeam ｜ 粒の生まれ ｜ Constants.DynamicBeam.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+DynamicBeam ｜ 粒の生まれ ｜ Constants.DynamicBeam.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+DynamicBeam ｜ 粒の生まれ ｜ Constants.DynamicBeam.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+DynamicBeam ｜ 粒の生まれ ｜ Constants.DynamicBeam.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+DynamicBeam ｜ 粒の生まれ ｜ Constants.DynamicBeam.SpawnBeam.Spline Position Error Threshold ｜ NiagaraFloat ｜ 1e-06
+DynamicBeam ｜ 粒の更新 ｜ Constants.DynamicBeam.Color.Color ｜ LinearColor ｜ (0, 0.438499, 1, 1)
+DynamicBeam ｜ 粒の更新 ｜ Constants.DynamicBeam.Color.Scale Color ｜ Vector3f ｜ (1, 1, 1)
+DynamicBeam ｜ 粒の更新 ｜ Constants.DynamicBeam.FloatFromCurve001.Scale Curve ｜ NiagaraFloat ｜ 1
+DynamicBeam ｜ 粒の更新 ｜ Constants.DynamicBeam.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+DynamicBeam ｜ 粒の更新 ｜ Constants.DynamicBeam.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+DynamicBeam ｜ 粒の更新 ｜ Constants.DynamicBeam.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+DynamicBeam ｜ 粒の更新 ｜ Constants.DynamicBeam.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+DynamicBeam ｜ 粒の更新 ｜ Constants.DynamicBeam.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+DynamicBeam ｜ 粒の更新 ｜ Constants.DynamicBeam.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+DynamicBeam ｜ 描き手 ｜ NiagaraRibbonRendererProperties
+DynamicBeam ｜ 系の更新 ｜ Constants.DynamicBeam.BeamEmitterSetup.Beam End ｜ Vector3f ｜ (200, 0, 0)
+DynamicBeam ｜ 系の更新 ｜ Constants.DynamicBeam.EmitterState.Loop Delay ｜ NiagaraFloat ｜ 0
+DynamicBeam ｜ 系の更新 ｜ Constants.DynamicBeam.EmitterState.Loop Duration ｜ NiagaraFloat ｜ 4
+DynamicBeam ｜ 系の更新 ｜ Constants.DynamicBeam.EmitterState.MaxDistance ｜ NiagaraFloat ｜ 5000
+DynamicBeam ｜ 系の更新 ｜ Constants.DynamicBeam.EmitterState.MinDistance ｜ NiagaraFloat ｜ 0
+DynamicBeam ｜ 系の更新 ｜ Constants.DynamicBeam.Multiply_VectorByFloat.Float ｜ NiagaraFloat ｜ 1
+DynamicBeam ｜ 系の更新 ｜ Constants.DynamicBeam.Multiply_VectorByFloat001.Float ｜ NiagaraFloat ｜ 1
+DynamicBeam ｜ 系の更新 ｜ Constants.DynamicBeam.Multiply_VectorByFloat001.Vector ｜ Vector3f ｜ (1, 1, 1)
+DynamicBeam ｜ 系の更新 ｜ Constants.DynamicBeam.SpawnBurst_Instantaneous.Age ｜ NiagaraFloat ｜ 0
+DynamicBeam ｜ 系の更新 ｜ Constants.DynamicBeam.SpawnBurst_Instantaneous.Loop Count Limit ｜ NiagaraInt32 ｜ 1
+DynamicBeam ｜ 系の更新 ｜ Constants.DynamicBeam.SpawnBurst_Instantaneous.Spawn Count ｜ NiagaraInt32 ｜ 100
+DynamicBeam ｜ 系の更新 ｜ Constants.DynamicBeam.SpawnBurst_Instantaneous.Spawn Group ｜ NiagaraInt32 ｜ 0
+DynamicBeam ｜ 系の更新 ｜ Constants.DynamicBeam.SpawnBurst_Instantaneous.Spawn Probability ｜ NiagaraFloat ｜ 1
+DynamicBeam ｜ 系の更新 ｜ Constants.DynamicBeam.SpawnBurst_Instantaneous.Spawn Time ｜ NiagaraFloat ｜ 0
+LocationBasedRibbon ｜ エミッタ ｜ 名前 LocationBasedRibbon ｜ SimTarget 0 ｜ 描き手 1
+LocationBasedRibbon ｜ 粒の生まれ ｜ Constants.LocationBasedRibbon.InitializeParticle.Color ｜ LinearColor ｜ (1, 1, 1, 1)
+LocationBasedRibbon ｜ 粒の生まれ ｜ Constants.LocationBasedRibbon.InitializeParticle.Lifetime ｜ NiagaraFloat ｜ 1
+LocationBasedRibbon ｜ 粒の生まれ ｜ Constants.LocationBasedRibbon.InitializeParticle.Position Offset ｜ Vector3f ｜ (0, 0, 0)
+LocationBasedRibbon ｜ 粒の生まれ ｜ Constants.LocationBasedRibbon.InitializeParticle.Ribbon Width ｜ NiagaraFloat ｜ 3
+LocationBasedRibbon ｜ 粒の生まれ ｜ Constants.LocationBasedRibbon.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+LocationBasedRibbon ｜ 粒の生まれ ｜ Constants.LocationBasedRibbon.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+LocationBasedRibbon ｜ 粒の生まれ ｜ Constants.LocationBasedRibbon.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+LocationBasedRibbon ｜ 粒の生まれ ｜ Constants.LocationBasedRibbon.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+LocationBasedRibbon ｜ 粒の生まれ ｜ Constants.LocationBasedRibbon.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+LocationBasedRibbon ｜ 粒の生まれ ｜ Constants.LocationBasedRibbon.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+LocationBasedRibbon ｜ 粒の更新 ｜ Constants.LocationBasedRibbon.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+LocationBasedRibbon ｜ 粒の更新 ｜ Constants.LocationBasedRibbon.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+LocationBasedRibbon ｜ 粒の更新 ｜ Constants.LocationBasedRibbon.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+LocationBasedRibbon ｜ 粒の更新 ｜ Constants.LocationBasedRibbon.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+LocationBasedRibbon ｜ 粒の更新 ｜ Constants.LocationBasedRibbon.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+LocationBasedRibbon ｜ 粒の更新 ｜ Constants.LocationBasedRibbon.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+LocationBasedRibbon ｜ 描き手 ｜ NiagaraRibbonRendererProperties
+LocationBasedRibbon ｜ 系の更新 ｜ Constants.LocationBasedRibbon.EmitterState.Loop Delay ｜ NiagaraFloat ｜ 0
+LocationBasedRibbon ｜ 系の更新 ｜ Constants.LocationBasedRibbon.EmitterState.Loop Duration ｜ NiagaraFloat ｜ 5
+LocationBasedRibbon ｜ 系の更新 ｜ Constants.LocationBasedRibbon.EmitterState.MaxDistance ｜ NiagaraFloat ｜ 5000
+LocationBasedRibbon ｜ 系の更新 ｜ Constants.LocationBasedRibbon.EmitterState.MinDistance ｜ NiagaraFloat ｜ 0
+Fountain ｜ エミッタ ｜ 名前 Fountain ｜ SimTarget 0 ｜ 描き手 1
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.AddVelocity.Additional Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.AddVelocity.Cone Angle ｜ NiagaraFloat ｜ 32
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.AddVelocity.Cone Axis ｜ Vector3f ｜ (0, 0, 1)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.AddVelocity.Distribution Along Cone Axis ｜ NiagaraFloat ｜ 0.25
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.AddVelocity.Inner Cone Angle ｜ NiagaraFloat ｜ 0
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.AddVelocity.Random Seed ｜ NiagaraInt32 ｜ 0
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.AddVelocity.Rotation Angle ｜ NiagaraFloat ｜ 0
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.AddVelocity.Rotation Axis ｜ Vector3f ｜ (1, 0, 0)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.AddVelocity.Rotation Matrix ｜ NiagaraMatrix ｜ <NiagaraMatrix・64 B>
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.AddVelocity.Rotation Quaternion ｜ Quat4f ｜ <Quat4f・16 B>
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.AddVelocity.Speed Falloff From Cone Axis ｜ NiagaraFloat ｜ 0.5
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.AddVelocity.Velocity ｜ Vector3f ｜ (0, 0, 50)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.AddVelocity.Velocity Speed Scale ｜ NiagaraFloat ｜ 1
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.AddVelocity.Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.Drag.Drag ｜ NiagaraFloat ｜ 0.25
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.Drag.Rotational Drag ｜ NiagaraFloat ｜ 1
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.FloatFromCurve.Scale Curve ｜ NiagaraFloat ｜ 1
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.GravityForce.Gravity ｜ Vector3f ｜ (0, 0, -980)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.InitializeParticle.Color ｜ LinearColor ｜ (1, 1, 1, 1)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.InitializeParticle.Lifetime Max ｜ NiagaraFloat ｜ 1.75
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.InitializeParticle.Lifetime Min ｜ NiagaraFloat ｜ 1.4
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.InitializeParticle.Mass Max ｜ NiagaraFloat ｜ 1.25
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.InitializeParticle.Mass Min ｜ NiagaraFloat ｜ 0.75
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.InitializeParticle.Position ｜ NiagaraPosition ｜ <NiagaraPosition・12 B>
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.InitializeParticle.Position Offset ｜ Vector3f ｜ (0, 0, 0)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.InitializeParticle.Ribbon Width ｜ NiagaraFloat ｜ 5
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.InitializeParticle.Sprite Rotation Angle Max ｜ NiagaraFloat ｜ 360
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.InitializeParticle.Sprite Rotation Angle Min ｜ NiagaraFloat ｜ 0
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.InitializeParticle.Uniform Sprite Size Max ｜ NiagaraFloat ｜ 12
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.InitializeParticle.Uniform Sprite Size Min ｜ NiagaraFloat ｜ 6
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.RandomRangeFloat.Maximum ｜ NiagaraFloat ｜ 850
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.RandomRangeFloat.Minimum ｜ NiagaraFloat ｜ 500
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.RandomRangeFloat.Random Seed ｜ NiagaraInt32 ｜ 0
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ScaleColor.Scale RGB ｜ Vector3f ｜ (1, 1, 1)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ScaleColor.Scale RGBA ｜ Vector4f ｜ <Vector4f・16 B>
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ShapeLocation.Additional Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ShapeLocation.Apply Owner Scale ｜ Vector3f ｜ (0, 0, 0)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ShapeLocation.Hemisphere Distribution ｜ Vector2f ｜ (1, 1)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ShapeLocation.Non Uniform Scale ｜ Vector3f ｜ (1, 1, 1)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ShapeLocation.Random Seed ｜ NiagaraInt32 ｜ 0
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ShapeLocation.Rotation Angle ｜ NiagaraFloat ｜ 0
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ShapeLocation.Rotation Axis ｜ Vector3f ｜ (1, 0, 0)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ShapeLocation.Rotation Matrix ｜ NiagaraMatrix ｜ <NiagaraMatrix・64 B>
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ShapeLocation.Rotation Quaternion ｜ Quat4f ｜ <Quat4f・16 B>
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ShapeLocation.Spawn Group Mask ｜ NiagaraInt32 ｜ 0
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ShapeLocation.Sphere Radius ｜ NiagaraFloat ｜ 8
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ShapeLocation.Sphere Surface Distribution ｜ NiagaraFloat ｜ 0
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.ShapeLocation.Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+Fountain ｜ 粒の生まれ ｜ Constants.Fountain.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+Fountain ｜ 粒の更新 ｜ Constants.Fountain.Drag.Drag ｜ NiagaraFloat ｜ 0.25
+Fountain ｜ 粒の更新 ｜ Constants.Fountain.Drag.Rotational Drag ｜ NiagaraFloat ｜ 1
+Fountain ｜ 粒の更新 ｜ Constants.Fountain.FloatFromCurve.Scale Curve ｜ NiagaraFloat ｜ 1
+Fountain ｜ 粒の更新 ｜ Constants.Fountain.GravityForce.Gravity ｜ Vector3f ｜ (0, 0, -980)
+Fountain ｜ 粒の更新 ｜ Constants.Fountain.ScaleColor.Scale RGB ｜ Vector3f ｜ (1, 1, 1)
+Fountain ｜ 粒の更新 ｜ Constants.Fountain.ScaleColor.Scale RGBA ｜ Vector4f ｜ <Vector4f・16 B>
+Fountain ｜ 粒の更新 ｜ Constants.Fountain.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+Fountain ｜ 粒の更新 ｜ Constants.Fountain.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+Fountain ｜ 粒の更新 ｜ Constants.Fountain.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+Fountain ｜ 粒の更新 ｜ Constants.Fountain.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+Fountain ｜ 粒の更新 ｜ Constants.Fountain.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+Fountain ｜ 粒の更新 ｜ Constants.Fountain.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+Fountain ｜ 描き手 ｜ NiagaraSpriteRendererProperties
+Fountain ｜ 系の更新 ｜ Constants.Fountain.EmitterState.Loop Delay ｜ NiagaraFloat ｜ 0
+Fountain ｜ 系の更新 ｜ Constants.Fountain.EmitterState.Loop Duration ｜ NiagaraFloat ｜ 2
+Fountain ｜ 系の更新 ｜ Constants.Fountain.EmitterState.MaxDistance ｜ NiagaraFloat ｜ 5000
+Fountain ｜ 系の更新 ｜ Constants.Fountain.EmitterState.MinDistance ｜ NiagaraFloat ｜ 0
+Fountain ｜ 系の更新 ｜ Constants.Fountain.SpawnRate.Spawn Probability ｜ NiagaraFloat ｜ 1
+Fountain ｜ 系の更新 ｜ Constants.Fountain.SpawnRate.SpawnGroup ｜ NiagaraInt32 ｜ 0
+Fountain ｜ 系の更新 ｜ Constants.Fountain.SpawnRate.SpawnRate ｜ NiagaraFloat ｜ 90
+HangingParticulates ｜ エミッタ ｜ 名前 HangingParticulates ｜ SimTarget 0 ｜ 描き手 1
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.AerodynamicDrag.Aerodynamic Rotational Drag ｜ NiagaraFloat ｜ 0.2
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.AerodynamicDrag.Lift Contribution ｜ NiagaraFloat ｜ 1
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.AerodynamicDrag.Mass ｜ NiagaraFloat ｜ 0
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.AerodynamicDrag.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.AerodynamicDrag.Pivot Offset Maximum ｜ Vector3f ｜ (1, 0.5, 0.1)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.AerodynamicDrag.Pivot Offset Minimum ｜ Vector3f ｜ (-1, -0.5, -0.1)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.AerodynamicDrag.Pivot Offset Minimum Length ｜ Vector3f ｜ (0.15, 0, 0)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.AerodynamicDrag.Rotation Strength ｜ NiagaraFloat ｜ 1
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.AerodynamicDrag.Surface Normal Axis ｜ Vector3f ｜ (1, 0, 0)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.AerodynamicDrag.Velocity ｜ Vector3f ｜ (0, 0, 0)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.FloatFromCurve.Scale Curve ｜ NiagaraFloat ｜ 1
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.FloatFromCurve001.Scale Curve ｜ NiagaraFloat ｜ 1
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.InitializeParticle.Color ｜ LinearColor ｜ (1, 1, 1, 1)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.InitializeParticle.Lifetime Max ｜ NiagaraFloat ｜ 8
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.InitializeParticle.Lifetime Min ｜ NiagaraFloat ｜ 5
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.InitializeParticle.Position Offset ｜ Vector3f ｜ (0, 0, 0)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.InitializeParticle.Ribbon Width ｜ NiagaraFloat ｜ 5
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.InitializeParticle.Sprite Rotation Angle Max ｜ NiagaraFloat ｜ 360
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.InitializeParticle.Sprite Rotation Angle Min ｜ NiagaraFloat ｜ 0
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.InitializeParticle.Uniform Sprite Size Max ｜ NiagaraFloat ｜ 3.5
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.InitializeParticle.Uniform Sprite Size Min ｜ NiagaraFloat ｜ 2
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.RandomRangeFloat001.Maximum ｜ NiagaraFloat ｜ 1
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.RandomRangeFloat001.Minimum ｜ NiagaraFloat ｜ 0.6
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.RandomRangeFloat001.Random Seed ｜ NiagaraInt32 ｜ 0
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.RandomRangeVector001.Maximum ｜ Vector3f ｜ (1, 1, 1)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.RandomRangeVector001.Minimum ｜ Vector3f ｜ (0, 0, 0)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.RandomRangeVector001.Random Seed ｜ NiagaraInt32 ｜ 0
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.ScaleColor.Scale RGB ｜ Vector3f ｜ (1, 1, 1)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.ScaleColor.Scale RGBA ｜ Vector4f ｜ <Vector4f・16 B>
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.ShapeLocation.Additional Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.ShapeLocation.Apply Owner Scale ｜ Vector3f ｜ (0, 0, 0)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.ShapeLocation.Box Size ｜ Vector3f ｜ (400, 400, 256)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.ShapeLocation.Non Uniform Scale ｜ Vector3f ｜ (1, 1, 1)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.ShapeLocation.Random Seed ｜ NiagaraInt32 ｜ 0
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.ShapeLocation.Rotation Angle ｜ NiagaraFloat ｜ 0
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.ShapeLocation.Rotation Axis ｜ Vector3f ｜ (1, 0, 0)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.ShapeLocation.Rotation Matrix ｜ NiagaraMatrix ｜ <NiagaraMatrix・64 B>
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.ShapeLocation.Rotation Quaternion ｜ Quat4f ｜ <Quat4f・16 B>
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.ShapeLocation.Spawn Group Mask ｜ NiagaraInt32 ｜ 0
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.ShapeLocation.Surface Only Band Thickness ｜ NiagaraFloat ｜ 0
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.ShapeLocation.Yaw / Pitch / Roll ｜ Vector3f ｜ (0, 0, 0)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.WindForce.Frequency ｜ NiagaraFloat ｜ 6
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.WindForce.Offset By Time ｜ Vector3f ｜ (0, 0, -50)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.WindForce.Position ｜ NiagaraPosition ｜ <NiagaraPosition・12 B>
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.WindForce.Scale ｜ NiagaraFloat ｜ 4
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.WindForce.Turbulence Flow Loop Duration ｜ NiagaraFloat ｜ 3
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.WindForce.Wind Speed ｜ Vector3f ｜ (1, 0, 0)
+HangingParticulates ｜ 粒の生まれ ｜ Constants.HangingParticulates.WindForce.Wind Speed Scale ｜ NiagaraFloat ｜ 1
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.AerodynamicDrag.Aerodynamic Rotational Drag ｜ NiagaraFloat ｜ 0.2
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.AerodynamicDrag.Lift Contribution ｜ NiagaraFloat ｜ 1
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.AerodynamicDrag.Mass ｜ NiagaraFloat ｜ 0
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.AerodynamicDrag.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.AerodynamicDrag.Pivot Offset Maximum ｜ Vector3f ｜ (1, 0.5, 0.1)
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.AerodynamicDrag.Pivot Offset Minimum ｜ Vector3f ｜ (-1, -0.5, -0.1)
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.AerodynamicDrag.Pivot Offset Minimum Length ｜ Vector3f ｜ (0.15, 0, 0)
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.AerodynamicDrag.Rotation Strength ｜ NiagaraFloat ｜ 1
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.AerodynamicDrag.Surface Normal Axis ｜ Vector3f ｜ (1, 0, 0)
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.AerodynamicDrag.Velocity ｜ Vector3f ｜ (0, 0, 0)
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.FloatFromCurve.Scale Curve ｜ NiagaraFloat ｜ 1
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.FloatFromCurve001.Scale Curve ｜ NiagaraFloat ｜ 1
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.RandomRangeFloat001.Maximum ｜ NiagaraFloat ｜ 1
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.RandomRangeFloat001.Minimum ｜ NiagaraFloat ｜ 0.6
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.RandomRangeFloat001.Random Seed ｜ NiagaraInt32 ｜ 0
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.ScaleColor.Scale RGB ｜ Vector3f ｜ (1, 1, 1)
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.ScaleColor.Scale RGBA ｜ Vector4f ｜ <Vector4f・16 B>
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.WindForce.Frequency ｜ NiagaraFloat ｜ 6
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.WindForce.Offset By Time ｜ Vector3f ｜ (0, 0, -50)
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.WindForce.Position ｜ NiagaraPosition ｜ <NiagaraPosition・12 B>
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.WindForce.Scale ｜ NiagaraFloat ｜ 4
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.WindForce.Turbulence Flow Loop Duration ｜ NiagaraFloat ｜ 3
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.WindForce.Wind Speed ｜ Vector3f ｜ (1, 0, 0)
+HangingParticulates ｜ 粒の更新 ｜ Constants.HangingParticulates.WindForce.Wind Speed Scale ｜ NiagaraFloat ｜ 1
+HangingParticulates ｜ 描き手 ｜ NiagaraSpriteRendererProperties
+HangingParticulates ｜ 系の更新 ｜ Constants.HangingParticulates.EmitterState.Loop Delay ｜ NiagaraFloat ｜ 0
+HangingParticulates ｜ 系の更新 ｜ Constants.HangingParticulates.EmitterState.Loop Duration ｜ NiagaraFloat ｜ 2
+HangingParticulates ｜ 系の更新 ｜ Constants.HangingParticulates.EmitterState.MaxDistance ｜ NiagaraFloat ｜ 5000
+HangingParticulates ｜ 系の更新 ｜ Constants.HangingParticulates.EmitterState.MinDistance ｜ NiagaraFloat ｜ 0
+HangingParticulates ｜ 系の更新 ｜ Constants.HangingParticulates.SpawnRate.Spawn Probability ｜ NiagaraFloat ｜ 1
+HangingParticulates ｜ 系の更新 ｜ Constants.HangingParticulates.SpawnRate.SpawnGroup ｜ NiagaraInt32 ｜ 0
+HangingParticulates ｜ 系の更新 ｜ Constants.HangingParticulates.SpawnRate.SpawnRate ｜ NiagaraFloat ｜ 50
+SingleLoopingParticle ｜ エミッタ ｜ 名前 SingleLoopingParticle ｜ SimTarget 0 ｜ 描き手 1
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.InitializeParticle.Color ｜ LinearColor ｜ (1, 1, 1, 1)
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.InitializeParticle.Lifetime Max ｜ NiagaraFloat ｜ 1.75
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.InitializeParticle.Lifetime Min ｜ NiagaraFloat ｜ 0.8
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.InitializeParticle.Mass Max ｜ NiagaraFloat ｜ 2
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.InitializeParticle.Mass Min ｜ NiagaraFloat ｜ 0.75
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.InitializeParticle.Position Offset ｜ Vector3f ｜ (0, 0, 0)
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.InitializeParticle.Sprite Size Max ｜ Vector2f ｜ (3, 14)
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.InitializeParticle.Sprite Size Min ｜ Vector2f ｜ (2, 6)
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.InitializeParticle.Uniform Sprite Size ｜ NiagaraFloat ｜ 10
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+SingleLoopingParticle ｜ 粒の生まれ ｜ Constants.SingleLoopingParticle.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+SingleLoopingParticle ｜ 粒の更新 ｜ Constants.SingleLoopingParticle.SolveForcesAndVelocity.Acceleration Limit ｜ NiagaraFloat ｜ 9999
+SingleLoopingParticle ｜ 粒の更新 ｜ Constants.SingleLoopingParticle.SolveForcesAndVelocity.Manually Enable Rotational Solver ｜ NiagaraBool ｜ <NiagaraBool・4 B>
+SingleLoopingParticle ｜ 粒の更新 ｜ Constants.SingleLoopingParticle.SolveForcesAndVelocity.Mesh Orientation ｜ Quat4f ｜ <Quat4f・16 B>
+SingleLoopingParticle ｜ 粒の更新 ｜ Constants.SingleLoopingParticle.SolveForcesAndVelocity.Rotational Force ｜ Vector3f ｜ (0, 0, 0)
+SingleLoopingParticle ｜ 粒の更新 ｜ Constants.SingleLoopingParticle.SolveForcesAndVelocity.Rotational Velocity ｜ Vector3f ｜ (0, 0, 0)
+SingleLoopingParticle ｜ 粒の更新 ｜ Constants.SingleLoopingParticle.SolveForcesAndVelocity.Speed Limit ｜ NiagaraFloat ｜ 1000
+SingleLoopingParticle ｜ 描き手 ｜ NiagaraSpriteRendererProperties
+SingleLoopingParticle ｜ 系の更新 ｜ Constants.SingleLoopingParticle.EmitterState.Loop Delay ｜ NiagaraFloat ｜ 0
+SingleLoopingParticle ｜ 系の更新 ｜ Constants.SingleLoopingParticle.EmitterState.Loop Duration ｜ NiagaraFloat ｜ 1
+SingleLoopingParticle ｜ 系の更新 ｜ Constants.SingleLoopingParticle.EmitterState.MaxDistance ｜ NiagaraFloat ｜ 5000
+SingleLoopingParticle ｜ 系の更新 ｜ Constants.SingleLoopingParticle.EmitterState.MinDistance ｜ NiagaraFloat ｜ 0
+SingleLoopingParticle ｜ 系の更新 ｜ Constants.SingleLoopingParticle.SpawnBurst_Instantaneous.Age ｜ NiagaraFloat ｜ 0
+SingleLoopingParticle ｜ 系の更新 ｜ Constants.SingleLoopingParticle.SpawnBurst_Instantaneous.Loop Count Limit ｜ NiagaraInt32 ｜ 1
+SingleLoopingParticle ｜ 系の更新 ｜ Constants.SingleLoopingParticle.SpawnBurst_Instantaneous.Spawn Count ｜ NiagaraInt32 ｜ 1
+SingleLoopingParticle ｜ 系の更新 ｜ Constants.SingleLoopingParticle.SpawnBurst_Instantaneous.Spawn Group ｜ NiagaraInt32 ｜ 0
+SingleLoopingParticle ｜ 系の更新 ｜ Constants.SingleLoopingParticle.SpawnBurst_Instantaneous.Spawn Probability ｜ NiagaraFloat ｜ 1
+SingleLoopingParticle ｜ 系の更新 ｜ Constants.SingleLoopingParticle.SpawnBurst_Instantaneous.Spawn Time ｜ NiagaraFloat ｜ 0
+Minimal ｜ エミッタ ｜ 名前 Minimal ｜ SimTarget 0 ｜ 描き手 1
+Minimal ｜ 粒の生まれ ｜ Constants.Minimal.InitializeParticle.Lifetime ｜ NiagaraFloat ｜ 5
+Minimal ｜ 粒の生まれ ｜ Constants.Minimal.InitializeParticle.Position Offset ｜ Vector3f ｜ (0, 0, 0)
+Minimal ｜ 描き手 ｜ NiagaraSpriteRendererProperties
+Minimal ｜ 系の更新 ｜ Constants.Minimal.EmitterState.Loop Delay ｜ NiagaraFloat ｜ 0
+Minimal ｜ 系の更新 ｜ Constants.Minimal.EmitterState.Loop Duration ｜ NiagaraFloat ｜ 1
+Minimal ｜ 系の更新 ｜ Constants.Minimal.EmitterState.MaxDistance ｜ NiagaraFloat ｜ 5000
+Minimal ｜ 系の更新 ｜ Constants.Minimal.EmitterState.MinDistance ｜ NiagaraFloat ｜ 0
+出した行 1484
+dump rows = 1484
