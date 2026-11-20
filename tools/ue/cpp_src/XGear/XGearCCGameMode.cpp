@@ -689,7 +689,10 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				else if (Lp->KillFlashT > 0.f && ShotPrevKill <= 0.f) { Arm(2, TEXT("kill"), 0.15f, 2); }
 				else if (Lp->StatusBits != 0 && ShotPrevStatus == 0) { Arm(3, TEXT("status"), 0.4f, 3); }
 				else if (Lp->HitFrom.Serial != ShotPrevSerial && !Lp->bDead) { Arm(0, TEXT("hit"), 0.25f, 3); }
+				else if (Gs2->Fields.Num() > ShotPrevFields) { Arm(5, TEXT("skill"), 0.12f, 3); }       // 区画のスキルが出た瞬間
+				else if (Lp->LastFireT != ShotPrevFire && !Lp->bDead) { Arm(4, TEXT("fire"), 0.03f, 4); }   // 撃っている瞬間（砲口の光・弾の筋が枚に入る）
 				ShotPrevSerial = Lp->HitFrom.Serial; ShotPrevStatus = Lp->StatusBits; bShotPrevDead = Lp->bDead; ShotPrevKill = Lp->KillFlashT;
+				ShotPrevFire = Lp->LastFireT; ShotPrevFields = Gs2->Fields.Num();
 			}
 			if (GXGearCCShotEvery > 0.f && Kk > ShotEveryN) { ShotEveryN = Kk; Nm = FString::Printf(TEXT("m_%03d"), FMath::RoundToInt(float(Kk) * GXGearCCShotEvery)); }
 			else if (GXGearCCShotPair == 0 && GXGearCCShotEvent == 0) { }   // 監査 段 6 b C-6: 区切りの枚・出来事の枚は、口を入れたときだけ（xgear.CCShotEvery だけ = 前と同じ定期の枚だけ）
