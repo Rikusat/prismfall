@@ -161,6 +161,20 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	int32 Win = (GS->ScoreA > GS->ScoreB) ? 0 : ((GS->ScoreB > GS->ScoreA) ? 1 : -1);
 	if (Win < 0) { Win = (CoreLastOwner >= 0) ? CoreLastOwner : 2; }   // 同点 = コアを最後に持っていた側 → それも無ければ引き分け
 	GS->Winner = int8(Win);
+	// 🔴 監査 段 6 B-1: リザルトの個人の表 = 最終の行を 1 回だけ書く（分身は入れない・成績は持ち主だけの欄なので、ここで全員へ配る）
+	GS->FinalRows.Reset();
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It)
+	{
+		if (It->bIsDecoy || It->MaxHP <= 0.f) { continue; }
+		FXGearCCFinalRow& R = GS->FinalRows.AddDefaulted_GetRef();
+		R.Name = It->NameTag;
+		R.Team = int8(It->Team);
+		R.Role = uint8(It->RoleIdx);
+		R.Stats = It->CCStats;
+		R.Stats.CaptureSec = FMath::FloorToFloat(It->StatCapAcc);
+		R.Stats.Healing = FMath::FloorToFloat(It->StatHealAcc);
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] リザルトの個人の表 = 最終の行 %d（分身は入れない）"), GS->FinalRows.Num());
 	SetFrozenAll(true);
 	ClearSkillView();   // 🔴 終了で見えの欄（帯・状態・区画）を畳む
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 相 = 終了（%s）｜ 得点 A %.1f・B %.1f ｜ 勝ち = %s"), MatchT(), Why, GS->ScoreA, GS->ScoreB,
@@ -280,7 +294,7 @@ bool UXGearCCRules::InCore(const AXGearCCPawn* P) const
 void UXGearCCRules::TickCore(float Dt)
 {
 	int32 N[2] = { 0, 0 };
-	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (InCore(*It)) { ++N[FMath::Clamp(It->Team, 0, 1)]; It->CCStats.CaptureSec += Dt; } }   // 🔴 段 6: 制圧の秒（成績）
+	for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (InCore(*It)) { ++N[FMath::Clamp(It->Team, 0, 1)]; It->StatCapAcc += Dt; const float Qc = FMath::FloorToFloat(It->StatCapAcc); if (It->CCStats.CaptureSec != Qc) { It->CCStats.CaptureSec = Qc; } } }   // 🔴 段 6: 制圧の秒（成績）・監査 段 6 B-2 = 整数に丸めて書く
 	GS->CoreInsideCountA = uint8(N[0]);
 	GS->CoreInsideCountB = uint8(N[1]);
 	const bool bContest = (N[0] > 0 && N[1] > 0);

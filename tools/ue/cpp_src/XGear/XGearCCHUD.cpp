@@ -167,7 +167,7 @@ void AXGearCCHUD::DrawHUD()
 				const AXGearCCTeamState* MyTs = nullptr;
 				for (TActorIterator<AXGearCCTeamState> It(GetWorld()); It; ++It) { if (It->Team == Mine) { MyTs = *It; } }
 				TArray<AXGearCCPawn*> Al;
-				for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (*It != Me && It->Team == Mine && !It->bIsDecoy && It->MaxHP > 0.f) { Al.Add(*It); } }
+				for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (*It != Me && It->Team == Mine && !(MyTs && MyTs->Decoys.Contains(*It)) && It->MaxHP > 0.f) { Al.Add(*It); } }   // 🔴 監査 段 6 C-3: 分身は味方だけの器で見分ける
 				Al.Sort([](const AXGearCCPawn& A, const AXGearCCPawn& B) { return A.NameTag < B.NameTag; });
 				for (int32 i = 0; i < Al.Num(); ++i)
 				{
@@ -195,7 +195,7 @@ void AXGearCCHUD::DrawHUD()
 					Bar(X0, Y0 + H * 0.075f, W * 0.16f, H * 0.012f, Me->HP / FMath::Max(1.f, Me->MaxHP), FLinearColor(0.45f, 0.85f, 0.55f, 0.95f));
 					const int32 Meter = Me->RoleIdx == 1 ? int32(Me->NetSkill.Charges) : (Me->RoleIdx == 3 && Me->Move ? int32(Me->Move->FlyEN) : int32(Me->NetSkill.EN));
 					Left(X0, Y0 + H * 0.095f, FString::Printf(TEXT("%s %d   奥の手 %d%%   ブースト %d%%"), Me->RoleIdx == 1 ? TEXT("壁") : (Me->RoleIdx == 3 ? TEXT("飛行") : TEXT("EN")), Meter,
-					     int32(Me->NetSkill.Ult), FMath::RoundToInt(Me->NetOwn.BoostMeter * 100.f)), FLinearColor(0.8f, 0.9f, 1.f), 0.95f);
+					     int32(Me->NetSkill.Ult), FMath::RoundToInt((Me->Move ? Me->Move->BoostMeter : Me->NetOwn.BoostMeter) * 100.f)), FLinearColor(0.8f, 0.9f, 1.f), 0.95f);   // 🔴 監査 段 6 C-2: 手元の運動
 				}
 			}
 			// 下中央: スキル 3 枠（キー・名前・使えない理由。F = 奥の手のたまり）
@@ -538,16 +538,18 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 		static const float Cx[8] = { 0.f, 0.11f, 0.20f, 0.25f, 0.30f, 0.36f, 0.42f, 0.48f };
 		static const TCHAR* Hd[8] = { TEXT("名前"), TEXT("ロール"), TEXT("撃破"), TEXT("アシ"), TEXT("被撃"), TEXT("制圧 s"), TEXT("与ダメ"), TEXT("回復") };
 		for (int32 c = 0; c < 8; ++c) { Text(Tx + W * Cx[c], Ty - H * 0.035f, Hd[c], Dim, 0.9f, false); }
-		TArray<const AXGearCCPawn*> Ps;
-		for (TActorIterator<AXGearCCPawn> It(GetWorld()); It; ++It) { if (It->MaxHP > 0.f && !It->bIsDecoy) { Ps.Add(*It); } }
-		Ps.Sort([Mine](const AXGearCCPawn& A, const AXGearCCPawn& B) { if ((A.Team == Mine) != (B.Team == Mine)) { return A.Team == Mine; } return A.NameTag < B.NameTag; });
+		// 🔴 監査 段 6 B-1・C-3: リザルトの個人の表 = 規則が試合の終わりに 1 回書いた最終の行（GameState::FinalRows = 分身は入れない・親とクライアントで同じ）
+		TArray<FXGearCCFinalRow> Ps = GSf->FinalRows;
+		Ps.Sort([Mine](const FXGearCCFinalRow& A, const FXGearCCFinalRow& B) { if ((A.Team == Mine) != (B.Team == Mine)) { return A.Team == Mine; } return A.Name < B.Name; });
+		if (Ps.Num() == 0) { Text(Tx, Ty, TEXT("集計を待っている"), Dim, 0.9f, false); }
 		for (int32 i = 0; i < Ps.Num(); ++i)
 		{
-			const AXGearCCPawn* P = Ps[i];
+			const FXGearCCFinalRow& P = Ps[i];
 			const float Ry = Ty + Rh * float(i);
-			const FLinearColor Tc = XGearCCCfg::TeamColor(P->Team, Mine);
-			const FXGearCCStats& St2 = P->CCStats;
-			const FString Cells[8] = { P == Me ? FString::Printf(TEXT("%s（自分）"), *P->NameTag) : P->NameTag, Roles[FMath::Clamp(int32(P->RoleIdx), 0, RoleCount() - 1)].Name,
+			const FLinearColor Tc = XGearCCCfg::TeamColor(P.Team, Mine);
+			const FXGearCCStats& St2 = P.Stats;
+			const bool bMe = (P.Team == Mine && P.Name == Me->NameTag);
+			const FString Cells[8] = { bMe ? FString::Printf(TEXT("%s（自分）"), *P.Name) : P.Name, Roles[FMath::Clamp(int32(P.Role), 0, RoleCount() - 1)].Name,
 			                           FString::FromInt(St2.Kills), FString::FromInt(St2.Assists), FString::FromInt(St2.Deaths), FString::FromInt(FMath::RoundToInt(St2.CaptureSec)),
 			                           FString::FromInt(FMath::RoundToInt(St2.Damage)), FString::FromInt(FMath::RoundToInt(St2.Healing)) };
 			for (int32 c = 0; c < 8; ++c) { Text(Tx + W * Cx[c], Ry, Cells[c], c == 0 ? Tc : Wt, 0.9f, false); }
@@ -636,7 +638,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	SndPrevUlt = Sk.Ult;
 	if (SndRayAt > 0.f && Now >= SndRayAt) { Play(EId::RayLand); SndRayAt = -1.f; }
 	// ブースト（持ち主だけの計器が減り始めた）
-	const float Bm = Me->NetOwn.BoostMeter;
+	const float Bm = Me->Move ? Me->Move->BoostMeter : Me->NetOwn.BoostMeter;   // 🔴 監査 段 6 C-2: 手元の運動（NetOwn は親 = Standalone では書かれない）
 	if (SndPrevBoost >= 0.f && Bm < SndPrevBoost - 0.0005f)
 	{
 		if (Now - SndBoostT > 0.5f) { Play(EId::Boost); }
@@ -646,7 +648,7 @@ void AXGearCCHUD::TickSounds(AXGearCCPawn* Me)
 	// ---- 全員に見える物の数（壁と節・分身）----
 	int32 Walls = 0, Segs = 0, Decoys = 0;
 	for (TActorIterator<AXGearCCWall> It(W); It; ++It) { ++Walls; Segs += FMath::CountBits(uint64(It->Mask)); }
-	for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (It->bIsDecoy && !It->bDead) { ++Decoys; } }
+	for (TActorIterator<AXGearCCTeamState> It(W); It; ++It) { if (It->Team == Me->Team) { Decoys = It->Decoys.Num(); } }   // 🔴 監査 段 6 C-3: 味方の分身だけ（味方だけに届く器 = 親とクライアントで同じ）
 	if (SndPrevSegs >= 0 && Segs < SndPrevSegs) { Play(EId::CrystalBreak); }
 	if (SndPrevDecoys >= 0 && Decoys < SndPrevDecoys) { Play(EId::DecoyPop); }
 	SndPrevWalls = Walls;

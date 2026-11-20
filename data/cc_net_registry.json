@@ -301,7 +301,7 @@
    "name": "AXGearCCPawn::NetSkill",
    "to": "持ち主だけ（COND_OwnerOnly）",
    "rate": "変わったとき（エンジンの上限 120 /s）",
-   "note": "EN・奥の手・回数・再使用の明ける時刻。🔴 敵に配らない（N-10）"
+   "note": "EN・奥の手・回数・再使用の明ける時刻・🔴 段 6: 使った回数 UseQ / UseE / UseF（uint8・8 ビットで回る・手元の音が変わり目を見る・14 の発動点 = XGearCCSkills.cpp。突進の Q と飛行は運動の状態で見る）。🔴 敵に配らない（N-10）"
   },
   {
    "name": "AXGearCCGameState::Fields",
@@ -389,9 +389,9 @@
   },
   {
    "name": "AXGearCCPawn::CCStats",
-   "to": "全員",
-   "rate": "変わったとき（エンジンの上限 120 /s・中身は撃破・回復・制圧の時だけ動く）",
-   "note": "🔴 段 6: 成績（Tab の得点表・リザルトの個人の表）。書くのはサーバーの規則だけ。影分身は本物の写し（毎回り）"
+   "to": "持ち主だけ（COND_OwnerOnly）",
+   "rate": "変わったとき（撃破・アシスト・被撃破・与ダメは出来事のとき・制圧の秒と回復は整数に丸めて書く = 1 秒に 1 回程度）",
+   "note": "🔴 段 6: 成績。🔴 監査 段 6 B-1 = 全員へ配ると分身が見分けられた（送る直前に 1363 / 1363 回違う）→ 持ち主だけ・分身には写さない。リザルトの表は GameState::FinalRows。書くのはサーバーの規則だけ"
   },
   {
    "name": "AXGearCCGameState::ScoreHistA",
@@ -410,6 +410,12 @@
    "to": "全員",
    "rate": "試合の始まりに 1 回",
    "note": "🔴 段 6: 出撃の秒読みが終わるサーバーの時刻（HUD の秒読み = docs/89 §8）。書くのは規則の Begin だけ"
+  },
+  {
+   "name": "AXGearCCGameState::FinalRows",
+   "to": "全員",
+   "rate": "試合の終わりに 1 回",
+   "note": "🔴 監査 段 6 B-1: リザルトの個人の表（名札・チーム・ロール・成績・分身は入れない）。書くのは規則の EndMatch だけ"
   }
  ],
  "team_only": [
@@ -467,7 +473,7 @@
   },
   {
    "name": "試合の状態（GameState の欄）",
-   "pattern": "(->|\\.)(Phase|MatchStartTime|MatchLengthSec|EndgameAtSec|EndedTime|ScoreA|ScoreB|TargetScore|CoreCapTeam|bCoreContested|CoreInsideCount[AB]|SubCapTeam[01]|SubProgress[01]|Winner|BridgeFallTime)\\s*(=[^=]|\\+=|-=|\\+\\+|--)",
+   "pattern": "(->|\\.)(Phase|MatchStartTime|PreEndTime|MatchLengthSec|EndgameAtSec|EndedTime|ScoreA|ScoreB|TargetScore|CoreCapTeam|bCoreContested|CoreInsideCount[AB]|SubCapTeam[01]|SubProgress[01]|Winner|BridgeFallTime)\\s*(=[^=]|\\+=|-=|\\+\\+|--)",
    "allow_files": [
     "XGearCCGameMode\\.(cpp|h)",
     "XGearCCRules\\.cpp",
@@ -698,7 +704,7 @@
   },
   {
    "name": "成績（CCStats）",
-   "pattern": "(->|\\.)CCStats(\\.\\w+)?\\s*(=[^=]|\\+=|-=)|\\+\\+\\s*\\w+->CCStats\\.",
+   "pattern": "(->|\\.|^|[^\\w>.])CCStats(\\.\\w+)?\\s*(=[^=]|\\+=|-=|\\+\\+|--)|(\\+\\+|--)\\s*[\\w.>()\\-]*CCStats\\.",
    "allow_files": [
     "XGearCCRules\\.cpp",
     "XGearCCSkills\\.cpp"
@@ -706,7 +712,7 @@
   },
   {
    "name": "名札（NameTag）",
-   "pattern": "(->|\\.)NameTag\\s*=[^=]",
+   "pattern": "(->|\\.|^|[^\\w>.])NameTag\\s*(=[^=]|\\+=)|(->|\\.)NameTag\\.(Append|AppendChars|InsertAt|RemoveAt|Reset|Empty|ReplaceInline)\\w*\\s*\\(",
    "allow_files": [
     "XGearCCGameMode\\.(cpp|h)",
     "XGearCCSkills\\.cpp"
@@ -714,9 +720,16 @@
   },
   {
    "name": "点の推移（ScoreHist）",
-   "pattern": "(->|\\.)ScoreHist[AB]\\.(Add|Emplace|Insert|RemoveAt|Reset|Empty|SetNum)\\w*\\s*\\(",
+   "pattern": "(->|\\.)ScoreHist[AB]\\.(Add|AddUnique|AddZeroed|Emplace|Insert|Push|Pop|RemoveAt|RemoveAtSwap|Reset|Empty|SetNum)\\w*\\s*\\(|(->|\\.|^|[^\\w>.])ScoreHist[AB]\\s*(\\[[^\\]]*\\])?\\s*(=[^=]|\\+=|-=|\\+\\+|--)",
    "allow_files": [
     "XGearCCSkills\\.cpp",
+    "XGearCCRules\\.cpp"
+   ]
+  },
+  {
+   "name": "リザルトの最終の行（FinalRows）",
+   "pattern": "(->|\\.)FinalRows\\.(Add|AddDefaulted|AddUnique|AddZeroed|Emplace|Insert|Push|Pop|RemoveAt|Reset|Empty|SetNum)\\w*\\s*\\(|(->|\\.|^|[^\\w>.])FinalRows\\s*(\\[[^\\]]*\\])?\\s*(=[^=]|\\+=)",
+   "allow_files": [
     "XGearCCRules\\.cpp"
    ]
   }

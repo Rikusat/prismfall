@@ -1282,7 +1282,7 @@ void AXGearCCPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME_CONDITION(AXGearCCPawn, NetSkill, COND_OwnerOnly);   // 🔴 持ち主だけ（N-10）
 	DOREPLIFETIME(AXGearCCPawn, MaxHP);
 	DOREPLIFETIME(AXGearCCPawn, NameTag);
-	DOREPLIFETIME(AXGearCCPawn, CCStats);
+	DOREPLIFETIME_CONDITION(AXGearCCPawn, CCStats, COND_OwnerOnly);   // 🔴 監査 段 6 B-1: 持ち主だけ（全員へ配ると分身が見分けられる = N-10）。リザルトは GameState::FinalRows
 	DOREPLIFETIME(AXGearCCPawn, bDead);
 	DOREPLIFETIME_CONDITION(AXGearCCPawn, NetOwn, COND_OwnerOnly);   // 🔴 持ち主だけ（N-10）
 	// 🔴 監査 段 4 波 4 B-1 (c): エンジンが全員に配る PlayerState・Controller・Owner は人の機体だけ非 null = 影分身（null）と見分けられた → 持ち主だけへ

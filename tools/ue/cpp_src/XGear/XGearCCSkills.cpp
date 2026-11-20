@@ -118,7 +118,13 @@ float UXGearCCRules::Heal(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From
 	const float Done = FMath::Min(Amount, Target->MaxHP - Target->HP);
 	if (Done <= 0.f) { return 0.f; }
 	Target->HP += Done;
-	if (From) { From->Sk.UltAcc += Done / Skill::UltPerAmount; From->CCStats.Healing += Done; }   // 回復 40 ごとに奥の手 +1・成績
+	if (From)
+	{
+		From->Sk.UltAcc += Done / Skill::UltPerAmount;   // 回復 40 ごとに奥の手 +1
+		From->StatHealAcc += Done;   // 成績（🔴 監査 段 6 B-2 = 整数に丸めて書く）
+		const float Qh = FMath::FloorToFloat(From->StatHealAcc);
+		if (From->CCStats.Healing != Qh) { From->CCStats.Healing = Qh; }
+	}
 	return Done;
 }
 
@@ -182,9 +188,11 @@ void UXGearCCRules::TickSupport(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edge
 	{
 		K.BeamFoe = PickByAim(P, false, Skill::StunConeDeg, Skill::StunRangeM, false);
 		K.StunOffT = 0.f; K.StunHoldT = 0.f; K.StunActiveT = -1.f;
-		if (K.BeamFoe.IsValid() || bEDown)   // 行は、繋がったときと、押した瞬間に相手が居なかったときだけ
-		UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f スタンビーム %s → %s"), T, *P->GetName(), K.BeamFoe.IsValid() ? *K.BeamFoe->GetName() : TEXT("（照準の先に敵が居ない）"));
-		P->NetSkill.UseE += 1;   // 🔴 段 6: 使った（手元の音）
+		if (K.BeamFoe.IsValid() || bEDown)   // 行と「使った」は、繋がったときと、押した瞬間に相手が居なかったときだけ（🔴 監査 段 6 C-1 = 括弧の外で毎刻み増えていた）
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f スタンビーム %s → %s"), T, *P->GetName(), K.BeamFoe.IsValid() ? *K.BeamFoe->GetName() : TEXT("（照準の先に敵が居ない）"));
+			P->NetSkill.UseE += 1;   // 🔴 段 6: 使った（手元の音）
+		}
 	}
 	bool bKeep = false;
 	if (bE && K.BeamFoe.IsValid())
@@ -455,8 +463,7 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->HP = Of->HP;
 	// 🔴 監査 段 4 波 4 B-1: 敵に届く欄は本物の写しにする（[CC-DECOY-REP] が名指しした欄 = 設定の版・置き直しの番号）+ 状態の旗の元（封印・破甲・ミラージュの速さ）
 	D->ConfigSerial = Of->ConfigSerial;
-	D->NameTag = Of->NameTag;   // 🔴 段 6: 名札と成績も本物の写し
-	D->CCStats = Of->CCStats;
+	D->NameTag = Of->NameTag;   // 🔴 段 6: 名札は本物の写し（成績は持ち主だけの欄 = 写さない = 監査 段 6 B-1）
 	if (D->Move && Of->Move) { D->Move->PlaceSerial = Of->Move->PlaceSerial; }
 	D->Sk.SilenceT = Of->Sk.SilenceT;
 	D->Sk.ArmorBreakUntil = Of->Sk.ArmorBreakUntil;
@@ -584,7 +591,6 @@ void UXGearCCRules::TickDecoys()
 		}
 		else
 		{
-			if (Of) { D->CCStats = Of->CCStats; }   // 🔴 段 6: 成績は毎回り写す（本物が撃破を取っても同じ表に見える）
 			if (!D->bDecoyRepChecked && Now() - D->DecoyBornAt >= 0.3f) { D->bDecoyRepChecked = true; CompareDecoyRep(D, Of); }
 		}   // 出て 0.3 秒後（姿の欄が埋まった後）に 1 回
 	}

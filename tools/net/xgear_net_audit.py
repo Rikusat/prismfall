@@ -166,6 +166,11 @@ def selftest(reg):
             ("n10_team_only_leak", "XGearCCPawn.cpp", "\nvoid _T10() { DOREPLIFETIME(AXGearCCPawn, HP); }\n"),   # 🔴 docs/78 §5i-3: HP を全員へ戻したら名指しする
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T11(AXGearCCTeamState* T) { T->AllyHP.Reset(); }\n"),
             ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T5(AXGearCCPawn* P) { P->HP = 9999.f; }\n"),
+            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T12(AXGearCCPawn* P) { P->CCStats.Damage++; }\n"),   # 🔴 監査 段 6 C-9: 後置
+            ("n1_server_only_writes", "XGearCCPawn.cpp", "\nstatic void _T13() { FString NameTag; NameTag = TEXT(\"x\"); }\n"),   # 素の書き込み
+            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T14(AXGearCCGameState* G) { G->PreEndTime = 0.f; }\n"),
+            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T15(AXGearCCGameState* G) { G->ScoreHistA[0] = 1; }\n"),
+            ("n1_server_only_writes", "XGearCCHUD.cpp", "\nstatic void _T16(AXGearCCGameState* G) { G->FinalRows.Reset(); }\n"),
             ("n2_gm_reads", "XGearCCGameState.cpp", "\nstatic void _T6(UWorld* W) { auto* G = Cast<AXGearCCGameMode>(W->GetAuthGameMode()); (void)G; }\n"),
         ]
         base_rows, _ = audit(SRC, reg)

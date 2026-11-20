@@ -77,6 +77,17 @@ struct FXGearCCStats
 	UPROPERTY() float Healing = 0.f;      // 味方を治した量
 };
 
+// 🔴 監査 段 6 B-1: リザルトの個人の表の 1 行（規則が試合の終わりに 1 回 GameState へ書く・分身は入れない）
+USTRUCT()
+struct FXGearCCFinalRow
+{
+	GENERATED_BODY()
+	UPROPERTY() FString Name;
+	UPROPERTY() int8 Team = 0;
+	UPROPERTY() uint8 Role = 0;
+	UPROPERTY() FXGearCCStats Stats;
+};
+
 USTRUCT()
 struct FXGearCCNetPose
 {
