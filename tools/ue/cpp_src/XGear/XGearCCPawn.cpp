@@ -1,4 +1,5 @@
 #include "XGearCCPawn.h"
+#include "XGearCCVfx.h"   // 段 6 c: 撃破の効果
 #include "GameFramework/PlayerState.h"
 #include "XGearCCFlow.h"   // 🔴 段 6: 導線の段（ロール選択とリザルトの間は止める）
 #include "XGearCCExt.h"
@@ -1354,6 +1355,8 @@ void AXGearCCPawn::SetDead(bool bIn)
 
 void AXGearCCPawn::OnRep_Dead()
 {
+	// 🔴 段 6 c（docs/92 §6.3）: 倒れた = 砕ける（見えだけ・試合が始まった後・影分身も本物と同じ見え = 敵に見分けの手掛かりを渡さない）
+	if (bDead && !IsHidden() && MaxHP > 0.f && GetWorld() && GetWorld()->GetTimeSeconds() > 1.f) { XGearCCVfx::Kill(GetWorld(), GetActorLocation(), Team, XGearCCCfg::LocalTeam(GetWorld())); }
 	SetActorHiddenInGame(bDead);       // 胴体・灯・光の尾ごと隠す
 	SetActorEnableCollision(!bDead);   // 倒れた機体は当たらない（弾も通る）
 }
