@@ -89,6 +89,8 @@ def main():
     ap.add_argument("--server-only", action="store_true", help="サーバーだけ（bot だけの試合・RAM の内訳）")
     ap.add_argument("--client-vis", default="offscreen", choices=["offscreen", "nullrhi"])
     ap.add_argument("--res", default="1600x900")
+    ap.add_argument("--server-args", default="", help="サーバーの追加の引数（空白区切り・例 -UseFixedTimeStep -FPS=60 -FixedSeed = 段 5 の無人の試合）")
+    ap.add_argument("--until", default="", help="サーバーのログにこの正規表現が出たら終える（--sec は上限になる）")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     # 🔴 ログは ASCII の場所へ（全角の入った場所を絶対パスのログの引数で渡すと 1 行も書かれなかった = 2026-11-19）→ 終わりに <out> へ写す
@@ -123,6 +125,7 @@ def main():
                "-XGearNoSavedSettings",   # 🔴 段 6: 自動のランは Ric の保存した設定を読まない
                # 🔴 段 2（docs/86 §3b）: サーバーのエンジンは 60 /s（既定 30）= 1 回に 2 刻み
                "-ini:Engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:NetServerMaxTickRate=60"]
+        cmd += [x for x in a.server_args.split() if x]
         if sx:
             cmd.append("-ExecCmds=" + sx)
         srv = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -173,7 +176,10 @@ def main():
                 if m:
                     peaks["cli_ws"], peaks["cli_cm"] = max(peaks["cli_ws"], m[0]), max(peaks["cli_cm"], m[1])
             peaks["free_min"] = min(peaks["free_min"], free_mb())
-            time.sleep(5)
+            if a.until and grep_log(slog, a.until):
+                print("[NET-RUN] 終わりの行が出た（%.0f 秒）" % (time.time() - t2), flush=True)
+                break
+            time.sleep(2 if a.until else 5)
     finally:
         kill(cli)
         kill(srv)
