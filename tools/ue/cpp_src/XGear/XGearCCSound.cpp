@@ -87,6 +87,7 @@ int32 XGearCCSound::Category(EId Id) { return GR[FMath::Clamp(int32(Id), 0, int3
 void XGearCCSound::SetSink(UXGearCCSfxSynth* S) { GSink = S; }
 bool XGearCCSound::TestOn() { return GXGearCCSoundTest != 0; }
 void XGearCCSound::NoteOtherShot() { ++GOtherShots; }
+bool XGearCCSound::LogOn() { return GXGearCCSoundLog != 0; }
 
 void XGearCCSound::Play(EId Id, float Gain)
 {

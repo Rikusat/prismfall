@@ -43,6 +43,12 @@ AXGearCCCombatView* AXGearCCCombatView::Get(UWorld* W)
 void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, const FVector& BaseDir, int32 Weapon)
 {
 	// 🔴 段 6: 仮の音 = 自機の弾だけ（人が操る機体 = bot の弾では鳴らない・音は状態を運ぶ = 定位しない）
+	if (Shooter && XGearCCSound::LogOn())
+	{
+		const bool bMine = !Shooter->bIsDecoy && Shooter->IsLocallyControlled() && Shooter->IsPlayerControlled();
+		UE_LOG(LogTemp, Warning, TEXT("[CC-SOUND-SHOT] %s 撃った機体 %s（人が操る %d・手元 %d・役 %d）"), bMine ? TEXT("自機の弾 = 鳴らす") : TEXT("他の機体の弾 = 鳴らさない"),
+		       *Shooter->GetName(), Shooter->IsPlayerControlled() ? 1 : 0, Shooter->IsLocallyControlled() ? 1 : 0, int32(Shooter->RoleIdx));
+	}
 	if (Shooter && !Shooter->bIsDecoy && Shooter->IsLocallyControlled() && Shooter->IsPlayerControlled())
 	{
 		XGearCCSound::Play(XGearCCSound::EId(int32(XGearCCSound::EId::ShotAssault) + FMath::Clamp(int32(Shooter->RoleIdx), 0, 4)));
