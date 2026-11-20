@@ -609,7 +609,7 @@ int32 AXGearCCHUD::DrawLookMap(AXGearCCPawn* Me, const AXGearCCGameState* G)
 					++NIn;
 					if (O.Num() == 0 || i == Pts.Num() - 1 || FVector2f::Distance(O.Last(), Q) >= 0.006f) { O.Add(Q); }
 				}
-				if (bClosed && O.Num() > 2) { O.Add(O[0]); }
+				if (bClosed && O.Num() > 2) { const FVector2f First = O[0]; O.Add(First); }   // 自分の要素の参照を足さない（配列が伸びると落ちる）
 				NOut += O.Num();
 				if (O.Num() >= 2) { LookRoads.Add(MoveTemp(O)); }
 			};
