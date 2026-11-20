@@ -135,6 +135,16 @@ def main():
                 tot[i] += v
     s = sum(tot) or 1.0
     print("  目的の秒の割合: %s" % "・".join("%s %.0f%%" % (OBJ[i], 100.0 * tot[i] / s) for i in range(7)))
+    # 目的を使い分ける = 7 つのそれぞれが「その試合で、全機の合計 5 秒以上 使われた」試合の数（秒の割合では測らない: 自陣のサブは 1 試合に 1 回・約 20 秒で済む仕事 = 割合は 1%）
+    obj_m = [0] * 7
+    for r in ok:
+        per = [0.0] * 7
+        for b in r.get("bots", []):
+            for i, v in enumerate(b.get("obj", [])[:7]):
+                per[i] += v
+        for i in range(7):
+            obj_m[i] += 1 if per[i] >= 5.0 else 0
+    print("  目的が使われた試合（全機の合計 5 秒以上）: %s" % "・".join("%s %d" % (OBJ[i], obj_m[i]) for i in range(7)))
     walls = [r.get("wall_sec", 0) for r in rows]
     print("  回した時間: 1 試合の中央値 %.0f 秒（合計 %.1f 分）" % (statistics.median(walls), sum(walls) / 60.0))
     rc = 0
@@ -146,7 +156,8 @@ def main():
             (lo <= wa <= hi, "K4 青の勝ちが五分の帯（%d〜%d）の内" % (lo, hi), "%d" % wa),
             (max(idle_pct) <= 5.0, "K4 動けない時間（1 機の最大）が生きていた秒の 5% 以下", "%.1f%%" % max(idle_pct)),
             (vis[0] == n and vis[1] >= n * 0.9 and vis[3] >= n * 0.5, "K4 コア（全試合）・自陣のサブ（9 割）・橋（半分以上）へ行く", "%d / %d / %d" % (vis[0], vis[1], vis[3])),
-            (sum(1 for i in range(7) if tot[i] / s >= 0.02) >= 5, "K4 目的を使い分ける（7 つのうち 5 つ以上が 2% 以上）", "%d" % sum(1 for i in range(7) if tot[i] / s >= 0.02)),
+            (all(m * 2 >= n for m in obj_m), "K4 目的を使い分ける（7 つとも、半分以上の試合で使われる）", "・".join("%d" % m for m in obj_m)),
+            (vis[2] >= max(1, n // 4), "K4 敵のサブへ着く（4 分の 1 以上の試合）", "%d / %d" % (vis[2], n)),
         ]
         for okk, name, got in chk:
             print("  %s %s ｜ %s" % ("✅" if okk else "❌", name, got))
