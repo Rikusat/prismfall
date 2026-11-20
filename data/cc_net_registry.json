@@ -614,7 +614,7 @@
   },
   {
    "name": "影分身の欄（サーバーだけ・複製しない）",
-   "pattern": "(->|\\.)(bIsDecoy|DecoyEndTime|DecoyOf)\\s*=[^=]",
+   "pattern": "(->|\\.)(bIsDecoy|DecoyEndTime|DecoyOf|DecoyBornAt|bDecoyRepChecked)\\s*=[^=]",
    "allow_files": [
     "XGearCCSkills\\.cpp"
    ]

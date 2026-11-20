@@ -16,6 +16,9 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
+#include "Net/UnrealNetwork.h"
+#include "UObject/UnrealType.h"
+#include "Components/BoxComponent.h"
 
 using namespace XGearCC;
 
@@ -435,6 +438,7 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	D->bIsDecoy = true;
 	D->DecoyOf = Of;
 	D->DecoyEndTime = Now() + Skill::CloneSec;
+	D->DecoyBornAt = Now();
 	D->Configure(Of->Team, Of->RoleIdx, Of->GearKey);
 	D->MaxHP = (GXGearCCDecoyTell != 0) ? 1.f : Of->MaxHP;   // 🔴 陰性対照の欄 = HP の上限（全員に届く）。HP は docs/78 §5i-3 から敵に届かない
 	D->HP = Of->HP;
@@ -443,6 +447,70 @@ AXGearCCPawn* UXGearCCRules::SpawnDecoy(AXGearCCPawn* Of, float Steer, float Sid
 	DecoyList.Add(D);
 	++DecoysMade;
 	return D;
+}
+
+void UXGearCCRules::CompareDecoyRep(AXGearCCPawn* D, AXGearCCPawn* Of)
+{
+	// 🔴 監査 段 4 波 4 B-1: 分身と本物の「敵のクライアントに届く欄」を全部比べる（選んだ欄でなく = 前の台本 15 は 4 欄だけで、構造上同じだった）
+	//    比べる = 複製の欄の全部（GetLifetimeReplicatedProps = エンジンの分も）から、持ち主だけ・再生だけ・送らない欄を除いた物
+	//    除く（名を出す）= 位置・向き・速度（ReplicatedMovement・AttachmentReplication・NetPose の Pos / Yaw / Vel）・Role / RemoteRole（エンジンが持ち主でない接続には SimulatedProxy に読み替えて送る）
+	//    分ける = 名札の欄（同じであるべき）と 動きの欄（行動で変わる = StatusBits・BeamAlly・BeamFoe・NetPose.Flags）。自分を指す欄（Instigator = 機体そのもの）は「自分」どうしで同じと読む
+	if (!D || !Of) { return; }
+	UClass* C = D->GetClass();
+	C->SetUpRuntimeReplicationData();
+	TArray<FLifetimeProperty> LPs;
+	D->GetLifetimeReplicatedProps(LPs);
+	int32 NId = 0, NMove = 0, NSkip = 0;
+	TArray<FString> DiffId, DiffMove, Skipped;
+	auto IsMoveField = [](const FString& N) { return N == TEXT("StatusBits") || N == TEXT("BeamAlly") || N == TEXT("BeamFoe") || N == TEXT("NetPose.Flags"); };
+	auto Same = [&](const FProperty* Pr, const void* A, const void* B, int32 Idx) -> bool
+	{
+		if (const FObjectPropertyBase* Op = CastField<FObjectPropertyBase>(Pr))
+		{
+			const UObject* Pa = Op->GetObjectPropertyValue_InContainer(A, Idx);
+			const UObject* Pb = Op->GetObjectPropertyValue_InContainer(B, Idx);
+			if (Pa == Of && Pb == D) { return true; }   // 自分を指す（Instigator）
+			return Pa == Pb;
+		}
+		return Pr->Identical_InContainer(A, B, Idx);
+	};
+	for (const FLifetimeProperty& LP : LPs)
+	{
+		if (!C->ClassReps.IsValidIndex(LP.RepIndex)) { continue; }
+		const FRepRecord& RR = C->ClassReps[LP.RepIndex];
+		const FProperty* Pr = RR.Property;
+		if (!Pr) { continue; }
+		const FString Nm = Pr->GetName();
+		const UStruct* Ow = Pr->GetOwnerStruct();
+		const FString Full = FString::Printf(TEXT("%s::%s"), Ow ? *Ow->GetName() : TEXT("?"), *Nm);
+		const ELifetimeCondition Cd = LP.Condition;
+		if (Cd == COND_OwnerOnly || Cd == COND_AutonomousOnly || Cd == COND_ReplayOrOwner || Cd == COND_ReplayOnly || Cd == COND_Never) { ++NSkip; continue; }   // 敵には届かない
+		if (Nm == TEXT("ReplicatedMovement") || Nm == TEXT("AttachmentReplication") || Nm == TEXT("Role") || Nm == TEXT("RemoteRole")) { Skipped.AddUnique(Nm); continue; }
+		if (Nm == TEXT("NetPose"))
+		{
+			const FStructProperty* Sp = CastField<FStructProperty>(Pr);
+			if (!Sp) { continue; }
+			const void* A = Sp->ContainerPtrToValuePtr<void>(Of, RR.Index);
+			const void* B = Sp->ContainerPtrToValuePtr<void>(D, RR.Index);
+			for (TFieldIterator<FProperty> Fi(Sp->Struct); Fi; ++Fi)
+			{
+				const FString Sub = FString::Printf(TEXT("NetPose.%s"), *Fi->GetName());
+				if (Fi->GetName() == TEXT("Pos") || Fi->GetName() == TEXT("Yaw") || Fi->GetName() == TEXT("Vel")) { Skipped.AddUnique(Sub); continue; }
+				const bool bMv = IsMoveField(Sub);
+				if (bMv) { ++NMove; } else { ++NId; }
+				if (!Same(*Fi, A, B, 0)) { (bMv ? DiffMove : DiffId).Add(Sub); }
+			}
+			continue;
+		}
+		const bool bMv = IsMoveField(Nm);
+		if (bMv) { ++NMove; } else { ++NId; }
+		if (!Same(Pr, Of, D, RR.Index)) { (bMv ? DiffMove : DiffId).Add(Full); }
+	}
+	++DecoyRepChecked;
+	DecoyRepIdDiff += DiffId.Num();
+	UE_LOG(LogTemp, Warning, TEXT("[CC-DECOY-REP] t=%.2f 分身 %s（元 %s・%s・ロール %d）: 比べた欄 名札 %d・動き %d（持ち主だけ・再生だけで除いた %d・位置などで除いた %s）｜ 違う名札の欄 %d: %s ｜ 違う動きの欄 %d: %s"),
+	       MatchT(), *D->GetName(), *Of->GetName(), Of->IsPlayerControlled() ? TEXT("人") : TEXT("bot"), Of->RoleIdx, NId, NMove, NSkip, *FString::Join(Skipped, TEXT("・")),
+	       DiffId.Num(), DiffId.Num() ? *FString::Join(DiffId, TEXT("・")) : TEXT("—"), DiffMove.Num(), DiffMove.Num() ? *FString::Join(DiffMove, TEXT("・")) : TEXT("—"));
 }
 
 void UXGearCCRules::PopDecoy(AXGearCCPawn* Decoy, AXGearCCPawn* By)
@@ -467,6 +535,7 @@ void UXGearCCRules::TickDecoys()
 			D->Destroy();
 			DecoyList.RemoveAt(i);
 		}
+		else if (!D->bDecoyRepChecked && Now() - D->DecoyBornAt >= 0.3f) { D->bDecoyRepChecked = true; CompareDecoyRep(D, Of); }   // 出て 0.3 秒後（姿の欄が埋まった後）に 1 回
 	}
 	// 味方に見える分身の一覧（味方だけに配る器）
 	for (int32 t = 0; t < 2; ++t)
@@ -897,11 +966,18 @@ void UXGearCCRules::TickSkills(float Dt)
 						return false;
 					};
 					const bool bPut = PutOut(H) && PutOut(E0) && PutOut(A1) && PutOut(E1);
-					for (AXGearCCPawn* P : { E0, A1 }) { if (P->HP < 300.f) { P->HP = P->MaxHP; } }
+					for (AXGearCCPawn* P : { E0, A1, E1 }) { if (P->HP < 300.f) { P->HP = P->MaxHP; } }
 					const float D0 = ApplyDamage(E0, 60.f, H, TEXT("試し 18"));
 					const float D1 = ApplyDamage(A1, 45.f, E1, TEXT("試し 18"));
 					UE_LOG(LogTemp, Warning, TEXT("[CC-HPS] t=%.2f 当てた: 人 → %s %.0f（残り %d）｜ 味方が受けた: %s → %s %.0f（残り %d）｜ 置けた %d"),
 					       El, *Tag(E0), D0, HPq(E0), *Tag(E1), *Tag(A1), D1, HPq(A1), bPut ? 1 : 0);
+					if (Cyc % 2 == 0)
+					{
+						// 🔴 監査 段 4 波 4 B-3 の確かめ: 同じ刻みに E0 へもう一度（0.1 秒の間引きの窓の内 = 送り残し）→ 別の敵 E1 へ 1 回（相手が替わる）
+						const float D0b = ApplyDamage(E0, 25.f, H, TEXT("試し 18"));
+						const float D2 = ApplyDamage(E1, 30.f, H, TEXT("試し 18"));
+						UE_LOG(LogTemp, Warning, TEXT("[CC-HPS] t=%.2f 二度当て: 人 → %s もう一度 %.0f（残り %d）・別の敵 %s %.0f（残り %d）"), El, *Tag(E0), D0b, HPq(E0), *Tag(E1), D2, HPq(E1));
+					}
 					if (Cyc % 3 == 1)
 					{
 						MarkFor(H->Team, E1, 4.f);
@@ -915,6 +991,63 @@ void UXGearCCRules::TickSkills(float Dt)
 					FString All;
 					for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (!It->bIsDecoy && It->MaxHP > 0.f && !It->bDead) { All += FString::Printf(TEXT(" %s:%d"), *Tag(*It), HPq(*It)); } }
 					UE_LOG(LogTemp, Warning, TEXT("[CC-HPS] t=%.2f 毎刻:%s ｜ 送った %d"), El, *All, FoeHpSent);
+				}
+			}
+		}
+	}
+	// ---- 試し（台本 19 = 押し合いの相手の一覧・監査 段 4 波 4 B-2）: 3 秒ごとに、人でない機体の全部 + 分身 3 体を、周回の道の上に 1.5 m 刻みで 1 列に並べ、
+	//      置いた次の回りから 3 回、「接している組（船体の半径の和より近い）のうち、押し合いの相手の一覧に入っていない組」を数える
+	if (RuleTestMode() == 19 && InPlay())
+	{
+		const UXGearCCBoard* Bd = UXGearCCBoard::Get(W);
+		if (Bd && Bd->Loops.Num() > 0 && Bd->Loops[0].Pts.Num() >= 2 && GS->Elapsed() >= 4.f)
+		{
+			TArray<AXGearCCPawn*> Np;
+			for (TActorIterator<AXGearCCPawn> It(W); It; ++It) { if (!It->IsPlayerControlled() && !It->bDead && It->Move && It->MaxHP > 0.f && !It->IsActorBeingDestroyed()) { Np.Add(*It); } }
+			Np.Sort([](const AXGearCCPawn& A, const AXGearCCPawn& B) { return A.GetUniqueID() < B.GetUniqueID(); });
+			const int32 Cyc = FMath::FloorToInt(GS->Elapsed() / 3.f);
+			if (Cyc != TestPushCyc)
+			{
+				TestPushCyc = Cyc;
+				int32 ND = 0;
+				for (AXGearCCPawn* P : Np) { if (P->bIsDecoy) { ++ND; } }
+				const int32 NReal = Np.Num() - ND;
+				for (int32 k = 0; ND < 3 && k < NReal; ++k) { if (!Np[k]->bIsDecoy) { if (AXGearCCPawn* Dn = SpawnDecoy(Np[k], 0.f, 3.f)) { Np.Add(Dn); ++ND; } } }
+				const FVector2D S0 = FVector2D(Bd->Loops[0].Pts[0]), S1 = FVector2D(Bd->Loops[0].Pts[1]);
+				const FVector2D Dir = (S1 - S0).GetSafeNormal();
+				for (int32 k = 0; k < Np.Num(); ++k) { Np[k]->PlaceAt(S0 + Dir * (1.5f * float(k)), 0.f); }
+				TestPushLeft = 4;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 19: %d 機を 1.5 m 刻みで 1 列に並べた（分身 %d）"), MatchT(), Np.Num(), ND);
+			}
+			for (AXGearCCPawn* P : Np) { P->SetDrive(0.f, 0.f, true); }   // 止めておく（分身も）
+			if (TestPushLeft > 0)
+			{
+				--TestPushLeft;
+				if (TestPushLeft < 3)   // 置いた回りは前の一覧のまま = 次の回りから数える
+				{
+					int32 NC = 0, NMiss = 0, NFull = 0, NAll = 0;
+					for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+					{
+						AXGearCCPawn* P = *It;
+						if (P->bDead || P->IsActorBeingDestroyed() || !P->Move || !P->Move->bPushOn || !P->Hull) { continue; }
+						++NAll;
+						if (P->Move->NOthers >= 8) { ++NFull; }
+						const FVector A = P->Hull->GetComponentLocation();
+						const FVector Ea = P->Hull->GetScaledBoxExtent();
+						for (TActorIterator<AXGearCCPawn> Jt(W); Jt; ++Jt)
+						{
+							AXGearCCPawn* O = *Jt;
+							if (O == P || O->bDead || O->IsActorBeingDestroyed() || !O->Hull) { continue; }
+							const FVector B = O->Hull->GetComponentLocation();
+							if (FMath::Abs(A.Z - B.Z) > 300.f) { continue; }
+							const FVector Eb = O->Hull->GetScaledBoxExtent();
+							const float Rs = 0.5f * float(Ea.X + Ea.Y) + 0.5f * float(Eb.X + Eb.Y);
+							if (FVector2D::Distance(FVector2D(A.X, A.Y), FVector2D(B.X, B.Y)) >= Rs) { continue; }
+							++NC;
+							if (!P->PushListDbg.Contains(O)) { ++NMiss; }
+						}
+					}
+					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 19: 接している組 %d・押し合いの相手の一覧に無い組 %d・一覧が 8 で埋まった機体 %d ｜ 押し合う機体 %d"), MatchT(), NC, NMiss, NFull, NAll);
 				}
 			}
 		}

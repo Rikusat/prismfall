@@ -83,6 +83,9 @@ private:
 	int32 FoeHpSent = 0;         // 証人（送った回数）
 	TWeakObjectPtr<class AXGearCCPawn> TestHp[4];   // 台本 18: 人・E0・E1・A1
 	int32 TestHpCyc = -1, TestHpSlot = -1;
+	int32 TestPushCyc = -1, TestPushLeft = 0;   // 台本 19（押し合いの相手の一覧）
+	void CompareDecoyRep(class AXGearCCPawn* D, class AXGearCCPawn* Of);   // 🔴 監査 段 4 波 4 B-1: 分身と本物の、敵のクライアントに届く欄を全部比べる
+	int32 DecoyRepChecked = 0, DecoyRepIdDiff = 0;   // 証人
 	int32 BridgePushes = 0;      // 証人
 	TWeakObjectPtr<class AXGearCCPawn> TestBr[3];   // 台本 16・17: M0（葉が降りてくる所）・M1（横の対照）・M2（高い橋の下の対照）
 	FVector TestBrAt[3] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };

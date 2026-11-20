@@ -83,6 +83,8 @@ public:
 	bool bIsDecoy = false;
 	float DecoyEndTime = 0.f;
 	TWeakObjectPtr<AXGearCCPawn> DecoyOf;
+	float DecoyBornAt = 0.f;          // 出た時刻（サーバー）
+	bool bDecoyRepChecked = false;    // 敵に届く欄の比べを済ませた（[CC-DECOY-REP]・監査 段 4 波 4 B-1）
 	// ---- 🔴 段 4: スキル ----
 	FXGearCCSkillState Sk;            // サーバーの側の状態（配らない）
 	UPROPERTY(Replicated) uint8 StatusBits = 0;                      // 全員（見え）: 1 麻痺 / 2 減速 / 4 封印
@@ -105,6 +107,7 @@ public:
 	int64 SrvHits = 0;                // サーバーから届いた当たりの数（T3）
 	bool bWallVertLocal = false, bPrevQKey = false, bPrevAltKey = false;   // 壁の下見の向き（手元）
 	int8 PushApplied = -1;            // 船体の箱の Pawn のチャンネルの応答を切り替えた印（−1 = まだ）
+	TArray<TWeakObjectPtr<AXGearCCPawn>> PushListDbg;   // 計器（台本 19・監査 段 4 波 4 B-2）: 押し合いの相手の一覧に入った機体
 	float SkillProbeT = 0.f;          // 試しの行 [CC-SKILLV] の間隔
 	TMap<TWeakObjectPtr<AXGearCCPawn>, FVector2f> HitSeen;   // 自分が当てた敵 → (棒を出す残り秒〔docs/89 §7.3 = 2 秒〕, 当てたときに届いた HP)
 	float HpProbeT = 0.f;             // 試しの行 [CC-HPV] の間隔

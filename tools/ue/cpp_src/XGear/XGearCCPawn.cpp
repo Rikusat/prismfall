@@ -2003,6 +2003,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		}
 		Move->bPushOn = bPush && !bDead;
 		Move->NOthers = 0;
+		PushListDbg.Reset();
 		const FVector Em = Hull->GetScaledBoxExtent();
 		Move->PushRCm = 0.5f * float(Em.X + Em.Y);
 		if (Move->bPushOn)
@@ -2016,6 +2017,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				const FVector Eo = It->Hull->GetScaledBoxExtent();
 				Move->OtherCm[Move->NOthers] = FVector2D(Op.X, Op.Y);
 				Move->OtherRCm[Move->NOthers] = 0.5f * float(Eo.X + Eo.Y);
+				PushListDbg.Add(*It);
 				++Move->NOthers;
 			}
 		}
