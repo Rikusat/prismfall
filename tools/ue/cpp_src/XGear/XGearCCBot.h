@@ -163,7 +163,7 @@ namespace XGearCCBot
 		float RepathT = 0.f;
 		int32 OrbitIdx = 0, NoPathN = 0;
 		float NoPathT = 0.f;
-		FVector2D LastStuckXY = FVector2D::ZeroVector;
+		FVector2D LastStuckXY = FVector2D::ZeroVector, LastTo = FVector2D::ZeroVector;   // 計器: 動けなくなった所・そのとき狙っていた点
 		float ObjSec[7] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };   // 計器: 目的ごとの秒
 		// 狙い
 		float AimYawDeg = 0.f, AimPitchDeg = 0.f;

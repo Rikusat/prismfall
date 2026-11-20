@@ -599,6 +599,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 		FVector2D To = (M.Path.Num() > 0) ? PathTarget(M.Path, M.PathSeg, Me.Pos, Look, bEnd, LeftM) : Goal;
 		if (bEnd && !Me.bOnLeaf) { To = Goal; }
 		DriveTo(Me, To, Out, Err);
+		M.LastTo = To;
 		Out.bBoost = !bEnd && LeftM > 35.f && FMath::Abs(Err) < 12.f && Me.BoostMeter > 0.35f && !Me.bStunned;
 		// 壁でふさがれて道が無い = 壁へ突っ込まず、止まって待つ（壁は 8 秒で崩れる・アサルトとディフェンダーは下で壁を撃つ）
 		if (M.Path.Num() == 0 && W.Walls.Num() > 0 && !Me.bOnLeaf) { Out.Throttle = 0.f; Out.Steer = 0.f; Out.bBrake = true; Out.bBoost = false; bHold = true; M.BlockedSec += Dt; }

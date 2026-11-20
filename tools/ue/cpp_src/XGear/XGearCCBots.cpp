@@ -246,6 +246,7 @@ void UXGearCCBots::Tick(float Dt)
 			++StuckLogged;
 			UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] t=%.2f 動けない: %s（%s）位置 (%.1f, %.1f) 高さ %.1f・目的 %d → 後退して道を取り直す"), GS->Elapsed(), *P->NameTag,
 			       Roles[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)].Name, B.Mem.LastStuckXY.X, B.Mem.LastStuckXY.Y, B.View.Me.Z, B.Mem.Objective);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] 　道: 点 %d・区間 %d・狙い (%.1f, %.1f)・行き先 (%.1f, %.1f)・道あり %d・道が無かった %d・向き %.0f・飛行 %d・葉の上 %d"), B.Mem.Path.Num(), B.Mem.PathSeg, B.Mem.LastTo.X, B.Mem.LastTo.Y, B.Mem.Goal.X, B.Mem.Goal.Y, B.Mem.bHasGoal ? 1 : 0, B.Mem.NoPathN, B.View.Me.YawDeg, B.View.Me.bAir ? 1 : 0, B.View.Me.bOnLeaf ? 1 : 0);
 		}
 		// 計器: 行った所（1 コアの内部 / 2 自陣のサブ / 4 敵のサブ / 8 橋の上）
 		if (!P->bDead)
