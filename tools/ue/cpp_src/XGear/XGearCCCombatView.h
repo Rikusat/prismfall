@@ -31,6 +31,9 @@ private:
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Mesh;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Mid;
 	bool bHadGeom = false;
+	// 🔴 段 6 c: 状態の効果を出した時刻（機体ごと）・もう効果を出した区画（位置と終わりの時刻の鍵）
+	TMap<TWeakObjectPtr<AXGearCCPawn>, float> VfxStatusNext;
+	TSet<uint32> VfxSeenFields;
 	TArray<TArray<FVector>> BridgeMarkPts;   // 🔴 段 6（17 項の 17）: 倒れてくる先の床の印の点（橋ごと・1 回だけ作る）
 	bool bBridgeMarkBuilt = false, bBridgeMarkLogged = false;
 };

@@ -101,7 +101,7 @@ namespace
 	FOv O2(const TCHAR* K, float A, float B) { FOv O; O.Key = K; O.Type = 2; O.A = A; O.B = B; return O; }
 	FOv O3(const TCHAR* K, float A, float B, float C) { FOv O; O.Key = K; O.Type = 3; O.A = A; O.B = B; O.C = C; return O; }
 	struct FEm { FString Template, Mat; TArray<FOv> Ov; };
-	struct FSysDef { FString Name; TArray<FEm> Ems; };
+	struct FSysDef { FString Name; TArray<FEm> Ems; bool bNeutral = false; FLinearColor Col = FLinearColor::White; };   // bNeutral = チームの色を掛けない（粒の色 Col を書く）
 
 	// 筋（火花）= DirectionalBurst + 材「筋」
 	FEm Sparks(int32 N, float L0, float L1, float V0, float V1, float Cone, float W0, float H0, float W1, float H1, float Gz)
@@ -150,6 +150,18 @@ namespace
 		Add(TEXT("Hit_Arc"),    { Flash(150.f, 0.08f), Sparks(8, 0.14f, 0.28f, 1000.f, 2600.f, 75.f, 9.0f, 22.f, 15.0f, 50.f, -800.f) });
 		// ---- 撃破 = 砕ける ----
 		Add(TEXT("Kill"),       { Flash(950.f, 0.20f), Sparks(36, 0.35f, 0.80f, 1200.f, 3600.f, 170.f, 15.0f, 50.f, 30.0f, 140.f, -500.f), Shards(40, 0.70f, 1.40f, 600.f, 1900.f, 22.f, 60.f, 80.f, -800.f) });
+		// ---- 状態 4 つ（docs/92 §2 の色・機体の上に 0.4 秒ごとに出す）----
+		auto AddN = [&](const TCHAR* Name, const FLinearColor& C, TArray<FEm> Ems) { FSysDef D; D.Name = Name; D.Ems = MoveTemp(Ems); D.bNeutral = true; D.Col = C; T.Add(MoveTemp(D)); };
+		AddN(TEXT("Status_Stun"),  FLinearColor(1.f, 0.78f, 0.28f), { Flash(150.f, 0.10f), Sparks(6, 0.18f, 0.30f, 300.f, 800.f, 60.f, 6.f, 26.f, 10.f, 50.f, 0.f) });
+		AddN(TEXT("Status_Slow"),  FLinearColor(0.55f, 0.85f, 1.0f), { Shards(5, 0.50f, 0.80f, 60.f, 160.f, 10.f, 20.f, 130.f, -900.f) });
+		AddN(TEXT("Status_Seal"),  FLinearColor(0.72f, 0.52f, 1.0f), { Flash(220.f, 0.14f), Shards(6, 0.40f, 0.70f, 150.f, 300.f, 10.f, 18.f, 150.f, 0.f) });
+		AddN(TEXT("Status_Break"), FLinearColor(1.f, 0.52f, 0.30f), { Shards(7, 0.40f, 0.70f, 250.f, 600.f, 10.f, 22.f, 70.f, -800.f), Sparks(5, 0.15f, 0.30f, 400.f, 900.f, 80.f, 6.f, 22.f, 10.f, 40.f, -500.f) });
+		// ---- 区画が出た瞬間（半径 14 m の大きさで作る・実行時に半径で拡大）----
+		AddN(TEXT("Field_Heal"),   FLinearColor(0.35f, 0.95f, 0.55f), { Flash(520.f, 0.25f), Shards(26, 0.80f, 1.40f, 200.f, 500.f, 14.f, 30.f, 1300.f, 320.f) });   // 上へ昇る
+		AddN(TEXT("Field_Anchor"), FLinearColor(1.f, 0.78f, 0.28f), { Flash(520.f, 0.25f), Shards(26, 0.80f, 1.40f, 100.f, 300.f, 14.f, 30.f, 1500.f, -900.f) });   // 下へ落ちる
+		Add(TEXT("Field_Canopy"), { Flash(620.f, 0.25f), Shards(30, 0.60f, 1.00f, 300.f, 700.f, 16.f, 34.f, 850.f, -300.f) });
+		// ---- スキルを使った瞬間の光（チームの色）----
+		Add(TEXT("Cast"), { Flash(280.f, 0.14f), Sparks(10, 0.15f, 0.30f, 500.f, 1300.f, 170.f, 6.f, 26.f, 10.f, 50.f, 0.f) });
 		return T;
 	}
 
@@ -166,6 +178,7 @@ namespace
 			else if (T == FNiagaraTypeDefinition::GetIntDef() && O.Type == 1) { S.SetParameterValue<int32>(FMath::RoundToInt(O.A), V); ++N; }
 			else if (T == FNiagaraTypeDefinition::GetVec2Def() && O.Type == 2) { S.SetParameterValue<FVector2f>(FVector2f(O.A, O.B), V); ++N; }
 			else if (T == FNiagaraTypeDefinition::GetVec3Def() && O.Type == 3) { S.SetParameterValue<FVector3f>(FVector3f(O.A, O.B, O.C), V); ++N; }
+			else if (T == FNiagaraTypeDefinition::GetColorDef() && O.Type == 4) { S.SetParameterValue<FLinearColor>(FLinearColor(O.A, O.B, O.C, O.D), V); ++N; }
 		}
 		return N;
 	}
@@ -191,7 +204,9 @@ namespace
 			const FString Pre = TEXT("Constants.") + Hd->GetName().ToString() + TEXT(".");
 			TArray<UNiagaraScript*> Scripts = { Dt->SpawnScriptProps.Script, Dt->UpdateScriptProps.Script, Dt->EmitterSpawnScriptProps.Script, Dt->EmitterUpdateScriptProps.Script,
 			                                    Sys->GetSystemSpawnScript(), Sys->GetSystemUpdateScript() };
-			for (const FOv& O : E.Ov)
+			TArray<FOv> Ovs = E.Ov;
+			if (D.bNeutral) { FOv Oc; Oc.Key = TEXT("InitializeParticle.Color"); Oc.Type = 4; Oc.A = D.Col.R; Oc.B = D.Col.G; Oc.C = D.Col.B; Oc.D = 1.f; Ovs.Add(Oc); }   // 中立の色 = 粒の色を書く
+			for (const FOv& O : Ovs)
 			{
 				int32 N = 0;
 				for (UNiagaraScript* Sc : Scripts) { if (Sc) { N += SetIn(Sc->RapidIterationParameters, Pre + O.Key, O); } }
@@ -226,7 +241,9 @@ FString UXGearCCVfxBuild::BuildAll()
 	FString Rep;
 	for (const FSysDef& D : Table())
 	{
-		for (const TCHAR* Team : { TEXT("A"), TEXT("F") })
+		TArray<const TCHAR*> Teams;
+		if (D.bNeutral) { Teams.Add(TEXT("N")); } else { Teams.Add(TEXT("A")); Teams.Add(TEXT("F")); }
+		for (const TCHAR* Team : Teams)
 		{
 			FString Line;
 			const bool bOk = BuildOne(D, Team, Line);

@@ -79,6 +79,33 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 {
 	XGearCCVfx::LogStat(GetWorld(), 10.f);   // 🔴 段 6 c: [CC-VFX]
 	XGearCCVfx::StageTick(GetWorld(), DeltaSeconds);
+	if (XGearCCVfx::On(GetWorld()))
+	{
+		// 🔴 段 6 c（docs/92 §6.3）: 状態 4 つ = 機体の上に 0.4 秒ごと（全員に見える欄 StatusBits だけを読む = 影分身も本物と同じ）/ 区画 = 出た瞬間に 1 回
+		UWorld* Wv = GetWorld();
+		const float Tn = Wv->GetTimeSeconds();
+		const int32 Ltv = XGearCCCfg::LocalTeam(Wv);
+		for (TActorIterator<AXGearCCPawn> It(Wv); It; ++It)
+		{
+			AXGearCCPawn* Pv = *It;
+			if (Pv->bDead || Pv->IsHidden() || Pv->StatusBits == 0 || Pv->MaxHP <= 0.f) { continue; }
+			float& Nx = VfxStatusNext.FindOrAdd(Pv);
+			if (Tn < Nx) { continue; }
+			Nx = Tn + 0.4f;
+			for (int32 k = 0; k < 4; ++k) { if (Pv->StatusBits & (1 << k)) { XGearCCVfx::Status(Wv, Pv->GetActorLocation() + FVector(0.f, 0.f, 110.f), k); } }
+		}
+		if (const AXGearCCGameState* GSf = AXGearCCGameState::Get(Wv))
+		{
+			for (const FXGearCCField& Fd : GSf->Fields)
+			{
+				const uint32 Key = HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind));
+				if (VfxSeenFields.Contains(Key) || GSf->Now() >= Fd.EndTime) { continue; }
+				VfxSeenFields.Add(Key);
+				if (VfxSeenFields.Num() > 512) { VfxSeenFields.Reset(); VfxSeenFields.Add(Key); }
+				XGearCCVfx::Field(Wv, FVector(Fd.Pos), int32(Fd.Kind), Fd.R, int32(Fd.Team), Ltv);
+			}
+		}
+	}
 	Super::Tick(DeltaSeconds);
 	UWorld* W = GetWorld();
 	if (!W) { return; }

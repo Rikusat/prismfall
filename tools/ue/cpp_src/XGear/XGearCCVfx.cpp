@@ -130,6 +130,27 @@ void Kill(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam)
 	Spawn(W, S, Pos, FRotator(90.f, 0.f, 0.f), 1.f, 2);
 }
 
+void Status(UWorld* W, const FVector& Pos, int32 Kind)
+{
+	if (!On(W)) { return; }
+	static const TCHAR* K[4] = { TEXT("Stun"), TEXT("Slow"), TEXT("Seal"), TEXT("Break") };
+	const FString P = FString::Printf(TEXT("/Game/XGear/VFX/NS_CC_Status_%s_N.NS_CC_Status_%s_N"), K[FMath::Clamp(Kind, 0, 3)], K[FMath::Clamp(Kind, 0, 3)]);
+	Spawn(W, Load(P, TEXT("")), Pos, FRotator(90.f, 0.f, 0.f), 1.f, 3);
+}
+
+void Field(UWorld* W, const FVector& Pos, int32 Kind, float RadiusM, int32 Team, int32 LocalTeam)
+{
+	if (!On(W)) { return; }
+	const FString P = Kind == 1 ? FString(TEXT("/Game/XGear/VFX/NS_CC_Field_Heal_N.NS_CC_Field_Heal_N")) : (Kind == 2 ? FString(TEXT("/Game/XGear/VFX/NS_CC_Field_Anchor_N.NS_CC_Field_Anchor_N")) : GameP(TEXT("Field_Canopy"), Team, LocalTeam));
+	Spawn(W, Load(P, TEXT("")), Pos + FVector(0.f, 0.f, 80.f), FRotator(90.f, 0.f, 0.f), FMath::Clamp(RadiusM / 14.f, 0.4f, 1.6f), 3);
+}
+
+void Cast(UWorld* W, const FVector& Pos, int32 Team, int32 LocalTeam)
+{
+	if (!On(W)) { return; }
+	Spawn(W, Load(GameP(TEXT("Cast"), Team, LocalTeam), TEXT("")), Pos, FRotator(90.f, 0.f, 0.f), 1.f, 3);
+}
+
 // ════ 見本の台（xgear.CCVfxStage 1）: 効果だけを決まった位置に並べて撮る = 撃ち合いの運に依らない枚 + いちばん重い場面の台本 ════
 //   カメラの前（既定 9 m）に、上の段 = 砲口 5 種・下の段 = 当たり 5 種（味方の色と相手の色を交互）・真ん中の上 = 撃破。
 //   1.2 秒ごとに全部を同時に出し、0.05 秒後と 0.20 秒後に枚を撮る（vfx_<巡>_a / _b）。
@@ -160,6 +181,11 @@ void StageTick(UWorld* W, float Dt)
 			Hit(W, Col - FVector(0.f, 0.f, Sp * 0.35f), -Fw, Tm, Lt, k, k == 2, k == 1 ? 3.5f : 0.f);
 		}
 		Kill(W, Base + FVector(0.f, 0.f, Sp * 1.9f), 1 - Lt, Lt);
+		if (GStage == 1)
+		{
+			for (int32 k = 0; k < 4; ++k) { Status(W, Base + Rt * ((float(k) - 1.5f) * Sp * 1.2f) + FVector(0.f, 0.f, Sp * 1.35f), k); }
+			if (Cycle % 2 == 0) { Cast(W, Base + Rt * (Sp * 3.2f), Lt, Lt); Cast(W, Base - Rt * (Sp * 3.2f), 1 - Lt, Lt); }
+		}
 		if (GStage == 2) { for (int32 k = 0; k < 5; ++k) { Hit(W, Base + Fw * 600.f + Rt * (float(k - 2) * 400.f), FVector::UpVector, (k + 1) % 2, Lt, k, true, 0.f); } }
 	}
 	if (GStage == 1 && Cycle >= 2 && Cycle <= 4)

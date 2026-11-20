@@ -14,6 +14,9 @@ namespace XGearCCVfx
 	void Muzzle(class UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon, float DistToCamCm);
 	void Hit(class UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32 LocalTeam, int32 Weapon, bool bOnPawn, float SplashRM);
 	void Kill(class UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam);
+	void Status(class UWorld* W, const FVector& Pos, int32 Kind);   // 0 麻痺 / 1 減速 / 2 封印 / 3 破甲（色は docs/92 §2）
+	void Field(class UWorld* W, const FVector& Pos, int32 Kind, float RadiusM, int32 Team, int32 LocalTeam);   // 1 回復 / 2 アンカー / 3 天蓋
+	void Cast(class UWorld* W, const FVector& Pos, int32 Team, int32 LocalTeam);
 	void StageTick(class UWorld* W, float Dt);   // 見本の台（xgear.CCVfxStage）
 	void LogStat(const class UWorld* W, float EveryS);   // [CC-VFX] 出した数・出せなかった数・生きている部品の数
 }

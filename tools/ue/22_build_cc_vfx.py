@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v4"
+VER = "v5"
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -96,9 +96,14 @@ def make_mat(shape, team, mpc):
     mk_a.set_editor_property("r", False); mk_a.set_editor_property("g", True); mk_a.set_editor_property("b", False); mk_a.set_editor_property("a", False)
     link(cu, "", mk_a, "", name)
     pc = ex(m, unreal.MaterialExpressionParticleColor, -1050, 260)
-    tcol = ex(m, unreal.MaterialExpressionCollectionParameter, -1050, 460)
-    tcol.set_editor_property("collection", mpc)
-    tcol.set_editor_property("parameter_name", "TeamAlly" if team == "A" else "TeamFoe")
+    if team == "N":
+        # 中立の色 = チームの色を掛けない（粒の色がそのまま出る = 状態の色・回復の緑・アンカーの琥珀）
+        tcol = ex(m, unreal.MaterialExpressionConstant4Vector, -1050, 460)
+        tcol.set_editor_property("constant", unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
+    else:
+        tcol = ex(m, unreal.MaterialExpressionCollectionParameter, -1050, 460)
+        tcol.set_editor_property("collection", mpc)
+        tcol.set_editor_property("parameter_name", "TeamAlly" if team == "A" else "TeamFoe")
     tmask = ex(m, unreal.MaterialExpressionComponentMask, -850, 460)
     tmask.set_editor_property("r", True); tmask.set_editor_property("g", True); tmask.set_editor_property("b", True); tmask.set_editor_property("a", False)
     link(tcol, "", tmask, "", name)
@@ -174,7 +179,7 @@ def main():
             eal.delete_asset(p.split(".")[0])
             n_del += 1
     mpc = ensure_mpc()
-    mats = [make_mat(shape, team, mpc) for shape in ("Streak", "Flare", "Shard", "Line") for team in ("A", "F")]
+    mats = [make_mat(shape, team, mpc) for shape in ("Streak", "Flare", "Shard", "Line") for team in ("A", "F", "N")]
     unreal.log_warning(f"[CC-VFXB] 材 {len(mats)} 個・消した古い効果 {n_del}")
     rep = unreal.XGearCCVfxBuild.build_all()
     head = rep.split("\n")[0]
