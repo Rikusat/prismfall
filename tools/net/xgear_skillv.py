@@ -14,6 +14,8 @@ for _s in (sys.stdout, sys.stderr):
     except Exception:  # noqa: BLE001
         pass
 
+UP_LINE_BPS = 6000   # 🔴 上りの線（docs/78 §5i-2 = Ric 2026-11-20・docs/86 §9）
+
 PAT = re.compile(r"\[CC-SKILLV\] t=([-0-9.]+) 速さ ([-0-9.]+) ヨー ([-0-9.]+) ｜ 状態 (\d+)・倍率 ([0-9.]+)・麻痺 (\d) ｜ EN (\d+)・奥の手 (\d+)・区画 (\d+) ｜ "
                  r"戻し (\d+)（切り替え (\d+)・最大 ([0-9.]+) cm ｜ ほか 最大 ([0-9.]+) cm）・跳んだ (\d+) ｜ 押し Q(\d) E(\d) F(\d) ｜ 上り (-?\d+) B/s・下り (-?\d+) B/s")
 
@@ -68,6 +70,8 @@ def main():
     dns = [r["dn"] for r in play if r["dn"] >= 0]
     if ups:
         print("  上り B/s: 中央値 %d・最大 %d ｜ 下り B/s: 中央値 %d・最大 %d" % (statistics.median(ups), max(ups), statistics.median(dns), max(dns)))
+        # 🔴 上りの線 = 6 KB/s（Ric 2026-11-20・docs/78 §5i-2。元は 4 KB/s）。1 KB = 1000 B（docs/86 §9.1 の表と同じ数え方）
+        print("  上りの線 %.1f KB/s（docs/78 §5i-2）: 最大 %d B/s = %s" % (UP_LINE_BPS / 1000.0, max(ups), "✅ 線の内" if max(ups) <= UP_LINE_BPS else "❌ 線の外"))
     print("  EN 最小 %d・最大 %d ｜ 奥の手 最小 %d・最大 %d ｜ 区画が見えた行 %d ｜ 押した行 Q %d・E %d・F %d" % (
         min(r["en"] for r in rows), max(r["en"] for r in rows), min(r["ult"] for r in rows), max(r["ult"] for r in rows),
         sum(1 for r in rows if r["fld"] > 0), sum(r["q"] for r in rows), sum(r["e"] for r in rows), sum(r["f"] for r in rows)))
