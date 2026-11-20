@@ -237,7 +237,7 @@ private:
 	int32 Seed = 0;
 	bool bBegun = false, bResultLogged = false, bOffLogged = false;
 	float DigestT = 0.f, AttachT = 0.f;
-	int32 DigestN = 0, StuckLogged = 0;
+	int32 DigestN = 0, StuckLogged = 0, ObjLogged = 0;
 	// 計器（公平の証人）: 分身が見えていた機会・分身を狙って撃ったフレーム・分身と本物が同時に見えていた回・写しの欄の違い
 	int64 EyeDecoySeen = 0, EyeDecoyShot = 0, EyeBoth = 0, EyeDiff = 0;
 	FString EyeDiffWhat;

@@ -2246,7 +2246,11 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 	}
 	else if (!bRigDriven)
 	{
-		if (bMe)
+		if (bMe && Move && Move->bBotIn)
+		{
+			// xgear.CCBotPlayer: bot が操縦している = 入力の欄は回す役が置く
+		}
+		else if (bMe)
 		{
 			if (XGearCCSimStat::NetAutoLoop() > 0 && Move && Move->NetMode == UXGearCCMovement::ECCNetMode::ClientOwn) { NetAutoFollow(); }   // 🔴 段 2・T2: 周回の道を追う自動操縦（既定 切）
 			else { PollInput(DeltaSeconds); }

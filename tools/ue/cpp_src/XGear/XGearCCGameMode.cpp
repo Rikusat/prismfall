@@ -77,6 +77,9 @@ static FAutoConsoleVariableRef CVarXGearCCHitMoveTest(TEXT("xgear.CCHitMoveTest"
 static int32 GXGearCCJoinNoFree = 0;
 static FAutoConsoleVariableRef CVarXGearCCJoinNoFree(TEXT("xgear.CCJoinNoFree"), GXGearCCJoinNoFree,
 	TEXT("CC 監査 段 6 c C-2 の陰性対照: 1 = 入ってきた人の空いているロールを探さない（前の作り = 重なる）"));
+static float GXGearCCShotEvery = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCShotEvery(TEXT("xgear.CCShotEvery"), GXGearCCShotEvery,
+	TEXT("CC の試し（批評役に渡す枚）: N > 0 = 試合の時間で N 秒ごとに HUD 込みの枚（m_<秒>.png）。既定 0"));
 static float GXGearCCHudShot = 0.f;
 static FAutoConsoleVariableRef CVarXGearCCHudShot(TEXT("xgear.CCHudShot"), GXGearCCHudShot,
 	TEXT("CC 段 6 ③ の確かめ: 試合の頭から <秒> に HUD 込みの枚を 1 枚（Saved/Screenshots/XGearAuto/hud_<秒>.png）。既定 0 = 撮らない"));
@@ -633,6 +636,15 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 				       R1, RoleSwapR0, Mr->Sk.Ult, Mr->bDead ? 1 : 0, R1 > 0.5f ? TEXT("持ち越した = 満にならない") : TEXT("満に戻った"),
 				       int32(IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCRoleCarry")) ? IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCRoleCarry"))->GetInt() : -1));
 			}
+		}
+	}
+	if (GXGearCCShotEvery > 0.f)
+	{
+		const AXGearCCGameState* Gs2 = AXGearCCGameState::Get(GetWorld());
+		if (Gs2 && Gs2->MatchStartTime >= 0.f)
+		{
+			const int32 Kk = FMath::FloorToInt(Gs2->Elapsed() / GXGearCCShotEvery);
+			if (Kk > ShotEveryN) { ShotEveryN = Kk; FlowShot(*FString::Printf(TEXT("m_%03d"), FMath::RoundToInt(float(Kk) * GXGearCCShotEvery))); }
 		}
 	}
 	if (GXGearCCHudShot > 0.f && !bHudShotDone)

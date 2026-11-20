@@ -51,6 +51,9 @@ static FAutoConsoleVariableRef CVarXGearCCBotSwap(TEXT("xgear.CCBotSwap"), GXGea
 static int32 GXGearCCBotDummy = 0;
 static FAutoConsoleVariableRef CVarXGearCCBotDummy(TEXT("xgear.CCBotDummy"), GXGearCCBotDummy,
 	TEXT("CC bot の試し（動く的の T3）: 1 = bot は頭の無い的（コアの内部の輪を回るだけ・撃たない・スキルを使わない）・人の味方の bot は動かない。既定 0"));
+static int32 GXGearCCBotPlayer = 0;
+static FAutoConsoleVariableRef CVarXGearCCBotPlayer(TEXT("xgear.CCBotPlayer"), GXGearCCBotPlayer,
+	TEXT("CC bot の試し（枚を撮る・無人の導線）: 1 = 手元の自機も bot が操縦する（カメラは bot の狙いへ向く）。既定 0 = 人の機体には頭を付けない"));
 static int32 GXGearCCBotFreeze = -1;
 static FAutoConsoleVariableRef CVarXGearCCBotFreeze(TEXT("xgear.CCBotFreeze"), GXGearCCBotFreeze,
 	TEXT("CC bot の陰性対照: 0 / 1 = そのチーム（A / B）の bot は何も押さない（K2 = 片方を動かさない試合）。既定 -1"));
@@ -111,7 +114,7 @@ void UXGearCCBots::Attach()
 	for (int32 i = 0; i < Rules->NumHomes(); ++i)
 	{
 		AXGearCCPawn* P = Rules->HomePawn(i);
-		if (!P || P->IsPlayerControlled() || !P->Move) { continue; }
+		if (!P || !P->Move || (P->IsPlayerControlled() && !(GXGearCCBotPlayer != 0 && P->IsLocallyControlled()))) { continue; }
 		if (P->bIsDecoy) { continue; }   // [BOT-EYE-OWN] 分身に頭は付けない（分身は規則が動かす）
 		if (Bots.ContainsByPredicate([P](const FBot& B) { return B.P.Get() == P; })) { continue; }
 		FBot& B = Bots.AddDefaulted_GetRef();
@@ -198,12 +201,20 @@ void UXGearCCBots::Tick(float Dt)
 	{
 		AXGearCCPawn* P = B.P.Get();
 		if (!P || !P->Move) { continue; }
-		if (P->IsPlayerControlled()) { P->Move->bBotIn = false; continue; }   // 人が乗った = 頭を外す
+		const bool bDrivePlayer = GXGearCCBotPlayer != 0 && P->IsPlayerControlled() && P->IsLocallyControlled();
+		if (P->IsPlayerControlled() && !bDrivePlayer) { P->Move->bBotIn = false; continue; }   // 人が乗った = 頭を外す
 		const int32 Stuck0 = B.Mem.StuckN;
+		const int32 Obj0 = B.Mem.Objective;
 		B.Mem.bDummy = GXGearCCBotDummy != 0;
 		if (GXGearCCBotFreeze == P->Team || (GXGearCCBotDummy != 0 && P->Team == HumanTeam)) { B.Cmd = FCmd(); B.Cmd.bBrake = true; }
 		else { Think(B.View, Nav.Get(), B.Par, B.Mem, Dt, B.Cmd); }
 		if (GXGearCCBotDummy != 0) { B.Cmd.bFire = false; B.Cmd.bQ = false; B.Cmd.bE = false; B.Cmd.bF = false; B.Cmd.bAlt = false; B.Cmd.WantRole = -1; }
+		if (B.Mem.Objective != Obj0 && (B.Mem.Objective == OBridge || Obj0 == OBridge) && ObjLogged < 120)
+		{
+			++ObjLogged;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] t=%.2f OBJ %s team %d role %d: %d -> %d | pos (%.1f, %.1f) z %.1f | score %.0f:%.0f core %d cont %d bridgeIn %.1f | path %d hasGoal %d noPath %d"), GS->Elapsed(), *P->NameTag, P->Team, P->RoleIdx, Obj0, B.Mem.Objective,
+			       B.View.Me.Pos.X, B.View.Me.Pos.Y, B.View.Me.Z, B.View.W.ScoreMine, B.View.W.ScoreFoe, B.View.W.CoreOwn, B.View.W.bContested ? 1 : 0, B.View.W.BridgeDownIn, B.Mem.Path.Num(), B.Mem.bHasGoal ? 1 : 0, B.Mem.NoPathN);
+		}
 		if (B.Cmd.WantRole >= 0)
 		{
 			// 🔴 口へ渡す前に: いま味方（分身でない）がそのロールを使っていない事・チームの前の乗り換えから 45 秒 空いている事（同じフレームの 2 機が押し出し合わない）
@@ -271,6 +282,12 @@ void UXGearCCBots::Tick(float Dt)
 		In.bSkillQ = B.Cmd.bQ; In.bSkillE = B.Cmd.bE; In.bSkillF = B.Cmd.bF; In.bSkillAlt = B.Cmd.bAlt;
 		P->Move->BotIn = In;
 		P->Move->bBotIn = true;
+		if (bDrivePlayer)
+		{
+			// 枚を撮る用: カメラ（照準）を bot の狙いへ向ける
+			P->AimYawOffDeg = FRotator::NormalizeAxis(In.FireYawDeg - float(P->GetActorRotation().Yaw));
+			P->AimPitchDeg = FMath::Clamp(In.FirePitchDeg - P->BasePitch(), -20.f, 20.f);
+		}
 		// 計器: 走った道のり（置き直しの跳びは数えない）
 		const FVector2D XY = P->MapXY();
 		if (B.bPrevXY && !P->bDead) { const float D = float(FVector2D::Distance(XY, B.PrevXY)); if (D < 3.f) { B.Mem.DistM += D; } }
