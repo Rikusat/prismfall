@@ -497,6 +497,46 @@ void UXGearCCRules::AdoptLateJoiners()
 
 void UXGearCCRules::TickTest()
 {
+	if (GXGearCCRuleTest == 21 && InPlay())
+	{
+		// 台本 21（docs/78 §5k-3 の陰性対照の場面）: 本物のジャマーだけがコアの内部・名札の同じ分身はコアの外
+		AXGearCCPawn* J = nullptr;
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (!P->IsPlayerControlled() && P->Team == 1 && P->RoleIdx == 4 && !J) { J = P; } } }
+		if (!J || !J->Move) { return; }
+		const float T = GS->Elapsed();
+		for (const FHome& H : Homes) { if (AXGearCCPawn* P = H.P.Get()) { if (P != J && !P->IsPlayerControlled()) { P->SetDrive(0.f, 0.f, true); if (P->Move) { P->Move->bFire = false; } } } }   // ほかの bot は止める（分身を撃ち割らない）
+		J->SetDrive(0.f, 0.f, true);
+		J->Move->bSkillQ = (T >= 4.f && T < 4.1f);
+		if (TestStep == 0 && T >= 3.f)
+		{
+			float ZF = 0.f;
+			if (J->InteriorFloorZM(ZF)) { J->PlaceAtLevel(FVector2D(4.f, 0.f), 180.f, ZF); } else { J->PlaceAt(FVector2D(4.f, 0.f), 180.f); }
+			++TestStep;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 21: J（%s）をコアの内部の床に置いた（内部 %d）"), MatchT(), *J->NameTag, InCore(J) ? 1 : 0);
+		}
+		else if (TestStep == 1 && T >= 4.3f)
+		{
+			int32 K = 0;
+			for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList)
+			{
+				AXGearCCPawn* D = Dw.Get();
+				if (!D || D->DecoyOf.Get() != J) { continue; }
+				D->PlaceAt(FVector2D(30.f + 4.f * float(K), 20.f), 0.f);
+				D->SetDrive(0.f, 0.f, true);
+				++K;
+			}
+			++TestStep;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 21: 分身 %d 体をコアの外へ置いた（本物だけが内部 = 内部 %d）"), MatchT(), K, InCore(J) ? 1 : 0);
+		}
+		else if (TestStep == 2 && T >= 10.5f)
+		{
+			++TestStep;
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 台本 21: 台本の終わり（分身は 6 秒で消える）"), MatchT());
+			LogDecoyTab(TEXT("台本 21 の終わり"));
+		}
+		for (const TWeakObjectPtr<AXGearCCPawn>& Dw : DecoyList) { if (AXGearCCPawn* D = Dw.Get()) { if (TestStep >= 2) { D->SetDrive(0.f, 0.f, true); } } }
+		return;
+	}
 	if (GXGearCCRuleTest == 14 && InPlay())
 	{
 		// 台本 14（スキル 波 4 = ジャマー）: B のジャマー（J）・B のアサルト（Ba）・A の人でない 3 機（E0 = 撃つ役・E1 = サポート・Eo = オペレーター）。コアの内部
