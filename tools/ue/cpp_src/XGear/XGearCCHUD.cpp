@@ -445,9 +445,20 @@ void AXGearCCHUD::DrawHUD()
 							const AXGearCCPawn* Vk = *Ik;
 							if (!Vk || Vk == Me || !Vk->bDead || Vk->NameTag != Vn) { continue; }   // 倒れている機体だけ（全員に見える欄）= 分身の真偽の欄は読まない
 							// 🔴 Ric の判定 docs/78 §5m-4: 見通しのある時だけ（状態の効果・撃破の効果と同じ物差し）。見通しが無ければ前どおり中央下の板
-							if (Vk->Team != Me->Team && GXGearCCHudKillMarkLos != 0 && !XGearCCVfx::FoeSeen(GetWorld(), Vk, Me->Team)) { if (Kt < LookKillMarkLastKt) { ++LookKillMarkHiddenN; } LookKillMarkLastKt = Kt; break; }
 							const FVector Sk = Project(Vk->GetActorLocation() + FVector(0.f, 0.f, 60.f));
-							if (Sk.Z <= 0.f || Sk.X < W * 0.04f || Sk.X > W * 0.96f || Sk.Y < H * 0.08f || Sk.Y > H * 0.92f) { break; }
+							const bool bKmOff = (Sk.Z <= 0.f || Sk.X < W * 0.04f || Sk.X > W * 0.96f || Sk.Y < H * 0.08f || Sk.Y > H * 0.92f);
+							const bool bKmHid = !bKmOff && Vk->Team != Me->Team && !XGearCCVfx::FoeSeen(GetWorld(), Vk, Me->Team);
+							if (Kt < LookKillMarkLastKt)
+							{
+								// 計器: 撃破 1 回につき 1 行（決めと累計）。陰性対照 = xgear.CCHudKillMarkLos 0 →「見通しが無いのに出した」が 1 以上
+								if (bKmOff) { ++LookKillMarkOffN; }
+								else if (bKmHid) { ++LookKillMarkHiddenN; if (GXGearCCHudKillMarkLos == 0) { ++LookKillMarkHiddenShownN; } }
+								else { ++LookKillMarkSeenN; }
+								UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 撃破の印の決め（xgear.CCHudKillMarkLos %d）: %s = %s ｜ 累計: 見通しが在って相手の位置に出した %d・画面の外 = 板 %d・見通しが無い %d（そのうち相手の位置に出した %d = 0 であるべき）"),
+								       GXGearCCHudKillMarkLos, *Vn, bKmOff ? TEXT("画面の外 → 中央下の板") : (bKmHid ? (GXGearCCHudKillMarkLos != 0 ? TEXT("見通しが無い → 中央下の板") : TEXT("🔴 見通しが無いのに相手の位置に出した（陰性対照）")) : TEXT("相手の位置に出した")),
+								       LookKillMarkSeenN, LookKillMarkOffN, LookKillMarkHiddenN, LookKillMarkHiddenShownN);
+							}
+							if (bKmOff || (bKmHid && GXGearCCHudKillMarkLos != 0)) { LookKillMarkLastKt = Kt; break; }
 							const float Life = FMath::Clamp(Kt / 1.8f, 0.f, 1.f);
 							const float Ak = 1.f - Life * Life;
 							const float Pop = FMath::Min(1.f, Kt / 0.25f);
