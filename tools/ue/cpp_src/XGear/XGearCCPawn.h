@@ -138,6 +138,7 @@ public:
 	UFUNCTION(NetMulticast, Unreliable) void MultiFire(FVector_NetQuantize Origin, FVector_NetQuantizeNormal Dir, uint8 Weapon);   // 見せ弾（全員）
 	UFUNCTION(Client, Unreliable) void ClientHit(AXGearCCPawn* Target, float Damage, bool bKill);                                  // 当たった知らせ（撃った持ち主だけ）
 	UFUNCTION(Client, Unreliable) void ClientFoeHP(AXGearCCPawn* Target, int32 HPq);   // 🔴 当てた敵の HP（当てた本人だけ・docs/78 §5i-3）= 棒の 2 秒の値
+	bool bVfxPrevDead = false;        // 段 6 c: 撃破の効果を出したか（手元・変わり目を拾う）
 	float HitFlashT = 0.f, HitNumT = 0.f, HitNum = 0.f, KillFlashT = 0.f;   // HUD の当たりの印・数・撃破
 	int64 SrvHits = 0;                // サーバーから届いた当たりの数（T3）
 	bool bWallVertLocal = false, bPrevQKey = false, bPrevAltKey = false;   // 壁の下見の向き（手元）
