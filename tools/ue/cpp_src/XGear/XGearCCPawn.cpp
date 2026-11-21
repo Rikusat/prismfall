@@ -36,6 +36,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Materials/MaterialInstanceDynamic.h"   // 段 7: チームの縁の光
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
 #include "HAL/IConsoleManager.h"
@@ -65,6 +66,28 @@ static FAutoConsoleVariableRef CVarXGearCCFallCamLag(TEXT("xgear.CCFallCamLag"),
 static float GXGearCCLandSink = 1.f;
 static FAutoConsoleVariableRef CVarXGearCCLandSink(TEXT("xgear.CCLandSink"), GXGearCCLandSink,
 	TEXT("CC 着地の沈み（見た目だけ・C-4H 段 3）: 倍率（既定 1 = 25m の降下で ≈ 23cm・0 = 沈まない）"));
+// 🔴 段 7（K10 の F 軸・G 軸）: 見えだけの 2 つの口（試合の数・判定・複製は変えない）
+static int32 GXGearCCTeamRim = 1;
+static FAutoConsoleVariableRef CVarXGearCCTeamRim(TEXT("xgear.CCTeamRim"), GXGearCCTeamRim,
+	TEXT("CC 段 7: 機体の輪郭をチームの色で光らせる（重ね描きの材 M_CC_TeamRim・自機には付けない・xgear.CCFxLook 2 のときだけ）。1 = 既定 / 0 = 前の形"));
+static float GXGearCCTeamRimK = 1.2f;
+static FAutoConsoleVariableRef CVarXGearCCTeamRimK(TEXT("xgear.CCTeamRimK"), GXGearCCTeamRimK, TEXT("CC 段 7: チームの縁の光の強さ（既定 1.2）"));
+static int32 GXGearCCPhaseGrade = 1;
+static FAutoConsoleVariableRef CVarXGearCCPhaseGrade(TEXT("xgear.CCPhaseGrade"), GXGearCCPhaseGrade,
+	TEXT("CC 段 7: 終盤・延長・決着で画の色を区切る（カメラの後処理・1.5 秒で移る・xgear.CCFxLook 2 のときだけ）。1 = 既定 / 0 = 前の形"));
+static UMaterialInterface* XGearCCTeamRimMat()
+{
+	static TWeakObjectPtr<UMaterialInterface> Cache;
+	static bool bTried = false;
+	if (!Cache.IsValid() && !bTried)
+	{
+		bTried = true;
+		Cache = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/Materials/M_CC_TeamRim.M_CC_TeamRim"));
+		UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] チームの縁の光の材: %s"), Cache.IsValid() ? TEXT("読めた（/Game/XGear/Materials/M_CC_TeamRim）") : TEXT("🔴 無い = 縁の光は出ない（content の工程 24_build_cc_team_rim.py）"));
+	}
+	return Cache.Get();
+}
+
 static int32 GXGearCCCamCollide = 1;
 static FAutoConsoleVariableRef CVarXGearCCCamCollide(TEXT("xgear.CCCamCollide"), GXGearCCCamCollide,
 	TEXT("CC: カメラが壁の手前で止まる（1 = 既定 / 0 = 壁を抜ける）"));
@@ -416,6 +439,30 @@ void AXGearCCPawn::ApplyTeamLook()
 		Headlight->SetMaxDrawDistance(0.f);
 	}
 	bLookApplied = true;   // 🔴 完成フェーズ 段 1 ④-1: 前は GameMode が居るときだけ真（居ない = 次の Tick で塗り直す）。設定は Cfg = 必ず在る
+	// 🔴 段 7（K10 の F 軸）: 輪郭をチームの色で（重ね描き = 体の材は触らない）。自機には付けない・描かないサーバーでは作らない・影分身も同じ
+	bTeamRimOn = WantTeamRim();
+	if (Body && GetNetMode() != NM_DedicatedServer)
+	{
+		UMaterialInterface* Rim = bTeamRimOn ? XGearCCTeamRimMat() : nullptr;
+		if (Rim)
+		{
+			if (!TeamRimMID || TeamRimMID->Parent != Rim) { TeamRimMID = UMaterialInstanceDynamic::Create(Rim, this); }
+			TeamRimMID->SetVectorParameterValue(TEXT("TeamColor"), Col);
+			TeamRimMID->SetScalarParameterValue(TEXT("Intensity"), GXGearCCTeamRimK);
+			Body->SetOverlayMaterial(TeamRimMID);
+		}
+		else
+		{
+			Body->SetOverlayMaterial(nullptr);
+		}
+		static int32 RimLogN = 0;
+		if (RimLogN < 40) { ++RimLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] チームの縁の光 %s: %s（色 %.2f %.2f %.2f）"), *GetName(), (Rim && bTeamRimOn) ? TEXT("付けた") : TEXT("付けない"), Col.R, Col.G, Col.B); }
+	}
+}
+
+bool AXGearCCPawn::WantTeamRim() const
+{
+	return GXGearCCTeamRim != 0 && XGearCCCfg::FxLook() >= 2 && !IsLocallyControlled() && GetNetMode() != NM_DedicatedServer;
 }
 
 void AXGearCCPawn::SetHeadlightOn(bool bOn)
@@ -2379,6 +2426,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		TiltRoot->SetRelativeLocation(FVector(0.f, 0.f, LAZ + LandSinkZ));
 		TiltRoot->SetRelativeRotation(FQuat::Slerp(CurQ, Want, FMath::Clamp(DeltaSeconds * 8.f, 0.f, 1.f)));
 	}
+	if (bLookApplied && WantTeamRim() != bTeamRimOn) { ApplyTeamLook(); }   // 🔴 段 7: 縁の光の切り替え（xgear.CCTeamRim・CCFxLook）を試合の途中でも効かせる
 	TickSlopeStats(DeltaSeconds);
 	TickFallLog(DeltaSeconds);
 	if (bMe && Cam)
@@ -2390,6 +2438,41 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		if (bLook)
 		{
 			XGearLook::ApplyCameraPP(Cam->PostProcessSettings, GetWorld());
+			// 🔴 段 7（K10 の G 軸）: 終盤・延長・決着で画の色を区切る（見えだけ・盤面は読める範囲）。上の層が毎回書く値に掛ける = 積み上がらない
+			float WantG = 0.f, WantE = 0.f;
+			if (GXGearCCPhaseGrade != 0 && XGearCCCfg::FxLook() >= 2)
+			{
+				if (const AXGearCCGameState* Gp = AXGearCCGameState::Get(GetWorld()))
+				{
+					if (Gp->Phase == EXGearCCPhase::Endgame || Gp->Phase == EXGearCCPhase::Overtime) { WantG = 1.f; }
+					else if (Gp->Phase == EXGearCCPhase::Ended) { WantE = 1.f; }
+				}
+			}
+			PhaseGradeG = FMath::FInterpConstantTo(PhaseGradeG, WantG, DeltaSeconds, 1.f / 1.5f);
+			PhaseGradeE = FMath::FInterpConstantTo(PhaseGradeE, WantE, DeltaSeconds, 1.f / 1.5f);
+			FPostProcessSettings& Ps = Cam->PostProcessSettings;
+			if (PhaseGradeG > 0.001f || PhaseGradeE > 0.001f)
+			{
+				const float Sat = FMath::Lerp(1.f, 1.08f, PhaseGradeG) * FMath::Lerp(1.f, 0.45f, PhaseGradeE);
+				const FVector4 S0 = Ps.bOverride_ColorSaturation ? Ps.ColorSaturation : FVector4(1.f, 1.f, 1.f, 1.f);
+				Ps.bOverride_ColorSaturation = true;
+				Ps.ColorSaturation = FVector4(S0.X * Sat, S0.Y * Sat, S0.Z * Sat, S0.W);
+				const float V0 = Ps.bOverride_VignetteIntensity ? Ps.VignetteIntensity : 0.4f;
+				Ps.bOverride_VignetteIntensity = true;
+				Ps.VignetteIntensity = V0 + 0.15f * PhaseGradeG + 0.25f * PhaseGradeE;
+				Ps.bOverride_WhiteTemp = true;
+				Ps.WhiteTemp = 6500.f + 600.f * PhaseGradeG;
+			}
+			else
+			{
+				Ps.bOverride_WhiteTemp = false;
+			}
+			const int32 PhaseNow = WantE > 0.5f ? 2 : (WantG > 0.5f ? 1 : 0);
+			if (PhaseNow != PhaseGradeLogged)
+			{
+				PhaseGradeLogged = PhaseNow;
+				UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 相の色: %s（xgear.CCPhaseGrade %d・1.5 秒で移る）"), PhaseNow == 2 ? TEXT("決着 = 彩度 ×0.45・周辺減光 +0.25") : (PhaseNow == 1 ? TEXT("終盤 = 少し暖かく・彩度 ×1.08・周辺減光 +0.15") : TEXT("通常")), GXGearCCPhaseGrade);
+			}
 		}
 		LogT -= DeltaSeconds;
 		if (LogT <= 0.f)

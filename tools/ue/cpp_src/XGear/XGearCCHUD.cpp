@@ -1,4 +1,5 @@
 #include "XGearCCHUD.h"
+#include "XGearCCVfx.h"   // 段 7: 見通しの物差し（FoeSeen）
 #include "XGearCCGameState.h"   // 🔴 段 3: 試合の状態（配られた物）
 #include "XGearGTProbe.h"
 #include "XGearCCBoard.h"          // 🔴 完成フェーズ 段 1 ④-1: 盤面の表（param board_label）
@@ -24,6 +25,12 @@
 
 using namespace XGearCC;
 
+static int32 GXGearCCHudKillMark = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudKillMark(TEXT("xgear.CCHudKillMark"), GXGearCCHudKillMark,
+	TEXT("CC 段 7（K10 の B 軸）: 倒した相手の位置に「撃破」の印（UMG の版だけ）。出せたフレームは中央下の板を出さない。1 = 既定 / 0 = 前の板だけ"));
+static int32 GXGearCCHudKillMarkLos = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudKillMarkLos(TEXT("xgear.CCHudKillMarkLos"), GXGearCCHudKillMarkLos,
+	TEXT("CC 段 7（Ric の判定 §5m-4）: 撃破の印を相手の位置に出すのは見通しのある時だけ。1 = 既定 / 0 = 見通しを見ない（陰性対照）"));
 static int32 GXGearCCHudLosHi = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudLosHi(TEXT("xgear.CCHudLosHi"), GXGearCCHudLosHi,
 	TEXT("CC: 敵の印の見通しの 2 本目（新しい見えだけ）: 1 = 既定 = 船体の箱の中の点（中心・上端の少し下）/ 2 = 前の作り = 機体の +2.0 m の空中（監査 段 6 b A-1 の陰性対照）/ 0 = 低い点だけ"));
@@ -422,6 +429,53 @@ void AXGearCCHUD::DrawHUD()
 					DrawRect(Tc, Bx, By, Bw * FMath::Clamp(BarHP / Ot->MaxHP, 0.f, 1.f), Bh);
 				}
 			}
+			// 🔴 段 7（K10 の B 軸）: 倒した相手の位置に「撃破」の印（割れて離れる菱形 + 名前）。出せたフレームは中央下の板を出さない（2 度言わない）
+			bLookKillAnchored = false;
+			if (LookIsList() && GXGearCCHudKillMark != 0 && Me->KillFlashT > 0.f)
+			{
+				if (const AXGearCCGameState* GSk = AXGearCCGameState::Get(GetWorld()))
+				{
+					FString Vn;
+					float Kt = -1.f;
+					for (int32 i = GSk->KillFeed.Num() - 1; i >= 0; --i) { if (GSk->KillFeed[i].Killer == Me->NameTag && GSk->Now() - GSk->KillFeed[i].Time < 3.f) { Vn = GSk->KillFeed[i].Victim; Kt = GSk->Now() - GSk->KillFeed[i].Time; break; } }
+					if (!Vn.IsEmpty() && Kt >= 0.f && Kt < 1.8f)
+					{
+						for (TActorIterator<AXGearCCPawn> Ik(GetWorld()); Ik; ++Ik)
+						{
+							const AXGearCCPawn* Vk = *Ik;
+							if (!Vk || Vk == Me || !Vk->bDead || Vk->NameTag != Vn) { continue; }   // 倒れている機体だけ（全員に見える欄）= 分身の真偽の欄は読まない
+							// 🔴 Ric の判定 docs/78 §5m-4: 見通しのある時だけ（状態の効果・撃破の効果と同じ物差し）。見通しが無ければ前どおり中央下の板
+							if (Vk->Team != Me->Team && GXGearCCHudKillMarkLos != 0 && !XGearCCVfx::FoeSeen(GetWorld(), Vk, Me->Team)) { if (Kt < LookKillMarkLastKt) { ++LookKillMarkHiddenN; } LookKillMarkLastKt = Kt; break; }
+							const FVector Sk = Project(Vk->GetActorLocation() + FVector(0.f, 0.f, 60.f));
+							if (Sk.Z <= 0.f || Sk.X < W * 0.04f || Sk.X > W * 0.96f || Sk.Y < H * 0.08f || Sk.Y > H * 0.92f) { break; }
+							const float Life = FMath::Clamp(Kt / 1.8f, 0.f, 1.f);
+							const float Ak = 1.f - Life * Life;
+							const float Pop = FMath::Min(1.f, Kt / 0.25f);
+							const float Rk = H * (0.020f + 0.012f * Pop);
+							const float Gk = Rk * 0.45f * Pop;   // 4 つの辺が外へ離れる（切り子が砕ける形 = docs/92 §6.3）
+							const FLinearColor Kc(1.f, 0.72f, 0.45f, Ak), Kd(0.f, 0.f, 0.02f, 0.75f * Ak);
+							for (int32 Pass = 0; Pass < 2; ++Pass)
+							{
+								const FLinearColor Cc = Pass == 0 ? Kd : Kc;
+								const float Th = Pass == 0 ? 6.f : 3.f;
+								DrawLine(Sk.X + Gk, Sk.Y - Rk - Gk, Sk.X + Rk + Gk, Sk.Y - Gk, Cc, Th);
+								DrawLine(Sk.X + Rk + Gk, Sk.Y + Gk, Sk.X + Gk, Sk.Y + Rk + Gk, Cc, Th);
+								DrawLine(Sk.X - Gk, Sk.Y + Rk + Gk, Sk.X - Rk - Gk, Sk.Y + Gk, Cc, Th);
+								DrawLine(Sk.X - Rk - Gk, Sk.Y - Gk, Sk.X - Gk, Sk.Y - Rk - Gk, Cc, Th);
+							}
+							LookTextAt(Sk.X, Sk.Y - Rk - Gk - H * 0.045f, FString::Printf(TEXT("撃破  %s"), *Vn), Kc, 1.5f * H / 900.f, 1);
+							bLookKillAnchored = true;
+							if (Kt < LookKillMarkLastKt) { ++LookKillAnchoredN; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 撃破の印を相手の位置に出した（%s・画面 %.0f, %.0f・累計 %d・見通しが無くて板にした %d）"), *Vn, Sk.X, Sk.Y, LookKillAnchoredN, LookKillMarkHiddenN); }
+							LookKillMarkLastKt = Kt;
+							break;
+						}
+					}
+					else
+					{
+						LookKillMarkLastKt = 99.f;
+					}
+				}
+			}
 			// 照準（画面の中央）と当たりの印（サーバーから届いた当たり = ClientHit）
 			if (!Me->bDead)
 			{
@@ -464,7 +518,8 @@ void AXGearCCHUD::DrawHUD()
 						const float Sk = ScM * 1.6f;
 						double TWk = 0.0, THk = 0.0;
 						Canvas->StrLen(F, Kn, TWk, THk);
-						if (LookIsList())
+						if (LookIsList() && bLookKillAnchored) { }   // 🔴 段 7: 相手の位置に出した（2 度言わない）
+						else if (LookIsList())
 						{
 							const float Wk2 = LookTextW(Kn, Sk);
 							LookTileAt(Cx - Wk2 * 0.5f - H * 0.016f, H * 0.700f, Wk2 + H * 0.032f, LookTextH(Sk) + H * 0.012f, FLinearColor(0.015f, 0.025f, 0.055f, 0.70f), true);   // 中央下（docs/89 §7.2）・ほかの板と同じ色

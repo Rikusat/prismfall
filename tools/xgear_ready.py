@@ -80,7 +80,8 @@ CC_CONTENT = ["02_import_ai_assets.py", "17_build_cc_basin.py",
               "19_build_look_la.py",   # L-A ビット 2: LUT（PRISMFALL の列と共通）
               "21_build_cc_view_emissive.py",  # 完成フェーズ 段 4: 見えの器（見せ弾・帯・区画）の材（CC の列だけ）
               "22_build_cc_vfx.py",            # 🔴 段 6 c（docs/92 §6）: Niagara の効果の材と効果（C++ の XGearCCVfxBuild が雛形から組む = ビルドの後に走る）
-              "23_build_cc_ui.py"]             # 🔴 段 6 b（docs/92 §8）: HUD の UI 用の材（切り子の板）
+              "23_build_cc_ui.py",             # 🔴 段 6 b（docs/92 §8）: HUD の UI 用の材（切り子の板）
+              "24_build_cc_team_rim.py"]       # 🔴 段 7（docs/92 §6.5）: 機体のチームの縁の光の材（重ね描き）
 #            🔴 段 7（K10 の F 軸）: 24_build_cc_team_rim.py（機体のチームの縁の光）は p166 を当てるときに、ここへ足す（まだ一度も走らせていない = 起動を止めないように外してある）
 #            F-2（docs/25）+ v10.2 機体再取込 + v11 Guardian モーション
 UE_LOG = r"C:\UE\XGear5\Saved\Logs\XGear5.log"
