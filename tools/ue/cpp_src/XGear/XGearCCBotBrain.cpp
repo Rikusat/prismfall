@@ -510,7 +510,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 			// 区画（r 18）の中の輪を回る（台座と遮蔽の間 = 道の網の確かめた辺だけを走る）
 			if (Dist(Me.Pos, Sx) > 24.f) { M.OrbitIdx = -1; }
 			bool bNew = false;
-			Goal = PatrolGoal(Nav->SubRing[Si], M.OrbitIdx, Me.Slot, Me.Pos, 0, Me.Pos, bNew);
+			Goal = PatrolGoal(Nav->SubRing[Si], M.OrbitIdx, M.PatrolSlot, Me.Pos, 0, Me.Pos, bNew);   // 🔴 段 7: 向き = チームの中の並びの偶奇（前 = 並びの番号 = チームごとに全機同じ向き）
 			if (bNew) { M.bHasGoal = false; }
 		}
 		else if (Dist(Me.Pos, Sx) <= 13.f) { bLocal = true; LocalTo = OrbitPoint(Sx, 8.f, M.OrbitIdx, Me.Slot, Me.Pos); }
@@ -542,7 +542,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 			// 内部の輪を回る（遮蔽に当たらない事を確かめた節の並び）。ディフェンダーとジャマーは内側の輪
 			const bool bIn = (Me.Role == 1 || Me.Role == 4) && Nav->CoreRingIn.Num() > 0;
 			bool bNew = false;
-			Goal = PatrolGoal(bIn ? Nav->CoreRingIn : Nav->CoreRingOut, M.OrbitIdx, Me.Slot, Me.Pos, Prefer, PrefRef, bNew);
+			Goal = PatrolGoal(bIn ? Nav->CoreRingIn : Nav->CoreRingOut, M.OrbitIdx, M.PatrolSlot, Me.Pos, Prefer, PrefRef, bNew);
 			GoalZ = W.InteriorZ + 1.f;
 			if (bNew) { M.bHasGoal = false; }
 		}

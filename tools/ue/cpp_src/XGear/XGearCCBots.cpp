@@ -27,6 +27,13 @@ static FAutoConsoleVariableRef CVarXGearCCBots(TEXT("xgear.CCBots"), GXGearCCBot
 static int32 GXGearCCBotFill = 0;
 static FAutoConsoleVariableRef CVarXGearCCBotFill(TEXT("xgear.CCBotFill"), GXGearCCBotFill,
 	TEXT("CC bot: 1 = 自機の出撃点にも bot を置く（人の居ない無人の試合 = 8 機）。既定 0"));
+// 🔴 段 7（赤の有利の名指し）: 並びの番号（出撃点の並び = A・B・A・B…）の偶奇で決めていた 2 つを、チームに依らない形へ
+static int32 GXGearCCBotPatrolDir = 1;
+static FAutoConsoleVariableRef CVarXGearCCBotPatrolDir(TEXT("xgear.CCBotPatrolDir"), GXGearCCBotPatrolDir,
+	TEXT("CC bot: 巡回の輪を回る向きの決め方。1 = 既定 = チームの中の並びの偶奇（どちらのチームも 2 機ずつ）/ 0 = 前の作り = 並びの番号の偶奇（チーム A は全機同じ向き・B は逆）/ 2 = 前の作りの逆（試し）"));
+static int32 GXGearCCBotRngMix = 1;
+static FAutoConsoleVariableRef CVarXGearCCBotRngMix(TEXT("xgear.CCBotRngMix"), GXGearCCBotRngMix,
+	TEXT("CC bot: 個性の乱数の種の作り。1 = 既定 = 種と並びの番号を混ぜてから種にする / 0 = 前の作り = 足し算のまま（番号ごとの乱数が等差で並ぶ = チームの間で個性が系統的にずれる）"));
 static int32 GXGearCCBotSlotFlip = 0;
 static FAutoConsoleVariableRef CVarXGearCCBotSlotFlip(TEXT("xgear.CCBotSlotFlip"), GXGearCCBotSlotFlip,
 	TEXT("CC の試し（無人の束）: 1 = bot の並びの番号を 2 機ずつ入れ替える（個性の乱数の流れと回す順を、チーム A と B で入れ替える）/ 0 = 既定"));
@@ -151,7 +158,26 @@ void UXGearCCBots::Attach()
 		const int32 Slot = Bots.Num() - 1;
 		const int32 Lv = (P->Team == 0) ? ((GXGearCCBotLevelA >= 0) ? GXGearCCBotLevelA : GXGearCCBotLevel) : ((GXGearCCBotLevelB >= 0) ? GXGearCCBotLevelB : GXGearCCBotLevel);
 		B.Par = MakeParams(Lv);
-		B.Mem.Rng.Initialize(int32((uint32(Seed) * 7919u + uint32(Slot) * 104729u + 17u) & 0x7FFFFFFFu));   // 符号なしで計算（大きい種で int32 を越えない）
+		if (GXGearCCBotRngMix != 0)
+		{
+			// 🔴 段 7: 種と番号を混ぜる（32 ビットの混ぜ = murmur3 の仕上げ）。前の作りは番号の倍数を足すだけ = 線形合同法の出力が番号で等差に並んだ
+			uint32 H = (uint32(Seed) * 0x9E3779B1u) ^ ((uint32(Slot) + 0x7F4A7C15u) * 0x85EBCA6Bu);
+			H ^= H >> 16; H *= 0x85EBCA6Bu; H ^= H >> 13; H *= 0xC2B2AE35u; H ^= H >> 16;
+			B.Mem.Rng.Initialize(int32(H & 0x7FFFFFFFu));
+		}
+		else
+		{
+			B.Mem.Rng.Initialize(int32((uint32(Seed) * 7919u + uint32(Slot) * 104729u + 17u) & 0x7FFFFFFFu));   // 前の作り（符号なしで計算 = 大きい種で int32 を越えない）
+		}
+		{
+			// 🔴 段 7: 巡回の向きの番号。チームの中の並び = 先に付けた同じチームの bot の数
+			int32 TeamIdx = 0;
+			for (int32 bi = 0; bi < Slot; ++bi) { const AXGearCCPawn* Bp = Bots[bi].P.Get(); if (Bp && Bp->Team == P->Team) { ++TeamIdx; } }
+			FBot& Bn = Bots[Slot];
+			Bn.Mem.PatrolSlot = (GXGearCCBotPatrolDir == 1) ? TeamIdx : ((GXGearCCBotPatrolDir == 2) ? (Slot + 1) : Slot);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] 番号 %d（チーム %s・チームの中の並び %d）: 巡回の向きの番号 %d（%s）・xgear.CCBotPatrolDir %d・xgear.CCBotRngMix %d"), Slot, P->Team == 0 ? TEXT("A") : TEXT("B"), TeamIdx,
+			       Bn.Mem.PatrolSlot, (Bn.Mem.PatrolSlot & 1) ? TEXT("輪の番号の増える向き") : TEXT("減る向き"), GXGearCCBotPatrolDir, GXGearCCBotRngMix);
+		}
 		B.EyeT = float(Slot) * 0.0125f;
 		B.SegRole = P->RoleIdx; B.SegT0 = 0.f; SegSnap(P, B.Seg0);   // 段 7: ロールごとの区間の頭
 		B.Mem.SwapDeaths = (GXGearCCBotSwap == 0) ? 0 : ((GXGearCCBotSwap == 2) ? 1 : Bot::SwapDeaths);
