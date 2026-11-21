@@ -5,10 +5,11 @@
    → 終わり → リザルト → 3（実キー）→ 正典のマップへ読み直し → タイトル。各段の行が順に出ているかを数える（台本の HUD 込みの枚 4 つも在るか）。
 
    回し方:
-     MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --skip-content --skip-build --skip-pull --lookdev --kill --shell --lookdev-sec 70 --shots 2 --force-attack 0 \
+     MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc py -3 tools/xgear_ready.py --skip-content --skip-build --skip-pull --lookdev --kill --shell --lookdev-sec 125 --shots 2 --force-attack 0 \
          --exec-extra "xgear.ShellCCTest 5, xgear.CCFlowRig 2, xgear.CCMatchSec 40, xgear.CCEndgameSec 25"
      cp /c/UE/XGear5/Saved/Logs/XGear5.log C:/xgear_tools/meas/flow.log
      py -3 -X utf8 tools/net/xgear_flow_check.py C:/xgear_tools/meas/flow.log [--shots C:/UE/XGear5/Saved/Screenshots/XGearAuto]
+   🔴 枠は 125 秒（bot が入ると試合が延長〔最長 +60 秒〕に入る事がある = 70 秒の枠では段 11〜13 が切れて ❌ になった = 2026-11-21）。
    陰性対照（道具）: --neg = 段の順を 1 つ入れ替えたログの写しで ❌ になる事を確かめる。"""
 import io
 import os
