@@ -25,7 +25,7 @@ namespace
 	int32 GMaxLive = 96;
 	FAutoConsoleVariableRef CVarMaxLive(TEXT("xgear.CCVfxMaxLive"), GMaxLive, TEXT("CC: 同時に生きている効果の部品の上限（越えたら床・壁への小さい当たりから出さない・既定 96）"));
 
-	int32 NSpawn[4] = { 0, 0, 0, 0 };      // 砲口・当たり・撃破・ほか
+	int32 NSpawn[6] = { 0, 0, 0, 0, 0, 0 };      // 砲口・当たり・撃破・状態・区画・スキルの光（監査 段 6 c C-5: 分けて数える）
 	int32 NNull = 0, NCapped = 0, NMissing = 0, NEngineFallback = 0;
 	float LastLog = -99.f, LastMpc = -99.f;
 	TMap<FString, TWeakObjectPtr<UNiagaraSystem>> Cache;
@@ -89,7 +89,7 @@ namespace
 		PushTeamColors(W);
 		UNiagaraComponent* C = UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, S, Pos, Rot, FVector(Scale), /*bAutoDestroy=*/true, /*bAutoActivate=*/true, ENCPoolMethod::AutoRelease, /*bPreCullCheck=*/true);
 		if (!C) { ++NNull; return nullptr; }   // 描かない所・間引き = null（docs/92 §10）
-		++NSpawn[FMath::Clamp(Kind, 0, 3)];
+		++NSpawn[FMath::Clamp(Kind, 0, 5)];
 		return C;
 	}
 
@@ -142,13 +142,13 @@ void Field(UWorld* W, const FVector& Pos, int32 Kind, float RadiusM, int32 Team,
 {
 	if (!On(W)) { return; }
 	const FString P = Kind == 1 ? FString(TEXT("/Game/XGear/VFX/NS_CC_Field_Heal_N.NS_CC_Field_Heal_N")) : (Kind == 2 ? FString(TEXT("/Game/XGear/VFX/NS_CC_Field_Anchor_N.NS_CC_Field_Anchor_N")) : GameP(TEXT("Field_Canopy"), Team, LocalTeam));
-	Spawn(W, Load(P, TEXT("")), Pos + FVector(0.f, 0.f, 80.f), FRotator(90.f, 0.f, 0.f), FMath::Clamp(RadiusM / 14.f, 0.4f, 1.6f), 3);
+	Spawn(W, Load(P, TEXT("")), Pos + FVector(0.f, 0.f, 80.f), FRotator(90.f, 0.f, 0.f), FMath::Clamp(RadiusM / 14.f, 0.4f, 1.6f), 4);
 }
 
 void Cast(UWorld* W, const FVector& Pos, int32 Team, int32 LocalTeam)
 {
 	if (!On(W)) { return; }
-	Spawn(W, Load(GameP(TEXT("Cast"), Team, LocalTeam), TEXT("")), Pos, FRotator(90.f, 0.f, 0.f), 1.f, 3);
+	Spawn(W, Load(GameP(TEXT("Cast"), Team, LocalTeam), TEXT("")), Pos, FRotator(90.f, 0.f, 0.f), 1.f, 5);
 }
 
 // ════ 見本の台（xgear.CCVfxStage 1）: 効果だけを決まった位置に並べて撮る = 撃ち合いの運に依らない枚 + いちばん重い場面の台本 ════
@@ -208,7 +208,7 @@ void LogStat(const UWorld* W, float EveryS)
 	const float T = W->GetTimeSeconds();
 	if (T - LastLog < EveryS) { return; }
 	LastLog = T;
-	UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] 出した: 砲口 %d・当たり %d・撃破 %d・ほか %d ｜ 出せなかった（null）%d・上限で見送った %d ｜ 資産が無い %d 種・雛形で代えた %d 種（0 であるべき）｜ いま生きている部品 %d（上限 %d）｜ 出どころ %s"),
-	       NSpawn[0], NSpawn[1], NSpawn[2], NSpawn[3], NNull, NCapped, NMissing, NEngineFallback, LiveCount(W), GMaxLive, GSrc != 0 ? TEXT("X-GEAR の物") : TEXT("エンジンの雛形"));
+	UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] 出した: 砲口 %d・当たり %d・撃破 %d・状態 %d・区画 %d・スキルの光 %d ｜ 出せなかった（null）%d・上限で見送った %d ｜ 資産が無い %d 種・雛形で代えた %d 種（0 であるべき）｜ いま生きている部品 %d（上限 %d）｜ 出どころ %s"),
+	       NSpawn[0], NSpawn[1], NSpawn[2], NSpawn[3], NSpawn[4], NSpawn[5], NNull, NCapped, NMissing, NEngineFallback, LiveCount(W), GMaxLive, GSrc != 0 ? TEXT("X-GEAR の物") : TEXT("エンジンの雛形"));
 }
 }

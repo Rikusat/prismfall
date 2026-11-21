@@ -1,5 +1,6 @@
 #include "XGearCCCombatView.h"
 #include "XGearCCVfx.h"   // 🔴 段 6 c: Niagara の効果の層
+#include "Components/BoxComponent.h"
 #include "XGearCCCfg.h"
 #include "XGearCCGameState.h"
 #include "XGearCCMovement.h"
@@ -75,6 +76,10 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 	}
 }
 
+static int32 GXGearCCVfxFoeLos = 1;
+static FAutoConsoleVariableRef CVarXGearCCVfxFoeLos(TEXT("xgear.CCVfxFoeLos"), GXGearCCVfxFoeLos,
+	TEXT("CC: 敵の機体の上の状態の効果に、頭上の印と同じ条件（印つき or 船体の点への見通し）を掛ける（1 = 既定 / 0 = 前の作り = 条件なし = 監査 段 6 c B-1 の陰性対照）"));
+
 void AXGearCCCombatView::Tick(float DeltaSeconds)
 {
 	XGearCCVfx::LogStat(GetWorld(), 10.f);   // 🔴 段 6 c: [CC-VFX]
@@ -92,13 +97,46 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			float& Nx = VfxStatusNext.FindOrAdd(Pv);
 			if (Tn < Nx) { continue; }
 			Nx = Tn + 0.4f;
+			if (Pv->Team != Ltv)
+			{
+				// 🔴 監査 段 6 c B-1: 敵 = 頭上の印と同じ条件（印つき or カメラから船体の箱の中の点が見える）。見通しの無い敵の上に効果を出すと、壁越しに位置と状態が分かる
+				bool bSeen = false;
+				const AXGearCCTeamState* Tsv = AXGearCCTeamState::Get(Wv, Ltv);
+				const AXGearCCGameState* Gsv = AXGearCCGameState::Get(Wv);
+				if (Tsv && Gsv && Tsv->IsMarked(Pv, Gsv->Now())) { bSeen = true; }
+				if (!bSeen)
+				{
+					FVector CamPv = FVector::ZeroVector; FRotator CamRv = FRotator::ZeroRotator;
+					if (APlayerController* PCv = Wv->GetFirstPlayerController()) { PCv->GetPlayerViewPoint(CamPv, CamRv); }
+					FCollisionObjectQueryParams ObjV;
+					ObjV.AddObjectTypesToQuery(ECC_WorldStatic);
+					const FCollisionQueryParams Qv(SCENE_QUERY_STAT(XGearCCVfxLos), false);
+					FHitResult Hv;
+					const float TopZ = Pv->Hull ? FMath::Max(4.f, float(Pv->Hull->GetScaledBoxExtent().Z) - 6.f) : 30.f;
+					for (const float Zo : { 60.f, 0.f, TopZ })
+					{
+						if (!Wv->LineTraceSingleByObjectType(Hv, CamPv, Pv->GetActorLocation() + FVector(0.f, 0.f, Zo), ObjV, Qv)) { bSeen = true; break; }
+					}
+				}
+				if (bSeen) { ++VfxFoeSeenN; } else { ++VfxFoeHiddenN; }
+				if (!bSeen && GXGearCCVfxFoeLos != 0) { ++VfxFoeSkippedN; continue; }
+				if (!bSeen) { ++VfxFoeHiddenShownN; }
+			}
 			for (int32 k = 0; k < 4; ++k) { if (Pv->StatusBits & (1 << k)) { XGearCCVfx::Status(Wv, Pv->GetActorLocation() + FVector(0.f, 0.f, 110.f), k); } }
+		}
+		if (Tn - VfxLosLogT >= 10.f)
+		{
+			VfxLosLogT = Tn;
+			for (auto Itk = VfxStatusNext.CreateIterator(); Itk; ++Itk) { if (!Itk.Key().IsValid()) { Itk.RemoveCurrent(); } }   // 監査 段 6 c C-8: 消えた機体の鍵を掃除
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX-LOS] 敵の状態の効果（xgear.CCVfxFoeLos %d）: 出す機会 = 見通しが在った %d・船体の点が全部塞がれていた %d ｜ 塞がれていたのに出した %d（0 であるべき）・見送った %d"),
+			       GXGearCCVfxFoeLos, VfxFoeSeenN, VfxFoeHiddenN, VfxFoeHiddenShownN, VfxFoeSkippedN);
 		}
 		if (const AXGearCCGameState* GSf = AXGearCCGameState::Get(Wv))
 		{
 			for (const FXGearCCField& Fd : GSf->Fields)
 			{
 				const uint32 Key = HashCombine(GetTypeHash(FIntVector(FMath::RoundToInt(Fd.Pos.X), FMath::RoundToInt(Fd.Pos.Y), FMath::RoundToInt(Fd.EndTime * 10.f))), uint32(Fd.Kind));
+				if (Fd.Kind < 1 || Fd.Kind > 3) { continue; }   // 監査 段 6 c C-3: 効果は 回復・アンカー・天蓋 だけ（4 = レイの前触れ・5 = 衝撃の輪には出さない）
 				if (VfxSeenFields.Contains(Key) || GSf->Now() >= Fd.EndTime) { continue; }
 				VfxSeenFields.Add(Key);
 				if (VfxSeenFields.Num() > 512) { VfxSeenFields.Reset(); VfxSeenFields.Add(Key); }

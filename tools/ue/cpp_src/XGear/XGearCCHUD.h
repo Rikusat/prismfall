@@ -51,6 +51,8 @@ private:
 	void LookTileAt(float X, float Y, float W, float H, const FLinearColor& Col, bool bPlate);
 	bool LookIsList() const;
 	FXGearCCHudList HudList;
+	int32 LookBracketN = 0;
+	bool bLookHitAtTarget = false;       // このフレーム、当たりの数を相手の横に出した
 	TArray<TArray<FVector2f>> LookRoads;                 // 地図の道（間引いた折れ線・0〜1 の地図の座標・盤面ごとに 1 回）
 	const class UXGearCCBoard* LookRoadBoard = nullptr;
 	UPROPERTY() TObjectPtr<class UXGearCCHudWidget> HudW;

@@ -242,11 +242,13 @@ void AXGearCCHUD::DrawLookTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	auto Chip = [&](float Xc, float Wc, const FString& Name, int8 Own, int8 Cap, float Pg, bool bContest)
 	{
 		const float Yc = Py + H * 0.070f, Hc = H * 0.030f, X0 = Xc - Wc * 0.5f;
-		const FLinearColor Base = Own == Mine ? FLinearColor(CM.R * 0.55f, CM.G * 0.55f, CM.B * 0.55f, 0.85f) : (Own == Theirs ? FLinearColor(CT.R * 0.55f, CT.G * 0.55f, CT.B * 0.55f, 0.85f) : FLinearColor(0.20f, 0.21f, 0.25f, 0.80f));
+		const float Kc = GL ? 0.38f : 0.55f;
+		const FLinearColor Base = Own == Mine ? FLinearColor(CM.R * Kc, CM.G * Kc, CM.B * Kc, GL ? 0.92f : 0.85f) : (Own == Theirs ? FLinearColor(CT.R * Kc, CT.G * Kc, CT.B * Kc, GL ? 0.92f : 0.85f) : (GL ? FLinearColor(0.09f, 0.10f, 0.13f, 0.90f) : FLinearColor(0.20f, 0.21f, 0.25f, 0.80f)));
+		const FLinearColor BaseC = (GL && bContest) ? FLinearColor(0.42f, 0.30f, 0.06f, 0.88f) : Base;   // 争奪 = 札の地は琥珀（持ち主の色を混ぜない = 批評役 4 ラウンド目）
 		const bool bCap = Cap >= 0 && Own != Cap && Pg > 0.f && !(GL && bContest);   // 新しい見え: 争奪の間は満ちを出さない（何の量か読めない）
 		const FLinearColor Cc = bCap ? XGearCCCfg::TeamColor(Cap, Mine) : FLinearColor(0.f, 0.f, 0.f, 0.f);
 		const FLinearColor Ec = bContest ? Amber : (Own == Mine ? Lift(CM, 0.5f) : (Own == Theirs ? Lift(CT, 0.5f) : EdgeLit));
-		LPlate(Canvas, X0, Yc, Wc, Hc, Base, FLinearColor(Ec.R, Ec.G, Ec.B, 0.9f), 0.30f, -1.f, 0.f, bCap ? Pg : 0.f, FLinearColor(Cc.R * 0.8f, Cc.G * 0.8f, Cc.B * 0.8f, 0.85f));
+		LPlate(Canvas, X0, Yc, Wc, Hc, BaseC, FLinearColor(Ec.R, Ec.G, Ec.B, 0.9f), 0.30f, -1.f, 0.f, bCap ? Pg : 0.f, FLinearColor(Cc.R * 0.8f, Cc.G * 0.8f, Cc.B * 0.8f, 0.85f));
 		if (!GL && bCap) { LTile(Canvas, X0, Yc + Hc * 0.82f, Wc * FMath::Clamp(Pg, 0.f, 1.f), Hc * 0.18f, FLinearColor(Cc.R, Cc.G, Cc.B, 0.95f)); }
 		FString St = Own == Mine ? TEXT("味方") : (Own == Theirs ? TEXT("相手") : TEXT("中立"));
 		FLinearColor Tc = FLinearColor::White;
@@ -382,6 +384,13 @@ void AXGearCCHUD::DrawLookSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			const float Wn = LText(Canvas, F, X0, Y0 + H * 0.030f, FString::Printf(TEXT("%d"), FMath::CeilToInt(Me->HP)), K > 0.25f ? FLinearColor::White : FLinearColor(1.f, 0.5f, 0.45f), Sb * 2.0f);
 			LText(Canvas, F, X0 + Wn + W * 0.005f, Y0 + H * 0.046f, FString::Printf(TEXT("/ %d  HP"), FMath::RoundToInt(Me->MaxHP)), FLinearColor(0.8f, 0.85f, 0.92f), Sb * 1.0f);
 			LGauge(Canvas, X0, Y0 + H * 0.080f, W * 0.192f, H * 0.016f, K, HpCol(K), LookHpGhost);
+			if (b2 && K < 0.25f)
+			{
+				// 危険（docs/92 §2）: 画面の下の縁に赤い帯・1 秒に 2 回の明滅
+				const float Pu = 0.35f + 0.30f * (0.5f + 0.5f * FMath::Sin(Rt * 12.57f));
+				LTile(Canvas, 0.f, H * 0.992f, W, H * 0.008f, FLinearColor(1.f, 0.30f, 0.25f, Pu));
+				LTile(Canvas, 0.f, 0.f, W, H * 0.006f, FLinearColor(1.f, 0.30f, 0.25f, Pu * 0.8f));
+			}
 			const int32 Meter = Me->RoleIdx == 1 ? int32(Me->NetSkill.Charges) : (Me->RoleIdx == 3 && Me->Move ? int32(Me->Move->FlyEN) : int32(Me->NetSkill.EN));
 			const float MeterK = Me->RoleIdx == 1 ? float(Meter) / 2.f : float(Meter) / 100.f;
 			const TCHAR* MeterName = Me->RoleIdx == 1 ? TEXT("壁") : (Me->RoleIdx == 3 ? TEXT("飛行") : TEXT("EN"));
@@ -449,7 +458,7 @@ void AXGearCCHUD::DrawLookSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 				float Sweep = -1.f, Rainbow = 0.f;
 				if (bUltReady) { Sweep = FMath::Fmod(Rt, 1.8f) / 1.8f * 1.6f - 0.3f; Rainbow = 1.f; }   // 1.8 秒ごとにゆっくり 1 本（docs/92 §2 の表は 0.9 秒 → 落ち着かないので倍へ）
 				else if (bReady && Rt - LookReadyT[k] < 0.35f) { Sweep = (Rt - LookReadyT[k]) / 0.35f * 1.4f - 0.2f; }
-				const FLinearColor Tint = bUltReady ? FLinearColor(0.30f, 0.24f, 0.06f, 0.82f) : (bReady ? FLinearColor(0.05f, 0.08f, 0.13f, 0.74f) : FLinearColor(0.02f, 0.03f, 0.05f, 0.58f));
+				const FLinearColor Tint = bUltReady ? FLinearColor(0.20f, 0.155f, 0.03f, 0.90f) : (bReady ? FLinearColor(0.025f, 0.045f, 0.085f, 0.86f) : FLinearColor(0.012f, 0.02f, 0.04f, 0.80f));
 				const FLinearColor Edge = bUltReady ? FLinearColor(1.f, 0.9f, 0.4f, 1.f) : (bReady ? FLinearColor(0.85f, 0.94f, 1.f, 0.95f) : FLinearColor(0.5f, 0.55f, 0.62f, 0.35f));
 				LPlate(Canvas, Xk, Y0, Bw, Bh, Tint, Edge, 0.20f, Sweep, Rainbow, (!bReady && CdK > 0.f) ? CdK : 0.f, k == 2 ? FLinearColor(0.55f, 0.46f, 0.14f, 0.55f) : FLinearColor(0.20f, 0.30f, 0.42f, 0.55f));
 				// スキルの印（線の幾何）
@@ -486,7 +495,7 @@ void AXGearCCHUD::DrawLookSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 		if (Me->StatusBits & 2) { Rows.Add({ FString(b2 ? TEXT("減速・ビームか区画の内に居る間") : TEXT("減速（ビームか区画の内に居る間）")), 1 }); }
 		if (Me->StatusBits & 4) { const float L = Left(Me->NetSkill.SealUntil); Rows.Add({ L > 0.05f ? (b2 ? FString::Printf(TEXT("封印 %.1f 秒・スキル不可"), L) : FString::Printf(TEXT("封印  %.1f 秒（スキルが使えない）"), L)) : FString(TEXT("封印・スキル不可")), 2 }); }
 		if (Me->StatusBits & 8) { const float L = Left(Me->NetSkill.BreakUntil); Rows.Add({ L > 0.05f ? (b2 ? FString::Printf(TEXT("破甲 %.1f 秒・被ダメージ +25%%"), L) : FString::Printf(TEXT("破甲  %.1f 秒（受けるダメージ +25%%）"), L)) : FString(TEXT("破甲・被ダメージ +25%")), 3 }); }
-		const float Sc = Sb * (b2 ? 1.1f : 1.25f), Th = LTextH(Canvas, F, Sc);
+		const float Sc = Sb * (b2 ? 1.45f : 1.25f), Th = LTextH(Canvas, F, Sc);
 		if (b2)
 		{
 			// 横に並べる（中央寄せ）・色は状態ごと（docs/92 §2）
@@ -494,7 +503,15 @@ void AXGearCCHUD::DrawLookSelf(AXGearCCPawn* Me, const AXGearCCGameState* G)
 			TArray<float> Ws;
 			for (const FRow& R : Rows) { const float Wd = LTextW(Canvas, F, R.S, Sc) + W * 0.020f; Ws.Add(Wd); Tot += Wd + W * 0.006f; }
 			float X = W * 0.5f - Tot * 0.5f;
-			const float Yr = H * 0.862f;
+			const float Yr = H * 0.842f;
+			// 画面の左右の縁に、いちばん重い状態の色の細い帯（撃たれている最中でも目の端に入る・中央は覆わない）
+			if (Rows.Num() > 0)
+			{
+				const FLinearColor Ce = StatCol[Rows[0].Kind];
+				const float Pu = 0.55f + 0.25f * FMath::Sin(Rt * 6.f);
+				LTile(Canvas, 0.f, H * 0.20f, W * 0.006f, H * 0.60f, FLinearColor(Ce.R, Ce.G, Ce.B, Pu));
+				LTile(Canvas, W * 0.994f, H * 0.20f, W * 0.006f, H * 0.60f, FLinearColor(Ce.R, Ce.G, Ce.B, Pu));
+			}
 			for (int32 i = 0; i < Rows.Num(); ++i)
 			{
 				const FLinearColor Cs = StatCol[Rows[i].Kind];
@@ -700,6 +717,15 @@ void AXGearCCHUD::DrawLookHitArc(float RelRad, float Age)
 	const FLinearColor C(1.f, 0.30f, 0.25f, 0.35f + 0.65f * A);
 	const float R = H * 0.165f, Half = FMath::DegreesToRadians(GL ? 24.f : 20.f);
 	const FVector2D Cn(W * 0.5f, H * 0.5f);
+	if (GL)
+	{
+		// 白い結晶の前でも沈まない: 暗い下線を先に引く
+		for (int32 k = 0; k < 8; ++k)
+		{
+			const float A0 = RelRad - Half + 2.f * Half * float(k) / 8.f, A1 = RelRad - Half + 2.f * Half * float(k + 1) / 8.f;
+			LLine(Canvas, Cn.X + FMath::Sin(A0) * R, Cn.Y - FMath::Cos(A0) * R, Cn.X + FMath::Sin(A1) * R, Cn.Y - FMath::Cos(A1) * R, FLinearColor(0.05f, 0.f, 0.f, 0.55f * A), H * 0.018f);
+		}
+	}
 	for (int32 Layer = 0; Layer < 2; ++Layer)
 	{
 		const float Rr = R + float(Layer) * H * 0.014f, Hf = Half * (Layer == 0 ? 1.f : 0.6f);

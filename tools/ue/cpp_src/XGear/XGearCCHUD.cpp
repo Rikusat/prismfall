@@ -56,6 +56,7 @@ void AXGearCCHUD::DrawHUD()
 	}
 	ON_SCOPE_EXIT { DrawFlowOverlay(Me); };   // 🔴 段 6: 導線の画面はいちばん上（途中の return でも描く）
 	LookFrameBegin(XGearCCCfg::HudLook() >= 2 && Me->MaxHP > 0.f);   // 🔴 段 6 b: UMG の版 = この後の新しい見えの描きは一覧へ
+	bLookHitAtTarget = false;
 	TickSounds(Me);   // 🔴 段 6: 仮の音（docs/89 §9）
 	DrawMatchExtras(Me);   // 🔴 段 6 ③
 	ON_SCOPE_EXIT { DrawTabBoard(Me); };   // 🔴 §5k-3: Tab の得点表（導線の画面の下・ほかの HUD の上）
@@ -303,8 +304,41 @@ void AXGearCCHUD::DrawHUD()
 						}
 						if (!bLosLo && !bLosHi) { continue; }
 					}
-					const FVector Sp = Project(Top);
+					FVector Sp = Project(Top);
 					if (Sp.Z <= 0.f || Sp.X < 0.f || Sp.X > W || Sp.Y < 0.f || Sp.Y > H) { continue; }
+					if (LookIsList() && Ot->Hull)
+					{
+						// 🔴 批評役 4 ラウンド目（LookBracket）: 機体を囲む四隅の枠 = チームの色を機体に付ける（機体の材は触らない）。印は枠のすぐ上へ = 機体から離れて浮かない
+						const FVector Ex = Ot->Hull->GetScaledBoxExtent();
+						const FTransform Tf = Ot->Hull->GetComponentTransform();
+						float X0 = 1e9f, Y0 = 1e9f, X1 = -1e9f, Y1 = -1e9f;
+						bool bAll = true;
+						for (int32 c = 0; c < 8; ++c)
+						{
+							const FVector Pc = Project(Tf.TransformPosition(FVector((c & 1) ? Ex.X : -Ex.X, (c & 2) ? Ex.Y : -Ex.Y, (c & 4) ? Ex.Z : -Ex.Z)));
+							if (Pc.Z <= 0.f) { bAll = false; break; }
+							X0 = FMath::Min(X0, float(Pc.X)); X1 = FMath::Max(X1, float(Pc.X)); Y0 = FMath::Min(Y0, float(Pc.Y)); Y1 = FMath::Max(Y1, float(Pc.Y));
+						}
+						if (bAll && X1 - X0 > H * 0.012f && X1 - X0 < W * 0.6f)
+						{
+							const float Pad = H * 0.006f;
+							X0 -= Pad; X1 += Pad; Y0 -= Pad; Y1 += Pad;
+							const float Lx = FMath::Clamp((X1 - X0) * 0.22f, H * 0.006f, H * 0.035f), Ly = FMath::Clamp((Y1 - Y0) * 0.30f, H * 0.005f, H * 0.030f);
+							const FLinearColor Bc = XGearCCCfg::TeamColor(Ot->Team, Me->Team);
+							for (int32 Pass = 0; Pass < 2; ++Pass)
+							{
+								const FLinearColor Cc = Pass == 0 ? FLinearColor(0.f, 0.f, 0.02f, 0.6f) : Bc;
+								const float Th = Pass == 0 ? 5.f : 2.5f;
+								DrawLine(X0, Y0, X0 + Lx, Y0, Cc, Th); DrawLine(X0, Y0, X0, Y0 + Ly, Cc, Th);
+								DrawLine(X1, Y0, X1 - Lx, Y0, Cc, Th); DrawLine(X1, Y0, X1, Y0 + Ly, Cc, Th);
+								DrawLine(X0, Y1, X0 + Lx, Y1, Cc, Th); DrawLine(X0, Y1, X0, Y1 - Ly, Cc, Th);
+								DrawLine(X1, Y1, X1 - Lx, Y1, Cc, Th); DrawLine(X1, Y1, X1, Y1 - Ly, Cc, Th);
+							}
+							Sp.X = (X0 + X1) * 0.5f;
+							Sp.Y = FMath::Max(Y0 - H * 0.022f, H * 0.02f);   // 印 = 枠の上の辺のすぐ上
+							++LookBracketN;
+						}
+					}
 					// 🔴 段 4 波 4: 味方の影分身は、味方の画面では薄い印（HP の棒なし）。敵の画面では本物と同じ（器が届かない）
 					const bool bDecoyAlly = bAlly && TsH && TsH->Decoys.Contains(Ot);
 					const FLinearColor Tc = XGearCCCfg::TeamColor(Ot->Team, Me->Team) * (bDecoyAlly ? 0.45f : 1.f);
@@ -326,6 +360,18 @@ void AXGearCCHUD::DrawHUD()
 					{
 					DrawLine(Sp.X, Sp.Y - R, Sp.X + R, Sp.Y, Tc, MkT); DrawLine(Sp.X + R, Sp.Y, Sp.X, Sp.Y + R, Tc, MkT);
 					DrawLine(Sp.X, Sp.Y + R, Sp.X - R, Sp.Y, Tc, MkT); DrawLine(Sp.X - R, Sp.Y, Sp.X, Sp.Y - R, Tc, MkT);
+					}
+					if (LookIsList() && !bAlly && Me->HitNumT > 0.f)
+					{
+						// 🔴 批評役 4 ラウンド目: 当たりの数は当てた相手の横に出す（何に当たった数かが分かる）。中央の板はこのフレームは出さない
+						if (const FVector2f* Hs3 = Me->HitSeen.Find(const_cast<AXGearCCPawn*>(Ot)))
+						{
+							if (Hs3->X > 1.3f && !bLookHitAtTarget)
+							{
+								bLookHitAtTarget = true;
+								LookTextAt(Sp.X + R * 1.8f, Sp.Y - R * 1.2f, FString::Printf(TEXT("%d"), FMath::RoundToInt(Me->HitNum)), FLinearColor(1.f, 0.93f, 0.5f, FMath::Min(1.f, Me->HitNumT * 2.f)), 2.4f * H / 900.f, 0);
+							}
+						}
 					}
 					if (bV2 && !bAlly)
 					{
@@ -398,7 +444,8 @@ void AXGearCCHUD::DrawHUD()
 						const float Sn = ScM * 1.5f, An = FMath::Min(1.f, Me->HitNumT * 2.f);
 						double TWn = 0.0, THn = 0.0;
 						Canvas->StrLen(F, Hn, TWn, THn);
-						if (LookIsList())
+						if (LookIsList() && bLookHitAtTarget) { }   // 相手の横に出した
+						else if (LookIsList())
 						{
 							LookTileAt(Cx + H * 0.030f, Cy - H * 0.074f, LookTextW(Hn, Sn) + H * 0.018f, LookTextH(Sn) + H * 0.006f, FLinearColor(0.02f, 0.03f, 0.06f, 0.55f * An), true);
 							LookTextAt(Cx + H * 0.039f, Cy - H * 0.071f, Hn, FLinearColor(1.f, 0.93f, 0.5f, An), Sn, 0);
@@ -535,6 +582,7 @@ void AXGearCCHUD::DrawHUD()
 			{
 				Seg(Nx - S2, Ny + S2, Nx, Ny, Sh, Th + 2.f); Seg(Nx, Ny, Nx + S2, Ny + S2, Sh, Th + 2.f);
 				Seg(Nx - S2, Ny + S2, Nx, Ny, Ret, Th); Seg(Nx, Ny, Nx + S2, Ny + S2, Ret, Th);
+				if (LookIsList()) { LookTextAt(Nx, Ny + S2 * 1.4f, TEXT("機首"), FLinearColor(0.92f, 0.95f, 1.f, 0.9f), 1.f, 1); }   // 批評役 4 ラウンド目: 何の印かを書く
 			}
 		}
 	}
@@ -1025,6 +1073,7 @@ void AXGearCCHUD::DrawMatchExtras(AXGearCCPawn* Me)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-TAB] 手元（%s）: 全員の行 %d（敵の行 %d・その制圧・与ダメ・回復の合計 %.0f）・味方だけの行 %d（全部の欄の合計 %.0f）・撃破の列 %d 行・見えている敵 %d"),
 		       GetNetMode() == NM_Client ? TEXT("クライアント") : TEXT("親"), G->TabRows.Num(), NEn, EnSum, NAl, AlCap, G->KillFeed.Num(), NSpot);
 	}
+	if (ExtrasLogged % 600 == 0 && bV2) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 機体を囲む枠: 描いた %d 回（累計・見通しの在る機体だけ）"), LookBracketN); }
 	if (ExtrasLogged % 600 == 0 && bV2) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 印の見通し（2 本目 = %s）: 船体の中の点が通って印が付いた %d 回・空中の点（+2.0 m）だけが通った %d 回・そのうち印を付けた %d 回（全身が隠れた敵への印 = 0 であるべき）｜ 塞いだ物: %s"),
 		GXGearCCHudLosHi == 2 ? TEXT("前の作り +2.0 m") : (GXGearCCHudLosHi == 0 ? TEXT("低い点だけ") : TEXT("船体の中")), LookLosHiN, LookLosAirOnlyN, LookLosAirMarkN, LookLosBlockers.Num() ? *FString::Join(LookLosBlockers, TEXT("・")) : TEXT("—")); }
 	if (++ExtrasLogged % 600 == 1) { UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 段 6 ③ の定位置: 撃破の列 %d 行（8 秒以内）・地図の見えている敵 %d・被弾の向き %s"), NFeed, NSpot, (GetWorld()->GetTimeSeconds() - HitDirT < 1.f) ? TEXT("出ている") : TEXT("—")); }
