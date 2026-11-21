@@ -167,6 +167,7 @@ RE_DOWN = re.compile(r"\[CC-RULE\] t=([\d.]+) 撃破 (\S+?)（チーム ([AB])�
 RE_CORE = re.compile(r"\[CC-RULE\] t=([\d.]+) コア: (.*?)\s*$")
 RE_SUB = re.compile(r"\[CC-RULE\] t=([\d.]+) サブ拠点 (\d): (中立化（チーム ([AB])）|制圧 = チーム ([AB]) の物)")
 RE_DIGEST = re.compile(r"\[CC-DIGEST\] t=([\d.]+) 得点 ([\d.]+) ([\d.]+) コア (-?\d+) (-?\d+) ([\d.]+) サブ (-?\d+) (-?\d+)")
+RE_SWAP = re.compile(r"\[CC-BOT-ROLE\] t=([\d.]+) (\S+?): (\S+) → (\S+) 認められた")
 RE_PUSH = re.compile(r"\[CC-SKILL\] t=([\d.]+) 倒れてくる橋の下の (\S+?) を外へ押した")
 
 
@@ -184,6 +185,7 @@ class Match:
         self.actor_role = {}         # XGearCCPawn_N → ロールの番号
         self.bots = {}               # 番号 → (名前, チーム, ロールの名, 強さ)
         self.roster_said = False
+        self.map_ok = None           # 機体の名（XGearCCPawn_N）と bot の番号 N が同じ並びか（出撃の時のロールで確かめる）
         self.n_digest = 0
         self.last_digest_t = None
         self.n_event = 0
@@ -196,10 +198,12 @@ class Match:
         if not m:
             return None, actor or "?"
         i = int(m.group(1))
+        if self.map_ok is None and self.bots:
+            self.map_ok = all(self.actor_role.get("XGearCCPawn_%d" % k) is not None and ROLE[self.actor_role["XGearCCPawn_%d" % k]] == b[2] for k, b in self.bots.items())
         b = self.bots.get(i)
         r = self.actor_role.get(actor)
-        if b and (r is None or ROLE[r] == b[2]):
-            return b[1], "%s（%s）" % (b[0], b[2])
+        if b and self.map_ok:
+            return b[1], "%s（%s）" % (b[0], b[2])   # ロールは乗り換えの行で追っている
         if r is not None:
             return None, "%s（%s）" % (actor, ROLE[r])
         return None, actor
@@ -226,7 +230,7 @@ class Match:
         m = RE_GEAR.search(line)
         if m:
             if m.group(2) in ROLE_EN:
-                self.actor_role[m.group(1)] = ROLE_EN[m.group(2)]
+                self.actor_role.setdefault(m.group(1), ROLE_EN[m.group(2)])   # 出撃の時の 1 回目だけ（並びの確かめに使う）
             return out
         m = RE_DIGEST.search(line)
         if m:
@@ -308,6 +312,19 @@ class Match:
                 out.append(self._say("%s 延長に入った%s" % (clock(t), paren)))
             elif name.startswith("終了"):
                 out.append(self._say("%s 試合が終わった%s" % (clock(t), paren)))
+            return out
+        m = RE_SWAP.search(line)
+        if m:
+            t, name, r0, r1 = float(m.group(1)), m.group(2), m.group(3), m.group(4)
+            if self.map_ok is None and self.bots:
+                self.who("XGearCCPawn_0")   # 乗り換えの前に、並びを確かめておく
+            tm = None
+            for i, b in list(self.bots.items()):
+                if b[0] == name:
+                    self.bots[i] = (b[0], b[1], r1, b[3])
+                    tm = b[1]
+            self.n_event += 1
+            out.append(self._say("%s 乗り換え: %s%s %s → %s" % (clock(t), (tname(tm) + " ") if tm in (0, 1) else "", name, r0, r1)))
             return out
         m = RE_PUSH.search(line)
         if m:
