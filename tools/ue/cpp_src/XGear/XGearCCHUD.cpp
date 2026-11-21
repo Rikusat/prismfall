@@ -28,6 +28,9 @@ using namespace XGearCC;
 static int32 GXGearCCHudKillMark = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudKillMark(TEXT("xgear.CCHudKillMark"), GXGearCCHudKillMark,
 	TEXT("CC 段 7（K10 の B 軸）: 倒した相手の位置に「撃破」の印（UMG の版だけ）。出せたフレームは中央下の板を出さない。1 = 既定 / 0 = 前の板だけ"));
+static int32 GXGearCCHudKillMarkAny = 0;
+static FAutoConsoleVariableRef CVarXGearCCHudKillMarkAny(TEXT("xgear.CCHudKillMarkAny"), GXGearCCHudKillMarkAny,
+	TEXT("CC の試し（監査 段 7 b D-2）: 1 = 味方の撃破も『撃破の印』の決めに入れる（見通しの無い敵の撃破が画面の内で起きる場面を作る = 見通しの門の証人）/ 0 = 既定 = 自分の撃破だけ"));
 static int32 GXGearCCHudKillMarkLos = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudKillMarkLos(TEXT("xgear.CCHudKillMarkLos"), GXGearCCHudKillMarkLos,
 	TEXT("CC 段 7（Ric の判定 §5m-4）: 撃破の印を相手の位置に出すのは見通しのある時だけ。1 = 既定 / 0 = 見通しを見ない（陰性対照）"));
@@ -431,13 +434,13 @@ void AXGearCCHUD::DrawHUD()
 			}
 			// 🔴 段 7（K10 の B 軸）: 倒した相手の位置に「撃破」の印（割れて離れる菱形 + 名前）。出せたフレームは中央下の板を出さない（2 度言わない）
 			bLookKillAnchored = false;
-			if (LookIsList() && GXGearCCHudKillMark != 0 && Me->KillFlashT > 0.f)
+			if (LookIsList() && GXGearCCHudKillMark != 0 && (Me->KillFlashT > 0.f || GXGearCCHudKillMarkAny != 0))
 			{
 				if (const AXGearCCGameState* GSk = AXGearCCGameState::Get(GetWorld()))
 				{
 					FString Vn;
 					float Kt = -1.f;
-					for (int32 i = GSk->KillFeed.Num() - 1; i >= 0; --i) { if (GSk->KillFeed[i].Killer == Me->NameTag && GSk->Now() - GSk->KillFeed[i].Time < 3.f) { Vn = GSk->KillFeed[i].Victim; Kt = GSk->Now() - GSk->KillFeed[i].Time; break; } }
+					for (int32 i = GSk->KillFeed.Num() - 1; i >= 0; --i) { if ((GSk->KillFeed[i].Killer == Me->NameTag || (GXGearCCHudKillMarkAny != 0 && int32(GSk->KillFeed[i].KillerTeam) == int32(Me->Team))) && GSk->Now() - GSk->KillFeed[i].Time < 3.f) { Vn = GSk->KillFeed[i].Victim; Kt = GSk->Now() - GSk->KillFeed[i].Time; break; } }
 					if (!Vn.IsEmpty() && Kt >= 0.f && Kt < 1.8f)
 					{
 						for (TActorIterator<AXGearCCPawn> Ik(GetWorld()); Ik; ++Ik)

@@ -220,7 +220,7 @@ void UXGearCCRules::TickCombat(float Dt)
 			{
 				AXGearCCPawn* Et = Cast<AXGearCCPawn>(Ea);
 				if (!Et || Et->bDead || !Et->Hull) { continue; }
-				if (Et->IsActorBeingDestroyed()) { if (GXGearCCSkipDying != 0) { ++DyingSkipped; continue; } ++DyingKept; }   // 🔴 監査 段 7 a L-3: 消えた分身の過去の箱に当てない
+				if (Et->IsActorBeingDestroyed()) { if (GXGearCCSkipDying != 0) { ++DyingSkipped; ++DyingSkippedRew; continue; } ++DyingKept; ++DyingKeptRew; }   // 🔴 監査 段 7 a L-3: 消えた分身の過去の箱に当てない
 				FVector Pp; FQuat Qq;
 				if (!Et->RewAt(NowT - RewSec, Pp, Qq)) { continue; }
 				float Tt = 0.f;

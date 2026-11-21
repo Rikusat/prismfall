@@ -179,7 +179,11 @@ void UXGearCCBots::Attach()
 			       Bn.Mem.PatrolSlot, (Bn.Mem.PatrolSlot & 1) ? TEXT("輪の番号の増える向き") : TEXT("減る向き"), GXGearCCBotPatrolDir, GXGearCCBotRngMix);
 		}
 		B.EyeT = float(Slot) * 0.0125f;
-		B.SegRole = P->RoleIdx; B.SegT0 = 0.f; SegSnap(P, B.Seg0);   // 段 7: ロールごとの区間の頭
+		{
+			// 段 7: ロールごとの区間の頭（監査 段 7 b L-3: 途中で付けた bot = 付けた時刻から）
+			const AXGearCCGameState* GSa = AXGearCCGameState::Get(W);
+			B.SegRole = P->RoleIdx; B.SegT0 = GSa ? FMath::Max(0.f, GSa->Elapsed()) : 0.f; SegSnap(P, B.Seg0);
+		}
 		B.Mem.SwapDeaths = (GXGearCCBotSwap == 0) ? 0 : ((GXGearCCBotSwap == 2) ? 1 : Bot::SwapDeaths);
 		B.Mem.SwapDeficit = (GXGearCCBotSwap == 2) ? -100000.f : Bot::SwapDeficit;
 		// 🔴 入力を置く順をそろえる: 規則の側（GameMode）→ 運動 → 機体。bot の入力は規則の側の Tick で置き、同じフレームの運動の刻みが使う
@@ -272,6 +276,12 @@ void UXGearCCBots::Tick(float Dt)
 		const bool bDrivePlayer = GXGearCCBotPlayer != 0 && P->IsPlayerControlled() && P->IsLocallyControlled();
 		if (P->IsPlayerControlled() && !bDrivePlayer) { P->Move->bBotIn = false; continue; }   // 人が乗った = 頭を外す
 		const int32 Stuck0 = B.Mem.StuckN;
+		if (B.SegRole >= 0 && int32(P->RoleIdx) != B.SegRole)
+		{
+			// 🔴 監査 段 7 b L-3: 外からロールが替わった（人がこの bot のロールを取った = AssignRole が書き換える）= 前のロールの区間を閉じる
+			SegClose(B, P, GS->Elapsed());
+			B.SegRole = P->RoleIdx; B.SegT0 = GS->Elapsed(); SegSnap(P, B.Seg0);
+		}
 		const int32 Obj0 = B.Mem.Objective;
 		B.Mem.bDummy = GXGearCCBotDummy != 0;
 		if (GXGearCCBotFreeze == P->Team || (GXGearCCBotDummy != 0 && P->Team == HumanTeam)) { B.Cmd = FCmd(); B.Cmd.bBrake = true; }
@@ -418,9 +428,10 @@ void UXGearCCBots::LogResult(const AXGearCCGameState* GS)
 		// 🔴 段 7: ロールごとの区間（最後の区間を閉じて 1 行に）。欄 = 名前,チーム,ロール,始まり,終わり,撃破,アシスト,被撃破,ダメージ,回復,制圧の秒,Q,E,F,飛行
 		FString Segs;
 		int32 NSeg = 0;
-		for (FBot& Bm : Bots) { if (const AXGearCCPawn* Pm = Bm.P.Get()) { SegClose(Bm, Pm, GS->Elapsed()); Segs += Bm.SegRows; } }
+		int32 NBotSeg = 0;
+		for (FBot& Bm : Bots) { if (const AXGearCCPawn* Pm = Bm.P.Get()) { SegClose(Bm, Pm, GS->Elapsed()); Segs += Bm.SegRows; ++NBotSeg; } }
 		for (int32 i = 0; i < Segs.Len(); ++i) { if (Segs.Mid(i, 5) == TEXT(" seg=")) { ++NSeg; } }
-		UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-SEG] ロールごとの区間 %d（機体 %d・乗り換え %d 回）｜%s"), NSeg, Bots.Num(), RoleSwaps, *Segs);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-SEG] ロールごとの区間 %d（機体 %d・乗り換え %d 回）｜%s"), NSeg, NBotSeg, RoleSwaps, *Segs);
 	}
 	for (const FBot& B : Bots)
 	{

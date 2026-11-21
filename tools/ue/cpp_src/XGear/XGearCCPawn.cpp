@@ -71,7 +71,7 @@ static int32 GXGearCCTeamRim = 1;
 static FAutoConsoleVariableRef CVarXGearCCTeamRim(TEXT("xgear.CCTeamRim"), GXGearCCTeamRim,
 	TEXT("CC 段 7: 機体の輪郭をチームの色で光らせる（重ね描きの材 M_CC_TeamRim・自機には付けない・xgear.CCFxLook 2 のときだけ）。1 = 既定 / 0 = 前の形"));
 static float GXGearCCTeamRimK = 1.2f;
-static FAutoConsoleVariableRef CVarXGearCCTeamRimK(TEXT("xgear.CCTeamRimK"), GXGearCCTeamRimK, TEXT("CC 段 7: チームの縁の光の強さ（既定 1.2）"));
+static FAutoConsoleVariableRef CVarXGearCCTeamRimK(TEXT("xgear.CCTeamRimK"), GXGearCCTeamRimK, TEXT("CC 段 7: チームの縁の光の強さ（既定 1.2・0〜2.5 に切る）"));
 static int32 GXGearCCPhaseGrade = 1;
 static FAutoConsoleVariableRef CVarXGearCCPhaseGrade(TEXT("xgear.CCPhaseGrade"), GXGearCCPhaseGrade,
 	TEXT("CC 段 7: 終盤・延長・決着で画の色を区切る（カメラの後処理・1.5 秒で移る・xgear.CCFxLook 2 のときだけ）。1 = 既定 / 0 = 前の形"));
@@ -83,6 +83,7 @@ static UMaterialInterface* XGearCCTeamRimMat()
 	{
 		bTried = true;
 		Cache = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/Materials/M_CC_TeamRim.M_CC_TeamRim"));
+		if (Cache.IsValid()) { Cache->AddToRoot(); }   // 🔴 監査 段 7 b L-5: 強い参照で持つ（持つ機体が全部消えても回収されない = 次の試合でも出る）
 		UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] チームの縁の光の材: %s"), Cache.IsValid() ? TEXT("読めた（/Game/XGear/Materials/M_CC_TeamRim）") : TEXT("🔴 無い = 縁の光は出ない（content の工程 24_build_cc_team_rim.py）"));
 	}
 	return Cache.Get();
@@ -448,7 +449,7 @@ void AXGearCCPawn::ApplyTeamLook()
 		{
 			if (!TeamRimMID || TeamRimMID->Parent != Rim) { TeamRimMID = UMaterialInstanceDynamic::Create(Rim, this); }
 			TeamRimMID->SetVectorParameterValue(TEXT("TeamColor"), Col);
-			TeamRimMID->SetScalarParameterValue(TEXT("Intensity"), GXGearCCTeamRimK);
+			TeamRimMID->SetScalarParameterValue(TEXT("Intensity"), FMath::Clamp(GXGearCCTeamRimK, 0.f, 2.5f));   // 監査 段 7 b L-4: 上限（敵の輪郭だけを強く光らせない）
 			Body->SetOverlayMaterial(TeamRimMID);
 		}
 		else
