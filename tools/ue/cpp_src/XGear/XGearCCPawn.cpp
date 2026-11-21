@@ -1357,7 +1357,8 @@ void AXGearCCPawn::OnRep_Dead()
 {
 	// 🔴 段 6 c（docs/92 §6.3）: 倒れた = 砕ける（見えだけ・試合が始まった後）。影分身はここを通らない（割れても消えても Destroy = 監査 段 6 c C-2。割れた事は撃破の列で元から分かる）
 	// 🔴 離れたクライアントでは「隠れた」の欄が同じ束で先に届く = IsHidden() で見ると 1 回も出なかった（形 A のラン: 撃破 0）→ 手元で前の状態を覚えて変わり目を拾う
-	if (bDead && !bVfxPrevDead && MaxHP > 0.f && GetWorld() && GetWorld()->GetTimeSeconds() > 1.f) { XGearCCVfx::Kill(GetWorld(), GetActorLocation(), Team, XGearCCCfg::LocalTeam(GetWorld())); }
+	// 🔴 段 7（Ric の判定 docs/78 §5m-4）: 敵の撃破の効果 = 見通しのある時だけ（XGearCCVfx::KillPawn が物差しを通す）
+	if (bDead && !bVfxPrevDead && MaxHP > 0.f && GetWorld() && GetWorld()->GetTimeSeconds() > 1.f) { XGearCCVfx::KillPawn(GetWorld(), this, XGearCCCfg::LocalTeam(GetWorld())); }
 	bVfxPrevDead = bDead;
 	SetActorHiddenInGame(bDead);       // 胴体・灯・光の尾ごと隠す
 	SetActorEnableCollision(!bDead);   // 倒れた機体は当たらない（弾も通る）

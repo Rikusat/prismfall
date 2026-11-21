@@ -653,7 +653,7 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 			static const TCHAR* Keys[3] = { TEXT("Q"), TEXT("E"), TEXT("F") };
 			for (int32 k = 0; k < 3; ++k) { Text(Xc + Cw * 0.07f, Y0 + H * (0.155f + 0.038f * float(k)), FString::Printf(TEXT("%s  %s"), Keys[k], RoleSkill(r, k)), Wt, 0.92f, false); }
 			Text(Xc + Cw * 0.07f, Y0 + H * 0.27f, FString::Printf(TEXT("特性  %s"), RoleTrait(r)), Dim, 0.88f, false);
-			const float Vals[4] = { Roles[r].Fire, Roles[r].Dur, Roles[r].Mob, Roles[r].Sup };
+			const float Vals[4] = { Roles[r].Fire * XGearCCCfg::BalDmgK(r), Roles[r].Dur, Roles[r].Mob, Roles[r].Sup };   // 🔴 監査 段 7 a L-2: 火力の棒は数の調整の倍率を追う
 			for (int32 k = 0; k < 4; ++k)
 			{
 				const float By = Y0 + H * (0.33f + 0.04f * float(k));

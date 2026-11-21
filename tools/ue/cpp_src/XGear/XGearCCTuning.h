@@ -168,6 +168,10 @@ namespace XGearCC
 		{ TEXT("JAMMER"),   TEXT("ジャマー"),     0.85f, 1.15f, 1.00f, 1.30f },
 	};
 	inline int32 RoleCount() { return UE_ARRAY_COUNT(Roles); }
+	// 🔴 段 7（docs/90 K3・監査 段 7 a L-2）: 主射撃のダメージの役ごとの倍率（xgear.CCBalance 1 のときだけ効く・0 = 全部 1.0）。
+	//    出どころ = ロールを 1 つ抜いた編成の総当たり（bot・s5/k3_omit）。ロールを足したら、ここも同じ並びで足す（数が合わなければビルドで止まる）
+	inline const float BalanceDamageK[] = { 0.90f, 1.00f, 1.15f, 1.00f, 1.25f };
+	static_assert(UE_ARRAY_COUNT(BalanceDamageK) == UE_ARRAY_COUNT(Roles), "BalanceDamageK はロールと同じ数");
 
 	// ---- チーム色（Ric 裁定 5: 青 対 赤が既定。青の候補を部屋で並べて決める）----
 	//   線形 RGB（光の色）。金・黄・橙は使わない（docs/78 §4.1）。

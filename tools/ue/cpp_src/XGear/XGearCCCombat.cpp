@@ -6,6 +6,7 @@
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
+#include "XGearCCCfg.h"   // 段 7: 数の調整の倍率
 #include "XGearCCWall.h"
 #include "XGearCCDrone.h"
 #include "Components/BoxComponent.h"
@@ -40,14 +41,11 @@ void UXGearCCRules::FireFrom(AXGearCCPawn* P)
 // 🔴 段 7（docs/90 K3・数の調整）: 主射撃のダメージの役ごとの倍率。出どころ = ロールを 1 つ抜いた編成の総当たり 40 試合（bot）:
 //   抜いたチームの勝ち = アサルト 19%・オペレーター 31%・ディフェンダー 44%・サポート 75%・ジャマー 81% = アサルトが強すぎ・サポートとジャマーが弱い。
 //   xgear.CCBalance 1 = この表（既定は下の値を見る）/ 0 = 倍率なし（段 5 の数のまま）。🔴 bot で測った偏り = Ric が遊んでから直す数。
-static int32 GXGearCCBalance = 0;
-static FAutoConsoleVariableRef CVarXGearCCBalance(TEXT("xgear.CCBalance"), GXGearCCBalance,
-	TEXT("CC 数の調整（段 7）: 1 = 主射撃のダメージの役ごとの倍率（アサルト 0.90・サポート 1.15・ジャマー 1.25）/ 0 = 倍率なし（段 5 の数）"));
-static float BalDmgK(int32 Weapon)
-{
-	static const float K[5] = { 0.90f, 1.00f, 1.15f, 1.00f, 1.25f };
-	return (GXGearCCBalance != 0) ? K[FMath::Clamp(Weapon, 0, 4)] : 1.f;
-}
+//   🔴 監査 段 7 a L-2: 表 = XGearCCTuning.h の BalanceDamageK・切り替え = XGearCCCfg（xgear.CCBalance）・ロール選択の火力の棒も同じ倍率を読む
+static float BalDmgK(int32 Weapon) { return XGearCCCfg::BalDmgK(Weapon); }
+static int32 GXGearCCSkipDying = 1;
+static FAutoConsoleVariableRef CVarXGearCCSkipDying(TEXT("xgear.CCSkipDying"), GXGearCCSkipDying,
+	TEXT("CC 監査 段 7 a L-3: 同じ回りで消えた機体（分身）を、誘導の的・巻き戻しの箱から外す。1 = 既定 / 0 = 前の作り（陰性対照）"));
 
 void UXGearCCRules::SplashAt(const FVector& At, const FProj& Pr, AXGearCCPawn* Direct)
 {
@@ -132,7 +130,7 @@ void UXGearCCRules::TickCombat(float Dt)
 		for (AActor* Aa : TeamActors[t])
 		{
 			AXGearCCPawn* Pp = Cast<AXGearCCPawn>(Aa);
-			if (!Pp || !Pp->Hull) { continue; }
+			if (!Pp || !Pp->Hull || (GXGearCCSkipDying != 0 && Pp->IsActorBeingDestroyed())) { continue; }
 			AXGearCCPawn::FCCRew Sn;
 			Sn.T = NowT; Sn.P = Pp->Hull->GetComponentLocation(); Sn.Q = Pp->Hull->GetComponentQuat();
 			Pp->Rew.Add(Sn);
@@ -160,6 +158,7 @@ void UXGearCCRules::TickCombat(float Dt)
 			{
 				const AXGearCCPawn* T = Cast<AXGearCCPawn>(E);
 				if (!T || T->bDead) { continue; }
+				if (T->IsActorBeingDestroyed()) { if (GXGearCCSkipDying != 0) { ++DyingSkipped; continue; } ++DyingKept; }   // 🔴 監査 段 7 a L-3: 同じ回りで消えた分身を的にしない
 				FVector Tp = T->GetActorLocation();
 				if (RewSec > 0.f) { FQuat Tq; T->RewAt(NowT - RewSec, Tp, Tq); }
 				const FVector To = (Tp - Pr.Pos).GetSafeNormal();
@@ -221,6 +220,7 @@ void UXGearCCRules::TickCombat(float Dt)
 			{
 				AXGearCCPawn* Et = Cast<AXGearCCPawn>(Ea);
 				if (!Et || Et->bDead || !Et->Hull) { continue; }
+				if (Et->IsActorBeingDestroyed()) { if (GXGearCCSkipDying != 0) { ++DyingSkipped; continue; } ++DyingKept; }   // 🔴 監査 段 7 a L-3: 消えた分身の過去の箱に当てない
 				FVector Pp; FQuat Qq;
 				if (!Et->RewAt(NowT - RewSec, Pp, Qq)) { continue; }
 				float Tt = 0.f;
@@ -260,7 +260,7 @@ void UXGearCCRules::TickCombat(float Dt)
 				// 🔴 段 4 波 3: 追尾ドローン（敵の弾だけ削る・HP 150）
 				if (int32(Dr->Team) != Pr.Team)
 				{
-					Dr->HP -= Wp.Damage;
+					Dr->HP -= Wp.Damage * BalDmgK(Pr.Weapon);   // 段 7 L-2: 主射撃のダメージ全部に同じ倍率
 					if (Dr->HP <= 0.f)
 					{
 						++DronesDown;
@@ -273,7 +273,7 @@ void UXGearCCRules::TickCombat(float Dt)
 			{
 				// 🔴 段 4 波 2: 結晶の壁の節（敵の弾だけ削る・味方の弾は止まるだけ）
 				bool bBroke = false;
-				const float Dw = Wl->DamageNode(Hit.GetComponent(), Wp.Damage, Pr.Team, bBroke);
+				const float Dw = Wl->DamageNode(Hit.GetComponent(), Wp.Damage * BalDmgK(Pr.Weapon), Pr.Team, bBroke);
 				if (Dw > 0.f) { ++WallHits; WallDamage += Dw; }
 				if (bBroke) { UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の壁の節が割れた（残りの節のビット %d）"), MatchT(), int32(Wl->Mask)); }
 			}
@@ -285,7 +285,7 @@ void UXGearCCRules::TickCombat(float Dt)
 			++CanopyHits;
 			if (FieldHP.IsValidIndex(CanopyIdx))
 			{
-				FieldHP[CanopyIdx] -= Wp.Damage;
+				FieldHP[CanopyIdx] -= Wp.Damage * BalDmgK(Pr.Weapon);
 				if (FieldHP[CanopyIdx] <= 0.f)
 				{
 					UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 結晶の天蓋が割れた"), MatchT());

@@ -26,6 +26,8 @@ public:
 	// ════ 盤面の配置 ════
 	void EnsureLayout();
 	bool bLayoutLoaded = false;
+	void SyncSideSwap();             // 段 7 の試しの口: xgear.CCSideSwap に合わせて 出撃点・拠点・経路 のチームを入れ替える（初回 Tick・仮配置の前）
+	bool bSideSwapped = false;
 	FString LayoutFile;
 	TMap<FString, FString> Params;
 	TArray<FXGearCCSite> Sites;

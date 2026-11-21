@@ -2,6 +2,7 @@
 //   GameMode から中身をそのまま移した（数・式・cvar の名前と既定・説明の文は変えていない）。世界にも GameMode にも依らない
 //   = クライアントの機体・HUD もここを読む。設定を書く側（確認部屋のキー・表の印字）は GameMode に残る。
 #include "XGearCCCfg.h"
+#include "XGearCCTuning.h"   // 段 7: BalanceDamageK
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
 #include "Engine/World.h"
@@ -310,5 +311,18 @@ UFont* HudFont()
 	UE_LOG(LogTemp, Warning, TEXT("[CC-FONT] HUD の書体 = 欧文 %s + 日本語 %s（%s）・大きさ %d（エンジンの小さい書体と同じ）"),
 	       *FPaths::GetCleanFilename(Rb), *FPaths::GetCleanFilename(Jp), bSlot ? TEXT("置き場 Content/XGearFonts の書体") : TEXT("エンジン同梱 = Apache License 2.0"), F->LegacyFontSize);
 	return GFont;
+}
+}   // namespace XGearCCCfg
+
+// 🔴 段 7（docs/90 K3・監査 段 7 a L-2）: 主射撃のダメージの役ごとの倍率。表 = XGearCCTuning.h の BalanceDamageK
+static int32 GXGearCCBalance = 0;
+static FAutoConsoleVariableRef CVarXGearCCBalance(TEXT("xgear.CCBalance"), GXGearCCBalance,
+	TEXT("CC 数の調整（段 7）: 1 = 主射撃のダメージの役ごとの倍率（XGearCCTuning.h の BalanceDamageK = アサルト 0.90・サポート 1.15・ジャマー 1.25・機体・爆風・壁・天蓋・ドローン全部）/ 0 = 倍率なし（段 5 の数）"));
+namespace XGearCCCfg
+{
+int32 Balance() { return GXGearCCBalance; }
+float BalDmgK(int32 Role)
+{
+	return (GXGearCCBalance != 0) ? XGearCC::BalanceDamageK[FMath::Clamp(Role, 0, XGearCC::RoleCount() - 1)] : 1.f;
 }
 }   // namespace XGearCCCfg

@@ -131,7 +131,9 @@ KILL_MARK = '''			// 🔴 段 7（K10 の B 軸）: 倒した相手の位置に�
 						for (TActorIterator<AXGearCCPawn> Ik(GetWorld()); Ik; ++Ik)
 						{
 							const AXGearCCPawn* Vk = *Ik;
-							if (!Vk || Vk == Me || Vk->bIsDecoy || Vk->NameTag != Vn) { continue; }
+							if (!Vk || Vk == Me || !Vk->bDead || Vk->NameTag != Vn) { continue; }   // 倒れている機体だけ（全員に見える欄）= 分身の真偽の欄は読まない
+							// 🔴 Ric の判定 docs/78 §5m-4: 見通しのある時だけ（状態の効果・撃破の効果と同じ物差し）。見通しが無ければ前どおり中央下の板
+							if (Vk->Team != Me->Team && GXGearCCHudKillMarkLos != 0 && !XGearCCVfx::FoeSeen(GetWorld(), Vk, Me->Team)) { if (Kt < LookKillMarkLastKt) { ++LookKillMarkHiddenN; } LookKillMarkLastKt = Kt; break; }
 							const FVector Sk = Project(Vk->GetActorLocation() + FVector(0.f, 0.f, 60.f));
 							if (Sk.Z <= 0.f || Sk.X < W * 0.04f || Sk.X > W * 0.96f || Sk.Y < H * 0.08f || Sk.Y > H * 0.92f) { break; }
 							const float Life = FMath::Clamp(Kt / 1.8f, 0.f, 1.f);
@@ -151,7 +153,7 @@ KILL_MARK = '''			// 🔴 段 7（K10 の B 軸）: 倒した相手の位置に�
 							}
 							LookTextAt(Sk.X, Sk.Y - Rk - Gk - H * 0.045f, FString::Printf(TEXT("撃破  %s"), *Vn), Kc, 1.5f * H / 900.f, 1);
 							bLookKillAnchored = true;
-							if (Kt < LookKillMarkLastKt) { ++LookKillAnchoredN; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 撃破の印を相手の位置に出した（%s・画面 %.0f, %.0f・累計 %d）"), *Vn, Sk.X, Sk.Y, LookKillAnchoredN); }
+							if (Kt < LookKillMarkLastKt) { ++LookKillAnchoredN; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 撃破の印を相手の位置に出した（%s・画面 %.0f, %.0f・累計 %d・見通しが無くて板にした %d）"), *Vn, Sk.X, Sk.Y, LookKillAnchoredN, LookKillMarkHiddenN); }
 							LookKillMarkLastKt = Kt;
 							break;
 						}
@@ -204,7 +206,12 @@ def main():
             "static int32 GXGearCCHudKillMark = 1;\n"
             "static FAutoConsoleVariableRef CVarXGearCCHudKillMark(TEXT(\"xgear.CCHudKillMark\"), GXGearCCHudKillMark,\n"
             "\tTEXT(\"CC 段 7（K10 の B 軸）: 倒した相手の位置に「撃破」の印（UMG の版だけ）。出せたフレームは中央下の板を出さない。1 = 既定 / 0 = 前の板だけ\"));\n"
+            "static int32 GXGearCCHudKillMarkLos = 1;\n"
+            "static FAutoConsoleVariableRef CVarXGearCCHudKillMarkLos(TEXT(\"xgear.CCHudKillMarkLos\"), GXGearCCHudKillMarkLos,\n"
+            "\tTEXT(\"CC 段 7（Ric の判定 §5m-4）: 撃破の印を相手の位置に出すのは見通しのある時だけ。1 = 既定 / 0 = 見通しを見ない（陰性対照）\"));\n"
             "static int32 GXGearCCHudLosHi = 1;", n)
+    if "#include \"XGearCCVfx.h\"" not in s:
+        s = rep(s, "#include \"XGearCCHUD.h\"\n", "#include \"XGearCCHUD.h\"\n#include \"XGearCCVfx.h\"   // 段 7: 見通しの物差し（FoeSeen）\n", n)
     s = rep(s, "\t\t\t// 照準（画面の中央）と当たりの印（サーバーから届いた当たり = ClientHit）\n\t\t\tif (!Me->bDead)\n\t\t\t{\n\t\t\t\tconst float Cx = W * 0.5f, Cy = H * 0.5f, Lr = H * 0.012f;", KILL_MARK, n)
     s = rep(s, "\t\t\t\t\t\tif (LookIsList())\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\tconst float Wk2 = LookTextW(Kn, Sk);",
             "\t\t\t\t\t\tif (LookIsList() && bLookKillAnchored) { }   // 🔴 段 7: 相手の位置に出した（2 度言わない）\n"
@@ -214,7 +221,7 @@ def main():
     p, crlf, s = load("XGearCCHUD.h")
     s = rep(s, "\tbool bLookHitAtTarget = false;",
             "\tbool bLookKillAnchored = false;     // 段 7: このフレーム、撃破の印を相手の位置に出した\n"
-            "\tint32 LookKillAnchoredN = 0;\n"
+            "\tint32 LookKillAnchoredN = 0, LookKillMarkHiddenN = 0;\n"
             "\tfloat LookKillMarkLastKt = 99.f;\n"
             "\tbool bLookHitAtTarget = false;", "HUD.h")
     jobs.append((p, crlf, s))

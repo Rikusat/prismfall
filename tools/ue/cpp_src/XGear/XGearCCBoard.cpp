@@ -4,6 +4,7 @@
 #include "XGearCCTuning.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
@@ -246,4 +247,25 @@ bool UXGearCCBoard::IsKitBoard() const
 {
 	const FString* Bd = Params.Find(TEXT("builder"));
 	return Bd && *Bd == TEXT("kit");
+}
+
+// 🔴 段 7（Ric 2026-11-21）: 出撃の側を入れ替える試しの口。赤の有利が「拠点の側」に付くか「チームの番号」に残るかを分ける
+static int32 GXGearCCSideSwap = 0;
+static FAutoConsoleVariableRef CVarXGearCCSideSwap(TEXT("xgear.CCSideSwap"), GXGearCCSideSwap,
+	TEXT("CC の試し（無人の束）: 1 = チーム A とチーム B の出撃点・拠点を入れ替える（盤面の表だけ・見えの側の拠点の光は入れ替わらない）/ 0 = 既定"));
+
+void UXGearCCBoard::SyncSideSwap()
+{
+	const bool bWant = (GXGearCCSideSwap != 0);
+	if (bWant == bSideSwapped) { return; }
+	bSideSwapped = bWant;
+	int32 NSp = 0, NBase = 0, NRt = 0;
+	for (FXGearCCSpawn& S : Spawns) { S.Team = 1 - S.Team; ++NSp; }
+	for (FXGearCCSite& S : Sites) { if (S.Kind == TEXT("base") && S.Team >= 0 && S.Team < 2) { S.Team = 1 - S.Team; ++NBase; } }
+	for (FXGearCCRoute& R : Routes) { R.Team = 1 - R.Team; ++NRt; }
+	FVector2D A0 = FVector2D::ZeroVector, B0 = FVector2D::ZeroVector;
+	bool bA = false, bB = false;
+	for (const FXGearCCSpawn& S : Spawns) { if (S.Team == 0 && !bA) { A0 = S.P; bA = true; } if (S.Team == 1 && !bB) { B0 = S.P; bB = true; } }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-SIDE] 出撃の側 = %s（xgear.CCSideSwap %d）: 出撃点 %d・拠点 %d・経路 %d のチームを入れ替えた ｜ チーム A の最初の出撃点 (%.1f, %.1f)・チーム B (%.1f, %.1f)"),
+	       bSideSwapped ? TEXT("入れ替え") : TEXT("既定へ戻した"), GXGearCCSideSwap, NSp, NBase, NRt, A0.X, A0.Y, B0.X, B0.Y);
 }

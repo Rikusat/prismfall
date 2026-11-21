@@ -27,6 +27,9 @@ static FAutoConsoleVariableRef CVarXGearCCBots(TEXT("xgear.CCBots"), GXGearCCBot
 static int32 GXGearCCBotFill = 0;
 static FAutoConsoleVariableRef CVarXGearCCBotFill(TEXT("xgear.CCBotFill"), GXGearCCBotFill,
 	TEXT("CC bot: 1 = 自機の出撃点にも bot を置く（人の居ない無人の試合 = 8 機）。既定 0"));
+static int32 GXGearCCBotSlotFlip = 0;
+static FAutoConsoleVariableRef CVarXGearCCBotSlotFlip(TEXT("xgear.CCBotSlotFlip"), GXGearCCBotSlotFlip,
+	TEXT("CC の試し（無人の束）: 1 = bot の並びの番号を 2 機ずつ入れ替える（個性の乱数の流れと回す順を、チーム A と B で入れ替える）/ 0 = 既定"));
 static int32 GXGearCCBotComp = 0;
 static FAutoConsoleVariableRef CVarXGearCCBotComp(TEXT("xgear.CCBotComp"), GXGearCCBotComp,
 	TEXT("CC bot: 1 = チームの編成を入れ替える（A = A・D・S・J / B = A・D・S・O）。既定 0 = A = A・D・S・O / B = A・D・S・J"));
@@ -98,6 +101,27 @@ void UXGearCCBots::Begin(UXGearCCRules* InRules)
 			for (const FXGearCCSite& S : Bd->Sites) { if (S.Kind == TEXT("res")) { Reach(*FString::Printf(TEXT("｜ 修理点 %d"), Kr++), S.P, 0.f, false); } }
 			Reach(TEXT("｜ 橋 → 落とし口 → 内部"), FVector2D(22.f, 0.f), Zi, true);
 			UE_LOG(LogTemp, Warning, TEXT("[CC-NAV] 到達（チーム %s の出撃点から）:%s"), t == 0 ? TEXT("A") : TEXT("B"), *Row);
+			if (t == 1)
+			{
+				// 🔴 段 7（Ric 2026-11-21）: 左右（南 = y < 0 / 北 = y > 0）の道の長さを並べる。サブ拠点は配置ファイルの順（0 = 南西・1 = 北西）
+				TArray<FVector2D> SubP;
+				for (const FXGearCCSite& S : Bd->Sites) { if (S.Kind == TEXT("sub")) { SubP.Add(S.P); } }
+				auto Len2 = [&](const FVector2D& From, float FromZ, const FVector2D& To, float ToZ) -> float
+				{
+					TArray<FVector2D> Pth; float Len = 0.f;
+					return Nav->Path(From, FromZ, To, ToZ, false, false, NoWalls, Pth, Len) ? Len : -1.f;
+				};
+				if (SubP.Num() >= 2)
+				{
+					const int32 iS = (SubP[0].Y < SubP[1].Y) ? 0 : 1, iN = 1 - iS;
+					UE_LOG(LogTemp, Warning, TEXT("[CC-NAV] 左右（南 / 北）: 内部の南の点 → 南のサブ %.0f m / 内部の北の点 → 北のサブ %.0f m ｜ 内部の西の点 → 南のサブ %.0f / 北のサブ %.0f ｜ 南のサブ → 内部 %.0f / 北のサブ → 内部 %.0f ｜ 南のサブ → 北のサブ %.0f / 北のサブ → 南のサブ %.0f ｜ 内部の南の点 → 北のサブ %.0f / 内部の北の点 → 南のサブ %.0f"),
+					       Len2(FVector2D(0.f, -22.f), Zi, SubP[iS], 0.f), Len2(FVector2D(0.f, 22.f), Zi, SubP[iN], 0.f),
+					       Len2(FVector2D(-22.f, 0.f), Zi, SubP[iS], 0.f), Len2(FVector2D(-22.f, 0.f), Zi, SubP[iN], 0.f),
+					       Len2(SubP[iS], 0.f, FVector2D(-22.f, 0.f), Zi), Len2(SubP[iN], 0.f, FVector2D(-22.f, 0.f), Zi),
+					       Len2(SubP[iS], 0.f, SubP[iN], 0.f), Len2(SubP[iN], 0.f, SubP[iS], 0.f),
+					       Len2(FVector2D(0.f, -22.f), Zi, SubP[iN], 0.f), Len2(FVector2D(0.f, 22.f), Zi, SubP[iS], 0.f));
+				}
+			}
 		}
 	}
 	Attach();
@@ -116,7 +140,9 @@ void UXGearCCBots::Attach()
 	if (!W || !Rules) { return; }
 	for (int32 i = 0; i < Rules->NumHomes(); ++i)
 	{
-		AXGearCCPawn* P = Rules->HomePawn(i);
+		// 🔴 段 7 の試しの口（xgear.CCBotSlotFlip）: 2 機ずつ入れ替えた順で付ける = 並びの番号（個性の乱数・回す順）がチームの間で入れ替わる
+		const int32 Hi = (GXGearCCBotSlotFlip != 0 && (i ^ 1) < Rules->NumHomes()) ? (i ^ 1) : i;
+		AXGearCCPawn* P = Rules->HomePawn(Hi);
 		if (!P || !P->Move || (P->IsPlayerControlled() && !(GXGearCCBotPlayer != 0 && P->IsLocallyControlled()))) { continue; }
 		if (P->bIsDecoy) { continue; }   // [BOT-EYE-OWN] 分身に頭は付けない（分身は規則が動かす）
 		if (Bots.ContainsByPredicate([P](const FBot& B) { return B.P.Get() == P; })) { continue; }
@@ -127,6 +153,7 @@ void UXGearCCBots::Attach()
 		B.Par = MakeParams(Lv);
 		B.Mem.Rng.Initialize(int32((uint32(Seed) * 7919u + uint32(Slot) * 104729u + 17u) & 0x7FFFFFFFu));   // 符号なしで計算（大きい種で int32 を越えない）
 		B.EyeT = float(Slot) * 0.0125f;
+		B.SegRole = P->RoleIdx; B.SegT0 = 0.f; SegSnap(P, B.Seg0);   // 段 7: ロールごとの区間の頭
 		B.Mem.SwapDeaths = (GXGearCCBotSwap == 0) ? 0 : ((GXGearCCBotSwap == 2) ? 1 : Bot::SwapDeaths);
 		B.Mem.SwapDeficit = (GXGearCCBotSwap == 2) ? -100000.f : Bot::SwapDeficit;
 		// 🔴 入力を置く順をそろえる: 規則の側（GameMode）→ 運動 → 機体。bot の入力は規則の側の Tick で置き、同じフレームの運動の刻みが使う
@@ -257,7 +284,9 @@ void UXGearCCBots::Tick(float Dt)
 			const float S0 = CdSum(P->Sk), U0 = P->Sk.Ult;
 			const int32 R0 = FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1), R1 = FMath::Clamp(B.Cmd.WantRole, 0, RoleCount() - 1);
 			AXGearCCGameMode* GMr = AXGearCCGameMode::Get(W);
+			SegClose(B, P, GS->Elapsed());   // 🔴 段 7: 乗り換える前のロールの区間を閉じる（口が退けたら、同じロールの次の区間として続く）
 			const bool bOk = GMr && GMr->AssignRole(P, R1, TEXT("bot の乗り換え"), false);
+			B.SegRole = P->RoleIdx; B.SegT0 = GS->Elapsed(); SegSnap(P, B.Seg0);
 			const float S1 = CdSum(P->Sk);
 			const bool bWit = S0 > 0.5f;
 			const bool bCarried = bOk && bWit && FMath::Abs(S1 - S0) < 0.2f;
@@ -318,6 +347,29 @@ void UXGearCCBots::Tick(float Dt)
 	if (GS->Phase == EXGearCCPhase::Ended && !bResultLogged) { bResultLogged = true; LogDigest(GS); LogResult(GS); }
 }
 
+// 🔴 段 7（Ric 2026-11-21）: ロールごとの区間。結果の行（[CC-MATCH]）は機体の最後のロールに全部を付ける = 乗り換えた試合では役ごとの数が読めない → 区間で分ける
+void UXGearCCBots::SegSnap(const AXGearCCPawn* P, FBot::FSnap& Out)
+{
+	Out = FBot::FSnap();
+	if (!P) { return; }
+	Out.K = int32(P->CCStats.Kills); Out.A = int32(P->CCStats.Assists); Out.D = int32(P->CCStats.Deaths);
+	Out.Dmg = P->CCStats.Damage; Out.Heal = P->StatHealAcc; Out.Cap = P->StatCapAcc;
+	Out.Q = P->NetSkill.UseQ; Out.E = P->NetSkill.UseE; Out.F = P->NetSkill.UseF;
+	Out.Dash = P->Move ? P->Move->DashStarts : 0; Out.Fly = P->Move ? P->Move->FlyStarts : 0;
+}
+
+void UXGearCCBots::SegClose(FBot& B, const AXGearCCPawn* P, float TNow)
+{
+	if (!P || B.SegRole < 0) { return; }
+	FBot::FSnap N;
+	SegSnap(P, N);
+	const FBot::FSnap& O = B.Seg0;
+	// 使った回数は 8 ビットで回る = 差も 8 ビットで取る。アサルトの Q = ダッシュの回数（結果の行と同じ読み）
+	const int32 Q = (B.SegRole == 0) ? (N.Dash - O.Dash) : int32(uint8(N.Q - O.Q));
+	B.SegRows += FString::Printf(TEXT(" seg=%s,%d,%d,%.1f,%.1f,%d,%d,%d,%.0f,%.0f,%.0f,%d,%d,%d,%d"), *P->NameTag, P->Team, B.SegRole, B.SegT0, TNow,
+	                             N.K - O.K, N.A - O.A, N.D - O.D, N.Dmg - O.Dmg, N.Heal - O.Heal, N.Cap - O.Cap, Q, int32(uint8(N.E - O.E)), int32(uint8(N.F - O.F)), N.Fly - O.Fly);
+}
+
 void UXGearCCBots::LogDigest(const AXGearCCGameState* GS)
 {
 	FString S = FString::Printf(TEXT("[CC-DIGEST] t=%.2f 得点 %.3f %.3f コア %d %d %.4f サブ %d %d 弾 %lld %lld ｜"), GS->Elapsed(), GS->ScoreA, GS->ScoreB,
@@ -336,6 +388,14 @@ void UXGearCCBots::LogResult(const AXGearCCGameState* GS)
 {
 	int32 K[2] = { 0, 0 };
 	FString Rows;
+	{
+		// 🔴 段 7: ロールごとの区間（最後の区間を閉じて 1 行に）。欄 = 名前,チーム,ロール,始まり,終わり,撃破,アシスト,被撃破,ダメージ,回復,制圧の秒,Q,E,F,飛行
+		FString Segs;
+		int32 NSeg = 0;
+		for (FBot& Bm : Bots) { if (const AXGearCCPawn* Pm = Bm.P.Get()) { SegClose(Bm, Pm, GS->Elapsed()); Segs += Bm.SegRows; } }
+		for (int32 i = 0; i < Segs.Len(); ++i) { if (Segs.Mid(i, 5) == TEXT(" seg=")) { ++NSeg; } }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-SEG] ロールごとの区間 %d（機体 %d・乗り換え %d 回）｜%s"), NSeg, Bots.Num(), RoleSwaps, *Segs);
+	}
 	for (const FBot& B : Bots)
 	{
 		const AXGearCCPawn* P = B.P.Get();

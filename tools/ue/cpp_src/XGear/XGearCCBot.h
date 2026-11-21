@@ -231,7 +231,15 @@ private:
 		FVector2D PrevXY = FVector2D::ZeroVector;
 		bool bPrevXY = false;
 		uint8 Visit = 0;   // 計器: 行った所（1 コアの内部 / 2 自陣のサブ / 4 敵のサブ / 8 橋の上）
+		// 🔴 段 7（Ric 2026-11-21）: ロールごとの区間の記録（乗り換えた試合で、撃破・スキルの数を乗っていたロールに付ける）
+		struct FSnap { int32 K = 0, A = 0, D = 0, Dash = 0, Fly = 0; float Dmg = 0.f, Heal = 0.f, Cap = 0.f; uint8 Q = 0, E = 0, F = 0; };
+		FSnap Seg0;
+		float SegT0 = 0.f;
+		int32 SegRole = -1;
+		FString SegRows;
 	};
+	static void SegSnap(const AXGearCCPawn* P, FBot::FSnap& Out);
+	void SegClose(FBot& B, const AXGearCCPawn* P, float TNow);
 	TArray<FBot> Bots;
 	UPROPERTY() TObjectPtr<UXGearCCRules> Rules;
 	int32 Seed = 0;

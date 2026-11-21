@@ -385,6 +385,7 @@ void AXGearCCGameMode::FirstTick()
 	bFirstTickDone = true;
 	StartReal = FPlatformTime::Seconds();
 	Brd().EnsureLayout();
+	Brd().SyncSideSwap();   // 🔴 段 7: 出撃の側の入れ替え（試しの口・-ExecCmds の cvar はここで初めて読める・仮配置と規則の前）
 	// ---- シェル（確認部屋の入口・Esc）----
 	//   🔴 ここは初回 Tick（-ExecCmds の cvar は BeginPlay より後に効く）。xgear.Shell 0（無人リグ）ならシェルを作らない。
 	//   🔴 TITLE へ落とさない: TITLE は王の蓋（AXGearKingLid = PRISMFALL のクラス）を建てる。CC のマップへ直に来たときは

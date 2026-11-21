@@ -8,12 +8,19 @@
 
 #include "CoreMinimal.h"
 
+class AXGearCCPawn;
+
 namespace XGearCCVfx
 {
 	bool On(const class UWorld* W);   // Niagara の効果を出すか（xgear.CCFxLook 2・描く所だけ）
 	void Muzzle(class UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon, float DistToCamCm);
 	void Hit(class UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32 LocalTeam, int32 Weapon, bool bOnPawn, float SplashRM);
 	void Kill(class UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam);
+	// 🔴 段 7（Ric の判定 docs/78 §5m-4・監査 段 6 c B-1・段 7 a L-7）: 敵の機体の上・位置に出す物の物差し = 1 つ。
+	//    印つき（味方のスキャン・ドローン・分身を撃った）か、カメラから船体の箱の中の点が見える。見通しの無い敵の位置を、効果で教えない
+	bool FoeSeen(class UWorld* W, const AXGearCCPawn* P, int32 LocalTeam);
+	void KillPawn(class UWorld* W, const AXGearCCPawn* Victim, int32 LocalTeam);   // 倒れた機体の効果（敵 = 物差しを通す / 味方 = そのまま）
+	void KillLosStat(int32& OutSeen, int32& OutHidden, int32& OutHiddenShown, int32& OutSkipped, int32& OutCvar);
 	void Status(class UWorld* W, const FVector& Pos, int32 Kind);   // 0 麻痺 / 1 減速 / 2 封印 / 3 破甲（色は docs/92 §2）
 	void Field(class UWorld* W, const FVector& Pos, int32 Kind, float RadiusM, int32 Team, int32 LocalTeam);   // 1 回復 / 2 アンカー / 3 天蓋
 	void Cast(class UWorld* W, const FVector& Pos, int32 Team, int32 LocalTeam);

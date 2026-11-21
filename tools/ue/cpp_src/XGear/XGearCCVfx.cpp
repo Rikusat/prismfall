@@ -1,5 +1,9 @@
 #include "XGearCCVfx.h"
 #include "XGearCCCfg.h"
+#include "XGearCCPawn.h"        // 段 7: 見通しの物差し（船体の箱）
+#include "XGearCCTeamState.h"   // 段 7: 印つき
+#include "XGearCCGameState.h"
+#include "Components/BoxComponent.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
@@ -212,3 +216,53 @@ void LogStat(const UWorld* W, float EveryS)
 	       NSpawn[0], NSpawn[1], NSpawn[2], NSpawn[3], NSpawn[4], NSpawn[5], NNull, NCapped, NMissing, NEngineFallback, LiveCount(W), GMaxLive, GSrc != 0 ? TEXT("X-GEAR の物") : TEXT("エンジンの雛形"));
 }
 }
+
+// ════ 段 7: 敵の位置に出す物の物差し（見通し）と、撃破の効果の門 ════
+namespace
+{
+	int32 GKillLos = 1;
+	FAutoConsoleVariableRef CVarKillLos(TEXT("xgear.CCVfxKillLos"), GKillLos,
+		TEXT("CC: 敵の撃破の効果（上へ抜ける光の筋）に、状態の効果と同じ条件（印つき or 船体の点への見通し）を掛ける（1 = 既定 = Ric の判定 docs/78 §5m-4 / 0 = 前の作り = 陰性対照）"));
+	int32 KillFoeSeenN = 0, KillFoeHiddenN = 0, KillFoeHiddenShownN = 0, KillFoeSkippedN = 0;
+}
+
+namespace XGearCCVfx
+{
+bool FoeSeen(UWorld* W, const AXGearCCPawn* P, int32 LocalTeam)
+{
+	if (!W || !P) { return false; }
+	const AXGearCCTeamState* Ts = AXGearCCTeamState::Get(W, LocalTeam);
+	const AXGearCCGameState* Gs = AXGearCCGameState::Get(W);
+	if (Ts && Gs && Ts->IsMarked(P, Gs->Now())) { return true; }
+	FVector CamP = FVector::ZeroVector; FRotator CamR = FRotator::ZeroRotator;
+	if (APlayerController* PC = W->GetFirstPlayerController()) { PC->GetPlayerViewPoint(CamP, CamR); }
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	const FCollisionQueryParams Q(SCENE_QUERY_STAT(XGearCCVfxLos), false);
+	FHitResult H;
+	const float TopZ = P->Hull ? FMath::Max(4.f, float(P->Hull->GetScaledBoxExtent().Z) - 6.f) : 30.f;
+	for (const float Zo : { 60.f, 0.f, TopZ })
+	{
+		if (!W->LineTraceSingleByObjectType(H, CamP, P->GetActorLocation() + FVector(0.f, 0.f, Zo), Obj, Q)) { return true; }
+	}
+	return false;
+}
+
+void KillPawn(UWorld* W, const AXGearCCPawn* Victim, int32 LocalTeam)
+{
+	if (!On(W) || !Victim) { return; }
+	if (Victim->Team != LocalTeam)
+	{
+		const bool bSeen = FoeSeen(W, Victim, LocalTeam);
+		if (bSeen) { ++KillFoeSeenN; } else { ++KillFoeHiddenN; }
+		if (!bSeen && GKillLos != 0) { ++KillFoeSkippedN; return; }
+		if (!bSeen) { ++KillFoeHiddenShownN; }
+	}
+	Kill(W, Victim->GetActorLocation(), Victim->Team, LocalTeam);
+}
+
+void KillLosStat(int32& OutSeen, int32& OutHidden, int32& OutHiddenShown, int32& OutSkipped, int32& OutCvar)
+{
+	OutSeen = KillFoeSeenN; OutHidden = KillFoeHiddenN; OutHiddenShown = KillFoeHiddenShownN; OutSkipped = KillFoeSkippedN; OutCvar = GKillLos;
+}
+}   // namespace XGearCCVfx

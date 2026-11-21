@@ -49,6 +49,8 @@ namespace XGearCCCfg
 	class UFont* HudFont();
 
 	// ---- 手元の見えの設定 ----
+	int32 Balance();                    // 段 7: xgear.CCBalance（0 = 倍率なし）
+	float BalDmgK(int32 Role);          // 段 7: 主射撃のダメージの役ごとの倍率（0 のとき 1.0）
 	float GlowMul();                    // 機体の足元の灯の倍率（xgear.CCGlowMul・既定 1）
 	float HeadMul();                    // 機体の前照灯の倍率（xgear.CCHeadMul・既定 1）
 	int32 BlueCandIdx();

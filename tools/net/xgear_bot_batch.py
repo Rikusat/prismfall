@@ -34,6 +34,7 @@ import xgear_live as LIVE  # noqa: E402  模擬試合の文字の実況（読む
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT_DIR = os.path.join(REPO, "tools", "look", "cc_final", "s5")
 RE_RES = re.compile(r"\[CC-MATCH\] 結果 (.*?) ｜(.*)$")
+SEG_KEYS = ("name", "team", "role", "t0", "t1", "k", "a", "d", "dmg", "heal", "cap", "useq", "usee", "usef", "fly")
 BOT_KEYS = ("name", "team", "role", "k", "a", "d", "dmg", "heal", "cap", "stuck", "idle", "alive", "dist", "visit", "nopath", "obj", "useq", "usee", "usef", "fly", "blocked")
 
 
@@ -80,7 +81,19 @@ def parse_log(path):
                             b[key] = float(f[i]) if "." in f[i] else int(f[i])
                     bots.append(b)
             rec["bots"] = bots
-        for tag, key in (("[CC-FF] ", "ff"), ("[CC-BOT] 終わり", "bot_end"), ("[CC-BOT-EYE]", "eye"), ("[CC-BOT-SKILL]", "skills"), ("[CC-BOT-ROLE]", "roleswap")):
+        if "[CC-BOT-SEG]" in l and "｜" in l:
+            # 段 7（Ric 2026-11-21）: ロールごとの区間（乗り換えた試合で、数を乗っていたロールに付ける）
+            segs = []
+            for tok in l.split("｜", 1)[1].split():
+                if tok.startswith("seg="):
+                    f = tok[4:].split(",")
+                    if len(f) >= len(SEG_KEYS):
+                        sg = {"name": f[0]}
+                        for i, key in enumerate(SEG_KEYS[1:], 1):
+                            sg[key] = float(f[i]) if "." in f[i] else int(f[i])
+                        segs.append(sg)
+            extra["segs"] = segs
+        for tag, key in (("[CC-FF] ", "ff"), ("[CC-BOT] 終わり", "bot_end"), ("[CC-BOT-EYE]", "eye"), ("[CC-BOT-SKILL]", "skills"), ("[CC-BOT-ROLE]", "roleswap"), ("[CC-SIDE]", "side"), ("[CC-RULE7]", "rule7"), ("[CC-JOBS]", "jobs")):
             if tag in l and ("試合の終わり" in l or key != "ff"):
                 extra[key] = l[l.index(tag):].strip()[:1500]
     return (rec if rec else None), extra

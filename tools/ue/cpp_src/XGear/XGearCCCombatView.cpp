@@ -100,24 +100,7 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			if (Pv->Team != Ltv)
 			{
 				// 🔴 監査 段 6 c B-1: 敵 = 頭上の印と同じ条件（印つき or カメラから船体の箱の中の点が見える）。見通しの無い敵の上に効果を出すと、壁越しに位置と状態が分かる
-				bool bSeen = false;
-				const AXGearCCTeamState* Tsv = AXGearCCTeamState::Get(Wv, Ltv);
-				const AXGearCCGameState* Gsv = AXGearCCGameState::Get(Wv);
-				if (Tsv && Gsv && Tsv->IsMarked(Pv, Gsv->Now())) { bSeen = true; }
-				if (!bSeen)
-				{
-					FVector CamPv = FVector::ZeroVector; FRotator CamRv = FRotator::ZeroRotator;
-					if (APlayerController* PCv = Wv->GetFirstPlayerController()) { PCv->GetPlayerViewPoint(CamPv, CamRv); }
-					FCollisionObjectQueryParams ObjV;
-					ObjV.AddObjectTypesToQuery(ECC_WorldStatic);
-					const FCollisionQueryParams Qv(SCENE_QUERY_STAT(XGearCCVfxLos), false);
-					FHitResult Hv;
-					const float TopZ = Pv->Hull ? FMath::Max(4.f, float(Pv->Hull->GetScaledBoxExtent().Z) - 6.f) : 30.f;
-					for (const float Zo : { 60.f, 0.f, TopZ })
-					{
-						if (!Wv->LineTraceSingleByObjectType(Hv, CamPv, Pv->GetActorLocation() + FVector(0.f, 0.f, Zo), ObjV, Qv)) { bSeen = true; break; }
-					}
-				}
+				const bool bSeen = XGearCCVfx::FoeSeen(Wv, Pv, Ltv);   // 🔴 段 7: 物差しは 1 つ（撃破の効果・撃破の印と同じ関数）
 				if (bSeen) { ++VfxFoeSeenN; } else { ++VfxFoeHiddenN; }
 				if (!bSeen && GXGearCCVfxFoeLos != 0) { ++VfxFoeSkippedN; continue; }
 				if (!bSeen) { ++VfxFoeHiddenShownN; }
@@ -130,6 +113,10 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 			for (auto Itk = VfxStatusNext.CreateIterator(); Itk; ++Itk) { if (!Itk.Key().IsValid()) { Itk.RemoveCurrent(); } }   // 監査 段 6 c C-8: 消えた機体の鍵を掃除
 			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX-LOS] 敵の状態の効果（xgear.CCVfxFoeLos %d）: 出す機会 = 見通しが在った %d・船体の点が全部塞がれていた %d ｜ 塞がれていたのに出した %d（0 であるべき）・見送った %d"),
 			       GXGearCCVfxFoeLos, VfxFoeSeenN, VfxFoeHiddenN, VfxFoeHiddenShownN, VfxFoeSkippedN);
+			int32 Ks = 0, Kh = 0, Khs = 0, Kk = 0, Kc = 1;
+			XGearCCVfx::KillLosStat(Ks, Kh, Khs, Kk, Kc);
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX-LOS] 敵の撃破の効果（xgear.CCVfxKillLos %d）: 出す機会 = 見通しが在った %d・船体の点が全部塞がれていた %d ｜ 塞がれていたのに出した %d（0 であるべき）・見送った %d"),
+			       Kc, Ks, Kh, Khs, Kk);
 		}
 		if (const AXGearCCGameState* GSf = AXGearCCGameState::Get(Wv))
 		{
