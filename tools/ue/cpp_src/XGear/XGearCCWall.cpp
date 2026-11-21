@@ -14,6 +14,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "XGearCCCfg.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -208,6 +209,7 @@ void AXGearCCWall::Tick(float DeltaSeconds)
 				{
 					M->SetScalarParameterValue(TEXT("EmissiveMul"), 2.4f);
 					M->SetScalarParameterValue(TEXT("OpacityMul"), 0.32f);   // 面は薄く（縁の線 = 見えの器が描く）
+					M->SetScalarParameterValue(TEXT("NearFade"), XGearCCCfg::FxLook() >= 2 ? 1.f : 0.f);   // 🔴 段 6 c: 壁の内・すぐ前に居ても画面が白く霞まない（カメラの 0.8〜4 m で薄れる）
 				}
 			}
 		}
