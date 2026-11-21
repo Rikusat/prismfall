@@ -411,14 +411,17 @@ namespace
 	}
 }
 
-FParams XGearCCBot::MakeParams(int32 Level)
+FParams XGearCCBot::MakeParams(int32 Level, float GapK)
 {
 	FParams P;
 	P.Level = FMath::Clamp(Level, 0, 2);
-	P.ReactSec = Bot::ReactSec[P.Level];
-	P.AimRateDps = Bot::AimRateDps[P.Level];
-	P.AimNoiseDeg = Bot::AimNoiseDeg[P.Level];
-	P.LeadK = Bot::LeadK[P.Level];
+	// 🔴 段 8（Ric 2026-11-22）: 段の幅 = 普通（段 1）の値 +（表の値 − 普通の値）× GapK。普通は GapK に依らない
+	const float K = FMath::Clamp(GapK, 0.f, 1.f);
+	auto Mix = [&](const float* T) { return T[1] + (T[P.Level] - T[1]) * K; };
+	P.ReactSec = Mix(Bot::ReactSec);
+	P.AimRateDps = Mix(Bot::AimRateDps);
+	P.AimNoiseDeg = Mix(Bot::AimNoiseDeg);
+	P.LeadK = Mix(Bot::LeadK);
 	return P;
 }
 

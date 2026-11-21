@@ -43,6 +43,8 @@ public:
 	FVector2D ScanXY[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
 	float ScanAt[2] = { -1000.f, -1000.f };
 	float ContestMajoritySec = 0.f;   // 段 7 の候補の規則: 争奪の間に持ち主へ入った秒（計器）
+	TMap<TWeakObjectPtr<AXGearCCPawn>, int32> DecoyHitN;   // 段 8 の候補（xgear.CCDecoyPopHits > 1 のときだけ使う）: 分身が受けた当たりの数
+	int32 TrailRespawnN = 0, DecoySoakN = 0;               // 段 8 の候補の計器: 負けている側の復帰を短くした回数・分身が割れずに受けた当たり
 	int32 DyingSkippedRew = 0, DyingKeptRew = 0;   // 監査 段 7 b D-3: そのうち巻き戻しの箱の枝（残り = 誘導の的の枝）
 	int32 DyingSkipped = 0, DyingKept = 0;   // 監査 段 7 a L-3 の計器: 消えかけの機体を的から外した / 外さなかった（xgear.CCSkipDying 0）回数
 	int32 DecoyGoneWithOwner = 0;     // 段 7: 本物が倒れた刻みに消した分身の数（計器）

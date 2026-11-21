@@ -117,7 +117,7 @@ namespace XGearCCBot
 		int32 Level = 1;
 		float ReactSec = 0.30f, AimRateDps = 200.f, AimNoiseDeg = 1.8f, LeadK = 0.85f;
 	};
-	FParams MakeParams(int32 Level);
+	FParams MakeParams(int32 Level, float GapK = 1.f);   // GapK = 段の幅（1 = 表のまま・小さいほど普通の段へ寄る・回す役が xgear.CCBotLevelGapK を渡す）
 
 	// ════ 道の網（XGearCCBotNav.cpp が盤面の経路と周回の折れ線から作る・頭は読むだけ）════
 	struct FNavNode

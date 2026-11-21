@@ -28,6 +28,18 @@ static float GXGearCCPreSec = 5.f;
 static FAutoConsoleVariableRef CVarXGearCCPreSec(TEXT("xgear.CCPreSec"), GXGearCCPreSec, TEXT("CC 出撃の秒読み 秒（既定 5）"));
 static float GXGearCCRespawnSec = 8.f;
 static FAutoConsoleVariableRef CVarXGearCCRespawnSec(TEXT("xgear.CCRespawnSec"), GXGearCCRespawnSec, TEXT("CC 復帰までの秒（既定 8）"));
+// 🔴 段 8（Ric 2026-11-22）: 候補の口。どれも既定 = 前と同じ規則（測るだけ・既定にしない = Ric の判定）
+static int32 GXGearCCDecoyPopHits = 1;
+static FAutoConsoleVariableRef CVarXGearCCDecoyPopHits(TEXT("xgear.CCDecoyPopHits"), GXGearCCDecoyPopHits,
+	TEXT("CC 候補（ジャマーの件）: 影分身が割れるまでの当たりの回数。1 = 既定 = 1 回で割れる / N = N 回目で割れる"));
+static float GXGearCCTrailRespawnK = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCTrailRespawnK(TEXT("xgear.CCTrailRespawnK"), GXGearCCTrailRespawnK,
+	TEXT("CC 候補（接戦の件）: 点差が xgear.CCTrailGap 以上で負けている側の、復帰までの秒 × この値。1.0 = 既定 = 同じ"));
+static float GXGearCCTrailGap = 30.f;
+static FAutoConsoleVariableRef CVarXGearCCTrailGap(TEXT("xgear.CCTrailGap"), GXGearCCTrailGap, TEXT("CC 候補（接戦の件）: 負けている側と数える点差（既定 30）"));
+static float GXGearCCEndgameScoreK = 1.f;
+static FAutoConsoleVariableRef CVarXGearCCEndgameScoreK(TEXT("xgear.CCEndgameScoreK"), GXGearCCEndgameScoreK,
+	TEXT("CC 候補（接戦の件）: 終盤・延長の点の入り × この値。1.0 = 既定 = 同じ"));
 static float GXGearCCRespawnEndSec = 10.f;
 static FAutoConsoleVariableRef CVarXGearCCRespawnEndSec(TEXT("xgear.CCRespawnEndSec"), GXGearCCRespawnEndSec, TEXT("CC 終盤の復帰までの秒（既定 10）"));
 static float GXGearCCCoreNeutSec = 4.f;
@@ -194,6 +206,8 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	EndWhy = Why;
 	UE_LOG(LogTemp, Warning, TEXT("[CC-JOBS] 試合の終わり: 壁が止めた弾 %lld・壁が受けたダメージ %.0f・天蓋が止めた弾 %lld・置いた壁 %d ｜ 突進が触れた %d・ゲートインパクトが当たった %d ｜ 割れた分身 %d / 出した %d ｜ 付けた印 %d ｜ 落とされたドローン %d / 出した %d"),
 	       WallHits, WallDamage, CanopyHits, WallsPlaced, DashHits, ImpactHits, DecoysPopped, DecoysMade, MarksMade, DronesDown, DronesSent);   // 🔴 段 7（docs/90 K3）: 記録の行だけ
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE8] 試合の終わり・候補の口: 分身が割れるまでの当たり xgear.CCDecoyPopHits %d（割れずに受けた当たり %d）・負けている側の復帰 xgear.CCTrailRespawnK %.2f（点差 %.0f 以上・短くした回数 %d）・終盤の点 xgear.CCEndgameScoreK %.2f"),
+	       GXGearCCDecoyPopHits, DecoySoakN, GXGearCCTrailRespawnK, GXGearCCTrailGap, TrailRespawnN, GXGearCCEndgameScoreK);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE7] 試合の終わり: 本物が倒れた刻みに消した分身 %d・争奪の間に持ち主へ入った秒 %.1f（xgear.CCContestMajorityK %.2f）・消えかけの機体を的から外した %d（うち巻き戻しの箱 %d・残り = 誘導の的）・外さなかった %d（うち巻き戻しの箱 %d・xgear.CCSkipDying 0 の陰性対照）・数の調整 xgear.CCBalance %d"), DecoyGoneWithOwner, ContestMajoritySec, GXGearCCContestMajorityK, DyingSkipped, DyingSkippedRew, DyingKept, DyingKeptRew, XGearCCCfg::Balance());
 	int32 Win = (GS->ScoreA > GS->ScoreB) ? 0 : ((GS->ScoreB > GS->ScoreA) ? 1 : -1);
 	if (Win < 0) { Win = (CoreLastOwner >= 0) ? CoreLastOwner : 2; }   // 同点 = コアを最後に持っていた側 → それも無ければ引き分け
@@ -247,7 +261,14 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 	bPendingHitSrc = false;
 	if (!InPlay() || !Target || Target->bDead || Amount <= 0.f) { return 0.f; }
 	if (!CanHarm(From, Target)) { return 0.f; }   // 🔴 敵対の効果の口（スキルの状態の付与も同じ関数を通る）
-	if (Target->bIsDecoy) { PopDecoy(Target, From); return 0.f; }   // 🔴 段 4 波 4: 影分身は 1 回当たると割れる（撃った敵に印）
+	if (Target->bIsDecoy)
+	{
+		// 🔴 段 8 の候補: 既定（1）= 1 回当たると割れる。N > 1 = N 回目で割れる（それまでは当たりを吸うだけ）
+		if (GXGearCCDecoyPopHits > 1 && ++DecoyHitN.FindOrAdd(Target) < GXGearCCDecoyPopHits) { ++DecoySoakN; return 0.f; }
+		DecoyHitN.Remove(Target);
+		PopDecoy(Target, From);
+		return 0.f;
+	}   // 🔴 段 4 波 4: 影分身は 1 回当たると割れる（撃った敵に印）
 	if (Target->RoleIdx == 1 && int32(GS->CoreOwner) == Target->Team && InCore(Target)) { Amount *= Skill::GuardDamageK; }   // 🔴 段 4 波 2: 守りの構え
 	if (Now() < Target->Sk.ArmorBreakUntil) { Amount *= Skill::BreakK; }   // 🔴 段 4 波 4: 破甲（受けるダメージ +25%・誰の弾でも）
 	if (From)
@@ -329,7 +350,8 @@ void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* 
 		GS->KillFeed.Add(Kr);
 		while (GS->KillFeed.Num() > 6) { GS->KillFeed.RemoveAt(0); }
 	}
-	const float Wait = (GS->Phase == EXGearCCPhase::Playing) ? GXGearCCRespawnSec : GXGearCCRespawnEndSec;
+	float Wait = (GS->Phase == EXGearCCPhase::Playing) ? GXGearCCRespawnSec : GXGearCCRespawnEndSec;
+	if (GXGearCCTrailRespawnK != 1.f && GS->Score(Target->Team) + GXGearCCTrailGap <= GS->Score(1 - Target->Team)) { Wait *= FMath::Clamp(GXGearCCTrailRespawnK, 0.2f, 2.f); ++TrailRespawnN; }   // 段 8 の候補
 	for (FHome& H : Homes) { if (H.P.Get() == Target) { H.RespawnAt = Now() + Wait; } }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE] t=%.2f 撃破 %s（チーム %s）← %s（%s）｜ 復帰まで %.0f 秒"), MatchT(), *Target->GetName(), Target->Team == 0 ? TEXT("A") : TEXT("B"),
 	       From ? *From->GetName() : TEXT("—"), Kind ? Kind : TEXT("?"), Wait);
@@ -452,7 +474,8 @@ void UXGearCCRules::TickCore(float Dt)
 	// 得点: コアを持ち・内部に味方が居て・敵が居ない間 1 P/s + 持っているサブ拠点 1 つごとに +1
 	if (Owner >= 0 && N[Owner] > 0 && N[1 - Owner] == 0)
 	{
-		const float Rate = 1.f + ((GS->SubOwner0 == Owner) ? 1.f : 0.f) + ((GS->SubOwner1 == Owner) ? 1.f : 0.f);
+		float Rate = 1.f + ((GS->SubOwner0 == Owner) ? 1.f : 0.f) + ((GS->SubOwner1 == Owner) ? 1.f : 0.f);
+		if (GXGearCCEndgameScoreK != 1.f && (GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime)) { Rate *= FMath::Clamp(GXGearCCEndgameScoreK, 0.25f, 4.f); }   // 段 8 の候補
 		if (Owner == 0) { GS->ScoreA += Rate * Dt; } else { GS->ScoreB += Rate * Dt; }
 	}
 	else if (GXGearCCContestMajorityK > 0.f && Owner >= 0 && N[Owner] > N[1 - Owner] && N[1 - Owner] > 0)

@@ -34,6 +34,9 @@ static FAutoConsoleVariableRef CVarXGearCCBotPatrolDir(TEXT("xgear.CCBotPatrolDi
 static int32 GXGearCCBotRngMix = 1;
 static FAutoConsoleVariableRef CVarXGearCCBotRngMix(TEXT("xgear.CCBotRngMix"), GXGearCCBotRngMix,
 	TEXT("CC bot: 個性の乱数の種の作り。1 = 既定 = 種と並びの番号を混ぜてから種にする / 0 = 前の作り = 足し算のまま（番号ごとの乱数が等差で並ぶ = チームの間で個性が系統的にずれる）"));
+static float GXGearCCBotLevelGapK = 0.33f;
+static FAutoConsoleVariableRef CVarXGearCCBotLevelGapK(TEXT("xgear.CCBotLevelGapK"), GXGearCCBotLevelGapK,
+	TEXT("CC bot: 強さの段の幅（弱い・強いの数を、普通の数からどれだけ離すか）。1.0 = 前の表のまま（1 段の差で 3 戦 3 勝・点差 150〜330 = 急すぎた）/ 既定は段 8 で測って決めた値。普通（段 1）は変わらない"));
 static int32 GXGearCCBotSlotFlip = 0;
 static FAutoConsoleVariableRef CVarXGearCCBotSlotFlip(TEXT("xgear.CCBotSlotFlip"), GXGearCCBotSlotFlip,
 	TEXT("CC の試し（無人の束）: 1 = bot の並びの番号を 2 機ずつ入れ替える（個性の乱数の流れと回す順を、チーム A と B で入れ替える）/ 0 = 既定"));
@@ -157,7 +160,7 @@ void UXGearCCBots::Attach()
 		B.P = P;
 		const int32 Slot = Bots.Num() - 1;
 		const int32 Lv = (P->Team == 0) ? ((GXGearCCBotLevelA >= 0) ? GXGearCCBotLevelA : GXGearCCBotLevel) : ((GXGearCCBotLevelB >= 0) ? GXGearCCBotLevelB : GXGearCCBotLevel);
-		B.Par = MakeParams(Lv);
+		B.Par = MakeParams(Lv, GXGearCCBotLevelGapK);
 		if (GXGearCCBotRngMix != 0)
 		{
 			// 🔴 段 7: 種と番号を混ぜる（32 ビットの混ぜ = murmur3 の仕上げ）。前の作りは番号の倍数を足すだけ = 線形合同法の出力が番号で等差に並んだ
@@ -188,6 +191,7 @@ void UXGearCCBots::Attach()
 		B.Mem.SwapDeficit = (GXGearCCBotSwap == 2) ? -100000.f : Bot::SwapDeficit;
 		// 🔴 入力を置く順をそろえる: 規則の側（GameMode）→ 運動 → 機体。bot の入力は規則の側の Tick で置き、同じフレームの運動の刻みが使う
 		if (GM) { P->Move->PrimaryComponentTick.AddPrerequisite(GM, GM->PrimaryActorTick); }
+		if (Slot == 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] 強さの段の幅 xgear.CCBotLevelGapK %.2f（1.0 = 前の表）"), GXGearCCBotLevelGapK); }
 		UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] 付けた: 番号 %d = %s（チーム %s・%s・強さ %d）"), Slot, *P->NameTag, P->Team == 0 ? TEXT("A") : TEXT("B"),
 		       Roles[FMath::Clamp(P->RoleIdx, 0, RoleCount() - 1)].Name, Lv);
 	}
