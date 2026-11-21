@@ -28,6 +28,9 @@ using namespace XGearCC;
 static int32 GXGearCCHudKillMark = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudKillMark(TEXT("xgear.CCHudKillMark"), GXGearCCHudKillMark,
 	TEXT("CC 段 7（K10 の B 軸）: 倒した相手の位置に「撃破」の印（UMG の版だけ）。出せたフレームは中央下の板を出さない。1 = 既定 / 0 = 前の板だけ"));
+static int32 GXGearCCHudCoreMark = 1;
+static FAutoConsoleVariableRef CVarXGearCCHudCoreMark(TEXT("xgear.CCHudCoreMark"), GXGearCCHudCoreMark,
+	TEXT("CC p183: コアの方向の印（コアの外に居る間・コアの位置か画面の端に小さい菱形と距離・UMG の版だけ）。1 = 既定 / 0 = 前の形"));
 static int32 GXGearCCHudKillMarkAny = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudKillMarkAny(TEXT("xgear.CCHudKillMarkAny"), GXGearCCHudKillMarkAny,
 	TEXT("CC の試し（監査 段 7 b D-2）: 1 = 味方の撃破も『撃破の印』の決めに入れる（見通しの無い敵の撃破が画面の内で起きる場面を作る = 見通しの門の証人）/ 0 = 既定 = 自分の撃破だけ"));
@@ -432,6 +435,42 @@ void AXGearCCHUD::DrawHUD()
 					DrawRect(Tc, Bx, By, Bw * FMath::Clamp(BarHP / Ot->MaxHP, 0.f, 1.f), Bh);
 				}
 			}
+			// 🔴 p183（批評役 6 ラウンド目・A 軸）: コアの方向の印。コアの外に居る間、コアの位置（画面の外なら端）に小さい菱形と距離
+			if (LookIsList() && GXGearCCHudCoreMark != 0 && CCB && !Me->bDead && Me->MaxHP > 0.f)
+			{
+				const float CoreDistM = float(Me->MapXY().Size());
+				if (CoreDistM > CCB->ZoneRM + 4.f)
+				{
+					float Zc = 0.f;
+					if (!Me->InteriorFloorZM(Zc)) { Zc = 0.f; }
+					const FVector CoreW = UXGearCCBoard::MapToWorld(FVector2D::ZeroVector, (Zc + 6.f) * 100.f);
+					const AXGearCCGameState* GSc = AXGearCCGameState::Get(GetWorld());
+					const int32 OwnC = GSc ? int32(GSc->CoreOwner) : -1;
+					FLinearColor Mc = (GSc && GSc->bCoreContested) ? FLinearColor(1.f, 0.78f, 0.28f, 1.f) : (OwnC >= 0 ? XGearCCCfg::TeamColor(OwnC, Me->Team) : FLinearColor(0.92f, 0.94f, 1.f, 1.f));
+					Mc.A = 0.92f;
+					const FVector Sc0 = Project(CoreW);
+					float Mx = Sc0.X, My = Sc0.Y;
+					if (Sc0.Z > 0.f) { Mx = FMath::Clamp(Mx, W * 0.07f, W * 0.93f); My = FMath::Clamp(My, H * 0.17f, H * 0.78f); }
+					else
+					{
+						// カメラの後ろ = 左右の端へ（カメラの向きに対するコアの向き）
+						FVector CamPc = FVector::ZeroVector; FRotator CamRc = FRotator::ZeroRotator;
+						if (PlayerOwner) { PlayerOwner->GetPlayerViewPoint(CamPc, CamRc); }
+						const float RelYaw = FRotator::NormalizeAxis(float((CoreW - CamPc).GetSafeNormal2D().Rotation().Yaw) - float(CamRc.Yaw));
+						Mx = (RelYaw >= 0.f) ? W * 0.93f : W * 0.07f; My = H * 0.50f;
+					}
+					const float Rm = H * 0.011f;
+					const FLinearColor Md(0.f, 0.f, 0.02f, 0.75f);
+					for (int32 Pass = 0; Pass < 2; ++Pass)
+					{
+						const FLinearColor Cm = Pass == 0 ? Md : Mc;
+						const float Tm = Pass == 0 ? 5.f : 2.5f;
+						DrawLine(Mx, My - Rm, Mx + Rm, My, Cm, Tm); DrawLine(Mx + Rm, My, Mx, My + Rm, Cm, Tm);
+						DrawLine(Mx, My + Rm, Mx - Rm, My, Cm, Tm); DrawLine(Mx - Rm, My, Mx, My - Rm, Cm, Tm);
+					}
+					LookTextAt(Mx, My + Rm + H * 0.004f, FString::Printf(TEXT("コア %d m"), FMath::RoundToInt(CoreDistM)), Mc, 1.15f * H / 900.f, 1);
+				}
+			}
 			// 🔴 段 7（K10 の B 軸）: 倒した相手の位置に「撃破」の印（割れて離れる菱形 + 名前）。出せたフレームは中央下の板を出さない（2 度言わない）
 			bLookKillAnchored = false;
 			if (LookIsList() && GXGearCCHudKillMark != 0 && (Me->KillFlashT > 0.f || GXGearCCHudKillMarkAny != 0))
@@ -472,19 +511,26 @@ void AXGearCCHUD::DrawHUD()
 							const float Life = FMath::Clamp(Kt / 1.8f, 0.f, 1.f);
 							const float Ak = 1.f - Life * Life;
 							const float Pop = FMath::Min(1.f, Kt / 0.25f);
-							const float Rk = H * (0.020f + 0.012f * Pop);
+							const float Rk = H * (0.026f + 0.014f * Pop);   // p183: 大きく
 							const float Gk = Rk * 0.45f * Pop;   // 4 つの辺が外へ離れる（切り子が砕ける形 = docs/92 §6.3）
 							const FLinearColor Kc(1.f, 0.72f, 0.45f, Ak), Kd(0.f, 0.f, 0.02f, 0.75f * Ak);
 							for (int32 Pass = 0; Pass < 2; ++Pass)
 							{
 								const FLinearColor Cc = Pass == 0 ? Kd : Kc;
-								const float Th = Pass == 0 ? 6.f : 3.f;
+								const float Th = Pass == 0 ? 9.f : 5.f;   // p183: 太く（白い結晶の前で沈まない）
 								DrawLine(Sk.X + Gk, Sk.Y - Rk - Gk, Sk.X + Rk + Gk, Sk.Y - Gk, Cc, Th);
 								DrawLine(Sk.X + Rk + Gk, Sk.Y + Gk, Sk.X + Gk, Sk.Y + Rk + Gk, Cc, Th);
 								DrawLine(Sk.X - Gk, Sk.Y + Rk + Gk, Sk.X - Rk - Gk, Sk.Y + Gk, Cc, Th);
 								DrawLine(Sk.X - Rk - Gk, Sk.Y - Gk, Sk.X - Gk, Sk.Y - Rk - Gk, Cc, Th);
 							}
-							LookTextAt(Sk.X, Sk.Y - Rk - Gk - H * 0.045f, FString::Printf(TEXT("撃破  %s"), *Vn), Kc, 1.5f * H / 900.f, 1);
+							{
+								// p183: 字を大きく + 暗い下地（白い結晶の前で読める）
+								const FString Ks = FString::Printf(TEXT("撃破  %s"), *Vn);
+								const float Ss = 1.9f * H / 900.f, Twk = LookTextW(Ks, Ss), Thk = LookTextH(Ss);
+								const float Yk = Sk.Y - Rk - Gk - H * 0.064f;
+								LookTileAt(Sk.X - Twk * 0.5f - H * 0.010f, Yk - H * 0.003f, Twk + H * 0.020f, Thk + H * 0.008f, FLinearColor(0.02f, 0.03f, 0.06f, 0.62f * Ak), true);
+								LookTextAt(Sk.X, Yk, Ks, Kc, Ss, 1);
+							}
 							bLookKillAnchored = true;
 							if (Kt < LookKillMarkLastKt) { ++LookKillAnchoredN; UE_LOG(LogTemp, Warning, TEXT("[CC-HUD] 撃破の印を相手の位置に出した（%s・画面 %.0f, %.0f・累計 %d・見通しが無くて板にした %d）"), *Vn, Sk.X, Sk.Y, LookKillAnchoredN, LookKillMarkHiddenN); }
 							LookKillMarkLastKt = Kt;

@@ -72,6 +72,9 @@ static FAutoConsoleVariableRef CVarXGearCCTeamRim(TEXT("xgear.CCTeamRim"), GXGea
 	TEXT("CC 段 7: 機体の輪郭をチームの色で光らせる（重ね描きの材 M_CC_TeamRim・自機には付けない・xgear.CCFxLook 2 のときだけ）。1 = 既定 / 0 = 前の形"));
 static float GXGearCCTeamRimK = 1.2f;
 static FAutoConsoleVariableRef CVarXGearCCTeamRimK(TEXT("xgear.CCTeamRimK"), GXGearCCTeamRimK, TEXT("CC 段 7: チームの縁の光の強さ（既定 1.2・0〜2.5 に切る）"));
+static int32 GXGearCCPhaseGradeSnap = 0;
+static FAutoConsoleVariableRef CVarXGearCCPhaseGradeSnap(TEXT("xgear.CCPhaseGradeSnap"), GXGearCCPhaseGradeSnap,
+	TEXT("CC の撮影のリグ: 1 = 相の色を移りなしで即時に切り替える（同じ瞬間を 2 つの見えで撮る）/ 0 = 既定 = 1.5 秒で移る"));
 static int32 GXGearCCPhaseGrade = 1;
 static FAutoConsoleVariableRef CVarXGearCCPhaseGrade(TEXT("xgear.CCPhaseGrade"), GXGearCCPhaseGrade,
 	TEXT("CC 段 7: 終盤・延長・決着で画の色を区切る（カメラの後処理・1.5 秒で移る・xgear.CCFxLook 2 のときだけ）。1 = 既定 / 0 = 前の形"));
@@ -2451,6 +2454,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			}
 			PhaseGradeG = FMath::FInterpConstantTo(PhaseGradeG, WantG, DeltaSeconds, 1.f / 1.5f);
 			PhaseGradeE = FMath::FInterpConstantTo(PhaseGradeE, WantE, DeltaSeconds, 1.f / 1.5f);
+			if (GXGearCCPhaseGradeSnap != 0) { PhaseGradeG = WantG; PhaseGradeE = WantE; }   // p183: 撮影のリグ = 即時
 			FPostProcessSettings& Ps = Cam->PostProcessSettings;
 			if (PhaseGradeG > 0.001f || PhaseGradeE > 0.001f)
 			{

@@ -665,19 +665,26 @@ void AXGearCCGameMode::Tick(float DeltaSeconds)
 			switch (ShotStep)
 			{
 			case 1: ShotPrevCv[0] = GetCv(TEXT("xgear.CCHudLook")); ShotPrevCv[1] = GetCv(TEXT("xgear.CCFxLook")); ShotPrevCv[2] = GetCv(TEXT("xgear.CCHud"));   // 撮る前の値を控える
+			        ShotPrevCv[3] = GetCv(TEXT("xgear.CCTeamRim")); ShotPrevCv[4] = GetCv(TEXT("xgear.CCHudKillMark")); ShotPrevCv[5] = GetCv(TEXT("xgear.CCPhaseGrade"));
 			        SetCv(TEXT("xgear.CCHudLook"), 0); SetCv(TEXT("xgear.CCFxLook"), 0); break;
 			case 2: FlowShot(*(FString(TEXT("a_")) + ShotName)); break;   // 最初の見え
 			case 3: SetCv(TEXT("xgear.CCHudLook"), 1); SetCv(TEXT("xgear.CCFxLook"), 1); break;
 			case 4: FlowShot(*(FString(TEXT("b_")) + ShotName)); break;   // 直に描く版（段 6 b の 1 回目）
-			case 5: SetCv(TEXT("xgear.CCHudLook"), 2); SetCv(TEXT("xgear.CCFxLook"), 2); break;
-			case 6: break;                                                  // UMG のウィジェットが一覧を受け取る 1 フレームを待つ
-			case 7: FlowShot(*(FString(TEXT("d_")) + ShotName)); break;   // UMG と UI 用の材の版 + Niagara
-			case 8: SetCv(TEXT("xgear.CCHud"), 0); break;
-			case 9: break;
-			case 10: FlowShot(*(FString(TEXT("c_")) + ShotName)); break;  // HUD なし（わざと崩した版）
-			default: SetCv(TEXT("xgear.CCHudLook"), ShotPrevCv[0]); SetCv(TEXT("xgear.CCFxLook"), ShotPrevCv[1]); SetCv(TEXT("xgear.CCHud"), ShotPrevCv[2]); break;   // 撮る前の値へ戻す
+			case 5: SetCv(TEXT("xgear.CCHudLook"), 2); SetCv(TEXT("xgear.CCFxLook"), 2);
+			        // 🔴 p183: 同じ瞬間の「前の見え」= 段 7 の世界の側の 3 つ（縁の光・撃破の印・相の色）を切った版。相の色はリグの間だけ即時に切り替える
+			        SetCv(TEXT("xgear.CCPhaseGradeSnap"), 1); SetCv(TEXT("xgear.CCTeamRim"), 0); SetCv(TEXT("xgear.CCHudKillMark"), 0); SetCv(TEXT("xgear.CCPhaseGrade"), 0); break;
+			case 6: break;                                                  // UMG のウィジェットが一覧を受け取る・縁の光が外れる 1 フレームを待つ
+			case 7: FlowShot(*(FString(TEXT("p_")) + ShotName)); break;   // 前の見え（UMG + Niagara・段 7 の 3 つなし）
+			case 8: SetCv(TEXT("xgear.CCTeamRim"), ShotPrevCv[3]); SetCv(TEXT("xgear.CCHudKillMark"), ShotPrevCv[4]); SetCv(TEXT("xgear.CCPhaseGrade"), ShotPrevCv[5]); break;
+			case 9: break;                                                  // 縁の光が付く 1 フレーム
+			case 10: break;
+			case 11: FlowShot(*(FString(TEXT("d_")) + ShotName)); break;  // 今の見え（UMG と UI 用の材の版 + Niagara + 段 7 の 3 つ）
+			case 12: SetCv(TEXT("xgear.CCHud"), 0); break;
+			case 13: break;
+			case 14: FlowShot(*(FString(TEXT("c_")) + ShotName)); break;  // HUD なし（わざと崩した版）
+			default: SetCv(TEXT("xgear.CCHudLook"), ShotPrevCv[0]); SetCv(TEXT("xgear.CCFxLook"), ShotPrevCv[1]); SetCv(TEXT("xgear.CCHud"), ShotPrevCv[2]); SetCv(TEXT("xgear.CCPhaseGradeSnap"), 0); break;   // 撮る前の値へ戻す
 			}
-			ShotStep = ShotStep >= 11 ? 0 : ShotStep + 1;
+			ShotStep = ShotStep >= 15 ? 0 : ShotStep + 1;
 		}
 		else if (Gs2 && Gs2->MatchStartTime >= 0.f)
 		{

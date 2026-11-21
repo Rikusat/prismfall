@@ -228,7 +228,7 @@ void AXGearCCHUD::DrawLookTop(AXGearCCPawn* Me, const AXGearCCGameState* G)
 	const bool bEndg = G->Phase == EXGearCCPhase::Endgame, bOver = G->Phase == EXGearCCPhase::Overtime;
 	const FLinearColor ClockC = bOver ? Hot : (bEndg ? Amber : FLinearColor::White);
 	const float Y1 = Py + H * 0.004f;
-	LText(Canvas, F, W * 0.5f, Y1 + H * 0.008f, FString::Printf(TEXT("%d:%02d"), FMath::FloorToInt(Rem) / 60, FMath::FloorToInt(Rem) % 60), ClockC, Sb * 1.9f, 1);
+	LText(Canvas, F, W * 0.5f, Y1 + H * 0.008f, FString::Printf(TEXT("%d:%02d"), FMath::FloorToInt(Rem) / 60, FMath::FloorToInt(Rem) % 60), ClockC, Sb * 2.4f, 1);   // p183: 時計を補足の字（1.05）の 2 倍以上に（批評役 6 ラウンド目・点検 1）
 	LText(Canvas, F, W * 0.5f - W * 0.050f, Y1, FString::Printf(TEXT("%d"), FMath::FloorToInt(G->Score(Mine))), Lift(CM, 0.35f), Sb * 2.7f, 2);
 	LText(Canvas, F, W * 0.5f + W * 0.050f, Y1, FString::Printf(TEXT("%d"), FMath::FloorToInt(G->Score(Theirs))), Lift(CT, 0.35f), Sb * 2.7f, 0);
 	LText(Canvas, F, Px + W * 0.010f, Y1 + H * 0.014f, TEXT("味方"), Lift(CM, 0.55f), Sb * 1.05f, 0);
