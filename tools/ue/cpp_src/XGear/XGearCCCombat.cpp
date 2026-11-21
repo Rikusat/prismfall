@@ -37,6 +37,18 @@ void UXGearCCRules::FireFrom(AXGearCCPawn* P)
 	P->MultiFire(Origin, Base.Vector(), uint8(WI));   // 見せ弾（全員・Unreliable）。散り方は表から両側で同じ式（PelletDir）
 }
 
+// 🔴 段 7（docs/90 K3・数の調整）: 主射撃のダメージの役ごとの倍率。出どころ = ロールを 1 つ抜いた編成の総当たり 40 試合（bot）:
+//   抜いたチームの勝ち = アサルト 19%・オペレーター 31%・ディフェンダー 44%・サポート 75%・ジャマー 81% = アサルトが強すぎ・サポートとジャマーが弱い。
+//   xgear.CCBalance 1 = この表（既定は下の値を見る）/ 0 = 倍率なし（段 5 の数のまま）。🔴 bot で測った偏り = Ric が遊んでから直す数。
+static int32 GXGearCCBalance = 0;
+static FAutoConsoleVariableRef CVarXGearCCBalance(TEXT("xgear.CCBalance"), GXGearCCBalance,
+	TEXT("CC 数の調整（段 7）: 1 = 主射撃のダメージの役ごとの倍率（アサルト 0.90・サポート 1.15・ジャマー 1.25）/ 0 = 倍率なし（段 5 の数）"));
+static float BalDmgK(int32 Weapon)
+{
+	static const float K[5] = { 0.90f, 1.00f, 1.15f, 1.00f, 1.25f };
+	return (GXGearCCBalance != 0) ? K[FMath::Clamp(Weapon, 0, 4)] : 1.f;
+}
+
 void UXGearCCRules::SplashAt(const FVector& At, const FProj& Pr, AXGearCCPawn* Direct)
 {
 	const FWeapon& W = Weapons[Pr.Weapon];
@@ -51,7 +63,7 @@ void UXGearCCRules::SplashAt(const FVector& At, const FProj& Pr, AXGearCCPawn* D
 		if (bIn)
 		{
 			SetHitSource(At);   // 🔴 監査 段 6 b C-4: 当たりの源 = 爆風の中心
-			const float D = ApplyDamage(T, W.Damage * W.SplashK, Pr.Owner.Get(), W.Name);
+			const float D = ApplyDamage(T, W.Damage * W.SplashK * BalDmgK(Pr.Weapon), Pr.Owner.Get(), W.Name);
 			if (D > 0.f && Pr.Owner.IsValid()) { Pr.Owner->ClientHit(T, D, T->bDead); }
 		}
 	}
@@ -235,7 +247,7 @@ void UXGearCCRules::TickCombat(float Dt)
 				// 🔴 段 4 波 3: 終盤の過負荷（オペレーターの主射撃 +40%・相が終盤から後）
 				const float OverK = (Pr.Owner.IsValid() && Pr.Owner->RoleIdx == 3 && (GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime)) ? Skill::OverloadK : 1.f;
 				SetHitSource(A);   // 🔴 監査 段 6 b C-4: 当たりの源 = 弾の来た所（この刻みの始まりの位置）
-				const float D = ApplyDamage(T, Wp.Damage * K * OverK, Pr.Owner.Get(), Wp.Name);
+				const float D = ApplyDamage(T, Wp.Damage * K * OverK * BalDmgK(Pr.Weapon), Pr.Owner.Get(), Wp.Name);
 				if (D > 0.f)
 				{
 					++ShotsHit;
