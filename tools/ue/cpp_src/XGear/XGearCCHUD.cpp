@@ -448,10 +448,17 @@ void AXGearCCHUD::DrawHUD()
 							const AXGearCCPawn* Vk = *Ik;
 							if (!Vk || Vk == Me || !Vk->bDead || Vk->NameTag != Vn) { continue; }   // 倒れている機体だけ（全員に見える欄）= 分身の真偽の欄は読まない
 							// 🔴 Ric の判定 docs/78 §5m-4: 見通しのある時だけ（状態の効果・撃破の効果と同じ物差し）。見通しが無ければ前どおり中央下の板
-							const FVector Sk = Project(Vk->GetActorLocation() + FVector(0.f, 0.f, 60.f));
+							const bool bKmFirst = (Kt < LookKillMarkLastKt);
+							if (bKmFirst)
+							{
+								// 🔴 p182: 倒れた瞬間の位置と見通しを控える（倒れた機体は当たりが切れて位置が動く = 生の位置を追うと数フレームで見通しが切れ、印が板へ戻った）
+								LookKillMarkPos = Vk->GetActorLocation();
+								bLookKillMarkSeenAtDeath = (Vk->Team == Me->Team) || XGearCCVfx::FoeSeen(GetWorld(), Vk, Me->Team);
+							}
+							const FVector Sk = Project(LookKillMarkPos + FVector(0.f, 0.f, 60.f));
 							const bool bKmOff = (Sk.Z <= 0.f || Sk.X < W * 0.04f || Sk.X > W * 0.96f || Sk.Y < H * 0.08f || Sk.Y > H * 0.92f);
-							const bool bKmHid = !bKmOff && Vk->Team != Me->Team && !XGearCCVfx::FoeSeen(GetWorld(), Vk, Me->Team);
-							if (Kt < LookKillMarkLastKt)
+							const bool bKmHid = !bKmOff && !bLookKillMarkSeenAtDeath;
+							if (bKmFirst)
 							{
 								// 計器: 撃破 1 回につき 1 行（決めと累計）。陰性対照 = xgear.CCHudKillMarkLos 0 →「見通しが無いのに出した」が 1 以上
 								if (bKmOff) { ++LookKillMarkOffN; }

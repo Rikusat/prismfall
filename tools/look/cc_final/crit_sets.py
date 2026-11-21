@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def pick(spec, scene):
-    d, _, pre = spec.partition(":")
+    d, _, pre = spec.rpartition(":")   # 最後のコロンで分ける（C:/… のドライブのコロンで切らない）
     p = os.path.join(d, "%s%s.png" % (pre, scene))
     if not os.path.exists(p):
         raise SystemExit("🔴 無い: %s" % p)

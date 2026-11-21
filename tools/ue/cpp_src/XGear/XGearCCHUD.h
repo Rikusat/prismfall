@@ -55,6 +55,8 @@ private:
 	bool bLookKillAnchored = false;     // 段 7: このフレーム、撃破の印を相手の位置に出した
 	int32 LookKillAnchoredN = 0, LookKillMarkHiddenN = 0, LookKillMarkOffN = 0, LookKillMarkSeenN = 0, LookKillMarkHiddenShownN = 0;   // 計器: 撃破の印の決め
 	float LookKillMarkLastKt = 99.f;
+	FVector LookKillMarkPos = FVector::ZeroVector;   // p182: 倒れた瞬間の位置
+	bool bLookKillMarkSeenAtDeath = false;           // p182: 倒れた瞬間の見通し
 	bool bLookHitAtTarget = false;       // このフレーム、当たりの数を相手の横に出した
 	TArray<TArray<FVector2f>> LookRoads;                 // 地図の道（間引いた折れ線・0〜1 の地図の座標・盤面ごとに 1 回）
 	const class UXGearCCBoard* LookRoadBoard = nullptr;
