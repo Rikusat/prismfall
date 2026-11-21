@@ -44,6 +44,9 @@ static FAutoConsoleVariableRef CVarXGearCCSubR(TEXT("xgear.CCSubR"), GXGearCCSub
 static float GXGearCCCapDecaySec = 5.f;
 static FAutoConsoleVariableRef CVarXGearCCCapDecaySec(TEXT("xgear.CCCapDecaySec"), GXGearCCCapDecaySec, TEXT("CC 誰も居なくなってから、途中の制圧が 0 に戻るまでの秒（既定 5）"));
 static float GXGearCCOvertimeSec = 60.f;
+static float GXGearCCContestMajorityK = 0.f;
+static FAutoConsoleVariableRef CVarXGearCCContestMajorityK(TEXT("xgear.CCContestMajorityK"), GXGearCCContestMajorityK,
+	TEXT("CC 候補の規則（既定 0 = 切 = 争奪の間は得点が止まる）: > 0 = 争奪の間でも、コアの持ち主の機体の方が内部に多ければ、得点を K 倍で入れる（docs/90 K2 の 600 P の決着の候補・Ric の判定待ち）"));
 static FAutoConsoleVariableRef CVarXGearCCOvertimeSec(TEXT("xgear.CCOvertimeSec"), GXGearCCOvertimeSec, TEXT("CC 延長の上限 秒（既定 60）"));
 static float GXGearCCOvertimeGap = 60.f;
 static FAutoConsoleVariableRef CVarXGearCCOvertimeGap(TEXT("xgear.CCOvertimeGap"), GXGearCCOvertimeGap, TEXT("CC 延長に入る点差の上限（既定 60）"));
@@ -188,6 +191,7 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	GS->Phase = EXGearCCPhase::Ended;
 	GS->EndedTime = Now();
 	EndWhy = Why;
+	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE7] 試合の終わり: 本物が倒れた刻みに消した分身 %d・争奪の間に持ち主へ入った秒 %.1f（xgear.CCContestMajorityK %.2f）"), DecoyGoneWithOwner, ContestMajoritySec, GXGearCCContestMajorityK);
 	int32 Win = (GS->ScoreA > GS->ScoreB) ? 0 : ((GS->ScoreB > GS->ScoreA) ? 1 : -1);
 	if (Win < 0) { Win = (CoreLastOwner >= 0) ? CoreLastOwner : 2; }   // 同点 = コアを最後に持っていた側 → それも無ければ引き分け
 	GS->Winner = int8(Win);
@@ -287,6 +291,18 @@ void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* 
 {
 	Target->HP = 0.f;
 	Target->SetDead(true);
+	// 🔴 段 7: 本物が倒れた瞬間に、その分身も同じ刻みで消す（前 = 次の影分身の回り = 送る直前の比べに 1 刻み「本物は倒れた・分身は生きている」が写った）
+	for (int32 i = DecoyList.Num() - 1; i >= 0; --i)
+	{
+		AXGearCCPawn* Dc = DecoyList[i].Get();
+		if (Dc && !Dc->IsActorBeingDestroyed() && Dc->DecoyOf.Get() == Target)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[CC-SKILL] t=%.2f 影分身が消えた（本体が倒れた・同じ刻み）"), MatchT());
+			Dc->Destroy();
+			DecoyList.RemoveAt(i);
+			++DecoyGoneWithOwner;
+		}
+	}
 	if (Target->Move) { Target->Move->bFrozen = true; Target->Move->StopNow(); Target->Move->bFlying = false; Target->Move->bAutoLand = false; Target->Move->bFlyDesc = false; Target->Move->FlyGraceT = 0.f; Target->Move->ExtT = 0.f; Target->Move->DashT = 0.f; }   // 🔴 監査 C-1: 撃破で押しと突進も消す
 	// 🔴 段 4 波 4: 追い風（アサルト）= 撃破かアシストで突進の再使用が半分
 	{
@@ -435,6 +451,13 @@ void UXGearCCRules::TickCore(float Dt)
 	{
 		const float Rate = 1.f + ((GS->SubOwner0 == Owner) ? 1.f : 0.f) + ((GS->SubOwner1 == Owner) ? 1.f : 0.f);
 		if (Owner == 0) { GS->ScoreA += Rate * Dt; } else { GS->ScoreB += Rate * Dt; }
+	}
+	else if (GXGearCCContestMajorityK > 0.f && Owner >= 0 && N[Owner] > N[1 - Owner] && N[1 - Owner] > 0)
+	{
+		// 🔴 候補の規則（既定 切）: 争奪でも、持ち主の方が多ければ K 倍で入る
+		const float Rate = (1.f + ((GS->SubOwner0 == Owner) ? 1.f : 0.f) + ((GS->SubOwner1 == Owner) ? 1.f : 0.f)) * GXGearCCContestMajorityK;
+		if (Owner == 0) { GS->ScoreA += Rate * Dt; } else { GS->ScoreB += Rate * Dt; }
+		ContestMajoritySec += Dt;
 	}
 }
 

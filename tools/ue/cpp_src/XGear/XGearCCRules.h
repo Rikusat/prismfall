@@ -42,6 +42,8 @@ public:
 	bool LastScanOf(int32 Team, FVector2D& OutXY, float& OutAgo) const;   // そのチームの最後のリコンスキャン（味方は見ている）
 	FVector2D ScanXY[2] = { FVector2D::ZeroVector, FVector2D::ZeroVector };
 	float ScanAt[2] = { -1000.f, -1000.f };
+	float ContestMajoritySec = 0.f;   // 段 7 の候補の規則: 争奪の間に持ち主へ入った秒（計器）
+	int32 DecoyGoneWithOwner = 0;     // 段 7: 本物が倒れた刻みに消した分身の数（計器）
 	FString EndWhy;                              // 試合の終わり方（時間切れ・勝利の点・延長…）= 記録の行
 	float RewindSecOf(const AXGearCCPawn* Owner, int32 Weapon) const;   // 🔴 段 5（docs/86 §5）: その持ち主の弾を何秒 巻き戻して見るか（bot・親の機械の人 = 0）
 	int64 RewShots = 0, RewHits = 0;             // 証人: 巻き戻して見た弾の刻み・巻き戻した姿に当たった弾

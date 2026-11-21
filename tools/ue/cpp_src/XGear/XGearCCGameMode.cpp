@@ -326,6 +326,15 @@ void AXGearCCGameMode::SpawnDummies()
 		const int32 Cs = UXGearCCBots::CompSwap();   // 0 = A: A·D·S·O / B: A·D·S·J ・ 1 = 入れ替え ・ 2 = 両方 A·D·S·O ・ 3 = 両方 A·D·S·J
 		const bool bCompB = (Cs == 2) ? false : ((Cs == 3) ? true : ((S.Team == 1) != (Cs != 0)));   // 🔴 段 5: xgear.CCBotComp 1 = 編成を入れ替える（側の偏りと役の偏りを分ける）
 		D->RoleIdx = (TeamN == 4) ? (bCompB ? Comp4B[i % UE_ARRAY_COUNT(Comp4B)] : Comp4[i % UE_ARRAY_COUNT(Comp4)]) : Comp5[i % UE_ARRAY_COUNT(Comp5)];
+		const bool bOmitComp = (Cs >= 10 && Cs < 35 && TeamN == 4);
+		if (bOmitComp)
+		{
+			// 🔴 段 7（docs/90 K3）: ロールを 1 つ抜いた編成 = 10 + 抜く役 A × 5 + 抜く役 B。抜いた役を飛ばして 4 つを順に
+			const int32 Om = (S.Team == 0) ? (Cs - 10) / 5 : (Cs - 10) % 5;
+			int32 Slot = i % 4, Rk = 0;
+			for (int32 r = 0; r < 5; ++r) { if (r == Om) { continue; } if (Slot == 0) { Rk = r; break; } --Slot; }
+			D->RoleIdx = uint8(Rk);
+		}
 		D->GearKey = GearKeyForRole(D->RoleIdx);
 		{
 			// 🔴 段 6: bot の名札（ロビーの名簿と同じ形の名前）
