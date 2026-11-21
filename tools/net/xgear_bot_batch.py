@@ -8,6 +8,8 @@
   🔴 続きから回せる: もう行が在る（種・編成が同じ）試合は飛ばす。--max-min 分を越えたら、次の試合を始めない（1 つのジョブを 20 分ほどに収める）。
   🔴 結果の行が出なかった試合（落ちた・時間の上限）も 1 行に残す（"fail"）= 落ちた試合の数を数えられる。
 
+  🔴 実況（Ric 2026-11-21）: 試合中のサーバーのログを読んで C:/xgear_tools/live/match_live.log へ 1 行ずつ足す（tools/net/xgear_live.py）。
+     読むだけ = サーバーへ渡す物は変えない。切る = --no-live。
   使い方:
     MSYS_NO_PATHCONV=1 py -3 -X utf8 tools/net/xgear_bot_batch.py --name k4_a --seeds 1-10 --comps 0,1 [--exec "xgear.CCBotLevelA 0, xgear.CCBotLevelB 2"] [--match-sec 480] [--max-min 18]
 """
@@ -27,6 +29,8 @@ for _s in (sys.stdout, sys.stderr):
         pass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import xgear_live as LIVE  # noqa: E402  模擬試合の文字の実況（読むだけ）
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT_DIR = os.path.join(REPO, "tools", "look", "cc_final", "s5")
 RE_RES = re.compile(r"\[CC-MATCH\] 結果 (.*?) ｜(.*)$")
@@ -94,6 +98,7 @@ def main():
     ap.add_argument("--cap-sec", type=float, default=420.0, help="1 試合の実時間の上限（越えたら落ちたと数える）")
     ap.add_argument("--map", default="/Game/XGear/Maps/XGear_CCK_HaloB")
     ap.add_argument("--log-root", default="C:/xgear_tools/s5/batch")
+    ap.add_argument("--no-live", action="store_true", help="実況（C:/xgear_tools/live/match_live.log）を書かない")
     a = ap.parse_args()
     os.makedirs(OUT_DIR, exist_ok=True)
     out = os.path.join(OUT_DIR, a.name + ".jsonl")
@@ -109,6 +114,11 @@ def main():
     print("[BOT-BATCH] %s: もう在る %d・残り %d（上限 %.0f 分）" % (a.name, len(done), len(todo), a.max_min), flush=True)
     t0 = time.time()
     n_run = 0
+    live = None if a.no_live else LIVE.LiveOut()
+    n_total = len(done) + len(todo)
+    if live:
+        live.rotate_if_big()
+        live.lines(LIVE.batch_begin_lines(a.name, len(done), len(todo), a.exec_extra, a.seeds, a.comps, a.max_min))
     for (seed, comp) in todo:
         if (time.time() - t0) / 60.0 >= a.max_min:
             print("[BOT-BATCH] 上限の分を越えた = ここで止める（残り %d は次のジョブで）" % (len(todo) - n_run), flush=True)
@@ -122,9 +132,21 @@ def main():
         cmd = [sys.executable, "-X", "utf8", os.path.join(HERE, "xgear_net_run.py"), "--map", a.map, "--sec", str(a.cap_sec), "--server-only",
                "--server-args", "-UseFixedTimeStep -FPS=60 -FixedSeed", "--until", r"\[CC-MATCH\] 結果", "--server-exec", ex, "--out", d]
         env = dict(os.environ, MSYS_NO_PATHCONV="1")
+        tail = None
+        tag = "%s %d/%d" % (a.name, len(done) + n_run + 1, n_total)
+        if live:
+            live.lines(LIVE.match_begin_lines(tag, seed, comp, a.exec_extra))
+            try:
+                os.remove(LIVE.SERVER_LOG)   # 前の試合のログを追わない（net_run も消す。先に消して、追う物を新しいログだけにする）
+            except OSError:
+                pass
+            tail = LIVE.Tail(LIVE.SERVER_LOG, LIVE.Match(tag, a.match_sec), live)
+            tail.start()
         t1 = time.time()
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
         wall = time.time() - t1
+        if tail:
+            tail.stop()
         rec, extra = parse_log(os.path.join(d, "server.log"))
         row = {"seed_arg": seed, "comp_arg": comp, "wall_sec": round(wall, 1), "exec": a.exec_extra, "match_sec": a.match_sec}
         if rec is None:
@@ -137,6 +159,8 @@ def main():
         with io.open(out, "a", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
         n_run += 1
+        if live:
+            live.lines(LIVE.match_end_lines(tag, rec, row))
         if rec is None:
             print("  🔴 種 %d 編成 %d: %s（%.0f 秒）" % (seed, comp, row["fail"], wall), flush=True)
         else:
@@ -144,6 +168,8 @@ def main():
                 seed, comp, {0: "A", 1: "B"}.get(rec.get("winner"), "引き分け"), rec.get("scoreA", 0), rec.get("scoreB", 0), rec.get("why", "?"),
                 rec.get("killsA", 0), rec.get("killsB", 0), wall), flush=True)
     print("[BOT-BATCH] %s: 回した %d 試合・%.1f 分 → %s" % (a.name, n_run, (time.time() - t0) / 60.0, out), flush=True)
+    if live:
+        live.lines(LIVE.summary_lines(a.name, out, n_run))
     return 0
 
 
