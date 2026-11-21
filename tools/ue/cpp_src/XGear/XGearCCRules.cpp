@@ -191,6 +191,8 @@ void UXGearCCRules::EndMatch(const TCHAR* Why)
 	GS->Phase = EXGearCCPhase::Ended;
 	GS->EndedTime = Now();
 	EndWhy = Why;
+	UE_LOG(LogTemp, Warning, TEXT("[CC-JOBS] 試合の終わり: 壁が止めた弾 %lld・壁が受けたダメージ %.0f・天蓋が止めた弾 %lld・置いた壁 %d ｜ 突進が触れた %d・ゲートインパクトが当たった %d ｜ 割れた分身 %d / 出した %d ｜ 付けた印 %d ｜ 落とされたドローン %d / 出した %d"),
+	       WallHits, WallDamage, CanopyHits, WallsPlaced, DashHits, ImpactHits, DecoysPopped, DecoysMade, MarksMade, DronesDown, DronesSent);   // 🔴 段 7（docs/90 K3）: 記録の行だけ
 	UE_LOG(LogTemp, Warning, TEXT("[CC-RULE7] 試合の終わり: 本物が倒れた刻みに消した分身 %d・争奪の間に持ち主へ入った秒 %.1f（xgear.CCContestMajorityK %.2f）"), DecoyGoneWithOwner, ContestMajoritySec, GXGearCCContestMajorityK);
 	int32 Win = (GS->ScoreA > GS->ScoreB) ? 0 : ((GS->ScoreB > GS->ScoreA) ? 1 : -1);
 	if (Win < 0) { Win = (CoreLastOwner >= 0) ? CoreLastOwner : 2; }   // 同点 = コアを最後に持っていた側 → それも無ければ引き分け
