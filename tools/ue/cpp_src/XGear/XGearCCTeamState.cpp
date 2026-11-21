@@ -10,7 +10,7 @@
 // 試し（陰性対照・サーバー・既定 0）: 1 = 器を全員に配る（敵のクライアントにも届く = 計器が漏れを見つけられる事を確かめる）
 static int32 GXGearCCTeamStateAll = 0;
 static FAutoConsoleVariableRef CVarXGearCCTeamStateAll(TEXT("xgear.CCTeamStateAll"), GXGearCCTeamStateAll,
-	TEXT("CC 網の試し（完成フェーズ 段 4 波 3・陰性対照）: 1 = 味方だけに配る器を全員に配る。既定 0"));
+	TEXT("CC 網の試し（完成フェーズ 段 4 波 3・陰性対照）: 1 = 味方だけに配る器を全員に配る。既定 0"), ECVF_Cheat);
 
 AXGearCCTeamState::AXGearCCTeamState()
 {

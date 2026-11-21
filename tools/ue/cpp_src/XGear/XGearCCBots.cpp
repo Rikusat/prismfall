@@ -28,9 +28,9 @@ static int32 GXGearCCBotFill = 0;
 static FAutoConsoleVariableRef CVarXGearCCBotFill(TEXT("xgear.CCBotFill"), GXGearCCBotFill,
 	TEXT("CC bot: 1 = 自機の出撃点にも bot を置く（人の居ない無人の試合 = 8 機）。既定 0"));
 // 🔴 段 7（赤の有利の名指し）: 並びの番号（出撃点の並び = A・B・A・B…）の偶奇で決まる 2 つの切り替え口。既定で変えたのは乱数の種の混ぜだけ（巡回の向きは測って原因でなかった）
-static int32 GXGearCCBotPatrolDir = 0;
+static int32 GXGearCCBotPatrolDir = 1;
 static FAutoConsoleVariableRef CVarXGearCCBotPatrolDir(TEXT("xgear.CCBotPatrolDir"), GXGearCCBotPatrolDir,
-	TEXT("CC bot: 巡回の輪を回る向きの決め方。0 = 既定 = 並びの番号の偶奇（チーム A は全機 減る向き・B は全機 増える向き = 鏡どうし）/ 1 = チームの中の並びの偶奇（どちらのチームも 2 機ずつ）/ 2 = 既定の逆（試し）。🔴 段 7 で測った: 向きを逆にしても北の有利は動かなかった（s5/sm_dir2）= 向きは原因でない"));
+	TEXT("CC bot: 巡回の輪を回る向きの決め方。1 = 既定 = チームの中の並びの偶奇（どちらのチームも 2 機ずつ）/ 0 = 前の作り = 並びの番号の偶奇（チーム A は全機 減る向き・B は全機 増える向き）/ 2 = 前の作りの逆（試し）。🔴 段 8 で測った: 乱数の種を直した後、減る向きのチームが最初のコアの取り合いに勝つ（0 = 青 9 / 10・2 = 赤 8 / 10）= チームごとに同じ向きにしない"));
 static int32 GXGearCCBotRngMix = 1;
 static FAutoConsoleVariableRef CVarXGearCCBotRngMix(TEXT("xgear.CCBotRngMix"), GXGearCCBotRngMix,
 	TEXT("CC bot: 個性の乱数の種の作り。1 = 既定 = 種と並びの番号を混ぜてから種にする / 0 = 前の作り = 足し算のまま（番号ごとの乱数が等差で並ぶ = チームの間で個性が系統的にずれる）"));

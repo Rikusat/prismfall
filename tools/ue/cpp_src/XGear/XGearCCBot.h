@@ -163,7 +163,7 @@ namespace XGearCCBot
 		bool bHasGoal = false, bPathBridge = false;
 		float RepathT = 0.f;
 		int32 OrbitIdx = 0, NoPathN = 0;
-		int32 PatrolSlot = 0;                   // 🔴 段 7: 巡回の輪を回る向きを決める番号（偶奇）。回す役が入れる = 既定は並びの番号（前の作りと同じ値）・xgear.CCBotPatrolDir 1 でチームの中の並び
+		int32 PatrolSlot = 0;                   // 🔴 段 7: 巡回の輪を回る向きを決める番号（偶奇）。回す役が入れる = 既定はチームの中の並び（どちらのチームも 2 機ずつ = 段 8）・xgear.CCBotPatrolDir 0 で並びの番号（前の作り）
 		float NoPathT = 0.f;
 		FVector2D LastStuckXY = FVector2D::ZeroVector, LastTo = FVector2D::ZeroVector;   // 計器: 動けなくなった所・そのとき狙っていた点
 		float ObjSec[7] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };   // 計器: 目的ごとの秒

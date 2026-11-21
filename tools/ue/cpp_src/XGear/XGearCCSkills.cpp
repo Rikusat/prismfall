@@ -25,7 +25,7 @@ using namespace XGearCC;
 // 試し（陰性対照・サーバー・既定 0）: 1 = 影分身の HP の上限を 1 にする（本体と違う欄が敵のクライアントに届く = 計器が「見分けられる」を見つけられる事を確かめる。HP は docs/78 §5i-3 から敵に届かない）
 static int32 GXGearCCDecoyTell = 0;
 static FAutoConsoleVariableRef CVarXGearCCDecoyTell(TEXT("xgear.CCDecoyTell"), GXGearCCDecoyTell,
-	TEXT("CC 網の試し（完成フェーズ 段 4 波 4・陰性対照）: 1 = 影分身の HP の上限を 1 にする（本体と違う欄）/ 2 = パルスが分身を飛ばす（直す前の作り = 監査 波 4 B-1 (e) の陰性対照）。既定 0"));
+	TEXT("CC 網の試し（完成フェーズ 段 4 波 4・陰性対照）: 1 = 影分身の HP の上限を 1 にする（本体と違う欄）/ 2 = パルスが分身を飛ばす（直す前の作り = 監査 波 4 B-1 (e) の陰性対照）。既定 0"), ECVF_Cheat);
 
 // 🔴 docs/78 §5i-3 と docs/86 §6 の食い違いの推し（既定 1）: 印の付いた敵の HP の棒 = 0 届けない / 1 スキャンの印だけ（docs/89 §7.3・docs/86 §6）/ 2 印の全部（ドローン・分身の割れも = 監査 波 4 R-1 の前の形）
 static int32 GXGearCCMarkHP = 1;

@@ -252,7 +252,7 @@ bool UXGearCCBoard::IsKitBoard() const
 // 🔴 段 7（Ric 2026-11-21）: 出撃の側を入れ替える試しの口。赤の有利が「拠点の側」に付くか「チームの番号」に残るかを分ける
 static int32 GXGearCCSideSwap = 0;
 static FAutoConsoleVariableRef CVarXGearCCSideSwap(TEXT("xgear.CCSideSwap"), GXGearCCSideSwap,
-	TEXT("CC の試し（無人の束）: 1 = チーム A とチーム B の出撃点・拠点を入れ替える（盤面の表だけ・見えの側の拠点の光は入れ替わらない）/ 0 = 既定"));
+	TEXT("CC の試し（無人の束）: 1 = チーム A とチーム B の出撃点・拠点を入れ替える（盤面の表だけ・見えの側の拠点の光は入れ替わらない）/ 0 = 既定"), ECVF_Cheat);
 
 void UXGearCCBoard::SyncSideSwap()
 {

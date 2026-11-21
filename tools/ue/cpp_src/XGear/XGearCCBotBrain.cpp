@@ -510,7 +510,7 @@ void XGearCCBot::Think(const FView& V, const FNav* Nav, const FParams& P, FBrain
 			// 区画（r 18）の中の輪を回る（台座と遮蔽の間 = 道の網の確かめた辺だけを走る）
 			if (Dist(Me.Pos, Sx) > 24.f) { M.OrbitIdx = -1; }
 			bool bNew = false;
-			Goal = PatrolGoal(Nav->SubRing[Si], M.OrbitIdx, M.PatrolSlot, Me.Pos, 0, Me.Pos, bNew);   // 段 7: 向きの番号は回す役が入れる（既定 = 並びの番号 = 前と同じ・xgear.CCBotPatrolDir）
+			Goal = PatrolGoal(Nav->SubRing[Si], M.OrbitIdx, M.PatrolSlot, Me.Pos, 0, Me.Pos, bNew);   // 段 8: 向きの番号は回す役が入れる（既定 = チームの中の並びの偶奇・xgear.CCBotPatrolDir）
 			if (bNew) { M.bHasGoal = false; }
 		}
 		else if (Dist(Me.Pos, Sx) <= 13.f) { bLocal = true; LocalTo = OrbitPoint(Sx, 8.f, M.OrbitIdx, Me.Slot, Me.Pos); }

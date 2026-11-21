@@ -78,7 +78,7 @@ void AXGearCCCombatView::AddShot(AXGearCCPawn* Shooter, const FVector& Origin, c
 
 static int32 GXGearCCVfxFoeLos = 1;
 static FAutoConsoleVariableRef CVarXGearCCVfxFoeLos(TEXT("xgear.CCVfxFoeLos"), GXGearCCVfxFoeLos,
-	TEXT("CC: 敵の機体の上の状態の効果に、頭上の印と同じ条件（印つき or 船体の点への見通し）を掛ける（1 = 既定 / 0 = 前の作り = 条件なし = 監査 段 6 c B-1 の陰性対照）"));
+	TEXT("CC: 敵の機体の上の状態の効果に、頭上の印と同じ条件（印つき or 船体の点への見通し）を掛ける（1 = 既定 / 0 = 前の作り = 条件なし = 監査 段 6 c B-1 の陰性対照）"), ECVF_Cheat);
 
 void AXGearCCCombatView::Tick(float DeltaSeconds)
 {

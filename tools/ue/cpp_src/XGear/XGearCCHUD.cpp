@@ -33,13 +33,13 @@ static FAutoConsoleVariableRef CVarXGearCCHudCoreMark(TEXT("xgear.CCHudCoreMark"
 	TEXT("CC p183: コアの方向の印（コアの外に居る間・コアの位置か画面の端に小さい菱形と距離・UMG の版だけ）。1 = 既定 / 0 = 前の形"));
 static int32 GXGearCCHudKillMarkAny = 0;
 static FAutoConsoleVariableRef CVarXGearCCHudKillMarkAny(TEXT("xgear.CCHudKillMarkAny"), GXGearCCHudKillMarkAny,
-	TEXT("CC の試し（監査 段 7 b D-2）: 1 = 味方の撃破も『撃破の印』の決めに入れる（見通しの無い敵の撃破が画面の内で起きる場面を作る = 見通しの門の証人）/ 0 = 既定 = 自分の撃破だけ"));
+	TEXT("CC の試し（監査 段 7 b D-2）: 1 = 味方の撃破も『撃破の印』の決めに入れる（見通しの無い敵の撃破が画面の内で起きる場面を作る = 見通しの門の証人）/ 0 = 既定 = 自分の撃破だけ"), ECVF_Cheat);
 static int32 GXGearCCHudKillMarkLos = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudKillMarkLos(TEXT("xgear.CCHudKillMarkLos"), GXGearCCHudKillMarkLos,
-	TEXT("CC 段 7（Ric の判定 §5m-4）: 撃破の印を相手の位置に出すのは見通しのある時だけ。1 = 既定 / 0 = 見通しを見ない（陰性対照）"));
+	TEXT("CC 段 7（Ric の判定 §5m-4）: 撃破の印を相手の位置に出すのは見通しのある時だけ。1 = 既定 / 0 = 見通しを見ない（陰性対照）"), ECVF_Cheat);
 static int32 GXGearCCHudLosHi = 1;
 static FAutoConsoleVariableRef CVarXGearCCHudLosHi(TEXT("xgear.CCHudLosHi"), GXGearCCHudLosHi,
-	TEXT("CC: 敵の印の見通しの 2 本目（新しい見えだけ）: 1 = 既定 = 船体の箱の中の点（中心・上端の少し下）/ 2 = 前の作り = 機体の +2.0 m の空中（監査 段 6 b A-1 の陰性対照）/ 0 = 低い点だけ"));
+	TEXT("CC: 敵の印の見通しの 2 本目（新しい見えだけ）: 1 = 既定 = 船体の箱の中の点（中心・上端の少し下）/ 2 = 前の作り = 機体の +2.0 m の空中（監査 段 6 b A-1 の陰性対照）/ 0 = 低い点だけ"), ECVF_Cheat);
 static int32 GXGearCCHud = 1;
 static FAutoConsoleVariableRef CVarXGearCCHud(TEXT("xgear.CCHud"), GXGearCCHud,
 	TEXT("CC: 確認部屋のキー案内と自機の計器（1 = 既定 / 0 = 描かない = 撮影用）"));

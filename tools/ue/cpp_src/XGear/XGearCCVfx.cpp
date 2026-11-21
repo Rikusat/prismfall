@@ -222,7 +222,7 @@ namespace
 {
 	int32 GKillLos = 1;
 	FAutoConsoleVariableRef CVarKillLos(TEXT("xgear.CCVfxKillLos"), GKillLos,
-		TEXT("CC: 敵の撃破の効果（上へ抜ける光の筋）に、状態の効果と同じ条件（印つき or 船体の点への見通し）を掛ける（1 = 既定 = Ric の判定 docs/78 §5m-4 / 0 = 前の作り = 陰性対照）"));
+		TEXT("CC: 敵の撃破の効果（上へ抜ける光の筋）に、状態の効果と同じ条件（印つき or 船体の点への見通し）を掛ける（1 = 既定 = Ric の判定 docs/78 §5m-4 / 0 = 前の作り = 陰性対照）"), ECVF_Cheat);
 	int32 KillFoeSeenN = 0, KillFoeHiddenN = 0, KillFoeHiddenShownN = 0, KillFoeSkippedN = 0;
 }
 
