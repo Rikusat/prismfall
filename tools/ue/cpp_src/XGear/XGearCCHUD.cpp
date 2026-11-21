@@ -459,6 +459,8 @@ void AXGearCCHUD::DrawHUD()
 						const float RelYaw = FRotator::NormalizeAxis(float((CoreW - CamPc).GetSafeNormal2D().Rotation().Yaw) - float(CamRc.Yaw));
 						Mx = (RelYaw >= 0.f) ? W * 0.93f : W * 0.07f; My = H * 0.50f;
 					}
+					// p184: 照準（画面の中央）に重ならない = 中央の近くでは上へずらす
+					if (FMath::Abs(Mx - W * 0.5f) < W * 0.07f && FMath::Abs(My - H * 0.5f) < H * 0.09f) { My = H * 0.5f - H * 0.115f; }
 					const float Rm = H * 0.011f;
 					const FLinearColor Md(0.f, 0.f, 0.02f, 0.75f);
 					for (int32 Pass = 0; Pass < 2; ++Pass)
