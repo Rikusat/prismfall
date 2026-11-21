@@ -326,3 +326,12 @@ float BalDmgK(int32 Role)
 	return (GXGearCCBalance != 0) ? XGearCC::BalanceDamageK[FMath::Clamp(Role, 0, XGearCC::RoleCount() - 1)] : 1.f;
 }
 }   // namespace XGearCCCfg
+
+// 段 8（Ric 2026-11-22）の候補の口: オペレーターの終盤の上乗せ（主射撃 +40%・サテライトレイの 2 発目）。既定 1 = 前と同じ規則
+static int32 GXGearCCOperatorEndgame = 1;
+static FAutoConsoleVariableRef CVarXGearCCOperatorEndgame(TEXT("xgear.CCOperatorEndgame"), GXGearCCOperatorEndgame,
+	TEXT("CC 候補（役の偏りの件）: 1 = 既定 = オペレーターの終盤の上乗せあり（主射撃 x1.4・サテライトレイの 2 発目）/ 0 = 上乗せなし（測るだけ）"));
+namespace XGearCCCfg
+{
+int32 OperatorEndgame() { return GXGearCCOperatorEndgame; }
+}

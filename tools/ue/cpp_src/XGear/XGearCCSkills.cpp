@@ -8,6 +8,7 @@
 #include "XGearCCMovement.h"
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
+#include "XGearCCCfg.h"
 #include "XGearCCWall.h"
 #include "XGearCCTeamState.h"
 #include "XGearCCDrone.h"
@@ -865,7 +866,7 @@ void UXGearCCRules::TickOperator(AXGearCCPawn* P, float Dt, bool bCan, uint8 Edg
 		{
 			const bool bEnd = (GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime);
 			if (bFree) { K.RayFreeUntil = 0.f; }
-			else { K.Ult = 0.f; if (bEnd) { K.RayFreeUntil = Now() + Skill::RayEndgameFreeSec; } }
+			else { K.Ult = 0.f; if (bEnd && XGearCCCfg::OperatorEndgame() != 0) { K.RayFreeUntil = Now() + Skill::RayEndgameFreeSec; } }
 			FXGearCCField Fd;
 			Fd.Pos = Pt + FVector(0.f, 0.f, 80.f);
 			Fd.R = Skill::RayRM;

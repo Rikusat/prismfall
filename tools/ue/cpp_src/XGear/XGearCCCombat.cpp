@@ -245,7 +245,7 @@ void UXGearCCRules::TickCombat(float Dt)
 				const float Dist = Pr.Travel + float(FVector::Dist(A, Hit.ImpactPoint)) / 100.f;
 				const float K = (Wp.FalloffFromM > 0.f && Dist > Wp.FalloffFromM) ? FMath::Lerp(1.f, Wp.FalloffK, FMath::Clamp((Dist - Wp.FalloffFromM) / FMath::Max(Wp.RangeM - Wp.FalloffFromM, 0.1f), 0.f, 1.f)) : 1.f;
 				// 🔴 段 4 波 3: 終盤の過負荷（オペレーターの主射撃 +40%・相が終盤から後）
-				const float OverK = (Pr.Owner.IsValid() && Pr.Owner->RoleIdx == 3 && (GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime)) ? Skill::OverloadK : 1.f;
+				const float OverK = (Pr.Owner.IsValid() && Pr.Owner->RoleIdx == 3 && (GS->Phase == EXGearCCPhase::Endgame || GS->Phase == EXGearCCPhase::Overtime) && XGearCCCfg::OperatorEndgame() != 0) ? Skill::OverloadK : 1.f;
 				SetHitSource(A);   // 🔴 監査 段 6 b C-4: 当たりの源 = 弾の来た所（この刻みの始まりの位置）
 				const float D = ApplyDamage(T, Wp.Damage * K * OverK * BalDmgK(Pr.Weapon), Pr.Owner.Get(), Wp.Name);
 				if (D > 0.f)
