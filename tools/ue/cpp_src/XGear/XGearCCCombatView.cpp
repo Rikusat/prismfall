@@ -741,11 +741,12 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 			Ck.Vel = Out * Rs.FRandRange(260.f, 680.f) + FVector(0.f, 0.f, Rs.FRandRange(280.f, 640.f));
 			Ck.Rot = FRotator(Rs.FRandRange(0.f, 360.f), Rs.FRandRange(0.f, 360.f), Rs.FRandRange(0.f, 360.f));
 			Ck.Spin = FRotator(Rs.FRandRange(-520.f, 520.f), Rs.FRandRange(-360.f, 360.f), Rs.FRandRange(-520.f, 520.f));
-			Ck.Scale = Rs.FRandRange(1.0f, 1.9f);
+			Ck.Scale = Rs.FRandRange(0.7f, 1.9f);
+			Ck.Shape = FVector(Rs.FRandRange(0.55f, 1.5f), Rs.FRandRange(0.5f, 1.4f), Rs.FRandRange(0.45f, 1.3f));   // p213: 太さと長さをばらつかせる（r4 = そろいすぎ = 積み木）
 			Ck.Life = bFloor ? Rs.FRandRange(4.5f, 5.5f) : 1.4f;   // r1 = 1.6 秒後に倒れた場所へ残る物が小さい → 大きく長く
 			Ck.bFloor = bFloor; Ck.FloorZ = FloorZ;
 			C->SetWorldLocationAndRotation(Ck.Pos, Ck.Rot);
-			C->SetWorldScale3D(FVector(Ck.Scale));
+			C->SetWorldScale3D(Ck.Shape * Ck.Scale);
 			C->SetVisibility(true);
 			Chunks.Add(Ck);
 			++NChunks;
@@ -793,7 +794,7 @@ void AXGearCCCombatView::TickWreck(float Dt)
 		}
 		const float Fade = FMath::Clamp((K.Life - K.T) / 0.45f, 0.f, 1.f);   // 終わりの 0.45 秒で縮んで消える
 		C->SetWorldLocationAndRotation(K.Pos, K.Rot);
-		C->SetWorldScale3D(FVector(K.Scale * Fade));
+		C->SetWorldScale3D(K.Shape * (K.Scale * Fade));
 	}
 }
 

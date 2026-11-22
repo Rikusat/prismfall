@@ -38,7 +38,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Mid;
 	bool bHadGeom = false;
 	// ---- docs/93 P1 ①: 残骸（欠片 7 個 × 最大 4 機ぶん）と白い写し。部品は使い回す ----
-	struct FChunk { int32 Comp = -1; FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector; FRotator Rot = FRotator::ZeroRotator, Spin = FRotator::ZeroRotator;
+	struct FChunk { int32 Comp = -1; FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector; FRotator Rot = FRotator::ZeroRotator, Spin = FRotator::ZeroRotator; FVector Shape = FVector::OneVector;
 	                float T = 0.f, Life = 3.f, Scale = 0.5f, FloorZ = 0.f; bool bFloor = false, bRest = false; };
 	TArray<FChunk> Chunks;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChunkPool;

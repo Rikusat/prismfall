@@ -201,14 +201,14 @@ namespace
 		Add(TEXT("Kill2"),      { FlashT(700.f, 0.16f), SparksT(18, 0.28f, 0.70f, 1200.f, 3400.f, 140.f, 14.f, 24.f, 44.f, 110.f, -600.f),   // 筋 = 長短をつける・散る角を狭める（r1 = 同じ太さの棒が画面の 1/3）
 		                          MeshShards(22, 1.1f, 2.0f, 500.f, 1500.f, 75.f, 0.45f, 1.10f, -980.f, 0.6f),
 		                          MeshShards(12, 1.6f, 2.8f, 60.f, 260.f, 70.f, 0.16f, 0.34f, -140.f, 1.4f),   // ゆっくり漂う小さい欠片（余韻）
-		                          SparksT(3, 0.50f, 0.95f, 1600.f, 4200.f, 4.f, 40.f, 120.f, 70.f, 240.f, 0.f),
-		                          SparksT(10, 1.40f, 2.60f, 80.f, 320.f, 60.f, 10.f, 6.f, 18.f, 12.f, 160.f) });   // ゆっくり昇る小さい火の粉（r3 = 1.6 秒後に残る光が無い）   // 上へ抜ける筋 = 少なく太く先細り（r2 = 細い線は安い・消え際の光条は丸いぼけに見えた = やめた）
+		                          SparksT(3, 0.50f, 0.95f, 900.f, 2200.f, 4.f, 40.f, 120.f, 70.f, 240.f, 0.f),
+		                          SparksT(14, 1.40f, 2.80f, 60.f, 260.f, 70.f, 18.f, 14.f, 32.f, 26.f, 140.f) });   // ゆっくり昇る小さい火の粉（r3 = 1.6 秒後に残る光が無い）   // 上へ抜ける筋 = 少なく太く先細り（r2 = 細い線は安い・消え際の光条は丸いぼけに見えた = やめた）
 		// ---- docs/93 P1 ②: 弾の筋（ビット 2・docs/92 §6.2 の撃ち分け）= 幅 cm・尾の秒 ----
 		//   速さ = XGearCCTuning の主射撃の表（m/s × 100）・寿命 = 射程 ÷ 速さ × 1.6（飛んでいる間は薄れ切らない・止まったら部品ごと消す）
 		Add(TEXT("Tracer_Pulse"),  { TracerSprite(17000.f, 1.04f, 26.f, 460.f) });    // 短く明るい・間が詰まる（r1 = 太く長く味方を隠した → 細く短く）
 		Add(TEXT("Tracer_Heavy"),  { TracerSprite(11000.f, 1.31f, 42.f, 460.f) });    // 太い 1 発
-		Add(TEXT("Tracer_Needle"), { TracerSprite(19000.f, 0.84f, 16.f, 900.f) });   // 髪の毛ほどの長い線
-		Add(TEXT("Tracer_Dart"),   { TracerSprite(9000.f, 0.14f, 24.f, 640.f) });     // 誘導ダート = 曲がる → 0.07 秒ごとに今の向きで出し直す（寿命は短い）
+		Add(TEXT("Tracer_Needle"), { TracerSprite(19000.f, 0.84f, 24.f, 900.f) });   // 髪の毛ほどの長い線
+		Add(TEXT("Tracer_Dart"),   { TracerSprite(9000.f, 0.14f, 30.f, 640.f) });     // 誘導ダート = 曲がる → 0.07 秒ごとに今の向きで出し直す（寿命は短い）
 		Add(TEXT("Tracer_Arc"),    { TracerSprite(22000.f, 0.33f, 28.f, 150.f) });    // 短い火花の筋（6 粒）
 		// ---- docs/93 P1 ②: 砲口と当たり（ビット 2）= 半透明の光条と筋 + メッシュの欠片（輪郭だけの菱形の粒をやめる）----
 		Add(TEXT("Muzzle2_Pulse"),  { FlashT(76.f, 0.08f), SparksT(3, 0.05f, 0.10f, 1400.f, 2400.f, 10.f, 8.f, 12.f, 12.f, 26.f, 0.f) });
@@ -217,17 +217,17 @@ namespace
 		Add(TEXT("Muzzle2_Dart"),   { FlashT(64.f, 0.09f), SparksT(3, 0.08f, 0.14f, 700.f, 1300.f, 36.f, 8.f, 12.f, 12.f, 26.f, 0.f) });
 		Add(TEXT("Muzzle2_Arc"),    { FlashT(120.f, 0.09f), SparksT(6, 0.05f, 0.12f, 1600.f, 3000.f, 30.f, 8.f, 12.f, 12.f, 28.f, 0.f) });
 		// 近い砲口（カメラから 12 m より近い = 自機を後ろから見る）= 小さい光条 + 前へ出る短い筋だけ（r2・r3 = 照準の所の「棘の星」）
-		Add(TEXT("Muzzle2o_Pulse"),  { FlashT(34.f, 0.06f), SparksT(2, 0.05f, 0.09f, 1400.f, 2400.f, 8.f, 6.f, 10.f, 10.f, 22.f, 0.f) });
-		Add(TEXT("Muzzle2o_Heavy"),  { FlashT(56.f, 0.08f), SparksT(4, 0.07f, 0.14f, 1200.f, 2600.f, 16.f, 8.f, 14.f, 14.f, 32.f, 0.f) });
-		Add(TEXT("Muzzle2o_Needle"), { FlashT(26.f, 0.05f), SparksT(2, 0.05f, 0.08f, 2400.f, 3600.f, 3.f, 5.f, 16.f, 7.f, 32.f, 0.f) });
-		Add(TEXT("Muzzle2o_Dart"),   { FlashT(32.f, 0.07f), SparksT(2, 0.07f, 0.12f, 700.f, 1300.f, 30.f, 6.f, 10.f, 10.f, 22.f, 0.f) });
-		Add(TEXT("Muzzle2o_Arc"),    { FlashT(52.f, 0.07f), SparksT(4, 0.05f, 0.10f, 1600.f, 3000.f, 26.f, 6.f, 10.f, 10.f, 24.f, 0.f) });
+		Add(TEXT("Muzzle2o_Pulse"),  { FlashT(48.f, 0.07f), SparksT(2, 0.05f, 0.09f, 1400.f, 2400.f, 8.f, 6.f, 10.f, 10.f, 22.f, 0.f) });
+		Add(TEXT("Muzzle2o_Heavy"),  { FlashT(74.f, 0.09f), SparksT(4, 0.07f, 0.14f, 1200.f, 2600.f, 16.f, 8.f, 14.f, 14.f, 32.f, 0.f) });
+		Add(TEXT("Muzzle2o_Needle"), { FlashT(36.f, 0.06f), SparksT(2, 0.05f, 0.08f, 2400.f, 3600.f, 3.f, 5.f, 16.f, 7.f, 32.f, 0.f) });
+		Add(TEXT("Muzzle2o_Dart"),   { FlashT(44.f, 0.08f), SparksT(2, 0.07f, 0.12f, 700.f, 1300.f, 30.f, 6.f, 10.f, 10.f, 22.f, 0.f) });
+		Add(TEXT("Muzzle2o_Arc"),    { FlashT(66.f, 0.08f), SparksT(4, 0.05f, 0.10f, 1600.f, 3000.f, 26.f, 6.f, 10.f, 10.f, 24.f, 0.f) });
 		//   r1 = 閃光が相手の機体を丸ごと隠した → 光条を半分・火花と欠片で「当たった点」を見せる
-		Add(TEXT("Hit2_Pulse"),  { FlashT(120.f, 0.08f), SparksT(12, 0.20f, 0.42f, 700.f, 2000.f, 75.f, 12.f, 22.f, 22.f, 60.f, -700.f), MeshShards(6, 0.50f, 0.95f, 250.f, 650.f, 65.f, 0.10f, 0.20f, -980.f, 0.6f) });
-		Add(TEXT("Hit2_Heavy"),  { FlashT(320.f, 0.14f), SparksT(24, 0.30f, 0.65f, 1000.f, 3200.f, 85.f, 16.f, 28.f, 36.f, 110.f, -600.f), MeshShards(16, 0.70f, 1.30f, 500.f, 1400.f, 70.f, 0.16f, 0.38f, -980.f, 0.6f) });
-		Add(TEXT("Hit2_Needle"), { FlashT(80.f, 0.07f), SparksT(6, 0.14f, 0.26f, 1100.f, 2200.f, 30.f, 8.f, 30.f, 14.f, 70.f, 0.f), MeshShards(3, 0.40f, 0.75f, 250.f, 600.f, 55.f, 0.08f, 0.14f, -980.f, 0.6f) });
-		Add(TEXT("Hit2_Dart"),   { FlashT(110.f, 0.09f), SparksT(9, 0.18f, 0.34f, 600.f, 1600.f, 72.f, 12.f, 20.f, 20.f, 54.f, -500.f), MeshShards(6, 0.50f, 0.90f, 300.f, 800.f, 60.f, 0.10f, 0.20f, -980.f, 0.6f) });
-		Add(TEXT("Hit2_Arc"),    { FlashT(90.f, 0.07f), SparksT(9, 0.16f, 0.30f, 1000.f, 2600.f, 75.f, 10.f, 18.f, 18.f, 50.f, -800.f), MeshShards(3, 0.40f, 0.70f, 250.f, 600.f, 60.f, 0.08f, 0.14f, -980.f, 0.6f) });
+		Add(TEXT("Hit2_Pulse"),  { FlashT(170.f, 0.09f), SparksT(12, 0.20f, 0.42f, 700.f, 2000.f, 75.f, 12.f, 22.f, 22.f, 60.f, -700.f), MeshShards(8, 0.50f, 0.95f, 250.f, 650.f, 65.f, 0.16f, 0.32f, -980.f, 0.6f) });
+		Add(TEXT("Hit2_Heavy"),  { FlashT(320.f, 0.14f), SparksT(24, 0.30f, 0.65f, 1000.f, 3200.f, 85.f, 16.f, 28.f, 36.f, 110.f, -600.f), MeshShards(16, 0.70f, 1.30f, 500.f, 1400.f, 70.f, 0.22f, 0.50f, -980.f, 0.6f) });
+		Add(TEXT("Hit2_Needle"), { FlashT(120.f, 0.08f), SparksT(6, 0.14f, 0.26f, 1100.f, 2200.f, 30.f, 8.f, 30.f, 14.f, 70.f, 0.f), MeshShards(5, 0.40f, 0.75f, 250.f, 600.f, 55.f, 0.14f, 0.26f, -980.f, 0.6f) });
+		Add(TEXT("Hit2_Dart"),   { FlashT(150.f, 0.09f), SparksT(9, 0.18f, 0.34f, 600.f, 1600.f, 72.f, 12.f, 20.f, 20.f, 54.f, -500.f), MeshShards(8, 0.50f, 0.90f, 300.f, 800.f, 60.f, 0.16f, 0.30f, -980.f, 0.6f) });
+		Add(TEXT("Hit2_Arc"),    { FlashT(110.f, 0.08f), SparksT(9, 0.16f, 0.30f, 1000.f, 2600.f, 75.f, 10.f, 18.f, 18.f, 50.f, -800.f), MeshShards(4, 0.40f, 0.70f, 250.f, 600.f, 60.f, 0.12f, 0.22f, -980.f, 0.6f) });
 		// ---- 状態 4 つ（docs/92 §2 の色・機体の上に 0.4 秒ごとに出す）----
 		auto AddN = [&](const TCHAR* Name, const FLinearColor& C, TArray<FEm> Ems) { FSysDef D; D.Name = Name; D.Ems = MoveTemp(Ems); D.bNeutral = true; D.Col = C; T.Add(MoveTemp(D)); };
 		AddN(TEXT("Status_Stun"),  FLinearColor(1.f, 0.78f, 0.28f), { Flash(150.f, 0.10f), Sparks(6, 0.18f, 0.30f, 300.f, 800.f, 60.f, 6.f, 26.f, 10.f, 50.f, 0.f) });
