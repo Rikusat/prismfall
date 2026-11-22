@@ -54,6 +54,10 @@ def main():
     S.append(("mix_N", MIX + N, 2.2))
     S.append(("mix_Nstrong", MIX + look(1, 1, 15, 1.0, 8.0), 2.2))
     S.append(("mix_Nnosil", MIX + look(1, 0, 15), 2.2))
+    # p233: 方式 2（画素ごとに手前の機体を除く = CustomDepth）= 手前の敵の外側に影が残る
+    S.append(("mix_N2", MIX + look(1, 2, 15), 2.2))
+    S.append(("mix_N2strong", MIX + look(1, 2, 15, 1.0, 8.0), 2.2))
+    S.append(("wall_N2", HIDE_A + look(1, 2, 15), 2.2))
     # ---- 5. 陰性対照: 敵が不透明な物の向こう・味方が開けた所（影の入 / 切 / 強いで差 0 画素）
     S.append(("neg_N", HIDE_F + N, 2.2))
     S.append(("neg_Nnosil", HIDE_F + look(1, 0, 15), 2.2))

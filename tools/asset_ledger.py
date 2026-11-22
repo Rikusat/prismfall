@@ -105,7 +105,7 @@ RECOVER = {
         "3D AI Studio から再取得（raw とバイト一致）→ 正規名へ改名。手順 = docs/24 §7.2 / docs/13 §16.3"
     ),
     "font": (
-        "Google Fonts の Noto Sans JP（static/NotoSansJP-Regular.ttf・SIL OFL 1.1）を再取得し、同じ包みの OFL.txt と assets/fonts/ へ。手順 = assets/fonts/README.md"
+        "Google Fonts の Noto Sans JP（static/NotoSansJP-Regular.ttf と static/NotoSansJP-Light.ttf〔名札の字 = docs/78 §5p〕・SIL OFL 1.1）を再取得し、同じ包みの OFL.txt と assets/fonts/ へ。手順 = assets/fonts/README.md"
     ),
     "unknown": (
         "🔴 分類未登録 — `tools/asset_ledger.py` の LEDGER_ROOTS に行を足し、"
