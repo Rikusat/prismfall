@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v16"
+VER = "v17"
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -103,7 +103,7 @@ P1_HLSL["TracerS"] = (
     " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));"
     " float3 col = lerp(lerp(sat * GB, sat * 0.30, rim), float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.4));"
     " return float4(col, saturate(max(core, band * 0.95)) * PC.a);")
-P1_GB = {"StreakT": 5.0, "FlareT": 5.0, "Tracer": 6.5, "TracerS": 3.2}   # r1 = 白い結晶の前で青が薄い（明るすぎて白へ寄る）→ 帯を暗く濃く   # r1a: 3.2 は白い結晶の前で薄い桃色だった
+P1_GB = {"StreakT": 5.0, "FlareT": 5.0, "Tracer": 6.5, "TracerS": 2.4}   # r1 = 白い結晶の前で青が薄い（明るすぎて白へ寄る）→ 帯を暗く濃く   # r1a: 3.2 は白い結晶の前で薄い桃色だった
 P1_GC = {"StreakT": 12.0, "FlareT": 5.0, "Tracer": 16.0, "TracerS": 6.5}   # r1 = 砲口・当たり・弾の頭が丸いにじみ → 芯を弱く   # 光条の芯 20 は白い丸に潰れた（r1d）
 # メッシュの欠片（不透明・光を受けない）: 面の向きで明るさを変える = 結晶の面。入力 N = 法線（世界）・Team
 SHARD_MESH_HLSL = ("float3 L1 = normalize(float3(0.35, 0.25, 0.90)); float3 L2 = normalize(float3(-0.60, 0.50, 0.45));"
@@ -189,9 +189,9 @@ SHARD_MESH_HLSL2 = (
     " float g = pow(saturate(dot(n, normalize(float3(-0.55, 0.60, 0.40)))), 6.0);"
     " float3 deep = sat * 0.50 + float3(0.10, 0.02, 0.24);"
     " float3 mid = sat * 3.2;"
-    " float3 pale = lerp(sat, float3(1.0, 1.0, 1.0), 0.42) * 5.2;"
+    " float3 pale = lerp(sat, float3(1.0, 1.0, 1.0), 0.20) * 4.6;"
     " float3 col = lerp(lerp(deep, mid, smoothstep(0.15, 0.55, f)), pale, smoothstep(0.66, 0.97, f));"
-    " return lerp(col, float3(1.0, 1.0, 1.0) * 9.0, saturate(g * 1.2));")
+    " return lerp(col, float3(1.0, 1.0, 1.0) * 8.0, saturate(g * 1.0));")
 
 
 def make_mat_shard_mesh(team, mpc):
