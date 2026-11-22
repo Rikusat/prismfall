@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "BETA-B2"
+VER = "BETA-B3"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -695,7 +695,7 @@ def make_asset_mat(name, texs, am, mpc, la):
     root_k = None
     if far and far.get("root"):
         # 🔴 β（Ric 2026-11-22〜23）: 遠い岩（近い台地・渓谷）の根元 = 雲の頂より下を雲海の色へ溶かす（MPC CSeaRoot.w = 0 で前の見え）
-        sea_ = _csea(m, mpc, 500, -1400)
+        sea_ = _csea_lite(m, mpc, 500, -1400)      # 軽い版（w2: 渓谷 +0.05 ms）
         root_k = _csea_root(m, mpc, sea_, 900, -1200)
         main = _mul(m, main, _un(m, unreal.MaterialExpressionOneMinus, root_k, 1100, -1100), 1250, -900)
         _out(_mul(m, _mask(m, sea_, 900, -1500, rr=True, gg=True, bb=True), root_k, 1100, -1400), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
@@ -899,24 +899,32 @@ struct FCSea
         float2 i = floor(p); float2 f = frac(p); f = f * f * (3.0 - 2.0 * f);
         return lerp(lerp(h2(i), h2(i + float2(1.0, 0.0)), f.x), lerp(h2(i + float2(0.0, 1.0)), h2(i + float2(1.0, 1.0)), f.x), f.y);
     }
-    float fbm(float2 p)
-    {
-        return 0.53 * vn(p) + 0.27 * vn(p * 2.13 + 17.3) + 0.13 * vn(p * 4.37 + 41.9) + 0.07 * vn(p * 9.1 + 7.7);
-    }
+    float lo(float2 p) { return 0.57 * vn(p) + 0.29 * vn(p * 2.13 + 17.3); }
 };
 FCSea C;
 float2 p = Pw.xy * 0.01;
 float sc = max(A.x, 0.05);
 float2 w = float2(Tm * A.z, Tm * A.z * 0.55);
 float2 q = (p + w) / (260.0 * sc);
-float b = C.fbm(q);
+float bl = C.lo(q);
+float b = bl + 0.14 * C.vn(q * 4.37 + 41.9);
 float2 sd = normalize(float2(Sun.x, -Sun.y) + 1e-5);
-float b2 = C.fbm(q + sd * 0.10);
-float rel = saturate(0.5 + (b - b2) * A.y);
+float rel = saturate(0.5 + (bl - C.lo(q + sd * 0.10)) * A.y);      // 陰影は大きなうねりだけで決める（値の雑音 9 回 → 6 回 = w2 の重さ +0.06 ms への手当て）
 float d = C.vn((p + w * 1.7) / (34.0 * sc)) - 0.5;
 float h = saturate(b + d * 0.16 * A.w);
 float t = smoothstep(0.16, 0.94, 0.48 * h + 0.52 * rel);      // 広い立ち上がり = 柔らかい陰影（狭いと氷の板に見えた = b2）
 return float4(lerp(Shade.rgb, Lit.rgb, t), h);
+"""
+CSEA_LITE_HLSL = r"""
+float2 q = Pw.xy * 0.01 / (260.0 * max(A.x, 0.05)) + float2(Tm * A.z, Tm * A.z * 0.55) / (260.0 * max(A.x, 0.05));
+float2 f = frac(q); f = f * f * (3.0 - 2.0 * f);
+float2 i = floor(q);
+float a0 = frac(sin(dot(i, float2(127.1, 311.7))) * 43758.5453);
+float a1 = frac(sin(dot(i + float2(1.0, 0.0), float2(127.1, 311.7))) * 43758.5453);
+float a2 = frac(sin(dot(i + float2(0.0, 1.0), float2(127.1, 311.7))) * 43758.5453);
+float a3 = frac(sin(dot(i + float2(1.0, 1.0), float2(127.1, 311.7))) * 43758.5453);
+float h = lerp(lerp(a0, a1, f.x), lerp(a2, a3, f.x), f.y);
+return float4(lerp(Shade.rgb, Lit.rgb, smoothstep(0.16, 0.94, h)), h);
 """
 CSEA_ROOT_HLSL = r"""
 float z = Pw.z * 0.01;
@@ -947,6 +955,14 @@ def _csea(m, mpc, x, y):
     return _custom(m, CSEA_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT4, "CSea",
                    [("Pw", _ex(m, unreal.MaterialExpressionWorldPosition, x - 500, y)), ("Tm", _ex(m, unreal.MaterialExpressionTime, x - 500, y + 100)),
                     ("A", _mpc_vec(m, mpc, "CSeaA", x - 500, y + 200)), ("Sun", _mpc_vec(m, mpc, "GemSunDir", x - 500, y + 300)),
+                    ("Lit", _mpc_vec(m, mpc, "CSeaLit", x - 500, y + 400)), ("Shade", _mpc_vec(m, mpc, "CSeaShade", x - 500, y + 500))], x, y)
+
+
+def _csea_lite(m, mpc, x, y):
+    """雲海の式の軽い版（値の雑音 1 回・大きなうねりだけ）= 根元を溶かす遠い岩の材が読む。戻り = float4（rgb = 色・a = うねりの高さ）"""
+    return _custom(m, CSEA_LITE_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT4, "CSeaLite",
+                   [("Pw", _ex(m, unreal.MaterialExpressionWorldPosition, x - 500, y)), ("Tm", _ex(m, unreal.MaterialExpressionTime, x - 500, y + 100)),
+                    ("A", _mpc_vec(m, mpc, "CSeaA", x - 500, y + 200)),
                     ("Lit", _mpc_vec(m, mpc, "CSeaLit", x - 500, y + 400)), ("Shade", _mpc_vec(m, mpc, "CSeaShade", x - 500, y + 500))], x, y)
 
 
@@ -1002,7 +1018,9 @@ def make_ridge_sil_mat(name, mpc, gain):
     m, path = _new_mat(name)
     try_props(m, [("used_with_nanite", True)], name)
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-    sea = _csea(m, mpc, -900, 0)
+    # 🔴 w2（重さ）: 雲海の式を読むと山の材が前より重くなった（+0.05 ms）→ 雑音なし = 高さだけで雲の色（暗い側と明るい側の間）へ溶かす = 前の灯火の材より軽い
+    sea = _custom(m, "return float4(lerp(Shade.rgb, Lit.rgb, 0.4), 0.5);", unreal.CustomMaterialOutputType.CMOT_FLOAT4, "CSeaFlat",
+                  [("Lit", _mpc_vec(m, mpc, "CSeaLit", -1400, 100)), ("Shade", _mpc_vec(m, mpc, "CSeaShade", -1400, 200))], -900, 0)
     k = _csea_root(m, mpc, sea, -500, 300)
     col = _mul(m, _mask(m, _mpc_vec(m, mpc, "RidgeCol", -700, -200), -560, -200, rr=True, gg=True, bb=True), _k1(m, float(gain), -560, -120), -420, -180)
     _out(_lerp(m, col, _mask(m, sea, -560, 0, rr=True, gg=True, bb=True), k, -260, -60), unreal.MaterialProperty.MP_EMISSIVE_COLOR)

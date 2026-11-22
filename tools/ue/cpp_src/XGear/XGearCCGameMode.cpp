@@ -1196,6 +1196,21 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ %s: %s（前 %.0f m・右 %.0f m・塞ぐ物 %s）｜ 候補 %d・床の在る %d・1 本でも塞がれた %d（%s）・塞がれた本数の最大 %d ｜ カメラ (%.0f, %.0f, %.0f)・自機 (%.0f, %.0f, %.0f)"), *What, bFound ? TEXT("置いた") : TEXT("🔴 塞がれる所が見つからない"), BestF, BestR, *Blocker,
 		       NCand, NFloorOk, NAnyBlock, *AnyB, MaxBlock, CamL.X, CamL.Y, CamL.Z, Me->GetActorLocation().X, Me->GetActorLocation().Y, Me->GetActorLocation().Z);
 	}
+	else if (What.StartsWith(TEXT("xy:")))
+	{
+		// p234: xy:<ally|foe>:<x>:<y>[:<z>] = 盤面の座標 m へ置く（規則の道で起こす = place と同じ）。コアの内部は z −5.9
+		TArray<FString> Fd;
+		What.ParseIntoArray(Fd, TEXT(":"), true);
+		AXGearCCPawn* Mv = (Fd.Num() >= 2 && Fd[1] == TEXT("ally")) ? Ally : Foe;
+		if (Mv && Fd.Num() >= 4)
+		{
+			if (Rules) { Rules->RigRevive(Mv); }
+			Mv->bRigDriven = true;
+			Mv->SetDrive(0.f, 0.f, true);
+			if (Mv->Move) { Mv->Move->StopNow(); }
+			Mv->PlaceAtLevel(FVector2D(FCString::Atof(*Fd[2]), FCString::Atof(*Fd[3])), 0.f, Fd.Num() >= 5 ? FCString::Atof(*Fd[4]) : 0.07f);
+		}
+	}
 	else if (What.StartsWith(TEXT("infront:")))
 	{
 		// p231b: infront:foe:<m> = 敵を「自機 → 味方」の線の上・自機から <m> m の所へ（隠れた味方の手前に敵 = 影が敵を塗らないかの枚）。infront:ally:<m> は逆

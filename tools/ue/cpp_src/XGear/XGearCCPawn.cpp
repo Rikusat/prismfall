@@ -118,7 +118,7 @@ static UMaterialInterface* XGearCCTeamTintMat()
 // 🔴 p228（Ric 2026-11-23・docs/78 §5p-3）: 壁越しの味方 = 機体の影（チームの色で塗った機体の形）だけ。見えだけ・味方だけ・複製なし
 static int32 GXGearCCAllySil = 1;
 static FAutoConsoleVariableRef CVarXGearCCAllySil(TEXT("xgear.CCAllySil"), GXGearCCAllySil,
-	TEXT("CC p228: 壁越しの味方を機体の影（チームの色のべた塗り・材 M_CC_AllySil）で見せる。1 = 既定 / 0 = 出さない。xgear.CCFxLook 2 のときだけ・自機と分身と敵には付けない"));
+	TEXT("CC p228: 壁越しの味方を機体の影（チームの色のべた塗り・材 M_CC_AllySil）で見せる。1 = 既定（手前に機体が重なる間は出さない = 重さ 0）/ 2 = 画素ごとに手前の機体を除く（機体の胴体を CustomDepth に描く = +0.25 ms）/ 0 = 出さない。xgear.CCFxLook 2 のときだけ・自機と分身と敵には付けない"));
 static float GXGearCCAllySilOp = 0.55f;
 static FAutoConsoleVariableRef CVarXGearCCAllySilOp(TEXT("xgear.CCAllySilOp"), GXGearCCAllySilOp, TEXT("CC p228: 味方の影の濃さ（0〜1・既定 0.55）"));
 static float GXGearCCAllySilGlow = 5.0f;
@@ -564,7 +564,7 @@ void AXGearCCPawn::TickAllySil()
 	if (!W || GetNetMode() == NM_DedicatedServer || !Body) { return; }
 	{
 		// p231: どの機体の胴体も CustomDepth に描く（味方の影の材が「手前の物が機体か」を読む）。口が切なら描かない = 重さ 0
-		const bool bWantCD = (GXGearCCAllySil != 0) && XGearCCCfg::FxLook() >= 2;
+		const bool bWantCD = (GXGearCCAllySil == 2) && XGearCCCfg::FxLook() >= 2;   // p233: 画素ごとに除く方式のときだけ（既定 1 = 描かない = 重さ 0）
 		if (bool(Body->bRenderCustomDepth) != bWantCD) { Body->SetRenderCustomDepth(bWantCD); }
 	}
 	static int32 SilShownAcc = 0, SilClearAcc = 0, SilOutAcc = 0, SilFlipLogN = 0;
@@ -591,7 +591,29 @@ void AXGearCCPawn::TickAllySil()
 	}
 	else { AllyLosN = -1; }
 	UMaterialInterface* Mat = (bWant && LosN < 3) ? XGearCCAllySilMat() : nullptr;
-	const bool bShow = Mat != nullptr;
+	bool bFrontPawn = false;
+	if (Mat && GXGearCCAllySil == 1)
+	{
+		// p233: この味方より手前の機体（自機・敵・味方）が画面で重なる = 影を出さない（影が手前の機体を塗らない）。角の大きさで比べる = 視野に依らない
+		const FBoxSphereBounds Bs = Body->Bounds;
+		const double Ds = FVector::Dist(CamP, Bs.Origin);
+		const FVector FwdC = CamR.Vector();
+		const FVector ToS = (Bs.Origin - CamP).GetSafeNormal();
+		const double Rs = FMath::Atan2(double(Bs.SphereRadius), FMath::Max(Ds, 1.0));
+		for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
+		{
+			const AXGearCCPawn* Q = *It;
+			if (Q == this || !Q->Body || Q->bDead || !Q->Body->IsVisible()) { continue; }
+			const FBoxSphereBounds Bq = Q->Body->Bounds;
+			const double Dq = FVector::Dist(CamP, Bq.Origin);
+			if (Dq >= Ds - 100.0 || FVector::DotProduct(Bq.Origin - CamP, FwdC) <= 10.0) { continue; }   // 手前で、カメラの前に居る機体だけ
+			const double Ang = FMath::Acos(FMath::Clamp(FVector::DotProduct(ToS, (Bq.Origin - CamP).GetSafeNormal()), -1.0, 1.0));
+			if (Ang < Rs + FMath::Atan2(double(Bq.SphereRadius), FMath::Max(Dq, 1.0))) { bFrontPawn = true; break; }
+		}
+		static int32 SilFrontLogN = 0;
+		if (bFrontPawn && SilFrontLogN < 30 && (!AllySil || AllySil->IsVisible())) { ++SilFrontLogN; UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 味方の影 %s: 手前に機体が重なる = 出さない（p233・xgear.CCAllySil 1・t %.2f）"), *GetName(), W->GetTimeSeconds()); }
+	}
+	const bool bShow = Mat != nullptr && !bFrontPawn;
 	if (bShow)
 	{
 		if (!AllySil)

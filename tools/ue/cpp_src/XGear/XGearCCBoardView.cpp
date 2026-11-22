@@ -1187,6 +1187,8 @@ void AXGearCCBoardView::ApplyPv()
 		const FString N = FString::Printf(TEXT("M_CCK_%s_%s"), BN ? **BN : TEXT("-"), Sfx);
 		return FString::Printf(TEXT("/Game/XGear/CC/KitMaterials/%s.%s"), *N, *N);
 	};
+	static bool bPvEverOn = false;   // p234: このプロセスで一度でも置いたか（置いた後は GC まで材がメモリに残る）
+	if (GXGearCCPv != 0) { bPvEverOn = true; }
 	if (GXGearCCPv == 0 || !BN || !Pp)
 	{
 		int32 NKill = 0;
@@ -1196,7 +1198,7 @@ void AXGearCCBoardView::ApplyPv()
 		const bool bW = BN && FindObject<UMaterialInterface>(nullptr, *MatPath(TEXT("PV_WATER"))) != nullptr;
 		const bool bF = BN && FindObject<UMaterialInterface>(nullptr, *MatPath(TEXT("PV_FALL"))) != nullptr;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-PV] 水と滝（PV 用だけ）xgear.CCPv %d = 置かない（消した %d・置いてある 0）｜ 材がメモリに在るか: 水 %s・滝 %s%s"), GXGearCCPv, NKill,
-		       bW ? TEXT("在る") : TEXT("無い"), bF ? TEXT("在る") : TEXT("無い"), (NKill == 0 && (bW || bF)) ? TEXT(" ｜ 🔴 置いていないのに材が読まれている") : TEXT(""));
+		       bW ? TEXT("在る") : TEXT("無い"), bF ? TEXT("在る") : TEXT("無い"), (!bPvEverOn && (bW || bF)) ? TEXT(" ｜ 🔴 一度も置いていないのに材が読まれている") : (bPvEverOn ? TEXT(" ｜ この起動で PV 用を使った（材は GC まで残る）") : TEXT(" ｜ ✅ 試合では読み込まれていない")));
 		return;
 	}
 	if (PvActors.Num() > 0) { return; }

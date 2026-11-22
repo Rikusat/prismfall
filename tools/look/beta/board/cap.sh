@@ -18,7 +18,7 @@ XF='v3R/aerial/-180/390/150/-65.2/-15/75~va/aerial/-190/-190/24/45/-6/75~vaR/aer
 XF="$XF~cw/aerial/0/0/26/180/-2/80~baW/aerial/0/-196/5/163.2/1/80~bbW/aerial/0/196/5/196.8/1/80~geW/aerial/215/0/6/180/0/80~gwW/aerial/-215/0/5/180/2/80~isW/aerial/-126/-102/5/169/2/80"
 XF="$XF~tA/aerial/0/-196/5/135/3/80~tC/aerial/-40/0/8/180/3/80~tE/aerial/215/0/6/180/2/60~tN/aerial/0/196/5/225/3/80~tS/aerial/60/-150/5/160/3/80"
 XF="$XF${XF_MORE:+~$XF_MORE}"
-EXTRA="xgear.CCHud 0, xgear.CCFrameABSettle 2.5, xgear.CCFrameExtra $XF, xgear.CCFrameOnly $ONLY, xgear.CCFrameABCmdA $A, xgear.CCFrameABCmdB $B, xgear.CCRig 8"
+EXTRA="${PRE:+$PRE, }xgear.CCHud 0, xgear.CCFrameABSettle ${SETTLE:-2.5}, xgear.CCFrameExtra $XF, xgear.CCFrameOnly $ONLY, xgear.CCFrameABCmdA $A, xgear.CCFrameABCmdB $B, xgear.CCRig 8"
 echo "$EXTRA" > "$S/${NAME}_exec.txt"
 mkdir -p "$S/_stale" && mv /c/UE/XGear5/Saved/Screenshots/XGearAuto/*.png "$S/_stale/" 2>/dev/null
 cd "$REPO" || exit 9
