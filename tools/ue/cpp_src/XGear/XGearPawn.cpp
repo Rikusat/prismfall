@@ -1,6 +1,6 @@
+#include "XGearPawn.h"
 #include "GameFramework/PlayerInput.h"
 #include "XGearGTProbe.h"
-#include "XGearPawn.h"
 #include "Algo/Sort.h"
 #include "Engine/ObjectLibrary.h"   // 🔴 v174: 名前に依存せずフォルダから拾う
 #include "Engine/StaticMesh.h"
@@ -3370,7 +3370,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 					{
 						Fw = FString::Printf(
 							TEXT("%s(%s) 高さ%.1fm 距離%.1fm z=%.0fcm"),
-							*SH.GetActor()->GetClass()->GetName(), *SH.GetActor()->GetActorLabel(),
+							*SH.GetActor()->GetClass()->GetName(), *SH.GetActor()->GetActorNameOrLabel(),
 							Hz / 100.f, SH.Distance / M2CM, SH.ImpactPoint.Z);
 						break;
 					}
@@ -3460,7 +3460,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 					       GetActorLocation().X / M2CM, GetActorLocation().Y / M2CM,
 					       GetActorLocation().Z,
 					       bG ? *FString::Printf(TEXT("%.0fcm(%s)"), GH.ImpactPoint.Z,
-					                             GH.GetActor() ? *GH.GetActor()->GetActorLabel()
+					                             GH.GetActor() ? *GH.GetActor()->GetActorNameOrLabel()
 					                                           : TEXT("?"))
 					          : TEXT("なし"), SpNowStep);
 				}
@@ -5357,7 +5357,7 @@ void AXGearPawn::Tick(float DeltaSeconds)
 						ContactNz = SH.ImpactNormal.Z;
 						Culprit = FString::Printf(TEXT("%s(%s) 高さ%.1fm 距離%.1fm 面法線z=%.2f"),
 						                          *SH.GetActor()->GetClass()->GetName(),
-						                          *SH.GetActor()->GetActorLabel(),
+						                          *SH.GetActor()->GetActorNameOrLabel(),
 						                          Hz / 100.f, SH.Distance / M2CM, SH.ImpactNormal.Z);
 					}
 				}

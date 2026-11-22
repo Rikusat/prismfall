@@ -1,5 +1,6 @@
 // XGearFoxhound.cpp — 🔴 v63（docs/60 §1.4）
 #include "XGearFoxhound.h"
+#include "XGearCompat.h"
 #include "XGearGTProbe.h"
 
 #include "Animation/AnimSequence.h"
@@ -128,7 +129,7 @@ static void XGearSkelCensus()
 		const int32 NVerts = (RD && NLod > 0) ? RD->LODRenderData[0].GetNumVertices() : -1;
 		const int32 NBones = M->GetRefSkeleton().GetNum();
 		const float RawH   = M->GetBounds().BoxExtent.Z * 2.f / M2CM;
-		const bool  bNan   = M->GetNaniteSettings().bEnabled;
+		const bool  bNan   = XGearSkelNaniteOn(M);
 		const int32 NMat   = M->GetMaterials().Num();
 		// 材質が 1 枠も**有効でない**と、全フラグ正常のまま透明になる
 		int32 NMatValid = 0;
@@ -414,7 +415,7 @@ void AXGearFoxhound::BeginPlay()
 				{
 					Why = FString::Printf(TEXT("bounds 異常（raw 高 %.2fm）"), RawH / M2CM);
 				}
-				const bool bNanite = M->GetNaniteSettings().bEnabled;
+				const bool bNanite = XGearSkelNaniteOn(M);
 				static const IConsoleVariable* CVarSN =
 					IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.AllowSkinnedMeshes"));
 				const int32 AllowSN = CVarSN ? CVarSN->GetInt() : -1;

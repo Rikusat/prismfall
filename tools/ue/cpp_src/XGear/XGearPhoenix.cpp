@@ -1,5 +1,6 @@
 // XGearPhoenix.cpp — 🔴 v64a: 不死鳥の羽ばたき（検証用の表示のみ）
 #include "XGearPhoenix.h"
+#include "XGearCompat.h"
 #include "XGearGTProbe.h"
 
 #include "Components/PoseableMeshComponent.h"
@@ -196,7 +197,7 @@ void AXGearPhoenix::BeginPlay()
 		{
 			Why = FString::Printf(TEXT("bounds 異常（raw 高 %.2fm）"), RawH / M2CM);
 		}
-		const bool bNanite = M->GetNaniteSettings().bEnabled;
+		const bool bNanite = XGearSkelNaniteOn(M);
 		static const IConsoleVariable* CVarSN =
 			IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.AllowSkinnedMeshes"));
 		const int32 AllowSN = CVarSN ? CVarSN->GetInt() : -1;

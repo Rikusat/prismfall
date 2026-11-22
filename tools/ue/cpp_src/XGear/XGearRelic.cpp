@@ -220,7 +220,7 @@ void AXGearRelic::Tick(float Dt)
 		       TEXT("[RELIC] 取得 #%d by %s（段 %d → %d）at(%.1f,%.1f) ｜ 盤面内=%s（真下 %s z=%.1f）｜ 取得 %d / 出現 %d ｜ %s"),
 		       RelicId, *P->GetName(), Was, P->EvoStage, L.X / M2CM, L.Y / M2CM,
 		       bOnBoard ? TEXT("✅") : TEXT("🔴"),
-		       bOnBoard && H.GetActor() ? *H.GetActor()->GetActorLabel() : TEXT("無し"),
+		       bOnBoard && H.GetActor() ? *H.GetActor()->GetActorNameOrLabel() : TEXT("無し"),
 		       bOnBoard ? H.ImpactPoint.Z / M2CM : 0.f,
 		       TakenTotal, SpawnedTotal, P->IsPlayerControlled() ? TEXT("自機") : TEXT("bot"));
 		// 取得の応答（既存の粒の弾け = 新規ライトなし / 輪・台座・柱は足さない）

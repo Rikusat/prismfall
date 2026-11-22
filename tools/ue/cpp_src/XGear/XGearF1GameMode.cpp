@@ -6391,7 +6391,7 @@ void AXGearF1GameMode::SpawnRelic(const TCHAR* Why)
 	}
 	const FString Note = FString::Printf(TEXT("スポット %d/%d ｜ 盤面内=%s（真下 %s / 走行面 z=%.1f）"),
 	                                     Idx + 1, N, bHit ? TEXT("✅") : TEXT("🔴 真下に走行面が無い"),
-	                                     (bHit && H.GetActor()) ? *H.GetActor()->GetActorLabel() : TEXT("無し"),
+	                                     (bHit && H.GetActor()) ? *H.GetActor()->GetActorNameOrLabel() : TEXT("無し"),
 	                                     GroundZ / M2CM);
 	if (!Rl->Init(EXGearRelicMode::Pickup, ++RelicSpawnN, Why, *Note))
 	{

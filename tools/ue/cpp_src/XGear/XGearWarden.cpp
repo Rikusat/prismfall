@@ -1,4 +1,5 @@
 #include "XGearWarden.h"
+#include "XGearCompat.h"
 #include "XGearGTProbe.h"
 
 #include "Animation/AnimSequence.h"
@@ -586,7 +587,7 @@ void AXGearWarden::SetupSkeletal()
 	{
 		Reject = FString::Printf(TEXT("bounds 異常（raw 高 %.2fm）"), RawH / M2CM);
 	}
-	if (Reject.IsEmpty() && SK->GetNaniteSettings().bEnabled)
+	if (Reject.IsEmpty() && XGearSkelNaniteOn(SK))
 	{
 		static const IConsoleVariable* CVarSkinnedNanite =
 			IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.AllowSkinnedMeshes"));
@@ -721,7 +722,7 @@ void AXGearWarden::LogRenderState(const TCHAR* Why) const
 		Shown = SkelMesh;
 		Kind = TEXT("SkeletalMesh");
 		MeshPath = SkelMesh->GetSkeletalMeshAsset()->GetPathName();
-		bNanite = SkelMesh->GetSkeletalMeshAsset()->GetNaniteSettings().bEnabled;
+		bNanite = XGearSkelNaniteOn(SkelMesh->GetSkeletalMeshAsset());
 	}
 	else if (Mesh && Mesh->GetStaticMesh() && Mesh->IsVisible())
 	{

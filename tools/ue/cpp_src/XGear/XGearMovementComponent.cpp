@@ -357,7 +357,7 @@ void UXGearMovementComponent::NoteContact(const FHitResult& Hit, float EntryMps,
 	StopAction   = Action;
 	StopWhat     = Hit.GetActor()
 		? FString::Printf(TEXT("%s(%s)"), *Hit.GetActor()->GetClass()->GetName(),
-		                  *Hit.GetActor()->GetActorLabel())
+		                  *Hit.GetActor()->GetActorNameOrLabel())
 		: FString(TEXT("?"));
 }
 
@@ -626,7 +626,7 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 				       TEXT("[STEP] 正面必登 at(%.0f,%.0f) 対象=%s 段高%.2fm 角%.0f°（±%.0f° 内 = 高さ不問で乗る）"),
 				       UpdatedComponent->GetComponentLocation().X / M2CM,
 				       UpdatedComponent->GetComponentLocation().Y / M2CM,
-				       Hit.GetActor() ? *Hit.GetActor()->GetActorLabel() : TEXT("?"),
+				       Hit.GetActor() ? *Hit.GetActor()->GetActorNameOrLabel() : TEXT("?"),
 				       RiseM, EntryDeg, V51::FrontalDeg);
 			}
 		}
@@ -649,7 +649,7 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 		       UpdatedComponent->GetComponentLocation().X / M2CM,
 		       UpdatedComponent->GetComponentLocation().Y / M2CM,
 		       Hit.GetActor() ? *Hit.GetActor()->GetClass()->GetName() : TEXT("?"),
-		       Hit.GetActor() ? *Hit.GetActor()->GetActorLabel() : TEXT("?"),
+		       Hit.GetActor() ? *Hit.GetActor()->GetActorNameOrLabel() : TEXT("?"),
 		       bDeck ? TEXT("・XG_DECK") : TEXT(""),
 		       (Hit.ImpactPoint.Z - GroundZ()) / M2CM, Hit.Normal.Z,
 		       Velocity.Size2D() / M2CM, EntryDeg,
@@ -718,7 +718,7 @@ void UXGearMovementComponent::TickHandlingV2(AXGearPawn* P, float Dt)
 				       TEXT("[STEP] カロム at(%.0f,%.0f) 対象=%s: 弾性反射 %.1f m/s 保存（n.z=%.2f）"),
 				       UpdatedComponent->GetComponentLocation().X / M2CM,
 				       UpdatedComponent->GetComponentLocation().Y / M2CM,
-				       Hit.GetActor() ? *Hit.GetActor()->GetActorLabel() : TEXT("?"),
+				       Hit.GetActor() ? *Hit.GetActor()->GetActorNameOrLabel() : TEXT("?"),
 				       Velocity.Size2D() / M2CM, Hit.Normal.Z);
 			}
 			if (bStopProbe) { NoteContact(Hit, StopEntry, StopRise, StopDeg, TEXT("カロム")); }
