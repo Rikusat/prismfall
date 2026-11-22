@@ -37,7 +37,10 @@ def main():
     ap.add_argument("--dist", default="18")
     a = ap.parse_args()
     look_cmd = {"neg": "xgear.CCFxLook 0|xgear.CCFxP1 0", "before": "xgear.CCFxLook 2|xgear.CCFxP1 0", "now": "xgear.CCFxLook 2|xgear.CCFxP1 %s" % a.p1,
-                "p3": "xgear.CCFxLook 2|xgear.CCFxP1 3", "p7": "xgear.CCFxLook 2|xgear.CCFxP1 7"}   # 🔴 now の既定は 15 = ビット 4・8 も入る。版を比べるときは p3・p7 を名指しする
+                "p3": "xgear.CCFxLook 2|xgear.CCFxP1 3", "p7": "xgear.CCFxLook 2|xgear.CCFxP1 7",
+                # 重ね描きが描かれているかの確かめ（陰性対照 = 切・陽性対照 = 強さ 2.5）。cvar は残るので、どの見えも CCTeamRim と強さを書く
+                "rim0": "xgear.CCFxLook 2|xgear.CCFxP1 3|xgear.CCTeamRim 0|xgear.CCTeamRimK 1.2", "rim1": "xgear.CCFxLook 2|xgear.CCFxP1 3|xgear.CCTeamRim 1|xgear.CCTeamRimK 1.2",
+                "rimK": "xgear.CCFxLook 2|xgear.CCFxP1 3|xgear.CCTeamRim 1|xgear.CCTeamRimK 2.5", "tintK": "xgear.CCFxLook 2|xgear.CCFxP1 7|xgear.CCTeamRim 1|xgear.CCTeamRimK 2.5"}   # 🔴 now の既定は 15 = ビット 4・8 も入る。版を比べるときは p3・p7 を名指しする
     scenes = [s for s in SCENES_EXTRA + SCENES if (not a.scenes and s not in SCENES_EXTRA) or s[0] in a.scenes.split(",")]
     A = "xgear.CCFxLook 2|xgear.CCFxP1 0|xgear.CCRole 0|xgear.CCVfxRigDistM %s|xgear.CCVfxDo place" % a.dist
     B, states = [], ["A:x"]

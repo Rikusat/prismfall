@@ -14,7 +14,7 @@
 """
 import unreal
 
-VER = "v3"
+VER = "v4"
 DIR = "/Game/XGear/Materials"
 NAME = "M_CC_TeamRim"
 
@@ -147,6 +147,14 @@ def build_tint():
 
     ce = node(TINT_E, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["N", "V", "Depth", "RimPow", "NearFadeM", "FarBoost", "TeamColor", "Glow"], 0, "CCTeamTintE")
     co = node(TINT_O, unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["N", "V", "Depth", "RimPow", "NearFadeM", "FarBoost", "Wash", "RimOp", "Intensity"], 400, "CCTeamTintO")
+    # p222: 殻の部品で描く = 法線の向きへ少し押し出す（体の面と重ならない）
+    push = ex(m, unreal.MaterialExpressionConstant, -700, 760)
+    push.set_editor_property("r", 0.8)
+    wpo = ex(m, unreal.MaterialExpressionMultiply, -500, 700)
+    if not mel.connect_material_expressions(src["N"], "", wpo, "A") or not mel.connect_material_expressions(push, "", wpo, "B"):
+        raise RuntimeError(f"🔴 {TINT_NAME}: 押し出しの式がつながらない")
+    if not mel.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET):
+        raise RuntimeError(f"🔴 {TINT_NAME}: 押し出しの出力がつながらない")
     if not mel.connect_material_property(ce, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR) or not mel.connect_material_property(co, "", unreal.MaterialProperty.MP_OPACITY):
         raise RuntimeError(f"🔴 {TINT_NAME}: 出力がつながらない")
     mel.recompile_material(m)

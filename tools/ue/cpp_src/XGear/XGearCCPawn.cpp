@@ -481,10 +481,33 @@ void AXGearCCPawn::ApplyTeamLook()
 				TeamRimMID->SetScalarParameterValue(TEXT("RimOp"), bMine ? 0.90f : 1.00f);
 			}
 			TeamRimMID->SetScalarParameterValue(TEXT("Intensity"), FMath::Clamp(GXGearCCTeamRimK, 0.f, 2.5f) / (Tint ? 1.2f : 1.f));   // 色の膜 = 既定 1.2 を 1 に読む   // 監査 段 7 b L-4: 上限（敵の輪郭だけを強く光らせない）
-			Body->SetOverlayMaterial(TeamRimMID);
+			if (Tint)
+			{
+				// p222: 色の膜 = 体と同じメッシュの殻の部品に付ける（機体は Nanite = 重ね描きは描かれない。測った = t3_check.jpg）
+				if (!TeamShell)
+				{
+					TeamShell = NewObject<UStaticMeshComponent>(this);
+					TeamShell->SetupAttachment(Body);
+					TeamShell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					TeamShell->SetGenerateOverlapEvents(false);
+					TeamShell->SetCastShadow(false);
+					TeamShell->SetCanEverAffectNavigation(false);
+					TeamShell->RegisterComponent();
+				}
+				if (TeamShell->GetStaticMesh() != Body->GetStaticMesh()) { TeamShell->SetStaticMesh(Body->GetStaticMesh()); }
+				for (int32 mi = 0; mi < TeamShell->GetNumMaterials(); ++mi) { TeamShell->SetMaterial(mi, TeamRimMID); }
+				TeamShell->SetVisibility(Body->IsVisible());
+				Body->SetOverlayMaterial(nullptr);
+			}
+			else
+			{
+				if (TeamShell) { TeamShell->SetVisibility(false); }
+				Body->SetOverlayMaterial(TeamRimMID);
+			}
 		}
 		else
 		{
+			if (TeamShell) { TeamShell->SetVisibility(false); }
 			Body->SetOverlayMaterial(nullptr);
 		}
 		static int32 RimLogN = 0;
@@ -2459,7 +2482,8 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		TiltRoot->SetRelativeLocation(FVector(0.f, 0.f, LAZ + LandSinkZ));
 		TiltRoot->SetRelativeRotation(FQuat::Slerp(CurQ, Want, FMath::Clamp(DeltaSeconds * 8.f, 0.f, 1.f)));
 	}
-	if (bLookApplied && (WantTeamRim() != bTeamRimOn || ((XGearCCCfg::FxP1() & 4) != 0) != bTeamTintOn)) { ApplyTeamLook(); }   // 🔴 段 7: 縁の光の切り替え（xgear.CCTeamRim・CCFxLook）を試合の途中でも効かせる
+	if (bLookApplied && (WantTeamRim() != bTeamRimOn || ((XGearCCCfg::FxP1() & 4) != 0) != bTeamTintOn
+	                     || (TeamShell && bTeamTintOn && Body && TeamShell->GetStaticMesh() != Body->GetStaticMesh()))) { ApplyTeamLook(); }   // p222: 体のメッシュが替わったら殻も替える   // 🔴 段 7: 縁の光の切り替え（xgear.CCTeamRim・CCFxLook）を試合の途中でも効かせる
 	TickSlopeStats(DeltaSeconds);
 	TickFallLog(DeltaSeconds);
 	if (bMe && Cam)
