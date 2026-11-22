@@ -14,7 +14,7 @@
 """
 import unreal
 
-VER = "v2"
+VER = "v3"
 DIR = "/Game/XGear/Materials"
 NAME = "M_CC_TeamRim"
 
@@ -104,7 +104,7 @@ return sat * (Glow * (0.55 + rim * 1.3));
 TINT_O = TINT_COMMON + """
 return saturate((Wash + rim * RimOp) * Intensity * nf * far);
 """
-TINT_SCALARS = [("Intensity", 1.0), ("RimPow", 2.2), ("NearFadeM", 1.5), ("FarBoost", 0.6), ("Glow", 3.0), ("Wash", 0.20), ("RimOp", 0.85)]
+TINT_SCALARS = [("Intensity", 1.0), ("RimPow", 2.2), ("NearFadeM", 1.5), ("FarBoost", 0.6), ("Glow", 7.0), ("Wash", 0.34), ("RimOp", 1.0)]
 
 
 def build_tint():

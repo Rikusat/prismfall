@@ -476,9 +476,9 @@ void AXGearCCPawn::ApplyTeamLook()
 			TeamRimMID->SetVectorParameterValue(TEXT("TeamColor"), Col);
 			if (Tint)
 			{
-				TeamRimMID->SetScalarParameterValue(TEXT("Wash"), bMine ? 0.10f : 0.20f);          // 自機 = 膜は薄く（Ric の資産の色を残す）
+				TeamRimMID->SetScalarParameterValue(TEXT("Wash"), bMine ? 0.22f : 0.34f);          // 自機 = 膜は薄く（Ric の資産の色を残す）
 				TeamRimMID->SetScalarParameterValue(TEXT("NearFadeM"), bMine ? 0.f : 1.5f);      // 自機 = 近くで薄れない
-				TeamRimMID->SetScalarParameterValue(TEXT("RimOp"), bMine ? 0.70f : 0.85f);
+				TeamRimMID->SetScalarParameterValue(TEXT("RimOp"), bMine ? 0.90f : 1.00f);
 			}
 			TeamRimMID->SetScalarParameterValue(TEXT("Intensity"), FMath::Clamp(GXGearCCTeamRimK, 0.f, 2.5f) / (Tint ? 1.2f : 1.f));   // 色の膜 = 既定 1.2 を 1 に読む   // 監査 段 7 b L-4: 上限（敵の輪郭だけを強く光らせない）
 			Body->SetOverlayMaterial(TeamRimMID);
