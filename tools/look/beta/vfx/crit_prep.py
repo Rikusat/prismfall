@@ -26,7 +26,10 @@ n = 0
 names = []
 for fr, d in srcs:
     st = open(os.path.join(d, "states.txt"), encoding="utf-8").read().split(",")
-    scenes = [s.split(":")[1] for s in st if s.startswith(look_p.split("@")[0] + ":") and not s.split(":")[1].startswith("wait")]
+    base_look = look_q if "@" in look_p else look_p   # 場面の並びは、この dir に在る見えから取る
+    scenes = [s.split(":")[1] for s in st if s.startswith(base_look.split("@")[0] + ":") and not s.split(":")[1].startswith("wait")]
+    if not scenes:
+        raise SystemExit("場面が 0（%s に %s の見えが無い）" % (d, base_look))
     for sc in scenes:
         n += 1
         for g, lk in (("P", look_p), ("Q", look_q)):
