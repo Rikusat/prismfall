@@ -38,7 +38,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Mid;
 	bool bHadGeom = false;
 	// ---- docs/93 P1 ①: 残骸（欠片 7 個 × 最大 4 機ぶん）と白い写し。部品は使い回す ----
-	struct FChunk { int32 Comp = -1; FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector; FRotator Rot = FRotator::ZeroRotator, Spin = FRotator::ZeroRotator; FVector Shape = FVector::OneVector;
+	struct FChunk { int32 Comp = -1; FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector; FRotator Rot = FRotator::ZeroRotator, Spin = FRotator::ZeroRotator;
 	                float T = 0.f, Life = 3.f, Scale = 0.5f, FloorZ = 0.f; bool bFloor = false, bRest = false; };
 	TArray<FChunk> Chunks;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChunkPool;
@@ -53,8 +53,6 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> GhostMat;
 	UPROPERTY() TObjectPtr<UMaterialInterface> GhostMatF;
 	UPROPERTY() TObjectPtr<UMaterialInterface> WhiteMat;
-	UPROPERTY() TObjectPtr<UMaterialInterface> HitMatA;   // p214: 当たった機体の写し（撃った側の色の縁）
-	UPROPERTY() TObjectPtr<UMaterialInterface> HitMatF;
 	bool bWreckLoaded = false;
 	UStaticMeshComponent* TakeComp(TArray<TObjectPtr<UStaticMeshComponent>>& Pool, int32& OutIdx, int32 Max);
 	void TickWreck(float Dt);
