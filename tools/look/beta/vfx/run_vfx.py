@@ -37,10 +37,15 @@ def main():
     ap.add_argument("--dist", default="18")
     a = ap.parse_args()
     look_cmd = {"neg": "xgear.CCFxLook 0|xgear.CCFxP1 0", "before": "xgear.CCFxLook 2|xgear.CCFxP1 0", "now": "xgear.CCFxLook 2|xgear.CCFxP1 %s" % a.p1,
-                "p3": "xgear.CCFxLook 2|xgear.CCFxP1 3", "p7": "xgear.CCFxLook 2|xgear.CCFxP1 7",
+                "p3": "xgear.CCFxLook 2|xgear.CCFxP1 3|xgear.CCTeamRim 1|xgear.CCTeamRimK 1.2", "p7": "xgear.CCFxLook 2|xgear.CCFxP1 7|xgear.CCTeamRim 1|xgear.CCTeamRimK 1.2",   # 🔴 t4 = rim0 の後の p7 が縁の光 切のまま撮れた（cvar は残る）
                 # 重ね描きが描かれているかの確かめ（陰性対照 = 切・陽性対照 = 強さ 2.5）。cvar は残るので、どの見えも CCTeamRim と強さを書く
                 "rim0": "xgear.CCFxLook 2|xgear.CCFxP1 3|xgear.CCTeamRim 0|xgear.CCTeamRimK 1.2", "rim1": "xgear.CCFxLook 2|xgear.CCFxP1 3|xgear.CCTeamRim 1|xgear.CCTeamRimK 1.2",
                 "rimK": "xgear.CCFxLook 2|xgear.CCFxP1 3|xgear.CCTeamRim 1|xgear.CCTeamRimK 2.5", "tintK": "xgear.CCFxLook 2|xgear.CCFxP1 7|xgear.CCTeamRim 1|xgear.CCTeamRimK 2.5"}   # 🔴 now の既定は 15 = ビット 4・8 も入る。版を比べるときは p3・p7 を名指しする
+    # 機体の色の膜（p223）の候補: 口は残るので、色の膜の見えは 5 つの口を全部書く
+    def tint(wash, mine, glow, rpow, rop):
+        return ("xgear.CCFxLook 2|xgear.CCFxP1 7|xgear.CCTeamRim 1|xgear.CCTeamRimK 1.2|xgear.CCTeamTintWash %s|xgear.CCTeamTintWashMine %s|xgear.CCTeamTintGlow %s|xgear.CCTeamTintRimPow %s|xgear.CCTeamTintRimOp %s"
+                % (wash, mine, glow, rpow, rop))
+    look_cmd.update({"p7": tint(0.10, 0.04, 5.0, 2.6, 1.0), "tA": tint(0.10, 0.04, 5.0, 2.6, 1.0), "tB": tint(0.18, 0.08, 4.0, 2.2, 1.0), "tC": tint(0.05, 0.0, 6.0, 2.0, 0.9), "tD": tint(0.14, 0.0, 4.5, 3.2, 1.0)})
     scenes = [s for s in SCENES_EXTRA + SCENES if (not a.scenes and s not in SCENES_EXTRA) or s[0] in a.scenes.split(",")]
     A = "xgear.CCFxLook 2|xgear.CCFxP1 0|xgear.CCRole 0|xgear.CCVfxRigDistM %s|xgear.CCVfxDo place" % a.dist
     B, states = [], ["A:x"]

@@ -92,6 +92,14 @@ static UMaterialInterface* XGearCCTeamRimMat()
 	return Cache.Get();
 }
 
+// docs/93 P1 3 つ目（p223）: 色の膜の強さ（候補を同じランで並べる口・既定 = 選んだ値）
+static float GXGearCCTintWash = 0.10f, GXGearCCTintWashMine = 0.04f, GXGearCCTintGlow = 5.0f, GXGearCCTintRimPow = 2.6f, GXGearCCTintRimOp = 1.0f;
+static FAutoConsoleVariableRef CVarXGearCCTintWash(TEXT("xgear.CCTeamTintWash"), GXGearCCTintWash, TEXT("CC docs/93 P1: 機体の色の膜の濃さ（他機・0〜1）"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCTintWashMine(TEXT("xgear.CCTeamTintWashMine"), GXGearCCTintWashMine, TEXT("CC docs/93 P1: 機体の色の膜の濃さ（自機・0〜1）"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCTintGlow(TEXT("xgear.CCTeamTintGlow"), GXGearCCTintGlow, TEXT("CC docs/93 P1: 機体の色の膜の色の明るさ"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCTintRimPow(TEXT("xgear.CCTeamTintRimPow"), GXGearCCTintRimPow, TEXT("CC docs/93 P1: 機体の色の縁の細さ（大きいほど細い）"), ECVF_Cheat);
+static FAutoConsoleVariableRef CVarXGearCCTintRimOp(TEXT("xgear.CCTeamTintRimOp"), GXGearCCTintRimOp, TEXT("CC docs/93 P1: 機体の色の縁の濃さ（0〜1）"), ECVF_Cheat);
+static float XGearCCTintKey() { return GXGearCCTintWash + GXGearCCTintWashMine * 7.f + GXGearCCTintGlow * 31.f + GXGearCCTintRimPow * 113.f + GXGearCCTintRimOp * 517.f; }
 // docs/93 P1 3 つ目（p219）: 半透明の色の膜 + 濃い縁（xgear.CCFxP1 のビット 4）。無ければ前の縁の光へ落ちる
 static UMaterialInterface* XGearCCTeamTintMat()
 {
@@ -476,9 +484,12 @@ void AXGearCCPawn::ApplyTeamLook()
 			TeamRimMID->SetVectorParameterValue(TEXT("TeamColor"), Col);
 			if (Tint)
 			{
-				TeamRimMID->SetScalarParameterValue(TEXT("Wash"), bMine ? 0.22f : 0.34f);          // 自機 = 膜は薄く（Ric の資産の色を残す）
+				TeamRimMID->SetScalarParameterValue(TEXT("Wash"), FMath::Clamp(bMine ? GXGearCCTintWashMine : GXGearCCTintWash, 0.f, 1.f));   // 自機 = 膜は薄く（Ric の資産の色を残す）
 				TeamRimMID->SetScalarParameterValue(TEXT("NearFadeM"), bMine ? 0.f : 1.5f);      // 自機 = 近くで薄れない
-				TeamRimMID->SetScalarParameterValue(TEXT("RimOp"), bMine ? 0.90f : 1.00f);
+				TeamRimMID->SetScalarParameterValue(TEXT("RimOp"), FMath::Clamp(GXGearCCTintRimOp, 0.f, 1.f) * (bMine ? 0.9f : 1.f));
+				TeamRimMID->SetScalarParameterValue(TEXT("Glow"), FMath::Clamp(GXGearCCTintGlow, 0.f, 12.f));
+				TeamRimMID->SetScalarParameterValue(TEXT("RimPow"), FMath::Clamp(GXGearCCTintRimPow, 0.5f, 8.f));
+				TintKeySeen = XGearCCTintKey();
 			}
 			TeamRimMID->SetScalarParameterValue(TEXT("Intensity"), FMath::Clamp(GXGearCCTeamRimK, 0.f, 2.5f) / (Tint ? 1.2f : 1.f));   // 色の膜 = 既定 1.2 を 1 に読む   // 監査 段 7 b L-4: 上限（敵の輪郭だけを強く光らせない）
 			if (Tint)
@@ -2483,7 +2494,8 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		TiltRoot->SetRelativeRotation(FQuat::Slerp(CurQ, Want, FMath::Clamp(DeltaSeconds * 8.f, 0.f, 1.f)));
 	}
 	if (bLookApplied && (WantTeamRim() != bTeamRimOn || ((XGearCCCfg::FxP1() & 4) != 0) != bTeamTintOn
-	                     || (TeamShell && bTeamTintOn && Body && TeamShell->GetStaticMesh() != Body->GetStaticMesh()))) { ApplyTeamLook(); }   // p222: 体のメッシュが替わったら殻も替える   // 🔴 段 7: 縁の光の切り替え（xgear.CCTeamRim・CCFxLook）を試合の途中でも効かせる
+	                     || (TeamShell && bTeamTintOn && Body && TeamShell->GetStaticMesh() != Body->GetStaticMesh())
+	                     || (bTeamTintOn && bTeamRimOn && TintKeySeen != XGearCCTintKey()))) { ApplyTeamLook(); }   // p222: 体のメッシュが替わったら殻も替える   // 🔴 段 7: 縁の光の切り替え（xgear.CCTeamRim・CCFxLook）を試合の途中でも効かせる
 	TickSlopeStats(DeltaSeconds);
 	TickFallLog(DeltaSeconds);
 	if (bMe && Cam)
