@@ -194,6 +194,10 @@ static FAutoConsoleVariableRef CVarXGearCCBoardV2(TEXT("xgear.CCBoardV2"), GXGea
 	TEXT("CC 盤面の見えの直し（β）: −1 = 既定（XGearCC::BoardV2Default = 31）/ ビット 1 = 雲海（足場の霧と外の雲を同じ式で）/ 2 = 遠景の山の影絵 / 4 = 台地・渓谷・山の根元を雲へ溶かす / 8 = 結晶の内側の光（状態の色は内側だけ）/ 16 = 試合の制圧の状態を結晶・光の環・床の線へ。0 = 前の見え"));
 static int32 BoardV2Eff() { return (GXGearCCBoardV2 >= 0) ? GXGearCCBoardV2 : XGearCC::BoardV2Default; }
 static bool BoardV2On(int32 Bit) { return (BoardV2Eff() & Bit) != 0; }
+// p244: 試合の状態が変わった時の材の配り方（0 = 状態を読む類だけ = 既定 / 1 = 丸ごと = 前・陰性対照）
+static int32 GXGearCCLiveFull = 0;
+static FAutoConsoleVariableRef CVarXGearCCLiveFull(TEXT("xgear.CCLiveFull"), GXGearCCLiveFull,
+	TEXT("CC p244: 試合の制圧の状態が変わった時の材の配り方（0 = 状態を読む類だけ = 既定 / 1 = 丸ごと配り直す = 前）"));
 static int32 GXGearCCCanyon = 1;
 static FAutoConsoleVariableRef CVarXGearCCCanyon(TEXT("xgear.CCCanyon"), GXGearCCCanyon,
 	TEXT("CC 渓谷（遠景・西・当たり無し・影なし）: 1 = 出す（既定）/ 0 = 出さない（前の見え）"));
@@ -1297,7 +1301,14 @@ void AXGearCCBoardView::TickBoardV2()
 		ApplyCanyon();
 		ApplyPv();
 	}
+	const double LiveT0 = FPlatformTime::Seconds();
+	bLiveOnlyPass = !bKey && GXGearCCLiveFull == 0;   // p244: 見えの口が変わった回は丸ごと・試合の状態だけの回は状態を読む類だけ
+	NLivePass = 0;
 	ApplyKitMaterials();
+	const bool bWasLiveOnly = bLiveOnlyPass;
+	bLiveOnlyPass = false;
+	const float LiveMs = float((FPlatformTime::Seconds() - LiveT0) * 1000.0);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-BOARDV2] 材の配り（p244）: %s・%.2f ms・回した部品 %d（xgear.CCLiveFull %d）"), bWasLiveOnly ? TEXT("状態を読む類だけ") : TEXT("丸ごと"), LiveMs, bWasLiveOnly ? NLivePass : -1, GXGearCCLiveFull);
 	// コアの染める灯（前から在る灯・足さない）の色を同じ状態から
 	{
 		static const FLinearColor StateCol[4] = { FLinearColor(0.88f, 0.90f, 0.94f), FLinearColor(0.10f, 0.35f, 1.0f), FLinearColor(1.0f, 0.10f, 0.25f), FLinearColor(0.75f, 0.45f, 0.95f) };
@@ -1418,6 +1429,14 @@ void AXGearCCBoardView::ApplyKitMaterials()
 		if (Cls.IsEmpty()) { continue; }
 		UStaticMeshComponent* C = It->GetStaticMeshComponent();
 		if (!C) { continue; }
+		if (bLiveOnlyPass)
+		{
+			// p244: 試合の状態だけが変わった = 状態を読む類だけ回す（丸ごと配り直すとクライアントが一瞬止まり、入力がまとまって届いた）
+			const bool bStateCls = Cls == TEXT("MARK") || Cls == TEXT("MARK2") || Cls == TEXT("ZONE") || Cls == TEXT("CORE") || Cls == TEXT("CORE2")
+			                       || Cls.StartsWith(TEXT("ISL_")) || Cls.StartsWith(TEXT("SUBTREE_"));
+			if (!bStateCls) { continue; }
+			++NLivePass;
+		}
 		// 🔴 C-2N-D: 資産のインスタンス（CCK_ASSET）= 類の印・ジオメトリの色は元の類のまま / L-A の材は資産の写し M_CCK_<盤面>_A_<鍵>_LA（類の単色の _LA ではない）
 		const bool bAssetActor = It->Tags.Contains(FName(TEXT("CCK_ASSET")));
 		const bool bPxActor = It->Tags.Contains(FName(TEXT("CCK_PX"))) || It->Tags.Contains(FName(TEXT("CCK_PXA")));
@@ -1675,6 +1694,7 @@ void AXGearCCBoardView::ApplyKitMaterials()
 		}
 		(C->bAffectDistanceFieldLighting ? NSdfOn : NSdfOff) += 1;
 	}
+	if (bLiveOnlyPass) { return; }   // p244: まとめの行は丸ごと配った回だけ（状態だけの回の数は、制圧の見えの行に出す）
 	UE_LOG(LogTemp, Warning, TEXT("[CC-COREHEART] コアの結晶 v2 の芯の光（状態の色）: %s ｜ 輪の真ん中の半径 %.1fm（0 = 軸の柱 = 前の作り）・光の届く半径 %.1fm・強さ ×%.2f ｜ xgear.LBParam GemHeartMid= / GemHeartR= / GemHeartK="),
 	       bGemHasHeart ? TEXT("材に在る ✅") : TEXT("材に無い（軸の柱のまま）"), GemHeartMid, GemHeartR, GemHeartK);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-KITMARK] xgear.CCKitMark '%s' ｜ 印 %d 類 ｜ xgear.CCMarkState %d（0 中立 / 1 青 / 2 赤 / 3 争奪）= 状態の材 %d 類%s ｜ 元の材 %d 類 ｜ 距離場の照明 入れる %d 類 / 外す %d 類（xgear.CCKitSDF %d）｜ 印の材 %s"),

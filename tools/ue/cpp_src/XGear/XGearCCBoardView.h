@@ -130,6 +130,8 @@ public:
 	void SetGlowParams(class UMaterialInstanceDynamic* MID, const FCCGlow& G, int32 PrevState, bool bTree, const FVector& HeartPos, float HeartRadM) const;
 	FString LastBoardV2Key = TEXT("<init>");
 	FString LastLiveKey = TEXT("<init>");
+	bool bLiveOnlyPass = false;   // p244: 試合の状態だけが変わった回 = 状態を読む類だけ回す
+	int32 NLivePass = 0;
 	TArray<TWeakObjectPtr<AActor>> PvActors;
 	TMap<TObjectPtr<UStaticMeshComponent>, TObjectPtr<UMaterialInterface>> LBMistBuiltMat;
 	UPROPERTY(Transient) TArray<TObjectPtr<class UMaterialInstanceDynamic>> PvMIDs;
