@@ -291,6 +291,7 @@ public:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> TeamRimMID;   // 段 7: チームの縁の光（重ね描き）
 	bool bTeamRimOn = false;
+	bool bTeamTintOn = false;   // p219: 色の膜（xgear.CCFxP1 のビット 4）を当てたか
 	bool WantTeamRim() const;
 	float PhaseGradeG = 0.f, PhaseGradeE = 0.f;   // 段 7: 相の色（終盤 / 決着）の効き 0〜1
 	int32 PhaseGradeLogged = -1;

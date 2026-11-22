@@ -92,6 +92,21 @@ static UMaterialInterface* XGearCCTeamRimMat()
 	return Cache.Get();
 }
 
+// docs/93 P1 3 つ目（p219）: 半透明の色の膜 + 濃い縁（xgear.CCFxP1 のビット 4）。無ければ前の縁の光へ落ちる
+static UMaterialInterface* XGearCCTeamTintMat()
+{
+	static TWeakObjectPtr<UMaterialInterface> Cache;
+	static bool bTried = false;
+	if (!Cache.IsValid() && !bTried)
+	{
+		bTried = true;
+		Cache = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/Materials/M_CC_TeamTint.M_CC_TeamTint"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Cache.IsValid()) { Cache->AddToRoot(); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] チームの色の膜の材: %s"), Cache.IsValid() ? TEXT("読めた（/Game/XGear/Materials/M_CC_TeamTint）") : TEXT("無い = 前の縁の光のまま（content の工程 24 を回す）"));
+	}
+	return Cache.Get();
+}
+
 static int32 GXGearCCCamCollide = 1;
 static FAutoConsoleVariableRef CVarXGearCCCamCollide(TEXT("xgear.CCCamCollide"), GXGearCCCamCollide,
 	TEXT("CC: カメラが壁の手前で止まる（1 = 既定 / 0 = 壁を抜ける）"));
@@ -449,14 +464,23 @@ void AXGearCCPawn::ApplyTeamLook()
 	bLookApplied = true;   // 🔴 完成フェーズ 段 1 ④-1: 前は GameMode が居るときだけ真（居ない = 次の Tick で塗り直す）。設定は Cfg = 必ず在る
 	// 🔴 段 7（K10 の F 軸）: 輪郭をチームの色で（重ね描き = 体の材は触らない）。自機には付けない・描かないサーバーでは作らない・影分身も同じ
 	bTeamRimOn = WantTeamRim();
+	bTeamTintOn = (XGearCCCfg::FxP1() & 4) != 0;
 	if (Body && GetNetMode() != NM_DedicatedServer)
 	{
-		UMaterialInterface* Rim = bTeamRimOn ? XGearCCTeamRimMat() : nullptr;
+		UMaterialInterface* Tint = (bTeamRimOn && bTeamTintOn) ? XGearCCTeamTintMat() : nullptr;   // p219: 色の膜（半透明）。無ければ前の縁の光
+		const bool bMine = IsLocallyControlled();
+		UMaterialInterface* Rim = Tint ? Tint : ((bTeamRimOn && !bMine) ? XGearCCTeamRimMat() : nullptr);
 		if (Rim)
 		{
 			if (!TeamRimMID || TeamRimMID->Parent != Rim) { TeamRimMID = UMaterialInstanceDynamic::Create(Rim, this); }
 			TeamRimMID->SetVectorParameterValue(TEXT("TeamColor"), Col);
-			TeamRimMID->SetScalarParameterValue(TEXT("Intensity"), FMath::Clamp(GXGearCCTeamRimK, 0.f, 2.5f));   // 監査 段 7 b L-4: 上限（敵の輪郭だけを強く光らせない）
+			if (Tint)
+			{
+				TeamRimMID->SetScalarParameterValue(TEXT("Wash"), bMine ? 0.10f : 0.20f);          // 自機 = 膜は薄く（Ric の資産の色を残す）
+				TeamRimMID->SetScalarParameterValue(TEXT("NearFadeM"), bMine ? 0.f : 1.5f);      // 自機 = 近くで薄れない
+				TeamRimMID->SetScalarParameterValue(TEXT("RimOp"), bMine ? 0.70f : 0.85f);
+			}
+			TeamRimMID->SetScalarParameterValue(TEXT("Intensity"), FMath::Clamp(GXGearCCTeamRimK, 0.f, 2.5f) / (Tint ? 1.2f : 1.f));   // 色の膜 = 既定 1.2 を 1 に読む   // 監査 段 7 b L-4: 上限（敵の輪郭だけを強く光らせない）
 			Body->SetOverlayMaterial(TeamRimMID);
 		}
 		else
@@ -470,7 +494,8 @@ void AXGearCCPawn::ApplyTeamLook()
 
 bool AXGearCCPawn::WantTeamRim() const
 {
-	return GXGearCCTeamRim != 0 && XGearCCCfg::FxLook() >= 2 && !IsLocallyControlled() && GetNetMode() != NM_DedicatedServer;
+	// p219: 色の膜（ビット 4）のときは自機にも付ける
+	return GXGearCCTeamRim != 0 && XGearCCCfg::FxLook() >= 2 && (!IsLocallyControlled() || (XGearCCCfg::FxP1() & 4) != 0) && GetNetMode() != NM_DedicatedServer;
 }
 
 void AXGearCCPawn::SetHeadlightOn(bool bOn)
@@ -2434,7 +2459,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		TiltRoot->SetRelativeLocation(FVector(0.f, 0.f, LAZ + LandSinkZ));
 		TiltRoot->SetRelativeRotation(FQuat::Slerp(CurQ, Want, FMath::Clamp(DeltaSeconds * 8.f, 0.f, 1.f)));
 	}
-	if (bLookApplied && WantTeamRim() != bTeamRimOn) { ApplyTeamLook(); }   // 🔴 段 7: 縁の光の切り替え（xgear.CCTeamRim・CCFxLook）を試合の途中でも効かせる
+	if (bLookApplied && (WantTeamRim() != bTeamRimOn || ((XGearCCCfg::FxP1() & 4) != 0) != bTeamTintOn)) { ApplyTeamLook(); }   // 🔴 段 7: 縁の光の切り替え（xgear.CCTeamRim・CCFxLook）を試合の途中でも効かせる
 	TickSlopeStats(DeltaSeconds);
 	TickFallLog(DeltaSeconds);
 	if (bMe && Cam)

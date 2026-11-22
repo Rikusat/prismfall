@@ -21,6 +21,8 @@ SCENES = [("kf006", "xgear.CCVfxDo killfoe", 0.06), ("kf030", "xgear.CCVfxDo kil
           ("kf160", "xgear.CCVfxDo killfoe", 1.60), ("ka030", "xgear.CCVfxDo killally", 0.30),
           ("vo003", "xgear.CCVfxDo volley", 0.03), ("vo006", "xgear.CCVfxDo volley", 0.06), ("vo012", "xgear.CCVfxDo volley", 0.12),
           ("vf004", "xgear.CCVfxDo volleyfoe", 0.04), ("vf008", "xgear.CCVfxDo volleyfoe", 0.08)]
+# 名前で頼んだときだけ入る場面（--scenes idle,…）: 何も起きていない板（機体の色分けを見る = docs/93 P1 3 つ目）
+SCENES_EXTRA = [("idle", "xgear.CCVfxDo place", 0.60)]
 
 
 def main():
@@ -34,8 +36,9 @@ def main():
     ap.add_argument("--sec", type=int, default=0)
     ap.add_argument("--dist", default="18")
     a = ap.parse_args()
-    look_cmd = {"neg": "xgear.CCFxLook 0|xgear.CCFxP1 0", "before": "xgear.CCFxLook 2|xgear.CCFxP1 0", "now": "xgear.CCFxLook 2|xgear.CCFxP1 %s" % a.p1}
-    scenes = [s for s in SCENES if not a.scenes or s[0] in a.scenes.split(",")]
+    look_cmd = {"neg": "xgear.CCFxLook 0|xgear.CCFxP1 0", "before": "xgear.CCFxLook 2|xgear.CCFxP1 0", "now": "xgear.CCFxLook 2|xgear.CCFxP1 %s" % a.p1,
+                "p3": "xgear.CCFxLook 2|xgear.CCFxP1 3", "p7": "xgear.CCFxLook 2|xgear.CCFxP1 7"}   # 🔴 now の既定は 15 = ビット 4・8 も入る。版を比べるときは p3・p7 を名指しする
+    scenes = [s for s in SCENES_EXTRA + SCENES if (not a.scenes and s not in SCENES_EXTRA) or s[0] in a.scenes.split(",")]
     A = "xgear.CCFxLook 2|xgear.CCFxP1 0|xgear.CCRole 0|xgear.CCVfxRigDistM %s|xgear.CCVfxDo place" % a.dist
     B, states = [], ["A:x"]
     prev_kill = True   # ランの始め・見えの切り替えの直後も長く待つ
