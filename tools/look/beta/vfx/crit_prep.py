@@ -26,12 +26,16 @@ n = 0
 names = []
 for fr, d in srcs:
     st = open(os.path.join(d, "states.txt"), encoding="utf-8").read().split(",")
-    scenes = [s.split(":")[1] for s in st if s.startswith(look_p + ":") and not s.split(":")[1].startswith("wait")]
+    scenes = [s.split(":")[1] for s in st if s.startswith(look_p.split("@")[0] + ":") and not s.split(":")[1].startswith("wait")]
     for sc in scenes:
         n += 1
         for g, lk in (("P", look_p), ("Q", look_q)):
-            k = st.index("%s:%s" % (lk, sc))
-            f = glob.glob(os.path.join(d, "frame_*_%s_B%d.png" % (fr, k)))
+            # 見えを「名前@枚の dir」と書くと、その見えだけ別の dir から取る（版をまたいで同じ役の中で比べる = 4 ラウンド目）
+            lk0, dd = (lk.split("@", 1) + [d])[:2] if "@" in lk else (lk, d)
+            dd = dd.replace("{fr}", fr)
+            st2 = open(os.path.join(dd, "states.txt"), encoding="utf-8").read().split(",")
+            k = st2.index("%s:%s" % (lk0, sc))
+            f = glob.glob(os.path.join(dd, "frame_*_%s_B%d.png" % (fr, k)))
             if len(f) != 1:
                 raise SystemExit("枚が無い: %s %s %s" % (d, lk, sc))
             Image.open(f[0]).convert("RGB").save(os.path.join(cdir, g, "%02d.jpg" % n), quality=92)
