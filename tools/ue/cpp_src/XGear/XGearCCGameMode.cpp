@@ -184,6 +184,13 @@ static FString GXGearCCFrameExtra;
 static FAutoConsoleVariableRef CVarXGearCCFrameExtra(TEXT("xgear.CCFrameExtra"), GXGearCCFrameExtra,
 	TEXT("C-2N-D: 框を足す（確認・書き出し用・🔴 配置ファイルは変えない = バイト一致のまま）= \"名前/種別/x/y/z/向き°/俯角°/水平画角°\" を ~ でつなぐ（, は起動の引数の区切り）。"
 	     "框のリグ（段 8）の始めに 1 回だけ足す。種別 aerial = 置いたカメラ"));
+// p232: 框の状態ごとの重さ（待っている間の平均）
+static double GXGearCCFmAcc = 0.0, GXGearCCFmGame = 0.0, GXGearCCFmRender = 0.0, GXGearCCFmGpu = 0.0;
+static int32 GXGearCCFmN = 0;
+static float GXGearCCFmMax = 0.f;
+static int32 GXGearCCFrameUi = 0;
+static FAutoConsoleVariableRef CVarXGearCCFrameUi(TEXT("xgear.CCFrameUi"), GXGearCCFrameUi,
+	TEXT("CC 框の撮影: 1 = UI（UMG の HUD・名札の字）込みで撮る / 0 = 世界だけ（既定 = 前のまま）"));
 static FString GXGearCCFrameOnly;
 static FAutoConsoleVariableRef CVarXGearCCFrameOnly(TEXT("xgear.CCFrameOnly"), GXGearCCFrameOnly,
 	TEXT("CC 框（段 8）: 撮る框の名前（, : / 空白 区切り・空 = 全部）"));
@@ -1143,6 +1150,66 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		What.ParseIntoArray(Fd, TEXT(":"), true);
 		if (Fd.Num() >= 3) { Put(What.StartsWith(TEXT("ally:")) ? Ally : Foe, FCString::Atof(*Fd[1]), FCString::Atof(*Fd[2])); }
 	}
+	else if (What == TEXT("hide:ally") || What == TEXT("hide:foe"))
+	{
+		// p231: 自機のカメラから、機体の 3 点（床 + 0.6・1.1・1.6 m）が全部 不透明な物（結晶の壁は透ける = 除く）で塞がれる、いちばん近い所へ置く
+		AXGearCCPawn* D = (What == TEXT("hide:ally")) ? Ally : Foe;
+		APlayerController* PCh = GetWorld()->GetFirstPlayerController();
+		const FVector CamL = (PCh && PCh->PlayerCameraManager) ? PCh->PlayerCameraManager->GetCameraLocation() : Me->GetActorLocation() + Up * 300.f;
+		FCollisionObjectQueryParams ObjH;
+		ObjH.AddObjectTypesToQuery(ECC_WorldStatic);
+		const FCollisionQueryParams Qh(SCENE_QUERY_STAT(XGearCCVfxRigHide), false);
+		bool bFound = false;
+		float BestF = 0.f, BestR = 0.f;
+		int32 NCand = 0, NFloorOk = 0, NAnyBlock = 0, MaxBlock = 0;
+		FString AnyB;
+		FString Blocker;
+		static const float Rs[] = { 0.f, 3.f, -3.f, 6.f, -6.f, 9.f, -9.f, 12.f, -12.f, 15.f, -15.f, 18.f, -18.f, 22.f, -22.f };
+		for (float Fm = 12.f; Fm <= 60.f && !bFound; Fm += 2.f)
+		{
+			for (float Rm : Rs)
+			{
+				const FVector P0 = Me->GetActorLocation() + Fw * (Fm * M2Cm) + Rt * (Rm * M2Cm);
+				FHitResult Hf;
+				++NCand;
+				if (!GetWorld()->LineTraceSingleByObjectType(Hf, P0 + FVector(0.f, 0.f, 300.f), P0 - FVector(0.f, 0.f, 600.f), ObjH, Qh)) { continue; }
+				if (FMath::Abs(Hf.ImpactPoint.Z - (Me->GetActorLocation().Z - 80.f)) > 160.f) { continue; }   // 自機と同じ高さの床だけ
+				++NFloorOk;
+				int32 NBlock = 0;
+				FString B1;
+				for (float Hz : { 60.f, 110.f, 160.f })
+				{
+					const FVector Tp = Hf.ImpactPoint + FVector(0.f, 0.f, Hz);
+					FHitResult Hl;
+					if (GetWorld()->LineTraceSingleByObjectType(Hl, CamL, Tp, ObjH, Qh) && FVector::Dist(Hl.ImpactPoint, Tp) > 250.f && Hl.GetActor() && !Hl.GetActor()->IsA(AXGearCCWall::StaticClass()))
+					{
+						++NBlock;
+						B1 = Hl.GetActor()->GetActorNameOrLabel();
+					}
+				}
+				if (NBlock > 0) { ++NAnyBlock; AnyB = B1; }
+				MaxBlock = FMath::Max(MaxBlock, NBlock);
+				if (NBlock == 3) { bFound = true; BestF = Fm; BestR = Rm; Blocker = B1; break; }
+			}
+		}
+		if (bFound) { Put(D, BestF, BestR); }
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ %s: %s（前 %.0f m・右 %.0f m・塞ぐ物 %s）｜ 候補 %d・床の在る %d・1 本でも塞がれた %d（%s）・塞がれた本数の最大 %d ｜ カメラ (%.0f, %.0f, %.0f)・自機 (%.0f, %.0f, %.0f)"), *What, bFound ? TEXT("置いた") : TEXT("🔴 塞がれる所が見つからない"), BestF, BestR, *Blocker,
+		       NCand, NFloorOk, NAnyBlock, *AnyB, MaxBlock, CamL.X, CamL.Y, CamL.Z, Me->GetActorLocation().X, Me->GetActorLocation().Y, Me->GetActorLocation().Z);
+	}
+	else if (What.StartsWith(TEXT("infront:")))
+	{
+		// p231b: infront:foe:<m> = 敵を「自機 → 味方」の線の上・自機から <m> m の所へ（隠れた味方の手前に敵 = 影が敵を塗らないかの枚）。infront:ally:<m> は逆
+		TArray<FString> Fd;
+		What.ParseIntoArray(Fd, TEXT(":"), true);
+		AXGearCCPawn* Mv = (Fd.Num() >= 2 && Fd[1] == TEXT("ally")) ? Ally : Foe;
+		AXGearCCPawn* Tg = (Mv == Ally) ? Foe : Ally;
+		const float Dm = (Fd.Num() >= 3) ? FCString::Atof(*Fd[2]) : 7.f;
+		if (Mv && Tg)
+		{
+			const FVector Dv = (Tg->GetActorLocation() - Me->GetActorLocation()).GetSafeNormal2D();
+			Put(Mv, float(FVector::DotProduct(Dv, Fw)) * Dm, float(FVector::DotProduct(Dv, Rt)) * Dm);
+		}
+	}
 	else if (What.StartsWith(TEXT("wall:")))
 	{
 		// p230: 自機の前 D m に結晶の壁（自機に正対・幅 14 m・高さ 5 m・WorldStatic）。寿命 = 3 つ目の値（秒・既定 90）
@@ -1962,6 +2029,12 @@ void AXGearCCGameMode::TickRig(float Dt)
 		return;
 	}
 	RigT += Dt;
+	if (RigT < 1.f) { GXGearCCFmAcc = GXGearCCFmGame = GXGearCCFmRender = GXGearCCFmGpu = 0.0; GXGearCCFmN = 0; GXGearCCFmMax = 0.f; }
+	else
+	{
+		GXGearCCFmAcc += Dt; GXGearCCFmGame += FPlatformTime::ToMilliseconds(GGameThreadTime); GXGearCCFmRender += FPlatformTime::ToMilliseconds(GRenderThreadTime);
+		GXGearCCFmGpu += FPlatformTime::ToMilliseconds(GGPUFrameTime); ++GXGearCCFmN; GXGearCCFmMax = FMath::Max(GXGearCCFmMax, Dt);
+	}
 	const FVector2D Pos = P->MapXY();
 	FXGearCCSpawn S0;
 	for (const FXGearCCSpawn& S : Brd().Spawns) { if (S.Team == PlayerTeam) { S0 = S; break; } }
@@ -2905,10 +2978,15 @@ void AXGearCCGameMode::TickFrameRig(float Dt, AXGearCCPawn* P)
 		if (RigT >= (bAB && FrameAbIdx > 0 ? (GXGearCCFrameABSettleOnce >= 0.f ? GXGearCCFrameABSettleOnce : GXGearCCFrameABSettle) : SettleSec))
 		{
 			// 切り替えは Tick の頭（ApplyScenery）が配る = ここでは待つだけ
+			if (GXGearCCFmN > 0)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[CC-FRAMEMS] 框 %s%s: 平均 %.3f ms（game %.3f・render %.3f・GPU %.3f）・最長 %.1f ms・%d フレーム / %.1f 秒"), *F.Name, bAB ? *AbSfx : TEXT(""),
+				       GXGearCCFmAcc / GXGearCCFmN * 1000.0, GXGearCCFmGame / GXGearCCFmN, GXGearCCFmRender / GXGearCCFmN, GXGearCCFmGpu / GXGearCCFmN, GXGearCCFmMax * 1000.f, GXGearCCFmN, GXGearCCFmAcc);
+			}
 			if (bAB && View->LastScenery != GXGearCCScenery) { return; }
 			const FString File = FPaths::ProjectSavedDir()
 				/ FString::Printf(TEXT("Screenshots/XGearAuto/frame_%02d_%s%s.png"), FrameIdx, *F.Name, bAB ? *AbSfx : TEXT(""));
-			FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/false, /*bAddFilenameSuffix=*/false);
+			FScreenshotRequest::RequestScreenshot(File, /*bInShowUI=*/(GXGearCCFrameUi != 0), /*bAddFilenameSuffix=*/false);
 			XGearPerf::NoteArtifact(TEXT("框の撮影"), 0.8f);
 			int32 VX = 0, VY = 0;
 			PC->GetViewportSize(VX, VY);

@@ -562,6 +562,11 @@ void AXGearCCPawn::TickAllySil()
 {
 	UWorld* W = GetWorld();
 	if (!W || GetNetMode() == NM_DedicatedServer || !Body) { return; }
+	{
+		// p231: どの機体の胴体も CustomDepth に描く（味方の影の材が「手前の物が機体か」を読む）。口が切なら描かない = 重さ 0
+		const bool bWantCD = (GXGearCCAllySil != 0) && XGearCCCfg::FxLook() >= 2;
+		if (bool(Body->bRenderCustomDepth) != bWantCD) { Body->SetRenderCustomDepth(bWantCD); }
+	}
 	static int32 SilShownAcc = 0, SilClearAcc = 0, SilOutAcc = 0, SilFlipLogN = 0;
 	static double SilLogT = -99.0;
 	// 🔴 手元の人の機体が居て、そのチームと同じときだけ（居ない間は誰にも付けない = 参加の直後・持ち主が届く前に、敵へ付く道を作らない = docs/86 N-10）

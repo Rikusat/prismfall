@@ -14,7 +14,7 @@
 """
 import unreal
 
-VER = "v5"   # p228: M_CC_AllySil（壁越しの味方の影）
+VER = "v6"   # p228: M_CC_AllySil（壁越しの味方の影）
 DIR = "/Game/XGear/Materials"
 NAME = "M_CC_TeamRim"
 
@@ -177,7 +177,9 @@ SIL_O = """
 float3 toP = Pw - CamP;
 float tOcc = ScnDepth * length(toP) / max(PixDepth, 1.0);
 float nearT = length(ObjPos.rgb - CamP) - Radius;
-return saturate(Opacity) * saturate((nearT - tOcc) / 6.0);
+float tPawn = CustD.r * length(toP) / max(PixDepth, 1.0);
+float pawnFront = step(abs(tPawn - tOcc), max(0.004 * tOcc, 8.0));
+return saturate(Opacity) * saturate((nearT - tOcc) / 6.0) * (1.0 - pawnFront);
 """
 SIL_SCALARS = [("Opacity", 0.55), ("Glow", 5.0), ("Radius", 0.0)]
 
@@ -203,6 +205,10 @@ def build_sil():
            "CamP": ex(m, unreal.MaterialExpressionCameraPositionWS, -1100, -300),
            "ScnDepth": ex(m, unreal.MaterialExpressionSceneDepth, -1100, -200),
            "PixDepth": ex(m, unreal.MaterialExpressionPixelDepth, -1100, -100)}
+    # p231: 機体の胴体だけが描く深さ（CustomDepth）= その画素のいちばん手前の不透明な物が機体なら塗らない（手前の敵・自機を覆わない）
+    cd = ex(m, unreal.MaterialExpressionSceneTexture, -1100, -500)
+    cd.set_editor_property("scene_texture_id", unreal.SceneTextureId.PPI_CUSTOM_DEPTH)
+    src["CustD"] = cd
     y = 0
     for nm, dv in SIL_SCALARS:
         p = ex(m, unreal.MaterialExpressionScalarParameter, -1100, y)
@@ -234,7 +240,7 @@ def build_sil():
         return cu
 
     ce = node(SIL_E, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["TeamColor", "Glow"], 0, "CCAllySilE")
-    co = node(SIL_O, unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["Pw", "CamP", "ScnDepth", "PixDepth", "ObjPos", "Radius", "Opacity"], 400, "CCAllySilO")
+    co = node(SIL_O, unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["Pw", "CamP", "ScnDepth", "PixDepth", "ObjPos", "Radius", "Opacity", "CustD"], 400, "CCAllySilO")
     if not mel.connect_material_property(ce, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR) or not mel.connect_material_property(co, "", unreal.MaterialProperty.MP_OPACITY):
         raise RuntimeError(f"🔴 {SIL_NAME}: 出力がつながらない")
     mel.recompile_material(m)
