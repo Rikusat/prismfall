@@ -311,6 +311,16 @@ float UXGearCCRules::ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPaw
 	return Dealt;
 }
 
+void UXGearCCRules::RigRevive(AXGearCCPawn* P)
+{
+	if (!P) { return; }
+	for (FHome& H : Homes) { if (H.P.Get() == P) { H.RespawnAt = -1.f; } }
+	P->HP = P->MaxHP;
+	if (P->bDead) { P->SetDead(false); }
+	ResetSkill(P, true);
+	if (P->Move) { P->Move->bFrozen = false; }
+}
+
 void UXGearCCRules::Kill(AXGearCCPawn* Target, AXGearCCPawn* From, const TCHAR* Kind)
 {
 	Target->HP = 0.f;

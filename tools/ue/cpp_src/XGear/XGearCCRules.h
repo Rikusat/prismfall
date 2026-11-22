@@ -27,6 +27,7 @@ public:
 	bool InPlay() const;                        // 得点とダメージが動く相（Playing・Endgame・Overtime）
 	// ダメージ（サーバーだけ）: 味方への誤射なし・自分の物で自分は傷つかない（docs/89 §13.2）。戻り = 実際に減らした量
 	float ApplyDamage(AXGearCCPawn* Target, float Amount, AXGearCCPawn* From, const TCHAR* Kind);
+	void RigRevive(AXGearCCPawn* P);   // docs/93 P1 の撮るリグ: 復帰の予約を消して、その場で起こす（出撃点へ戻さない）
 	float MatchT() const;                       // 試合の頭からの秒（出撃の秒読みの間は負）
 	int64 ShotsFired = 0, ShotsHit = 0;         // 弾（サーバー）: 撃った数・敵の機体に当たった数
 	void SetHitSource(const FVector& Src) { PendingHitSrc = Src; bPendingHitSrc = true; }   // 🔴 監査 段 6 b C-4: 次の ApplyDamage の当たりの源

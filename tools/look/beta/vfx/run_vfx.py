@@ -1,0 +1,69 @@
+# -*- coding: utf-8 -*-
+"""docs/93 P1: VFX の枚を撮る（1 本 = 1 ジョブ・同じランの中で見えを切り替える）。
+   框のリグ（xgear.CCRig 8）の状態の命令から、製品の道（xgear.CCVfxDo = 倒す・撃つ）を起こし、起こしてから決めた秒の後に撮る。
+   状態の前に「待つだけ」の状態（3.2 秒）を挟む = 前の状態の余韻を次の枚に混ぜない（その枚は何も起きていない板 = 差を取る相手）。
+
+   py -3 -X utf8 tools/look/beta/vfx/run_vfx.py <出力 dir> --looks neg,before[,now] [--frames ra:rb] [--ready "--skip-content --skip-build"] [--p1 15]
+   出力: frame_*.png・states.txt（B<k> = 見え:場面）・XGear5.log・done.txt"""
+import argparse
+import glob
+import os
+import shutil
+import subprocess
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
+SHOTS = r"C:\UE\XGear5\Saved\Screenshots\XGearAuto"
+FR = "ra/chase/-57.36/-81.92/0.07/55/-8/88~rb/chase/-215/0/0.07/90/-8/88~rc/chase/-15.5/-165.3/0.05/113.8/-8/88"
+# 場面 = (名前, 起こす命令, 起こしてから撮るまでの秒)
+SCENES = [("kf006", "xgear.CCVfxDo killfoe", 0.06), ("kf030", "xgear.CCVfxDo killfoe", 0.30), ("kf080", "xgear.CCVfxDo killfoe", 0.80),
+          ("kf160", "xgear.CCVfxDo killfoe", 1.60), ("ka030", "xgear.CCVfxDo killally", 0.30),
+          ("vo005", "xgear.CCVfxDo volley", 0.05), ("vo012", "xgear.CCVfxDo volley", 0.12), ("vf008", "xgear.CCVfxDo volleyfoe", 0.08)]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out")
+    ap.add_argument("--looks", default="neg,before")
+    ap.add_argument("--frames", default="ra:rb")
+    ap.add_argument("--ready", default="--skip-content --skip-build")
+    ap.add_argument("--p1", default="15")
+    ap.add_argument("--scenes", default="")
+    ap.add_argument("--sec", type=int, default=0)
+    a = ap.parse_args()
+    look_cmd = {"neg": "xgear.CCFxLook 0|xgear.CCFxP1 0", "before": "xgear.CCFxLook 2|xgear.CCFxP1 0", "now": "xgear.CCFxLook 2|xgear.CCFxP1 %s" % a.p1}
+    scenes = [s for s in SCENES if not a.scenes or s[0] in a.scenes.split(",")]
+    A = "xgear.CCFxLook 2|xgear.CCFxP1 0|xgear.CCRole 0|xgear.CCVfxDo place"
+    B, states = [], ["A:x"]
+    for lk in a.looks.split(","):
+        for name, cmd, t in scenes:
+            B.append("%s|xgear.CCFrameABSettleOnce 3.2" % look_cmd[lk]); states.append("%s:wait_%s" % (lk, name))
+            B.append("%s|%s|xgear.CCFrameABSettleOnce %.2f" % (look_cmd[lk], cmd, t)); states.append("%s:%s" % (lk, name))
+    os.makedirs(a.out, exist_ok=True)
+    for f in ("done.txt",):
+        if os.path.exists(os.path.join(a.out, f)):
+            os.remove(os.path.join(a.out, f))
+    open(os.path.join(a.out, "states.txt"), "w", encoding="utf-8").write(",".join(states))
+    for f in glob.glob(os.path.join(SHOTS, "frame_*.png")):
+        os.remove(f)
+    nfr = len(a.frames.split(":"))
+    sec = a.sec or int(60 + nfr * (len(B) * 2.6 + 8))
+    extra = "xgear.CCMatch 1, xgear.CCPreSec 1, xgear.CCMatchSec 900, xgear.CCEndgameSec 800, xgear.CCBots 0, xgear.CCHud 0, xgear.CCFrameABSettle 1.0, xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8" % (FR, a.frames, A, "||".join(B))
+    env = dict(os.environ, MSYS_NO_PATHCONV="1", XGEAR_RUN_BY="cc")
+    cmd = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"), "--field", "cc", "--map", "/Game/XGear/Maps/XGear_CCK_HaloB"] + a.ready.split() + \
+          ["--lookdev", "--kill", "--skip-pull", "--lookdev-sec", str(sec), "--shots", "1", "--force-attack", "0", "--exec-extra", extra]
+    with open(os.path.join(a.out, "ready.txt"), "wb") as fh:
+        rc = subprocess.call(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env, cwd=REPO)
+    n = 0
+    for f in glob.glob(os.path.join(SHOTS, "frame_*.png")):
+        shutil.copy(f, a.out); n += 1
+    shutil.copy(r"C:\UE\XGear5\Saved\Logs\XGear5.log", os.path.join(a.out, "XGear5.log"))
+    want = nfr * (len(B) + 2)
+    open(os.path.join(a.out, "done.txt"), "w", encoding="utf-8").write("rc=%d 枚 %d / %d（状態 %d × 框 %d）秒の枠 %d" % (rc, n, want, len(B), nfr, sec))
+    print(open(os.path.join(a.out, "done.txt"), encoding="utf-8").read())
+    return 0 if n == want else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

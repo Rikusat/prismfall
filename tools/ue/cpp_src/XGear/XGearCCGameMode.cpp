@@ -1125,7 +1125,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 	auto Put = [&](AXGearCCPawn* D, float FwdM, float RightM)
 	{
 		if (!D) { return; }
-		if (D->bDead) { D->SetDead(false); }
+		if (Rules) { Rules->RigRevive(D); }   // 規則の道で起こす（復帰の予約も消す = 途中で出撃点へ戻らない）
 		D->bRigDriven = true;
 		D->SetDrive(0.f, 0.f, true);
 		if (D->Move) { D->Move->StopNow(); }
@@ -1133,8 +1133,8 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 	};
 	AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld());
 	if (What == TEXT("place")) { Put(Foe, 18.f, -3.5f); Put(Ally, 18.f, 5.f); }
-	else if (What == TEXT("killfoe")) { if (Foe && !Foe->bDead) { Foe->SetDead(true); } }
-	else if (What == TEXT("killally")) { if (Ally && !Ally->bDead) { Ally->SetDead(true); } }
+	else if (What == TEXT("killfoe")) { if (Rules && Foe && !Foe->bDead) { Rules->ApplyDamage(Foe, 99999.f, Me, TEXT("リグ")); } }
+	else if (What == TEXT("killally")) { if (Rules && Ally && !Ally->bDead) { Rules->ApplyDamage(Ally, 99999.f, Foe, TEXT("リグ")); } }
 	else if (What == TEXT("volley") && CV && Foe)
 	{
 		// 自機から敵へ: 主射撃 5 種を 1 発ずつ（高さを少しずつ変える = 枚で 5 本が分かれて見える）
@@ -1155,6 +1155,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 			CV->AddShot(Foe, O, (T - O).GetSafeNormal(), w);
 		}
 	}
+	if (!Rules) { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ xgear.CCVfxDo: 規則が無い（xgear.CCMatch 1 と一緒に回す）= 倒す・起こすは効かない")); }
 	UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ xgear.CCVfxDo %s ｜ 敵 %s（倒れている %d）・味方 %s（倒れている %d）・xgear.CCFxP1 %d"), *What,
 	       Foe ? *Foe->GetName() : TEXT("無し"), Foe && Foe->bDead ? 1 : 0, Ally ? *Ally->GetName() : TEXT("無し"), Ally && Ally->bDead ? 1 : 0, XGearCCCfg::FxP1());
 }
