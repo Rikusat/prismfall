@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v25"   # v23 = v17 の中身（p218 = 5 ラウンド目の批評で p213〜p217〔v18〜v22〕が下 → 戻した）
+VER = "v25"   # v24 = p235（発光 × MPC.ExpK）/ v25 = p236・p237（素材 = 絵 2・部品 35 + Boom・TracerS2 の材）/ v23 = v17 の中身（p218 = 5 ラウンド目の批評で p213〜p217〔v18〜v22〕が下 → 戻した）
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -471,6 +471,18 @@ def main():
     unreal.log_warning(f"=== 22_build_cc_vfx {VER} START ===")
     if not eal.does_directory_exist(DIR):
         eal.make_directory(DIR)
+    # p242: 素材（爆発のコマ送りの絵・弾の尾の絵・機体が割れた部品）を最初に作る = 効果と材を読む前（絵がメモリで参照される前）に、古い物を消せる
+    arep = unreal.XGearCCVfxBuild.build_assets()
+    if "消してから" in arep:
+        n_old = 0
+        for p in eal.list_assets(DIR, recursive=False, include_folder=False):
+            nm = p.split("/")[-1].split(".")[0]
+            if (nm.startswith("SM_CC_Part_") and "古い部品を消してから" in arep) or (nm.startswith("T_CC_Vfx") and "古い絵を消してから" in arep):
+                if not eal.delete_asset(p.split(".")[0]):
+                    raise RuntimeError(f"🔴 古い素材を消せない: {p}")
+                n_old += 1
+        unreal.log_warning(f"[CC-VFXB] 古い素材を消した {n_old} 個 → 作り直す")
+        arep = unreal.XGearCCVfxBuild.build_assets()
     # 前の効果を消す（表が変わっても古い物が残らない）
     n_del = 0
     for p in eal.list_assets(DIR, recursive=False, include_folder=False):
@@ -479,8 +491,6 @@ def main():
             eal.delete_asset(p.split(".")[0])
             n_del += 1
     mpc = ensure_mpc()
-    # p236: 素材（爆発のコマ送りの絵・弾の尾の絵・機体が割れた部品）を先に作る = 材が絵を読む
-    arep = unreal.XGearCCVfxBuild.build_assets()
     for ln in arep.split("\n"):
         if ln.strip():
             unreal.log_warning(f"[CC-VFXB] {ln}")

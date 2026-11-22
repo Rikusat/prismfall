@@ -18,7 +18,7 @@ FR = "ra/chase/-57.36/-81.92/0.07/55/-8/88"
 
 
 def look(ally, sil, px, op=0.55, glow=5.0, foelos=1, rect=1):
-    return "xgear.CCHudAllyLook %d|xgear.CCAllySil %d|xgear.CCHudNamePx %s|xgear.CCAllySilOp %s|xgear.CCAllySilGlow %s|xgear.CCAllySilFoeLos %d|xgear.CCAllySilRect %d" % (ally, sil, px, op, glow, foelos, rect)
+    return "xgear.CCHudAllyLook %d|xgear.CCAllySil %d|xgear.CCHudNamePx %s|xgear.CCAllySilOp %s|xgear.CCAllySilGlow %s|xgear.CCAllySilWhy 1|xgear.CCAllySilFoeLos %d|xgear.CCAllySilRect %d" % (ally, sil, px, op, glow, foelos, rect)
 
 
 P = look(0, 0, 0)

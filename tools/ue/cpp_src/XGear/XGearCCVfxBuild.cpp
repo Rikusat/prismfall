@@ -453,11 +453,23 @@ namespace
 	float XgFbm(float X, float Y) { return 0.50f * XgVn(X, Y) + 0.27f * XgVn(X * 2.07f + 13.1f, Y * 2.07f + 5.7f) + 0.15f * XgVn(X * 4.3f + 31.7f, Y * 4.3f + 17.3f) + 0.08f * XgVn(X * 8.9f + 3.3f, Y * 8.9f + 41.1f); }
 	float XgSs(float A, float B, float X) { const float T = FMath::Clamp((X - A) / (B - A), 0.f, 1.f); return T * T * (3.f - 2.f * T); }
 
+	int32 GXgTexReused = 0, GXgTexStale = 0;
 	UTexture2D* XgMakeTex(const TCHAR* Name, int32 W, int32 H, const TArray<FColor>& Px)
 	{
+		// p242: 在る絵の元の画素が同じなら触らない（同じ名前で作り直して保存すると落ちた）。違えば作らずに返す = 工程の側が古い絵を消してから作り直す
+		const FString Path = FString::Printf(TEXT("/Game/XGear/VFX/%s.%s"), Name, Name);
+		if (UTexture2D* Old = LoadObject<UTexture2D>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			TArray64<uint8> OldPx;
+			const int64 Bytes = int64(W) * int64(H) * 4;
+			const bool bSame = Old->Source.IsValid() && Old->Source.GetSizeX() == W && Old->Source.GetSizeY() == H && Old->Source.GetFormat() == TSF_BGRA8
+			                   && Old->Source.GetMipData(OldPx, 0) && OldPx.Num() == Bytes && FMemory::Memcmp(OldPx.GetData(), Px.GetData(), Bytes) == 0;
+			if (bSame) { ++GXgTexReused; return Old; }
+			++GXgTexStale;
+			return nullptr;
+		}
 		UPackage* Pkg = CreatePackage(*(FString(TEXT("/Game/XGear/VFX/")) + Name));
-		UTexture2D* Tex = FindObject<UTexture2D>(Pkg, Name);   // p236c: 在る物は使い回す（上から作り直さない）
-		if (!Tex) { Tex = NewObject<UTexture2D>(Pkg, Name, RF_Public | RF_Standalone | RF_Transactional); }
+		UTexture2D* Tex = NewObject<UTexture2D>(Pkg, Name, RF_Public | RF_Standalone | RF_Transactional);
 		Tex->Source.Init(W, H, 1, 1, TSF_BGRA8, reinterpret_cast<const uint8*>(Px.GetData()));
 		Tex->SRGB = false;
 		Tex->CompressionSettings = TC_Default;
@@ -605,6 +617,27 @@ namespace
 				Tris.Add(T);
 			}
 			if (Tris.Num() < K * 4) { Rep += FString::Printf(TEXT("🔴 部品 %s: 三角形が少ない（%d）\n"), *Role, Tris.Num()); ++OutNg; continue; }
+			// p241: 在る部品 7 個の三角形の和が元と同じ = 建て直さない（在る物を同じ名前で建て直して保存すると落ちた）
+			{
+				int32 NOld = 0, TriOld = 0;
+				for (int32 s = 0; s < K; ++s)
+				{
+					const FString Pn = FString::Printf(TEXT("/Game/XGear/VFX/SM_CC_Part_%s_%d.SM_CC_Part_%s_%d"), *Role, s, *Role, s);
+					if (UStaticMesh* Old = LoadObject<UStaticMesh>(nullptr, *Pn, nullptr, LOAD_NoWarn | LOAD_Quiet)) { ++NOld; TriOld += Old->GetNumTriangles(0); }
+				}
+				if (NOld == K && TriOld == Tris.Num())
+				{
+					Rep += FString::Printf(TEXT("✅ 部品 %s: 在る %d 個を使った（三角形の和 %d = 元 %s と同じ・建て直さない）\n"), *Role, K, TriOld, *Src->GetName());
+					NMade += K;
+					continue;
+				}
+				if (NOld > 0)
+				{
+					Rep += FString::Printf(TEXT("🔴 部品 %s: 古い部品を消してから（在る %d 個・三角形の和 %d ≠ 元 %d）\n"), *Role, NOld, TriOld, Tris.Num());
+					++OutNg;
+					continue;
+				}
+			}
 			Mean /= float(Tris.Num());
 			// 種: 重心からいちばん遠い三角形 → 以後は選んだ種からいちばん遠い三角形（間引いて探す）
 			const int32 Step = FMath::Max(1, Tris.Num() / 6000);
@@ -706,9 +739,12 @@ FString UXGearCCVfxBuild::BuildAssets()
 {
 	FString Rep, L1, L2;
 	int32 Ng = 0;
+	GXgTexReused = 0; GXgTexStale = 0;
 	const bool b1 = XgBuildBoom(L1);
 	const bool b2 = XgBuildTail(L2);
 	Rep += L1 + TEXT("\n") + L2 + TEXT("\n");
+	Rep += FString::Printf(TEXT("%s 絵: 在る物をそのまま使った %d 枚・%s\n"), GXgTexStale == 0 ? TEXT("✅") : TEXT("🔴"), GXgTexReused,
+	                       GXgTexStale == 0 ? TEXT("作り直しが要る 0 枚") : *FString::Printf(TEXT("古い絵を消してから（画素が違う %d 枚）"), GXgTexStale));
 	if (!b1) { ++Ng; }
 	if (!b2) { ++Ng; }
 	const int32 NParts = XgBuildParts(Rep, Ng);

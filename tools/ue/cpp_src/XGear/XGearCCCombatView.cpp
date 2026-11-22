@@ -747,7 +747,7 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 	int32 NChunks = 0;
 	// p237（xgear.CCFxP1 のビット 16）: その機体が割れた部品 7 個 = 機体の材のまま・元の位置から外へ飛ぶ・床に残る
 	bool bParts = false;
-	if ((XGearCCCfg::FxP1() & 16) != 0 && Victim->Body && Victim->Body->GetStaticMesh() && PartRoleFirst.IsValidIndex(Victim->RoleIdx + 1))
+	if ((XGearCCCfg::FxP1() & 16) != 0 && Victim->Body && Victim->Body->GetStaticMesh() && Victim->RoleIdx >= 0 && PartRoleFirst.IsValidIndex(Victim->RoleIdx + 1))
 	{
 		const int32 P0 = PartRoleFirst[Victim->RoleIdx], P1 = PartRoleFirst[Victim->RoleIdx + 1];
 		if (P1 - P0 >= 3)

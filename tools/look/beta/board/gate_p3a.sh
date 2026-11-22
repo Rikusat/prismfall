@@ -28,7 +28,7 @@ case "$K" in
   forma)
     py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 150 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \
       --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotSeed 1, xgear.CCBotCost 1, xgear.CCMatchSec 120, xgear.CCEndgameSec 60, xgear.CCNetAuto 1" \
-      --client-exec "xgear.CCNetAuto 1, xgear.CCNetAutoFire 2, xgear.CCSkillProbe 1" > "$O.txt" 2>&1
+      --client-exec "xgear.CCNetAuto 1, xgear.CCNetAutoFire 2, xgear.CCSkillProbe 1, xgear.CCAllySilWhy 1" > "$O.txt" 2>&1
     rc=$? ;;
   *) echo "段の名前が違う: $K" > "$O.txt"; rc=9 ;;
 esac
