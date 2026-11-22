@@ -203,14 +203,14 @@ namespace
 		                          FlashT(520.f, 1.30f) });   // 消え際の光（倒れた場所に 1.3 秒 残って薄れる）
 		// ---- docs/93 P1 ②: 弾の筋（ビット 2・docs/92 §6.2 の撃ち分け）= 幅 cm・尾の秒 ----
 		//   速さ = XGearCCTuning の主射撃の表（m/s × 100）・寿命 = 射程 ÷ 速さ × 1.6（飛んでいる間は薄れ切らない・止まったら部品ごと消す）
-		Add(TEXT("Tracer_Pulse"),  { TracerSprite(17000.f, 1.04f, 28.f, 480.f) });    // 短く明るい・間が詰まる（r1 = 太く長く味方を隠した → 細く短く）
+		Add(TEXT("Tracer_Pulse"),  { TracerSprite(17000.f, 1.04f, 32.f, 480.f) });    // 短く明るい・間が詰まる（r1 = 太く長く味方を隠した → 細く短く）
 		Add(TEXT("Tracer_Heavy"),  { TracerSprite(11000.f, 1.31f, 50.f, 700.f) });    // 太い 1 発
 		Add(TEXT("Tracer_Needle"), { TracerSprite(19000.f, 0.84f, 16.f, 1300.f) });   // 髪の毛ほどの長い線
 		Add(TEXT("Tracer_Dart"),   { TracerSprite(9000.f, 0.14f, 26.f, 420.f) });     // 誘導ダート = 曲がる → 0.07 秒ごとに今の向きで出し直す（寿命は短い）
 		Add(TEXT("Tracer_Arc"),    { TracerSprite(22000.f, 0.33f, 20.f, 320.f) });    // 短い火花の筋（6 粒）
 		// ---- docs/93 P1 ②: 砲口と当たり（ビット 2）= 半透明の光条と筋 + メッシュの欠片（輪郭だけの菱形の粒をやめる）----
 		Add(TEXT("Muzzle2_Pulse"),  { FlashT(76.f, 0.08f), SparksT(5, 0.07f, 0.14f, 1400.f, 2800.f, 12.f, 12.f, 40.f, 20.f, 80.f, 0.f) });
-		Add(TEXT("Muzzle2_Heavy"),  { FlashT(180.f, 0.12f), SparksT(14, 0.12f, 0.26f, 1200.f, 3000.f, 26.f, 20.f, 60.f, 36.f, 140.f, 0.f), MeshShards(5, 0.40f, 0.70f, 300.f, 700.f, 40.f, 0.06f, 0.12f, -980.f, 0.6f) });
+		Add(TEXT("Muzzle2_Heavy"),  { FlashT(130.f, 0.12f), SparksT(14, 0.12f, 0.26f, 1200.f, 3000.f, 26.f, 20.f, 60.f, 36.f, 140.f, 0.f), MeshShards(5, 0.40f, 0.70f, 300.f, 700.f, 40.f, 0.06f, 0.12f, -980.f, 0.6f) });
 		Add(TEXT("Muzzle2_Needle"), { FlashT(50.f, 0.07f), SparksT(2, 0.06f, 0.10f, 3200.f, 4600.f, 3.f, 8.f, 100.f, 12.f, 170.f, 0.f) });
 		Add(TEXT("Muzzle2_Dart"),   { FlashT(64.f, 0.09f), SparksT(3, 0.12f, 0.20f, 700.f, 1300.f, 42.f, 12.f, 30.f, 20.f, 54.f, 0.f) });
 		Add(TEXT("Muzzle2_Arc"),    { FlashT(120.f, 0.09f), SparksT(14, 0.07f, 0.16f, 1600.f, 3400.f, 36.f, 12.f, 36.f, 20.f, 80.f, 0.f) });
