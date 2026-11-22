@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v15"
+VER = "v16"
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -97,7 +97,7 @@ P1_HLSL = {
 P1_HLSL["TracerS"] = (
     # 弾の筋（粒）= 槍の形: x = 幅・y = 長さ（0 = 頭 = 粒の位置・1 = 尾）。頭は尖り、尾へ細る。白い芯は頭の側だけ・帯の外側に濃い縁
     "float y = saturate(UV.y); float v = abs(UV.x - 0.5) * 2.0;"
-    " float tip = smoothstep(0.0, 0.07, y); float hw = max(tip * lerp(1.0, 0.05, pow(y, 0.6)), 0.02); float vv = v / hw;"
+    " float tip = smoothstep(0.0, 0.20, y); float hw = max(tip * lerp(1.0, 0.05, pow(saturate((y - 0.14) / 0.86), 0.6)), 0.02); float vv = v / hw;"
     " float along = pow(1.0 - y, 0.5); float core = pow(saturate(1.0 - vv * 3.4), 1.5) * pow(1.0 - y, 1.6) * tip;"
     " float band = (1.0 - smoothstep(0.80, 1.0, vv)) * along; float rim = smoothstep(0.45, 0.78, vv);"
     " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));"
@@ -189,9 +189,9 @@ SHARD_MESH_HLSL2 = (
     " float g = pow(saturate(dot(n, normalize(float3(-0.55, 0.60, 0.40)))), 6.0);"
     " float3 deep = sat * 0.50 + float3(0.10, 0.02, 0.24);"
     " float3 mid = sat * 3.2;"
-    " float3 pale = lerp(sat, float3(1.0, 1.0, 1.0), 0.70) * 7.5;"
-    " float3 col = lerp(lerp(deep, mid, smoothstep(0.12, 0.50, f)), pale, smoothstep(0.52, 0.88, f));"
-    " return lerp(col, float3(1.0, 1.0, 1.0) * 11.0, saturate(g * 1.4));")
+    " float3 pale = lerp(sat, float3(1.0, 1.0, 1.0), 0.42) * 5.2;"
+    " float3 col = lerp(lerp(deep, mid, smoothstep(0.15, 0.55, f)), pale, smoothstep(0.66, 0.97, f));"
+    " return lerp(col, float3(1.0, 1.0, 1.0) * 9.0, saturate(g * 1.2));")
 
 
 def make_mat_shard_mesh(team, mpc):

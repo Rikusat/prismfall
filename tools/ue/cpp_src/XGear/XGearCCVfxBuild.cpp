@@ -205,9 +205,9 @@ namespace
 		                          SparksT(10, 1.40f, 2.60f, 80.f, 320.f, 60.f, 10.f, 6.f, 18.f, 12.f, 160.f) });   // ゆっくり昇る小さい火の粉（r3 = 1.6 秒後に残る光が無い）   // 上へ抜ける筋 = 少なく太く先細り（r2 = 細い線は安い・消え際の光条は丸いぼけに見えた = やめた）
 		// ---- docs/93 P1 ②: 弾の筋（ビット 2・docs/92 §6.2 の撃ち分け）= 幅 cm・尾の秒 ----
 		//   速さ = XGearCCTuning の主射撃の表（m/s × 100）・寿命 = 射程 ÷ 速さ × 1.6（飛んでいる間は薄れ切らない・止まったら部品ごと消す）
-		Add(TEXT("Tracer_Pulse"),  { TracerSprite(17000.f, 1.04f, 26.f, 520.f) });    // 短く明るい・間が詰まる（r1 = 太く長く味方を隠した → 細く短く）
-		Add(TEXT("Tracer_Heavy"),  { TracerSprite(11000.f, 1.31f, 42.f, 620.f) });    // 太い 1 発
-		Add(TEXT("Tracer_Needle"), { TracerSprite(19000.f, 0.84f, 16.f, 1300.f) });   // 髪の毛ほどの長い線
+		Add(TEXT("Tracer_Pulse"),  { TracerSprite(17000.f, 1.04f, 26.f, 460.f) });    // 短く明るい・間が詰まる（r1 = 太く長く味方を隠した → 細く短く）
+		Add(TEXT("Tracer_Heavy"),  { TracerSprite(11000.f, 1.31f, 42.f, 460.f) });    // 太い 1 発
+		Add(TEXT("Tracer_Needle"), { TracerSprite(19000.f, 0.84f, 16.f, 900.f) });   // 髪の毛ほどの長い線
 		Add(TEXT("Tracer_Dart"),   { TracerSprite(9000.f, 0.14f, 24.f, 640.f) });     // 誘導ダート = 曲がる → 0.07 秒ごとに今の向きで出し直す（寿命は短い）
 		Add(TEXT("Tracer_Arc"),    { TracerSprite(22000.f, 0.33f, 28.f, 150.f) });    // 短い火花の筋（6 粒）
 		// ---- docs/93 P1 ②: 砲口と当たり（ビット 2）= 半透明の光条と筋 + メッシュの欠片（輪郭だけの菱形の粒をやめる）----
