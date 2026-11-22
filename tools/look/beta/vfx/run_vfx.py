@@ -38,9 +38,13 @@ def main():
     scenes = [s for s in SCENES if not a.scenes or s[0] in a.scenes.split(",")]
     A = "xgear.CCFxLook 2|xgear.CCFxP1 0|xgear.CCRole 0|xgear.CCVfxRigDistM %s|xgear.CCVfxDo place" % a.dist
     B, states = [], ["A:x"]
+    prev_kill = True   # ランの始め・見えの切り替えの直後も長く待つ
     for lk in a.looks.split(","):
         for name, cmd, t in scenes:
-            B.append("%s|xgear.CCFrameABSettleOnce 3.2" % look_cmd[lk]); states.append("%s:wait_%s" % (lk, name))
+            # 待つだけの状態: 撃破の後は残骸が 5.5 秒まで残る = 6.5 秒待つ（r2 = 前の場面の残骸が次の枚に写った = 批評役が「誰も倒れていないのに残骸」と書いた）
+            wait = 6.5 if prev_kill else 3.2
+            B.append("%s|xgear.CCFrameABSettleOnce %.1f" % (look_cmd[lk], wait)); states.append("%s:wait_%s" % (lk, name))
+            prev_kill = "kill" in cmd
             B.append("%s|%s|xgear.CCFrameABSettleOnce %.2f" % (look_cmd[lk], cmd, t)); states.append("%s:%s" % (lk, name))
     os.makedirs(a.out, exist_ok=True)
     for f in ("done.txt",):
@@ -50,7 +54,7 @@ def main():
     for f in glob.glob(os.path.join(SHOTS, "frame_*.png")):
         os.remove(f)
     nfr = len(a.frames.split(":"))
-    sec = a.sec or int(60 + nfr * (len(B) * 2.6 + 8))
+    sec = a.sec or int(60 + nfr * (len(B) * 3.6 + 8))
     extra = "xgear.CCMatch 1, xgear.CCPreSec 1, xgear.CCMatchSec 900, xgear.CCEndgameSec 800, xgear.CCBots 0, xgear.CCHud 0, xgear.CCFrameABSettle 1.0, xgear.CCFrameExtra %s, xgear.CCFrameOnly %s, xgear.CCFrameABCmdA %s, xgear.CCFrameABCmdB %s, xgear.CCRig 8" % (FR, a.frames, A, "||".join(B))
     env = dict(os.environ, MSYS_NO_PATHCONV="1", XGEAR_RUN_BY="cc")
     cmd = ["py", "-3", os.path.join(REPO, "tools", "xgear_ready.py"), "--field", "cc", "--map", "/Game/XGear/Maps/XGear_CCK_HaloB"] + a.ready.split() + \

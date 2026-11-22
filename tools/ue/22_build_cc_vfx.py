@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v12"
+VER = "v13"
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -97,12 +97,12 @@ P1_HLSL = {
 P1_HLSL["TracerS"] = (
     # 弾の筋（粒）: x = 幅・y = 長さ。白い芯（幅の 3 分の 1）+ 濃い色の帯・両端は細く薄く
     "float2 p = UV - 0.5; float v = abs(p.x) * 2.0; float w = saturate(1.0 - abs(p.y) * 2.0);"
-    " float taper = max(sqrt(w), 0.05); float core = pow(saturate(1.0 - v * 4.2 / taper), 1.5) * w;"
-    " float band = (1.0 - smoothstep(0.50, 1.0, v / taper)) * saturate(w * 5.0);"
-    " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001)); float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.5));"
-    " return float4(col, saturate(max(core, band * 0.92)) * PC.a);")
-P1_GB = {"StreakT": 5.0, "FlareT": 5.0, "Tracer": 6.5, "TracerS": 2.6}   # r1 = 白い結晶の前で青が薄い（明るすぎて白へ寄る）→ 帯を暗く濃く   # r1a: 3.2 は白い結晶の前で薄い桃色だった
-P1_GC = {"StreakT": 12.0, "FlareT": 5.0, "Tracer": 16.0, "TracerS": 11.0}   # r1 = 砲口・当たり・弾の頭が丸いにじみ → 芯を弱く   # 光条の芯 20 は白い丸に潰れた（r1d）
+    " float taper = max(sqrt(w), 0.05); float core = pow(saturate(1.0 - v * 6.0 / taper), 1.5) * w;"
+    " float vv = v / taper; float band = (1.0 - smoothstep(0.78, 1.0, vv)) * saturate(w * 5.0); float rim = smoothstep(0.42, 0.74, vv);"
+    " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001)); float3 col = lerp(lerp(sat * GB, sat * 0.30, rim), float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.5));"
+    " return float4(col, saturate(max(core, band * 0.95)) * PC.a);")
+P1_GB = {"StreakT": 5.0, "FlareT": 5.0, "Tracer": 6.5, "TracerS": 3.2}   # r1 = 白い結晶の前で青が薄い（明るすぎて白へ寄る）→ 帯を暗く濃く   # r1a: 3.2 は白い結晶の前で薄い桃色だった
+P1_GC = {"StreakT": 12.0, "FlareT": 5.0, "Tracer": 16.0, "TracerS": 9.0}   # r1 = 砲口・当たり・弾の頭が丸いにじみ → 芯を弱く   # 光条の芯 20 は白い丸に潰れた（r1d）
 # メッシュの欠片（不透明・光を受けない）: 面の向きで明るさを変える = 結晶の面。入力 N = 法線（世界）・Team
 SHARD_MESH_HLSL = ("float3 L1 = normalize(float3(0.35, 0.25, 0.90)); float3 L2 = normalize(float3(-0.60, 0.50, 0.45));"
                    " float f = saturate(dot(N, L1)); float g = pow(saturate(dot(N, L2)), 3.0);"
@@ -181,22 +181,36 @@ def make_mat_p1(shape, team, mpc):
 
 
 def make_mat_shard_mesh(team, mpc):
-    """メッシュの欠片と残骸（不透明・光を受けない・両面）"""
+    """メッシュの欠片と残骸（不透明・世界の光を受ける = 面ごとの明暗は太陽と空が付ける・艶あり + 少しの発光）
+       r2 = 光を受けない単色は「切り紙・玩具の板」に見えた → 盤面の結晶や機体と同じ光の中に置く"""
     name = f"M_CC_Vfx_ShardMesh_{team}"
     path = f"{DIR}/{name}"
     if eal.does_asset_exist(path):
         eal.delete_asset(path)
     m = at.create_asset(name, DIR, unreal.Material, unreal.MaterialFactoryNew())
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
-    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
     m.set_editor_property("two_sided", True)
-    nw = ex(m, unreal.MaterialExpressionVertexNormalWS, -1300, 0)
     tm = team_node(m, team, mpc, -1500, 300)
-    cu = custom(m, SHARD_MESH_HLSL, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["N", "Team"], -900, 100, "CCVfxP1ShardMesh")
-    link(nw, "", cu, "N", name)
+    cu = custom(m, "float3 t3 = Team * Team * Team; return t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));", unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["Team"], -1000, 300, "CCVfxP1Sat")
     link(tm, "", cu, "Team", name)
-    if not mel.connect_material_property(cu, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
-        raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
+
+    def scaled(k, y):
+        c = ex(m, unreal.MaterialExpressionConstant, -760, y + 80)
+        c.set_editor_property("r", k)
+        mu = ex(m, unreal.MaterialExpressionMultiply, -560, y)
+        link(cu, "", mu, "A", name)
+        link(c, "", mu, "B", name)
+        return mu
+
+    base = scaled(0.62, 100)
+    emis = scaled(1.10, 300)
+    rough = ex(m, unreal.MaterialExpressionConstant, -560, 520); rough.set_editor_property("r", 0.16)
+    spec = ex(m, unreal.MaterialExpressionConstant, -560, 600); spec.set_editor_property("r", 0.65)
+    for node, prop, what in ((base, unreal.MaterialProperty.MP_BASE_COLOR, "色"), (emis, unreal.MaterialProperty.MP_EMISSIVE_COLOR, "発光"),
+                             (rough, unreal.MaterialProperty.MP_ROUGHNESS, "粗さ"), (spec, unreal.MaterialProperty.MP_SPECULAR, "照り")):
+        if not mel.connect_material_property(node, "", prop):
+            raise RuntimeError(f"🔴 {name}: {what}の出力がつながらない")
     mel.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NIAGARA_MESH_PARTICLES)
     mel.recompile_material(m)
     eal.save_asset(path)
