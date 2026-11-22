@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v13"
+VER = "v14"
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -203,8 +203,8 @@ def make_mat_shard_mesh(team, mpc):
         link(c, "", mu, "B", name)
         return mu
 
-    base = scaled(0.62, 100)
-    emis = scaled(1.10, 300)
+    base = scaled(0.50, 100)
+    emis = scaled(0.28, 300)
     rough = ex(m, unreal.MaterialExpressionConstant, -560, 520); rough.set_editor_property("r", 0.16)
     spec = ex(m, unreal.MaterialExpressionConstant, -560, 600); spec.set_editor_property("r", 0.65)
     for node, prop, what in ((base, unreal.MaterialProperty.MP_BASE_COLOR, "色"), (emis, unreal.MaterialProperty.MP_EMISSIVE_COLOR, "発光"),
