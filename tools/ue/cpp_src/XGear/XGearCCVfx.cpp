@@ -119,7 +119,7 @@ bool On(const UWorld* W)
 void Muzzle(UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon, float DistToCamCm)
 {
 	if (!On(W)) { return; }
-	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("Muzzle_%s"), WeaponKey(Weapon)), Team, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/DirectionalBurstLightweight.DirectionalBurstLightweight"));
+	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("%s_%s"), (XGearCCCfg::FxP1() & 2) ? TEXT("Muzzle2") : TEXT("Muzzle"), WeaponKey(Weapon)), Team, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/DirectionalBurstLightweight.DirectionalBurstLightweight"));
 	Spawn(W, S, Pos, Dir.Rotation(), 1.f, 0);
 }
 
@@ -127,7 +127,7 @@ void Hit(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32
 {
 	if (!On(W)) { return; }
 	if (!bOnPawn && SplashRM <= 0.f && LiveCount(W) >= GMaxLive) { ++NCapped; return; }   // 上限: 床・壁への小さい当たりから出さない（機体への当たりと爆ぜる弾は出す）
-	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("Hit_%s"), WeaponKey(Weapon)), Team, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/DirectionalBurst.DirectionalBurst"));
+	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("%s_%s"), (XGearCCCfg::FxP1() & 2) ? TEXT("Hit2") : TEXT("Hit"), WeaponKey(Weapon)), Team, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/DirectionalBurst.DirectionalBurst"));
 	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal;
 	Spawn(W, S, Pos + N * 6.f, N.Rotation(), 1.f, 1);
 }
@@ -170,7 +170,9 @@ int32 Preload(UWorld* W)
 	static const TCHAR* Team2[] = { TEXT("Muzzle_Pulse"), TEXT("Muzzle_Heavy"), TEXT("Muzzle_Needle"), TEXT("Muzzle_Dart"), TEXT("Muzzle_Arc"),
 	                                TEXT("Hit_Pulse"), TEXT("Hit_Heavy"), TEXT("Hit_Needle"), TEXT("Hit_Dart"), TEXT("Hit_Arc"),
 	                                TEXT("Kill"), TEXT("Kill2"), TEXT("Field_Canopy"), TEXT("Cast"),
-	                                TEXT("Tracer_Pulse"), TEXT("Tracer_Heavy"), TEXT("Tracer_Needle"), TEXT("Tracer_Arc") };
+	                                TEXT("Tracer_Pulse"), TEXT("Tracer_Heavy"), TEXT("Tracer_Needle"), TEXT("Tracer_Arc"),
+	                                TEXT("Muzzle2_Pulse"), TEXT("Muzzle2_Heavy"), TEXT("Muzzle2_Needle"), TEXT("Muzzle2_Dart"), TEXT("Muzzle2_Arc"),
+	                                TEXT("Hit2_Pulse"), TEXT("Hit2_Heavy"), TEXT("Hit2_Needle"), TEXT("Hit2_Dart"), TEXT("Hit2_Arc") };
 	for (const TCHAR* Nm : Team2) { for (int32 t = 0; t < 2; ++t) { if (Load(GameP(Nm, t, 0), TEXT(""))) { ++N; } } }
 	static const TCHAR* Neutral[] = { TEXT("Status_Stun"), TEXT("Status_Slow"), TEXT("Status_Seal"), TEXT("Status_Break"), TEXT("Field_Heal"), TEXT("Field_Anchor") };
 	for (const TCHAR* Nm : Neutral) { if (Load(FString::Printf(TEXT("/Game/XGear/VFX/NS_CC_%s_N.NS_CC_%s_N"), Nm, Nm), TEXT(""))) { ++N; } }

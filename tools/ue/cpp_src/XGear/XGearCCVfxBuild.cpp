@@ -150,6 +150,7 @@ namespace
 		E.Ov = { OI(TEXT("SpawnBurst_Instantaneous.Spawn Count"), N), OF(TEXT("InitializeParticle.Lifetime Min"), L0), OF(TEXT("InitializeParticle.Lifetime Max"), L1),
 		         OF(TEXT("RandomRangeFloat.Minimum"), V0), OF(TEXT("RandomRangeFloat.Maximum"), V1), OF(TEXT("AddVelocity.Cone Angle"), Cone),
 		         OF(TEXT("InitializeParticle.Mesh Uniform Scale Min"), S0), OF(TEXT("InitializeParticle.Mesh Uniform Scale Max"), S1),
+		         O3(TEXT("AddVelocity.Cone Axis"), 1.f, 0.f, 0.f),   // 吹き出す軸 = 効果の前（撃破 = 上・当たり = 面の法線・砲口 = 撃つ向き）
 		         O3(TEXT("GravityForce.Gravity"), 0.f, 0.f, Gz), OF(TEXT("Drag.Drag"), Drag), OF(TEXT("EmitterState.Loop Duration"), L1 + 0.05f),
 		         OF(TEXT("SolveForcesAndVelocity.Speed Limit"), 6000.f) };
 		return E;
@@ -195,16 +196,27 @@ namespace
 		Add(TEXT("Kill"),       { Flash(950.f, 0.20f), Sparks(36, 0.35f, 0.80f, 1200.f, 3600.f, 170.f, 15.0f, 50.f, 30.0f, 140.f, -500.f), Shards(40, 0.70f, 1.40f, 600.f, 1900.f, 22.f, 60.f, 80.f, -800.f),
 		                          Sparks(16, 0.50f, 0.90f, 1600.f, 4200.f, 6.f, 22.f, 220.f, 36.f, 460.f, 0.f) });   // 上へ抜ける長い光の筋（遠くからも・物陰からも見える）
 		// ---- docs/93 P1 ①: 倒れる絵（xgear.CCFxP1 のビット 1）= 半透明の光条と筋 + 3D の欠片 + 昇る欠片 + 上へ抜ける筋 ----
-		Add(TEXT("Kill2"),      { FlashT(1300.f, 0.20f), SparksT(26, 0.32f, 0.75f, 1400.f, 3800.f, 170.f, 26.f, 110.f, 52.f, 230.f, -500.f),
+		Add(TEXT("Kill2"),      { FlashT(1000.f, 0.18f), SparksT(26, 0.32f, 0.75f, 1400.f, 3800.f, 170.f, 26.f, 110.f, 52.f, 230.f, -500.f),
 		                          MeshShards(26, 1.1f, 2.0f, 500.f, 1500.f, 75.f, 0.40f, 1.00f, -980.f, 0.6f),
 		                          MeshShards(14, 1.6f, 2.8f, 60.f, 260.f, 70.f, 0.14f, 0.30f, -140.f, 1.4f),   // ゆっくり漂う小さい欠片（余韻）
 		                          SparksT(8, 0.50f, 0.95f, 1600.f, 4200.f, 6.f, 30.f, 300.f, 56.f, 600.f, 0.f) });
 		// ---- docs/93 P1 ②: 弾の筋（ビット 2・docs/92 §6.2 の撃ち分け）= 幅 cm・尾の秒 ----
 		//   速さ = XGearCCTuning の主射撃の表（m/s × 100）・寿命 = 射程 ÷ 速さ × 1.6（飛んでいる間は薄れ切らない・止まったら部品ごと消す）
-		Add(TEXT("Tracer_Pulse"),  { TracerSprite(17000.f, 1.04f, 44.f, 620.f) });    // 短く明るい・間が詰まる
-		Add(TEXT("Tracer_Heavy"),  { TracerSprite(11000.f, 1.31f, 90.f, 900.f) });    // 太い 1 発
+		Add(TEXT("Tracer_Pulse"),  { TracerSprite(17000.f, 1.04f, 36.f, 620.f) });    // 短く明るい・間が詰まる
+		Add(TEXT("Tracer_Heavy"),  { TracerSprite(11000.f, 1.31f, 70.f, 900.f) });    // 太い 1 発
 		Add(TEXT("Tracer_Needle"), { TracerSprite(19000.f, 0.84f, 20.f, 1500.f) });   // 髪の毛ほどの長い線
 		Add(TEXT("Tracer_Arc"),    { TracerSprite(22000.f, 0.33f, 26.f, 380.f) });    // 短い火花の筋（6 粒）
+		// ---- docs/93 P1 ②: 砲口と当たり（ビット 2）= 半透明の光条と筋 + メッシュの欠片（輪郭だけの菱形の粒をやめる）----
+		Add(TEXT("Muzzle2_Pulse"),  { FlashT(190.f, 0.09f), SparksT(5, 0.07f, 0.14f, 1400.f, 2800.f, 12.f, 12.f, 40.f, 20.f, 80.f, 0.f) });
+		Add(TEXT("Muzzle2_Heavy"),  { FlashT(460.f, 0.14f), SparksT(14, 0.12f, 0.26f, 1200.f, 3000.f, 26.f, 20.f, 60.f, 36.f, 140.f, 0.f), MeshShards(5, 0.40f, 0.70f, 300.f, 700.f, 40.f, 0.06f, 0.12f, -980.f, 0.6f) });
+		Add(TEXT("Muzzle2_Needle"), { FlashT(120.f, 0.07f), SparksT(2, 0.06f, 0.10f, 3200.f, 4600.f, 3.f, 8.f, 100.f, 12.f, 170.f, 0.f) });
+		Add(TEXT("Muzzle2_Dart"),   { FlashT(160.f, 0.10f), SparksT(3, 0.12f, 0.20f, 700.f, 1300.f, 42.f, 12.f, 30.f, 20.f, 54.f, 0.f) });
+		Add(TEXT("Muzzle2_Arc"),    { FlashT(300.f, 0.10f), SparksT(14, 0.07f, 0.16f, 1600.f, 3400.f, 36.f, 12.f, 36.f, 20.f, 80.f, 0.f) });
+		Add(TEXT("Hit2_Pulse"),  { FlashT(220.f, 0.10f), SparksT(8, 0.18f, 0.36f, 700.f, 1900.f, 60.f, 12.f, 36.f, 22.f, 80.f, -700.f), MeshShards(3, 0.50f, 0.90f, 250.f, 600.f, 60.f, 0.06f, 0.12f, -980.f, 0.6f) });
+		Add(TEXT("Hit2_Heavy"),  { FlashT(700.f, 0.16f), SparksT(24, 0.28f, 0.60f, 1000.f, 3200.f, 85.f, 20.f, 60.f, 36.f, 150.f, -600.f), MeshShards(14, 0.70f, 1.30f, 500.f, 1400.f, 70.f, 0.10f, 0.26f, -980.f, 0.6f) });
+		Add(TEXT("Hit2_Needle"), { FlashT(140.f, 0.08f), SparksT(3, 0.12f, 0.20f, 1100.f, 2200.f, 18.f, 8.f, 70.f, 12.f, 120.f, 0.f) });
+		Add(TEXT("Hit2_Dart"),   { FlashT(200.f, 0.10f), SparksT(5, 0.14f, 0.28f, 600.f, 1500.f, 70.f, 12.f, 30.f, 20.f, 60.f, -500.f), MeshShards(5, 0.50f, 0.90f, 300.f, 800.f, 60.f, 0.06f, 0.14f, -980.f, 0.6f) });
+		Add(TEXT("Hit2_Arc"),    { FlashT(160.f, 0.08f), SparksT(8, 0.14f, 0.28f, 1000.f, 2600.f, 75.f, 12.f, 30.f, 20.f, 66.f, -800.f) });
 		// ---- 状態 4 つ（docs/92 §2 の色・機体の上に 0.4 秒ごとに出す）----
 		auto AddN = [&](const TCHAR* Name, const FLinearColor& C, TArray<FEm> Ems) { FSysDef D; D.Name = Name; D.Ems = MoveTemp(Ems); D.bNeutral = true; D.Col = C; T.Add(MoveTemp(D)); };
 		AddN(TEXT("Status_Stun"),  FLinearColor(1.f, 0.78f, 0.28f), { Flash(150.f, 0.10f), Sparks(6, 0.18f, 0.30f, 300.f, 800.f, 60.f, 6.f, 26.f, 10.f, 50.f, 0.f) });
