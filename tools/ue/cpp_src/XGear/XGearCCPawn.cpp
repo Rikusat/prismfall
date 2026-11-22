@@ -587,7 +587,7 @@ void AXGearCCPawn::TickAllySil()
 	APlayerController* PC = W->GetFirstPlayerController();
 	const AXGearCCPawn* MeP = (PC && PC->IsLocalController()) ? Cast<AXGearCCPawn>(PC->GetPawn()) : nullptr;
 	const int32 Lt = MeP ? MeP->Team : -1;
-	bool bWant = GXGearCCAllySil != 0 && XGearCCCfg::FxLook() >= 2 && MeP && MeP->ConfigSerial > 0 && ConfigSerial > 0 && MeP != this && Team == Lt && !bDead && !bShipHidden && Body->IsVisible();   // p238（監査 L-3）: 手元の機体の設定が届いた後だけ
+	bool bWant = GXGearCCAllySil != 0 && XGearCCCfg::FxLook() >= 2 && MeP && MeP->ConfigSerial > 0 && MeP != this && Team == Lt && !bDead && !bShipHidden && Body->IsVisible();   // p238（監査 L-3）: 手元の機体の設定が届いた後だけ
 	if (bWant)
 	{
 		const AXGearCCTeamState* Ts = AXGearCCTeamState::Get(W, Lt);
@@ -644,7 +644,7 @@ void AXGearCCPawn::TickAllySil()
 				if (TanRect(Bq, RectQ) && !RectS.Intersect(RectQ.ExpandBy(0.01))) { ++GXGearCCSilRectPass; continue; }   // 球では重なるが、箱の矩形は重ならない
 			}
 			// p238（監査 β P3a B-1）: 敵は見通しの門を通った時だけ数える（見えていない敵で影を消すと、その方位に敵が居ると教える）
-			if (Q->ConfigSerial > 0 && Q->Team == Lt) { ++GXGearCCSilFrontAlly; bFrontPawn = true; break; }   // p240（L-3）: 設定が届く前の機体は味方と読まない（敵と同じ門へ）
+			if (Q->Team == Lt) { ++GXGearCCSilFrontAlly; bFrontPawn = true; break; }   // 🔴 p243: 対象の側は ConfigSerial を見ない（bot の機体は Configure を通らない = 版 0 のまま・Team は生む前に置かれて最初の束で届く）
 			if (XGearCCVfx::FoeSeen(W, Q, Lt)) { ++GXGearCCSilFrontSeenFoe; bFrontPawn = true; break; }
 			static int32 SilWhyLogN = 0;
 			if (GXGearCCAllySilFoeLos == 0)
