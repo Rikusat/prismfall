@@ -27,6 +27,10 @@ namespace
 	FAutoConsoleVariableRef CVarStage(TEXT("xgear.CCVfxStage"), GStage, TEXT("CC の試し: 1 = 効果の見本の台（並べて撮る）/ 2 = 重さの台本（出し続ける）。既定 0"));
 	float GStageDistM = 9.f;
 	FAutoConsoleVariableRef CVarStageDist(TEXT("xgear.CCVfxStageDistM"), GStageDistM, TEXT("CC の試し: 見本の台のカメラからの距離 m（既定 9）"));
+	FString GSeq;
+	FAutoConsoleVariableRef CVarSeq(TEXT("xgear.CCVfxSeq"), GSeq, TEXT("CC docs/93 P1 (measure): switch xgear.CCFxP1 by elapsed real seconds, e.g. 0:15:0:15:0 (with xgear.CCVfxSeqSec). Empty = off"), ECVF_Cheat);
+	float GSeqSec = 30.f;
+	FAutoConsoleVariableRef CVarSeqSec(TEXT("xgear.CCVfxSeqSec"), GSeqSec, TEXT("CC docs/93 P1 (measure): seconds per step of xgear.CCVfxSeq (default 30 = one [PERFW2] window)"), ECVF_Cheat);
 	int32 GMaxLive = 96;
 	FAutoConsoleVariableRef CVarMaxLive(TEXT("xgear.CCVfxMaxLive"), GMaxLive, TEXT("CC: 同時に生きている効果の部品の上限（越えたら床・壁への小さい当たりから出さない・既定 96）"));
 
@@ -215,6 +219,21 @@ void StageTick(UWorld* W, float Dt)
 {
 	static float T = 0.f, Next = 1.5f;
 	static int32 Cycle = 0, ShotMask = 0;
+	// docs/93 P1 (measure): xgear.CCFxP1 を実秒で切り替える（[PERFW2] の 30 秒窓と同じ刻み = 同じランの A-B-A）
+	if (!GSeq.IsEmpty() && W)
+	{
+		static double SeqT0 = -1.0; static int32 SeqIdx = -1;
+		if (SeqT0 < 0.0) { SeqT0 = FPlatformTime::Seconds(); }
+		TArray<FString> Vals;
+		GSeq.Replace(TEXT("\""), TEXT("")).ParseIntoArray(Vals, TEXT(":"), true);
+		const int32 Idx = FMath::Min(int32((FPlatformTime::Seconds() - SeqT0) / FMath::Max(1.0, double(GSeqSec))), Vals.Num() - 1);
+		if (Idx != SeqIdx && Vals.IsValidIndex(Idx))
+		{
+			SeqIdx = Idx;
+			if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(TEXT("xgear.CCFxP1"))) { Cv->Set(FCString::Atoi(*Vals[Idx]), ECVF_SetByConsole); }
+			UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] 順（xgear.CCVfxSeq）: 実秒 %.1f → xgear.CCFxP1 %s（段 %d）"), FPlatformTime::Seconds() - SeqT0, *Vals[Idx], Idx);
+		}
+	}
 	if (GStage == 0 || !On(W)) { return; }
 	APlayerController* PC = W->GetFirstPlayerController();
 	if (!PC) { return; }
@@ -243,6 +262,15 @@ void StageTick(UWorld* W, float Dt)
 			if (Cycle % 2 == 0) { Cast(W, Base + Rt * (Sp * 3.2f), Lt, Lt); Cast(W, Base - Rt * (Sp * 3.2f), 1 - Lt, Lt); }
 		}
 		if (GStage == 2) { for (int32 k = 0; k < 5; ++k) { Hit(W, Base + Fw * 600.f + Rt * (float(k - 2) * 400.f), FVector::UpVector, (k + 1) % 2, Lt, k, true, 0.f); } }
+		// docs/93 P1: 重さの台本に、見せ弾 10 発（弾の筋）と残骸（1.2 秒に 1 回）も足す = 製品の口（AddShot・AddWreck）
+		if (GStage == 2)
+		{
+			if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(W))
+			{
+				for (int32 k = 0; k < 10; ++k) { CV->AddShot(nullptr, Base + Rt * (float(k - 5) * 220.f) + FVector(0.f, 0.f, 120.f + float(k % 3) * 60.f), (Fw + Rt * (float(k - 5) * 0.03f)).GetSafeNormal(), k % 5); }
+				if (Cycle % 8 == 0) { if (const AXGearCCPawn* MeP = Cast<AXGearCCPawn>(PC->GetPawn())) { CV->AddWreck(MeP, (Cycle / 8) % 2 == 0 ? Lt : 1 - Lt); } }
+			}
+		}
 	}
 	if (GStage == 1 && Cycle >= 2 && Cycle <= 4)
 	{
