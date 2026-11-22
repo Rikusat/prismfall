@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v20"
+VER = "v21"
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -188,8 +188,8 @@ SHARD_MESH_HLSL2 = (
     " float3 n = normalize(N); float f = saturate(dot(n, normalize(float3(0.35, 0.25, 0.90))) * 0.5 + 0.5);"
     " float g = pow(saturate(dot(n, normalize(float3(-0.55, 0.60, 0.40)))), 12.0);"
     " float3 deep = sat * 0.50 + float3(0.10, 0.02, 0.24);"
-    " float3 mid = sat * 2.4;"
-    " float3 pale = sat * 3.8 + float3(0.14, 0.14, 0.14);"
+    " float3 mid = sat * 1.7;"
+    " float3 pale = sat * 3.6 + float3(0.50, 0.50, 0.50);"
     " float3 col = lerp(lerp(deep, mid, smoothstep(0.15, 0.55, f)), pale, smoothstep(0.66, 0.97, f));"
     " col = lerp(col, sat * 3.0 + float3(1.0, 1.0, 1.0) * 3.0, saturate(g));"
     " float h = 1.0 - saturate(Cool); return lerp(deep * 0.55, col, h * h);")
