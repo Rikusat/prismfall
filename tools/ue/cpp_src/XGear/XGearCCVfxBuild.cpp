@@ -155,7 +155,20 @@ namespace
 		return E;
 	}
 	// 弾の帯 = LocationBasedRibbon（部品が動いた道に帯が残る）+ 材「Tracer」。幅 cm・尾の長さ = 弾の速さ × Life
-	FEm Ribbon(float WidthCm, float Life)
+	// 弾の筋（速度に沿って伸びる粒 1 つ）= DirectionalBurst + 材「TracerS」。弾と同じ速さで自分で飛ぶ（部品を毎フレーム動かさない）
+	//   長さ・幅 = 画に出る大きさ cm（雛形は速い粒を 幅 × 1.2・長さ × 3.3 へ伸ばす = その分を割って入れる）
+	FEm TracerSprite(float SpeedCmS, float Life, float WidthCm, float LenCm)
+	{
+		FEm E; E.Template = TEXT("DirectionalBurst"); E.Mat = TEXT("TracerS");
+		E.Ov = { OI(TEXT("SpawnBurst_Instantaneous.Spawn Count"), 1), OF(TEXT("InitializeParticle.Lifetime Min"), Life), OF(TEXT("InitializeParticle.Lifetime Max"), Life),
+		         OF(TEXT("RandomRangeFloat001.Minimum"), SpeedCmS), OF(TEXT("RandomRangeFloat001.Maximum"), SpeedCmS), OF(TEXT("AddVelocity.Cone Angle"), 0.01f),
+		         OF(TEXT("AddVelocity.Speed Falloff From Cone Axis"), 0.f),
+		         O2(TEXT("InitializeParticle.Sprite Size Min"), WidthCm / 1.2f, LenCm / 3.3f), O2(TEXT("InitializeParticle.Sprite Size Max"), WidthCm / 1.2f, LenCm / 3.3f),
+		         O3(TEXT("GravityForce.Gravity"), 0.f, 0.f, 0.f), OF(TEXT("EmitterState.Loop Duration"), Life + 0.05f),
+		         OF(TEXT("SolveForcesAndVelocity.Speed Limit"), 40000.f) };
+		return E;
+	}
+	[[maybe_unused]] FEm Ribbon(float WidthCm, float Life)   // 🔴 p200: この雛形の帯は 1 本も描かれなかった（記録として残す・表では使わない）
 	{
 		FEm E; E.Template = TEXT("LocationBasedRibbon"); E.Mat = TEXT("Tracer");
 		E.Ov = { OF(TEXT("InitializeParticle.Ribbon Width"), WidthCm), OF(TEXT("InitializeParticle.Lifetime"), Life), OF(TEXT("EmitterState.Loop Duration"), 8.f) };
@@ -182,16 +195,16 @@ namespace
 		Add(TEXT("Kill"),       { Flash(950.f, 0.20f), Sparks(36, 0.35f, 0.80f, 1200.f, 3600.f, 170.f, 15.0f, 50.f, 30.0f, 140.f, -500.f), Shards(40, 0.70f, 1.40f, 600.f, 1900.f, 22.f, 60.f, 80.f, -800.f),
 		                          Sparks(16, 0.50f, 0.90f, 1600.f, 4200.f, 6.f, 22.f, 220.f, 36.f, 460.f, 0.f) });   // 上へ抜ける長い光の筋（遠くからも・物陰からも見える）
 		// ---- docs/93 P1 ①: 倒れる絵（xgear.CCFxP1 のビット 1）= 半透明の光条と筋 + 3D の欠片 + 昇る欠片 + 上へ抜ける筋 ----
-		Add(TEXT("Kill2"),      { FlashT(1100.f, 0.18f), SparksT(34, 0.30f, 0.70f, 1400.f, 3800.f, 170.f, 22.f, 80.f, 44.f, 190.f, -500.f),
-		                          MeshShards(26, 1.1f, 2.0f, 500.f, 1500.f, 75.f, 0.22f, 0.62f, -980.f, 0.6f),
-		                          Shards(16, 1.2f, 2.2f, 80.f, 260.f, 30.f, 70.f, 120.f, 70.f),
-		                          SparksT(10, 0.50f, 0.95f, 1600.f, 4200.f, 6.f, 28.f, 260.f, 44.f, 520.f, 0.f) });
+		Add(TEXT("Kill2"),      { FlashT(1300.f, 0.20f), SparksT(26, 0.32f, 0.75f, 1400.f, 3800.f, 170.f, 26.f, 110.f, 52.f, 230.f, -500.f),
+		                          MeshShards(26, 1.1f, 2.0f, 500.f, 1500.f, 75.f, 0.40f, 1.00f, -980.f, 0.6f),
+		                          MeshShards(14, 1.6f, 2.8f, 60.f, 260.f, 70.f, 0.14f, 0.30f, -140.f, 1.4f),   // ゆっくり漂う小さい欠片（余韻）
+		                          SparksT(8, 0.50f, 0.95f, 1600.f, 4200.f, 6.f, 30.f, 300.f, 56.f, 600.f, 0.f) });
 		// ---- docs/93 P1 ②: 弾の筋（ビット 2・docs/92 §6.2 の撃ち分け）= 幅 cm・尾の秒 ----
-		Add(TEXT("Tracer_Pulse"),  { Ribbon(36.f, 0.050f) });
-		Add(TEXT("Tracer_Heavy"),  { Ribbon(64.f, 0.120f) });
-		Add(TEXT("Tracer_Needle"), { Ribbon(16.f, 0.100f) });
-		Add(TEXT("Tracer_Dart"),   { Ribbon(28.f, 0.300f) });
-		Add(TEXT("Tracer_Arc"),    { Ribbon(18.f, 0.035f) });
+		//   速さ = XGearCCTuning の主射撃の表（m/s × 100）・寿命 = 射程 ÷ 速さ × 1.6（飛んでいる間は薄れ切らない・止まったら部品ごと消す）
+		Add(TEXT("Tracer_Pulse"),  { TracerSprite(17000.f, 1.04f, 44.f, 620.f) });    // 短く明るい・間が詰まる
+		Add(TEXT("Tracer_Heavy"),  { TracerSprite(11000.f, 1.31f, 90.f, 900.f) });    // 太い 1 発
+		Add(TEXT("Tracer_Needle"), { TracerSprite(19000.f, 0.84f, 20.f, 1500.f) });   // 髪の毛ほどの長い線
+		Add(TEXT("Tracer_Arc"),    { TracerSprite(22000.f, 0.33f, 26.f, 380.f) });    // 短い火花の筋（6 粒）
 		// ---- 状態 4 つ（docs/92 §2 の色・機体の上に 0.4 秒ごとに出す）----
 		auto AddN = [&](const TCHAR* Name, const FLinearColor& C, TArray<FEm> Ems) { FSysDef D; D.Name = Name; D.Ems = MoveTemp(Ems); D.bNeutral = true; D.Col = C; T.Add(MoveTemp(D)); };
 		AddN(TEXT("Status_Stun"),  FLinearColor(1.f, 0.78f, 0.28f), { Flash(150.f, 0.10f), Sparks(6, 0.18f, 0.30f, 300.f, 800.f, 60.f, 6.f, 26.f, 10.f, 50.f, 0.f) });
@@ -243,6 +256,12 @@ namespace
 			for (FNiagaraEmitterHandle& H : Sys->GetEmitterHandles()) { if (H.GetId() == Id) { Hd = &H; } }
 			FVersionedNiagaraEmitterData* Dt = Hd ? Hd->GetEmitterData() : nullptr;
 			if (!Dt) { Line = FString::Printf(TEXT("🔴 %s: エミッタ %s を足せない"), *Name, *E.Template); return false; }
+			// docs/93 P1 ②: 弾の帯 = 世界の座標に粒を残す（部品に付いて動くと、帯の長さが 0 になる）
+			if (E.Template == TEXT("LocationBasedRibbon"))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[CC-VFXB] %s: 帯のエミッタの座標 = %s → 世界"), *Name, Dt->bLocalSpace ? TEXT("部品（局所）") : TEXT("世界"));
+				Dt->bLocalSpace = false;
+			}
 			const FString Pre = TEXT("Constants.") + Hd->GetName().ToString() + TEXT(".");
 			TArray<UNiagaraScript*> Scripts = { Dt->SpawnScriptProps.Script, Dt->UpdateScriptProps.Script, Dt->EmitterSpawnScriptProps.Script, Dt->EmitterUpdateScriptProps.Script,
 			                                    Sys->GetSystemSpawnScript(), Sys->GetSystemUpdateScript() };

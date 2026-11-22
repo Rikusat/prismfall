@@ -142,6 +142,7 @@ void Kill(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam)
 UNiagaraComponent* TracerBegin(UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon)
 {
 	if (!On(W) || (XGearCCCfg::FxP1() & 2) == 0) { return nullptr; }
+	if (Weapon == 3) { return nullptr; }   // 誘導ダート = 曲がる（粒は真っすぐ飛ぶ = 道がずれる）= この版では帯を出さない
 	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("Tracer_%s"), WeaponKey(Weapon)), Team, LocalTeam), TEXT(""));
 	if (!S) { return nullptr; }
 	PushTeamColors(W);
@@ -155,10 +156,27 @@ UNiagaraComponent* TracerBegin(UWorld* W, const FVector& Pos, const FVector& Dir
 void TracerEnd(UWorld* W, UNiagaraComponent* C)
 {
 	if (!C || !W) { return; }
-	C->Deactivate();   // 新しい粒を止める（残った帯は寿命で消える）
-	FRetire R; R.C = C; R.At = W->GetTimeSeconds() + 0.6f;
+	C->DeactivateImmediate();   // 弾が止まった = 筋の粒も即座に消す（当たった先へ突き抜けて見えない）
+	FRetire R; R.C = C; R.At = W->GetTimeSeconds() + 0.05f;
 	Retire.Add(R);
 	++NTracerEnd;
+}
+
+int32 Preload(UWorld* W)
+{
+	if (!On(W)) { return 0; }
+	const double T0 = FPlatformTime::Seconds();
+	int32 N = 0, NMiss0 = NMissing;
+	static const TCHAR* Team2[] = { TEXT("Muzzle_Pulse"), TEXT("Muzzle_Heavy"), TEXT("Muzzle_Needle"), TEXT("Muzzle_Dart"), TEXT("Muzzle_Arc"),
+	                                TEXT("Hit_Pulse"), TEXT("Hit_Heavy"), TEXT("Hit_Needle"), TEXT("Hit_Dart"), TEXT("Hit_Arc"),
+	                                TEXT("Kill"), TEXT("Kill2"), TEXT("Field_Canopy"), TEXT("Cast"),
+	                                TEXT("Tracer_Pulse"), TEXT("Tracer_Heavy"), TEXT("Tracer_Needle"), TEXT("Tracer_Arc") };
+	for (const TCHAR* Nm : Team2) { for (int32 t = 0; t < 2; ++t) { if (Load(GameP(Nm, t, 0), TEXT(""))) { ++N; } } }
+	static const TCHAR* Neutral[] = { TEXT("Status_Stun"), TEXT("Status_Slow"), TEXT("Status_Seal"), TEXT("Status_Break"), TEXT("Field_Heal"), TEXT("Field_Anchor") };
+	for (const TCHAR* Nm : Neutral) { if (Load(FString::Printf(TEXT("/Game/XGear/VFX/NS_CC_%s_N.NS_CC_%s_N"), Nm, Nm), TEXT(""))) { ++N; } }
+	PushTeamColors(W);
+	UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] 先読み: 効果の系 %d 個を読んだ（無い %d 種）・%.0f ms"), N, NMissing - NMiss0, (FPlatformTime::Seconds() - T0) * 1000.0);
+	return N;
 }
 
 void NoteWreck(bool bFloor, int32 NChunks, bool bGhost)

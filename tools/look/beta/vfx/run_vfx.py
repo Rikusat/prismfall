@@ -19,7 +19,8 @@ FR = "ra/chase/-57.36/-81.92/0.07/55/-8/88~rb/chase/-215/0/0.07/90/-8/88~rc/chas
 # 場面 = (名前, 起こす命令, 起こしてから撮るまでの秒)
 SCENES = [("kf006", "xgear.CCVfxDo killfoe", 0.06), ("kf030", "xgear.CCVfxDo killfoe", 0.30), ("kf080", "xgear.CCVfxDo killfoe", 0.80),
           ("kf160", "xgear.CCVfxDo killfoe", 1.60), ("ka030", "xgear.CCVfxDo killally", 0.30),
-          ("vo005", "xgear.CCVfxDo volley", 0.05), ("vo012", "xgear.CCVfxDo volley", 0.12), ("vf008", "xgear.CCVfxDo volleyfoe", 0.08)]
+          ("vo003", "xgear.CCVfxDo volley", 0.03), ("vo006", "xgear.CCVfxDo volley", 0.06), ("vo012", "xgear.CCVfxDo volley", 0.12),
+          ("vf004", "xgear.CCVfxDo volleyfoe", 0.04), ("vf008", "xgear.CCVfxDo volleyfoe", 0.08)]
 
 
 def main():
@@ -31,10 +32,11 @@ def main():
     ap.add_argument("--p1", default="15")
     ap.add_argument("--scenes", default="")
     ap.add_argument("--sec", type=int, default=0)
+    ap.add_argument("--dist", default="18")
     a = ap.parse_args()
     look_cmd = {"neg": "xgear.CCFxLook 0|xgear.CCFxP1 0", "before": "xgear.CCFxLook 2|xgear.CCFxP1 0", "now": "xgear.CCFxLook 2|xgear.CCFxP1 %s" % a.p1}
     scenes = [s for s in SCENES if not a.scenes or s[0] in a.scenes.split(",")]
-    A = "xgear.CCFxLook 2|xgear.CCFxP1 0|xgear.CCRole 0|xgear.CCVfxDo place"
+    A = "xgear.CCFxLook 2|xgear.CCFxP1 0|xgear.CCRole 0|xgear.CCVfxRigDistM %s|xgear.CCVfxDo place" % a.dist
     B, states = [], ["A:x"]
     for lk in a.looks.split(","):
         for name, cmd, t in scenes:

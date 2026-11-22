@@ -94,6 +94,8 @@ static int32 GXGearCCFlowRig = 0;
 static FAutoConsoleVariableRef CVarXGearCCFlowRig(TEXT("xgear.CCFlowRig"), GXGearCCFlowRig,
 	TEXT("CC 段 6: 導線の台本（1 = ロール選択で 2 秒後に 4・リザルトで 3 秒後に 3 を実キーの口で押す）。既定 0"));
 // ════ docs/93 P1（VFX）の撮るリグ: 框のリグの状態の命令の中から、製品の道（倒れる・撃つ）を起こす ════
+static float GXGearCCVfxRigDistM = 18.f;
+static FAutoConsoleVariableRef CVarXGearCCVfxRigDistM(TEXT("xgear.CCVfxRigDistM"), GXGearCCVfxRigDistM, TEXT("CC docs/93 P1 の撮るリグ: 敵と味方の機体を置く距離 m（既定 18・近くで見る = 8）"), ECVF_Cheat);
 static float GXGearCCFrameABSettleOnce = -1.f;
 static FAutoConsoleVariableRef CVarXGearCCFrameABSettleOnce(TEXT("xgear.CCFrameABSettleOnce"), GXGearCCFrameABSettleOnce,
 	TEXT("CC 框の A/B: その状態だけの、切り替えてから撮るまでの待ち（秒）。状態の命令の中に書く（次の状態へ移ると −1 = xgear.CCFrameABSettle へ戻る）"));
@@ -1132,7 +1134,7 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 		D->SetActorLocationAndRotation(Me->GetActorLocation() + Fw * (FwdM * M2Cm) + Rt * (RightM * M2Cm), FRotator(0.f, Me->GetActorRotation().Yaw + 180.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 	};
 	AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld());
-	if (What == TEXT("place")) { Put(Foe, 18.f, -3.5f); Put(Ally, 18.f, 5.f); }
+	if (What == TEXT("place")) { Put(Foe, GXGearCCVfxRigDistM, -3.5f); Put(Ally, GXGearCCVfxRigDistM, 5.f); }
 	else if (What == TEXT("killfoe")) { if (Rules && Foe && !Foe->bDead) { Rules->ApplyDamage(Foe, 99999.f, Me, TEXT("リグ")); } }
 	else if (What == TEXT("killally")) { if (Rules && Ally && !Ally->bDead) { Rules->ApplyDamage(Ally, 99999.f, Foe, TEXT("リグ")); } }
 	else if (What == TEXT("volley") && CV && Foe)

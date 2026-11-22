@@ -49,9 +49,12 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> WreckMatA;
 	UPROPERTY() TObjectPtr<UMaterialInterface> WreckMatF;
 	UPROPERTY() TObjectPtr<UMaterialInterface> GhostMat;
+	UPROPERTY() TObjectPtr<UMaterialInterface> GhostMatF;
 	bool bWreckLoaded = false;
 	UStaticMeshComponent* TakeComp(TArray<TObjectPtr<UStaticMeshComponent>>& Pool, int32& OutIdx, int32 Max);
 	void TickWreck(float Dt);
+	void LoadWreckAssets();   // 器の最初の Tick で読む（撃破の瞬間に読むと、最初の 1 回だけ既定の材で写る）
+	void AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam, const FVector& Ctr);
 	// 🔴 段 6 c: 状態の効果を出した時刻（機体ごと）・もう効果を出した区画（位置と終わりの時刻の鍵）
 	TMap<TWeakObjectPtr<AXGearCCPawn>, float> VfxStatusNext;
 	TSet<uint32> VfxSeenFields;

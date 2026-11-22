@@ -28,6 +28,7 @@ namespace XGearCCVfx
 	// docs/93 P1 ②: 弾の帯（xgear.CCFxP1 のビット 2）。部品は呼んだ側が毎フレーム動かし、消えたら TracerEnd で返す（描かない所・資産なし = nullptr）
 	UNiagaraComponent* TracerBegin(class UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon);
 	void TracerEnd(class UWorld* W, UNiagaraComponent* C);
+	int32 Preload(class UWorld* W);   // docs/93 P1: 効果の系を全部読む（最初に使う瞬間の引っかかりを消す）。返り = 読めた数
 	void NoteWreck(bool bFloor, int32 NChunks, bool bGhost);   // docs/93 P1 ①: 残骸と白い写しを出した数（[CC-VFX] P1 の行）
 	void StageTick(class UWorld* W, float Dt);   // 見本の台（xgear.CCVfxStage）
 	void LogStat(const class UWorld* W, float EveryS);   // [CC-VFX] 出した数・出せなかった数・生きている部品の数
