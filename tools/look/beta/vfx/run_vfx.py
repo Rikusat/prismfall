@@ -48,6 +48,8 @@ def main():
     look_cmd.update({"p7": tint(0.06, 0.0, 5.0, 5.0, 0.8), "tA": tint(0.10, 0.04, 5.0, 2.6, 1.0), "tB": tint(0.18, 0.08, 4.0, 2.2, 1.0), "tC": tint(0.05, 0.0, 6.0, 2.0, 0.9), "tD": tint(0.14, 0.0, 4.5, 3.2, 1.0),
                      # t6 = 4 つとも機体が単色に近い（面が角ばっている = 縁の項が面の大半に掛かる）→ 縁を細く
                      "tE": tint(0.06, 0.0, 5.0, 5.0, 0.8), "tF": tint(0.10, 0.03, 4.0, 4.0, 0.6), "tG": tint(0.12, 0.05, 3.0, 6.0, 1.0), "tH": tint(0.20, 0.08, 3.5, 8.0, 0.5)})
+    # p237: 素材つきの版（爆発のコマ送り・弾の尾の絵・機体の部品の残骸 = ビット 16）。p7 と同じ色の膜・P1 の口だけ 23
+    look_cmd["p23"] = look_cmd["p7"].replace("xgear.CCFxP1 7", "xgear.CCFxP1 23")
     scenes = [s for s in SCENES_EXTRA + SCENES if (not a.scenes and s not in SCENES_EXTRA) or s[0] in a.scenes.split(",")]
     A = "xgear.CCFxLook 2|xgear.CCFxP1 0|xgear.CCRole 0|xgear.CCVfxRigDistM %s|xgear.CCVfxDo place" % a.dist
     B, states = [], ["A:x"]

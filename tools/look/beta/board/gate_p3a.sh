@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# β P3a のゲート: 1 段 = 1 ジョブ（鎖にしない）。引数 1 = 段の名前 / 2 = 札（出力の名前に付く）
+#   flow = 導線（実キー）/ ship = 出荷の構成のコンパイル / det = 同じ種の 1 試合（z_det_a と比べる）/ forma = 形 A（サーバー + クライアント・往復 100 ms）
+#   盤面 A・B・PRISMFALL は C:/xgear_tools/gate_job.sh（cc・cck・pf）を使う
+# 出力: C:/xgear_tools/board/gate_<段>_<札>.txt・終わりの印 = .done
+cd "/c/Users/佐藤　陸/prismfall/prismfall" || exit 9
+K="$1"; T="${2:-p3a}"
+O="/c/xgear_tools/board/gate_${K}_${T}"
+rm -f "$O.done"
+export MSYS_NO_PATHCONV=1 XGEAR_RUN_BY=cc
+case "$K" in
+  flow)
+    mkdir -p "$O"; rm -f /c/UE/XGear5/Saved/Screenshots/XGearAuto/flow_*.png
+    py -3 tools/xgear_ready.py --skip-content --skip-build --skip-pull --lookdev --kill --shell --lookdev-sec 125 --shots 2 --force-attack 0 \
+      --exec-extra "xgear.ShellCCTest 5, xgear.CCFlowRig 2, xgear.CCFlowRigBot 1, xgear.CCMatchSec 40, xgear.CCEndgameSec 25" > "$O.txt" 2>&1
+    rc=$?
+    cp /c/UE/XGear5/Saved/Logs/XGear5.log "$O/flow.log"; cp /c/UE/XGear5/Saved/Screenshots/XGearAuto/flow_*.png "$O/" 2>/dev/null
+    py -3 -X utf8 tools/net/xgear_flow_check.py "C:/xgear_tools/board/gate_${K}_${T}/flow.log" --bot-rig --shots "C:/xgear_tools/board/gate_${K}_${T}" >> "$O.txt" 2>&1
+    rc=$((rc + $?)) ;;
+  ship)
+    "/c/Program Files/Epic Games/UE_5.7/Engine/Build/BatchFiles/Build.bat" XGear5 Win64 Shipping "-Project=C:\\UE\\XGear5\\XGear5.uproject" -WaitMutex > "$O.txt" 2>&1
+    rc=$? ;;
+  det)
+    py -3 -X utf8 tools/net/xgear_bot_batch.py --name "b_det_${T}" --seeds 1 --comps 0 --exec "" --max-min 12 > "$O.txt" 2>&1
+    rc=$?
+    py -3 -X utf8 tools/net/xgear_bot_same.py C:/xgear_tools/s5/batch/z_det_a/s001_c0/server.log "C:/xgear_tools/s5/batch/b_det_${T}/s001_c0/server.log" >> "$O.txt" 2>&1
+    rc=$((rc + $?)) ;;
+  forma)
+    py -3 -X utf8 tools/net/xgear_net_run.py --map /Game/XGear/Maps/XGear_CCK_HaloB --sec 150 --lag 100 --jitter 10 --out "C:/xgear_tools/board/gate_${K}_${T}" \
+      --server-exec "xgear.CCMatch 1, xgear.CCPreSec 3, xgear.CCBots 1, xgear.CCBotSeed 1, xgear.CCBotCost 1, xgear.CCMatchSec 120, xgear.CCEndgameSec 60, xgear.CCNetAuto 1" \
+      --client-exec "xgear.CCNetAuto 1, xgear.CCNetAutoFire 2, xgear.CCSkillProbe 1" > "$O.txt" 2>&1
+    rc=$? ;;
+  *) echo "段の名前が違う: $K" > "$O.txt"; rc=9 ;;
+esac
+echo "rc=$rc $(date +%H:%M:%S)" > "$O.done"
