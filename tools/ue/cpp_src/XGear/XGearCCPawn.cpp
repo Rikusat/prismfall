@@ -121,6 +121,11 @@ static FAutoConsoleVariableRef CVarXGearCCAllySil(TEXT("xgear.CCAllySil"), GXGea
 	TEXT("CC p228: 壁越しの味方を機体の影（チームの色のべた塗り・材 M_CC_AllySil）で見せる。1 = 既定（手前に機体が重なる間は出さない = 重さ 0）/ 2 = 画素ごとに手前の機体を除く（機体の胴体を CustomDepth に描く = +0.25 ms）/ 0 = 出さない。xgear.CCFxLook 2 のときだけ・自機と分身と敵には付けない"));
 // p238（監査 β P3a B-1）: 手前の機体の輪で、敵は見通しの門を通った時だけ数える（1 = 既定）/ 0 = 直す前（陰性対照・見通しの無い敵でも影が消える）
 static int32 GXGearCCAllySilFoeLos = 1;
+// p239: 重なりの比べ方（1 = 箱の角の矩形 = 既定 / 0 = 見えの球だけ = p233 の前の作り・追いカメラの自機が画面の真ん中を全部「重なる」にした）
+static int32 GXGearCCAllySilRect = 1;
+static FAutoConsoleVariableRef CVarXGearCCAllySilRect(TEXT("xgear.CCAllySilRect"), GXGearCCAllySilRect,
+	TEXT("CC p239: 味方の影の「手前に機体が重なる」の比べ方（1 = 箱の角の矩形 = 既定 / 0 = 見えの球だけ = 前）"));
+static int32 GXGearCCSilRectPass = 0;   // 球では重なるが矩形では重ならない = 影を出せた（機体 × フレーム）
 static FAutoConsoleVariableRef CVarXGearCCAllySilFoeLos(TEXT("xgear.CCAllySilFoeLos"), GXGearCCAllySilFoeLos,
 	TEXT("CC p238: 味方の影を「手前の機体が重なる間は出さない」とき、敵は見えている時だけ数える（1 = 既定）/ 0 = 見通しを見ない（直す前 = 陰性対照）"), ECVF_Cheat);
 static int32 GXGearCCSilFrontAlly = 0, GXGearCCSilFrontSeenFoe = 0, GXGearCCSilFrontUnseenHid = 0, GXGearCCSilFrontUnseenSkip = 0;   // 機体 × フレーム（10 秒ごとに出して 0 へ）
@@ -605,6 +610,21 @@ void AXGearCCPawn::TickAllySil()
 		const FVector FwdC = CamR.Vector();
 		const FVector ToS = (Bs.Origin - CamP).GetSafeNormal();
 		const double Rs = FMath::Atan2(double(Bs.SphereRadius), FMath::Max(Ds, 1.0));
+		// p239: 箱の 8 つの角をカメラの座標へ移した矩形（tan の空間 = 視野に依らない）。角が 1 つでもカメラの後ろ・すぐ前なら作れない = 球で比べる
+		auto TanRect = [&CamP, &CamR](const FBoxSphereBounds& B, FBox2D& Out) -> bool
+		{
+			Out = FBox2D(ForceInit);
+			for (int32 k = 0; k < 8; ++k)
+			{
+				const FVector C = B.Origin + FVector((k & 1) ? B.BoxExtent.X : -B.BoxExtent.X, (k & 2) ? B.BoxExtent.Y : -B.BoxExtent.Y, (k & 4) ? B.BoxExtent.Z : -B.BoxExtent.Z);
+				const FVector V = CamR.UnrotateVector(C - CamP);
+				if (V.X <= 10.0) { return false; }
+				Out += FVector2D(V.Y / V.X, V.Z / V.X);
+			}
+			return true;
+		};
+		FBox2D RectS(ForceInit);
+		const bool bRectS = GXGearCCAllySilRect != 0 && TanRect(Bs, RectS);
 		for (TActorIterator<AXGearCCPawn> It(W); It; ++It)
 		{
 			const AXGearCCPawn* Q = *It;
@@ -614,6 +634,11 @@ void AXGearCCPawn::TickAllySil()
 			if (Dq >= Ds - 100.0 || FVector::DotProduct(Bq.Origin - CamP, FwdC) <= 10.0) { continue; }   // 手前で、カメラの前に居る機体だけ
 			const double Ang = FMath::Acos(FMath::Clamp(FVector::DotProduct(ToS, (Bq.Origin - CamP).GetSafeNormal()), -1.0, 1.0));
 			if (Ang >= Rs + FMath::Atan2(double(Bq.SphereRadius), FMath::Max(Dq, 1.0))) { continue; }
+			if (bRectS)
+			{
+				FBox2D RectQ(ForceInit);
+				if (TanRect(Bq, RectQ) && !RectS.Intersect(RectQ.ExpandBy(0.01))) { ++GXGearCCSilRectPass; continue; }   // 球では重なるが、箱の矩形は重ならない
+			}
 			// p238（監査 β P3a B-1）: 敵は見通しの門を通った時だけ数える（見えていない敵で影を消すと、その方位に敵が居ると教える）
 			if (Q->Team == Lt) { ++GXGearCCSilFrontAlly; bFrontPawn = true; break; }
 			if (XGearCCVfx::FoeSeen(W, Q, Lt)) { ++GXGearCCSilFrontSeenFoe; bFrontPawn = true; break; }
@@ -679,6 +704,8 @@ void AXGearCCPawn::TickAllySil()
 			UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 味方の影を出さなかった理由（p238・この 10 秒の 機体 × フレーム）: 手前に自機か味方 %d・手前に見えている敵 %d・🔴 見通しの無い敵で隠した %d（0 が要る・xgear.CCAllySilFoeLos %d）｜ 見通しの無い敵が重なったが数えなかった %d"),
 			       GXGearCCSilFrontAlly, GXGearCCSilFrontSeenFoe, GXGearCCSilFrontUnseenHid, GXGearCCAllySilFoeLos, GXGearCCSilFrontUnseenSkip);
 		}
+		if (GXGearCCSilRectPass > 0) { UE_LOG(LogTemp, Warning, TEXT("[CC-LOOK] 味方の影（p239・xgear.CCAllySilRect %d）: 球では重なるが箱の矩形では重ならない = 数えなかった %d（この 10 秒の 機体 × フレーム）"), GXGearCCAllySilRect, GXGearCCSilRectPass); }
+		GXGearCCSilRectPass = 0;
 		GXGearCCSilFrontAlly = 0; GXGearCCSilFrontSeenFoe = 0; GXGearCCSilFrontUnseenHid = 0; GXGearCCSilFrontUnseenSkip = 0;
 		SilLogT = Now;
 		SilShownAcc = 0; SilClearAcc = 0; SilOutAcc = 0;
