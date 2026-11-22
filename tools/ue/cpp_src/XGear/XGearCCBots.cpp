@@ -52,6 +52,20 @@ static int32 GXGearCCBotLevelA = -1;
 static FAutoConsoleVariableRef CVarXGearCCBotLevelA(TEXT("xgear.CCBotLevelA"), GXGearCCBotLevelA, TEXT("CC bot: チーム A の強さ（-1 = xgear.CCBotLevel）"));
 static int32 GXGearCCBotLevelB = -1;
 static FAutoConsoleVariableRef CVarXGearCCBotLevelB(TEXT("xgear.CCBotLevelB"), GXGearCCBotLevelB, TEXT("CC bot: チーム B の強さ（-1 = xgear.CCBotLevel）"));
+// 🔴 docs/93 P0-3: ロール選択の画面で選んだ強さ（チーム A / B へ写した後の値・−1 = なし）。導線の試合だけが書く
+static int32 GXGearCCFlowLevel[2] = { -1, -1 };
+int32 UXGearCCBots::LevelFor(int32 Team)
+{
+	const int32 Cv = (Team == 0) ? GXGearCCBotLevelA : GXGearCCBotLevelB;
+	if (Cv >= 0) { return Cv; }
+	const int32 Fl = GXGearCCFlowLevel[Team == 0 ? 0 : 1];
+	return (Fl >= 0) ? Fl : GXGearCCBotLevel;
+}
+void UXGearCCBots::SetFlowLevels(int32 LevelA, int32 LevelB)
+{
+	GXGearCCFlowLevel[0] = (LevelA < 0) ? -1 : FMath::Clamp(LevelA, 0, 2);
+	GXGearCCFlowLevel[1] = (LevelB < 0) ? -1 : FMath::Clamp(LevelB, 0, 2);
+}
 static int32 GXGearCCBotCheat = 0;
 static FAutoConsoleVariableRef CVarXGearCCBotCheat(TEXT("xgear.CCBotCheat"), GXGearCCBotCheat,
 	TEXT("CC bot の目の陰性対照: 1 = 目が分身の真偽を頭へ渡す（= 分身を撃たなくなる事を計器が名指しする）。既定 0"));
@@ -137,10 +151,17 @@ void UXGearCCBots::Begin(UXGearCCRules* InRules)
 	Attach();
 	int32 Na = 0, Nb = 0;
 	for (const FBot& B : Bots) { if (B.P.IsValid()) { (B.P->Team == 0 ? Na : Nb) += 1; } }
-	const int32 La = (GXGearCCBotLevelA >= 0) ? GXGearCCBotLevelA : GXGearCCBotLevel, Lb = (GXGearCCBotLevelB >= 0) ? GXGearCCBotLevelB : GXGearCCBotLevel;
+	const int32 La = LevelFor(0), Lb = LevelFor(1);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] 始め: 種 %d（%s）・bot %d 機（A %d / B %d）・強さ A %d / B %d・編成の入れ替え %d・固定の刻み %d（%.1f /s）・歩調 %.1f・目の陰性対照 %d・動かさないチーム %d"),
 	       Seed, GXGearCCBotSeed >= 0 ? TEXT("引数") : TEXT("サーバーが決めた"), Bots.Num(), Na, Nb, La, Lb, GXGearCCBotComp,
 	       FApp::UseFixedTimeStep() ? 1 : 0, FApp::UseFixedTimeStep() ? 1.0 / FApp::GetFixedDeltaTime() : 0.0, XGearCCSimStat::PaceK(), GXGearCCBotCheat, GXGearCCBotFreeze);
+}
+
+void UXGearCCBots::ReapplyLevels(const TCHAR* Why)
+{
+	int32 N = 0;
+	for (FBot& B : Bots) { if (B.P.IsValid()) { B.Par = MakeParams(LevelFor(B.P->Team), GXGearCCBotLevelGapK); ++N; } }
+	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] 強さを当て直した（%s）: A %d / B %d・bot %d 機"), Why, LevelFor(0), LevelFor(1), N);
 }
 
 void UXGearCCBots::Attach()
@@ -159,7 +180,7 @@ void UXGearCCBots::Attach()
 		FBot& B = Bots.AddDefaulted_GetRef();
 		B.P = P;
 		const int32 Slot = Bots.Num() - 1;
-		const int32 Lv = (P->Team == 0) ? ((GXGearCCBotLevelA >= 0) ? GXGearCCBotLevelA : GXGearCCBotLevel) : ((GXGearCCBotLevelB >= 0) ? GXGearCCBotLevelB : GXGearCCBotLevel);
+		const int32 Lv = LevelFor(P->Team);
 		B.Par = MakeParams(Lv, GXGearCCBotLevelGapK);
 		if (GXGearCCBotRngMix != 0)
 		{
@@ -451,7 +472,7 @@ void UXGearCCBots::LogResult(const AXGearCCGameState* GS)
 	       EyeDecoySeen, EyeDecoyShot, EyeRealSeen, EyeRealShot, EyeBoth, EyeDiff, EyeDiffWhat.IsEmpty() ? TEXT("") : TEXT(" ="), *EyeDiffWhat, GXGearCCBotCheat);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-EYE] 敵の HP の読み（自分が当てた直後 2 秒）: 読んだ %lld 回・そのうち届いた数と違った %lld 回 ｜ 陰性対照 xgear.CCBotEyeHpLive %d"), EyeHpReads, EyeHpDiffs, GXGearCCBotEyeHpLive);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT-ROLE] 試合の終わり: bot の乗り換え %d 回・うち再使用が残っていて持ち越した %d 回・見送った %d 回（味方が使っている・チームの前の乗り換えから 45 秒 未満）・修理点で戻した HP %.0f"), RoleSwaps, RoleSwapCarried, RoleSwapHeld, Rules->RepairHealed);
-	const int32 La = (GXGearCCBotLevelA >= 0) ? GXGearCCBotLevelA : GXGearCCBotLevel, Lb = (GXGearCCBotLevelB >= 0) ? GXGearCCBotLevelB : GXGearCCBotLevel;
+	const int32 La = LevelFor(0), Lb = LevelFor(1);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-MATCH] 結果 seed=%d comp=%d levelA=%d levelB=%d winner=%d scoreA=%.1f scoreB=%.1f t=%.2f len=%.0f killsA=%d killsB=%d shots=%lld hits=%lld coreOwner=%d sub0=%d sub1=%d fixed=%d why=%s ｜%s"),
 	       Seed, GXGearCCBotComp, La, Lb, int32(GS->Winner), GS->ScoreA, GS->ScoreB, GS->Elapsed(), GS->MatchLengthSec, K[0], K[1], Rules->ShotsFired, Rules->ShotsHit,
 	       int32(GS->CoreOwner), int32(GS->SubOwner0), int32(GS->SubOwner1), FApp::UseFixedTimeStep() ? 1 : 0, *Rules->EndWhy.Replace(TEXT(" "), TEXT("_")), *Rows);

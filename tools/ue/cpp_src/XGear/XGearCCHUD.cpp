@@ -11,6 +11,7 @@
 #include "XGearCCTuning.h"
 #include "XGearShell.h"
 #include "XGearCCFlow.h"   // 🔴 段 6: 導線の段
+#include "XGearPlatform.h" // docs/93 P0-3: bot の強さ（設定）
 #include "XGearCCSound.h"  // 🔴 段 6: 仮の音
 #include "Camera/PlayerCameraManager.h"
 #include "XGearCCWall.h"
@@ -795,7 +796,31 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 				}
 			}
 		}
-		Text(W * 0.5f, H * 0.82f, KeptRole() >= 0 ? FString(TEXT("同じロールで出撃する…")) : FString(TEXT("1〜5 か カードをクリック = 選んで出撃（秒読み 5 秒）  ／  Esc = タイトルへ")), Dim, 1.f, true);
+		// 🔴 docs/93 P0-3（Ric 2026-11-22）: bot の強さ = 味方と相手を別々に（既定 = どちらも普通）。色だけで伝えない = 選んだ札に ◆
+		if (GetWorld() && GetWorld()->GetNetMode() != NM_Client)
+		{
+			const FXGearSettings& Bs = XGearSettings();
+			static const TCHAR* Ln[3] = { TEXT("弱い"), TEXT("普通"), TEXT("強い") };
+			const float Bw = W * 0.085f, Bh = H * 0.038f, Bg = W * 0.008f, Bx0 = W * 0.5f - (3.f * Bw + 2.f * Bg) * 0.5f + W * 0.07f;
+			for (int32 Row = 0; Row < 2; ++Row)
+			{
+				const float By = H * (0.800f + 0.047f * float(Row));
+				const int32 Sel = FMath::Clamp(Row == 0 ? Bs.BotLevelAlly : Bs.BotLevelFoe, 0, 2);
+				const FLinearColor Tc = XGearCCCfg::TeamColor(Row == 0 ? Mine : 1 - Mine, Mine);
+				Text(Bx0 - W * 0.175f, By + H * 0.004f, Row == 0 ? TEXT("味方の bot の強さ（Z）") : TEXT("相手の bot の強さ（X）"), Wt, 1.f, false);
+				for (int32 k = 0; k < 3; ++k)
+				{
+					const float Bx = Bx0 + float(k) * (Bw + Bg);
+					const bool bOn = (k == Sel);
+					Box(Bx, By, Bw, Bh, bOn ? FLinearColor(Tc.R * 0.55f, Tc.G * 0.55f, Tc.B * 0.55f, 0.95f) : FLinearColor(0.10f, 0.12f, 0.16f, 0.92f));
+					if (bOn) { Box(Bx, By, Bw, H * 0.003f, FLinearColor(Tc.R, Tc.G, Tc.B, 1.f)); }
+					Text(Bx + Bw * 0.5f, By + H * 0.004f, bOn ? FString::Printf(TEXT("◆ %s"), Ln[k]) : FString(Ln[k]), bOn ? Wt : Dim, 1.f, true);
+					HitB.Add(FBox2D(FVector2D(Bx, By), FVector2D(Bx + Bw, By + Bh)));
+					HitA.Add((Row == 0 ? 21 : 31) + k);
+				}
+			}
+		}
+		Text(W * 0.5f, H * 0.925f, KeptRole() >= 0 ? FString(TEXT("同じロールで出撃する…")) : FString(TEXT("1〜5 か カードをクリック = 選んで出撃（秒読み 5 秒）  ／  Esc = タイトルへ")), Dim, 1.f, true);
 		SetHits(HitB, HitA);
 		return;
 	}

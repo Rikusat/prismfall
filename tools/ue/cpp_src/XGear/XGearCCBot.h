@@ -217,6 +217,10 @@ public:
 	static bool Wanted();                       // xgear.CCBots（−1 = 導線の試合だけ / 0 = 入れない / 1 = 入れる）
 	static bool FillWanted();                   // xgear.CCBotFill（無人の試合 = 自機の出撃点にも bot を置く）
 	static int32 CompSwap();                    // xgear.CCBotComp（1 = チームの編成を入れ替える）
+	// 🔴 docs/93 P0-3: 強さの決め方（順 = 試しの口 xgear.CCBotLevelA / B ≥ 0 > ロール選択の画面〔導線の試合〕> xgear.CCBotLevel）
+	static int32 LevelFor(int32 Team);
+	static void SetFlowLevels(int32 LevelA, int32 LevelB);   // 導線の試合の始めに GameMode が呼ぶ（−1 = 画面の選びなし）
+	void ReapplyLevels(const TCHAR* Why);                    // もう付いている bot の強さを当て直す
 	void Begin(UXGearCCRules* InRules);
 	void Tick(float Dt);                        // 規則の側の Tick から（規則の前）
 

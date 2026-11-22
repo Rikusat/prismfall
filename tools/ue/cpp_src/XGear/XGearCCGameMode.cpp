@@ -92,6 +92,9 @@ static FAutoConsoleVariableRef CVarXGearCCHudShot(TEXT("xgear.CCHudShot"), GXGea
 static int32 GXGearCCFlowRig = 0;
 static FAutoConsoleVariableRef CVarXGearCCFlowRig(TEXT("xgear.CCFlowRig"), GXGearCCFlowRig,
 	TEXT("CC 段 6: 導線の台本（1 = ロール選択で 2 秒後に 4・リザルトで 3 秒後に 3 を実キーの口で押す）。既定 0"));
+static int32 GXGearCCFlowRigBot = 0;
+static FAutoConsoleVariableRef CVarXGearCCFlowRigBot(TEXT("xgear.CCFlowRigBot"), GXGearCCFlowRigBot,
+	TEXT("CC docs/93 P0-3: 導線の台本（xgear.CCFlowRig と一緒に）= 1: ロール選択で X を 1 回（相手 → 強い）・Z を 2 回（味方 → 強い → 弱い）を実キーの口で押す。既定 0"));
 static void CCSetCvarInt(const TCHAR* Name, int32 V)
 {
 	if (IConsoleVariable* Cv = IConsoleManager::Get().FindConsoleVariable(Name)) { Cv->Set(V, ECVF_SetByConsole); }
@@ -1185,7 +1188,8 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		else if (PC && PC->GetMousePosition(Mx, My)) { M = FVector2D(Mx, My); }
 		Click = (M.X >= 0.f) ? HitAt(M) : 0;
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] クリック (%.0f, %.0f)%s → %s"), M.X, M.Y, bRig ? TEXT("（台本の位置）") : TEXT(""),
-		       Click >= 1 && Click <= 5 ? *FString::Printf(TEXT("カード %d（%s）"), Click, Roles[Click - 1].Name) : (Click >= 11 ? *FString::Printf(TEXT("リザルトの %d"), Click - 10) : TEXT("枠の外")));
+		       Click >= 1 && Click <= 5 ? *FString::Printf(TEXT("カード %d（%s）"), Click, Roles[Click - 1].Name)
+		           : (Click >= 21 ? *FString::Printf(TEXT("bot の強さ（%s %d）"), Click < 30 ? TEXT("味方") : TEXT("相手"), Click % 10 - 1) : (Click >= 11 ? *FString::Printf(TEXT("リザルトの %d"), Click - 10) : TEXT("枠の外"))));
 	}
 	switch (Stage())
 	{
@@ -1195,6 +1199,31 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		static const FKey RK[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
 		for (int32 i = 0; i < 5; ++i) { if (Pressed(RK[i])) { R = i; } }
 		if (R < 0 && KeptRole() >= 0 && FlowT >= 0.5f) { R = KeptRole(); }   // もう一度 = 同じロール（選択の画面は一瞬だけ）
+		// 🔴 docs/93 P0-3: bot の強さ（味方 = Z か枠 21〜23 / 相手 = X か枠 31〜33）。選ぶたびに設定へ残す。当てるのは試合の始め（StartFlowMatch）
+		{
+			FXGearSettings& St = XGearSettings();
+			int32 Ally = FMath::Clamp(St.BotLevelAlly, 0, 2), Foe = FMath::Clamp(St.BotLevelFoe, 0, 2);
+			if (Click >= 21 && Click <= 23) { Ally = Click - 21; }
+			if (Click >= 31 && Click <= 33) { Foe = Click - 31; }
+			if (Pressed(EKeys::Z)) { Ally = (Ally + 1) % 3; }
+			if (Pressed(EKeys::X)) { Foe = (Foe + 1) % 3; }
+			if (Ally != St.BotLevelAlly || Foe != St.BotLevelFoe)
+			{
+				static const TCHAR* Ln[3] = { TEXT("弱い"), TEXT("普通"), TEXT("強い") };
+				St.BotLevelAlly = Ally; St.BotLevelFoe = Foe;
+				XGearSaveSettings();
+				XGearCCSound::Play(XGearCCSound::EId::Confirm);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] bot の強さを選んだ: 味方 %d（%s）・相手 %d（%s）= 設定へ残した"), Ally, Ln[Ally], Foe, Ln[Foe]);
+			}
+			if (GXGearCCFlowRigBot == 1 && GXGearCCFlowRig != 0 && !bFlowRigRoleDone && KeptRole() < 0)
+			{
+				// 台本: 1.2 秒 = X（相手 → 強い）・1.5 秒 = Z（味方 → 強い）・1.8 秒 = Z（味方 → 弱い）。ロールのキーは 2 秒（下）
+				if (FlowRigBotStep == 0 && FlowT >= 1.2f) { FlowRigBotStep = 1; RigPress(EKeys::X, TEXT("X（相手の bot の強さ）")); }
+				else if (FlowRigBotStep == 1 && FlowT >= 1.5f) { FlowRigBotStep = 2; RigPress(EKeys::Z, TEXT("Z（味方の bot の強さ・1 回目）")); }
+				else if (FlowRigBotStep == 2 && FlowT >= 1.8f) { FlowRigBotStep = 3; RigPress(EKeys::Z, TEXT("Z（味方の bot の強さ・2 回目）")); }
+				else if (FlowRigBotStep == 3 && FlowT >= 1.95f) { FlowRigBotStep = 4; FlowShot(TEXT("flow_1b_botlevel")); }
+			}
+		}
 		if (GXGearCCFlowRig != 0 && FlowT >= 1.f && FlowShotMask == 0) { FlowShotMask |= 1; FlowShot(TEXT("flow_1_role")); }
 		if (R < 0 && GXGearCCFlowRig == 4 && !bFlowRigRoleDone && FlowT >= 2.f)
 		{
@@ -1301,6 +1330,15 @@ void AXGearCCGameMode::StartFlowMatch(int32 R)
 			}
 		}
 	}
+	// 🔴 docs/93 P0-3: ロール選択の画面で選んだ bot の強さを、手元のチームから見た味方 / 相手 → チーム A / B へ写す（bot を回す役が始まる前）
+	{
+		const FXGearSettings& St = XGearSettings();
+		const int32 Ally = FMath::Clamp(St.BotLevelAlly, 0, 2), Foe = FMath::Clamp(St.BotLevelFoe, 0, 2);
+		UXGearCCBots::SetFlowLevels(PlayerTeam == 0 ? Ally : Foe, PlayerTeam == 0 ? Foe : Ally);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] bot の強さ = 味方 %d・相手 %d（ロール選択の画面）→ チーム A %d / B %d（手元のチーム %d・試しの口 xgear.CCBotLevelA / B が ≥ 0 ならそちら）"),
+		       Ally, Foe, UXGearCCBots::LevelFor(0), UXGearCCBots::LevelFor(1), PlayerTeam);
+		if (Bots) { Bots->ReapplyLevels(TEXT("導線の試合の始め")); }
+	}
 	GXGearCCRole = R;
 	LastRole = R;   // 下の配り直しの口を二度通さない（ここで当てる = 規則が始まる前に HP の上限が役に合う）
 	if (AXGearCCPawn* Me = PlayerPawn()) { Me->Configure(PlayerTeam, R, GearKeyForRole(R)); }
@@ -1317,6 +1355,7 @@ void AXGearCCGameMode::StartFlowMatch(int32 R)
 void AXGearCCGameMode::LeaveFlowToTitle(const TCHAR* Why)
 {
 	XGearCCFlow::SetKeptRole(-1);
+	UXGearCCBots::SetFlowLevels(-1, -1);   // docs/93 P0-3: 導線を出たら画面の選びを外す（次の導線の試合でまた当てる）
 	XGearCCFlow::SetStage(XGearCCFlow::EStage::Off, Why);
 	CCSetCvarInt(TEXT("xgear.CCMatch"), 0);
 	XGearCCFlow::SetFlowSetMatch(false);

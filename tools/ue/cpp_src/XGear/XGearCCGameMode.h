@@ -113,6 +113,7 @@ private:
 	float FlowRigUpAt = -1.f;
 	FKey FlowRigKey;
 	bool bFlowRigRoleDone = false, bFlowRigResultDone = false;
+	int32 FlowRigBotStep = 0;   // docs/93 P0-3: 台本（xgear.CCFlowRigBot）= bot の強さのキーを押した数
 	bool bFlowRigFire = false, bFlowRigFireUp = false, bFlowRigQ = false;   // 台本: 試合の中の左クリックと Q
 	bool bFlowRigTab = false, bFlowRigTabUp = false;   // 台本: 試合の中の Tab（得点表 = §5k-3）
 	int32 FlowShotMask = 0;           // 台本の枚（1 ロール選択・2 秒読み・4 試合・8 リザルト）
