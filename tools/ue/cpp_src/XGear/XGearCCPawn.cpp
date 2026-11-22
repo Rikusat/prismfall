@@ -93,7 +93,7 @@ static UMaterialInterface* XGearCCTeamRimMat()
 }
 
 // docs/93 P1 3 つ目（p223）: 色の膜の強さ（候補を同じランで並べる口・既定 = 選んだ値）
-static float GXGearCCTintWash = 0.10f, GXGearCCTintWashMine = 0.04f, GXGearCCTintGlow = 5.0f, GXGearCCTintRimPow = 2.6f, GXGearCCTintRimOp = 1.0f;
+static float GXGearCCTintWash = 0.06f, GXGearCCTintWashMine = 0.0f, GXGearCCTintGlow = 5.0f, GXGearCCTintRimPow = 5.0f, GXGearCCTintRimOp = 0.8f;   // p224: t7 の候補 tE
 static FAutoConsoleVariableRef CVarXGearCCTintWash(TEXT("xgear.CCTeamTintWash"), GXGearCCTintWash, TEXT("CC docs/93 P1: 機体の色の膜の濃さ（他機・0〜1）"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCTintWashMine(TEXT("xgear.CCTeamTintWashMine"), GXGearCCTintWashMine, TEXT("CC docs/93 P1: 機体の色の膜の濃さ（自機・0〜1）"), ECVF_Cheat);
 static FAutoConsoleVariableRef CVarXGearCCTintGlow(TEXT("xgear.CCTeamTintGlow"), GXGearCCTintGlow, TEXT("CC docs/93 P1: 機体の色の膜の色の明るさ"), ECVF_Cheat);
