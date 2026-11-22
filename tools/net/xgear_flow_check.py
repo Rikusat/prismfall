@@ -10,7 +10,9 @@
      cp /c/UE/XGear5/Saved/Logs/XGear5.log C:/xgear_tools/meas/flow.log
      py -3 -X utf8 tools/net/xgear_flow_check.py C:/xgear_tools/meas/flow.log [--shots C:/UE/XGear5/Saved/Screenshots/XGearAuto]
    🔴 枠は 125 秒（bot が入ると試合が延長〔最長 +60 秒〕に入る事がある = 70 秒の枠では段 11〜13 が切れて ❌ になった = 2026-11-21）。
-   陰性対照（道具）: --neg = 段の順を 1 つ入れ替えたログの写しで ❌ になる事を確かめる。"""
+   陰性対照（道具）: --neg = 段の順を 1 つ入れ替えたログの写しで ❌ になる事を確かめる。
+   🔴 docs/93 P0-3（bot の強さを試合前に選ぶ）: 行「画面の選び = bot の側の行」は毎回数える。--bot-rig = 台本 xgear.CCFlowRigBot 1 を足したラン
+     （X 1 回・Z 2 回 = 味方 弱い・相手 強い）の行も数える。--neg-bot = bot の側の強さを書き換えた写しで ❌ になる事を確かめる。"""
 import io
 import os
 import re
@@ -38,6 +40,34 @@ STEPS = [
     ("タイトルへ戻った", r"\[SHELL\] Boot → TITLE"),
 ]
 RE_ROLE = re.compile(r"\[CC-FLOW\] ロール = (\S+) ｜ 譲った味方の bot = (.*?) ｜ 自分のチームのロールの重なり (\d+)")
+# docs/93 P0-3: bot の強さ = ロール選択の画面の選び（導線の行）と、bot の側の行（証人）
+RE_BOTSEL = re.compile(r"\[CC-FLOW\] bot の強さ = 味方 (\d)・相手 (\d)（ロール選択の画面）→ チーム A (\d) / B (\d)（手元のチーム (\d)")
+RE_BOTBEG = re.compile(r"\[CC-BOT\] 始め: .*?・強さ A (\d) / B (\d)・")
+RE_BOTPICK = re.compile(r"\[CC-FLOW\] bot の強さを選んだ: 味方 (\d)（.*?）・相手 (\d)（")
+
+
+def bot_rows(lines, rig):
+    """bot の強さの行。返り = [(ok, 名前, 中身)]。証人は bot を回す役の「始め」の行（画面の行だけで ✅ にしない）"""
+    out = []
+    ks = [(i, RE_BOTSEL.search(l)) for i, l in enumerate(lines)]
+    ks = [(i, m) for i, m in ks if m]
+    if not ks:
+        return [(False, "bot の強さ: ロール選択の画面の選びが bot の側の行と合う", "導線の行が無い")]
+    i0, m = ks[0]
+    ally, foe, la, lb, team = (int(x) for x in m.groups())
+    kb = next((RE_BOTBEG.search(l) for l in lines[i0:] if RE_BOTBEG.search(l)), None)
+    want = (ally, foe) if team == 0 else (foe, ally)
+    ok = kb is not None and (int(kb.group(1)), int(kb.group(2))) == want
+    out.append((ok, "bot の強さ: ロール選択の画面の選びが bot の側の行と合う",
+                "画面 味方 %d・相手 %d（手元のチーム %d）→ bot の側 A %s / B %s" % (ally, foe, team, kb.group(1) if kb else "?", kb.group(2) if kb else "?")))
+    if rig:
+        picks = [RE_BOTPICK.search(l) for l in lines[:i0]]
+        picks = [(int(x.group(1)), int(x.group(2))) for x in picks if x]
+        ok2 = picks == [(1, 2), (2, 2), (0, 2)] and (ally, foe) == (0, 2) and kb is not None and (int(kb.group(1)), int(kb.group(2))) == want
+        out.append((ok2, "台本: X 1 回・Z 2 回の実キーで 味方 弱い・相手 強い を選び、bot がその強さで始まった", "選んだ順 %s → bot の側 A %s / B %s" % (picks, kb.group(1) if kb else "?", kb.group(2) if kb else "?")))
+    return out
+
+
 RE_RES = re.compile(r"\[CC-FLOW\] リザルト: 勝ち (-?\d+)（.*?）・点 A (\d+) / B (\d+)・点の推移 (\d+) 点")
 
 
@@ -73,6 +103,13 @@ def main():
         ok = len(g) < len(STEPS)
         print("[FLOW-CHECK] 陰性対照（リザルトの行をロール選択の前へ）%s 順に見つかった段 %d / %d" % ("✅ 名指しした" if ok else "🔴 見逃した", len(g), len(STEPS)))
         return 0 if ok else 1
+    if "--neg-bot" in sys.argv:
+        # docs/93 P0-3 の陰性対照: bot の側の行の強さを書き換えた写し（画面の選びと違う強さで始まった）= 名指しするか
+        bad = [re.sub(r"・強さ A (\d) / B (\d)・", lambda mm: "・強さ A %d / B %d・" % ((int(mm.group(1)) + 1) % 3, int(mm.group(2))), l) if "[CC-BOT] 始め:" in l else l for l in lines]
+        rows = bot_rows(bad, "--bot-rig" in sys.argv)
+        ok = not all(r[0] for r in rows) and all(r[0] for r in bot_rows(lines, "--bot-rig" in sys.argv))
+        print("[FLOW-CHECK] 陰性対照（bot の側の強さを書き換えた写し）%s ｜ %s" % ("✅ 名指しした" if ok else "🔴 見逃した", " / ".join("%s %s" % ("✅" if r[0] else "❌", r[2]) for r in rows)))
+        return 0 if ok else 1
     got = walk(lines)
     print("[FLOW-CHECK] %s ｜ 順に見つかった段 %d / %d" % (sys.argv[1], len(got), len(STEPS)))
     R = []
@@ -84,6 +121,7 @@ def main():
     rs = [RE_RES.search(l) for l in lines]
     rs = [m for m in rs if m]
     R.append((bool(rs) and int(rs[-1].group(4)) >= 2, "リザルトに点の推移（10 秒ごと）≥ 2 点", ("%s 点" % rs[-1].group(4)) if rs else "未測定"))
+    R.extend(bot_rows(lines, "--bot-rig" in sys.argv))   # docs/93 P0-3
     if "--click" in sys.argv:
         # 🔴 段 6 ①: ロール選択とリザルトをクリックで通した（キーでなく）= クリックの行が枠に当たり、その動きで段が進んだ
         cr = [l for l in lines if re.search(r"\[CC-FLOW\] クリック \(", l)]
