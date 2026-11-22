@@ -9,6 +9,7 @@
 #include "CoreMinimal.h"
 
 class AXGearCCPawn;
+class UNiagaraComponent;
 
 namespace XGearCCVfx
 {
@@ -24,6 +25,10 @@ namespace XGearCCVfx
 	void Status(class UWorld* W, const FVector& Pos, int32 Kind);   // 0 麻痺 / 1 減速 / 2 封印 / 3 破甲（色は docs/92 §2）
 	void Field(class UWorld* W, const FVector& Pos, int32 Kind, float RadiusM, int32 Team, int32 LocalTeam);   // 1 回復 / 2 アンカー / 3 天蓋
 	void Cast(class UWorld* W, const FVector& Pos, int32 Team, int32 LocalTeam);
+	// docs/93 P1 ②: 弾の帯（xgear.CCFxP1 のビット 2）。部品は呼んだ側が毎フレーム動かし、消えたら TracerEnd で返す（描かない所・資産なし = nullptr）
+	UNiagaraComponent* TracerBegin(class UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon);
+	void TracerEnd(class UWorld* W, UNiagaraComponent* C);
+	void NoteWreck(bool bFloor, int32 NChunks, bool bGhost);   // docs/93 P1 ①: 残骸と白い写しを出した数（[CC-VFX] P1 の行）
 	void StageTick(class UWorld* W, float Dt);   // 見本の台（xgear.CCVfxStage）
 	void LogStat(const class UWorld* W, float EveryS);   // [CC-VFX] 出した数・出せなかった数・生きている部品の数
 }

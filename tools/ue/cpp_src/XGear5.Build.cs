@@ -38,7 +38,7 @@ public class XGear5 : ModuleRules
 		// 🔴 段 6 c: Niagara の効果を雛形から組む道具（XGearCCVfxBuild）= エディタのビルドだけ
 		if (Target.bBuildEditor)
 		{
-			PrivateDependencyModuleNames.AddRange(new string[] { "NiagaraEditor", "NiagaraCore", "UnrealEd" });
+			PrivateDependencyModuleNames.AddRange(new string[] { "NiagaraEditor", "NiagaraCore", "UnrealEd", "MeshDescription", "StaticMeshDescription" });   // docs/93 P1: 欠片のメッシュ（SM_CC_VfxShard）を作る
 		}
 
 		PublicIncludePaths.AddRange(new string[] {

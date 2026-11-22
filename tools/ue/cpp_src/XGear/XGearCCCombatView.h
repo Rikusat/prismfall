@@ -10,6 +10,10 @@
 class AXGearCCPawn;
 class UProceduralMeshComponent;
 class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class UNiagaraComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
 
 UCLASS()
 class XGEAR5_API AXGearCCCombatView : public AActor
@@ -21,16 +25,33 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	static AXGearCCCombatView* Get(UWorld* W);   // 無ければ生む（描かないサーバーでは生まない = nullptr）
 	void AddShot(AXGearCCPawn* Shooter, const FVector& Origin, const FVector& BaseDir, int32 Weapon);
+	void AddWreck(const AXGearCCPawn* Victim, int32 LocalTeam);   // docs/93 P1 ①: 倒れた姿の白い写し + 床に残る残骸（見えだけ・当たり無し・影無し）
 	int64 LocalShots = 0, LocalHits = 0;         // 手元の自機の見せ弾: 撃った数・敵の機体に当たって見えた数（T3）
 
 private:
-	struct FTracer { FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector, Dir0 = FVector::ForwardVector; float Travel = 0.f; int32 Weapon = 0, Team = 0; bool bLocalOwn = false; TWeakObjectPtr<AXGearCCPawn> Shooter; };
+	struct FTracer { FVector Pos = FVector::ZeroVector, Dir = FVector::ForwardVector, Dir0 = FVector::ForwardVector; float Travel = 0.f; int32 Weapon = 0, Team = 0; bool bLocalOwn = false; TWeakObjectPtr<AXGearCCPawn> Shooter;
+	                 TWeakObjectPtr<UNiagaraComponent> Fx; };   // Fx = docs/93 P1 ②: 弾の帯（Niagara・この器が動かして返す）
 	struct FFlash { FVector Pos = FVector::ZeroVector; float T = 0.f; int32 Team = 0; float R = 60.f; };
 	TArray<FTracer> Tracers;
 	TArray<FFlash> Flashes;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Mesh;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Mid;
 	bool bHadGeom = false;
+	// ---- docs/93 P1 ①: 残骸（欠片 7 個 × 最大 4 機ぶん）と白い写し。部品は使い回す ----
+	struct FChunk { int32 Comp = -1; FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector; FRotator Rot = FRotator::ZeroRotator, Spin = FRotator::ZeroRotator;
+	                float T = 0.f, Life = 3.f, Scale = 0.5f, FloorZ = 0.f; bool bFloor = false, bRest = false; };
+	TArray<FChunk> Chunks;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChunkPool;
+	struct FGhost { int32 Comp = -1; float T = 0.f; FVector Scale0 = FVector::OneVector; };
+	TArray<FGhost> Ghosts;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> GhostPool;
+	UPROPERTY() TObjectPtr<UStaticMesh> WreckMesh;
+	UPROPERTY() TObjectPtr<UMaterialInterface> WreckMatA;
+	UPROPERTY() TObjectPtr<UMaterialInterface> WreckMatF;
+	UPROPERTY() TObjectPtr<UMaterialInterface> GhostMat;
+	bool bWreckLoaded = false;
+	UStaticMeshComponent* TakeComp(TArray<TObjectPtr<UStaticMeshComponent>>& Pool, int32& OutIdx, int32 Max);
+	void TickWreck(float Dt);
 	// 🔴 段 6 c: 状態の効果を出した時刻（機体ごと）・もう効果を出した区画（位置と終わりの時刻の鍵）
 	TMap<TWeakObjectPtr<AXGearCCPawn>, float> VfxStatusNext;
 	TSet<uint32> VfxSeenFields;

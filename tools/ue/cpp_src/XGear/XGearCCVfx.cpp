@@ -3,6 +3,7 @@
 #include "XGearCCPawn.h"        // 段 7: 見通しの物差し（船体の箱）
 #include "XGearCCTeamState.h"   // 段 7: 印つき
 #include "XGearCCGameState.h"
+#include "XGearCCCombatView.h"   // docs/93 P1: 残骸と白い写し（見せ弾の器が持つ）
 #include "Components/BoxComponent.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -32,6 +33,10 @@ namespace
 	int32 NSpawn[6] = { 0, 0, 0, 0, 0, 0 };      // 砲口・当たり・撃破・状態・区画・スキルの光（監査 段 6 c C-5: 分けて数える）
 	int32 NNull = 0, NCapped = 0, NMissing = 0, NEngineFallback = 0;
 	float LastLog = -99.f, LastMpc = -99.f;
+	// docs/93 P1 の計器
+	int32 NTracerFx = 0, NTracerEnd = 0, NTracerRel = 0, NWreck = 0, NWreckFloor = 0, NWreckChunks = 0, NGhost = 0;
+	struct FRetire { TWeakObjectPtr<UNiagaraComponent> C; float At = 0.f; };
+	TArray<FRetire> Retire;
 	TMap<FString, TWeakObjectPtr<UNiagaraSystem>> Cache;
 	TSet<FString> Missing;
 
@@ -130,8 +135,35 @@ void Hit(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32
 void Kill(UWorld* W, const FVector& Pos, int32 VictimTeam, int32 LocalTeam)
 {
 	if (!On(W)) { return; }
-	UNiagaraSystem* S = Load(GameP(TEXT("Kill"), VictimTeam, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion.SimpleExplosion"));
+	UNiagaraSystem* S = Load(GameP((XGearCCCfg::FxP1() & 1) ? TEXT("Kill2") : TEXT("Kill"), VictimTeam, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/SimpleExplosion.SimpleExplosion"));
 	Spawn(W, S, Pos, FRotator(90.f, 0.f, 0.f), 1.f, 2);
+}
+
+UNiagaraComponent* TracerBegin(UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon)
+{
+	if (!On(W) || (XGearCCCfg::FxP1() & 2) == 0) { return nullptr; }
+	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("Tracer_%s"), WeaponKey(Weapon)), Team, LocalTeam), TEXT(""));
+	if (!S) { return nullptr; }
+	PushTeamColors(W);
+	// 🔴 毎フレーム動かす部品 = 自分で返す（AutoRelease だと、効果が終わった後に別の効果へ使い回された部品を動かす事になる）
+	UNiagaraComponent* C = UNiagaraFunctionLibrary::SpawnSystemAtLocation(W, S, Pos, Dir.Rotation(), FVector(1.f), /*bAutoDestroy=*/false, /*bAutoActivate=*/true, ENCPoolMethod::ManualRelease, /*bPreCullCheck=*/true);
+	if (!C) { ++NNull; return nullptr; }
+	++NTracerFx;
+	return C;
+}
+
+void TracerEnd(UWorld* W, UNiagaraComponent* C)
+{
+	if (!C || !W) { return; }
+	C->Deactivate();   // 新しい粒を止める（残った帯は寿命で消える）
+	FRetire R; R.C = C; R.At = W->GetTimeSeconds() + 0.6f;
+	Retire.Add(R);
+	++NTracerEnd;
+}
+
+void NoteWreck(bool bFloor, int32 NChunks, bool bGhost)
+{
+	++NWreck; if (bFloor) { ++NWreckFloor; } NWreckChunks += NChunks; if (bGhost) { ++NGhost; }
 }
 
 void Status(UWorld* W, const FVector& Pos, int32 Kind)
@@ -210,8 +242,16 @@ void LogStat(const UWorld* W, float EveryS)
 {
 	if (!W || !On(W)) { return; }
 	const float T = W->GetTimeSeconds();
+	// docs/93 P1 ②: 止めた弾の帯の部品を、帯が消えた頃に置き場へ返す（毎フレーム）
+	for (int32 i = Retire.Num() - 1; i >= 0; --i)
+	{
+		if (!Retire[i].C.IsValid()) { Retire.RemoveAtSwap(i); continue; }
+		if (T >= Retire[i].At) { Retire[i].C->ReleaseToPool(); ++NTracerRel; Retire.RemoveAtSwap(i); }
+	}
 	if (T - LastLog < EveryS) { return; }
 	LastLog = T;
+	UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] P1（xgear.CCFxP1 %d）: 弾の帯 出した %d・止めた %d・返した %d（返すのを待っている %d）｜ 残骸 %d 回（床あり %d・欠片 %d 個）・白い写し %d"),
+	       XGearCCCfg::FxP1(), NTracerFx, NTracerEnd, NTracerRel, Retire.Num(), NWreck, NWreckFloor, NWreckChunks, NGhost);
 	UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] 出した: 砲口 %d・当たり %d・撃破 %d・状態 %d・区画 %d・スキルの光 %d ｜ 出せなかった（null）%d・上限で見送った %d ｜ 資産が無い %d 種・雛形で代えた %d 種（0 であるべき）｜ いま生きている部品 %d（上限 %d）｜ 出どころ %s"),
 	       NSpawn[0], NSpawn[1], NSpawn[2], NSpawn[3], NSpawn[4], NSpawn[5], NNull, NCapped, NMissing, NEngineFallback, LiveCount(W), GMaxLive, GSrc != 0 ? TEXT("X-GEAR の物") : TEXT("エンジンの雛形"));
 }
@@ -259,6 +299,8 @@ void KillPawn(UWorld* W, const AXGearCCPawn* Victim, int32 LocalTeam)
 		if (!bSeen) { ++KillFoeHiddenShownN; }
 	}
 	Kill(W, Victim->GetActorLocation(), Victim->Team, LocalTeam);
+	// docs/93 P1 ①: 倒れた姿の白い写しと、床に残る残骸（上の見通しの門の内側 = 見通しの無い敵の位置を教えない）
+	if (XGearCCCfg::FxP1() & 1) { if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(W)) { CV->AddWreck(Victim, LocalTeam); } }
 }
 
 void KillLosStat(int32& OutSeen, int32& OutHidden, int32& OutHiddenShown, int32& OutSkipped, int32& OutCvar)

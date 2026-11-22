@@ -11,6 +11,11 @@
 #include "NiagaraTypes.h"
 #include "NiagaraSpriteRendererProperties.h"
 #include "NiagaraRibbonRendererProperties.h"
+#include "NiagaraMeshRendererProperties.h"   // docs/93 P1: メッシュの粒（結晶の欠片）
+#include "Engine/StaticMesh.h"
+#include "Materials/Material.h"
+#include "MeshDescription.h"
+#include "StaticMeshAttributes.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/Package.h"
@@ -132,6 +137,31 @@ namespace
 		return E;
 	}
 
+	// ════ docs/93 P1: 半透明の筋・光条（白い結晶の前でもチームの色が残る）・メッシュの欠片・弾の帯 ════
+	FEm SparksT(int32 N, float L0, float L1, float V0, float V1, float Cone, float W0, float H0, float W1, float H1, float Gz)
+	{
+		FEm E = Sparks(N, L0, L1, V0, V1, Cone, W0, H0, W1, H1, Gz); E.Mat = TEXT("StreakT"); return E;
+	}
+	FEm FlashT(float Size, float Life) { FEm E = Flash(Size, Life); E.Mat = TEXT("FlareT"); return E; }
+	// メッシュの欠片 = UpwardMeshBurst（重力・回転つき）+ 欠片のメッシュ SM_CC_VfxShard + 材「ShardMesh」（不透明・光を受けない）
+	FEm MeshShards(int32 N, float L0, float L1, float V0, float V1, float Cone, float S0, float S1, float Gz, float Drag)
+	{
+		FEm E; E.Template = TEXT("UpwardMeshBurst"); E.Mat = TEXT("ShardMesh");
+		E.Ov = { OI(TEXT("SpawnBurst_Instantaneous.Spawn Count"), N), OF(TEXT("InitializeParticle.Lifetime Min"), L0), OF(TEXT("InitializeParticle.Lifetime Max"), L1),
+		         OF(TEXT("RandomRangeFloat.Minimum"), V0), OF(TEXT("RandomRangeFloat.Maximum"), V1), OF(TEXT("AddVelocity.Cone Angle"), Cone),
+		         OF(TEXT("InitializeParticle.Mesh Uniform Scale Min"), S0), OF(TEXT("InitializeParticle.Mesh Uniform Scale Max"), S1),
+		         O3(TEXT("GravityForce.Gravity"), 0.f, 0.f, Gz), OF(TEXT("Drag.Drag"), Drag), OF(TEXT("EmitterState.Loop Duration"), L1 + 0.05f),
+		         OF(TEXT("SolveForcesAndVelocity.Speed Limit"), 6000.f) };
+		return E;
+	}
+	// 弾の帯 = LocationBasedRibbon（部品が動いた道に帯が残る）+ 材「Tracer」。幅 cm・尾の長さ = 弾の速さ × Life
+	FEm Ribbon(float WidthCm, float Life)
+	{
+		FEm E; E.Template = TEXT("LocationBasedRibbon"); E.Mat = TEXT("Tracer");
+		E.Ov = { OF(TEXT("InitializeParticle.Ribbon Width"), WidthCm), OF(TEXT("InitializeParticle.Lifetime"), Life), OF(TEXT("EmitterState.Loop Duration"), 8.f) };
+		return E;
+	}
+
 	TArray<FSysDef> Table()
 	{
 		TArray<FSysDef> T;
@@ -151,6 +181,17 @@ namespace
 		// ---- 撃破 = 砕ける ----
 		Add(TEXT("Kill"),       { Flash(950.f, 0.20f), Sparks(36, 0.35f, 0.80f, 1200.f, 3600.f, 170.f, 15.0f, 50.f, 30.0f, 140.f, -500.f), Shards(40, 0.70f, 1.40f, 600.f, 1900.f, 22.f, 60.f, 80.f, -800.f),
 		                          Sparks(16, 0.50f, 0.90f, 1600.f, 4200.f, 6.f, 22.f, 220.f, 36.f, 460.f, 0.f) });   // 上へ抜ける長い光の筋（遠くからも・物陰からも見える）
+		// ---- docs/93 P1 ①: 倒れる絵（xgear.CCFxP1 のビット 1）= 半透明の光条と筋 + 3D の欠片 + 昇る欠片 + 上へ抜ける筋 ----
+		Add(TEXT("Kill2"),      { FlashT(1100.f, 0.18f), SparksT(34, 0.30f, 0.70f, 1400.f, 3800.f, 170.f, 22.f, 80.f, 44.f, 190.f, -500.f),
+		                          MeshShards(26, 1.1f, 2.0f, 500.f, 1500.f, 75.f, 0.22f, 0.62f, -980.f, 0.6f),
+		                          Shards(16, 1.2f, 2.2f, 80.f, 260.f, 30.f, 70.f, 120.f, 70.f),
+		                          SparksT(10, 0.50f, 0.95f, 1600.f, 4200.f, 6.f, 28.f, 260.f, 44.f, 520.f, 0.f) });
+		// ---- docs/93 P1 ②: 弾の筋（ビット 2・docs/92 §6.2 の撃ち分け）= 幅 cm・尾の秒 ----
+		Add(TEXT("Tracer_Pulse"),  { Ribbon(36.f, 0.050f) });
+		Add(TEXT("Tracer_Heavy"),  { Ribbon(64.f, 0.120f) });
+		Add(TEXT("Tracer_Needle"), { Ribbon(16.f, 0.100f) });
+		Add(TEXT("Tracer_Dart"),   { Ribbon(28.f, 0.300f) });
+		Add(TEXT("Tracer_Arc"),    { Ribbon(18.f, 0.035f) });
 		// ---- 状態 4 つ（docs/92 §2 の色・機体の上に 0.4 秒ごとに出す）----
 		auto AddN = [&](const TCHAR* Name, const FLinearColor& C, TArray<FEm> Ems) { FSysDef D; D.Name = Name; D.Ems = MoveTemp(Ems); D.bNeutral = true; D.Col = C; T.Add(MoveTemp(D)); };
 		AddN(TEXT("Status_Stun"),  FLinearColor(1.f, 0.78f, 0.28f), { Flash(150.f, 0.10f), Sparks(6, 0.18f, 0.30f, 300.f, 800.f, 60.f, 6.f, 26.f, 10.f, 50.f, 0.f) });
@@ -221,7 +262,24 @@ namespace
 			for (UNiagaraRendererProperties* R : Dt->GetRenderers())
 			{
 				if (UNiagaraSpriteRendererProperties* Sp = Cast<UNiagaraSpriteRendererProperties>(R)) { Sp->Material = Mat; ++NR; }
-				else if (UNiagaraRibbonRendererProperties* Rb = Cast<UNiagaraRibbonRendererProperties>(R)) { Rb->Material = Mat; ++NR; }
+				else if (UNiagaraRibbonRendererProperties* Rb = Cast<UNiagaraRibbonRendererProperties>(R))
+				{
+					Rb->Material = Mat;
+					Rb->UV0Settings.bEnablePerParticleUOverride = false;
+					Rb->UV0Settings.DistributionMode = ENiagaraRibbonUVDistributionMode::ScaledUniformly;   // 帯の全長で U = 0 → 1（材が両端を細く薄くする）
+					++NR;
+				}
+				else if (UNiagaraMeshRendererProperties* Mr = Cast<UNiagaraMeshRendererProperties>(R))
+				{
+					UStaticMesh* Sm = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/XGear/VFX/SM_CC_VfxShard.SM_CC_VfxShard"));
+					if (!Sm) { Line = FString::Printf(TEXT("🔴 %s: 欠片のメッシュ SM_CC_VfxShard が無い"), *Name); return false; }
+					if (Mr->Meshes.Num() == 0) { Mr->Meshes.AddDefaulted(); }
+					Mr->Meshes[0].Mesh = Sm;
+					Mr->bOverrideMaterials = true;
+					Mr->OverrideMaterials.SetNum(1);
+					Mr->OverrideMaterials[0].ExplicitMat = Mat;
+					++NR;
+				}
 			}
 			if (NR == 0) { Line = FString::Printf(TEXT("🔴 %s: 材を替える描き手が無い（%s）"), *Name, *E.Template); return false; }
 		}
@@ -236,10 +294,69 @@ namespace
 	}
 }
 
+// docs/93 P1: 結晶の欠片のメッシュ（細長い八面体・8 面・面ごとに頂点を分ける = 面が平らに光る）。長さ 100 cm（Z）・幅 34 × 22 cm
+static bool XGearBuildShardMesh(FString& Line)
+{
+	const FString Name = TEXT("SM_CC_VfxShard");
+	UPackage* Pkg = CreatePackage(*(FString(TEXT("/Game/XGear/VFX/")) + Name));
+	UStaticMesh* SM = NewObject<UStaticMesh>(Pkg, *Name, RF_Public | RF_Standalone | RF_Transactional);
+	FMeshDescription MD;
+	FStaticMeshAttributes At(MD);
+	At.Register();
+	const FVector3f P[6] = { FVector3f(0.f, 0.f, 50.f), FVector3f(0.f, 0.f, -50.f), FVector3f(17.f, 3.f, 8.f), FVector3f(-4.f, 11.f, -6.f), FVector3f(-17.f, -2.f, 4.f), FVector3f(3.f, -11.f, -10.f) };
+	TVertexAttributesRef<FVector3f> Pos = At.GetVertexPositions();
+	TVertexInstanceAttributesRef<FVector3f> Nr = At.GetVertexInstanceNormals();
+	TVertexInstanceAttributesRef<FVector2f> Uv = At.GetVertexInstanceUVs();
+	const FPolygonGroupID PG = MD.CreatePolygonGroup();
+	At.GetPolygonGroupMaterialSlotNames()[PG] = TEXT("Shard");
+	int32 NTri = 0;
+	auto Tri = [&](int32 a, int32 b, int32 c)
+	{
+		FVector3f N = FVector3f::CrossProduct(P[b] - P[a], P[c] - P[a]).GetSafeNormal();
+		const FVector3f Ctr = (P[a] + P[b] + P[c]) / 3.f;
+		int32 Idx[3] = { a, b, c };
+		if (FVector3f::DotProduct(N, Ctr) < 0.f) { N = -N; }
+		else { Idx[1] = c; Idx[2] = b; }   // 表 = 時計回り（UE）
+		TArray<FVertexInstanceID> Ids;
+		for (int32 k = 0; k < 3; ++k)
+		{
+			const FVertexID V = MD.CreateVertex();
+			Pos[V] = P[Idx[k]];
+			const FVertexInstanceID I = MD.CreateVertexInstance(V);
+			Nr[I] = N;
+			Uv.Set(I, 0, FVector2f(k == 1 ? 1.f : 0.f, k == 2 ? 1.f : 0.f));
+			Ids.Add(I);
+		}
+		MD.CreatePolygon(PG, Ids);
+		++NTri;
+	};
+	for (int32 k = 0; k < 4; ++k) { const int32 a = 2 + k, b = 2 + (k + 1) % 4; Tri(0, a, b); Tri(1, b, a); }
+	SM->GetStaticMaterials().Add(FStaticMaterial(UMaterial::GetDefaultMaterial(MD_Surface), TEXT("Shard")));
+	UStaticMesh::FBuildMeshDescriptionsParams Par;
+	Par.bBuildSimpleCollision = false;
+	Par.bFastBuild = false;
+	TArray<const FMeshDescription*> Arr;
+	Arr.Add(&MD);
+	const bool bOk = SM->BuildFromMeshDescriptions(Arr, Par);
+	SM->bGenerateMeshDistanceField = false;
+	FAssetRegistryModule::AssetCreated(SM);
+	Pkg->MarkPackageDirty();
+	const FBoxSphereBounds B = SM->GetBounds();
+	Line = FString::Printf(TEXT("%s SM_CC_VfxShard: 面 %d・外形 %.0f × %.0f × %.0f cm"), bOk ? TEXT("✅") : TEXT("🔴"), NTri, B.BoxExtent.X * 2.f, B.BoxExtent.Y * 2.f, B.BoxExtent.Z * 2.f);
+	return bOk && NTri == 8;
+}
+
 FString UXGearCCVfxBuild::BuildAll()
 {
 	int32 NOk = 0, NNg = 0;
 	FString Rep;
+	{
+		FString Line;
+		const bool bOk = XGearBuildShardMesh(Line);
+		UE_LOG(LogTemp, Warning, TEXT("[CC-VFXB] %s"), *Line);
+		Rep += Line + TEXT("\n");
+		if (!bOk) { ++NNg; }
+	}
 	for (const FSysDef& D : Table())
 	{
 		TArray<const TCHAR*> Teams;
