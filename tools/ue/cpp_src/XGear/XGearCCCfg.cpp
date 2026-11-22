@@ -339,7 +339,7 @@ int32 OperatorEndgame() { return GXGearCCOperatorEndgame; }
 // docs/93 P1（VFX・Ric 2026-11-22）: 効果のビット。0 = P1 の前の見え
 static int32 GXGearCCFxP1 = 7;   // p207: 既定 3（倒れる絵・弾の筋）→ p225: 既定 7（+ 機体の色分け = ビット 4）。戻す = 3（色分けだけ外す）/ 0（P1 の前）
 static FAutoConsoleVariableRef CVarXGearCCFxP1(TEXT("xgear.CCFxP1"), GXGearCCFxP1,
-	TEXT("CC docs/93 P1: 効果のビット 1 = 倒れる絵（写し・Kill2・床の残骸）/ 2 = 弾の筋・当たり・砲口・当たった機体の白い光。4 = 機体の色分け（色の殻）。既定 7 / 3 = 色分けなし / 0 = P1 の前の見え（xgear.CCFxLook 2 のときだけ効く・ビット 4・8 はまだ無い）"));
+	TEXT("CC docs/93 P1: 効果のビット 1 = 倒れる絵（写し・Kill2・床の残骸）/ 2 = 弾の筋・当たり・砲口・当たった機体の白い光。4 = 機体の色分け（色の殻）。既定 7 / 3 = 色分けなし / 0 = P1 の前の見え（xgear.CCFxLook 2 のときだけ効く・ビット 8 = スキルごとの効果はまだ無い）"));
 namespace XGearCCCfg
 {
 int32 FxP1() { return GXGearCCFxP1; }
