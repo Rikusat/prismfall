@@ -437,3 +437,13 @@ Ric:「現在の PRISMFALL 試合中 UI を**全て削除**」→ 本版は **4 
 - **再採用の条件**: Ric が `RELIC_01` の使い道を決めたとき（docs/78 §5c.5「使い道は後で決める」）。CORE CONQUEST の中州へ戻すなら、結晶の樹と同時には置かない（芯が 2 つになり「どれが拠点か」がまた読めなくなる）。
 
 ---
+
+## 9. 🔴 走行跡（光の尾と床の筋 = L-A ビット 32）（docs/93 P0-1 / Ric 2026-11-22 = 不要）
+
+- **仕様**（docs/80 §9・L-A）: 走っている機体の後ろに、チームの色の光の尾（CORE CONQUEST = 左右 2 本・幅 0.22 m・0.4 秒 / PRISMFALL = 1 本）と床の筋（CORE CONQUEST = 船幅 × 0.45・0.5 秒）を手続きメッシュで描く（`FXGearLATrail`・材 `M_XG_VertexEmissive`）。
+- 🔴 **消した理由の具体**: Ric 2026-11-22（docs/80 13.16）=「走行跡かもしれませんが黒い三本線は不要です」。名指し = 帯の材 `M_XG_VertexEmissive` は**発光のピンが繋がっていない**（段 4 で名指し済み = `tools/ue/21_build_cc_view_emissive.py` の頭書き）= 不透明度だけが効く = **光るはずの帯が、明るい床の上で黒い半透明の帯 3 本**に写っていた（中央の太い 1 本は機体の影に見える）。
+  証拠 = 同じ台本の同じ瞬間の枚 `assets/preview/CC/P0_1_trail_before_after.jpg`（左 = `xgear.CCTrail 1`・右 = 既定）。PRISMFALL は黒い床の上で見えない（入 / 切の 4 枚で見分けが付かない = `C:/xgear_tools/p0/pf_trail`）= 見えの変わらない仕事だった。
+- **既定**: `xgear.CCTrail 0`・`xgear.PFTrail 0`（0 の間は帯の部品も作らない = 費用 0）。コード（`XGearLATrail.{h,cpp}`・`XGearTuning::LA` の数）は**残す**。証人の行 = `[LA-TRAIL] CC 自機 ｜ VFX 切（xgear.CCTrail 0）… 見え 0/0`。
+- **戻す CFG**: `xgear.CCTrail 1` / `xgear.PFTrail 1`（前の形 = 黒い帯のまま）。
+- **再採用の条件**: 走行跡を「光の尾」として出し直すなら、材を発光の繋がった物（`M_XG_CCViewEmissive` の類）へ替え、明るい床の上で**光って見える**事を枚で確かめてから（docs/92 §6 = 白い盤面の上では芯の周りにチームの色の濃い帯）。P1 の VFX（Niagara）で作り直す候補。
+
