@@ -335,3 +335,12 @@ namespace XGearCCCfg
 {
 int32 OperatorEndgame() { return GXGearCCOperatorEndgame; }
 }
+
+// docs/93 P1（VFX・Ric 2026-11-22）: 効果のビット。0 = P1 の前の見え
+static int32 GXGearCCFxP1 = 0;
+static FAutoConsoleVariableRef CVarXGearCCFxP1(TEXT("xgear.CCFxP1"), GXGearCCFxP1,
+	TEXT("CC docs/93 P1: 効果のビット 1 = 倒れる絵 / 2 = 弾の筋 / 4 = 機体の色分け / 8 = スキルごとの効果。0 = P1 の前の見え（xgear.CCFxLook 2 のときだけ効く）"));
+namespace XGearCCCfg
+{
+int32 FxP1() { return GXGearCCFxP1; }
+}

@@ -34,6 +34,7 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual FString PerfSectionName() const override { return TEXT("cc"); }
+	void VfxDo(const FString& What);   // docs/93 P1: 撮るリグ（xgear.CCVfxDo）= 製品の道で倒す・撃つ
 	static AXGearCCGameMode* Get(const UWorld* W);
 
 	// ════ 真実源（書くのはこのクラスだけ）════

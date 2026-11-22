@@ -12,6 +12,7 @@
 #include "XGearCCBoardView.h"   // 🔴 完成フェーズ 段 1 ④-2: 盤面の見えの適用
 #include "XGearCCGameState.h"   // 🔴 完成フェーズ 段 1: 規則の器（全員に配る試合の状態・持ち主の状態・持ち主の口）
 #include "XGearCCMovement.h"
+#include "XGearCCCombatView.h"   // docs/93 P1: 撮るリグ（見せ弾の口）
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
 #include "XGearCCExt.h"           // C-2P: 増築の動く部品（可動橋・レリック・仮の形の札）
@@ -92,6 +93,16 @@ static FAutoConsoleVariableRef CVarXGearCCHudShot(TEXT("xgear.CCHudShot"), GXGea
 static int32 GXGearCCFlowRig = 0;
 static FAutoConsoleVariableRef CVarXGearCCFlowRig(TEXT("xgear.CCFlowRig"), GXGearCCFlowRig,
 	TEXT("CC 段 6: 導線の台本（1 = ロール選択で 2 秒後に 4・リザルトで 3 秒後に 3 を実キーの口で押す）。既定 0"));
+// ════ docs/93 P1（VFX）の撮るリグ: 框のリグの状態の命令の中から、製品の道（倒れる・撃つ）を起こす ════
+static float GXGearCCFrameABSettleOnce = -1.f;
+static FAutoConsoleVariableRef CVarXGearCCFrameABSettleOnce(TEXT("xgear.CCFrameABSettleOnce"), GXGearCCFrameABSettleOnce,
+	TEXT("CC 框の A/B: その状態だけの、切り替えてから撮るまでの待ち（秒）。状態の命令の中に書く（次の状態へ移ると −1 = xgear.CCFrameABSettle へ戻る）"));
+static FAutoConsoleCommandWithWorldAndArgs CmdXGearCCVfxDo(TEXT("xgear.CCVfxDo"),
+	TEXT("CC docs/93 P1 の撮るリグ: place（敵と味方の機体を自機の前に置く・起こす）/ killfoe / killally（製品の道で倒す）/ volley / volleyfoe（製品の道で主射撃 5 種を 1 発ずつ）"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+	{
+		if (AXGearCCGameMode* GM = AXGearCCGameMode::Get(W)) { GM->VfxDo(Args.Num() > 0 ? Args[0] : FString()); }
+	}), ECVF_Cheat);
 static int32 GXGearCCFlowRigBot = 0;
 static FAutoConsoleVariableRef CVarXGearCCFlowRigBot(TEXT("xgear.CCFlowRigBot"), GXGearCCFlowRigBot,
 	TEXT("CC docs/93 P0-3: 導線の台本（xgear.CCFlowRig と一緒に）= 1: ロール選択で X を 1 回（相手 → 強い）・Z を 2 回（味方 → 強い → 弱い）を実キーの口で押す。既定 0"));
@@ -1100,8 +1111,57 @@ int32 AXGearCCGameMode::AbStateCount() const
 	return FMath::Max(1, States.Num());
 }
 
+void AXGearCCGameMode::VfxDo(const FString& What)
+{
+	AXGearCCPawn* Me = PlayerPawn();
+	if (!Me) { return; }
+	AXGearCCPawn* Foe = nullptr; AXGearCCPawn* Ally = nullptr;
+	for (AXGearCCPawn* D : Dummies)
+	{
+		if (!D || D->bIsDecoy) { continue; }
+		if (D->Team != Me->Team) { if (!Foe) { Foe = D; } } else if (!Ally) { Ally = D; }
+	}
+	const FVector Fw = Me->GetActorForwardVector(), Rt = Me->GetActorRightVector(), Up = FVector::UpVector;
+	auto Put = [&](AXGearCCPawn* D, float FwdM, float RightM)
+	{
+		if (!D) { return; }
+		if (D->bDead) { D->SetDead(false); }
+		D->bRigDriven = true;
+		D->SetDrive(0.f, 0.f, true);
+		if (D->Move) { D->Move->StopNow(); }
+		D->SetActorLocationAndRotation(Me->GetActorLocation() + Fw * (FwdM * M2Cm) + Rt * (RightM * M2Cm), FRotator(0.f, Me->GetActorRotation().Yaw + 180.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+	};
+	AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld());
+	if (What == TEXT("place")) { Put(Foe, 18.f, -3.5f); Put(Ally, 18.f, 5.f); }
+	else if (What == TEXT("killfoe")) { if (Foe && !Foe->bDead) { Foe->SetDead(true); } }
+	else if (What == TEXT("killally")) { if (Ally && !Ally->bDead) { Ally->SetDead(true); } }
+	else if (What == TEXT("volley") && CV && Foe)
+	{
+		// 自機から敵へ: 主射撃 5 種を 1 発ずつ（高さを少しずつ変える = 枚で 5 本が分かれて見える）
+		for (int32 w = 0; w < 5; ++w)
+		{
+			const FVector O = Me->GetActorLocation() + Fw * 260.f + Rt * (float(w - 2) * 90.f) + Up * 70.f;
+			const FVector T = Foe->GetActorLocation() + Rt * (float(w - 2) * 60.f) + Up * 40.f;
+			CV->AddShot(Me, O, (T - O).GetSafeNormal(), w);
+		}
+	}
+	else if (What == TEXT("volleyfoe") && CV && Foe)
+	{
+		// 敵から自機の右の脇へ: 画面を斜めに横切る敵の弾（色の見分け）
+		for (int32 w = 0; w < 5; ++w)
+		{
+			const FVector O = Foe->GetActorLocation() - Fw * 260.f + Up * (60.f + float(w) * 35.f);
+			const FVector T = Me->GetActorLocation() + Rt * (500.f + float(w) * 60.f) + Up * (80.f + float(w) * 35.f);
+			CV->AddShot(Foe, O, (T - O).GetSafeNormal(), w);
+		}
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ xgear.CCVfxDo %s ｜ 敵 %s（倒れている %d）・味方 %s（倒れている %d）・xgear.CCFxP1 %d"), *What,
+	       Foe ? *Foe->GetName() : TEXT("無し"), Foe && Foe->bDead ? 1 : 0, Ally ? *Ally->GetName() : TEXT("無し"), Ally && Ally->bDead ? 1 : 0, XGearCCCfg::FxP1());
+}
+
 void AXGearCCGameMode::RunAbCmds(bool bA, int32 BState)
 {
+	GXGearCCFrameABSettleOnce = -1.f;   // docs/93 P1: 状態ごとの待ちは、その状態の命令が書く
 	// C-2N-B: B は || で複数の状態（A → B1 → B2 … → A2）。B の各状態の前に A を流す = 状態どうしが混ざらない（切り分けは 1 つずつ）
 	TArray<FString> States;
 	GXGearCCFrameABCmdB.ParseIntoArray(States, TEXT("||"), true);
@@ -2796,7 +2856,7 @@ void AXGearCCGameMode::TickFrameRig(float Dt, AXGearCCPawn* P)
 			RigPhase = 3; RigT = 0.f;
 			return;
 		}
-		if (RigT >= (bAB && FrameAbIdx > 0 ? GXGearCCFrameABSettle : SettleSec))
+		if (RigT >= (bAB && FrameAbIdx > 0 ? (GXGearCCFrameABSettleOnce >= 0.f ? GXGearCCFrameABSettleOnce : GXGearCCFrameABSettle) : SettleSec))
 		{
 			// 切り替えは Tick の頭（ApplyScenery）が配る = ここでは待つだけ
 			if (bAB && View->LastScenery != GXGearCCScenery) { return; }
