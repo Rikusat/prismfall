@@ -1,0 +1,19 @@
+// XGear5 — ゲームのモジュールの入口。docs/93 P0-6: 起動の引数の証人（XGearCvarWitnessRun）を、エンジンの初期化の後に 1 回呼ぶ。
+#include "XGear5.h"
+#include "Misc/CoreDelegates.h"
+#include "Modules/ModuleManager.h"
+
+void XGearCvarWitnessRun();   // XGearPlatform.cpp（引数 -XGearCvarWitness=<ファイル> が無ければ何もしない）
+
+class FXGear5Module : public FDefaultGameModuleImpl
+{
+public:
+	virtual void StartupModule() override
+	{
+		FCoreDelegates::OnPostEngineInit.AddStatic(&XGearCvarWitnessRun);
+	}
+};
+
+IMPLEMENT_PRIMARY_GAME_MODULE(FXGear5Module, XGear5, "XGear5");
+
+DEFINE_LOG_CATEGORY(LogXGear5)

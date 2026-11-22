@@ -310,3 +310,56 @@ void IXGearPlatform::LogCatalog()
 	       XGearPlatform().BackendName(), XGearSession().BackendName(),
 	       *XGearSettingsStore().DescribeLocation());
 }
+
+// ════ docs/93 P0-6: 出荷の版で試しの口（ECVF_Cheat）が閉じる証人（起動の引数 -XGearCvarWitness=<ファイル>・既定では何もしない）════
+#include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/StringOutputDevice.h"
+#include "Misc/Parse.h"
+
+void XGearCvarWitnessRun()
+{
+	FString Out;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("XGearCvarWitness="), Out) || Out.IsEmpty()) { return; }
+	IConsoleManager& CM = IConsoleManager::Get();
+	TArray<FString> Cheat, Ctrl = { TEXT("xgear.CCTrail"), TEXT("xgear.PFTrail") };
+	CM.ForEachConsoleObjectThatStartsWith(FConsoleObjectVisitor::CreateLambda([&](const TCHAR* Name, IConsoleObject* Obj)
+	{
+		if (Obj && Obj->AsVariable() && Obj->TestFlags(ECVF_Cheat)) { Cheat.Add(Name); }
+	}), TEXT("xgear."));
+	Cheat.Sort();
+	auto Try = [&](const FString& Name, FString& Line) -> int32   // 1 = 変わった / 0 = 変わらない / -1 = 口が無い
+	{
+		IConsoleVariable* V = CM.FindConsoleVariable(*Name);
+		if (!V) { Line = Name + TEXT(" MISSING"); return -1; }
+		const FString Before = V->GetString();
+		const FString Want = FString::Printf(TEXT("%d"), FCString::Atoi(*Before) + 1);
+		FStringOutputDevice Ar;
+		CM.ProcessUserConsoleInput(*FString::Printf(TEXT("%s %s"), *Name, *Want), Ar, nullptr);
+		const FString After = V->GetString();
+		const bool bChanged = (After != Before);
+		if (bChanged) { FStringOutputDevice Ar2; CM.ProcessUserConsoleInput(*FString::Printf(TEXT("%s %s"), *Name, *Before), Ar2, nullptr); }
+		Line = FString::Printf(TEXT("%s before=%s want=%s after=%s %s enabled=%d"), *Name, *Before, *Want, *After, bChanged ? TEXT("CHANGED") : TEXT("unchanged"), V->IsEnabled() ? 1 : 0);
+		return bChanged ? 1 : 0;
+	};
+	FString Text;
+	int32 NCheatChanged = 0, NCtrlChanged = 0;
+	for (const FString& N : Cheat) { FString L; if (Try(N, L) == 1) { ++NCheatChanged; } Text += TEXT("cheat ") + L + TEXT("\n"); }
+	for (const FString& N : Ctrl) { FString L; if (Try(N, L) == 1) { ++NCtrlChanged; } Text += TEXT("ctrl  ") + L + TEXT("\n"); }
+#if UE_BUILD_SHIPPING
+	const TCHAR* Cfg = TEXT("Shipping");
+#elif UE_BUILD_TEST
+	const TCHAR* Cfg = TEXT("Test");
+#elif UE_BUILD_DEVELOPMENT
+	const TCHAR* Cfg = TEXT("Development");
+#else
+	const TCHAR* Cfg = TEXT("Debug");
+#endif
+	const FString Head = FString::Printf(TEXT("[CVAR-WITNESS] config=%s editor=%d disable_cheat_cvars=%d | cheat cvars %d changed %d | control cvars %d changed %d\n"),
+	                                     Cfg, WITH_EDITOR ? 1 : 0, DISABLE_CHEAT_CVARS ? 1 : 0, Cheat.Num(), NCheatChanged, Ctrl.Num(), NCtrlChanged);
+	FFileHelper::SaveStringToFile(Head + Text, *Out, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	UE_LOG(LogTemp, Warning, TEXT("%s"), *Head);
+	FPlatformMisc::RequestExit(false);
+}
+
