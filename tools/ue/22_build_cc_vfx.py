@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v9"
+VER = "v10"
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -102,7 +102,7 @@ P1_HLSL["TracerS"] = (
     " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001)); float3 col = lerp(sat * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.5));"
     " return float4(col, saturate(max(core, band * 0.92)) * PC.a);")
 P1_GB = {"StreakT": 6.5, "FlareT": 6.5, "Tracer": 6.5, "TracerS": 7.0}   # r1a: 3.2 は白い結晶の前で薄い桃色だった
-P1_GC = {"StreakT": 16.0, "FlareT": 11.0, "Tracer": 16.0, "TracerS": 18.0}   # 光条の芯 20 は白い丸に潰れた（r1d）
+P1_GC = {"StreakT": 16.0, "FlareT": 7.0, "Tracer": 16.0, "TracerS": 18.0}   # 光条の芯 20 は白い丸に潰れた（r1d）
 # メッシュの欠片（不透明・光を受けない）: 面の向きで明るさを変える = 結晶の面。入力 N = 法線（世界）・Team
 SHARD_MESH_HLSL = ("float3 L1 = normalize(float3(0.35, 0.25, 0.90)); float3 L2 = normalize(float3(-0.60, 0.50, 0.45));"
                    " float f = saturate(dot(N, L1)); float g = pow(saturate(dot(N, L2)), 3.0);"
