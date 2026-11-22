@@ -146,8 +146,8 @@ void AXGearCCCombatView::Tick(float DeltaSeconds)
 		FVector Cp = FVector::ZeroVector; FRotator Cr = FRotator::ZeroRotator;
 		if (APlayerController* PCw = W->GetFirstPlayerController()) { PCw->GetPlayerViewPoint(Cp, Cr); }
 		const FVector At = Cp + Cr.Vector() * 600.f;
-		UMaterialInterface* Wm[5] = { WreckMatA.Get(), WreckMatF.Get(), GhostMat.Get(), GhostMatF.Get(), WhiteMat.Get() };
-		for (int32 k = 0; k < 5 && WreckMesh; ++k)
+		UMaterialInterface* Wm[7] = { WreckMatA.Get(), WreckMatF.Get(), GhostMat.Get(), GhostMatF.Get(), WhiteMat.Get(), HitMatA.Get(), HitMatF.Get() };
+		for (int32 k = 0; k < 7 && WreckMesh; ++k)
 		{
 			int32 Ci = -1;
 			UStaticMeshComponent* C = Wm[k] ? TakeComp(ChunkPool, Ci, 28) : nullptr;
@@ -687,6 +687,8 @@ void AXGearCCCombatView::LoadWreckAssets()
 		GhostMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_Ghost_A.M_CC_Vfx_Ghost_A"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		GhostMatF = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_Ghost_F.M_CC_Vfx_Ghost_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		WhiteMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_VfxWhite.M_CC_VfxWhite"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		HitMatA = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_HitGlow_A.M_CC_Vfx_HitGlow_A"), nullptr, LOAD_NoWarn | LOAD_Quiet);   // p214: 無ければ白い写しのまま
+		HitMatF = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/XGear/VFX/M_CC_Vfx_HitGlow_F.M_CC_Vfx_HitGlow_F"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!WreckMesh || !WreckMatA || !WreckMatF || !GhostMat || !GhostMatF)
 		{
 			UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 残骸の資産が無い（メッシュ %d・材 味方 %d・材 相手 %d・写し %d / %d）= content の工程 22 を回す"), WreckMesh ? 1 : 0, WreckMatA ? 1 : 0, WreckMatF ? 1 : 0, GhostMat ? 1 : 0, GhostMatF ? 1 : 0);
@@ -741,12 +743,13 @@ void AXGearCCCombatView::AddWreckAt(const AXGearCCPawn* Victim, int32 LocalTeam,
 			Ck.Vel = Out * Rs.FRandRange(260.f, 680.f) + FVector(0.f, 0.f, Rs.FRandRange(280.f, 640.f));
 			Ck.Rot = FRotator(Rs.FRandRange(0.f, 360.f), Rs.FRandRange(0.f, 360.f), Rs.FRandRange(0.f, 360.f));
 			Ck.Spin = FRotator(Rs.FRandRange(-520.f, 520.f), Rs.FRandRange(-360.f, 360.f), Rs.FRandRange(-520.f, 520.f));
-			Ck.Scale = Rs.FRandRange(0.7f, 1.9f);
+			Ck.Scale = (k < 2) ? Rs.FRandRange(0.75f, 1.05f) : Rs.FRandRange(0.35f, 0.7f);   // p214: 大 2・小 5（r4 敵役 = 1 本が機体と同じ長さ）
 			Ck.Shape = FVector(Rs.FRandRange(0.55f, 1.5f), Rs.FRandRange(0.5f, 1.4f), Rs.FRandRange(0.45f, 1.3f));   // p213: 太さと長さをばらつかせる（r4 = そろいすぎ = 積み木）
-			Ck.Life = bFloor ? Rs.FRandRange(4.5f, 5.5f) : 1.4f;   // r1 = 1.6 秒後に倒れた場所へ残る物が小さい → 大きく長く
+			Ck.Life = bFloor ? Rs.FRandRange(2.6f, 3.4f) : 1.4f;   // p214: 冷めながら早く消える（前 = 4.5〜5.5 秒）   // r1 = 1.6 秒後に倒れた場所へ残る物が小さい → 大きく長く
 			Ck.bFloor = bFloor; Ck.FloorZ = FloorZ;
 			C->SetWorldLocationAndRotation(Ck.Pos, Ck.Rot);
 			C->SetWorldScale3D(Ck.Shape * Ck.Scale);
+			C->SetCustomPrimitiveDataFloat(0, 1.f);
 			C->SetVisibility(true);
 			Chunks.Add(Ck);
 			++NChunks;
@@ -795,6 +798,7 @@ void AXGearCCCombatView::TickWreck(float Dt)
 		const float Fade = FMath::Clamp((K.Life - K.T) / 0.45f, 0.f, 1.f);   // 終わりの 0.45 秒で縮んで消える
 		C->SetWorldLocationAndRotation(K.Pos, K.Rot);
 		C->SetWorldScale3D(K.Shape * (K.Scale * Fade));
+		C->SetCustomPrimitiveDataFloat(0, FMath::Clamp(1.f - (K.T - 0.35f) / 1.5f, 0.f, 1.f));   // p214: 熱 = 0.35 秒から 1.5 秒で冷める（材 ShardMesh の Heat）
 	}
 }
 
@@ -815,11 +819,14 @@ void AXGearCCCombatView::AddHitFlash(const AXGearCCPawn* Victim)
 	UStaticMeshComponent* G = TakeComp(GhostPool, Gi, 12);
 	if (!G) { return; }
 	G->SetStaticMesh(Victim->Body->GetStaticMesh());
-	for (int32 m = 0; m < G->GetNumMaterials(); ++m) { G->SetMaterial(m, WhiteMat); }
+	// p214: 撃った側（= 当たった機体の相手のチーム）の色で縁だけ光る。資産が無ければ白い写し
+	UMaterialInterface* Hm = (Victim->Team == Lt) ? HitMatF.Get() : HitMatA.Get();
+	if (!Hm) { Hm = WhiteMat; }
+	for (int32 m = 0; m < G->GetNumMaterials(); ++m) { G->SetMaterial(m, Hm); }
 	const FTransform Bt = Victim->Body->GetComponentTransform();
 	G->SetWorldTransform(Bt);
 	G->SetVisibility(true);
-	FGhost Gh; Gh.Comp = Gi; Gh.T = 0.f; Gh.Scale0 = Bt.GetScale3D() * 1.01f; Gh.Life = 0.07f; Gh.Grow = 0.03f;
+	FGhost Gh; Gh.Comp = Gi; Gh.T = 0.f; Gh.Scale0 = Bt.GetScale3D() * 1.02f; Gh.Life = 0.09f; Gh.Grow = 0.04f;
 	Ghosts.Add(Gh);
 }
 

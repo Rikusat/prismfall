@@ -53,6 +53,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> GhostMat;
 	UPROPERTY() TObjectPtr<UMaterialInterface> GhostMatF;
 	UPROPERTY() TObjectPtr<UMaterialInterface> WhiteMat;
+	UPROPERTY() TObjectPtr<UMaterialInterface> HitMatA;   // p214: 当たった機体の写し（撃った側の色の縁）
+	UPROPERTY() TObjectPtr<UMaterialInterface> HitMatF;
 	bool bWreckLoaded = false;
 	UStaticMeshComponent* TakeComp(TArray<TObjectPtr<UStaticMeshComponent>>& Pool, int32& OutIdx, int32 Max);
 	void TickWreck(float Dt);

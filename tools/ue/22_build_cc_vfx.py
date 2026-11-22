@@ -12,7 +12,7 @@
 """
 import unreal
 
-VER = "v18"
+VER = "v19"
 DIR = "/Game/XGear/VFX"
 MPC_NAME = "MPC_XGearCCVfx"
 
@@ -98,11 +98,11 @@ P1_HLSL["TracerS"] = (
     # 弾の筋（粒）= 槍の形: x = 幅・y = 長さ（0 = 頭 = 粒の位置・1 = 尾）。頭は尖り、尾へ細る。白い芯は頭の側だけ・帯の外側に濃い縁
     "float y = saturate(UV.y); float v = abs(UV.x - 0.5) * 2.0;"
     " float tip = smoothstep(0.0, 0.20, y); float hw = max(tip * lerp(1.0, 0.05, pow(saturate((y - 0.14) / 0.86), 0.6)), 0.02); float vv = v / hw;"
-    " float along = pow(1.0 - y, 0.5); float core = pow(saturate(1.0 - vv * 3.4), 1.5) * pow(1.0 - y, 1.6) * tip;"
-    " float band = (1.0 - smoothstep(0.80, 1.0, vv)) * along; float rim = smoothstep(0.45, 0.78, vv);"
+    " float along = pow(1.0 - y, 1.2); float core = pow(saturate(1.0 - vv * 3.0), 1.5) * pow(1.0 - y, 2.2) * tip;"
+    " float band = (1.0 - smoothstep(0.28, 1.0, vv)) * along;"
     " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001));"
-    " float3 s2 = sat * sat; float3 col = lerp(lerp(s2 * GB, s2 * 0.22, rim), float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.4));"
-    " return float4(col, saturate(max(core, band * 0.97)) * PC.a);")
+    " float3 s2 = sat * sat; float3 col = lerp(s2 * GB, float3(1.0, 1.0, 1.0) * GC, saturate(core * 1.4));"
+    " return float4(col, saturate(max(core, band)) * PC.a);")
 P1_GB = {"StreakT": 5.0, "FlareT": 5.0, "Tracer": 6.5, "TracerS": 2.8}   # r1 = 白い結晶の前で青が薄い（明るすぎて白へ寄る）→ 帯を暗く濃く   # r1a: 3.2 は白い結晶の前で薄い桃色だった
 P1_GC = {"StreakT": 12.0, "FlareT": 5.0, "Tracer": 16.0, "TracerS": 6.5}   # r1 = 砲口・当たり・弾の頭が丸いにじみ → 芯を弱く   # 光条の芯 20 は白い丸に潰れた（r1d）
 # メッシュの欠片（不透明・光を受けない）: 面の向きで明るさを変える = 結晶の面。入力 N = 法線（世界）・Team
@@ -191,7 +191,8 @@ SHARD_MESH_HLSL2 = (
     " float3 mid = sat * 2.4;"
     " float3 pale = sat * 3.8 + float3(0.14, 0.14, 0.14);"
     " float3 col = lerp(lerp(deep, mid, smoothstep(0.15, 0.55, f)), pale, smoothstep(0.66, 0.97, f));"
-    " return lerp(col, sat * 3.0 + float3(1.0, 1.0, 1.0) * 3.0, saturate(g));")
+    " col = lerp(col, sat * 3.0 + float3(1.0, 1.0, 1.0) * 3.0, saturate(g));"
+    " float h = saturate(Heat); return lerp(deep * 0.55, col, h * h);")
 
 
 def make_mat_shard_mesh(team, mpc):
@@ -208,9 +209,15 @@ def make_mat_shard_mesh(team, mpc):
     m.set_editor_property("two_sided", True)
     nw = ex(m, unreal.MaterialExpressionVertexNormalWS, -1300, 0)
     tm = team_node(m, team, mpc, -1500, 320)
-    cu = custom(m, SHARD_MESH_HLSL2, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["N", "Team"], -900, 100, "CCVfxP1ShardMesh2")
+    heat = ex(m, unreal.MaterialExpressionScalarParameter, -1300, 480)
+    heat.set_editor_property("parameter_name", "Heat")
+    heat.set_editor_property("default_value", 1.0)
+    heat.set_editor_property("use_custom_primitive_data", True)   # 残骸の部品が 0 番へ書く（XGearCCCombatView::TickWreck）。粒は書かない = 既定 1
+    heat.set_editor_property("primitive_data_index", 0)
+    cu = custom(m, SHARD_MESH_HLSL2, unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["N", "Team", "Heat"], -900, 100, "CCVfxP1ShardMesh2")
     link(nw, "", cu, "N", name)
     link(tm, "", cu, "Team", name)
+    link(heat, "", cu, "Heat", name)
     if not mel.connect_material_property(cu, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
         raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
     mel.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NIAGARA_MESH_PARTICLES)
@@ -237,6 +244,33 @@ def make_mat_ghost(team, mpc):
     link(tm, "", cu, "Team", name)
     if not mel.connect_material_property(cu, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR):
         raise RuntimeError(f"🔴 {name}: 発光の出力がつながらない")
+    mel.recompile_material(m)
+    eal.save_asset(path)
+    return path
+
+
+def make_mat_hitglow(team, mpc):
+    """当たった機体の写し（半透明・光を受けない）= 撃った側の色で、縁だけが光る。r4 敵役 = 全身の白塗りは「材の入れ忘れ」に見えた"""
+    name = f"M_CC_Vfx_HitGlow_{team}"
+    path = f"{DIR}/{name}"
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    m = at.create_asset(name, DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    nw = ex(m, unreal.MaterialExpressionVertexNormalWS, -1300, 0)
+    cv = ex(m, unreal.MaterialExpressionCameraVectorWS, -1300, 160)
+    tm = team_node(m, team, mpc, -1500, 320)
+    fr = "float fr = pow(1.0 - saturate(abs(dot(normalize(N), normalize(V)))), 1.6);"
+    ce = custom(m, fr + " float3 t3 = Team * Team * Team; float3 sat = t3 / max(max(t3.r, t3.g), max(t3.b, 0.001)); return sat * sat * 5.0 + float3(1.0, 1.0, 1.0) * (fr * fr * 7.0);",
+                unreal.CustomMaterialOutputType.CMOT_FLOAT3, ["N", "V", "Team"], -900, 0, "CCVfxP1HitGlowE")
+    co = custom(m, fr + " return saturate(0.10 + fr * 1.5);", unreal.CustomMaterialOutputType.CMOT_FLOAT1, ["N", "V"], -900, 300, "CCVfxP1HitGlowO")
+    for c in (ce, co):
+        link(nw, "", c, "N", name)
+        link(cv, "", c, "V", name)
+    link(tm, "", ce, "Team", name)
+    if not mel.connect_material_property(ce, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR) or not mel.connect_material_property(co, "", unreal.MaterialProperty.MP_OPACITY):
+        raise RuntimeError(f"🔴 {name}: 出力がつながらない")
     mel.recompile_material(m)
     eal.save_asset(path)
     return path
@@ -374,6 +408,7 @@ def main():
     mats += [make_mat_shard_mesh(team, mpc) for team in ("A", "F")]
     mats.append(make_mat_white())
     mats += [make_mat_ghost(team, mpc) for team in ("A", "F")]
+    mats += [make_mat_hitglow(team, mpc) for team in ("A", "F")]
     unreal.log_warning(f"[CC-VFXB] 材 {len(mats)} 個・消した古い効果 {n_del}")
     rep = unreal.XGearCCVfxBuild.build_all()
     head = rep.split("\n")[0]
