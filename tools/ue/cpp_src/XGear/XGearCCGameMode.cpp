@@ -13,6 +13,7 @@
 #include "XGearCCGameState.h"   // 🔴 完成フェーズ 段 1: 規則の器（全員に配る試合の状態・持ち主の状態・持ち主の口）
 #include "XGearCCMovement.h"
 #include "XGearCCCombatView.h"   // docs/93 P1: 撮るリグ（見せ弾の口）
+#include "XGearCCWall.h"         // p230: 撮るリグの結晶の壁（名札・味方の影の枚）
 #include "XGearCCPawn.h"
 #include "XGearCCTuning.h"
 #include "XGearCCExt.h"           // C-2P: 増築の動く部品（可動橋・レリック・仮の形の札）
@@ -1135,6 +1136,39 @@ void AXGearCCGameMode::VfxDo(const FString& What)
 	};
 	AXGearCCCombatView* CV = AXGearCCCombatView::Get(GetWorld());
 	if (What == TEXT("place")) { Put(Foe, GXGearCCVfxRigDistM, -3.5f); Put(Ally, GXGearCCVfxRigDistM, 5.f); }
+	else if (What.StartsWith(TEXT("ally:")) || What.StartsWith(TEXT("foe:")))
+	{
+		// p230: 機体を自機の前 F m・右 R m へ（例 ally:14:0）= 名札と味方の影の枚
+		TArray<FString> Fd;
+		What.ParseIntoArray(Fd, TEXT(":"), true);
+		if (Fd.Num() >= 3) { Put(What.StartsWith(TEXT("ally:")) ? Ally : Foe, FCString::Atof(*Fd[1]), FCString::Atof(*Fd[2])); }
+	}
+	else if (What.StartsWith(TEXT("wall:")))
+	{
+		// p230: 自機の前 D m に結晶の壁（自機に正対・幅 14 m・高さ 5 m・WorldStatic）。寿命 = 3 つ目の値（秒・既定 90）
+		TArray<FString> Fd;
+		What.ParseIntoArray(Fd, TEXT(":"), true);
+		const float Dm = (Fd.Num() >= 2) ? FCString::Atof(*Fd[1]) : 9.f;
+		const float Life = (Fd.Num() >= 3) ? FCString::Atof(*Fd[2]) : 90.f;
+		const FVector C0 = Me->GetActorLocation() + Fw * (Dm * M2Cm);
+		FCollisionObjectQueryParams ObjW;
+		ObjW.AddObjectTypesToQuery(ECC_WorldStatic);
+		FHitResult Hw;
+		const bool bFloor = GetWorld()->LineTraceSingleByObjectType(Hw, C0 + FVector(0.f, 0.f, 600.f), C0 - FVector(0.f, 0.f, 1500.f), ObjW, FCollisionQueryParams(SCENE_QUERY_STAT(XGearCCVfxRigWall), false));
+		if (bFloor && Rules)
+		{
+			FActorSpawnParameters SPw;
+			SPw.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (AXGearCCWall* Wl = GetWorld()->SpawnActor<AXGearCCWall>(AXGearCCWall::StaticClass(), Hw.ImpactPoint, FRotator(0.f, Me->GetActorRotation().Yaw, 0.f), SPw))
+			{
+				const AXGearCCGameState* GSw = AXGearCCGameState::Get(GetWorld());
+				const float Solid = (GSw ? GSw->Now() : 0.f) + 0.05f;
+				Wl->ServerInit(Me->Team, Solid, Solid + Life, 31);
+				UE_LOG(LogTemp, Warning, TEXT("[CC-VFX] リグ: 自機の前 %.1f m に結晶の壁（幅 14 m・高さ 5 m・寿命 %.0f 秒）"), Dm, Life);
+			}
+		}
+		else { UE_LOG(LogTemp, Error, TEXT("[CC-VFX] 🔴 リグ wall: 床が無い（%d）か規則が無い（%d）"), bFloor ? 1 : 0, Rules ? 1 : 0); }
+	}
 	else if (What == TEXT("killfoe")) { if (Rules && Foe && !Foe->bDead) { Rules->ApplyDamage(Foe, 99999.f, Me, TEXT("リグ")); } }
 	else if (What == TEXT("killally")) { if (Rules && Ally && !Ally->bDead) { Rules->ApplyDamage(Ally, 99999.f, Foe, TEXT("リグ")); } }
 	else if (What == TEXT("volley") && CV && Foe)

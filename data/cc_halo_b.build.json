@@ -1,6 +1,6 @@
 {
  "_note": "生成物。手で直さない。真実源 = tools/c2n/designer/design_c2p.py（tools/c2n/kit/export_ue.py --build）",
- "input_digest": "270f7754b0fff1679bc8aba828ee6e97f8d31ea7e894110516ecf22aa3bcd277",
+ "input_digest": "1a346bf7d725977641f07eeb0ce976db7164ff024ac87d8c634b908af85eeb67",
  "name": "halo_b",
  "level": "/Game/XGear/Maps/XGear_CCK_HaloB",
  "builder": "kit",
@@ -36772,13 +36772,13 @@
    "kind": "s7_canyon",
    "key": "CC_FAR_CANYON_02",
    "name": "canyon_chunk_0",
-   "x": -540.00769,
-   "y": -0.06882,
-   "z": -66.0,
-   "yaw": 90.0,
-   "sx": 80.0,
-   "sy": 80.0,
-   "sz": 80.0
+   "x": -572.08412,
+   "y": -100.02039,
+   "z": -58.0,
+   "yaw": 20.0,
+   "sx": 100.0,
+   "sy": 100.0,
+   "sz": 100.0
   }
  ],
  "assets": {

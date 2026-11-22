@@ -20,7 +20,7 @@ import traceback
 
 import unreal
 
-VER = "BETA-B1"
+VER = "BETA-B2"
 REPO = r"C:\Users\佐藤　陸\prismfall\prismfall"          # ← 環境が違う場合ここだけ直す
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 MAT_DIR = "/Game/XGear/CC/KitMaterials"
@@ -884,8 +884,8 @@ return float4(0.80, 0.79, 0.96, a);
 #   雲海 = 内（足場の霧の 3 枚）と外（雲の面）を同じ式で描く（世界の座標 = 内と外がつながる）: 大きなうねり（周期 260 m × 尺）+ 太陽の側の陰影 + 細かい模様。
 #   色 = 暗い側（霧の色に近い菫）↔ 明るい側（夕日の当たる頂 = 淡い桃）。値は MPC（C++ が書く = xgear.LBParam CSea*）= 同じランで動かせる。
 #   根元 = 台地・渓谷・山の材が、雲の頂（CSeaRoot.x ± むら）より下を雲の色へ溶かす = 「根元が透けて見える」を雲で隠す（面を足さない = 重さ 0）。
-CSEA_A = (1.0, 6.0, 1.6, 1.0)             # 尺（周期の倍率）/ 太陽の側の陰影の強さ / 流れ m/s / 細かい模様
-CSEA_LIT = (1.02, 0.88, 0.92, 1.0)        # 明るい側（頂）
+CSEA_A = (1.0, 12.0, 1.6, 1.0)            # 尺（周期の倍率）/ 太陽の側の陰影の強さ / 流れ m/s / 細かい模様
+CSEA_LIT = (1.53, 1.32, 1.38, 1.0)       # 明るい側（頂）
 CSEA_SHADE = (0.50, 0.46, 0.72, 1.0)      # 暗い側（谷）
 CSEA_ROOT = (-46.0, 30.0, 16.0, 1.0)      # 雲の頂 z m / 溶ける高さ m / むら m / 量（0 = 溶かさない = 前の見え）
 RIDGE_COL = (0.150, 0.125, 0.250, 1.0)    # 遠景の山の影絵の色（暗い菫）
@@ -915,7 +915,7 @@ float b2 = C.fbm(q + sd * 0.10);
 float rel = saturate(0.5 + (b - b2) * A.y);
 float d = C.vn((p + w * 1.7) / (34.0 * sc)) - 0.5;
 float h = saturate(b + d * 0.16 * A.w);
-float t = smoothstep(0.30, 0.78, 0.55 * h + 0.45 * rel);
+float t = smoothstep(0.16, 0.94, 0.48 * h + 0.52 * rel);      // 広い立ち上がり = 柔らかい陰影（狭いと氷の板に見えた = b2）
 return float4(lerp(Shade.rgb, Lit.rgb, t), h);
 """
 CSEA_ROOT_HLSL = r"""
@@ -959,6 +959,7 @@ def _csea_root(m, mpc, sea, x, y):
 def make_cloud_sea_mat(name, mpc):
     """外の雲海（無灯火・不透明）= 雲海の式"""
     m, path = _new_mat(name)
+    try_props(m, [("used_with_nanite", True)], name)      # 雲の面は Nanite = 使い道の旗を建てる時に立てる（実行時の作り直しを待たない）
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     sea = _csea(m, mpc, -700, 0)
     _out(_mask(m, sea, -400, 0, rr=True, gg=True, bb=True), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
@@ -999,6 +1000,7 @@ def make_mist_sea_mat(name, mpc, mist, lay):
 def make_ridge_sil_mat(name, mpc, gain):
     """遠景の山の影絵（無灯火・不透明）: 暗い 1 色（MPC RidgeCol × 遠さの倍率）= 面の境目が出ない。根元は雲の色へ溶ける"""
     m, path = _new_mat(name)
+    try_props(m, [("used_with_nanite", True)], name)
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     sea = _csea(m, mpc, -900, 0)
     k = _csea_root(m, mpc, sea, -500, 300)
@@ -2023,6 +2025,7 @@ if (Cfg.w > 0.0)
     }
     float hf = 1.0 - 0.55 * saturate((Pw.z * 0.01 - Cfg.z) / max(Heart.x, 1.0));
     float3 hc = (gm > 0.5) ? gc * Glow2.z : tn3;
+    if (gm > 0.5) { hf = pow(saturate(1.0 - (Pw.z * 0.01 - Cfg.z) / max(Heart.x, 1.0)), max(Glow2.w, 0.01)); }      // 内側の光 = 上（先）ほど白く残す
     outc += hc * ((1.0 - Fr) * hg * hg * hf * Cfg.w * hk * 0.6 * (0.15 + 0.85 * G.h3(float3(j1, seed, 1.0))));
 }
 if (gm > 0.5 && HPos.w > 0.0)
@@ -2150,7 +2153,8 @@ def make_gem_mat(name, c, mpc, tab, cid, states=None, core=None):
         mix_ = _lerp(m, live, _un(m, unreal.MaterialExpressionSaturate, gh, -2960, 2340), on_, -2660, 2460)
         gcol = _lerp(m, ga, gb, mix_, -2500, 1900)
         glow_e = _app(m, gcol, gon, -2340, 1960)
-        glow2_e = _app(m, gp, _k1(m, 0.0, -3240, 2260), -3100, 2220)
+        gtip = _ex(m, unreal.MaterialExpressionScalarParameter, -3400, 2360, parameter_name="GlowTip", default_value=1.0)      # 心臓の光の高さの減り方（大きい = 先が白く残る）
+        glow2_e = _app(m, gp, gtip, -3100, 2220)
         hp_ = _ex(m, unreal.MaterialExpressionVectorParameter, -3400, 2700, parameter_name="HeartPos", default_value=unreal.LinearColor(0.0, 0.0, 0.0, 1.0))
         hr_ = _ex(m, unreal.MaterialExpressionScalarParameter, -3400, 2800, parameter_name="HeartRad", default_value=0.0)
         hpos_e = _app(m, hp_, hr_, -3100, 2740)

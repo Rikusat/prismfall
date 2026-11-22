@@ -2803,13 +2803,13 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			// ── β の盤面の見えの直し（Ric 2026-11-22〜23・docs/78 §5o）。xgear.CCBoardV2 のビットで入切・値は xgear.LBParam <名前>=<値> で動かせる（同じランの A/B）
 			//    雲海（18 の CSEA_HLSL が MPC から読む）: うねりの周期の倍率・太陽の側の陰影・流れ m/s・細かい模様 / 明るい側（頂）と暗い側（谷）の色と倍率
 			constexpr float CSeaScale        = 1.0f;
-			constexpr float CSeaRelief       = 6.0f;
+			constexpr float CSeaRelief       = 12.0f;
 			constexpr float CSeaDrift        = 1.6f;
 			constexpr float CSeaDetail       = 1.0f;
 			constexpr float CSeaLitR         = 1.02f;
 			constexpr float CSeaLitG         = 0.88f;
 			constexpr float CSeaLitB         = 0.92f;
-			constexpr float CSeaLitK         = 1.0f;
+			constexpr float CSeaLitK         = 1.5f;
 			constexpr float CSeaShadeR       = 0.50f;
 			constexpr float CSeaShadeG       = 0.46f;
 			constexpr float CSeaShadeB       = 0.72f;
@@ -2830,10 +2830,11 @@ constexpr int32 ANIM_ProofLogs  = 8;       // ログ上限（常時出力で汚�
 			constexpr float GlowScatN        = 0.f;
 			constexpr float GlowHeartN       = 1.f;
 			constexpr float GlowTreeHeartN   = 0.8f;
-			constexpr float GlowCore         = 3.0f;
-			constexpr float GlowScat         = 0.5f;
-			constexpr float GlowHeart        = 2.0f;
-			constexpr float GlowTreeHeart    = 2.0f;
+			constexpr float GlowCore         = 5.0f;
+			constexpr float GlowScat         = 0.05f;
+			constexpr float GlowHeart        = 1.0f;
+			constexpr float GlowTreeHeart    = 3.0f;
+			constexpr float GlowTip          = 1.6f;    // コアの心臓の光の高さの減り方（大きい = 先が白く残る）
 			// ── ビット 64 結晶 v2（docs/82 §5.3）。材（18 の GEM_HLSL）が MPC の GemPar / GemPar2 から読む
 			constexpr float GemGain          = 1.3f;    // 解いた色の尺（上限の結晶・× EmisK）
 			constexpr float GemGainLo        = 0.77f;   // 下限の結晶の尺 ÷ 上限の尺（下限の明るさを試作の「環境を抜いた」枚に合わせる）

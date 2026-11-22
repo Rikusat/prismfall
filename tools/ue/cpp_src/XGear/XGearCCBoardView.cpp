@@ -1153,6 +1153,7 @@ void AXGearCCBoardView::SetGlowParams(UMaterialInstanceDynamic* MID, const FCCGl
 	MID->SetVectorParameterValue(TEXT("GlowB"), G.B);
 	MID->SetVectorParameterValue(TEXT("GlowPar"), FLinearColor(KC, KS, KH, 1.f));
 	MID->SetScalarParameterValue(TEXT("GlowHold"), G.bWobble ? GXGearCCGlowHold : 0.f);
+	MID->SetScalarParameterValue(TEXT("GlowTip"), XGearLookLB::P(TEXT("GlowTip"), LBC::GlowTip));
 	if (bTree)
 	{
 		MID->SetVectorParameterValue(TEXT("HeartPos"), FLinearColor(float(HeartPos.X), float(HeartPos.Y), float(HeartPos.Z), 1.f));
