@@ -145,6 +145,10 @@ static float RoleCamKFromCvar(int32 R)
 	return Vals.IsValidIndex(R) ? Vals[R] : -1.f;
 }
 // 🔴 C-4H 段 5（測る用）: 胴体を隠す = 同じ框の「出す / 隠す」の差で、胴体が画面に占める画素を数える（灯・当たり・カメラは変えない）
+// 🔴 docs/93 P0-1（Ric 2026-11-22）: 走行跡（光の尾 2 本 + 床の筋）= 既定で出さない。帯の材の発光が繋がっていない = 明るい床の上で黒い帯 3 本に写っていた
+static int32 GXGearCCTrail = 0;
+static FAutoConsoleVariableRef CVarXGearCCTrail(TEXT("xgear.CCTrail"), GXGearCCTrail,
+	TEXT("CC 走行跡（L-A ビット 32 の光の尾 2 本 + 床の筋）: 0 = 出さない（既定・Ric 2026-11-22 = 黒い三本線は不要）/ 1 = 前の形（docs/70 §9）"));
 static int32 GXGearCCShipHide = 0;
 static FAutoConsoleVariableRef CVarXGearCCShipHide(TEXT("xgear.CCShipHide"), GXGearCCShipHide,
 	TEXT("CC C-4H 段 5（測る用）: 1 = 自機の胴体を隠す / 2 = 全部の機体の胴体を隠す / 3 = 自機の胴体を真っ黒の光らない材で描く（形を切り出す）/ 0 = 既定。灯・当たり・カメラは変えない = 出す / 隠すの差 = 胴体の画素"));
@@ -2380,7 +2384,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 		// 🔴 L-A ビット 32（docs/80 §9）: 光の尾（エンジン = 左右）+ 床の筋。見た目だけ
 		{
 			namespace LAC = XGearTuning::LA::CC;
-			if (!bLATrailInit)
+			if (!bLATrailInit && GXGearCCTrail != 0)   // 出さない間は帯の部品も作らない
 			{
 				bLATrailInit = true;
 				FXGearLATrailParams T;
@@ -2394,7 +2398,7 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 				F.Emis = LAC::StreakEmis; F.Alpha = LAC::StreakAlpha; F.MinSpeedMps = LAC::TrailMinSpeed; F.bFloor = true;
 				LAStreak.Init(this, F, TEXT("LAStreak"));
 			}
-			const bool bLAVfx = XGearLookLA::OnFor(GetWorld(), XGearLookLA::Vfx);
+			const bool bLAVfx = GXGearCCTrail != 0 && XGearLookLA::OnFor(GetWorld(), XGearLookLA::Vfx);
 			const FVector P = GetActorLocation();
 			const float FloorZ = P.Z - Move->HalfHeightCm;
 			const float Spd = FMath::Abs(Move->FwdSpeedMps);
@@ -2405,8 +2409,8 @@ void AXGearCCPawn::Tick(float DeltaSeconds)
 			if (bMe && LATrailLogT <= 0.f)
 			{
 				LATrailLogT = 2.f;
-				UE_LOG(LogTemp, Log, TEXT("[LA-TRAIL] CC 自機 ｜ VFX %s ｜ 速さ %.1f m/s ｜ 光の尾 点 %d/%d（見え %d/%d）・床の筋 点 %d（見え %d）"),
-				       bLAVfx ? TEXT("入") : TEXT("切"), Spd, LATrailL.NumPoints(), LATrailR.NumPoints(), LATrailL.IsVisible() ? 1 : 0, LATrailR.IsVisible() ? 1 : 0,
+				UE_LOG(LogTemp, Log, TEXT("[LA-TRAIL] CC 自機 ｜ VFX %s（xgear.CCTrail %d）｜ 速さ %.1f m/s ｜ 光の尾 点 %d/%d（見え %d/%d）・床の筋 点 %d（見え %d）"),
+				       bLAVfx ? TEXT("入") : TEXT("切"), GXGearCCTrail, Spd, LATrailL.NumPoints(), LATrailR.NumPoints(), LATrailL.IsVisible() ? 1 : 0, LATrailR.IsVisible() ? 1 : 0,
 				       LAStreak.NumPoints(), LAStreak.IsVisible() ? 1 : 0);
 			}
 		}

@@ -2298,8 +2298,14 @@ FXGearClashParty AXGearPawn::MakeParty() const
 	return P;
 }
 
+// 🔴 docs/93 P0-1（Ric 2026-11-22）: PRISMFALL の走行跡（光の尾 1 本 + 床の筋）= 既定で出さない（黒い床の上で見えない帯 = 見えの変わらない軽さ・CC と同じ材の不具合）
+static int32 GXGearPFTrail = 0;
+static FAutoConsoleVariableRef CVarXGearPFTrail(TEXT("xgear.PFTrail"), GXGearPFTrail,
+	TEXT("PRISMFALL 走行跡（L-A ビット 32 の光の尾 + 床の筋）: 0 = 出さない（既定・Ric 2026-11-22）/ 1 = 前の形（docs/70 §9）"));
+
 void AXGearPawn::TickLATrail(float Dt)
 {
+	if (GXGearPFTrail == 0 && !bLATrailInit) { return; }   // 出さない間は帯の部品も作らず、毎フレームの仕事もしない
 	XGEAR_GT_SCOPE("Pawn.TickLATrail");
 	// 🔴 L-A ビット 32（docs/80 §9・§13.2）: PRISMFALL にも掛ける（値はモード別 = XGearTuning::LA::PF）。回転体 = 機体の向きでなく進む向きの後ろへ
 	if (!bLATrailInit)
@@ -2314,7 +2320,7 @@ void AXGearPawn::TickLATrail(float Dt)
 		F.Emis = LA::PF::StreakEmis; F.Alpha = LA::PF::StreakAlpha; F.MinSpeedMps = LA::PF::TrailMinSpeed; F.bFloor = true;
 		LAStreak.Init(this, F, TEXT("LAStreak"));
 	}
-	const bool bOn = XGearLookLA::OnFor(GetWorld(), XGearLookLA::Vfx);
+	const bool bOn = GXGearPFTrail != 0 && XGearLookLA::OnFor(GetWorld(), XGearLookLA::Vfx);
 	const FVector V = Movement ? Movement->Velocity : FVector::ZeroVector;
 	const float Spd = V.Size2D() / 100.f;
 	const float Yaw = V.Size2D() > 10.f ? V.Rotation().Yaw : GetActorRotation().Yaw;
