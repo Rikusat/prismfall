@@ -32,4 +32,7 @@ namespace XGearCCFlow
 	bool HitCenter(int32 Act, FVector2D& Out);       // 台本: その動きの枠の中心
 	void SetRigClick(const FVector2D& P);            // 台本: 画面の無いランの次のクリックの位置（押すのは実キーの口）
 	bool TakeRigClick(FVector2D& Out);
+	// docs/93 P0-3（監査 β P0 L-3）: 試しの口 xgear.CCBotLevelA / B が効いている間の実際の強さ（チームごと・−1 = 画面の選びが効く）。GameMode が書き、HUD が読む
+	void SetBotLevelForced(int32 TeamA, int32 TeamB);
+	int32 BotLevelForced(int32 Team);
 }

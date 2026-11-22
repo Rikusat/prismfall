@@ -61,6 +61,7 @@ int32 UXGearCCBots::LevelFor(int32 Team)
 	const int32 Fl = GXGearCCFlowLevel[Team == 0 ? 0 : 1];
 	return (Fl >= 0) ? Fl : GXGearCCBotLevel;
 }
+int32 UXGearCCBots::CvarLevel(int32 Team) { const int32 Cv = (Team == 0) ? GXGearCCBotLevelA : GXGearCCBotLevelB; return Cv >= 0 ? FMath::Clamp(Cv, 0, 2) : -1; }
 void UXGearCCBots::SetFlowLevels(int32 LevelA, int32 LevelB)
 {
 	GXGearCCFlowLevel[0] = (LevelA < 0) ? -1 : FMath::Clamp(LevelA, 0, 2);
@@ -155,13 +156,6 @@ void UXGearCCBots::Begin(UXGearCCRules* InRules)
 	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] 始め: 種 %d（%s）・bot %d 機（A %d / B %d）・強さ A %d / B %d・編成の入れ替え %d・固定の刻み %d（%.1f /s）・歩調 %.1f・目の陰性対照 %d・動かさないチーム %d"),
 	       Seed, GXGearCCBotSeed >= 0 ? TEXT("引数") : TEXT("サーバーが決めた"), Bots.Num(), Na, Nb, La, Lb, GXGearCCBotComp,
 	       FApp::UseFixedTimeStep() ? 1 : 0, FApp::UseFixedTimeStep() ? 1.0 / FApp::GetFixedDeltaTime() : 0.0, XGearCCSimStat::PaceK(), GXGearCCBotCheat, GXGearCCBotFreeze);
-}
-
-void UXGearCCBots::ReapplyLevels(const TCHAR* Why)
-{
-	int32 N = 0;
-	for (FBot& B : Bots) { if (B.P.IsValid()) { B.Par = MakeParams(LevelFor(B.P->Team), GXGearCCBotLevelGapK); ++N; } }
-	UE_LOG(LogTemp, Warning, TEXT("[CC-BOT] 強さを当て直した（%s）: A %d / B %d・bot %d 機"), Why, LevelFor(0), LevelFor(1), N);
 }
 
 void UXGearCCBots::Attach()

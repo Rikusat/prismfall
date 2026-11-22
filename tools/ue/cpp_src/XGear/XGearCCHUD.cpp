@@ -805,9 +805,11 @@ void AXGearCCHUD::DrawFlowOverlay(AXGearCCPawn* Me)
 			for (int32 Row = 0; Row < 2; ++Row)
 			{
 				const float By = H * (0.800f + 0.047f * float(Row));
-				const int32 Sel = FMath::Clamp(Row == 0 ? Bs.BotLevelAlly : Bs.BotLevelFoe, 0, 2);
+				const int32 Forced = BotLevelForced(Row == 0 ? Mine : 1 - Mine);   // 監査 β P0 L-3: 試しの口 xgear.CCBotLevelA / B が効いている = 実際の強さを出す（計器に嘘を出さない）
+				const int32 Sel = Forced >= 0 ? Forced : FMath::Clamp(Row == 0 ? Bs.BotLevelAlly : Bs.BotLevelFoe, 0, 2);
 				const FLinearColor Tc = XGearCCCfg::TeamColor(Row == 0 ? Mine : 1 - Mine, Mine);
 				Text(Bx0 - W * 0.175f, By + H * 0.004f, Row == 0 ? TEXT("味方の bot の強さ（Z）") : TEXT("相手の bot の強さ（X）"), Wt, 1.f, false);
+				if (Forced >= 0) { Text(Bx0 + 3.f * (Bw + Bg) + W * 0.004f, By + H * 0.004f, TEXT("試しの口が効いている（画面の選びは効かない）"), Acc, 0.88f, false); }
 				for (int32 k = 0; k < 3; ++k)
 				{
 					const float Bx = Bx0 + float(k) * (Bw + Bg);

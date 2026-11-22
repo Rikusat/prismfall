@@ -400,7 +400,7 @@ void AXGearCCGameMode::FirstTick()
 		CCSetCvarInt(TEXT("xgear.CCMatch"), 0);
 		XGearCCFlow::SetFlowSetMatch(false);
 	}
-	if (!XGearShellCCMatchPending()) { XGearCCFlow::SetStage(XGearCCFlow::EStage::Off, TEXT("導線の外の入り方")); }
+	if (!XGearShellCCMatchPending()) { UXGearCCBots::SetFlowLevels(-1, -1); XGearCCFlow::SetStage(XGearCCFlow::EStage::Off, TEXT("導線の外の入り方")); }   // 監査 β P0 L-1: 画面の選びも戻す
 	if (AXGearShell::ShellEnabled())
 	{
 		const FString MapShort = CCMapShort(GetWorld());
@@ -1201,6 +1201,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 		if (R < 0 && KeptRole() >= 0 && FlowT >= 0.5f) { R = KeptRole(); }   // もう一度 = 同じロール（選択の画面は一瞬だけ）
 		// 🔴 docs/93 P0-3: bot の強さ（味方 = Z か枠 21〜23 / 相手 = X か枠 31〜33）。選ぶたびに設定へ残す。当てるのは試合の始め（StartFlowMatch）
 		{
+			XGearCCFlow::SetBotLevelForced(UXGearCCBots::CvarLevel(0), UXGearCCBots::CvarLevel(1));   // 監査 β P0 L-3: 試しの口が効いている間は HUD がそれを出す
 			FXGearSettings& St = XGearSettings();
 			int32 Ally = FMath::Clamp(St.BotLevelAlly, 0, 2), Foe = FMath::Clamp(St.BotLevelFoe, 0, 2);
 			if (Click >= 21 && Click <= 23) { Ally = Click - 21; }
@@ -1215,7 +1216,7 @@ void AXGearCCGameMode::TickFlow(float Dt)
 				XGearCCSound::Play(XGearCCSound::EId::Confirm);
 				UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] bot の強さを選んだ: 味方 %d（%s）・相手 %d（%s）= 設定へ残した"), Ally, Ln[Ally], Foe, Ln[Foe]);
 			}
-			if (GXGearCCFlowRigBot == 1 && GXGearCCFlowRig != 0 && !bFlowRigRoleDone && KeptRole() < 0)
+			if (GXGearCCFlowRigBot == 1 && GXGearCCFlowRig != 0 && !bFlowRigRoleDone && KeptRole() < 0 && XGearSettingsAutoRun())   // 監査 β P0 L-7: 自動のランだけ（Ric の設定を書き換えない）
 			{
 				// 台本: 1.2 秒 = X（相手 → 強い）・1.5 秒 = Z（味方 → 強い）・1.8 秒 = Z（味方 → 弱い）。ロールのキーは 2 秒（下）
 				if (FlowRigBotStep == 0 && FlowT >= 1.2f) { FlowRigBotStep = 1; RigPress(EKeys::X, TEXT("X（相手の bot の強さ）")); }
@@ -1337,7 +1338,6 @@ void AXGearCCGameMode::StartFlowMatch(int32 R)
 		UXGearCCBots::SetFlowLevels(PlayerTeam == 0 ? Ally : Foe, PlayerTeam == 0 ? Foe : Ally);
 		UE_LOG(LogTemp, Warning, TEXT("[CC-FLOW] bot の強さ = 味方 %d・相手 %d（ロール選択の画面）→ チーム A %d / B %d（手元のチーム %d・試しの口 xgear.CCBotLevelA / B が ≥ 0 ならそちら）"),
 		       Ally, Foe, UXGearCCBots::LevelFor(0), UXGearCCBots::LevelFor(1), PlayerTeam);
-		if (Bots) { Bots->ReapplyLevels(TEXT("導線の試合の始め")); }
 	}
 	GXGearCCRole = R;
 	LastRole = R;   // 下の配り直しの口を二度通さない（ここで当てる = 規則が始まる前に HP の上限が役に合う）

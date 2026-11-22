@@ -10,6 +10,7 @@ namespace
 	TArray<FBox2D> GHitBox;
 	TArray<int32> GHitAct;
 	bool GRigClick = false;
+	int32 GBotForced[2] = { -1, -1 };
 	FVector2D GRigClickAt = FVector2D::ZeroVector;
 
 	// docs/89 §4（4.1〜4.5）の表の写し。0 = アサルト / 1 = ディフェンダー / 2 = サポート / 3 = オペレーター / 4 = ジャマー
@@ -69,6 +70,8 @@ bool XGearCCFlow::HitCenter(int32 Act, FVector2D& Out)
 	return false;
 }
 void XGearCCFlow::SetRigClick(const FVector2D& P) { GRigClick = true; GRigClickAt = P; }
+void XGearCCFlow::SetBotLevelForced(int32 TeamA, int32 TeamB) { GBotForced[0] = TeamA; GBotForced[1] = TeamB; }
+int32 XGearCCFlow::BotLevelForced(int32 Team) { return GBotForced[Team == 0 ? 0 : 1]; }
 bool XGearCCFlow::TakeRigClick(FVector2D& Out)
 {
 	if (!GRigClick) { return false; }
