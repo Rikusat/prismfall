@@ -25,7 +25,8 @@ namespace XGearCCVfx
 	void Status(class UWorld* W, const FVector& Pos, int32 Kind);   // 0 麻痺 / 1 減速 / 2 封印 / 3 破甲（色は docs/92 §2）
 	void Field(class UWorld* W, const FVector& Pos, int32 Kind, float RadiusM, int32 Team, int32 LocalTeam);   // 1 回復 / 2 アンカー / 3 天蓋
 	void Cast(class UWorld* W, const FVector& Pos, int32 Team, int32 LocalTeam);
-	// docs/93 P1 ②: 弾の帯（xgear.CCFxP1 のビット 2）。部品は呼んだ側が毎フレーム動かし、消えたら TracerEnd で返す（描かない所・資産なし = nullptr）
+	// docs/93 P1 ②: 弾の筋（xgear.CCFxP1 のビット 2）= 弾と同じ速さで自分で飛ぶ粒。呼んだ側は、弾が消えたら TracerEnd で返す（描かない所・資産なし = nullptr）
+	//   🔴 速さは資産に焼いてある（XGearCCVfxBuild.cpp の Tracer_* = 主射撃の表の写し）= 表を変えたら content の工程 22 も回す
 	UNiagaraComponent* TracerBegin(class UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32 LocalTeam, int32 Weapon);
 	void TracerEnd(class UWorld* W, UNiagaraComponent* C);
 	int32 Preload(class UWorld* W);   // docs/93 P1: 効果の系を全部読む（最初に使う瞬間の引っかかりを消す）。返り = 読めた数

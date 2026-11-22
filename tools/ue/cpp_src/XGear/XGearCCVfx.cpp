@@ -46,7 +46,8 @@ namespace
 
 	UNiagaraSystem* Load(const FString& GamePath, const TCHAR* EnginePath)
 	{
-		const FString Key = GamePath + TEXT("|") + EnginePath + (GSrc != 0 ? TEXT("|1") : TEXT("|0"));
+		// 監査 β P1a L-2: 既定の出どころ（X-GEAR の物）では鍵に雛形の道を入れない = 先読みと使う所で同じ鍵（2 度 読まない）
+		const FString Key = (GSrc != 0) ? (GamePath + TEXT("|1")) : (GamePath + TEXT("|") + EnginePath + TEXT("|0"));
 		if (const TWeakObjectPtr<UNiagaraSystem>* F = Cache.Find(Key)) { if (F->IsValid()) { return F->Get(); } }
 		UNiagaraSystem* S = nullptr;
 		if (GSrc != 0 && !GamePath.IsEmpty()) { S = LoadObject<UNiagaraSystem>(nullptr, *GamePath, nullptr, LOAD_NoWarn | LOAD_Quiet); }
@@ -130,7 +131,7 @@ void Muzzle(UWorld* W, const FVector& Pos, const FVector& Dir, int32 Team, int32
 void Hit(UWorld* W, const FVector& Pos, const FVector& Normal, int32 Team, int32 LocalTeam, int32 Weapon, bool bOnPawn, float SplashRM)
 {
 	if (!On(W)) { return; }
-	if (!bOnPawn && SplashRM <= 0.f && LiveCount(W) >= GMaxLive) { ++NCapped; return; }   // 上限: 床・壁への小さい当たりから出さない（機体への当たりと爆ぜる弾は出す）
+	if (!bOnPawn && SplashRM <= 0.f && LiveCount(W) - FMath::Max(0, NTracerFx - NTracerEnd) >= GMaxLive) { ++NCapped; return; }   // 監査 β P1a D-8: 飛んでいる弾の筋は上限に数えない   // 上限: 床・壁への小さい当たりから出さない（機体への当たりと爆ぜる弾は出す）
 	UNiagaraSystem* S = Load(GameP(*FString::Printf(TEXT("%s_%s"), (XGearCCCfg::FxP1() & 2) ? TEXT("Hit2") : TEXT("Hit"), WeaponKey(Weapon)), Team, LocalTeam), TEXT("/Niagara/DefaultAssets/Templates/Systems/DirectionalBurst.DirectionalBurst"));
 	const FVector N = Normal.IsNearlyZero() ? FVector::UpVector : Normal;
 	Spawn(W, S, Pos + N * 6.f, N.Rotation(), 1.f, 1);
@@ -267,7 +268,7 @@ void StageTick(UWorld* W, float Dt)
 			if (AXGearCCCombatView* CV = AXGearCCCombatView::Get(W))
 			{
 				for (int32 k = 0; k < 10; ++k) { CV->AddShot(nullptr, Base + Rt * (float(k - 5) * 220.f) + FVector(0.f, 0.f, 120.f + float(k % 3) * 60.f), (Fw + Rt * (float(k - 5) * 0.03f)).GetSafeNormal(), k % 5); }
-				if (Cycle % 8 == 0) { if (const AXGearCCPawn* MeP = Cast<AXGearCCPawn>(PC->GetPawn())) { CV->AddWreck(MeP, (Cycle / 8) % 2 == 0 ? Lt : 1 - Lt); } }
+				if (Cycle % 8 == 0 && (XGearCCCfg::FxP1() & 1) != 0) { if (const AXGearCCPawn* MeP = Cast<AXGearCCPawn>(PC->GetPawn())) { CV->AddWreck(MeP, (Cycle / 8) % 2 == 0 ? Lt : 1 - Lt); } }   // 監査 L-4: 口のビット 1 が入っている間だけ
 			}
 		}
 	}
